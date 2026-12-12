@@ -140,6 +140,85 @@ def test_chips_are_remembered_after_reload(app):
     assert app.problems == []
 
 
+# --- G-521: ucuzluk analizi --------------------------------------------------------------------------------------
+
+VALUATION = {
+    "rows": [
+        {"symbol": "THYAO.IS", "name": "Türk Hava Yolları", "sector": "Ulaştırma",
+         "ratios": {"fk": {"value": 3.2, "percentile": 8.0, "years": 10.0, "sector_median": 6.0, "sector_n": 3,
+                           "relative": 0.53},
+                    "pddd": {"value": 0.9, "percentile": 20.0, "years": 10.0, "sector_median": 1.1, "sector_n": 3,
+                             "relative": 0.82},
+                    "fd_favok": {"value": None, "percentile": None, "years": 0.0, "sector_median": None,
+                                 "sector_n": 0, "relative": None}},
+         "verdict": {"key": "ucuz", "label": "Ucuz", "cheap": 3, "expensive": 0, "signals": 4}},
+        {"symbol": "ASELS.IS", "name": "Aselsan", "sector": "Savunma",
+         "ratios": {"fk": {"value": 40.0, "percentile": 96.0, "years": 10.0, "sector_median": None, "sector_n": 1,
+                           "relative": None},
+                    "pddd": {"value": 6.0, "percentile": 90.0, "years": 10.0, "sector_median": None, "sector_n": 1,
+                             "relative": None},
+                    "fd_favok": {"value": 25.0, "percentile": 60.0, "years": 10.0, "sector_median": None,
+                                 "sector_n": 1, "relative": None}},
+         "verdict": {"key": "pahali", "label": "Pahalı", "cheap": 0, "expensive": 2, "signals": 3}},
+    ],
+    "errors": {},
+    "rules": {"cheap_percentile": 25, "expensive_percentile": 75, "cheap_relative": 0.8, "expensive_relative": 1.25,
+              "min_peers": 3},
+}
+
+
+def test_valuation_table_shows_history_sector_and_verdict(app):
+    import json
+    open_scanner(app)
+    assert app.page.is_disabled("#tarama-degerleme-baslat")  # tarama yapılmadan kapalı
+    run_scan(app, "close > 0", universe="BIST30")
+    assert not app.page.is_disabled("#tarama-degerleme-baslat")
+    asked = []
+
+    def answer(route):
+        asked.append(json.loads(route.request.post_data))
+        route.fulfill(status=200, content_type="application/json", body=json.dumps(VALUATION))
+
+    app.page.route("**/api/scan/valuation", answer)
+    app.page.click("#tarama-degerleme-baslat")
+    app.page.wait_for_selector("#tarama-degerleme-tablosu tbody tr[data-sembol]")
+    assert len(asked[0]["symbols"]) == 30
+    rows = app.page.locator("#tarama-degerleme-tablosu tbody tr")
+    assert rows.count() == 2
+    first = rows.nth(0)
+    assert first.get_attribute("data-sembol") == "THYAO.IS"  # ucuz önce
+    cells = first.locator("td")
+    assert cells.nth(3).inner_text() == "%8" and "ucuz" in cells.nth(3).get_attribute("class")
+    assert cells.nth(4).inner_text() == "0,53×" and "3 şirket" in cells.nth(4).get_attribute("title")
+    assert cells.nth(11).inner_text() == "Ucuz"
+    second = rows.nth(1).locator("td")
+    assert second.nth(4).inner_text() == "– (1)"  # sektörde yeterli şirket yok
+    assert second.nth(11).inner_text() == "Pahalı"
+    assert "1 ucuz, 1 pahalı" in app.page.inner_text("#tarama-degerleme-durum")
+    # pahalılık: önce pahalılar, sadece pahalılar, sadece ucuzlar
+    app.page.select_option("#tarama-degerleme-sirala", "pahali")
+    assert rows.nth(0).get_attribute("data-sembol") == "ASELS.IS" and rows.count() == 2
+    app.page.select_option("#tarama-degerleme-sirala", "sadece-pahali")
+    assert rows.count() == 1 and rows.nth(0).get_attribute("data-sembol") == "ASELS.IS"
+    app.page.select_option("#tarama-degerleme-sirala", "sadece-ucuz")
+    assert rows.count() == 1 and rows.nth(0).get_attribute("data-sembol") == "THYAO.IS"
+    assert "1 ucuz, 1 pahalı" in app.page.inner_text("#tarama-degerleme-durum")  # sayılar süzmeden bağımsız
+    app.page.select_option("#tarama-degerleme-sirala", "pahali")
+    rows.nth(0).click()
+    assert app.page.is_visible("#grafik")
+    app.wait_for_legend("ASELS.IS")
+    assert app.problems == []
+
+
+def test_valuation_runs_on_the_real_server(app):
+    open_scanner(app)
+    run_scan(app, "close > 0", universe="BIST30")
+    app.page.click("#tarama-degerleme-baslat")
+    app._wait("() => !document.getElementById('tarama-degerleme').hidden", None, 120_000, "Analiz bitmedi")
+    assert app.page.locator("#tarama-degerleme-tablosu tbody tr[data-sembol]").count() > 0
+    assert app.problems == []
+
+
 def test_editing_the_box_then_removing_a_chip_does_not_repeat_conditions(app):
     open_scanner(app)
     add_preset(app, "Ortalamalar", "Fiyat ortalamanın üstünde")

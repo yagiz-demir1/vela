@@ -481,7 +481,7 @@ def coverage(records: list[dict]) -> dict[str, Any]:
 # İstekte (strateji kodu, formül, gösterge adı) finansal oran geçiyorsa veri ağdan indirilir; geçmiyorsa sadece
 # önbellekteki kayıt eklenir (ağ isteği yok). Bayrak isteğin kendi bağlamında durur (ContextVar).
 _WANTED: ContextVar[bool] = ContextVar("vela_finansal_istendi", default=False)
-_NAME = re.compile(r"\b(?:" + "|".join(RATIOS) + r")\b")
+_NAME = re.compile(r"\b(?:" + "|".join(RATIOS) + r")(?:_yuzdelik)?\b")  # G-521: fk_yuzdelik()
 CURRENCY_TEXT = "fiyat ve tablo para birimi farklı: F/K, PD/DD, FD/FAVÖK hesaplanmadı"
 BASIS_TEXT = {
     "yasal_sure": "dönemler yasal son başvuru gününden sonra kullanıldı (geç tarafta)",
