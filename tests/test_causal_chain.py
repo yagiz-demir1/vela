@@ -151,3 +151,21 @@ def test_result_keeps_the_spec_and_the_warning():
     res = chain.run_chain(_panel(link=0.9, seed=1), _spec())
     assert res["spec"]["steps"][0]["column"] == "close:B"
     assert "nedensellik" in res["note"].lower()
+
+
+def test_geopolitical_cause_counts_from_the_day_the_newspaper_appears():
+    """G-480: tabloda GPR'nin D günü ertesi günün gazetesinden gelir (olay günü hizası, `data.gpr`). Zincirde neden
+    "o gün bilinen değer" olmalı: olay bir iş günü sonraya kayar, sonuç gazete gününün kapanışından ölçülür."""
+    days = pd.bdate_range("2010-01-01", periods=600)
+    rng = np.random.default_rng(3)
+    panel = pd.DataFrame({"jeopolitik:gpr": 100 + rng.normal(0, 5, 600).cumsum() * 0.1,
+                          "close:BZ=F": 100 * np.cumprod(1 + rng.normal(0, 0.02, 600))}, index=days)
+    cause = {"column": "jeopolitik:gpr", "direction": "up", "quantile": 0.1, "window": 252}
+    raw = step.event(panel, "jeopolitik:gpr", direction="up", quantile=0.1, window=252)
+    shifted = chain._cause_event(panel, cause)
+    assert raw.sum() > 10
+    pd.testing.assert_series_equal(shifted, raw.shift(1), check_names=False)
+    price = {"column": "close:BZ=F", "direction": "up", "quantile": 0.1, "window": 252}
+    pd.testing.assert_series_equal(chain._cause_event(panel, price),
+                                   step.event(panel, "close:BZ=F", direction="up", quantile=0.1, window=252),
+                                   check_names=False)  # diğer seriler değişmez

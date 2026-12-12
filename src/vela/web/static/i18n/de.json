@@ -1260,7 +1260,6 @@
     "3. Farkın şans eseri çıkıp çıkamayacağı test edilir; çok deneme yapıldıysa düzeltilir. 30'dan az olay varsa sonuç \"yetersiz\" yazar.": "3. Es wird geprüft, ob der Unterschied zufällig sein könnte; bei vielen Versuchen wird korrigiert. Bei weniger als 30 Ereignissen steht beim Ergebnis „unzureichend“.",
     "4. Sonuç ilişkidir, kanıt değil: ortak bir üçüncü neden (ör. küresel risk iştahı) aynı tabloyu üretebilir.": "4. Das Ergebnis ist ein Zusammenhang, kein Beweis: Eine gemeinsame dritte Ursache (z. B. die globale Risikobereitschaft) kann dasselbe Bild erzeugen.",
     "1. Soru: sorunu yaz ve \"Sor\"a bas (ör. \"TCMB faiz artırırsa GARAN ne olur?\"). Gemini sadece soruyu sınıflar; bütün sayılar ölçümdür.": "1. Frage: Gib deine Frage ein und drücke „Fragen“ (z. B. „Was passiert mit GARAN, wenn die CBRT die Zinsen erhöht?“). Gemini ordnet nur die Frage ein; alle Zahlen sind Messungen.",
-    "2. Gelişmiş → Zincir: \"Neden\" listesinden seriyi, yanındaki ikinci kutudan hangi günlerin olay sayılacağını seçersin. Fiyatta sert yükseliş ya da düşüş (en uç %10 gün), faizde artırım ya da indirim, makro seride yükseldi ya da düştü, takvimde olay günü.": "2. Erweitert → Kette: Wähle die Reihe in der Liste „Ursache“ und im zweiten Feld daneben, welche Tage als Ereignis zählen. Kurs: starker Anstieg oder Rückgang (die extremsten 10 % der Tage); Zins: Erhöhung oder Senkung; Makroreihe: gestiegen oder gefallen; Kalender: Ereignistag.",
     "3. \"Zincir kur\": yazdığın gelişmeden Gemini neden-sonuç zincirleri kurar. Mekanizma \"YZ çıkarımı\" diye etiketlenir; sadece ölçülebilen adımlar motorla ölçülür.": "3. „Kette bauen“: Aus der Entwicklung, die du eingibst, baut Gemini Ursache-Wirkungs-Ketten. Der Mechanismus wird als „KI-Ableitung“ gekennzeichnet; nur messbare Schritte werden von der Engine gemessen.",
     "4. Bütün sonuçlar geçmişteki ilişkiyi gösterir; yatırım tavsiyesi değildir. Rehber Ayarlar → Rehber'den yeniden açılır.": "4. Alle Ergebnisse zeigen vergangene Zusammenhänge; sie sind keine Anlageberatung. Öffne die Anleitung erneut unter Einstellungen → Anleitung.",
     "Strateji atölyesi: sonuç geçmişi": "Strategiewerkstatt: Ergebnisverlauf",
@@ -1935,8 +1934,6 @@
     "Nadir değişen seriler (politika faizi gibi) az olay verir; olay sayısı azsa sonuç çıkmaz.": "Selten wechselnde Reihen (wie der Leitzins) liefern wenige Ereignisse; bei zu wenigen Ereignissen gibt es kein Ergebnis.",
     "Derin arama sekmesi 5 adıma kadar ve büyük hareketleri de tarar.": "Der Tab Tiefensuche prüft bis zu 5 Schritte und auch große Bewegungen.",
     "Hedefsiz yeniden ara": "Ohne Ziel erneut suchen",
-    "Gelişmiş ▾": "Erweitert ▾",
-    "Gelişmiş ▴": "Erweitert ▴",
     "Elle zincir kurma, derin arama, sektör araması, Gemini önerisi, sert hareketler ve deneme kaydı": "Manueller Kettenbau, Tiefensuche, Sektorsuche, Gemini-Vorschläge, starke Bewegungen und das Versuchsprotokoll",
     "Sorunu yaz: TCMB faiz artırırsa THYAO ne olur?": "Schreibe deine Frage: Was passiert mit THYAO, wenn die TCMB die Zinsen erhöht?",
     "Boş bırakırsan hedef sorudan anlaşılır (kod büyük harfle ya da şirketin tam adı). Seçersen sorudaki ad yerine bu kullanılır.": "Leer lassen, um das Ziel aus der Frage zu nehmen (Ticker in Großbuchstaben oder vollständiger Firmenname). Wählst du eines, wird es statt des Namens in der Frage verwendet.",
@@ -2012,7 +2009,6 @@
     "Soru çözülüyor ve ölçülüyor…": "Frage wird ausgewertet und gemessen…",
     "hedef: sorudan anla": "Ziel: aus der Frage",
     "Neden ve hedef dolduruldu: \"En iyi zinciri bul\" ile ara adımlı zincir aranır.": "Ursache und Ziel eingetragen: Nutze „Beste Kette finden“, um eine Kette mit Zwischenschritten zu suchen.",
-    "Gelişmiş → Zincir bölümünü bu neden ve hedefle doldurur; \"En iyi zinciri bul\" ile ara adımlı zincir aranır.": "Füllt Erweitert → Kette mit dieser Ursache und diesem Ziel; „Beste Kette finden“ sucht dann eine Kette mit Zwischenschritten.",
     "Soruda hedef bulunamadı: hisse kodunu büyük harfle (THYAO) ya da şirketin tam adını yaz, ya da listeden bir hedef seç.": "Kein Ziel in der Frage gefunden: Schreibe den Ticker in Großbuchstaben (THYAO) oder den vollständigen Firmennamen, oder wähle ein Ziel aus der Liste.",
     "Soruda ölçülebilir bir olay türü bulunamadı; hedefi etkileyen bütün olaylar gösteriliyor.": "In der Frage wurde kein messbarer Ereignistyp gefunden; alle Ereignisse, die das Ziel beeinflussen, werden angezeigt.",
     "Brent petrol": "Brent-Rohöl",
@@ -2322,7 +2318,17 @@
     "Tabloda bu bölümün serilerinden hiçbiri yok (veriyi yeniden hazırla)": "Die Tabelle enthält keine Reihe dieses Bereichs (Daten erneut vorbereiten)",
     "Olay türü listede yok": "Der Ereignistyp ist nicht in der Liste",
     "Seçilebilen kip hisse ya da durum olmalı": "Der gewählte Modus muss hisse oder durum sein",
-    "Kip seçilince hedef de seçilmeli": "Wird ein Modus gewählt, muss auch ein Ziel gewählt werden"
+    "Kip seçilince hedef de seçilmeli": "Wird ein Modus gewählt, muss auch ein Ziel gewählt werden",
+    "2. Diğer bölümler → Zincir: \"Neden\" listesinden seriyi, yanındaki ikinci kutudan hangi günlerin olay sayılacağını seçersin. Fiyatta sert yükseliş ya da düşüş (en uç %10 gün), faizde artırım ya da indirim, makro seride yükseldi ya da düştü, takvimde olay günü.": "2. Weitere Bereiche → Kette: Wähle die Reihe in der Liste „Ursache“ und im zweiten Feld daneben, welche Tage als Ereignis zählen. Kurs: starker Anstieg oder Rückgang (die extremsten 10 % der Tage); Zins: Erhöhung oder Senkung; Makroreihe: gestiegen oder gefallen; Kalender: Ereignistag.",
+    "Diğer bölümler ▾": "Weitere Bereiche ▾",
+    "Diğer bölümler ▴": "Weitere Bereiche ▴",
+    "Diğer bölümler → Zincir bölümünü bu neden ve hedefle doldurur; \"En iyi zinciri bul\" ile ara adımlı zincir aranır.": "Füllt Weitere Bereiche → Kette mit dieser Ursache und diesem Ziel; „Beste Kette finden“ sucht dann eine Kette mit Zwischenschritten.",
+    "Jeopolitik risk (vekil ölçü: gazete haberlerinin payı; sadece neden olabilir)": "Geopolitisches Risiko (Ersatzmaß: Anteil der Zeitungsartikel; nur als Ursache)",
+    "Jeopolitik risk endeksi (GPR)": "Geopolitischer Risikoindex (GPR)",
+    "Jeopolitik risk – eylemler (GPR)": "Geopolitisches Risiko – Handlungen (GPR)",
+    "Jeopolitik risk – tehditler (GPR)": "Geopolitisches Risiko – Drohungen (GPR)",
+    "yatışma (en sert %10 düşüş)": "Entspannung (stärkste 10 % Rückgang)",
+    "sıçrama (en sert %10 yükseliş)": "Sprung (stärkste 10 % Anstieg)"
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -2985,7 +2991,6 @@
     "Toplam {} arama kayıtlı. Aynı hedef {} saat içinde yeniden sorulursa arama yapılmaz, kayıttaki sonuç kullanılır. Satırlar YZ çıkarımıdır; ölçüm değildir.": "Insgesamt {1} Suchen protokolliert. Wird dasselbe Ziel innerhalb von {2} Stunden erneut gefragt, wird nicht gesucht und das protokollierte Ergebnis verwendet. Die Zeilen sind KI-Ableitung, keine Messungen.",
     "Olay tahminleri: {} kayıt; ileri testte tutuyor {}, tutmuyor {}, bekliyor {}.": "Ereignisprognosen: {1} protokolliert; im Forward-Test halten {2}, halten nicht {3}, warten {4}.",
     "Sadece başlangıç gününden sonraki olaylar sayılır; parantez içi penceresi henüz kapanmamış olaylardır. Tutuyor: tahmin yönünde fark şansla açıklanamıyor. Tutmuyor: {} yeni olay birikti ve fark hâlâ belirgin değil. Büyük hareket tahminlerinde oranlar yükselme değil, büyük hareket sıklığıdır. \"Sonraki N gün\" tahminlerinde pencere olay günü ve ertesi gün bittikten sonra başlar.": "Nur Ereignisse nach dem Starttag zählen; die Zahl in Klammern sind Ereignisse, deren Fenster noch nicht geschlossen ist. Hält: Der Unterschied in der prognostizierten Richtung lässt sich nicht durch Zufall erklären. Hält nicht: {1} neue Ereignisse haben sich angesammelt, und der Unterschied ist immer noch nicht klar. Bei Prognosen großer Bewegungen sind die Quoten Quoten großer Bewegungen, keine Anstiegsquoten. Bei Prognosen „folgende N Tage“ beginnt das Fenster, wenn Ereignistag und Folgetag vorbei sind.",
-    "{} belirgin sonuç ileri testte izleniyor ({} yeni): kayıttan sonraki olaylarla sınanır, durum Gelişmiş → Kayıt bölümünde.": "{1} klare Ergebnisse werden im Forward-Test verfolgt ({2} neu): Sie werden an späteren Ereignissen geprüft; den Status siehst du unter Erweitert → Protokoll.",
     "İlk {} sembol analiz edilir.": "Nur die ersten {1} Symbole werden analysiert.",
     "Geçmiş yetersiz ({} yıl)": "Nicht genug Historie ({1} Jahre)",
     "Son {} yılın %{}'i bundan düşük ya da eşit": "{2} % der letzten {1} Jahre lagen auf oder unter diesem Wert",
@@ -3014,7 +3019,6 @@
     "{n} günde düşer": "fällt innerhalb von {1} Tagen",
     "{n} işlem günü kaldı": "noch {1} Handelstage",
     "{} ana tahmin süresini bekliyor. Karneye sadece her cevabın ilk zinciri (modelin en olası bulduğu) girer: {} alternatif zincir ve aynı seride penceresi üst üste binen {} tahmin sayılmaz.": "{1} Hauptprognosen warten auf den Ablauf ihrer Frist. In die Bilanz geht nur die erste Kette jeder Antwort ein (die das Modell für am wahrscheinlichsten hält): {2} alternative Ketten und {3} Prognosen, deren Fenster sich auf derselben Reihe mit einem anderen überschneidet, werden nicht gezählt.",
-    "{} tahmin ileri teste yazıldı ({} yeni): süresi dolunca gerçekleşenle karşılaştırılır, durum Gelişmiş → Kayıt bölümünde. Karneye sadece ana tahmin girer.": "{1} Prognosen wurden für den Forward-Test protokolliert ({2} neu): Nach Ablauf der Frist werden sie mit dem tatsächlichen Verlauf verglichen; den Status siehst du unter Erweitert → Protokoll. In die Bilanz geht nur die Hauptprognose ein.",
     "Strateji fikirleri (son oturum: {})": "Strategieideen (letzte Sitzung: {1})",
     "Bu fikir {} listesinde bulundu ({} sembol). O semboller sayıma girmez: strateji zaten onlara uydu; sonuçları ayrıca gösterilir.": "Diese Idee wurde in der Liste {1} gefunden ({2} Symbole). Diese Symbole werden nicht gezählt: Die Strategie wurde bereits an sie angepasst; ihre Ergebnisse werden getrennt gezeigt.",
     "{} test ediliyor ({}/{})…": "{1} wird getestet ({2}/{3})…",
@@ -3029,6 +3033,9 @@
     "{} olay türü {} seriye karşı ölçüldü: {} ölçüm birlikte düzeltildi; {} satırda belirgin fark var.": "{1} Ereignistypen wurden gegen {2} Reihen gemessen: {3} Messungen gemeinsam korrigiert; {4} Zeilen zeigen einen klaren Unterschied.",
     "{} örnek, {} seride belirgin fark": "{1} Fälle, klarer Unterschied bei {2} Reihen",
     "Ölçülmeyen güncel olaylar ({})": "Nicht gemessene aktuelle Ereignisse ({1})",
-    "En çok {} olay türü birlikte ölçülür (tablo büyüdükçe düzeltme sertleşir). Tek tek ölçmek için Olay listesinden seç.": "Höchstens {1} Ereignistypen werden gemeinsam gemessen (je größer die Tabelle, desto strenger die Korrektur). Um einen einzeln zu messen, wähle ihn in der Ereignisliste."
+    "En çok {} olay türü birlikte ölçülür (tablo büyüdükçe düzeltme sertleşir). Tek tek ölçmek için Olay listesinden seç.": "Höchstens {1} Ereignistypen werden gemeinsam gemessen (je größer die Tabelle, desto strenger die Korrektur). Um einen einzeln zu messen, wähle ihn in der Ereignisliste.",
+    "{} belirgin sonuç ileri testte izleniyor ({} yeni): kayıttan sonraki olaylarla sınanır, durum Diğer bölümler → Kayıt bölümünde.": "{1} klare Ergebnisse werden im Forward-Test verfolgt ({2} neu): Sie werden an späteren Ereignissen geprüft; den Status siehst du unter Weitere Bereiche → Protokoll.",
+    "{} tahmin ileri teste yazıldı ({} yeni): süresi dolunca gerçekleşenle karşılaştırılır, durum Diğer bölümler → Kayıt bölümünde. Karneye sadece ana tahmin girer.": "{1} Prognosen wurden für den Forward-Test protokolliert ({2} neu): Nach Ablauf der Frist werden sie mit dem tatsächlichen Verlauf verglichen; den Status siehst du unter Weitere Bereiche → Protokoll. In die Bilanz geht nur die Hauptprognose ein.",
+    "{}: jeopolitik risk endeksi ({}) sadece neden olabilir": "{1}: Der geopolitische Risikoindex ({2}) kann nur Ursache sein"
   }
 }

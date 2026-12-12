@@ -866,3 +866,19 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 **Dokunulacak dosyalar:** `src/vela/causal/sections.py` (yeni), `src/vela/causal/analog.py`, `src/vela/causal/ask.py`, `src/vela/web/causal_api.py`, `src/vela/web/app.py`, `src/vela/web/static/js/api.js`, `src/vela/web/static/js/causal-ask.js`, `src/vela/web/static/js/causal.js`, `src/vela/web/static/index.html`, `src/vela/web/static/css/app.css`, `src/vela/web/static/i18n/en.json`, `src/vela/web/static/i18n/de.json`, testler.
 
 **Kapsam dışı:** Yeni olay türü; sektör tanımlarının değişmesi; sekme adı (G-531 ile "İlişki istatistiği" oldu).
+
+## [x] G-480: İlişki istatistiği denetim bulguları: okunur adlar, GPR neden olarak, "Gelişmiş" etiketi (denetim 12.12)
+
+**Hedef:** Özellik denetiminin (12.12) bu sekmedeki üç bulgusu: (1) Zincir, Arama ve Derin arama neden listelerinde faiz ve takvim serileri ham kodla görünüyor (faiz:TRY, tcmb_faiz); (2) jeopolitik risk endeksi (GPR) bu listelerde neden olarak seçilemiyor; (3) eski bölümleri açan "Gelişmiş ▾" düğmesi Zincir içindeki "Gelişmiş" kurucuyla karışıyor.
+
+**Bitme şartı (test):**
+- Neden listelerinde dış seriler ve takvim olayları okunur adla (Politika faizi – Türkiye, TCMB faiz kararı (PPK))
+- GPR serileri neden listelerinde ayrı grupta ("vekil ölçü", "sadece neden olabilir"); hedef ve adım olamaz
+- GPR nedeninde olay gazetenin çıktığı güne kayar (tabloda D günü ertesi günün gazetesidir); diğer seriler değişmez
+- GPR yön listesi motorun ölçtüğünü söyler: yatışma / sıçrama (en sert %10 gün)
+- Eski bölümlerin düğmesi "Diğer bölümler ▾"; bu yola işaret eden metinler de
+- Yeni metinlerin İngilizcesi ve Almancası
+
+**Dokunulacak dosyalar:** `src/vela/causal/propose.py`, `src/vela/causal/chain.py`, `src/vela/causal/search.py`, `src/vela/web/static/index.html`, `src/vela/web/static/js/causal.js`, `src/vela/web/static/js/causal-ask.js`, `src/vela/web/static/js/guide.js`, `src/vela/web/static/i18n/en.json`, `src/vela/web/static/i18n/de.json`, testler.
+
+**Kapsam dışı:** Olay kütüphanesindeki GPR olayları (tepki penceresi olaydan önceki kapanıştan başlar, kayma gerekmez); `ui/compare.py` ve arayüzün çağırmadığı API uçları (denetimin diğer bulguları).

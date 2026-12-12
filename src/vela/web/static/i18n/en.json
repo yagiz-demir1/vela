@@ -1260,7 +1260,6 @@
     "3. Farkın şans eseri çıkıp çıkamayacağı test edilir; çok deneme yapıldıysa düzeltilir. 30'dan az olay varsa sonuç \"yetersiz\" yazar.": "3. It tests whether the difference could be due to chance; with many trials the test is corrected. With fewer than 30 events the result says \"insufficient\".",
     "4. Sonuç ilişkidir, kanıt değil: ortak bir üçüncü neden (ör. küresel risk iştahı) aynı tabloyu üretebilir.": "4. The result is an association, not proof: a common third cause (e.g. global risk appetite) can produce the same picture.",
     "1. Soru: sorunu yaz ve \"Sor\"a bas (ör. \"TCMB faiz artırırsa GARAN ne olur?\"). Gemini sadece soruyu sınıflar; bütün sayılar ölçümdür.": "1. Question: type your question and press \"Ask\" (e.g. \"What happens to GARAN if the CBRT raises rates?\"). Gemini only classifies the question; every number is a measurement.",
-    "2. Gelişmiş → Zincir: \"Neden\" listesinden seriyi, yanındaki ikinci kutudan hangi günlerin olay sayılacağını seçersin. Fiyatta sert yükseliş ya da düşüş (en uç %10 gün), faizde artırım ya da indirim, makro seride yükseldi ya da düştü, takvimde olay günü.": "2. Advanced → Chain: pick the series in the \"Cause\" list and, in the second box next to it, which days count as the event. Price: sharp rise or fall (the most extreme 10% of days); rate: hike or cut; macro series: rose or fell; calendar: event day.",
     "3. \"Zincir kur\": yazdığın gelişmeden Gemini neden-sonuç zincirleri kurar. Mekanizma \"YZ çıkarımı\" diye etiketlenir; sadece ölçülebilen adımlar motorla ölçülür.": "3. \"Build chain\": Gemini builds cause-and-effect chains from the development you type. The mechanism is labelled \"AI inference\"; only measurable steps are measured by the engine.",
     "4. Bütün sonuçlar geçmişteki ilişkiyi gösterir; yatırım tavsiyesi değildir. Rehber Ayarlar → Rehber'den yeniden açılır.": "4. All results show past associations; they are not investment advice. The guide reopens from Settings → Guide.",
     "Strateji atölyesi: sonuç geçmişi": "Strategy workshop: result history",
@@ -1935,8 +1934,6 @@
     "Nadir değişen seriler (politika faizi gibi) az olay verir; olay sayısı azsa sonuç çıkmaz.": "Rarely changing series (like the policy rate) give few events; with too few events there is no result.",
     "Derin arama sekmesi 5 adıma kadar ve büyük hareketleri de tarar.": "The Deep search tab scans up to 5 steps and big moves too.",
     "Hedefsiz yeniden ara": "Search again without a target",
-    "Gelişmiş ▾": "Advanced ▾",
-    "Gelişmiş ▴": "Advanced ▴",
     "Elle zincir kurma, derin arama, sektör araması, Gemini önerisi, sert hareketler ve deneme kaydı": "Manual chain builder, deep search, sector search, Gemini proposals, sharp moves and the trial log",
     "Sorunu yaz: TCMB faiz artırırsa THYAO ne olur?": "Type your question: What happens to THYAO if the TCMB raises rates?",
     "Boş bırakırsan hedef sorudan anlaşılır (kod büyük harfle ya da şirketin tam adı). Seçersen sorudaki ad yerine bu kullanılır.": "Leave empty to take the target from the question (ticker in capitals or the company's full name). If you pick one, it is used instead of the name in the question.",
@@ -2012,7 +2009,6 @@
     "Soru çözülüyor ve ölçülüyor…": "Parsing the question and measuring…",
     "hedef: sorudan anla": "target: from the question",
     "Neden ve hedef dolduruldu: \"En iyi zinciri bul\" ile ara adımlı zincir aranır.": "Cause and target filled in: use \"Find the best chain\" to search for a chain with intermediate steps.",
-    "Gelişmiş → Zincir bölümünü bu neden ve hedefle doldurur; \"En iyi zinciri bul\" ile ara adımlı zincir aranır.": "Fills Advanced → Chain with this cause and target; \"Find the best chain\" then searches for a chain with intermediate steps.",
     "Soruda hedef bulunamadı: hisse kodunu büyük harfle (THYAO) ya da şirketin tam adını yaz, ya da listeden bir hedef seç.": "No target found in the question: write the ticker in capitals (THYAO) or the company's full name, or pick a target from the list.",
     "Soruda ölçülebilir bir olay türü bulunamadı; hedefi etkileyen bütün olaylar gösteriliyor.": "No measurable event type was found in the question; all events affecting the target are shown.",
     "Brent petrol": "Brent crude",
@@ -2322,7 +2318,17 @@
     "Tabloda bu bölümün serilerinden hiçbiri yok (veriyi yeniden hazırla)": "The table has none of this section's series (prepare the data again)",
     "Olay türü listede yok": "The event type is not in the list",
     "Seçilebilen kip hisse ya da durum olmalı": "The chosen mode must be hisse or durum",
-    "Kip seçilince hedef de seçilmeli": "When a mode is chosen a target must be chosen too"
+    "Kip seçilince hedef de seçilmeli": "When a mode is chosen a target must be chosen too",
+    "2. Diğer bölümler → Zincir: \"Neden\" listesinden seriyi, yanındaki ikinci kutudan hangi günlerin olay sayılacağını seçersin. Fiyatta sert yükseliş ya da düşüş (en uç %10 gün), faizde artırım ya da indirim, makro seride yükseldi ya da düştü, takvimde olay günü.": "2. More sections → Chain: pick the series in the \"Cause\" list and, in the second box next to it, which days count as the event. Price: sharp rise or fall (the most extreme 10% of days); rate: hike or cut; macro series: rose or fell; calendar: event day.",
+    "Diğer bölümler ▾": "More sections ▾",
+    "Diğer bölümler ▴": "More sections ▴",
+    "Diğer bölümler → Zincir bölümünü bu neden ve hedefle doldurur; \"En iyi zinciri bul\" ile ara adımlı zincir aranır.": "Fills More sections → Chain with this cause and target; \"Find the best chain\" then searches for a chain with intermediate steps.",
+    "Jeopolitik risk (vekil ölçü: gazete haberlerinin payı; sadece neden olabilir)": "Geopolitical risk (proxy measure: share of newspaper articles; cause only)",
+    "Jeopolitik risk endeksi (GPR)": "Geopolitical risk index (GPR)",
+    "Jeopolitik risk – eylemler (GPR)": "Geopolitical risk – acts (GPR)",
+    "Jeopolitik risk – tehditler (GPR)": "Geopolitical risk – threats (GPR)",
+    "yatışma (en sert %10 düşüş)": "easing (sharpest 10% fall)",
+    "sıçrama (en sert %10 yükseliş)": "spike (sharpest 10% rise)"
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -2985,7 +2991,6 @@
     "Toplam {} arama kayıtlı. Aynı hedef {} saat içinde yeniden sorulursa arama yapılmaz, kayıttaki sonuç kullanılır. Satırlar YZ çıkarımıdır; ölçüm değildir.": "{1} searches logged in total. If the same target is asked again within {2} hours, no search is run and the logged result is used. The rows are AI inference, not measurements.",
     "Olay tahminleri: {} kayıt; ileri testte tutuyor {}, tutmuyor {}, bekliyor {}.": "Event predictions: {1} logged; in the forward test {2} holding, {3} not holding, {4} waiting.",
     "Sadece başlangıç gününden sonraki olaylar sayılır; parantez içi penceresi henüz kapanmamış olaylardır. Tutuyor: tahmin yönünde fark şansla açıklanamıyor. Tutmuyor: {} yeni olay birikti ve fark hâlâ belirgin değil. Büyük hareket tahminlerinde oranlar yükselme değil, büyük hareket sıklığıdır. \"Sonraki N gün\" tahminlerinde pencere olay günü ve ertesi gün bittikten sonra başlar.": "Only events after the start day count; the number in brackets is events whose window has not closed yet. Holding: the difference in the predicted direction cannot be explained by chance. Not holding: {1} new events have accumulated and the difference is still not clear. For big-move predictions the rates are big-move rates, not rise rates. For \"following N days\" predictions the window starts once the event day and the next day are over.",
-    "{} belirgin sonuç ileri testte izleniyor ({} yeni): kayıttan sonraki olaylarla sınanır, durum Gelişmiş → Kayıt bölümünde.": "{1} clear results are tracked in the forward test ({2} new): they are checked against later events; see Advanced → Log for the status.",
     "İlk {} sembol analiz edilir.": "Only the first {1} symbols are analysed.",
     "Geçmiş yetersiz ({} yıl)": "Not enough history ({1} years)",
     "Son {} yılın %{}'i bundan düşük ya da eşit": "{2}% of the last {1} years were at or below this",
@@ -3014,7 +3019,6 @@
     "{n} günde düşer": "falls within {1} days",
     "{n} işlem günü kaldı": "{1} trading days left",
     "{} ana tahmin süresini bekliyor. Karneye sadece her cevabın ilk zinciri (modelin en olası bulduğu) girer: {} alternatif zincir ve aynı seride penceresi üst üste binen {} tahmin sayılmaz.": "{1} main predictions are waiting for their horizon. Only the first chain of each answer (the one the model finds most likely) enters the scorecard: {2} alternative chains and {3} predictions whose window overlaps another on the same series are not counted.",
-    "{} tahmin ileri teste yazıldı ({} yeni): süresi dolunca gerçekleşenle karşılaştırılır, durum Gelişmiş → Kayıt bölümünde. Karneye sadece ana tahmin girer.": "{1} predictions were logged for the forward test ({2} new): when the horizon ends they are compared with what happened; see Advanced → Log for the status. Only the main prediction enters the scorecard.",
     "Strateji fikirleri (son oturum: {})": "Strategy ideas (last session: {1})",
     "Bu fikir {} listesinde bulundu ({} sembol). O semboller sayıma girmez: strateji zaten onlara uydu; sonuçları ayrıca gösterilir.": "This idea was found on the {1} list ({2} symbols). Those symbols are not counted: the strategy was already fitted to them; their results are shown separately.",
     "{} test ediliyor ({}/{})…": "Testing {1} ({2}/{3})…",
@@ -3029,6 +3033,9 @@
     "{} olay türü {} seriye karşı ölçüldü: {} ölçüm birlikte düzeltildi; {} satırda belirgin fark var.": "{1} event types were measured against {2} series: {3} measurements corrected together; {4} rows show a clear difference.",
     "{} örnek, {} seride belirgin fark": "{1} cases, clear difference in {2} series",
     "Ölçülmeyen güncel olaylar ({})": "Current events not measured ({1})",
-    "En çok {} olay türü birlikte ölçülür (tablo büyüdükçe düzeltme sertleşir). Tek tek ölçmek için Olay listesinden seç.": "At most {1} event types are measured together (the larger the table, the harsher the correction). To measure one on its own, pick it from the Event list."
+    "En çok {} olay türü birlikte ölçülür (tablo büyüdükçe düzeltme sertleşir). Tek tek ölçmek için Olay listesinden seç.": "At most {1} event types are measured together (the larger the table, the harsher the correction). To measure one on its own, pick it from the Event list.",
+    "{} belirgin sonuç ileri testte izleniyor ({} yeni): kayıttan sonraki olaylarla sınanır, durum Diğer bölümler → Kayıt bölümünde.": "{1} clear results are tracked in the forward test ({2} new): they are checked against later events; see More sections → Log for the status.",
+    "{} tahmin ileri teste yazıldı ({} yeni): süresi dolunca gerçekleşenle karşılaştırılır, durum Diğer bölümler → Kayıt bölümünde. Karneye sadece ana tahmin girer.": "{1} predictions were logged for the forward test ({2} new): when the horizon ends they are compared with what happened; see More sections → Log for the status. Only the main prediction enters the scorecard.",
+    "{}: jeopolitik risk endeksi ({}) sadece neden olabilir": "{1}: the geopolitical risk index ({2}) can only be a cause"
   }
 }

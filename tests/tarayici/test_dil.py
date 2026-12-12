@@ -357,7 +357,8 @@ def test_english_causal_page_shows_no_turkish_text(app):
         assert turkish_leftovers(app) == []
     assert app.page.inner_text("#nd-tek-yeniden") == "Search again"
     app.page.fill("#nd-tek-metin", "")
-    app.page.click("#nd-eski-ac")  # eski bölümler "Advanced" altında
+    assert app.page.inner_text("#nd-eski-ac") == "More sections ▾"  # G-480: Zincir içindeki "Advanced" ile karışmaz
+    app.page.click("#nd-eski-ac")  # eski bölümler "More sections" altında
     app.page.click("#nedensellik .alt-sekme[data-bolum='kayit']")  # G-470: haber kaydı tablosu
     app.page.wait_for_selector("#nd-haber-kayit table tbody tr")
     assert "searches logged in total" in app.page.inner_text("#nd-haber-kayit")
@@ -367,6 +368,10 @@ def test_english_causal_page_shows_no_turkish_text(app):
     assert "No main prediction has reached its horizon yet." in predictions
     assert turkish_leftovers(app) == []
     app.page.click("#nedensellik .alt-sekme[data-bolum='zincir']")
+    assert app.page.inner_text("#nd-neden option[value='jeopolitik:gpr_eylem']") == "Geopolitical risk – acts (GPR)"  # G-480
+    app.page.select_option("#nd-neden", "jeopolitik:gpr_eylem")
+    assert app.page.locator("#nd-neden-yon option").all_inner_texts() == ["easing (sharpest 10% fall)", "spike (sharpest 10% rise)"]
+    app.page.select_option("#nd-neden", "close:BZ=F")
     app.page.click("#nd-oto")  # G-371: sade zincir sonucu da çevrilir
     app.page.wait_for_function("() => document.querySelector('#nd-oto-sonuc').textContent.includes('candidates screened')")
     assert turkish_leftovers(app) == []
