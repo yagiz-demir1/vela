@@ -1496,3 +1496,8 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
   Strategiewerkstatt, Marktübersicht, Einstellungen; hitap "du".
 - **Sayılar:** Almancada ayraçlar Türkçeyle aynı (1.234,5); sadece yüzde işareti boşlukla sona geçer ("44,8 %").
 - **Neden:** Ayrı bir çeviri altyapısı (i18next vb.) gerekmedi; mevcut yapı 3. dili tek dosya ve birkaç satırla taşıyor.
+
+## 2026-12-12 · İleri test sekmesi yerine çapraz test; şans hesabı etkin sembol sayısıyla (G-540)
+- **Karar:** "İleri test" sekmesi arayüzden kalktı; yerine Strateji fikirleri'nin sağında "Çapraz test". Karne ve kağıt işlem ekranları silindi, sunucu kodu ve kayıtlar kaldı (Yağız kartı 12.12 16:39 UTC: "Arayüzden kaldır, veriyi sakla"). Açık kağıt takipleri `js/paper-background.js` ile arka planda yazılmaya devam eder. Zincir karnesi Nedensellik sayfasında zaten var.
+- **Şans hesabı:** Yenme ölçüsü toplu testle aynı (Sharpe > al-tut Sharpe). Aynı piyasadaki semboller bağımsız değil: tek yönlü binom, sembollerin günlük fazla getirilerinin ortalama korelasyonuyla küçültülmüş etkin sayıyla (n / (1 + (n − 1)ρ)) hesaplanır. Düz hesap (her sembol bağımsız) şansı olduğundan küçük gösterirdi.
+- **Keşif evreni:** Fikrin bulunduğu semboller sayılmaz (strateji onlara uydurulmuştu), ayrıca gösterilir. Sadece geliştirme dönemi; her sembol bir deneme olarak kaydedilir.

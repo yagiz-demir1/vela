@@ -676,7 +676,6 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .piyasa-tablosu svg.kivilcim polyline { fill: none; stroke-width: 1.4; }
 
 /* İleri test günlüğü sayfası (06.12) */
-.piyasa-tablosu svg.kivilcim polyline.kiyas { stroke: #787b86; stroke-dasharray: 3 2; }
 
 /* Üst çubuk (06.12): yeni sayfa düğmeleriyle metinler iki satıra bölünmesin; dar pencerede düğmeler alt satıra geçer. */
 .ust { flex-wrap: wrap; row-gap: 6px; }
