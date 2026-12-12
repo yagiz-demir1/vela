@@ -38,12 +38,13 @@ import threading
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
+from typing import Literal
 
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
-from vela.causal import analog, ask as ask_module, auto, chain_card, confound, deep, events, explain, forward, loop, news_chain, propose, question, scorecard, search, sharp, situation, stock_view, trials, workspace
+from vela.causal import analog, ask as ask_module, auto, chain_card, confound, deep, events, explain, forward, headlines, loop, news_chain, propose, question, scorecard, search, sharp, situation, stock_view, trials, workspace
 from vela.data import news, news_sync
 
 MARKETS = {"BIST": "close:XU100.IS", "XETRA": "close:^GDAXI", "NASDAQ": "close:^NDX", "NYSE": "close:^GSPC",
@@ -144,7 +145,10 @@ class AnalogBody(BaseModel):
 class AskBody(BaseModel):
     question: str = Field(min_length=3, max_length=1000)
     target: str | None = Field(None, max_length=200)
-    news: bool = False  # durum kipinde Google aramalı haber taraması (ücretli anahtar; aylık sınıra sayılır)
+    news: bool = False  # güncel haberler de kullanılsın (kaynak: `news_source`)
+    # G-477: "rss" = haber sitelerinin RSS başlıkları, Gemini ön elemesi (ücretsiz anahtar yeter);
+    # "google" = Google aramalı Gemini (ücretli anahtar; aylık sınıra sayılır)
+    news_source: Literal["rss", "google"] = "google"
     strong: bool = False
     refresh: bool = False  # G-470: son 24 saatte aranmış olsa da haberleri yeniden ara
     chain: bool = False  # G-474: soru bir öncül sayılır; Gemini zincir kurar, motor adımları etiketler
@@ -317,12 +321,18 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
                 return make_search(strong=body.strong)(prompt, schema=schema)
 
             try:
+                if body.news_source == "rss":  # G-477: hedeften bağımsız genel gündem; arama sınırına sayılmaz
+                    return headlines.run(panel, model, cache=situation.Cache(workspace.folder() / situation.CACHE_FILE),
+                                         fetch=news_fetch, today=situation.now(), refresh=body.refresh, log=news_log(),
+                                         variant="güçlü" if body.strong else "")
                 return situation.run(panel, target, label, search, budget=search_budget(),
                                      cache=situation.Cache(workspace.folder() / situation.CACHE_FILE),
                                      today=situation.now(), variant="güçlü" if body.strong else "",
                                      refresh=body.refresh, log=news_log())
             except HTTPException as error:
                 raise ask_module.SearchFailed(str(error.detail)) from None
+            except headlines.Unreadable as error:
+                raise ask_module.SearchFailed(str(error)) from None
             except Exception as error:  # kota, ağ: ölçülen olaylar yine gösterilir
                 raise ask_module.SearchFailed(f"Gemini: {error}") from None
 

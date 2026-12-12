@@ -795,3 +795,46 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 **Dokunulacak dosyalar:** `src/vela/web/static/index.html`, `src/vela/web/static/js/guide.js`, `src/vela/web/static/js/scorecard.js`, `src/vela/web/scorecard_api.py`, `src/vela/web/static/i18n/en.json`, testler.
 
 **Kapsam dışı:** Hesaplar; Almanca sözlük (`de.json`, G-450 henüz birleşmedi: hangisi sonra birleşirse yeni metinlerin Almancasını ekler); "nedensellik kanıtı değildir" uyarıları (kavramı anlatır, sekme adı değil).
+
+## [x] G-477: Haber kaynağı RSS başlıkları olsun; Gemini ücretsiz anahtarla ön eleme yapsın (Yağız kararı 12.12)
+
+**Hedef:** Yağız genel Google araması yerine iyi haber sitelerinin RSS başlıklarını istedi (CNBC, MarketWatch, Investing.com, Bloomberg HT, AA ekonomi). Başlıklar çekilsin; Gemini tek çağrıda (ücretsiz anahtar) "önemli mi, hangi olay türü" diye tarasın; çıkan olay türleri bugünkü akışa (güncel durum, zincir kipi, haber kaydı) girsin. Google araması isteğe bağlı kalsın.
+
+**Bitme şartı (test):**
+- Başlıklar kaynaklardan okunur: son 48 saat, aynı başlık bir kez, en çok 80; bir kaynak okunamazsa diğerleri kullanılır ve okunamayan kaynak adıyla bildirilir; hiçbiri okunamazsa açık hata
+- Model tek çağrıda numaralı başlıkları tarar; sadece listedeki olay kodları ve var olan numaralar kabul edilir, en çok 10 satır; başlıklar istemde "veri" olarak işaretlidir
+- Sonuç `situation.run` ile aynı biçimdedir (soru kutusu ve zincir kipi değişmeden kullanır); 3 saat içinde yeniden tarama yapılmaz ("Yeniden tara" hariç); her tarama haber kaydına yazılır (başlık, bağlantı, tür, tek cümle özet; haber metni yok)
+- `POST /api/causal/ask` `news_source` alır: "rss" (varsayılan) ya da "google"; arayüzde seçim kutusu, tarama satırında taranan başlık sayısı ve okunamayan kaynaklar
+- Yeni metinlerin İngilizcesi
+
+**Dokunulacak dosyalar:** `src/vela/causal/headlines.py` (yeni), `src/vela/causal/ask.py`, `src/vela/web/causal_api.py`, `src/vela/web/app.py`, `src/vela/web/static/js/api.js`, `src/vela/web/static/js/causal-ask.js`, `src/vela/web/static/index.html`, `src/vela/web/static/i18n/en.json`, `tests/tarayici/sunucu.py`, testler.
+
+**Kapsam dışı:** Başlığın bağlantısını açıp okumak (G-478); üç bölümlü arayüz (G-479); basın başlıklarının saatlik gizli arşive (vela-veri) eklenmesi; zamanlanmış kendiliğinden tarama.
+
+## [ ] G-478: Önemli bulunan başlığın bağlantısı okunup özet ve olay türü kesinleşsin (Yağız kararı 12.12)
+
+**Hedef:** Ön elemede önemli bulunan başlıkların (en çok 5) sayfası analiz anında okunur; Gemini sayfa metninden tek cümlelik özeti ve olay türünü kesinleştirir. Metin saklanmaz. Sayfa okunamazsa (ücret duvarı, engel) başlıkla yetinilir ve satırda "sadece başlık" yazar.
+
+**Bitme şartı (test):**
+- Okunan sayfadan sadece düz metnin ilk bölümü modele gider; kayda metin yazılmaz
+- Okunamayan sayfa akışı durdurmaz; satır "sadece başlık" olarak işaretlenir
+- Sayfa metni istemde "veri" olarak işaretlidir; içindeki talimat uygulanmaz
+- Yeni metinlerin İngilizcesi
+
+**Dokunulacak dosyalar:** `src/vela/causal/headlines.py`, `src/vela/web/causal_api.py`, `src/vela/web/app.py`, `src/vela/web/static/js/api.js`, `src/vela/web/static/js/causal-ask.js`, `src/vela/web/static/i18n/en.json`, testler.
+
+**Kapsam dışı:** Ücret duvarını aşmak; sayfa metnini saklamak; Google ile teyit (ücretli anahtar gelince ayrı görev).
+
+## [ ] G-479: Soru bölümü üçe ayrılsın: Sektör, Makro, Hisse (Yağız isteği 12.12)
+
+**Hedef:** Yağız'ın istediği yapı: (1) Sektör: resmi kararlar ve haberlerden sektörlerin nasıl etkilendiği; (2) Makro: yeni haberlerin genel piyasa göstergelerini nasıl etkilediği; (3) Hisse: kullanıcı kendi hissesini sorunca etkiler (bugünkü hisse görünümü). Sektör ve Makro, taranan haberlerin olay türlerini bütün sektörlere / piyasa göstergelerine karşı tek tabloda ölçer (hepsi tek şans düzeltmesi ailesi).
+
+**Bitme şartı (test):**
+- Olay türü → bütün sektör serileri tablosu: her satırda oran, taban oran, n, düzeltilmiş hüküm; örnek azsa "örnek az"
+- Olay türü → piyasa göstergeleri (BIST 100, dolar/TL, petrol, altın, S&P 500, ABD 10 yıllık, VIX, dolar endeksi) tablosu, aynı kurallarla
+- Arayüzde üç düğme; serbest soru kutusu ve zincir kipi yerinde kalır
+- Yeni metinlerin İngilizcesi
+
+**Dokunulacak dosyalar:** `src/vela/causal/analog.py`, `src/vela/causal/ask.py`, `src/vela/web/causal_api.py`, `src/vela/web/app.py`, `src/vela/web/static/js/api.js`, `src/vela/web/static/js/causal-ask.js`, `src/vela/web/static/js/causal.js`, `src/vela/web/static/index.html`, `src/vela/web/static/css/app.css`, `src/vela/web/static/i18n/en.json`, testler.
+
+**Kapsam dışı:** Yeni olay türü; sektör tanımlarının değişmesi; "Nedensellik" adının değişmesi (ayrı iş).

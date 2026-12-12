@@ -1943,8 +1943,6 @@
     "Bir hisseyi ne etkiler?": "What affects a stock?",
     "Bir olay olursa ne olur?": "What happens after an event?",
     "Şu anki durum nasıl etkiler?": "How does the current situation affect it?",
-    "Güncel haberleri de ara (ücretli)": "Also search current news (paid)",
-    "Güncel durum sorusunda Gemini Google aramasıyla son günlerin haberlerini bulur ve sabit olay türlerine çevirir (YZ çıkarımı, kaynak bağlantılı). Ücretli anahtar ister (anahtarlar.env: GEMINI_UCRETLI_API_KEY); aramalar aylık sınıra sayılır. Kapalıyken sadece ölçülen olaylar kullanılır.": "For a current-situation question Gemini finds recent news with Google Search and maps it to fixed event types (AI inference, with source links). Needs a paid key (anahtarlar.env: GEMINI_UCRETLI_API_KEY); searches count toward the monthly cap. When off, only measured events are used.",
     "Hisse kodunu büyük harfle (THYAO) ya da şirketin tam adını yaz. Cevap geçmişteki benzer olaylardan ölçülür: olaydan sonra hedefin yükselme sıklığı olağan günlerle karşılaştırılır. Bu bir tepki ölçümüdür, nedensellik kanıtı ya da yatırım tavsiyesi değildir.": "Write the ticker in capitals (THYAO) or the company's full name. The answer is measured from similar past events: how often the target rose after the event is compared with ordinary days. This is a reaction measure, not proof of causality and not investment advice.",
     "Olay etkisi": "Event effect",
     "Hisse görünümü": "Stock view",
@@ -2034,7 +2032,6 @@
     "Örnek sayısı": "Cases",
     "Haber araması": "News search",
     "İlişki istatistiği sorularında ücretli haber aramasının aylık sınırı": "Monthly cap for the paid news search in relationship statistics questions",
-    "İlişki istatistiği → Soru bölümündeki \"Güncel haberleri de ara\" seçeneği Gemini'nin Google aramasını kullanır (ücretli anahtar). Aramalar aylık sayılır; sınıra gelince arama yapılmaz, sadece ölçülen olaylar gösterilir. Aynı hedef aynı gün ikinci kez aranmaz. Otomatik (zamanlanmış) arama yoktur.": "The \"Also search current news\" option under Relationship statistics → Question uses Gemini's Google Search (paid key). Searches are counted per month; at the cap no search is run and only measured events are shown. The same target is not searched twice on the same day. There are no automatic (scheduled) searches.",
     "Aylık arama sınırı": "Monthly search cap",
     "0 yazarsan haber araması hiç yapılmaz": "Enter 0 to never run a news search",
     "Sınır 0 ile 100000 arasında tam sayı olmalı.": "The cap must be a whole number between 0 and 100000.",
@@ -2215,7 +2212,22 @@
     "F/K eşiğin üstünde (pahalı)": "P/E above threshold (expensive)",
     "PD/DD eşiğin üstünde (pahalı)": "P/B above threshold (expensive)",
     "FD/FAVÖK eşiğin üstünde (pahalı)": "EV/EBITDA above threshold (expensive)",
-    "Ucuz işaret: geçmiş yüzdeliği %25 ya da altı, sektöre oran 0,8 ya da altı. Pahalı işaret: %75 ya da üstü, 1,25 ya da üstü. En az 1 yıllık geçmiş ve sektörde en az 3 şirket gerekir. Zarar eden şirkette F/K, bankalarda FD/FAVÖK hesaplanmaz. Ucuz görünmek fiyatın yükseleceği, pahalı görünmek düşeceği anlamına gelmez; değer yaklaşımının geçmişte işe yarayıp yaramadığını strateji panelindeki Diğer → Faktör testi ölçer.": "Cheap sign: history percentile 25% or lower, sector ratio 0.8 or lower. Expensive sign: 75% or higher, 1.25 or higher. Needs at least 1 year of history and at least 3 companies in the sector. P/E is not computed for loss-making companies, EV/EBITDA not for banks. Looking cheap does not mean the price will rise, nor looking expensive that it will fall; Other → Factor test in the strategy panel measures whether the value approach worked in the past."
+    "Ucuz işaret: geçmiş yüzdeliği %25 ya da altı, sektöre oran 0,8 ya da altı. Pahalı işaret: %75 ya da üstü, 1,25 ya da üstü. En az 1 yıllık geçmiş ve sektörde en az 3 şirket gerekir. Zarar eden şirkette F/K, bankalarda FD/FAVÖK hesaplanmaz. Ucuz görünmek fiyatın yükseleceği, pahalı görünmek düşeceği anlamına gelmez; değer yaklaşımının geçmişte işe yarayıp yaramadığını strateji panelindeki Diğer → Faktör testi ölçer.": "Cheap sign: history percentile 25% or lower, sector ratio 0.8 or lower. Expensive sign: 75% or higher, 1.25 or higher. Needs at least 1 year of history and at least 3 companies in the sector. P/E is not computed for loss-making companies, EV/EBITDA not for banks. Looking cheap does not mean the price will rise, nor looking expensive that it will fall; Other → Factor test in the strategy panel measures whether the value approach worked in the past.",
+    "Güncel haberleri de ara": "Also search current news",
+    "Güncel durum sorusunda ve Zincir kur'da son haberler de kullanılır; bulunan haberler sabit olay türlerine çevrilir (YZ çıkarımı). Kapalıyken sadece ölçülen olaylar kullanılır.": "The current-situation question and Build chain also use recent news; the news found is mapped to fixed event types (AI inference). When off, only measured events are used.",
+    "Haber kaynağı": "News source",
+    "Haber siteleri: CNBC, MarketWatch, Investing.com, Bloomberg HT ve AA'nın RSS başlıkları okunur, Gemini önemli olanları seçer (ücretsiz anahtar yeter; sadece başlık okunur). Google araması: Gemini hedef için Google'da arar (ücretli anahtar ister, anahtarlar.env: GEMINI_UCRETLI_API_KEY; aramalar aylık sınıra sayılır).": "News sites: RSS headlines from CNBC, MarketWatch, Investing.com, Bloomberg HT and AA are read and Gemini picks the important ones (a free key is enough; only headlines are read). Google search: Gemini searches Google for the target (needs a paid key, anahtarlar.env: GEMINI_UCRETLI_API_KEY; searches count toward the monthly cap).",
+    "Haber siteleri (RSS, ücretsiz)": "News sites (RSS, free)",
+    "Google araması (ücretli)": "Google search (paid)",
+    "Başlıklar son 3 saat içinde taranmıştı; o sonuç kullanıldı.": "The headlines were scanned within the last 3 hours; that result was used.",
+    "Okunamayan kaynaklar:": "Unreadable sources:",
+    "Tarama zamanı:": "Scan time:",
+    "Yeniden tara": "Scan again",
+    "Başlıkları şimdi yeniden okur ve tarar; arama sınırına sayılmaz.": "Reads and scans the headlines again now; does not count toward the search cap.",
+    "Genel gündem (RSS)": "General agenda (RSS)",
+    "İlişki istatistiği → Soru bölümündeki \"Güncel haberleri de ara\" seçeneği, kaynak olarak Google araması seçiliyken Gemini'nin Google aramasını kullanır (ücretli anahtar); haber siteleri (RSS) seçiliyken bu sınıra sayılmaz. Aramalar aylık sayılır; sınıra gelince arama yapılmaz, sadece ölçülen olaylar gösterilir. Aynı hedef aynı gün ikinci kez aranmaz. Otomatik (zamanlanmış) arama yoktur.": "The \"Also search current news\" option under Relationship statistics → Question uses Gemini's Google Search (paid key) when Google search is chosen as the source; with news sites (RSS) chosen it does not count toward this cap. Searches are counted per month; at the cap no search is run and only measured events are shown. The same target is not searched twice on the same day. There are no automatic (scheduled) searches.",
+    "Diğer (listede karşılığı yok)": "Other (not in the list)",
+    "Haber satırları YZ çıkarımıdır: Gemini'nin haber sitelerinin RSS başlıklarından seçip olay türüne çevirdiği başlıklar. Sadece başlık okunur, haberin metni okunmaz; çeviri yanlış olabilir. Ölçüm değildir: satırdaki geçmiş etki o olay türünün geçmiş örneklerinden gelir.": "News rows are AI inference: headlines that Gemini picked from the RSS feeds of news sites and mapped to an event type. Only the headline is read, not the article; the mapping can be wrong. They are not measurements: the past effect in a row comes from past cases of that event type."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -2907,6 +2919,8 @@
     "{n} günde düşer": "falls within {1} days",
     "{n} işlem günü kaldı": "{1} trading days left",
     "{} ana tahmin süresini bekliyor. Karneye sadece her cevabın ilk zinciri (modelin en olası bulduğu) girer: {} alternatif zincir ve aynı seride penceresi üst üste binen {} tahmin sayılmaz.": "{1} main predictions are waiting for their horizon. Only the first chain of each answer (the one the model finds most likely) enters the scorecard: {2} alternative chains and {3} predictions whose window overlaps another on the same series are not counted.",
-    "{} tahmin ileri teste yazıldı ({} yeni): süresi dolunca gerçekleşenle karşılaştırılır, durum Gelişmiş → Kayıt bölümünde. Karneye sadece ana tahmin girer.": "{1} predictions were logged for the forward test ({2} new): when the horizon ends they are compared with what happened; see Advanced → Log for the status. Only the main prediction enters the scorecard."
+    "{} tahmin ileri teste yazıldı ({} yeni): süresi dolunca gerçekleşenle karşılaştırılır, durum Gelişmiş → Kayıt bölümünde. Karneye sadece ana tahmin girer.": "{1} predictions were logged for the forward test ({2} new): when the horizon ends they are compared with what happened; see Advanced → Log for the status. Only the main prediction enters the scorecard.",
+    "Haber başlıkları tarandı: {} başlık, {} tanesi önemli bulundu.": "News headlines scanned: {1} headlines, {2} found important.",
+    "Hiçbir haber kaynağı okunamadı ({})": "No news source could be read ({1})"
   }
 }

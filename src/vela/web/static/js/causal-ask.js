@@ -5,7 +5,8 @@ import { askCausal, fetchCausalColumns } from './api.js';
 import { $, element } from './dom.js';
 import { locale, t } from './i18n.js';
 
-const NEWS_KEY = 'vela.nedensellik.haber'; // "Güncel haberleri de ara (ücretli)": varsayılan kapalı, seçim saklanır
+const NEWS_KEY = 'vela.nedensellik.haber'; // "Güncel haberleri de ara": varsayılan kapalı, seçim saklanır
+const SOURCE_KEY = 'vela.nedensellik.haberKaynagi'; // G-477: "rss" (varsayılan) ya da "google"
 const MODE = { olay: 'Olay etkisi', hisse: 'Hisse görünümü', durum: 'Güncel durum' };
 const VERDICT = {
   yukari: ['Yükselme sıklığı artıyor', 'tamam'], asagi: ['Yükselme sıklığı azalıyor', 'uyari'],
@@ -208,9 +209,35 @@ function stockAnswer(result) {
 // --- durum --------------------------------------------------------------------------------------------------------------
 
 // G-470: haberlerin ne zaman arandığı her cevapta yazar; kayıttan dönen cevapta "Yeniden ara" yeni arama yapar.
+// G-477: RSS başlık taraması; arama sınırına sayılmaz, okunamayan kaynaklar adıyla yazılır.
+function scanLine(situation) {
+  const fresh = situation.search.status === 'ok';
+  const line = element('p', 'soluk-not nd-tek-arama', fresh
+    ? `Haber başlıkları tarandı: ${situation.scanned} başlık, ${situation.inferred.length} tanesi önemli bulundu.`
+    : 'Başlıklar son 3 saat içinde taranmıştı; o sonuç kullanıldı.');
+  const failed = Object.keys(situation.failed ?? {});
+  if (failed.length) {
+    const names = element('span', 'nd-tek-okunamayan');
+    names.append('Okunamayan kaynaklar:', ' ', tools.dataSpan(`${failed.join(', ')}.`));
+    names.title = failed.map((name) => `${name}: ${situation.failed[name]}`).join('\n');
+    line.append(' ', names);
+  }
+  if (situation.searched_at) line.append(' ', 'Tarama zamanı:', ' ', tools.dataSpan(localTime(situation.searched_at)));
+  if (!fresh && last) {
+    const button = element('button', 'dugme', 'Yeniden tara');
+    button.type = 'button';
+    button.id = 'nd-tek-yeniden';
+    button.title = 'Başlıkları şimdi yeniden okur ve tarar; arama sınırına sayılmaz.';
+    button.addEventListener('click', () => send({ ...last, refresh: true }));
+    line.append(' ', button);
+  }
+  return line;
+}
+
 function searchLine(situation) {
   const search = situation.search ?? {};
   if (search.status === 'hata') return element('p', 'nd-uyari', `Haber araması yapılamadı: ${search.message}`);
+  if (situation.provider === 'rss') return scanLine(situation);
   if (search.status === 'sınır doldu') return element('p', 'nd-uyari', search.message);
   const budget = situation.budget ?? {};
   const line = element('p', 'soluk-not nd-tek-arama', search.status === 'ok'
@@ -232,9 +259,11 @@ function originCell(row) {
   if (!row.inferred) return tools.badge('Ölçüldü', 'tamam');
   const cell = element('span');
   cell.append(tools.badge('YZ çıkarımı', 'uyari'));
-  if (row.source && /^https?:\/\//.test(row.source)) {
+  const address = [row.url, row.source].find((value) => value && /^https?:\/\//.test(value)); // G-477: başlığın bağlantısı
+  if (row.source && row.source !== address) cell.append(' ', tools.dataSpan(row.source));
+  if (address) {
     const link = element('a', '', 'kaynak');
-    link.href = row.source;
+    link.href = address;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
     cell.append(' ', link);
@@ -294,6 +323,7 @@ function situationAnswer(result) {
   if (shown.length) nodes.push(currentTable(shown));
   else nodes.push(element('p', '', 'Son iki haftanın olaylarından hiçbiri bu hedefte geçmişte belirgin fark yaratmamış.'));
   if (rest.length) nodes.push(details(`Belirgin etkisi görülmeyen ya da ölçülemeyen güncel olaylar (${rest.length})`, currentTable(rest)));
+  if (result.situation.provider === 'rss' && result.situation.inferred.length) nodes.push(element('p', 'soluk-not', result.situation.note));
   if (result.similar) nodes.push(similarCard(result.similar));
   nodes.push(element('p', 'soluk-not', result.view.note), ...proxyNotes(result.view));
   if (result.current.some((row) => sized(row.effect))) nodes.push(element('p', 'soluk-not', result.view.size_note));
@@ -411,7 +441,7 @@ function ask(chain = false) {
   if ($('nd-tek-sor').disabled) return undefined;
   const question = $('nd-tek-metin').value.trim();
   if (question.length < 3) { tools.setStatus(chain ? 'Bir gelişme yaz.' : 'Bir soru yaz.', 'hata'); return undefined; }
-  return send({ question, target: $('nd-tek-hedef').value || null, news: $('nd-tek-haber').checked, strong: tools.strong(), chain });
+  return send({ question, target: $('nd-tek-hedef').value || null, news: $('nd-tek-haber').checked, news_source: $('nd-tek-kaynak').value, strong: tools.strong(), chain });
 }
 
 /** Hedef listesi: fiyat serileri (hisseler dahil); ilk seçenek "sorudan anla". */
@@ -448,5 +478,9 @@ export function setupAsk(helpers) {
   try { $('nd-tek-haber').checked = localStorage.getItem(NEWS_KEY) === '1'; } catch { /* saklama kapalı */ }
   $('nd-tek-haber').addEventListener('change', () => {
     try { localStorage.setItem(NEWS_KEY, $('nd-tek-haber').checked ? '1' : '0'); } catch { /* saklama kapalı */ }
+  });
+  try { if (localStorage.getItem(SOURCE_KEY) === 'google') $('nd-tek-kaynak').value = 'google'; } catch { /* saklama kapalı */ }
+  $('nd-tek-kaynak').addEventListener('change', () => {
+    try { localStorage.setItem(SOURCE_KEY, $('nd-tek-kaynak').value); } catch { /* saklama kapalı */ }
   });
 }

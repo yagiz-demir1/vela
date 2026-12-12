@@ -192,6 +192,9 @@ def fake_causal_ask(prompt: str) -> str:
         if "güncel durum" in prompt.split("Soru:")[1].split("\n")[0]:
             return json.dumps({"mode": "durum", "events": []})
         return json.dumps({"mode": "olay", "events": ["sert_dusus:BZ=F", "jeopolitik:catisma"]})
+    if "numaralı haber başlıkları" in prompt:  # RSS başlık taraması (G-477): ilk başlık petrol, ikincisi listede yok
+        return json.dumps([{"n": 1, "type": "sert_dusus:BZ=F", "summary": "Petrol fiyatı bir günde sert düştü."},
+                           {"n": 2, "type": "diger", "summary": "Bir şirket yeni fabrika açtı."}])
     if "neden-sonuç zinciri kurmak" in prompt:  # haberden zincir (G-474): iki geçerli, bir geçersiz (süre) zincir
         premise = prompt.split("Öncül (kullanıcının yazdığı): ")[1].split("\n")[0]
         series = re.findall(r"- (close:[^ ]+): ", prompt.split("Seriler (kod: ad):")[1].split("Olay türleri")[0])[0]
@@ -294,6 +297,22 @@ def fake_causal_search(strong: bool = False):
     return search
 
 
+NEWS_FETCHES: list[str] = []  # G-477: sahte RSS okuyucuya gelen adresler
+
+
+def fake_news_fetch(url: str) -> str:
+    """Haber sitelerinin RSS akışı yerine (G-477): Investing adresleri okunamaz, diğerleri aynı üç güncel başlığı verir."""
+    from datetime import UTC, datetime, timedelta
+
+    NEWS_FETCHES.append(url)
+    if "investing.com" in url:
+        raise OSError("HTTP Error 403: Forbidden")
+    when = (datetime.now(UTC) - timedelta(hours=2)).strftime("%a, %d %b %Y %H:%M:%S GMT")
+    items = "".join(f"<item><title>{title}</title><link>https://ornek.com/{k}</link><pubDate>{when}</pubDate></item>"
+                    for k, title in enumerate(("Oil plunges after OPEC decision", "Şirket yeni fabrika açtı", "Magazin haberi")))
+    return f'<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel><title>x</title>{items}</channel></rss>'
+
+
 class RunningServer:
     """Uygulamayı arka planda (ayrı iş parçacığında) boş bir portta çalıştırır."""
 
@@ -306,7 +325,7 @@ class RunningServer:
                          calendar_fetch=fake_calendar, events_source=fake_events_source,
                          paper_clock=lambda: PAPER_CLOCK["now"], causal_ask=fake_causal_factory,
                          news_refresh=fake_news_refresh, fundamentals_pit_source=fake_pit_source,
-                         causal_search=fake_causal_search)
+                         causal_search=fake_causal_search, news_fetch=fake_news_fetch)
         self.requests = RequestCounter(app)
         self.server = uvicorn.Server(uvicorn.Config(self.requests, host="127.0.0.1", port=self.port,
                                                     log_level="warning"))

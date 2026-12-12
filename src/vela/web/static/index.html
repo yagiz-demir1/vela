@@ -824,7 +824,11 @@
         <button type="button" class="dugme nd-ornek" data-soru="Şu anki durum BIST 100'ü nasıl etkiler?">Şu anki durum nasıl etkiler?</button>
         <button type="button" class="dugme nd-ornek" data-soru="OPEC petrol üretimini kısıyor" title="Bir gelişme yaz ve &quot;Zincir kur&quot;a bas: Gemini gelişmeden piyasaya uzanan zincirleri kurar.">Bir gelişme nereye varır? (Zincir kur)</button>
         <span class="bosluk"></span>
-        <label class="takvim-suzgec" title="Güncel durum sorusunda Gemini Google aramasıyla son günlerin haberlerini bulur ve sabit olay türlerine çevirir (YZ çıkarımı, kaynak bağlantılı). Ücretli anahtar ister (anahtarlar.env: GEMINI_UCRETLI_API_KEY); aramalar aylık sınıra sayılır. Kapalıyken sadece ölçülen olaylar kullanılır."><input type="checkbox" id="nd-tek-haber"> Güncel haberleri de ara (ücretli)</label>
+        <label class="takvim-suzgec" title="Güncel durum sorusunda ve Zincir kur'da son haberler de kullanılır; bulunan haberler sabit olay türlerine çevrilir (YZ çıkarımı). Kapalıyken sadece ölçülen olaylar kullanılır."><input type="checkbox" id="nd-tek-haber"> Güncel haberleri de ara</label>
+        <select id="nd-tek-kaynak" class="kucuk-kontrol" aria-label="Haber kaynağı" title="Haber siteleri: CNBC, MarketWatch, Investing.com, Bloomberg HT ve AA'nın RSS başlıkları okunur, Gemini önemli olanları seçer (ücretsiz anahtar yeter; sadece başlık okunur). Google araması: Gemini hedef için Google'da arar (ücretli anahtar ister, anahtarlar.env: GEMINI_UCRETLI_API_KEY; aramalar aylık sınıra sayılır).">
+          <option value="rss">Haber siteleri (RSS, ücretsiz)</option>
+          <option value="google">Google araması (ücretli)</option>
+        </select>
       </div>
       <p class="soluk-not">Hisse kodunu büyük harfle (THYAO) ya da şirketin tam adını yaz. Cevap geçmişteki benzer olaylardan ölçülür: olaydan sonra hedefin yükselme sıklığı olağan günlerle karşılaştırılır. Bu bir tepki ölçümüdür, nedensellik kanıtı ya da yatırım tavsiyesi değildir.</p>
       <div id="nd-tek-sonuc"></div>
@@ -1111,7 +1115,7 @@
     </section>
     <!-- G-424 (12.12): Google aramalı haber taramasının aylık sınırı (Nedensellik → Soru). -->
     <section class="ayar-icerik" data-bolum="arama" data-baslik="Haber araması" hidden>
-      <p class="soluk-not">İlişki istatistiği → Soru bölümündeki "Güncel haberleri de ara" seçeneği Gemini'nin Google aramasını kullanır (ücretli anahtar). Aramalar aylık sayılır; sınıra gelince arama yapılmaz, sadece ölçülen olaylar gösterilir. Aynı hedef aynı gün ikinci kez aranmaz. Otomatik (zamanlanmış) arama yoktur.</p>
+      <p class="soluk-not">İlişki istatistiği → Soru bölümündeki "Güncel haberleri de ara" seçeneği, kaynak olarak Google araması seçiliyken Gemini'nin Google aramasını kullanır (ücretli anahtar); haber siteleri (RSS) seçiliyken bu sınıra sayılmaz. Aramalar aylık sayılır; sınıra gelince arama yapılmaz, sadece ölçülen olaylar gösterilir. Aynı hedef aynı gün ikinci kez aranmaz. Otomatik (zamanlanmış) arama yoktur.</p>
       <label class="ayar-satiri genis">Aylık arama sınırı
         <input id="ayarlar-arama-sinir" type="number" min="0" max="100000" step="50" class="kucuk-kontrol" title="0 yazarsan haber araması hiç yapılmaz">
       </label>

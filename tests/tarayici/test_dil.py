@@ -337,7 +337,15 @@ def test_english_causal_page_shows_no_turkish_text(app):
     assert "Main prediction" in app.page.inner_text("#nd-tek-sonuc .nd-zincir-kart >> nth=0")
     assert turkish_leftovers(app) == []
     app.page.fill("#nd-tek-metin", "BIST 100 için güncel durum")
-    app.page.check("#nd-tek-haber")  # G-470: haber aramalı cevap, arama zamanı ve "Search again"
+    app.page.check("#nd-tek-haber")
+    app.page.click("#nd-tek-sor")  # G-477: varsayılan kaynak RSS başlıkları
+    app.page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('News headlines scanned')")
+    assert "Unreadable sources:" in app.page.inner_text("#nd-tek-sonuc .nd-tek-arama")
+    assert turkish_leftovers(app) == []
+    app.page.click("#nd-tek-sor")
+    app.page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('within the last 3 hours')")
+    assert app.page.inner_text("#nd-tek-yeniden") == "Scan again" and turkish_leftovers(app) == []
+    app.page.select_option("#nd-tek-kaynak", "google")  # G-470: Google aramalı cevap, arama zamanı ve "Search again"
     for expected in ("News search done", "in the last 24 hours"):
         app.page.click("#nd-tek-sor")
         app.page.wait_for_function("(text) => document.querySelector('#nd-tek-sonuc').textContent.includes(text)", arg=expected)

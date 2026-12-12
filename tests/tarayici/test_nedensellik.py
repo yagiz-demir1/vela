@@ -607,6 +607,7 @@ def test_chain_from_a_typed_development_labels_every_step_and_gives_no_chain_pro
     assert second.locator(".nd-zincir-adim").nth(1).get_attribute("data-olcum") == "geçmiş yok"
     assert "Ölçülemedi: geçmiş kaydı yok" in second.inner_text() and "20 işlem günü sonra bugünkünden yüksek olur" in second.inner_text()
     assert app.page.inner_text("#nd-durum") == "Bitti."
+    app.page.select_option("#nd-tek-kaynak", "google")  # G-477: kaynak seçilir; burada Google araması
     app.page.check("#nd-tek-haber")  # haber aramasıyla: bulunan haber zincirin ilk adımı olur, kaynağıyla
     app.page.click("#nd-tek-zincir")
     app.page.wait_for_selector("#nd-tek-sonuc .nd-zincir-adim[data-tur='haber']")
@@ -656,6 +657,50 @@ def test_chain_predictions_are_logged_and_checked_against_what_happened(app):
     newest = rows.nth(0).inner_text() + rows.nth(1).inner_text()  # en yeni üstte
     assert "OPEC" in newest and "Bekliyor" in newest and "5 işlem günü kaldı" in newest and "20 işlem günü kaldı" in newest
     assert "1 ana tahmin süresini bekliyor" in app.page.inner_text("#nd-zincir-tahmin")
+    assert app.problems == []
+
+
+def test_news_come_from_site_headlines_by_default_and_unreadable_sites_are_named(app):
+    """G-477 (Yağız 12.12): haber kaynağı varsayılan olarak haber sitelerinin RSS başlıklarıdır. Gemini önemli olanları
+    olay türüne çevirir; okunamayan kaynak adıyla yazılır; üç saat içinde yeniden taranmaz, "Yeniden tara" tarar."""
+    from sunucu import CAUSAL_SEARCHES, NEWS_FETCHES
+
+    CAUSAL_SEARCHES.clear()
+    NEWS_FETCHES.clear()
+    _ready(app)
+    assert app.page.input_value("#nd-tek-kaynak") == "rss"
+    app.page.check("#nd-tek-haber")
+    app.page.fill("#nd-tek-metin", "BIST 100 için güncel durum")
+    app.page.click("#nd-tek-sor")
+    app.page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('Haber başlıkları tarandı')")
+    line = app.page.inner_text("#nd-tek-sonuc .nd-tek-arama")
+    assert "3 başlık, 2 tanesi önemli bulundu" in line and "Tarama zamanı:" in line  # aynı başlık kaynaklar arasında bir kez
+    assert "Okunamayan kaynaklar: Investing.com Economy, Investing.com Stock Market, Investing.com Commodities, Investing.com Forex." in line
+    assert "403" in app.page.get_attribute("#nd-tek-sonuc .nd-tek-okunamayan", "title")
+    text = app.page.inner_text("#nd-tek-sonuc")
+    assert "Petrol fiyatı bir günde sert düştü." in text and "YZ çıkarımı" in text and "Sadece başlık okunur" in text
+    row = app.page.locator("#nd-tek-sonuc table.nd-tek-guncel tbody tr", has_text="Petrol fiyatı").first
+    assert "CNBC Economy" in row.inner_text() and row.locator("a").get_attribute("href") == "https://ornek.com/0"
+    assert CAUSAL_SEARCHES == [] and len(NEWS_FETCHES) == 10 and app.page.locator("#nd-tek-yeniden").count() == 0
+    app.page.click("#nd-tek-sor")  # aynı soru: üç saat içinde yeniden taranmaz
+    app.page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('son 3 saat içinde')")
+    assert len(NEWS_FETCHES) == 10
+    app.page.click("#nd-tek-yeniden")
+    app.page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('Haber başlıkları tarandı')")
+    assert len(NEWS_FETCHES) == 20
+    app.page.fill("#nd-tek-metin", "OPEC petrol üretimini kısıyor")  # zincir kipi de aynı başlıkları kullanır
+    app.page.select_option("#nd-tek-hedef", ENERJI)
+    app.page.click("#nd-tek-zincir")
+    app.page.wait_for_selector("#nd-tek-sonuc .nd-zincir-adim[data-tur='haber']")
+    chain = app.page.inner_text("#nd-tek-sonuc")
+    assert "Kaynak: CNBC Economy" in chain and "Zincire verilen haberler (2)" in chain and "son 3 saat içinde" in chain
+    _open(app, "kayit")
+    app.page.wait_for_selector("#nd-haber-kayit table tbody tr")
+    assert "Genel gündem (RSS)" in app.page.inner_text("#nd-haber-kayit")
+    app.page.click("#nedensellik .alt-sekme[data-bolum='soru']")
+    app.page.select_option("#nd-tek-kaynak", "google")
+    app.page.reload()  # seçim saklanır
+    app.page.wait_for_function("() => document.querySelector('#nd-tek-kaynak').value === 'google'")
     assert app.problems == []
 
 
@@ -720,6 +765,7 @@ def test_news_search_shows_its_time_is_reused_from_the_record_and_can_be_repeate
 
     CAUSAL_SEARCHES.clear()
     _ready(app)
+    app.page.select_option("#nd-tek-kaynak", "google")  # G-477: kaynak seçilir; burada Google araması
     app.page.check("#nd-tek-haber")
     app.page.fill("#nd-tek-metin", "BIST 100 için güncel durum")
     app.page.click("#nd-tek-sor")
