@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 from pathlib import Path
 
 import numpy as np
@@ -475,3 +476,35 @@ def test_clear_answer_is_tracked_in_the_forward_test_and_listed_in_records(app):
     assert "Brent" in row and "seyrek yükselir" in row and "Bekliyor" in row
     app.page.wait_for_function("() => document.querySelector('#nd-karne').textContent.includes('Olay tahminleri: 1 kayıt')")
     assert app.problems == []
+
+
+def test_news_search_shows_its_time_is_reused_from_the_record_and_can_be_repeated(app):
+    """G-470: bulunan haberler kayda geçer; aynı soru yeniden sorulunca arama yapılmaz, "Yeniden ara" yeni arama yapar.
+    Her cevapta aramanın zamanı, Kayıt bölümünde bulunan haberler tarihleriyle görünür."""
+    from sunucu import CAUSAL_SEARCHES
+
+    CAUSAL_SEARCHES.clear()
+    _ready(app)
+    app.page.check("#nd-tek-haber")
+    app.page.fill("#nd-tek-metin", "BIST 100 için güncel durum")
+    app.page.click("#nd-tek-sor")
+    app.page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('Haber araması yapıldı')")
+    line = app.page.inner_text("#nd-tek-sonuc .nd-tek-arama")
+    assert "Arama zamanı:" in line and re.search(r"\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}", line)  # yerel saatle
+    assert app.page.locator("#nd-tek-yeniden").count() == 0 and len(CAUSAL_SEARCHES) == 1
+    app.page.click("#nd-tek-sor")  # aynı soru: kayıttan döner
+    app.page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('Son 24 saatte')")
+    assert "Arama zamanı:" in app.page.inner_text("#nd-tek-sonuc .nd-tek-arama") and len(CAUSAL_SEARCHES) == 1
+    assert "YZ çıkarımı" in app.page.inner_text("#nd-tek-sonuc")  # kayıttaki haberler yine gösterilir
+    app.page.click("#nd-tek-yeniden")
+    app.page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('Haber araması yapıldı')")
+    assert len(CAUSAL_SEARCHES) == 2 and app.page.inner_text("#nd-durum") == "Bitti."
+    _open(app, "kayit")
+    app.page.wait_for_selector("#nd-haber-kayit table tbody tr")
+    rows = app.page.locator("#nd-haber-kayit table tbody tr")
+    assert rows.count() == 2  # iki aramada da aynı iki haber: tekilleştirilir
+    first = rows.nth(0).inner_text()
+    assert "BIST 100" in first and first.rstrip().endswith("2") and ("Petrol fiyatı" in first or "temettü" in first)
+    assert "Toplam 2 arama kayıtlı" in app.page.inner_text("#nd-haber-kayit")
+    assert app.problems == []
+

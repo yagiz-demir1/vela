@@ -3,13 +3,13 @@
 
 import {
   askCausalQuestion, autoCausalChain, buildCausalTable, fetchCausalDeep, startCausalDeep, explainCausalResult, fetchCausalLoop, runCausalLoopRound, compareCausalRelation, explainSharpMoves, findContraryMoves, fetchCausalColumns, fetchCausalChainCard, addCausalForward,
-  checkCausalConfounders, fetchCausalEventForward, fetchCausalScorecard, fetchCausalStatus, fetchCausalTrials, proposeCausal, searchCausal, testCausalChain,
+  checkCausalConfounders, fetchCausalEventForward, fetchCausalNewsLog, fetchCausalScorecard, fetchCausalStatus, fetchCausalTrials, proposeCausal, searchCausal, testCausalChain,
 } from './api.js';
 import { $, element } from './dom.js';
 import { t, locale } from './i18n.js';
 import { withPercent } from './format.js';
 import { bindPageButton, showPage } from './pages.js';
-import { loadAskTargets, setupAsk } from './causal-ask.js';
+import { loadAskTargets, localTime, setupAsk } from './causal-ask.js';
 
 const VERDICTS = {
   destekleniyor: 'Destekleniyor', desteklenmiyor: 'Desteklenmiyor', ters: 'Ters yönde', belirsiz: 'Belirsiz',
@@ -815,9 +815,23 @@ function eventForwardNodes(answer) {
   ];
 }
 
+// G-470: haber aramasının bulduğu haberler (YZ çıkarımı); özet modelin tek cümlesidir, haber metni saklanmaz.
+function newsLogNodes(answer) {
+  if (!answer.items.length) {
+    return [element('p', 'soluk-not', 'Henüz kayıtlı haber yok. Soru kutusunda "Güncel haberleri de ara" işaretliyken bulunan haberler buraya yazılır.')];
+  }
+  const rows = answer.items.map((item) => [dataSpan(localTime(item.found_at)), item.date, dataSpan(item.label ?? item.target ?? ''), item.title,
+    dataSpan(item.summary ?? ''), dataSpan(item.source ?? ''), String(item.seen)]);
+  const node = table(['Bulunma zamanı', 'Haber tarihi', 'Hedef', 'Olay', 'Özet', 'Kaynak', 'Kaç aramada'], rows);
+  node.classList.add('nd-haber-kayit');
+  return [node, element('p', 'soluk-not', `Toplam ${answer.searches} arama kayıtlı. Aynı hedef ${answer.hours} saat içinde yeniden sorulursa arama yapılmaz, kayıttaki sonuç kullanılır. Satırlar YZ çıkarımıdır; ölçüm değildir.`)];
+}
+
 async function loadRecords() {
   fetchCausalEventForward().then((answer) => $('nd-olay-ileri').replaceChildren(...eventForwardNodes(answer)))
     .catch((error) => $('nd-olay-ileri').replaceChildren(element('p', 'soluk-not', error.message)));
+  fetchCausalNewsLog().then((answer) => $('nd-haber-kayit').replaceChildren(...newsLogNodes(answer)))
+    .catch((error) => $('nd-haber-kayit').replaceChildren(element('p', 'soluk-not', error.message)));
   const [card, trials, chains] = await Promise.allSettled([fetchCausalScorecard(), fetchCausalTrials(), fetchCausalChainCard()]);
   if (trials.status === 'fulfilled') {
     const tracked = new Set(trials.value.tracked ?? []);

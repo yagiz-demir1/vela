@@ -38,7 +38,7 @@ from functools import partial
 from pathlib import Path
 
 import pandas as pd
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from vela.causal import analog, ask as ask_module, auto, chain_card, confound, deep, events, explain, forward, loop, propose, question, scorecard, search, sharp, situation, stock_view, trials, workspace
@@ -144,6 +144,7 @@ class AskBody(BaseModel):
     target: str | None = Field(None, max_length=200)
     news: bool = False  # durum kipinde Google aramalı haber taraması (ücretli anahtar; aylık sınıra sayılır)
     strong: bool = False
+    refresh: bool = False  # G-470: son 24 saatte aranmış olsa da haberleri yeniden ara
 
 
 class SearchLimitBody(BaseModel):
@@ -312,7 +313,8 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
             try:
                 return situation.run(panel, target, label, search, budget=search_budget(),
                                      cache=situation.Cache(workspace.folder() / situation.CACHE_FILE),
-                                     today=situation.now(), variant="güçlü" if body.strong else "")
+                                     today=situation.now(), variant="güçlü" if body.strong else "",
+                                     refresh=body.refresh, log=news_log())
             except HTTPException as error:
                 raise ask_module.SearchFailed(str(error.detail)) from None
             except Exception as error:  # kota, ağ: ölçülen olaylar yine gösterilir
@@ -340,6 +342,15 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
     def search_budget() -> situation.Budget:
         return situation.Budget(workspace.folder() / situation.BUDGET_FILE)
 
+    def news_log() -> situation.NewsLog:
+        return situation.NewsLog(workspace.folder() / situation.LOG_FILE)
+
+    @app.get("/api/causal/news-log")
+    def causal_news_log(limit: int = Query(50, ge=1, le=500)) -> dict:
+        """Aramayla bulunan haberlerin kalıcı kaydı (G-470): en yeni bulunan üstte; `hours`: yeniden aramama süresi."""
+        log = news_log()
+        return {"items": log.items(limit), "searches": log.count(), "hours": situation.MAX_AGE_HOURS}
+
     @app.post("/api/causal/situation")
     def causal_situation(body: SituationBody, request: Request) -> dict:
         """Güncel durum (G-421): ölçülen son olaylar + Gemini'nin Google aramasıyla bulduğu haberlerin olay türleri."""
@@ -357,7 +368,7 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
         try:
             return situation.run(panel, body.target, names[body.target], search, budget=budget, cache=cache,
                                  today=situation.now(), days=body.days, refresh=body.refresh,
-                                 variant="güçlü" if body.strong else "")
+                                 variant="güçlü" if body.strong else "", log=news_log())
         except HTTPException:
             raise
         except Exception as error:  # model hatası (kota, ağ) ekranda okunur

@@ -10,9 +10,12 @@ Kurallar:
   burada sadece türün geçmiş örnek sayısı eklenir. Model ölçüm sonucu görmez.
 - Yapılandırılmış veriden gelen güncel olaylar (`measured`) ayrı listededir; onlar çıkarım değil, veridir.
 - Saklanan: tür kodu, modelin tek cümlelik özeti, tarih, kaynak adı ve arama bağlantıları. Haber metni saklanmaz.
-- Maliyet: arama ücretli anahtar ister. Aynı hedef aynı gün bir kez aranır (önbellek); aylık arama sayacı sınıra
-  gelince arama yapılmaz, sadece ölçülen olaylar döner. Sınır dosyada (`set_limit`) ya da `VELA_ARAMA_LIMIT`.
+- Maliyet: arama ücretli anahtar ister. Aynı hedef `MAX_AGE_HOURS` (24 saat) içinde bir kez aranır (önbellek;
+  cevap aramanın zamanını `searched_at` ile taşır); aylık arama sayacı sınıra gelince arama yapılmaz, sadece ölçülen
+  olaylar döner. Sınır dosyada (`set_limit`) ya da `VELA_ARAMA_LIMIT`.
   Otomatik (zamanlanmış) arama yoktur: her arama kullanıcının isteğiyle başlar.
+- Kalıcı kayıt (G-470, Yağız 12.12): her arama `NewsLog`'a (`haber-kayit.jsonl`, sadece eklenir) bulunma zamanıyla
+  yazılır: haber başına tür, başlık, özet, haberin tarihi, kaynak adı. Önbellek 24 saatte silinir, kayıt silinmez.
 - Sağlayıcı değişebilir: `search(istem, schema)` → {"text", "sources": [{"title", "url"}], "queries", "model"} veren
   her işlev kullanılabilir (şimdilik `GeminiProposer.search`).
 """
@@ -27,7 +30,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from vela.causal import events, propose
+from vela.causal import events, propose, trials
 from vela.data.atomic import atomic_write_text
 
 WINDOW_DAYS = 14
@@ -38,6 +41,9 @@ DEFAULT_LIMIT = 1000  # aylık arama; Google'ın ücretsiz payı (ayda 5.000, 28
 WARN_AT = 0.8
 BUDGET_FILE = "arama.json"
 CACHE_FILE = "guncel-durum.json"
+LOG_FILE = "haber-kayit.jsonl"
+MAX_AGE_HOURS = 24  # bu kadar yeni bir arama varsa yeniden aranmaz (`refresh` hariç)
+STAMP = "%Y-%m-%dT%H:%M:%SZ"  # zamanlar UTC
 OTHER_TITLE = "Diğer (listede karşılığı yok)"
 NOTE = ("Haber satırları YZ çıkarımıdır: Gemini'nin Google aramasıyla bulup olay türüne çevirdiği haberler. Ölçüm "
         "değildir; yanlış ya da ilgisiz olabilir, kaynak bağlantılarından kontrol et. Olasılıkları motor ölçer.")
@@ -65,8 +71,8 @@ Olay türleri (kod: anlamı):
 
 
 def now() -> pd.Timestamp:
-    """Bugün (UTC, saatsiz); testlerde değiştirilir."""
-    return pd.Timestamp.now(tz="UTC").tz_localize(None).normalize()
+    """Şu an (UTC, saniyesiyle; saat dilimsiz); testlerde değiştirilir. Gün gereken yer `normalize` eder."""
+    return pd.Timestamp.now(tz="UTC").tz_localize(None).floor("s")
 
 
 def schema(codes: list[str]) -> dict:
@@ -172,7 +178,8 @@ class Budget:
 
 
 class Cache:
-    """Aynı gün aynı hedef için tek arama: {anahtar: {"day", "result"}}; eski günler yazarken atılır."""
+    """Aynı hedef için `MAX_AGE_HOURS` içinde tek arama: {anahtar: {"at", "result"}}; süresi geçenler yazarken atılır.
+    Önceki sürümün yazdığı satır ({"day", "result"}) o günün başında aranmış sayılır."""
 
     def __init__(self, path: str | Path):
         self.path = Path(path)
@@ -184,16 +191,68 @@ class Cache:
         except (OSError, ValueError):
             return {}
 
-    def get(self, key: str, day: str) -> dict | None:
-        entry = self._read().get(key)
-        return entry["result"] if isinstance(entry, dict) and entry.get("day") == day else None
+    @staticmethod
+    def _fresh(entry, moment: pd.Timestamp) -> pd.Timestamp | None:
+        """Kaydın arama zamanı; kayıt bozuksa, gelecekteyse ya da süresi geçtiyse None."""
+        if not isinstance(entry, dict) or not isinstance(entry.get("result"), dict):
+            return None
+        at = pd.to_datetime(str(entry.get("at") or entry.get("day") or ""), errors="coerce", utc=True)
+        if pd.isna(at):
+            return None
+        at = at.tz_localize(None)
+        return at if pd.Timedelta(0) <= moment - at < pd.Timedelta(hours=MAX_AGE_HOURS) else None
 
-    def put(self, key: str, day: str, result: dict) -> None:
+    def get(self, key: str, moment: pd.Timestamp) -> tuple[dict, pd.Timestamp] | None:
+        """(sonuç, arama zamanı) ya da None."""
+        entry = self._read().get(key)
+        at = self._fresh(entry, moment)
+        return None if at is None else (entry["result"], at)
+
+    def put(self, key: str, moment: pd.Timestamp, result: dict) -> None:
         with _LOCK:
-            data = {k: v for k, v in self._read().items() if isinstance(v, dict) and v.get("day") == day}
-            data[key] = {"day": day, "result": result}
+            data = {k: v for k, v in self._read().items() if self._fresh(v, moment) is not None}
+            data[key] = {"at": moment.strftime(STAMP), "result": result}
             self.path.parent.mkdir(parents=True, exist_ok=True)
             atomic_write_text(self.path, json.dumps(data, ensure_ascii=False))
+
+
+ITEM_FIELDS = ("type", "title", "summary", "date", "source")
+
+
+class NewsLog(trials.Register):
+    """Kalıcı haber kaydı (G-470): her arama bir satır, sadece eklenir. Haber metni saklanmaz.
+
+    Satır: {"at" (aramanın zamanı, UTC), "target", "label", "variant", "model", "queries", "sources", "items"};
+    `items`: gösterilen her haber için `ITEM_FIELDS`. Kaynak bağlantıları Google'ın yönlendirme adresleridir ve
+    zamanla çalışmaz olur; kalıcı olan kaynağın adıdır."""
+
+    def __init__(self, path: str | os.PathLike | None = None):
+        super().__init__(Path(path) if path else
+                         Path(os.environ.get("VELA_NEDENSELLIK_DIR") or trials.DEFAULT_DIR) / LOG_FILE)
+
+    def add_search(self, moment: pd.Timestamp, target: str, label: str, found: dict, variant: str = "") -> dict:
+        return self.add({"at": moment.strftime(STAMP), "target": target, "label": label, "variant": variant,
+                         "model": found.get("model"), "queries": found.get("queries") or [],
+                         "sources": found.get("sources") or [],
+                         "items": [{field: item.get(field) for field in ITEM_FIELDS} for item in found.get("inferred") or []]})
+
+    def items(self, limit: int | None = None) -> list[dict]:
+        """Kayıttaki haberler, tekilleştirilmiş: aynı hedef + tür + haber tarihi bir kez (listede karşılığı olmayan
+        "diger" özetiyle ayrılır). `found_at`: ilk bulunduğu arama; `seen`: kaç aramada bulundu. En yeni bulunan üstte."""
+        merged: dict[tuple, dict] = {}
+        for row in sorted(self.all(), key=lambda r: str(r.get("at") or "")):
+            for item in row.get("items") or []:
+                if not isinstance(item, dict):
+                    continue
+                key = (row.get("target"), item.get("type"), item.get("date"),
+                       item.get("summary") if item.get("type") == events.OTHER else None)
+                if key in merged:
+                    merged[key]["seen"] += 1
+                else:
+                    merged[key] = {**{field: item.get(field) for field in ITEM_FIELDS}, "target": row.get("target"),
+                                   "label": row.get("label"), "found_at": row.get("at"), "seen": 1}
+        rows = sorted(merged.values(), key=lambda r: (str(r["found_at"]), str(r["date"])), reverse=True)
+        return rows if limit is None else rows[:limit]
 
 
 def _sources(answer: dict) -> list[dict]:
@@ -223,24 +282,29 @@ def _with_history(items: list[dict], catalog: list[dict], library: pd.DataFrame)
 
 
 def run(panel: pd.DataFrame, target: str, label: str, search: Search, *, budget: Budget, cache: Cache, today=None,
-        days: int = WINDOW_DAYS, refresh: bool = False, variant: str = "") -> dict:
+        days: int = WINDOW_DAYS, refresh: bool = False, variant: str = "", log: NewsLog | None = None) -> dict:
     """`target` için güncel durum: ölçülen son olaylar + (arama yapılabildiyse) haberden çıkarılan olay türleri.
 
-    `search.status`: "ok", "önbellek" (bugün zaten arandı), "kaynaksız" (arama bağlantı döndürmedi: satırlar
-    gösterilmez; aynı gün yeniden sorulunca da "kaynaksız" kalır, `refresh` yeniden arar), "sınır doldu" (aylık
-    sınır: arama yapılmadı). Arama hata verirse hata yükselir; sayaç artmaz. `variant` (ör. "güçlü") önbelleği ayırır:
-    güçlü model istenince olağan modelin aynı günkü cevabı dönmez."""
-    today = pd.Timestamp(today if today is not None else now()).normalize()
+    `today`: şu an (saatiyle verilebilir; verilmezse `now()`). `search.status`: "ok", "önbellek" (son 24 saatte
+    zaten arandı), "kaynaksız" (arama bağlantı döndürmedi: satırlar gösterilmez; 24 saat içinde yeniden sorulunca da
+    "kaynaksız" kalır, `refresh` yeniden arar), "sınır doldu" (aylık sınır: arama yapılmadı). Arama hata verirse hata
+    yükselir; sayaç artmaz, kayda yazılmaz. `variant` (ör. "güçlü") önbelleği ayırır: güçlü model istenince olağan
+    modelin cevabı dönmez. `searched_at`: gösterilen haberlerin arandığı zaman (UTC; arama yoksa None). `log`
+    verilirse yapılan her arama kalıcı kayda yazılır (önbellekten dönen cevap yeniden yazılmaz)."""
+    moment = pd.Timestamp(today if today is not None else now())
+    today = moment.normalize()
     day = today.strftime("%Y-%m-%d")
     library = events.library(panel)
     as_of = panel.index.max()
     result = {"target": target, "label": label, "day": day, "as_of": as_of.strftime("%Y-%m-%d"), "days": days,
               "measured": events.recent(library, as_of=as_of, days=days), "inferred": [], "rejected": 0,
-              "sources": [], "queries": [], "model": None, "note": NOTE}
+              "sources": [], "queries": [], "model": None, "note": NOTE, "searched_at": None}
     key = f"{target}|{days}|{variant}" if variant else f"{target}|{days}"
-    cached = None if refresh else cache.get(key, day)
+    cached = None if refresh else cache.get(key, moment)
     if cached is not None:
-        result.update(cached, search={"status": "önbellek" if cached.get("sources") else "kaynaksız"})
+        found, at = cached
+        result.update(found, search={"status": "önbellek" if found.get("sources") else "kaynaksız"},
+                      searched_at=at.strftime(STAMP))
     elif budget.state(today)["left"] <= 0:
         result["search"] = {"status": "sınır doldu", "message": (
             f"Bu ayın arama sınırı doldu ({budget.limit}); haber araması yapılmadı, sadece ölçülen olaylar "
@@ -256,7 +320,9 @@ def run(panel: pd.DataFrame, target: str, label: str, search: Search, *, budget:
                  "rejected": len(rejected) + (0 if sources else len(kept)), "sources": sources,
                  "queries": [str(q)[:200] for q in (answer.get("queries") or [])][:MAX_SOURCES],
                  "model": answer.get("model")}
-        cache.put(key, day, found)
-        result.update(found, search={"status": "ok" if sources else "kaynaksız"})
+        cache.put(key, moment, found)
+        if log is not None:
+            log.add_search(moment, target, label, found, variant)
+        result.update(found, search={"status": "ok" if sources else "kaynaksız"}, searched_at=moment.strftime(STAMP))
     result["budget"] = budget.state(today)
     return result

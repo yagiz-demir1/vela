@@ -629,3 +629,19 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 **Dokunulacak dosyalar:** `static/css/app.css`, `static/js/{chart-settings,guide,research}.js`, `static/i18n/en.json`, tarayıcı testleri.
 
 **Kapsam dışı:** Çizim araçlarının kayıtlı renkleri (kullanıcının seçimi).
+
+## [x] G-470: Bulunan haberler kalıcı kayda geçsin, 24 saat içinde yeniden aranmasın, arama zamanı görünsün (Yağız isteği 12.12)
+
+**Hedef:** Haber aramasının bulduğu sonuç tarihle kayda geçsin: aynı hedef yeniden sorulunca arama ve token harcanmasın; cevabın ne kadar güncel olduğu görünsün.
+
+**Bitme şartı (test):**
+- Aynı hedef 24 saat içinde yeniden sorulunca arama yapılmaz (takvim günü değişse de); cevap aramanın zamanını taşır (`searched_at`). 24 saat dolunca ya da `refresh` ile yeniden aranır
+- Yapılan her arama `haber-kayit.jsonl`'a eklenir (silinmez): aramanın zamanı, hedef, sorgular, kaynaklar; haber başına tür, başlık, tek cümlelik özet, haberin tarihi, kaynak adı. Haber metni saklanmaz. Hata veren ya da sınıra takılan arama yazılmaz
+- `GET /api/causal/news-log`: tekilleştirilmiş haberler (ilk bulunma zamanı, kaç aramada bulunduğu), en yeni üstte
+- Soru kutusu: cevapta "Arama zamanı" (yerel saat); kayıttan dönen cevapta "Yeniden ara" düğmesi (`/api/causal/ask` `refresh`); haber satırında özet görünür
+- Kayıt bölümünde "Haber kaydı" tablosu; yeni metinlerin İngilizcesi
+- Önceki sürümün önbellek dosyası o gün için okunmaya devam eder
+
+**Dokunulacak dosyalar:** `src/vela/causal/situation.py`, `src/vela/web/causal_api.py`, `src/vela/web/app.py` (sahte arama parametresi), `src/vela/web/static/js/api.js`, `src/vela/web/static/js/causal-ask.js`, `src/vela/web/static/js/causal.js`, `src/vela/web/static/index.html`, `src/vela/web/static/css/app.css`, `src/vela/web/static/i18n/en.json`, testler (`tests/tarayici/sunucu.py` dahil).
+
+**Kapsam dışı:** Kayıttaki haberlerin olay kütüphanesine geçmiş olarak girmesi (önce yeterince kayıt birikmeli); soru sınıflamasının (ücretsiz anahtar) önbelleği; haber metni.

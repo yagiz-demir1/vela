@@ -261,6 +261,25 @@ class RequestCounter:
                 self.active -= 1
 
 
+CAUSAL_SEARCHES: list[str] = []  # G-470: sahte haber aramasına gelen istemler
+
+
+def fake_causal_search(strong: bool = False):
+    """Google aramalı Gemini'nin yerine (G-470): iki gün önceki iki haberi sabit olay türleriyle döndürür."""
+    def search(prompt: str, schema: dict | None = None) -> dict:
+        import json
+        from datetime import UTC, datetime, timedelta
+
+        CAUSAL_SEARCHES.append(prompt)
+        day = (datetime.now(UTC) - timedelta(days=2)).strftime("%Y-%m-%d")
+        items = [{"type": "sert_dusus:BZ=F", "summary": "Petrol fiyatı bir günde sert düştü.", "date": day,
+                  "source": "Sahte Ajans"},
+                 {"type": "sirket:temettu", "summary": "Bir şirket temettü kararı açıkladı.", "date": day, "source": "KAP"}]
+        return {"text": json.dumps(items), "sources": [{"title": "ornek.com", "url": "https://ornek.com/haber"}],
+                "queries": ["bist 100 haber"], "model": "sahte arama"}
+    return search
+
+
 class RunningServer:
     """Uygulamayı arka planda (ayrı iş parçacığında) boş bir portta çalıştırır."""
 
@@ -272,7 +291,8 @@ class RunningServer:
                          research_proposer=lambda keys: FakeResearchProposer(), forward_fetch=fake_journal,
                          calendar_fetch=fake_calendar, events_source=fake_events_source,
                          paper_clock=lambda: PAPER_CLOCK["now"], causal_ask=fake_causal_factory,
-                         news_refresh=fake_news_refresh, fundamentals_pit_source=fake_pit_source)
+                         news_refresh=fake_news_refresh, fundamentals_pit_source=fake_pit_source,
+                         causal_search=fake_causal_search)
         self.requests = RequestCounter(app)
         self.server = uvicorn.Server(uvicorn.Config(self.requests, host="127.0.0.1", port=self.port,
                                                     log_level="warning"))
