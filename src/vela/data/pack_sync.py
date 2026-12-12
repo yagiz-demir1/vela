@@ -1,0 +1,223 @@
+"""Veri paketini indirme ve fiyatı önce paketten okuma (G-621, Yağız 12.12: "hep çekmektense indirme tarafına geçelim").
+
+Paketi gece iş akışı gizli `vela-veri` deposunun `veri-paketi` sürümüne yazar (`vela.data.pack`, G-620). Bu modül:
+
+- `sync`: en çok `CHECK_HOURS` saatte bir (hata olursa `RETRY_MINUTES` dakika sonra) içerik listesini indirir; sadece
+  sha256'sı yereldekinden farklı dosyaları alır, her dosyanın sha256'sını denetler (tutmazsa yazılmaz, eskisi kalır).
+  Salt okunur anahtar gerekir (`VELA_VERI_ANAHTARI`, haber arşiviyle aynı). İlk iniş ~90 MB, sonraki günler birkaç MB.
+- `pack_first`: fiyat kaynağını sarar. Pakette olan sembolde istenen günler paketten gelir; paketin son gününden sonraki
+  günler (bugünün henüz pakette olmayan mumu) kaynaktan istenir. Kaynağa paketin son günü de sorulur: kapanışı paketten
+  `SEAM_RTOL`'den fazla farklıysa (bugün temettü ya da bölünme) bütün aralık eskisi gibi kaynaktan gelir. Kaynak
+  okunamazsa paketteki günler döner (internet yokken de grafik açılır). Pakette olmayan sembol: eski yol.
+
+Paket klasörü mum deposunun içindedir (`<VELA_DEPO_DIR ya da .cache/depo>/paket`). İleride sunucuya geçişte sadece
+indirme adresi değişir; içerik listesi ve dosyalar aynıdır.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import threading
+import urllib.parse
+import urllib.request
+from collections import OrderedDict
+from collections.abc import Callable
+from datetime import datetime, timedelta
+from pathlib import Path
+
+import pandas as pd
+
+from vela.data import pack
+from vela.data.atomic import atomic_write_text, atomic_write_with
+
+RELEASE_URL = "https://api.github.com/repos/yagiz-demir1/vela-veri/releases/tags/veri-paketi"
+CHECK_HOURS = 12
+RETRY_MINUTES = 60
+SEAM_RTOL = 1e-4  # paket ile kaynağın aynı gün kapanışı; paketin geri kurma hatası ≤ 2e-5
+STATE_FILE = "durum.json"
+MEMO_SIZE = 64
+
+Get = Callable[[str, str, str], bytes]  # (adres, anahtar, Accept) → baytlar
+_SYNC_LOCK = threading.Lock()
+_MEMO: OrderedDict[tuple, pd.DataFrame] = OrderedDict()
+_MEMO_LOCK = threading.Lock()
+_BACKGROUND: dict[str, threading.Thread] = {}
+
+
+def default_dir() -> Path:
+    return Path(os.environ.get("VELA_DEPO_DIR", ".cache/depo")) / pack.PACK_DIR
+
+
+class _DropAuthOnRedirect(urllib.request.HTTPRedirectHandler):
+    """Sürüm eki başka bir sunucuya (imzalı adres) yönlenir; anahtar oraya gönderilmez (iki kimlik reddedilir)."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new is not None and urllib.parse.urlsplit(newurl).netloc != urllib.parse.urlsplit(req.full_url).netloc:
+            new.remove_header("Authorization")
+        return new
+
+
+def default_get(url: str, secret: str, accept: str) -> bytes:
+    request = urllib.request.Request(url, headers={"Authorization": f"Bearer {secret}", "Accept": accept,
+                                                   "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "vela"})
+    with urllib.request.build_opener(_DropAuthOnRedirect).open(request, timeout=120) as response:
+        return response.read()
+
+
+def read_state(pack_dir: str | Path | None = None) -> dict:
+    try:
+        state = json.loads((Path(pack_dir or default_dir()) / STATE_FILE).read_text(encoding="utf-8"))
+        return state if isinstance(state, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _due(stamp: str | None, delta: timedelta, now: datetime) -> bool:
+    try:
+        return stamp is None or now - datetime.fromisoformat(stamp) >= delta
+    except ValueError:
+        return True
+
+
+def sync(pack_dir: str | Path | None = None, *, get: Get | None = None, secret: str | None = None,
+         now: datetime | None = None, force: bool = False) -> dict:
+    """Paketi gerekiyorsa günceller; durum sözlüğünü döner (`STATE_FILE`)."""
+    from vela.data import news_sync
+
+    pack_dir, now = Path(pack_dir or default_dir()), now or datetime.now()
+    with _SYNC_LOCK:
+        state = read_state(pack_dir)
+        if not force and not (_due(state.get("checked"), timedelta(hours=CHECK_HOURS), now)
+                              and _due(state.get("attempt"), timedelta(minutes=RETRY_MINUTES), now)):
+            return state
+        secret = secret or news_sync.token()
+        if not secret:
+            return {**state, "error": "anahtar yok"}
+        pack_dir.mkdir(parents=True, exist_ok=True)
+        state = {**state, "attempt": now.isoformat(timespec="seconds")}
+        atomic_write_text(pack_dir / STATE_FILE, json.dumps(state), newline="")
+        get = get or default_get
+        try:
+            release = json.loads(get(RELEASE_URL, secret, "application/vnd.github+json"))
+            assets = {item["name"]: item["url"] for item in release.get("assets", [])}
+            remote = json.loads(get(assets[pack.MANIFEST], secret, "application/octet-stream"))
+            files = remote["files"]
+        except Exception as error:  # noqa: BLE001 (ağ ya da biçim: eski paket kalır, sonra yeniden denenir)
+            state["error"] = f"{type(error).__name__}: {error}"
+            atomic_write_text(pack_dir / STATE_FILE, json.dumps(state), newline="")
+            return state
+        local = pack.read_manifest(pack_dir)["files"]
+        kept, failed, downloaded = {}, [], 0
+        for name, entry in files.items():
+            path = pack_dir / name
+            if local.get(name, {}).get("sha256") == entry["sha256"] and path.is_file():
+                kept[name] = entry
+                continue
+            try:
+                data = get(assets[name], secret, "application/octet-stream")
+                if hashlib.sha256(data).hexdigest() != entry["sha256"]:
+                    raise ValueError("sha256 tutmadı")
+                atomic_write_with(path, lambda temp, data=data: Path(temp).write_bytes(data))
+                kept[name], downloaded = entry, downloaded + len(data)
+            except Exception as error:  # noqa: BLE001
+                failed.append(f"{name}: {error}")
+                if name in local and path.is_file():
+                    kept[name] = local[name]  # eski dosya kalır
+        manifest = {**remote, "files": kept}
+        atomic_write_text(pack_dir / pack.MANIFEST, json.dumps(manifest, ensure_ascii=False, indent=1), newline="")
+        for name in set(local) - set(kept):
+            (pack_dir / name).unlink(missing_ok=True)
+        state.update(checked=now.isoformat(timespec="seconds"), error="; ".join(failed[:3]),
+                     date=remote.get("date"), symbols=remote.get("symbols"), downloaded=downloaded,
+                     bytes=sum(entry["bytes"] for entry in kept.values()))
+        atomic_write_text(pack_dir / STATE_FILE, json.dumps(state), newline="")
+        return state
+
+
+def sync_in_background(pack_dir: str | Path | None = None) -> None:
+    """Zamanı geldiyse `sync`'i arka planda başlatır (bekletmez; aynı klasör için tek iş)."""
+    from vela.data import news_sync
+
+    pack_dir = Path(pack_dir or default_dir())
+    state = read_state(pack_dir)
+    if not news_sync.token() or not (_due(state.get("checked"), timedelta(hours=CHECK_HOURS), datetime.now())
+            and _due(state.get("attempt"), timedelta(minutes=RETRY_MINUTES), datetime.now())):
+        return
+    key = str(pack_dir.resolve())
+    with _MEMO_LOCK:
+        running = _BACKGROUND.get(key)
+        if running is not None and running.is_alive():
+            return
+        thread = threading.Thread(target=sync, args=(pack_dir,), daemon=True, name="veri-paketi")
+        _BACKGROUND[key] = thread
+    thread.start()
+
+
+def stored(symbol: str, pack_dir: str | Path | None = None) -> pd.DataFrame:
+    """Paketteki sembol (düzeltilmiş OHLCV + raw_close); paket ya da sembol yoksa boş. Aynı paket sürümü bellekte."""
+    pack_dir = Path(pack_dir or default_dir())
+    try:
+        stamp = (pack_dir / pack.MANIFEST).stat().st_mtime_ns
+    except OSError:
+        return pd.DataFrame()
+    key = (str(pack_dir), stamp, symbol)
+    with _MEMO_LOCK:
+        if key in _MEMO:
+            _MEMO.move_to_end(key)
+            return _MEMO[key].copy()
+    try:
+        df = pack.read_symbol(pack_dir, symbol)
+    except Exception:  # noqa: BLE001 (yarım ya da bozuk dosya: eski yol)
+        return pd.DataFrame()
+    with _MEMO_LOCK:
+        _MEMO[key] = df
+        while len(_MEMO) > MEMO_SIZE:
+            _MEMO.popitem(last=False)
+    return df.copy()
+
+
+def pack_first(fetch: Callable[[str, str, str], pd.DataFrame], pack_dir: str | Path | None = None
+               ) -> Callable[[str, str, str], pd.DataFrame]:
+    """`load_prices` biçiminde kaynak: önce paket, paketten sonraki günler `fetch`'ten."""
+
+    def wrapped(ticker: str, start: str, end: str) -> pd.DataFrame:
+        from vela.data.loader import _normalize
+
+        sync_in_background(pack_dir)
+        data = stored(ticker, pack_dir)
+        if data.empty:
+            return fetch(ticker, start, end)
+        first, last = pd.Timestamp(start), pd.Timestamp(end)
+        part = data[(data.index >= first) & (data.index < last)]
+        final = data.index[-1]
+        if last <= final + pd.Timedelta(days=1):
+            return part
+        try:
+            tail = _normalize(fetch(ticker, final.strftime("%Y-%m-%d"), end))
+        except Exception:  # noqa: BLE001 (kaynak yok: paketteki günler yeter)
+            return part
+        tail.index = pd.DatetimeIndex(tail.index).tz_localize(None) if pd.DatetimeIndex(tail.index).tz else tail.index
+        tail.index = pd.DatetimeIndex(tail.index).normalize()
+        if final in tail.index:
+            old, new = float(data.at[final, "close"]), float(tail.at[final, "close"])
+            if abs(new - old) > SEAM_RTOL * abs(old):
+                return fetch(ticker, start, end)  # paketten sonra düzeltme değişmiş: hepsi kaynaktan
+        newer = tail[(tail.index > final) & (tail.index >= first) & (tail.index < last)]
+        return pd.concat([part, newer]) if not newer.empty else part
+
+    return wrapped
+
+
+def status(pack_dir: str | Path | None = None) -> dict:
+    """Ayarlar → Veri için: paket tarihi, sembol sayısı, boyut, son denetim, hata, anahtar var mı."""
+    from vela.data import news_sync
+
+    pack_dir = Path(pack_dir or default_dir())
+    state = read_state(pack_dir)
+    manifest = pack.read_manifest(pack_dir)
+    return {"tarih": manifest.get("date"), "sembol": manifest.get("symbols"),
+            "bayt": sum(entry.get("bytes", 0) for entry in manifest["files"].values()),
+            "denetim": state.get("checked"), "hata": state.get("error", ""), "anahtar": bool(news_sync.token())}

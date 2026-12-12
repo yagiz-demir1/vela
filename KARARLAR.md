@@ -1555,3 +1555,9 @@ Vela'nın `ichimoku` göstergesi bulutu kaydırmadan verir. Matriks taramaları 
 - **Akış başına 15 başlık, toplam 120:** dünya akışları günde 30–60 başlık verir; sınır olmadan en yeni başlıklar sıralamasında ekonomi akışlarını modelden iterdi. 120 başlık ücretsiz anahtarın istem boyuna sığar (~12.000 karakter).
 - **Akışlar birlikte okunur:** 19 akış sırayla okunsa zaman aşımına düşen her akış 30 sn bekletirdi.
 - **Sınırlar:** (1) Siyasi başlıklar çoğu kez olay listesinde karşılık bulmaz: jeopolitik türlere (GPR vekil ölçüsü) ya da "listede yok"a düşer; geçmiş etkisi ölçülemez. Siyasi olayların geçmişi GDELT görevinde. (2) AA Dünya ve TRT adresleri akış listesi sitelerinden ya da adres kalıbından alındı; bulut ortamından denenemedi, okunamayan kaynak tarama satırında adıyla görünür. (3) NYT ve bazı siteler ücret duvarlıdır: sayfa okunamazsa başlık kullanılır.
+
+## 2026-12-12 · Fiyat önce paketten; Yahoo sadece paketten sonraki günler için (G-621)
+
+- **Karar (Claude, Yağız seçimi):** `load_prices` gerçek kaynakta önce veri paketini okur. Paketin son gününden sonraki günler (bugünün mumu) Yahoo'dan istenir; Yahoo'ya paketin son günü de sorulur, kapanışı 1e-4'ten fazla farklıysa (bugün temettü/bölünme) bütün aralık Yahoo'dan gelir.
+- **Neden:** Geçmişin tamamı ve toplu taramalar Yahoo'ya gitmeden açılır; canlı son gün korunur. Sunucuya geçişte sadece indirme adresi değişir.
+- **Sınırlar:** (1) Anahtar yoksa eski yol aynen çalışır. (2) Paket gece (22:37 UTC sonrası) güncellenir; gün içinde son gün yine Yahoo'dan. (3) Paket önbelleği (`.cache/prices`) ile paket arasındaki ≤ 2e-5 fark önbellek ölçek denetimini tetikleyebilir; o zaman bütün aralık paketten (yerelden) yeniden okunur.

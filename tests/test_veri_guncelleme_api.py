@@ -70,3 +70,16 @@ def test_refresh_only_from_own_page(tmp_path):
     client = make_client(tmp_path, [])
     answer = client.post("/api/veri-guncelleme", headers={"origin": "http://kotu.site"})
     assert answer.status_code == 403
+
+
+def test_status_includes_the_data_pack(tmp_path):
+    """G-621: Ayarlar → Veri veri paketinin durumunu da gösterir (anahtar yoksa paket kapalı)."""
+    from vela.data import pack, pack_sync
+
+    state = make_client(tmp_path, []).get("/api/veri-guncelleme").json()
+    assert state["paket"]["tarih"] is None and state["paket"]["anahtar"] is False
+    pack.write(pack_sync.default_dir(), {"AAA": pd.DataFrame(
+        {"open": [1.0], "high": [1.0], "low": [1.0], "close": [1.0], "volume": [1.0]},
+        index=pd.DatetimeIndex(["2026-12-08"]))}, pd.Timestamp("2026-12-08"))
+    state = make_client(tmp_path, []).get("/api/veri-guncelleme").json()
+    assert state["paket"]["tarih"] == "2026-12-08" and state["paket"]["sembol"] == 1 and state["paket"]["bayt"] > 0
