@@ -1564,3 +1564,9 @@ Matriks bu fonksiyonlarda çizgiyi bütün veriye bakarak çizer; geçmiş mumla
 - **Karar (Claude, Yağız seçimi):** `load_prices` gerçek kaynakta önce veri paketini okur. Paketin son gününden sonraki günler (bugünün mumu) Yahoo'dan istenir; Yahoo'ya paketin son günü de sorulur, kapanışı 1e-4'ten fazla farklıysa (bugün temettü/bölünme) bütün aralık Yahoo'dan gelir.
 - **Neden:** Geçmişin tamamı ve toplu taramalar Yahoo'ya gitmeden açılır; canlı son gün korunur. Sunucuya geçişte sadece indirme adresi değişir.
 - **Sınırlar:** (1) Anahtar yoksa eski yol aynen çalışır. (2) Paket gece (22:37 UTC sonrası) güncellenir; gün içinde son gün yine Yahoo'dan. (3) Paket önbelleği (`.cache/prices`) ile paket arasındaki ≤ 2e-5 fark önbellek ölçek denetimini tetikleyebilir; o zaman bütün aralık paketten (yerelden) yeniden okunur.
+
+## 2026-12-12 · ABD ve diğer piyasaların mali tabloları da gece; sekme tabloları canlı kalır (G-622)
+
+- **Karar (Claude, Yağız seçimi P3):** Nokta-zamanlı kayıtlar (formüldeki `fk()` vb., tarayıcı, faktör testi) BIST dışında da gece hazırlanır ve veri paketiyle iner. Finansallar sekmesinin tabloları (`get_financials`) bu parçada değişmedi: tek şirket açılınca 7 günlük önbellekle kaynaktan gelir.
+- **Neden:** Çok şirketi birden tarayan işler (tarama, faktör testi) canlı çekimin asıl yükü; sekme tek şirket ister. Dosyalar küçük (gzip, birkaç yüz KB) ve kayıt dalına değil sürüm ekine yazılır: git geçmişi şişmez.
+- **Sınırlar:** (1) SEC için vela-veri'de `VELA_SEC_KULLANICI` gizli değişkeni gerekir; yoksa ABD de Yahoo'dan (4–5 yıl). (2) Yahoo GitHub makinesinden 8 dakikada ~470 hisse verdi; ilk doldurma (1.063 hisse) bir gece sürer, sonra her gece 7 günü dolanlar. (3) Bölüm aynı iş akışında (`bist-finansal.yml`, 00:23 ve 05:47 UTC) çalışır; tetikleyici zaten izliyor.

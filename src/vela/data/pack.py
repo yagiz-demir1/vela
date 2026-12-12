@@ -126,8 +126,8 @@ def _write_table(path: Path, table: pd.DataFrame) -> None:
         use_dictionary=["symbol", "date"], use_byte_stream_split=floats, row_group_size=ROW_GROUP_ROWS))
 
 
-def read_manifest(pack_dir: str | Path) -> dict:
-    path = Path(pack_dir) / MANIFEST
+def read_manifest(pack_dir: str | Path, name: str = MANIFEST) -> dict:
+    path = Path(pack_dir) / name
     try:
         manifest = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
