@@ -14,6 +14,11 @@ Olay türleri (`type` = `<tür>:<konu>`):
 - `sert_yukselis|sert_dusus:<SEMBOL>`: sabit sürücü listesindeki (petrol, kur, VIX…) serinin kendi son bir yılının
   en uç %2'lik hareketi (`sharp.TAIL`; eşik sadece geçmişten, `step.event`).
 
+- `jeopolitik:risk|catisma|tehdit` (G-427): jeopolitik risk endeksinin (GPR; `vela.data.gpr`) toplam, eylem ve
+  tehdit serisinde kendi son bir yılının en uç %2'lik günlük sıçraması. **Vekil ölçüdür:** tek tek olaylar elle
+  seçilmez, gazete haberlerinin yoğunluğu ölçülür (`proxy_note`). Gün, olayın olduğu gündür (gazete günü − 1).
+  `jeopolitik:yaptirim|secim` türlerinin geçmişi yok.
+
 Geleceğe bakmama: tablo zaten "o gün bilinen değer"dir; her olay kendi gününe kadarki satırlardan çıkar (testi var).
 Bilinen sınırlar:
 - Beklenti (konsensüs) verisi yok: "sürpriz" ölçülmez, sadece önceki değere göre yön.
@@ -41,8 +46,13 @@ COMPANY = {"bilanco_iyi": "Bilanço beklentiden iyi", "bilanco_kotu": "Bilanço 
            "temettu": "Temettü kararı", "sermaye_artirimi": "Sermaye artırımı", "geri_alim": "Pay geri alımı",
            "birlesme": "Birleşme ya da satın alma", "dava_ceza": "Dava ya da ceza",
            "yonetim": "Üst yönetim değişikliği", "sozlesme": "Büyük sözleşme ya da sipariş"}
-GEOPOLITICS = {"catisma": "Savaş ya da silahlı çatışma", "yaptirim": "Yaptırım ya da ticaret kısıtı",
+GEOPOLITICS = {"risk": "Jeopolitik risk sıçraması", "catisma": "Savaş ya da silahlı çatışma",
+               "tehdit": "Savaş ya da çatışma tehdidi", "yaptirim": "Yaptırım ya da ticaret kısıtı",
                "secim": "Seçim ya da hükümet değişikliği"}
+# G-427: geçmişi jeopolitik risk endeksinden (GPR) gelen türler → tablodaki sütun. Diğerlerinin geçmişi yok.
+GPR_COLUMNS = {"risk": "jeopolitik:gpr", "catisma": "jeopolitik:gpr_eylem", "tehdit": "jeopolitik:gpr_tehdit"}
+GPR_NOTE = ("Geçmiş örnekler tek tek seçilmiş olaylar değil, jeopolitik risk endeksinin (GPR; Caldara ve Iacoviello, "
+            "gazete haberlerinden) sıçradığı günlerdir: vekil ölçü.")
 MARKET = {"BZ=F": "Brent petrol", "USDTRY=X": "USD/TRY", "^VIX": "VIX", "^GSPC": "S&P 500", "DX-Y.NYB": "Dolar endeksi",
           "^TNX": "ABD 10 yıllık tahvil getirisi", "GC=F": "Altın"}
 
@@ -120,6 +130,26 @@ def _market_events(panel: pd.DataFrame) -> list[dict]:
     return rows
 
 
+def _geopolitical_events(panel: pd.DataFrame) -> list[dict]:
+    """GPR serilerinin günlük sıçramaları (fark; kendi son bir yılının uç dilimi, eşik sadece geçmişten)."""
+    rows = []
+    for code, column in GPR_COLUMNS.items():
+        if column not in panel.columns:
+            continue
+        series = panel[column].ffill()  # `step.event` ile aynı fark
+        jump = series.diff().where(series.shift(1).notna())
+        hit = step.event(panel, column, direction="up", quantile=sharp.TAIL, window=sharp.WINDOW) > 0.5
+        days = panel.index[hit.to_numpy()]
+        rows += _rows(days, "jeopolitik", "jeopolitik", code, "up", jump[days], GEOPOLITICS[code])
+    return rows
+
+
+def proxy_note(kind: str) -> str:
+    """Türün geçmişi vekil bir ölçüden geliyorsa açıklaması (arayüz cevabın altında gösterir); değilse boş."""
+    prefix, _, code = kind.partition(":")
+    return GPR_NOTE if prefix == "jeopolitik" and code in GPR_COLUMNS else ""
+
+
 def _panel_rate_titles() -> dict[str, str]:
     """Sadece tabloda duran faizlerin (BoE, BoJ; G-426) başlığı: para → "Politika faizi – <ülke>"."""
     return {c: f"Politika faizi – {country}" for c, country in external.PANEL_RATES.items()}
@@ -129,7 +159,8 @@ def library(panel: pd.DataFrame) -> pd.DataFrame:
     """Tablodaki bütün olaylar, tarih sırasıyla. Sütunlar `COLUMNS`; `size`: faiz/makroda puan farkı, piyasada getiri."""
     titles = {item["name"]: item["title"] for item in external.available()}
     titles.update({f"faiz:{c}": title for c, title in _panel_rate_titles().items()})
-    rows = _rate_events(panel, titles) + _macro_events(panel, titles) + _calendar_events(panel) + _market_events(panel)
+    rows = (_rate_events(panel, titles) + _macro_events(panel, titles) + _calendar_events(panel)
+            + _market_events(panel) + _geopolitical_events(panel))
     frame = pd.DataFrame(rows, columns=list(COLUMNS))
     return frame.sort_values(["date", "type"], kind="stable").reset_index(drop=True)
 

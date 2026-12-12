@@ -3,6 +3,8 @@ name: Makro veri ve faizler
 # Enflasyon ve makro seriler (işsizlik, GSYH, güven; G-352) FRED ve OECD'den indirilir (python -m vela.data.macro_update, G-118) ve veri/makro/ altına yazılır.
 # Politika faizleri FRED ve BIS'ten indirilir (python -m vela.data.rates_fetch, G-128); veri/faiz/ dosyalarına sadece
 # son tarihten sonraki kararlar eklenir.
+# Jeopolitik risk endeksi (GPR, günlük; G-427) matteoiacoviello.com'dan indirilir (python -m vela.data.gpr) ve
+# veri/jeopolitik/gpr.csv'ye yazılır (kaynak her pazartesi güncellenir).
 # Fark varsa altyapi/makro-<tarih> dalında öneri açılır; kendiliğinden birleştirilmez.
 # Kaynak okunamaz ya da akıl kontrolünden geçmezse (boş, kısalmış, pozitif olmayan veri) o serinin dosyası değişmez;
 # öteki seriler yine önerilir ve iş akışı sonunda kırmızı olur (hangi serinin kaldığı özette yazar).
@@ -22,6 +24,7 @@ on:
       - "veri/makro/seriler.csv"
       - "src/vela/data/rates_fetch.py"
       - "src/vela/data/rates_update.py"
+      - "src/vela/data/gpr.py"
       - ".github/workflows/makro-veri.yml"
 
 permissions:
@@ -64,9 +67,13 @@ jobs:
           python -u -m vela.data.rates_fetch >> /tmp/makro.log 2>&1
           kod_faiz=$?
           if [ "$kod" = "0" ]; then kod=$kod_faiz; fi
+          python -u -m vela.data.gpr >> /tmp/makro.log 2>&1
+          kod_gpr=$?
+          if [ "$kod" = "0" ]; then kod=$kod_gpr; fi
           cat /tmp/makro.log
-          # Yeni kurulan faiz dosyası (ör. yeni eklenen para birimi) günlüğe tam yazılır: öneride gözden geçirilebilsin.
-          for f in $(git status --porcelain veri/faiz | awk '$1 == "??" {print $2}'); do
+          # Yeni kurulan veri dosyası (ör. yeni eklenen para birimi ya da seri) günlüğe tam yazılır: öneride gözden
+          # geçirilebilsin.
+          for f in $(git status --porcelain --untracked-files=all veri/faiz veri/jeopolitik | awk '$1 == "??" {print $2}'); do
             echo "=== YENİ DOSYA $f"; cat "$f"; echo "=== SON $f"
           done
           {
@@ -76,7 +83,7 @@ jobs:
             echo '```'
             echo "### Değişen dosyalar"
             echo '```'
-            git status --short veri/makro veri/faiz
+            git status --short veri/makro veri/faiz veri/jeopolitik
             echo '```'
             echo "### Her serinin son 3 satırı (dönem, değer, yayın günü)"
             echo '```'
@@ -84,12 +91,13 @@ jobs:
               [ "$(basename "$f")" = "seriler.csv" ] && continue
               echo "$f ($(($(wc -l < "$f") - 1)) satır)"; tail -n 3 "$f"
             done
-            for f in veri/faiz/*.csv; do
+            for f in veri/faiz/*.csv veri/jeopolitik/*.csv; do
+              [ -f "$f" ] || continue
               echo "$f ($(($(wc -l < "$f") - 1)) satır)"; tail -n 3 "$f"
             done
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-          if [ -n "$(git status --porcelain veri/makro veri/faiz)" ]; then echo "degisti=true" >> "$GITHUB_OUTPUT"; else echo "degisti=false" >> "$GITHUB_OUTPUT"; fi
+          if [ -n "$(git status --porcelain veri/makro veri/faiz veri/jeopolitik)" ]; then echo "degisti=true" >> "$GITHUB_OUTPUT"; else echo "degisti=false" >> "$GITHUB_OUTPUT"; fi
           echo "kod=$kod" >> "$GITHUB_OUTPUT"
 
       - name: Öneri aç
@@ -101,6 +109,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$dal"
           git add veri/makro veri/faiz
+          if [ -d veri/jeopolitik ]; then git add veri/jeopolitik; fi
           git commit -m "$baslik"
           git push origin "$dal"
           {

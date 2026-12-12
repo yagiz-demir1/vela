@@ -572,18 +572,36 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 
 **Kapsam dışı:** BoE/BoJ faizinin grafik göstergesi olması; jeopolitik olaylar (G-427). Önce G-420 bitmeli.
 
-## [ ] G-427: Geçmiş olay kaynakları 2: jeopolitik olay geçmişi (GPR endeksi ve/veya GDELT; kaynak Yağız'a soruldu 12.12)
+## [x] G-427: Geçmiş olay kaynakları 2: jeopolitik risk endeksi (GPR) ile jeopolitik olay geçmişi (Yağız'ın seçimi 12.12)
 
-**Hedef:** `jeopolitik:*` türlerinin geçmişi olsun: jeopolitik risk sıçraması günleri (ve mümkünse çatışma / yaptırım ayrımı) olay kütüphanesine girsin.
+**Hedef:** `jeopolitik:*` türlerinin geçmişi olsun: jeopolitik risk sıçraması günleri (toplam, eylem, tehdit ayrımıyla) olay kütüphanesine girsin.
 
 **Bitme şartı (test):**
-- Kaynak günlük seriye indirgenir; olay günü = serinin kendi son bir yılının uç dilimi (eşik sadece geçmişten); kaynak ve atıf yazılır
-- Seri hizalı tabloya o gün bilinen değerle girer (yayın gecikmesi hesaba katılır)
+- `veri/jeopolitik/gpr.csv` Caldara-Iacoviello günlük GPR dosyasından kurulur (`python -m vela.data.gpr`; bağlantı sayfadan bulunur, bozuk ya da eski kaynak dosyayı yazmaz); kaynak ve atıf `veri/jeopolitik/README.md`'de
+- Hizalı tabloda `jeopolitik:gpr`, `jeopolitik:gpr_eylem`, `jeopolitik:gpr_tehdit`: değer olayın olduğu iş gününe yazılır (gazete günü − 1) ve hafta gününe göre düzeltilir; düzeltme sadece geçmişe bakar. "O gün bilinen değer" değildir: seçilebilen sütun listesine girmez
+- Olay günü = sütunun kendi son bir yılının en uç %2'lik günlük sıçraması (eşik sadece geçmişten): `jeopolitik:risk`, `jeopolitik:catisma` (eylem endeksi), `jeopolitik:tehdit`
+- Gerçek dosyada bilinen şoklar (11 Eylül 2001, 7 Temmuz 2005, 3 Ocak 2020, 24 Şubat 2022, 13 Haziran 2025) kendi gününde olaydır ve hiçbir hafta günü olayların %40'ını taşımaz
+- Cevapta bu türlerin geçmişinin vekil ölçü olduğu yazılır (olay kartı ve hisse görünümü; İngilizcesi de)
+- Veri klasörü kurulu programla birlikte gelir (`exe_olustur.py`, `masaustu.py`)
+- Ağ testlerde kullanılmaz (sahte kaynak)
+
+**Dokunulacak dosyalar:** `veri/jeopolitik/**` (yeni), `src/vela/data/gpr.py` (yeni), `src/vela/data/download.py`, `src/vela/data/panel.py`, `src/vela/causal/events.py`, `src/vela/causal/ask.py`, `src/vela/causal/stock_view.py`, `src/vela/web/masaustu.py`, `src/vela/web/static/js/causal-ask.js`, `src/vela/web/static/i18n/en.json`, `araclar/exe_olustur.py`, `.github/workflows/makro-veri.yml`, testler.
+
+**Kapsam dışı:** Makale metni; GDELT (G-428). Önce G-426 bitmeli.
+
+## [ ] G-428: Geçmiş olay kaynakları 3: GDELT ile çatışma ve yaptırım olay günleri (Yağız'ın seçimi 12.12: GPR'den sonra)
+
+**Hedef:** `jeopolitik:catisma` ve `jeopolitik:yaptirim` türlerinin geçmişi haber yoğunluğu yerine olay kayıtlarından gelsin (ülke ayrımıyla).
+
+**Bitme şartı (test):**
+- GDELT olay kayıtları günlük sayıya indirgenir (tür × ülke grubu); ham kayıt depoya girmez, sadece günlük özet dosyası
+- Olay günü = günlük sayının kendi son bir yılının uç dilimi (eşik sadece geçmişten); kaynak ve atıf yazılır
+- GPR'den gelen `jeopolitik:catisma` ile aynı günlerin örtüşme oranı raporlanır
 - Ağ testlerde kullanılmaz (kayıtlı örnek dosya)
 
-**Dokunulacak dosyalar:** `veri/jeopolitik/**` (yeni), `src/vela/data/gpr.py` ya da `src/vela/data/gdelt.py` (yeni), `src/vela/data/panel.py`, `src/vela/causal/events.py`, iş akışı, testler.
+**Dokunulacak dosyalar:** `veri/jeopolitik/**`, `src/vela/data/gdelt.py` (yeni), `src/vela/data/panel.py`, `src/vela/causal/events.py`, iş akışı, testler.
 
-**Kapsam dışı:** Makale metni. Önce G-426 bitmeli.
+**Kapsam dışı:** Makale metni; GDELT'in ton / duygu ölçüleri. Önce Yağız'a indirme yolu sorulur (olay dosyaları 2013'ten beri onlarca GB; BigQuery onun Google hesabını ister). Önce G-427 bitmeli.
 
 ## [x] G-430: Testler: GitHub'da daha çok makine, testler arası sızıntı, seyrek sembol kontrolü (Yağız isteği 12.12)
 

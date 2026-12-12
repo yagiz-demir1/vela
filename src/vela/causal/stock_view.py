@@ -112,4 +112,6 @@ def view(panel: pd.DataFrame, library: pd.DataFrame, target: str, register: tria
     _log(register, target, as_of, entries)
     return {"target": target, "as_of": as_of, "direct": entries, "insufficient": insufficient,
             "chains": _chains(register, target), "suggested_causes": _suggested_causes(entries), "tests": tests,
-            "found": sum(entry["verdict"] != "fark yok" for entry in entries), "note": NOTE}
+            "found": sum(entry["verdict"] != "fark yok" for entry in entries), "note": NOTE,
+            # G-427: listede geçmişi vekil ölçüden (GPR) gelen tür varsa açıklaması
+            "proxy_notes": sorted({events.proxy_note(e["type"]) for e in [*entries, *insufficient]} - {""})}

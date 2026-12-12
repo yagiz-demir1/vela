@@ -310,7 +310,7 @@ def test_english_first_run_guide(fresh_app):
 def test_english_causal_page_shows_no_turkish_text(app):
     from test_nedensellik import BANKA, ENERJI, _write_panel
 
-    _write_panel()
+    _write_panel(geopolitics=True)  # G-427: "vekil ölçü" notu da çevrilir
     open_in(app, "en")
     app.open_workshop("nedensellik")
     app.page.wait_for_function("() => document.querySelector('#nd-veri').textContent.startsWith('Data: 2001')")

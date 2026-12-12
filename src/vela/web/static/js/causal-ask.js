@@ -64,6 +64,7 @@ function effectCard(effect) {
   card.append(head, element('p', 'nd-tek-cumle', effectSentence(effect)));
   if (effect.lasts > 1) card.append(element('p', 'soluk-not', `Fark ${effect.lasts} işlem günü sonra da görülüyor (pencere olay gününü içerir).`));
   if (effect.windows.length) card.append(windowTable(effect.windows));
+  if (effect.note) card.append(element('p', 'soluk-not', effect.note)); // G-427: geçmiş vekil ölçüden geliyor
   return card;
 }
 
@@ -73,6 +74,9 @@ function eventAnswer(result) {
 }
 
 // --- hisse --------------------------------------------------------------------------------------------------------------
+
+// G-427: listede geçmişi vekil ölçüden (jeopolitik risk endeksi) gelen tür varsa açıklaması.
+const proxyNotes = (view) => (view.proxy_notes ?? []).map((note) => element('p', 'soluk-not', note));
 
 function directTable(entries) {
   return tools.table(['Olay', 'Geçmişteki etki', 'Yükselme sıklığı', 'Olağan günler', 'Örnek sayısı', 'Pencere', 'Kalıcılık'],
@@ -113,7 +117,7 @@ function stockAnswer(result) {
     row.append(...view.suggested_causes.map((cause) => causeButton(cause, result.target)));
     nodes.push(row);
   }
-  nodes.push(element('p', 'soluk-not', view.note));
+  nodes.push(element('p', 'soluk-not', view.note), ...proxyNotes(view));
   return nodes;
 }
 
@@ -185,7 +189,7 @@ function situationAnswer(result) {
   else nodes.push(element('p', '', 'Son iki haftanın olaylarından hiçbiri bu hedefte geçmişte belirgin fark yaratmamış.'));
   if (rest.length) nodes.push(details(`Belirgin etkisi görülmeyen ya da ölçülemeyen güncel olaylar (${rest.length})`, currentTable(rest)));
   if (result.similar) nodes.push(similarCard(result.similar));
-  nodes.push(element('p', 'soluk-not', result.view.note));
+  nodes.push(element('p', 'soluk-not', result.view.note), ...proxyNotes(result.view));
   return nodes;
 }
 

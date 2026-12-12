@@ -11,9 +11,10 @@ ENERJI = "close:sektor:BIST/Enerji"
 BANKA = "close:sektor:BIST/Banka"
 
 
-def _write_panel(second_link: bool = False) -> None:
+def _write_panel(second_link: bool = False, geopolitics: bool = False) -> None:
     """Sahte hizalanmış tablo: petrol düşünce ertesi gün enerji sektörü düşer. `second_link`: enerjiden bir gün
-    sonra banka da aynı yöne gider (iki adımlı gerçek zincir, G-371)."""
+    sonra banka da aynı yöne gider (iki adımlı gerçek zincir, G-371). `geopolitics`: jeopolitik risk endeksinin eylem
+    sütunu da vardır (G-427): "savaş ya da çatışma" türünün geçmiş örnekleri oluşur."""
     folder = Path(os.environ["VELA_NEDENSELLIK_DIR"])
     folder.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(3)
@@ -29,6 +30,8 @@ def _write_panel(second_link: bool = False) -> None:
             ENERJI: energy, BANKA: bank}
     panel = pd.DataFrame({k: 100 * np.cumprod(1 + v) for k, v in data.items()}, index=days)
     panel["olay:tcmb_faiz"] = 0.0
+    if geopolitics:
+        panel["jeopolitik:gpr_eylem"] = 100 + np.random.default_rng(8).normal(0, 20, n)
     panel.to_parquet(folder / "hizali.parquet")
     meta = {"built_at": "2026-12-08T22:00:00+00:00", "rows": n, "columns": len(panel.columns),
             "first_date": days[0].strftime("%Y-%m-%d"), "last_date": days[-1].strftime("%Y-%m-%d"),
@@ -396,6 +399,27 @@ def test_event_question_shows_measured_effect_and_labels_what_could_not_be_measu
     assert cards.nth(0).locator("table tbody tr").count() == 3  # tepki, 1 hafta, 1 ay
     assert "geçmiş veri yok" in cards.nth(1).inner_text()
     assert app.page.inner_text("#nd-durum") == "Bitti."
+    assert app.problems == []
+
+
+def test_geopolitical_answer_says_its_past_examples_come_from_a_proxy_index(app):
+    """G-427: jeopolitik türün geçmişi risk endeksinin sıçradığı günlerdir; olay kartı ve hisse görünümü bunu yazar."""
+    _write_panel(geopolitics=True)
+    app.open()
+    _open(app, "soru")
+    app.page.wait_for_function("() => document.querySelector('#nd-veri').textContent.startsWith('Veri: 2001')")
+    app.page.fill("#nd-tek-metin", "Petrol düşerse BIST 100 ne olur?")
+    app.page.click("#nd-tek-sor")
+    app.page.wait_for_selector("#nd-tek-sonuc .nd-kart")
+    cards = app.page.locator("#nd-tek-sonuc .nd-kart")
+    war = cards.nth(1).inner_text()
+    assert "Savaş ya da silahlı çatışma" in war and "geçmiş veri yok" not in war
+    assert "jeopolitik risk endeksinin" in war and "vekil ölçü" in war
+    assert "vekil ölçü" not in cards.nth(0).inner_text()  # petrol kendi fiyatından ölçülür
+    app.page.fill("#nd-tek-metin", "BIST 100")
+    app.page.click("#nd-tek-sor")
+    app.page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('birlikte düzeltildi')")
+    assert "vekil ölçü" in app.page.inner_text("#nd-tek-sonuc")
     assert app.problems == []
 
 

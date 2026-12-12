@@ -2,6 +2,7 @@
 
 import json
 
+import numpy as np
 import pandas as pd
 import pytest
 from fastapi import FastAPI
@@ -101,7 +102,8 @@ def test_event_question_measures_the_named_event_on_the_target(tmp_path):
 
 
 def test_event_without_history_or_with_few_samples_is_labelled_not_measured(tmp_path):
-    model = FakeAsk({"mode": "olay", "events": ["jeopolitik:catisma", "faiz_artis:EUR"], "target": TARGET})
+    model = FakeAsk({"mode": "olay", "events": ["jeopolitik:catisma", "faiz_artis:EUR", "jeopolitik:tehdit"],
+                     "target": TARGET})
     result, register = _answer("Savaş çıkarsa ya da ECB faiz artırırsa XYZ ne olur?", tmp_path, ask=model)
     by_type = {effect["type"]: effect for effect in result["effects"]}
     assert by_type["jeopolitik:catisma"]["history"] == "yok" and by_type["jeopolitik:catisma"]["verdict"] == "yetersiz"
@@ -226,3 +228,23 @@ def test_api_ask_reports_a_missing_paid_key_inside_the_answer(tmp_path, monkeypa
     assert body.status_code == 200  # ölçülen olaylar yine gösterilir
     search = body.json()["situation"]["search"]
     assert search["status"] == "hata" and "ücretli anahtar" in search["message"]
+
+
+def test_geopolitical_answer_says_its_history_is_a_proxy(tmp_path):
+    """G-427: jeopolitik türün geçmişi GPR endeksinden gelir; cevap bunun vekil ölçü olduğunu söyler."""
+    panel = _panel()
+    rng = np.random.default_rng(5)
+    panel["jeopolitik:gpr_eylem"] = 50 + rng.normal(0, 3, len(panel))
+    model = FakeAsk({"mode": "olay", "events": ["jeopolitik:catisma", "faiz_artis:EUR", "jeopolitik:tehdit"],
+                     "target": TARGET})
+    result = ask.answer(panel, "Savaş çıkarsa ne olur?", target=TARGET, symbols=SYMBOLS, labels=LABELS, ask=model,
+                        register=trials.Register(tmp_path / "d.jsonl"))
+    by_type = {effect["type"]: effect for effect in result["effects"]}
+    assert by_type["jeopolitik:catisma"]["history"] == "var" and "vekil ölçü" in by_type["jeopolitik:catisma"]["note"]
+    assert by_type["faiz_artis:EUR"]["note"] == ""
+    # tehdit endeksi tabloda yok: geçmiş örnek olmadığından "geçmiş örnekler..." notu da yazılmaz
+    assert by_type["jeopolitik:tehdit"]["history"] == "yok" and by_type["jeopolitik:tehdit"]["note"] == ""
+    view = ask.answer(panel, "ne etkiler", target=TARGET, symbols=SYMBOLS, labels=LABELS,
+                      register=trials.Register(tmp_path / "e.jsonl"))["view"]
+    listed = {entry["type"] for entry in view["direct"]} | {entry["type"] for entry in view["insufficient"]}
+    assert "jeopolitik:catisma" in listed and view["proxy_notes"] == [events.GPR_NOTE]

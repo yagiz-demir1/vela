@@ -238,7 +238,9 @@ def _effects(panel: pd.DataFrame, library: pd.DataFrame, kinds: list[str], targe
     rows = []
     for kind in kinds:
         row = {"type": kind, "title": titles[kind]["title"], "group": titles[kind]["group"],
-               "events": int(counts.get(kind, 0)), "windows": [], "verdict": "yetersiz", "best": None, "lasts": 0}
+               "events": int(counts.get(kind, 0)), "windows": [], "verdict": "yetersiz", "best": None, "lasts": 0,
+               # G-427: geçmiş örnekleri vekil ölçüden gelen tür bunu söyler (örnek yoksa söylenecek geçmiş de yok)
+               "note": events.proxy_note(kind) if kind in counts else ""}
         if kind not in counts:
             row["history"] = "yok"
         elif counts[kind] < step.MIN_SAMPLE:

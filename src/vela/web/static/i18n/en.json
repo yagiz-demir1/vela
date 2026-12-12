@@ -2012,7 +2012,10 @@
     "Tahmin": "Prediction",
     "Geçmiş oran": "Past rate",
     "Yeni olay": "New events",
-    "Yeni oran": "New rate"
+    "Yeni oran": "New rate",
+    "Jeopolitik risk sıçraması": "Geopolitical risk spike",
+    "Savaş ya da çatışma tehdidi": "Threat of war or conflict",
+    "Geçmiş örnekler tek tek seçilmiş olaylar değil, jeopolitik risk endeksinin (GPR; Caldara ve Iacoviello, gazete haberlerinden) sıçradığı günlerdir: vekil ölçü.": "The past examples are not hand-picked events but the days on which the geopolitical risk index (GPR; Caldara and Iacoviello, from newspaper coverage) jumped: a proxy measure."
   },
   "scoped": {
     "#ayarlar-tema": {

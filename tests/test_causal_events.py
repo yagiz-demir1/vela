@@ -168,3 +168,41 @@ def test_boe_and_boj_decisions_become_events_and_catalog_lists_each_type_once():
     types = [row["type"] for row in events.catalog()]
     assert len(types) == len(set(types))
     assert {"faiz_artis:GBP", "faiz_indirim:GBP", "faiz_sabit:GBP", "faiz_artis:JPY", "faiz_sabit:JPY"} <= set(types)
+
+
+def _with_gpr(panel, seed=3):
+    rng = np.random.default_rng(seed)
+    for name, scale in (("gpr", 1.0), ("gpr_eylem", 0.5), ("gpr_tehdit", 1.5)):
+        panel[f"jeopolitik:{name}"] = scale * (100 + rng.normal(0, 5, len(panel)))
+    return panel
+
+
+def test_geopolitical_risk_jumps_become_events_with_past_only_threshold():
+    """G-427: GPR endeksinin kendi son bir yılının en uç günlük sıçraması olaydır (toplam, eylem, tehdit ayrı)."""
+    panel = _with_gpr(_panel())
+    panel.loc[DAYS[600], "jeopolitik:gpr"] += 80         # tek günlük sıçrama: toplam endeks
+    panel.loc[DAYS[610], "jeopolitik:gpr_eylem"] += 60   # eylem (savaş, saldırı) endeksi
+    panel.loc[DAYS[620], "jeopolitik:gpr_tehdit"] += 90  # tehdit endeksi
+    library = events.library(panel)
+    risk, act, threat = (_rows(library, f"jeopolitik:{k}") for k in ("risk", "catisma", "tehdit"))
+    assert DAYS[600] in set(risk["date"]) and DAYS[601] not in set(risk["date"])  # ertesi günkü düşüş olay değil
+    assert DAYS[610] in set(act["date"]) and DAYS[620] in set(threat["date"])
+    assert risk["date"].min() >= DAYS[252] and set(risk["group"]) == {"jeopolitik"} and set(risk["direction"]) == {"up"}
+    assert risk.set_index("date").loc[DAYS[600], "size"] == pytest.approx(80, abs=20)  # endeks puanı farkı
+    assert act["title"].iloc[0] == "Savaş ya da silahlı çatışma" and risk["title"].iloc[0] == "Jeopolitik risk sıçraması"
+    assert 3 <= len(risk) <= 25  # 548 günde %2'lik uç: yaklaşık 11 gün
+    for cut in (605, 615, 700):  # geleceğe bakmaz: tablonun başı tek başına aynı olayları verir
+        part = events.library(panel.iloc[:cut])
+        for kind in ("risk", "catisma", "tehdit"):
+            full = _rows(library, f"jeopolitik:{kind}")
+            assert list(_rows(part, f"jeopolitik:{kind}")["date"]) == list(full[full["date"] <= DAYS[cut - 1]]["date"])
+
+
+def test_catalog_lists_geopolitical_types_and_names_their_proxy():
+    rows = {row["type"]: row for row in events.catalog()}
+    assert rows["jeopolitik:risk"]["title"] == "Jeopolitik risk sıçraması"
+    assert rows["jeopolitik:tehdit"]["title"] == "Savaş ya da çatışma tehdidi"
+    assert {"jeopolitik:catisma", "jeopolitik:yaptirim", "jeopolitik:secim"} <= set(rows)
+    # Geçmişi GPR endeksinden gelen türler vekil ölçüdür: açıklaması vardır; geçmişi olmayanlarda yoktur.
+    assert "GPR" in events.proxy_note("jeopolitik:risk") and "GPR" in events.proxy_note("jeopolitik:catisma")
+    assert events.proxy_note("jeopolitik:yaptirim") == "" and events.proxy_note("faiz_artis:TRY") == ""
