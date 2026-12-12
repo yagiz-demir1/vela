@@ -2,7 +2,8 @@
 
 Okuma sırası:
 1. `event`: X'in olay günleri (1/0, karar verilemeyen gün NaN). Getiri eşiği sadece o güne kadarki veriyle,
-   önceki `window` günün `quantile` diliminden hesaplanır (geleceğe bakmaz).
+   önceki `window` günün `quantile` diliminden hesaplanır (geleceğe bakmaz). Olay günü ayrıca o yönde gerçek bir
+   hareket ister (G-476): faiz gibi çoğu gün değişmeyen seride olay, değerin o yönde değiştiği gündür.
 2. `outcome`: olaydan `lag=(a, b)` iş günü sonrası Y'nin getirisi istenen yönde mi (a ≥ 1: farklı saatlerde
    kapanan piyasalar için en az bir gün gecikme). `market` verilirse aynı penceredeki endeks getirisi çıkarılır.
 3. `stats`: P(Y | X), taban oran P(Y), fark, örnek sayısı, %95 Wilson aralığı ve şans p-değeri.
@@ -54,6 +55,10 @@ def event(panel: pd.DataFrame, column: str, *, direction: str = "down", quantile
     past = value.dropna()
     threshold = past.rolling(window, min_periods=window).quantile(q).shift(1).reindex(value.index)
     hit = value <= threshold if direction == "down" else value >= threshold
+    if kind == "return":
+        # G-476: uç hareket en azından o yönde bir harekettir. Çoğu gün değişmeyen seride (faiz, aylık makro) eşik
+        # sıfır çıkar; bu koşul olmadan değişmeyen her gün "sert düşüş" sayılıyordu. Fiyat serilerini etkilemez.
+        hit &= value < 0 if direction == "down" else value > 0
     return hit.astype("float64").where(value.notna() & threshold.notna()).rename(column)
 
 

@@ -726,16 +726,17 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 
 **Kapsam dışı:** Ara adımların doğrulanması; tahminlere göre alım satım. Önce G-474 bitmeli.
 
-## [ ] G-476: Zincir sekmesinde nedenin yönü seriye göre seçilsin; faiz ve makro serilerinde olay günü düzelsin (Yağız sorusu 12.12)
+## [x] G-476: Zincir sekmesinde nedenin yönü seriye göre seçilsin; faiz ve makro serilerinde olay günü düzelsin (Yağız sorusu 12.12)
 
 **Hedef:** Zincir sekmesinde Neden'in yanındaki liste her seri için "sert düşüş / sert yükseliş" gösteriyor. Fiyat dışındaki serilerde bu yanlış: değer çoğu gün değişmediği için eşik sıfır çıkıyor ve hemen her gün olay sayılıyor (gerçek tabloda TCMB faizi "sert düşüş": 2.983 günün 2.965'i).
 
 **Bitme şartı (test):**
 - Basamaklı serilerde (faiz, makro) neden olayı sadece değerin o yönde gerçekten değiştiği gündür; fiyat serilerinin olay günleri değişmez
-- İkinci liste seçilen seriye göre değişir: faizde artırım / indirim, makroda yükseldi / düştü, takvim olayında tek seçenek (olay günü), jeopolitik endekste sıçrama / yatışma, fiyatta bugünkü iki seçenek
+- İkinci liste seçilen seriye göre değişir (Zincir, Sektör araması ve Derin arama): faizde indirim / artırım, diğer dış serilerde düştü / yükseldi (yeni değer), takvim olayında tek seçenek (olay günü), fiyatta bugünkü iki seçenek; seçili yön korunur
+- Gemini'ye giden istemde neden aynı şekilde anlatılır (faizde "indirimi / artırımı")
 - Kayıttaki eski zincirlerden nedeni basamaklı seri olanlar yeniden ölçüldüğünde yeni tanımı kullanır; bu, kararda yazılır
 - Yeni metinlerin İngilizcesi
 
-**Dokunulacak dosyalar:** `src/vela/causal/step.py`, `src/vela/causal/chain.py`, `src/vela/web/static/index.html`, `src/vela/web/static/js/causal.js`, `src/vela/web/static/i18n/en.json`, testler.
+**Dokunulacak dosyalar:** `src/vela/causal/step.py`, `src/vela/causal/auto.py`, `src/vela/web/static/js/causal.js`, `src/vela/web/static/i18n/en.json`, testler.
 
 **Kapsam dışı:** Ara adımların sonuç tanımı; derin aramanın aday havuzu.

@@ -2074,7 +2074,12 @@
     "Geçmiş örnekler tek tek seçilmiş olaylar değil, jeopolitik risk endeksinin (GPR; Caldara ve Iacoviello, gazete haberlerinden) sıçradığı günlerdir: vekil ölçü. Yatışma günü, endeksin sert düştüğü gündür (bir sıçramadan sonraki üç iş günü hariç). Gerçek bir ateşkes ya da barış haberini ayırt etmez; zayıf bir vekildir.": "The past examples are not hand-picked events but the days on which the geopolitical risk index (GPR; Caldara and Iacoviello, from newspaper coverage) jumped: a proxy measure. An easing day is a day on which the index fell sharply (except the three business days after a spike). It cannot tell a real ceasefire or peace report apart; it is a weak proxy.",
     "Haber araması için hedef seç ya da soruda hedefin adını yaz; zincir sadece yazdığın öncülden kuruldu.": "Choose a target or name it in the question to search the news; the chain was built from your premise only.",
     "Öncül yok: bir gelişme, haber ya da karar yaz (ör. \"OPEC üretimi kısıyor\") ya da hedef seçip haber aramasını aç.": "No premise: write a development, a news item or a decision (e.g. \"OPEC cuts production\"), or choose a target and turn on news search.",
-    "Zincir kurulamadı: yapay zeka kullanılamıyor.": "The chain could not be built: the AI is not available."
+    "Zincir kurulamadı: yapay zeka kullanılamıyor.": "The chain could not be built: the AI is not available.",
+    "indirim": "cut",
+    "artırım": "hike",
+    "olay günü": "event day",
+    "düştü (yeni değer)": "fell (new value)",
+    "yükseldi (yeni değer)": "rose (new value)"
   },
   "scoped": {
     "#ayarlar-tema": {

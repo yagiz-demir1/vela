@@ -13,7 +13,7 @@ BANKA = "close:sektor:BIST/Banka"
 
 
 def _write_panel(second_link: bool = False, geopolitics: bool = False, shake: bool = False,
-                 aftermath: bool = False) -> None:
+                 aftermath: bool = False, rates: bool = False) -> None:
     """Sahte hizalanmış tablo: petrol düşünce ertesi gün enerji sektörü düşer. `second_link`: enerjiden bir gün
     sonra banka da aynı yöne gider (iki adımlı gerçek zincir, G-371). `geopolitics`: jeopolitik risk endeksinin eylem
     sütunu da vardır (G-427): "savaş ya da çatışma" türünün geçmiş örnekleri oluşur. `shake`: petrolün sert düştüğü
@@ -42,6 +42,11 @@ def _write_panel(second_link: bool = False, geopolitics: bool = False, shake: bo
             data["close:XU100.IS"][hit] += 0.06 * np.random.default_rng(20 + offset).choice([-1.0, 1.0], size=len(hit))
     panel = pd.DataFrame({k: 100 * np.cumprod(1 + v) for k, v in data.items()}, index=days)
     panel["olay:tcmb_faiz"] = 0.0
+    if rates:  # G-476: basamaklı seri: yılda birkaç artırım ve indirim, diğer günler değişmez
+        rate = np.full(n, 20.0)
+        for k, position in enumerate(range(300, n - 100, 45)):
+            rate[position:] += 0.5 if k % 3 else -1.0
+        panel["faiz:TRY"] = rate
     if geopolitics:
         panel["jeopolitik:gpr_eylem"] = 100 + np.random.default_rng(8).normal(0, 20, n)
     panel.to_parquet(folder / "hizali.parquet")
@@ -543,6 +548,31 @@ def test_series_lists_can_be_searched_by_typing(app):
     assert step.locator("select.nd-sutun").input_value() == BANKA
     for name in ("nd-derin-neden", "nd-ara-neden", "nd-sert-sutun"):
         assert app.page.locator(f"#{name}-ara").count() == 1
+    assert app.problems == []
+
+
+def test_cause_direction_list_follows_the_kind_of_series(app):
+    """G-476 (Yağız 12.12): Neden'in yanındaki liste her seride "sert düşüş / sert yükseliş" gösteriyordu. Faizde
+    artırım / indirim, takvim olayında tek seçenek olmalı; fiyat serisinde eski iki seçenek kalır."""
+    _write_panel(rates=True)
+    app.open()
+    _open(app)
+    app.page.wait_for_function("() => [...document.querySelector('#nd-neden').options].some((o) => o.value === 'faiz:TRY')")
+    ways = "(id) => [...document.querySelector(id).options].map((o) => o.textContent)"
+    assert app.page.evaluate(ways, "#nd-neden-yon") == ["sert düşüş (en kötü %10)", "sert yükseliş (en iyi %10)"]
+    app.page.select_option("#nd-neden-yon", "up")
+    app.page.fill("#nd-neden-ara", "faiz:TRY")  # arama kutusuyla seçim de listeyi günceller
+    assert app.page.input_value("#nd-neden") == "faiz:TRY"
+    assert app.page.evaluate(ways, "#nd-neden-yon") == ["indirim", "artırım"]
+    assert app.page.input_value("#nd-neden-yon") == "up"  # seçili yön korunur
+    app.page.select_option("#nd-neden", "olay:tcmb_faiz")
+    assert app.page.evaluate(ways, "#nd-neden-yon") == ["olay günü"]
+    app.page.select_option("#nd-neden", ENERJI)
+    assert app.page.evaluate(ways, "#nd-neden-yon") == ["sert düşüş (en kötü %10)", "sert yükseliş (en iyi %10)"]
+    for cause, way in (("#nd-ara-neden", "#nd-ara-yon"), ("#nd-derin-neden", "#nd-derin-yon")):  # diğer iki neden listesi
+        assert app.page.evaluate(ways, way) == ["sert düşüş", "sert yükseliş"]
+        app.page.evaluate("(id) => { const s = document.querySelector(id); s.value = 'faiz:TRY'; s.dispatchEvent(new Event('change')); }", cause)
+        assert app.page.evaluate(ways, way) == ["indirim", "artırım"]
     assert app.problems == []
 
 
