@@ -500,6 +500,47 @@ def test_days_after_the_event_are_shown_separately_from_the_first_reaction(app):
     assert app.problems == []
 
 
+def test_series_lists_can_be_searched_by_typing(app):
+    """G-473 (Yağız 12.12): uzun seri listelerinde aşağı kaydırmak yerine yazarak aranır; liste daralır ve ilk eşleşen
+    seçilir. Liste kutusu yerinde kalır: istenirse yine listeden seçilir."""
+    _ready(app)
+    search = app.page.locator("#nd-tek-hedef-ara")
+    app.page.wait_for_function("() => document.querySelectorAll('#nd-tek-hedef option').length > 4")  # liste yüklendi
+    total = app.page.locator("#nd-tek-hedef option").count()
+    assert total > 4 and search.get_attribute("placeholder") == "ara…"
+    search.fill("ENERJİ")  # büyük-küçük harf ve Türkçe harf farkı gözetilmez
+    assert app.page.input_value("#nd-tek-hedef") == ENERJI
+    assert app.page.locator("#nd-tek-hedef option:not([hidden])").count() == 1
+    assert app.page.locator("#nd-tek-hedef optgroup:not([hidden])").count() == 1  # boş kalan başlıklar da gizlenir
+    search.fill("xu100")  # kodla da aranır
+    assert app.page.input_value("#nd-tek-hedef") == "close:XU100.IS"
+    search.fill("bist ban")  # birden çok kelime: hepsi geçmeli
+    assert app.page.input_value("#nd-tek-hedef") == BANKA
+    search.fill("zzzz")  # eşleşme yok: seçim değişmez, kutu bunu belli eder
+    assert app.page.input_value("#nd-tek-hedef") == BANKA
+    assert "bos" in search.get_attribute("class") and app.page.locator("#nd-tek-hedef option:not([hidden])").count() == 0
+    search.fill("")
+    assert app.page.locator("#nd-tek-hedef option:not([hidden])").count() == total
+    assert "bos" not in search.get_attribute("class") and app.page.input_value("#nd-tek-hedef") == BANKA
+    search.fill("enerji")  # aramayla seçilen hedef soruda kullanılır
+    app.page.fill("#nd-tek-metin", "Petrol düşerse ne olur?")
+    app.page.click("#nd-tek-sor")
+    app.page.wait_for_selector("#nd-tek-sonuc .nd-kart")
+    assert "BIST/Enerji" in app.page.inner_text("#nd-tek-sonuc .nd-tek-baslik >> nth=0")
+    _open(app)  # Gelişmiş → Zincir: neden, hedef ve adım listelerinde de aynı kutu var
+    app.page.fill("#nd-hedef-ara", "banka")
+    assert app.page.input_value("#nd-hedef") == BANKA
+    app.page.fill("#nd-neden-ara", "enerji")
+    assert app.page.input_value("#nd-neden") == ENERJI
+    app.page.click("#nd-gelismis > summary")
+    step = app.page.locator("#nd-adimlar .nd-adim").nth(0)
+    step.locator(".secim-ara").fill("banka")
+    assert step.locator("select.nd-sutun").input_value() == BANKA
+    for name in ("nd-derin-neden", "nd-ara-neden", "nd-sert-sutun"):
+        assert app.page.locator(f"#{name}-ara").count() == 1
+    assert app.problems == []
+
+
 def test_stock_question_lists_everything_measured_and_offers_chain_search(app):
     _ready(app)
     app.page.fill("#nd-tek-metin", "BIST 100")

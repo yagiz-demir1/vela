@@ -840,6 +840,8 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 /* G-424: tek soru kutusu */
 .alt-sekmeler .alt-sekme[hidden] { display: none; }
 .nd-tek-hedef { max-width: 220px; }
+.secim-ara { width: 92px; }
+.secim-ara.bos { border-color: var(--hata-kenar); color: var(--hata-yazi); }
 .nd-ornek { font-size: 12px; }
 .nd-tek-baslik { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; }
 .nd-tek-baslik strong { font-size: 14px; }

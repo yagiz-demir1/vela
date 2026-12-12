@@ -677,3 +677,18 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 **Dokunulacak dosyalar:** `src/vela/causal/analog.py`, `src/vela/causal/stock_view.py`, `src/vela/causal/ask.py`, `src/vela/causal/forward.py`, `src/vela/web/static/js/causal-ask.js`, `src/vela/web/static/js/causal.js`, `src/vela/web/static/i18n/en.json`, testler.
 
 **Kapsam dışı:** Hedefin kendi oynaklığına göre düzeltilmiş karşılaştırma (olaysız ama hedefin sert oynadığı günlerle); olayın saatine göre borsa bazında pencere başlangıcı; GDELT (G-428).
+
+## [x] G-473: Seri listelerinde yazarak arama (Yağız isteği 12.12)
+
+**Hedef:** Nedensellik sayfasındaki hedef ve neden listeleri 1.300'den fazla seri içeriyor; Yağız "sadece aşağıya kaydırarak seçmektense arama ve yazarak arama olsun" dedi. Her seri listesinin önünde küçük bir arama kutusu olsun: yazdıkça liste daralsın ve ilk eşleşen seçilsin.
+
+**Bitme şartı (test):**
+- Soru kutusundaki hedef listesinin önünde arama kutusu var; "ENERJİ" yazınca tek seçenek kalır ve seçilir (Türkçe harf ve büyük-küçük harf fark etmez); "xu100" kodla bulur; iki kelime birlikte aranır ("bist ban")
+- Eşleşme yoksa seçim değişmez ve kutu uyarı rengine döner; kutu boşalınca bütün liste döner
+- Arayarak seçilen hedef soruda kullanılır
+- Zincir sekmesinde Neden, Hedef ve her adım satırı; Derin arama, Arama ve Sert hareket listeleri de arama kutusu alır
+- Yeni metinlerin İngilizcesi
+
+**Dokunulacak dosyalar:** `src/vela/web/static/js/select-search.js` (yeni), `src/vela/web/static/js/causal.js`, `src/vela/web/static/css/app.css`, `src/vela/web/static/i18n/en.json`, `tests/tarayici/test_nedensellik.py`.
+
+**Kapsam dışı:** Başka sayfalardaki listeler (grafik sembol kutusunun zaten kendi araması var); liste kutusunu özel bir açılır menüyle değiştirmek.

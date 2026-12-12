@@ -317,6 +317,8 @@ def test_english_causal_page_shows_no_turkish_text(app):
     app.page.wait_for_function("() => document.querySelector('#nd-veri').textContent.startsWith('Data: 2001')")
     app.page.wait_for_function("() => document.querySelectorAll('#nd-adimlar .nd-adim').length === 2")
     assert turkish_leftovers(app) == []
+    assert app.page.get_attribute("#nd-tek-hedef-ara", "placeholder") == "search…"  # G-473: listede arama kutusu
+    assert app.page.get_attribute("#nd-tek-hedef-ara", "aria-label") == "Search the list"
     for question, expected in (("Petrol düşerse BIST 100 ne olur?", "Event effect"), ("BIST 100", "corrected together"),
                                ("BIST 100 için güncel durum", "News search is off")):  # G-424: soru kutusunun cevapları
         app.page.fill("#nd-tek-metin", question)

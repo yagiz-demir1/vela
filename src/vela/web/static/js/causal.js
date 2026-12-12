@@ -10,6 +10,7 @@ import { t, locale } from './i18n.js';
 import { withPercent } from './format.js';
 import { bindPageButton, showPage } from './pages.js';
 import { loadAskTargets, localTime, setupAsk } from './causal-ask.js';
+import { searchable } from './select-search.js';
 
 const VERDICTS = {
   destekleniyor: 'Destekleniyor', desteklenmiyor: 'Desteklenmiyor', ters: 'Ters yönde', belirsiz: 'Belirsiz',
@@ -179,6 +180,7 @@ function addStep() {
   column.addEventListener('change', () => setMarket(row, null));
   row.append(element('span', 'etiket nd-no'), column, direction, element('span', 'soluk-not', 'sonraki'), from,
     element('span', 'soluk-not', '–'), to, element('span', 'soluk-not', 'iş günü içinde'), remove);
+  searchable(column); // G-473: listede yazarak arama
   box.append(row);
   numberSteps();
 }
@@ -1010,6 +1012,8 @@ function selectSection(name) {
 }
 
 export function setupCausalPage() {
+  // G-473: uzun seri listelerinde aşağı kaydırmak yerine yazarak aranır (adım satırları eklenirken kendi kutusunu alır)
+  for (const select of document.querySelectorAll(`${COLUMN_SELECTS}, #nd-tek-hedef`)) searchable(select);
   $('nd-geri').addEventListener('click', () => showPage(null));
   $('nd-hazirla').addEventListener('click', build);
   $('nd-hazirla-buyuk').addEventListener('click', build);
