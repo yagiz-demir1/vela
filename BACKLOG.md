@@ -712,17 +712,18 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 
 **Kapsam dışı:** Tahminin kayda yazılıp ileride denetlenmesi (G-475); ara adımlara olasılık; modelin kendi verdiği olasılıklar; zincirin geçmişe dönük sınanması (model geçmişi bildiği için anlamsız).
 
-## [ ] G-475: Zincir tahminleri kayda geçsin ve süresi dolunca kendiliğinden denetlensin (Yağız seçimi 12.12)
+## [x] G-475: Zincir tahminleri kayda geçsin ve süresi dolunca kendiliğinden denetlensin (Yağız seçimi 12.12)
 
 **Hedef:** Haberden kurulan zincirlerin işe yarayıp yaramadığı ancak ileriye dönük sayılarak anlaşılır. Her zincirin son tahmini (seri, yön, süre) kurulduğu günle kayda geçsin; süresi dolunca gerçekleşip gerçekleşmediği yazılsın; karne taban oranla karşılaştırsın.
 
 **Bitme şartı (test):**
 - Kurulan her zincirin tahmini bir kez kayda yazılır (aynı öncül + seri + yön + süre aynı gün iki kez yazılmaz); başlangıç kayıttan sonraki ilk iş gününün kapanışı
 - Süre dolunca tahmin "tuttu" / "tutmadı" olur; dolmadan "bekliyor"; fiyat yoksa "hata"
-- Karne: kaç tahmin, kaçı tuttu, taban orana göre beklenen sayı, tek yönlü binom p; 30 tahminden azsa "yetersiz"
+- Karne: kaç ana tahmin (her cevabın ilk zinciri), kaçı tuttu, taban orana göre beklenen sayı, her tahminin kendi taban oranıyla tek yönlü tam test; aynı seride üst üste binen pencereler bir kez sayılır; 30 tahminden azsa "yetersiz"
+- Kıyas, bütün geçmişin ve son beş yılın taban oranından yüksek olanıdır (hep aynı yönü söylemek karneyi geçmesin)
 - Kayıt bölümünde tablo ve zincir cevabında "izleniyor" notu; yeni metinlerin İngilizcesi
 
-**Dokunulacak dosyalar:** `src/vela/causal/forward.py`, `src/vela/causal/news_chain.py`, `src/vela/causal/scorecard.py`, `src/vela/web/causal_api.py`, `src/vela/web/static/js/api.js`, `src/vela/web/app.py`, `src/vela/web/static/js/causal.js`, `src/vela/web/static/js/causal-ask.js`, `src/vela/web/static/i18n/en.json`, testler.
+**Dokunulacak dosyalar:** `src/vela/causal/forward.py`, `src/vela/causal/news_chain.py`, `src/vela/causal/scorecard.py`, `src/vela/web/causal_api.py`, `src/vela/web/static/js/api.js`, `src/vela/web/app.py`, `src/vela/web/static/index.html`, `src/vela/web/static/js/causal.js`, `src/vela/web/static/js/causal-ask.js`, `src/vela/web/static/i18n/en.json`, testler.
 
 **Kapsam dışı:** Ara adımların doğrulanması; tahminlere göre alım satım. Önce G-474 bitmeli.
 

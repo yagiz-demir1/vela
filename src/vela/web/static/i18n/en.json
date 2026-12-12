@@ -2079,7 +2079,20 @@
     "artırım": "hike",
     "olay günü": "event day",
     "düştü (yeni değer)": "fell (new value)",
-    "yükseldi (yeni değer)": "rose (new value)"
+    "yükseldi (yeni değer)": "rose (new value)",
+    "Zincir tahminleri (ileri test)": "Chain predictions (forward test)",
+    "Zincir kur ile kurulan her zincirin son tahmini kendiliğinden buraya yazılır; süresi dolunca gerçekleşenle karşılaştırılır": "The final prediction of every chain built with Build chain is logged here automatically; when its horizon ends it is compared with what happened",
+    "Henüz zincir tahmini yok. \"Zincir kur\" ile kurulan her zincirin son tahmini kendiliğinden buraya yazılır.": "No chain predictions yet. The final prediction of every chain built with \"Build chain\" is logged here automatically.",
+    "Süresi dolan ana tahmin yok.": "No main prediction has reached its horizon yet.",
+    "Ana tahmin": "Main prediction",
+    "Alternatif": "Alternative",
+    "Kurulma zamanı": "Built at",
+    "Öncül": "Premise",
+    "Sıra": "Rank",
+    "Gerçekleşen": "Actual",
+    "Tuttu": "Held",
+    "Tutmadı": "Failed",
+    "Ölçüm tahminden sonraki ilk iş gününün kapanışında başlar; o günden önceki hareket sayılmaz. Taban oran tahmin kurulduğu anda dondurulur: bütün geçmişin ve son beş yılın oranından yüksek olanı alınır (piyasa uzun süre tek yöne giderken hep o yönü söylemek karneyi geçmesin diye). Değişmeyen fiyat tutmadı sayılır. Tek tahminin tutması bir şey göstermez; hüküm toplamdan çıkar.": "Measurement starts at the close of the first business day after the prediction; moves before that day do not count. The base rate is frozen when the prediction is made: the higher of the whole-history rate and the last-five-years rate is used (so that always naming the direction of a long one-way market does not pass the scorecard). An unchanged price counts as failed. One prediction holding shows nothing; the verdict comes from the total."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -2753,6 +2766,15 @@
     "{} zincir biçim denetiminden geçmedi ve gösterilmedi.": "{1} chains failed the format check and are not shown.",
     "Zincir kurulamadı: yapay zeka cevap vermedi ({}).": "The chain could not be built: the AI did not answer ({1}).",
     "Model geçerli zincir kurmadı ({}). Öncülü daha açık yazıp yeniden dene.": "The model built no valid chain ({1}). Write the premise more clearly and try again.",
-    "Haber araması sonuç vermedi ({}). Öncül yok: bir gelişme, haber ya da karar yaz (ör. \"OPEC üretimi kısıyor\") ya da hedef seçip haber aramasını aç.": "The news search gave no result ({1}). No premise: write a development, a news item or a decision (e.g. \"OPEC cuts production\"), or choose a target and turn on news search."
+    "Haber araması sonuç vermedi ({}). Öncül yok: bir gelişme, haber ya da karar yaz (ör. \"OPEC üretimi kısıyor\") ya da hedef seçip haber aramasını aç.": "The news search gave no result ({1}). No premise: write a development, a news item or a decision (e.g. \"OPEC cuts production\"), or choose a target and turn on news search.",
+    "Hüküm için en az {} ana tahminin süresi dolmalı.": "A verdict needs at least {1} main predictions to reach their horizon.",
+    "Fark şansla açıklanabilir (p = {}).": "The difference can be explained by chance (p = {1}).",
+    "Fark şansla açıklanamıyor (p = {}).": "The difference cannot be explained by chance (p = {1}).",
+    "Süresi dolan {} ana tahminin {} tanesi tuttu ({}); hiçbir şey bilmeden beklenen {}.": "Of {1} main predictions that reached their horizon, {2} held ({3}); expected with nothing known: {4}.",
+    "{n} günde yükselir": "rises within {1} days",
+    "{n} günde düşer": "falls within {1} days",
+    "{n} işlem günü kaldı": "{1} trading days left",
+    "{} ana tahmin süresini bekliyor. Karneye sadece her cevabın ilk zinciri (modelin en olası bulduğu) girer: {} alternatif zincir ve aynı seride penceresi üst üste binen {} tahmin sayılmaz.": "{1} main predictions are waiting for their horizon. Only the first chain of each answer (the one the model finds most likely) enters the scorecard: {2} alternative chains and {3} predictions whose window overlaps another on the same series are not counted.",
+    "{} tahmin ileri teste yazıldı ({} yeni): süresi dolunca gerçekleşenle karşılaştırılır, durum Gelişmiş → Kayıt bölümünde. Karneye sadece ana tahmin girer.": "{1} predictions were logged for the forward test ({2} new): when the horizon ends they are compared with what happened; see Advanced → Log for the status. Only the main prediction enters the scorecard."
   }
 }

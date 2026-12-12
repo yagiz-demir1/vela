@@ -3,7 +3,7 @@
 
 import {
   askCausalQuestion, autoCausalChain, buildCausalTable, fetchCausalDeep, startCausalDeep, explainCausalResult, fetchCausalLoop, runCausalLoopRound, compareCausalRelation, explainSharpMoves, findContraryMoves, fetchCausalColumns, fetchCausalChainCard, addCausalForward,
-  checkCausalConfounders, fetchCausalEventForward, fetchCausalNewsLog, fetchCausalScorecard, fetchCausalStatus, fetchCausalTrials, proposeCausal, searchCausal, testCausalChain,
+  checkCausalConfounders, fetchCausalChainPredictions, fetchCausalEventForward, fetchCausalNewsLog, fetchCausalScorecard, fetchCausalStatus, fetchCausalTrials, proposeCausal, searchCausal, testCausalChain,
 } from './api.js';
 import { $, element } from './dom.js';
 import { t, locale } from './i18n.js';
@@ -863,6 +863,38 @@ function eventForwardNodes(answer) {
   ];
 }
 
+// G-475: haberden zincir kipinin tahminleri; süresi dolunca gerçekleşenle karşılaştırılır.
+const PREDICTION_STATUS = { tuttu: ['Tuttu', 'tamam'], 'tutmadı': ['Tutmadı', 'uyari'], bekliyor: ['Bekliyor', 'bilgi'], hata: ['Hata', 'uyari'] };
+
+function chainPredictionNodes(answer) {
+  if (!answer.rows.length) {
+    return [element('p', 'soluk-not', 'Henüz zincir tahmini yok. "Zincir kur" ile kurulan her zincirin son tahmini kendiliğinden buraya yazılır.')];
+  }
+  const score = answer.score;
+  const verdict = score.verdict === 'yetersiz' ? t(`Hüküm için en az ${answer.min} ana tahminin süresi dolmalı.`)
+    : score.verdict === 'fark yok' ? t(`Fark şansla açıklanabilir (p = ${num(score.p_value)}).`)
+      : t(`Fark şansla açıklanamıyor (p = ${num(score.p_value)}).`);
+  const summary = element('p', 'nd-tek-cumle nd-zincir-karne');
+  summary.dataset.hukum = score.verdict;
+  summary.append(element('span', '', score.n
+    ? `Süresi dolan ${score.n} ana tahminin ${score.hits} tanesi tuttu (${pct(score.rate, 0)}); hiçbir şey bilmeden beklenen ${num(score.expected, 1)}.`
+    : 'Süresi dolan ana tahmin yok.'), ' ', element('span', '', verdict));
+  const rows = answer.rows.map((row) => {
+    const status = badge(...(PREDICTION_STATUS[row.status] ?? PREDICTION_STATUS.hata));
+    const claim = element('span', '');
+    claim.append(dataSpan(row.label ?? row.series ?? ''), ' ', element('span', '', row.direction === 'yukari' ? t(`${row.days} günde yükselir`) : t(`${row.days} günde düşer`)));
+    const end = row.status === 'bekliyor' ? t(`${row.left} işlem günü kaldı`) : row.end ?? '–';
+    return [dataSpan(localTime(row.made_at)), dataSpan(row.premise || (row.texts ?? [])[0] || ''), claim, row.rank === 1 ? 'Ana tahmin' : 'Alternatif',
+      pct(row.benchmark ?? row.base_rate), row.start ?? '–', end, row.status === 'hata' ? '–' : pct(row.return), status];
+  });
+  const node = table(['Kurulma zamanı', 'Öncül', 'Tahmin', 'Sıra', 'Taban oran', 'Başlangıç', 'Bitiş', 'Gerçekleşen', 'Durum'], rows);
+  node.classList.add('nd-zincir-tahmin');
+  return [summary, node,
+    element('p', 'soluk-not', `${score.waiting} ana tahmin süresini bekliyor. Karneye sadece her cevabın ilk zinciri (modelin en olası bulduğu) girer: ${score.alternatives} alternatif zincir ve aynı seride penceresi üst üste binen ${score.overlapping} tahmin sayılmaz.`),
+    element('p', 'soluk-not', 'Ölçüm tahminden sonraki ilk iş gününün kapanışında başlar; o günden önceki hareket sayılmaz. Taban oran tahmin kurulduğu anda dondurulur: bütün geçmişin ve son beş yılın oranından yüksek olanı alınır (piyasa uzun süre tek yöne giderken hep o yönü söylemek karneyi geçmesin diye). Değişmeyen fiyat tutmadı sayılır. Tek tahminin tutması bir şey göstermez; hüküm toplamdan çıkar.'),
+  ];
+}
+
 // G-470: haber aramasının bulduğu haberler (YZ çıkarımı); özet modelin tek cümlesidir, haber metni saklanmaz.
 function newsLogNodes(answer) {
   if (!answer.items.length) {
@@ -878,6 +910,8 @@ function newsLogNodes(answer) {
 async function loadRecords() {
   fetchCausalEventForward().then((answer) => $('nd-olay-ileri').replaceChildren(...eventForwardNodes(answer)))
     .catch((error) => $('nd-olay-ileri').replaceChildren(element('p', 'soluk-not', error.message)));
+  fetchCausalChainPredictions().then((answer) => $('nd-zincir-tahmin').replaceChildren(...chainPredictionNodes(answer)))
+    .catch((error) => $('nd-zincir-tahmin').replaceChildren(element('p', 'soluk-not', error.message)));
   fetchCausalNewsLog().then((answer) => $('nd-haber-kayit').replaceChildren(...newsLogNodes(answer)))
     .catch((error) => $('nd-haber-kayit').replaceChildren(element('p', 'soluk-not', error.message)));
   const [card, trials, chains] = await Promise.allSettled([fetchCausalScorecard(), fetchCausalTrials(), fetchCausalChainCard()]);
