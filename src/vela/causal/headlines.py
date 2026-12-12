@@ -348,7 +348,7 @@ def run(panel: pd.DataFrame, ask: Callable[..., str], *, cache: situation.Cache,
     """Genel gündem: ölçülen son olaylar + RSS başlıklarından çıkarılan olay türleri (`situation.run` biçiminde).
 
     Ek alanlar: `provider` = "rss", `scanned` (modele giden başlık sayısı), `failed` (okunamayan kaynaklar), `read`
-    ({"tried": sayfası denenen satır, "ok": sayfadan kesinleşen satır}). Haber satırlarında `basis`: "sayfa" (özet ve tür
+    ({"tried": sayfası açılmaya çalışılan satır, "ok": sayfadan kesinleşen satır}). Haber satırlarında `basis`: "sayfa" (özet ve tür
     sayfa metninden) ya da "baslik" (+ `basis_why`: okunamadi | metin_yok | site_disi | sira_disi | teyit_yok).
     `fetch` verilirse (test) sayfalar da onunla okunur; verilmezse akışlar `news.default_fetch`, sayfalar `page_fetch` ile.
     `search.status`: "ok" ya da "önbellek" (son `MAX_AGE_HOURS` saatte tarandı). `budget` None: arama sınırına sayılmaz.
@@ -378,7 +378,7 @@ def run(panel: pd.DataFrame, ask: Callable[..., str], *, cache: situation.Cache,
     found = {"inferred": situation._with_history(kept, catalog, library), "rejected": len(rejected),
              "sources": [{"title": item["headline"], "url": item["url"]} for item in kept], "scanned": len(rows),
              "failed": failed, "model": None,
-             "read": {"tried": sum(item.get("basis_why") != "sira_disi" for item in kept),
+             "read": {"tried": sum(item.get("basis_why") not in ("sira_disi", "site_disi") for item in kept),
                       "ok": sum(item.get("basis") == "sayfa" for item in kept)}}
     cache.put(key, moment, found)
     if log is not None:

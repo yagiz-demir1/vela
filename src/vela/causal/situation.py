@@ -234,22 +234,25 @@ class NewsLog(trials.Register):
         return self.add({"at": moment.strftime(STAMP), "target": target, "label": label, "variant": variant,
                          "model": found.get("model"), "queries": found.get("queries") or [],
                          "sources": found.get("sources") or [],
-                         "items": [{field: item.get(field) for field in ITEM_FIELDS} for item in found.get("inferred") or []]})
+                         "items": [{field: item.get(field) for field in ITEM_FIELDS}
+                                   | ({"headline": item["headline"]} if item.get("headline") else {})  # RSS başlığı (G-477)
+                                   for item in found.get("inferred") or []]})
 
     def items(self, limit: int | None = None) -> list[dict]:
         """Kayıttaki haberler, tekilleştirilmiş: aynı hedef + tür + haber tarihi bir kez (listede karşılığı olmayan
-        "diger" özetiyle ayrılır). `found_at`: ilk bulunduğu arama; `seen`: kaç aramada bulundu. En yeni bulunan üstte."""
+        "diger" özetiyle ayrılır; RSS taramasının satırları başlığıyla ayrılır: genel gündem tek hedefe yazılır, aynı gün
+        aynı türden iki ayrı haber olabilir). `found_at`: ilk bulunduğu arama; `seen`: kaç aramada bulundu. En yeni üstte."""
         merged: dict[tuple, dict] = {}
         for row in sorted(self.all(), key=lambda r: str(r.get("at") or "")):
             for item in row.get("items") or []:
                 if not isinstance(item, dict):
                     continue
-                key = (row.get("target"), item.get("type"), item.get("date"),
-                       item.get("summary") if item.get("type") == events.OTHER else None)
+                key = (row.get("target"), item.get("type"), item.get("date"), item.get("headline") or (
+                       item.get("summary") if item.get("type") == events.OTHER else None))
                 if key in merged:
                     merged[key]["seen"] += 1
                 else:
-                    merged[key] = {**{field: item.get(field) for field in ITEM_FIELDS}, "target": row.get("target"),
+                    merged[key] = {**{field: item.get(field) for field in (*ITEM_FIELDS, "headline")}, "target": row.get("target"),
                                    "label": row.get("label"), "found_at": row.get("at"), "seen": 1}
         rows = sorted(merged.values(), key=lambda r: (str(r["found_at"]), str(r["date"])), reverse=True)
         return rows if limit is None else rows[:limit]

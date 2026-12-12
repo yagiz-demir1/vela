@@ -308,4 +308,21 @@ def test_at_most_five_pages_are_read_and_links_outside_the_feed_sites_are_never_
     assert len(opened) == headlines.READ_PAGES == 5 and not any("baska.example" in url for url in opened)
     why = [item.get("basis_why") for item in result["inferred"]]
     assert why == ["site_disi", None, None, None, None, None, "sira_disi", "sira_disi"]
-    assert result["read"] == {"tried": 6, "ok": 5} and result["inferred"][1]["summary"].startswith("sayfadan")
+    assert result["read"] == {"tried": 5, "ok": 5}  # açılmayan (site dışı, sıra dışı) sayfa denenmiş sayılmaz
+    assert result["inferred"][1]["summary"].startswith("sayfadan")
+
+
+def test_two_headlines_of_the_same_event_type_on_one_day_stay_separate_in_the_news_log(tmp_path):
+    """Genel gündem tek hedefe yazılır: aynı gün aynı türden iki ayrı haber (iki ayrı şirket, iki ayrı karar) kayıtta
+    tek satıra düşmemeli; aynı başlık sonraki taramada yine aynı satırdır."""
+    feed = {"https://bir.example/rss": _feed(("Fed raises rates", "https://bir.example/a", "2026-12-12 10:00"),
+                                             ("ECB raises rates too", "https://bir.example/b", "2026-12-12 11:00"))}
+    picked = [{"n": 1, "type": "faiz_artis:TRY", "summary": "Birinci karar."}, {"n": 2, "type": "faiz_artis:TRY", "summary": "İkinci karar."}]
+    log = situation.NewsLog(tmp_path / situation.LOG_FILE)
+    for hour, summary in ((0, "Birinci karar."), (4, "Aynı haber, başka cümle.")):
+        picked[0]["summary"] = summary
+        headlines.run(_panel(), FakeAsk(picked), cache=situation.Cache(tmp_path / situation.CACHE_FILE),
+                      fetch=lambda url: feed[url], today=NOW + pd.Timedelta(hours=hour), feeds=FEEDS[:1], log=log)
+    rows = log.items()
+    assert sorted((row["headline"], row["seen"]) for row in rows) == [("ECB raises rates too", 2), ("Fed raises rates", 2)]
+    assert {row["type"] for row in rows} == {"faiz_artis:TRY"} and {row["date"] for row in rows} == {"2026-12-12"}
