@@ -2268,7 +2268,7 @@
     "Güncel haberleri de ara": "Also search current news",
     "Güncel durum sorusunda ve Zincir kur'da son haberler de kullanılır; bulunan haberler sabit olay türlerine çevrilir (YZ çıkarımı). Kapalıyken sadece ölçülen olaylar kullanılır.": "The current-situation question and Build chain also use recent news; the news found is mapped to fixed event types (AI inference). When off, only measured events are used.",
     "Haber kaynağı": "News source",
-    "Haber siteleri: CNBC, MarketWatch, Investing.com, Bloomberg HT ve AA'nın RSS başlıkları okunur, Gemini önemli olanları seçer (ücretsiz anahtar yeter; sadece başlık okunur). Google araması: Gemini hedef için Google'da arar (ücretli anahtar ister, anahtarlar.env: GEMINI_UCRETLI_API_KEY; aramalar aylık sınıra sayılır).": "News sites: RSS headlines from CNBC, MarketWatch, Investing.com, Bloomberg HT and AA are read and Gemini picks the important ones (a free key is enough; only headlines are read). Google search: Gemini searches Google for the target (needs a paid key, anahtarlar.env: GEMINI_UCRETLI_API_KEY; searches count toward the monthly cap).",
+    "Haber siteleri: CNBC, MarketWatch, Investing.com, Bloomberg HT ve AA'nın RSS başlıkları okunur, Gemini önemli olanları seçer ve ilk 5 önemli başlığın sayfasını okuyup özeti kesinleştirir (ücretsiz anahtar yeter; haber metni saklanmaz). Google araması: Gemini hedef için Google'da arar (ücretli anahtar ister, anahtarlar.env: GEMINI_UCRETLI_API_KEY; aramalar aylık sınıra sayılır).": "News sites: RSS headlines from CNBC, MarketWatch, Investing.com, Bloomberg HT and AA are read and Gemini picks the important ones, then reads the pages of the first 5 important headlines to settle the summary (a free key is enough; article text is not stored). Google search: Gemini searches Google for the target (needs a paid key, anahtarlar.env: GEMINI_UCRETLI_API_KEY; searches count toward the monthly cap).",
     "Haber siteleri (RSS, ücretsiz)": "News sites (RSS, free)",
     "Google araması (ücretli)": "Google search (paid)",
     "Başlıklar son 3 saat içinde taranmıştı; o sonuç kullanıldı.": "The headlines were scanned within the last 3 hours; that result was used.",
@@ -2279,7 +2279,15 @@
     "Genel gündem (RSS)": "General agenda (RSS)",
     "İlişki istatistiği → Soru bölümündeki \"Güncel haberleri de ara\" seçeneği, kaynak olarak Google araması seçiliyken Gemini'nin Google aramasını kullanır (ücretli anahtar); haber siteleri (RSS) seçiliyken bu sınıra sayılmaz. Aramalar aylık sayılır; sınıra gelince arama yapılmaz, sadece ölçülen olaylar gösterilir. Aynı hedef aynı gün ikinci kez aranmaz. Otomatik (zamanlanmış) arama yoktur.": "The \"Also search current news\" option under Relationship statistics → Question uses Gemini's Google Search (paid key) when Google search is chosen as the source; with news sites (RSS) chosen it does not count toward this cap. Searches are counted per month; at the cap no search is run and only measured events are shown. The same target is not searched twice on the same day. There are no automatic (scheduled) searches.",
     "Diğer (listede karşılığı yok)": "Other (not in the list)",
-    "Haber satırları YZ çıkarımıdır: Gemini'nin haber sitelerinin RSS başlıklarından seçip olay türüne çevirdiği başlıklar. Sadece başlık okunur, haberin metni okunmaz; çeviri yanlış olabilir. Ölçüm değildir: satırdaki geçmiş etki o olay türünün geçmiş örneklerinden gelir.": "News rows are AI inference: headlines that Gemini picked from the RSS feeds of news sites and mapped to an event type. Only the headline is read, not the article; the mapping can be wrong. They are not measurements: the past effect in a row comes from past cases of that event type."
+    "Haber satırları YZ çıkarımıdır: Gemini'nin haber sitelerinin RSS başlıklarından seçip olay türüne çevirdiği başlıklar. Önemli bulunan ilk 5 başlığın sayfası analiz anında okunur (metin saklanmaz); okunamayanlarda sadece başlık kullanılır. Çeviri yanlış olabilir. Ölçüm değildir: satırdaki geçmiş etki o olay türünün geçmiş örneklerinden gelir.": "News rows are AI inference: headlines that Gemini picked from the RSS feeds of news sites and mapped to an event type. The pages of the first 5 important headlines are read at analysis time (the text is not stored); where a page cannot be read only the headline is used. The mapping can be wrong. They are not measurements: the past effect in a row comes from past cases of that event type.",
+    "sayfa okundu": "page read",
+    "sadece başlık": "headline only",
+    "Özet ve olay türü haberin sayfa metninden kesinleştirildi; metin saklanmaz.": "The summary and event type were settled from the article's page text; the text is not stored.",
+    "Sayfa okunamadı (engel, ücret duvarı ya da zaman aşımı); özet ve tür sadece başlıktan.": "The page could not be read (blocked, paywall or timeout); summary and type come from the headline only.",
+    "Sayfada okunabilir metin bulunamadı (ücret duvarı olabilir); özet ve tür sadece başlıktan.": "No readable text was found on the page (possibly a paywall); summary and type come from the headline only.",
+    "Bağlantı haber kaynağının kendi sitesinde değil, açılmadı; özet ve tür sadece başlıktan.": "The link is not on the news source's own site and was not opened; summary and type come from the headline only.",
+    "Sadece ilk 5 önemli başlığın sayfası okunur; özet ve tür sadece başlıktan.": "Only the pages of the first 5 important headlines are read; summary and type come from the headline only.",
+    "Sayfa okundu ama model geçerli bir cevap vermedi; özet ve tür sadece başlıktan.": "The page was read but the model gave no valid answer; summary and type come from the headline only."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -2980,6 +2988,7 @@
     "{}: sembollerin günlük farkları ortalama {} korelasyonlu; {} sembol yaklaşık {} bağımsız deneme gibi sayıldı.": "{1}: the symbols' daily differences have an average correlation of {2}; {3} symbols were counted as about {4} independent trials.",
     "Aday {}": "Candidate {1}",
     "Haber başlıkları tarandı: {} başlık, {} tanesi önemli bulundu.": "News headlines scanned: {1} headlines, {2} found important.",
-    "Hiçbir haber kaynağı okunamadı ({})": "No news source could be read ({1})"
+    "Hiçbir haber kaynağı okunamadı ({})": "No news source could be read ({1})",
+    "Önemli başlıkların sayfası okundu: {} sayfadan {} tanesi okunabildi.": "Pages of important headlines read: {2} of {1} pages could be read."
   }
 }

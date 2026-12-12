@@ -215,6 +215,9 @@ function scanLine(situation) {
   const line = element('p', 'soluk-not nd-tek-arama', fresh
     ? `Haber başlıkları tarandı: ${situation.scanned} başlık, ${situation.inferred.length} tanesi önemli bulundu.`
     : 'Başlıklar son 3 saat içinde taranmıştı; o sonuç kullanıldı.');
+  if (situation.read?.tried) { // G-478: önemli başlıkların sayfası okunur
+    line.append(' ', `Önemli başlıkların sayfası okundu: ${situation.read.tried} sayfadan ${situation.read.ok} tanesi okunabildi.`);
+  }
   const failed = Object.keys(situation.failed ?? {});
   if (failed.length) {
     const names = element('span', 'nd-tek-okunamayan');
@@ -255,6 +258,25 @@ function searchLine(situation) {
   return line;
 }
 
+// G-478: haber satırının dayanağı. Sayfa okunabildiyse özet ve tür sayfa metninden, yoksa sadece başlıktan.
+const BASIS_WHY = {
+  okunamadi: 'Sayfa okunamadı (engel, ücret duvarı ya da zaman aşımı); özet ve tür sadece başlıktan.',
+  metin_yok: 'Sayfada okunabilir metin bulunamadı (ücret duvarı olabilir); özet ve tür sadece başlıktan.',
+  site_disi: 'Bağlantı haber kaynağının kendi sitesinde değil, açılmadı; özet ve tür sadece başlıktan.',
+  sira_disi: 'Sadece ilk 5 önemli başlığın sayfası okunur; özet ve tür sadece başlıktan.',
+  teyit_yok: 'Sayfa okundu ama model geçerli bir cevap vermedi; özet ve tür sadece başlıktan.',
+};
+
+function basisMark(row) {
+  if (!row.basis) return null;
+  const read = row.basis === 'sayfa';
+  const mark = element('span', `soluk-not nd-tek-dayanak${read ? ' okundu' : ''}`, read ? 'sayfa okundu' : 'sadece başlık');
+  mark.dataset.dayanak = row.basis;
+  mark.title = read ? 'Özet ve olay türü haberin sayfa metninden kesinleştirildi; metin saklanmaz.' : (BASIS_WHY[row.basis_why] ?? '');
+  if (!read && row.basis_error) mark.dataset.hata = row.basis_error;
+  return mark;
+}
+
 function originCell(row) {
   if (!row.inferred) return tools.badge('Ölçüldü', 'tamam');
   const cell = element('span');
@@ -268,6 +290,8 @@ function originCell(row) {
     link.rel = 'noopener noreferrer';
     cell.append(' ', link);
   }
+  const mark = basisMark(row);
+  if (mark) cell.append(' ', mark);
   return cell;
 }
 

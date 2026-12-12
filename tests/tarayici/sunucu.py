@@ -195,6 +195,8 @@ def fake_causal_ask(prompt: str) -> str:
     if "numaralı haber başlıkları" in prompt:  # RSS başlık taraması (G-477): ilk başlık petrol, ikincisi listede yok
         return json.dumps([{"n": 1, "type": "sert_dusus:BZ=F", "summary": "Petrol fiyatı bir günde sert düştü."},
                            {"n": 2, "type": "diger", "summary": "Bir şirket yeni fabrika açtı."}])
+    if "sayfa metni" in prompt:  # sayfa teyidi (G-478): okunan ilk haberin özeti sayfadan kesinleşir
+        return json.dumps([{"n": 1, "type": "sert_dusus:BZ=F", "summary": "OPEC kararından sonra petrol bir günde sert düştü."}])
     if "neden-sonuç zinciri kurmak" in prompt:  # haberden zincir (G-474): iki geçerli, bir geçersiz (süre) zincir
         premise = prompt.split("Öncül (kullanıcının yazdığı): ")[1].split("\n")[0]
         series = re.findall(r"- (close:[^ ]+): ", prompt.split("Seriler (kod: ad):")[1].split("Olay türleri")[0])[0]
@@ -301,14 +303,18 @@ NEWS_FETCHES: list[str] = []  # G-477: sahte RSS okuyucuya gelen adresler
 
 
 def fake_news_fetch(url: str) -> str:
-    """Haber sitelerinin RSS akışı yerine (G-477): Investing adresleri okunamaz, diğerleri aynı üç güncel başlığı verir."""
+    """Haber sitelerinin RSS akışı yerine (G-477): Investing adresleri okunamaz, diğerleri aynı üç güncel başlığı verir.
+    Haber sayfaları (G-478): ilk başlığın sayfası okunur, ikincisininki ücret duvarı gibi 403 verir."""
     from datetime import UTC, datetime, timedelta
 
     NEWS_FETCHES.append(url)
-    if "investing.com" in url:
+    if url.endswith("/ornek/0"):
+        return ("<html><body><nav><p>Menü</p></nav><article><p>" + "Oil prices fell sharply after the OPEC decision. " * 8
+                + "</p></article></body></html>")
+    if "investing.com" in url or "/ornek/" in url:
         raise OSError("HTTP Error 403: Forbidden")
     when = (datetime.now(UTC) - timedelta(hours=2)).strftime("%a, %d %b %Y %H:%M:%S GMT")
-    items = "".join(f"<item><title>{title}</title><link>https://ornek.com/{k}</link><pubDate>{when}</pubDate></item>"
+    items = "".join(f"<item><title>{title}</title><link>https://www.cnbc.com/ornek/{k}</link><pubDate>{when}</pubDate></item>"
                     for k, title in enumerate(("Oil plunges after OPEC decision", "Şirket yeni fabrika açtı", "Magazin haberi")))
     return f'<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel><title>x</title>{items}</channel></rss>'
 

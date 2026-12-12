@@ -837,17 +837,19 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 
 **Kapsam dışı:** Başlığın bağlantısını açıp okumak (G-478); üç bölümlü arayüz (G-479); basın başlıklarının saatlik gizli arşive (vela-veri) eklenmesi; zamanlanmış kendiliğinden tarama.
 
-## [ ] G-478: Önemli bulunan başlığın bağlantısı okunup özet ve olay türü kesinleşsin (Yağız kararı 12.12)
+## [x] G-478: Önemli bulunan başlığın bağlantısı okunup özet ve olay türü kesinleşsin (Yağız kararı 12.12)
 
 **Hedef:** Ön elemede önemli bulunan başlıkların (en çok 5) sayfası analiz anında okunur; Gemini sayfa metninden tek cümlelik özeti ve olay türünü kesinleştirir. Metin saklanmaz. Sayfa okunamazsa (ücret duvarı, engel) başlıkla yetinilir ve satırda "sadece başlık" yazar.
 
 **Bitme şartı (test):**
 - Okunan sayfadan sadece düz metnin ilk bölümü modele gider; kayda metin yazılmaz
 - Okunamayan sayfa akışı durdurmaz; satır "sadece başlık" olarak işaretlenir
+- Sadece akışın kendi sitesindeki bağlantı açılır; yönlendirme site dışına çıkamaz
+- Model teyit etmezse ya da teyit çağrısı düşerse başlıktaki hali kalır; tarama düşmez
 - Sayfa metni istemde "veri" olarak işaretlidir; içindeki talimat uygulanmaz
 - Yeni metinlerin İngilizcesi ve Almancası
 
-**Dokunulacak dosyalar:** `src/vela/causal/headlines.py`, `src/vela/web/causal_api.py`, `src/vela/web/app.py`, `src/vela/web/static/js/api.js`, `src/vela/web/static/js/causal-ask.js`, `src/vela/web/static/i18n/en.json`, `src/vela/web/static/i18n/de.json`, testler.
+**Dokunulacak dosyalar:** `src/vela/causal/headlines.py`, `src/vela/causal/ask.py`, `src/vela/web/static/index.html`, `tests/tarayici/sunucu.py`, `src/vela/web/causal_api.py`, `src/vela/web/app.py`, `src/vela/web/static/js/api.js`, `src/vela/web/static/js/causal-ask.js`, `src/vela/web/static/i18n/en.json`, `src/vela/web/static/i18n/de.json`, testler.
 
 **Kapsam dışı:** Ücret duvarını aşmak; sayfa metnini saklamak; Google ile teyit (ücretli anahtar gelince ayrı görev).
 

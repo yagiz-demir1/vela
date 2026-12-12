@@ -293,6 +293,8 @@ def _current(sit: dict, view: dict, target: str) -> list[dict]:
         row = {"type": kind, "title": item.get("title") or titles.get(kind, kind), "date": str(item.get("date"))[:10],
                "inferred": item["inferred"], "summary": item.get("summary"), "source": item.get("source"),
                "url": item.get("url"),  # G-477: RSS başlığının bağlantısı (Google aramasında yok)
+               "basis": item.get("basis"), "basis_why": item.get("basis_why"),  # G-478: sayfa okundu mu
+               "basis_error": item.get("basis_error"),
                "effect": None, "events": 0, "status": "geçmiş yok"}
         if kind in direct:
             entry = direct[kind]

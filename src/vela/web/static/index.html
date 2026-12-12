@@ -865,7 +865,7 @@
         <button type="button" class="dugme nd-ornek" data-soru="OPEC petrol üretimini kısıyor" title="Bir gelişme yaz ve &quot;Zincir kur&quot;a bas: Gemini gelişmeden piyasaya uzanan zincirleri kurar.">Bir gelişme nereye varır? (Zincir kur)</button>
         <span class="bosluk"></span>
         <label class="takvim-suzgec" title="Güncel durum sorusunda ve Zincir kur'da son haberler de kullanılır; bulunan haberler sabit olay türlerine çevrilir (YZ çıkarımı). Kapalıyken sadece ölçülen olaylar kullanılır."><input type="checkbox" id="nd-tek-haber"> Güncel haberleri de ara</label>
-        <select id="nd-tek-kaynak" class="kucuk-kontrol" aria-label="Haber kaynağı" title="Haber siteleri: CNBC, MarketWatch, Investing.com, Bloomberg HT ve AA'nın RSS başlıkları okunur, Gemini önemli olanları seçer (ücretsiz anahtar yeter; sadece başlık okunur). Google araması: Gemini hedef için Google'da arar (ücretli anahtar ister, anahtarlar.env: GEMINI_UCRETLI_API_KEY; aramalar aylık sınıra sayılır).">
+        <select id="nd-tek-kaynak" class="kucuk-kontrol" aria-label="Haber kaynağı" title="Haber siteleri: CNBC, MarketWatch, Investing.com, Bloomberg HT ve AA'nın RSS başlıkları okunur, Gemini önemli olanları seçer ve ilk 5 önemli başlığın sayfasını okuyup özeti kesinleştirir (ücretsiz anahtar yeter; haber metni saklanmaz). Google araması: Gemini hedef için Google'da arar (ücretli anahtar ister, anahtarlar.env: GEMINI_UCRETLI_API_KEY; aramalar aylık sınıra sayılır).">
           <option value="rss">Haber siteleri (RSS, ücretsiz)</option>
           <option value="google">Google araması (ücretli)</option>
         </select>

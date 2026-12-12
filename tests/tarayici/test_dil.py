@@ -341,6 +341,10 @@ def test_english_causal_page_shows_no_turkish_text(app):
     app.page.click("#nd-tek-sor")  # G-477: varsayılan kaynak RSS başlıkları
     app.page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('News headlines scanned')")
     assert "Unreadable sources:" in app.page.inner_text("#nd-tek-sonuc .nd-tek-arama")
+    assert "Pages of important headlines read: 1 of 2 pages could be read." in app.page.inner_text("#nd-tek-sonuc .nd-tek-arama")
+    marks = app.page.locator("#nd-tek-sonuc .nd-tek-dayanak")  # G-478: sayfa okundu / sadece başlık
+    assert marks.all_inner_texts() == ["page read", "headline only"]
+    assert "could not be read" in marks.nth(1).get_attribute("title") and "not stored" in marks.nth(0).get_attribute("title")
     assert turkish_leftovers(app) == []
     app.page.click("#nd-tek-sor")
     app.page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('within the last 3 hours')")

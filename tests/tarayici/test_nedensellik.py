@@ -662,7 +662,8 @@ def test_chain_predictions_are_logged_and_checked_against_what_happened(app):
 
 def test_news_come_from_site_headlines_by_default_and_unreadable_sites_are_named(app):
     """G-477 (Yağız 12.12): haber kaynağı varsayılan olarak haber sitelerinin RSS başlıklarıdır. Gemini önemli olanları
-    olay türüne çevirir; okunamayan kaynak adıyla yazılır; üç saat içinde yeniden taranmaz, "Yeniden tara" tarar."""
+    olay türüne çevirir; okunamayan kaynak adıyla yazılır; üç saat içinde yeniden taranmaz, "Yeniden tara" tarar.
+    G-478: önemli başlığın sayfası okunur, özet sayfadan kesinleşir; okunamayan sayfada satır "sadece başlık" olur."""
     from sunucu import CAUSAL_SEARCHES, NEWS_FETCHES
 
     CAUSAL_SEARCHES.clear()
@@ -678,16 +679,23 @@ def test_news_come_from_site_headlines_by_default_and_unreadable_sites_are_named
     assert "Okunamayan kaynaklar: Investing.com Economy, Investing.com Stock Market, Investing.com Commodities, Investing.com Forex." in line
     assert "403" in app.page.get_attribute("#nd-tek-sonuc .nd-tek-okunamayan", "title")
     text = app.page.inner_text("#nd-tek-sonuc")
-    assert "Petrol fiyatı bir günde sert düştü." in text and "YZ çıkarımı" in text and "Sadece başlık okunur" in text
-    row = app.page.locator("#nd-tek-sonuc table.nd-tek-guncel tbody tr", has_text="Petrol fiyatı").first
-    assert "CNBC Economy" in row.inner_text() and row.locator("a").get_attribute("href") == "https://ornek.com/0"
-    assert CAUSAL_SEARCHES == [] and len(NEWS_FETCHES) == 10 and app.page.locator("#nd-tek-yeniden").count() == 0
+    assert "OPEC kararından sonra petrol bir günde sert düştü." in text and "YZ çıkarımı" in text  # özet sayfadan
+    assert "Önemli başlıkların sayfası okundu: 2 sayfadan 1 tanesi okunabildi." in line and "metin saklanmaz" in text
+    row = app.page.locator("#nd-tek-sonuc table.nd-tek-guncel tbody tr", has_text="OPEC kararından").first
+    assert "CNBC Economy" in row.inner_text() and row.locator("a").get_attribute("href") == "https://www.cnbc.com/ornek/0"
+    assert row.locator(".nd-tek-dayanak").inner_text() == "sayfa okundu"
+    other = app.page.locator("#nd-tek-sonuc .nd-tek-dayanak[data-dayanak='baslik']").first  # 403 veren sayfa
+    assert other.inner_text() == "sadece başlık" and "Sayfa okunamadı" in other.get_attribute("title")
+    assert "403" in other.get_attribute("data-hata")
+    feeds = [url for url in NEWS_FETCHES if "/ornek/" not in url]
+    assert CAUSAL_SEARCHES == [] and len(feeds) == 10 and app.page.locator("#nd-tek-yeniden").count() == 0
+    assert sorted(set(NEWS_FETCHES) - set(feeds)) == ["https://www.cnbc.com/ornek/0", "https://www.cnbc.com/ornek/1"]
     app.page.click("#nd-tek-sor")  # aynı soru: üç saat içinde yeniden taranmaz
     app.page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('son 3 saat içinde')")
-    assert len(NEWS_FETCHES) == 10
+    assert len(NEWS_FETCHES) == 12
     app.page.click("#nd-tek-yeniden")
     app.page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('Haber başlıkları tarandı')")
-    assert len(NEWS_FETCHES) == 20
+    assert len(NEWS_FETCHES) == 24
     app.page.fill("#nd-tek-metin", "OPEC petrol üretimini kısıyor")  # zincir kipi de aynı başlıkları kullanır
     app.page.select_option("#nd-tek-hedef", ENERJI)
     app.page.click("#nd-tek-zincir")
