@@ -11,7 +11,7 @@ def step_text(app):
     return app.page.inner_text("#rehber-adim")
 
 
-STEPS = 9  # 12.12 (Yağız): "İleri test nasıl çalışır?" eklendi; G-540: iki ileri test kartı yerine çapraz test
+STEPS = 11  # 12.12 (Yağız): İlişki istatistiği için iki kart; G-540: iki ileri test kartı yerine çapraz test kartı
 
 
 def highlighted(app) -> list[str]:
@@ -38,8 +38,10 @@ def test_guide_shows_once_walks_all_steps_and_highlights_the_targets(fresh_app):
         (["param-izgara"], ""),
         (["tarama-kosulu"], "tarayici"),
         (["sayfa-gecmis"], "gecmis"),
+        (["sayfa-arastirma"], "arastirma"),
         (["capraz-baslat"], "capraz"),
-        (["sayfa-arastirma", "sayfa-nedensellik"], "nedensellik"),
+        (["nd-hazirla"], "nedensellik"),
+        (["nd-tek-sor", "nd-tek-zincir"], "nedensellik"),
     ]
     for number, (targets, page) in enumerate(expected, start=2):
         app.page.click("#rehber-ileri")
@@ -84,7 +86,7 @@ def test_skipping_inside_the_workshop_returns_to_the_chart(fresh_app):
     app = fresh_app
     app.open()
     app.page.wait_for_selector("#rehber", state="visible")
-    for _ in range(7):
+    for _ in range(8):
         app.page.click("#rehber-ileri")
     assert open_page(app) == "capraz"
     app.page.click("#rehber-gec")
@@ -137,3 +139,28 @@ def test_guide_explains_the_cross_test(fresh_app):
     assert app.page.is_visible("#capraz-baslat")
     assert "İleri test" not in app.page.inner_text("#rehber")
     assert app.problems == []
+
+
+def test_guide_explains_how_relationship_statistics_work(fresh_app):
+    """12.12 (Yağız): "İlişki istatistiği" sekmesinin nasıl çalıştığı tanıtımda anlatılır; kimse kendiliğinden tahmin
+    etmez: önce bütün serilerden tek tablo kurulur, sonra olaydan sonraki günler olağan günlerle karşılaştırılır."""
+    app = fresh_app
+    app.open()
+    app.page.wait_for_selector("#rehber", state="visible")
+    texts = {}
+    while True:
+        texts[app.page.inner_text("#rehber-baslik")] = app.page.inner_text("#rehber-metin")
+        if app.page.inner_text("#rehber-ileri") == "Bitir":
+            break
+        app.page.click("#rehber-ileri")
+    how = texts.get("İlişki istatistiği nasıl çalışır?")
+    assert how is not None, list(texts)
+    for part in ("Veriyi hazırla", "tek bir tablo", "faiz", "makro", "takvim", "jeopolitik risk", "2000",
+                 "1, 5 ve 20", "olağan günler", "şans", "30", "kanıt değil"):
+        assert part in how, part
+    use = texts.get("İlişki istatistiği: soru ve zincir")
+    assert use is not None, list(texts)
+    for part in ("Sor", "Neden", "ikinci kutu", "en uç %10", "artırım", "indirim", "yükseldi", "olay günü",
+                 "Zincir kur", "YZ çıkarımı", "yatırım tavsiyesi değildir"):
+        assert part in use, part
+    assert "nedensellik" not in " ".join(texts.values()).lower().replace("nedensellik değildir", "")

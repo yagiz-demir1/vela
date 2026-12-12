@@ -294,8 +294,9 @@ def test_english_first_run_guide(fresh_app):
     assert "not investment advice" in app.page.inner_text("#rehber-metin")
     assert app.page.inner_text("#rehber-gec") == "Skip"
     titles = ("Data: pick a symbol", "First strategy: pick a rule", "First test", "Parameter sweep", "Screener",
-              "Strategy workshop: result history", "Strategy workshop: cross test",
-              "Strategy workshop: strategy ideas and causality")
+              "Strategy workshop: result history", "Strategy workshop: strategy ideas",
+              "Strategy workshop: cross test", "How do relationship statistics work?",
+              "Relationship statistics: question and chain")
     for title in titles:
         app.page.click("#rehber-ileri")
         app.page.wait_for_function(f"() => document.getElementById('rehber-baslik').textContent === '{title}'")

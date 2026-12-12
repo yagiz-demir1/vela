@@ -1,5 +1,5 @@
 // İlk açılış rehberi (G-201): yeni kullanıcıya Vela'nın ne olduğu, veri, ilk strateji ve ilk test.
-// G-275 (Yağız 11.12): parametre taraması, tarayıcı ve Strateji atölyesi de anlatılır (12.12'den beri 10 adım). Bu adımlar ilgili
+// G-275 (Yağız 11.12): parametre taraması, tarayıcı ve Strateji atölyesi de anlatılır (12.12'den beri 12 adım; İlişki istatistiği iki adım). Bu adımlar ilgili
 // sayfayı açar (`page`); rehber kapanınca grafiğe dönülür. `target` bir öğe ya da öğe listesi döndürür.
 // Bir kez görünür (bilgisayarda `veri/rehber.json`, G-275; tarayıcıda ayrıca localStorage "vela.rehber"); her adımda "Geç" ya da Escape ile kapanır; Ayarlar → Rehber yeniden açar.
 // Kart sayfayı kilitlemez: kullanıcı vurgulanan öğeyi kart açıkken deneyebilir.
@@ -80,6 +80,15 @@ const STEPS = [
     page: 'gecmis',
   },
   {
+    title: 'Strateji atölyesi: strateji fikirleri',
+    text: [
+      '1. İsteğini yaz ve "Fikir üret ve test et"e bas. Model strateji önerir, Adiutorius onu aynı kurallarla test eder.',
+      '2. Gemini anahtarı gerekir; sayfa nasıl ekleneceğini yazar. Sonuç geçmişi ölçer; geleceği garanti etmez.',
+    ],
+    target: () => $('sayfa-arastirma'),
+    page: 'arastirma',
+  },
+  {
     // G-540 (Yağız 12.12): ileri test sekmesi kalktı; yerine çapraz test (fikir başka sembollerde de çalışıyor mu?).
     title: 'Strateji atölyesi: çapraz test',
     text: [
@@ -93,15 +102,39 @@ const STEPS = [
     page: 'capraz',
   },
   {
-    title: 'Strateji atölyesi: strateji fikirleri ve nedensellik',
+    // 12.12 (Yağız): sekme neden-sonuç kanıtlamaz; olaydan sonra piyasaların nasıl tepki verdiğinin istatistiğini tutar.
+    // Bunu kimse kendiliğinden tahmin etmez, bu yüzden adımları tanıtımda anlatılır.
+    title: 'İlişki istatistiği nasıl çalışır?',
     text: [
-      '1. Strateji fikirleri: isteğini yaz ve "Fikir üret ve test et"e bas. Model strateji önerir, Adiutorius onu aynı '
-        + 'kurallarla test eder. Gemini anahtarı gerekir; sayfa nasıl ekleneceğini yazar.',
-      '2. Nedensellik: önce "Veriyi hazırla", sonra sorunu yaz (ör. "Petrol düşerse THYAO ne olur?"), "Zincire çevir" '
-        + 've "Test et". Sonuç olasılıklı bir zincirdir; şans düzeltmesi çok denemeden çıkan tesadüfleri eler.',
-      '3. İkisi de geçmiş ilişkileri ölçer; geleceği garanti etmez. Rehber Ayarlar → Rehber\'den yeniden açılır.',
+      'Bu sekme bir olaydan sonra piyasaların nasıl tepki verdiğinin istatistiğini tutar: olay olunca hedef ne yaptı, '
+        + 'olağan günlerden farklı mı?',
+      '0. Önce "Veriyi hazırla": bütün semboller, faizler, makro seriler (enflasyon, büyüme, işsizlik, güven), takvim '
+        + 'olayları ve jeopolitik risk endeksi 2000\'den bugüne gün gün tek bir tabloda hizalanır. Bütün ölçümler bu '
+        + 'tablodan yapılır; ilk sefer birkaç dakika sürer.',
+      '1. Bir olay seçilir (ör. TCMB faiz artırdı). Her olay gününden 1, 5 ve 20 iş günü sonra hedefin yükselip '
+        + 'yükselmediği sayılır.',
+      '2. Aynı sayım olağan günlerle (taban oran) karşılaştırılır. Ör. olaydan sonra %62 yükseldi, olağan günlerde %53.',
+      '3. Farkın şans eseri çıkıp çıkamayacağı test edilir; çok deneme yapıldıysa düzeltilir. 30\'dan az olay varsa '
+        + 'sonuç "yetersiz" yazar.',
+      '4. Sonuç ilişkidir, kanıt değil: ortak bir üçüncü neden (ör. küresel risk iştahı) aynı tabloyu üretebilir.',
     ],
-    target: () => [$('sayfa-arastirma'), $('sayfa-nedensellik')],
+    target: () => $('nd-hazirla'),
+    page: 'nedensellik',
+  },
+  {
+    title: 'İlişki istatistiği: soru ve zincir',
+    text: [
+      '1. Soru: sorunu yaz ve "Sor"a bas (ör. "TCMB faiz artırırsa GARAN ne olur?"). Gemini sadece soruyu sınıflar; '
+        + 'bütün sayılar ölçümdür.',
+      '2. Gelişmiş → Zincir: "Neden" listesinden seriyi, yanındaki ikinci kutudan hangi günlerin olay sayılacağını '
+        + 'seçersin. Fiyatta sert yükseliş ya da düşüş (en uç %10 gün), faizde artırım ya da indirim, makro seride '
+        + 'yükseldi ya da düştü, takvimde olay günü.',
+      '3. "Zincir kur": yazdığın gelişmeden Gemini neden-sonuç zincirleri kurar. Mekanizma "YZ çıkarımı" diye '
+        + 'etiketlenir; sadece ölçülebilen adımlar motorla ölçülür.',
+      '4. Bütün sonuçlar geçmişteki ilişkiyi gösterir; yatırım tavsiyesi değildir. Rehber Ayarlar → Rehber\'den '
+        + 'yeniden açılır.',
+    ],
+    target: () => [$('nd-tek-sor'), $('nd-tek-zincir')],
     page: 'nedensellik',
   },
 ];

@@ -779,6 +779,21 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
   Türkçeye özgü harf yok, kalıp yer tutucuları, tutarlı terimler: KGV, Drawdown, Sharpe, Walk-Forward, Kausalität),
   `tests/js/i18n-de.test.mjs` (de-DE sayılar), `tests/test_gemini_dil.py` (Almanca cevap), `tests/tarayici/test_dil.py`
   (Deutsch seçilince sayfa Almanca, Türkçe harf kalmıyor, mum bilgisi E H T S).
+
+
+## [x] G-531: Nedensellik sekmesinin adı "İlişki istatistiği" olsun; tanıtım nasıl çalıştığını anlatsın (Yağız isteği 12.12)
+
+**Hedef:** Yağız: sekme nedeni kanıtlamıyor, olaydan sonra piyasaların nasıl tepki verdiğinin istatistiğini tutuyor; önce bütün serilerden tek tablo kuruyor. Bunu kimse kendiliğinden tahmin etmez: tanıtımda (ilk açılış rehberi) gösterilsin, sekmenin adı "İlişki istatistiği" olsun.
+
+**Bitme şartı (test):**
+- `tests/tarayici/test_atolye.py`: atölye alt başlıkları "Sonuç geçmişi, İleri test, Strateji fikirleri, İlişki istatistiği"; sekmenin düğmesi, başlığı ve `aria-label`'ı "İlişki istatistiği"; düğme ipucunda "nedensellik" yok
+- `tests/tarayici/test_ilk_acilis_rehberi.py`: rehber 12 adım; "İlişki istatistiği nasıl çalışır?" kartı Veriyi hazırla ve tek tabloyu (faiz, makro, takvim, jeopolitik risk, 2000'den), 1/5/20 gün, olağan günlerle karşılaştırma, şans testi, 30 olay sınırı, "kanıt değil"i anlatır; "soru ve zincir" kartı Sor, Neden'in yanındaki ikinci kutuyu (en uç %10, artırım/indirim, yükseldi, olay günü), Zincir kur ve "YZ çıkarımı"nı anlatır
+- `tests/tarayici/test_dil.py`: yeni kartlar İngilizce, Türkçe harf kalmaz
+- İç adlar (`nedensellik`, `causal`, `vela.nedensellik.*` anahtarları, `/api/causal`) değişmez
+
+**Dokunulacak dosyalar:** `src/vela/web/static/index.html`, `src/vela/web/static/js/guide.js`, `src/vela/web/static/js/scorecard.js`, `src/vela/web/scorecard_api.py`, `src/vela/web/static/i18n/en.json`, testler.
+
+**Kapsam dışı:** Hesaplar; Almanca sözlük (`de.json`, G-450 henüz birleşmedi: hangisi sonra birleşirse yeni metinlerin Almancasını ekler); "nedensellik kanıtı değildir" uyarıları (kavramı anlatır, sekme adı değil).
 ## [x] G-540: İleri test sekmesi yerine Çapraz test: strateji başka sembollerde de çalışıyor mu? (Yağız 12.12)
 
 **Hedef:** Yağız: Strateji fikirlerinden çıkan strateji tek sembole şansla uymuş olabilir; seçilen fikri ya da kayıtlı stratejiyi başka endeks, hisse ve emtialarda test et. "İleri test" sekmesi bu işe dönüşsün ve Strateji fikirleri'nin hemen sağında dursun (fikir → başka yerde sına). Kart (16:39 UTC): İleri test'teki karne ve kağıt işlem "arayüzden kaldır, veriyi sakla".
