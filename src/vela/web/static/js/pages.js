@@ -3,7 +3,8 @@
 
 // Başlık grupları: birkaç sayfa tek başlık altında; alt başlıkları sayfanın üstündeki şeritte durur. Üstteki düğme
 // grubun son açılan alt sayfasını açar.
-// - Strateji atölyesi (Yağız, 06.12): geçmiş, ileri test ve araştırma.
+// - Strateji atölyesi (Yağız, 06.12): geçmiş, ileri test ve araştırma. G-540 (12.12): ileri test sekmesi kalktı,
+//   yerine Strateji fikirleri'nin sağında çapraz test.
 // - Haberler (Yağız, 07.12): ekonomik takvim; 11.12: başlıklar (resmi duyurular, şirket bildirimleri).
 // - Piyasa bakışı (Yağız, 08.12): genel bakış (piyasa özeti), sektör gezgini (G-380), tarayıcı ve veri sağlığı (G-136).
 const GROUPS = {
@@ -13,10 +14,10 @@ const GROUPS = {
 };
 const PAGES = {
   arastirma: { section: 'arastirma', button: 'sayfa-arastirma', group: 'atolye' },
+  capraz: { section: 'capraz', button: 'sayfa-capraz', group: 'atolye' }, // G-540: çapraz test (fikirlerin sağında)
   tarayici: { section: 'tarayici', button: 'sayfa-tarayici', group: 'piyasa' },
   gecmis: { section: 'gecmis', button: 'sayfa-gecmis', group: 'atolye' }, // G-117: sonuç geçmişi
   piyasa: { section: 'piyasa', button: 'sayfa-piyasa', group: 'piyasa' }, // 06.12: piyasa özeti; 08.12: Piyasa bakışı → Genel bakış
-  ileri: { section: 'ileri', button: 'sayfa-ileri', group: 'atolye' }, // 06.12: ileri test günlüğü
   takvim: { section: 'takvim', button: 'sayfa-takvim', group: 'haberler' }, // 07.12: ekonomik takvim
   basliklar: { section: 'basliklar', button: 'sayfa-basliklar', group: 'haberler' }, // 11.12: haber başlıkları
   gezgin: { section: 'gezgin', button: 'sayfa-gezgin', group: 'piyasa' }, // G-380: sektör gezgini

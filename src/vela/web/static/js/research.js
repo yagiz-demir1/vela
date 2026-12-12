@@ -11,6 +11,7 @@ import { $, element } from './dom.js';
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
 import { chartTheme, cssVar, themedChart } from './theme.js';
 import { locale } from './i18n.js';
+import { openCrossTest } from './cross-test.js';
 
 const POLL_MS = 2000;
 const CONFIRM_MS = 4000;
@@ -392,8 +393,14 @@ function renderDetail(candidate, trials) {
   workshop.type = 'button';
   workshop.id = 'atolyede-ac';
   workshop.addEventListener('click', () => openInWorkshop(candidate.code));
+  // G-540: fikir tek evrene şansla uymuş olabilir; aynı kodu başka listelerde dene (Çapraz test sekmesi).
+  const cross = element('button', 'dugme', 'Başka sembollerde test et');
+  cross.type = 'button';
+  cross.id = 'capraza-gonder';
+  cross.disabled = !candidate.result;
+  cross.addEventListener('click', () => openCrossTest(candidate, page.data.session));
   const buttons = element('div', 'detay-dugmeleri');
-  buttons.append(finalButton, workshop);
+  buttons.append(finalButton, cross, workshop);
 
   const note = element('p', 'soluk-not', 'Final dönem her aday için bir kez açılır; sonuca bakıp stratejiyi değiştirmek '
     + 'aşırı uyuma yol açar.');

@@ -331,7 +331,7 @@ a:hover { color: var(--parlak); }
 
 /* Yapay zeka araştırması sayfası (G-099) */
 /* Araştırma ya da tarayıcı sayfası açıkken ana ekran ve grafik kontrolleri gizlenir (G-099, G-101). */
-body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"], [data-sayfa="piyasa"], [data-sayfa="ileri"], [data-sayfa="takvim"], [data-sayfa="basliklar"], [data-sayfa="veri-sagligi"], [data-sayfa="gezgin"], [data-sayfa="nedensellik"]) :is(.govde, .arama, .sekmeler, #zaman-dilimleri, .menulu-dugme) { display: none; }
+body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"], [data-sayfa="piyasa"], [data-sayfa="capraz"], [data-sayfa="takvim"], [data-sayfa="basliklar"], [data-sayfa="veri-sagligi"], [data-sayfa="gezgin"], [data-sayfa="nedensellik"]) :is(.govde, .arama, .sekmeler, #zaman-dilimleri, .menulu-dugme) { display: none; }
 .arastirma { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .arastirma[hidden] { display: none; }
 .arastirma-ust { padding: 12px 16px; border-bottom: 1px solid var(--kenar); display: flex; flex-direction: column; gap: 8px; }
@@ -653,9 +653,6 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .alarm-formu :is(input[type="text"], input[type="number"], select) { padding: 5px 8px; color: var(--parlak); background: var(--kontrol); border: 1px solid var(--kenar); border-radius: 4px; font: inherit; }
 #alarm-olaylari tr.yeni td { color: var(--parlak); font-weight: 600; }
 /* Kağıt işlem (07.12) */
-#kagit-formu { margin: 4px 0 6px; }
-#kagit-takipler tbody tr[data-id] { cursor: pointer; }
-.kagit-ozet { margin: 4px 0; display: flex; flex-wrap: wrap; gap: 4px; align-items: baseline; }
 
 /* Kendi göstergesi editörü (06.12) */
 .pencere.genis-pencere { max-width: 760px; width: min(760px, 92vw); }
@@ -684,16 +681,13 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .piyasa-tablosu svg.kivilcim polyline { fill: none; stroke-width: 1.4; }
 
 /* İleri test günlüğü sayfası (06.12) */
-#ileri-stratejiler tbody tr[data-strateji] { cursor: pointer; }
-#ileri-stratejiler tbody tr.secili td { background: var(--kontrol); }
-.piyasa-tablosu svg.kivilcim polyline.kiyas { stroke: #787b86; stroke-dasharray: 3 2; }
 
 /* Üst çubuk (06.12): yeni sayfa düğmeleriyle metinler iki satıra bölünmesin; dar pencerede düğmeler alt satıra geçer. */
 .ust { flex-wrap: wrap; row-gap: 6px; }
 .ust .dugme, .ust .kullanici, .ust .sekme { white-space: nowrap; }
 .ust .arama { min-width: 130px; flex: 0 1 200px; }
 @media (max-width: 1500px) { .ust .kullanici { display: none; } }
-/* Bir sayfada birden çok tablo (piyasa, ileri test): tablolar sıkışmaz, sütun kayar.
+/* Bir sayfada birden çok tablo (piyasa, çapraz test): tablolar sıkışmaz, sütun kayar.
    12.12 (Yağız): bütün tam sayfalara genellendi; Strateji fikirlerinde aday tablosu alttan kesiliyor, kolon kaymıyordu,
    sağ paneldeki kod ve grafik de eziliyordu. */
 :is(.aday-kolonu, .aday-detay) > * { flex: none; }
@@ -974,16 +968,8 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .sonuc-islemler { margin-top: 14px; }
 .sonuc-islemler .kucuk-baslik { margin: 0 0 6px; }
 
-/* G-171: ileri test karnesi */
-.karne { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+/* Not listesi (G-171 karnesinden; G-540 çapraz test kullanır) */
 .karne-notlar { margin: 2px 0 0; padding-left: 18px; }
-.karne-ilerleme { display: inline-block; width: 48px; height: 6px; margin-left: 6px; vertical-align: middle;
-  background: var(--kenar); border-radius: 3px; overflow: hidden; }
-.karne-ilerleme > span { display: block; height: 100%; background: var(--soluk); }
-.karne-ilerleme.tamam > span { background: var(--yukari); }
-.karne-hukum.iyi { color: var(--yukari); font-weight: 600; }
-.karne-hukum.kotu { color: var(--asagi); font-weight: 600; }
-.karne-hukum.erken, .karne-hukum.belirsiz { color: var(--soluk); }
 /* G-201: ilk açılış rehberi */
 .rehber { position: fixed; top: 96px; left: 50%; transform: translateX(-50%); z-index: 300; width: min(480px, 92vw);
   padding: 14px 16px; color: var(--yazi); background: var(--panel); border: 1px solid var(--kenar-koyu); border-radius: 8px;
@@ -1032,3 +1018,9 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .cubuk-grafik svg line.sifir[stroke-dasharray] { stroke: var(--soluk); }
 .cubuk-grafik svg text.olcek, .cubuk-grafik svg text.kategori, .cubuk-grafik svg text.eksik { fill: var(--soluk); }
 .cubuk-grafik svg text.deger { fill: var(--yazi); }
+
+/* G-540: Çapraz test sayfası: liste seçimi kutucukları */
+.capraz-listeler { display: flex; gap: 8px; align-items: flex-start; margin-top: 6px; }
+.capraz-liste-secimi { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.secim-kutusu { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; cursor: pointer; white-space: nowrap; }
+.capraz-ayarlar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }

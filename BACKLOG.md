@@ -807,6 +807,20 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 **Dokunulacak dosyalar:** `src/vela/ui/drawings.py`, `src/vela/web/static/js/drawings.js`, `src/vela/web/static/index.html`, `src/vela/web/static/css/app.css`, `src/vela/web/static/i18n/en.json`, `src/vela/web/static/i18n/de.json`, testler.
 
 **Kapsam dışı:** Satır yerine fiyat adımıyla bölme; değer alanı (value area) çizimi.
+## [x] G-540: İleri test sekmesi yerine Çapraz test: strateji başka sembollerde de çalışıyor mu? (Yağız 12.12)
+
+**Hedef:** Yağız: Strateji fikirlerinden çıkan strateji tek sembole şansla uymuş olabilir; seçilen fikri ya da kayıtlı stratejiyi başka endeks, hisse ve emtialarda test et. "İleri test" sekmesi bu işe dönüşsün ve Strateji fikirleri'nin hemen sağında dursun (fikir → başka yerde sına). Kart (16:39 UTC): İleri test'teki karne ve kağıt işlem "arayüzden kaldır, veriyi sakla".
+
+**Bitme şartı (test):**
+- `tests/test_cross_symbol.py`: tam binom kuyruğu; sembollerin benzerliği etkin sayıyı küçültür (n / (1 + (n − 1)ρ)); aynı oran benzer sembollerde zayıf kanıttır; yenme sayısı, ortanca fark; keşif sembolleri sayılmaz; 5'ten az sembolde hüküm yok; hükümler `yayiliyor` / `karisik` / `geride` / `az`.
+- `tests/test_batch_api.py`: `POST /api/strategy/batch` `cross: true` ile çapraz özet döner, istenmezse `null`; `discovery` sembolleri sayılmaz.
+- `tests/tarayici/test_capraz_test.py`: sekme Strateji fikirleri'nin sağında, tam sayfa; adayın "Başka sembollerde test et" düğmesi sayfayı o adayla açar, keşif evreni notu; birden çok liste sırayla test edilir, özet ve sembol tablosu, satır grafiği açar; İngilizcede Türkçe kalmaz.
+- `tests/tarayici/test_kagit_islem.py`: İleri test sekmesi ve ekranları yok; açık kağıt işlem takibi açılışta arka planda kaydedilmeye devam eder.
+- Rehber: iki ileri test kartı yerine çapraz test kartı; yeni metinlerin İngilizcesi ve Almancası.
+
+**Dokunulacak dosyalar:** `src/vela/validation/cross_symbol.py` (yeni), `src/vela/web/batch_api.py`, `src/vela/web/static/js/cross-test.js` (yeni), `js/paper-background.js` (yeni), `js/research.js`, `js/app.js`, `js/pages.js`, `js/api.js`, `js/guide.js`, `index.html`, `css/app.css`, `i18n/en.json`, `i18n/de.json`; silinen: `js/forward.js`, `js/paper.js`, `js/scorecard.js` ve onların tarayıcı testleri; testler.
+
+**Kapsam dışı:** Sunucudaki ileri test, karne ve kağıt işlem kodu ve kayıt dosyaları (`veri/kagit/`, GitHub'daki günlük kayıt) silinmez. Final dönemi çapraz testte açılmaz.
 
 ## [x] G-477: Haber kaynağı RSS başlıkları olsun; Gemini ücretsiz anahtarla ön eleme yapsın (Yağız kararı 12.12)
 

@@ -1,0 +1,320 @@
+// Çapraz test sayfası (G-540, Yağız 12.12; eski "İleri test" sekmesinin yerinde, Strateji fikirleri'nin sağında):
+// seçilen strateji birkaç listenin her sembolünde ayrı test edilir; al-tut'u kaç sembolde yendiği, ortanca fark ve
+// sembollerin benzerliğiyle düzeltilmiş şans olasılığı. Hesap sunucuda (`/api/strategy/batch`, `cross: true`).
+
+import {
+  fetchSavedStrategies, fetchSavedStrategy, fetchResearchSessions, fetchResearch, fetchUniverses, postCrossBatch,
+} from './api.js';
+import { percent, decimal, tone } from './format.js';
+import { $, element, setBoxStatus, messageRow } from './dom.js';
+import { bindPageButton, showPage } from './pages.js';
+import { getAssumptions } from './assumptions.js';
+import { getRisk } from './risk.js';
+
+const LISTS_KEY = 'vela.capraz.listeler'; // seçili listeler (JSON dizi metni; kalici.js dosyaya da yazar)
+const DEFAULT_LISTS = ['BIST100', 'SP100', 'Emtia'];
+const VERDICTS = {
+  yayiliyor: ['Genele yayılıyor', 'hazir'],
+  karisik: ['Şanstan ayırt edilemiyor', 'zayif'],
+  geride: ["Çoğunlukla al-tut'un gerisinde", 'ciddi'],
+  az: ['Az sembol (en az 5 gerekir)', ''],
+};
+
+const page = {
+  sources: new Map(), // seçenek değeri → { label, code?, file?, discovery }
+  pending: null, // Strateji fikirleri'nden gelen aday (sayfa açılınca seçilir)
+  running: false,
+  results: [], // { list, data?, error? }
+  getEditorCode: () => '',
+  onOpenSymbol: () => {},
+};
+
+/** Olasılık metni: çok küçükse "<%0,1". */
+export function chanceText(value) {
+  if (value === null || value === undefined) return '–';
+  return value < 0.001 ? '<%0,1' : percent(value);
+}
+
+function storedLists() {
+  try {
+    const value = JSON.parse(localStorage.getItem(LISTS_KEY) ?? 'null');
+    if (Array.isArray(value)) return value;
+  } catch { /* bozuk ya da saklama kapalı: varsayılan */ }
+  return DEFAULT_LISTS;
+}
+
+function storeLists() {
+  const chosen = chosenLists();
+  try { localStorage.setItem(LISTS_KEY, JSON.stringify(chosen)); } catch { /* seçim bu oturumda geçerli */ }
+}
+
+function chosenLists() {
+  return [...$('capraz-listeler').querySelectorAll('input:checked')].map((box) => box.value);
+}
+
+// --- Seçenekler -------------------------------------------------------------------
+
+async function loadLists() {
+  const box = $('capraz-listeler');
+  const universes = await fetchUniverses().catch(() => []);
+  const chosen = new Set(box.childElementCount ? chosenLists() : storedLists());
+  box.replaceChildren(...universes.map(({ name, count }) => {
+    const label = element('label', 'secim-kutusu');
+    const input = element('input');
+    input.type = 'checkbox';
+    input.value = name;
+    input.checked = chosen.has(name);
+    input.addEventListener('change', storeLists);
+    const text = element('span', '', `${name} (${count})`);
+    text.translate = false;
+    label.append(input, text);
+    return label;
+  }));
+}
+
+function option(value, label) {
+  const node = element('option', '', label);
+  node.value = value;
+  node.translate = false;
+  return node;
+}
+
+async function loadStrategies() {
+  const select = $('capraz-strateji');
+  const previous = select.value;
+  page.sources.clear();
+  const editor = element('optgroup');
+  editor.label = 'Editör';
+  page.sources.set('editor', { label: 'Editördeki strateji', discovery: [] });
+  const editorOption = option('editor', 'Editördeki strateji');
+  editorOption.translate = true;
+  editor.append(editorOption);
+  const groups = [editor];
+
+  if (page.pending) {
+    const pending = element('optgroup');
+    pending.label = 'Strateji fikirlerinden';
+    page.sources.set('secilen', page.pending);
+    pending.append(option('secilen', page.pending.label));
+    groups.push(pending);
+  }
+
+  const saved = await fetchSavedStrategies().catch(() => []);
+  if (saved.length) {
+    const group = element('optgroup');
+    group.label = 'Kayıtlı stratejiler';
+    for (const item of saved) {
+      const value = `kayit:${item.file}`;
+      page.sources.set(value, { label: item.name ?? item.file, file: item.file, discovery: [] });
+      group.append(option(value, item.name ?? item.file));
+    }
+    groups.push(group);
+  }
+
+  // Son Strateji fikirleri oturumunun değerlendirilmiş adayları; keşif evreni o oturumun sembolleri.
+  const sessions = await fetchResearchSessions().catch(() => []);
+  if (sessions.length) {
+    const data = await fetchResearch(sessions[0].id).catch(() => null);
+    const candidates = (data?.candidates ?? []).filter((candidate) => candidate.result && candidate.code);
+    if (candidates.length) {
+      const group = element('optgroup');
+      group.label = `Strateji fikirleri (son oturum: ${data.session.universe_name})`;
+      for (const candidate of candidates) {
+        const value = `aday:${candidate.id}`;
+        page.sources.set(value, candidateSource(candidate, data.session));
+        group.append(option(value, candidate.name ?? `Aday ${candidate.id}`));
+      }
+      groups.push(group);
+    }
+  }
+  select.replaceChildren(...groups);
+  if (page.pending) select.value = 'secilen';
+  else if (page.sources.has(previous)) select.value = previous;
+  showDiscovery();
+}
+
+function candidateSource(candidate, session) {
+  return {
+    label: candidate.name ?? `Aday ${candidate.id}`,
+    code: candidate.code,
+    discovery: session.universe ?? [],
+    discoveryName: session.universe_name,
+  };
+}
+
+function showDiscovery() {
+  const source = page.sources.get($('capraz-strateji').value);
+  const note = $('capraz-kesif');
+  note.hidden = !source?.discovery?.length;
+  if (!note.hidden) {
+    note.textContent = `Bu fikir ${source.discoveryName ?? '–'} listesinde bulundu (${source.discovery.length} sembol). `
+      + 'O semboller sayıma girmez: strateji zaten onlara uydu; sonuçları ayrıca gösterilir.';
+  }
+}
+
+async function codeOf(source) {
+  if (source.code) return source.code;
+  if (source.file) return (await fetchSavedStrategy(source.file)).code;
+  return page.getEditorCode();
+}
+
+// --- Çalıştırma ve gösterim -------------------------------------------------------
+
+async function run() {
+  if (page.running) return;
+  const source = page.sources.get($('capraz-strateji').value);
+  const lists = chosenLists();
+  if (!source) return setBoxStatus('capraz-durum', 'Önce bir strateji seç.', 'uyari');
+  if (!lists.length) return setBoxStatus('capraz-durum', 'En az bir liste seç.', 'uyari');
+  let code;
+  try {
+    code = (await codeOf(source))?.trim();
+  } catch (error) {
+    return setBoxStatus('capraz-durum', error.message, 'hata');
+  }
+  if (!code) return setBoxStatus('capraz-durum', 'Editörde strateji kodu yok.', 'uyari');
+  const cost = Number.parseFloat($('capraz-maliyet').value);
+  page.running = true;
+  page.results = [];
+  $('capraz-baslat').disabled = true;
+  render();
+  try {
+    for (const [index, list] of lists.entries()) {
+      setBoxStatus('capraz-durum', `${list} test ediliyor (${index + 1}/${lists.length})…`, 'calisiyor');
+      try {
+        const data = await postCrossBatch({
+          code, universe: list, cost_bps: Number.isFinite(cost) && cost >= 0 ? cost : 10,
+          assumptions: getAssumptions(), risk: getRisk(), cross: true, discovery: source.discovery ?? [],
+        });
+        page.results.push({ list, data, discovery: new Set(source.discovery ?? []) });
+      } catch (error) {
+        page.results.push({ list, error: error.message });
+      }
+      render();
+    }
+    const done = page.results.filter((result) => result.data).length;
+    setBoxStatus('capraz-durum', `${done}/${lists.length} liste test edildi. Her sembol bir deneme olarak kaydedildi.`,
+      done ? 'tamam' : 'hata');
+  } finally {
+    page.running = false;
+    $('capraz-baslat').disabled = false;
+  }
+}
+
+function cell(text, className = '') {
+  return element('td', className, text);
+}
+
+function summaryRow({ list, data, error }) {
+  const row = element('tr');
+  const name = cell(list);
+  name.translate = false;
+  if (error) {
+    row.append(name, cell(error, 'soluk-not'));
+    row.lastChild.colSpan = 7;
+    return row;
+  }
+  const cross = data.cross;
+  const [verdict, verdictClass] = VERDICTS[cross.verdict] ?? VERDICTS.karisik;
+  const share = cross.tested ? ` (${percent(cross.share)})` : '';
+  row.append(
+    name,
+    cell(String(cross.tested)),
+    cell(`${cross.beat}/${cross.tested}${share}`),
+    cell(`${cross.beat_return}/${cross.tested_return}`),
+    cell(percent(cross.median_excess_return, true), tone(cross.median_excess_return)),
+    cell(cross.effective_n === null ? '–' : decimal(cross.effective_n)),
+    cell(chanceText(cross.chance)),
+  );
+  const verdictCell = cell('');
+  verdictCell.append(element('span', `karar ${verdictClass}`, verdict));
+  row.append(verdictCell);
+  return row;
+}
+
+function notes() {
+  const items = [];
+  for (const { list, data } of page.results) {
+    if (!data) continue;
+    const { cross } = data;
+    if (cross.discovery.tested) {
+      items.push(`${list}: fikrin bulunduğu ${cross.discovery.tested} sembol sayılmadı (${cross.discovery.beat} tanesinde al-tut'u yendi).`);
+    }
+    if (cross.correlation !== null && cross.tested >= 2) {
+      items.push(`${list}: sembollerin günlük farkları ortalama ${decimal(cross.correlation)} korelasyonlu; `
+        + `${cross.tested} sembol yaklaşık ${decimal(cross.effective_n)} bağımsız deneme gibi sayıldı.`);
+    }
+    if (data.survivorship) items.push(`${list}: ${data.survivorship}`);
+  }
+  if (page.results.some((result) => result.data)) {
+    items.push('Yenme ölçüsü Sharpe (risk başına getiri): al-sat stratejileri çoğu zaman nakitte beklediği için '
+      + 'yükselen piyasada toplam getiride al-tut\'un gerisinde kalabilir.');
+  }
+  $('capraz-notlar').replaceChildren(...items.map((text) => element('li', '', text)));
+}
+
+function symbolRows() {
+  const rows = [];
+  for (const { list, data, discovery } of page.results) {
+    if (!data) continue;
+    for (const item of data.rows) {
+      const row = element('tr', 'tiklanir');
+      const listCell = cell(list);
+      listCell.translate = false;
+      const symbol = cell(item.symbol);
+      symbol.translate = false;
+      const name = cell(item.name ?? '');
+      name.translate = false;
+      const result = discovery.has(item.symbol) ? 'Keşif sembolü' : item.beat ? 'Yendi' : 'Yenemedi';
+      row.append(listCell, symbol, name, cell(percent(item.total_return, true), tone(item.total_return)),
+        cell(percent(item.bench_total_return, true), tone(item.bench_total_return)), cell(decimal(item.sharpe)),
+        cell(decimal(item.bench_sharpe)), cell(String(item.trades)),
+        cell(result, item.beat && !discovery.has(item.symbol) ? 'yukari' : ''));
+      row.title = 'Grafikte aç';
+      row.addEventListener('click', () => page.onOpenSymbol(item.symbol));
+      rows.push(row);
+    }
+  }
+  return rows;
+}
+
+function render() {
+  const summary = $('capraz-ozet').querySelector('tbody');
+  const details = $('capraz-semboller').querySelector('tbody');
+  if (!page.results.length) {
+    summary.replaceChildren(messageRow(page.running ? 'Test ediliyor…' : 'Strateji ve en az bir liste seçip "Çapraz test et"e bas.', 8));
+    details.replaceChildren(messageRow('Henüz çapraz test yapılmadı.', 9));
+    $('capraz-notlar').replaceChildren();
+    return;
+  }
+  summary.replaceChildren(...page.results.map(summaryRow));
+  const rows = symbolRows();
+  details.replaceChildren(...(rows.length ? rows : [messageRow('Sonuç yok.', 9)]));
+  notes();
+}
+
+/** Strateji fikirleri'ndeki "Başka sembollerde test et": adayı seçili getirip bu sayfayı açar. */
+export function openCrossTest(candidate, session) {
+  page.pending = candidateSource(candidate, session);
+  showPage('capraz');
+}
+
+async function openPage() {
+  if (page.running) return; // test sürüyor: durum satırı ve seçim yerinde kalır
+  setBoxStatus('capraz-durum', '', 'bos');
+  await Promise.all([loadLists(), loadStrategies()]);
+  page.pending = null; // bir kez seçilir; liste sonra yeniden kurulursa normal seçeneklere döner
+}
+
+export function setupCrossTestPage({ getEditorCode, onOpenSymbol }) {
+  page.getEditorCode = getEditorCode ?? (() => '');
+  page.onOpenSymbol = (symbol) => {
+    showPage(null);
+    onOpenSymbol?.(symbol);
+  };
+  bindPageButton('capraz', openPage);
+  $('capraz-geri').addEventListener('click', () => showPage(null));
+  $('capraz-baslat').addEventListener('click', run);
+  $('capraz-strateji').addEventListener('change', showDiscovery);
+  render();
+}

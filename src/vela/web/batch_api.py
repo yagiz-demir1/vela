@@ -34,6 +34,7 @@ from vela.web.real_returns import inflation_between, real_return
 from vela.web.research_api import final_boundary
 from vela.web.risk_settings import RiskSettings, limit_drawdown, risk_notes, risk_summary, sized_positions, stored_assumptions
 import vela.data.fundamentals_pit as fundamentals_pit
+from vela.validation.cross_symbol import summarize as cross_summary
 
 MAX_SYMBOLS = 900  # en büyük hazır liste: S&P 500 ve fiyatı olan eski üyeleri (G-361, 11.12)
 SUMMARY_KEYS = ("total_return", "sharpe", "max_drawdown")
@@ -47,20 +48,28 @@ class StrategyBatch(BaseModel):
     params: dict | None = None
     assumptions: Assumptions = Assumptions()  # test varsayımları (G-111)
     risk: RiskSettings = RiskSettings()  # zarar kes ve boyut her sembolde; azami düşüş portföy özetinde
+    cross: bool = False  # G-540: çapraz test özeti de dönsün (benzerlik düzeltmeli şans hesabı)
+    discovery: list[str] = Field(default_factory=list, max_length=MAX_SYMBOLS)  # G-540: fikrin bulunduğu semboller
 
 
 
 def symbol_row(symbol: str, close: pd.Series, positions: pd.Series, cost_bps: float, options: dict | None = None,
-               risk_free: pd.Series | None = None, inflation: float | None = None) -> dict:
+               risk_free: pd.Series | None = None, inflation: float | None = None,
+               excess: dict[str, pd.Series] | None = None) -> dict:
     """Bir sembolün satırı: strateji ve al-tut metrikleri (tek sembol testiyle aynı hesap).
 
     close ölçüm para birimindedir; options `run_backtest`'in varsayım seçenekleridir (G-111; nakit faizi dahil).
     risk_free verilirse Sharpe faize göre ölçülür; inflation (dönem enflasyonu) verilirse reel getiriler dolar (G-122).
+    excess verilirse sembolün günlük fazla getirisi (strateji − al-tut) oraya yazılır (G-540 çapraz test).
     """
     options = options or {}
     positions = positions.loc[close.index]
-    strategy = equity_metrics(run_backtest(close, positions, cost_bps=cost_bps, **options)["equity"], risk_free)
-    benchmark = equity_metrics(run_buy_and_hold(close, cost_bps=cost_bps, **options)["equity"], risk_free)
+    strategy_equity = run_backtest(close, positions, cost_bps=cost_bps, **options)["equity"]
+    bench_equity = run_buy_and_hold(close, cost_bps=cost_bps, **options)["equity"]
+    if excess is not None:
+        excess[symbol] = (strategy_equity.pct_change() - bench_equity.pct_change()).iloc[1:]
+    strategy = equity_metrics(strategy_equity, risk_free)
+    benchmark = equity_metrics(bench_equity, risk_free)
     sharpe, bench_sharpe = finite_or_none(strategy["sharpe"]), finite_or_none(benchmark["sharpe"])
     total, bench_total = finite_or_none(strategy["total_return"]), finite_or_none(benchmark["total_return"])
     return {
@@ -174,6 +183,7 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         notes: list[str] = []
         survivorship = None  # G-360: hayatta kalma uyarısı sayfada ayrı kutuda gösterilir
         rows, measured_frames = [], {}
+        excess: dict[str, pd.Series] | None = {} if body.cross else None  # G-540
         row_costs: dict = {}  # sembol → kullanılan maliyet (hacme göreyse günlük seri, G-310)
         inflations: dict[tuple, tuple] = {}  # (para birimi, ilk gün, son gün) → (bilgi, not): dosya bir kez okunur
         real_missing: list[tuple[str, str]] = []
@@ -197,7 +207,7 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                 series, limit_note = limited_positions(series, development[symbol], symbol, body.assumptions)
                 row_costs[symbol] = effective_cost(symbol, body.cost_bps, body.assumptions, development[symbol],
                                                    read_daily)  # G-310: yerel, kırpılmamış geçmiş
-                row = symbol_row(symbol, close, series, row_costs[symbol], options, risk_free, None)
+                row = symbol_row(symbol, close, series, row_costs[symbol], options, risk_free, None, excess)
             except ValueError as exc:  # sembolün verisi ölçülemiyor (ör. sıfır/negatif fiyat): diğerleri sürer
                 errors[symbol] = str(exc)
                 del positions[symbol]
@@ -363,4 +373,6 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             "data_warnings": data_warnings,  # sembol → veri uyarıları (düzeltilen birim kırılması, şüpheli günler …)  # sembol → neden (indirilemedi, geliştirme döneminden sonra başlıyor)
             "lookahead": any(len(days) > 0 for days in looked),
             "trials": count_trials(results_db, "gelistirme", source="ekran"),
+            # G-540: başka sembollerde al-tut'u yenme oranı; keşif sembolleri sayılmaz, benzerlikle düzeltilmiş şans
+            "cross": cross_summary(rows, pd.DataFrame(excess), set(body.discovery)) if excess is not None else None,
         }
