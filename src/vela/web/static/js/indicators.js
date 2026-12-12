@@ -75,6 +75,7 @@ const PARAM_LABELS = {
   period: 'Dönem (0 gün, 1 hafta, 2 ay, 3 yıl)', annual: 'Yıldaki mum sayısı', // 11.12 (G-200)
   short: 'Kısa', mid: 'Orta', long: 'Uzun', offset: 'Kaydırma (0–1)', sigma: 'Sigma', // 11.12 (G-230)
   percent: 'Yüzde', hl: 'En yüksek/düşük uzunluğu', vfactor: 'Hacim çarpanı', // 12.12 (G-600)
+  kaynak: 'Kaynak (0 kapanış, 1 (Y+D+2K)/4)', // G-601
 };
 // Aynı anahtar göstergeye göre farklı anlam taşıyabilir (Stokastik'te k bir uzunluktur).
 const PARAM_LABELS_BY_INDICATOR = {
@@ -85,6 +86,7 @@ const PARAM_LABELS_BY_INDICATOR = {
   // 11.12 (G-231): endeks sayı koduyla seçilir
   goreli_guc: { endeks: 'Endeks (0 kendi piyasası, 1 BIST 100, 2 S&P 500, 3 NASDAQ-100, 4 DAX, 5 FTSE 100, 6 Nikkei 225)',
     window: 'Ortalama uzunluğu' },
+  endeks_fark: { endeks: 'Endeks (0 kendi piyasası, 1 BIST 100, 2 S&P 500, 3 NASDAQ-100, 4 DAX, 5 FTSE 100, 6 Nikkei 225)' },
 };
 
 /** Parametre anahtarının Türkçe adı; bilinmeyen anahtar aynen döner. */
@@ -161,6 +163,13 @@ const OUTPUT_LABELS_BY_INDICATOR = {
   ultimate: { ultimate: 'Ultimate' },
   mcginley: { mcginley: 'McGinley' },
   goreli_guc: { goreli_guc: 'Göreli güç %' }, // 11.12 (G-231)
+  // 12.12 (G-601): topluluk göstergeleri
+  most: { most: 'MOST', exmov: 'Üssel ortalama' },
+  boga_mum: { toplam: 'Toplam', sabah_yildizi: 'Sabah yıldızı', cekic: 'Çekiç', harami: 'Harami',
+    harami_doji: 'Harami doji', beyaz_asker: 'Beyaz asker', yutan_boga: 'Yutan boğa' },
+  ekosistem: { toplam: 'Toplam', ortalama: 'Ortalamalar', hacim: 'Hacim', macd_mom: 'MACD ve momentum', rsi: 'RSI',
+    bollinger: 'Bollinger' },
+  endeks_fark: { endeks_fark: 'Fark %' },
 };
 
 /** Çıktının pencerede görünen adı: bilinenler Türkçe, diğerleri büyük harfle (ör. `sma` → "SMA"). */
@@ -172,4 +181,4 @@ export function outputLabel(output, indicatorName = '') {
 export const STEP_INDICATORS = new Set(['pivot']);
 
 /** 11.12 (G-231): sadece grafikte hesaplanan göstergeler (endeks mumları strateji testine henüz gitmiyor, G-233). */
-export const CHART_ONLY_INDICATORS = new Set(['goreli_guc']);
+export const CHART_ONLY_INDICATORS = new Set(['goreli_guc', 'endeks_fark']); // G-601: endeks_fark da endeks okur

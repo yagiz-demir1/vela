@@ -75,10 +75,11 @@ def _empty(prices: pd.DataFrame) -> pd.Series:
 FILL_LIMIT = 5  # endekste olmayan en çok 5 mum önceki değerle doldurulur (tatil); daha eski endeks verisi kullanılmaz
 
 
-def relative_strength(prices: pd.DataFrame, code: int = 0, window: int = 50) -> pd.Series:
-    """Mansfield göreli gücü (%); `window` 0 ise ham oran × 100. Endeks okunamazsa boş seri."""
-    if window < 0:
-        raise ValueError("window değeri 0'dan küçük olamaz.")
+def aligned_index_close(prices: pd.DataFrame, code: int = 0, strict: bool = False) -> pd.Series:
+    """Her mumda o mumda bilinen endeks kapanışı (yukarıdaki kurallarla); okunamazsa boş seri.
+
+    strict (G-601): okuyucu verilmiş ama endeks okunamıyorsa ValueError (taramada o sembolün satır hatası olur;
+    sessizce "hiçbiri sağlamıyor" denmez). Okuyucu hiç yoksa (strateji testi, geleceğe bakma testi) yine boş seri."""
     symbol = prices.attrs.get("symbol")
     ticker = index_for(symbol, code)
     loader = _LOADER.get()
@@ -86,9 +87,13 @@ def relative_strength(prices: pd.DataFrame, code: int = 0, window: int = 50) -> 
         return _empty(prices)
     try:
         bench = loader(ticker, prices.attrs.get("timeframe", "1d"))
-    except Exception:  # endeks indirilemedi: gösterge boş kalır, grafik bozulmaz
+    except Exception as exc:  # endeks indirilemedi: gösterge boş kalır, grafik bozulmaz
+        if strict:
+            raise ValueError(f"Endeks verisi okunamadı: {ticker}") from exc
         return _empty(prices)
     if bench is None or bench.empty or "close" not in bench:
+        if strict:
+            raise ValueError(f"Endeks verisi okunamadı: {ticker}")
         return _empty(prices)
     bench_close = bench["close"].astype(float).dropna().sort_index()
     bench_close = bench_close[~bench_close.index.duplicated(keep="last")]
@@ -108,8 +113,25 @@ def relative_strength(prices: pd.DataFrame, code: int = 0, window: int = 50) -> 
     position = pd.Series(np.arange(len(together)), index=together.index)
     filled = together.ffill().where(position - last_seen <= FILL_LIMIT)
     aligned = filled.reindex(stock_index)
-    ratio = prices["close"].to_numpy(dtype=float) / aligned.where(aligned > 0).to_numpy()
+    return pd.Series(aligned.where(aligned > 0).to_numpy(), index=prices.index)
+
+
+def relative_strength(prices: pd.DataFrame, code: int = 0, window: int = 50) -> pd.Series:
+    """Mansfield göreli gücü (%); `window` 0 ise ham oran × 100. Endeks okunamazsa boş seri."""
+    if window < 0:
+        raise ValueError("window değeri 0'dan küçük olamaz.")
+    aligned = aligned_index_close(prices, code)
+    ratio = prices["close"].to_numpy(dtype=float) / aligned.to_numpy()
     ratio = pd.Series(ratio, index=prices.index)
     if window == 0:
         return 100 * ratio
     return 100 * (ratio / ratio.rolling(window).mean() - 1)
+
+
+def return_gap(prices: pd.DataFrame, code: int = 0, window: int = 50) -> pd.Series:
+    """G-601: son `window` mumdaki hisse getirisi − endeks getirisi (yüzde puan). Eksi: hisse endeksin gerisinde."""
+    if window < 1:
+        raise ValueError("window değeri 1'den küçük olamaz.")
+    bench = aligned_index_close(prices, code, strict=True)
+    close = prices["close"].astype(float)
+    return 100 * (close / close.shift(window) - 1) - 100 * (bench / bench.shift(window) - 1)

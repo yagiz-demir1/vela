@@ -905,7 +905,7 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 
 **Kapsam dışı:** Mum formasyonları, endekse göre ucuz, Ekosistem, Özkan Filiz "41 burda"/"Arif" (G-601); TREND() çizgileri, Oto Trend, uyumsuzluk, puan sistemi (G-602); taramada dosyadaki ek sütunlar.
 
-## [ ] G-601: Topluluk taramaları, 2. parça: mum formasyonları, endekse göre ucuz, Ekosistem, Özkan Filiz
+## [x] G-601: Topluluk taramaları, 2. parça: mum formasyonları, endekse göre ucuz, Ekosistem, Özkan Filiz
 
 **Hedef:** BOĞA MUM FORMASYONLARI (6 formasyon), ENDEKSE GÖRE UCUZ HİSSELER (XU100'e göre getiri farkı), EKOSİSTEM puanı ve ÖZKAN FİLİZ "Arif" (MOST gerekir) taramaları menüde.
 

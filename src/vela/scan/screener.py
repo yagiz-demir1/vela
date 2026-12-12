@@ -42,6 +42,7 @@ def scan(symbols, condition, columns=None, asof=None, timeframe="1d", root=None,
                 continue
             if prepare is not None:
                 df = prepare(symbol, df)
+            df.attrs.update(symbol=symbol, timeframe=timeframe)  # G-601: endeksli göstergeler hangi hisse olduğunu bilsin
 
             # Koşulu değerlendir
             cond_series = evaluate(parsed_condition, df)
