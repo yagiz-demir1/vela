@@ -1543,3 +1543,10 @@ Matriks/MetaStock taramaları "COLA+COLB+…>3" gibi koşul sayar. Önceden `(a 
 ## 12.12: Topluluk taramalarında Ichimoku bulutu 26 mum kaydırılmış (G-600)
 
 Vela'nın `ichimoku` göstergesi bulutu kaydırmadan verir. Matriks taramaları "fiyat bulutun üstünde" derken o güne çizilmiş bulutu (26 mum önce hesaplanan) kullanır; bu yüzden hazır taramalarda `shift(ichimoku(column="senkou_a"), 26)` yazıldı. Geleceğe bakmaz. OTT çizgisi de yaygın tanımdaki gibi 2 mum geriden gelir.
+
+## 2026-12-12 · Siyasi ve dünya haberleri RSS taramasına eklendi; akış başına başlık sınırı (G-481)
+
+- **Karar (Yağız):** Büyük siyasi haberler de taranır. **Karar (Claude):** 9 akış: AA Güncel ve Dünya, TRT Haber Gündem ve Dünya, BBC World, Al Jazeera, The Guardian World, NYT World, DW. Reuters yok: 2020'den beri herkese açık RSS yayımlamıyor (Google News üzerinden kurulan akış Reuters'ın kendi akışı değil, bağlantıları news.google.com'a gider).
+- **Akış başına 15 başlık, toplam 120:** dünya akışları günde 30–60 başlık verir; sınır olmadan en yeni başlıklar sıralamasında ekonomi akışlarını modelden iterdi. 120 başlık ücretsiz anahtarın istem boyuna sığar (~12.000 karakter).
+- **Akışlar birlikte okunur:** 19 akış sırayla okunsa zaman aşımına düşen her akış 30 sn bekletirdi.
+- **Sınırlar:** (1) Siyasi başlıklar çoğu kez olay listesinde karşılık bulmaz: jeopolitik türlere (GPR vekil ölçüsü) ya da "listede yok"a düşer; geçmiş etkisi ölçülemez. Siyasi olayların geçmişi GDELT görevinde. (2) AA Dünya ve TRT adresleri akış listesi sitelerinden ya da adres kalıbından alındı; bulut ortamından denenemedi, okunamayan kaynak tarama satırında adıyla görünür. (3) NYT ve bazı siteler ücret duvarlıdır: sayfa okunamazsa başlık kullanılır.

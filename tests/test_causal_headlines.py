@@ -50,8 +50,12 @@ def test_headlines_are_collected_from_the_last_two_days_once_each_and_a_failing_
     assert rows[1]["source"] == "İkinci Ajans" and rows[1]["url"] == "https://iki.example/fed"
     assert rows[2]["date"] == "2026-12-11" and rows[3]["date"] == "2026-12-12"  # tarihsiz başlık bugünün sayılır
     assert list(failed) == ["Bozuk Kaynak"] and "403" in failed["Bozuk Kaynak"]
-    many = {"https://bir.example/rss": _feed(*((f"Başlık {k}", f"https://bir.example/{k}", "2026-12-12 10:00") for k in range(200)))}
-    assert len(headlines.collect(lambda url: many[url], NOW, feeds=FEEDS[:1])[0]) == headlines.MAX_TITLES
+    # G-481: bir akıştan en çok MAX_PER_FEED, hepsinden en çok MAX_TITLES başlık
+    crowd = tuple(news.Source(f"a{k}", f"Ajans {k}", "US", url=f"https://a{k}.example/rss") for k in range(10))
+    many = {f"https://a{k}.example/rss": _feed(*((f"Başlık {k}-{j}", f"https://a{k}.example/{j}", "2026-12-12 10:00")
+                                                 for j in range(200))) for k in range(10)}
+    assert len(headlines.collect(lambda url: many[url], NOW, feeds=crowd[:1])[0]) == headlines.MAX_PER_FEED
+    assert len(headlines.collect(lambda url: many[url], NOW, feeds=crowd)[0]) == headlines.MAX_TITLES < 10 * headlines.MAX_PER_FEED
 
 
 def test_no_readable_feed_is_an_explicit_error():
@@ -203,8 +207,10 @@ def test_only_links_on_the_feed_sites_are_opened_and_redirects_cannot_leave_them
     import urllib.request
 
     sites = headlines.sites(headlines.FEEDS)
-    assert {"cnbc.com", "marketwatch.com", "investing.com", "bloomberght.com", "aa.com.tr"} == sites
-    allowed = ["https://www.cnbc.com/2026/12/12/fed.html", "https://marketwatch.com/story/x", "http://www.aa.com.tr/tr/ekonomi/x"]
+    assert {"cnbc.com", "marketwatch.com", "investing.com", "bloomberght.com", "aa.com.tr", "trthaber.com", "bbci.co.uk",
+            "bbc.com", "bbc.co.uk", "aljazeera.com", "theguardian.com", "nytimes.com", "dw.com"} == sites  # G-481
+    allowed = ["https://www.cnbc.com/2026/12/12/fed.html", "https://marketwatch.com/story/x", "http://www.aa.com.tr/tr/ekonomi/x",
+               "https://www.bbc.com/news/articles/x"]
     blocked = ["https://cnbc.com.evil.example/x", "https://evil.example/?u=cnbc.com", "http://169.254.169.254/latest",
                "file:///etc/passwd", "https://user@127.0.0.1/cnbc.com", "ftp://www.cnbc.com/x", "", None]
     assert all(headlines.allowed(url, sites) for url in allowed) and not any(headlines.allowed(url, sites) for url in blocked)
@@ -326,3 +332,60 @@ def test_two_headlines_of_the_same_event_type_on_one_day_stay_separate_in_the_ne
     rows = log.items()
     assert sorted((row["headline"], row["seen"]) for row in rows) == [("ECB raises rates too", 2), ("Fed raises rates", 2)]
     assert {row["type"] for row in rows} == {"faiz_artis:TRY"} and {row["date"] for row in rows} == {"2026-12-12"}
+
+
+# --- G-481: siyasi ve dünya haberleri ------------------------------------------------------------------------------
+
+def test_political_and_world_feeds_are_scanned_beside_the_economy_feeds():
+    """G-481 (Yağız 12.12): büyük siyasi haberler de taranır (AA, TRT Haber, BBC, Al Jazeera, Guardian, NYT, DW).
+    Her akışın konusu bellidir; tarama sonucu kaç başlığın hangi konudan geldiğini söyler."""
+    codes = {feed.code for feed in headlines.FEEDS}
+    assert headlines.POLITICAL <= codes and len(headlines.POLITICAL) >= 6
+    sites = headlines.sites(headlines.FEEDS)
+    for host in ("aa.com.tr", "trthaber.com", "bbci.co.uk", "aljazeera.com", "theguardian.com", "nytimes.com"):
+        assert any(site.endswith(host) for site in sites), host
+    assert all(feed.url.startswith("https://") for feed in headlines.FEEDS)
+    assert "reuters" not in " ".join(feed.url for feed in headlines.FEEDS)  # Reuters 2020'den beri RSS yayımlamıyor
+    prompt = headlines.build_prompt([], [], NOW)
+    assert "seçim" in prompt and "ateşkes" in prompt and "yaptırım" in prompt  # siyasi gelişmeler de önemli sayılır
+
+
+POLITICS = (news.Source("bir", "Birinci Ajans", "US", url="https://bir.example/rss"),
+            news.Source("dunya", "Dünya Ajansı", "UK", url="https://dunya.example/rss"))
+
+
+def test_one_busy_feed_cannot_crowd_out_the_others_and_topics_are_counted(monkeypatch):
+    monkeypatch.setattr(headlines, "POLITICAL", frozenset({"dunya"}))
+    busy = _feed(*((f"Dünya başlığı {k}", f"https://dunya.example/{k}", "2026-12-12 15:00") for k in range(60)))
+    pages = {"https://bir.example/rss": PAGES["https://bir.example/rss"], "https://dunya.example/rss": busy}
+    rows, failed = headlines.collect(lambda url: pages[url], NOW, feeds=POLITICS)
+    world = [row for row in rows if row["source"] == "Dünya Ajansı"]
+    assert len(world) == headlines.MAX_PER_FEED and failed == {}
+    assert {row["topic"] for row in world} == {"siyaset"}
+    assert {row["topic"] for row in rows if row["source"] == "Birinci Ajans"} == {"ekonomi"}
+    assert world[0]["title"] == "Dünya başlığı 0"  # aynı zamanlı başlıklarda akıştaki sıra korunur
+    assert headlines.topics(rows) == {"ekonomi": 2, "siyaset": headlines.MAX_PER_FEED}
+
+
+def test_feeds_are_read_in_parallel_but_ties_go_to_the_earlier_feed():
+    """Akışlar birlikte okunur (biri zaman aşımına düşse de diğerleri bekletmez); sonuç akış sırasına göre birleşir:
+    aynı başlık aynı anda iki akışta varsa öndeki akışın satırı kalır."""
+    import threading
+    import time
+
+    started = []
+    lock = threading.Lock()
+    same = ("Ateşkes ilan edildi", "2026-12-12 15:00")
+    pages = {"https://bir.example/rss": _feed((same[0], "https://bir.example/ates", same[1])),
+             "https://dunya.example/rss": _feed((same[0], "https://dunya.example/ates", same[1]))}
+
+    def slow(url):
+        with lock:
+            started.append(url)
+        time.sleep(0.45 if url.startswith("https://bir.") else 0.3)  # öndeki akış geç gelir
+        return pages[url]
+
+    begin = time.monotonic()
+    rows, _ = headlines.collect(slow, NOW, feeds=POLITICS)
+    assert len(rows) == 1 and rows[0]["source"] == "Birinci Ajans"
+    assert len(started) == 2 and time.monotonic() - begin < 0.7  # sırayla okunsa 0,75 sn

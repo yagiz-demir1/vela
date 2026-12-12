@@ -931,3 +931,19 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 **Dokunulacak dosyalar:** `src/vela/indicators/topluluk.py`, `src/vela/indicators/builtin.py`, `src/vela/scan/presets.py`, i18n, testler.
 
 **Kapsam dışı:** Matriks'in belgelenmemiş TREND() algoritmasıyla birebir aynılık.
+
+## [x] G-481: Haber taramasına büyük siyasi ve dünya haberleri eklensin (Yağız isteği 12.12)
+
+**Hedef:** RSS taraması (G-477) ekonomi akışlarının yanında siyasi ve dünya akışlarını da okusun: seçim, hükümet değişikliği, savaş, ateşkes, yaptırım gibi büyük gelişmeler önemli başlık sayılsın.
+
+**Bitme şartı (test):**
+- Siyasi ve dünya akışları listede (AA Güncel ve Dünya, TRT Haber Gündem ve Dünya, BBC World, Al Jazeera, The Guardian World, NYT World, DW); hepsi https; sayfa okuma sadece kendi sitelerinde
+- Bir akış en çok 15 başlık verir; toplam en çok 120 başlık; kalabalık akış diğerlerini itemez
+- Akışlar birlikte okunur; eşit zamanlı aynı başlıkta öndeki akışın satırı kalır
+- Tarama satırında başlıkların konuya göre sayısı (ekonomi / siyaset ve dünya)
+- İstem büyük siyasi gelişmeleri önemli sayar
+- Yeni metinlerin İngilizcesi ve Almancası
+
+**Dokunulacak dosyalar:** `src/vela/causal/headlines.py`, `src/vela/web/static/js/causal-ask.js`, `src/vela/web/static/i18n/en.json`, `src/vela/web/static/i18n/de.json`, testler.
+
+**Kapsam dışı:** Siyasi olayların geçmişi (GDELT, ayrı görev); yeni olay türü; Reuters (2020'den beri RSS yok).
