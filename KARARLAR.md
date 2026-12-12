@@ -1488,3 +1488,11 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Kayıttaki eski zincirler:** Nedeni basamaklı seri (faiz, makro) olan eski denemeler yeniden ölçüldüğünde yeni tanımı kullanır ve hükmü değişebilir; eski hükümleri zaten anlamsızdı. Nedeni fiyat serisi ya da takvim olayı olanlar etkilenmez.
 - **Etkilenmeyenler:** Olay kütüphanesi ve Soru kutusu (faiz ve makro türleri orada zaten değişim günlerinden kurulur); sert piyasa hareketleri ve jeopolitik türler (sürekli seriler).
 - **Bilinen sınırlar:** (1) Dış serilerin listedeki adı hâlâ kodudur ("faiz:TRY"). (2) Aylık makro serisinde "düştü" yeni açıklanan değerin öncekinden düşük olmasıdır; beklentiye göre sürpriz ölçülmez. (3) Kur gibi bazı fiyat serilerinin eski yıllarında değişmeyen günler çoksa uç dilim eşiği sıfıra yaklaşabilir; o günler artık olay sayılmaz (doğru davranış).
+## 2026-12-12 · Almanca arayüz: aynı sözlük düzeni, sabit finans terimleri (G-450)
+- **Karar:** Almanca, İngilizceyle aynı yöntemle gelir (metinler kodda Türkçe, `i18n/de.json` yerinde değiştirir). de.json
+  en.json ile birebir aynı anahtarları taşır; test eksik/fazla anahtarı yakalar, yeni İngilizce metin eklenince Almancası da gerekir.
+- **Terimler (tutarlılık testi var):** Backtest, Forward-Test, Rendite, Drawdown, Sharpe/Sharpe-Ratio, Deflated Sharpe,
+  Walk-Forward, KGV (F/K), KBV (PD/DD), Kennzahlen, Kausalität, Kette, Basisrate, Zufallskorrektur, Buy & Hold, Papierhandel,
+  Strategiewerkstatt, Marktübersicht, Einstellungen; hitap "du".
+- **Sayılar:** Almancada ayraçlar Türkçeyle aynı (1.234,5); sadece yüzde işareti boşlukla sona geçer ("44,8 %").
+- **Neden:** Ayrı bir çeviri altyapısı (i18next vb.) gerekmedi; mevcut yapı 3. dili tek dosya ve birkaç satırla taşıyor.

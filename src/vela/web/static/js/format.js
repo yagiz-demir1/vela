@@ -36,15 +36,22 @@ export function formatChange(prevClose, close, decimals = 2) {
   return `${sign}${formatPrice(Math.abs(diff), decimals)} (${sign}${withPercent(formatPrice(pct, 2))})`;
 }
 
-/** Yüzde işareti dilin yerinde: "12,3" → "%12,3" (Türkçe), "12.3" → "12.3%" (İngilizce). */
+/** Yüzde işareti dilin yerinde: "12,3" → "%12,3" (Türkçe), "12.3" → "12.3%" (İngilizce), "12,3 %" (Almanca). */
 export function withPercent(text) {
-  return locale() === 'tr-TR' ? `%${text}` : `${text}%`;
+  if (locale() === 'tr-TR') return `%${text}`;
+  return locale() === 'de-DE' ? `${text} %` : `${text}%`;
 }
+
+const VOLUME_UNITS = {
+  'tr-TR': [[1e9, 'Mr'], [1e6, 'Mn'], [1e3, 'B']],
+  'en-US': [[1e9, 'B'], [1e6, 'M'], [1e3, 'K']],
+  'de-DE': [[1e9, 'Mrd.'], [1e6, 'Mio.'], [1e3, 'Tsd.']],
+};
 
 /** Hacim kısa yazılır: 12.400 → "12,4 B", 12.400.000 → "12,4 Mn", 3,2 milyar → "3,2 Mr". */
 export function formatVolume(value) {
   if (!isNumber(value)) return '–';
-  const units = locale() === 'tr-TR' ? [[1e9, 'Mr'], [1e6, 'Mn'], [1e3, 'B']] : [[1e9, 'B'], [1e6, 'M'], [1e3, 'K']];
+  const units = VOLUME_UNITS[locale()] ?? VOLUME_UNITS['en-US'];
   for (const [size, unit] of units) {
     if (Math.abs(value) >= size) return `${numberFormat(1).format(value / size)} ${unit}`;
   }

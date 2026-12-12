@@ -168,8 +168,9 @@ def unknown_numbers(text: str, allowed: dict[str, set[float]]) -> list[str]:
         before = text[max(0, match.start() - 7):match.start()].lower()
         after = text[match.end():match.end() + 6].lower()
         # G-215: İngilizce cevapta yüzde işareti sonda ("15.9%"), sözcükler "percent"/"points"
-        percent_word = ("yüzde" in before or after.startswith("%")
-                        or after.lstrip().startswith(("puan", "perc", "point", "pp")))
+        # G-450: Almancada işaret boşlukla sonda ("15,9 %"), sözcükler "Prozent"/"Prozentpunkte"/"Punkte"
+        percent_word = ("yüzde" in before or after.lstrip().startswith(("%", "puan", "perc", "point", "pp",
+                                                                        "proz", "punkt")))
         if not _matches(match.group(), allowed, percent_word):
             unknown.append(match.group())
     return unknown
