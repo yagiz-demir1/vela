@@ -3,7 +3,7 @@
 
 import { askCausal, fetchCausalColumns } from './api.js';
 import { $, element } from './dom.js';
-import { t } from './i18n.js';
+import { locale, t } from './i18n.js';
 
 const NEWS_KEY = 'vela.nedensellik.haber'; // "Güncel haberleri de ara (ücretli)": varsayılan kapalı, seçim saklanır
 const MODE = { olay: 'Olay etkisi', hisse: 'Hisse görünümü', durum: 'Güncel durum' };
@@ -13,10 +13,14 @@ const VERDICT = {
 };
 const SEARCH = {
   'kapalı': 'Haber araması kapalı: sadece ölçülen olaylar kullanıldı. Haberleri de taramak için "Güncel haberleri de ara" kutusunu işaretle.',
-  'önbellek': 'Bugün bu hedef için zaten arama yapılmıştı; o sonuç kullanıldı (yeni arama sayılmadı).',
+  'önbellek': 'Son 24 saatte bu hedef için arama yapılmıştı; o sonuç kullanıldı (yeni arama sayılmadı).',
   'kaynaksız': 'Arama kaynak döndürmedi; haberden çıkarılan satır gösterilmiyor.',
 };
 let tools = null; // causal.js'in yardımcıları: run, badge, table, dataSpan, pct, num, strong, openChain
+let last = null; // son gönderilen soru: "Yeniden ara" aynı soruyu haberleri yeniden arayarak gönderir (G-470)
+
+/** Sunucunun UTC zamanı → kullanıcının yerel saatiyle kısa tarih ve saat (seçili dilin biçiminde). */
+export const localTime = (stamp) => new Date(stamp).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' });
 
 const days = (count) => t(`${count} gün`);
 const verdictBadge = (verdict) => tools.badge(...(VERDICT[verdict] ?? VERDICT.yetersiz));
@@ -123,15 +127,25 @@ function stockAnswer(result) {
 
 // --- durum --------------------------------------------------------------------------------------------------------------
 
+// G-470: haberlerin ne zaman arandığı her cevapta yazar; kayıttan dönen cevapta "Yeniden ara" yeni arama yapar.
 function searchLine(situation) {
   const search = situation.search ?? {};
-  if (search.status === 'ok') {
-    const budget = situation.budget ?? {};
-    return element('p', 'soluk-not', `Haber araması yapıldı: ${situation.sources.length} kaynak. Bu ay ${budget.used ?? 0} / ${budget.limit ?? 0} arama kullanıldı.`);
-  }
   if (search.status === 'hata') return element('p', 'nd-uyari', `Haber araması yapılamadı: ${search.message}`);
   if (search.status === 'sınır doldu') return element('p', 'nd-uyari', search.message);
-  return element('p', 'soluk-not', SEARCH[search.status] ?? '');
+  const budget = situation.budget ?? {};
+  const line = element('p', 'soluk-not nd-tek-arama', search.status === 'ok'
+    ? `Haber araması yapıldı: ${situation.sources.length} kaynak. Bu ay ${budget.used ?? 0} / ${budget.limit ?? 0} arama kullanıldı.`
+    : SEARCH[search.status] ?? '');
+  if (situation.searched_at) line.append(' ', 'Arama zamanı:', ' ', tools.dataSpan(localTime(situation.searched_at)));
+  if (search.status !== 'ok' && situation.searched_at && last) {
+    const button = element('button', 'dugme', 'Yeniden ara');
+    button.type = 'button';
+    button.id = 'nd-tek-yeniden';
+    button.title = 'Haberleri şimdi yeniden arar ve kaydı yeniler; aylık arama sınırına sayılır.';
+    button.addEventListener('click', () => send({ ...last, refresh: true }));
+    line.append(' ', button);
+  }
+  return line;
 }
 
 function originCell(row) {
@@ -151,7 +165,11 @@ function originCell(row) {
 function currentTable(rows) {
   const node = tools.table(['Tarih', 'Olay', 'Nereden', 'Geçmişteki etki', 'Yükselme sıklığı', 'Olağan günler', 'Örnek sayısı'], rows.map((row) => {
     const name = element('span', '', row.title);
-    if (row.summary) { name.title = row.summary; }
+    if (row.summary) { // haberin tek cümlelik özeti (modelin metni: veridir, çevrilmez)
+      const summary = tools.dataSpan(row.summary);
+      summary.className = 'soluk-not nd-tek-ozet';
+      name.append(summary);
+    }
     const best = row.effect?.best;
     let effect = verdictBadge(row.effect?.verdict ?? 'yetersiz');
     if (row.status === 'örnek az') effect = element('span', 'soluk-not', `Örnek az (${row.events})`);
@@ -200,17 +218,21 @@ function render(result) {
   $('nd-tek-sonuc').replaceChildren(...header(result), ...body);
 }
 
-async function ask() {
+async function send(body) {
   const button = $('nd-tek-sor');
   if (button.disabled) return; // iş sürerken ya da veri hazır değilken Enter yeni istek göndermez
-  const question = $('nd-tek-metin').value.trim();
-  const target = $('nd-tek-hedef').value || null;
-  if (question.length < 3) { tools.setStatus('Bir soru yaz.', 'hata'); return; }
-  const news = $('nd-tek-haber').checked;
-  await tools.run(button, news ? 'Soru çözülüyor, haberler aranıyor ve ölçülüyor…' : 'Soru çözülüyor ve ölçülüyor…', async () => {
-    render(await askCausal({ question, target, news, strong: tools.strong() }));
+  last = { ...body, refresh: false };
+  await tools.run(button, body.news ? 'Soru çözülüyor, haberler aranıyor ve ölçülüyor…' : 'Soru çözülüyor ve ölçülüyor…', async () => {
+    render(await askCausal(body));
     return 'Bitti.';
   });
+}
+
+function ask() {
+  if ($('nd-tek-sor').disabled) return undefined;
+  const question = $('nd-tek-metin').value.trim();
+  if (question.length < 3) { tools.setStatus('Bir soru yaz.', 'hata'); return undefined; }
+  return send({ question, target: $('nd-tek-hedef').value || null, news: $('nd-tek-haber').checked, strong: tools.strong() });
 }
 
 /** Hedef listesi: fiyat serileri (hisseler dahil); ilk seçenek "sorudan anla". */

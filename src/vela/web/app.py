@@ -365,7 +365,7 @@ def candles_to_json(df: pd.DataFrame) -> list[dict]:
 def create_app(source=None, store_root=None, hourly_source=None, financials_source=None,
                results_db=None, research_proposer=None, research_runner=None, forward_fetch=None, paper_clock=None,
                calendar_fetch=None, events_source=None, causal_ask=None, news_fetch=None,
-               news_refresh=None, fundamentals_pit_source=None) -> FastAPI:
+               news_refresh=None, fundamentals_pit_source=None, causal_search=None) -> FastAPI:
     """Uygulamayı kurar.
 
     source: fiyat kaynağı (`load_prices` biçiminde); testler sahte kaynak verir, yoksa yfinance.
@@ -380,7 +380,8 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     events_source: temettü, bölünme ve bilanço kaynağı (`get_corporate_actions` biçiminde); testlerde sahte.
     calendar_fetch: ekonomik takvimi indiren fonksiyon (07.12); testlerde sahte, yoksa GitHub.
     causal_ask: nedensellik sekmesinin modeli (istem → metin işlevi döndüren fabrika; G-146); testlerde sahte, yoksa
-    Gemini. news_fetch: başlık akışı okuyucu; testlerde sahte, yoksa internet. news_refresh: "Başlıkları güncelle"
+    Gemini. causal_search: güncel durumun Google aramalı modeli (fabrika; G-421); testlerde sahte, yoksa Gemini.
+    news_fetch: başlık akışı okuyucu; testlerde sahte, yoksa internet. news_refresh: "Başlıkları güncelle"
     (G-167: gizli arşiv + KAP/NSM); testlerde sahte, yoksa `news_sync.refresh`.
     fundamentals_pit_source: nokta-zamanlı finansal kaynak (G-285, `fundamentals_pit.load` biçiminde); testlerde sahte.
     """
@@ -1143,7 +1144,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     causal_work = default_workspace(read_daily=read_daily, prefetch=prefetch_daily)
     register_causal_routes(app, work=causal_work,
                            check_own_page=check_own_page, ask_factory=causal_ask, news_fetch=news_fetch,
-                           news_refresh=news_refresh)
+                           news_refresh=news_refresh, search_factory=causal_search)
     register_scorecard_routes(app, chain_rows=workspace_chain_rows(causal_work))  # G-171: ileri test karnesi
     # 11.12: Haberler → Başlıklar ve grafikte şirket bildirimi işaretleri (aynı başlık arşivi)
     register_news_routes(app, check_own_page=check_own_page, news_fetch=news_fetch, news_refresh=news_refresh)

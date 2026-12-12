@@ -324,8 +324,19 @@ def test_english_causal_page_shows_no_turkish_text(app):
         for box in app.page.locator("#nd-tek-sonuc details").all():
             box.locator("summary").click()
         assert turkish_leftovers(app) == []
+    app.page.check("#nd-tek-haber")  # G-470: haber aramalı cevap, arama zamanı ve "Search again"
+    for expected in ("News search done", "in the last 24 hours"):
+        app.page.click("#nd-tek-sor")
+        app.page.wait_for_function("(text) => document.querySelector('#nd-tek-sonuc').textContent.includes(text)", arg=expected)
+        assert "Search time:" in app.page.inner_text("#nd-tek-sonuc .nd-tek-arama")
+        assert turkish_leftovers(app) == []
+    assert app.page.inner_text("#nd-tek-yeniden") == "Search again"
     app.page.fill("#nd-tek-metin", "")
     app.page.click("#nd-eski-ac")  # eski bölümler "Advanced" altında
+    app.page.click("#nedensellik .alt-sekme[data-bolum='kayit']")  # G-470: haber kaydı tablosu
+    app.page.wait_for_selector("#nd-haber-kayit table tbody tr")
+    assert "searches logged in total" in app.page.inner_text("#nd-haber-kayit")
+    assert turkish_leftovers(app) == []
     app.page.click("#nedensellik .alt-sekme[data-bolum='zincir']")
     app.page.click("#nd-oto")  # G-371: sade zincir sonucu da çevrilir
     app.page.wait_for_function("() => document.querySelector('#nd-oto-sonuc').textContent.includes('candidates screened')")

@@ -190,6 +190,82 @@ def test_same_day_answer_is_cached_and_refresh_asks_again(tmp_path):
     assert next_day["search"]["status"] == "ok"  # ertesi gün önbellek geçmez
 
 
+# --- G-470: bulunan haberler kayda geçer; 24 saat içinde yeniden aranmaz ----------------------------------------------
+
+AT = pd.Timestamp("2026-12-12 21:30:15")
+
+
+def _at(search, tmp_path, moment, **kwargs):
+    budget, cache = _tools(tmp_path)
+    return situation.run(_panel(), TARGET, "Türk Hava Yolları (THYAO)", search, budget=budget, cache=cache, today=moment,
+                         log=situation.NewsLog(tmp_path / "haber-kayit.jsonl"), **kwargs)
+
+
+def test_found_news_is_reused_for_24_hours_and_the_answer_carries_the_search_time(tmp_path):
+    search = FakeSearch([_answer(ITEMS), _answer(ITEMS[:1])])
+    first = _at(search, tmp_path, AT)
+    assert first["search"]["status"] == "ok" and first["searched_at"] == "2026-12-12T21:30:15Z"
+    later = _at(search, tmp_path, AT + pd.Timedelta(hours=23))  # ertesi takvim günü, ama 24 saat dolmadı
+    assert later["search"]["status"] == "önbellek" and later["searched_at"] == "2026-12-12T21:30:15Z"
+    assert later["day"] == "2026-12-13" and later["inferred"] == first["inferred"] and len(search.prompts) == 1
+    stale = _at(search, tmp_path, AT + pd.Timedelta(hours=24, minutes=1))
+    assert stale["search"]["status"] == "ok" and stale["searched_at"] == "2026-12-13T21:31:15Z"
+    assert len(search.prompts) == 2 and len(stale["inferred"]) == 1
+
+
+def test_answer_without_a_search_has_no_search_time(tmp_path):
+    result = _run(FakeSearch([]), tmp_path, limit=0)
+    assert result["search"]["status"] == "sınır doldu" and result["searched_at"] is None
+
+
+def test_cache_file_written_by_the_previous_version_is_still_used_that_day(tmp_path):
+    found = {"inferred": [], "rejected": 0, "sources": SOURCES, "queries": [], "model": "m"}
+    (tmp_path / "guncel-durum.json").write_text(json.dumps({f"{TARGET}|14": {"day": "2026-12-12", "result": found}}),
+                                                encoding="utf-8")
+    search = FakeSearch([_answer(ITEMS)])
+    result = _at(search, tmp_path, pd.Timestamp("2026-12-12 09:00"))
+    assert result["search"]["status"] == "önbellek" and result["searched_at"] == "2026-12-12T00:00:00Z"
+    assert _at(search, tmp_path, pd.Timestamp("2026-12-13 00:00"))["search"]["status"] == "ok"
+
+
+def test_every_search_is_logged_permanently_with_found_time_and_news_date(tmp_path):
+    extra = {"type": "sirket:temettu", "summary": "THY temettü kararı aldı.", "date": "2026-12-12", "source": "KAP"}
+    search = FakeSearch([_answer(ITEMS), _answer([ITEMS[0], extra])])
+    _at(search, tmp_path, AT)
+    _at(search, tmp_path, AT + pd.Timedelta(hours=1))  # önbellekten dönen cevap kayda yeniden yazılmaz
+    _at(search, tmp_path, AT + pd.Timedelta(days=2))  # iki gün sonra: önbellek silinir, kayıt kalır
+    log = situation.NewsLog(tmp_path / "haber-kayit.jsonl")
+    rows = log.all()
+    assert [row["at"] for row in rows] == ["2026-12-12T21:30:15Z", "2026-12-14T21:30:15Z"]
+    assert rows[0]["target"] == TARGET and rows[0]["label"] == "Türk Hava Yolları (THYAO)"
+    assert rows[0]["queries"] == ["thy haber", "tcmb faiz kararı"] and rows[0]["sources"] == SOURCES
+    assert rows[0]["model"] == "m-arama (ücretli)"
+    # haber başına: tür, başlık, tek cümlelik özet, haberin tarihi, kaynak adı; başka metin saklanmaz
+    assert [set(item) for item in rows[0]["items"]] == [{"type", "title", "summary", "date", "source"}] * 3
+    assert rows[0]["items"][0] == {"type": "faiz_artis:TRY", "title": "Politika faizi – Türkiye: artırım",
+                                   "summary": "TCMB politika faizini artırdı.", "date": "2026-12-10", "source": "TCMB"}
+    items = log.items()
+    assert [(i["type"], i["date"], i["found_at"], i["seen"]) for i in items] == [
+        ("sirket:temettu", "2026-12-12", "2026-12-14T21:30:15Z", 1),  # en yeni bulunan üstte
+        ("faiz_artis:TRY", "2026-12-10", "2026-12-12T21:30:15Z", 2),  # iki aramada da bulundu: ilk bulunma zamanı kalır
+        ("diger", "2026-12-08", "2026-12-12T21:30:15Z", 1),
+        ("sirket:bilanco_iyi", "2026-12-05", "2026-12-12T21:30:15Z", 1)]
+    assert items[0]["target"] == TARGET and items[0]["label"] == "Türk Hava Yolları (THYAO)"
+    assert log.items(limit=2) == items[:2]
+
+
+def test_search_without_sources_is_logged_as_a_search_but_with_no_news(tmp_path):
+    _at(FakeSearch([_answer(ITEMS, sources=[])]), tmp_path, AT)
+    log = situation.NewsLog(tmp_path / "haber-kayit.jsonl")
+    assert len(log.all()) == 1 and log.all()[0]["items"] == [] and log.items() == []
+
+
+def test_failed_search_and_capped_search_write_nothing_to_the_log(tmp_path):
+    with pytest.raises(RuntimeError):
+        _at(FakeSearch([RuntimeError("ağ yok")]), tmp_path, AT)
+    assert situation.NewsLog(tmp_path / "haber-kayit.jsonl").all() == []
+
+
 def test_budget_counts_search_queries_per_month_and_warns_near_the_cap(tmp_path):
     budget, _ = _tools(tmp_path, limit=10)
     assert budget.state(TODAY) == {"month": "2026-12", "used": 0, "limit": 10, "left": 10, "warning": False}
@@ -253,3 +329,22 @@ def test_api_situation_and_budget(client):
     assert http.post("/api/causal/situation", json={"target": "close:YOK"}).status_code == 400
     assert http.post("/api/causal/situation/budget", json={"limit": -5}).status_code == 422
     assert http.post("/api/causal/situation", json={"target": TARGET, "days": 0}).status_code == 422
+
+
+def test_api_news_log_lists_found_news_and_ask_can_force_a_new_search(client):
+    """G-470: bulunan haberler kayıttan okunur; soru kutusu 24 saat içinde aynı aramayı yinelemez, `refresh` yineler."""
+    http, search = client
+    assert http.get("/api/causal/news-log").json() == {"items": [], "searches": 0, "hours": 24}
+    question = {"question": "THYAO için güncel durum", "target": TARGET, "news": True}
+    first = http.post("/api/causal/ask", json=question).json()
+    assert first["mode"] == "durum" and first["situation"]["search"]["status"] == "ok"
+    assert first["situation"]["searched_at"] == "2026-12-12T00:00:00Z"
+    again = http.post("/api/causal/ask", json=question).json()
+    assert again["situation"]["search"]["status"] == "önbellek" and len(search.prompts) == 1
+    forced = http.post("/api/causal/ask", json={**question, "refresh": True}).json()
+    assert forced["situation"]["search"]["status"] == "ok" and len(search.prompts) == 2
+    body = http.get("/api/causal/news-log").json()
+    assert body["searches"] == 2 and len(body["items"]) == 3 and body["items"][0]["seen"] == 2
+    assert body["items"][0]["label"].startswith("Türk Hava Yolları") and body["items"][0]["found_at"] == "2026-12-12T00:00:00Z"
+    assert len(http.get("/api/causal/news-log?limit=1").json()["items"]) == 1
+    assert http.get("/api/causal/news-log?limit=0").status_code == 422

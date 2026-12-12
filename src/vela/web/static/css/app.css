@@ -849,6 +849,10 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 #nd-tek-sonuc { overflow-x: auto; }
 #nd-tek-sonuc .nd-tablo td:first-child, #nd-tek-sonuc .nd-tablo th:first-child { text-align: left; white-space: normal; }
 #nd-tek-sonuc .nd-tek-guncel td:nth-child(2), #nd-tek-sonuc .nd-tek-guncel th:nth-child(2) { text-align: left; white-space: normal; }
+.nd-tek-arama .dugme { margin-left: 6px; }
+.nd-tek-ozet { display: block; }
+.nd-haber-kayit td, .nd-haber-kayit th { text-align: left; }
+.nd-haber-kayit td:nth-child(n+3) { white-space: normal; }
 .nd-dongu { margin-top: 14px; padding-top: 8px; border-top: 1px solid var(--kenar); }
 .nd-tur { display: block; margin: 12px 0 2px; }
 .nd-ozet-kutu { margin: 8px 0 4px; padding: 6px 10px; border-left: 2px solid var(--kenar); }
