@@ -410,6 +410,17 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 #tarama-sonuclari td.ad-hucresi { color: var(--ikincil); text-align: left; }
 
 #tarama-sonuclari th:nth-child(2) { text-align: left; }
+/* G-521: ucuzluk analizi */
+.degerleme-satiri { display: flex; align-items: center; gap: 10px; margin: 10px 0 6px; }
+#tarama-degerleme-tablosu tbody tr { cursor: pointer; }
+#tarama-degerleme-tablosu td.ad-hucresi, #tarama-degerleme-tablosu thead tr:first-child th:nth-child(2) { color: var(--ikincil); text-align: left; }
+#tarama-degerleme-tablosu thead tr:first-child th[colspan] { text-align: center; border-bottom: 1px solid var(--kenar); }
+#tarama-degerleme-tablosu td.ucuz { color: var(--yukari, #26a69a); }
+#tarama-degerleme-tablosu td.pahali { color: var(--asagi, #ef5350); }
+#tarama-degerleme-tablosu td.sonuc-hucresi { font-weight: 600; }
+#tarama-degerleme-tablosu td.sonuc-hucresi.karisik { color: var(--ikincil); }
+#tarama-degerleme-tablosu td.sonuc-hucresi.notr, #tarama-degerleme-tablosu td.sonuc-hucresi.veri_az { color: var(--soluk); }
+.degerleme > .soluk-not { margin-top: 6px; }
 /* G-520: hazır koşul menüsü ve kutucuklar */
 #tarayici .kosul-satiri .menulu-dugme { display: inline-block; } /* sayfa açıkken grafik menüleri gizleyen kuralı aşar */
 .kosul-satiri { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

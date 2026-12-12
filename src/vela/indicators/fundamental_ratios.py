@@ -27,3 +27,29 @@ SCORE_LEVELS = {"piotroski": (2, 8), "altman_z": (1.81, 2.99)}
 for _name, (_title, _unit) in RATIOS.items():
     register(IndicatorDef(name=_name, func=_make(_name), param_specs={}, outputs=[_name], display="panel",
                           levels=SCORE_LEVELS.get(_name, (0,) if _unit == "%" else ()), title=_title))
+
+
+# G-521: oranın kendi geçmişindeki yüzdeliği (0–100): `fk_yuzdelik() < 20` = F/K son 10 yılının en düşük %20'sinde.
+# Her gün sadece o güne kadarki değerlerden (vela.scan.valuation.history_percentile); en az 1 yıllık geçmiş gerekir.
+PERCENTILE_TITLES = {"fk": "F/K geçmiş yüzdeliği", "pddd": "PD/DD geçmiş yüzdeliği",
+                     "fd_favok": "FD/FAVÖK geçmiş yüzdeliği"}
+
+
+def _make_percentile(name: str):
+    column = COLUMN_PREFIX + name
+    output = name + "_yuzdelik"
+
+    def compute(prices: pd.DataFrame) -> pd.DataFrame:
+        from vela.scan.valuation import history_percentile  # döngüsel içe aktarma olmasın
+
+        if column not in prices.columns:
+            values = pd.Series(np.nan, index=prices.index)
+        else:
+            values = history_percentile(prices[column].astype(float))
+        return pd.DataFrame({output: values.to_numpy()}, index=prices.index)
+    return compute
+
+
+for _name, _title in PERCENTILE_TITLES.items():
+    register(IndicatorDef(name=_name + "_yuzdelik", func=_make_percentile(_name), param_specs={},
+                          outputs=[_name + "_yuzdelik"], display="panel", levels=(20, 80), title=_title))

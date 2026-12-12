@@ -7,6 +7,7 @@ import { isMissing, percent, tone } from './format.js';
 import { $, element, setBoxStatus } from './dom.js';
 import { locale } from './i18n.js';
 import { loadScanPresets, setupScanPresets } from './scan-presets.js';
+import { setValuationSymbols, setupValuation } from './scan-valuation.js';
 
 const EXAMPLES = [
   ['200 günlük ortalamanın üstünde', 'close > sma(close, 200)'],
@@ -86,6 +87,7 @@ async function run() {
   try {
     const data = await runScan(condition, universe);
     renderResults(data);
+    setValuationSymbols(data.results);
     const failed = Object.keys(data.errors).length;
     const note = failed ? ` · ${failed} sembolde veri ya da hesap hatası (${Object.keys(data.errors).join(', ')})` : '';
     setStatus(`${data.universe}: koşulu son mumda sağlayan ${data.count} / ${data.total} sembol${note}`, 'tamam');
@@ -128,4 +130,5 @@ export function setupScannerPage({ onOpenSymbol } = {}) {
   });
   renderExamples();
   setupScanPresets({ onConditionChange: clearError });
+  setupValuation({ onOpenSymbol: (symbol) => { showPage(null); openSymbol(symbol); } });
 }
