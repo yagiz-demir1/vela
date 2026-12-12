@@ -548,6 +548,22 @@ register(IndicatorDef(
                  "window": _WINDOW(50, 1, 500)},
     outputs=["endeks_fark"], display="panel", levels=(0,), title="Endekse göre getiri farkı"))
 
+# G-630 (12.12, Yağız): sektörüne göre fark (aynı pazar + sektördeki diğer hisselerin ortancası; okuyucudan okunur)
+from vela.indicators import sector  # noqa: E402
+
+register(IndicatorDef(
+    name="sektor_rsi_fark",
+    func=lambda prices, window=14: pd.DataFrame({"sektor_rsi_fark": sector.sector_gap(prices, "rsi", int(window))}),
+    param_specs={"window": _WINDOW(14, 2, 500)},
+    outputs=["sektor_rsi_fark"], display="panel", levels=(-10, 0, 10), title="Sektörüne göre RSI farkı"))
+
+register(IndicatorDef(
+    name="sektor_getiri_fark",
+    func=lambda prices, window=20: pd.DataFrame(
+        {"sektor_getiri_fark": sector.sector_gap(prices, "getiri", int(window))}),
+    param_specs={"window": _WINDOW(20, 1, 500)},
+    outputs=["sektor_getiri_fark"], display="panel", levels=(0,), title="Sektörüne göre getiri farkı"))
+
 # G-602: yaklaşık topluluk göstergeleri (TREND/DataTrend/LASTVALUE kullanan Matriks taramalarının geleceğe bakmayanı)
 from vela.indicators import topluluk_yaklasik  # noqa: E402
 

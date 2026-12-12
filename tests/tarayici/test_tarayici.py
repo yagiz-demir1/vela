@@ -250,3 +250,16 @@ def test_community_scan_shows_source_and_runs_with_a_long_formula(app):
               "Tarama bitmedi")
     assert "/ 9 sembol" in app.page.inner_text("#tarama-durum")
     assert app.problems == []
+
+
+def test_combined_opportunity_preset_adds_one_chip_with_four_numbers(app):
+    """G-630: ucuzlamış + hacmi artan + olağandışı hareketli + sektörüne göre aşırı satılmış: tek kutucuk, 4 sayı."""
+    open_scanner(app)
+    add_preset(app, "Fiyat ve hacim", "Ucuzlamış, hacmi artan")
+    chip = app.page.locator("#tarama-kosullari .kosul-kutucugu")
+    assert chip.count() == 1
+    assert chip.locator("input[data-param]").count() == 4
+    formula = app.page.input_value("#tarama-kosulu")
+    assert "fk_yuzdelik() < 25" in formula and "sektor_rsi_fark(14) < -10" in formula
+    chip.locator('input[data-param="3"]').fill("15")
+    assert "sektor_rsi_fark(14) < -15" in app.page.input_value("#tarama-kosulu")

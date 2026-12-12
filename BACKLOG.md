@@ -992,3 +992,17 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 **Dokunulacak dosyalar:** `src/vela/causal/headlines.py`, `src/vela/web/static/js/causal-ask.js`, `src/vela/web/static/i18n/en.json`, `src/vela/web/static/i18n/de.json`, testler.
 
 **Kapsam dışı:** Siyasi olayların geçmişi (GDELT, ayrı görev); yeni olay türü; Reuters (2020'den beri RSS yok).
+
+## [x] G-630: Ucuzlamış, hacmi artan, olağandışı hareketli, sektörüne göre aşırı satılmış hisse taraması
+
+**Hedef:** Tarayıcıda tek hazır tarama ("Fiyat ve hacim" grubunun başında) ve parçaları ayrı koşullar olarak: sektörüne göre RSI farkı, sektörüne göre getiri farkı, hacim artıyor, olağandışı fiyat hareketi. Sektöre göre fark grafikte de gösterge.
+
+**Bitme şartı (test):**
+- Sektöre göre fark = hissenin ölçüsü − aynı pazar + sektördeki diğer hisselerin ortancası; 3'ten az şirkette ve okuyucu yokken boş
+- Diğer hisselerin sonraki mumları kullanılmaz (geleceğe bakmaz)
+- Birleşik tarama dört koşul doğruyken sağlar, hisse pahalıyken ya da sektör verisi yokken sağlamaz; sektörde yeterli şirket varken mumlar okunamazsa hata
+- Yeni metinlerin İngilizcesi ve Almancası
+
+**Dokunulacak dosyalar:** `src/vela/indicators/sector.py`, `src/vela/indicators/builtin.py`, `src/vela/scan/presets.py`, `src/vela/web/app.py`, `src/vela/web/scan_api.py`, `js/indicators.js`, `js/indicator-panel.js`, i18n, testler.
+
+**Kapsam dışı:** Strateji testinde sektöre göre fark (sandbox'ta diğer hisselerin mumları yok, endeks göstergeleri gibi sadece grafik/tarama); geçmiş mali tablo arşivi (BIST için yok).
