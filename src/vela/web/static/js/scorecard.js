@@ -83,7 +83,7 @@ function renderChains(data, error) {
     return;
   }
   if (data.sources.length === 0) {
-    body.replaceChildren(messageRow('İleri kayıtta zincir yok (Nedensellik → Gemini önerisi kaydeder).', 7));
+    body.replaceChildren(messageRow('İleri kayıtta zincir yok (İlişki istatistiği → Gelişmiş → Gemini önerisi kaydeder).', 7));
     return;
   }
   // G-206: sayılar Nedensellik → Zincir karnesiyle aynı (şans düzeltmeli); özet de oradaki metin.

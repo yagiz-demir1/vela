@@ -8,7 +8,7 @@ def test_workshop_groups_three_pages_under_one_heading(app):
     app.page.wait_for_selector("#gecmis", state="visible")
     assert app.page.get_attribute("#sayfa-atolye", "aria-pressed") == "true"
     names = app.page.locator("#atolye-sekmeleri button").all_text_contents()
-    assert names == ["Sonuç geçmişi", "İleri test", "Strateji fikirleri", "Nedensellik"]  # G-146; G-412 yeni ad
+    assert names == ["Sonuç geçmişi", "İleri test", "Strateji fikirleri", "İlişki istatistiği"]  # G-146; G-412; 12.12 yeni ad
 
     app.page.click("#sayfa-ileri")
     app.page.wait_for_selector("#ileri", state="visible")
@@ -41,5 +41,16 @@ def test_strategy_ideas_page_says_what_it_does_and_points_to_causality(app):
     app.page.wait_for_selector("#arastirma", state="visible")
     assert app.page.get_attribute("#arastirma", "aria-label") == "Strateji fikirleri"
     hint = app.page.inner_text("#arastirma-amac-notu")
-    assert "al-sat stratejisi" in hint and "Nedensellik" in hint
+    assert "al-sat stratejisi" in hint and "İlişki istatistiği" in hint
     assert "araştırma" not in app.page.inner_text("#arastirma .arastirma-ust").lower()
+
+
+def test_relationship_statistics_tab_name(app):
+    """12.12 (Yağız): sekme nedenselliği kanıtlamaz, olaydan sonraki tepkinin istatistiğini tutar: adı "İlişki istatistiği"."""
+    app.open()
+    app.open_workshop("nedensellik")
+    app.page.wait_for_selector("#nedensellik", state="visible")
+    assert app.page.inner_text("#sayfa-nedensellik") == "İlişki istatistiği"
+    assert app.page.get_attribute("#nedensellik", "aria-label") == "İlişki istatistiği"
+    assert app.page.text_content("#nedensellik .arastirma-baslik-satiri .kucuk-baslik") == "İlişki istatistiği"
+    assert "nedensellik" not in app.page.get_attribute("#sayfa-nedensellik", "title").lower()

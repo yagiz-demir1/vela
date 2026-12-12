@@ -29,7 +29,7 @@
     <div id="gosterge-menusu" class="menu"></div>
   </div>
   <button type="button" id="sayfa-piyasa-bakisi" class="dugme" aria-pressed="false" title="Piyasa bakışı: genel bakış (endeksler, döviz, emtia, faizler), sektör gezgini ve tarayıcı">Piyasa bakışı</button>
-  <button type="button" id="sayfa-atolye" class="dugme" aria-pressed="false" title="Strateji atölyesi: sonuç geçmişi, ileri test, strateji fikirleri, nedensellik">Strateji atölyesi</button>
+  <button type="button" id="sayfa-atolye" class="dugme" aria-pressed="false" title="Strateji atölyesi: sonuç geçmişi, ileri test, strateji fikirleri, ilişki istatistiği">Strateji atölyesi</button>
   <button type="button" id="sayfa-haberler" class="dugme" aria-pressed="false" title="Haberler: ekonomik takvim (faiz kararları, enflasyon, istihdam)">Haberler</button>
   <span class="bosluk"></span>
   <span class="kullanici">özel çalışma alanı</span>
@@ -49,7 +49,7 @@
   <button type="button" id="sayfa-gecmis" class="dugme" aria-pressed="false" title="Yapılan testlerin kaydı ve karşılaştırma">Sonuç geçmişi</button>
   <button type="button" id="sayfa-ileri" class="dugme" aria-pressed="false" title="Stratejilerin her gün kaydedilen gerçek zamanlı sonucu">İleri test</button>
   <button type="button" id="sayfa-arastirma" class="dugme" aria-pressed="false" title="Yapay zeka al-sat stratejisi önerir, Adiutorius geçmiş veride test eder">Strateji fikirleri</button>
-  <button type="button" id="sayfa-nedensellik" class="dugme" aria-pressed="false" title="Bir olaydan sonra ne oldu: olasılıklı zincirler, şans düzeltmesi, sert hareketlerin açıklaması">Nedensellik</button>
+  <button type="button" id="sayfa-nedensellik" class="dugme" aria-pressed="false" title="Bir olaydan sonra piyasalar ne yaptı: olağan günlerle karşılaştırma, şans testi, zincirler, sert hareketler. İlişkiyi ölçer, nedeni kanıtlamaz.">İlişki istatistiği</button>
 </nav>
 
 <nav id="haberler-sekmeleri" class="alt-baslik" aria-label="Haberler" hidden>
@@ -537,7 +537,7 @@
       <button type="button" id="arastirma-baslat" class="dugme birincil">Fikir üret ve test et</button>
       <button type="button" id="arastirma-durdur" class="dugme" hidden>Durdur</button>
     </div>
-    <p id="arastirma-amac-notu" class="soluk-not">Yapay zeka senin isteğine göre al-sat stratejisi yazar; Adiutorius onu geçmiş veride test edip al-tut'la karşılaştırır. "A olunca B olur mu?" gibi neden-sonuç soruları için Nedensellik sayfasını kullan.</p>
+    <p id="arastirma-amac-notu" class="soluk-not">Yapay zeka senin isteğine göre al-sat stratejisi yazar; Adiutorius onu geçmiş veride test edip al-tut'la karşılaştırır. "A olunca B olur mu?" gibi neden-sonuç soruları için İlişki istatistiği sayfasını kullan.</p>
     <div id="arastirma-ayarlar" class="ayar-satiri" hidden>
       <label class="alan-etiketi">Evren <select id="arastirma-evren" class="kucuk-kontrol" aria-label="Varlık evreni"></select></label>
       <label class="alan-etiketi">Bütçe <input id="arastirma-butce" class="kucuk-kontrol sayi" type="number" min="1" max="100" step="1" value="40" aria-label="En fazla deneme"> deneme</label>
@@ -743,7 +743,7 @@
       <label class="takvim-suzgec"><input type="checkbox" id="basliklar-sembol"> <span id="basliklar-sembol-adi">Sadece seçili sembol</span></label>
       <button type="button" id="basliklar-guncelle" class="dugme" title="Gizli arşiv (anahtar varsa), merkez bankaları ve KAP/NSM şirket bildirimleri (30 dakikada bir) okunur">Başlıkları güncelle</button>
     </div>
-    <p class="soluk-not">Resmi kurum duyuruları (TCMB, Fed, ECB, BoE, BoJ, EIA) ve şirket bildirimleri (KAP, SEC EDGAR, FCA NSM). Sadece başlık, kaynak ve zaman saklanır; başlığa tıklayınca kaynağı tarayıcıda açılır. Saatler Ayarlar → Saat dilimi'ndeki seçimle. Arşiv bu bilgisayarda (nedensellik ekranıyla aynı dosya); "Başlıkları güncelle" ile büyür. Sosyal medya: veri yok. Grafikte bir hissenin bildirimleri için sol araç çubuğundaki "H" düğmesi.</p>
+    <p class="soluk-not">Resmi kurum duyuruları (TCMB, Fed, ECB, BoE, BoJ, EIA) ve şirket bildirimleri (KAP, SEC EDGAR, FCA NSM). Sadece başlık, kaynak ve zaman saklanır; başlığa tıklayınca kaynağı tarayıcıda açılır. Saatler Ayarlar → Saat dilimi'ndeki seçimle. Arşiv bu bilgisayarda (İlişki istatistiği ekranıyla aynı dosya); "Başlıkları güncelle" ile büyür. Sosyal medya: veri yok. Grafikte bir hissenin bildirimleri için sol araç çubuğundaki "H" düğmesi.</p>
     <div id="basliklar-durum" class="durum-satiri" role="status" data-durum="bos"></div>
   </div>
   <div class="aday-kolonu">
@@ -756,11 +756,11 @@
   </div>
 </section>
 
-<section id="nedensellik" class="arastirma" aria-label="Nedensellik" hidden>
+<section id="nedensellik" class="arastirma" aria-label="İlişki istatistiği" hidden>
   <div class="arastirma-ust">
     <div class="arastirma-baslik-satiri">
       <button type="button" id="nd-geri" class="dugme">← Grafik</button>
-      <span class="kucuk-baslik">Nedensellik</span>
+      <span class="kucuk-baslik">İlişki istatistiği</span>
       <span id="nd-veri" class="soluk-not"></span>
       <span class="bosluk"></span>
       <label class="takvim-suzgec" title="Soru ve öneride ücretli anahtarla Pro sınıfı Gemini kullanılır (anahtarlar.env: GEMINI_UCRETLI_API_KEY). Her istek ücretlidir; ücretsiz modele düşülmez."><input type="checkbox" id="nd-guclu"> Güçlü model (ücretli)</label>
@@ -776,7 +776,7 @@
         <span id="nd-hazir-ilerleme" class="soluk-not" role="status">İlk sefer birkaç dakika sürer.</span>
       </div>
     </div>
-    <nav class="alt-sekmeler" aria-label="Nedensellik bölümleri">
+    <nav class="alt-sekmeler" aria-label="İlişki istatistiği bölümleri">
       <button type="button" class="alt-sekme secili" data-bolum="soru">Soru</button>
       <button type="button" id="nd-eski-ac" class="alt-sekme" aria-expanded="false" title="Elle zincir kurma, derin arama, sektör araması, Gemini önerisi, sert hareketler ve deneme kaydı">Gelişmiş ▾</button>
       <button type="button" class="alt-sekme nd-eski" data-bolum="zincir" hidden>Zincir</button>
@@ -954,7 +954,7 @@
           <tbody><tr><td class="soluk-not" colspan="9">Yükleniyor…</td></tr></tbody>
         </table>
       </div>
-      <span class="kucuk-baslik">Nedensellik zincirleri: kayıttan sonraki olaylar</span>
+      <span class="kucuk-baslik">İlişki zincirleri: kayıttan sonraki olaylar</span>
       <div class="tablo-cercevesi">
         <table id="karne-zincirler" class="veri-tablosu aday-tablosu piyasa-tablosu">
           <thead><tr><th>Kaynak</th><th>Kayıt</th><th title="İzlenen bütün zincirlerle şans düzeltmesinden geçen">Tutuyor</th><th title="Tek başına anlamlı ama şans düzeltmesinden geçemeyen">Zayıf</th><th>Tutmuyor</th><th title="Kayıttan sonra yeterli olay (30) birikmedi">Bekliyor</th><th title="Hükmü verilmiş kayıtlarda şans düzeltmesinden geçen oranı, %95 aralık">Tutma oranı</th></tr></thead>
@@ -1048,7 +1048,7 @@
       <button type="button" class="ayar-oge" data-bolum="dil"><span class="ayar-ad">Dil</span><span class="ayar-deger" id="ayarlar-deger-dil" translate="no"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="saat"><span class="ayar-ad">Saat</span><span class="ayar-deger" id="ayarlar-deger-saat"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="veri"><span class="ayar-ad">Veri</span><span class="ayar-deger" id="ayarlar-deger-veri"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
-      <button type="button" class="ayar-oge" data-bolum="arama" title="Nedensellik sorularında ücretli haber aramasının aylık sınırı"><span class="ayar-ad">Haber araması</span><span class="ayar-deger" id="ayarlar-deger-arama"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
+      <button type="button" class="ayar-oge" data-bolum="arama" title="İlişki istatistiği sorularında ücretli haber aramasının aylık sınırı"><span class="ayar-ad">Haber araması</span><span class="ayar-deger" id="ayarlar-deger-arama"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="yedek"><span class="ayar-ad">Yedekleme</span><span class="ayar-deger" id="ayarlar-deger-yedek"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="hatalar"><span class="ayar-ad">Hata kaydı</span><span class="ayar-deger" id="ayarlar-deger-hatalar"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="hakkinda"><span class="ayar-ad">Hakkında</span><span class="ayar-deger" id="ayarlar-deger-hakkinda"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
@@ -1087,7 +1087,7 @@
     </section>
     <!-- G-424 (12.12): Google aramalı haber taramasının aylık sınırı (Nedensellik → Soru). -->
     <section class="ayar-icerik" data-bolum="arama" data-baslik="Haber araması" hidden>
-      <p class="soluk-not">Nedensellik → Soru bölümündeki "Güncel haberleri de ara" seçeneği Gemini'nin Google aramasını kullanır (ücretli anahtar). Aramalar aylık sayılır; sınıra gelince arama yapılmaz, sadece ölçülen olaylar gösterilir. Aynı hedef aynı gün ikinci kez aranmaz. Otomatik (zamanlanmış) arama yoktur.</p>
+      <p class="soluk-not">İlişki istatistiği → Soru bölümündeki "Güncel haberleri de ara" seçeneği Gemini'nin Google aramasını kullanır (ücretli anahtar). Aramalar aylık sayılır; sınıra gelince arama yapılmaz, sadece ölçülen olaylar gösterilir. Aynı hedef aynı gün ikinci kez aranmaz. Otomatik (zamanlanmış) arama yoktur.</p>
       <label class="ayar-satiri genis">Aylık arama sınırı
         <input id="ayarlar-arama-sinir" type="number" min="0" max="100000" step="50" class="kucuk-kontrol" title="0 yazarsan haber araması hiç yapılmaz">
       </label>
@@ -1098,7 +1098,7 @@
     </section>
     <!-- G-186 (11.12): kullanıcı verisi tek dosyaya yedeklenir ve geri yüklenir. -->
     <section class="ayar-icerik" data-bolum="yedek" data-baslik="Yedekleme" hidden>
-      <p class="soluk-not">Stratejiler, kendi göstergelerin, kağıt işlemler, alarmlar, çizimler, listeler, ileri test ve nedensellik kayıtları, deneme geçmişi ve bu ayarlar tek dosyaya yazılır. API anahtarları ve fiyat verisi yedeğe girmez.</p>
+      <p class="soluk-not">Stratejiler, kendi göstergelerin, kağıt işlemler, alarmlar, çizimler, listeler, ileri test ve ilişki istatistiği kayıtları, deneme geçmişi ve bu ayarlar tek dosyaya yazılır. API anahtarları ve fiyat verisi yedeğe girmez.</p>
       <div class="ayar-dugmeler">
         <button type="button" id="ayarlar-yedek-al" class="dugme">Yedek al</button>
         <button type="button" id="ayarlar-yedek-klasor" class="dugme" title="Yedeklerin bulunduğu klasörü açar">Klasörü aç</button>
