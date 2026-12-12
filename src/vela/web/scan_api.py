@@ -11,7 +11,7 @@ from fastapi import FastAPI, HTTPException, Query
 
 import vela.ui.watchlists as watchlists
 from vela.data.symbols import load_symbols
-from vela.scan import scan
+from vela.scan import presets, scan
 import vela.data.fundamentals_pit as fundamentals_pit
 
 # Her sonuç satırında gösterilen ek sütunlar (formül dilinde).
@@ -37,6 +37,11 @@ def register_scan_routes(app: FastAPI, *, refresh_daily: Callable[[str], None], 
                          enrich: Callable | None = None) -> None:
     """Tarayıcı yolunu ekler. refresh_daily(sembol): depodaki günlük veriyi gerekirse indirir ya da yeniler.
     enrich(sembol, tablo) -> (tablo, not): koşulda fk() gibi finansal oran varsa sütunları ekler (G-285)."""
+
+    @app.get("/api/scan/presets")
+    def scan_presets() -> dict:
+        """Hazır koşul menüsü (G-520): gruplar ve her koşulun formül kalıbı, sayıları."""
+        return {"groups": presets.catalog()}
 
     @app.get("/api/scan")
     def run_scan(condition: str = Query(..., min_length=1, max_length=500), universe: str = Query(...)) -> dict:

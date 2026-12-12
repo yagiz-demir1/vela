@@ -410,6 +410,26 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 #tarama-sonuclari td.ad-hucresi { color: var(--ikincil); text-align: left; }
 
 #tarama-sonuclari th:nth-child(2) { text-align: left; }
+/* G-520: hazır koşul menüsü ve kutucuklar */
+#tarayici .kosul-satiri .menulu-dugme { display: inline-block; } /* sayfa açıkken grafik menüleri gizleyen kuralı aşar */
+.kosul-satiri { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.kosul-menusu { grid-template-columns: repeat(4, minmax(200px, 1fr)); gap: 0 6px; min-width: min(940px, 90vw); max-height: min(70vh, 560px); padding: 4px 0; }
+.kosul-menusu button { padding: 5px 12px; font-size: 12px; }
+.kosul-kutucuklari { display: flex; flex-wrap: wrap; gap: 6px; }
+.kosul-kutucuklari.elle-degisti { opacity: 0.55; }
+.kosul-kutucugu {
+  display: inline-flex; align-items: center; gap: 5px; padding: 2px 4px 2px 10px; color: var(--yazi);
+  background: var(--kontrol); border: 1px solid var(--kenar-koyu); border-radius: 12px; font-size: 12px;
+}
+.kosul-kutucugu .kutucuk-param { color: var(--soluk); font-size: 11px; }
+.kosul-kutucugu .kutucuk-formul { color: var(--ikincil); font-size: 12px; }
+.kosul-kutucugu .kutucuk-sayi {
+  width: 62px; padding: 1px 4px; color: var(--parlak); background: var(--panel); border: 1px solid var(--kenar);
+  border-radius: 4px; font: inherit;
+}
+.kosul-kutucugu .kutucuk-sayi[aria-invalid="true"] { border-color: var(--hata-yazi); }
+.kosul-kutucugu .kutucuk-sil { padding: 0 6px; color: var(--soluk); background: transparent; border: 0; font-size: 14px; cursor: pointer; }
+.kosul-kutucugu .kutucuk-sil:hover { color: var(--parlak); }
 
 /* Finansallar grafikleri ve bilgi kutuları (G-102) */
 .finansal-grafikler { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-bottom: 24px; }

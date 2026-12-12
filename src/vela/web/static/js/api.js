@@ -166,6 +166,8 @@ export const stopResearch = (id) => sendJson('POST', `/api/research/${encodeURIC
 export const runFinalTest = (candidateId) => sendJson('POST', `/api/research/candidates/${encodeURIComponent(candidateId)}/final`);
 
 
+export const fetchScanPresets = () => getJson('/api/scan/presets'); // G-520: hazır koşul menüsü
+
 export function runScan(condition, universe) {
   // G-101: formül koşuluyla evren taraması.
   return getJson(`/api/scan?${new URLSearchParams({ condition, universe })}`);
