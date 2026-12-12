@@ -453,3 +453,27 @@ def test_page_tells_the_server_its_language_for_gemini(app):
         assert any("/api/candles" in url for url, _ in seen)
         assert {header for _, header in seen} == expected, seen
     assert app.problems == []
+
+
+# --- G-530 (denetim 12.12): Başlıklar sayfasının kaynak listesi -------------------------------------------------------
+
+
+def test_english_headlines_source_names_are_translated(app):
+    """Denetim (12.12): İngilizcede Başlıklar → Kaynak listesi ve tablodaki kaynak sütunu Türkçe kalıyordu
+    ("TCMB PPK kararları", "KAP şirket bildirimleri …"). Kaynak adları sunucudan gelir; sözlükte karşılıkları olmalı."""
+    from test_basliklar import write_archive
+    from vela.data import news
+
+    write_archive()
+    open_in(app, "en")
+    app.page.click("#sayfa-haberler")
+    app.page.click("#sayfa-basliklar")
+    app.page.wait_for_function(f"() => document.querySelector('#basliklar-kaynak').options.length === {len(news.SOURCES) + 1}")
+    app.page.wait_for_function("() => document.querySelectorAll('#basliklar-tablosu tbody tr[data-kaynak]').length === 4")
+    names = app.page.eval_on_selector_all("#basliklar-kaynak option, #basliklar-tur option", "es => es.map(e => e.textContent)")
+    assert [name for name in names if any(c in TURKISH_LETTERS for c in name)] == []
+    assert "Fed press releases" in names
+    cells = app.page.eval_on_selector_all("#basliklar-tablosu tbody td.soluk-not", "es => es.map(e => e.textContent)")
+    assert [cell for cell in cells if any(c in TURKISH_LETTERS for c in cell)] == []
+    assert turkish_leftovers(app) == []
+    assert app.problems == []

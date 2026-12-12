@@ -2079,7 +2079,17 @@
     "artırım": "hike",
     "olay günü": "event day",
     "düştü (yeni değer)": "fell (new value)",
-    "yükseldi (yeni değer)": "rose (new value)"
+    "yükseldi (yeni değer)": "rose (new value)",
+    "TCMB basın duyuruları": "CBRT press releases",
+    "TCMB PPK kararları": "CBRT MPC decisions",
+    "Fed basın duyuruları": "Fed press releases",
+    "ECB basın duyuruları": "ECB press releases",
+    "Bank of England haberleri": "Bank of England news",
+    "Bank of Japan yenilikler": "Bank of Japan what's new",
+    "ABD Enerji Bilgi İdaresi (EIA) günlük": "US Energy Information Administration (EIA) daily",
+    "ABD şirket bildirimleri (SEC EDGAR: 8-K, 10-Q, 10-K, 6-K)": "US company filings (SEC EDGAR: 8-K, 10-Q, 10-K, 6-K)",
+    "KAP şirket bildirimleri (izlenen BIST hisseleri)": "KAP company disclosures (tracked BIST stocks)",
+    "İngiltere şirket bildirimleri (FCA NSM, izlenen LSE hisseleri)": "UK company filings (FCA NSM, tracked LSE stocks)"
   },
   "scoped": {
     "#ayarlar-tema": {
