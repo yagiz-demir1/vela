@@ -68,6 +68,13 @@ const HORIZONTAL = new Set(['yatay', 'yatay-isin']);
 const NO_HANDLES = new Set(['yatay', 'dikey']); // bütün genişlikte/yükseklikte: uç noktası gösterilmez
 export const PALETTE = ['#2962ff', '#26a69a', '#ef5350', '#f5d27a', '#ff9800', '#9c27b0', '#d6d6d6', '#ffffff'];
 const defaultStyle = (type) => (type === 'dikdortgen' ? 'kesik' : 'duz');
+// 12.12 (Yağız): hacim profilinin satır (çubuk) sayısı ayarlanır; sunucu da 10–200 tam sayı ister.
+export const PROFILE_ROWS = { min: 10, max: 200, default: 24 };
+export function clampRows(value) {
+  const number = Math.round(Number(value));
+  if (!Number.isFinite(number)) return PROFILE_ROWS.default;
+  return Math.min(PROFILE_ROWS.max, Math.max(PROFILE_ROWS.min, number));
+}
 
 /** Çizgi türünün kesik deseni (kalınlıkla büyür); düz çizgide boş. */
 export function dashPattern(style, width) {
@@ -84,9 +91,10 @@ const measureContext = document.createElement('canvas').getContext('2d');
 function readSettings() {
   try {
     const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
-    return { locked: saved.locked === true, hidden: saved.hidden === true, magnet: saved.magnet === true };
+    const rows = saved.rows === undefined ? PROFILE_ROWS.default : clampRows(saved.rows);
+    return { locked: saved.locked === true, hidden: saved.hidden === true, magnet: saved.magnet === true, rows };
   } catch {
-    return { locked: false, hidden: false, magnet: false };
+    return { locked: false, hidden: false, magnet: false, rows: PROFILE_ROWS.default };
   }
 }
 
@@ -125,6 +133,7 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     locked: settings.locked,
     hidden: settings.hidden,
     magnet: settings.magnet,
+    rows: settings.rows, // yeni hacim profilinin satır sayısı (son seçilen)
     loadToken: 0,
   };
   let shapes = []; // ekran koordinatlarında çizimler (her çizimde yeniden hesaplanır)
@@ -138,6 +147,8 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     .map(({ button, menu, tools }) => ({ button: document.getElementById(button), menu: document.getElementById(menu), tools }))
     .filter(({ button, menu }) => button && menu);
   const styleBar = document.getElementById('cizim-stili');
+  const rowGroup = document.getElementById('cizim-satir-grubu');
+  const rowInput = document.getElementById('cizim-satir');
   const find = (id) => state.drawings.find((drawing) => drawing.id === id);
 
   // --- Koordinat dönüşümü ------------------------------------------------------
@@ -228,7 +239,8 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
   // Çubuklar sol kenardan sağa uzar; en yoğun satır en uzun çubuktur.
   function computeProfile(shape, drawing, points, anchored) {
     const from = drawing.points[0].time;
-    const profile = volumeProfile(state.bars, from, anchored ? Infinity : drawing.points[1].time);
+    const rows = clampRows(drawing.rows ?? (drawing.id === '__onizleme' ? state.rows : PROFILE_ROWS.default));
+    const profile = volumeProfile(state.bars, from, anchored ? Infinity : drawing.points[1].time, rows);
     const lastX = timeScale().logicalToCoordinate(state.times.length - 1);
     const left = anchored ? points[0].x : Math.min(points[0].x, points[1].x);
     const right = anchored ? Math.max(lastX ?? left, left) : Math.max(points[0].x, points[1].x);
@@ -257,7 +269,7 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     const summary = {};
     for (const shape of shapes) {
       if (shape.profile && shape.id !== '__onizleme') {
-        summary[shape.id] = { mum: shape.profile.bars, toplam: Math.round(shape.profile.total) };
+        summary[shape.id] = { mum: shape.profile.bars, toplam: Math.round(shape.profile.total), satir: shape.profile.rows.length };
       }
     }
     const text = JSON.stringify(summary);
@@ -539,11 +551,12 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
   }
 
   function payload() {
-    return state.drawings.map(({ id, type, color, points, text, width, style, opacity }) => {
+    return state.drawings.map(({ id, type, color, points, text, width, style, opacity, rows }) => {
       const item = type === 'metin' ? { id, type, color, points, text } : { id, type, color, points };
       if (width !== undefined && type !== 'metin') item.width = width;
       if (style !== undefined && type !== 'metin') item.style = style;
       if (opacity !== undefined) item.opacity = opacity;
+      if (rows !== undefined && VOLUME_TOOLS.has(type)) item.rows = rows;
       return item;
     });
   }
@@ -710,6 +723,11 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     for (const button of styleBar.querySelectorAll('[data-saydamlik]')) {
       button.setAttribute('aria-pressed', String(Number(button.dataset.saydamlik) === opacity));
     }
+    if (rowGroup) {
+      rowGroup.hidden = !VOLUME_TOOLS.has(drawing.type);
+      const rows = String(clampRows(drawing.rows ?? PROFILE_ROWS.default));
+      if (document.activeElement !== rowInput || rowInput.value === '') rowInput.value = rows;
+    }
   }
 
   function restyle(change) {
@@ -720,7 +738,18 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
   }
 
   function storeSettings() {
-    writeSettings({ locked: state.locked, hidden: state.hidden, magnet: state.magnet });
+    writeSettings({ locked: state.locked, hidden: state.hidden, magnet: state.magnet, rows: state.rows });
+  }
+
+  // Satır sayısı: Enter'a basınca ya da alandan çıkınca uygulanır; 10–200'e çekilir, yeni profiller de bunu kullanır.
+  function applyRows() {
+    const drawing = selectedDrawing();
+    if (!drawing || !VOLUME_TOOLS.has(drawing.type) || state.locked) return;
+    const rows = clampRows(rowInput.value);
+    rowInput.value = String(rows);
+    state.rows = rows;
+    storeSettings();
+    if (drawing.rows !== rows) restyle({ rows });
   }
 
   function renderToggles() {
@@ -763,6 +792,10 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     for (const button of styleBar.querySelectorAll('[data-saydamlik]')) {
       button.addEventListener('click', () => restyle({ opacity: Number(button.dataset.saydamlik) }));
     }
+    rowInput?.addEventListener('change', applyRows);
+    rowInput?.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') applyRows();
+    });
     styleBar.querySelector('#cizim-stili-sil')?.addEventListener('click', () => {
       if (state.selected && !state.locked) remove(state.selected);
     });
@@ -828,7 +861,8 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
 
   function finish(type, points, extra = {}) {
     state.pending = null;
-    add({ id: newId(), type, color: TOOLS[type].color, points, ...extra });
+    const rows = VOLUME_TOOLS.has(type) ? { rows: state.rows } : {};
+    add({ id: newId(), type, color: TOOLS[type].color, points, ...rows, ...extra });
     setTool('imlec');
   }
 
