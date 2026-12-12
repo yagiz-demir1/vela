@@ -326,11 +326,11 @@ def fake_news_fetch(url: str) -> str:
     return f'<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel><title>x</title>{items}</channel></rss>'
 
 
-SCAN_PROMPTS: list[str] = []  # G-640: sahte formül çevirmenine gelen istemler
+SCAN_PROMPTS: list[str] = []  # G-650: sahte formül çevirmenine gelen istemler
 
 
 def fake_scan_ask(prompt: str, schema=None) -> str:
-    """Tarayıcı'nın sahte formül çevirmeni (G-640): "boş" geçerse geçersiz formül, yoksa RSI + banka sektörü."""
+    """Tarayıcı'nın sahte formül çevirmeni (G-650): "boş" geçerse geçersiz formül, yoksa RSI + banka sektörü."""
     import json
 
     SCAN_PROMPTS.append(prompt)

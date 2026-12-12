@@ -384,7 +384,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     news_fetch: başlık akışı okuyucu; testlerde sahte, yoksa internet. news_refresh: "Başlıkları güncelle"
     (G-167: gizli arşiv + KAP/NSM); testlerde sahte, yoksa `news_sync.refresh`.
     fundamentals_pit_source: nokta-zamanlı finansal kaynak (G-285, `fundamentals_pit.load` biçiminde); testlerde sahte.
-    scan_ask: Tarayıcı'da yazıdan formül çeviren model (G-640; fabrika); testlerde sahte, yoksa Gemini.
+    scan_ask: Tarayıcı'da yazıdan formül çeviren model (G-650; fabrika); testlerde sahte, yoksa Gemini.
     """
     results_db = str(results_db or os.environ.get("VELA_SONUC_DB", DEFAULT_RESULTS_DB))
     app = FastAPI(title="Vela", docs_url=None, redoc_url=None, openapi_url=None)

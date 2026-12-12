@@ -253,7 +253,7 @@ def test_community_scan_shows_source_and_runs_with_a_long_formula(app):
 
 
 def test_text_is_turned_into_an_editable_formula_with_sector_and_scanned(app):
-    # G-640: yazı → formül (sahte model); sektör ve evren seçilir, formül kutuda değiştirilebilir, tarama sektörle sınırlı.
+    # G-650: yazı → formül (sahte model); sektör ve evren seçilir, formül kutuda değiştirilebilir, tarama sektörle sınırlı.
     open_scanner(app)
     app._wait("() => document.querySelectorAll('#tarama-sektor option').length > 1", None, 10_000, "Sektörler gelmedi")
     app.page.fill("#tarama-yazi", "hacmi olan, RSI'ı sıfırın üstünde bankalar, yabancı payı artan")

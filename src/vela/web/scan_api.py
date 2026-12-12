@@ -68,7 +68,7 @@ def _once_per_scan(loader: Callable) -> Callable:
 
 
 def _sectors() -> list[str]:
-    """Hisselerin sektör adları (semboller.csv; G-640 sektör süzgeci), alfabetik."""
+    """Hisselerin sektör adları (semboller.csv; G-650 sektör süzgeci), alfabetik."""
     listed = load_symbols()
     names = listed.loc[listed["asset_class"] == "hisse", "sector"]
     return sorted({name.strip() for name in names if isinstance(name, str) and name.strip()})
@@ -90,17 +90,17 @@ def register_scan_routes(app: FastAPI, *, refresh_daily: Callable[[str], None], 
                          ask_factory: Callable[[], Callable[..., str]] | None = None) -> None:
     """Tarayıcı yolunu ekler. refresh_daily(sembol): depodaki günlük veriyi gerekirse indirir ya da yeniler.
     enrich(sembol, tablo) -> (tablo, not): koşulda fk() gibi finansal oran varsa sütunları ekler (G-285).
-    ask_factory(): yazıdan formül çeviren model (G-640; istem, şema → metin); testlerde sahte, yoksa Gemini."""
+    ask_factory(): yazıdan formül çeviren model (G-650; istem, şema → metin); testlerde sahte, yoksa Gemini."""
     make_ask = ask_factory or _default_ask
 
     @app.get("/api/scan/sectors")
     def scan_sectors() -> dict:
-        """Sektör süzgecinin seçenekleri (G-640)."""
+        """Sektör süzgecinin seçenekleri (G-650)."""
         return {"sectors": _sectors()}
 
     @app.post("/api/scan/natural")
     def scan_natural(body: NaturalRequest) -> dict:
-        """Yazıyla tarif edilen taramayı formüle çevirir (G-640). Formül denetlenir; geçersizse model bir kez düzeltir,
+        """Yazıyla tarif edilen taramayı formüle çevirir (G-650). Formül denetlenir; geçersizse model bir kez düzeltir,
         yine geçersizse 400. Tarama başlatılmaz: kullanıcı formülü görür, değiştirebilir, sonra tarar."""
         from vela.research.gemini import ModelError, QuotaExhausted
         ask = make_ask()
@@ -123,7 +123,7 @@ def register_scan_routes(app: FastAPI, *, refresh_daily: Callable[[str], None], 
             raise HTTPException(400, f"Bilinmeyen ya da boş evren: {universe}")
         symbols = lists[universe]
         sector = sector.strip()
-        if sector:  # G-640: sadece o sektördeki hisseler
+        if sector:  # G-650: sadece o sektördeki hisseler
             listed = load_symbols()
             in_sector = set(listed.loc[listed["sector"] == sector, "symbol"])
             symbols = [symbol for symbol in symbols if symbol in in_sector]

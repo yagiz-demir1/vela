@@ -1,4 +1,4 @@
-"""Yazıyla tarif edilen taramayı formüle çevirme (G-640, Yağız 12.12).
+"""Yazıyla tarif edilen taramayı formüle çevirme (G-650, Yağız 12.12).
 
 Kullanıcı Tarayıcı'da "hacmi artan, RSI 30 altı bankalar" gibi bir istek yazar; Gemini (Strateji fikirleriyle aynı
 anahtar, `research.keys.load_keys`) bunu tarama formülüne (G-065 dili), isteğe bağlı bir evrene ve sektöre çevirir.
@@ -172,7 +172,7 @@ def _needs_data(tree: ast.AST) -> bool:
 
 
 def _sample_prices(bars: int = 600) -> pd.DataFrame:
-    rng = np.random.default_rng(640)
+    rng = np.random.default_rng(650)
     close = 100 * np.exp(np.cumsum(rng.normal(0, 0.015, bars)))
     index = pd.bdate_range(end="2026-12-11", periods=bars, name="date")
     high = close * (1 + rng.uniform(0, 0.02, bars))

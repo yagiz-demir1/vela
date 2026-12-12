@@ -36,7 +36,7 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 - Karşılaştırmalı grafik: ikinci sembolü yüzde olarak üst üste, oran grafiği; dış seriler alt panelde (`data/external.py`).
 - Piyasa özeti sayfası: endeksler, kurlar, emtialar, faiz ve enflasyon, listede en çok yükselen/düşen, ısı haritası.
 
-## [x] G-640: Tarayıcı: taramayı yazıyla tarif et, yapay zeka formüle çevirsin (Yağız 12.12: "tarayıcıda taramak istediğimiz şeyi koda dönüştürücek bi yapay zeka"; "strateji fikirleri ile aynı key i kullansın")
+## [x] G-650: Tarayıcı: taramayı yazıyla tarif et, yapay zeka formüle çevirsin (Yağız 12.12: "tarayıcıda taramak istediğimiz şeyi koda dönüştürücek bi yapay zeka"; "strateji fikirleri ile aynı key i kullansın")
 - **Hedef:** Tarayıcı'da "hacmi artan, RSI 30 altı bankalar" gibi bir yazı, denetlenmiş ve düzenlenebilir bir tarama formülüne (+ isteğe bağlı sektör ve evren) çevrilir.
 - **Yapılan:** `scan/natural.py`: istem (formül dili, 122 gösterge, hazır koşullar, sektörler, evrenler), Gemini JSON cevabı, `check_formula`
   (ayrıştırma + mantıksal kök + fiyat göstergeliyse sahte tabloda hesap); geçersizse hata modele bir kez gösterilir, yine geçersizse 400.
@@ -1001,3 +1001,17 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 **Dokunulacak dosyalar:** `src/vela/causal/headlines.py`, `src/vela/web/static/js/causal-ask.js`, `src/vela/web/static/i18n/en.json`, `src/vela/web/static/i18n/de.json`, testler.
 
 **Kapsam dışı:** Siyasi olayların geçmişi (GDELT, ayrı görev); yeni olay türü; Reuters (2020'den beri RSS yok).
+
+## [x] G-640: Grafiği büyütme (Yağız 12.12: "grafik ekranını büyütme seçeneği")
+
+**Hedef:** Sol araç çubuğundaki düğmeyle grafik pencereyi doldurur (üst çubuk, alt menü çubukları, strateji paneli ve sembol listesi gizlenir); aynı düğme ya da Esc geri döner.
+
+**Bitme şartı (test):**
+- Düğmeye basınca `.ust`, `#alt-panel`, `.izleme` görünmez; araç çubuğu ve TradingView atfı görünür; grafik en az 150 px genişler ve uzar, pencereyi (araç çubuğu ve atıf hariç) doldurur
+- Düğmeye yeniden basınca her şey ve grafik eski boyutuna döner
+- Esc: seçili çizim aracı ya da açık panel varsa önce onları kapatır; sonraki Esc büyütmeden çıkar
+- Yeni metinlerin İngilizcesi ve Almancası
+
+**Dokunulacak dosyalar:** `src/vela/web/static/index.html`, `src/vela/web/static/js/chart-maximize.js`, `src/vela/web/static/js/app.js`, `src/vela/web/static/css/app.css`, i18n, `tests/tarayici/test_grafik_buyutme.py`.
+
+**Kapsam dışı:** İşletim sisteminin tam ekran kipi (pencere kenarlığı kalır); seçimin saklanması (her açılış normal görünüm).

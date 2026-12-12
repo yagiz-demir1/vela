@@ -1,4 +1,4 @@
-"""G-640: Tarayıcı'da yazıyla tarif edilen taramayı formüle çevirme (sahte model; ağa çıkılmaz)."""
+"""G-650: Tarayıcı'da yazıyla tarif edilen taramayı formüle çevirme (sahte model; ağa çıkılmaz)."""
 
 import json
 
