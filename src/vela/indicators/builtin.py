@@ -517,3 +517,33 @@ register(IndicatorDef(
         prices["close"], int(fast), int(slow), int(signal)),
     param_specs={"fast": _WINDOW(12, 1, 200), "slow": _WINDOW(26, 2, 500), "signal": _WINDOW(9, 1, 200)},
     outputs=["macd", "signal"], display="panel", levels=(0,), title="MACD-DEMA"))
+
+# G-601: MOST, boğa mum formasyonları, Ekosistem puanı, endekse göre getiri farkı
+register(IndicatorDef(
+    name="most",
+    func=lambda prices, window=3, percent=2.0, kaynak=0: topluluk.most(
+        prices["close"] if int(kaynak) == 0 else (prices["high"] + prices["low"] + 2 * prices["close"]) / 4,
+        int(window), percent),
+    param_specs={"window": _WINDOW(3, 1, 200), "percent": _FLOAT(2.0, 0.1, 50.0),
+                 "kaynak": {"type": "int", "min": 0, "max": 1, "step": 1, "default": 0}},
+    outputs=["most", "exmov"], display="fiyat", title="MOST (hareketli stop)"))
+
+register(IndicatorDef(
+    name="boga_mum",
+    func=lambda prices: topluluk.bull_candles(prices["open"], prices["high"], prices["low"], prices["close"]),
+    param_specs={}, outputs=["toplam", "sabah_yildizi", "cekic", "harami", "harami_doji", "beyaz_asker", "yutan_boga"],
+    display="panel", title="Boğa mum formasyonları"))
+
+register(IndicatorDef(
+    name="ekosistem",
+    func=lambda prices: topluluk.ecosystem(prices["close"], prices["high"], prices["low"], prices["volume"]),
+    param_specs={}, outputs=["toplam", "ortalama", "hacim", "macd_mom", "rsi", "bollinger"], display="panel",
+    title="Ekosistem puanı"))
+
+register(IndicatorDef(
+    name="endeks_fark",
+    func=lambda prices, endeks=0, window=50: pd.DataFrame(
+        {"endeks_fark": relative.return_gap(prices, endeks, int(window))}),
+    param_specs={"endeks": {"type": "int", "min": 0, "max": max(relative.INDEXES), "step": 1, "default": 0},
+                 "window": _WINDOW(50, 1, 500)},
+    outputs=["endeks_fark"], display="panel", levels=(0,), title="Endekse göre getiri farkı"))

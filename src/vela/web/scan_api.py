@@ -5,6 +5,7 @@ sembolün son mumunda denenir. Formül dili G-065'tir (AST ile denetlenir, kod �
 """
 
 import math
+from contextlib import nullcontext
 from concurrent.futures import ThreadPoolExecutor
 from typing import Callable
 
@@ -16,6 +17,7 @@ import vela.ui.watchlists as watchlists
 from vela.data.symbols import load_symbols
 from vela.data.fundamentals import peer_symbols
 from vela.data.store import read_prices
+from vela.indicators import relative
 from vela.scan import presets, scan, valuation
 import vela.data.fundamentals_pit as fundamentals_pit
 
@@ -43,7 +45,7 @@ def _value(value):
 
 def register_scan_routes(app: FastAPI, *, refresh_daily: Callable[[str], None], store_root,
                          prefetch: Callable[[list[str]], None] = lambda symbols: None,
-                         enrich: Callable | None = None) -> None:
+                         enrich: Callable | None = None, index_loader: Callable | None = None) -> None:
     """Tarayıcı yolunu ekler. refresh_daily(sembol): depodaki günlük veriyi gerekirse indirir ya da yeniler.
     enrich(sembol, tablo) -> (tablo, not): koşulda fk() gibi finansal oran varsa sütunları ekler (G-285)."""
 
@@ -70,8 +72,10 @@ def register_scan_routes(app: FastAPI, *, refresh_daily: Callable[[str], None], 
             def prepare(symbol, frame):
                 return enrich(symbol, frame)[0]
         try:
-            table = scan([s for s in symbols if s not in errors], condition, columns=COLUMNS, root=store_root,
-                         prepare=prepare)
+            # G-601: endeks_fark / goreli_guc taramada da endeksin mumlarını okur (her sembolün tarihine hizalanır)
+            with relative.use_loader(index_loader) if index_loader is not None else nullcontext():
+                table = scan([s for s in symbols if s not in errors], condition, columns=COLUMNS, root=store_root,
+                             prepare=prepare)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
         errors.update(table.attrs.get("errors", {}))

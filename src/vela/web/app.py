@@ -1087,7 +1087,8 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
                              proposer_factory=research_proposer, runner=research_runner)
     register_scan_routes(app, refresh_daily=lambda symbol: read_or_download(symbol, "1d"), store_root=store_root,
                          enrich=with_fundamentals,
-                         prefetch=prefetch_daily)
+                         prefetch=prefetch_daily,
+                         index_loader=lambda ticker, tf: clean_candles(read_or_download(ticker, tf)[0]))
     register_strategy_routes(app, check_own_page=check_own_page)
     register_compare_routes(app, check_own_page=check_own_page,  # 07.12: tek sembolde strateji karşılaştırması
                             run_single=lambda request, payload: strategy_test(request, StrategyTest(**payload)))

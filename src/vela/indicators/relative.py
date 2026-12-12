@@ -75,10 +75,8 @@ def _empty(prices: pd.DataFrame) -> pd.Series:
 FILL_LIMIT = 5  # endekste olmayan en çok 5 mum önceki değerle doldurulur (tatil); daha eski endeks verisi kullanılmaz
 
 
-def relative_strength(prices: pd.DataFrame, code: int = 0, window: int = 50) -> pd.Series:
-    """Mansfield göreli gücü (%); `window` 0 ise ham oran × 100. Endeks okunamazsa boş seri."""
-    if window < 0:
-        raise ValueError("window değeri 0'dan küçük olamaz.")
+def aligned_index_close(prices: pd.DataFrame, code: int = 0) -> pd.Series:
+    """Her mumda o mumda bilinen endeks kapanışı (yukarıdaki kurallarla); okunamazsa boş seri."""
     symbol = prices.attrs.get("symbol")
     ticker = index_for(symbol, code)
     loader = _LOADER.get()
@@ -108,8 +106,25 @@ def relative_strength(prices: pd.DataFrame, code: int = 0, window: int = 50) -> 
     position = pd.Series(np.arange(len(together)), index=together.index)
     filled = together.ffill().where(position - last_seen <= FILL_LIMIT)
     aligned = filled.reindex(stock_index)
-    ratio = prices["close"].to_numpy(dtype=float) / aligned.where(aligned > 0).to_numpy()
+    return pd.Series(aligned.where(aligned > 0).to_numpy(), index=prices.index)
+
+
+def relative_strength(prices: pd.DataFrame, code: int = 0, window: int = 50) -> pd.Series:
+    """Mansfield göreli gücü (%); `window` 0 ise ham oran × 100. Endeks okunamazsa boş seri."""
+    if window < 0:
+        raise ValueError("window değeri 0'dan küçük olamaz.")
+    aligned = aligned_index_close(prices, code)
+    ratio = prices["close"].to_numpy(dtype=float) / aligned.to_numpy()
     ratio = pd.Series(ratio, index=prices.index)
     if window == 0:
         return 100 * ratio
     return 100 * (ratio / ratio.rolling(window).mean() - 1)
+
+
+def return_gap(prices: pd.DataFrame, code: int = 0, window: int = 50) -> pd.Series:
+    """G-601: son `window` mumdaki hisse getirisi − endeks getirisi (yüzde puan). Eksi: hisse endeksin gerisinde."""
+    if window < 1:
+        raise ValueError("window değeri 1'den küçük olamaz.")
+    bench = aligned_index_close(prices, code)
+    close = prices["close"].astype(float)
+    return 100 * (close / close.shift(window) - 1) - 100 * (bench / bench.shift(window) - 1)

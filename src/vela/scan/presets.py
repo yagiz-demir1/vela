@@ -205,6 +205,37 @@ COMMUNITY = ("Topluluk taramaları", [
     ("tt_karma_duzenlenmis", "KARMA düzenlenmiş: son mumlarda kesişenler", KARMA_RECENT,
      [BARS(5), LEVEL(3, -6, 5)], f"KARMA DUZENLENMIS COKLU TARAMA.mex · {KIVANC} · {KARMA_NOTE}"),
 ])
+
+# --- G-601: 2. parça ---------------------------------------------------------------------------------------------
+CANDLES = [("sabah_yildizi", "Mum: sabah yıldızı"), ("cekic", "Mum: çekiç"), ("harami", "Mum: boğa harami"),
+           ("harami_doji", "Mum: harami doji"), ("beyaz_asker", "Mum: beyaz asker"), ("yutan_boga", "Mum: yutan boğa")]
+CANDLE_NOTE = f"BOGA MUM FORMASYONLARI.mex · {KIVANC}"
+OF_MUM = "crosses_above(close, t3(8, 0.7))"
+OF_41 = ("close * volume > 200000 and close * volume < 50000000 and close > " + TK
+         + ' and rsi(close, 7) < 70 and stoch_rsi(14, 14, 3, 3) >= stoch_rsi(14, 14, 3, 3, column="d") '
+         "and close > open and cmf(20) > -0.2 and cmf(20) < 0.3 and rsi(close, 14) > 45 and rsi(close, 14) < 60 "
+         "and close > hma(9)")
+_X = {name: f"shift(highest(high, {n}), 1)" for name, n in (("x1", 120), ("x2", 210), ("x2y", 90), ("x3", 15))}
+OF_X4 = (f"({_X['x2']} > {_X['x3']} and close > {_X['x2']}) or ({_X['x1']} > {_X['x3']} and close > {_X['x1']}) "
+         f"or ({_X['x2y']} > {_X['x3']} and close > {_X['x2y']})")
+OF_ARIF = (f"(crosses_above(close, {KJ}) or crosses_above(close, {SB}) "
+           f"or (({OF_X4}) and sma(volume, 21) * 0.01 * sma(close, 5) > 5000) "
+           "or crosses_above(close, most(20, 3, 1))) and close / shift(close, 1) < 1.06 and volume > 100000")
+OF_NOTE = "OZKAN FILIZ TARAMA.docx"
+COMMUNITY[1].extend([
+    ("tt_boga_mum", "Boğa mum formasyonu (6'dan biri)", "boga_mum() > 0", [], CANDLE_NOTE),
+    *[(f"tt_mum_{column}", label, f'boga_mum(column="{column}") > 0', [], CANDLE_NOTE) for column, label in CANDLES],
+    ("tt_endekse_gore_ucuz", "Endeksin gerisinde kalan hisseler", "endeks_fark(0, {0}) < -{1}",
+     [BARS(50), PERCENT(5)], f"ENDEKSEGOREUCUZHISSELER.mex · {KIVANC} · Kendi piyasasının endeksiyle (BIST'te BIST 100)"),
+    ("tt_ekosistem", "Ekosistem puanı en az", "ekosistem() >= {0}", [LEVEL(60, 5, 95, 5)],
+     "EKOSISTEM.mex · Piyasa değeri (PD) parçası yok: en çok 95 puan"),
+    ("tt_ozkan_41", "Özkan Filiz: 41 burda", OF_41, [],
+     f"{OF_NOTE} · Dosyada tanımsız W kapanış fiyatı sayıldı (TL hacim)"),
+    ("tt_ozkan_arif", "Özkan Filiz: Arif", OF_ARIF, [], OF_NOTE),
+    ("tt_ozkan_ikisi", "Özkan Filiz: 3 taramadan en az 2'si",
+     f"iff({OF_MUM}, 1, 0) + iff({OF_41}, 1, 0) + iff({OF_ARIF}, 1, 0) >= 2", [],
+     f"{OF_NOTE} · Mum sürücü, 41 burda ve Arif"),
+])
 GROUPS.append(COMMUNITY)
 
 _BY_ID = {item[0]: item for _, items in GROUPS for item in items}
