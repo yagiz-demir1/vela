@@ -741,3 +741,15 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 **Dokunulacak dosyalar:** `src/vela/causal/step.py`, `src/vela/causal/auto.py`, `src/vela/web/static/js/causal.js`, `src/vela/web/static/i18n/en.json`, testler.
 
 **Kapsam dışı:** Ara adımların sonuç tanımı; derin aramanın aday havuzu.
+## [x] G-520: Tarayıcıda hazır koşul menüsü ve yan yana koşul kutucukları (Yağız isteği 12.12)
+
+**Hedef:** Yağız "tarayıcının hazır formüllerini geliştirelim, bir menü olsun; ortalamaya, indikatörlere, temel rasyoya göre seçim yapalım ve bunları yan yana ekleyip çıkarabilelim" dedi. "Koşul ekle ▾" menüsü 4 grupta hazır koşullar sunsun; seçilen koşul kutucuk olsun, sayıları kutucukta değişsin, × ile çıksın, kutucuklar "ve"/"veya" ile formül kutusunu doldursun.
+
+**Bitme şartı (test):**
+- `tests/test_tarama_hazir.py`: 4 grup (Ortalamalar, Göstergeler, Temel rasyolar, Fiyat ve hacim), her grupta en az 5 koşul; her koşul varsayılan sayılarıyla ayrışır ve mantıksal sonuç verir; aralık dışı sayı reddedilir; temel rasyo koşulları finansal veriyi indirtir; `GET /api/scan/presets`
+- `tests/tarayici/test_tarayici.py`: menüden iki koşul eklenince formül `(a) and (b)`; sayı değişince formül değişir; "veya" seçilince `or`; × ile çıkarılır; elle yazılan formül kendi kutucuğuna geçer; geçersiz sayı işaretlenir ve kullanılmaz; kutucuklar sayfa yenilenince geri gelir
+- Yeni metinlerin İngilizcesi
+
+**Dokunulacak dosyalar:** `src/vela/scan/presets.py` (yeni), `src/vela/web/scan_api.py`, `src/vela/web/static/js/scan-presets.js` (yeni), `src/vela/web/static/js/scanner.js`, `src/vela/web/static/js/api.js`, `src/vela/web/static/index.html`, `src/vela/web/static/css/app.css`, `src/vela/web/static/i18n/en.json`, testler.
+
+**Kapsam dışı:** Ucuzluk analizi (sektör ve kendi geçmişine göre, G-521); kutucukların sürükleyerek sıralanması; iç içe ve/veya grupları.

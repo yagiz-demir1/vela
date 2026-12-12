@@ -576,6 +576,17 @@
       <select id="tarama-evren" class="kucuk-kontrol" aria-label="Taranacak evren"></select>
       <button type="button" id="tarama-baslat" class="dugme birincil">Tara</button>
     </div>
+    <div class="kosul-satiri">
+      <div class="menulu-dugme">
+        <button type="button" id="tarama-kosul-ekle" class="dugme kucuk-dugme" aria-haspopup="menu" aria-expanded="false" title="Hazır koşul seç: ortalamalar, göstergeler, temel rasyolar, fiyat ve hacim. Koşullar yan yana eklenir.">Koşul ekle ▾</button>
+        <div id="tarama-kosul-menusu" class="menu kosul-menusu" role="menu" aria-label="Hazır koşullar"></div>
+      </div>
+      <select id="tarama-baglac" class="kucuk-kontrol" aria-label="Koşulları birleştirme" title="Koşulların hepsi mi sağlansın, biri yeter mi" hidden>
+        <option value="and">Hepsi sağlansın (ve)</option>
+        <option value="or">Biri yeter (veya)</option>
+      </select>
+      <div id="tarama-kosullari" class="kosul-kutucuklari" aria-label="Seçilen koşullar" title="Formül kutusu elle değiştirildi: yeni koşul eklenince yazdığın metin de kutucuk olur"></div>
+    </div>
     <div id="tarama-ornekleri" class="ornekler" aria-label="Örnek koşullar"></div>
     <p class="soluk-not formul-yardimi">Formül: <code>open high low close volume</code>, <code>sma(x, n)</code>, <code>ema(x, n)</code>, <code>rsi(x, n)</code>, <code>highest(x, n)</code>, <code>lowest(x, n)</code>, <code>shift(x, n)</code>, <code>change(x)</code>, <code>crosses_above(a, b)</code>, <code>crosses_below(a, b)</code>, faiz ve enflasyon: <code>faiz_try()</code>, <code>enflasyon_us()</code>, <code>reel_usd()</code>, makro: <code>issizlik_tr()</code>, <code>buyume_us()</code>, <code>is_guveni_de()</code>; finansal oranlar (hisselerde, açıklandığı günden sonra): <code>fk()</code>, <code>pddd()</code>, <code>roe()</code>, <code>net_marj()</code>, <code>satis_buyume()</code>, <code>roa()</code>, <code>peg()</code>, <code>cari_oran()</code>, <code>piotroski()</code>, <code>altman_z()</code>; <code>and</code>, <code>or</code>, <code>not</code>. Koşul her sembolün son günlük mumunda denenir.</p>
     <div id="tarama-durum" class="durum-satiri" role="status" data-durum="bos"></div>

@@ -6,6 +6,7 @@ import { bindPageButton, showPage } from './pages.js';
 import { isMissing, percent, tone } from './format.js';
 import { $, element, setBoxStatus } from './dom.js';
 import { locale } from './i18n.js';
+import { loadScanPresets, setupScanPresets } from './scan-presets.js';
 
 const EXAMPLES = [
   ['200 günlük ortalamanın üstünde', 'close > sma(close, 200)'],
@@ -117,7 +118,8 @@ function renderExamples() {
 
 export function setupScannerPage({ onOpenSymbol } = {}) {
   openSymbol = onOpenSymbol ?? (() => {});
-  bindPageButton('tarayici', loadUniverses);
+  // G-520: kutucuklar evren listesinden önce gelir (sayfa hazır olduğunda geri yüklenmiş olsun)
+  bindPageButton('tarayici', () => loadScanPresets().then(loadUniverses));
   $('tarama-geri').addEventListener('click', () => showPage(null));
   $('tarama-baslat').addEventListener('click', run);
   $('tarama-kosulu').addEventListener('input', clearError);
@@ -125,4 +127,5 @@ export function setupScannerPage({ onOpenSymbol } = {}) {
     if (event.key === 'Enter') run();
   });
   renderExamples();
+  setupScanPresets({ onConditionChange: clearError });
 }
