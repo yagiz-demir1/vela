@@ -26,6 +26,7 @@ COLUMNS = {
     "degisim": "change(close) / shift(close, 1)",
     "rsi14": "rsi(close, 14)",
     "sma200_uzaklik": "close / sma(close, 200) - 1",
+    "puan": "puan_sistemi()",  # G-603: Kıvanç'ın 69 koşullu puanı, tablonun en sağında
 }
 
 

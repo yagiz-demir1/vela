@@ -260,6 +260,11 @@ COMMUNITY[1].extend([
      [LEVEL(1, 1, 9)], "Pozitif Uyumsuzluk COMBO @fr3762 KIVANC.mex · " + KIVANC
      + " · Yaklaşık: Matriks'teki DataTrend yerine göstergenin son iki doğrulanmış dibi"),
 ])
+from vela.indicators.puan import MAX_SCORE  # noqa: E402
+
+# --- G-603: 4. parça: puan sistemi (Kıvanç, 70 koşul; TEMV yok → en çok 69) ----------------------------------------
+PUAN_NOTE = "puan sistemi.mex · " + KIVANC + " · TEMV() yok (en çok 69 puan); LASTVALUE yerine o günün değeri"
+COMMUNITY[1].append(("tt_puan", "Puan sistemi: puan en az", "puan_sistemi() >= {0}", [LEVEL(25, 1, MAX_SCORE)], PUAN_NOTE))
 GROUPS.append(COMMUNITY)
 
 _BY_ID = {item[0]: item for _, items in GROUPS for item in items}

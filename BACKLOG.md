@@ -963,7 +963,7 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 
 **Kapsam dışı:** Matriks'in belgelenmemiş TREND() algoritmasıyla birebir aynılık; puan sistemi (G-603).
 
-## [ ] G-603: Topluluk taramaları, 4. parça: puan sistemi (70 koşul)
+## [x] G-603: Topluluk taramaları, 4. parça: puan sistemi (70 koşul)
 
 **Hedef:** Puan sistemi dosyasındaki 70 koşullu puan taraması menüde; Vela'da olmayan göstergeler (OSCP, STOSK, TEMV, StochMomentum, PMO, Aroon, DEMA kesişimi) eklenir ya da eksik parça notta yazılır.
 
@@ -973,7 +973,7 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 - Tarama formülü 5.000 karakter sınırına sığar
 - Yeni metinlerin İngilizcesi ve Almancası
 
-**Dokunulacak dosyalar:** `src/vela/indicators/topluluk.py`, `src/vela/indicators/builtin.py`, `src/vela/scan/presets.py`, i18n, testler.
+**Dokunulacak dosyalar:** `src/vela/indicators/topluluk.py`, `src/vela/indicators/builtin.py`, `src/vela/scan/presets.py`, i18n, testler. (Yağız 12.12: puan Tarayıcı sonuç tablosunda en sağda sütun: `scan_api.py`, `scanner.js`, `index.html`.)
 
 **Kapsam dışı:** LASTVALUE'lu Ichimoku koşulları (geleceğe bakar; yerine o güne çizilmiş bulut).
 

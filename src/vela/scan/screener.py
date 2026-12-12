@@ -5,6 +5,11 @@ from vela.data.store import read_prices
 from vela.indicators.formula import evaluate, parse_formula
 
 
+# Ek sütunlar sadece son değeri gösterir: son 1000 mumla hesaplanır (G-603: 69 koşullu puan uzun geçmişte yavaş).
+# 200 günlük ortalama ve 500 günlük ortalamalı puan koşulu için yeter; üstel ortalamalar 1000 mumda yakınsar.
+COLUMN_BARS = 1000
+
+
 class _NotBoolean(Exception):
     """Koşul formülü mantıksal sonuç vermedi (bütün taramayı durdurur)."""
 
@@ -59,9 +64,15 @@ def scan(symbols, condition, columns=None, asof=None, timeframe="1d", root=None,
                 "close": float(df["close"].iloc[-1])
             }
 
-            # Ek sütunları hesapla
+            # Ek sütunları hesapla; biri hesaplanamazsa boş kalır, koşulu sağlayan satır düşmez (G-603)
+            recent = df.iloc[-COLUMN_BARS:]
+            recent.attrs.update(df.attrs)
             for name, p_formula in parsed_cols.items():
-                col_series = evaluate(p_formula, df)
+                try:
+                    col_series = evaluate(p_formula, recent)
+                except Exception:  # noqa: BLE001 - sütun hatası satırı silmesin
+                    row[name] = None
+                    continue
                 if col_series.empty:
                     row[name] = None
                 else:
