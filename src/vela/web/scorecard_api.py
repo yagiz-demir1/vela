@@ -14,7 +14,7 @@ from vela.forward import paper, scorecard
 from vela.web.forward_api import journal_path
 
 
-NO_TABLE = ("Nedensellik veri tablosu henüz kurulmadı (Strateji atölyesi → Nedensellik → \"Veriyi hazırla\"). "
+NO_TABLE = ("İlişki istatistiği veri tablosu henüz kurulmadı (Strateji atölyesi → İlişki istatistiği → \"Veriyi hazırla\"). "
             "Zincirlerin ileri sonucu bu tabloyla ölçülür.")
 
 
