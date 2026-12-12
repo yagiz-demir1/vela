@@ -28,6 +28,7 @@ import { setupFinancialControls, loadFinancials } from './financials-view.js';
 import { setupListPanel, followSymbol, renderSymbolList } from './list-panel.js';
 import { setupStrategyPanel } from './strategy.js';
 import { setupDrawings } from './drawings.js';
+import { setupChartMaximize } from './chart-maximize.js';
 import { setupEvents } from './events.js';
 import { setupRegimes } from './regime.js';
 import { setupResearchPage } from './research.js';
@@ -411,6 +412,7 @@ async function start() {
   setupErrorReporting(); // G-185: yakalanmamış hatalar bu bilgisayardaki hata kaydına
   renderTimeframes();
   setupLogScale();
+  setupChartMaximize(); // G-640: grafiği büyüt
   chartSettings = setupChartSettings({ onChange: onChartSettings }).get(); // G-340: Grafik ayarları paneli
   setupTabs();
   setupFinancialControls();
