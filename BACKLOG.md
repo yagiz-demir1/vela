@@ -993,6 +993,20 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 
 **Kapsam dışı:** Siyasi olayların geçmişi (GDELT, ayrı görev); yeni olay türü; Reuters (2020'den beri RSS yok).
 
+## [x] G-640: Grafiği büyütme (Yağız 12.12: "grafik ekranını büyütme seçeneği")
+
+**Hedef:** Sol araç çubuğundaki düğmeyle grafik pencereyi doldurur (üst çubuk, alt menü çubukları, strateji paneli ve sembol listesi gizlenir); aynı düğme ya da Esc geri döner.
+
+**Bitme şartı (test):**
+- Düğmeye basınca `.ust`, `#alt-panel`, `.izleme` görünmez; araç çubuğu ve TradingView atfı görünür; grafik en az 150 px genişler ve uzar, pencereyi (araç çubuğu ve atıf hariç) doldurur
+- Düğmeye yeniden basınca her şey ve grafik eski boyutuna döner
+- Esc: seçili çizim aracı ya da açık panel varsa önce onları kapatır; sonraki Esc büyütmeden çıkar
+- Yeni metinlerin İngilizcesi ve Almancası
+
+**Dokunulacak dosyalar:** `src/vela/web/static/index.html`, `src/vela/web/static/js/chart-maximize.js`, `src/vela/web/static/js/app.js`, `src/vela/web/static/css/app.css`, i18n, `tests/tarayici/test_grafik_buyutme.py`.
+
+**Kapsam dışı:** İşletim sisteminin tam ekran kipi (pencere kenarlığı kalır); seçimin saklanması (her açılış normal görünüm).
+
 ## [x] G-630: Ucuzlamış, hacmi artan, olağandışı hareketli, sektörüne göre aşırı satılmış hisse taraması
 
 **Hedef:** Tarayıcıda tek hazır tarama ("Fiyat ve hacim" grubunun başında) ve parçaları ayrı koşullar olarak: sektörüne göre RSI farkı, sektörüne göre getiri farkı, hacim artıyor, olağandışı fiyat hareketi. Sektöre göre fark grafikte de gösterge.
