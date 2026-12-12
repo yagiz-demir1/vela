@@ -14,6 +14,7 @@ arama ve Gemini önerisinde hiç yoktur.
 - `POST /api/causal/ask`: tek soru kutusu (G-424): soru → olay etkisi, hisse görünümü ya da güncel durum. `chain=true` (G-474):
   soru öncül sayılır; Gemini zincir kurar, motor her adımı etiketler (`news_chain.build`).
 - `GET  /api/causal/event-forward`: olay tahminlerinin ileri testi (G-425); karne `events` altında sayılarını verir.
+- `GET  /api/causal/chain-predictions`: zincir tahminlerinin (G-475) durumu ve taban orana karşı karnesi.
 - `POST /api/causal/loop`: otomatik araştırma döngüsünün bir turu (G-155): günlük tur sınırı, ücretli anahtara geçiş
   varsayılan kapalı (`paid_fallback`), hisse sadece `stocks=true` ile. `GET /api/causal/loop`: bugünkü tur sayacı.
 - `POST /api/causal/explain`: bir zincir sonucunu Gemini sade dille anlatır; sayı denetiminden geçmeyen metin
@@ -207,6 +208,9 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
     def event_log() -> forward.EventLog:  # G-425: olay tahminlerinin ileri test kaydı
         return forward.EventLog(workspace.folder() / forward.EVENT_FILE)
 
+    def prediction_log() -> forward.PredictionLog:  # G-475: zincir tahminlerinin ileri kaydı
+        return forward.PredictionLog(workspace.folder() / forward.PREDICTION_FILE)
+
     forward_lock = threading.Lock()
 
     def tracked_trials() -> list[int]:
@@ -326,7 +330,7 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
             if body.chain:  # G-474: zinciri model kurar (kural tabanlı yedeği yok); her adımı motor etiketler
                 return news_chain.build(panel, body.question.strip(), symbols=work.symbols, labels=names,
                                         register=register(), ask=model, target=body.target or None,
-                                        situation=current if body.news else None)
+                                        situation=current if body.news else None, prediction_log=prediction_log())
             return ask_module.answer(panel, body.question.strip(), symbols=work.symbols, labels=names,
                                      register=register(), ask=model, target=body.target or None,
                                      situation=current if body.news else None, event_log=event_log())
@@ -529,6 +533,14 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
         for row in rows:
             row["label"] = names.get(row.get("target"), row.get("target"))
         return {"rows": list(reversed(rows)), "min_events": forward.MIN_EVENTS}
+
+    @app.get("/api/causal/chain-predictions")
+    def causal_chain_predictions() -> dict:
+        """Zincir tahminlerinin ileri testi (G-475): her tahminin durumu (en yeni cevap üstte, cevabın içinde ana
+        tahmin önce) ve ilk sıradaki tahminlerin karnesi."""
+        rows = forward.check_predictions(table(), prediction_log())
+        newest = sorted(rows, key=lambda row: (row.get("made_at") or "", -int(row.get("rank") or 1)), reverse=True)
+        return {"rows": newest, "score": forward.score_predictions(rows), "min": forward.MIN_PREDICTIONS}
 
     @app.get("/api/causal/forward")
     def causal_forward() -> dict:

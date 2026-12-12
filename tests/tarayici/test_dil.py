@@ -333,6 +333,8 @@ def test_english_causal_page_shows_no_turkish_text(app):
     app.page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('Chain from news')")
     assert "The predicted series' own move" in app.page.inner_text("#nd-tek-sonuc")  # petrolün kendi hareketi ölçülmez
     assert "No probability is computed" in app.page.inner_text("#nd-tek-sonuc")
+    assert "logged for the forward test" in app.page.inner_text("#nd-tek-sonuc")  # G-475: tahmin kayda geçer
+    assert "Main prediction" in app.page.inner_text("#nd-tek-sonuc .nd-zincir-kart >> nth=0")
     assert turkish_leftovers(app) == []
     app.page.fill("#nd-tek-metin", "BIST 100 için güncel durum")
     app.page.check("#nd-tek-haber")  # G-470: haber aramalı cevap, arama zamanı ve "Search again"
@@ -347,6 +349,10 @@ def test_english_causal_page_shows_no_turkish_text(app):
     app.page.click("#nedensellik .alt-sekme[data-bolum='kayit']")  # G-470: haber kaydı tablosu
     app.page.wait_for_selector("#nd-haber-kayit table tbody tr")
     assert "searches logged in total" in app.page.inner_text("#nd-haber-kayit")
+    app.page.wait_for_selector("#nd-zincir-tahmin table tbody tr")  # G-475: zincir tahminleri tablosu
+    predictions = app.page.inner_text("#nd-zincir-tahmin")
+    assert "trading days left" in predictions and "A verdict needs at least 30 main predictions" in predictions
+    assert "No main prediction has reached its horizon yet." in predictions
     assert turkish_leftovers(app) == []
     app.page.click("#nedensellik .alt-sekme[data-bolum='zincir']")
     app.page.click("#nd-oto")  # G-371: sade zincir sonucu da çevrilir

@@ -336,7 +336,8 @@ function chainStep(step) {
 function chainCard(chain, index) {
   const card = element('div', 'nd-kart nd-zincir-kart');
   const head = element('div', 'nd-tek-baslik');
-  head.append(element('strong', '', `Zincir ${index + 1}`), tools.dataSpan(chain.mechanism));
+  // G-475: sırası 1 olan zincir modelin en olası bulduğudur; ileri test karnesine sadece o girer
+  head.append(element('strong', '', `Zincir ${index + 1}`), tools.badge(chain.rank === 1 ? 'Ana tahmin' : 'Alternatif', chain.rank === 1 ? 'bilgi' : 'bos'), tools.dataSpan(chain.mechanism));
   const steps = element('ol', 'nd-zincir-adimlar');
   steps.append(...chain.steps.map(chainStep));
   const prediction = chain.prediction;
@@ -375,6 +376,10 @@ function chainAnswer(result) {
   }
   nodes.push(...result.chains.map(chainCard));
   if (result.rejected.length) nodes.push(element('p', 'soluk-not', `${result.rejected.length} zincir biçim denetiminden geçmedi ve gösterilmedi.`));
+  if (result.tracked?.total) {
+    const note = element('p', 'soluk-not nd-zincir-izleme', `${result.tracked.total} tahmin ileri teste yazıldı (${result.tracked.new} yeni): süresi dolunca gerçekleşenle karşılaştırılır, durum Gelişmiş → Kayıt bölümünde. Karneye sadece ana tahmin girer.`);
+    nodes.push(note);
+  }
   nodes.push(element('p', 'soluk-not', result.note));
   // Vekil ölçü notları: biri diğerinin başıysa (yatışma notu sıçrama notunu içerir) sadece uzunu gösterilir
   const notes = [...new Set(result.chains.flatMap((chain) => chain.steps.map((step) => step.note)).filter(Boolean))];

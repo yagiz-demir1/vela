@@ -8,6 +8,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from vela.causal import forward
+
 ENERJI = "close:sektor:BIST/Enerji"
 BANKA = "close:sektor:BIST/Banka"
 
@@ -616,6 +618,45 @@ def test_chain_from_a_typed_development_labels_every_step_and_gives_no_chain_pro
     app.page.click("#nd-tek-zincir")
     app.page.wait_for_function("() => document.querySelector('#nd-durum').textContent.includes('Öncül yok')")
     app.problems.clear()  # 400 beklenen cevap
+
+
+def test_chain_predictions_are_logged_and_checked_against_what_happened(app):
+    """G-475: zincirin son tahmini kendiliğinden kayda geçer; süresi dolunca gerçekleşenle karşılaştırılır ve ilk
+    sıradaki tahminler taban oranla birlikte karneye girer."""
+    _write_panel()
+    folder = Path(os.environ["VELA_NEDENSELLIK_DIR"])
+    old = {"premise": "Eski gelişme", "mechanism": "Eski zincir", "series": ENERJI, "label": "BIST/Enerji", "days": 5,
+           "base_rate": 0.5, "texts": ["Eski gelişme", "Sonuç"], "counts": {}, "news": False}
+    forward.log_predictions(forward.PredictionLog(folder / forward.PREDICTION_FILE), [
+        {**old, "direction": "yukari", "rank": 1}, {**old, "direction": "asagi", "rank": 2}], pd.Timestamp("2024-06-03 10:00"))
+    app.open()
+    _open(app, "kayit")
+    app.page.wait_for_selector("#nd-zincir-tahmin table tbody tr >> nth=1")
+    rows = app.page.locator("#nd-zincir-tahmin table tbody tr")
+    texts = [rows.nth(k).inner_text() for k in range(2)]
+    assert sorted("Tuttu" in text for text in texts) == [False, True] and all("Tutmadı" in text or "Tuttu" in text for text in texts)
+    assert all("Eski gelişme" in text and "2024-06-04" in text and "2024-06-11" in text for text in texts)
+    summary = app.page.inner_text("#nd-zincir-tahmin .nd-zincir-karne")
+    assert "Süresi dolan 1 ana tahminin" in summary and "Hüküm için en az 30 ana tahminin süresi dolmalı" in summary
+    assert "1 alternatif zincir" in app.page.inner_text("#nd-zincir-tahmin")
+    app.page.click("#nedensellik .alt-sekme[data-bolum='soru']")
+    app.page.wait_for_function("() => !document.querySelector('#nd-tek-sor').disabled")
+    app.page.fill("#nd-tek-metin", "OPEC petrol üretimini kısıyor")
+    app.page.select_option("#nd-tek-hedef", ENERJI)
+    app.page.click("#nd-tek-zincir")
+    app.page.wait_for_selector("#nd-tek-sonuc .nd-zincir-izleme")
+    assert "2 tahmin ileri teste yazıldı (2 yeni)" in app.page.inner_text("#nd-tek-sonuc .nd-zincir-izleme")
+    cards = app.page.locator("#nd-tek-sonuc .nd-zincir-kart")
+    assert "Ana tahmin" in cards.nth(0).inner_text() and "Alternatif" in cards.nth(1).inner_text()
+    app.page.click("#nd-tek-zincir")  # aynı gelişme yeniden sorulur: kayıt şişmez
+    app.page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('(0 yeni)')")
+    app.page.click("#nedensellik .alt-sekme[data-bolum='kayit']")
+    app.page.wait_for_selector("#nd-zincir-tahmin table tbody tr >> nth=3")
+    assert rows.count() == 4
+    newest = rows.nth(0).inner_text() + rows.nth(1).inner_text()  # en yeni üstte
+    assert "OPEC" in newest and "Bekliyor" in newest and "5 işlem günü kaldı" in newest and "20 işlem günü kaldı" in newest
+    assert "1 ana tahmin süresini bekliyor" in app.page.inner_text("#nd-zincir-tahmin")
+    assert app.problems == []
 
 
 def test_stock_question_lists_everything_measured_and_offers_chain_search(app):

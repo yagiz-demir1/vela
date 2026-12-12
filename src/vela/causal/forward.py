@@ -21,6 +21,22 @@ kendiliğinden yazılır; aynı olay + hedef + pencere ikinci kez yazılmaz (ilk
   - `tutuyor`: iddia edilen yönde p < 0,05,
   - `tutmuyor`: en az `MIN_EVENTS` yeni olay birikti ve fark hâlâ belirgin değil,
   - `bekliyor`: diğer durumlar (yeni olay az).
+
+Zincir tahminleri (G-475, `PredictionLog`, `veri/nedensellik/zincir-tahmin.jsonl`): haberden zincir kipinde (G-474)
+kurulan her zincirin son tahmini ("seri, `days` işlem günü sonra daha yüksek / daha düşük") kendiliğinden yazılır.
+Olay tahmininden farkı: her kayıt tek bir sonuçtur, tek başına şans testi olmaz; hüküm kayıtların toplamından çıkar.
+- Aynı öncül + seri + yön + süre + başlangıç günü ikinci kez yazılmaz (aynı soruyu yeniden sormak kaydı şişirmez).
+- Ölçüm (`check_prediction`): serinin başlangıç gününden (ya da sonraki ilk işlem gününden) `days` işlem günü
+  sonraki kapanışı başlangıç kapanışıyla karşılaştırılır: `tuttu` / `tutmadı` (değişmeyen fiyat tutmadı sayılır);
+  süre dolmadıysa `bekliyor`.
+- Karne (`score_predictions`): sadece her cevabın **ilk sıradaki** (modelin en olası bulduğu) zinciri sayılır; karşı
+  senaryolar ana zincirin tersini söyler, sayılsalar oran kendiliğinden %50'ye çekilirdi. Aynı seride penceresi üst
+  üste binen tahminlerden ilki sayılır. Tutan sayısı, her tahminin kayıt anında dondurulan kendi kıyasıyla beklenen
+  sayıya karşı tek yönlü tam testle (Poisson-binom kuyruğu) sınanır; `MIN_PREDICTIONS` altında hüküm yok.
+- Kıyas (`benchmark`): tahmin edilen yönün bütün geçmişteki ve son beş yıldaki oranından yüksek olanı. Sadece bütün
+  geçmişle kıyaslanınca, yükselen piyasada hep "yukarı" diyen rastgele tahminler gerçek tabloda (2012 sonrası, 120
+  tahmin, 400 deneme) %12 "geçiyor" çıkıyordu; yüksek olanla %4, rastgele yönde %1.
+  Ayrı serilerin aynı günlerdeki pencereleri bağımsız sayılır; birlikte hareket eden serilerde bu p'yi iyimser yapar.
 """
 
 from __future__ import annotations
@@ -33,13 +49,17 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from vela.causal import analog, chain, events, sectors, step, trials
+from vela.causal import analog, chain, events, question, sectors, step, trials
 
 FILE = "ileri.jsonl"
 EVENT_FILE = "olay-ileri.jsonl"
 ALPHA = 0.05
 MIN_EVENTS = 30
+PREDICTION_FILE = "zincir-tahmin.jsonl"
+MIN_PREDICTIONS = 30  # bu kadar ana tahmin bitmeden karne hüküm vermez
 _CLAIM_LOCK = threading.Lock()
+PREDICTION_FIELDS = ("premise", "mechanism", "series", "label", "direction", "days", "base_rate", "recent_rate", "rank",
+                     "texts", "counts", "news")
 CLAIM_FIELDS = ("type", "target", "days", "direction", "p_up", "base_rate", "n", "title", "source", "measure")
 DIRECTION, SIZE = "yon", "buyukluk"  # tahminin ölçüsü (G-471); eski kayıtlarda alan yok: yön sayılır
 DIRECTION_AFTER, SIZE_AFTER = "yon_sonra", "buyukluk_sonra"  # aynı ölçüler, pencere D+1 kapanışında başlar (G-472)
@@ -174,3 +194,120 @@ def check_events(panel: pd.DataFrame, log: EventLog) -> list[dict]:
                          "target": entry.get("target"), "days": entry.get("days"), "source": entry.get("source"),
                          "start": entry.get("start"), "status": "hata", "error": str(error)})
     return rows
+
+
+# --- zincir tahminleri (G-475) -------------------------------------------------------------------------------------------
+
+
+def _moment(now: pd.Timestamp | None) -> pd.Timestamp:
+    now = pd.Timestamp.now(tz="UTC") if now is None else pd.Timestamp(now)
+    return now.tz_convert("UTC").tz_localize(None) if now.tzinfo is not None else now
+
+
+class PredictionLog(trials.Register):
+    """Zincir tahminlerinin ileri kaydı (JSON satırları, sadece eklenir)."""
+
+    def __init__(self, path: str | os.PathLike | None = None):
+        super().__init__(Path(path) if path else
+                         Path(os.environ.get("VELA_NEDENSELLIK_DIR") or trials.DEFAULT_DIR) / PREDICTION_FILE)
+
+    @staticmethod
+    def _key(row: dict) -> tuple:
+        premise = " ".join(question._fold(str(row.get("premise") or "")).split())
+        return premise, row.get("series"), row.get("direction"), int(row.get("days") or 0), row.get("start")
+
+    def add_prediction(self, prediction: dict, *, start: str, made_at: str) -> dict | None:
+        """Tahmini yazar; aynı öncül + seri + yön + süre + başlangıç günü kayıtta varsa yazmaz, None döner. Tek istisna:
+        kayıttaki alternatif (sıra > 1) aynı gün yeniden sorulunca ana tahmin olduysa ana tahmin olarak da yazılır."""
+        record = {field: prediction.get(field) for field in PREDICTION_FIELDS}
+        record.update(days=int(prediction["days"]), rank=int(prediction.get("rank") or 1), start=start, made_at=made_at)
+        same = [row for row in self.all() if self._key(row) == self._key(record)]
+        if same and (record["rank"] > 1 or any(int(row.get("rank") or 1) == 1 for row in same)):
+            return None
+        return self.add(record)
+
+
+def log_predictions(log: PredictionLog, predictions: list[dict], now: pd.Timestamp | None = None) -> dict:
+    """Zincirlerin son tahminlerini kayda yazar. Döner: {"new": yeni yazılan, "total": bu cevaptaki tahmin sayısı}."""
+    start, made_at = start_after(now), _moment(now).strftime("%Y-%m-%dT%H:%M:%SZ")
+    with _CLAIM_LOCK:
+        added = sum(log.add_prediction(row, start=start, made_at=made_at) is not None for row in predictions)
+    return {"new": added, "total": len(predictions)}
+
+
+def _benchmark(row: dict) -> float | None:
+    """Tahminin kıyası: kayıt anındaki bütün geçmiş ve son beş yıl taban oranlarından yüksek olanı (eski kayıtta tek oran)."""
+    rates = [float(row[key]) for key in ("base_rate", "recent_rate") if row.get(key) is not None]
+    return max(rates) if rates else None
+
+
+def check_prediction(panel: pd.DataFrame, entry: dict) -> dict:
+    """Tek tahminin durumu. Pencere serinin kendi işlem günleriyle sayılır: başlangıç gününün (o gün işlem yoksa sonraki
+    ilk günün) kapanışından `days` işlem günü sonraki kapanışa. `left`: sürenin dolmasına kalan işlem günü."""
+    series, days = entry["series"], int(entry["days"])
+    analog._check_target(panel, series)
+    close = panel[series].dropna()
+    close = close[close.index >= pd.Timestamp(entry["start"])]
+    row = {**{key: entry.get(key) for key in ("id", "made_at", "start", *PREDICTION_FIELDS)}, "benchmark": _benchmark(entry)}
+    if len(close) <= days:
+        return trials._clean({**row, "status": "bekliyor", "left": days - max(len(close) - 1, 0), "end": None,
+                              "return": None})
+    change = float(close.iloc[days] / close.iloc[0] - 1)
+    held = change > 0 if entry["direction"] == "yukari" else change < 0
+    return trials._clean({**row, "status": "tuttu" if held else "tutmadı", "left": 0,
+                          "end": close.index[days].strftime("%Y-%m-%d"), "return": change})
+
+
+def check_predictions(panel: pd.DataFrame, log: PredictionLog) -> list[dict]:
+    """Bütün zincir tahminleri. Ölçülemeyen kayıt (ör. seri artık tabloda yok) "hata" olur."""
+    rows = []
+    for entry in log.all():
+        try:
+            rows.append(check_prediction(panel, entry))
+        except (KeyError, ValueError, TypeError) as error:
+            rows.append({**{key: entry.get(key) for key in ("id", "made_at", "start", *PREDICTION_FIELDS)},
+                         "status": "hata", "error": str(error)})
+    return rows
+
+
+def poisson_binomial_tail(hits: int, bases: list[float]) -> float:
+    """Her denemenin tutma olasılığı kendi taban oranıyken en az `hits` tutma olasılığı (tam dağılım). Deneme yoksa 1."""
+    if not bases or hits <= 0:
+        return 1.0
+    spread = np.array([1.0])
+    for base in bases:
+        spread = np.append(spread * (1 - base), 0.0) + np.append(0.0, spread * base)
+    return float(min(1.0, spread[hits:].sum()))
+
+
+def score_predictions(rows: list[dict], alpha: float = ALPHA) -> dict:
+    """Zincir tahminlerinin karnesi (`check_predictions` satırlarından). Sayılanlar: ilk sıradaki (rank 1), süresi
+    dolmuş, taban oranı hesaplanabilmiş tahminler; aynı seride bir öncekinin (süresi dolmamış olsa da) penceresi
+    kapanmadan başlayanlar (`overlapping`) sayılmaz. `expected`: kıyas oranlarının toplamı = hiçbir şey bilmeden
+    beklenen tutma sayısı."""
+    primary = [row for row in rows if int(row.get("rank") or 1) == 1]
+    done = [row for row in primary if row.get("status") in ("tuttu", "tutmadı") and _benchmark(row) is not None]
+    # Süresi dolmamış tahmin de yer tutar: bitince zaten sayılacak, sonradan başlayanı o gün düşürecekti (karne geriye
+    # dönük değişmesin)
+    pending = [row for row in primary if row.get("status") == "bekliyor" and _benchmark(row) is not None
+               and row.get("start") and row.get("series") and row.get("days")]
+    kept, free = [], {}  # free: seri → o serideki son sayılan pencerenin kapandığı gün
+    for row in sorted(done + pending, key=lambda row: (row["start"], row.get("id") or 0)):
+        start = np.datetime64(row["start"], "D")
+        if row["series"] in free and start < free[row["series"]]:
+            continue
+        free[row["series"]] = (np.datetime64(row["end"], "D") if row.get("end")
+                               else np.busday_offset(start, int(row["days"]), roll="forward"))
+        if row["status"] != "bekliyor":
+            kept.append(row)
+    n, hits = len(kept), sum(row["status"] == "tuttu" for row in kept)
+    bases = [_benchmark(row) for row in kept]
+    p_value = poisson_binomial_tail(hits, bases) if n else None
+    if n < MIN_PREDICTIONS:
+        verdict = "yetersiz"
+    else:
+        verdict = "taban oranı geçiyor" if p_value < alpha else "fark yok"
+    return trials._clean({"verdict": verdict, "n": n, "hits": hits, "expected": float(sum(bases)),
+                          "rate": hits / n if n else None, "p_value": p_value,
+                          "alternatives": len(rows) - len(primary), "overlapping": len(done) - n,
+                          "waiting": sum(row.get("status") == "bekliyor" for row in primary)})
