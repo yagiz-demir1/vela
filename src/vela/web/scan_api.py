@@ -5,6 +5,7 @@ sembolün son mumunda denenir. Formül dili G-065'tir (AST ile denetlenir, kod �
 """
 
 import math
+from contextlib import nullcontext
 from concurrent.futures import ThreadPoolExecutor
 from typing import Callable
 
@@ -16,6 +17,7 @@ import vela.ui.watchlists as watchlists
 from vela.data.symbols import load_symbols
 from vela.data.fundamentals import peer_symbols
 from vela.data.store import read_prices
+from vela.indicators import relative
 from vela.scan import presets, scan, valuation
 import vela.data.fundamentals_pit as fundamentals_pit
 
@@ -41,9 +43,28 @@ def _value(value):
     return number if math.isfinite(number) else None
 
 
+def _once_per_scan(loader: Callable) -> Callable:
+    """Endeksi bir taramada bir kez okur (G-601): her sembol aynı sonucu ya da aynı hatayı alır."""
+    seen: dict = {}
+
+    def load(ticker, timeframe):
+        key = (ticker, timeframe)
+        if key not in seen:
+            try:
+                seen[key] = (loader(ticker, timeframe), None)
+            except Exception as exc:  # indirme hatası da saklanır: 500 sembolde 500 kez denenmesin
+                seen[key] = (None, exc)
+        frame, error = seen[key]
+        if error is not None:
+            raise error
+        return frame
+
+    return load
+
+
 def register_scan_routes(app: FastAPI, *, refresh_daily: Callable[[str], None], store_root,
                          prefetch: Callable[[list[str]], None] = lambda symbols: None,
-                         enrich: Callable | None = None) -> None:
+                         enrich: Callable | None = None, index_loader: Callable | None = None) -> None:
     """Tarayıcı yolunu ekler. refresh_daily(sembol): depodaki günlük veriyi gerekirse indirir ya da yeniler.
     enrich(sembol, tablo) -> (tablo, not): koşulda fk() gibi finansal oran varsa sütunları ekler (G-285)."""
 
@@ -70,8 +91,11 @@ def register_scan_routes(app: FastAPI, *, refresh_daily: Callable[[str], None], 
             def prepare(symbol, frame):
                 return enrich(symbol, frame)[0]
         try:
-            table = scan([s for s in symbols if s not in errors], condition, columns=COLUMNS, root=store_root,
-                         prepare=prepare)
+            # G-601: endeks_fark / goreli_guc taramada da endeksin mumlarını okur (her sembolün tarihine hizalanır)
+            loader = _once_per_scan(index_loader) if index_loader is not None else None
+            with relative.use_loader(loader) if loader is not None else nullcontext():
+                table = scan([s for s in symbols if s not in errors], condition, columns=COLUMNS, root=store_root,
+                             prepare=prepare)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
         errors.update(table.attrs.get("errors", {}))
