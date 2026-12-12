@@ -766,6 +766,7 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 **Dokunulacak dosyalar:** `src/vela/scan/valuation.py` (yeni), `src/vela/scan/presets.py`, `src/vela/indicators/fundamental_ratios.py`, `src/vela/data/fundamentals_pit.py` (`mentions` kalıbı), `src/vela/web/scan_api.py`, `src/vela/web/static/js/scan-valuation.js` (yeni), `src/vela/web/static/js/scanner.js`, `src/vela/web/static/js/api.js`, `src/vela/web/static/index.html`, `src/vela/web/static/css/app.css`, `src/vela/web/static/i18n/en.json`, testler.
 
 **Kapsam dışı:** Sektöre göre oranın formülde kullanılması (birden çok sembol ister); sektör ortancasının geçmişi; değer etkisinin ölçülmesi (Faktör testi, G-390).
+
 ## [x] G-530: Nedensellik sekmesinin adı "İlişki istatistiği" olsun; tanıtım nasıl çalıştığını anlatsın (Yağız isteği 12.12)
 
 **Hedef:** Yağız: sekme nedeni kanıtlamıyor, olaydan sonra piyasaların nasıl tepki verdiğinin istatistiğini tutuyor; önce bütün serilerden tek tablo kuruyor. Bunu kimse kendiliğinden tahmin etmez: tanıtımda (ilk açılış rehberi) gösterilsin, sekmenin adı "İlişki istatistiği" olsun.
