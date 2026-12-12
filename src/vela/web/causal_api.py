@@ -44,7 +44,7 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
-from vela.causal import analog, ask as ask_module, auto, chain_card, confound, deep, events, explain, forward, headlines, loop, news_chain, propose, question, scorecard, search, sharp, situation, stock_view, trials, workspace
+from vela.causal import analog, ask as ask_module, auto, chain_card, confound, deep, events, explain, forward, headlines, loop, news_chain, propose, question, scorecard, search, sections, sharp, situation, stock_view, trials, workspace
 from vela.data import news, news_sync
 
 MARKETS = {"BIST": "close:XU100.IS", "XETRA": "close:^GDAXI", "NASDAQ": "close:^NDX", "NYSE": "close:^GSPC",
@@ -152,6 +152,17 @@ class AskBody(BaseModel):
     strong: bool = False
     refresh: bool = False  # G-470: son 24 saatte aranmış olsa da haberleri yeniden ara
     chain: bool = False  # G-474: soru bir öncül sayılır; Gemini zincir kurar, motor adımları etiketler
+    mode: Literal["hisse", "durum"] | None = None  # G-479: kip arayüzden seçildi (hedefle birlikte); soru çözülmez
+
+
+class SectionBody(BaseModel):
+    """G-479: Sektör / Makro bölümü. `event` boşsa güncel olaylar; `news`: haber sitelerinin başlıkları da taransın."""
+    section: Literal["sektor", "makro"]
+    market: str = Field("", max_length=40)
+    event: str = Field("", max_length=80)
+    news: bool = False
+    strong: bool = False
+    refresh: bool = False
 
 
 class SearchLimitBody(BaseModel):
@@ -309,33 +320,7 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
         panel = table()
         names = labels(panel)
 
-        def model(prompt: str, schema: dict | None = None) -> str:  # anahtar ancak model gerçekten gerekiyorsa okunur
-            try:
-                inner = make_ask(body.strong)
-            except HTTPException as error:
-                raise RuntimeError(str(error.detail)) from None
-            return ask_module._call(inner, prompt, schema)
-
-        def current(target: str, label: str) -> dict:
-            def search(prompt: str, schema: dict | None = None) -> dict:
-                return make_search(strong=body.strong)(prompt, schema=schema)
-
-            try:
-                if body.news_source == "rss":  # G-477: hedeften bağımsız genel gündem; arama sınırına sayılmaz
-                    return headlines.run(panel, model, cache=situation.Cache(workspace.folder() / situation.CACHE_FILE),
-                                         fetch=news_fetch, today=situation.now(), refresh=body.refresh, log=news_log(),
-                                         variant="güçlü" if body.strong else "")
-                return situation.run(panel, target, label, search, budget=search_budget(),
-                                     cache=situation.Cache(workspace.folder() / situation.CACHE_FILE),
-                                     today=situation.now(), variant="güçlü" if body.strong else "",
-                                     refresh=body.refresh, log=news_log())
-            except HTTPException as error:
-                raise ask_module.SearchFailed(str(error.detail)) from None
-            except headlines.Unreadable as error:
-                raise ask_module.SearchFailed(str(error)) from None
-            except Exception as error:  # kota, ağ: ölçülen olaylar yine gösterilir
-                raise ask_module.SearchFailed(f"Gemini: {error}") from None
-
+        model, current = news_reader(panel, strong=body.strong, refresh=body.refresh, source=body.news_source)
         try:
             if body.chain:  # G-474: zinciri model kurar (kural tabanlı yedeği yok); her adımı motor etiketler
                 return news_chain.build(panel, body.question.strip(), symbols=work.symbols, labels=names,
@@ -343,7 +328,63 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
                                         situation=current if body.news else None, prediction_log=prediction_log())
             return ask_module.answer(panel, body.question.strip(), symbols=work.symbols, labels=names,
                                      register=register(), ask=model, target=body.target or None,
-                                     situation=current if body.news else None, event_log=event_log())
+                                     situation=current if body.news else None, event_log=event_log(), mode=body.mode)
+        except ValueError as error:
+            raise HTTPException(400, str(error)) from None
+
+    def news_reader(panel: pd.DataFrame, *, strong: bool, refresh: bool, source: str):
+        """(model, güncel haber okuyucu). Okuyucu `situation.run` biçiminde sonuç döner; yapılamazsa `SearchFailed`."""
+        def model(prompt: str, schema: dict | None = None) -> str:  # anahtar ancak model gerçekten gerekiyorsa okunur
+            try:
+                inner = make_ask(strong)
+            except HTTPException as error:
+                raise RuntimeError(str(error.detail)) from None
+            return ask_module._call(inner, prompt, schema)
+
+        def current(target: str, label: str) -> dict:
+            def search(prompt: str, schema: dict | None = None) -> dict:
+                return make_search(strong=strong)(prompt, schema=schema)
+
+            try:
+                if source == "rss":  # G-477: hedeften bağımsız genel gündem; arama sınırına sayılmaz
+                    return headlines.run(panel, model, cache=situation.Cache(workspace.folder() / situation.CACHE_FILE),
+                                         fetch=news_fetch, today=situation.now(), refresh=refresh, log=news_log(),
+                                         variant="güçlü" if strong else "")
+                return situation.run(panel, target, label, search, budget=search_budget(),
+                                     cache=situation.Cache(workspace.folder() / situation.CACHE_FILE),
+                                     today=situation.now(), variant="güçlü" if strong else "",
+                                     refresh=refresh, log=news_log())
+            except HTTPException as error:
+                raise ask_module.SearchFailed(str(error.detail)) from None
+            except headlines.Unreadable as error:
+                raise ask_module.SearchFailed(str(error)) from None
+            except Exception as error:  # kota, ağ: ölçülen olaylar yine gösterilir
+                raise ask_module.SearchFailed(f"Gemini: {error}") from None
+
+        return model, current
+
+    @app.get("/api/causal/sections")
+    def causal_section_options() -> dict:
+        """Sektör / Makro bölümlerinin seçenekleri (G-479): sektör serisi olan piyasalar, piyasa göstergeleri ve
+        ölçülebilen (geçmişte yeterli örneği olan) olay türleri."""
+        panel = table()
+        library = events.library(panel)
+        return {"markets": sections.markets(panel), "macro": sections.targets(panel, "makro", "", {}),
+                "events": [{"type": row["type"], "title": row["title"], "group": row["group"], "n": row["n"]}
+                           for row in events.summary(library) if row["enough"]]}
+
+    @app.post("/api/causal/sections")
+    def causal_sections(body: SectionBody, request: Request) -> dict:
+        """Sektör / Makro bölümü (G-479): olay türleri (güncel olaylar ya da seçilen tek tür) bütün sektör serilerine
+        ya da piyasa göstergelerine karşı tek tabloda, tek şans düzeltmesiyle ölçülür. Haberler haber sitelerinin RSS
+        başlıklarından gelir (hedeften bağımsız genel gündem)."""
+        check_own_page(request)
+        panel = table()
+        _, current = news_reader(panel, strong=body.strong, refresh=body.refresh, source="rss")
+        try:
+            return sections.run(panel, labels=labels(panel), register=register(), section=body.section,
+                                market=body.market.strip(), event=body.event.strip(),
+                                situation=current if body.news else None)
         except ValueError as error:
             raise HTTPException(400, str(error)) from None
 

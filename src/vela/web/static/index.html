@@ -851,6 +851,20 @@
   </div>
   <div class="aday-kolonu nd-govde">
     <div class="nd-bolum" data-bolum="soru">
+      <!-- G-479 (Yağız 12.12): üç hazır bölüm. Serbest soru kutusu altında durur. -->
+      <div class="nd-satir nd-kisimlar" role="group" aria-label="Bölümler">
+        <span class="etiket">Bölümler</span>
+        <button type="button" class="dugme nd-kisim" data-kisim="sektor" aria-pressed="false" title="Güncel olaylar ve haberler, seçtiğin piyasanın bütün sektörlerini geçmişte nasıl etkilemiş? Hepsi tek tabloda, tek şans düzeltmesiyle ölçülür.">Sektör</button>
+        <button type="button" class="dugme nd-kisim" data-kisim="makro" aria-pressed="false" title="Güncel olaylar ve haberler genel piyasa göstergelerini (BIST 100, dolar/TL, petrol, altın, S&amp;P 500, ABD 10 yıllık, VIX, dolar endeksi) geçmişte nasıl etkilemiş?">Makro</button>
+        <button type="button" class="dugme nd-kisim" data-kisim="hisse" aria-pressed="false" title="Seçtiğin hisseyi güncel olaylar ve haberler geçmişte nasıl etkilemiş; ayrıca onu etkileyen bütün olay türleri.">Hisse</button>
+      </div>
+      <div class="nd-satir" id="nd-kisim-satir" hidden>
+        <select id="nd-kisim-piyasa" class="kucuk-kontrol" aria-label="Piyasa" title="Hangi piyasanın sektörleri ölçülsün"></select>
+        <select id="nd-kisim-olay" class="kucuk-kontrol nd-tek-hedef" aria-label="Olay" title="Güncel olaylar: son iki haftanın ölçülen olayları ve (işaretliyse) taranan haberler. Tek bir olay türü seçersen sadece o ölçülür: o olay olduğunda ne olmuş?"></select>
+        <select id="nd-kisim-hisse" class="kucuk-kontrol nd-tek-hedef" aria-label="Hisse"></select>
+        <button type="button" id="nd-kisim-goster" class="dugme birincil">Göster</button>
+        <span id="nd-kisim-aciklama" class="soluk-not"></span>
+      </div>
       <div class="nd-satir">
         <input id="nd-tek-metin" class="kucuk-kontrol nd-sor" maxlength="1000" placeholder="Sorunu yaz: TCMB faiz artırırsa THYAO ne olur?" aria-label="Soru">
         <select id="nd-tek-hedef" class="kucuk-kontrol nd-tek-hedef" aria-label="Hedef (isteğe bağlı)" title="Boş bırakırsan hedef sorudan anlaşılır (kod büyük harfle ya da şirketin tam adı). Seçersen sorudaki ad yerine bu kullanılır."></select>

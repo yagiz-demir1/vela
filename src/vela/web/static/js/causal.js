@@ -1029,7 +1029,7 @@ async function refreshStatus() {
     lastBuiltAt = status.built_at; // ilk kez hazır ya da yeniden kuruldu: sütun listesi yenilenir
     await loadColumns();
   }
-  for (const id of ['nd-tek-sor', 'nd-tek-zincir', 'nd-test', 'nd-derin', 'nd-oto', 'nd-sor', 'nd-ara', 'nd-oner', 'nd-sert', 'nd-degisim', 'nd-ters', 'nd-ortak', ...(looping ? [] : ['nd-dongu'])]) $(id).disabled = !status.ready || status.building;
+  for (const id of ['nd-tek-sor', 'nd-tek-zincir', 'nd-kisim-goster', 'nd-test', 'nd-derin', 'nd-oto', 'nd-sor', 'nd-ara', 'nd-oner', 'nd-sert', 'nd-degisim', 'nd-ters', 'nd-ortak', ...(looping ? [] : ['nd-dongu'])]) $(id).disabled = !status.ready || status.building;
   if (status.building && !poll) {
     poll = setInterval(async () => {
       const next = await refreshStatus();
@@ -1088,7 +1088,7 @@ function selectSection(name) {
 
 export function setupCausalPage() {
   // G-473: uzun seri listelerinde aşağı kaydırmak yerine yazarak aranır (adım satırları eklenirken kendi kutusunu alır)
-  for (const select of document.querySelectorAll(`${COLUMN_SELECTS}, #nd-tek-hedef`)) searchable(select);
+  for (const select of document.querySelectorAll(`${COLUMN_SELECTS}, #nd-tek-hedef, #nd-kisim-hisse, #nd-kisim-olay`)) searchable(select);
   $('nd-geri').addEventListener('click', () => showPage(null));
   $('nd-hazirla').addEventListener('click', build);
   $('nd-hazirla-buyuk').addEventListener('click', build);

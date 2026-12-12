@@ -1,7 +1,7 @@
 // Nedensellik → Soru (G-424, Yağız 12.12): tek kutu. Soru sunucuda çözülür (kip + hedef + olay türleri) ve motorla
 // ölçülür; bu dosya cevabı sade cümle ve tabloya çevirir. Ekrandaki her sayı sunucunun ölçümüdür.
 
-import { askCausal, fetchCausalColumns } from './api.js';
+import { askCausal, fetchCausalColumns, fetchCausalSections, runCausalSection } from './api.js';
 import { $, element } from './dom.js';
 import { locale, t } from './i18n.js';
 
@@ -24,6 +24,8 @@ const SEARCH = {
 };
 let tools = null; // causal.js'in yardımcıları: run, badge, table, dataSpan, pct, num, strong, openChain
 let last = null; // son gönderilen soru: "Yeniden ara" aynı soruyu haberleri yeniden arayarak gönderir (G-470)
+let again = null; // son isteği haberleri yeniden arayarak gönderen işlev (soru ya da bölüm, G-479)
+let part = ''; // seçili bölüm: sektor | makro | hisse (G-479)
 
 /** Sunucunun UTC zamanı → kullanıcının yerel saatiyle kısa tarih ve saat (seçili dilin biçiminde). */
 export const localTime = (stamp) => new Date(stamp).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' });
@@ -47,7 +49,7 @@ function header(result) {
   const name = element('strong', '', result.label);
   name.translate = false;
   head.append(name, tools.badge(MODE[result.mode], 'bilgi'),
-    element('span', 'soluk-not', result.understood.by === 'yz' ? 'Soruyu yapay zeka sınıfladı; sayılar motorun ölçümü.' : 'Soru kural tabanlı çözüldü; sayılar motorun ölçümü.'),
+    element('span', 'soluk-not', { yz: 'Soruyu yapay zeka sınıfladı; sayılar motorun ölçümü.', secim: 'Hisse bölümünden seçildi; sayılar motorun ölçümü.' }[result.understood.by] ?? 'Soru kural tabanlı çözüldü; sayılar motorun ölçümü.'),
     element('span', 'soluk-not', `Veri: ${result.as_of}`));
   const nodes = [head];
   if (result.understood.note) nodes.push(element('p', 'nd-uyari', result.understood.note));
@@ -231,7 +233,7 @@ function scanLine(situation) {
     button.type = 'button';
     button.id = 'nd-tek-yeniden';
     button.title = 'Başlıkları şimdi yeniden okur ve tarar; arama sınırına sayılmaz.';
-    button.addEventListener('click', () => send({ ...last, refresh: true }));
+    button.addEventListener('click', () => again?.());
     line.append(' ', button);
   }
   return line;
@@ -252,7 +254,7 @@ function searchLine(situation) {
     button.type = 'button';
     button.id = 'nd-tek-yeniden';
     button.title = 'Haberleri şimdi yeniden arar ve kaydı yeniler; aylık arama sınırına sayılır.';
-    button.addEventListener('click', () => send({ ...last, refresh: true }));
+    button.addEventListener('click', () => again?.());
     line.append(' ', button);
   }
   return line;
@@ -443,16 +445,170 @@ function chainAnswer(result) {
 
 // --- kutu ---------------------------------------------------------------------------------------------------------------
 
+// --- bölümler: Sektör / Makro / Hisse (G-479) ---------------------------------------------------------------------------
+
+const SECTION = { sektor: 'Sektör', makro: 'Makro' };
+const PART_NOTE = {
+  sektor: 'Olaylar seçtiğin piyasanın bütün sektörlerine karşı tek tabloda ölçülür.',
+  makro: 'Olaylar genel piyasa göstergelerine karşı tek tabloda ölçülür.',
+  hisse: 'Güncel olayların seçtiğin hissedeki geçmiş etkisi ve onu etkileyen bütün olay türleri.',
+};
+const NEWS_STATUS = { 'örnek az': 'Örnek az', 'listede yok': 'Listede karşılığı yok', 'ölçülmedi': 'Ölçülmedi (sıra dışı)' };
+
+function seriesName(row, section) { // sektör adları veridir; piyasa göstergelerinin adı çevrilir
+  return section === 'sektor' ? tools.dataSpan(row.label) : element('span', '', row.label);
+}
+
+function pairTable(rows, section, titles) {
+  const node = tools.table([...(titles ? ['Olay'] : []), 'Seri', 'Geçmişteki etki', 'Yükselme sıklığı', 'Olağan günler', 'Örnek sayısı', 'Pencere', 'Büyük hareket', 'Sonraki günler'], rows.map((row) => {
+    const best = row.best;
+    const size = sized(row) ? `${tools.pct(row.size.best.rate)} (olağan ${tools.pct(row.size.best.base_rate)})` : '–';
+    let following = '–';
+    if (later(row)) {
+      following = element('span');
+      if (directed(row.after)) following.append(verdictBadge(row.after.verdict));
+      if (sized(row.after)) following.append(sizeBadge(row.after.size.verdict));
+    }
+    return [...(titles ? [titles[row.type] ?? row.type] : []), seriesName(row, section), verdictBadge(row.verdict), tools.pct(best.p_up),
+      tools.pct(best.base_rate), String(best.n), days(best.days), size, following];
+  }));
+  node.classList.add('nd-kisim-tablo');
+  return node;
+}
+
+function newsTable(rows) {
+  const node = tools.table(['Tarih', 'Haber', 'Nereden', 'Tabloda'], rows.map((row) => {
+    const name = element('span', '', row.title);
+    if (row.summary) {
+      const summary = tools.dataSpan(row.summary);
+      summary.className = 'soluk-not nd-tek-ozet';
+      name.append(summary);
+    }
+    const state = row.status === 'ölçüldü' ? (row.found ? `${row.found} seride belirgin fark` : 'Belirgin fark yok') : NEWS_STATUS[row.status] ?? row.status;
+    return [row.date, name, originCell(row), state];
+  }));
+  node.classList.add('nd-kisim-haber');
+  return node;
+}
+
+function sectionAnswer(result) {
+  const head = element('div', 'nd-tek-baslik');
+  head.append(element('strong', '', result.section === 'sektor' ? 'Sektörler' : 'Piyasa göstergeleri'));
+  if (result.scope) head.append(tools.dataSpan(result.scope));
+  head.append(tools.badge(SECTION[result.section], 'bilgi'), element('span', 'soluk-not', `Veri: ${result.as_of}`));
+  const nodes = [head];
+  if (result.situation) nodes.push(searchLine({ ...result.situation, inferred: result.news })); // taranan haberler ayrı gelir
+  const titles = Object.fromEntries(result.events.map((event) => [event.type, event.title]));
+  nodes.push(element('p', 'nd-kisim-ozet', `${result.events.length} olay türü ${result.targets.length} seriye karşı ölçüldü: ${result.tests} ölçüm birlikte düzeltildi; ${result.found.length} satırda belirgin fark var.`));
+  if (result.found.length) nodes.push(element('span', 'kucuk-baslik', 'Belirgin bulunanlar'), pairTable(result.found, result.section, titles));
+  else if (result.events.length) nodes.push(element('p', '', 'Bu olay türlerinden hiçbiri bu serilerde geçmişte belirgin fark yaratmamış.'));
+  else nodes.push(element('p', '', 'Ölçülebilen olay türü yok: güncel olayların geçmişte yeterli örneği bulunmuyor.'));
+  if (result.news.length) nodes.push(element('span', 'kucuk-baslik', 'Taranan haberler'), newsTable(result.news));
+  for (const event of result.events) {
+    const box = element('details', 'nd-tek-ayrinti nd-kisim-olay');
+    const summary = element('summary');
+    summary.append(element('span', '', event.title), ' ', element('span', 'soluk-not', `${event.events} örnek, ${event.found} seride belirgin fark`));
+    box.append(summary, pairTable(event.rows, result.section, null));
+    box.open = result.mode === 'olay';
+    nodes.push(box);
+  }
+  if (result.insufficient.length) nodes.push(details(`Ölçülemeyen olay türleri: 30'dan az örnek (${result.insufficient.length})`, nameList(result.insufficient, true)));
+  if (result.skipped.length) {
+    nodes.push(details(`Ölçülmeyen güncel olaylar (${result.skipped.length})`,
+      element('p', 'soluk-not', `En çok ${result.max_types} olay türü birlikte ölçülür (tablo büyüdükçe düzeltme sertleşir). Tek tek ölçmek için Olay listesinden seç.`),
+      nameList(result.skipped)));
+  }
+  nodes.push(element('p', 'soluk-not', result.note), ...proxyNotes(result));
+  if (result.situation?.provider === 'rss' && result.news.length) nodes.push(element('p', 'soluk-not', result.situation.note));
+  const rows = result.events.flatMap((event) => event.rows);
+  if (rows.some((row) => sized(row) || sized(row.after))) nodes.push(element('p', 'soluk-not', result.size_note));
+  if (rows.some(later)) nodes.push(element('p', 'soluk-not', result.after_note));
+  return nodes;
+}
+
+function choosePart(name) {
+  part = part === name ? '' : name; // aynı düğmeye ikinci basış bölümü kapatır
+  for (const button of document.querySelectorAll('#nedensellik .nd-kisim')) button.setAttribute('aria-pressed', String(button.dataset.kisim === part));
+  $('nd-kisim-satir').hidden = !part;
+  const show = (id, visible) => { // arama kutusu (G-473) seçim kutusunun hemen önündedir: birlikte gizlenir
+    $(id).hidden = !visible;
+    if ($(`${id}-ara`)) $(`${id}-ara`).hidden = !visible;
+  };
+  show('nd-kisim-piyasa', part === 'sektor');
+  show('nd-kisim-olay', part === 'sektor' || part === 'makro');
+  show('nd-kisim-hisse', part === 'hisse');
+  $('nd-kisim-aciklama').textContent = PART_NOTE[part] ?? '';
+}
+
+async function showPart(extra = {}) {
+  const button = $('nd-kisim-goster');
+  if (!part || button.disabled || $('nd-tek-sor').disabled) return undefined;
+  if (part === 'hisse') {
+    const select = $('nd-kisim-hisse');
+    if (!select.value) { tools.setStatus('Bir hisse seç.', 'hata'); return undefined; }
+    return send({ question: `Hisse: ${select.selectedOptions[0].textContent}`, target: select.value, mode: 'durum', news: $('nd-tek-haber').checked,
+      news_source: $('nd-tek-kaynak').value, strong: tools.strong(), ...extra }, button);
+  }
+  const body = { section: part, market: part === 'sektor' ? $('nd-kisim-piyasa').value : '', event: $('nd-kisim-olay').value,
+    news: $('nd-tek-haber').checked, strong: tools.strong(), ...extra };
+  last = { ...body, refresh: false };
+  again = () => showPart({ refresh: true });
+  return tools.run(button, body.news && !body.event ? 'Haber başlıkları taranıyor ve bütün seriler ölçülüyor…' : 'Bütün seriler ölçülüyor…', async () => {
+    $('nd-tek-sonuc').replaceChildren(...sectionAnswer(await runCausalSection(body)));
+    return 'Bitti.';
+  });
+}
+
+/** Bölümlerin seçenekleri: sektör serisi olan piyasalar, ölçülebilen olay türleri, hisse listesi (hedef listesinden). */
+async function loadParts(groups) {
+  let options = { markets: [], events: [] };
+  try {
+    options = await fetchCausalSections();
+  } catch { /* seçenekler okunamazsa bölümler boş listeyle kalır */ }
+  const keep = (select, nodes) => {
+    const chosen = select.value;
+    select.replaceChildren(...nodes);
+    if ([...select.options].some((o) => o.value === chosen)) select.value = chosen;
+  };
+  keep($('nd-kisim-piyasa'), options.markets.map((market) => {
+    const option = element('option', '', market.code);
+    option.value = market.code;
+    option.translate = false;
+    return option;
+  }));
+  const current = element('option', '', 'Güncel olaylar (son iki hafta ve haberler)');
+  current.value = '';
+  keep($('nd-kisim-olay'), [current, ...options.events.map((event) => {
+    const option = element('option', '', event.title);
+    option.value = event.type;
+    return option;
+  })]);
+  const none = element('option', '', 'hisse seç');
+  none.value = '';
+  keep($('nd-kisim-hisse'), [none, ...groups.map((group) => {
+    const optgroup = element('optgroup');
+    optgroup.label = group.title;
+    optgroup.append(...group.columns.map((item) => {
+      const option = element('option', '', item.label && item.label !== item.column ? item.label : item.column);
+      option.value = item.column;
+      return option;
+    }));
+    return optgroup;
+  })]);
+}
+
 function render(result) {
   if (result.mode === 'zincir') { $('nd-tek-sonuc').replaceChildren(...chainAnswer(result)); return; }
   const body = { olay: eventAnswer, hisse: stockAnswer, durum: situationAnswer }[result.mode](result);
+  if (result.understood.by === 'secim') body.push(details('Bu hisseyi etkileyen bütün olay türleri', ...stockAnswer(result))); // G-479: Hisse bölümü
   $('nd-tek-sonuc').replaceChildren(...header(result), ...body);
 }
 
-async function send(body) {
-  const button = $(body.chain ? 'nd-tek-zincir' : 'nd-tek-sor');
+async function send(body, pressed = null) {
+  const button = pressed ?? $(body.chain ? 'nd-tek-zincir' : 'nd-tek-sor');
   if ($('nd-tek-sor').disabled || $('nd-tek-zincir').disabled) return; // iş sürerken ya da veri hazır değilken yeni istek gitmez
   last = { ...body, refresh: false };
+  again = () => send({ ...body, refresh: true }, pressed);
   const message = body.chain ? 'Gemini zincir kuruyor, motor adımları ölçüyor…'
     : body.news ? 'Soru çözülüyor, haberler aranıyor ve ölçülüyor…' : 'Soru çözülüyor ve ölçülüyor…';
   await tools.run(button, message, async () => {
@@ -478,7 +634,8 @@ export async function loadAskTargets() {
   } catch { /* liste okunamazsa hedef sorudan anlaşılır */ }
   const none = element('option', '', 'hedef: sorudan anla');
   none.value = '';
-  select.replaceChildren(none, ...groups.filter((group) => group.columns.every((item) => item.column.startsWith('close:'))).map((group) => {
+  groups = groups.filter((group) => group.columns.every((item) => item.column.startsWith('close:')));
+  select.replaceChildren(none, ...groups.map((group) => {
     const optgroup = element('optgroup');
     optgroup.label = group.title;
     optgroup.append(...group.columns.map((item) => {
@@ -489,12 +646,15 @@ export async function loadAskTargets() {
     return optgroup;
   }));
   select.value = [...select.options].some((o) => o.value === chosen) ? chosen : '';
+  await loadParts(groups); // hedef listesi önce dolar: bölüm seçenekleri onu bekletmez
 }
 
 export function setupAsk(helpers) {
   tools = helpers;
   $('nd-tek-sor').addEventListener('click', () => ask());
   $('nd-tek-zincir').addEventListener('click', () => ask(true)); // G-474: aynı kutu, soru öncül sayılır
+  for (const button of document.querySelectorAll('#nedensellik .nd-kisim')) button.addEventListener('click', () => choosePart(button.dataset.kisim));
+  $('nd-kisim-goster').addEventListener('click', () => showPart());
   $('nd-tek-metin').addEventListener('keydown', (event) => { if (event.key === 'Enter') ask(); });
   for (const button of document.querySelectorAll('#nedensellik .nd-ornek')) {
     button.addEventListener('click', () => { $('nd-tek-metin').value = button.dataset.soru; $('nd-tek-metin').focus(); });

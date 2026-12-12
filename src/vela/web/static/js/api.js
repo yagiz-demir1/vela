@@ -309,6 +309,8 @@ export const saveSearchLimit = (limit) => sendJson('POST', '/api/causal/situatio
 export const fetchCausalEventForward = () => getJson('/api/causal/event-forward'); // G-425: olay tahminlerinin ileri testi
 export const fetchCausalChainPredictions = () => getJson('/api/causal/chain-predictions'); // G-475: zincir tahminlerinin ileri testi
 export const askCausal = (body) => sendJson('POST', '/api/causal/ask', body); // G-424: tek soru kutusu
+export const fetchCausalSections = () => getJson('/api/causal/sections'); // G-479: Sektör / Makro bölümlerinin seçenekleri
+export const runCausalSection = (body) => sendJson('POST', '/api/causal/sections', body);
 export const fetchCausalNewsLog = (limit = 50) => getJson(`/api/causal/news-log?limit=${limit}`); // G-470: bulunan haberlerin kaydı
 export const fetchCausalTrials = () => getJson('/api/causal/trials');
 export const fetchCausalScorecard = () => getJson('/api/causal/scorecard?forward_counts=false');

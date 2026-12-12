@@ -424,6 +424,51 @@ def test_english_causal_page_shows_no_turkish_text(app):
     assert app.problems == []
 
 
+def test_english_causal_sections_show_no_turkish_text(app):
+    """G-479: Sektör / Makro / Hisse bölümlerinin düğmeleri, tabloları ve notları da çevrilir."""
+    from test_nedensellik import _write_panel
+
+    _write_panel()
+    open_in(app, "en")
+    app.open_workshop("nedensellik")
+    page = app.page
+    page.wait_for_function("() => document.querySelector('#nd-veri').textContent.startsWith('Data: 2001')")
+    page.wait_for_function("() => !document.querySelector('#nd-tek-sor').disabled")
+    assert page.locator("#nedensellik .nd-kisim").all_inner_texts() == ["Sector", "Macro", "Stock"]
+    page.click(".nd-kisim[data-kisim='sektor']")
+    page.wait_for_function("() => document.querySelectorAll('#nd-kisim-olay option').length > 1")
+    assert page.locator("#nd-kisim-olay option").first.inner_text() == "Current events (last two weeks and news)"
+    assert "every sector of the market you pick" in page.inner_text("#nd-kisim-aciklama")
+    assert turkish_leftovers(app) == []
+    page.select_option("#nd-kisim-olay", "sert_dusus:BZ=F")
+    page.click("#nd-kisim-goster")
+    page.wait_for_selector("#nd-tek-sonuc .nd-kisim-ozet")
+    text = page.inner_text("#nd-tek-sonuc")
+    assert "1 event types were measured against 2 series: 12 measurements corrected together" in text
+    assert "is not independent evidence" in text
+    assert page.locator("#nd-tek-sonuc .kucuk-baslik").all_text_contents() == ["Clear findings"]
+    assert turkish_leftovers(app) == []
+    page.click(".nd-kisim[data-kisim='makro']")
+    page.select_option("#nd-kisim-olay", "")
+    page.check("#nd-tek-haber")
+    page.click("#nd-kisim-goster")
+    page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('Market indicators')")
+    assert "Scanned news" in page.locator("#nd-tek-sonuc .kucuk-baslik").all_text_contents()
+    assert "Not in the list" in page.inner_text("#nd-tek-sonuc table.nd-kisim-haber")
+    for box in page.locator("#nd-tek-sonuc details").all():
+        box.locator("summary").first.click()
+    assert turkish_leftovers(app) == []
+    page.click(".nd-kisim[data-kisim='hisse']")
+    page.click("#nd-kisim-goster")
+    page.wait_for_function("() => document.querySelector('#nd-durum').textContent.includes('Pick a stock.')")
+    page.select_option("#nd-kisim-hisse", "close:XU100.IS")
+    page.click("#nd-kisim-goster")
+    page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('Picked in the Stock section')")
+    assert page.locator("#nd-tek-sonuc details", has_text="Every event type that affects this stock").count() == 1
+    assert turkish_leftovers(app) == []
+    assert app.problems == []
+
+
 # --- G-160d: İngilizce sayı ve tarih biçimi --------------------------------------------------------------------------------
 
 

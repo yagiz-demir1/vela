@@ -853,7 +853,7 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 
 **Kapsam dışı:** Ücret duvarını aşmak; sayfa metnini saklamak; Google ile teyit (ücretli anahtar gelince ayrı görev).
 
-## [ ] G-479: Soru bölümü üçe ayrılsın: Sektör, Makro, Hisse (Yağız isteği 12.12)
+## [x] G-479: Soru bölümü üçe ayrılsın: Sektör, Makro, Hisse (Yağız isteği 12.12)
 
 **Hedef:** Yağız'ın istediği yapı: (1) Sektör: resmi kararlar ve haberlerden sektörlerin nasıl etkilendiği; (2) Makro: yeni haberlerin genel piyasa göstergelerini nasıl etkilediği; (3) Hisse: kullanıcı kendi hissesini sorunca etkiler (bugünkü hisse görünümü). Sektör ve Makro, taranan haberlerin olay türlerini bütün sektörlere / piyasa göstergelerine karşı tek tabloda ölçer (hepsi tek şans düzeltmesi ailesi).
 
@@ -863,6 +863,6 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 - Arayüzde üç düğme; serbest soru kutusu ve zincir kipi yerinde kalır
 - Yeni metinlerin İngilizcesi ve Almancası
 
-**Dokunulacak dosyalar:** `src/vela/causal/analog.py`, `src/vela/causal/ask.py`, `src/vela/web/causal_api.py`, `src/vela/web/app.py`, `src/vela/web/static/js/api.js`, `src/vela/web/static/js/causal-ask.js`, `src/vela/web/static/js/causal.js`, `src/vela/web/static/index.html`, `src/vela/web/static/css/app.css`, `src/vela/web/static/i18n/en.json`, `src/vela/web/static/i18n/de.json`, testler.
+**Dokunulacak dosyalar:** `src/vela/causal/sections.py` (yeni), `src/vela/causal/analog.py`, `src/vela/causal/ask.py`, `src/vela/web/causal_api.py`, `src/vela/web/app.py`, `src/vela/web/static/js/api.js`, `src/vela/web/static/js/causal-ask.js`, `src/vela/web/static/js/causal.js`, `src/vela/web/static/index.html`, `src/vela/web/static/css/app.css`, `src/vela/web/static/i18n/en.json`, `src/vela/web/static/i18n/de.json`, testler.
 
 **Kapsam dışı:** Yeni olay türü; sektör tanımlarının değişmesi; sekme adı (G-531 ile "İlişki istatistiği" oldu).

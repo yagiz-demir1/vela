@@ -797,3 +797,73 @@ def test_news_search_shows_its_time_is_reused_from_the_record_and_can_be_repeate
     assert "Toplam 2 arama kayıtlı" in app.page.inner_text("#nd-haber-kayit")
     assert app.problems == []
 
+
+
+def test_three_sections_measure_events_against_sectors_and_market_series_and_show_a_stock(app):
+    """G-479 (Yağız 12.12): üç hazır bölüm. Sektör: olay türü seçilen piyasanın bütün sektörlerine karşı tek tabloda;
+    Makro: piyasa göstergelerine karşı; Hisse: güncel olayların seçilen hissedeki etkisi + onu etkileyen her şey.
+    Serbest soru kutusu yerinde kalır."""
+    from sunucu import NEWS_FETCHES
+
+    NEWS_FETCHES.clear()
+    _ready(app)
+    page = app.page
+    assert page.locator("#nedensellik .nd-kisim").all_inner_texts() == ["Sektör", "Makro", "Hisse"]
+    assert page.is_hidden("#nd-kisim-satir") and page.is_visible("#nd-tek-metin") and page.is_visible("#nd-tek-zincir")
+    page.click(".nd-kisim[data-kisim='sektor']")
+    assert page.get_attribute(".nd-kisim[data-kisim='sektor']", "aria-pressed") == "true"
+    colors = page.evaluate("() => { const s = getComputedStyle(document.querySelector(\".nd-kisim[data-kisim='sektor']\")); return [s.color, s.backgroundColor]; }")
+    assert colors[0] != colors[1]  # seçili düğmenin yazısı zeminle aynı renkte olamaz (okunmuyordu)
+    assert page.is_visible("#nd-kisim-piyasa") and page.is_visible("#nd-kisim-olay") and page.is_hidden("#nd-kisim-hisse")
+    page.wait_for_function("() => document.querySelectorAll('#nd-kisim-piyasa option').length > 0")
+    assert page.locator("#nd-kisim-piyasa option").all_inner_texts() == ["BIST"]
+    assert page.locator("#nd-kisim-olay option").first.inner_text() == "Güncel olaylar (son iki hafta ve haberler)"
+    page.select_option("#nd-kisim-olay", "sert_dusus:BZ=F")
+    page.click("#nd-kisim-goster")
+    page.wait_for_selector("#nd-tek-sonuc .nd-kisim-ozet")
+    text = page.inner_text("#nd-tek-sonuc")
+    assert "1 olay türü 2 seriye karşı ölçüldü: 12 ölçüm birlikte düzeltildi" in text
+    assert page.locator("#nd-tek-sonuc .kucuk-baslik").all_text_contents() == ["Belirgin bulunanlar"]
+    found = page.locator("#nd-tek-sonuc table.nd-kisim-tablo").first.locator("tbody tr")
+    assert found.count() >= 1 and "BIST/Enerji" in found.first.inner_text() and "Brent petrol: sert düşüş" in found.first.inner_text()
+    assert "Yükselme sıklığı azalıyor" in found.first.inner_text()  # petrol sert düşünce enerji sektörü de düşer
+    assert page.locator("#nd-tek-sonuc details.nd-kisim-olay").count() == 1
+    assert page.locator("#nd-tek-sonuc details.nd-kisim-olay[open] tbody tr").count() == 2  # tek olay: tablo açık, iki sektör
+    assert "bağımsız kanıt değildir" in text
+    page.click(".nd-kisim[data-kisim='makro']")  # Makro: piyasa göstergeleri; güncel olaylar + taranan haberler
+    assert page.is_hidden("#nd-kisim-piyasa") and page.is_visible("#nd-kisim-olay")
+    page.select_option("#nd-kisim-olay", "")
+    page.check("#nd-tek-haber")
+    page.click("#nd-kisim-goster")
+    page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('Piyasa göstergeleri')")
+    text = page.inner_text("#nd-tek-sonuc")
+    assert "Haber başlıkları tarandı" in text and "seriye karşı ölçüldü" in text
+    assert "Taranan haberler" in page.locator("#nd-tek-sonuc .kucuk-baslik").all_text_contents()
+    news = page.locator("#nd-tek-sonuc table.nd-kisim-haber tbody tr")
+    assert news.count() == 2 and "OPEC kararından sonra petrol" in news.nth(0).inner_text() and "sayfa okundu" in news.nth(0).inner_text()
+    assert "Listede karşılığı yok" in news.nth(1).inner_text()
+    oil = page.locator("#nd-tek-sonuc details.nd-kisim-olay", has_text="Brent petrol: sert düşüş")
+    assert oil.count() == 1  # haberden çıkan tür tabloya girdi
+    oil.locator("summary").click()
+    assert "Brent petrol" not in oil.locator("tbody").inner_text() and "BIST 100" in oil.locator("tbody").inner_text()  # kendi hareketi ölçülmez
+    fetched = len(NEWS_FETCHES)
+    page.click("#nd-kisim-goster")  # üç saat içinde yeniden taranmaz; "Yeniden tara" bölümü yeniden gönderir
+    page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('son 3 saat içinde')")
+    assert len(NEWS_FETCHES) == fetched
+    page.click("#nd-tek-yeniden")
+    page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('Haber başlıkları tarandı')")
+    assert len(NEWS_FETCHES) > fetched and "Piyasa göstergeleri" in page.inner_text("#nd-tek-sonuc")
+    page.click(".nd-kisim[data-kisim='hisse']")  # Hisse: hedef listeden seçilir, soru yazılmaz
+    assert page.is_visible("#nd-kisim-hisse") and page.is_hidden("#nd-kisim-olay")
+    page.click("#nd-kisim-goster")
+    page.wait_for_function("() => document.querySelector('#nd-durum').textContent.includes('Bir hisse seç')")
+    page.select_option("#nd-kisim-hisse", "close:XU100.IS")
+    page.click("#nd-kisim-goster")
+    page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('Hisse bölümünden seçildi')")
+    text = page.inner_text("#nd-tek-sonuc")
+    assert "Güncel durum" in text
+    assert "Güncel olaylar ve hedefteki geçmiş etkileri" in page.locator("#nd-tek-sonuc .kucuk-baslik").all_text_contents()
+    assert page.locator("#nd-tek-sonuc details", has_text="Bu hisseyi etkileyen bütün olay türleri").count() == 1
+    page.click(".nd-kisim[data-kisim='hisse']")  # ikinci basış bölümü kapatır
+    assert page.is_hidden("#nd-kisim-satir") and page.get_attribute(".nd-kisim[data-kisim='hisse']", "aria-pressed") == "false"
+    assert app.problems == []

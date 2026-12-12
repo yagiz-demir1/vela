@@ -333,12 +333,22 @@ def _claims(entries: list[dict], target: str, source: str) -> list[dict]:
 def answer(panel: pd.DataFrame, text: str, *, symbols: pd.DataFrame | None, labels: dict[str, str],
            register: trials.Register, ask: Callable[..., str] | None = None, target: str | None = None,
            situation: Callable[[str, str], dict] | None = None, event_log: forward.EventLog | None = None,
-           now: pd.Timestamp | None = None) -> dict:
-    """Soruyu çözer ve motorla cevaplar. `situation(hedef, etiket)` verilirse durum kipinde haber araması yapılır
+           now: pd.Timestamp | None = None, mode: str | None = None) -> dict:
+    """Soruyu çözer ve motorla cevaplar. `mode` verilirse (G-479: arayüzdeki Hisse bölümü) soru çözülmez, model
+    çağrılmaz: kip ve `target` seçimden gelir (`understood.by` = "secim"; olay kipinde tür sorudan anlaşılamayacağı
+    için sadece "hisse" ve "durum" seçilebilir). `situation(hedef, etiket)` verilirse durum kipinde haber araması yapılır
     (`situation.run` sonucu döner; yapılamazsa `SearchFailed` atar); verilmezse sadece ölçülen olaylar kullanılır.
     `event_log` verilirse belirgin cevaplar ileri teste yazılır (`tracked`: yeni yazılan ve toplam; başlangıç `now`'dan
     sonraki ilk iş günü)."""
-    solved = interpret(panel, text, symbols=symbols, labels=labels, ask=ask, target=target)
+    if mode is not None:
+        if mode not in ("hisse", "durum"):
+            raise ValueError("Seçilebilen kip hisse ya da durum olmalı")
+        if not target:
+            raise ValueError("Kip seçilince hedef de seçilmeli")
+        analog._check_target(panel, target)
+        solved = {"mode": mode, "target": target, "events": [], "by": "secim", "dropped": 0, "note": ""}
+    else:
+        solved = interpret(panel, text, symbols=symbols, labels=labels, ask=ask, target=target)
     target, mode = solved["target"], solved["mode"]
     label = labels.get(target, target)
     library = events.library(panel)
