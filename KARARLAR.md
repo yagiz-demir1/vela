@@ -1538,7 +1538,7 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 
 ## 12.12: Formül dilinde hesapta doğru = 1, yanlış = 0 (G-600)
 
-Matriks/MetaStock taramaları "COLA+COLB+…>3" gibi koşul sayar. Önceden `(a > b) + (c > d)` numpy'da mantıksal "veya" veriyordu (yanlış sonuç, hata yok). Artık toplama, çıkarma, çarpma, bölme ve eksi işaretinde doğru 1, yanlış 0 sayılır. `and`/`or`/karşılaştırma değişmedi.
+Matriks/MetaStock taramaları "COLA+COLB+…>3" gibi koşul sayar. Önceden `(a > b) + (c > d)` numpy'da mantıksal "veya" veriyordu (yanlış sonuç, hata yok). Artık hesapta doğru 1, yanlış 0 sayılır. İstisna (kayıtlı formüller bozulmasın): iki mantıksal değerin `*`'ı "ve", `+`'sı "veya" olarak kalır ve sonuç mantıksaldır. Sayım yazarken çıkarma ile başla ya da `iff(koşul, 1, 0)` kullan (ör. `a - b + c`).
 
 ## 12.12: Topluluk taramalarında Ichimoku bulutu 26 mum kaydırılmış (G-600)
 

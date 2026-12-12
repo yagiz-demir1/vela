@@ -55,8 +55,22 @@ def test_sum_iff_max_min():
 
 def test_true_counts_as_one_in_arithmetic():
     frame = _small()
-    assert evaluate("(close > 1) + (close > 2) - (volume > 5)", frame).tolist() == [0, 1, 2, 1, 0, 1]
+    assert evaluate("(close > 1) - (volume > 5) + (close > 2)", frame).tolist() == [0, 1, 2, 1, 0, 1]
     assert evaluate("-(close > 1)", frame).tolist() == [0, -1, -1, -1, 0, -1]
+
+
+def test_old_boolean_times_and_plus_still_mean_and_or():
+    # eski kayıtlı formüller: (a) * (b) = ve, (a) + (b) = veya; sonuç mantıksal kalır
+    frame = _small()
+    both = evaluate("(close > 1) * (close < 3)", frame)
+    either = evaluate("(close > 2) + (close < 2)", frame)
+    assert both.dtype == bool and both.tolist() == [False, True, False, True, False, True]
+    assert either.dtype == bool and either.tolist() == [True, False, True, False, True, False]
+
+
+def test_max_min_stay_empty_while_an_input_is_empty():
+    assert evaluate("max(sma(close, 3), close)", _small()).iloc[:2].isna().all()
+    assert not evaluate("max(sma(close, 3), close) <= close", _small()).iloc[:2].any()
 
 
 @pytest.mark.parametrize("text", ["sum(close, close)", "sum(close, 0)", "bars_since()", "iff(close > 1, 1)"])
@@ -177,7 +191,7 @@ def test_community_group_has_scans_with_source_notes():
 @pytest.mark.parametrize("item", _community()["items"], ids=lambda item: item["id"])
 def test_every_community_scan_gives_true_or_false_and_fits_the_box(item):
     formula = presets.render(item["id"], [p["default"] for p in item["params"]])
-    assert len(formula) <= 2000  # tarama kutusu ve /api/scan sınırı
+    assert len(formula) <= 2000  # iki uzun tarama yan yana 5.000 sınırına sığsın
     result = evaluate(formula, _prices())
     assert result.dtype == bool and len(result) == 400
 
@@ -217,3 +231,16 @@ def test_community_texts_have_english_and_german_translations():
         # parçalı notun tamamı da birebir anahtar: kalıplar bütün metne önce uygulanır ve parçayı bozabilir
         notes = [item["note"] for item in _community()["items"] if " · " in item["note"]]
         assert [note for note in notes if note not in dictionary["exact"]] == [], language
+
+
+def test_two_longest_community_scans_fit_together(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from vela.web.app import create_app
+    longest = sorted(_community()["items"], key=lambda item: len(item["formula"]))[-2:]
+    condition = " and ".join(f"({presets.render(item['id'], [p['default'] for p in item['params']])})"
+                             for item in longest)
+    assert len(condition) > 2000
+    client = TestClient(create_app(source=lambda *a: pd.DataFrame(), store_root=tmp_path / "depo"))
+    response = client.get("/api/scan", params={"condition": condition, "universe": "yok"})
+    assert response.status_code != 422, response.text

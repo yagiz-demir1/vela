@@ -889,8 +889,8 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 
 **Bitme şartı (test):**
 - OTT, HOTT, LOTT, T3, MavilimW, RVI, MACD-DEMA bağımsız yazılmış hesapla aynı; geleceğe bakmama testinden geçer
-- Formül dilinde `bars_since`, `value_when`, `sum`, `iff`, `max`, `min`; hesapta doğru = 1
-- 20 tarama varsayılan sayılarla mantıksal sonuç verir, 2.000 karakteri aşmaz; KARMA = 6 koşulun hepsi
+- Formül dilinde `bars_since`, `value_when`, `sum`, `iff`, `max`, `min`; hesapta doğru = 1 (iki mantıksalın `*`/`+`'sı eskisi gibi ve/veya)
+- 20 tarama varsayılan sayılarla mantıksal sonuç verir; en uzun ikisi yan yana /api/scan'e sığar; KARMA = 6 koşulun hepsi
 - Grup adı, başlıklar ve notların İngilizcesi ve Almancası
 
 **Dokunulacak dosyalar:** `src/vela/indicators/topluluk.py` (yeni), `src/vela/indicators/builtin.py`, `src/vela/indicators/formula.py`, `src/vela/scan/presets.py`, `src/vela/web/scan_api.py`, `src/vela/web/static/index.html`, `src/vela/web/static/css/app.css`, `src/vela/web/static/js/scan-presets.js`, `src/vela/web/static/js/indicator-panel.js`, `src/vela/web/static/i18n/en.json`, `src/vela/web/static/i18n/de.json`, testler.
