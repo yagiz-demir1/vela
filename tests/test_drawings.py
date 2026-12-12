@@ -211,3 +211,26 @@ def test_line_style_and_opacity_are_optional():
     save_drawings("THYAO.IS", [TREND])
     stored = load_drawings("THYAO.IS")[0]
     assert "style" not in stored and "opacity" not in stored
+
+
+# --- 12.12 (Yağız): hacim profilinde satır (çubuk) sayısı ----------------------------------------------
+
+
+@pytest.mark.parametrize("kind, count", [("hacim-aralik", 2), ("hacim-capa", 1)])
+@pytest.mark.parametrize("rows", [10, 24, 100, 200])
+def test_volume_profile_rows_round_trip(kind, count, rows):
+    drawing = {"id": "v1", "type": kind, "color": "#f5d27a", "points": [P1, P2][:count], "rows": rows}
+    save_drawings("THYAO.IS", [drawing])
+    assert load_drawings("THYAO.IS") == [drawing]
+
+
+@pytest.mark.parametrize("rows", [9, 201, 50.5, True, "50", None])
+def test_volume_profile_rows_must_be_whole_number_in_range(rows):
+    with pytest.raises(ValueError):
+        save_drawings("THYAO.IS", [{"id": "v1", "type": "hacim-aralik", "color": "#f5d27a", "points": [P1, P2],
+                                    "rows": rows}])
+
+
+def test_rows_only_on_volume_profiles():
+    with pytest.raises(ValueError):
+        save_drawings("THYAO.IS", [{**TREND, "rows": 50}])
