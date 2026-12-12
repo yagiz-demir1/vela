@@ -256,3 +256,12 @@ def test_german_uses_consistent_finance_terms():
     assert all("Kausalität" in g or "kausal" in g.lower() for g in uses("Causality"))
     assert german["exact"]["Ayarlar"] == "Einstellungen"
     assert german["exact"]["Grafik"] == "Chart"
+
+
+def test_every_news_source_name_has_an_english_translation():
+    """Denetim 12.12 (G-530): Başlıklar sayfasındaki kaynak adları sunucudan gelir; yeni kaynak eklenince sözlüğe de
+    girmeli, yoksa İngilizce arayüzde Türkçe kalır."""
+    from vela.data import news
+
+    exact = load_dictionary()["exact"]
+    assert sorted(s.title for s in news.SOURCES.values() if s.title not in exact) == []
