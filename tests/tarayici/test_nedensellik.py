@@ -532,6 +532,11 @@ def test_series_lists_can_be_searched_by_typing(app):
     assert app.page.input_value("#nd-hedef") == BANKA
     app.page.fill("#nd-neden-ara", "enerji")
     assert app.page.input_value("#nd-neden") == ENERJI
+    # Seçim başka yerden değişirse (örnek soru, "Zincire aktar") eski arama geçersizdir: listeye gelince temizlenir
+    app.page.evaluate("(value) => { document.querySelector('#nd-neden').value = value; }", BANKA)
+    app.page.focus("#nd-neden")
+    assert app.page.input_value("#nd-neden-ara") == "" and app.page.input_value("#nd-neden") == BANKA
+    assert app.page.locator("#nd-neden option[hidden]").count() == 0
     app.page.click("#nd-gelismis > summary")
     step = app.page.locator("#nd-adimlar .nd-adim").nth(0)
     step.locator(".secim-ara").fill("banka")
