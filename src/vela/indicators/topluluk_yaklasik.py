@@ -84,8 +84,8 @@ def oto_trend(close: pd.Series, window: int = 144, lag: int = 5) -> pd.DataFrame
     üst = U + en büyük (K[i−lag] − U(i)), alt = U − en büyük (U(i) − K[i−lag]) (pencere + son lag mum, en az 0).
     `yukari_kirdi`: kapanış üst çizgiyi bu mumda yukarı kesti (önceki mum aynı kanalla); `asagi_kirdi` alt çizgiyi.
     """
-    if window < 3 or lag < 0:
-        raise ValueError("window en az 3, lag en az 0 olmalı.")
+    if window < 3 or lag < 1:
+        raise ValueError("window en az 3, lag en az 1 olmalı.")  # lag 0'da bugünkü kapanış sapmaya girer, kırılım olmaz
     c = close.to_numpy(dtype=float)
     n = len(c)
     cols = {name: np.full(n, np.nan) for name in ("ust", "orta", "alt")}
@@ -127,7 +127,8 @@ def positive_divergence(indicator: pd.Series, close: pd.Series, pivot: int = 2, 
         p2, p1 = known[-1], known[-2]
         if t - p2 >= recent or p2 - p1 <= apart:
             continue
-        out[t] = float(c[p2] < c[p1] * 0.98 and values[p2] > values[p1] * 1.02)
+        # %2 yüksek: eksi değerli göstergelerde (MACD, DI farkı, CCI, OBV) de yukarı yönde
+        out[t] = float(c[p2] < c[p1] * 0.98 and values[p2] > values[p1] + abs(values[p1]) * 0.02)
     return pd.Series(out, index=close.index)
 
 
@@ -156,5 +157,5 @@ def divergence_table(prices: pd.DataFrame) -> pd.DataFrame:
     }
     table = pd.DataFrame({name: positive_divergence(line, c) for name, line in sources.items()}, index=c.index)
     table["toplam"] = table.sum(axis=1)
-    return table
+    return table[["toplam", *sources]]  # ilk sütun = outputs[0]: strateji kodu da ilk sütunu okur
 

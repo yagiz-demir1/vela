@@ -552,7 +552,7 @@ register(IndicatorDef(
 from vela.indicators import topluluk_yaklasik  # noqa: E402
 
 _TL_PARAMS = {"window": _WINDOW(200, 20, 1000), "pivot": _WINDOW(5, 1, 50)}
-_OT_PARAMS = {"window": _WINDOW(144, 3, 1000), "lag": _WINDOW(5, 0, 50)}
+_OT_PARAMS = {"window": _WINDOW(144, 3, 1000), "lag": _WINDOW(5, 1, 50)}
 
 
 def _trend_lines(prices, window, pivot, columns):

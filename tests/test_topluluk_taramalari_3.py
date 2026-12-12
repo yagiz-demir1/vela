@@ -145,3 +145,30 @@ def test_part_three_scans_are_in_the_community_group_and_breakout_scan_uses_flag
     assert evaluate(scan, frame.iloc[:t + 3]).iloc[-1]
     assert not evaluate(scan, frame.iloc[:t + 4]).iloc[-1]
     assert not evaluate(scan, frame.iloc[:t]).iloc[-1]
+
+
+def test_divergence_on_negative_indicator_needs_a_higher_trough():
+    n = 40
+    index = pd.bdate_range("2024-01-01", periods=n)
+    close = np.full(n, 110.0)
+    close[20], close[35] = 100.0, 95.0
+    for second, expected in ((-102.0, 0), (-90.0, 1)):  # daha düşük dip uyumsuzluk değil; −90 > −101 + %2
+        indicator = np.full(n, 0.0)
+        indicator[18:23] = [-80, -90, -101, -90, -80]
+        indicator[33:38] = [-80, -85, second, -85, -80]
+        found = positive_divergence(pd.Series(indicator, index=index), pd.Series(close, index=index))
+        assert found.iloc[37] == expected
+
+
+def test_divergence_total_is_the_first_column_for_strategy_code():
+    rng = np.random.default_rng(5)
+    table = registry.compute("pozitif_uyumsuzluk", _frame(100 + np.cumsum(rng.normal(0, 1, 120))))
+    assert list(table.columns) == registry.get("pozitif_uyumsuzluk").outputs
+
+
+def test_oto_trend_scan_window_and_lag_have_safe_minimums():
+    with pytest.raises(ValueError):
+        presets.render("tt_oto_trend_yukari", [2])
+    assert presets.render("tt_oto_trend_yukari", [3])
+    with pytest.raises(ValueError):
+        oto_trend(pd.Series(np.arange(200.0)), window=144, lag=0)
