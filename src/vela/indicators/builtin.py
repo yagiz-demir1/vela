@@ -465,3 +465,55 @@ register(IndicatorDef(
     param_specs={"endeks": {"type": "int", "min": 0, "max": max(relative.INDEXES), "step": 1, "default": 0},
                  "window": _WINDOW(50, 0, 500)},
     outputs=["goreli_guc"], display="panel", levels=(0,), title="Endekse göre göreli güç (Mansfield)"))
+
+
+# --- 12.12 (Yağız, G-600): topluluk taramalarının göstergeleri (Matriks dosyalarından) -------------------
+from vela.indicators import topluluk  # noqa: E402
+
+register(IndicatorDef(
+    name="ott",
+    func=lambda prices, window=2, percent=1.4: topluluk.ott(prices["close"], window, percent),
+    param_specs={"window": _WINDOW(2, 1, 200), "percent": _FLOAT(1.4, 0.1, 50.0)}, outputs=["ott", "mavg"],
+    display="fiyat", title="OTT (Optimize trend takipçisi)"))
+
+register(IndicatorDef(
+    name="hott",
+    func=lambda prices, hl=10, window=2, percent=0.6: pd.DataFrame({"hott": topluluk.ott(
+        prices["high"].rolling(int(hl)).max(), window, percent)["ott"]}),
+    param_specs={"hl": _WINDOW(10, 1, 500), "window": _WINDOW(2, 1, 200), "percent": _FLOAT(0.6, 0.1, 50.0)},
+    outputs=["hott"], display="fiyat", title="HOTT (en yüksekler üstünde OTT)"))
+
+register(IndicatorDef(
+    name="lott",
+    func=lambda prices, hl=10, window=2, percent=0.6: pd.DataFrame({"lott": topluluk.ott(
+        prices["low"].rolling(int(hl)).min(), window, percent)["ott"]}),
+    param_specs={"hl": _WINDOW(10, 1, 500), "window": _WINDOW(2, 1, 200), "percent": _FLOAT(0.6, 0.1, 50.0)},
+    outputs=["lott"], display="fiyat", title="LOTT (en düşükler üstünde OTT)"))
+
+register(IndicatorDef(
+    name="t3",
+    func=lambda prices, window=8, vfactor=0.7: pd.DataFrame({"t3": topluluk.t3(
+        prices["high"], prices["low"], prices["close"], int(window), vfactor)}),
+    param_specs={"window": _WINDOW(8, 1, 200), "vfactor": _FLOAT(0.7, 0.1, 1.0)}, outputs=["t3"],
+    display="fiyat", title="Tillson T3"))
+
+register(IndicatorDef(
+    name="mavilim",
+    func=lambda prices, fast=3, slow=5: pd.DataFrame({"mavilim": topluluk.mavilim(
+        prices["close"], int(fast), int(slow))}),
+    param_specs={"fast": _WINDOW(3, 1, 50), "slow": _WINDOW(5, 1, 50)}, outputs=["mavilim"], display="fiyat",
+    title="MavilimW"))
+
+register(IndicatorDef(
+    name="rvi",
+    func=lambda prices, window=10: topluluk.rvi(prices["open"], prices["high"], prices["low"], prices["close"],
+                                                int(window)),
+    param_specs={"window": _WINDOW(10, 1, 200)}, outputs=["rvi", "signal"], display="panel", levels=(0,),
+    title="Relative Vigor (RVI)"))
+
+register(IndicatorDef(
+    name="macd_dema",
+    func=lambda prices, fast=12, slow=26, signal=9: topluluk.macd_dema(
+        prices["close"], int(fast), int(slow), int(signal)),
+    param_specs={"fast": _WINDOW(12, 1, 200), "slow": _WINDOW(26, 2, 500), "signal": _WINDOW(9, 1, 200)},
+    outputs=["macd", "signal"], display="panel", levels=(0,), title="MACD-DEMA"))

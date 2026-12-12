@@ -30,6 +30,13 @@ SERIES_FUNCTIONS = {
     "log": (1, 1, ()),
     "crosses_above": (2, 2, ()),
     "crosses_below": (2, 2, ()),
+    # G-600 (12.12): Matriks/MetaStock taramalarındaki SUM, BARSSINCE, VALUEWHEN, IF, MAX, MIN karşılıkları
+    "sum": (2, 2, (1,)),
+    "bars_since": (1, 1, ()),
+    "value_when": (2, 2, ()),
+    "iff": (3, 3, ()),
+    "max": (2, 2, ()),
+    "min": (2, 2, ()),
 }
 
 
@@ -166,7 +173,7 @@ def _eval_node(node: ast.AST, prices: pd.DataFrame) -> Any:
     if isinstance(node, ast.UnaryOp):
         val = _eval_node(node.operand, prices)
         if isinstance(node.op, ast.USub):
-            return -val
+            return -_numeric(val)
         if isinstance(node.op, ast.UAdd):
             return +val
         if isinstance(node.op, ast.Not):
@@ -176,6 +183,12 @@ def _eval_node(node: ast.AST, prices: pd.DataFrame) -> Any:
     if isinstance(node, ast.BinOp):
         left = _eval_node(node.left, prices)
         right = _eval_node(node.right, prices)
+        # İki mantıksal değerin * ve + işlemi eskisi gibi "ve" / "veya" kalır (kayıtlı formüller bozulmasın).
+        if _is_bool(left) and _is_bool(right) and isinstance(node.op, (ast.Mult, ast.Add)):
+            res = (left & right) if isinstance(node.op, ast.Mult) else (left | right)
+            return res.fillna(False).astype(bool) if isinstance(res, pd.Series) else bool(res)
+        # G-600: diğer hesaplarda doğru = 1, yanlış = 0 (Matriks gibi "kesişim sayısı > 2" yazılabilsin)
+        left, right = _numeric(left), _numeric(right)
         if isinstance(node.op, ast.Add):
             return left + right
         if isinstance(node.op, ast.Sub):
@@ -260,6 +273,22 @@ def _eval_node(node: ast.AST, prices: pd.DataFrame) -> Any:
             a, b = args[0], args[1]
             return (a.shift(1) >= b.shift(1)) & (a < b)
 
+        if func_name == "sum":
+            return _as_series(args[0], prices).astype(float).rolling(int(args[1])).sum()
+        if func_name == "bars_since":
+            return _bars_since(_as_series(args[0], prices))
+        if func_name == "value_when":
+            cond = _as_series(args[0], prices).fillna(False).astype(bool)
+            return _as_series(args[1], prices).astype(float).where(cond).ffill()
+        if func_name == "iff":
+            cond = _as_series(args[0], prices).fillna(False).astype(bool)
+            return pd.Series(np.where(cond, _as_series(args[1], prices).astype(float),
+                                      _as_series(args[2], prices).astype(float)), index=prices.index)
+        if func_name in ("max", "min"):
+            pick = np.maximum if func_name == "max" else np.minimum  # boş (NaN) değer boş kalır
+            return pd.Series(pick(_as_series(args[0], prices).astype(float), _as_series(args[1], prices).astype(float)),
+                             index=prices.index)
+
         if func_name in registry.names():
             defn = registry.get(func_name)
             column = kwargs.pop("column", None)
@@ -277,6 +306,34 @@ def _eval_node(node: ast.AST, prices: pd.DataFrame) -> Any:
             return res_df
 
     raise ValueError("Formül hesaplanamadı.")
+
+
+def _is_bool(value: Any) -> bool:
+    return (isinstance(value, pd.Series) and value.dtype == bool) or isinstance(value, (bool, np.bool_))
+
+
+def _numeric(value: Any) -> Any:
+    """Mantıksal seriyi/değeri sayıya çevirir (doğru 1, yanlış 0); diğerlerini olduğu gibi bırakır."""
+    if isinstance(value, pd.Series) and value.dtype == bool:
+        return value.astype(float)
+    if isinstance(value, (bool, np.bool_)):
+        return float(value)
+    return value
+
+
+def _as_series(value: Any, prices: pd.DataFrame) -> pd.Series:
+    """Sabit sayıyı ya da mantıksal değeri fiyat tablosunun uzunluğunda seriye çevirir."""
+    if isinstance(value, pd.Series):
+        return value
+    return pd.Series(value, index=prices.index)
+
+
+def _bars_since(cond: pd.Series) -> pd.Series:
+    """Koşulun en son doğru olduğu mumdan bu yana geçen mum sayısı (o mumda 0); hiç olmadıysa boş (NaN)."""
+    flags = cond.fillna(False).astype(bool).to_numpy()
+    positions = np.arange(len(flags), dtype=float)
+    last = pd.Series(np.where(flags, positions, np.nan)).ffill().to_numpy()
+    return pd.Series(positions - last, index=cond.index)
 
 
 def evaluate(formula_or_text: str | Formula, prices: pd.DataFrame) -> pd.Series:
