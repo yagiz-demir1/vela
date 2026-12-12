@@ -63,6 +63,7 @@ async function loadSymbolOptions() {
   if (state.loaded) return;
   state.loaded = true;
   const symbols = await fetchSymbols().catch(() => []);
+  if (!symbols.length) state.loaded = false; // alınamadı: liste yeniden seçilince tekrar denenir
   const stocks = element('optgroup');
   stocks.label = 'Hisseler';
   const others = element('optgroup');
