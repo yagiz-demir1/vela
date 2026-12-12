@@ -53,7 +53,7 @@ def register_scan_routes(app: FastAPI, *, refresh_daily: Callable[[str], None], 
         return {"groups": presets.catalog()}
 
     @app.get("/api/scan")
-    def run_scan(condition: str = Query(..., min_length=1, max_length=500), universe: str = Query(...)) -> dict:
+    def run_scan(condition: str = Query(..., min_length=1, max_length=2000), universe: str = Query(...)) -> dict:
         lists = watchlists.load_watchlists()
         if universe not in lists or not lists[universe]:
             raise HTTPException(400, f"Bilinmeyen ya da boş evren: {universe}")

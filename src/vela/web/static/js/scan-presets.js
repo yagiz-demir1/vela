@@ -158,6 +158,7 @@ function buildMenu(groups) {
       button.type = 'button';
       button.setAttribute('role', 'menuitem');
       button.dataset.kosul = item.id;
+      if (item.note) button.title = item.note; // G-600: topluluk taramalarında kaynak dosya ve yazar
       button.addEventListener('click', () => {
         closeMenu();
         add(item.id);
