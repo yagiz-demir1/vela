@@ -5,6 +5,8 @@ Paketi gece iş akışı gizli `vela-veri` deposunun `veri-paketi` sürümüne y
 - `sync`: en çok `CHECK_HOURS` saatte bir (hata olursa `RETRY_MINUTES` dakika sonra) içerik listesini indirir; sadece
   sha256'sı yereldekinden farklı dosyaları alır, her dosyanın sha256'sını denetler (tutmazsa yazılmaz, eskisi kalır).
   Salt okunur anahtar gerekir (`VELA_VERI_ANAHTARI`, haber arşiviyle aynı). İlk iniş ~90 MB, sonraki günler birkaç MB.
+- Aynı sürümdeki her içerik listesi (`*icerik.json`) böyle işlenir: fiyat paketi (`icerik.json`) ve gece hazırlanan
+  mali tablolar (`finansal-<piyasa>-icerik.json`, G-622). `financials` hazır kaydı verir (`fundamentals_pit.load`).
 - `pack_first`: fiyat kaynağını sarar. Pakette olan sembolde istenen günler paketten gelir; paketin son gününden sonraki
   günler (bugünün henüz pakette olmayan mumu) kaynaktan istenir. Kaynağa paketin son günü de sorulur: kapanışı paketten
   `SEAM_RTOL`'den fazla farklıysa (bugün temettü ya da bölünme) bütün aralık eskisi gibi kaynaktan gelir. Kaynak
@@ -104,37 +106,55 @@ def sync(pack_dir: str | Path | None = None, *, get: Get | None = None, secret: 
             release = json.loads(get(RELEASE_URL, secret, "application/vnd.github+json"))
             assets = {item["name"]: item["url"] for item in release.get("assets", [])}
             remote = json.loads(get(assets[pack.MANIFEST], secret, "application/octet-stream"))
-            files = remote["files"]
+            remote["files"]
         except Exception as error:  # noqa: BLE001 (ağ ya da biçim: eski paket kalır, sonra yeniden denenir)
             state["error"] = f"{type(error).__name__}: {error}"
             atomic_write_text(pack_dir / STATE_FILE, json.dumps(state), newline="")
             return state
-        local = pack.read_manifest(pack_dir)["files"]
-        kept, failed, downloaded = {}, [], 0
-        for name, entry in files.items():
-            path = pack_dir / name
-            if local.get(name, {}).get("sha256") == entry["sha256"] and path.is_file():
-                kept[name] = entry
-                continue
+        failed, downloaded = [], 0
+        kept, got = _sync_manifest(pack_dir, pack.MANIFEST, remote, assets, get, secret, failed)
+        downloaded += got
+        for name in sorted(n for n in assets if n.endswith("-" + pack.MANIFEST)):  # mali tablolar (G-622)
             try:
-                data = get(assets[name], secret, "application/octet-stream")
-                if hashlib.sha256(data).hexdigest() != entry["sha256"]:
-                    raise ValueError("sha256 tutmadı")
-                atomic_write_with(path, lambda temp, data=data: Path(temp).write_bytes(data))
-                kept[name], downloaded = entry, downloaded + len(data)
+                extra = json.loads(get(assets[name], secret, "application/octet-stream"))
+                extra["files"]
             except Exception as error:  # noqa: BLE001
                 failed.append(f"{name}: {error}")
-                if name in local and path.is_file():
-                    kept[name] = local[name]  # eski dosya kalır
-        manifest = {**remote, "files": kept}
-        atomic_write_text(pack_dir / pack.MANIFEST, json.dumps(manifest, ensure_ascii=False, indent=1), newline="")
-        for name in set(local) - set(kept):
-            (pack_dir / name).unlink(missing_ok=True)
+                continue
+            _, got = _sync_manifest(pack_dir, name, extra, assets, get, secret, failed)
+            downloaded += got
         state.update(checked=now.isoformat(timespec="seconds"), error="; ".join(failed[:3]),
                      date=remote.get("date"), symbols=remote.get("symbols"), downloaded=downloaded,
                      bytes=sum(entry["bytes"] for entry in kept.values()))
         atomic_write_text(pack_dir / STATE_FILE, json.dumps(state), newline="")
         return state
+
+
+def _sync_manifest(pack_dir: Path, manifest_name: str, remote: dict, assets: dict, get: Get, secret: str,
+                   failed: list[str]) -> tuple[dict, int]:
+    """Bir içerik listesinin dosyalarını eşitler: (yereldeki geçerli kayıtlar, indirilen bayt)."""
+    local = pack.read_manifest(pack_dir, manifest_name)["files"]
+    kept, downloaded = {}, 0
+    for name, entry in remote["files"].items():
+        path = pack_dir / name
+        if local.get(name, {}).get("sha256") == entry["sha256"] and path.is_file():
+            kept[name] = entry
+            continue
+        try:
+            data = get(assets[name], secret, "application/octet-stream")
+            if hashlib.sha256(data).hexdigest() != entry["sha256"]:
+                raise ValueError("sha256 tutmadı")
+            atomic_write_with(path, lambda temp, data=data: Path(temp).write_bytes(data))
+            kept[name], downloaded = entry, downloaded + len(data)
+        except Exception as error:  # noqa: BLE001
+            failed.append(f"{name}: {error}")
+            if name in local and path.is_file():
+                kept[name] = local[name]  # eski dosya kalır
+    manifest = {**remote, "files": kept}
+    atomic_write_text(pack_dir / manifest_name, json.dumps(manifest, ensure_ascii=False, indent=1), newline="")
+    for name in set(local) - set(kept):
+        (pack_dir / name).unlink(missing_ok=True)
+    return kept, downloaded
 
 
 def sync_in_background(pack_dir: str | Path | None = None) -> None:
@@ -209,6 +229,34 @@ def pack_first(fetch: Callable[[str, str, str], pd.DataFrame], pack_dir: str | P
         return pd.concat([part, newer]) if not newer.empty else part
 
     return wrapped
+
+
+_FIN_MEMO: dict[str, tuple[int, dict]] = {}
+
+
+def financials(symbol: str, market: str, pack_dir: str | Path | None = None) -> dict | None:
+    """Gece hazırlanmış mali tablo kaydı (`fundamentals_pit.load` biçiminde) ya da None (G-622).
+
+    `market`: "abd" ya da "diger" (`finansal_gece.market_file`). Dosya değişmedikçe bellekten okunur.
+    """
+    from vela.data import finansal_gece
+
+    pack_dir = Path(pack_dir or default_dir())
+    sync_in_background(pack_dir)
+    path = pack_dir / finansal_gece.market_file(market)
+    try:
+        stamp = path.stat().st_mtime_ns
+    except OSError:
+        return None
+    key = str(path)
+    with _MEMO_LOCK:
+        hit = _FIN_MEMO.get(key)
+    if hit is None or hit[0] != stamp:
+        hit = (stamp, finansal_gece.read(path)["symbols"])
+        with _MEMO_LOCK:
+            _FIN_MEMO[key] = hit
+    item = hit[1].get(symbol)
+    return item if isinstance(item, dict) and item.get("records") else None
 
 
 def status(pack_dir: str | Path | None = None) -> dict:

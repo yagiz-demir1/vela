@@ -255,16 +255,20 @@ def load(symbol: str, cache_dir: str | Path | None = None, source: Callable | No
         return {"symbol": symbol, "records": [], "source": None, "updated": None}
     long_done = bool(cached and cached.get("full")) and not old_rows
     is_bist = symbol.upper().endswith(".IS")
-    if source is None and is_bist:  # G-374: gece hazırlanmış BIST kaydı varsa İş Yatırım'a gidilmez
-        from vela.data import finansal_gece
-        ready = finansal_gece.prepared(symbol, cache_dir)
+    if source is None:  # G-374 / G-622: gece hazırlanmış kayıt varsa kaynağa (İş Yatırım, SEC, Yahoo) gidilmez
+        from vela.data import finansal_gece, pack_sync
+        if is_bist:
+            ready = finansal_gece.prepared(symbol, cache_dir)
+        else:
+            ready = pack_sync.financials(symbol, "abd" if _is_us(symbol) else "diger")
         if ready is not None:
             old = cached["records"] if cached else []
             # Önbellek Yahoo'dan (kısa) geldiyse gece kaydı öne geçer; ikisi de İş Yatırım'sa ilk görülen kalır.
             records = merge_records(ready["records"], old) if not long_done else merge_records(old, ready["records"])
-            result = {"symbol": symbol, "records": records, "source": "İş Yatırım (gece)",
-                      "updated": datetime.now().isoformat(timespec="seconds"), "full": True,
-                      "rows": ready.get("rows", 1), "currency": ready.get("currency") or {}}
+            label = "İş Yatırım (gece)" if is_bist else f"{ready.get('source') or 'Yahoo'} (gece)"
+            result = {"symbol": symbol, "records": records, "source": label,
+                      "updated": datetime.now().isoformat(timespec="seconds"),
+                      "full": True if is_bist else bool(ready.get("full")), "rows": ready.get("rows", 1), "currency": ready.get("currency") or {}}
             cache_dir.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
             return result
