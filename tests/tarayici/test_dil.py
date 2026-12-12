@@ -341,6 +341,7 @@ def test_english_causal_page_shows_no_turkish_text(app):
     app.page.click("#nd-tek-sor")  # G-477: varsayılan kaynak RSS başlıkları
     app.page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('News headlines scanned')")
     assert "Unreadable sources:" in app.page.inner_text("#nd-tek-sonuc .nd-tek-arama")
+    assert "Headlines scanned: economy 3, politics and world 0." in app.page.inner_text("#nd-tek-sonuc .nd-tek-arama")  # G-481
     assert "Pages of important headlines read: 1 of 2 pages could be read." in app.page.inner_text("#nd-tek-sonuc .nd-tek-arama")
     marks = app.page.locator("#nd-tek-sonuc .nd-tek-dayanak")  # G-478: sayfa okundu / sadece başlık
     assert marks.all_inner_texts() == ["page read", "headline only"]

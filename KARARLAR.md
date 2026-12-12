@@ -1541,3 +1541,17 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Karar (Claude, Yağız seçimi P1+P2+P3):** Programın ve ileride sunucunun indireceği fiyat paketi düzeltilmemiş fiyatla yıl dosyalarına bölünür; temettü ve bölünme düzeltmesi sembol başına çarpan adımları olarak ayrı küçük dosyadadır; `icerik.json` sha256 ile neyin değiştiğini söyler.
 - **Neden:** Düzeltilmiş fiyat her temettüde bütün geçmişe doğru değişir: tek dosya (bugünkü `fiyatlar.parquet`, 207 MB) her gece baştan inmek zorunda kalırdı. Ham fiyatla kapanmış yıllar değişmez; günlük iniş bu yılın dosyası + düzeltme (birkaç MB). Aynı dosyalar sunucuda da aynı içerik listesiyle sunulabilir; programda sadece adres değişir.
 - **Sınırlar:** (1) Hacim kaynaktaki gibi bölünmeye göre düzeltilmiş: bölünmede o sembolün yılları bir kez değişir. (2) Geri kurulan düzeltilmiş fiyat çarpan adımlarındaki toleransla (1e-5) ve float32 ile ≤ 2e-5 göreli hata taşır. (3) Ham kapanışı okunamayan gün komşu günün çarpanını alır.
+## 12.12: Formül dilinde hesapta doğru = 1, yanlış = 0 (G-600)
+
+Matriks/MetaStock taramaları "COLA+COLB+…>3" gibi koşul sayar. Önceden `(a > b) + (c > d)` numpy'da mantıksal "veya" veriyordu (yanlış sonuç, hata yok). Artık hesapta doğru 1, yanlış 0 sayılır. İstisna (kayıtlı formüller bozulmasın): iki mantıksal değerin `*`'ı "ve", `+`'sı "veya" olarak kalır ve sonuç mantıksaldır. Sayım yazarken çıkarma ile başla ya da `iff(koşul, 1, 0)` kullan (ör. `a - b + c`).
+
+## 12.12: Topluluk taramalarında Ichimoku bulutu 26 mum kaydırılmış (G-600)
+
+Vela'nın `ichimoku` göstergesi bulutu kaydırmadan verir. Matriks taramaları "fiyat bulutun üstünde" derken o güne çizilmiş bulutu (26 mum önce hesaplanan) kullanır; bu yüzden hazır taramalarda `shift(ichimoku(column="senkou_a"), 26)` yazıldı. Geleceğe bakmaz. OTT çizgisi de yaygın tanımdaki gibi 2 mum geriden gelir.
+
+## 2026-12-12 · Siyasi ve dünya haberleri RSS taramasına eklendi; akış başına başlık sınırı (G-481)
+
+- **Karar (Yağız):** Büyük siyasi haberler de taranır. **Karar (Claude):** 9 akış: AA Güncel ve Dünya, TRT Haber Gündem ve Dünya, BBC World, Al Jazeera, The Guardian World, NYT World, DW. Reuters yok: 2020'den beri herkese açık RSS yayımlamıyor (Google News üzerinden kurulan akış Reuters'ın kendi akışı değil, bağlantıları news.google.com'a gider).
+- **Akış başına 15 başlık, toplam 120:** dünya akışları günde 30–60 başlık verir; sınır olmadan en yeni başlıklar sıralamasında ekonomi akışlarını modelden iterdi. 120 başlık ücretsiz anahtarın istem boyuna sığar (~12.000 karakter).
+- **Akışlar birlikte okunur:** 19 akış sırayla okunsa zaman aşımına düşen her akış 30 sn bekletirdi.
+- **Sınırlar:** (1) Siyasi başlıklar çoğu kez olay listesinde karşılık bulmaz: jeopolitik türlere (GPR vekil ölçüsü) ya da "listede yok"a düşer; geçmiş etkisi ölçülemez. Siyasi olayların geçmişi GDELT görevinde. (2) AA Dünya ve TRT adresleri akış listesi sitelerinden ya da adres kalıbından alındı; bulut ortamından denenemedi, okunamayan kaynak tarama satırında adıyla görünür. (3) NYT ve bazı siteler ücret duvarlıdır: sayfa okunamazsa başlık kullanılır.

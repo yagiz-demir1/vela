@@ -43,8 +43,9 @@ from vela.causal import ask as ask_module, events, question, situation
 from vela.data import news
 
 WINDOW_HOURS = 48  # bundan eski başlık taranmaz
-MAX_TITLES = 80  # modele giden en çok başlık (en yeniler)
-MAX_ITEMS = 10  # modelden kabul edilen en çok satır
+MAX_TITLES = 120  # modele giden en çok başlık (en yeniler); G-481: siyasi akışlarla 80'den 120'ye
+MAX_PER_FEED = 15  # bir akıştan alınan en çok başlık (en yeniler): kalabalık dünya akışı ekonomiyi itmesin (G-481)
+MAX_ITEMS = 12  # modelden kabul edilen en çok satır
 MAX_AGE_HOURS = 3  # bu kadar yeni bir tarama varsa yeniden taranmaz
 READ_PAGES = 5  # önemli bulunan başlıklardan en çok bu kadarının sayfası okunur (G-478)
 PAGE_CHARS = 3000  # sayfa metninden modele giden en çok karakter
@@ -69,14 +70,31 @@ FEEDS: tuple[news.Source, ...] = (
     news.Source("investing_doviz", "Investing.com Forex", "US", url="https://www.investing.com/rss/news_1.rss"),
     news.Source("bloomberght", "Bloomberg HT", "TR", url="https://www.bloomberght.com/rss/tum-haberler.xml"),
     news.Source("aa_ekonomi", "Anadolu Ajansı Ekonomi", "TR", url="https://www.aa.com.tr/tr/rss/default?cat=ekonomi"),
+    # G-481 (Yağız 12.12): büyük siyasi ve dünya haberleri. Reuters 2020'den beri RSS yayımlamıyor (yok).
+    news.Source("aa_guncel", "Anadolu Ajansı Güncel", "TR", url="https://www.aa.com.tr/tr/rss/default?cat=guncel"),
+    news.Source("aa_dunya", "Anadolu Ajansı Dünya", "TR", url="https://www.aa.com.tr/tr/rss/default?cat=dunya"),
+    news.Source("trt_gundem", "TRT Haber Gündem", "TR", url="https://www.trthaber.com/gundem_articles.rss"),
+    news.Source("trt_dunya", "TRT Haber Dünya", "TR", url="https://www.trthaber.com/dunya_articles.rss"),
+    news.Source("bbc_dunya", "BBC World", "UK", url="https://feeds.bbci.co.uk/news/world/rss.xml"),
+    news.Source("aljazeera", "Al Jazeera", "QA", url="https://www.aljazeera.com/xml/rss/all.xml"),
+    news.Source("guardian_dunya", "The Guardian World", "UK", url="https://www.theguardian.com/world/rss"),
+    news.Source("nyt_dunya", "New York Times World", "US", url="https://rss.nytimes.com/services/xml/rss/nyt/World.xml"),
+    news.Source("dw", "DW News", "DE", url="https://rss.dw.com/rdf/rss-en-top"),
 )
+POLITICAL = frozenset({"aa_guncel", "aa_dunya", "trt_gundem", "trt_dunya", "bbc_dunya", "aljazeera", "guardian_dunya",
+                       "nyt_dunya", "dw"})  # konu "siyaset" (siyaset ve dünya); diğerleri "ekonomi"
+# Akış adresi ile haber sayfası ayrı sunucudaysa (BBC: akış bbci.co.uk, haber bbc.com) sayfa sitesi de yazılır (G-481)
+PAGE_SITES = {"bbc_dunya": ("bbc.com", "bbc.co.uk")}
+READ_WORKERS = 8  # akışlar birlikte okunur: biri zaman aşımına düşse de diğerleri beklemez
 
 PROMPT = """Bugün {today}. Aşağıda haber sitelerinden alınmış numaralı haber başlıkları var. Görevin piyasaları (hisse,
 endeks, döviz, faiz, emtia) etkileyebilecek başlıkları seçip sabit olay türlerine çevirmek.
 
 Kurallar:
 - Sadece gerçekten önemli başlıkları yaz: merkez bankası ve hükümet kararları, makro veri açıklamaları, jeopolitik
-  gelişmeler, büyük şirket haberleri, sert piyasa hareketleri. Magazin, yorum, tavsiye ve tekrar başlıklarını atla.
+  gelişmeler, büyük şirket haberleri, sert piyasa hareketleri. Büyük siyasi gelişmeler de önemlidir: seçim ve sonucu,
+  hükümet değişikliği, savaş, çatışma, ateşkes ve barış görüşmesi, yaptırım ve ticaret kısıtlaması. Magazin, yorum,
+  tavsiye, yerel asayiş ve tekrar başlıklarını atla.
 - En çok {count} satır; her başlık için en çok bir satır. Önemli başlık yoksa boş liste ver.
 - "n": başlığın numarası. "type": aşağıdaki kodlardan biri; listede karşılığı yoksa "{other}". Kod uydurma.
 - "summary": başlığın ne dediğini anlatan tek cümle Türkçe özet. Başlıkta olmayan bilgi, yorum ya da fiyat tahmini ekleme.
@@ -138,21 +156,34 @@ def collect(fetch: news.Fetch, moment: pd.Timestamp,
     moment = pd.Timestamp(moment)
     found: dict[str, dict] = {}
     failed: dict[str, str] = {}
-    for source in feeds:
+
+    def read(source: news.Source):
         try:
-            items = source.read(fetch)
+            return source.read(fetch), None
         except Exception as error:  # bir kaynak diğerlerini durdurmaz
-            failed[source.title] = f"{type(error).__name__}: {error}"[:200]
+            return None, f"{type(error).__name__}: {error}"[:200]
+
+    with ThreadPoolExecutor(max_workers=max(1, min(READ_WORKERS, len(feeds)))) as pool:
+        answers = list(pool.map(read, feeds))  # akış sırasıyla birleşir: eşit zamanlı aynı başlıkta öndeki kalır
+    for source, (items, error) in zip(feeds, answers):
+        if error is not None:
+            failed[source.title] = error
             continue
         if not items:
             failed[source.title] = "akışta okunabilen başlık yok"
             continue
-        for item in items:
+        topic = "siyaset" if source.code in POLITICAL else "ekonomi"
+        recent = []
+        for order, item in enumerate(items):
             at = pd.to_datetime(item["published_utc"] or None, errors="coerce", utc=True)
             at = None if pd.isna(at) else at.tz_localize(None)
             if at is not None and not pd.Timedelta(days=-1) <= moment - at <= pd.Timedelta(hours=WINDOW_HOURS):
                 continue
-            row = {"title": item["title"], "url": item["url"], "source": source.title, "at": at}
+            recent.append((at, order, item))
+        # G-481: akış başına en çok MAX_PER_FEED başlık (en yeniler; tarihsizler sonda, akış sırası korunur)
+        recent.sort(key=lambda entry: (entry[0] is None, -(entry[0].value if entry[0] is not None else 0), entry[1]))
+        for at, _, item in recent[:MAX_PER_FEED]:
+            row = {"title": item["title"], "url": item["url"], "source": source.title, "topic": topic, "at": at}
             old = found.get(_key(item["title"]))
             if old is None or (at is not None and (old["at"] is None or at > old["at"])):
                 found[_key(item["title"])] = row
@@ -160,10 +191,18 @@ def collect(fetch: news.Fetch, moment: pd.Timestamp,
         raise Unreadable("Hiçbir haber kaynağı okunamadı (" + "; ".join(f"{k}: {v}" for k, v in failed.items())[:600] + ")")
     dated = sorted((row for row in found.values() if row["at"] is not None), key=lambda row: row["at"], reverse=True)
     rows = (dated + [row for row in found.values() if row["at"] is None])[:MAX_TITLES]
-    return [{"n": n, "title": row["title"], "url": row["url"], "source": row["source"],
+    return [{"n": n, "title": row["title"], "url": row["url"], "source": row["source"], "topic": row["topic"],
              "date": (row["at"] if row["at"] is not None else moment).strftime("%Y-%m-%d"),
              "published": row["at"].strftime(situation.STAMP) if row["at"] is not None else ""}
             for n, row in enumerate(rows, start=1)], failed
+
+
+def topics(rows: list[dict]) -> dict[str, int]:
+    """Taranan başlıkların konuya göre sayısı (G-481): {"ekonomi": n, "siyaset": m}."""
+    counts = {"ekonomi": 0, "siyaset": 0}
+    for row in rows:
+        counts[row.get("topic", "ekonomi")] += 1
+    return counts
 
 
 def schema(codes: list[str]) -> dict:
@@ -211,12 +250,14 @@ def parse(text: str, rows: list[dict], codes: set[str]) -> tuple[list[dict], lis
 
 
 def sites(feeds: tuple[news.Source, ...]) -> set[str]:
-    """Akışların kendi siteleri: akış adresinin sunucusu, baştaki "www" / "feeds" / "rss" etiketi atılmış."""
+    """Akışların kendi siteleri: akış adresinin sunucusu, baştaki "www" / "feeds" / "rss" etiketi atılmış; ayrıca
+    `PAGE_SITES` (haberin sayfası akıştan başka sunucudaysa)."""
     out = set()
     for source in feeds:
         host = (urllib.parse.urlsplit(source.url or "").hostname or "").lower()
         first, _, rest = host.partition(".")
         out.add(rest if first in ("www", "feeds", "rss") and "." in rest else host)
+        out.update(PAGE_SITES.get(source.code, ()))
     return out - {""}
 
 
@@ -347,7 +388,8 @@ def run(panel: pd.DataFrame, ask: Callable[..., str], *, cache: situation.Cache,
         feeds: tuple[news.Source, ...] | None = None) -> dict:
     """Genel gündem: ölçülen son olaylar + RSS başlıklarından çıkarılan olay türleri (`situation.run` biçiminde).
 
-    Ek alanlar: `provider` = "rss", `scanned` (modele giden başlık sayısı), `failed` (okunamayan kaynaklar), `read`
+    Ek alanlar: `provider` = "rss", `scanned` (modele giden başlık sayısı), `topics` (konuya göre başlık sayısı,
+    G-481), `failed` (okunamayan kaynaklar), `read`
     ({"tried": sayfası açılmaya çalışılan satır, "ok": sayfadan kesinleşen satır}). Haber satırlarında `basis`: "sayfa" (özet ve tür
     sayfa metninden) ya da "baslik" (+ `basis_why`: okunamadi | metin_yok | site_disi | sira_disi | teyit_yok).
     `fetch` verilirse (test) sayfalar da onunla okunur; verilmezse akışlar `news.default_fetch`, sayfalar `page_fetch` ile.
@@ -377,6 +419,7 @@ def run(panel: pd.DataFrame, ask: Callable[..., str], *, cache: situation.Cache,
         confirm(ask, kept, read_pages(kept, fetch or page_fetch(own), own), catalog, moment)
     found = {"inferred": situation._with_history(kept, catalog, library), "rejected": len(rejected),
              "sources": [{"title": item["headline"], "url": item["url"]} for item in kept], "scanned": len(rows),
+             "topics": topics(rows),
              "failed": failed, "model": None,
              "read": {"tried": sum(item.get("basis_why") not in ("sira_disi", "site_disi") for item in kept),
                       "ok": sum(item.get("basis") == "sayfa" for item in kept)}}

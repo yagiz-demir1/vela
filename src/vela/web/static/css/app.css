@@ -439,7 +439,7 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 /* G-520: hazır koşul menüsü ve kutucuklar */
 #tarayici .kosul-satiri .menulu-dugme { display: inline-block; } /* sayfa açıkken grafik menüleri gizleyen kuralı aşar */
 .kosul-satiri { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.kosul-menusu { grid-template-columns: repeat(4, minmax(200px, 1fr)); gap: 0 6px; min-width: min(940px, 90vw); max-height: min(70vh, 560px); padding: 4px 0; }
+.kosul-menusu { grid-template-columns: repeat(5, minmax(190px, 1fr)); gap: 0 6px; min-width: min(1180px, 95vw); max-height: min(70vh, 560px); padding: 4px 0; }
 .kosul-menusu button { padding: 5px 12px; font-size: 12px; }
 .kosul-kutucuklari { display: flex; flex-wrap: wrap; gap: 6px; }
 .kosul-kutucuklari.elle-degisti { opacity: 0.55; }

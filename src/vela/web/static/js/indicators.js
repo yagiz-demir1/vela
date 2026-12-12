@@ -74,6 +74,7 @@ const PARAM_LABELS = {
   d: 'D uzunluğu', atr_window: 'ATR uzunluğu', mult: 'Çarpan',
   period: 'Dönem (0 gün, 1 hafta, 2 ay, 3 yıl)', annual: 'Yıldaki mum sayısı', // 11.12 (G-200)
   short: 'Kısa', mid: 'Orta', long: 'Uzun', offset: 'Kaydırma (0–1)', sigma: 'Sigma', // 11.12 (G-230)
+  percent: 'Yüzde', hl: 'En yüksek/düşük uzunluğu', vfactor: 'Hacim çarpanı', // 12.12 (G-600)
 };
 // Aynı anahtar göstergeye göre farklı anlam taşıyabilir (Stokastik'te k bir uzunluktur).
 const PARAM_LABELS_BY_INDICATOR = {
