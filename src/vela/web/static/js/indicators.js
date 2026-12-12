@@ -77,6 +77,8 @@ const PARAM_LABELS = {
   percent: 'Yüzde', hl: 'En yüksek/düşük uzunluğu', vfactor: 'Hacim çarpanı', // 12.12 (G-600)
   kaynak: 'Kaynak (0 kapanış, 1 (Y+D+2K)/4)', // G-601
   pivot: 'Tepe/dip doğrulama mumu', lag: 'Gecikme (mum)', // G-602
+  slowing: 'Yavaşlatma', smooth: 'İlk düzeltme', double: 'İkinci düzeltme', // G-603
+  first: 'İlk düzeltme', second: 'İkinci düzeltme',
 };
 // Aynı anahtar göstergeye göre farklı anlam taşıyabilir (Stokastik'te k bir uzunluktur).
 const PARAM_LABELS_BY_INDICATOR = {
@@ -177,6 +179,13 @@ const OUTPUT_LABELS_BY_INDICATOR = {
   oto_trend: { ust: 'Üst', orta: 'Orta', alt: 'Alt' },
   oto_trend_kirilimi: { yukari_kirdi: 'Yukarı kırdı', asagi_kirdi: 'Aşağı kırdı' },
   pozitif_uyumsuzluk: { toplam: 'Toplam', di: 'DI farkı', karma: 'Karma', ult: 'Ultimate', mo: 'Momentum' },
+  // 12.12 (G-603): puan sistemi ve eksik göstergeleri
+  oscp: { oscp: 'OSCP' },
+  stoch_yavas: { k: '%K', d: '%D' },
+  smi: { smi: 'SMI' },
+  pmo: { pmo: 'PMO', sinyal: 'Sinyal' },
+  puan_sistemi: { puan: 'Puan', osilator: 'Osilatörler', ortalama: 'Ortalamalar', ichimoku: 'Ichimoku',
+    hacim: 'Hacim', mum: 'Mum formasyonları' },
 };
 
 /** Çıktının pencerede görünen adı: bilinenler Türkçe, diğerleri büyük harfle (ör. `sma` → "SMA"). */

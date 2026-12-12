@@ -2459,7 +2459,22 @@
     "Veri paketi henüz inmedi": "Data pack not downloaded yet",
     "Veri paketi kapalı: anahtar yok (anahtarlar.env → VELA_VERI_ANAHTARI)": "Data pack off: no key (anahtarlar.env → VELA_VERI_ANAHTARI)",
     "anahtar yok": "no key",
-    "Gece hazırlanan fiyat paketi (gizli vela-veri deposu, anahtarlar.env → VELA_VERI_ANAHTARI). Paketteki semboller Yahoo'ya gitmeden açılır; Yahoo sadece paketten sonraki günler ve paketsiz semboller için kullanılır.": "Price pack prepared overnight (private vela-veri repository, anahtarlar.env → VELA_VERI_ANAHTARI). Symbols in the pack open without asking Yahoo; Yahoo is used only for days after the pack and for symbols not in it."
+    "Gece hazırlanan fiyat paketi (gizli vela-veri deposu, anahtarlar.env → VELA_VERI_ANAHTARI). Paketteki semboller Yahoo'ya gitmeden açılır; Yahoo sadece paketten sonraki günler ve paketsiz semboller için kullanılır.": "Price pack prepared overnight (private vela-veri repository, anahtarlar.env → VELA_VERI_ANAHTARI). Symbols in the pack open without asking Yahoo; Yahoo is used only for days after the pack and for symbols not in it.",
+    "Puan": "Score",
+    "Kıvanç'ın puan sistemi: 69 koşuldan kaçı sağlanıyor (Topluluk taramaları)": "Kivanc's score system: how many of 69 conditions hold (Community scans)",
+    "Puan sistemi: puan en az": "Score system: score at least",
+    "TEMV() yok (en çok 69 puan); LASTVALUE yerine o günün değeri": "No TEMV() (at most 69 points); value of that day instead of LASTVALUE",
+    "puan sistemi.mex · Yazar: @fr3762 Kivanc · TEMV() yok (en çok 69 puan); LASTVALUE yerine o günün değeri": "puan sistemi.mex · Author: @fr3762 Kivanc · No TEMV() (at most 69 points); value of that day instead of LASTVALUE",
+    "Fiyat osilatörü (puan)": "Price oscillator (points)",
+    "Yavaş stokastik": "Slow stochastic",
+    "Stokastik Momentum Endeksi (SMI)": "Stochastic Momentum Index (SMI)",
+    "Fiyat Momentum Osilatörü (PMO)": "Price Momentum Oscillator (PMO)",
+    "Puan sistemi (Kıvanç, 69 koşul)": "Score system (Kivanc, 69 conditions)",
+    "Osilatörler": "Oscillators",
+    "Mum formasyonları": "Candle patterns",
+    "Yavaşlatma": "Slowing",
+    "İlk düzeltme": "First smoothing",
+    "İkinci düzeltme": "Second smoothing"
   },
   "scoped": {
     "#ayarlar-tema": {

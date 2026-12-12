@@ -204,7 +204,7 @@ def test_menu_starts_with_custom_button_and_search_filters(app):
     assert menu_names(app) == ["supertrend"]
     app.page.fill("#gosterge-ara", "hacim")  # grup adı da aranır
     assert set(menu_names(app)) == {"obv", "mfi", "cmf", "vwma", "vwap", "ad", "chaikin_osc", "force",
-                                    "ekosistem"}  # G-200, G-230; G-601: Ekosistem puanının hacim parçası
+                                    "ekosistem", "puan_sistemi"}  # G-200, G-230; G-601/G-603: puanların hacim parçası
     app.page.fill("#gosterge-ara", "ortalama")
     filtered = menu_names(app)
     assert "sma" in filtered and "ema" in filtered and "rsi" not in filtered

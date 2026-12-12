@@ -593,3 +593,38 @@ register(IndicatorDef(
     func=lambda prices: topluluk_yaklasik.divergence_table(prices),
     param_specs={}, outputs=["toplam", "rsi", "cci", "mfi", "macd", "di", "karma", "obv", "ult", "mo"],
     display="panel", title="Pozitif uyumsuzluk (9 gösterge)"))
+
+# G-603: puan sistemi (Kıvanç, 70 koşul) ve eksik göstergeleri
+from vela.indicators import puan  # noqa: E402
+
+register(IndicatorDef(
+    name="oscp",
+    func=lambda prices, fast=5, slow=22: pd.DataFrame({"oscp": puan.oscp(prices["close"], int(fast), int(slow))}),
+    param_specs={"fast": _WINDOW(5, 1, 200), "slow": _WINDOW(22, 2, 500)}, outputs=["oscp"], display="panel",
+    levels=(0,), title="Fiyat osilatörü (puan)"))
+
+register(IndicatorDef(
+    name="stoch_yavas",
+    func=lambda prices, window=5, slowing=5, d=3: puan.slow_stochastic(
+        prices["high"], prices["low"], prices["close"], int(window), int(slowing), int(d)),
+    param_specs={"window": _WINDOW(5, 1, 200), "slowing": _WINDOW(5, 1, 50), "d": _WINDOW(3, 1, 50)},
+    outputs=["k", "d"], display="panel", levels=(20, 80), title="Yavaş stokastik"))
+
+register(IndicatorDef(
+    name="smi",
+    func=lambda prices, window=5, smooth=3, double=3: pd.DataFrame({"smi": puan.smi(
+        prices["high"], prices["low"], prices["close"], int(window), int(smooth), int(double))}),
+    param_specs={"window": _WINDOW(5, 1, 200), "smooth": _WINDOW(3, 1, 50), "double": _WINDOW(3, 1, 50)},
+    outputs=["smi"], display="panel", levels=(-40, 40), title="Stokastik Momentum Endeksi (SMI)"))
+
+register(IndicatorDef(
+    name="pmo",
+    func=lambda prices, first=35, second=20, signal=10: puan.pmo(prices["close"], int(first), int(second), int(signal)),
+    param_specs={"first": _WINDOW(35, 2, 200), "second": _WINDOW(20, 2, 200), "signal": _WINDOW(10, 1, 100)},
+    outputs=["pmo", "sinyal"], display="panel", levels=(0,), title="Fiyat Momentum Osilatörü (PMO)"))
+
+register(IndicatorDef(
+    name="puan_sistemi",
+    func=lambda prices: puan.score(prices),
+    param_specs={}, outputs=["puan", "osilator", "ortalama", "ichimoku", "hacim", "mum"], display="panel",
+    title="Puan sistemi (Kıvanç, 69 koşul)"))

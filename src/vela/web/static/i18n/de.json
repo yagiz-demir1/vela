@@ -2459,7 +2459,22 @@
     "Veri paketi henüz inmedi": "Datenpaket noch nicht heruntergeladen",
     "Veri paketi kapalı: anahtar yok (anahtarlar.env → VELA_VERI_ANAHTARI)": "Datenpaket aus: kein Schlüssel (anahtarlar.env → VELA_VERI_ANAHTARI)",
     "anahtar yok": "kein Schlüssel",
-    "Gece hazırlanan fiyat paketi (gizli vela-veri deposu, anahtarlar.env → VELA_VERI_ANAHTARI). Paketteki semboller Yahoo'ya gitmeden açılır; Yahoo sadece paketten sonraki günler ve paketsiz semboller için kullanılır.": "Über Nacht vorbereitetes Kurspaket (privates Repository vela-veri, anahtarlar.env → VELA_VERI_ANAHTARI). Symbole im Paket öffnen ohne Yahoo-Abfrage; Yahoo wird nur für Tage nach dem Paket und für Symbole außerhalb des Pakets genutzt."
+    "Gece hazırlanan fiyat paketi (gizli vela-veri deposu, anahtarlar.env → VELA_VERI_ANAHTARI). Paketteki semboller Yahoo'ya gitmeden açılır; Yahoo sadece paketten sonraki günler ve paketsiz semboller için kullanılır.": "Über Nacht vorbereitetes Kurspaket (privates Repository vela-veri, anahtarlar.env → VELA_VERI_ANAHTARI). Symbole im Paket öffnen ohne Yahoo-Abfrage; Yahoo wird nur für Tage nach dem Paket und für Symbole außerhalb des Pakets genutzt.",
+    "Puan": "Punkte",
+    "Kıvanç'ın puan sistemi: 69 koşuldan kaçı sağlanıyor (Topluluk taramaları)": "Kivancs Punktesystem: wie viele von 69 Bedingungen erfüllt sind (Community-Scans)",
+    "Puan sistemi: puan en az": "Punktesystem: Punkte mindestens",
+    "TEMV() yok (en çok 69 puan); LASTVALUE yerine o günün değeri": "Kein TEMV() (höchstens 69 Punkte); Tageswert statt LASTVALUE",
+    "puan sistemi.mex · Yazar: @fr3762 Kivanc · TEMV() yok (en çok 69 puan); LASTVALUE yerine o günün değeri": "puan sistemi.mex · Autor: @fr3762 Kivanc · Kein TEMV() (höchstens 69 Punkte); Tageswert statt LASTVALUE",
+    "Fiyat osilatörü (puan)": "Preisoszillator (Punkte)",
+    "Yavaş stokastik": "Langsamer Stochastik",
+    "Stokastik Momentum Endeksi (SMI)": "Stochastic Momentum Index (SMI)",
+    "Fiyat Momentum Osilatörü (PMO)": "Price Momentum Oscillator (PMO)",
+    "Puan sistemi (Kıvanç, 69 koşul)": "Punktesystem (Kivanc, 69 Bedingungen)",
+    "Osilatörler": "Oszillatoren",
+    "Mum formasyonları": "Kerzenmuster",
+    "Yavaşlatma": "Glättung",
+    "İlk düzeltme": "Erste Glättung",
+    "İkinci düzeltme": "Zweite Glättung"
   },
   "scoped": {
     "#ayarlar-tema": {
