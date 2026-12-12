@@ -301,28 +301,112 @@ function situationAnswer(result) {
   return nodes;
 }
 
+// --- zincir (G-474) -----------------------------------------------------------------------------------------------------
+
+// Adımın türü: kimin sözü olduğu. Ölçüm etiketi ayrıdır (adımın olay türü → tahmin edilen seri).
+const STEP_KIND = { oncul: ['Öncül (doğrulanmadı)', 'bilgi'], haber: ['Haber', 'tamam'], cikarim: ['YZ çıkarımı', 'uyari'] };
+const STEP_MEASURE = {
+  destekliyor: ['Ölçüldü: tahmini destekliyor', 'tamam'], ters: ['Ölçüldü: tersini gösteriyor', 'uyari'],
+  'fark yok': ['Ölçüldü: belirgin fark yok', 'bilgi'], 'örnek az': ['Ölçülemedi: örnek az', 'bilgi'],
+  'geçmiş yok': ['Ölçülemedi: geçmiş kaydı yok', 'bilgi'], kendisi: ['Tahmin edilen serinin kendi hareketi', 'bilgi'],
+};
+
+function chainStep(step) {
+  const row = element('li', 'nd-zincir-adim');
+  row.dataset.tur = step.kind;
+  row.append(tools.badge(...STEP_KIND[step.kind]), ' ', tools.dataSpan(step.text));
+  if (step.news) {
+    const source = element('span', 'soluk-not nd-tek-ozet');
+    source.append('Kaynak:', ' ', tools.dataSpan(`${step.news.source || '–'} · ${step.news.date}`));
+    row.append(source);
+  }
+  const measure = step.measure;
+  if (!measure) return row;
+  row.dataset.olcum = measure.status;
+  const line = element('span', 'soluk-not nd-tek-ozet');
+  line.append(tools.badge(...STEP_MEASURE[measure.status]), ' ', element('span', '', step.event.title));
+  if (measure.p_up !== null) {
+    line.append(': ', element('span', '', `Olaydan ${measure.days} işlem günü sonra hedef ${measure.n} örneğin ${tools.pct(measure.p_up)} kadarında olay öncesinin üstündeydi; olağan günlerde bu oran ${tools.pct(measure.base_rate)}.`));
+  }
+  if (measure.after?.status === 'destekliyor') line.append(' ', element('span', '', 'İlk tepkiden sonraki günlerde de aynı yönde belirgin.'));
+  row.append(line);
+  return row;
+}
+
+function chainCard(chain, index) {
+  const card = element('div', 'nd-kart nd-zincir-kart');
+  const head = element('div', 'nd-tek-baslik');
+  head.append(element('strong', '', `Zincir ${index + 1}`), tools.dataSpan(chain.mechanism));
+  const steps = element('ol', 'nd-zincir-adimlar');
+  steps.append(...chain.steps.map(chainStep));
+  const prediction = chain.prediction;
+  const up = prediction.direction === 'yukari';
+  const claim = element('p', 'nd-tek-cumle nd-zincir-tahmin');
+  const name = tools.dataSpan(prediction.label);
+  claim.append(element('strong', '', 'Tahmin:'), ' ', name, ' ',
+    element('span', '', up ? `${prediction.days} işlem günü sonra bugünkünden yüksek olur.` : `${prediction.days} işlem günü sonra bugünkünden düşük olur.`));
+  // Taban oran tahmin edilen yönün oranıdır (sunucu hesaplar); serinin geçmişi süreden kısaysa yoktur.
+  const base = element('p', 'soluk-not', prediction.base_rate === null ? 'Taban oran hesaplanamadı: serinin geçmişi bu süre için kısa.' : up
+    ? `Taban oran: hiçbir şey bilmeden bu seri ${prediction.days} işlem günü sonra günlerin ${tools.pct(prediction.base_rate)} kadarında daha yüksekti (${prediction.n} gün).`
+    : `Taban oran: hiçbir şey bilmeden bu seri ${prediction.days} işlem günü sonra günlerin ${tools.pct(prediction.base_rate)} kadarında daha düşüktü (${prediction.n} gün).`);
+  const counts = chain.counts;
+  card.append(head, steps, claim, base, element('p', 'soluk-not',
+    `${counts.steps} adımın ${counts.inferred} tanesi YZ çıkarımı; ${counts.measured} adım ölçüldü, ${counts.supporting} tanesi tahmini destekliyor. Zincirin bütünü için olasılık hesaplanmaz.`));
+  return card;
+}
+
+function chainAnswer(result) {
+  const head = element('div', 'nd-tek-baslik');
+  if (result.label) {
+    const name = element('strong', '', result.label);
+    name.translate = false;
+    head.append(name);
+  }
+  head.append(tools.badge('Haberden zincir', 'bilgi'),
+    element('span', 'soluk-not', 'Zincirleri yapay zeka kurdu; etiketler ve sayılar motorun ölçümü.'), element('span', 'soluk-not', `Veri: ${result.as_of}`));
+  const nodes = [head];
+  const search = result.situation?.search;
+  if (search?.status === 'hedef yok') nodes.push(element('p', 'nd-uyari', search.message));
+  else if (result.situation) nodes.push(searchLine(result.situation));
+  if (result.news.length) {
+    const list = element('ol', 'soluk-not nd-zincir-haberler');
+    list.append(...result.news.map((item) => element('li', '', tools.dataSpan(`[${item.date}] ${item.summary} (${item.source || '–'})`))));
+    nodes.push(details(`Zincire verilen haberler (${result.news.length})`, list));
+  }
+  nodes.push(...result.chains.map(chainCard));
+  if (result.rejected.length) nodes.push(element('p', 'soluk-not', `${result.rejected.length} zincir biçim denetiminden geçmedi ve gösterilmedi.`));
+  nodes.push(element('p', 'soluk-not', result.note));
+  // Vekil ölçü notları: biri diğerinin başıysa (yatışma notu sıçrama notunu içerir) sadece uzunu gösterilir
+  const notes = [...new Set(result.chains.flatMap((chain) => chain.steps.map((step) => step.note)).filter(Boolean))];
+  nodes.push(...notes.filter((note) => !notes.some((other) => other !== note && other.startsWith(note))).map((note) => element('p', 'soluk-not', note)));
+  return nodes;
+}
+
 // --- kutu ---------------------------------------------------------------------------------------------------------------
 
 function render(result) {
+  if (result.mode === 'zincir') { $('nd-tek-sonuc').replaceChildren(...chainAnswer(result)); return; }
   const body = { olay: eventAnswer, hisse: stockAnswer, durum: situationAnswer }[result.mode](result);
   $('nd-tek-sonuc').replaceChildren(...header(result), ...body);
 }
 
 async function send(body) {
-  const button = $('nd-tek-sor');
-  if (button.disabled) return; // iş sürerken ya da veri hazır değilken Enter yeni istek göndermez
+  const button = $(body.chain ? 'nd-tek-zincir' : 'nd-tek-sor');
+  if ($('nd-tek-sor').disabled || $('nd-tek-zincir').disabled) return; // iş sürerken ya da veri hazır değilken yeni istek gitmez
   last = { ...body, refresh: false };
-  await tools.run(button, body.news ? 'Soru çözülüyor, haberler aranıyor ve ölçülüyor…' : 'Soru çözülüyor ve ölçülüyor…', async () => {
+  const message = body.chain ? 'Gemini zincir kuruyor, motor adımları ölçüyor…'
+    : body.news ? 'Soru çözülüyor, haberler aranıyor ve ölçülüyor…' : 'Soru çözülüyor ve ölçülüyor…';
+  await tools.run(button, message, async () => {
     render(await askCausal(body));
     return 'Bitti.';
   });
 }
 
-function ask() {
+function ask(chain = false) {
   if ($('nd-tek-sor').disabled) return undefined;
   const question = $('nd-tek-metin').value.trim();
-  if (question.length < 3) { tools.setStatus('Bir soru yaz.', 'hata'); return undefined; }
-  return send({ question, target: $('nd-tek-hedef').value || null, news: $('nd-tek-haber').checked, strong: tools.strong() });
+  if (question.length < 3) { tools.setStatus(chain ? 'Bir gelişme yaz.' : 'Bir soru yaz.', 'hata'); return undefined; }
+  return send({ question, target: $('nd-tek-hedef').value || null, news: $('nd-tek-haber').checked, strong: tools.strong(), chain });
 }
 
 /** Hedef listesi: fiyat serileri (hisseler dahil); ilk seçenek "sorudan anla". */
@@ -350,7 +434,8 @@ export async function loadAskTargets() {
 
 export function setupAsk(helpers) {
   tools = helpers;
-  $('nd-tek-sor').addEventListener('click', ask);
+  $('nd-tek-sor').addEventListener('click', () => ask());
+  $('nd-tek-zincir').addEventListener('click', () => ask(true)); // G-474: aynı kutu, soru öncül sayılır
   $('nd-tek-metin').addEventListener('keydown', (event) => { if (event.key === 'Enter') ask(); });
   for (const button of document.querySelectorAll('#nedensellik .nd-ornek')) {
     button.addEventListener('click', () => { $('nd-tek-metin').value = button.dataset.soru; $('nd-tek-metin').focus(); });

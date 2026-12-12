@@ -11,7 +11,8 @@ arama ve Gemini önerisinde hiç yoktur.
 - `POST /api/causal/propose`: Gemini zincir önerir, motor ölçer, ileri kayda alır.
 - `POST /api/causal/question`: Türkçe soruyu tek zincir tarifine çevirir (G-153; ölçmez, deneme sayılmaz). Soruda
   geçen hisse kullanılabilir. `strong=true` ("Güçlü model (ücretli)") öneri ve soruda ücretli Pro modeli kullanır.
-- `POST /api/causal/ask`: tek soru kutusu (G-424): soru → olay etkisi, hisse görünümü ya da güncel durum.
+- `POST /api/causal/ask`: tek soru kutusu (G-424): soru → olay etkisi, hisse görünümü ya da güncel durum. `chain=true` (G-474):
+  soru öncül sayılır; Gemini zincir kurar, motor her adımı etiketler (`news_chain.build`).
 - `GET  /api/causal/event-forward`: olay tahminlerinin ileri testi (G-425); karne `events` altında sayılarını verir.
 - `POST /api/causal/loop`: otomatik araştırma döngüsünün bir turu (G-155): günlük tur sınırı, ücretli anahtara geçiş
   varsayılan kapalı (`paid_fallback`), hisse sadece `stocks=true` ile. `GET /api/causal/loop`: bugünkü tur sayacı.
@@ -41,7 +42,7 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
-from vela.causal import analog, ask as ask_module, auto, chain_card, confound, deep, events, explain, forward, loop, propose, question, scorecard, search, sharp, situation, stock_view, trials, workspace
+from vela.causal import analog, ask as ask_module, auto, chain_card, confound, deep, events, explain, forward, loop, news_chain, propose, question, scorecard, search, sharp, situation, stock_view, trials, workspace
 from vela.data import news, news_sync
 
 MARKETS = {"BIST": "close:XU100.IS", "XETRA": "close:^GDAXI", "NASDAQ": "close:^NDX", "NYSE": "close:^GSPC",
@@ -145,6 +146,7 @@ class AskBody(BaseModel):
     news: bool = False  # durum kipinde Google aramalı haber taraması (ücretli anahtar; aylık sınıra sayılır)
     strong: bool = False
     refresh: bool = False  # G-470: son 24 saatte aranmış olsa da haberleri yeniden ara
+    chain: bool = False  # G-474: soru bir öncül sayılır; Gemini zincir kurar, motor adımları etiketler
 
 
 class SearchLimitBody(BaseModel):
@@ -321,6 +323,10 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
                 raise ask_module.SearchFailed(f"Gemini: {error}") from None
 
         try:
+            if body.chain:  # G-474: zinciri model kurar (kural tabanlı yedeği yok); her adımı motor etiketler
+                return news_chain.build(panel, body.question.strip(), symbols=work.symbols, labels=names,
+                                        register=register(), ask=model, target=body.target or None,
+                                        situation=current if body.news else None)
             return ask_module.answer(panel, body.question.strip(), symbols=work.symbols, labels=names,
                                      register=register(), ask=model, target=body.target or None,
                                      situation=current if body.news else None, event_log=event_log())
