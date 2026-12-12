@@ -2489,7 +2489,25 @@
     "Mum formasyonları": "Candle patterns",
     "Yavaşlatma": "Slowing",
     "İlk düzeltme": "First smoothing",
-    "İkinci düzeltme": "Second smoothing"
+    "İkinci düzeltme": "Second smoothing",
+    "Bütün sektörler": "All sectors",
+    "Sektör süzgeci": "Sector filter",
+    "Sadece bu sektördeki hisseleri tara": "Scan only stocks in this sector",
+    "Taramayı yazıyla tarif et": "Describe the scan in words",
+    "Yazıyla tarif et: ör. hacmi artan, RSI 30 altı bankalar": "Describe in words: e.g. banks with rising volume and RSI below 30",
+    "Formüle çevir": "Turn into formula",
+    "Yapay zeka (Gemini, Strateji fikirleriyle aynı anahtar) yazdığını tarama formülüne çevirir. Formül denetlenir; kontrol edip istersen değiştirebilirsin.": "AI (Gemini, same key as Strategy ideas) turns your text into a scan formula. The formula is validated; check it and edit it if you like.",
+    "Önce taramayı yazıyla tarif et (ör. hacmi artan, RSI 30 altı bankalar).": "Describe the scan in words first (e.g. banks with rising volume and RSI below 30).",
+    "Önce taramayı yazıyla tarif et.": "Describe the scan in words first.",
+    "Yapay zeka formüle çeviriyor…": "AI is writing the formula…",
+    "Formül hazır: kontrol et, istersen değiştir, sonra \"Tara\"ya bas.": "Formula ready: check it, edit it if you like, then press \"Scan\".",
+    "Model cevabı JSON değil.": "The model's answer is not JSON.",
+    "Formül boş.": "The formula is empty.",
+    "Hammadde": "Materials",
+    "Teknoloji": "Technology",
+    "Temel tüketim": "Consumer staples",
+    "Tüketim": "Consumer",
+    "İletişim hizmetleri": "Communication services"
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -3205,6 +3223,13 @@
     "Sektördeki hisselerin verisi okunamadı ({}/{})": "Could not read data of the sector's stocks ({1}/{2})",
     "Veri paketi: {}": "Data pack: {1}",
     "Veri paketi henüz inmedi: {}": "Data pack not downloaded yet: {1}",
-    "{} sembol": "{1} symbols"
+    "{} sembol": "{1} symbols",
+    "Sektör süzgeci: {}": "Sector filter: {1}",
+    "Evren: {}": "Universe: {1}",
+    "Formüle çevrilemeyen: {}": "Could not be turned into a formula: {1}",
+    "{} evreninde bu sektörde hisse yok: {}": "No stocks in this sector in {1}: {2}",
+    "Yapay zeka geçerli bir formül üretemedi ({}). Son önerilen formül: {}": "The AI could not produce a valid formula ({1}). Last proposed formula: {2}",
+    "Yapay zeka geçerli bir formül üretemedi ({}).": "The AI could not produce a valid formula ({1}).",
+    "Formül hesaplanamadı: {}": "Formula could not be calculated: {1}"
   }
 }
