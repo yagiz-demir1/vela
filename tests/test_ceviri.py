@@ -120,7 +120,7 @@ def test_default_language_is_one_setting_shared_with_index_html():
     default = re.search(r"export const DEFAULT_LANGUAGE = '(\w+)';", script).group(1)
     assert default == "tr"
     html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
-    assert f"(localStorage.getItem('vela.dil') || '{default}') === 'en'" in html
+    assert f"(localStorage.getItem('vela.dil') || '{default}') !== '{default}'" in html  # G-450: her çeviri dili
 
 
 # --- G-160d: sunucunun kullanıcıya dönen hata mesajları -----------------------------------------------------------------
@@ -166,6 +166,96 @@ def test_server_error_messages_have_translations():
     assert len(messages) > 50  # denetim gerçekten mesaj buluyor
     missing = [f"{name}:{line} {key}" for name, line, key in messages if not _in_dictionary(key, dictionary)]
     assert missing == []
+
+
+# --- G-450: Almanca (Deutsch) sözlük `static/i18n/de.json` -----------------------------------------------------------
+
+GERMAN = STATIC_DIR / "i18n" / "de.json"
+# Almancada da olan ö, ü (ve Ö, Ü) hariç: sadece Türkçeye özgü harfler.
+TURKISH_ONLY_LETTERS = re.compile(r"[çğışÇĞİŞ]")
+
+
+def load_german() -> dict:
+    def no_duplicates(pairs):
+        keys = [key for key, _ in pairs]
+        duplicates = {key for key in keys if keys.count(key) > 1}
+        assert not duplicates, f"aynı anahtar iki kez: {sorted(duplicates)}"
+        return dict(pairs)
+
+    return json.loads(GERMAN.read_text(encoding="utf-8"), object_pairs_hook=no_duplicates)
+
+
+def _german_values(dictionary: dict) -> list[str]:
+    values = list(dictionary["exact"].values()) + list(dictionary["patterns"].values())
+    return values + [german for entries in dictionary["scoped"].values() for german in entries.values()]
+
+
+def test_german_dictionary_covers_exactly_the_english_keys():
+    # İngilizcede çevrilen her metin Almancada da çevrilir; fazlası ya da eksiği yok.
+    english, german = load_dictionary(), load_german()
+    assert set(german) == {"exact", "patterns", "scoped"}
+    for section in ("exact", "patterns"):
+        assert sorted(set(english[section]) - set(german[section])) == [], section
+        assert sorted(set(german[section]) - set(english[section])) == [], section
+    assert set(german["scoped"]) == set(english["scoped"])
+    for selector, entries in english["scoped"].items():
+        assert set(german["scoped"][selector]) == set(entries), selector
+
+
+def test_every_text_in_index_html_has_a_german_translation():
+    exact = {normalize(key) for key in load_german()["exact"]}
+    missing = sorted({text for text in index_texts() if text not in exact})
+    assert missing == []
+
+
+def test_server_error_messages_have_german_translations():
+    german = load_german()
+    missing = [f"{name}:{line} {key}" for name, line, key in _server_messages() if not _in_dictionary(key, german)]
+    assert missing == []
+
+
+def test_german_translations_are_filled_and_contain_no_turkish_letters():
+    allowed = ("anahtarlar.env", "GEMINI_UCRETLI_API_KEY", "VELA_VERI_ANAHTARI", "baslat.ps1")
+    leftovers = []
+    for value in _german_values(load_german()):
+        assert value.strip(), "boş çeviri"
+        for name in allowed:
+            value = value.replace(name, "")
+        if TURKISH_ONLY_LETTERS.search(value):
+            leftovers.append(value)
+    assert leftovers == []
+
+
+def test_german_is_not_a_copy_of_english():
+    # Uzun metinlerin çoğu İngilizceden farklı olmalı (kopyalanıp çevrilmemiş sözlük yakalanır).
+    english, german = load_dictionary(), load_german()
+    long_keys = [key for key, value in english["exact"].items() if len(value.split()) >= 4]
+    same = [key for key in long_keys if german["exact"][key] == english["exact"][key]]
+    assert len(long_keys) > 300
+    assert len(same) <= len(long_keys) // 50, same[:20]
+
+
+def test_german_pattern_placeholders_match():
+    for turkish, german in load_german()["patterns"].items():
+        count = turkish.count("{}") + turkish.count("{n}")
+        used = sorted({int(n) for n in re.findall(r"\{(\d+)\}", german)})
+        assert used == list(range(1, count + 1)), (turkish, german)
+
+
+def test_german_uses_consistent_finance_terms():
+    # Aynı kavram her yerde aynı Almanca terimle (Yağız 12.12 isteği; koordinatör notundaki terimler).
+    german = load_german()
+    english = load_dictionary()
+    pairs = [(key, english["exact"][key], value) for key, value in german["exact"].items()]
+    def uses(word):
+        return [g for _, e, g in pairs if word in e]
+    assert all("Kurs-Gewinn-Verhältnis" in g or "KGV" in g for g in uses("P/E")), "F/K → KGV"
+    assert all("Drawdown" in g for g in uses("drawdown") + uses("Drawdown"))
+    assert all("Sharpe" in g for g in uses("Sharpe"))
+    assert all("Walk-Forward" in g for g in uses("Walk-forward") + uses("walk-forward"))
+    assert all("Kausalität" in g or "kausal" in g.lower() for g in uses("Causality"))
+    assert german["exact"]["Ayarlar"] == "Einstellungen"
+    assert german["exact"]["Grafik"] == "Chart"
 
 
 def test_every_news_source_name_has_an_english_translation():

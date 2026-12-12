@@ -1,8 +1,8 @@
-// Dil (G-160, Yağız 11.12): Ayarlar → Dil'den Türkçe ya da English. Seçim bu tarayıcıda saklanır; değişince sayfa
+// Dil (G-160, Yağız 11.12; Deutsch G-450, 12.12): Ayarlar → Dil'den Türkçe, English ya da Deutsch. Seçim bu tarayıcıda saklanır; değişince sayfa
 // yeniden yüklenir. Türkçe varsayılandır ve Türkçede bu dosya hiçbir şeye dokunmaz.
 //
 // Nasıl çevrilir: metinler kodda Türkçe kalır; English seçiliyse sayfadaki yazılar (metin düğümleri ve title,
-// placeholder, aria-label, alt, label nitelikleri) `i18n/en.json` sözlüğüyle yerinde değiştirilir. Sonradan yazılan
+// placeholder, aria-label, alt, label nitelikleri) `i18n/<dil>.json` sözlüğüyle (en.json, de.json) yerinde değiştirilir. Sonradan yazılan
 // metinleri (sunucudan gelen hata mesajları dahil) MutationObserver yakalar. Böylece her sayfa modülünü tek tek
 // değiştirmek gerekmez.
 //   - `exact`: birebir metin → çeviri.
@@ -15,7 +15,8 @@
 // Sözlükte olmayan metin Türkçe kalır; `tests/test_ceviri.py` index.html'deki her metnin sözlükte olduğunu denetler.
 
 const KEY = 'vela.dil';
-export const LANGUAGES = [['tr', 'Türkçe'], ['en', 'English']];
+export const LANGUAGES = [['tr', 'Türkçe'], ['en', 'English'], ['de', 'Deutsch']];
+const LOCALES = { tr: 'tr-TR', en: 'en-US', de: 'de-DE' };
 // Dil seçmemiş kullanıcının dili (Yağız 11.12: ileride English olabilir). Değişirse index.html'deki küçük betikteki
 // aynı değer de değişir (tests/test_ceviri.py ikisinin aynı olduğunu denetler).
 export const DEFAULT_LANGUAGE = 'tr';
@@ -33,10 +34,10 @@ function stored() {
 
 const choice = stored();
 export const languageChoice = () => choice;
-/** Sayı ve tarih biçimleri için (Intl): Türkçede 'tr-TR', İngilizcede 'en-US'. */
-export const locale = () => (choice === 'en' ? 'en-US' : 'tr-TR');
+/** Sayı ve tarih biçimleri için (Intl): Türkçede 'tr-TR', İngilizcede 'en-US', Almancada 'de-DE'. */
+export const locale = () => LOCALES[choice] ?? 'tr-TR';
 
-// G-215: English seçiliyse bu sayfanın sunucuya giden her isteği dili `X-Vela-Dil` başlığıyla bildirir; sunucu
+// G-215: English (ya da Deutsch) seçiliyse bu sayfanın sunucuya giden her isteği dili `X-Vela-Dil` başlığıyla bildirir; sunucu
 // Gemini'den (nedensellik önerisi, ortak neden, "Gemini ile anlat", araştırma) o dilde cevap ister. Türkçede
 // istekler değişmez (sunucunun varsayılanı Türkçe; DEFAULT_LANGUAGE English olsa da başlık gider). Başka siteye giden isteklere başlık eklenmez.
 if (choice !== 'tr' && typeof window !== 'undefined' && window.fetch) {
@@ -90,10 +91,13 @@ export function loadDictionary(dictionary) {
 // Türkçe yazılmış sayı: "%44,8", "−%4,6", "0,337", "1.234,5". Ondalık virgülü 3 haneli ve tam kısmı 0 değilse
 // ("1,234") İngilizce binlik olabilir: dokunulmaz. Sadece kalıbın değişken parçalarına uygulanır (sözlükten geçen
 // Türkçe metin); arayüzün kendi biçimlediği sayılar zaten seçili dildedir.
+// Almanca (G-450): ayraçlar Türkçeyle aynı (1.234,5); sadece yüzde işareti boşlukla sona geçer ("44,8 %").
 const TURKISH_NUMBER = /(?<![\w.,%])([-+−]?)(%?)(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))?(?![\w,%]|\.\d)/gu;
 
-export function englishNumbers(text) {
+export function localNumbers(text, language = choice) {
+  if (language !== 'en' && language !== 'de') return text;
   return text.replace(TURKISH_NUMBER, (whole, sign, percent, integer, fraction) => {
+    if (language === 'de') return percent ? `${sign}${integer}${fraction !== undefined ? `,${fraction}` : ''} %` : whole;
     const english = fraction !== undefined && (fraction.length !== 3 || /^0+$/.test(integer));
     if (!percent && !english) return whole;
     const digits = integer.replace(/\./g, '').replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -122,7 +126,7 @@ export function t(text, depth = 0, maps = []) {
       if (pattern.needle && !key.includes(pattern.needle)) continue;
       const match = pattern.regex.exec(key);
       if (!match) continue;
-      result = pattern.english.replace(/\{(\d+)\}/g, (_, n) => englishNumbers(t(match[Number(n)] ?? '', depth + 1, maps)));
+      result = pattern.english.replace(/\{(\d+)\}/g, (_, n) => localNumbers(t(match[Number(n)] ?? '', depth + 1, maps)));
       break;
     }
   }
@@ -210,14 +214,14 @@ function observe() {
   });
 }
 
-// İngilizcede sözlük yüklenip sayfa çevrilene kadar sayfa gizli (index.html'deki küçük betik gizler): Türkçe yazılar
+// Çeviri dilinde sözlük yüklenip sayfa çevrilene kadar sayfa gizli (index.html'deki küçük betik gizler): Türkçe yazılar
 // bir an görünüp değişmesin. Sözlük okunamazsa sayfa Türkçe açılır.
 export async function startLanguage() {
   if (typeof document === 'undefined') return; // Node testleri (tests/js) sayfasız çalışır
   document.documentElement.lang = choice;
   if (choice === 'tr') return;
   try {
-    const response = await fetch('/static/i18n/en.json', { signal: AbortSignal.timeout(5000) });
+    const response = await fetch(`/static/i18n/${choice}.json`, { signal: AbortSignal.timeout(5000) });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     loadDictionary(await response.json());
     translateTree(document.documentElement);

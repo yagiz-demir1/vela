@@ -36,7 +36,7 @@ def open_in(app, language: str) -> None:
     app.page.goto(app.base_url)
     app.page.evaluate("([key, value]) => localStorage.setItem(key, value)", [LANGUAGE_KEY, language])
     app.page.goto(app.base_url)
-    wait_for_chart(app, "Volume" if language == "en" else "Hacim")
+    wait_for_chart(app, {"en": "Volume", "de": "Volumen"}.get(language, "Hacim"))
 
 
 def wait_for_chart(app, word: str) -> None:
@@ -60,7 +60,7 @@ def test_turkish_is_default_and_english_is_selectable(app):
     open_language_section(app)
     assert app.page.input_value("#ayarlar-dil") == "tr"
     options = app.page.eval_on_selector_all("#ayarlar-dil option", "os => os.map(o => [o.value, o.text, o.disabled])")
-    assert options == [["tr", "Türkçe", False], ["en", "English", False]]
+    assert options == [["tr", "Türkçe", False], ["en", "English", False], ["de", "Deutsch", False]]
     assert app.problems == []
 
 
@@ -455,9 +455,49 @@ def test_page_tells_the_server_its_language_for_gemini(app):
         app.page.evaluate("([key, value]) => localStorage.setItem(key, value)", [LANGUAGE_KEY, language])
         seen.clear()
         app.page.goto(app.base_url)
-        wait_for_chart(app, "Volume" if language == "en" else "Hacim")
+        wait_for_chart(app, {"en": "Volume", "de": "Volumen"}.get(language, "Hacim"))
         assert any("/api/candles" in url for url, _ in seen)
         assert {header for _, header in seen} == expected, seen
+    assert app.problems == []
+
+
+# --- G-450: Deutsch ---------------------------------------------------------------------------------------------------
+
+GERMAN_ONLY_FOREIGN = "çğışÇĞİŞ"  # ö ve ü Almancada da var
+
+
+def test_choosing_german_translates_the_page_and_formats_numbers(app):
+    app.open()
+    open_language_section(app)
+    with app.page.expect_navigation():
+        app.page.select_option("#ayarlar-dil", "de")
+    wait_for_chart(app, "Volumen")
+    assert app.page.evaluate("() => document.documentElement.lang") == "de"
+    assert app.page.inner_text("#sekme-grafik") == "Chart"
+    assert app.page.get_attribute("#sembol-ara", "placeholder") == "Symbol suchen"
+    app.page.click("#ayarlar")
+    assert app.page.inner_text("#ayarlar-baslik") == "Einstellungen"
+    assert app.page.inner_text("#ayarlar-deger-dil") == "Deutsch"
+    # Gemini'ye giden istekler dili bildirir
+    with app.page.expect_request(lambda r: r.url.endswith("/api/symbols")) as request:
+        app.page.evaluate("() => fetch('/api/symbols')")
+    assert request.value.headers.get("x-vela-dil") == "de"
+    assert app.problems == []
+
+
+def test_german_main_screen_shows_no_turkish_text(app):
+    open_in(app, "de")
+    leftovers = app.page.evaluate(LEFTOVER_SCRIPT, GERMAN_ONLY_FOREIGN)
+    names = company_names(app)
+    for name in sorted(names, key=len, reverse=True):
+        leftovers = [text.replace(name, "") for text in leftovers]
+    leftovers = [text for text in leftovers if any(c in GERMAN_ONLY_FOREIGN for c in text)]
+    assert leftovers == []
+    # Mum bilgisinde Almanca kısaltmalar ve ondalık virgül
+    legend = app.page.inner_text("#mum-bilgisi")
+    assert "Volumen" in legend and "," in legend
+    labels = app.page.eval_on_selector_all("#mum-bilgisi .etiket", "es => es.map(e => e.innerText)")
+    assert labels == ["E", "H", "T", "S"]  # Eröffnung, Hoch, Tief, Schluss
     assert app.problems == []
 
 

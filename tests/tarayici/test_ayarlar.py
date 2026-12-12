@@ -89,7 +89,7 @@ def test_language_menu_lists_languages_with_turkish_selected(app):
     open_section(app, "dil")
     assert app.page.input_value("#ayarlar-dil") == "tr"
     options = app.page.eval_on_selector_all("#ayarlar-dil option", "os => os.map(o => [o.value, o.disabled])")
-    assert options == [["tr", False], ["en", False]]  # G-160: İngilizce seçilebilir (çeviri: test_dil.py)
+    assert options == [["tr", False], ["en", False], ["de", False]]  # G-160/G-450: İngilizce ve Almanca (çeviri: test_dil.py)
     assert app.problems == []
 
 

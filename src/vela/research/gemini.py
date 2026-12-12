@@ -37,12 +37,21 @@ CODE_BLOCK = re.compile(r"```(?:python|py)?[ \t]*\n(.*?)```", re.S)
 # `GeminiProposer` kurulurken dili alır (arka plandaki araştırma iş parçacığı da kurulduğu isteğin dilinde sürer).
 # Türkçede istek hiç değişmez: istemler zaten Türkçe cevap ister.
 ANSWER_LANGUAGE: ContextVar[str] = ContextVar("vela_answer_language", default="tr")
-LANGUAGES = ("tr", "en")
+LANGUAGES = ("tr", "en", "de")
 ENGLISH_RULE = ("The user reads the app in English. Write every human-readable text in your answer (reasons, "
                 "mechanisms, explanations, summaries, code comments) in English, even where the prompt asks for "
                 "Turkish. Keep JSON keys, column names, symbols, ids and code exactly as given. Write numbers in "
                 "English style (decimal point, percent sign after the number, e.g. 15.9%) and without thousands "
                 "separators.")
+# G-450 (Yağız 12.12): Almanca arayüzde Gemini Almanca yazar; sayılar Almanca biçimde (ondalık virgül, "15,9 %").
+GERMAN_RULE = ("The user reads the app in German (Deutsch). Write every human-readable text in your answer (reasons, "
+               "mechanisms, explanations, summaries, code comments) in German, even where the prompt asks for "
+               "Turkish. Use standard German finance terms (Backtest, Rendite, Drawdown, Sharpe-Ratio, KGV, "
+               "Kausalität). Keep JSON keys, column names, symbols, ids and code exactly as given. Write numbers in "
+               "German style (decimal comma, a space and the percent sign after the number, e.g. 15,9 %) and "
+               "without thousands separators.")
+# Dil → (istemdeki "Türkçe" yerine yazılan, sistem talimatı)
+LANGUAGE_RULES = {"en": ("İngilizce (English)", ENGLISH_RULE), "de": ("Almanca (Deutsch)", GERMAN_RULE)}
 
 
 class QuotaExhausted(RuntimeError):
@@ -232,9 +241,10 @@ class GeminiProposer:
         body = {"contents": [{"role": "user", "parts": [{"text": prompt}]}], "generationConfig": config}
         if self._search:  # G-421: Google aramasıyla temellendirme (Gemini 3'te JSON şemasıyla birlikte kullanılabilir)
             body["tools"] = [{"google_search": {}}]
-        if self.language == "en":  # G-215: istemlerdeki "Türkçe gerekçe" gibi talimatlar İngilizceyle çelişmesin
-            body["contents"][0]["parts"][0]["text"] = prompt.replace("Türkçe", "İngilizce (English)")
-            body["systemInstruction"] = {"parts": [{"text": ENGLISH_RULE}]}
+        if self.language in LANGUAGE_RULES:  # G-215/G-450: istemdeki "Türkçe gerekçe" talimatı seçili dille çelişmesin
+            name, rule = LANGUAGE_RULES[self.language]
+            body["contents"][0]["parts"][0]["text"] = prompt.replace("Türkçe", name)
+            body["systemInstruction"] = {"parts": [{"text": rule}]}
         return json.dumps(body).encode("utf-8")
 
     def _generate(self, prompt: str, schema: dict | None = None) -> str:
