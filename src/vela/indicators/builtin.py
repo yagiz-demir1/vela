@@ -547,3 +547,49 @@ register(IndicatorDef(
     param_specs={"endeks": {"type": "int", "min": 0, "max": max(relative.INDEXES), "step": 1, "default": 0},
                  "window": _WINDOW(50, 1, 500)},
     outputs=["endeks_fark"], display="panel", levels=(0,), title="Endekse göre getiri farkı"))
+
+# G-602: yaklaşık topluluk göstergeleri (TREND/DataTrend/LASTVALUE kullanan Matriks taramalarının geleceğe bakmayanı)
+from vela.indicators import topluluk_yaklasik  # noqa: E402
+
+_TL_PARAMS = {"window": _WINDOW(200, 20, 1000), "pivot": _WINDOW(5, 1, 50)}
+_OT_PARAMS = {"window": _WINDOW(144, 3, 1000), "lag": _WINDOW(5, 0, 50)}
+
+
+def _trend_lines(prices, window, pivot, columns):
+    table = topluluk_yaklasik.trend_lines(prices["high"], prices["low"], prices["close"], int(window), int(pivot))
+    return table[columns]
+
+
+def _oto_trend(prices, window, lag, columns):
+    return topluluk_yaklasik.oto_trend(prices["close"], int(window), int(lag))[columns]
+
+
+# Çizgiler fiyatın üstünde, 0/1 kırılım işaretleri ayrı panelde (fiyat ölçeğini bozmasın).
+register(IndicatorDef(
+    name="trend_cizgisi",
+    func=lambda prices, window=200, pivot=5: _trend_lines(prices, window, pivot, ["dusen", "yukselen"]),
+    param_specs=_TL_PARAMS, outputs=["dusen", "yukselen"], display="fiyat",
+    title="Otomatik trend çizgileri (yaklaşık)"))
+
+register(IndicatorDef(
+    name="trend_kirilimi",
+    func=lambda prices, window=200, pivot=5: _trend_lines(prices, window, pivot, ["dusen_kirdi", "yukselen_kirdi"]),
+    param_specs=_TL_PARAMS, outputs=["dusen_kirdi", "yukselen_kirdi"], display="panel",
+    title="Trend çizgisi kırılımı (yaklaşık)"))
+
+register(IndicatorDef(
+    name="oto_trend",
+    func=lambda prices, window=144, lag=5: _oto_trend(prices, window, lag, ["ust", "orta", "alt"]),
+    param_specs=_OT_PARAMS, outputs=["ust", "orta", "alt"], display="fiyat", title="Oto Trend kanalı"))
+
+register(IndicatorDef(
+    name="oto_trend_kirilimi",
+    func=lambda prices, window=144, lag=5: _oto_trend(prices, window, lag, ["yukari_kirdi", "asagi_kirdi"]),
+    param_specs=_OT_PARAMS, outputs=["yukari_kirdi", "asagi_kirdi"], display="panel",
+    title="Oto Trend kırılımı"))
+
+register(IndicatorDef(
+    name="pozitif_uyumsuzluk",
+    func=lambda prices: topluluk_yaklasik.divergence_table(prices),
+    param_specs={}, outputs=["toplam", "rsi", "cci", "mfi", "macd", "di", "karma", "obv", "ult", "mo"],
+    display="panel", title="Pozitif uyumsuzluk (9 gösterge)"))

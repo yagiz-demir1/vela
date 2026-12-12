@@ -919,9 +919,9 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 
 **Kapsam dışı:** PD(C) (piyasa değeri geçmişi yok); "41 burda" içindeki tanımsız W.
 
-## [ ] G-602: Topluluk taramaları, 3. parça (yaklaşık): trend çizgisi kırılımı, üçgen, Oto Trend, pozitif uyumsuzluk, puan sistemi
+## [x] G-602: Topluluk taramaları, 3. parça (yaklaşık): trend çizgisi kırılımı, üçgen, Oto Trend, pozitif uyumsuzluk
 
-**Hedef:** Matriks'in TREND()/DataTrend/LASTVALUE kullanan taramalarının geleceğe bakmayan yaklaşık karşılıkları; menüde "yaklaşık" notuyla.
+**Hedef:** Matriks'in TREND()/DataTrend/LASTVALUE kullanan taramalarının geleceğe bakmayan yaklaşık karşılıkları; menüde "yaklaşık" notuyla. (Puan sistemi G-603'e ayrıldı.)
 
 **Bitme şartı (test):**
 - Trend çizgisi son iki doğrulanmış tepeden/dipten; elle kurulmuş düşen trendde kırılım mumu bulunur
@@ -930,7 +930,21 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 
 **Dokunulacak dosyalar:** `src/vela/indicators/topluluk.py`, `src/vela/indicators/builtin.py`, `src/vela/scan/presets.py`, i18n, testler.
 
-**Kapsam dışı:** Matriks'in belgelenmemiş TREND() algoritmasıyla birebir aynılık.
+**Kapsam dışı:** Matriks'in belgelenmemiş TREND() algoritmasıyla birebir aynılık; puan sistemi (G-603).
+
+## [ ] G-603: Topluluk taramaları, 4. parça: puan sistemi (70 koşul)
+
+**Hedef:** Puan sistemi dosyasındaki 70 koşullu puan taraması menüde; Vela'da olmayan göstergeler (OSCP, STOSK, TEMV, StochMomentum, PMO, Aroon, DEMA kesişimi) eklenir ya da eksik parça notta yazılır.
+
+**Bitme şartı (test):**
+- Her eklenen gösterge bağımsız hesapla aynı; geleceğe bakmaz (test_no_lookahead)
+- Puan, ayrı ayrı hesaplanan koşulların toplamına eşit; en yüksek puan notta yazan sayı
+- Tarama formülü 5.000 karakter sınırına sığar
+- Yeni metinlerin İngilizcesi ve Almancası
+
+**Dokunulacak dosyalar:** `src/vela/indicators/topluluk.py`, `src/vela/indicators/builtin.py`, `src/vela/scan/presets.py`, i18n, testler.
+
+**Kapsam dışı:** LASTVALUE'lu Ichimoku koşulları (geleceğe bakar; yerine o güne çizilmiş bulut).
 
 ## [x] G-481: Haber taramasına büyük siyasi ve dünya haberleri eklensin (Yağız isteği 12.12)
 
