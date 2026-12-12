@@ -52,7 +52,7 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 - Paketteki sembolde `load_prices` kaynağı çağırmaz (isteğin sonu paketin son gününü geçmiyorsa); geçiyorsa sadece eksik son günler kaynaktan gelir
 - Pakette olmayan sembol ve anahtar yoksa eski yol aynen çalışır
 - Ayarlar → Veri'de paket durumu (tarih, boyut, sembol sayısı); en.json ve de.json anahtarları birlikte
-**Dokunulacak dosyalar:** `src/vela/data/pack_sync.py` (yeni), `src/vela/data/loader.py`, `web/` ayar ekranı, `static/i18n/en.json`, `static/i18n/de.json`, testler.
+**Dokunulacak dosyalar:** `src/vela/data/pack_sync.py` (yeni), `src/vela/data/loader.py`, `src/vela/web/data_refresh_api.py`, `src/vela/web/static/index.html`, `src/vela/web/static/js/settings.js`, `src/vela/web/static/i18n/en.json`, `src/vela/web/static/i18n/de.json`, testler.
 **Kapsam dışı:** finansallar (G-622), sunucu adresi.
 
 ## [ ] G-622: Veri paketi, 3. parça: ABD ve diğer piyasaların finansalları gece indirilir
