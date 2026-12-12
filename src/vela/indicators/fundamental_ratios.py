@@ -27,3 +27,47 @@ SCORE_LEVELS = {"piotroski": (2, 8), "altman_z": (1.81, 2.99)}
 for _name, (_title, _unit) in RATIOS.items():
     register(IndicatorDef(name=_name, func=_make(_name), param_specs={}, outputs=[_name], display="panel",
                           levels=SCORE_LEVELS.get(_name, (0,) if _unit == "%" else ()), title=_title))
+
+
+# G-521: oranın kendi geçmişindeki yüzdeliği (0–100): `fk_yuzdelik() < 20` = F/K son 10 yılının en düşük %20'sinde.
+# Her gün sadece o güne kadarki değerlerden (vela.scan.valuation.history_percentile); en az 1 yıllık geçmiş gerekir.
+PERCENTILE_TITLES = {"fk": "F/K geçmiş yüzdeliği", "pddd": "PD/DD geçmiş yüzdeliği",
+                     "fd_favok": "FD/FAVÖK geçmiş yüzdeliği"}
+
+
+def bars_per_year(index: pd.Index) -> float:
+    """Mum türüne göre yıldaki mum sayısı (pencere 10 yıl, en az 1 yıl kalsın diye): günlük 252, haftalık 52, aylık 12;
+    gün içinde 252 × günlük ortalama mum sayısı. Mum türünden gelir, verinin geleceğinden değil."""
+    if len(index) < 2:
+        return 252.0
+    stamps = pd.DatetimeIndex(index)
+    spacing = pd.Series(stamps).diff().median() / pd.Timedelta(days=1)
+    if spacing >= 25:
+        return 12.0
+    if spacing >= 5:
+        return 52.0
+    if spacing >= 0.9:
+        return 252.0
+    return 252.0 * float(pd.Series(stamps.normalize()).value_counts().median())
+
+
+def _make_percentile(name: str):
+    column = COLUMN_PREFIX + name
+    output = name + "_yuzdelik"
+
+    def compute(prices: pd.DataFrame) -> pd.DataFrame:
+        from vela.scan.valuation import history_percentile  # döngüsel içe aktarma olmasın
+
+        if column not in prices.columns:
+            values = pd.Series(np.nan, index=prices.index)
+        else:
+            per_year = bars_per_year(prices.index)
+            values = history_percentile(prices[column].astype(float), window=round(10 * per_year),
+                                        min_history=max(2, round(per_year)))
+        return pd.DataFrame({output: values.to_numpy()}, index=prices.index)
+    return compute
+
+
+for _name, _title in PERCENTILE_TITLES.items():
+    register(IndicatorDef(name=_name + "_yuzdelik", func=_make_percentile(_name), param_specs={},
+                          outputs=[_name + "_yuzdelik"], display="panel", levels=(20, 80), title=_title))

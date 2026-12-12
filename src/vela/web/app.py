@@ -723,7 +723,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         # Verinin yüklenmesi ve hesaplama
         fundamentals_pit.want(name)  # G-285: finansal oran göstergesi istendiyse veri indirilir
         df, warning = read_candles(symbol, timeframe)  # grafiğin gördüğü mumlarla aynı (G-078, G-340)
-        if timeframe in HOURLY_TIMEFRAMES and name in fundamentals_pit.RATIOS and not df.empty:
+        if timeframe in HOURLY_TIMEFRAMES and fundamentals_pit.mentions(name) and not df.empty:  # G-521: fk_yuzdelik
             df, _ = with_fundamentals(symbol, df)  # saatlik mumlar günlük depodan geçmez: oranlar burada eklenir
         try:
             if source_timeframe and timeframe == "1w":

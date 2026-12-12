@@ -66,3 +66,169 @@ def test_only_one_page_is_open_at_a_time(app):
     app.page.click("#sayfa-arastirma")  # açık sayfanın düğmesi grafiğe döndürür
     assert app.page.is_visible("#grafik") and not app.page.is_visible("#arastirma")
     assert app.problems == []
+
+
+# --- G-520: hazır koşul menüsü ve yan yana koşul kutucukları -------------------------------------------------------
+
+def add_preset(app, group, label):
+    app.page.click("#tarama-kosul-ekle")
+    menu = app.page.locator("#tarama-kosul-menusu")
+    assert menu.is_visible()
+    assert group in menu.text_content()  # başlıklar CSS ile büyük harf; metnin kendisine bakılır
+    menu.locator(f'button:has-text("{label}")').first.click()
+    assert not menu.is_visible()
+
+
+def test_menu_has_four_groups_and_adds_chips_side_by_side(app):
+    open_scanner(app)
+    app.page.click("#tarama-kosul-ekle")
+    headings = app.page.locator("#tarama-kosul-menusu .menu-grup-basligi").all_text_contents()
+    assert headings == ["Ortalamalar", "Göstergeler", "Temel rasyolar", "Fiyat ve hacim"]
+    app.page.keyboard.press("Escape")
+    assert not app.page.is_visible("#tarama-kosul-menusu")
+    add_preset(app, "Ortalamalar", "Fiyat ortalamanın üstünde")
+    add_preset(app, "Göstergeler", "RSI eşiğin altında")
+    chips = app.page.locator("#tarama-kosullari .kosul-kutucugu")
+    assert chips.count() == 2
+    assert app.page.input_value("#tarama-kosulu") == "(close > sma(close, 200)) and (rsi(close, 14) < 30)"
+    # sayı kutucukta değişir, formül güncellenir
+    chips.nth(1).locator('input[data-param="1"]').fill("40")
+    assert app.page.input_value("#tarama-kosulu") == "(close > sma(close, 200)) and (rsi(close, 14) < 40)"
+    # veya ile birleşir
+    app.page.select_option("#tarama-baglac", "or")
+    assert app.page.input_value("#tarama-kosulu") == "(close > sma(close, 200)) or (rsi(close, 14) < 40)"
+    # × ile çıkarılır
+    chips.nth(0).locator("button.kutucuk-sil").click()
+    assert chips.count() == 1
+    assert app.page.input_value("#tarama-kosulu") == "rsi(close, 14) < 40"
+    app.page.select_option("#tarama-evren", "Emtia")
+    app.page.click("#tarama-baslat")
+    app._wait("() => document.getElementById('tarama-durum').dataset.durum === 'tamam'", None, 60_000,
+              "Tarama bitmedi")
+    assert app.problems == []
+
+
+def test_typed_condition_is_kept_as_its_own_chip(app):
+    open_scanner(app)
+    app.page.fill("#tarama-kosulu", "close > 0")
+    add_preset(app, "Fiyat ve hacim", "Son günlerin zirvesinde")
+    chips = app.page.locator("#tarama-kosullari .kosul-kutucugu")
+    assert chips.count() == 2
+    assert "close > 0" in chips.nth(0).inner_text()
+    assert app.page.input_value("#tarama-kosulu") == "(close > 0) and (close >= highest(high, 20))"
+    assert app.problems == []
+
+
+def test_bad_number_in_chip_is_marked_and_not_used(app):
+    open_scanner(app)
+    add_preset(app, "Ortalamalar", "Fiyat ortalamanın üstünde")
+    field = app.page.locator('#tarama-kosullari input[data-param="0"]')
+    field.fill("0")
+    assert field.get_attribute("aria-invalid") == "true"
+    assert app.page.input_value("#tarama-kosulu") == "close > sma(close, 200)"  # son geçerli sayı kalır
+    assert app.problems == []
+
+
+def test_chips_are_remembered_after_reload(app):
+    open_scanner(app)
+    add_preset(app, "Temel rasyolar", "F/K eşiğin altında")
+    app.page.locator('#tarama-kosullari input[data-param="0"]').fill("12")
+    app.page.reload()
+    open_scanner(app)
+    assert app.page.locator("#tarama-kosullari .kosul-kutucugu").count() == 1
+    assert app.page.input_value("#tarama-kosulu") == "fk() > 0 and fk() < 12"
+    assert app.problems == []
+
+
+# --- G-521: ucuzluk analizi --------------------------------------------------------------------------------------
+
+VALUATION = {
+    "rows": [
+        {"symbol": "THYAO.IS", "name": "Türk Hava Yolları", "sector": "Ulaştırma",
+         "ratios": {"fk": {"value": 3.2, "percentile": 8.0, "years": 10.0, "sector_median": 6.0, "sector_n": 3,
+                           "relative": 0.53},
+                    "pddd": {"value": 0.9, "percentile": 20.0, "years": 10.0, "sector_median": 1.1, "sector_n": 3,
+                             "relative": 0.82},
+                    "fd_favok": {"value": None, "percentile": None, "years": 0.0, "sector_median": None,
+                                 "sector_n": 0, "relative": None}},
+         "verdict": {"key": "ucuz", "label": "Ucuz", "cheap": 3, "expensive": 0, "signals": 4}},
+        {"symbol": "ASELS.IS", "name": "Aselsan", "sector": "Savunma",
+         "ratios": {"fk": {"value": 40.0, "percentile": 96.0, "years": 10.0, "sector_median": None, "sector_n": 1,
+                           "relative": None},
+                    "pddd": {"value": 6.0, "percentile": 90.0, "years": 10.0, "sector_median": None, "sector_n": 1,
+                             "relative": None},
+                    "fd_favok": {"value": 25.0, "percentile": 60.0, "years": 10.0, "sector_median": None,
+                                 "sector_n": 1, "relative": None}},
+         "verdict": {"key": "pahali", "label": "Pahalı", "cheap": 0, "expensive": 2, "signals": 3}},
+    ],
+    "errors": {},
+    "rules": {"cheap_percentile": 25, "expensive_percentile": 75, "cheap_relative": 0.8, "expensive_relative": 1.25,
+              "min_peers": 3},
+}
+
+
+def test_valuation_table_shows_history_sector_and_verdict(app):
+    import json
+    open_scanner(app)
+    assert app.page.is_disabled("#tarama-degerleme-baslat")  # tarama yapılmadan kapalı
+    run_scan(app, "close > 0", universe="BIST30")
+    assert not app.page.is_disabled("#tarama-degerleme-baslat")
+    asked = []
+
+    def answer(route):
+        asked.append(json.loads(route.request.post_data))
+        route.fulfill(status=200, content_type="application/json", body=json.dumps(VALUATION))
+
+    app.page.route("**/api/scan/valuation", answer)
+    app.page.click("#tarama-degerleme-baslat")
+    app.page.wait_for_selector("#tarama-degerleme-tablosu tbody tr[data-sembol]")
+    assert len(asked[0]["symbols"]) == 30
+    rows = app.page.locator("#tarama-degerleme-tablosu tbody tr")
+    assert rows.count() == 2
+    first = rows.nth(0)
+    assert first.get_attribute("data-sembol") == "THYAO.IS"  # ucuz önce
+    cells = first.locator("td")
+    assert cells.nth(3).inner_text() == "%8" and "ucuz" in cells.nth(3).get_attribute("class")
+    assert cells.nth(4).inner_text() == "0,53×" and "3 şirket" in cells.nth(4).get_attribute("title")
+    assert cells.nth(11).inner_text() == "Ucuz"
+    second = rows.nth(1).locator("td")
+    assert second.nth(4).inner_text() == "– (1)"  # sektörde yeterli şirket yok
+    assert second.nth(11).inner_text() == "Pahalı"
+    assert "1 ucuz, 1 pahalı" in app.page.inner_text("#tarama-degerleme-durum")
+    # pahalılık: önce pahalılar, sadece pahalılar, sadece ucuzlar
+    app.page.select_option("#tarama-degerleme-sirala", "pahali")
+    assert rows.nth(0).get_attribute("data-sembol") == "ASELS.IS" and rows.count() == 2
+    app.page.select_option("#tarama-degerleme-sirala", "sadece-pahali")
+    assert rows.count() == 1 and rows.nth(0).get_attribute("data-sembol") == "ASELS.IS"
+    app.page.select_option("#tarama-degerleme-sirala", "sadece-ucuz")
+    assert rows.count() == 1 and rows.nth(0).get_attribute("data-sembol") == "THYAO.IS"
+    assert "1 ucuz, 1 pahalı" in app.page.inner_text("#tarama-degerleme-durum")  # sayılar süzmeden bağımsız
+    app.page.select_option("#tarama-degerleme-sirala", "pahali")
+    rows.nth(0).click()
+    assert app.page.is_visible("#grafik")
+    app.wait_for_legend("ASELS.IS")
+    assert app.problems == []
+
+
+def test_valuation_runs_on_the_real_server(app):
+    open_scanner(app)
+    run_scan(app, "close > 0", universe="BIST30")
+    app.page.click("#tarama-degerleme-baslat")
+    app._wait("() => !document.getElementById('tarama-degerleme').hidden", None, 120_000, "Analiz bitmedi")
+    assert app.page.locator("#tarama-degerleme-tablosu tbody tr[data-sembol]").count() > 0
+    assert app.problems == []
+
+
+def test_editing_the_box_then_removing_a_chip_does_not_repeat_conditions(app):
+    open_scanner(app)
+    add_preset(app, "Ortalamalar", "Fiyat ortalamanın üstünde")
+    add_preset(app, "Göstergeler", "RSI eşiğin altında")
+    app.page.fill("#tarama-kosulu", "(close > sma(close, 200)) and (rsi(close, 14) < 35)")
+    app.page.locator("#tarama-kosullari .kosul-kutucugu").nth(1).locator("button.kutucuk-sil").click()
+    chips = app.page.locator("#tarama-kosullari .kosul-kutucugu")
+    assert chips.count() == 1  # elle yazılan metin eski kutucukların yerini alır
+    assert app.page.input_value("#tarama-kosulu") == "(close > sma(close, 200)) and (rsi(close, 14) < 35)"
+    add_preset(app, "Fiyat ve hacim", "Son günlerin zirvesinde")
+    assert app.page.input_value("#tarama-kosulu") == (
+        "((close > sma(close, 200)) and (rsi(close, 14) < 35)) and (close >= highest(high, 20))")
+    assert app.problems == []

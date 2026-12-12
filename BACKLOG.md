@@ -740,3 +740,29 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 **Dokunulacak dosyalar:** `src/vela/causal/step.py`, `src/vela/causal/auto.py`, `src/vela/web/static/js/causal.js`, `src/vela/web/static/i18n/en.json`, testler.
 
 **Kapsam dışı:** Ara adımların sonuç tanımı; derin aramanın aday havuzu.
+## [x] G-520: Tarayıcıda hazır koşul menüsü ve yan yana koşul kutucukları (Yağız isteği 12.12)
+
+**Hedef:** Yağız "tarayıcının hazır formüllerini geliştirelim, bir menü olsun; ortalamaya, indikatörlere, temel rasyoya göre seçim yapalım ve bunları yan yana ekleyip çıkarabilelim" dedi. "Koşul ekle ▾" menüsü 4 grupta hazır koşullar sunsun; seçilen koşul kutucuk olsun, sayıları kutucukta değişsin, × ile çıksın, kutucuklar "ve"/"veya" ile formül kutusunu doldursun.
+
+**Bitme şartı (test):**
+- `tests/test_tarama_hazir.py`: 4 grup (Ortalamalar, Göstergeler, Temel rasyolar, Fiyat ve hacim), her grupta en az 5 koşul; her koşul varsayılan sayılarıyla ayrışır ve mantıksal sonuç verir; aralık dışı sayı reddedilir; temel rasyo koşulları finansal veriyi indirtir; `GET /api/scan/presets`
+- `tests/tarayici/test_tarayici.py`: menüden iki koşul eklenince formül `(a) and (b)`; sayı değişince formül değişir; "veya" seçilince `or`; × ile çıkarılır; elle yazılan formül kendi kutucuğuna geçer; geçersiz sayı işaretlenir ve kullanılmaz; kutucuklar sayfa yenilenince geri gelir
+- Yeni metinlerin İngilizcesi
+
+**Dokunulacak dosyalar:** `src/vela/scan/presets.py` (yeni), `src/vela/web/scan_api.py`, `src/vela/web/static/js/scan-presets.js` (yeni), `src/vela/web/static/js/scanner.js`, `src/vela/web/static/js/api.js`, `src/vela/web/static/index.html`, `src/vela/web/static/css/app.css`, `src/vela/web/static/i18n/en.json`, testler.
+
+**Kapsam dışı:** Ucuzluk analizi (sektör ve kendi geçmişine göre, G-521); kutucukların sürükleyerek sıralanması; iç içe ve/veya grupları.
+
+## [x] G-521: Tarayıcıda ucuzluk analizi: oranlar kendi geçmişine ve sektörüne göre (Yağız isteği 12.12)
+
+**Hedef:** Yağız "belirli rasyolara göre, sektöre ve tarihe göre bakarak ucuzluk ve yükseklik durumunu analiz edelim" dedi; sonra "ucuzluğun tersi olarak pahalılık analizini de koy" (sıralama/süzme ve menüde pahalı koşullar). Tarama sonucundaki hisseler için F/K, PD/DD, FD/FAVÖK: kendi 10 yıllık geçmişindeki yüzdeliği (geleceğe bakmadan) ve aynı pazar + sektör ortancasına oranı; ucuz / pahalı / karışık / nötr / veri az sonucu. Formülde `fk_yuzdelik()`, `pddd_yuzdelik()`, `fd_favok_yuzdelik()`; menüde hazır koşul olarak.
+
+**Bitme şartı (test):**
+- `tests/test_degerleme.py`: yüzdelik yükselen seride 100, düşende en alt; 1 yıldan kısa geçmişte ve eksi değerde boş; geleceğe bakmaz (kesilmiş seriyle aynı); karar kuralları; formül fonksiyonları finansal veriyi indirtir; menüde geçmiş yüzdeliği koşulları; `POST /api/scan/valuation` geçmişe ve sektöre göre ucuz bulur, bankada FD/FAVÖK boş, hisse olmayan hata listesinde, sembol sınırı
+- `tests/tarayici/test_tarayici.py`: tarama sonrası "Ucuzluk / pahalılık analizi" tabloyu gösterir (ucuz önce, renkler, sektörde az şirket "– (n)"); "Önce pahalılar", "Sadece pahalılar", "Sadece ucuzlar"; satıra tıklayınca grafik açılır; gerçek sunucuyla da çalışır
+- Haftalık/aylık/saatlik mumda yüzdelik penceresi mum türüne göre (10 yıl, en az 1 yıl); son mumu 14 günden eski şirket sayılmaz; bir istekte en çok 150 şirket
+- Yeni metinlerin İngilizcesi
+
+**Dokunulacak dosyalar:** `src/vela/scan/valuation.py` (yeni), `src/vela/scan/presets.py`, `src/vela/indicators/fundamental_ratios.py`, `src/vela/data/fundamentals_pit.py` (`mentions` kalıbı), `src/vela/web/scan_api.py`, `src/vela/web/static/js/scan-valuation.js` (yeni), `src/vela/web/static/js/scanner.js`, `src/vela/web/static/js/api.js`, `src/vela/web/static/index.html`, `src/vela/web/static/css/app.css`, `src/vela/web/static/i18n/en.json`, testler.
+
+**Kapsam dışı:** Sektöre göre oranın formülde kullanılması (birden çok sembol ister); sektör ortancasının geçmişi; değer etkisinin ölçülmesi (Faktör testi, G-390).
