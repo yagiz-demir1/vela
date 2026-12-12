@@ -883,6 +883,7 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 #nd-tek-sonuc .nd-tek-guncel td:nth-child(2), #nd-tek-sonuc .nd-tek-guncel th:nth-child(2) { text-align: left; white-space: normal; }
 .nd-tek-arama .dugme { margin-left: 6px; }
 .nd-tek-ozet { display: block; }
+.nd-tek-dayanak { display: block; } /* G-478: "sayfa okundu" / "sadece başlık" kaynağın altında */
 /* G-474: haberden zincir */
 .nd-zincir-adimlar { margin: 6px 0; padding-left: 22px; }
 .nd-zincir-adim { margin: 5px 0; }

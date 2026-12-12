@@ -849,7 +849,7 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 - Sayfa metni istemde "veri" olarak işaretlidir; içindeki talimat uygulanmaz
 - Yeni metinlerin İngilizcesi ve Almancası
 
-**Dokunulacak dosyalar:** `src/vela/causal/headlines.py`, `src/vela/causal/ask.py`, `src/vela/web/static/index.html`, `tests/tarayici/sunucu.py`, `src/vela/web/causal_api.py`, `src/vela/web/app.py`, `src/vela/web/static/js/api.js`, `src/vela/web/static/js/causal-ask.js`, `src/vela/web/static/i18n/en.json`, `src/vela/web/static/i18n/de.json`, testler.
+**Dokunulacak dosyalar:** `src/vela/causal/headlines.py`, `src/vela/causal/ask.py`, `src/vela/web/static/index.html`, `src/vela/web/static/css/app.css`, `src/vela/causal/situation.py`, `tests/tarayici/sunucu.py`, `src/vela/web/causal_api.py`, `src/vela/web/app.py`, `src/vela/web/static/js/api.js`, `src/vela/web/static/js/causal-ask.js`, `src/vela/web/static/i18n/en.json`, `src/vela/web/static/i18n/de.json`, testler.
 
 **Kapsam dışı:** Ücret duvarını aşmak; sayfa metnini saklamak; Google ile teyit (ücretli anahtar gelince ayrı görev).
 
