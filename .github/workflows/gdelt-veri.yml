@@ -57,7 +57,8 @@ jobs:
           else
             echo "gerek=true" >> "$GITHUB_OUTPUT"
           fi
-          echo "liste=$(python3 -c 'import datetime, json; print(json.dumps(list(range(2015, datetime.date.today().year + 1))))')" >> "$GITHUB_OUTPUT"
+          # Son yıl = dünün (UTC) yılı: 1 Ocak'ta yeni yılın henüz günü yok.
+          echo "liste=$(python3 -c 'import datetime as d, json; last = (d.datetime.now(d.timezone.utc) - d.timedelta(days=1)).year; print(json.dumps(list(range(2015, last + 1))))')" >> "$GITHUB_OUTPUT"
 
   parca:
     needs: yillar
