@@ -108,3 +108,30 @@ def test_score_scan_is_in_the_community_group():
     item = next(i for g in presets.catalog() for i in g["items"] if i["id"] == "tt_puan")
     assert item["params"][0]["max"] == 69 and "TEMV" in item["note"]
     assert presets.render("tt_puan", [30]) == "puan_sistemi() >= 30"
+
+
+def test_zero_volume_days_give_no_volume_points():
+    prices = _flat()
+    prices.loc[prices.index[-5:], "volume"] = [0.0, 0.0, 500.0, 600.0, 700.0]
+    last = puan.conditions(prices).iloc[-1]
+    assert last["k19"] and not last["k18"]  # 0'dan 500'e geçiş artış sayılmaz
+    prices.loc[prices.index[-1], "volume"] = 0.0
+    prices.loc[prices.index[-2], "volume"] = 0.0
+    prices.loc[prices.index[-1], "volume"] = 1000.0
+    last = puan.conditions(prices).iloc[-1]
+    assert not (last["k48"] or last["k49"] or last["k50"] or last["k51"])  # dün 0: oran yok
+
+
+def test_screener_columns_use_recent_bars_and_a_failing_column_keeps_the_row(tmp_path):
+    from vela.data.store import write_prices
+    from vela.scan import screener
+
+    prices = _random(n=1500)
+    write_prices("AAA", prices, root=tmp_path)
+    table = screener.scan(["AAA"], "close > 0", columns={"puan": "puan_sistemi()", "bozuk": "ultimate(14, 7, 28)",
+                                                        "uzaklik": "close / sma(close, 200) - 1"}, root=tmp_path)
+    row = table.iloc[0]
+    full = registry.compute("puan_sistemi", prices)["puan"].iloc[-1]
+    assert row["puan"] == full  # son 1000 mumla aynı sonuç
+    assert row["uzaklik"] == pytest.approx(prices["close"].iloc[-1] / prices["close"].iloc[-200:].mean() - 1)
+    assert row["bozuk"] is None

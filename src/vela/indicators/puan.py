@@ -130,7 +130,9 @@ def conditions(prices: pd.DataFrame) -> pd.DataFrame:
     s5, s14, s21, s22 = sma(c, 5), sma(c, 14), sma(c, 21), sma(c, 22)
     s50, s60, s200, s500 = sma(c, 50), sma(c, 60), sma(c, 200), sma(c, 500)
     e10, e21, e50, e89 = ema(c, 10), ema(c, 21), ema(c, 50), ema(c, 89)
-    rising = (v > ref(v, 1)).astype(float)
+    known = v.where(v > 0)  # hacmi 0 ya da boş gün (endeks, döviz) artış/oran sayılmaz
+    rising = (known > ref(known, 1)).astype(float)
+    ratio = known / ref(known, 1)
 
     def between(x, a, b):
         return ((x > a) & (x < b)) | ((x < a) & (x > b))
@@ -190,10 +192,10 @@ def conditions(prices: pd.DataFrame) -> pd.DataFrame:
         45: _cross(e10, e50),
         46: e10 > e50,
         47: (s50 > ref(s50, 1)) & (s200 * 0.995 < s50) & (s200 > s50),
-        48: v / ref(v, 1) >= 1.25,
-        49: v / ref(v, 1) >= 2,
-        50: v / ref(v, 1) >= 3,
-        51: v / ref(v, 1) >= 4,
+        48: ratio >= 1.25,
+        49: ratio >= 2,
+        50: ratio >= 3,
+        51: ratio >= 4,
         52: _cross(osc, 0),
         53: (trig <= ref(trig, 1)) & (m > ref(m, 1)) & (trig <= 0) & (m <= 0) & (r > ref(r, 1)) & (r < 65),
         54: (tk > kj) & (tk > sa) & (tk > sb) & (kj > sa) & (kj > sb) & (c > ref(c, 26))
