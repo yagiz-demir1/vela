@@ -18,6 +18,7 @@ from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
 import vela.ui.watchlists as watchlists
+from vela.data.symbols import load_symbols
 from vela.research import store
 from vela.research.gemini import GeminiProposer, QuotaExhausted
 from vela.research.keys import key_file, load_keys
@@ -29,12 +30,15 @@ from vela.web.portfolio_measure import evaluate_universe
 from vela.validation.holdout import holdout_start
 
 FINAL_YEARS = 2
+MAX_PICKED = 50  # G-570: elle seçilen en fazla sembol
 
 
 class ResearchStart(BaseModel):
     """Araştırma isteği (G-099)."""
     request: str = Field(min_length=1, max_length=2000)
-    universe: str
+    universe: str = ""
+    # G-570: elle seçilen semboller (tek hisse ya da birkaç hisse); verilirse liste adı (`universe`) yok sayılır.
+    symbols: list[str] = Field(default_factory=list, max_length=MAX_PICKED)
     budget: int = Field(default=40, ge=1, le=100)
     cost_bps: float = Field(default=10.0, ge=0, le=500)
     # G-123: ekrandaki testlerle aynı varsayımlar; verilmezse eski hesap (kapanışta işlem, faizsiz).
@@ -70,6 +74,18 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
         if name not in lists or not lists[name]:
             raise HTTPException(400, f"Bilinmeyen ya da boş evren: {name}")
         return lists[name]
+
+    def picked_symbols(symbols: list[str]) -> tuple[list[str], str]:
+        """G-570: elle seçilen semboller (sırası korunur, tekrarlar atılır) ve oturumda görünen adı."""
+        unique = list(dict.fromkeys(s.strip() for s in symbols if s.strip()))
+        if not unique:
+            raise HTTPException(400, "En az bir sembol seç.")
+        known = set(load_symbols()["symbol"])
+        unknown = [s for s in unique if s not in known]
+        if unknown:
+            raise HTTPException(400, f"Bilinmeyen sembol: {', '.join(unknown)}")
+        name = ", ".join(unique[:3]) + (f" +{len(unique) - 3}" if len(unique) > 3 else "")
+        return unique, name
 
     def load_frames(symbols: list[str], session_id: int | None = None) -> tuple[dict, list[str]]:
         frames, failed = {}, []
@@ -147,7 +163,10 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
         text = body.request.strip()
         if not text:
             raise HTTPException(400, "Araştırma isteği boş olamaz.")
-        symbols = universe_symbols(body.universe)
+        if body.symbols or not body.universe:
+            symbols, universe_name = picked_symbols(body.symbols)
+        else:
+            symbols, universe_name = universe_symbols(body.universe), body.universe
         try:
             proposer = factory(load_keys())
         except QuotaExhausted as exc:
@@ -157,7 +176,7 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
         with guard:
             if active["session"] is not None:
                 raise HTTPException(409, "Bir araştırma zaten çalışıyor; önce durdur ya da bitmesini bekle.")
-            session_id = store.create_session(results_db, text, symbols, body.universe, body.budget, body.cost_bps,
+            session_id = store.create_session(results_db, text, symbols, universe_name, body.budget, body.cost_bps,
                                               assumptions=body.assumptions.model_dump())
             stop = threading.Event()
             thread = threading.Thread(target=background, args=(session_id, symbols, proposer, stop), daemon=True)
