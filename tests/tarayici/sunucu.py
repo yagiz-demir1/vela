@@ -302,6 +302,9 @@ def fake_causal_search(strong: bool = False):
 NEWS_FETCHES: list[str] = []  # G-477: sahte RSS okuyucuya gelen adresler
 
 
+FEED_TIME: dict[str, str] = {}  # akışların ortak yayın zamanı (ilk okumada bir kez)
+
+
 def fake_news_fetch(url: str) -> str:
     """Haber sitelerinin RSS akışı yerine (G-477): Investing adresleri okunamaz, diğerleri aynı üç güncel başlığı verir.
     Haber sayfaları (G-478): ilk başlığın sayfası okunur, ikincisininki ücret duvarı gibi 403 verir."""
@@ -313,7 +316,11 @@ def fake_news_fetch(url: str) -> str:
                 + "</p></article></body></html>")
     if "investing.com" in url or "/ornek/" in url:
         raise OSError("HTTP Error 403: Forbidden")
-    when = (datetime.now(UTC) - timedelta(hours=2)).strftime("%a, %d %b %Y %H:%M:%S GMT")
+    # Bütün akışlar aynı yayın zamanını verir: her okumada saat yeniden alınırsa sonraki saniyede okunan akışın
+    # başlığı "daha yeni" sayılır ve aynı başlığın kaynağı okuma hızına göre değişir (CI'da CNBC Finance çıkmıştı).
+    if "when" not in FEED_TIME:
+        FEED_TIME["when"] = (datetime.now(UTC) - timedelta(hours=2)).strftime("%a, %d %b %Y %H:%M:%S GMT")
+    when = FEED_TIME["when"]
     items = "".join(f"<item><title>{title}</title><link>https://www.cnbc.com/ornek/{k}</link><pubDate>{when}</pubDate></item>"
                     for k, title in enumerate(("Oil plunges after OPEC decision", "Şirket yeni fabrika açtı", "Magazin haberi")))
     return f'<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel><title>x</title>{items}</channel></rss>'
