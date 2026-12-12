@@ -1536,6 +1536,19 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Neden:** Tabloda GPR'nin D günü ertesi günün gazetesidir (G-427: olay günü hizası). Zincirde neden "o gün bilinen değer" olmalı; kaydırılmazsa sonuç penceresi endeks yayımlanmadan başlar. Olay kütüphanesinde (Soru, bölümler) kayma yoktur: orada pencere olaydan önceki kapanıştan başlar ve tepki ölçülür. Adım ya da hedef olarak geleceğe bakardı (adımın olayı D'de, değeri D+1'de bilinir).
 - **Sınırlar:** (1) Kayma yüzünden olay gününün kendi tepkisi zincirde görünmez; aynı gün tepkisi Soru bölümündeki olay ölçümünde. (2) GPR vekil ölçüdür (gazete haberlerinin payı); grup başlığında yazar. (3) Gerçek veride G-427 ölçümü: GPR sıçramaları 1/5/20 günde yön olasılığını belirgin değiştirmedi; zincirde de belirgin sonuç beklemek için güçlü bir neden yok.
 
+## 2026-12-12 · Veri paketi ham fiyatla yıl yıl, düzeltme ayrı dosyada (G-620)
+
+- **Karar (Claude, Yağız seçimi P1+P2+P3):** Programın ve ileride sunucunun indireceği fiyat paketi düzeltilmemiş fiyatla yıl dosyalarına bölünür; temettü ve bölünme düzeltmesi sembol başına çarpan adımları olarak ayrı küçük dosyadadır; `icerik.json` sha256 ile neyin değiştiğini söyler.
+- **Neden:** Düzeltilmiş fiyat her temettüde bütün geçmişe doğru değişir: tek dosya (bugünkü `fiyatlar.parquet`, 207 MB) her gece baştan inmek zorunda kalırdı. Ham fiyatla kapanmış yıllar değişmez; günlük iniş bu yılın dosyası + düzeltme (birkaç MB). Aynı dosyalar sunucuda da aynı içerik listesiyle sunulabilir; programda sadece adres değişir.
+- **Sınırlar:** (1) Hacim kaynaktaki gibi bölünmeye göre düzeltilmiş: bölünmede o sembolün yılları bir kez değişir. (2) Geri kurulan düzeltilmiş fiyat çarpan adımlarındaki toleransla (1e-5) ve float32 ile ≤ 2e-5 göreli hata taşır. (3) Ham kapanışı okunamayan gün komşu günün çarpanını alır.
+## 12.12: Formül dilinde hesapta doğru = 1, yanlış = 0 (G-600)
+
+Matriks/MetaStock taramaları "COLA+COLB+…>3" gibi koşul sayar. Önceden `(a > b) + (c > d)` numpy'da mantıksal "veya" veriyordu (yanlış sonuç, hata yok). Artık hesapta doğru 1, yanlış 0 sayılır. İstisna (kayıtlı formüller bozulmasın): iki mantıksal değerin `*`'ı "ve", `+`'sı "veya" olarak kalır ve sonuç mantıksaldır. Sayım yazarken çıkarma ile başla ya da `iff(koşul, 1, 0)` kullan (ör. `a - b + c`).
+
+## 12.12: Topluluk taramalarında Ichimoku bulutu 26 mum kaydırılmış (G-600)
+
+Vela'nın `ichimoku` göstergesi bulutu kaydırmadan verir. Matriks taramaları "fiyat bulutun üstünde" derken o güne çizilmiş bulutu (26 mum önce hesaplanan) kullanır; bu yüzden hazır taramalarda `shift(ichimoku(column="senkou_a"), 26)` yazıldı. Geleceğe bakmaz. OTT çizgisi de yaygın tanımdaki gibi 2 mum geriden gelir.
+
 ## 2026-12-12 · Siyasi ve dünya haberleri RSS taramasına eklendi; akış başına başlık sınırı (G-481)
 
 - **Karar (Yağız):** Büyük siyasi haberler de taranır. **Karar (Claude):** 9 akış: AA Güncel ve Dünya, TRT Haber Gündem ve Dünya, BBC World, Al Jazeera, The Guardian World, NYT World, DW. Reuters yok: 2020'den beri herkese açık RSS yayımlamıyor (Google News üzerinden kurulan akış Reuters'ın kendi akışı değil, bağlantıları news.google.com'a gider).
@@ -1549,3 +1562,21 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Denetim (gerçek veri):** bilinen olayların kendi gününde yakalanması: 15 Temmuz 2016 (pazartesi satırı), Süleymani 3 Ocak 2020, 7 Ekim 2023, İran'ın 13 Nisan 2024 saldırısı, 13 Haziran 2025, Rusya'nın 24 Şubat 2022 işgali, Rusya yaptırımları (25 Şubat 2022), İmamoğlu protestoları (19, 20, 24 Mart 2025). 6 Şubat 2023 depremi çatışma sayılmadı (kontrol). 2015 olayları (Suruç, Ankara) olamaz: eşik için bir yıl geçmiş gerekir. Tür başına 58–78 olay. GPR eylem sıçramasıyla ±1 gün örtüşme düşük: Türkiye 7/58, Orta Doğu 12/75, Rusya–Ukrayna 12/70; GPR dünya gazetelerinin toplam gündemini, GDELT bölgesel kayıtları ölçer.
 - **İlk etki ölçümü (6 tür × 5 hedef):** tek belirgin sonuç Orta Doğu'da ateşkes/gerilimi azaltma sıçraması → S&P 500 5 gün yükseliş %80 (taban %58, n=50, pencere düzeltmeli p=0,009). 30 kombinasyon denendiği için bu da şans olabilir (kabaca %25); ürün içi ölçüm hepsini tek BH ailesinde düzeltir.
 - **Sınırlar:** makine kodlamasıdır (vekil ölçü, `GDELT_NOTE`). Kaynak 15 Haziran – 1 Temmuz 2025 arasında hiç dosya yayımlamamış (İsrail–İran savaşının ortası), 9 Ekim – 17 Kasım 2020 arasında bir akış eksik: 37 gün kullanılmaz. Türkiye'de yaptırım kaydı çok seyrektir. İlk doldurma 12 GitHub makinesinde yıl başına 1–2 saat sürdü (~75 GB); haftalık güncelleme birkaç dakikadır.
+## 12.12: TREND()/DataTrend/LASTVALUE kullanan Matriks taramaları yaklaşık ve geleceğe bakmadan (G-602)
+
+Matriks bu fonksiyonlarda çizgiyi bütün veriye bakarak çizer; geçmiş mumlarda geleceği görür ve TREND()'in yöntemi belgeli değil. Vela'da her mumdaki değer sadece o muma kadarki verilerle kurulur: trend çizgisi son iki doğrulanmış (iki yanında 5 mum) tepe/dipten geçer, arada kapanışlar çizginin bir yanında kalmışsa geçerlidir; Oto Trend formülü her mum son mum sayılarak aynen hesaplanır (taramada, yani son mumda, Matriks'le aynı). Notlarda "Yaklaşık" yazar. Kırılım işaretleri (0/1) ayrı panel göstergesi (`trend_kirilimi`, `oto_trend_kirilimi`): fiyat göstergesinde fiyat ölçeğini bozardı.
+## 2026-12-12 · Fiyat önce paketten; Yahoo sadece paketten sonraki günler için (G-621)
+
+- **Karar (Claude, Yağız seçimi):** `load_prices` gerçek kaynakta önce veri paketini okur. Paketin son gününden sonraki günler (bugünün mumu) Yahoo'dan istenir; Yahoo'ya paketin son günü de sorulur, kapanışı 1e-4'ten fazla farklıysa (bugün temettü/bölünme) bütün aralık Yahoo'dan gelir.
+- **Neden:** Geçmişin tamamı ve toplu taramalar Yahoo'ya gitmeden açılır; canlı son gün korunur. Sunucuya geçişte sadece indirme adresi değişir.
+- **Sınırlar:** (1) Anahtar yoksa eski yol aynen çalışır. (2) Paket gece (22:37 UTC sonrası) güncellenir; gün içinde son gün yine Yahoo'dan. (3) Paket önbelleği (`.cache/prices`) ile paket arasındaki ≤ 2e-5 fark önbellek ölçek denetimini tetikleyebilir; o zaman bütün aralık paketten (yerelden) yeniden okunur.
+
+## 2026-12-12 · ABD ve diğer piyasaların mali tabloları da gece; sekme tabloları canlı kalır (G-622)
+
+- **Karar (Claude, Yağız seçimi P3):** Nokta-zamanlı kayıtlar (formüldeki `fk()` vb., tarayıcı, faktör testi) BIST dışında da gece hazırlanır ve veri paketiyle iner. Finansallar sekmesinin tabloları (`get_financials`) bu parçada değişmedi: tek şirket açılınca 7 günlük önbellekle kaynaktan gelir.
+- **Neden:** Çok şirketi birden tarayan işler (tarama, faktör testi) canlı çekimin asıl yükü; sekme tek şirket ister. Dosyalar küçük (gzip, birkaç yüz KB) ve kayıt dalına değil sürüm ekine yazılır: git geçmişi şişmez.
+- **Sınırlar:** (1) SEC için vela-veri'de `VELA_SEC_KULLANICI` gizli değişkeni gerekir; yoksa ABD de Yahoo'dan (4–5 yıl). (2) Yahoo GitHub makinesinden 8 dakikada ~470 hisse verdi; ilk doldurma (1.063 hisse) bir gece sürer, sonra her gece 7 günü dolanlar. (3) Bölüm aynı iş akışında (`bist-finansal.yml`, 00:23 ve 05:47 UTC) çalışır; tetikleyici zaten izliyor.
+
+## 12.12: Puan sistemi dosyadaki hatalarıyla değil yazarın niyetiyle çevrildi (G-603)
+
+Kıvanç'ın 70 koşullu puan dosyasında: (1) `TEMV()` Matriks'e özel ve belgesiz → sayılmaz, en çok 69 puan. (2) `LASTVALUE` (K44, K54, K56) geleceğe bakar → o günün değeri; Chikou koşulu "kapanış 26 mum önceki kapanıştan büyük". (3) `sum(v>ref(v,-1),n)=-n` Matriks'te doğrunun −1 sayıldığı varsayımıyla "hacim n mumdur art arda arttı". (4) K65/K67'deki orta nokta ifadesi hep doğruydu → ilk gövdenin ortası (G-601 sabah yıldızı gibi); K65'teki `x >= (a AND b)` "x ≥ a ve x ≥ b"; K68 `ref(c-1)` → önceki kapanış. Puan 78 mumdan (Ichimoku bulutu ısınması) önce boş. Koşulların çoğu birbirini tekrarlar (14 Ichimoku, 4 iç içe hacim eşiği): puan bağımsız 69 sinyal değildir; getiriyle ilişkisi strateji testinde ölçülmeli.

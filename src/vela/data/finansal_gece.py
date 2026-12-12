@@ -15,6 +15,11 @@ indirilir; program hazır dosyayı okur (G-374).
 Çıktı: `bist-finansallar.json` = {"updated", "symbols": {sembol: fundamentals_pit.load sonucu}}. İş akışı dosyayı
 vela-veri'nin `kayit/finansallar` dalına işler (birkaç MB; sürüm eki gibi yönlendirme gerektirmez).
 
+G-622 (Yağız 12.12, veri paketi 3. parça): aynı iş `--piyasa abd` (NYSE/NASDAQ: SEC, okunamazsa Yahoo) ve
+`--piyasa diger` (Londra, Frankfurt, Tokyo…: Yahoo + açıklama günleri) için de çalışır; kaynak programdakiyle aynıdır
+(`fundamentals_pit._default_source`). Çıktı `finansal-<piyasa>.json.gz` + içerik listesi `finansal-<piyasa>-icerik.json`
+(sha256); iş akışı ikisini `veri-paketi` sürümüne yükler, program fiyat paketiyle birlikte indirir (`pack_sync`).
+
 Program (G-374, `prepared`): BIST hissesinde önce bu dosyaya bakar. Salt okunur anahtar (`VELA_VERI_ANAHTARI`,
 haber arşiviyle aynı) varsa dosya en çok `PREPARED_HOURS` saatte bir indirilir (hata olursa `RETRY_MINUTES` dakika
 denenmez). Sembol dosyada varsa İş Yatırım'a gündüz hiç gidilmez; yoksa ya da anahtar yoksa eski yol (İş Yatırım,
@@ -24,6 +29,8 @@ okunamazsa Yahoo).
 from __future__ import annotations
 
 import argparse
+import gzip
+import hashlib
 import http.client
 import json
 import sys
@@ -38,10 +45,11 @@ from pathlib import Path
 from typing import Any
 
 from vela.data import fundamentals, fundamentals_pit
-from vela.data.atomic import atomic_write_text
+from vela.data.atomic import atomic_write_text, atomic_write_with
 from vela.data.filenames import safe_stem
 
 FILE = "bist-finansallar.json"
+MARKETS = ("bist", "abd", "diger")
 TIMEOUT = 90  # sn; gündüz programda 20 sn (fundamentals.ISYATIRIM_TIMEOUT)
 TRIES = 4  # 11.12 deneme: zaman aşımı ve yarım cevap (IncompleteRead) sık
 LONG_YEARS = 20  # 4'ün katı (İş Yatırım her istekte 4 dönem ister); 2007'den bugüne
@@ -81,6 +89,30 @@ def isyatirim_source(fetch: Callable[[dict[str, Any]], dict[str, Any]] = patient
     return source
 
 
+def market_file(market: str) -> str:
+    return FILE if market == "bist" else f"finansal-{market}.json.gz"
+
+
+def market_manifest(market: str) -> str:
+    return f"finansal-{market}-icerik.json"
+
+
+def market_stocks(table, market: str) -> list[str]:
+    """Sembol listesindeki o piyasanın hisseleri: bist (.IS), abd (NYSE/NASDAQ), diger (kalan hisseler)."""
+    from vela.data.sec_edgar import US_EXCHANGES
+
+    if market == "bist":
+        return bist_stocks(table)
+    rows = table[(table["asset_class"] == "hisse") & ~table["symbol"].str.upper().str.endswith(".IS")]
+    us = rows["exchange"].isin(US_EXCHANGES)
+    return rows[us if market == "abd" else ~us]["symbol"].tolist()
+
+
+def pit_source() -> Source:
+    """ABD ve diğer piyasalar: programdaki kaynak (SEC ya da Yahoo, açıklama günleriyle)."""
+    return lambda symbol, first: fundamentals_pit._default_source(symbol, first)
+
+
 def bist_stocks(table) -> list[str]:
     """Sembol listesindeki BIST hisseleri (endeks ve emtia hariç)."""
     rows = table[(table["asset_class"] == "hisse") & table["symbol"].str.upper().str.endswith(".IS")]
@@ -92,8 +124,9 @@ def read(path: str | Path) -> dict[str, Any]:
     if not path.is_file():
         return {"updated": None, "symbols": {}}
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (json.JSONDecodeError, OSError):
+        raw = path.read_bytes()
+        data = json.loads(gzip.decompress(raw) if path.suffix == ".gz" else raw.decode("utf-8"))
+    except (json.JSONDecodeError, OSError, EOFError, UnicodeDecodeError):
         return {"updated": None, "symbols": {}}
     return data if isinstance(data.get("symbols"), dict) else {"updated": None, "symbols": {}}
 
@@ -114,8 +147,10 @@ def _order(symbols: list[str], stored: dict[str, Any], now: datetime) -> list[st
 
 
 def run(path: str | Path, symbols: Iterable[str], *, source: Source | None = None, minutes: float = MINUTES,
-        now: datetime | None = None, clock: Callable[[], float] = time.monotonic) -> dict[str, Any]:
-    """Dosyayı günceller; özet döndürür: {"done", "failed", "skipped", "left", "total"}."""
+        now: datetime | None = None, clock: Callable[[], float] = time.monotonic,
+        expected_source: str | None = "İş Yatırım") -> dict[str, Any]:
+    """Dosyayı günceller; özet döndürür: {"done", "failed", "skipped", "left", "total"}.
+    `expected_source`: kayıt bu kaynaktan gelmediyse hata sayılır (BIST: İş Yatırım); None: her kaynak kabul."""
     now = now or datetime.now()
     source = source or isyatirim_source()
     symbols = list(dict.fromkeys(symbols))
@@ -145,7 +180,7 @@ def run(path: str | Path, symbols: Iterable[str], *, source: Source | None = Non
             if errors:  # eski kayıt (varsa) olduğu gibi kalır
                 failed.append((symbol, f"{type(errors[0]).__name__}: {str(errors[0])[:80]}"))
                 continue
-            if result.get("source") != "İş Yatırım" or not result.get("records"):
+            if (expected_source and result.get("source") != expected_source) or not result.get("records"):
                 failed.append((symbol, "kayıt gelmedi"))
                 continue
             stored[symbol] = result
@@ -153,7 +188,11 @@ def run(path: str | Path, symbols: Iterable[str], *, source: Source | None = Non
     left = [s for s in due if s not in done and s not in {f for f, _ in failed}]
     data = {"updated": now.isoformat(timespec="seconds"), "symbols": dict(sorted(stored.items()))}
     Path(path).parent.mkdir(parents=True, exist_ok=True)
-    atomic_write_text(Path(path), json.dumps(data, ensure_ascii=False))
+    text = json.dumps(data, ensure_ascii=False)
+    if Path(path).suffix == ".gz":  # mtime=0: aynı içerik aynı bayt (sha256 değişmez)
+        atomic_write_with(Path(path), lambda temp: Path(temp).write_bytes(gzip.compress(text.encode("utf-8"), mtime=0)))
+    else:
+        atomic_write_text(Path(path), text)
     return {"done": done, "failed": failed, "left": left, "skipped": len(symbols) - len(due), "total": len(symbols),
             "stored": len(stored)}
 
@@ -186,8 +225,20 @@ def prepared(symbol: str, cache_dir: str | Path, *, get: Callable[[str, str], by
     return item if isinstance(item, dict) and item.get("records") else None
 
 
-def report(summary: dict[str, Any], data: dict[str, Any]) -> str:
-    lines = [f"BIST hisse: {summary['total']} · güncellendi: {len(summary['done'])} · hata: {len(summary['failed'])}"
+def write_manifest(path: str | Path, market: str, now: datetime) -> dict[str, Any]:
+    """`finansal-<piyasa>-icerik.json`: veri paketinin içerik listesiyle aynı biçim (program sha256'yı denetler)."""
+    path = Path(path)
+    data = path.read_bytes()
+    manifest = {"version": 1, "date": now.strftime("%Y-%m-%d"), "symbols": len(read(path)["symbols"]),
+                "files": {path.name: {"sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data),
+                                      "rows": len(read(path)["symbols"])}}}
+    atomic_write_text(path.parent / market_manifest(market), json.dumps(manifest, ensure_ascii=False, indent=1),
+                      newline="")
+    return manifest
+
+
+def report(summary: dict[str, Any], data: dict[str, Any], market: str = "bist") -> str:
+    lines = [f"{'BIST' if market == 'bist' else market.upper()} hisse: {summary['total']} · güncellendi: {len(summary['done'])} · hata: {len(summary['failed'])}"
              f" · güncel olduğu için atlandı: {summary['skipped']} · süre dolduğu için kaldı: {len(summary['left'])}"
              f" · dosyada: {summary['stored']}"]
     for symbol, reason in summary["failed"]:
@@ -204,15 +255,22 @@ def exit_code(summary: dict[str, Any]) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="BIST mali tablolarını İş Yatırım'dan indirir (gece, nokta-zamanlı).")
+    parser = argparse.ArgumentParser(description="Mali tabloları gece indirir (nokta-zamanlı): BIST İş Yatırım'dan, "
+                                                 "ABD SEC'ten, diğerleri Yahoo'dan.")
     parser.add_argument("--dir", default="gece", help=f"{FILE} klasörü")
+    parser.add_argument("--piyasa", choices=MARKETS, default="bist", help="bist (varsayılan), abd ya da diger")
     parser.add_argument("--dakika", type=float, default=MINUTES, help="süre sınırı (kalan semboller sonraki gece)")
     args = parser.parse_args(argv)
     from vela.data.symbols import load_symbols
 
-    path = Path(args.dir) / FILE
-    summary = run(path, bist_stocks(load_symbols()), minutes=args.dakika)
-    print(report(summary, read(path)))
+    path = Path(args.dir) / market_file(args.piyasa)
+    if args.piyasa == "bist":
+        summary = run(path, bist_stocks(load_symbols()), minutes=args.dakika)
+    else:
+        summary = run(path, market_stocks(load_symbols(), args.piyasa), source=pit_source(), minutes=args.dakika,
+                      expected_source=None)
+        write_manifest(path, args.piyasa, datetime.now())
+    print(report(summary, read(path), args.piyasa))
     return exit_code(summary)
 
 

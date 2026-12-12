@@ -110,13 +110,172 @@ GROUPS: list[tuple[str, list[tuple[str, str, str, list[dict]]]]] = [
     ]),
 ]
 
+# --- G-600 (12.12, Yağız): topluluk taramaları -----------------------------------------------------------------
+# Yağız'ın Matriks tarama dosyalarından (.mex/.mib) çevrildi. Not: kaynak dosya, yazar ve çeviri farkı (" · " ile
+# ayrılır; arayüz her parçayı ayrı çevirir).
+# Not "Kaynak:" ile başlamaz ve dosya adları Türkçe harfsiz yazılır: yoksa İngilizce/Almanca arayüzde Türkçe kalır. Ichimoku bulutu (senkou A/B) Matriks'teki gibi 26 mum ileri çizilmiş
+# hâliyle karşılaştırılır: bugünkü bulut = 26 mum önce hesaplanan değer (geleceğe bakmaz).
+TK = 'ichimoku(column="tenkan")'
+KJ = 'ichimoku(column="kijun")'
+SA = 'shift(ichimoku(column="senkou_a"), 26)'
+SB = 'shift(ichimoku(column="senkou_b"), 26)'
+SA_NOW = 'ichimoku(column="senkou_a")'
+SB_NOW = 'ichimoku(column="senkou_b")'
+KIVANC = "Yazar: @fr3762 Kivanc"
+
+# KARMA taramalarının 6 göstergesi: (al çizgisi, sat çizgisi); "al" = birincisi ikincisinin üstünde.
+KARMA_PAIRS = [
+    ("fisher(10)", 'fisher(10, column="trigger")'),
+    ("macd_dema(12, 26, 9)", 'macd_dema(12, 26, 9, column="signal")'),
+    ('vortex(10, column="vi_plus")', 'vortex(10, column="vi_minus")'),
+    ("rvi(10)", 'rvi(10, column="signal")'),
+    ("sma(close, 50)", "sma(close, 200)"),
+    ("close", "mavilim(3, 5)"),
+]
+KARMA_ALL = " and ".join(f"{a} > {b}" for a, b in KARMA_PAIRS)
+KARMA_SHARP = " + ".join(f"crosses_above({a}, {b}) - crosses_below({a}, {b})" for a, b in KARMA_PAIRS) + " > {0}"
+KARMA_RECENT = " + ".join(
+    f"iff(bars_since(crosses_above({a}, {b})) <= {{0}}, 1, -(bars_since(crosses_below({a}, {b})) <= {{0}}))"
+    for a, b in KARMA_PAIRS) + " > {1} and volume > 50000"
+KARMA_NOTE = "6 gösterge: Fisher, MACD-DEMA, Vortex, RVI, golden cross, MavilimW"
+
+IDEAL_KIJUN_GAP = f"(close - {KJ}) * 100 / {KJ}"
+IDEAL_CLOUD_GAP = f"iff({SA} >= {SB}, (close - {SA}) * 100 / {SA}, (close - {SB}) * 100 / {SB})"
+TRENDSTOP = ('value_when(macd(12, 26, 9) > 0 and adx(14, column="plus_di") > adx(14, column="minus_di"), '
+             "sum(close * volume, 21) / sum(volume, 21)) * 0.975")
+HL = lambda default=10: _p("uzunluk", default, 1, 500)  # noqa: E731
+BARS = lambda default: _p("mum", default, 1, 500)  # noqa: E731
+
+COMMUNITY = ("Topluluk taramaları", [
+    ("tt_golden_cross", "Golden cross (50 / 200)", "crosses_above(sma(close, {0}), sma(close, {1}))",
+     [SHORT(50), LONG(200)], "GOLDENCROSS.mex"),
+    ("tt_golden_erken", "Golden cross erken uyarı",
+     "sma(close, {0}) > shift(sma(close, {0}), 1) and sma(close, {1}) * (1 - {2} / 100) < sma(close, {0}) "
+     "and sma(close, {1}) > sma(close, {0})",
+     [SHORT(50), LONG(200), PERCENT(0.5, 10)], "GOLDEN ERKEN UYARI.mex"),
+    ("tt_golden_istatistik", "Golden cross son mumlarda oldu",
+     "bars_since(crosses_above(sma(close, 50), sma(close, 200))) <= {0} and volume > 10000",
+     [BARS(20)], "GOLDENISTATISTIK.mex · Dosyadaki sütunlar (geçen mum, kesişim fiyatı) tabloda yok"),
+    ("tt_mov10_50", "Üssel 10 ortalama 50'yi yukarı kesti", "crosses_above(ema(close, {0}), ema(close, {1}))",
+     [SHORT(10), LONG(50)], "MOV10-50.mex"),
+    ("tt_100_yukari", "Fiyat 100 ortalamayı yukarı kesti", "crosses_above(close, sma(close, {0}))", [DAYS(100)],
+     "100HAFTAYUKARIKESEN.mex · Haftalık mumda 100 hafta"),
+    ("tt_macd_erken", "MACD erken uyarı (sıfırın altında dönüş)",
+     'macd(12, 26, 9, column="signal") <= shift(macd(12, 26, 9, column="signal"), 1) '
+     "and macd(12, 26, 9) > shift(macd(12, 26, 9), 1) "
+     'and macd(12, 26, 9, column="signal") <= 0 and macd(12, 26, 9) <= 0 '
+     "and rsi(close, 14) > shift(rsi(close, 14), 1) and rsi(close, 14) < {0}",
+     [LEVEL(65, 1, 99)], "MACDERKENUYARI.mex · Yazar: Kenya"),
+    ("tt_ichimoku_kivanc", "Ichimoku: tenkan kijun'u bulutun üstünde kesti",
+     f"crosses_above({TK}, {KJ}) and {TK} > {SA} and {TK} > {SB}", [], f"ICHIMOKUKIVANC.mex · {KIVANC}"),
+    ("tt_ichimoku_ideal", "Ichimoku ideal yükseliş senaryosu",
+     f"close > {SA} and close > {SB} and {TK} > {KJ} and {SA_NOW} > {SB_NOW} and close > {TK} "
+     f"and {IDEAL_KIJUN_GAP} < {IDEAL_CLOUD_GAP} - {IDEAL_KIJUN_GAP} "
+     f"and close > shift(close, 26) and close > shift({SA_NOW}, 52) and close > shift({SB_NOW}, 52) "
+     f"and close > shift({TK}, 26) and close > shift({KJ}, 26) and {KJ} > {SA} and {KJ} > {SB}",
+     [], f"ideal ichimoku yukselis senaryosu.mex · {KIVANC}"),
+    ("tt_day_trade", "Day trade: 13 koşul birden",
+     "close >= ema(close, 20) and close >= ema(close, 50) and close >= ema(close, 200) "
+     'and adx(14, column="plus_di") > adx(14, column="minus_di") and psar() < close and mfi(14) > 50 '
+     f"and adx(14) > 25 and rsi(close, 14) > 50 and {TK} < close and cmf(20) > 0.2 "
+     'and macd(12, 26, 9) > macd(12, 26, 9, column="signal") '
+     'and stoch_rsi(14, 14, 3, 3) > stoch_rsi(14, 14, 3, 3, column="d") and close > hma(9) '
+     "and volume > 1.4 * shift(volume, 1)",
+     [], "day tarde.mex · Dosyada tanımsız olan sayılar: stokastik RSI 3/3, HMA 9"),
+    ("tt_hott_yukari", "HOTT'yi yukarı kesti (al)", "crosses_above(close, hott({0}, 2, 0.6))", [HL()],
+     f"HOTTV YUKARI KIRAN AL.mex · {KIVANC}"),
+    ("tt_hott_asagi", "HOTT'yi aşağı kesti (sat)", "crosses_below(close, hott({0}, 2, 0.6))", [HL()],
+     f"HOTTV ASAGI KIRAN SAT.mex · {KIVANC}"),
+    ("tt_lott_yukari", "LOTT'yi yukarı kesti (al)", "crosses_above(close, lott({0}, 2, 0.6))", [HL()],
+     f"LOTTV YUKARI KIRAN AL.mex · {KIVANC}"),
+    ("tt_lott_asagi", "LOTT'yi aşağı kesti (sat)", "crosses_below(close, lott({0}, 2, 0.6))", [HL()],
+     f"LOTTV ASAGI KIRAN SAT.mex · {KIVANC} · Dosyanın içi YUKARI ile aynıydı; aşağı kesişim olarak yazıldı"),
+    ("tt_supertrend_yukari", "Fiyat Supertrend'i yukarı kesti", "crosses_above(close, supertrend({0}, 3))",
+     [DAYS(10)], "SUPERTREND INDIKATORU.mib"),
+    ("tt_t3_mum_surucu", "Fiyat Tillson T3'ü yukarı kesti (mum sürücü)", "crosses_above(close, t3({0}, 0.7))",
+     [DAYS(8)], "OZKAN FILIZ TARAMA.docx · TillsonT3-TrendStop.txt"),
+    ("tt_t3_yukari_dondu", "Tillson T3 yukarı döndü", "t3({0}, 0.7) > shift(t3({0}, 0.7), 1) "
+     "and shift(t3({0}, 0.7), 1) <= shift(t3({0}, 0.7), 2)", [DAYS(8)], f"TillsonT3-TrendStop.txt · {KIVANC}"),
+    ("tt_trendstop_asagi", "Fiyat TrendStop çizgisinin altına indi", f"crosses_below(close, {TRENDSTOP})", [],
+     f"TillsonT3-TrendStop.txt · {KIVANC}"),
+    ("tt_karma", "KARMA: 6 göstergenin hepsi al durumunda", KARMA_ALL, [],
+     f"KARMA COKLU TARAMA.mex · {KIVANC} · {KARMA_NOTE}"),
+    ("tt_karma_keskin", "KARMA keskin: bugün kesişen gösterge sayısı", KARMA_SHARP, [LEVEL(2, -6, 5)],
+     f"KARMA KESKiN COKLU TARAMA.mex · {KIVANC} · {KARMA_NOTE}"),
+    ("tt_karma_duzenlenmis", "KARMA düzenlenmiş: son mumlarda kesişenler", KARMA_RECENT,
+     [BARS(5), LEVEL(3, -6, 5)], f"KARMA DUZENLENMIS COKLU TARAMA.mex · {KIVANC} · {KARMA_NOTE}"),
+])
+
+# --- G-601: 2. parça ---------------------------------------------------------------------------------------------
+CANDLES = [("sabah_yildizi", "Mum: sabah yıldızı"), ("cekic", "Mum: çekiç"), ("harami", "Mum: boğa harami"),
+           ("harami_doji", "Mum: harami doji"), ("beyaz_asker", "Mum: beyaz asker"), ("yutan_boga", "Mum: yutan boğa")]
+CANDLE_NOTE = f"BOGA MUM FORMASYONLARI.mex · {KIVANC}"
+MORNING_FIX = "Dosyadaki orta nokta koşulu hep doğruydu; ilk gövdenin ortası olarak düzeltildi"
+OF_MUM = "crosses_above(close, t3(8, 0.7))"
+OF_41 = ("close * volume > 200000 and close * volume < 50000000 and close > " + TK
+         + ' and rsi(close, 7) < 70 and stoch_rsi(14, 14, 3, 3) >= stoch_rsi(14, 14, 3, 3, column="d") '
+         "and close > open and cmf(20) > -0.2 and cmf(20) < 0.3 and rsi(close, 14) > 45 and rsi(close, 14) < 60 "
+         "and close > hma(9)")
+_X = {name: f"shift(highest(high, {n}), 1)" for name, n in (("x1", 120), ("x2", 210), ("x2y", 90), ("x3", 15))}
+OF_X4 = (f"({_X['x2']} > {_X['x3']} and close > {_X['x2']}) or ({_X['x1']} > {_X['x3']} and close > {_X['x1']}) "
+         f"or ({_X['x2y']} > {_X['x3']} and close > {_X['x2y']})")
+OF_ARIF = (f"(crosses_above(close, {KJ}) or crosses_above(close, {SB}) "
+           f"or (({OF_X4}) and sma(volume, 21) * 0.01 * sma(close, 5) > 5000) "
+           "or crosses_above(close, most(20, 3, 1))) and close / shift(close, 1) < 1.06 and volume > 100000")
+OF_NOTE = "OZKAN FILIZ TARAMA.docx"
+COMMUNITY[1].extend([
+    ("tt_boga_mum", "Boğa mum formasyonu (6'dan biri)", "boga_mum() > 0", [], CANDLE_NOTE),
+    *[(f"tt_mum_{column}", label, f'boga_mum(column="{column}") > 0', [],
+       CANDLE_NOTE + (" · " + MORNING_FIX if column == "sabah_yildizi" else "")) for column, label in CANDLES],
+    ("tt_endekse_gore_ucuz", "Endeksin gerisinde kalan hisseler", "endeks_fark(0, {0}) < -{1}",
+     [BARS(50), PERCENT(5)], f"ENDEKSEGOREUCUZHISSELER.mex · {KIVANC} · Kendi piyasasının endeksiyle (BIST'te BIST 100)"),
+    ("tt_ekosistem", "Ekosistem puanı en az", "ekosistem() >= {0}", [LEVEL(60, 5, 95, 5)],
+     "EKOSISTEM.mex · Piyasa değeri (PD) parçası yok: en çok 95 puan"),
+    ("tt_ozkan_41", "Özkan Filiz: 41 burda", OF_41, [],
+     f"{OF_NOTE} · Dosyada tanımsız W kapanış fiyatı sayıldı (TL hacim)"),
+    ("tt_ozkan_arif", "Özkan Filiz: Arif", OF_ARIF, [], OF_NOTE),
+    ("tt_ozkan_ikisi", "Özkan Filiz: 3 taramadan en az 2'si",
+     f"iff({OF_MUM}, 1, 0) + iff({OF_41}, 1, 0) + iff({OF_ARIF}, 1, 0) >= 2", [],
+     f"{OF_NOTE} · Mum sürücü, 41 burda ve Arif"),
+])
+# --- G-602: 3. parça (yaklaşık: Matriks'in TREND/DataTrend/LASTVALUE'su yerine geleceğe bakmayan karşılık) -------
+APPROX = "Yaklaşık: Matriks'teki TREND() çizgisi yerine son iki doğrulanmış tepe/dip"
+TL = 'trend_cizgisi(200, 5, column="{}")'
+TKR = 'trend_kirilimi(200, 5, column="{}")'
+OT_BARS = _p("mum", 144, 3, 500)  # oto_trend penceresi en az 3
+COMMUNITY[1].extend([
+    ("tt_duseni_kiranlar", "Düşen trendi yukarı kırdı (son mumlarda)", f"sum({TKR.format('dusen_kirdi')}, {{0}}) > 0",
+     [BARS(1)], f"DUSENI KIRANLAR.mex · {APPROX}"),
+    ("tt_yukseleni_kiranlar", "Yükselen trendi aşağı kırdı (son mumlarda)",
+     f"sum({TKR.format('yukselen_kirdi')}, {{0}}) > 0", [BARS(1)], f"YUKSELENI KIRANLAR.mex · {APPROX}"),
+    ("tt_ucgen", "Üçgen: iki trend çizgisi arasında, %3'ten dar",
+     f"close > {TL.format('yukselen')} and close < {TL.format('dusen')} "
+     f"and {TL.format('dusen')} - {TL.format('yukselen')} < {TL.format('yukselen')} * {{0}} / 100",
+     [PERCENT(3, 50)], f"UCGENTARAMA.mex · {APPROX}"),
+    ("tt_oto_trend_yukari", "Oto Trend üst çizgisini yukarı kırdı", 'oto_trend_kirilimi({0}, 5, column="yukari_kirdi") > 0',
+     [OT_BARS], "OTO TRENDi YUKARI KIRANLAR TARAMASI.mex · Yazar: Ufuk"),
+    ("tt_oto_trend_asagi", "Oto Trend alt çizgisini aşağı kırdı", 'oto_trend_kirilimi({0}, 5, column="asagi_kirdi") > 0',
+     [OT_BARS], "OTO TRENDi ASAGI KIRANLAR TARAMASI.mex · Yazar: Ufuk"),
+    ("tt_pozitif_uyumsuzluk", "Pozitif uyumsuzluk (9 göstergeden en az)", "pozitif_uyumsuzluk() >= {0}",
+     [LEVEL(1, 1, 9)], "Pozitif Uyumsuzluk COMBO @fr3762 KIVANC.mex · " + KIVANC
+     + " · Yaklaşık: Matriks'teki DataTrend yerine göstergenin son iki doğrulanmış dibi"),
+])
+from vela.indicators.puan import MAX_SCORE  # noqa: E402
+
+# --- G-603: 4. parça: puan sistemi (Kıvanç, 70 koşul; TEMV yok → en çok 69) ----------------------------------------
+PUAN_NOTE = "puan sistemi.mex · " + KIVANC + " · TEMV() yok (en çok 69 puan); LASTVALUE yerine o günün değeri"
+# Varsayılan eşik 18 (Yağız 12.12): BIST 100 testinde puan günlerin %99'unda ≤ 21.
+COMMUNITY[1].append(("tt_puan", "Puan sistemi: puan en az", "puan_sistemi() >= {0}", [LEVEL(18, 1, MAX_SCORE)], PUAN_NOTE))
+GROUPS.append(COMMUNITY)
+
 _BY_ID = {item[0]: item for _, items in GROUPS for item in items}
 
 
 def catalog() -> list[dict]:
     """Menü için gruplar: [{"name", "items": [{"id", "label", "formula", "params"}]}]."""
-    return [{"name": name, "items": [{"id": key, "label": label, "formula": formula, "params": [dict(p) for p in params]}
-                                     for key, label, formula, params in items]}
+    return [{"name": name, "items": [{"id": item[0], "label": item[1], "formula": item[2],
+                                      "params": [dict(p) for p in item[3]], "note": item[4] if len(item) > 4 else ""}
+                                     for item in items]}
             for name, items in GROUPS]
 
 
@@ -128,7 +287,7 @@ def render(key: str, values: list) -> str:
     """Hazır koşulu verilen sayılarla formül metnine çevirir; sayı eksik ya da aralık dışıysa ValueError."""
     if key not in _BY_ID:
         raise ValueError(f"Bilinmeyen hazır koşul: {key}")
-    _, label, formula, params = _BY_ID[key]
+    _, label, formula, params = _BY_ID[key][:4]
     if len(values) != len(params):
         raise ValueError(f"{label}: {len(params)} sayı gerekir")
     texts = []

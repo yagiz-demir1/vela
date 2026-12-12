@@ -1,7 +1,7 @@
 """Ayarlar → Veri (10.12, Yağız): son güncelleme anı ve "Şimdi güncelle".
 
 `GET /api/veri-guncelleme`: depodaki günlük verisi olan sembol sayısı, en son yazılan dosyanın anı (ms) ve
-süren/biten işin durumu. `POST /api/veri-guncelleme`: depodaki bütün sembolleri (taze olsalar da) arka planda
+süren/biten işin durumu; `paket`: veri paketinin durumu (G-621, `pack_sync.status`). `POST /api/veri-guncelleme`: depodaki bütün sembolleri (taze olsalar da) arka planda
 yeniden indirir; iş sürerken yeni iş başlamaz. Sadece kendi sayfamızdan (`check_own_page`).
 """
 
@@ -14,6 +14,7 @@ from typing import Callable
 
 from fastapi import FastAPI, Request
 
+from vela.data import pack_sync
 from vela.data.store import store_path
 from vela.data.symbols import load_symbols
 
@@ -43,7 +44,7 @@ def register_data_refresh_routes(app: FastAPI, *, store_root, refresh_one: Calla
         files = stored()
         latest = max((mtime for _, mtime in files), default=None)
         return {"sembol_sayisi": len(files), "son_guncelleme": round(latest * 1000) if latest else None,
-                "is": snapshot()}
+                "is": snapshot(), "paket": pack_sync.status()}
 
     def run(symbols: list[str]) -> None:
         def one(symbol: str) -> None:
@@ -78,4 +79,6 @@ def register_data_refresh_routes(app: FastAPI, *, store_root, refresh_one: Calla
                 job.update(calisiyor=True, toplam=len(symbols), biten=0, hatalar={},
                            basladi=round(time.time() * 1000), bitti=None)
                 threading.Thread(target=run, args=(symbols,), daemon=True).start()
+                # G-621: veri paketi de beklemeden denetlenir (12 saat sınırı olmadan).
+                threading.Thread(target=pack_sync.sync, kwargs={"force": True}, daemon=True).start()
         return status()

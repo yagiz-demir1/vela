@@ -83,7 +83,7 @@ def test_menu_has_four_groups_and_adds_chips_side_by_side(app):
     open_scanner(app)
     app.page.click("#tarama-kosul-ekle")
     headings = app.page.locator("#tarama-kosul-menusu .menu-grup-basligi").all_text_contents()
-    assert headings == ["Ortalamalar", "Göstergeler", "Temel rasyolar", "Fiyat ve hacim"]
+    assert headings == ["Ortalamalar", "Göstergeler", "Temel rasyolar", "Fiyat ve hacim", "Topluluk taramaları"]
     app.page.keyboard.press("Escape")
     assert not app.page.is_visible("#tarama-kosul-menusu")
     add_preset(app, "Ortalamalar", "Fiyat ortalamanın üstünde")
@@ -231,4 +231,22 @@ def test_editing_the_box_then_removing_a_chip_does_not_repeat_conditions(app):
     add_preset(app, "Fiyat ve hacim", "Son günlerin zirvesinde")
     assert app.page.input_value("#tarama-kosulu") == (
         "((close > sma(close, 200)) and (rsi(close, 14) < 35)) and (close >= highest(high, 20))")
+    assert app.problems == []
+
+
+# --- G-600: topluluk taramaları (Matriks dosyalarından) ----------------------------------------------------------
+
+def test_community_scan_shows_source_and_runs_with_a_long_formula(app):
+    open_scanner(app)
+    app.page.click("#tarama-kosul-ekle")
+    item = app.page.locator('#tarama-kosul-menusu button[data-kosul="tt_karma_duzenlenmis"]')
+    assert "KARMA DUZENLENMIS COKLU TARAMA.mex" in item.get_attribute("title")
+    assert "@fr3762 Kivanc" in item.get_attribute("title")
+    item.click()
+    assert len(app.page.input_value("#tarama-kosulu")) > 500  # eski 500 karakter sınırı aşılır
+    app.page.select_option("#tarama-evren", "Emtia")
+    app.page.click("#tarama-baslat")
+    app._wait("() => document.getElementById('tarama-durum').dataset.durum === 'tamam'", None, 60_000,
+              "Tarama bitmedi")
+    assert "/ 9 sembol" in app.page.inner_text("#tarama-durum")
     assert app.problems == []

@@ -35,10 +35,11 @@ def test_scan_lists_symbols_meeting_the_condition_with_columns(client):
     assert data["total"] == 9 and data["count"] == 8 and len(data["results"]) == 8  # SI=F verisi yok
     assert set(data["errors"]) == {FAILING}
     row = next(r for r in data["results"] if r["symbol"] == "GC=F")
-    assert set(row) == {"symbol", "name", "date", "close", "degisim", "rsi14", "sma200_uzaklik"}
+    assert set(row) == {"symbol", "name", "date", "close", "degisim", "rsi14", "sma200_uzaklik", "puan"}
     assert row["name"] and isinstance(row["close"], float)
     short = next(r for r in data["results"] if r["symbol"] == "NG=F")
     assert short["sma200_uzaklik"] is None  # 60 gün: 200 günlük ortalama hesaplanamaz
+    assert short["puan"] is None and 0 <= row["puan"] <= 69  # G-603: puan 78 mumdan sonra
 
 
 def test_scan_condition_filters(client):

@@ -36,6 +36,37 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 - Karşılaştırmalı grafik: ikinci sembolü yüzde olarak üst üste, oran grafiği; dış seriler alt panelde (`data/external.py`).
 - Piyasa özeti sayfası: endeksler, kurlar, emtialar, faiz ve enflasyon, listede en çok yükselen/düşen, ısı haritası.
 
+## [x] G-620: Veri paketi, 1. parça: gece ham fiyatlı yıl dosyaları ve içerik listesi (Yağız 12.12: "grafik bilgilerini hep çekmektense indirme tarafına geçelim, server işine geçince oradan çekilebilsin")
+- **Yapılan:** `data/pack.py`: gece fiyatlarından `paket/` klasörü: `fiyat-<yıl>.parquet` (bütün semboller, düzeltilmemiş OHLC float32 + hacim),
+  `duzeltme.parquet` (sembol başına çarpan adımları: düzeltilmiş = ham × çarpan), `icerik.json` (dosya başına sha256, bayt, satır, içerik özeti).
+  İçeriği değişmeyen dosya yazılmaz; temettüde sadece bu yılın ve düzeltme dosyası değişir. `nightly` ham kapanışı (`raw_close`) saklar;
+  eski dosyada ham kapanış yoksa sembol bir kez baştan iner. vela-veri `gece-veri.yml` değişen dosyaları `veri-paketi` sürümüne yükler.
+- **Dokunulacak dosyalar:** `src/vela/data/pack.py` (yeni), `src/vela/data/nightly.py`, `tests/test_pack.py` (yeni), `tests/test_nightly.py`; vela-veri `.github/workflows/gece-veri.yml`.
+- **Bitme şartı:** `tests/test_pack.py` (geri kurma ≤ 2e-5, temettüde eski yıllar bayt bayt aynı, değişmeyen içerik yazılmaz, sha256 doğru), `tests/test_nightly.py` (G-620 testleri).
+- **Kapsam dışı:** programın paketi okuması (G-621), finansallar (G-622), sunucu.
+
+## [x] G-621: Veri paketi, 2. parça: program paketi indirir ve fiyatı önce oradan okur
+- **Yapılan:** `data/pack_sync.py`: `sync` en çok 12 saatte bir (hata olursa 60 dk sonra) `veri-paketi` sürümünün içerik listesini
+  indirir, sadece sha256'sı değişen dosyaları alır ve denetler (tutmazsa eski dosya kalır); anahtar `VELA_VERI_ANAHTARI`.
+  `pack_first`: `load_prices` gerçek kaynakta önce paketten okur; paketin son gününden sonraki günler Yahoo'dan (son gün
+  kapanışı 1e-4'ten fazla farklıysa hepsi Yahoo'dan), Yahoo okunamazsa paketteki günler. Paket `<depo>/paket` altında.
+  Ayarlar → Veri: paket satırı (tarih, sembol, MB ya da "anahtar yok"); "Şimdi güncelle" paketi de hemen denetler.
+- **Dokunulacak dosyalar:** `src/vela/data/pack_sync.py` (yeni), `src/vela/data/loader.py`, `src/vela/web/data_refresh_api.py`,
+  `static/index.html`, `static/js/settings.js`, `static/i18n/en.json`, `static/i18n/de.json`, testler.
+- **Bitme şartı:** `tests/test_pack_sync.py` (13 test), `tests/test_veri_guncelleme_api.py::test_status_includes_the_data_pack`,
+  `tests/tarayici/test_ayarlar.py::test_data_section_shows_the_data_pack_state`.
+- **Kapsam dışı:** finansallar (G-622), sunucu adresi.
+
+## [x] G-622: Veri paketi, 3. parça: ABD ve diğer piyasaların finansalları gece indirilir
+- **Yapılan:** `finansal_gece --piyasa abd|diger` (BIST aynı): kaynak programdakiyle aynı (`fundamentals_pit._default_source`:
+  ABD SEC, okunamazsa Yahoo; diğerleri Yahoo + açıklama günleri), 7 günden yeni kayıt atlanır, süre sınırı, okunamayanın
+  eski kaydı kalır. Çıktı `finansal-<piyasa>.json.gz` (aynı içerik aynı bayt) + `finansal-<piyasa>-icerik.json` (sha256).
+  vela-veri `bist-finansal.yml`'ye `piyasalar` işi (abd, diger) eklendi: önceki dosyayı `veri-paketi` sürümünden alır, yükler.
+  `pack_sync.sync` sürümdeki her `*-icerik.json`'u da eşitler; `fundamentals_pit.load` BIST dışında önce bu kaydı okur.
+- **Dokunulacak dosyalar:** `src/vela/data/finansal_gece.py`, `src/vela/data/fundamentals_pit.py`, `src/vela/data/pack_sync.py`, `src/vela/data/pack.py`, `tests/test_finansal_paket.py` (yeni); vela-veri `.github/workflows/bist-finansal.yml`.
+- **Bitme şartı:** `tests/test_finansal_paket.py` (8 test).
+- **Kapsam dışı:** Finansallar sekmesinin tabloları (`fundamentals.get_financials`, 7 günlük önbellekle canlı kalır); BIST'in `kayit/finansallar` yolu.
+
 ## [x] G-570: Strateji fikirleri tek ya da birkaç hissede (Yağız 12.12: "strateji fikirleri hisseler içinde yapılabilsin")
 - **Yapılan:** "Test edilecek semboller" kutusu Ayarlar'dan çıkıp her zaman görünür; listelerin yanında "Kendi seçimim":
   aramalı listeden hisse eklenir (en çok 50, tekrar yok, × ile çıkar). Seçim ve evren `vela.arastirma.*` ile saklanır.
@@ -891,6 +922,61 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 
 **Kapsam dışı:** Olay kütüphanesindeki GPR olayları (tepki penceresi olaydan önceki kapanıştan başlar, kayma gerekmez); `ui/compare.py` ve arayüzün çağırmadığı API uçları (denetimin diğer bulguları).
 
+## [x] G-600: Topluluk taramaları, 1. parça: Matriks dosyalarından 20 tarama + OTT/HOTT/LOTT, T3, MavilimW, RVI, MACD-DEMA (Yağız isteği 12.12)
+
+**Hedef:** Yağız'ın yüklediği Matriks tarama dosyalarından (.mex/.mib/.txt) doğrudan çevrilebilenler Tarayıcı → Koşul ekle menüsünde "Topluluk taramaları" grubunda; kaynak dosya ve yazar ipucunda.
+
+**Bitme şartı (test):**
+- OTT, HOTT, LOTT, T3, MavilimW, RVI, MACD-DEMA bağımsız yazılmış hesapla aynı; geleceğe bakmama testinden geçer
+- Formül dilinde `bars_since`, `value_when`, `sum`, `iff`, `max`, `min`; hesapta doğru = 1 (iki mantıksalın `*`/`+`'sı eskisi gibi ve/veya)
+- 20 tarama varsayılan sayılarla mantıksal sonuç verir; en uzun ikisi yan yana /api/scan'e sığar; KARMA = 6 koşulun hepsi
+- Grup adı, başlıklar ve notların İngilizcesi ve Almancası
+
+**Dokunulacak dosyalar:** `src/vela/indicators/topluluk.py` (yeni), `src/vela/indicators/builtin.py`, `src/vela/indicators/formula.py`, `src/vela/scan/presets.py`, `src/vela/web/scan_api.py`, `src/vela/web/static/index.html`, `src/vela/web/static/css/app.css`, `src/vela/web/static/js/scan-presets.js`, `src/vela/web/static/js/indicator-panel.js`, `src/vela/web/static/i18n/en.json`, `src/vela/web/static/i18n/de.json`, testler.
+
+**Kapsam dışı:** Mum formasyonları, endekse göre ucuz, Ekosistem, Özkan Filiz "41 burda"/"Arif" (G-601); TREND() çizgileri, Oto Trend, uyumsuzluk, puan sistemi (G-602); taramada dosyadaki ek sütunlar.
+
+## [x] G-601: Topluluk taramaları, 2. parça: mum formasyonları, endekse göre ucuz, Ekosistem, Özkan Filiz
+
+**Hedef:** BOĞA MUM FORMASYONLARI (6 formasyon), ENDEKSE GÖRE UCUZ HİSSELER (XU100'e göre getiri farkı), EKOSİSTEM puanı ve ÖZKAN FİLİZ "Arif" (MOST gerekir) taramaları menüde.
+
+**Bitme şartı (test):**
+- Her formasyon elle kurulmuş 3–5 mumluk örnekte doğru, bir mum değişince yanlış
+- Taramada endeksin kapanışı her sembolün tarihine hizalı; endeks verisi yoksa satır hatası, tarama durmaz
+- MOST bağımsız hesapla aynı; Ekosistem'de değişken uzunluklu hacim ortalaması (MOV(V,K1,S)) geleceğe bakmaz
+- Yeni metinlerin İngilizcesi ve Almancası
+
+**Dokunulacak dosyalar:** `src/vela/indicators/topluluk.py`, `src/vela/indicators/builtin.py`, `src/vela/scan/presets.py`, `src/vela/scan/screener.py`, `src/vela/web/scan_api.py`, i18n, testler.
+
+**Kapsam dışı:** PD(C) (piyasa değeri geçmişi yok); "41 burda" içindeki tanımsız W.
+
+## [x] G-602: Topluluk taramaları, 3. parça (yaklaşık): trend çizgisi kırılımı, üçgen, Oto Trend, pozitif uyumsuzluk
+
+**Hedef:** Matriks'in TREND()/DataTrend/LASTVALUE kullanan taramalarının geleceğe bakmayan yaklaşık karşılıkları; menüde "yaklaşık" notuyla. (Puan sistemi G-603'e ayrıldı.)
+
+**Bitme şartı (test):**
+- Trend çizgisi son iki doğrulanmış tepeden/dipten; elle kurulmuş düşen trendde kırılım mumu bulunur
+- Oto Trend: son mumda Matriks'teki LASTVALUE kanalıyla aynı (regresyon o mumun penceresiyle)
+- Hiçbir gösterge geleceğe bakmaz (test_no_lookahead)
+
+**Dokunulacak dosyalar:** `src/vela/indicators/topluluk.py`, `src/vela/indicators/builtin.py`, `src/vela/scan/presets.py`, i18n, testler.
+
+**Kapsam dışı:** Matriks'in belgelenmemiş TREND() algoritmasıyla birebir aynılık; puan sistemi (G-603).
+
+## [x] G-603: Topluluk taramaları, 4. parça: puan sistemi (70 koşul)
+
+**Hedef:** Puan sistemi dosyasındaki 70 koşullu puan taraması menüde; Vela'da olmayan göstergeler (OSCP, STOSK, TEMV, StochMomentum, PMO, Aroon, DEMA kesişimi) eklenir ya da eksik parça notta yazılır.
+
+**Bitme şartı (test):**
+- Her eklenen gösterge bağımsız hesapla aynı; geleceğe bakmaz (test_no_lookahead)
+- Puan, ayrı ayrı hesaplanan koşulların toplamına eşit; en yüksek puan notta yazan sayı
+- Tarama formülü 5.000 karakter sınırına sığar
+- Yeni metinlerin İngilizcesi ve Almancası
+
+**Dokunulacak dosyalar:** `src/vela/indicators/topluluk.py`, `src/vela/indicators/builtin.py`, `src/vela/scan/presets.py`, i18n, testler. (Yağız 12.12: puan Tarayıcı sonuç tablosunda en sağda sütun: `scan_api.py`, `scanner.js`, `index.html`.)
+
+**Kapsam dışı:** LASTVALUE'lu Ichimoku koşulları (geleceğe bakar; yerine o güne çizilmiş bulut).
+
 ## [x] G-481: Haber taramasına büyük siyasi ve dünya haberleri eklensin (Yağız isteği 12.12)
 
 **Hedef:** RSS taraması (G-477) ekonomi akışlarının yanında siyasi ve dünya akışlarını da okusun: seçim, hükümet değişikliği, savaş, ateşkes, yaptırım gibi büyük gelişmeler önemli başlık sayılsın.
@@ -906,3 +992,17 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 **Dokunulacak dosyalar:** `src/vela/causal/headlines.py`, `src/vela/web/static/js/causal-ask.js`, `src/vela/web/static/i18n/en.json`, `src/vela/web/static/i18n/de.json`, testler.
 
 **Kapsam dışı:** Siyasi olayların geçmişi (GDELT, ayrı görev); yeni olay türü; Reuters (2020'den beri RSS yok).
+
+## [x] G-640: Grafiği büyütme (Yağız 12.12: "grafik ekranını büyütme seçeneği")
+
+**Hedef:** Sol araç çubuğundaki düğmeyle grafik pencereyi doldurur (üst çubuk, alt menü çubukları, strateji paneli ve sembol listesi gizlenir); aynı düğme ya da Esc geri döner.
+
+**Bitme şartı (test):**
+- Düğmeye basınca `.ust`, `#alt-panel`, `.izleme` görünmez; araç çubuğu ve TradingView atfı görünür; grafik en az 150 px genişler ve uzar, pencereyi (araç çubuğu ve atıf hariç) doldurur
+- Düğmeye yeniden basınca her şey ve grafik eski boyutuna döner
+- Esc: seçili çizim aracı ya da açık panel varsa önce onları kapatır; sonraki Esc büyütmeden çıkar
+- Yeni metinlerin İngilizcesi ve Almancası
+
+**Dokunulacak dosyalar:** `src/vela/web/static/index.html`, `src/vela/web/static/js/chart-maximize.js`, `src/vela/web/static/js/app.js`, `src/vela/web/static/css/app.css`, i18n, `tests/tarayici/test_grafik_buyutme.py`.
+
+**Kapsam dışı:** İşletim sisteminin tam ekran kipi (pencere kenarlığı kalır); seçimin saklanması (her açılış normal görünüm).

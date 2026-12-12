@@ -465,3 +465,166 @@ register(IndicatorDef(
     param_specs={"endeks": {"type": "int", "min": 0, "max": max(relative.INDEXES), "step": 1, "default": 0},
                  "window": _WINDOW(50, 0, 500)},
     outputs=["goreli_guc"], display="panel", levels=(0,), title="Endekse göre göreli güç (Mansfield)"))
+
+
+# --- 12.12 (Yağız, G-600): topluluk taramalarının göstergeleri (Matriks dosyalarından) -------------------
+from vela.indicators import topluluk  # noqa: E402
+
+register(IndicatorDef(
+    name="ott",
+    func=lambda prices, window=2, percent=1.4: topluluk.ott(prices["close"], window, percent),
+    param_specs={"window": _WINDOW(2, 1, 200), "percent": _FLOAT(1.4, 0.1, 50.0)}, outputs=["ott", "mavg"],
+    display="fiyat", title="OTT (Optimize trend takipçisi)"))
+
+register(IndicatorDef(
+    name="hott",
+    func=lambda prices, hl=10, window=2, percent=0.6: pd.DataFrame({"hott": topluluk.ott(
+        prices["high"].rolling(int(hl)).max(), window, percent)["ott"]}),
+    param_specs={"hl": _WINDOW(10, 1, 500), "window": _WINDOW(2, 1, 200), "percent": _FLOAT(0.6, 0.1, 50.0)},
+    outputs=["hott"], display="fiyat", title="HOTT (en yüksekler üstünde OTT)"))
+
+register(IndicatorDef(
+    name="lott",
+    func=lambda prices, hl=10, window=2, percent=0.6: pd.DataFrame({"lott": topluluk.ott(
+        prices["low"].rolling(int(hl)).min(), window, percent)["ott"]}),
+    param_specs={"hl": _WINDOW(10, 1, 500), "window": _WINDOW(2, 1, 200), "percent": _FLOAT(0.6, 0.1, 50.0)},
+    outputs=["lott"], display="fiyat", title="LOTT (en düşükler üstünde OTT)"))
+
+register(IndicatorDef(
+    name="t3",
+    func=lambda prices, window=8, vfactor=0.7: pd.DataFrame({"t3": topluluk.t3(
+        prices["high"], prices["low"], prices["close"], int(window), vfactor)}),
+    param_specs={"window": _WINDOW(8, 1, 200), "vfactor": _FLOAT(0.7, 0.1, 1.0)}, outputs=["t3"],
+    display="fiyat", title="Tillson T3"))
+
+register(IndicatorDef(
+    name="mavilim",
+    func=lambda prices, fast=3, slow=5: pd.DataFrame({"mavilim": topluluk.mavilim(
+        prices["close"], int(fast), int(slow))}),
+    param_specs={"fast": _WINDOW(3, 1, 50), "slow": _WINDOW(5, 1, 50)}, outputs=["mavilim"], display="fiyat",
+    title="MavilimW"))
+
+register(IndicatorDef(
+    name="rvi",
+    func=lambda prices, window=10: topluluk.rvi(prices["open"], prices["high"], prices["low"], prices["close"],
+                                                int(window)),
+    param_specs={"window": _WINDOW(10, 1, 200)}, outputs=["rvi", "signal"], display="panel", levels=(0,),
+    title="Relative Vigor (RVI)"))
+
+register(IndicatorDef(
+    name="macd_dema",
+    func=lambda prices, fast=12, slow=26, signal=9: topluluk.macd_dema(
+        prices["close"], int(fast), int(slow), int(signal)),
+    param_specs={"fast": _WINDOW(12, 1, 200), "slow": _WINDOW(26, 2, 500), "signal": _WINDOW(9, 1, 200)},
+    outputs=["macd", "signal"], display="panel", levels=(0,), title="MACD-DEMA"))
+
+# G-601: MOST, boğa mum formasyonları, Ekosistem puanı, endekse göre getiri farkı
+register(IndicatorDef(
+    name="most",
+    func=lambda prices, window=3, percent=2.0, kaynak=0: topluluk.most(
+        prices["close"] if int(kaynak) == 0 else (prices["high"] + prices["low"] + 2 * prices["close"]) / 4,
+        int(window), percent),
+    param_specs={"window": _WINDOW(3, 1, 200), "percent": _FLOAT(2.0, 0.1, 50.0),
+                 "kaynak": {"type": "int", "min": 0, "max": 1, "step": 1, "default": 0}},
+    outputs=["most", "exmov"], display="fiyat", title="MOST (hareketli stop)"))
+
+register(IndicatorDef(
+    name="boga_mum",
+    func=lambda prices: topluluk.bull_candles(prices["open"], prices["high"], prices["low"], prices["close"]),
+    param_specs={}, outputs=["toplam", "sabah_yildizi", "cekic", "harami", "harami_doji", "beyaz_asker", "yutan_boga"],
+    display="panel", title="Boğa mum formasyonları"))
+
+register(IndicatorDef(
+    name="ekosistem",
+    func=lambda prices: topluluk.ecosystem(prices["close"], prices["high"], prices["low"], prices["volume"]),
+    param_specs={}, outputs=["toplam", "ortalama", "hacim", "macd_mom", "rsi", "bollinger"], display="panel",
+    title="Ekosistem puanı"))
+
+register(IndicatorDef(
+    name="endeks_fark",
+    func=lambda prices, endeks=0, window=50: pd.DataFrame(
+        {"endeks_fark": relative.return_gap(prices, endeks, int(window))}),
+    param_specs={"endeks": {"type": "int", "min": 0, "max": max(relative.INDEXES), "step": 1, "default": 0},
+                 "window": _WINDOW(50, 1, 500)},
+    outputs=["endeks_fark"], display="panel", levels=(0,), title="Endekse göre getiri farkı"))
+
+# G-602: yaklaşık topluluk göstergeleri (TREND/DataTrend/LASTVALUE kullanan Matriks taramalarının geleceğe bakmayanı)
+from vela.indicators import topluluk_yaklasik  # noqa: E402
+
+_TL_PARAMS = {"window": _WINDOW(200, 20, 1000), "pivot": _WINDOW(5, 1, 50)}
+_OT_PARAMS = {"window": _WINDOW(144, 3, 1000), "lag": _WINDOW(5, 1, 50)}
+
+
+def _trend_lines(prices, window, pivot, columns):
+    table = topluluk_yaklasik.trend_lines(prices["high"], prices["low"], prices["close"], int(window), int(pivot))
+    return table[columns]
+
+
+def _oto_trend(prices, window, lag, columns):
+    return topluluk_yaklasik.oto_trend(prices["close"], int(window), int(lag))[columns]
+
+
+# Çizgiler fiyatın üstünde, 0/1 kırılım işaretleri ayrı panelde (fiyat ölçeğini bozmasın).
+register(IndicatorDef(
+    name="trend_cizgisi",
+    func=lambda prices, window=200, pivot=5: _trend_lines(prices, window, pivot, ["dusen", "yukselen"]),
+    param_specs=_TL_PARAMS, outputs=["dusen", "yukselen"], display="fiyat",
+    title="Otomatik trend çizgileri (yaklaşık)"))
+
+register(IndicatorDef(
+    name="trend_kirilimi",
+    func=lambda prices, window=200, pivot=5: _trend_lines(prices, window, pivot, ["dusen_kirdi", "yukselen_kirdi"]),
+    param_specs=_TL_PARAMS, outputs=["dusen_kirdi", "yukselen_kirdi"], display="panel",
+    title="Trend çizgisi kırılımı (yaklaşık)"))
+
+register(IndicatorDef(
+    name="oto_trend",
+    func=lambda prices, window=144, lag=5: _oto_trend(prices, window, lag, ["ust", "orta", "alt"]),
+    param_specs=_OT_PARAMS, outputs=["ust", "orta", "alt"], display="fiyat", title="Oto Trend kanalı"))
+
+register(IndicatorDef(
+    name="oto_trend_kirilimi",
+    func=lambda prices, window=144, lag=5: _oto_trend(prices, window, lag, ["yukari_kirdi", "asagi_kirdi"]),
+    param_specs=_OT_PARAMS, outputs=["yukari_kirdi", "asagi_kirdi"], display="panel",
+    title="Oto Trend kırılımı"))
+
+register(IndicatorDef(
+    name="pozitif_uyumsuzluk",
+    func=lambda prices: topluluk_yaklasik.divergence_table(prices),
+    param_specs={}, outputs=["toplam", "rsi", "cci", "mfi", "macd", "di", "karma", "obv", "ult", "mo"],
+    display="panel", title="Pozitif uyumsuzluk (9 gösterge)"))
+
+# G-603: puan sistemi (Kıvanç, 70 koşul) ve eksik göstergeleri
+from vela.indicators import puan  # noqa: E402
+
+register(IndicatorDef(
+    name="oscp",
+    func=lambda prices, fast=5, slow=22: pd.DataFrame({"oscp": puan.oscp(prices["close"], int(fast), int(slow))}),
+    param_specs={"fast": _WINDOW(5, 1, 200), "slow": _WINDOW(22, 2, 500)}, outputs=["oscp"], display="panel",
+    levels=(0,), title="Fiyat osilatörü (puan)"))
+
+register(IndicatorDef(
+    name="stoch_yavas",
+    func=lambda prices, window=5, slowing=5, d=3: puan.slow_stochastic(
+        prices["high"], prices["low"], prices["close"], int(window), int(slowing), int(d)),
+    param_specs={"window": _WINDOW(5, 1, 200), "slowing": _WINDOW(5, 1, 50), "d": _WINDOW(3, 1, 50)},
+    outputs=["k", "d"], display="panel", levels=(20, 80), title="Yavaş stokastik"))
+
+register(IndicatorDef(
+    name="smi",
+    func=lambda prices, window=5, smooth=3, double=3: pd.DataFrame({"smi": puan.smi(
+        prices["high"], prices["low"], prices["close"], int(window), int(smooth), int(double))}),
+    param_specs={"window": _WINDOW(5, 1, 200), "smooth": _WINDOW(3, 1, 50), "double": _WINDOW(3, 1, 50)},
+    outputs=["smi"], display="panel", levels=(-40, 40), title="Stokastik Momentum Endeksi (SMI)"))
+
+register(IndicatorDef(
+    name="pmo",
+    func=lambda prices, first=35, second=20, signal=10: puan.pmo(prices["close"], int(first), int(second), int(signal)),
+    param_specs={"first": _WINDOW(35, 2, 200), "second": _WINDOW(20, 2, 200), "signal": _WINDOW(10, 1, 100)},
+    outputs=["pmo", "sinyal"], display="panel", levels=(0,), title="Fiyat Momentum Osilatörü (PMO)"))
+
+register(IndicatorDef(
+    name="puan_sistemi",
+    func=lambda prices: puan.score(prices),
+    param_specs={}, outputs=["puan", "osilator", "ortalama", "ichimoku", "hacim", "mum"], display="panel",
+    title="Puan sistemi (Kıvanç, 69 koşul)"))

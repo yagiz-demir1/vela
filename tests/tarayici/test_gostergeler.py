@@ -203,7 +203,8 @@ def test_menu_starts_with_custom_button_and_search_filters(app):
     app.page.fill("#gosterge-ara", "süper")  # Türkçe harf, büyük-küçük fark etmez
     assert menu_names(app) == ["supertrend"]
     app.page.fill("#gosterge-ara", "hacim")  # grup adı da aranır
-    assert set(menu_names(app)) == {"obv", "mfi", "cmf", "vwma", "vwap", "ad", "chaikin_osc", "force"}  # G-200, G-230
+    assert set(menu_names(app)) == {"obv", "mfi", "cmf", "vwma", "vwap", "ad", "chaikin_osc", "force",
+                                    "ekosistem", "puan_sistemi"}  # G-200, G-230; G-601/G-603: puanların hacim parçası
     app.page.fill("#gosterge-ara", "ortalama")
     filtered = menu_names(app)
     assert "sma" in filtered and "ema" in filtered and "rsi" not in filtered
@@ -331,7 +332,7 @@ def test_relative_strength_opens_as_sub_panel(app):
     app.page.click("#gostergeler")
     app.page.wait_for_selector("#gosterge-menusu", state="visible")
     app.page.fill("#gosterge-ara", "endekse")
-    assert menu_names(app) == ["goreli_guc"]
+    assert menu_names(app) == ["goreli_guc", "endeks_fark"]  # G-601: endekse göre getiri farkı da
     app.page.click('button[data-gosterge="goreli_guc"]')
     app.page.wait_for_function("() => document.getElementById('grafik').dataset.bolmeSayisi === '2'")
     app.page.wait_for_function("() => document.getElementById('gosterge-listesi').innerText.includes('göreli güç')")

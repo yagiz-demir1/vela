@@ -57,6 +57,7 @@ function renderResults(data) {
       element('td', tone(result.degisim), percent(result.degisim, true)),
       element('td', '', isMissing(result.rsi14) ? '–' : decimalFormat.format(result.rsi14)),
       element('td', tone(result.sma200_uzaklik), percent(result.sma200_uzaklik, true)),
+      element('td', '', isMissing(result.puan) ? '–' : String(Math.round(result.puan))), // G-603
     );
     row.addEventListener('click', () => {
       showPage(null);
@@ -67,7 +68,7 @@ function renderResults(data) {
   if (rows.length === 0) {
     const row = element('tr');
     const cell = element('td', 'soluk-not', 'Koşulu sağlayan sembol yok.');
-    cell.colSpan = 7;
+    cell.colSpan = 8;
     row.append(cell);
     rows.push(row);
   }

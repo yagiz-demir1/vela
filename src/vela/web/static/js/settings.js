@@ -49,10 +49,20 @@ const DATE_TIME = { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-
 const moment = (ms) => formatMoment(new Date(ms), DATE_TIME);
 let dataTimer = null;
 
+// G-621: veri paketinin durumu (tarih, sembol, boyut; anahtar yoksa ya da indirilemediyse nedeni).
+function packText(info) {
+  if (!info) return '';
+  if (!info.tarih) return info.anahtar ? `Veri paketi henüz inmedi${info.hata ? `: ${info.hata}` : ''}` : 'Veri paketi kapalı: anahtar yok (anahtarlar.env → VELA_VERI_ANAHTARI)';
+  const size = (info.bayt / 1e6).toFixed(0);
+  const text = `Veri paketi: ${info.tarih} · ${info.sembol} sembol · ${size} MB`;
+  return info.hata ? `${text} · ${info.hata}` : text;
+}
+
 function showDataState(state) {
   $('ayarlar-veri-durum').textContent = state.son_guncelleme
     ? `Son güncelleme: ${moment(state.son_guncelleme)} · ${state.sembol_sayisi} sembol kayıtlı`
     : 'Henüz kayıtlı fiyat verisi yok.';
+  $('ayarlar-paket-durum').textContent = packText(state.paket);
   const job = state.is;
   const errors = Object.keys(job.hatalar || {});
   const errorText = errors.length ? `, ${errors.length} hata (${errors.slice(0, 5).join(', ')}${errors.length > 5 ? '…' : ''})` : '';

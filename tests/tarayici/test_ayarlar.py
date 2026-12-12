@@ -272,3 +272,13 @@ def test_news_search_cap_is_shown_and_saved_in_settings(app):
     saved = app.page.evaluate("() => fetch('/api/causal/situation/budget').then((r) => r.json())")
     assert saved["limit"] == 200
     assert app.problems == []
+
+
+def test_data_section_shows_the_data_pack_state(app):
+    """G-621: anahtar yokken veri paketi satırı paketin kapalı olduğunu ve nedenini yazar."""
+    app.open()
+    app.page.click("#ayarlar")
+    open_section(app, "veri")
+    app.page.wait_for_function("() => document.getElementById('ayarlar-paket-durum').innerText.includes('Veri paketi')")
+    assert "anahtar yok" in app.page.inner_text("#ayarlar-paket-durum")
+    assert app.problems == []

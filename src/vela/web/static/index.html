@@ -124,6 +124,7 @@
     <button type="button" class="arac" data-arac="dikdortgen" aria-pressed="false" aria-label="Dikdörtgen" title="Dikdörtgen: iki köşeye tıkla"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4z" /></svg></button>
     <button type="button" class="arac" data-arac="metin" aria-pressed="false" aria-label="Metin" title="Metin: tıkla, yaz, Enter (çift tıklayınca düzenlenir)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14M12 5v14" /></svg></button>
     <span class="arac-ayirici" aria-hidden="true"></span>
+    <button type="button" id="grafik-buyut" class="arac" aria-pressed="false" aria-label="Grafiği büyüt" title="Grafiği büyüt: üst çubuğu, strateji panelini ve listeyi gizler (Esc ile geri döner)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" /></svg></button>
     <button type="button" id="olay-isaretleri" class="arac" aria-pressed="true" aria-label="Temettü, bilanço ve bölünme işaretleri" title="Temettü (T), bilanço (B) ve bölünme (÷) işaretlerini göster/gizle"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5" /><path d="M10 9h4M12 9v7" /></svg></button>
     <button type="button" id="haber-isaretleri" class="arac" aria-pressed="false" aria-label="Şirket bildirimi işaretleri" title="Şirket bildirimleri (H): KAP, SEC, NSM başlıklarını grafikte göster/gizle (Haberler → Başlıklar'daki arşiv)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h11v14H7a2 2 0 0 1-2-2z" /><path d="M16 9h3v8a2 2 0 0 1-2 2M8 9h5M8 12h5M8 15h3" /></svg></button>
     <button type="button" id="rejim-bolgeleri" class="arac" aria-pressed="false" aria-label="Piyasa rejimi bölgeleri" title="Piyasa rejimi: yükseliş (yeşil), düşüş (kırmızı) ve yatay (gri) dönemleri göster/gizle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M4 16l5-6 4 3 7-8" /><path d="M14 5h6v6" /></svg></button>
@@ -618,7 +619,7 @@
       <span class="kucuk-baslik">Tarama koşulu</span>
     </div>
     <div class="istek-satiri">
-      <input id="tarama-kosulu" class="istek-alani formul" maxlength="500" autocomplete="off" spellcheck="false"
+      <input id="tarama-kosulu" class="istek-alani formul" maxlength="5000" autocomplete="off" spellcheck="false"
              aria-label="Tarama koşulu" placeholder="ör. close > sma(close, 200) and rsi(close, 14) < 40">
       <select id="tarama-evren" class="kucuk-kontrol" aria-label="Taranacak evren"></select>
       <button type="button" id="tarama-baslat" class="dugme birincil">Tara</button>
@@ -641,8 +642,8 @@
   <div class="aday-kolonu">
     <div class="tablo-cercevesi">
       <table id="tarama-sonuclari" class="veri-tablosu aday-tablosu">
-        <thead><tr><th>Sembol</th><th>Ad</th><th>Tarih</th><th>Kapanış</th><th>Günlük değişim</th><th>RSI 14</th><th>200 günlük ortalamaya uzaklık</th></tr></thead>
-        <tbody><tr><td class="soluk-not" colspan="7">Koşulu yazıp "Tara"ya bas.</td></tr></tbody>
+        <thead><tr><th>Sembol</th><th>Ad</th><th>Tarih</th><th>Kapanış</th><th>Günlük değişim</th><th>RSI 14</th><th>200 günlük ortalamaya uzaklık</th><th title="Kıvanç'ın puan sistemi: 69 koşuldan kaçı sağlanıyor (Topluluk taramaları)">Puan</th></tr></thead>
+        <tbody><tr><td class="soluk-not" colspan="8">Koşulu yazıp "Tara"ya bas.</td></tr></tbody>
       </table>
     </div>
     <div class="degerleme-satiri">
@@ -1072,6 +1073,7 @@
     </section>
     <section class="ayar-icerik" data-bolum="veri" data-baslik="Veri" hidden>
       <p id="ayarlar-veri-durum" class="soluk-not"></p>
+      <p id="ayarlar-paket-durum" class="soluk-not" title="Gece hazırlanan fiyat paketi (gizli vela-veri deposu, anahtarlar.env → VELA_VERI_ANAHTARI). Paketteki semboller Yahoo'ya gitmeden açılır; Yahoo sadece paketten sonraki günler ve paketsiz semboller için kullanılır."></p>
       <div class="ayar-guncelleme">
         <button type="button" id="ayarlar-veri-guncelle" class="dugme" title="Bu bilgisayarda kayıtlı bütün sembollerin fiyatlarını şimdi yeniden indirir">Şimdi güncelle</button>
         <span id="ayarlar-veri-is" class="soluk-not" role="status"></span>
