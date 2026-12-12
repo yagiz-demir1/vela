@@ -543,3 +543,62 @@ def test_trend_line_can_be_dashed(app):
         app.page.wait_for_timeout(100)
     assert drawing["style"] == "kesik"
     assert app.problems == []
+
+
+# --- 12.12 (Yağız): hacim profilinde satır (çubuk) sayısı ayarlanır -------------------------------------
+
+
+def wait_saved(app, check, count):
+    for _ in range(50):
+        drawings = saved(app, count=count)
+        if check(drawings):
+            return drawings
+        app.page.wait_for_timeout(100)
+    raise AssertionError(f"Kaydedilmedi: {drawings}")
+
+
+def test_volume_profile_row_count_can_be_changed(app):
+    app.open()
+    pick(app, "hacim-aralik")
+    click(app, 300, 250)
+    click(app, 600, 260)
+    wait_count(app, 1)
+    app.page.wait_for_selector("#cizim-stili", state="visible")
+    # Varsayılan 24 satır; alan sadece hacim profilinde görünür.
+    assert app.page.is_visible("#cizim-satir")
+    assert app.page.input_value("#cizim-satir") == "24"
+    [fixed] = saved(app, count=1)
+    assert profiles(app, 1)[fixed["id"]]["satir"] == 24
+
+    app.page.fill("#cizim-satir", "120")
+    app.page.press("#cizim-satir", "Enter")
+    wait_saved(app, lambda d: d[0].get("rows") == 120, 1)
+    app._wait("(id) => JSON.parse(document.getElementById('grafik').dataset.hacimProfilleri)[id].satir === 120",
+              fixed["id"], 10_000, "Profil 120 satırla çizilmedi")
+
+    # Sınır dışı değer 10–200 aralığına çekilir.
+    app.page.fill("#cizim-satir", "999")
+    app.page.press("#cizim-satir", "Enter")
+    wait_saved(app, lambda d: d[0].get("rows") == 200, 1)
+    assert app.page.input_value("#cizim-satir") == "200"
+
+    # Yeni profil son seçilen satır sayısıyla başlar; yeniden yüklenince de durur.
+    pick(app, "hacim-capa")
+    click(app, 500, 200)
+    wait_count(app, 2)
+    drawings = wait_saved(app, lambda d: d[1].get("rows") == 200, 2)
+    app.page.reload()
+    app.wait_until_ready()
+    computed = profiles(app, 2)
+    assert [computed[d["id"]]["satir"] for d in drawings] == [200, 200]
+
+    # Hacim dışı çizimde alan gizli.
+    app.page.keyboard.press("Escape")
+    pick(app, "trend")
+    click(app, 300, 120)
+    click(app, 600, 140)
+    wait_count(app, 3)
+    app.page.wait_for_selector("#cizim-stili", state="visible")
+    assert app.page.is_hidden("#cizim-satir")
+    assert "rows" not in saved(app, count=3)[2]
+    assert app.problems == []

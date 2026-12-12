@@ -795,3 +795,15 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 **Dokunulacak dosyalar:** `src/vela/web/static/index.html`, `src/vela/web/static/js/guide.js`, `src/vela/web/static/js/scorecard.js`, `src/vela/web/scorecard_api.py`, `src/vela/web/static/i18n/en.json`, testler.
 
 **Kapsam dışı:** Hesaplar; Almanca sözlük (`de.json`, G-450 henüz birleşmedi: hangisi sonra birleşirse yeni metinlerin Almancasını ekler); "nedensellik kanıtı değildir" uyarıları (kavramı anlatır, sekme adı değil).
+
+## [x] G-560: Hacim profilinde satır (çubuk) sayısı ayarlanabilsin (Yağız isteği 12.12)
+
+**Hedef:** Yağız hacim profilinde daha çok çubuk görmek istiyor; sabit 24 satır yerine seçili profilin satır sayısı çizim çubuğundan 10–200 arası girilsin.
+
+**Bitme şartı (test):**
+- `tests/test_drawings.py`: `hacim-aralik`/`hacim-capa` isteğe bağlı `rows` (10–200 tam sayı) kaydedilip geri okunur; aralık dışı, ondalık, metin, `True` reddedilir; hacim dışı çizimde `rows` reddedilir
+- `tests/tarayici/test_cizim_araclari.py`: profil seçiliyken "Satır" alanı 24 gösterir; 120 girilince kaydedilir ve profil 120 satırla çizilir; 999 → 200'e çekilir; yeni profil son seçilen sayıyla başlar, yeniden yüklenince durur; trend çizgisinde alan gizli
+
+**Dokunulacak dosyalar:** `src/vela/ui/drawings.py`, `src/vela/web/static/js/drawings.js`, `src/vela/web/static/index.html`, `src/vela/web/static/css/app.css`, `src/vela/web/static/i18n/en.json`, `src/vela/web/static/i18n/de.json`, testler.
+
+**Kapsam dışı:** Satır yerine fiyat adımıyla bölme; değer alanı (value area) çizimi.
