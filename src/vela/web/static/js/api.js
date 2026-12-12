@@ -166,6 +166,10 @@ export const stopResearch = (id) => sendJson('POST', `/api/research/${encodeURIC
 export const runFinalTest = (candidateId) => sendJson('POST', `/api/research/candidates/${encodeURIComponent(candidateId)}/final`);
 
 
+export const fetchScanPresets = () => getJson('/api/scan/presets'); // G-520: hazır koşul menüsü
+
+export const fetchValuation = (symbols) => sendJson('POST', '/api/scan/valuation', { symbols }); // G-521: ucuzluk analizi
+
 export function runScan(condition, universe) {
   // G-101: formül koşuluyla evren taraması.
   return getJson(`/api/scan?${new URLSearchParams({ condition, universe })}`);
@@ -308,6 +312,7 @@ export const fetchSearchBudget = () => getJson('/api/causal/situation/budget'); 
 export const saveSearchLimit = (limit) => sendJson('POST', '/api/causal/situation/budget', { limit });
 export const fetchCausalEventForward = () => getJson('/api/causal/event-forward'); // G-425: olay tahminlerinin ileri testi
 export const askCausal = (body) => sendJson('POST', '/api/causal/ask', body); // G-424: tek soru kutusu
+export const fetchCausalNewsLog = (limit = 50) => getJson(`/api/causal/news-log?limit=${limit}`); // G-470: bulunan haberlerin kaydı
 export const fetchCausalTrials = () => getJson('/api/causal/trials');
 export const fetchCausalScorecard = () => getJson('/api/causal/scorecard?forward_counts=false');
 export const fetchCausalChainCard = () => getJson('/api/causal/chain-card'); // G-205

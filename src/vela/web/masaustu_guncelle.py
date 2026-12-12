@@ -128,13 +128,13 @@ def _programs(env: MutableMapping[str, str]) -> Path:
 
 
 def remove_old_install(env: MutableMapping[str, str], current: Path) -> bool:
-    """Vela adlı eski program klasörünü kaldırır (G-414). Bu program oradan çalışıyorsa ya da klasörde eski
-    exe'lerden başka bir şey varsa hiçbir şeye dokunmaz. Döner: klasör kaldırıldı mı."""
+    """Vela adlı eski program klasörünü kaldırır (G-414). Sadece bu program yeni kurulu yerinden çalışıyorsa
+    (kurulum bitmiş demektir) ve klasörde eski exe'lerden başka bir şey yoksa. Döner: klasör kaldırıldı mı."""
     old = _programs(env) / OLD_APP_NAME
     if not old.is_dir():
         return False
     try:
-        if current.resolve().is_relative_to(old.resolve()):
+        if current.resolve() != install_target(env).resolve():
             return False
         known = {OLD_APP_NAME + ".exe", OLD_APP_NAME + OLD_SUFFIX, OLD_APP_NAME + NEW_SUFFIX}
         items = list(old.iterdir())

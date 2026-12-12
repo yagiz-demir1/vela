@@ -345,7 +345,15 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .arastirma-govde { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 420px; }
 .aday-kolonu { min-width: 0; overflow: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
 .tablo-cercevesi { border: 1px solid var(--kenar); border-radius: 6px; overflow: hidden; }
+/* 12.12 (Yağız): çerçeve köşeleri yuvarlatmak için overflow: hidden; dikey flex kolonda (ör. Sektör gezgini şirketler)
+   bu çerçeveyi kolon boyuna küçültüp tabloyu alttan kesiyordu, kolon da kaymıyordu. Çerçeve hiç küçülmez; kolon kayar. */
+.tablo-cercevesi { flex: none; }
 .aday-tablosu thead th { background: var(--panel); }
+/* 12.12 (Yağız): Strateji fikirleri aday tablosu başlığa tıklayınca sıralanır; ok, seçili sütunun yönü. */
+.aday-tablosu thead th.siralanir { cursor: pointer; user-select: none; }
+.aday-tablosu thead th.siralanir:hover { color: var(--yazi); }
+.aday-tablosu thead th[aria-sort="descending"]::after { content: " ▼"; font-size: 10px; }
+.aday-tablosu thead th[aria-sort="ascending"]::after { content: " ▲"; font-size: 10px; }
 .aday-tablosu tbody tr { cursor: pointer; }
 .aday-tablosu tbody tr:hover { background: var(--kontrol); }
 .aday-tablosu tbody tr.secili { background: var(--kenar); }
@@ -402,6 +410,37 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 #tarama-sonuclari td.ad-hucresi { color: var(--ikincil); text-align: left; }
 
 #tarama-sonuclari th:nth-child(2) { text-align: left; }
+/* G-521: ucuzluk analizi */
+.degerleme-satiri { display: flex; align-items: center; gap: 10px; margin: 10px 0 6px; }
+#tarama-degerleme-tablosu tbody tr { cursor: pointer; }
+#tarama-degerleme-tablosu td.ad-hucresi, #tarama-degerleme-tablosu thead tr:first-child th:nth-child(2) { color: var(--ikincil); text-align: left; }
+#tarama-degerleme-tablosu thead tr:first-child th[colspan] { text-align: center; border-bottom: 1px solid var(--kenar); }
+#tarama-degerleme-tablosu td.ucuz { color: var(--yukari, #26a69a); }
+#tarama-degerleme-tablosu td.pahali { color: var(--asagi, #ef5350); }
+#tarama-degerleme-tablosu td.sonuc-hucresi { font-weight: 600; }
+#tarama-degerleme-tablosu td.sonuc-hucresi.karisik { color: var(--ikincil); }
+#tarama-degerleme-tablosu td.sonuc-hucresi.notr, #tarama-degerleme-tablosu td.sonuc-hucresi.veri_az { color: var(--soluk); }
+.degerleme > .soluk-not { margin-top: 6px; }
+/* G-520: hazır koşul menüsü ve kutucuklar */
+#tarayici .kosul-satiri .menulu-dugme { display: inline-block; } /* sayfa açıkken grafik menüleri gizleyen kuralı aşar */
+.kosul-satiri { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.kosul-menusu { grid-template-columns: repeat(4, minmax(200px, 1fr)); gap: 0 6px; min-width: min(940px, 90vw); max-height: min(70vh, 560px); padding: 4px 0; }
+.kosul-menusu button { padding: 5px 12px; font-size: 12px; }
+.kosul-kutucuklari { display: flex; flex-wrap: wrap; gap: 6px; }
+.kosul-kutucuklari.elle-degisti { opacity: 0.55; }
+.kosul-kutucugu {
+  display: inline-flex; align-items: center; gap: 5px; padding: 2px 4px 2px 10px; color: var(--yazi);
+  background: var(--kontrol); border: 1px solid var(--kenar-koyu); border-radius: 12px; font-size: 12px;
+}
+.kosul-kutucugu .kutucuk-param { color: var(--soluk); font-size: 11px; }
+.kosul-kutucugu .kutucuk-formul { color: var(--ikincil); font-size: 12px; }
+.kosul-kutucugu .kutucuk-sayi {
+  width: 62px; padding: 1px 4px; color: var(--parlak); background: var(--panel); border: 1px solid var(--kenar);
+  border-radius: 4px; font: inherit;
+}
+.kosul-kutucugu .kutucuk-sayi[aria-invalid="true"] { border-color: var(--hata-yazi); }
+.kosul-kutucugu .kutucuk-sil { padding: 0 6px; color: var(--soluk); background: transparent; border: 0; font-size: 14px; cursor: pointer; }
+.kosul-kutucugu .kutucuk-sil:hover { color: var(--parlak); }
 
 /* Finansallar grafikleri ve bilgi kutuları (G-102) */
 .finansal-grafikler { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-bottom: 24px; }
@@ -832,6 +871,8 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 /* G-424: tek soru kutusu */
 .alt-sekmeler .alt-sekme[hidden] { display: none; }
 .nd-tek-hedef { max-width: 220px; }
+.secim-ara { width: 92px; }
+.secim-ara.bos { border-color: var(--hata-kenar); color: var(--hata-yazi); }
 .nd-ornek { font-size: 12px; }
 .nd-tek-baslik { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; }
 .nd-tek-baslik strong { font-size: 14px; }
@@ -841,6 +882,15 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 #nd-tek-sonuc { overflow-x: auto; }
 #nd-tek-sonuc .nd-tablo td:first-child, #nd-tek-sonuc .nd-tablo th:first-child { text-align: left; white-space: normal; }
 #nd-tek-sonuc .nd-tek-guncel td:nth-child(2), #nd-tek-sonuc .nd-tek-guncel th:nth-child(2) { text-align: left; white-space: normal; }
+.nd-tek-arama .dugme { margin-left: 6px; }
+.nd-tek-ozet { display: block; }
+/* G-474: haberden zincir */
+.nd-zincir-adimlar { margin: 6px 0; padding-left: 22px; }
+.nd-zincir-adim { margin: 5px 0; }
+.nd-zincir-adim .nd-tek-ozet { margin-top: 2px; }
+.nd-zincir-haberler { margin: 4px 0; padding-left: 22px; }
+.nd-haber-kayit td, .nd-haber-kayit th { text-align: left; }
+.nd-haber-kayit td:nth-child(n+3) { white-space: normal; }
 .nd-dongu { margin-top: 14px; padding-top: 8px; border-top: 1px solid var(--kenar); }
 .nd-tur { display: block; margin: 12px 0 2px; }
 .nd-ozet-kutu { margin: 8px 0 4px; padding: 6px 10px; border-left: 2px solid var(--kenar); }

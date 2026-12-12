@@ -116,6 +116,76 @@ def test_broken_entry_becomes_an_error_row_and_others_are_still_checked(tmp_path
     assert [row["status"] for row in rows] == ["hata", "tutuyor"] and "Hedef" in rows[0]["error"]
 
 
+# --- G-471: büyüklük tahmini ----------------------------------------------------------------------------------------------
+
+
+def _size_claim(direction="buyuk", **extra):
+    return _claim(direction=direction, measure="buyukluk", p_up=0.6, base_rate=0.1, **extra)
+
+
+def test_size_claim_counts_big_moves_after_the_start_not_rises(tmp_path):
+    panel = _panel(hike_shock=0.04)  # artırım günlerinde rastgele yönde büyük hareket
+    start = DAYS[1800].strftime("%Y-%m-%d")
+    size = _check(panel, _size_claim(), start, tmp_path / "a")
+    assert size["measure"] == "buyukluk" and size["status"] == "tutuyor" and 5 <= size["n"] < 60
+    assert size["p_up"] > 0.4 and size["ups"] == round(size["p_up"] * size["n"])  # sayılan şey büyük hareket
+    direction = _check(panel, _claim(), start, tmp_path / "b")
+    assert direction["measure"] == "yon" and direction["status"] != "tutuyor" and direction["n"] == size["n"]
+    assert direction["ups"] != size["ups"]
+    calm = _check(_panel(seed=4), _size_claim(), DAYS[300].strftime("%Y-%m-%d"), tmp_path / "c")
+    assert calm["n"] >= 30 and calm["status"] == "tutmuyor" and calm["p_up"] < 0.25  # etkisiz olay: büyük hareket olağan
+
+
+def test_fewer_big_moves_claim_is_judged_on_the_lower_side(tmp_path):
+    panel = _panel(hike_shock=0.04)
+    wrong = _check(panel, _size_claim("kucuk"), DAYS[300].strftime("%Y-%m-%d"), tmp_path)
+    assert wrong["n"] >= 30 and wrong["status"] == "tutmuyor"  # büyük hareket arttı: "azalır" tahmini tutmaz
+
+
+def test_direction_and_size_claims_for_the_same_window_are_separate_and_old_rows_count_as_direction(tmp_path):
+    log = _log(tmp_path)
+    old = {key: value for key, value in _claim().items()}  # önceki sürümün satırı: `measure` alanı yok
+    log.add({**old, "start": "2026-12-01"})
+    assert log.add_claim(_claim(), start="2026-12-14") is None  # aynı yön tahmini yeniden yazılmaz
+    assert log.add_claim(_size_claim(), start="2026-12-14")["measure"] == "buyukluk"
+    assert log.add_claim(_size_claim(), start="2026-12-15") is None
+    rows = forward.check_events(_panel(), log)
+    assert [row["measure"] for row in rows] == ["yon", "buyukluk"]
+
+
+def test_following_days_claim_is_checked_on_the_window_that_starts_after_the_reaction(tmp_path):
+    """G-472: "sonraki günler" tahmini D+1 kapanışından sonraki pencerede sayılır; olay günü şoku onu tutturmaz."""
+    start = DAYS[1800].strftime("%Y-%m-%d")
+    claim = _claim(direction="buyuk", measure="buyukluk_sonra", days=5, p_up=0.4, base_rate=0.1)
+    later = _check(_panel(hike_later=0.04), claim, start, tmp_path / "a")
+    assert later["measure"] == "buyukluk_sonra" and later["status"] == "tutuyor" and later["p_up"] > 0.3
+    only_day = _check(_panel(hike_shock=0.05), claim, DAYS[300].strftime("%Y-%m-%d"), tmp_path / "b")
+    assert only_day["n"] >= 30 and only_day["status"] == "tutmuyor" and only_day["p_up"] < 0.25
+    reaction = _check(_panel(hike_shock=0.05), _size_claim(days=5), DAYS[300].strftime("%Y-%m-%d"), tmp_path / "c")
+    assert reaction["status"] == "tutuyor"  # aynı şok tepki penceresinde sayılır
+    # 0 tohumunda artırımların ertesi günü şans eseri %68 yükselir (p = 0,005); 1 tohumu kullanılır
+    drift = _check(_panel(seed=1, hike_effect=0.03), _claim(measure="yon_sonra"), DAYS[300].strftime("%Y-%m-%d"),
+                   tmp_path / "d")
+    assert drift["measure"] == "yon_sonra" and drift["status"] == "tutmuyor"  # +%3 olay günündedir, sonrasında değil
+    assert _check(_panel(seed=1, hike_effect=0.03), _claim(), DAYS[300].strftime("%Y-%m-%d"), tmp_path / "f")["status"] == "tutuyor"
+    log = _log(tmp_path / "e")
+    assert log.add_claim(_claim(), start=start) and log.add_claim(_claim(measure="yon_sonra"), start=start)
+    assert log.add_claim(_claim(measure="yon_sonra"), start=start) is None  # aynı ölçü bir kez
+
+
+def test_following_days_answer_is_logged_as_its_own_claim(tmp_path):
+    model = FakeAsk({"mode": "olay", "events": [HIKE]})
+    log = _log(tmp_path)
+    result = ask.answer(_panel(hike_later=0.04), "TCMB faiz artırırsa XYZ ne olur?", symbols=SYMBOLS, labels=LABELS,
+                        register=trials.Register(tmp_path / trials.FILE), ask=model, event_log=log,
+                        now=pd.Timestamp("2026-12-11 15:00", tz="UTC"))
+    rows = {row["measure"]: row for row in log.all()}
+    assert "buyukluk_sonra" in rows and rows["buyukluk_sonra"]["direction"] == "buyuk"
+    best = result["effects"][0]["after"]["size"]["best"]
+    assert (rows["buyukluk_sonra"]["days"], rows["buyukluk_sonra"]["p_up"]) == (best["days"], best["rate"])
+    assert "yon_sonra" not in rows and result["tracked"]["total"] == len(rows)
+
+
 # --- soru kutusu kayda yazar ---------------------------------------------------------------------------------------------
 
 
@@ -131,21 +201,30 @@ def test_significant_event_answer_is_logged_from_the_next_business_day(tmp_path)
     model = FakeAsk({"mode": "olay", "events": [HIKE, "sert_dusus:BZ=F"]})
     result, log = _ask("TCMB faiz artırırsa XYZ ne olur?", tmp_path, model)
     rows = log.all()
-    assert [(row["type"], row["target"], row["direction"], row["source"]) for row in rows] == [(HIKE, TARGET, "yukari", "soru")]
+    # +%3'lük tepki hem yön hem büyüklük tahminidir (G-471): iki ayrı satır
+    assert [(row["type"], row["target"], row["direction"], row["measure"], row["source"]) for row in rows] == [
+        (HIKE, TARGET, "yukari", "yon", "soru"), (HIKE, TARGET, "buyuk", "buyukluk", "soru")]
     assert rows[0]["start"] == "2026-12-14"  # cuma sorulur, pazartesi başlar
     assert rows[0]["days"] == result["effects"][0]["best"]["days"]
     assert rows[0]["base_rate"] == result["effects"][0]["best"]["base_rate"]
-    assert result["tracked"] == {"new": 1, "total": 1}  # belirgin olmayan petrol satırı yazılmadı
+    assert rows[1]["p_up"] == result["effects"][0]["size"]["best"]["rate"]  # büyük hareket sıklığı
+    assert rows[1]["base_rate"] == result["effects"][0]["size"]["best"]["base_rate"]
+    assert result["tracked"] == {"new": 2, "total": 2}  # belirgin olmayan petrol satırı yazılmadı
     again, log = _ask("TCMB faiz artırırsa XYZ ne olur?", tmp_path, model)
-    assert len(log.all()) == 1 and again["tracked"] == {"new": 0, "total": 1}
+    assert len(log.all()) == 2 and again["tracked"] == {"new": 0, "total": 2}
 
 
 def test_stock_view_answer_logs_its_significant_rows(tmp_path):
     result, log = _ask("XYZ", tmp_path)
-    significant = [entry for entry in result["view"]["direct"] if entry["verdict"] != "fark yok"]
-    assert len(significant) >= 1
-    assert [(row["type"], row["source"]) for row in log.all()] == [(entry["type"], "hisse") for entry in significant]
-    assert result["tracked"] == {"new": len(significant), "total": len(significant)}
+    expected = []
+    for entry in result["view"]["direct"]:  # belirgin yön ve belirgin büyüklük (G-471) ayrı tahminlerdir
+        expected += [(entry["type"], "yon", "hisse")] * (entry["verdict"] != "fark yok")
+        expected += [(entry["type"], "buyukluk", "hisse")] * (entry["size"]["verdict"] != "fark yok")
+        expected += [(entry["type"], "yon_sonra", "hisse")] * (entry["after"]["verdict"] != "fark yok")  # G-472
+        expected += [(entry["type"], "buyukluk_sonra", "hisse")] * (entry["after"]["size"]["verdict"] != "fark yok")
+    assert ("faiz_artis:TRY", "yon", "hisse") in expected
+    assert [(row["type"], row["measure"], row["source"]) for row in log.all()] == expected
+    assert result["tracked"] == {"new": len(expected), "total": len(expected)}
 
 
 # --- karne ve API --------------------------------------------------------------------------------------------------------
@@ -172,9 +251,10 @@ def test_api_event_forward_and_scorecard(tmp_path, monkeypatch):
     _panel(hike_effect=0.03).to_parquet(tmp_path / workspace.PANEL_FILE)
     assert client.get("/api/causal/event-forward").json()["rows"] == []
     body = client.post("/api/causal/ask", json={"question": "TCMB faiz artırırsa XYZ ne olur?"}).json()
-    assert body["tracked"] == {"new": 1, "total": 1}
+    assert body["tracked"] == {"new": 2, "total": 2}  # yön ve büyüklük (G-471)
     rows = client.get("/api/causal/event-forward").json()["rows"]
-    assert len(rows) == 1 and rows[0]["status"] == "bekliyor" and rows[0]["label"] == "Örnek Şirket"
-    assert rows[0]["title"] and rows[0]["direction"] == "yukari"
+    assert len(rows) == 2 and rows[0]["status"] == "bekliyor" and rows[0]["label"] == "Örnek Şirket"
+    assert rows[0]["title"] and {(row["direction"], row["measure"]) for row in rows} == {("yukari", "yon"),
+                                                                                         ("buyuk", "buyukluk")}
     card = client.get("/api/causal/scorecard").json()
-    assert card["events"]["claims"] == 1 and card["events"]["forward"]["bekliyor"] == 1
+    assert card["events"]["claims"] == 2 and card["events"]["forward"]["bekliyor"] == 2

@@ -7,7 +7,8 @@ veri hafta içi 22:37 UTC) GitHub'ın zamanlayıcısında atlanıyor: 09.12 07:0
 çalışma zamanına bakar. Vadesi gelmiş iş elle başlatılır (`workflow_dispatch`). Bir çalışma atlansa da bir sonraki
 kaçırılanı telafi eder. Kural:
 - Aralıklı iş: son başlangıcından bu yana en az `every_minutes` geçtiyse.
-- Günlük iş: izin verilen günlerdeki en son `slot` saatinden sonra hiç başlamadıysa (gece kaçarsa sabah telafi).
+- Günlük iş: izin verilen günlerdeki en son `slot` (ya da `slots` listesindeki en yakın) saatinden sonra hiç
+  başlamadıysa (gece kaçarsa sabah telafi).
 
 Gizli depoya erişim için `VELA_VERI_TETIK` gizli değişkeni gerekir: sadece vela-veri'de "Actions: Read and write"
 izni olan ince ayarlı bir token. Yoksa uyarı yazılır ve iş yeşil biter. Günlüğe sadece iş adları ve kararlar yazılır.
@@ -28,18 +29,23 @@ JOBS = {
     "haber-arsivi.yml": {"every_minutes": 50},
     "sirket-bildirimleri.yml": {"every_minutes": 230},
     "gece-veri.yml": {"slot": "22:37", "weekdays": [0, 1, 2, 3, 4]},  # pazartesi=0
+    # 12.12: BIST mali tabloları gece 00:23 ve 05:47'de GitHub zamanlayıcısında hiç başlamadı; iki slot da izlenir.
+    "bist-finansal.yml": {"slots": ["00:23", "05:47"]},
 }
 
 Api = Callable[..., dict]
 
 
 def _last_slot(rule: dict, now: datetime) -> datetime | None:
-    hour, minute = (int(part) for part in rule["slot"].split(":"))
-    for back in range(8):
-        day = (now - timedelta(days=back)).replace(hour=hour, minute=minute, second=0, microsecond=0)
-        if day <= now and day.weekday() in rule.get("weekdays", range(7)):
-            return day
-    return None
+    found = []
+    for slot in rule.get("slots") or [rule["slot"]]:
+        hour, minute = (int(part) for part in slot.split(":"))
+        for back in range(8):
+            day = (now - timedelta(days=back)).replace(hour=hour, minute=minute, second=0, microsecond=0)
+            if day <= now and day.weekday() in rule.get("weekdays", range(7)):
+                found.append(day)
+                break
+    return max(found, default=None)
 
 
 def due(rule: dict, now: datetime, last_start: datetime | None) -> bool:

@@ -157,7 +157,9 @@ def prepare_environment(data: Path, bundle: Path | None, env: MutableMapping[str
             env["VELA_UYELIK_DOSYASI"] = str(bundle / "veri" / "endeks_degisiklikleri.csv")
         # Politika faizleri ve enflasyon serileri de pakette (06.12): yoksa exe'de nakit faizi ve reel getiri
         # hesaplanamıyordu (depo kökü aranıyor, pakette yok).
-        for key, folder in (("VELA_FAIZ_DIR", "faiz"), ("VELA_MAKRO_DIR", "makro")):
+        # Jeopolitik risk endeksi (G-427): nedensellik tablosu programda kurulurken okunur.
+        for key, folder in (("VELA_FAIZ_DIR", "faiz"), ("VELA_MAKRO_DIR", "makro"),
+                            ("VELA_JEOPOLITIK_DIR", "jeopolitik")):
             current = env.get(key)
             if (not current or not Path(current).is_dir()) and (bundle / "veri" / folder).is_dir():
                 env[key] = str(bundle / "veri" / folder)

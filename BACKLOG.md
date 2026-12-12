@@ -572,18 +572,36 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 
 **Kapsam dışı:** BoE/BoJ faizinin grafik göstergesi olması; jeopolitik olaylar (G-427). Önce G-420 bitmeli.
 
-## [ ] G-427: Geçmiş olay kaynakları 2: jeopolitik olay geçmişi (GPR endeksi ve/veya GDELT; kaynak Yağız'a soruldu 12.12)
+## [x] G-427: Geçmiş olay kaynakları 2: jeopolitik risk endeksi (GPR) ile jeopolitik olay geçmişi (Yağız'ın seçimi 12.12)
 
-**Hedef:** `jeopolitik:*` türlerinin geçmişi olsun: jeopolitik risk sıçraması günleri (ve mümkünse çatışma / yaptırım ayrımı) olay kütüphanesine girsin.
+**Hedef:** `jeopolitik:*` türlerinin geçmişi olsun: jeopolitik risk sıçraması günleri (toplam, eylem, tehdit ayrımıyla) olay kütüphanesine girsin.
 
 **Bitme şartı (test):**
-- Kaynak günlük seriye indirgenir; olay günü = serinin kendi son bir yılının uç dilimi (eşik sadece geçmişten); kaynak ve atıf yazılır
-- Seri hizalı tabloya o gün bilinen değerle girer (yayın gecikmesi hesaba katılır)
+- `veri/jeopolitik/gpr.csv` Caldara-Iacoviello günlük GPR dosyasından kurulur (`python -m vela.data.gpr`; bağlantı sayfadan bulunur, bozuk ya da eski kaynak dosyayı yazmaz); kaynak ve atıf `veri/jeopolitik/README.md`'de
+- Hizalı tabloda `jeopolitik:gpr`, `jeopolitik:gpr_eylem`, `jeopolitik:gpr_tehdit`: değer olayın olduğu iş gününe yazılır (gazete günü − 1) ve hafta gününe göre düzeltilir; düzeltme sadece geçmişe bakar. "O gün bilinen değer" değildir: seçilebilen sütun listesine girmez
+- Olay günü = sütunun kendi son bir yılının en uç %2'lik günlük sıçraması (eşik sadece geçmişten): `jeopolitik:risk`, `jeopolitik:catisma` (eylem endeksi), `jeopolitik:tehdit`
+- Gerçek dosyada bilinen şoklar (11 Eylül 2001, 7 Temmuz 2005, 3 Ocak 2020, 24 Şubat 2022, 13 Haziran 2025) kendi gününde olaydır ve hiçbir hafta günü olayların %40'ını taşımaz
+- Cevapta bu türlerin geçmişinin vekil ölçü olduğu yazılır (olay kartı ve hisse görünümü; İngilizcesi de)
+- Veri klasörü kurulu programla birlikte gelir (`exe_olustur.py`, `masaustu.py`)
+- Ağ testlerde kullanılmaz (sahte kaynak)
+
+**Dokunulacak dosyalar:** `veri/jeopolitik/**` (yeni), `src/vela/data/gpr.py` (yeni), `src/vela/data/download.py`, `src/vela/data/panel.py`, `src/vela/causal/events.py`, `src/vela/causal/ask.py`, `src/vela/causal/stock_view.py`, `src/vela/web/masaustu.py`, `src/vela/web/static/js/causal-ask.js`, `src/vela/web/static/i18n/en.json`, `araclar/exe_olustur.py`, `.github/workflows/makro-veri.yml`, testler.
+
+**Kapsam dışı:** Makale metni; GDELT (G-428). Önce G-426 bitmeli.
+
+## [ ] G-428: Geçmiş olay kaynakları 3: GDELT ile çatışma ve yaptırım olay günleri (Yağız'ın seçimi 12.12: GPR'den sonra)
+
+**Hedef:** `jeopolitik:catisma` ve `jeopolitik:yaptirim` türlerinin geçmişi haber yoğunluğu yerine olay kayıtlarından gelsin (ülke ayrımıyla).
+
+**Bitme şartı (test):**
+- GDELT olay kayıtları günlük sayıya indirgenir (tür × ülke grubu); ham kayıt depoya girmez, sadece günlük özet dosyası
+- Olay günü = günlük sayının kendi son bir yılının uç dilimi (eşik sadece geçmişten); kaynak ve atıf yazılır
+- GPR'den gelen `jeopolitik:catisma` ile aynı günlerin örtüşme oranı raporlanır
 - Ağ testlerde kullanılmaz (kayıtlı örnek dosya)
 
-**Dokunulacak dosyalar:** `veri/jeopolitik/**` (yeni), `src/vela/data/gpr.py` ya da `src/vela/data/gdelt.py` (yeni), `src/vela/data/panel.py`, `src/vela/causal/events.py`, iş akışı, testler.
+**Dokunulacak dosyalar:** `veri/jeopolitik/**`, `src/vela/data/gdelt.py` (yeni), `src/vela/data/panel.py`, `src/vela/causal/events.py`, iş akışı, testler.
 
-**Kapsam dışı:** Makale metni. Önce G-426 bitmeli.
+**Kapsam dışı:** Makale metni; GDELT'in ton / duygu ölçüleri. Önce Yağız'a indirme yolu sorulur (olay dosyaları 2013'ten beri onlarca GB; BigQuery onun Google hesabını ister). Önce G-427 bitmeli.
 
 ## [x] G-430: Testler: GitHub'da daha çok makine, testler arası sızıntı, seyrek sembol kontrolü (Yağız isteği 12.12)
 
@@ -611,6 +629,143 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 **Dokunulacak dosyalar:** `static/css/app.css`, `static/js/{chart-settings,guide,research}.js`, `static/i18n/en.json`, tarayıcı testleri.
 
 **Kapsam dışı:** Çizim araçlarının kayıtlı renkleri (kullanıcının seçimi).
+
+## [x] G-470: Bulunan haberler kalıcı kayda geçsin, 24 saat içinde yeniden aranmasın, arama zamanı görünsün (Yağız isteği 12.12)
+
+**Hedef:** Haber aramasının bulduğu sonuç tarihle kayda geçsin: aynı hedef yeniden sorulunca arama ve token harcanmasın; cevabın ne kadar güncel olduğu görünsün.
+
+**Bitme şartı (test):**
+- Aynı hedef 24 saat içinde yeniden sorulunca arama yapılmaz (takvim günü değişse de); cevap aramanın zamanını taşır (`searched_at`). 24 saat dolunca ya da `refresh` ile yeniden aranır
+- Yapılan her arama `haber-kayit.jsonl`'a eklenir (silinmez): aramanın zamanı, hedef, sorgular, kaynaklar; haber başına tür, başlık, tek cümlelik özet, haberin tarihi, kaynak adı. Haber metni saklanmaz. Hata veren ya da sınıra takılan arama yazılmaz
+- `GET /api/causal/news-log`: tekilleştirilmiş haberler (ilk bulunma zamanı, kaç aramada bulunduğu), en yeni üstte
+- Soru kutusu: cevapta "Arama zamanı" (yerel saat); kayıttan dönen cevapta "Yeniden ara" düğmesi (`/api/causal/ask` `refresh`); haber satırında özet görünür
+- Kayıt bölümünde "Haber kaydı" tablosu; yeni metinlerin İngilizcesi
+- Önceki sürümün önbellek dosyası o gün için okunmaya devam eder
+
+**Dokunulacak dosyalar:** `src/vela/causal/situation.py`, `src/vela/web/causal_api.py`, `src/vela/web/app.py` (sahte arama parametresi), `src/vela/web/static/js/api.js`, `src/vela/web/static/js/causal-ask.js`, `src/vela/web/static/js/causal.js`, `src/vela/web/static/index.html`, `src/vela/web/static/css/app.css`, `src/vela/web/static/i18n/en.json`, testler (`tests/tarayici/sunucu.py` dahil).
+
+**Kapsam dışı:** Kayıttaki haberlerin olay kütüphanesine geçmiş olarak girmesi (önce yeterince kayıt birikmeli); soru sınıflamasının (ücretsiz anahtar) önbelleği; haber metni.
+
+## [x] G-471: Olaydan sonra hareketin büyüklüğü de ölçülsün (Yağız seçimi 12.12)
+
+**Hedef:** Olay tabanlı ölçüm yön yanında "olaydan sonra büyük hareket olasılığı"nı da versin: yönü değiştirmeyen ama hedefi oynatan olay (jeopolitik gerilim, faiz kararı, kur şoku) görünür olsun.
+
+**Bitme şartı (test):**
+- `analog.big_moves`: pencere hareketinin mutlak değeri, hedefin kendi son bir yılında bitmiş pencerelerinin en büyük %10'u içindeyse "büyük"; eşik geleceği okumaz (tablonun başı tek başına aynı sonucu verir), taban oran yaklaşık %10
+- `analog.event_effect` cevabında `magnitude`: pencere başına büyük hareket sıklığı, taban oran, mutlak hareket ortancaları, p, hüküm ("buyuk" / "kucuk" / "fark yok" / "yetersiz"). Rastgele yönde şok "buyuk" bulunur ama yön "fark yok" kalır; oynak dönemde kümelenen olaylar yanlış alarm vermez; az örnek "yetersiz"
+- Hisse görünümü: her türde `size` (hüküm, en güçlü pencere, kalıcılık); yön ve büyüklük satırları tek ailede düzeltilir; ilgisiz olaylarda yanlış alarm sınırı korunur
+- Soru cevabı: olay kartında büyüklük hükmü ve cümlesi; güncel durum satırında büyüklük; "büyük hareket" tanımı ve oynaklık kümelenmesi uyarısı cevapta yazılı
+- İleri test: belirgin büyüklük cevabı ayrı tahmin olarak yazılır (`measure` = "buyukluk"), yeni olaylarda büyük hareket sayılarak sınanır; eski kayıtlar yön sayılır
+- Ekran: olay kartı, hisse görünümünde ayrı tablo, Kayıt tablosunda tahmin metni; yeni metinlerin İngilizcesi
+
+**Dokunulacak dosyalar:** `src/vela/causal/analog.py`, `src/vela/causal/stock_view.py`, `src/vela/causal/ask.py`, `src/vela/causal/forward.py`, `src/vela/web/static/js/causal-ask.js`, `src/vela/web/static/js/causal.js`, `src/vela/web/static/i18n/en.json`, testler.
+
+**Kapsam dışı:** Olay gününü dışarıda bırakan "sonraki günler" penceresi; büyüklük eşiğinin ayarlanabilir olması; zincir aramasında büyüklük (orada `tail` sonucu zaten var); GDELT (G-428).
+
+## [x] G-472: Olaydan sonraki günler ayrı ölçülsün (Yağız seçimi 12.12)
+
+**Hedef:** Tepki penceresi olay gününü içerdiği için "olay bilindikten sonra ne oldu" sorusunu cevaplamaz. Olay günü ve ertesi gün (ilk tepki) dışarıda bırakılıp sonraki 1, 5 ve 20 işlem gününde yön ve büyük hareket olasılığı ayrı ölçülsün.
+
+**Bitme şartı (test):**
+- `analog.window_returns(after=True)`: pencere D+1 kapanışında başlar, `days` işlem günü sürer; eski pencere değişmez. `analog.big_moves(after=True)`: eşik pencerenin başladığı anda bilinir (tablonun başı tek başına aynı sonucu verir), taban oran yaklaşık %10
+- `analog.event_effect` cevabında `after` = {windows, magnitude}; altı ölçüm tek aile (Bonferroni × 6). Sadece olay günü şoku sonraki günlerde "fark yok"; D+2…D+4'te süren oynaklık "buyuk"; D+2…D+6 sürüklenmesi "yukari"; gürültüde 20 denemede en çok 2 yanlış alarm
+- Hisse görünümü: her türde `after` (hüküm, en güçlü pencere, kalıcılık, `size`); sonraki günler kendi Benjamini-Hochberg ailesinde düzeltilir (`tests_after`), tepki satırlarının hükmü değişmez; `found_after`, `after_note`
+- Soru cevabı: olay satırında `after`, güncel durum satırında sonraki günlerin hükmü, cevapta pencerenin tanımı (`after_note`)
+- İleri test: belirgin sonraki gün cevabı ayrı tahmin (`measure` = "yon_sonra" / "buyukluk_sonra"), D+1 kapanışından sonraki pencerede sayılır
+- Ekran: olay kartında "Sonraki günler" bölümü, hisse görünümünde ayrı tablo, güncel durum tablosunda sütun, Kayıt tablosunda "sonraki N gün"; yeni metinlerin İngilizcesi
+
+**Dokunulacak dosyalar:** `src/vela/causal/analog.py`, `src/vela/causal/stock_view.py`, `src/vela/causal/ask.py`, `src/vela/causal/forward.py`, `src/vela/web/static/js/causal-ask.js`, `src/vela/web/static/js/causal.js`, `src/vela/web/static/i18n/en.json`, testler.
+
+**Kapsam dışı:** Hedefin kendi oynaklığına göre düzeltilmiş karşılaştırma (olaysız ama hedefin sert oynadığı günlerle); olayın saatine göre borsa bazında pencere başlangıcı; GDELT (G-428).
+
+## [x] G-473: Seri listelerinde yazarak arama (Yağız isteği 12.12)
+
+**Hedef:** Nedensellik sayfasındaki hedef ve neden listeleri 1.300'den fazla seri içeriyor; Yağız "sadece aşağıya kaydırarak seçmektense arama ve yazarak arama olsun" dedi. Her seri listesinin önünde küçük bir arama kutusu olsun: yazdıkça liste daralsın ve ilk eşleşen seçilsin.
+
+**Bitme şartı (test):**
+- Soru kutusundaki hedef listesinin önünde arama kutusu var; "ENERJİ" yazınca tek seçenek kalır ve seçilir (Türkçe harf ve büyük-küçük harf fark etmez); "xu100" kodla bulur; iki kelime birlikte aranır ("bist ban")
+- Eşleşme yoksa seçim değişmez ve kutu uyarı rengine döner; kutu boşalınca bütün liste döner
+- Arayarak seçilen hedef soruda kullanılır
+- Zincir sekmesinde Neden, Hedef ve her adım satırı; Derin arama, Arama ve Sert hareket listeleri de arama kutusu alır
+- Yeni metinlerin İngilizcesi
+
+**Dokunulacak dosyalar:** `src/vela/web/static/js/select-search.js` (yeni), `src/vela/web/static/js/causal.js`, `src/vela/web/static/css/app.css`, `src/vela/web/static/i18n/en.json`, `tests/tarayici/test_nedensellik.py`.
+
+**Kapsam dışı:** Başka sayfalardaki listeler (grafik sembol kutusunun zaten kendi araması var); liste kutusunu özel bir açılır menüyle değiştirmek.
+
+## [x] G-474: Haberden zincir kipi: Gemini zinciri kurar, motor her adımı etiketler (Yağız seçimi 12.12)
+
+**Hedef:** Yağız'ın örneği: "Netanyahu'nun oyları zayıflıyor, savaş sakinleşir, petrol düşer". Soru kutusuna yazılan bir gelişmeden (ya da aramayla bulunan haberlerden) Gemini en çok üç neden-sonuç zinciri kursun; her adımın kimin sözü olduğu ve ölçülüp ölçülmediği açıkça yazsın; zincirin bütününe olasılık verilmesin.
+
+**Bitme şartı (test):**
+- `news_chain.build`: model tek çağrıda en çok 3 zincir kurar (2–5 adım; adım başına metin, haber numarası, katalogdan olay kodu ya da "yok"; son adım tahmin: seri, yön, 1 / 5 / 20 işlem günü). Biçime uymayan zincir nedeniyle reddedilir; bilinmeyen olay kodu adımı çıkarıma çevirir
+- Adım türü: "oncul" (kullanıcının yazdığı), "haber" (aramayla bulundu, kaynağıyla), "cikarim" (YZ çıkarımı). Olay kodu olan adımda o olay türünün tahmin edilen serideki geçmiş etkisi tahminin süresinde ölçülür: destekliyor / ters / fark yok / örnek az / geçmiş yok; kod serinin kendi hareketiyse ölçülmez
+- Tahminin yanında taban oran (hiçbir şey bilmeden o yönün sıklığı); cevapta zincir olasılığı alanı yok ve not bunu söyler
+- Model ölçüm sonucu görmez; hedef seçiliyse ya da soruda seri anılmışsa zincir sadece orada bitebilir
+- Model cevap vermezse ya da geçerli zincir kurmazsa hata döner (zincir uydurulmaz); öncül de haber de yoksa hata
+- Haber araması açıksa bulunan haberler numaralı öncül olur; arama yapılamazsa yazılan öncülle devam edilir ve söylenir
+- Ölçülen (olay türü, seri) çifti deneme kaydına bir kez yazılır
+- Yeni olay türü `jeopolitik:yumusama`: GPR'nin sert günlük düşüşü, sıçramadan sonraki üç iş günü hariç; vekil ölçü notuyla
+- Ekran: "Zincir kur" düğmesi, zincir kartları (adım etiketleri, tahmin, taban oran), İngilizce metinler
+
+**Dokunulacak dosyalar:** `src/vela/causal/news_chain.py` (yeni), `src/vela/causal/events.py`, `src/vela/web/causal_api.py`, `src/vela/web/static/index.html`, `src/vela/web/static/js/causal-ask.js`, `src/vela/web/static/js/causal.js`, `src/vela/web/static/css/app.css`, `src/vela/web/static/i18n/en.json`, testler.
+
+**Kapsam dışı:** Tahminin kayda yazılıp ileride denetlenmesi (G-475); ara adımlara olasılık; modelin kendi verdiği olasılıklar; zincirin geçmişe dönük sınanması (model geçmişi bildiği için anlamsız).
+
+## [ ] G-475: Zincir tahminleri kayda geçsin ve süresi dolunca kendiliğinden denetlensin (Yağız seçimi 12.12)
+
+**Hedef:** Haberden kurulan zincirlerin işe yarayıp yaramadığı ancak ileriye dönük sayılarak anlaşılır. Her zincirin son tahmini (seri, yön, süre) kurulduğu günle kayda geçsin; süresi dolunca gerçekleşip gerçekleşmediği yazılsın; karne taban oranla karşılaştırsın.
+
+**Bitme şartı (test):**
+- Kurulan her zincirin tahmini bir kez kayda yazılır (aynı öncül + seri + yön + süre aynı gün iki kez yazılmaz); başlangıç kayıttan sonraki ilk iş gününün kapanışı
+- Süre dolunca tahmin "tuttu" / "tutmadı" olur; dolmadan "bekliyor"; fiyat yoksa "hata"
+- Karne: kaç tahmin, kaçı tuttu, taban orana göre beklenen sayı, tek yönlü binom p; 30 tahminden azsa "yetersiz"
+- Kayıt bölümünde tablo ve zincir cevabında "izleniyor" notu; yeni metinlerin İngilizcesi
+
+**Dokunulacak dosyalar:** `src/vela/causal/forward.py`, `src/vela/causal/news_chain.py`, `src/vela/causal/scorecard.py`, `src/vela/web/causal_api.py`, `src/vela/web/static/js/api.js`, `src/vela/web/app.py`, `src/vela/web/static/js/causal.js`, `src/vela/web/static/js/causal-ask.js`, `src/vela/web/static/i18n/en.json`, testler.
+
+**Kapsam dışı:** Ara adımların doğrulanması; tahminlere göre alım satım. Önce G-474 bitmeli.
+
+## [x] G-476: Zincir sekmesinde nedenin yönü seriye göre seçilsin; faiz ve makro serilerinde olay günü düzelsin (Yağız sorusu 12.12)
+
+**Hedef:** Zincir sekmesinde Neden'in yanındaki liste her seri için "sert düşüş / sert yükseliş" gösteriyor. Fiyat dışındaki serilerde bu yanlış: değer çoğu gün değişmediği için eşik sıfır çıkıyor ve hemen her gün olay sayılıyor (gerçek tabloda TCMB faizi "sert düşüş": 2.983 günün 2.965'i).
+
+**Bitme şartı (test):**
+- Basamaklı serilerde (faiz, makro) neden olayı sadece değerin o yönde gerçekten değiştiği gündür; fiyat serilerinin olay günleri değişmez
+- İkinci liste seçilen seriye göre değişir (Zincir, Sektör araması ve Derin arama): faizde indirim / artırım, diğer dış serilerde düştü / yükseldi (yeni değer), takvim olayında tek seçenek (olay günü), fiyatta bugünkü iki seçenek; seçili yön korunur
+- Gemini'ye giden istemde neden aynı şekilde anlatılır (faizde "indirimi / artırımı")
+- Kayıttaki eski zincirlerden nedeni basamaklı seri olanlar yeniden ölçüldüğünde yeni tanımı kullanır; bu, kararda yazılır
+- Yeni metinlerin İngilizcesi
+
+**Dokunulacak dosyalar:** `src/vela/causal/step.py`, `src/vela/causal/auto.py`, `src/vela/web/static/js/causal.js`, `src/vela/web/static/i18n/en.json`, testler.
+
+**Kapsam dışı:** Ara adımların sonuç tanımı; derin aramanın aday havuzu.
+## [x] G-520: Tarayıcıda hazır koşul menüsü ve yan yana koşul kutucukları (Yağız isteği 12.12)
+
+**Hedef:** Yağız "tarayıcının hazır formüllerini geliştirelim, bir menü olsun; ortalamaya, indikatörlere, temel rasyoya göre seçim yapalım ve bunları yan yana ekleyip çıkarabilelim" dedi. "Koşul ekle ▾" menüsü 4 grupta hazır koşullar sunsun; seçilen koşul kutucuk olsun, sayıları kutucukta değişsin, × ile çıksın, kutucuklar "ve"/"veya" ile formül kutusunu doldursun.
+
+**Bitme şartı (test):**
+- `tests/test_tarama_hazir.py`: 4 grup (Ortalamalar, Göstergeler, Temel rasyolar, Fiyat ve hacim), her grupta en az 5 koşul; her koşul varsayılan sayılarıyla ayrışır ve mantıksal sonuç verir; aralık dışı sayı reddedilir; temel rasyo koşulları finansal veriyi indirtir; `GET /api/scan/presets`
+- `tests/tarayici/test_tarayici.py`: menüden iki koşul eklenince formül `(a) and (b)`; sayı değişince formül değişir; "veya" seçilince `or`; × ile çıkarılır; elle yazılan formül kendi kutucuğuna geçer; geçersiz sayı işaretlenir ve kullanılmaz; kutucuklar sayfa yenilenince geri gelir
+- Yeni metinlerin İngilizcesi
+
+**Dokunulacak dosyalar:** `src/vela/scan/presets.py` (yeni), `src/vela/web/scan_api.py`, `src/vela/web/static/js/scan-presets.js` (yeni), `src/vela/web/static/js/scanner.js`, `src/vela/web/static/js/api.js`, `src/vela/web/static/index.html`, `src/vela/web/static/css/app.css`, `src/vela/web/static/i18n/en.json`, testler.
+
+**Kapsam dışı:** Ucuzluk analizi (sektör ve kendi geçmişine göre, G-521); kutucukların sürükleyerek sıralanması; iç içe ve/veya grupları.
+
+## [x] G-521: Tarayıcıda ucuzluk analizi: oranlar kendi geçmişine ve sektörüne göre (Yağız isteği 12.12)
+
+**Hedef:** Yağız "belirli rasyolara göre, sektöre ve tarihe göre bakarak ucuzluk ve yükseklik durumunu analiz edelim" dedi; sonra "ucuzluğun tersi olarak pahalılık analizini de koy" (sıralama/süzme ve menüde pahalı koşullar). Tarama sonucundaki hisseler için F/K, PD/DD, FD/FAVÖK: kendi 10 yıllık geçmişindeki yüzdeliği (geleceğe bakmadan) ve aynı pazar + sektör ortancasına oranı; ucuz / pahalı / karışık / nötr / veri az sonucu. Formülde `fk_yuzdelik()`, `pddd_yuzdelik()`, `fd_favok_yuzdelik()`; menüde hazır koşul olarak.
+
+**Bitme şartı (test):**
+- `tests/test_degerleme.py`: yüzdelik yükselen seride 100, düşende en alt; 1 yıldan kısa geçmişte ve eksi değerde boş; geleceğe bakmaz (kesilmiş seriyle aynı); karar kuralları; formül fonksiyonları finansal veriyi indirtir; menüde geçmiş yüzdeliği koşulları; `POST /api/scan/valuation` geçmişe ve sektöre göre ucuz bulur, bankada FD/FAVÖK boş, hisse olmayan hata listesinde, sembol sınırı
+- `tests/tarayici/test_tarayici.py`: tarama sonrası "Ucuzluk / pahalılık analizi" tabloyu gösterir (ucuz önce, renkler, sektörde az şirket "– (n)"); "Önce pahalılar", "Sadece pahalılar", "Sadece ucuzlar"; satıra tıklayınca grafik açılır; gerçek sunucuyla da çalışır
+- Haftalık/aylık/saatlik mumda yüzdelik penceresi mum türüne göre (10 yıl, en az 1 yıl); son mumu 14 günden eski şirket sayılmaz; bir istekte en çok 150 şirket
+- Yeni metinlerin İngilizcesi
+
+**Dokunulacak dosyalar:** `src/vela/scan/valuation.py` (yeni), `src/vela/scan/presets.py`, `src/vela/indicators/fundamental_ratios.py`, `src/vela/data/fundamentals_pit.py` (`mentions` kalıbı), `src/vela/web/scan_api.py`, `src/vela/web/static/js/scan-valuation.js` (yeni), `src/vela/web/static/js/scanner.js`, `src/vela/web/static/js/api.js`, `src/vela/web/static/index.html`, `src/vela/web/static/css/app.css`, `src/vela/web/static/i18n/en.json`, testler.
+
+**Kapsam dışı:** Sektöre göre oranın formülde kullanılması (birden çok sembol ister); sektör ortancasının geçmişi; değer etkisinin ölçülmesi (Faktör testi, G-390).
 ## [x] G-450: Almanca (Deutsch) arayüz dili (Yağız 12.12)
 - **Neden:** Yağız "almancada olsun dil olarak" dedi: Ayarlar → Dil'de Türkçe ve English'in yanında Deutsch.
 - **Yapılan:** `static/i18n/de.json` (en.json'daki 2.518 metnin hepsi: 1.914 birebir, 583 kalıp, 21 yere bağlı);

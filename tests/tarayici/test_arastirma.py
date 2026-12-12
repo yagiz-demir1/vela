@@ -4,6 +4,8 @@ Sahte veride (2023-01 … 2026-11) final sınırı kayan 2 yıl; geliştirme dö
 kısa. Kod gerçekten ayrı süreçte çalışır.
 """
 
+import re
+
 RESEARCH_TIMEOUT = 90_000
 
 
@@ -166,3 +168,57 @@ def test_long_candidate_list_scrolls_to_the_last_row(app):
     app._wait("""() => { const c = document.querySelector('#arastirma .aday-kolonu');
         const last = c.querySelector('#aday-tablosu tbody tr:last-child').getBoundingClientRect();
         return last.bottom <= c.getBoundingClientRect().bottom + 1; }""", None, 5_000, "Son aday satırına inilemedi")
+
+
+def add_failed_candidate(route):
+    """Sahte model hatalı aday üretmez: oturum cevabının başına hatalı bir aday eklenir (sıralamada hep en altta)."""
+    response = route.fetch()
+    data = response.json()
+    if isinstance(data, dict) and data.get("candidates"):
+        data["candidates"].insert(0, {**data["candidates"][0], "id": 99_999, "name": None, "error": "SyntaxError",
+                                      "result": None, "deflated_sharpe": None, "decision": "hata",
+                                      "alt_deflated_sharpe": None, "alt_decision": None})
+    route.fulfill(response=response, json=data)
+
+
+def table_order(app):
+    return app.page.evaluate("""() => [...document.querySelectorAll('#aday-tablosu tbody tr')].map((row) =>
+        row.dataset.aday ? `${row.dataset.aday}:${row.cells[1].innerText}` : `+${row.dataset.karsilastirma}`)""")
+
+
+def sharpe_of(entry):
+    return float(entry.split(":")[1].replace(",", "."))
+
+
+def test_candidate_table_sorts_by_column_and_keeps_failed_last(app):
+    """12.12 (Yağız): aday tablosu sütun başlığına tıklayınca sıralanır; hatalı aday en altta, karşılaştırma satırı
+    adayının altında kalır."""
+    app.page.route(re.compile(r"/api/research/\d+$"), add_failed_candidate)
+    open_research(app)
+    run_research(app)
+    app.page.check("#arastirma-karsilastir")
+    header = app.page.locator("#aday-tablosu thead th", has_text="Sharpe").first
+
+    header.click()
+    order = table_order(app)
+    main_rows = [entry for entry in order if not entry.startswith("+")]
+    assert main_rows[-1] == "99999:–", order
+    values = [sharpe_of(entry) for entry in main_rows[:-1]]
+    assert values == sorted(values, reverse=True), order
+    assert app.page.get_attribute("#aday-tablosu thead th:nth-child(2)", "aria-sort") == "descending"
+    for index, entry in enumerate(order):  # karşılaştırma satırı hemen kendi adayının altında
+        if entry.startswith("+"):
+            assert order[index - 1].split(":")[0] == entry[1:], order
+
+    header.click()
+    main_rows = [entry for entry in table_order(app) if not entry.startswith("+")]
+    assert main_rows[-1] == "99999:–", main_rows
+    values = [sharpe_of(entry) for entry in main_rows[:-1]]
+    assert values == sorted(values), main_rows
+    assert app.page.get_attribute("#aday-tablosu thead th:nth-child(2)", "aria-sort") == "ascending"
+
+    app.page.locator("#aday-tablosu thead th", has_text="Karar").click()  # karar: hazır > zayıf > geleceğe bakıyor > hata
+    decisions = app.page.locator("#aday-tablosu tbody tr[data-aday] td.karar").all_inner_texts()
+    rank = {"Final testine hazır": 0, "Zayıf": 1, "Geleceğe bakıyor": 2, "Hata": 3}
+    assert [rank[d] for d in decisions] == sorted(rank[d] for d in decisions), decisions
+    assert app.problems == []

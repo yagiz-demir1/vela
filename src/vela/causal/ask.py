@@ -232,28 +232,41 @@ def _verdict(windows: list[dict]) -> tuple[str, dict | None, int]:
     return best["verdict"], best, max(w["days"] for w in significant if w["verdict"] == best["verdict"])
 
 
+def _measured(windows: list[dict], magnitude: list[dict]) -> dict:
+    """Bir bölümün (tepki ya da sonraki günler) iki ölçüsü: yön (`verdict`, `best`, `lasts`) ve büyüklük (`size`)."""
+    keys = ("verdict", "best", "lasts")
+    return {"windows": windows, "magnitude": magnitude, **dict(zip(keys, _verdict(windows), strict=True)),
+            "size": dict(zip(keys, _verdict(magnitude), strict=True))}
+
+
 def _effects(panel: pd.DataFrame, library: pd.DataFrame, kinds: list[str], target: str) -> list[dict]:
     counts = {row["type"]: row["n"] for row in events.summary(library)}
     titles = {row["type"]: row for row in events.catalog()}
     rows = []
     for kind in kinds:
         row = {"type": kind, "title": titles[kind]["title"], "group": titles[kind]["group"],
-               "events": int(counts.get(kind, 0)), "windows": [], "verdict": "yetersiz", "best": None, "lasts": 0}
+               "events": int(counts.get(kind, 0)), **_measured([], []),  # yön ve büyüklük (G-471)
+               "after": _measured([], []),  # G-472: aynı ölçüler, olay günü ve ertesi gün bittikten sonra
+               # G-427: geçmiş örnekleri vekil ölçüden gelen tür bunu söyler (örnek yoksa söylenecek geçmiş de yok)
+               "note": events.proxy_note(kind) if kind in counts else ""}
         if kind not in counts:
             row["history"] = "yok"
         elif counts[kind] < step.MIN_SAMPLE:
             row["history"] = "az"
         else:
             row["history"] = "var"
-            row["windows"] = analog.event_effect(panel, library, kind, target)["windows"]
-            row["verdict"], row["best"], row["lasts"] = _verdict(row["windows"])
+            effect = analog.event_effect(panel, library, kind, target)
+            row.update(_measured(effect["windows"], effect["magnitude"]))
+            row["after"] = _measured(effect["after"]["windows"], effect["after"]["magnitude"])
         rows.append(row)
     return rows
 
 
 def _log(register: trials.Register, target: str, as_of: str, effects: list[dict]) -> None:
     for effect in effects:
-        pvalues = [w["p_raw"] for w in effect["windows"] if w["verdict"] != "yetersiz"]
+        after = effect["after"]
+        pvalues = [w["p_raw"] for w in [*effect["windows"], *effect["magnitude"], *after["windows"], *after["magnitude"]]
+                   if w["verdict"] != "yetersiz"]
         label = f"{effect['type']} → {target}"
         if not pvalues or any(row.get("source") == SOURCE and row.get("label") == label and row.get("as_of") == as_of
                               for row in register.all()):
@@ -283,7 +296,9 @@ def _current(sit: dict, view: dict, target: str) -> list[dict]:
         if kind in direct:
             entry = direct[kind]
             row.update(status="ölçüldü", events=entry["events"],
-                       effect={"verdict": entry["verdict"], "best": entry["best"], "lasts": entry["lasts"]})
+                       effect={"verdict": entry["verdict"], "best": entry["best"], "lasts": entry["lasts"],
+                               "size": entry["size"],
+                               "after": {key: entry["after"][key] for key in ("verdict", "best", "lasts", "size")}})
         elif kind in few:
             row.update(status="örnek az", events=few[kind]["events"])
         rows.append(row)
@@ -291,11 +306,25 @@ def _current(sit: dict, view: dict, target: str) -> list[dict]:
 
 
 def _claims(entries: list[dict], target: str, source: str) -> list[dict]:
-    """Belirgin satırların ileri test tahminleri: olay türü, hedef, en güçlü pencere, yön ve o günkü oranlar."""
-    return [{"type": entry["type"], "target": target, "days": entry["best"]["days"], "direction": entry["verdict"],
-             "p_up": entry["best"]["p_up"], "base_rate": entry["best"]["base_rate"], "n": entry["best"]["n"],
-             "title": entry["title"], "source": source}
-            for entry in entries if entry["verdict"] in ("yukari", "asagi") and entry.get("best")]
+    """Belirgin satırların ileri test tahminleri: olay türü, hedef, en güçlü pencere, hüküm ve o günkü oranlar.
+    Yön ("yukari" / "asagi") ve büyüklük ("buyuk" / "kucuk"; `measure` = "buyukluk", G-471) ayrı tahminlerdir;
+    sonraki günlerin (G-472) yön ve büyüklüğü de öyle (`measure` = "yon_sonra" / "buyukluk_sonra").
+    `p_up` tahmin edilen oranı taşır (yönde yükselme, büyüklükte büyük hareket sıklığı)."""
+    claims = []
+    for entry in entries:
+        common = {"type": entry["type"], "target": target, "title": entry["title"], "source": source}
+        for part, direction, size_measure in ((entry, forward.DIRECTION, forward.SIZE),
+                                              (entry.get("after") or {}, forward.DIRECTION_AFTER, forward.SIZE_AFTER)):
+            if part.get("verdict") in ("yukari", "asagi") and part.get("best"):
+                best = part["best"]
+                claims.append({**common, "measure": direction, "days": best["days"], "direction": part["verdict"],
+                               "p_up": best["p_up"], "base_rate": best["base_rate"], "n": best["n"]})
+            size = part.get("size") or {}
+            if size.get("verdict") in ("buyuk", "kucuk") and size.get("best"):
+                best = size["best"]
+                claims.append({**common, "measure": size_measure, "days": best["days"], "direction": size["verdict"],
+                               "p_up": best["rate"], "base_rate": best["base_rate"], "n": best["n"]})
+    return claims
 
 
 def answer(panel: pd.DataFrame, text: str, *, symbols: pd.DataFrame | None, labels: dict[str, str],
@@ -317,6 +346,8 @@ def answer(panel: pd.DataFrame, text: str, *, symbols: pd.DataFrame | None, labe
                              "events": [{"type": kind, "title": titles[kind]} for kind in solved["events"]]}}
     if mode == "olay":
         result["effects"] = _effects(panel, library, solved["events"], target)
+        result["size_note"] = stock_view.SIZE_NOTE  # G-471: "büyük hareket"in tanımı ve uyarısı
+        result["after_note"] = stock_view.AFTER_NOTE  # G-472: "sonraki günler" penceresinin tanımı
         _log(register, target, result["as_of"], result["effects"])
         if event_log is not None:
             result["tracked"] = forward.log_claims(event_log, _claims(result["effects"], target, SOURCE), now)

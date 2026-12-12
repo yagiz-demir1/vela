@@ -11,7 +11,8 @@ arama ve Gemini önerisinde hiç yoktur.
 - `POST /api/causal/propose`: Gemini zincir önerir, motor ölçer, ileri kayda alır.
 - `POST /api/causal/question`: Türkçe soruyu tek zincir tarifine çevirir (G-153; ölçmez, deneme sayılmaz). Soruda
   geçen hisse kullanılabilir. `strong=true` ("Güçlü model (ücretli)") öneri ve soruda ücretli Pro modeli kullanır.
-- `POST /api/causal/ask`: tek soru kutusu (G-424): soru → olay etkisi, hisse görünümü ya da güncel durum.
+- `POST /api/causal/ask`: tek soru kutusu (G-424): soru → olay etkisi, hisse görünümü ya da güncel durum. `chain=true` (G-474):
+  soru öncül sayılır; Gemini zincir kurar, motor her adımı etiketler (`news_chain.build`).
 - `GET  /api/causal/event-forward`: olay tahminlerinin ileri testi (G-425); karne `events` altında sayılarını verir.
 - `POST /api/causal/loop`: otomatik araştırma döngüsünün bir turu (G-155): günlük tur sınırı, ücretli anahtara geçiş
   varsayılan kapalı (`paid_fallback`), hisse sadece `stocks=true` ile. `GET /api/causal/loop`: bugünkü tur sayacı.
@@ -38,10 +39,10 @@ from functools import partial
 from pathlib import Path
 
 import pandas as pd
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
-from vela.causal import analog, ask as ask_module, auto, chain_card, confound, deep, events, explain, forward, loop, propose, question, scorecard, search, sharp, situation, stock_view, trials, workspace
+from vela.causal import analog, ask as ask_module, auto, chain_card, confound, deep, events, explain, forward, loop, news_chain, propose, question, scorecard, search, sharp, situation, stock_view, trials, workspace
 from vela.data import news, news_sync
 
 MARKETS = {"BIST": "close:XU100.IS", "XETRA": "close:^GDAXI", "NASDAQ": "close:^NDX", "NYSE": "close:^GSPC",
@@ -144,6 +145,8 @@ class AskBody(BaseModel):
     target: str | None = Field(None, max_length=200)
     news: bool = False  # durum kipinde Google aramalı haber taraması (ücretli anahtar; aylık sınıra sayılır)
     strong: bool = False
+    refresh: bool = False  # G-470: son 24 saatte aranmış olsa da haberleri yeniden ara
+    chain: bool = False  # G-474: soru bir öncül sayılır; Gemini zincir kurar, motor adımları etiketler
 
 
 class SearchLimitBody(BaseModel):
@@ -312,13 +315,18 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
             try:
                 return situation.run(panel, target, label, search, budget=search_budget(),
                                      cache=situation.Cache(workspace.folder() / situation.CACHE_FILE),
-                                     today=situation.now(), variant="güçlü" if body.strong else "")
+                                     today=situation.now(), variant="güçlü" if body.strong else "",
+                                     refresh=body.refresh, log=news_log())
             except HTTPException as error:
                 raise ask_module.SearchFailed(str(error.detail)) from None
             except Exception as error:  # kota, ağ: ölçülen olaylar yine gösterilir
                 raise ask_module.SearchFailed(f"Gemini: {error}") from None
 
         try:
+            if body.chain:  # G-474: zinciri model kurar (kural tabanlı yedeği yok); her adımı motor etiketler
+                return news_chain.build(panel, body.question.strip(), symbols=work.symbols, labels=names,
+                                        register=register(), ask=model, target=body.target or None,
+                                        situation=current if body.news else None)
             return ask_module.answer(panel, body.question.strip(), symbols=work.symbols, labels=names,
                                      register=register(), ask=model, target=body.target or None,
                                      situation=current if body.news else None, event_log=event_log())
@@ -340,6 +348,15 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
     def search_budget() -> situation.Budget:
         return situation.Budget(workspace.folder() / situation.BUDGET_FILE)
 
+    def news_log() -> situation.NewsLog:
+        return situation.NewsLog(workspace.folder() / situation.LOG_FILE)
+
+    @app.get("/api/causal/news-log")
+    def causal_news_log(limit: int = Query(50, ge=1, le=500)) -> dict:
+        """Aramayla bulunan haberlerin kalıcı kaydı (G-470): en yeni bulunan üstte; `hours`: yeniden aramama süresi."""
+        log = news_log()
+        return {"items": log.items(limit), "searches": log.count(), "hours": situation.MAX_AGE_HOURS}
+
     @app.post("/api/causal/situation")
     def causal_situation(body: SituationBody, request: Request) -> dict:
         """Güncel durum (G-421): ölçülen son olaylar + Gemini'nin Google aramasıyla bulduğu haberlerin olay türleri."""
@@ -357,7 +374,7 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
         try:
             return situation.run(panel, body.target, names[body.target], search, budget=budget, cache=cache,
                                  today=situation.now(), days=body.days, refresh=body.refresh,
-                                 variant="güçlü" if body.strong else "")
+                                 variant="güçlü" if body.strong else "", log=news_log())
         except HTTPException:
             raise
         except Exception as error:  # model hatası (kota, ağ) ekranda okunur

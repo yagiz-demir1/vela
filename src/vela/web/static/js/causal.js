@@ -3,13 +3,14 @@
 
 import {
   askCausalQuestion, autoCausalChain, buildCausalTable, fetchCausalDeep, startCausalDeep, explainCausalResult, fetchCausalLoop, runCausalLoopRound, compareCausalRelation, explainSharpMoves, findContraryMoves, fetchCausalColumns, fetchCausalChainCard, addCausalForward,
-  checkCausalConfounders, fetchCausalEventForward, fetchCausalScorecard, fetchCausalStatus, fetchCausalTrials, proposeCausal, searchCausal, testCausalChain,
+  checkCausalConfounders, fetchCausalEventForward, fetchCausalNewsLog, fetchCausalScorecard, fetchCausalStatus, fetchCausalTrials, proposeCausal, searchCausal, testCausalChain,
 } from './api.js';
 import { $, element } from './dom.js';
 import { t, locale } from './i18n.js';
 import { withPercent } from './format.js';
 import { bindPageButton, showPage } from './pages.js';
-import { loadAskTargets, setupAsk } from './causal-ask.js';
+import { loadAskTargets, localTime, setupAsk } from './causal-ask.js';
+import { searchable } from './select-search.js';
 
 const VERDICTS = {
   destekleniyor: 'Destekleniyor', desteklenmiyor: 'Desteklenmiyor', ters: 'Ters yönde', belirsiz: 'Belirsiz',
@@ -98,6 +99,46 @@ function table(headers, rows) {
 
 // --- sütun seçimi ----------------------------------------------------------------------------------------------
 
+// G-476 (Yağız 12.12): nedenin yönü seriye göre adlandırılır. Değerler hep "down" / "up"; motor faiz ve makro gibi
+// çoğu gün değişmeyen serilerde olayı "değerin o yönde değiştiği gün" sayar. Takvim olayında yön yoktur.
+const WAY_PAIRS = [['nd-neden', 'nd-neden-yon'], ['nd-ara-neden', 'nd-ara-yon'], ['nd-derin-neden', 'nd-derin-yon']];
+
+function wayLabels(column, tail) {
+  if (column.startsWith('olay:')) return [['down', 'olay günü']];
+  if (column.startsWith('faiz:')) return [['down', 'indirim'], ['up', 'artırım']];
+  if (!column || column.startsWith('close:')) {
+    return tail ? [['down', 'sert düşüş (en kötü %10)'], ['up', 'sert yükseliş (en iyi %10)']] : [['down', 'sert düşüş'], ['up', 'sert yükseliş']];
+  }
+  return [['down', 'düştü (yeni değer)'], ['up', 'yükseldi (yeni değer)']];
+}
+
+function syncWay(causeId, wayId) {
+  const way = $(wayId);
+  const labels = wayLabels($(causeId).value, wayId === 'nd-neden-yon');
+  // Karşılaştırma `data-ad` ile: görünen yazı seçili dile çevrilmiş olabilir
+  if (labels.length === way.options.length && labels.every(([value, label], i) => way.options[i].value === value && way.options[i].dataset.ad === label)) return;
+  const previous = way.value;
+  way.replaceChildren(...labels.map(([value, label]) => {
+    const option = element('option', '', label);
+    option.value = value;
+    option.dataset.ad = label;
+    return option;
+  }));
+  if (labels.some(([value]) => value === previous)) way.value = previous;
+}
+
+/** Nedenin yönünü kurar: liste seriye göre yenilenir; istenen yön listede yoksa (takvim olayında tek seçenek) ilki seçilir. */
+function setWay(direction) {
+  syncWay('nd-neden', 'nd-neden-yon');
+  const way = $('nd-neden-yon');
+  way.value = direction;
+  if (way.value !== direction) way.selectedIndex = 0;
+}
+
+function syncWays() {
+  for (const [causeId, wayId] of WAY_PAIRS) syncWay(causeId, wayId);
+}
+
 const OWN_CHAIN = '#nd-neden, #nd-adimlar select.nd-sutun';
 
 function fillSelect(select, keep = true, list = groups) {
@@ -143,6 +184,7 @@ async function loadColumns() {
     $('nd-derin-neden').value = 'close:BZ=F';
     cause.dataset.ilk = '1';
   }
+  syncWays();
   const sharp = $('nd-sert-sutun');
   if (!sharp.dataset.ilk && [...sharp.options].some((o) => o.value === 'close:XU100.IS')) {
     sharp.value = 'close:XU100.IS';
@@ -179,6 +221,7 @@ function addStep() {
   column.addEventListener('change', () => setMarket(row, null));
   row.append(element('span', 'etiket nd-no'), column, direction, element('span', 'soluk-not', 'sonraki'), from,
     element('span', 'soluk-not', '–'), to, element('span', 'soluk-not', 'iş günü içinde'), remove);
+  searchable(column); // G-473: listede yazarak arama
   box.append(row);
   numberSteps();
 }
@@ -237,7 +280,7 @@ async function applySpec(spec) {
     await loadColumns();
   }
   setColumn($('nd-neden'), spec.cause.column);
-  $('nd-neden-yon').value = spec.cause.direction;
+  setWay(spec.cause.direction);
   $('nd-neden').dataset.quantile = spec.cause.quantile ?? '';
   $('nd-neden').dataset.window = spec.cause.window ?? '';
   $('nd-adimlar').replaceChildren();
@@ -796,7 +839,10 @@ function chainCardNodes(card) {
 
 // G-425: soru kutusunun belirgin cevapları; kayıttan sonraki olaylarla sınanır.
 const CLAIM_STATUS = { tutuyor: ['Tutuyor', 'tamam'], tutmuyor: ['Tutmuyor', 'uyari'], bekliyor: ['Bekliyor', 'bilgi'], hata: ['Hata', 'uyari'] };
-const CLAIM_DIRECTION = { yukari: 'olağandan sık yükselir', asagi: 'olağandan seyrek yükselir' };
+const CLAIM_DIRECTION = {
+  yukari: 'olağandan sık yükselir', asagi: 'olağandan seyrek yükselir',
+  buyuk: 'olağandan sık büyük hareket eder', kucuk: 'olağandan seyrek büyük hareket eder', // G-471: büyüklük tahmini
+};
 
 function eventForwardNodes(answer) {
   if (!answer.rows.length) {
@@ -806,18 +852,34 @@ function eventForwardNodes(answer) {
     const target = dataSpan(row.label ?? row.target ?? '');
     const status = badge(...(CLAIM_STATUS[row.status] ?? CLAIM_STATUS.hata));
     if (row.status === 'hata') return [row.title ?? row.type, target, '–', '–', '–', '–', row.start ?? '–', '–', '–', status];
-    return [row.title, target, t(`${row.days} gün`), CLAIM_DIRECTION[row.direction] ?? row.direction, pct(row.claimed_p_up), pct(row.base_rate),
+    // G-472: "_sonra" ölçülerinde pencere olaydan sonraki günün kapanışında başlar
+    const span = String(row.measure ?? '').endsWith('_sonra') ? t(`sonraki ${row.days} gün`) : t(`${row.days} gün`);
+    return [row.title, target, span, CLAIM_DIRECTION[row.direction] ?? row.direction, pct(row.claimed_p_up), pct(row.base_rate),
       row.start, row.pending ? `${row.n} (+${row.pending})` : String(row.n), row.n ? pct(row.p_up) : '–', status];
   });
   return [
     table(['Olay', 'Hedef', 'Pencere', 'Tahmin', 'Geçmiş oran', 'Olağan günler', 'Başlangıç', 'Yeni olay', 'Yeni oran', 'Durum'], rows),
-    element('p', 'soluk-not', `Sadece başlangıç gününden sonraki olaylar sayılır; parantez içi penceresi henüz kapanmamış olaylardır. Tutuyor: tahmin yönünde fark şansla açıklanamıyor. Tutmuyor: ${answer.min_events} yeni olay birikti ve fark hâlâ belirgin değil.`),
+    element('p', 'soluk-not', `Sadece başlangıç gününden sonraki olaylar sayılır; parantez içi penceresi henüz kapanmamış olaylardır. Tutuyor: tahmin yönünde fark şansla açıklanamıyor. Tutmuyor: ${answer.min_events} yeni olay birikti ve fark hâlâ belirgin değil. Büyük hareket tahminlerinde oranlar yükselme değil, büyük hareket sıklığıdır. "Sonraki N gün" tahminlerinde pencere olay günü ve ertesi gün bittikten sonra başlar.`),
   ];
+}
+
+// G-470: haber aramasının bulduğu haberler (YZ çıkarımı); özet modelin tek cümlesidir, haber metni saklanmaz.
+function newsLogNodes(answer) {
+  if (!answer.items.length) {
+    return [element('p', 'soluk-not', 'Henüz kayıtlı haber yok. Soru kutusunda "Güncel haberleri de ara" işaretliyken bulunan haberler buraya yazılır.')];
+  }
+  const rows = answer.items.map((item) => [dataSpan(localTime(item.found_at)), item.date, dataSpan(item.label ?? item.target ?? ''), item.title,
+    dataSpan(item.summary ?? ''), dataSpan(item.source ?? ''), String(item.seen)]);
+  const node = table(['Bulunma zamanı', 'Haber tarihi', 'Hedef', 'Olay', 'Özet', 'Kaynak', 'Kaç aramada'], rows);
+  node.classList.add('nd-haber-kayit');
+  return [node, element('p', 'soluk-not', `Toplam ${answer.searches} arama kayıtlı. Aynı hedef ${answer.hours} saat içinde yeniden sorulursa arama yapılmaz, kayıttaki sonuç kullanılır. Satırlar YZ çıkarımıdır; ölçüm değildir.`)];
 }
 
 async function loadRecords() {
   fetchCausalEventForward().then((answer) => $('nd-olay-ileri').replaceChildren(...eventForwardNodes(answer)))
     .catch((error) => $('nd-olay-ileri').replaceChildren(element('p', 'soluk-not', error.message)));
+  fetchCausalNewsLog().then((answer) => $('nd-haber-kayit').replaceChildren(...newsLogNodes(answer)))
+    .catch((error) => $('nd-haber-kayit').replaceChildren(element('p', 'soluk-not', error.message)));
   const [card, trials, chains] = await Promise.allSettled([fetchCausalScorecard(), fetchCausalTrials(), fetchCausalChainCard()]);
   if (trials.status === 'fulfilled') {
     const tracked = new Set(trials.value.tracked ?? []);
@@ -933,7 +995,7 @@ async function refreshStatus() {
     lastBuiltAt = status.built_at; // ilk kez hazır ya da yeniden kuruldu: sütun listesi yenilenir
     await loadColumns();
   }
-  for (const id of ['nd-tek-sor', 'nd-test', 'nd-derin', 'nd-oto', 'nd-sor', 'nd-ara', 'nd-oner', 'nd-sert', 'nd-degisim', 'nd-ters', 'nd-ortak', ...(looping ? [] : ['nd-dongu'])]) $(id).disabled = !status.ready || status.building;
+  for (const id of ['nd-tek-sor', 'nd-tek-zincir', 'nd-test', 'nd-derin', 'nd-oto', 'nd-sor', 'nd-ara', 'nd-oner', 'nd-sert', 'nd-degisim', 'nd-ters', 'nd-ortak', ...(looping ? [] : ['nd-dongu'])]) $(id).disabled = !status.ready || status.building;
   if (status.building && !poll) {
     poll = setInterval(async () => {
       const next = await refreshStatus();
@@ -974,7 +1036,7 @@ async function openChain(cause, target) {
     await loadColumns();
   }
   setColumn($('nd-neden'), cause.column);
-  $('nd-neden-yon').value = cause.direction;
+  setWay(cause.direction);
   if ([...$('nd-hedef').options].some((o) => o.value === target)) $('nd-hedef').value = target;
   setStatus('Neden ve hedef dolduruldu: "En iyi zinciri bul" ile ara adımlı zincir aranır.', 'tamam');
 }
@@ -991,6 +1053,8 @@ function selectSection(name) {
 }
 
 export function setupCausalPage() {
+  // G-473: uzun seri listelerinde aşağı kaydırmak yerine yazarak aranır (adım satırları eklenirken kendi kutusunu alır)
+  for (const select of document.querySelectorAll(`${COLUMN_SELECTS}, #nd-tek-hedef`)) searchable(select);
   $('nd-geri').addEventListener('click', () => showPage(null));
   $('nd-hazirla').addEventListener('click', build);
   $('nd-hazirla-buyuk').addEventListener('click', build);
@@ -1010,6 +1074,7 @@ export function setupCausalPage() {
   });
   $('nd-dongu').addEventListener('click', runLoop);
   $('nd-neden').addEventListener('change', () => { $('nd-neden').dataset.quantile = ''; $('nd-neden').dataset.window = ''; });
+  for (const [causeId, wayId] of WAY_PAIRS) $(causeId).addEventListener('change', () => syncWay(causeId, wayId));
   $('nd-sor-metin').addEventListener('keydown', (event) => { if (event.key === 'Enter') askQuestion(); });
   try { $('nd-guclu').checked = localStorage.getItem(STRONG_KEY) === '1'; } catch { /* saklama kapalı */ }
   $('nd-guclu').addEventListener('change', () => {

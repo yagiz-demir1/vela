@@ -31,10 +31,20 @@ def test_daily_slot_runs_once_after_the_slot_on_weekdays_and_catches_up_late():
     assert not vt.due(rule, saturday, t("2026-12-11T22:45:00"))
 
 
+def test_bist_financials_run_after_each_of_two_nightly_slots():
+    """12.12: bist-finansal.yml GitHub zamanlayıcısında hiç başlamadı (00:23 ve 05:47); tetikleyici iki slotu da izler."""
+    rule = vt.JOBS["bist-finansal.yml"]
+    assert vt.due(rule, t("2026-12-12T00:30:00"), t("2026-12-11T15:40:00"))  # 00:23 slotu kaçtı
+    assert not vt.due(rule, t("2026-12-12T03:00:00"), t("2026-12-12T00:33:00"))  # 00:23'te çalıştı
+    assert vt.due(rule, t("2026-12-12T05:53:00"), t("2026-12-12T00:33:00"))  # 05:47 slotu sırada
+    assert not vt.due(rule, t("2026-12-12T12:00:00"), t("2026-12-12T05:50:00"))
+    assert vt.due(rule, t("2026-12-12T07:10:00"), t("2026-12-11T15:40:00"))  # gece tamamen kaçtı: sabah telafi
+
+
 def test_plan_dispatches_only_due_jobs_and_reports_why(monkeypatch):
     now = t("2026-12-10T12:00:00")
     last = {"haber-arsivi.yml": now - timedelta(minutes=10), "sirket-bildirimleri.yml": None,
-            "gece-veri.yml": t("2026-12-09T22:45:00")}
+            "gece-veri.yml": t("2026-12-09T22:45:00"), "bist-finansal.yml": t("2026-12-10T05:50:00")}
     plan = vt.plan(now, last)
     assert [item["workflow"] for item in plan if item["due"]] == ["sirket-bildirimleri.yml"]
     assert all(item["reason"] for item in plan)

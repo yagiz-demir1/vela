@@ -69,6 +69,22 @@ def test_boe_and_boj_policy_rates_are_panel_columns(dirs):
     assert table["faiz:JPY"].isna().all()
 
 
+def test_geopolitical_risk_index_columns_are_on_event_days(dirs, tmp_path):
+    """G-427: GPR endeksi tabloya olay gününe hizalı girer (gazete günü − 1, hafta gününe göre oran); dosya yoksa
+    sütunlar boştur."""
+    from test_gpr import write_history
+
+    geo = tmp_path / "jeopolitik"
+    write_history(geo, {"2026-03-03": 90.0, "2026-03-04": 150.0}, end="2026-03-04")
+    table = panel.build(PRICES, start="2026-03-02", geo_dir=geo, **dirs)
+    assert table.loc["2026-03-02", "jeopolitik:gpr"] == pytest.approx(90.0)   # salı gazetesi → pazartesi
+    assert table.loc["2026-03-03", "jeopolitik:gpr"] == pytest.approx(150.0)
+    assert table.loc["2026-03-03", "jeopolitik:gpr_eylem"] == pytest.approx(150.0)
+    assert np.isnan(table.loc["2026-03-04", "jeopolitik:gpr"])  # perşembe gazetesi henüz yok
+    empty = panel.build(PRICES, start="2026-03-02", geo_dir=tmp_path / "yok", **dirs)
+    assert empty["jeopolitik:gpr"].isna().all()
+
+
 def test_calendar_events_mark_the_first_business_day(dirs):
     rows = [{"event": "us_tufe", "date": "2026-03-03"}, {"event": "tr_faiz", "date": "2026-03-01"},  # pazar
             {"event": "us_tufe", "date": "2026-04-10"},  # tablonun dışında

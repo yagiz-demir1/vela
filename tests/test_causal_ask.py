@@ -2,6 +2,7 @@
 
 import json
 
+import numpy as np
 import pandas as pd
 import pytest
 from fastapi import FastAPI
@@ -100,8 +101,43 @@ def test_event_question_measures_the_named_event_on_the_target(tmp_path):
     assert len([row for row in register.all() if row.get("source") == ask.SOURCE]) == 1  # aynı soru aynı gün bir kez
 
 
+def test_event_answer_also_says_whether_the_target_moves_big_whatever_the_direction(tmp_path):
+    """G-471: yönü değiştirmeyen ama hedefi oynatan olay "büyük hareket" hükmüyle cevaplanır; ölçülmeyen türde hüküm yok."""
+    model = FakeAsk({"mode": "olay", "events": ["faiz_artis:TRY", "faiz_artis:EUR"], "target": TARGET})
+    result, register = _answer("TCMB faiz artırırsa XYZ ne olur?", tmp_path, panel=_panel(hike_shock=0.04), ask=model)
+    hike, few = result["effects"]
+    assert hike["verdict"] == "fark yok" and hike["size"]["verdict"] == "buyuk" and hike["size"]["lasts"] >= 1
+    assert [w["days"] for w in hike["magnitude"]] == [1, 5, 20]
+    assert hike["size"]["best"]["rate"] > hike["size"]["best"]["base_rate"] + 0.3
+    assert few["magnitude"] == [] and few["size"] == {"verdict": "yetersiz", "best": None, "lasts": 0}
+    assert "en büyük %10" in result["size_note"] and "oynaklık kümelenmesi" in result["size_note"]
+    logged = [row for row in register.all() if row.get("source") == ask.SOURCE]
+    assert len(logged[0]["screened_p"]) + logged[0]["screened_more"] == 12  # (yön + büyüklük) × (tepki + sonraki günler) × 3
+    view = _answer("XYZ", tmp_path / "v", panel=_panel(hike_shock=0.04))[0]["view"]
+    assert view["direct"][0]["size"]["verdict"] == "buyuk" and "en büyük %10" in view["size_note"]
+
+
+def test_event_answer_measures_the_days_after_the_reaction_separately(tmp_path):
+    """G-472: olay günü ve ertesi gün bittikten sonraki günler ayrı ölçülür; ölçülmeyen türde hüküm yok."""
+    model = FakeAsk({"mode": "olay", "events": ["faiz_artis:TRY", "faiz_artis:EUR"], "target": TARGET})
+    result, _ = _answer("TCMB faiz artırırsa XYZ ne olur?", tmp_path, panel=_panel(hike_later=0.04), ask=model)
+    hike, few = result["effects"]
+    after = hike["after"]
+    assert [w["days"] for w in after["windows"]] == [1, 5, 20] == [w["days"] for w in after["magnitude"]]
+    assert after["verdict"] == "fark yok" and after["size"]["verdict"] == "buyuk" and after["size"]["lasts"] >= 5
+    assert few["after"] == {"windows": [], "magnitude": [], "verdict": "yetersiz", "best": None, "lasts": 0,
+                            "size": {"verdict": "yetersiz", "best": None, "lasts": 0}}
+    assert "ertesi gün" in result["after_note"]
+    only_day, _ = _answer("TCMB faiz artırırsa XYZ ne olur?", tmp_path / "s", panel=_panel(hike_shock=0.05), ask=model)
+    assert only_day["effects"][0]["size"]["verdict"] == "buyuk"
+    assert only_day["effects"][0]["after"]["size"]["verdict"] == "fark yok"
+    view = _answer("XYZ", tmp_path / "v", panel=_panel(hike_later=0.04))[0]["view"]
+    assert next(e for e in view["direct"] if e["type"] == "faiz_artis:TRY")["after"]["size"]["verdict"] == "buyuk"
+
+
 def test_event_without_history_or_with_few_samples_is_labelled_not_measured(tmp_path):
-    model = FakeAsk({"mode": "olay", "events": ["jeopolitik:catisma", "faiz_artis:EUR"], "target": TARGET})
+    model = FakeAsk({"mode": "olay", "events": ["jeopolitik:catisma", "faiz_artis:EUR", "jeopolitik:tehdit"],
+                     "target": TARGET})
     result, register = _answer("Savaş çıkarsa ya da ECB faiz artırırsa XYZ ne olur?", tmp_path, ask=model)
     by_type = {effect["type"]: effect for effect in result["effects"]}
     assert by_type["jeopolitik:catisma"]["history"] == "yok" and by_type["jeopolitik:catisma"]["verdict"] == "yetersiz"
@@ -226,3 +262,23 @@ def test_api_ask_reports_a_missing_paid_key_inside_the_answer(tmp_path, monkeypa
     assert body.status_code == 200  # ölçülen olaylar yine gösterilir
     search = body.json()["situation"]["search"]
     assert search["status"] == "hata" and "ücretli anahtar" in search["message"]
+
+
+def test_geopolitical_answer_says_its_history_is_a_proxy(tmp_path):
+    """G-427: jeopolitik türün geçmişi GPR endeksinden gelir; cevap bunun vekil ölçü olduğunu söyler."""
+    panel = _panel()
+    rng = np.random.default_rng(5)
+    panel["jeopolitik:gpr_eylem"] = 50 + rng.normal(0, 3, len(panel))
+    model = FakeAsk({"mode": "olay", "events": ["jeopolitik:catisma", "faiz_artis:EUR", "jeopolitik:tehdit"],
+                     "target": TARGET})
+    result = ask.answer(panel, "Savaş çıkarsa ne olur?", target=TARGET, symbols=SYMBOLS, labels=LABELS, ask=model,
+                        register=trials.Register(tmp_path / "d.jsonl"))
+    by_type = {effect["type"]: effect for effect in result["effects"]}
+    assert by_type["jeopolitik:catisma"]["history"] == "var" and "vekil ölçü" in by_type["jeopolitik:catisma"]["note"]
+    assert by_type["faiz_artis:EUR"]["note"] == ""
+    # tehdit endeksi tabloda yok: geçmiş örnek olmadığından "geçmiş örnekler..." notu da yazılmaz
+    assert by_type["jeopolitik:tehdit"]["history"] == "yok" and by_type["jeopolitik:tehdit"]["note"] == ""
+    view = ask.answer(panel, "ne etkiler", target=TARGET, symbols=SYMBOLS, labels=LABELS,
+                      register=trials.Register(tmp_path / "e.jsonl"))["view"]
+    listed = {entry["type"] for entry in view["direct"]} | {entry["type"] for entry in view["insufficient"]}
+    assert "jeopolitik:catisma" in listed and view["proxy_notes"] == [events.GPR_NOTE]

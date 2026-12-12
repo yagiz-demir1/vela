@@ -57,6 +57,7 @@ def pyinstaller_args() -> list[str]:
         "--add-data", f"{ROOT / 'veri' / 'endeks_degisiklikleri.csv'}{sep}veri",  # endeks üyelik geçmişi
         "--add-data", f"{ROOT / 'veri' / 'faiz'}{sep}veri/faiz",  # politika faizleri (nakit faizi, piyasa özeti)
         "--add-data", f"{ROOT / 'veri' / 'makro'}{sep}veri/makro",  # enflasyon serileri (reel getiri)
+        "--add-data", f"{ROOT / 'veri' / 'jeopolitik'}{sep}veri/jeopolitik",  # jeopolitik risk endeksi (G-427)
         "--add-data", f"{VERSION_FILE}{sep}.",
         # pyarrow'un sadece Parquet için gereken parçaları (G-181): Flight, S3, ORC, başlık dosyaları vb. girmez.
         "--additional-hooks-dir", str(ROOT / "araclar" / "pyinstaller_hooks"),

@@ -205,3 +205,32 @@ def test_design_effect_matches_the_pairwise_sum():
     acf *= 1 - np.arange(step.MAX_LAG + 1) / (step.MAX_LAG + 1)
     total = sum(acf[b - a] for i, a in enumerate(chosen) for b in chosen[i + 1:] if b - a <= step.MAX_LAG)
     assert step.design_effect(o, chosen) == pytest.approx(max(1.0, 1 + 2 * total / len(chosen)), rel=1e-9)
+
+
+def test_step_like_series_count_only_days_the_value_really_moved():
+    """G-476: faiz gibi çoğu gün değişmeyen seride eşik sıfır çıkar; değişmeyen gün "sert düşüş" sayılmamalı
+    (gerçek tabloda TCMB faizinin 2.983 gününün 2.965'i olay sayılıyordu)."""
+    days = pd.bdate_range("2015-01-01", periods=1000)
+    rate = pd.Series(10.0, index=days)
+    for position, change in ((300, -0.5), (400, 1.0), (500, -0.5), (600, 1.0), (700, -0.5)):
+        rate.iloc[position:] += change
+    panel = pd.DataFrame({"faiz:TRY": rate})
+    down = step.event(panel, "faiz:TRY", direction="down")
+    up = step.event(panel, "faiz:TRY", direction="up")
+    assert list(days[(down > 0.5).to_numpy()]) == [days[300], days[500], days[700]]  # sadece indirim günleri
+    assert list(days[(up > 0.5).to_numpy()]) == [days[400], days[600]]  # sadece artırım günleri
+    assert down.iloc[:252].isna().all() and down.iloc[260] == 0.0  # eşik yine dolu pencere ister
+
+
+def test_price_events_are_unchanged_by_the_real_move_rule():
+    """Fiyat serisinde uç dilimin eşiği zaten sıfırdan uzaktır: olay günleri eski tanımla aynıdır."""
+    rng = np.random.default_rng(4)
+    days = pd.bdate_range("2015-01-01", periods=1500)
+    close = pd.Series(100 * np.cumprod(1 + rng.normal(0, 0.01, len(days))), index=days)
+    panel = pd.DataFrame({"close:A": close})
+    ret = close / close.shift(1) - 1
+    for direction, q in (("down", 0.1), ("up", 0.9)):
+        threshold = ret.dropna().rolling(252, min_periods=252).quantile(q).shift(1).reindex(days)
+        old = (ret <= threshold) if direction == "down" else (ret >= threshold)
+        new = step.event(panel, "close:A", direction=direction) > 0.5
+        assert new.equals(old) and int(new.sum()) > 100

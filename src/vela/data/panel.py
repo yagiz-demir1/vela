@@ -5,6 +5,8 @@ günleridir; sütunlar:
 - `close:<SEMBOL>`: o günün kapanışı; sembol o gün işlem görmediyse boş (NaN). Doldurma yapılmaz, böylece hangi
   günün gerçek işlem günü olduğu kaybolmaz; doldurulmuş seri için `asof_close`, getiri için `returns`.
 - `faiz:…`, `enflasyon:…`, `reel:…`: `vela.data.external` serileri, o gün bilinen değer (yayın günü esas).
+- `jeopolitik:gpr`, `jeopolitik:gpr_eylem`, `jeopolitik:gpr_tehdit`: jeopolitik risk endeksi (`vela.data.gpr`), **olay
+  gününe** hizalı (gazete günü − 1). "O gün bilinen değer" değildir; sadece olay kütüphanesi kullanır (G-427).
 - `olay:<kod>`: ekonomik takvimdeki olayın açıklandığı ilk iş günü 1, diğer günler 0 (hafta sonu açıklanan olay
   pazartesiye düşer).
 
@@ -28,7 +30,7 @@ import os
 import numpy as np
 import pandas as pd
 
-from vela.data import external
+from vela.data import external, gpr
 
 PANEL_FILE = "hizali.parquet"
 START = "2000-01-03"
@@ -62,7 +64,8 @@ def _calendar_flags(rows: list[dict], days: pd.DatetimeIndex) -> dict[str, np.nd
 
 
 def build(prices: dict[str, pd.DataFrame], *, calendar_rows: list[dict] | None = None, start=START,
-          rates_dir: str | os.PathLike | None = None, macro_dir: str | os.PathLike | None = None) -> pd.DataFrame:
+          rates_dir: str | os.PathLike | None = None, macro_dir: str | os.PathLike | None = None,
+          geo_dir: str | os.PathLike | None = None) -> pd.DataFrame:
     """Fiyatlar (`nightly.read_prices`), dış seriler ve takvimden hizalanmış tablo."""
     days = _business_days(prices, start)
     columns: dict[str, np.ndarray] = {}
@@ -74,6 +77,8 @@ def build(prices: dict[str, pd.DataFrame], *, calendar_rows: list[dict] | None =
                                                  macro_dir=macro_dir).to_numpy()
     for currency in external.PANEL_RATES:  # G-426: BoE ve BoJ faizi (olay kütüphanesi için)
         columns[f"faiz:{currency}"] = external.policy_rate(currency, days, rates_dir).to_numpy()
+    for name, values in gpr.on_event_days(days, geo_dir).items():  # G-427: olay gününe hizalı (o gün bilinen değil)
+        columns[name] = values.to_numpy()
     columns.update(_calendar_flags(calendar_rows or [], days))
     panel = pd.DataFrame(columns, index=days)
     panel.index.name = "date"

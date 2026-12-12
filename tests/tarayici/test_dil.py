@@ -310,12 +310,15 @@ def test_english_first_run_guide(fresh_app):
 def test_english_causal_page_shows_no_turkish_text(app):
     from test_nedensellik import BANKA, ENERJI, _write_panel
 
-    _write_panel()
+    # G-427: "vekil ölçü" notu; G-471: büyük hareket; G-472: sonraki günler metinleri de çevrilir
+    _write_panel(geopolitics=True, shake=True, aftermath=True)
     open_in(app, "en")
     app.open_workshop("nedensellik")
     app.page.wait_for_function("() => document.querySelector('#nd-veri').textContent.startsWith('Data: 2001')")
     app.page.wait_for_function("() => document.querySelectorAll('#nd-adimlar .nd-adim').length === 2")
     assert turkish_leftovers(app) == []
+    assert app.page.get_attribute("#nd-tek-hedef-ara", "placeholder") == "search…"  # G-473: listede arama kutusu
+    assert app.page.get_attribute("#nd-tek-hedef-ara", "aria-label") == "Search the list"
     for question, expected in (("Petrol düşerse BIST 100 ne olur?", "Event effect"), ("BIST 100", "corrected together"),
                                ("BIST 100 için güncel durum", "News search is off")):  # G-424: soru kutusunun cevapları
         app.page.fill("#nd-tek-metin", question)
@@ -324,8 +327,26 @@ def test_english_causal_page_shows_no_turkish_text(app):
         for box in app.page.locator("#nd-tek-sonuc details").all():
             box.locator("summary").click()
         assert turkish_leftovers(app) == []
+    app.page.fill("#nd-tek-metin", "OPEC petrol üretimini kısıyor")  # G-474: haberden zincir kipinin metinleri
+    app.page.click("#nd-tek-zincir")
+    app.page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('Chain from news')")
+    assert "The predicted series' own move" in app.page.inner_text("#nd-tek-sonuc")  # petrolün kendi hareketi ölçülmez
+    assert "No probability is computed" in app.page.inner_text("#nd-tek-sonuc")
+    assert turkish_leftovers(app) == []
+    app.page.fill("#nd-tek-metin", "BIST 100 için güncel durum")
+    app.page.check("#nd-tek-haber")  # G-470: haber aramalı cevap, arama zamanı ve "Search again"
+    for expected in ("News search done", "in the last 24 hours"):
+        app.page.click("#nd-tek-sor")
+        app.page.wait_for_function("(text) => document.querySelector('#nd-tek-sonuc').textContent.includes(text)", arg=expected)
+        assert "Search time:" in app.page.inner_text("#nd-tek-sonuc .nd-tek-arama")
+        assert turkish_leftovers(app) == []
+    assert app.page.inner_text("#nd-tek-yeniden") == "Search again"
     app.page.fill("#nd-tek-metin", "")
     app.page.click("#nd-eski-ac")  # eski bölümler "Advanced" altında
+    app.page.click("#nedensellik .alt-sekme[data-bolum='kayit']")  # G-470: haber kaydı tablosu
+    app.page.wait_for_selector("#nd-haber-kayit table tbody tr")
+    assert "searches logged in total" in app.page.inner_text("#nd-haber-kayit")
+    assert turkish_leftovers(app) == []
     app.page.click("#nedensellik .alt-sekme[data-bolum='zincir']")
     app.page.click("#nd-oto")  # G-371: sade zincir sonucu da çevrilir
     app.page.wait_for_function("() => document.querySelector('#nd-oto-sonuc').textContent.includes('candidates screened')")
@@ -369,13 +390,16 @@ def test_english_causal_page_shows_no_turkish_text(app):
     app.page.fill("#nd-tek-metin", "Petrol düşerse ne olur?")
     app.page.select_option("#nd-tek-hedef", ENERJI)
     app.page.click("#nd-tek-sor")
-    app.page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('tracked in the forward test')")
+    # önceki (güncel durum) cevabında da izleme notu olabilir: yeni cevap "Event effect" kipiyle ayırt edilir
+    app.page.wait_for_function("() => ['Event effect', 'tracked in the forward test'].every((text) => document.querySelector('#nd-tek-sonuc').textContent.includes(text))")
     assert turkish_leftovers(app) == []
     app.page.click("#nedensellik .alt-sekme[data-bolum='kayit']")
     app.page.wait_for_selector("#nd-karne table tbody tr")
     assert "Your chains" in app.page.inner_text("#nd-karne")
-    app.page.wait_for_selector("#nd-olay-ileri table tbody tr")
-    assert "rises less often than usual" in app.page.inner_text("#nd-olay-ileri")
+    # tabloda önceki sorulardan büyüklük tahminleri zaten var: yeni yön tahmininin satırı beklenir
+    app.page.wait_for_function("() => document.querySelector('#nd-olay-ileri').textContent.includes('rises less often than usual')")
+    assert "moves big more often than usual" in app.page.inner_text("#nd-olay-ileri")  # G-471: büyüklük tahmini
+    assert "following 1 days" in app.page.inner_text("#nd-olay-ileri")  # G-472: sonraki günler tahmini
     app.page.wait_for_function("() => document.querySelector('#nd-karne').textContent.includes('Event predictions:')")
     assert turkish_leftovers(app) == []
     assert app.problems == []

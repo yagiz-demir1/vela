@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 from pathlib import Path
 
 import numpy as np
@@ -11,9 +12,13 @@ ENERJI = "close:sektor:BIST/Enerji"
 BANKA = "close:sektor:BIST/Banka"
 
 
-def _write_panel(second_link: bool = False) -> None:
+def _write_panel(second_link: bool = False, geopolitics: bool = False, shake: bool = False,
+                 aftermath: bool = False, rates: bool = False) -> None:
     """Sahte hizalanmış tablo: petrol düşünce ertesi gün enerji sektörü düşer. `second_link`: enerjiden bir gün
-    sonra banka da aynı yöne gider (iki adımlı gerçek zincir, G-371)."""
+    sonra banka da aynı yöne gider (iki adımlı gerçek zincir, G-371). `geopolitics`: jeopolitik risk endeksinin eylem
+    sütunu da vardır (G-427): "savaş ya da çatışma" türünün geçmiş örnekleri oluşur. `shake`: petrolün sert düştüğü
+    gün BIST 100 **rastgele yönde** sert oynar (G-471): yön etkisi yok, büyük hareket var. `aftermath`: petrolün sert
+    düştüğü günden 2 ve 3 gün sonra da BIST 100 rastgele yönde sert oynar (G-472): sonraki günlerde büyük hareket."""
     folder = Path(os.environ["VELA_NEDENSELLIK_DIR"])
     folder.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(3)
@@ -27,8 +32,23 @@ def _write_panel(second_link: bool = False) -> None:
         bank[1:] += 0.014 * np.sign(energy[:-1])
     data = {"close:BZ=F": oil, "close:USDTRY=X": rng.normal(0, 0.005, n), "close:XU100.IS": rng.normal(0, 0.015, n),
             ENERJI: energy, BANKA: bank}
+    if shake:
+        data["close:XU100.IS"] = data["close:XU100.IS"] + np.where(
+            oil < -0.035, 0.06 * np.random.default_rng(11).choice([-1.0, 1.0], size=n), 0.0)
+    if aftermath:
+        for offset in (2, 3):
+            hit = np.flatnonzero(oil < -0.035) + offset
+            hit = hit[hit < n]
+            data["close:XU100.IS"][hit] += 0.06 * np.random.default_rng(20 + offset).choice([-1.0, 1.0], size=len(hit))
     panel = pd.DataFrame({k: 100 * np.cumprod(1 + v) for k, v in data.items()}, index=days)
     panel["olay:tcmb_faiz"] = 0.0
+    if rates:  # G-476: basamaklı seri: yılda birkaç artırım ve indirim, diğer günler değişmez
+        rate = np.full(n, 20.0)
+        for k, position in enumerate(range(300, n - 100, 45)):
+            rate[position:] += 0.5 if k % 3 else -1.0
+        panel["faiz:TRY"] = rate
+    if geopolitics:
+        panel["jeopolitik:gpr_eylem"] = 100 + np.random.default_rng(8).normal(0, 20, n)
     panel.to_parquet(folder / "hizali.parquet")
     meta = {"built_at": "2026-12-08T22:00:00+00:00", "rows": n, "columns": len(panel.columns),
             "first_date": days[0].strftime("%Y-%m-%d"), "last_date": days[-1].strftime("%Y-%m-%d"),
@@ -393,10 +413,209 @@ def test_event_question_shows_measured_effect_and_labels_what_could_not_be_measu
     cards = app.page.locator("#nd-tek-sonuc .nd-kart")
     assert cards.count() == 2
     assert "Brent" in cards.nth(0).inner_text() and "olağan günlerde bu oran" in cards.nth(0).inner_text()
-    assert cards.nth(0).locator("table tbody tr").count() == 3  # tepki, 1 hafta, 1 ay
+    assert cards.nth(0).locator("table").first.locator("tbody tr").count() == 3  # yön: tepki, 1 hafta, 1 ay
+    assert cards.nth(0).locator("details").first.locator("table tbody tr").count() == 3  # G-471: büyüklük tablosu ayrıntıda
+    assert cards.nth(0).locator("details.nd-tek-sonra table").count() == 2  # G-472: sonraki günlerin iki tablosu
     assert "geçmiş veri yok" in cards.nth(1).inner_text()
     assert app.page.inner_text("#nd-durum") == "Bitti."
     assert app.problems == []
+
+
+def test_geopolitical_answer_says_its_past_examples_come_from_a_proxy_index(app):
+    """G-427: jeopolitik türün geçmişi risk endeksinin sıçradığı günlerdir; olay kartı ve hisse görünümü bunu yazar."""
+    _write_panel(geopolitics=True)
+    app.open()
+    _open(app, "soru")
+    app.page.wait_for_function("() => document.querySelector('#nd-veri').textContent.startsWith('Veri: 2001')")
+    app.page.fill("#nd-tek-metin", "Petrol düşerse BIST 100 ne olur?")
+    app.page.click("#nd-tek-sor")
+    app.page.wait_for_selector("#nd-tek-sonuc .nd-kart")
+    cards = app.page.locator("#nd-tek-sonuc .nd-kart")
+    war = cards.nth(1).inner_text()
+    assert "Savaş ya da silahlı çatışma" in war and "geçmiş veri yok" not in war
+    assert "jeopolitik risk endeksinin" in war and "vekil ölçü" in war
+    assert "vekil ölçü" not in cards.nth(0).inner_text()  # petrol kendi fiyatından ölçülür
+    app.page.fill("#nd-tek-metin", "BIST 100")
+    app.page.click("#nd-tek-sor")
+    app.page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('birlikte düzeltildi')")
+    assert "vekil ölçü" in app.page.inner_text("#nd-tek-sonuc")
+    assert app.problems == []
+
+
+def test_event_that_shakes_the_target_in_either_direction_is_shown_as_big_moves(app):
+    """G-471: yönü değiştirmeyen ama hedefi oynatan olay "büyük hareket" olarak görünür: olay kartında, hisse
+    görünümünde ve ileri test kaydında (büyüklük tahmini)."""
+    _write_panel(shake=True)
+    app.open()
+    _open(app, "soru")
+    app.page.wait_for_function("() => !document.querySelector('#nd-tek-sor').disabled")
+    app.page.fill("#nd-tek-metin", "Petrol düşerse BIST 100 ne olur?")
+    app.page.click("#nd-tek-sor")
+    app.page.wait_for_selector("#nd-tek-sonuc .nd-kart")
+    card = app.page.locator("#nd-tek-sonuc .nd-kart").nth(0).inner_text()
+    assert "Belirgin fark yok" in card and "Büyük hareket olağandan sık" in card  # yön yok, büyüklük var
+    assert "kadarında büyük hareket etti" in card
+    text = app.page.inner_text("#nd-tek-sonuc")
+    assert "en büyük %10" in text and "oynaklık kümelenmesi" in text  # tanım ve uyarı yazılı
+    assert "1 belirgin sonuç ileri testte izleniyor (1 yeni)" in text
+    app.page.fill("#nd-tek-metin", "BIST 100")
+    app.page.click("#nd-tek-sor")
+    app.page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('birlikte düzeltildi')")
+    assert "hareket büyüklüğünde belirgin fark var" in app.page.inner_text("#nd-tek-sonuc")
+    row = app.page.inner_text("#nd-tek-sonuc table.nd-tek-buyukluk tbody tr >> nth=0")
+    assert "Brent" in row and "Büyük hareket olağandan sık" in row
+    assert "en büyük %10" in app.page.inner_text("#nd-tek-sonuc")
+    app.page.click("#nd-eski-ac")
+    app.page.click("#nedensellik .alt-sekme[data-bolum='kayit']")
+    app.page.wait_for_selector("#nd-olay-ileri table tbody tr")
+    row = app.page.locator("#nd-olay-ileri table tbody tr", has_text="Brent").first.inner_text()
+    assert "sık büyük hareket eder" in row and "Bekliyor" in row
+    assert "büyük hareket sıklığıdır" in app.page.inner_text("#nd-olay-ileri")
+    assert app.problems == []
+
+
+def test_days_after_the_event_are_shown_separately_from_the_first_reaction(app):
+    """G-472: olay günü ve ertesi gün bittikten sonraki günler ayrı ölçülür ve ayrı gösterilir: olay kartında, hisse
+    görünümünde ve ileri test kaydında ("sonraki N gün" tahmini)."""
+    _write_panel(aftermath=True)
+    app.open()
+    _open(app, "soru")
+    app.page.wait_for_function("() => !document.querySelector('#nd-tek-sor').disabled")
+    app.page.fill("#nd-tek-metin", "Petrol düşerse BIST 100 ne olur?")
+    app.page.click("#nd-tek-sor")
+    app.page.wait_for_selector("#nd-tek-sonuc .nd-kart")
+    card = app.page.locator("#nd-tek-sonuc .nd-kart").nth(0).inner_text()
+    assert "SONRAKİ GÜNLER" in card.upper() and "İlk tepkiden sonraki 1 işlem gününde" in card
+    assert "kadarında büyük hareket etti" in card
+    text = app.page.inner_text("#nd-tek-sonuc")
+    assert "olay günü ve ertesi gün" in text and "ileri testte izleniyor" in text
+    plain = app.page.locator("#nd-tek-sonuc .nd-kart").nth(1).inner_text()  # geçmişi olmayan türde bölüm yok
+    assert "geçmiş veri yok" in plain and "SONRAKİ GÜNLER" not in plain.upper()
+    app.page.fill("#nd-tek-metin", "BIST 100")
+    app.page.click("#nd-tek-sor")
+    app.page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('ayrıca birlikte düzeltildi')")
+    row = app.page.locator("#nd-tek-sonuc table.nd-tek-sonra tbody tr", has_text="Brent").first.inner_text()
+    assert "Büyüklük" in row and "Büyük hareket olağandan sık" in row
+    assert "olay günü ve ertesi gün" in app.page.inner_text("#nd-tek-sonuc")
+    app.page.click("#nd-eski-ac")
+    app.page.click("#nedensellik .alt-sekme[data-bolum='kayit']")
+    app.page.wait_for_selector("#nd-olay-ileri table tbody tr")
+    row = app.page.locator("#nd-olay-ileri table tbody tr", has_text="sonraki 1 gün").first.inner_text()
+    assert "Brent" in row and "sık büyük hareket eder" in row and "Bekliyor" in row
+    assert app.problems == []
+
+
+def test_series_lists_can_be_searched_by_typing(app):
+    """G-473 (Yağız 12.12): uzun seri listelerinde aşağı kaydırmak yerine yazarak aranır; liste daralır ve ilk eşleşen
+    seçilir. Liste kutusu yerinde kalır: istenirse yine listeden seçilir."""
+    _ready(app)
+    search = app.page.locator("#nd-tek-hedef-ara")
+    app.page.wait_for_function("() => document.querySelectorAll('#nd-tek-hedef option').length > 4")  # liste yüklendi
+    total = app.page.locator("#nd-tek-hedef option").count()
+    assert total > 4 and search.get_attribute("placeholder") == "ara…"
+    search.fill("ENERJİ")  # büyük-küçük harf ve Türkçe harf farkı gözetilmez
+    assert app.page.input_value("#nd-tek-hedef") == ENERJI
+    assert app.page.locator("#nd-tek-hedef option:not([hidden])").count() == 1
+    assert app.page.locator("#nd-tek-hedef optgroup:not([hidden])").count() == 1  # boş kalan başlıklar da gizlenir
+    search.fill("xu100")  # kodla da aranır
+    assert app.page.input_value("#nd-tek-hedef") == "close:XU100.IS"
+    search.fill("bist ban")  # birden çok kelime: hepsi geçmeli
+    assert app.page.input_value("#nd-tek-hedef") == BANKA
+    search.fill("zzzz")  # eşleşme yok: seçim değişmez, kutu bunu belli eder
+    assert app.page.input_value("#nd-tek-hedef") == BANKA
+    assert "bos" in search.get_attribute("class") and app.page.locator("#nd-tek-hedef option:not([hidden])").count() == 0
+    search.fill("")
+    assert app.page.locator("#nd-tek-hedef option:not([hidden])").count() == total
+    assert "bos" not in search.get_attribute("class") and app.page.input_value("#nd-tek-hedef") == BANKA
+    search.fill("enerji")  # aramayla seçilen hedef soruda kullanılır
+    app.page.fill("#nd-tek-metin", "Petrol düşerse ne olur?")
+    app.page.click("#nd-tek-sor")
+    app.page.wait_for_selector("#nd-tek-sonuc .nd-kart")
+    assert "BIST/Enerji" in app.page.inner_text("#nd-tek-sonuc .nd-tek-baslik >> nth=0")
+    _open(app)  # Gelişmiş → Zincir: neden, hedef ve adım listelerinde de aynı kutu var
+    app.page.fill("#nd-hedef-ara", "banka")
+    assert app.page.input_value("#nd-hedef") == BANKA
+    app.page.fill("#nd-neden-ara", "enerji")
+    assert app.page.input_value("#nd-neden") == ENERJI
+    # Seçim başka yerden değişirse (örnek soru, "Zincire aktar") eski arama geçersizdir: listeye gelince temizlenir
+    app.page.evaluate("(value) => { document.querySelector('#nd-neden').value = value; }", BANKA)
+    app.page.focus("#nd-neden")
+    assert app.page.input_value("#nd-neden-ara") == "" and app.page.input_value("#nd-neden") == BANKA
+    assert app.page.locator("#nd-neden option[hidden]").count() == 0
+    app.page.click("#nd-gelismis > summary")
+    step = app.page.locator("#nd-adimlar .nd-adim").nth(0)
+    step.locator(".secim-ara").fill("banka")
+    assert step.locator("select.nd-sutun").input_value() == BANKA
+    for name in ("nd-derin-neden", "nd-ara-neden", "nd-sert-sutun"):
+        assert app.page.locator(f"#{name}-ara").count() == 1
+    assert app.problems == []
+
+
+def test_cause_direction_list_follows_the_kind_of_series(app):
+    """G-476 (Yağız 12.12): Neden'in yanındaki liste her seride "sert düşüş / sert yükseliş" gösteriyordu. Faizde
+    artırım / indirim, takvim olayında tek seçenek olmalı; fiyat serisinde eski iki seçenek kalır."""
+    _write_panel(rates=True)
+    app.open()
+    _open(app)
+    app.page.wait_for_function("() => [...document.querySelector('#nd-neden').options].some((o) => o.value === 'faiz:TRY')")
+    ways = "(id) => [...document.querySelector(id).options].map((o) => o.textContent)"
+    assert app.page.evaluate(ways, "#nd-neden-yon") == ["sert düşüş (en kötü %10)", "sert yükseliş (en iyi %10)"]
+    app.page.select_option("#nd-neden-yon", "up")
+    app.page.fill("#nd-neden-ara", "faiz:TRY")  # arama kutusuyla seçim de listeyi günceller
+    assert app.page.input_value("#nd-neden") == "faiz:TRY"
+    assert app.page.evaluate(ways, "#nd-neden-yon") == ["indirim", "artırım"]
+    assert app.page.input_value("#nd-neden-yon") == "up"  # seçili yön korunur
+    app.page.select_option("#nd-neden", "olay:tcmb_faiz")
+    assert app.page.evaluate(ways, "#nd-neden-yon") == ["olay günü"]
+    assert app.page.input_value("#nd-neden-yon") == "down"  # tek seçenek seçilidir (boş yön gönderilmez)
+    app.page.select_option("#nd-neden", ENERJI)
+    assert app.page.evaluate(ways, "#nd-neden-yon") == ["sert düşüş (en kötü %10)", "sert yükseliş (en iyi %10)"]
+    for cause, way in (("#nd-ara-neden", "#nd-ara-yon"), ("#nd-derin-neden", "#nd-derin-yon")):  # diğer iki neden listesi
+        assert app.page.evaluate(ways, way) == ["sert düşüş", "sert yükseliş"]
+        app.page.evaluate("(id) => { const s = document.querySelector(id); s.value = 'faiz:TRY'; s.dispatchEvent(new Event('change')); }", cause)
+        assert app.page.evaluate(ways, way) == ["indirim", "artırım"]
+    assert app.problems == []
+
+
+def test_chain_from_a_typed_development_labels_every_step_and_gives_no_chain_probability(app):
+    """G-474 (Yağız 12.12): yazılan gelişmeden Gemini zincir kurar; her adım kimin sözü olduğuyla ve varsa ölçümüyle
+    etiketlenir. Zincirin bütününe olasılık yazılmaz; tahminin yanında taban oran durur."""
+    _ready(app)
+    app.page.click("#nedensellik .nd-ornek >> nth=3")  # örnek düğmesi bir gelişme yazar
+    assert "OPEC" in app.page.input_value("#nd-tek-metin")
+    app.page.fill("#nd-tek-hedef-ara", "enerji")
+    app.page.click("#nd-tek-zincir")
+    app.page.wait_for_selector("#nd-tek-sonuc .nd-zincir-kart")
+    text = app.page.inner_text("#nd-tek-sonuc")
+    assert "BIST/Enerji" in text and "Haberden zincir" in text and "olasılık hesaplanmaz" in text
+    assert "1 zincir biçim denetiminden geçmedi" in text  # süresi geçersiz zincir gösterilmez
+    cards = app.page.locator("#nd-tek-sonuc .nd-zincir-kart")
+    assert cards.count() == 2
+    steps = cards.nth(0).locator(".nd-zincir-adim")
+    assert steps.count() == 3
+    assert "Öncül (doğrulanmadı)" in steps.nth(0).inner_text() and "OPEC" in steps.nth(0).inner_text()
+    measured = steps.nth(1).inner_text()  # petrolün sert düşüşü → enerji: motor ölçtü, oranlar motordan
+    assert steps.nth(1).get_attribute("data-olcum") == "destekliyor" and "Ölçüldü: tahmini destekliyor" in measured
+    assert "YZ çıkarımı" in measured and "olağan günlerde bu oran" in measured and "Brent" in measured
+    assert steps.nth(2).get_attribute("data-olcum") is None and "YZ çıkarımı" in steps.nth(2).inner_text()
+    first = cards.nth(0).inner_text()
+    assert "Tahmin:" in first and "5 işlem günü sonra bugünkünden düşük olur" in first and "Taban oran" in first
+    assert "3 adımın 2 tanesi YZ çıkarımı; 1 adım ölçüldü, 1 tanesi tahmini destekliyor" in first
+    second = cards.nth(1)  # karşı senaryo: yatışma türünün bu tabloda geçmişi yok
+    assert second.locator(".nd-zincir-adim").nth(1).get_attribute("data-olcum") == "geçmiş yok"
+    assert "Ölçülemedi: geçmiş kaydı yok" in second.inner_text() and "20 işlem günü sonra bugünkünden yüksek olur" in second.inner_text()
+    assert app.page.inner_text("#nd-durum") == "Bitti."
+    app.page.check("#nd-tek-haber")  # haber aramasıyla: bulunan haber zincirin ilk adımı olur, kaynağıyla
+    app.page.click("#nd-tek-zincir")
+    app.page.wait_for_selector("#nd-tek-sonuc .nd-zincir-adim[data-tur='haber']")
+    text = app.page.inner_text("#nd-tek-sonuc")
+    assert "Kaynak: Sahte Ajans" in text and "Zincire verilen haberler (2)" in text and "Haber araması yapıldı" in text
+    assert app.problems == []
+    app.page.uncheck("#nd-tek-haber")
+    app.page.fill("#nd-tek-metin", "BIST 100")  # gelişme yok: zincir uydurulmaz
+    app.page.click("#nd-tek-zincir")
+    app.page.wait_for_function("() => document.querySelector('#nd-durum').textContent.includes('Öncül yok')")
+    app.problems.clear()  # 400 beklenen cevap
 
 
 def test_stock_question_lists_everything_measured_and_offers_chain_search(app):
@@ -451,3 +670,35 @@ def test_clear_answer_is_tracked_in_the_forward_test_and_listed_in_records(app):
     assert "Brent" in row and "seyrek yükselir" in row and "Bekliyor" in row
     app.page.wait_for_function("() => document.querySelector('#nd-karne').textContent.includes('Olay tahminleri: 1 kayıt')")
     assert app.problems == []
+
+
+def test_news_search_shows_its_time_is_reused_from_the_record_and_can_be_repeated(app):
+    """G-470: bulunan haberler kayda geçer; aynı soru yeniden sorulunca arama yapılmaz, "Yeniden ara" yeni arama yapar.
+    Her cevapta aramanın zamanı, Kayıt bölümünde bulunan haberler tarihleriyle görünür."""
+    from sunucu import CAUSAL_SEARCHES
+
+    CAUSAL_SEARCHES.clear()
+    _ready(app)
+    app.page.check("#nd-tek-haber")
+    app.page.fill("#nd-tek-metin", "BIST 100 için güncel durum")
+    app.page.click("#nd-tek-sor")
+    app.page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('Haber araması yapıldı')")
+    line = app.page.inner_text("#nd-tek-sonuc .nd-tek-arama")
+    assert "Arama zamanı:" in line and re.search(r"\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}", line)  # yerel saatle
+    assert app.page.locator("#nd-tek-yeniden").count() == 0 and len(CAUSAL_SEARCHES) == 1
+    app.page.click("#nd-tek-sor")  # aynı soru: kayıttan döner
+    app.page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('Son 24 saatte')")
+    assert "Arama zamanı:" in app.page.inner_text("#nd-tek-sonuc .nd-tek-arama") and len(CAUSAL_SEARCHES) == 1
+    assert "YZ çıkarımı" in app.page.inner_text("#nd-tek-sonuc")  # kayıttaki haberler yine gösterilir
+    app.page.click("#nd-tek-yeniden")
+    app.page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('Haber araması yapıldı')")
+    assert len(CAUSAL_SEARCHES) == 2 and app.page.inner_text("#nd-durum") == "Bitti."
+    _open(app, "kayit")
+    app.page.wait_for_selector("#nd-haber-kayit table tbody tr")
+    rows = app.page.locator("#nd-haber-kayit table tbody tr")
+    assert rows.count() == 2  # iki aramada da aynı iki haber: tekilleştirilir
+    first = rows.nth(0).inner_text()
+    assert "BIST 100" in first and first.rstrip().endswith("2") and ("Petrol fiyatı" in first or "temettü" in first)
+    assert "Toplam 2 arama kayıtlı" in app.page.inner_text("#nd-haber-kayit")
+    assert app.problems == []
+

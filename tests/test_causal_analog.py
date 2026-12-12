@@ -80,6 +80,170 @@ def test_no_effect_rarely_gives_a_verdict():
     assert alarms <= 2  # yanlış alarm ≤ %10 (üç pencere birlikte)
 
 
+# --- G-471: hareketin büyüklüğü (yön değil) --------------------------------------------------------------------------
+
+def _shock_panel(seed=0, shock=0.0, hikes=60, calm=False, late_regime=False):
+    """Faiz artırımı gününde hedef **rastgele yönde** `shock` kadar ek hareket eder (yön etkisi yok, büyüklük var).
+    `calm`: o gün ve ertesi gün hedef hiç oynamaz. `late_regime`: tablonun ikinci yarısı üç kat oynaktır ve bütün artırımlar
+    o yarıdadır; artırım günlerinin kendine özgü bir etkisi yoktur."""
+    rng = np.random.default_rng(seed)
+    n = len(DAYS)
+    ret = rng.normal(0.0003, 0.012, n)
+    low = 300
+    if late_regime:
+        ret[n // 2:] *= 3
+        low = n // 2 + 300
+    hike_days = np.sort(rng.choice(np.arange(low, n - 60), size=hikes, replace=False))
+    ret[hike_days] += shock * rng.choice([-1.0, 1.0], size=hikes)
+    if calm:
+        ret[hike_days] = 0.0
+        ret[hike_days + 1] = 0.0  # tepki penceresi olay gününü ve ertesi günü kapsar
+    rate = np.full(n, 10.0)
+    for day in hike_days:
+        rate[day:] += 0.5
+    panel = pd.DataFrame({TARGET: 100 * np.cumprod(1 + ret)}, index=DAYS)
+    panel["faiz:TRY"] = rate
+    return panel
+
+
+def test_big_move_is_judged_against_the_targets_own_last_year_and_never_reads_ahead():
+    panel = _shock_panel()
+    big = analog.big_moves(panel, TARGET, 1)
+    known = big.dropna()
+    assert set(known.unique()) <= {0.0, 1.0} and 0.07 < known.mean() < 0.14  # tanım gereği yaklaşık %10
+    assert known.index.min() >= DAYS[analog.sharp.WINDOW]  # ilk bir yılda eşik yok
+    for cut in (900, 1500, 2600):  # tablonun başı tek başına aynı sonucu verir: eşik geleceği okumaz
+        part = analog.big_moves(panel.iloc[:cut], TARGET, 1).dropna()
+        assert part.equals(known.reindex(part.index))
+    week = analog.big_moves(panel, TARGET, 5)
+    size = analog.window_returns(panel, TARGET, 5).abs()
+    day = week.dropna().index[400]
+    position = DAYS.get_loc(day)
+    finished = size.iloc[position - 6 - analog.sharp.WINDOW + 1:position - 6 + 1]  # D'den önce bitmiş son 252 pencere
+    assert week[day] == float(size[day] >= finished.quantile(1 - analog.BIG_TAIL))
+
+
+def test_shock_in_a_random_direction_is_found_as_big_moves_not_as_direction():
+    panel = _shock_panel(shock=0.04)
+    result = analog.event_effect(panel, events.library(panel), KIND, TARGET)
+    reaction = result["magnitude"][0]
+    assert [w["days"] for w in result["magnitude"]] == [1, 5, 20]
+    assert reaction["verdict"] == "buyuk" and reaction["n"] >= 50 and reaction["p_adjusted"] < 0.05
+    assert reaction["rate"] > reaction["base_rate"] + 0.3 and 0.07 < reaction["base_rate"] < 0.14
+    assert reaction["median_event"] > 2 * reaction["median_base"] > 0  # hareketin boyu (mutlak değer)
+    assert reaction["p_adjusted"] == pytest.approx(min(1.0, 3 * reaction["p_raw"]))
+    assert result["windows"][0]["verdict"] == "fark yok"  # yön rastgele: yükselme sıklığı değişmez
+
+
+def test_days_on_which_the_target_does_not_move_give_fewer_big_moves():
+    panel = _shock_panel(calm=True, hikes=120)
+    reaction = analog.event_effect(panel, events.library(panel), KIND, TARGET)["magnitude"][0]
+    assert reaction["verdict"] == "kucuk" and reaction["rate"] < reaction["base_rate"]
+
+
+def test_events_inside_a_volatile_period_are_not_called_big_just_because_of_the_period():
+    alarms = 0
+    for seed in range(20):
+        panel = _shock_panel(seed=seed, late_regime=True)
+        rows = analog.event_effect(panel, events.library(panel), KIND, TARGET, permutations=200)["magnitude"]
+        alarms += any(w["verdict"] in ("buyuk", "kucuk") for w in rows)
+    assert alarms <= 2  # eşik son bir yıla göre: oynak dönemin kendisi "büyük hareket" sayılmaz
+
+
+def test_few_events_give_no_size_verdict_either():
+    panel = _shock_panel(shock=0.05, hikes=12)
+    rows = analog.event_effect(panel, events.library(panel), KIND, TARGET)["magnitude"]
+    assert all(w["verdict"] == "yetersiz" and w["n"] < 30 for w in rows)
+
+
+def _aftermath_panel(seed=0, shock=0.0, later=0.0, drift=0.0, hikes=60):
+    """Faiz artırımı günü D'de hedef rastgele yönde `shock` kadar oynar (ilk tepki). `later`: D+2, D+3 ve D+4'te de
+    rastgele yönde bu kadar oynar (sonraki günlerin oynaklığı). `drift`: D+2…D+6'da her gün bu kadar ek getiri."""
+    rng = np.random.default_rng(seed)
+    n = len(DAYS)
+    ret = rng.normal(0.0003, 0.012, n)
+    hike_days = np.sort(rng.choice(np.arange(300, n - 60), size=hikes, replace=False))
+    ret[hike_days] += shock * rng.choice([-1.0, 1.0], size=hikes)
+    for step_ in (2, 3, 4):
+        ret[hike_days + step_] += later * rng.choice([-1.0, 1.0], size=hikes)
+    for step_ in (2, 3, 4, 5, 6):
+        ret[hike_days + step_] += drift
+    rate = np.full(n, 10.0)
+    for day in hike_days:
+        rate[day:] += 0.5
+    panel = pd.DataFrame({TARGET: 100 * np.cumprod(1 + ret)}, index=DAYS)
+    panel["faiz:TRY"] = rate
+    return panel
+
+
+def test_after_window_starts_when_the_event_day_and_the_next_day_are_over():
+    """G-472: "sonraki günler" penceresi D+1 kapanışında başlar: tepki penceresinin (D−1 → D+1) bittiği yerde."""
+    panel, _ = _panel()
+    close = panel[TARGET]
+    for days in (1, 5, 20):
+        after = analog.window_returns(panel, TARGET, days, after=True)
+        day = 1000
+        assert after.iloc[day] == pytest.approx(close.iloc[day + 1 + days] / close.iloc[day + 1] - 1)
+        assert after.iloc[-(days + 1):].isna().all() and after.iloc[:-(days + 1)].notna().all()
+    reaction = analog.window_returns(panel, TARGET, 1)
+    assert reaction.iloc[1000] == pytest.approx(close.iloc[1001] / close.iloc[999] - 1)  # eski pencere değişmedi
+
+
+def test_big_move_after_the_event_uses_a_threshold_known_at_the_start_of_its_window():
+    panel = _aftermath_panel()
+    for days in (1, 5):
+        big = analog.big_moves(panel, TARGET, days, after=True)
+        known = big.dropna()
+        assert 0.07 < known.mean() < 0.14
+        for cut in (900, 1500, 2600):  # tablonun başı tek başına aynı sonucu verir
+            part = analog.big_moves(panel.iloc[:cut], TARGET, days, after=True).dropna()
+            assert part.equals(known.reindex(part.index))
+        size = analog.window_returns(panel, TARGET, days, after=True).abs()
+        position = DAYS.get_loc(known.index[400])
+        # D'nin penceresi D+1'de başlar; ondan önce bitmiş son pencere D+1−days gününde başlayan, yani D−days'inki
+        finished = size.iloc[position - days - analog.sharp.WINDOW + 1:position - days + 1]
+        assert big.iloc[position] == float(size.iloc[position] >= finished.quantile(1 - analog.BIG_TAIL))
+
+
+def test_shock_on_the_event_day_alone_is_a_reaction_and_leaves_the_following_days_ordinary():
+    panel = _aftermath_panel(seed=1, shock=0.05)  # 0 tohumunda sonraki gün şans eseri "yukari" çıkar (p = 0,005);
+    result = analog.event_effect(panel, events.library(panel), KIND, TARGET)  # yanlış alarm oranı aşağıda 20 tohumla sınanır
+    assert result["magnitude"][0]["verdict"] == "buyuk"
+    after = result["after"]
+    assert [w["days"] for w in after["windows"]] == [1, 5, 20] == [w["days"] for w in after["magnitude"]]
+    assert all(w["verdict"] == "fark yok" and w["n"] >= 30 for w in [*after["windows"][:2], *after["magnitude"][:2]])
+    assert all(w["verdict"] in ("fark yok", "yetersiz") for w in [after["windows"][2], after["magnitude"][2]])
+
+
+def test_volatility_that_continues_after_the_event_is_found_in_the_following_days():
+    panel = _aftermath_panel(later=0.04)
+    after = analog.event_effect(panel, events.library(panel), KIND, TARGET)["after"]
+    week = after["magnitude"][1]
+    assert week["verdict"] == "buyuk" and week["rate"] > week["base_rate"] + 0.2
+    assert all(w["verdict"] == "fark yok" for w in after["windows"])  # yön rastgele
+
+
+def test_drift_after_the_event_is_found_as_direction_in_the_following_days():
+    panel = _aftermath_panel(drift=0.006)
+    result = analog.event_effect(panel, events.library(panel), KIND, TARGET)
+    week = result["after"]["windows"][1]
+    assert week["verdict"] == "yukari" and week["p_up"] > week["base_rate"] + 0.2
+    assert result["windows"][0]["verdict"] == "fark yok"  # tepki penceresi (D−1 → D+1) sürüklenmeden önce biter
+
+
+def test_following_days_are_corrected_as_one_family_of_six_and_rarely_give_a_verdict_on_noise():
+    panel = _aftermath_panel(later=0.04)
+    after = analog.event_effect(panel, events.library(panel), KIND, TARGET)["after"]
+    for w in [*after["windows"], *after["magnitude"]]:
+        assert w["p_adjusted"] == pytest.approx(min(1.0, 6 * w["p_raw"]))
+    alarms = 0
+    for seed in range(20):
+        panel = _aftermath_panel(seed=seed, shock=0.05)  # ilk tepki var, sonrası sıradan
+        after = analog.event_effect(panel, events.library(panel), KIND, TARGET, permutations=200)["after"]
+        alarms += any(w["verdict"] not in ("fark yok", "yetersiz") for w in [*after["windows"], *after["magnitude"]])
+    assert alarms <= 2
+
+
 def test_unknown_type_or_target_is_an_error_and_missing_history_is_empty():
     panel, _ = _panel()
     library = events.library(panel)

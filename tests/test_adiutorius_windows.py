@@ -94,6 +94,17 @@ def test_old_install_folder_is_kept_while_running_from_it(tmp_path):
     assert (old / "Vela.exe").exists()
 
 
+def test_old_install_folder_is_kept_when_running_from_elsewhere(tmp_path):
+    """İndirilenler'den açılan yeni exe henüz kurulmadan eski programı silmez; kurulum başarısız olursa eski kalır."""
+    env = {"LOCALAPPDATA": str(tmp_path)}
+    old = tmp_path / "Programs" / "Vela"
+    old.mkdir(parents=True)
+    (old / "Vela.exe").write_bytes(b"eski")
+    downloads = tmp_path / "Indirilenler" / "Adiutorius.exe"
+    assert mg.remove_old_install(env, downloads) is False
+    assert (old / "Vela.exe").exists()
+
+
 def test_old_install_folder_with_unknown_files_is_left_untouched(tmp_path):
     env = {"LOCALAPPDATA": str(tmp_path)}
     old = tmp_path / "Programs" / "Vela"
