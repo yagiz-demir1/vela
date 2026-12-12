@@ -139,6 +139,11 @@ def test_api_lists_chain_predictions_with_their_scorecard(tmp_path, monkeypatch)
     listed = client.get("/api/causal/chain-predictions").json()
     assert len(listed["rows"]) == 1 and listed["rows"][0]["status"] == "bekliyor" and listed["rows"][0]["label"] == "Örnek Şirket"
     assert listed["score"]["waiting"] == 1
+    forward.log_predictions(forward.PredictionLog(tmp_path / forward.PREDICTION_FILE),
+                            [_prediction(premise="Sonraki", rank=1), _prediction(premise="Sonraki", rank=2, direction="asagi")],
+                            pd.Timestamp.now(tz="UTC") + pd.Timedelta(days=1))
+    order = [(row["premise"], row["rank"]) for row in client.get("/api/causal/chain-predictions").json()["rows"]]
+    assert order == [("Sonraki", 1), ("Sonraki", 2), (PREMISE, 1)]  # en yeni cevap üstte, içinde ana tahmin önce
 
 
 def test_benchmark_is_the_stricter_of_the_long_and_the_recent_base_rate(tmp_path):
@@ -160,3 +165,33 @@ def test_benchmark_is_the_stricter_of_the_long_and_the_recent_base_rate(tmp_path
     built = news_chain.build(_panel(hike_effect=0.03), PREMISE, symbols=SYMBOLS, labels=LABELS, ask=FakeAsk({"chains": [GOOD]}),
                              register=trials.Register(tmp_path / trials.FILE), target=TARGET, prediction_log=log, now=MADE)
     assert built["chains"][0]["prediction"]["recent_rate"] == log.all()[-1]["recent_rate"] is not None
+
+
+def test_rank_is_the_models_own_order_even_when_its_first_chain_is_rejected(tmp_path):
+    """Modelin ilk (en olası) zinciri biçim denetiminden geçmezse sıradaki zincir "ana tahmin" olmaz."""
+    bad = _chain([(PREMISE, 0, "yok"), ("Geçersiz süre", 0, "yok")], days=7)
+    counter = _chain([(PREMISE, 0, "yok"), ("Tersi olur", 0, "yok")], direction="asagi")
+    log = _log(tmp_path)
+    result = news_chain.build(_panel(hike_effect=0.03), PREMISE, symbols=SYMBOLS, labels=LABELS, ask=FakeAsk({"chains": [bad, counter]}),
+                              register=trials.Register(tmp_path / trials.FILE), target=TARGET, prediction_log=log, now=MADE)
+    assert [chain["rank"] for chain in result["chains"]] == [2] and log.all()[0]["rank"] == 2
+    assert forward.score_predictions(forward.check_predictions(_panel(), log))["alternatives"] == 1
+
+
+def test_alternative_that_later_becomes_the_main_prediction_is_logged_as_main(tmp_path):
+    log = _log(tmp_path)
+    forward.log_predictions(log, [_prediction(direction="asagi"), _prediction(rank=2)], MADE)
+    assert forward.log_predictions(log, [_prediction(rank=1)], MADE)["new"] == 1  # aynı gün yeniden soruldu, sıra değişti
+    assert forward.log_predictions(log, [_prediction(rank=1), _prediction(rank=3)], MADE)["new"] == 0
+    assert [(row["direction"], row["rank"]) for row in log.all()] == [("asagi", 1), ("yukari", 2), ("yukari", 1)]
+
+
+def test_waiting_prediction_already_blocks_a_later_overlapping_one():
+    """Sayılan tahminler sonradan değişmesin: süresi dolmamış uzun tahmin, aynı seride sonra başlayan kısa tahmini
+    baştan dışarıda bırakır (uzun olan bitince kısa olan zaten düşecekti)."""
+    long = {"status": "bekliyor", "base_rate": 0.5, "series": TARGET, "rank": 1, "days": 20, "direction": "yukari",
+            "start": "2023-01-02", "id": 1}
+    short = {**long, "status": "tuttu", "days": 1, "start": "2023-01-04", "id": 2}
+    score = forward.score_predictions([long, short])
+    assert score["n"] == 0 and score["overlapping"] == 1 and score["waiting"] == 1
+    assert forward.score_predictions([short])["n"] == 1

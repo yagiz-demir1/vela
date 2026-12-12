@@ -217,10 +217,12 @@ class PredictionLog(trials.Register):
         return premise, row.get("series"), row.get("direction"), int(row.get("days") or 0), row.get("start")
 
     def add_prediction(self, prediction: dict, *, start: str, made_at: str) -> dict | None:
-        """Tahmini yazar; aynı öncül + seri + yön + süre + başlangıç günü kayıtta varsa yazmaz, None döner."""
+        """Tahmini yazar; aynı öncül + seri + yön + süre + başlangıç günü kayıtta varsa yazmaz, None döner. Tek istisna:
+        kayıttaki alternatif (sıra > 1) aynı gün yeniden sorulunca ana tahmin olduysa ana tahmin olarak da yazılır."""
         record = {field: prediction.get(field) for field in PREDICTION_FIELDS}
         record.update(days=int(prediction["days"]), rank=int(prediction.get("rank") or 1), start=start, made_at=made_at)
-        if any(self._key(row) == self._key(record) for row in self.all()):
+        same = [row for row in self.all() if self._key(row) == self._key(record)]
+        if same and (record["rank"] > 1 or any(int(row.get("rank") or 1) == 1 for row in same)):
             return None
         return self.add(record)
 
@@ -280,19 +282,24 @@ def poisson_binomial_tail(hits: int, bases: list[float]) -> float:
 
 def score_predictions(rows: list[dict], alpha: float = ALPHA) -> dict:
     """Zincir tahminlerinin karnesi (`check_predictions` satırlarından). Sayılanlar: ilk sıradaki (rank 1), süresi
-    dolmuş, taban oranı hesaplanabilmiş tahminler; aynı seride bir öncekinin penceresi kapanmadan başlayanlar
-    (`overlapping`) sayılmaz. `expected`: taban oranların toplamı = hiçbir şey bilmeden beklenen tutma sayısı."""
+    dolmuş, taban oranı hesaplanabilmiş tahminler; aynı seride bir öncekinin (süresi dolmamış olsa da) penceresi
+    kapanmadan başlayanlar (`overlapping`) sayılmaz. `expected`: kıyas oranlarının toplamı = hiçbir şey bilmeden
+    beklenen tutma sayısı."""
     primary = [row for row in rows if int(row.get("rank") or 1) == 1]
-    done = sorted((row for row in primary if row.get("status") in ("tuttu", "tutmadı") and _benchmark(row) is not None),
-                  key=lambda row: (row["start"], row.get("id") or 0))
+    done = [row for row in primary if row.get("status") in ("tuttu", "tutmadı") and _benchmark(row) is not None]
+    # Süresi dolmamış tahmin de yer tutar: bitince zaten sayılacak, sonradan başlayanı o gün düşürecekti (karne geriye
+    # dönük değişmesin)
+    pending = [row for row in primary if row.get("status") == "bekliyor" and _benchmark(row) is not None
+               and row.get("start") and row.get("series") and row.get("days")]
     kept, free = [], {}  # free: seri → o serideki son sayılan pencerenin kapandığı gün
-    for row in done:
+    for row in sorted(done + pending, key=lambda row: (row["start"], row.get("id") or 0)):
         start = np.datetime64(row["start"], "D")
         if row["series"] in free and start < free[row["series"]]:
             continue
         free[row["series"]] = (np.datetime64(row["end"], "D") if row.get("end")
                                else np.busday_offset(start, int(row["days"]), roll="forward"))
-        kept.append(row)
+        if row["status"] != "bekliyor":
+            kept.append(row)
     n, hits = len(kept), sum(row["status"] == "tuttu" for row in kept)
     bases = [_benchmark(row) for row in kept]
     p_value = poisson_binomial_tail(hits, bases) if n else None

@@ -336,8 +336,8 @@ function chainStep(step) {
 function chainCard(chain, index) {
   const card = element('div', 'nd-kart nd-zincir-kart');
   const head = element('div', 'nd-tek-baslik');
-  // G-475: ilk zincir modelin en olası bulduğudur; ileri test karnesine sadece o girer
-  head.append(element('strong', '', `Zincir ${index + 1}`), tools.badge(index ? 'Alternatif' : 'Ana tahmin', index ? 'bos' : 'bilgi'), tools.dataSpan(chain.mechanism));
+  // G-475: sırası 1 olan zincir modelin en olası bulduğudur; ileri test karnesine sadece o girer
+  head.append(element('strong', '', `Zincir ${index + 1}`), tools.badge(chain.rank === 1 ? 'Ana tahmin' : 'Alternatif', chain.rank === 1 ? 'bilgi' : 'bos'), tools.dataSpan(chain.mechanism));
   const steps = element('ol', 'nd-zincir-adimlar');
   steps.append(...chain.steps.map(chainStep));
   const prediction = chain.prediction;

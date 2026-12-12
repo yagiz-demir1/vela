@@ -536,9 +536,11 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
 
     @app.get("/api/causal/chain-predictions")
     def causal_chain_predictions() -> dict:
-        """Zincir tahminlerinin ileri testi (G-475): her tahminin durumu ve ilk sıradaki tahminlerin karnesi."""
+        """Zincir tahminlerinin ileri testi (G-475): her tahminin durumu (en yeni cevap üstte, cevabın içinde ana
+        tahmin önce) ve ilk sıradaki tahminlerin karnesi."""
         rows = forward.check_predictions(table(), prediction_log())
-        return {"rows": list(reversed(rows)), "score": forward.score_predictions(rows), "min": forward.MIN_PREDICTIONS}
+        newest = sorted(rows, key=lambda row: (row.get("made_at") or "", -int(row.get("rank") or 1)), reverse=True)
+        return {"rows": newest, "score": forward.score_predictions(rows), "min": forward.MIN_PREDICTIONS}
 
     @app.get("/api/causal/forward")
     def causal_forward() -> dict:

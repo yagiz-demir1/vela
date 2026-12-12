@@ -124,7 +124,7 @@ def parse(data: dict, codes: set[str], series: set[str], news_count: int) -> tup
     numarası zinciri düşürmez: adım kodsuz (çıkarım) ya da habersiz sayılır."""
     kept, rejected = [], []
     raw = data.get("chains") if isinstance(data.get("chains"), list) else []
-    for item in raw:
+    for rank, item in enumerate(raw, start=1):  # sıra modelin verdiği sıradır: reddedilen zincir sırayı kaydırmaz
         item = item if isinstance(item, dict) else {}
         steps = item.get("steps") if isinstance(item.get("steps"), list) else []
         prediction = item.get("prediction") if isinstance(item.get("prediction"), dict) else {}
@@ -151,7 +151,7 @@ def parse(data: dict, codes: set[str], series: set[str], news_count: int) -> tup
             cleaned.append({"text": text, "event": step.get("event") if step.get("event") in codes else None,
                             "news": number if isinstance(number, int) and not isinstance(number, bool)
                             and 1 <= number <= news_count else 0})
-        kept.append({"steps": cleaned, "mechanism": _short(item.get("mechanism")),
+        kept.append({"steps": cleaned, "mechanism": _short(item.get("mechanism")), "rank": rank,
                      "prediction": {"series": prediction["series"], "direction": prediction["direction"],
                                     "days": int(prediction["days"])}})
     return kept, rejected
@@ -207,7 +207,7 @@ def build(panel: pd.DataFrame, text: str, *, symbols: pd.DataFrame | None, label
     """Öncülden (ve `situation(hedef, etiket)` verilmişse aramayla bulunan haberlerden) zincirler kurdurur ve her adımı
     etiketler. Zincir `target`'ta, yoksa soruda anılan serilerde, o da yoksa `DEFAULT_ENDS`'te bitebilir. Öncül de
     haber de yoksa, model cevap vermezse ya da geçerli zincir kurmazsa ValueError. `prediction_log` verilirse her zincirin
-    son tahmini ileri teste yazılır (G-475; sıra = modelin verdiği sıra, taban oran o anki değeriyle dondurulur) ve
+    son tahmini ileri teste yazılır (G-475; `rank` = modelin verdiği sıra, taban oran o anki değeriyle dondurulur) ve
     sonuçta `tracked` döner."""
     if target is not None:
         analog._check_target(panel, target)
@@ -260,7 +260,7 @@ def build(panel: pd.DataFrame, text: str, *, symbols: pd.DataFrame | None, label
         rate, n = base_rate(panel, prediction["series"], prediction["days"], prediction["direction"])
         recent = base_rate(panel, prediction["series"], prediction["days"], prediction["direction"], last=RECENT_DAYS)[0]
         statuses = [step["measure"]["status"] for step in steps if step["measure"]]
-        out.append({"steps": steps, "mechanism": chain["mechanism"],
+        out.append({"steps": steps, "mechanism": chain["mechanism"], "rank": chain["rank"],
                     "prediction": {**prediction, "label": labels.get(prediction["series"], prediction["series"]),
                                    "base_rate": rate, "n": n, "recent_rate": recent},
                     "counts": {"steps": len(steps), "measured": sum(status in MEASURED for status in statuses),
@@ -275,7 +275,7 @@ def build(panel: pd.DataFrame, text: str, *, symbols: pd.DataFrame | None, label
               "situation": {key: value for key, value in sit.items() if key != "measured"} if sit else None, "note": NOTE}
     if prediction_log is not None:
         result["tracked"] = forward.log_predictions(prediction_log, [
-            {**chain["prediction"], "premise": premise, "mechanism": chain["mechanism"], "rank": rank,
+            {**chain["prediction"], "premise": premise, "mechanism": chain["mechanism"], "rank": chain["rank"],
              "texts": [step["text"] for step in chain["steps"]], "counts": chain["counts"], "news": bool(news)}
-            for rank, chain in enumerate(out, start=1)], now)
+            for chain in out], now)
     return result
