@@ -20,6 +20,12 @@ yıllık (`sharp.WINDOW`) pencerelerinin en uç %10'unda (`BIG_TAIL`). Eşik hed
 dönemin içindeki olay sırf dönem yüzünden "büyük" sayılmaz; taban oran tanım gereği yaklaşık %10'dur. Yön ve büyüklük
 iki ayrı sorudur: her biri kendi üç penceresiyle düzeltilir; hisse görünümü ikisini tek ailede düzeltir.
 
+Sonraki günler (G-472, Yağız 12.12): tepki penceresi olay gününü içerdiği için "olay bilindikten sonra ne oldu"yu
+söylemez. `after`: aynı iki ölçü (yön, büyüklük), pencere **D+1 kapanışında**, yani en kısa tepki penceresinin bittiği
+yerde başlar ve 1, 5, 20 işlem günü sürer. İlk iki gün (D ve D+1) bilerek dışarıdadır: tabloda saat yok, kapanıştan
+sonra açıklanan karar ya da ABD seansındaki hareket başka borsalarda ertesi gün fiyatlanır; D+1 kapanışında ilk tepki
+her borsada bitmiştir. Bu altı ölçüm tek ailedir (Bonferroni × 6); tepki ölçülerinin hükmü değişmez.
+
 İstatistik: P(yükseliş | olay) ile taban oran farkı, kümelenme düzeltmeli ve kaydırma testli (`step.stats`); pencereler
 tek ailedir (Bonferroni). n < 30 "yetersiz". Keşif/doğrulama ayrımı yok (nadir olayda örnek yetmez): ileri test (G-425)
 örnek dışı kontroldür. Sonuçlar deneme kaydına G-423'te bağlanır.
@@ -52,21 +58,25 @@ def _check_target(panel: pd.DataFrame, target: str) -> None:
         raise ValueError("Hedef bir fiyat serisi olmalı (hisse, endeks, sektör, emtia, döviz)")
 
 
-def window_returns(panel: pd.DataFrame, target: str, days: int) -> pd.Series:
-    """D günü için: D−1 kapanışından D+`days` kapanışına getiri (işlem günü sayılır). Öncesi ya da sonrası yoksa boş."""
+def window_returns(panel: pd.DataFrame, target: str, days: int, *, after: bool = False) -> pd.Series:
+    """D günü için: D−1 kapanışından D+`days` kapanışına getiri (işlem günü sayılır). Öncesi ya da sonrası yoksa boş.
+    `after` (G-472): pencere D+1 kapanışında başlar ve `days` işlem günü sürer (D+1 → D+1+`days`)."""
     close = panel[target].dropna()
-    ret = close.shift(-days) / close.shift(1) - 1
+    ret = close.shift(-days - 1) / close.shift(-1) - 1 if after else close.shift(-days) / close.shift(1) - 1
     return ret.reindex(panel.index)
 
 
-def big_moves(panel: pd.DataFrame, target: str, days: int) -> pd.Series:
+def big_moves(panel: pd.DataFrame, target: str, days: int, *, after: bool = False) -> pd.Series:
     """D günü için: D−1 kapanışından D+`days` kapanışına hareketin mutlak değeri "büyük" mü (1 / 0; bilinmiyorsa boş).
 
     Eşik: D'den önce **bitmiş** son `sharp.WINDOW` pencerenin mutlak hareketlerinin (1 − `BIG_TAIL`) dilimi. D'de
     başlayan pencere D−1 kapanışını kullanır; ondan önce bitmiş en son pencere D−1−`days` gününde başlayandır, bu
-    yüzden eşik `days` + 1 işlem günü kaydırılır. Hiç oynamayan pencere büyük sayılmaz (eşik 0 olsa da)."""
-    size = window_returns(panel, target, days).dropna().abs()
-    edge = size.rolling(sharp.WINDOW, min_periods=sharp.WINDOW).quantile(1 - BIG_TAIL).shift(days + 1)
+    yüzden eşik `days` + 1 işlem günü kaydırılır. Hiç oynamayan pencere büyük sayılmaz (eşik 0 olsa da).
+
+    `after` (G-472): pencere D+1 kapanışında başlar; ondan önce bitmiş en son pencere D−`days` günününkidir (D+1'de
+    biter), eşik `days` gün kaydırılır: eşik pencerenin başladığı anda bilinir."""
+    size = window_returns(panel, target, days, after=after).dropna().abs()
+    edge = size.rolling(sharp.WINDOW, min_periods=sharp.WINDOW).quantile(1 - BIG_TAIL).shift(days if after else days + 1)
     big = ((size >= edge) & (size > 0)).astype("float64").where(edge.notna())
     return big.reindex(panel.index)
 
@@ -118,16 +128,17 @@ def _window(flag: pd.Series, outcome: pd.Series, values: pd.Series, days: int, h
 
 
 def target_outcomes(panel: pd.DataFrame, target: str,
-                    horizons: tuple[int, ...] = EVENT_HORIZONS) -> dict[int, tuple[pd.Series, pd.Series]]:
-    """Hedefin her pencere için (getiri, büyük hareket) serileri. Olay türünden bağımsızdır: aynı hedefe çok tür
-    ölçülürken (hisse görünümü) bir kez hesaplanıp `event_effect`e `prepared` ile verilir."""
-    return {days: (window_returns(panel, target, days).dropna(), big_moves(panel, target, days).dropna())
-            for days in horizons}
+                    horizons: tuple[int, ...] = EVENT_HORIZONS) -> dict[tuple[int, bool], tuple[pd.Series, pd.Series]]:
+    """Hedefin her (pencere, sonraki günler mi) için (getiri, büyük hareket) serileri. Olay türünden bağımsızdır: aynı
+    hedefe çok tür ölçülürken (hisse görünümü) bir kez hesaplanıp `event_effect`e `prepared` ile verilir."""
+    return {(days, after): (window_returns(panel, target, days, after=after).dropna(),
+                            big_moves(panel, target, days, after=after).dropna())
+            for days in horizons for after in (False, True)}
 
 
 def event_effect(panel: pd.DataFrame, library: pd.DataFrame, kind: str, target: str, *,
                  horizons: tuple[int, ...] = EVENT_HORIZONS, permutations: int = step.PERMUTATIONS,
-                 prepared: dict[int, tuple[pd.Series, pd.Series]] | None = None) -> dict:
+                 prepared: dict[tuple[int, bool], tuple[pd.Series, pd.Series]] | None = None) -> dict:
     """Olay türü → hedef. `windows` (yön): her pencere için {days, n, p_up, base_rate, lift, ci, median_event,
     median_base, p_raw, p_adjusted, verdict}. Ortanca kullanılır: düzeltilmiş eski fiyatlardaki uç getiriler ortalamayı
     anlamsız yapar. `p_raw`: kaydırma testi ile kümelenme düzeltmeli p'nin büyüğü; `p_adjusted` = p_raw × pencere
@@ -136,7 +147,10 @@ def event_effect(panel: pd.DataFrame, library: pd.DataFrame, kind: str, target: 
 
     `magnitude` (büyüklük, G-471): aynı alanlar, `p_up` yerine `rate` = büyük hareket (`big_moves`) sıklığı; ortancalar
     mutlak getirinindir; `verdict`: "buyuk" / "kucuk" (büyük hareket olağandan belirgin sık / seyrek), "fark yok",
-    "yetersiz". Eşik için bir yıl geçmiş gerektiğinden örnek sayısı yönünkinden az olabilir."""
+    "yetersiz". Eşik için bir yıl geçmiş gerektiğinden örnek sayısı yönünkinden az olabilir.
+
+    `after` (sonraki günler, G-472): {windows, magnitude}; aynı alanlar, pencere D+1 kapanışında başlar. Altı ölçüm tek
+    ailedir: `p_adjusted` = p_raw × 6."""
     _check_target(panel, target)
     titles = {row["type"]: row["title"] for row in events.catalog()}
     rows = library[library["type"] == kind]
@@ -144,16 +158,19 @@ def event_effect(panel: pd.DataFrame, library: pd.DataFrame, kind: str, target: 
         raise ValueError("Bilinmeyen olay türü")
     flag = pd.Series(0.0, index=panel.index)
     flag[flag.index.isin(rows["date"])] = 1.0
-    windows, magnitude = [], []
     prepared = prepared or target_outcomes(panel, target, horizons)
-    for days in horizons:
-        valid, big = prepared[days]
-        windows.append(_window(flag, (valid > 0).astype("float64"), valid, days, len(horizons), permutations,
-                               "p_up", ("yukari", "asagi")))
-        magnitude.append(_window(flag, big, valid.reindex(big.index).abs(), days, len(horizons), permutations,
-                                 "rate", ("buyuk", "kucuk")))
+    measured = {}
+    for after, family in ((False, len(horizons)), (True, 2 * len(horizons))):
+        windows, magnitude = [], []
+        for days in horizons:
+            valid, big = prepared[(days, after)]
+            windows.append(_window(flag, (valid > 0).astype("float64"), valid, days, family, permutations,
+                                   "p_up", ("yukari", "asagi")))
+            magnitude.append(_window(flag, big, valid.reindex(big.index).abs(), days, family, permutations,
+                                     "rate", ("buyuk", "kucuk")))
+        measured[after] = {"windows": windows, "magnitude": magnitude}
     return {"type": kind, "title": titles.get(kind) or (rows["title"].iloc[0] if len(rows) else kind),
-            "target": target, "events": int(len(rows)), "windows": windows, "magnitude": magnitude,
+            "target": target, "events": int(len(rows)), **measured[False], "after": measured[True],
             "first": rows["date"].min().strftime("%Y-%m-%d") if len(rows) else None,
             "last": rows["date"].max().strftime("%Y-%m-%d") if len(rows) else None}
 

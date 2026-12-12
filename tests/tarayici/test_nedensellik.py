@@ -12,11 +12,13 @@ ENERJI = "close:sektor:BIST/Enerji"
 BANKA = "close:sektor:BIST/Banka"
 
 
-def _write_panel(second_link: bool = False, geopolitics: bool = False, shake: bool = False) -> None:
+def _write_panel(second_link: bool = False, geopolitics: bool = False, shake: bool = False,
+                 aftermath: bool = False) -> None:
     """Sahte hizalanmış tablo: petrol düşünce ertesi gün enerji sektörü düşer. `second_link`: enerjiden bir gün
     sonra banka da aynı yöne gider (iki adımlı gerçek zincir, G-371). `geopolitics`: jeopolitik risk endeksinin eylem
     sütunu da vardır (G-427): "savaş ya da çatışma" türünün geçmiş örnekleri oluşur. `shake`: petrolün sert düştüğü
-    gün BIST 100 **rastgele yönde** sert oynar (G-471): yön etkisi yok, büyük hareket var."""
+    gün BIST 100 **rastgele yönde** sert oynar (G-471): yön etkisi yok, büyük hareket var. `aftermath`: petrolün sert
+    düştüğü günden 2 ve 3 gün sonra da BIST 100 rastgele yönde sert oynar (G-472): sonraki günlerde büyük hareket."""
     folder = Path(os.environ["VELA_NEDENSELLIK_DIR"])
     folder.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(3)
@@ -33,6 +35,11 @@ def _write_panel(second_link: bool = False, geopolitics: bool = False, shake: bo
     if shake:
         data["close:XU100.IS"] = data["close:XU100.IS"] + np.where(
             oil < -0.035, 0.06 * np.random.default_rng(11).choice([-1.0, 1.0], size=n), 0.0)
+    if aftermath:
+        for offset in (2, 3):
+            hit = np.flatnonzero(oil < -0.035) + offset
+            hit = hit[hit < n]
+            data["close:XU100.IS"][hit] += 0.06 * np.random.default_rng(20 + offset).choice([-1.0, 1.0], size=len(hit))
     panel = pd.DataFrame({k: 100 * np.cumprod(1 + v) for k, v in data.items()}, index=days)
     panel["olay:tcmb_faiz"] = 0.0
     if geopolitics:
@@ -402,7 +409,8 @@ def test_event_question_shows_measured_effect_and_labels_what_could_not_be_measu
     assert cards.count() == 2
     assert "Brent" in cards.nth(0).inner_text() and "olağan günlerde bu oran" in cards.nth(0).inner_text()
     assert cards.nth(0).locator("table").first.locator("tbody tr").count() == 3  # yön: tepki, 1 hafta, 1 ay
-    assert cards.nth(0).locator("details table tbody tr").count() == 3  # G-471: büyüklük tablosu ayrıntıda
+    assert cards.nth(0).locator("details").first.locator("table tbody tr").count() == 3  # G-471: büyüklük tablosu ayrıntıda
+    assert cards.nth(0).locator("details.nd-tek-sonra table").count() == 2  # G-472: sonraki günlerin iki tablosu
     assert "geçmiş veri yok" in cards.nth(1).inner_text()
     assert app.page.inner_text("#nd-durum") == "Bitti."
     assert app.problems == []
@@ -458,6 +466,37 @@ def test_event_that_shakes_the_target_in_either_direction_is_shown_as_big_moves(
     row = app.page.locator("#nd-olay-ileri table tbody tr", has_text="Brent").first.inner_text()
     assert "sık büyük hareket eder" in row and "Bekliyor" in row
     assert "büyük hareket sıklığıdır" in app.page.inner_text("#nd-olay-ileri")
+    assert app.problems == []
+
+
+def test_days_after_the_event_are_shown_separately_from_the_first_reaction(app):
+    """G-472: olay günü ve ertesi gün bittikten sonraki günler ayrı ölçülür ve ayrı gösterilir: olay kartında, hisse
+    görünümünde ve ileri test kaydında ("sonraki N gün" tahmini)."""
+    _write_panel(aftermath=True)
+    app.open()
+    _open(app, "soru")
+    app.page.wait_for_function("() => !document.querySelector('#nd-tek-sor').disabled")
+    app.page.fill("#nd-tek-metin", "Petrol düşerse BIST 100 ne olur?")
+    app.page.click("#nd-tek-sor")
+    app.page.wait_for_selector("#nd-tek-sonuc .nd-kart")
+    card = app.page.locator("#nd-tek-sonuc .nd-kart").nth(0).inner_text()
+    assert "SONRAKİ GÜNLER" in card.upper() and "İlk tepkiden sonraki 1 işlem gününde" in card
+    assert "kadarında büyük hareket etti" in card
+    text = app.page.inner_text("#nd-tek-sonuc")
+    assert "olay günü ve ertesi gün" in text and "ileri testte izleniyor" in text
+    plain = app.page.locator("#nd-tek-sonuc .nd-kart").nth(1).inner_text()  # geçmişi olmayan türde bölüm yok
+    assert "geçmiş veri yok" in plain and "SONRAKİ GÜNLER" not in plain.upper()
+    app.page.fill("#nd-tek-metin", "BIST 100")
+    app.page.click("#nd-tek-sor")
+    app.page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('ayrıca birlikte düzeltildi')")
+    row = app.page.locator("#nd-tek-sonuc table.nd-tek-sonra tbody tr", has_text="Brent").first.inner_text()
+    assert "Büyüklük" in row and "Büyük hareket olağandan sık" in row
+    assert "olay günü ve ertesi gün" in app.page.inner_text("#nd-tek-sonuc")
+    app.page.click("#nd-eski-ac")
+    app.page.click("#nedensellik .alt-sekme[data-bolum='kayit']")
+    app.page.wait_for_selector("#nd-olay-ileri table tbody tr")
+    row = app.page.locator("#nd-olay-ileri table tbody tr", has_text="sonraki 1 gün").first.inner_text()
+    assert "Brent" in row and "sık büyük hareket eder" in row and "Bekliyor" in row
     assert app.problems == []
 
 

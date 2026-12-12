@@ -809,12 +809,14 @@ function eventForwardNodes(answer) {
     const target = dataSpan(row.label ?? row.target ?? '');
     const status = badge(...(CLAIM_STATUS[row.status] ?? CLAIM_STATUS.hata));
     if (row.status === 'hata') return [row.title ?? row.type, target, '–', '–', '–', '–', row.start ?? '–', '–', '–', status];
-    return [row.title, target, t(`${row.days} gün`), CLAIM_DIRECTION[row.direction] ?? row.direction, pct(row.claimed_p_up), pct(row.base_rate),
+    // G-472: "_sonra" ölçülerinde pencere olaydan sonraki günün kapanışında başlar
+    const span = String(row.measure ?? '').endsWith('_sonra') ? t(`sonraki ${row.days} gün`) : t(`${row.days} gün`);
+    return [row.title, target, span, CLAIM_DIRECTION[row.direction] ?? row.direction, pct(row.claimed_p_up), pct(row.base_rate),
       row.start, row.pending ? `${row.n} (+${row.pending})` : String(row.n), row.n ? pct(row.p_up) : '–', status];
   });
   return [
     table(['Olay', 'Hedef', 'Pencere', 'Tahmin', 'Geçmiş oran', 'Olağan günler', 'Başlangıç', 'Yeni olay', 'Yeni oran', 'Durum'], rows),
-    element('p', 'soluk-not', `Sadece başlangıç gününden sonraki olaylar sayılır; parantez içi penceresi henüz kapanmamış olaylardır. Tutuyor: tahmin yönünde fark şansla açıklanamıyor. Tutmuyor: ${answer.min_events} yeni olay birikti ve fark hâlâ belirgin değil. Büyük hareket tahminlerinde oranlar yükselme değil, büyük hareket sıklığıdır.`),
+    element('p', 'soluk-not', `Sadece başlangıç gününden sonraki olaylar sayılır; parantez içi penceresi henüz kapanmamış olaylardır. Tutuyor: tahmin yönünde fark şansla açıklanamıyor. Tutmuyor: ${answer.min_events} yeni olay birikti ve fark hâlâ belirgin değil. Büyük hareket tahminlerinde oranlar yükselme değil, büyük hareket sıklığıdır. "Sonraki N gün" tahminlerinde pencere olay günü ve ertesi gün bittikten sonra başlar.`),
   ];
 }
 

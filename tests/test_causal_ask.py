@@ -112,9 +112,27 @@ def test_event_answer_also_says_whether_the_target_moves_big_whatever_the_direct
     assert few["magnitude"] == [] and few["size"] == {"verdict": "yetersiz", "best": None, "lasts": 0}
     assert "en büyük %10" in result["size_note"] and "oynaklık kümelenmesi" in result["size_note"]
     logged = [row for row in register.all() if row.get("source") == ask.SOURCE]
-    assert len(logged[0]["screened_p"]) + logged[0]["screened_more"] == 6  # üç yön + üç büyüklük penceresi denendi
+    assert len(logged[0]["screened_p"]) + logged[0]["screened_more"] == 12  # (yön + büyüklük) × (tepki + sonraki günler) × 3
     view = _answer("XYZ", tmp_path / "v", panel=_panel(hike_shock=0.04))[0]["view"]
     assert view["direct"][0]["size"]["verdict"] == "buyuk" and "en büyük %10" in view["size_note"]
+
+
+def test_event_answer_measures_the_days_after_the_reaction_separately(tmp_path):
+    """G-472: olay günü ve ertesi gün bittikten sonraki günler ayrı ölçülür; ölçülmeyen türde hüküm yok."""
+    model = FakeAsk({"mode": "olay", "events": ["faiz_artis:TRY", "faiz_artis:EUR"], "target": TARGET})
+    result, _ = _answer("TCMB faiz artırırsa XYZ ne olur?", tmp_path, panel=_panel(hike_later=0.04), ask=model)
+    hike, few = result["effects"]
+    after = hike["after"]
+    assert [w["days"] for w in after["windows"]] == [1, 5, 20] == [w["days"] for w in after["magnitude"]]
+    assert after["verdict"] == "fark yok" and after["size"]["verdict"] == "buyuk" and after["size"]["lasts"] >= 5
+    assert few["after"] == {"windows": [], "magnitude": [], "verdict": "yetersiz", "best": None, "lasts": 0,
+                            "size": {"verdict": "yetersiz", "best": None, "lasts": 0}}
+    assert "ertesi gün" in result["after_note"]
+    only_day, _ = _answer("TCMB faiz artırırsa XYZ ne olur?", tmp_path / "s", panel=_panel(hike_shock=0.05), ask=model)
+    assert only_day["effects"][0]["size"]["verdict"] == "buyuk"
+    assert only_day["effects"][0]["after"]["size"]["verdict"] == "fark yok"
+    view = _answer("XYZ", tmp_path / "v", panel=_panel(hike_later=0.04))[0]["view"]
+    assert next(e for e in view["direct"] if e["type"] == "faiz_artis:TRY")["after"]["size"]["verdict"] == "buyuk"
 
 
 def test_event_without_history_or_with_few_samples_is_labelled_not_measured(tmp_path):

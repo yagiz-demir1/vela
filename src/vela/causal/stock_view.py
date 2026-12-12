@@ -8,6 +8,9 @@
 - **Büyüklük (G-471):** her tür için ayrıca "olaydan sonra büyük hareket sıklığı" (`analog.big_moves`) ölçülür:
   `size` = {verdict ("buyuk" / "kucuk" / "fark yok"), best, lasts}. Yönü değiştirmeyen ama hedefi oynatan olay
   (ör. jeopolitik gerilim) burada görünür.
+- **Sonraki günler (G-472):** her türün `after` bölümü aynı iki ölçüyü D+1 kapanışında başlayan pencerelerle taşır
+  (`after` = {windows, magnitude, verdict, best, lasts, size}): olay bilindikten sonra ne olduğu. Kendi ailesinde
+  düzeltilir (`tests_after`): eklenmesi tepki satırlarının hükmünü değiştirmez.
 - **Şans düzeltmesi:** bütün tür × pencere satırları, yön ve büyüklük birlikte, tek ailedir (Benjamini-Hochberg, q = 0,05): onlarca satırdan
   birkaçı şansla anlamlı görünür; düzeltilmiş değer bunu hesaba katar. Tarama hızlı olsun diye kümelenme düzeltmeli
   analitik p kullanılır (`permutations=0`; tek soruda `event_effect` kaydırma testini de yapar).
@@ -34,7 +37,11 @@ NOTE = ("Doğrudan satırlar tepki ölçümüdür: olaydan önceki kapanıştan 
 SIZE_NOTE = ("Büyük hareket: hedefin aynı uzunluktaki hareketi, kendi son bir yılının en büyük %10'u içinde (yönüne "
              "bakılmaz). Olağan günlerde bu oran tanım gereği yaklaşık %10'dur. Pencere olay gününü içerir. Sert bir "
              "günün ardından büyük hareketler iki yönde de sıklaşır (oynaklık kümelenmesi); bu bir yön bilgisi değildir.")
+AFTER_NOTE = ("Sonraki günler: pencere olaydan sonraki işlem gününün kapanışında başlar; olay günü ve ertesi gün (ilk "
+              "tepki) dışarıdadır, yani olay bilindikten sonrasını gösterir. Sert günler oynak dönemlerde kümelenir: "
+              "sonraki günlerdeki büyük hareketin bir kısmı olaydan değil dönemin kendisinden gelir.")
 NONE = "fark yok"
+MEASURES = (("windows", ("yukari", "asagi")), ("magnitude", ("buyuk", "kucuk")))  # ölçü → (olağandan sık, seyrek) hükmü
 
 
 def _direct(panel: pd.DataFrame, library: pd.DataFrame, target: str) -> tuple[list[dict], list[dict]]:
@@ -54,8 +61,16 @@ def _direct(panel: pd.DataFrame, library: pd.DataFrame, target: str) -> tuple[li
             continue
         entries.append({"relation": "doğrudan", "type": row["type"], "title": row["title"], "group": row["group"],
                         "events": row["n"], "windows": windows,
-                        "magnitude": [w for w in effect["magnitude"] if w["n"] >= step.MIN_SAMPLE]})
+                        "magnitude": [w for w in effect["magnitude"] if w["n"] >= step.MIN_SAMPLE],
+                        # G-472: aynı iki ölçü, pencere D+1 kapanışında başlar (olay bilindikten sonrası)
+                        "after": {key: [w for w in effect["after"][key] if w["n"] >= step.MIN_SAMPLE]
+                                  for key, _ in MEASURES}})
     return entries, insufficient
+
+
+def _clear(part: dict) -> bool:
+    """Bölümün (tepki ya da sonraki günler) yön ya da büyüklük hükmü belirgin mi."""
+    return part["verdict"] != NONE or part["size"]["verdict"] != NONE
 
 
 def _summary(windows: list[dict]) -> tuple[dict | None, str, int]:
@@ -67,30 +82,32 @@ def _summary(windows: list[dict]) -> tuple[dict | None, str, int]:
     return best, best["verdict"], max(same, default=0)
 
 
-def _correct(entries: list[dict]) -> int:
-    """Bütün pencereleri (yön ve büyüklük) tek ailede düzeltir; her pencereye `q_value` ve `verdict`, her türe iki
-    ölçünün en güçlü penceresini yazar."""
-    rows = [(window, labels) for entry in entries
-            for key, labels in (("windows", ("yukari", "asagi")), ("magnitude", ("buyuk", "kucuk")))
-            for window in entry[key]]
-    passed, adjusted = trials.benjamini_hochberg([window["p_raw"] for window, _ in rows])
-    for (window, labels), ok, q_value in zip(rows, passed, adjusted, strict=True):
-        window.pop("p_adjusted", None)  # tek tür içi düzeltme burada geçerli değil
-        window["q_value"] = q_value
-        window["verdict"] = (labels[0] if window["lift"] > 0 else labels[1]) if ok else NONE
-    for entry in entries:
-        entry["best"], entry["verdict"], entry["lasts"] = _summary(entry["windows"])  # lasts 0 = belirgin değil
-        best, verdict, lasts = _summary(entry["magnitude"])
-        entry["size"] = {"best": best, "verdict": verdict, "lasts": lasts}
+def _correct(entries: list[dict]) -> tuple[int, int]:
+    """İki aileyi ayrı ayrı düzeltir: tepki pencereleri (yön ve büyüklük birlikte) ve sonraki günlerin pencereleri
+    (yön ve büyüklük birlikte, G-472). Her pencereye `q_value` ve `verdict`, her türe ve türün `after` bölümüne iki
+    ölçünün en güçlü penceresini yazar. Döner: (tepki ailesinin, sonraki günler ailesinin ölçüm sayısı)."""
+    sizes = []
+    for parts in ([entry for entry in entries], [entry["after"] for entry in entries]):
+        rows = [(window, labels) for part in parts for key, labels in MEASURES for window in part[key]]
+        passed, adjusted = trials.benjamini_hochberg([window["p_raw"] for window, _ in rows])
+        for (window, labels), ok, q_value in zip(rows, passed, adjusted, strict=True):
+            window.pop("p_adjusted", None)  # tek tür içi düzeltme burada geçerli değil
+            window["q_value"] = q_value
+            window["verdict"] = (labels[0] if window["lift"] > 0 else labels[1]) if ok else NONE
+        for part in parts:
+            part["best"], part["verdict"], part["lasts"] = _summary(part["windows"])  # lasts 0 = belirgin değil
+            best, verdict, lasts = _summary(part["magnitude"])
+            part["size"] = {"best": best, "verdict": verdict, "lasts": lasts}
+        sizes.append(len(rows))
 
     def order(entry: dict) -> tuple:
-        clear = [abs(part["lift"]) for part, verdict in ((entry["best"], entry["verdict"]),
-                                                         (entry["size"]["best"], entry["size"]["verdict"]))
+        clear = [abs(best["lift"]) for part in (entry, entry["after"])
+                 for best, verdict in ((part["best"], part["verdict"]), (part["size"]["best"], part["size"]["verdict"]))
                  if verdict != NONE]
         return (not clear, -max(clear) if clear else entry["best"]["p_raw"])
 
     entries.sort(key=order)
-    return len(rows)
+    return sizes[0], sizes[1]
 
 
 def _chains(register: trials.Register, target: str) -> list[dict]:
@@ -123,7 +140,8 @@ def _log(register: trials.Register, target: str, as_of: str, entries: list[dict]
     if any(row.get("family") == FAMILY and row.get("label") == target and row.get("as_of") == as_of
            for row in register.all()):
         return
-    pvalues = [window["p_raw"] for entry in entries for window in [*entry["windows"], *entry["magnitude"]]]
+    pvalues = [window["p_raw"] for entry in entries for part in (entry, entry["after"])
+               for key, _ in MEASURES for window in part[key]]
     kept = [p for p in pvalues if p <= trials.KEPT_P]
     register.add({"family": FAMILY, "source": SOURCE, "label": target, "as_of": as_of, "screened_p": kept,
                   "screened_more": len(pvalues) - len(kept)})
@@ -133,13 +151,15 @@ def view(panel: pd.DataFrame, library: pd.DataFrame, target: str, register: tria
     """Hedef için: {direct (belirginler önce, etki büyüklüğüne göre), insufficient, chains, suggested_causes, tests}."""
     analog._check_target(panel, target)
     entries, insufficient = _direct(panel, library, target)
-    tests = _correct(entries)
+    tests, tests_after = _correct(entries)
     as_of = panel.index.max().strftime("%Y-%m-%d")
     _log(register, target, as_of, entries)
     return {"target": target, "as_of": as_of, "direct": entries, "insufficient": insufficient,
             "chains": _chains(register, target), "suggested_causes": _suggested_causes(entries), "tests": tests,
-            "found": sum(entry["verdict"] != NONE or entry["size"]["verdict"] != NONE for entry in entries),
+            "tests_after": tests_after,
+            "found": sum(_clear(entry) or _clear(entry["after"]) for entry in entries),
             "found_size": sum(entry["size"]["verdict"] != NONE for entry in entries),
-            "note": NOTE, "size_note": SIZE_NOTE,
+            "found_after": sum(_clear(entry["after"]) for entry in entries),
+            "note": NOTE, "size_note": SIZE_NOTE, "after_note": AFTER_NOTE,
             # G-427: listede geçmişi vekil ölçüden (GPR) gelen tür varsa açıklaması
             "proxy_notes": sorted({events.proxy_note(e["type"]) for e in [*entries, *insufficient]} - {""})}

@@ -661,3 +661,19 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 **Dokunulacak dosyalar:** `src/vela/causal/analog.py`, `src/vela/causal/stock_view.py`, `src/vela/causal/ask.py`, `src/vela/causal/forward.py`, `src/vela/web/static/js/causal-ask.js`, `src/vela/web/static/js/causal.js`, `src/vela/web/static/i18n/en.json`, testler.
 
 **Kapsam dışı:** Olay gününü dışarıda bırakan "sonraki günler" penceresi; büyüklük eşiğinin ayarlanabilir olması; zincir aramasında büyüklük (orada `tail` sonucu zaten var); GDELT (G-428).
+
+## [x] G-472: Olaydan sonraki günler ayrı ölçülsün (Yağız seçimi 12.12)
+
+**Hedef:** Tepki penceresi olay gününü içerdiği için "olay bilindikten sonra ne oldu" sorusunu cevaplamaz. Olay günü ve ertesi gün (ilk tepki) dışarıda bırakılıp sonraki 1, 5 ve 20 işlem gününde yön ve büyük hareket olasılığı ayrı ölçülsün.
+
+**Bitme şartı (test):**
+- `analog.window_returns(after=True)`: pencere D+1 kapanışında başlar, `days` işlem günü sürer; eski pencere değişmez. `analog.big_moves(after=True)`: eşik pencerenin başladığı anda bilinir (tablonun başı tek başına aynı sonucu verir), taban oran yaklaşık %10
+- `analog.event_effect` cevabında `after` = {windows, magnitude}; altı ölçüm tek aile (Bonferroni × 6). Sadece olay günü şoku sonraki günlerde "fark yok"; D+2…D+4'te süren oynaklık "buyuk"; D+2…D+6 sürüklenmesi "yukari"; gürültüde 20 denemede en çok 2 yanlış alarm
+- Hisse görünümü: her türde `after` (hüküm, en güçlü pencere, kalıcılık, `size`); sonraki günler kendi Benjamini-Hochberg ailesinde düzeltilir (`tests_after`), tepki satırlarının hükmü değişmez; `found_after`, `after_note`
+- Soru cevabı: olay satırında `after`, güncel durum satırında sonraki günlerin hükmü, cevapta pencerenin tanımı (`after_note`)
+- İleri test: belirgin sonraki gün cevabı ayrı tahmin (`measure` = "yon_sonra" / "buyukluk_sonra"), D+1 kapanışından sonraki pencerede sayılır
+- Ekran: olay kartında "Sonraki günler" bölümü, hisse görünümünde ayrı tablo, güncel durum tablosunda sütun, Kayıt tablosunda "sonraki N gün"; yeni metinlerin İngilizcesi
+
+**Dokunulacak dosyalar:** `src/vela/causal/analog.py`, `src/vela/causal/stock_view.py`, `src/vela/causal/ask.py`, `src/vela/causal/forward.py`, `src/vela/web/static/js/causal-ask.js`, `src/vela/web/static/js/causal.js`, `src/vela/web/static/i18n/en.json`, testler.
+
+**Kapsam dışı:** Hedefin kendi oynaklığına göre düzeltilmiş karşılaştırma (olaysız ama hedefin sert oynadığı günlerle); olayın saatine göre borsa bazında pencere başlangıcı; GDELT (G-428).

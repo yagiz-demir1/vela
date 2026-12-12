@@ -31,6 +31,9 @@ const days = (count) => t(`${count} gün`);
 const verdictBadge = (verdict) => tools.badge(...(VERDICT[verdict] ?? VERDICT.yetersiz));
 const sizeBadge = (verdict) => tools.badge(...(SIZE[verdict] ?? SIZE.yetersiz));
 const sized = (item) => ['buyuk', 'kucuk'].includes(item?.size?.verdict); // büyüklükte belirgin fark var mı
+const directed = (item) => ['yukari', 'asagi'].includes(item?.verdict); // yönde belirgin fark var mı
+// G-472: "sonraki günler" bölümü (pencere olaydan sonraki günün kapanışında başlar) belirgin mi
+const later = (item) => directed(item?.after) || sized(item?.after);
 
 function details(title, ...nodes) {
   const box = element('details', 'nd-tek-ayrinti');
@@ -66,6 +69,28 @@ function sizeWindowTable(windows) {
       tools.pct(w.median_base, 2), tools.num(w.p_adjusted ?? w.q_value), sizeBadge(w.verdict)]));
 }
 
+// G-472: olay günü ve ertesi gün (ilk tepki) bittikten sonraki günlerin ölçümü; ölçülmediyse bölüm yok.
+function afterNodes(after) {
+  if (!after?.windows?.length && !after?.magnitude?.length) return [];
+  const head = element('div', 'nd-tek-baslik');
+  head.append(element('span', 'kucuk-baslik', 'Sonraki günler'));
+  const nodes = [head];
+  if (directed(after)) {
+    head.append(verdictBadge(after.verdict));
+    nodes.push(element('p', 'nd-tek-cumle', `İlk tepkiden sonraki ${after.best.days} işlem gününde hedef ${after.best.n} örneğin ${tools.pct(after.best.p_up)} kadarında yükseldi; olağan günlerde bu oran ${tools.pct(after.best.base_rate)}.`));
+  }
+  if (sized(after)) {
+    const size = after.size.best;
+    head.append(sizeBadge(after.size.verdict));
+    nodes.push(element('p', 'nd-tek-cumle', `İlk tepkiden sonraki ${size.days} işlem gününde hedef ${size.n} örneğin ${tools.pct(size.rate)} kadarında büyük hareket etti; olağan günlerde bu oran ${tools.pct(size.base_rate)}.`));
+  }
+  if (nodes.length === 1) nodes.push(element('p', 'soluk-not', 'İlk tepkiden sonraki günlerde yönde ya da hareket büyüklüğünde belirgin fark yok.'));
+  const box = details('Sonraki günlerin ölçümü (pencere pencere)', windowTable(after.windows), sizeWindowTable(after.magnitude));
+  box.classList.add('nd-tek-sonra');
+  nodes.push(box);
+  return nodes;
+}
+
 function effectSentence(effect) {
   if (effect.history === 'yok') return 'Bu olay türü için geçmiş veri yok; ölçülemedi.';
   if (effect.history === 'az') return `Geçmişte sadece ${effect.events} örnek var; 30'dan az örnekle ölçüm yapılmaz.`;
@@ -86,6 +111,7 @@ function effectCard(effect) {
   if (effect.size?.lasts > 1) card.append(element('p', 'soluk-not', `Büyük hareket farkı ${effect.size.lasts} işlem günü sonra da görülüyor (pencere olay gününü içerir).`));
   if (effect.windows.length) card.append(windowTable(effect.windows));
   if (effect.magnitude?.length) card.append(details('Büyük hareket ölçümü (pencere pencere)', sizeWindowTable(effect.magnitude)));
+  card.append(...afterNodes(effect.after));
   if (effect.note) card.append(element('p', 'soluk-not', effect.note)); // G-427: geçmiş vekil ölçüden geliyor
   return card;
 }
@@ -93,7 +119,7 @@ function effectCard(effect) {
 function eventAnswer(result) {
   return [...result.effects.map(effectCard),
     element('p', 'soluk-not', 'Pencereler olaydan önceki kapanıştan başlar, yani olay gününün hareketini içerir. Üç pencere birlikte düzeltilir. Bu bir tepki ölçümüdür, alım satım kuralı değildir.'),
-    ...(result.size_note ? [element('p', 'soluk-not', result.size_note)] : [])];
+    ...[result.size_note, result.after_note].filter(Boolean).map((note) => element('p', 'soluk-not', note))];
 }
 
 // --- hisse --------------------------------------------------------------------------------------------------------------
@@ -115,6 +141,25 @@ function sizeTable(entries) {
   return node;
 }
 
+// G-472: sonraki günlerde belirgin fark yaratan türler; yön ve büyüklük ayrı satır.
+function afterTable(entries) {
+  const rows = [];
+  for (const entry of entries) {
+    const after = entry.after;
+    if (directed(after)) {
+      rows.push([entry.title, 'Yön', verdictBadge(after.verdict), tools.pct(after.best.p_up), tools.pct(after.best.base_rate),
+        String(after.best.n), days(after.best.days), after.lasts ? days(after.lasts) : '–']);
+    }
+    if (sized(after)) {
+      rows.push([entry.title, 'Büyüklük', sizeBadge(after.size.verdict), tools.pct(after.size.best.rate), tools.pct(after.size.best.base_rate),
+        String(after.size.best.n), days(after.size.best.days), after.size.lasts ? days(after.size.lasts) : '–']);
+    }
+  }
+  const node = tools.table(['Olay', 'Ölçü', 'Sonraki günlerdeki etki', 'Sıklık', 'Olağan günler', 'Örnek sayısı', 'Pencere', 'Kalıcılık'], rows);
+  node.classList.add('nd-tek-sonra');
+  return node;
+}
+
 function nameList(items, withCount = false) {
   const list = element('p', 'soluk-not', items.map((item) => (withCount ? `${t(item.title)} (${item.events})` : t(item.title))).join(' · '));
   list.translate = false; // parçalar tek tek çevrildi
@@ -133,10 +178,16 @@ function stockAnswer(result) {
   const view = result.view;
   const significant = view.direct.filter((entry) => entry.verdict !== 'fark yok');
   const moving = view.direct.filter(sized); // G-471: yönü değil hareketin büyüklüğünü değiştirenler
-  const flat = view.direct.filter((entry) => entry.verdict === 'fark yok' && !sized(entry));
+  const following = view.direct.filter(later); // G-472: olay bilindikten sonraki günlerde fark yaratanlar
+  const flat = view.direct.filter((entry) => entry.verdict === 'fark yok' && !sized(entry) && !later(entry));
   const nodes = [element('p', '', `${view.tests} ölçüm birlikte düzeltildi; ${significant.length} olay türünde yönde, ${moving.length} olay türünde hareket büyüklüğünde belirgin fark var.`)];
   if (significant.length) nodes.push(element('span', 'kucuk-baslik', 'Yönü etkileyen olaylar'), directTable(significant));
   if (moving.length) nodes.push(element('span', 'kucuk-baslik', 'Hareketin büyüklüğünü etkileyen olaylar'), sizeTable(moving), element('p', 'soluk-not', view.size_note));
+  if (view.tests_after !== undefined) {
+    nodes.push(element('span', 'kucuk-baslik', 'Olaydan sonraki günlerde fark yaratan olaylar'),
+      element('p', '', `Sonraki günler için ${view.tests_after} ölçüm ayrıca birlikte düzeltildi; ${following.length} olay türünde belirgin fark var.`));
+    if (following.length) nodes.push(afterTable(following), element('p', 'soluk-not', view.after_note));
+  }
   if (flat.length) nodes.push(details(`Belirgin fark bulunmayan olay türleri (${flat.length})`, nameList(flat)));
   if (view.insufficient.length) nodes.push(details(`Ölçülemeyen olay türleri: 30'dan az örnek (${view.insufficient.length})`, nameList(view.insufficient, true)));
   nodes.push(element('span', 'kucuk-baslik', 'Zincirler'));
@@ -192,7 +243,7 @@ function originCell(row) {
 }
 
 function currentTable(rows) {
-  const node = tools.table(['Tarih', 'Olay', 'Nereden', 'Geçmişteki etki', 'Yükselme sıklığı', 'Olağan günler', 'Örnek sayısı', 'Büyük hareket'], rows.map((row) => {
+  const node = tools.table(['Tarih', 'Olay', 'Nereden', 'Geçmişteki etki', 'Yükselme sıklığı', 'Olağan günler', 'Örnek sayısı', 'Büyük hareket', 'Sonraki günler'], rows.map((row) => {
     const name = element('span', '', row.title);
     if (row.summary) { // haberin tek cümlelik özeti (modelin metni: veridir, çevrilmez)
       const summary = tools.dataSpan(row.summary);
@@ -204,7 +255,14 @@ function currentTable(rows) {
     if (row.status === 'örnek az') effect = element('span', 'soluk-not', `Örnek az (${row.events})`);
     if (row.status === 'geçmiş yok') effect = element('span', 'soluk-not', 'Geçmiş veri yok');
     const size = sized(row.effect) ? `${tools.pct(row.effect.size.best.rate)} (olağan ${tools.pct(row.effect.size.best.base_rate)})` : '–';
-    return [row.date, name, originCell(row), effect, best ? tools.pct(best.p_up) : '–', best ? tools.pct(best.base_rate) : '–', best ? String(best.n) : '–', size];
+    const after = row.effect?.after; // G-472: ilk tepkiden sonraki günlerde belirgin olan hükümler
+    let following = '–';
+    if (later(row.effect)) {
+      following = element('span');
+      if (directed(after)) following.append(verdictBadge(after.verdict));
+      if (sized(after)) following.append(sizeBadge(after.size.verdict));
+    }
+    return [row.date, name, originCell(row), effect, best ? tools.pct(best.p_up) : '–', best ? tools.pct(best.base_rate) : '–', best ? String(best.n) : '–', size, following];
   }));
   node.classList.add('nd-tek-guncel');
   return node;
@@ -230,7 +288,7 @@ function similarCard(similar) {
 }
 
 function situationAnswer(result) {
-  const shown = result.current.filter((row) => row.inferred || (row.effect && row.effect.verdict !== 'fark yok') || sized(row.effect));
+  const shown = result.current.filter((row) => row.inferred || (row.effect && row.effect.verdict !== 'fark yok') || sized(row.effect) || later(row.effect));
   const rest = result.current.filter((row) => !shown.includes(row));
   const nodes = [searchLine(result.situation), element('span', 'kucuk-baslik', 'Güncel olaylar ve hedefteki geçmiş etkileri')];
   if (shown.length) nodes.push(currentTable(shown));
@@ -239,6 +297,7 @@ function situationAnswer(result) {
   if (result.similar) nodes.push(similarCard(result.similar));
   nodes.push(element('p', 'soluk-not', result.view.note), ...proxyNotes(result.view));
   if (result.current.some((row) => sized(row.effect))) nodes.push(element('p', 'soluk-not', result.view.size_note));
+  if (result.current.some((row) => later(row.effect))) nodes.push(element('p', 'soluk-not', result.view.after_note));
   return nodes;
 }
 

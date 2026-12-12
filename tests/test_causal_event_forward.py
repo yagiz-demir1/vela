@@ -153,6 +153,39 @@ def test_direction_and_size_claims_for_the_same_window_are_separate_and_old_rows
     assert [row["measure"] for row in rows] == ["yon", "buyukluk"]
 
 
+def test_following_days_claim_is_checked_on_the_window_that_starts_after_the_reaction(tmp_path):
+    """G-472: "sonraki günler" tahmini D+1 kapanışından sonraki pencerede sayılır; olay günü şoku onu tutturmaz."""
+    start = DAYS[1800].strftime("%Y-%m-%d")
+    claim = _claim(direction="buyuk", measure="buyukluk_sonra", days=5, p_up=0.4, base_rate=0.1)
+    later = _check(_panel(hike_later=0.04), claim, start, tmp_path / "a")
+    assert later["measure"] == "buyukluk_sonra" and later["status"] == "tutuyor" and later["p_up"] > 0.3
+    only_day = _check(_panel(hike_shock=0.05), claim, DAYS[300].strftime("%Y-%m-%d"), tmp_path / "b")
+    assert only_day["n"] >= 30 and only_day["status"] == "tutmuyor" and only_day["p_up"] < 0.25
+    reaction = _check(_panel(hike_shock=0.05), _size_claim(days=5), DAYS[300].strftime("%Y-%m-%d"), tmp_path / "c")
+    assert reaction["status"] == "tutuyor"  # aynı şok tepki penceresinde sayılır
+    # 0 tohumunda artırımların ertesi günü şans eseri %68 yükselir (p = 0,005); 1 tohumu kullanılır
+    drift = _check(_panel(seed=1, hike_effect=0.03), _claim(measure="yon_sonra"), DAYS[300].strftime("%Y-%m-%d"),
+                   tmp_path / "d")
+    assert drift["measure"] == "yon_sonra" and drift["status"] == "tutmuyor"  # +%3 olay günündedir, sonrasında değil
+    assert _check(_panel(seed=1, hike_effect=0.03), _claim(), DAYS[300].strftime("%Y-%m-%d"), tmp_path / "f")["status"] == "tutuyor"
+    log = _log(tmp_path / "e")
+    assert log.add_claim(_claim(), start=start) and log.add_claim(_claim(measure="yon_sonra"), start=start)
+    assert log.add_claim(_claim(measure="yon_sonra"), start=start) is None  # aynı ölçü bir kez
+
+
+def test_following_days_answer_is_logged_as_its_own_claim(tmp_path):
+    model = FakeAsk({"mode": "olay", "events": [HIKE]})
+    log = _log(tmp_path)
+    result = ask.answer(_panel(hike_later=0.04), "TCMB faiz artırırsa XYZ ne olur?", symbols=SYMBOLS, labels=LABELS,
+                        register=trials.Register(tmp_path / trials.FILE), ask=model, event_log=log,
+                        now=pd.Timestamp("2026-12-11 15:00", tz="UTC"))
+    rows = {row["measure"]: row for row in log.all()}
+    assert "buyukluk_sonra" in rows and rows["buyukluk_sonra"]["direction"] == "buyuk"
+    best = result["effects"][0]["after"]["size"]["best"]
+    assert (rows["buyukluk_sonra"]["days"], rows["buyukluk_sonra"]["p_up"]) == (best["days"], best["rate"])
+    assert "yon_sonra" not in rows and result["tracked"]["total"] == len(rows)
+
+
 # --- soru kutusu kayda yazar ---------------------------------------------------------------------------------------------
 
 
@@ -187,6 +220,8 @@ def test_stock_view_answer_logs_its_significant_rows(tmp_path):
     for entry in result["view"]["direct"]:  # belirgin yön ve belirgin büyüklük (G-471) ayrı tahminlerdir
         expected += [(entry["type"], "yon", "hisse")] * (entry["verdict"] != "fark yok")
         expected += [(entry["type"], "buyukluk", "hisse")] * (entry["size"]["verdict"] != "fark yok")
+        expected += [(entry["type"], "yon_sonra", "hisse")] * (entry["after"]["verdict"] != "fark yok")  # G-472
+        expected += [(entry["type"], "buyukluk_sonra", "hisse")] * (entry["after"]["size"]["verdict"] != "fark yok")
     assert ("faiz_artis:TRY", "yon", "hisse") in expected
     assert [(row["type"], row["measure"], row["source"]) for row in log.all()] == expected
     assert result["tracked"] == {"new": len(expected), "total": len(expected)}

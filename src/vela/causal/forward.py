@@ -42,6 +42,7 @@ MIN_EVENTS = 30
 _CLAIM_LOCK = threading.Lock()
 CLAIM_FIELDS = ("type", "target", "days", "direction", "p_up", "base_rate", "n", "title", "source", "measure")
 DIRECTION, SIZE = "yon", "buyukluk"  # tahminin ölçüsü (G-471); eski kayıtlarda alan yok: yön sayılır
+DIRECTION_AFTER, SIZE_AFTER = "yon_sonra", "buyukluk_sonra"  # aynı ölçüler, pencere D+1 kapanışında başlar (G-472)
 
 
 def start_after(now: pd.Timestamp | None = None) -> str:
@@ -130,16 +131,17 @@ def log_claims(log: EventLog, claims: list[dict], now: pd.Timestamp | None = Non
 def check_event(panel: pd.DataFrame, library: pd.DataFrame, entry: dict, alpha: float = ALPHA) -> dict:
     """Kayıttaki olay tahmininin başlangıçtan sonraki olaylarla ölçümü. Yön tahmininde sayılan şey yükseliş,
     büyüklük tahmininde (`measure` = "buyukluk", G-471) büyük harekettir (`analog.big_moves`); `ups` ve `p_up` ikisinde
-    de sayılan şeyin adedi ve oranıdır."""
+    de sayılan şeyin adedi ve oranıdır. "_sonra" ölçülerinde (G-472) pencere olaydan sonraki günün kapanışında başlar."""
     target, days, kind = entry["target"], int(entry["days"]), entry["type"]
     analog._check_target(panel, target)
     measure = entry.get("measure") or DIRECTION
     start = pd.Timestamp(entry["start"])
     dates = library.loc[(library["type"] == kind) & (library["date"] >= start), "date"]
-    if measure == SIZE:
-        valid = analog.big_moves(panel, target, days).dropna()
+    after = measure in (DIRECTION_AFTER, SIZE_AFTER)
+    if measure in (SIZE, SIZE_AFTER):
+        valid = analog.big_moves(panel, target, days, after=after).dropna()
     else:
-        valid = (analog.window_returns(panel, target, days).dropna() > 0).astype("float64")
+        valid = (analog.window_returns(panel, target, days, after=after).dropna() > 0).astype("float64")
     chosen = step._spaced(np.flatnonzero(valid.index.isin(dates)), days + 1)
     n = int(len(chosen))
     ups = int((valid.to_numpy()[chosen] > 0.5).sum())

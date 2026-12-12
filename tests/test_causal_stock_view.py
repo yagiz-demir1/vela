@@ -14,9 +14,10 @@ DAYS = pd.bdate_range("2012-01-02", periods=3600)
 TARGET = "close:XYZ"
 
 
-def _panel(seed=0, hike_effect=0.0, oil_effect=0.0, hike_shock=0.0):
+def _panel(seed=0, hike_effect=0.0, oil_effect=0.0, hike_shock=0.0, hike_later=0.0):
     """Hedef: faiz artırımı gününde `hike_effect`, petrolün sert düşüş gününde `oil_effect` kadar ek getiri.
-    `hike_shock` (G-471): faiz artırımı gününde rastgele yönde bu kadar ek hareket (yön yok, büyüklük var)."""
+    `hike_shock` (G-471): faiz artırımı gününde rastgele yönde bu kadar ek hareket (yön yok, büyüklük var).
+    `hike_later` (G-472): artırımdan 2, 3 ve 4 gün sonra rastgele yönde bu kadar ek hareket (sonraki günlerin oynaklığı)."""
     rng = np.random.default_rng(seed)
     n = len(DAYS)
     ret = rng.normal(0.0003, 0.012, n)
@@ -36,6 +37,9 @@ def _panel(seed=0, hike_effect=0.0, oil_effect=0.0, hike_shock=0.0):
     panel["enflasyon:tufe_tr"] = inflation
     ret[hike_days] += hike_effect
     ret[hike_days] += hike_shock * np.random.default_rng(seed + 1000).choice([-1.0, 1.0], size=len(hike_days))
+    for offset in (2, 3, 4):
+        ret[hike_days + offset] += hike_later * np.random.default_rng(seed + 2000 + offset).choice(
+            [-1.0, 1.0], size=len(hike_days))
     sharp = events.library(panel)
     drops = DAYS.get_indexer(sharp[sharp["type"] == "sert_dusus:BZ=F"]["date"])
     ret[drops] += oil_effect
@@ -57,6 +61,8 @@ def test_strong_direct_effect_is_listed_first_with_one_correction_for_all_rows(t
     rows = [w for entry in result["direct"] for w in entry["windows"]]
     rows += [w for entry in result["direct"] for w in entry["magnitude"]]  # G-471: büyüklük pencereleri de ailede
     assert result["tests"] == len(rows) == 6 * len(result["direct"])  # her tür × üç pencere × (yön, büyüklük) tek ailede
+    later = [w for entry in result["direct"] for key in ("windows", "magnitude") for w in entry["after"][key]]
+    assert result["tests_after"] == len(later) and all(w["q_value"] >= w["p_raw"] - 1e-12 for w in later)  # G-472: ayrı aile
     assert all(w["q_value"] >= w["p_raw"] - 1e-12 for w in rows)
     others = [entry for entry in result["direct"] if entry["type"] != "faiz_artis:TRY"]
     assert others and all(entry["verdict"] == "fark yok" for entry in others)
@@ -90,9 +96,9 @@ def test_no_effect_rarely_lists_anything(tmp_path):
     alarms = 0
     for seed in range(20):
         result, _ = _view(_panel(seed=seed), tmp_path / str(seed))
-        alarms += any(entry["verdict"] != "fark yok" or entry["size"]["verdict"] != "fark yok"
-                      for entry in result["direct"])
-    assert alarms <= 2  # yanlış alarm ≤ %10 (bütün satırlar, yön ve büyüklük, birlikte düzeltilir)
+        alarms += any(part["verdict"] != "fark yok" or part["size"]["verdict"] != "fark yok"
+                      for entry in result["direct"] for part in (entry, entry["after"]))
+    assert alarms <= 2  # yanlış alarm ≤ %10 (bütün satırlar: yön, büyüklük, tepki ve sonraki günler, birlikte düzeltilir)
 
 
 def test_event_that_moves_the_target_in_either_direction_is_listed_by_size(tmp_path):
@@ -108,7 +114,25 @@ def test_event_that_moves_the_target_in_either_direction_is_listed_by_size(tmp_p
     assert others and all(entry["size"]["verdict"] == "fark yok" and entry["size"]["lasts"] == 0 for entry in others)
     assert result["suggested_causes"] == []  # zincir nedeni sadece yön etkisi belirgin piyasa sürücüsünden önerilir
     logged = [row for row in register.all() if row.get("family") == stock_view.FAMILY][0]
-    assert len(logged["screened_p"]) + logged["screened_more"] == result["tests"]
+    assert len(logged["screened_p"]) + logged["screened_more"] == result["tests"] + result["tests_after"]
+
+
+def test_event_followed_by_volatile_days_is_listed_under_the_following_days(tmp_path):
+    """G-472: olay gününden sonra süren oynaklık "sonraki günler" ölçüsünde görünür; olay günü şoku görünmez."""
+    result, register = _view(_panel(hike_later=0.04), tmp_path)
+    entry = next(e for e in result["direct"] if e["type"] == "faiz_artis:TRY")
+    after = entry["after"]
+    # şoklar D+2, D+3 ve D+4'te: en güçlü pencere D+1 → D+2, fark beş günlük pencerede de sürer
+    assert after["size"]["verdict"] == "buyuk" and after["size"]["best"]["days"] == 1 and after["size"]["lasts"] >= 5
+    assert after["size"]["best"]["rate"] > after["size"]["best"]["base_rate"] + 0.2
+    assert after["verdict"] == "fark yok" and after["lasts"] == 0 and after["best"]["days"] in (1, 5, 20)
+    assert result["found_after"] == 1 and result["found"] == 1 and "ertesi gün" in result["after_note"]
+    logged = [row for row in register.all() if row.get("family") == stock_view.FAMILY][0]
+    assert len(logged["screened_p"]) + logged["screened_more"] == result["tests"] + result["tests_after"]
+    shock, _ = _view(_panel(hike_shock=0.05), tmp_path / "s")  # sadece olay günü oynar: sonrası sıradan
+    entry = next(e for e in shock["direct"] if e["type"] == "faiz_artis:TRY")
+    assert entry["size"]["verdict"] == "buyuk" and entry["after"]["size"]["verdict"] == "fark yok"
+    assert shock["found_after"] == 0
 
 
 def test_significant_market_driver_is_suggested_as_chain_cause(tmp_path):
@@ -141,8 +165,8 @@ def test_view_is_logged_once_per_day_without_touching_the_main_family(tmp_path):
     result, register = _view(panel, tmp_path)
     logged = [row for row in register.all() if row.get("family") == stock_view.FAMILY]
     assert len(logged) == 1 and logged[0]["label"] == TARGET and logged[0]["as_of"] == result["as_of"]
-    assert len(logged[0]["screened_p"]) + logged[0]["screened_more"] == result["tests"]
-    assert trials.family_size(register) == 0 and trials.family_size(register, stock_view.FAMILY) == result["tests"]
+    assert len(logged[0]["screened_p"]) + logged[0]["screened_more"] == result["tests"] + result["tests_after"]  # tepki + sonraki günler (G-472)
+    assert trials.family_size(register) == 0 and trials.family_size(register, stock_view.FAMILY) == result["tests"] + result["tests_after"]
     stock_view.view(panel, events.library(panel), TARGET, register)
     assert len([row for row in register.all() if row.get("family") == stock_view.FAMILY]) == 1  # aynı gün yeniden yazılmaz
     assert trials.fdr_table(register) == []  # görünüm satırı zincir tablosunda görünmez

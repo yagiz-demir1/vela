@@ -310,7 +310,8 @@ def test_english_first_run_guide(fresh_app):
 def test_english_causal_page_shows_no_turkish_text(app):
     from test_nedensellik import BANKA, ENERJI, _write_panel
 
-    _write_panel(geopolitics=True, shake=True)  # G-427: "vekil ölçü" notu; G-471: büyük hareket metinleri de çevrilir
+    # G-427: "vekil ölçü" notu; G-471: büyük hareket; G-472: sonraki günler metinleri de çevrilir
+    _write_panel(geopolitics=True, shake=True, aftermath=True)
     open_in(app, "en")
     app.open_workshop("nedensellik")
     app.page.wait_for_function("() => document.querySelector('#nd-veri').textContent.startsWith('Data: 2001')")
@@ -389,6 +390,7 @@ def test_english_causal_page_shows_no_turkish_text(app):
     # tabloda önceki sorulardan büyüklük tahminleri zaten var: yeni yön tahmininin satırı beklenir
     app.page.wait_for_function("() => document.querySelector('#nd-olay-ileri').textContent.includes('rises less often than usual')")
     assert "moves big more often than usual" in app.page.inner_text("#nd-olay-ileri")  # G-471: büyüklük tahmini
+    assert "following 1 days" in app.page.inner_text("#nd-olay-ileri")  # G-472: sonraki günler tahmini
     app.page.wait_for_function("() => document.querySelector('#nd-karne').textContent.includes('Event predictions:')")
     assert turkish_leftovers(app) == []
     assert app.problems == []
