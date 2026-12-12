@@ -2455,7 +2455,11 @@
     "Aşağı kırdı": "Broke downwards",
     "DI farkı": "DI difference",
     "Tepe/dip doğrulama mumu": "Peak/trough confirmation bars",
-    "Gecikme (mum)": "Lag (bars)"
+    "Gecikme (mum)": "Lag (bars)",
+    "Veri paketi henüz inmedi": "Data pack not downloaded yet",
+    "Veri paketi kapalı: anahtar yok (anahtarlar.env → VELA_VERI_ANAHTARI)": "Data pack off: no key (anahtarlar.env → VELA_VERI_ANAHTARI)",
+    "anahtar yok": "no key",
+    "Gece hazırlanan fiyat paketi (gizli vela-veri deposu, anahtarlar.env → VELA_VERI_ANAHTARI). Paketteki semboller Yahoo'ya gitmeden açılır; Yahoo sadece paketten sonraki günler ve paketsiz semboller için kullanılır.": "Price pack prepared overnight (private vela-veri repository, anahtarlar.env → VELA_VERI_ANAHTARI). Symbols in the pack open without asking Yahoo; Yahoo is used only for days after the pack and for symbols not in it."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -3167,6 +3171,9 @@
     "Yazar: {}": "Author: {1}",
     "{} çıkar": "Remove {1}",
     "Taranan başlıklar: ekonomi {}, siyaset ve dünya {}.": "Headlines scanned: economy {1}, politics and world {2}.",
-    "Endeks verisi okunamadı: {}": "Could not read index data: {1}"
+    "Endeks verisi okunamadı: {}": "Could not read index data: {1}",
+    "Veri paketi: {}": "Data pack: {1}",
+    "Veri paketi henüz inmedi: {}": "Data pack not downloaded yet: {1}",
+    "{} sembol": "{1} symbols"
   }
 }

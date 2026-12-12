@@ -1559,3 +1559,8 @@ Vela'nın `ichimoku` göstergesi bulutu kaydırmadan verir. Matriks taramaları 
 ## 12.12: TREND()/DataTrend/LASTVALUE kullanan Matriks taramaları yaklaşık ve geleceğe bakmadan (G-602)
 
 Matriks bu fonksiyonlarda çizgiyi bütün veriye bakarak çizer; geçmiş mumlarda geleceği görür ve TREND()'in yöntemi belgeli değil. Vela'da her mumdaki değer sadece o muma kadarki verilerle kurulur: trend çizgisi son iki doğrulanmış (iki yanında 5 mum) tepe/dipten geçer, arada kapanışlar çizginin bir yanında kalmışsa geçerlidir; Oto Trend formülü her mum son mum sayılarak aynen hesaplanır (taramada, yani son mumda, Matriks'le aynı). Notlarda "Yaklaşık" yazar. Kırılım işaretleri (0/1) ayrı panel göstergesi (`trend_kirilimi`, `oto_trend_kirilimi`): fiyat göstergesinde fiyat ölçeğini bozardı.
+## 2026-12-12 · Fiyat önce paketten; Yahoo sadece paketten sonraki günler için (G-621)
+
+- **Karar (Claude, Yağız seçimi):** `load_prices` gerçek kaynakta önce veri paketini okur. Paketin son gününden sonraki günler (bugünün mumu) Yahoo'dan istenir; Yahoo'ya paketin son günü de sorulur, kapanışı 1e-4'ten fazla farklıysa (bugün temettü/bölünme) bütün aralık Yahoo'dan gelir.
+- **Neden:** Geçmişin tamamı ve toplu taramalar Yahoo'ya gitmeden açılır; canlı son gün korunur. Sunucuya geçişte sadece indirme adresi değişir.
+- **Sınırlar:** (1) Anahtar yoksa eski yol aynen çalışır. (2) Paket gece (22:37 UTC sonrası) güncellenir; gün içinde son gün yine Yahoo'dan. (3) Paket önbelleği (`.cache/prices`) ile paket arasındaki ≤ 2e-5 fark önbellek ölçek denetimini tetikleyebilir; o zaman bütün aralık paketten (yerelden) yeniden okunur.

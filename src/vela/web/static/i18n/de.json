@@ -2455,7 +2455,11 @@
     "Aşağı kırdı": "Nach unten durchbrochen",
     "DI farkı": "DI-Differenz",
     "Tepe/dip doğrulama mumu": "Kerzen zur Bestätigung von Hoch/Tief",
-    "Gecikme (mum)": "Verzögerung (Kerzen)"
+    "Gecikme (mum)": "Verzögerung (Kerzen)",
+    "Veri paketi henüz inmedi": "Datenpaket noch nicht heruntergeladen",
+    "Veri paketi kapalı: anahtar yok (anahtarlar.env → VELA_VERI_ANAHTARI)": "Datenpaket aus: kein Schlüssel (anahtarlar.env → VELA_VERI_ANAHTARI)",
+    "anahtar yok": "kein Schlüssel",
+    "Gece hazırlanan fiyat paketi (gizli vela-veri deposu, anahtarlar.env → VELA_VERI_ANAHTARI). Paketteki semboller Yahoo'ya gitmeden açılır; Yahoo sadece paketten sonraki günler ve paketsiz semboller için kullanılır.": "Über Nacht vorbereitetes Kurspaket (privates Repository vela-veri, anahtarlar.env → VELA_VERI_ANAHTARI). Symbole im Paket öffnen ohne Yahoo-Abfrage; Yahoo wird nur für Tage nach dem Paket und für Symbole außerhalb des Pakets genutzt."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -3167,6 +3171,9 @@
     "Yazar: {}": "Autor: {1}",
     "{} çıkar": "{1} entfernen",
     "Taranan başlıklar: ekonomi {}, siyaset ve dünya {}.": "Gescannte Schlagzeilen: Wirtschaft {1}, Politik und Welt {2}.",
-    "Endeks verisi okunamadı: {}": "Indexdaten konnten nicht gelesen werden: {1}"
+    "Endeks verisi okunamadı: {}": "Indexdaten konnten nicht gelesen werden: {1}",
+    "Veri paketi: {}": "Datenpaket: {1}",
+    "Veri paketi henüz inmedi: {}": "Datenpaket noch nicht heruntergeladen: {1}",
+    "{} sembol": "{1} Symbole"
   }
 }
