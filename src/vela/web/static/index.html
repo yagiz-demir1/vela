@@ -598,6 +598,28 @@
         <tbody><tr><td class="soluk-not" colspan="7">Koşulu yazıp "Tara"ya bas.</td></tr></tbody>
       </table>
     </div>
+    <div class="degerleme-satiri">
+      <button type="button" id="tarama-degerleme-baslat" class="dugme" disabled title="Bulunan hisselerin F/K, PD/DD ve FD/FAVÖK'ünü kendi 10 yıllık geçmişiyle ve sektörüyle karşılaştır: ucuz mu pahalı mı">Ucuzluk / pahalılık analizi</button>
+      <select id="tarama-degerleme-sirala" class="kucuk-kontrol" aria-label="Analiz sonucunu sırala ya da süz">
+        <option value="ucuz">Önce ucuzlar</option>
+        <option value="pahali">Önce pahalılar</option>
+        <option value="sadece-ucuz">Sadece ucuzlar</option>
+        <option value="sadece-pahali">Sadece pahalılar</option>
+      </select>
+      <span id="tarama-degerleme-durum" class="soluk-not" role="status"></span>
+    </div>
+    <div id="tarama-degerleme" class="degerleme" hidden>
+      <div class="tablo-cercevesi">
+        <table id="tarama-degerleme-tablosu" class="veri-tablosu aday-tablosu">
+          <thead>
+            <tr><th rowspan="2">Sembol</th><th rowspan="2">Sektör</th><th colspan="3">F/K</th><th colspan="3">PD/DD</th><th colspan="3">FD/FAVÖK</th><th rowspan="2" title="Ucuz: en az 2 ucuz işaret, pahalı işaret yok. Pahalı: tersi. Karışık: ikisi de var.">Sonuç</th></tr>
+            <tr><th>Değer</th><th title="Bugünkü oran, şirketin son 10 yılındaki günlük oranların yüzde kaçından büyük ya da eşit (sadece o güne kadar bilinen bilançolarla)">Geçmişi</th><th title="Bugünkü oran / aynı pazar ve sektördeki hisselerin ortancası">Sektöre oran</th><th>Değer</th><th title="Bugünkü oran, şirketin son 10 yılındaki günlük oranların yüzde kaçından büyük ya da eşit (sadece o güne kadar bilinen bilançolarla)">Geçmişi</th><th title="Bugünkü oran / aynı pazar ve sektördeki hisselerin ortancası">Sektöre oran</th><th>Değer</th><th title="Bugünkü oran, şirketin son 10 yılındaki günlük oranların yüzde kaçından büyük ya da eşit (sadece o güne kadar bilinen bilançolarla)">Geçmişi</th><th title="Bugünkü oran / aynı pazar ve sektördeki hisselerin ortancası">Sektöre oran</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="soluk-not">Ucuz işaret: geçmiş yüzdeliği %25 ya da altı, sektöre oran 0,8 ya da altı. Pahalı işaret: %75 ya da üstü, 1,25 ya da üstü. En az 1 yıllık geçmiş ve sektörde en az 3 şirket gerekir. Zarar eden şirkette F/K, bankalarda FD/FAVÖK hesaplanmaz. Ucuz görünmek fiyatın yükseleceği, pahalı görünmek düşeceği anlamına gelmez; değer yaklaşımının geçmişte işe yarayıp yaramadığını strateji panelindeki Diğer → Faktör testi ölçer.</p>
+    </div>
   </div>
 </section>
 

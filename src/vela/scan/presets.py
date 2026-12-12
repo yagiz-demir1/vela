@@ -18,6 +18,8 @@ DAYS = lambda default: _p("gün", default, 2, 500)  # noqa: E731
 SHORT = lambda default: _p("kısa", default, 2, 500)  # noqa: E731
 LONG = lambda default: _p("uzun", default, 2, 500)  # noqa: E731
 LEVEL = lambda default, low, high, step=1: _p("eşik", default, low, high, step)  # noqa: E731
+# G-521: geçmiş yüzdeliği (0–100)
+PERCENT_RANK = lambda default: _p("yüzdelik", default, 1, 99)  # noqa: E731
 PERCENT = lambda default, high=100: _p("%", default, 0.1, high, 0.1)  # noqa: E731
 
 # (grup, [(kimlik, başlık, kalıp, [sayılar])])
@@ -76,6 +78,17 @@ GROUPS: list[tuple[str, list[tuple[str, str, str, list[dict]]]]] = [
         ("satis_buyume_ustu", "Satış büyümesi eşiğin üstünde", "satis_buyume() > {0}", [_p("%", 20, -100, 10000)]),
         ("kar_buyume_ustu", "Net kâr büyümesi eşiğin üstünde", "kar_buyume() > {0}", [_p("%", 20, -100, 10000)]),
         ("fcf_verim_ustu", "Serbest nakit akışı verimi eşiğin üstünde", "fcf_verim() > {0}", [_p("%", 5, -100, 100)]),
+        ("fk_gecmis_alt", "F/K kendi geçmişinin alt diliminde", "fk_yuzdelik() < {0}", [PERCENT_RANK(20)]),
+        ("pddd_gecmis_alt", "PD/DD kendi geçmişinin alt diliminde", "pddd_yuzdelik() < {0}", [PERCENT_RANK(20)]),
+        ("fd_favok_gecmis_alt", "FD/FAVÖK kendi geçmişinin alt diliminde", "fd_favok_yuzdelik() < {0}",
+         [PERCENT_RANK(20)]),
+        ("fk_gecmis_ust", "F/K kendi geçmişinin üst diliminde", "fk_yuzdelik() > {0}", [PERCENT_RANK(80)]),
+        ("pddd_gecmis_ust", "PD/DD kendi geçmişinin üst diliminde", "pddd_yuzdelik() > {0}", [PERCENT_RANK(80)]),
+        ("fd_favok_gecmis_ust", "FD/FAVÖK kendi geçmişinin üst diliminde", "fd_favok_yuzdelik() > {0}",
+         [PERCENT_RANK(80)]),
+        ("fk_ustu", "F/K eşiğin üstünde (pahalı)", "fk() > {0}", [LEVEL(30, 0.1, 1000, 0.1)]),
+        ("pddd_ustu", "PD/DD eşiğin üstünde (pahalı)", "pddd() > {0}", [LEVEL(5, 0.1, 100, 0.1)]),
+        ("fd_favok_ustu", "FD/FAVÖK eşiğin üstünde (pahalı)", "fd_favok() > {0}", [LEVEL(20, 0.1, 500, 0.1)]),
         ("piotroski_ustu", "Piotroski F skoru en az", "piotroski() >= {0}", [LEVEL(7, 0, 9)]),
         ("altman_ustu", "Altman Z skoru eşiğin üstünde (güvenli bölge)", "altman_z() > {0}",
          [LEVEL(2.99, -50, 50, 0.01)]),

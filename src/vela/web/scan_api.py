@@ -5,13 +5,18 @@ sembolün son mumunda denenir. Formül dili G-065'tir (AST ile denetlenir, kod �
 """
 
 import math
+from concurrent.futures import ThreadPoolExecutor
 from typing import Callable
 
+import pandas as pd
 from fastapi import FastAPI, HTTPException, Query
+from pydantic import BaseModel, Field
 
 import vela.ui.watchlists as watchlists
 from vela.data.symbols import load_symbols
-from vela.scan import presets, scan
+from vela.data.fundamentals import peer_symbols
+from vela.data.store import read_prices
+from vela.scan import presets, scan, valuation
 import vela.data.fundamentals_pit as fundamentals_pit
 
 # Her sonuç satırında gösterilen ek sütunlar (formül dilinde).
@@ -20,6 +25,10 @@ COLUMNS = {
     "rsi14": "rsi(close, 14)",
     "sma200_uzaklik": "close / sma(close, 200) - 1",
 }
+
+
+class ValuationRequest(BaseModel):
+    symbols: list[str] = Field(..., min_length=1, max_length=valuation.MAX_SYMBOLS)
 
 
 def _value(value):
@@ -74,3 +83,65 @@ def register_scan_routes(app: FastAPI, *, refresh_daily: Callable[[str], None], 
         } for row in table.to_dict("records")]
         return {"universe": universe, "condition": condition, "count": len(results), "total": len(symbols),
                 "results": results, "errors": errors}
+
+    @app.post("/api/scan/valuation")
+    def scan_valuation(body: ValuationRequest) -> dict:
+        """Ucuzluk analizi (G-521): her hisse için F/K, PD/DD, FD/FAVÖK; kendi 10 yıllık geçmişindeki yüzdeliği ve
+        aynı pazar + sektördeki hisselerin ortancasına oranı. Hisse olmayan ya da verisi okunamayan semboller `errors`'ta."""
+        listed = load_symbols()
+        info = {row["symbol"]: row for row in listed.to_dict("records")}
+        errors: dict[str, str] = {}
+        wanted = []
+        for symbol in dict.fromkeys(item.strip().upper() for item in body.symbols if item.strip()):
+            if symbol not in info:
+                errors[symbol] = "Bilinmeyen sembol"
+            elif info[symbol].get("asset_class") != "hisse":
+                errors[symbol] = "Hisse değil: değerleme oranı yok"
+            else:
+                wanted.append(symbol)
+        peers = {symbol: [p for p in peer_symbols(symbol, limit=valuation.PEER_LIMIT) if p in info]
+                 for symbol in wanted}
+        everyone = list(dict.fromkeys(wanted))
+        for items in peers.values():  # benzerler sırayla eklenir; toplam sınırı aşılmaz
+            everyone += [p for p in items if p not in everyone][: max(0, valuation.MAX_TOTAL - len(everyone))]
+        peers = {symbol: [p for p in items if p in everyone] for symbol, items in peers.items()}
+        prefetch(everyone)
+
+        def summary(symbol):
+            def work():
+                refresh_daily(symbol)
+                frame = read_prices(symbol, timeframe="1d", root=store_root)
+                if enrich is not None and not frame.empty:
+                    frame = enrich(symbol, frame)[0]
+                last = frame.index[-1] if not frame.empty else None
+                return {"last": last, **{name: valuation.current(frame, name) for name in valuation.RATIOS}}
+            try:
+                return fundamentals_pit.run_with(True, work)
+            except Exception as exc:  # bir şirket okunamazsa diğerleri yine hesaplanır
+                return getattr(exc, "detail", None) or str(exc) or type(exc).__name__
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            found = dict(zip(everyone, pool.map(summary, everyone)))
+        # Son mumu en yenisinden STALE_DAYS günden eski şirket (borsadan çıkmış, güncellenemedi) bugünkü oranla sayılmaz.
+        lasts = [pd.Timestamp(item["last"]).tz_localize(None) for item in found.values()
+                 if isinstance(item, dict) and item["last"] is not None]
+        newest = max(lasts) if lasts else None
+        for symbol, item in found.items():
+            if isinstance(item, dict) and (item["last"] is None or newest is None or
+                                           pd.Timestamp(item["last"]).tz_localize(None)
+                                           < newest - pd.Timedelta(days=valuation.STALE_DAYS)):
+                found[symbol] = "Fiyat verisi güncel değil"
+        rows = []
+        for symbol in wanted:
+            own = found[symbol]
+            if isinstance(own, str):
+                errors[symbol] = own
+                continue
+            ratios = {}
+            for name in valuation.RATIOS:
+                values = [found[p][name]["value"] for p in peers[symbol] if isinstance(found[p], dict)]
+                ratios[name] = valuation.with_sector(own[name], values)
+            rows.append({"symbol": symbol, "name": info[symbol].get("name", ""),
+                         "sector": info[symbol].get("sector") if isinstance(info[symbol].get("sector"), str) else None, "ratios": ratios,
+                         "verdict": valuation.verdict(ratios)})
+        return {"rows": rows, "errors": errors, "rules": valuation.RULES}
