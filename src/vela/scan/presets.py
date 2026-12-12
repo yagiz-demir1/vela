@@ -264,7 +264,8 @@ from vela.indicators.puan import MAX_SCORE  # noqa: E402
 
 # --- G-603: 4. parça: puan sistemi (Kıvanç, 70 koşul; TEMV yok → en çok 69) ----------------------------------------
 PUAN_NOTE = "puan sistemi.mex · " + KIVANC + " · TEMV() yok (en çok 69 puan); LASTVALUE yerine o günün değeri"
-COMMUNITY[1].append(("tt_puan", "Puan sistemi: puan en az", "puan_sistemi() >= {0}", [LEVEL(25, 1, MAX_SCORE)], PUAN_NOTE))
+# Varsayılan eşik 18 (Yağız 12.12): BIST 100 testinde puan günlerin %99'unda ≤ 21.
+COMMUNITY[1].append(("tt_puan", "Puan sistemi: puan en az", "puan_sistemi() >= {0}", [LEVEL(18, 1, MAX_SCORE)], PUAN_NOTE))
 GROUPS.append(COMMUNITY)
 
 _BY_ID = {item[0]: item for _, items in GROUPS for item in items}

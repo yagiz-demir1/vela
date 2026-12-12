@@ -135,3 +135,9 @@ def test_screener_columns_use_recent_bars_and_a_failing_column_keeps_the_row(tmp
     assert row["puan"] == full  # son 1000 mumla aynı sonuç
     assert row["uzaklik"] == pytest.approx(prices["close"].iloc[-1] / prices["close"].iloc[-200:].mean() - 1)
     assert row["bozuk"] is None
+
+
+def test_score_scan_default_threshold_is_18():
+    # Yağız 12.12: BIST 100 testinde puan günlerin %99'unda ≤ 21 → 25 varsayılanı çoğu gün boş liste veriyordu
+    item = next(i for g in presets.catalog() for i in g["items"] if i["id"] == "tt_puan")
+    assert item["params"][0]["default"] == 18
