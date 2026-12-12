@@ -3047,6 +3047,7 @@
     "{} belirgin sonuç ileri testte izleniyor ({} yeni): kayıttan sonraki olaylarla sınanır, durum Diğer bölümler → Kayıt bölümünde.": "{1} klare Ergebnisse werden im Forward-Test verfolgt ({2} neu): Sie werden an späteren Ereignissen geprüft; den Status siehst du unter Weitere Bereiche → Protokoll.",
     "{} tahmin ileri teste yazıldı ({} yeni): süresi dolunca gerçekleşenle karşılaştırılır, durum Diğer bölümler → Kayıt bölümünde. Karneye sadece ana tahmin girer.": "{1} Prognosen wurden für den Forward-Test protokolliert ({2} neu): Nach Ablauf der Frist werden sie mit dem tatsächlichen Verlauf verglichen; den Status siehst du unter Weitere Bereiche → Protokoll. In die Bilanz geht nur die Hauptprognose ein.",
     "{}: jeopolitik risk endeksi ({}) sadece neden olabilir": "{1}: Der geopolitische Risikoindex ({2}) kann nur Ursache sein",
-    "{} çıkar": "{1} entfernen"
+    "{} çıkar": "{1} entfernen",
+    "Taranan başlıklar: ekonomi {}, siyaset ve dünya {}.": "Gescannte Schlagzeilen: Wirtschaft {1}, Politik und Welt {2}."
   }
 }

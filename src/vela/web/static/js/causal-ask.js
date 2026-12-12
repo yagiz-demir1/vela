@@ -217,6 +217,9 @@ function scanLine(situation) {
   const line = element('p', 'soluk-not nd-tek-arama', fresh
     ? `Haber başlıkları tarandı: ${situation.scanned} başlık, ${situation.inferred.length} tanesi önemli bulundu.`
     : 'Başlıklar son 3 saat içinde taranmıştı; o sonuç kullanıldı.');
+  if (situation.topics) { // G-481: başlıkların konusu (ekonomi akışları / siyaset ve dünya akışları)
+    line.append(' ', `Taranan başlıklar: ekonomi ${situation.topics.ekonomi}, siyaset ve dünya ${situation.topics.siyaset}.`);
+  }
   if (situation.read?.tried) { // G-478: önemli başlıkların sayfası okunur
     line.append(' ', `Önemli başlıkların sayfası okundu: ${situation.read.tried} sayfadan ${situation.read.ok} tanesi okunabildi.`);
   }

@@ -3047,6 +3047,7 @@
     "{} belirgin sonuç ileri testte izleniyor ({} yeni): kayıttan sonraki olaylarla sınanır, durum Diğer bölümler → Kayıt bölümünde.": "{1} clear results are tracked in the forward test ({2} new): they are checked against later events; see More sections → Log for the status.",
     "{} tahmin ileri teste yazıldı ({} yeni): süresi dolunca gerçekleşenle karşılaştırılır, durum Diğer bölümler → Kayıt bölümünde. Karneye sadece ana tahmin girer.": "{1} predictions were logged for the forward test ({2} new): when the horizon ends they are compared with what happened; see More sections → Log for the status. Only the main prediction enters the scorecard.",
     "{}: jeopolitik risk endeksi ({}) sadece neden olabilir": "{1}: the geopolitical risk index ({2}) can only be a cause",
-    "{} çıkar": "Remove {1}"
+    "{} çıkar": "Remove {1}",
+    "Taranan başlıklar: ekonomi {}, siyaset ve dünya {}.": "Headlines scanned: economy {1}, politics and world {2}."
   }
 }

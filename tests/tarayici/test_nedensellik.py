@@ -380,6 +380,8 @@ def _ready(app) -> None:
     _open(app, "soru")
     app.page.wait_for_function("() => document.querySelector('#nd-veri').textContent.startsWith('Veri: 2001')")
     app.page.wait_for_function("() => !document.querySelector('#nd-tek-sor').disabled")
+    # Hedef listesi düğmelerden ayrı yüklenir; dolmadan aramaya yazılan metin liste dolunca silinir (G-473)
+    app.page.wait_for_function("() => document.querySelectorAll('#nd-tek-hedef option').length > 1")
 
 
 def test_causal_page_opens_with_the_question_box_and_old_sections_are_under_advanced(app):
@@ -677,6 +679,8 @@ def test_news_come_from_site_headlines_by_default_and_unreadable_sites_are_named
     line = app.page.inner_text("#nd-tek-sonuc .nd-tek-arama")
     assert "3 başlık, 2 tanesi önemli bulundu" in line and "Tarama zamanı:" in line  # aynı başlık kaynaklar arasında bir kez
     assert "Okunamayan kaynaklar: Investing.com Economy, Investing.com Stock Market, Investing.com Commodities, Investing.com Forex." in line
+    # G-481: siyasi ve dünya akışları da okunur; sahte akışlar aynı üç başlığı verdiği için hepsi öndeki ekonomi akışından
+    assert "Taranan başlıklar: ekonomi 3, siyaset ve dünya 0." in line
     assert "403" in app.page.get_attribute("#nd-tek-sonuc .nd-tek-okunamayan", "title")
     text = app.page.inner_text("#nd-tek-sonuc")
     assert "OPEC kararından sonra petrol bir günde sert düştü." in text and "YZ çıkarımı" in text  # özet sayfadan
@@ -688,14 +692,14 @@ def test_news_come_from_site_headlines_by_default_and_unreadable_sites_are_named
     assert other.inner_text() == "sadece başlık" and "Sayfa okunamadı" in other.get_attribute("title")
     assert "403" in other.get_attribute("data-hata")
     feeds = [url for url in NEWS_FETCHES if "/ornek/" not in url]
-    assert CAUSAL_SEARCHES == [] and len(feeds) == 10 and app.page.locator("#nd-tek-yeniden").count() == 0
+    assert CAUSAL_SEARCHES == [] and len(feeds) == 19 and app.page.locator("#nd-tek-yeniden").count() == 0
     assert sorted(set(NEWS_FETCHES) - set(feeds)) == ["https://www.cnbc.com/ornek/0", "https://www.cnbc.com/ornek/1"]
     app.page.click("#nd-tek-sor")  # aynı soru: üç saat içinde yeniden taranmaz
     app.page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('son 3 saat içinde')")
-    assert len(NEWS_FETCHES) == 12
+    assert len(NEWS_FETCHES) == 21  # 19 akış + 2 sayfa
     app.page.click("#nd-tek-yeniden")
     app.page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('Haber başlıkları tarandı')")
-    assert len(NEWS_FETCHES) == 24
+    assert len(NEWS_FETCHES) == 42
     app.page.fill("#nd-tek-metin", "OPEC petrol üretimini kısıyor")  # zincir kipi de aynı başlıkları kullanır
     app.page.select_option("#nd-tek-hedef", ENERJI)
     app.page.click("#nd-tek-zincir")
