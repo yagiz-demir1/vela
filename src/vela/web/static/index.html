@@ -622,8 +622,17 @@
       <input id="tarama-kosulu" class="istek-alani formul" maxlength="5000" autocomplete="off" spellcheck="false"
              aria-label="Tarama koşulu" placeholder="ör. close > sma(close, 200) and rsi(close, 14) < 40">
       <select id="tarama-evren" class="kucuk-kontrol" aria-label="Taranacak evren"></select>
+      <select id="tarama-sektor" class="kucuk-kontrol" aria-label="Sektör süzgeci" title="Sadece bu sektördeki hisseleri tara">
+        <option value="">Bütün sektörler</option>
+      </select>
       <button type="button" id="tarama-baslat" class="dugme birincil">Tara</button>
     </div>
+    <div class="istek-satiri">
+      <input id="tarama-yazi" class="istek-alani" maxlength="1000" autocomplete="off"
+             aria-label="Taramayı yazıyla tarif et" placeholder="Yazıyla tarif et: ör. hacmi artan, RSI 30 altı bankalar">
+      <button type="button" id="tarama-cevir" class="dugme" title="Yapay zeka (Gemini, Strateji fikirleriyle aynı anahtar) yazdığını tarama formülüne çevirir. Formül denetlenir; kontrol edip istersen değiştirebilirsin.">Formüle çevir</button>
+    </div>
+    <p id="tarama-yz-not" class="soluk-not" role="status" hidden></p>
     <div class="kosul-satiri">
       <div class="menulu-dugme">
         <button type="button" id="tarama-kosul-ekle" class="dugme kucuk-dugme" aria-haspopup="menu" aria-expanded="false" title="Hazır koşul seç: ortalamalar, göstergeler, temel rasyolar, fiyat ve hacim. Koşullar yan yana eklenir.">Koşul ekle ▾</button>

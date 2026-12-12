@@ -454,3 +454,4 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
 - 12.12 (Claude, Yağız isteği, G-603): Kıvanç'ın puan sistemi (70 koşul; TEMV yok → en çok 69) `puan_sistemi()` göstergesi, hazır tarama ve Tarayıcı sonuç tablosunun en sağında "Puan" sütunu. Yeni göstergeler: OSCP, yavaş stokastik, SMI, PMO. LASTVALUE yerine o günün değeri.
 - 12.12 (Claude, Yağız kararı): "Puan sistemi" hazır taramasının varsayılan eşiği 25 → 18 (BIST 100 testinde puan günlerin %99'unda ≤ 21).
 - 12.12 (Claude, Yağız isteği, G-640): Sol araç çubuğuna "Grafiği büyüt" düğmesi: üst çubuk, alt menüler, strateji paneli ve liste gizlenir, grafik pencereyi doldurur; aynı düğme ya da Esc geri döner (açık menü/çizim aracı varken Esc önce onları kapatır).
+- 12.12 (Claude, Yağız isteği, G-650): Tarayıcı'da yazıdan formüle çeviri (Gemini, Strateji fikirleriyle aynı anahtar; formül denetlenir, bir düzeltme turu) ve sektör süzgeci.

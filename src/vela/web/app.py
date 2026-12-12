@@ -365,7 +365,7 @@ def candles_to_json(df: pd.DataFrame) -> list[dict]:
 def create_app(source=None, store_root=None, hourly_source=None, financials_source=None,
                results_db=None, research_proposer=None, research_runner=None, forward_fetch=None, paper_clock=None,
                calendar_fetch=None, events_source=None, causal_ask=None, news_fetch=None,
-               news_refresh=None, fundamentals_pit_source=None, causal_search=None) -> FastAPI:
+               news_refresh=None, fundamentals_pit_source=None, causal_search=None, scan_ask=None) -> FastAPI:
     """Uygulamayı kurar.
 
     source: fiyat kaynağı (`load_prices` biçiminde); testler sahte kaynak verir, yoksa yfinance.
@@ -384,6 +384,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     news_fetch: başlık akışı okuyucu; testlerde sahte, yoksa internet. news_refresh: "Başlıkları güncelle"
     (G-167: gizli arşiv + KAP/NSM); testlerde sahte, yoksa `news_sync.refresh`.
     fundamentals_pit_source: nokta-zamanlı finansal kaynak (G-285, `fundamentals_pit.load` biçiminde); testlerde sahte.
+    scan_ask: Tarayıcı'da yazıdan formül çeviren model (G-650; fabrika); testlerde sahte, yoksa Gemini.
     """
     results_db = str(results_db or os.environ.get("VELA_SONUC_DB", DEFAULT_RESULTS_DB))
     app = FastAPI(title="Vela", docs_url=None, redoc_url=None, openapi_url=None)
@@ -1089,7 +1090,8 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     register_scan_routes(app, refresh_daily=lambda symbol: read_or_download(symbol, "1d"), store_root=store_root,
                          enrich=with_fundamentals,
                          prefetch=prefetch_daily,
-                         index_loader=lambda ticker, tf: clean_candles(read_or_download(ticker, tf)[0]))
+                         index_loader=lambda ticker, tf: clean_candles(read_or_download(ticker, tf)[0]),
+                         ask_factory=scan_ask)
     register_strategy_routes(app, check_own_page=check_own_page)
     register_compare_routes(app, check_own_page=check_own_page,  # 07.12: tek sembolde strateji karşılaştırması
                             run_single=lambda request, payload: strategy_test(request, StrategyTest(**payload)))
