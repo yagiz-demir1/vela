@@ -35,6 +35,22 @@ PERCENTILE_TITLES = {"fk": "F/K geçmiş yüzdeliği", "pddd": "PD/DD geçmiş y
                      "fd_favok": "FD/FAVÖK geçmiş yüzdeliği"}
 
 
+def bars_per_year(index: pd.Index) -> float:
+    """Mum türüne göre yıldaki mum sayısı (pencere 10 yıl, en az 1 yıl kalsın diye): günlük 252, haftalık 52, aylık 12;
+    gün içinde 252 × günlük ortalama mum sayısı. Mum türünden gelir, verinin geleceğinden değil."""
+    if len(index) < 2:
+        return 252.0
+    stamps = pd.DatetimeIndex(index)
+    spacing = pd.Series(stamps).diff().median() / pd.Timedelta(days=1)
+    if spacing >= 25:
+        return 12.0
+    if spacing >= 5:
+        return 52.0
+    if spacing >= 0.9:
+        return 252.0
+    return 252.0 * float(pd.Series(stamps.normalize()).value_counts().median())
+
+
 def _make_percentile(name: str):
     column = COLUMN_PREFIX + name
     output = name + "_yuzdelik"
@@ -45,7 +61,9 @@ def _make_percentile(name: str):
         if column not in prices.columns:
             values = pd.Series(np.nan, index=prices.index)
         else:
-            values = history_percentile(prices[column].astype(float))
+            per_year = bars_per_year(prices.index)
+            values = history_percentile(prices[column].astype(float), window=round(10 * per_year),
+                                        min_history=max(2, round(per_year)))
         return pd.DataFrame({output: values.to_numpy()}, index=prices.index)
     return compute
 

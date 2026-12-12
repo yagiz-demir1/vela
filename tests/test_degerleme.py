@@ -93,8 +93,11 @@ def test_menu_has_history_percentile_presets():
 QUARTERS = pd.date_range("2012-03-31", "2025-09-30", freq="QE")
 
 
+ENDS: dict[str, str] = {}  # sembol → verinin bittiği gün (borsadan çıkmış; testler doldurur)
+
+
 def prices(ticker, start, end):
-    index = pd.bdate_range("2012-01-02", "2025-12-31", name="date")
+    index = pd.bdate_range("2012-01-02", ENDS.get(ticker, "2025-12-31"), name="date")
     close = np.full(len(index), 100.0)
     if ticker == "GARAN.IS":  # son yıl fiyat yarıya iner: F/K hem geçmişine hem sektöre göre düşer
         close[-260:] = 50.0
@@ -112,6 +115,7 @@ def fundamentals(symbol, first):
 
 @pytest.fixture
 def client(tmp_path):
+    ENDS.clear()
     app = create_app(source=prices, store_root=tmp_path / "depo", fundamentals_pit_source=fundamentals)
     return TestClient(app, base_url=BASE)
 
@@ -137,3 +141,37 @@ def test_valuation_api_limits_symbol_count(client):
     many = [f"S{i}" for i in range(valuation.MAX_SYMBOLS + 1)]
     assert client.post("/api/scan/valuation", json={"symbols": many}, headers=OWN).status_code == 422
     assert client.post("/api/scan/valuation", json={"symbols": []}, headers=OWN).status_code == 422
+
+
+@pytest.mark.parametrize("freq, per_year", [("B", 252), ("W-FRI", 52), ("ME", 12)])
+def test_percentile_indicator_window_follows_bar_size(freq, per_year):
+    from vela.indicators.fundamental_ratios import bars_per_year
+    from vela.indicators import registry
+    index = pd.date_range("2010-01-01", "2025-12-31", freq=freq)
+    assert bars_per_year(index) == per_year
+    frame = pd.DataFrame({"close": 1.0}, index=index)
+    frame["fin_fk"] = np.linspace(20, 5, len(index))
+    result = registry.compute("fk_yuzdelik", frame)["fk_yuzdelik"]
+    assert result.iloc[: per_year - 1].isna().all() and result.iloc[per_year:].notna().all()  # 1 yıl sonra başlar
+    assert result.iloc[-1] < 5
+
+
+def test_hourly_bars_per_year_counts_bars_in_a_day():
+    from vela.indicators.fundamental_ratios import bars_per_year
+    index = pd.DatetimeIndex([pd.Timestamp(f"2026-11-0{d} {h}:00") for d in range(2, 7) for h in range(10, 17)])
+    assert bars_per_year(index) == 252 * 7
+
+
+def test_stale_peer_is_left_out_of_the_sector_median(client):
+    from vela.data.fundamentals import peer_symbols
+    peers = peer_symbols("GARAN.IS", limit=valuation.PEER_LIMIT)
+    ENDS[peers[0]] = "2020-06-30"  # borsadan çıkmış: son mumu yıllar önce (ilk indirmeden önce ayarlanır)
+    data = client.post("/api/scan/valuation", json={"symbols": ["GARAN.IS", peers[0]]}, headers=OWN).json()
+    assert data["rows"][0]["ratios"]["fk"]["sector_n"] == len(peers) - 1
+    assert "güncel değil" in data["errors"][peers[0]]
+
+
+def test_total_download_is_limited(client, monkeypatch):
+    monkeypatch.setattr(valuation, "MAX_TOTAL", 3)
+    data = client.post("/api/scan/valuation", json={"symbols": ["GARAN.IS"]}, headers=OWN).json()
+    assert data["rows"][0]["ratios"]["fk"]["sector_n"] == 2  # 1 seçilen + 2 benzer

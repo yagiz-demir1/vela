@@ -599,7 +599,13 @@
       </table>
     </div>
     <div class="degerleme-satiri">
-      <button type="button" id="tarama-degerleme-baslat" class="dugme" disabled title="Bulunan hisselerin F/K, PD/DD ve FD/FAVÖK'ünü kendi 10 yıllık geçmişiyle ve sektörüyle karşılaştır">Ucuzluk analizi</button>
+      <button type="button" id="tarama-degerleme-baslat" class="dugme" disabled title="Bulunan hisselerin F/K, PD/DD ve FD/FAVÖK'ünü kendi 10 yıllık geçmişiyle ve sektörüyle karşılaştır: ucuz mu pahalı mı">Ucuzluk / pahalılık analizi</button>
+      <select id="tarama-degerleme-sirala" class="kucuk-kontrol" aria-label="Analiz sonucunu sırala ya da süz">
+        <option value="ucuz">Önce ucuzlar</option>
+        <option value="pahali">Önce pahalılar</option>
+        <option value="sadece-ucuz">Sadece ucuzlar</option>
+        <option value="sadece-pahali">Sadece pahalılar</option>
+      </select>
       <span id="tarama-degerleme-durum" class="soluk-not" role="status"></span>
     </div>
     <div id="tarama-degerleme" class="degerleme" hidden>
@@ -612,7 +618,7 @@
           <tbody></tbody>
         </table>
       </div>
-      <p class="soluk-not">Ucuz işaret: geçmiş yüzdeliği %25 ya da altı, sektöre oran 0,8 ya da altı. Pahalı işaret: %75 ya da üstü, 1,25 ya da üstü. En az 1 yıllık geçmiş ve sektörde en az 3 şirket gerekir. Zarar eden şirkette F/K, bankalarda FD/FAVÖK hesaplanmaz. Ucuz görünmek fiyatın yükseleceği anlamına gelmez; değer yaklaşımının geçmişte işe yarayıp yaramadığını strateji panelindeki Diğer → Faktör testi ölçer.</p>
+      <p class="soluk-not">Ucuz işaret: geçmiş yüzdeliği %25 ya da altı, sektöre oran 0,8 ya da altı. Pahalı işaret: %75 ya da üstü, 1,25 ya da üstü. En az 1 yıllık geçmiş ve sektörde en az 3 şirket gerekir. Zarar eden şirkette F/K, bankalarda FD/FAVÖK hesaplanmaz. Ucuz görünmek fiyatın yükseleceği, pahalı görünmek düşeceği anlamına gelmez; değer yaklaşımının geçmişte işe yarayıp yaramadığını strateji panelindeki Diğer → Faktör testi ölçer.</p>
     </div>
   </div>
 </section>

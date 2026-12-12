@@ -195,7 +195,16 @@ def test_valuation_table_shows_history_sector_and_verdict(app):
     assert second.nth(4).inner_text() == "– (1)"  # sektörde yeterli şirket yok
     assert second.nth(11).inner_text() == "Pahalı"
     assert "1 ucuz, 1 pahalı" in app.page.inner_text("#tarama-degerleme-durum")
-    rows.nth(1).click()
+    # pahalılık: önce pahalılar, sadece pahalılar, sadece ucuzlar
+    app.page.select_option("#tarama-degerleme-sirala", "pahali")
+    assert rows.nth(0).get_attribute("data-sembol") == "ASELS.IS" and rows.count() == 2
+    app.page.select_option("#tarama-degerleme-sirala", "sadece-pahali")
+    assert rows.count() == 1 and rows.nth(0).get_attribute("data-sembol") == "ASELS.IS"
+    app.page.select_option("#tarama-degerleme-sirala", "sadece-ucuz")
+    assert rows.count() == 1 and rows.nth(0).get_attribute("data-sembol") == "THYAO.IS"
+    assert "1 ucuz, 1 pahalı" in app.page.inner_text("#tarama-degerleme-durum")  # sayılar süzmeden bağımsız
+    app.page.select_option("#tarama-degerleme-sirala", "pahali")
+    rows.nth(0).click()
     assert app.page.is_visible("#grafik")
     app.wait_for_legend("ASELS.IS")
     assert app.problems == []
@@ -207,4 +216,19 @@ def test_valuation_runs_on_the_real_server(app):
     app.page.click("#tarama-degerleme-baslat")
     app._wait("() => !document.getElementById('tarama-degerleme').hidden", None, 120_000, "Analiz bitmedi")
     assert app.page.locator("#tarama-degerleme-tablosu tbody tr[data-sembol]").count() > 0
+    assert app.problems == []
+
+
+def test_editing_the_box_then_removing_a_chip_does_not_repeat_conditions(app):
+    open_scanner(app)
+    add_preset(app, "Ortalamalar", "Fiyat ortalamanın üstünde")
+    add_preset(app, "Göstergeler", "RSI eşiğin altında")
+    app.page.fill("#tarama-kosulu", "(close > sma(close, 200)) and (rsi(close, 14) < 35)")
+    app.page.locator("#tarama-kosullari .kosul-kutucugu").nth(1).locator("button.kutucuk-sil").click()
+    chips = app.page.locator("#tarama-kosullari .kosul-kutucugu")
+    assert chips.count() == 1  # elle yazılan metin eski kutucukların yerini alır
+    assert app.page.input_value("#tarama-kosulu") == "(close > sma(close, 200)) and (rsi(close, 14) < 35)"
+    add_preset(app, "Fiyat ve hacim", "Son günlerin zirvesinde")
+    assert app.page.input_value("#tarama-kosulu") == (
+        "((close > sma(close, 200)) and (rsi(close, 14) < 35)) and (close >= highest(high, 20))")
     assert app.problems == []

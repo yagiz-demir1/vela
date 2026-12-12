@@ -8,10 +8,13 @@ import { locale } from './i18n.js';
 
 const RATIOS = ['fk', 'pddd', 'fd_favok'];
 const ORDER = { ucuz: 0, notr: 1, karisik: 2, pahali: 3, veri_az: 4 };
+const EXPENSIVE_FIRST = { pahali: 0, notr: 1, karisik: 2, ucuz: 3, veri_az: 4 };
 const MAX_SYMBOLS = 30;
 const oneDigit = new Intl.NumberFormat(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 let symbols = [];
+let last = null; // son analiz cevabı (sıralama değişince yeniden çizilir)
+let request = 0; // eski taramanın geç gelen cevabı yeni tabloyu ezmesin
 let openSymbol = () => {};
 let rules = { cheap_percentile: 25, expensive_percentile: 75, cheap_relative: 0.8, expensive_relative: 1.25,
   min_peers: 3 };
@@ -23,6 +26,8 @@ function status(text) {
 /** Tarama sonuçları değişince çağrılır: analiz düğmesi bulunan sembollerle çalışır, eski tablo gizlenir. */
 export function setValuationSymbols(results) {
   symbols = results.map((row) => row.symbol);
+  request += 1;
+  last = null;
   $('tarama-degerleme-baslat').disabled = symbols.length === 0;
   $('tarama-degerleme').hidden = true;
   status(symbols.length > MAX_SYMBOLS ? `İlk ${MAX_SYMBOLS} sembol analiz edilir.` : '');
@@ -57,10 +62,19 @@ function ratioCells(item) {
   return [value, history, sector];
 }
 
+// Sıralama ve süzme (Yağız 12.12: pahalılık da ucuzluk kadar görünür olsun).
+function arranged(all) {
+  const mode = $('tarama-degerleme-sirala').value;
+  const order = mode.endsWith('pahali') ? EXPENSIVE_FIRST : ORDER;
+  const only = mode.startsWith('sadece-') ? mode.slice('sadece-'.length) : null;
+  return all.filter((row) => !only || row.verdict.key === only)
+    .sort((a, b) => order[a.verdict.key] - order[b.verdict.key] || a.symbol.localeCompare(b.symbol));
+}
+
 function render(data) {
+  last = data;
   rules = data.rules ?? rules;
-  const rows = [...data.rows].sort((a, b) => ORDER[a.verdict.key] - ORDER[b.verdict.key]
-    || a.symbol.localeCompare(b.symbol));
+  const rows = arranged(data.rows);
   const body = $('tarama-degerleme-tablosu').querySelector('tbody');
   body.replaceChildren(...rows.map((row) => {
     const tr = element('tr');
@@ -77,26 +91,28 @@ function render(data) {
   }));
   if (!rows.length) {
     const tr = element('tr');
-    const cell = element('td', 'soluk-not', 'Analiz edilecek hisse yok.');
+    const cell = element('td', 'soluk-not', data.rows.length ? 'Bu seçime uyan hisse yok.' : 'Analiz edilecek hisse yok.');
     cell.colSpan = 12;
     tr.append(cell);
     body.append(tr);
   }
   $('tarama-degerleme').hidden = false;
   const failed = Object.keys(data.errors ?? {});
-  const counts = rows.reduce((acc, row) => ({ ...acc, [row.verdict.key]: (acc[row.verdict.key] ?? 0) + 1 }), {});
+  const counts = data.rows.reduce((acc, row) => ({ ...acc, [row.verdict.key]: (acc[row.verdict.key] ?? 0) + 1 }), {});
   const note = failed.length ? ` · analiz edilemeyen: ${failed.join(', ')}` : '';
-  status(`${rows.length} hisse: ${counts.ucuz ?? 0} ucuz, ${counts.pahali ?? 0} pahalı, ${counts.karisik ?? 0} karışık${note}`);
+  status(`${data.rows.length} hisse: ${counts.ucuz ?? 0} ucuz, ${counts.pahali ?? 0} pahalı, ${counts.karisik ?? 0} karışık${note}`);
 }
 
 async function run() {
   const button = $('tarama-degerleme-baslat');
   button.disabled = true;
   status('Analiz ediliyor… (sektördeki şirketlerin finansalları da indirilir; ilk seferde birkaç dakika sürebilir)');
+  const mine = ++request;
   try {
-    render(await fetchValuation(symbols.slice(0, MAX_SYMBOLS)));
+    const data = await fetchValuation(symbols.slice(0, MAX_SYMBOLS));
+    if (mine === request) render(data);
   } catch (error) {
-    status(error.message);
+    if (mine === request) status(error.message);
   } finally {
     button.disabled = symbols.length === 0;
   }
@@ -105,4 +121,5 @@ async function run() {
 export function setupValuation({ onOpenSymbol } = {}) {
   openSymbol = onOpenSymbol ?? (() => {});
   $('tarama-degerleme-baslat').addEventListener('click', run);
+  $('tarama-degerleme-sirala').addEventListener('change', () => { if (last) render(last); });
 }

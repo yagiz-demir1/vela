@@ -755,11 +755,12 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 
 ## [x] G-521: Tarayıcıda ucuzluk analizi: oranlar kendi geçmişine ve sektörüne göre (Yağız isteği 12.12)
 
-**Hedef:** Yağız "belirli rasyolara göre, sektöre ve tarihe göre bakarak ucuzluk ve yükseklik durumunu analiz edelim" dedi. Tarama sonucundaki hisseler için F/K, PD/DD, FD/FAVÖK: kendi 10 yıllık geçmişindeki yüzdeliği (geleceğe bakmadan) ve aynı pazar + sektör ortancasına oranı; ucuz / pahalı / karışık / nötr / veri az sonucu. Formülde `fk_yuzdelik()`, `pddd_yuzdelik()`, `fd_favok_yuzdelik()`; menüde hazır koşul olarak.
+**Hedef:** Yağız "belirli rasyolara göre, sektöre ve tarihe göre bakarak ucuzluk ve yükseklik durumunu analiz edelim" dedi; sonra "ucuzluğun tersi olarak pahalılık analizini de koy" (sıralama/süzme ve menüde pahalı koşullar). Tarama sonucundaki hisseler için F/K, PD/DD, FD/FAVÖK: kendi 10 yıllık geçmişindeki yüzdeliği (geleceğe bakmadan) ve aynı pazar + sektör ortancasına oranı; ucuz / pahalı / karışık / nötr / veri az sonucu. Formülde `fk_yuzdelik()`, `pddd_yuzdelik()`, `fd_favok_yuzdelik()`; menüde hazır koşul olarak.
 
 **Bitme şartı (test):**
 - `tests/test_degerleme.py`: yüzdelik yükselen seride 100, düşende en alt; 1 yıldan kısa geçmişte ve eksi değerde boş; geleceğe bakmaz (kesilmiş seriyle aynı); karar kuralları; formül fonksiyonları finansal veriyi indirtir; menüde geçmiş yüzdeliği koşulları; `POST /api/scan/valuation` geçmişe ve sektöre göre ucuz bulur, bankada FD/FAVÖK boş, hisse olmayan hata listesinde, sembol sınırı
-- `tests/tarayici/test_tarayici.py`: tarama sonrası "Ucuzluk analizi" tabloyu gösterir (ucuz önce, renkler, sektörde az şirket "– (n)"), satıra tıklayınca grafik açılır; gerçek sunucuyla da çalışır
+- `tests/tarayici/test_tarayici.py`: tarama sonrası "Ucuzluk / pahalılık analizi" tabloyu gösterir (ucuz önce, renkler, sektörde az şirket "– (n)"); "Önce pahalılar", "Sadece pahalılar", "Sadece ucuzlar"; satıra tıklayınca grafik açılır; gerçek sunucuyla da çalışır
+- Haftalık/aylık/saatlik mumda yüzdelik penceresi mum türüne göre (10 yıl, en az 1 yıl); son mumu 14 günden eski şirket sayılmaz; bir istekte en çok 150 şirket
 - Yeni metinlerin İngilizcesi
 
 **Dokunulacak dosyalar:** `src/vela/scan/valuation.py` (yeni), `src/vela/scan/presets.py`, `src/vela/indicators/fundamental_ratios.py`, `src/vela/data/fundamentals_pit.py` (`mentions` kalıbı), `src/vela/web/scan_api.py`, `src/vela/web/static/js/scan-valuation.js` (yeni), `src/vela/web/static/js/scanner.js`, `src/vela/web/static/js/api.js`, `src/vela/web/static/index.html`, `src/vela/web/static/css/app.css`, `src/vela/web/static/i18n/en.json`, testler.

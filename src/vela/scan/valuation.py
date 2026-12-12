@@ -26,7 +26,9 @@ CHEAP_PERCENTILE, EXPENSIVE_PERCENTILE = 25.0, 75.0
 CHEAP_RELATIVE, EXPENSIVE_RELATIVE = 0.8, 1.25
 MIN_PEERS = 3
 MAX_SYMBOLS = 30  # sektör benzerleriyle birlikte yüzlerce şirket indirilebilir
-PEER_LIMIT = 12
+PEER_LIMIT = 10
+MAX_TOTAL = 150  # bir istekte indirilen en çok şirket (seçilenler + sektör benzerleri)
+STALE_DAYS = 14  # son mumu en yenisinden bu kadar gün eski olan şirket sayılmaz (borsadan çıkmış, güncellenemedi)
 RULES = {"cheap_percentile": CHEAP_PERCENTILE, "expensive_percentile": EXPENSIVE_PERCENTILE,
          "cheap_relative": CHEAP_RELATIVE, "expensive_relative": EXPENSIVE_RELATIVE, "min_peers": MIN_PEERS,
          "window_years": WINDOW / 252, "min_history_days": MIN_HISTORY}

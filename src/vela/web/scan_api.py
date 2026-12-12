@@ -8,6 +8,7 @@ import math
 from concurrent.futures import ThreadPoolExecutor
 from typing import Callable
 
+import pandas as pd
 from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field
 
@@ -100,7 +101,10 @@ def register_scan_routes(app: FastAPI, *, refresh_daily: Callable[[str], None], 
                 wanted.append(symbol)
         peers = {symbol: [p for p in peer_symbols(symbol, limit=valuation.PEER_LIMIT) if p in info]
                  for symbol in wanted}
-        everyone = list(dict.fromkeys(wanted + [p for items in peers.values() for p in items]))
+        everyone = list(dict.fromkeys(wanted))
+        for items in peers.values():  # benzerler sırayla eklenir; toplam sınırı aşılmaz
+            everyone += [p for p in items if p not in everyone][: max(0, valuation.MAX_TOTAL - len(everyone))]
+        peers = {symbol: [p for p in items if p in everyone] for symbol, items in peers.items()}
         prefetch(everyone)
 
         def summary(symbol):
@@ -109,7 +113,8 @@ def register_scan_routes(app: FastAPI, *, refresh_daily: Callable[[str], None], 
                 frame = read_prices(symbol, timeframe="1d", root=store_root)
                 if enrich is not None and not frame.empty:
                     frame = enrich(symbol, frame)[0]
-                return {name: valuation.current(frame, name) for name in valuation.RATIOS}
+                last = frame.index[-1] if not frame.empty else None
+                return {"last": last, **{name: valuation.current(frame, name) for name in valuation.RATIOS}}
             try:
                 return fundamentals_pit.run_with(True, work)
             except Exception as exc:  # bir şirket okunamazsa diğerleri yine hesaplanır
@@ -117,6 +122,15 @@ def register_scan_routes(app: FastAPI, *, refresh_daily: Callable[[str], None], 
 
         with ThreadPoolExecutor(max_workers=4) as pool:
             found = dict(zip(everyone, pool.map(summary, everyone)))
+        # Son mumu en yenisinden STALE_DAYS günden eski şirket (borsadan çıkmış, güncellenemedi) bugünkü oranla sayılmaz.
+        lasts = [pd.Timestamp(item["last"]).tz_localize(None) for item in found.values()
+                 if isinstance(item, dict) and item["last"] is not None]
+        newest = max(lasts) if lasts else None
+        for symbol, item in found.items():
+            if isinstance(item, dict) and (item["last"] is None or newest is None or
+                                           pd.Timestamp(item["last"]).tz_localize(None)
+                                           < newest - pd.Timedelta(days=valuation.STALE_DAYS)):
+                found[symbol] = "Fiyat verisi güncel değil"
         rows = []
         for symbol in wanted:
             own = found[symbol]
