@@ -57,13 +57,15 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
   `tests/tarayici/test_ayarlar.py::test_data_section_shows_the_data_pack_state`.
 - **Kapsam dışı:** finansallar (G-622), sunucu adresi.
 
-## [ ] G-622: Veri paketi, 3. parça: ABD ve diğer piyasaların finansalları gece indirilir
-**Hedef:** BIST gibi ABD (SEC) ve diğer (Yahoo) şirketlerin mali tabloları da gece hazırlanır; program önce hazır dosyayı okur.
-**Bitme şartı (test):**
-- Gece işi her gece süre sınırı içinde en eski güncellenen şirketlerden başlar, 7 günden yeni olanı atlar, okunamayanın eski kaydı kalır
-- Program hazır dosyada olan şirket için kaynağa gitmez; yoksa eski yol
-**Dokunulacak dosyalar:** `src/vela/data/finansal_gece.py`, `src/vela/data/fundamentals.py`, testler; vela-veri iş akışı.
-**Kapsam dışı:** yeni oranlar, sekme görünümü.
+## [x] G-622: Veri paketi, 3. parça: ABD ve diğer piyasaların finansalları gece indirilir
+- **Yapılan:** `finansal_gece --piyasa abd|diger` (BIST aynı): kaynak programdakiyle aynı (`fundamentals_pit._default_source`:
+  ABD SEC, okunamazsa Yahoo; diğerleri Yahoo + açıklama günleri), 7 günden yeni kayıt atlanır, süre sınırı, okunamayanın
+  eski kaydı kalır. Çıktı `finansal-<piyasa>.json.gz` (aynı içerik aynı bayt) + `finansal-<piyasa>-icerik.json` (sha256).
+  vela-veri `bist-finansal.yml`'ye `piyasalar` işi (abd, diger) eklendi: önceki dosyayı `veri-paketi` sürümünden alır, yükler.
+  `pack_sync.sync` sürümdeki her `*-icerik.json`'u da eşitler; `fundamentals_pit.load` BIST dışında önce bu kaydı okur.
+- **Dokunulacak dosyalar:** `src/vela/data/finansal_gece.py`, `src/vela/data/fundamentals_pit.py`, `src/vela/data/pack_sync.py`, `src/vela/data/pack.py`, `tests/test_finansal_paket.py` (yeni); vela-veri `.github/workflows/bist-finansal.yml`.
+- **Bitme şartı:** `tests/test_finansal_paket.py` (8 test).
+- **Kapsam dışı:** Finansallar sekmesinin tabloları (`fundamentals.get_financials`, 7 günlük önbellekle canlı kalır); BIST'in `kayit/finansallar` yolu.
 
 ## [x] G-570: Strateji fikirleri tek ya da birkaç hissede (Yağız 12.12: "strateji fikirleri hisseler içinde yapılabilsin")
 - **Yapılan:** "Test edilecek semboller" kutusu Ayarlar'dan çıkıp her zaman görünür; listelerin yanında "Kendi seçimim":
