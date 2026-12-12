@@ -1943,8 +1943,6 @@
     "Bir hisseyi ne etkiler?": "Was beeinflusst eine Aktie?",
     "Bir olay olursa ne olur?": "Was passiert nach einem Ereignis?",
     "Şu anki durum nasıl etkiler?": "Wie wirkt sich die aktuelle Lage aus?",
-    "Güncel haberleri de ara (ücretli)": "Auch aktuelle Nachrichten durchsuchen (kostenpflichtig)",
-    "Güncel durum sorusunda Gemini Google aramasıyla son günlerin haberlerini bulur ve sabit olay türlerine çevirir (YZ çıkarımı, kaynak bağlantılı). Ücretli anahtar ister (anahtarlar.env: GEMINI_UCRETLI_API_KEY); aramalar aylık sınıra sayılır. Kapalıyken sadece ölçülen olaylar kullanılır.": "Bei einer Frage zur aktuellen Lage findet Gemini mit der Google-Suche aktuelle Nachrichten und ordnet sie festen Ereignistypen zu (KI-Ableitung, mit Quellenlinks). Braucht einen kostenpflichtigen Schlüssel (anahtarlar.env: GEMINI_UCRETLI_API_KEY); Suchen zählen auf die Monatsobergrenze. Wenn aus, werden nur gemessene Ereignisse verwendet.",
     "Hisse kodunu büyük harfle (THYAO) ya da şirketin tam adını yaz. Cevap geçmişteki benzer olaylardan ölçülür: olaydan sonra hedefin yükselme sıklığı olağan günlerle karşılaştırılır. Bu bir tepki ölçümüdür, nedensellik kanıtı ya da yatırım tavsiyesi değildir.": "Schreibe den Ticker in Großbuchstaben (THYAO) oder den vollständigen Firmennamen. Die Antwort wird aus ähnlichen vergangenen Ereignissen gemessen: Wie oft das Ziel nach dem Ereignis stieg, wird mit gewöhnlichen Tagen verglichen. Das ist ein Reaktionsmaß, kein Kausalitätsbeweis und keine Anlageberatung.",
     "Olay etkisi": "Ereigniswirkung",
     "Hisse görünümü": "Aktienansicht",
@@ -2034,7 +2032,6 @@
     "Örnek sayısı": "Fälle",
     "Haber araması": "Nachrichtensuche",
     "İlişki istatistiği sorularında ücretli haber aramasının aylık sınırı": "Monatliche Obergrenze für die kostenpflichtige Nachrichtensuche bei Fragen der Zusammenhangsstatistik",
-    "İlişki istatistiği → Soru bölümündeki \"Güncel haberleri de ara\" seçeneği Gemini'nin Google aramasını kullanır (ücretli anahtar). Aramalar aylık sayılır; sınıra gelince arama yapılmaz, sadece ölçülen olaylar gösterilir. Aynı hedef aynı gün ikinci kez aranmaz. Otomatik (zamanlanmış) arama yoktur.": "Die Option „Auch aktuelle Nachrichten durchsuchen“ unter Zusammenhangsstatistik → Frage nutzt die Google-Suche von Gemini (kostenpflichtiger Schlüssel). Suchen werden pro Monat gezählt; bei Erreichen der Obergrenze wird nicht gesucht und es werden nur gemessene Ereignisse angezeigt. Dasselbe Ziel wird am selben Tag nicht zweimal gesucht. Es gibt keine automatischen (geplanten) Suchen.",
     "Aylık arama sınırı": "Monatliche Suchobergrenze",
     "0 yazarsan haber araması hiç yapılmaz": "0 eingeben, um nie eine Nachrichtensuche auszuführen",
     "Sınır 0 ile 100000 arasında tam sayı olmalı.": "Die Obergrenze muss eine ganze Zahl zwischen 0 und 100000 sein.",
@@ -2215,7 +2212,22 @@
     "Gerçekleşen": "Tatsächlich",
     "Tuttu": "Eingetroffen",
     "Tutmadı": "Nicht eingetroffen",
-    "Ölçüm tahminden sonraki ilk iş gününün kapanışında başlar; o günden önceki hareket sayılmaz. Taban oran tahmin kurulduğu anda dondurulur: bütün geçmişin ve son beş yılın oranından yüksek olanı alınır (piyasa uzun süre tek yöne giderken hep o yönü söylemek karneyi geçmesin diye). Değişmeyen fiyat tutmadı sayılır. Tek tahminin tutması bir şey göstermez; hüküm toplamdan çıkar.": "Die Messung beginnt mit dem Schlusskurs des ersten Geschäftstags nach der Prognose; Bewegungen vor diesem Tag zählen nicht. Die Basisrate wird beim Erstellen der Prognose eingefroren: Es gilt der höhere Wert aus der Rate der gesamten Historie und der Rate der letzten fünf Jahre (damit es für die Bilanz nicht reicht, in einem lange einseitigen Markt immer dieselbe Richtung zu nennen). Ein unveränderter Kurs gilt als nicht eingetroffen. Eine einzelne eingetroffene Prognose zeigt nichts; das Urteil ergibt sich aus der Summe."
+    "Ölçüm tahminden sonraki ilk iş gününün kapanışında başlar; o günden önceki hareket sayılmaz. Taban oran tahmin kurulduğu anda dondurulur: bütün geçmişin ve son beş yılın oranından yüksek olanı alınır (piyasa uzun süre tek yöne giderken hep o yönü söylemek karneyi geçmesin diye). Değişmeyen fiyat tutmadı sayılır. Tek tahminin tutması bir şey göstermez; hüküm toplamdan çıkar.": "Die Messung beginnt mit dem Schlusskurs des ersten Geschäftstags nach der Prognose; Bewegungen vor diesem Tag zählen nicht. Die Basisrate wird beim Erstellen der Prognose eingefroren: Es gilt der höhere Wert aus der Rate der gesamten Historie und der Rate der letzten fünf Jahre (damit es für die Bilanz nicht reicht, in einem lange einseitigen Markt immer dieselbe Richtung zu nennen). Ein unveränderter Kurs gilt als nicht eingetroffen. Eine einzelne eingetroffene Prognose zeigt nichts; das Urteil ergibt sich aus der Summe.",
+    "Güncel haberleri de ara": "Auch aktuelle Nachrichten durchsuchen",
+    "Güncel durum sorusunda ve Zincir kur'da son haberler de kullanılır; bulunan haberler sabit olay türlerine çevrilir (YZ çıkarımı). Kapalıyken sadece ölçülen olaylar kullanılır.": "Bei einer Frage zur aktuellen Lage und bei „Kette bauen“ werden auch aktuelle Nachrichten verwendet; die gefundenen Nachrichten werden festen Ereignistypen zugeordnet (KI-Ableitung). Wenn aus, werden nur gemessene Ereignisse verwendet.",
+    "Haber kaynağı": "Nachrichtenquelle",
+    "Haber siteleri: CNBC, MarketWatch, Investing.com, Bloomberg HT ve AA'nın RSS başlıkları okunur, Gemini önemli olanları seçer (ücretsiz anahtar yeter; sadece başlık okunur). Google araması: Gemini hedef için Google'da arar (ücretli anahtar ister, anahtarlar.env: GEMINI_UCRETLI_API_KEY; aramalar aylık sınıra sayılır).": "Nachrichtenseiten: Die RSS-Schlagzeilen von CNBC, MarketWatch, Investing.com, Bloomberg HT und AA werden gelesen und Gemini wählt die wichtigen aus (ein kostenloser Schlüssel genügt; es werden nur Schlagzeilen gelesen). Google-Suche: Gemini sucht bei Google nach dem Ziel (braucht einen kostenpflichtigen Schlüssel, anahtarlar.env: GEMINI_UCRETLI_API_KEY; Suchen zählen auf die Monatsobergrenze).",
+    "Haber siteleri (RSS, ücretsiz)": "Nachrichtenseiten (RSS, kostenlos)",
+    "Google araması (ücretli)": "Google-Suche (kostenpflichtig)",
+    "Başlıklar son 3 saat içinde taranmıştı; o sonuç kullanıldı.": "Die Schlagzeilen wurden in den letzten 3 Stunden bereits durchsucht; dieses Ergebnis wurde verwendet.",
+    "Okunamayan kaynaklar:": "Nicht lesbare Quellen:",
+    "Tarama zamanı:": "Scanzeitpunkt:",
+    "Yeniden tara": "Erneut scannen",
+    "Başlıkları şimdi yeniden okur ve tarar; arama sınırına sayılmaz.": "Liest und durchsucht die Schlagzeilen jetzt erneut; zählt nicht auf die Suchobergrenze.",
+    "Genel gündem (RSS)": "Allgemeine Nachrichtenlage (RSS)",
+    "İlişki istatistiği → Soru bölümündeki \"Güncel haberleri de ara\" seçeneği, kaynak olarak Google araması seçiliyken Gemini'nin Google aramasını kullanır (ücretli anahtar); haber siteleri (RSS) seçiliyken bu sınıra sayılmaz. Aramalar aylık sayılır; sınıra gelince arama yapılmaz, sadece ölçülen olaylar gösterilir. Aynı hedef aynı gün ikinci kez aranmaz. Otomatik (zamanlanmış) arama yoktur.": "Die Option „Auch aktuelle Nachrichten durchsuchen“ unter Zusammenhangsstatistik → Frage nutzt die Google-Suche von Gemini (kostenpflichtiger Schlüssel), wenn als Quelle die Google-Suche gewählt ist; bei gewählten Nachrichtenseiten (RSS) zählt sie nicht auf diese Obergrenze. Suchen werden pro Monat gezählt; bei Erreichen der Obergrenze wird nicht gesucht und es werden nur gemessene Ereignisse angezeigt. Dasselbe Ziel wird am selben Tag nicht zweimal gesucht. Es gibt keine automatischen (geplanten) Suchen.",
+    "Diğer (listede karşılığı yok)": "Sonstige (nicht in der Liste)",
+    "Haber satırları YZ çıkarımıdır: Gemini'nin haber sitelerinin RSS başlıklarından seçip olay türüne çevirdiği başlıklar. Sadece başlık okunur, haberin metni okunmaz; çeviri yanlış olabilir. Ölçüm değildir: satırdaki geçmiş etki o olay türünün geçmiş örneklerinden gelir.": "Nachrichtenzeilen sind KI-Ableitung: Schlagzeilen, die Gemini aus den RSS-Feeds von Nachrichtenseiten ausgewählt und einem Ereignistyp zugeordnet hat. Es wird nur die Schlagzeile gelesen, nicht der Artikel; die Zuordnung kann falsch sein. Sie sind keine Messung: Die frühere Wirkung in einer Zeile stammt aus früheren Fällen dieses Ereignistyps."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -2907,6 +2919,8 @@
     "{n} günde düşer": "fällt innerhalb von {1} Tagen",
     "{n} işlem günü kaldı": "noch {1} Handelstage",
     "{} ana tahmin süresini bekliyor. Karneye sadece her cevabın ilk zinciri (modelin en olası bulduğu) girer: {} alternatif zincir ve aynı seride penceresi üst üste binen {} tahmin sayılmaz.": "{1} Hauptprognosen warten auf den Ablauf ihrer Frist. In die Bilanz geht nur die erste Kette jeder Antwort ein (die das Modell für am wahrscheinlichsten hält): {2} alternative Ketten und {3} Prognosen, deren Fenster sich auf derselben Reihe mit einem anderen überschneidet, werden nicht gezählt.",
-    "{} tahmin ileri teste yazıldı ({} yeni): süresi dolunca gerçekleşenle karşılaştırılır, durum Gelişmiş → Kayıt bölümünde. Karneye sadece ana tahmin girer.": "{1} Prognosen wurden für den Forward-Test protokolliert ({2} neu): Nach Ablauf der Frist werden sie mit dem tatsächlichen Verlauf verglichen; den Status siehst du unter Erweitert → Protokoll. In die Bilanz geht nur die Hauptprognose ein."
+    "{} tahmin ileri teste yazıldı ({} yeni): süresi dolunca gerçekleşenle karşılaştırılır, durum Gelişmiş → Kayıt bölümünde. Karneye sadece ana tahmin girer.": "{1} Prognosen wurden für den Forward-Test protokolliert ({2} neu): Nach Ablauf der Frist werden sie mit dem tatsächlichen Verlauf verglichen; den Status siehst du unter Erweitert → Protokoll. In die Bilanz geht nur die Hauptprognose ein.",
+    "Haber başlıkları tarandı: {} başlık, {} tanesi önemli bulundu.": "Schlagzeilen durchsucht: {1} Schlagzeilen, {2} als wichtig eingestuft.",
+    "Hiçbir haber kaynağı okunamadı ({})": "Keine Nachrichtenquelle konnte gelesen werden ({1})"
   }
 }

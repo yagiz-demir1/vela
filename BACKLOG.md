@@ -805,9 +805,9 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 - Model tek çağrıda numaralı başlıkları tarar; sadece listedeki olay kodları ve var olan numaralar kabul edilir, en çok 10 satır; başlıklar istemde "veri" olarak işaretlidir
 - Sonuç `situation.run` ile aynı biçimdedir (soru kutusu ve zincir kipi değişmeden kullanır); 3 saat içinde yeniden tarama yapılmaz ("Yeniden tara" hariç); her tarama haber kaydına yazılır (başlık, bağlantı, tür, tek cümle özet; haber metni yok)
 - `POST /api/causal/ask` `news_source` alır: "rss" (varsayılan) ya da "google"; arayüzde seçim kutusu, tarama satırında taranan başlık sayısı ve okunamayan kaynaklar
-- Yeni metinlerin İngilizcesi
+- Yeni metinlerin İngilizcesi ve Almancası
 
-**Dokunulacak dosyalar:** `src/vela/causal/headlines.py` (yeni), `src/vela/causal/ask.py`, `src/vela/web/causal_api.py`, `src/vela/web/app.py`, `src/vela/web/static/js/api.js`, `src/vela/web/static/js/causal-ask.js`, `src/vela/web/static/index.html`, `src/vela/web/static/i18n/en.json`, `tests/tarayici/sunucu.py`, testler.
+**Dokunulacak dosyalar:** `src/vela/causal/headlines.py` (yeni), `src/vela/causal/ask.py`, `src/vela/web/causal_api.py`, `src/vela/web/app.py`, `src/vela/web/static/js/api.js`, `src/vela/web/static/js/causal-ask.js`, `src/vela/web/static/index.html`, `src/vela/web/static/i18n/en.json`, `src/vela/web/static/i18n/de.json`, `tests/tarayici/sunucu.py`, testler.
 
 **Kapsam dışı:** Başlığın bağlantısını açıp okumak (G-478); üç bölümlü arayüz (G-479); basın başlıklarının saatlik gizli arşive (vela-veri) eklenmesi; zamanlanmış kendiliğinden tarama.
 
@@ -819,9 +819,9 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 - Okunan sayfadan sadece düz metnin ilk bölümü modele gider; kayda metin yazılmaz
 - Okunamayan sayfa akışı durdurmaz; satır "sadece başlık" olarak işaretlenir
 - Sayfa metni istemde "veri" olarak işaretlidir; içindeki talimat uygulanmaz
-- Yeni metinlerin İngilizcesi
+- Yeni metinlerin İngilizcesi ve Almancası
 
-**Dokunulacak dosyalar:** `src/vela/causal/headlines.py`, `src/vela/web/causal_api.py`, `src/vela/web/app.py`, `src/vela/web/static/js/api.js`, `src/vela/web/static/js/causal-ask.js`, `src/vela/web/static/i18n/en.json`, testler.
+**Dokunulacak dosyalar:** `src/vela/causal/headlines.py`, `src/vela/web/causal_api.py`, `src/vela/web/app.py`, `src/vela/web/static/js/api.js`, `src/vela/web/static/js/causal-ask.js`, `src/vela/web/static/i18n/en.json`, `src/vela/web/static/i18n/de.json`, testler.
 
 **Kapsam dışı:** Ücret duvarını aşmak; sayfa metnini saklamak; Google ile teyit (ücretli anahtar gelince ayrı görev).
 
@@ -833,8 +833,8 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 - Olay türü → bütün sektör serileri tablosu: her satırda oran, taban oran, n, düzeltilmiş hüküm; örnek azsa "örnek az"
 - Olay türü → piyasa göstergeleri (BIST 100, dolar/TL, petrol, altın, S&P 500, ABD 10 yıllık, VIX, dolar endeksi) tablosu, aynı kurallarla
 - Arayüzde üç düğme; serbest soru kutusu ve zincir kipi yerinde kalır
-- Yeni metinlerin İngilizcesi
+- Yeni metinlerin İngilizcesi ve Almancası
 
-**Dokunulacak dosyalar:** `src/vela/causal/analog.py`, `src/vela/causal/ask.py`, `src/vela/web/causal_api.py`, `src/vela/web/app.py`, `src/vela/web/static/js/api.js`, `src/vela/web/static/js/causal-ask.js`, `src/vela/web/static/js/causal.js`, `src/vela/web/static/index.html`, `src/vela/web/static/css/app.css`, `src/vela/web/static/i18n/en.json`, testler.
+**Dokunulacak dosyalar:** `src/vela/causal/analog.py`, `src/vela/causal/ask.py`, `src/vela/web/causal_api.py`, `src/vela/web/app.py`, `src/vela/web/static/js/api.js`, `src/vela/web/static/js/causal-ask.js`, `src/vela/web/static/js/causal.js`, `src/vela/web/static/index.html`, `src/vela/web/static/css/app.css`, `src/vela/web/static/i18n/en.json`, `src/vela/web/static/i18n/de.json`, testler.
 
-**Kapsam dışı:** Yeni olay türü; sektör tanımlarının değişmesi; "Nedensellik" adının değişmesi (ayrı iş).
+**Kapsam dışı:** Yeni olay türü; sektör tanımlarının değişmesi; sekme adı (G-531 ile "İlişki istatistiği" oldu).
