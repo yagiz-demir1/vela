@@ -645,3 +645,19 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 **Dokunulacak dosyalar:** `src/vela/causal/situation.py`, `src/vela/web/causal_api.py`, `src/vela/web/app.py` (sahte arama parametresi), `src/vela/web/static/js/api.js`, `src/vela/web/static/js/causal-ask.js`, `src/vela/web/static/js/causal.js`, `src/vela/web/static/index.html`, `src/vela/web/static/css/app.css`, `src/vela/web/static/i18n/en.json`, testler (`tests/tarayici/sunucu.py` dahil).
 
 **Kapsam dışı:** Kayıttaki haberlerin olay kütüphanesine geçmiş olarak girmesi (önce yeterince kayıt birikmeli); soru sınıflamasının (ücretsiz anahtar) önbelleği; haber metni.
+
+## [x] G-471: Olaydan sonra hareketin büyüklüğü de ölçülsün (Yağız seçimi 12.12)
+
+**Hedef:** Olay tabanlı ölçüm yön yanında "olaydan sonra büyük hareket olasılığı"nı da versin: yönü değiştirmeyen ama hedefi oynatan olay (jeopolitik gerilim, faiz kararı, kur şoku) görünür olsun.
+
+**Bitme şartı (test):**
+- `analog.big_moves`: pencere hareketinin mutlak değeri, hedefin kendi son bir yılında bitmiş pencerelerinin en büyük %10'u içindeyse "büyük"; eşik geleceği okumaz (tablonun başı tek başına aynı sonucu verir), taban oran yaklaşık %10
+- `analog.event_effect` cevabında `magnitude`: pencere başına büyük hareket sıklığı, taban oran, mutlak hareket ortancaları, p, hüküm ("buyuk" / "kucuk" / "fark yok" / "yetersiz"). Rastgele yönde şok "buyuk" bulunur ama yön "fark yok" kalır; oynak dönemde kümelenen olaylar yanlış alarm vermez; az örnek "yetersiz"
+- Hisse görünümü: her türde `size` (hüküm, en güçlü pencere, kalıcılık); yön ve büyüklük satırları tek ailede düzeltilir; ilgisiz olaylarda yanlış alarm sınırı korunur
+- Soru cevabı: olay kartında büyüklük hükmü ve cümlesi; güncel durum satırında büyüklük; "büyük hareket" tanımı ve oynaklık kümelenmesi uyarısı cevapta yazılı
+- İleri test: belirgin büyüklük cevabı ayrı tahmin olarak yazılır (`measure` = "buyukluk"), yeni olaylarda büyük hareket sayılarak sınanır; eski kayıtlar yön sayılır
+- Ekran: olay kartı, hisse görünümünde ayrı tablo, Kayıt tablosunda tahmin metni; yeni metinlerin İngilizcesi
+
+**Dokunulacak dosyalar:** `src/vela/causal/analog.py`, `src/vela/causal/stock_view.py`, `src/vela/causal/ask.py`, `src/vela/causal/forward.py`, `src/vela/web/static/js/causal-ask.js`, `src/vela/web/static/js/causal.js`, `src/vela/web/static/i18n/en.json`, testler.
+
+**Kapsam dışı:** Olay gününü dışarıda bırakan "sonraki günler" penceresi; büyüklük eşiğinin ayarlanabilir olması; zincir aramasında büyüklük (orada `tail` sonucu zaten var); GDELT (G-428).

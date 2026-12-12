@@ -80,6 +80,82 @@ def test_no_effect_rarely_gives_a_verdict():
     assert alarms <= 2  # yanlış alarm ≤ %10 (üç pencere birlikte)
 
 
+# --- G-471: hareketin büyüklüğü (yön değil) --------------------------------------------------------------------------
+
+def _shock_panel(seed=0, shock=0.0, hikes=60, calm=False, late_regime=False):
+    """Faiz artırımı gününde hedef **rastgele yönde** `shock` kadar ek hareket eder (yön etkisi yok, büyüklük var).
+    `calm`: o gün ve ertesi gün hedef hiç oynamaz. `late_regime`: tablonun ikinci yarısı üç kat oynaktır ve bütün artırımlar
+    o yarıdadır; artırım günlerinin kendine özgü bir etkisi yoktur."""
+    rng = np.random.default_rng(seed)
+    n = len(DAYS)
+    ret = rng.normal(0.0003, 0.012, n)
+    low = 300
+    if late_regime:
+        ret[n // 2:] *= 3
+        low = n // 2 + 300
+    hike_days = np.sort(rng.choice(np.arange(low, n - 60), size=hikes, replace=False))
+    ret[hike_days] += shock * rng.choice([-1.0, 1.0], size=hikes)
+    if calm:
+        ret[hike_days] = 0.0
+        ret[hike_days + 1] = 0.0  # tepki penceresi olay gününü ve ertesi günü kapsar
+    rate = np.full(n, 10.0)
+    for day in hike_days:
+        rate[day:] += 0.5
+    panel = pd.DataFrame({TARGET: 100 * np.cumprod(1 + ret)}, index=DAYS)
+    panel["faiz:TRY"] = rate
+    return panel
+
+
+def test_big_move_is_judged_against_the_targets_own_last_year_and_never_reads_ahead():
+    panel = _shock_panel()
+    big = analog.big_moves(panel, TARGET, 1)
+    known = big.dropna()
+    assert set(known.unique()) <= {0.0, 1.0} and 0.07 < known.mean() < 0.14  # tanım gereği yaklaşık %10
+    assert known.index.min() >= DAYS[analog.sharp.WINDOW]  # ilk bir yılda eşik yok
+    for cut in (900, 1500, 2600):  # tablonun başı tek başına aynı sonucu verir: eşik geleceği okumaz
+        part = analog.big_moves(panel.iloc[:cut], TARGET, 1).dropna()
+        assert part.equals(known.reindex(part.index))
+    week = analog.big_moves(panel, TARGET, 5)
+    size = analog.window_returns(panel, TARGET, 5).abs()
+    day = week.dropna().index[400]
+    position = DAYS.get_loc(day)
+    finished = size.iloc[position - 6 - analog.sharp.WINDOW + 1:position - 6 + 1]  # D'den önce bitmiş son 252 pencere
+    assert week[day] == float(size[day] >= finished.quantile(1 - analog.BIG_TAIL))
+
+
+def test_shock_in_a_random_direction_is_found_as_big_moves_not_as_direction():
+    panel = _shock_panel(shock=0.04)
+    result = analog.event_effect(panel, events.library(panel), KIND, TARGET)
+    reaction = result["magnitude"][0]
+    assert [w["days"] for w in result["magnitude"]] == [1, 5, 20]
+    assert reaction["verdict"] == "buyuk" and reaction["n"] >= 50 and reaction["p_adjusted"] < 0.05
+    assert reaction["rate"] > reaction["base_rate"] + 0.3 and 0.07 < reaction["base_rate"] < 0.14
+    assert reaction["median_event"] > 2 * reaction["median_base"] > 0  # hareketin boyu (mutlak değer)
+    assert reaction["p_adjusted"] == pytest.approx(min(1.0, 3 * reaction["p_raw"]))
+    assert result["windows"][0]["verdict"] == "fark yok"  # yön rastgele: yükselme sıklığı değişmez
+
+
+def test_days_on_which_the_target_does_not_move_give_fewer_big_moves():
+    panel = _shock_panel(calm=True, hikes=120)
+    reaction = analog.event_effect(panel, events.library(panel), KIND, TARGET)["magnitude"][0]
+    assert reaction["verdict"] == "kucuk" and reaction["rate"] < reaction["base_rate"]
+
+
+def test_events_inside_a_volatile_period_are_not_called_big_just_because_of_the_period():
+    alarms = 0
+    for seed in range(20):
+        panel = _shock_panel(seed=seed, late_regime=True)
+        rows = analog.event_effect(panel, events.library(panel), KIND, TARGET, permutations=200)["magnitude"]
+        alarms += any(w["verdict"] in ("buyuk", "kucuk") for w in rows)
+    assert alarms <= 2  # eşik son bir yıla göre: oynak dönemin kendisi "büyük hareket" sayılmaz
+
+
+def test_few_events_give_no_size_verdict_either():
+    panel = _shock_panel(shock=0.05, hikes=12)
+    rows = analog.event_effect(panel, events.library(panel), KIND, TARGET)["magnitude"]
+    assert all(w["verdict"] == "yetersiz" and w["n"] < 30 for w in rows)
+
+
 def test_unknown_type_or_target_is_an_error_and_missing_history_is_empty():
     panel, _ = _panel()
     library = events.library(panel)

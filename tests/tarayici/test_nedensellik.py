@@ -12,10 +12,11 @@ ENERJI = "close:sektor:BIST/Enerji"
 BANKA = "close:sektor:BIST/Banka"
 
 
-def _write_panel(second_link: bool = False, geopolitics: bool = False) -> None:
+def _write_panel(second_link: bool = False, geopolitics: bool = False, shake: bool = False) -> None:
     """Sahte hizalanmış tablo: petrol düşünce ertesi gün enerji sektörü düşer. `second_link`: enerjiden bir gün
     sonra banka da aynı yöne gider (iki adımlı gerçek zincir, G-371). `geopolitics`: jeopolitik risk endeksinin eylem
-    sütunu da vardır (G-427): "savaş ya da çatışma" türünün geçmiş örnekleri oluşur."""
+    sütunu da vardır (G-427): "savaş ya da çatışma" türünün geçmiş örnekleri oluşur. `shake`: petrolün sert düştüğü
+    gün BIST 100 **rastgele yönde** sert oynar (G-471): yön etkisi yok, büyük hareket var."""
     folder = Path(os.environ["VELA_NEDENSELLIK_DIR"])
     folder.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(3)
@@ -29,6 +30,9 @@ def _write_panel(second_link: bool = False, geopolitics: bool = False) -> None:
         bank[1:] += 0.014 * np.sign(energy[:-1])
     data = {"close:BZ=F": oil, "close:USDTRY=X": rng.normal(0, 0.005, n), "close:XU100.IS": rng.normal(0, 0.015, n),
             ENERJI: energy, BANKA: bank}
+    if shake:
+        data["close:XU100.IS"] = data["close:XU100.IS"] + np.where(
+            oil < -0.035, 0.06 * np.random.default_rng(11).choice([-1.0, 1.0], size=n), 0.0)
     panel = pd.DataFrame({k: 100 * np.cumprod(1 + v) for k, v in data.items()}, index=days)
     panel["olay:tcmb_faiz"] = 0.0
     if geopolitics:
@@ -397,7 +401,8 @@ def test_event_question_shows_measured_effect_and_labels_what_could_not_be_measu
     cards = app.page.locator("#nd-tek-sonuc .nd-kart")
     assert cards.count() == 2
     assert "Brent" in cards.nth(0).inner_text() and "olağan günlerde bu oran" in cards.nth(0).inner_text()
-    assert cards.nth(0).locator("table tbody tr").count() == 3  # tepki, 1 hafta, 1 ay
+    assert cards.nth(0).locator("table").first.locator("tbody tr").count() == 3  # yön: tepki, 1 hafta, 1 ay
+    assert cards.nth(0).locator("details table tbody tr").count() == 3  # G-471: büyüklük tablosu ayrıntıda
     assert "geçmiş veri yok" in cards.nth(1).inner_text()
     assert app.page.inner_text("#nd-durum") == "Bitti."
     assert app.problems == []
@@ -421,6 +426,38 @@ def test_geopolitical_answer_says_its_past_examples_come_from_a_proxy_index(app)
     app.page.click("#nd-tek-sor")
     app.page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('birlikte düzeltildi')")
     assert "vekil ölçü" in app.page.inner_text("#nd-tek-sonuc")
+    assert app.problems == []
+
+
+def test_event_that_shakes_the_target_in_either_direction_is_shown_as_big_moves(app):
+    """G-471: yönü değiştirmeyen ama hedefi oynatan olay "büyük hareket" olarak görünür: olay kartında, hisse
+    görünümünde ve ileri test kaydında (büyüklük tahmini)."""
+    _write_panel(shake=True)
+    app.open()
+    _open(app, "soru")
+    app.page.wait_for_function("() => !document.querySelector('#nd-tek-sor').disabled")
+    app.page.fill("#nd-tek-metin", "Petrol düşerse BIST 100 ne olur?")
+    app.page.click("#nd-tek-sor")
+    app.page.wait_for_selector("#nd-tek-sonuc .nd-kart")
+    card = app.page.locator("#nd-tek-sonuc .nd-kart").nth(0).inner_text()
+    assert "Belirgin fark yok" in card and "Büyük hareket olağandan sık" in card  # yön yok, büyüklük var
+    assert "kadarında büyük hareket etti" in card
+    text = app.page.inner_text("#nd-tek-sonuc")
+    assert "en büyük %10" in text and "oynaklık kümelenmesi" in text  # tanım ve uyarı yazılı
+    assert "1 belirgin sonuç ileri testte izleniyor (1 yeni)" in text
+    app.page.fill("#nd-tek-metin", "BIST 100")
+    app.page.click("#nd-tek-sor")
+    app.page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('birlikte düzeltildi')")
+    assert "hareket büyüklüğünde belirgin fark var" in app.page.inner_text("#nd-tek-sonuc")
+    row = app.page.inner_text("#nd-tek-sonuc table.nd-tek-buyukluk tbody tr >> nth=0")
+    assert "Brent" in row and "Büyük hareket olağandan sık" in row
+    assert "en büyük %10" in app.page.inner_text("#nd-tek-sonuc")
+    app.page.click("#nd-eski-ac")
+    app.page.click("#nedensellik .alt-sekme[data-bolum='kayit']")
+    app.page.wait_for_selector("#nd-olay-ileri table tbody tr")
+    row = app.page.locator("#nd-olay-ileri table tbody tr", has_text="Brent").first.inner_text()
+    assert "sık büyük hareket eder" in row and "Bekliyor" in row
+    assert "büyük hareket sıklığıdır" in app.page.inner_text("#nd-olay-ileri")
     assert app.problems == []
 
 

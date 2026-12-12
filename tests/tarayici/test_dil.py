@@ -310,7 +310,7 @@ def test_english_first_run_guide(fresh_app):
 def test_english_causal_page_shows_no_turkish_text(app):
     from test_nedensellik import BANKA, ENERJI, _write_panel
 
-    _write_panel(geopolitics=True)  # G-427: "vekil ölçü" notu da çevrilir
+    _write_panel(geopolitics=True, shake=True)  # G-427: "vekil ölçü" notu; G-471: büyük hareket metinleri de çevrilir
     open_in(app, "en")
     app.open_workshop("nedensellik")
     app.page.wait_for_function("() => document.querySelector('#nd-veri').textContent.startsWith('Data: 2001')")
@@ -380,13 +380,15 @@ def test_english_causal_page_shows_no_turkish_text(app):
     app.page.fill("#nd-tek-metin", "Petrol düşerse ne olur?")
     app.page.select_option("#nd-tek-hedef", ENERJI)
     app.page.click("#nd-tek-sor")
-    app.page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('tracked in the forward test')")
+    # önceki (güncel durum) cevabında da izleme notu olabilir: yeni cevap "Event effect" kipiyle ayırt edilir
+    app.page.wait_for_function("() => ['Event effect', 'tracked in the forward test'].every((text) => document.querySelector('#nd-tek-sonuc').textContent.includes(text))")
     assert turkish_leftovers(app) == []
     app.page.click("#nedensellik .alt-sekme[data-bolum='kayit']")
     app.page.wait_for_selector("#nd-karne table tbody tr")
     assert "Your chains" in app.page.inner_text("#nd-karne")
-    app.page.wait_for_selector("#nd-olay-ileri table tbody tr")
-    assert "rises less often than usual" in app.page.inner_text("#nd-olay-ileri")
+    # tabloda önceki sorulardan büyüklük tahminleri zaten var: yeni yön tahmininin satırı beklenir
+    app.page.wait_for_function("() => document.querySelector('#nd-olay-ileri').textContent.includes('rises less often than usual')")
+    assert "moves big more often than usual" in app.page.inner_text("#nd-olay-ileri")  # G-471: büyüklük tahmini
     app.page.wait_for_function("() => document.querySelector('#nd-karne').textContent.includes('Event predictions:')")
     assert turkish_leftovers(app) == []
     assert app.problems == []

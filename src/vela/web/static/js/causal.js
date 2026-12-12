@@ -796,7 +796,10 @@ function chainCardNodes(card) {
 
 // G-425: soru kutusunun belirgin cevapları; kayıttan sonraki olaylarla sınanır.
 const CLAIM_STATUS = { tutuyor: ['Tutuyor', 'tamam'], tutmuyor: ['Tutmuyor', 'uyari'], bekliyor: ['Bekliyor', 'bilgi'], hata: ['Hata', 'uyari'] };
-const CLAIM_DIRECTION = { yukari: 'olağandan sık yükselir', asagi: 'olağandan seyrek yükselir' };
+const CLAIM_DIRECTION = {
+  yukari: 'olağandan sık yükselir', asagi: 'olağandan seyrek yükselir',
+  buyuk: 'olağandan sık büyük hareket eder', kucuk: 'olağandan seyrek büyük hareket eder', // G-471: büyüklük tahmini
+};
 
 function eventForwardNodes(answer) {
   if (!answer.rows.length) {
@@ -811,7 +814,7 @@ function eventForwardNodes(answer) {
   });
   return [
     table(['Olay', 'Hedef', 'Pencere', 'Tahmin', 'Geçmiş oran', 'Olağan günler', 'Başlangıç', 'Yeni olay', 'Yeni oran', 'Durum'], rows),
-    element('p', 'soluk-not', `Sadece başlangıç gününden sonraki olaylar sayılır; parantez içi penceresi henüz kapanmamış olaylardır. Tutuyor: tahmin yönünde fark şansla açıklanamıyor. Tutmuyor: ${answer.min_events} yeni olay birikti ve fark hâlâ belirgin değil.`),
+    element('p', 'soluk-not', `Sadece başlangıç gününden sonraki olaylar sayılır; parantez içi penceresi henüz kapanmamış olaylardır. Tutuyor: tahmin yönünde fark şansla açıklanamıyor. Tutmuyor: ${answer.min_events} yeni olay birikti ve fark hâlâ belirgin değil. Büyük hareket tahminlerinde oranlar yükselme değil, büyük hareket sıklığıdır.`),
   ];
 }
 

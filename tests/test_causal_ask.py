@@ -101,6 +101,22 @@ def test_event_question_measures_the_named_event_on_the_target(tmp_path):
     assert len([row for row in register.all() if row.get("source") == ask.SOURCE]) == 1  # aynı soru aynı gün bir kez
 
 
+def test_event_answer_also_says_whether_the_target_moves_big_whatever_the_direction(tmp_path):
+    """G-471: yönü değiştirmeyen ama hedefi oynatan olay "büyük hareket" hükmüyle cevaplanır; ölçülmeyen türde hüküm yok."""
+    model = FakeAsk({"mode": "olay", "events": ["faiz_artis:TRY", "faiz_artis:EUR"], "target": TARGET})
+    result, register = _answer("TCMB faiz artırırsa XYZ ne olur?", tmp_path, panel=_panel(hike_shock=0.04), ask=model)
+    hike, few = result["effects"]
+    assert hike["verdict"] == "fark yok" and hike["size"]["verdict"] == "buyuk" and hike["size"]["lasts"] >= 1
+    assert [w["days"] for w in hike["magnitude"]] == [1, 5, 20]
+    assert hike["size"]["best"]["rate"] > hike["size"]["best"]["base_rate"] + 0.3
+    assert few["magnitude"] == [] and few["size"] == {"verdict": "yetersiz", "best": None, "lasts": 0}
+    assert "en büyük %10" in result["size_note"] and "oynaklık kümelenmesi" in result["size_note"]
+    logged = [row for row in register.all() if row.get("source") == ask.SOURCE]
+    assert len(logged[0]["screened_p"]) + logged[0]["screened_more"] == 6  # üç yön + üç büyüklük penceresi denendi
+    view = _answer("XYZ", tmp_path / "v", panel=_panel(hike_shock=0.04))[0]["view"]
+    assert view["direct"][0]["size"]["verdict"] == "buyuk" and "en büyük %10" in view["size_note"]
+
+
 def test_event_without_history_or_with_few_samples_is_labelled_not_measured(tmp_path):
     model = FakeAsk({"mode": "olay", "events": ["jeopolitik:catisma", "faiz_artis:EUR", "jeopolitik:tehdit"],
                      "target": TARGET})

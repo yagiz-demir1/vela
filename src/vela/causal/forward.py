@@ -40,7 +40,8 @@ EVENT_FILE = "olay-ileri.jsonl"
 ALPHA = 0.05
 MIN_EVENTS = 30
 _CLAIM_LOCK = threading.Lock()
-CLAIM_FIELDS = ("type", "target", "days", "direction", "p_up", "base_rate", "n", "title", "source")
+CLAIM_FIELDS = ("type", "target", "days", "direction", "p_up", "base_rate", "n", "title", "source", "measure")
+DIRECTION, SIZE = "yon", "buyukluk"  # tahminin ölçüsü (G-471); eski kayıtlarda alan yok: yön sayılır
 
 
 def start_after(now: pd.Timestamp | None = None) -> str:
@@ -107,12 +108,14 @@ class EventLog(trials.Register):
                          Path(os.environ.get("VELA_NEDENSELLIK_DIR") or trials.DEFAULT_DIR) / EVENT_FILE)
 
     def add_claim(self, claim: dict, *, start: str) -> dict | None:
-        """Tahmini yazar; aynı olay türü + hedef + pencere kayıtta varsa yazmaz ve None döner."""
-        key = (claim["type"], claim["target"], int(claim["days"]))
-        if any((row.get("type"), row.get("target"), row.get("days")) == key for row in self.all()):
+        """Tahmini yazar; aynı olay türü + hedef + pencere + ölçü (yön / büyüklük) kayıtta varsa yazmaz, None döner."""
+        key = (claim["type"], claim["target"], int(claim["days"]), claim.get("measure") or DIRECTION)
+        if any((row.get("type"), row.get("target"), row.get("days"), row.get("measure") or DIRECTION) == key
+               for row in self.all()):
             return None
         record = {field: claim.get(field) for field in CLAIM_FIELDS}
-        record.update(days=int(claim["days"]), start=pd.Timestamp(start).strftime("%Y-%m-%d"))
+        record.update(days=int(claim["days"]), start=pd.Timestamp(start).strftime("%Y-%m-%d"),
+                      measure=claim.get("measure") or DIRECTION)
         return self.add(record)
 
 
@@ -125,17 +128,23 @@ def log_claims(log: EventLog, claims: list[dict], now: pd.Timestamp | None = Non
 
 
 def check_event(panel: pd.DataFrame, library: pd.DataFrame, entry: dict, alpha: float = ALPHA) -> dict:
-    """Kayıttaki olay tahmininin başlangıçtan sonraki olaylarla ölçümü."""
+    """Kayıttaki olay tahmininin başlangıçtan sonraki olaylarla ölçümü. Yön tahmininde sayılan şey yükseliş,
+    büyüklük tahmininde (`measure` = "buyukluk", G-471) büyük harekettir (`analog.big_moves`); `ups` ve `p_up` ikisinde
+    de sayılan şeyin adedi ve oranıdır."""
     target, days, kind = entry["target"], int(entry["days"]), entry["type"]
     analog._check_target(panel, target)
+    measure = entry.get("measure") or DIRECTION
     start = pd.Timestamp(entry["start"])
     dates = library.loc[(library["type"] == kind) & (library["date"] >= start), "date"]
-    valid = analog.window_returns(panel, target, days).dropna()
+    if measure == SIZE:
+        valid = analog.big_moves(panel, target, days).dropna()
+    else:
+        valid = (analog.window_returns(panel, target, days).dropna() > 0).astype("float64")
     chosen = step._spaced(np.flatnonzero(valid.index.isin(dates)), days + 1)
     n = int(len(chosen))
-    ups = int((valid.to_numpy()[chosen] > 0).sum())
+    ups = int((valid.to_numpy()[chosen] > 0.5).sum())
     base = float(entry["base_rate"])
-    upward = entry["direction"] == "yukari"
+    upward = entry["direction"] in ("yukari", "buyuk")
     p_value = step.binomial_tails(ups, n, base)[0 if upward else 1] if n else None
     if n and p_value < alpha:
         status = "tutuyor"
@@ -146,7 +155,7 @@ def check_event(panel: pd.DataFrame, library: pd.DataFrame, entry: dict, alpha: 
     last = valid.index.max() if len(valid) else start
     return trials._clean({
         "id": entry.get("id"), "type": kind, "title": entry.get("title") or kind, "target": target, "days": days,
-        "direction": entry["direction"], "source": entry.get("source"), "start": entry["start"],
+        "direction": entry["direction"], "measure": measure, "source": entry.get("source"), "start": entry["start"],
         "claimed_p_up": entry.get("p_up"), "base_rate": base, "n": n, "ups": ups, "p_up": ups / n if n else None,
         "pending": int((dates > last).sum()), "p_value": p_value, "status": status})
 
