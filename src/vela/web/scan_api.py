@@ -125,7 +125,8 @@ def register_scan_routes(app: FastAPI, *, refresh_daily: Callable[[str], None], 
         sector = sector.strip()
         if sector:  # G-650: sadece o sektördeki hisseler
             listed = load_symbols()
-            in_sector = set(listed.loc[listed["sector"] == sector, "symbol"])
+            names = listed["sector"].where(listed["sector"].map(lambda v: isinstance(v, str)), "").str.strip()
+            in_sector = set(listed.loc[(listed["asset_class"] == "hisse") & (names == sector), "symbol"])
             symbols = [symbol for symbol in symbols if symbol in in_sector]
             if not symbols:
                 raise HTTPException(400, f"{universe} evreninde bu sektörde hisse yok: {sector}")
