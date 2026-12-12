@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from vela.data import pack_sync
 from vela.data.filenames import safe_stem
 
 
@@ -189,7 +190,8 @@ def load_prices(
     if cache_dir is None:
         # Klasör verilmezse VELA_CACHE_DIR (testler geçici klasöre ayarlar), yoksa .cache/prices.
         cache_dir = os.environ.get("VELA_CACHE_DIR", ".cache/prices")
-    fetch = source if source is not None else _fetch_yfinance
+    # G-621: gerçek kaynakta önce gece hazırlanan veri paketi; paketten sonraki günler ve paketsiz sembol Yahoo'dan.
+    fetch = source if source is not None else pack_sync.pack_first(_fetch_yfinance)
     req_start, req_end = pd.Timestamp(start), pd.Timestamp(end)
     stem = safe_stem(ticker)  # Windows: CON.DE gibi ayrılmış adlar (filenames.py)
     cache_path = Path(cache_dir) / f"{stem}.csv"

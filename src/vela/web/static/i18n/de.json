@@ -2338,7 +2338,11 @@
     "Henüz sembol yok: listeden seçip Ekle'ye bas.": "Noch keine Symbole: aus der Liste wählen und Hinzufügen drücken.",
     "Seçimden çıkar": "Aus der Auswahl entfernen",
     "Endeks, emtia ve diğerleri": "Indizes, Rohstoffe und Weitere",
-    "Önce test edilecek en az bir hisse ekle.": "Füge zuerst mindestens eine Aktie zum Testen hinzu."
+    "Önce test edilecek en az bir hisse ekle.": "Füge zuerst mindestens eine Aktie zum Testen hinzu.",
+    "Veri paketi henüz inmedi": "Datenpaket noch nicht heruntergeladen",
+    "Veri paketi kapalı: anahtar yok (anahtarlar.env → VELA_VERI_ANAHTARI)": "Datenpaket aus: kein Schlüssel (anahtarlar.env → VELA_VERI_ANAHTARI)",
+    "anahtar yok": "kein Schlüssel",
+    "Gece hazırlanan fiyat paketi (gizli vela-veri deposu, anahtarlar.env → VELA_VERI_ANAHTARI). Paketteki semboller Yahoo'ya gitmeden açılır; Yahoo sadece paketten sonraki günler ve paketsiz semboller için kullanılır.": "Über Nacht vorbereitetes Kurspaket (privates Repository vela-veri, anahtarlar.env → VELA_VERI_ANAHTARI). Symbole im Paket öffnen ohne Yahoo-Abfrage; Yahoo wird nur für Tage nach dem Paket und für Symbole außerhalb des Pakets genutzt."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -3047,6 +3051,9 @@
     "{} belirgin sonuç ileri testte izleniyor ({} yeni): kayıttan sonraki olaylarla sınanır, durum Diğer bölümler → Kayıt bölümünde.": "{1} klare Ergebnisse werden im Forward-Test verfolgt ({2} neu): Sie werden an späteren Ereignissen geprüft; den Status siehst du unter Weitere Bereiche → Protokoll.",
     "{} tahmin ileri teste yazıldı ({} yeni): süresi dolunca gerçekleşenle karşılaştırılır, durum Diğer bölümler → Kayıt bölümünde. Karneye sadece ana tahmin girer.": "{1} Prognosen wurden für den Forward-Test protokolliert ({2} neu): Nach Ablauf der Frist werden sie mit dem tatsächlichen Verlauf verglichen; den Status siehst du unter Weitere Bereiche → Protokoll. In die Bilanz geht nur die Hauptprognose ein.",
     "{}: jeopolitik risk endeksi ({}) sadece neden olabilir": "{1}: Der geopolitische Risikoindex ({2}) kann nur Ursache sein",
-    "{} çıkar": "{1} entfernen"
+    "{} çıkar": "{1} entfernen",
+    "Veri paketi: {}": "Datenpaket: {1}",
+    "Veri paketi henüz inmedi: {}": "Datenpaket noch nicht heruntergeladen: {1}",
+    "{} sembol": "{1} Symbole"
   }
 }

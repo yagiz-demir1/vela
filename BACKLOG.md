@@ -45,15 +45,17 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 - **Bitme şartı:** `tests/test_pack.py` (geri kurma ≤ 2e-5, temettüde eski yıllar bayt bayt aynı, değişmeyen içerik yazılmaz, sha256 doğru), `tests/test_nightly.py` (G-620 testleri).
 - **Kapsam dışı:** programın paketi okuması (G-621), finansallar (G-622), sunucu.
 
-## [ ] G-621: Veri paketi, 2. parça: program paketi indirir ve fiyatı önce oradan okur
-**Hedef:** Grafik ve testler paketteki sembolü Yahoo'ya gitmeden açar; Yahoo sadece pakette olmayan sembol ve paketten yeni günler için.
-**Bitme şartı (test):**
-- İçerik listesi en çok 12 saatte bir indirilir (`VELA_VERI_ANAHTARI`); sadece sha256'sı değişen dosyalar iner, sha256 tutmazsa dosya kullanılmaz
-- Paketteki sembolde `load_prices` kaynağı çağırmaz (isteğin sonu paketin son gününü geçmiyorsa); geçiyorsa sadece eksik son günler kaynaktan gelir
-- Pakette olmayan sembol ve anahtar yoksa eski yol aynen çalışır
-- Ayarlar → Veri'de paket durumu (tarih, boyut, sembol sayısı); en.json ve de.json anahtarları birlikte
-**Dokunulacak dosyalar:** `src/vela/data/pack_sync.py` (yeni), `src/vela/data/loader.py`, `web/` ayar ekranı, `static/i18n/en.json`, `static/i18n/de.json`, testler.
-**Kapsam dışı:** finansallar (G-622), sunucu adresi.
+## [x] G-621: Veri paketi, 2. parça: program paketi indirir ve fiyatı önce oradan okur
+- **Yapılan:** `data/pack_sync.py`: `sync` en çok 12 saatte bir (hata olursa 60 dk sonra) `veri-paketi` sürümünün içerik listesini
+  indirir, sadece sha256'sı değişen dosyaları alır ve denetler (tutmazsa eski dosya kalır); anahtar `VELA_VERI_ANAHTARI`.
+  `pack_first`: `load_prices` gerçek kaynakta önce paketten okur; paketin son gününden sonraki günler Yahoo'dan (son gün
+  kapanışı 1e-4'ten fazla farklıysa hepsi Yahoo'dan), Yahoo okunamazsa paketteki günler. Paket `<depo>/paket` altında.
+  Ayarlar → Veri: paket satırı (tarih, sembol, MB ya da "anahtar yok"); "Şimdi güncelle" paketi de hemen denetler.
+- **Dokunulacak dosyalar:** `src/vela/data/pack_sync.py` (yeni), `src/vela/data/loader.py`, `src/vela/web/data_refresh_api.py`,
+  `static/index.html`, `static/js/settings.js`, `static/i18n/en.json`, `static/i18n/de.json`, testler.
+- **Bitme şartı:** `tests/test_pack_sync.py` (13 test), `tests/test_veri_guncelleme_api.py::test_status_includes_the_data_pack`,
+  `tests/tarayici/test_ayarlar.py::test_data_section_shows_the_data_pack_state`.
+- **Kapsam dışı:** finansallar (G-622), sunucu adresi.
 
 ## [ ] G-622: Veri paketi, 3. parça: ABD ve diğer piyasaların finansalları gece indirilir
 **Hedef:** BIST gibi ABD (SEC) ve diğer (Yahoo) şirketlerin mali tabloları da gece hazırlanır; program önce hazır dosyayı okur.

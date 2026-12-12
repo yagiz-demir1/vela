@@ -2338,7 +2338,11 @@
     "Henüz sembol yok: listeden seçip Ekle'ye bas.": "No symbols yet: pick one from the list and press Add.",
     "Seçimden çıkar": "Remove from selection",
     "Endeks, emtia ve diğerleri": "Indices, commodities and others",
-    "Önce test edilecek en az bir hisse ekle.": "First add at least one stock to test."
+    "Önce test edilecek en az bir hisse ekle.": "First add at least one stock to test.",
+    "Veri paketi henüz inmedi": "Data pack not downloaded yet",
+    "Veri paketi kapalı: anahtar yok (anahtarlar.env → VELA_VERI_ANAHTARI)": "Data pack off: no key (anahtarlar.env → VELA_VERI_ANAHTARI)",
+    "anahtar yok": "no key",
+    "Gece hazırlanan fiyat paketi (gizli vela-veri deposu, anahtarlar.env → VELA_VERI_ANAHTARI). Paketteki semboller Yahoo'ya gitmeden açılır; Yahoo sadece paketten sonraki günler ve paketsiz semboller için kullanılır.": "Price pack prepared overnight (private vela-veri repository, anahtarlar.env → VELA_VERI_ANAHTARI). Symbols in the pack open without asking Yahoo; Yahoo is used only for days after the pack and for symbols not in it."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -3047,6 +3051,9 @@
     "{} belirgin sonuç ileri testte izleniyor ({} yeni): kayıttan sonraki olaylarla sınanır, durum Diğer bölümler → Kayıt bölümünde.": "{1} clear results are tracked in the forward test ({2} new): they are checked against later events; see More sections → Log for the status.",
     "{} tahmin ileri teste yazıldı ({} yeni): süresi dolunca gerçekleşenle karşılaştırılır, durum Diğer bölümler → Kayıt bölümünde. Karneye sadece ana tahmin girer.": "{1} predictions were logged for the forward test ({2} new): when the horizon ends they are compared with what happened; see More sections → Log for the status. Only the main prediction enters the scorecard.",
     "{}: jeopolitik risk endeksi ({}) sadece neden olabilir": "{1}: the geopolitical risk index ({2}) can only be a cause",
-    "{} çıkar": "Remove {1}"
+    "{} çıkar": "Remove {1}",
+    "Veri paketi: {}": "Data pack: {1}",
+    "Veri paketi henüz inmedi: {}": "Data pack not downloaded yet: {1}",
+    "{} sembol": "{1} symbols"
   }
 }
