@@ -99,6 +99,46 @@ function table(headers, rows) {
 
 // --- sütun seçimi ----------------------------------------------------------------------------------------------
 
+// G-476 (Yağız 12.12): nedenin yönü seriye göre adlandırılır. Değerler hep "down" / "up"; motor faiz ve makro gibi
+// çoğu gün değişmeyen serilerde olayı "değerin o yönde değiştiği gün" sayar. Takvim olayında yön yoktur.
+const WAY_PAIRS = [['nd-neden', 'nd-neden-yon'], ['nd-ara-neden', 'nd-ara-yon'], ['nd-derin-neden', 'nd-derin-yon']];
+
+function wayLabels(column, tail) {
+  if (column.startsWith('olay:')) return [['down', 'olay günü']];
+  if (column.startsWith('faiz:')) return [['down', 'indirim'], ['up', 'artırım']];
+  if (!column || column.startsWith('close:')) {
+    return tail ? [['down', 'sert düşüş (en kötü %10)'], ['up', 'sert yükseliş (en iyi %10)']] : [['down', 'sert düşüş'], ['up', 'sert yükseliş']];
+  }
+  return [['down', 'düştü (yeni değer)'], ['up', 'yükseldi (yeni değer)']];
+}
+
+function syncWay(causeId, wayId) {
+  const way = $(wayId);
+  const labels = wayLabels($(causeId).value, wayId === 'nd-neden-yon');
+  // Karşılaştırma `data-ad` ile: görünen yazı seçili dile çevrilmiş olabilir
+  if (labels.length === way.options.length && labels.every(([value, label], i) => way.options[i].value === value && way.options[i].dataset.ad === label)) return;
+  const previous = way.value;
+  way.replaceChildren(...labels.map(([value, label]) => {
+    const option = element('option', '', label);
+    option.value = value;
+    option.dataset.ad = label;
+    return option;
+  }));
+  if (labels.some(([value]) => value === previous)) way.value = previous;
+}
+
+/** Nedenin yönünü kurar: liste seriye göre yenilenir; istenen yön listede yoksa (takvim olayında tek seçenek) ilki seçilir. */
+function setWay(direction) {
+  syncWay('nd-neden', 'nd-neden-yon');
+  const way = $('nd-neden-yon');
+  way.value = direction;
+  if (way.value !== direction) way.selectedIndex = 0;
+}
+
+function syncWays() {
+  for (const [causeId, wayId] of WAY_PAIRS) syncWay(causeId, wayId);
+}
+
 const OWN_CHAIN = '#nd-neden, #nd-adimlar select.nd-sutun';
 
 function fillSelect(select, keep = true, list = groups) {
@@ -144,6 +184,7 @@ async function loadColumns() {
     $('nd-derin-neden').value = 'close:BZ=F';
     cause.dataset.ilk = '1';
   }
+  syncWays();
   const sharp = $('nd-sert-sutun');
   if (!sharp.dataset.ilk && [...sharp.options].some((o) => o.value === 'close:XU100.IS')) {
     sharp.value = 'close:XU100.IS';
@@ -239,7 +280,7 @@ async function applySpec(spec) {
     await loadColumns();
   }
   setColumn($('nd-neden'), spec.cause.column);
-  $('nd-neden-yon').value = spec.cause.direction;
+  setWay(spec.cause.direction);
   $('nd-neden').dataset.quantile = spec.cause.quantile ?? '';
   $('nd-neden').dataset.window = spec.cause.window ?? '';
   $('nd-adimlar').replaceChildren();
@@ -954,7 +995,7 @@ async function refreshStatus() {
     lastBuiltAt = status.built_at; // ilk kez hazır ya da yeniden kuruldu: sütun listesi yenilenir
     await loadColumns();
   }
-  for (const id of ['nd-tek-sor', 'nd-test', 'nd-derin', 'nd-oto', 'nd-sor', 'nd-ara', 'nd-oner', 'nd-sert', 'nd-degisim', 'nd-ters', 'nd-ortak', ...(looping ? [] : ['nd-dongu'])]) $(id).disabled = !status.ready || status.building;
+  for (const id of ['nd-tek-sor', 'nd-tek-zincir', 'nd-test', 'nd-derin', 'nd-oto', 'nd-sor', 'nd-ara', 'nd-oner', 'nd-sert', 'nd-degisim', 'nd-ters', 'nd-ortak', ...(looping ? [] : ['nd-dongu'])]) $(id).disabled = !status.ready || status.building;
   if (status.building && !poll) {
     poll = setInterval(async () => {
       const next = await refreshStatus();
@@ -995,7 +1036,7 @@ async function openChain(cause, target) {
     await loadColumns();
   }
   setColumn($('nd-neden'), cause.column);
-  $('nd-neden-yon').value = cause.direction;
+  setWay(cause.direction);
   if ([...$('nd-hedef').options].some((o) => o.value === target)) $('nd-hedef').value = target;
   setStatus('Neden ve hedef dolduruldu: "En iyi zinciri bul" ile ara adımlı zincir aranır.', 'tamam');
 }
@@ -1033,6 +1074,7 @@ export function setupCausalPage() {
   });
   $('nd-dongu').addEventListener('click', runLoop);
   $('nd-neden').addEventListener('change', () => { $('nd-neden').dataset.quantile = ''; $('nd-neden').dataset.window = ''; });
+  for (const [causeId, wayId] of WAY_PAIRS) $(causeId).addEventListener('change', () => syncWay(causeId, wayId));
   $('nd-sor-metin').addEventListener('keydown', (event) => { if (event.key === 'Enter') askQuestion(); });
   try { $('nd-guclu').checked = localStorage.getItem(STRONG_KEY) === '1'; } catch { /* saklama kapalı */ }
   $('nd-guclu').addEventListener('change', () => {

@@ -206,3 +206,28 @@ def test_catalog_lists_geopolitical_types_and_names_their_proxy():
     # Geçmişi GPR endeksinden gelen türler vekil ölçüdür: açıklaması vardır; geçmişi olmayanlarda yoktur.
     assert "GPR" in events.proxy_note("jeopolitik:risk") and "GPR" in events.proxy_note("jeopolitik:catisma")
     assert events.proxy_note("jeopolitik:yaptirim") == "" and events.proxy_note("faiz_artis:TRY") == ""
+
+
+def test_geopolitical_calm_is_a_sharp_decline_that_is_not_just_a_fading_spike():
+    """G-474: "gerilim yatışıyor" adımının ölçülebilmesi için GPR'nin sert günlük düşüşü de olaydır. Bir sıçramanın
+    hemen ardından gelen düşüş (haber yoğunluğunun sönmesi) yatışma sayılmaz."""
+    panel = _with_gpr(_panel())
+    panel.loc[DAYS[600], "jeopolitik:gpr"] += 80       # tek günlük sıçrama: ertesi günkü düşüş sönmedir
+    panel.loc[DAYS[640]:, "jeopolitik:gpr"] -= 40      # kalıcı düşüş: yatışma
+    library = events.library(panel)
+    calm = _rows(library, "jeopolitik:yumusama")
+    assert DAYS[640] in set(calm["date"]) and DAYS[601] not in set(calm["date"])
+    assert set(calm["direction"]) == {"down"} and set(calm["group"]) == {"jeopolitik"}
+    assert calm.set_index("date").loc[DAYS[640], "size"] == pytest.approx(-40, abs=20)
+    assert calm["title"].iloc[0] == "Jeopolitik gerilimin yatışması"
+    jumps = set(_rows(library, "jeopolitik:risk")["date"])
+    for day in calm["date"]:  # sıçramadan sonraki üç iş günü içindeki düşüşler dışarıda
+        position = DAYS.get_loc(day)
+        assert not jumps & set(DAYS[position - events.FADE_DAYS:position])
+    for cut in (605, 645, 700):  # geleceğe bakmaz
+        part = _rows(events.library(panel.iloc[:cut]), "jeopolitik:yumusama")
+        assert list(part["date"]) == list(calm[calm["date"] <= DAYS[cut - 1]]["date"])
+    rows = {row["type"]: row for row in events.catalog()}
+    assert rows["jeopolitik:yumusama"]["title"] == "Jeopolitik gerilimin yatışması"
+    note = events.proxy_note("jeopolitik:yumusama")
+    assert "GPR" in note and "barış" in note  # vekil ölçü: gerçek bir barış haberini ayırt etmez

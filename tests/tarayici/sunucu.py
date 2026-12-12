@@ -192,6 +192,20 @@ def fake_causal_ask(prompt: str) -> str:
         if "güncel durum" in prompt.split("Soru:")[1].split("\n")[0]:
             return json.dumps({"mode": "durum", "events": []})
         return json.dumps({"mode": "olay", "events": ["sert_dusus:BZ=F", "jeopolitik:catisma"]})
+    if "neden-sonuç zinciri kurmak" in prompt:  # haberden zincir (G-474): iki geçerli, bir geçersiz (süre) zincir
+        premise = prompt.split("Öncül (kullanıcının yazdığı): ")[1].split("\n")[0]
+        series = re.findall(r"- (close:[^ ]+): ", prompt.split("Seriler (kod: ad):")[1].split("Olay türleri")[0])[0]
+        first = {"text": premise, "news": 1 if "Güncel haberler" in prompt else 0, "event": "yok"}
+
+        def chain(steps, direction, days, mechanism):
+            return {"steps": [first, *({"text": text, "news": 0, "event": event} for text, event in steps)],
+                    "prediction": {"series": series, "direction": direction, "days": days}, "mechanism": mechanism}
+
+        return json.dumps({"chains": [
+            chain([("Petrol fiyatı sert düşer", "sert_dusus:BZ=F"), ("Sektörün gelir beklentisi zayıflar", "yok")],
+                  "asagi", 5, "Sahte zincir: gelişme petrolü düşürür, sektör geriler"),
+            chain([("Jeopolitik gerilim yatışır", "jeopolitik:yumusama")], "yukari", 20, "Sahte karşı senaryo"),
+            chain([("Geçersiz süreli zincir", "yok")], "yukari", 7, "Sahte geçersiz zincir")]})
     if "SADE DİLLE" in prompt:  # sonuç açıklaması (G-154): sayı içermeyen sahte metin denetimden geçer
         return "Sahte açıklama: neden olduğunda zincir her zamankinden sık gerçekleşti."
     sectors = re.findall(r"- (close:sektor:[^ ]+) ", prompt)[:2]

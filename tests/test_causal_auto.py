@@ -86,3 +86,16 @@ def test_gemini_failure_or_too_few_suggestions_falls_back_to_the_whole_pool(tmp_
     one = auto.auto_chain(panel, CAUSE, _symbols(), _register(tmp_path, "b.jsonl"), lags=[(1, 1)],
                           ask=lambda prompt: json.dumps([{"column": ENERJI, "reason": "tek aday"}]))
     assert one["chains"] and "bütün havuz" in one["note"]  # 2 adım için en az 2 seri gerekir
+
+
+def test_prompt_words_the_cause_by_the_kind_of_series():
+    """G-476: faiz serisinin "sert düşüşü" olmaz; neden istemde indirim / artırım diye anlatılır."""
+    guide = {"Sektörler": [(ENERJI, "Enerji")]}
+    for cause, expected in (({"column": "close:BZ=F", "direction": "down"}, "serisinin sert düşüşü."),
+                            ({"column": "faiz:TRY", "direction": "down"}, "serisinin indirimi."),
+                            ({"column": "faiz:TRY", "direction": "up"}, "serisinin artırımı."),
+                            ({"column": "olay:tcmb_faiz", "direction": "down"}, "serisinin olay günü."),
+                            ({"column": "issizlik:us", "direction": "up"}, "serisinin yükselişi (yeni açıklanan değer).")):
+        assert expected in auto.build_prompt(cause, None, guide)
+    with pytest.raises(ValueError, match="direction"):
+        auto.build_prompt({"column": "faiz:TRY", "direction": ""}, None, guide)

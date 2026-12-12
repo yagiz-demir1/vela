@@ -18,6 +18,9 @@ Olay türleri (`type` = `<tür>:<konu>`):
   tehdit serisinde kendi son bir yılının en uç %2'lik günlük sıçraması. **Vekil ölçüdür:** tek tek olaylar elle
   seçilmez, gazete haberlerinin yoğunluğu ölçülür (`proxy_note`). Gün, olayın olduğu gündür (gazete günü − 1).
   `jeopolitik:yaptirim|secim` türlerinin geçmişi yok.
+- `jeopolitik:yumusama` (G-474): toplam GPR serisinin aynı ölçüyle sert günlük **düşüşü**; bir sıçramadan sonraki
+  `FADE_DAYS` iş günü içindeki düşüş sayılmaz (o, haber yoğunluğunun sönmesidir). Zayıf bir vekildir: gerçek bir
+  ateşkes ya da barış haberini ayırt etmez (`CALM_NOTE`).
 
 Geleceğe bakmama: tablo zaten "o gün bilinen değer"dir; her olay kendi gününe kadarki satırlardan çıkar (testi var).
 Bilinen sınırlar:
@@ -48,11 +51,15 @@ COMPANY = {"bilanco_iyi": "Bilanço beklentiden iyi", "bilanco_kotu": "Bilanço 
            "yonetim": "Üst yönetim değişikliği", "sozlesme": "Büyük sözleşme ya da sipariş"}
 GEOPOLITICS = {"risk": "Jeopolitik risk sıçraması", "catisma": "Savaş ya da silahlı çatışma",
                "tehdit": "Savaş ya da çatışma tehdidi", "yaptirim": "Yaptırım ya da ticaret kısıtı",
-               "secim": "Seçim ya da hükümet değişikliği"}
+               "secim": "Seçim ya da hükümet değişikliği", "yumusama": "Jeopolitik gerilimin yatışması"}
 # G-427: geçmişi jeopolitik risk endeksinden (GPR) gelen türler → tablodaki sütun. Diğerlerinin geçmişi yok.
 GPR_COLUMNS = {"risk": "jeopolitik:gpr", "catisma": "jeopolitik:gpr_eylem", "tehdit": "jeopolitik:gpr_tehdit"}
 GPR_NOTE = ("Geçmiş örnekler tek tek seçilmiş olaylar değil, jeopolitik risk endeksinin (GPR; Caldara ve Iacoviello, "
             "gazete haberlerinden) sıçradığı günlerdir: vekil ölçü.")
+CALM = "yumusama"  # G-474: toplam GPR serisinin sert düşüşü
+FADE_DAYS = 3  # sıçramadan sonraki bu kadar iş günündeki düşüş yatışma değil, sönmedir
+CALM_NOTE = (GPR_NOTE + " Yatışma günü, endeksin sert düştüğü gündür (bir sıçramadan sonraki üç iş günü hariç). "
+             "Gerçek bir ateşkes ya da barış haberini ayırt etmez; zayıf bir vekildir.")
 MARKET = {"BZ=F": "Brent petrol", "USDTRY=X": "USD/TRY", "^VIX": "VIX", "^GSPC": "S&P 500", "DX-Y.NYB": "Dolar endeksi",
           "^TNX": "ABD 10 yıllık tahvil getirisi", "GC=F": "Altın"}
 
@@ -141,13 +148,20 @@ def _geopolitical_events(panel: pd.DataFrame) -> list[dict]:
         hit = step.event(panel, column, direction="up", quantile=sharp.TAIL, window=sharp.WINDOW) > 0.5
         days = panel.index[hit.to_numpy()]
         rows += _rows(days, "jeopolitik", "jeopolitik", code, "up", jump[days], GEOPOLITICS[code])
+        if code == "risk":  # G-474: yatışma = sert düşüş, ama sıçramanın hemen ardından gelen sönme değil
+            fading = hit.shift(1).rolling(FADE_DAYS, min_periods=1).max().fillna(0) > 0.5
+            drop = (step.event(panel, column, direction="down", quantile=sharp.TAIL, window=sharp.WINDOW) > 0.5) & ~fading
+            days = panel.index[drop.to_numpy()]
+            rows += _rows(days, "jeopolitik", "jeopolitik", CALM, "down", jump[days], GEOPOLITICS[CALM])
     return rows
 
 
 def proxy_note(kind: str) -> str:
     """Türün geçmişi vekil bir ölçüden geliyorsa açıklaması (arayüz cevabın altında gösterir); değilse boş."""
     prefix, _, code = kind.partition(":")
-    return GPR_NOTE if prefix == "jeopolitik" and code in GPR_COLUMNS else ""
+    if prefix != "jeopolitik":
+        return ""
+    return CALM_NOTE if code == CALM else GPR_NOTE if code in GPR_COLUMNS else ""
 
 
 def _panel_rate_titles() -> dict[str, str]:

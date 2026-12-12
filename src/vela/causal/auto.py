@@ -31,12 +31,27 @@ NOTE = ("Yönü, gecikmeyi ve ara adımları motor 2000–2017 verisinde seçti;
         "2018 sonrasında, bütün arama finalistleriyle birlikte düzeltilerek doğrulandı. Öngörü gücü nedensellik değildir.")
 
 
+def _way(cause: dict) -> str:
+    """Nedenin sözle anlatımı (G-476): fiyat serisinde sert hareket, faizde artırım / indirim, takvim olayında olay
+    günü, diğer dış serilerde (aylık makro) yeni değerin yönü."""
+    if cause["direction"] not in ("down", "up"):
+        raise ValueError("direction 'up' ya da 'down' olmalı")
+    column, down = cause["column"], cause["direction"] == "down"
+    if column.startswith("olay:"):
+        return "olay günü"
+    if column.startswith("faiz:"):
+        return "indirimi" if down else "artırımı"
+    if column.startswith("close:"):
+        return "sert düşüşü" if down else "sert yükselişi"
+    return "düşüşü (yeni açıklanan değer)" if down else "yükselişi (yeni açıklanan değer)"
+
+
 def build_prompt(cause: dict, target: str | None, guide: propose.Guide) -> str:
     columns = "\n".join(f"{title}:\n" + "\n".join(f"- {c} ({desc})" for c, desc in items)
                         for title, items in guide.items())
     goal = (f"Bu hareketin {target} serisine hangi ARA SERİLER üzerinden ulaşabileceğini" if target
             else "Bu hareketin ilk önce ve ardından hangi SERİLERİ etkileyebileceğini")
-    way = {"down": "sert düşüşü", "up": "sert yükselişi"}[cause["direction"]]
+    way = _way(cause)
     return f"""Sen bir makroekonomi ve piyasa araştırmacısısın. Neden: {cause["column"]} serisinin {way}.
 {goal} düşünüyorsun. Bir istatistik motoru sadece senin önerdiğin serileri tarayıp zincir kuracak; bu yüzden ekonomik
 mekanizması olan serileri seç, geçmişte gördüğün fiyat hareketlerini ezberden yazma ve sonuç tahmin etme. En çok
