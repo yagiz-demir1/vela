@@ -147,7 +147,7 @@ function showDiscovery() {
   const note = $('capraz-kesif');
   note.hidden = !source?.discovery?.length;
   if (!note.hidden) {
-    note.textContent = `Bu fikir ${source.discoveryName ?? 'bir evren'} listesinde bulundu (${source.discovery.length} sembol). `
+    note.textContent = `Bu fikir ${source.discoveryName ?? '–'} listesinde bulundu (${source.discovery.length} sembol). `
       + 'O semboller sayıma girmez: strateji zaten onlara uydu; sonuçları ayrıca gösterilir.';
   }
 }
@@ -186,7 +186,7 @@ async function run() {
           code, universe: list, cost_bps: Number.isFinite(cost) && cost >= 0 ? cost : 10,
           assumptions: getAssumptions(), risk: getRisk(), cross: true, discovery: source.discovery ?? [],
         });
-        page.results.push({ list, data });
+        page.results.push({ list, data, discovery: new Set(source.discovery ?? []) });
       } catch (error) {
         page.results.push({ list, error: error.message });
       }
@@ -215,13 +215,13 @@ function summaryRow({ list, data, error }) {
     return row;
   }
   const cross = data.cross;
-  const [verdict, verdictClass] = VERDICTS[cross.verdict] ?? [cross.verdict, ''];
+  const [verdict, verdictClass] = VERDICTS[cross.verdict] ?? VERDICTS.karisik;
   const share = cross.tested ? ` (${percent(cross.share)})` : '';
   row.append(
     name,
     cell(String(cross.tested)),
     cell(`${cross.beat}/${cross.tested}${share}`),
-    cell(`${cross.beat_return}/${cross.tested}`),
+    cell(`${cross.beat_return}/${cross.tested_return}`),
     cell(percent(cross.median_excess_return, true), tone(cross.median_excess_return)),
     cell(cross.effective_n === null ? '–' : decimal(cross.effective_n)),
     cell(chanceText(cross.chance)),
@@ -255,9 +255,8 @@ function notes() {
 
 function symbolRows() {
   const rows = [];
-  for (const { list, data } of page.results) {
+  for (const { list, data, discovery } of page.results) {
     if (!data) continue;
-    const discovery = new Set(page.sources.get($('capraz-strateji').value)?.discovery ?? []);
     for (const item of data.rows) {
       const row = element('tr', 'tiklanir');
       const listCell = cell(list);
@@ -301,6 +300,7 @@ export function openCrossTest(candidate, session) {
 }
 
 async function openPage() {
+  if (page.running) return; // test sürüyor: durum satırı ve seçim yerinde kalır
   setBoxStatus('capraz-durum', '', 'bos');
   await Promise.all([loadLists(), loadStrategies()]);
   page.pending = null; // bir kez seçilir; liste sonra yeniden kurulursa normal seçeneklere döner

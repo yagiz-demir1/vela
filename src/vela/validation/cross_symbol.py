@@ -3,7 +3,8 @@
 Bir sembolde (ya da bir evrende) bulunan fikir şansla oraya uymuş olabilir. Aynı kodu başka listelerde çalıştırıp
 kaç sembolde al-tut'u yendiğini sayarız. Yenme ölçüsü toplu testle aynıdır: strateji Sharpe'ı al-tut Sharpe'ından büyük.
 
-Şans hesabı: fikir hiçbir şey bilmiyorsa her sembolde yenme olasılığı yaklaşık yarı yarıyadır (tek yönlü binom).
+Şans hesabı: fikir hiçbir şey bilmiyorsa her sembolde yenme olasılığı yaklaşık yarı yarıyadır (tek yönlü binom;
+etkin sayı kesirli olduğu için süreklilik düzeltmeli normal yaklaşımla, düz hesap tam binomla).
 Ama aynı piyasadaki semboller birlikte hareket eder; 100 banka hissesi 100 bağımsız deneme değildir. Bu yüzden
 deneme sayısı, sembollerin günlük fazla getirilerinin (strateji − al-tut) ortalama korelasyonuyla küçültülür:
 etkin sayı = n / (1 + (n − 1) · ρ) (ρ < 0 ise 0 sayılır). Bu bir yaklaşımdır: yenme sayısının gerçek bağımlılığı
@@ -31,19 +32,32 @@ def binomial_tail(k: int, n: int, upper: bool = True) -> float:
     return float(min(1.0, sum(math.comb(n, i) for i in ks) / 2 ** n))
 
 
-def effective_count(excess: pd.DataFrame) -> tuple[float, float | None]:
-    """Sembollerin günlük fazla getirilerinden (sütun = sembol) etkin bağımsız deneme sayısı ve ortalama korelasyon."""
+def effective_count(excess: pd.DataFrame, n: int | None = None) -> tuple[float, float | None]:
+    """Sembollerin günlük fazla getirilerinden (sütun = sembol) etkin bağımsız deneme sayısı ve ortalama korelasyon.
+
+    ρ sadece en az 60 günü olan sütunlardan ölçülür; küçültme bütün test edilen sayıya (n, verilmezse sütun sayısı)
+    uygulanır: kısa geçmişli semboller sayıyı ayrıca düşürmez.
+    """
+    total = excess.shape[1] if n is None else n
     excess = excess.loc[:, excess.notna().sum() >= MIN_OVERLAP]
-    n = excess.shape[1]
-    if n < 2:
-        return float(n), None
+    if excess.shape[1] < 2:
+        return float(total), None
     corr = excess.corr(min_periods=MIN_OVERLAP).to_numpy()
-    values = corr[np.triu_indices(n, 1)]
+    values = corr[np.triu_indices(excess.shape[1], 1)]
     values = values[np.isfinite(values)]
     if not len(values):
         return float(n), None
     rho = float(values.mean())
-    return float(n / (1 + (n - 1) * max(rho, 0.0))), rho
+    return float(total / (1 + (total - 1) * max(rho, 0.0))), rho
+
+
+def approximate_tail(k: float, n: float, upper: bool = True) -> float:
+    """Kesirli n ve k için p = 0,5 binom kuyruğunun süreklilik düzeltmeli normal yaklaşımı (yuvarlama sıçraması yok)."""
+    if n <= 0:
+        return 1.0
+    z = ((k - 0.5) - n / 2) / math.sqrt(n / 4) if upper else ((k + 0.5) - n / 2) / math.sqrt(n / 4)
+    below = 0.5 * (1 + math.erf(z / math.sqrt(2)))
+    return float(min(1.0, max(0.0, 1 - below if upper else below)))
 
 
 def summarize(rows: list[dict], excess: pd.DataFrame | None = None, discovery: set[str] | frozenset = frozenset()
@@ -68,16 +82,13 @@ def summarize(rows: list[dict], excess: pd.DataFrame | None = None, discovery: s
 
     names = [row["symbol"] for row in tested]
     if excess is not None and n >= 2:
-        effective, rho = effective_count(excess.reindex(columns=[s for s in names if s in excess.columns]))
-        effective = min(float(n), effective) if rho is not None else float(n)
+        effective, rho = effective_count(excess.reindex(columns=[s for s in names if s in excess.columns]), n)
     else:
         effective, rho = float(n), None
     share = beat / n if n else None
     upper = share is None or share >= 0.5
     plain = binomial_tail(beat, n, upper) if n else None
-    n_eff = max(1, round(effective)) if n else 0
-    k_eff = round(share * n_eff) if n else 0
-    chance = binomial_tail(k_eff, n_eff, upper) if n else None
+    chance = approximate_tail(share * effective, effective, upper) if n else None
 
     if n < MIN_SYMBOLS:
         verdict = "az"
@@ -92,6 +103,7 @@ def summarize(rows: list[dict], excess: pd.DataFrame | None = None, discovery: s
         "skipped": len(rows) - len(usable),
         "beat": beat,
         "beat_return": beat_return,
+        "tested_return": len(with_return),
         "share": share,
         "median_excess_return": float(np.median(diffs)) if diffs else None,
         "median_sharpe_diff": float(np.median(sharpe_diffs)) if sharpe_diffs else None,

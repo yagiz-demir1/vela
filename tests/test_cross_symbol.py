@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from vela.validation.cross_symbol import binomial_tail, effective_count, summarize
+from vela.validation.cross_symbol import approximate_tail, binomial_tail, effective_count, summarize
 
 
 def rows_from(pairs):
@@ -46,9 +46,10 @@ def test_summary_counts_beats_and_median_excess():
     assert out["share"] == pytest.approx(0.7)
     assert out["median_excess_return"] == pytest.approx(0.05)  # 14 × +0,05 ve 6 × -0,04: ortanca +0,05
     assert out["chance_plain"] == pytest.approx(binomial_tail(14, 20))
-    n_eff = round(out["effective_n"])
-    assert out["effective_n"] == pytest.approx(20, rel=0.1)
-    assert out["chance"] == pytest.approx(binomial_tail(round(0.7 * n_eff), n_eff))
+    n_eff = out["effective_n"]
+    assert n_eff == pytest.approx(20, rel=0.1)
+    assert out["chance"] == pytest.approx(approximate_tail(0.7 * n_eff, n_eff))
+    assert out["tested_return"] == 20
 
 
 def test_similar_symbols_make_the_same_share_weaker_evidence():
@@ -83,3 +84,19 @@ def test_missing_sharpe_rows_are_skipped():
                                            "bench_total_return": 0.1, "beat": False}]
     out = summarize(rows, independent_excess(8))
     assert out["tested"] == 8 and out["skipped"] == 1
+
+
+def test_normal_tail_is_close_to_exact_and_smooth():
+    assert approximate_tail(14, 20) == pytest.approx(binomial_tail(14, 20), abs=0.01)
+    assert approximate_tail(3, 20, upper=False) == pytest.approx(binomial_tail(3, 20, upper=False), abs=0.01)
+    # Etkin sayı biraz değişince olasılık sıçramaz (yuvarlama yok).
+    assert abs(approximate_tail(0.75 * 2.4, 2.4) - approximate_tail(0.75 * 2.6, 2.6)) < 0.05
+
+
+def test_short_histories_do_not_shrink_the_count():
+    """ρ uzun geçmişli sembollerden ölçülür; 30 sembolün 27'si kısa geçmişli diye sayı 3'e inmez."""
+    excess = independent_excess(30)
+    excess.iloc[:-40, 3:] = np.nan  # 27 sembolün sadece son 40 günü var
+    effective, rho = effective_count(excess)
+    assert rho is not None and effective == pytest.approx(30 / (1 + 29 * max(rho, 0.0)))
+    assert effective > 10  # eskiden uzun geçmişli 3 sütuna inerdi
