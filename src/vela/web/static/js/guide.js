@@ -80,31 +80,17 @@ const STEPS = [
     page: 'gecmis',
   },
   {
-    title: 'Strateji atölyesi: ileri test',
+    // G-540 (Yağız 12.12): ileri test sekmesi kalktı; yerine çapraz test (fikir başka sembollerde de çalışıyor mu?).
+    title: 'Strateji atölyesi: çapraz test',
     text: [
-      'Soru: geçmişte iyi görünen kural sonradan da tutuyor mu?',
-      '1. Kağıt işlem bölümünde kayıtlı bir strateji ve sembol seç, "Takibe al"a bas (gerçek para yok).',
-      '2. Stratejinin sinyali her iş günü kaydedilir ve aynı dönemin testiyle karşılaştırılır.',
-      '3. Karne, geçmiş testi gerçek zamanlı sonuçla, belirsizliğiyle birlikte karşılaştırır.',
+      'Soru: strateji tek sembole şansla mı uydu, yoksa başka yerlerde de çalışıyor mu?',
+      '1. Strateji fikirlerinde bir aday seçip "Başka sembollerde test et"e bas ya da burada kayıtlı bir strateji seç.',
+      '2. Listeleri seç (ör. BIST100, SP100, Emtia) ve "Çapraz test et"e bas. Sadece geliştirme dönemi kullanılır.',
+      '3. Her liste için: al-tut\'u kaç sembolde yendi, ortanca fark ve bu oranın şansla çıkma olasılığı. Aynı '
+        + 'piyasadaki hisseler birlikte hareket ettiği için sayı "etkin sembol sayısı"yla küçültülür.',
     ],
-    target: () => $('kagit-ekle'),
-    page: 'ileri',
-  },
-  {
-    // 12.12 (Yağız): ileri testin nasıl çalıştığı ve karnenin hükümleri.
-    title: 'İleri test nasıl çalışır?',
-    text: [
-      'Geçmiş test aynı veride çok denenince şans eseri iyi çıkabilir. İleri test kuralı eklediğin günden sonraki, '
-        + 'daha önce görmediği günlerde ölçer: geleceğe bakamaz, sonradan ayar yapılamaz. Asıl hakem budur.',
-      '1. Kağıt işlemler: takibe aldığın strateji ve sembol; program açıkken her iş günü kapanıştan sonra kaydedilir.',
-      '2. Sabit stratejiler: hazır stratejiler her iş günü akşamı GitHub\'da kaydedilir (program kapalıyken de).',
-      '3. Nedensellik zincirleri: "İleri teste ekle" ile eklediğin zincirlerin sonraki olayları.',
-      '4. Karne her satırı al-tut ile karşılaştırır. 63 iş gününden (~3 ay) azsa hüküm "Erken". Sonra fark aralığına '
-        + 'bakılır: tamamı 0\'ın üstündeyse "Al-tut\'tan iyi", altındaysa "Al-tut\'tan kötü", 0\'ı içeriyorsa "Belirsiz".',
-      '5. Zincirlerde hüküm: tutuyor, zayıf ya da tutmuyor (yeterli olay yoksa erken). Gerçek para kullanılmaz.',
-    ],
-    target: () => $('karne'),
-    page: 'ileri',
+    target: () => $('capraz-baslat'),
+    page: 'capraz',
   },
   {
     title: 'Strateji atölyesi: strateji fikirleri ve nedensellik',

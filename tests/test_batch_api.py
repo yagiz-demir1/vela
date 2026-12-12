@@ -192,3 +192,16 @@ def test_data_warnings_are_listed_per_symbol(make):
     body = post(client).json()
     assert list(body["data_warnings"]) == ["ISCTR.IS"]
     assert "2018-06-01" in body["data_warnings"]["ISCTR.IS"][0]
+
+
+def test_batch_cross_summary_on_request(make):
+    """G-540: çapraz test özeti sadece istenince döner; keşif sembolleri sayılmaz."""
+    client, _, _ = make()
+    assert post(client).json()["cross"] is None
+    body = post(client, cross=True, discovery=["GARAN.IS"]).json()
+    cross = body["cross"]
+    others = [row for row in body["rows"] if row["symbol"] != "GARAN.IS"]
+    assert cross["tested"] == 2 and cross["beat"] == sum(row["beat"] for row in others)
+    assert cross["discovery"]["tested"] == 1
+    assert cross["verdict"] == "az"  # 5'ten az sembol: hüküm yok
+    assert cross["correlation"] is not None and 1 <= cross["effective_n"] <= 2

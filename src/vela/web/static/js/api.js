@@ -191,6 +191,9 @@ export const postStrategyBatch = (code, universe, costBps, assumptions, risk = {
   code, universe, cost_bps: costBps, assumptions, risk,
 });
 
+// G-540: çapraz test (toplu testin `cross: true` hali; keşif sembolleri sayılmaz).
+export const postCrossBatch = (payload) => sendJson('POST', '/api/strategy/batch', payload);
+
 // 07.12: seçili sembolde birkaç strateji ve al-tut yan yana (her strateji bir deneme sayılır).
 export const postStrategyCompare = (payload) => sendJson('POST', '/api/strategy/compare', payload);
 // 07.12: portföy testi (birden çok strateji aynı hesapta) ve stratejilerin korelasyonu.
@@ -267,11 +270,7 @@ export const markAlarmEventsSeen = () => sendJson('POST', '/api/alarms/events/se
 
 // 07.12: kağıt işlem kaydı (kendi stratejilerin gerçek zamanlı sinyali; paper_api.py).
 export const fetchPaper = () => getJson('/api/paper');
-export const fetchPaperDetail = (id) => getJson(`/api/paper/${id}`);
-export const addPaper = (spec) => sendJson('POST', '/api/paper', spec);
 export const checkPaper = () => sendJson('POST', '/api/paper/check');
-export const setPaperActive = (id, active) => sendJson('POST', `/api/paper/${id}/active`, { active });
-export const deletePaper = (id) => sendJson('DELETE', `/api/paper/${id}`);
 
 // 06.12: kendi göstergeleri (G-132 hesabı; kod sunucuda ayrı süreçte çalışır).
 export const fetchCustomIndicators = () => getJson('/api/custom-indicators');
@@ -289,9 +288,6 @@ export const fetchDataHealth = (universe, refresh = false) =>
   getJson(`/api/data-health?${new URLSearchParams({ universe, refresh: String(refresh) })}`);
 
 // 06.12: ileri test günlüğü (G-053; GitHub'da her iş günü kaydedilir).
-export const fetchForward = (refresh = false) => getJson(`/api/forward?refresh=${refresh}`);
-export const fetchScorecard = () => getJson('/api/karne'); // G-171
-export const fetchScorecardChains = () => getJson('/api/karne/zincirler');
 export const fetchCalendar = (refresh = false) => getJson(`/api/calendar?refresh=${refresh}`); // 07.12
 
 // G-146: Strateji atölyesi → Nedensellik

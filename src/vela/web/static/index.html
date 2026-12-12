@@ -29,7 +29,7 @@
     <div id="gosterge-menusu" class="menu"></div>
   </div>
   <button type="button" id="sayfa-piyasa-bakisi" class="dugme" aria-pressed="false" title="Piyasa bakışı: genel bakış (endeksler, döviz, emtia, faizler), sektör gezgini ve tarayıcı">Piyasa bakışı</button>
-  <button type="button" id="sayfa-atolye" class="dugme" aria-pressed="false" title="Strateji atölyesi: sonuç geçmişi, ileri test, strateji fikirleri, nedensellik">Strateji atölyesi</button>
+  <button type="button" id="sayfa-atolye" class="dugme" aria-pressed="false" title="Strateji atölyesi: sonuç geçmişi, strateji fikirleri, çapraz test, nedensellik">Strateji atölyesi</button>
   <button type="button" id="sayfa-haberler" class="dugme" aria-pressed="false" title="Haberler: ekonomik takvim (faiz kararları, enflasyon, istihdam)">Haberler</button>
   <span class="bosluk"></span>
   <span class="kullanici">özel çalışma alanı</span>
@@ -47,8 +47,8 @@
 <nav id="atolye-sekmeleri" class="alt-baslik" aria-label="Strateji atölyesi" hidden>
   <span class="kucuk-baslik">Strateji atölyesi</span>
   <button type="button" id="sayfa-gecmis" class="dugme" aria-pressed="false" title="Yapılan testlerin kaydı ve karşılaştırma">Sonuç geçmişi</button>
-  <button type="button" id="sayfa-ileri" class="dugme" aria-pressed="false" title="Stratejilerin her gün kaydedilen gerçek zamanlı sonucu">İleri test</button>
   <button type="button" id="sayfa-arastirma" class="dugme" aria-pressed="false" title="Yapay zeka al-sat stratejisi önerir, Adiutorius geçmiş veride test eder">Strateji fikirleri</button>
+  <button type="button" id="sayfa-capraz" class="dugme" aria-pressed="false" title="Bir stratejiyi başka endeks, hisse ve emtialarda test et: tek sembole şansla mı uydu?">Çapraz test</button>
   <button type="button" id="sayfa-nedensellik" class="dugme" aria-pressed="false" title="Bir olaydan sonra ne oldu: olasılıklı zincirler, şans düzeltmesi, sert hareketlerin açıklaması">Nedensellik</button>
 </nav>
 
@@ -564,6 +564,46 @@
   </div>
 </section>
 
+<section id="capraz" class="arastirma" aria-label="Çapraz test" hidden>
+  <div class="arastirma-ust">
+    <div class="arastirma-baslik-satiri">
+      <button type="button" id="capraz-geri" class="dugme">← Grafik</button>
+      <span class="kucuk-baslik">Çapraz test: strateji başka sembollerde de çalışıyor mu?</span>
+    </div>
+    <p class="soluk-not">Bir sembolde iyi görünen strateji oraya şansla uymuş olabilir. Burada aynı kod seçtiğin listelerin her sembolünde ayrı ayrı test edilir ve al-tut'la karşılaştırılır. Sadece geliştirme dönemi kullanılır; final dönemi harcanmaz.</p>
+    <div class="ayar-satiri capraz-ayarlar">
+      <label class="alan-etiketi">Strateji <select id="capraz-strateji" class="kucuk-kontrol" aria-label="Test edilecek strateji"></select></label>
+      <label class="alan-etiketi">Maliyet <input id="capraz-maliyet" class="kucuk-kontrol sayi" type="number" min="0" max="500" step="1" value="10" aria-label="İşlem maliyeti (baz puan)"> bps</label>
+      <span class="alan-etiketi"><button type="button" id="capraz-varsayimlar" class="dugme" data-varsayim-ac title="Strateji panelindeki test varsayımlarıyla aynı seçim">⚙ Varsayımlar</button> <span data-varsayim-ozeti></span></span>
+      <button type="button" id="capraz-baslat" class="dugme birincil">▶ Çapraz test et</button>
+    </div>
+    <div class="capraz-listeler">
+      <span class="alan-etiketi">Listeler:</span>
+      <div id="capraz-listeler" class="capraz-liste-secimi" role="group" aria-label="Test edilecek listeler"></div>
+    </div>
+    <p id="capraz-kesif" class="soluk-not" hidden></p>
+    <div id="capraz-durum" class="durum-satiri" role="status" data-durum="bos"></div>
+  </div>
+  <div class="aday-kolonu">
+    <span class="kucuk-baslik">Özet: her liste için</span>
+    <div class="tablo-cercevesi">
+      <table id="capraz-ozet" class="veri-tablosu aday-tablosu piyasa-tablosu">
+        <thead><tr><th>Liste</th><th title="Sayıma giren sembol (fikrin bulunduğu semboller hariç)">Sembol</th><th title="Stratejinin Sharpe'ı al-tut'unkinden büyük olan sembol">Al-tut'u yendi (Sharpe)</th><th title="Toplam getirisi al-tut'tan büyük olan sembol">Getiride yendi</th><th title="Strateji getirisi eksi al-tut getirisi; sembollerin ortancası">Ortanca getiri farkı</th><th title="Sembollerin günlük farkları birbirine ne kadar benziyor (ortalama korelasyon); benzerlik arttıkça semboller tek bir bahis gibi davranır">Etkin sembol sayısı</th><th title="Strateji hiçbir şey bilmiyorsa (her sembolde yarı yarıya) bu kadar uç bir oran çıkma olasılığı; etkin sayıyla">Şansla olasılığı</th><th>Hüküm</th></tr></thead>
+        <tbody><tr><td class="soluk-not" colspan="8">Strateji ve en az bir liste seçip "Çapraz test et"e bas.</td></tr></tbody>
+      </table>
+    </div>
+    <ul id="capraz-notlar" class="soluk-not karne-notlar"></ul>
+    <span id="capraz-ayrinti-baslik" class="kucuk-baslik">Sembol sonuçları</span>
+    <div class="tablo-cercevesi">
+      <table id="capraz-semboller" class="veri-tablosu aday-tablosu piyasa-tablosu">
+        <thead><tr><th>Liste</th><th>Sembol</th><th>Ad</th><th>Getiri</th><th>Al-tut</th><th>Sharpe</th><th>Al-tut Sharpe</th><th>İşlem</th><th>Sonuç</th></tr></thead>
+        <tbody><tr><td class="soluk-not" colspan="9">Henüz çapraz test yapılmadı.</td></tr></tbody>
+      </table>
+    </div>
+    <p class="soluk-not">Nasıl okunur: aynı piyasadaki hisseler birlikte hareket eder, bu yüzden 100 hisse 100 ayrı kanıt değildir. "Etkin sembol sayısı" bu benzerliği hesaba katar; şans olasılığı onunla hesaplanır. Her sembol bir deneme olarak kaydedilir.</p>
+  </div>
+</section>
+
 <section id="tarayici" class="arastirma" aria-label="Tarayıcı" hidden>
   <div class="arastirma-ust">
     <div class="arastirma-baslik-satiri">
@@ -950,103 +990,6 @@
       <div id="nd-olay-ileri"></div>
       <span class="kucuk-baslik" title="Haber aramasının bulduğu her haber bulunma zamanıyla buraya yazılır. Aynı hedef 24 saat içinde yeniden sorulursa arama yapılmaz, buradaki sonuç kullanılır.">Haber kaydı (aramayla bulunanlar)</span>
       <div id="nd-haber-kayit"></div>
-    </div>
-  </div>
-</section>
-
-<section id="ileri" class="arastirma" aria-label="İleri test günlüğü" hidden>
-  <div class="arastirma-ust">
-    <div class="arastirma-baslik-satiri">
-      <button type="button" id="ileri-geri" class="dugme">← Grafik</button>
-      <span class="kucuk-baslik">İleri test günlüğü</span>
-      <span id="ileri-ozet" class="soluk-not"></span>
-      <span class="bosluk"></span>
-      <button type="button" id="ileri-yenile" class="dugme">Yenile</button>
-    </div>
-    <p class="soluk-not">Stratejilerin sinyali her gün o gün bilinen fiyatla kaydedilir ve sonradan değiştirilmez. Geriye dönük testten farkı: geçmişe bakarak ayar yapılamaz, sonuç gerçek zamanlıdır. Emir gönderilmez.</p>
-  </div>
-  <div class="aday-kolonu">
-    <!-- G-171: ileri test karnesi (kağıt işlem + sabit stratejiler + nedensellik zincirleri, belirsizliğiyle) -->
-    <div id="karne" class="karne">
-      <span class="kucuk-baslik">Karne: gerçek zamanlı sonuçlar</span>
-      <div id="karne-durum" class="durum-satiri" role="status" data-durum="bos"></div>
-      <div class="tablo-cercevesi">
-        <table id="karne-stratejiler" class="veri-tablosu aday-tablosu piyasa-tablosu">
-          <thead><tr><th>Strateji</th><th>Kaynak</th><th title="Getirisi kaydedilen işlem günü; 3 ay ≈ 63 iş günü">Gün (3 ay)</th><th>Getiri</th><th>Al-tut</th><th>Fark</th><th title="Günlük farkın ortalaması × 252, güven aralığıyla">Yıllık fark (aralık)</th><th title="Pozisyonda geçen günlerin kazandıran oranı, %95 aralık; n: sembol × gün">İsabet</th><th>Hüküm</th></tr></thead>
-          <tbody><tr><td class="soluk-not" colspan="9">Yükleniyor…</td></tr></tbody>
-        </table>
-      </div>
-      <span class="kucuk-baslik">Nedensellik zincirleri: kayıttan sonraki olaylar</span>
-      <div class="tablo-cercevesi">
-        <table id="karne-zincirler" class="veri-tablosu aday-tablosu piyasa-tablosu">
-          <thead><tr><th>Kaynak</th><th>Kayıt</th><th title="İzlenen bütün zincirlerle şans düzeltmesinden geçen">Tutuyor</th><th title="Tek başına anlamlı ama şans düzeltmesinden geçemeyen">Zayıf</th><th>Tutmuyor</th><th title="Kayıttan sonra yeterli olay (30) birikmedi">Bekliyor</th><th title="Hükmü verilmiş kayıtlarda şans düzeltmesinden geçen oranı, %95 aralık">Tutma oranı</th></tr></thead>
-          <tbody><tr><td class="soluk-not" colspan="7">Yükleniyor…</td></tr></tbody>
-        </table>
-        <p id="karne-zincir-ozet" class="soluk-not"></p>
-      </div>
-      <ul id="karne-notlar" class="soluk-not karne-notlar"></ul>
-    </div>
-    <span class="kucuk-baslik">Kağıt işlem: kendi stratejilerin</span>
-    <p class="soluk-not">Kayıtlı bir stratejiyi bir sembolde ya da listede takibe al. Program açıkken her gün piyasa kapandıktan sonra sinyal ve kapanış fiyatı kaydedilir; aynı dönemin backtestiyle karşılaştırılır. Gerçek paradan önce 1–3 ay izlemek iyi olur.</p>
-    <form id="kagit-formu" class="alarm-formu" novalidate>
-      <label>Kayıtlı strateji <select id="kagit-strateji"></select></label>
-      <label>Ne üzerinde
-        <select id="kagit-tur"><option value="sembol">Tek sembol</option><option value="liste">Liste</option></select>
-      </label>
-      <label data-alan="sembol">Sembol <input id="kagit-sembol" type="text" maxlength="40" autocomplete="off"></label>
-      <label data-alan="liste" hidden>Liste <select id="kagit-liste"></select></label>
-      <button type="submit" id="kagit-ekle" class="dugme birincil">Takibe al</button>
-      <button type="button" id="kagit-kontrol" class="dugme" title="Kesinleşmiş yeni günleri şimdi kaydet">Şimdi kaydet</button>
-    </form>
-    <div id="kagit-durum" class="durum-satiri" role="status" data-durum="bos"></div>
-    <div class="tablo-cercevesi">
-      <table id="kagit-takipler" class="veri-tablosu aday-tablosu piyasa-tablosu">
-        <thead><tr><th>Strateji</th><th>Üzerinde</th><th>Başlangıç</th><th title="Kaydedilen işlem günü">Gün</th><th title="Sembollerin ortalaması, maliyet düşülmüş">Kağıt getiri</th><th>Pozisyonda</th><th>İşlem</th><th title="Uygulama kapalıyken kaçıp sonradan yazılan gün">Geç gün</th><th>Açık</th><th></th></tr></thead>
-        <tbody><tr><td class="soluk-not" colspan="10">Yükleniyor…</td></tr></tbody>
-      </table>
-    </div>
-    <div id="kagit-ayrinti" hidden>
-      <span id="kagit-ayrinti-baslik" class="kucuk-baslik"></span>
-      <p id="kagit-ayrinti-ozet" class="kagit-ozet"></p>
-      <p id="kagit-ayrinti-not" class="soluk-not"></p>
-      <div class="tablo-cercevesi">
-        <table id="kagit-semboller" class="veri-tablosu aday-tablosu piyasa-tablosu">
-          <thead><tr><th>Sembol</th><th>Ad</th><th>Pozisyon</th><th>Kağıt</th><th title="Aynı kodun bugünkü veriyle, aynı günlerdeki sonucu">Backtest</th><th>Fark</th><th>Al-tut</th><th title="Kayıttaki pozisyonun backtestten farklı olduğu gün">Uyuşmayan gün</th></tr></thead>
-          <tbody></tbody>
-        </table>
-      </div>
-      <span class="kucuk-baslik">Kağıt işlemler</span>
-      <div class="tablo-cercevesi">
-        <table id="kagit-islemler" class="veri-tablosu aday-tablosu piyasa-tablosu">
-          <thead><tr><th>Tarih</th><th>Sembol</th><th>İşlem</th><th>Fiyat (kapanış)</th><th>Kaydedildi</th></tr></thead>
-          <tbody></tbody>
-        </table>
-      </div>
-      <div id="kagit-uyusmayan-kutu" hidden>
-        <span class="kucuk-baslik">Backtestle uyuşmayan günler</span>
-        <div class="tablo-cercevesi">
-          <table id="kagit-uyusmayan" class="veri-tablosu aday-tablosu piyasa-tablosu">
-            <thead><tr><th>Tarih</th><th>Sembol</th><th>Kayıttaki pozisyon</th><th>Backtestteki pozisyon</th></tr></thead>
-            <tbody></tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-    <span class="kucuk-baslik">Sabit stratejiler: GitHub günlüğü</span>
-    <p class="soluk-not">Beş klasik stratejinin sinyali her iş günü akşamı GitHub'da kendiliğinden kaydedilir. Getiriler günlüğün ilk gününden beridir, maliyet düşülmez; süre kısayken sonuçlar anlam taşımaz. Stratejiye tıklayınca aşağıdaki liste süzülür.</p>
-    <div id="ileri-durum" class="durum-satiri" role="status" data-durum="bos"></div>
-    <div class="tablo-cercevesi">
-      <table id="ileri-stratejiler" class="veri-tablosu aday-tablosu piyasa-tablosu">
-        <thead><tr><th>Strateji</th><th title="Varlıkların ortalaması">Getiri (ort.)</th><th title="Aynı varlıkları alıp tutmanın ortalaması">Al-tut (ort.)</th><th>Fark</th><th>Pozisyonda</th><th>Seyir</th></tr></thead>
-        <tbody><tr><td class="soluk-not" colspan="6">Yükleniyor…</td></tr></tbody>
-      </table>
-    </div>
-    <span id="ileri-liste-basligi" class="kucuk-baslik">Bütün kayıtlar</span>
-    <div class="tablo-cercevesi">
-      <table id="ileri-satirlar" class="veri-tablosu aday-tablosu piyasa-tablosu">
-        <thead><tr><th>Sembol</th><th>Ad</th><th>Strateji</th><th>Bugünkü pozisyon</th><th>Getiri</th><th>Al-tut</th><th>Son kapanış</th><th>Gün</th></tr></thead>
-        <tbody></tbody>
-      </table>
     </div>
   </div>
 </section>
