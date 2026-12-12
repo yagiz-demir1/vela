@@ -126,7 +126,7 @@ const STEPS = [
     text: [
       '1. Soru: sorunu yaz ve "Sor"a bas (ör. "TCMB faiz artırırsa GARAN ne olur?"). Gemini sadece soruyu sınıflar; '
         + 'bütün sayılar ölçümdür.',
-      '2. Gelişmiş → Zincir: "Neden" listesinden seriyi, yanındaki ikinci kutudan hangi günlerin olay sayılacağını '
+      '2. Diğer bölümler → Zincir: "Neden" listesinden seriyi, yanındaki ikinci kutudan hangi günlerin olay sayılacağını '
         + 'seçersin. Fiyatta sert yükseliş ya da düşüş (en uç %10 gün), faizde artırım ya da indirim, makro seride '
         + 'yükseldi ya da düştü, takvimde olay günü.',
       '3. "Zincir kur": yazdığın gelişmeden Gemini neden-sonuç zincirleri kurar. Mekanizma "YZ çıkarımı" diye '

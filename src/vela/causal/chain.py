@@ -55,9 +55,13 @@ def move_event(panel: pd.DataFrame, column: str, *, direction: str = "up", lag: 
 
 
 def _cause_event(panel: pd.DataFrame, cause: dict) -> pd.Series:
-    return step.event(panel, cause["column"], direction=cause.get("direction", "down"),
-                      quantile=float(cause.get("quantile", 0.1)), window=int(cause.get("window", 252)),
-                      kind=cause.get("kind", "return"))
+    """Nedenin olay günleri. G-480: jeopolitik risk endeksinde (GPR) tablonun D günü ertesi günün gazetesidir
+    (`data.gpr.on_event_days`); değer ancak gazete çıkınca bilinir. Zincirde neden "o gün bilinen değer" olmalı:
+    olay bir iş günü sonraya kaydırılır, sonuç gazete gününün kapanışından ölçülür."""
+    event = step.event(panel, cause["column"], direction=cause.get("direction", "down"),
+                       quantile=float(cause.get("quantile", 0.1)), window=int(cause.get("window", 252)),
+                       kind=cause.get("kind", "return"))
+    return event.shift(1) if cause["column"].startswith("jeopolitik:") else event
 
 
 def within(series: pd.Series, period: tuple[str | None, str | None] | None) -> pd.Series:

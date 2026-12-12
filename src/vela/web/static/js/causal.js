@@ -22,7 +22,7 @@ const CATEGORY_KIND = { 'bilinen neden': 'tamam', haber: 'bilgi', 'açıklanamad
 const DIRECTION = { up: '↑', down: '↓' };
 const MAX_STEPS = 5;
 const ADVANCED_KEY = 'vela.nedensellik.gelismis'; // "Gelişmiş" (elle zincir kurucu) açık mı (G-371); varsayılan kapalı
-const OLD_TABS_KEY = 'vela.nedensellik.eski'; // "Gelişmiş" sekmeleri (eski bölümler) açık mı (G-424); varsayılan kapalı
+const OLD_TABS_KEY = 'vela.nedensellik.eski'; // "Diğer bölümler" sekmeleri (eski bölümler) açık mı (G-424); varsayılan kapalı
 const STRONG_KEY = 'vela.nedensellik.guclu'; // "Güçlü model (ücretli)": varsayılan kapalı, seçim saklanır (G-153)
 const SVG = 'http://www.w3.org/2000/svg';
 let groups = []; // kendi zincirinin seçimleri (hisseler işaretliyse onlar da)
@@ -106,6 +106,8 @@ const WAY_PAIRS = [['nd-neden', 'nd-neden-yon'], ['nd-ara-neden', 'nd-ara-yon'],
 function wayLabels(column, tail) {
   if (column.startsWith('olay:')) return [['down', 'olay günü']];
   if (column.startsWith('faiz:')) return [['down', 'indirim'], ['up', 'artırım']];
+  // G-480: jeopolitik risk endeksi her gün değişir; motor kendi son bir yılının en sert %10 gününü olay sayar
+  if (column.startsWith('jeopolitik:')) return [['down', 'yatışma (en sert %10 düşüş)'], ['up', 'sıçrama (en sert %10 yükseliş)']];
   if (!column || column.startsWith('close:')) {
     return tail ? [['down', 'sert düşüş (en kötü %10)'], ['up', 'sert yükseliş (en iyi %10)']] : [['down', 'sert düşüş'], ['up', 'sert yükseliş']];
   }
@@ -169,10 +171,10 @@ async function loadColumns() {
   for (const select of document.querySelectorAll(COLUMN_SELECTS)) select.disabled = false;
   for (const select of document.querySelectorAll(OWN_CHAIN)) fillSelect(select);
   for (const id of ['nd-ara-neden', 'nd-sert-sutun', 'nd-derin-neden']) fillSelect($(id), true, sectorGroups);
-  // Hedef (G-371): isteğe bağlı; takvim olayı hedef olamaz. İlk seçenek "hedef yok".
+  // Hedef (G-371): isteğe bağlı; takvim olayı ve jeopolitik risk (G-480) hedef olamaz. İlk seçenek "hedef yok".
   const target = $('nd-hedef');
   const chosenTarget = target.value;
-  fillSelect(target, false, groups.filter((group) => !group.columns.some((item) => item.column.startsWith('olay:'))));
+  fillSelect(target, false, groups.filter((group) => !group.columns.some((item) => /^(olay|jeopolitik):/.test(item.column))));
   const none = element('option', '', 'hedef yok (motor seçsin)');
   none.value = '';
   target.prepend(none);
@@ -1051,17 +1053,17 @@ async function build() {
   await refreshStatus();
 }
 
-/** Eski bölümlerin sekmeleri "Gelişmiş" altında (G-424): kapalıyken sadece "Soru" görünür. */
+/** Eski bölümlerin sekmeleri "Diğer bölümler" altında (G-424, adı G-480): kapalıyken sadece "Soru" görünür. */
 function showOldTabs(open) {
   for (const button of document.querySelectorAll('#nedensellik .nd-eski')) button.hidden = !open;
   $('nd-eski-ac').setAttribute('aria-expanded', String(open));
-  $('nd-eski-ac').textContent = open ? 'Gelişmiş ▴' : 'Gelişmiş ▾';
+  $('nd-eski-ac').textContent = open ? 'Diğer bölümler ▴' : 'Diğer bölümler ▾';
   try { localStorage.setItem(OLD_TABS_KEY, open ? '1' : '0'); } catch { /* saklama kapalı */ }
   // Kapanırken eski bir bölüm açıksa sekmesi görünmez kalırdı: soruya dönülür.
   if (!open && document.querySelector('#nedensellik .nd-eski.secili')) selectSection('soru');
 }
 
-/** Hisse görünümündeki "Zincir ara" (G-424): Gelişmiş → Zincir'i bu neden ve hedefle doldurur; aramayı kullanıcı başlatır. */
+/** Hisse görünümündeki "Zincir ara" (G-424): Diğer bölümler → Zincir'i bu neden ve hedefle doldurur; aramayı kullanıcı başlatır. */
 async function openChain(cause, target) {
   showOldTabs(true);
   selectSection('zincir');

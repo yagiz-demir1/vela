@@ -53,7 +53,7 @@ function header(result) {
     element('span', 'soluk-not', `Veri: ${result.as_of}`));
   const nodes = [head];
   if (result.understood.note) nodes.push(element('p', 'nd-uyari', result.understood.note));
-  if (result.tracked?.total) nodes.push(element('p', 'soluk-not', `${result.tracked.total} belirgin sonuç ileri testte izleniyor (${result.tracked.new} yeni): kayıttan sonraki olaylarla sınanır, durum Gelişmiş → Kayıt bölümünde.`));
+  if (result.tracked?.total) nodes.push(element('p', 'soluk-not', `${result.tracked.total} belirgin sonuç ileri testte izleniyor (${result.tracked.new} yeni): kayıttan sonraki olaylarla sınanır, durum Diğer bölümler → Kayıt bölümünde.`));
   if (result.understood.dropped) nodes.push(element('p', 'soluk-not', `${result.understood.dropped} olay türü ölçülmedi (listede yok ya da en çok üç olay ölçülür).`));
   return nodes;
 }
@@ -172,7 +172,7 @@ function nameList(items, withCount = false) {
 function causeButton(cause, target) {
   const button = element('button', 'dugme nd-zincir-ara', `Zincir ara: ${cause.title}`);
   button.type = 'button';
-  button.title = 'Gelişmiş → Zincir bölümünü bu neden ve hedefle doldurur; "En iyi zinciri bul" ile ara adımlı zincir aranır.';
+  button.title = 'Diğer bölümler → Zincir bölümünü bu neden ve hedefle doldurur; "En iyi zinciri bul" ile ara adımlı zincir aranır.';
   button.addEventListener('click', () => tools.openChain(cause, target));
   return button;
 }
@@ -433,7 +433,7 @@ function chainAnswer(result) {
   nodes.push(...result.chains.map(chainCard));
   if (result.rejected.length) nodes.push(element('p', 'soluk-not', `${result.rejected.length} zincir biçim denetiminden geçmedi ve gösterilmedi.`));
   if (result.tracked?.total) {
-    const note = element('p', 'soluk-not nd-zincir-izleme', `${result.tracked.total} tahmin ileri teste yazıldı (${result.tracked.new} yeni): süresi dolunca gerçekleşenle karşılaştırılır, durum Gelişmiş → Kayıt bölümünde. Karneye sadece ana tahmin girer.`);
+    const note = element('p', 'soluk-not nd-zincir-izleme', `${result.tracked.total} tahmin ileri teste yazıldı (${result.tracked.new} yeni): süresi dolunca gerçekleşenle karşılaştırılır, durum Diğer bölümler → Kayıt bölümünde. Karneye sadece ana tahmin girer.`);
     nodes.push(note);
   }
   nodes.push(element('p', 'soluk-not', result.note));

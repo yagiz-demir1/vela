@@ -867,3 +867,27 @@ def test_three_sections_measure_events_against_sectors_and_market_series_and_sho
     page.click(".nd-kisim[data-kisim='hisse']")  # ikinci basış bölümü kapatır
     assert page.is_hidden("#nd-kisim-satir") and page.get_attribute(".nd-kisim[data-kisim='hisse']", "aria-pressed") == "false"
     assert app.problems == []
+
+
+def test_cause_lists_show_readable_names_and_offer_the_geopolitical_index(app):
+    """G-480 (denetim 12.12): neden listelerinde ham kod yok (faiz:TRY, tcmb_faiz); jeopolitik risk endeksi neden
+    olarak seçilebilir ve yön listesi motorun ölçtüğünü söyler (en sert %10 gün); eski bölümlerin düğmesi Zincir
+    içindeki "Gelişmiş" ile karışmaz."""
+    _write_panel(geopolitics=True, rates=True)
+    app.open()
+    app.open_workshop("nedensellik")
+    page = app.page
+    assert page.inner_text("#nd-eski-ac") == "Diğer bölümler ▾"
+    _open(app)
+    assert page.inner_text("#nd-eski-ac") == "Diğer bölümler ▴"
+    page.wait_for_function("() => document.querySelectorAll('#nd-neden option').length > 5")
+    names = dict(page.evaluate("() => [...document.querySelectorAll('#nd-neden option')].map((o) => [o.value, o.textContent])"))
+    assert names["faiz:TRY"] == "Politika faizi – Türkiye"
+    assert names["olay:tcmb_faiz"] == "TCMB faiz kararı (PPK)"
+    assert names["jeopolitik:gpr_eylem"] == "Jeopolitik risk – eylemler (GPR)"
+    for select in ("#nd-ara-neden", "#nd-derin-neden"):  # Arama ve Derin arama da aynı listeden
+        assert page.locator(f"{select} option[value='jeopolitik:gpr_eylem']").count() == 1
+    assert page.locator("#nd-hedef option[value='jeopolitik:gpr_eylem']").count() == 0  # sadece neden olabilir
+    page.select_option("#nd-neden", "jeopolitik:gpr_eylem")
+    assert page.locator("#nd-neden-yon option").all_inner_texts() == ["yatışma (en sert %10 düşüş)", "sıçrama (en sert %10 yükseliş)"]
+    assert app.problems == []

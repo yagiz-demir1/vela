@@ -83,6 +83,36 @@ def test_prompt_lists_only_allowed_columns_without_stocks():
     assert "close:B1.IS" in {c for group in with_stocks.values() for c, _ in group}
 
 
+def test_guide_names_rate_calendar_and_geopolitical_series_readably():
+    """G-480 (denetim 12.12): Zincir listelerinde ham kod (faiz:TRY, tcmb_faiz) yerine okunur ad; jeopolitik risk
+    endeksi (GPR) neden olarak seçilebilir, vekil ölçü olduğu grup başlığında yazar."""
+    panel = _panel(n=600)
+    panel["olay:tcmb_faiz"] = panel["olay:PPK"]
+    for column in ("jeopolitik:gpr", "jeopolitik:gpr_eylem", "jeopolitik:gpr_tehdit"):
+        panel[column] = np.linspace(80, 120, len(panel))
+    guide = propose.allowed_columns(panel, _symbols())
+    names = {c: label for group in guide.values() for c, label in group}
+    assert names["faiz:TRY"] == "Politika faizi – Türkiye"
+    assert names["olay:tcmb_faiz"] == "TCMB faiz kararı (PPK)" and names["olay:PPK"] == "PPK"  # takvimde olmayan kod kalır
+    assert names["jeopolitik:gpr"] == "Jeopolitik risk endeksi (GPR)"
+    assert {"jeopolitik:gpr_eylem", "jeopolitik:gpr_tehdit"} <= set(names)
+    title = next(t for t, items in guide.items() if any(c == "jeopolitik:gpr" for c, _ in items))
+    assert "vekil" in title
+
+
+def test_geopolitical_index_can_only_be_a_cause():
+    """G-480: GPR'nin tablodaki değeri ertesi günün gazetesidir; adım ya da hedef olursa sonuç gazete çıkmadan
+    biliniyormuş gibi okunur. Bu yüzden takvim olayı gibi sadece neden olabilir."""
+    panel = _panel(n=600)
+    panel["jeopolitik:gpr"] = np.linspace(80, 120, len(panel))
+    allowed = set(panel.columns)
+    as_cause = dict(CHAIN, cause={"column": "jeopolitik:gpr", "direction": "up"})
+    assert propose.normalize(as_cause, allowed)["spec"]["cause"]["column"] == "jeopolitik:gpr"
+    as_step = dict(CHAIN, steps=[{"column": "jeopolitik:gpr", "direction": "up", "lag": [1, 1]}, CHAIN["steps"][1]])
+    with pytest.raises(ValueError, match="sadece neden"):
+        propose.normalize(as_step, allowed)
+
+
 def test_prompt_history_shows_discovery_only(logs):
     register, _ = logs
     register.add({"source": "gemini", "label": "eski fikir", "spec": CHAIN, "p_discovery": 0.0123,

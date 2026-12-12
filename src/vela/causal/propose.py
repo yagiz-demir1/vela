@@ -33,12 +33,17 @@ from pathlib import Path
 import pandas as pd
 
 from vela.causal import chain, forward, sectors, trials
+from vela.data import calendar, external
 from vela.data.external import MACRO_KINDS
 
 MAX_COUNT = 5
 MAX_LAG = 20
 MAX_MECHANISM = 500
 EXTERNAL_PREFIXES = ("faiz:", "enflasyon:", "reel:", *(f"{kind}:" for kind in MACRO_KINDS))  # makro: G-370
+# G-480: jeopolitik risk endeksi (G-427) neden olarak seçilebilir. Tabloda D günü ertesi günün gazetesidir; zincir
+# motoru olayı gazetenin çıktığı güne kaydırır (`chain._cause_event`).
+GEOPOLITICAL = {"jeopolitik:gpr": "Jeopolitik risk endeksi (GPR)", "jeopolitik:gpr_eylem": "Jeopolitik risk – eylemler (GPR)",
+                "jeopolitik:gpr_tehdit": "Jeopolitik risk – tehditler (GPR)"}
 NON_STOCK = {"endeks": "Endeksler", "emtia": "Emtialar", "doviz": "Döviz", "tahvil": "Tahvil getirileri"}
 JSON_BLOCK = re.compile(r"```[ \t]*(?:json)?[ \t]*\n?(.*?)```", re.S | re.I)
 CONTAMINATION = ("Model geçmiş piyasayı eğitiminden biliyor olabilir: geçmişteki sonuç ezberden gelmiş olabilir. "
@@ -147,10 +152,19 @@ def allowed_columns(panel: pd.DataFrame, symbols: pd.DataFrame | None = None, *,
                      if f"close:{r.symbol}" in columns]
             if items:
                 guide["Hisseler"] = items
-    external = [(c, c) for c in panel.columns if c.startswith(EXTERNAL_PREFIXES)]
-    if external:
-        guide["Dış seriler (o gün bilinen değer; fark ölçülür)"] = external
-    events = [(c, c[len("olay:"):]) for c in panel.columns if c.startswith("olay:")]
+    # G-480: dış seri ve takvim olayının adı okunur yazılır (eskiden ham kod: faiz:TRY, tcmb_faiz)
+    titles = {item["name"]: item["title"] for item in external.available()}
+    titles.update({f"faiz:{c}": f"Politika faizi – {country}" for c, country in external.PANEL_RATES.items()})
+    external_items = [(c, titles.get(c, c)) for c in panel.columns if c.startswith(EXTERNAL_PREFIXES)]
+    if external_items:
+        guide["Dış seriler (o gün bilinen değer; fark ölçülür)"] = external_items
+    geopolitical = [(c, title) for c, title in GEOPOLITICAL.items() if c in columns]
+    if geopolitical:
+        guide["Jeopolitik risk (vekil ölçü: gazete haberlerinin payı; sadece neden olabilir)"] = geopolitical
+    events = []
+    for c in (c for c in panel.columns if c.startswith("olay:")):
+        known = calendar.EVENTS.get(c[len("olay:"):])
+        events.append((c, known.title if known else c[len("olay:"):]))
     if events:
         guide["Takvim olayları (sadece neden olabilir)"] = events
     return guide
@@ -233,7 +247,7 @@ FORMAT = """Cevap biçimi: tek bir ```json bloğunda zincir listesi. Örnek:
   geçmişten); "olay:" sütununda olayın açıklandığı gün. İsteğe bağlı: "quantile" (0.01–0.5), "window" (60–1000 gün).
 - steps: 2–5 adım. Her adım bir önceki adımdan sonraki "lag": [a, b] iş günü penceresinde (1 ≤ a ≤ b ≤ 20) sütunun
   "direction" ("up"/"down") yönünde hareketi. İsteğe bağlı "market": kapanıştan çıkarılacak endeks sütunu.
-- Sadece aşağıdaki listedeki sütunları kullan; "olay:" sütunları sadece cause olabilir.
+- Sadece aşağıdaki listedeki sütunları kullan; "olay:" ve "jeopolitik:" sütunları sadece cause olabilir.
 - Kapanışlar temettü ve bölünme düzeltilmiştir: fiyat düzeyi kuralı yok, sadece getiri yönü.
 - mechanism: neden böyle olmalı, ekonomik gerekçe (tek cümle, Türkçe). Gerekçesiz zincir önerme.
 """
@@ -342,6 +356,8 @@ def normalize(item: dict, allowed: set[str] | None = None, stock_columns: set[st
         step_column = check_column(raw.get("column"), role)
         if step_column.startswith("olay:"):
             raise ValueError(f"{role}: takvim olayı ({step_column}) sadece neden olabilir")
+        if step_column.startswith("jeopolitik:"):  # G-480: değer ertesi günün gazetesi; adımda geleceğe bakar
+            raise ValueError(f"{role}: jeopolitik risk endeksi ({step_column}) sadece neden olabilir")
         if step_column in seen:
             raise ValueError(f"{role}: {step_column} zincirde tekrar ediyor")
         seen.add(step_column)

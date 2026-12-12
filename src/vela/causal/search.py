@@ -48,7 +48,7 @@ def pool(panel: pd.DataFrame, symbols: pd.DataFrame | None = None, *, lags=None,
     items = []
     for title, columns in propose.allowed_columns(panel, symbols).items():
         for column, _ in columns:
-            if column.startswith("olay:"):
+            if column.startswith(("olay:", "jeopolitik:")):  # sadece neden olabilir (G-480: GPR)
                 continue
             market = None
             if column.startswith(sectors.PREFIX):
@@ -107,7 +107,7 @@ def search(panel: pd.DataFrame, cause: dict, symbols: pd.DataFrame | None = None
     if target is not None:
         if not conditional:
             raise ValueError("Hedef sadece koşullu taramada (conditional=True) verilebilir")
-        if target not in panel.columns or target.startswith("olay:"):
+        if target not in panel.columns or target.startswith(("olay:", "jeopolitik:")):
             raise ValueError(f"Hedef tabloda yok ya da takvim olayı: {target!r}")
         if target == cause["column"]:
             raise ValueError("Hedef nedenle aynı seri olamaz")
@@ -144,9 +144,7 @@ def search(panel: pd.DataFrame, cause: dict, symbols: pd.DataFrame | None = None
             scored = [u for u in unique if u[2]["column"] != target][:beam] + [u for u in unique if u[2]["column"] == target]
         return [{"step": c, "screen": r} for _, _, c, r in scored[:beam + bool(target_items)]]
 
-    root = chain.within(step.event(panel, cause["column"], direction=cause.get("direction", "down"),
-                                   quantile=float(cause.get("quantile", 0.1)), window=int(cause.get("window", 252)),
-                                   kind=cause.get("kind", "return")), period)
+    root = chain.within(chain._cause_event(panel, cause), period)  # G-480: GPR gazete gününe kayar
     # Yol: (puan, adımlar, sıradaki adımın olayı, kullanılan seriler, bütün yolun D'ye hizalı sonucu, yolun süresi)
     paths = [(0.0, [], root, {cause["column"]}, None, 0)]
     reached: list[tuple] = []  # hedefe ulaşan yollar (G-371)
