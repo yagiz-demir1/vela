@@ -160,3 +160,39 @@ def test_final_test_once_and_counted(make, tmp_path):
     assert count_trials(str(tmp_path / "sonuc.sqlite"), "final", source="arastirma") == 1
     summary = client.get(f"/api/research/{session_id}").json()
     assert summary["candidates"][0]["final"] is not None
+
+
+# --- G-570: tek ya da birkaç hisseyi elle seçme (Yağız 12.12: "strateji fikirleri hisseler içinde yapılabilsin") ---
+
+
+def test_single_stock_can_be_the_universe(make):
+    client = make()
+    response = start(client, universe="", symbols=["THYAO.IS"])
+    assert response.status_code == 200, response.text
+    data = wait_done(client, response.json()["session_id"])
+    assert data["session"]["status"] == "bitti"
+    assert data["session"]["universe"] == ["THYAO.IS"] and data["session"]["universe_name"] == "THYAO.IS"
+
+
+def test_picked_stocks_are_deduplicated_and_named(make):
+    client = make()
+    response = start(client, universe="", symbols=["THYAO.IS", "AAPL", "THYAO.IS", "ASELS.IS", "MSFT"])
+    assert response.status_code == 200, response.text
+    data = wait_done(client, response.json()["session_id"])
+    assert data["session"]["universe"] == ["THYAO.IS", "AAPL", "ASELS.IS", "MSFT"]
+    assert data["session"]["universe_name"] == "THYAO.IS, AAPL, ASELS.IS +1"
+
+
+def test_picked_symbols_win_over_list_name(make):
+    client = make()
+    response = start(client, universe="BIST30", symbols=["AAPL"])
+    data = wait_done(client, response.json()["session_id"])
+    assert data["session"]["universe"] == ["AAPL"]
+
+
+def test_unknown_or_missing_picked_symbol_is_rejected(make):
+    client = make()
+    response = start(client, universe="", symbols=["THYAO.IS", "YOKBOYLE"])
+    assert response.status_code == 400 and "YOKBOYLE" in response.json()["detail"]
+    assert start(client, universe="", symbols=[]).status_code == 400
+    assert start(client, universe="", symbols=[f"S{i}" for i in range(51)]).status_code == 422
