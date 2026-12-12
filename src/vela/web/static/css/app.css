@@ -346,6 +346,11 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .aday-kolonu { min-width: 0; overflow: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
 .tablo-cercevesi { border: 1px solid var(--kenar); border-radius: 6px; overflow: hidden; }
 .aday-tablosu thead th { background: var(--panel); }
+/* 12.12 (Yağız): Strateji fikirleri aday tablosu başlığa tıklayınca sıralanır; ok, seçili sütunun yönü. */
+.aday-tablosu thead th.siralanir { cursor: pointer; user-select: none; }
+.aday-tablosu thead th.siralanir:hover { color: var(--yazi); }
+.aday-tablosu thead th[aria-sort="descending"]::after { content: " ▼"; font-size: 10px; }
+.aday-tablosu thead th[aria-sort="ascending"]::after { content: " ▲"; font-size: 10px; }
 .aday-tablosu tbody tr { cursor: pointer; }
 .aday-tablosu tbody tr:hover { background: var(--kontrol); }
 .aday-tablosu tbody tr.secili { background: var(--kenar); }

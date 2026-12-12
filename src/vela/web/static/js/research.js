@@ -25,6 +25,7 @@ const DECISION_CLASSES = {
 const page = {
   sessionId: null, data: null, selected: null, pollTimer: null, chart: null, strategySeries: null,
   benchmarkSeries: null, confirmTimer: null, keys: null, refreshToken: 0,
+  sort: null, // 12.12: { column, direction: 1 artan | -1 azalan }; null ise adaylar geliş sırasında
 };
 
 // --- Biçim ---------------------------------------------------------------------
@@ -168,10 +169,54 @@ function comparisonRow(candidate) {
   return row;
 }
 
+// 12.12 (Yağız): sütun başlığına tıklayınca sıralanır (ilk tıklama büyükten küçüğe, ikincisi tersi). Hatalı adaylar
+// her sıralamada en altta kalır; faizli/faizsiz karşılaştırma satırı adayıyla birlikte taşınır.
+const DECISION_RANK = { 'final testine hazır': 3, 'zayıf': 2, 'geleceğe bakıyor': 1, hata: 0 };
+const SORT_VALUES = [
+  (c) => c.name ?? '',
+  (c) => c.result?.metrics.sharpe,
+  (c) => (c.result ? c.result.metrics.total_return - c.result.benchmark.total_return : null),
+  (c) => (c.result?.windows.length ? c.result.windows.filter((w) => w.beat).length / c.result.windows.length : null),
+  (c) => c.deflated_sharpe,
+  (c) => DECISION_RANK[c.decision],
+];
+
+function sortedCandidates(candidates) {
+  const failed = (c) => !c.result || c.decision === 'hata';
+  const sort = page.sort;
+  const value = sort ? SORT_VALUES[sort.column] : null;
+  const compare = (a, b) => {
+    if (failed(a) !== failed(b)) return failed(a) ? 1 : -1;
+    if (!value) return 0;
+    const [x, y] = [value(a), value(b)];
+    const [noX, noY] = [x === null || x === undefined || Number.isNaN(x), y === null || y === undefined || Number.isNaN(y)];
+    if (noX || noY) return noX === noY ? 0 : noX ? 1 : -1; // değeri olmayan (ör. "veri kısa") yönden bağımsız altta
+    const order = typeof x === 'string' ? x.localeCompare(y, 'tr') : x - y;
+    return order * sort.direction;
+  };
+  return [...candidates].sort(compare); // sort kararlı: eşitlerde geliş sırası korunur
+}
+
+function updateSortHeaders() {
+  $('aday-tablosu').querySelectorAll('thead th').forEach((th, index) => {
+    if (page.sort?.column === index) th.setAttribute('aria-sort', page.sort.direction > 0 ? 'ascending' : 'descending');
+    else th.removeAttribute('aria-sort');
+  });
+}
+
+function sortBy(column) {
+  const same = page.sort?.column === column;
+  // Ad için ilk tıklama A→Z, sayılar için büyükten küçüğe; aynı sütuna tekrar tıklamak yönü çevirir.
+  const first = column === 0 ? 1 : -1;
+  page.sort = { column, direction: same ? -page.sort.direction : first };
+  updateSortHeaders();
+  if (page.data) renderTable(page.data.candidates);
+}
+
 function renderTable(candidates) {
   const body = $('aday-tablosu').querySelector('tbody');
   const compare = $('arastirma-karsilastir').checked;
-  const rows = candidates.flatMap((candidate) => {
+  const rows = sortedCandidates(candidates).flatMap((candidate) => {
     const row = element('tr', candidate.id === page.selected ? 'secili' : '');
     row.dataset.aday = String(candidate.id);
     const result = candidate.result;
@@ -455,6 +500,10 @@ export function setupResearchPage() {
   compare.addEventListener('change', () => {
     try { localStorage.setItem(COMPARE_KEY, compare.checked ? '1' : '0'); } catch { /* seçim bu oturumda geçerli */ }
     if (page.data) renderTable(page.data.candidates);
+  });
+  $('aday-tablosu').querySelectorAll('thead th').forEach((th, index) => {
+    th.classList.add('siralanir');
+    th.addEventListener('click', () => sortBy(index));
   });
   const settingsButton = $('arastirma-ayarlar-dugmesi');
   settingsButton.addEventListener('click', () => {
