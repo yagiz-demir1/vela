@@ -10,6 +10,8 @@ dayanır; program tek tek indirmek zorunda kalmaz.
 Çıktı klasöründe üç dosya:
 - `fiyatlar.parquet`: uzun tablo (`symbol`, `date`, `open`, `high`, `low`, `close`, `volume`); temettü ve bölünme
   düzeltilmiş fiyatlar (programdaki `loader` ile aynı kaynak ve ayar). Temizlenmemiş: temizliği okuyan yapar.
+- `paket/`: programın indireceği veri paketi (`vela.data.pack`, G-620): yıl yıl ham fiyatlar, düzeltme çarpanları ve
+  içerik listesi. Sadece içeriği değişen dosyalar yazılır.
 - `ozet.json`: her sembolün durumu, satır sayısı, ilk ve son günü, eskiyip eskimediği ve veri kalitesi notları
   (`vela.data.quality.clean_prices`). Veri uyarı paneli ve iş akışı özeti bunu okur.
 - `hizali.parquet`: her iş günü için o gün bilinen değerler (`vela.data.panel`, 2. parça).
@@ -34,10 +36,12 @@ from pathlib import Path
 
 import pandas as pd
 
+from vela.data import pack
 from vela.data.atomic import atomic_write_text, atomic_write_with
 from vela.data.quality import clean_prices
 
 COLUMNS = ["open", "high", "low", "close", "volume"]
+RAW_CLOSE = "raw_close"  # düzeltilmemiş kapanış (G-620: veri paketi ham fiyatı bundan kurar); kaynak vermezse yok
 START = "2000-01-01"
 OVERLAP_DAYS = 10
 ADJUST_TOLERANCE = 1e-4  # ortak günlerde kapanış farkı (oran) bundan büyükse geçmiş yeniden ölçeklenmiştir (%0,15'lik temettü de)
@@ -64,7 +68,7 @@ def _normalize(raw: pd.DataFrame | None) -> pd.DataFrame:
     missing = [col for col in COLUMNS if col not in df.columns]
     if missing:
         raise ValueError(f"Veride gerekli sütunlar eksik: {missing}")
-    df = df[COLUMNS].astype("float64")
+    df = df[COLUMNS + ([RAW_CLOSE] if RAW_CLOSE in df.columns else [])].astype("float64")
     index = pd.to_datetime(df.index)
     if index.tz is not None:
         index = index.tz_localize(None)
@@ -121,20 +125,31 @@ def update_symbol(symbol: str, old: pd.DataFrame, fetch: Fetch, today: pd.Timest
         return old, "degismedi", "kaynakta yeni gün yok"
     if _rescaled(old, fresh):
         return full("yeniden", "fiyat geçmişi değişmiş (temettü ya da bölünme); baştan yeniden indirildi")
+    if _has_raw(fresh) and not _has_raw(old):
+        # G-620: 12.12 öncesi dosyada ham kapanış yok; veri paketi için sembolün bütün geçmişi bir kez yeniden iner.
+        return full("yeniden", "ham (düzeltilmemiş) kapanış eksikti; baştan yeniden indirildi")
     # Kaynağın verdiği günler yenisiyle değişir; vermediği saklı günler (aradaki ya da sondaki eksik) kalır.
     combined = pd.concat([old[~old.index.isin(fresh.index)], fresh]).sort_index()
     return combined, "guncel", ""
 
 
-def read_prices(path: str | Path) -> dict[str, pd.DataFrame]:
-    """`fiyatlar.parquet` → {sembol: OHLCV tablosu}; dosya yoksa boş sözlük."""
+def _has_raw(df: pd.DataFrame) -> bool:
+    return RAW_CLOSE in df.columns and bool(df[RAW_CLOSE].notna().any())
+
+
+def read_prices(path: str | Path, raw: bool = False) -> dict[str, pd.DataFrame]:
+    """`fiyatlar.parquet` → {sembol: OHLCV tablosu}; dosya yoksa boş sözlük.
+    `raw=True`: dosyada varsa ham kapanış sütunu da gelir (sembolde hiç yoksa sütun eklenmez)."""
     path = Path(path)
     if not path.exists():
         return {}
     long = pd.read_parquet(path)
+    keep = raw and RAW_CLOSE in long.columns
     result = {}
     for symbol, part in long.groupby("symbol", sort=True):
-        df = part.set_index("date")[COLUMNS].astype("float64")
+        df = part.set_index("date")[COLUMNS + ([RAW_CLOSE] if keep else [])].astype("float64")
+        if keep and not df[RAW_CLOSE].notna().any():
+            df = df.drop(columns=RAW_CLOSE)
         df.index = pd.DatetimeIndex(df.index)
         df.index.name = None
         result[str(symbol)] = df.sort_index()
@@ -144,11 +159,12 @@ def read_prices(path: str | Path) -> dict[str, pd.DataFrame]:
 def write_prices(path: str | Path, prices: dict[str, pd.DataFrame]) -> None:
     """Sözlüğü uzun tablo olarak atomik yazar (yarım dosya kalmaz)."""
     parts = []
+    columns = COLUMNS + ([RAW_CLOSE] if any(RAW_CLOSE in df.columns for df in prices.values()) else [])
     for symbol in sorted(prices):
         df = prices[symbol]
         if df.empty:
             continue
-        part = df[COLUMNS].copy()
+        part = df.reindex(columns=columns).copy()
         part.insert(0, "date", part.index)
         part.insert(0, "symbol", symbol)
         parts.append(part.reset_index(drop=True))
@@ -181,7 +197,7 @@ def run(out_dir: str | Path, symbols: Iterable[str], fetch: Fetch | None = None,
     symbols = list(dict.fromkeys(symbols))
     if not symbols:  # sembol listesi okunamadı: saklanan dosyalara dokunulmaz
         return {"date": today.strftime("%Y-%m-%d"), "counts": {}, "failed": [], "stale": [], "symbols": {}}
-    stored = read_prices(out_dir / PRICES_FILE)
+    stored = read_prices(out_dir / PRICES_FILE, raw=True)
 
     def one(symbol: str):
         return symbol, *update_symbol(symbol, stored.get(symbol, empty_prices()), fetch, today)
@@ -191,6 +207,7 @@ def run(out_dir: str | Path, symbols: Iterable[str], fetch: Fetch | None = None,
 
     prices = {symbol: df for symbol, df, _, _ in results}
     write_prices(out_dir / PRICES_FILE, prices)
+    pack_info = _write_pack(out_dir / pack.PACK_DIR, prices, today)
     per_symbol = {symbol: _symbol_summary(df, status, note, today) for symbol, df, status, note in results}
     summary = {
         "date": today.strftime("%Y-%m-%d"),
@@ -198,9 +215,20 @@ def run(out_dir: str | Path, symbols: Iterable[str], fetch: Fetch | None = None,
         "failed": [s for s, info in per_symbol.items() if info["status"] == "hata"],
         "stale": [s for s, info in per_symbol.items() if info["stale"]],
         "symbols": per_symbol,
+        "paket": pack_info,
     }
     atomic_write_text(out_dir / SUMMARY_FILE, json.dumps(summary, ensure_ascii=False, indent=1), newline="")
     return summary
+
+
+def _write_pack(pack_dir: Path, prices: dict[str, pd.DataFrame], today: pd.Timestamp) -> dict:
+    """Veri paketini yazar (G-620); hata fiyat dosyasını bekletmez, özette görünür ve iş akışını kırmızı yapar."""
+    try:
+        manifest, written = pack.write(pack_dir, prices, today)
+    except Exception as error:
+        return {"error": f"{type(error).__name__}: {error}", "files": 0, "written": []}
+    return {"error": "", "files": len(manifest["files"]), "written": written,
+            "bytes": sum(entry["bytes"] for entry in manifest["files"].values())}
 
 
 def exit_code(summary: dict) -> int:
@@ -208,7 +236,7 @@ def exit_code(summary: dict) -> int:
     aşıyor."""
     total = len(summary["symbols"])
     info = summary.get("panel", {})
-    if total == 0 or info.get("error") or info.get("warning"):
+    if total == 0 or info.get("error") or info.get("warning") or summary.get("paket", {}).get("error"):
         return 1
     return 1 if len(summary["failed"]) / total > MAX_FAIL_SHARE else 0
 
@@ -226,6 +254,11 @@ def report(summary: dict) -> str:
     for symbol, info in summary["symbols"].items():
         if info["status"] in ("hata", "yeniden") and info["note"]:
             lines.append(f"- {symbol}: {info['note']}")
+    if "paket" in summary:
+        info = summary["paket"]
+        lines.append(f"Veri paketi: HATA {info['error']}" if info["error"] else
+                     f"Veri paketi: {info['files']} dosya, {info['bytes'] / 1e6:.1f} MB; bu gece değişen: "
+                     + (", ".join(info["written"]) or "yok"))
     noted = [s for s, info in summary["symbols"].items() if info["quality"]]
     lines.append(f"Kalite notu olan sembol: {len(noted)}")
     if "panel" in summary:
