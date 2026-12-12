@@ -170,10 +170,15 @@ export const fetchScanPresets = () => getJson('/api/scan/presets'); // G-520: ha
 
 export const fetchValuation = (symbols) => sendJson('POST', '/api/scan/valuation', { symbols }); // G-521: ucuzluk analizi
 
-export function runScan(condition, universe) {
-  // G-101: formül koşuluyla evren taraması.
-  return getJson(`/api/scan?${new URLSearchParams({ condition, universe })}`);
+export function runScan(condition, universe, sector = '') {
+  // G-101: formül koşuluyla evren taraması; G-640: isteğe bağlı sektör süzgeci.
+  const params = { condition, universe };
+  if (sector) params.sector = sector;
+  return getJson(`/api/scan?${new URLSearchParams(params)}`);
 }
+
+export const fetchScanSectors = () => getJson('/api/scan/sectors'); // G-640: sektör süzgeci
+export const translateScan = (text) => sendJson('POST', '/api/scan/natural', { text }); // G-640: yazıdan formüle
 
 // G-103: kayıtlı Python stratejileri.
 export const fetchSavedStrategies = () => getJson('/api/strategies');

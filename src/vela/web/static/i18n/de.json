@@ -2474,7 +2474,25 @@
     "Mum formasyonları": "Kerzenmuster",
     "Yavaşlatma": "Glättung",
     "İlk düzeltme": "Erste Glättung",
-    "İkinci düzeltme": "Zweite Glättung"
+    "İkinci düzeltme": "Zweite Glättung",
+    "Bütün sektörler": "Alle Sektoren",
+    "Sektör süzgeci": "Sektorfilter",
+    "Sadece bu sektördeki hisseleri tara": "Nur Aktien dieses Sektors scannen",
+    "Taramayı yazıyla tarif et": "Scan in Worten beschreiben",
+    "Yazıyla tarif et: ör. hacmi artan, RSI 30 altı bankalar": "In Worten beschreiben: z. B. Banken mit steigendem Volumen und RSI unter 30",
+    "Formüle çevir": "In Formel umwandeln",
+    "Yapay zeka (Gemini, Strateji fikirleriyle aynı anahtar) yazdığını tarama formülüne çevirir. Formül denetlenir; kontrol edip istersen değiştirebilirsin.": "KI (Gemini, derselbe Schlüssel wie bei Strategieideen) wandelt deinen Text in eine Scan-Formel um. Die Formel wird geprüft; kontrolliere sie und ändere sie bei Bedarf.",
+    "Önce taramayı yazıyla tarif et (ör. hacmi artan, RSI 30 altı bankalar).": "Beschreibe den Scan zuerst in Worten (z. B. Banken mit steigendem Volumen und RSI unter 30).",
+    "Önce taramayı yazıyla tarif et.": "Beschreibe den Scan zuerst in Worten.",
+    "Yapay zeka formüle çeviriyor…": "KI erstellt die Formel…",
+    "Formül hazır: kontrol et, istersen değiştir, sonra \"Tara\"ya bas.": "Formel fertig: prüfen, bei Bedarf ändern, dann auf \"Scannen\" klicken.",
+    "Model cevabı JSON değil.": "Die Antwort des Modells ist kein JSON.",
+    "Formül boş.": "Die Formel ist leer.",
+    "Hammadde": "Rohstoffe",
+    "Teknoloji": "Technologie",
+    "Temel tüketim": "Basiskonsumgüter",
+    "Tüketim": "Konsum",
+    "İletişim hizmetleri": "Kommunikationsdienste"
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -3189,6 +3207,13 @@
     "Endeks verisi okunamadı: {}": "Indexdaten konnten nicht gelesen werden: {1}",
     "Veri paketi: {}": "Datenpaket: {1}",
     "Veri paketi henüz inmedi: {}": "Datenpaket noch nicht heruntergeladen: {1}",
-    "{} sembol": "{1} Symbole"
+    "{} sembol": "{1} Symbole",
+    "Sektör süzgeci: {}": "Sektorfilter: {1}",
+    "Evren: {}": "Universum: {1}",
+    "Formüle çevrilemeyen: {}": "Nicht in eine Formel umwandelbar: {1}",
+    "{} evreninde bu sektörde hisse yok: {}": "Keine Aktien dieses Sektors in {1}: {2}",
+    "Yapay zeka geçerli bir formül üretemedi ({}). Son önerilen formül: {}": "Die KI konnte keine gültige Formel erstellen ({1}). Zuletzt vorgeschlagene Formel: {2}",
+    "Yapay zeka geçerli bir formül üretemedi ({}).": "Die KI konnte keine gültige Formel erstellen ({1}).",
+    "Formül hesaplanamadı: {}": "Formel konnte nicht berechnet werden: {1}"
   }
 }

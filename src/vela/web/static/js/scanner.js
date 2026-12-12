@@ -8,6 +8,7 @@ import { $, element, setBoxStatus } from './dom.js';
 import { locale } from './i18n.js';
 import { loadScanPresets, setupScanPresets } from './scan-presets.js';
 import { setValuationSymbols, setupValuation } from './scan-valuation.js';
+import { loadScanSectors, setupScanNatural } from './scan-natural.js';
 
 const EXAMPLES = [
   ['200 günlük ortalamanın üstünde', 'close > sma(close, 200)'],
@@ -82,16 +83,18 @@ async function run() {
     return;
   }
   const universe = $('tarama-evren').value;
+  const sector = $('tarama-sektor').value;
   const button = $('tarama-baslat');
   button.disabled = true;
   setStatus(`${universe} taranıyor… (ilk taramada eksik veriler indirilir)`, 'calisiyor');
   try {
-    const data = await runScan(condition, universe);
+    const data = await runScan(condition, universe, sector);
     renderResults(data);
     setValuationSymbols(data.results);
     const failed = Object.keys(data.errors).length;
     const note = failed ? ` · ${failed} sembolde veri ya da hesap hatası (${Object.keys(data.errors).join(', ')})` : '';
-    setStatus(`${data.universe}: koşulu son mumda sağlayan ${data.count} / ${data.total} sembol${note}`, 'tamam');
+    const where = data.sector ? `${data.universe} · ${data.sector}` : data.universe;
+    setStatus(`${where}: koşulu son mumda sağlayan ${data.count} / ${data.total} sembol${note}`, 'tamam');
   } catch (error) {
     setStatus(error.message, 'hata');
   } finally {
@@ -122,7 +125,7 @@ function renderExamples() {
 export function setupScannerPage({ onOpenSymbol } = {}) {
   openSymbol = onOpenSymbol ?? (() => {});
   // G-520: kutucuklar evren listesinden önce gelir (sayfa hazır olduğunda geri yüklenmiş olsun)
-  bindPageButton('tarayici', () => loadScanPresets().then(loadUniverses));
+  bindPageButton('tarayici', () => loadScanPresets().then(loadUniverses).then(loadScanSectors));
   $('tarama-geri').addEventListener('click', () => showPage(null));
   $('tarama-baslat').addEventListener('click', run);
   $('tarama-kosulu').addEventListener('input', clearError);
@@ -131,5 +134,6 @@ export function setupScannerPage({ onOpenSymbol } = {}) {
   });
   renderExamples();
   setupScanPresets({ onConditionChange: clearError });
+  setupScanNatural();
   setupValuation({ onOpenSymbol: (symbol) => { showPage(null); openSymbol(symbol); } });
 }

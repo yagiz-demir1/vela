@@ -36,6 +36,15 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 - Karşılaştırmalı grafik: ikinci sembolü yüzde olarak üst üste, oran grafiği; dış seriler alt panelde (`data/external.py`).
 - Piyasa özeti sayfası: endeksler, kurlar, emtialar, faiz ve enflasyon, listede en çok yükselen/düşen, ısı haritası.
 
+## [x] G-640: Tarayıcı: taramayı yazıyla tarif et, yapay zeka formüle çevirsin (Yağız 12.12: "tarayıcıda taramak istediğimiz şeyi koda dönüştürücek bi yapay zeka"; "strateji fikirleri ile aynı key i kullansın")
+- **Hedef:** Tarayıcı'da "hacmi artan, RSI 30 altı bankalar" gibi bir yazı, denetlenmiş ve düzenlenebilir bir tarama formülüne (+ isteğe bağlı sektör ve evren) çevrilir.
+- **Yapılan:** `scan/natural.py`: istem (formül dili, 122 gösterge, hazır koşullar, sektörler, evrenler), Gemini JSON cevabı, `check_formula`
+  (ayrıştırma + mantıksal kök + fiyat göstergeliyse sahte tabloda hesap); geçersizse hata modele bir kez gösterilir, yine geçersizse 400.
+  `POST /api/scan/natural`, `GET /api/scan/sectors`, `/api/scan?sector=`. Arayüzde "Formüle çevir" satırı ve "Bütün sektörler" süzgeci.
+- **Dokunulacak dosyalar:** `src/vela/scan/natural.py` (yeni), `src/vela/web/scan_api.py`, `src/vela/web/app.py`, `static/index.html`, `static/js/scan-natural.js` (yeni), `static/js/scanner.js`, `static/js/api.js`, `static/i18n/en.json`, `de.json`, `tests/test_tarama_yapay_zeka.py` (yeni), `tests/tarayici/sunucu.py`, `tests/tarayici/test_tarayici.py`.
+- **Bitme şartı:** `tests/test_tarama_yapay_zeka.py` (geçerli cevap, düzeltme turu, iki kez geçersiz → red, bilinmeyen sektör/evren atılır, API, sektör süzgeci), `tests/tarayici/test_tarayici.py` (yazı → formül → sektörle tarama; geçersiz formül kutuyu bozmaz).
+- **Kapsam dışı:** formülde sektör fonksiyonu, birden çok sektör, otomatik tarama başlatma, gerçek Gemini ile kalite ölçümü.
+
 ## [x] G-620: Veri paketi, 1. parça: gece ham fiyatlı yıl dosyaları ve içerik listesi (Yağız 12.12: "grafik bilgilerini hep çekmektense indirme tarafına geçelim, server işine geçince oradan çekilebilsin")
 - **Yapılan:** `data/pack.py`: gece fiyatlarından `paket/` klasörü: `fiyat-<yıl>.parquet` (bütün semboller, düzeltilmemiş OHLC float32 + hacim),
   `duzeltme.parquet` (sembol başına çarpan adımları: düzeltilmiş = ham × çarpan), `icerik.json` (dosya başına sha256, bayt, satır, içerik özeti).
