@@ -250,3 +250,40 @@ def test_community_scan_shows_source_and_runs_with_a_long_formula(app):
               "Tarama bitmedi")
     assert "/ 9 sembol" in app.page.inner_text("#tarama-durum")
     assert app.problems == []
+
+
+def test_text_is_turned_into_an_editable_formula_with_sector_and_scanned(app):
+    # G-650: yazı → formül (sahte model); sektör ve evren seçilir, formül kutuda değiştirilebilir, tarama sektörle sınırlı.
+    open_scanner(app)
+    app._wait("() => document.querySelectorAll('#tarama-sektor option').length > 1", None, 10_000, "Sektörler gelmedi")
+    app.page.fill("#tarama-yazi", "hacmi olan, RSI'ı sıfırın üstünde bankalar, yabancı payı artan")
+    app.page.click("#tarama-cevir")
+    app._wait("() => ['tamam', 'hata'].includes(document.getElementById('tarama-durum').dataset.durum)", None,
+              30_000, "Çeviri bitmedi")
+    assert app.page.get_attribute("#tarama-durum", "data-durum") == "tamam"
+    assert app.page.input_value("#tarama-kosulu") == "rsi(close, 14) > 0 and volume > 0"
+    assert app.page.input_value("#tarama-sektor") == "Banka" and app.page.input_value("#tarama-evren") == "BIST30"
+    note = app.page.inner_text("#tarama-yz-not")
+    assert "RSI sıfırın üstünde" in note and "Sektör süzgeci: Banka" in note and "yabancı payı" in note
+    app.page.fill("#tarama-kosulu", "rsi(close, 14) > 0")  # kullanıcı formülü değiştirebilir
+    app.page.click("#tarama-baslat")
+    app._wait("() => ['tamam', 'hata'].includes(document.getElementById('tarama-durum').dataset.durum)", None,
+              60_000, "Tarama bitmedi")
+    status = app.page.inner_text("#tarama-durum")
+    assert "BIST30 · Banka: koşulu son mumda sağlayan" in status, status
+    rows = app.page.locator("#tarama-sonuclari tbody tr")
+    assert 0 < rows.count() < 30
+    assert app.problems == []
+
+
+def test_invalid_ai_formula_is_rejected_and_condition_is_kept(app):
+    open_scanner(app)
+    app.page.fill("#tarama-kosulu", "close > 0")
+    app.page.fill("#tarama-yazi", "boş")
+    app.page.press("#tarama-yazi", "Enter")
+    app._wait("() => ['tamam', 'hata'].includes(document.getElementById('tarama-durum').dataset.durum)", None,
+              30_000, "Çeviri bitmedi")
+    assert app.page.get_attribute("#tarama-durum", "data-durum") == "hata"
+    assert "geçerli bir formül üretemedi" in app.page.inner_text("#tarama-durum")
+    assert app.page.input_value("#tarama-kosulu") == "close > 0"
+    assert all("400" in problem for problem in app.problems), app.problems
