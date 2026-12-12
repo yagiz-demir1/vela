@@ -345,6 +345,9 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .arastirma-govde { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 420px; }
 .aday-kolonu { min-width: 0; overflow: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
 .tablo-cercevesi { border: 1px solid var(--kenar); border-radius: 6px; overflow: hidden; }
+/* 12.12 (Yağız): çerçeve köşeleri yuvarlatmak için overflow: hidden; dikey flex kolonda (ör. Sektör gezgini şirketler)
+   bu çerçeveyi kolon boyuna küçültüp tabloyu alttan kesiyordu, kolon da kaymıyordu. Çerçeve hiç küçülmez; kolon kayar. */
+.tablo-cercevesi { flex: none; }
 .aday-tablosu thead th { background: var(--panel); }
 /* 12.12 (Yağız): Strateji fikirleri aday tablosu başlığa tıklayınca sıralanır; ok, seçili sütunun yönü. */
 .aday-tablosu thead th.siralanir { cursor: pointer; user-select: none; }
