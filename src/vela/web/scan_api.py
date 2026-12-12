@@ -43,6 +43,25 @@ def _value(value):
     return number if math.isfinite(number) else None
 
 
+def _once_per_scan(loader: Callable) -> Callable:
+    """Endeksi bir taramada bir kez okur (G-601): her sembol aynı sonucu ya da aynı hatayı alır."""
+    seen: dict = {}
+
+    def load(ticker, timeframe):
+        key = (ticker, timeframe)
+        if key not in seen:
+            try:
+                seen[key] = (loader(ticker, timeframe), None)
+            except Exception as exc:  # indirme hatası da saklanır: 500 sembolde 500 kez denenmesin
+                seen[key] = (None, exc)
+        frame, error = seen[key]
+        if error is not None:
+            raise error
+        return frame
+
+    return load
+
+
 def register_scan_routes(app: FastAPI, *, refresh_daily: Callable[[str], None], store_root,
                          prefetch: Callable[[list[str]], None] = lambda symbols: None,
                          enrich: Callable | None = None, index_loader: Callable | None = None) -> None:
@@ -73,7 +92,8 @@ def register_scan_routes(app: FastAPI, *, refresh_daily: Callable[[str], None], 
                 return enrich(symbol, frame)[0]
         try:
             # G-601: endeks_fark / goreli_guc taramada da endeksin mumlarını okur (her sembolün tarihine hizalanır)
-            with relative.use_loader(index_loader) if index_loader is not None else nullcontext():
+            loader = _once_per_scan(index_loader) if index_loader is not None else None
+            with relative.use_loader(loader) if loader is not None else nullcontext():
                 table = scan([s for s in symbols if s not in errors], condition, columns=COLUMNS, root=store_root,
                              prepare=prepare)
         except ValueError as exc:

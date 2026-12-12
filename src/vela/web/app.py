@@ -717,7 +717,8 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             except ValueError:
                 raise HTTPException(400, f"{key} parametresi geçersiz bir sayı.")
 
-        if source_timeframe and name == "goreli_guc":  # 11.12 (G-231): endeks mumları sadece grafiğin diliminde
+        # 11.12 (G-231), G-601: endeks mumları sadece grafiğin diliminde
+        if source_timeframe and name in ("goreli_guc", "endeks_fark"):
             raise HTTPException(400, "Göreli güçte başka zaman dilimi henüz seçilemiyor.")
 
         # Verinin yüklenmesi ve hesaplama

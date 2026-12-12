@@ -915,7 +915,7 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 - MOST bağımsız hesapla aynı; Ekosistem'de değişken uzunluklu hacim ortalaması (MOV(V,K1,S)) geleceğe bakmaz
 - Yeni metinlerin İngilizcesi ve Almancası
 
-**Dokunulacak dosyalar:** `src/vela/indicators/topluluk.py`, `src/vela/indicators/builtin.py`, `src/vela/indicators/relative.py`, `src/vela/scan/presets.py`, `src/vela/scan/screener.py`, `src/vela/web/scan_api.py`, `src/vela/web/app.py`, `src/vela/web/static/js/indicators.js`, `src/vela/web/static/js/indicator-panel.js`, i18n, testler.
+**Dokunulacak dosyalar:** `src/vela/indicators/topluluk.py`, `src/vela/indicators/builtin.py`, `src/vela/scan/presets.py`, `src/vela/scan/screener.py`, `src/vela/web/scan_api.py`, i18n, testler.
 
 **Kapsam dışı:** PD(C) (piyasa değeri geçmişi yok); "41 burda" içindeki tanımsız W.
 

@@ -34,7 +34,7 @@ def _last(frame, column):
 
 PATTERNS = {
     # büyük kırmızı, aşağı boşluklu küçük gövde, büyük yeşil
-    "sabah_yildizi": [(110, 110.5, 99.5, 100), (95, 96, 93, 95.5), (96, 105, 96, 104)],
+    "sabah_yildizi": [(110, 110.5, 99.5, 100), (95, 96, 93, 95.5), (96, 107, 96, 106)],
     # tepe = kapanış, alt fitil gövdenin ≥ 2 katı, önceki iki dibin altında açılış
     "cekic": [(100, 101, 99, 100), (100, 101, 99, 100), (95, 97, 90, 97)],
     # büyük kırmızının içinde küçük yeşil
@@ -64,6 +64,12 @@ def test_each_candle_pattern_on_a_hand_built_example(name):
     assert _last(frame, "toplam") >= 1
     broken = _candles(PATTERNS[name][:-1] + [BREAK[name]])
     assert _last(broken, name) == 0
+
+
+def test_morning_star_needs_close_above_middle_of_first_body():
+    # ilk gövde 110→100, ortası 105: üçüncü mum 104'te kapanırsa sabah yıldızı değil (dosyadaki koşul hep doğruydu)
+    below = _candles(PATTERNS["sabah_yildizi"][:-1] + [(96, 105, 96, 104)])
+    assert _last(below, "sabah_yildizi") == 0
 
 
 def test_candle_scans_use_the_columns():
@@ -157,6 +163,32 @@ def test_return_gap_is_empty_without_index_data():
     stock = _flat(np.linspace(100, 110, 60), pd.bdate_range("2026-01-01", periods=60))
     stock.attrs.update(symbol="THYAO.IS", timeframe="1d")
     assert registry.compute("endeks_fark", stock)["endeks_fark"].isna().all()
+
+
+def test_ecosystem_does_not_change_past_values_when_future_volume_changes():
+    n = 320
+    rng = np.random.default_rng(9)
+    close = pd.Series(100 * np.exp(np.cumsum(rng.normal(0.001, 0.02, n))), index=pd.bdate_range("2024-01-01", periods=n))
+    frame = pd.DataFrame({"open": close, "high": close * 1.01, "low": close * 0.99, "close": close,
+                          "volume": rng.uniform(1e5, 1e6, n)})
+    before = registry.compute("ekosistem", frame).iloc[:280]
+    changed = frame.copy()
+    changed.loc[changed.index[280:], ["volume", "close", "high", "low"]] *= 3
+    after = registry.compute("ekosistem", changed).iloc[:280]
+    pd.testing.assert_frame_equal(before, after)
+
+
+def test_missing_index_is_a_row_error_and_scan_goes_on(tmp_path):
+    def failing(ticker, start, end):
+        if ticker.startswith("^"):
+            raise ConnectionError("endeks indirilemedi")
+        return _source(ticker, start, end)
+
+    client = TestClient(create_app(source=failing, store_root=tmp_path / "depo"))
+    data = client.get("/api/scan", params={"condition": "endeks_fark(2, 50) < 1000", "universe": "Emtia"}).json()
+    assert data["count"] == 0 and data["total"] > 0
+    assert len(data["errors"]) == data["total"]
+    assert all("Endeks verisi okunamadı" in message for message in data["errors"].values())
 
 
 def _source(ticker, start, end):

@@ -166,7 +166,9 @@ def bull_candles(o: pd.Series, h: pd.Series, l: pd.Series, c: pd.Series) -> pd.D
     morning = ((o2 > c2) & ((o2 - c2) / 2 >= both(h2 - o2, c2 - l2)) & (h1 < c2)
                & ((h1 - l1) / 1.25 >= (o1 - c1).abs()) & ((o2 - c2) / 2 >= (o1 - c1).abs())
                & ((c - o) / 2 >= (o1 - c1).abs()) & (o < c) & ((c - o) / 2 >= both(h - c, o - l))
-               & (c >= (o2 - np.minimum(o1, c1)) / 2) & (o >= np.minimum(o1, c1)))
+               & (c >= (o2 + c2) / 2) & (o >= np.minimum(o1, c1)))
+    # Dosyadaki "C >= (ref(O,-2) - MIN(ref(O,-1), ref(C,-1))) / 2" fiyat ne olursa olsun doğruydu (yarım fark);
+    # niyeti olan "ilk kırmızı gövdenin ortasının üstünde kapanış" yazıldı (G-601 inceleme)
     hammer_up = (h == c) & (h > o) & ((o - l) / (h - o) >= 2) & (l1 > o) & (l2 > o)
     hammer_down = (h == o) & (h > c) & ((o - c) / (c - l) <= 0.5) & (l1 > c) & (l2 > c)
     harami = ((c1 < o1) & (c > o) & (c1 <= o) & (c <= o1) & ((c - o) < (o1 - c1)) & ((o1 - c1) * 100 / c1 >= 0.5))

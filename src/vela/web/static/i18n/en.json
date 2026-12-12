@@ -2427,7 +2427,9 @@
     "EKOSISTEM.mex · Piyasa değeri (PD) parçası yok: en çok 95 puan": "EKOSISTEM.mex · No market-cap part: at most 95 points",
     "ENDEKSEGOREUCUZHISSELER.mex · Yazar: @fr3762 Kivanc · Kendi piyasasının endeksiyle (BIST'te BIST 100)": "ENDEKSEGOREUCUZHISSELER.mex · Author: @fr3762 Kivanc · Against its own market's index (BIST 100 for BIST)",
     "OZKAN FILIZ TARAMA.docx · Dosyada tanımsız W kapanış fiyatı sayıldı (TL hacim)": "OZKAN FILIZ TARAMA.docx · W, undefined in the file, was taken as the close (turnover)",
-    "OZKAN FILIZ TARAMA.docx · Mum sürücü, 41 burda ve Arif": "OZKAN FILIZ TARAMA.docx · Candle rider, 41 burda and Arif"
+    "OZKAN FILIZ TARAMA.docx · Mum sürücü, 41 burda ve Arif": "OZKAN FILIZ TARAMA.docx · Candle rider, 41 burda and Arif",
+    "Dosyadaki orta nokta koşulu hep doğruydu; ilk gövdenin ortası olarak düzeltildi": "The file's midpoint check was always true; fixed to the middle of the first body",
+    "BOGA MUM FORMASYONLARI.mex · Yazar: @fr3762 Kivanc · Dosyadaki orta nokta koşulu hep doğruydu; ilk gövdenin ortası olarak düzeltildi": "BOGA MUM FORMASYONLARI.mex · Author: @fr3762 Kivanc · The file's midpoint check was always true; fixed to the middle of the first body"
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -3138,6 +3140,7 @@
     "{}: jeopolitik risk endeksi ({}) sadece neden olabilir": "{1}: the geopolitical risk index ({2}) can only be a cause",
     "Yazar: {}": "Author: {1}",
     "{} çıkar": "Remove {1}",
-    "Taranan başlıklar: ekonomi {}, siyaset ve dünya {}.": "Headlines scanned: economy {1}, politics and world {2}."
+    "Taranan başlıklar: ekonomi {}, siyaset ve dünya {}.": "Headlines scanned: economy {1}, politics and world {2}.",
+    "Endeks verisi okunamadı: {}": "Could not read index data: {1}"
   }
 }

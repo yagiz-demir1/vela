@@ -210,6 +210,7 @@ COMMUNITY = ("Topluluk taramaları", [
 CANDLES = [("sabah_yildizi", "Mum: sabah yıldızı"), ("cekic", "Mum: çekiç"), ("harami", "Mum: boğa harami"),
            ("harami_doji", "Mum: harami doji"), ("beyaz_asker", "Mum: beyaz asker"), ("yutan_boga", "Mum: yutan boğa")]
 CANDLE_NOTE = f"BOGA MUM FORMASYONLARI.mex · {KIVANC}"
+MORNING_FIX = "Dosyadaki orta nokta koşulu hep doğruydu; ilk gövdenin ortası olarak düzeltildi"
 OF_MUM = "crosses_above(close, t3(8, 0.7))"
 OF_41 = ("close * volume > 200000 and close * volume < 50000000 and close > " + TK
          + ' and rsi(close, 7) < 70 and stoch_rsi(14, 14, 3, 3) >= stoch_rsi(14, 14, 3, 3, column="d") '
@@ -224,7 +225,8 @@ OF_ARIF = (f"(crosses_above(close, {KJ}) or crosses_above(close, {SB}) "
 OF_NOTE = "OZKAN FILIZ TARAMA.docx"
 COMMUNITY[1].extend([
     ("tt_boga_mum", "Boğa mum formasyonu (6'dan biri)", "boga_mum() > 0", [], CANDLE_NOTE),
-    *[(f"tt_mum_{column}", label, f'boga_mum(column="{column}") > 0', [], CANDLE_NOTE) for column, label in CANDLES],
+    *[(f"tt_mum_{column}", label, f'boga_mum(column="{column}") > 0', [],
+       CANDLE_NOTE + (" · " + MORNING_FIX if column == "sabah_yildizi" else "")) for column, label in CANDLES],
     ("tt_endekse_gore_ucuz", "Endeksin gerisinde kalan hisseler", "endeks_fark(0, {0}) < -{1}",
      [BARS(50), PERCENT(5)], f"ENDEKSEGOREUCUZHISSELER.mex · {KIVANC} · Kendi piyasasının endeksiyle (BIST'te BIST 100)"),
     ("tt_ekosistem", "Ekosistem puanı en az", "ekosistem() >= {0}", [LEVEL(60, 5, 95, 5)],
