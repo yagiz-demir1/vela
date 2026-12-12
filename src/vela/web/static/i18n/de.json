@@ -2328,7 +2328,17 @@
     "Jeopolitik risk – eylemler (GPR)": "Geopolitisches Risiko – Handlungen (GPR)",
     "Jeopolitik risk – tehditler (GPR)": "Geopolitisches Risiko – Drohungen (GPR)",
     "yatışma (en sert %10 düşüş)": "Entspannung (stärkste 10 % Rückgang)",
-    "sıçrama (en sert %10 yükseliş)": "Sprung (stärkste 10 % Anstieg)"
+    "sıçrama (en sert %10 yükseliş)": "Sprung (stärkste 10 % Anstieg)",
+    "Test edilecek semboller": "Zu testende Symbole",
+    "Fikirler bu sembollerde test edilir: bir liste ya da kendi seçtiğin hisseler (birden çoksa eşit ağırlıklı)": "Ideen werden mit diesen Symbolen getestet: eine Liste oder selbst gewählte Aktien (bei mehreren gleich gewichtet)",
+    "Eklenecek sembol": "Hinzuzufügendes Symbol",
+    "Seçilen semboller": "Ausgewählte Symbole",
+    "En az bir sembol seç.": "Wähle mindestens ein Symbol.",
+    "Kendi seçimim (tek ya da birkaç hisse)": "Eigene Auswahl (eine oder mehrere Aktien)",
+    "Henüz sembol yok: listeden seçip Ekle'ye bas.": "Noch keine Symbole: aus der Liste wählen und Hinzufügen drücken.",
+    "Seçimden çıkar": "Aus der Auswahl entfernen",
+    "Endeks, emtia ve diğerleri": "Indizes, Rohstoffe und Weitere",
+    "Önce test edilecek en az bir hisse ekle.": "Füge zuerst mindestens eine Aktie zum Testen hinzu."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -3037,6 +3047,7 @@
     "{} belirgin sonuç ileri testte izleniyor ({} yeni): kayıttan sonraki olaylarla sınanır, durum Diğer bölümler → Kayıt bölümünde.": "{1} klare Ergebnisse werden im Forward-Test verfolgt ({2} neu): Sie werden an späteren Ereignissen geprüft; den Status siehst du unter Weitere Bereiche → Protokoll.",
     "{} tahmin ileri teste yazıldı ({} yeni): süresi dolunca gerçekleşenle karşılaştırılır, durum Diğer bölümler → Kayıt bölümünde. Karneye sadece ana tahmin girer.": "{1} Prognosen wurden für den Forward-Test protokolliert ({2} neu): Nach Ablauf der Frist werden sie mit dem tatsächlichen Verlauf verglichen; den Status siehst du unter Weitere Bereiche → Protokoll. In die Bilanz geht nur die Hauptprognose ein.",
     "{}: jeopolitik risk endeksi ({}) sadece neden olabilir": "{1}: Der geopolitische Risikoindex ({2}) kann nur Ursache sein",
+    "{} çıkar": "{1} entfernen",
     "Taranan başlıklar: ekonomi {}, siyaset ve dünya {}.": "Gescannte Schlagzeilen: Wirtschaft {1}, Politik und Welt {2}."
   }
 }

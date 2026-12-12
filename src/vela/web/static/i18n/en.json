@@ -2328,7 +2328,17 @@
     "Jeopolitik risk – eylemler (GPR)": "Geopolitical risk – acts (GPR)",
     "Jeopolitik risk – tehditler (GPR)": "Geopolitical risk – threats (GPR)",
     "yatışma (en sert %10 düşüş)": "easing (sharpest 10% fall)",
-    "sıçrama (en sert %10 yükseliş)": "spike (sharpest 10% rise)"
+    "sıçrama (en sert %10 yükseliş)": "spike (sharpest 10% rise)",
+    "Test edilecek semboller": "Symbols to test",
+    "Fikirler bu sembollerde test edilir: bir liste ya da kendi seçtiğin hisseler (birden çoksa eşit ağırlıklı)": "Ideas are tested on these symbols: a list or stocks you pick (equal weight if more than one)",
+    "Eklenecek sembol": "Symbol to add",
+    "Seçilen semboller": "Selected symbols",
+    "En az bir sembol seç.": "Pick at least one symbol.",
+    "Kendi seçimim (tek ya da birkaç hisse)": "My own pick (one or more stocks)",
+    "Henüz sembol yok: listeden seçip Ekle'ye bas.": "No symbols yet: pick one from the list and press Add.",
+    "Seçimden çıkar": "Remove from selection",
+    "Endeks, emtia ve diğerleri": "Indices, commodities and others",
+    "Önce test edilecek en az bir hisse ekle.": "First add at least one stock to test."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -3037,6 +3047,7 @@
     "{} belirgin sonuç ileri testte izleniyor ({} yeni): kayıttan sonraki olaylarla sınanır, durum Diğer bölümler → Kayıt bölümünde.": "{1} clear results are tracked in the forward test ({2} new): they are checked against later events; see More sections → Log for the status.",
     "{} tahmin ileri teste yazıldı ({} yeni): süresi dolunca gerçekleşenle karşılaştırılır, durum Diğer bölümler → Kayıt bölümünde. Karneye sadece ana tahmin girer.": "{1} predictions were logged for the forward test ({2} new): when the horizon ends they are compared with what happened; see More sections → Log for the status. Only the main prediction enters the scorecard.",
     "{}: jeopolitik risk endeksi ({}) sadece neden olabilir": "{1}: the geopolitical risk index ({2}) can only be a cause",
+    "{} çıkar": "Remove {1}",
     "Taranan başlıklar: ekonomi {}, siyaset ve dünya {}.": "Headlines scanned: economy {1}, politics and world {2}."
   }
 }
