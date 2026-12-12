@@ -36,6 +36,33 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 - Karşılaştırmalı grafik: ikinci sembolü yüzde olarak üst üste, oran grafiği; dış seriler alt panelde (`data/external.py`).
 - Piyasa özeti sayfası: endeksler, kurlar, emtialar, faiz ve enflasyon, listede en çok yükselen/düşen, ısı haritası.
 
+## [x] G-620: Veri paketi, 1. parça: gece ham fiyatlı yıl dosyaları ve içerik listesi (Yağız 12.12: "grafik bilgilerini hep çekmektense indirme tarafına geçelim, server işine geçince oradan çekilebilsin")
+- **Yapılan:** `data/pack.py`: gece fiyatlarından `paket/` klasörü: `fiyat-<yıl>.parquet` (bütün semboller, düzeltilmemiş OHLC float32 + hacim),
+  `duzeltme.parquet` (sembol başına çarpan adımları: düzeltilmiş = ham × çarpan), `icerik.json` (dosya başına sha256, bayt, satır, içerik özeti).
+  İçeriği değişmeyen dosya yazılmaz; temettüde sadece bu yılın ve düzeltme dosyası değişir. `nightly` ham kapanışı (`raw_close`) saklar;
+  eski dosyada ham kapanış yoksa sembol bir kez baştan iner. vela-veri `gece-veri.yml` değişen dosyaları `veri-paketi` sürümüne yükler.
+- **Dokunulacak dosyalar:** `src/vela/data/pack.py` (yeni), `src/vela/data/nightly.py`, `tests/test_pack.py` (yeni), `tests/test_nightly.py`; vela-veri `.github/workflows/gece-veri.yml`.
+- **Bitme şartı:** `tests/test_pack.py` (geri kurma ≤ 2e-5, temettüde eski yıllar bayt bayt aynı, değişmeyen içerik yazılmaz, sha256 doğru), `tests/test_nightly.py` (G-620 testleri).
+- **Kapsam dışı:** programın paketi okuması (G-621), finansallar (G-622), sunucu.
+
+## [ ] G-621: Veri paketi, 2. parça: program paketi indirir ve fiyatı önce oradan okur
+**Hedef:** Grafik ve testler paketteki sembolü Yahoo'ya gitmeden açar; Yahoo sadece pakette olmayan sembol ve paketten yeni günler için.
+**Bitme şartı (test):**
+- İçerik listesi en çok 12 saatte bir indirilir (`VELA_VERI_ANAHTARI`); sadece sha256'sı değişen dosyalar iner, sha256 tutmazsa dosya kullanılmaz
+- Paketteki sembolde `load_prices` kaynağı çağırmaz (isteğin sonu paketin son gününü geçmiyorsa); geçiyorsa sadece eksik son günler kaynaktan gelir
+- Pakette olmayan sembol ve anahtar yoksa eski yol aynen çalışır
+- Ayarlar → Veri'de paket durumu (tarih, boyut, sembol sayısı); en.json ve de.json anahtarları birlikte
+**Dokunulacak dosyalar:** `src/vela/data/pack_sync.py` (yeni), `src/vela/data/loader.py`, `web/` ayar ekranı, `static/i18n/en.json`, `static/i18n/de.json`, testler.
+**Kapsam dışı:** finansallar (G-622), sunucu adresi.
+
+## [ ] G-622: Veri paketi, 3. parça: ABD ve diğer piyasaların finansalları gece indirilir
+**Hedef:** BIST gibi ABD (SEC) ve diğer (Yahoo) şirketlerin mali tabloları da gece hazırlanır; program önce hazır dosyayı okur.
+**Bitme şartı (test):**
+- Gece işi her gece süre sınırı içinde en eski güncellenen şirketlerden başlar, 7 günden yeni olanı atlar, okunamayanın eski kaydı kalır
+- Program hazır dosyada olan şirket için kaynağa gitmez; yoksa eski yol
+**Dokunulacak dosyalar:** `src/vela/data/finansal_gece.py`, `src/vela/data/fundamentals.py`, testler; vela-veri iş akışı.
+**Kapsam dışı:** yeni oranlar, sekme görünümü.
+
 ## [x] G-570: Strateji fikirleri tek ya da birkaç hissede (Yağız 12.12: "strateji fikirleri hisseler içinde yapılabilsin")
 - **Yapılan:** "Test edilecek semboller" kutusu Ayarlar'dan çıkıp her zaman görünür; listelerin yanında "Kendi seçimim":
   aramalı listeden hisse eklenir (en çok 50, tekrar yok, × ile çıkar). Seçim ve evren `vela.arastirma.*` ile saklanır.

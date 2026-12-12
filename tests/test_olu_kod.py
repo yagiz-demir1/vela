@@ -26,6 +26,9 @@ IZINLI = {
     "vela.causal.sharp:known_causes": "nedensellik bilinen nedenler (geliştiriliyor)",
     # Gece veri hazırlığı: iş akışı gizli vela-veri deposunda (python -m vela.data.nightly).
     "vela.data.nightly": "gece veri hazırlığı (iş akışı vela-veri'de)",
+    # Veri paketi (G-620): gece iş akışı yazar; program G-621'de indirip okuyacak (o zaman bu iki satır silinir).
+    "vela.data.pack": "veri paketi (gece iş akışı yazar, program G-621'de okuyacak)",
+    "vela.data.pack:read_symbol": "veri paketinden sembol okuma (program G-621'de kullanacak)",
     # Hizalı tablo (nedensellik altyapısı): doldurulmuş kapanış, nedensellik testleri bağlanınca kullanılacak.
     "vela.data.panel:asof_close": "hizalı tablo yardımcısı (nedensellik altyapısı)",
     # Komut satırı aracı: README ve testler belgeliyor (python -m vela.experiments.run).
