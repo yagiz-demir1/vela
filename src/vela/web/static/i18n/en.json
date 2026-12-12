@@ -2338,7 +2338,17 @@
     "Henüz sembol yok: listeden seçip Ekle'ye bas.": "No symbols yet: pick one from the list and press Add.",
     "Seçimden çıkar": "Remove from selection",
     "Endeks, emtia ve diğerleri": "Indices, commodities and others",
-    "Önce test edilecek en az bir hisse ekle.": "First add at least one stock to test."
+    "Önce test edilecek en az bir hisse ekle.": "First add at least one stock to test.",
+    "Silahlı çatışma ve saldırı": "Armed conflict and attacks",
+    "Yaptırım ve ambargo": "Sanctions and embargoes",
+    "Protesto ve gösteri": "Protests and demonstrations",
+    "Ateşkes ve gerilimi azaltma": "Ceasefire and de-escalation",
+    "Tehdit ve ültimatom": "Threats and ultimatums",
+    "Orta Doğu": "Middle East",
+    "Rusya–Ukrayna": "Russia–Ukraine",
+    "Dünya": "World",
+    "Siyasi olaylar (GDELT olay kayıtları, binde pay; sadece neden olabilir)": "Political events (GDELT event records, per mille share; cause only)",
+    "Geçmiş örnekler tek tek seçilmiş olaylar değil, GDELT olay kayıtlarında (dünya basınından makine ile çıkarılan) bu tür olayların payının sıçradığı günlerdir: vekil ölçü.": "Past examples are not hand-picked events but days when the share of this event type spiked in GDELT event records (machine-coded from world news): a proxy measure."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -3048,6 +3058,9 @@
     "{} tahmin ileri teste yazıldı ({} yeni): süresi dolunca gerçekleşenle karşılaştırılır, durum Diğer bölümler → Kayıt bölümünde. Karneye sadece ana tahmin girer.": "{1} predictions were logged for the forward test ({2} new): when the horizon ends they are compared with what happened; see More sections → Log for the status. Only the main prediction enters the scorecard.",
     "{}: jeopolitik risk endeksi ({}) sadece neden olabilir": "{1}: the geopolitical risk index ({2}) can only be a cause",
     "{} çıkar": "Remove {1}",
-    "Taranan başlıklar: ekonomi {}, siyaset ve dünya {}.": "Headlines scanned: economy {1}, politics and world {2}."
+    "Taranan başlıklar: ekonomi {}, siyaset ve dünya {}.": "Headlines scanned: economy {1}, politics and world {2}.",
+    "{} – {} (GDELT)": "{1} – {2} (GDELT)",
+    "{} – {} (GDELT, binde pay)": "{1} – {2} (GDELT, per mille share)",
+    "{}: siyasi olay serisi ({}) sadece neden olabilir": "{1}: a political event series ({2}) can only be a cause"
   }
 }

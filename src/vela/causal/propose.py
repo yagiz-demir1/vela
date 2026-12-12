@@ -33,7 +33,7 @@ from pathlib import Path
 import pandas as pd
 
 from vela.causal import chain, forward, sectors, trials
-from vela.data import calendar, external
+from vela.data import calendar, external, gdelt
 from vela.data.external import MACRO_KINDS
 
 MAX_COUNT = 5
@@ -44,6 +44,9 @@ EXTERNAL_PREFIXES = ("faiz:", "enflasyon:", "reel:", *(f"{kind}:" for kind in MA
 # motoru olayı gazetenin çıktığı güne kaydırır (`chain._cause_event`).
 GEOPOLITICAL = {"jeopolitik:gpr": "Jeopolitik risk endeksi (GPR)", "jeopolitik:gpr_eylem": "Jeopolitik risk – eylemler (GPR)",
                 "jeopolitik:gpr_tehdit": "Jeopolitik risk – tehditler (GPR)"}
+# G-428: GDELT olay payları da neden olabilir (sadece neden; değer o günün sonunda bilinir, zincir bir gün kaydırır).
+POLITICAL = {gdelt.panel_column(name, scope): f"{gdelt.CLASS_TITLES[name].capitalize()} – {gdelt.SCOPE_TITLES[scope]}"
+             " (GDELT, binde pay)" for scope in gdelt.SCOPES for name in gdelt.CLASSES}
 NON_STOCK = {"endeks": "Endeksler", "emtia": "Emtialar", "doviz": "Döviz", "tahvil": "Tahvil getirileri"}
 JSON_BLOCK = re.compile(r"```[ \t]*(?:json)?[ \t]*\n?(.*?)```", re.S | re.I)
 CONTAMINATION = ("Model geçmiş piyasayı eğitiminden biliyor olabilir: geçmişteki sonuç ezberden gelmiş olabilir. "
@@ -161,6 +164,9 @@ def allowed_columns(panel: pd.DataFrame, symbols: pd.DataFrame | None = None, *,
     geopolitical = [(c, title) for c, title in GEOPOLITICAL.items() if c in columns]
     if geopolitical:
         guide["Jeopolitik risk (vekil ölçü: gazete haberlerinin payı; sadece neden olabilir)"] = geopolitical
+    political = [(c, title) for c, title in POLITICAL.items() if c in columns]
+    if political:
+        guide["Siyasi olaylar (GDELT olay kayıtları, binde pay; sadece neden olabilir)"] = political
     events = []
     for c in (c for c in panel.columns if c.startswith("olay:")):
         known = calendar.EVENTS.get(c[len("olay:"):])
@@ -356,6 +362,8 @@ def normalize(item: dict, allowed: set[str] | None = None, stock_columns: set[st
         step_column = check_column(raw.get("column"), role)
         if step_column.startswith("olay:"):
             raise ValueError(f"{role}: takvim olayı ({step_column}) sadece neden olabilir")
+        if step_column.startswith(gdelt.PANEL_PREFIX):  # G-428: değer günün sonunda bilinir
+            raise ValueError(f"{role}: siyasi olay serisi ({step_column}) sadece neden olabilir")
         if step_column.startswith("jeopolitik:"):  # G-480: değer ertesi günün gazetesi; adımda geleceğe bakar
             raise ValueError(f"{role}: jeopolitik risk endeksi ({step_column}) sadece neden olabilir")
         if step_column in seen:

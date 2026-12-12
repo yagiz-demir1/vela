@@ -8,6 +8,7 @@ import pandas as pd
 import pytest
 
 from vela.causal import forward, propose, sectors, trials
+from vela.data import gdelt
 from vela.research import gemini
 
 
@@ -110,6 +111,26 @@ def test_geopolitical_index_can_only_be_a_cause():
     assert propose.normalize(as_cause, allowed)["spec"]["cause"]["column"] == "jeopolitik:gpr"
     as_step = dict(CHAIN, steps=[{"column": "jeopolitik:gpr", "direction": "up", "lag": [1, 1]}, CHAIN["steps"][1]])
     with pytest.raises(ValueError, match="sadece neden"):
+        propose.normalize(as_step, allowed)
+
+
+def test_gdelt_political_series_are_named_and_cause_only():
+    """G-428: GDELT olay payları neden listesinde okunur adla ve kendi grubunda; adım olamaz."""
+    panel = _panel(n=600)
+    for column in gdelt.PANEL_COLUMNS:
+        panel[column] = np.linspace(1, 5, len(panel))
+    guide = propose.allowed_columns(panel, _symbols())
+    names = {c: label for group in guide.values() for c, label in group}
+    assert names[gdelt.panel_column("catisma", "tr")] == "Silahlı çatışma ve saldırı – Türkiye (GDELT, binde pay)"
+    assert set(gdelt.PANEL_COLUMNS) <= set(names)
+    title = next(t for t, items in guide.items() if any(c == gdelt.panel_column("catisma", "tr") for c, _ in items))
+    assert "GDELT" in title and "sadece neden" in title
+    column = gdelt.panel_column("yaptirim", "rusya_ukrayna")
+    allowed = set(panel.columns)
+    as_cause = dict(CHAIN, cause={"column": column, "direction": "up"})
+    assert propose.normalize(as_cause, allowed)["spec"]["cause"]["column"] == column
+    as_step = dict(CHAIN, steps=[{"column": column, "direction": "up", "lag": [1, 1]}, CHAIN["steps"][1]])
+    with pytest.raises(ValueError, match="siyasi olay serisi .* sadece neden"):
         propose.normalize(as_step, allowed)
 
 

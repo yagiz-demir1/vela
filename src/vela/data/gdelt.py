@@ -47,7 +47,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from vela.data import download
+from vela.data import download, gpr
 
 MASTER_URLS = {"ingilizce": "http://data.gdeltproject.org/gdeltv2/masterfilelist.txt",
                "ceviri": "http://data.gdeltproject.org/gdeltv2/masterfilelist-translation.txt"}
@@ -78,21 +78,15 @@ SCOPES: dict[str, frozenset[str] | None] = {
                            "EG"}),
     "rusya_ukrayna": frozenset({"RS", "UP"}),
 }
-SCOPE_TITLES = {"dunya": "dünya", "tr": "Türkiye", "ortadogu": "Orta Doğu", "rusya_ukrayna": "Rusya–Ukrayna"}
+SCOPE_TITLES = {"dunya": "Dünya", "tr": "Türkiye", "ortadogu": "Orta Doğu", "rusya_ukrayna": "Rusya–Ukrayna"}
 COUNT_COLUMNS = [f"{scope}_{name}" for scope in SCOPES for name in ("toplam", *CLASSES)]
 COLUMNS = [*COUNT_COLUMNS, "dosya"]
 PANEL_PREFIX = "jeopolitik:gdelt_"
-_REPO_DIR = Path(__file__).resolve().parents[3] / "veri" / "jeopolitik"
 
 
 def default_dir() -> Path:
-    """`VELA_JEOPOLITIK_DIR` ortam değişkeni, yoksa depo kökündeki `veri/jeopolitik` (GPR ile aynı klasör)."""
-    env = os.environ.get("VELA_JEOPOLITIK_DIR")
-    if env:
-        return Path(env)
-    if _REPO_DIR.is_dir():
-        return _REPO_DIR
-    return Path("veri") / "jeopolitik"
+    """GPR ile aynı klasör (`VELA_JEOPOLITIK_DIR`, yoksa depo kökündeki `veri/jeopolitik`)."""
+    return gpr.default_dir()
 
 
 def panel_column(name: str, scope: str) -> str:

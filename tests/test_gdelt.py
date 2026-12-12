@@ -4,6 +4,7 @@ import hashlib
 import io
 import zipfile
 from datetime import date
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -218,9 +219,10 @@ def test_merge_and_cli_birlestir(tmp_path, monkeypatch):
     assert merged["dunya_toplam"].tolist() == [10, 9, 7]  # aynı gün: dosyası çok olan kalır
 
 
-def test_repo_file_if_present_is_consistent():
-    frame = gdelt.load()
-    if frame.empty:
-        pytest.skip("veri/jeopolitik/gdelt.csv henüz yok")
+def test_repo_file_is_consistent():
+    """Depodaki dosya (testler VELA_JEOPOLITIK_DIR'i geçici klasöre çevirir; bu yüzden yol açıkça verilir)."""
+    frame = gdelt.load(path=Path(__file__).resolve().parents[1] / "veri" / "jeopolitik" / gdelt.FILE)
     gdelt.check(frame)
-    assert frame.index.min() >= pd.Timestamp(gdelt.START)
+    assert frame.index.min() == pd.Timestamp(gdelt.START) and len(frame) > 4000
+    assert (frame["dosya"] >= gdelt.MIN_FILES).mean() > 0.98
+    assert (frame["tr_toplam"] > 0).all()

@@ -27,7 +27,7 @@ concurrency:
 
 jobs:
   deneme:
-    if: github.event_name == 'pull_request' && github.repository_owner == 'yagiz-demir1' && !endsWith(github.repository, '-yedek')
+    if: github.repository_owner == 'yagiz-demir1' && !endsWith(github.repository, '-yedek') && github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -38,6 +38,7 @@ jobs:
 
   yillar:
     needs: deneme
+    if: github.repository_owner == 'yagiz-demir1' && !endsWith(github.repository, '-yedek')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -60,7 +61,7 @@ jobs:
 
   parca:
     needs: yillar
-    if: needs.yillar.outputs.gerek == 'true'
+    if: github.repository_owner == 'yagiz-demir1' && !endsWith(github.repository, '-yedek') && needs.yillar.outputs.gerek == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 150
     strategy:
@@ -81,6 +82,7 @@ jobs:
 
   birlestir:
     needs: parca
+    if: github.repository_owner == 'yagiz-demir1' && !endsWith(github.repository, '-yedek')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -109,7 +111,7 @@ jobs:
           git push origin "HEAD:${{ github.head_ref }}"
 
   guncelle:
-    if: github.event_name != 'pull_request' && github.repository_owner == 'yagiz-demir1' && !endsWith(github.repository, '-yedek')
+    if: github.repository_owner == 'yagiz-demir1' && !endsWith(github.repository, '-yedek') && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
