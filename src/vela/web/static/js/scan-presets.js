@@ -52,7 +52,7 @@ function write() {
   onChange();
 }
 
-// Formül kutusu elle değiştirildiyse (kutucuklardan gelmiyorsa) o metin de bir kutucuk olarak korunur.
+// Formül kutusu elle değiştirildiyse (kutucuklardan gelmiyorsa) o metin tek kutucuk olarak korunur.
 function keepTyped() {
   const typed = $('tarama-kosulu').value.trim();
   if (!typed || typed === generated) return;
@@ -91,7 +91,7 @@ function chipElement(chip, index) {
         const number = valid(spec, input.value);
         input.setAttribute('aria-invalid', number === null ? 'true' : 'false');
         if (number === null) return; // geçersiz sayı formüle yazılmaz; son geçerli değer kalır
-        keepTypedBeforeEdit();
+        if (keepTypedBeforeEdit()) { write(); return; } // elle yazılan metin önce gelir; bu kutucuk artık yok
         chip.values[i] = number;
         box.title = formulaOf(chip);
         write();
@@ -104,9 +104,10 @@ function chipElement(chip, index) {
   remove.title = 'Koşulu çıkar';
   remove.setAttribute('aria-label', 'Koşulu çıkar');
   remove.addEventListener('click', () => {
-    keepTypedBeforeEdit();
-    chips.splice(chips.indexOf(chip), 1);
-    render();
+    if (!keepTypedBeforeEdit()) {
+      chips.splice(chips.indexOf(chip), 1);
+      render();
+    }
     write();
   });
   box.append(remove);
@@ -114,12 +115,14 @@ function chipElement(chip, index) {
   return box;
 }
 
-// Kutucuk değişmeden önce formül kutusu elle değiştirildiyse: o metin kaybolmasın diye en başa kutucuk olur.
+// Kutucuk değişmeden önce formül kutusu elle değiştirildiyse: elle yazılan metin eski kutucukların yerini alır
+// (metin onları zaten içerir; yan yana konsa koşullar iki kez yazılırdı). Değiştiyse true.
 function keepTypedBeforeEdit() {
   const typed = $('tarama-kosulu').value.trim();
-  if (!typed || typed === generated) return;
-  chips.unshift({ custom: typed });
+  if (!typed || typed === generated) return false;
+  chips = [{ custom: typed }];
   render();
+  return true;
 }
 
 function render() {
@@ -129,9 +132,7 @@ function render() {
 
 function add(id) {
   const preset = presets.get(id);
-  const typed = $('tarama-kosulu').value.trim();
-  if (!chips.length) keepTyped();
-  else if (typed && typed !== generated) chips.unshift({ custom: typed });
+  keepTyped();
   chips.push({ id, values: preset.params.map((spec) => spec.default) });
   render();
   write();

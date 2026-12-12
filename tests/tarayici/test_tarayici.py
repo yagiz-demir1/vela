@@ -138,3 +138,18 @@ def test_chips_are_remembered_after_reload(app):
     assert app.page.locator("#tarama-kosullari .kosul-kutucugu").count() == 1
     assert app.page.input_value("#tarama-kosulu") == "fk() > 0 and fk() < 12"
     assert app.problems == []
+
+
+def test_editing_the_box_then_removing_a_chip_does_not_repeat_conditions(app):
+    open_scanner(app)
+    add_preset(app, "Ortalamalar", "Fiyat ortalamanın üstünde")
+    add_preset(app, "Göstergeler", "RSI eşiğin altında")
+    app.page.fill("#tarama-kosulu", "(close > sma(close, 200)) and (rsi(close, 14) < 35)")
+    app.page.locator("#tarama-kosullari .kosul-kutucugu").nth(1).locator("button.kutucuk-sil").click()
+    chips = app.page.locator("#tarama-kosullari .kosul-kutucugu")
+    assert chips.count() == 1  # elle yazılan metin eski kutucukların yerini alır
+    assert app.page.input_value("#tarama-kosulu") == "(close > sma(close, 200)) and (rsi(close, 14) < 35)"
+    add_preset(app, "Fiyat ve hacim", "Son günlerin zirvesinde")
+    assert app.page.input_value("#tarama-kosulu") == (
+        "((close > sma(close, 200)) and (rsi(close, 14) < 35)) and (close >= highest(high, 20))")
+    assert app.problems == []
