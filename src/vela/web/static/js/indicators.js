@@ -76,6 +76,7 @@ const PARAM_LABELS = {
   short: 'Kısa', mid: 'Orta', long: 'Uzun', offset: 'Kaydırma (0–1)', sigma: 'Sigma', // 11.12 (G-230)
   percent: 'Yüzde', hl: 'En yüksek/düşük uzunluğu', vfactor: 'Hacim çarpanı', // 12.12 (G-600)
   kaynak: 'Kaynak (0 kapanış, 1 (Y+D+2K)/4)', // G-601
+  pivot: 'Tepe/dip doğrulama mumu', lag: 'Gecikme (mum)', // G-602
 };
 // Aynı anahtar göstergeye göre farklı anlam taşıyabilir (Stokastik'te k bir uzunluktur).
 const PARAM_LABELS_BY_INDICATOR = {
@@ -170,6 +171,12 @@ const OUTPUT_LABELS_BY_INDICATOR = {
   ekosistem: { toplam: 'Toplam', ortalama: 'Ortalamalar', hacim: 'Hacim', macd_mom: 'MACD ve momentum', rsi: 'RSI',
     bollinger: 'Bollinger' },
   endeks_fark: { endeks_fark: 'Fark %' },
+  // 12.12 (G-602): yaklaşık topluluk göstergeleri
+  trend_cizgisi: { dusen: 'Düşen', yukselen: 'Yükselen' },
+  trend_kirilimi: { dusen_kirdi: 'Düşeni kırdı', yukselen_kirdi: 'Yükseleni kırdı' },
+  oto_trend: { ust: 'Üst', orta: 'Orta', alt: 'Alt' },
+  oto_trend_kirilimi: { yukari_kirdi: 'Yukarı kırdı', asagi_kirdi: 'Aşağı kırdı' },
+  pozitif_uyumsuzluk: { toplam: 'Toplam', di: 'DI farkı', karma: 'Karma', ult: 'Ultimate', mo: 'Momentum' },
 };
 
 /** Çıktının pencerede görünen adı: bilinenler Türkçe, diğerleri büyük harfle (ör. `sma` → "SMA"). */

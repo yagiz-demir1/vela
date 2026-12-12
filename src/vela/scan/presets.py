@@ -238,6 +238,28 @@ COMMUNITY[1].extend([
      f"iff({OF_MUM}, 1, 0) + iff({OF_41}, 1, 0) + iff({OF_ARIF}, 1, 0) >= 2", [],
      f"{OF_NOTE} · Mum sürücü, 41 burda ve Arif"),
 ])
+# --- G-602: 3. parça (yaklaşık: Matriks'in TREND/DataTrend/LASTVALUE'su yerine geleceğe bakmayan karşılık) -------
+APPROX = "Yaklaşık: Matriks'teki TREND() çizgisi yerine son iki doğrulanmış tepe/dip"
+TL = 'trend_cizgisi(200, 5, column="{}")'
+TKR = 'trend_kirilimi(200, 5, column="{}")'
+OT_BARS = _p("mum", 144, 3, 500)  # oto_trend penceresi en az 3
+COMMUNITY[1].extend([
+    ("tt_duseni_kiranlar", "Düşen trendi yukarı kırdı (son mumlarda)", f"sum({TKR.format('dusen_kirdi')}, {{0}}) > 0",
+     [BARS(1)], f"DUSENI KIRANLAR.mex · {APPROX}"),
+    ("tt_yukseleni_kiranlar", "Yükselen trendi aşağı kırdı (son mumlarda)",
+     f"sum({TKR.format('yukselen_kirdi')}, {{0}}) > 0", [BARS(1)], f"YUKSELENI KIRANLAR.mex · {APPROX}"),
+    ("tt_ucgen", "Üçgen: iki trend çizgisi arasında, %3'ten dar",
+     f"close > {TL.format('yukselen')} and close < {TL.format('dusen')} "
+     f"and {TL.format('dusen')} - {TL.format('yukselen')} < {TL.format('yukselen')} * {{0}} / 100",
+     [PERCENT(3, 50)], f"UCGENTARAMA.mex · {APPROX}"),
+    ("tt_oto_trend_yukari", "Oto Trend üst çizgisini yukarı kırdı", 'oto_trend_kirilimi({0}, 5, column="yukari_kirdi") > 0',
+     [OT_BARS], "OTO TRENDi YUKARI KIRANLAR TARAMASI.mex · Yazar: Ufuk"),
+    ("tt_oto_trend_asagi", "Oto Trend alt çizgisini aşağı kırdı", 'oto_trend_kirilimi({0}, 5, column="asagi_kirdi") > 0',
+     [OT_BARS], "OTO TRENDi ASAGI KIRANLAR TARAMASI.mex · Yazar: Ufuk"),
+    ("tt_pozitif_uyumsuzluk", "Pozitif uyumsuzluk (9 göstergeden en az)", "pozitif_uyumsuzluk() >= {0}",
+     [LEVEL(1, 1, 9)], "Pozitif Uyumsuzluk COMBO @fr3762 KIVANC.mex · " + KIVANC
+     + " · Yaklaşık: Matriks'teki DataTrend yerine göstergenin son iki doğrulanmış dibi"),
+])
 GROUPS.append(COMMUNITY)
 
 _BY_ID = {item[0]: item for _, items in GROUPS for item in items}

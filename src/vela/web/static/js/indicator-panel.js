@@ -220,7 +220,8 @@ const GROUPS = [
   ['Oynaklık ve kanallar', ['bollinger', 'keltner', 'donchian', 'atr', 'stddev', 'bollinger_b', 'bollinger_width',
     'squeeze', 'hv', 'ulcer']],
   ['Destek ve direnç', ['pivot']],
-  ['Topluluk göstergeleri', ['most', 'boga_mum', 'ekosistem', 'endeks_fark']], // 12.12 (G-601)
+  ['Topluluk göstergeleri', ['most', 'boga_mum', 'ekosistem', 'endeks_fark', 'trend_cizgisi', 'trend_kirilimi', // G-601
+    'oto_trend', 'oto_trend_kirilimi', 'pozitif_uyumsuzluk']], // 12.12 (G-602)
   // 11.12: dış seriler (o gün bilinen değer; enflasyon yayın gününden itibaren)
   ['Faiz ve enflasyon', ['faiz_try', 'faiz_usd', 'faiz_eur', 'enflasyon_tr', 'enflasyon_us', 'enflasyon_de',
     'enflasyon_uk', 'reel_try', 'reel_usd', 'reel_eur']],
