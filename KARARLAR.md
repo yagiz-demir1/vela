@@ -1536,6 +1536,11 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Neden:** Tabloda GPR'nin D günü ertesi günün gazetesidir (G-427: olay günü hizası). Zincirde neden "o gün bilinen değer" olmalı; kaydırılmazsa sonuç penceresi endeks yayımlanmadan başlar. Olay kütüphanesinde (Soru, bölümler) kayma yoktur: orada pencere olaydan önceki kapanıştan başlar ve tepki ölçülür. Adım ya da hedef olarak geleceğe bakardı (adımın olayı D'de, değeri D+1'de bilinir).
 - **Sınırlar:** (1) Kayma yüzünden olay gününün kendi tepkisi zincirde görünmez; aynı gün tepkisi Soru bölümündeki olay ölçümünde. (2) GPR vekil ölçüdür (gazete haberlerinin payı); grup başlığında yazar. (3) Gerçek veride G-427 ölçümü: GPR sıçramaları 1/5/20 günde yön olasılığını belirgin değiştirmedi; zincirde de belirgin sonuç beklemek için güçlü bir neden yok.
 
+## 2026-12-12 · Veri paketi ham fiyatla yıl yıl, düzeltme ayrı dosyada (G-620)
+
+- **Karar (Claude, Yağız seçimi P1+P2+P3):** Programın ve ileride sunucunun indireceği fiyat paketi düzeltilmemiş fiyatla yıl dosyalarına bölünür; temettü ve bölünme düzeltmesi sembol başına çarpan adımları olarak ayrı küçük dosyadadır; `icerik.json` sha256 ile neyin değiştiğini söyler.
+- **Neden:** Düzeltilmiş fiyat her temettüde bütün geçmişe doğru değişir: tek dosya (bugünkü `fiyatlar.parquet`, 207 MB) her gece baştan inmek zorunda kalırdı. Ham fiyatla kapanmış yıllar değişmez; günlük iniş bu yılın dosyası + düzeltme (birkaç MB). Aynı dosyalar sunucuda da aynı içerik listesiyle sunulabilir; programda sadece adres değişir.
+- **Sınırlar:** (1) Hacim kaynaktaki gibi bölünmeye göre düzeltilmiş: bölünmede o sembolün yılları bir kez değişir. (2) Geri kurulan düzeltilmiş fiyat çarpan adımlarındaki toleransla (1e-5) ve float32 ile ≤ 2e-5 göreli hata taşır. (3) Ham kapanışı okunamayan gün komşu günün çarpanını alır.
 ## 12.12: Formül dilinde hesapta doğru = 1, yanlış = 0 (G-600)
 
 Matriks/MetaStock taramaları "COLA+COLB+…>3" gibi koşul sayar. Önceden `(a > b) + (c > d)` numpy'da mantıksal "veya" veriyordu (yanlış sonuç, hata yok). Artık hesapta doğru 1, yanlış 0 sayılır. İstisna (kayıtlı formüller bozulmasın): iki mantıksal değerin `*`'ı "ve", `+`'sı "veya" olarak kalır ve sonuç mantıksaldır. Sayım yazarken çıkarma ile başla ya da `iff(koşul, 1, 0)` kullan (ör. `a - b + c`).

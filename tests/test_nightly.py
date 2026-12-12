@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -269,3 +270,54 @@ def test_failed_table_removes_the_old_one(tmp_path):
     nightly.prepare(tmp_path, ["AAA"], fetch=FakeSource({"AAA": bars("2026-11-02", "2026-12-08")}),
                     today=TODAY, rates_dir=rates, macro_dir=data / "makro")
     assert not (tmp_path / panel.PANEL_FILE).exists()
+
+
+def with_raw(df, ratio=2.0):
+    """Ham kapanışlı tablo (kaynak `loader.from_yahoo` gibi `raw_close` verir)."""
+    return df.assign(raw_close=df["close"] * ratio)
+
+
+def test_store_without_raw_close_is_downloaded_again_once():
+    """G-620: 12.12 öncesi dosyada ham kapanış yok; veri paketi için bütün geçmiş bir kez yeniden iner."""
+    full = with_raw(bars("2026-01-01", "2026-12-08"))
+    old = bars("2026-01-01", "2026-12-01")
+    source = FakeSource({"AAA": full})
+    df, status, note = nightly.update_symbol("AAA", old, source, TODAY)
+    assert status == "yeniden"
+    assert "ham" in note
+    assert source.calls[-1] == ("AAA", nightly.START, "2026-12-09")
+    pd.testing.assert_frame_equal(df, full, check_freq=False)
+    df, status, _ = nightly.update_symbol("AAA", full[full.index <= "2026-12-01"], source, TODAY)
+    assert status == "guncel"
+
+
+def test_run_keeps_raw_close_and_writes_the_data_pack(tmp_path):
+    from vela.data import pack
+
+    full = with_raw(bars("2025-06-02", "2026-12-08"))
+    summary = nightly.run(tmp_path, ["AAA"], fetch=FakeSource({"AAA": full}), today=TODAY)
+    stored = nightly.read_prices(tmp_path / nightly.PRICES_FILE, raw=True)["AAA"]
+    pd.testing.assert_frame_equal(stored, full, check_freq=False)
+    assert list(nightly.read_prices(tmp_path / nightly.PRICES_FILE)["AAA"].columns) == nightly.COLUMNS
+    manifest = json.loads((tmp_path / pack.PACK_DIR / pack.MANIFEST).read_text(encoding="utf-8"))
+    assert sorted(manifest["files"]) == ["duzeltme.parquet", "fiyat-2025.parquet", "fiyat-2026.parquet"]
+    assert summary["paket"]["error"] == ""
+    assert sorted(summary["paket"]["written"]) == sorted(manifest["files"])
+    assert "Veri paketi: 3 dosya" in nightly.report(summary)
+    back = pack.read_symbol(tmp_path / pack.PACK_DIR, "AAA")
+    np.testing.assert_allclose(back["close"], full["close"], rtol=2e-5)
+    np.testing.assert_allclose(back["raw_close"], full["raw_close"], rtol=1e-6)
+
+
+def test_data_pack_error_keeps_prices_and_turns_the_run_red(tmp_path, monkeypatch):
+    from vela.data import pack
+
+    def broken(*args, **kwargs):
+        raise OSError("disk dolu")
+
+    monkeypatch.setattr(pack, "write", broken)
+    summary = nightly.run(tmp_path, ["AAA"], fetch=FakeSource({"AAA": bars("2026-01-01", "2026-12-08")}), today=TODAY)
+    assert "disk dolu" in summary["paket"]["error"]
+    assert (tmp_path / nightly.PRICES_FILE).exists()
+    assert nightly.exit_code(summary) == 1
+    assert "Veri paketi: HATA" in nightly.report(summary)
