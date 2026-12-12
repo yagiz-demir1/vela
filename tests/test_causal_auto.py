@@ -97,3 +97,5 @@ def test_prompt_words_the_cause_by_the_kind_of_series():
                             ({"column": "olay:tcmb_faiz", "direction": "down"}, "serisinin olay günü."),
                             ({"column": "issizlik:us", "direction": "up"}, "serisinin yükselişi (yeni açıklanan değer).")):
         assert expected in auto.build_prompt(cause, None, guide)
+    with pytest.raises(ValueError, match="direction"):
+        auto.build_prompt({"column": "faiz:TRY", "direction": ""}, None, guide)

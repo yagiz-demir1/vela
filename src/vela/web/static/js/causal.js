@@ -127,6 +127,14 @@ function syncWay(causeId, wayId) {
   if (labels.some(([value]) => value === previous)) way.value = previous;
 }
 
+/** Nedenin yönünü kurar: liste seriye göre yenilenir; istenen yön listede yoksa (takvim olayında tek seçenek) ilki seçilir. */
+function setWay(direction) {
+  syncWay('nd-neden', 'nd-neden-yon');
+  const way = $('nd-neden-yon');
+  way.value = direction;
+  if (way.value !== direction) way.selectedIndex = 0;
+}
+
 function syncWays() {
   for (const [causeId, wayId] of WAY_PAIRS) syncWay(causeId, wayId);
 }
@@ -272,8 +280,7 @@ async function applySpec(spec) {
     await loadColumns();
   }
   setColumn($('nd-neden'), spec.cause.column);
-  syncWay('nd-neden', 'nd-neden-yon');
-  $('nd-neden-yon').value = spec.cause.direction;
+  setWay(spec.cause.direction);
   $('nd-neden').dataset.quantile = spec.cause.quantile ?? '';
   $('nd-neden').dataset.window = spec.cause.window ?? '';
   $('nd-adimlar').replaceChildren();
@@ -1029,8 +1036,7 @@ async function openChain(cause, target) {
     await loadColumns();
   }
   setColumn($('nd-neden'), cause.column);
-  syncWay('nd-neden', 'nd-neden-yon');
-  $('nd-neden-yon').value = cause.direction;
+  setWay(cause.direction);
   if ([...$('nd-hedef').options].some((o) => o.value === target)) $('nd-hedef').value = target;
   setStatus('Neden ve hedef dolduruldu: "En iyi zinciri bul" ile ara adımlı zincir aranır.', 'tamam');
 }

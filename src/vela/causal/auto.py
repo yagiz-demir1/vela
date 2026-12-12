@@ -34,6 +34,8 @@ NOTE = ("Yönü, gecikmeyi ve ara adımları motor 2000–2017 verisinde seçti;
 def _way(cause: dict) -> str:
     """Nedenin sözle anlatımı (G-476): fiyat serisinde sert hareket, faizde artırım / indirim, takvim olayında olay
     günü, diğer dış serilerde (aylık makro) yeni değerin yönü."""
+    if cause["direction"] not in ("down", "up"):
+        raise ValueError("direction 'up' ya da 'down' olmalı")
     column, down = cause["column"], cause["direction"] == "down"
     if column.startswith("olay:"):
         return "olay günü"

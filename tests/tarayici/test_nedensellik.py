@@ -567,6 +567,7 @@ def test_cause_direction_list_follows_the_kind_of_series(app):
     assert app.page.input_value("#nd-neden-yon") == "up"  # seçili yön korunur
     app.page.select_option("#nd-neden", "olay:tcmb_faiz")
     assert app.page.evaluate(ways, "#nd-neden-yon") == ["olay günü"]
+    assert app.page.input_value("#nd-neden-yon") == "down"  # tek seçenek seçilidir (boş yön gönderilmez)
     app.page.select_option("#nd-neden", ENERJI)
     assert app.page.evaluate(ways, "#nd-neden-yon") == ["sert düşüş (en kötü %10)", "sert yükseliş (en iyi %10)"]
     for cause, way in (("#nd-ara-neden", "#nd-ara-yon"), ("#nd-derin-neden", "#nd-derin-yon")):  # diğer iki neden listesi
