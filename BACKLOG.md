@@ -692,3 +692,50 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 **Dokunulacak dosyalar:** `src/vela/web/static/js/select-search.js` (yeni), `src/vela/web/static/js/causal.js`, `src/vela/web/static/css/app.css`, `src/vela/web/static/i18n/en.json`, `tests/tarayici/test_nedensellik.py`.
 
 **Kapsam dışı:** Başka sayfalardaki listeler (grafik sembol kutusunun zaten kendi araması var); liste kutusunu özel bir açılır menüyle değiştirmek.
+
+## [x] G-474: Haberden zincir kipi: Gemini zinciri kurar, motor her adımı etiketler (Yağız seçimi 12.12)
+
+**Hedef:** Yağız'ın örneği: "Netanyahu'nun oyları zayıflıyor, savaş sakinleşir, petrol düşer". Soru kutusuna yazılan bir gelişmeden (ya da aramayla bulunan haberlerden) Gemini en çok üç neden-sonuç zinciri kursun; her adımın kimin sözü olduğu ve ölçülüp ölçülmediği açıkça yazsın; zincirin bütününe olasılık verilmesin.
+
+**Bitme şartı (test):**
+- `news_chain.build`: model tek çağrıda en çok 3 zincir kurar (2–5 adım; adım başına metin, haber numarası, katalogdan olay kodu ya da "yok"; son adım tahmin: seri, yön, 1 / 5 / 20 işlem günü). Biçime uymayan zincir nedeniyle reddedilir; bilinmeyen olay kodu adımı çıkarıma çevirir
+- Adım türü: "oncul" (kullanıcının yazdığı), "haber" (aramayla bulundu, kaynağıyla), "cikarim" (YZ çıkarımı). Olay kodu olan adımda o olay türünün tahmin edilen serideki geçmiş etkisi tahminin süresinde ölçülür: destekliyor / ters / fark yok / örnek az / geçmiş yok; kod serinin kendi hareketiyse ölçülmez
+- Tahminin yanında taban oran (hiçbir şey bilmeden o yönün sıklığı); cevapta zincir olasılığı alanı yok ve not bunu söyler
+- Model ölçüm sonucu görmez; hedef seçiliyse ya da soruda seri anılmışsa zincir sadece orada bitebilir
+- Model cevap vermezse ya da geçerli zincir kurmazsa hata döner (zincir uydurulmaz); öncül de haber de yoksa hata
+- Haber araması açıksa bulunan haberler numaralı öncül olur; arama yapılamazsa yazılan öncülle devam edilir ve söylenir
+- Ölçülen (olay türü, seri) çifti deneme kaydına bir kez yazılır
+- Yeni olay türü `jeopolitik:yumusama`: GPR'nin sert günlük düşüşü, sıçramadan sonraki üç iş günü hariç; vekil ölçü notuyla
+- Ekran: "Zincir kur" düğmesi, zincir kartları (adım etiketleri, tahmin, taban oran), İngilizce metinler
+
+**Dokunulacak dosyalar:** `src/vela/causal/news_chain.py` (yeni), `src/vela/causal/events.py`, `src/vela/web/causal_api.py`, `src/vela/web/static/index.html`, `src/vela/web/static/js/causal-ask.js`, `src/vela/web/static/js/causal.js`, `src/vela/web/static/css/app.css`, `src/vela/web/static/i18n/en.json`, testler.
+
+**Kapsam dışı:** Tahminin kayda yazılıp ileride denetlenmesi (G-475); ara adımlara olasılık; modelin kendi verdiği olasılıklar; zincirin geçmişe dönük sınanması (model geçmişi bildiği için anlamsız).
+
+## [ ] G-475: Zincir tahminleri kayda geçsin ve süresi dolunca kendiliğinden denetlensin (Yağız seçimi 12.12)
+
+**Hedef:** Haberden kurulan zincirlerin işe yarayıp yaramadığı ancak ileriye dönük sayılarak anlaşılır. Her zincirin son tahmini (seri, yön, süre) kurulduğu günle kayda geçsin; süresi dolunca gerçekleşip gerçekleşmediği yazılsın; karne taban oranla karşılaştırsın.
+
+**Bitme şartı (test):**
+- Kurulan her zincirin tahmini bir kez kayda yazılır (aynı öncül + seri + yön + süre aynı gün iki kez yazılmaz); başlangıç kayıttan sonraki ilk iş gününün kapanışı
+- Süre dolunca tahmin "tuttu" / "tutmadı" olur; dolmadan "bekliyor"; fiyat yoksa "hata"
+- Karne: kaç tahmin, kaçı tuttu, taban orana göre beklenen sayı, tek yönlü binom p; 30 tahminden azsa "yetersiz"
+- Kayıt bölümünde tablo ve zincir cevabında "izleniyor" notu; yeni metinlerin İngilizcesi
+
+**Dokunulacak dosyalar:** `src/vela/causal/forward.py`, `src/vela/causal/news_chain.py`, `src/vela/causal/scorecard.py`, `src/vela/web/causal_api.py`, `src/vela/web/static/js/api.js`, `src/vela/web/app.py`, `src/vela/web/static/js/causal.js`, `src/vela/web/static/js/causal-ask.js`, `src/vela/web/static/i18n/en.json`, testler.
+
+**Kapsam dışı:** Ara adımların doğrulanması; tahminlere göre alım satım. Önce G-474 bitmeli.
+
+## [ ] G-476: Zincir sekmesinde nedenin yönü seriye göre seçilsin; faiz ve makro serilerinde olay günü düzelsin (Yağız sorusu 12.12)
+
+**Hedef:** Zincir sekmesinde Neden'in yanındaki liste her seri için "sert düşüş / sert yükseliş" gösteriyor. Fiyat dışındaki serilerde bu yanlış: değer çoğu gün değişmediği için eşik sıfır çıkıyor ve hemen her gün olay sayılıyor (gerçek tabloda TCMB faizi "sert düşüş": 2.983 günün 2.965'i).
+
+**Bitme şartı (test):**
+- Basamaklı serilerde (faiz, makro) neden olayı sadece değerin o yönde gerçekten değiştiği gündür; fiyat serilerinin olay günleri değişmez
+- İkinci liste seçilen seriye göre değişir: faizde artırım / indirim, makroda yükseldi / düştü, takvim olayında tek seçenek (olay günü), jeopolitik endekste sıçrama / yatışma, fiyatta bugünkü iki seçenek
+- Kayıttaki eski zincirlerden nedeni basamaklı seri olanlar yeniden ölçüldüğünde yeni tanımı kullanır; bu, kararda yazılır
+- Yeni metinlerin İngilizcesi
+
+**Dokunulacak dosyalar:** `src/vela/causal/step.py`, `src/vela/causal/chain.py`, `src/vela/web/static/index.html`, `src/vela/web/static/js/causal.js`, `src/vela/web/static/i18n/en.json`, testler.
+
+**Kapsam dışı:** Ara adımların sonuç tanımı; derin aramanın aday havuzu.

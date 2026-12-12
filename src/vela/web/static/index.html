@@ -782,12 +782,14 @@
         <input id="nd-tek-metin" class="kucuk-kontrol nd-sor" maxlength="1000" placeholder="Sorunu yaz: TCMB faiz artırırsa THYAO ne olur?" aria-label="Soru">
         <select id="nd-tek-hedef" class="kucuk-kontrol nd-tek-hedef" aria-label="Hedef (isteğe bağlı)" title="Boş bırakırsan hedef sorudan anlaşılır (kod büyük harfle ya da şirketin tam adı). Seçersen sorudaki ad yerine bu kullanılır."></select>
         <button type="button" id="nd-tek-sor" class="dugme birincil" title="Tarih, gecikme ya da zincir seçmen gerekmez. Soruyu Gemini sadece sınıflar; bütün sayılar motorun ölçümüdür.">Sor</button>
+        <button type="button" id="nd-tek-zincir" class="dugme" title="Yazdığın gelişmeden (öncül) Gemini en çok üç neden-sonuç zinciri kurar. Her adım etiketlenir: öncül, haber, YZ çıkarımı ya da ölçüldü. Zincirin bütününe olasılık verilmez; son adım ölçülebilir bir tahmindir.">Zincir kur</button>
       </div>
       <div class="nd-satir">
         <span class="soluk-not">Örnek:</span>
         <button type="button" class="dugme nd-ornek" data-soru="THYAO'yu ne etkiler?">Bir hisseyi ne etkiler?</button>
         <button type="button" class="dugme nd-ornek" data-soru="TCMB faiz artırırsa GARAN ne olur?">Bir olay olursa ne olur?</button>
         <button type="button" class="dugme nd-ornek" data-soru="Şu anki durum BIST 100'ü nasıl etkiler?">Şu anki durum nasıl etkiler?</button>
+        <button type="button" class="dugme nd-ornek" data-soru="OPEC petrol üretimini kısıyor" title="Bir gelişme yaz ve &quot;Zincir kur&quot;a bas: Gemini gelişmeden piyasaya uzanan zincirleri kurar.">Bir gelişme nereye varır? (Zincir kur)</button>
         <span class="bosluk"></span>
         <label class="takvim-suzgec" title="Güncel durum sorusunda Gemini Google aramasıyla son günlerin haberlerini bulur ve sabit olay türlerine çevirir (YZ çıkarımı, kaynak bağlantılı). Ücretli anahtar ister (anahtarlar.env: GEMINI_UCRETLI_API_KEY); aramalar aylık sınıra sayılır. Kapalıyken sadece ölçülen olaylar kullanılır."><input type="checkbox" id="nd-tek-haber"> Güncel haberleri de ara (ücretli)</label>
       </div>

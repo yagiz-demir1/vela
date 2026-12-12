@@ -853,6 +853,11 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 #nd-tek-sonuc .nd-tek-guncel td:nth-child(2), #nd-tek-sonuc .nd-tek-guncel th:nth-child(2) { text-align: left; white-space: normal; }
 .nd-tek-arama .dugme { margin-left: 6px; }
 .nd-tek-ozet { display: block; }
+/* G-474: haberden zincir */
+.nd-zincir-adimlar { margin: 6px 0; padding-left: 22px; }
+.nd-zincir-adim { margin: 5px 0; }
+.nd-zincir-adim .nd-tek-ozet { margin-top: 2px; }
+.nd-zincir-haberler { margin: 4px 0; padding-left: 22px; }
 .nd-haber-kayit td, .nd-haber-kayit th { text-align: left; }
 .nd-haber-kayit td:nth-child(n+3) { white-space: normal; }
 .nd-dongu { margin-top: 14px; padding-top: 8px; border-top: 1px solid var(--kenar); }

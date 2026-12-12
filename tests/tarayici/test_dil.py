@@ -327,6 +327,13 @@ def test_english_causal_page_shows_no_turkish_text(app):
         for box in app.page.locator("#nd-tek-sonuc details").all():
             box.locator("summary").click()
         assert turkish_leftovers(app) == []
+    app.page.fill("#nd-tek-metin", "OPEC petrol üretimini kısıyor")  # G-474: haberden zincir kipinin metinleri
+    app.page.click("#nd-tek-zincir")
+    app.page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('Chain from news')")
+    assert "The predicted series' own move" in app.page.inner_text("#nd-tek-sonuc")  # petrolün kendi hareketi ölçülmez
+    assert "No probability is computed" in app.page.inner_text("#nd-tek-sonuc")
+    assert turkish_leftovers(app) == []
+    app.page.fill("#nd-tek-metin", "BIST 100 için güncel durum")
     app.page.check("#nd-tek-haber")  # G-470: haber aramalı cevap, arama zamanı ve "Search again"
     for expected in ("News search done", "in the last 24 hours"):
         app.page.click("#nd-tek-sor")

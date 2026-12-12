@@ -546,6 +546,47 @@ def test_series_lists_can_be_searched_by_typing(app):
     assert app.problems == []
 
 
+def test_chain_from_a_typed_development_labels_every_step_and_gives_no_chain_probability(app):
+    """G-474 (Yağız 12.12): yazılan gelişmeden Gemini zincir kurar; her adım kimin sözü olduğuyla ve varsa ölçümüyle
+    etiketlenir. Zincirin bütününe olasılık yazılmaz; tahminin yanında taban oran durur."""
+    _ready(app)
+    app.page.click("#nedensellik .nd-ornek >> nth=3")  # örnek düğmesi bir gelişme yazar
+    assert "OPEC" in app.page.input_value("#nd-tek-metin")
+    app.page.fill("#nd-tek-hedef-ara", "enerji")
+    app.page.click("#nd-tek-zincir")
+    app.page.wait_for_selector("#nd-tek-sonuc .nd-zincir-kart")
+    text = app.page.inner_text("#nd-tek-sonuc")
+    assert "BIST/Enerji" in text and "Haberden zincir" in text and "olasılık hesaplanmaz" in text
+    assert "1 zincir biçim denetiminden geçmedi" in text  # süresi geçersiz zincir gösterilmez
+    cards = app.page.locator("#nd-tek-sonuc .nd-zincir-kart")
+    assert cards.count() == 2
+    steps = cards.nth(0).locator(".nd-zincir-adim")
+    assert steps.count() == 3
+    assert "Öncül (doğrulanmadı)" in steps.nth(0).inner_text() and "OPEC" in steps.nth(0).inner_text()
+    measured = steps.nth(1).inner_text()  # petrolün sert düşüşü → enerji: motor ölçtü, oranlar motordan
+    assert steps.nth(1).get_attribute("data-olcum") == "destekliyor" and "Ölçüldü: tahmini destekliyor" in measured
+    assert "YZ çıkarımı" in measured and "olağan günlerde bu oran" in measured and "Brent" in measured
+    assert steps.nth(2).get_attribute("data-olcum") is None and "YZ çıkarımı" in steps.nth(2).inner_text()
+    first = cards.nth(0).inner_text()
+    assert "Tahmin:" in first and "5 işlem günü sonra bugünkünden düşük olur" in first and "Taban oran" in first
+    assert "3 adımın 2 tanesi YZ çıkarımı; 1 adım ölçüldü, 1 tanesi tahmini destekliyor" in first
+    second = cards.nth(1)  # karşı senaryo: yatışma türünün bu tabloda geçmişi yok
+    assert second.locator(".nd-zincir-adim").nth(1).get_attribute("data-olcum") == "geçmiş yok"
+    assert "Ölçülemedi: geçmiş kaydı yok" in second.inner_text() and "20 işlem günü sonra bugünkünden yüksek olur" in second.inner_text()
+    assert app.page.inner_text("#nd-durum") == "Bitti."
+    app.page.check("#nd-tek-haber")  # haber aramasıyla: bulunan haber zincirin ilk adımı olur, kaynağıyla
+    app.page.click("#nd-tek-zincir")
+    app.page.wait_for_selector("#nd-tek-sonuc .nd-zincir-adim[data-tur='haber']")
+    text = app.page.inner_text("#nd-tek-sonuc")
+    assert "Kaynak: Sahte Ajans" in text and "Zincire verilen haberler (2)" in text and "Haber araması yapıldı" in text
+    assert app.problems == []
+    app.page.uncheck("#nd-tek-haber")
+    app.page.fill("#nd-tek-metin", "BIST 100")  # gelişme yok: zincir uydurulmaz
+    app.page.click("#nd-tek-zincir")
+    app.page.wait_for_function("() => document.querySelector('#nd-durum').textContent.includes('Öncül yok')")
+    app.problems.clear()  # 400 beklenen cevap
+
+
 def test_stock_question_lists_everything_measured_and_offers_chain_search(app):
     _ready(app)
     app.page.fill("#nd-tek-metin", "BIST 100")
