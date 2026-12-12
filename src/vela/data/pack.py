@@ -38,6 +38,7 @@ MANIFEST = "icerik.json"
 FACTORS_FILE = "duzeltme.parquet"
 VERSION = 1
 FACTOR_TOLERANCE = 1e-5
+ROW_GROUP_ROWS = 20_000  # semboller sıralı: tek sembol okunurken diğer satır grupları atlanır (yıl başına ~5 ms)
 PRICE_COLUMNS = ["open", "high", "low", "close"]
 COLUMNS = PRICE_COLUMNS + ["volume"]
 RAW_CLOSE = "raw_close"
@@ -122,7 +123,7 @@ def _write_table(path: Path, table: pd.DataFrame) -> None:
     floats = [c for c in table.columns if c not in ("symbol", "date")]
     atomic_write_with(path, lambda temp: table.to_parquet(
         temp, index=False, engine="pyarrow", compression="zstd", compression_level=9,
-        use_dictionary=["symbol", "date"], use_byte_stream_split=floats))
+        use_dictionary=["symbol", "date"], use_byte_stream_split=floats, row_group_size=ROW_GROUP_ROWS))
 
 
 def read_manifest(pack_dir: str | Path) -> dict:
