@@ -84,6 +84,11 @@ def test_model_answer_keeps_only_known_codes_and_existing_numbers():
     flood = json.dumps([{"n": 2, "type": "diger", "summary": f"satır {k}"} for k in range(3)]
                        + [{"n": k, "type": "diger", "summary": "x"} for k in (1, 3, 4)])
     assert len(headlines.parse(flood, rows, CODES)[0]) == 4  # her başlık en çok bir satır
+    odd = json.dumps([{"n": [2], "type": "diger", "summary": "liste"}, {"n": {"a": 1}, "type": "diger", "summary": "nesne"},
+                      {"n": "2", "type": "diger", "summary": "metin"}, {"n": 3, "type": "diger", "summary": "geçerli"}])
+    kept, rejected = headlines.parse(odd, rows, CODES)  # bozuk numara taramayı düşürmez, o satır reddedilir
+    assert [row["headline"] for row in kept] == ["Petrol sert düştü"]
+    assert [row["reason"] for row in rejected] == ["başlık yok"] * 3
 
 
 def test_prompt_numbers_the_headlines_and_treats_them_as_data():

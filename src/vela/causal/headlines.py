@@ -142,7 +142,7 @@ def parse(text: str, rows: list[dict], codes: set[str]) -> tuple[list[dict], lis
         reason = None
         if not isinstance(item, dict):
             reason = "satır biçimi bozuk"
-        elif isinstance(item.get("n"), bool) or item.get("n") not in by_number:
+        elif type(item.get("n")) is not int or item["n"] not in by_number:
             reason = "başlık yok"
         elif not isinstance(item.get("type"), str) or (item["type"] not in codes and item["type"] != events.OTHER):
             reason = "listede olmayan tür"
