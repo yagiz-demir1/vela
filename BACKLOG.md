@@ -36,6 +36,14 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 - Karşılaştırmalı grafik: ikinci sembolü yüzde olarak üst üste, oran grafiği; dış seriler alt panelde (`data/external.py`).
 - Piyasa özeti sayfası: endeksler, kurlar, emtialar, faiz ve enflasyon, listede en çok yükselen/düşen, ısı haritası.
 
+## [x] G-570: Strateji fikirleri tek ya da birkaç hissede (Yağız 12.12: "strateji fikirleri hisseler içinde yapılabilsin")
+- **Yapılan:** "Test edilecek semboller" kutusu Ayarlar'dan çıkıp her zaman görünür; listelerin yanında "Kendi seçimim":
+  aramalı listeden hisse eklenir (en çok 50, tekrar yok, × ile çıkar). Seçim ve evren `vela.arastirma.*` ile saklanır.
+  `POST /api/research/start` `symbols` alır (bilinmeyen sembol 400); oturum adı "THYAO.IS" ya da "A, B, C +2".
+- **Dokunulacak dosyalar:** `web/research_api.py`, `static/index.html`, `static/js/research.js`, `static/js/research-symbols.js` (yeni), `static/css/app.css`, `static/i18n/en.json`, `static/i18n/de.json`, testler.
+- **Bitme şartı:** `tests/test_research_api.py` (G-570 testleri), `tests/tarayici/test_arastirma.py::test_research_runs_on_picked_stocks_and_remembers_them`.
+- **Kapsam dışı:** Çapraz test sayfası (zaten oturumun sembollerini keşif evreni sayar).
+
 ## [x] G-413: Görünen ad Adiutorius, 1. parça: uygulamanın içi (Yağız 12.12)
 - **Neden:** "Vela" ABD'de finans yazılımında tescilli (Exegy, 5 USPTO kaydı). Yağız Adiutorius'u seçti: .com, .app ve GitHub adı boş.
 - **Yapılan:** sayfa başlığı, üst çubuk, açılış ekranı, pencere başlığı, rehber, sürüm/güncelleme yazıları, alarm bildirimi,

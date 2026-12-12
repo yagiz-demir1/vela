@@ -3,7 +3,7 @@
 
 import { createChart, LineSeries, ColorType } from '../vendor/lightweight-charts.standalone.production.mjs';
 import {
-  fetchResearchKeys, fetchUniverses, fetchResearchSessions, fetchResearch, startResearch, stopResearch, runFinalTest,
+  fetchResearchKeys, fetchResearchSessions, fetchResearch, startResearch, stopResearch, runFinalTest,
 } from './api.js';
 import { bindPageButton, onPageChange, showPage } from './pages.js';
 import { percent, decimal, isoDay } from './format.js';
@@ -12,6 +12,7 @@ import { getAssumptions, assumptionsLabel } from './assumptions.js';
 import { chartTheme, cssVar, themedChart } from './theme.js';
 import { locale } from './i18n.js';
 import { openCrossTest } from './cross-test.js';
+import { loadUniverses, setupSymbolPicker, universeRequest } from './research-symbols.js';
 
 const POLL_MS = 2000;
 const CONFIRM_MS = 4000;
@@ -62,18 +63,6 @@ async function loadKeys() {
       + 'GEMINI_API_KEY=... satırını yaz (isteğe bağlı: GEMINI_UCRETLI_API_KEY=...), sonra sayfayı yenile. '
       + 'Anahtar sadece bu bilgisayarda kalır.';
   }
-}
-
-async function loadUniverses() {
-  const select = $('arastirma-evren');
-  if (select.options.length > 0) return;
-  const universes = await fetchUniverses().catch(() => []);
-  for (const universe of universes) {
-    const option = element('option', '', `${universe.name} (${universe.count})`);
-    option.value = universe.name;
-    select.append(option);
-  }
-  if (universes.some((u) => u.name === 'BIST30')) select.value = 'BIST30';
 }
 
 // --- Durum ve yenileme ---------------------------------------------------------
@@ -447,6 +436,11 @@ async function start() {
     renderError('Önce isteğini yaz.');
     return;
   }
+  const target = universeRequest(); // G-570: liste ya da elle seçilen hisseler
+  if (target.symbols && !target.symbols.length) {
+    renderError('Önce test edilecek en az bir hisse ekle.');
+    return;
+  }
   const budget = Number.parseInt($('arastirma-butce').value, 10);
   const cost = Number.parseFloat($('arastirma-maliyet').value);
   button.disabled = true;
@@ -458,7 +452,7 @@ async function start() {
   try {
     const { session_id: sessionId } = await startResearch({
       request,
-      universe: $('arastirma-evren').value,
+      ...target,
       budget: Number.isFinite(budget) ? budget : 40,
       cost_bps: Number.isFinite(cost) && cost >= 0 ? cost : 10,
       assumptions: getAssumptions(), // G-123: strateji paneliyle aynı varsayımlar ("⚙")
@@ -497,6 +491,7 @@ export function setupResearchPage() {
     if (previous === 'arastirma') stopPolling(); // sayfadan çıkınca yoklama durur
   });
   $('arastirma-geri').addEventListener('click', () => showPage(null));
+  setupSymbolPicker();
   $('arastirma-baslat').addEventListener('click', start);
   $('arastirma-durdur').addEventListener('click', stop);
   $('arastirma-istegi').addEventListener('keydown', (event) => {

@@ -374,6 +374,16 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 #arastirma-ayarlar[hidden] { display: none; }
 #arastirma-ayarlar select, #arastirma-ayarlar input[type="number"] { width: auto; }
 #arastirma-ayarlar .kucuk-kontrol.sayi { width: 56px; }
+/* G-570: test edilecek semboller (liste ya da elle seçilen hisseler) her zaman görünür. */
+#arastirma-evren-satiri { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 12px; }
+.sembol-secimi { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.sembol-secimi[hidden] { display: none; }
+#arastirma-sembol { max-width: 260px; }
+.secilen-semboller { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.secilen-sembol { display: inline-flex; align-items: center; gap: 4px; padding: 1px 4px 1px 8px; border: 1px solid var(--kenar);
+  border-radius: 10px; font-size: 12px; white-space: nowrap; }
+.secilen-sembol button { border: 0; background: none; color: var(--soluk); cursor: pointer; font-size: 13px; line-height: 1; padding: 0 2px; }
+.secilen-sembol button:hover { color: var(--yazi); }
 .karar.hazir { color: var(--yukari); }
 .karar.ciddi { color: var(--hata-yazi); }
 .karar.zayif, .karar.hata { color: var(--soluk); }

@@ -2380,7 +2380,17 @@
     "day tarde.mex · Dosyada tanımsız olan sayılar: stokastik RSI 3/3, HMA 9": "day tarde.mex · Numbers undefined in the file: stochastic RSI 3/3, HMA 9",
     "ideal ichimoku yukselis senaryosu.mex · Yazar: @fr3762 Kivanc": "ideal ichimoku yukselis senaryosu.mex · Author: @fr3762 Kivanc",
     "En yüksek/düşük uzunluğu": "High/low length",
-    "Hacim çarpanı": "Volume factor"
+    "Hacim çarpanı": "Volume factor",
+    "Test edilecek semboller": "Symbols to test",
+    "Fikirler bu sembollerde test edilir: bir liste ya da kendi seçtiğin hisseler (birden çoksa eşit ağırlıklı)": "Ideas are tested on these symbols: a list or stocks you pick (equal weight if more than one)",
+    "Eklenecek sembol": "Symbol to add",
+    "Seçilen semboller": "Selected symbols",
+    "En az bir sembol seç.": "Pick at least one symbol.",
+    "Kendi seçimim (tek ya da birkaç hisse)": "My own pick (one or more stocks)",
+    "Henüz sembol yok: listeden seçip Ekle'ye bas.": "No symbols yet: pick one from the list and press Add.",
+    "Seçimden çıkar": "Remove from selection",
+    "Endeks, emtia ve diğerleri": "Indices, commodities and others",
+    "Önce test edilecek en az bir hisse ekle.": "First add at least one stock to test."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -3089,6 +3099,7 @@
     "{} belirgin sonuç ileri testte izleniyor ({} yeni): kayıttan sonraki olaylarla sınanır, durum Diğer bölümler → Kayıt bölümünde.": "{1} clear results are tracked in the forward test ({2} new): they are checked against later events; see More sections → Log for the status.",
     "{} tahmin ileri teste yazıldı ({} yeni): süresi dolunca gerçekleşenle karşılaştırılır, durum Diğer bölümler → Kayıt bölümünde. Karneye sadece ana tahmin girer.": "{1} predictions were logged for the forward test ({2} new): when the horizon ends they are compared with what happened; see More sections → Log for the status. Only the main prediction enters the scorecard.",
     "{}: jeopolitik risk endeksi ({}) sadece neden olabilir": "{1}: the geopolitical risk index ({2}) can only be a cause",
-    "Yazar: {}": "Author: {1}"
+    "Yazar: {}": "Author: {1}",
+    "{} çıkar": "Remove {1}"
   }
 }

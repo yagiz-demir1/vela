@@ -222,3 +222,41 @@ def test_candidate_table_sorts_by_column_and_keeps_failed_last(app):
     rank = {"Final testine hazır": 0, "Zayıf": 1, "Geleceğe bakıyor": 2, "Hata": 3}
     assert [rank[d] for d in decisions] == sorted(rank[d] for d in decisions), decisions
     assert app.problems == []
+
+
+# --- G-570: tek ya da birkaç hisseyi aramayla seçme ---
+
+
+def test_research_runs_on_picked_stocks_and_remembers_them(app):
+    open_research(app)
+    assert app.page.is_visible("#arastirma-evren")  # Ayarlar açılmadan görünür
+    assert not app.page.is_visible("#arastirma-secim")
+    app.page.select_option("#arastirma-evren", "__secim__")
+    app._wait("() => document.querySelectorAll('#arastirma-sembol option').length > 100", None, 10_000, "Semboller gelmedi")
+    app.page.fill("#arastirma-istegi", "Bu hissede trend takip eden stratejiler bul")
+    app.page.click("#arastirma-baslat")  # sembol yokken başlamaz
+    assert "en az bir hisse" in app.page.inner_text("#arastirma-durum")
+    app.page.fill("#arastirma-sembol-ara", "thy")
+    app.page.press("#arastirma-sembol-ara", "Enter")
+    app.page.fill("#arastirma-sembol-ara", "asels")
+    app.page.click("#arastirma-sembol-ekle")
+    app.page.fill("#arastirma-sembol-ara", "asels")
+    app.page.click("#arastirma-sembol-ekle")  # ikinci kez eklenmez
+    chips = app.page.locator("#arastirma-secilenler .secilen-sembol")
+    assert [chips.nth(i).get_attribute("data-sembol") for i in range(chips.count())] == ["THYAO.IS", "ASELS.IS"]
+    app.page.click('#arastirma-secilenler [data-sembol="ASELS.IS"] button')
+    assert chips.count() == 1
+    app.page.click("#arastirma-ayarlar-dugmesi")
+    app.page.fill("#arastirma-butce", "2")
+    app.page.click("#arastirma-baslat")
+    app._wait("() => ['bitti', 'hata', 'durduruldu'].includes(document.getElementById('arastirma-durum').dataset.durum)",
+              None, RESEARCH_TIMEOUT, "Araştırma bitmedi")
+    assert app.page.get_attribute("#arastirma-durum", "data-durum") == "bitti", app.page.inner_text("#arastirma-durum")
+    assert "Evren: THYAO.IS" in app.page.inner_text("#arastirma-durum")
+    # Yeniden açılınca seçim yerinde
+    app.open()
+    if not app.page.is_visible("#arastirma"):
+        app.open_workshop("arastirma")
+    app._wait("() => document.querySelectorAll('#arastirma-secilenler .secilen-sembol').length === 1", None, 10_000,
+              "Seçim geri gelmedi")
+    assert app.page.input_value("#arastirma-evren") == "__secim__"
