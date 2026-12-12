@@ -1035,3 +1035,6 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .capraz-liste-secimi { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .secim-kutusu { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; cursor: pointer; white-space: nowrap; }
 .capraz-ayarlar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+
+/* G-640: grafiği büyüt: sadece araç çubuğu ve grafik kalır */
+body.grafik-buyuk :is(.ust, .alt-baslik, #alt-panel, .izleme) { display: none !important; }
