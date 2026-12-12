@@ -345,10 +345,10 @@ function chainCard(chain, index) {
   const name = tools.dataSpan(prediction.label);
   claim.append(element('strong', '', 'Tahmin:'), ' ', name, ' ',
     element('span', '', up ? `${prediction.days} işlem günü sonra bugünkünden yüksek olur.` : `${prediction.days} işlem günü sonra bugünkünden düşük olur.`));
-  const chance = up ? prediction.base_rate : 1 - prediction.base_rate;
-  const base = element('p', 'soluk-not', up
-    ? `Taban oran: hiçbir şey bilmeden bu seri ${prediction.days} işlem günü sonra günlerin ${tools.pct(chance)} kadarında daha yüksekti (${prediction.n} gün).`
-    : `Taban oran: hiçbir şey bilmeden bu seri ${prediction.days} işlem günü sonra günlerin ${tools.pct(chance)} kadarında daha düşüktü (${prediction.n} gün).`);
+  // Taban oran tahmin edilen yönün oranıdır (sunucu hesaplar); serinin geçmişi süreden kısaysa yoktur.
+  const base = element('p', 'soluk-not', prediction.base_rate === null ? 'Taban oran hesaplanamadı: serinin geçmişi bu süre için kısa.' : up
+    ? `Taban oran: hiçbir şey bilmeden bu seri ${prediction.days} işlem günü sonra günlerin ${tools.pct(prediction.base_rate)} kadarında daha yüksekti (${prediction.n} gün).`
+    : `Taban oran: hiçbir şey bilmeden bu seri ${prediction.days} işlem günü sonra günlerin ${tools.pct(prediction.base_rate)} kadarında daha düşüktü (${prediction.n} gün).`);
   const counts = chain.counts;
   card.append(head, steps, claim, base, element('p', 'soluk-not',
     `${counts.steps} adımın ${counts.inferred} tanesi YZ çıkarımı; ${counts.measured} adım ölçüldü, ${counts.supporting} tanesi tahmini destekliyor. Zincirin bütünü için olasılık hesaplanmaz.`));

@@ -48,7 +48,7 @@ def test_each_step_is_labelled_and_only_the_engine_supplies_numbers(tmp_path):
     assert last["kind"] == "cikarim" and last["event"] is None and last["measure"] is None
     prediction = chain["prediction"]
     assert prediction["series"] == TARGET and prediction["label"] == "Örnek Şirket" and prediction["direction"] == "yukari"
-    assert 0.4 < prediction["base_rate"] < 0.65 and prediction["n"] > 3000  # hiçbir şey bilmeden yükselme sıklığı
+    assert 0.4 < prediction["base_rate"] < 0.65 and prediction["n"] > 3000  # hiçbir şey bilmeden o yönün sıklığı
     assert chain["counts"] == {"steps": 3, "measured": 1, "supporting": 1, "inferred": 2}
     assert "probability" not in chain and "olasılık hesaplanmaz" in result["note"]  # zincirin tek olasılığı yok
     assert chain["mechanism"] == "Sahte mekanizma" and result["rejected"] == []
@@ -146,7 +146,7 @@ def test_news_found_by_search_become_numbered_premises_with_their_source(tmp_pat
     first = result["chains"][0]["steps"][0]
     assert first["kind"] == "haber" and first["news"]["source"] == "Örnek Ajans" and first["news"]["date"] == "2025-10-16"
     assert first["measure"]["status"] == "destekliyor"  # haberin olay türü de hedefe karşı ölçülür
-    assert result["chains"][1]["steps"][0]["kind"] == "oncul"  # listede olmayan haber numarası: haber sayılmaz
+    assert result["chains"][1]["steps"][0]["kind"] == "cikarim"  # listede olmayan haber numarası: haber sayılmaz
     assert result["situation"]["search"]["status"] == "ok" and result["news"] == items
 
 
@@ -160,13 +160,33 @@ def test_failed_search_keeps_the_typed_premise_and_says_so(tmp_path):
         _build({"chains": [GOOD]}, tmp_path, text="XYZ", situation=broken)  # öncül de haber de yok
 
 
-def test_base_rate_counts_plain_forward_windows_without_lookahead():
+def test_base_rate_is_the_share_of_days_that_moved_in_the_predicted_direction():
     days = pd.bdate_range("2020-01-01", periods=400)
     panel = pd.DataFrame({TARGET: np.linspace(100, 200, 400)}, index=days)  # hep yükselen seri
-    rate, n = news_chain.base_rate(panel, TARGET, 5)
-    assert rate == 1.0 and n == 395
-    panel[TARGET] = np.linspace(200, 100, 400)
-    assert news_chain.base_rate(panel, TARGET, 20) == (0.0, 380)
+    assert news_chain.base_rate(panel, TARGET, 5, "yukari") == (1.0, 395)
+    assert news_chain.base_rate(panel, TARGET, 20, "asagi") == (0.0, 380)
+    panel[TARGET] = 100.0  # hiç değişmeyen seri: ne yükseldi ne düştü (değişmeyen gün "düştü" sayılmaz)
+    assert news_chain.base_rate(panel, TARGET, 5, "yukari") == (0.0, 395)
+    assert news_chain.base_rate(panel, TARGET, 5, "asagi") == (0.0, 395)
+    assert news_chain.base_rate(panel.iloc[:10], TARGET, 20, "yukari") == (None, 0)  # geçmiş süreden kısa
+
+
+def test_short_history_gives_an_answer_without_a_base_rate(tmp_path):
+    panel = _panel(hike_effect=0.03)
+    panel["close:ABC"] = np.nan
+    panel.loc[panel.index[-10:], "close:ABC"] = np.linspace(10, 11, 10)  # yeni halka arz: 10 gün
+    chain = _chain([(PREMISE, 0, "yok"), ("Faiz artar", 0, "faiz_artis:TRY")], series="close:ABC", days=20)
+    result, _ = _build({"chains": [chain]}, tmp_path, panel=panel, target="close:ABC")
+    assert result["chains"][0]["prediction"]["base_rate"] is None and result["chains"][0]["prediction"]["n"] == 0
+    assert json.dumps(result, allow_nan=False)  # cevap NaN taşımaz (sunucu NaN'ı JSON'a çeviremez)
+
+
+def test_first_step_is_the_users_premise_only_when_the_user_wrote_one(tmp_path):
+    items = [{"type": "faiz_artis:TRY", "title": "t", "summary": "Faiz arttı.", "date": "2025-10-16", "source": "Ajans"}]
+    chain = _chain([("Modelin kendi cümlesi", 0, "yok"), ("Örnek Şirket yükselir", 0, "yok")])
+    result, _ = _build({"chains": [chain]}, tmp_path, text="XYZ", situation=_situation(items))  # öncül yok, haber var
+    assert result["premise"] == "" and result["chains"][0]["steps"][0]["kind"] == "cikarim"
+    assert result["chains"][0]["counts"]["inferred"] == 2
 
 
 # --- API -----------------------------------------------------------------------------------------------------------------
