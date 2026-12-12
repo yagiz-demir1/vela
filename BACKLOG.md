@@ -891,6 +891,47 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 
 **Kapsam dışı:** Olay kütüphanesindeki GPR olayları (tepki penceresi olaydan önceki kapanıştan başlar, kayma gerekmez); `ui/compare.py` ve arayüzün çağırmadığı API uçları (denetimin diğer bulguları).
 
+## [x] G-600: Topluluk taramaları, 1. parça: Matriks dosyalarından 20 tarama + OTT/HOTT/LOTT, T3, MavilimW, RVI, MACD-DEMA (Yağız isteği 12.12)
+
+**Hedef:** Yağız'ın yüklediği Matriks tarama dosyalarından (.mex/.mib/.txt) doğrudan çevrilebilenler Tarayıcı → Koşul ekle menüsünde "Topluluk taramaları" grubunda; kaynak dosya ve yazar ipucunda.
+
+**Bitme şartı (test):**
+- OTT, HOTT, LOTT, T3, MavilimW, RVI, MACD-DEMA bağımsız yazılmış hesapla aynı; geleceğe bakmama testinden geçer
+- Formül dilinde `bars_since`, `value_when`, `sum`, `iff`, `max`, `min`; hesapta doğru = 1 (iki mantıksalın `*`/`+`'sı eskisi gibi ve/veya)
+- 20 tarama varsayılan sayılarla mantıksal sonuç verir; en uzun ikisi yan yana /api/scan'e sığar; KARMA = 6 koşulun hepsi
+- Grup adı, başlıklar ve notların İngilizcesi ve Almancası
+
+**Dokunulacak dosyalar:** `src/vela/indicators/topluluk.py` (yeni), `src/vela/indicators/builtin.py`, `src/vela/indicators/formula.py`, `src/vela/scan/presets.py`, `src/vela/web/scan_api.py`, `src/vela/web/static/index.html`, `src/vela/web/static/css/app.css`, `src/vela/web/static/js/scan-presets.js`, `src/vela/web/static/js/indicator-panel.js`, `src/vela/web/static/i18n/en.json`, `src/vela/web/static/i18n/de.json`, testler.
+
+**Kapsam dışı:** Mum formasyonları, endekse göre ucuz, Ekosistem, Özkan Filiz "41 burda"/"Arif" (G-601); TREND() çizgileri, Oto Trend, uyumsuzluk, puan sistemi (G-602); taramada dosyadaki ek sütunlar.
+
+## [ ] G-601: Topluluk taramaları, 2. parça: mum formasyonları, endekse göre ucuz, Ekosistem, Özkan Filiz
+
+**Hedef:** BOĞA MUM FORMASYONLARI (6 formasyon), ENDEKSE GÖRE UCUZ HİSSELER (XU100'e göre getiri farkı), EKOSİSTEM puanı ve ÖZKAN FİLİZ "Arif" (MOST gerekir) taramaları menüde.
+
+**Bitme şartı (test):**
+- Her formasyon elle kurulmuş 3–5 mumluk örnekte doğru, bir mum değişince yanlış
+- Taramada endeksin kapanışı her sembolün tarihine hizalı; endeks verisi yoksa satır hatası, tarama durmaz
+- MOST bağımsız hesapla aynı; Ekosistem'de değişken uzunluklu hacim ortalaması (MOV(V,K1,S)) geleceğe bakmaz
+- Yeni metinlerin İngilizcesi ve Almancası
+
+**Dokunulacak dosyalar:** `src/vela/indicators/topluluk.py`, `src/vela/indicators/builtin.py`, `src/vela/scan/presets.py`, `src/vela/scan/screener.py`, `src/vela/web/scan_api.py`, i18n, testler.
+
+**Kapsam dışı:** PD(C) (piyasa değeri geçmişi yok); "41 burda" içindeki tanımsız W.
+
+## [ ] G-602: Topluluk taramaları, 3. parça (yaklaşık): trend çizgisi kırılımı, üçgen, Oto Trend, pozitif uyumsuzluk, puan sistemi
+
+**Hedef:** Matriks'in TREND()/DataTrend/LASTVALUE kullanan taramalarının geleceğe bakmayan yaklaşık karşılıkları; menüde "yaklaşık" notuyla.
+
+**Bitme şartı (test):**
+- Trend çizgisi son iki doğrulanmış tepeden/dipten; elle kurulmuş düşen trendde kırılım mumu bulunur
+- Oto Trend: son mumda Matriks'teki LASTVALUE kanalıyla aynı (regresyon o mumun penceresiyle)
+- Hiçbir gösterge geleceğe bakmaz (test_no_lookahead)
+
+**Dokunulacak dosyalar:** `src/vela/indicators/topluluk.py`, `src/vela/indicators/builtin.py`, `src/vela/scan/presets.py`, i18n, testler.
+
+**Kapsam dışı:** Matriks'in belgelenmemiş TREND() algoritmasıyla birebir aynılık.
+
 ## [x] G-481: Haber taramasına büyük siyasi ve dünya haberleri eklensin (Yağız isteği 12.12)
 
 **Hedef:** RSS taraması (G-477) ekonomi akışlarının yanında siyasi ve dünya akışlarını da okusun: seçim, hükümet değişikliği, savaş, ateşkes, yaptırım gibi büyük gelişmeler önemli başlık sayılsın.

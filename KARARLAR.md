@@ -1536,6 +1536,14 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Neden:** Tabloda GPR'nin D günü ertesi günün gazetesidir (G-427: olay günü hizası). Zincirde neden "o gün bilinen değer" olmalı; kaydırılmazsa sonuç penceresi endeks yayımlanmadan başlar. Olay kütüphanesinde (Soru, bölümler) kayma yoktur: orada pencere olaydan önceki kapanıştan başlar ve tepki ölçülür. Adım ya da hedef olarak geleceğe bakardı (adımın olayı D'de, değeri D+1'de bilinir).
 - **Sınırlar:** (1) Kayma yüzünden olay gününün kendi tepkisi zincirde görünmez; aynı gün tepkisi Soru bölümündeki olay ölçümünde. (2) GPR vekil ölçüdür (gazete haberlerinin payı); grup başlığında yazar. (3) Gerçek veride G-427 ölçümü: GPR sıçramaları 1/5/20 günde yön olasılığını belirgin değiştirmedi; zincirde de belirgin sonuç beklemek için güçlü bir neden yok.
 
+## 12.12: Formül dilinde hesapta doğru = 1, yanlış = 0 (G-600)
+
+Matriks/MetaStock taramaları "COLA+COLB+…>3" gibi koşul sayar. Önceden `(a > b) + (c > d)` numpy'da mantıksal "veya" veriyordu (yanlış sonuç, hata yok). Artık hesapta doğru 1, yanlış 0 sayılır. İstisna (kayıtlı formüller bozulmasın): iki mantıksal değerin `*`'ı "ve", `+`'sı "veya" olarak kalır ve sonuç mantıksaldır. Sayım yazarken çıkarma ile başla ya da `iff(koşul, 1, 0)` kullan (ör. `a - b + c`).
+
+## 12.12: Topluluk taramalarında Ichimoku bulutu 26 mum kaydırılmış (G-600)
+
+Vela'nın `ichimoku` göstergesi bulutu kaydırmadan verir. Matriks taramaları "fiyat bulutun üstünde" derken o güne çizilmiş bulutu (26 mum önce hesaplanan) kullanır; bu yüzden hazır taramalarda `shift(ichimoku(column="senkou_a"), 26)` yazıldı. Geleceğe bakmaz. OTT çizgisi de yaygın tanımdaki gibi 2 mum geriden gelir.
+
 ## 2026-12-12 · Siyasi ve dünya haberleri RSS taramasına eklendi; akış başına başlık sınırı (G-481)
 
 - **Karar (Yağız):** Büyük siyasi haberler de taranır. **Karar (Claude):** 9 akış: AA Güncel ve Dünya, TRT Haber Gündem ve Dünya, BBC World, Al Jazeera, The Guardian World, NYT World, DW. Reuters yok: 2020'den beri herkese açık RSS yayımlamıyor (Google News üzerinden kurulan akış Reuters'ın kendi akışı değil, bağlantıları news.google.com'a gider).

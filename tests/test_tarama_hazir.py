@@ -27,7 +27,7 @@ def prices(days=400):
 
 def test_four_groups_with_unique_ids():
     groups = [group["name"] for group in presets.catalog()]
-    assert groups == ["Ortalamalar", "Göstergeler", "Temel rasyolar", "Fiyat ve hacim"]
+    assert groups == ["Ortalamalar", "Göstergeler", "Temel rasyolar", "Fiyat ve hacim", "Topluluk taramaları"]  # G-600
     ids = [item["id"] for group in presets.catalog() for item in group["items"]]
     assert len(ids) == len(set(ids)) and len(ids) >= 30
     assert all(len(group["items"]) >= 5 for group in presets.catalog())
@@ -70,7 +70,8 @@ def test_fundamental_presets_mention_ratios_so_data_is_fetched():
 def test_presets_api(tmp_path):
     client = TestClient(create_app(source=lambda *a: pd.DataFrame(), store_root=tmp_path / "depo"))
     data = client.get("/api/scan/presets").json()
-    assert [g["name"] for g in data["groups"]] == ["Ortalamalar", "Göstergeler", "Temel rasyolar", "Fiyat ve hacim"]
+    assert [g["name"] for g in data["groups"]] == ["Ortalamalar", "Göstergeler", "Temel rasyolar", "Fiyat ve hacim",
+                                                   "Topluluk taramaları"]
     item = data["groups"][0]["items"][0]
-    assert set(item) == {"id", "label", "formula", "params"}
+    assert set(item) == {"id", "label", "formula", "params", "note"}  # G-600: not (kaynak)
     assert set(item["params"][0]) == {"name", "default", "min", "max", "step"}
