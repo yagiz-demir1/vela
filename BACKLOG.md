@@ -767,7 +767,7 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 
 **Kapsam dışı:** Sektöre göre oranın formülde kullanılması (birden çok sembol ister); sektör ortancasının geçmişi; değer etkisinin ölçülmesi (Faktör testi, G-390).
 
-## [x] G-530: Nedensellik sekmesinin adı "İlişki istatistiği" olsun; tanıtım nasıl çalıştığını anlatsın (Yağız isteği 12.12)
+## [x] G-531: Nedensellik sekmesinin adı "İlişki istatistiği" olsun; tanıtım nasıl çalıştığını anlatsın (Yağız isteği 12.12)
 
 **Hedef:** Yağız: sekme nedeni kanıtlamıyor, olaydan sonra piyasaların nasıl tepki verdiğinin istatistiğini tutuyor; önce bütün serilerden tek tablo kuruyor. Bunu kimse kendiliğinden tahmin etmez: tanıtımda (ilk açılış rehberi) gösterilsin, sekmenin adı "İlişki istatistiği" olsun.
 

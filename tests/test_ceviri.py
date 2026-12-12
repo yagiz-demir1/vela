@@ -166,3 +166,12 @@ def test_server_error_messages_have_translations():
     assert len(messages) > 50  # denetim gerçekten mesaj buluyor
     missing = [f"{name}:{line} {key}" for name, line, key in messages if not _in_dictionary(key, dictionary)]
     assert missing == []
+
+
+def test_every_news_source_name_has_an_english_translation():
+    """Denetim 12.12 (G-530): Başlıklar sayfasındaki kaynak adları sunucudan gelir; yeni kaynak eklenince sözlüğe de
+    girmeli, yoksa İngilizce arayüzde Türkçe kalır."""
+    from vela.data import news
+
+    exact = load_dictionary()["exact"]
+    assert sorted(s.title for s in news.SOURCES.values() if s.title not in exact) == []

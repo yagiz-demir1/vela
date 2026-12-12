@@ -4428,3 +4428,17 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 - `tests/test_sec_financials.py`: kayıtlar sekme tablolarına dönüşür (Yahoo satır adları, hisse başı kâr).
 - `tests/test_web_api.py`: `tum=true` parametresi.
 - `tests/tarayici/test_finansallar.py`: düğme istek gönderir ve geri döner.
+
+## [x] G-530: İngilizcede Başlıklar sayfasının kaynak adları çevrilsin (özellik denetimi 12.12)
+
+**Yapan:** Claude.
+
+**Hedef:** Dil İngilizceyken Haberler → Başlıklar'daki Kaynak listesi ve tablodaki kaynak sütunu Türkçe kalıyordu ("TCMB PPK kararları", "KAP şirket bildirimleri …"). Adlar sunucudan (`vela.data.news.SOURCES`) gelir; sözlükte karşılıkları yoktu.
+
+**Bitme şartı (test):**
+- `tests/tarayici/test_dil.py`: İngilizcede Kaynak ve Tür listelerinde ve tablonun kaynak sütununda Türkçe harf yok; sayfada Türkçe yazı kalmaz.
+- `tests/test_ceviri.py`: her haber kaynağının adı sözlükte var (yeni kaynak eklenince unutulmasın).
+
+**Dokunulacak dosyalar:** `src/vela/web/static/i18n/en.json`, testler.
+
+**Kapsam dışı:** Almanca sözlük (`de.json`, PR #368 açıkken ana dalda yok; o öneri bu 10 adı da eklemeli). Haber başlıkları (veridir, çevrilmez).
