@@ -69,17 +69,29 @@ def test_history_list_and_single_result_share_the_same_fields(tmp_path):
 
 # ---------- Görev listesi ----------
 
-def test_backlog_has_no_finished_task_older_than_this_round():
-    """Biten görevler arşivdedir: her çalışmanın başında okunan `BACKLOG.md` kısa kalır. Bu turdan sonra biten
-    görevler yeniden birikebilir; 40 KB'ı geçince arşive taşınmalıdır (dosyanın kendi kuralı)."""
-    backlog = (ROOT / "BACKLOG.md").read_text(encoding="utf-8")
-    assert len(backlog.encode("utf-8")) < 40_000, "BACKLOG.md büyüdü: biten ([x]) görevleri BACKLOG_ARSIV.md'nin sonuna taşı"
+# G-671'de BACKLOG.md'den arşive taşınan 61 görevin numaraları (G-360 iki ayrı görevde kullanılmış).
+MOVED = """
+    G-286 G-310 G-340 G-341 G-360 G-361 G-362 G-370 G-371 G-372 G-380 G-390 G-391 G-395 G-397 G-398 G-412
+    G-413 G-414 G-420 G-421 G-422 G-423 G-424 G-425 G-426 G-427 G-428 G-430 G-431 G-440 G-450 G-470 G-471
+    G-472 G-473 G-474 G-475 G-476 G-477 G-478 G-479 G-480 G-481 G-520 G-521 G-531 G-540 G-560 G-570 G-600
+    G-601 G-602 G-603 G-620 G-621 G-622 G-630 G-640 G-650
+""".split()
 
 
-def test_archive_keeps_every_finished_task_once():
-    archive = (ROOT / "BACKLOG_ARSIV.md").read_text(encoding="utf-8")
-    titles = re.findall(r"(?m)^## \[x\] (G-\d+[a-z]?): (.+)$", archive)
-    assert len(titles) >= 275
+def headings(name: str) -> list[tuple[str, str]]:
+    return re.findall(r"(?m)^## \[x\] (G-\d+[a-z]?): (.+)$", (ROOT / name).read_text(encoding="utf-8"))
+
+
+def test_moved_tasks_left_the_backlog():
+    """Biten görevler arşivdedir: her çalışmanın başında okunan `BACKLOG.md` kısa kalır."""
+    still_there = {number for number, _ in headings("BACKLOG.md")} & set(MOVED)
+    assert still_there == set()
+
+
+def test_archive_keeps_every_moved_task_once():
+    titles = headings("BACKLOG_ARSIV.md")
+    numbers = [number for number, _ in titles]
+    assert len(MOVED) == 60 and set(MOVED) <= set(numbers)  # taşınan hiçbir görev kaybolmadı
+    assert numbers.count("G-360") == 2
+    assert len(titles) >= 275  # önceki taşımalarla birlikte
     assert len(set(titles)) == len(titles)  # aynı görev iki kez taşınmamış
-    for number in ("G-001", "G-123", "G-430", "G-521", "G-603", "G-622", "G-650"):
-        assert any(found == number for found, _ in titles), number

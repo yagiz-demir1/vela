@@ -45,7 +45,7 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
   evren seçimi (`dom.fillUniverses`), seri grubu seçenekleri (`causal-ask.js` `columnGroup`). Kullanılmayan içe aktarmalar ve bir
   değişken silindi. Ölü kod bekçisinin artık gerekmeyen iki istisnası (`vela.data.pack`) kalktı.
 - **Dokunulacak dosyalar:** `BACKLOG.md`, `BACKLOG_ARSIV.md`, `src/vela/results/history.py`, `src/vela/causal/{propose,ask,auto,confound,deep,trials}.py`, `src/vela/scan/valuation.py`, `src/vela/web/masaustu_guncelle.py`, `static/js/{dom,strategy-batch,strategy-status,causal-ask,app,research,strategy,strategy-portfolio}.js`, `tests/test_olu_kod.py`, `tests/test_temizlik_g671.py` (yeni).
-- **Bitme şartı:** `tests/test_temizlik_g671.py` (şemalı/şemasız model çağrısı, JSON öğeleri, sonuç kaydı listede ve tek kayıtta aynı alanlar, `BACKLOG.md`'de biten görev kalmadı ve hiçbiri kaybolmadı); bütün test takımı geçer.
+- **Bitme şartı:** `tests/test_temizlik_g671.py` (şemalı/şemasız model çağrısı, JSON öğeleri, sonuç kaydı listede ve tek kayıtta aynı alanlar, taşınan 61 görev `BACKLOG.md`'de yok, arşivde var); bütün test takımı geçer.
 - **Kapsam dışı:** beklemedeki Gemini ajanı (`.github/ajan`, 6.045 satır) ve kaynak koddan kurulum yolu (`kur.bat`, ~2.000 satır): Yağız'ın kararı. Nedensellikte "geliştiriliyor" diye ayrılmış üç fonksiyon.
 
 ## [ ] G-233: Endekse göre göreli güç, 2. parça: strateji testi, formül ve kural kurucu (Yağız 11.12)
