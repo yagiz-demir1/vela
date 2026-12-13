@@ -131,7 +131,7 @@ def test_search_screens_only_the_discovery_period(tmp_path):
     panel = sectors.add_sector_series(_panel(n=5500, link=0.6, link_after=3.0, seed=2), _symbols())
     cause = {"column": "close:BZ=F", "direction": "down", "quantile": 0.1}
     res = search.search(panel, cause, _symbols(), register=None, depth=2, beam=1, lags=[(1, 1)])
-    assert res["period"] == list(trials.DISCOVERY)
+    assert res["period"] == list(trials.periods("2018-01-01")[0])  # testlerde ayrım 2018 (conftest)
     assert res["chains"][0]["spec"]["steps"][0]["column"] == sectors.column("BIST/Enerji")
     assert res["chains"][0]["verdict"] in ("destekleniyor", "desteklenmiyor", "belirsiz", "ters")
 

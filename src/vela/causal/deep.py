@@ -33,8 +33,8 @@ PASSES = (("her hareket", 0.1, None), ("büyük hareket", 0.1, TAIL), ("nadir ne
 MIN_BIG = 10  # iki yöndeki büyük hareket toplamı bundan azsa etiket "yetersiz"
 ORDER = {"destekleniyor": 0, "belirsiz": 1, "desteklenmiyor": 2, "ters": 3}
 NOTE = ("{screened} aday tarandı, {finalists} zincir doğrulamaya çıktı, {supported} tanesi destekleniyor. Geniş arama "
-        "şansla anlamlı görünen çok sayıda zincir üretir; bu yüzden sonuç iki düzeltmeden geçti (2000–2017'de bütün "
-        "adaylar, 2018 sonrasında bütün finalistler ve her adım tek tek). Desteklenen zincir de adaydır: ileri teste "
+        "şansla anlamlı görünen çok sayıda zincir üretir; bu yüzden sonuç iki düzeltmeden geçti (bulma döneminde bütün "
+        "adaylar, doğrulama döneminde bütün finalistler ve her adım tek tek). Desteklenen zincir de adaydır: ileri teste "
         "ekleyip gerçek zamanlı izlemeden karar için kullanma. Öngörü gücü nedensellik değildir.")
 
 

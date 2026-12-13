@@ -49,12 +49,13 @@ def test_benjamini_hochberg_keeps_order_and_handles_nan():
 def test_periods_split_events_not_data():
     """Bulma döneminde sadece 2017 sonuna kadarki olaylar; doğrulamada 2018'den sonrakiler. Eşik penceresi kesilmez."""
     panel = _panel(link=0.9, seed=1)
-    discovery = chain.run_chain(panel, SPEC, period=trials.DISCOVERY)
-    confirmation = chain.run_chain(panel, SPEC, period=trials.CONFIRMATION)
+    found_period, later_period = trials.periods("2018-01-01")
+    discovery = chain.run_chain(panel, SPEC, period=found_period)
+    confirmation = chain.run_chain(panel, SPEC, period=later_period)
     whole = chain.run_chain(panel, SPEC)
     assert discovery["direct"]["n"] + confirmation["direct"]["n"] <= whole["direct"]["n"] + 2
     assert discovery["direct"]["n"] > 30 and confirmation["direct"]["n"] > 30
-    early = chain.run_chain(panel.loc[:"2018-03-01"], SPEC, period=trials.DISCOVERY)
+    early = chain.run_chain(panel.loc[:"2018-03-01"], SPEC, period=found_period)
     assert early["direct"]["n"] == discovery["direct"]["n"]  # 2018 verisi bulma dönemini değiştirmez
 
 
@@ -148,3 +149,51 @@ def test_record_is_json_and_has_the_warning(tmp_path):
     assert register.all()[-1]["source"] == "gemini" and register.all()[-1]["verdict"] == res["verdict"]
     json.dumps(res, allow_nan=False)  # NaN kalmış olsa hata verirdi
     assert "NaN" not in text
+
+
+# --- G-740: ayarlanabilir ayrım tarihi (Yağız 13.12) ----------------------------------------------------------------
+
+def test_periods_end_discovery_the_day_before_the_split():
+    assert trials.periods("2024-11-29") == (("2000-01-01", "2024-11-28"), ("2024-11-29", None))
+    assert trials.periods("2018-01-01") == (("2000-01-01", "2017-12-31"), ("2018-01-01", None))
+
+
+def test_default_split_is_the_fixed_holdout_boundary(tmp_path, monkeypatch):
+    """Varsayılan ayrım stratejilerin ayrılmış final sınırıyla aynı gündür (2024-11-29): iki araç aynı 'görülmemiş'
+    dönemi kullanır, biri için bulma olan gün öbürü için final olmaz."""
+    from vela import config
+
+    monkeypatch.delenv("VELA_NEDENSELLIK_AYRIM", raising=False)
+    assert trials.DEFAULT_SPLIT == config.HOLDOUT_START == "2024-11-29"
+    assert trials.split_date(tmp_path) == "2024-11-29"
+
+
+def test_saved_split_is_read_back_and_bad_values_are_refused(tmp_path, monkeypatch):
+    monkeypatch.delenv("VELA_NEDENSELLIK_AYRIM", raising=False)
+    trials.save_split("2021-06-01", tmp_path, today="2026-12-13")
+    assert trials.split_date(tmp_path) == "2021-06-01"
+    for bad in ("2004-12-31", "2026-01-01", "2021-13-01", "dün"):
+        with pytest.raises(ValueError):
+            trials.save_split(bad, tmp_path, today="2026-12-13")
+    assert trials.split_date(tmp_path) == "2021-06-01"
+    (tmp_path / trials.SETTINGS).write_text('{"ayrim": "bozuk"}', encoding="utf-8")
+    assert trials.split_date(tmp_path) == trials.DEFAULT_SPLIT  # bozuk dosya varsayılana düşer
+    trials.save_split(None, tmp_path, today="2026-12-13")  # boş: varsayılana dön
+    assert trials.split_date(tmp_path) == trials.DEFAULT_SPLIT
+
+
+def test_evaluate_uses_the_split_and_records_it(tmp_path, monkeypatch):
+    """Ayrım kayda yazılır; eski (ayrımı yazılmamış) satırlar 2018 ayrımıyla ölçülmüştür ve öyle gösterilir."""
+    monkeypatch.delenv("VELA_NEDENSELLIK_AYRIM", raising=False)
+    register = trials.Register(tmp_path / trials.FILE)
+    register.add({"spec": SPEC, "source": "hipotez", "p_discovery": 0.5, "verdict": "desteklenmiyor"})
+    trials.save_split("2012-01-02", tmp_path, today="2026-12-13")
+    res = trials.evaluate(_panel(link=0.9, seed=1), SPEC, register)
+    assert res["split"] == "2012-01-02"
+    assert res["discovery"]["period"] == ["2000-01-01", "2012-01-01"]
+    assert res["confirmation"]["period"] == ["2012-01-02", None]
+    table = trials.fdr_table(register)
+    assert [row["split"] for row in table] == [trials.LEGACY_SPLIT, "2012-01-02"]
+    assert table[-1]["n_confirmation"] == res["confirmation"]["direct"]["n"]
+    other = trials.evaluate(_panel(link=0.9, seed=1), SPEC, register, split="2018-01-01")
+    assert other["split"] == "2018-01-01" and other["discovery"]["period"] == ["2000-01-01", "2017-12-31"]

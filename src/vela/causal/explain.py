@@ -13,11 +13,12 @@ import math
 import re
 from collections.abc import Callable
 
+from vela.causal import trials
+
 VERDICTS = {"destekleniyor": "Destekleniyor", "desteklenmiyor": "Desteklenmiyor", "ters": "Ters yönde",
             "belirsiz": "Belirsiz"}
 DIRECTION = {"up": "↑", "down": "↓"}
 ALPHA = 0.05
-YEARS = (2000, 2017, 2018)
 # "2.000" Türkçede binlik ayraçlı tam sayıdır (2000); ondalık ayraç virgüldür.
 NUMBER = re.compile(r"%?[1-9]\d{0,2}(?:\.\d{3})+(?![\d,])|%?\d+(?:[.,]\d+)?")
 PERCENT_KEYS = ("p_chain", "base_rate", "p_cond", "p_last")
@@ -72,10 +73,10 @@ def summary(result: dict, labels: dict[str, str] | None = None) -> str:
     found, later = result["discovery"]["direct"], result["confirmation"]["direct"]
     last = spec["steps"][-1]
     sentences = [
-        f"2000–2017'de {_cause_text(spec['cause'], labels)} {found.get('n', 0)} günün {pct(found.get('p_chain'))} "
+        f"Bulma döneminde ({trials.period_text(result['discovery'].get('period'))}) {_cause_text(spec['cause'], labels)} {found.get('n', 0)} günün {pct(found.get('p_chain'))} "
         f"kadarında zincirin tamamı ({_label(last['column'], labels)} {DIRECTION.get(last['direction'], '')} dahil) "
         f"gerçekleşti; her zamanki oran {pct(found.get('base_rate'))}",
-        f"2018'den bu yana {later.get('n', 0)} olayda bu oran {pct(later.get('p_chain'))}, her zamanki "
+        f"Doğrulama döneminde ({trials.period_text(result['confirmation'].get('period'))}) {later.get('n', 0)} olayda bu oran {pct(later.get('p_chain'))}, her zamanki "
         f"{pct(later.get('base_rate'))}",
     ]
     fdr = result.get("fdr") or {}
@@ -110,7 +111,11 @@ def _walk(value, key=None):
 def allowed_numbers(result: dict, labels: dict[str, str] | None = None) -> dict[str, set[float]]:
     """Açıklamada geçebilecek sayılar: {"percent": yüzde değerleri, "decimal": p/q, "integer": tam sayılar}."""
     labels = labels or {}
-    percent, decimal, integer = set(), set(), set(YEARS)
+    percent, decimal, integer = set(), set(), {2000.0}
+    for part in ("discovery", "confirmation"):  # dönemlerin yılları (özet ve veri yılla yazar)
+        for day in (result.get(part) or {}).get("period") or []:
+            if day:
+                integer.add(float(str(day)[:4]))
     parts = {k: result.get(k) for k in ("spec", "discovery", "confirmation", "fdr")}
     for key, value in _walk(parts):
         if not _ok(value):
@@ -197,7 +202,10 @@ def facts(result: dict, labels: dict[str, str] | None = None) -> dict:
                                 f"{DIRECTION.get(spec['cause'].get('direction'), '')}",
                        "adimlar": [f"{_label(s['column'], labels)} {DIRECTION.get(s['direction'], '')} "
                                    f"({s['lag'][0]}–{s['lag'][1]} iş günü içinde)" for s in spec["steps"]]},
-            "bulma_2000_2017": period(result["discovery"]), "dogrulama_2018_sonrasi": period(result["confirmation"]),
+            "bulma_donemi": {"tarihler": trials.period_text(result["discovery"].get("period")),
+                             **period(result["discovery"])},
+            "dogrulama_donemi": {"tarihler": trials.period_text(result["confirmation"].get("period")),
+                                 **period(result["confirmation"])},
             "hukum": VERDICTS.get(result.get("verdict"), result.get("verdict")), "neden": result.get("reason"),
             "deneme_sayisi": fdr.get("family"), "duzeltilmis_deger": dec(fdr.get("q_value"))}
 

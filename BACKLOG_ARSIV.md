@@ -5386,3 +5386,18 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 **Hedef:** Ayarlar → Dil'den English seçilince arayüz metinleri İngilizce görünsün; seçim saklansın. Dört parça (G-160a…d); yöntem `KARARLAR.md` (11.12).
 
 **Kapsam dışı:** Üçüncü bir dil; veri kaynaklarından gelen başlıklar (haber, bildirim), şirket adları ve kullanıcının yazdığı kod çevrilmez. (G-160a…e 11.12'de bitti; 13.12'de arşive taşındı.)
+
+## [x] G-740: İlişki istatistiğinde bulma / doğrulama ayrımı ayarlanabilir, varsayılan 29.11.2024 (Yağız 13.12)
+
+**Hedef:** Zincirin bulunduğu ve doğrulandığı dönemleri ayıran tarih sayfadan seçilir ve saklanır; varsayılanı stratejilerin sabit final sınırıdır (2024-11-29).
+
+**Bitme şartı (test):**
+- `trials.periods("2024-11-29")` → bulma 2000-01-01 … 2024-11-28, doğrulama 2024-11-29 …; varsayılan ayrım `config.HOLDOUT_START`.
+- Ayar dosyası okunur, bozuksa varsayılana düşer; 2005 öncesi ya da doğrulamayı 1 yıldan kısa bırakan tarih reddedilir.
+- `evaluate` ayrımı kullanır ve kayda (`split`) yazar; eski satırlar 2018 ayrımıyla gösterilir.
+- `GET/PUT /api/causal/settings`; zincir testi kaydedilen ayrımı kullanır; başka siteden yazılamaz.
+- Sayfa: ayar alanı, dönem notu, kısa doğrulama uyarısı, kartta dönem adları ve 30'dan az olay uyarısı, kayıtta "Ayrım" sütunu.
+
+**Dokunulacak dosyalar:** `src/vela/causal/{trials,search,explain,propose,auto,deep}.py`, `src/vela/web/causal_api.py`, `src/vela/web/static/{index.html,js/causal.js,js/causal-split.js,js/api.js,i18n/en.json,i18n/de.json}`, `tests/conftest.py`, `tests/test_causal_{trials,api,explain,sectors}.py`, `tests/tarayici/test_{nedensellik,dil}.py`
+
+**Kapsam dışı:** Eski kayıt hükümlerini yeni ayrımla yeniden hesaplamak; stratejilerin final sınırını değiştirmek; "İlişki değişti mi?" tarihinin varsayılanı.

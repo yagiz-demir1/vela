@@ -67,7 +67,7 @@ def _id(item: dict) -> tuple:
 
 def search(panel: pd.DataFrame, cause: dict, symbols: pd.DataFrame | None = None, *, register: trials.Register | None,
            depth: int = 2, beam: int = 3, lags=None, market_by_exchange: dict[str, str] | None = None,
-           period=trials.DISCOVERY, label: str | None = None, candidates: list[dict] | None = None,
+           period=None, label: str | None = None, candidates: list[dict] | None = None,
            keep: int | None = None, family: str | None = None, source: str = "arama",
            conditional: bool = False, target: str | None = None, progress=None) -> dict:
     """Nedenden başlayan en iyi sektör zincirlerini arar. `symbols` verilirse sektör sütunları tabloya eklenir.
@@ -92,8 +92,14 @@ def search(panel: pd.DataFrame, cause: dict, symbols: pd.DataFrame | None = None
     denenir; hedefe anlamlı biçimde ulaşmayan yol sonuçta yer almaz (hiçbiri ulaşmazsa `chains` boştur). Adlı ailede kayda sadece p ≤ 0,2 olan tarama değerleri yazılır, gerisi sayı olarak (`screened_more`)."""
     if not chain.MIN_STEPS <= depth <= chain.MAX_STEPS:
         raise ValueError(f"depth {chain.MIN_STEPS}–{chain.MAX_STEPS} olmalı")
-    if not period:
-        raise ValueError("Arama sadece bulma döneminde yapılır (period gerekli)")
+    # G-740: tarama bulma döneminde; dönem verilmediyse kayıt klasöründeki ayrım ayarından (doğrulama da aynı ayrımla)
+    split = trials.split_date(register.path.parent if register is not None else None)
+    if period is None:
+        period = trials.periods(split)[0]
+    elif period[1]:
+        split = (pd.Timestamp(period[1]) + pd.Timedelta(days=1)).strftime("%Y-%m-%d")
+    else:
+        raise ValueError("Arama sadece bulma döneminde yapılır (dönemin bitişi gerekli)")
     if symbols is not None and not sectors.sector_columns(panel):
         panel = sectors.add_sector_series(panel, symbols)
     lags = [tuple(l) for l in (lags or DEFAULT_LAGS)]
@@ -208,7 +214,8 @@ def search(panel: pd.DataFrame, cause: dict, symbols: pd.DataFrame | None = None
         row.update({"family": family, "screened_p": small,
                     "screened_more": sum(p is not None for p in screened_p) - len(small)})
     target.add(row)
-    results = [trials.evaluate(panel, spec, target, source=source, label=label, family=family) for spec in specs]
+    results = [trials.evaluate(panel, spec, target, source=source, label=label, family=family, split=split)
+               for spec in specs]
     results.sort(key=lambda r: (r["discovery"]["direct"]["p_value"] if r["discovery"]["direct"]["p_value"] is not None else 1.0))
     return {"cause": cause, "chains": results, "screened": len(screened_p), "period": list(period),
             "depth": depth, "beam": beam, "note": "Taranan her aday bir denemedir ve şans düzeltmesine girer."}

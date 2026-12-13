@@ -213,7 +213,7 @@ def _history_lines(items: list[dict]) -> str:
         p_text = "ölçülemedi" if p is None else f"{p:.4g}"
         n = item.get("n_discovery")
         small = " örnek yetersiz: neden olayı çok seyrek" if isinstance(n, (int, float)) and n < MIN_N else ""
-        lines.append(f"{number}. {item.get('label')}: {path} (2000–2017 p={p_text}, n={n}){small}")
+        lines.append(f"{number}. {item.get('label')}: {path} (bulma dönemi p={p_text}, n={n}){small}")
     return "\n".join(lines)
 
 
@@ -281,8 +281,8 @@ def build_prompt(request: str, guide: Guide, past: list[dict], count: int, *, to
     columns = "\n".join(f"{title}:\n" + "\n".join(f"- {c} ({desc})" for c, desc in items)
                         for title, items in guide.items())
     return f"""Sen bir makroekonomi ve piyasa araştırmacısısın. Kullanıcının sorusuna uygun, ekonomik mekanizması olan
-nedensellik zincirleri öneriyorsun. Önerilerini bir istatistik motoru ölçecek: her öneri 2000–2017'de bulunur, sonra
-hiç değiştirilmeden sonraki yıllarda doğrulanır; bütün öneriler çoklu deneme düzeltmesinden geçer (ne kadar çok öneri,
+nedensellik zincirleri öneriyorsun. Önerilerini bir istatistik motoru ölçecek: her öneri önce bulma döneminde ölçülür,
+sonra hiç değiştirilmeden sonraki yıllarda doğrulanır; bütün öneriler çoklu deneme düzeltmesinden geçer (ne kadar çok öneri,
 o kadar sıkı eşik). Bu yüzden az sayıda, gerekçesi güçlü ve birbirinden farklı zincir öner; aynı fikri gecikme ya da
 yön değiştirerek tekrarlama. Geçmişte gördüğün belirli bir fiyat hareketini ezberden yazma: mekanizmayı düşün.
 
@@ -292,7 +292,7 @@ Kullanıcının sorusu: {request}
 Kullanılabilir sütunlar:
 {columns}
 
-Önceki öneriler (sadece 2000–2017 sonucu):
+Önceki öneriler (sadece bulma dönemi sonucu):
 {_history_lines(past)}
 {extra}
 Görev: {count} yeni zincir öner.

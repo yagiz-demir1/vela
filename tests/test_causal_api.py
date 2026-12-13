@@ -466,3 +466,21 @@ def test_deep_search_runs_in_the_background_one_at_a_time(setup, monkeypatch):
         assert added.status_code == 200
         assert client.get("/api/causal/deep").json()["tracked"] == [result["chains"][0]["id"]]
 
+
+
+def test_split_setting_is_saved_and_used_by_chain_tests(setup):
+    """G-740: bulma/doğrulama ayrımı ayardır; kaydedilen tarih sonraki testlerde kullanılır ve kayda yazılır."""
+    client, work, _, _ = setup
+    work.build()
+    settings = client.get("/api/causal/settings").json()
+    assert settings["split"] == settings["default"] == "2018-01-01"  # testlerde ortam değişkeni (conftest)
+    assert settings["min"] == "2005-01-01" and settings["max"] < settings["today"]
+    saved = client.put("/api/causal/settings", json={"split": "2015-01-01"}).json()
+    assert saved["split"] == "2015-01-01"
+    result = client.post("/api/causal/chain", json={"spec": SPEC}).json()
+    assert result["split"] == "2015-01-01" and result["confirmation"]["period"][0] == "2015-01-01"
+    assert client.get("/api/causal/trials").json()["rows"][0]["split"] == "2015-01-01"
+    assert client.put("/api/causal/settings", json={"split": "1999-01-01"}).status_code == 400
+    assert client.put("/api/causal/settings", json={"split": None}).json()["split"] == "2018-01-01"
+    other_site = client.put("/api/causal/settings", json={"split": "2015-01-01"}, headers={"origin": "http://evil.example"})
+    assert other_site.status_code == 403

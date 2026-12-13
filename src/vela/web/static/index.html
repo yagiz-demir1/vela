@@ -843,9 +843,13 @@
       <span id="nd-veri" class="soluk-not"></span>
       <span class="bosluk"></span>
       <label class="takvim-suzgec" title="Soru ve öneride ücretli anahtarla Pro sınıfı Gemini kullanılır (anahtarlar.env: GEMINI_UCRETLI_API_KEY). Her istek ücretlidir; ücretsiz modele düşülmez."><input type="checkbox" id="nd-guclu"> Güçlü model (ücretli)</label>
+      <label class="takvim-suzgec" title="Zincir bu günden önceki verilerde bulunur, bu günden bugüne hiç değiştirilmeden doğrulanır. Varsayılan 29.11.2024: stratejilerin ayrılmış final dönemiyle aynı gün.">Doğrulama başlangıcı <input id="nd-ayrim-tarihi" type="date" class="kucuk-kontrol"></label>
+      <button type="button" id="nd-ayrim-varsayilan" class="dugme" title="Ayrımı varsayılan güne (29.11.2024) döndürür">Varsayılan</button>
       <button type="button" id="nd-hazirla" class="dugme" title="Bütün sembolleri depodan okur (eskiyse indirir), takvim ve faizle tek tabloda hizalar. İlk sefer birkaç dakika sürer.">Veriyi hazırla</button>
     </div>
-    <p id="nd-eski-not" class="soluk-not" hidden>"X olduktan sonra Y ne yaptı" olasılıklarla ölçülür. Zincir önce 2000–2017'de bulunur, sonra hiç değiştirilmeden 2018'den bugüne doğrulanır; bütün denemeler birlikte şans düzeltmesinden geçer. Varsayılan düzey sektördür; hisse sadece kendi yazdığın zincirde ya da sorunda adı geçince. Öngörü gücü nedensellik değildir.</p>
+    <p id="nd-ayrim-not" class="soluk-not" role="status"></p>
+    <p id="nd-ayrim-uyari" class="soluk-not nd-uyari" hidden>Doğrulama dönemi 3 yıldan kısa: olay sayısı azalır, 30 olayın altında hüküm verilmez ve tek bir piyasa dönemi sonucu belirleyebilir. Ayrımı değiştirip aynı zinciri yeniden test etmek yeni bir denemedir; eski kayıtlar kendi ayrımlarıyla kalır.</p>
+    <p id="nd-eski-not" class="soluk-not" hidden>"X olduktan sonra Y ne yaptı" olasılıklarla ölçülür. Zincir önce bulma döneminde (2000'den ayrım tarihine) bulunur, sonra hiç değiştirilmeden ayrım tarihinden bugüne doğrulanır; bütün denemeler birlikte şans düzeltmesinden geçer. Varsayılan düzey sektördür; hisse sadece kendi yazdığın zincirde ya da sorunda adı geçince. Öngörü gücü nedensellik değildir.</p>
     <div id="nd-durum" class="durum-satiri" role="status" data-durum="bos"></div>
     <!-- G-397: tablo yokken listeler boş kalır; sebebi ve çaresi burada açıkça yazar. -->
     <div id="nd-hazir-degil" class="nd-hazir-degil" hidden>
@@ -917,7 +921,7 @@
         <select id="nd-hedef" class="kucuk-kontrol nd-sutun" aria-label="Hedef (isteğe bağlı)"></select>
         <label class="takvim-suzgec" title="Gemini nedenle ekonomik bağı olabilecek en çok 12 seri önerir, sadece onlar taranır. Model hiçbir ölçüm görmez. Aday azaldığı için şans düzeltmesi daha az sertleşir. Gemini cevap vermezse bütün seriler taranır."><input type="checkbox" id="nd-oto-gemini"> Gemini ara adımları önersin</label>
         <span class="bosluk"></span>
-        <button type="button" id="nd-oto" class="dugme birincil" title="Yönü, gecikmeyi ve ara adımları motor 2000–2017 verisinde seçer, 2018 sonrasında doğrular. Taranan her aday deneme sayılır. Gemini'siz yarım dakika sürebilir.">En iyi zinciri bul</button>
+        <button type="button" id="nd-oto" class="dugme birincil" title="Yönü, gecikmeyi ve ara adımları motor bulma dönemi verisinde seçer, doğrulama döneminde doğrular. Taranan her aday deneme sayılır. Gemini'siz yarım dakika sürebilir.">En iyi zinciri bul</button>
       </div>
       <div id="nd-oto-sonuc"></div>
       <details id="nd-gelismis" class="nd-gelismis">
@@ -999,7 +1003,7 @@
         <span class="bosluk"></span>
         <button type="button" id="nd-dongu" class="dugme birincil">Döngüyü başlat</button>
       </div>
-      <p class="soluk-not">Aynı soruyla tur tur: Gemini önerir, motor ölçer, sonraki turda model sadece 2000–2017 sonuçlarını görüp yeniden önerir (doğrulama sonucu gösterilmez). Her öneri deneme sayılır: tur arttıkça şans düzeltmesi sertleşir. Günlük tur sınırı var. Tur başına öneri sayısı yukarıdaki seçimdir.</p>
+      <p class="soluk-not">Aynı soruyla tur tur: Gemini önerir, motor ölçer, sonraki turda model sadece bulma dönemi sonuçlarını görüp yeniden önerir (doğrulama sonucu gösterilmez). Her öneri deneme sayılır: tur arttıkça şans düzeltmesi sertleşir. Günlük tur sınırı var. Tur başına öneri sayısı yukarıdaki seçimdir.</p>
       <div id="nd-dongu-sonuc"></div>
     </div>
     <div class="nd-bolum" data-bolum="sert" hidden>

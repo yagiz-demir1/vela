@@ -25,6 +25,7 @@ def _result(verdict="destekleniyor", reason="bulma ve doğrulama dönemlerinde a
                                                    _step("close:sektor:BIST/Ulaştırma", 0.51, 0.5, 2000, 0.7)])
     confirmation = _period(0.171, 0.11, 140, 0.03, [_step("close:USDTRY=X", 0.58, 0.47, 140, 0.004),
                                                     _step("close:sektor:BIST/Ulaştırma", 0.52, 0.5, 900, 0.6)])
+    discovery["period"], confirmation["period"] = ["2000-01-01", "2017-12-31"], ["2018-01-01", None]  # motorun yazdığı
     return {"spec": spec, "discovery": discovery, "confirmation": confirmation, "verdict": verdict,
             "reason": reason, "fdr": {"family": 12, "q_value": 0.024, "q": 0.05, "passed": True}}
 
@@ -87,3 +88,13 @@ def test_explain_returns_checked_text_or_rejects_invented_numbers():
     assert "tavsiye" in prompts[0].lower()  # yatırım tavsiyesi yok kuralı istemde
     bad = explain.explain(_result(), lambda prompt: "Bu zincir %73 ihtimalle tutar, 2027'de de sürer.", LABELS)
     assert bad["text"] is None and "%73" in bad["rejected"] and "2027" in bad["rejected"]
+
+
+def test_summary_names_the_chosen_split_dates():
+    """G-740: ayrım ayarlanabilir; özet dönemleri sonucun kendi tarihleriyle yazar, sabit yıl yazmaz."""
+    result = _result()
+    result["discovery"]["period"], result["confirmation"]["period"] = ["2000-01-01", "2024-11-28"], ["2024-11-29", None]
+    text = explain.summary(result, LABELS)
+    assert "Bulma döneminde (2000–28.11.2024)" in text and "Doğrulama döneminde (29.11.2024–) 140 olayda" in text
+    assert "2017" not in text and "2018" not in text
+    assert explain.unknown_numbers("2000 ile 2024 arasında 328 olay.", explain.allowed_numbers(result, LABELS)) == []
