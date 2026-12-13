@@ -188,7 +188,8 @@ def _key(title: str) -> str:
 
 
 def collect(fetch: news.Fetch, moment: pd.Timestamp,
-            feeds: tuple[news.Source, ...] | None = None, limit: int = MAX_TITLES) -> tuple[list[dict], dict[str, str]]:
+            feeds: tuple[news.Source, ...] | None = None, limit: int = MAX_TITLES,
+            per_feed: int = MAX_PER_FEED) -> tuple[list[dict], dict[str, str]]:
     """Kaynakları okur → (başlıklar, okunamayan kaynaklar {ad: hata}). Başlıklar: son `WINDOW_HOURS` saat, aynı başlık
     bir kez (en yeni yayın), en yeni üstte (yayın zamanı olmayan sona; bugünün sayılır), en çok `limit` (`MAX_TITLES`);
     {"n", "title", "url", "source", "date", "published"}."""
@@ -222,7 +223,7 @@ def collect(fetch: news.Fetch, moment: pd.Timestamp,
             recent.append((at, order, item))
         # G-481: akış başına en çok MAX_PER_FEED başlık (en yeniler; tarihsizler sonda, akış sırası korunur)
         recent.sort(key=lambda entry: (entry[0] is None, -(entry[0].value if entry[0] is not None else 0), entry[1]))
-        for at, _, item in recent[:MAX_PER_FEED]:
+        for at, _, item in recent[:per_feed]:
             row = {"title": item["title"], "url": item["url"], "source": source.title, "topic": topic, "at": at}
             old = found.get(_key(item["title"]))
             if old is None or (at is not None and (old["at"] is None or at > old["at"])):

@@ -4,7 +4,7 @@ Yağız'ın isteği: haber akışları günde birkaç kez taransın, her başlı
 (`events.catalog`) çevrilsin ve olay kaydı olarak saklansın; program her seferinde yeniden sınıflamak yerine bu kaydı
 okusun ve yeterli geçmiş birikince bu olay türleri İlişki istatistiğinde neden olarak kullanılsın (sonraki parçalar).
 
-Çalıştığı yer: gizli `vela-veri` deposunda GitHub Actions (`haber-olaylari.yml`, saatte bir); kayıt `kayit/haber-olaylari`
+Çalıştığı yer: gizli `vela-veri` deposunda GitHub Actions (`haber-olaylari.yml`, 4 saatte bir; Yağız 13.12); kayıt `kayit/haber-olaylari`
 dalında `haber-olaylari.csv`. Bulut ortamı RSS sunucularına çıkamaz; GitHub makinesi çıkabilir.
 
 Kurallar:
@@ -45,7 +45,8 @@ PROMPT_VERSION = "1"
 SEEN_DAYS = 4
 MAX_ITEMS = 40  # bir model çağrısında kabul edilen en çok satır
 BATCH = 150  # bir model çağrısına giden en çok başlık; fazlası ayrı çağrılarla sınıflanır
-COLLECT_LIMIT = 1500  # akışlardan alınan en çok başlık (canlı taramadaki 120 sınırı burada yok)
+COLLECT_LIMIT = 5000  # akışlardan alınan en çok başlık (canlı taramadaki 120 sınırı burada yok)
+PER_FEED = 500  # akış başına (canlı taramadaki 15 sınırı burada yok): 4 saatte bir çalışınca akıştaki her başlık alınsın
 COLUMNS = ("seen_utc", "published_utc", "date", "source", "topic", "region", "type", "summary", "title", "url",
            "model", "prompt_version")
 # Resmi kurumların duyuruları (haber arşivindeki kaynaklar, `news.SOURCES`): kayıtta RSS akışlarıyla birlikte sınıflanır.
@@ -170,7 +171,7 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
     log = load(folder / FILE)
     seen = _seen(folder / SEEN_FILE, log, moment)
     rows, failed = headlines.collect(fetch or news.default_fetch, moment, sources() if feeds is None else feeds,
-                                     limit=COLLECT_LIMIT)
+                                     limit=COLLECT_LIMIT, per_feed=PER_FEED)
     known = set(seen["key"])
     fresh = [row for row in rows if headlines._key(row["title"]) not in known]
     kept, rejected, used_model = [], 0, ""
