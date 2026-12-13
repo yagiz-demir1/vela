@@ -13,7 +13,7 @@ import { chartTheme, cssVar, themedChart } from './theme.js';
 import { locale } from './i18n.js';
 import { openCrossTest } from './cross-test.js';
 import { loadUniverses, setupSymbolPicker, universeRequest } from './research-symbols.js';
-import { maximizeButton, reportSections, setupReportKeys } from './research-report.js';
+import { maximizeButton, reportSections, setReportBig, setupReportKeys } from './research-report.js';
 import { loadSavedList, saveRow, setupSavedList } from './research-saved.js';
 
 const POLL_MS = 2000;
@@ -366,6 +366,7 @@ function renderDetail(candidate, trials) {
       page.strategySeries = null;
     }
     detail.replaceChildren(element('p', 'soluk-not', 'Bir aday seçince kodu, sermaye eğrisi ve denetimleri burada görünür.'));
+    setReportBig(false); // küçültme düğmesi yok: büyük görünüm kalmasın
     return;
   }
   const header = element('div', 'detay-baslik');
@@ -502,7 +503,10 @@ function openInWorkshop(code) {
 export function setupResearchPage() {
   bindPageButton('arastirma', openPage);
   onPageChange((now, previous) => {
-    if (previous === 'arastirma') stopPolling(); // sayfadan çıkınca yoklama durur
+    if (previous === 'arastirma') {
+      stopPolling(); // sayfadan çıkınca yoklama durur
+      setReportBig(false); // G-770: dönüşte aday tablosu ve üst kısım görünür olsun
+    }
   });
   $('arastirma-geri').addEventListener('click', () => showPage(null));
   setupReportKeys(fitChart);

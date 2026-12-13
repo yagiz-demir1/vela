@@ -90,7 +90,7 @@ def report_details(closes: pd.DataFrame, weights: pd.DataFrame, positions: dict[
     return {
         "yearly": yearly_returns(strategy, benchmark),
         "drawdown": drawdown_episode(strategy),
-        "exposure": finite_or_none(float(weights.abs().sum(axis=1).mean())),
+        "exposure": float((weights.abs().sum(axis=1) > 0).mean()),  # en az bir pozisyon olan günlerin payı
         "win_rate": wins / trades if trades else None,
         "avg_hold_days": sum(row["days_held"] for row in symbols) / trades if trades else None,
         "symbols": symbols,
