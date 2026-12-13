@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from vela.causal import events, workspace
-from vela.data import gdelt
+from vela.data import gdelt, ucdp
 from vela.web.app import check_own_page
 from vela.web.causal_api import register_causal_routes
 
@@ -243,6 +243,29 @@ def test_gdelt_spikes_become_regional_political_events():
     assert regional <= set(rows) and len(regional) == 15
     assert rows["jeopolitik:yumusama_ortadogu"]["title"] == "Ateşkes ve gerilimi azaltma – Orta Doğu (GDELT)"
     assert all("GDELT" in events.proxy_note(kind) for kind in regional)
+
+
+def test_conflict_death_spikes_become_events_with_their_own_proxy_note():
+    """G-797: UCDP günlük can kaybının (dünya, Türkiye, Orta Doğu, Rusya–Ukrayna) kendi son bir yılının uç günlük
+    sıçraması olaydır; eşik sadece geçmişten. Haber sınıflamasının türü değildir (vekil ölçü)."""
+    rng = np.random.default_rng(5)
+    panel = _panel()
+    for column in ucdp.PANEL_COLUMNS:
+        panel[column] = 20 + rng.normal(0, 3, len(panel))
+    panel.loc[DAYS[600], ucdp.panel_column("ortadogu")] += 400
+    library = events.library(panel)
+    rows = _rows(library, "jeopolitik:can_kaybi_ortadogu")
+    assert DAYS[600] in set(rows["date"]) and DAYS[601] not in set(rows["date"])
+    assert rows["date"].min() >= DAYS[252] and set(rows["direction"]) == {"up"} and 3 <= len(rows) <= 25
+    assert rows["title"].iloc[0] == "Çatışmada can kaybı – Orta Doğu (UCDP)"
+    assert DAYS[600] not in set(_rows(library, "jeopolitik:can_kaybi_tr")["date"])
+    for cut in (605, 700):  # geleceğe bakmaz
+        part = _rows(events.library(panel.iloc[:cut]), "jeopolitik:can_kaybi_ortadogu")
+        assert list(part["date"]) == list(rows[rows["date"] <= DAYS[cut - 1]]["date"])
+    kinds = {f"jeopolitik:can_kaybi_{scope}" for scope in ucdp.SCOPES}
+    assert kinds <= {row["type"] for row in events.catalog()} and len(kinds) == 4
+    assert all("UCDP" in events.proxy_note(kind) for kind in kinds)
+    assert not kinds & {row["type"] for row in events.news_catalog()}
 
 
 def test_geopolitical_calm_is_a_sharp_decline_that_is_not_just_a_fading_spike():

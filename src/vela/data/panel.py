@@ -10,6 +10,9 @@ günleridir; sütunlar:
 - `jeopolitik:gdelt_<sınıf>_<kapsam>`: GDELT olay kayıtlarından günlük binde pay (`vela.data.gdelt`; protesto, tehdit,
   yaptırım, çatışma, yumuşama × dünya, Türkiye, Orta Doğu, Rusya–Ukrayna), olay gününe hizalı; sadece olay kütüphanesi
   kullanır (G-428).
+- `jeopolitik:ucdp_can_kaybi_<kapsam>`: UCDP çatışma kayıtlarından günlük can kaybı (`vela.data.ucdp`; dünya, Türkiye,
+  Orta Doğu, Rusya–Ukrayna), olay gününe hizalı ama **sonradan derlenmiş** (son aylar boş); sadece olay kütüphanesi
+  kullanır (G-797).
 - `olay:<kod>`: ekonomik takvimdeki olayın açıklandığı ilk iş günü 1, diğer günler 0 (hafta sonu açıklanan olay
   pazartesiye düşer).
 
@@ -33,7 +36,7 @@ import os
 import numpy as np
 import pandas as pd
 
-from vela.data import external, gdelt, gpr
+from vela.data import external, gdelt, gpr, ucdp
 
 PANEL_FILE = "hizali.parquet"
 START = "2000-01-03"
@@ -85,6 +88,8 @@ def build(prices: dict[str, pd.DataFrame], *, calendar_rows: list[dict] | None =
     for name, values in gpr.on_event_days(days, geo_dir).items():  # G-427: olay gününe hizalı (o gün bilinen değil)
         columns[name] = values.to_numpy()
     for name, values in gdelt.on_event_days(days, geo_dir).items():  # G-428: GDELT olay payları, olay gününe hizalı
+        columns[name] = values.to_numpy()
+    for name, values in ucdp.on_event_days(days, geo_dir).items():  # G-797: UCDP günlük can kaybı, olay gününe hizalı
         columns[name] = values.to_numpy()
     columns.update(_calendar_flags(calendar_rows or [], days))
     panel = pd.DataFrame(columns, index=days)

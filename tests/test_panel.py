@@ -104,6 +104,22 @@ def test_geopolitical_risk_index_columns_are_on_event_days(dirs, tmp_path):
     assert empty["jeopolitik:gpr"].isna().all()
 
 
+def test_conflict_death_columns_are_on_event_days(dirs, tmp_path):
+    """G-797: UCDP günlük can kaybı tabloya olay gününe hizalı girer (hafta sonu pazartesiye, günlük ortalama);
+    dosyanın bittiği günden sonrası ve dosya yoksa sütunlar boştur."""
+    from test_ucdp import write_file
+
+    geo = tmp_path / "jeopolitik"
+    write_file(geo, pd.Series([4, 30, 0, 60, 8], index=pd.date_range("2026-02-27", "2026-03-03")))  # cuma … salı
+    table = panel.build(PRICES, start="2026-03-02", geo_dir=geo, **dirs)
+    assert table.loc["2026-03-02", "jeopolitik:ucdp_can_kaybi_dunya"] == pytest.approx(30.0)  # cumartesi + pazar + pazartesi
+    assert table.loc["2026-03-03", "jeopolitik:ucdp_can_kaybi_dunya"] == pytest.approx(8.0)
+    assert table.loc["2026-03-03", "jeopolitik:ucdp_can_kaybi_ortadogu"] == pytest.approx(4.0)
+    assert np.isnan(table.loc["2026-03-04", "jeopolitik:ucdp_can_kaybi_dunya"])
+    empty = panel.build(PRICES, start="2026-03-02", geo_dir=tmp_path / "yok", **dirs)
+    assert empty["jeopolitik:ucdp_can_kaybi_tr"].isna().all()
+
+
 def test_calendar_events_mark_the_first_business_day(dirs):
     rows = [{"event": "us_tufe", "date": "2026-03-03"}, {"event": "tr_faiz", "date": "2026-03-01"},  # pazar
             {"event": "us_tufe", "date": "2026-04-10"},  # tablonun dışında
