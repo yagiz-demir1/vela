@@ -24,7 +24,6 @@ satırları) ileri test kaydına da yazılır (G-425, `forward.EventLog`): sonra
 
 from __future__ import annotations
 
-import inspect
 import json
 import re
 from collections.abc import Callable
@@ -156,12 +155,7 @@ def schema(codes: list[str], candidates: list[str]) -> dict:
     return {"type": "object", "properties": properties, "required": ["mode", "events"]}
 
 
-def _call(ask: Callable[..., str], prompt: str, answer_schema: dict) -> str:
-    try:
-        accepts = "schema" in inspect.signature(ask).parameters
-    except (TypeError, ValueError):
-        accepts = False
-    return ask(prompt, schema=answer_schema) if accepts else ask(prompt)
+_call = propose.call  # şemalı model çağrısı (başlıklar, haber zinciri ve API de bunu kullanır)
 
 
 def _parse(text: str) -> dict:

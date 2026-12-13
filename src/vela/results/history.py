@@ -157,6 +157,16 @@ def record_result(db_path: str, entry: dict) -> int:
         return int(cursor.lastrowid)
 
 
+def _as_dict(row) -> dict:
+    """`history` satırı (SELECT sırası: id … end) → sözlük; JSON sütunları açılır."""
+    return {
+        "id": row[0], "created_at": row[1], "kind": row[2], "strategy": row[3], "target": row[4], "period": row[5],
+        "cost_bps": float(row[6]), "assumptions": json.loads(row[7]), "params": json.loads(row[8]),
+        "metrics": json.loads(row[9]), "benchmark": json.loads(row[10]),
+        "stats": json.loads(row[11]) if row[11] is not None else None, "start": row[12], "end": row[13],
+    }
+
+
 def list_results(
     db_path: str,
     kind: str | None = None,
@@ -196,26 +206,7 @@ def list_results(
             sql += " LIMIT ?"
             params.append(limit)
 
-        rows = conn.execute(sql, params).fetchall()
-        results = []
-        for row in rows:
-            results.append({
-                "id": row[0],
-                "created_at": row[1],
-                "kind": row[2],
-                "strategy": row[3],
-                "target": row[4],
-                "period": row[5],
-                "cost_bps": float(row[6]),
-                "assumptions": json.loads(row[7]),
-                "params": json.loads(row[8]),
-                "metrics": json.loads(row[9]),
-                "benchmark": json.loads(row[10]),
-                "stats": json.loads(row[11]) if row[11] is not None else None,
-                "start": row[12],
-                "end": row[13],
-            })
-        return results
+        return [_as_dict(row) for row in conn.execute(sql, params).fetchall()]
 
 
 def get_result(db_path: str, id: int) -> dict:
@@ -239,23 +230,7 @@ def get_result(db_path: str, id: int) -> dict:
         if not row:
             raise KeyError(f"Sonuç bulunamadı: id={id}")
 
-        return {
-            "id": row[0],
-            "created_at": row[1],
-            "kind": row[2],
-            "strategy": row[3],
-            "target": row[4],
-            "period": row[5],
-            "cost_bps": float(row[6]),
-            "assumptions": json.loads(row[7]),
-            "params": json.loads(row[8]),
-            "metrics": json.loads(row[9]),
-            "benchmark": json.loads(row[10]),
-            "stats": json.loads(row[11]) if row[11] is not None else None,
-            "start": row[12],
-            "end": row[13],
-            "code": row[14],
-        }
+        return {**_as_dict(row), "code": row[14]}
 
 
 def delete_result(db_path: str, id: int) -> None:

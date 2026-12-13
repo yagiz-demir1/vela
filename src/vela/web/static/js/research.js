@@ -1,7 +1,7 @@
 // Strateji fikirleri sayfası (G-099; G-412'ye kadar adı "Yapay zeka araştırması"): istek, ayarlar, durum, aday tablosu ve seçili adayın ayrıntısı.
 // Hesaplar sunucuda (G-097, G-098); bu modül sadece gösterir. Çalışan araştırma birkaç saniyede bir yenilenir.
 
-import { createChart, LineSeries, ColorType } from '../vendor/lightweight-charts.standalone.production.mjs';
+import { createChart, LineSeries } from '../vendor/lightweight-charts.standalone.production.mjs';
 import {
   fetchResearchKeys, fetchResearchSessions, fetchResearch, startResearch, stopResearch, runFinalTest,
 } from './api.js';

@@ -118,7 +118,6 @@ def cleanup_old(exe: Path) -> None:
 
 
 def install_target(env: MutableMapping[str, str]) -> Path:
-    base = env.get("LOCALAPPDATA")
     return _programs(env) / APP_NAME / EXE_NAME
 
 

@@ -78,13 +78,22 @@ CHAIN_SCHEMA = {"type": "array", "items": {"type": "object", "properties": {
     "required": ["mechanism", "cause", "steps"]}}
 
 
-def ask_chains(ask: Callable[..., str], prompt: str) -> str:
-    """`ask` şema kabul ediyorsa (`GeminiProposer.ask`) JSON şemasıyla, etmiyorsa düz istemle çağırır."""
+def accepts_schema(ask: Callable[..., str]) -> bool:
+    """Model işlevi JSON şeması alıyor mu (`GeminiProposer.ask` alır; testlerin sahte modeli almayabilir)."""
     try:
-        accepts = "schema" in inspect.signature(ask).parameters
+        return "schema" in inspect.signature(ask).parameters
     except (TypeError, ValueError):
-        accepts = False
-    if not accepts:
+        return False
+
+
+def call(ask: Callable[..., str], prompt: str, schema: dict) -> str:
+    """`ask` şema kabul ediyorsa şemayla, etmiyorsa düz istemle çağırır."""
+    return ask(prompt, schema=schema) if accepts_schema(ask) else ask(prompt)
+
+
+def ask_chains(ask: Callable[..., str], prompt: str) -> str:
+    """Zincir istemi: şemalı çağrıda istemdeki "kod bloğu" tarifi JSON tarifine çevrilir."""
+    if not accepts_schema(ask):
         return ask(prompt)
     return ask(prompt.replace(BLOCK_WORDS, JSON_WORDS), schema=CHAIN_SCHEMA)
 
@@ -407,6 +416,18 @@ def _blocks(text: str) -> list[str]:
         if 0 <= start < end:
             return [text[start:end + 1]]
     return []
+
+
+def json_items(text: str) -> list:
+    """Cevaptaki JSON bloklarının öğeleri tek listede (liste olmayan blok tek öğe; bozuk blok atlanır)."""
+    items = []
+    for block in _blocks(text):
+        try:
+            data = json.loads(block)
+        except ValueError:
+            continue
+        items.extend(data if isinstance(data, list) else [data])
+    return items
 
 
 def parse_chains(text: str, guide: Guide, *, stock_columns: set[str] | None = None) -> tuple[list[dict], list[dict]]:
