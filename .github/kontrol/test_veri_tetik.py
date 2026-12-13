@@ -43,7 +43,7 @@ def test_bist_financials_run_after_each_of_two_nightly_slots():
 
 def test_plan_dispatches_only_due_jobs_and_reports_why(monkeypatch):
     now = t("2026-12-10T12:00:00")
-    last = {"haber-arsivi.yml": now - timedelta(minutes=10), "sirket-bildirimleri.yml": None,
+    last = {"sirket-bildirimleri.yml": None,
             "gece-veri.yml": t("2026-12-09T22:45:00"), "bist-finansal.yml": t("2026-12-10T05:50:00")}
     plan = vt.plan(now, last)
     assert [item["workflow"] for item in plan if item["due"]] == ["sirket-bildirimleri.yml"]
@@ -80,7 +80,7 @@ def test_one_failing_workflow_does_not_stop_the_others():
     def api(method, path, body=None):
         if path == "repos/o/veri":
             return {"default_branch": "ana"}
-        if "haber-arsivi" in path:
+        if "gece-veri" in path:
             raise OSError("502")
         if method == "POST":
             posted.append(path)
@@ -88,4 +88,11 @@ def test_one_failing_workflow_does_not_stop_the_others():
 
     result = vt.run(api, "o/veri", now=t("2026-12-10T23:00:00"))
     assert len(posted) == len(vt.JOBS) - 1
-    assert "okunamadı" in next(item["reason"] for item in result if item["workflow"] == "haber-arsivi.yml")
+    assert "okunamadı" in next(item["reason"] for item in result if item["workflow"] == "gece-veri.yml")
+
+
+def test_headline_archive_rides_on_the_four_hourly_news_job():
+    """13.12 (Yağız, G-795): saatlik başlık arşivi ayrı iş olarak başlatılmaz; vela-veri'de 4 saatlik haber olay kaydı
+    işinin (haber-olaylari.yml) bir adımıdır. Gizli depoda ayda ~500 dk kazanç (2.000 dk ücretsiz sınır)."""
+    assert "haber-arsivi.yml" not in vt.JOBS
+    assert "haber-olaylari.yml" not in vt.JOBS  # kendi yedek zamanlaması var; tetik eklemek çift çalışma demek
