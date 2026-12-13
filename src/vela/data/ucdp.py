@@ -33,7 +33,7 @@ Seyrek seri (`SPARSE`): Türkiye'de 2000'den beri günde ortalama 0,25 olay vard
 sıfırdır; "son bir yılın uç dilimi" kuralı 3 can kayıplı günü de sıçrama sayar (gerçek veride 189 sıçrama gününün
 118'inde can kaybı 10'dan azdı). GDELT'teki kuralla (günde 2 olaydan az → tabloya girmez) Türkiye serisi dosyada durur
 ama hizalı tabloya ve olay türlerine girmez. Aynı sorunun hafifi sakin dönemlerde öteki serilerde de vardır
-(Rusya–Ukrayna 2014 öncesi): olay kütüphanesi günlük can kaybı `MIN_DEATHS`'ten az olan günü olay saymaz.
+(Rusya–Ukrayna 2014 öncesi ve 2016–2021): olay kütüphanesi günlük can kaybı `MIN_DEATHS`'ten az olan günü olay saymaz.
 
 Zamanlama uyarısı: değer **olay gününe** hizalıdır ama o gün bilinen değer **değildir**. Can kaybı sayıları haftalar
 ya da aylar sonra derlenir ve düzeltilir; aday dosyalar bir ay, kesin dosya bir yıla kadar geç gelir. Bu yüzden seri
@@ -144,7 +144,7 @@ def read_events(data: bytes) -> tuple[pd.DataFrame, dict]:
     }).dropna()
     kept = frame[frame["precision"] <= MAX_PRECISION].drop(columns="precision").astype(
         {"id": "int64", "country_id": "int64", "deaths": "int64"}).reset_index(drop=True)
-    stats = {"events": int(len(frame)), "kept": int(len(kept)), "deaths": int(frame["deaths"].sum()),
+    stats = {"events": len(frame), "kept": len(kept), "deaths": int(frame["deaths"].sum()),
              "kept_deaths": int(kept["deaths"].sum())}
     return kept, stats
 
