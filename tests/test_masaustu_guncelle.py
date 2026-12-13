@@ -163,3 +163,23 @@ def test_the_build_records_when_it_was_built_and_the_window_test_skips_updates(t
     source = (root / "src" / "vela" / "web" / "masaustu.py").read_text(encoding="utf-8")
     assert "if bundle is not None and not window_test:" in source
     assert "mg.bundle_built_at(bundle)" in source
+
+
+def test_old_source_install_is_found_after_it_updated_itself(tmp_path):
+    """G-672: kurulum betiği (kur.bat) depodan silindi. Kendini güncelleyen eski klasörde artık o dosya yok;
+    klasör yine tanınır (veri klasörü + pyproject.toml) ve verisi taşınır."""
+    source = make_source(tmp_path / "Projeler" / "strateji-lab")
+    (source / "kur.bat").unlink()
+    (source / "pyproject.toml").write_text('[project]\nname = "vela"\n', encoding="utf-8")
+    data = tmp_path / "Adiutorius"
+    copied = mg.migrate_data(data, [source])
+    assert "veri/izleme_listeleri.json" in copied and "anahtarlar.env" in copied
+
+
+def test_folder_with_only_a_data_folder_is_not_an_old_install(tmp_path):
+    other = tmp_path / "Downloads" / "vela-main"
+    (other / "veri").mkdir(parents=True)
+    (other / "veri" / "izleme_listeleri.json").write_text("{}", encoding="utf-8")
+    data = tmp_path / "Adiutorius"
+    assert mg.migrate_data(data, [other]) == []
+    assert not (data / mg.MIGRATED_MARK).exists()  # sonra gerçek eski kurulum bulunursa yine taşınabilsin

@@ -44,15 +44,22 @@ def scanned_files() -> list[Path]:
     for path in ROOT.rglob("*"):
         relative = path.relative_to(ROOT).as_posix()
         if (not path.is_file() or path.suffix not in SCANNED_SUFFIXES or relative in NOT_SCANNED
-                or relative.startswith((".git/", ".cache/", "results/", "veri/", "node_modules/"))
+                or relative.startswith((".git/", ".cache/", "results/", "veri/", "node_modules/", "venv/", "htmlcov/", "build/", "dist/"))
                 or "__pycache__" in relative or ".egg-info" in relative or "/.venv/" in f"/{relative}"):
             continue
         found.append(path)
     return found
 
 
+def present(path: Path) -> bool:
+    """Dosya var mı; klasörse içinde önbellek dışında dosya var mı (eski çalışma kopyalarında boş `__pycache__` kalır)."""
+    if path.is_dir():
+        return any(p.is_file() and not {"__pycache__", ".pytest_cache"} & set(p.parts) for p in path.rglob("*"))
+    return path.exists()
+
+
 def test_removed_blocks_are_gone():
-    assert [name for name in REMOVED if (ROOT / name).exists()] == []
+    assert [name for name in REMOVED if present(ROOT / name)] == []
 
 
 def test_nothing_points_to_a_removed_file():

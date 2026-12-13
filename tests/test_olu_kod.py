@@ -1,6 +1,6 @@
 """Ölü kod bekçisi (G-180): programın hiçbir yerinden kullanılmayan modül ve fonksiyon kalmasın.
 
-"Kullanılıyor" = adı `src/`, `araclar/`, `.github/` (iş akışları, ajan betikleri), `README.md` ya da `*.bat` içinde
+"Kullanılıyor" = adı `src/`, `araclar/`, `.github/` (iş akışları, kontrol betikleri), `README.md` ya da `*.bat` içinde
 geçiyor. Sadece testlerin çağırdığı kod ölü sayılır: uygulamaya bir şey katmaz, bakım yükü ve yanlış ipucu olur.
 
 - Modül: başlangıç noktalarından (`vela.web`, `vela.run`, iş akışlarının `python -m` ile çalıştırdığı modüller…)

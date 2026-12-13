@@ -38,6 +38,9 @@ bu bilgisayardan erişilir. Kapatmak için pencereyi kapatın.
 - Verileri de silmek isterseniz (indirilen fiyatlar, izleme listeleri, çizimler, stratejiler, anahtar dosyası):
   `%LOCALAPPDATA%\Adiutorius` klasörü. Saklamak istediklerinizi önce başka bir yere kopyalayın
   (Ayarlar → Yedekleme de kullanılabilir).
+- Eski, klasörden kurulan sürüm (13.12'ye kadar; artık güncellenmez ve açılmaz): indirdiğiniz proje klasörünü ve
+  masaüstündeki eski kısayolu silin. Adiutorius ilk açılışında o klasördeki verileri kendi klasörüne kopyalar;
+  silmeden önce Adiutorius'u bir kez açın.
 
 ## Geliştirme ve testler
 

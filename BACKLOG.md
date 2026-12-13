@@ -55,7 +55,7 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
   `araclar/{kur,baslat,kisayol_olustur}.ps1`, `araclar/{guncelle,kaldir}.py`, `windows-kurulum.yml`, eski paket adı köprüsü `src/stratlab`)
   ve bunların testleri (`tests/test_kaldir.py`, `tests/test_guncelle.py`, `tests/test_launcher.py`'nin başlatıcı testleri).
 - **Değişen:** `test.yml` (iş adı `kontrol-testleri`, sadece `.github/kontrol`), `README.md` (kurulum ve kaldırma Adiutorius.exe ile),
-  `src/vela/web/version.py` (ZIP kurulum damgası okunmaz), `settings.js` + `en.json` + `de.json` (kaynak koddan çalışma metni),
+  `src/vela/web/version.py` (ZIP kurulum damgası okunmaz), `masaustu_guncelle.py` (eski klasör kendini güncelleyip kurulum betiğini yitirse de tanınır), `settings.js` + `en.json` + `de.json` (kaynak koddan çalışma metni),
   yorumlar, `.claude/skills/vela-calisma/SKILL.md`, `tests/test_{is_akislari,vela_adi,adiutorius_windows,ceviri,olu_kod}.py`.
 - **Bitme şartı:** `tests/test_buyuk_silme_g672.py` (silinenler yok, kalan hiçbir dosya silinen bir dosyayı göstermiyor, kontrol
   betiklerinin testleri GitHub'da çalışıyor, README Adiutorius.exe'yi kuruyor, kaynak koddan sürüm sadece Git'ten); bütün test takımı geçer.

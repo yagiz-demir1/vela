@@ -189,7 +189,8 @@ def source_candidates(data: Path, home: Path | None = None) -> list[Path]:
 
 
 def _is_source_install(root: Path) -> bool:
-    return (root / "kur.bat").is_file() and (root / "veri").is_dir()
+    # kur.bat G-672'de depodan silindi: kendini güncellemiş eski klasörde yoktur, pyproject.toml durur.
+    return (root / "veri").is_dir() and any((root / name).is_file() for name in ("kur.bat", "pyproject.toml"))
 
 
 def migrate_data(data: Path, candidates: Iterable[Path]) -> list[str]:
