@@ -609,6 +609,14 @@ def test_chain_from_a_typed_development_labels_every_step_and_gives_no_chain_pro
     second = cards.nth(1)  # karşı senaryo: yatışma türünün bu tabloda geçmişi yok
     assert second.locator(".nd-zincir-adim").nth(1).get_attribute("data-olcum") == "geçmiş yok"
     assert "Ölçülemedi: geçmiş kaydı yok" in second.inner_text() and "20 işlem günü sonra bugünkünden yüksek olur" in second.inner_text()
+    frame = app.page.locator("#nd-tek-sonuc .nd-zincir-cerceve")  # G-750: son yılların çerçevesi ve etkenlerin ölçümü
+    assert frame.count() == 1 and "Son 6 yılın çerçevesi" in frame.inner_text()
+    assert "olay türü yaşandı" in frame.inner_text() and "bütün geçmiş" in frame.inner_text()
+    frame.locator("summary", has_text="Bütün etkenler").click()
+    rows = frame.locator("details table.nd-zincir-etkenler tbody tr")
+    assert rows.count() > 0 and "Brent petrol: sert düşüş" in frame.locator("details table.nd-zincir-etkenler").inner_text()
+    frame.locator("summary", has_text="Göstergeler").click()
+    assert frame.locator("table.nd-zincir-gostergeler tbody tr").count() > 0
     assert app.page.inner_text("#nd-durum") == "Bitti."
     app.page.select_option("#nd-tek-kaynak", "google")  # G-477: kaynak seçilir; burada Google araması
     app.page.check("#nd-tek-haber")  # haber aramasıyla: bulunan haber zincirin ilk adımı olur, kaynağıyla

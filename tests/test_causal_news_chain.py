@@ -55,7 +55,7 @@ def test_each_step_is_labelled_and_only_the_engine_supplies_numbers(tmp_path):
     row = register.all()[0]  # ölçülen adım deneme kaydına girer (aynı ölçüm bir kez)
     assert row["label"] == f"faiz_artis:TRY → {TARGET}" and row["family"] == "olay"
     _build({"chains": [GOOD]}, tmp_path)
-    assert len(register.all()) == 1
+    assert len([row for row in register.all() if row["source"] == "soru"]) == 1  # G-750 çerçeve ölçümü ayrı satır
 
 
 def test_measured_step_can_contradict_or_fail_to_support_the_chain(tmp_path):
@@ -76,7 +76,8 @@ def test_step_about_the_predicted_series_itself_is_not_measured(tmp_path):
     chain = _chain([(PREMISE, 0, "yok"), ("Petrol sert düşer", 0, "sert_dusus:BZ=F")], series=OIL, direction="asagi")
     result, register = _build({"chains": [chain]}, tmp_path, target=OIL)
     step = result["chains"][0]["steps"][1]
-    assert step["measure"]["status"] == "kendisi" and register.all() == []
+    assert step["measure"]["status"] == "kendisi"
+    assert [row for row in register.all() if row["source"] == "soru"] == []  # G-750 çerçeve ölçümü ayrı satır
 
 
 def test_bad_chains_are_rejected_with_a_reason_and_at_most_three_are_kept(tmp_path):
