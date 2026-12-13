@@ -152,3 +152,16 @@ Yağız'ın isteği: RSS akışları günde birkaç kez taransın, her başlık 
 **Dokunulacak dosyalar:** `src/vela/data/panel.py`, `src/vela/causal/events.py`, ilgili testler
 
 **Kapsam dışı:** Eski haberlerin geriye dönük toplanması.
+
+## [ ] G-799: Wikipedia olay kaydı olay kütüphanesine girer
+
+**Hedef:** Gizli depodaki Wikipedia olay kaydı (`causal.wiki_log`, 2005'ten bugüne sınıflanmış maddeler) gece işinde okunur ve haber olay türlerinin geçmişi olarak olay kütüphanesine yazılır: nadir türler (darbe, temerrüt, banka batması, seçim) günlük haberden 30 örneğe yıllarca ulaşmaz, bu kayıt 20 yıllık geçmiş verir.
+
+**Bitme şartı (test):**
+- Bir tür × bölge için olay günü, o gün o türde en az bir maddesi olan gündür; aynı konu başlığı altındaki ardışık günler tek olaydır (ilk gün). Hafta sonu maddesi pazartesiye yazılır.
+- `important` tek başına süzgeç değildir: kural tür, bölge ve konu başlığıyla kurulur (gerekçe `KARARLAR.md`, G-798).
+- Kayıt yoksa ya da özeti tutmuyorsa gece işi durmaz; kütüphane bu türler olmadan yazılır.
+
+**Dokunulacak dosyalar:** `src/vela/causal/event_pack.py`, `src/vela/causal/events.py`, vela-veri `gece-veri.yml`, ilgili testler
+
+**Kapsam dışı:** Maddelerin programda gösterilmesi (CC BY-SA 4.0: kaynak ve gün sayfası bağlantısı gerekir); haber kaydıyla aynı olayın eşleştirilmesi.

@@ -112,6 +112,16 @@ def test_plain_text_heading_above_deeper_items_is_a_topic_not_an_item():
     assert loss["topics"] == [] and loss["text"] == "An estimated revenue loss of USD 600 million is reported."
 
 
+def test_html_entities_and_invisible_spaces_are_turned_into_plain_text():
+    """Gerçek sayfalar (2026-11-26, 2026-07-18): "৳&nbsp;17,000" ve görünmez boşluklu "Central\u200bCommand"."""
+    text = ("*Workers reject a ৳&nbsp;17,000 wage at [[H&amp;M]] suppliers&mdash;factories close. [https://x.com (AFP)]\n"
+            "*The U.S. Central \u200bCommand reports two deaths.\u00a0[https://y.com (Reuters)]\n")
+    wage, deaths = wiki_events.parse(text, date(2026, 11, 26))
+    assert wage["text"] == "Workers reject a ৳ 17,000 wage at H&M suppliers—factories close."
+    assert wage["links"] == ["H&M"]
+    assert deaths["text"] == "The U.S. Central Command reports two deaths."
+
+
 # --- indirme ----------------------------------------------------------------------------------------------------------------
 
 

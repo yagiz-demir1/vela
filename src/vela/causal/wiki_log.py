@@ -8,20 +8,24 @@ Dosyalar (gizli `vela-veri` deposunun `veri-paketi` sürümü; iş akışı indi
 - `wiki-olaylar-YYYY.parquet`: o yılın maddeleri, sayfadaki sırayla. Sütunlar `COLUMNS`: gün, sayfadaki başlık
   (`category`), konu başlıkları (`topics`, " > " ile), cümle (`text`), cümledeki makale adları (`links`, "|" ile),
   kaynak adları (`sources`), model etiketi (`type`, `region`, `important`), model ve istem sürümü.
-- `wiki-olaylar-liste.json`: dosya başına `sha256`, `bytes`, `rows` ve kayıttaki günler (`days`). Adı bilerek
-  `-icerik.json` ile bitmez: program bu kaydı henüz okumuyor, `pack_sync` kendiliğinden indirmesin.
+- `wiki-olaylar-liste.json`: kaydın ilk günü (`start`) ve dosya başına `sha256`, `bytes`, `rows`, kayıttaki günler
+  (`days`). Adı bilerek `-icerik.json` ile bitmez: program bu kaydı henüz okumuyor, `pack_sync` kendiliğinden indirmesin.
 
 Kurallar:
 - Gün birimdir: bir günün maddeleri tek model çağrısında sınıflanır ve birlikte yazılır; kayıtta olan gün bir daha
   okunmaz ve sorulmaz. Çağrısı hata veren günler yazılmaz, sonraki çalışma yeniden dener.
 - Son `SETTLE_DAYS` günün sayfası hâlâ düzenlenir (maddeler sonradan eklenir): o günler beklenir.
+- Kaydın kapsamı ilk çalışmada verilen ilk gündür (`--bas`; listede `start`). Gün verilmeyen çalışma o günden bugüne
+  eksik günleri tamamlar; daha eski bir gün verilirse kapsam genişler, daha yeni bir gün kapsamı daraltmaz.
 - Model sadece tür, bölge ve önem yazar. Özet istenmez (cümle zaten özettir), olay anahtarı istenmez (sayfanın konu
   başlıkları aynı hikâyenin maddelerini zaten bağlar).
-- `important` gevşek bir işarettir (ilk örnekte maddelerin %42'si) ve **bugünden geriye bakarak** verilir: model
-  olayın sonrasını bilir. Olay çalışmasında tek başına süzgeç olarak kullanılmaz; tür ve bölge bundan etkilenmez.
+- `important` gevşek bir işarettir (62 günlük örnekte 885 maddenin %22'si; ilk, daha gevşek istemde %42) ve
+  **bugünden geriye bakarak** verilir: model olayın sonrasını bilir. Olay çalışmasında tek başına süzgeç olarak
+  kullanılmaz; tür ve bölge bundan etkilenmez. Aynı örnekte türün elle okunan doğruluğu yaklaşık %90'dır.
 - Metin CC BY-SA 4.0'dır (Wikipedia katkıcıları): gösterilirse kaynak ve günün sayfası belirtilir.
 
-Kullanım (iş akışı vela-veri'de): `python -m vela.causal.wiki_log --klasor <klasör> [--bas 2005-01-01] [--cagri N]`;
+Kullanım (iş akışı vela-veri'de): `python -m vela.causal.wiki_log --klasor <klasör> [--bas 2015-01-01] [--cagri N]
+[--dakika N]`;
 `--bekleyen` sadece kalan gün, madde ve çağrı sayısını yazar (model çağrılmaz).
 """
 
@@ -33,6 +37,7 @@ import json
 import os
 import sys
 import threading
+import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
@@ -206,6 +211,16 @@ def _store(root: Path, manifest: dict, rows: list[dict]) -> list[str]:
 # --- güncelleme ---------------------------------------------------------------------------------------------------------------
 
 
+def _scope(manifest: dict, start: date | None) -> date:
+    """Bu çalışmanın ilk günü: verilen gün; verilmediyse kaydın ilk günü, kayıt yoksa `START`."""
+    if start is not None:
+        return start
+    try:
+        return date.fromisoformat(manifest.get("start", ""))
+    except (TypeError, ValueError):
+        return START
+
+
 def _waiting(manifest: dict, text: Callable[[str], str] | None, start: date, today: date) -> dict[date, list[dict]]:
     """Kayıtta olmayan ve sayfası yerleşmiş günlerin maddeleri (maddesi olan günler, gün sırasıyla)."""
     done = {day for entry in manifest["files"].values() for day in entry.get("days", [])}
@@ -231,24 +246,31 @@ def _batches(waiting: dict[date, list[dict]]) -> list[list[date]]:
     return groups
 
 
-def pending(folder: str | os.PathLike, *, text: Callable[[str], str] | None = None, start: date = START,
+def pending(folder: str | os.PathLike, *, text: Callable[[str], str] | None = None, start: date | None = None,
             today: date | None = None) -> dict:
     """Model çağırmadan: sınıflanmayı bekleyen gün, madde ve gereken çağrı sayısı."""
-    waiting = _waiting(read_manifest(folder), text, start, today or date.today())
+    manifest = read_manifest(folder)
+    waiting = _waiting(manifest, text, _scope(manifest, start), today or date.today())
     return {"days": len(waiting), "items": sum(len(items) for items in waiting.values()),
             "calls": len(_batches(waiting))}
 
 
 def update(folder: str | os.PathLike, make_ask: Callable[[], Callable[..., str]], *,
-           text: Callable[[str], str] | None = None, start: date = START, today: date | None = None,
-           max_calls: int | None = None, workers: int = WORKERS) -> dict:
+           text: Callable[[str], str] | None = None, start: date | None = None, today: date | None = None,
+           max_calls: int | None = None, max_minutes: float | None = None, workers: int = WORKERS) -> dict:
     """Bekleyen günleri sınıflar ve kaydeder. `make_ask`: her işçi için bir model işlevi üretir (işlev iş parçacıkları
-    arasında paylaşılmaz). `max_calls`: bu çalışmadaki en çok model çağrısı (kalan günler sonraki çalışmaya kalır).
-    Döner: `{days, items, calls, failed, unlabelled, important, pending_days, written, error, prompt_version}`."""
+    arasında paylaşılmaz). `max_calls`: bu çalışmadaki en çok model çağrısı; `max_minutes`: süre sınırı (sayfaların
+    okunması dahil; kayıt turları arasında bakılır). Kalan günler sonraki çalışmaya kalır.
+    Döner: `{start, days, items, calls, failed, unlabelled, important, pending_days, written, error,
+    prompt_version}`."""
+    began = time.monotonic()
     root = Path(folder)
     root.mkdir(parents=True, exist_ok=True)
     manifest = read_manifest(root)
-    waiting = _waiting(manifest, text, start, today or date.today())
+    first = _scope(manifest, start)
+    waiting = _waiting(manifest, text, first, today or date.today())
+    kept = _scope(manifest, None) if "start" in manifest else first
+    manifest["start"] = min(first, kept).isoformat()  # dosya yazılırken listeye girer
     groups = _batches(waiting)
     chosen = groups if max_calls is None else groups[:max(max_calls, 0)]
     catalog = events.news_catalog()
@@ -275,6 +297,8 @@ def update(folder: str | os.PathLike, make_ask: Callable[[], Callable[..., str]]
     stored: list[dict] = []
     written: set[str] = set()
     for position in range(0, len(chosen), SAVE_EVERY):
+        if max_minutes is not None and time.monotonic() - began > max_minutes * 60:
+            break
         part = chosen[position:position + SAVE_EVERY]
         if workers > 1 and len(part) > 1:
             with ThreadPoolExecutor(max_workers=workers) as pool:
@@ -286,8 +310,8 @@ def update(folder: str | os.PathLike, make_ask: Callable[[], Callable[..., str]]
             written.update(_store(root, manifest, rows))
             stored.extend(rows)
     days = {row["date"] for row in stored}
-    return {"days": len(days), "items": len(stored), "calls": state["calls"], "failed": state["failed"],
-            "unlabelled": sum(1 for row in stored if not row["type"]),
+    return {"start": first.isoformat(), "days": len(days), "items": len(stored), "calls": state["calls"],
+            "failed": state["failed"], "unlabelled": sum(1 for row in stored if not row["type"]),
             "important": sum(1 for row in stored if row["important"] == "1"),
             "pending_days": len(waiting) - len(days), "written": sorted(written) + ([MANIFEST] if written else []),
             "error": state["error"], "prompt_version": PROMPT_VERSION}
@@ -311,8 +335,10 @@ def main(argv: list[str] | None = None) -> int:
     """GitHub Actions girişi. Çıkış kodu: 0 tamam, 1 model çağrılarının hiçbiri sonuç vermedi, 2 anahtar yok."""
     parser = argparse.ArgumentParser(description="Wikipedia güncel olay maddelerini bir kez sınıflayıp saklar.")
     parser.add_argument("--klasor", required=True, help="kayıt klasörü (wiki-olaylar-*.parquet ve liste burada)")
-    parser.add_argument("--bas", type=date.fromisoformat, default=START, help="ilk gün (varsayılan 2005-01-01)")
+    parser.add_argument("--bas", type=date.fromisoformat, default=None,
+                        help="ilk gün (verilmezse kaydın ilk günü; kayıt yoksa 2005-01-01)")
     parser.add_argument("--cagri", type=int, default=None, help="bu çalışmadaki en çok model çağrısı")
+    parser.add_argument("--dakika", type=float, default=None, help="süre sınırı: dolunca yeni kayıt turu başlamaz")
     parser.add_argument("--isci", type=int, default=WORKERS, help="aynı anda süren model çağrısı")
     parser.add_argument("--bekleyen", action="store_true", help="sadece kalan gün, madde ve çağrı sayısını yaz")
     args = parser.parse_args(argv)
@@ -331,7 +357,8 @@ def main(argv: list[str] | None = None) -> int:
     except QuotaExhausted as error:
         print(f"Gemini anahtarı yok: {error}")
         return 2
-    summary = update(args.klasor, make_ask, start=args.bas, max_calls=args.cagri, workers=args.isci)
+    summary = update(args.klasor, make_ask, start=args.bas, max_calls=args.cagri, max_minutes=args.dakika,
+                     workers=args.isci)
     (Path(args.klasor) / SUMMARY_FILE).write_text(json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
     print(json.dumps(summary, ensure_ascii=False, indent=1))
     return 1 if summary["calls"] and summary["failed"] == summary["calls"] else 0

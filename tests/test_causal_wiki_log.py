@@ -141,6 +141,19 @@ def test_repeated_failures_stop_the_run_and_nothing_is_written(tmp_path, monkeyp
     assert not (tmp_path / wiki_log.MANIFEST).exists()
 
 
+def test_time_budget_stops_between_saves_and_keeps_what_was_stored(tmp_path, monkeypatch):
+    """Süre sınırı kayıt turları arasında bakılır: dolunca yeni tur başlamaz, yazılanlar kalır, kalan günler bekler."""
+    monkeypatch.setattr(wiki_log, "BATCH", 6)  # her gün ayrı çağrı
+    monkeypatch.setattr(wiki_log, "SAVE_EVERY", 2)
+    clock = iter(range(0, 10_000, 60))  # her bakışta bir dakika geçer
+    monkeypatch.setattr(wiki_log.time, "monotonic", lambda: next(clock))
+    summary = _run(tmp_path, Model(), text=_pages(_many(8)), start=date(2024, 1, 1), max_minutes=2.5)
+    assert summary["calls"] == 4 and summary["days"] == 4 and summary["pending_days"] == 4
+    assert wiki_log.read(tmp_path)["date"].nunique() == 4
+    rest = _run(tmp_path, Model(), text=_pages(_many(8)), start=None)
+    assert rest["days"] == 4 and rest["pending_days"] == 0
+
+
 def test_parallel_workers_each_get_their_own_model(tmp_path, monkeypatch):
     monkeypatch.setattr(wiki_log, "BATCH", 6)
     monkeypatch.setattr(wiki_log, "SAVE_EVERY", 5)  # 12 çağrı üç kayıt turunda
@@ -182,6 +195,21 @@ def test_year_file_missing_locally_is_not_overwritten(tmp_path):
     extra = {date(2024, 3, 22): MODERN, date(2024, 3, 21): OLD}
     with pytest.raises(wiki_log.Corrupt, match="wiki-olaylar-2024.parquet"):
         _run(tmp_path, Model(), text=_pages(extra), start=date(2024, 3, 20))
+
+
+def test_record_remembers_its_first_day_for_later_runs(tmp_path):
+    """Kaydın kapsamı ilk çalışmada verilen gündür; sonraki çalışma gün vermezse o günden sürer, daha eskiye inmez."""
+    first = _run(tmp_path, Model(), start=date(2024, 3, 1))
+    assert first["days"] == 1 and first["start"] == "2024-03-01"
+    assert wiki_log.read_manifest(tmp_path)["start"] == "2024-03-01"
+    model = Model()
+    second = _run(tmp_path, model, start=None)
+    assert model.prompts == [] and second["start"] == "2024-03-01" and second["pending_days"] == 0
+    assert wiki_log.pending(tmp_path, text=_pages(), today=TODAY) == {"days": 0, "items": 0, "calls": 0}
+    wider = _run(tmp_path, Model(), start=date(2008, 9, 14))  # kapsam elle genişletilir
+    assert wider["days"] == 1 and wiki_log.read_manifest(tmp_path)["start"] == "2008-09-14"
+    _run(tmp_path, Model(), start=date(2024, 3, 1), text=_pages({**DAYS, date(2024, 3, 21): MODERN}))
+    assert wiki_log.read_manifest(tmp_path)["start"] == "2008-09-14"  # dar aralıklı çalışma kapsamı daraltmaz
 
 
 def test_pending_counts_days_and_items_without_the_model(tmp_path):

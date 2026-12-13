@@ -13,9 +13,9 @@ Sayfa biçimi (yıllar içinde değişti; `parse` hepsini aynı maddelere çevir
 Madde: `{day, category, topics, text, links, sources}`. `topics` üstteki konu başlıklarının makale adları, `links`
 cümledeki makale bağlantıları, `sources` kaynak adlarıdır; `text` biçim işaretlerinden arındırılmış cümledir.
 
-Bu sürüm sadece okur ve **ölçer** (`python -m vela.data.wiki_events olc`): yıllara göre sayfa, madde, başlıklı madde
-sayısı ve toplam metin uzunluğu. Maddelerin olay türlerine nasıl bağlanacağı (sınıflama yöntemi) bu sayılara göre
-seçilecek; depoya henüz dosya yazılmaz.
+Bu modül sadece okur ve **ölçer** (`python -m vela.data.wiki_events olc`): yıllara göre sayfa, madde, başlıklı madde
+sayısı ve toplam metin uzunluğu (13.12 ölçümü: 2002'den bugüne 8.967 sayfa, 121.020 madde). Maddeleri olay türlerine
+çevirip saklayan kayıt `causal.wiki_log`'dadır; bu depoya dosya yazılmaz.
 
 Kullanım: `.github/workflows/wiki-olaylar.yml` (internete çıkar; bulut oturumu kaynağa ulaşamaz).
 """
@@ -23,6 +23,7 @@ Kullanım: `.github/workflows/wiki-olaylar.yml` (internete çıkar; bulut oturum
 from __future__ import annotations
 
 import argparse
+import html
 import json
 import re
 import sys
@@ -54,6 +55,7 @@ BULLET = re.compile(r"^:*(\*+)\s*(.*)$")
 HEADING = re.compile(r"^(?:;\s*(.+?)\s*:?|'''(.+?)'''\s*:?|=+\s*(.+?)\s*=+)$")
 NOWRAP = re.compile(r"\{\{\s*nowrap\s*\|([^{}|]*)\}\}", re.IGNORECASE)
 SENTENCE_END = (".", "!", "?", '"', "”", ")")
+INVISIBLE = re.compile("[\u200b\u200e\u200f\u2060\ufeff]")  # sıfır genişlikli boşluk ve yön işaretleri
 ONLY_LINKS = re.compile(r"^(?:\[\[[^\[\]]+\]\][\s,;:–—-]*(?:and\s+)?)+$")
 
 
@@ -131,7 +133,8 @@ def _rows(wikitext: str) -> list[tuple[int, str]]:
         line = NOWRAP.sub(r"\1", REFERENCE.sub("", line))
         for _ in range(3):  # iç içe şablonlar: içten dışa
             line = TEMPLATE.sub("", line)
-        line = TAG.sub("", line).strip()
+        # HTML varlıkları (`&nbsp;`, `&amp;`) etiketlerden sonra çözülür; bölünmez boşluk düz boşluk olur.
+        line = INVISIBLE.sub("", html.unescape(TAG.sub("", line))).replace("\u00a0", " ").strip()
         bullet = BULLET.match(line)
         if bullet:
             rows.append((len(bullet.group(1)), bullet.group(2).strip()))
