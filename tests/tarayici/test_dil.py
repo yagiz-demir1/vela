@@ -371,7 +371,8 @@ def test_english_causal_page_shows_no_turkish_text(app):
     app.page.click("#nedensellik .alt-sekme[data-bolum='zincir']")
     assert app.page.inner_text("#nd-neden option[value='jeopolitik:gpr_eylem']") == "Geopolitical risk – acts (GPR)"  # G-480
     app.page.select_option("#nd-neden", "jeopolitik:gpr_eylem")
-    assert app.page.locator("#nd-neden-yon option").all_inner_texts() == ["easing (sharpest 10% fall)", "spike (sharpest 10% rise)"]
+    assert app.page.locator("#nd-neden-yon option").all_inner_texts() == ["easing (sharpest 10% fall)", "spike (sharpest 10% rise)",
+                                                                  "both (spike + easing)"]
     app.page.select_option("#nd-neden", "close:BZ=F")
     app.page.click("#nd-oto")  # G-371: sade zincir sonucu da çevrilir
     app.page.wait_for_function("() => document.querySelector('#nd-oto-sonuc').textContent.includes('candidates screened')")

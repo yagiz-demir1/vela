@@ -148,6 +148,29 @@ class CausalContext:
     prediction_log: Callable[[], forward.PredictionLog]
 
 
+BOTH = "both"  # G-741: nedenin iki yönü tek istekte (artış ve düşüş ayrı aramalar, ikisi de deneme sayılır)
+
+
+def _ways(cause: dict) -> list[dict] | None:
+    """`direction="both"` → [artış, düşüş] nedenleri; takvim olayında yön yok: tek neden. Değilse None."""
+    if not isinstance(cause, dict) or cause.get("direction") != BOTH:
+        return None
+    if str(cause.get("column", "")).startswith("olay:"):
+        return [{**cause, "direction": "up"}]
+    return [{**cause, "direction": "up"}, {**cause, "direction": "down"}]
+
+
+def both_ways(cause: dict, run: Callable[[dict], dict], check: Callable[[dict], dict]) -> dict:
+    """Tek yönde `run(check(cause))`. "İkisi de"de iki neden önce denetlenir (biri hatalıysa hiçbiri aranmaz), sonra
+    her yön ayrı aranır: {"ways": [artış, düşüş], "screened": toplam}."""
+    ways = _ways(cause)
+    checked = [check(item) for item in (ways or [cause])]
+    results = [run(item) for item in checked]
+    if ways is None or len(results) == 1:
+        return results[0]
+    return {"ways": results, "screened": sum(r.get("screened", 0) for r in results)}
+
+
 def _headlines_path() -> Path:
     return workspace.folder() / "haberler.csv"
 
@@ -271,9 +294,10 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
         check_own_page(request)
         panel = table()
         try:
-            cause = propose.normalize_cause(body.cause, set(panel.columns), propose.stock_columns(work.symbols))
-            return search.search(panel, cause, register=register(), depth=body.depth, beam=body.beam,
-                                 market_by_exchange=MARKETS if body.market else None, label="arama")
+            return both_ways(body.cause, lambda cause: search.search(
+                panel, cause, register=register(), depth=body.depth, beam=body.beam,
+                market_by_exchange=MARKETS if body.market else None, label="arama"),
+                lambda cause: propose.normalize_cause(cause, set(panel.columns), propose.stock_columns(work.symbols)))
         except ValueError as error:
             raise HTTPException(400, str(error)) from None
 
@@ -503,15 +527,17 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
                 def ask(prompt: str) -> str:
                     raise RuntimeError(reason)
         try:
-            result = auto.auto_chain(panel, body.cause, work.symbols, register(), target=body.target or None, ask=ask,
-                                     market_by_exchange=None)
+            result = both_ways(body.cause, lambda cause: auto.auto_chain(
+                panel, cause, work.symbols, register(), target=body.target or None, ask=ask, market_by_exchange=None),
+                lambda cause: propose.normalize_cause(cause, set(panel.columns)))
         except ValueError as error:
             raise HTTPException(400, str(error)) from None
         names = labels(panel)
-        for item in result["chains"]:
-            with_summary(item, names)
-        for item in result["suggested"]:
-            item["label"] = names.get(item["column"], item["column"])
+        for way in result.get("ways") or [result]:
+            for item in way["chains"]:
+                with_summary(item, names)
+            for item in way["suggested"]:
+                item["label"] = names.get(item["column"], item["column"])
         return result
 
     _deep_routes(app, table=table, register=register, symbols=lambda: work.symbols, check_own_page=check_own_page,
@@ -542,7 +568,15 @@ def _deep_routes(app, *, table, register, symbols, check_own_page, tracked_trial
                 state["progress"] = update
 
         try:
-            result = deep.run(panel, cause, symbols(), register(), progress=progress)
+            ways = _ways(cause) or [cause]
+            results = []
+            for number, item in enumerate(ways, 1):
+                def tagged(update: dict, number=number, item=item) -> None:  # "ikisi de": hangi yön sürüyor
+                    progress({**update, "way": number, "ways": len(ways), "direction": item["direction"]})
+
+                results.append(deep.run(panel, item, symbols(), register(), progress=tagged))
+            result = results[0] if len(results) == 1 else {"ways": results,
+                                                           "screened": sum(r["screened"] for r in results)}
             with lock:
                 state.update({"result": result, "error": None})
         except Exception as error:  # iş parçacığında kalan hata ekranda okunur
@@ -563,7 +597,9 @@ def _deep_routes(app, *, table, register, symbols, check_own_page, tracked_trial
         check_own_page(request)
         panel = table()
         try:
-            cause = propose.normalize_cause(body.cause, set(panel.columns))
+            for item in _ways(body.cause) or [body.cause]:
+                propose.normalize_cause(item, set(panel.columns))
+            cause = body.cause if _ways(body.cause) else propose.normalize_cause(body.cause, set(panel.columns))
         except ValueError as error:
             raise HTTPException(400, str(error)) from None
         with lock:

@@ -484,3 +484,40 @@ def test_split_setting_is_saved_and_used_by_chain_tests(setup):
     assert client.put("/api/causal/settings", json={"split": None}).json()["split"] == "2018-01-01"
     other_site = client.put("/api/causal/settings", json={"split": "2015-01-01"}, headers={"origin": "http://evil.example"})
     assert other_site.status_code == 403
+
+
+def test_both_directions_run_as_two_searches_and_both_count_as_trials(setup, monkeypatch):
+    """G-741 (Yağız 13.12): "ikisi de" yönü artışı ve düşüşü tek istekte arar; sonuç yön yön döner, iki yönün taranan
+    adayları da şans düzeltmesine girer. Takvim olayında yön yoktur: tek arama."""
+    import time
+
+    from vela.causal import deep, trials
+
+    client, work, _, _ = setup
+    work.build()
+    both = {"column": "close:BZ=F", "direction": "both"}
+    found = client.post("/api/causal/search", json={"cause": both, "depth": 2, "beam": 1}).json()
+    assert [way["cause"]["direction"] for way in found["ways"]] == ["up", "down"]
+    one = client.post("/api/causal/search", json={"cause": {**both, "direction": "up"}, "depth": 2, "beam": 1}).json()
+    assert found["ways"][0]["screened"] == one["screened"] and found["screened"] == 2 * one["screened"]
+    rows = trials.Register(workspace.folder() / trials.FILE).all()
+    assert sorted(r["cause"]["direction"] for r in rows if "screened_p" in r) == ["down", "up", "up"]
+
+    auto = client.post("/api/causal/auto", json={"cause": both}).json()
+    assert [way["cause"]["direction"] for way in auto["ways"]] == ["up", "down"]
+    assert auto["screened"] == sum(way["screened"] for way in auto["ways"])
+    event = client.post("/api/causal/auto", json={"cause": {"column": "olay:tcmb_faiz", "direction": "both"}})
+    assert event.status_code in (200, 400) and "ways" not in event.json()  # olayda tek arama (ya da olay yok)
+
+    calls = []
+    monkeypatch.setattr(deep, "run", lambda panel, cause, *a, progress=None, **k: calls.append(cause["direction"])
+                        or {"cause": cause, "chains": [], "screened": 3, "passes": [], "counts": {}, "seconds": 0.0,
+                            "note": "", "family": 0})
+    assert client.post("/api/causal/deep", json={"cause": both}).json() == {"started": True}
+    for _ in range(100):
+        state = client.get("/api/causal/deep").json()
+        if not state["running"]:
+            break
+        time.sleep(0.05)
+    assert calls == ["up", "down"] and [w["cause"]["direction"] for w in state["result"]["ways"]] == ["up", "down"]
+    assert client.post("/api/causal/search", json={"cause": {**both, "direction": "yan"}}).status_code == 400

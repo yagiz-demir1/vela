@@ -563,21 +563,22 @@ def test_cause_direction_list_follows_the_kind_of_series(app):
     _open(app)
     app.page.wait_for_function("() => [...document.querySelector('#nd-neden').options].some((o) => o.value === 'faiz:TRY')")
     ways = "(id) => [...document.querySelector(id).options].map((o) => o.textContent)"
-    assert app.page.evaluate(ways, "#nd-neden-yon") == ["sert düşüş (en kötü %10)", "sert yükseliş (en iyi %10)"]
+    assert app.page.evaluate(ways, "#nd-neden-yon") == ["sert düşüş (en kötü %10)", "sert yükseliş (en iyi %10)", "ikisi de (sert yükseliş + sert düşüş)"]
     app.page.select_option("#nd-neden-yon", "up")
     app.page.fill("#nd-neden-ara", "faiz:TRY")  # arama kutusuyla seçim de listeyi günceller
     assert app.page.input_value("#nd-neden") == "faiz:TRY"
-    assert app.page.evaluate(ways, "#nd-neden-yon") == ["indirim", "artırım"]
+    assert app.page.evaluate(ways, "#nd-neden-yon") == ["indirim", "artırım", "ikisi de (artırım + indirim)"]  # G-741
     assert app.page.input_value("#nd-neden-yon") == "up"  # seçili yön korunur
     app.page.select_option("#nd-neden", "olay:tcmb_faiz")
     assert app.page.evaluate(ways, "#nd-neden-yon") == ["olay günü"]
     assert app.page.input_value("#nd-neden-yon") == "down"  # tek seçenek seçilidir (boş yön gönderilmez)
     app.page.select_option("#nd-neden", ENERJI)
-    assert app.page.evaluate(ways, "#nd-neden-yon") == ["sert düşüş (en kötü %10)", "sert yükseliş (en iyi %10)"]
+    assert app.page.evaluate(ways, "#nd-neden-yon") == ["sert düşüş (en kötü %10)", "sert yükseliş (en iyi %10)",
+                                                        "ikisi de (sert yükseliş + sert düşüş)"]
     for cause, way in (("#nd-ara-neden", "#nd-ara-yon"), ("#nd-derin-neden", "#nd-derin-yon")):  # diğer iki neden listesi
-        assert app.page.evaluate(ways, way) == ["sert düşüş", "sert yükseliş"]
+        assert app.page.evaluate(ways, way) == ["sert düşüş", "sert yükseliş", "ikisi de (sert yükseliş + sert düşüş)"]
         app.page.evaluate("(id) => { const s = document.querySelector(id); s.value = 'faiz:TRY'; s.dispatchEvent(new Event('change')); }", cause)
-        assert app.page.evaluate(ways, way) == ["indirim", "artırım"]
+        assert app.page.evaluate(ways, way) == ["indirim", "artırım", "ikisi de (artırım + indirim)"]
     assert app.problems == []
 
 
@@ -893,7 +894,8 @@ def test_cause_lists_show_readable_names_and_offer_the_geopolitical_index(app):
         assert page.locator(f"{select} option[value='jeopolitik:gpr_eylem']").count() == 1
     assert page.locator("#nd-hedef option[value='jeopolitik:gpr_eylem']").count() == 0  # sadece neden olabilir
     page.select_option("#nd-neden", "jeopolitik:gpr_eylem")
-    assert page.locator("#nd-neden-yon option").all_inner_texts() == ["yatışma (en sert %10 düşüş)", "sıçrama (en sert %10 yükseliş)"]
+    assert page.locator("#nd-neden-yon option").all_inner_texts() == ["yatışma (en sert %10 düşüş)", "sıçrama (en sert %10 yükseliş)",
+                                                                   "ikisi de (sıçrama + yatışma)"]
     assert app.problems == []
 
 
@@ -936,4 +938,27 @@ def test_split_date_is_a_setting_and_results_name_their_own_periods(app):
     assert "Ayrım" in records and "29.11.2024" in records and "01.06.2015" in records
     app.page.click("#nd-ayrim-varsayilan")
     app.page.wait_for_function("() => document.querySelector('#nd-ayrim-tarihi').value === '2018-01-01'")
+    assert app.problems == []
+
+
+def test_both_directions_search_shows_rate_hikes_and_cuts_separately(app):
+    """G-741 (Yağız 13.12): "ikisi de" artırımı ve indirimi tek seferde arar; sonuç yön yön başlıkla gelir. Elle zincir
+    kurucuda iki yön olmaz: test tuşu açıkça tek yön ister."""
+    _write_panel(rates=True)
+    app.open()
+    _open(app, "arama")
+    app.page.wait_for_function("() => [...document.querySelector('#nd-ara-neden').options].some((o) => o.value === 'faiz:TRY')")
+    app.page.evaluate("() => { const s = document.querySelector('#nd-ara-neden'); s.value = 'faiz:TRY'; s.dispatchEvent(new Event('change')); }")
+    app.page.select_option("#nd-ara-yon", "both")
+    app.page.click("#nd-ara")
+    app.page.wait_for_selector("#nd-ara-sonuc h4 >> nth=1")
+    headings = app.page.eval_on_selector_all("#nd-ara-sonuc h4", "(nodes) => nodes.map((n) => n.textContent)")
+    assert headings == ["artırım", "indirim"]
+    assert app.page.locator("#nd-ara-sonuc table").count() == 2
+
+    _open(app, "zincir")
+    app.page.click("#nd-gelismis > summary")
+    app.page.select_option("#nd-neden-yon", "both")
+    app.page.click("#nd-test")
+    app.page.wait_for_function("() => document.querySelector('#nd-durum').textContent.includes('tek yönünü seç')")
     assert app.problems == []

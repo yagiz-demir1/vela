@@ -2520,7 +2520,12 @@
     "Doğrulama dönemi 3 yıldan kısa: olay sayısı azalır, 30 olayın altında hüküm verilmez ve tek bir piyasa dönemi sonucu belirleyebilir. Ayrımı değiştirip aynı zinciri yeniden test etmek yeni bir denemedir; eski kayıtlar kendi ayrımlarıyla kalır.": "Der Validierungszeitraum ist kürzer als 3 Jahre: Es gibt weniger Ereignisse, unter 30 Ereignissen wird kein Urteil gefällt, und eine einzige Marktphase kann das Ergebnis bestimmen. Die Trennung zu ändern und dieselbe Kette erneut zu testen ist ein neuer Versuch; alte Einträge behalten ihre eigene Trennung.",
     "Ayrım": "Trennung",
     "Doğrulama olayı": "Validierungsereignisse",
-    "Varsayılan": "Standard"
+    "Varsayılan": "Standard",
+    "Elle kurulan zincirde nedenin tek yönünü seç (\"ikisi de\" sadece aramalarda).": "Wähle in einer selbst gebauten Kette eine einzige Richtung für die Ursache („beide“ nur bei Suchen).",
+    "sıçrama": "Sprung",
+    "yatışma": "Beruhigung",
+    "düştü": "fiel",
+    "yükseldi": "stieg"
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -3251,6 +3256,8 @@
     "{} aday tarandı; hiçbiri hem bulma hem doğrulama döneminde şans düzeltmesini geçemedi. Arama takılmadı, sonuç bu.": "{1} Kandidaten geprüft; keiner bestand die Zufallskorrektur sowohl im Entdeckungs- als auch im Validierungszeitraum. Die Suche hing nicht; das ist das Ergebnis.",
     "Bulma dönemi {}; doğrulama {} ({} yıl).": "Entdeckungszeitraum {1}; Validierung {2} ({3} Jahre).",
     "Varsayılan: {} (stratejilerin final sınırı).": "Standard: {1} (die Finalgrenze der Strategien).",
-    "Doğrulama döneminde {} olay var (30'dan az): hüküm verilemez. Ayrım tarihini geriye almak doğrulamayı uzatır.": "Der Validierungszeitraum hat {1} Ereignisse (weniger als 30): Es kann kein Urteil gefällt werden. Ein früheres Trenndatum verlängert die Validierung."
+    "Doğrulama döneminde {} olay var (30'dan az): hüküm verilemez. Ayrım tarihini geriye almak doğrulamayı uzatır.": "Der Validierungszeitraum hat {1} Ereignisse (weniger als 30): Es kann kein Urteil gefällt werden. Ein früheres Trenndatum verlängert die Validierung.",
+    "ikisi de ({} + {})": "beide ({1} + {2})",
+    "Yön {}/{}": "Richtung {1}/{2}"
   }
 }
