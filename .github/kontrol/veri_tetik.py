@@ -26,10 +26,14 @@ from datetime import datetime, timedelta, timezone
 REPO = "yagiz-demir1/vela-veri"
 ENV_TOKEN = "VELA_VERI_TETIK"
 # 13.12 (Yağız, G-795): haber-arsivi.yml (saatlik, ~600-720 dk/ay) kaldırıldı; başlık arşivi artık 4 saatlik
-# haber-olaylari.yml'in bir adımı (aynı resmi kaynaklar iki kez okunmaz). haber-olaylari.yml'in kendi yedek
-# zamanlaması var, burada başlatılmaz (çift çalışma dakika harcar).
+# haber-olaylari.yml'in bir adımı (aynı resmi kaynaklar iki kez okunmaz).
+# 13.12 (G-796): haber-olaylari.yml önce kendi zamanlamasına bırakılmıştı; GitHub zamanlayıcısı onu ilk 5,5 saatte
+# hiç başlatmadı (17:53 ve 20:23 UTC atlandı). Artık burada 230 dk'da bir başlatılır. Kural son başlangıca bakar
+# (zamanlayıcının ya da elle başlatılan da sayılır). vela-veri'deki işte sadece günde iki yedek zamanlama satırı
+# kaldı (tetikleyici durursa diye): en çok +2 çalışma/gün.
 JOBS = {
     "sirket-bildirimleri.yml": {"every_minutes": 230},
+    "haber-olaylari.yml": {"every_minutes": 230},
     "gece-veri.yml": {"slot": "22:37", "weekdays": [0, 1, 2, 3, 4]},  # pazartesi=0
     # 12.12: BIST mali tabloları gece 00:23 ve 05:47'de GitHub zamanlayıcısında hiç başlamadı; iki slot da izlenir.
     "bist-finansal.yml": {"slots": ["00:23", "05:47"]},

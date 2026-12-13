@@ -5688,3 +5688,14 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 
 **Kapsam dışı:** Programda olayların tek satırda gösterilmesi (Haberler "Akış"); olay düzeyinde önem ve özet; haber türlerinin bölgeyle GDELT geçmişine bağlanması; geçmiş olay arşivleri.
 
+## [x] G-796: Haber taramasını veri tetikleyicisi başlatır (13.12)
+
+**Amaç:** 4 saatlik haber olay kaydı (`haber-olaylari.yml`, gizli `vela-veri`) G-795'te kendi zamanlamasına bırakılmıştı. GitHub zamanlayıcısı işi oluşturulduğu 16:04 UTC'den 21:41'e kadar hiç başlatmadı (17:53 ve 20:23 atlandı); aynı gün `bist-finansal.yml`'in zamanlanmış çalışmaları 13-15 saat geç başladı. Tarama ve ona bağlı resmi kurum başlık arşivi elle başlatılmadıkça güncellenmiyordu.
+
+**Bitme şartı (test):**
+- Veri tetikleyicisi `haber-olaylari.yml`'i son başlangıcından 230 dk sonra başlatır; daha yeni bir başlangıç (zamanlayıcı ya da elle) varsa bekler.
+- vela-veri'de değiştirilen iş akışı öneri dalında elle çalıştırılır ve yeşil biter.
+
+**Dokunulacak dosyalar:** `.github/kontrol/veri_tetik.py`, `.github/kontrol/test_veri_tetik.py`; vela-veri: `.github/workflows/haber-olaylari.yml` (yedek zamanlama satırı ve "yedek çalışma gerekli mi" adımı kalkar; günde iki yedek zamanlama kalır).
+
+**Kapsam dışı:** Tetikleyici durursa uyarı vermek; taramayı 6 saate çekmek (Yağız'ın yedek planı).
