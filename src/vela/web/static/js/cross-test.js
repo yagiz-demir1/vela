@@ -310,7 +310,10 @@ export function openSavedInCrossTest(file) {
 }
 
 async function openPage() {
-  if (page.running) return; // test sürüyor: durum satırı ve seçim yerinde kalır
+  if (page.running) { // test sürüyor: durum satırı ve seçim yerinde kalır; bekleyen seçim sonra araya girmesin
+    page.preselect = null;
+    return;
+  }
   setBoxStatus('capraz-durum', '', 'bos');
   await Promise.all([loadLists(), loadStrategies()]);
   page.pending = null; // bir kez seçilir; liste sonra yeniden kurulursa normal seçeneklere döner

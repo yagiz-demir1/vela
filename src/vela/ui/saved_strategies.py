@@ -19,7 +19,7 @@ from vela.data.atomic import atomic_write_text
 DEFAULT_DIR = Path("veri") / "stratejiler"
 MAX_CODE = 50_000
 _FILE = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
-_DISCOVERY = re.compile(r"^# Keşif listesi: (?P<name>.+?) \| (?P<symbols>.+)$", re.MULTILINE)
+_DISCOVERY = re.compile(r"# Keşif listesi: (?P<name>.+?) \| (?P<symbols>[^\n]+)")  # sadece ilk satır (`re.match`)
 _TURKISH = str.maketrans({"ç": "c", "ğ": "g", "ı": "i", "ö": "o", "ş": "s", "ü": "u",
                           "Ç": "c", "Ğ": "g", "İ": "i", "I": "i", "Ö": "o", "Ş": "s", "Ü": "u",
                           "â": "a", "î": "i", "û": "u"})
@@ -59,7 +59,7 @@ def strategy_name(code: str) -> str:
 
 def discovery_of(code: str) -> tuple[str | None, list[str]]:
     """Koddaki keşif satırı: (liste adı, semboller); yoksa (None, [])."""
-    match = _DISCOVERY.search(code)
+    match = _DISCOVERY.match(code)
     if not match:
         return None, []
     symbols = [symbol.strip() for symbol in match["symbols"].split(",") if symbol.strip()]
@@ -73,8 +73,11 @@ def rename_strategy(code: str, name: str) -> str:
         raise ValueError("Strateji adı boş olamaz.")
     strategy_name(code)  # dekoratör ve metin ad var mı
     decorator = decorator_calls(code, "strateji")[0]
-    value = next(v for v in [kw.value for kw in decorator.keywords if kw.arg == "ad"] + decorator.args[:1]
-                 if isinstance(v, ast.Constant) and isinstance(v.value, str))
+    # strategy_name ile aynı seçim: boş olmayan ilk metin ad
+    value = next((v for v in [kw.value for kw in decorator.keywords if kw.arg == "ad"] + decorator.args[:1]
+                  if isinstance(v, ast.Constant) and isinstance(v.value, str) and v.value.strip()), None)
+    if value is None:
+        raise ValueError('@strateji dekoratöründe ad metin olarak yazılmalı: @strateji(ad="Stratejinin adı")')
     lines = code.split("\n")
     line = lines[value.lineno - 1].encode("utf-8")  # sütunlar UTF-8 bayt olarak verilir
     if value.end_lineno != value.lineno:

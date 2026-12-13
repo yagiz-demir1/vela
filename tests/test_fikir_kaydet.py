@@ -39,3 +39,10 @@ def test_api_saves_with_a_new_name(client):  # noqa: F811
     assert response.status_code == 200 and response.json() == {"file": "fikir-1", "name": "Fikir 1"}
     assert client.post("/api/strategies", json={"code": CODE, "name": "Fikir 1"}, headers=OWN).status_code == 409
     assert client.post("/api/strategies", json={"code": CODE, "name": "!!!"}, headers=OWN).status_code == 400
+
+
+def test_discovery_line_counts_only_at_the_top_and_rename_uses_the_real_name():
+    save_strategy(CODE.replace("def o", "# Keşif listesi: deneme | THYAO.IS\ndef o"))
+    assert list_strategies()[0]["discovery"] == []
+    renamed = rename_strategy('@strateji("Gerçek ad", ad=" ")\ndef o(f, g, p):\n    return 1, 1\n', "Yeni")
+    assert renamed.startswith("@strateji('Yeni', ad=\" \")")

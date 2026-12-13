@@ -5,7 +5,7 @@
 
 import { fetchSavedStrategies, fetchSavedStrategy, saveStrategy, deleteSavedStrategy } from './api.js';
 import { $, element, confirmFirst } from './dom.js';
-import { isoDay } from './format.js';
+import { locale } from './i18n.js';
 import { openSavedInCrossTest } from './cross-test.js';
 
 const HEADER = '# Keşif listesi: ';
@@ -18,6 +18,20 @@ export function withDiscovery(code, session) {
 }
 
 let openInWorkshop = () => {};
+// Çalışan araştırma 2 sn'de bir sağ paneli yeniden çizer: aynı aday seçiliyken yazılan ad, durum yazısı ve üstüne
+// yazma onayı (hangi ad için verildiği) korunur.
+const draft = { id: null, name: '', status: '', confirmFor: null };
+
+function listStatus(text) {
+  $('kayitli-durum').textContent = text;
+}
+
+/** Kayıt günü kullanıcının saatine göre (sunucu UTC yazar). */
+function savedDay(text) {
+  const date = text ? new Date(text) : null;
+  return date && !Number.isNaN(date.getTime())
+    ? date.toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
+}
 
 function smallButton(text, onClick) {
   const button = element('button', 'dugme kucuk-dugme', text);
@@ -58,48 +72,76 @@ export async function loadSavedList() {
     const actions = element('td', 'kayit-dugmeleri');
     actions.append(
       smallButton('Çapraz test', () => openSavedInCrossTest(item.file)),
-      smallButton('Atölyede aç', async () => openInWorkshop((await fetchSavedStrategy(item.file)).code)),
+      smallButton('Atölyede aç', async () => {
+        try {
+          openInWorkshop((await fetchSavedStrategy(item.file)).code);
+        } catch (error) {
+          listStatus(error.message);
+        }
+      }),
       smallButton('Sil', async (button) => {
         if (!confirmFirst(button, 'Emin misin?')) return;
-        await deleteSavedStrategy(item.file).catch(() => null);
+        try {
+          await deleteSavedStrategy(item.file);
+          listStatus('');
+        } catch (error) {
+          listStatus(error.message);
+        }
         loadSavedList();
       }),
     );
-    row.append(name, list, element('td', '', isoDay(item.updated_at?.slice(0, 10))), actions);
+    row.append(name, list, element('td', '', savedDay(item.updated_at)), actions);
     return row;
   }));
 }
 
 /** Seçili adayın ad kutusu ve "Kaydet" düğmesi; aynı ad varsa ikinci basış üstüne yazar. */
 export function saveRow(candidate, session) {
+  if (draft.id !== candidate.id) Object.assign(draft, { id: candidate.id, name: candidate.name ?? '', status: '', confirmFor: null });
+  const hadFocus = document.activeElement?.id === 'aday-kayit-adi';
   const wrapper = element('div', 'aday-kayit');
   const input = element('input', 'istek-alani aday-kayit-adi');
   input.id = 'aday-kayit-adi';
   input.maxLength = 80;
-  input.value = candidate.name ?? '';
+  input.value = draft.name;
   input.setAttribute('aria-label', 'Kaydedilecek ad');
   input.translate = false;
-  const status = element('span', 'soluk-not');
+  const status = element('span', 'soluk-not', draft.status);
   status.id = 'aday-kayit-durum';
-  const button = smallButton('Kaydet', async () => {
-    const overwrite = button.dataset.onay === 'bekliyor';
-    if (overwrite) confirmFirst(button);
+  const show = (text) => {
+    draft.status = text;
+    status.textContent = text;
+  };
+  const button = smallButton(draft.confirmFor === null ? 'Kaydet' : 'Üstüne yaz?', async () => {
+    // Üstüne yazma onayı sadece verildiği ad için geçerli; ad değiştiyse yeniden sorulur.
+    const overwrite = draft.confirmFor !== null && draft.confirmFor === input.value.trim();
+    draft.confirmFor = null;
+    button.textContent = 'Kaydet';
     try {
       const result = await saveStrategy(withDiscovery(candidate.code, session), overwrite, input.value);
-      status.textContent = `Kaydedildi: ${result.name}`;
+      show(`Kaydedildi: ${result.name}`);
       loadSavedList();
     } catch (error) {
       if (error.status === 409) {
-        confirmFirst(button, 'Üstüne yaz?');
-        status.textContent = `${error.message}. Üstüne yazmak için tekrar bas.`;
+        draft.confirmFor = input.value.trim();
+        button.textContent = 'Üstüne yaz?';
+        show(`${error.message}. Üstüne yazmak için tekrar bas.`);
       } else {
-        status.textContent = error.message;
+        show(error.message);
       }
     }
   });
   button.id = 'aday-kaydet';
   button.disabled = !candidate.result;
+  input.addEventListener('input', () => {
+    draft.name = input.value;
+    if (draft.confirmFor !== null) {
+      draft.confirmFor = null;
+      button.textContent = 'Kaydet';
+    }
+  });
   wrapper.append(element('span', 'alan-etiketi', 'Ad'), input, button, status);
+  if (hadFocus) requestAnimationFrame(() => input.focus());
   return wrapper;
 }
 
