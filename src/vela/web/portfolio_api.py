@@ -22,7 +22,6 @@ from pydantic import BaseModel, Field, model_validator
 
 import vela.ui.watchlists as watchlists
 from vela.data import membership
-from vela.data.symbols import get_symbol
 from vela.engine.multi_strategy import (HIGH_CORRELATION, combine_weights, normalize_allocation, return_correlation,
                                         similar_pairs, sleeve_weights)
 from vela.engine.portfolio import align_closes, equal_weight, run_portfolio
@@ -37,6 +36,7 @@ from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, lim
 from vela.web.portfolio_measure import lag_for_execution, portfolio_cash, portfolio_currencies, summary_metrics
 from vela.web.real_returns import inflation_between, real_return
 from vela.web.research_api import final_boundary
+from vela.web.universe import read_frame, universe
 from vela.web.risk_settings import RiskSettings, limit_drawdown, risk_notes, risk_summary, sized_positions
 import vela.data.fundamentals_pit as fundamentals_pit
 
@@ -106,22 +106,9 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
             if sleeve.symbol is not None:
                 targets.append({"symbols": [sleeve.symbol], "current": {sleeve.symbol}, "index": None})
                 continue
-            symbols = lists.get(sleeve.universe)
-            if not symbols:
-                raise HTTPException(400, f"Bilinmeyen ya da boş liste: {sleeve.universe}")
-            current = set(symbols)
-            symbols = list(symbols)
-            index = sleeve.universe if sleeve.universe in membership.INDEX_TAGS else None
-            if index:
-                events = membership.load_events() if events is None else events
-                for symbol in membership.former_members(index, events=events):
-                    try:
-                        get_symbol(symbol)
-                    except KeyError:
-                        continue
-                    if symbol not in current:
-                        symbols.append(symbol)
-            targets.append({"symbols": symbols, "current": current, "index": index})
+            members = universe(sleeve.universe, lists, events)  # üyelik değişiklikleri bir kez okunur
+            events = members.events if members.index else events
+            targets.append({"symbols": members.symbols, "current": members.current, "index": members.index})
         unique = list(dict.fromkeys(symbol for target in targets for symbol in target["symbols"]))
         if len(unique) > MAX_SYMBOLS:
             raise HTTPException(400, f"Karma testi en fazla {MAX_SYMBOLS} farklı sembolle yapılır ({len(unique)}).")
@@ -130,13 +117,9 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
         frames, failed = {}, {}
         prefetch(unique)  # eskimiş semboller aynı anda indirilir (08.12)
         for symbol in unique:
-            try:
-                frame = read_daily(symbol)
-            except Exception as exc:
-                failed[symbol] = f"Veri yüklenemedi: {getattr(exc, 'detail', None) or exc}"
-                continue
-            if frame.empty:
-                failed[symbol] = "Veri yüklenemedi."
+            frame, error = read_frame(read_daily, symbol)
+            if error:
+                failed[symbol] = error
             else:
                 frames[symbol] = frame
         if not frames:

@@ -16,9 +16,8 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
-import vela.ui.watchlists as watchlists
 from vela.data import membership
-from vela.data.symbols import display_name, get_symbol
+from vela.data.symbols import display_name
 from vela.engine.backtest import run_backtest, run_buy_and_hold
 from vela.metrics import equity_metrics, finite_or_none, trade_count
 from vela.engine.portfolio import align_closes, run_portfolio
@@ -32,6 +31,7 @@ from vela.web.history_api import remember
 from vela.web.portfolio_measure import lag_for_execution, portfolio_cash, portfolio_currencies
 from vela.web.real_returns import inflation_between, real_return
 from vela.web.research_api import final_boundary
+from vela.web.universe import read_frame, universe
 from vela.web.risk_settings import RiskSettings, limit_drawdown, risk_notes, risk_summary, sized_positions, stored_assumptions
 import vela.data.fundamentals_pit as fundamentals_pit
 from vela.validation.cross_symbol import summarize as cross_summary
@@ -101,40 +101,22 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             fundamentals_pit.want(body.code)  # fk() gibi oran varsa finansal veri indirilir (G-285)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
-        lists = watchlists.load_watchlists()
-        symbols = lists.get(body.universe)
-        if not symbols:
-            raise HTTPException(400, f"Bilinmeyen ya da boş liste: {body.universe}")
-        if len(symbols) > MAX_SYMBOLS:
-            raise HTTPException(400, f"Toplu test en fazla {MAX_SYMBOLS} sembolle yapılır ({body.universe}: {len(symbols)}).")
-        # Hayatta kalma yanılgısı (07.12): endeks listesinde eski üyeler de teste girer; herkes sadece üye olduğu
-        # günlerde pozisyon alır (`vela.data.membership`). Katalogda olmayan eski üye test edilemez.
-        point_in_time = body.universe in membership.INDEX_TAGS
-        events = membership.load_events() if point_in_time else None
-        current_members = set(symbols)
-        former = []
-        if point_in_time:
-            for symbol in membership.former_members(body.universe, events=events):
-                try:
-                    get_symbol(symbol)
-                except KeyError:
-                    continue
-                if symbol not in current_members:
-                    former.append(symbol)
-            symbols = list(symbols) + former
+        # Endeks listesinde eski üyeler de teste girer (hayatta kalma yanılgısı, 07.12; `web.universe`).
+        members = universe(body.universe)
+        listed = len(members.symbols) - len(members.former)
+        if listed > MAX_SYMBOLS:
+            raise HTTPException(400, f"Toplu test en fazla {MAX_SYMBOLS} sembolle yapılır ({body.universe}: {listed}).")
+        point_in_time, events, current_members, former = (members.index is not None, members.events, members.current,
+                                                          members.former)
+        symbols = members.symbols
 
         frames, failed, failed_reasons, data_warnings = {}, [], {}, {}
         prefetch(list(symbols))  # eskimiş semboller aynı anda indirilir (08.12)
         for symbol in symbols:
-            try:
-                frame = read_daily(symbol)
-                if frame.attrs.get("veri_uyarilari"):  # veri temizliğinin notları (data.quality)
-                    data_warnings[symbol] = list(frame.attrs["veri_uyarilari"])
-                reason = "Veri yüklenemedi."
-            except Exception as exc:  # indirilemeyen sembol atlanır; cevapta nedeniyle listelenir
-                frame = pd.DataFrame()
-                reason = f"Veri yüklenemedi: {getattr(exc, 'detail', None) or exc}"
-            if frame.empty:
+            frame, reason = read_frame(read_daily, symbol)
+            if frame is not None and frame.attrs.get("veri_uyarilari"):  # veri temizliğinin notları (data.quality)
+                data_warnings[symbol] = list(frame.attrs["veri_uyarilari"])
+            if reason:
                 failed.append(symbol)
                 failed_reasons[symbol] = reason
             else:
