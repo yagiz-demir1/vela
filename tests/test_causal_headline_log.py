@@ -14,11 +14,12 @@ from vela.data import news
 
 class Model:
     """Sahte Gemini: her başlığa bir satır döner. "Fed" geçen faiz artırımı, "Petrol" geçen petrol düşüşüdür (önemli);
-    diğerleri önemsizdir. `skip`: başlığında bu kelime geçenlere satır dönmez; `answer`: sabit cevap."""
+    diğerleri önemsizdir. `skip`: başlığında bu kelime geçenlere satır dönmez; `answer`: sabit cevap; `cut_over`: bundan çok başlık
+    sorulursa cevap yarıda kesilir."""
 
-    def __init__(self, fail: bool = False, skip: str = "", answer: str | None = None):
+    def __init__(self, fail: bool = False, skip: str = "", answer: str | None = None, cut_over: int = 0):
         self.prompts: list[str] = []
-        self.fail, self.skip, self.answer = fail, skip, answer
+        self.fail, self.skip, self.answer, self.cut_over = fail, skip, answer, cut_over
 
     def __call__(self, prompt: str, schema: dict | None = None) -> str:
         self.prompts.append(prompt)
@@ -39,6 +40,8 @@ class Model:
             else:
                 out.append({"n": int(number), "type": "diger", "region": "dunya", "important": False,
                             "summary": "Modelin yazdığı gereksiz özet."})
+        if self.cut_over and len(out) > self.cut_over:  # çıktı sınırına takılan cevap: JSON yarıda kalır
+            return json.dumps(out)[:-40]
         return json.dumps(out)
 
 
@@ -195,6 +198,31 @@ def test_undated_headline_still_in_the_feed_is_not_classified_again_after_seen_d
     assert len(model.prompts) == 1 and len(headline_log.load(tmp_path / headline_log.FILE)) == 1
 
 
+def _many(count=20, each=15):
+    feeds = tuple(news.Source(f"a{k}", f"Ajans {k}", "US", url=f"https://a{k}.example/rss") for k in range(count))
+    pages = {f"https://a{k}.example/rss": _feed(*((f"Fed haberi {k}-{j}", f"https://a{k}.example/{j}", "2026-12-12 10:00")
+                                                  for j in range(each))) for k in range(count)}
+    return feeds, pages
+
+
+def test_cut_answer_is_asked_again_in_two_halves(tmp_path):
+    feeds, pages = _many()
+    model = Model(cut_over=60)  # 100 başlıklık cevap kesilir, 50'lik sığar
+    summary = headline_log.update(tmp_path, model, fetch=lambda url: pages[url], today=NOW, feeds=feeds)
+    assert len(model.prompts) == 3 * (1 + 2) and summary["split"] == 3
+    assert summary["stored"] == 300 and summary["unlabelled"] == 0
+    assert len(_all(tmp_path)) == 300 and not _all(tmp_path).duplicated("url").any()
+
+
+def test_answer_that_stays_unusable_in_small_batches_is_an_error(tmp_path):
+    feeds, pages = _many()
+    model = Model(answer="[{")
+    with pytest.raises(ValueError, match="geçerli satır yok"):
+        headline_log.update(tmp_path, model, fetch=lambda url: pages[url], today=NOW, feeds=feeds)
+    assert [len(re.findall(r"^\d+\. \[", prompt, re.M)) for prompt in model.prompts] == [100, 50, 25, 12]
+    assert not list(tmp_path.glob("haber-*"))
+
+
 def test_model_error_writes_nothing_and_headlines_are_retried(tmp_path):
     with pytest.raises(RuntimeError, match="kota"):
         headline_log.update(tmp_path, Model(fail=True), fetch=_fetch, today=NOW, feeds=FEEDS)
@@ -246,7 +274,7 @@ def test_main_writes_why_the_model_answer_was_unusable(tmp_path, monkeypatch):
         model, last = "gemini-test", {"finish": "MAX_TOKENS", "tokens": 1200, "thoughts": 6992}
 
         def __init__(self, keys, **options):
-            pass
+            Proposer.options = options
 
         def ask(self, prompt, schema=None):
             return "[{"
@@ -259,6 +287,9 @@ def test_main_writes_why_the_model_answer_was_unusable(tmp_path, monkeypatch):
     assert headline_log.main(["--klasor", str(tmp_path)]) == 1
     summary = json.loads((tmp_path / headline_log.SUMMARY_FILE).read_text(encoding="utf-8"))
     assert "geçerli satır" in summary["error"] and summary["answer"] == Proposer.last
+    # 100 başlığın cevabı düşünme belirteçleriyle 8192 sınırına sığmadı (13.12): sınır yüksek, düşünme düşük istenir
+    assert Proposer.options == {"paid_fallback": False, "output_tokens": headline_log.OUTPUT_TOKENS, "thinking": "low"}
+    assert headline_log.OUTPUT_TOKENS >= 32768
 
 
 def test_main_without_key_exits_2(tmp_path, monkeypatch):

@@ -66,6 +66,26 @@ def test_last_answer_records_finish_reason_and_token_counts():
     assert gemini.last == {"finish": "", "tokens": 5, "thoughts": None}
 
 
+def test_output_limit_and_thinking_level_are_sent_only_when_asked():
+    http = FakeHttp([answer("[]"), answer("[]")])
+    keys = {"free": FREE, "paid": None}
+    GeminiProposer(keys, models=["m1"], opener=http).ask("soru")
+    config = http.requests[0]["body"]["generationConfig"]
+    assert config["maxOutputTokens"] == 8192 and "thinkingConfig" not in config
+    GeminiProposer(keys, models=["m1"], opener=http, output_tokens=32768, thinking="low").ask("soru")
+    config = http.requests[1]["body"]["generationConfig"]
+    assert config["maxOutputTokens"] == 32768 and config["thinkingConfig"] == {"thinkingLevel": "low"}
+
+
+def test_model_that_rejects_the_thinking_level_is_asked_again_without_it():
+    refused = http_error(400, {"error": {"code": 400, "message": "Thinking level is not supported for this model."}})
+    http = FakeHttp([refused, answer("[1]"), answer("[2]")])
+    gemini = GeminiProposer({"free": FREE, "paid": None}, models=["m1"], opener=http, thinking="low")
+    assert gemini.ask("soru") == "[1]" and gemini.ask("soru") == "[2]"
+    assert "thinkingConfig" in http.requests[0]["body"]["generationConfig"]
+    assert all("thinkingConfig" not in request["body"]["generationConfig"] for request in http.requests[1:])
+
+
 # --- Anahtarlar ----------------------------------------------------------------------------------
 
 def test_keys_from_file_with_comments_and_environment_first(tmp_path, monkeypatch):
