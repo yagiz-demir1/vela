@@ -1646,6 +1646,12 @@ Zincir motorunda sonuç en erken olaydan sonraki günden ölçülür (ileriye ba
 - Önemli kayıt (`haber-olaylari.csv`) ayrı dosya olarak kaldı: programın güncel durumu ve olay kütüphanesi onu okuyor, biçimi değişmedi. Genel kayıt aylık CSV'dir (yılda tahmini 40–60 MB; tek dosya GitHub'ın 50 MB uyarı sınırına bir yılda dayanırdı).
 - Özet sadece önemli başlıkta yazdırılır (cevap uzunluğu ve saklama boyutu); çağrı başına başlık 150'den 100'e indi (her başlığa satır dönen cevap çıktı sınırına takılmasın). Hiç geçerli satır içermeyen cevap hata sayılır: kesilmiş cevap yüzünden başlıklar "görüldü" olup kaybolmasın.
 
+## 13.12: Başlık kaydında düşük düşünme düzeyi ve yüksek çıktı sınırı (G-788)
+
+- Karar: başlık kaydı Gemini'den çıktı sınırını 32768, düşünme düzeyini `low` ister. Diğer kullanımlar (strateji fikri, zincir önerisi, canlı tarama) değişmedi.
+- Neden: düşünme belirteçleri çıktı sınırına sayılır (Gemini belgesi; gerçek çalışmada ölçüldü: düşünme 5.865 + cevap 2.312 = 8.192, bitiş nedeni MAX_TOKENS). 100 başlığa satır dönen cevap ~6–7 bin belirteç tutar; varsayılan düşünmeyle 8192'ye sığmaz. Başlığı sabit türe çevirmek derin akıl yürütme istemez; düşük düzey süreyi de kısaltır.
+- Güvence: cevap yine kesilirse grup ikiye bölünüp yeniden sorulur (her şeyi tek hatada durdurmamak için); bölünme sayısı özette `split` olarak görünür, sürekli > 0 ise çağrı başına başlık sayısı düşürülmelidir.
+
 ## 13.12: Olay etkileri önceden hesaplanır; ham p saklanır, düzeltme okuyan tarafta (G-787)
 
 - Karar: her olay türü × her fiyat serisi ölçümü haftada bir GitHub'da (gizli vela-veri) hesaplanıp `veri-paketi` sürümüne yazılır. Gecelik değil haftalık: tam tablo dakikalar sürer, gizli depoda Actions ayda 2000 dakikayla sınırlı; olay etkisi oranları haftadan haftaya az değişir.

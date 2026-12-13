@@ -5604,6 +5604,20 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 
 **Kapsam dışı:** Önemli konular için ayrıntılı ikinci geçiş (aktör, yön, büyüklük, etkilenen varlık); Haberler sayfası (G-784).
 
+## [x] G-788: Tarama: çıktı sınırında kesilen model cevabı
+
+**Amaç:** İki katmanlı ilk gerçek tarama "model cevabında hiçbir geçerli satır yok" ile düştü (13.12). Gerçek çalışmada ölçülen neden: bitiş nedeni `MAX_TOKENS`; düşünme 5.865 + cevap 2.312 belirteç = 8.192 sınırı. 100 başlığın cevabı sığmıyor.
+
+**Bitme şartı (test):**
+- Başlık kaydı Gemini'den çıktı sınırını `OUTPUT_TOKENS` (≥ 32768) ve düşünme düzeyini `low` ister; diğer kullanımların isteği değişmez.
+- Düşünme düzeyini reddeden model (HTTP 400) düzeysiz yeniden sorulur.
+- Hiç geçerli satır dönmeyen grup ikiye bölünüp yeniden sorulur; yarılar `MIN_BATCH`'ten küçük kalacaksa hata, hiçbir dosya yazılmaz.
+- Hata olursa özet son cevabın bitiş nedenini ve belirteç sayılarını (`answer`) içerir.
+
+**Dokunulacak dosyalar:** `src/vela/research/gemini.py`, `src/vela/causal/headline_log.py`, ilgili testler
+
+**Kapsam dışı:** İstem ve sınıflama kuralları; canlı tarama (`headlines.run`).
+
 ## [x] G-787: Önceden hesaplanmış olay etkileri tablosu (her olay türü × her seri)
 
 **Amaç:** Yağız (13.12): "ilişki istatistiği kısmı için büyük kısmını önceden arşivlemiş ve tamamlamış olalım; çok derin aramalar sadece spesifik hisse düzeyinde istenince yapılır". Her olay türü × her fiyat serisi için olay etkisi ölçümü haftada bir GitHub'da hesaplanır ve `veri-paketi` sürümüne yazılır.
