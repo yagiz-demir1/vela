@@ -3,6 +3,7 @@
 import io
 import zipfile
 from datetime import date
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -183,6 +184,23 @@ def test_main_prints_the_result_and_fails_on_error(tmp_path, monkeypatch, capsys
     monkeypatch.setattr(ucdp, "fetch_text", lambda url: "<html></html>")
     assert ucdp.main() == 1
     assert "hata" in capsys.readouterr().out
+
+
+def test_repo_file_is_consistent():
+    """Depodaki dosya (testler VELA_JEOPOLITIK_DIR'i geçici klasöre çevirir; bu yüzden yol açıkça verilir). Bilinen
+    günler aralıkla sınanır: kaynak geçmiş sayıları sonradan düzeltebilir."""
+    frame = ucdp.load(Path(__file__).resolve().parents[1] / "veri" / "jeopolitik")
+    ucdp.check(frame, frame.index.max().date(), frame)
+    assert frame.index.min() == ucdp.START and frame.index.max() >= pd.Timestamp("2026-10-31")
+    assert list(frame.index) == list(pd.date_range(frame.index.min(), frame.index.max()))  # gün atlanmamış
+    for scope in ("tr", "ortadogu", "rusya_ukrayna"):  # her kapsam dünyanın parçası
+        assert (frame[f"{scope}_olay"] <= frame["dunya_olay"]).all() and (frame[f"{scope}_olu"] <= frame["dunya_olu"]).all()
+    assert (frame["dunya_olay"] > 0).mean() > 0.999 and (frame.loc[frame["dunya_olay"] == 0, "dunya_olu"] == 0).all()
+    assert frame["dunya_olay"].iloc[-30:].min() >= 20  # son ay eksik günlerle bitmiyor (taşan aralıklı olaylar)
+    assert 2500 <= frame.loc["2001-09-11", "dunya_olu"] <= 3500  # 11 Eylül
+    assert 200 <= frame.loc["2022-02-24", "rusya_ukrayna_olu"] <= 600  # Ukrayna'nın işgali
+    assert 1000 <= frame.loc["2023-10-07", "ortadogu_olu"] <= 2000  # 7 Ekim
+    assert 80 <= frame.loc["2015-10-10", "tr_olu"] <= 160  # Ankara gar saldırısı
 
 
 # --- hizalı tablo ----------------------------------------------------------------------------------------------------------
