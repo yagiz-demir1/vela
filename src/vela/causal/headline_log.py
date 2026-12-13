@@ -62,6 +62,7 @@ SYNC_MINUTES = 60  # program kaydı en çok saatte bir indirir (kayıt saatte bi
 PROMPT_VERSION = "3"  # 2 (G-786): her başlığa bir satır, `important` alanı. 3 (G-791): onaylanan haber türleri
 RECLASSIFY_MAX = 1000  # bir çalışmada yeniden sınıflanan en çok eski sürüm satırı (10 model çağrısı)
 RECLASSIFY_DAYS = 45  # bundan eski satır kendiliğinden yeniden sınıflanmaz (çağrı sayısı geçmişle birlikte büyümesin)
+RECLASSIFY_FAILURES = 2  # yeniden sınıflamada art arda bu kadar grup hata verirse kalanı sonraki çalışmaya bırakılır
 LEGACY_UNDATED = ("1", "2")  # bu istem sürümlerinde tarihsiz kaynakların ilk listesi tarama günüyle kayda girmişti
 BASELINE_HOURS = 2  # o sürümlerde kaynağın ilk görülmesinden bu kadar saat içindeki tarihsiz satır "ilk liste" sayılır
 SEEN_DAYS = 4
@@ -268,17 +269,22 @@ def _row_key(frame: pd.DataFrame) -> pd.Series:
 
 
 def _reclassify(general: dict[str, pd.DataFrame], ask: Callable[..., str], catalog: list[dict], codes: list[str],
-                moment: pd.Timestamp, model: Callable[[], str]) -> tuple[dict[str, pd.DataFrame], set[str], dict]:
+                moment: pd.Timestamp, model: Callable[[], str], *,
+                whole: bool = True) -> tuple[dict[str, pd.DataFrame], set[str], dict]:
     """Genel kayıttaki eski istem sürümü satırlarını bugünkü tür listesiyle yeniden sınıflar (G-791).
 
-    `general`: dosya adı → satırlar (son aylar). Dönen: (değişen dosyalar, dokunulan satırların kimlikleri, özet
-    {reclassified, dropped, stale, reclassify_error?}). Kurallar:
+    `general`: dosya adı → satırlar (son aylar); `whole`: bunlar genel kaydın tamamı mı. Dönen: (değişen dosyalar,
+    dokunulan satırların kimlikleri, özet {reclassified, dropped, stale, reclassify_error?}). Kurallar:
     - Sadece son `RECLASSIFY_DAYS` günün satırları, en yeni görülenden başlayarak, bir çalışmada en çok `RECLASSIFY_MAX`.
     - Satırın görülme zamanı, tarihi, başlığı ve bağlantısı değişmez; tür, bölge, önem, özet, model ve sürüm yenilenir.
+    - Modelin satır dönmediği başlık yeniden sorulmaz: eski türü bugünkü listede duruyorsa eski etiketi (tür, bölge, önem,
+      özet, model) kalır; listeden kalkmışsa türsüz ve önemsiz yazılır.
     - `LEGACY_UNDATED` sürümlerinde tarihsiz kaynakların ilk listesi (kaynağın ilk görülmesinden `BASELINE_HOURS` saat
       içindeki tarihsiz satırlar; ör. TCMB'nin 2024'e uzanan karar listesi) tarama günüyle kayda girmişti: bunlar
-      yeniden sınıflanmaz, kayıttan çıkarılır (`dropped`).
-    - Model hata verirse o ana kadar biten gruplar kalır, gerisi sonraki çalışmaya kalır (`reclassify_error`)."""
+      yeniden sınıflanmaz, kayıttan çıkarılır (`dropped`). Kaynağın ilk görülmesi ancak kaydın tamamı yüklüyse bilinir:
+      `whole` False ise (daha eski ay dosyaları var) hiçbir satır çıkarılmaz, hepsi yeniden sınıflanır.
+    - Model bir grupta hata verirse o grup sonraki çalışmaya kalır, diğer gruplar sürer (`reclassify_error`: ilk hata);
+      art arda `RECLASSIFY_FAILURES` grup hata verirse (kota, bağlantı) kalanı denenmez."""
     counts: dict = {"reclassified": 0, "dropped": 0, "stale": 0}
     if not general:
         return {}, set(), counts
@@ -287,27 +293,34 @@ def _reclassify(general: dict[str, pd.DataFrame], ask: Callable[..., str], catal
     old = (frame["prompt_version"] != PROMPT_VERSION) & (seen >= moment - pd.Timedelta(days=RECLASSIFY_DAYS))
     undated = frame["published_utc"] == ""
     first = seen.groupby(frame["source"]).transform("min")
-    legacy = (old & undated & frame["prompt_version"].isin(LEGACY_UNDATED)
+    legacy = (old & undated & frame["prompt_version"].isin(LEGACY_UNDATED) & whole
               & ~frame["source"].isin(set(frame.loc[~undated, "source"]))  # tarihli akışın tek tük tarihsiz başlığı değil
               & (seen - first <= pd.Timedelta(hours=BASELINE_HOURS)))
     todo = frame[old & ~legacy].assign(_seen=seen[old & ~legacy]).sort_values("_seen", ascending=False, kind="stable")
     counts["stale"] = len(todo)
     todo = todo.head(RECLASSIFY_MAX)
     touched = set(_row_key(frame[legacy]))
-    done = 0
+    valid = {*codes, events.OTHER}
+    done = failures = 0
     for start in range(0, len(todo), BATCH):
         part = todo.iloc[start:start + BATCH]
+        before = part.to_dict("records")
         rows = [{"title": row["title"], "url": row["url"], "source": row["source"], "topic": row["topic"],
-                 "date": row["date"], "published": row["published_utc"]} for row in part.to_dict("records")]
+                 "date": row["date"], "published": row["published_utc"]} for row in before]
         try:
             got, _, _ = _classify(ask, rows, catalog, codes, moment)
-        except Exception as error:  # noqa: BLE001 — yeni başlıkların kaydı bu yüzden durmaz; kalan sonraki çalışmada
-            counts["reclassify_error"] = f"{type(error).__name__}: {error}"[:300]
-            break
+        except Exception as error:  # noqa: BLE001 — yeni başlıkların kaydı bu yüzden durmaz; grup sonraki çalışmada
+            counts.setdefault("reclassify_error", f"{type(error).__name__}: {error}"[:300])
+            failures += 1
+            if failures >= RECLASSIFY_FAILURES:
+                break
+            continue
+        failures = 0
         name = model()
-        new = pd.DataFrame([{**row, "seen_utc": seen_utc, "model": name if row["type"] else "",
-                             "prompt_version": PROMPT_VERSION}
-                            for row, seen_utc in zip(got, part["seen_utc"], strict=True)], columns=list(ALL_COLUMNS))
+        new = pd.DataFrame([{**was, "prompt_version": PROMPT_VERSION} if not row["type"] and was["type"] in valid
+                            else {**row, "seen_utc": was["seen_utc"], "model": name if row["type"] else "",
+                                  "prompt_version": PROMPT_VERSION}
+                            for row, was in zip(got, before, strict=True)], columns=list(ALL_COLUMNS))
         touched |= set(_row_key(part))
         frame.loc[part.index, list(ALL_COLUMNS)] = new.to_numpy()
         done += len(part)
@@ -336,7 +349,8 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
     seen = _seen(None if first else folder / SEEN_FILE, log, moment)
     rows, failed = headlines.collect(fetch or news.default_fetch, moment, sources() if feeds is None else feeds,
                                      limit=COLLECT_LIMIT, per_feed=PER_FEED)
-    general = {path.name: load(path, ALL_COLUMNS) for path in _all_files(folder)[-2:]}  # RECLASSIFY_DAYS iki aya sığar
+    files = _all_files(folder)
+    general = {path.name: load(path, ALL_COLUMNS) for path in files[-2:]}  # RECLASSIFY_DAYS iki aya sığar
     known = set(seen["key"])
     # G-791: tarihsiz kaynağın (hiçbir başlığında yayın zamanı yok; TCMB duyuruları gibi) ilk görülen listesi yıllar
     # öncesine uzanabilir ve hepsi tarama gününe yazılırdı. İlk liste sadece hatırlanır; sonradan eklenen başlık kayda girer.
@@ -367,7 +381,8 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
     stored = pd.DataFrame([{**row, "seen_utc": stamp, "model": used_model if row["type"] else "",
                             "prompt_version": PROMPT_VERSION} for row in kept], columns=list(ALL_COLUMNS))
     added = stored[stored["important"] == "1"][list(COLUMNS)]
-    changed, touched, redone = _reclassify(general, ask, catalog, codes, moment, name)  # hata yükseltmez
+    changed, touched, redone = _reclassify(general, ask, catalog, codes, moment, name,  # hata yükseltmez
+                                           whole=len(files) <= len(general))
     if first and len(log):  # önemli kaydın eski satırları genel kayıtta da bulunsun
         _append_all(folder, log.assign(important="1")[list(ALL_COLUMNS)])
     for file, part in changed.items():
@@ -383,7 +398,7 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
         log = pd.concat([log, added], ignore_index=True) if len(log) else added
     if len(added) or touched:
         _write(log, folder / FILE)
-    if len(log):  # küçük dosya: kayıt büyüse de programın indirdiği boyut sabit kalır
+    if len(log) or touched:  # küçük dosya: kayıt büyüse de programın indirdiği boyut sabit kalır (boşalan kayıtta da yenilenir)
         _write(log[(_at(log["seen_utc"]) >= moment - pd.Timedelta(days=RECENT_DAYS)).to_numpy()], folder / RECENT_FILE)
     # akışta hâlâ duran başlığın zamanı yenilenir: tarihsiz akışların (TCMB, Investing) eski başlıkları SEEN_DAYS sonra
     # yeniden sınıflanmasın; başlık akıştan düştükten SEEN_DAYS gün sonra unutulur

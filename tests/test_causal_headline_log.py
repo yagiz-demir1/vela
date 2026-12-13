@@ -417,6 +417,79 @@ def test_failed_reclassification_does_not_block_new_headlines(tmp_path, monkeypa
     assert len(after) == len(before) + 1 and (after["prompt_version"] == "2").sum() == len(before)
 
 
+def _tcmb(seen, *numbers, important="1"):
+    base = {"published_utc": "", "date": "2026-12-12", "source": "TCMB PPK kararları", "topic": "ekonomi", "region": "tr",
+            "type": "diger", "summary": "Eski karar.", "model": "eski-model", "prompt_version": "2", "important": important,
+            "seen_utc": seen}
+    return pd.DataFrame([{**base, "title": f"Faiz Duyurusu ({number})", "url": f"https://tcmb.example/{number}"}
+                         for number in numbers], columns=list(headline_log.ALL_COLUMNS))
+
+
+@pytest.mark.parametrize("old_type, kept", [("faiz_artis:USD", True), ("jeopolitik:secim", False)])
+def test_row_the_model_skips_at_reclassification_keeps_its_label_if_the_type_still_exists(tmp_path, monkeypatch, old_type, kept):
+    _legacy(tmp_path, monkeypatch)
+    for name, columns in ((headline_log.all_file("2026-12"), headline_log.ALL_COLUMNS), (headline_log.FILE, headline_log.COLUMNS)):
+        rows = headline_log.load(tmp_path / name, columns)
+        rows.loc[rows["title"].str.contains("FED"), "type"] = old_type
+        rows.to_csv(tmp_path / name, index=False)
+    model = Model(skip="fed")
+    summary = headline_log.update(tmp_path, model, fetch=_fetch, today=NOW + pd.Timedelta(hours=4), feeds=FEEDS)
+    row = _all(tmp_path).query("title.str.contains('FED')").iloc[0]
+    assert row["prompt_version"] == headline_log.PROMPT_VERSION and summary["stale"] == 0  # yeniden sorulmaz
+    log = headline_log.load(tmp_path / headline_log.FILE)
+    if kept:  # tür hâlâ listede: eski etiket, özet ve önem kalır
+        assert row["type"] == old_type and row["important"] == "1" and row["model"] == "eski-model"
+        assert log["title"].str.contains("FED").sum() == 1 and "Fed faizi artırdı." in set(log["summary"])
+    else:  # tür listeden kalktı: türsüz, önemsiz
+        assert row["type"] == "" and row["important"] == "0" and not log["title"].str.contains("FED").any()
+    headline_log.update(tmp_path, model, fetch=_fetch, today=NOW + pd.Timedelta(hours=8), feeds=FEEDS)
+    assert len(model.prompts) == 1
+
+
+def test_a_failing_group_does_not_stop_the_other_groups(tmp_path, monkeypatch):
+    _legacy(tmp_path, monkeypatch)
+    monkeypatch.setattr(headline_log, "BATCH", 2)
+    model = Model(fail_on="Celebrity news")
+    summary = headline_log.update(tmp_path, model, fetch=_fetch, today=NOW + pd.Timedelta(hours=4), feeds=FEEDS)
+    assert summary["reclassified"] == 2 and summary["stale"] == 2 and "kota" in summary["reclassify_error"]
+    assert len(model.prompts) == 2
+    versions = dict(zip(_all(tmp_path)["title"], _all(tmp_path)["prompt_version"]))
+    assert versions["Celebrity news"] == "2" and versions["Petrol sert düştü"] == headline_log.PROMPT_VERSION
+
+
+def test_reclassification_stops_after_consecutive_failing_groups(tmp_path, monkeypatch):
+    """Kota ya da bağlantı sorunu: her grubu tek tek denemek çalışmayı uzatır, kalan sonraki çalışmaya kalır."""
+    _legacy(tmp_path, monkeypatch)
+    monkeypatch.setattr(headline_log, "BATCH", 1)
+    model = Model(fail_on="[")  # her çağrı hata verir
+    summary = headline_log.update(tmp_path, model, fetch=_fetch, today=NOW + pd.Timedelta(hours=4), feeds=FEEDS)
+    assert len(model.prompts) == headline_log.RECLASSIFY_FAILURES < 4
+    assert summary["reclassified"] == 0 and summary["stale"] == 4 and "kota" in summary["reclassify_error"]
+
+
+def test_legacy_undated_rows_are_not_dropped_when_older_months_exist(tmp_path, monkeypatch):
+    """Kaynağın ilk görülmesi ancak bütün genel kayıt yüklüyse bilinir: daha eski ay dosyaları varsa satır çıkarılmaz."""
+    _legacy(tmp_path, monkeypatch)
+    path = tmp_path / headline_log.all_file("2026-12")
+    rows = headline_log.load(path, headline_log.ALL_COLUMNS)
+    pd.concat([rows, _tcmb(rows["seen_utc"].iloc[0], "2024-01")], ignore_index=True).to_csv(path, index=False)
+    for month in ("2026-10", "2026-11"):
+        _tcmb(f"{month}-05T10:00:00Z", f"{month}-x", important="0").to_csv(tmp_path / headline_log.all_file(month), index=False)
+    summary = headline_log.update(tmp_path, Model(), fetch=_fetch, today=NOW + pd.Timedelta(hours=4), feeds=FEEDS)
+    assert summary["dropped"] == 0 and "Faiz Duyurusu (2024-01)" in set(_all(tmp_path)["title"])
+
+
+def test_recent_file_is_rewritten_when_every_event_row_is_removed(tmp_path):
+    seen = "2026-12-12T12:00:00Z"
+    rows = _tcmb(seen, "2024-01", "2025-05")
+    rows.to_csv(tmp_path / headline_log.all_file("2026-12"), index=False)
+    for name in (headline_log.FILE, headline_log.RECENT_FILE):
+        rows[list(headline_log.COLUMNS)].to_csv(tmp_path / name, index=False)
+    summary = headline_log.update(tmp_path, Model(), fetch=_fetch, today=NOW, feeds=())
+    assert summary["dropped"] == 2 and summary["total"] == 0
+    assert headline_log.load(tmp_path / headline_log.FILE).empty and headline_log.load(tmp_path / headline_log.RECENT_FILE).empty
+
+
 def test_archive_follows_reclassified_and_dropped_rows(tmp_path, monkeypatch):
     from vela.causal import headline_archive
 
