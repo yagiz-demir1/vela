@@ -71,14 +71,6 @@ Saatler UTC'dir (Berlin kışın +1, yazın +2). Hiçbiri ana dala doğrudan yaz
 
 ## Kullanım
 
-### Komut Satırı (CLI)
-
-Bir stratejiyi belirli bir varlık için test etmek:
-
-```bash
-python -m vela.run --ticker THYAO.IS --strategy ma_crossover --start 2024-01-01
-```
-
 ### Arayüz (web)
 
 Yeni web arayüzü (grafik, izleme listesi; TradingView benzeri):
