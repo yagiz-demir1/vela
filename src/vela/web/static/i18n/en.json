@@ -2269,6 +2269,8 @@
     "Haber siteleri: CNBC, MarketWatch, Investing.com, Bloomberg HT ve AA'nın RSS başlıkları okunur, Gemini önemli olanları seçer ve ilk 5 önemli başlığın sayfasını okuyup özeti kesinleştirir (ücretsiz anahtar yeter; haber metni saklanmaz). Google araması: Gemini hedef için Google'da arar (ücretli anahtar ister, anahtarlar.env: GEMINI_UCRETLI_API_KEY; aramalar aylık sınıra sayılır).": "News sites: RSS headlines from CNBC, MarketWatch, Investing.com, Bloomberg HT and AA are read and Gemini picks the important ones, then reads the pages of the first 5 important headlines to settle the summary (a free key is enough; article text is not stored). Google search: Gemini searches Google for the target (needs a paid key, anahtarlar.env: GEMINI_UCRETLI_API_KEY; searches count toward the monthly cap).",
     "Haber siteleri (RSS, ücretsiz)": "News sites (RSS, free)",
     "Google araması (ücretli)": "Google search (paid)",
+    "Haber olay kaydı kullanıldı: son 48 saatte {} önemli başlık (GitHub'da saatte bir sınıflanır).": "News event log used: {1} important headlines in the last 48 hours (classified hourly on GitHub).",
+    "Haber olay kaydından: başlık GitHub'da bir kez sınıflandı; özet ve tür sadece başlıktan.": "From the news event log: the headline was classified once on GitHub; summary and type come from the headline only.",
     "Başlıklar son 3 saat içinde taranmıştı; o sonuç kullanıldı.": "The headlines were scanned within the last 3 hours; that result was used.",
     "Okunamayan kaynaklar:": "Unreadable sources:",
     "Tarama zamanı:": "Scan time:",

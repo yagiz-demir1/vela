@@ -5540,3 +5540,15 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 **Dokunulacak dosyalar:** `src/vela/causal/headline_log.py`, `src/vela/causal/headlines.py`, `tests/test_causal_headline_log.py`, `tests/test_causal_headlines.py`
 
 **Kapsam dışı:** Programın kaydı indirmesi (G-781), olay türlerinin İlişki istatistiğinde neden olması (G-782).
+
+## [x] G-781: Program haber olay kaydını indirir ve güncel durumda kullanır
+
+**Hedef:** Güncel durum sorusu `kayit/haber-olaylari` dalındaki kaydı en çok saatte bir indirir (aynı salt okunur anahtar); kaydın son çalışması 3 saatten yeniyse başlıklar yeniden sınıflanmaz, kayıttan okunur.
+
+**Bitme şartı (test):**
+- Anahtar varken dosya indirilir ve yerelde saklanır; anahtar yoksa canlı tarama eskisi gibi çalışır.
+- Kaydın son çalışması 3 saatten yeniyse güncel durum kipinde model çağrılmaz; eskiyse, yoksa ya da "Yeniden tara"da canlı tarama.
+
+**Dokunulacak dosyalar:** `src/vela/causal/headline_log.py`, `src/vela/causal/headlines.py`, `src/vela/web/causal_event_api.py`, `src/vela/web/static/js/causal-ask.js`, `src/vela/web/static/i18n/en.json`, `de.json`, `tests/test_causal_headline_log.py`
+
+**Kapsam dışı:** Olay türlerinin neden olarak ölçülmesi (G-782).
