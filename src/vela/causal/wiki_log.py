@@ -41,7 +41,7 @@ from pathlib import Path
 import pandas as pd
 
 from vela.causal import events, headline_log, propose, situation
-from vela.data import wiki_events
+from vela.data import pack, wiki_events
 from vela.data.atomic import atomic_write_text, atomic_write_with
 
 PROMPT_VERSION = "1"
@@ -55,7 +55,6 @@ MAX_FAILURES = 3  # bu kadar çağrı hata verince kalan günler sonraki çalı�
 PREFIX = "wiki-olaylar-"
 MANIFEST = "wiki-olaylar-liste.json"
 SUMMARY_FILE = "wiki-olay-ozet.json"
-VERSION = 1
 COLUMNS = ("date", "category", "topics", "text", "links", "sources", "type", "region", "important", "model",
            "prompt_version")
 CATEGORIES = ("category", "type", "region", "important", "model", "prompt_version")  # az farklı değer: sözlük kodlaması
@@ -151,20 +150,12 @@ def _classify(ask: Callable[..., str], items: list[dict], catalog: list[dict], c
 
 
 def read_manifest(folder: str | os.PathLike) -> dict:
-    try:
-        manifest = json.loads((Path(folder) / MANIFEST).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {"version": VERSION, "files": {}}
-    return manifest if isinstance(manifest, dict) and isinstance(manifest.get("files"), dict) else {
-        "version": VERSION, "files": {}}
+    """Kayıt listesi (`{version, files: {ad: {sha256, bytes, rows, days}}}`); yoksa boş liste."""
+    return pack.read_manifest(folder, MANIFEST)
 
 
 def _sha(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for block in iter(lambda: handle.read(1 << 20), b""):
-            digest.update(block)
-    return digest.hexdigest()
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def _checked(folder: Path, name: str, entry: dict) -> pd.DataFrame:
