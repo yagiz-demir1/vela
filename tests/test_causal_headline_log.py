@@ -205,8 +205,17 @@ def test_broken_download_keeps_the_old_files(tmp_path):
     assert headline_log.download(tmp_path, get=down, secret="anahtar")["status"] == "hata"
 
 
+def test_download_prefers_the_small_recent_file_and_falls_back_to_the_full_log(tmp_path):
+    both = Remote({headline_log.SUMMARY_FILE: json.dumps(SUMMARY), headline_log.RECENT_FILE: _log_csv(ROWS[:2]),
+                   headline_log.FILE: _log_csv(ROWS)})
+    assert headline_log.download(tmp_path, get=both, secret="anahtar")["rows"] == 2  # G-783: son günlerin dosyası
+    assert not any(f"/{headline_log.FILE}?" in url for url in both.calls)
+    old = Remote({headline_log.SUMMARY_FILE: json.dumps(SUMMARY), headline_log.FILE: _log_csv(ROWS)})
+    assert headline_log.download(tmp_path, get=old, secret="anahtar")["rows"] == 4  # eski iş akışı: kaydın tamamı
+
+
 def test_stored_downloads_at_most_once_an_hour(tmp_path):
-    remote = Remote({headline_log.SUMMARY_FILE: json.dumps(SUMMARY), headline_log.FILE: _log_csv(ROWS)})
+    remote = Remote({headline_log.SUMMARY_FILE: json.dumps(SUMMARY), headline_log.RECENT_FILE: _log_csv(ROWS)})
     got = headline_log.stored(tmp_path, get=remote, secret="anahtar", now=NOW)
     assert got["time"] == SUMMARY["time"] and len(got["rows"]) == 4 and got["failed"] == {"BoJ": "bozuk"}
     headline_log.stored(tmp_path, get=remote, secret="anahtar", now=NOW + pd.Timedelta(minutes=30))

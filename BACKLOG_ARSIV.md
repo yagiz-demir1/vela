@@ -5552,3 +5552,21 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 **Dokunulacak dosyalar:** `src/vela/causal/headline_log.py`, `src/vela/causal/headlines.py`, `src/vela/web/causal_event_api.py`, `src/vela/web/static/js/causal-ask.js`, `src/vela/web/static/i18n/en.json`, `de.json`, `tests/test_causal_headline_log.py`
 
 **Kapsam dışı:** Olay türlerinin neden olarak ölçülmesi (G-782).
+
+## [x] G-783: Haber olay arşivi: aylık dosyalar, içerik listesi, bütünlük özeti
+
+**Hedef:** Haber olay kaydı tek büyüyen CSV yerine aylık sıkıştırılmış dosyalar ve içerik listesiyle arşivlenir; program sadece değişen ayı indirir ve özetini doğrular.
+
+**Bitme şartı (test):**
+- Satırlar görüldükleri ayın dosyasına yazılır; içerik listesi dosya başına sha256, bayt, satır sayısı tutar.
+- Aynı satırlar yeniden verilince hiçbir dosya yazılmaz; yeni satır sadece kendi ayını yeniden yazar.
+- Aynı başlık ayda bir kez yer alır.
+- Eski ay dosyaları yerelde yokken (sadece içerik listesi) arşiv uzatılabilir.
+- Bozuk dosya `verify` ile bulunur, `read` okumaz.
+- Bir yıllık örnek veri CSV'nin yarısından küçüktür ve 2 saniyeden kısa sürede okunur.
+- `pack_sync.sync` arşivi indirir ve ikinci eşitlemede sadece değişen ayı ister.
+- Kaydın son 7 günü ayrı küçük dosyaya yazılır; program güncel durum için onu indirir.
+
+**Dokunulacak dosyalar:** `src/vela/causal/headline_archive.py`, `src/vela/causal/headline_log.py`, `tests/test_causal_headline_archive.py`, `tests/test_causal_headline_log.py`
+
+**Kapsam dışı:** Haberler sayfasında Akış ve Arşiv bölümleri (G-784), olay kütüphanesi paketi.

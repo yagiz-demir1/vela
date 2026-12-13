@@ -37,6 +37,8 @@ from vela.data.atomic import atomic_write_text
 
 FILE = "haber-olaylari.csv"
 SEEN_FILE = "haber-gorulen.csv"
+RECENT_FILE = "haber-olaylari-son.csv"  # kaydın son `RECENT_DAYS` günü: program güncel durum için sadece bunu indirir (G-783)
+RECENT_DAYS = 7
 SUMMARY_FILE = "haber-olay-ozet.json"
 DOWNLOAD_FILE = "haber-olay-indirme.json"  # programda: son indirme zamanı (G-781)
 REMOTE_URL = "https://api.github.com/repos/yagiz-demir1/vela-veri/contents/{name}?ref=kayit/haber-olaylari"
@@ -164,7 +166,7 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
            feeds: tuple[news.Source, ...] | None = None, model: Callable[[], str] | str = "") -> dict:
     """Akışları okur, yeni başlıkları `BATCH`'lik çağrılarla sınıflar, önemlileri kayda ekler. Dönen özet: {time, scanned, new,
     added, rejected, failed, model, total}. Hiçbir akış okunamazsa `headlines.Unreadable`; model hata verirse hata
-    yükselir ve hiçbir dosya değişmez."""
+    yükselir ve hiçbir dosya değişmez. Kaydın son `RECENT_DAYS` günü ayrıca `RECENT_FILE`'a yazılır."""
     folder = Path(folder)
     moment = pd.Timestamp(today if today is not None else situation.now()).tz_localize(None).floor("s")
     stamp = moment.strftime(situation.STAMP)
@@ -188,14 +190,17 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
     added = pd.DataFrame([{**row, "seen_utc": stamp, "model": used_model, "prompt_version": PROMPT_VERSION}
                           for row in kept], columns=list(COLUMNS))
     if len(added):
-        _write(pd.concat([log, added], ignore_index=True) if len(log) else added, folder / FILE)
+        log = pd.concat([log, added], ignore_index=True) if len(log) else added
+        _write(log, folder / FILE)
+    if len(log):  # küçük dosya: kayıt büyüse de programın indirdiği boyut sabit kalır
+        _write(log[(_at(log["seen_utc"]) >= moment - pd.Timedelta(days=RECENT_DAYS)).to_numpy()], folder / RECENT_FILE)
     # akışta hâlâ duran başlığın zamanı yenilenir: tarihsiz akışların (TCMB, Investing) eski başlıkları SEEN_DAYS sonra
     # yeniden sınıflanmasın; başlık akıştan düştükten SEEN_DAYS gün sonra unutulur
     seen = pd.concat([pd.DataFrame({"key": [headlines._key(r["title"]) for r in rows], "seen_utc": stamp}), seen],
                      ignore_index=True).drop_duplicates("key")
     _write(seen, folder / SEEN_FILE)
     return {"time": stamp, "scanned": len(rows), "new": len(fresh), "added": len(added), "rejected": rejected,
-            "failed": failed, "model": used_model, "prompt_version": PROMPT_VERSION, "total": len(log) + len(added)}
+            "failed": failed, "model": used_model, "prompt_version": PROMPT_VERSION, "total": len(log)}
 
 
 def probe(fetch: news.Fetch | None = None, feeds: tuple[news.Source, ...] | None = None) -> list[dict]:
@@ -233,11 +238,15 @@ def download(folder: str | os.PathLike, *, get: news_sync.Get | None = None, sec
         summary = json.loads(get(REMOTE_URL.format(name=SUMMARY_FILE), secret))
         if not isinstance(summary, dict) or not isinstance(summary.get("time"), str):
             raise ValueError("özet dosyası beklenmedik")
-        try:
-            raw = get(REMOTE_URL.format(name=FILE), secret)
-        except urllib.error.HTTPError as error:
-            if error.code != 404:
-                raise
+        raw = None
+        for name in (RECENT_FILE, FILE):  # son günlerin dosyası; yoksa (eski iş akışı) kaydın tamamı
+            try:
+                raw = get(REMOTE_URL.format(name=name), secret)
+                break
+            except urllib.error.HTTPError as error:
+                if error.code != 404:
+                    raise
+        if raw is None:
             raw = ",".join(COLUMNS) + "\n"
         text = raw.decode("utf-8-sig") if isinstance(raw, bytes) else raw
         frame = pd.read_csv(io.StringIO(text), dtype=str, keep_default_na=False)
@@ -282,6 +291,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="RSS başlıklarını bir kez sınıflayıp haber olay kaydına ekler.")
     parser.add_argument("--klasor", help="kayıt klasörü (haber-olaylari.csv burada)")
     parser.add_argument("--dene", action="store_true", help="sadece akışları dene (model yok, dosya yazılmaz)")
+    parser.add_argument("--arsiv", help="arşiv klasörü: kayıt aylık dosyalara işlenir (`headline_archive`, G-783)")
     args = parser.parse_args(argv)
     if args.dene:
         rows = probe()
@@ -308,6 +318,13 @@ def main(argv: list[str] | None = None) -> int:
         summary = {"time": pd.Timestamp(situation.now()).strftime(situation.STAMP),
                    "error": f"{type(error).__name__}: {error}"[:500]}
         code = 1
+    if args.arsiv:  # arşiv kayıttan türetilir: sınıflama düşse de önceki satırlar işlenir
+        from vela.causal import headline_archive
+
+        try:
+            summary["archive"] = headline_archive.add(args.arsiv, load(folder / FILE))
+        except Exception as error:  # noqa: BLE001 — arşiv yazılamazsa kayıt yine kaydedilir
+            summary["archive_error"] = f"{type(error).__name__}: {error}"[:300]
     (folder / SUMMARY_FILE).write_text(json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
     print(json.dumps(summary, ensure_ascii=False, indent=1))
     return code
