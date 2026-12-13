@@ -412,7 +412,6 @@
     "3 adım": "3 steps",
     "Sektörü kendi endeksinden arındır": "Strip the sector of its own index",
     "Ara": "Search",
-    "Sadece sektörlerde arar. Taranan her aday bir deneme sayılır: geniş arama düzeltmeden geçmeyi zorlaştırır. Bulunan zinciri hipotez olarak not al ve ileriye dönük izle.": "Searches sectors only. Every candidate scanned counts as a trial: a wide search makes it harder to pass the correction. Record a chain you find as a hypothesis and track it going forward.",
     "Örn. Petrol fiyatı Türkiye'deki sektörleri nasıl etkiler?": "E.g. How does the oil price affect sectors in Turkey?",
     "Öneri sayısı": "Number of suggestions",
     "Gemini mekanizmasıyla zincir önerir, motor ölçer. Her öneri deneme sayılır ve ileri test kaydına girer (model geçmişi biliyor olabilir).": "Gemini suggests chains with a mechanism; the engine measures them. Each suggestion counts as a trial and goes into the forward test log (the model may know the past).",
@@ -2525,7 +2524,20 @@
     "sıçrama": "spike",
     "yatışma": "easing",
     "düştü": "fell",
-    "yükseldi": "rose"
+    "yükseldi": "rose",
+    "Nedenden ileri: seçtiğin neden nelere yol açıyor. Hedeften geri: seçtiğin hedefi neler etkiliyor (bütün aday nedenler iki yönde taranır, hepsi deneme sayılır).": "Forward from a cause: what the chosen cause leads to. Backward from a target: what affects the chosen target (all candidate causes are screened in both directions, each counts as a trial).",
+    "Arama türü": "Search type",
+    "Nedenden ileri": "Forward from a cause",
+    "Hedeften geri (neler etkiliyor?)": "Backward from a target (what affects it?)",
+    "Hedeften geri: sektör, endeks, emtia, döviz, tahvil, faiz, makro ve takvim olaylarının hepsi iki yönde, hedefin iki yönü ve dört gecikmeyle taranır; desteklenen en iyi üç neden için hedefe giden ara adımlı zincirler de aranır.": "Backward from a target: sectors, indices, commodities, currencies, bonds, rates, macro series and calendar events are all screened in both directions, with both directions of the target and four lags; for the three best supported causes, chains with intermediate steps to the target are searched too.",
+    "Sadece sektörlerde arar. Taranan her aday bir deneme sayılır: geniş arama düzeltmeden geçmeyi zorlaştırır. Bulunan zinciri hipotez olarak not al ve ileriye dönük izle. Hedeften geri: hedefi etkileyen sektörler taranır (zincir aranmaz).": "Searches sectors only. Every screened candidate counts as a trial: a wide search makes it harder to pass the correction. Note a found chain as a hypothesis and watch it going forward. Backward from a target: sectors that affect the target are screened (no chains are searched).",
+    "Düzeltilmiş (doğrulama)": "Adjusted (validation)",
+    "Bu hedefi bulma döneminde şanstan ayrılan bir neden yok.": "No cause separates from chance for this target in the discovery period.",
+    "Ara adımlı zincir bulunamadı: etki doğrudan görünüyor.": "No chain with intermediate steps was found: the effect appears direct.",
+    "Geniş tarama şansla anlamlı görünen çok sayıda ilişki üretir; bu yüzden sonuç iki düzeltmeden geçti (bulma döneminde bütün adaylar, doğrulama döneminde bütün finalistler).": "A wide scan produces many relations that look significant by chance; so the result went through two corrections (all candidates in the discovery period, all finalists in the validation period).",
+    "hedef taraması": "target scan",
+    "zincir araması": "chain search",
+    "hedef": "target"
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -3258,6 +3270,8 @@
     "Varsayılan: {} (stratejilerin final sınırı).": "Default: {1} (the strategies' final boundary).",
     "Doğrulama döneminde {} olay var (30'dan az): hüküm verilemez. Ayrım tarihini geriye almak doğrulamayı uzatır.": "The validation period has {1} events (fewer than 30): no verdict can be given. Moving the split date earlier lengthens validation.",
     "ikisi de ({} + {})": "both ({1} + {2})",
-    "Yön {}/{}": "Direction {1}/{2}"
+    "Yön {}/{}": "Direction {1}/{2}",
+    "{} aday tarandı (neden × yön × gecikme), {} tanesi doğrulamaya çıktı, {} tanesi destekleniyor.": "{1} candidates screened (cause × direction × lag), {2} went on to validation, {3} are supported.",
+    "{} (bulma) · {} (doğrulama). Hükümler: {}": "{1} (discovery) · {2} (validation). Verdicts: {3}"
   }
 }

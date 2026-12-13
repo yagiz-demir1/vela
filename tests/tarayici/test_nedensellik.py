@@ -1014,3 +1014,33 @@ def test_split_date_is_a_setting_and_results_name_their_own_periods(app):
     app.page.click("#nd-ayrim-varsayilan")
     app.page.wait_for_function("() => document.querySelector('#nd-ayrim-tarihi').value === '2018-01-01'")
     assert all("400" in problem for problem in app.problems), app.problems  # sadece reddedilen tarih
+
+
+def test_target_only_search_lists_what_affects_the_target(app):
+    """G-742 (Yağız 13.12): Sektör araması ve Derin aramada "Hedeften geri": sadece hedef seçilir, yön kutusu gizlenir;
+    sonuç hedefi etkileyen nedenleri hükümleriyle listeler."""
+    _write_panel(second_link=True)
+    app.open()
+    _open(app, "arama")
+    app.page.wait_for_function("() => document.querySelector('#nd-ara-neden').options.length > 3")
+    assert app.page.inner_text("#nd-ara-etiket") == "Neden" and app.page.is_visible("#nd-ara-yon")
+    app.page.select_option("#nd-ara-kip", "hedef")
+    assert app.page.inner_text("#nd-ara-etiket") == "Hedef"
+    assert app.page.is_hidden("#nd-ara-yon") and app.page.is_hidden("#nd-ara-derinlik")
+    app.page.evaluate("(v) => { const s = document.querySelector('#nd-ara-neden'); s.value = v; s.dispatchEvent(new Event('change')); }", BANKA)
+    app.page.click("#nd-ara")
+    app.page.wait_for_selector("#nd-ara-sonuc table")
+    text = app.page.inner_text("#nd-ara-sonuc")
+    assert "aday tarandı" in text and "Destekleniyor" in text and "BIST/Enerji" in text  # enerji → banka bağı
+
+    _open(app, "derin")
+    app.page.select_option("#nd-derin-kip", "hedef")
+    assert app.page.is_hidden("#nd-derin-yon")
+    app.page.evaluate("(v) => { const s = document.querySelector('#nd-derin-neden'); s.value = v; s.dispatchEvent(new Event('change')); }", ENERJI)
+    app.page.click("#nd-derin")
+    app.page.wait_for_selector("#nd-derin-sonuc table", timeout=30000)
+    deep = app.page.inner_text("#nd-derin-sonuc")
+    assert "Destekleniyor" in deep and "petrol" in deep.lower() and "(bulma)" in deep
+    app.page.select_option("#nd-derin-kip", "neden")
+    assert app.page.is_visible("#nd-derin-yon") and app.page.inner_text("#nd-derin-etiket") == "Neden"
+    assert app.problems == []

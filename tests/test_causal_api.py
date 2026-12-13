@@ -521,3 +521,29 @@ def test_both_directions_run_as_two_searches_and_both_count_as_trials(setup, mon
         time.sleep(0.05)
     assert calls == ["up", "down"] and [w["cause"]["direction"] for w in state["result"]["ways"]] == ["up", "down"]
     assert client.post("/api/causal/search", json={"cause": {**both, "direction": "yan"}}).status_code == 400
+
+
+def test_target_only_search_scans_what_affects_the_target(setup):
+    """G-742 (Yağız 13.12): neden verilmez, sadece hedef: sektör araması hedefi etkileyen sektörleri, derin arama
+    bütün serileri tarar (arka planda) ve desteklenen nedenler için hedefe giden zincirleri de arar."""
+    import time
+
+    client, work, _, _ = setup
+    work.build()
+    energy = sectors.column("BIST/Enerji")
+    found = client.post("/api/causal/search", json={"target": "close:BZ=F"}).json()
+    assert found["target"] == "close:BZ=F" and found["screened"] > 0
+    assert all(c["cause"]["column"].startswith(sectors.PREFIX) for c in found["causes"])
+    assert client.post("/api/causal/search", json={}).status_code == 400
+    assert client.post("/api/causal/deep", json={"target": "olay:tcmb_faiz"}).status_code == 400
+    assert client.post("/api/causal/deep", json={"target": energy}).json() == {"started": True}
+    for _ in range(600):
+        state = client.get("/api/causal/deep").json()
+        if not state["running"]:
+            break
+        time.sleep(0.1)
+    result = state["result"]
+    assert state["error"] is None and result["target"] == energy
+    best = result["causes"][0]
+    assert best["cause"]["column"] == "close:BZ=F" and best["verdict"] == "destekleniyor" and "chains" in best
+    assert client.get("/api/causal/status").json()["trials"] == 0  # ana aile değişmedi

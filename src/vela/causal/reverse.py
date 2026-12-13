@@ -1,0 +1,175 @@
+"""Hedeften geriye arama (G-742, Yağız 13.12): sadece hedef seçilir; motor "bunu neler etkiliyor" diye tarar.
+
+1. **Tarama (bulma dönemi):** her aday neden (sektörler, endeks, emtia, döviz, tahvil, faiz, makro, takvim olayları;
+   `sectors_only=True` ise sadece sektörler) × nedenin yönü × hedefin yönü × gecikme için "neden olduktan sonra hedef bu
+   yönde hareket etti mi" tek adım olarak ölçülür (`step.stats`). Her ölçüm bir denemedir: hepsi "hedef" ailesinde
+   Benjamini-Hochberg ile birlikte düzeltilir (ailenin önceki aramaları dahil).
+2. **Doğrulama:** her (neden, neden yönü, hedef yönü) için en iyi gecikme alınır; bulmada düzeltmeden geçenlerin en iyi
+   `FINALISTS` tanesi (olay günleri daha iyi bir adayla yarıdan fazla ortak olanlar atlanır, `_distinct`) doğrulama
+   döneminde hiç değiştirilmeden yeniden ölçülür ve finalistler arasında bir kez daha düzeltilir. Hüküm `trials.verdict` ile aynı dildedir (destekleniyor / desteklenmiyor / belirsiz).
+3. **Ayrıntı (`chains=True`):** desteklenen en iyi `keep` neden için nedenden hedefe giden ara adımlı zincirler aranır
+   (`search.search(conditional=True, target=…)`, aynı aile): doğrudan etki mi, başka bir seri üzerinden mi.
+
+Geniş tarama şansla anlamlı görünen çok aday üretir; sonuç taranan aday sayısını ve kaç tanesinin iki düzeltmeden de
+geçtiğini söyler. Tarama deneme kaydına tek satır olarak girer (zincir değildir); ayrıntı zincirleri kendi satırlarıyla.
+Öngörü gücü nedensellik değildir: hedefle aynı günlerde hareket eden ortak bir üçüncü neden aynı tabloyu üretir.
+"""
+
+from __future__ import annotations
+
+import math
+import time
+from collections import Counter
+from collections.abc import Callable
+
+import pandas as pd
+
+from vela.causal import chain, deep, propose, search, sectors, step, trials
+
+FAMILY = SOURCE = "hedef"
+FINALISTS = 20  # doğrulamaya çıkan en çok (neden, yön) sayısı
+OVERLAP = 0.5  # olay günlerinin yarısından fazlası ortaksa aday bir öncekinin kopyası sayılır
+KEEP = 3  # ara adımlı zinciri aranan en çok neden
+SHOWN = 30  # sonuçta listelenen en çok satır
+NOTE = ("{screened} aday tarandı (neden × yön × gecikme), {finalists} tanesi doğrulamaya çıktı, {supported} tanesi "
+        "destekleniyor. Geniş tarama şansla anlamlı görünen çok sayıda ilişki üretir; bu yüzden sonuç iki düzeltmeden "
+        "geçti (bulma döneminde bütün adaylar, doğrulama döneminde bütün finalistler). Öngörü gücü nedensellik değildir.")
+
+
+def _causes(panel: pd.DataFrame, symbols: pd.DataFrame | None, target: str, sectors_only: bool) -> list[dict]:
+    """Aday nedenler: her seri iki yönde (takvim olayında yön yok: tek aday)."""
+    if sectors_only:
+        columns = sectors.sector_columns(panel)
+    else:
+        columns = [c for items in propose.allowed_columns(panel, symbols).values() for c, _ in items]
+    allowed = set(panel.columns)
+    causes = []
+    for column in dict.fromkeys(columns):
+        if column == target:
+            continue
+        for direction in ("up",) if column.startswith("olay:") else search.DIRECTIONS:
+            causes.append(propose.normalize_cause({"column": column, "direction": direction}, allowed))
+    return causes
+
+
+def _distinct(rows: list[dict], period) -> list[dict]:
+    """Doğrulamaya çıkacak adaylar: p sırasıyla, olay günleri daha iyi bir adayla büyük ölçüde aynı olanlar (ör. aynı gün
+    düşen ABD sektörleri) atlanarak. Aynı bilgiyi taşıyan yirmi kopya doğrulama düzeltmesini boşuna sertleştirmesin;
+    atlanan aday `same_as` ile kimin kopyası olduğunu söyler. Seçim sadece bulma dönemi verisine bakar."""
+    chosen: list[tuple[dict, set]] = []
+    for row in rows:
+        days = set(chain.within(row["event"], period).pipe(lambda e: e.index[e > 0.5]))
+        twin = next((other for other, seen in chosen if other["target_direction"] == row["target_direction"]
+                     and len(days & seen) > OVERLAP * min(len(days), len(seen))), None)
+        if twin is not None:
+            row["same_as"] = twin["cause"]
+        elif len(chosen) < FINALISTS:
+            chosen.append((row, days))
+    return [row for row, _ in chosen]
+
+
+def _brief(stats: dict) -> dict:
+    return {k: stats.get(k) for k in ("n", "p_cond", "base_rate", "lift", "p_value")}
+
+
+def _verdict(found_ok: bool, later: dict | None, later_ok: bool) -> tuple[str, str]:
+    if not found_ok:
+        return "desteklenmiyor", "bulma döneminde şans düzeltmesinden (FDR) geçemedi"
+    if later is None:
+        return "desteklenmiyor", ("bulmada geçti ama doğrulamaya çıkmadı: daha güçlü bir adayla aynı günlerde oluyor "
+                                  "ya da ilk %d adayın dışında" % FINALISTS)
+    if later["n"] < step.MIN_SAMPLE:
+        return "belirsiz", "doğrulama döneminde örnek yetersiz"
+    if later_ok:
+        return "destekleniyor", "bulma ve doğrulama dönemlerinde aynı yönde ve şans sınırının dışında"
+    return "desteklenmiyor", "doğrulama döneminde tutmadı ya da finalistler arası düzeltmeden geçemedi"
+
+
+def run(panel: pd.DataFrame, target: str, symbols: pd.DataFrame | None, register: trials.Register, *, lags=None,
+        chains: bool = True, keep: int = KEEP, sectors_only: bool = False, q: float = trials.Q,
+        progress: Callable[[dict], None] | None = None) -> dict:
+    """Hedefi etkileyen nedenleri tarar. `progress({"pass", "passes", "name", "screened"})` (derin aramayla aynı)."""
+    started = time.monotonic()
+    if symbols is not None and not sectors.sector_columns(panel):
+        panel = sectors.add_sector_series(panel, symbols)
+    if target not in panel.columns or target.startswith(("olay:", "jeopolitik:")):
+        raise ValueError(f"Hedef tabloda yok ya da takvim olayı: {target!r}")
+    lags = [tuple(lag) for lag in (lags or deep.LAGS)]
+    split = trials.split_date(register.path.parent)  # bir kez okunur: iş sürerken ayar değişse de dönemler aynı
+    found_period, later_period = trials.periods(split)
+    causes = _causes(panel, symbols, target, sectors_only)
+    if not causes:
+        raise ValueError("Taranacak aday neden yok (tabloda sektör serisi yok)")
+    outcomes = {(direction, lag): step.outcome(panel, target, lag=lag, direction=direction)
+                for direction in search.DIRECTIONS for lag in lags}
+    passes = 2 if chains else 1
+
+    def report(number: int, name: str, count: int) -> None:
+        if progress is not None:
+            progress({"pass": number, "passes": passes, "name": name, "screened": count})
+
+    screened: list[float | None] = []
+    best: dict[tuple, dict] = {}  # (neden sütunu, neden yönü, hedef yönü) → en iyi gecikme
+    for cause in causes:
+        event = chain._cause_event(panel, cause)
+        found = chain.within(event, found_period)
+        for (direction, lag), out in outcomes.items():
+            stats = step.stats(found, out, permutations=0)
+            if stats["n"] < step.MIN_SAMPLE:
+                screened.append(None)  # sayılır ama p'si yok (yetersiz örnek)
+                continue
+            screened.append(stats["p_value"])
+            key = (cause["column"], cause["direction"], direction)
+            if stats["lift"] > 0 and (key not in best or stats["p_value"] < best[key]["discovery"]["p_value"]):
+                best[key] = {"cause": cause, "target_direction": direction, "lag": list(lag), "event": event,
+                             "discovery": _brief(stats), "position": len(screened) - 1}
+        report(1, "hedef taraması", len(screened))
+
+    prior = trials._family(register.all(), FAMILY)[0]
+    mine = [float("nan") if p is None else float(p) for p in screened]
+    passed, adjusted = trials.benjamini_hochberg(prior + mine, q)
+    rows = sorted(best.values(), key=lambda row: row["discovery"]["p_value"])
+    for row in rows:
+        index = len(prior) + row.pop("position")
+        row.update({"passed": passed[index], "q_value": adjusted[index], "confirmation": None, "confirmation_q": None})
+    finalists = _distinct([row for row in rows if row["passed"]], found_period)
+    for row in finalists:
+        out = outcomes[(row["target_direction"], tuple(row["lag"]))]
+        row["confirmation"] = _brief(step.stats(chain.within(row["event"], later_period), out, permutations=0))
+    later_p = [row["confirmation"]["p_value"] if row["confirmation"]["n"] >= step.MIN_SAMPLE
+               and row["confirmation"]["lift"] > 0 else 1.0 for row in finalists]
+    later_p = [1.0 if p is None or math.isnan(p) else p for p in later_p]
+    later_passed, later_adjusted = trials.benjamini_hochberg(later_p, q)
+    held = {id(row): ok for row, ok in zip(finalists, later_passed)}
+    for row, value in zip(finalists, later_adjusted):
+        row["confirmation_q"] = value
+    for row in rows:
+        row.pop("event")
+        row["verdict"], row["reason"] = _verdict(row["passed"], row["confirmation"], held.get(id(row), False))
+
+    small = [p for p in screened if p is not None and p <= trials.KEPT_P]
+    register.add({"source": SOURCE, "family": FAMILY, "label": f"hedef taraması: {target}", "target": target,
+                  "split": split, "screened_p": small, "screened_more": sum(p is not None for p in screened) - len(small),
+                  "finalists": len(finalists)})
+    total = len(screened)
+    if chains:
+        for row in [r for r in rows if r["verdict"] == "destekleniyor"][:keep]:
+            def more(count: int, before=total) -> None:
+                report(2, "zincir araması", before + count)
+
+            result = search.search(panel, row["cause"], None, register=register, depth=3, beam=deep.BEAM,
+                                   keep=deep.KEEP, lags=lags, split=split, target=target, conditional=True,
+                                   candidates=search.pool(panel, symbols, lags=lags), family=FAMILY, source=SOURCE,
+                                   label=f"hedef zinciri: {target}", progress=more)
+            row["chains"] = result["chains"]
+            total += result["screened"]
+            report(2, "zincir araması", total)
+    counts = Counter(row["verdict"] for row in rows)
+    order = {"destekleniyor": 0, "belirsiz": 1, "desteklenmiyor": 2}
+    rows.sort(key=lambda row: (order[row["verdict"]], row["discovery"]["p_value"]))
+    return trials._clean({
+        "target": target, "causes": rows[:SHOWN], "screened": total, "finalists": len(finalists),
+        "counts": dict(counts), "split": split, "periods": [list(found_period), list(later_period)],
+        "family": trials.family_size(register, FAMILY), "seconds": round(time.monotonic() - started, 1),
+        "note": NOTE.format(screened=total, finalists=len(finalists), supported=counts.get("destekleniyor", 0)),
+    })

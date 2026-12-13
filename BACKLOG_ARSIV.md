@@ -5414,3 +5414,17 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 **Dokunulacak dosyalar:** `src/vela/web/causal_api.py`, `src/vela/web/static/{js/causal.js,i18n/en.json,i18n/de.json}`, `tests/test_causal_api.py`, `tests/tarayici/test_{nedensellik,dil}.py`
 
 **Kapsam dışı:** Motorun (search/deep/auto) kendisi; soru kutusu ve Gemini önerisi.
+
+## [x] G-742: Hedeften geri arama: sadece hedef seçilir, onu etkileyen nedenler taranır (Yağız 13.12)
+
+**Hedef:** Derin arama ve Sektör aramasında neden seçmeden sadece hedef verilir; motor hedefi etkileyen nedenleri iki düzeltmeyle listeler.
+
+**Bitme şartı (test):**
+- `reverse.run(panel, hedef, …)`: sahte veride gerçek neden ilk sırada ve "destekleniyor"; gürültüde hiçbir şey desteklenmez; her aday "hedef" ailesinde deneme sayılır, ana aile değişmez.
+- `chains=True`: desteklenen nedenler için hedefte biten zincirler; `sectors_only=True`: sadece sektörler.
+- `POST /api/causal/search {target}` ve `POST /api/causal/deep {target}`; takvim olayı hedef olamaz (400).
+- Sayfa: iki sekmede "Nedenden ileri / Hedeften geri" seçimi, yön kutusu gizlenir, sonuç tablosu.
+
+**Dokunulacak dosyalar:** `src/vela/causal/reverse.py`, `src/vela/web/causal_api.py`, `src/vela/web/static/{index.html,js/causal.js,js/api.js,i18n/en.json,i18n/de.json}`, `tests/test_causal_reverse.py`, `tests/test_causal_api.py`, `tests/tarayici/test_nedensellik.py`
+
+**Kapsam dışı:** Hisseyi hedef olarak listeye eklemek; soru kutusu; bulunan tek adımlı ilişkiyi ileri teste eklemek.

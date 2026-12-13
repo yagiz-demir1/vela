@@ -589,10 +589,11 @@ async function findContrary() {
 
 async function runSearch() {
   await run($('nd-ara'), 'Sektör zincirleri aranıyor (birkaç saniye)…', async () => {
-    const result = await searchCausal({
+    const result = await searchCausal(reverseMode('nd-ara') ? { target: $('nd-ara-neden').value } : {
       cause: { column: $('nd-ara-neden').value, direction: $('nd-ara-yon').value },
       depth: Number($('nd-ara-derinlik').value), beam: 3, market: $('nd-ara-endeks').checked,
     });
+    if (result.causes) { $('nd-ara-sonuc').replaceChildren(...reverseNodes(result, new Set())); return; }
     $('nd-ara-sonuc').replaceChildren(...(result.ways ?? [result]).flatMap((way) => [...wayHeading(result, way), ...searchNodes(way)]));
   });
 }
@@ -627,7 +628,51 @@ function deepTrackButton(item, tracked) {
   return button;
 }
 
+// --- hedeften geri arama (G-742, Yağız 13.12): sadece hedef seçilir; motor onu etkileyen nedenleri tarar ----------
+
+const reverseMode = (prefix) => $(`${prefix}-kip`).value === 'hedef';
+
+function syncMode(prefix) {
+  const reverse = reverseMode(prefix);
+  $(`${prefix}-etiket`).textContent = reverse ? 'Hedef' : 'Neden';
+  $(`${prefix}-yon`).hidden = reverse;
+  if (prefix === 'nd-ara') {
+    $('nd-ara-derinlik').hidden = reverse;
+    $('nd-ara-endeks').closest('label').hidden = reverse;
+  }
+}
+
+function reverseNodes(result, tracked) {
+  const counts = Object.entries(result.counts).map(([verdict, count]) => `${t(VERDICTS[verdict] ?? verdict)}: ${count}`).join(' · ');
+  const share = (part) => (part ? `${pct(part.p_cond, 0)} / ${pct(part.base_rate, 0)} (n=${part.n})` : '–');
+  const rows = result.causes.map((item) => {
+    const verdict = badge(VERDICTS[item.verdict] ?? item.verdict, verdictKind(item.verdict));
+    verdict.title = item.reason;
+    return [verdict, `${labelOf(item.cause.column)}: ${t(wayName(item.cause.column, item.cause.direction))}`,
+      `${labelOf(result.target)} ${DIRECTION[item.target_direction]} ${t(`(${item.lag[0]}–${item.lag[1]} gün)`)}`,
+      share(item.discovery), num(item.q_value), share(item.confirmation), num(item.confirmation_q)];
+  });
+  const nodes = [element('p', 'soluk-not', sentences(result.note)),
+    element('p', 'soluk-not', `${periodText(result.periods[0])} (bulma) · ${periodText(result.periods[1])} (doğrulama). Hükümler: ${counts || '–'}`)];
+  nodes.push(rows.length
+    ? table(['Hüküm', 'Neden', 'Hedef', 'Bulma: olasılık / taban', 'Düzeltilmiş', 'Doğrulama: olasılık / taban', 'Düzeltilmiş (doğrulama)'], rows)
+    : element('p', 'soluk-not', 'Bu hedefi bulma döneminde şanstan ayrılan bir neden yok.'));
+  for (const item of result.causes.filter((cause) => cause.chains)) {
+    nodes.push(element('h4', 'kucuk-baslik', `${labelOf(item.cause.column)}: ${t(wayName(item.cause.column, item.cause.direction))}`));
+    nodes.push(item.chains.length
+      ? table(['Hüküm', 'Zincir', 'Bulma: olasılık / taban', 'Doğrulama: olasılık / taban', ''], item.chains.map((found) => {
+        const d = found.discovery.direct; const c = found.confirmation.direct;
+        return [badge(VERDICTS[found.verdict] ?? found.verdict, verdictKind(found.verdict)), chainText(found.spec),
+          `${pct(d.p_chain, 0)} / ${pct(d.base_rate, 0)} (n=${d.n})`, `${pct(c.p_chain, 0)} / ${pct(c.base_rate, 0)} (n=${c.n})`,
+          deepTrackButton(found, tracked)];
+      }))
+      : element('p', 'soluk-not', 'Ara adımlı zincir bulunamadı: etki doğrudan görünüyor.'));
+  }
+  return nodes;
+}
+
 function deepResult(result, tracked) {
+  if (result.causes) return reverseNodes(result, tracked);
   if (result.ways) return result.ways.flatMap((way) => [...wayHeading(result, way), ...deepResult(way, tracked)]);
   const counts = Object.entries(result.counts).map(([verdict, count]) => `${t(VERDICTS[verdict] ?? verdict)}: ${count}`).join(' · ');
   const share = (p, base, n) => `${pct(p, 0)} / ${pct(base, 0)} (n=${n})`;
@@ -673,7 +718,8 @@ async function refreshDeep() {
 async function runDeep() {
   $('nd-derin-sonuc').replaceChildren();
   try {
-    await startCausalDeep({ column: $('nd-derin-neden').value, direction: $('nd-derin-yon').value });
+    await startCausalDeep(reverseMode('nd-derin') ? { target: $('nd-derin-neden').value }
+      : { cause: { column: $('nd-derin-neden').value, direction: $('nd-derin-yon').value } });
   } catch (error) {
     $('nd-derin-ilerleme').textContent = error.message;
     return;
@@ -1158,6 +1204,7 @@ export function setupCausalPage() {
     try { localStorage.setItem(STRONG_KEY, $('nd-guclu').checked ? '1' : '0'); } catch { /* saklama kapalı */ }
   });
   setupSplit();
+  for (const prefix of ['nd-derin', 'nd-ara']) $(`${prefix}-kip`).addEventListener('change', () => syncMode(prefix));
   $('nd-sert').addEventListener('click', runSharp);
   $('nd-hisseler').addEventListener('change', loadColumns);
   for (const button of document.querySelectorAll('#nedensellik .alt-sekme[data-bolum]')) {
