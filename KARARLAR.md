@@ -1680,3 +1680,8 @@ GDELT serileri olayın geçtiği ülkeye göre sayılıyordu; ABD–Çin gerilim
 - Olay kütüphanesi kimlikli başlıkları olayın ilk gününe ve çoğunluk türüne yazar: olay çalışmasında sayılan şey ilk haber günüdür, ardıl başlıklar yeni olay değildir.
 - Bilinen sınır: önem ve tür hâlâ başlık düzeyinde ve çalışmadan çalışmaya oynuyor (aynı 1.000 başlıkta "afet" önemli sayısı 30 → 52, "enerji" 23 → 14). Olay düzeyinde önem (herhangi bir üyesi önemliyse olay önemli) okuyan tarafta kurulabilir.
 
+## 13.12: Haber taramasını da veri tetikleyicisi başlatır (G-796)
+
+- G-795'te tarama tetikleyiciye eklenmemişti (çift çalışma dakika harcar diye; işin kendi yedek zamanlaması vardı). Ölçüm: GitHub zamanlayıcısı işi ilk 5,5 saatte hiç başlatmadı, yani tarama fiilen çalışmıyordu.
+- Karar: tetikleyici taramayı son başlangıcından 230 dk sonra başlatır (`sirket-bildirimleri.yml` ile aynı kural). Yedek zamanlama satırındaki "son kayıt 3 saatten yeniyse hemen bit" kontrolü kaldırıldı: erken biten çalışma da tetikleyicinin gözünde "son başlangıç"tır ve gerçek taramayı 230 dk geciktirirdi.
+- vela-veri'deki işte tek zamanlama satırı kaldı (günde iki kez, tetikleyici durursa diye). Başlarsa normal taramadır; ek maliyet en çok günde 2 kısa çalışma.
