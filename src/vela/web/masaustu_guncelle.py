@@ -27,7 +27,7 @@ OLD_APP_NAME = "Vela"  # 12.12'ye kadarki ad (G-414)
 OLD_SUFFIX = ".eski.exe"
 NEW_SUFFIX = ".yeni.exe"
 MIGRATED_MARK = ".eski_kurulumdan_tasindi"
-SOURCE_POINTER = "kaynak_klasoru.txt"  # kaynak kurulumun başlatıcısı (baslat.ps1) kendi klasörünü buraya yazar
+SOURCE_POINTER = "kaynak_klasoru.txt"  # eski kaynak kurulumun başlatıcısı kendi klasörünü buraya yazardı (G-672'de silindi)
 # Kaynak kurulumdan taşınan kullanıcı verisi (dosya ya da klasör, kurulum köküne göre).
 USER_DATA = ("veri/izleme_listeleri.json", "veri/cizimler.json", "veri/alarmlar.json", "veri/stratejiler",
              "veri/gostergeler", "anahtarlar.env")
@@ -189,7 +189,8 @@ def source_candidates(data: Path, home: Path | None = None) -> list[Path]:
 
 
 def _is_source_install(root: Path) -> bool:
-    return (root / "kur.bat").is_file() and (root / "veri").is_dir()
+    # kur.bat G-672'de depodan silindi: kendini güncellemiş eski klasörde yoktur, pyproject.toml durur.
+    return (root / "veri").is_dir() and any((root / name).is_file() for name in ("kur.bat", "pyproject.toml"))
 
 
 def migrate_data(data: Path, candidates: Iterable[Path]) -> list[str]:

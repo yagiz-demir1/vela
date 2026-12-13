@@ -51,7 +51,7 @@ HOST = "127.0.0.1"
 PORTS = range(8000, 8011)
 # Yerel sunucuya giden istekler sistemdeki proxy ayarından geçmesin.
 _LOCAL = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-# baslat.ps1 ile aynı sıra: Chrome, sonra Edge (Windows 10/11'de hep var).
+# Sıra: Chrome, sonra Edge (Windows 10/11'de hep var).
 _WINDOWS_BROWSERS = (
     ("ProgramFiles", "Google", "Chrome", "Application", "chrome.exe"),
     ("ProgramFiles(x86)", "Google", "Chrome", "Application", "chrome.exe"),

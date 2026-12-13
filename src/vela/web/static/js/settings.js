@@ -18,7 +18,7 @@ export function versionText(info) {
 const UPDATE_TEXT = {
   guncel: () => 'Adiutorius güncel.',
   ulasilamadi: () => 'GitHub\'a ulaşılamadı; internet bağlantısını kontrol et.',
-  kaynak: () => 'Kaynak koddan çalışıyor: güncelleme başlatıcıyla (baslat.ps1) yapılır.',
+  kaynak: () => 'Kaynak koddan çalışıyor: güncelleme git ile yapılır.',
   yeni: (answer) => `Yeni sürüm var (${answer.surum}). Adiutorius'u kapatıp yeniden açınca kendiliğinden kurulur.`,
 };
 

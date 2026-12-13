@@ -37,26 +37,6 @@ def test_windows_icon_has_the_usual_sizes():
     assert {16, 32, 48, 256} <= sizes
 
 
-def test_desktop_shortcut_uses_the_icon_and_removes_the_old_ones():
-    shortcuts = (ROOT / "araclar" / "kisayol_olustur.ps1").read_text(encoding="utf-8-sig")
-    calls = [line for line in shortcuts.splitlines() if line.startswith("New-Kisayol ")]
-    assert len(calls) == 1 and calls[0].startswith('New-Kisayol "Adiutorius"') and "vela.ico" in calls[0]  # G-414
-    olds = shortcuts.split("foreach ($eskiAd in @(", 1)[1].split("))", 1)[0]
-    assert '"Strateji Laboratuvarı"' in olds and '"Strateji Laboratuvari"' in olds
-
-
-def test_uninstaller_knows_the_new_and_old_shortcut_names():
-    import importlib.util
-    import sys
-
-    spec = importlib.util.spec_from_file_location("kaldir", ROOT / "araclar" / "kaldir.py")
-    module = importlib.util.module_from_spec(spec)
-    sys.modules.setdefault("kaldir", module)
-    spec.loader.exec_module(sys.modules["kaldir"])
-    names = sys.modules["kaldir"].SHORTCUT_NAMES
-    assert "Adiutorius.lnk" in names and "Vela.lnk" in names and "Strateji Laboratuvarı.lnk" in names
-
-
 def test_windows_program_has_the_icon():
     import importlib.util
 
@@ -93,20 +73,9 @@ def test_old_data_never_overwrites_existing_data(tmp_path):
 
 
 def test_user_facing_texts_use_the_new_name():
-    for name in ("araclar/kur.ps1", "araclar/baslat.ps1", "araclar/windows_benioku.txt"):  # G-414
+    for name in ("araclar/windows_benioku.txt",):  # G-414 (kaynak kurulum betikleri G-672'de silindi)
         text = (ROOT / name).read_text(encoding="utf-8-sig")
         assert "Adiutorius" in text, name
-
-
-def test_old_package_name_still_starts_the_app():
-    """Kod adı stratlab → vela (06.12). Kendini güncelleyen eski başlatıcı aynı açılışta `-m stratlab.web` çalıştırır."""
-    import subprocess
-    import sys
-
-    out = subprocess.run([sys.executable, "-m", "stratlab.web", "--help"], capture_output=True, text=True, timeout=60)
-    assert out.returncode == 0 and "Vela" in out.stdout
-    bridge = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "src" / "stratlab").rglob("*.py"))
-    assert bridge == ["src/stratlab/__init__.py", "src/stratlab/web/__init__.py", "src/stratlab/web/__main__.py"]
 
 
 def _svg_shapes(svg: str) -> str:

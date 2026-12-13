@@ -78,33 +78,7 @@ def test_package_setup_is_in_one_shared_step_with_pip_cache():
         if "uses: ./.github/actions/kurulum" in text:
             users.append(workflow.name)
             assert text.index("actions/checkout") < text.index("./.github/actions/kurulum"), workflow.name
-    assert {"test.yml", "ajan.yml", "makro-veri.yml", "ileri-gunluk.yml"} <= set(users)
-
-
-def test_agent_is_paused_and_only_starts_by_hand():
-    """08.12 Yağız: Gemini ajanı beklemeye alındı. Saatlik ve öneri birleşince çalışma yok; Actions'tan elle başlar.
-    Yeniden açmak için `schedule` ve `pull_request: types: [closed]` geri eklenir (KARARLAR.md 2026-12-08)."""
-    text = (ROOT / ".github" / "workflows" / "ajan.yml").read_text(encoding="utf-8")
-    on_block = text.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
-    triggers = {line.strip().split(":")[0] for line in on_block.splitlines()
-                if line.startswith("  ") and not line.startswith("   ") and not line.strip().startswith("#")}
-    assert triggers == {"workflow_dispatch"}
-
-
-def test_agent_workflow_does_not_run_the_test_suite_again():
-    """Ajan testleri kendi içinde iki kez çalıştırır (run_full_tests); öneri açılınca "Testler" bir kez daha.
-    İş akışında üçüncü bir çalıştırma gereksiz (01.12, ~50 sn)."""
-    text = (ROOT / ".github" / "workflows" / "ajan.yml").read_text(encoding="utf-8")
-    assert "python -m pytest" not in text
-
-
-def test_model_checks_are_one_workflow():
-    """Cursor ve OpenRouter denemeleri "Model yoklama"da (01.12); ayrı iş akışları yok."""
-    names = {workflow.name for workflow in WORKFLOWS}
-    assert not names & {"cursor-testi.yml", "openrouter-testi.yml"}
-    text = (ROOT / ".github" / "workflows" / "model-yoklama.yml").read_text(encoding="utf-8")
-    assert "OPENROUTER_API_KEY" in text and "CURSOR_API_KEY" in text
-
+    assert {"test.yml", "makro-veri.yml", "ileri-gunluk.yml"} <= set(users)
 
 
 def test_claude_guide_exists_and_matches_the_test_workflow():

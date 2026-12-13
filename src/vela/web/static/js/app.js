@@ -474,6 +474,6 @@ async function start() {
 
 start();
 
-// Kurulu sürüm (06.12): ekranın altında. ZIP kurulumu açılışta kendini günceller (araclar/guncelle.py).
+// Kurulu sürüm (06.12): ekranın altında.
 fetchVersion().then((info) => { $('surum').textContent = versionText(info) + ' · '; })
   .catch(() => { $('surum').textContent = ''; });

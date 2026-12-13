@@ -48,6 +48,20 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 - **Bitme şartı:** `tests/test_temizlik_g671.py` (şemalı/şemasız model çağrısı, JSON öğeleri, sonuç kaydı listede ve tek kayıtta aynı alanlar, taşınan 61 görev `BACKLOG.md`'de yok, arşivde var); bütün test takımı geçer.
 - **Kapsam dışı:** beklemedeki Gemini ajanı (`.github/ajan`, 6.045 satır) ve kaynak koddan kurulum yolu (`kur.bat`, ~2.000 satır): Yağız'ın kararı. Nedensellikte "geliştiriliyor" diye ayrılmış üç fonksiyon.
 
+## [x] G-672: Büyük silme: beklemedeki Gemini kodlama ajanı ve kaynak koddan Windows kurulumu (Yağız 13.12: "İkisini de sil")
+- **Hedef:** Kullanılmayan iki büyük blok depodan kalkar; program sadece `Adiutorius.exe` olarak kurulur. Programın davranışı değişmez.
+- **Silinen:** Gemini kodlama ajanı (`.github/ajan/`, `ajan.yml`, `model-olcum.yml`, `model-yoklama.yml`, `haftalik-olcum.yml`,
+  `OLCUM.md`, `PLANLAYICI.md`, `INCELEME.md`); kaynak koddan kurulum (`kur.bat`, `baslat_web.bat`, `kaldir.bat`,
+  `araclar/{kur,baslat,kisayol_olustur}.ps1`, `araclar/{guncelle,kaldir}.py`, `windows-kurulum.yml`, eski paket adı köprüsü `src/stratlab`)
+  ve bunların testleri (`tests/test_kaldir.py`, `tests/test_guncelle.py`, `tests/test_launcher.py`'nin başlatıcı testleri).
+- **Değişen:** `test.yml` (iş adı `kontrol-testleri`, sadece `.github/kontrol`), `README.md` (kurulum ve kaldırma Adiutorius.exe ile),
+  `src/vela/web/version.py` (ZIP kurulum damgası okunmaz), `masaustu_guncelle.py` (eski klasör kendini güncelleyip kurulum betiğini yitirse de tanınır), `settings.js` + `en.json` + `de.json` (kaynak koddan çalışma metni),
+  yorumlar, `.claude/skills/vela-calisma/SKILL.md`, `tests/test_{is_akislari,vela_adi,adiutorius_windows,ceviri,olu_kod}.py`.
+- **Bitme şartı:** `tests/test_buyuk_silme_g672.py` (silinenler yok, kalan hiçbir dosya silinen bir dosyayı göstermiyor, kontrol
+  betiklerinin testleri GitHub'da çalışıyor, README Adiutorius.exe'yi kuruyor, kaynak koddan sürüm sadece Git'ten); bütün test takımı geçer.
+- **Kapsam dışı:** Adiutorius.exe'nin eski kaynak kurulumdan veri taşıması (`masaustu_guncelle.migrate_data`; diskteki eski klasörler için
+  durur). `HEDEF.md` hâlâ `PLANLAYICI.md`'yi anıyor (ajan o dosyayı değiştiremez; Yağız isterse satır silinir).
+
 ## [ ] G-233: Endekse göre göreli güç, 2. parça: strateji testi, formül ve kural kurucu (Yağız 11.12)
 
 **Hedef:** `goreli_guc` strateji testinde (kod, formül, kural kurucu) da değer versin. Şimdi endeks mumları sadece grafik isteğinde okunuyor; strateji kodu ayrı süreçte çalıştığı için değer boş kalıyor, kural kurucuda gizli.

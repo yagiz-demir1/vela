@@ -5,7 +5,7 @@ description: >-
   pip hiç çalışmaz, sadece proje kaydı yenilenir.
 inputs:
   ek-paketler:
-    description: "geliştirme kurulumundan sonra kurulacak ek paketler (boşlukla ayrılmış; ör. ajan için ruff)"
+    description: "geliştirme kurulumundan sonra kurulacak ek paketler (boşlukla ayrılmış)"
     required: false
     default: ""
 runs:

@@ -1,6 +1,6 @@
 """Araştırma ajanı için Gemini önericisi (G-098): istek ve geçmişten aday Python stratejileri ister.
 
-Model sırası kodlama ajanınınkiyle aynıdır (`.github/ajan/ajan.py`); günlük kota dolunca sıradaki modele, ücretsiz
+Günlük kota dolunca sıradaki modele, ücretsiz
 modeller bitince ücretli anahtara geçilir (Yağız, 05.12). Ücretli kredi bitince `QuotaExhausted`. Hiçbir mesajda
 anahtar yer almaz.
 """
