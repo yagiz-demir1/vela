@@ -5646,3 +5646,15 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 **Dokunulacak dosyalar:** `src/vela/causal/effect_pack.py`, `tests/test_causal_effect_pack.py`, `tests/test_olu_kod.py`
 
 **Kapsam dışı:** Programın tabloyu okuyup göstermesi; VIX rejimine göre koşullu ölçüm; haber olay türleri (yeterli geçmiş birikince).
+
+## [x] G-795: Saatlik başlık arşivi 4 saatlik haber olay kaydı işine katılır (Yağız 13.12)
+
+**Amaç:** Gizli `vela-veri` deposunun GitHub Actions kullanımını aylık 2.000 dk ücretsiz sınırın altına çekmek. Saatlik `haber-arsivi.yml` (son 2 günde ~25 çalışma/gün ≈ 750 dk/ay) kaldırılır; aynı adımlar 4 saatlik `haber-olaylari.yml`'in sonunda çalışır. `kayit/haberler` dalı ve `haberler.csv` biçimi aynı kalır ("Başlıkları güncelle", G-167).
+
+**Bitme şartı (test):**
+- Veri tetikleyicisi `haber-arsivi.yml`'i artık başlatmaz; `haber-olaylari.yml`'i de başlatmaz (kendi yedek zamanlaması var).
+- vela-veri'de değiştirilen iş akışı öneri dalında elle çalıştırılır ve `kayit/haberler` dalına yazar.
+
+**Dokunulacak dosyalar:** `.github/kontrol/veri_tetik.py`, `.github/kontrol/test_veri_tetik.py`, `src/vela/data/news_sync.py` (sadece açıklama); vela-veri: `haber-arsivi.yml` (silinir), `haber-olaylari.yml`, `sirket-bildirimleri.yml` (açıklama), `README.md`
+
+**Kapsam dışı:** 4 saati 6'ya çekmek ya da sunucuya geçmek (Yağız'ın yedek planı, sorun sürerse).
