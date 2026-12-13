@@ -601,6 +601,7 @@ def test_watchlists_security_only_put_delete(client):
 # --- G-094: strateji testi API'si (Claude yazdı, 02.12) ---
 
 import vela.web.app as web_app
+import vela.web.strategy_test_api as strategy_test_api
 from vela.results.db import count_trials
 from vela.strategies.python_strategy import compile_strategy, lookahead_dates
 
@@ -635,7 +636,7 @@ def in_process(code, prices, params=None, timeout=10.0, memory_mb=1024):
 
 @pytest.fixture
 def strategy_app(source, tmp_path, monkeypatch):
-    monkeypatch.setattr(web_app, "run_strategy_code", in_process)
+    monkeypatch.setattr(strategy_test_api, "run_strategy_code", in_process)
     return create_app(source=source, store_root=tmp_path / "depo", results_db=tmp_path / "sonuclar.sqlite")
 
 
@@ -674,7 +675,7 @@ def test_trials_are_counted_per_test_with_screen_source(strategy_app, tmp_path):
 
 
 def test_results_db_defaults_to_environment_variable(source, tmp_path, monkeypatch):
-    monkeypatch.setattr(web_app, "run_strategy_code", in_process)
+    monkeypatch.setattr(strategy_test_api, "run_strategy_code", in_process)
     monkeypatch.setenv("VELA_SONUC_DB", str(tmp_path / "ortam.sqlite"))
     app = create_app(source=source, store_root=tmp_path / "depo")
     assert post_test(TestClient(app, base_url=BASE)).status_code == 200
@@ -685,7 +686,7 @@ def test_strategy_errors_become_400_and_are_not_counted(strategy_app, tmp_path, 
     def fails(*args, **kwargs):
         raise ValueError("Strateji 10.0 saniyede bitmedi (zaman sınırı).")
 
-    monkeypatch.setattr(web_app, "run_strategy_code", fails)
+    monkeypatch.setattr(strategy_test_api, "run_strategy_code", fails)
     response = post_test(TestClient(strategy_app, base_url=BASE))
     assert response.status_code == 400 and "zaman sınırı" in response.json()["detail"]
     assert count_trials(str(tmp_path / "sonuclar.sqlite"), "gelistirme", source="ekran") == 0
@@ -713,7 +714,7 @@ def test_unknown_symbol_and_non_daily_timeframe(strategy_app):
 ])
 def test_code_runs_only_for_requests_from_our_own_page(strategy_app, monkeypatch, base_url, origin, status):
     calls = []
-    monkeypatch.setattr(web_app, "run_strategy_code", lambda *a, **k: calls.append(1) or in_process(*a, **k))
+    monkeypatch.setattr(strategy_test_api, "run_strategy_code", lambda *a, **k: calls.append(1) or in_process(*a, **k))
     headers = {"Origin": origin} if origin else {}
     response = post_test(TestClient(strategy_app, base_url=base_url), headers=headers)
     assert response.status_code == status, response.text
@@ -722,7 +723,7 @@ def test_code_runs_only_for_requests_from_our_own_page(strategy_app, monkeypatch
 
 def test_form_body_is_refused(strategy_app, monkeypatch):
     calls = []
-    monkeypatch.setattr(web_app, "run_strategy_code", lambda *a, **k: calls.append(1))
+    monkeypatch.setattr(strategy_test_api, "run_strategy_code", lambda *a, **k: calls.append(1))
     response = TestClient(strategy_app, base_url=BASE).post(
         "/api/strategy/test", content="code=x&symbol=THYAO.IS",
         headers={**OWN_PAGE, "Content-Type": "application/x-www-form-urlencoded"})
@@ -731,7 +732,7 @@ def test_form_body_is_refused(strategy_app, monkeypatch):
 
 def test_stale_data_warning_is_passed_through(tmp_path, monkeypatch):
     """Veri yenilenemezse test eski veriyle yapılır ve uyarı mum API'sindeki gibi döner."""
-    monkeypatch.setattr(web_app, "run_strategy_code", in_process)
+    monkeypatch.setattr(strategy_test_api, "run_strategy_code", in_process)
     source = CountingSource()
     store = tmp_path / "depo"
     client = TestClient(create_app(source=source, store_root=store, results_db=tmp_path / "s.sqlite"), base_url=BASE)
@@ -782,7 +783,7 @@ def period_app(tmp_path, monkeypatch):
         seen.append(prices)
         return in_process(code, prices, params)
 
-    monkeypatch.setattr(web_app, "run_strategy_code", recording)
+    monkeypatch.setattr(strategy_test_api, "run_strategy_code", recording)
     monkeypatch.setenv("VELA_HOLDOUT_START", CUTOFF)
     app = create_app(source=lambda ticker, start, end: wave_prices(), store_root=tmp_path / "depo",
                      results_db=tmp_path / "sonuclar.sqlite")

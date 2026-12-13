@@ -16,7 +16,7 @@ from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
 import vela.ui.watchlists as watchlists
-from vela.data.symbols import get_symbol
+from vela.web.candles import known_symbol
 from vela.forward import paper
 from vela.strategies.sandbox import run_strategy_code_many
 from vela.ui import saved_strategies
@@ -85,10 +85,7 @@ def register_paper_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                 raise HTTPException(400, f"Bilinmeyen ya da boş liste: {body.universe}")
             source = body.universe
         elif body.symbol:
-            try:
-                get_symbol(body.symbol)
-            except KeyError:
-                raise HTTPException(404, f"Bilinmeyen sembol: {body.symbol}") from None
+            known_symbol(body.symbol)
             symbols, source = [body.symbol], body.symbol
         else:
             raise HTTPException(400, "Sembol ya da liste seçin.")

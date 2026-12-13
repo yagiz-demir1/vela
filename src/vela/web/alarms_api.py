@@ -17,7 +17,7 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from vela.data.symbols import get_symbol
+from vela.web.candles import known_symbol
 from vela.strategies.sandbox import run_strategy_code
 from vela.ui import alarms, saved_strategies
 import vela.data.fundamentals_pit as fundamentals_pit
@@ -53,10 +53,7 @@ def register_alarm_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
     @app.post("/api/alarms")
     def alarm_add(request: Request, body: AlarmSpec) -> dict:
         check_own_page(request)
-        try:
-            get_symbol(body.symbol)
-        except KeyError:
-            raise HTTPException(404, f"Bilinmeyen sembol: {body.symbol}") from None
+        known_symbol(body.symbol)
         spec = body.model_dump(exclude={"created"}, exclude_none=True)
         if body.kind == "strateji":
             try:
