@@ -66,11 +66,16 @@ def test_targets_without_prices_or_panels_without_news_series_say_what_is_missin
     assert sameday.run(panel, "jeopolitik:gpr_eylem") == {"missing": "hedef"}
     assert sameday.run(panel[["close:BZ=F", "close:^GSPC"]], "close:BZ=F") == {"missing": "veri"}
     empty = panel.assign(**{c: np.nan for c in panel.columns if c.startswith("jeopolitik:")})
-    assert sameday.run(empty, "close:BZ=F") == {"missing": "veri"}  # sütun var ama boş (veri dosyası okunamamış)
+    assert sameday.run(empty, "close:BZ=F") == {"missing": "dosya"}  # sütun var ama boş: veri dosyası okunamamış
     full = sameday.run(panel, "close:BZ=F")
     assert full["sources"] == {"gpr": 1, "gdelt": 1} and "missing" not in full
     half = sameday.run(panel.drop(columns=["jeopolitik:gdelt_catisma_ortadogu"]), "close:BZ=F")
     assert half["sources"] == {"gpr": 1, "gdelt": 0} and half["rows"]  # eski tablo: yalnız GPR; ölçülür ama eksik
+    assert half["absent"] == {"gpr": False, "gdelt": True} and full["absent"] == {"gpr": False, "gdelt": False}
+    blank = sameday.run(panel.assign(**{"jeopolitik:gdelt_catisma_ortadogu": np.nan}), "close:BZ=F")
+    assert blank["sources"]["gdelt"] == 0 and blank["absent"]["gdelt"] is False  # sütun var ama boş: tablo eski değil
+    only = sameday.run(panel.drop(columns=["jeopolitik:gpr_eylem"]), "close:BZ=F")
+    assert only["sources"] == {"gpr": 0, "gdelt": 1} and only["absent"] == {"gpr": True, "gdelt": False}
     raw = sameday.run(panel.drop(columns=["close:^GSPC"]), "close:BZ=F")
     assert raw["adjusted"] is False and raw["market"] is None
 

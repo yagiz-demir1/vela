@@ -5516,10 +5516,12 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 
 **Yapılacaklar:**
 - `sameday.run` tablo çıkaramadığında nedeni döner (`missing`: `veri` / `hedef`); boş sütun veri sayılmaz; `sources` dolu GPR / GDELT seri sayısı. Sektör aramasında `missing: sektor`.
+- `workspace.SCHEMA` (tablonun içerik sürümü, `tablo.json`'a yazılır): daha eski sürümle kurulmuş tablo durumda `outdated` olur; sayfa bunu yazar ve tabloyu oturumda bir kez kendisi yeniden kurar (Yağız 13.12: "veri tablosuna GDELT'i ekle"). `panel.build`e yeni seri grubu ekleyen her iş `SCHEMA`yı artırır.
+- Sütun var ama boşsa (veri dosyası okunamamış) ayrı neden: `missing: dosya`, `absent`.
 - Sayfa nedeni ve yapılacak adımı yazar ("Veriyi güncelle"); yalnız GPR ya da yalnız GDELT varsa tablonun üstünde uyarı.
 
-**Bitme şartı (test):** `tests/test_causal_sameday.py`, `tests/test_causal_reverse.py`, `tests/tarayici/test_nedensellik.py` (serisiz tabloda uyarı görünür; yalnız GPR'li tabloda GDELT uyarısı).
+**Bitme şartı (test):** `tests/test_causal_sameday.py`, `tests/test_causal_reverse.py`, `tests/test_causal_api.py` (eski tablo `outdated`), `tests/tarayici/test_nedensellik.py` (eski tablo bir kez yeniden kurulur; serisiz tabloda uyarı görünür; yalnız GPR'li tabloda GDELT uyarısı).
 
-**Dokunulacak dosyalar:** `src/vela/causal/sameday.py`, `reverse.py`, `static/js/causal.js`, `i18n/en.json`, `i18n/de.json`, testler.
+**Dokunulacak dosyalar:** `src/vela/causal/sameday.py`, `reverse.py`, `workspace.py`, `static/js/causal.js`, `i18n/en.json`, `i18n/de.json`, testler.
 
-**Kapsam dışı:** Tabloyu program güncellenince kendiliğinden yeniden kurmak (birkaç dakika sürer; ayrı karar).
+**Kapsam dışı:** Yeni GDELT olay sınıfları (ticaret ve gümrük: G-747).

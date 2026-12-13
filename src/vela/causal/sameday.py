@@ -77,13 +77,17 @@ def _part(stats: dict) -> dict:
 def run(panel: pd.DataFrame, target: str, q: float = trials.Q) -> dict:
     """Jeopolitik ve siyasi olay sıçramalarının olduğu gün hedef ne yaptı. Tablo çıkarılamıyorsa nedeni döner (G-746;
     sayfa sessiz kalmasın): `{"missing": "hedef"}` hedef kapanış serisi değil, `{"missing": "veri"}` tabloda dolu
-    jeopolitik seri yok (tablo eski sürümle kurulmuş ya da veri dosyası okunamamış). `sources`: dolu seri sayısı
-    (GPR / GDELT); biri 0 ise tablo eksik veriyle ölçülmüştür."""
+    jeopolitik sütun yok (tablo eski sürümle kurulmuş: yeniden kurmak çözer), `{"missing": "dosya"}` sütunlar var ama boş
+    (veri dosyası okunamamış: yeniden kurmak çözmez). `sources`: dolu seri sayısı (GPR / GDELT); biri 0 ise tablo eksik
+    veriyle ölçülmüştür, `absent` o kaynağın sütunları tabloda hiç yok mu (yoksa: var ama boş) söyler."""
     if not target.startswith("close:") or target not in panel.columns:
         return {"missing": "hedef"}
-    columns = [c for c in panel.columns if c.startswith(PREFIX) and panel[c].notna().any()]
+    present = [c for c in panel.columns if c.startswith(PREFIX)]
+    columns = [c for c in present if panel[c].notna().any()]
     if not columns:
-        return {"missing": "veri"}
+        return {"missing": "dosya" if present else "veri"}
+    has_gdelt = any(c.startswith(GDELT_PREFIX) for c in present)
+    absent = {"gpr": len(present) == sum(c.startswith(GDELT_PREFIX) for c in present), "gdelt": not has_gdelt}
     gdelt = sum(c.startswith(GDELT_PREFIX) for c in columns)
     move, adjusted = target_move(panel, target)
     outcomes = {"buyuk": big(move), "yukari": _up(move)}
@@ -111,6 +115,6 @@ def run(panel: pd.DataFrame, target: str, q: float = trials.Q) -> dict:
         note += f" İlk {SHOWN} satır gösteriliyor (p sırasıyla)."
     return trials._clean({
         "target": target, "adjusted": adjusted, "market": MARKET if adjusted else None, "series": len(columns),
-        "sources": {"gpr": len(columns) - gdelt, "gdelt": gdelt},
+        "sources": {"gpr": len(columns) - gdelt, "gdelt": gdelt}, "absent": absent,
         "tests": len(rows), "rows": rows[:SHOWN], "counts": counts, "note": note if rows else "",
     })
