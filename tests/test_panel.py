@@ -69,6 +69,25 @@ def test_boe_and_boj_policy_rates_are_panel_columns(dirs):
     assert table["faiz:JPY"].isna().all()
 
 
+def test_policy_rates_use_old_decisions_only_in_the_panel(dirs):
+    """G-743: tabloda `faiz:` sütunu eski kararlarla uzar; grafik göstergesi ve reel faiz dosyanın kendisinden."""
+    history = dirs["rates_dir"] / "gecmis"
+    history.mkdir()
+    (history / "TRY.csv").write_text("date,annual_pct\n2025-06-02,50.0\n2025-06-04,48.0\n", encoding="utf-8")
+    table = panel.build(PRICES, start="2025-06-02", **dirs)
+    assert table.loc["2025-06-03", "faiz:TRY"] == 50.0 and table.loc["2025-06-04", "faiz:TRY"] == 48.0
+    assert table.loc["2026-03-04", "faiz:TRY"] == 45.0
+    chart = external.on_bars("faiz:TRY", table.index, rates_dir=dirs["rates_dir"])
+    assert np.isnan(chart.loc["2025-06-04"]) and chart.loc["2026-03-04"] == 45.0
+    (dirs["macro_dir"] / "tufe_tr.csv").write_text(
+        "period,value,published\n2024-04-01,100,2024-05-03\n2024-12-01,128,2025-01-03\n"
+        "2025-04-01,150,2025-05-03\n2025-12-01,160,2026-01-05\n", encoding="utf-8")
+    table = panel.build(PRICES, start="2025-06-02", **dirs)
+    assert table["enflasyon:tufe_tr"].loc["2025-06-04"] == pytest.approx(50.0)
+    assert np.isnan(table.loc["2025-06-04", "reel:TRY"])  # reel faiz eski kararları görmez
+    assert table.loc["2026-03-04", "reel:TRY"] == pytest.approx((1.45 / 1.25 - 1) * 100)
+
+
 def test_geopolitical_risk_index_columns_are_on_event_days(dirs, tmp_path):
     """G-427: GPR endeksi tabloya olay gününe hizalı girer (gazete günü − 1, hafta gününe göre oran); dosya yoksa
     sütunlar boştur."""

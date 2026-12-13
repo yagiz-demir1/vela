@@ -1608,3 +1608,8 @@ Yağız bulma döneminin 2024'e kadar uzamasını ve ayarlanabilmesini istedi. V
 ## 13.12: Zincirde son 6 yılın çerçevesi; etkenler bütün geçmişte ölçülür (G-750)
 
 Yağız zincirlerin son haberlere fazla dayandığını söyledi. Çerçeve 6 yıl (isteği 5–6): faiz döngüsünün bir tam turunu (2021 indirim, 2023–24 artırım, 2025 indirim) ve 2022 enflasyon zirvesini kapsar. Etkenlerin **etkisi** ise sadece 6 yılda değil bütün geçmişte ölçülür: 6 yılda çoğu türün örneği 30'dan az (ör. TCMB kararları), yalnız son dönemle ölçmek çoğu türü ölçülemez bırakırdı. Ölçüm hisse görünümünün ölçümüdür (bütün türler tek BH ailesi, kayda tek satır); yeni istatistik yöntemi eklenmedi. Model çerçeveyi sadece görür, sayı yazmaz; "son yıllarda N kez" bilgisi adımın yanına motor tarafından yazılır.
+
+## 13.12: Eski faiz kararları ayrı dosyada, sadece nedensellik tablosu okur (G-743)
+
+Faiz dosyaları (`veri/faiz/<PARA>.csv`) nakit getirisini de belirler; geçmişe uzatmak eski backtest sonuçlarını değiştirirdi ve elle girilen satırlarla kaynak (BIS / FRED) ayrışabilirdi. Yağız'ın kararı: sadece nedensellik tablosunda uzat. Eski kararlar `veri/faiz/gecmis/` altında durur, yalnız ana dosyanın ilk gününden önceki satırları kullanılır. TRY'de 20.05.2010 öncesi politika faizi gecelik borçlanma faiziydi; o gün bir hafta repoya geçiş (6,50 → 7,00) seride artırım gibi görünür (bilinen sınır, README'de).
+

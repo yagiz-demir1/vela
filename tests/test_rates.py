@@ -164,3 +164,29 @@ def test_repo_rate_files_are_valid(currency, low, high):
     assert rates.index.min() <= pd.Timestamp("2015-01-01")  # backtest başlangıcını kapsar
     assert rates.index.max() >= pd.Timestamp("2026-01-01")
     assert np.all((rates.to_numpy() >= low) & (rates.to_numpy() <= high))
+
+
+def test_history_file_extends_rates_only_when_asked(tmp_path):
+    """G-743: `gecmis/<PARA>.csv` eski kararları taşır; nakit faizi (`load_rates`) bunları görmez."""
+    from vela.data.rates import load_history
+    (tmp_path / "TRY.csv").write_text("date,annual_pct\n2014-07-18,8.25\n2015-01-21,7.75\n", encoding="utf-8")
+    assert load_history("TRY", tmp_path).equals(load_rates("TRY", tmp_path))  # geçmiş dosyası yok
+    (tmp_path / "gecmis").mkdir()
+    (tmp_path / "gecmis" / "TRY.csv").write_text(
+        "date,annual_pct\n2010-05-20,7.00\n2014-06-25,8.75\n2014-07-18,99\n2020-01-01,99\n", encoding="utf-8")
+    assert list(load_rates("TRY", tmp_path)) == [8.25, 7.75]
+    long = load_history("TRY", tmp_path)
+    assert list(long) == [7.0, 8.75, 8.25, 7.75]  # dosyanın ilk gününden sonraki geçmiş satırları yok sayılır
+    assert [d.strftime("%Y-%m-%d") for d in long.index] == ["2010-05-20", "2014-06-25", "2014-07-18", "2015-01-21"]
+    assert load_history("EUR", tmp_path).empty
+
+
+def test_repository_history_files_end_before_the_main_files_start():
+    """G-743: depodaki eski kararlar ana dosyanın ilk gününden önce biter ve tabloya 30'dan fazla olay katar."""
+    from vela.data.rates import _REPO_RATES_DIR, load_history
+    for currency in ("TRY", "USD", "EUR"):
+        main, long = load_rates(currency, _REPO_RATES_DIR), load_history(currency, _REPO_RATES_DIR)
+        old = long[long.index < main.index[0]]
+        assert len(old) >= 30 and long.index.is_monotonic_increasing and long.index.is_unique
+        assert old.index[0] >= pd.Timestamp("1999-01-01")
+        assert long[main.index].equals(main)

@@ -5441,3 +5441,18 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 **Dokunulacak dosyalar:** `src/vela/causal/reverse.py`, `src/vela/web/causal_api.py`, `src/vela/web/static/{index.html,js/causal.js,js/api.js,i18n/en.json,i18n/de.json}`, `tests/test_causal_reverse.py`, `tests/test_causal_api.py`, `tests/tarayici/test_nedensellik.py`
 
 **Kapsam dışı:** Hisseyi hedef olarak listeye eklemek; soru kutusu; bulunan tek adımlı ilişkiyi ileri teste eklemek.
+
+## [x] G-743: Politika faizlerinin eski kararları nedensellik tablosunda (TCMB, Fed, ECB) (Yağız 13.12)
+
+**Amaç:** "TCMB kararı BIST 30'u nasıl etkiliyor" ölçülemiyordu: `veri/faiz/TRY.csv` 2014'te, `USD.csv` 2008'de, `EUR.csv` 2014'te başlıyor; artırım / indirim sayısı 30 olay eşiğinin altında kalıyor. Yağız: sadece nedensellik tablosunda uzat, bütün merkez bankaları için.
+
+**Yapılacaklar:**
+- `python -m vela.data.rates_fetch` eski kararları bir kez indirir: `veri/faiz/gecmis/<PARA>.csv` (TRY: BIS `D.TR`; EUR: FRED `ECBDFR`; USD: FRED `DFEDTAR`), 1999'dan ana dosyanın ilk gününe kadar. Dosya varsa dokunmaz.
+- Hizalı tablo (`panel.build`) `faiz:<PARA>` sütunlarını eski kararlarla okur (`rates.load_history`).
+
+**Bitme şartı (test):** `tests/test_rates_fetch.py` (geçmiş dosyaları, ana dosyalar aynı kalır, ikinci çalışmada indirme yok, bir paranın hatası diğerini durdurmaz), `tests/test_rates.py` (`load_history`), `tests/test_panel.py` (tablo uzun, grafik göstergesi ve reel faiz kısa).
+
+**Dokunulacak dosyalar:** `src/vela/data/rates_fetch.py`, `rates.py`, `external.py`, `panel.py`, `veri/faiz/gecmis/*`, `veri/faiz/README.md`, testler.
+
+**Kapsam dışı:** Nakit getirisi, grafik göstergesi ve reel faiz (ana dosyadan okumaya devam eder; backtest sonuçları değişmez). GBP ve JPY (dosyaları zaten 1999'dan). Karar günü takviminin (`olay:*_faiz`) geçmişi.
+
