@@ -71,9 +71,11 @@ def _content(table: pd.DataFrame) -> str:
 
 
 def _full(frame: pd.DataFrame) -> pd.DataFrame:
-    """Sabit sütunlar, düz metin; `important` sütunu olmayan (G-786 öncesi) satırlar önemlidir."""
+    """Sabit sütunlar, düz metin; `important` sütunu olmayan (G-786 öncesi) satırlar önemlidir, `event` sütunu olmayan
+    (G-792 öncesi) satırların olay kimliği boştur."""
     if "important" not in frame.columns:
         frame = frame.assign(important="1")
+    frame = frame.assign(event=frame["event"].astype(object).fillna("") if "event" in frame.columns else "")
     return frame[list(COLUMNS)].astype(str)
 
 

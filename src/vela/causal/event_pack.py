@@ -104,7 +104,9 @@ def _direction(kind: str) -> str:
 
 
 def headline_events(rows: pd.DataFrame) -> pd.DataFrame:
-    """Haber olay kaydı satırları → iş günü ve tür başına tek olay (sütunlar `COLUMNS`, VIX hariç)."""
+    """Haber olay kaydı satırları → iş günü ve tür başına tek olay (sütunlar `COLUMNS`, VIX hariç). Aynı olay kimliğini
+    (`event`, G-792) taşıyan başlıklar tek olaydır: olayın ilk gününe ve başlıklarının çoğunun türüne yazılır (ardıl
+    günlerin başlıkları yeni olay günü açmaz). Kimliği olmayan başlık kendi gününde sayılır."""
     known = {row["type"]: row for row in events.catalog()}
     rows = rows[rows["type"].isin(list(known))]
     day = pd.to_datetime(rows["date"], errors="coerce", format="%Y-%m-%d")
@@ -114,6 +116,11 @@ def headline_events(rows: pd.DataFrame) -> pd.DataFrame:
     day = day + pd.to_timedelta(day.dt.dayofweek.map({5: 2, 6: 1}).fillna(0), unit="D")  # hafta sonu → pazartesi
     rows = rows.assign(_day=day.to_numpy(), _key=[headlines._key(title) for title in rows["title"].astype(str)],
                        region=rows["region"].fillna("").astype(str))  # bölgesi boş satır olayı düşürmesin
+    event = rows["event"].astype(object).fillna("").astype(str) if "event" in rows.columns else pd.Series("", index=rows.index)
+    if (event != "").any():
+        same = rows[(event != "").to_numpy()].groupby(event[event != ""])
+        rows.loc[(event != "").to_numpy(), "_day"] = same["_day"].transform("min")
+        rows.loc[(event != "").to_numpy(), "type"] = same["type"].transform(lambda kinds: kinds.mode().iloc[0])
     out = []
     for (date, kind), part in rows.drop_duplicates(["_day", "type", "_key"]).groupby(["_day", "type"], sort=True):
         out.append({"date": date, "type": kind, "group": known[kind]["group"], "subject": kind.partition(":")[2],

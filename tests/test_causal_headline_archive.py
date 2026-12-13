@@ -169,6 +169,19 @@ def test_archive_keeps_every_headline_and_can_return_only_the_important_ones(tmp
     assert list(headline_archive.read(tmp_path, important=True)["title"]) == ["Aralık haberi bir"]
 
 
+def test_month_file_written_before_the_event_column_is_read_with_an_empty_event(tmp_path):
+    old = _rows(DEC1).assign(important="1").drop(columns="event")
+    path = tmp_path / "haber-olaylari-2026-12.parquet"
+    old.to_parquet(path, index=False)  # G-791 biçimi: `event` sütunu yok
+    manifest = {"version": 1, "files": {path.name: {"sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+                                                    "content": "eski", "bytes": path.stat().st_size, "rows": 1,
+                                                    "first": DEC1[0], "last": DEC1[0]}}}
+    (tmp_path / headline_archive.MANIFEST).write_text(json.dumps(manifest), encoding="utf-8")
+    assert list(headline_archive.read(tmp_path)["event"]) == [""]
+    headline_archive.add(tmp_path, _rows(DEC2).assign(important="1", event="20261212-olay"))
+    assert list(headline_archive.read(tmp_path)["event"]) == ["", "20261212-olay"]
+
+
 def test_month_file_written_before_the_important_column_is_read_as_important_and_extended(tmp_path):
     old = _rows(DEC1)
     path = tmp_path / "haber-olaylari-2026-12.parquet"
