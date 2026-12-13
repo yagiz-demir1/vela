@@ -175,3 +175,23 @@ def test_order_preservation_50_records(tmp_path):
     listed = history.list_results(db_path, limit=100)
     assert len(listed) == 50
     assert [row["id"] for row in listed] == list(reversed(ids))
+
+
+# G-671: liste ve tek kayıt aynı alanları verir.
+def test_history_list_and_single_result_share_the_same_fields(tmp_path):
+    db = str(tmp_path / "sonuclar.sqlite")
+    entry = {"kind": "tek", "strategy": "Momentum", "target": "GARAN.IS", "period": "gelistirme", "cost_bps": 10,
+             "assumptions": {"execution": "close"}, "params": {"n": 20},
+             "metrics": {"total_return": 0.5, "sharpe": 1.2, "max_drawdown": -0.15, "trades": 12},
+             "benchmark": {"total_return": 0.25, "sharpe": 0.7, "max_drawdown": -0.3},
+             "stats": None, "start": "2019-01-01", "end": "2024-11-28", "code": "# kod\n"}
+    first = history.record_result(db, entry)
+    history.record_result(db, {**entry, "stats": {"n_days": 1000}, "strategy": "RSI"})
+    listed = history.list_results(db)
+    assert [row["strategy"] for row in listed] == ["RSI", "Momentum"]  # en yeni önce
+    single = history.get_result(db, first)
+    assert single == {**listed[1], "code": "# kod\n"}  # tek kayıt = listedeki satır + kod
+    assert "code" not in listed[0]
+    assert single["cost_bps"] == 10.0 and isinstance(single["cost_bps"], float)
+    assert single["stats"] is None and listed[0]["stats"] == {"n_days": 1000}
+    assert single["assumptions"] == {"execution": "close"} and single["params"] == {"n": 20}
