@@ -1,7 +1,6 @@
 """G-077 kabul testi: finansal tablolar verisi (Claude yazdı, 29.11).
 
-Görevin "Bitme şartı" bölümünden önceden yazıldı. Ajan bu dosyayı değiştiremez; kodu bu testleri de geçmeli.
-`data/fundamentals.py` yazılana kadar bütün dosya atlanır.
+Görevin "Bitme şartı" bölümünden önceden yazıldı. Görev bittiği için artık sıradan bir testtir.
 """
 
 import math
@@ -9,7 +8,7 @@ import math
 import pandas as pd
 import pytest
 
-fundamentals = pytest.importorskip("vela.data.fundamentals")
+import vela.data.fundamentals as fundamentals
 
 YEARS = ["2024-12-31", "2023-12-31", "2022-12-31"]  # Yahoo'daki gibi yeniden eskiye
 

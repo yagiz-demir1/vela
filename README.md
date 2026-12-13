@@ -48,7 +48,7 @@ python -m pytest .github/kontrol -q       # kontrol betiklerinin testleri
 
 - Tarayıcı testleri (`tests/tarayici/`) Playwright ile bilgisayardaki Chrome'u kullanır (`pip install -r requirements-test.txt`).
   GitHub'da atlanamaz (`VELA_TARAYICI_ZORUNLU=1`).
-- Kabul testleri (`tests/kabul/`) görevden önce yazılır; görevin kodu yokken kendini atlar.
+- Kabul testleri (`tests/kabul/`) görevden önce yazılır; görevin kodu yokken kendini atlar, görev bitince atlama kaldırılır.
 
 ## Otomatik işler (GitHub Actions)
 

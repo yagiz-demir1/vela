@@ -1,14 +1,13 @@
 """G-119 kabul testi: nakit getirisi serileri (Claude yazdı, 06.12).
 
-Görevin "Bitme şartı" bölümünden önceden yazıldı. Ajan bu dosyayı değiştiremez; kodu bu testleri de geçmeli.
-`vela/data/cash.py` yazılana kadar bütün dosya atlanır.
+Görevin "Bitme şartı" bölümünden önceden yazıldı. Görev bittiği için artık sıradan bir testtir.
 """
 
 import numpy as np
 import pandas as pd
 import pytest
 
-cash = pytest.importorskip("vela.data.cash")
+import vela.data.cash as cash
 
 from vela.data.rates import daily_cash_returns, load_rates  # noqa: E402
 

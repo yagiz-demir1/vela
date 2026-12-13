@@ -1,7 +1,6 @@
 """G-072 kabul testi: kartlar ve eklentiler toplu çalıştırmada ve deneylerde (Claude yazdı, 29.11).
 
-Görevin "Bitme şartı" bölümünden önceden yazıldı. Ajan bu dosyayı değiştiremez; kodu bu testleri de geçmeli.
-`strategies/card_strategies.py` yazılana kadar bütün dosya atlanır.
+Görevin "Bitme şartı" bölümünden önceden yazıldı. Görev bittiği için artık sıradan bir testtir.
 """
 
 import json
@@ -10,7 +9,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-card_strategies = pytest.importorskip("vela.strategies.card_strategies")
+import vela.strategies.card_strategies as card_strategies
 
 import vela.strategies  # noqa: E402,F401
 from vela.strategies import registry  # noqa: E402

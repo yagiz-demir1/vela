@@ -1,7 +1,6 @@
 """G-083 kabul testi: izleme listeleri API'si (Claude yazdı, 30.11).
 
-Görevin "Bitme şartı" bölümünden önceden yazıldı. Ajan bu dosyayı değiştiremez; kodu bu testleri de geçmeli.
-`ui/watchlists.py` (G-067) ve `/api/watchlists` yazılana kadar bütün dosya atlanır.
+Görevin "Bitme şartı" bölümünden önceden yazıldı. Görev bittiği için artık sıradan bir testtir.
 """
 
 import json
@@ -9,7 +8,6 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-watchlists = pytest.importorskip("vela.ui.watchlists")
 
 from vela.data.symbols import select_symbols  # noqa: E402
 from vela.web.app import create_app  # noqa: E402
@@ -27,8 +25,6 @@ def watchlist_file(tmp_path, monkeypatch):
 @pytest.fixture
 def client(tmp_path, watchlist_file):
     app = create_app(store_root=tmp_path / "depo")
-    if not any(getattr(route, "path", "").startswith("/api/watchlists") for route in app.routes):
-        pytest.skip("G-083 henüz yapılmadı (/api/watchlists yok).")
     return TestClient(app)
 
 

@@ -1,11 +1,7 @@
 """G-121 kabul testi: portföy hesabında nakit getirisi (Claude yazdı, 06.12).
 
-Görevin "Bitme şartı" bölümünden önceden yazıldı. Ajan bu dosyayı değiştiremez; kodu bu testleri de geçmeli.
-`run_portfolio`'ya `cash_returns`, `evaluate_candidate`'e `cash_returns` ve `risk_free` parametreleri eklenene kadar
-bütün dosya atlanır.
+Görevin "Bitme şartı" bölümünden önceden yazıldı. Görev bittiği için artık sıradan bir testtir.
 """
-
-import inspect
 
 import numpy as np
 import pandas as pd
@@ -16,10 +12,6 @@ from vela.engine.portfolio import align_closes, equal_weight, run_portfolio
 from vela.metrics.basic import sharpe
 from vela.research.evaluate import evaluate_candidate, portfolio_weights
 
-if ("cash_returns" not in inspect.signature(run_portfolio).parameters
-        or not {"cash_returns", "risk_free"} <= set(inspect.signature(evaluate_candidate).parameters)):
-    pytest.skip("G-121 henüz yapılmadı: run_portfolio'da cash_returns, evaluate_candidate'te cash_returns ve risk_free yok.",
-                allow_module_level=True)
 
 INDEX = pd.bdate_range("2019-01-01", "2023-12-29")
 

@@ -1,13 +1,12 @@
 """G-076 kabul testi: saatlik veri ve 2/4 saatlik mumlar (Claude yazdı, 29.11).
 
-Görevin "Bitme şartı" bölümünden önceden yazıldı. Ajan bu dosyayı değiştiremez; kodu bu testleri de geçmeli.
-`data/intraday.py` yazılana kadar bütün dosya atlanır.
+Görevin "Bitme şartı" bölümünden önceden yazıldı. Görev bittiği için artık sıradan bir testtir.
 """
 
 import pandas as pd
 import pytest
 
-intraday = pytest.importorskip("vela.data.intraday")
+import vela.data.intraday as intraday
 
 IST = "Europe/Istanbul"
 NY = "America/New_York"

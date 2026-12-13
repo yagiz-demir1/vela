@@ -1,15 +1,14 @@
 """G-070 kabul testi: atölyenin hesapları, işlem listesi ve kartlar (Claude yazdı, 29.11).
 
-Görevin "Bitme şartı" bölümünden önceden yazıldı. Ajan bu dosyayı değiştiremez; kodu bu testleri de geçmeli.
-`ui/workshop.py` yazılana kadar bütün dosya atlanır.
+Görevin "Bitme şartı" bölümünden önceden yazıldı. Görev bittiği için artık sıradan bir testtir.
+
 Streamlit sayfası testi 29.11 akşamı çıkarıldı: yeni arayüz web uygulaması (KARARLAR, yeni hedef).
 """
-
 
 import pandas as pd
 import pytest
 
-workshop = pytest.importorskip("vela.ui.workshop")
+import vela.ui.workshop as workshop
 
 
 def frame(close, start="2024-01-01"):

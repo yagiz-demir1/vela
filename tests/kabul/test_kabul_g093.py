@@ -1,7 +1,6 @@
 """G-093 kabul testi: Python stratejisini ayrı süreçte, sınırlarla çalıştırma (Claude yazdı, 01.12).
 
-Görevin "Bitme şartı" bölümünden önceden yazıldı. Ajan bu dosyayı değiştiremez; kodu bu testleri de geçmeli.
-`strategies/sandbox.py` yazılana kadar bütün dosya atlanır.
+Görevin "Bitme şartı" bölümünden önceden yazıldı. Görev bittiği için artık sıradan bir testtir.
 """
 
 import sys
@@ -11,7 +10,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-sandbox = pytest.importorskip("vela.strategies.sandbox")
+import vela.strategies.sandbox as sandbox
 
 from vela.strategies.python_strategy import compile_strategy  # noqa: E402
 

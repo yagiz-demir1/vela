@@ -1,10 +1,7 @@
 """G-057 kabul testi: açığa satış ödünç maliyeti (Claude yazdı, 29.11).
 
-Görevin "Bitme şartı" bölümünden önceden yazıldı. Ajan bu dosyayı değiştiremez; kodu bu testleri de geçmeli.
-`run_backtest`'e `borrow_bps` eklenene kadar bütün dosya atlanır.
+Görevin "Bitme şartı" bölümünden önceden yazıldı. Görev bittiği için artık sıradan bir testtir.
 """
-
-import inspect
 
 import numpy as np
 import pandas as pd
@@ -12,8 +9,6 @@ import pytest
 
 from vela.engine.backtest import run_backtest
 
-if "borrow_bps" not in inspect.signature(run_backtest).parameters:
-    pytest.skip("G-057 henüz yapılmadı (run_backtest'te borrow_bps yok).", allow_module_level=True)
 
 DATES = pd.bdate_range("2023-01-02", "2024-01-02")  # 365 takvim günü, iş günleri (hafta sonu 3 gün)
 
