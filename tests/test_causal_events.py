@@ -203,10 +203,10 @@ def test_catalog_lists_geopolitical_types_and_names_their_proxy():
     rows = {row["type"]: row for row in events.catalog()}
     assert rows["jeopolitik:risk"]["title"] == "Jeopolitik risk sıçraması"
     assert rows["jeopolitik:tehdit"]["title"] == "Savaş ya da çatışma tehdidi"
-    assert {"jeopolitik:catisma", "jeopolitik:yaptirim", "jeopolitik:secim"} <= set(rows)
+    assert {"jeopolitik:catisma", "jeopolitik:yaptirim", "jeopolitik:teror"} <= set(rows)
     # Geçmişi GPR endeksinden gelen türler vekil ölçüdür: açıklaması vardır; geçmişi olmayanlarda yoktur.
     assert "GPR" in events.proxy_note("jeopolitik:risk") and "GPR" in events.proxy_note("jeopolitik:catisma")
-    assert events.proxy_note("jeopolitik:secim") == "" and events.proxy_note("faiz_artis:TRY") == ""
+    assert events.proxy_note("jeopolitik:teror") == "" and events.proxy_note("faiz_artis:TRY") == ""
     # G-428: yaptırımın geçmişi GDELT olay kayıtlarından gelir (o da vekil ölçü).
     assert "GDELT" in events.proxy_note("jeopolitik:yaptirim")
 
@@ -268,3 +268,34 @@ def test_geopolitical_calm_is_a_sharp_decline_that_is_not_just_a_fading_spike():
     assert rows["jeopolitik:yumusama"]["title"] == "Jeopolitik gerilimin yatışması"
     note = events.proxy_note("jeopolitik:yumusama")
     assert "GPR" in note and "barış" in note  # vekil ölçü: gerçek bir barış haberini ayırt etmez
+
+
+# --- G-791: onaylanan haber olay türleri (Yağız 13.12) -----------------------------------------------------------------
+
+APPROVED = {"siyaset:secim", "siyaset:hukumet", "siyaset:darbe", "siyaset:tutuklama", "siyaset:protesto",
+            "siyaset:diplomasi", "jeopolitik:teror", "ticaret:tarife", "ticaret:anlasma", "politika:butce",
+            "politika:duzenleme", "politika:merkez_bankasi", "finans:kredi_notu", "finans:temerrut", "finans:banka",
+            "enerji:arz", "afet:dogal", "afet:kaza", "afet:salgin", "sirket:iflas", "sirket:halka_arz"}
+
+
+def test_catalog_has_the_approved_news_event_types():
+    rows = {row["type"]: row for row in events.catalog()}
+    assert len(APPROVED) == 21 and APPROVED <= set(rows)
+    assert all(rows[code]["group"] == code.partition(":")[0] and rows[code]["title"] for code in APPROVED)
+    assert len({row["title"] for row in rows.values()}) == len(rows)  # iki türün başlığı aynı olamaz
+    assert "jeopolitik:secim" not in rows  # seçim ile hükümet değişikliği ayrı türler oldu
+    assert "ticaret" not in rows["jeopolitik:yaptirim"]["title"].lower()  # ticaret kısıtı artık `ticaret:tarife`
+    assert all(events.proxy_note(code) == "" for code in APPROVED)  # geçmişleri vekil ölçüden gelmiyor
+    library = events.library(_panel())
+    assert not set(library["type"]) & APPROVED  # tablodan olay üretilmez: geçmiş haber kaydından ve arşivlerden gelecek
+
+
+def test_news_catalog_leaves_out_types_that_only_measure_a_proxy():
+    codes = [row["type"] for row in events.news_catalog()]
+    full = {row["type"] for row in events.catalog()}
+    assert len(codes) == len(set(codes)) and set(codes) < full
+    assert "jeopolitik:risk" not in codes  # endeks sıçraması bir haber türü değil
+    regional = {f"jeopolitik:{name}_{scope}" for name in events.gdelt.CLASSES for scope in events.GDELT_SCOPES}
+    assert regional <= full and not regional & set(codes)  # haberde bölge ayrı alandır
+    assert APPROVED | {"jeopolitik:catisma", "jeopolitik:tehdit", "jeopolitik:yaptirim", "jeopolitik:yumusama",
+                       "faiz_artis:TRY", "enflasyon_yukari:tufe_tr", "sert_dusus:BZ=F", "sirket:temettu"} <= set(codes)

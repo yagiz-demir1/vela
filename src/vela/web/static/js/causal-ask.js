@@ -214,9 +214,12 @@ function stockAnswer(result) {
 // G-477: RSS başlık taraması; arama sınırına sayılmaz, okunamayan kaynaklar adıyla yazılır.
 function scanLine(situation) {
   const fresh = situation.search.status === 'ok';
+  const stored = situation.search.status === 'kayit'; // G-781: GitHub'daki haber olay kaydı
   const line = element('p', 'soluk-not nd-tek-arama', fresh
     ? `Haber başlıkları tarandı: ${situation.scanned} başlık, ${situation.inferred.length} tanesi önemli bulundu.`
-    : 'Başlıklar son 3 saat içinde taranmıştı; o sonuç kullanıldı.');
+    : stored
+      ? `Haber olay kaydı kullanıldı: son 48 saatte ${situation.inferred.length} önemli başlık (GitHub'da saatte bir sınıflanır).`
+      : 'Başlıklar son 3 saat içinde taranmıştı; o sonuç kullanıldı.');
   if (situation.topics) { // G-481: başlıkların konusu (ekonomi akışları / siyaset ve dünya akışları)
     line.append(' ', `Taranan başlıklar: ekonomi ${situation.topics.ekonomi}, siyaset ve dünya ${situation.topics.siyaset}.`);
   }
@@ -270,6 +273,7 @@ const BASIS_WHY = {
   site_disi: 'Bağlantı haber kaynağının kendi sitesinde değil, açılmadı; özet ve tür sadece başlıktan.',
   sira_disi: 'Sadece ilk 5 önemli başlığın sayfası okunur; özet ve tür sadece başlıktan.',
   teyit_yok: 'Sayfa okundu ama model geçerli bir cevap vermedi; özet ve tür sadece başlıktan.',
+  kayit: 'Haber olay kaydından: başlık GitHub\'da bir kez sınıflandı; özet ve tür sadece başlıktan.',
 };
 
 function basisMark(row) {

@@ -1618,6 +1618,56 @@ Faiz dosyaları (`veri/faiz/<PARA>.csv`) nakit getirisini de belirler; geçmişe
 Zincir motorunda sonuç en erken olaydan sonraki günden ölçülür (ileriye bakmamak için); bu kural değişmedi. Habere aynı gün tepki veren hedeflerde (petrol ve savaş haberi) etki bu yüzden hiç görünmüyordu. Olay günü ayrı bir tabloda ölçülür ve "birlikte hareket" olarak adlandırılır: haber sayımı günün sonunda bilinir, fiyat gün içinde oluşur, hangisinin önce geldiği günlük veriden anlaşılmaz. Bu yüzden kayda girmez, "destekleniyor" hükmü vermez, ileri teste eklenemez. Düşünülen ama seçilmeyen: zincirde gecikme 0'a izin vermek (öngörü gibi okunurdu).
 
 
+## 13.12: Haber başlıkları bir kez sınıflanır ve kayda yazılır (G-780)
+
+- Karar: RSS başlıkları GitHub'da saatte bir okunur; görülmemiş başlık bir kez sınıflanır, önemliler kayda eklenir. Önemsiz başlık kayda yazılmaz, sadece 4 gün "görüldü" sayılır.
+- Neden: aynı başlığı her soruda yeniden sınıflamak tutarsız ve kota harcar; geçmiş başlıklar ücretsiz kaynaklardan sonradan alınamaz, kayıt erken başlamalı. Başlık ve bağlantı saklanır, model ve istem sürümü satırda durur: model değişince satırlar yeniden sınıflanabilir. Haber metni saklanmaz (lisans).
+- Sayfa okunmaz (G-478 teyidi yok): saatte onlarca sayfa açmak ücret duvarı ve engel riskini artırır; kayıt "sadece başlık"tır.
+- 25 ek akış (`headlines.EXTRA_FEEDS`) sadece kayıtta okunur; canlı tarama 19 akışta kalır: 120 başlık sınırında çok yayın yapan yeni akışlar eski Türk ve resmi kaynakları sınır dışına iterdi. Canlı tarama kayda geçince (G-781) bütün kaynaklar ona gelir.
+- Devlet medyası (TASS) adında belirtilir; Rusya için bağımsız (Meduza, Moscow Times) ve Ukrayna (Kyiv Independent) kaynaklarıyla dengelenir.
+
+## 13.12: Haber arşivi aylık parquet + içerik listesi, sürüm dosyası olarak (G-783)
+
+- Karar: arşiv aylık dosyalardır (satır ilk görüldüğü aya yazılır), içerik listesi dosya başına sha256 tutar; `veri-paketi` sürümünde barınır ve program onu fiyat paketiyle aynı kodla (`pack_sync`) indirir.
+- Neden: tek CSV her çalışmada baştan yazılır ve her seferinde tamamı indirilir; aylık dosyada güncel indirme 0,5 MB'ın altında kalır ve eski aylar hiç değişmez. Dal yerine sürüm: ikili dosyanın her yeniden yazımı depo geçmişini kalıcı büyütür. Ayrı indirme kodu yazılmadı: aynı içerik listesi biçimi, aynı özet denetimi.
+- CSV kaydı (`kayit/haber-olaylari` dalı) kaynak olarak kalır; arşiv ondan türetilir (aynı satırlar ikinci kez eklenmez), bu yüzden arşiv bozulursa kayıttan yeniden kurulabilir.
+
+## 13.12: Olay kütüphanesi tek dosya; VIX ortam sütunu ve korku günü denetimi (G-785)
+
+- Karar: geçmiş olaylar ve haber olayları gece tek dosyaya yazılır (`olay-kutuphanesi.parquet`, `veri-paketi` sürümü). Aylık bölünmedi: 27 yılın 9,5 bin olayı 158 KB; her gece tamamını indirmek haber arşivinin bir ayından küçük.
+- Haber başlıkları olay olarak iş günü ve tür başına teke iner (başlık sayısı `headlines`): aynı olayın farklı kaynaklardaki başlıkları ayrı olay sayılırsa örnek sayısı şişer ve istatistik yanlış güvenli çıkar. Tabloda zaten olan olay (ör. faiz kararı) haberle ikinci kez eklenmez, teyit sayısı yazılır.
+- VIX, olaya **neden olarak değil ortam olarak** yazılır: olay gününden önceki kapanış ve kendi son 5 yılına göre üçte birlik rejim. Sabit eşik (15 / 25) seçilmedi: bütün geçmişe bakarak seçilmiş eşik geleceğe bakmış olur. Aynı gün kapanışı yazılmadı: olayın kendi etkisini içerir.
+- Korku günü denetimi (VIX sert yükselmiş, haber ve jeopolitik olay yok) kaçan haberi bulmak içindir; bir ilişki iddiası değildir ve deneme sayılmaz. Ölçüm: jeopolitik vekil ölçüler (GPR, GDELT) VIX sıçramalarıyla rastgele günden daha sık çakışmıyor (2015 sonrası %45'e karşı %49).
+
+## 13.12: Haber kaydı iki katman: genel (hepsi) + önemli (G-786)
+
+- Karar (Yağız): önce bütün başlıklar genel etiketle saklanır; önemli ve belirli konular sonra ayrıca ayrıntılı işlenir. Önceki karar (önemsiz başlık kayda yazılmaz, G-780) kalktı.
+- Neden: önemsiz sayılan başlık sonradan önemli çıkabilir ve ücretsiz kaynaklardan geçmişe dönük alınamaz; saklanmayan başlık yeniden sınıflanamaz, doğruluk da ölçülemez (model neyi eledi görülmez).
+- Önemli kayıt (`haber-olaylari.csv`) ayrı dosya olarak kaldı: programın güncel durumu ve olay kütüphanesi onu okuyor, biçimi değişmedi. Genel kayıt aylık CSV'dir (yılda tahmini 40–60 MB; tek dosya GitHub'ın 50 MB uyarı sınırına bir yılda dayanırdı).
+- Özet sadece önemli başlıkta yazdırılır (cevap uzunluğu ve saklama boyutu); çağrı başına başlık 150'den 100'e indi (her başlığa satır dönen cevap çıktı sınırına takılmasın). Hiç geçerli satır içermeyen cevap hata sayılır: kesilmiş cevap yüzünden başlıklar "görüldü" olup kaybolmasın.
+
+## 13.12: Başlık kaydında düşük düşünme düzeyi ve yüksek çıktı sınırı (G-788)
+
+- Karar: başlık kaydı Gemini'den çıktı sınırını 32768, düşünme düzeyini `low` ister. Diğer kullanımlar (strateji fikri, zincir önerisi, canlı tarama) değişmedi.
+- Neden: düşünme belirteçleri çıktı sınırına sayılır (Gemini belgesi; gerçek çalışmada ölçüldü: düşünme 5.865 + cevap 2.312 = 8.192, bitiş nedeni MAX_TOKENS). 100 başlığa satır dönen cevap ~6–7 bin belirteç tutar; varsayılan düşünmeyle 8192'ye sığmaz. Başlığı sabit türe çevirmek derin akıl yürütme istemez; düşük düzey süreyi de kısaltır.
+- Güvence: cevap yine kesilirse grup ikiye bölünüp yeniden sorulur (her şeyi tek hatada durdurmamak için); bölünme sayısı özette `split` olarak görünür, sürekli > 0 ise çağrı başına başlık sayısı düşürülmelidir.
+
+## 13.12: Haber olay türleri listesi (21 yeni tür); haberde bölge ayrı alan; eski satırlar kendiliğinden yeniden sınıflanır (G-791)
+
+- Karar (Yağız, kartla onay): haber sınıflamasına 21 tür eklendi. Liste bugünkü 947 gerçek başlıktan çıkarıldı: önemli bulunan 245 başlığın 90'ı "diğer"e düşmüştü (Sırbistan'daki patlama, G20 zirvesi, ticaret anlaşmaları, bütçe ve vergi haberleri).
+- Haberde tür bölgesizdir (`events.news_catalog()`); bölge kayıtta ayrı alandır. GDELT'in bölgeli türleri ve endeks sıçraması (`jeopolitik:risk`) vekil ölçüdür, habere sorulmaz: model aynı olayı kimi zaman bölgeli kimi zaman bölgesiz koda yazıyor, `risk`i de torba gibi kullanıyordu (G20 başlıklarının 9'u). Haber türünün bölgeyle GDELT geçmişine bağlanması ayrı iştir.
+- Nadir türler (darbe, temerrüt, salgın) günlük haberden 30 örneğe yıllarca ulaşmaz: geçmişleri arşivlerden (UCDP, POLECAT, Wikipedia güncel olaylar) gelecek; o iş bu listenin istatistikte kullanılabilmesinin ön şartıdır.
+- İstem ya da liste değişince eski satırlar elle değil, tarama sırasında kendiliğinden yeniden sınıflanır (son 45 gün, çalışma başına en çok 1000 satır = 10 model çağrısı). Neden: tek seferlik elle çalıştırma unutulur ve kayıt iki sürümlü kalır; sınır olmasa bir sürüm değişikliği bütün geçmişi (yılda ~190 bin satır) modele gönderirdi. 45 günden eski satırların yeniden sınıflanması ayrı karar ister.
+- Tarihsiz kaynağın ilk listesi kayda girmez: yayın zamanı olmayan listede hangi başlığın yeni olduğu ancak izlemeye başladıktan sonra anlaşılır. Tarihli akışın tek tük tarihsiz başlığı bu kuralın dışındadır (komşuları gibi yenidir).
+- Yeniden sınıflamada (kod incelemesi sonrası): modelin satır dönmediği başlık yeniden sorulmaz; eski türü bugünkü listede duruyorsa eski etiketi kalır, kalkmışsa türsüz yazılır (etiket sessizce silinmesin). Hata veren grup sonraki çalışmaya kalır, diğer gruplar sürer; art arda 2 grup hata verirse (kota, bağlantı) kalanı denenmez. Eski sürümlerin tarihsiz ilk listesi ancak genel kaydın tamamı yüklüyken (en çok iki ay dosyası) çıkarılır: kaynağın ilk görülmesi daha eski aylardaysa bilinemez.
+
+## 13.12: Olay etkileri önceden hesaplanır; ham p saklanır, düzeltme okuyan tarafta (G-787)
+
+- Karar: her olay türü × her fiyat serisi ölçümü ayda bir GitHub'da (gizli vela-veri) hesaplanıp `veri-paketi` sürümüne yazılır. Gecelik ya da haftalık değil aylık: tam tablo GitHub makinesinde 30 dk sürdü (13.12 ölçümü: 1.314 seri × 78 tür = 1.125.467 satır), gizli depoda Actions ayda 2000 dakikayla sınırlı ve diğer işler bu sınıra yakın (haftalık ≈ 130 dk/ay, aylık 30 dk/ay); oranlar 10-20 yıllık geçmişten gelir, bir ayda az değişir. Gerekirse elle çalıştırılır.
+- Tabloda `p_raw` (ham) durur, şans düzeltmesi (Benjamini–Hochberg) yapılmaz: düzeltme sorulan soruya göre kurulur (tek hissenin bütün türleri, tek türün bütün serileri…). Tablonun tamamından "en iyi" satırları seçen için doğru aile bütün tablodur; bu sayı içerik listesinde `clear` olarak yazılır.
+- Taban oran ve taban ortanca ayrı dosyada: yalnızca (hedef, pencere) çiftine bağlıdır, her satırda yinelenmez.
+- Sayılar programın tek hedef için hesapladığıyla aynı fonksiyondan gelir (`analog.event_effect`, `permutations=0`): iki ayrı hesap yolu yok. Pakette 5.000 karıştırmalı deneme yok (analitik p); kesin sonuç için hisse görünümü ya da zincir testi yine yerinde çalışır.
+
 ## 13.12: Ticaret gerilimi olayın yerine değil iki tarafına göre sayılır; gümrük vergisi ayrılamaz (G-747)
 
 GDELT serileri olayın geçtiği ülkeye göre sayılıyordu; ABD–Çin gerilimi iki başkentte de geçer, bu yüzden ticaret sınıfları olayın iki tarafının ülkesine göre (`Actor1CountryCode` / `Actor2CountryCode`) sayılır. CAMEO'da gümrük vergisinin ayrı kodu yoktur (163 "yaptırım uygulama", 1312 "yaptırımla tehdit" içinde kalır): seri "ekonomik baskı" olarak adlandırıldı, "gümrük" değil. Vergiyi ayırmak GDELT'in tema dosyalarını (GKG, 2015'ten bugüne terabaytlarca) gerektirir; yapılmadı. Tablonun içerik sürümü (`workspace.SCHEMA`) her yeni seri grubunda artırılır: yerel tablo kendiliğinden yeniden kurulur.

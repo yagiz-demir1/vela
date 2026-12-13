@@ -265,3 +265,14 @@ def test_every_news_source_name_has_an_english_translation():
 
     exact = load_dictionary()["exact"]
     assert sorted(s.title for s in news.SOURCES.values() if s.title not in exact) == []
+
+
+def test_every_news_event_type_title_is_translated():
+    """G-791: olay türü başlıkları sunucudan gelir; yeni tür eklenince iki sözlüğe de girmeli."""
+    from vela.causal import events
+
+    fixed = {"sirket", "jeopolitik", *events.NEWS}  # başlığı sabit metin olan gruplar (diğerleri seri adından kurulur)
+    titles = sorted(row["title"] for row in events.news_catalog() if row["group"] in fixed)
+    assert len(titles) >= 30
+    for dictionary in (load_dictionary()["exact"], load_german()["exact"]):
+        assert [title for title in titles if title not in dictionary] == []

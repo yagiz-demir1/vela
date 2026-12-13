@@ -17,7 +17,7 @@ Olay türleri (`type` = `<tür>:<konu>`):
 - `jeopolitik:risk|catisma|tehdit` (G-427): jeopolitik risk endeksinin (GPR; `vela.data.gpr`) toplam, eylem ve
   tehdit serisinde kendi son bir yılının en uç %2'lik günlük sıçraması. **Vekil ölçüdür:** tek tek olaylar elle
   seçilmez, gazete haberlerinin yoğunluğu ölçülür (`proxy_note`). Gün, olayın olduğu gündür (gazete günü − 1).
-  `jeopolitik:secim` türünün geçmişi yok.
+  `jeopolitik:teror` türünün geçmişi yok.
 - `jeopolitik:yumusama` (G-474): toplam GPR serisinin aynı ölçüyle sert günlük **düşüşü**; bir sıçramadan sonraki
   `FADE_DAYS` iş günü içindeki düşüş sayılmaz (o, haber yoğunluğunun sönmesidir). Zayıf bir vekildir: gerçek bir
   ateşkes ya da barış haberini ayırt etmez (`CALM_NOTE`).
@@ -52,10 +52,29 @@ RATE_LABELS = {"faiz_artis": "artırım", "faiz_indirim": "indirim", "faiz_sabit
 COMPANY = {"bilanco_iyi": "Bilanço beklentiden iyi", "bilanco_kotu": "Bilanço beklentiden kötü",
            "temettu": "Temettü kararı", "sermaye_artirimi": "Sermaye artırımı", "geri_alim": "Pay geri alımı",
            "birlesme": "Birleşme ya da satın alma", "dava_ceza": "Dava ya da ceza",
-           "yonetim": "Üst yönetim değişikliği", "sozlesme": "Büyük sözleşme ya da sipariş"}
+           "yonetim": "Üst yönetim değişikliği", "sozlesme": "Büyük sözleşme ya da sipariş",
+           "iflas": "İflas ya da konkordato", "halka_arz": "Halka arz"}  # son ikisi G-791
 GEOPOLITICS = {"risk": "Jeopolitik risk sıçraması", "catisma": "Savaş ya da silahlı çatışma",
-               "tehdit": "Savaş ya da çatışma tehdidi", "yaptirim": "Yaptırım ya da ticaret kısıtı",
-               "secim": "Seçim ya da hükümet değişikliği", "yumusama": "Jeopolitik gerilimin yatışması"}
+               "tehdit": "Savaş ya da çatışma tehdidi", "yaptirim": "Yaptırım ya da ambargo",
+               "teror": "Terör saldırısı ya da suikast", "yumusama": "Jeopolitik gerilimin yatışması"}
+# G-791 (Yağız 13.12, onayladığı liste: "seçimler, savaşlar, tutuklamalar, borsa üstünde etkili olanlar"): haber
+# sınıflamasının olay türleri, grup → {kod: başlık}. Bölge türün parçası değildir (kayıtta ayrı `region` alanı).
+# Geçmişleri henüz yok: haber kaydı biriktikçe ve geçmiş olay arşivleri bağlandıkça oluşur. Eski
+# `jeopolitik:secim` ("seçim ya da hükümet değişikliği") ikiye ayrıldı; ticaret kısıtı yaptırımdan ayrıldı.
+NEWS = {
+    "siyaset": {"secim": "Seçim ve sonucu", "hukumet": "Hükümet değişikliği ya da istifa",
+                "darbe": "Darbe ya da olağanüstü hal", "tutuklama": "Tutuklama ya da siyasi dava",
+                "protesto": "Kitlesel protesto ya da grev", "diplomasi": "Zirve ya da lider görüşmesi"},
+    "ticaret": {"tarife": "Gümrük vergisi ya da ticaret kısıtı", "anlasma": "Ticaret anlaşması"},
+    "politika": {"butce": "Bütçe, vergi ya da ücret kararı", "duzenleme": "Sektör düzenlemesi ya da yasak",
+                 "merkez_bankasi": "Faiz dışı merkez bankası adımı"},
+    "finans": {"kredi_notu": "Kredi notu ya da görünüm değişikliği",
+               "temerrut": "Ülke temerrüdü, borç yapılandırma ya da IMF programı",
+               "banka": "Banka batması ya da kurtarma"},
+    "enerji": {"arz": "Enerji arzı kesintisi ya da OPEC kararı"},
+    "afet": {"dogal": "Doğal afet", "kaza": "Büyük kaza, patlama ya da siber saldırı",
+             "salgin": "Salgın ya da karantina"},
+}
 # G-427: geçmişi jeopolitik risk endeksinden (GPR) gelen türler → tablodaki sütun. Diğerlerinin geçmişi yok.
 GPR_COLUMNS = {"risk": "jeopolitik:gpr", "catisma": "jeopolitik:gpr_eylem", "tehdit": "jeopolitik:gpr_tehdit"}
 GPR_NOTE = ("Geçmiş örnekler tek tek seçilmiş olaylar değil, jeopolitik risk endeksinin (GPR; Caldara ve Iacoviello, "
@@ -227,7 +246,17 @@ def catalog() -> list[dict]:
                  {"type": f"sert_dusus:{symbol}", "group": "piyasa", "title": f"{name}: sert düşüş"}]
     rows += [{"type": f"sirket:{code}", "group": "sirket", "title": title} for code, title in COMPANY.items()]
     rows += [{"type": f"jeopolitik:{code}", "group": "jeopolitik", "title": title} for code, title in GEOPOLITICS.items()]
+    rows += [{"type": f"{group}:{code}", "group": group, "title": title}
+             for group, kinds in NEWS.items() for code, title in kinds.items()]
     return rows
+
+
+def news_catalog() -> list[dict]:
+    """Haber başlığının sınıflanabileceği türler (G-791): katalog, sadece vekil ölçü olan türler hariç. Endeks
+    sıçraması (`jeopolitik:risk`) bir haber türü değildir; GDELT'in bölgeli türleri (`jeopolitik:catisma_ortadogu`…)
+    haberde bölgesiz karşılığıyla yazılır, bölge ayrı alandadır."""
+    proxy = {"jeopolitik:risk", *(f"jeopolitik:{code}" for code in GDELT_COLUMNS if code not in ("yaptirim",))}
+    return [row for row in catalog() if row["type"] not in proxy]
 
 
 def _day(value) -> str:

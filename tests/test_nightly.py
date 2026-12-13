@@ -321,3 +321,47 @@ def test_data_pack_error_keeps_prices_and_turns_the_run_red(tmp_path, monkeypatc
     assert (tmp_path / nightly.PRICES_FILE).exists()
     assert nightly.exit_code(summary) == 1
     assert "Veri paketi: HATA" in nightly.report(summary)
+
+
+# G-790 (13.12): Yahoo döviz kurlarına ara sıra cumartesi tarihli satır koyar (GBPUSD=X, 2026-12-12). Hafta sonu
+# satırı hizalanmış tabloya girmez ve gece işini her gece kırmızı yapıyordu; alımda cumaya taşınır ya da atılır.
+def with_weekend_row(df, day, close):
+    row = df.iloc[[-1]].copy()
+    row.index = pd.DatetimeIndex([pd.Timestamp(day)])
+    row["close"] = close
+    return pd.concat([df, row]).sort_index()
+
+
+def test_weekend_row_is_dropped_when_friday_exists():
+    fx = with_weekend_row(bars("2026-11-02", "2026-12-11"), "2026-12-12", 999.0)
+    df, status, _ = nightly.update_symbol("GBPUSD=X", nightly.empty_prices(), FakeSource({"GBPUSD=X": fx}),
+                                          pd.Timestamp("2026-12-13"))
+    assert status == "yeni"
+    assert not (df.index.dayofweek >= 5).any()
+    assert df.index.max() == pd.Timestamp("2026-12-11")
+    assert df.loc["2026-12-11", "close"] == fx.loc["2026-12-11", "close"]  # cumanın kendi kapanışı korunur
+
+
+def test_weekend_row_moves_to_friday_when_friday_is_missing():
+    fx = with_weekend_row(bars("2026-11-02", "2026-12-10"), "2026-12-12", 999.0)
+    df, _, _ = nightly.update_symbol("GBPUSD=X", nightly.empty_prices(), FakeSource({"GBPUSD=X": fx}),
+                                     pd.Timestamp("2026-12-13"))
+    assert not (df.index.dayofweek >= 5).any()
+    assert df.loc["2026-12-11", "close"] == 999.0
+
+
+def test_stored_weekend_row_is_cleaned_on_the_next_update():
+    full = bars("2026-11-02", "2026-12-18")
+    old = with_weekend_row(full[full.index <= "2026-12-11"], "2026-12-12", 999.0)
+    df, status, _ = nightly.update_symbol("GBPUSD=X", old, FakeSource({"GBPUSD=X": full}), pd.Timestamp("2026-12-18"))
+    assert status == "guncel"
+    assert not (df.index.dayofweek >= 5).any()
+    pd.testing.assert_frame_equal(df, full, check_freq=False)
+
+
+def test_weekend_fx_row_keeps_the_nightly_run_green(tmp_path):
+    fx = with_weekend_row(bars("2026-11-02", "2026-12-11"), "2026-12-12", 999.0)
+    summary = nightly.prepare(tmp_path, ["GBPUSD=X", "AAA"], fetch=FakeSource(
+        {"GBPUSD=X": fx, "AAA": bars("2026-11-02", "2026-12-11")}), today=pd.Timestamp("2026-12-13"))
+    assert "hafta sonu" not in summary["panel"]["warning"]
+    assert summary["symbols"]["GBPUSD=X"]["last"] == "2026-12-11"

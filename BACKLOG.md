@@ -124,3 +124,31 @@ Sıra (kullanıcı): grafik → gösterge seçimi → çekirdek sistem. Mevcut k
 ## Olay tabanlı nedensellik (Yağız 12.12)
 
 Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylardan kurulsun; tarih/gecikme seçilmesin, sistem bugünkü durumu alıp geçmişteki benzer olaylara ve benzer konjonktüre baksın; "X bundan nasıl etkilenir" sorusu ve hisse görünümü (zincirli + doğrudan) olsun. Karar ve gerekçe `KARARLAR.md`'de (2026-12-12 · Olay tabanlı nedensellik). Sıra: G-420 … G-426, her biri ayrı öneri.
+
+### Haber olay kaydı (Yağız 13.12)
+
+Yağız'ın isteği: RSS akışları günde birkaç kez taransın, her başlık bir kez sınıflanıp olay kaydı olarak saklansın; program her seferinde yeniden sınıflamak yerine bu kaydı okusun ve yeterli geçmiş birikince bu olay türleri İlişki istatistiğinde neden olsun. Ek kaynaklar: resmi kurumlar, Türk ekonomi basını, Asya, ABD/Avrupa basını, Orta Doğu ve Rusya.
+
+## [ ] G-784: Haberler sayfasında Akış ve Arşiv bölümleri (Yağız 13.12)
+
+**Hedef:** Haberler sayfasında "Akış" bölümü sınıflanmış haberleri en yeniden eskiye gösterir; "Başlıklar" bölümü arşiv olur ve bütün haber olay arşivine (`headline_archive.read`) tarih, bölge, olay türü, kaynak ve kelime süzgeciyle ulaşılır. Bölüm günde bir kendiliğinden, ayrıca düğmeyle yenilenir.
+
+**Bitme şartı (test):**
+- Akış en yeni satırı üstte gösterir; süzgeçler satır sayısını değiştirir (tarayıcı testi).
+- Arşiv yokken sayfa nedenini yazar (anahtar yok / henüz indirilmedi).
+
+**Dokunulacak dosyalar:** `src/vela/web/news_api.py`, haber sayfasının JS ve HTML dosyaları, ilgili testler
+
+**Kapsam dışı:** Olay türlerinin neden olarak ölçülmesi (G-782).
+
+## [ ] G-782: Haber olay türleri İlişki istatistiğinde neden olur
+
+**Hedef:** Kayıttaki olay türleri hizalı tabloya `haber:<tür>` sütunu olarak girer (iş günü başına satır sayısı, hafta sonu pazartesiye) ve olay kütüphanesinde neden olarak seçilebilir; en az `step.MIN_SAMPLE` günü olan tür gösterilir.
+
+**Bitme şartı (test):**
+- Yeterli günü olmayan tür listede yoktur; olan tür vardır.
+- Satır sadece yayın gününe ya da sonrasına düşer (geleceğe bakmama testi).
+
+**Dokunulacak dosyalar:** `src/vela/data/panel.py`, `src/vela/causal/events.py`, ilgili testler
+
+**Kapsam dışı:** Eski haberlerin geriye dönük toplanması.

@@ -5526,6 +5526,139 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 
 **Kapsam dışı:** Yeni GDELT olay sınıfları (ticaret ve gümrük: G-747).
 
+## [x] G-780: Haber olay kaydı: zamanlanmış sınıflama ve yeni kaynaklar
+
+**Hedef:** `vela-veri`'de saatte bir RSS başlıkları okunur, yeni başlıklar bir kez Gemini ile olay türüne çevrilir ve önemliler `kayit/haber-olaylari` dalındaki `haber-olaylari.csv`'ye eklenir.
+
+**Bitme şartı (test):**
+- Önemli başlıklar zaman, kaynak, bölge, tür, özet, başlık, bağlantı, model ve istem sürümüyle kayda yazılır; haber metni yazılmaz.
+- Aynı başlık ikinci çalışmada modele gitmez; görülenler dosyası kaybolsa da kayıttaki başlıklar yeniden eklenmez.
+- Model hata verirse hiçbir dosya değişmez.
+- 150'den fazla yeni başlık ayrı çağrılarla sınıflanır.
+- Akış denemesi (`--dene`) her akışın okunup okunmadığını yazar; anahtar yoksa çıkış kodu 2.
+
+**Dokunulacak dosyalar:** `src/vela/causal/headline_log.py`, `src/vela/causal/headlines.py`, `tests/test_causal_headline_log.py`, `tests/test_causal_headlines.py`
+
+**Kapsam dışı:** Programın kaydı indirmesi (G-781), olay türlerinin İlişki istatistiğinde neden olması (G-782).
+
+## [x] G-781: Program haber olay kaydını indirir ve güncel durumda kullanır
+
+**Hedef:** Güncel durum sorusu `kayit/haber-olaylari` dalındaki kaydı en çok saatte bir indirir (aynı salt okunur anahtar); kaydın son çalışması 3 saatten yeniyse başlıklar yeniden sınıflanmaz, kayıttan okunur.
+
+**Bitme şartı (test):**
+- Anahtar varken dosya indirilir ve yerelde saklanır; anahtar yoksa canlı tarama eskisi gibi çalışır.
+- Kaydın son çalışması 3 saatten yeniyse güncel durum kipinde model çağrılmaz; eskiyse, yoksa ya da "Yeniden tara"da canlı tarama.
+
+**Dokunulacak dosyalar:** `src/vela/causal/headline_log.py`, `src/vela/causal/headlines.py`, `src/vela/web/causal_event_api.py`, `src/vela/web/static/js/causal-ask.js`, `src/vela/web/static/i18n/en.json`, `de.json`, `tests/test_causal_headline_log.py`
+
+**Kapsam dışı:** Olay türlerinin neden olarak ölçülmesi (G-782).
+
+## [x] G-783: Haber olay arşivi: aylık dosyalar, içerik listesi, bütünlük özeti
+
+**Hedef:** Haber olay kaydı tek büyüyen CSV yerine aylık sıkıştırılmış dosyalar ve içerik listesiyle arşivlenir; program sadece değişen ayı indirir ve özetini doğrular.
+
+**Bitme şartı (test):**
+- Satırlar görüldükleri ayın dosyasına yazılır; içerik listesi dosya başına sha256, bayt, satır sayısı tutar.
+- Aynı satırlar yeniden verilince hiçbir dosya yazılmaz; yeni satır sadece kendi ayını yeniden yazar.
+- Aynı başlık ayda bir kez yer alır.
+- Eski ay dosyaları yerelde yokken (sadece içerik listesi) arşiv uzatılabilir.
+- Bozuk dosya `verify` ile bulunur, `read` okumaz.
+- Bir yıllık örnek veri CSV'nin yarısından küçüktür ve 2 saniyeden kısa sürede okunur.
+- `pack_sync.sync` arşivi indirir ve ikinci eşitlemede sadece değişen ayı ister.
+- Kaydın son 7 günü ayrı küçük dosyaya yazılır; program güncel durum için onu indirir.
+
+**Dokunulacak dosyalar:** `src/vela/causal/headline_archive.py`, `src/vela/causal/headline_log.py`, `tests/test_causal_headline_archive.py`, `tests/test_causal_headline_log.py`
+
+**Kapsam dışı:** Haberler sayfasında Akış ve Arşiv bölümleri (G-784), olay kütüphanesi paketi.
+
+## [x] G-785: Olay kütüphanesi paketi: geçmiş olaylar + haber olayları + VIX ortamı
+
+**Hedef:** Geçmişin bütün olayları (tablodan) ve sınıflanmış haber olayları gece tek dosyaya yazılır ve `veri-paketi` sürümünde barınır; her olayın yanında olaydan önce bilinen VIX değeri ve rejimi durur; VIX'in sert sıçradığı ama haber ya da jeopolitik olayı olmayan günler bulunur.
+
+**Bitme şartı (test):**
+- Tablo olayları `events.library` ile aynı satırlardır; `vix` bir önceki iş gününün kapanışıdır.
+- VIX rejimi sadece geçmişten hesaplanır: gelecek silinince geçmiş satırlar değişmez; bir yıldan az geçmişte boştur.
+- Haber başlıkları iş günü ve tür başına tek olaydır (hafta sonu pazartesiye); `diger` ve katalogda olmayan tür girmez; tabloda aynı gün aynı tür varsa yeni satır eklenmez, başlık sayısı o satıra yazılır.
+- Sessiz korku günü: VIX sert yükselmiş, o gün ve bir önceki iş günü haber ya da jeopolitik olayı yok.
+- İçerik aynıysa dosya yazılmaz (yerelde sadece içerik listesi varken de); özeti tutmayan dosya okunmaz.
+- `pack_sync.sync` paketi indirir.
+- 5 bin haber olayıyla dosya 1 MB'ın altındadır.
+
+**Dokunulacak dosyalar:** `src/vela/causal/event_pack.py`, `tests/test_causal_event_pack.py`, `tests/test_olu_kod.py`
+
+**Kapsam dışı:** Programın paketi okuyup kullanması, önceden hesaplanmış istatistikler, OVX ve MOVE gibi ek korku ölçüleri.
+
+## [x] G-786: Haber kaydında iki katman: bütün başlıklar genel kayıtta, önemliler önemli kayıtta
+
+**Hedef:** Taranan her başlık temel etiketleriyle (tür, bölge, konu, önemli mi) saklanır; önemli bulunanlar eskisi gibi özetleriyle ayrı kayıtta durur ve ayrıntılı ikinci geçişin girdisi olur.
+
+**Bitme şartı (test):**
+- Her başlık genel kayda (`haber-basliklar-YYYY-AA.csv`) bir kez girer; önemli kayıt sadece önemlileri tutar.
+- Modelin satır dönmediği başlık türsüz saklanır ve yeniden sorulmaz; hiç geçerli satır olmayan cevapta hiçbir dosya yazılmaz.
+- Bir çağrıda en çok `MAX_ITEMS` başlık önemli sayılır; fazlası genel kayıtta kalır. Özeti boş önemli başlığın özeti başlığıdır.
+- Genel kayıt ilk başlarken akıştaki başlıklar bir kez yeniden sınıflanır, önemli kaydın eski satırları kopyalanır.
+- Arşiv bütün başlıkları tutar; `important` sütunu olmayan eski dosya önemli sayılır; `read(important=True)` sadece önemlileri verir.
+- Olay kütüphanesi sadece önemli başlıkları olay sayar.
+
+**Dokunulacak dosyalar:** `src/vela/causal/headline_log.py`, `src/vela/causal/headline_archive.py`, `src/vela/causal/event_pack.py`, ilgili testler
+
+**Kapsam dışı:** Önemli konular için ayrıntılı ikinci geçiş (aktör, yön, büyüklük, etkilenen varlık); Haberler sayfası (G-784).
+
+## [x] G-788: Tarama: çıktı sınırında kesilen model cevabı
+
+**Amaç:** İki katmanlı ilk gerçek tarama "model cevabında hiçbir geçerli satır yok" ile düştü (13.12). Gerçek çalışmada ölçülen neden: bitiş nedeni `MAX_TOKENS`; düşünme 5.865 + cevap 2.312 belirteç = 8.192 sınırı. 100 başlığın cevabı sığmıyor.
+
+**Bitme şartı (test):**
+- Başlık kaydı Gemini'den çıktı sınırını `OUTPUT_TOKENS` (≥ 32768) ve düşünme düzeyini `low` ister; diğer kullanımların isteği değişmez.
+- Düşünme düzeyini reddeden model (HTTP 400) düzeysiz yeniden sorulur.
+- Hiç geçerli satır dönmeyen grup ikiye bölünüp yeniden sorulur; yarılar `MIN_BATCH`'ten küçük kalacaksa hata, hiçbir dosya yazılmaz.
+- Hata olursa özet son cevabın bitiş nedenini ve belirteç sayılarını (`answer`) içerir.
+
+**Dokunulacak dosyalar:** `src/vela/research/gemini.py`, `src/vela/causal/headline_log.py`, ilgili testler
+
+**Kapsam dışı:** İstem ve sınıflama kuralları; canlı tarama (`headlines.run`).
+
+## [x] G-791: Onaylanan haber olay türleri (21 yeni tür) ve saklanan başlıkların yeniden sınıflanması
+
+**Amaç:** Yağız (13.12): "önemli olayları bir listeleyelim: seçimler, savaşlar, tutuklamalar, borsa üstünde etkili olanlar; sonra bunları sınıflandıralım." İlk gerçek taramada önemli başlıkların %37'si "diğer" türüne düştü (tür listesinde ticaret anlaşması, zirve, afet, bütçe gibi konular yoktu). Önerilen 21 türü kartla onayladı.
+
+**Bitme şartı (test):**
+- Katalogda onaylanan 21 tür vardır (siyaset 6, jeopolitik:teror, ticaret 2, politika 3, finans 3, enerji 1, afet 3, şirket 2); `jeopolitik:secim` yoktur; başlıkların İngilizce ve Almanca çevirisi sözlüktedir.
+- Haber sınıflaması `events.news_catalog()` kodlarını kullanır: endeks sıçraması ve GDELT'in bölgeli türleri istemde yoktur.
+- Genel kayıttaki eski istem sürümü satırlar tarama sırasında yerinde yeniden sınıflanır (görülme zamanı, tarih, başlık, bağlantı değişmez); çalışma başına ve yaşa göre sınırlıdır; önemli kayıt ve arşiv genel kaydı izler; model hatası yeni başlıkların kaydını durdurmaz.
+- Tarihsiz kaynağın ilk görülen listesi kayda girmez, sonradan eklenen başlık girer; eski sürümlerde kayda girmiş ilk listeler yeniden sınıflamada çıkarılır.
+
+**Dokunulacak dosyalar:** `src/vela/causal/events.py`, `src/vela/causal/headline_log.py`, `src/vela/causal/headline_archive.py`, `src/vela/web/static/i18n/en.json`, `src/vela/web/static/i18n/de.json`, ilgili testler
+
+**Kapsam dışı:** Aynı olayın başlıklarını birleştirme (sonraki iş); haber türlerinin bölgeyle GDELT geçmişine bağlanması; geçmiş olay arşivleri (UCDP, POLECAT, Wikipedia).
+
+## [x] G-787: Önceden hesaplanmış olay etkileri tablosu (her olay türü × her seri)
+
+**Amaç:** Yağız (13.12): "ilişki istatistiği kısmı için büyük kısmını önceden arşivlemiş ve tamamlamış olalım; çok derin aramalar sadece spesifik hisse düzeyinde istenince yapılır". Her olay türü × her fiyat serisi için olay etkisi ölçümü ayda bir GitHub'da hesaplanır ve `veri-paketi` sürümüne yazılır.
+
+**Bitme şartı (test):**
+- En az `step.MIN_SAMPLE` örneği olan her tür, tablodaki her fiyat serisine karşı ölçülür; serinin kendi sert hareketi neden sayılmaz.
+- Sayılar `analog.event_effect(permutations=0)` ile aynıdır (oran, taban oran, fark, ortanca, ham p).
+- Birden çok süreçle ölçüm tek süreçle aynı tabloyu verir.
+- Yazılan dosyalar içerik listesindeki özetle doğrulanır; bozuk dosya okunmaz; içerik aynıysa yeniden yazılmaz.
+- `pack_sync.sync` paketi kendiliğinden indirir.
+
+**Dokunulacak dosyalar:** `src/vela/causal/effect_pack.py`, `tests/test_causal_effect_pack.py`, `tests/test_olu_kod.py`
+
+**Kapsam dışı:** Programın tabloyu okuyup göstermesi; VIX rejimine göre koşullu ölçüm; haber olay türleri (yeterli geçmiş birikince).
+
+## [x] G-795: Saatlik başlık arşivi 4 saatlik haber olay kaydı işine katılır (Yağız 13.12)
+
+**Amaç:** Gizli `vela-veri` deposunun GitHub Actions kullanımını aylık 2.000 dk ücretsiz sınırın altına çekmek. Saatlik `haber-arsivi.yml` (son 2 günde ~25 çalışma/gün ≈ 750 dk/ay) kaldırılır; aynı adımlar 4 saatlik `haber-olaylari.yml`'in sonunda çalışır. `kayit/haberler` dalı ve `haberler.csv` biçimi aynı kalır ("Başlıkları güncelle", G-167).
+
+**Bitme şartı (test):**
+- Veri tetikleyicisi `haber-arsivi.yml`'i artık başlatmaz; `haber-olaylari.yml`'i de başlatmaz (kendi yedek zamanlaması var).
+- vela-veri'de değiştirilen iş akışı öneri dalında elle çalıştırılır ve `kayit/haberler` dalına yazar.
+
+**Dokunulacak dosyalar:** `.github/kontrol/veri_tetik.py`, `.github/kontrol/test_veri_tetik.py`, `src/vela/data/news_sync.py` (sadece açıklama); vela-veri: `haber-arsivi.yml` (silinir), `haber-olaylari.yml`, `sirket-bildirimleri.yml` (açıklama), `README.md`
+
+**Kapsam dışı:** 4 saati 6'ya çekmek ya da sunucuya geçmek (Yağız'ın yedek planı, sorun sürerse).
+
 ## [x] G-747: GDELT ticaret ve ekonomik baskı olayları (Yağız 13.12)
 
 **Amaç:** "GDELT ticaret ve gümrük olayları: ticaret savaşlarını ölçmek için, bu sistemleri ekle." Var olan GDELT serileri olayın yerine bakar; ticaret gerilimi iki ülke arasındadır.
