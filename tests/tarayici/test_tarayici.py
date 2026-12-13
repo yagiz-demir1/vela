@@ -287,3 +287,16 @@ def test_invalid_ai_formula_is_rejected_and_condition_is_kept(app):
     assert "geçerli bir formül üretemedi" in app.page.inner_text("#tarama-durum")
     assert app.page.input_value("#tarama-kosulu") == "close > 0"
     assert all("400" in problem for problem in app.problems), app.problems
+
+
+def test_combined_opportunity_preset_adds_one_chip_with_four_numbers(app):
+    """G-630: ucuzlamış + hacmi artan + olağandışı hareketli + sektörüne göre aşırı satılmış: tek kutucuk, 4 sayı."""
+    open_scanner(app)
+    add_preset(app, "Fiyat ve hacim", "Ucuzlamış, hacmi artan")
+    chip = app.page.locator("#tarama-kosullari .kosul-kutucugu")
+    assert chip.count() == 1
+    assert chip.locator("input[data-param]").count() == 4
+    formula = app.page.input_value("#tarama-kosulu")
+    assert "fk_yuzdelik() < 25" in formula and "sektor_rsi_fark(14) < -10" in formula
+    chip.locator('input[data-param="3"]').fill("15")
+    assert "sektor_rsi_fark(14) < -15" in app.page.input_value("#tarama-kosulu")

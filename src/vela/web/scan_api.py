@@ -18,6 +18,7 @@ from vela.data.symbols import load_symbols
 from vela.data.fundamentals import peer_symbols
 from vela.data.store import read_prices
 from vela.indicators import relative
+from vela.indicators import sector as sector_peers  # G-630 (run_scan'in `sector` parametresiyle karışmasın)
 from vela.scan import natural, presets, scan, valuation
 import vela.data.fundamentals_pit as fundamentals_pit
 
@@ -132,6 +133,10 @@ def register_scan_routes(app: FastAPI, *, refresh_daily: Callable[[str], None], 
                 raise HTTPException(400, f"{universe} evreninde bu sektörde hisse yok: {sector}")
         errors = {}
         prefetch(symbols)  # eskimiş semboller aynı anda indirilir (08.12)
+        if "sektor_" in condition:  # G-630: evrende olmayan sektör şirketleri de taramadan önce, aynı anda
+            listed_peers = {p for s in symbols for p in sector_peers.peers(s)} - set(symbols)
+            if listed_peers:
+                prefetch(sorted(listed_peers))
         for symbol in symbols:
             try:
                 refresh_daily(symbol)

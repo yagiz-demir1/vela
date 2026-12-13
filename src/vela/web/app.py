@@ -120,6 +120,7 @@ import vela.ui.watchlists as watchlists
 from vela.ui.workshop import trade_list
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
+SECTOR_INDICATORS = ("sektor_rsi_fark", "sektor_getiri_fark")  # G-630: diğer hisselerin mumlarını okur
 
 # Depoda olan zaman dilimleri.
 DAILY_TIMEFRAMES = ("1d", "1w", "1mo")
@@ -719,8 +720,8 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
                 raise HTTPException(400, f"{key} parametresi geçersiz bir sayı.")
 
         # 11.12 (G-231), G-601: endeks mumları sadece grafiğin diliminde
-        if source_timeframe and name in ("goreli_guc", "endeks_fark"):
-            raise HTTPException(400, "Göreli güçte başka zaman dilimi henüz seçilemiyor.")
+        if source_timeframe and name in ("goreli_guc", "endeks_fark", *SECTOR_INDICATORS):
+            raise HTTPException(400, "Bu göstergede başka zaman dilimi henüz seçilemiyor.")
 
         # Verinin yüklenmesi ve hesaplama
         fundamentals_pit.want(name)  # G-285: finansal oran göstergesi istendiyse veri indirilir
@@ -738,7 +739,10 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             else:
                 # 11.12 (G-231): endekse göre göreli güç endeksin mumlarını aynı yoldan okur.
                 df.attrs.update(symbol=symbol, timeframe=timeframe)
-                with relative.use_loader(lambda ticker, tf: clean_candles(read_or_download(ticker, tf)[0])):
+                # G-630: sektöre göre farkta diğer hisseler de grafiğin para biriminde (aynı pazar, aynı para)
+                peer_loader = ((lambda ticker, tf: read_candles(ticker, tf)[0]) if name in SECTOR_INDICATORS
+                               else (lambda ticker, tf: clean_candles(read_or_download(ticker, tf)[0])))
+                with relative.use_loader(peer_loader):
                     result_df = registry.compute(name, df, **params)
         except ValueError as e:
             raise HTTPException(400, str(e))

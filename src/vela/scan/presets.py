@@ -22,6 +22,17 @@ LEVEL = lambda default, low, high, step=1: _p("eşik", default, low, high, step)
 PERCENT_RANK = lambda default: _p("yüzdelik", default, 1, 99)  # noqa: E731
 PERCENT = lambda default, high=100: _p("%", default, 0.1, high, 0.1)  # noqa: E731
 
+# G-630: günlük değişimin, önceki 60 günün günlük değişim standart sapmasına oranı (bugünkü hareket sapmaya girmez);
+# son 5 günün en büyüğü. 2,5 kat: normal dağılımda bir günde ~%1,2, 5 günde ~%6 olasılık (gerçekte kalın kuyruk: daha sık).
+RETURN = "change(close) / shift(close, 1)"
+UNUSUAL_MOVE = f"highest(abs({RETURN}) / max(shift(stdev({RETURN}, 60), 1), 0.005), 5) > {{0}}"  # oynaklık en az %0,5: işlem görmeyen dönemden sonra küçük hareket olağandışı sayılmaz
+# G-630 (12.12, Yağız): "ucuzlamış, hacmi artan, olağandışı hareket eden, sektörüne göre aşırı satılmış". Dördü birden:
+# 1) F/K ya da PD/DD kendi 10 yıllık geçmişinin alt {0} yüzdeliğinde (ucuzluk analizindeki "ucuz" sınırı 25),
+# 2) son 5 günün ortalama hacmi 50 günlüğün {1} katı, 3) son 5 günde önceki 60 günün oynaklığının {2} katı bir gün,
+# 4) RSI(14), sektördeki diğer hisselerin RSI ortancasından en az {3} puan düşük (en az 3 şirket).
+OPPORTUNITY = ("(fk_yuzdelik() < {0} or pddd_yuzdelik() < {0}) and sma(volume, 5) > {1} * sma(volume, 50) and "
+               + UNUSUAL_MOVE.replace("{0}", "{2}") + " and sektor_rsi_fark(14) < -{3}")
+
 # (grup, [(kimlik, başlık, kalıp, [sayılar])])
 GROUPS: list[tuple[str, list[tuple[str, str, str, list[dict]]]]] = [
     ("Ortalamalar", [
@@ -62,6 +73,11 @@ GROUPS: list[tuple[str, list[tuple[str, str, str, list[dict]]]]] = [
         ("supertrend_ustu", "Fiyat Supertrend'in üstünde", "close > supertrend({0}, 3)", [DAYS(10)]),
         ("zscore_alti", "Fiyat ortalamadan çok aşağıda (z-skor)", "zscore({0}) < {1}",
          [DAYS(20), LEVEL(-2, -10, 10, 0.1)]),
+        # G-630: aynı pazar + sektördeki diğer hisselerin ortancasına göre (en az 3 şirket; yoksa sağlamaz)
+        ("sektor_rsi_alti", "RSI sektörünün çok altında (sektöre göre aşırı satım)", "sektor_rsi_fark({0}) < -{1}",
+         [DAYS(14), _p("fark", 10, 1, 100)]),
+        ("sektor_getiri_alti", "Getirisi sektörünün gerisinde", "sektor_getiri_fark({0}) < -{1}",
+         [DAYS(20), PERCENT(10, 1000)]),
     ]),
     ("Temel rasyolar", [
         ("fk_alti", "F/K eşiğin altında (kârlı)", "fk() > 0 and fk() < {0}", [LEVEL(10, 0.1, 1000, 0.1)]),
@@ -94,6 +110,11 @@ GROUPS: list[tuple[str, list[tuple[str, str, str, list[dict]]]]] = [
          [LEVEL(2.99, -50, 50, 0.01)]),
     ]),
     ("Fiyat ve hacim", [
+        # G-630: dört koşul birden (grubun başında: Yağız'ın istediği tarama)
+        ("firsat_ucuz_satilmis", "Ucuzlamış, hacmi artan, olağandışı hareketli, sektörüne göre aşırı satılmış",
+         OPPORTUNITY,
+         [PERCENT_RANK(25), _p("kat", 1.5, 0.1, 100, 0.1), _p("kat", 2.5, 0.5, 20, 0.1), _p("fark", 10, 1, 100)],
+         "F/K ya da PD/DD kendi geçmişinin alt diliminde · Sektörde en az 3 şirket gerekir (BIST'te birçok sektörde yok)"),
         ("hacim_kat", "Hacim ortalamanın katı", "volume > {0} * sma(volume, {1})",
          [_p("kat", 2, 0.1, 100, 0.1), DAYS(20)]),
         ("zirve", "Son günlerin zirvesinde", "close >= highest(high, {0})", [DAYS(20)]),
@@ -107,6 +128,11 @@ GROUPS: list[tuple[str, list[tuple[str, str, str, list[dict]]]]] = [
         ("getiri_ustu", "Son günlerdeki getiri eşiğin üstünde", "close / shift(close, {0}) - 1 > {1} / 100",
          [DAYS(60), _p("%", 10, -100, 10000)]),
         ("bosluk_yukari", "Yukarı boşlukla açıldı (son mum)", "open > shift(high, 1)", []),
+        # G-630: son 5 günün ortalama hacmi son 50 günün ortalamasının katı
+        ("hacim_artiyor", "Hacim artıyor (5 günlük ortalama 50 günlüğün katı)", "sma(volume, 5) > {0} * sma(volume, 50)",
+         [_p("kat", 1.5, 0.1, 100, 0.1)]),
+        # G-630: son 5 günde en az bir günün değişimi, önceki 60 günün günlük oynaklığının {0} katından büyük
+        ("olagandisi_hareket", "Olağandışı fiyat hareketi (son 5 gün)", UNUSUAL_MOVE, [_p("kat", 2.5, 0.5, 20, 0.1)]),
     ]),
 ]
 
