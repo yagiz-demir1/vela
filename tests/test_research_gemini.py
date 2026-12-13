@@ -54,6 +54,56 @@ def proposer(responses, paid=PAID, models=("m1", "m2")):
     return GeminiProposer(keys, models=list(models), paid_model="p1", opener=http, sleep=waits.append), http, waits
 
 
+def test_last_answer_records_finish_reason_and_token_counts():
+    cut = answer("[{")
+    cut["candidates"][0]["finishReason"] = "MAX_TOKENS"
+    cut["usageMetadata"]["thoughtsTokenCount"] = 7000
+    gemini, _, _ = proposer([cut, answer("[]")])
+    assert gemini.last == {}
+    gemini.ask("soru")
+    assert gemini.last == {"finish": "MAX_TOKENS", "tokens": 5, "thoughts": 7000}
+    gemini.ask("soru")  # alan yoksa boş kalır, önceki cevabın bilgisi taşınmaz
+    assert gemini.last == {"finish": "", "tokens": 5, "thoughts": None}
+
+
+def test_output_limit_and_thinking_level_are_sent_only_when_asked():
+    http = FakeHttp([answer("[]"), answer("[]")])
+    keys = {"free": FREE, "paid": None}
+    GeminiProposer(keys, models=["m1"], opener=http).ask("soru")
+    config = http.requests[0]["body"]["generationConfig"]
+    assert config["maxOutputTokens"] == 8192 and "thinkingConfig" not in config
+    GeminiProposer(keys, models=["m1"], opener=http, output_tokens=32768, thinking="low").ask("soru")
+    config = http.requests[1]["body"]["generationConfig"]
+    assert config["maxOutputTokens"] == 32768 and config["thinkingConfig"] == {"thinkingLevel": "low"}
+
+
+def test_model_that_rejects_the_thinking_level_is_asked_again_without_it():
+    refused = http_error(400, {"error": {"code": 400, "message": "Thinking level is not supported for this model."}})
+    http = FakeHttp([refused, answer("[1]"), answer("[2]")])
+    gemini = GeminiProposer({"free": FREE, "paid": None}, models=["m1"], opener=http, thinking="low")
+    assert gemini.ask("soru") == "[1]" and gemini.ask("soru") == "[2]"
+    assert "thinkingConfig" in http.requests[0]["body"]["generationConfig"]
+    assert all("thinkingConfig" not in request["body"]["generationConfig"] for request in http.requests[1:])
+
+
+def test_refused_thinking_level_does_not_switch_the_json_schema_off():
+    refused = http_error(400, {"error": {"code": 400, "message": "thinkingConfig cannot be used with responseJsonSchema"}})
+    http = FakeHttp([refused, answer("[1]")])
+    gemini = GeminiProposer({"free": FREE, "paid": None}, models=["m1"], opener=http, thinking="low")
+    assert gemini.ask("soru", {"type": "array"}) == "[1]"
+    config = http.requests[1]["body"]["generationConfig"]
+    assert "thinkingConfig" not in config and config["responseJsonSchema"] == {"type": "array"}
+
+
+def test_last_answer_is_cleared_when_the_next_request_fails():
+    gemini, _, _ = proposer([answer("[]"), http_error(400, {"error": {"message": "bozuk istek"}})])
+    gemini.ask("soru")
+    assert gemini.last["tokens"] == 5
+    with pytest.raises(Exception, match="HTTP 400"):
+        gemini.ask("soru")
+    assert gemini.last == {}  # önceki cevabın bilgisi düşen isteğe yazılmaz
+
+
 # --- Anahtarlar ----------------------------------------------------------------------------------
 
 def test_keys_from_file_with_comments_and_environment_first(tmp_path, monkeypatch):

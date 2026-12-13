@@ -21,6 +21,9 @@ Kurallar:
 - Genel kayıt ilk kez başlarken akışta duran başlıklar bir kez yeniden sınıflanır (görülenler dosyası yok sayılır; önemli
   kayıttakiler hariç) ve önemli kaydın eski satırları genel kayda kopyalanır.
 - Model hata verirse hiçbir şey yazılmaz (başlıklar görülmüş sayılmaz, sonraki çalışma yeniden dener).
+- Cevap çıktı sınırında kesilirse (hiç geçerli satır yok) grup ikiye bölünüp yeniden sorulur (`_classify`, G-788;
+  özette `split`). Düşünme belirteçleri de sınıra sayıldığı için sınır yüksek (`OUTPUT_TOKENS`), düşünme düşük
+  (`THINKING`) istenir. Hata olursa özetteki `answer` son cevabın bitiş nedenini ve belirteç sayılarını söyler.
 - Satırlar "YZ çıkarımı"dır: başlıktan türe çeviri yanlış olabilir.
 """
 
@@ -52,6 +55,10 @@ SYNC_MINUTES = 60  # program kaydı en çok saatte bir indirir (kayıt saatte bi
 PROMPT_VERSION = "2"  # 2 (G-786): her başlığa bir satır, `important` alanı
 SEEN_DAYS = 4
 MAX_ITEMS = 40  # bir model çağrısında önemli sayılan en çok başlık (fazlası genel kayıtta kalır)
+MIN_BATCH = 10  # kesilen cevapta grup ikiye bölünür; yarılar bundan küçük kalacaksa bölünmez (hata)
+# G-788 (13.12): 100 başlığın cevabı ~6-7 bin belirteç; varsayılan düşünme (~6 bin) ile 8192 sınırında yarıda kesildi.
+OUTPUT_TOKENS = 32768  # düşünme + cevap için çıktı sınırı
+THINKING = "low"  # sınıflama için düşük düşünme düzeyi yeter; reddeden model düzeysiz çalışır
 BATCH = 100  # bir model çağrısına giden en çok başlık; fazlası ayrı çağrılarla sınıflanır. G-786: model her başlığa
 # satır döndüğü için 150 yerine 100 (cevap ~4 bin belirteç: çıktı sınırına takılıp kesilmesin)
 COLLECT_LIMIT = 5000  # akışlardan alınan en çok başlık (canlı taramadaki 120 sınırı burada yok)
@@ -141,6 +148,25 @@ def parse(text: str, rows: list[dict], codes: set[str]) -> tuple[list[dict], int
              **labels.get(row["n"], blank)} for row in rows], rejected
 
 
+def _classify(ask: Callable[..., str], rows: list[dict], catalog: list[dict], codes: list[str],
+              moment) -> tuple[list[dict], int, int]:
+    """Bir grup başlık → (her başlık için satır, reddedilen cevap satırı, ikiye bölünen grup sayısı). Cevapta hiç
+    geçerli satır yoksa (çıktı sınırında kesilmiş ya da okunamayan JSON) grup ikiye bölünüp yeniden sorulur; yarılar
+    `MIN_BATCH`'ten küçük kalacaksa `ValueError`: başlıklar görülmüş sayılmaz, sonraki çalışma yeniden dener."""
+    batch = [{**row, "n": number} for number, row in enumerate(rows, start=1)]
+    text = ask_module._call(ask, build_prompt(batch, catalog, moment), schema(codes))
+    got, dropped = parse(text, batch, set(codes))
+    if any(row["type"] for row in got):
+        return got, dropped, 0
+    if len(rows) < 2 * MIN_BATCH:
+        raise ValueError(f"model cevabında hiçbir geçerli satır yok (cevap {len(text)} karakter, "
+                         f"{len(batch)} başlık soruldu)")
+    half = len(rows) // 2
+    first = _classify(ask, rows[:half], catalog, codes, moment)
+    second = _classify(ask, rows[half:], catalog, codes, moment)
+    return first[0] + second[0], first[1] + second[1], 1 + first[2] + second[2]
+
+
 def load(path: str | os.PathLike, columns: tuple[str, ...] = COLUMNS) -> pd.DataFrame:
     """Olay kaydı (ya da `columns=ALL_COLUMNS` ile genel kayıt dosyası); dosya yoksa boş tablo."""
     try:
@@ -215,7 +241,7 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
            feeds: tuple[news.Source, ...] | None = None, model: Callable[[], str] | str = "") -> dict:
     """Akışları okur, yeni başlıkları `BATCH`'lik çağrılarla sınıflar; hepsini genel kayda, önemlileri önemli kayda ekler.
     Dönen özet: {time, scanned, new, stored (genel kayda yazılan), added (önemli), unlabelled (modelin satır dönmediği),
-    rejected, failed, model, total}. Hiçbir akış okunamazsa `headlines.Unreadable`; model hata verirse hata yükselir ve
+    rejected, split (kesilen cevap yüzünden ikiye bölünen grup), failed, model, total}. Hiçbir akış okunamazsa `headlines.Unreadable`; model hata verirse hata yükselir ve
     hiçbir dosya değişmez. Önemli kaydın son `RECENT_DAYS` günü ayrıca `RECENT_FILE`'a yazılır."""
     folder = Path(folder)
     moment = pd.Timestamp(today if today is not None else situation.now()).tz_localize(None).floor("s")
@@ -227,18 +253,15 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
                                      limit=COLLECT_LIMIT, per_feed=PER_FEED)
     known = set(seen["key"])
     fresh = [row for row in rows if headlines._key(row["title"]) not in known]
-    kept, rejected, used_model = [], 0, ""
+    kept, rejected, split, used_model = [], 0, 0, ""
     if fresh:
         catalog = events.catalog()
         codes = [row["type"] for row in catalog]
         for start in range(0, len(fresh), BATCH):  # model hatası yükselir: hiçbir dosya yazılmadan çıkılır
-            batch = [{**row, "n": number} for number, row in enumerate(fresh[start:start + BATCH], start=1)]
-            got, dropped = parse(ask_module._call(ask, build_prompt(batch, catalog, moment), schema(codes)), batch,
-                                 set(codes))
-            if not any(row["type"] for row in got):  # kesilmiş ya da okunamayan cevap: başlıklar görülmüş sayılmasın
-                raise ValueError("model cevabında hiçbir geçerli satır yok")
+            got, dropped, halved = _classify(ask, fresh[start:start + BATCH], catalog, codes, moment)
             kept += got
             rejected += dropped
+            split += halved
         used_model = model() if callable(model) else model
     stored = pd.DataFrame([{**row, "seen_utc": stamp, "model": used_model if row["type"] else "",
                             "prompt_version": PROMPT_VERSION} for row in kept], columns=list(ALL_COLUMNS))
@@ -258,7 +281,7 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
                      ignore_index=True).drop_duplicates("key")
     _write(seen, folder / SEEN_FILE)
     return {"time": stamp, "scanned": len(rows), "new": len(fresh), "stored": len(stored), "added": len(added),
-            "unlabelled": int((stored["type"] == "").sum()), "rejected": rejected, "failed": failed, "model": used_model,
+            "unlabelled": int((stored["type"] == "").sum()), "rejected": rejected, "split": split, "failed": failed, "model": used_model,
             "prompt_version": PROMPT_VERSION, "total": len(log)}
 
 
@@ -366,7 +389,7 @@ def main(argv: list[str] | None = None) -> int:
 
     folder = Path(args.klasor)
     try:
-        proposer = GeminiProposer(load_keys(), paid_fallback=False)
+        proposer = GeminiProposer(load_keys(), paid_fallback=False, output_tokens=OUTPUT_TOKENS, thinking=THINKING)
     except QuotaExhausted as error:
         print(f"Gemini anahtarı yok: {error}")
         return 2
@@ -376,6 +399,8 @@ def main(argv: list[str] | None = None) -> int:
     except Exception as error:  # akış ya da model hatası: dosyalar değişmedi; özet yine yazılır
         summary = {"time": pd.Timestamp(situation.now()).strftime(situation.STAMP),
                    "error": f"{type(error).__name__}: {error}"[:500]}
+        if getattr(proposer, "last", None):  # son model cevabı neden kullanılamadı: bitiş nedeni, belirteç sayıları
+            summary["answer"] = proposer.last
         code = 1
     if args.arsiv:  # arşiv kayıttan türetilir: sınıflama düşse de önceki satırlar işlenir
         from vela.causal import headline_archive

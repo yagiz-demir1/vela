@@ -183,12 +183,13 @@ class GeminiProposer:
     def __init__(self, keys: dict, models: list[str] | None = None, paid_model: str | None = None,
                  opener=urllib.request.urlopen, sleep=time.sleep, *, strong: bool = False,
                  strong_model: str | None = None, paid_fallback: bool = True, language: str | None = None,
-                 search: bool = False):
+                 search: bool = False, output_tokens: int | None = None, thinking: str | None = None):
         if not keys.get("free"):
             raise QuotaExhausted("Gemini anahtarı yok: anahtarlar.env dosyasına GEMINI_API_KEY yaz.")
         self._strong = strong
         self._search = search
         self._grounding: dict = {}
+        self.last: dict = {}  # son cevabın bitiş nedeni ve belirteç sayıları (kesilmiş cevabı teşhis için)
         if search and not keys.get("paid"):  # G-421: Google araması ücretsiz anahtarda yok
             raise QuotaExhausted("Güncel haber araması ücretli anahtar ister: anahtarlar.env dosyasına "
                                  "GEMINI_UCRETLI_API_KEY yaz.")
@@ -207,6 +208,10 @@ class GeminiProposer:
                 self._routes.append((paid_model or DEFAULT_PAID_MODEL, keys["paid"], True))
         self._route = 0
         self._no_json: set[str] = set()  # G-168: JSON şemasını reddeden modeller (düz istemle çalışır)
+        # G-788: uzun cevaplı işler (başlık kaydı) çıktı sınırını ve düşünme düzeyini kendisi verir. Düşünme belirteçleri
+        # `maxOutputTokens`'a sayılır; sınır dolunca cevap yarıda kesilir (bitiş nedeni MAX_TOKENS).
+        self._output_tokens, self._thinking = output_tokens, thinking
+        self._no_thinking: set[str] = set()  # düşünme düzeyini reddeden modeller (düzeysiz çalışır)
         self._opener = opener
         self._sleep = sleep
         self.usage = {"paid_requests": 0}
@@ -235,7 +240,10 @@ class GeminiProposer:
 
     def _payload(self, prompt: str, schema: dict | None, model: str) -> bytes:
         # Gemini 3 için önerilen sıcaklık varsayılan 1,0'dır (G-168): `temperature` gönderilmez.
-        config = {"maxOutputTokens": 32768 if self._strong else 8192}  # Pro'da düşünme de bu sınıra sayılır (G-153)
+        # Düşünme de bu sınıra sayılır (G-153, G-788).
+        config = {"maxOutputTokens": self._output_tokens or (32768 if self._strong else 8192)}
+        if self._thinking and model not in self._no_thinking:
+            config["thinkingConfig"] = {"thinkingLevel": self._thinking}
         if schema is not None and model not in self._no_json:
             config.update({"responseMimeType": "application/json", "responseJsonSchema": schema})
         body = {"contents": [{"role": "user", "parts": [{"text": prompt}]}], "generationConfig": config}
@@ -248,6 +256,7 @@ class GeminiProposer:
         return json.dumps(body).encode("utf-8")
 
     def _generate(self, prompt: str, schema: dict | None = None) -> str:
+        self.last = {}
         for _ in range(MAX_ATTEMPTS):
             if self._route >= len(self._routes):
                 raise QuotaExhausted("Kullanılabilir Gemini modeli kalmadı.")
@@ -262,7 +271,11 @@ class GeminiProposer:
             try:
                 with self._opener(request, timeout=REQUEST_TIMEOUT) as response:
                     data = json.load(response)
-                self._grounding = ((data.get("candidates") or [{}])[0] or {}).get("groundingMetadata") or {}
+                candidate = (data.get("candidates") or [{}])[0] or {}
+                self._grounding = candidate.get("groundingMetadata") or {}
+                counts = data.get("usageMetadata") or {}
+                self.last = {"finish": candidate.get("finishReason", ""), "tokens": counts.get("candidatesTokenCount"),
+                             "thoughts": counts.get("thoughtsTokenCount")}
                 return _text(data)
             except urllib.error.HTTPError as error:
                 detail = error.read().decode("utf-8", "replace")
@@ -278,6 +291,12 @@ class GeminiProposer:
                     continue
                 if error.code in (400, 402, 403) and any(word in detail.lower() for word in BILLING_WORDS):
                     raise QuotaExhausted("Ücretli Gemini kredisi bitti; araştırma durdu.") from None
+                # Model bu düşünme düzeyini kabul etmedi: düzeysiz tekrar. JSON şemasından önce bakılır: hata metni
+                # ikisini birlikte anabilir, şema boşuna kapanmasın.
+                if (error.code == 400 and self._thinking and model not in self._no_thinking
+                        and "thinking" in detail.lower()):
+                    self._no_thinking.add(model)
+                    continue
                 if (error.code == 400 and schema is not None and model not in self._no_json
                         and any(word in detail.lower() for word in JSON_WORDS)):
                     self._no_json.add(model)  # model ya da API JSON şemasını kabul etmedi: düz istemle tekrar
