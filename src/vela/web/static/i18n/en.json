@@ -2588,7 +2588,12 @@
     "Raporu yan panele geri al (Esc)": "Put the report back in the side panel (Esc)",
     "Raporu bütün sayfada aç": "Open the report full page",
     "Denetimler": "Checks",
-    "Bu aday raporun ayrıntılı sürümünden önce test edildi: yıllar, sembol kırılımı ve düşüş tarihleri için fikri yeniden test et.": "This candidate was tested before the detailed report existed: test the idea again for years, symbol breakdown and drawdown dates."
+    "Bu aday raporun ayrıntılı sürümünden önce test edildi: yıllar, sembol kırılımı ve düşüş tarihleri için fikri yeniden test et.": "This candidate was tested before the detailed report existed: test the idea again for years, symbol breakdown and drawdown dates.",
+    "Keşif listesi": "Discovery list",
+    "Kaydedilecek ad": "Name to save under",
+    "Fikrin bulunduğu liste; çapraz testte bu semboller sayıma girmez": "The list the idea was found in; these symbols are not counted in the cross test",
+    "Seçili adayı sağdaki \"Kaydet\" ile adlandırıp buraya ekle; \"Çapraz test\" onu başka listelerde dener. Atölyede kaydettiğin stratejiler de burada görünür.": "Name the selected candidate and add it here with \"Save\" on the right; \"Cross test\" tries it on other lists. Strategies you saved in the workshop also appear here.",
+    "Henüz kayıtlı strateji yok. Bir aday seçip sağdaki \"Kaydet\"e bas.": "No saved strategies yet. Select a candidate and press \"Save\" on the right."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -2627,6 +2632,9 @@
       "Düşüş": "Downtrend",
       "Yüksek": "High",
       "Düşük": "Low"
+    },
+    "#kayitli-fikirler": {
+      "Kaydedildi": "Saved"
     }
   },
   "patterns": {
@@ -3337,6 +3345,7 @@
     "{} aday tarandı (neden × yön × gecikme), {} tanesi bulma döneminde şans düzeltmesinden geçti, {} tanesi doğrulamaya çıktı, {} tanesi destekleniyor.": "{1} candidates screened (cause × direction × lag), {2} passed the chance correction in the discovery period, {3} went on to validation, {4} are supported.",
     "Al-tut'tan iyi yıl: {} / {}": "Years better than buy & hold: {1} / {2}",
     "{} işlem günü": "{1} trading days",
-    "Her sembol tek başına; işlem maliyeti ve nakit faizi hariç. Al-tut'tan iyi sembol: {} / {}": "Each symbol on its own; excluding trading costs and cash interest. Symbols better than buy & hold: {1} / {2}"
+    "Her sembol tek başına; işlem maliyeti ve nakit faizi hariç. Al-tut'tan iyi sembol: {} / {}": "Each symbol on its own; excluding trading costs and cash interest. Symbols better than buy & hold: {1} / {2}",
+    "Kaydedildi: {}": "Saved: {1}"
   }
 }

@@ -297,3 +297,21 @@ def test_detailed_report_and_maximize(app):
     assert app.page.is_visible("#aday-tablosu")
     assert app.page.get_attribute("#rapor-buyut", "aria-pressed") == "false"
     assert app.problems == []
+
+
+def test_save_candidate_with_name_and_send_to_cross_test(app):
+    """G-771: aday adlandırılıp kaydedilir, "Kayıtlı stratejiler"de birikir ve keşif listesiyle Çapraz teste gider."""
+    open_research(app)
+    run_research(app)
+    select_row(app, "Ortalama üstü")
+    app.page.fill("#aday-kayit-adi", "Benim ortalama fikrim")
+    app.page.click("#aday-kaydet")
+    row = app.page.locator('#kayitli-fikirler tbody tr[data-kayit="benim-ortalama-fikrim"]')
+    row.wait_for()
+    assert "Emtia" in row.inner_text() and "Kaydedildi: Benim ortalama fikrim" in app.page.inner_text("#aday-kayit-durum")
+
+    row.locator("button", has_text="Çapraz test").click()
+    app._wait("() => document.getElementById('capraz-strateji').value === 'kayit:benim-ortalama-fikrim'", None, 10_000,
+              "Kayıtlı strateji çapraz testte seçili değil")
+    assert app.page.is_visible("#capraz-kesif") and "Emtia" in app.page.inner_text("#capraz-kesif")
+    assert app.problems == []
