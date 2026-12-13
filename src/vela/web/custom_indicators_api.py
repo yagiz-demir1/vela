@@ -18,7 +18,7 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from vela.data.symbols import get_symbol
+from vela.web.candles import known_symbol
 from vela.strategies.sandbox import run_indicator_code
 import vela.ui.saved_indicators as saved
 import vela.data.fundamentals_pit as fundamentals_pit
@@ -106,10 +106,7 @@ def register_custom_indicator_routes(app: FastAPI, *, check_own_page: Callable[[
     @app.post("/api/custom-indicators/try")
     def custom_try(request: Request, body: IndicatorTry) -> dict:  # async değil: alt süreç beklenir
         check_own_page(request)
-        try:
-            get_symbol(body.symbol)
-        except KeyError:
-            raise HTTPException(404, f"Bilinmeyen sembol: {body.symbol}") from None
+        known_symbol(body.symbol)
         if body.timeframe not in valid_timeframes:
             raise HTTPException(400, f"Bilinmeyen zaman dilimi: {body.timeframe!r}")
         fundamentals_pit.want(body.code)  # G-285
