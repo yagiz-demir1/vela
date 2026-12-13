@@ -40,7 +40,7 @@ jobs:
     needs: deneme
     if: github.repository_owner == 'yagiz-demir1' && !endsWith(github.repository, '-yedek')
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15 # kurulum önbellekte yoksa paketler kurulur
     outputs:
       gerek: ${{ steps.liste.outputs.gerek }}
       liste: ${{ steps.liste.outputs.liste }}

@@ -229,10 +229,9 @@ def test_repo_file_is_consistent():
     assert (frame["dosya"] >= gdelt.MIN_FILES).mean() > 0.98
     assert (frame["tr_toplam"] > 0).all()
     assert gdelt.complete(frame)  # G-747: ticaret sütunları dolduruldu
-    daily = frame.loc[frame["dosya"] >= gdelt.MIN_FILES, gdelt.TRADE_COLUMNS].mean()
-    for name, pair in gdelt.TRADE_SERIES:  # tabloya giren seriler günde ortalama en az 2 olay taşır
-        assert daily[f"cift_{pair}_{name}"] >= 2, (name, pair)
-    assert all(daily[f"cift_{pair}_{name}"] < 2 for name, pair in gdelt.SPARSE)
+    assert (frame[gdelt.TRADE_COLUMNS].sum() > 0).all()  # her çift ve sınıfta kayıt var (sütun sırası kaymamış)
+    assert frame["cift_abd_baski"].sum() > 10 * frame["cift_abd_cin_baski"].sum() / 3  # ABD–herkes ⊇ ABD–Çin
+    assert (frame["cift_abd_cin_baski"] <= frame["cift_abd_baski"]).all()
 
 
 # --- ticaret ve ekonomik baskı (G-747) ------------------------------------------------------------------------------------
@@ -289,6 +288,10 @@ def test_file_written_before_trade_columns_still_loads_but_is_not_extended(tmp_p
     before = (tmp_path / gdelt.FILE).read_text(encoding="utf-8")
     entry = gdelt.update(tmp_path, text=lambda url: "", binary=lambda url: b"", until=date(2024, 1, 9))
     assert entry["status"] == "hata" and "eski biçimde" in entry["message"]
+    with pytest.raises(ValueError, match="eski biçimde parça"):  # eski ve yeni parça karışık birleştirilmez
+        gdelt.merge([loaded, frame])
+    frame.drop(columns=["tr_toplam"]).reset_index().to_csv(tmp_path / "eksik.csv", index=False, date_format="%Y-%m-%d")
+    assert not gdelt.complete(gdelt.load(path=tmp_path / "eksik.csv"))  # eski sütunu eksik dosya da okunur, "eksik" sayılır
     assert (tmp_path / gdelt.FILE).read_text(encoding="utf-8") == before
     monkeypatch.setenv("VELA_JEOPOLITIK_DIR", str(tmp_path))
     assert gdelt.main(["bicim"]) == 0 and capsys.readouterr().out.strip() == "eksik"

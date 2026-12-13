@@ -309,8 +309,9 @@ def load(folder: str | os.PathLike | None = None, path: str | os.PathLike | None
     if not file.is_file():
         return _empty()
     frame = pd.read_csv(file, parse_dates=["date"]).set_index("date")
-    # G-747'den önce yazılmış dosyada ticaret sütunları yoktur: olanlar okunur (`complete` False; tabloda o seriler boş).
-    return frame[[c for c in COLUMNS if c in frame.columns or c not in TRADE_COLUMNS]].astype("int64").sort_index()
+    # Eski biçimli dosyada (ör. G-747'den önce: ticaret sütunları yok) olan sütunlar okunur: `complete` False döner,
+    # tabloda eksik seriler boş kalır.
+    return frame[[c for c in COLUMNS if c in frame.columns]].astype("int64").sort_index()
 
 
 def complete(frame: pd.DataFrame) -> bool:
@@ -329,10 +330,10 @@ def merge(frames: Iterable[pd.DataFrame]) -> pd.DataFrame:
     parts = [frame for frame in frames if not frame.empty]
     if not parts:
         return _empty()
+    if not all(complete(part) for part in parts):  # karışık birleştirmede eksik sütun NaN olur: önceden reddedilir
+        raise ValueError("eski biçimde parça var (eksik sütun): yeniden doldurulmalı")
     joined = pd.concat(parts).reset_index().sort_values(["date", "dosya"], kind="stable")
     joined = joined.drop_duplicates("date", keep="last").set_index("date")
-    if not complete(joined):
-        raise ValueError("eski biçimde parça var (ticaret sütunları yok): yeniden doldurulmalı")
     return joined[COLUMNS].astype("int64").sort_index()
 
 
