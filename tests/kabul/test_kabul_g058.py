@@ -1,14 +1,14 @@
 """G-058 kabul testi: döviz çevirimi (Claude yazdı, 29.11).
 
-Görevin "Bitme şartı" bölümünden önceden yazıldı. Ajan bu dosyayı değiştiremez; kodu bu testleri de geçmeli.
-`data/fx.py` yazılana kadar bütün dosya atlanır. Bütün veri sahte kaynaktan gelir (internet yok).
+Görevin "Bitme şartı" bölümünden önceden yazıldı. Görev bittiği için artık sıradan bir testtir.
+Bütün veri sahte kaynaktan gelir (internet yok).
 """
 
 import numpy as np
 import pandas as pd
 import pytest
 
-fx = pytest.importorskip("vela.data.fx")
+import vela.data.fx as fx
 
 from vela.ui.logic import run_selected  # noqa: E402
 

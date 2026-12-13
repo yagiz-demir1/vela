@@ -1,18 +1,16 @@
 """G-082 kabul testi: web'de saatlik zaman dilimleri (Claude yazdı, 30.11).
 
-Görevin "Bitme şartı" bölümünden önceden yazıldı. Ajan bu dosyayı değiştiremez; kodu bu testleri de geçmeli.
-`data/intraday.py` (G-076) ve `create_app(hourly_source=...)` yazılana kadar bütün dosya atlanır.
+Görevin "Bitme şartı" bölümünden önceden yazıldı. Görev bittiği için artık sıradan bir testtir.
+
 İnternete çıkılmaz: sahte günlük ve saatlik kaynak, geçici depo.
 """
 
-import inspect
 import os
 
 import pandas as pd
-import pytest
 from fastapi.testclient import TestClient
 
-intraday = pytest.importorskip("vela.data.intraday")
+import vela.data.intraday as intraday
 
 from vela.web.app import create_app  # noqa: E402
 
@@ -50,8 +48,6 @@ class HourlySource:
 
 
 def make_client(tmp_path, hourly):
-    if "hourly_source" not in inspect.signature(create_app).parameters:
-        pytest.skip("G-082 henüz yapılmadı (create_app'te hourly_source yok).")
     return TestClient(create_app(source=daily_source, store_root=tmp_path, hourly_source=hourly))
 
 

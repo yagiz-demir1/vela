@@ -1,7 +1,6 @@
 """G-113 kabul testi: sonuç geçmişi ve karşılaştırma (Claude yazdı, 06.12).
 
-Görevin "Bitme şartı" bölümünden önceden yazıldı. Ajan bu dosyayı değiştiremez; kodu bu testleri de geçmeli.
-`vela/results/history.py` yazılana kadar bütün dosya atlanır.
+Görevin "Bitme şartı" bölümünden önceden yazıldı. Görev bittiği için artık sıradan bir testtir.
 """
 
 import sqlite3
@@ -10,7 +9,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-history = pytest.importorskip("vela.results.history")
+import vela.results.history as history
 
 from vela.results.db import log_trial  # noqa: E402
 from vela.validation.dsr import expected_max_sharpe, probabilistic_sharpe  # noqa: E402

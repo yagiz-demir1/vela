@@ -1,14 +1,13 @@
 """G-059 kabul testi: çok varlıklı portföy motoru (Claude yazdı, 29.11).
 
-Görevin "Bitme şartı" bölümünden önceden yazıldı. Ajan bu dosyayı değiştiremez; kodu bu testleri de geçmeli.
-`engine/portfolio.py` yazılana kadar bütün dosya atlanır.
+Görevin "Bitme şartı" bölümünden önceden yazıldı. Görev bittiği için artık sıradan bir testtir.
 """
 
 import numpy as np
 import pandas as pd
 import pytest
 
-portfolio = pytest.importorskip("vela.engine.portfolio")
+import vela.engine.portfolio as portfolio
 
 from vela.engine.backtest import run_backtest  # noqa: E402
 

@@ -1,15 +1,13 @@
 """G-065 kabul testi: formül dili (Claude yazdı, 29.11).
 
-Görevin "Bitme şartı" bölümünden önceden yazıldı. Ajan bu dosyayı değiştiremez; kodu bu testleri de geçmeli.
-`formula.py` yazılana kadar bütün dosya atlanır.
+Görevin "Bitme şartı" bölümünden önceden yazıldı. Görev bittiği için artık sıradan bir testtir.
 """
-
 
 import numpy as np
 import pandas as pd
 import pytest
 
-formula = pytest.importorskip("vela.indicators.formula")
+import vela.indicators.formula as formula
 
 from vela.indicators.atr import atr  # noqa: E402
 from vela.indicators.macd import macd  # noqa: E402

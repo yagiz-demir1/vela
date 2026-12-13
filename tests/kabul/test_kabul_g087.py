@@ -1,13 +1,10 @@
 """G-087 kabul testi: finansal tablolar API'si (Claude yazdı, 30.11).
 
-Görevin "Bitme şartı" bölümünden önceden yazıldı. Ajan bu dosyayı değiştiremez; kodu bu testleri de geçmeli.
-`/api/financials` yazılana kadar bütün dosya atlanır. İnternete çıkılmaz: sahte kaynak, geçici klasör.
+Görevin "Bitme şartı" bölümünden önceden yazıldı. Görev bittiği için artık sıradan bir testtir.
+İnternete çıkılmaz: sahte kaynak, geçici klasör.
 """
 
-import inspect
-
 import pandas as pd
-import pytest
 from fastapi.testclient import TestClient
 
 from vela.web.app import create_app
@@ -43,8 +40,6 @@ class FakeSource:
 
 
 def make_client(tmp_path, source):
-    if "financials_source" not in inspect.signature(create_app).parameters:
-        pytest.skip("G-087 henüz yapılmadı (create_app'te financials_source yok).")
     return TestClient(create_app(store_root=tmp_path, financials_source=source))
 
 

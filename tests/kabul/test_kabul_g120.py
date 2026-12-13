@@ -1,10 +1,7 @@
 """G-120 kabul testi: tarama raporunda ve sonuç istatistiğinde Sharpe faize göre (Claude yazdı, 06.12).
 
-Görevin "Bitme şartı" bölümünden önceden yazıldı. Ajan bu dosyayı değiştiremez; kodu bu testleri de geçmeli.
-`sweep_report` ve `daily_stats` fonksiyonlarına `risk_free` parametresi eklenene kadar bütün dosya atlanır.
+Görevin "Bitme şartı" bölümünden önceden yazıldı. Görev bittiği için artık sıradan bir testtir.
 """
-
-import inspect
 
 import numpy as np
 import pandas as pd
@@ -17,10 +14,6 @@ from vela.validation.code_sweep import sweep_report
 from vela.validation.dsr import deflated_sharpe
 from vela.validation.walkforward import walk_forward_splits
 
-if ("risk_free" not in inspect.signature(sweep_report).parameters
-        or "risk_free" not in inspect.signature(daily_stats).parameters):
-    pytest.skip("G-120 henüz yapılmadı: sweep_report ve daily_stats'ta risk_free parametresi yok.",
-                allow_module_level=True)
 
 INDEX = pd.bdate_range("2018-01-01", "2023-12-29")
 COST = 5.0

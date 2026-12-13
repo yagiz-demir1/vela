@@ -1,7 +1,7 @@
 """G-112 kabul testi: parametre taraması (Claude yazdı, 06.12).
 
-Görevin "Bitme şartı" bölümünden önceden yazıldı. Ajan bu dosyayı değiştiremez; kodu bu testleri de geçmeli.
-`vela/validation/code_sweep.py` yazılana kadar bütün dosya atlanır.
+Görevin "Bitme şartı" bölümünden önceden yazıldı. Görev bittiği için artık sıradan bir testtir.
+
 İki bölüm: (1) `sweep_report` elle doğrulanabilir küçük örneklerle; (2) `POST /api/strategy/sweep` uçtan uca
 (yol, güvenlik ve final dönemi koruması `web/sweep_api.py`'de hazır; hesabı `sweep_report` yapar).
 Kod gerçek alt süreçte çalışır; ağa çıkılmaz.
@@ -12,7 +12,7 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-code_sweep = pytest.importorskip("vela.validation.code_sweep")
+import vela.validation.code_sweep as code_sweep
 
 from vela.engine.backtest import run_backtest, run_buy_and_hold  # noqa: E402
 from vela.metrics import equity_metrics  # noqa: E402
