@@ -5401,6 +5401,7 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 **Dokunulacak dosyalar:** `src/vela/causal/{trials,search,explain,propose,auto,deep}.py`, `src/vela/web/causal_api.py`, `src/vela/web/static/{index.html,js/causal.js,js/causal-split.js,js/api.js,i18n/en.json,i18n/de.json}`, `tests/conftest.py`, `tests/test_causal_{trials,api,explain,sectors}.py`, `tests/tarayici/test_{nedensellik,dil}.py`
 
 **Kapsam dışı:** Eski kayıt hükümlerini yeni ayrımla yeniden hesaplamak; stratejilerin final sınırını değiştirmek; "İlişki değişti mi?" tarihinin varsayılanı.
+<<<<<<< HEAD
 
 ## [x] G-741: Aramalarda nedenin iki yönü tek seferde ("ikisi de"; Yağız 13.12)
 
@@ -5414,3 +5415,5 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 **Dokunulacak dosyalar:** `src/vela/web/causal_api.py`, `src/vela/web/static/{js/causal.js,i18n/en.json,i18n/de.json}`, `tests/test_causal_api.py`, `tests/tarayici/test_{nedensellik,dil}.py`
 
 **Kapsam dışı:** Motorun (search/deep/auto) kendisi; soru kutusu ve Gemini önerisi.
+=======
+>>>>>>> origin/main
