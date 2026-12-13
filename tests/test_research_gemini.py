@@ -54,6 +54,18 @@ def proposer(responses, paid=PAID, models=("m1", "m2")):
     return GeminiProposer(keys, models=list(models), paid_model="p1", opener=http, sleep=waits.append), http, waits
 
 
+def test_last_answer_records_finish_reason_and_token_counts():
+    cut = answer("[{")
+    cut["candidates"][0]["finishReason"] = "MAX_TOKENS"
+    cut["usageMetadata"]["thoughtsTokenCount"] = 7000
+    gemini, _, _ = proposer([cut, answer("[]")])
+    assert gemini.last == {}
+    gemini.ask("soru")
+    assert gemini.last == {"finish": "MAX_TOKENS", "tokens": 5, "thoughts": 7000}
+    gemini.ask("soru")  # alan yoksa boş kalır, önceki cevabın bilgisi taşınmaz
+    assert gemini.last == {"finish": "", "tokens": 5, "thoughts": None}
+
+
 # --- Anahtarlar ----------------------------------------------------------------------------------
 
 def test_keys_from_file_with_comments_and_environment_first(tmp_path, monkeypatch):

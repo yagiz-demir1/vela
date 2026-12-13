@@ -233,10 +233,11 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
         codes = [row["type"] for row in catalog]
         for start in range(0, len(fresh), BATCH):  # model hatası yükselir: hiçbir dosya yazılmadan çıkılır
             batch = [{**row, "n": number} for number, row in enumerate(fresh[start:start + BATCH], start=1)]
-            got, dropped = parse(ask_module._call(ask, build_prompt(batch, catalog, moment), schema(codes)), batch,
-                                 set(codes))
+            text = ask_module._call(ask, build_prompt(batch, catalog, moment), schema(codes))
+            got, dropped = parse(text, batch, set(codes))
             if not any(row["type"] for row in got):  # kesilmiş ya da okunamayan cevap: başlıklar görülmüş sayılmasın
-                raise ValueError("model cevabında hiçbir geçerli satır yok")
+                raise ValueError(f"model cevabında hiçbir geçerli satır yok (cevap {len(text)} karakter, "
+                                 f"{len(batch)} başlık soruldu)")
             kept += got
             rejected += dropped
         used_model = model() if callable(model) else model
@@ -376,6 +377,8 @@ def main(argv: list[str] | None = None) -> int:
     except Exception as error:  # akış ya da model hatası: dosyalar değişmedi; özet yine yazılır
         summary = {"time": pd.Timestamp(situation.now()).strftime(situation.STAMP),
                    "error": f"{type(error).__name__}: {error}"[:500]}
+        if getattr(proposer, "last", None):  # son model cevabı neden kullanılamadı: bitiş nedeni, belirteç sayıları
+            summary["answer"] = proposer.last
         code = 1
     if args.arsiv:  # arşiv kayıttan türetilir: sınıflama düşse de önceki satırlar işlenir
         from vela.causal import headline_archive

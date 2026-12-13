@@ -100,7 +100,7 @@ def test_headline_the_model_skips_is_stored_unlabelled_and_not_asked_again(tmp_p
 
 @pytest.mark.parametrize("answer", ["[]", "cevap kesildi [{\"n\": 1, \"type\": \"faiz", '[{"n": 99, "type": "diger"}]'])
 def test_answer_without_any_valid_row_writes_nothing_and_headlines_are_retried(tmp_path, answer):
-    with pytest.raises(ValueError, match="geçerli satır"):
+    with pytest.raises(ValueError, match=f"geçerli satır yok \\(cevap {len(answer)} karakter"):
         headline_log.update(tmp_path, Model(answer=answer), fetch=_fetch, today=NOW, feeds=FEEDS)
     assert not list(tmp_path.glob("haber-*"))  # önemli kayıt, genel kayıt, görülenler: hiçbiri yazılmadı
     assert headline_log.update(tmp_path, Model(), fetch=_fetch, today=NOW, feeds=FEEDS)["stored"] == 4
@@ -239,6 +239,26 @@ def test_feed_list_has_official_turkish_asian_western_middle_east_and_russian_so
     assert {"tcmb_ppk", "fed", "ecb"} <= set(logged)
     assert headlines.POLITICAL | headlines.EXTRA_POLITICAL <= set(codes)
     assert "devlet" in next(s.title for s in headlines.EXTRA_FEEDS if s.code == "tass")  # devlet medyası adıyla belirtilir
+
+
+def test_main_writes_why_the_model_answer_was_unusable(tmp_path, monkeypatch):
+    class Proposer:
+        model, last = "gemini-test", {"finish": "MAX_TOKENS", "tokens": 1200, "thoughts": 6992}
+
+        def __init__(self, keys, **options):
+            pass
+
+        def ask(self, prompt, schema=None):
+            return "[{"
+
+    def broken(folder, ask, **options):
+        raise ValueError("model cevabında hiçbir geçerli satır yok")
+
+    monkeypatch.setattr("vela.research.gemini.GeminiProposer", Proposer)
+    monkeypatch.setattr(headline_log, "update", broken)
+    assert headline_log.main(["--klasor", str(tmp_path)]) == 1
+    summary = json.loads((tmp_path / headline_log.SUMMARY_FILE).read_text(encoding="utf-8"))
+    assert "geçerli satır" in summary["error"] and summary["answer"] == Proposer.last
 
 
 def test_main_without_key_exits_2(tmp_path, monkeypatch):

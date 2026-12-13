@@ -189,6 +189,7 @@ class GeminiProposer:
         self._strong = strong
         self._search = search
         self._grounding: dict = {}
+        self.last: dict = {}  # son cevabın bitiş nedeni ve belirteç sayıları (kesilmiş cevabı teşhis için)
         if search and not keys.get("paid"):  # G-421: Google araması ücretsiz anahtarda yok
             raise QuotaExhausted("Güncel haber araması ücretli anahtar ister: anahtarlar.env dosyasına "
                                  "GEMINI_UCRETLI_API_KEY yaz.")
@@ -262,7 +263,11 @@ class GeminiProposer:
             try:
                 with self._opener(request, timeout=REQUEST_TIMEOUT) as response:
                     data = json.load(response)
-                self._grounding = ((data.get("candidates") or [{}])[0] or {}).get("groundingMetadata") or {}
+                candidate = (data.get("candidates") or [{}])[0] or {}
+                self._grounding = candidate.get("groundingMetadata") or {}
+                counts = data.get("usageMetadata") or {}
+                self.last = {"finish": candidate.get("finishReason", ""), "tokens": counts.get("candidatesTokenCount"),
+                             "thoughts": counts.get("thoughtsTokenCount")}
                 return _text(data)
             except urllib.error.HTTPError as error:
                 detail = error.read().decode("utf-8", "replace")
