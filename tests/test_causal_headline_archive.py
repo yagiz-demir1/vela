@@ -189,3 +189,18 @@ def test_scheduled_run_archives_every_headline(tmp_path):
     frame = headline_archive.read(tmp_path / "arsiv")
     assert len(frame) == 4 and sorted(frame["important"]) == ["0", "0", "1", "1"]
     assert len(headline_archive.read(tmp_path / "arsiv", important=True)) == 2
+
+
+# ---------- G-791: kayıt yeniden sınıflanınca ve satır çıkarılınca arşiv kaydı izler ----------
+
+
+def test_complete_rows_replace_the_month_so_reclassified_and_removed_rows_follow_the_log(tmp_path):
+    headline_archive.add(tmp_path, _rows(NOV, DEC1, DEC2))
+    changed = _rows((DEC1[0], DEC1[1], "siyaset:secim"))  # DEC1 yeniden sınıflandı, DEC2 kayıttan çıkarıldı
+    assert headline_archive.add(tmp_path, changed) == []  # varsayılan: üstüne eklenir, ilk görülen satır kalır
+    written = headline_archive.add(tmp_path, changed, complete=True)
+    assert written == ["haber-olaylari-2026-12.parquet", headline_archive.MANIFEST]  # verilmeyen aya dokunulmaz
+    frame = headline_archive.read(tmp_path)
+    assert list(frame["title"]) == ["Kasım haberi", "Aralık haberi bir"]
+    assert list(frame["type"]) == ["faiz_artis:TRY", "siyaset:secim"]
+    assert headline_archive.add(tmp_path, changed, complete=True) == [] and headline_archive.verify(tmp_path) == []
