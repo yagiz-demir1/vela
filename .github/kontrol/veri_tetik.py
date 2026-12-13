@@ -1,6 +1,6 @@
 """Veri tetikleyicisi (10.12, Yağız: nedensellik verisi düzenli gelsin).
 
-Sorun: gizli `vela-veri` deposundaki zamanlanmış işler (haber arşivi saatlik, şirket bildirimleri 4 saatte bir, gece
+Sorun: gizli `vela-veri` deposundaki zamanlanmış işler (haber arşivi o zaman saatlikti, şirket bildirimleri 4 saatte bir, gece
 veri hafta içi 22:37 UTC) GitHub'ın zamanlayıcısında atlanıyor: 09.12 07:06'dan 10.12 01:30'a kadar hiçbiri başlamadı.
 
 Çözüm: bu betik herkese açık `vela` deposunda 10 dakikada bir çalışır (orada dakika ücretsiz) ve her işin son
@@ -25,8 +25,10 @@ from datetime import datetime, timedelta, timezone
 
 REPO = "yagiz-demir1/vela-veri"
 ENV_TOKEN = "VELA_VERI_TETIK"
+# 13.12 (Yağız, G-795): haber-arsivi.yml (saatlik, ~600-720 dk/ay) kaldırıldı; başlık arşivi artık 4 saatlik
+# haber-olaylari.yml'in bir adımı (aynı resmi kaynaklar iki kez okunmaz). haber-olaylari.yml'in kendi yedek
+# zamanlaması var, burada başlatılmaz (çift çalışma dakika harcar).
 JOBS = {
-    "haber-arsivi.yml": {"every_minutes": 50},
     "sirket-bildirimleri.yml": {"every_minutes": 230},
     "gece-veri.yml": {"slot": "22:37", "weekdays": [0, 1, 2, 3, 4]},  # pazartesi=0
     # 12.12: BIST mali tabloları gece 00:23 ve 05:47'de GitHub zamanlayıcısında hiç başlamadı; iki slot da izlenir.

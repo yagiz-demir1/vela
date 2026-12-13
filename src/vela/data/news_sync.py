@@ -1,7 +1,7 @@
 """Uygulamadaki "Başlıkları güncelle" (G-167, Yağız 11.12): gizli arşiv + KAP/NSM + resmi kaynaklar.
 
 Sıra:
-1. Gizli `yagiz-demir1/vela-veri` deposundaki saatlik arşiv (`kayit/haberler` dalı, `haberler.csv`) indirilir ve bu
+1. Gizli `yagiz-demir1/vela-veri` deposundaki arşiv (4 saatte bir; `kayit/haberler` dalı, `haberler.csv`) indirilir ve bu
    bilgisayardaki arşive eklenir. Salt okunur anahtar gerekir (`VELA_VERI_ANAHTARI`, ortam ya da `anahtarlar.env`);
    anahtar yoksa bu adım atlanır, gerisi çalışır.
 2. Resmi kaynakların akışları (merkez bankaları, EIA) okunur.
