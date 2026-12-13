@@ -112,7 +112,7 @@ FEEDS: tuple[news.Source, ...] = (
 )
 POLITICAL = frozenset({"aa_guncel", "aa_dunya", "trt_gundem", "trt_dunya", "bbc_dunya", "aljazeera", "guardian_dunya",
                        "nyt_dunya", "dw", "wsj_dunya", "ft_dunya", "npr_dunya", "politico", "politico_avrupa",
-                       "euronews", "france24", "middle_east_eye", "times_of_israel", "arab_news", "al_monitor", "tass",
+                       "euronews", "france24", "middle_east_eye", "al_monitor", "tass",
                        "moscow_times", "meduza", "kyiv_independent", "jpost", "the_national", "asharq_alawsat",
                        "haaretz"})  # konu "siyaset" (siyaset ve dünya); diğerleri "ekonomi"
 # Akış adresi ile haber sayfası ayrı sunucudaysa (BBC: akış bbci.co.uk, haber bbc.com) sayfa sitesi de yazılır (G-481)
