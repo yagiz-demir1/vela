@@ -5700,6 +5700,21 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 
 **Kapsam dışı:** Tetikleyici durursa uyarı vermek; taramayı 6 saate çekmek (Yağız'ın yedek planı).
 
+## [x] G-797: UCDP çatışma kayıtlarından günlük can kaybı (geçmiş olay arşivi) (13.12)
+
+**Amaç:** Yağız (13.12): geçmiş olay arşivleri olay kütüphanesine eklensin (UCDP, POLECAT/ICEWS, Wikipedia güncel olaylar; ACLED değil). İlki UCDP: 1989'dan beri insan eliyle kodlanmış ölümlü çatışma olayları (CC BY 4.0). Olay kütüphanesinde çatışma geçmişi şimdiye kadar sadece GPR (gazete sayımı) ve GDELT'ten (2015'ten beri, makine kodlaması) geliyordu.
+
+**Bitme şartı (test):**
+- Kaynak sayfasından en yeni kesin dosya ve aday dosyalar bulunur; kayıtlar son olası gününe yazılır, tarihi haftadan belirsiz kayıt alınmaz; aday dosyadan sadece kesin dosyadan sonra başlayan olaylar eklenir.
+- Dosya her takvim günü ve kapsam (dünya, Türkiye, Orta Doğu, Rusya–Ukrayna) için olay sayısı ve can kaybı taşır; seri bir olayın başladığı son günde biter; bozuk, kısa ya da eski kaynak dosyayı değiştirmez.
+- Hizalı tabloya günlük ortalama can kaybı girer (hafta sonu pazartesiye; dosyanın bittiği günden sonrası boş); seyrek Türkiye serisi tabloya girmez.
+- Olay kütüphanesi serinin uç günlük sıçramalarını `jeopolitik:can_kaybi_<kapsam>` olayı yapar (günlük can kaybı 10'dan azsa değil); bu türler haber sınıflamasına, zincirde neden adaylarına ve aynı gün ölçümüne girmez.
+- Depodaki gerçek dosya tutarlıdır (gün atlanmamış, bilinen günler yerinde, son ay eksik günlerle bitmiyor).
+
+**Dokunulacak dosyalar:** `src/vela/data/ucdp.py` (yeni), `src/vela/data/panel.py`, `src/vela/causal/events.py`, `src/vela/causal/sameday.py`, `src/vela/causal/workspace.py`, `src/vela/web/static/i18n/*.json`, `.github/workflows/makro-veri.yml`, `veri/jeopolitik/ucdp.csv` (yeni), `veri/jeopolitik/README.md`, ilgili testler
+
+**Kapsam dışı:** POLECAT/ICEWS ve Wikipedia güncel olaylar arşivleri; UCDP'nin "olay günü birlikte hareket" ölçümüne girmesi; ülke düzeyinde seriler; haber türlerinin bölgeyle bu geçmişe bağlanması.
+
 ## [x] G-798: Wikipedia "Güncel olaylar" sayfalarından sınıflanmış olay kaydı (Yağız 13.12)
 
 **Amaç:** Yağız'ın onayladığı geçmiş olay arşivlerinin ikincisi (UCDP'den sonra). Haber olay kaydı 13.12.2026'da başladı; nadir olay türlerinin (darbe, temerrüt, seçim, banka batması) geçmişi yok. Wikipedia'nın günlük "Güncel olaylar" sayfaları 2002'den beri elle derlenmiş, tarihli olay cümleleri verir.

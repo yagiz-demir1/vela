@@ -9,7 +9,7 @@ import pytest
 
 from vela.causal import ask as ask_module
 from vela.causal import forward, propose, sectors, trials
-from vela.data import gdelt
+from vela.data import gdelt, ucdp
 from vela.research import gemini
 
 
@@ -133,6 +133,15 @@ def test_gdelt_political_series_are_named_and_cause_only():
     as_step = dict(CHAIN, steps=[{"column": column, "direction": "up", "lag": [1, 1]}, CHAIN["steps"][1]])
     with pytest.raises(ValueError, match="siyasi olay serisi .* sadece neden"):
         propose.normalize(as_step, allowed)
+
+
+def test_conflict_death_series_are_not_offered_as_causes():
+    """G-797: UCDP can kaybı sayıları sonradan derlenir (o gün bilinmez): neden listesine ve aday havuzuna girmez."""
+    panel = _panel(n=600)
+    for column in ucdp.PANEL_COLUMNS:
+        panel[column] = np.linspace(1, 5, len(panel))
+    names = propose._names(propose.allowed_columns(panel, _symbols(), allow_stocks=True))
+    assert not names & set(ucdp.PANEL_COLUMNS) and not any(c.startswith(ucdp.PANEL_PREFIX) for c in names)
 
 
 def test_prompt_history_shows_discovery_only(logs):

@@ -1686,6 +1686,15 @@ GDELT serileri olayın geçtiği ülkeye göre sayılıyordu; ABD–Çin gerilim
 - Karar: tetikleyici taramayı son başlangıcından 230 dk sonra başlatır (`sirket-bildirimleri.yml` ile aynı kural). Yedek zamanlama satırındaki "son kayıt 3 saatten yeniyse hemen bit" kontrolü kaldırıldı: erken biten çalışma da tetikleyicinin gözünde "son başlangıç"tır ve gerçek taramayı 230 dk geciktirirdi.
 - vela-veri'deki işte tek zamanlama satırı kaldı (günde iki kez, tetikleyici durursa diye). Başlarsa normal taramadır; ek maliyet en çok günde 2 kısa çalışma.
 
+## 13.12: UCDP can kaybı serisi sadece olay kütüphanesinde; seri sonu, seyrek seri ve alt sınır kuralları (G-797)
+
+- UCDP sayıları olay gününe hizalıdır ama o gün bilinmez (aday dosya ~1 ay, kesin dosya 1 yıla kadar geç; sonradan düzeltilir). Karar: seri sadece olay kütüphanesinde kullanılır ("o gün ne oldu, sonrasında fiyatlar ne yaptı"). Zincir aramasında neden adayı değildir (`propose` listelerine eklenmedi) ve "olay günü birlikte hareket" ölçümüne girmez (`sameday.ARCHIVE_PREFIX`): o ölçüm günün haber serileri içindir.
+- Gün = olayın olabileceği son gün (`date_end`); haftadan belirsiz tarihli özet kayıtlar alınmaz. Bedeli ölçüldü: kayıtların %3,5'i ama can kaybının %37,2'si günlük seride yok. Alternatif (belirsiz kaydı dönemine eşit yaymak) uydurma günlük değer üretirdi.
+- Seri, bir olayın başladığı son günde biter. Neden: ilk gerçek dosyada aylık aday dosyadan taşan 6 olay seriyi 5 neredeyse boş günle uzatmıştı (normal gün ~60 olay); boş günler "sakin dönem" gibi okunurdu.
+- Hafta sonu günleri pazartesi satırına toplam değil günlük ortalama olarak girer. Toplam pazartesiyi üç günlük sayıyla şişirir, sıçramaları pazartesiye yığardı; ortalamanın bedeli pazartesilerin daha az seçilmesi (234 olayın 30'u).
+- Türkiye serisi tabloya girmez (`ucdp.SPARSE`), GDELT'teki seyrek seri kuralıyla aynı gerekçe: günde 0,25 olay, günlerin %81'i sıfır; uç dilim kuralının seçtiği 189 günün 118'inde can kaybı 10'dan azdı.
+- Olay için günlük can kaybı en az 10 olmalı (`ucdp.MIN_DEATHS`). Sayı ölçümden değil yargıdan geliyor: sakin dönemde "son bir yılın en uç %2'si" birkaç can kayıplı günleri de seçiyor (Rusya–Ukrayna 263 olayın 106'sı: 58'i 2014 öncesinde, 48'i 2016 – 2022 başı arasındaki durgun cephe döneminde). 10, bu günleri eler ve bilinen büyük günlere dokunmaz (Orta Doğu'da 257 olaydan 15'i düşer, dünyada hiçbiri).
+
 ## 13.12: Wikipedia güncel olayları bir kez sınıflanıp saklanır; önem işareti tek başına süzgeç değildir (G-798)
 
 - Kaynak: İngilizce Wikipedia'nın günlük "Güncel olaylar" sayfaları (gönüllülerin elle derlediği liste). Ölçüm: 2002'den bugüne 8.967 sayfa, 121.020 madde; sayfadaki konu başlıkları (silahlı çatışma, afet, ekonomi…) ancak 2010'dan sonra var (26.030 madde başlıksız) ve adları yıllar içinde değişiyor. Bu yüzden başlıkla değil, haber kaydıyla aynı türlere model sınıflamasıyla bağlanır: iki kaynak aynı tür kodlarını taşır, geçmiş ve bugün birleştirilebilir.

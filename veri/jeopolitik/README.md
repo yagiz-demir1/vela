@@ -106,3 +106,63 @@ seyrek dört seri (ABD–Çin, ABD–AB ve Türkiye gevşeme; ABD–AB baskı) t
 gerçek yaptırımlarla aynı sayıya girer. Seri "ticaret savaşı" değil, iki ülke arasındaki ekonomik baskı haberlerinin
 yoğunluğudur. Yeni sınıf ya da çift eklenince dosya `gdelt-veri.yml` ile 2015'ten yeniden doldurulur
 (`python -m vela.data.gdelt bicim` "eksik" yazar).
+
+# UCDP çatışma olayları: günlük can kaybı (G-797)
+
+`ucdp.csv`: `date` (takvim günü) + her kapsam için `<kapsam>_olay` (olay sayısı) ve `<kapsam>_olu` (can kaybı).
+1989-01-01'den beri her gün; ilk dosya 2026-10-31'de biter (13.818 gün, 421.749 olay, 2.768.566 can kaybı).
+
+**Kaynak ve atıf:** Uppsala Conflict Data Program (UCDP), Uppsala Üniversitesi, https://ucdp.uu.se/downloads/
+(CC BY 4.0: kaynak ve yayınlar belirtilerek kullanılır ve dağıtılır). Ham kayıt saklanmaz; sadece günlük sayılar.
+
+- UCDP Georeferenced Event Dataset (GED) Global 26.1 (1989–2025): Davies, Shawn, Therése Pettersson & Magnus Öberg
+  (2026). Organized violence 1989–2025, and violent political protests. *Journal of Peace Research*
+  (doi:10.1093/jopres/xjag046). Sundberg, Ralph & Erik Melander (2013). Introducing the UCDP Georeferenced Event
+  Dataset. *Journal of Peace Research* 50(4).
+- UCDP Candidate Events Dataset (içinde bulunulan yıl, aylık): Hegre, Håvard, Mihai Croicu, Kristine Eck & Stina
+  Högbladh (2020). Introducing the UCDP Candidate Events Dataset. *Research & Politics*.
+
+| Parça | Tanım |
+|---|---|
+| Olay | örgütlü bir tarafın silahlı güç kullandığı, en az bir kişinin öldüğü, yeri ve günü belli tek olay; insan eliyle kodlanır. Üç şiddet türü de sayılır (devletin taraf olduğu çatışma, devlet dışı gruplar arası, sivillere tek taraflı şiddet) |
+| Gün | olayın olabileceği **son** gün (`date_end`). Tarihi kesin ya da 2–6 günlük aralık olan kayıtlar alınır (`date_prec` 1–2) |
+| Can kaybı | kaynağın en iyi tahmini (`best`) |
+| Kapsamlar (olay yeri, Gleditsch–Ward ülke numarası) | `dunya` hepsi; `tr` 640; `ortadogu` 630 645 651 652 660 663 666 670 678 680 690 692 694 696 698 (GDELT kapsamıyla aynı ülkeler; Gazze ve Batı Şeria kaynakta İsrail altındadır); `rusya_ukrayna` 365 369 |
+| Serinin sonu | bir olayın başladığı son gün; aralığı sonraki aya taşan olaylar o ayın dosyası gelene kadar alınmaz |
+
+İlk dosyadaki toplamlar: Orta Doğu 122.668 olay / 587.188 can kaybı; Rusya–Ukrayna 47.683 / 167.121; Türkiye 7.139 /
+30.894. Bilinen günler dosyada görünür: 2001-09-11 dünya 3.000, 2022-02-24 Rusya–Ukrayna 304, 2023-10-07 Orta Doğu
+1.492, 2014-07-17 Rusya–Ukrayna 300 (MH17 uçağının düşürüldüğü gün), 2015-10-10 Türkiye 117.
+
+**Güncelleme:** `python -m vela.data.ucdp` (`.github/workflows/makro-veri.yml`; her pazartesi ve ayın 20'si, öneri
+olarak gelir). Kesin dosya yılda bir, aday dosyalar ayda bir yenilenir; dosya her seferinde baştan kurulur (kaynak
+geçmişi düzeltir; özet satırındaki "değişen eski gün" bunu sayar). Kaynağa sadece GitHub makinesinden ulaşılır.
+
+## Nasıl kullanılır
+
+Hizalı tabloda `jeopolitik:ucdp_can_kaybi_<kapsam>` = o iş gününe düşen takvim günlerinin (hafta sonu pazartesiye)
+**günlük ortalama** can kaybı; dosyanın bittiği günden sonrası boştur. Olay kütüphanesinde bu serinin kendi son bir
+yılının en uç %2'lik günlük sıçraması, o gün can kaybı en az 10 ise (`ucdp.MIN_DEATHS`) bir olaydır:
+`jeopolitik:can_kaybi_dunya|_ortadogu|_rusya_ukrayna`. İlk dosyada (1989–2026): dünya 234 olay (ortanca günlük can
+kaybı 548), Orta Doğu 242 (123), Rusya–Ukrayna 157 (41). Alt sınır olmasaydı Rusya–Ukrayna 263, Orta Doğu 257 olurdu
+(fazlası sakin dönemlerin birkaç can kayıplı günleri).
+
+Türkiye serisi dosyada durur ama tabloya ve olay türlerine girmez (`ucdp.SPARSE`): 2000'den beri günde ortalama 0,25
+olay vardır, günlerin %81'inde can kaybı sıfırdır; uç dilim kuralı 189 gün seçiyor, bunların 118'inde can kaybı 10'dan
+az kalıyordu.
+
+## Bilinen sınırlar
+
+- **"O gün bilinen değer" değildir ve sonradan derlenir:** aday dosyalar yaklaşık bir ay, kesin dosya bir yıla kadar
+  geç gelir; sayılar düzeltilir. Seri sadece olay kütüphanesinde ("o gün ne oldu, sonrasında fiyatlar ne yaptı")
+  kullanılır: adım, hedef, al-sat kuralı ya da zincirde neden adayı olamaz; "olay günü birlikte hareket" ölçümüne
+  girmez. Son bir iki ay her zaman boştur.
+- **Tarihi belirsiz kayıtlar seride yoktur:** haftaya, aya ya da daha uzun döneme yayılan özet kayıtlar (15.247 kayıt,
+  kayıtların %3,5'i ama can kaybının %37,2'si: 1.642.393) hangi gün olduğu bilinmediği için alınmaz. Günlük seri toplam
+  can kaybını eksik gösterir; toplu kayıtla girilen büyük olaylar sıçrama olarak görünmez.
+- **Hafta sonu ortalaması:** hafta sonundaki tek günlük büyük olay üç güne bölünür; pazartesi günleri sıçrama olarak
+  daha az seçilir (dünya serisinde 234 olayın 30'u pazartesi).
+- **Kapsam değişimi:** kaynakların (haber ajansları, yerel basın) yıllar içindeki artışı eski yılların sayısını
+  düşük gösterir; kural kendi son bir yılına baktığı için düzey farkı olay seçimini bozmaz ama yıllar arası sayı
+  karşılaştırması yapılmaz.
+- 2–6 günlük aralıkla kayıtlı olay son gününe yazılır: gerçek gün birkaç gün önce olabilir.
