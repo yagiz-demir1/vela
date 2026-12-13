@@ -75,6 +75,26 @@ def test_github_runs_the_tests_in_parallel():
     assert "\npytest-xdist~=" in requirements
 
 
+def test_full_suite_runs_on_github_and_local_runs_are_targeted():
+    """13.12 Yağız onayı (G-701): aynı testler GitHub'da ~2 dk, bulut oturumunda ~5 dk sürüyor. Oturum yerelde
+    dokunduğu alanın testlerini ve koruma testlerini çalıştırır; bütün testler öneride GitHub'da çalışır."""
+    import re
+
+    script = (REPO / "araclar" / "hizli_test.sh").read_text(encoding="utf-8")
+    guards = re.findall(r"tests/[\w/]+\.py", script[script.index("KORUMA=("):script.index(")", script.index("KORUMA=("))])
+    assert len(guards) >= 6 and len(set(guards)) == len(guards)
+    for path in guards:  # listedeki her koruma testi yerinde durmalı (dosya silinir ya da adı değişirse burası düşer)
+        assert (REPO / path).is_file(), path
+    for needed in ("tests/test_olu_kod.py", "tests/test_tekrar_kod.py", "tests/test_ceviri.py", "tests/test_no_lookahead.py"):
+        assert needed in guards
+    assert "-n auto --dist worksteal" in script and '"$@"' in script
+    step = next(line for line in (REPO / "AGENTS.md").read_text(encoding="utf-8").splitlines() if line.startswith("5. "))
+    assert "araclar/hizli_test.sh" in step and "GitHub" in step
+    assert "yeşil olmadan" in step  # tam test geçmeden birleştirme istenmez
+    skill = (REPO / ".claude" / "skills" / "vela-calisma" / "SKILL.md").read_text(encoding="utf-8")
+    assert "araclar/hizli_test.sh" in skill
+
+
 def test_real_yahoo_calls_are_blocked():
     """Hiçbir test gerçek Yahoo'ya gitmez: indirme de, sembol nesnesi (oranlar, temettüler, saatlik veri) de kapalı."""
     import pytest

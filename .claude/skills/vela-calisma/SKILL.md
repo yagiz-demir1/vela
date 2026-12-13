@@ -19,8 +19,14 @@ onlarda çalışma (vekil yönlendirmeyi izlemez).
 
 ## 2. Testler
 
-- Hızlı ve tam: `python -m pytest -n auto --dist worksteal` (4 çekirdekte ~3 dk, 12.12). GitHub da böyle çalışır
-  (`test.yml`: `test` 2, `tarayici` 3 makineye bölünür: `VELA_TEST_PARCASI="1/3"`; yerelde ayar yok, hepsi çalışır).
+- Yerelde (13.12, Yağız onayı): `bash araclar/hizli_test.sh <dokunduğun alanın test dosyaları>`. Verdiğin dosyaları
+  ve koruma testlerini çalıştırır (~1 dk). İlgili dosyalar: yeni yazdığın testler, değiştirdiğin modülün testleri
+  (`grep -rl <modül adı> tests`), sayfayı değiştirdiysen o sayfanın `tests/tarayici` dosyası.
+- Bütün testler GitHub'da: dalı it, öneriyi aç, `subscribe_pr_activity` ile izle ve sırayı bitir; sonuç ~2 dk'da
+  gelir (`test.yml`: `test` 2, `tarayici` 3 makine, `VELA_TEST_PARCASI="1/3"`). Bulut oturumunda aynı testler
+  ~5 dk sürer ve 4 çekirdeği doldurur: tam testi yerelde sadece GitHub'a erişemiyorsan ya da öneri açmadan
+  bütününü görmen gerekiyorsa çalıştır (`python -m pytest -n auto --dist worksteal`).
+- GitHub'da düşen testi yerelde tek başına çalıştırıp düzelt, it; yeşil olmadan birleştirme kartı gösterme.
 - `sembol-kontrol` (gerçek Yahoo) öneride sadece `veri/semboller.csv` ya da `src/vela/data/**` değişince ve her gün
   çalışır; `web/app.py`'de mum/fiyat yolunu değiştirdiysen öneri dalında elle çalıştır.
 - Kontrol betikleri ayrı: `python -m pytest .github/kontrol -q`.
@@ -40,7 +46,7 @@ dosyaya ver. `git add -A`'dan önce `git status` bak. Görüntüleri `/mnt/proje
 
 1. Dal: thread'in verdiği `claude/...` dalı. Birleşmiş dalı zorla yazma; yeni `claude/<konu>-<zaman>` dalı aç.
 2. `BACKLOG.md`/`ILERLEME.md`/`KARARLAR.md` kurallarını `AGENTS.md`'deki gibi uygula (ILERLEME'ye 1-2 satır).
-3. Testler yeşilken birleştirme kartından önce `/code-review` becerisini çalıştır, bulguları düzelt.
+3. GitHub'daki testler yeşilken birleştirme kartından önce `/code-review` becerisini çalıştır, bulguları düzelt.
 4. Yağız'a kart: "Evet, birleştir ve yayımla" / "Evet, sürüm çıkarmadan birleştir" / "Bekle".
 5. Birleştirme (squash): `gh api -X PUT repos/yagiz-demir1/vela/pulls/<n>/merge -f merge_method=squash -f commit_title="<başlık> (#<n>)"`.
    - `src/**`, `veri/semboller.csv`, `veri/faiz|makro/**`, `requirements*.txt` gibi dosyalar değişen her ana dal
