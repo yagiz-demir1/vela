@@ -5709,7 +5709,7 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 - `causal/wiki_log.py`: her günün maddelerini **bir kez** haber olay türlerine (tür, bölge, önemli mi) çevirir; yıllık `wiki-olaylar-YYYY.parquet` dosyaları ve `wiki-olaylar-liste.json` (özetler, kayıttaki günler, kaydın ilk günü). Çağrı sayısı ve süre sınırı, 4 eşzamanlı çağrı, 40 çağrıda bir kayıt, 3 hatada durma; kayıttaki gün yeniden sorulmaz.
 - vela-veri: `wiki-olaylar.yml` (elle başlatılan ilk doldurma ve haftalık ek; kayıt `veri-paketi` sürümünde).
 
-**Bitme şartı (test):** `tests/test_wiki_events.py` (14), `tests/test_causal_wiki_log.py` (16): sayfa biçimleri (başlıklı, başlıksız, konu başlığı, şablon, HTML varlığı), toplu okuma ve devam cevabı; istem ve cevap, günün bir kez sınıflanması, yerleşmemiş günlerin beklemesi, çağrı ve süre sınırı, hata veren çağrının günlerinin beklemesi, kapsamın hatırlanması, özeti tutmayan dosyanın reddi.
+**Bitme şartı (test):** `tests/test_wiki_events.py` (14), `tests/test_causal_wiki_log.py` (21): sayfa biçimleri (başlıklı, başlıksız, konu başlığı, şablon, HTML varlığı), toplu okuma ve devam cevabı; istem ve cevap, günün bir kez sınıflanması, yerleşmemiş günlerin beklemesi, çağrı ve süre sınırı, hata veren çağrının günlerinin beklemesi, kapsamın hatırlanması, büyük ölçüde eksik cevabın reddi, özeti tutmayan dosyanın reddi ve listeden ileride kalan yıl dosyasının onarımı.
 
 **Dokunulacak dosyalar:** `src/vela/data/wiki_events.py`, `src/vela/causal/wiki_log.py`, `.github/workflows/wiki-olaylar.yml` (ölçüm), testler, `tests/test_olu_kod.py` (izinli modül); vela-veri `.github/workflows/wiki-olaylar.yml`.
 

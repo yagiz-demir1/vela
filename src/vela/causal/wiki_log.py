@@ -13,7 +13,10 @@ Dosyalar (gizli `vela-veri` deposunun `veri-paketi` sürümü; iş akışı indi
 
 Kurallar:
 - Gün birimdir: bir günün maddeleri tek model çağrısında sınıflanır ve birlikte yazılır; kayıtta olan gün bir daha
-  okunmaz ve sorulmaz. Çağrısı hata veren günler yazılmaz, sonraki çalışma yeniden dener.
+  okunmaz ve sorulmaz. Çağrısı hata veren ya da cevabı büyük ölçüde eksik gelen (`MAX_UNLABELLED`) günler yazılmaz,
+  sonraki çalışma yeniden dener. Modelin tek tük atladığı madde türsüz yazılır ve yeniden sorulmaz.
+- Okuyan taraf (`read`) özeti listeyle tutmayan dosyayı reddeder; yazan taraf (`update`, `repair`) listeden ileride
+  kalmış okunabilir yıl dosyasını esas alır (yarıda kesilen yazma ya da yükleme kaydı kilitlemesin).
 - Son `SETTLE_DAYS` günün sayfası hâlâ düzenlenir (maddeler sonradan eklenir): o günler beklenir.
 - Kaydın kapsamı ilk çalışmada verilen ilk gündür (`--bas`; listede `start`). Gün verilmeyen çalışma o günden bugüne
   eksik günleri tamamlar; daha eski bir gün verilirse kapsam genişler, daha yeni bir gün kapsamı daraltmaz.
@@ -26,7 +29,7 @@ Kurallar:
 
 Kullanım (iş akışı vela-veri'de): `python -m vela.causal.wiki_log --klasor <klasör> [--bas 2015-01-01] [--cagri N]
 [--dakika N]`;
-`--bekleyen` sadece kalan gün, madde ve çağrı sayısını yazar (model çağrılmaz).
+`--bekleyen` sadece kalan gün, madde ve çağrı sayısını yazar (model çağrılmaz); `--onar` sadece listeyi onarır.
 """
 
 from __future__ import annotations
@@ -57,6 +60,7 @@ TEXT_LIMIT = 400  # isteme giden cümlenin en çok karakteri (kayıtta tamamı d
 WORKERS = 4  # aynı anda süren model çağrısı
 SAVE_EVERY = 40  # bu kadar çağrıda bir dosyalar yazılır (uzun çalışma yarıda kalırsa kayıp bununla sınırlı)
 MAX_FAILURES = 3  # bu kadar çağrı hata verince kalan günler sonraki çalışmaya bırakılır
+MAX_UNLABELLED = 0.1  # cevapta etiketsiz kalan maddelerin payı bunu aşarsa çağrı hatalı sayılır (kesilmiş cevap)
 PREFIX = "wiki-olaylar-"
 MANIFEST = "wiki-olaylar-liste.json"
 SUMMARY_FILE = "wiki-olay-ozet.json"
@@ -140,10 +144,12 @@ def parse_answer(text: str, count: int, codes: set[str]) -> list[dict]:
 
 
 def _classify(ask: Callable[..., str], items: list[dict], catalog: list[dict], codes: list[str]) -> list[dict]:
-    """Maddeler → kayıt satırları. Cevapta hiç geçerli etiket yoksa ValueError (günler yazılmaz)."""
+    """Maddeler → kayıt satırları. Etiketsiz kalan madde `MAX_UNLABELLED` payını aşarsa ValueError (kesilmiş ya da
+    boş cevap: günler yazılmaz, sonraki çalışmada yeniden sorulur). Tek tük atlanan madde türsüz yazılır."""
     labels = parse_answer(propose.call(ask, build_prompt(items, catalog), schema(codes)), len(items), set(codes))
-    if not any(label["type"] for label in labels):
-        raise ValueError(f"model cevabında hiçbir geçerli satır yok ({len(items)} madde soruldu)")
+    missing = sum(1 for label in labels if not label["type"])
+    if missing > len(items) * MAX_UNLABELLED:
+        raise ValueError(f"model cevabında {len(items)} maddenin {missing} tanesi etiketsiz")
     model = str(getattr(ask, "model", "") or "")
     return [{"date": item["day"].isoformat(), "category": item["category"], "topics": " > ".join(item["topics"]),
              "text": item["text"], "links": "|".join(item["links"]), "sources": "|".join(item["sources"]),
@@ -187,6 +193,38 @@ def read(folder: str | os.PathLike) -> pd.DataFrame:
     return pd.concat(parts, ignore_index=True)
 
 
+def _entry(path: Path, table: pd.DataFrame) -> dict:
+    return {"sha256": _sha(path), "bytes": path.stat().st_size, "rows": len(table), "days": sorted(set(table["date"]))}
+
+
+def _write_manifest(root: Path, manifest: dict) -> None:
+    atomic_write_text(root / MANIFEST, json.dumps(manifest, ensure_ascii=False, indent=1, sort_keys=True))
+
+
+def repair(folder: str | os.PathLike) -> list[str]:
+    """Listeden ileride kalan yıl dosyalarını listeye işler; düzeltilen dosya adlarını döndürür.
+
+    Yıl dosyası yazılıp liste yazılamadan kesilen çalışma ya da yarım kalan yükleme (dosyalar önce, liste en son
+    yüklenir) dosyayı listeden ileride bırakır. Dosya bütünüyle yazıldığı için (atomik) okunabiliyorsa esas alınır:
+    satır sayısı, günleri ve özeti dosyadan yeniden yazılır, o günler bir daha sorulmaz. Okunamayan dosya `Corrupt`."""
+    root = Path(folder)
+    manifest = read_manifest(root)
+    fixed = []
+    for path in sorted(root.glob(f"{PREFIX}*.parquet")):
+        entry = manifest["files"].get(path.name)
+        if entry and entry.get("sha256") == _sha(path):
+            continue
+        try:
+            table = pd.read_parquet(path)[list(COLUMNS)].astype(str)
+        except Exception as error:  # noqa: BLE001 — bozuk dosyanın hatası türüne göre ayrılmaz
+            raise Corrupt(f"{path.name}: dosya okunamıyor ({type(error).__name__})") from error
+        manifest["files"][path.name] = _entry(path, table)
+        fixed.append(path.name)
+    if fixed:
+        _write_manifest(root, manifest)
+    return fixed
+
+
 def _store(root: Path, manifest: dict, rows: list[dict]) -> list[str]:
     """Yeni satırları yıllarının dosyalarına ekler, listeyi günceller; yazılan dosya adlarını döndürür."""
     written = []
@@ -200,11 +238,10 @@ def _store(root: Path, manifest: dict, rows: list[dict]) -> list[str]:
         stored = table.astype({column: "category" for column in CATEGORIES})
         atomic_write_with(root / name, lambda temp, stored=stored: stored.to_parquet(
             temp, index=False, engine="pyarrow", compression="zstd", compression_level=9))
-        manifest["files"][name] = {"sha256": _sha(root / name), "bytes": (root / name).stat().st_size,
-                                   "rows": len(table), "days": sorted(set(table["date"]))}
+        manifest["files"][name] = _entry(root / name, table)
         written.append(name)
     if written:
-        atomic_write_text(root / MANIFEST, json.dumps(manifest, ensure_ascii=False, indent=1, sort_keys=True))
+        _write_manifest(root, manifest)
     return written
 
 
@@ -261,11 +298,12 @@ def update(folder: str | os.PathLike, make_ask: Callable[[], Callable[..., str]]
     """Bekleyen günleri sınıflar ve kaydeder. `make_ask`: her işçi için bir model işlevi üretir (işlev iş parçacıkları
     arasında paylaşılmaz). `max_calls`: bu çalışmadaki en çok model çağrısı; `max_minutes`: süre sınırı (sayfaların
     okunması dahil; kayıt turları arasında bakılır). Kalan günler sonraki çalışmaya kalır.
-    Döner: `{start, days, items, calls, failed, unlabelled, important, pending_days, written, error,
+    Döner: `{start, days, items, calls, failed, unlabelled, important, pending_days, written, repaired, error,
     prompt_version}`."""
     began = time.monotonic()
     root = Path(folder)
     root.mkdir(parents=True, exist_ok=True)
+    repaired = repair(root)
     manifest = read_manifest(root)
     first = _scope(manifest, start)
     waiting = _waiting(manifest, text, first, today or date.today())
@@ -284,9 +322,9 @@ def update(folder: str | os.PathLike, make_ask: Callable[[], Callable[..., str]]
             if state["failed"] >= MAX_FAILURES:
                 return None
             state["calls"] += 1
-        if not hasattr(local, "ask"):
-            local.ask = make_ask()
         try:
+            if not hasattr(local, "ask"):
+                local.ask = make_ask()
             return _classify(local.ask, [item for day in group for item in waiting[day]], catalog, codes)
         except Exception as error:  # noqa: BLE001 — bir çağrının hatası öteki günleri durdurmaz; günler bekler
             with lock:
@@ -314,7 +352,7 @@ def update(folder: str | os.PathLike, make_ask: Callable[[], Callable[..., str]]
             "failed": state["failed"], "unlabelled": sum(1 for row in stored if not row["type"]),
             "important": sum(1 for row in stored if row["important"] == "1"),
             "pending_days": len(waiting) - len(days), "written": sorted(written) + ([MANIFEST] if written else []),
-            "error": state["error"], "prompt_version": PROMPT_VERSION}
+            "repaired": repaired, "error": state["error"], "prompt_version": PROMPT_VERSION}
 
 
 class _Asker:
@@ -341,7 +379,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dakika", type=float, default=None, help="süre sınırı: dolunca yeni kayıt turu başlamaz")
     parser.add_argument("--isci", type=int, default=WORKERS, help="aynı anda süren model çağrısı")
     parser.add_argument("--bekleyen", action="store_true", help="sadece kalan gün, madde ve çağrı sayısını yaz")
+    parser.add_argument("--onar", action="store_true", help="sadece listeden ileride kalan yıl dosyalarını listeye işle")
     args = parser.parse_args(argv)
+    if args.onar:
+        print(json.dumps({"repaired": repair(args.klasor)}, ensure_ascii=False))
+        return 0
     if args.bekleyen:
         print(json.dumps(pending(args.klasor, start=args.bas), ensure_ascii=False))
         return 0

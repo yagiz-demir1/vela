@@ -128,6 +128,45 @@ def test_failed_call_leaves_its_days_pending_and_keeps_the_rest(tmp_path, monkey
     assert retry["days"] == 1 and len(wiki_log.read(tmp_path)) == 9
 
 
+class Partial(Model):
+    """Bazı numaraları cevaplamayan sahte model (kesilmiş ya da eksik cevap)."""
+
+    def __init__(self, skip):
+        super().__init__()
+        self.skip = set(skip)
+
+    def __call__(self, prompt, schema=None):
+        rows = json.loads(super().__call__(prompt, schema))
+        return json.dumps([row for row in rows if row["n"] not in self.skip])
+
+
+def test_mostly_unlabelled_answer_is_a_failed_call_and_its_days_wait(tmp_path):
+    """Kesilmiş cevap (9 maddenin 7'si eksik) kayda boş etiketle girmez: günler bekler ve yeniden sorulur."""
+    summary = _run(tmp_path, Partial(skip=range(3, 10)))
+    assert summary["failed"] == 1 and summary["days"] == 0 and summary["pending_days"] == 2
+    assert "etiketsiz" in summary["error"] and not (tmp_path / wiki_log.MANIFEST).exists()
+    retry = _run(tmp_path, Model())
+    assert retry["days"] == 2 and retry["unlabelled"] == 0
+
+
+def test_a_few_unlabelled_rows_are_stored_blank_and_not_asked_again(tmp_path):
+    """Modelin tek tük atladığı madde (12'de 1) için bütün grup yeniden sorulmaz; satır türsüz yazılır."""
+    pages = _pages({date(2024, 1, 1): MODERN, date(2024, 1, 2): MODERN})
+    summary = _run(tmp_path, Partial(skip={5}), text=pages, start=date(2024, 1, 1))
+    assert summary["failed"] == 0 and summary["items"] == 12 and summary["unlabelled"] == 1
+    again = Model()
+    assert _run(tmp_path, again, text=pages, start=date(2024, 1, 1))["calls"] == 0 and again.prompts == []
+
+
+def test_model_that_cannot_be_made_counts_as_failed_calls(tmp_path):
+    def broken():
+        raise RuntimeError("anahtar reddedildi")
+
+    summary = wiki_log.update(tmp_path, broken, text=_pages(), start=date(2008, 9, 14), today=TODAY, workers=1)
+    assert summary["calls"] == summary["failed"] == 1 and "anahtar reddedildi" in summary["error"]
+    assert summary["days"] == 0
+
+
 def _many(count: int) -> dict:
     return {date(2024, 1, 1 + index): MODERN for index in range(count)}
 
@@ -195,6 +234,33 @@ def test_year_file_missing_locally_is_not_overwritten(tmp_path):
     extra = {date(2024, 3, 22): MODERN, date(2024, 3, 21): OLD}
     with pytest.raises(wiki_log.Corrupt, match="wiki-olaylar-2024.parquet"):
         _run(tmp_path, Model(), text=_pages(extra), start=date(2024, 3, 20))
+
+
+def test_interrupted_write_is_repaired_from_the_year_files(tmp_path):
+    """Yıl dosyası yazılıp liste yazılamadan kesilen çalışma (ya da yarım kalan yükleme): dosyalar listeden ileridedir.
+    Okuyan taraf tutmayan dosyayı reddeder; yazan taraf okunabilen dosyayı esas alıp listeyi ondan yeniden kurar."""
+    _run(tmp_path, Model(), text=_pages({date(2008, 9, 15): OLD}))
+    stale = (tmp_path / wiki_log.MANIFEST).read_text(encoding="utf-8")
+    _run(tmp_path, Model(), text=_pages({**DAYS, date(2008, 9, 16): OLD}))
+    (tmp_path / wiki_log.MANIFEST).write_text(stale, encoding="utf-8")  # liste eski kaldı
+    assert wiki_log.verify(tmp_path) == ["wiki-olaylar-2008.parquet"]
+    with pytest.raises(wiki_log.Corrupt):
+        wiki_log.read(tmp_path)
+    model = Model()
+    summary = _run(tmp_path, model, text=_pages({**DAYS, date(2008, 9, 16): OLD}))
+    assert summary["repaired"] == ["wiki-olaylar-2008.parquet", "wiki-olaylar-2024.parquet"]
+    assert model.prompts == [] and summary["calls"] == 0  # dosyadaki günler yeniden sorulmaz
+    assert wiki_log.verify(tmp_path) == [] and wiki_log.read(tmp_path)["date"].nunique() == 3
+    manifest = wiki_log.read_manifest(tmp_path)
+    assert manifest["start"] == "2008-09-14" and manifest["files"]["wiki-olaylar-2008.parquet"]["rows"] == 6
+    assert wiki_log.repair(tmp_path) == []
+
+
+def test_unreadable_year_file_is_not_repaired(tmp_path):
+    _run(tmp_path, Model())
+    (tmp_path / "wiki-olaylar-2008.parquet").write_bytes(b"bozuk")
+    with pytest.raises(wiki_log.Corrupt, match="wiki-olaylar-2008.parquet"):
+        wiki_log.repair(tmp_path)
 
 
 def test_record_remembers_its_first_day_for_later_runs(tmp_path):
