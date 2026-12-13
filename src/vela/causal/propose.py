@@ -47,6 +47,8 @@ GEOPOLITICAL = {"jeopolitik:gpr": "Jeopolitik risk endeksi (GPR)", "jeopolitik:g
 # G-428: GDELT olay payları da neden olabilir (sadece neden; değer o günün sonunda bilinir, zincir bir gün kaydırır).
 POLITICAL = {gdelt.panel_column(name, scope): f"{gdelt.CLASS_TITLES[name].capitalize()} – {gdelt.SCOPE_TITLES[scope]}"
              " (GDELT, binde pay)" for scope in gdelt.SCOPES for name in gdelt.CLASSES}
+POLITICAL.update({gdelt.trade_column(name, pair): f"{gdelt.TRADE_TITLES[name].capitalize()} – {gdelt.PAIR_TITLES[pair]}"
+                  " (GDELT, binde pay)" for pair in gdelt.PAIRS for name in gdelt.TRADE_CLASSES})  # G-747
 NON_STOCK = {"endeks": "Endeksler", "emtia": "Emtialar", "doviz": "Döviz", "tahvil": "Tahvil getirileri"}
 JSON_BLOCK = re.compile(r"```[ \t]*(?:json)?[ \t]*\n?(.*?)```", re.S | re.I)
 CONTAMINATION = ("Model geçmiş piyasayı eğitiminden biliyor olabilir: geçmişteki sonuç ezberden gelmiş olabilir. "

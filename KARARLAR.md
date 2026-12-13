@@ -1617,3 +1617,7 @@ Faiz dosyaları (`veri/faiz/<PARA>.csv`) nakit getirisini de belirler; geçmişe
 
 Zincir motorunda sonuç en erken olaydan sonraki günden ölçülür (ileriye bakmamak için); bu kural değişmedi. Habere aynı gün tepki veren hedeflerde (petrol ve savaş haberi) etki bu yüzden hiç görünmüyordu. Olay günü ayrı bir tabloda ölçülür ve "birlikte hareket" olarak adlandırılır: haber sayımı günün sonunda bilinir, fiyat gün içinde oluşur, hangisinin önce geldiği günlük veriden anlaşılmaz. Bu yüzden kayda girmez, "destekleniyor" hükmü vermez, ileri teste eklenemez. Düşünülen ama seçilmeyen: zincirde gecikme 0'a izin vermek (öngörü gibi okunurdu).
 
+
+## 13.12: Ticaret gerilimi olayın yerine değil iki tarafına göre sayılır; gümrük vergisi ayrılamaz (G-747)
+
+GDELT serileri olayın geçtiği ülkeye göre sayılıyordu; ABD–Çin gerilimi iki başkentte de geçer, bu yüzden ticaret sınıfları olayın iki tarafının ülkesine göre (`Actor1CountryCode` / `Actor2CountryCode`) sayılır. CAMEO'da gümrük vergisinin ayrı kodu yoktur (163 "yaptırım uygulama", 1312 "yaptırımla tehdit" içinde kalır): seri "ekonomik baskı" olarak adlandırıldı, "gümrük" değil. Vergiyi ayırmak GDELT'in tema dosyalarını (GKG, 2015'ten bugüne terabaytlarca) gerektirir; yapılmadı. Tablonun içerik sürümü (`workspace.SCHEMA`) her yeni seri grubunda artırılır: yerel tablo kendiliğinden yeniden kurulur.
