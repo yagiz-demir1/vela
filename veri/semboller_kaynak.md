@@ -54,7 +54,7 @@ GitHub'ın sunucusundan okundu. Adlar ve sektörler sonra elle düzeltildi.
 
 ## S&P 500 ve geçmiş üyelik (11.12.2026, G-361, G-362)
 
-- S&P 500 = 503 menkul kıymet; `araclar/gecmis_uyelik.py` ile GitHub'ın sunucusunda dolduruldu (günlük endeks
+- S&P 500 = 503 menkul kıymet; tek seferlik `araclar/gecmis_uyelik.py` ile GitHub'ın sunucusunda dolduruldu (betik iş bittiği için 13.12'de silindi; git geçmişinde) (günlük endeks
   kontrolünün kodu). 152'si zaten listedeydi (S&P 100, NASDAQ-100): tek satır, birden çok etiket. 351 yeni satır
   NYSE sayılır (`group` = `nyse`); sektör Nasdaq şirket özetinden.
 - Geçmiş üyelik (`veri/endeks_degisiklikleri.csv`): S&P 500 1996'dan beri (github.com/fja05680/sp500, MIT;

@@ -4,19 +4,12 @@
 
 Programın eski adı Vela (12.12'de değişti; "Vela" ABD'de finans yazılımında tescilli), daha önce Strateji Laboratuvarı. Kurulu eski Vela.exe kendiliğinden Adiutorius.exe'ye geçer; veri klasörü taşınır (G-414). (Depo adı `vela`; eski `strateji-lab` adresi GitHub tarafından yönlendirilir). Yatırım stratejilerini toplayan, kaydeden ve geçmiş veride test eden bir araştırma sistemi.
 
-## Özellikler (Faz 1)
+## Neler var
 
-- **Veri Katmanı:** yfinance entegrasyonu ve yerel CSV önbelleği.
-- **Göstergeler:** SMA, EMA, RSI (Wilder), Bollinger Bantları, ATR, MACD.
-- **Stratejiler:**
-  - Hareketli Ortalama Kesişimi
-  - RSI Ortalamaya Dönüş
-  - 12-1 Momentum
-  - Bollinger Bant Kırılımı
-  - MACD Sinyal Kesişimi
-- **Backtest Motoru:** İşlem maliyetleri (komisyon/spread) dahil, tek varlık simülasyonu.
-- **Raporlama:** Al-tut (Buy & Hold) karşılaştırmalı Markdown raporu ve performans metrikleri (Sharpe, MDD vb.).
-- **Arayüz:** TradingView benzeri web arayüzü ve komut satırı desteği.
+Grafik ve göstergeler, formülle ya da Python'la strateji yazma ve geçmiş veride test (maliyet, kayma, sabit final
+dönemi, kayan pencere, Monte Carlo), tarayıcı, portföy ve faktör testleri, finansallar, makro seriler, ilişki
+istatistiği (nedensellik), haberler ve ekonomik takvim, ileri test ve kâğıt işlem. Arayüz Türkçe, İngilizce ve
+Almanca. Ayrıntılı hedef `HEDEF.md`'de, mimari ilkeler `YOL_HARITASI.md`'de.
 
 ## Kurulum
 
@@ -65,11 +58,14 @@ Saatler UTC'dir (Berlin kışın +1, yazın +2). Hiçbiri ana dala doğrudan yaz
 | İş akışı | Ne zaman | Ne yapar |
 |---|---|---|
 | Testler | her öneride ve ana dala her eklemede | bütün testler (tarayıcı ve JavaScript testleri dahil) |
-| Windows programı | kod ana dala eklenince; elle | `Adiutorius.exe`'yi oluşturur (geçiş için `Vela.exe` kopyasıyla), Windows'ta dener (gerçek fiyatlar dahil), Artifacts'e koyar |
-| Endeks listeleri (haftalık) | pazartesi 05:17 | BIST 30, DAX 40, NASDAQ-100 bileşenlerini kaynaklardan okur; fark varsa öneri açar (kendiliğinden birleşmez) |
-| Sembol kontrolü (gerçek veri) | salı 06:23; sembol listesi ya da web arka ucu değişince | her sembol gerçek veriyle açılıyor mu; bilinen sorunlar `.github/kontrol/bilinen_sorunlar.csv`'de |
-| Veri arşivi | iş günleri 22:37 | kur, faiz ve emtia serilerinin o gün bilinen hâlini `kayit/arsiv` dalına ekler |
-| İleri günlük | iş günleri 22:17 | sabit stratejilerin o günkü sinyalini `kayit/ileri` dalına ekler (sanal portföy) |
+| Windows programı | kod ana dala eklenince; elle | `Adiutorius.exe`'yi oluşturur, Windows'ta dener, sürüm (Release) olarak yayımlar |
+| Endeks listeleri | hafta içi 05:17 | endeks bileşenlerini kaynaklardan okur; fark varsa öneri açar (kendiliğinden birleşmez) |
+| Sembol kontrolü (gerçek veri) | her gün 06:23; sembol listesi ya da veri katmanı değişince | her sembol gerçek veriyle açılıyor mu; bilinen sorunlar `.github/kontrol/bilinen_sorunlar.csv`'de |
+| Makro veri ve faizler | pazartesi ve ayın 20'si 06:23 | enflasyon, makro seriler, politika faizleri, jeopolitik risk; fark varsa öneri açar |
+| Ekonomik takvim | hafta içi 06:41 ve 18:41 | faiz kararları ve veri açıklamalarını `kayit/takvim` dalına yazar |
+| GDELT olay sayıları | pazartesi 07:41 | günlük siyasi olay sayıları; fark varsa öneri açar |
+| İleri günlük | hafta içi 22:17 | sabit stratejilerin o günkü sinyalini `kayit/ileri` dalına ekler (sanal portföy) |
+| Veri tetikleyicisi | 10 dakikada bir | gizli `vela-veri` deposundaki vadesi gelmiş veri işini başlatır |
 | Yedek | her eklemede ve pazar 04:23 | ana dalı ve `kayit/` dallarını gizli yedek deposuna kopyalar |
 | Gerçek veri kontrolü | elle | ayrı deneme |
 
@@ -93,16 +89,16 @@ python -m vela.web          # http://127.0.0.1:8000 açılır; sadece bu bilgisa
 
 Windows'ta kurulu Adiutorius aynı arayüzü kendi penceresinde açar.
 
-### Yapay zeka araştırması
+### Strateji fikirleri (yapay zeka)
 
-Üstteki "Yapay zeka araştırması" düğmesi araştırma sayfasını açar. İsteği yazarsın (ör. "BIST30'da trendi takip eden
+"Strateji fikirleri" sekmesi araştırma sayfasını açar. İsteği yazarsın (ör. "BIST30'da trendi takip eden
 stratejiler bul"); Gemini aday stratejiler yazar. Her aday sadece geliştirme döneminde test edilir. Final dönemi
 her aday için bir kez açılır.
 
 Gemini anahtarını sen eklersin; anahtar sadece bilgisayarında kalır ve depoya girmez:
 
-1. `anahtarlar.env` adlı bir metin dosyası oluştur. Yeri: kaynak koddan çalışırken `strateji-lab` klasörü; paketlenmiş
-   programda `%LOCALAPPDATA%\Adiutorius`. Anahtar yokken araştırma sayfası dosyanın tam yolunu gösterir.
+1. `anahtarlar.env` adlı bir metin dosyası oluştur. Yeri: `%LOCALAPPDATA%\Adiutorius` (kaynak koddan
+   çalışırken depo klasörü). Anahtar yokken araştırma sayfası dosyanın tam yolunu gösterir.
 2. İçine şu satırı yaz: `GEMINI_API_KEY=...` (Google AI Studio'daki ücretsiz anahtarın).
 3. İsteğe bağlı: ücretsiz kota dolunca ücretli anahtara geçilsin diye `GEMINI_UCRETLI_API_KEY=...` satırını da ekle.
 4. Uygulamayı yeniden başlat.
