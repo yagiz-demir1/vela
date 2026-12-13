@@ -772,3 +772,24 @@ def test_row_kept_at_reclassification_keeps_its_event(tmp_path, monkeypatch):
     row = _all(tmp_path).query("title.str.contains('Serbian')").iloc[0]
     assert row["prompt_version"] == "99" and row["event"] == "20261212-serbia-factory-blast"
 
+
+def test_rows_weeks_apart_do_not_share_an_event_even_if_the_model_reuses_the_key(tmp_path, monkeypatch):
+    """Yeniden sınıflama haftalar öncesinin satırlarını tek çalışmada sorar: kapanma kuralı satırın kendi haber gününe
+    göre işler (çalışma anına göre değil); yoksa aynı anahtarı alan iki ayrı olay tek olaya bağlanırdı."""
+    base = {"published_utc": "", "source": "Ajans", "topic": "siyaset", "region": "avrupa", "type": "afet:kaza",
+            "summary": "", "model": "m", "prompt_version": "3", "important": "1", "event": ""}
+    days = ("2026-11-20", "2026-11-21", "2026-12-11")
+    rows = [{**base, "seen_utc": f"{day}T10:00:00Z", "date": day, "title": f"Blast at Serbian factory, report {number}",
+             "url": f"https://p.example/eski{number}"} for number, day in enumerate(days)]
+    for month in ("2026-11", "2026-12"):
+        part = [row for row in rows if row["date"].startswith(month)]
+        pd.DataFrame(part, columns=list(headline_log.ALL_COLUMNS)).to_csv(tmp_path / headline_log.all_file(month), index=False)
+    pd.DataFrame(rows, columns=list(headline_log.COLUMNS)).to_csv(tmp_path / headline_log.FILE, index=False)
+    model = Model(kinds=KINDS, events=KEYS)
+    summary = headline_log.update(tmp_path, model, fetch=_pages(FIRST), today=NOW, feeds=BLAST)
+    assert summary["reclassified"] == 3 and summary["events"] == 1  # bugün açık olan tek olay: aralıktaki
+    found = _events(tmp_path)
+    assert found["Blast at Serbian factory, report 0"] == found["Blast at Serbian factory, report 1"] == "20261120-serbia-factory-blast"
+    # yeni başlık önce sınıflandığı için kimlik onun gününü taşır; bir gün öncesinin eski satırı aynı olaya katılır
+    assert found["Blast at Serbian factory, report 2"] == found["Blast at Serbian factory kills 11"] == "20261212-serbia-factory-blast"
+

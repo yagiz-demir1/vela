@@ -34,15 +34,18 @@ Kurallar:
 - Aynı olayın başlıkları (G-792, Yağız 13.12: "aynı olanları birleştirelim"): model her başlığa bir **olay anahtarı**
   da yazar (kısa İngilizce anahtar; somut olaya bağlı olmayan başlıkta boş). İstemde son günlerin açık olayları
   listelenir; model aynı olayı anlatan yeni başlığa aynı anahtarı verir. Kayıttaki `event` = olay kimliği
-  (`YYYYAAGG-anahtar`: açıldığı çağrıdaki en eski haber günü). Olay, son başlığından `EVENT_DAYS` gün sonra ya da ilk
-  başlığından `EVENT_LIFE` gün sonra kapanır: aynı anahtar sonra yeni kimlik açar (haftalarca süren konu tek olay olarak
-  büyümesin). Gömme (embedding) modeliyle kümeleme ölçüldü ve seçilmedi (KARARLAR.md).
+  (`YYYYAAGG-anahtar`: olayı açan başlığın haber günü; olayın ilk günü üyelerinin en eski günüdür, kimlikten okunmaz).
+  Başlık bir olaya ancak haber günü olayın günlerine `EVENT_DAYS` kadar yakınsa ve olay `EVENT_LIFE` günü aşmayacaksa
+  katılır (`_joinable`; çalışma anına göre değil başlığın kendi gününe göre: yeniden sınıflama haftalar öncesini de
+  sorar); yoksa aynı anahtar yeni kimlik açar (haftalarca süren konu tek olay olarak büyümesin). Gömme (embedding)
+  modeliyle kümeleme ölçüldü ve seçilmedi (KARARLAR.md).
 - Satırlar "YZ çıkarımı"dır: başlıktan türe çeviri yanlış olabilir.
 """
 
 from __future__ import annotations
 
 import argparse
+import datetime
 import io
 import json
 import os
@@ -68,8 +71,8 @@ REMOTE_URL = "https://api.github.com/repos/yagiz-demir1/vela-veri/contents/{name
 SYNC_MINUTES = 60  # program kaydı en çok saatte bir indirir (kayıt saatte bir güncellenir)
 PROMPT_VERSION = "4"  # 2 (G-786): her başlığa bir satır, `important` alanı. 3 (G-791): onaylanan haber türleri.
 # 4 (G-792): olay anahtarı (`event`)
-EVENT_DAYS = 3  # açık olay: son başlığı bu kadar gün içinde görülen olay (istemde listelenir)
-EVENT_LIFE = 7  # ilk başlığından bu kadar gün sonra olay kapanır; aynı anahtar yeni olay açar
+EVENT_DAYS = 3  # başlık, haber günü olayın ilk-son günlerine en çok bu kadar uzaksa o olaya katılabilir
+EVENT_LIFE = 7  # olayın ilk ve son haber günü arası en çok bu kadar gün; aşacak başlık aynı anahtarla yeni olay açar
 EVENT_LIST = 250  # istemde gösterilen en çok açık olay (önce önemli başlığı çok olanlar)
 EVENT_KEY = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+){1,7}")  # olay anahtarı: tireyle 2-8 kelime, küçük harf ve rakam
 EVENT_KEY_MAX = 60
@@ -155,8 +158,8 @@ def schema(codes: list[str]) -> dict:
 
 
 def build_prompt(rows: list[dict], catalog: list[dict], today, open_events: dict[str, dict] | None = None) -> str:
-    """`open_events`: anahtar → {text, count, important} (`_open_events`); en çok `EVENT_LIST` olay listelenir (önce
-    önemli başlığı, sonra başlığı çok olanlar)."""
+    """`open_events`: bu başlıkların katılabileceği olaylar, anahtar → {text, count, important} (`_listed`); en çok
+    `EVENT_LIST` olay listelenir (önce önemli başlığı, sonra başlığı çok olanlar)."""
     codes = "\n".join(f"- {row['type']}: {row['title']}" for row in catalog)
     codes += f"\n- {events.OTHER}: {situation.OTHER_TITLE}"
     titles = "\n".join(f"{row['n']}. [{row['date']}, {row['source']}] {row['title']}" for row in rows)
@@ -197,16 +200,18 @@ def parse(text: str, rows: list[dict], codes: set[str]) -> tuple[list[dict], int
 
 
 def _classify(ask: Callable[..., str], rows: list[dict], catalog: list[dict], codes: list[str],
-              moment, open_events: dict[str, dict]) -> tuple[list[dict], int, int]:
+              moment, open_events: dict[str, list[dict]]) -> tuple[list[dict], int, int]:
     """Bir grup başlık → (her başlık için satır, reddedilen cevap satırı, ikiye bölünen grup sayısı). Cevapta hiç
     geçerli satır yoksa (çıktı sınırında kesilmiş ya da okunamayan JSON) grup ikiye bölünüp yeniden sorulur; yarılar
     `MIN_BATCH`'ten küçük kalacaksa `ValueError`: başlıklar görülmüş sayılmaz, sonraki çalışma yeniden dener.
-    `open_events` (anahtar → olay) isteme yazılır ve cevaptaki yeni olaylarla büyür: sonraki grup onları da görür."""
+    `open_events` (anahtar → olaylar): bu başlıkların katılabilecekleri isteme yazılır; cevaptaki yeni olaylarla büyür
+    (sonraki grup onları da görür)."""
     batch = [{**row, "n": number} for number, row in enumerate(rows, start=1)]
-    text = ask_module._call(ask, build_prompt(batch, catalog, moment, open_events), schema(codes))
+    today = pd.Timestamp(moment).date()
+    text = ask_module._call(ask, build_prompt(batch, catalog, moment, _listed(open_events, batch, today)), schema(codes))
     got, dropped = parse(text, batch, set(codes))
     if any(row["type"] for row in got):
-        _assign(got, open_events)
+        _assign(got, open_events, today)
         return got, dropped, 0
     if len(rows) < 2 * MIN_BATCH:
         raise ValueError(f"model cevabında hiçbir geçerli satır yok (cevap {len(text)} karakter, "
@@ -217,45 +222,70 @@ def _classify(ask: Callable[..., str], rows: list[dict], catalog: list[dict], co
     return first[0] + second[0], first[1] + second[1], 1 + first[2] + second[2]
 
 
-def _assign(rows: list[dict], open_events: dict[str, dict]) -> None:
-    """Modelin yazdığı olay anahtarlarını olay kimliğine çevirir (satırlar ve `open_events` yerinde değişir). Açık bir
-    olayın anahtarı o olayın kimliğini alır; yeni anahtar yeni olay açar: kimlik = bu cevapta o anahtarı taşıyan en eski
-    haber günü + anahtar (`YYYYAAGG-anahtar`)."""
-    first: dict[str, str] = {}
-    for row in rows:
-        if row["event"] and row["event"] not in open_events:
-            first[row["event"]] = min(first.get(row["event"], row["date"]), row["date"])
-    for row in rows:
+def _day(text, fallback: datetime.date) -> datetime.date:
+    try:
+        return datetime.date.fromisoformat(str(text)[:10])
+    except ValueError:
+        return fallback
+
+
+def _joinable(event: dict, day: datetime.date) -> bool:
+    """Haber günü `day` olan başlık bu olaya katılabilir mi: olayın ilk-son günlerine en çok `EVENT_DAYS` uzakta ve
+    katılınca olay `EVENT_LIFE` günü aşmıyor."""
+    return ((day - event["last"]).days <= EVENT_DAYS and (event["first"] - day).days <= EVENT_DAYS
+            and (max(event["last"], day) - min(event["first"], day)).days <= EVENT_LIFE)
+
+
+def _find(open_events: dict[str, list[dict]], key: str, day: datetime.date) -> dict | None:
+    """Anahtarın, o günün başlığının katılabileceği olayı (birden çoksa son günü en yeni olan); yoksa None."""
+    fitting = [event for event in open_events.get(key, ()) if _joinable(event, day)]
+    return max(fitting, key=lambda event: event["last"]) if fitting else None
+
+
+def _listed(open_events: dict[str, list[dict]], rows: list[dict], today: datetime.date) -> dict[str, dict]:
+    """İsteme yazılacak olaylar: bu başlıklardan en az birinin katılabileceği olaylar (anahtar → olay)."""
+    days = {_day(row["date"], today) for row in rows}
+    out = {}
+    for key in open_events:
+        fitting = [event for day in days if (event := _find(open_events, key, day)) is not None]
+        if fitting:
+            out[key] = max(fitting, key=lambda event: event["last"])
+    return out
+
+
+def _assign(rows: list[dict], open_events: dict[str, list[dict]], today: datetime.date) -> None:
+    """Modelin yazdığı olay anahtarlarını olay kimliğine çevirir (satırlar ve `open_events` yerinde değişir). Başlık,
+    anahtarının katılabileceği bir olay varsa (`_joinable`) onun kimliğini alır; yoksa yeni olay açar: kimlik = o
+    başlığın haber günü + anahtar (`YYYYAAGG-anahtar`). Başlıklar haber gününe göre eskiden yeniye işlenir."""
+    for row in sorted(rows, key=lambda row: row["date"]):
         key = row["event"]
         if not key:
             continue
-        event = open_events.setdefault(key, {"id": f"{first.get(key, '').replace('-', '')}-{key}", "text": row["title"],
-                                             "count": 0, "important": 0})
+        day = _day(row["date"], today)
+        event = _find(open_events, key, day)
+        if event is None:
+            event = {"id": f"{day:%Y%m%d}-{key}", "first": day, "last": day, "text": row["title"], "count": 0,
+                     "important": 0}
+            open_events.setdefault(key, []).append(event)
+        event["first"], event["last"] = min(event["first"], day), max(event["last"], day)
         event["count"] += 1
         event["important"] += row["important"] == "1"
         row["event"] = event["id"]
 
 
-def _open_events(general: dict[str, pd.DataFrame], moment: pd.Timestamp) -> dict[str, dict]:
-    """Kayıttaki açık olaylar: anahtar → {id, text (ilk başlığı), count, important}. Açık = son başlığı `EVENT_DAYS`,
-    ilk başlığı `EVENT_LIFE` gün içinde görülmüş. Aynı anahtarın iki açık olayı varsa son görüleni geçerlidir."""
-    out: dict[str, dict] = {}
+def _open_events(general: dict[str, pd.DataFrame], today: datetime.date) -> dict[str, list[dict]]:
+    """Kayıttaki olaylar: anahtar → [{id, first, last (ilk ve son haber günü), text (ilk başlığı), count, important}].
+    Hangisinin açık olduğuna başlığın gününe göre `_joinable` karar verir."""
+    out: dict[str, list[dict]] = {}
     if not general:
         return out
     frame = pd.concat(general.values(), ignore_index=True)
     frame = frame[(frame["event"] != "").to_numpy()]
-    seen = _at(frame["seen_utc"]).set_axis(frame.index)
-    last: dict[str, pd.Timestamp] = {}
     for event, part in frame.groupby("event", sort=False):
-        times = seen[part.index]
-        if moment - times.max() > pd.Timedelta(days=EVENT_DAYS) or moment - times.min() > pd.Timedelta(days=EVENT_LIFE):
-            continue
-        key = event.partition("-")[2]
-        if key in last and last[key] >= times.max():
-            continue
-        last[key] = times.max()
-        out[key] = {"id": event, "text": part["title"].iloc[0], "count": len(part),
-                    "important": int((part["important"] == "1").sum())}
+        days = [_day(text, today) for text in part["date"]]
+        out.setdefault(event.partition("-")[2], []).append(
+            {"id": event, "first": min(days), "last": max(days), "text": part["title"].iloc[0], "count": len(part),
+             "important": int((part["important"] == "1").sum())})
     return out
 
 
@@ -346,7 +376,7 @@ def _row_key(frame: pd.DataFrame) -> pd.Series:
 
 
 def _reclassify(general: dict[str, pd.DataFrame], ask: Callable[..., str], catalog: list[dict], codes: list[str],
-                moment: pd.Timestamp, model: Callable[[], str], open_events: dict[str, dict], *,
+                moment: pd.Timestamp, model: Callable[[], str], open_events: dict[str, list[dict]], *,
                 whole: bool = True) -> tuple[dict[str, pd.DataFrame], set[str], dict]:
     """Genel kayıttaki eski istem sürümü satırlarını bugünkü tür listesiyle yeniden sınıflar (G-791).
 
@@ -354,8 +384,8 @@ def _reclassify(general: dict[str, pd.DataFrame], ask: Callable[..., str], catal
     dokunulan satırların kimlikleri, özet {reclassified, dropped, stale, reclassify_error?}). Kurallar:
     - Sadece son `RECLASSIFY_DAYS` günün satırları, en yeni görülenden başlayarak, bir çalışmada en çok `RECLASSIFY_MAX`.
     - Satırın görülme zamanı, tarihi, başlığı ve bağlantısı değişmez; tür, bölge, önem, özet, olay, model ve sürüm
-      yenilenir. Seçilen satırlar eskiden yeniye sorulur (olaylar oluş sırasıyla açılsın); `open_events` yeni başlıklarla
-      ortaktır.
+      yenilenir. Seçilen satırlar haber gününe göre eskiden yeniye sorulur (olaylar oluş sırasıyla açılsın);
+      `open_events` yeni başlıklarla ortaktır.
     - Modelin satır dönmediği başlık yeniden sorulmaz: eski türü bugünkü listede duruyorsa eski etiketi (tür, bölge, önem,
       özet, olay, model) kalır; listeden kalkmışsa türsüz ve önemsiz yazılır.
     - `LEGACY_UNDATED` sürümlerinde tarihsiz kaynakların ilk listesi (kaynağın ilk görülmesinden `BASELINE_HOURS` saat
@@ -377,7 +407,7 @@ def _reclassify(general: dict[str, pd.DataFrame], ask: Callable[..., str], catal
               & (seen - first <= pd.Timedelta(hours=BASELINE_HOURS)))
     todo = frame[old & ~legacy].assign(_seen=seen[old & ~legacy]).sort_values("_seen", ascending=False, kind="stable")
     counts["stale"] = len(todo)
-    # en yeni görülen `RECLASSIFY_MAX` satır, haber gününe göre eskiden yeniye (olay kimliği ilk gününü taşısın)
+    # en yeni görülen `RECLASSIFY_MAX` satır, haber gününe göre eskiden yeniye (olaylar oluş sırasıyla açılsın)
     todo = todo.head(RECLASSIFY_MAX).iloc[::-1].sort_values("date", kind="stable")
     touched = set(_row_key(frame[legacy]))
     valid = {*codes, events.OTHER}
@@ -418,7 +448,7 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
     """Akışları okur, yeni başlıkları `BATCH`'lik çağrılarla sınıflar; hepsini genel kayda, önemlileri önemli kayda ekler.
     Dönen özet: {time, scanned, new, stored (genel kayda yazılan), added (önemli), unlabelled (modelin satır dönmediği),
     rejected, split (kesilen cevap yüzünden ikiye bölünen grup), baseline (tarihsiz kaynağın kayda girmeyen ilk listesi),
-    reclassified / dropped / stale (`_reclassify`), events (açık olay sayısı), failed, model, total}. Hiçbir akış okunamazsa `headlines.Unreadable`; model hata verirse hata yükselir ve
+    reclassified / dropped / stale (`_reclassify`), events (bugünün başlığının katılabileceği olay sayısı), failed, model, total}. Hiçbir akış okunamazsa `headlines.Unreadable`; model hata verirse hata yükselir ve
     hiçbir dosya değişmez. Önemli kaydın son `RECENT_DAYS` günü ayrıca `RECENT_FILE`'a yazılır."""
     folder = Path(folder)
     moment = pd.Timestamp(today if today is not None else situation.now()).tz_localize(None).floor("s")
@@ -447,7 +477,7 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
     kept, rejected, split, used_model = [], 0, 0, ""
     catalog = events.news_catalog()
     codes = [row["type"] for row in catalog]
-    open_events = _open_events(general, moment)
+    open_events = _open_events(general, moment.date())
 
     def name() -> str:
         return model() if callable(model) else model
@@ -489,7 +519,8 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
     _write(seen, folder / SEEN_FILE)
     return {"time": stamp, "scanned": len(rows), "new": len(fresh), "baseline": baseline, "stored": len(stored),
             "added": len(added), "unlabelled": int((stored["type"] == "").sum()), "rejected": rejected, "split": split,
-            **redone, "events": len(open_events), "failed": failed, "model": used_model,
+            **redone, "events": sum(_joinable(event, moment.date()) for found in open_events.values() for event in found),
+            "failed": failed, "model": used_model,
             "prompt_version": PROMPT_VERSION, "total": len(log)}
 
 

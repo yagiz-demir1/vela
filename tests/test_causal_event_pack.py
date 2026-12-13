@@ -102,6 +102,8 @@ def test_headlines_of_one_event_count_once_on_its_first_day_with_the_majority_ty
     found = event_pack.headline_events(news)
     assert {(str(row.date.date()), row.type): row.headlines for row in found.itertuples()} == {
         ("2021-03-08", "afet:kaza"): 3, ("2021-03-10", "afet:kaza"): 1}
+    months = pd.concat([news.iloc[:2], news.iloc[2:].reset_index(drop=True)])  # aylık dosyalar: sıra numarası yinelenir
+    assert len(event_pack.headline_events(months)) == 2
 
 
 def test_headline_without_a_region_still_becomes_an_event():

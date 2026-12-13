@@ -110,7 +110,7 @@ def headline_events(rows: pd.DataFrame) -> pd.DataFrame:
     (`event`, G-792) taşıyan başlıklar tek olaydır: olayın ilk gününe ve başlıklarının çoğunun türüne yazılır (ardıl
     günlerin başlıkları yeni olay günü açmaz). Kimliği olmayan başlık kendi gününde sayılır."""
     known = {row["type"]: row for row in events.catalog()}
-    rows = rows[rows["type"].isin(list(known))]
+    rows = rows[rows["type"].isin(list(known))].reset_index(drop=True)  # aşağıdaki atamalar sıra numarasıyla hizalanır
     day = pd.to_datetime(rows["date"], errors="coerce", format="%Y-%m-%d")
     seen = pd.to_datetime(rows["seen_utc"], errors="coerce", utc=True).dt.tz_localize(None).dt.normalize()
     day = day.where(seen.isna() | (day <= seen), seen)  # haber görüldüğü günden sonra olamaz
