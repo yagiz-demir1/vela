@@ -1,11 +1,11 @@
 name: Testler
 
-# İşler aynı anda çalışır: tarayıcı testleri (3 makine), diğer proje testleri (2 makine) ve ajan/kontrol betiklerinin
+# İşler aynı anda çalışır: tarayıcı testleri (3 makine), diğer proje testleri (2 makine) ve kontrol betiklerinin
 # testleri. (08.12: proje testleri iki makineye bölündü; tek makinede ~3,5 dk sürüyordu. 12.12: tarayıcı işi
 # 3 dk 15 sn, diğerleri 2 dk 10 sn sürüyordu; `VELA_TEST_PARCASI` ile bölündü, bkz. tests/conftest.py.)
 # Kurulum ortak adımda (.github/actions/kurulum, pip önbelleği).
 
-# workflow_dispatch: botun (ajan, veri iş akışları) açtığı önerilerde GitHub bu iş akışını onaysız çalıştırmaz
+# workflow_dispatch: botun (veri iş akışları) açtığı önerilerde GitHub bu iş akışını onaysız çalıştırmaz
 # (0 işle "failure" görünür); o iş akışları öneriyi açınca testleri dalda `gh workflow run test.yml --ref <dal>` ile başlatır.
 
 on:
@@ -52,11 +52,11 @@ jobs:
           VELA_TEST_PARCASI: ${{ matrix.parca }}
         run: python -m pytest -n auto --dist worksteal tests/tarayici
 
-  ajan-testleri:
+  kontrol-testleri:
     if: github.repository_owner == 'yagiz-demir1' && !endsWith(github.repository, '-yedek') # yedek deposunda çalışmaz
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/kurulum
-      - name: Ajan ve kontrol betiklerinin testleri
-        run: python -m pytest .github/ajan .github/kontrol -q
+      - name: Kontrol betiklerinin testleri
+        run: python -m pytest .github/kontrol -q

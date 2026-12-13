@@ -236,16 +236,8 @@ def test_backup_folder_is_renamed_once(tmp_path, monkeypatch):
     assert (tmp_path / "Adiutorius yedekleri" / "yedek.zip").read_bytes() == b"zip"
 
 
-def test_source_install_scripts_use_the_new_name():
-    shortcuts = (ROOT / "araclar" / "kisayol_olustur.ps1").read_text(encoding="utf-8-sig")
-    calls = [line for line in shortcuts.splitlines() if line.startswith("New-Kisayol ")]
-    assert len(calls) == 1 and calls[0].startswith('New-Kisayol "Adiutorius"')
-    olds = shortcuts.split("foreach ($eskiAd in @(", 1)[1].split("))", 1)[0]
-    assert '"Vela"' in olds
-    launcher = (ROOT / "araclar" / "baslat.ps1").read_text(encoding="utf-8-sig")
-    assert 'Join-Path $env:LOCALAPPDATA "Adiutorius"' in launcher
-    uninstaller = _load("kaldir", ROOT / "araclar" / "kaldir.py")
-    assert "Adiutorius.lnk" in uninstaller.SHORTCUT_NAMES and "Vela.lnk" in uninstaller.SHORTCUT_NAMES
-    for name in ("araclar/kur.ps1", "araclar/windows_benioku.txt"):
+def test_windows_readme_uses_the_new_name():
+    """Kaynak kurulum betikleri (kısayol, başlatıcı, kaldırıcı) G-672'de silindi; programla gelen metin kalır."""
+    for name in ("araclar/windows_benioku.txt",):
         text = (ROOT / name).read_text(encoding="utf-8-sig")
         assert "Adiutorius" in text and "Vela.exe" not in text.replace("eski Vela.exe", ""), name

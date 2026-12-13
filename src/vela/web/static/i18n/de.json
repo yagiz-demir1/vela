@@ -568,7 +568,7 @@
     "Sistemle aynı": "Wie System",
     "Adiutorius güncel.": "Adiutorius ist aktuell.",
     "GitHub'a ulaşılamadı; internet bağlantısını kontrol et.": "GitHub nicht erreichbar; prüfe deine Internetverbindung.",
-    "Kaynak koddan çalışıyor: güncelleme başlatıcıyla (baslat.ps1) yapılır.": "Läuft aus dem Quellcode: Updates erfolgen über den Starter (baslat.ps1).",
+    "Kaynak koddan çalışıyor: güncelleme git ile yapılır.": "Läuft aus dem Quellcode: Updates erfolgen über git.",
     "Denetleniyor…": "Wird geprüft…",
     "Henüz kayıtlı fiyat verisi yok.": "Noch keine Kursdaten gespeichert.",
     "Veri durumu okunamadı.": "Datenstatus konnte nicht gelesen werden.",

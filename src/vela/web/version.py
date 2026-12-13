@@ -1,6 +1,6 @@
 """Kurulu sürüm (06.12): ekranın altında "Vela · sürüm …" olarak görünür (`GET /api/surum`).
 
-ZIP kurulumunda `araclar/guncelle.py` sürümü `.cache/surum.json`'a yazar; Git kurulumunda son commit okunur.
+Kaynak koddan çalışırken son commit okunur (Git).
 Kurulum klasörü `VELA_KURULUM_DIR` ile değişir (testler). Paketlenmiş programda (Vela.exe) sürüm programın
 içindeki `surum.json`'dadır (`araclar/exe_olustur.py` yazar).
 """
@@ -25,7 +25,7 @@ def install_root() -> Path:
 
 
 def installed_version(root: Path | None = None) -> dict:
-    """{"sha": kısa sha|None, "date": "YYYY-AA-GG"|None, "source": "zip"|"git"|None}."""
+    """{"sha": kısa sha|None, "date": "YYYY-AA-GG"|None, "source": "exe"|"git"|None}."""
     bundle = bundle_root()
     if bundle is not None:
         try:
@@ -34,11 +34,6 @@ def installed_version(root: Path | None = None) -> dict:
         except (OSError, ValueError, KeyError):
             return {"sha": None, "date": None, "source": "exe"}
     root = root or install_root()
-    try:
-        data = json.loads((root / ".cache" / "surum.json").read_text(encoding="utf-8"))
-        return {"sha": str(data["sha"])[:7], "date": data.get("date") or None, "source": data.get("source", "zip")}
-    except (OSError, ValueError, KeyError):
-        pass
     if (root / ".git").exists():
         try:
             out = subprocess.run(["git", "-C", str(root), "log", "-1", "--format=%H %cs"], capture_output=True,
@@ -59,7 +54,7 @@ def _fetch_json(url: str) -> dict:
 
 def update_status(fetch_json=_fetch_json) -> dict:
     """Ayarlar → "Güncellemeleri denetle" (10.12). {"durum": "yeni", "surum": etiket} | "guncel" | "ulasilamadi" |
-    "kaynak" (Vela.exe değil: kaynak kurulum `araclar/guncelle.py` ile güncellenir; GitHub'a sorulmaz).
+    "kaynak" (Vela.exe değil: kaynak koddan çalışıyor, Git ile güncellenir; GitHub'a sorulmaz).
     Yeni sürüm burada indirilmez: Vela.exe açılışta kendini günceller (`masaustu.run_app`)."""
     bundle = bundle_root()
     if bundle is None:

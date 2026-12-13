@@ -23,7 +23,7 @@ onlarda çalışma (vekil yönlendirmeyi izlemez).
   (`test.yml`: `test` 2, `tarayici` 3 makineye bölünür: `VELA_TEST_PARCASI="1/3"`; yerelde ayar yok, hepsi çalışır).
 - `sembol-kontrol` (gerçek Yahoo) öneride sadece `veri/semboller.csv` ya da `src/vela/data/**` değişince ve her gün
   çalışır; `web/app.py`'de mum/fiyat yolunu değiştirdiysen öneri dalında elle çalıştır.
-- Ajan/kontrol betikleri ayrı: `python -m pytest .github/ajan .github/kontrol -q`.
+- Kontrol betikleri ayrı: `python -m pytest .github/kontrol -q`.
 - Düşen testi önce tek başına yeniden çalıştır; tarayıcı testlerinde ara sıra düşme genelde sayfanın bir
   `await`'ten sonra DOM'a yazmasıdır: sayfa kodunu düzelt ya da çizimi bekle; `page.route` ile cevabı
   bekleterek tekrarla. Testi zayıflatma.
@@ -55,4 +55,4 @@ dosyaya ver. `git add -A`'dan önce `git status` bak. Görüntüleri `/mnt/proje
 - Grafiğe eklenen yeni katmanlar varsayılan olarak kapalı gelir; düğmeyle açılır, seçim saklanır.
 - Şirket adları kısaltılır ("…"), alt satıra kaydırılmaz.
 - Uygulama açılış hızı (~24 sn) şimdilik konu değil; istemedikçe uğraşma.
-- Gemini ajanı 08.12'den beri beklemede (sadece elle başlar, bkz. KARARLAR.md).
+- Gemini kodlama ajanı ve kaynak koddan Windows kurulumu 13.12'de silindi (G-672, bkz. KARARLAR.md); geri getirme.

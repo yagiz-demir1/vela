@@ -22,38 +22,36 @@ Programın eski adı Vela (12.12'de değişti; "Vela" ABD'de finans yazılımın
 
 Windows'ta, bir kez:
 
-1. **Python:** Bilgisayarda yoksa [python.org](https://www.python.org/downloads/)'dan Python 3.12'yi kurun; kurulumda
-   **Add python.exe to PATH** işaretli olsun.
-2. **Klasör:** GitHub'da **Code → Download ZIP** ile indirip açın. (`git clone` ile indirilirse her açılışta kendini günceller.)
-3. **Kurmak:** klasördeki `kur.bat` dosyasına çift tıklayın. Paketleri kurar (birkaç dakika), uygulamayı bir kez dener ve
-   masaüstüne **Adiutorius** kısayolunu ekler.
+1. **İndirmek:** [son sürüm sayfasından](https://github.com/yagiz-demir1/vela/releases/latest) `Adiutorius.exe` dosyasını indirin.
+2. **Açmak:** dosyaya çift tıklayın. Python ya da başka bir şey kurmanız gerekmez. Windows "Windows bilgisayarınızı korudu"
+   derse: **Ek bilgi → Yine de çalıştır** (program imzalı değil).
+3. İlk açılışta program kendini `%LOCALAPPDATA%\Programs\Adiutorius` klasörüne kurar, masaüstüne ve Başlat menüsüne
+   **Adiutorius** kısayolunu ekler. Sonra hep bu kısayolla açın.
 
-Açmak için kısayola çift tıklayın: uygulama Chrome'da (yoksa Edge'de) açılır ve sadece bu bilgisayardan erişilir.
-Kapatmak için görev çubuğundaki "Adiutorius" komut penceresini kapatın.
+Her açılışta son sürüme bakılır; yeni sürüm varsa kendiliğinden kurulur. Uygulama kendi penceresinde açılır ve sadece
+bu bilgisayardan erişilir. Kapatmak için pencereyi kapatın.
 
 ## Kaldırma
 
-`kaldir.bat` dosyasına çift tıklayın. Önce silinecekler listelenir; onaylamak için `SIL` yazmanız istenir.
-
-- Silinenler: masaüstü kısayolu, Python'daki `vela` paket kaydı ve **bu klasörün tamamı** (kod, indirilen fiyatlar,
-  sonuç veritabanı, kaydettiğiniz stratejiler ve izleme listeleri). Saklamak istediklerinizi önce başka bir yere kopyalayın.
-- Kurulan Python paketlerinin (pandas, fastapi ...) de kaldırılması ayrıca sorulur. Varsayılan "hayır": başka
-  programlar kullanıyorsa bozulabilir.
-- Python'un kendisi kaldırılmaz (Windows Ayarlar → Uygulamalar'dan kaldırılabilir).
+- Masaüstündeki ve Başlat menüsündeki **Adiutorius** kısayolunu silin.
+- Programı silin: `%LOCALAPPDATA%\Programs\Adiutorius` klasörü.
+- Verileri de silmek isterseniz (indirilen fiyatlar, izleme listeleri, çizimler, stratejiler, anahtar dosyası):
+  `%LOCALAPPDATA%\Adiutorius` klasörü. Saklamak istediklerinizi önce başka bir yere kopyalayın
+  (Ayarlar → Yedekleme de kullanılabilir).
 
 ## Geliştirme ve testler
 
-Geliştirme ortamı (Mac/Linux; ajan da bunu kullanır): `bash araclar/gelistirme_kurulum.sh`.
+Geliştirme ortamı (Mac/Linux): `bash araclar/gelistirme_kurulum.sh`.
 
 Bütün testleri çalıştırmak için:
 
 ```bash
 python -m pytest                          # proje testleri (tarayıcı testleri dahil; Chrome yoksa atlanır)
-python -m pytest .github/ajan .github/kontrol -q   # ajan ve kontrol betiklerinin testleri
+python -m pytest .github/kontrol -q       # kontrol betiklerinin testleri
 ```
 
 - Tarayıcı testleri (`tests/tarayici/`) Playwright ile bilgisayardaki Chrome'u kullanır (`pip install -r requirements-test.txt`).
-  GitHub'da ve ajanın çalışmasında atlanamaz (`VELA_TARAYICI_ZORUNLU=1`).
+  GitHub'da atlanamaz (`VELA_TARAYICI_ZORUNLU=1`).
 - Kabul testleri (`tests/kabul/`) görevden önce yazılır; görevin kodu yokken kendini atlar.
 
 ## Otomatik işler (GitHub Actions)
@@ -63,18 +61,14 @@ Saatler UTC'dir (Berlin kışın +1, yazın +2). Hiçbiri ana dala doğrudan yaz
 
 | İş akışı | Ne zaman | Ne yapar |
 |---|---|---|
-| Ajan | saatte bir (:41); ajanın önerisi birleşince; kota dolunca ertesi gün Berlin 09:00'a kadar beklemede; Google meşgulse (503) 1 saat sonra (en fazla 3 kez) | `BACKLOG.md`'deki sıradaki görevi yapar, testler geçerse öneri açar (en fazla 2 açık öneri). Ekran görevlerinde ekran görüntüsünü taslakla karşılaştırır. Dosya listesi eksik görevi ön kontrolde atlar (istek harcamaz). Model kotaları: [`kayit/kota` dalında KOTA.md](../../blob/kayit/kota/KOTA.md) |
 | Testler | her öneride ve ana dala her eklemede | bütün testler (tarayıcı ve JavaScript testleri dahil) |
 | Windows programı | kod ana dala eklenince; elle | `Adiutorius.exe`'yi oluşturur (geçiş için `Vela.exe` kopyasıyla), Windows'ta dener (gerçek fiyatlar dahil), Artifacts'e koyar |
-| Windows kurulumu | `kur.bat` ya da başlatıcı değişince; elle | `kur.bat`'ı Windows'ta dener: paketler, uygulama denemesi, masaüstünde tek kısayol |
 | Endeks listeleri (haftalık) | pazartesi 05:17 | BIST 30, DAX 40, NASDAQ-100 bileşenlerini kaynaklardan okur; fark varsa öneri açar (kendiliğinden birleşmez) |
 | Sembol kontrolü (gerçek veri) | salı 06:23; sembol listesi ya da web arka ucu değişince | her sembol gerçek veriyle açılıyor mu; bilinen sorunlar `.github/kontrol/bilinen_sorunlar.csv`'de |
 | Veri arşivi | iş günleri 22:37 | kur, faiz ve emtia serilerinin o gün bilinen hâlini `kayit/arsiv` dalına ekler |
 | İleri günlük | iş günleri 22:17 | sabit stratejilerin o günkü sinyalini `kayit/ileri` dalına ekler (sanal portföy) |
-| Haftalık ölçüm | pazar 20:43 | ajanın o takvim haftasındaki önerilerini sayar, `OLCUM.md` için öneri açar |
 | Yedek | her eklemede ve pazar 04:23 | ana dalı ve `kayit/` dallarını gizli yedek deposuna kopyalar |
-| Gerçek veri kontrolü, model ölçümü | elle | ayrı denemeler |
-| Model yoklama | elle | hangi model (Gemini, Mistral, OpenRouter, Cursor) şu an cevap veriyor |
+| Gerçek veri kontrolü | elle | ayrı deneme |
 
 ## Kullanım
 
@@ -94,7 +88,7 @@ Yeni web arayüzü (grafik, izleme listesi; TradingView benzeri):
 python -m vela.web          # http://127.0.0.1:8000 açılır; sadece bu bilgisayardan erişilir
 ```
 
-Windows'ta masaüstündeki kısayol aynı işi yapar.
+Windows'ta kurulu Adiutorius aynı arayüzü kendi penceresinde açar.
 
 ### Yapay zeka araştırması
 

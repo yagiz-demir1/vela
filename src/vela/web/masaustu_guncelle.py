@@ -27,7 +27,7 @@ OLD_APP_NAME = "Vela"  # 12.12'ye kadarki ad (G-414)
 OLD_SUFFIX = ".eski.exe"
 NEW_SUFFIX = ".yeni.exe"
 MIGRATED_MARK = ".eski_kurulumdan_tasindi"
-SOURCE_POINTER = "kaynak_klasoru.txt"  # kaynak kurulumun başlatıcısı (baslat.ps1) kendi klasörünü buraya yazar
+SOURCE_POINTER = "kaynak_klasoru.txt"  # eski kaynak kurulumun başlatıcısı kendi klasörünü buraya yazardı (G-672'de silindi)
 # Kaynak kurulumdan taşınan kullanıcı verisi (dosya ya da klasör, kurulum köküne göre).
 USER_DATA = ("veri/izleme_listeleri.json", "veri/cizimler.json", "veri/alarmlar.json", "veri/stratejiler",
              "veri/gostergeler", "anahtarlar.env")

@@ -89,7 +89,7 @@ def test_translations_contain_no_turkish_letters():
     values = list(dictionary["exact"].values()) + list(dictionary["patterns"].values())
     values += [english for entries in dictionary["scoped"].values() for english in entries.values()]
     # Türkçe özel adlar (anahtar dosyası, değişken adları, KAP) çeviride kalabilir; harf denetiminden önce çıkarılır.
-    allowed = ("anahtarlar.env", "GEMINI_UCRETLI_API_KEY", "VELA_VERI_ANAHTARI", "baslat.ps1")
+    allowed = ("anahtarlar.env", "GEMINI_UCRETLI_API_KEY", "VELA_VERI_ANAHTARI")
     leftovers = []
     for value in values:
         for name in allowed:
@@ -215,7 +215,7 @@ def test_server_error_messages_have_german_translations():
 
 
 def test_german_translations_are_filled_and_contain_no_turkish_letters():
-    allowed = ("anahtarlar.env", "GEMINI_UCRETLI_API_KEY", "VELA_VERI_ANAHTARI", "baslat.ps1")
+    allowed = ("anahtarlar.env", "GEMINI_UCRETLI_API_KEY", "VELA_VERI_ANAHTARI")
     leftovers = []
     for value in _german_values(load_german()):
         assert value.strip(), "boş çeviri"

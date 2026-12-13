@@ -33,6 +33,9 @@ IZINLI = {
     # Sabitler (G-242): testlerin sözleşme olarak okuduğu listeler.
     "vela.research.session:DECISIONS": "aday kararlarının geçerli değerleri (testler bununla denetler)",
     "vela.strategies.rules:INDICATOR_NAMES": "içe aktarma anındaki gösterge listesi (kabul testi G-064)",
+    # Hazır koşul → formül metni (G-520): arayüz aynı kuralı kendi yapar (scan-presets.js `formulaOf`); testler her hazır
+    # koşulu bununla formüle çevirip çalıştırır. G-672'ye kadar silinen ajan dosyasındaki aynı adlı fonksiyon bunu gizliyordu.
+    "vela.scan.presets:render": "hazır koşulların formül sözleşmesi (testler her koşulu bununla doğrular)",
 }
 JS = SRC / "vela" / "web" / "static" / "js"
 
@@ -82,7 +85,7 @@ def test_every_module_is_reachable_from_an_entry_point():
     mods = _modules()
     outside = "\n".join(_outside_texts())
     entries = {name for name in mods if re.search(rf"\b{re.escape(name)}\b", outside)}
-    entries |= {"vela", "stratlab", "stratlab.web", "vela.web.masaustu"}  # paket kökleri ve exe giriş dosyası
+    entries |= {"vela", "vela.web.masaustu"}  # paket kökleri ve exe giriş dosyası
     seen, stack = set(), [name for name in entries if name in mods]
     while stack:
         name = stack.pop()

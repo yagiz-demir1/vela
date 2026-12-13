@@ -568,7 +568,7 @@
     "Sistemle aynı": "Same as system",
     "Adiutorius güncel.": "Adiutorius is up to date.",
     "GitHub'a ulaşılamadı; internet bağlantısını kontrol et.": "Could not reach GitHub; check your internet connection.",
-    "Kaynak koddan çalışıyor: güncelleme başlatıcıyla (baslat.ps1) yapılır.": "Running from source code: updates are done with the launcher (baslat.ps1).",
+    "Kaynak koddan çalışıyor: güncelleme git ile yapılır.": "Running from source code: updates are done with git.",
     "Denetleniyor…": "Checking…",
     "Henüz kayıtlı fiyat verisi yok.": "No price data stored yet.",
     "Veri durumu okunamadı.": "Could not read the data status.",
