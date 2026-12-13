@@ -182,7 +182,8 @@ def test_the_app_downloads_the_library_with_the_data_pack(tmp_path):
 def test_command_line_builds_the_package_from_the_table_and_the_headline_archive(tmp_path, capsys):
     panel = _panel()
     panel_mod.write(panel, tmp_path / "hizali.parquet")
-    headline_archive.add(tmp_path / "arsiv", _news(("2021-03-08", "jeopolitik:secim")))
+    news = _news(("2021-03-08", "jeopolitik:secim"), ("2021-03-09", "jeopolitik:catisma", "Önemsiz bulunan başlık"))
+    headline_archive.add(tmp_path / "arsiv", news.assign(important=["1", "0"]))  # önemsiz başlık olay sayılmaz
     code = event_pack.main(["--tablo", str(tmp_path / "hizali.parquet"), "--haber", str(tmp_path / "arsiv"),
                             "--cikti", str(tmp_path / "paket")])
     out = json.loads(capsys.readouterr().out)

@@ -13,23 +13,39 @@ from vela.data import news
 
 
 class Model:
-    """Sahte Gemini: istemdeki başlıklardan "Fed" geçeni faiz artırımı, "Petrol" geçeni petrol düşüşü sayar."""
+    """Sahte Gemini: her başlığa bir satır döner. "Fed" geçen faiz artırımı, "Petrol" geçen petrol düşüşüdür (önemli);
+    diğerleri önemsizdir. `skip`: başlığında bu kelime geçenlere satır dönmez; `answer`: sabit cevap."""
 
-    def __init__(self, fail: bool = False):
+    def __init__(self, fail: bool = False, skip: str = "", answer: str | None = None):
         self.prompts: list[str] = []
-        self.fail = fail
+        self.fail, self.skip, self.answer = fail, skip, answer
 
     def __call__(self, prompt: str, schema: dict | None = None) -> str:
         self.prompts.append(prompt)
         if self.fail:
             raise RuntimeError("kota doldu")
+        if self.answer is not None:
+            return self.answer
         out = []
         for number, title in re.findall(r"^(\d+)\. \[[^\]]+\] (.+)$", prompt, re.M):
+            if self.skip and self.skip in title.lower():
+                continue
             if "fed" in title.lower():
-                out.append({"n": int(number), "type": "faiz_artis:USD", "region": "abd", "summary": "Fed faizi artırdı."})
+                out.append({"n": int(number), "type": "faiz_artis:USD", "region": "abd", "important": True,
+                            "summary": "" if "özetsiz" in title.lower() else "Fed faizi artırdı."})
             elif "petrol" in title.lower():
-                out.append({"n": int(number), "type": "sert_dusus:BZ=F", "region": "uzay", "summary": "Petrol düştü."})
+                out.append({"n": int(number), "type": "sert_dusus:BZ=F", "region": "uzay", "important": True,
+                            "summary": "Petrol düştü."})
+            else:
+                out.append({"n": int(number), "type": "diger", "region": "dunya", "important": False,
+                            "summary": "Modelin yazdığı gereksiz özet."})
         return json.dumps(out)
+
+
+def _all(folder):
+    """Genel kaydın bütün satırları."""
+    return pd.concat([headline_log.load(path, headline_log.ALL_COLUMNS)
+                      for path in sorted(folder.glob(headline_log.ALL_PREFIX + "*.csv"))], ignore_index=True)
 
 
 def test_important_headlines_are_logged_with_model_and_prompt_version_and_each_headline_is_classified_once(tmp_path):
@@ -51,6 +67,75 @@ def test_important_headlines_are_logged_with_model_and_prompt_version_and_each_h
     again = headline_log.update(tmp_path, model, fetch=_fetch, today=NOW + pd.Timedelta(hours=1), feeds=FEEDS)
     assert again["new"] == 0 and again["added"] == 0 and len(model.prompts) == 1  # aynı başlık modele ikinci kez gitmez
     assert len(headline_log.load(tmp_path / headline_log.FILE)) == 2
+
+
+# ---------- G-786: iki katman: genel kayıt (bütün başlıklar) + önemli kayıt ----------
+
+
+def test_every_headline_goes_to_the_general_log_and_only_important_ones_to_the_event_log(tmp_path):
+    summary = headline_log.update(tmp_path, Model(), fetch=_fetch, today=NOW, feeds=FEEDS, model="gemini-test")
+    assert summary["scanned"] == summary["stored"] == 4 and summary["added"] == 2 and summary["unlabelled"] == 0
+    assert [path.name for path in tmp_path.glob(headline_log.ALL_PREFIX + "*.csv")] == ["haber-basliklar-2026-12.csv"]
+    everything = _all(tmp_path)
+    assert list(everything.columns) == list(headline_log.ALL_COLUMNS) and len(everything) == 4
+    assert sorted(everything["important"]) == ["0", "0", "1", "1"]
+    plain = everything[everything["important"] == "0"]
+    assert set(plain["type"]) == {"diger"} and set(plain["summary"]) == {""}  # özet sadece önemli başlıkta saklanır
+    assert set(plain["model"]) == {"gemini-test"} and (plain["url"] != "").all()
+    assert len(headline_log.load(tmp_path / headline_log.FILE)) == 2  # önemli kayıt eskisi gibi
+    later = NOW + pd.Timedelta(hours=4)
+    assert headline_log.update(tmp_path, Model(), fetch=_fetch, today=later, feeds=FEEDS)["stored"] == 0
+    assert len(_all(tmp_path)) == 4  # aynı başlık genel kayda da bir kez girer
+
+
+def test_headline_the_model_skips_is_stored_unlabelled_and_not_asked_again(tmp_path):
+    model = Model(skip="fed")
+    summary = headline_log.update(tmp_path, model, fetch=_fetch, today=NOW, feeds=FEEDS, model="gemini-test")
+    assert summary["stored"] == 4 and summary["unlabelled"] == 1 and summary["added"] == 1
+    row = _all(tmp_path).query("type == ''").iloc[0]
+    assert "FED" in row["title"] and row["important"] == "0" and row["model"] == "" and row["region"] == ""
+    headline_log.update(tmp_path, model, fetch=_fetch, today=NOW + pd.Timedelta(hours=4), feeds=FEEDS)
+    assert len(model.prompts) == 1
+
+
+@pytest.mark.parametrize("answer", ["[]", "cevap kesildi [{\"n\": 1, \"type\": \"faiz", '[{"n": 99, "type": "diger"}]'])
+def test_answer_without_any_valid_row_writes_nothing_and_headlines_are_retried(tmp_path, answer):
+    with pytest.raises(ValueError, match="geçerli satır"):
+        headline_log.update(tmp_path, Model(answer=answer), fetch=_fetch, today=NOW, feeds=FEEDS)
+    assert not list(tmp_path.glob("haber-*"))  # önemli kayıt, genel kayıt, görülenler: hiçbiri yazılmadı
+    assert headline_log.update(tmp_path, Model(), fetch=_fetch, today=NOW, feeds=FEEDS)["stored"] == 4
+
+
+def test_important_headline_without_a_summary_uses_its_title(tmp_path):
+    feeds = (news.Source("ozetsiz", "Ajans", "US", url="https://o.example/rss"),)
+    page = _feed(("Fed kararı özetsiz geldi", "https://o.example/1", "2026-12-12 10:00"))
+    headline_log.update(tmp_path, Model(), fetch=lambda url: page, today=NOW, feeds=feeds)
+    assert list(headline_log.load(tmp_path / headline_log.FILE)["summary"]) == ["Fed kararı özetsiz geldi"]
+
+
+def test_general_log_starts_by_reclassifying_feed_headlines_once_and_copies_old_event_rows(tmp_path):
+    """G-786 öncesi kayıt: önemli satırlar var, genel kayıt yok, önemsizler sadece görülenler dosyasında."""
+    headline_log.update(tmp_path, Model(), fetch=_fetch, today=NOW, feeds=FEEDS)
+    for path in tmp_path.glob(headline_log.ALL_PREFIX + "*.csv"):
+        path.unlink()
+    model = Model()
+    summary = headline_log.update(tmp_path, model, fetch=_fetch, today=NOW + pd.Timedelta(hours=4), feeds=FEEDS)
+    assert len(model.prompts) == 1 and summary["new"] == 2 and summary["added"] == 0  # önemli kayıttakiler sorulmaz
+    everything = _all(tmp_path)
+    assert len(everything) == 4 and sorted(everything["important"]) == ["0", "0", "1", "1"]
+    assert len(headline_log.load(tmp_path / headline_log.FILE)) == 2
+    headline_log.update(tmp_path, model, fetch=_fetch, today=NOW + pd.Timedelta(hours=8), feeds=FEEDS)
+    assert len(model.prompts) == 1 and len(_all(tmp_path)) == 4  # yeniden sınıflama bir kez olur
+
+
+def test_archive_rows_are_the_event_log_plus_the_last_two_months_of_the_general_log(tmp_path):
+    headline_log.update(tmp_path, Model(), fetch=_fetch, today=NOW, feeds=FEEDS)
+    rows = headline_log.archive_rows(tmp_path)
+    assert list(rows.columns) == list(headline_log.ALL_COLUMNS)
+    assert len(rows) == 6 and len(rows.drop_duplicates("title")) == 4  # önemliler iki kayıtta da var; arşiv teke indirir
+    for month in ("2026-09", "2026-10"):
+        (tmp_path / headline_log.all_file(month)).write_text((tmp_path / "haber-basliklar-2026-12.csv").read_text("utf-8"), "utf-8")
+    assert len(headline_log.archive_rows(tmp_path)) == 2 + 4 + 4  # en eski ay okunmaz
 
 
 def test_log_titles_count_as_seen_even_if_the_seen_file_is_lost(tmp_path):
@@ -92,8 +177,10 @@ def test_many_new_headlines_are_classified_in_batches(tmp_path):
     model = Model()
     summary = headline_log.update(tmp_path, model, fetch=lambda url: pages[url], today=NOW, feeds=feeds)
     assert summary["new"] == 300 > headlines.MAX_TITLES  # canlı taramanın 120 sınırı kayıtta yok
-    assert len(model.prompts) == 2  # BATCH = 150
-    assert summary["added"] == 2 * headline_log.MAX_ITEMS  # çağrı başına en çok MAX_ITEMS
+    assert len(model.prompts) == 300 // headline_log.BATCH == 3
+    assert summary["added"] == 3 * headline_log.MAX_ITEMS  # çağrı başına en çok MAX_ITEMS başlık önemli sayılır
+    assert summary["stored"] == 300 and len(_all(tmp_path)) == 300  # fazlası genel kayıtta, önemsiz olarak durur
+    assert (_all(tmp_path)["important"] == "1").sum() == 3 * headline_log.MAX_ITEMS
 
 
 def test_every_headline_of_a_busy_feed_is_taken_not_only_the_newest_15(tmp_path):

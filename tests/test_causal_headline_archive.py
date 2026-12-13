@@ -36,7 +36,8 @@ def test_rows_go_to_monthly_files_with_a_manifest_and_read_back_in_order(tmp_pat
     raw = (tmp_path / "haber-olaylari-2026-12.parquet").read_bytes()
     assert entry["sha256"] == hashlib.sha256(raw).hexdigest() and entry["bytes"] == len(raw)
     frame = headline_archive.read(tmp_path)
-    assert list(frame.columns) == list(headline_log.COLUMNS)
+    assert list(frame.columns) == list(headline_log.ALL_COLUMNS)
+    assert set(frame["important"]) == {"1"}  # `important` sütunu olmayan (G-786 öncesi) satırlar önemlidir
     assert list(frame["title"]) == ["Kasım haberi", "Aralık haberi bir", "Aralık haberi iki"]
 
 
@@ -156,3 +157,35 @@ def test_scheduled_run_writes_the_recent_file_and_the_archive(tmp_path, monkeypa
     assert headline_log.load(tmp_path / headline_log.RECENT_FILE).empty  # son günlerin dosyası küçük kalır
     assert headline_archive.add(tmp_path / "arsiv", headline_log.load(tmp_path / headline_log.FILE))
     assert len(headline_archive.read(tmp_path / "arsiv")) == 2
+
+
+# ---------- G-786: arşiv bütün başlıkları tutar; `important` önemlileri ayırır ----------
+
+
+def test_archive_keeps_every_headline_and_can_return_only_the_important_ones(tmp_path):
+    rows = _rows(DEC1, DEC2).assign(important=["1", "0"])
+    headline_archive.add(tmp_path, rows)
+    assert list(headline_archive.read(tmp_path)["important"]) == ["1", "0"]
+    assert list(headline_archive.read(tmp_path, important=True)["title"]) == ["Aralık haberi bir"]
+
+
+def test_month_file_written_before_the_important_column_is_read_as_important_and_extended(tmp_path):
+    old = _rows(DEC1)
+    path = tmp_path / "haber-olaylari-2026-12.parquet"
+    old.to_parquet(path, index=False)  # G-783 biçimi: `important` sütunu yok
+    manifest = {"version": 1, "files": {path.name: {"sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+                                                    "content": "eski", "bytes": path.stat().st_size, "rows": 1,
+                                                    "first": DEC1[0], "last": DEC1[0]}}}
+    (tmp_path / headline_archive.MANIFEST).write_text(json.dumps(manifest), encoding="utf-8")
+    assert list(headline_archive.read(tmp_path)["important"]) == ["1"]
+    headline_archive.add(tmp_path, _rows(DEC2).assign(important="0"))
+    frame = headline_archive.read(tmp_path)
+    assert list(frame["title"]) == ["Aralık haberi bir", "Aralık haberi iki"] and list(frame["important"]) == ["1", "0"]
+
+
+def test_scheduled_run_archives_every_headline(tmp_path):
+    headline_log.update(tmp_path, Model(), fetch=_fetch, today=NOW, feeds=FEEDS, model="gemini-test")
+    headline_archive.add(tmp_path / "arsiv", headline_log.archive_rows(tmp_path))
+    frame = headline_archive.read(tmp_path / "arsiv")
+    assert len(frame) == 4 and sorted(frame["important"]) == ["0", "0", "1", "1"]
+    assert len(headline_archive.read(tmp_path / "arsiv", important=True)) == 2
