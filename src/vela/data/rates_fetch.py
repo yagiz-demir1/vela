@@ -23,8 +23,9 @@ from typing import Callable
 import pandas as pd
 
 from vela.data import download
+from vela.data.atomic import atomic_write_text
 from vela.data.macro_update import HEADERS
-from vela.data.rates import default_rates_dir
+from vela.data.rates import HISTORY_FOLDER, default_rates_dir
 from vela.data.rates_update import change_points, merge_rates, midpoint
 
 FRED_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv?id={code}"
@@ -38,6 +39,14 @@ SOURCES = {  # para birimi → kaynak açıklaması (özette ve README'de)
     "GBP": "BIS WS_CBPOL D.GB",
     "JPY": "BIS WS_CBPOL D.JP",
 }
+# G-743: ana dosyanın ilk gününden önceki kararlar (`veri/faiz/gecmis/<PARA>.csv`; sadece nedensellik tablosu okur).
+# USD: 2008'den önce aralık yoktu, tek hedef vardı (FRED DFEDTAR). GBP ve JPY dosyaları zaten 1999'dan başlar.
+HISTORY_START = "1999-01-01"  # hizalı tablo 2000'de başlar; ilk satır o gün geçerli değerdir (olay sayılmaz)
+HISTORY_SOURCES = {"TRY": "BIS WS_CBPOL D.TR", "EUR": "FRED ECBDFR", "USD": "FRED DFEDTAR"}
+# ECB 8 Ekim 2008'de faizi indirdi, 9 Ekim'de faiz koridorunu daralttı: mevduat faizi bir günlüğüne 3,25 → 2,75 → 3,25
+# oldu. İkinci hareket artırım değildi; iki satır da alınmaz (indirim 12 Kasım 2008 satırıyla görünür).
+HISTORY_SKIP = {"EUR": ("2008-10-08", "2008-10-09")}
+HISTORY_GAP_DAYS = 45  # kaynak ana dosyanın ilk gününe bu kadar yaklaşmıyorsa eksik sayılır (yazılmaz)
 BIS_AREAS = {"TRY": ("TR", "2010-05-20"), "GBP": ("GB", "1999-01-01"), "JPY": ("JP", "1999-01-01")}  # alan, ilk gün
 
 
@@ -75,6 +84,13 @@ def daily_rates(currency: str, fetch: Callable[[str], str], start: str) -> pd.Se
     if currency in BIS_AREAS:
         return parse_bis(fetch(BIS_URL.format(area=BIS_AREAS[currency][0], start=start)))
     raise ValueError(f"Bilinmeyen para birimi: {currency}")
+
+
+def history_daily(currency: str, fetch: Callable[[str], str]) -> pd.Series:
+    """Paranın eski günlük politika faizi (kaynaktan, `HISTORY_START`'tan beri)."""
+    if currency == "USD":
+        return parse_fred(fetch(FRED_URL.format(code="DFEDTAR")))
+    return daily_rates(currency, fetch, HISTORY_START)
 
 
 def format_rate(value: float) -> str:
@@ -128,6 +144,54 @@ def update_currency(currency: str, folder: Path, fetch: Callable[[str], str], to
     return entry
 
 
+def backfill_currency(currency: str, folder: Path, fetch: Callable[[str], str]) -> dict:
+    """Bir paranın eski kararlarını `gecmis/<PARA>.csv`'ye yazar (dosya varsa dokunmaz: geçmiş değişmez).
+
+    Sadece ana dosyanın ilk gününden önceki değişiklikler yazılır; ilk satır `HISTORY_START` günü geçerli değerdir.
+    Akla yatkın olmayan bir değer (ör. 2001 krizindeki gecelik faizler) varsa geçmiş o günden sonra başlar.
+    """
+    entry = {"currency": currency, "status": "hata", "added": 0, "last_date": None, "notes": [], "message": ""}
+    try:
+        target = folder / HISTORY_FOLDER / f"{currency}.csv"
+        main = folder / f"{currency}.csv"
+        if not main.is_file():
+            raise ValueError(f"ana dosya yok: {main.name}")
+        if target.is_file():
+            entry.update(status="ayni", message="dosya var, dokunulmadı")
+            return entry
+        first = str(pd.read_csv(main, dtype={"date": str})["date"].iloc[0])
+        daily = history_daily(currency, fetch).sort_index()
+        if daily.empty or (pd.Timestamp(first) - daily.index.max()).days > HISTORY_GAP_DAYS:
+            raise ValueError(f"kaynak dosyanın ilk gününe ({first}) ulaşmıyor")
+        daily = daily[daily.index < pd.Timestamp(first)]
+        bad = daily[(daily < LOW) | (daily > HIGH)]
+        if not bad.empty:
+            daily = daily[daily.index > bad.index.max()]
+            entry["notes"].append(f"{bad.index.max().date()} ve öncesi alınmadı (akla yatkın olmayan değer: "
+                                  f"{bad.iloc[-1]:g}).")
+        if daily.empty:
+            raise ValueError("kaynakta dosyanın ilk gününden önce veri yok")
+        start = pd.Timestamp(HISTORY_START)
+        if daily.index[0] < start:  # başlangıçtan önceki kararlar yerine o gün geçerli değer
+            daily = pd.concat([pd.Series([daily[daily.index <= start].iloc[-1]], index=[start]),
+                               daily[daily.index > start]])
+        points = change_points(daily)
+        points = points[~points["date"].isin(HISTORY_SKIP.get(currency, ()))]
+        lines = [f"{row.date},{format_rate(float(row.annual_pct))}" for row in points.itertuples(index=False)]
+        target.parent.mkdir(parents=True, exist_ok=True)
+        atomic_write_text(target, "date,annual_pct\n" + "\n".join(lines) + "\n")
+        entry.update(status="guncellendi", added=len(lines), last_date=points["date"].iloc[-1])
+    except Exception as exc:  # bir paranın hatası diğerlerini durdurmaz
+        entry["message"] = f"{type(exc).__name__}: {exc}"
+    return entry
+
+
+def backfill(fetch: Callable[[str], str] = fetch_text, folder: str | Path | None = None) -> list[dict]:
+    """Eski faiz kararlarını (`HISTORY_SOURCES`) bir kez indirir; para başına bir rapor satırı."""
+    root = Path(folder) if folder is not None else default_rates_dir()
+    return [backfill_currency(currency, root, fetch) for currency in HISTORY_SOURCES]
+
+
 def update_rates(fetch: Callable[[str], str] = fetch_text, folder: str | Path | None = None,
                  today: date | None = None) -> list[dict]:
     """Faiz dosyalarını (`SOURCES`) günceller; para başına bir rapor satırı."""
@@ -137,16 +201,18 @@ def update_rates(fetch: Callable[[str], str] = fetch_text, folder: str | Path | 
 
 
 def main() -> int:
-    report = update_rates()
-    for entry in report:
+    report = [(SOURCES, entry, "yeni karar, kaynağın son günü") for entry in update_rates()]
+    report += [(HISTORY_SOURCES, entry, "eski karar, sonuncusu") for entry in backfill()]
+    for sources, entry, word in report:
         if entry["message"]:
             detail = entry["message"]
         else:
-            detail = f"{entry['added']} yeni karar, kaynağın son günü {entry['last_date']}"
-        print(f"faiz {entry['currency']} ({SOURCES[entry['currency']]}): {entry['status']} ({detail})")
+            detail = f"{entry['added']} {word} {entry['last_date']}"
+        label = "faiz" if sources is SOURCES else "faiz geçmişi"
+        print(f"{label} {entry['currency']} ({sources[entry['currency']]}): {entry['status']} ({detail})")
         for note in entry["notes"]:
             print(f"  UYARI: {note}")
-    return 1 if any(entry["status"] == "hata" for entry in report) else 0
+    return 1 if any(entry["status"] == "hata" for _, entry, _ in report) else 0
 
 
 if __name__ == "__main__":

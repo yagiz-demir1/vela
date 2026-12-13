@@ -31,25 +31,45 @@ FINALISTS = 20  # doğrulamaya çıkan en çok (neden, yön) sayısı
 OVERLAP = 0.5  # olay günlerinin yarısından fazlası ortaksa aday bir öncekinin kopyası sayılır
 KEEP = 3  # ara adımlı zinciri aranan en çok neden
 SHOWN = 30  # sonuçta listelenen en çok satır
-NOTE = ("{screened} aday tarandı (neden × yön × gecikme), {finalists} tanesi doğrulamaya çıktı, {supported} tanesi "
-        "destekleniyor. Geniş tarama şansla anlamlı görünen çok sayıda ilişki üretir; bu yüzden sonuç iki düzeltmeden "
+NAMED = 3  # bir satırın altında adı yazılan en çok benzer
+NOTE = ("{screened} aday tarandı (neden × yön × gecikme), {passed} tanesi bulma döneminde şans düzeltmesinden geçti, "
+        "{finalists} tanesi doğrulamaya çıktı, {supported} tanesi destekleniyor. Geniş tarama şansla anlamlı görünen çok sayıda ilişki üretir; bu yüzden sonuç iki düzeltmeden "
         "geçti (bulma döneminde bütün adaylar, doğrulama döneminde bütün finalistler). Öngörü gücü nedensellik değildir.")
 
 
-def _causes(panel: pd.DataFrame, symbols: pd.DataFrame | None, target: str, sectors_only: bool) -> list[dict]:
-    """Aday nedenler: her seri iki yönde (takvim olayında yön yok: tek aday)."""
+def _causes(panel: pd.DataFrame, symbols: pd.DataFrame | None, target: str,
+            sectors_only: bool) -> tuple[list[dict], dict[str, str]]:
+    """Aday nedenler (her seri iki yönde; takvim olayında yön yok: tek aday) ve sütun → grup adı."""
     if sectors_only:
-        columns = sectors.sector_columns(panel)
+        guide = {"Sektörler": [(c, c) for c in sectors.sector_columns(panel)]}
     else:
-        columns = [c for items in propose.allowed_columns(panel, symbols).values() for c, _ in items]
+        guide = propose.allowed_columns(panel, symbols)
+    group_of = {c: title.split(" (")[0] for title, items in guide.items() for c, _ in items}
     allowed = set(panel.columns)
     causes = []
-    for column in dict.fromkeys(columns):
+    for column in group_of:
         if column == target:
             continue
         for direction in ("up",) if column.startswith("olay:") else search.DIRECTIONS:
             causes.append(propose.normalize_cause({"column": column, "direction": direction}, allowed))
-    return causes
+    return causes, group_of
+
+
+def _groups(rows: list[dict], causes: list[dict], group_of: dict[str, str]) -> list[dict]:
+    """Grup başına özet (G-744): kaç seri tarandı ve o grubun en yakın adayı. Tabloya giremeyen grup (ör. savaş ve
+    yaptırım haberleri) "taranmadı" gibi görünmesin: tarandığı ve en iyi adayının ne kadar zayıf olduğu yazılır."""
+    series: dict[str, set] = {}
+    for cause in causes:
+        series.setdefault(group_of[cause["column"]], set()).add(cause["column"])
+    best: dict[str, dict] = {}
+    for row in rows:  # rows p sırasında değil hüküm sırasında olabilir: en küçük p aranır
+        title = group_of[row["cause"]["column"]]
+        if title not in best or row["discovery"]["p_value"] < best[title]["discovery"]["p_value"]:
+            best[title] = row
+    keys = ("cause", "target_direction", "lag", "discovery", "q_value", "verdict")
+    return [{"title": title, "series": len(columns),
+             "best": {k: best[title][k] for k in keys} if title in best else None}
+            for title, columns in series.items()]
 
 
 def _distinct(rows: list[dict], period) -> list[dict]:
@@ -66,6 +86,34 @@ def _distinct(rows: list[dict], period) -> list[dict]:
         elif len(chosen) < FINALISTS:
             chosen.append((row, days))
     return [row for row, _ in chosen]
+
+
+def _collapse(rows: list[dict], period) -> list[dict]:
+    """Gösterilecek satırlar (G-744): sıradaki ilk `SHOWN` ayrı neden. Olay günleri (bulma dönemi) bir öncekiyle yarıdan
+    fazla ortak olan satır (ör. aynı gün düşen yüz sektör: tek bir "piyasa düştü" günü) ayrı satır olmaz; öndeki satırın
+    `similar` sayısına ve ilk `NAMED` adına (`similar_names`) yazılır. Hüküm değiştirmez, sadece tabloyu kısaltır.
+    Doğrulama seçimindeki `_distinct`ten farkı: ölçü karşılıklıdır (iki kümenin büyüğüne göre)."""
+    def days(row: dict) -> set:
+        event = chain.within(row["event"], period)
+        return set(event.index[event > 0.5])
+
+    leaders: list[tuple[dict, set]] = []
+    for row in rows:
+        mine = days(row)
+        # Karşılıklı ölçü (büyük kümeye göre): az olaylı bir neden, günlerinin yarısı çok olaylı bir nedenin içinde
+        # diye onun benzeri sayılmaz. Doğrulamada ölçülmüş satır (finalist) hiç katlanmaz: sayıları görünür kalır.
+        twin = None if row.get("confirmation") else next(
+            (other for other, seen in leaders if other["target_direction"] == row["target_direction"]
+             and other["verdict"] == row["verdict"]
+             and len(mine & seen) > OVERLAP * max(len(mine), len(seen))), None)
+        if twin is not None:
+            twin["similar"] += 1
+            if len(twin["similar_names"]) < NAMED:
+                twin["similar_names"].append(row["cause"])
+        elif len(leaders) < SHOWN:
+            row.update(similar=0, similar_names=[])
+            leaders.append((row, mine))
+    return [row for row, _ in leaders]
 
 
 def _brief(stats: dict) -> dict:
@@ -113,7 +161,7 @@ def run(panel: pd.DataFrame, target: str, symbols: pd.DataFrame | None, register
     lags = [tuple(lag) for lag in (lags or deep.LAGS)]
     split = trials.split_date(register.path.parent)  # bir kez okunur: iş sürerken ayar değişse de dönemler aynı
     found_period, later_period = trials.periods(split)
-    causes = _causes(panel, symbols, target, sectors_only)
+    causes, group_of = _causes(panel, symbols, target, sectors_only)
     if not causes:
         raise ValueError("Taranacak aday neden yok (tabloda sektör serisi yok)")
     outcomes = {(direction, lag): step.outcome(panel, target, lag=lag, direction=direction)
@@ -168,7 +216,6 @@ def run(panel: pd.DataFrame, target: str, symbols: pd.DataFrame | None, register
     for row, value in zip(finalists, later_adjusted):
         row["confirmation_q"] = value
     for row in rows:
-        row.pop("event")
         row["verdict"], row["reason"] = _verdict(row["passed"], row["discovery"], row["confirmation"],
                                                 held.get(id(row), False))
 
@@ -196,9 +243,15 @@ def run(panel: pd.DataFrame, target: str, symbols: pd.DataFrame | None, register
     counts = Counter(row["verdict"] for row in rows)
     order = {"destekleniyor": 0, "belirsiz": 1, "desteklenmiyor": 2}
     rows.sort(key=lambda row: (order[row["verdict"]], row["discovery"]["p_value"]))
+    shown = _collapse(rows, found_period)
+    for row in rows:
+        row.pop("event")
+    passed_count = sum(bool(row["passed"]) for row in rows)
     return trials._clean({
-        "target": target, "causes": rows[:SHOWN], "screened": total, "finalists": len(finalists),
+        "target": target, "causes": shown, "screened": total, "finalists": len(finalists), "passed": passed_count,
+        "measured": len(rows), "groups": _groups(rows, causes, group_of),
         "counts": dict(counts), "split": split, "periods": [list(found_period), list(later_period)],
         "family": trials.family_size(register, FAMILY), "seconds": round(time.monotonic() - started, 1),
-        "note": NOTE.format(screened=total, finalists=len(finalists), supported=counts.get("destekleniyor", 0)),
+        "note": NOTE.format(screened=total, passed=passed_count, finalists=len(finalists),
+                            supported=counts.get("destekleniyor", 0)),
     })

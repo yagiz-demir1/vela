@@ -19,7 +19,7 @@ import numpy as np
 import pandas as pd
 
 from vela.data.macro import load_series
-from vela.data.rates import load_rates
+from vela.data.rates import load_history, load_rates
 
 RATE_TITLES = {"TRY": "Türkiye", "EUR": "Euro bölgesi", "USD": "ABD"}
 # G-426: BoE ve BoJ politika faizi sadece hizalı tabloda (nedensellik) durur; grafik göstergesi olarak sunulmaz
@@ -55,8 +55,8 @@ def _days(index) -> np.ndarray:
     return days.normalize().to_numpy(dtype="datetime64[ns]")
 
 
-def _rate(currency: str, index: pd.DatetimeIndex, rates_dir) -> np.ndarray:
-    rates = load_rates(currency, rates_dir)
+def _rate(currency: str, index: pd.DatetimeIndex, rates_dir, history: bool = False) -> np.ndarray:
+    rates = (load_history if history else load_rates)(currency, rates_dir)
     result = np.full(len(index), np.nan)
     if rates.empty or len(index) == 0:
         return result
@@ -67,11 +67,13 @@ def _rate(currency: str, index: pd.DatetimeIndex, rates_dir) -> np.ndarray:
     return result
 
 
-def policy_rate(currency: str, index, rates_dir: str | os.PathLike | None = None) -> pd.Series:
+def policy_rate(currency: str, index, rates_dir: str | os.PathLike | None = None, history: bool = False) -> pd.Series:
     """`veri/faiz/<PARA>.csv`'deki politika faizinin her gündeki (karar günü dahil o gün geçerli) değeri; adı
-    `faiz:<PARA>`. Dosya yoksa ya da ilk satırdan önceki günlerde boş (NaN)."""
+    `faiz:<PARA>`. Dosya yoksa ya da ilk satırdan önceki günlerde boş (NaN). `history`: eski kararlar da
+    (`veri/faiz/gecmis`, G-743) eklenir; sadece hizalı tablo böyle okur."""
     index = pd.DatetimeIndex(index)
-    return pd.Series(_rate(currency, index, rates_dir), index=index, name=f"faiz:{currency}", dtype="float64")
+    return pd.Series(_rate(currency, index, rates_dir, history), index=index, name=f"faiz:{currency}",
+                     dtype="float64")
 
 
 def _published(series: str, index: pd.DatetimeIndex, macro_dir, year_over_year: bool) -> np.ndarray:

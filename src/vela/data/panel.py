@@ -78,8 +78,10 @@ def build(prices: dict[str, pd.DataFrame], *, calendar_rows: list[dict] | None =
     for item in external.available():
         columns[item["name"]] = external.on_bars(item["name"], days, rates_dir=rates_dir,
                                                  macro_dir=macro_dir).to_numpy()
-    for currency in external.PANEL_RATES:  # G-426: BoE ve BoJ faizi (olay kütüphanesi için)
-        columns[f"faiz:{currency}"] = external.policy_rate(currency, days, rates_dir).to_numpy()
+    # G-426: BoE ve BoJ faizi de tabloda (olay kütüphanesi için). G-743: tablodaki faiz sütunları eski kararlarla
+    # uzar (`veri/faiz/gecmis`); grafik göstergesi, reel faiz ve nakit getirisi ana dosyadan okumaya devam eder.
+    for currency in (*external.RATE_TITLES, *external.PANEL_RATES):
+        columns[f"faiz:{currency}"] = external.policy_rate(currency, days, rates_dir, history=True).to_numpy()
     for name, values in gpr.on_event_days(days, geo_dir).items():  # G-427: olay gününe hizalı (o gün bilinen değil)
         columns[name] = values.to_numpy()
     for name, values in gdelt.on_event_days(days, geo_dir).items():  # G-428: GDELT olay payları, olay gününe hizalı
