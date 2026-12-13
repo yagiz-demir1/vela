@@ -67,7 +67,7 @@ def _id(item: dict) -> tuple:
 
 def search(panel: pd.DataFrame, cause: dict, symbols: pd.DataFrame | None = None, *, register: trials.Register | None,
            depth: int = 2, beam: int = 3, lags=None, market_by_exchange: dict[str, str] | None = None,
-           period=None, label: str | None = None, candidates: list[dict] | None = None,
+           period=None, split: str | None = None, label: str | None = None, candidates: list[dict] | None = None,
            keep: int | None = None, family: str | None = None, source: str = "arama",
            conditional: bool = False, target: str | None = None, progress=None) -> dict:
     """Nedenden başlayan en iyi sektör zincirlerini arar. `symbols` verilirse sektör sütunları tabloya eklenir.
@@ -92,14 +92,15 @@ def search(panel: pd.DataFrame, cause: dict, symbols: pd.DataFrame | None = None
     denenir; hedefe anlamlı biçimde ulaşmayan yol sonuçta yer almaz (hiçbiri ulaşmazsa `chains` boştur). Adlı ailede kayda sadece p ≤ 0,2 olan tarama değerleri yazılır, gerisi sayı olarak (`screened_more`)."""
     if not chain.MIN_STEPS <= depth <= chain.MAX_STEPS:
         raise ValueError(f"depth {chain.MIN_STEPS}–{chain.MAX_STEPS} olmalı")
-    # G-740: tarama bulma döneminde; dönem verilmediyse kayıt klasöründeki ayrım ayarından (doğrulama da aynı ayrımla)
-    split = trials.split_date(register.path.parent if register is not None else None)
-    if period is None:
-        period = trials.periods(split)[0]
-    elif period[1]:
+    # G-740: tarama bulma döneminde, doğrulama aynı ayrımla. Öncelik: `period` (bitişinin ertesi günü ayrımdır),
+    # `split`, kayıt klasöründeki ayar; kayıt yoksa varsayılan (geçici kayıt kullanıcının ayarını okumaz).
+    if period is not None:
+        if len(period) < 2 or not period[1]:
+            raise ValueError("Arama sadece bulma döneminde yapılır (dönemin bitişi gerekli)")
         split = (pd.Timestamp(period[1]) + pd.Timedelta(days=1)).strftime("%Y-%m-%d")
     else:
-        raise ValueError("Arama sadece bulma döneminde yapılır (dönemin bitişi gerekli)")
+        split = split or (trials.split_date(register.path.parent) if register is not None else trials.default_split())
+        period = trials.periods(split)[0]
     if symbols is not None and not sectors.sector_columns(panel):
         panel = sectors.add_sector_series(panel, symbols)
     lags = [tuple(l) for l in (lags or DEFAULT_LAGS)]

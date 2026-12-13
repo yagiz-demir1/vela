@@ -98,3 +98,12 @@ def test_summary_names_the_chosen_split_dates():
     assert "Bulma döneminde (2000–28.11.2024)" in text and "Doğrulama döneminde (29.11.2024–) 140 olayda" in text
     assert "2017" not in text and "2018" not in text
     assert explain.unknown_numbers("2000 ile 2024 arasında 328 olay.", explain.allowed_numbers(result, LABELS)) == []
+
+
+def test_number_check_accepts_the_period_dates_the_model_was_given():
+    """Kod incelemesi (#420): modele "2000–28.11.2024" verilir; aynen yazarsa açıklama reddedilmemeli."""
+    result = _result()
+    result["discovery"]["period"], result["confirmation"]["period"] = ["2000-01-01", "2024-11-28"], ["2024-11-29", None]
+    allowed = explain.allowed_numbers(result, LABELS)
+    assert explain.unknown_numbers("Bulma döneminde (2000–28.11.2024) ve 29.11.2024'ten beri 140 olay.", allowed) == []
+    assert explain.unknown_numbers("30.11.2024'ten beri.", allowed) == ["30.11"]

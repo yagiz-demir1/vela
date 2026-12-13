@@ -114,8 +114,10 @@ def allowed_numbers(result: dict, labels: dict[str, str] | None = None) -> dict[
     percent, decimal, integer = set(), set(), {2000.0}
     for part in ("discovery", "confirmation"):  # dönemlerin yılları (özet ve veri yılla yazar)
         for day in (result.get(part) or {}).get("period") or []:
-            if day:
-                integer.add(float(str(day)[:4]))
+            if day:  # "2000–28.11.2024": yıl tam sayı, "28.11" ondalık okunur
+                year, month, date = str(day)[:10].split("-")
+                integer.update({float(year), float(int(date)), float(int(month))})
+                decimal.add(float(f"{int(date)}.{month}"))
     parts = {k: result.get(k) for k in ("spec", "discovery", "confirmation", "fdr")}
     for key, value in _walk(parts):
         if not _ok(value):

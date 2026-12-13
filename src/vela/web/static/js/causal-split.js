@@ -43,7 +43,8 @@ async function save(value) {
   try {
     show(await saveCausalSettings({ split: value || null }));
   } catch (error) {
-    $('nd-ayrim-not').textContent = error.message;
+    try { show(await fetchCausalSettings()); } catch { /* sunucu yok: aşağıdaki hata yeter */ }
+    $('nd-ayrim-not').textContent = error.message; // reddedilen tarih kutuda kalmaz: kullanılan ayrım görünür
   }
 }
 
