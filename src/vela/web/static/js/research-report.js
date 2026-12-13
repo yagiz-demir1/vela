@@ -41,10 +41,15 @@ function signedCell(value) {
   return cell('td', percent(value, true), tone(value));
 }
 
-/** Modelin kodun ilk satırına yazdığı tek satırlık yorum (fikrin düz anlatımı); yoksa boş. */
+/** Modelin kodun ilk satırına yazdığı tek satırlık yorum (fikrin düz anlatımı); yoksa boş. Keşif satırı (G-771),
+ * `#!` ve kodlama satırı atlanır; ilk kod satırından sonraki yorumlar fikir sayılmaz. */
 export function ideaText(code) {
-  const first = (code ?? '').split('\n').map((line) => line.trim()).find((line) => line.startsWith('#'));
-  return first ? first.replace(/^#+\s*/, '') : '';
+  for (const raw of (code ?? '').split('\n')) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#!') || line.startsWith('# -*-') || line.startsWith('# Keşif listesi:')) continue;
+    return line.startsWith('#') ? line.replace(/^#+\s*/, '') : '';
+  }
+  return '';
 }
 
 // --- Bölümler ----------------------------------------------------------------------
@@ -233,8 +238,11 @@ export function maximizeButton(onChange) {
 /** Esc büyük raporu küçültür (sayfa açıkken ve başka bir pencere/menü açık değilken). */
 export function setupReportKeys(onChange) {
   document.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || !reportIsBig() || document.body.dataset.sayfa !== 'arastirma') return;
-    if (document.querySelector('dialog[open]')) return;
+    if (event.key !== 'Escape' || event.defaultPrevented || !reportIsBig()) return;
+    if (document.body.dataset.sayfa !== 'arastirma' || document.querySelector('dialog[open]')) return;
+    // görünür açık menü/açılır pencere varsa Esc onundur (gizli üst kısımdaki "Ayarlar" sayılmaz)
+    if ([...document.querySelectorAll('[aria-expanded="true"]')].some((node) => node.offsetParent !== null)) return;
+    if (event.target instanceof Element && event.target.closest('input, textarea, select')) return; // yazarken Esc
     setReportBig(false, onChange);
   });
 }

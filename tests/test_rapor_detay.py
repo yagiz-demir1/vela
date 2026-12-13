@@ -70,3 +70,10 @@ def test_details_are_json_ready(frames):
     import json
     result = evaluate_candidate(frames, positions_of(MA, frames), cost_bps=10)
     json.dumps(result["details"], allow_nan=False)
+
+
+def test_exposure_is_the_share_of_days_with_any_position(frames):
+    """Tek sembolde hep içeride: portföy ağırlığı 1/3 ama piyasada kalma (gün payı) 1'e yakın."""
+    positions = positions_of(NEVER, frames)
+    positions["AAA"] = positions_of(ALWAYS, frames)["AAA"]
+    assert evaluate_candidate(frames, positions, cost_bps=10)["details"]["exposure"] > 0.99
