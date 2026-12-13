@@ -141,20 +141,23 @@ def test_result_says_how_many_passed_discovery_and_rows_carry_their_own_p(tmp_pa
     assert f"{result['passed']} tanesi bulma döneminde şans düzeltmesinden geçti" in result["note"]
 
 
-def test_deep_reverse_scan_carries_the_same_day_table_only_when_news_series_exist(tmp_path):
-    """G-745: derin hedef taraması olay günü tablosunu da verir (jeopolitik seri varsa); sektör araması vermez."""
+def test_deep_reverse_scan_carries_the_same_day_table_or_the_reason_it_is_missing(tmp_path):
+    """G-745: derin hedef taraması olay günü tablosunu da verir; veremiyorsa nedenini (G-746: seri yok, sektör araması)."""
     import numpy as np
 
     panel = _wide_panel(link=0.0)
     register = trials.Register(tmp_path / trials.FILE)
-    assert reverse.run(panel, "close:BZ=F", _symbols(), register, lags=[(1, 1)], chains=False)["same_day"] is None
+    assert reverse.run(panel, "close:BZ=F", _symbols(), register, lags=[(1, 1)], chains=False)["same_day"] == {"missing": "veri"}
     panel["jeopolitik:gpr_eylem"] = 100 + np.random.default_rng(8).normal(0, 20, len(panel))
     before = len(register.all())
     full = reverse.run(panel, "close:BZ=F", _symbols(), register, lags=[(1, 1)], chains=False)
     assert full["same_day"]["tests"] >= 2 and full["same_day"]["target"] == "close:BZ=F"
     assert len(register.all()) == before + 1  # aynı gün ölçümü kayda ayrı deneme yazmaz
     only = reverse.run(panel, "close:BZ=F", _symbols(), register, lags=[(1, 1)], chains=False, sectors_only=True)
-    assert only["same_day"] is None
+    assert only["same_day"] == {"missing": "sektor"}
+    rate = reverse.run(panel.assign(**{"faiz:TRY": panel["close:BZ=F"]}), "faiz:TRY", _symbols(), register,
+                       lags=[(1, 1)], chains=False, sectors_only=True)
+    assert rate["same_day"] == {"missing": "hedef"}  # fiyat serisi olmayan hedef derin aramaya yönlendirilmez
 
 
 def test_same_day_error_keeps_the_scan_result(tmp_path, monkeypatch):

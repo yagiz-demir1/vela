@@ -86,6 +86,23 @@ def test_requires_table_then_builds_it(setup):
     assert sectors.column("BIST/Enerji") in panel.columns and "close:B1.IS" in panel.columns
 
 
+def test_table_built_by_an_older_version_is_reported_as_outdated(setup):
+    """G-746: tablo program güncellenince kendiliğinden değişmez; eski sürümle kurulmuş tabloyu durum söyler."""
+    client, work, _, _ = setup
+    assert client.get("/api/causal/status").json()["outdated"] is False  # tablo yok: eski değil, yok
+    work.build()
+    assert client.get("/api/causal/status").json()["outdated"] is False
+    meta_file = work.root / workspace.META_FILE
+    meta = json.loads(meta_file.read_text(encoding="utf-8"))
+    assert meta.pop("schema") == workspace.SCHEMA
+    meta_file.write_text(json.dumps(meta), encoding="utf-8")  # sürüm numarası yazmayan eski program
+    assert client.get("/api/causal/status").json()["outdated"] is True
+    meta_file.unlink()  # bilgi dosyası yok: en eski sürüm sayılır
+    assert client.get("/api/causal/status").json()["outdated"] is True
+    work.build()
+    assert client.get("/api/causal/status").json()["outdated"] is False
+
+
 def test_columns_are_sector_level_by_default(setup):
     client, work, _, _ = setup
     work.build()

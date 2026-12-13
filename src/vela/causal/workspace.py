@@ -27,6 +27,9 @@ from vela.data.atomic import atomic_write_text
 
 PANEL_FILE = "hizali.parquet"
 META_FILE = "tablo.json"
+# Tablonun içerik sürümü (G-746): `panel.build`e yeni seri grubu eklendiğinde artırılır. Daha eski sürümle kurulmuş
+# tablo `outdated` sayılır ve sayfa onu yeniden kurar (2: GDELT olay serileri ve uzun faiz geçmişi, 13.12).
+SCHEMA = 2
 
 
 def folder() -> Path:
@@ -71,8 +74,10 @@ class Workspace:
         with self._lock:
             state = dict(self._state)
         meta = self._meta() if self.panel_path.is_file() else {}
-        return {"ready": self.panel_path.is_file(), **state, **{k: meta.get(k) for k in
-                ("built_at", "rows", "columns", "first_date", "last_date", "sectors", "failed")}}
+        ready = self.panel_path.is_file()
+        return {"ready": ready, "outdated": ready and int(meta.get("schema") or 1) < SCHEMA, **state,
+                **{k: meta.get(k) for k in
+                   ("built_at", "rows", "columns", "first_date", "last_date", "sectors", "failed")}}
 
     def _claim(self) -> bool:
         """Kurulumu başlatma hakkı (kilit altında): zaten sürüyorsa False."""
@@ -120,7 +125,7 @@ class Workspace:
                     "columns": int(len(table.columns)),
                     "first_date": table.index.min().strftime("%Y-%m-%d"),
                     "last_date": table.index.max().strftime("%Y-%m-%d"),
-                    "sectors": len(sectors.sector_columns(table)), "failed": failed}
+                    "sectors": len(sectors.sector_columns(table)), "failed": failed, "schema": SCHEMA}
             atomic_write_text(self.root / META_FILE, json.dumps(meta, ensure_ascii=False), newline="")
             return meta
         except Exception as error:

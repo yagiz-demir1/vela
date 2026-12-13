@@ -149,7 +149,7 @@ def valid_target(panel: pd.DataFrame, target: str) -> bool:
     return target in panel.columns and not target.startswith(("olay:", "jeopolitik:"))
 
 
-def _same_day(panel: pd.DataFrame, target: str, q: float) -> dict | None:
+def _same_day(panel: pd.DataFrame, target: str, q: float) -> dict:
     """Olay günü tablosu; hatası taramayı düşürmez (tarama kayda girdi, sonucu yine dönmeli)."""
     try:
         return sameday.run(panel, target, q)
@@ -259,7 +259,9 @@ def run(panel: pd.DataFrame, target: str, symbols: pd.DataFrame | None, register
         "target": target, "causes": shown, "screened": total, "finalists": len(finalists), "passed": passed_count,
         "measured": len(rows), "groups": _groups(rows, causes, group_of),
         # G-745: olay günü birlikte hareket (savaş ve siyaset haberleri); öngörü değil, deneme sayılmaz
-        "same_day": None if sectors_only else _same_day(panel, target, q),
+        # sektör aramasında tablo yok: yalnız fiyat hedefinde derin aramaya yönlendirilir (orada da çıkmayacaksa değil)
+        "same_day": ({"missing": "sektor" if target.startswith("close:") else "hedef"} if sectors_only
+                     else _same_day(panel, target, q)),
         "counts": dict(counts), "split": split, "periods": [list(found_period), list(later_period)],
         "family": trials.family_size(register, FAMILY), "seconds": round(time.monotonic() - started, 1),
         "note": NOTE.format(screened=total, passed=passed_count, finalists=len(finalists),

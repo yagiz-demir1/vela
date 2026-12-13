@@ -27,6 +27,7 @@ import pandas as pd
 from vela.causal import step, trials
 
 PREFIX = "jeopolitik:"
+GDELT_PREFIX = "jeopolitik:gdelt_"  # `data.gdelt.PANEL_PREFIX`; kalan jeopolitik seriler GPR endeksidir
 MARKET = "close:^GSPC"  # arındırmada kullanılan dünya vekili (tabloda yoksa ham getiri ölçülür)
 QUANTILES = (0.1, 0.02)  # sıçrama: en uç %10; çok sert sıçrama: en uç %2
 TAIL = 0.1  # büyük hareket: hedefin kendi son bir yılının en büyük %10'u
@@ -73,12 +74,21 @@ def _part(stats: dict) -> dict:
     return {k: stats.get(k) for k in ("n", "p_cond", "base_rate", "lift", "p_value")}
 
 
-def run(panel: pd.DataFrame, target: str, q: float = trials.Q) -> dict | None:
-    """Jeopolitik ve siyasi olay sıçramalarının olduğu gün hedef ne yaptı. Hedef kapanış serisi değilse ya da tabloda
-    jeopolitik seri yoksa None."""
-    columns = [c for c in panel.columns if c.startswith(PREFIX)]
-    if not target.startswith("close:") or target not in panel.columns or not columns:
-        return None
+def run(panel: pd.DataFrame, target: str, q: float = trials.Q) -> dict:
+    """Jeopolitik ve siyasi olay sıçramalarının olduğu gün hedef ne yaptı. Tablo çıkarılamıyorsa nedeni döner (G-746;
+    sayfa sessiz kalmasın): `{"missing": "hedef"}` hedef kapanış serisi değil, `{"missing": "veri"}` tabloda dolu
+    jeopolitik sütun yok (tablo eski sürümle kurulmuş: yeniden kurmak çözer), `{"missing": "dosya"}` sütunlar var ama boş
+    (veri dosyası okunamamış: yeniden kurmak çözmez). `sources`: dolu seri sayısı (GPR / GDELT); biri 0 ise tablo eksik
+    veriyle ölçülmüştür, `absent` o kaynağın sütunları tabloda hiç yok mu (yoksa: var ama boş) söyler."""
+    if not target.startswith("close:") or target not in panel.columns:
+        return {"missing": "hedef"}
+    present = [c for c in panel.columns if c.startswith(PREFIX)]
+    columns = [c for c in present if panel[c].notna().any()]
+    if not columns:
+        return {"missing": "dosya" if present else "veri"}
+    has_gdelt = any(c.startswith(GDELT_PREFIX) for c in present)
+    absent = {"gpr": len(present) == sum(c.startswith(GDELT_PREFIX) for c in present), "gdelt": not has_gdelt}
+    gdelt = sum(c.startswith(GDELT_PREFIX) for c in columns)
     move, adjusted = target_move(panel, target)
     outcomes = {"buyuk": big(move), "yukari": _up(move)}
     rows = []
@@ -105,5 +115,6 @@ def run(panel: pd.DataFrame, target: str, q: float = trials.Q) -> dict | None:
         note += f" İlk {SHOWN} satır gösteriliyor (p sırasıyla)."
     return trials._clean({
         "target": target, "adjusted": adjusted, "market": MARKET if adjusted else None, "series": len(columns),
+        "sources": {"gpr": len(columns) - gdelt, "gdelt": gdelt}, "absent": absent,
         "tests": len(rows), "rows": rows[:SHOWN], "counts": counts, "note": note if rows else "",
     })

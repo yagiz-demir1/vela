@@ -31,6 +31,7 @@ let sectorGroups = []; // arama ve sert hareket: hisse yok
 let poll = null;
 let lastBuiltAt = null;
 let reportedError = null;
+let rebuiltOutdated = false; // eski sürümle kurulmuş tablo bu oturumda bir kez kendiliğinden yeniden kurulur (G-746)
 let looping = false; // otomatik araştırma döngüsü (G-155) sürüyor mu
 let stopLoop = false;
 
@@ -653,8 +654,20 @@ function syncMode(prefix) {
 const SAME_DAY_READING = { belirgin: ['Belirgin fark', 'tamam'], belirti: ['Belirti', 'bilgi'], 'fark yok': ['Fark yok', 'uyari'] };
 const SAME_DAY_OUTCOME = { buyuk: 'büyük hareket (yön fark etmez)', yukari: 'yükseldi' };
 
+const SAME_DAY_MISSING = {
+  veri: 'Olay günü tablosu (savaş ve siyaset haberleri) çıkarılamadı: veri tablonda savaş ve siyaset haber serisi yok. Bu bir veri eksiğidir, ölçüm sonucu değildir. Sayfanın üstündeki "Veriyi güncelle"ye bas (tablo yeniden kurulur), bitince aramayı yeniden çalıştır.',
+  dosya: 'Olay günü tablosu (savaş ve siyaset haberleri) çıkarılamadı: programın savaş ve siyaset haberleri veri dosyası okunamadı (tablodaki sütunlar boş). Bu bir veri eksiğidir, ölçüm sonucu değildir. Programı son sürüme güncelle, sonra "Veriyi güncelle"ye bas.',
+  hedef: 'Olay günü tablosu (savaş ve siyaset haberleri) yalnız fiyat serisi olan hedeflerde çıkar (hisse, endeks, emtia, kur).',
+  sektor: 'Savaş ve siyaset haberlerinin olay günü tablosu bu aramada yok: "Derin arama" sekmesinde "Hedeften geri" ile aynı hedefi çalıştır.',
+};
+
 function sameDayNodes(sameDay) {
   if (!sameDay) return [];
+  if (sameDay.missing) { // G-746: tablo çıkmıyorsa nedeni ve ne yapılacağı yazılır (eskiden sessizdi)
+    const text = SAME_DAY_MISSING[sameDay.missing];
+    const warn = sameDay.missing === 'veri' || sameDay.missing === 'dosya';
+    return text ? [element('p', `${warn ? 'nd-uyari' : 'soluk-not'} nd-olay-gunu-yok`, text)] : [];
+  }
   if (sameDay.error) return [element('p', 'nd-uyari', `${t('Olay günü tablosu hesaplanamadı:')} ${sameDay.error}`)];
   const share = (part) => `${pct(part.p_cond, 0)} / ${pct(part.base_rate, 0)}`;
   const nodes = [element('h4', 'kucuk-baslik', 'Olay günü birlikte hareket (savaş ve siyaset haberleri)'),
@@ -662,6 +675,17 @@ function sameDayNodes(sameDay) {
       ? 'Haberin sıçradığı gün hedefin hareketi; genel piyasa hareketi (S&P 500) çıkarıldıktan sonra. Zincir aramaları en erken ertesi günü ölçer; habere aynı gün tepki veren hedeflerde etki burada görünür.'
       : 'Haberin sıçradığı gün hedefin hareketi. Zincir aramaları en erken ertesi günü ölçer; habere aynı gün tepki veren hedeflerde etki burada görünür.'),
     ...(sameDay.note ? [element('p', 'soluk-not', sentences(sameDay.note))] : [])];
+  const { gpr = 1, gdelt = 1 } = sameDay.sources ?? {};
+  const absent = sameDay.absent ?? {}; // sütun hiç yok: tablo eski, yeniden kurmak çözer; var ama boş: veri dosyası okunamadı
+  if (!gdelt) {
+    nodes.push(element('p', 'nd-uyari nd-olay-gunu-eksik', absent.gdelt
+      ? 'Tablonda GDELT olay serileri yok (bölgesel çatışma, tehdit, yaptırım, protesto haberleri): aşağıda yalnız jeopolitik risk endeksi ölçüldü. Eklemek için sayfanın üstündeki "Veriyi güncelle"ye bas, bitince aramayı yeniden çalıştır.'
+      : 'Tablonda GDELT olay serileri boş (veri dosyası okunamadı): aşağıda yalnız jeopolitik risk endeksi ölçüldü. Programı son sürüme güncelle, sonra "Veriyi güncelle"ye bas.'));
+  } else if (!gpr) {
+    nodes.push(element('p', 'nd-uyari nd-olay-gunu-eksik', absent.gpr
+      ? 'Tablonda jeopolitik risk endeksi yok: aşağıda yalnız GDELT olay serileri ölçüldü. Eklemek için sayfanın üstündeki "Veriyi güncelle"ye bas, bitince aramayı yeniden çalıştır.'
+      : 'Tablonda jeopolitik risk endeksi boş (veri dosyası okunamadı): aşağıda yalnız GDELT olay serileri ölçüldü. Programı son sürüme güncelle, sonra "Veriyi güncelle"ye bas.'));
+  }
   if (!sameDay.rows.length) return [...nodes, element('p', 'soluk-not', 'Ölçülebilen karşılaştırma yok (olay sayısı 30\'un altında).')];
   nodes.push(table(['Okuma', 'Haber', 'Hedef aynı gün', 'Olay sayısı', 'Aynı gün: oran / normal', 'p (tek başına)', 'Düzeltilmiş p', 'Ertesi gün: oran / normal'],
     sameDay.rows.map((row) => {
@@ -1175,6 +1199,17 @@ async function refreshStatus() {
   if (status.ready && status.built_at !== lastBuiltAt && !status.building) {
     lastBuiltAt = status.built_at; // ilk kez hazır ya da yeniden kuruldu: sütun listesi yenilenir
     await loadColumns();
+  }
+  // Eski sürümle kurulmuş tablo (G-746): yeni seriler içinde yok; sayfa bir kez kendisi yeniden kurar.
+  if (status.outdated && !status.building && !status.error && !rebuiltOutdated) {
+    rebuiltOutdated = true;
+    setStatus('Veri tablosu programın eski bir sürümüyle kurulmuş: sonradan eklenen seriler (savaş ve siyaset haberleri gibi) içinde yok. Tablo şimdi kendiliğinden yeniden kuruluyor (birkaç dakika).', 'bilgi');
+    try {
+      await buildCausalTable();
+      return refreshStatus();
+    } catch (error) {
+      setStatus(error.message, 'hata');
+    }
   }
   for (const id of ['nd-tek-sor', 'nd-tek-zincir', 'nd-kisim-goster', 'nd-test', 'nd-derin', 'nd-oto', 'nd-sor', 'nd-ara', 'nd-oner', 'nd-sert', 'nd-degisim', 'nd-ters', 'nd-ortak', ...(looping ? [] : ['nd-dongu'])]) $(id).disabled = !status.ready || status.building;
   if (status.building && !poll) {

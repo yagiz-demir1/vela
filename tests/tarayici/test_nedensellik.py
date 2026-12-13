@@ -8,14 +8,14 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from vela.causal import forward
+from vela.causal import forward, workspace
 
 ENERJI = "close:sektor:BIST/Enerji"
 BANKA = "close:sektor:BIST/Banka"
 
 
 def _write_panel(second_link: bool = False, geopolitics: bool = False, shake: bool = False,
-                 aftermath: bool = False, rates: bool = False) -> None:
+                 aftermath: bool = False, rates: bool = False, schema: int | None = workspace.SCHEMA) -> None:
     """Sahte hizalanmış tablo: petrol düşünce ertesi gün enerji sektörü düşer. `second_link`: enerjiden bir gün
     sonra banka da aynı yöne gider (iki adımlı gerçek zincir, G-371). `geopolitics`: jeopolitik risk endeksinin eylem
     sütunu da vardır (G-427): "savaş ya da çatışma" türünün geçmiş örnekleri oluşur. `shake`: petrolün sert düştüğü
@@ -55,6 +55,8 @@ def _write_panel(second_link: bool = False, geopolitics: bool = False, shake: bo
     meta = {"built_at": "2026-12-08T22:00:00+00:00", "rows": n, "columns": len(panel.columns),
             "first_date": days[0].strftime("%Y-%m-%d"), "last_date": days[-1].strftime("%Y-%m-%d"),
             "sectors": 2, "failed": []}
+    if schema is not None:  # None: programın eski sürümüyle kurulmuş tablo (G-746)
+        meta["schema"] = schema
     (folder / "tablo.json").write_text(json.dumps(meta), encoding="utf-8")
 
 
@@ -1047,6 +1049,7 @@ def test_target_only_search_lists_what_affects_the_target(app):
     text = app.page.inner_text("#nd-ara-sonuc")
     assert "aday tarandı" in text and "Destekleniyor" in text and "BIST/Enerji" in text  # enerji → banka bağı
     assert "p (tek başına)" in text and "bulma döneminde şans düzeltmesinden geçti" in text  # G-744
+    assert "\"Derin arama\" sekmesinde \"Hedeften geri\" ile aynı hedefi çalıştır" in text  # G-746: savaş tablosu nerede
 
     _open(app, "derin")
     app.page.select_option("#nd-derin-kip", "hedef")
@@ -1101,5 +1104,43 @@ def test_deep_target_search_shows_what_the_target_did_on_war_news_days(app):
     assert any("Olay günü birlikte hareket" in title for title in titles) and "öngörüyü değil" in text
     assert "Aynı gün: oran / normal" in text and "Ertesi gün: oran / normal" in text
     assert "büyük hareket (yön fark etmez)" in text and "sıçrama (en uç %10)" in text
+    assert "Tablonda GDELT olay serileri yok" in text and "Veriyi güncelle" in text  # test tablosunda yalnız GPR var
     assert app.problems == []
 
+
+def test_deep_target_search_says_why_the_war_news_table_is_missing(app):
+    """G-746 (Yağız 13.12: "derin analizde savaş durumları gözükmüyor, veri eksikliği mi"): tabloda savaş ve siyaset
+    haber serisi yoksa sayfa bunu ve ne yapılacağını yazar (eskiden hiçbir şey göstermiyordu)."""
+    _write_panel()
+    app.open()
+    _open(app, "derin")
+    app.page.wait_for_function("() => document.querySelector('#nd-derin-neden').options.length > 3")
+    app.page.select_option("#nd-derin-kip", "hedef")
+    app.page.evaluate("(v) => { const s = document.querySelector('#nd-derin-neden'); s.value = v; s.dispatchEvent(new Event('change')); }", "close:BZ=F")
+    app.page.click("#nd-derin")
+    app.page.wait_for_selector("#nd-derin-sonuc .nd-olay-gunu-yok", timeout=30000)
+    text = app.page.inner_text("#nd-derin-sonuc .nd-olay-gunu-yok")
+    assert "savaş ve siyaset haber serisi yok" in text and "Veriyi güncelle" in text
+    assert app.problems == []
+
+
+
+def test_table_built_by_an_older_version_is_rebuilt_by_the_page_once(app):
+    """G-746 (Yağız 13.12: "veri tablosuna GDELT'i ekle"): eski sürümle kurulmuş tabloda sonradan eklenen seriler yoktur;
+    sayfa bunu yazar ve tabloyu bir kez kendisi yeniden kurar."""
+    _write_panel(schema=None)
+    builds = []
+
+    def build(route):
+        builds.append(1)
+        _write_panel()  # sunucu tabloyu güncel sürümle yeniden kurdu
+        route.fulfill(json={"started": True})
+
+    app.page.route("**/api/causal/build", build)
+    app.open()
+    _open(app)
+    app.page.wait_for_function("() => document.querySelector('#nd-durum').textContent.includes('eski bir sürümüyle kurulmuş')")
+    app.page.wait_for_function("() => !document.querySelector('#nd-tek-sor').disabled")
+    app.page.wait_for_timeout(500)
+    assert builds == [1]  # bir kez; güncel tabloda yeniden başlamaz
+    assert app.problems == []
