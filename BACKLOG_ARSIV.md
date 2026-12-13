@@ -5482,3 +5482,15 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 **Dokunulacak dosyalar:** `src/vela/research/evaluate.py`, `src/vela/web/static/js/research.js`, `src/vela/web/static/js/research-report.js`, `src/vela/web/static/css/app.css`, `src/vela/web/static/i18n/en.json`, `src/vela/web/static/i18n/de.json`, testler
 
 **Kapsam dışı:** Raporu dosya olarak indirme; düşüş grafiği; eski adayların yeniden hesaplanması (eski adaylarda ayrıntı yerine not).
+
+## [x] G-771: Strateji fikirlerinden adayı adlandırıp kaydetme ve çapraz teste gönderme (Yağız 13.12)
+
+**Hedef:** Seçili aday bir adla kaydedilsin, Strateji fikirlerinde "Kayıtlı stratejiler" listesinde biriksin ve oradan Çapraz teste (keşif listesi sayıma girmeden) gönderilsin.
+
+**Bitme şartı (test):**
+- `save_strategy(code, name=...)` dekoratördeki adı değiştirerek kaydeder; kodun başındaki keşif satırı listede `discovery` olarak döner; API `name` alır (`tests/test_fikir_kaydet.py`)
+- Sayfada ad yazılıp "Kaydet"e basılınca satır "Kayıtlı stratejiler"de görünür; "Çapraz test" o stratejiyi keşif notuyla seçili açar (`tests/tarayici/test_arastirma.py`)
+
+**Dokunulacak dosyalar:** `src/vela/ui/saved_strategies.py`, `src/vela/web/strategies_api.py`, `src/vela/web/static/js/research-saved.js`, `src/vela/web/static/js/research.js`, `src/vela/web/static/js/cross-test.js`, `src/vela/web/static/js/api.js`, `src/vela/web/static/index.html`, `src/vela/web/static/css/app.css`, çeviri sözlükleri, testler
+
+**Kapsam dışı:** Kayıtlı stratejileri klasörlere ayırma; Strateji fikirlerinden kaydedilenleri atölyede kaydedilenlerden ayrı listeleme (ikisi tek klasör).

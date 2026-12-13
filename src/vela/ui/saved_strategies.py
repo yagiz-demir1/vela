@@ -3,6 +3,8 @@
 Dosyalar `veri/stratejiler/<dosya>.py` (`VELA_STRATEJI_DIR` ile değişir; G-070 formül kartları da bu klasörde,
 `.json` olarak). Kod kaydedilirken çalıştırılmaz: geçerliliği `check_code` (G-093) ile, adı `@strateji(...)`
 dekoratöründen AST ile okunur. Dosya adı stratejinin adından üretilir ("Ortalama üstü" → `ortalama-ustu`).
+G-771: Strateji fikirlerinden kaydedilen adayın keşif listesi kodun başındaki yorum satırında saklanır
+(`# Keşif listesi: <liste> | <A, B, …>`; sayfada `js/research-saved.js` yazar); çapraz test o sembolleri sayıma katmaz. Kayıtta yeni ad verilirse dekoratördeki ad değişir.
 """
 
 import ast
@@ -17,6 +19,7 @@ from vela.data.atomic import atomic_write_text
 DEFAULT_DIR = Path("veri") / "stratejiler"
 MAX_CODE = 50_000
 _FILE = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
+_DISCOVERY = re.compile(r"# Keşif listesi: (?P<name>.+?) \| (?P<symbols>[^\n]+)")  # sadece ilk satır (`re.match`)
 _TURKISH = str.maketrans({"ç": "c", "ğ": "g", "ı": "i", "ö": "o", "ş": "s", "ü": "u",
                           "Ç": "c", "Ğ": "g", "İ": "i", "I": "i", "Ö": "o", "Ş": "s", "Ü": "u",
                           "â": "a", "î": "i", "û": "u"})
@@ -54,6 +57,36 @@ def strategy_name(code: str) -> str:
     raise ValueError('Kodda @strateji(ad="...") ile işaretli bir fonksiyon yok.')
 
 
+def discovery_of(code: str) -> tuple[str | None, list[str]]:
+    """Koddaki keşif satırı: (liste adı, semboller); yoksa (None, [])."""
+    match = _DISCOVERY.match(code)
+    if not match:
+        return None, []
+    symbols = [symbol.strip() for symbol in match["symbols"].split(",") if symbol.strip()]
+    return match["name"].strip(), symbols
+
+
+def rename_strategy(code: str, name: str) -> str:
+    """`@strateji` dekoratöründeki adı değiştirir; kodun geri kalanı aynı kalır. Boş ad ya da adsız kod → ValueError."""
+    name = name.strip()
+    if not name:
+        raise ValueError("Strateji adı boş olamaz.")
+    strategy_name(code)  # dekoratör ve metin ad var mı
+    decorator = decorator_calls(code, "strateji")[0]
+    # strategy_name ile aynı seçim: boş olmayan ilk metin ad
+    value = next((v for v in [kw.value for kw in decorator.keywords if kw.arg == "ad"] + decorator.args[:1]
+                  if isinstance(v, ast.Constant) and isinstance(v.value, str) and v.value.strip()), None)
+    if value is None:
+        raise ValueError('@strateji dekoratöründe ad metin olarak yazılmalı: @strateji(ad="Stratejinin adı")')
+    lines = code.split("\n")
+    line = lines[value.lineno - 1].encode("utf-8")  # sütunlar UTF-8 bayt olarak verilir
+    if value.end_lineno != value.lineno:
+        raise ValueError("Strateji adı tek satırda yazılmalı.")
+    lines[value.lineno - 1] = (line[:value.col_offset] + repr(name).encode("utf-8")
+                               + line[value.end_col_offset:]).decode("utf-8")
+    return "\n".join(lines)
+
+
 def _path(file: str) -> Path:
     """Dosya adını doğrular (klasör dışına çıkılamaz); geçersiz ya da olmayan dosya → KeyError."""
     if not isinstance(file, str) or not _FILE.match(file):
@@ -64,14 +97,16 @@ def _path(file: str) -> Path:
     return path
 
 
-def save_strategy(code: str, overwrite: bool = False) -> dict:
-    """Kodu adından türetilen dosyaya yazar; {"file", "name"} döndürür.
+def save_strategy(code: str, overwrite: bool = False, name: str | None = None) -> dict:
+    """Kodu adından türetilen dosyaya yazar; {"file", "name"} döndürür. `name` verilirse önce ad değişir (G-771).
 
     Hatalı kod (sözdizimi, izin verilmeyen içe aktarma ya da ad, adsız strateji, çok uzun) → ValueError.
     Aynı dosya varsa ve overwrite yoksa → FileExistsError.
     """
     if not isinstance(code, str) or len(code) > MAX_CODE:
         raise ValueError(f"Kod en fazla {MAX_CODE} karakter olabilir.")
+    if name is not None:
+        code = rename_strategy(code, name)
     check_code(code)
     name = strategy_name(code)
     file = slugify(name)
@@ -87,7 +122,8 @@ def save_strategy(code: str, overwrite: bool = False) -> dict:
 
 
 def list_strategies() -> list[dict]:
-    """Kayıtlı stratejiler (en yeni önce): {"file", "name", "updated_at"}. Adı okunamayan dosya adıyla listelenir."""
+    """Kayıtlı stratejiler (en yeni önce): {"file", "name", "updated_at", "discovery", "discovery_name"}. Adı okunamayan
+    dosya adıyla listelenir; keşif satırı yoksa `discovery` boş."""
     folder = _folder()
     if not folder.is_dir():
         return []
@@ -96,22 +132,32 @@ def list_strategies() -> list[dict]:
         if not _FILE.match(path.stem):
             continue
         try:
-            name = strategy_name(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+            code = path.read_text(encoding="utf-8")
+        except OSError:
+            code = ""
+        try:
+            name = strategy_name(code)
+        except ValueError:
             name = path.stem
+        discovery_name, discovery = discovery_of(code)
         modified = datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc)
-        items.append({"file": path.stem, "name": name, "updated_at": modified.isoformat()})
+        items.append({"file": path.stem, "name": name, "updated_at": modified.isoformat(),
+                      "discovery": discovery, "discovery_name": discovery_name})
     return sorted(items, key=lambda item: item["updated_at"], reverse=True)
 
 
 def load_strategy(file: str) -> dict:
-    """{"file", "name", "code"}; geçersiz ya da olmayan dosya → KeyError."""
+    """{"file", "name", "code"} (keşif satırı varsa "discovery", "discovery_name" de); olmayan dosya → KeyError."""
     code = _path(file).read_text(encoding="utf-8")
     try:
         name = strategy_name(code)
     except ValueError:
         name = file
-    return {"file": file, "name": name, "code": code}
+    item = {"file": file, "name": name, "code": code}
+    discovery_name, discovery = discovery_of(code)
+    if discovery:
+        item.update(discovery=discovery, discovery_name=discovery_name)
+    return item
 
 
 def delete_strategy(file: str) -> None:

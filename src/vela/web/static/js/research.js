@@ -14,6 +14,7 @@ import { locale } from './i18n.js';
 import { openCrossTest } from './cross-test.js';
 import { loadUniverses, setupSymbolPicker, universeRequest } from './research-symbols.js';
 import { maximizeButton, reportSections, setReportBig, setupReportKeys } from './research-report.js';
+import { loadSavedList, saveRow, setupSavedList } from './research-saved.js';
 
 const POLL_MS = 2000;
 const CONFIRM_MS = 4000;
@@ -38,7 +39,7 @@ const capital = (text) => text.charAt(0).toLocaleUpperCase('tr-TR') + text.slice
 // --- Sayfa geçişi (pages.js) -----------------------------------------------------
 
 async function openPage() {
-  await Promise.all([loadKeys(), loadUniverses()]);
+  await Promise.all([loadKeys(), loadUniverses(), loadSavedList()]);
   if (page.sessionId === null) {
     const sessions = await fetchResearchSessions().catch(() => []);
     // Bu arada yeni araştırma başlatıldıysa (page.sessionId doldu) eski oturuma dönülmez.
@@ -408,6 +409,8 @@ function renderDetail(candidate, trials) {
   parts.push(...reportSections(candidate));
   parts.push(element('h4', 'rapor-basligi', 'Denetimler'), checks(candidate, trials));
   parts.push(element('h4', 'rapor-basligi', 'Kod'), code, buttons, note);
+  // G-771: adayı adlandırıp kaydet (sol taraftaki "Kayıtlı stratejiler"e eklenir); başlığın hemen altında
+  parts.splice(1, 0, saveRow(candidate, page.data.session));
   detail.replaceChildren(...parts);
   renderChart(chart, candidate.result);
 }
@@ -507,6 +510,7 @@ export function setupResearchPage() {
   });
   $('arastirma-geri').addEventListener('click', () => showPage(null));
   setupReportKeys(fitChart);
+  setupSavedList(openInWorkshop);
   setupSymbolPicker();
   $('arastirma-baslat').addEventListener('click', start);
   $('arastirma-durdur').addEventListener('click', stop);

@@ -183,7 +183,8 @@ export const translateScan = (text) => sendJson('POST', '/api/scan/natural', { t
 // G-103: kayıtlı Python stratejileri.
 export const fetchSavedStrategies = () => getJson('/api/strategies');
 export const fetchSavedStrategy = (file) => getJson(`/api/strategies/${encodeURIComponent(file)}`);
-export const saveStrategy = (code, overwrite = false) => sendJson('POST', '/api/strategies', { code, overwrite });
+// G-771: `name` verilirse sunucu dekoratördeki adı değiştirerek kaydeder (Strateji fikirlerinden adlandırma).
+export const saveStrategy = (code, overwrite = false, name = undefined) => sendJson('POST', '/api/strategies', { code, overwrite, name });
 export const deleteSavedStrategy = (file) => sendJson('DELETE', `/api/strategies/${encodeURIComponent(file)}`);
 
 // G-105: kullanıcının izleme listeleri (G-083 API'si).

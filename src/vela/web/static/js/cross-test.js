@@ -23,6 +23,7 @@ const VERDICTS = {
 const page = {
   sources: new Map(), // seçenek değeri → { label, code?, file?, discovery }
   pending: null, // Strateji fikirleri'nden gelen aday (sayfa açılınca seçilir)
+  preselect: null, // G-771: Strateji fikirlerindeki kayıtlı stratejiden gelen seçenek değeri ("kayit:<dosya>")
   running: false,
   results: [], // { list, data?, error? }
   getEditorCode: () => '',
@@ -105,7 +106,9 @@ async function loadStrategies() {
     group.label = 'Kayıtlı stratejiler';
     for (const item of saved) {
       const value = `kayit:${item.file}`;
-      page.sources.set(value, { label: item.name ?? item.file, file: item.file, discovery: [] });
+      // G-771: Strateji fikirlerinden kaydedilenin keşif listesi kodun başındaki satırdan (sunucu okur).
+      page.sources.set(value, { label: item.name ?? item.file, file: item.file, discovery: item.discovery ?? [],
+        discoveryName: item.discovery_name });
       group.append(option(value, item.name ?? item.file));
     }
     groups.push(group);
@@ -129,6 +132,7 @@ async function loadStrategies() {
   }
   select.replaceChildren(...groups);
   if (page.pending) select.value = 'secilen';
+  else if (page.preselect && page.sources.has(page.preselect)) select.value = page.preselect;
   else if (page.sources.has(previous)) select.value = previous;
   showDiscovery();
 }
@@ -299,11 +303,21 @@ export function openCrossTest(candidate, session) {
   showPage('capraz');
 }
 
+/** G-771: kayıtlı stratejiyi Çapraz test sayfasında seçili açar. */
+export function openSavedInCrossTest(file) {
+  page.preselect = `kayit:${file}`;
+  showPage('capraz');
+}
+
 async function openPage() {
-  if (page.running) return; // test sürüyor: durum satırı ve seçim yerinde kalır
+  if (page.running) { // test sürüyor: durum satırı ve seçim yerinde kalır; bekleyen seçim sonra araya girmesin
+    page.preselect = null;
+    return;
+  }
   setBoxStatus('capraz-durum', '', 'bos');
   await Promise.all([loadLists(), loadStrategies()]);
   page.pending = null; // bir kez seçilir; liste sonra yeniden kurulursa normal seçeneklere döner
+  page.preselect = null;
 }
 
 export function setupCrossTestPage({ getEditorCode, onOpenSymbol }) {

@@ -2588,7 +2588,12 @@
     "Raporu yan panele geri al (Esc)": "Bericht zurück in die Seitenleiste (Esc)",
     "Raporu bütün sayfada aç": "Bericht als ganze Seite öffnen",
     "Denetimler": "Prüfungen",
-    "Bu aday raporun ayrıntılı sürümünden önce test edildi: yıllar, sembol kırılımı ve düşüş tarihleri için fikri yeniden test et.": "Dieser Kandidat wurde vor dem ausführlichen Bericht getestet: teste die Idee erneut für Jahre, Symbole und Drawdown-Daten."
+    "Bu aday raporun ayrıntılı sürümünden önce test edildi: yıllar, sembol kırılımı ve düşüş tarihleri için fikri yeniden test et.": "Dieser Kandidat wurde vor dem ausführlichen Bericht getestet: teste die Idee erneut für Jahre, Symbole und Drawdown-Daten.",
+    "Keşif listesi": "Entdeckungsliste",
+    "Kaydedilecek ad": "Name zum Speichern",
+    "Fikrin bulunduğu liste; çapraz testte bu semboller sayıma girmez": "Die Liste, in der die Idee gefunden wurde; diese Symbole zählen im Kreuztest nicht mit",
+    "Seçili adayı sağdaki \"Kaydet\" ile adlandırıp buraya ekle; \"Çapraz test\" onu başka listelerde dener. Atölyede kaydettiğin stratejiler de burada görünür.": "Gib dem ausgewählten Kandidaten rechts mit \"Speichern\" einen Namen und füge ihn hier hinzu; \"Kreuztest\" prüft ihn auf anderen Listen. In der Werkstatt gespeicherte Strategien erscheinen ebenfalls hier.",
+    "Henüz kayıtlı strateji yok. Bir aday seçip sağdaki \"Kaydet\"e bas.": "Noch keine gespeicherten Strategien. Wähle einen Kandidaten und drücke rechts auf \"Speichern\"."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -2627,6 +2632,9 @@
       "Düşüş": "Abwärts",
       "Yüksek": "Hoch",
       "Düşük": "Niedrig"
+    },
+    "#kayitli-fikirler": {
+      "Kaydedildi": "Gespeichert"
     }
   },
   "patterns": {
@@ -3337,6 +3345,7 @@
     "{} aday tarandı (neden × yön × gecikme), {} tanesi bulma döneminde şans düzeltmesinden geçti, {} tanesi doğrulamaya çıktı, {} tanesi destekleniyor.": "{1} Kandidaten geprüft (Ursache × Richtung × Verzögerung), {2} bestanden die Zufallskorrektur im Entdeckungszeitraum, {3} gingen in die Validierung, {4} werden gestützt.",
     "Al-tut'tan iyi yıl: {} / {}": "Jahre besser als Buy & Hold: {1} / {2}",
     "{} işlem günü": "{1} Handelstage",
-    "Her sembol tek başına; işlem maliyeti ve nakit faizi hariç. Al-tut'tan iyi sembol: {} / {}": "Jedes Symbol einzeln; ohne Handelskosten und Zinsen auf Barmittel. Symbole besser als Buy & Hold: {1} / {2}"
+    "Her sembol tek başına; işlem maliyeti ve nakit faizi hariç. Al-tut'tan iyi sembol: {} / {}": "Jedes Symbol einzeln; ohne Handelskosten und Zinsen auf Barmittel. Symbole besser als Buy & Hold: {1} / {2}",
+    "Kaydedildi: {}": "Gespeichert: {1}"
   }
 }
