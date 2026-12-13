@@ -33,8 +33,8 @@ PASSES = (("her hareket", 0.1, None), ("büyük hareket", 0.1, TAIL), ("nadir ne
 MIN_BIG = 10  # iki yöndeki büyük hareket toplamı bundan azsa etiket "yetersiz"
 ORDER = {"destekleniyor": 0, "belirsiz": 1, "desteklenmiyor": 2, "ters": 3}
 NOTE = ("{screened} aday tarandı, {finalists} zincir doğrulamaya çıktı, {supported} tanesi destekleniyor. Geniş arama "
-        "şansla anlamlı görünen çok sayıda zincir üretir; bu yüzden sonuç iki düzeltmeden geçti (2000–2017'de bütün "
-        "adaylar, 2018 sonrasında bütün finalistler ve her adım tek tek). Desteklenen zincir de adaydır: ileri teste "
+        "şansla anlamlı görünen çok sayıda zincir üretir; bu yüzden sonuç iki düzeltmeden geçti (bulma döneminde bütün "
+        "adaylar, doğrulama döneminde bütün finalistler ve her adım tek tek). Desteklenen zincir de adaydır: ileri teste "
         "ekleyip gerçek zamanlı izlemeden karar için kullanma. Öngörü gücü nedensellik değildir.")
 
 
@@ -85,6 +85,7 @@ def run(panel: pd.DataFrame, cause: dict, symbols: pd.DataFrame | None, register
     else:
         passes = list(PASSES)
     lags = [tuple(lag) for lag in (lags or LAGS)]
+    split = trials.split_date(register.path.parent)  # G-740: bir kez okunur; iş sürerken ayar değişse de geçişler aynı
     chains, summary, total = [], [], 0
     for number, (name, quantile, tail) in enumerate(passes, 1):
         items = search.pool(panel, symbols, lags=lags, tails=(tail,), market_by_exchange=market_by_exchange)
@@ -94,6 +95,7 @@ def run(panel: pd.DataFrame, cause: dict, symbols: pd.DataFrame | None, register
                 progress({"pass": number, "passes": len(passes), "name": name, "screened": before + count})
 
         result = search.search(panel, {**cause, "quantile": quantile}, None, register=register, depth=depth, beam=BEAM,
+                               split=split,
                                keep=keep, lags=lags, candidates=items, family=FAMILY, source=SOURCE, conditional=True,
                                label=f"derin arama: {name}", progress=report)
         total += result["screened"]

@@ -38,6 +38,9 @@ def temporary_results_db(tmp_path, monkeypatch):
     (tmp_path / "test_cache").mkdir(exist_ok=True)
     # G-045: testlerdeki kısa sahte veride sabit final sınırı (2024-11-29) yerine kayan 2 yıl kullanılır.
     monkeypatch.setenv("VELA_HOLDOUT_START", "")
+    # G-740: nedensellik testlerinin sahte verisi 2001–2024 arası; bulma/doğrulama ayrımı onlarda 2018-01-01 kalır
+    # (varsayılan 2024-11-29 o veride doğrulamayı boşaltırdı). Ayrımı deneyen testler bu değişkeni siler.
+    monkeypatch.setenv("VELA_NEDENSELLIK_AYRIM", "2018-01-01")
     # G-098: testler gerçek Gemini anahtarlarını görmez (ortam değişkeni ya da depodaki anahtarlar.env).
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("GEMINI_UCRETLI_API_KEY", raising=False)

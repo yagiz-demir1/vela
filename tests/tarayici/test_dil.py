@@ -390,7 +390,7 @@ def test_english_causal_page_shows_no_turkish_text(app):
     app.page.wait_for_selector("#nd-sonuc .nd-kart")
     card = app.page.inner_text("#nd-sonuc .nd-kart")
     assert "2000–2017 (discovery)" in card and "Chance correction" in card and "BIST/Energy" in card
-    assert app.page.inner_text("#nd-sonuc .nd-ozet").startswith("In 2000–2017")
+    assert app.page.inner_text("#nd-sonuc .nd-ozet").startswith("In the discovery period (2000–2017)")
     for button, result in (("#nd-degisim", "#nd-degisim-sonuc"), ("#nd-ters", "#nd-ters-sonuc"),
                            ("#nd-ortak", "#nd-ortak-sonuc")):
         app.page.click(button)

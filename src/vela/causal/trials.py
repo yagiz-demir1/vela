@@ -3,8 +3,12 @@
 Neden: bir zincir ne kadar çok denemeyle bulunduysa p-değeri o kadar az şey söyler. Bu yüzden:
 1. **Her deneme kaydedilir** (`Register`, JSON satırları): kim önerdi (`hipotez`, `arama`, `gemini`), tarif, bulma ve
    doğrulama p-değerleri, hüküm. Aramada ve yapay zeka önerisinde her aday bir denemedir.
-2. **Bulma dönemi** 2000–2017, **doğrulama dönemi** 2018'den bugüne (`DISCOVERY`, `CONFIRMATION`). Zincir önce bulma
-   döneminde ölçülür; sonra aynı tarif, hiç değiştirilmeden, doğrulama döneminde tekrar ölçülür.
+2. **Bulma dönemi** 2000'den ayrım tarihinin önceki gününe, **doğrulama dönemi** ayrım tarihinden bugüne (`periods`).
+   Zincir önce bulma döneminde ölçülür; sonra aynı tarif, hiç değiştirilmeden, doğrulama döneminde tekrar ölçülür.
+   Ayrım tarihi ayardır (G-740, Yağız 13.12): varsayılanı stratejilerin sabit final sınırı `config.HOLDOUT_START`
+   (2024-11-29), böylece iki araç aynı görülmemiş dönemi kullanır. Kayıt satırı kendi ayrımını (`split`) saklar;
+   alanı olmayan eski satırlar 2018-01-01 ayrımıyla ölçülmüştür (`LEGACY_SPLIT`). Hükümler yeniden hesaplanmaz: eski
+   doğrulama dönemi yeni ayrımda bulma dönemine girer, aynı zinciri yeniden ölçmek yeni bir denemedir.
 3. **Benjamini-Hochberg:** kayıttaki bütün denemelerin bulma p-değerleri birlikte düzeltilir (yanlış keşif oranı
    `q`, varsayılan 0,05). Düzeltmeye giren p, kümelenme düzeltmeli normal yaklaşımı (`p_analytic`, G-147): kaydırma testi 1/1001'den küçük p
    veremez ve büyük ailede hiçbir şey geçemezdi. Kaydırma p'si ayrıca < 0,05 olmalı (kümelenme kontrolü). Yeni deneme eklendikçe eskilerin düzeltilmiş değeri de değişir; `fdr_table` güncel hâli verir.
@@ -39,10 +43,15 @@ from pathlib import Path
 
 import pandas as pd
 
+from vela import config
 from vela.causal import chain
 
-DISCOVERY = ("2000-01-01", "2017-12-31")
-CONFIRMATION = ("2018-01-01", None)
+START = "2000-01-01"
+DEFAULT_SPLIT = config.HOLDOUT_START  # G-740: stratejilerin final sınırıyla aynı gün
+LEGACY_SPLIT = "2018-01-01"  # 13.12'ye kadar sabitti; `split` alanı olmayan kayıt satırları bununla ölçüldü
+MIN_SPLIT = "2005-01-01"  # bulma dönemi en az 5 yıl
+MIN_CONFIRMATION_DAYS = 365  # doğrulama dönemi en az 1 yıl
+SETTINGS = "ayarlar.json"
 Q = 0.05
 ALPHA = 0.05
 KEPT_P = 0.2  # geniş aramada kayda tek tek yazılan en büyük tarama p'si; üstü sadece sayılır (`screened_more`)
@@ -51,6 +60,71 @@ NOTE = ("Öngörü gücü nedensellik değildir: ortak bir üçüncü neden ayn�
         "{n} denemeyle birlikte Benjamini-Hochberg ile düzeltildi. Doğrulama dönemi tek kullanımlıktır: tarif "
         "değişirse yeni denemedir.")
 FILE = "denemeler.jsonl"
+
+
+def periods(split: str) -> tuple[tuple[str, str], tuple[str, None]]:
+    """(bulma, doğrulama) dönemi: bulma ayrımın önceki gününde biter, doğrulama ayrım gününde başlar."""
+    day = pd.Timestamp(split)
+    return (START, (day - pd.Timedelta(days=1)).strftime("%Y-%m-%d")), (day.strftime("%Y-%m-%d"), None)
+
+
+def _day_text(text: str, edge: str) -> str:
+    """Yıl başı / yıl sonu gün sadece yılla yazılır (2018-01-01 → "2018"), öbürü gün.ay.yıl."""
+    day = pd.Timestamp(text)
+    return str(day.year) if day.strftime("%m-%d") == edge else day.strftime("%d.%m.%Y")
+
+
+def period_text(period) -> str:
+    """Dönem etiketi: ("2000-01-01", "2024-11-28") → "2000–28.11.2024"; ("2024-11-29", None) → "29.11.2024–"."""
+    start, end = (list(period) + [None, None])[:2] if period else (None, None)
+    return (f"{_day_text(start, '01-01') if start else ''}–{_day_text(end, '12-31') if end else ''}")
+
+
+def split_bounds(today: str | None = None) -> tuple[str, str]:
+    """Seçilebilen en erken ve en geç ayrım (doğrulama en az `MIN_CONFIRMATION_DAYS` gün sürsün)."""
+    latest = pd.Timestamp(today or pd.Timestamp.today().normalize()) - pd.Timedelta(days=MIN_CONFIRMATION_DAYS)
+    return MIN_SPLIT, latest.strftime("%Y-%m-%d")
+
+
+def _valid_split(value, today: str | None = None) -> str:
+    try:
+        day = pd.Timestamp(str(value))
+    except ValueError as exc:
+        raise ValueError(f"Ayrım tarihi okunamadı: {value}") from exc
+    text = day.strftime("%Y-%m-%d")
+    low, high = split_bounds(today)
+    if not low <= text <= high:
+        raise ValueError(f"Ayrım tarihi {low} ile {high} arasında olmalı (bulma en az 5 yıl, doğrulama en az 1 yıl).")
+    return text
+
+
+def default_split() -> str:
+    """Ayar kaydedilmemişse kullanılan ayrım: `VELA_NEDENSELLIK_AYRIM` (testler) ya da `DEFAULT_SPLIT`."""
+    return os.environ.get("VELA_NEDENSELLIK_AYRIM") or DEFAULT_SPLIT
+
+
+def _settings_path(folder) -> Path:
+    return Path(folder if folder is not None else (os.environ.get("VELA_NEDENSELLIK_DIR") or DEFAULT_DIR)) / SETTINGS
+
+
+def split_date(folder=None) -> str:
+    """Kayıt klasöründeki ayardan ayrım tarihi; dosya yoksa ya da bozuksa `default_split()`."""
+    try:
+        return _valid_split(json.loads(_settings_path(folder).read_text(encoding="utf-8"))["ayrim"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return default_split()
+
+
+def save_split(value: str | None, folder=None, *, today: str | None = None) -> str:
+    """Ayrımı kaydeder (boş: ayarı siler, varsayılana döner). Geçersiz tarih → ValueError. Döner: geçerli ayrım."""
+    path = _settings_path(folder)
+    if value in (None, ""):
+        path.unlink(missing_ok=True)
+        return default_split()
+    text = _valid_split(value, today)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"ayrim": text}), encoding="utf-8")
+    return text
 
 
 def benjamini_hochberg(pvalues: list[float], q: float = Q) -> tuple[list[bool], list[float]]:
@@ -247,7 +321,8 @@ def fdr_table(register: Register, q: float = Q) -> list[dict]:
         table.append({"id": row.get("id"), "source": row.get("source"), "label": row.get("label"),
                       "p_discovery": row.get("p_discovery"), "q_value": q_value, "passed": ok,
                       "verdict": original, "verdict_now": now, "suspicious": row.get("suspicious"),
-                      "family": size, "family_name": name})
+                      "family": size, "family_name": name, "split": row.get("split") or LEGACY_SPLIT,
+                      "n_confirmation": row.get("n_confirmation")})
     return table
 
 
@@ -286,13 +361,15 @@ def verdict(discovery: dict, confirmation: dict, fdr_passed: bool, alpha: float 
 
 
 def evaluate(panel: pd.DataFrame, spec: dict, register: Register, *, source: str = "hipotez", q: float = Q,
-             label: str | None = None, family: str | None = None) -> dict:
+             label: str | None = None, family: str | None = None, split: str | None = None) -> dict:
     """Zinciri bulma ve doğrulama döneminde ölçer, denemeyi kaydeder, FDR'yi ailesindeki herkesle birlikte uygular.
 
     `family` (G-370): adlı aile (ör. "derin"); bulma düzeltmesi o ailenin içinde, doğrulama p'si ailenin bütün
-    finalistleriyle birlikte düzeltilir (`holdout`)."""
-    discovery = chain.run_chain(panel, spec, period=DISCOVERY)
-    confirmation = chain.run_chain(panel, spec, period=CONFIRMATION)
+    finalistleriyle birlikte düzeltilir (`holdout`). `split`: ayrım tarihi (yoksa kayıt klasöründeki ayar)."""
+    split = split or split_date(register.path.parent)
+    found_period, later_period = periods(split)
+    discovery = chain.run_chain(panel, spec, period=found_period)
+    confirmation = chain.run_chain(panel, spec, period=later_period)
     p_discovery = _direct_p(discovery, "p_analytic")  # FDR için çözünürlüğü sınırsız olan; kaydırma p'si ayrıca saklanır
     rows = register.all()
     pvalues = _family(rows, family)[0] + [p_discovery]
@@ -313,7 +390,7 @@ def evaluate(panel: pd.DataFrame, spec: dict, register: Register, *, source: str
         holdout = {"passed": conf_passed[-1], "q_value": conf_adjusted[-1], "p_value": p_holdout, "family": len(conf_p)}
     decision, reason = verdict(discovery, confirmation, fdr["passed"],
                                holdout_passed=holdout is None or holdout["passed"], holdout_reason=holdout_reason)
-    record = register.add({"spec": spec, "source": source, "label": label, "p_discovery": p_discovery,
+    record = register.add({"spec": spec, "source": source, "label": label, "p_discovery": p_discovery, "split": split,
                            **({"family": family, "p_confirmation_fdr": p_holdout} if family is not None else {}),
                            "p_discovery_shift": _direct_p(discovery), "p_confirmation": _direct_p(confirmation),
                            "verdict": decision, "reason": reason,
@@ -322,6 +399,6 @@ def evaluate(panel: pd.DataFrame, spec: dict, register: Register, *, source: str
     return _clean({
         "id": record["id"], "spec": spec, "source": source, "label": label,
         "discovery": discovery, "confirmation": confirmation, "fdr": fdr, "trials": len(pvalues), "holdout": holdout,
-        "verdict": decision, "reason": reason,
+        "verdict": decision, "reason": reason, "split": split,
         "note": NOTE.format(n=len(pvalues)),
     })

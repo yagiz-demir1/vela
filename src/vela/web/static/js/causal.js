@@ -11,6 +11,7 @@ import { withPercent } from './format.js';
 import { bindPageButton, showPage } from './pages.js';
 import { loadAskTargets, localTime, setupAsk } from './causal-ask.js';
 import { searchable } from './select-search.js';
+import { periodText, setupSplit } from './causal-split.js';
 
 const VERDICTS = {
   destekleniyor: 'Destekleniyor', desteklenmiyor: 'Desteklenmiyor', ters: 'Ters yönde', belirsiz: 'Belirsiz',
@@ -336,7 +337,7 @@ function noChainCard(result) {
   const box = element('div', 'nd-kart nd-bos');
   box.dataset.durum = 'belirsiz';
   box.append(element('strong', '', 'Zincir bulunamadı'),
-    element('p', '', `${result.screened} aday tarandı; hiçbiri hem 2000–2017'de hem 2018 sonrasında şans düzeltmesini geçemedi. Arama takılmadı, sonuç bu.`));
+    element('p', '', `${result.screened} aday tarandı; hiçbiri hem bulma hem doğrulama döneminde şans düzeltmesini geçemedi. Arama takılmadı, sonuç bu.`));
   const tips = element('ul', 'soluk-not');
   if (result.target) tips.append(element('li', '', 'Hedefi boş bırak: motor nedenin en güçlü etkisini kendisi arar.'));
   tips.append(element('li', '', 'Nedenin yönünü değiştir (sert düşüş ↔ sert yükseliş).'),
@@ -408,10 +409,10 @@ export function chainDiagram(result) {
     const step = spec.steps[index - 1];
     arrow.append(svgNode('line', { x1, y1: y, x2, y2: y }),
       svgNode('polyline', { points: `${x2 - 7},${y - 5} ${x2},${y} ${x2 - 7},${y + 5}`, fill: 'none', stroke: 'currentColor' }),
-      svgNode('text', { x: mid, y: y - 22, 'text-anchor': 'middle' }, `2000–17: ${pct(found.p_cond, 0)} · taban ${pct(found.base_rate, 0)}`),
+      svgNode('text', { x: mid, y: y - 22, 'text-anchor': 'middle' }, `Bulma: ${pct(found.p_cond, 0)} · taban ${pct(found.base_rate, 0)}`),
       svgNode('text', { x: mid, y: y - 8, 'text-anchor': 'middle', class: 'nd-ok-alt' }, `n=${found.n} · ${step.lag[0]}–${step.lag[1]} gün`),
       svgNode('text', { x: mid, y: y + 20, 'text-anchor': 'middle', class: 'nd-ok-alt' },
-        `2018–: ${pct(later.p_cond, 0)} · taban ${pct(later.base_rate, 0)}`));
+        `Doğrulama: ${pct(later.p_cond, 0)} · taban ${pct(later.base_rate, 0)}`));
     root.append(arrow);
   });
   return root;
@@ -419,9 +420,14 @@ export function chainDiagram(result) {
 
 // --- sonuç kartları -------------------------------------------------------------------------------------------------
 
+// G-740: dönem adları sonucun kendi tarihleriyle (ayrım ayarlanabilir; eski kayıtlar 2018 ayrımıyla ölçüldü)
+const foundTitle = (result) => `${periodText(result.discovery.period)} (bulma)`;
+const laterTitle = (result) => `${periodText(result.confirmation.period)} (doğrulama)`;
+const FEW_EVENTS = 30;
+
 function readingRows(result) {
   const rows = [];
-  for (const [name, part] of [['2000–2017 (bulma)', result.discovery], ['2018– (doğrulama)', result.confirmation]]) {
+  for (const [name, part] of [[foundTitle(result), result.discovery], [laterTitle(result), result.confirmation]]) {
     const d = part.direct;
     rows.push([name, String(d.n), pct(d.p_chain), pct(d.base_rate), pct(part.markov.p_chain), num(d.p_value),
       d.survivors.join(' → ')]);
@@ -459,6 +465,10 @@ function resultCard(result) {
   if (result.contaminated) box.append(element('p', 'soluk-not nd-uyari', result.contamination_note));
   if (result.discovery.suspicious || result.confirmation.suspicious) {
     box.append(element('p', 'soluk-not nd-uyari', 'Şüpheli: adımların çarpımı ile doğrudan yol tutmuyor ya da örnek az; ara adım gerçek aracı olmayabilir.'));
+  }
+  const laterEvents = result.confirmation.direct.n;
+  if (laterEvents < FEW_EVENTS) {
+    box.append(element('p', 'soluk-not nd-uyari', `Doğrulama döneminde ${laterEvents} olay var (30'dan az): hüküm verilemez. Ayrım tarihini geriye almak doğrulamayı uzatır.`));
   }
   box.append(chainDiagram(result), readingRows(result), stepRows(result));
   if (result.summary) box.append(summaryPart(result));
@@ -605,7 +615,7 @@ function deepResult(result, tracked) {
   const nodes = [element('p', 'soluk-not', sentences(result.note)),
     element('p', 'soluk-not', `${result.passes.length} geçiş, ${decimalText(result.seconds, 0)} saniye. Hükümler: ${counts || '–'}`)];
   nodes.push(rows.length
-    ? table(['Hüküm', 'Zincir', 'Geçiş', '2000–2017: olasılık / taban', '2018–: olasılık / taban', 'Tabanın katı', 'Büyük hareket', ''], rows)
+    ? table(['Hüküm', 'Zincir', 'Geçiş', 'Bulma: olasılık / taban', 'Doğrulama: olasılık / taban', 'Tabanın katı', 'Büyük hareket', ''], rows)
     : element('p', 'soluk-not', 'Doğrulamaya çıkan zincir yok: bu nedenden sonra tutarlı bir yol bulunamadı.'));
   return nodes;
 }
@@ -921,8 +931,9 @@ async function loadRecords() {
     const tracked = new Set(trials.value.tracked ?? []);
     $('nd-denemeler').replaceChildren(
       element('p', 'soluk-not', `Ailede ${trials.value.family} deneme (taranan adaylar dahil). Yeni deneme eklendikçe eski sonuçların eşiği de yükselir.`),
-      table(['#', 'Kaynak', 'Not', 'Bulma p', 'Düzeltilmiş', 'Hüküm (bugün)', 'İleri test'], trials.value.rows.map((row) => [
-        String(row.id), t(row.source), dataSpan(row.label ?? ''), num(row.p_discovery), num(row.q_value),
+      table(['#', 'Kaynak', 'Not', 'Ayrım', 'Doğrulama olayı', 'Bulma p', 'Düzeltilmiş', 'Hüküm (bugün)', 'İleri test'], trials.value.rows.map((row) => [
+        String(row.id), t(row.source), dataSpan(row.label ?? ''), periodText([row.split, null]).slice(0, -1),
+        row.n_confirmation === null || row.n_confirmation === undefined ? '–' : String(row.n_confirmation), num(row.p_discovery), num(row.q_value),
         badge(VERDICTS[row.verdict_now] ?? row.verdict_now, verdictKind(row.verdict_now)),
         forwardButton(row, tracked)])));
   } else {
@@ -973,7 +984,8 @@ async function checkConfounders() {
       gemini: $('nd-ortak-gemini').checked, strong: strong() });
     const box = element('div', 'nd-kart');
     box.dataset.durum = result.discovery.verdict;
-    box.append(...confoundPart('2000–2017 (bulma)', result.discovery), ...confoundPart('2018– (doğrulama)', result.confirmation));
+    box.append(...confoundPart(`${periodText(result.discovery.period)} (bulma)`, result.discovery),
+      ...confoundPart(`${periodText(result.confirmation.period)} (doğrulama)`, result.confirmation));
     if (result.rejected?.length) {
       box.append(element('p', 'soluk-not', `Gemini'nin reddedilen önerileri: ${result.rejected.map((r) => t(r.reason)).join('; ')}`));
     }
@@ -1116,6 +1128,7 @@ export function setupCausalPage() {
   $('nd-guclu').addEventListener('change', () => {
     try { localStorage.setItem(STRONG_KEY, $('nd-guclu').checked ? '1' : '0'); } catch { /* saklama kapalı */ }
   });
+  setupSplit();
   $('nd-sert').addEventListener('click', runSharp);
   $('nd-hisseler').addEventListener('change', loadColumns);
   for (const button of document.querySelectorAll('#nedensellik .alt-sekme[data-bolum]')) {

@@ -24,6 +24,7 @@ arama ve Gemini önerisinde hiç yoktur.
   `gemini=true` ise aday serileri Gemini önerir (model ölçüm görmez; hata verirse bütün havuz taranır).
 - `POST /api/causal/deep`: derin aramayı arka planda başlatır (G-372; aynı anda tek iş); `GET /api/causal/deep`:
   ilerleme (geçiş, taranan aday) ve bitince sonuç.
+- `GET/PUT /api/causal/settings` {split}: bulma / doğrulama ayrım tarihi (G-740); boş → varsayılan (2024-11-29).
 - `GET  /api/causal/trials`: bütün denemelerin güncel FDR tablosu; `GET /api/causal/forward`: ileri kayıt durumu.
 - `GET  /api/causal/scorecard`: kaynağa göre YZ karnesi (G-172).
 - `GET  /api/causal/chain-card`: zincir karnesi, geçmiş hüküm ve ileri sonuç tek tabloda (G-205).
@@ -55,6 +56,10 @@ MARKETS = {"BIST": "close:XU100.IS", "XETRA": "close:^GDAXI", "NASDAQ": "close:^
 class ChainBody(BaseModel):
     spec: dict
     label: str | None = Field(None, max_length=300)
+
+
+class SettingsBody(BaseModel):
+    split: str | None = Field(None, max_length=20)
 
 
 class ForwardBody(BaseModel):
@@ -360,6 +365,24 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
         except Exception as error:  # model hatası (kota, ağ) ekranda okunur
             raise HTTPException(502, f"Gemini: {error}") from None
 
+    def settings_state() -> dict:
+        low, high = trials.split_bounds()
+        return {"split": trials.split_date(workspace.folder()), "default": trials.default_split(), "min": low,
+                "max": high, "today": pd.Timestamp.today().strftime("%Y-%m-%d"), "legacy": trials.LEGACY_SPLIT}
+
+    @app.get("/api/causal/settings")
+    def causal_settings() -> dict:
+        return settings_state()
+
+    @app.put("/api/causal/settings")
+    def causal_save_settings(body: SettingsBody, request: Request) -> dict:
+        check_own_page(request)
+        try:
+            trials.save_split(body.split, workspace.folder())
+        except ValueError as error:
+            raise HTTPException(400, str(error)) from None
+        return settings_state()
+
     @app.get("/api/causal/trials")
     def causal_trials() -> dict:
         reg = register()
@@ -576,8 +599,9 @@ def _confound_routes(app, *, table, checked_spec, make_ask, symbols, check_own_p
                     columns.append(item["column"])
                 reasons[item["column"]] = f"Gemini: {item['reason']}"
         try:
+            found, later = trials.periods(trials.split_date(workspace.folder()))
             periods = {name: confound.check(panel, spec, columns, period=period, reasons=reasons)
-                       for name, period in (("discovery", trials.DISCOVERY), ("confirmation", trials.CONFIRMATION))}
+                       for name, period in (("discovery", found), ("confirmation", later))}
         except ValueError as error:
             raise HTTPException(400, str(error)) from None
         return trials._clean({**periods, "proposed": proposed, "rejected": rejected, "note": confound.NOTE})

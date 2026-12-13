@@ -1,6 +1,6 @@
 """Sade zincir (G-371, Yağız 11.12): kullanıcı sadece nedeni (istersen hedefi) verir; gerisini motor ve Gemini seçer.
 
-- **Motor:** yön, gecikme ve ara adımları bulma döneminde (2000–2017) koşullu taramayla seçer (`search.search`,
+- **Motor:** yön, gecikme ve ara adımları bulma döneminde (ayrım tarihinden önce, `trials.periods`) koşullu taramayla seçer (`search.search`,
   `conditional=True`); her taranan aday "derin" ailesinde deneme sayılır, doğrulama finalistler arasında düzeltilir.
 - **Gemini (isteğe bağlı):** nedenle (ve hedefle) ekonomik bağı olabilecek en çok `MAX_SUGGESTED` seri önerir; sadece
   onlar taranır. Modele hiçbir ölçüm gösterilmez (sadece seri listesi): seçim veriden bağımsızdır, bu yüzden aday
@@ -25,8 +25,8 @@ MAX_SUGGESTED = 12
 SUGGEST_SCHEMA = {"type": "array", "items": {"type": "object", "properties": {
     "column": {"type": "string"}, "reason": {"type": "string"}}, "required": ["column", "reason"]}}
 ORDER = {"destekleniyor": 0, "belirsiz": 1, "desteklenmiyor": 2, "ters": 3}
-NOTE = ("Yönü, gecikmeyi ve ara adımları motor 2000–2017 verisinde seçti; taranan her aday deneme sayıldı ve sonuç "
-        "2018 sonrasında, bütün arama finalistleriyle birlikte düzeltilerek doğrulandı. Öngörü gücü nedensellik değildir.")
+NOTE = ("Yönü, gecikmeyi ve ara adımları motor bulma dönemi verisinde seçti; taranan her aday deneme sayıldı ve sonuç "
+        "doğrulama döneminde, bütün arama finalistleriyle birlikte düzeltilerek doğrulandı. Öngörü gücü nedensellik değildir.")
 
 
 def _way(cause: dict) -> str:
@@ -109,6 +109,7 @@ def auto_chain(panel: pd.DataFrame, cause: dict, symbols: pd.DataFrame | None, r
                 suggested = []
                 notes.append("Gemini zincire yetecek kadar seri önermedi; bütün havuz tarandı.")
     result = search.search(panel, cause, None, register=register, depth=depth, beam=BEAM, keep=KEEP, lags=lags,
+                           split=trials.split_date(register.path.parent),
                            candidates=items, family=FAMILY, source=SOURCE, conditional=True, target=target,
                            label="sade zincir")
     chains = sorted(result["chains"], key=lambda c: (ORDER.get(c["verdict"], 9),
