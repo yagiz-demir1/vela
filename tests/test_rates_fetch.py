@@ -122,11 +122,12 @@ def test_main_prints_a_line_per_currency_and_fails_on_errors(folder, monkeypatch
     monkeypatch.setattr(rates_fetch, "update_rates",
                         lambda: real_update(fake_fetch(source=without_tr), folder, today=TODAY))
     real_backfill = rates_fetch.backfill
-    monkeypatch.setattr(rates_fetch, "backfill", lambda: real_backfill(fake_fetch(source=OLD), folder))  # G-743
+    old = dict(OLD, DFEDTAR=OLD["DFEDTAR"] + "2025-12-10,3.75\n")  # bu testte USD dosyası 2025'te başlar
+    monkeypatch.setattr(rates_fetch, "backfill", lambda: real_backfill(fake_fetch(source=old), folder))  # G-743
     assert rates_fetch.main() == 1
     out = capsys.readouterr().out
     assert "faiz EUR (FRED ECBDFR): ayni" in out and "faiz TRY (BIS WS_CBPOL D.TR): hata" in out
-    assert "faiz geçmişi USD (FRED DFEDTAR): guncellendi (3 eski karar, sonuncusu 2008-10-29)" in out
+    assert "faiz geçmişi USD (FRED DFEDTAR): guncellendi (4 eski karar, sonuncusu 2025-12-10)" in out
     monkeypatch.setattr(rates_fetch, "update_rates", lambda: real_update(fake_fetch(), folder, today=TODAY))
     assert rates_fetch.main() == 0
 
@@ -141,6 +142,7 @@ def test_format_matches_the_existing_files(value, text):
 
 OLD = {
     "ECBDFR": fred("ECBDFR", [("1999-01-01", "2.00"), ("1999-01-04", "2.75"), ("1999-04-09", "1.50"),
+                              ("2008-10-08", "1.00"), ("2008-10-09", "1.50"),  # koridor daraltması: alınmaz
                               ("2014-06-10", "0.00"), ("2014-06-11", "-0.10"), ("2026-12-04", "2.50")]),
     "DFEDTAR": fred("DFEDTAR", [("1998-11-17", "4.75"), ("1999-06-30", "5.00"), ("2008-10-29", "1.00"),
                                 ("2008-12-15", "1.00")]),
@@ -172,11 +174,12 @@ def test_backfill_writes_old_decisions_beside_the_files_and_leaves_them_alone(fo
 
 
 def test_backfill_does_not_fetch_again_when_the_history_file_exists(folder):
+    (folder / "USD.csv").write_text("date,annual_pct\n2008-12-16,0.125\n", encoding="utf-8")
     rates_fetch.backfill(fake_fetch(source=OLD), folder)
     text = (folder / "gecmis" / "EUR.csv").read_text(encoding="utf-8")
     seen = []
     report = rates_fetch.backfill(fake_fetch(seen, OLD), folder)
-    assert seen == [] and all(entry["status"] == "ayni" for entry in report)
+    assert seen == [] and all(entry["status"] == "ayni" and "dokunulmadı" in entry["message"] for entry in report)
     assert (folder / "gecmis" / "EUR.csv").read_text(encoding="utf-8") == text
 
 
@@ -185,3 +188,14 @@ def test_backfill_error_in_one_currency_does_not_stop_the_others(folder):
     by = {entry["currency"]: entry for entry in report}
     assert by["EUR"]["status"] == "guncellendi" and by["TRY"]["status"] == "hata" and by["TRY"]["message"]
     assert not (folder / "gecmis" / "TRY.csv").exists()
+
+
+def test_backfill_refuses_a_source_that_stops_long_before_the_main_file(folder):
+    """Yarım gelen kaynak yazılmaz: yazılsaydı dosya bir daha indirilmez, eksik kalırdı."""
+    short = dict(OLD, ECBDFR=fred("ECBDFR", [("1999-01-01", "2.00"), ("2005-12-06", "1.25")]))
+    by = {entry["currency"]: entry for entry in rates_fetch.backfill(fake_fetch(source=short), folder)}
+    assert by["EUR"]["status"] == "hata" and "ulaşmıyor" in by["EUR"]["message"]
+    assert not (folder / "gecmis" / "EUR.csv").exists()
+    (folder / "USD.csv").unlink()
+    by = {entry["currency"]: entry for entry in rates_fetch.backfill(fake_fetch(source=OLD), folder)}
+    assert by["USD"]["status"] == "hata" and "ana dosya yok" in by["USD"]["message"]

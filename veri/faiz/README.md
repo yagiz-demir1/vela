@@ -38,3 +38,6 @@ indirir, varsa dokunmaz. Kaynaklar: TRY → BIS `WS_CBPOL` `D.TR`; EUR → FRED 
 - **JPY:** BIS bazı BoJ kararlarını yürürlük gününe yazar (ör. 24 Ocak 2025 kararı dosyada 27 Ocak); 2001–2006 ve 2013–2016 arasındaki miktar hedefli dönemlerde politika faizi tek bir sayı değildi, BIS'in yazdığı değer kullanılır. 2000'den beri 14 değişiklik var: olay ölçümü için yetersiz.
 - **GBP:** 2000'den beri 29 artırım, 28 indirim (12.12.2026); olay ölçümü eşiğinin (30) hemen altında.
 - **TRY eski kararlar:** 20 Mayıs 2010'dan önce politika faizi gecelik borçlanma faiziydi; o gün bir hafta repoya geçiş seride bir artırım gibi görünür (gerçek bir sıkılaştırma değildi). Akla yatkın olmayan değerlerin (2001 krizi) olduğu günler ve öncesi alınmaz.
+- **EUR eski kararlar:** 8 Ekim 2008 indirimi ve 9 Ekim 2008 koridor daraltması (mevduat faizi 3,25 → 2,75 → 3,25) alınmadı; ikincisi artırım değildi. İndirim 12 Kasım 2008 satırıyla görünür.
+- **Tarihler yürürlük günüdür, açıklama günü değil:** EUR'da (ana dosya dahil) karar genellikle açıklamadan birkaç gün sonra yürürlüğe girer (ör. 7 Nisan 2011 kararı 13 Nisan satırında); USD ana dosyasında toplantının ertesi günü, USD eski kararlarda (FRED `DFEDTAR`) FRED'in yazdığı gün. Olay ölçümünde ilk tepki bu yüzden olay gününden önce verilmiş olabilir.
+

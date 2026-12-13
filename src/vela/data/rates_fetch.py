@@ -23,6 +23,7 @@ from typing import Callable
 import pandas as pd
 
 from vela.data import download
+from vela.data.atomic import atomic_write_text
 from vela.data.macro_update import HEADERS
 from vela.data.rates import HISTORY_FOLDER, default_rates_dir
 from vela.data.rates_update import change_points, merge_rates, midpoint
@@ -42,6 +43,10 @@ SOURCES = {  # para birimi → kaynak açıklaması (özette ve README'de)
 # USD: 2008'den önce aralık yoktu, tek hedef vardı (FRED DFEDTAR). GBP ve JPY dosyaları zaten 1999'dan başlar.
 HISTORY_START = "1999-01-01"  # hizalı tablo 2000'de başlar; ilk satır o gün geçerli değerdir (olay sayılmaz)
 HISTORY_SOURCES = {"TRY": "BIS WS_CBPOL D.TR", "EUR": "FRED ECBDFR", "USD": "FRED DFEDTAR"}
+# ECB 8 Ekim 2008'de faizi indirdi, 9 Ekim'de faiz koridorunu daralttı: mevduat faizi bir günlüğüne 3,25 → 2,75 → 3,25
+# oldu. İkinci hareket artırım değildi; iki satır da alınmaz (indirim 12 Kasım 2008 satırıyla görünür).
+HISTORY_SKIP = {"EUR": ("2008-10-08", "2008-10-09")}
+HISTORY_GAP_DAYS = 45  # kaynak ana dosyanın ilk gününe bu kadar yaklaşmıyorsa eksik sayılır (yazılmaz)
 BIS_AREAS = {"TRY": ("TR", "2010-05-20"), "GBP": ("GB", "1999-01-01"), "JPY": ("JP", "1999-01-01")}  # alan, ilk gün
 
 
@@ -149,11 +154,15 @@ def backfill_currency(currency: str, folder: Path, fetch: Callable[[str], str]) 
     try:
         target = folder / HISTORY_FOLDER / f"{currency}.csv"
         main = folder / f"{currency}.csv"
-        if target.is_file() or not main.is_file():
-            entry["status"] = "ayni"
+        if not main.is_file():
+            raise ValueError(f"ana dosya yok: {main.name}")
+        if target.is_file():
+            entry.update(status="ayni", message="dosya var, dokunulmadı")
             return entry
         first = str(pd.read_csv(main, dtype={"date": str})["date"].iloc[0])
         daily = history_daily(currency, fetch).sort_index()
+        if daily.empty or (pd.Timestamp(first) - daily.index.max()).days > HISTORY_GAP_DAYS:
+            raise ValueError(f"kaynak dosyanın ilk gününe ({first}) ulaşmıyor")
         daily = daily[daily.index < pd.Timestamp(first)]
         bad = daily[(daily < LOW) | (daily > HIGH)]
         if not bad.empty:
@@ -167,9 +176,10 @@ def backfill_currency(currency: str, folder: Path, fetch: Callable[[str], str]) 
             daily = pd.concat([pd.Series([daily[daily.index <= start].iloc[-1]], index=[start]),
                                daily[daily.index > start]])
         points = change_points(daily)
+        points = points[~points["date"].isin(HISTORY_SKIP.get(currency, ()))]
         lines = [f"{row.date},{format_rate(float(row.annual_pct))}" for row in points.itertuples(index=False)]
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text("date,annual_pct\n" + "\n".join(lines) + "\n", encoding="utf-8")
+        atomic_write_text(target, "date,annual_pct\n" + "\n".join(lines) + "\n")
         entry.update(status="guncellendi", added=len(lines), last_date=points["date"].iloc[-1])
     except Exception as exc:  # bir paranın hatası diğerlerini durdurmaz
         entry["message"] = f"{type(exc).__name__}: {exc}"
