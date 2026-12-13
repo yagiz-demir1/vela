@@ -6,6 +6,7 @@ Ağa çıkılmaz: sahte fiyatlar `test_assumptions_api.frame`'den (USDTRY=X yük
 import os
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
 from test_assumptions_api import MA, OWN, expected, frame, make, run  # noqa: F401  (make: fikstür)
@@ -69,7 +70,7 @@ def test_index_benchmark_falls_back_for_the_index_itself_and_unknown_markets(mak
     assert market_index("GC=F") is None and market_index("AAPL") == "^GSPC" and market_index("SAP.DE") == "^GDAXI"
 
 
-def test_cash_benchmark_compounds_the_policy_rate(make):
+def test_cash_benchmark_compounds_the_policy_rate_and_has_zero_sharpe(make):
     (Path(os.environ["VELA_FAIZ_DIR"]) / "TRY.csv").write_text("date,annual_pct\n2010-01-01,20\n", encoding="utf-8")
     body = compare(make(), "cash").json()
     assert body["benchmark_label"] == "Mevduat (politika faizi)"
@@ -77,6 +78,14 @@ def test_cash_benchmark_compounds_the_policy_rate(make):
     rf = cash_series(days, "TRY", "TRY")["risk_free"]
     assert body["benchmark"]["total_return"] == pytest.approx((1 + rf).prod() / (1 + rf.iloc[0]) - 1, rel=1e-6)
     assert body["benchmark"]["total_return"] > 0
+    # İnceleme düzeltmesi (11.12): mevduat neredeyse oynamaz, ham Sharpe'ı 15–20 çıkar ve fark testi anlamsız olur.
+    # Kendi faizine göre Sharpe 0; fark testi stratejinin mevduata göre Sharpe'ıdır. (Aynı istek; 13.12'de birleştirildi.)
+    assert body["benchmark"]["sharpe"] == pytest.approx(0.0, abs=1e-9)
+    test = body["sharpe_test"]
+    assert test is not None and abs(test["diff"]) < 5  # ham seriyle ~-15 çıkıyordu
+    returns = pd.Series([p["value"] for p in body["equity"]]).pct_change().dropna()
+    excess = returns.to_numpy() - rf.to_numpy()[-len(returns):]
+    assert test["diff"] == pytest.approx(excess.mean() / excess.std(ddof=1) * 252 ** 0.5, rel=1e-6)
 
 
 def test_unknown_benchmark_is_422(make):
@@ -90,21 +99,6 @@ def test_cash_benchmark_without_rate_data_stays_buy_and_hold(make):
 
 
 # İnceleme düzeltmeleri (11.12): mevduat Sharpe'ı, geçmişteki karşılaştırma adı, kur çiftinin üçüncü parada ölçümü.
-
-def test_cash_benchmark_sharpe_is_zero_and_the_test_is_against_the_deposit(make):
-    """Mevduat neredeyse oynamaz: ham Sharpe'ı 15–20 çıkar ve fark testi anlamsız olur. Kendi faizine göre Sharpe 0."""
-    (Path(os.environ["VELA_FAIZ_DIR"]) / "TRY.csv").write_text("date,annual_pct\n2010-01-01,20\n", encoding="utf-8")
-    client = make()
-    body = compare(client, "cash").json()
-    assert body["benchmark"]["sharpe"] == pytest.approx(0.0, abs=1e-9)
-    test = body["sharpe_test"]
-    assert test is not None and abs(test["diff"]) < 5  # ham seriyle ~-15 çıkıyordu
-    rf = cash_series(frame("GARAN.IS").index, "TRY", "TRY")["risk_free"]
-    returns = (lambda points: __import__("pandas").Series([p["value"] for p in points]).pct_change().dropna())(
-        body["equity"])
-    excess = returns.to_numpy() - rf.to_numpy()[-len(returns):]
-    want = excess.mean() / excess.std(ddof=1) * 252 ** 0.5  # stratejinin mevduata göre Sharpe'ı
-    assert test["diff"] == pytest.approx(want, rel=1e-6)
 
 
 def test_history_records_which_benchmark_was_used(make):

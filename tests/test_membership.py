@@ -166,12 +166,15 @@ def test_former_members_since_and_missing_note(tmp_path):
     assert membership.missing_former_note("BIST30", ["X.IS"]) is None  # geçmişi yüklenmemiş liste: ilk not yeter
 
 
-def _count(index: str, day: str, events, catalog) -> int:
+def _counts(index: str, days: list[str], events, catalog) -> dict[str, int]:
+    """Her gün için üye sayısı. Sembol başına bir kez hesaplanır (eskiden gün başına ayrı: 13.12, G-700)."""
     current = {row.symbol for row in catalog.itertuples() if index in list(row.indices)}
-    symbols = set(events[events["index"] == index]["symbol"]) | current
-    dates = pd.DatetimeIndex([day])
-    return sum(bool(membership.member_mask(index, s, dates, current=s in current, events=events).iloc[0])
-               for s in symbols)
+    own = events[events["index"] == index]
+    dates = pd.DatetimeIndex(days)
+    total = pd.Series(0, index=dates)
+    for symbol in set(own["symbol"]) | current:
+        total += membership.member_mask(index, symbol, dates, current=symbol in current, events=own).astype(int)
+    return dict(zip(days, total.tolist()))
 
 
 def test_repository_history_rebuilds_plausible_member_counts():
@@ -180,11 +183,10 @@ def test_repository_history_rebuilds_plausible_member_counts():
     from vela.data.symbols import load_symbols
 
     events, catalog = membership.load_events(), load_symbols()
-    for day in ("1996-06-03", "2008-06-02", "2020-06-01", "2026-12-10"):
-        assert 480 <= _count("SP500", day, events, catalog) <= 510, day
-    for day, low, high in (("2000-01-03", 30, 30), ("2005-06-01", 30, 30), ("2015-06-01", 30, 30),
-                           ("2021-06-01", 30, 30), ("2022-06-01", 40, 40), ("2026-12-10", 40, 40)):
-        assert low <= _count("DAX40", day, events, catalog) <= high, day
+    for day, count in _counts("SP500", ["1996-06-03", "2008-06-02", "2020-06-01", "2026-12-10"], events, catalog).items():
+        assert 480 <= count <= 510, (day, count)
+    expected = {"2000-01-03": 30, "2005-06-01": 30, "2015-06-01": 30, "2021-06-01": 30, "2022-06-01": 40, "2026-12-10": 40}
+    assert _counts("DAX40", list(expected), events, catalog) == expected
 
 
 def test_batch_on_list_with_loaded_history_notes_only_missing_former_members(tmp_path, monkeypatch):

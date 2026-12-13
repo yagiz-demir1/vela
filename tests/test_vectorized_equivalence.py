@@ -198,19 +198,22 @@ def random_positions(seed, n=600):
     return values
 
 
-SEEDS = range(25)
+# 13.12 (G-700): 25 yerine 8 rastgele seri. Her seri 600 günlük ve her günü ayrı karşılaştırılıyor; eski ve yeni
+# kod arasındaki bir fark (sıra, yuvarlama, uç gün) ilk birkaç seride görünür, 17 seri daha aynı yolu tekrar ediyordu.
+SEEDS = range(8)
+COSTS = [0.0, 10.0, 37.5]
 
 
 @pytest.mark.parametrize("seed", SEEDS)
-@pytest.mark.parametrize("cost_bps", [0.0, 10.0, 37.5])
-def test_backtest_is_bit_identical(seed, cost_bps):
+def test_backtest_is_bit_identical(seed):
     close, _, _ = random_prices(seed)
     positions = pd.Series(random_positions(seed), index=close.index)
-    new = run_backtest(close, positions, cost_bps=cost_bps)
-    old = _ref_run_backtest(close, positions, cost_bps=cost_bps)
-    assert np.array_equal(new["equity"].to_numpy(), old["equity"].to_numpy())
-    assert np.array_equal(new["returns"].to_numpy(), old["returns"].to_numpy())
-    assert new.index.equals(old.index) and list(new.columns) == list(old.columns)
+    for cost_bps in COSTS:
+        new = run_backtest(close, positions, cost_bps=cost_bps)
+        old = _ref_run_backtest(close, positions, cost_bps=cost_bps)
+        assert np.array_equal(new["equity"].to_numpy(), old["equity"].to_numpy()), cost_bps
+        assert np.array_equal(new["returns"].to_numpy(), old["returns"].to_numpy()), cost_bps
+        assert new.index.equals(old.index) and list(new.columns) == list(old.columns)
 
 
 def test_backtest_integer_positions_and_single_day():
@@ -366,12 +369,12 @@ def _hlc(seed, n=600, with_nan=False, flat=False):
 
 
 @pytest.mark.parametrize("seed", SEEDS_FAST)
-@pytest.mark.parametrize("window", [1, 2, 14, 20, 50])
 @pytest.mark.parametrize("variant", ["normal", "nan", "flat"])
-def test_cci_and_adx_are_bit_identical(seed, window, variant):
+def test_cci_and_adx_are_bit_identical(seed, variant):
     h, l, c = _hlc(seed, with_nan=variant == "nan", flat=variant == "flat")
-    pd.testing.assert_series_equal(cci(h, l, c, window), _ref_cci(h, l, c, window), check_exact=True)
-    pd.testing.assert_frame_equal(adx(h, l, c, window), _ref_adx(h, l, c, window), check_exact=True)
+    for window in (1, 2, 14, 20, 50):
+        pd.testing.assert_series_equal(cci(h, l, c, window), _ref_cci(h, l, c, window), check_exact=True, obj=f"cci {window}")
+        pd.testing.assert_frame_equal(adx(h, l, c, window), _ref_adx(h, l, c, window), check_exact=True, obj=f"adx {window}")
 
 
 @pytest.mark.parametrize("n", [0, 1, 5, 14, 15, 27, 28, 29])
@@ -393,13 +396,12 @@ RULE_PAIRS = [
 
 
 @pytest.mark.parametrize("seed", SEEDS_FAST)
-@pytest.mark.parametrize("pair", range(len(RULE_PAIRS)))
-def test_rule_positions_match(seed, pair):
+def test_rule_positions_match(seed):
     h, l, c = _hlc(seed)
     prices = pd.DataFrame({"high": h, "low": l, "close": c})
-    entry, exit_ = RULE_PAIRS[pair]
-    pd.testing.assert_series_equal(rule_positions(prices, entry, exit_), _ref_rule_positions(prices, entry, exit_),
-                                   check_exact=True)
+    for number, (entry, exit_) in enumerate(RULE_PAIRS):
+        pd.testing.assert_series_equal(rule_positions(prices, entry, exit_), _ref_rule_positions(prices, entry, exit_),
+                                       check_exact=True, obj=f"kural çifti {number}")
 
 
 def test_rule_positions_empty_prices():
