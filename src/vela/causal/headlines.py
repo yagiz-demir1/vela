@@ -81,7 +81,9 @@ FEEDS: tuple[news.Source, ...] = (
     news.Source("nyt_dunya", "New York Times World", "US", url="https://rss.nytimes.com/services/xml/rss/nyt/World.xml"),
     news.Source("dw", "DW News", "DE", url="https://rss.dw.com/rdf/rss-en-top"),
     # G-780 (Yağız 13.12): resmi kurumlar, Türk ekonomi basını, Asya; ABD ve Avrupa basını, Orta Doğu, Rusya.
-    # Adresler GitHub makinesinde denenir (`headline_log --dene`); okunamayanlar çıkarılır.
+    # Adresler GitHub makinesinde denendi (`headline_log --dene`, 13.12). Okunamadığı için çıkarılanlar: BLS ve OPEC (403),
+# IMF ve Yahoo Finance (404, iki adres daha denendi), Times of Israel ve Arab News (403), eski WSJ akışı (2025'te durmuş),
+# NTV Ekonomi (Ekim'den beri yeni başlık yok). Resmi kurumlar kayıtta `news.SOURCES`'tan gelir (`headline_log.OFFICIAL`).
     news.Source("dunya", "Dünya gazetesi", "TR", url="https://www.dunya.com/rss"),
     news.Source("hurriyet_ekonomi", "Hürriyet Ekonomi", "TR", url="https://www.hurriyet.com.tr/rss/ekonomi"),
     news.Source("nikkei_asia", "Nikkei Asia", "JP", url="https://asia.nikkei.com/rss/feed/nar"),
@@ -98,25 +100,21 @@ FEEDS: tuple[news.Source, ...] = (
     news.Source("moscow_times", "The Moscow Times", "NL", url="https://www.themoscowtimes.com/rss/news"),
     news.Source("meduza", "Meduza (İngilizce)", "LV", url="https://meduza.io/rss/en/all"),
     news.Source("kyiv_independent", "Kyiv Independent", "UA", url="https://kyivindependent.com/news-archive/rss/"),
-    news.Source("deneme_imf1", "IMF 1", "US", url="https://www.imf.org/en/News/RSS?language=eng"),
-    news.Source("deneme_imf2", "IMF 2", "US", url="https://www.imf.org/en/Publications/RSS?language=eng"),
-    news.Source("deneme_yahoo1", "Yahoo 1", "US", url="https://finance.yahoo.com/rss/topstories"),
-    news.Source("deneme_yahoo2", "Yahoo 2", "US", url="https://finance.yahoo.com/news/rss"),
-    news.Source("deneme_jpost", "JPost", "IL", url="https://www.jpost.com/rss/rssfeedsfrontpage.aspx"),
-    news.Source("deneme_national", "The National", "AE", url="https://www.thenationalnews.com/arc/outboundfeeds/rss/?outputType=xml"),
-    news.Source("deneme_aawsat", "Asharq Al-Awsat", "SA", url="https://english.aawsat.com/feed"),
-    news.Source("deneme_ekonomim", "Ekonomim", "TR", url="https://www.ekonomim.com/rss"),
-    news.Source("deneme_haberturk", "Habertürk Ekonomi", "TR", url="https://www.haberturk.com/rss/ekonomi.xml"),
-    news.Source("deneme_wsj", "WSJ", "US", url="https://feeds.content.dowjones.io/public/rss/RSSWorldNews"),
-    news.Source("deneme_treasury", "US Treasury", "US", url="https://home.treasury.gov/news/press-releases/feed"),
-    news.Source("deneme_ecb", "ECB press", "DE", url="https://www.ecb.europa.eu/rss/press.html"),
-    news.Source("deneme_haaretz", "Haaretz", "IL", url="https://www.haaretz.com/srv/haaretz-latest-headlines"),
-    news.Source("deneme_cnbce", "CNBC-e", "TR", url="https://www.cnbce.com/rss"),
+    news.Source("jpost", "Jerusalem Post", "IL", url="https://www.jpost.com/rss/rssfeedsfrontpage.aspx"),
+    news.Source("the_national", "The National (BAE)", "AE", url="https://www.thenationalnews.com/arc/outboundfeeds/rss/?outputType=xml"),
+    news.Source("asharq_alawsat", "Asharq Al-Awsat (İngilizce)", "SA", url="https://english.aawsat.com/feed"),
+    news.Source("ekonomim", "Ekonomim", "TR", url="https://www.ekonomim.com/rss"),
+    news.Source("haberturk_ekonomi", "Habertürk Ekonomi", "TR", url="https://www.haberturk.com/rss/ekonomi.xml"),
+    news.Source("wsj_dunya", "Wall Street Journal World", "US", url="https://feeds.content.dowjones.io/public/rss/RSSWorldNews"),
+    news.Source("haaretz", "Haaretz", "IL", url="https://www.haaretz.com/srv/haaretz-latest-headlines"),
+    news.Source("cnbce", "CNBC-e", "TR", url="https://www.cnbce.com/rss"),
+    news.Source("scmp_ekonomi", "South China Morning Post Economy", "HK", url="https://www.scmp.com/rss/92/feed"),
 )
 POLITICAL = frozenset({"aa_guncel", "aa_dunya", "trt_gundem", "trt_dunya", "bbc_dunya", "aljazeera", "guardian_dunya",
                        "nyt_dunya", "dw", "wsj_dunya", "ft_dunya", "npr_dunya", "politico", "politico_avrupa",
                        "euronews", "france24", "middle_east_eye", "times_of_israel", "arab_news", "al_monitor", "tass",
-                       "moscow_times", "meduza", "kyiv_independent"})  # konu "siyaset" (siyaset ve dünya); diğerleri "ekonomi"
+                       "moscow_times", "meduza", "kyiv_independent", "jpost", "the_national", "asharq_alawsat",
+                       "haaretz"})  # konu "siyaset" (siyaset ve dünya); diğerleri "ekonomi"
 # Akış adresi ile haber sayfası ayrı sunucudaysa (BBC: akış bbci.co.uk, haber bbc.com) sayfa sitesi de yazılır (G-481)
 PAGE_SITES = {"bbc_dunya": ("bbc.com", "bbc.co.uk"), "wsj_dunya": ("wsj.com",)}  # G-780: WSJ akışı a.dj.com
 READ_WORKERS = 8  # akışlar birlikte okunur: biri zaman aşımına düşse de diğerleri beklemez

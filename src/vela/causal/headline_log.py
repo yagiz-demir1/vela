@@ -42,6 +42,8 @@ BATCH = 150  # bir model çağrısına giden en çok başlık; fazlası ayrı ç
 COLLECT_LIMIT = 1500  # akışlardan alınan en çok başlık (canlı taramadaki 120 sınırı burada yok)
 COLUMNS = ("seen_utc", "published_utc", "date", "source", "topic", "region", "type", "summary", "title", "url",
            "model", "prompt_version")
+# Resmi kurumların duyuruları (haber arşivindeki kaynaklar, `news.SOURCES`): kayıtta RSS akışlarıyla birlikte sınıflanır.
+OFFICIAL = ("tcmb_basin", "tcmb_ppk", "fed", "ecb", "boe", "boj", "eia")
 REGIONS = {"tr": "Türkiye", "abd": "ABD", "avrupa": "Avrupa", "asya": "Asya", "ortadogu": "Orta Doğu",
            "rusya_ukrayna": "Rusya–Ukrayna", "dunya": "Dünya geneli", "diger": "Diğer"}
 
@@ -68,6 +70,11 @@ Başlıklar (numara. [tarih, kaynak] başlık):
 Olay türleri (kod: anlamı):
 {codes}
 """
+
+
+def sources() -> tuple[news.Source, ...]:
+    """Kayıtta okunan kaynaklar: RSS akışları (`headlines.FEEDS`) + resmi kurumlar (`OFFICIAL`)."""
+    return (*headlines.FEEDS, *(news.SOURCES[code] for code in OFFICIAL))
 
 
 def schema(codes: list[str]) -> dict:
@@ -155,7 +162,8 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
     stamp = moment.strftime(situation.STAMP)
     log = load(folder / FILE)
     seen = _seen(folder / SEEN_FILE, log, moment)
-    rows, failed = headlines.collect(fetch or news.default_fetch, moment, feeds, limit=COLLECT_LIMIT)
+    rows, failed = headlines.collect(fetch or news.default_fetch, moment, sources() if feeds is None else feeds,
+                                     limit=COLLECT_LIMIT)
     known = set(seen["key"])
     fresh = [row for row in rows if headlines._key(row["title"]) not in known]
     kept, rejected, used_model = [], 0, ""
@@ -184,7 +192,7 @@ def probe(fetch: news.Fetch | None = None, feeds: tuple[news.Source, ...] | None
     """Her akışı tek tek okur (model yok): [{code, title, url, ok, items, newest, error}]. Yeni adresleri GitHub
     makinesinde denemek için (`--dene`)."""
     out = []
-    for source in headlines.FEEDS if feeds is None else feeds:
+    for source in sources() if feeds is None else feeds:
         try:
             items = source.read(fetch or news.default_fetch)
             dates = [item["published_utc"] for item in items if item.get("published_utc")]

@@ -95,8 +95,11 @@ def test_probe_reports_each_feed():
 def test_feed_list_has_official_turkish_asian_western_middle_east_and_russian_sources():
     codes = [source.code for source in headlines.FEEDS]
     assert len(codes) == len(set(codes))
-    assert {"bls", "opec", "imf", "dunya", "ntv_ekonomi", "nikkei_asia", "yahoo_finans", "politico_avrupa",
-            "middle_east_eye", "tass", "meduza"} <= set(codes)
+    assert {"dunya", "ekonomim", "cnbce", "nikkei_asia", "scmp_ekonomi", "wsj_dunya", "ft_dunya", "politico_avrupa",
+            "euronews", "middle_east_eye", "haaretz", "the_national", "tass", "meduza", "kyiv_independent"} <= set(codes)
+    logged = [source.code for source in headline_log.sources()]
+    assert set(codes) | set(headline_log.OFFICIAL) == set(logged)  # kayıt: akışlar + resmi kurumlar (TCMB, Fed, ECB…)
+    assert {"tcmb_ppk", "fed", "ecb"} <= set(logged)
     assert headlines.POLITICAL <= set(codes)
     assert "devlet" in next(s.title for s in headlines.FEEDS if s.code == "tass")  # devlet medyası adıyla belirtilir
 
