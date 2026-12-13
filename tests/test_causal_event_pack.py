@@ -93,6 +93,14 @@ def test_headlines_become_one_event_per_business_day_and_type():
     assert row["vix"] == pytest.approx(panel["close:^VIX"].loc["2021-03-05"])
 
 
+def test_headline_without_a_region_still_becomes_an_event():
+    news = _news(("2021-03-08", "jeopolitik:secim"), ("2021-03-09", "jeopolitik:secim"))
+    news["region"] = news["region"].astype(object)
+    news.loc[0, "region"] = None
+    rows = event_pack.headline_events(news)
+    assert list(rows["region"]) == ["", "ortadogu"] and list(rows["headlines"]) == [1, 1]
+
+
 def test_headline_on_a_data_event_day_confirms_it_instead_of_adding_a_row():
     panel = _panel()
     day = DAYS[400].strftime("%Y-%m-%d")

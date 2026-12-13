@@ -111,7 +111,8 @@ def headline_events(rows: pd.DataFrame) -> pd.DataFrame:
     day = day.where(seen.isna() | (day <= seen), seen)  # haber görüldüğü günden sonra olamaz
     rows, day = rows[day.notna().to_numpy()], day[day.notna()]
     day = day + pd.to_timedelta(day.dt.dayofweek.map({5: 2, 6: 1}).fillna(0), unit="D")  # hafta sonu → pazartesi
-    rows = rows.assign(_day=day.to_numpy(), _key=[headlines._key(title) for title in rows["title"]])
+    rows = rows.assign(_day=day.to_numpy(), _key=[headlines._key(title) for title in rows["title"].astype(str)],
+                       region=rows["region"].fillna("").astype(str))  # bölgesi boş satır olayı düşürmesin
     out = []
     for (date, kind), part in rows.drop_duplicates(["_day", "type", "_key"]).groupby(["_day", "type"], sort=True):
         out.append({"date": date, "type": kind, "group": known[kind]["group"], "subject": kind.partition(":")[2],
