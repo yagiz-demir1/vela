@@ -2520,16 +2520,12 @@
     "Doğrulama dönemi 3 yıldan kısa: olay sayısı azalır, 30 olayın altında hüküm verilmez ve tek bir piyasa dönemi sonucu belirleyebilir. Ayrımı değiştirip aynı zinciri yeniden test etmek yeni bir denemedir; eski kayıtlar kendi ayrımlarıyla kalır.": "The validation period is shorter than 3 years: there are fewer events, no verdict is given below 30 events, and a single market phase can decide the result. Changing the split and testing the same chain again is a new trial; old records keep their own split.",
     "Ayrım": "Split",
     "Doğrulama olayı": "Validation events",
-<<<<<<< HEAD
     "Varsayılan": "Default",
     "Elle kurulan zincirde nedenin tek yönünü seç (\"ikisi de\" sadece aramalarda).": "Pick a single direction for the cause in a hand-built chain (\"both\" is only for searches).",
     "sıçrama": "spike",
     "yatışma": "easing",
     "düştü": "fell",
     "yükseldi": "rose"
-=======
-    "Varsayılan": "Default"
->>>>>>> origin/main
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -3260,12 +3256,8 @@
     "{} aday tarandı; hiçbiri hem bulma hem doğrulama döneminde şans düzeltmesini geçemedi. Arama takılmadı, sonuç bu.": "{1} candidates screened; none passed the chance correction in both the discovery and the validation period. The search did not hang; this is the result.",
     "Bulma dönemi {}; doğrulama {} ({} yıl).": "Discovery period {1}; validation {2} ({3} years).",
     "Varsayılan: {} (stratejilerin final sınırı).": "Default: {1} (the strategies' final boundary).",
-<<<<<<< HEAD
     "Doğrulama döneminde {} olay var (30'dan az): hüküm verilemez. Ayrım tarihini geriye almak doğrulamayı uzatır.": "The validation period has {1} events (fewer than 30): no verdict can be given. Moving the split date earlier lengthens validation.",
     "ikisi de ({} + {})": "both ({1} + {2})",
     "Yön {}/{}": "Direction {1}/{2}"
-=======
-    "Doğrulama döneminde {} olay var (30'dan az): hüküm verilemez. Ayrım tarihini geriye almak doğrulamayı uzatır.": "The validation period has {1} events (fewer than 30): no verdict can be given. Moving the split date earlier lengthens validation."
->>>>>>> origin/main
   }
 }
