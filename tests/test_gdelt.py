@@ -228,6 +228,11 @@ def test_repo_file_is_consistent():
     assert frame.index.min() == pd.Timestamp(gdelt.START) and len(frame) > 4000
     assert (frame["dosya"] >= gdelt.MIN_FILES).mean() > 0.98
     assert (frame["tr_toplam"] > 0).all()
+    assert gdelt.complete(frame)  # G-747: ticaret sütunları dolduruldu
+    daily = frame.loc[frame["dosya"] >= gdelt.MIN_FILES, gdelt.TRADE_COLUMNS].mean()
+    for name, pair in gdelt.TRADE_SERIES:  # tabloya giren seriler günde ortalama en az 2 olay taşır
+        assert daily[f"cift_{pair}_{name}"] >= 2, (name, pair)
+    assert all(daily[f"cift_{pair}_{name}"] < 2 for name, pair in gdelt.SPARSE)
 
 
 # --- ticaret ve ekonomik baskı (G-747) ------------------------------------------------------------------------------------
@@ -265,7 +270,9 @@ def test_trade_series_are_shares_of_world_events_in_the_panel(tmp_path):
     column = gdelt.trade_column("baski", "abd_cin")
     assert column == "jeopolitik:gdelt_ticaret_baski_abd_cin" and column in gdelt.PANEL_COLUMNS
     assert out.loc["2024-01-08", column] == pytest.approx(20.0) and np.isnan(out.loc["2024-01-09", column])
-    assert out.loc["2024-01-08", gdelt.trade_column("gevseme", "abd_ab")] == 0.0
+    assert out.loc["2024-01-08", gdelt.trade_column("gevseme", "abd")] == 0.0
+    assert gdelt.trade_column("gevseme", "abd_cin") not in out.columns  # çok seyrek seri tabloya girmez (SPARSE)
+    assert len(gdelt.TRADE_PANEL_COLUMNS) == 8
 
 
 def test_file_written_before_trade_columns_still_loads_but_is_not_extended(tmp_path, capsys, monkeypatch):

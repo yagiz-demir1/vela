@@ -5664,7 +5664,7 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 **Amaç:** "GDELT ticaret ve gümrük olayları: ticaret savaşlarını ölçmek için, bu sistemleri ekle." Var olan GDELT serileri olayın yerine bakar; ticaret gerilimi iki ülke arasındadır.
 
 **Yapılacaklar:**
-- `data/gdelt.py`: `TRADE_CLASSES` (baskı 163 + 1312, gevşeme 085, işbirliği 061) × `PAIRS` (ABD–herkes, ABD–Çin, ABD–AB, Türkiye–herkes; olayın iki tarafının ülkesi). Dosyada `cift_*` sütunları, tabloda `jeopolitik:gdelt_ticaret_<sınıf>_<çift>` (12 seri).
+- `data/gdelt.py`: `TRADE_CLASSES` (baskı 163 + 1312, gevşeme 085, işbirliği 061) × `PAIRS` (ABD–herkes, ABD–Çin, ABD–AB, Türkiye–herkes; olayın iki tarafının ülkesi). Dosyada `cift_*` sütunları, tabloda `jeopolitik:gdelt_ticaret_<sınıf>_<çift>` (8 seri; günde ortalama 2 olaydan seyrek 4 seri tabloya girmez, `SPARSE`).
 - Eski biçimli dosya okunur (ticaret serileri boş), üstüne eklenmez; `bicim` komutu; `gdelt-veri.yml` sütunlar eksikse bütün yılları yeniden doldurur.
 - Neden listesi (`propose.POLITICAL`) ve olay türleri (`events`) yeni serileri tanır; `workspace.SCHEMA` 3 (yerel tablo yeniden kurulur).
 

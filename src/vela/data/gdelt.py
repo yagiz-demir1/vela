@@ -24,7 +24,8 @@ Ticaret ve ekonomik baskı olayları (G-747, Yağız 13.12: "ticaret savaşları
 ayrı sayılır: `TRADE_CLASSES` (ekonomik baskı: yaptırım, ambargo, boykot uygulama ya da bununla tehdit; gevşeme: ekonomik
 yaptırımın hafifletilmesi; ekonomik işbirliği) × `PAIRS` (olayın iki tarafının ülkesi, `Actor1CountryCode` /
 `Actor2CountryCode`, sıra fark etmez: ABD ile herhangi bir ülke, ABD–Çin, ABD–AB, Türkiye ile herhangi bir ülke). Sütun
-`cift_<çift>_<sınıf>`, tabloda `jeopolitik:gdelt_ticaret_<sınıf>_<çift>` (yine dünya kök olay toplamına binde pay).
+`cift_<çift>_<sınıf>`, tabloda `jeopolitik:gdelt_ticaret_<sınıf>_<çift>` (yine dünya kök olay toplamına binde pay; günde
+ortalama 2 olaydan seyrek dört seri tabloya girmez, `SPARSE`).
 CAMEO'da **gümrük vergisi için ayrı kod yoktur**: vergi haberleri çoğunlukla "yaptırım uygulama" (163) ya da "yaptırımla
 tehdit" (1312) olarak kodlanır ve gerçek yaptırımlarla aynı sayıya girer. Bu seri ticaret savaşının kendisi değil, iki
 ülke arasındaki ekonomik baskı haberlerinin yoğunluğudur.
@@ -130,7 +131,12 @@ def trade_column(name: str, pair: str) -> str:
     return f"{PANEL_PREFIX}ticaret_{name}_{pair}"
 
 
-TRADE_PANEL_COLUMNS = [trade_column(name, pair) for name in TRADE_CLASSES for pair in PAIRS]
+# Günde ortalama 2 olaydan seyrek seriler tabloya girmez (gerçek dosyada 2015–2026 ortalaması: ABD–Çin gevşeme 0,1,
+# ABD–AB gevşeme 0,2, Türkiye gevşeme 0,5, ABD–AB baskı 1,4): sıçraması tek tük kayıttır, deneme sayısını boşuna büyütür.
+# Kural hedef sonuçlarına bakılmadan konuldu; sayılar dosyada durur.
+SPARSE = frozenset({("gevseme", "abd_cin"), ("gevseme", "abd_ab"), ("gevseme", "tr"), ("baski", "abd_ab")})
+TRADE_SERIES = [(name, pair) for name in TRADE_CLASSES for pair in PAIRS if (name, pair) not in SPARSE]
+TRADE_PANEL_COLUMNS = [trade_column(name, pair) for name, pair in TRADE_SERIES]
 PANEL_COLUMNS = [*(panel_column(name, scope) for name in CLASSES for scope in SCOPES), *TRADE_PANEL_COLUMNS]
 
 
@@ -397,15 +403,14 @@ def shares(frame: pd.DataFrame, index) -> pd.DataFrame:
             with np.errstate(divide="ignore", invalid="ignore"):
                 column[rows] = np.where(total > 0, 1000.0 * pooled[f"{scope}_{name}"].to_numpy() / total, np.nan)
             out[panel_column(name, scope)] = column
-    for name in TRADE_CLASSES:
-        for pair in PAIRS:
-            source = f"cift_{pair}_{name}"
-            if source not in pooled.columns:  # eski biçimli dosya: seri boş kalır
-                continue
-            column = np.full(len(days), np.nan)
-            with np.errstate(divide="ignore", invalid="ignore"):
-                column[rows] = np.where(total > 0, 1000.0 * pooled[source].to_numpy() / total, np.nan)
-            out[trade_column(name, pair)] = column
+    for name, pair in TRADE_SERIES:
+        source = f"cift_{pair}_{name}"
+        if source not in pooled.columns:  # eski biçimli dosya: seri boş kalır
+            continue
+        column = np.full(len(days), np.nan)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            column[rows] = np.where(total > 0, 1000.0 * pooled[source].to_numpy() / total, np.nan)
+        out[trade_column(name, pair)] = column
     return out
 
 

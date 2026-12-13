@@ -99,7 +99,8 @@ Aynı dosyada `cift_<çift>_<sınıf>` sütunları: olayın **iki tarafının ü
 | `isbirligi` | 061 (ekonomik işbirliği) |
 
 Çiftler: `abd` (ABD ile başka herhangi bir ülke), `abd_cin`, `abd_ab` (AB üyeleri ve "EUR"), `tr` (Türkiye ile başka
-herhangi bir ülke). Tabloda `jeopolitik:gdelt_ticaret_<sınıf>_<çift>` = sayı / dünya kök olay toplamı × 1000.
+herhangi bir ülke). Tabloda `jeopolitik:gdelt_ticaret_<sınıf>_<çift>` = sayı / dünya kök olay toplamı × 1000. Günde ortalama 2 olaydan
+seyrek dört seri (ABD–Çin, ABD–AB ve Türkiye gevşeme; ABD–AB baskı) tabloya girmez (`gdelt.SPARSE`).
 
 **Sınır:** CAMEO'da gümrük vergisi için ayrı kod yoktur; vergi haberleri çoğunlukla 163 ya da 1312 olarak kodlanır ve
 gerçek yaptırımlarla aynı sayıya girer. Seri "ticaret savaşı" değil, iki ülke arasındaki ekonomik baskı haberlerinin
