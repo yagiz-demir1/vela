@@ -1625,3 +1625,9 @@ Zincir motorunda sonuç en erken olaydan sonraki günden ölçülür (ileriye ba
 - Sayfa okunmaz (G-478 teyidi yok): saatte onlarca sayfa açmak ücret duvarı ve engel riskini artırır; kayıt "sadece başlık"tır.
 - 25 ek akış (`headlines.EXTRA_FEEDS`) sadece kayıtta okunur; canlı tarama 19 akışta kalır: 120 başlık sınırında çok yayın yapan yeni akışlar eski Türk ve resmi kaynakları sınır dışına iterdi. Canlı tarama kayda geçince (G-781) bütün kaynaklar ona gelir.
 - Devlet medyası (TASS) adında belirtilir; Rusya için bağımsız (Meduza, Moscow Times) ve Ukrayna (Kyiv Independent) kaynaklarıyla dengelenir.
+
+## 13.12: Haber arşivi aylık parquet + içerik listesi, sürüm dosyası olarak (G-783)
+
+- Karar: arşiv aylık dosyalardır (satır ilk görüldüğü aya yazılır), içerik listesi dosya başına sha256 tutar; `veri-paketi` sürümünde barınır ve program onu fiyat paketiyle aynı kodla (`pack_sync`) indirir.
+- Neden: tek CSV her çalışmada baştan yazılır ve her seferinde tamamı indirilir; aylık dosyada güncel indirme 0,5 MB'ın altında kalır ve eski aylar hiç değişmez. Dal yerine sürüm: ikili dosyanın her yeniden yazımı depo geçmişini kalıcı büyütür. Ayrı indirme kodu yazılmadı: aynı içerik listesi biçimi, aynı özet denetimi.
+- CSV kaydı (`kayit/haber-olaylari` dalı) kaynak olarak kalır; arşiv ondan türetilir (aynı satırlar ikinci kez eklenmez), bu yüzden arşiv bozulursa kayıttan yeniden kurulabilir.
