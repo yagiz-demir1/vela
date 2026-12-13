@@ -81,18 +81,34 @@ def pmo(close: pd.Series, first: int = 35, second: int = 20, signal: int = 10) -
                          .reindex(close.index)}, index=close.index)
 
 
-def _cross(a: pd.Series, b) -> pd.Series:
-    b = b if isinstance(b, pd.Series) else pd.Series(float(b), index=a.index)
-    return (a > b) & (a.shift(1) <= b.shift(1))
+# Koşullar sayı dizileriyle (numpy) hesaplanır (G-670): 70 koşul ~600 karşılaştırma demek; her biri pandas serisi
+# olunca 1000 mumda 55 ms sürüyordu (taramada sembol başına). Sonuç aynı: boş (NaN) değerle karşılaştırma pandas'ta
+# da numpy'da da yanlıştır.
+
+def _ref(x, n: int):
+    """`n` mum önceki değer (ilk `n` mum boş); sabit sayı verilirse kendisi."""
+    if np.ndim(x) == 0:
+        return x
+    x = np.asarray(x, dtype=float)
+    out = np.full(len(x), np.nan)
+    if n < len(x):
+        out[n:] = x[:len(x) - n]
+    return out
 
 
-def _bars_since(cond: pd.Series) -> pd.Series:
-    flags = cond.fillna(False).to_numpy(dtype=bool)
+def _cross(a, b) -> np.ndarray:
+    """`a`, `b`'yi yukarı kesti: bugün üstünde, dün değildi (ikisinden biri sabit sayı olabilir)."""
+    return (a > b) & (_ref(a, 1) <= _ref(b, 1))
+
+
+def _bars_since(flags: np.ndarray) -> np.ndarray:
+    """Koşulun son doğru olduğu mumdan beri geçen mum sayısı; henüz hiç olmadıysa boş."""
     positions = np.arange(len(flags), dtype=float)
-    last = pd.Series(np.where(flags, positions, np.nan)).ffill().to_numpy()
-    return pd.Series(positions - last, index=cond.index)
+    last = np.maximum.accumulate(np.where(flags, positions, -1.0)) if len(flags) else positions
+    return positions - np.where(last < 0, np.nan, last)
 
 
+@np.errstate(divide="ignore", invalid="ignore")  # sıfıra bölme ve boş değer uyarısız boş sonuç verir (pandas gibi)
 def conditions(prices: pd.DataFrame) -> pd.DataFrame:
     """70 koşulun her mumdaki değeri (sütun "k1"…"k70", True/False). K10 hep False."""
     from vela.indicators import extra
@@ -102,68 +118,86 @@ def conditions(prices: pd.DataFrame) -> pd.DataFrame:
     from vela.indicators.rsi import rsi
     from vela.indicators.trend import adx, ichimoku
 
-    o, h, lo, c, v = (prices[k].astype(float) for k in ("open", "high", "low", "close", "volume"))
+    # Göstergeler eskisi gibi seriyle hesaplanır; sonra hepsi mum sırasındaki sayı dizisine çevrilir.
+    opens, highs, lows, closes, volumes = (prices[k].astype(float) for k in ("open", "high", "low", "close", "volume"))
 
-    def ref(series, n):
-        return series.shift(n)
+    def arr(series) -> np.ndarray:
+        return series.to_numpy(dtype=float)
 
-    r = rsi(c, 14)
-    r_ema = ema(r.dropna(), 50).reindex(c.index)
-    md = macd(c, 12, 26, 9)
-    m, trig = md["macd"], md["signal"]
-    osc = oscp(c, 5, 22)
-    st553, st583 = slow_stochastic(h, lo, c, 5, 5, 3), slow_stochastic(h, lo, c, 5, 8, 3)
-    sm = smi(h, lo, c, 5, 3, 3)
-    sm_ema = ema(sm.dropna(), 3).reindex(c.index)
-    mixed = (sma(_fast_k(h, lo, c, 14), 6) + r + extra.mfi(h, lo, c, v, 14) + cci(h, lo, c, 14)
-             + williams_r(h, lo, c, 14) + 100 * c / ref(c, 14) + extra.ultimate(h, lo, c, 7, 14, 28)) / 7
-    mixed_ema = ema(mixed.dropna(), 21).reindex(c.index)
-    pm = pmo(c, 35, 20, 10)
-    ichi = ichimoku(h, lo, c)
-    tk, kj = ichi["tenkan"], ichi["kijun"]
-    sa, sb = ichi["senkou_a"].shift(26), ichi["senkou_b"].shift(26)  # o güne çizilmiş bulut
-    directional = adx(h, lo, c, 14)
-    pdi, mdi = directional["plus_di"], directional["minus_di"]
-    aroon = extra.aroon(h, lo, 14)
-    up, down = aroon["aroon_up"], aroon["aroon_down"]
-    bands = bollinger(c, 20, 2.0)
-    s5, s14, s21, s22 = sma(c, 5), sma(c, 14), sma(c, 21), sma(c, 22)
-    s50, s60, s200, s500 = sma(c, 50), sma(c, 60), sma(c, 200), sma(c, 500)
-    e10, e21, e50, e89 = ema(c, 10), ema(c, 21), ema(c, 50), ema(c, 89)
-    known = v.where(v > 0)  # hacmi 0 ya da boş gün (endeks, döviz) artış/oran sayılmaz
-    rising = (known > ref(known, 1)).astype(float)
-    ratio = known / ref(known, 1)
+    def smoothed(series, window) -> np.ndarray:  # serinin dolu kısmının üstel ortalaması, mumlara geri yazılmış
+        return arr(ema(series.dropna(), window).reindex(closes.index))
+
+    rsi14 = rsi(closes, 14)
+    md = macd(closes, 12, 26, 9)
+    oscillator = oscp(closes, 5, 22)
+    st553 = slow_stochastic(highs, lows, closes, 5, 5, 3)
+    st583 = slow_stochastic(highs, lows, closes, 5, 8, 3)
+    momentum = smi(highs, lows, closes, 5, 3, 3)
+    ultimate = extra.ultimate(highs, lows, closes, 7, 14, 28)
+    blend = (sma(_fast_k(highs, lows, closes, 14), 6) + rsi14 + extra.mfi(highs, lows, closes, volumes, 14)
+             + cci(highs, lows, closes, 14) + williams_r(highs, lows, closes, 14) + 100 * closes / closes.shift(14)
+             + ultimate) / 7
+    pmo_lines = pmo(closes, 35, 20, 10)
+    ichi = ichimoku(highs, lows, closes)
+    directional = adx(highs, lows, closes, 14)
+    aroon = extra.aroon(highs, lows, 14)
+    bands = bollinger(closes, 20, 2.0)
+    traded = volumes.where(volumes > 0)  # hacmi 0 ya da boş gün (endeks, döviz) artış/oran sayılmaz
+    rising = (traded > traded.shift(1)).astype(float)
+
+    ref = _ref
+    o, h, lo, c, v = arr(opens), arr(highs), arr(lows), arr(closes), arr(volumes)
+    r, r_ema = arr(rsi14), smoothed(rsi14, 50)
+    m, trig = arr(md["macd"]), arr(md["signal"])
+    osc, osc_sma = arr(oscillator), arr(sma(oscillator, 5))
+    k553, d553, k583, d583 = arr(st553["k"]), arr(st553["d"]), arr(st583["k"]), arr(st583["d"])
+    sm, sm_ema = arr(momentum), smoothed(momentum, 3)
+    mixed, mixed_ema = arr(blend), smoothed(blend, 21)
+    ult = arr(ultimate)
+    pm, pm_signal = arr(pmo_lines["pmo"]), arr(pmo_lines["sinyal"])
+    tk, kj = arr(ichi["tenkan"]), arr(ichi["kijun"])
+    span_a, span_b = arr(ichi["senkou_a"]), arr(ichi["senkou_b"])
+    sa, sb = ref(span_a, 26), ref(span_b, 26)  # o güne çizilmiş bulut
+    pdi, mdi = arr(directional["plus_di"]), arr(directional["minus_di"])
+    up, down = arr(aroon["aroon_up"]), arr(aroon["aroon_down"])
+    upper, lower = arr(bands["upper"]), arr(bands["lower"])
+    s5, s14, s21, s22 = (arr(sma(closes, n)) for n in (5, 14, 21, 22))
+    s50, s60, s200, s500 = (arr(sma(closes, n)) for n in (50, 60, 200, 500))
+    e10, e21, e50, e89 = (arr(ema(closes, n)) for n in (10, 21, 50, 89))
+    dema50 = arr(extra.dema(closes, 50))
+    rising4, rising3, rising2 = (arr(rising.rolling(n).sum()) == n for n in (4, 3, 2))
+    known = arr(traded)
 
     def between(x, a, b):
         return ((x > a) & (x < b)) | ((x < a) & (x > b))
 
+    ratio = known / ref(known, 1)
     tk_in_cloud, kj_in_cloud = between(tk, sa, sb), between(kj, sa, sb)
     o1, c1, h1, l1 = ref(o, 1), ref(c, 1), ref(h, 1), ref(lo, 1)
     o2, c2, h2, l2 = ref(o, 2), ref(c, 2), ref(h, 2), ref(lo, 2)
-    with np.errstate(divide="ignore", invalid="ignore"):
-        hammer = ((h == c) & (h > o) & ((o - lo) / (h - o) >= 2) & (l1 > o) & (l2 > o)) | (
-            (h == o) & (h > c) & ((o - c) / (c - lo) <= 0.5) & (l1 > c) & (l2 > c))
-    small1 = (o1 - c1).abs()
+    hammer = ((h == c) & (h > o) & ((o - lo) / (h - o) >= 2) & (l1 > o) & (l2 > o)) | (
+        (h == o) & (h > c) & ((o - c) / (c - lo) <= 0.5) & (l1 > c) & (l2 > c))
+    small1 = np.abs(o1 - c1)
     k = {
         1: _cross(r, r_ema) & (r < 75),
         2: (r > r_ema) & (r > 30) & (r < 75),
         3: _cross(r, 30) & (v >= 1.5 * ref(v, 1)),
         4: s5 > s22,
-        5: _bars_since(_cross(r, 30)) < _bars_since(_cross(pd.Series(70.0, index=c.index), r)),
+        5: _bars_since(_cross(r, 30)) < _bars_since(_cross(70.0, r)),
         6: m > trig,
-        7: osc > sma(osc, 5),
-        8: st553["k"] > st553["d"],
+        7: osc > osc_sma,
+        8: k553 > d553,
         9: (c >= e21) & (c < e21 * 1.02) & (c <= c1),
-        10: pd.Series(False, index=c.index),
+        10: np.zeros(len(c), dtype=bool),
         11: _cross(sm, sm_ema),
         12: sm > sm_ema,
         13: _cross(mixed, mixed_ema),
         14: mixed > mixed_ema,
-        15: _cross(pm["pmo"], pm["sinyal"]),
-        16: pm["pmo"] > pm["sinyal"],
-        17: rising.rolling(4).sum() == 4,
-        18: rising.rolling(3).sum() == 3,
-        19: rising.rolling(2).sum() == 2,
+        15: _cross(pm, pm_signal),
+        16: pm > pm_signal,
+        17: rising4,
+        18: rising3,
+        19: rising2,
         20: _cross(c, s60),
         21: _cross(tk, kj),
         22: _cross(tk, kj) & (kj > sa) & (kj > sb),
@@ -179,15 +213,15 @@ def conditions(prices: pd.DataFrame) -> pd.DataFrame:
         32: c > sb,
         33: _cross(s50, s200),
         34: s50 > s200,
-        35: _cross(extra.ultimate(h, lo, c, 7, 14, 28), 30),
+        35: _cross(ult, 30),
         36: _cross(c, e89),
         37: _cross(m, trig),
-        38: _cross(st583["k"], st583["d"]) & (st583["d"] >= 20) & (st583["d"] <= 30),
+        38: _cross(k583, d583) & (d583 >= 20) & (d583 <= 30),
         39: _cross(pdi, mdi),
         40: pdi > mdi,
         41: _cross(up, down) & (up < 40),
         42: (up > down) & (up < 40),
-        43: _cross(c, extra.dema(c, 50)),
+        43: _cross(c, dema50),
         44: _cross(c, s500),
         45: _cross(e10, e50),
         46: e10 > e50,
@@ -199,10 +233,10 @@ def conditions(prices: pd.DataFrame) -> pd.DataFrame:
         52: _cross(osc, 0),
         53: (trig <= ref(trig, 1)) & (m > ref(m, 1)) & (trig <= 0) & (m <= 0) & (r > ref(r, 1)) & (r < 65),
         54: (tk > kj) & (tk > sa) & (tk > sb) & (kj > sa) & (kj > sb) & (c > ref(c, 26))
-            & (ichi["senkou_a"] > ichi["senkou_b"]) & (tk < c) & (kj < c),
-        55: c * 0.004 >= (bands["upper"] - c).abs(),
+            & (span_a > span_b) & (tk < c) & (kj < c),
+        55: c * 0.004 >= np.abs(upper - c),
         56: (tk == kj) & (tk > sa) & (tk > sb) & (c > ref(c, 26)),
-        57: (bands["upper"] - bands["lower"]) * 100 / bands["lower"] <= 3,
+        57: (upper - lower) * 100 / lower <= 3,
         58: _cross(s5, s14) & _cross(s5, s21),
         59: (c > o) & (c > c1) & (o > o1) & (o < c1) & (c1 > c2) & (o1 > o2) & (o1 < c2),
         60: (c1 < o1) & (c > o) & (c2 > c1) & (c > o1) & (o > c1) & (ref(c, 3) > c2) & (ref(c, 4) > ref(c, 3)),
@@ -222,13 +256,15 @@ def conditions(prices: pd.DataFrame) -> pd.DataFrame:
             & (c > o) & (c > c1),
         70: (c1 <= o1) & (c > o) & (c1 >= o) & (c >= o1) & ((c - o) > (o1 - c1)) & ((c - o) * 100 / o >= 1),
     }
-    return pd.DataFrame({f"k{n}": k[n].fillna(False).astype(bool) for n in range(1, 71)}, index=c.index)
+    table = np.column_stack([k[n] for n in range(1, 71)]) if len(c) else np.empty((0, 70), dtype=bool)
+    return pd.DataFrame(table, index=closes.index, columns=[f"k{n}" for n in range(1, 71)])
 
 
 def score(prices: pd.DataFrame) -> pd.DataFrame:
     """Puan (0–69) ve grupların payı. İlk 78 mum boş; 500 günlük ortalama koşulu (K44) 500 mumdan kısa veride 0."""
-    table = conditions(prices).astype(float)
-    parts = {name: table[[f"k{n}" for n in numbers]].sum(axis=1) for name, numbers in GROUPS.items()}
+    table = conditions(prices).to_numpy(dtype=float)
+    parts = {name: pd.Series(table[:, [n - 1 for n in numbers]].sum(axis=1), index=prices.index)
+             for name, numbers in GROUPS.items()}
     total = sum(parts.values())
     total[prices["close"].isna()] = np.nan
     total.iloc[:WARMUP] = np.nan  # Ichimoku bulutu (52+26) ve PMO ısınmadan puan anlamsız

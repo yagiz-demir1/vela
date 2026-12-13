@@ -23,6 +23,25 @@ def last_row(values: pd.Series) -> float:
     return values.iloc[-1] if len(values) else float("nan")
 
 
+def resample_agg(df: pd.DataFrame, rule: str, how: dict) -> pd.DataFrame:
+    """`df.resample(rule).agg(how)` ile aynı tablo; `last_row` sütunları dönem dönem Python çağrısıyla değil,
+    her dönemin son satırının sırasından topluca alınır (G-670: 25 yıllık veride 9 oran sütunu 200 → 15 ms).
+
+    Sıralı olmayan tarihte ya da sayı olmayan sütunda eski (yavaş) yol kullanılır.
+    """
+    quick = [c for c, rule_ in how.items() if rule_ is last_row and pd.api.types.is_float_dtype(df[c])]
+    if not quick or not df.index.is_monotonic_increasing:
+        return df.resample(rule).agg(how)
+    resampler = df.resample(rule)
+    bars = resampler.agg({c: rule_ for c, rule_ in how.items() if c not in quick}) if len(quick) < len(how) else None
+    sizes = resampler.size()
+    ends = sizes.to_numpy().cumsum() - 1  # her dönemin son satırının sırası
+    values = df[quick].to_numpy(dtype=float)[ends.clip(min=0)]
+    values[sizes.to_numpy() == 0] = float("nan")
+    last = pd.DataFrame(values, index=sizes.index, columns=quick)
+    return (last if bars is None else bars.join(last))[list(how)]
+
+
 def store_path(symbol: str, timeframe: str = "1d", root: str | Path | None = None) -> Path:
     """Sembolün depodaki dosyasının yolu (dosya olmayabilir). Web arka ucu verinin yaşına buradan bakar."""
     return _get_root(root) / timeframe / f"{safe_stem(urllib.parse.quote(symbol, safe=''))}.parquet"
@@ -110,7 +129,7 @@ def resample_prices(df: pd.DataFrame, timeframe: str) -> pd.DataFrame:
         if str(column).startswith("fin_"):
             agg_rules[column] = last_row
     
-    resampled = df.resample(rule).agg(agg_rules)
+    resampled = resample_agg(df, rule, agg_rules)
     # Tarihi verideki son güne çek
     actual_dates = df.index.to_series().resample(rule).max()
     resampled.index = actual_dates

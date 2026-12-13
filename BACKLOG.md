@@ -45,6 +45,18 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 - **Bitme şartı:** `tests/test_tarama_yapay_zeka.py` (geçerli cevap, düzeltme turu, iki kez geçersiz → red, bilinmeyen sektör/evren atılır, API, sektör süzgeci), `tests/tarayici/test_tarayici.py` (yazı → formül → sektörle tarama; geçersiz formül kutuyu bozmaz).
 - **Kapsam dışı:** formülde sektör fonksiyonu, birden çok sektör, otomatik tarama başlatma, gerçek Gemini ile kalite ölçümü.
 
+## [x] G-670: Ölçülen yavaş noktalar: haftalık mum, finansal oran, tarama puanı (Yağız 12.12: "büyük bi optimizasyon ... daha hızlı ve daha az kodlu")
+- **Hedef:** 25 yıllık veride arayüzün yaptığı bütün istekler ölçüldü; en yavaş dört nokta sonuç değişmeden hızlanır.
+- **Yapılan:** (1) Haftalık/aylık mumlarda finansal oran sütunları (`last_row`) dönem dönem Python çağrısı yerine topluca alınır
+  (`store.resample_agg`): 200 → 13 ms; finansal verisi önbellekte olan hissede haftalık kurallı strateji testi 8,8 → 1,0 sn.
+  (2) `fundamentals_pit.on_bars` oranları sayı dizisine yazar, tabloyu sonda kurar; `_quarter_number` hatırlanır: 81 → 13 ms
+  (her mum okumasında). (3) Puan sistemi koşulları numpy dizileriyle, Aroon bütün pencerelerle tek seferde: puan 46 → 23 ms
+  (taramada sembol başına). (4) Tarama, ucuzluk analizi ve veri sağlığı depoyu tazelerken kullanılmayan tabloyu kurmaz
+  (`read_or_download(read=False)`). Uçtan uca (BIST30, sahte 25 yıl): tarama 1,8 → 1,0 sn, ucuzluk analizi 5,4 → 2,3 sn.
+- **Dokunulacak dosyalar:** `src/vela/data/store.py`, `src/vela/indicators/timeframe.py`, `src/vela/data/fundamentals_pit.py`, `src/vela/indicators/puan.py`, `src/vela/indicators/extra.py`, `src/vela/web/app.py`, `tests/test_hiz_g670.py` (yeni).
+- **Bitme şartı:** `tests/test_hiz_g670.py`: sonuçlar eski hesapla aynı (dönemin son satırı boş olsa da, saat dilimli, sırasız tarih; Aroon boşluk ve eşit tepelerle; oranlar açıklama günlerinde değişir) ve iş sayısı sınırlı (Python çağrısı sayısı: finansal sütunlar dönem başına iş eklemez, `on_bars` dönem başına < 600, puan < 55.000, Aroon < 2.000; tarama oranları boşuna hesaplamaz, ucuzluk analizi şirket başına bir kez).
+- **Kapsam dışı:** strateji testinin kendi süresi (~0,4 sn; ayrı süreç + rejim testi), açılış hızı, pyarrow'u bırakmak.
+
 ## [x] G-620: Veri paketi, 1. parça: gece ham fiyatlı yıl dosyaları ve içerik listesi (Yağız 12.12: "grafik bilgilerini hep çekmektense indirme tarafına geçelim, server işine geçince oradan çekilebilsin")
 - **Yapılan:** `data/pack.py`: gece fiyatlarından `paket/` klasörü: `fiyat-<yıl>.parquet` (bütün semboller, düzeltilmemiş OHLC float32 + hacim),
   `duzeltme.parquet` (sembol başına çarpan adımları: düzeltilmiş = ham × çarpan), `icerik.json` (dosya başına sha256, bayt, satır, içerik özeti).

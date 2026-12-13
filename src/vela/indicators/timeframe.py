@@ -13,7 +13,7 @@ Hesap motoru: grafik (`/api/indicator?source_timeframe=1w`), strateji kodu (`g.h
 
 import pandas as pd
 
-from vela.data.store import last_row
+from vela.data.store import last_row, resample_agg
 from vela.indicators import registry
 
 # Üst zaman dilimi kodu → pandas dönem kuralı. Etiket dönemin son takvim günüdür (pazar ya da ayın son günü).
@@ -76,7 +76,7 @@ def higher_bars(prices: pd.DataFrame, timeframe: str) -> pd.DataFrame:
     columns = [c for c in _AGGREGATION if c in prices.columns]
     if prices.empty:
         return prices[columns].copy()
-    bars = prices[columns].resample(rule).agg({c: _AGGREGATION[c] for c in columns})
+    bars = resample_agg(prices[columns], rule, {c: _AGGREGATION[c] for c in columns})
     return bars.dropna(subset=["close"])
 
 

@@ -26,6 +26,7 @@ import re
 import contextvars
 from contextvars import ContextVar
 from datetime import date, datetime, timedelta
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Callable
 
@@ -295,6 +296,7 @@ def load(symbol: str, cache_dir: str | Path | None = None, source: Callable | No
 
 # ---------- Bir güne kadar bilinen dönemlerden durum ----------
 
+@lru_cache(maxsize=4096)  # G-670: aynı dönem sonu her açıklama gününde yeniden çözülüyordu (on_bars'ın yarısı)
 def _quarter_number(end: str) -> int:
     """Takvim çeyreği; 52/53 haftalık mali yıllarda dönem ay başına taşabilir (Apple: 1 Temmuz = Haziran çeyreği):
     bir hafta geri alınarak sayılır."""
@@ -414,27 +416,28 @@ def on_bars(records: list[dict], prices: pd.DataFrame, price_scale: float | None
     `price_scale`: fiyat birimini tablo para birimine çevirir (Londra peni → sterlin 0,01); None (para birimi
     farklı) ya da ham kapanış sütunu yoksa (bölünme sonrası pay sayısı yanlış olur) piyasa değerli oranlar boş.
     """
-    out = pd.DataFrame(np.nan, index=prices.index, columns=COLUMNS)
+    # Oranlar önce sayı dizisine yazılır, tablo en sonda bir kez kurulur (G-670: tabloya hücre hücre yazmak
+    # 115 dönemde 100 ms sürüyordu; şimdi ~25 ms).
+    out = np.full((len(prices), len(COLUMNS)), np.nan)
     if prices.empty or not records:
-        return out
+        return pd.DataFrame(out, index=prices.index, columns=COLUMNS)
     index = pd.DatetimeIndex(prices.index)
-    days = (index.tz_convert("UTC") if index.tz is not None else index).normalize()
+    days = (index.tz_convert("UTC").tz_localize(None) if index.tz is not None else index).normalize()
     close = prices["close"].astype(float).to_numpy()
     has_raw = "raw_close" in prices.columns and price_scale is not None
     raw = prices["raw_close"].astype(float).to_numpy() * price_scale if has_raw else close
     change_days = sorted({date.fromisoformat(r["available"]) for r in records})
-    bar_dates = np.array([d.date() for d in days])
+    bar_dates = days.to_numpy().astype("datetime64[D]")
     for i, start in enumerate(change_days):
         stop = change_days[i + 1] if i + 1 < len(change_days) else None
-        mask = (bar_dates >= start) & ((bar_dates < stop) if stop is not None else True)
+        mask = (bar_dates >= np.datetime64(start)) & ((bar_dates < np.datetime64(stop)) if stop is not None else True)
         if not mask.any():
             continue
         state = state_at(records, start)
         flows, balance = state["flows"], state["balance"]
         rows = np.flatnonzero(mask)
         # Piyasa değeri dayanağı: bilanço dönemi sonundaki son mum (geçmişte; açıklanma ondan sonra)
-        anchor_day = date.fromisoformat(state["balance_end"])
-        anchor = np.flatnonzero(bar_dates <= anchor_day)
+        anchor = np.flatnonzero(bar_dates <= np.datetime64(state["balance_end"]))
         shares = balance.get("shares")
         if has_raw and len(anchor) and shares and not math.isnan(raw[anchor[-1]]) and close[anchor[-1]] > 0:
             a = anchor[-1]
@@ -465,9 +468,9 @@ def on_bars(records: list[dict], prices: pd.DataFrame, price_scale: float | None
             "piotroski": piotroski(flows, balance, state["before"]),
             "altman_z": altman_z(flows, balance, mcap),
         }
-        for name, value in values.items():
-            out.iloc[rows, out.columns.get_loc(COLUMN_PREFIX + name)] = value
-    return out
+        for column, name in enumerate(RATIOS):
+            out[rows, column] = values[name]
+    return pd.DataFrame(out, index=prices.index, columns=COLUMNS)
 
 
 def coverage(records: list[dict]) -> dict[str, Any]:
