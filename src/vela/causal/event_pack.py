@@ -15,6 +15,8 @@ Haber olayları:
 - Gün, haberin tarihidir (UTC; görüldüğü günden sonra olamaz); hafta sonu pazartesiye düşer (takvim olaylarıyla aynı).
 - Aynı iş günü aynı tür **tek olaydır**; `headlines` ve `size` başlık sayısıdır. Böylece aynı olayın farklı kaynaklardan
   gelen başlıkları olay sayısını şişirmez.
+- Olay kimliği (`event`, G-792) taşıyan başlıklar tek olaydır: hepsi olayın **ilk gününe** ve başlıklarının çoğunun
+  türüne yazılır. Böylece günlerce süren bir olayın ardıl başlıkları her gün yeni olay açmaz.
 - Tabloda aynı gün aynı türde olay varsa (ör. faiz artırımı) yeni satır eklenmez: o satırın `headlines` sayısı dolar
   (veri olayı haberle teyit edilmiş olur).
 - `diger` ve katalogda (`events.catalog`) olmayan türler girmez; arşivin önemli bulunmayan başlıkları (G-786, genel

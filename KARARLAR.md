@@ -1667,3 +1667,12 @@ Zincir motorunda sonuç en erken olaydan sonraki günden ölçülür (ileriye ba
 - Tabloda `p_raw` (ham) durur, şans düzeltmesi (Benjamini–Hochberg) yapılmaz: düzeltme sorulan soruya göre kurulur (tek hissenin bütün türleri, tek türün bütün serileri…). Tablonun tamamından "en iyi" satırları seçen için doğru aile bütün tablodur; bu sayı içerik listesinde `clear` olarak yazılır.
 - Taban oran ve taban ortanca ayrı dosyada: yalnızca (hedef, pencere) çiftine bağlıdır, her satırda yinelenmez.
 - Sayılar programın tek hedef için hesapladığıyla aynı fonksiyondan gelir (`analog.event_effect`, `permutations=0`): iki ayrı hesap yolu yok. Pakette 5.000 karıştırmalı deneme yok (analitik p); kesin sonuç için hisse görünümü ya da zincir testi yine yerinde çalışır.
+
+## 13.12: Aynı olayın başlıkları gömme modeliyle değil, sınıflama çağrısındaki olay anahtarıyla bağlanır (G-792)
+
+- Yağız önce çok dilli gömme (sentence-transformers) ile kümelemeyi onaylamıştı. GitHub makinesinde 987 gerçek başlıkta ölçüldü (iki model: paraphrase-multilingual-MiniLM-L12-v2 ve mpnet-base-v2): aynı olayın başlıkları arasındaki benzerlik (ortanca 0,47) ile farklı olayların en yakın başlıkları arasındaki benzerlik (ortanca 0,51) ayrışmıyor. Güvenli eşikte (0,65-0,70) Sırbistan patlamasının 43 başlığı 13-19 gruba bölündü; eşik 0,55'e inince ilgisiz 300-650 başlık zincirlenip tek gruba girdi. Ek maliyet: kurulum 16 sn + 1.000 başlıkta 18 sn (tarama başına).
+- Karar: model sınıflama çağrısında her başlığa kısa bir olay anahtarı da yazar; istemde son günlerin açık olayları listelenir. Aynı ölçümde 43 başlığın 41'i tek olaya girdi (kalan 2'si gerçekten ayrı konu), bakılan gruplarda yanlış üye yoktu. Ek çağrı ve ek kurulum yok (gizli depoda Actions dakikası sınıra yakın).
+- Olay kimliği `YYYYAAGG-anahtar`. Olay, son başlığından 3 gün (`EVENT_DAYS`) ya da ilk başlığından 7 gün (`EVENT_LIFE`) sonra kapanır. Neden: model süren hikâyeleri (her gün yeni saldırı, yeni hükümetin ilk işleri) tek anahtar altında toplayabiliyor; ömür sınırı böyle bir anahtarın haftalarca büyümesini keser. Sınırlar ölçümle değil yargıyla seçildi; kayıt biriktikçe gözden geçirilmeli.
+- Olay kütüphanesi kimlikli başlıkları olayın ilk gününe ve çoğunluk türüne yazar: olay çalışmasında sayılan şey ilk haber günüdür, ardıl başlıklar yeni olay değildir.
+- Bilinen sınır: önem ve tür hâlâ başlık düzeyinde ve çalışmadan çalışmaya oynuyor (aynı 1.000 başlıkta "afet" önemli sayısı 30 → 52, "enerji" 23 → 14). Olay düzeyinde önem (herhangi bir üyesi önemliyse olay önemli) okuyan tarafta kurulabilir.
+

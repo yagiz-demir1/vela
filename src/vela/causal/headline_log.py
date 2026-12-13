@@ -377,7 +377,8 @@ def _reclassify(general: dict[str, pd.DataFrame], ask: Callable[..., str], catal
               & (seen - first <= pd.Timedelta(hours=BASELINE_HOURS)))
     todo = frame[old & ~legacy].assign(_seen=seen[old & ~legacy]).sort_values("_seen", ascending=False, kind="stable")
     counts["stale"] = len(todo)
-    todo = todo.head(RECLASSIFY_MAX).iloc[::-1]  # en yeni `RECLASSIFY_MAX` satır, eskiden yeniye
+    # en yeni görülen `RECLASSIFY_MAX` satır, haber gününe göre eskiden yeniye (olay kimliği ilk gününü taşısın)
+    todo = todo.head(RECLASSIFY_MAX).iloc[::-1].sort_values("date", kind="stable")
     touched = set(_row_key(frame[legacy]))
     valid = {*codes, events.OTHER}
     done = failures = 0
