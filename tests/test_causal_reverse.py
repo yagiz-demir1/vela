@@ -147,14 +147,14 @@ def test_deep_reverse_scan_carries_the_same_day_table_only_when_news_series_exis
 
     panel = _wide_panel(link=0.0)
     register = trials.Register(tmp_path / trials.FILE)
-    assert reverse.run(panel, "close:BZ=F", _symbols(), register, lags=[(1, 1)], chains=False)["same_day"] is None
+    assert reverse.run(panel, "close:BZ=F", _symbols(), register, lags=[(1, 1)], chains=False)["same_day"] == {"missing": "veri"}
     panel["jeopolitik:gpr_eylem"] = 100 + np.random.default_rng(8).normal(0, 20, len(panel))
     before = len(register.all())
     full = reverse.run(panel, "close:BZ=F", _symbols(), register, lags=[(1, 1)], chains=False)
     assert full["same_day"]["tests"] >= 2 and full["same_day"]["target"] == "close:BZ=F"
     assert len(register.all()) == before + 1  # aynı gün ölçümü kayda ayrı deneme yazmaz
     only = reverse.run(panel, "close:BZ=F", _symbols(), register, lags=[(1, 1)], chains=False, sectors_only=True)
-    assert only["same_day"] is None
+    assert only["same_day"] == {"missing": "sektor"}
 
 
 def test_same_day_error_keeps_the_scan_result(tmp_path, monkeypatch):

@@ -1101,5 +1101,22 @@ def test_deep_target_search_shows_what_the_target_did_on_war_news_days(app):
     assert any("Olay günü birlikte hareket" in title for title in titles) and "öngörüyü değil" in text
     assert "Aynı gün: oran / normal" in text and "Ertesi gün: oran / normal" in text
     assert "büyük hareket (yön fark etmez)" in text and "sıçrama (en uç %10)" in text
+    assert "Tablonda GDELT olay serileri yok" in text and "Veriyi güncelle" in text  # test tablosunda yalnız GPR var
+    assert app.problems == []
+
+
+def test_deep_target_search_says_why_the_war_news_table_is_missing(app):
+    """G-746 (Yağız 13.12: "derin analizde savaş durumları gözükmüyor, veri eksikliği mi"): tabloda savaş ve siyaset
+    haber serisi yoksa sayfa bunu ve ne yapılacağını yazar (eskiden hiçbir şey göstermiyordu)."""
+    _write_panel()
+    app.open()
+    _open(app, "derin")
+    app.page.wait_for_function("() => document.querySelector('#nd-derin-neden').options.length > 3")
+    app.page.select_option("#nd-derin-kip", "hedef")
+    app.page.evaluate("(v) => { const s = document.querySelector('#nd-derin-neden'); s.value = v; s.dispatchEvent(new Event('change')); }", "close:BZ=F")
+    app.page.click("#nd-derin")
+    app.page.wait_for_selector("#nd-derin-sonuc .nd-olay-gunu-yok", timeout=30000)
+    text = app.page.inner_text("#nd-derin-sonuc .nd-olay-gunu-yok")
+    assert "savaş ve siyaset haber serisi yok" in text and "Veriyi güncelle" in text
     assert app.problems == []
 

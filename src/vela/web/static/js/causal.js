@@ -653,8 +653,18 @@ function syncMode(prefix) {
 const SAME_DAY_READING = { belirgin: ['Belirgin fark', 'tamam'], belirti: ['Belirti', 'bilgi'], 'fark yok': ['Fark yok', 'uyari'] };
 const SAME_DAY_OUTCOME = { buyuk: 'büyük hareket (yön fark etmez)', yukari: 'yükseldi' };
 
+const SAME_DAY_MISSING = {
+  veri: 'Olay günü tablosu (savaş ve siyaset haberleri) çıkarılamadı: veri tablonda savaş ve siyaset haber serisi yok. Bu bir veri eksiğidir, ölçüm sonucu değildir. Sayfanın üstündeki "Veriyi güncelle"ye bas (tablo yeniden kurulur), bitince aramayı yeniden çalıştır.',
+  hedef: 'Olay günü tablosu (savaş ve siyaset haberleri) yalnız fiyat serisi olan hedeflerde çıkar (hisse, endeks, emtia, kur).',
+  sektor: 'Savaş ve siyaset haberlerinin olay günü tablosu bu aramada yok: "Derin arama" sekmesinde "Hedeften geri" ile aynı hedefi çalıştır.',
+};
+
 function sameDayNodes(sameDay) {
   if (!sameDay) return [];
+  if (sameDay.missing) { // G-746: tablo çıkmıyorsa nedeni ve ne yapılacağı yazılır (eskiden sessizdi)
+    const text = SAME_DAY_MISSING[sameDay.missing];
+    return text ? [element('p', sameDay.missing === 'veri' ? 'nd-uyari nd-olay-gunu-yok' : 'soluk-not nd-olay-gunu-yok', text)] : [];
+  }
   if (sameDay.error) return [element('p', 'nd-uyari', `${t('Olay günü tablosu hesaplanamadı:')} ${sameDay.error}`)];
   const share = (part) => `${pct(part.p_cond, 0)} / ${pct(part.base_rate, 0)}`;
   const nodes = [element('h4', 'kucuk-baslik', 'Olay günü birlikte hareket (savaş ve siyaset haberleri)'),
@@ -662,6 +672,9 @@ function sameDayNodes(sameDay) {
       ? 'Haberin sıçradığı gün hedefin hareketi; genel piyasa hareketi (S&P 500) çıkarıldıktan sonra. Zincir aramaları en erken ertesi günü ölçer; habere aynı gün tepki veren hedeflerde etki burada görünür.'
       : 'Haberin sıçradığı gün hedefin hareketi. Zincir aramaları en erken ertesi günü ölçer; habere aynı gün tepki veren hedeflerde etki burada görünür.'),
     ...(sameDay.note ? [element('p', 'soluk-not', sentences(sameDay.note))] : [])];
+  const { gpr = 1, gdelt = 1 } = sameDay.sources ?? {};
+  if (!gdelt) nodes.push(element('p', 'nd-uyari', 'Tablonda GDELT olay serileri yok (bölgesel çatışma, tehdit, yaptırım, protesto haberleri): aşağıda yalnız jeopolitik risk endeksi ölçüldü. Eklemek için sayfanın üstündeki "Veriyi güncelle"ye bas, bitince aramayı yeniden çalıştır.'));
+  else if (!gpr) nodes.push(element('p', 'nd-uyari', 'Tablonda jeopolitik risk endeksi yok: aşağıda yalnız GDELT olay serileri ölçüldü. Eklemek için sayfanın üstündeki "Veriyi güncelle"ye bas, bitince aramayı yeniden çalıştır.'));
   if (!sameDay.rows.length) return [...nodes, element('p', 'soluk-not', 'Ölçülebilen karşılaştırma yok (olay sayısı 30\'un altında).')];
   nodes.push(table(['Okuma', 'Haber', 'Hedef aynı gün', 'Olay sayısı', 'Aynı gün: oran / normal', 'p (tek başına)', 'Düzeltilmiş p', 'Ertesi gün: oran / normal'],
     sameDay.rows.map((row) => {

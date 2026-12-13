@@ -5509,3 +5509,17 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 
 **Kapsam dışı:** Aynı gün ölçümünü zincir denemesi ya da "destekleniyor" hükmü yapmak (yön ayrılamaz); gün içi veri; sektör araması.
 
+
+## [x] G-746: Savaş haberi tablosu çıkmıyorsa nedeni yazılsın (Yağız 13.12)
+
+**Amaç:** "Derin analizde savaş durumları gözükmüyor, veri eksikliği mi yoksa yorum yetersizliği mi." Tabloda jeopolitik seri yokken olay günü tablosu hiçbir şey göstermeden atlanıyordu; yerel tablo program güncellenince kendiliğinden yeniden kurulmadığı için eski tabloda GDELT (ve daha eskisinde GPR) serileri yoktur.
+
+**Yapılacaklar:**
+- `sameday.run` tablo çıkaramadığında nedeni döner (`missing`: `veri` / `hedef`); boş sütun veri sayılmaz; `sources` dolu GPR / GDELT seri sayısı. Sektör aramasında `missing: sektor`.
+- Sayfa nedeni ve yapılacak adımı yazar ("Veriyi güncelle"); yalnız GPR ya da yalnız GDELT varsa tablonun üstünde uyarı.
+
+**Bitme şartı (test):** `tests/test_causal_sameday.py`, `tests/test_causal_reverse.py`, `tests/tarayici/test_nedensellik.py` (serisiz tabloda uyarı görünür; yalnız GPR'li tabloda GDELT uyarısı).
+
+**Dokunulacak dosyalar:** `src/vela/causal/sameday.py`, `reverse.py`, `static/js/causal.js`, `i18n/en.json`, `i18n/de.json`, testler.
+
+**Kapsam dışı:** Tabloyu program güncellenince kendiliğinden yeniden kurmak (birkaç dakika sürer; ayrı karar).

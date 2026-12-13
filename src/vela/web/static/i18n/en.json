@@ -2610,7 +2610,12 @@
     "sıçrama (en uç %10)": "spike (top 10%)",
     "Belirgin fark": "Clear difference",
     "Olay sayısı": "Number of events",
-    "Olay günü tablosu hesaplanamadı:": "The event-day table could not be computed:"
+    "Olay günü tablosu hesaplanamadı:": "The event-day table could not be computed:",
+    "Olay günü tablosu (savaş ve siyaset haberleri) çıkarılamadı: veri tablonda savaş ve siyaset haber serisi yok. Bu bir veri eksiğidir, ölçüm sonucu değildir. Sayfanın üstündeki \"Veriyi güncelle\"ye bas (tablo yeniden kurulur), bitince aramayı yeniden çalıştır.": "The event-day table (war and political news) could not be produced: your data table has no war and political news series. This is missing data, not a measurement result. Press \"Update data\" at the top of the page (the table is rebuilt), then run the search again.",
+    "Olay günü tablosu (savaş ve siyaset haberleri) yalnız fiyat serisi olan hedeflerde çıkar (hisse, endeks, emtia, kur).": "The event-day table (war and political news) is shown only for targets that are price series (stock, index, commodity, currency).",
+    "Savaş ve siyaset haberlerinin olay günü tablosu bu aramada yok: \"Derin arama\" sekmesinde \"Hedeften geri\" ile aynı hedefi çalıştır.": "The event-day table for war and political news is not part of this search: run the same target with \"From the target back\" in the \"Deep search\" tab.",
+    "Tablonda GDELT olay serileri yok (bölgesel çatışma, tehdit, yaptırım, protesto haberleri): aşağıda yalnız jeopolitik risk endeksi ölçüldü. Eklemek için sayfanın üstündeki \"Veriyi güncelle\"ye bas, bitince aramayı yeniden çalıştır.": "Your table has no GDELT event series (regional conflict, threat, sanction and protest news): only the geopolitical risk index was measured below. To add them, press \"Update data\" at the top of the page, then run the search again.",
+    "Tablonda jeopolitik risk endeksi yok: aşağıda yalnız GDELT olay serileri ölçüldü. Eklemek için sayfanın üstündeki \"Veriyi güncelle\"ye bas, bitince aramayı yeniden çalıştır.": "Your table has no geopolitical risk index: only the GDELT event series were measured below. To add it, press \"Update data\" at the top of the page, then run the search again."
   },
   "scoped": {
     "#ayarlar-tema": {

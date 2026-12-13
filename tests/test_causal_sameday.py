@@ -60,10 +60,17 @@ def test_big_move_threshold_and_market_beta_read_only_the_past():
     assert flags.iloc[:sameday.MIN_WINDOW].isna().all()
 
 
-def test_targets_without_prices_or_panels_without_news_series_give_no_table():
+def test_targets_without_prices_or_panels_without_news_series_say_what_is_missing():
+    """G-746 (Yağız 13.12: "savaş durumları gözükmüyor, veri eksikliği mi"): tablo çıkmıyorsa nedeni söylenir."""
     panel = _panel()
-    assert sameday.run(panel, "jeopolitik:gpr_eylem") is None
-    assert sameday.run(panel[["close:BZ=F", "close:^GSPC"]], "close:BZ=F") is None
+    assert sameday.run(panel, "jeopolitik:gpr_eylem") == {"missing": "hedef"}
+    assert sameday.run(panel[["close:BZ=F", "close:^GSPC"]], "close:BZ=F") == {"missing": "veri"}
+    empty = panel.assign(**{c: np.nan for c in panel.columns if c.startswith("jeopolitik:")})
+    assert sameday.run(empty, "close:BZ=F") == {"missing": "veri"}  # sütun var ama boş (veri dosyası okunamamış)
+    full = sameday.run(panel, "close:BZ=F")
+    assert full["sources"] == {"gpr": 1, "gdelt": 1} and "missing" not in full
+    half = sameday.run(panel.drop(columns=["jeopolitik:gdelt_catisma_ortadogu"]), "close:BZ=F")
+    assert half["sources"] == {"gpr": 1, "gdelt": 0} and half["rows"]  # eski tablo: yalnız GPR; ölçülür ama eksik
     raw = sameday.run(panel.drop(columns=["close:^GSPC"]), "close:BZ=F")
     assert raw["adjusted"] is False and raw["market"] is None
 
