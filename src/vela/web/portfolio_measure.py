@@ -68,6 +68,33 @@ def portfolio_cash(measured_frames: dict[str, pd.DataFrame], assumptions: Assump
     return cash_returns, risk_free, notes
 
 
+
+def measured_frame(frame: pd.DataFrame, symbol: str, assumptions: Assumptions,
+                   read_daily: Callable[[str], pd.DataFrame]) -> pd.DataFrame:
+    """Sembolün mumları, kapanış ölçüm para biriminde (USD ölçümünde kurun başladığı günden). Ölçülemezse ValueError."""
+    window, _ = usd_window(frame, symbol, assumptions, read_daily)
+    return window.assign(close=measured(window, symbol, assumptions, read_daily).close)
+
+
+def period_cash(measured_frames: dict[str, pd.DataFrame], index: pd.DatetimeIndex, assumptions: Assumptions,
+                read_daily: Callable[[str], pd.DataFrame]):
+    """Testin dönemindeki (index) nakit getirisi: (cash_returns, risk_free, notlar, dönemdeki veriler).
+
+    Seriler `index` günlerine hizalanır (boş gün 0); faiz seçilmemişse ikisi de None.
+    """
+    frames = {symbol: frame.loc[index[0]:index[-1]] for symbol, frame in measured_frames.items()}
+    frames = {symbol: frame for symbol, frame in frames.items() if not frame.empty}
+    cash_returns, risk_free, notes = portfolio_cash(frames, assumptions, read_daily)
+    if cash_returns is not None:
+        cash_returns = cash_returns.reindex(index).fillna(0.0)
+        risk_free = risk_free.reindex(index).fillna(0.0) if risk_free is not None else None
+    return cash_returns, risk_free, notes, frames
+
+
+def period_inflation(index: pd.DatetimeIndex, frames: dict[str, pd.DataFrame], assumptions: Assumptions):
+    """Dönemin enflasyonu ölçüm para biriminde: (bilgi, not) — `inflation_between` gibi."""
+    return inflation_between(index[0], index[-1], portfolio_currencies(frames, assumptions)[1])
+
 def evaluate_universe(frames: dict[str, pd.DataFrame], positions: dict[str, pd.Series], cost_bps: float,
                       assumptions: Assumptions, read_daily: Callable[[str], pd.DataFrame],
                       compare_cash: bool = False) -> dict:
