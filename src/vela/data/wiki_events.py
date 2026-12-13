@@ -52,6 +52,8 @@ WIKILINK = re.compile(r"\[\[([^\[\]|]*)(?:\|([^\[\]]*))?\]\]")
 MEDIA = ("file:", "image:", "category:")
 BULLET = re.compile(r"^:*(\*+)\s*(.*)$")
 HEADING = re.compile(r"^(?:;\s*(.+?)\s*:?|'''(.+?)'''\s*:?|=+\s*(.+?)\s*=+)$")
+NOWRAP = re.compile(r"\{\{\s*nowrap\s*\|([^{}|]*)\}\}", re.IGNORECASE)
+SENTENCE_END = (".", "!", "?", '"', "”", ")")
 ONLY_LINKS = re.compile(r"^(?:\[\[[^\[\]]+\]\][\s,;:–—-]*(?:and\s+)?)+$")
 
 
@@ -121,35 +123,47 @@ def _sources(raw: str) -> list[str]:
     return names
 
 
-def parse(wikitext: str, day: date) -> list[dict]:
-    """Sayfa metni → maddeler (modül açıklaması). Metni olmayan (sadece resim ya da kaynak bağlantısı) madde atılır."""
-    items: list[dict] = []
-    category = ""
-    topics: list[tuple[int, list[str]]] = []  # (derinlik, konu başlığındaki makale adları)
+def _rows(wikitext: str) -> list[tuple[int, str]]:
+    """Sayfanın anlamlı satırları, sırasıyla: (0, başlık adı) ya da (madde derinliği, ham madde metni)."""
+    rows = []
     for line in COMMENT.sub("", wikitext).splitlines():
         # Şablonlar satır içinde atılır: yeni sayfaların tamamı tek bir `{{Current events|…|content=…}}` şablonudur.
-        line = REFERENCE.sub("", line)
+        line = NOWRAP.sub(r"\1", REFERENCE.sub("", line))
         for _ in range(3):  # iç içe şablonlar: içten dışa
             line = TEMPLATE.sub("", line)
         line = TAG.sub("", line).strip()
         bullet = BULLET.match(line)
-        if not bullet:
-            heading = HEADING.match(line)
-            if heading:
-                name = _plain(next(part for part in heading.groups() if part is not None))
-                if name:
-                    category, topics = name, []
+        if bullet:
+            rows.append((len(bullet.group(1)), bullet.group(2).strip()))
             continue
-        depth, raw = len(bullet.group(1)), bullet.group(2).strip()
+        heading = HEADING.match(line)
+        name = _plain(next(part for part in heading.groups() if part is not None)) if heading else ""
+        if name:
+            rows.append((0, name))
+    return rows
+
+
+def parse(wikitext: str, day: date) -> list[dict]:
+    """Sayfa metni → maddeler (modül açıklaması). Metni olmayan (sadece resim ya da kaynak bağlantısı) madde atılır.
+
+    Konu başlığı: kaynağı olmayan ve ya sadece bağlantıdan oluşan ya da cümle gibi bitmeyip altında daha derin madde
+    bulunan satır. Bir olay cümlesinin altındaki ek cümle ayrı maddedir (üstteki cümle konu başlığı sayılmaz)."""
+    rows = _rows(wikitext)
+    items: list[dict] = []
+    category = ""
+    topics: list[tuple[int, list[str]]] = []  # (derinlik, konu başlığındaki makale adları)
+    for position, (depth, raw) in enumerate(rows):
+        if depth == 0:
+            category, topics = raw, []
+            continue
         topics = [entry for entry in topics if entry[0] < depth]
-        bare = raw.replace("'''", "").replace("''", "").strip()
-        if ONLY_LINKS.match(bare) and not EXTERNAL.search(raw):
-            names = _targets(raw)
-            if names:
-                topics.append((depth, names))
-            continue
         sentence = _plain(raw)
         if not re.search(r"\w", sentence):
+            continue
+        bare = raw.replace("'''", "").replace("''", "").strip()
+        parent = position + 1 < len(rows) and rows[position + 1][0] > depth
+        if not EXTERNAL.search(raw) and (ONLY_LINKS.match(bare) or (parent and not sentence.endswith(SENTENCE_END))):
+            topics.append((depth, _targets(raw) or [sentence]))
             continue
         items.append({"day": day, "category": category, "topics": [name for _, names in topics for name in names],
                       "text": sentence, "links": _targets(raw), "sources": _sources(raw)})

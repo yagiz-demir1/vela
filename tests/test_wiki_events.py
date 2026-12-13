@@ -96,6 +96,22 @@ def test_bold_heading_line_and_section_link_are_understood():
     assert item["links"] == ["2024 Russian presidential election"]
 
 
+def test_plain_text_heading_above_deeper_items_is_a_topic_not_an_item():
+    """Gerçek sayfa (2020-03-11): konu başlığı her zaman yalın bağlantı değildir; kaynağı olmayan, cümle gibi
+    bitmeyen ve altında daha derin madde olan satır konu başlığıdır."""
+    text = (";Business and economy\n"
+            "*[[Economic impact of the COVID-19 pandemic]]\n"
+            "**Aftermath of [[Black Monday (2020)|Black Monday]]\n"
+            "***The [[Dow Jones Industrial Average]] plunges 1,400 points. [https://x.com (Fox News)]\n"
+            "**The bond market falls.\n"
+            "*An estimated revenue loss of USD {{Nowrap|600 million}} is reported. [https://y.com (NYT)]\n")
+    dow, bond, loss = wiki_events.parse(text, date(2020, 3, 11))
+    assert dow["topics"] == ["Economic impact of the COVID-19 pandemic", "Black Monday (2020)"]
+    assert dow["text"] == "The Dow Jones Industrial Average plunges 1,400 points."
+    assert bond["topics"] == ["Economic impact of the COVID-19 pandemic"] and bond["text"] == "The bond market falls."
+    assert loss["topics"] == [] and loss["text"] == "An estimated revenue loss of USD 600 million is reported."
+
+
 # --- indirme ----------------------------------------------------------------------------------------------------------------
 
 
