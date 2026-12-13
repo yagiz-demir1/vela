@@ -5494,3 +5494,18 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 **Dokunulacak dosyalar:** `src/vela/ui/saved_strategies.py`, `src/vela/web/strategies_api.py`, `src/vela/web/static/js/research-saved.js`, `src/vela/web/static/js/research.js`, `src/vela/web/static/js/cross-test.js`, `src/vela/web/static/js/api.js`, `src/vela/web/static/index.html`, `src/vela/web/static/css/app.css`, çeviri sözlükleri, testler
 
 **Kapsam dışı:** Kayıtlı stratejileri klasörlere ayırma; Strateji fikirlerinden kaydedilenleri atölyede kaydedilenlerden ayrı listeleme (ikisi tek klasör).
+
+## [x] G-745: Olay günü birlikte hareket: savaş ve siyaset haberi sıçradığı gün hedef ne yaptı (Yağız 13.12)
+
+**Amaç:** "Petrolde savaş haberlerinin etkisini göremiyorum." Zincir motoru en erken ertesi günü ölçer (jeopolitik serilerde bir gün daha geç); petrol habere aynı gün tepki verir, hareket ölçüme girmez.
+
+**Yapılacaklar:**
+- `src/vela/causal/sameday.py`: jeopolitik ve siyasi olay serilerinin sıçradığı gün (en uç %10 ve %2) hedefin o günkü hareketi: yukarı mı, büyük mü (yön fark etmez); dünya endeksinden arındırılmış; ertesi gün de yanında. Satırlar kendi aralarında düzeltilir.
+- Derin hedef taramasının (`reverse.run`) sonucuna `same_day` olarak eklenir; sayfada ayrı tablo.
+
+**Bitme şartı (test):** `tests/test_causal_sameday.py` (gömülü aynı gün etkisi bulunur, gürültüde ve ertesi gün etkisinde bulunmaz, eşik ve beta sadece geçmişi okur, fiyat olmayan hedefte tablo yok), `tests/test_causal_reverse.py` (derin taramada var, sektör aramasında yok, kayda deneme yazmaz), `tests/tarayici/test_nedensellik.py` (tablo ve "öngörü değil" notu).
+
+**Dokunulacak dosyalar:** `src/vela/causal/sameday.py`, `reverse.py`, `static/js/causal.js`, `i18n/en.json`, `i18n/de.json`, testler.
+
+**Kapsam dışı:** Aynı gün ölçümünü zincir denemesi ya da "destekleniyor" hükmü yapmak (yön ayrılamaz); gün içi veri; sektör araması.
+

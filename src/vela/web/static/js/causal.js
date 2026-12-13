@@ -649,6 +649,29 @@ function syncMode(prefix) {
   }
 }
 
+// Olay günü birlikte hareket (G-745): savaş ve siyaset haberi sıçradığı gün hedef ne yaptı. Öngörü değildir.
+const SAME_DAY_READING = { belirgin: ['Belirgin fark', 'tamam'], belirti: ['Belirti', 'bilgi'], 'fark yok': ['Fark yok', 'uyari'] };
+const SAME_DAY_OUTCOME = { buyuk: 'büyük hareket (yön fark etmez)', yukari: 'yükseldi' };
+
+function sameDayNodes(sameDay) {
+  if (!sameDay) return [];
+  const share = (part) => `${pct(part.p_cond, 0)} / ${pct(part.base_rate, 0)}`;
+  const nodes = [element('h4', 'kucuk-baslik', 'Olay günü birlikte hareket (savaş ve siyaset haberleri)'),
+    element('p', 'soluk-not', sameDay.adjusted
+      ? 'Haberin sıçradığı gün hedefin hareketi; genel piyasa hareketi (S&P 500) çıkarıldıktan sonra. Zincir aramaları en erken ertesi günü ölçer; habere aynı gün tepki veren hedeflerde etki burada görünür.'
+      : 'Haberin sıçradığı gün hedefin hareketi. Zincir aramaları en erken ertesi günü ölçer; habere aynı gün tepki veren hedeflerde etki burada görünür.'),
+    element('p', 'soluk-not', sentences(sameDay.note))];
+  if (!sameDay.rows.length) return [...nodes, element('p', 'soluk-not', 'Ölçülebilen karşılaştırma yok (olay sayısı 30\'un altında).')];
+  nodes.push(table(['Okuma', 'Haber', 'Hedef aynı gün', 'Olay sayısı', 'Aynı gün: oran / normal', 'p (tek başına)', 'Düzeltilmiş p', 'Ertesi gün: oran / normal'],
+    sameDay.rows.map((row) => {
+      const [text, kind] = SAME_DAY_READING[row.reading] ?? [row.reading, 'bilgi'];
+      return [badge(text, kind), `${labelOf(row.cause.column)}: ${t(row.cause.quantile <= 0.02 ? 'çok sert sıçrama (en uç %2)' : 'sıçrama (en uç %10)')}`,
+        t(SAME_DAY_OUTCOME[row.outcome] ?? row.outcome), String(row.same_day.n), share(row.same_day), num(row.same_day.p_value),
+        num(row.q_value), share(row.next_day)];
+    })));
+  return nodes;
+}
+
 function reverseNodes(result, tracked) {
   const counts = Object.entries(result.counts).map(([verdict, count]) => `${t(VERDICTS[verdict] ?? verdict)}: ${count}`).join(' · ');
   const share = (part) => (part ? `${pct(part.p_cond, 0)} / ${pct(part.base_rate, 0)} (n=${part.n})` : '–');
@@ -689,6 +712,7 @@ function reverseNodes(result, tracked) {
           share(group.best.discovery), num(group.best.discovery.p_value), num(group.best.q_value)]
         : [t(group.title), String(group.series), t('ölçülebilen aday yok (olay sayısı 30\'un altında)'), '', '', '', '']))));
   }
+  nodes.push(...sameDayNodes(result.same_day));
   for (const item of result.causes.filter((cause) => cause.chains)) {
     nodes.push(element('h4', 'kucuk-baslik', `${labelOf(item.cause.column)}: ${t(wayName(item.cause.column, item.cause.direction))}`));
     nodes.push(item.chains.length

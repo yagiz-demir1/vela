@@ -2593,7 +2593,23 @@
     "Kaydedilecek ad": "Name to save under",
     "Fikrin bulunduğu liste; çapraz testte bu semboller sayıma girmez": "The list the idea was found in; these symbols are not counted in the cross test",
     "Seçili adayı sağdaki \"Kaydet\" ile adlandırıp buraya ekle; \"Çapraz test\" onu başka listelerde dener. Atölyede kaydettiğin stratejiler de burada görünür.": "Name the selected candidate and add it here with \"Save\" on the right; \"Cross test\" tries it on other lists. Strategies you saved in the workshop also appear here.",
-    "Henüz kayıtlı strateji yok. Bir aday seçip sağdaki \"Kaydet\"e bas.": "No saved strategies yet. Select a candidate and press \"Save\" on the right."
+    "Henüz kayıtlı strateji yok. Bir aday seçip sağdaki \"Kaydet\"e bas.": "No saved strategies yet. Select a candidate and press \"Save\" on the right.",
+    "Olay günü birlikte hareket (savaş ve siyaset haberleri)": "Event-day co-movement (war and political news)",
+    "Haberin sıçradığı gün hedefin hareketi; genel piyasa hareketi (S&P 500) çıkarıldıktan sonra. Zincir aramaları en erken ertesi günü ölçer; habere aynı gün tepki veren hedeflerde etki burada görünür.": "The target's move on the day the news spiked, after removing the broad market move (S&P 500). Chain searches measure from the next day at the earliest; for targets that react to news the same day, the effect shows here.",
+    "Haberin sıçradığı gün hedefin hareketi. Zincir aramaları en erken ertesi günü ölçer; habere aynı gün tepki veren hedeflerde etki burada görünür.": "The target's move on the day the news spiked. Chain searches measure from the next day at the earliest; for targets that react to news the same day, the effect shows here.",
+    "Aynı gün ölçümü birlikte hareketi gösterir, öngörüyü değil: haberin mi fiyatı, fiyatın mı haberi doğurduğu bu veriden anlaşılmaz.": "The same-day measurement shows co-movement, not prediction: this data cannot tell whether the news moved the price or the price made the news.",
+    "Ölçülebilen karşılaştırma yok (olay sayısı 30'un altında).": "No measurable comparison (fewer than 30 events).",
+    "Okuma": "Reading",
+    "Hedef aynı gün": "Target, same day",
+    "Aynı gün: oran / normal": "Same day: rate / normal",
+    "Ertesi gün: oran / normal": "Next day: rate / normal",
+    "Belirti": "Hint",
+    "Fark yok": "No difference",
+    "büyük hareket (yön fark etmez)": "big move (either direction)",
+    "çok sert sıçrama (en uç %2)": "very sharp spike (top 2%)",
+    "sıçrama (en uç %10)": "spike (top 10%)",
+    "Belirgin fark": "Clear difference",
+    "Olay sayısı": "Number of events"
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -3346,6 +3362,7 @@
     "Al-tut'tan iyi yıl: {} / {}": "Years better than buy & hold: {1} / {2}",
     "{} işlem günü": "{1} trading days",
     "Her sembol tek başına; işlem maliyeti ve nakit faizi hariç. Al-tut'tan iyi sembol: {} / {}": "Each symbol on its own; excluding trading costs and cash interest. Symbols better than buy & hold: {1} / {2}",
-    "Kaydedildi: {}": "Saved: {1}"
+    "Kaydedildi: {}": "Saved: {1}",
+    "{} karşılaştırma birlikte düzeltildi; {} tanesi belirgin, {} tanesi belirti (tek başına p < 0,05 ama düzeltmeden geçmiyor).": "{1} comparisons corrected together; {2} are clear, {3} are hints (p < 0.05 on its own but not passing the correction)."
   }
 }

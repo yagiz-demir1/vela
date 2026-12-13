@@ -24,7 +24,7 @@ from collections.abc import Callable
 
 import pandas as pd
 
-from vela.causal import chain, deep, propose, search, sectors, step, trials
+from vela.causal import chain, deep, propose, sameday, search, sectors, step, trials
 
 FAMILY = SOURCE = "hedef"
 FINALISTS = 20  # doğrulamaya çıkan en çok (neden, yön) sayısı
@@ -250,6 +250,8 @@ def run(panel: pd.DataFrame, target: str, symbols: pd.DataFrame | None, register
     return trials._clean({
         "target": target, "causes": shown, "screened": total, "finalists": len(finalists), "passed": passed_count,
         "measured": len(rows), "groups": _groups(rows, causes, group_of),
+        # G-745: olay günü birlikte hareket (savaş ve siyaset haberleri); öngörü değil, deneme sayılmaz
+        "same_day": None if sectors_only else sameday.run(panel, target),
         "counts": dict(counts), "split": split, "periods": [list(found_period), list(later_period)],
         "family": trials.family_size(register, FAMILY), "seconds": round(time.monotonic() - started, 1),
         "note": NOTE.format(screened=total, passed=passed_count, finalists=len(finalists),

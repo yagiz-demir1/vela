@@ -139,3 +139,19 @@ def test_result_says_how_many_passed_discovery_and_rows_carry_their_own_p(tmp_pa
     assert result["measured"] >= len(result["causes"]) + sum(c["similar"] for c in result["causes"])
     assert all(0 <= c["discovery"]["p_value"] <= 1 and "event" not in c for c in result["causes"])
     assert f"{result['passed']} tanesi bulma döneminde şans düzeltmesinden geçti" in result["note"]
+
+
+def test_deep_reverse_scan_carries_the_same_day_table_only_when_news_series_exist(tmp_path):
+    """G-745: derin hedef taraması olay günü tablosunu da verir (jeopolitik seri varsa); sektör araması vermez."""
+    import numpy as np
+
+    panel = _wide_panel(link=0.0)
+    register = trials.Register(tmp_path / trials.FILE)
+    assert reverse.run(panel, "close:BZ=F", _symbols(), register, lags=[(1, 1)], chains=False)["same_day"] is None
+    panel["jeopolitik:gpr_eylem"] = 100 + np.random.default_rng(8).normal(0, 20, len(panel))
+    before = len(register.all())
+    full = reverse.run(panel, "close:BZ=F", _symbols(), register, lags=[(1, 1)], chains=False)
+    assert full["same_day"]["tests"] >= 2 and full["same_day"]["target"] == "close:BZ=F"
+    assert len(register.all()) == before + 1  # aynı gün ölçümü kayda ayrı deneme yazmaz
+    only = reverse.run(panel, "close:BZ=F", _symbols(), register, lags=[(1, 1)], chains=False, sectors_only=True)
+    assert only["same_day"] is None

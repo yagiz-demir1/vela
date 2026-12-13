@@ -1613,3 +1613,7 @@ Yağız zincirlerin son haberlere fazla dayandığını söyledi. Çerçeve 6 y�
 
 Faiz dosyaları (`veri/faiz/<PARA>.csv`) nakit getirisini de belirler; geçmişe uzatmak eski backtest sonuçlarını değiştirirdi ve elle girilen satırlarla kaynak (BIS / FRED) ayrışabilirdi. Yağız'ın kararı: sadece nedensellik tablosunda uzat. Eski kararlar `veri/faiz/gecmis/` altında durur, yalnız ana dosyanın ilk gününden önceki satırları kullanılır. TRY'de 20.05.2010 öncesi politika faizi gecelik borçlanma faiziydi; o gün bir hafta repoya geçiş (6,50 → 7,00) seride artırım gibi görünür (bilinen sınır, README'de).
 
+## 13.12: Aynı gün tepkisi ayrı ölçülür, zincir denemesi sayılmaz (G-745)
+
+Zincir motorunda sonuç en erken olaydan sonraki günden ölçülür (ileriye bakmamak için); bu kural değişmedi. Habere aynı gün tepki veren hedeflerde (petrol ve savaş haberi) etki bu yüzden hiç görünmüyordu. Olay günü ayrı bir tabloda ölçülür ve "birlikte hareket" olarak adlandırılır: haber sayımı günün sonunda bilinir, fiyat gün içinde oluşur, hangisinin önce geldiği günlük veriden anlaşılmaz. Bu yüzden kayda girmez, "destekleniyor" hükmü vermez, ileri teste eklenemez. Düşünülen ama seçilmeyen: zincirde gecikme 0'a izin vermek (öngörü gibi okunurdu).
+

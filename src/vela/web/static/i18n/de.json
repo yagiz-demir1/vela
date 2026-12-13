@@ -2593,7 +2593,23 @@
     "Kaydedilecek ad": "Name zum Speichern",
     "Fikrin bulunduğu liste; çapraz testte bu semboller sayıma girmez": "Die Liste, in der die Idee gefunden wurde; diese Symbole zählen im Kreuztest nicht mit",
     "Seçili adayı sağdaki \"Kaydet\" ile adlandırıp buraya ekle; \"Çapraz test\" onu başka listelerde dener. Atölyede kaydettiğin stratejiler de burada görünür.": "Gib dem ausgewählten Kandidaten rechts mit \"Speichern\" einen Namen und füge ihn hier hinzu; \"Kreuztest\" prüft ihn auf anderen Listen. In der Werkstatt gespeicherte Strategien erscheinen ebenfalls hier.",
-    "Henüz kayıtlı strateji yok. Bir aday seçip sağdaki \"Kaydet\"e bas.": "Noch keine gespeicherten Strategien. Wähle einen Kandidaten und drücke rechts auf \"Speichern\"."
+    "Henüz kayıtlı strateji yok. Bir aday seçip sağdaki \"Kaydet\"e bas.": "Noch keine gespeicherten Strategien. Wähle einen Kandidaten und drücke rechts auf \"Speichern\".",
+    "Olay günü birlikte hareket (savaş ve siyaset haberleri)": "Gemeinsame Bewegung am Ereignistag (Kriegs- und Politikmeldungen)",
+    "Haberin sıçradığı gün hedefin hareketi; genel piyasa hareketi (S&P 500) çıkarıldıktan sonra. Zincir aramaları en erken ertesi günü ölçer; habere aynı gün tepki veren hedeflerde etki burada görünür.": "Die Bewegung des Ziels am Tag des Nachrichtensprungs, nach Abzug der allgemeinen Marktbewegung (S&P 500). Kettensuchen messen frühestens ab dem Folgetag; bei Zielen, die am selben Tag auf Nachrichten reagieren, zeigt sich die Wirkung hier.",
+    "Haberin sıçradığı gün hedefin hareketi. Zincir aramaları en erken ertesi günü ölçer; habere aynı gün tepki veren hedeflerde etki burada görünür.": "Die Bewegung des Ziels am Tag des Nachrichtensprungs. Kettensuchen messen frühestens ab dem Folgetag; bei Zielen, die am selben Tag auf Nachrichten reagieren, zeigt sich die Wirkung hier.",
+    "Aynı gün ölçümü birlikte hareketi gösterir, öngörüyü değil: haberin mi fiyatı, fiyatın mı haberi doğurduğu bu veriden anlaşılmaz.": "Die Messung am selben Tag zeigt gemeinsame Bewegung, keine Vorhersage: Aus diesen Daten lässt sich nicht erkennen, ob die Nachricht den Preis bewegte oder der Preis die Nachricht auslöste.",
+    "Ölçülebilen karşılaştırma yok (olay sayısı 30'un altında).": "Kein messbarer Vergleich (weniger als 30 Ereignisse).",
+    "Okuma": "Lesart",
+    "Hedef aynı gün": "Ziel am selben Tag",
+    "Aynı gün: oran / normal": "Selber Tag: Anteil / normal",
+    "Ertesi gün: oran / normal": "Folgetag: Anteil / normal",
+    "Belirti": "Hinweis",
+    "Fark yok": "Kein Unterschied",
+    "büyük hareket (yön fark etmez)": "große Bewegung (Richtung egal)",
+    "çok sert sıçrama (en uç %2)": "sehr starker Sprung (oberste 2 %)",
+    "sıçrama (en uç %10)": "Sprung (oberste 10 %)",
+    "Belirgin fark": "Deutlicher Unterschied",
+    "Olay sayısı": "Zahl der Ereignisse"
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -3346,6 +3362,7 @@
     "Al-tut'tan iyi yıl: {} / {}": "Jahre besser als Buy & Hold: {1} / {2}",
     "{} işlem günü": "{1} Handelstage",
     "Her sembol tek başına; işlem maliyeti ve nakit faizi hariç. Al-tut'tan iyi sembol: {} / {}": "Jedes Symbol einzeln; ohne Handelskosten und Zinsen auf Barmittel. Symbole besser als Buy & Hold: {1} / {2}",
-    "Kaydedildi: {}": "Gespeichert: {1}"
+    "Kaydedildi: {}": "Gespeichert: {1}",
+    "{} karşılaştırma birlikte düzeltildi; {} tanesi belirgin, {} tanesi belirti (tek başına p < 0,05 ama düzeltmeden geçmiyor).": "{1} Vergleiche gemeinsam korrigiert; {2} sind deutlich, {3} sind Hinweise (einzeln p < 0,05, aber die Korrektur nicht bestanden)."
   }
 }

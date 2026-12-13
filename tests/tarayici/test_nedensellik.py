@@ -1084,3 +1084,22 @@ def test_target_only_search_says_plainly_when_nothing_passes(app):
     assert "Sektörler" in groups and "Taranan seri" in groups
     assert app.problems == []
 
+
+def test_deep_target_search_shows_what_the_target_did_on_war_news_days(app):
+    """G-745 (Yağız 13.12: "petrolde savaş haberlerinin etkisini göremiyorum"): derin hedef taramasının altında haberin
+    sıçradığı günün tablosu vardır; birlikte hareket olduğu, öngörü olmadığı yazılır."""
+    _write_panel(geopolitics=True)
+    app.open()
+    _open(app, "derin")
+    app.page.wait_for_function("() => document.querySelector('#nd-derin-neden').options.length > 3")
+    app.page.select_option("#nd-derin-kip", "hedef")
+    app.page.evaluate("(v) => { const s = document.querySelector('#nd-derin-neden'); s.value = v; s.dispatchEvent(new Event('change')); }", "close:BZ=F")
+    app.page.click("#nd-derin")
+    app.page.wait_for_selector("#nd-derin-sonuc h4", timeout=30000)
+    text = app.page.inner_text("#nd-derin-sonuc")
+    titles = app.page.locator("#nd-derin-sonuc h4").all_text_contents()  # başlık büyük harfle çizilir: metni okunur
+    assert any("Olay günü birlikte hareket" in title for title in titles) and "öngörüyü değil" in text
+    assert "Aynı gün: oran / normal" in text and "Ertesi gün: oran / normal" in text
+    assert "büyük hareket (yön fark etmez)" in text and "sıçrama (en uç %10)" in text
+    assert app.problems == []
+
