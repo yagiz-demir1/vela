@@ -5,6 +5,8 @@ name: Makro veri ve faizler
 # son tarihten sonraki kararlar eklenir.
 # Jeopolitik risk endeksi (GPR, günlük; G-427) matteoiacoviello.com'dan indirilir (python -m vela.data.gpr) ve
 # veri/jeopolitik/gpr.csv'ye yazılır (kaynak her pazartesi güncellenir).
+# Çatışma olayları (UCDP, günlük can kaybı; G-797) ucdp.uu.se'den indirilir (python -m vela.data.ucdp) ve
+# veri/jeopolitik/ucdp.csv'ye yazılır (kesin dosya yılda bir, aday dosyalar ayda bir yenilenir).
 # Fark varsa altyapi/makro-<tarih> dalında öneri açılır; kendiliğinden birleştirilmez.
 # Kaynak okunamaz ya da akıl kontrolünden geçmezse (boş, kısalmış, pozitif olmayan veri) o serinin dosyası değişmez;
 # öteki seriler yine önerilir ve iş akışı sonunda kırmızı olur (hangi serinin kaldığı özette yazar).
@@ -25,6 +27,7 @@ on:
       - "src/vela/data/rates_fetch.py"
       - "src/vela/data/rates_update.py"
       - "src/vela/data/gpr.py"
+      - "src/vela/data/ucdp.py"
       - ".github/workflows/makro-veri.yml"
 
 permissions:
@@ -70,6 +73,9 @@ jobs:
           python -u -m vela.data.gpr >> /tmp/makro.log 2>&1
           kod_gpr=$?
           if [ "$kod" = "0" ]; then kod=$kod_gpr; fi
+          python -u -m vela.data.ucdp >> /tmp/makro.log 2>&1
+          kod_ucdp=$?
+          if [ "$kod" = "0" ]; then kod=$kod_ucdp; fi
           cat /tmp/makro.log
           # Yeni kurulan veri dosyası (ör. yeni eklenen para birimi ya da seri) günlüğe tam yazılır: öneride gözden
           # geçirilebilsin.

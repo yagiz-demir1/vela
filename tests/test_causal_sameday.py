@@ -80,6 +80,17 @@ def test_targets_without_prices_or_panels_without_news_series_say_what_is_missin
     assert raw["adjusted"] is False and raw["market"] is None
 
 
+def test_conflict_death_series_are_not_measured_as_same_day_news():
+    """G-797: UCDP can kaybı sayıları sonradan derlenir; olay günü ölçümü haber serileriyle (GPR, GDELT) kalır."""
+    panel = _panel(effect=0.06)
+    panel["jeopolitik:ucdp_can_kaybi_ortadogu"] = panel["jeopolitik:gpr_eylem"]
+    result = sameday.run(panel, "close:BZ=F")
+    assert result["series"] == 2 and result["tests"] == 8
+    assert all(not row["cause"]["column"].startswith("jeopolitik:ucdp_") for row in result["rows"])
+    only = panel[["close:BZ=F", "close:^GSPC", "jeopolitik:ucdp_can_kaybi_ortadogu"]]
+    assert sameday.run(only, "close:BZ=F") == {"missing": "veri"}
+
+
 def test_market_gaps_neither_drop_days_nor_mix_return_spans():
     """Vekilin tatili günü düşürmez (ham getiri kalır); hedefin tatilinden sonraki gün vekilin bütün aradaki hareketi
     çıkarılır (tek günlük vekil getirisiyle çok günlük hedef getirisi karşılaştırılmaz)."""
