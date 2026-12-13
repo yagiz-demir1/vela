@@ -13,8 +13,10 @@ import pytest
 from vela.data import gdelt, panel
 
 
-def _line(root="1", base="190", code_root="19", country="TU"):
+def _line(root="1", base="190", code_root="19", country="TU", actors=("", ""), code=None):
     fields = [""] * gdelt.FIELDS
+    fields[gdelt.ACTOR1], fields[gdelt.ACTOR2] = actors
+    fields[gdelt.EVENT_CODE] = code or base
     fields[gdelt.IS_ROOT] = root
     fields[gdelt.BASE_CODE] = base
     fields[gdelt.ROOT_CODE] = code_root
@@ -226,3 +228,72 @@ def test_repo_file_is_consistent():
     assert frame.index.min() == pd.Timestamp(gdelt.START) and len(frame) > 4000
     assert (frame["dosya"] >= gdelt.MIN_FILES).mean() > 0.98
     assert (frame["tr_toplam"] > 0).all()
+    assert gdelt.complete(frame)  # G-747: ticaret sütunları dolduruldu
+    assert (frame[gdelt.TRADE_COLUMNS].sum() > 0).all()  # her çift ve sınıfta kayıt var (sütun sırası kaymamış)
+    assert frame["cift_abd_baski"].sum() > 10 * frame["cift_abd_cin_baski"].sum() / 3  # ABD–herkes ⊇ ABD–Çin
+    assert (frame["cift_abd_cin_baski"] <= frame["cift_abd_baski"]).all()
+
+
+# --- ticaret ve ekonomik baskı (G-747) ------------------------------------------------------------------------------------
+
+TRADE = "\n".join([
+    _line(base="163", code_root="16", country="US", actors=("USA", "CHN")),  # ABD Çin'e yaptırım / vergi
+    _line(base="131", code_root="13", country="CH", actors=("CHN", "USA"), code="1312"),  # Çin ABD'yi yaptırımla tehdit
+    _line(base="131", code_root="13", country="CH", actors=("CHN", "USA"), code="1313"),  # ilişkiyi kesme tehdidi: değil
+    _line(base="085", code_root="08", country="US", actors=("USA", "DEU")),  # ABD Almanya'ya yaptırımı gevşetir
+    _line(base="061", code_root="06", country="TU", actors=("TUR", "USA")),  # Türkiye–ABD ekonomik işbirliği
+    _line(base="163", code_root="16", country="US", actors=("USA", "USA")),  # iki taraf aynı ülke: sayılmaz
+    _line(base="163", code_root="16", country="US", actors=("USA", "")),  # öbür taraf yazılmamış: sayılmaz
+    _line(base="163", code_root="16", country="RS", actors=("RUS", "EUR")),  # ABD ve Türkiye yok: hiçbir çifte girmez
+    _line(root="0", base="163", code_root="16", country="US", actors=("USA", "CHN")),  # kök değil
+])
+
+
+def test_trade_events_are_counted_by_the_two_sides_of_the_event_not_by_place():
+    """G-747 (Yağız 13.12: "GDELT ticaret ve gümrük olayları: ticaret savaşlarını ölçmek için")."""
+    counts, bad = gdelt.count_text(TRADE)
+    assert bad == 0 and counts["dunya_toplam"] == 8
+    assert counts["cift_abd_cin_baski"] == 2  # uygulama + tehdit, iki yönde
+    assert counts["cift_abd_baski"] == 2 and counts["cift_abd_gevseme"] == 1 and counts["cift_abd_isbirligi"] == 1
+    assert counts["cift_abd_ab_gevseme"] == 1 and counts["cift_abd_ab_baski"] == 0
+    assert counts["cift_tr_isbirligi"] == 1 and counts["cift_tr_baski"] == 0
+    assert counts["dunya_yaptirim"] == 4  # eski sayım değişmedi (yer ve temel koda göre)
+    assert sum(counts[c] for c in gdelt.TRADE_COLUMNS) == 8
+
+
+def test_trade_series_are_shares_of_world_events_in_the_panel(tmp_path):
+    full = gdelt.MIN_FILES
+    gdelt.write(_daily([("2024-01-08", {"dunya_toplam": 500, "cift_abd_cin_baski": 10, "dosya": full})]),
+                tmp_path / gdelt.FILE)
+    out = gdelt.on_event_days(pd.DatetimeIndex(["2024-01-08", "2024-01-09"]), tmp_path)
+    column = gdelt.trade_column("baski", "abd_cin")
+    assert column == "jeopolitik:gdelt_ticaret_baski_abd_cin" and column in gdelt.PANEL_COLUMNS
+    assert out.loc["2024-01-08", column] == pytest.approx(20.0) and np.isnan(out.loc["2024-01-09", column])
+    assert out.loc["2024-01-08", gdelt.trade_column("gevseme", "abd")] == 0.0
+    assert gdelt.trade_column("gevseme", "abd_cin") not in out.columns  # çok seyrek seri tabloya girmez (SPARSE)
+    assert len(gdelt.TRADE_PANEL_COLUMNS) == 8
+
+
+def test_file_written_before_trade_columns_still_loads_but_is_not_extended(tmp_path, capsys, monkeypatch):
+    """Eski biçimli dosya: eski seriler okunur, ticaret serileri boş kalır; üstüne ekleme yapılmaz (yeniden doldurulur)."""
+    full = gdelt.MIN_FILES
+    frame = _daily([("2024-01-08", {"dunya_toplam": 400, "ortadogu_catisma": 8, "dosya": full})])
+    old = frame.drop(columns=gdelt.TRADE_COLUMNS)
+    old.reset_index().to_csv(tmp_path / gdelt.FILE, index=False, date_format="%Y-%m-%d")
+    loaded = gdelt.load(tmp_path)
+    assert not gdelt.complete(loaded) and gdelt.complete(frame)
+    out = gdelt.on_event_days(pd.DatetimeIndex(["2024-01-08"]), tmp_path)
+    assert out.loc["2024-01-08", gdelt.panel_column("catisma", "ortadogu")] == pytest.approx(20.0)
+    assert out[gdelt.TRADE_PANEL_COLUMNS].isna().all().all() and list(out.columns) == gdelt.PANEL_COLUMNS
+    before = (tmp_path / gdelt.FILE).read_text(encoding="utf-8")
+    entry = gdelt.update(tmp_path, text=lambda url: "", binary=lambda url: b"", until=date(2024, 1, 9))
+    assert entry["status"] == "hata" and "eski biçimde" in entry["message"]
+    with pytest.raises(ValueError, match="eski biçimde parça"):  # eski ve yeni parça karışık birleştirilmez
+        gdelt.merge([loaded, frame])
+    frame.drop(columns=["tr_toplam"]).reset_index().to_csv(tmp_path / "eksik.csv", index=False, date_format="%Y-%m-%d")
+    assert not gdelt.complete(gdelt.load(path=tmp_path / "eksik.csv"))  # eski sütunu eksik dosya da okunur, "eksik" sayılır
+    assert (tmp_path / gdelt.FILE).read_text(encoding="utf-8") == before
+    monkeypatch.setenv("VELA_JEOPOLITIK_DIR", str(tmp_path))
+    assert gdelt.main(["bicim"]) == 0 and capsys.readouterr().out.strip() == "eksik"
+    gdelt.write(frame, tmp_path / gdelt.FILE)
+    assert gdelt.main(["bicim"]) == 0 and capsys.readouterr().out.strip() == "tam"

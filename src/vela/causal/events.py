@@ -90,6 +90,11 @@ GDELT_COLUMNS = {"yaptirim": gdelt.panel_column("yaptirim", "dunya")}
 GDELT_COLUMNS.update({f"{name}_{scope}": gdelt.panel_column(name, scope) for name in gdelt.CLASSES for scope in GDELT_SCOPES})
 GEOPOLITICS.update({f"{name}_{scope}": f"{gdelt.CLASS_TITLES[name].capitalize()} – {gdelt.SCOPE_TITLES[scope]} (GDELT)"
                     for name in gdelt.CLASSES for scope in GDELT_SCOPES})
+# G-747: iki ülke arasındaki ekonomik baskı, gevşeme ve işbirliği haberleri (ticaret gerilimi vekili).
+GDELT_COLUMNS.update({f"ticaret_{name}_{pair}": gdelt.trade_column(name, pair)
+                      for name, pair in gdelt.TRADE_SERIES})
+GEOPOLITICS.update({f"ticaret_{name}_{pair}": f"{gdelt.TRADE_TITLES[name].capitalize()} – {gdelt.PAIR_TITLES[pair]} (GDELT)"
+                    for name, pair in gdelt.TRADE_SERIES})
 GDELT_NOTE = ("Geçmiş örnekler tek tek seçilmiş olaylar değil, GDELT olay kayıtlarında (dünya basınından makine ile "
               "çıkarılan) bu tür olayların payının sıçradığı günlerdir: vekil ölçü.")
 MARKET = {"BZ=F": "Brent petrol", "USDTRY=X": "USD/TRY", "^VIX": "VIX", "^GSPC": "S&P 500", "DX-Y.NYB": "Dolar endeksi",

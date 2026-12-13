@@ -28,8 +28,9 @@ from vela.data.atomic import atomic_write_text
 PANEL_FILE = "hizali.parquet"
 META_FILE = "tablo.json"
 # Tablonun içerik sürümü (G-746): `panel.build`e yeni seri grubu eklendiğinde artırılır. Daha eski sürümle kurulmuş
-# tablo `outdated` sayılır ve sayfa onu yeniden kurar (2: GDELT olay serileri ve uzun faiz geçmişi, 13.12).
-SCHEMA = 2
+# tablo `outdated` sayılır ve sayfa onu yeniden kurar (2: GDELT olay serileri ve uzun faiz geçmişi, 13.12; 3: GDELT
+# ticaret ve ekonomik baskı serileri, G-747).
+SCHEMA = 3
 
 
 def folder() -> Path:

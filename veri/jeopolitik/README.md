@@ -86,3 +86,23 @@ sıçraması bir olaydır: `jeopolitik:<sınıf>_tr|_ortadogu|_rusya_ukrayna` ve
   (bir gün kaydırılarak) kullanılır; adım, hedef ya da al-sat kuralı olamaz.
 - Seçim ve hükümet değişikliği CAMEO'da ayrı bir tür değildir (`jeopolitik:secim` geçmişsiz kalır).
 - Türkiye'de yaptırım kaydı çok seyrektir (deneme gününde 1): bu türün örnekleri azdır.
+
+## Ticaret ve ekonomik baskı olayları (G-747)
+
+Aynı dosyada `cift_<çift>_<sınıf>` sütunları: olayın **iki tarafının ülkesine** göre sayılır (`Actor1CountryCode`,
+`Actor2CountryCode`; sıra fark etmez, yalnız kök olaylar).
+
+| Sınıf | CAMEO |
+|---|---|
+| `baski` | 163 (ambargo, boykot, yaptırım uygulama) ve 1312 (bunlarla tehdit) |
+| `gevseme` | 085 (ekonomik yaptırımı, boykotu, ambargoyu hafifletme) |
+| `isbirligi` | 061 (ekonomik işbirliği) |
+
+Çiftler: `abd` (ABD ile başka herhangi bir ülke), `abd_cin`, `abd_ab` (AB üyeleri ve "EUR"), `tr` (Türkiye ile başka
+herhangi bir ülke). Tabloda `jeopolitik:gdelt_ticaret_<sınıf>_<çift>` = sayı / dünya kök olay toplamı × 1000. Günde ortalama 2 olaydan
+seyrek dört seri (ABD–Çin, ABD–AB ve Türkiye gevşeme; ABD–AB baskı) tabloya girmez (`gdelt.SPARSE`).
+
+**Sınır:** CAMEO'da gümrük vergisi için ayrı kod yoktur; vergi haberleri çoğunlukla 163 ya da 1312 olarak kodlanır ve
+gerçek yaptırımlarla aynı sayıya girer. Seri "ticaret savaşı" değil, iki ülke arasındaki ekonomik baskı haberlerinin
+yoğunluğudur. Yeni sınıf ya da çift eklenince dosya `gdelt-veri.yml` ile 2015'ten yeniden doldurulur
+(`python -m vela.data.gdelt bicim` "eksik" yazar).
