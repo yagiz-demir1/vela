@@ -1,5 +1,5 @@
 """Depo düzeni koruma testleri: temizlik turlarında silinenler geri gelmez, görev listesi kısa kalır, bölünen
-modüller tek yerde kayıtlıdır (G-671, G-672, G-710, G-711, G-712, G-714, G-715).
+modüller tek yerde kayıtlıdır (G-671, G-672, G-710, G-711, G-712, G-714, G-715, G-717).
 
 Program artık sadece `Adiutorius.exe` olarak kurulur; geliştirme `araclar/gelistirme_kurulum.sh` ile yapılır.
 """
@@ -35,13 +35,15 @@ REMOVED = (
     ".github/workflows/windows-kurulum.yml", "src/stratlab",
     # G-710: tek seferlik üyelik dönüştürücüsü
     "araclar/gecmis_uyelik.py",
+    # G-717 (Yağız 13.12, "Sadece vela.run'ı sil"): eski tek sembol komut satırı aracı ve Markdown raporu
+    "src/vela/run.py", "src/vela/reports/markdown.py",
 )
 
 # Bu adlar kalan dosyalarda geçmemeli (iş akışları, rehberler, kod).
 STALE_NAMES = (
     ".github/ajan", "ajan.yml", "model-olcum", "model-yoklama", "haftalik-olcum", "OLCUM.md", "PLANLAYICI.md",
     "INCELEME.md", "baslat_web", "baslat.ps1", "kaldir.bat", "kaldir.py", "kur.ps1", "kisayol_olustur",
-    "guncelle.py", "windows-kurulum", "stratlab",
+    "guncelle.py", "windows-kurulum", "stratlab", "python -m vela.run ", "vela.run import", "make_report",
 )
 # `kur.bat` ayrı: Adiutorius.exe eski kaynak kurulum klasörünü (diskte duran) bu dosyadan tanır ve verisini taşır.
 KUR_BAT_ALLOWED = {"src/vela/web/masaustu_guncelle.py", "tests/test_masaustu_guncelle.py"}

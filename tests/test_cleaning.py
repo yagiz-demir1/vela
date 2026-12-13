@@ -8,7 +8,6 @@ import pandas as pd
 import numpy as np
 from vela.data.cleaning import clean_prices
 from vela.ui.logic import run_selected
-from vela.run import main
 
 
 def test_clean_prices_removes_invalid_rows():
@@ -84,66 +83,3 @@ def test_run_selected_uses_cleaning_and_includes_notes(tmp_path):
     # Negatif fiyat temizlendiği için getiriler -%100'ün altına düşmemeli
     assert result["metrics"]["Toplam Getiri"] > -1.0
     assert result["metrics"]["Al-tut Toplam Getiri"] > -1.0
-
-
-def test_cli_includes_data_notes_in_report(tmp_path):
-    """Komut satırı raporu veri notlarını '## Veri notları' başlığıyla içermelidir."""
-    reports_dir = tmp_path / "reports"
-    
-    def mock_bad_source(ticker, start, end):
-        dates = pd.date_range(start, periods=3)
-        return pd.DataFrame({
-            "open": [10, 10, 10],
-            "high": [11, 11, 11],
-            "low": [9, 9, 9],
-            "close": [10.0, np.nan, 11.0],
-            "volume": [100, 100, 100]
-        }, index=dates)
-
-    args = [
-        "--ticker", "BAD_DATA",
-        "--strategy", "ma_crossover",
-        "--start", "2024-01-01",
-        "--reports-dir", str(reports_dir),
-        "--cache-dir", str(tmp_path / "cache"),
-    ]
-
-    exit_code = main(args, source=mock_bad_source)
-    assert exit_code == 0
-    
-    report_file = reports_dir / "BAD_DATA_ma_crossover.md"
-    content = report_file.read_text(encoding="utf-8")
-    
-    # G-023: başlık ve not içeriği raporda olmalı
-    assert "## Veri notları" in content
-    assert "kapanış boş" in content
-
-
-def test_cli_no_data_notes_header_if_clean(tmp_path):
-    """Temiz veriyle çalışıldığında raporda Veri notları başlığı bulunmamalıdır."""
-    reports_dir = tmp_path / "reports"
-    
-    def mock_clean_source(ticker, start, end):
-        dates = pd.date_range(start, periods=3)
-        return pd.DataFrame({
-            "open": [10, 11, 12],
-            "high": [11, 12, 13],
-            "low": [9, 10, 11],
-            "close": [10.5, 11.5, 12.5],
-            "volume": [100, 100, 100]
-        }, index=dates)
-
-    args = [
-        "--ticker", "CLEAN_DATA",
-        "--strategy", "ma_crossover",
-        "--start", "2024-01-01",
-        "--reports-dir", str(reports_dir),
-        "--cache-dir", str(tmp_path / "cache"),
-    ]
-
-    main(args, source=mock_clean_source)
-    
-    report_file = reports_dir / "CLEAN_DATA_ma_crossover.md"
-    content = report_file.read_text(encoding="utf-8")
-    
-    assert "## Veri notları" not in content

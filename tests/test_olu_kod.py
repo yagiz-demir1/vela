@@ -3,7 +3,7 @@
 "Kullanılıyor" = adı `src/`, `araclar/`, `.github/` (iş akışları, kontrol betikleri), `README.md` ya da `*.bat` içinde
 geçiyor. Sadece testlerin çağırdığı kod ölü sayılır: uygulamaya bir şey katmaz, bakım yükü ve yanlış ipucu olur.
 
-- Modül: başlangıç noktalarından (`vela.web`, `vela.run`, iş akışlarının `python -m` ile çalıştırdığı modüller…)
+- Modül: başlangıç noktalarından (`vela.web`, iş akışlarının `python -m` ile çalıştırdığı modüller…)
   içe aktarmayla ulaşılamayan her `src/vela` modülü hatadır.
 - Fonksiyon/sınıf: modülün en üst düzeyinde tanımlı, süsleyicisiz (`@app.get` gibi kayıtlar hariç) ve adı
   `src/` kodunda (çağrı, öznitelik, içe aktarma, `getattr` metni) ya da yukarıdaki dosyalarda hiç geçmeyen her ad
