@@ -108,11 +108,18 @@ def _today() -> date:
 
 
 def find_links(html: str) -> dict:
-    """Sayfadaki en yeni kesin dosyanın (`gedNNN-csv.zip`) ve bütün aday dosyaların tam adresi."""
+    """Sayfadaki en yeni kesin dosyanın (`gedNNN-csv.zip`) ve bütün aday dosyaların tam adresi. Aday dosyalar
+    kapsadıkları son aya göre sıralıdır (`…_v26_01_26_09` ocak–eylül, `…_v26_0_10` ekim): aynı olay iki dosyadaysa
+    `combine` sonuncuyu alır; adın yazı sırası "0_10"u "0_9"dan önce koyardı."""
     finals = sorted((int(version), link) for link, version in FINAL_LINK.findall(html))
     if not finals:
         raise ValueError("UCDP kesin olay dosyasının (ged…-csv.zip) bağlantısı sayfada bulunamadı")
-    candidates = sorted({urljoin(PAGE_URL, link) for link in CANDIDATE_LINK.findall(html)})
+
+    def order(link: str) -> tuple[int, int, str]:
+        numbers = [int(part) for part in re.findall(r"\d+", link.rsplit("/", 1)[-1])] or [0]
+        return numbers[0], numbers[-1], link  # (yıl, son ay)
+
+    candidates = sorted({urljoin(PAGE_URL, link) for link in CANDIDATE_LINK.findall(html)}, key=order)
     return {"final": urljoin(PAGE_URL, finals[-1][1]), "candidates": candidates}
 
 

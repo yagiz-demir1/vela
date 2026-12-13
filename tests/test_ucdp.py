@@ -74,6 +74,14 @@ def test_newest_final_file_and_candidate_files_are_found_on_the_page():
         ucdp.find_links("<html><a href='ged/ged261.pdf'>x</a></html>")
 
 
+def test_candidate_files_are_ordered_by_the_month_they_end_in():
+    """Aynı olay birkaç aday dosyadaysa sonuncusu geçerlidir: sıra adın yazı sırası olmamalı ("0_10" < "0_9")."""
+    names = ["GEDEvent_v26_0_10.csv", "GEDEvent_v26_0_9.csv", "GEDEvent_v26_0_11.csv", "GEDEvent_v26_01_26_08.csv"]
+    page = '<a href="ged/ged261-csv.zip">x</a>' + "".join(f'<a href="candidateged/{name}">CSV</a>' for name in names)
+    found = [link.rsplit("/", 1)[1] for link in ucdp.find_links(page)["candidates"]]
+    assert found == ["GEDEvent_v26_01_26_08.csv", "GEDEvent_v26_0_9.csv", "GEDEvent_v26_0_10.csv", "GEDEvent_v26_0_11.csv"]
+
+
 def test_events_are_dated_on_their_last_possible_day_and_vague_dates_are_left_out():
     """Tarihi kesin (1) ya da 2–6 günlük aralık (2) olan olay, olabileceği son güne yazılır: olmadan önce görünmez.
     Hafta, ay ya da daha uzun aralığa yayılan özet kayıtlar (3–5) günlük seriye girmez."""
