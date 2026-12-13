@@ -256,6 +256,7 @@ class GeminiProposer:
         return json.dumps(body).encode("utf-8")
 
     def _generate(self, prompt: str, schema: dict | None = None) -> str:
+        self.last = {}
         for _ in range(MAX_ATTEMPTS):
             if self._route >= len(self._routes):
                 raise QuotaExhausted("Kullanılabilir Gemini modeli kalmadı.")
@@ -290,13 +291,15 @@ class GeminiProposer:
                     continue
                 if error.code in (400, 402, 403) and any(word in detail.lower() for word in BILLING_WORDS):
                     raise QuotaExhausted("Ücretli Gemini kredisi bitti; araştırma durdu.") from None
+                # Model bu düşünme düzeyini kabul etmedi: düzeysiz tekrar. JSON şemasından önce bakılır: hata metni
+                # ikisini birlikte anabilir, şema boşuna kapanmasın.
+                if (error.code == 400 and self._thinking and model not in self._no_thinking
+                        and "thinking" in detail.lower()):
+                    self._no_thinking.add(model)
+                    continue
                 if (error.code == 400 and schema is not None and model not in self._no_json
                         and any(word in detail.lower() for word in JSON_WORDS)):
                     self._no_json.add(model)  # model ya da API JSON şemasını kabul etmedi: düz istemle tekrar
-                    continue
-                if (error.code == 400 and self._thinking and model not in self._no_thinking
-                        and "thinking" in detail.lower()):
-                    self._no_thinking.add(model)  # model bu düşünme düzeyini kabul etmedi: düzeysiz tekrar
                     continue
                 if error.code >= 500:
                     self._sleep(RETRY_WAIT)
