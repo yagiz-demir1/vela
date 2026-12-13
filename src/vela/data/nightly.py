@@ -21,6 +21,7 @@ Kurallar:
 - Düzeltilmiş fiyatlar her temettü ve bölünmede geriye doğru değişir: son günlerle birlikte önceki
   `OVERLAP_DAYS` gün de indirilir; ortak günlerin kapanışı değişmişse sembolün bütün geçmişi yeniden indirilir.
   Saklanan son gün karşılaştırılmaz (vadeli işlemler gece de işlem görür; o gün kaynakta bitmemiş olabilir).
+- Hafta sonu tarihli satır cumaya taşınır, cuma zaten varsa atılır (`_weekdays_only`, G-790); saklananlar da.
 - Listeden çıkan sembol dosyadan da çıkar (endeksten çıkan hisseler listede kaldığı için bu sadece silinen satırdır).
 """
 
@@ -75,7 +76,19 @@ def _normalize(raw: pd.DataFrame | None) -> pd.DataFrame:
     df.index = index.normalize()
     df.index.name = None
     df = df[~df["close"].isna()]
-    return df[~df.index.duplicated(keep="last")].sort_index()
+    return _weekdays_only(df[~df.index.duplicated(keep="last")].sort_index())
+
+
+def _weekdays_only(df: pd.DataFrame) -> pd.DataFrame:
+    """Hafta sonu tarihli satırlar (G-790: Yahoo döviz kurlarına ara sıra cumartesi koyar) önceki cumaya taşınır;
+    cumanın kendi satırı varsa atılır. Hizalanmış tablo ve veri paketi sadece iş günlerini tanır."""
+    weekend = df.index.dayofweek >= 5
+    if not weekend.any():
+        return df
+    moved = df[weekend].copy()
+    moved.index = moved.index - pd.to_timedelta(moved.index.dayofweek - 4, unit="D")
+    moved = moved[~moved.index.isin(df.index[~weekend]) & ~moved.index.duplicated(keep="last")]
+    return pd.concat([df[~weekend], moved]).sort_index()
 
 
 def _default_fetch(symbol: str, start: str, end: str) -> pd.DataFrame:
@@ -114,6 +127,7 @@ def update_symbol(symbol: str, old: pd.DataFrame, fetch: Fetch, today: pd.Timest
                                  f"{old.index.min():%Y-%m-%d}); eski geçmiş korundu")
         return fresh, status, note
 
+    old = _weekdays_only(old)  # 13.12 öncesi saklanan hafta sonu satırları da temizlenir
     if old.empty:
         return full("yeni", "")
     since = (old.index.max() - pd.Timedelta(days=OVERLAP_DAYS)).strftime("%Y-%m-%d")
