@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from vela.causal import events, workspace
+from vela.data import gdelt
 from vela.web.app import check_own_page
 from vela.web.causal_api import register_causal_routes
 
@@ -205,7 +206,43 @@ def test_catalog_lists_geopolitical_types_and_names_their_proxy():
     assert {"jeopolitik:catisma", "jeopolitik:yaptirim", "jeopolitik:secim"} <= set(rows)
     # Geçmişi GPR endeksinden gelen türler vekil ölçüdür: açıklaması vardır; geçmişi olmayanlarda yoktur.
     assert "GPR" in events.proxy_note("jeopolitik:risk") and "GPR" in events.proxy_note("jeopolitik:catisma")
-    assert events.proxy_note("jeopolitik:yaptirim") == "" and events.proxy_note("faiz_artis:TRY") == ""
+    assert events.proxy_note("jeopolitik:secim") == "" and events.proxy_note("faiz_artis:TRY") == ""
+    # G-428: yaptırımın geçmişi GDELT olay kayıtlarından gelir (o da vekil ölçü).
+    assert "GDELT" in events.proxy_note("jeopolitik:yaptirim")
+
+
+def _with_gdelt(panel):
+    rng = np.random.default_rng(11)
+    panel = panel.copy()
+    for column in gdelt.PANEL_COLUMNS:
+        panel[column] = 5 + rng.normal(0, 1, len(panel))
+    return panel
+
+
+def test_gdelt_spikes_become_regional_political_events():
+    """G-428: GDELT olay payının (Türkiye, Orta Doğu, Rusya–Ukrayna) kendi son bir yılının uç günlük sıçraması olaydır;
+    dünya geneli sadece yaptırım; eşik sadece geçmişten."""
+    panel = _with_gdelt(_panel())
+    panel.loc[DAYS[600], gdelt.panel_column("catisma", "tr")] += 30
+    panel.loc[DAYS[610], gdelt.panel_column("yaptirim", "dunya")] += 30
+    panel.loc[DAYS[620], gdelt.panel_column("protesto", "ortadogu")] += 30
+    library = events.library(panel)
+    conflict = _rows(library, "jeopolitik:catisma_tr")
+    assert DAYS[600] in set(conflict["date"]) and DAYS[601] not in set(conflict["date"])
+    assert DAYS[610] in set(_rows(library, "jeopolitik:yaptirim")["date"])
+    assert DAYS[620] in set(_rows(library, "jeopolitik:protesto_ortadogu")["date"])
+    assert conflict["date"].min() >= DAYS[252] and set(conflict["direction"]) == {"up"}
+    assert conflict["title"].iloc[0] == "Silahlı çatışma ve saldırı – Türkiye (GDELT)"
+    assert _rows(library, "jeopolitik:catisma_dunya").empty  # dünya geneli çatışma GPR'de kalır
+    assert 3 <= len(conflict) <= 25
+    for cut in (605, 700):  # geleceğe bakmaz
+        part = _rows(events.library(panel.iloc[:cut]), "jeopolitik:catisma_tr")
+        assert list(part["date"]) == list(conflict[conflict["date"] <= DAYS[cut - 1]]["date"])
+    rows = {row["type"]: row for row in events.catalog()}
+    regional = {f"jeopolitik:{name}_{scope}" for name in gdelt.CLASSES for scope in events.GDELT_SCOPES}
+    assert regional <= set(rows) and len(regional) == 15
+    assert rows["jeopolitik:yumusama_ortadogu"]["title"] == "Ateşkes ve gerilimi azaltma – Orta Doğu (GDELT)"
+    assert all("GDELT" in events.proxy_note(kind) for kind in regional)
 
 
 def test_geopolitical_calm_is_a_sharp_decline_that_is_not_just_a_fading_spike():

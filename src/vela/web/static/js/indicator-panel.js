@@ -214,7 +214,7 @@ const GROUPS = [
     't3', 'mavilim']], // G-600: topluluk göstergeleri
   ['Trend', ['supertrend', 'psar', 'adx', 'aroon', 'ichimoku', 'chandelier', 'linreg', 'vortex', 'chop', 'ott', 'hott', 'lott']],
   ['Momentum', ['rsi', 'stoch_rsi', 'macd', 'stochastic', 'williams_r', 'cci', 'roc', 'momentum', 'awesome', 'zscore',
-    'ppo', 'trix', 'ultimate', 'coppock', 'fisher', 'elder', 'crsi', 'goreli_guc',
+    'ppo', 'trix', 'ultimate', 'coppock', 'fisher', 'elder', 'crsi', 'goreli_guc', 'sektor_rsi_fark', 'sektor_getiri_fark', // G-630
     'rvi', 'macd_dema']],
   ['Hacim', ['obv', 'mfi', 'cmf', 'vwap', 'ad', 'chaikin_osc', 'force']],
   ['Oynaklık ve kanallar', ['bollinger', 'keltner', 'donchian', 'atr', 'stddev', 'bollinger_b', 'bollinger_width',

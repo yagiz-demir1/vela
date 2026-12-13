@@ -637,7 +637,7 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 
 **Kapsam dışı:** Makale metni; GDELT (G-428). Önce G-426 bitmeli.
 
-## [ ] G-428: Geçmiş olay kaynakları 3: GDELT ile çatışma ve yaptırım olay günleri (Yağız'ın seçimi 12.12: GPR'den sonra)
+## [x] G-428: Geçmiş olay kaynakları 3: GDELT ile çatışma ve yaptırım olay günleri (Yağız'ın seçimi 12.12: GPR'den sonra)
 
 **Hedef:** `jeopolitik:catisma` ve `jeopolitik:yaptirim` türlerinin geçmişi haber yoğunluğu yerine olay kayıtlarından gelsin (ülke ayrımıyla).
 
@@ -647,7 +647,7 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 - GPR'den gelen `jeopolitik:catisma` ile aynı günlerin örtüşme oranı raporlanır
 - Ağ testlerde kullanılmaz (kayıtlı örnek dosya)
 
-**Dokunulacak dosyalar:** `veri/jeopolitik/**`, `src/vela/data/gdelt.py` (yeni), `src/vela/data/panel.py`, `src/vela/causal/events.py`, iş akışı, testler.
+**Dokunulacak dosyalar:** `veri/jeopolitik/**`, `src/vela/data/gdelt.py` (yeni), `src/vela/data/panel.py`, `src/vela/causal/events.py`, `src/vela/causal/propose.py` (neden listesinde okunur ad, adım olamaz), `src/vela/web/static/i18n/en.json`, `de.json`, `.github/workflows/gdelt-veri.yml` (yeni), testler.
 
 **Kapsam dışı:** Makale metni; GDELT'in ton / duygu ölçüleri. Önce Yağız'a indirme yolu sorulur (olay dosyaları 2013'ten beri onlarca GB; BigQuery onun Google hesabını ister). Önce G-427 bitmeli.
 
@@ -1015,3 +1015,17 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 **Dokunulacak dosyalar:** `src/vela/web/static/index.html`, `src/vela/web/static/js/chart-maximize.js`, `src/vela/web/static/js/app.js`, `src/vela/web/static/css/app.css`, i18n, `tests/tarayici/test_grafik_buyutme.py`.
 
 **Kapsam dışı:** İşletim sisteminin tam ekran kipi (pencere kenarlığı kalır); seçimin saklanması (her açılış normal görünüm).
+
+## [x] G-630: Ucuzlamış, hacmi artan, olağandışı hareketli, sektörüne göre aşırı satılmış hisse taraması
+
+**Hedef:** Tarayıcıda tek hazır tarama ("Fiyat ve hacim" grubunun başında) ve parçaları ayrı koşullar olarak: sektörüne göre RSI farkı, sektörüne göre getiri farkı, hacim artıyor, olağandışı fiyat hareketi. Sektöre göre fark grafikte de gösterge.
+
+**Bitme şartı (test):**
+- Sektöre göre fark = hissenin ölçüsü − aynı pazar + sektördeki diğer hisselerin ortancası; 3'ten az şirkette ve okuyucu yokken boş
+- Diğer hisselerin sonraki mumları kullanılmaz (geleceğe bakmaz)
+- Birleşik tarama dört koşul doğruyken sağlar, hisse pahalıyken ya da sektör verisi yokken sağlamaz; sektörde yeterli şirket varken mumlar okunamazsa hata
+- Yeni metinlerin İngilizcesi ve Almancası
+
+**Dokunulacak dosyalar:** `src/vela/indicators/sector.py`, `src/vela/indicators/builtin.py`, `src/vela/scan/presets.py`, `src/vela/web/app.py`, `src/vela/web/scan_api.py`, `js/indicators.js`, `js/indicator-panel.js`, i18n, testler.
+
+**Kapsam dışı:** Strateji testinde sektöre göre fark (sandbox'ta diğer hisselerin mumları yok, endeks göstergeleri gibi sadece grafik/tarama); geçmiş mali tablo arşivi (BIST için yok).

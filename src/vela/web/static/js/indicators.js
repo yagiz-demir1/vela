@@ -173,6 +173,8 @@ const OUTPUT_LABELS_BY_INDICATOR = {
   ekosistem: { toplam: 'Toplam', ortalama: 'Ortalamalar', hacim: 'Hacim', macd_mom: 'MACD ve momentum', rsi: 'RSI',
     bollinger: 'Bollinger' },
   endeks_fark: { endeks_fark: 'Fark %' },
+  sektor_rsi_fark: { sektor_rsi_fark: 'RSI farkı' }, // G-630
+  sektor_getiri_fark: { sektor_getiri_fark: 'Fark %' },
   // 12.12 (G-602): yaklaşık topluluk göstergeleri
   trend_cizgisi: { dusen: 'Düşen', yukselen: 'Yükselen' },
   trend_kirilimi: { dusen_kirdi: 'Düşeni kırdı', yukselen_kirdi: 'Yükseleni kırdı' },
@@ -197,4 +199,4 @@ export function outputLabel(output, indicatorName = '') {
 export const STEP_INDICATORS = new Set(['pivot']);
 
 /** 11.12 (G-231): sadece grafikte hesaplanan göstergeler (endeks mumları strateji testine henüz gitmiyor, G-233). */
-export const CHART_ONLY_INDICATORS = new Set(['goreli_guc', 'endeks_fark']); // G-601: endeks_fark da endeks okur
+export const CHART_ONLY_INDICATORS = new Set(['goreli_guc', 'endeks_fark', 'sektor_rsi_fark', 'sektor_getiri_fark']); // G-601, G-630: başka sembolün mumlarını okur
