@@ -179,3 +179,14 @@ def test_history_file_extends_rates_only_when_asked(tmp_path):
     assert list(long) == [7.0, 8.75, 8.25, 7.75]  # dosyanın ilk gününden sonraki geçmiş satırları yok sayılır
     assert [d.strftime("%Y-%m-%d") for d in long.index] == ["2010-05-20", "2014-06-25", "2014-07-18", "2015-01-21"]
     assert load_history("EUR", tmp_path).empty
+
+
+def test_repository_history_files_end_before_the_main_files_start():
+    """G-743: depodaki eski kararlar ana dosyanın ilk gününden önce biter ve tabloya 30'dan fazla olay katar."""
+    from vela.data.rates import _REPO_RATES_DIR, load_history
+    for currency in ("TRY", "USD", "EUR"):
+        main, long = load_rates(currency, _REPO_RATES_DIR), load_history(currency, _REPO_RATES_DIR)
+        old = long[long.index < main.index[0]]
+        assert len(old) >= 30 and long.index.is_monotonic_increasing and long.index.is_unique
+        assert old.index[0] >= pd.Timestamp("1999-01-01")
+        assert long[main.index].equals(main)
