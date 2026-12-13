@@ -155,3 +155,13 @@ def test_deep_reverse_scan_carries_the_same_day_table_only_when_news_series_exis
     assert len(register.all()) == before + 1  # aynı gün ölçümü kayda ayrı deneme yazmaz
     only = reverse.run(panel, "close:BZ=F", _symbols(), register, lags=[(1, 1)], chains=False, sectors_only=True)
     assert only["same_day"] is None
+
+
+def test_same_day_error_keeps_the_scan_result(tmp_path, monkeypatch):
+    def broken(*args, **kwargs):
+        raise RuntimeError("bozuk")
+
+    monkeypatch.setattr(reverse.sameday, "run", broken)
+    result = reverse.run(_wide_panel(link=0.0), "close:BZ=F", _symbols(), trials.Register(tmp_path / trials.FILE),
+                         lags=[(1, 1)], chains=False)
+    assert result["causes"] and "bozuk" in result["same_day"]["error"]

@@ -66,3 +66,25 @@ def test_targets_without_prices_or_panels_without_news_series_give_no_table():
     assert sameday.run(panel[["close:BZ=F", "close:^GSPC"]], "close:BZ=F") is None
     raw = sameday.run(panel.drop(columns=["close:^GSPC"]), "close:BZ=F")
     assert raw["adjusted"] is False and raw["market"] is None
+
+
+def test_market_gaps_neither_drop_days_nor_mix_return_spans():
+    """Vekilin tatili günü düşürmez (ham getiri kalır); hedefin tatilinden sonraki gün vekilin bütün aradaki hareketi
+    çıkarılır (tek günlük vekil getirisiyle çok günlük hedef getirisi karşılaştırılmaz)."""
+    panel = _panel()
+    oil = panel.columns.get_loc("close:BZ=F")
+    market = panel.columns.get_loc("close:^GSPC")
+    holes = panel.copy()
+    holes.iloc[1500, market] = np.nan  # ABD tatili: petrol işlem gördü
+    move, adjusted = sameday.target_move(holes, "close:BZ=F")
+    assert adjusted and not np.isnan(move.iloc[1500])
+    closed = panel.copy()
+    closed.iloc[2000:2003, oil] = np.nan  # hedef üç gün kapalı
+    closed.iloc[2003, oil] = closed.iloc[1999, oil]  # açıldığında fiyatı değişmemiş
+    closed.iloc[2000:, market] *= 1.10  # o arada dünya endeksi %10 yükseldi (ilk kapalı gün)
+    move, _ = sameday.target_move(closed, "close:BZ=F")
+    assert np.isnan(move.iloc[2000:2003]).all()
+    assert move.iloc[2003] < -0.03  # hedef yerinde saydı, piyasa %10 çıktı: arınmış hareket belirgin eksi
+    late = sameday.target_move(panel.iloc[:100], "close:BZ=F")[0]  # beta için geçmiş yok: ham getiri
+    raw = panel["close:BZ=F"].iloc[:100].pct_change()
+    assert np.allclose(late.dropna(), raw.dropna())

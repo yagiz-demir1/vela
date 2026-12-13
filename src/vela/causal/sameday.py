@@ -37,21 +37,25 @@ NOTE = ("Aynı gün ölçümü birlikte hareketi gösterir, öngörüyü değil:
         "(tek başına p < 0,05 ama düzeltmeden geçmiyor).")
 
 
-def _returns(panel: pd.DataFrame, column: str) -> pd.Series:
-    raw = panel[column]
-    close = raw.ffill(limit=5)
-    return (close / close.shift(1) - 1).where(raw.notna())
-
-
 def target_move(panel: pd.DataFrame, target: str) -> tuple[pd.Series, bool]:
-    """Hedefin günlük getirisi; tabloda dünya vekili varsa ondan arındırılmış (beta sadece geçmiş günlerden)."""
-    ret = _returns(panel, target)
+    """Hedefin günlük getirisi (işlem gördüğü günler arasında); tabloda dünya vekili varsa ondan arındırılmış.
+
+    Vekilin getirisi hedefin **aynı iki işlem günü** arasında ölçülür (hedef tatildeyken vekilin yaptığı hareket,
+    hedefin açıldığı günün getirisiyle aynı aralığı kapsar; vekil tatildeyse o aralıkta getirisi 0'dır). Beta sadece
+    önceki günlerden hesaplanır. Betanın ya da vekilin olmadığı günlerde ham getiri kalır (gün ölçümden düşmez).
+    Sınır: vekil ABD kapanışıdır; daha erken kapanan borsalarda (BIST, Avrupa, Asya) aynı günün ABD hareketi hedefin
+    kapanışından sonra olur, arındırma o hedeflerde kabadır.
+    """
+    traded = panel[target].dropna()
+    ret = traded / traded.shift(1) - 1
     if MARKET not in panel.columns or target == MARKET:
-        return ret, False
-    market = _returns(panel, MARKET)
+        return ret.reindex(panel.index), False
+    market_close = panel[MARKET].ffill().reindex(traded.index)
+    market = market_close / market_close.shift(1) - 1
     beta = (ret.rolling(WINDOW, min_periods=MIN_WINDOW).cov(market)
             / market.rolling(WINDOW, min_periods=MIN_WINDOW).var()).shift(1)
-    return ret - beta * market, True
+    adjusted = ret - beta * market
+    return adjusted.where(adjusted.notna(), ret).reindex(panel.index), True
 
 
 def big(move: pd.Series) -> pd.Series:
@@ -96,8 +100,10 @@ def run(panel: pd.DataFrame, target: str, q: float = trials.Q) -> dict | None:
                           "belirti" if p is not None and not math.isnan(p) and p < trials.ALPHA else "fark yok")
     rows.sort(key=lambda row: row["same_day"]["p_value"])
     counts = {name: sum(row["reading"] == name for row in rows) for name in ("belirgin", "belirti")}
+    note = NOTE.format(tests=len(rows), clear=counts["belirgin"], hint=counts["belirti"])
+    if len(rows) > SHOWN:
+        note += f" İlk {SHOWN} satır gösteriliyor (p sırasıyla)."
     return trials._clean({
         "target": target, "adjusted": adjusted, "market": MARKET if adjusted else None, "series": len(columns),
-        "tests": len(rows), "rows": rows[:SHOWN], "counts": counts,
-        "note": NOTE.format(tests=len(rows), clear=counts["belirgin"], hint=counts["belirti"]),
+        "tests": len(rows), "rows": rows[:SHOWN], "counts": counts, "note": note if rows else "",
     })

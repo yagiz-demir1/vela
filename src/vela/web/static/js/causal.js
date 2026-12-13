@@ -655,12 +655,13 @@ const SAME_DAY_OUTCOME = { buyuk: 'büyük hareket (yön fark etmez)', yukari: '
 
 function sameDayNodes(sameDay) {
   if (!sameDay) return [];
+  if (sameDay.error) return [element('p', 'nd-uyari', `${t('Olay günü tablosu hesaplanamadı:')} ${sameDay.error}`)];
   const share = (part) => `${pct(part.p_cond, 0)} / ${pct(part.base_rate, 0)}`;
   const nodes = [element('h4', 'kucuk-baslik', 'Olay günü birlikte hareket (savaş ve siyaset haberleri)'),
     element('p', 'soluk-not', sameDay.adjusted
       ? 'Haberin sıçradığı gün hedefin hareketi; genel piyasa hareketi (S&P 500) çıkarıldıktan sonra. Zincir aramaları en erken ertesi günü ölçer; habere aynı gün tepki veren hedeflerde etki burada görünür.'
       : 'Haberin sıçradığı gün hedefin hareketi. Zincir aramaları en erken ertesi günü ölçer; habere aynı gün tepki veren hedeflerde etki burada görünür.'),
-    element('p', 'soluk-not', sentences(sameDay.note))];
+    ...(sameDay.note ? [element('p', 'soluk-not', sentences(sameDay.note))] : [])];
   if (!sameDay.rows.length) return [...nodes, element('p', 'soluk-not', 'Ölçülebilen karşılaştırma yok (olay sayısı 30\'un altında).')];
   nodes.push(table(['Okuma', 'Haber', 'Hedef aynı gün', 'Olay sayısı', 'Aynı gün: oran / normal', 'p (tek başına)', 'Düzeltilmiş p', 'Ertesi gün: oran / normal'],
     sameDay.rows.map((row) => {

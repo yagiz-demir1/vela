@@ -2609,7 +2609,8 @@
     "çok sert sıçrama (en uç %2)": "sehr starker Sprung (oberste 2 %)",
     "sıçrama (en uç %10)": "Sprung (oberste 10 %)",
     "Belirgin fark": "Deutlicher Unterschied",
-    "Olay sayısı": "Zahl der Ereignisse"
+    "Olay sayısı": "Zahl der Ereignisse",
+    "Olay günü tablosu hesaplanamadı:": "Die Ereignistag-Tabelle konnte nicht berechnet werden:"
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -3363,6 +3364,7 @@
     "{} işlem günü": "{1} Handelstage",
     "Her sembol tek başına; işlem maliyeti ve nakit faizi hariç. Al-tut'tan iyi sembol: {} / {}": "Jedes Symbol einzeln; ohne Handelskosten und Zinsen auf Barmittel. Symbole besser als Buy & Hold: {1} / {2}",
     "Kaydedildi: {}": "Gespeichert: {1}",
-    "{} karşılaştırma birlikte düzeltildi; {} tanesi belirgin, {} tanesi belirti (tek başına p < 0,05 ama düzeltmeden geçmiyor).": "{1} Vergleiche gemeinsam korrigiert; {2} sind deutlich, {3} sind Hinweise (einzeln p < 0,05, aber die Korrektur nicht bestanden)."
+    "{} karşılaştırma birlikte düzeltildi; {} tanesi belirgin, {} tanesi belirti (tek başına p < 0,05 ama düzeltmeden geçmiyor).": "{1} Vergleiche gemeinsam korrigiert; {2} sind deutlich, {3} sind Hinweise (einzeln p < 0,05, aber die Korrektur nicht bestanden).",
+    "İlk {} satır gösteriliyor (p sırasıyla).": "Die ersten {1} Zeilen werden gezeigt (nach p)."
   }
 }

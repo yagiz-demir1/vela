@@ -2609,7 +2609,8 @@
     "çok sert sıçrama (en uç %2)": "very sharp spike (top 2%)",
     "sıçrama (en uç %10)": "spike (top 10%)",
     "Belirgin fark": "Clear difference",
-    "Olay sayısı": "Number of events"
+    "Olay sayısı": "Number of events",
+    "Olay günü tablosu hesaplanamadı:": "The event-day table could not be computed:"
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -3363,6 +3364,7 @@
     "{} işlem günü": "{1} trading days",
     "Her sembol tek başına; işlem maliyeti ve nakit faizi hariç. Al-tut'tan iyi sembol: {} / {}": "Each symbol on its own; excluding trading costs and cash interest. Symbols better than buy & hold: {1} / {2}",
     "Kaydedildi: {}": "Saved: {1}",
-    "{} karşılaştırma birlikte düzeltildi; {} tanesi belirgin, {} tanesi belirti (tek başına p < 0,05 ama düzeltmeden geçmiyor).": "{1} comparisons corrected together; {2} are clear, {3} are hints (p < 0.05 on its own but not passing the correction)."
+    "{} karşılaştırma birlikte düzeltildi; {} tanesi belirgin, {} tanesi belirti (tek başına p < 0,05 ama düzeltmeden geçmiyor).": "{1} comparisons corrected together; {2} are clear, {3} are hints (p < 0.05 on its own but not passing the correction).",
+    "İlk {} satır gösteriliyor (p sırasıyla).": "First {1} rows shown (by p)."
   }
 }
