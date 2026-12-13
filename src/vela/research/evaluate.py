@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 
 from vela.engine.portfolio import align_closes, equal_weight, run_portfolio
-from vela.metrics import equity_metrics, finite_or_none, trade_count
+from vela.metrics import equity_metrics, finite_or_none, hit_rate, trade_count
 from vela.validation.walkforward import walk_forward_splits
 
 TRAIN_YEARS = 3
@@ -35,6 +35,68 @@ def weekly_points(equity: pd.Series) -> list[dict]:
     return [{"time": int(t.timestamp()), "value": float(v)} for t, v in zip(times, weekly.to_numpy())]
 
 
+def yearly_returns(strategy: pd.Series, benchmark: pd.Series) -> list[dict]:
+    """Takvim yıllarının getirisi: her yıl önceki yılın son değerinden (ilk yıl eğrinin ilk değerinden) o yılın sonuna."""
+    rows = []
+    previous = (float(strategy.iloc[0]), float(benchmark.iloc[0]))
+    for year, ends in pd.DataFrame({"s": strategy, "b": benchmark}).groupby(strategy.index.year).last().iterrows():
+        rows.append({"year": int(year), "strategy": finite_or_none(ends["s"] / previous[0] - 1),
+                     "benchmark": finite_or_none(ends["b"] / previous[1] - 1)})
+        previous = (float(ends["s"]), float(ends["b"]))
+    return rows
+
+
+def drawdown_episode(equity: pd.Series) -> dict | None:
+    """En büyük düşüşün tepe ve dip günü, toparlandığı gün (yoksa None), süresi (işlem günü); düşüş yoksa None."""
+    drawdown = equity / equity.cummax() - 1.0
+    depth = float(drawdown.min())
+    if not depth < 0:
+        return None
+    trough = drawdown.idxmin()
+    peak = equity.loc[:trough].idxmax()
+    after = equity.loc[trough:]
+    recovered = after[after >= equity.loc[peak]]
+    return {"depth": depth, "peak": peak.date().isoformat(), "trough": trough.date().isoformat(),
+            "recovered": recovered.index[0].date().isoformat() if len(recovered) else None,
+            "days": int(equity.index.get_loc(trough) - equity.index.get_loc(peak))}
+
+
+def symbol_breakdown(closes: pd.DataFrame, positions: dict[str, pd.Series]) -> list[dict]:
+    """Sembol başına sonuç (tek başına, maliyet ve nakit faizi hariç): strateji ve al-tut getirisi, işlem, isabet, piyasada
+    kalma oranı ve pozisyonlu gün sayısı."""
+    rows = []
+    for symbol in closes.columns:
+        close = closes[symbol].dropna()
+        if close.empty:
+            continue
+        held = positions.get(symbol, pd.Series(0.0, index=close.index))
+        held = held.reindex(close.index).ffill().fillna(0.0)
+        trades = trade_count(held)
+        daily = held.shift(1).fillna(0.0) * close.pct_change().fillna(0.0)
+        rows.append({"symbol": symbol, "trades": trades,
+                     "win_rate": finite_or_none(hit_rate(close, held)) if trades else None,
+                     "strategy": finite_or_none(float((1.0 + daily).prod() - 1.0)),
+                     "buy_hold": finite_or_none(float(close.iloc[-1] / close.iloc[0] - 1.0)),
+                     "exposure": float((held != 0).mean()), "days_held": int((held != 0).sum())})
+    return rows
+
+
+def report_details(closes: pd.DataFrame, weights: pd.DataFrame, positions: dict[str, pd.Series],
+                   strategy: pd.Series, benchmark: pd.Series) -> dict:
+    """Raporun ayrıntıları (G-770): yıllara göre getiri, en büyük düşüş, piyasada kalma, kazanan işlem oranı, semboller."""
+    symbols = symbol_breakdown(closes, positions)
+    trades = sum(row["trades"] for row in symbols)
+    wins = sum(row["win_rate"] * row["trades"] for row in symbols if row["win_rate"] is not None)
+    return {
+        "yearly": yearly_returns(strategy, benchmark),
+        "drawdown": drawdown_episode(strategy),
+        "exposure": finite_or_none(float(weights.abs().sum(axis=1).mean())),
+        "win_rate": wins / trades if trades else None,
+        "avg_hold_days": sum(row["days_held"] for row in symbols) / trades if trades else None,
+        "symbols": symbols,
+    }
+
+
 def _period_return(equity: pd.Series, dates: pd.DatetimeIndex) -> float:
     """Test penceresinin getirisi: pencereden önceki son değerden pencerenin son değerine."""
     position = equity.index.get_indexer([dates[0]])[0]
@@ -50,7 +112,7 @@ def evaluate_candidate(
 
     Döner: `metrics` (beş sermaye metriği ve `trades`), `benchmark`, `stats` (al-tut'a göre fazla günlük
     getirinin Sharpe'ı, çarpıklığı, basıklığı, gün sayısı), `windows` (3/1 yıl kayan pencerenin test yılları),
-    `cost` (iki kat maliyette fark), `curves` (haftalık sermaye eğrileri).
+    `cost` (iki kat maliyette fark), `curves` (haftalık sermaye eğrileri), `details` (G-770, `report_details`).
     """
     closes = align_closes({symbol: frames[symbol] for symbol in frames})
     weights = portfolio_weights(closes, positions)
@@ -104,6 +166,7 @@ def evaluate_candidate(
         "windows": windows,
         "cost": cost,
         "curves": {"equity": weekly_points(strategy["equity"]), "benchmark_equity": weekly_points(benchmark["equity"])},
+        "details": report_details(closes, weights, positions, strategy["equity"], benchmark["equity"]),
         "first_date": closes.index[0].date().isoformat(),
         "last_date": closes.index[-1].date().isoformat(),
     }

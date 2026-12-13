@@ -5441,3 +5441,15 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 **Dokunulacak dosyalar:** `src/vela/causal/reverse.py`, `src/vela/web/causal_api.py`, `src/vela/web/static/{index.html,js/causal.js,js/api.js,i18n/en.json,i18n/de.json}`, `tests/test_causal_reverse.py`, `tests/test_causal_api.py`, `tests/tarayici/test_nedensellik.py`
 
 **Kapsam dışı:** Hisseyi hedef olarak listeye eklemek; soru kutusu; bulunan tek adımlı ilişkiyi ileri teste eklemek.
+
+## [x] G-770: Strateji fikirlerinde ayrıntılı rapor ve raporu büyütme (Yağız 13.12)
+
+**Hedef:** Seçili adayın sağdaki raporu bütün sayfada incelenebilsin ve ölçüler, yıllar, düşüş ve sembol kırılımıyla ayrıntılı olsun.
+
+**Bitme şartı (test):**
+- `evaluate_candidate` sonucu `details` verir: yıllara göre getiri (bileşik toplamı toplam getiriye eşit), en büyük düşüşün tepe/dip/toparlanma günleri, piyasada kalma, kazanan işlem oranı, ortalama pozisyon süresi, sembol başına strateji ve al-tut getirisi (`tests/test_rapor_detay.py`)
+- Sayfada rapor bölümleri görünür; "Büyüt" aday tablosunu gizler ve raporu genişletir, Esc geri alır (`tests/tarayici/test_arastirma.py`)
+
+**Dokunulacak dosyalar:** `src/vela/research/evaluate.py`, `src/vela/web/static/js/research.js`, `src/vela/web/static/js/research-report.js`, `src/vela/web/static/css/app.css`, `src/vela/web/static/i18n/en.json`, `src/vela/web/static/i18n/de.json`, testler
+
+**Kapsam dışı:** Raporu dosya olarak indirme; düşüş grafiği; eski adayların yeniden hesaplanması (eski adaylarda ayrıntı yerine not).

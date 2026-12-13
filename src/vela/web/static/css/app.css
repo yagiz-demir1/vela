@@ -404,6 +404,27 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .denetimler .olumsuz .isaret { color: var(--asagi); }
 .denetimler .bekliyor .isaret { color: var(--soluk); }
 .denetimler .bilgi .isaret, .denetimler .bilgi { color: var(--soluk); }
+/* G-770: seçili adayın ayrıntılı raporu; "Büyüt" ile bütün sayfa (aday tablosu gizlenir, bölümler yan yana) */
+.detay-baslik-sag { display: flex; align-items: center; gap: 8px; flex: none; }
+.rapor-bolumleri { display: flex; flex-direction: column; gap: 12px; }
+.rapor-bolumu { min-width: 0; }
+.rapor-basligi { margin: 4px 0 6px; font-size: 12px; font-weight: 600; color: var(--soluk); }
+.rapor-fikir { margin: 0 0 6px; color: var(--parlak); }
+.rapor-bilgileri { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 12px; margin: 0; }
+.rapor-bilgileri dt { color: var(--soluk); }
+.rapor-bilgileri dd { margin: 0; overflow-wrap: anywhere; }
+.rapor-tablo-cercevesi { overflow-x: auto; }
+.rapor-tablosu { width: 100%; font-variant-numeric: tabular-nums; }
+.rapor-tablosu th, .rapor-tablosu td { padding: 3px 6px; white-space: nowrap; }
+.rapor-tablosu td { text-align: right; }
+.rapor-tablosu tbody th { text-align: left; font-weight: 400; }
+.rapor-tablosu .yukari { color: var(--yukari); }
+.rapor-tablosu .asagi { color: var(--asagi); }
+.arastirma.rapor-buyuk .arastirma-govde { grid-template-columns: minmax(0, 1fr); }
+.arastirma.rapor-buyuk :is(.aday-kolonu, .arastirma-ust) { display: none; }
+.arastirma.rapor-buyuk .aday-detay { border-left: none; padding: 14px 24px; }
+.arastirma.rapor-buyuk .aday-grafigi { height: 280px; }
+.arastirma.rapor-buyuk .rapor-bolumleri { display: grid; grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)); align-items: start; gap: 16px 28px; }
 .detay-dugmeleri { display: flex; gap: 8px; flex-wrap: wrap; }
 #final-test-et[data-onay="bekliyor"] { color: #fff; background: #6b1f1f; border-color: #6b1f1f; }
 .cizim-metin-girisi {

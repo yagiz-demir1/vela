@@ -2547,7 +2547,36 @@
     "Geniş tarama şansla anlamlı görünen çok sayıda ilişki üretir; bu yüzden sonuç iki düzeltmeden geçti (bulma döneminde bütün adaylar, doğrulama döneminde bütün finalistler).": "A wide scan produces many relations that look significant by chance; so the result went through two corrections (all candidates in the discovery period, all finalists in the validation period).",
     "hedef taraması": "target scan",
     "zincir araması": "chain search",
-    "hedef": "target"
+    "hedef": "target",
+    "Fikir ve kurallar": "Idea and rules",
+    "Geliştirme dönemi": "Development period",
+    "Final dönem": "Final period",
+    "Final: strateji": "Final: strategy",
+    "Final: al-tut": "Final: buy & hold",
+    "Kazanan işlem oranı": "Winning trades",
+    "Ortalama pozisyon süresi (gün)": "Average holding time (days)",
+    "Piyasada kalma": "Time in market",
+    "Özet ölçüler": "Summary measures",
+    "Bu dönemde sermaye hiç düşmedi.": "No drawdown in this period.",
+    "Tepe": "Peak",
+    "Dip": "Trough",
+    "Tepeden dibe": "Peak to trough",
+    "Toparlanma": "Recovery",
+    "Dönem sonuna kadar toparlanmadı": "Not recovered by the end of the period",
+    "Yıllara göre getiri": "Return by year",
+    "Yıl": "Year",
+    "Kayan pencere (3 yıl eğitim, 1 yıl test)": "Walk-forward (3-year training, 1-year test)",
+    "Geliştirme dönemi kısa: en az 4 yıl veri gerekir.": "Development period is short: at least 4 years of data are needed.",
+    "Test yılı": "Test year",
+    "Daha iyi": "Better",
+    "Sembollere göre": "By symbol",
+    "Piyasada": "In market",
+    "⤡ Küçült": "⤡ Shrink",
+    "⤢ Büyüt": "⤢ Enlarge",
+    "Raporu yan panele geri al (Esc)": "Put the report back in the side panel (Esc)",
+    "Raporu bütün sayfada aç": "Open the report full page",
+    "Denetimler": "Checks",
+    "Bu aday raporun ayrıntılı sürümünden önce test edildi: yıllar, sembol kırılımı ve düşüş tarihleri için fikri yeniden test et.": "This candidate was tested before the detailed report existed: test the idea again for years, symbol breakdown and drawdown dates."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -3290,6 +3319,9 @@
     "ikisi de ({} + {})": "both ({1} + {2})",
     "Yön {}/{}": "Direction {1}/{2}",
     "{} aday tarandı (neden × yön × gecikme), {} tanesi doğrulamaya çıktı, {} tanesi destekleniyor.": "{1} candidates screened (cause × direction × lag), {2} went on to validation, {3} are supported.",
-    "{} (bulma) · {} (doğrulama). Hükümler: {}": "{1} (discovery) · {2} (validation). Verdicts: {3}"
+    "{} (bulma) · {} (doğrulama). Hükümler: {}": "{1} (discovery) · {2} (validation). Verdicts: {3}",
+    "Al-tut'tan iyi yıl: {} / {}": "Years better than buy & hold: {1} / {2}",
+    "{} işlem günü": "{1} trading days",
+    "Her sembol tek başına; işlem maliyeti ve nakit faizi hariç. Al-tut'tan iyi sembol: {} / {}": "Each symbol on its own; excluding trading costs and cash interest. Symbols better than buy & hold: {1} / {2}"
   }
 }

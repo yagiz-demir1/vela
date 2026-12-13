@@ -13,6 +13,7 @@ import { chartTheme, cssVar, themedChart } from './theme.js';
 import { locale } from './i18n.js';
 import { openCrossTest } from './cross-test.js';
 import { loadUniverses, setupSymbolPicker, universeRequest } from './research-symbols.js';
+import { maximizeButton, reportSections, setupReportKeys } from './research-report.js';
 
 const POLL_MS = 2000;
 const CONFIRM_MS = 4000;
@@ -344,6 +345,11 @@ function renderChart(container, result) {
   page.chart.timeScale().fitContent();
 }
 
+/** Rapor büyüyüp küçülünce sermaye eğrisi yeni genişliğe sığdırılır (G-770). */
+function fitChart() {
+  requestAnimationFrame(() => page.chart?.timeScale().fitContent());
+}
+
 function resetConfirm(button) {
   clearTimeout(page.confirmTimer);
   delete button.dataset.onay;
@@ -364,8 +370,10 @@ function renderDetail(candidate, trials) {
   const header = element('div', 'detay-baslik');
   const title = element('strong', '', candidate.name ?? 'Hatalı aday');
   if (candidate.name) title.translate = false;
-  header.append(title,
-    element('span', `karar ${DECISION_CLASSES[candidate.decision] ?? ''}`, capital(candidate.decision)));
+  const side = element('span', 'detay-baslik-sag');
+  side.append(element('span', `karar ${DECISION_CLASSES[candidate.decision] ?? ''}`, capital(candidate.decision)),
+    maximizeButton(fitChart)); // G-770: rapor bütün sayfada
+  header.append(title, side);
   const code = element('pre', 'aday-kodu', candidate.code);
   code.id = 'aday-kodu';
   code.translate = false; // kod çevrilmez
@@ -393,9 +401,12 @@ function renderDetail(candidate, trials) {
 
   const note = element('p', 'soluk-not', 'Final dönem her aday için bir kez açılır; sonuca bakıp stratejiyi değiştirmek '
     + 'aşırı uyuma yol açar.');
-  const parts = [header, code];
+  // G-770: grafik, ayrıntılı rapor, denetimler, kod; büyütülünce bölümler yan yana dizilir (CSS).
+  const parts = [header];
   if (candidate.result) parts.push(chartLabel, chart);
-  parts.push(checks(candidate, trials), buttons, note);
+  parts.push(...reportSections(candidate));
+  parts.push(element('h4', 'rapor-basligi', 'Denetimler'), checks(candidate, trials));
+  parts.push(element('h4', 'rapor-basligi', 'Kod'), code, buttons, note);
   detail.replaceChildren(...parts);
   renderChart(chart, candidate.result);
 }
@@ -491,6 +502,7 @@ export function setupResearchPage() {
     if (previous === 'arastirma') stopPolling(); // sayfadan çıkınca yoklama durur
   });
   $('arastirma-geri').addEventListener('click', () => showPage(null));
+  setupReportKeys(fitChart);
   setupSymbolPicker();
   $('arastirma-baslat').addEventListener('click', start);
   $('arastirma-durdur').addEventListener('click', stop);
