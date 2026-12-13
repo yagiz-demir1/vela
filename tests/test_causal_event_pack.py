@@ -81,7 +81,7 @@ def test_headlines_become_one_event_per_business_day_and_type():
                  ("2021-03-08", "jeopolitik:catisma_ortadogu", "Üçüncü başlık", "tr"),
                  ("2021-03-09", events.OTHER, "Listede karşılığı yok"),
                  ("2021-03-09", "uydurma:tur", "Katalogda olmayan tür"),
-                 ("bozuk", "jeopolitik:secim", "Tarihi okunamayan"))
+                 ("bozuk", "siyaset:secim", "Tarihi okunamayan"))
     library = event_pack.build(panel, news)
     rows = library[library["source"] == "haber"]
     assert len(rows) == 1  # cumartesi pazartesiye düşer; aynı gün aynı tür tek olay
@@ -94,7 +94,7 @@ def test_headlines_become_one_event_per_business_day_and_type():
 
 
 def test_headline_without_a_region_still_becomes_an_event():
-    news = _news(("2021-03-08", "jeopolitik:secim"), ("2021-03-09", "jeopolitik:secim"))
+    news = _news(("2021-03-08", "siyaset:secim"), ("2021-03-09", "siyaset:secim"))
     news["region"] = news["region"].astype(object)
     news.loc[0, "region"] = None
     rows = event_pack.headline_events(news)
@@ -113,7 +113,7 @@ def test_headline_on_a_data_event_day_confirms_it_instead_of_adding_a_row():
 def test_headline_after_the_last_table_day_is_kept_with_the_last_known_vix():
     panel = _panel()
     later = (DAYS[-1] + pd.offsets.BDay(3)).strftime("%Y-%m-%d")
-    row = event_pack.build(panel, _news((later, "jeopolitik:secim"))).iloc[-1]
+    row = event_pack.build(panel, _news((later, "siyaset:secim"))).iloc[-1]
     assert row["source"] == "haber" and row["date"] == pd.Timestamp(later)
     assert row["vix"] == pytest.approx(panel["close:^VIX"].iloc[-1])
 
@@ -134,7 +134,7 @@ def test_quiet_fear_days_are_vix_spikes_without_any_news_or_geopolitical_event()
 
 
 def test_write_makes_a_checked_file_and_skips_unchanged_content(tmp_path):
-    library = event_pack.build(_panel(), _news(("2021-03-08", "jeopolitik:secim")))
+    library = event_pack.build(_panel(), _news(("2021-03-08", "siyaset:secim")))
     assert event_pack.write(tmp_path, library, now="2026-12-13 22:40") == [event_pack.FILE, event_pack.MANIFEST]
     manifest = json.loads((tmp_path / event_pack.MANIFEST).read_text(encoding="utf-8"))
     raw = (tmp_path / event_pack.FILE).read_bytes()
@@ -182,7 +182,7 @@ def test_the_app_downloads_the_library_with_the_data_pack(tmp_path):
 def test_command_line_builds_the_package_from_the_table_and_the_headline_archive(tmp_path, capsys):
     panel = _panel()
     panel_mod.write(panel, tmp_path / "hizali.parquet")
-    news = _news(("2021-03-08", "jeopolitik:secim"), ("2021-03-09", "jeopolitik:catisma", "Önemsiz bulunan başlık"))
+    news = _news(("2021-03-08", "siyaset:secim"), ("2021-03-09", "jeopolitik:catisma", "Önemsiz bulunan başlık"))
     headline_archive.add(tmp_path / "arsiv", news.assign(important=["1", "0"]))  # önemsiz başlık olay sayılmaz
     code = event_pack.main(["--tablo", str(tmp_path / "hizali.parquet"), "--haber", str(tmp_path / "arsiv"),
                             "--cikti", str(tmp_path / "paket")])

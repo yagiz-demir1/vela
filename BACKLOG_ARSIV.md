@@ -5617,3 +5617,17 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 **Dokunulacak dosyalar:** `src/vela/research/gemini.py`, `src/vela/causal/headline_log.py`, ilgili testler
 
 **Kapsam dışı:** İstem ve sınıflama kuralları; canlı tarama (`headlines.run`).
+
+## [x] G-791: Onaylanan haber olay türleri (21 yeni tür) ve saklanan başlıkların yeniden sınıflanması
+
+**Amaç:** Yağız (13.12): "önemli olayları bir listeleyelim: seçimler, savaşlar, tutuklamalar, borsa üstünde etkili olanlar; sonra bunları sınıflandıralım." İlk gerçek taramada önemli başlıkların %37'si "diğer" türüne düştü (tür listesinde ticaret anlaşması, zirve, afet, bütçe gibi konular yoktu). Önerilen 21 türü kartla onayladı.
+
+**Bitme şartı (test):**
+- Katalogda onaylanan 21 tür vardır (siyaset 6, jeopolitik:teror, ticaret 2, politika 3, finans 3, enerji 1, afet 3, şirket 2); `jeopolitik:secim` yoktur; başlıkların İngilizce ve Almanca çevirisi sözlüktedir.
+- Haber sınıflaması `events.news_catalog()` kodlarını kullanır: endeks sıçraması ve GDELT'in bölgeli türleri istemde yoktur.
+- Genel kayıttaki eski istem sürümü satırlar tarama sırasında yerinde yeniden sınıflanır (görülme zamanı, tarih, başlık, bağlantı değişmez); çalışma başına ve yaşa göre sınırlıdır; önemli kayıt ve arşiv genel kaydı izler; model hatası yeni başlıkların kaydını durdurmaz.
+- Tarihsiz kaynağın ilk görülen listesi kayda girmez, sonradan eklenen başlık girer; eski sürümlerde kayda girmiş ilk listeler yeniden sınıflamada çıkarılır.
+
+**Dokunulacak dosyalar:** `src/vela/causal/events.py`, `src/vela/causal/headline_log.py`, `src/vela/causal/headline_archive.py`, `src/vela/web/static/i18n/en.json`, `src/vela/web/static/i18n/de.json`, ilgili testler
+
+**Kapsam dışı:** Aynı olayın başlıklarını birleştirme (sonraki iş); haber türlerinin bölgeyle GDELT geçmişine bağlanması; geçmiş olay arşivleri (UCDP, POLECAT, Wikipedia).
