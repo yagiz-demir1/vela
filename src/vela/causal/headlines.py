@@ -80,11 +80,39 @@ FEEDS: tuple[news.Source, ...] = (
     news.Source("guardian_dunya", "The Guardian World", "UK", url="https://www.theguardian.com/world/rss"),
     news.Source("nyt_dunya", "New York Times World", "US", url="https://rss.nytimes.com/services/xml/rss/nyt/World.xml"),
     news.Source("dw", "DW News", "DE", url="https://rss.dw.com/rdf/rss-en-top"),
+    # G-780 (Yağız 13.12): resmi kurumlar, Türk ekonomi basını, Asya; ABD ve Avrupa basını, Orta Doğu, Rusya.
+    # Adresler GitHub makinesinde denenir (`headline_log --dene`); okunamayanlar çıkarılır.
+    news.Source("bls", "ABD Çalışma İstatistikleri (BLS)", "US", url="https://www.bls.gov/feed/bls_latest.rss"),
+    news.Source("opec", "OPEC basın duyuruları", "AT", url="https://www.opec.org/opec_web/en/pressreleases.rss"),
+    news.Source("imf", "IMF haberleri", "US", url="https://www.imf.org/en/News/rss?language=eng"),
+    news.Source("dunya", "Dünya gazetesi", "TR", url="https://www.dunya.com/rss"),
+    news.Source("ntv_ekonomi", "NTV Ekonomi", "TR", url="https://www.ntv.com.tr/ekonomi.rss"),
+    news.Source("hurriyet_ekonomi", "Hürriyet Ekonomi", "TR", url="https://www.hurriyet.com.tr/rss/ekonomi"),
+    news.Source("nikkei_asia", "Nikkei Asia", "JP", url="https://asia.nikkei.com/rss/feed/nar"),
+    news.Source("yahoo_finans", "Yahoo Finance", "US", url="https://finance.yahoo.com/news/rssindex"),
+    news.Source("wsj_dunya", "Wall Street Journal World", "US", url="https://feeds.a.dj.com/rss/RSSWorldNews.xml"),
+    news.Source("ft_dunya", "Financial Times World", "UK", url="https://www.ft.com/world?format=rss"),
+    news.Source("npr_dunya", "NPR World", "US", url="https://feeds.npr.org/1004/rss.xml"),
+    news.Source("politico", "Politico", "US", url="https://rss.politico.com/politics-news.xml"),
+    news.Source("politico_avrupa", "Politico Europe", "BE", url="https://www.politico.eu/feed/"),
+    news.Source("euronews", "Euronews", "FR", url="https://www.euronews.com/rss?level=theme&name=news"),
+    news.Source("france24", "France 24", "FR", url="https://www.france24.com/en/rss"),
+    news.Source("economist", "The Economist Finance", "UK", url="https://www.economist.com/finance-and-economics/rss.xml"),
+    news.Source("middle_east_eye", "Middle East Eye", "UK", url="https://www.middleeasteye.net/rss"),
+    news.Source("times_of_israel", "Times of Israel", "IL", url="https://www.timesofisrael.com/feed/"),
+    news.Source("arab_news", "Arab News", "SA", url="https://www.arabnews.com/rss.xml"),
+    news.Source("al_monitor", "Al-Monitor", "US", url="https://www.al-monitor.com/rss"),
+    news.Source("tass", "TASS (Rus devlet ajansı)", "RU", url="https://tass.com/rss/v2.xml"),
+    news.Source("moscow_times", "The Moscow Times", "NL", url="https://www.themoscowtimes.com/rss/news"),
+    news.Source("meduza", "Meduza (İngilizce)", "LV", url="https://meduza.io/rss/en/all"),
+    news.Source("kyiv_independent", "Kyiv Independent", "UA", url="https://kyivindependent.com/news-archive/rss/"),
 )
 POLITICAL = frozenset({"aa_guncel", "aa_dunya", "trt_gundem", "trt_dunya", "bbc_dunya", "aljazeera", "guardian_dunya",
-                       "nyt_dunya", "dw"})  # konu "siyaset" (siyaset ve dünya); diğerleri "ekonomi"
+                       "nyt_dunya", "dw", "wsj_dunya", "ft_dunya", "npr_dunya", "politico", "politico_avrupa",
+                       "euronews", "france24", "middle_east_eye", "times_of_israel", "arab_news", "al_monitor", "tass",
+                       "moscow_times", "meduza", "kyiv_independent"})  # konu "siyaset" (siyaset ve dünya); diğerleri "ekonomi"
 # Akış adresi ile haber sayfası ayrı sunucudaysa (BBC: akış bbci.co.uk, haber bbc.com) sayfa sitesi de yazılır (G-481)
-PAGE_SITES = {"bbc_dunya": ("bbc.com", "bbc.co.uk")}
+PAGE_SITES = {"bbc_dunya": ("bbc.com", "bbc.co.uk"), "wsj_dunya": ("wsj.com",)}  # G-780: WSJ akışı a.dj.com
 READ_WORKERS = 8  # akışlar birlikte okunur: biri zaman aşımına düşse de diğerleri beklemez
 
 PROMPT = """Bugün {today}. Aşağıda haber sitelerinden alınmış numaralı haber başlıkları var. Görevin piyasaları (hisse,
@@ -148,9 +176,9 @@ def _key(title: str) -> str:
 
 
 def collect(fetch: news.Fetch, moment: pd.Timestamp,
-            feeds: tuple[news.Source, ...] | None = None) -> tuple[list[dict], dict[str, str]]:
+            feeds: tuple[news.Source, ...] | None = None, limit: int = MAX_TITLES) -> tuple[list[dict], dict[str, str]]:
     """Kaynakları okur → (başlıklar, okunamayan kaynaklar {ad: hata}). Başlıklar: son `WINDOW_HOURS` saat, aynı başlık
-    bir kez (en yeni yayın), en yeni üstte (yayın zamanı olmayan sona; bugünün sayılır), en çok `MAX_TITLES`;
+    bir kez (en yeni yayın), en yeni üstte (yayın zamanı olmayan sona; bugünün sayılır), en çok `limit` (`MAX_TITLES`);
     {"n", "title", "url", "source", "date", "published"}."""
     feeds = FEEDS if feeds is None else feeds
     moment = pd.Timestamp(moment)
@@ -190,7 +218,7 @@ def collect(fetch: news.Fetch, moment: pd.Timestamp,
     if feeds and len(failed) == len(feeds):
         raise Unreadable("Hiçbir haber kaynağı okunamadı (" + "; ".join(f"{k}: {v}" for k, v in failed.items())[:600] + ")")
     dated = sorted((row for row in found.values() if row["at"] is not None), key=lambda row: row["at"], reverse=True)
-    rows = (dated + [row for row in found.values() if row["at"] is None])[:MAX_TITLES]
+    rows = (dated + [row for row in found.values() if row["at"] is None])[:limit]
     return [{"n": n, "title": row["title"], "url": row["url"], "source": row["source"], "topic": row["topic"],
              "date": (row["at"] if row["at"] is not None else moment).strftime("%Y-%m-%d"),
              "published": row["at"].strftime(situation.STAMP) if row["at"] is not None else ""}

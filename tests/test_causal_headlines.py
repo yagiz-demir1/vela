@@ -208,7 +208,12 @@ def test_only_links_on_the_feed_sites_are_opened_and_redirects_cannot_leave_them
 
     sites = headlines.sites(headlines.FEEDS)
     assert {"cnbc.com", "marketwatch.com", "investing.com", "bloomberght.com", "aa.com.tr", "trthaber.com", "bbci.co.uk",
-            "bbc.com", "bbc.co.uk", "aljazeera.com", "theguardian.com", "nytimes.com", "dw.com"} == sites  # G-481
+            "bbc.com", "bbc.co.uk", "aljazeera.com", "theguardian.com", "nytimes.com", "dw.com",
+            # G-780: resmi kurumlar, Türk ve Asya basını, ABD/Avrupa, Orta Doğu, Rusya
+            "bls.gov", "opec.org", "imf.org", "dunya.com", "ntv.com.tr", "hurriyet.com.tr", "asia.nikkei.com",
+            "finance.yahoo.com", "a.dj.com", "wsj.com", "ft.com", "npr.org", "politico.com", "politico.eu", "euronews.com",
+            "france24.com", "economist.com", "middleeasteye.net", "timesofisrael.com", "arabnews.com", "al-monitor.com",
+            "tass.com", "themoscowtimes.com", "meduza.io", "kyivindependent.com"} == sites
     allowed = ["https://www.cnbc.com/2026/12/12/fed.html", "https://marketwatch.com/story/x", "http://www.aa.com.tr/tr/ekonomi/x",
                "https://www.bbc.com/news/articles/x"]
     blocked = ["https://cnbc.com.evil.example/x", "https://evil.example/?u=cnbc.com", "http://169.254.169.254/latest",
