@@ -5673,3 +5673,18 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 **Dokunulacak dosyalar:** `src/vela/data/gdelt.py`, `causal/events.py`, `causal/propose.py`, `causal/workspace.py`, `.github/workflows/gdelt-veri.yml`, `veri/jeopolitik/gdelt.csv` (iş akışı yazar), `veri/jeopolitik/README.md`, testler.
 
 **Kapsam dışı:** Gümrük vergisini yaptırımdan ayırmak (CAMEO'da kodu yok; GKG tema dosyaları gerekir, terabaytlarca indirme).
+
+## [x] G-792: Aynı olayın başlıkları tek olay kimliği alır
+
+**Amaç:** Yağız (13.12): "önemli olayları listeleyelim, sınıflandıralım ve aynı olanları birleştirelim." Aynı olay onlarca başlıkla geliyor (Sırbistan'daki patlama: 2 günde 44 başlık, 18 kaynak); kayıtta hangi başlıkların aynı olayı anlattığı yazmıyordu, günlerce süren olay kütüphanede her gün yeni olay sayılıyordu.
+
+**Bitme şartı (test):**
+- Model her başlığa olay anahtarı da yazar; istemde açık olaylar listelenir; kısa anahtar biçiminde olmayan değer saklanmaz.
+- Aynı anahtarı alan başlıklar kayıtta (genel ve önemli) aynı olay kimliğini taşır (`YYYYAAGG-anahtar`); sonraki taramada gelen başlık açık olaya katılır; günlerce görülmeyen ya da ömrü dolan olayın anahtarı yeni olay açar.
+- Eski satırlar yeniden sınıflanırken olaylarını alır ve yeni başlıklarla aynı olayı paylaşır; etiketi korunan satırın olayı da korunur.
+- Olay kütüphanesi kimlikli başlıkları olayın ilk gününe ve çoğunluk türüne yazar; `event` sütunu olmayan eski arşiv dosyası boş kimlikle okunur.
+
+**Dokunulacak dosyalar:** `src/vela/causal/headline_log.py`, `src/vela/causal/event_pack.py`, `src/vela/causal/headline_archive.py`, ilgili testler
+
+**Kapsam dışı:** Programda olayların tek satırda gösterilmesi (Haberler "Akış"); olay düzeyinde önem ve özet; haber türlerinin bölgeyle GDELT geçmişine bağlanması; geçmiş olay arşivleri.
+

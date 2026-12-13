@@ -93,6 +93,19 @@ def test_headlines_become_one_event_per_business_day_and_type():
     assert row["vix"] == pytest.approx(panel["close:^VIX"].loc["2021-03-05"])
 
 
+def test_headlines_of_one_event_count_once_on_its_first_day_with_the_majority_type():
+    """G-792: olay kimliği taşıyan başlıklar tek olaydır: ardıl günlerin başlıkları yeni olay günü açmaz, farklı yazılmış
+    tür çoğunluğa uyar. Kimliksiz başlık eskisi gibi kendi gününde sayılır."""
+    news = _news(("2021-03-08", "afet:kaza", "Patlama"), ("2021-03-09", "afet:kaza", "Ölü sayısı arttı"),
+                 ("2021-03-09", "jeopolitik:tehdit", "Sabotaj şüphesi"), ("2021-03-10", "afet:kaza", "Başka bir kaza"))
+    news["event"] = ["20210308-fabrika-patlamasi"] * 3 + [""]
+    found = event_pack.headline_events(news)
+    assert {(str(row.date.date()), row.type): row.headlines for row in found.itertuples()} == {
+        ("2021-03-08", "afet:kaza"): 3, ("2021-03-10", "afet:kaza"): 1}
+    months = pd.concat([news.iloc[:2], news.iloc[2:].reset_index(drop=True)])  # aylık dosyalar: sıra numarası yinelenir
+    assert len(event_pack.headline_events(months)) == 2
+
+
 def test_headline_without_a_region_still_becomes_an_event():
     news = _news(("2021-03-08", "siyaset:secim"), ("2021-03-09", "siyaset:secim"))
     news["region"] = news["region"].astype(object)

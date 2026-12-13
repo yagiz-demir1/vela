@@ -8,7 +8,7 @@ import pandas as pd
 import pytest
 from test_causal_headlines import FEEDS, NOW, _feed, _fetch
 
-from vela.causal import headline_log, headlines
+from vela.causal import events, headline_log, headlines
 from vela.data import news
 
 
@@ -16,13 +16,14 @@ class Model:
     """Sahte Gemini: her başlığa bir satır döner. "Fed" geçen faiz artırımı, "Petrol" geçen petrol düşüşüdür (önemli);
     diğerleri önemsizdir. `skip`: başlığında bu kelime geçenlere satır dönmez; `answer`: sabit cevap; `cut_over`: bundan çok başlık
     sorulursa cevap yarıda kesilir; `kinds`: başlıktaki kelime → tür (önemli); `plain`: bu kelime geçen başlık önemsiz;
-    `fail_on`: başlıklar arasında bu metin geçen çağrı hata verir."""
+    `fail_on`: başlıklar arasında bu metin geçen çağrı hata verir; `events`: başlıktaki kelime → olay anahtarı (G-792)."""
 
     def __init__(self, fail: bool = False, skip: str = "", answer: str | None = None, cut_over: int = 0,
-                 kinds: dict[str, str] | None = None, plain: str = "", fail_on: str = ""):
+                 kinds: dict[str, str] | None = None, plain: str = "", fail_on: str = "",
+                 events: dict[str, str] | None = None):
         self.prompts: list[str] = []
         self.fail, self.skip, self.answer, self.cut_over = fail, skip, answer, cut_over
-        self.kinds, self.plain, self.fail_on = kinds or {}, plain, fail_on
+        self.kinds, self.plain, self.fail_on, self.events = kinds or {}, plain, fail_on, events or {}
 
     def __call__(self, prompt: str, schema: dict | None = None) -> str:
         self.prompts.append(prompt)
@@ -49,6 +50,11 @@ class Model:
             else:
                 out.append({"n": int(number), "type": "diger", "region": "dunya", "important": False,
                             "summary": "Modelin yazdığı gereksiz özet."})
+        titles = dict(re.findall(r"^(\d+)\. \[[^\]]+\] (.+)$", prompt, re.M))
+        for item in out:  # olay anahtarı: sadece istenen başlıklarda (eski biçimli cevapta alan hiç yoktur)
+            key = next((key for word, key in self.events.items() if word in titles[str(item["n"])].lower()), None)
+            if key is not None:
+                item["event"] = key
         if self.cut_over and len(out) > self.cut_over:  # çıktı sınırına takılan cevap: JSON yarıda kalır
             return json.dumps(out)[:-40]
         return json.dumps(out)
@@ -390,7 +396,8 @@ def test_legacy_undated_rows_of_a_first_sight_are_dropped_at_reclassification(tm
     seen = rows["seen_utc"].iloc[0]
     late = (pd.Timestamp(seen).tz_localize(None) + pd.Timedelta(hours=8)).strftime("%Y-%m-%dT%H:%M:%SZ")
     base = {"published_utc": "", "date": "2026-12-12", "source": "TCMB PPK kararları", "topic": "ekonomi", "region": "tr",
-            "type": "diger", "summary": "Eski karar.", "model": "eski-model", "prompt_version": "2", "important": "1"}
+            "type": "diger", "summary": "Eski karar.", "model": "eski-model", "prompt_version": "2", "important": "1",
+            "event": ""}
     extra = pd.DataFrame([{**base, "seen_utc": seen, "title": "Faiz Duyurusu (2024-01)", "url": "https://tcmb.example/1"},
                           {**base, "seen_utc": seen, "title": "Faiz Duyurusu (2025-05)", "url": "https://tcmb.example/2"},
                           {**base, "seen_utc": late, "title": "Faiz Duyurusu (2026-53)", "url": "https://tcmb.example/3"}])
@@ -662,3 +669,127 @@ def test_stale_or_missing_log_and_refresh_fall_back_to_the_live_scan(tmp_path):
     assert missing["search"] == {"status": "ok"}
     forced = _ask_run(tmp_path / "c", FakeAsk(good), stored=_stored(), refresh=True)
     assert forced["search"] == {"status": "ok"}
+
+
+# ---------- G-792: aynı olayın başlıkları tek olay kimliği alır (model anahtarı) ----------
+
+BLAST = (news.Source("patlama", "Ajans", "US", url="https://p.example/rss"),)
+KINDS = {"serbian": "afet:kaza", "sırbistan": "afet:kaza"}
+KEYS = {"serbian": "serbia-factory-blast", "sırbistan": "serbia-factory-blast"}
+FIRST = ("Blast at Serbian factory kills 11", "https://p.example/1", "2026-12-12 10:00")
+NEXT = ("Sırbistan'daki patlamada ölü sayısı 13'e çıktı", "https://p.example/4", "2026-12-13 09:00")
+
+
+def _pages(*items):
+    page = _feed(*items)
+    return lambda url: page
+
+
+def _events(folder):
+    rows = _all(folder)
+    return dict(zip(rows["title"], rows["event"]))
+
+
+def test_prompt_asks_for_an_event_key_and_lists_the_open_events():
+    rows = [{"n": 1, "title": "Blast", "date": "2026-12-12", "source": "Ajans"}]
+    prompt = headline_log.build_prompt(rows, events.news_catalog(), NOW,
+                                       {"serbia-factory-blast": {"text": "Blast at Serbian factory", "count": 3, "important": 2}})
+    assert '"event"' in prompt and "- serbia-factory-blast: Blast at Serbian factory" in prompt
+    assert "(yok)" in headline_log.build_prompt(rows, events.news_catalog(), NOW)
+    schema = headline_log.schema(["faiz_artis:USD"])["items"]
+    assert schema["properties"]["event"] == {"type": "string"} and "event" in schema["required"]
+
+
+def test_headlines_of_the_same_event_get_one_event_id(tmp_path):
+    fetch = _pages(FIRST, ("Sırbistan'da patlama: 11 ölü", "https://p.example/2", "2026-12-11 23:00"),
+                   ("Celebrity news", "https://p.example/3", "2026-12-12 15:00"))
+    summary = headline_log.update(tmp_path, Model(kinds=KINDS, events=KEYS), fetch=fetch, today=NOW, feeds=BLAST)
+    assert _events(tmp_path) == {"Blast at Serbian factory kills 11": "20261211-serbia-factory-blast",  # ilk üyenin günü
+                                 "Sırbistan'da patlama: 11 ölü": "20261211-serbia-factory-blast", "Celebrity news": ""}
+    log = headline_log.load(tmp_path / headline_log.FILE)
+    assert list(log["event"]) == ["20261211-serbia-factory-blast"] * 2 and summary["events"] == 1
+
+
+@pytest.mark.parametrize("key", ["Serbia Blast!", "patlama", "a-" * 40 + "b", "serbia--blast", 7])
+def test_event_key_that_is_not_a_short_slug_is_not_stored(tmp_path, key):
+    headline_log.update(tmp_path, Model(kinds=KINDS, events={"serbian": key}), fetch=_pages(FIRST), today=NOW, feeds=BLAST)
+    assert _events(tmp_path) == {"Blast at Serbian factory kills 11": ""}
+    assert headline_log.load(tmp_path / headline_log.FILE)["type"].tolist() == ["afet:kaza"]  # satırın geri kalanı durur
+
+
+def test_later_headline_joins_the_open_event_listed_in_the_prompt(tmp_path):
+    headline_log.update(tmp_path, Model(kinds=KINDS, events=KEYS), fetch=_pages(FIRST), today=NOW, feeds=BLAST)
+    model = Model(kinds=KINDS, events=KEYS)
+    summary = headline_log.update(tmp_path, model, fetch=_pages(FIRST, NEXT), today=NOW + pd.Timedelta(hours=20), feeds=BLAST)
+    assert "- serbia-factory-blast: Blast at Serbian factory kills 11" in model.prompts[0]
+    assert set(_events(tmp_path).values()) == {"20261212-serbia-factory-blast"}  # yeni günle ikinci kimlik açılmaz
+    assert summary["events"] == 1
+
+
+def test_event_not_seen_for_days_is_closed_and_the_same_key_opens_a_new_event(tmp_path):
+    headline_log.update(tmp_path, Model(kinds=KINDS, events=KEYS), fetch=_pages(FIRST), today=NOW, feeds=BLAST)
+    model = Model(kinds=KINDS, events=KEYS)
+    later = NOW + pd.Timedelta(days=headline_log.EVENT_DAYS + 2)
+    again = ("Second blast at Serbian factory", "https://p.example/9", str(later - pd.Timedelta(hours=3)))
+    headline_log.update(tmp_path, model, fetch=_pages(again), today=later, feeds=BLAST)
+    assert "serbia-factory-blast" not in model.prompts[0]
+    assert set(_events(tmp_path).values()) == {"20261212-serbia-factory-blast", "20261217-serbia-factory-blast"}
+
+
+def test_event_older_than_its_lifetime_is_not_offered_even_if_still_in_the_news(tmp_path):
+    """Konu kayması: haftalarca süren hikâye tek olay olarak büyümez; ömrü dolan anahtar yeni olay açar."""
+    base = {"published_utc": "", "source": "Ajans", "topic": "siyaset", "region": "avrupa", "type": "afet:kaza",
+            "summary": "", "model": "m", "prompt_version": headline_log.PROMPT_VERSION, "important": "1",
+            "event": "20261201-serbia-factory-blast"}
+    old = NOW - pd.Timedelta(days=headline_log.EVENT_LIFE + 1)
+    rows = [{**base, "seen_utc": f"{stamp:%Y-%m-%dT%H:%M:%SZ}", "date": f"{stamp:%Y-%m-%d}", "title": f"Blast {number}",
+             "url": f"https://p.example/eski{number}"} for number, stamp in enumerate((old, NOW - pd.Timedelta(hours=5)))]
+    pd.DataFrame(rows, columns=list(headline_log.ALL_COLUMNS)).to_csv(tmp_path / headline_log.all_file("2026-12"), index=False)
+    model = Model(kinds=KINDS, events=KEYS)
+    headline_log.update(tmp_path, model, fetch=_pages(FIRST), today=NOW, feeds=BLAST)
+    assert "serbia-factory-blast" not in model.prompts[0]
+    assert _events(tmp_path)["Blast at Serbian factory kills 11"] == "20261212-serbia-factory-blast"
+
+
+def test_reclassification_gives_old_rows_their_event_and_shares_it_with_new_headlines(tmp_path, monkeypatch):
+    monkeypatch.setattr(headline_log, "PROMPT_VERSION", "3")
+    headline_log.update(tmp_path, Model(kinds=KINDS), fetch=_pages(FIRST), today=NOW, feeds=BLAST)
+    monkeypatch.undo()
+    assert _events(tmp_path) == {"Blast at Serbian factory kills 11": ""}
+    model = Model(kinds=KINDS, events=KEYS)
+    summary = headline_log.update(tmp_path, model, fetch=_pages(FIRST, NEXT), today=NOW + pd.Timedelta(hours=20), feeds=BLAST)
+    assert summary["reclassified"] == 1 and len(model.prompts) == 2 and "- serbia-factory-blast:" in model.prompts[1]
+    found = _events(tmp_path)
+    assert len(found) == 2 and len(set(found.values())) == 1 and "" not in found.values()
+    assert headline_log.load(tmp_path / headline_log.FILE)["event"].nunique() == 1  # önemli kayıt da aynı kimliği taşır
+
+
+def test_row_kept_at_reclassification_keeps_its_event(tmp_path, monkeypatch):
+    pages = _pages(FIRST, ("Celebrity news", "https://p.example/3", "2026-12-12 15:00"))
+    headline_log.update(tmp_path, Model(kinds=KINDS, events=KEYS), fetch=pages, today=NOW, feeds=BLAST)
+    monkeypatch.setattr(headline_log, "PROMPT_VERSION", "99")
+    headline_log.update(tmp_path, Model(skip="serbian"), fetch=pages, today=NOW + pd.Timedelta(hours=4), feeds=BLAST)
+    row = _all(tmp_path).query("title.str.contains('Serbian')").iloc[0]
+    assert row["prompt_version"] == "99" and row["event"] == "20261212-serbia-factory-blast"
+
+
+def test_rows_weeks_apart_do_not_share_an_event_even_if_the_model_reuses_the_key(tmp_path, monkeypatch):
+    """Yeniden sınıflama haftalar öncesinin satırlarını tek çalışmada sorar: kapanma kuralı satırın kendi haber gününe
+    göre işler (çalışma anına göre değil); yoksa aynı anahtarı alan iki ayrı olay tek olaya bağlanırdı."""
+    base = {"published_utc": "", "source": "Ajans", "topic": "siyaset", "region": "avrupa", "type": "afet:kaza",
+            "summary": "", "model": "m", "prompt_version": "3", "important": "1", "event": ""}
+    days = ("2026-11-20", "2026-11-21", "2026-12-11")
+    rows = [{**base, "seen_utc": f"{day}T10:00:00Z", "date": day, "title": f"Blast at Serbian factory, report {number}",
+             "url": f"https://p.example/eski{number}"} for number, day in enumerate(days)]
+    for month in ("2026-11", "2026-12"):
+        part = [row for row in rows if row["date"].startswith(month)]
+        pd.DataFrame(part, columns=list(headline_log.ALL_COLUMNS)).to_csv(tmp_path / headline_log.all_file(month), index=False)
+    pd.DataFrame(rows, columns=list(headline_log.COLUMNS)).to_csv(tmp_path / headline_log.FILE, index=False)
+    model = Model(kinds=KINDS, events=KEYS)
+    summary = headline_log.update(tmp_path, model, fetch=_pages(FIRST), today=NOW, feeds=BLAST)
+    assert summary["reclassified"] == 3 and summary["events"] == 1  # bugün açık olan tek olay: aralıktaki
+    found = _events(tmp_path)
+    assert found["Blast at Serbian factory, report 0"] == found["Blast at Serbian factory, report 1"] == "20261120-serbia-factory-blast"
+    # yeni başlık önce sınıflandığı için kimlik onun gününü taşır; bir gün öncesinin eski satırı aynı olaya katılır
+    assert found["Blast at Serbian factory, report 2"] == found["Blast at Serbian factory kills 11"] == "20261212-serbia-factory-blast"
+
