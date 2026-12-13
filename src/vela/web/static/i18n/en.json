@@ -1,5 +1,15 @@
 {
   "exact": {
+    "Hedefin kendi hareketi": "The target's own move",
+    "Olay türü": "Event type",
+    "Son yıllarda": "Recent years",
+    "Son örnek": "Latest case",
+    "Bütün geçmiş": "Whole history",
+    "Gösterge": "Indicator",
+    "Yıl sonu değerleri": "Year-end values",
+    "En düşük": "Lowest",
+    "En yüksek": "Highest",
+    "Dönemde değişim": "Change in period",
     "Adiutorius": "Adiutorius",
     "Adiutorius'un yerel sunucusuna ulaşılamadı (kapandı ya da yeniden başlıyor). Birkaç saniye bekleyip yeniden deneyin; düzelmezse Adiutorius'u kapatıp yeniden açın.": "Could not reach Adiutorius's local server (it closed or is restarting). Wait a few seconds and try again; if it persists, close and reopen Adiutorius.",
     "Karşılaştırma al-tut kaldı: sembol endeksin kendisi.": "Comparison stayed buy & hold: the symbol is the index itself.",
@@ -3257,6 +3267,14 @@
     "Bulma dönemi {}; doğrulama {} ({} yıl).": "Discovery period {1}; validation {2} ({3} years).",
     "Varsayılan: {} (stratejilerin final sınırı).": "Default: {1} (the strategies' final boundary).",
     "Doğrulama döneminde {} olay var (30'dan az): hüküm verilemez. Ayrım tarihini geriye almak doğrulamayı uzatır.": "The validation period has {1} events (fewer than 30): no verdict can be given. Moving the split date earlier lengthens validation.",
+    "Son yıllarda {} kez yaşandı (son: {}).": "Happened {1} times in recent years (latest: {2}).",
+    "Son {} yılın çerçevesi": "Frame of the last {1} years",
+    "({} – {}):": "({1} – {2}):",
+    "{} olay türü yaşandı; {} tanesi bütün geçmişte belirgin fark yaratmış:": "{1} event types occurred; {2} made a clear difference over the whole history:",
+    "Bütün etkenler ({})": "All drivers ({1})",
+    "Göstergeler ({})": "Indicators ({1})",
+    "{} puan": "{1} pts",
+    "Çerçeve: son {} yılın kendi verimizden özeti; zincirleri kuran model bunu da gördü. Etkenlerin etkisi bütün geçmiş üzerinde ölçüldü (son {} yılla sınırlı değil) ve bütün olay türleri birlikte şansa göre düzeltildi. Tepki ölçümüdür, nedensellik kanıtı değildir.": "Frame: a summary of the last {1} years from our own data; the model that built the chains saw it too. Driver effects were measured over the whole history (not limited to the last {2} years) and all event types were corrected for chance together. This is a reaction measure, not proof of causation.",
     "ikisi de ({} + {})": "both ({1} + {2})",
     "Yön {}/{}": "Direction {1}/{2}"
   }
