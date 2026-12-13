@@ -181,3 +181,15 @@ Sıra (kullanıcı): grafik → gösterge seçimi → çekirdek sistem. Mevcut k
 ## Olay tabanlı nedensellik (Yağız 12.12)
 
 Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylardan kurulsun; tarih/gecikme seçilmesin, sistem bugünkü durumu alıp geçmişteki benzer olaylara ve benzer konjonktüre baksın; "X bundan nasıl etkilenir" sorusu ve hisse görünümü (zincirli + doğrudan) olsun. Karar ve gerekçe `KARARLAR.md`'de (2026-12-12 · Olay tabanlı nedensellik). Sıra: G-420 … G-426, her biri ayrı öneri.
+
+## [x] G-701: Tam test GitHub'da, yerelde hedefli test (Yağız 13.12 kart: "Evet, tam test GitHub'da")
+
+**Hedef:** Oturumlar yerelde sadece dokundukları alanın testlerini ve koruma testlerini çalıştırır; bütün testler öneride GitHub'da çalışır ve yeşil olmadan birleştirme istenmez.
+
+**Bitme şartı (test):**
+- `araclar/hizli_test.sh` verilen test dosyalarını ve koruma testlerini çalıştırır; listedeki her koruma testi dosyası yerindedir
+- `AGENTS.md` 5. adım ve Claude rehberi bu düzeni anlatır (`tests/test_test_isolation.py::test_full_suite_runs_on_github_and_local_runs_are_targeted`)
+
+**Dokunulacak dosyalar:** `araclar/hizli_test.sh`, `AGENTS.md` (Yağız onayıyla), `.claude/skills/vela-calisma/SKILL.md`, `tests/test_test_isolation.py`
+
+**Kapsam dışı:** Testlerin kendisi; GitHub'daki makine sayısı (7 makine denendi: 10-25 sn kazanç, uygulanmadı).
