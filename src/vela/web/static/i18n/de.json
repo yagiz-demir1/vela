@@ -422,7 +422,6 @@
     "3 adım": "3 Schritte",
     "Sektörü kendi endeksinden arındır": "Sektor um den eigenen Index bereinigen",
     "Ara": "Suchen",
-    "Sadece sektörlerde arar. Taranan her aday bir deneme sayılır: geniş arama düzeltmeden geçmeyi zorlaştırır. Bulunan zinciri hipotez olarak not al ve ileriye dönük izle.": "Sucht nur Sektoren. Jeder geprüfte Kandidat zählt als Versuch: Eine breite Suche erschwert das Bestehen der Korrektur. Halte eine gefundene Kette als Hypothese fest und verfolge sie im Forward-Test.",
     "Örn. Petrol fiyatı Türkiye'deki sektörleri nasıl etkiler?": "Z. B. Wie wirkt sich der Ölpreis auf die Sektoren in der Türkei aus?",
     "Öneri sayısı": "Anzahl Vorschläge",
     "Gemini mekanizmasıyla zincir önerir, motor ölçer. Her öneri deneme sayılır ve ileri test kaydına girer (model geçmişi biliyor olabilir).": "Gemini schlägt Ketten mit einem Mechanismus vor; die Engine misst sie. Jeder Vorschlag zählt als Versuch und geht ins Forward-Test-Protokoll (das Modell kennt möglicherweise die Vergangenheit).",
@@ -2535,7 +2534,20 @@
     "sıçrama": "Sprung",
     "yatışma": "Beruhigung",
     "düştü": "fiel",
-    "yükseldi": "stieg"
+    "yükseldi": "stieg",
+    "Nedenden ileri: seçtiğin neden nelere yol açıyor. Hedeften geri: seçtiğin hedefi neler etkiliyor (bütün aday nedenler iki yönde taranır, hepsi deneme sayılır).": "Vorwärts von einer Ursache: wozu die gewählte Ursache führt. Rückwärts von einem Ziel: was das gewählte Ziel beeinflusst (alle Kandidaten werden in beiden Richtungen geprüft, jeder zählt als Versuch).",
+    "Arama türü": "Suchart",
+    "Nedenden ileri": "Vorwärts von einer Ursache",
+    "Hedeften geri (neler etkiliyor?)": "Rückwärts von einem Ziel (was beeinflusst es?)",
+    "Hedeften geri: sektör, endeks, emtia, döviz, tahvil, faiz, makro ve takvim olaylarının hepsi iki yönde, hedefin iki yönü ve dört gecikmeyle taranır; desteklenen en iyi üç neden için hedefe giden ara adımlı zincirler de aranır.": "Rückwärts von einem Ziel: Sektoren, Indizes, Rohstoffe, Währungen, Anleihen, Zinsen, Makroreihen und Kalenderereignisse werden alle in beiden Richtungen geprüft, mit beiden Richtungen des Ziels und vier Verzögerungen; für die drei besten gestützten Ursachen werden auch Ketten mit Zwischenschritten zum Ziel gesucht.",
+    "Sadece sektörlerde arar. Taranan her aday bir deneme sayılır: geniş arama düzeltmeden geçmeyi zorlaştırır. Bulunan zinciri hipotez olarak not al ve ileriye dönük izle. Hedeften geri: hedefi etkileyen sektörler taranır (zincir aranmaz).": "Sucht nur in Sektoren. Jeder geprüfte Kandidat zählt als Versuch: Eine breite Suche erschwert das Bestehen der Korrektur. Notiere eine gefundene Kette als Hypothese und beobachte sie in die Zukunft. Rückwärts von einem Ziel: Sektoren, die das Ziel beeinflussen, werden geprüft (es werden keine Ketten gesucht).",
+    "Düzeltilmiş (doğrulama)": "Korrigiert (Validierung)",
+    "Bu hedefi bulma döneminde şanstan ayrılan bir neden yok.": "Im Entdeckungszeitraum hebt sich für dieses Ziel keine Ursache vom Zufall ab.",
+    "Ara adımlı zincir bulunamadı: etki doğrudan görünüyor.": "Keine Kette mit Zwischenschritten gefunden: Die Wirkung scheint direkt zu sein.",
+    "Geniş tarama şansla anlamlı görünen çok sayıda ilişki üretir; bu yüzden sonuç iki düzeltmeden geçti (bulma döneminde bütün adaylar, doğrulama döneminde bütün finalistler).": "Eine breite Prüfung erzeugt viele Beziehungen, die zufällig signifikant aussehen; deshalb durchlief das Ergebnis zwei Korrekturen (alle Kandidaten im Entdeckungszeitraum, alle Finalisten im Validierungszeitraum).",
+    "hedef taraması": "Zielprüfung",
+    "zincir araması": "Kettensuche",
+    "hedef": "Ziel"
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -3276,6 +3288,8 @@
     "{} puan": "{1} Pkt.",
     "Çerçeve: son {} yılın kendi verimizden özeti; zincirleri kuran model bunu da gördü. Etkenlerin etkisi bütün geçmiş üzerinde ölçüldü (son {} yılla sınırlı değil) ve bütün olay türleri birlikte şansa göre düzeltildi. Tepki ölçümüdür, nedensellik kanıtı değildir.": "Rahmen: Zusammenfassung der letzten {1} Jahre aus unseren eigenen Daten; das Modell, das die Ketten gebaut hat, hat sie ebenfalls gesehen. Die Wirkung der Faktoren wurde über die gesamte Historie gemessen (nicht nur die letzten {2} Jahre), und alle Ereignistypen wurden gemeinsam um Zufall korrigiert. Das ist eine Reaktionsmessung, kein Kausalitätsbeweis.",
     "ikisi de ({} + {})": "beide ({1} + {2})",
-    "Yön {}/{}": "Richtung {1}/{2}"
+    "Yön {}/{}": "Richtung {1}/{2}",
+    "{} aday tarandı (neden × yön × gecikme), {} tanesi doğrulamaya çıktı, {} tanesi destekleniyor.": "{1} Kandidaten geprüft (Ursache × Richtung × Verzögerung), {2} gingen in die Validierung, {3} werden gestützt.",
+    "{} (bulma) · {} (doğrulama). Hükümler: {}": "{1} (Entdeckung) · {2} (Validierung). Urteile: {3}"
   }
 }

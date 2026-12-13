@@ -45,7 +45,7 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from vela.causal import auto, chain_card, confound, deep, explain, forward, loop, propose, question, scorecard, search, sharp, trials, workspace
+from vela.causal import auto, chain_card, confound, deep, explain, forward, loop, propose, question, reverse, scorecard, search, sharp, trials, workspace
 from vela.data import news, news_sync
 from vela.web.causal_event_api import register_causal_event_routes
 
@@ -67,7 +67,8 @@ class ForwardBody(BaseModel):
 
 
 class SearchBody(BaseModel):
-    cause: dict
+    cause: dict | None = None
+    target: str | None = Field(None, max_length=200)  # G-742: neden yok, hedef var → hedefi etkileyen sektörler
     depth: int = Field(2, ge=2, le=3)
     beam: int = Field(3, ge=1, le=4)
     market: bool = False
@@ -122,7 +123,8 @@ class AutoBody(BaseModel):
 
 
 class DeepBody(BaseModel):
-    cause: dict
+    cause: dict | None = None
+    target: str | None = Field(None, max_length=200)  # G-742: neden yok, hedef var → hedeften geriye arama
 
 
 class ConfoundBody(BaseModel):
@@ -311,6 +313,12 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
         check_own_page(request)
         panel = table()
         try:
+            if body.cause is not None and body.target:
+                raise ValueError("Neden ve hedef birlikte verilmez: hedeften geri aramada sadece hedef gönderilir")
+            if body.cause is None:  # G-742: sadece hedef: onu etkileyen sektörler (zincir aranmaz)
+                if not body.target:
+                    raise ValueError("Neden ya da hedef gerekli")
+                return reverse.run(panel, body.target, work.symbols, register(), chains=False, sectors_only=True)
             return both_ways(body.cause, lambda cause: search.search(
                 panel, cause, register=register(), depth=body.depth, beam=body.beam,
                 market_by_exchange=MARKETS if body.market else None, label="arama"),
@@ -580,13 +588,13 @@ def _deep_routes(app, *, table, register, symbols, check_own_page, tracked_trial
     lock = threading.Lock()
     state: dict = {"running": False, "progress": None, "result": None, "error": None}
 
-    def work(panel: pd.DataFrame, cause: dict) -> None:
+    def work(panel: pd.DataFrame, cause: dict | None, target: str | None = None) -> None:
         def progress(update: dict) -> None:
             with lock:
                 state["progress"] = update
 
         try:
-            ways = _ways(cause) or [cause]
+            ways = [] if cause is None else _ways(cause) or [cause]
             results = []
             for number, item in enumerate(ways, 1):
                 def tagged(update: dict, number=number, item=item) -> None:  # "ikisi de": hangi yön sürüyor
@@ -602,8 +610,11 @@ def _deep_routes(app, *, table, register, symbols, check_own_page, tracked_trial
                     results.append({"cause": item, "error": str(error), "chains": [], "screened": 0})
             if len(results) > 1:
                 recheck(results, register())
-            result = results[0] if len(results) == 1 else {"ways": results,
-                                                           "screened": sum(r["screened"] for r in results)}
+            if cause is None:  # G-742: hedeften geriye
+                result = reverse.run(panel, target, symbols(), register(), progress=progress)
+            else:
+                result = results[0] if len(results) == 1 else {"ways": results,
+                                                               "screened": sum(r["screened"] for r in results)}
             with lock:
                 state.update({"result": result, "error": None})
         except Exception as error:  # iş parçacığında kalan hata ekranda okunur
@@ -624,16 +635,23 @@ def _deep_routes(app, *, table, register, symbols, check_own_page, tracked_trial
         check_own_page(request)
         panel = table()
         try:
-            for item in _ways(body.cause) or [body.cause]:
-                propose.normalize_cause(item, set(panel.columns))
-            cause = body.cause if _ways(body.cause) else propose.normalize_cause(body.cause, set(panel.columns))
+            if body.cause is not None and body.target:
+                raise ValueError("Neden ve hedef birlikte verilmez: hedeften geri aramada sadece hedef gönderilir")
+            if body.cause is None:
+                if not body.target or not reverse.valid_target(panel, body.target):
+                    raise ValueError("Hedef tabloda yok ya da takvim olayı (neden de verilmedi)")
+                cause = None
+            else:
+                for item in _ways(body.cause) or [body.cause]:
+                    propose.normalize_cause(item, set(panel.columns))
+                cause = body.cause if _ways(body.cause) else propose.normalize_cause(body.cause, set(panel.columns))
         except ValueError as error:
             raise HTTPException(400, str(error)) from None
         with lock:
             if state["running"]:
                 raise HTTPException(409, "Derin arama zaten sürüyor; bitmesini bekle.")
             state.update({"running": True, "progress": None, "result": None, "error": None})
-        threading.Thread(target=work, args=(panel, cause), daemon=True, name="vela-derin-arama").start()
+        threading.Thread(target=work, args=(panel, cause, body.target), daemon=True, name="vela-derin-arama").start()
         return {"started": True}
 
 
