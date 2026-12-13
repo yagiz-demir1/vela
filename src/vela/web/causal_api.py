@@ -11,8 +11,8 @@ arama ve Gemini önerisinde hiç yoktur.
 - `POST /api/causal/propose`: Gemini zincir önerir, motor ölçer, ileri kayda alır.
 - `POST /api/causal/question`: Türkçe soruyu tek zincir tarifine çevirir (G-153; ölçmez, deneme sayılmaz). Soruda
   geçen hisse kullanılabilir. `strong=true` ("Güçlü model (ücretli)") öneri ve soruda ücretli Pro modeli kullanır.
-- `POST /api/causal/ask`: tek soru kutusu (G-424): soru → olay etkisi, hisse görünümü ya da güncel durum. `chain=true` (G-474):
-  soru öncül sayılır; Gemini zincir kurar, motor her adımı etiketler (`news_chain.build`).
+- Soru kutusu, olaylar, Sektör / Makro ve güncel durum (`/api/causal/ask`, `events`, `effect`, `stock-view`, `analog`,
+  `sections`, `situation`, `news-log`; G-420 … G-479): `causal_event_api.py`.
 - `GET  /api/causal/event-forward`: olay tahminlerinin ileri testi (G-425); karne `events` altında sayılarını verir.
 - `GET  /api/causal/chain-predictions`: zincir tahminlerinin (G-475) durumu ve taban orana karşı karnesi.
 - `POST /api/causal/loop`: otomatik araştırma döngüsünün bir turu (G-155): günlük tur sınırı, ücretli anahtara geçiş
@@ -35,17 +35,18 @@ arama ve Gemini önerisinde hiç yoktur.
 from __future__ import annotations
 
 import threading
+from dataclasses import dataclass
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
-from typing import Literal
 
 import pandas as pd
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from vela.causal import analog, ask as ask_module, auto, chain_card, confound, deep, events, explain, forward, headlines, loop, news_chain, propose, question, scorecard, search, sections, sharp, situation, stock_view, trials, workspace
+from vela.causal import auto, chain_card, confound, deep, explain, forward, loop, propose, question, scorecard, search, sharp, trials, workspace
 from vela.data import news, news_sync
+from vela.web.causal_event_api import register_causal_event_routes
 
 MARKETS = {"BIST": "close:XU100.IS", "XETRA": "close:^GDAXI", "NASDAQ": "close:^NDX", "NYSE": "close:^GSPC",
            "LSE": "close:^FTSE", "TSE": "close:^N225"}
@@ -126,47 +127,20 @@ class ConfoundBody(BaseModel):
     strong: bool = False
 
 
-class SituationBody(BaseModel):
-    target: str = Field(max_length=200)
-    days: int = Field(situation.WINDOW_DAYS, ge=1, le=60)
-    refresh: bool = False
-    strong: bool = False
 
-
-class EffectBody(BaseModel):
-    type: str = Field(max_length=100)
-    target: str = Field(max_length=200)
-
-
-class AnalogBody(BaseModel):
-    target: str = Field(max_length=200)
-
-
-class AskBody(BaseModel):
-    question: str = Field(min_length=3, max_length=1000)
-    target: str | None = Field(None, max_length=200)
-    news: bool = False  # güncel haberler de kullanılsın (kaynak: `news_source`)
-    # G-477: "rss" = haber sitelerinin RSS başlıkları, Gemini ön elemesi (ücretsiz anahtar yeter);
-    # "google" = Google aramalı Gemini (ücretli anahtar; aylık sınıra sayılır)
-    news_source: Literal["rss", "google"] = "google"
-    strong: bool = False
-    refresh: bool = False  # G-470: son 24 saatte aranmış olsa da haberleri yeniden ara
-    chain: bool = False  # G-474: soru bir öncül sayılır; Gemini zincir kurar, motor adımları etiketler
-    mode: Literal["hisse", "durum"] | None = None  # G-479: kip arayüzden seçildi (hedefle birlikte); soru çözülmez
-
-
-class SectionBody(BaseModel):
-    """G-479: Sektör / Makro bölümü. `event` boşsa güncel olaylar; `news`: haber sitelerinin başlıkları da taransın."""
-    section: Literal["sektor", "makro"]
-    market: str = Field("", max_length=40)
-    event: str = Field("", max_length=80)
-    news: bool = False
-    strong: bool = False
-    refresh: bool = False
-
-
-class SearchLimitBody(BaseModel):
-    limit: int = Field(ge=0, le=100000)
+@dataclass(frozen=True)
+class CausalContext:
+    """Nedensellik yollarının ortak yardımcıları (G-712): bölünen yol modülleri aynı tabloyu, kaydı ve modeli kullanır."""
+    table: Callable[[], pd.DataFrame]
+    register: Callable[[], trials.Register]
+    labels: Callable[[pd.DataFrame], dict[str, str]]
+    work: workspace.Workspace
+    check_own_page: Callable[[Request], None]
+    make_ask: Callable[..., Callable[[str], str]]
+    make_search: Callable[..., Callable[..., dict]]
+    news_fetch: Callable[[str], bytes | str] | None
+    event_log: Callable[[], forward.EventLog]
+    prediction_log: Callable[[], forward.PredictionLog]
 
 
 def _headlines_path() -> Path:
@@ -273,178 +247,11 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
         return {"groups": [{"title": title, "columns": [{"column": c, "label": label} for c, label in items]}
                            for title, items in guide.items()]}
 
-    @app.get("/api/causal/events")
-    def causal_events(days: int = 30) -> dict:
-        """Olay kütüphanesi (G-420): tür başına geçmiş örnek sayısı ve son `days` günün olayları."""
-        if not 1 <= days <= 20000:
-            raise HTTPException(400, "Gün sayısı 1 ile 20000 arasında olmalı")
-        panel = table()
-        if panel.empty:
-            raise HTTPException(409, "Veri tablosu henüz kurulmadı: önce \"Veriyi hazırla\"ya bas.")
-        library = events.library(panel)
-        as_of = panel.index.max()
-        return {"types": events.summary(library), "recent": events.recent(library, as_of=as_of, days=days),
-                "total": int(len(library)), "as_of": as_of.strftime("%Y-%m-%d"),
-                "first": library["date"].min().strftime("%Y-%m-%d") if len(library) else None,
-                "last": library["date"].max().strftime("%Y-%m-%d") if len(library) else None}
+    ctx = CausalContext(table=table, register=register, labels=labels, work=work, check_own_page=check_own_page,
+                        make_ask=make_ask, make_search=make_search, news_fetch=news_fetch, event_log=event_log,
+                        prediction_log=prediction_log)
+    register_causal_event_routes(app, ctx)  # G-420 … G-479: soru kutusu, olaylar, güncel durum
 
-    @app.post("/api/causal/effect")
-    def causal_effect(body: EffectBody, request: Request) -> dict:
-        """Olay türü → hedef (G-422): tepki, 1 hafta, 1 ay pencerelerinde taban orana göre."""
-        check_own_page(request)
-        panel = table()
-        try:
-            result = analog.event_effect(panel, events.library(panel), body.type, body.target)
-        except ValueError as error:
-            raise HTTPException(400, str(error)) from None
-        result["label"] = labels(panel).get(body.target, body.target)
-        return result
-
-    @app.post("/api/causal/stock-view")
-    def causal_stock_view(body: AnalogBody, request: Request) -> dict:
-        """Hisse görünümü (G-423): hedefi etkileyen doğrudan olaylar (tek şans düzeltmesiyle) ve kayıttaki zincirler."""
-        check_own_page(request)
-        panel = table()
-        try:
-            result = stock_view.view(panel, events.library(panel), body.target, register())
-        except ValueError as error:
-            raise HTTPException(400, str(error)) from None
-        result["label"] = labels(panel).get(body.target, body.target)
-        return result
-
-    @app.post("/api/causal/ask")
-    def causal_ask(body: AskBody, request: Request) -> dict:
-        """Tek soru kutusu (G-424): soru → kip (olay / hisse / durum) + hedef; sayılar motordan. Model sadece soruyu
-        çözer; cevap vermezse kural tabanlı çözüm kullanılır. `news=true` durum kipinde haber araması yapar."""
-        check_own_page(request)
-        panel = table()
-        names = labels(panel)
-
-        model, current = news_reader(panel, strong=body.strong, refresh=body.refresh, source=body.news_source)
-        try:
-            if body.chain:  # G-474: zinciri model kurar (kural tabanlı yedeği yok); her adımı motor etiketler
-                return news_chain.build(panel, body.question.strip(), symbols=work.symbols, labels=names,
-                                        register=register(), ask=model, target=body.target or None,
-                                        situation=current if body.news else None, prediction_log=prediction_log())
-            return ask_module.answer(panel, body.question.strip(), symbols=work.symbols, labels=names,
-                                     register=register(), ask=model, target=body.target or None,
-                                     situation=current if body.news else None, event_log=event_log(), mode=body.mode)
-        except ValueError as error:
-            raise HTTPException(400, str(error)) from None
-
-    def news_reader(panel: pd.DataFrame, *, strong: bool, refresh: bool, source: str):
-        """(model, güncel haber okuyucu). Okuyucu `situation.run` biçiminde sonuç döner; yapılamazsa `SearchFailed`."""
-        def model(prompt: str, schema: dict | None = None) -> str:  # anahtar ancak model gerçekten gerekiyorsa okunur
-            try:
-                inner = make_ask(strong)
-            except HTTPException as error:
-                raise RuntimeError(str(error.detail)) from None
-            return ask_module._call(inner, prompt, schema)
-
-        def current(target: str, label: str) -> dict:
-            def search(prompt: str, schema: dict | None = None) -> dict:
-                return make_search(strong=strong)(prompt, schema=schema)
-
-            try:
-                if source == "rss":  # G-477: hedeften bağımsız genel gündem; arama sınırına sayılmaz
-                    return headlines.run(panel, model, cache=situation.Cache(workspace.folder() / situation.CACHE_FILE),
-                                         fetch=news_fetch, today=situation.now(), refresh=refresh, log=news_log(),
-                                         variant="güçlü" if strong else "")
-                return situation.run(panel, target, label, search, budget=search_budget(),
-                                     cache=situation.Cache(workspace.folder() / situation.CACHE_FILE),
-                                     today=situation.now(), variant="güçlü" if strong else "",
-                                     refresh=refresh, log=news_log())
-            except HTTPException as error:
-                raise ask_module.SearchFailed(str(error.detail)) from None
-            except headlines.Unreadable as error:
-                raise ask_module.SearchFailed(str(error)) from None
-            except Exception as error:  # kota, ağ: ölçülen olaylar yine gösterilir
-                raise ask_module.SearchFailed(f"Gemini: {error}") from None
-
-        return model, current
-
-    @app.get("/api/causal/sections")
-    def causal_section_options() -> dict:
-        """Sektör / Makro bölümlerinin seçenekleri (G-479): sektör serisi olan piyasalar, piyasa göstergeleri ve
-        ölçülebilen (geçmişte yeterli örneği olan) olay türleri."""
-        panel = table()
-        library = events.library(panel)
-        return {"markets": sections.markets(panel), "macro": sections.targets(panel, "makro", "", {}),
-                "events": [{"type": row["type"], "title": row["title"], "group": row["group"], "n": row["n"]}
-                           for row in events.summary(library) if row["enough"]]}
-
-    @app.post("/api/causal/sections")
-    def causal_sections(body: SectionBody, request: Request) -> dict:
-        """Sektör / Makro bölümü (G-479): olay türleri (güncel olaylar ya da seçilen tek tür) bütün sektör serilerine
-        ya da piyasa göstergelerine karşı tek tabloda, tek şans düzeltmesiyle ölçülür. Haberler haber sitelerinin RSS
-        başlıklarından gelir (hedeften bağımsız genel gündem)."""
-        check_own_page(request)
-        panel = table()
-        _, current = news_reader(panel, strong=body.strong, refresh=body.refresh, source="rss")
-        try:
-            return sections.run(panel, labels=labels(panel), register=register(), section=body.section,
-                                market=body.market.strip(), event=body.event.strip(),
-                                situation=current if body.news else None)
-        except ValueError as error:
-            raise HTTPException(400, str(error)) from None
-
-    @app.post("/api/causal/analog")
-    def causal_analog(body: AnalogBody, request: Request) -> dict:
-        """Bugüne benzeyen geçmiş günler ve sonrasında hedefin yaptığı (G-422)."""
-        check_own_page(request)
-        panel = table()
-        try:
-            result = analog.similar(panel, body.target)
-        except ValueError as error:
-            raise HTTPException(400, str(error)) from None
-        result["label"] = labels(panel).get(body.target, body.target)
-        return result
-
-    def search_budget() -> situation.Budget:
-        return situation.Budget(workspace.folder() / situation.BUDGET_FILE)
-
-    def news_log() -> situation.NewsLog:
-        return situation.NewsLog(workspace.folder() / situation.LOG_FILE)
-
-    @app.get("/api/causal/news-log")
-    def causal_news_log(limit: int = Query(50, ge=1, le=500)) -> dict:
-        """Aramayla bulunan haberlerin kalıcı kaydı (G-470): en yeni bulunan üstte; `hours`: yeniden aramama süresi."""
-        log = news_log()
-        return {"items": log.items(limit), "searches": log.count(), "hours": situation.MAX_AGE_HOURS}
-
-    @app.post("/api/causal/situation")
-    def causal_situation(body: SituationBody, request: Request) -> dict:
-        """Güncel durum (G-421): ölçülen son olaylar + Gemini'nin Google aramasıyla bulduğu haberlerin olay türleri."""
-        check_own_page(request)
-        panel = table()
-        names = labels(panel)
-        if body.target not in names:
-            raise HTTPException(400, "Hedef seri tabloda yok")
-        budget = search_budget()
-        cache = situation.Cache(workspace.folder() / situation.CACHE_FILE)
-
-        def search(prompt: str, schema: dict | None = None) -> dict:  # anahtar ancak arama gerçekten yapılacaksa okunur
-            return make_search(strong=body.strong)(prompt, schema=schema)
-
-        try:
-            return situation.run(panel, body.target, names[body.target], search, budget=budget, cache=cache,
-                                 today=situation.now(), days=body.days, refresh=body.refresh,
-                                 variant="güçlü" if body.strong else "", log=news_log())
-        except HTTPException:
-            raise
-        except Exception as error:  # model hatası (kota, ağ) ekranda okunur
-            raise HTTPException(502, f"Gemini: {error}") from None
-
-    @app.get("/api/causal/situation/budget")
-    def causal_situation_budget() -> dict:
-        return search_budget().state(situation.now())
-
-    @app.post("/api/causal/situation/budget")
-    def causal_situation_limit(body: SearchLimitBody, request: Request) -> dict:
-        check_own_page(request)
-        budget = search_budget()
-        budget.set_limit(body.limit)
-        return budget.state(situation.now())
 
     @app.post("/api/causal/chain")
     def causal_chain(body: ChainBody, request: Request) -> dict:
