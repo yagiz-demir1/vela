@@ -17,9 +17,23 @@ Gün: olayın olabileceği **son** gündür (`date_end`). Tarihi kesin (`date_pr
 olaylar alınır; aralıklı olay son güne yazıldığı için olmadan önce görünmez. Haftaya, aya ya da daha uzun bir döneme
 yayılan özet kayıtlar (3–5) hangi gün olduğu bilinmediği için günlük seriye girmez (payları `update` özetinde yazar).
 
+Serinin sonu: bir olayın **başladığı** son gündür (`date_start`). Aylık aday dosya ayın sonunda biter; ay sonunda
+başlayıp sonraki aya uzanan birkaç aralıklı olay seriyi neredeyse boş günlerle uzatırdı (ilk gerçek dosyada Ekim
+2026'dan sonraki 5 günde toplam 6 olay vardı; normal gün 60 olay). O günlere yazılacak olaylar alınmaz; sonraki ayın
+dosyası gelince yerlerini bulur. Aynı nedenle aday dosyadan sadece kesin dosyanın son başlangıç gününden sonra
+**başlayan** olaylar alınır (yıl sonunu aşan olay kesin dosyanındır; iki kez sayılmaz).
+
 Hizalı tabloya giriş (`on_event_days`): `jeopolitik:ucdp_can_kaybi_<kapsam>` = o iş gününe düşen takvim günlerinin
 (hafta sonu pazartesiye) **günlük ortalama** can kaybı. Toplam değil ortalama: toplam yazılsaydı pazartesi üç günlük
-sayı taşır, sıçrama günleri pazartesiye yığılırdı. Dosyanın bittiği günden sonrası boştur (bilinmiyor; sıfır değil).
+sayı taşır, sıçrama günleri pazartesiye yığılırdı. Bedeli: hafta sonundaki tek günlük büyük olay üçe bölünür, pazartesi
+günleri sıçrama olarak daha az seçilir (gerçek veride dünya serisinin 167 sıçrama gününün 19'u pazartesi). Dosyanın
+bittiği günden sonrası boştur (bilinmiyor; sıfır değil).
+
+Seyrek seri (`SPARSE`): Türkiye'de 2000'den beri günde ortalama 0,25 olay vardır ve günlerin %81'inde can kaybı
+sıfırdır; "son bir yılın uç dilimi" kuralı 3 can kayıplı günü de sıçrama sayar (gerçek veride 189 sıçrama gününün
+118'inde can kaybı 10'dan azdı). GDELT'teki kuralla (günde 2 olaydan az → tabloya girmez) Türkiye serisi dosyada durur
+ama hizalı tabloya ve olay türlerine girmez. Aynı sorunun hafifi sakin dönemlerde öteki serilerde de vardır
+(Rusya–Ukrayna 2014 öncesi): olay kütüphanesi günlük can kaybı `MIN_DEATHS`'ten az olan günü olay saymaz.
 
 Zamanlama uyarısı: değer **olay gününe** hizalıdır ama o gün bilinen değer **değildir**. Can kaybı sayıları haftalar
 ya da aylar sonra derlenir ve düzeltilir; aday dosyalar bir ay, kesin dosya bir yıla kadar geç gelir. Bu yüzden seri
@@ -57,7 +71,7 @@ FILE = "ucdp.csv"
 START = pd.Timestamp("1989-01-01")
 STALE_DAYS = 120  # aday dosyalar ~1 ay geç gelir, iş ayda bir çalışır
 MAX_PRECISION = 2  # date_prec: 1 kesin gün, 2 = 2–6 günlük aralık; daha belirsiz kayıt günlük seriye girmez
-SOURCE_COLUMNS = ("id", "country_id", "date_prec", "date_end", "best")
+SOURCE_COLUMNS = ("id", "country_id", "date_prec", "date_start", "date_end", "best")
 # Kapsam: olayın geçtiği ülke (Gleditsch–Ward numarası, `country_id`). None = bütün dünya. Orta Doğu, GDELT
 # kapsamıyla aynı ülkelerdir; Gazze ve Batı Şeria kaynakta İsrail (666) altında kayıtlıdır.
 SCOPES: dict[str, frozenset[int] | None] = {
@@ -68,6 +82,9 @@ SCOPES: dict[str, frozenset[int] | None] = {
 }
 SCOPE_TITLES = {"dunya": "Dünya", "tr": "Türkiye", "ortadogu": "Orta Doğu", "rusya_ukrayna": "Rusya–Ukrayna"}
 FILE_COLUMNS = [f"{scope}_{part}" for scope in SCOPES for part in ("olay", "olu")]
+SPARSE = frozenset({"tr"})  # dosyada durur, hizalı tabloya girmez (modül açıklaması)
+PANEL_SCOPES = tuple(scope for scope in SCOPES if scope not in SPARSE)
+MIN_DEATHS = 10  # olay kütüphanesi: günlük can kaybı bundan azsa sıçrama günü olay sayılmaz (`events.library`)
 PANEL_PREFIX = "jeopolitik:ucdp_"
 
 
@@ -75,7 +92,7 @@ def panel_column(scope: str) -> str:
     return f"{PANEL_PREFIX}can_kaybi_{scope}"
 
 
-PANEL_COLUMNS = [panel_column(scope) for scope in SCOPES]
+PANEL_COLUMNS = [panel_column(scope) for scope in PANEL_SCOPES]
 
 
 def default_dir() -> Path:
@@ -100,8 +117,9 @@ def find_links(html: str) -> dict:
 
 
 def read_events(data: bytes) -> tuple[pd.DataFrame, dict]:
-    """Kaynak dosyası (csv ya da içinde tek csv olan zip) → (`id`, `day`, `country_id`, `deaths`) satırları ve özet
-    (`events`, `kept`, `deaths`, `kept_deaths`). Gün ve hangi kayıtların alındığı modül açıklamasında."""
+    """Kaynak dosyası (csv ya da içinde tek csv olan zip) → (`id`, `day`, `start`, `country_id`, `deaths`) satırları
+    ve özet (`events`, `kept`, `deaths`, `kept_deaths`). `day` olayın son, `start` ilk günü; hangi kayıtların alındığı
+    modül açıklamasında."""
     if data[:2] == b"PK":
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             names = [name for name in archive.namelist() if name.lower().endswith(".csv")]
@@ -115,10 +133,11 @@ def read_events(data: bytes) -> tuple[pd.DataFrame, dict]:
     if missing:
         raise ValueError(f"UCDP dosyasında beklenen sütun yok: {', '.join(missing)}")
     raw = pd.read_csv(io.BytesIO(data), sep=separator, usecols=list(SOURCE_COLUMNS), encoding="utf-8-sig",
-                      dtype={"date_end": str}, low_memory=False)
+                      dtype={"date_start": str, "date_end": str}, low_memory=False)
     frame = pd.DataFrame({
         "id": pd.to_numeric(raw["id"], errors="coerce"),
         "day": pd.to_datetime(raw["date_end"].str.slice(0, 10), format="%Y-%m-%d", errors="coerce"),
+        "start": pd.to_datetime(raw["date_start"].str.slice(0, 10), format="%Y-%m-%d", errors="coerce"),
         "country_id": pd.to_numeric(raw["country_id"], errors="coerce"),
         "deaths": pd.to_numeric(raw["best"], errors="coerce"),
         "precision": pd.to_numeric(raw["date_prec"], errors="coerce"),
@@ -131,18 +150,21 @@ def read_events(data: bytes) -> tuple[pd.DataFrame, dict]:
 
 
 def combine(final: pd.DataFrame, candidates: list[pd.DataFrame]) -> pd.DataFrame:
-    """Kesin dosya + onun bittiği günden sonraki aday olaylar. Aynı olay birkaç aday dosyadaysa sonuncusu geçerlidir."""
-    last = final["day"].max()
-    extra = [part[part["day"] > last] for part in candidates]
+    """Kesin dosya + onun son başlangıç gününden sonra başlayan aday olaylar. Aynı olay birkaç aday dosyadaysa
+    sonuncusu geçerlidir."""
+    last = final["start"].max()
+    extra = [part[part["start"] > last] for part in candidates]
     later = pd.concat(extra, ignore_index=True).drop_duplicates("id", keep="last") if extra else final.iloc[:0]
     later = later[~later["id"].isin(final["id"])]
     return pd.concat([final, later], ignore_index=True).sort_values(["day", "id"], kind="stable").reset_index(drop=True)
 
 
 def daily(events: pd.DataFrame, start: pd.Timestamp = START) -> pd.DataFrame:
-    """Her takvim günü (`start` … son olay günü) ve kapsam için olay sayısı ve can kaybı; olaysız gün 0."""
-    events = events[events["day"] >= start]
-    days = pd.date_range(start, events["day"].max(), freq="D", name="date")
+    """Her takvim günü (`start` … bir olayın başladığı son gün) ve kapsam için olay sayısı ve can kaybı; olaysız
+    gün 0. Son günden sonraya yazılacak (aralığı ileri taşan) olaylar alınmaz."""
+    end = events["start"].max()
+    events = events[(events["day"] >= start) & (events["day"] <= end)]
+    days = pd.date_range(start, end, freq="D", name="date")
     frame = pd.DataFrame(0, index=days, columns=FILE_COLUMNS, dtype="int64")
     for scope, countries in SCOPES.items():
         part = events if countries is None else events[events["country_id"].isin(countries)]
@@ -199,17 +221,15 @@ def update(text: Callable[[str], str] | None = None, binary: Callable[[str], byt
         parts = []
         for link in links["candidates"]:
             part, extra = read_events(binary(link))
-            part = part[part["day"] > final["day"].max()]
             parts.append(part)
             stats = {key: stats[key] + extra[key] for key in stats}
-        events = combine(final, parts)
-        frame = daily(events)
+        frame = daily(combine(final, parts))
         check(frame, today or _today(), old)
         common = old.index.intersection(frame.index)
         changed = int((old.loc[common, FILE_COLUMNS].to_numpy() != frame.loc[common].to_numpy()).any(axis=1).sum())
         vague, vague_deaths = stats["events"] - stats["kept"], stats["deaths"] - stats["kept_deaths"]
         entry.update(rows=len(frame), last_date=frame.index.max().strftime("%Y-%m-%d"), changed=changed, detail=(
-            f"olay {len(events)}, can kaybı {int(events['deaths'].sum())}; tarihi belirsiz olduğu için alınmayan "
+            f"olay {int(frame['dunya_olay'].sum())}, can kaybı {int(frame['dunya_olu'].sum())}; tarihi belirsiz olduğu için alınmayan "
             f"kayıt {vague} ({_share(vague, stats['events'])}), can kaybı {vague_deaths} "
             f"({_share(vague_deaths, stats['deaths'])}); aday dosya {len(links['candidates'])}"))
         new_text = _text(frame)
@@ -256,7 +276,7 @@ def on_event_days(index, folder: str | os.PathLike | None = None) -> pd.DataFram
     rows = pooled.index.to_numpy()
     # Dosya cumartesi bitiyorsa pazartesi satırının günleri eksiktir: yarım ortalama yazılmaz.
     unknown = np.asarray(days > frame.index.max())
-    for scope in SCOPES:
+    for scope in PANEL_SCOPES:
         column = np.full(len(days), np.nan)
         column[rows] = pooled[f"{scope}_olu"].to_numpy(dtype=float)
         column[unknown] = np.nan

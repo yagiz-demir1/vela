@@ -10,8 +10,8 @@ günleridir; sütunlar:
 - `jeopolitik:gdelt_<sınıf>_<kapsam>`: GDELT olay kayıtlarından günlük binde pay (`vela.data.gdelt`; protesto, tehdit,
   yaptırım, çatışma, yumuşama × dünya, Türkiye, Orta Doğu, Rusya–Ukrayna), olay gününe hizalı; sadece olay kütüphanesi
   kullanır (G-428).
-- `jeopolitik:ucdp_can_kaybi_<kapsam>`: UCDP çatışma kayıtlarından günlük can kaybı (`vela.data.ucdp`; dünya, Türkiye,
-  Orta Doğu, Rusya–Ukrayna), olay gününe hizalı ama **sonradan derlenmiş** (son aylar boş); sadece olay kütüphanesi
+- `jeopolitik:ucdp_can_kaybi_<kapsam>`: UCDP çatışma kayıtlarından günlük can kaybı (`vela.data.ucdp`; dünya, Orta
+  Doğu, Rusya–Ukrayna), olay gününe hizalı ama **sonradan derlenmiş** (son aylar boş); sadece olay kütüphanesi
   kullanır (G-797).
 - `olay:<kod>`: ekonomik takvimdeki olayın açıklandığı ilk iş günü 1, diğer günler 0 (hafta sonu açıklanan olay
   pazartesiye düşer).

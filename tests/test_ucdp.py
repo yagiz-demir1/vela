@@ -81,6 +81,7 @@ def test_events_are_dated_on_their_last_possible_day_and_vague_dates_are_left_ou
     events, stats = ucdp.read_events(table(rows))
     assert list(events["id"]) == [1, 2]
     assert list(events["day"]) == [pd.Timestamp("2024-03-05"), pd.Timestamp("2024-03-09")]
+    assert list(events["start"]) == [pd.Timestamp("2024-03-05"), pd.Timestamp("2024-03-06")]
     assert list(events["deaths"]) == [10, 20] and list(events["country_id"]) == [666, 666]
     assert stats == {"events": 4, "kept": 2, "deaths": 1430, "kept_deaths": 30}
     again, _ = ucdp.read_events(zipped(table(rows)))  # kesin dosya zip içinde gelir
@@ -98,11 +99,12 @@ def test_source_with_semicolons_or_a_missing_column_is_handled():
 
 
 def test_candidate_events_only_extend_the_final_file():
-    final, _ = ucdp.read_events(table(FINAL))
-    first, _ = ucdp.read_events(table(EARLIER))
+    final, _ = ucdp.read_events(table([*FINAL, row(6, "2026-01-02", 3, prec=2, start="2025-12-30")]))
+    first, _ = ucdp.read_events(table([*EARLIER, row(6, "2026-01-02", 77, prec=2, start="2025-12-30")]))
     second, _ = ucdp.read_events(table([*OCTOBER, row(11, "2026-09-30", 8, 645)]))  # 11 iki dosyada: sonraki geçerli
     events = ucdp.combine(final, [first, second])
-    assert list(events["id"]) == [1, 2, 3, 4, 5, 10, 11, 20, 21]
+    assert list(events["id"]) == [1, 2, 3, 4, 5, 6, 10, 11, 20, 21]  # 6: kesin dosyanın yılında başlayan olay ondan
+    assert int(events.loc[events["id"] == 6, "deaths"].iloc[0]) == 3
     assert int(events.loc[events["id"] == 3, "deaths"].iloc[0]) == 11  # kesin dosyadaki değer
     assert int(events.loc[events["id"] == 11, "deaths"].iloc[0]) == 8
 
@@ -117,6 +119,16 @@ def test_daily_counts_by_scope_cover_every_calendar_day():
     assert list(frame["dunya_olu"]) == [0, 5, 0, 7, 53] and list(frame["dunya_olay"]) == [0, 1, 0, 1, 3]
     assert list(frame["ortadogu_olu"]) == [0, 5, 0, 0, 0] and list(frame["tr_olu"]) == [0, 0, 0, 7, 0]
     assert list(frame["rusya_ukrayna_olu"]) == [0, 0, 0, 0, 13] and list(frame["rusya_ukrayna_olay"]) == [0, 0, 0, 0, 2]
+
+
+def test_series_ends_on_the_last_day_an_event_starts():
+    """Aylık aday dosya ayın sonunda biter; ay sonunda başlayıp sonraki aya uzanan birkaç aralıklı olay seriyi
+    eksik günlerle uzatmasın (gerçek dosyada Ekim 2026'dan sonra 5 günde 6 olay vardı): seri son başlangıç gününde
+    biter, ondan sonraya yazılacak olay alınmaz."""
+    events, _ = ucdp.read_events(table([row(1, "2026-10-30", 5), row(2, "2026-10-31", 7),
+                                        row(3, "2026-11-03", 200, prec=2, start="2026-10-31")]))
+    frame = ucdp.daily(events, start=pd.Timestamp("2026-10-29"))
+    assert frame.index.max() == pd.Timestamp("2026-10-31") and list(frame["dunya_olu"]) == [0, 5, 7]
 
 
 # --- dosya ----------------------------------------------------------------------------------------------------------------
@@ -193,7 +205,7 @@ def test_table_rows_get_the_mean_daily_deaths_since_the_previous_business_day(tm
     index = pd.bdate_range("2026-10-01", "2026-10-16")
     out = ucdp.on_event_days(index, tmp_path)
     world = out[ucdp.panel_column("dunya")]
-    assert list(out.columns) == [ucdp.panel_column(scope) for scope in ucdp.SCOPES]
+    assert list(out.columns) == [ucdp.panel_column(scope) for scope in ("dunya", "ortadogu", "rusya_ukrayna")]
     assert world.loc["2026-10-01"] == 10 and world.loc["2026-10-02"] == 20
     assert world.loc["2026-10-05"] == pytest.approx((300 + 0 + 60) / 3)  # cumartesi + pazar + pazartesi
     assert world.loc["2026-10-12"] == 0 and world.loc["2026-10-13"] == 40
@@ -219,4 +231,12 @@ def test_a_weekend_the_file_only_half_covers_is_not_written(tmp_path):
 
 def test_missing_file_gives_empty_columns(tmp_path):
     out = ucdp.on_event_days(pd.bdate_range("2026-10-01", "2026-10-09"), tmp_path)
-    assert list(out.columns) == [ucdp.panel_column(scope) for scope in ucdp.SCOPES] and out.isna().all().all()
+    assert list(out.columns) == ucdp.PANEL_COLUMNS and len(ucdp.PANEL_COLUMNS) == 3 and out.isna().all().all()
+
+
+def test_sparse_turkey_series_stays_in_the_file_but_not_in_the_table():
+    """Türkiye'de 2000'den beri günde ortalama 0,25 olay var (günlerin %81'i sıfır): uç dilim kuralı 3 can kayıplı
+    günü de "sıçrama" sayıyordu (gerçek veride 189 olayın 118'i 10'dan az can kayıplı). GDELT'teki seyrek seri
+    kuralıyla (günde 2 olaydan az) tabloya girmez; dosyada durur."""
+    assert "tr" in ucdp.SCOPES and "tr_olu" in ucdp.FILE_COLUMNS
+    assert ucdp.panel_column("tr") not in ucdp.PANEL_COLUMNS

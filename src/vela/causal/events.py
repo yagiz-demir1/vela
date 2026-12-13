@@ -99,8 +99,9 @@ GDELT_NOTE = ("Geçmiş örnekler tek tek seçilmiş olaylar değil, GDELT olay 
               "çıkarılan) bu tür olayların payının sıçradığı günlerdir: vekil ölçü.")
 # G-797: geçmişi UCDP çatışma kayıtlarından gelen türler → tablodaki sütun (günlük can kaybı; 1989'dan beri, insan
 # eliyle kodlanmış ölümlü olaylar). Haber sınıflamasının türü değildir: haberde `jeopolitik:catisma` + bölge yazılır.
-UCDP_COLUMNS = {f"can_kaybi_{scope}": ucdp.panel_column(scope) for scope in ucdp.SCOPES}
-GEOPOLITICS.update({f"can_kaybi_{scope}": f"Çatışmada can kaybı – {ucdp.SCOPE_TITLES[scope]} (UCDP)" for scope in ucdp.SCOPES})
+UCDP_COLUMNS = {f"can_kaybi_{scope}": ucdp.panel_column(scope) for scope in ucdp.PANEL_SCOPES}
+GEOPOLITICS.update({f"can_kaybi_{scope}": f"Çatışmada can kaybı – {ucdp.SCOPE_TITLES[scope]} (UCDP)"
+                    for scope in ucdp.PANEL_SCOPES})
 UCDP_NOTE = ("Geçmiş örnekler tek tek seçilmiş olaylar değil, UCDP çatışma kayıtlarında (Uppsala Üniversitesi; ölümle "
              "sonuçlanan silahlı olaylar) o bölgedeki günlük can kaybının sıçradığı günlerdir. Sayılar sonradan derlenir; "
              "son aylar kayıtta yoktur.")
@@ -203,6 +204,8 @@ def _geopolitical_events(panel: pd.DataFrame) -> list[dict]:
         series = panel[column].ffill()
         jump = series.diff().where(series.shift(1).notna())
         hit = step.event(panel, column, direction="up", quantile=sharp.TAIL, window=sharp.WINDOW) > 0.5
+        if code in UCDP_COLUMNS:  # sakin dönemde birkaç can kayıplı gün de "son bir yılın ucu"dur: olay sayılmaz
+            hit &= panel[column] >= ucdp.MIN_DEATHS
         days = panel.index[hit.to_numpy()]
         rows += _rows(days, "jeopolitik", "jeopolitik", code, "up", jump[days], GEOPOLITICS[code])
     return rows

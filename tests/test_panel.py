@@ -116,8 +116,9 @@ def test_conflict_death_columns_are_on_event_days(dirs, tmp_path):
     assert table.loc["2026-03-03", "jeopolitik:ucdp_can_kaybi_dunya"] == pytest.approx(8.0)
     assert table.loc["2026-03-03", "jeopolitik:ucdp_can_kaybi_ortadogu"] == pytest.approx(4.0)
     assert np.isnan(table.loc["2026-03-04", "jeopolitik:ucdp_can_kaybi_dunya"])
+    assert "jeopolitik:ucdp_can_kaybi_tr" not in table.columns  # seyrek seri tabloya girmez
     empty = panel.build(PRICES, start="2026-03-02", geo_dir=tmp_path / "yok", **dirs)
-    assert empty["jeopolitik:ucdp_can_kaybi_tr"].isna().all()
+    assert empty["jeopolitik:ucdp_can_kaybi_ortadogu"].isna().all()
 
 
 def test_calendar_events_mark_the_first_business_day(dirs):
