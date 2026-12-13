@@ -1046,6 +1046,7 @@ def test_target_only_search_lists_what_affects_the_target(app):
     app.page.wait_for_selector("#nd-ara-sonuc table")
     text = app.page.inner_text("#nd-ara-sonuc")
     assert "aday tarandı" in text and "Destekleniyor" in text and "BIST/Enerji" in text  # enerji → banka bağı
+    assert "p (tek başına)" in text and "bulma döneminde şans düzeltmesinden geçti" in text  # G-744
 
     _open(app, "derin")
     app.page.select_option("#nd-derin-kip", "hedef")

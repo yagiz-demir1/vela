@@ -652,17 +652,33 @@ function syncMode(prefix) {
 function reverseNodes(result, tracked) {
   const counts = Object.entries(result.counts).map(([verdict, count]) => `${t(VERDICTS[verdict] ?? verdict)}: ${count}`).join(' · ');
   const share = (part) => (part ? `${pct(part.p_cond, 0)} / ${pct(part.base_rate, 0)} (n=${part.n})` : '–');
+  const causeName = (cause) => `${labelOf(cause.column)}: ${t(wayName(cause.column, cause.direction))}`;
+  const confirmed = result.finalists > 0; // doğrulamaya çıkan yoksa doğrulama sütunları boş kalır: gösterilmez
   const rows = result.causes.map((item) => {
     const verdict = badge(VERDICTS[item.verdict] ?? item.verdict, verdictKind(item.verdict));
     verdict.title = item.reason;
-    return [verdict, `${labelOf(item.cause.column)}: ${t(wayName(item.cause.column, item.cause.direction))}`,
+    const cause = element('span', '', causeName(item.cause));
+    if (item.similar) { // aynı günlerde olan nedenler tek satır (G-744): yüz sektörün aynı gün düşmesi tek olaydır
+      const more = element('span', 'soluk-not', ` ${t(`+${item.similar} benzer`)}`);
+      more.title = `${t('Aynı günlerde olan nedenler:')} ${item.similar_names.map(causeName).join('; ')}${item.similar > item.similar_names.length ? '; …' : ''}`;
+      cause.append(more);
+    }
+    const cells = [verdict, cause,
       `${labelOf(result.target)} ${DIRECTION[item.target_direction]} ${t(`(${item.lag[0]}–${item.lag[1]} gün)`)}`,
-      share(item.discovery), num(item.q_value), share(item.confirmation), num(item.confirmation_q)];
+      share(item.discovery), num(item.discovery.p_value), num(item.q_value)];
+    return confirmed ? [...cells, share(item.confirmation), num(item.confirmation_q)] : cells;
   });
-  const nodes = [element('p', 'soluk-not', sentences(result.note)),
-    element('p', 'soluk-not', `${periodText(result.periods[0])} (bulma) · ${periodText(result.periods[1])} (doğrulama). Hükümler: ${counts || '–'}`)];
+  const nodes = [element('p', 'soluk-not', sentences(result.note))];
+  if (result.passed === 0) {
+    nodes.push(element('p', 'nd-tek-cumle', t(`Sonuç: ${result.measured ?? rows.length} neden–yön çiftinin hiçbiri bulma döneminde şans düzeltmesinden geçemedi. Aşağıdaki liste en yakın adaylardır; kanıt değildir.`)));
+    nodes.push(element('p', 'soluk-not', `${periodText(result.periods[0])} (bulma)`));
+  } else {
+    nodes.push(element('p', 'soluk-not', `${periodText(result.periods[0])} (bulma) · ${periodText(result.periods[1])} (doğrulama). Hükümler: ${counts || '–'}`));
+  }
+  nodes.push(element('p', 'soluk-not', 'p (tek başına): bu satır tek deneme olsaydı şansla görülme olasılığı. Düzeltilmiş p: bütün adaylar birlikte sayılınca; 0,05\'in altı geçer. Hiçbir aday öne çıkmadığında birçok satır aynı düzeltilmiş değeri alır (hata değildir). Benzer: olay günlerinin yarısından fazlası aynı olan nedenler tek satırda toplanır.'));
+  const headers = ['Hüküm', 'Neden', 'Hedef', 'Bulma: olasılık / taban', 'p (tek başına)', 'Düzeltilmiş p'];
   nodes.push(rows.length
-    ? table(['Hüküm', 'Neden', 'Hedef', 'Bulma: olasılık / taban', 'Düzeltilmiş', 'Doğrulama: olasılık / taban', 'Düzeltilmiş (doğrulama)'], rows)
+    ? table(confirmed ? [...headers, 'Doğrulama: olasılık / taban', 'Düzeltilmiş (doğrulama)'] : headers, rows)
     : element('p', 'soluk-not', 'Bu hedefi bulma döneminde şanstan ayrılan bir neden yok.'));
   for (const item of result.causes.filter((cause) => cause.chains)) {
     nodes.push(element('h4', 'kucuk-baslik', `${labelOf(item.cause.column)}: ${t(wayName(item.cause.column, item.cause.direction))}`));

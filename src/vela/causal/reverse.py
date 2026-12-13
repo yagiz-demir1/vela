@@ -31,8 +31,9 @@ FINALISTS = 20  # doğrulamaya çıkan en çok (neden, yön) sayısı
 OVERLAP = 0.5  # olay günlerinin yarısından fazlası ortaksa aday bir öncekinin kopyası sayılır
 KEEP = 3  # ara adımlı zinciri aranan en çok neden
 SHOWN = 30  # sonuçta listelenen en çok satır
-NOTE = ("{screened} aday tarandı (neden × yön × gecikme), {finalists} tanesi doğrulamaya çıktı, {supported} tanesi "
-        "destekleniyor. Geniş tarama şansla anlamlı görünen çok sayıda ilişki üretir; bu yüzden sonuç iki düzeltmeden "
+NAMED = 3  # bir satırın altında adı yazılan en çok benzer
+NOTE = ("{screened} aday tarandı (neden × yön × gecikme), {passed} tanesi bulma döneminde şans düzeltmesinden geçti, "
+        "{finalists} tanesi doğrulamaya çıktı, {supported} tanesi destekleniyor. Geniş tarama şansla anlamlı görünen çok sayıda ilişki üretir; bu yüzden sonuç iki düzeltmeden "
         "geçti (bulma döneminde bütün adaylar, doğrulama döneminde bütün finalistler). Öngörü gücü nedensellik değildir.")
 
 
@@ -66,6 +67,30 @@ def _distinct(rows: list[dict], period) -> list[dict]:
         elif len(chosen) < FINALISTS:
             chosen.append((row, days))
     return [row for row, _ in chosen]
+
+
+def _collapse(rows: list[dict], period) -> list[dict]:
+    """Gösterilecek satırlar (G-744): sıradaki ilk `SHOWN` ayrı neden. Olay günleri (bulma dönemi) bir öncekiyle yarıdan
+    fazla ortak olan satır (ör. aynı gün düşen yüz sektör: tek bir "piyasa düştü" günü) ayrı satır olmaz; öndeki satırın
+    `similar` sayısına ve ilk `NAMED` adına (`similar_names`) yazılır. Hüküm değiştirmez, sadece tabloyu kısaltır."""
+    def days(row: dict) -> set:
+        event = chain.within(row["event"], period)
+        return set(event.index[event > 0.5])
+
+    leaders: list[tuple[dict, set]] = []
+    for row in rows:
+        mine = days(row)
+        twin = next((other for other, seen in leaders if other["target_direction"] == row["target_direction"]
+                     and other["verdict"] == row["verdict"]
+                     and len(mine & seen) > OVERLAP * min(len(mine), len(seen))), None)
+        if twin is not None:
+            twin["similar"] += 1
+            if len(twin["similar_names"]) < NAMED:
+                twin["similar_names"].append(row["cause"])
+        elif len(leaders) < SHOWN:
+            row.update(similar=0, similar_names=[])
+            leaders.append((row, mine))
+    return [row for row, _ in leaders]
 
 
 def _brief(stats: dict) -> dict:
@@ -168,7 +193,6 @@ def run(panel: pd.DataFrame, target: str, symbols: pd.DataFrame | None, register
     for row, value in zip(finalists, later_adjusted):
         row["confirmation_q"] = value
     for row in rows:
-        row.pop("event")
         row["verdict"], row["reason"] = _verdict(row["passed"], row["discovery"], row["confirmation"],
                                                 held.get(id(row), False))
 
@@ -196,9 +220,15 @@ def run(panel: pd.DataFrame, target: str, symbols: pd.DataFrame | None, register
     counts = Counter(row["verdict"] for row in rows)
     order = {"destekleniyor": 0, "belirsiz": 1, "desteklenmiyor": 2}
     rows.sort(key=lambda row: (order[row["verdict"]], row["discovery"]["p_value"]))
+    shown = _collapse(rows, found_period)
+    for row in rows:
+        row.pop("event")
+    passed_count = sum(bool(row["passed"]) for row in rows)
     return trials._clean({
-        "target": target, "causes": rows[:SHOWN], "screened": total, "finalists": len(finalists),
+        "target": target, "causes": shown, "screened": total, "finalists": len(finalists), "passed": passed_count,
+        "measured": len(rows),
         "counts": dict(counts), "split": split, "periods": [list(found_period), list(later_period)],
         "family": trials.family_size(register, FAMILY), "seconds": round(time.monotonic() - started, 1),
-        "note": NOTE.format(screened=total, finalists=len(finalists), supported=counts.get("destekleniyor", 0)),
+        "note": NOTE.format(screened=total, passed=passed_count, finalists=len(finalists),
+                            supported=counts.get("destekleniyor", 0)),
     })

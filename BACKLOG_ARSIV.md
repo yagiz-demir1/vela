@@ -5456,3 +5456,18 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 
 **Kapsam dışı:** Nakit getirisi, grafik göstergesi ve reel faiz (ana dosyadan okumaya devam eder; backtest sonuçları değişmez). GBP ve JPY (dosyaları zaten 1999'dan). Karar günü takviminin (`olay:*_faiz`) geçmişi.
 
+## [x] G-744: Hedeften geri arama tablosu: benzer nedenler tek satır, tek başına p, net sonuç cümlesi (Yağız 13.12)
+
+**Amaç:** Yağız'ın Brent taraması: 30 satırın neredeyse hepsi "<bir sektör> sert düşüş → Brent ↓" ve hepsinde düzeltilmiş değer 0,965; doğrulamaya çıkan yokken "Hükümler: Desteklenmiyor: 561" ve boş doğrulama sütunları. "Tam doğru bir tablo değil."
+
+**Yapılacaklar:**
+- Olay günlerinin yarısından fazlası aynı olan nedenler tabloda tek satır (`reverse._collapse`); benzer sayısı ve ilk üç adı satırda.
+- "p (tek başına)" sütunu; düzeltilmiş p'nin ne olduğu ve neden aynı çıkabildiği bir notla.
+- Bulmada geçen yoksa açık sonuç cümlesi ve doğrulama sütunları gizli; not, bulmada kaç adayın geçtiğini söyler.
+
+**Bitme şartı (test):** `tests/test_causal_reverse.py` (`_collapse`, `passed` / `measured`, not), `tests/tarayici/test_nedensellik.py` (yeni sütun ve not).
+
+**Dokunulacak dosyalar:** `src/vela/causal/reverse.py`, `src/vela/web/static/js/causal.js`, `i18n/en.json`, `i18n/de.json`, testler.
+
+**Kapsam dışı:** Hükmün kendisi ve deneme sayımı (değişmez); ortak piyasa hareketini ölçümden çıkarmak (ayrı iş).
+

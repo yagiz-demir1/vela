@@ -2547,7 +2547,10 @@
     "Geniş tarama şansla anlamlı görünen çok sayıda ilişki üretir; bu yüzden sonuç iki düzeltmeden geçti (bulma döneminde bütün adaylar, doğrulama döneminde bütün finalistler).": "A wide scan produces many relations that look significant by chance; so the result went through two corrections (all candidates in the discovery period, all finalists in the validation period).",
     "hedef taraması": "target scan",
     "zincir araması": "chain search",
-    "hedef": "target"
+    "hedef": "target",
+    "p (tek başına)": "p (on its own)",
+    "p (tek başına): bu satır tek deneme olsaydı şansla görülme olasılığı. Düzeltilmiş p: bütün adaylar birlikte sayılınca; 0,05'in altı geçer. Hiçbir aday öne çıkmadığında birçok satır aynı düzeltilmiş değeri alır (hata değildir). Benzer: olay günlerinin yarısından fazlası aynı olan nedenler tek satırda toplanır.": "p (on its own): the probability of seeing this by chance if this row were the only trial. Adjusted p: with all candidates counted together; below 0.05 passes. When no candidate stands out, many rows get the same adjusted value (not an error). Similar: causes sharing more than half of their event days are merged into one row.",
+    "Aynı günlerde olan nedenler:": "Causes on the same days:"
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -3290,6 +3293,9 @@
     "ikisi de ({} + {})": "both ({1} + {2})",
     "Yön {}/{}": "Direction {1}/{2}",
     "{} aday tarandı (neden × yön × gecikme), {} tanesi doğrulamaya çıktı, {} tanesi destekleniyor.": "{1} candidates screened (cause × direction × lag), {2} went on to validation, {3} are supported.",
-    "{} (bulma) · {} (doğrulama). Hükümler: {}": "{1} (discovery) · {2} (validation). Verdicts: {3}"
+    "{} (bulma) · {} (doğrulama). Hükümler: {}": "{1} (discovery) · {2} (validation). Verdicts: {3}",
+    "+{} benzer": "+{1} similar",
+    "Sonuç: {} neden–yön çiftinin hiçbiri bulma döneminde şans düzeltmesinden geçemedi. Aşağıdaki liste en yakın adaylardır; kanıt değildir.": "Result: none of the {1} cause–direction pairs passed the chance correction in the discovery period. The list below shows the closest candidates; it is not evidence.",
+    "{} aday tarandı (neden × yön × gecikme), {} tanesi bulma döneminde şans düzeltmesinden geçti, {} tanesi doğrulamaya çıktı, {} tanesi destekleniyor.": "{1} candidates screened (cause × direction × lag), {2} passed the chance correction in the discovery period, {3} went on to validation, {4} are supported."
   }
 }
