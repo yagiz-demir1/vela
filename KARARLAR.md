@@ -1631,3 +1631,10 @@ Zincir motorunda sonuç en erken olaydan sonraki günden ölçülür (ileriye ba
 - Karar: arşiv aylık dosyalardır (satır ilk görüldüğü aya yazılır), içerik listesi dosya başına sha256 tutar; `veri-paketi` sürümünde barınır ve program onu fiyat paketiyle aynı kodla (`pack_sync`) indirir.
 - Neden: tek CSV her çalışmada baştan yazılır ve her seferinde tamamı indirilir; aylık dosyada güncel indirme 0,5 MB'ın altında kalır ve eski aylar hiç değişmez. Dal yerine sürüm: ikili dosyanın her yeniden yazımı depo geçmişini kalıcı büyütür. Ayrı indirme kodu yazılmadı: aynı içerik listesi biçimi, aynı özet denetimi.
 - CSV kaydı (`kayit/haber-olaylari` dalı) kaynak olarak kalır; arşiv ondan türetilir (aynı satırlar ikinci kez eklenmez), bu yüzden arşiv bozulursa kayıttan yeniden kurulabilir.
+
+## 13.12: Olay kütüphanesi tek dosya; VIX ortam sütunu ve korku günü denetimi (G-785)
+
+- Karar: geçmiş olaylar ve haber olayları gece tek dosyaya yazılır (`olay-kutuphanesi.parquet`, `veri-paketi` sürümü). Aylık bölünmedi: 27 yılın 9,5 bin olayı 158 KB; her gece tamamını indirmek haber arşivinin bir ayından küçük.
+- Haber başlıkları olay olarak iş günü ve tür başına teke iner (başlık sayısı `headlines`): aynı olayın farklı kaynaklardaki başlıkları ayrı olay sayılırsa örnek sayısı şişer ve istatistik yanlış güvenli çıkar. Tabloda zaten olan olay (ör. faiz kararı) haberle ikinci kez eklenmez, teyit sayısı yazılır.
+- VIX, olaya **neden olarak değil ortam olarak** yazılır: olay gününden önceki kapanış ve kendi son 5 yılına göre üçte birlik rejim. Sabit eşik (15 / 25) seçilmedi: bütün geçmişe bakarak seçilmiş eşik geleceğe bakmış olur. Aynı gün kapanışı yazılmadı: olayın kendi etkisini içerir.
+- Korku günü denetimi (VIX sert yükselmiş, haber ve jeopolitik olay yok) kaçan haberi bulmak içindir; bir ilişki iddiası değildir ve deneme sayılmaz. Ölçüm: jeopolitik vekil ölçüler (GPR, GDELT) VIX sıçramalarıyla rastgele günden daha sık çakışmıyor (2015 sonrası %45'e karşı %49).
