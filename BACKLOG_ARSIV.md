@@ -5318,3 +5318,27 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 **Dokunulacak dosyalar:** `src/vela/indicators/sector.py`, `src/vela/indicators/builtin.py`, `src/vela/scan/presets.py`, `src/vela/web/app.py`, `src/vela/web/scan_api.py`, `js/indicators.js`, `js/indicator-panel.js`, i18n, testler.
 
 **Kapsam dışı:** Strateji testinde sektöre göre fark (sandbox'ta diğer hisselerin mumları yok, endeks göstergeleri gibi sadece grafik/tarama); geçmiş mali tablo arşivi (BIST için yok).
+
+## [x] G-670: Ölçülen yavaş noktalar: haftalık mum, finansal oran, tarama puanı (Yağız 12.12: "büyük bi optimizasyon ... daha hızlı ve daha az kodlu")
+- **Hedef:** 25 yıllık veride arayüzün yaptığı bütün istekler ölçüldü; en yavaş dört nokta sonuç değişmeden hızlanır.
+- **Yapılan:** (1) Haftalık/aylık mumlarda finansal oran sütunları (`last_row`) dönem dönem Python çağrısı yerine topluca alınır
+  (`store.resample_agg`): 200 → 13 ms; finansal verisi önbellekte olan hissede haftalık kurallı strateji testi 8,8 → 1,0 sn.
+  (2) `fundamentals_pit.on_bars` oranları sayı dizisine yazar, tabloyu sonda kurar; `_quarter_number` hatırlanır: 81 → 13 ms
+  (her mum okumasında). (3) Puan sistemi koşulları numpy dizileriyle, Aroon bütün pencerelerle tek seferde: puan 46 → 23 ms
+  (taramada sembol başına). (4) Tarama, ucuzluk analizi ve veri sağlığı depoyu tazelerken kullanılmayan tabloyu kurmaz
+  (`read_or_download(read=False)`). Uçtan uca (BIST30, sahte 25 yıl): tarama 1,8 → 1,0 sn, ucuzluk analizi 5,4 → 2,3 sn.
+- **Dokunulacak dosyalar:** `src/vela/data/store.py`, `src/vela/indicators/timeframe.py`, `src/vela/data/fundamentals_pit.py`, `src/vela/indicators/puan.py`, `src/vela/indicators/extra.py`, `src/vela/web/app.py`, `tests/test_hiz_g670.py` (yeni).
+- **Bitme şartı:** `tests/test_hiz_g670.py`: sonuçlar eski hesapla aynı (dönemin son satırı boş olsa da, saat dilimli, sırasız tarih; Aroon boşluk ve eşit tepelerle; oranlar açıklama günlerinde değişir) ve iş sayısı sınırlı (Python çağrısı sayısı: finansal sütunlar dönem başına iş eklemez, `on_bars` dönem başına < 600, puan < 55.000, Aroon < 2.000; tarama oranları boşuna hesaplamaz, ucuzluk analizi şirket başına bir kez).
+- **Kapsam dışı:** strateji testinin kendi süresi (~0,4 sn; ayrı süreç + rejim testi), açılış hızı, pyarrow'u bırakmak.
+
+## [x] G-700: Testleri sadeleştir: aynı şeyi iki kez ölçen testler ve gereksiz tekrarlar (Yağız 13.12)
+
+**Hedef:** Aynı güvence daha az testle ve daha az işlemle verilir. `src/` değişmez.
+
+**Bitme şartı (test):**
+- Kural kurucunun göstergeleri kayıt sisteminden olduğu gibi aldığı tek testle korunur (`test_rule_builder_reads_registry_columns_without_adding_a_calculation`); her göstergenin geleceğe bakmadığı bir kez ölçülür
+- Bütün testler geçer; satır kapsamı (coverage) değişiklikten önceki değerin altına düşmez
+
+**Dokunulacak dosyalar:** `tests/test_no_lookahead.py`, `tests/test_vectorized_equivalence.py`, `tests/test_membership.py`, `tests/tarayici/test_arastirma.py`, `tests/test_factor_api.py`, `tests/test_regime_api.py`, `tests/test_research_assumptions.py`, `tests/test_karsilastirma_olcutu.py`
+
+**Kapsam dışı:** `src/` kodu; kabul testleri (`tests/kabul`); koruma testleri (`test_olu_kod.py`, `test_tekrar_kod.py`); istatistik testlerinde tekrar sayısını düşürmek; tarayıcı testlerini tek sayfada birleştirmek.

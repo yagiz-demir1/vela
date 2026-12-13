@@ -78,20 +78,24 @@ def test_registered_strategy_does_not_look_ahead(name, prices):
     _assert_causal(lambda df: func(df, **args), prices)
 
 
-@pytest.mark.parametrize("name", ["close"] + registry.names())
-def test_rule_builder_indicator_does_not_look_ahead(name, prices):
-    """Kural kurucuda kullanılan her göstergenin her sütunu teste girer (G-064)."""
-    if name == "close":
-        columns = [None]
-        params = {}
-    else:
-        defn = registry.get(name)
-        columns = defn.outputs
-        params = {}
+def test_rule_builder_reads_registry_columns_without_adding_a_calculation(prices):
+    """Kural kurucu (G-064) göstergeyi kayıt sisteminden hesaplatıp sütununu olduğu gibi alır.
 
-    for column in columns:
-        spec = IndicatorSpec(name, params, column)
-        _assert_causal(lambda df, spec=spec: indicator_series(df, spec), prices)
+    Her göstergenin her sütununun geleceğe bakmadığını aşağıdaki `test_registered_indicator_does_not_look_ahead`
+    ölçer. Eskiden aynı ölçüm kural kurucu üzerinden sütun sütun bir kez daha yapılıyordu (125 test, her sütun
+    için 5 hesap); kural kurucu araya hesap katmadığı sürece ikinci ölçüm aynı şeyi söyler. Bu test o koşulu
+    korur: her göstergenin her sütunu kayıt sisteminin çıktısıyla bit bit aynı olmalı. (13.12, G-700)
+    """
+    pd.testing.assert_series_equal(indicator_series(prices, IndicatorSpec("close", {}, None)), prices["close"])
+    for name in registry.names():
+        frame = registry.compute(name, prices)
+        outputs = registry.get(name).outputs
+        assert sorted(frame.columns) == sorted(outputs), name
+        for column in outputs:
+            pd.testing.assert_series_equal(indicator_series(prices, IndicatorSpec(name, {}, column)), frame[column],
+                                           check_exact=True)
+        pd.testing.assert_series_equal(indicator_series(prices, IndicatorSpec(name, {}, None)), frame[outputs[0]],
+                                       check_exact=True)
 
 
 @pytest.mark.parametrize("name", registry.names())
