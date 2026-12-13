@@ -96,6 +96,13 @@ def test_many_new_headlines_are_classified_in_batches(tmp_path):
     assert summary["added"] == 2 * headline_log.MAX_ITEMS  # çağrı başına en çok MAX_ITEMS
 
 
+def test_every_headline_of_a_busy_feed_is_taken_not_only_the_newest_15(tmp_path):
+    feeds = (news.Source("yogun", "Yoğun Ajans", "US", url="https://y.example/rss"),)
+    page = _feed(*((f"Fed haberi {j}", f"https://y.example/{j}", "2026-12-12 10:00") for j in range(60)))
+    summary = headline_log.update(tmp_path, Model(), fetch=lambda url: page, today=NOW, feeds=feeds)
+    assert summary["new"] == 60 > headlines.MAX_PER_FEED  # 4 saatte bir çalışınca akıştaki bütün başlıklar
+
+
 def test_probe_reports_each_feed():
     rows = {row["code"]: row for row in headline_log.probe(_fetch, FEEDS)}
     assert rows["bir"]["ok"] and rows["bir"]["items"] == 3 and rows["bir"]["newest"].startswith("2026-12-12")
