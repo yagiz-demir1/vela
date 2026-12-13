@@ -26,7 +26,7 @@ COLUMNS = ["date", "index", "symbol", "change"]
 CHANGES = ("giris", "cikis")
 # Üyelik kuralı uygulanan listeler: `semboller.csv`'deki endeks etiketleri.
 INDEX_TAGS = ("BIST30", "BIST100", "DAX40", "MDAX", "NASDAQ100", "SP100", "SP500", "FTSE100", "N225")
-# G-362 (11.12): geçmişi kaynaktan yüklenen listeler (`araclar/gecmis_uyelik.py`): kayıt bu günden başlar.
+# G-362 (11.12): geçmişi kaynaktan bir kez yüklenen listeler (dönüştürücü 13.12'de silindi; git geçmişinde): kayıt bu günden başlar.
 # S&P 500: github.com/fja05680/sp500 (1996'dan beri); DAX: Wikipedia (de) değişiklik tablosu (2000'den beri).
 HISTORY_START = {"SP500": "1996-01-02", "DAX40": "2000-01-01"}
 

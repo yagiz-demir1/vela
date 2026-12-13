@@ -5342,3 +5342,47 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 **Dokunulacak dosyalar:** `tests/test_no_lookahead.py`, `tests/test_vectorized_equivalence.py`, `tests/test_membership.py`, `tests/tarayici/test_arastirma.py`, `tests/test_factor_api.py`, `tests/test_regime_api.py`, `tests/test_research_assumptions.py`, `tests/test_karsilastirma_olcutu.py`
 
 **Kapsam dışı:** `src/` kodu; kabul testleri (`tests/kabul`); koruma testleri (`test_olu_kod.py`, `test_tekrar_kod.py`); istatistik testlerinde tekrar sayısını düşürmek; tarayıcı testlerini tek sayfada birleştirmek.
+
+## [x] G-671: Temizlik: kalan kopyalar, kullanılmayan adlar, biten görevler arşive (Yağız 12.12: "gereksiz kodları silme ... daha az kodlu")
+- **Hedef:** Dördüncü temizlik turunda ölçümle bulunan gereksiz kod ve okuma yükü kalkar; davranış değişmez.
+- **Ölçüm (başlangıç):** `src` 47.000 satır; kopya blok oranı %0,14 (jscpd, 6 blok); hiçbir giriş noktasından ulaşılamayan modül ya da
+  kullanılmayan fonksiyon yok (bekçi testleri); 4 kullanılmayan Python adı, 4 kullanılmayan JS içe aktarması.
+- **Yapılan:** `BACKLOG.md`'deki 61 biten görev arşive (100 → 15 KB; her çalışmanın başında okunan dosya). Kopyalar tek yerde:
+  sonuç kaydı satırı (`history._as_dict`), şemalı model çağrısı ve JSON öğeleri (`propose.call`, `propose.json_items`; 4 kopya),
+  evren seçimi (`dom.fillUniverses`), seri grubu seçenekleri (`causal-ask.js` `columnGroup`). Kullanılmayan içe aktarmalar ve bir
+  değişken silindi. Ölü kod bekçisinin artık gerekmeyen iki istisnası (`vela.data.pack`) kalktı.
+- **Dokunulacak dosyalar:** `BACKLOG.md`, `BACKLOG_ARSIV.md`, `src/vela/results/history.py`, `src/vela/causal/{propose,ask,auto,confound,deep,trials}.py`, `src/vela/scan/valuation.py`, `src/vela/web/masaustu_guncelle.py`, `static/js/{dom,strategy-batch,strategy-status,causal-ask,app,research,strategy,strategy-portfolio}.js`, `tests/test_olu_kod.py`, `tests/test_temizlik_g671.py` (yeni).
+- **Bitme şartı:** `tests/test_temizlik_g671.py` (şemalı/şemasız model çağrısı, JSON öğeleri, sonuç kaydı listede ve tek kayıtta aynı alanlar, taşınan 61 görev `BACKLOG.md`'de yok, arşivde var); bütün test takımı geçer.
+- **Kapsam dışı:** beklemedeki Gemini ajanı (`.github/ajan`, 6.045 satır) ve kaynak koddan kurulum yolu (`kur.bat`, ~2.000 satır): Yağız'ın kararı. Nedensellikte "geliştiriliyor" diye ayrılmış üç fonksiyon.
+
+## [x] G-672: Büyük silme: beklemedeki Gemini kodlama ajanı ve kaynak koddan Windows kurulumu (Yağız 13.12: "İkisini de sil")
+- **Hedef:** Kullanılmayan iki büyük blok depodan kalkar; program sadece `Adiutorius.exe` olarak kurulur. Programın davranışı değişmez.
+- **Silinen:** Gemini kodlama ajanı (`.github/ajan/`, `ajan.yml`, `model-olcum.yml`, `model-yoklama.yml`, `haftalik-olcum.yml`,
+  `OLCUM.md`, `PLANLAYICI.md`, `INCELEME.md`); kaynak koddan kurulum (`kur.bat`, `baslat_web.bat`, `kaldir.bat`,
+  `araclar/{kur,baslat,kisayol_olustur}.ps1`, `araclar/{guncelle,kaldir}.py`, `windows-kurulum.yml`, eski paket adı köprüsü `src/stratlab`)
+  ve bunların testleri (`tests/test_kaldir.py`, `tests/test_guncelle.py`, `tests/test_launcher.py`'nin başlatıcı testleri).
+- **Değişen:** `test.yml` (iş adı `kontrol-testleri`, sadece `.github/kontrol`), `README.md` (kurulum ve kaldırma Adiutorius.exe ile),
+  `src/vela/web/version.py` (ZIP kurulum damgası okunmaz), `masaustu_guncelle.py` (eski klasör kendini güncelleyip kurulum betiğini yitirse de tanınır), `settings.js` + `en.json` + `de.json` (kaynak koddan çalışma metni),
+  yorumlar, `.claude/skills/vela-calisma/SKILL.md`, `tests/test_{is_akislari,vela_adi,adiutorius_windows,ceviri,olu_kod}.py`.
+- **Bitme şartı:** `tests/test_buyuk_silme_g672.py` (silinenler yok, kalan hiçbir dosya silinen bir dosyayı göstermiyor, kontrol
+  betiklerinin testleri GitHub'da çalışıyor, README Adiutorius.exe'yi kuruyor, kaynak koddan sürüm sadece Git'ten); bütün test takımı geçer.
+- **Kapsam dışı:** Adiutorius.exe'nin eski kaynak kurulumdan veri taşıması (`masaustu_guncelle.migrate_data`; diskteki eski klasörler için
+  durur). `HEDEF.md` hâlâ `PLANLAYICI.md`'yi anıyor (ajan o dosyayı değiştiremez; Yağız isterse satır silinir).
+
+## [x] G-701: Tam test GitHub'da, yerelde hedefli test (Yağız 13.12 kart: "Evet, tam test GitHub'da")
+
+**Hedef:** Oturumlar yerelde sadece dokundukları alanın testlerini ve koruma testlerini çalıştırır; bütün testler öneride GitHub'da çalışır ve yeşil olmadan birleştirme istenmez.
+
+**Bitme şartı (test):**
+- `araclar/hizli_test.sh` verilen test dosyalarını ve koruma testlerini çalıştırır; listedeki her koruma testi dosyası yerindedir
+- `AGENTS.md` 5. adım ve Claude rehberi bu düzeni anlatır (`tests/test_test_isolation.py::test_full_suite_runs_on_github_and_local_runs_are_targeted`)
+
+**Dokunulacak dosyalar:** `araclar/hizli_test.sh`, `AGENTS.md` (Yağız onayıyla), `.claude/skills/vela-calisma/SKILL.md`, `tests/test_test_isolation.py`
+
+**Kapsam dışı:** Testlerin kendisi; GitHub'daki makine sayısı (7 makine denendi: 10-25 sn kazanç, uygulanmadı).
+
+## [x] G-160: Arayüzü İngilizceye çevirme (Yağız 10.12: diller Türkçe + İngilizce; 11.12 "ayarlardan İngilizce yapalım")
+
+**Hedef:** Ayarlar → Dil'den English seçilince arayüz metinleri İngilizce görünsün; seçim saklansın. Dört parça (G-160a…d); yöntem `KARARLAR.md` (11.12).
+
+**Kapsam dışı:** Üçüncü bir dil; veri kaynaklarından gelen başlıklar (haber, bildirim), şirket adları ve kullanıcının yazdığı kod çevrilmez. (G-160a…e 11.12'de bitti; 13.12'de arşive taşındı.)
