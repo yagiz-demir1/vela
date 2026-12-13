@@ -1,0 +1,154 @@
+name: GDELT olay sayıları
+
+# GDELT 2.0 olay kayıtlarından günlük siyasi olay sayıları (G-428): python -m vela.data.gdelt, veri/jeopolitik/gdelt.csv.
+# Ham kayıt depoya girmez; sadece gün × kapsam × sınıf sayıları. Kaynak data.gdeltproject.org (15 dakikalık dosyalar).
+# - Her pazartesi: dosyadaki son günden düne kadar eklenir; fark varsa altyapi/gdelt-<tarih> dalında öneri açılır
+#   (kendiliğinden birleştirilmez).
+# - Bu dosya ya da betik değişen önerilerde: önce tek günlük deneme indirmesi (boyut, süre, sayılar günlüğe yazılır);
+#   öneri dalında gdelt.csv yoksa 2015'ten bugüne yıl başına ayrı makinede doldurulur ve dosya öneri dalına eklenir.
+
+on:
+  schedule:
+    - cron: "41 7 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "src/vela/data/gdelt.py"
+      - ".github/workflows/gdelt-veri.yml"
+
+permissions:
+  contents: write # öneri dalına dosya eklemek ve güncelleme dalını göndermek için
+  pull-requests: write
+  actions: write # öneri dalında "Testler" iş akışını başlatmak için
+
+concurrency:
+  group: gdelt-veri-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deneme:
+    if: github.repository_owner == 'yagiz-demir1' && !endsWith(github.repository, '-yedek') && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kurulum
+      - name: Tek günlük deneme indirmesi
+        run: python -u -m vela.data.gdelt deneme --gun 2024-10-07 | tee -a "$GITHUB_STEP_SUMMARY"
+
+  yillar:
+    needs: deneme
+    if: github.repository_owner == 'yagiz-demir1' && !endsWith(github.repository, '-yedek')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      gerek: ${{ steps.liste.outputs.gerek }}
+      liste: ${{ steps.liste.outputs.liste }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref }}
+      - name: Doldurma gerekli mi?
+        id: liste
+        run: |
+          if [ -f veri/jeopolitik/gdelt.csv ]; then
+            echo "gerek=false" >> "$GITHUB_OUTPUT"
+            echo "veri/jeopolitik/gdelt.csv öneri dalında var; doldurma yapılmaz." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "gerek=true" >> "$GITHUB_OUTPUT"
+          fi
+          # Son yıl = dünün (UTC) yılı: 1 Ocak'ta yeni yılın henüz günü yok.
+          echo "liste=$(python3 -c 'import datetime as d, json; last = (d.datetime.now(d.timezone.utc) - d.timedelta(days=1)).year; print(json.dumps(list(range(2015, last + 1))))')" >> "$GITHUB_OUTPUT"
+
+  parca:
+    needs: yillar
+    if: github.repository_owner == 'yagiz-demir1' && !endsWith(github.repository, '-yedek') && needs.yillar.outputs.gerek == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      max-parallel: 6 # kaynağa aynı anda en çok 6 × 16 istek
+      matrix:
+        yil: ${{ fromJSON(needs.yillar.outputs.liste) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kurulum
+      - name: Yılın dosyaları
+        run: python -u -m vela.data.gdelt parca --yil ${{ matrix.yil }} --cikti gdelt-${{ matrix.yil }}.csv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gdelt-${{ matrix.yil }}
+          path: gdelt-${{ matrix.yil }}.csv
+          retention-days: 7
+
+  birlestir:
+    needs: parca
+    if: github.repository_owner == 'yagiz-demir1' && !endsWith(github.repository, '-yedek')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref }}
+      - uses: ./.github/actions/kurulum
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: gdelt-*
+          path: parcalar
+          merge-multiple: true
+      - name: Birleştir ve öneri dalına ekle
+        run: |
+          python -u -m vela.data.gdelt birlestir parcalar/*.csv | tee -a "$GITHUB_STEP_SUMMARY"
+          {
+            echo '```'
+            head -n 3 veri/jeopolitik/gdelt.csv
+            tail -n 3 veri/jeopolitik/gdelt.csv
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add veri/jeopolitik/gdelt.csv
+          git commit -m "GDELT günlük olay sayıları: 2015'ten bugüne ilk doldurma"
+          git push origin "HEAD:${{ github.head_ref }}"
+
+  guncelle:
+    if: github.repository_owner == 'yagiz-demir1' && !endsWith(github.repository, '-yedek') && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kurulum
+      - name: Açık GDELT önerisi var mı?
+        id: acik
+        run: |
+          n=$(gh pr list --state open --json headRefName --jq '[.[] | select(.headRefName | startswith("altyapi/gdelt-"))] | length')
+          echo "sayi=$n" >> "$GITHUB_OUTPUT"
+      - name: Yeni günleri indir
+        id: indir
+        run: |
+          set +e
+          python -u -m vela.data.gdelt guncelle > /tmp/gdelt.log 2>&1
+          kod=$?
+          cat /tmp/gdelt.log
+          { echo '```'; cat /tmp/gdelt.log; tail -n 3 veri/jeopolitik/gdelt.csv; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$(git status --porcelain veri/jeopolitik/gdelt.csv)" ]; then echo "degisti=true" >> "$GITHUB_OUTPUT"; else echo "degisti=false" >> "$GITHUB_OUTPUT"; fi
+          echo "kod=$kod" >> "$GITHUB_OUTPUT"
+      - name: Öneri aç
+        if: steps.indir.outputs.degisti == 'true' && steps.acik.outputs.sayi == '0'
+        run: |
+          baslik="GDELT olay sayıları güncellemesi ($(date -u +%Y-%m-%d))"
+          dal="altyapi/gdelt-$(date -u +%Y-%m-%d)-${{ github.run_id }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$dal"
+          git add veri/jeopolitik/gdelt.csv
+          git commit -m "$baslik"
+          git push origin "$dal"
+          { echo "GDELT günlük olay sayıları (\`python -m vela.data.gdelt guncelle\`)."; echo ""; echo '```'; cat /tmp/gdelt.log; echo '```'; } > /tmp/aciklama.md
+          gh pr create --base main --head "$dal" --title "$baslik" --body-file /tmp/aciklama.md
+          gh workflow run test.yml --ref "$dal" || echo "Testler dalda başlatılamadı." >> "$GITHUB_STEP_SUMMARY"
+      - name: İndirme hatası var mı?
+        if: always() && steps.indir.outputs.kod != '0'
+        run: exit 1

@@ -17,10 +17,14 @@ Olay türleri (`type` = `<tür>:<konu>`):
 - `jeopolitik:risk|catisma|tehdit` (G-427): jeopolitik risk endeksinin (GPR; `vela.data.gpr`) toplam, eylem ve
   tehdit serisinde kendi son bir yılının en uç %2'lik günlük sıçraması. **Vekil ölçüdür:** tek tek olaylar elle
   seçilmez, gazete haberlerinin yoğunluğu ölçülür (`proxy_note`). Gün, olayın olduğu gündür (gazete günü − 1).
-  `jeopolitik:yaptirim|secim` türlerinin geçmişi yok.
+  `jeopolitik:secim` türünün geçmişi yok.
 - `jeopolitik:yumusama` (G-474): toplam GPR serisinin aynı ölçüyle sert günlük **düşüşü**; bir sıçramadan sonraki
   `FADE_DAYS` iş günü içindeki düşüş sayılmaz (o, haber yoğunluğunun sönmesidir). Zayıf bir vekildir: gerçek bir
   ateşkes ya da barış haberini ayırt etmez (`CALM_NOTE`).
+- `jeopolitik:<sınıf>_<kapsam>` (G-428): GDELT olay kayıtlarında (`vela.data.gdelt`) sınıfın (protesto, tehdit,
+  yaptırım, çatışma, yumuşama) Türkiye, Orta Doğu ya da Rusya–Ukrayna'daki payının aynı ölçüyle sıçraması;
+  `jeopolitik:yaptirim` dünya genelindeki yaptırım payının sıçramasıdır. Dünya geneli çatışma, tehdit ve yatışma GPR'de
+  kalır. Bu da vekil ölçüdür (`GDELT_NOTE`): makine ile kodlanmış haber kayıtlarının yoğunluğu.
 
 Geleceğe bakmama: tablo zaten "o gün bilinen değer"dir; her olay kendi gününe kadarki satırlardan çıkar (testi var).
 Bilinen sınırlar:
@@ -36,7 +40,7 @@ from __future__ import annotations
 import pandas as pd
 
 from vela.causal import sharp, step
-from vela.data import calendar, external
+from vela.data import calendar, external, gdelt
 
 COLUMNS = ("date", "type", "group", "subject", "direction", "size", "title")
 RATE_EVENTS = {"TRY": "tcmb_faiz", "USD": "fed_faiz", "EUR": "ecb_faiz",  # para → takvimdeki karar günü kodu
@@ -60,6 +64,15 @@ CALM = "yumusama"  # G-474: toplam GPR serisinin sert düşüşü
 FADE_DAYS = 3  # sıçramadan sonraki bu kadar iş günündeki düşüş yatışma değil, sönmedir
 CALM_NOTE = (GPR_NOTE + " Yatışma günü, endeksin sert düştüğü gündür (bir sıçramadan sonraki üç iş günü hariç). "
              "Gerçek bir ateşkes ya da barış haberini ayırt etmez; zayıf bir vekildir.")
+# G-428: geçmişi GDELT olay kayıtlarından gelen türler → tablodaki sütun. Dünya geneli sadece yaptırım (çatışma, tehdit ve
+# yatışma GPR'de); bölgeler her sınıfta.
+GDELT_SCOPES = ("tr", "ortadogu", "rusya_ukrayna")
+GDELT_COLUMNS = {"yaptirim": gdelt.panel_column("yaptirim", "dunya")}
+GDELT_COLUMNS.update({f"{name}_{scope}": gdelt.panel_column(name, scope) for name in gdelt.CLASSES for scope in GDELT_SCOPES})
+GEOPOLITICS.update({f"{name}_{scope}": f"{gdelt.CLASS_TITLES[name].capitalize()} – {gdelt.SCOPE_TITLES[scope]} (GDELT)"
+                    for name in gdelt.CLASSES for scope in GDELT_SCOPES})
+GDELT_NOTE = ("Geçmiş örnekler tek tek seçilmiş olaylar değil, GDELT olay kayıtlarında (dünya basınından makine ile "
+              "çıkarılan) bu tür olayların payının sıçradığı günlerdir: vekil ölçü.")
 MARKET = {"BZ=F": "Brent petrol", "USDTRY=X": "USD/TRY", "^VIX": "VIX", "^GSPC": "S&P 500", "DX-Y.NYB": "Dolar endeksi",
           "^TNX": "ABD 10 yıllık tahvil getirisi", "GC=F": "Altın"}
 
@@ -153,6 +166,14 @@ def _geopolitical_events(panel: pd.DataFrame) -> list[dict]:
             drop = (step.event(panel, column, direction="down", quantile=sharp.TAIL, window=sharp.WINDOW) > 0.5) & ~fading
             days = panel.index[drop.to_numpy()]
             rows += _rows(days, "jeopolitik", "jeopolitik", CALM, "down", jump[days], GEOPOLITICS[CALM])
+    for code, column in GDELT_COLUMNS.items():  # G-428: aynı ölçü, GDELT olay payları
+        if column not in panel.columns:
+            continue
+        series = panel[column].ffill()
+        jump = series.diff().where(series.shift(1).notna())
+        hit = step.event(panel, column, direction="up", quantile=sharp.TAIL, window=sharp.WINDOW) > 0.5
+        days = panel.index[hit.to_numpy()]
+        rows += _rows(days, "jeopolitik", "jeopolitik", code, "up", jump[days], GEOPOLITICS[code])
     return rows
 
 
@@ -161,6 +182,8 @@ def proxy_note(kind: str) -> str:
     prefix, _, code = kind.partition(":")
     if prefix != "jeopolitik":
         return ""
+    if code in GDELT_COLUMNS:
+        return GDELT_NOTE
     return CALM_NOTE if code == CALM else GPR_NOTE if code in GPR_COLUMNS else ""
 
 

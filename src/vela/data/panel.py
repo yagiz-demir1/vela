@@ -7,6 +7,9 @@ günleridir; sütunlar:
 - `faiz:…`, `enflasyon:…`, `reel:…`: `vela.data.external` serileri, o gün bilinen değer (yayın günü esas).
 - `jeopolitik:gpr`, `jeopolitik:gpr_eylem`, `jeopolitik:gpr_tehdit`: jeopolitik risk endeksi (`vela.data.gpr`), **olay
   gününe** hizalı (gazete günü − 1). "O gün bilinen değer" değildir; sadece olay kütüphanesi kullanır (G-427).
+- `jeopolitik:gdelt_<sınıf>_<kapsam>`: GDELT olay kayıtlarından günlük binde pay (`vela.data.gdelt`; protesto, tehdit,
+  yaptırım, çatışma, yumuşama × dünya, Türkiye, Orta Doğu, Rusya–Ukrayna), olay gününe hizalı; sadece olay kütüphanesi
+  kullanır (G-428).
 - `olay:<kod>`: ekonomik takvimdeki olayın açıklandığı ilk iş günü 1, diğer günler 0 (hafta sonu açıklanan olay
   pazartesiye düşer).
 
@@ -30,7 +33,7 @@ import os
 import numpy as np
 import pandas as pd
 
-from vela.data import external, gpr
+from vela.data import external, gdelt, gpr
 
 PANEL_FILE = "hizali.parquet"
 START = "2000-01-03"
@@ -78,6 +81,8 @@ def build(prices: dict[str, pd.DataFrame], *, calendar_rows: list[dict] | None =
     for currency in external.PANEL_RATES:  # G-426: BoE ve BoJ faizi (olay kütüphanesi için)
         columns[f"faiz:{currency}"] = external.policy_rate(currency, days, rates_dir).to_numpy()
     for name, values in gpr.on_event_days(days, geo_dir).items():  # G-427: olay gününe hizalı (o gün bilinen değil)
+        columns[name] = values.to_numpy()
+    for name, values in gdelt.on_event_days(days, geo_dir).items():  # G-428: GDELT olay payları, olay gününe hizalı
         columns[name] = values.to_numpy()
     columns.update(_calendar_flags(calendar_rows or [], days))
     panel = pd.DataFrame(columns, index=days)
