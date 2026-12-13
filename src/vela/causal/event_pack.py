@@ -17,7 +17,8 @@ Haber olayları:
   gelen başlıkları olay sayısını şişirmez.
 - Tabloda aynı gün aynı türde olay varsa (ör. faiz artırımı) yeni satır eklenmez: o satırın `headlines` sayısı dolar
   (veri olayı haberle teyit edilmiş olur).
-- `diger` ve katalogda (`events.catalog`) olmayan türler girmez.
+- `diger` ve katalogda (`events.catalog`) olmayan türler girmez; arşivin önemli bulunmayan başlıkları (G-786, genel
+  kayıt) olay sayılmaz.
 
 VIX ortamı (her satırda):
 - `vix`: olay gününden **önceki** iş gününün VIX kapanışı (olay günü açılmadan bilinen değer; geleceğe bakmaz).
@@ -200,7 +201,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         panel = panel_mod.read(args.tablo)
-        news = headline_archive.read(args.haber) if args.haber else None
+        news = headline_archive.read(args.haber, important=True) if args.haber else None  # olay = önemli başlık
         library = build(panel, news)
         written = write(args.cikti, library)
         if written and len(read(args.cikti)) != len(library):  # yazılan dosya özetiyle birlikte geri okunabilmeli

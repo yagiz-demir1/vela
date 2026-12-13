@@ -1638,3 +1638,11 @@ Zincir motorunda sonuç en erken olaydan sonraki günden ölçülür (ileriye ba
 - Haber başlıkları olay olarak iş günü ve tür başına teke iner (başlık sayısı `headlines`): aynı olayın farklı kaynaklardaki başlıkları ayrı olay sayılırsa örnek sayısı şişer ve istatistik yanlış güvenli çıkar. Tabloda zaten olan olay (ör. faiz kararı) haberle ikinci kez eklenmez, teyit sayısı yazılır.
 - VIX, olaya **neden olarak değil ortam olarak** yazılır: olay gününden önceki kapanış ve kendi son 5 yılına göre üçte birlik rejim. Sabit eşik (15 / 25) seçilmedi: bütün geçmişe bakarak seçilmiş eşik geleceğe bakmış olur. Aynı gün kapanışı yazılmadı: olayın kendi etkisini içerir.
 - Korku günü denetimi (VIX sert yükselmiş, haber ve jeopolitik olay yok) kaçan haberi bulmak içindir; bir ilişki iddiası değildir ve deneme sayılmaz. Ölçüm: jeopolitik vekil ölçüler (GPR, GDELT) VIX sıçramalarıyla rastgele günden daha sık çakışmıyor (2015 sonrası %45'e karşı %49).
+
+## 13.12: Haber kaydı iki katman: genel (hepsi) + önemli (G-786)
+
+- Karar (Yağız): önce bütün başlıklar genel etiketle saklanır; önemli ve belirli konular sonra ayrıca ayrıntılı işlenir. Önceki karar (önemsiz başlık kayda yazılmaz, G-780) kalktı.
+- Neden: önemsiz sayılan başlık sonradan önemli çıkabilir ve ücretsiz kaynaklardan geçmişe dönük alınamaz; saklanmayan başlık yeniden sınıflanamaz, doğruluk da ölçülemez (model neyi eledi görülmez).
+- Önemli kayıt (`haber-olaylari.csv`) ayrı dosya olarak kaldı: programın güncel durumu ve olay kütüphanesi onu okuyor, biçimi değişmedi. Genel kayıt aylık CSV'dir (yılda tahmini 40–60 MB; tek dosya GitHub'ın 50 MB uyarı sınırına bir yılda dayanırdı).
+- Özet sadece önemli başlıkta yazdırılır (cevap uzunluğu ve saklama boyutu); çağrı başına başlık 150'den 100'e indi (her başlığa satır dönen cevap çıktı sınırına takılmasın). Hiç geçerli satır içermeyen cevap hata sayılır: kesilmiş cevap yüzünden başlıklar "görüldü" olup kaybolmasın.
+

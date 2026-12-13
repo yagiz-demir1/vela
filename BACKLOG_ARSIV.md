@@ -5587,3 +5587,20 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 **Dokunulacak dosyalar:** `src/vela/causal/event_pack.py`, `tests/test_causal_event_pack.py`, `tests/test_olu_kod.py`
 
 **Kapsam dışı:** Programın paketi okuyup kullanması, önceden hesaplanmış istatistikler, OVX ve MOVE gibi ek korku ölçüleri.
+
+## [x] G-786: Haber kaydında iki katman: bütün başlıklar genel kayıtta, önemliler önemli kayıtta
+
+**Hedef:** Taranan her başlık temel etiketleriyle (tür, bölge, konu, önemli mi) saklanır; önemli bulunanlar eskisi gibi özetleriyle ayrı kayıtta durur ve ayrıntılı ikinci geçişin girdisi olur.
+
+**Bitme şartı (test):**
+- Her başlık genel kayda (`haber-basliklar-YYYY-AA.csv`) bir kez girer; önemli kayıt sadece önemlileri tutar.
+- Modelin satır dönmediği başlık türsüz saklanır ve yeniden sorulmaz; hiç geçerli satır olmayan cevapta hiçbir dosya yazılmaz.
+- Bir çağrıda en çok `MAX_ITEMS` başlık önemli sayılır; fazlası genel kayıtta kalır. Özeti boş önemli başlığın özeti başlığıdır.
+- Genel kayıt ilk başlarken akıştaki başlıklar bir kez yeniden sınıflanır, önemli kaydın eski satırları kopyalanır.
+- Arşiv bütün başlıkları tutar; `important` sütunu olmayan eski dosya önemli sayılır; `read(important=True)` sadece önemlileri verir.
+- Olay kütüphanesi sadece önemli başlıkları olay sayar.
+
+**Dokunulacak dosyalar:** `src/vela/causal/headline_log.py`, `src/vela/causal/headline_archive.py`, `src/vela/causal/event_pack.py`, ilgili testler
+
+**Kapsam dışı:** Önemli konular için ayrıntılı ikinci geçiş (aktör, yön, büyüklük, etkilenen varlık); Haberler sayfası (G-784).
+
