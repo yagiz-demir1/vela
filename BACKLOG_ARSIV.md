@@ -5401,3 +5401,16 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 **Dokunulacak dosyalar:** `src/vela/causal/{trials,search,explain,propose,auto,deep}.py`, `src/vela/web/causal_api.py`, `src/vela/web/static/{index.html,js/causal.js,js/causal-split.js,js/api.js,i18n/en.json,i18n/de.json}`, `tests/conftest.py`, `tests/test_causal_{trials,api,explain,sectors}.py`, `tests/tarayici/test_{nedensellik,dil}.py`
 
 **Kapsam dışı:** Eski kayıt hükümlerini yeni ayrımla yeniden hesaplamak; stratejilerin final sınırını değiştirmek; "İlişki değişti mi?" tarihinin varsayılanı.
+
+## [x] G-741: Aramalarda nedenin iki yönü tek seferde ("ikisi de"; Yağız 13.12)
+
+**Hedef:** Sade zincir, sektör araması ve derin aramada artış ve düşüş (faizde artırım ve indirim) tek istekte aranır, sonuç yön yön gösterilir.
+
+**Bitme şartı (test):**
+- `direction="both"` → iki ayrı arama (artış, düşüş); sonuç `ways`, `screened` toplamı; iki yönün taranan adayları da kayda (FDR ailesine) girer.
+- Takvim olayında tek arama; geçersiz yön 400; derin arama iki yönü sırayla çalıştırır, ilerleme yönü söyler.
+- Sayfa: yön listelerinde "ikisi de (… + …)" seçeneği, sonuçta yön başlıkları; elle zincir kurucu "ikisi de"yi kabul etmez.
+
+**Dokunulacak dosyalar:** `src/vela/web/causal_api.py`, `src/vela/web/static/{js/causal.js,i18n/en.json,i18n/de.json}`, `tests/test_causal_api.py`, `tests/tarayici/test_{nedensellik,dil}.py`
+
+**Kapsam dışı:** Motorun (search/deep/auto) kendisi; soru kutusu ve Gemini önerisi.
