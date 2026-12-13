@@ -72,17 +72,33 @@ def _brief(stats: dict) -> dict:
     return {k: stats.get(k) for k in ("n", "p_cond", "base_rate", "lift", "p_value")}
 
 
-def _verdict(found_ok: bool, later: dict | None, later_ok: bool) -> tuple[str, str]:
+def _shift_ok(stats: dict) -> bool:
+    p = stats.get("p_shift")
+    return p is not None and not math.isnan(p) and p < trials.ALPHA
+
+
+def _verdict(found_ok: bool, found: dict, later: dict | None, later_ok: bool) -> tuple[str, str]:
+    """`trials.verdict` ile aynı sıra: düzeltme, kaydırma testi (kümelenme), doğrulama örneği, doğrulama."""
     if not found_ok:
         return "desteklenmiyor", "bulma döneminde şans düzeltmesinden (FDR) geçemedi"
     if later is None:
         return "desteklenmiyor", ("bulmada geçti ama doğrulamaya çıkmadı: daha güçlü bir adayla aynı günlerde oluyor "
                                   "ya da ilk %d adayın dışında" % FINALISTS)
+    if not _shift_ok(found):
+        return "desteklenmiyor", "bulma döneminde kaydırma testi şans sınırının içinde (kümelenme)"
     if later["n"] < step.MIN_SAMPLE:
         return "belirsiz", "doğrulama döneminde örnek yetersiz"
-    if later_ok:
+    if later.get("p_shift") is None or math.isnan(later["p_shift"]):
+        return "belirsiz", "doğrulama döneminde şans testi yapılamadı (dönem çok kısa)"
+    if later_ok and _shift_ok(later):
         return "destekleniyor", "bulma ve doğrulama dönemlerinde aynı yönde ve şans sınırının dışında"
     return "desteklenmiyor", "doğrulama döneminde tutmadı ya da finalistler arası düzeltmeden geçemedi"
+
+
+def valid_target(panel: pd.DataFrame, target: str) -> bool:
+    """Hedef olabilen sütun: tabloda var; takvim olayı, jeopolitik risk ya da siyasi olay serisi (GDELT) değil (bunlar
+    sadece neden olur: değerleri günün sonunda bilinir ya da hareket değil işarettir)."""
+    return target in panel.columns and not target.startswith(("olay:", "jeopolitik:"))
 
 
 def run(panel: pd.DataFrame, target: str, symbols: pd.DataFrame | None, register: trials.Register, *, lags=None,
@@ -92,7 +108,7 @@ def run(panel: pd.DataFrame, target: str, symbols: pd.DataFrame | None, register
     started = time.monotonic()
     if symbols is not None and not sectors.sector_columns(panel):
         panel = sectors.add_sector_series(panel, symbols)
-    if target not in panel.columns or target.startswith(("olay:", "jeopolitik:")):
+    if not valid_target(panel, target):
         raise ValueError(f"Hedef tabloda yok ya da takvim olayı: {target!r}")
     lags = [tuple(lag) for lag in (lags or deep.LAGS)]
     split = trials.split_date(register.path.parent)  # bir kez okunur: iş sürerken ayar değişse de dönemler aynı
@@ -133,19 +149,28 @@ def run(panel: pd.DataFrame, target: str, symbols: pd.DataFrame | None, register
         index = len(prior) + row.pop("position")
         row.update({"passed": passed[index], "q_value": adjusted[index], "confirmation": None, "confirmation_q": None})
     finalists = _distinct([row for row in rows if row["passed"]], found_period)
-    for row in finalists:
+    for row in finalists:  # kaydırma testi sadece finalistlerde (en çok 20): kümelenmiş olaylar analitik p'yi şişirir
         out = outcomes[(row["target_direction"], tuple(row["lag"]))]
-        row["confirmation"] = _brief(step.stats(chain.within(row["event"], later_period), out, permutations=0))
-    later_p = [row["confirmation"]["p_value"] if row["confirmation"]["n"] >= step.MIN_SAMPLE
-               and row["confirmation"]["lift"] > 0 else 1.0 for row in finalists]
-    later_p = [1.0 if p is None or math.isnan(p) else p for p in later_p]
-    later_passed, later_adjusted = trials.benjamini_hochberg(later_p, q)
+        row["discovery"]["p_shift"] = step.stats(chain.within(row["event"], found_period), out)["p_value"]
+        later_event = chain.within(row["event"], later_period)
+        row["confirmation"] = _brief(step.stats(later_event, out, permutations=0))
+        row["confirmation"]["p_shift"] = step.stats(later_event, out)["p_value"]
+
+    def later_p(stats: dict) -> float:
+        """Doğrulama düzeltmesine giren p: örneği yetmeyen finalist sayılmaz (NaN; "belirsiz" olur, aileyi büyütmez)."""
+        p = stats["p_value"]
+        if stats["n"] < step.MIN_SAMPLE or p is None or math.isnan(p):
+            return float("nan")
+        return p if stats["lift"] > 0 else 1.0
+
+    later_passed, later_adjusted = trials.benjamini_hochberg([later_p(row["confirmation"]) for row in finalists], q)
     held = {id(row): ok for row, ok in zip(finalists, later_passed)}
     for row, value in zip(finalists, later_adjusted):
         row["confirmation_q"] = value
     for row in rows:
         row.pop("event")
-        row["verdict"], row["reason"] = _verdict(row["passed"], row["confirmation"], held.get(id(row), False))
+        row["verdict"], row["reason"] = _verdict(row["passed"], row["discovery"], row["confirmation"],
+                                                held.get(id(row), False))
 
     small = [p for p in screened if p is not None and p <= trials.KEPT_P]
     register.add({"source": SOURCE, "family": FAMILY, "label": f"hedef taraması: {target}", "target": target,
@@ -157,10 +182,14 @@ def run(panel: pd.DataFrame, target: str, symbols: pd.DataFrame | None, register
             def more(count: int, before=total) -> None:
                 report(2, "zincir araması", before + count)
 
-            result = search.search(panel, row["cause"], None, register=register, depth=3, beam=deep.BEAM,
-                                   keep=deep.KEEP, lags=lags, split=split, target=target, conditional=True,
-                                   candidates=search.pool(panel, symbols, lags=lags), family=FAMILY, source=SOURCE,
-                                   label=f"hedef zinciri: {target}", progress=more)
+            try:
+                result = search.search(panel, row["cause"], None, register=register, depth=3, beam=deep.BEAM,
+                                       keep=deep.KEEP, lags=lags, split=split, target=target, conditional=True,
+                                       candidates=search.pool(panel, symbols, lags=lags), family=FAMILY,
+                                       source=SOURCE, label=f"hedef zinciri: {target}", progress=more)
+            except Exception as exc:  # tarama kayda girdi: bir nedenin zincir hatası tabloyu düşürmesin
+                row["chains"], row["chain_error"] = [], f"{type(exc).__name__}: {exc}"
+                continue
             row["chains"] = result["chains"]
             total += result["screened"]
             report(2, "zincir araması", total)

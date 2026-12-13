@@ -1027,6 +1027,12 @@ def test_target_only_search_lists_what_affects_the_target(app):
     app.page.select_option("#nd-ara-kip", "hedef")
     assert app.page.inner_text("#nd-ara-etiket") == "Hedef"
     assert app.page.is_hidden("#nd-ara-yon") and app.page.is_hidden("#nd-ara-derinlik")
+    values = "() => [...document.querySelector('#nd-ara-neden').options].map((o) => o.value)"
+    listed = app.page.evaluate(values)  # hedef olamayanlar (takvim olayı, jeopolitik) listede yok
+    assert BANKA in listed and not any(v.startswith(("olay:", "jeopolitik:")) for v in listed)
+    app.page.select_option("#nd-ara-kip", "neden")
+    assert any(v.startswith("olay:") for v in app.page.evaluate(values))
+    app.page.select_option("#nd-ara-kip", "hedef")
     app.page.evaluate("(v) => { const s = document.querySelector('#nd-ara-neden'); s.value = v; s.dispatchEvent(new Event('change')); }", BANKA)
     app.page.click("#nd-ara")
     app.page.wait_for_selector("#nd-ara-sonuc table")

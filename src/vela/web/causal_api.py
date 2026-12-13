@@ -313,6 +313,8 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
         check_own_page(request)
         panel = table()
         try:
+            if body.cause is not None and body.target:
+                raise ValueError("Neden ve hedef birlikte verilmez: hedeften geri aramada sadece hedef gönderilir")
             if body.cause is None:  # G-742: sadece hedef: onu etkileyen sektörler (zincir aranmaz)
                 if not body.target:
                     raise ValueError("Neden ya da hedef gerekli")
@@ -633,8 +635,10 @@ def _deep_routes(app, *, table, register, symbols, check_own_page, tracked_trial
         check_own_page(request)
         panel = table()
         try:
+            if body.cause is not None and body.target:
+                raise ValueError("Neden ve hedef birlikte verilmez: hedeften geri aramada sadece hedef gönderilir")
             if body.cause is None:
-                if not body.target or body.target not in panel.columns or body.target.startswith(("olay:", "jeopolitik:")):
+                if not body.target or not reverse.valid_target(panel, body.target):
                     raise ValueError("Hedef tabloda yok ya da takvim olayı (neden de verilmedi)")
                 cause = None
             else:

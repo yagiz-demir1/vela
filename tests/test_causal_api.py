@@ -553,6 +553,9 @@ def test_target_only_search_scans_what_affects_the_target(setup):
     assert all(c["cause"]["column"].startswith(sectors.PREFIX) for c in found["causes"])
     assert client.post("/api/causal/search", json={}).status_code == 400
     assert client.post("/api/causal/deep", json={"target": "olay:tcmb_faiz"}).status_code == 400
+    both = {"cause": {"column": "close:BZ=F", "direction": "down"}, "target": energy}  # hedef sessizce yok sayılmaz
+    assert client.post("/api/causal/search", json=both).status_code == 400
+    assert client.post("/api/causal/deep", json=both).status_code == 400
     assert client.post("/api/causal/deep", json={"target": energy}).json() == {"started": True}
     for _ in range(600):
         state = client.get("/api/causal/deep").json()

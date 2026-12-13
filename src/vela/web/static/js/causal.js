@@ -182,11 +182,12 @@ async function loadColumns() {
   }
   for (const select of document.querySelectorAll(COLUMN_SELECTS)) select.disabled = false;
   for (const select of document.querySelectorAll(OWN_CHAIN)) fillSelect(select);
-  for (const id of ['nd-ara-neden', 'nd-sert-sutun', 'nd-derin-neden']) fillSelect($(id), true, sectorGroups);
+  fillSelect($('nd-sert-sutun'), true, sectorGroups);
+  for (const prefix of ['nd-ara', 'nd-derin']) syncMode(prefix); // listeyi kipine göre doldurur (sayfa yenilenince de)
   // Hedef (G-371): isteğe bağlı; takvim olayı ve jeopolitik risk (G-480) hedef olamaz. İlk seçenek "hedef yok".
   const target = $('nd-hedef');
   const chosenTarget = target.value;
-  fillSelect(target, false, groups.filter((group) => !group.columns.some((item) => /^(olay|jeopolitik):/.test(item.column))));
+  fillSelect(target, false, groups.filter(canBeTarget));
   const none = element('option', '', 'hedef yok (motor seçsin)');
   none.value = '';
   target.prepend(none);
@@ -634,8 +635,12 @@ function deepTrackButton(item, tracked) {
 
 const reverseMode = (prefix) => $(`${prefix}-kip`).value === 'hedef';
 
+const canBeTarget = (group) => !group.columns.some((item) => /^(olay|jeopolitik):/.test(item.column));
+
 function syncMode(prefix) {
   const reverse = reverseMode(prefix);
+  // Hedef kipinde liste sadece hedef olabilenleri sunar (takvim olayı ve jeopolitik seri hedef olamaz: sunucu reddeder)
+  fillSelect($(`${prefix}-neden`), true, reverse ? sectorGroups.filter(canBeTarget) : sectorGroups);
   $(`${prefix}-etiket`).textContent = reverse ? 'Hedef' : 'Neden';
   $(`${prefix}-yon`).hidden = reverse;
   if (prefix === 'nd-ara') {
