@@ -3,6 +3,8 @@
 #
 #   bash araclar/hizli_test.sh tests/test_factor.py tests/tarayici/test_faktor_testi.py
 #
+# Yollar depo köküne göre verilir (betik önce depo köküne geçer).
+#
 # Bütün testler burada ÇALIŞMAZ: onlar öneride (PR) GitHub'da çalışır (5 makinede ~2 dk; bulut oturumunda ~5 dk
 # sürüyordu). Koruma testleri, ilgisiz görünen bir değişiklikle de düşebilen depo geneli kontrollerdir: ölü kod,
 # kopya kod, ölü CSS, çeviri anahtarları, test yalıtımı, iş akışları, sayfa dosyaları, dosya adları, geleceğe bakma.
