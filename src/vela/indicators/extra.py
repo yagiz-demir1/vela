@@ -117,6 +117,8 @@ def stoch_rsi(close: pd.Series, window: int = 14, stoch_window: int = 14, k: int
 def aroon(high: pd.Series, low: pd.Series, window: int = 25) -> pd.DataFrame:
     """Aroon yukarı/aşağı (0–100): son window+1 mumdaki en yüksek/en düşük fiyattan bu yana geçen mum sayısı."""
     _check_window(window)
+    if not isinstance(window, (int, np.integer)):  # pandas'ın kayan penceresinin verdiği ret (G-670 öncesiyle aynı)
+        raise ValueError("window must be an integer 0 or greater")
     span = window + 1
 
     def bars_since(series: pd.Series, pick) -> pd.Series:

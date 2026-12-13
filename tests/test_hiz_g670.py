@@ -25,11 +25,12 @@ def python_calls(func, *args, **kwargs) -> int:
         if event == "call":
             count += 1
 
+    previous = sys.getprofile()
     sys.setprofile(tracer)
     try:
         func(*args, **kwargs)
     finally:
-        sys.setprofile(None)
+        sys.setprofile(previous)
     return count
 
 
@@ -284,3 +285,42 @@ def test_data_health_refresh_does_not_build_tables(tmp_path, monkeypatch):
     response = client.get("/api/data-health", params={"universe": "BIST30", "refresh": "true"}, headers=OWN)
     assert response.status_code == 200, response.text
     assert calls == []
+
+
+# --- Kod incelemesi bulguları (G-670) ---
+
+def test_aroon_rejects_a_non_integer_window_as_before():
+    """Eski kod (pandas'ın kayan penceresi) tam sayı olmayan pencereyi ValueError ile reddederdi; veri kısa olsa da."""
+    import pytest
+
+    from vela.indicators import extra
+
+    for length in (100, 5):
+        series = pd.Series(np.arange(float(length)))
+        for window in (14.5, 14.0):
+            with pytest.raises(ValueError, match="window must be an integer"):
+                extra.aroon(series, series, window)
+    assert extra.aroon(pd.Series(np.arange(100.0)), pd.Series(np.arange(100.0)), np.int64(14)).iloc[-1, 0] == 100.0
+
+
+def test_score_cross_helper_gives_the_same_answer_for_a_table_column():
+    """`_cross` bir pandas sütunu alırsa da dizideki sonucu verir (eskiden sessizce hep "hayır" derdi)."""
+    from vela.indicators import puan
+
+    a, b = np.array([1.0, 3.0, 2.0, 5.0, np.nan, 7.0]), np.array([2.0, 2.0, 4.0, 4.0, 4.0, 4.0])
+    expected = [False, True, False, True, False, False]
+    assert puan._cross(a, b).tolist() == expected
+    assert np.asarray(puan._cross(pd.Series(a), pd.Series(b))).tolist() == expected
+    assert puan._cross(a, 2.5).tolist() == [False, True, False, True, False, False]
+    assert puan._cross(4.5, b).tolist() == [False, False, False, False, False, False]
+
+
+def test_python_calls_restores_the_previous_profiler():
+    seen = []
+    previous = lambda frame, event, arg: seen.append(event)  # noqa: E731
+    sys.setprofile(previous)
+    try:
+        python_calls(len, [])
+        assert sys.getprofile() is previous
+    finally:
+        sys.setprofile(None)

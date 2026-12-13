@@ -87,8 +87,9 @@ def pmo(close: pd.Series, first: int = 35, second: int = 20, signal: int = 10) -
 
 def _ref(x, n: int):
     """`n` mum önceki değer (ilk `n` mum boş); sabit sayı verilirse kendisi."""
-    if not isinstance(x, np.ndarray):
+    if np.ndim(x) == 0:
         return x
+    x = np.asarray(x, dtype=float)
     out = np.full(len(x), np.nan)
     if n < len(x):
         out[n:] = x[:len(x) - n]
