@@ -68,6 +68,15 @@ def test_seen_headlines_are_forgotten_after_seen_days(tmp_path):
     assert seen.empty  # pencere dışındaki eski başlıklar dosyadan atılır
 
 
+def test_undated_headline_still_in_the_feed_is_not_classified_again_after_seen_days(tmp_path):
+    feeds = (news.Source("tarihsiz", "Tarihsiz Kurum", "TR", url="https://t.example/rss"),)
+    page = _feed(("Fed kararı tarihsiz", "https://t.example/1", None))
+    model = Model()
+    for day in range(headline_log.SEEN_DAYS + 3):
+        headline_log.update(tmp_path, model, fetch=lambda url: page, today=NOW + pd.Timedelta(days=day), feeds=feeds)
+    assert len(model.prompts) == 1 and len(headline_log.load(tmp_path / headline_log.FILE)) == 1
+
+
 def test_model_error_writes_nothing_and_headlines_are_retried(tmp_path):
     with pytest.raises(RuntimeError, match="kota"):
         headline_log.update(tmp_path, Model(fail=True), fetch=_fetch, today=NOW, feeds=FEEDS)

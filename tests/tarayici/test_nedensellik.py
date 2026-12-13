@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from vela.causal import forward, workspace
+from vela.causal import forward, headlines, workspace
 
 ENERJI = "close:sektor:BIST/Enerji"
 BANKA = "close:sektor:BIST/Banka"
@@ -703,14 +703,14 @@ def test_news_come_from_site_headlines_by_default_and_unreadable_sites_are_named
     assert other.inner_text() == "sadece başlık" and "Sayfa okunamadı" in other.get_attribute("title")
     assert "403" in other.get_attribute("data-hata")
     feeds = [url for url in NEWS_FETCHES if "/ornek/" not in url]
-    assert CAUSAL_SEARCHES == [] and len(feeds) == 19 and app.page.locator("#nd-tek-yeniden").count() == 0
+    assert CAUSAL_SEARCHES == [] and len(feeds) == len(headlines.FEEDS) == 44 and app.page.locator("#nd-tek-yeniden").count() == 0
     assert sorted(set(NEWS_FETCHES) - set(feeds)) == ["https://www.cnbc.com/ornek/0", "https://www.cnbc.com/ornek/1"]
     app.page.click("#nd-tek-sor")  # aynı soru: üç saat içinde yeniden taranmaz
     app.page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('son 3 saat içinde')")
-    assert len(NEWS_FETCHES) == 21  # 19 akış + 2 sayfa
+    assert len(NEWS_FETCHES) == len(headlines.FEEDS) + 2  # 44 akış (G-780) + 2 sayfa
     app.page.click("#nd-tek-yeniden")
     app.page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('Haber başlıkları tarandı')")
-    assert len(NEWS_FETCHES) == 42
+    assert len(NEWS_FETCHES) == 2 * (len(headlines.FEEDS) + 2)
     app.page.fill("#nd-tek-metin", "OPEC petrol üretimini kısıyor")  # zincir kipi de aynı başlıkları kullanır
     app.page.select_option("#nd-tek-hedef", ENERJI)
     app.page.click("#nd-tek-zincir")

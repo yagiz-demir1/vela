@@ -12,7 +12,7 @@ Kurallar:
   sürümü. Haber metni saklanmaz, sayfa açılmaz (sadece başlık; lisans). Başlık ve bağlantı durduğu için model
   değişince satırlar yeniden sınıflanabilir (`model`, `prompt_version` sütunları).
 - Her başlık bir kez: daha önce görülen başlık (aynı katlanmış başlık, `headlines._key`) modele gitmez. Görülenler
-  `SEEN_FILE`'da `SEEN_DAYS` gün tutulur (akış penceresi 48 saat); kayıttaki son günlerin başlıkları da görülmüş sayılır.
+  `SEEN_FILE`'da akıştan düştükten sonra `SEEN_DAYS` gün tutulur; kayıttaki son günlerin başlıkları da görülmüş sayılır.
   Önemsiz bulunan başlık kayda yazılmaz, sadece görülmüş sayılır.
 - Model hata verirse hiçbir şey yazılmaz (başlıklar görülmüş sayılmaz, sonraki çalışma yeniden dener).
 - Satırlar "YZ çıkarımı"dır: başlıktan türe çeviri yanlış olabilir.
@@ -181,7 +181,9 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
                           for row in kept], columns=list(COLUMNS))
     if len(added):
         _write(pd.concat([log, added], ignore_index=True) if len(log) else added, folder / FILE)
-    seen = pd.concat([seen, pd.DataFrame({"key": [headlines._key(r["title"]) for r in fresh], "seen_utc": stamp})],
+    # akışta hâlâ duran başlığın zamanı yenilenir: tarihsiz akışların (TCMB, Investing) eski başlıkları SEEN_DAYS sonra
+    # yeniden sınıflanmasın; başlık akıştan düştükten SEEN_DAYS gün sonra unutulur
+    seen = pd.concat([pd.DataFrame({"key": [headlines._key(r["title"]) for r in rows], "seen_utc": stamp}), seen],
                      ignore_index=True).drop_duplicates("key")
     _write(seen, folder / SEEN_FILE)
     return {"time": stamp, "scanned": len(rows), "new": len(fresh), "added": len(added), "rejected": rejected,

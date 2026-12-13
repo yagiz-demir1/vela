@@ -129,21 +129,6 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 
 Yağız'ın isteği: RSS akışları günde birkaç kez taransın, her başlık bir kez sınıflanıp olay kaydı olarak saklansın; program her seferinde yeniden sınıflamak yerine bu kaydı okusun ve yeterli geçmiş birikince bu olay türleri İlişki istatistiğinde neden olsun. Ek kaynaklar: resmi kurumlar, Türk ekonomi basını, Asya, ABD/Avrupa basını, Orta Doğu ve Rusya.
 
-## [x] G-780: Haber olay kaydı: zamanlanmış sınıflama ve yeni kaynaklar
-
-**Hedef:** `vela-veri`'de saatte bir RSS başlıkları okunur, yeni başlıklar bir kez Gemini ile olay türüne çevrilir ve önemliler `kayit/haber-olaylari` dalındaki `haber-olaylari.csv`'ye eklenir.
-
-**Bitme şartı (test):**
-- Önemli başlıklar zaman, kaynak, bölge, tür, özet, başlık, bağlantı, model ve istem sürümüyle kayda yazılır; haber metni yazılmaz.
-- Aynı başlık ikinci çalışmada modele gitmez; görülenler dosyası kaybolsa da kayıttaki başlıklar yeniden eklenmez.
-- Model hata verirse hiçbir dosya değişmez.
-- 150'den fazla yeni başlık ayrı çağrılarla sınıflanır.
-- Akış denemesi (`--dene`) her akışın okunup okunmadığını yazar; anahtar yoksa çıkış kodu 2.
-
-**Dokunulacak dosyalar:** `src/vela/causal/headline_log.py`, `src/vela/causal/headlines.py`, `tests/test_causal_headline_log.py`, `tests/test_causal_headlines.py`
-
-**Kapsam dışı:** Programın kaydı indirmesi (G-781), olay türlerinin İlişki istatistiğinde neden olması (G-782).
-
 ## [ ] G-781: Program haber olay kaydını indirir ve güncel durumda kullanır
 
 **Hedef:** "Başlıkları güncelle" `kayit/haber-olaylari` dalından `haber-olaylari.csv`'yi de indirir (aynı salt okunur anahtar); RSS güncel durum kipi kayıtta son 48 saatte satır varsa yeniden sınıflamak yerine onu kullanır.
