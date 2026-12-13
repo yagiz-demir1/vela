@@ -107,6 +107,7 @@ def _bars_since(flags: np.ndarray) -> np.ndarray:
     return positions - np.where(last < 0, np.nan, last)
 
 
+@np.errstate(divide="ignore", invalid="ignore")  # sıfıra bölme ve boş değer uyarısız boş sonuç verir (pandas gibi)
 def conditions(prices: pd.DataFrame) -> pd.DataFrame:
     """70 koşulun her mumdaki değeri (sütun "k1"…"k70", True/False). K10 hep False."""
     from vela.indicators import extra
@@ -169,92 +170,91 @@ def conditions(prices: pd.DataFrame) -> pd.DataFrame:
     def between(x, a, b):
         return ((x > a) & (x < b)) | ((x < a) & (x > b))
 
-    with np.errstate(divide="ignore", invalid="ignore"):
-        ratio = known / ref(known, 1)
-        tk_in_cloud, kj_in_cloud = between(tk, sa, sb), between(kj, sa, sb)
-        o1, c1, h1, l1 = ref(o, 1), ref(c, 1), ref(h, 1), ref(lo, 1)
-        o2, c2, h2, l2 = ref(o, 2), ref(c, 2), ref(h, 2), ref(lo, 2)
-        hammer = ((h == c) & (h > o) & ((o - lo) / (h - o) >= 2) & (l1 > o) & (l2 > o)) | (
-            (h == o) & (h > c) & ((o - c) / (c - lo) <= 0.5) & (l1 > c) & (l2 > c))
-        small1 = np.abs(o1 - c1)
-        k = {
-            1: _cross(r, r_ema) & (r < 75),
-            2: (r > r_ema) & (r > 30) & (r < 75),
-            3: _cross(r, 30) & (v >= 1.5 * ref(v, 1)),
-            4: s5 > s22,
-            5: _bars_since(_cross(r, 30)) < _bars_since(_cross(70.0, r)),
-            6: m > trig,
-            7: osc > osc_sma,
-            8: k553 > d553,
-            9: (c >= e21) & (c < e21 * 1.02) & (c <= c1),
-            10: np.zeros(len(c), dtype=bool),
-            11: _cross(sm, sm_ema),
-            12: sm > sm_ema,
-            13: _cross(mixed, mixed_ema),
-            14: mixed > mixed_ema,
-            15: _cross(pm, pm_signal),
-            16: pm > pm_signal,
-            17: rising4,
-            18: rising3,
-            19: rising2,
-            20: _cross(c, s60),
-            21: _cross(tk, kj),
-            22: _cross(tk, kj) & (kj > sa) & (kj > sb),
-            23: _cross(tk, kj) & tk_in_cloud & kj_in_cloud,
-            24: (tk > kj) & tk_in_cloud & kj_in_cloud,
-            25: tk > kj,
-            26: (tk > kj) & (kj > sa) & (kj > sb),
-            27: _cross(tk, kj) & (tk < sa) & (tk < sb),
-            28: (tk > kj) & (tk < sa) & (tk < sb),
-            29: _cross(tk, kj) & (tk > sa) & (tk > sb),
-            30: (tk > kj) & (tk > sa) & (tk > sb),
-            31: _cross(c, sb),
-            32: c > sb,
-            33: _cross(s50, s200),
-            34: s50 > s200,
-            35: _cross(ult, 30),
-            36: _cross(c, e89),
-            37: _cross(m, trig),
-            38: _cross(k583, d583) & (d583 >= 20) & (d583 <= 30),
-            39: _cross(pdi, mdi),
-            40: pdi > mdi,
-            41: _cross(up, down) & (up < 40),
-            42: (up > down) & (up < 40),
-            43: _cross(c, dema50),
-            44: _cross(c, s500),
-            45: _cross(e10, e50),
-            46: e10 > e50,
-            47: (s50 > ref(s50, 1)) & (s200 * 0.995 < s50) & (s200 > s50),
-            48: ratio >= 1.25,
-            49: ratio >= 2,
-            50: ratio >= 3,
-            51: ratio >= 4,
-            52: _cross(osc, 0),
-            53: (trig <= ref(trig, 1)) & (m > ref(m, 1)) & (trig <= 0) & (m <= 0) & (r > ref(r, 1)) & (r < 65),
-            54: (tk > kj) & (tk > sa) & (tk > sb) & (kj > sa) & (kj > sb) & (c > ref(c, 26))
-                & (span_a > span_b) & (tk < c) & (kj < c),
-            55: c * 0.004 >= np.abs(upper - c),
-            56: (tk == kj) & (tk > sa) & (tk > sb) & (c > ref(c, 26)),
-            57: (upper - lower) * 100 / lower <= 3,
-            58: _cross(s5, s14) & _cross(s5, s21),
-            59: (c > o) & (c > c1) & (o > o1) & (o < c1) & (c1 > c2) & (o1 > o2) & (o1 < c2),
-            60: (c1 < o1) & (c > o) & (c2 > c1) & (c > o1) & (o > c1) & (ref(c, 3) > c2) & (ref(c, 4) > ref(c, 3)),
-            61: hammer,
-            62: (c1 <= o1 * 0.995) & (o < c) & (o < l1) & (c > (o1 + c1) / 2) & (c < o1),
-            63: (c1 < o1) & (c > o) & (c1 <= o) & (c <= o1) & ((c - o) < (o1 - c1)) & ((o1 - c1) * 100 / c1 >= 0.5),
-            64: (c1 < o1) & (c == o) & (c1 <= lo) & (h <= o1),
-            65: (o2 > c2) & ((o2 - c2) / 2 >= h2 - o2) & ((o2 - c2) / 2 >= c2 - l2) & (h1 < c2)
-                & ((h1 - l1) / 1.25 >= small1) & ((o2 - c2) / 2 >= small1) & ((c - o) / 2 >= small1) & (o < c)
-                & ((c - o) / 2 >= h - c) & ((c - o) / 2 >= o - lo) & (c >= (o2 + c2) / 2)
-                & (o >= np.minimum(o1, c1)),
-            66: (c1 < o1) & (o < c) & (lo > h1),
-            67: (o2 > c2) & (h1 < l2) & (c1 == o1) & (h1 < lo) & (o < c) & (c >= (o2 + c2) / 2) & (c < o2),
-            68: (c2 <= o2) & (c1 > o1) & (c2 >= o1) & (c1 >= o2) & ((c1 - o1) > (o2 - c2)) & ((c1 - o1) * 100 / o1 >= 1)
-                & (c > c1) & (c > o),
-            69: (c2 < o2) & (c1 >= o1) & (c2 <= o1) & (c1 <= o2) & ((c1 - o1) < (o2 - c2)) & ((o2 - c2) * 100 / c2 >= 0.5)
-                & (c > o) & (c > c1),
-            70: (c1 <= o1) & (c > o) & (c1 >= o) & (c >= o1) & ((c - o) > (o1 - c1)) & ((c - o) * 100 / o >= 1),
-        }
+    ratio = known / ref(known, 1)
+    tk_in_cloud, kj_in_cloud = between(tk, sa, sb), between(kj, sa, sb)
+    o1, c1, h1, l1 = ref(o, 1), ref(c, 1), ref(h, 1), ref(lo, 1)
+    o2, c2, h2, l2 = ref(o, 2), ref(c, 2), ref(h, 2), ref(lo, 2)
+    hammer = ((h == c) & (h > o) & ((o - lo) / (h - o) >= 2) & (l1 > o) & (l2 > o)) | (
+        (h == o) & (h > c) & ((o - c) / (c - lo) <= 0.5) & (l1 > c) & (l2 > c))
+    small1 = np.abs(o1 - c1)
+    k = {
+        1: _cross(r, r_ema) & (r < 75),
+        2: (r > r_ema) & (r > 30) & (r < 75),
+        3: _cross(r, 30) & (v >= 1.5 * ref(v, 1)),
+        4: s5 > s22,
+        5: _bars_since(_cross(r, 30)) < _bars_since(_cross(70.0, r)),
+        6: m > trig,
+        7: osc > osc_sma,
+        8: k553 > d553,
+        9: (c >= e21) & (c < e21 * 1.02) & (c <= c1),
+        10: np.zeros(len(c), dtype=bool),
+        11: _cross(sm, sm_ema),
+        12: sm > sm_ema,
+        13: _cross(mixed, mixed_ema),
+        14: mixed > mixed_ema,
+        15: _cross(pm, pm_signal),
+        16: pm > pm_signal,
+        17: rising4,
+        18: rising3,
+        19: rising2,
+        20: _cross(c, s60),
+        21: _cross(tk, kj),
+        22: _cross(tk, kj) & (kj > sa) & (kj > sb),
+        23: _cross(tk, kj) & tk_in_cloud & kj_in_cloud,
+        24: (tk > kj) & tk_in_cloud & kj_in_cloud,
+        25: tk > kj,
+        26: (tk > kj) & (kj > sa) & (kj > sb),
+        27: _cross(tk, kj) & (tk < sa) & (tk < sb),
+        28: (tk > kj) & (tk < sa) & (tk < sb),
+        29: _cross(tk, kj) & (tk > sa) & (tk > sb),
+        30: (tk > kj) & (tk > sa) & (tk > sb),
+        31: _cross(c, sb),
+        32: c > sb,
+        33: _cross(s50, s200),
+        34: s50 > s200,
+        35: _cross(ult, 30),
+        36: _cross(c, e89),
+        37: _cross(m, trig),
+        38: _cross(k583, d583) & (d583 >= 20) & (d583 <= 30),
+        39: _cross(pdi, mdi),
+        40: pdi > mdi,
+        41: _cross(up, down) & (up < 40),
+        42: (up > down) & (up < 40),
+        43: _cross(c, dema50),
+        44: _cross(c, s500),
+        45: _cross(e10, e50),
+        46: e10 > e50,
+        47: (s50 > ref(s50, 1)) & (s200 * 0.995 < s50) & (s200 > s50),
+        48: ratio >= 1.25,
+        49: ratio >= 2,
+        50: ratio >= 3,
+        51: ratio >= 4,
+        52: _cross(osc, 0),
+        53: (trig <= ref(trig, 1)) & (m > ref(m, 1)) & (trig <= 0) & (m <= 0) & (r > ref(r, 1)) & (r < 65),
+        54: (tk > kj) & (tk > sa) & (tk > sb) & (kj > sa) & (kj > sb) & (c > ref(c, 26))
+            & (span_a > span_b) & (tk < c) & (kj < c),
+        55: c * 0.004 >= np.abs(upper - c),
+        56: (tk == kj) & (tk > sa) & (tk > sb) & (c > ref(c, 26)),
+        57: (upper - lower) * 100 / lower <= 3,
+        58: _cross(s5, s14) & _cross(s5, s21),
+        59: (c > o) & (c > c1) & (o > o1) & (o < c1) & (c1 > c2) & (o1 > o2) & (o1 < c2),
+        60: (c1 < o1) & (c > o) & (c2 > c1) & (c > o1) & (o > c1) & (ref(c, 3) > c2) & (ref(c, 4) > ref(c, 3)),
+        61: hammer,
+        62: (c1 <= o1 * 0.995) & (o < c) & (o < l1) & (c > (o1 + c1) / 2) & (c < o1),
+        63: (c1 < o1) & (c > o) & (c1 <= o) & (c <= o1) & ((c - o) < (o1 - c1)) & ((o1 - c1) * 100 / c1 >= 0.5),
+        64: (c1 < o1) & (c == o) & (c1 <= lo) & (h <= o1),
+        65: (o2 > c2) & ((o2 - c2) / 2 >= h2 - o2) & ((o2 - c2) / 2 >= c2 - l2) & (h1 < c2)
+            & ((h1 - l1) / 1.25 >= small1) & ((o2 - c2) / 2 >= small1) & ((c - o) / 2 >= small1) & (o < c)
+            & ((c - o) / 2 >= h - c) & ((c - o) / 2 >= o - lo) & (c >= (o2 + c2) / 2)
+            & (o >= np.minimum(o1, c1)),
+        66: (c1 < o1) & (o < c) & (lo > h1),
+        67: (o2 > c2) & (h1 < l2) & (c1 == o1) & (h1 < lo) & (o < c) & (c >= (o2 + c2) / 2) & (c < o2),
+        68: (c2 <= o2) & (c1 > o1) & (c2 >= o1) & (c1 >= o2) & ((c1 - o1) > (o2 - c2)) & ((c1 - o1) * 100 / o1 >= 1)
+            & (c > c1) & (c > o),
+        69: (c2 < o2) & (c1 >= o1) & (c2 <= o1) & (c1 <= o2) & ((c1 - o1) < (o2 - c2)) & ((o2 - c2) * 100 / c2 >= 0.5)
+            & (c > o) & (c > c1),
+        70: (c1 <= o1) & (c > o) & (c1 >= o) & (c >= o1) & ((c - o) > (o1 - c1)) & ((c - o) * 100 / o >= 1),
+    }
     table = np.column_stack([k[n] for n in range(1, 71)]) if len(c) else np.empty((0, 70), dtype=bool)
     return pd.DataFrame(table, index=closes.index, columns=[f"k{n}" for n in range(1, 71)])
 
