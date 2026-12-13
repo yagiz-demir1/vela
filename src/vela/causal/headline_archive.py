@@ -17,6 +17,8 @@ Kurallar:
 - `add` eski ay dosyaları yerelde olmasa da çalışır (GitHub makinesi sadece içerik listesini indirir): içerik özeti
   listedekiyle aynı olan ay atlanır. Değişen ayın dosyası yerelde yoksa o ay kayıttaki satırlardan yeniden kurulur.
 - `verify` her dosyanın bayt özetini listeyle karşılaştırır; `read` özeti tutmayan dosyayı okumaz (hata verir).
+- G-786: arşiv **bütün** başlıkları tutar (genel kayıt); `important` sütunu önemli kayıttakileri ayırır ("1" / "0").
+  Bu sütundan önce yazılmış dosyaların bütün satırları önemlidir ("1" sayılır).
 """
 
 from __future__ import annotations
@@ -34,7 +36,8 @@ from vela.data.atomic import atomic_write_text, atomic_write_with
 MANIFEST = "haber-olaylari-icerik.json"  # `-icerik.json` ile biter: `pack_sync.sync` kendiliğinden eşitler
 PREFIX = "haber-olaylari-"
 VERSION = 1
-CATEGORIES = ("source", "topic", "region", "type", "model", "prompt_version")  # az farklı değer: sözlük kodlaması
+CATEGORIES = ("source", "topic", "region", "type", "model", "prompt_version", "important")  # az farklı değer: sözlük kodlaması
+COLUMNS = headline_log.ALL_COLUMNS
 
 
 class Corrupt(Exception):
@@ -67,9 +70,16 @@ def _content(table: pd.DataFrame) -> str:
     return hashlib.sha256(table.to_csv(index=False).encode("utf-8")).hexdigest()
 
 
+def _full(frame: pd.DataFrame) -> pd.DataFrame:
+    """Sabit sütunlar, düz metin; `important` sütunu olmayan (G-786 öncesi) satırlar önemlidir."""
+    if "important" not in frame.columns:
+        frame = frame.assign(important="1")
+    return frame[list(COLUMNS)].astype(str)
+
+
 def _tidy(frame: pd.DataFrame) -> pd.DataFrame:
     """Bir ayın satırları: ilk görülen üstte, aynı başlık bir kez, sabit sütun sırası, düz metin."""
-    frame = frame[list(headline_log.COLUMNS)].astype(str)
+    frame = _full(frame)
     frame = frame.assign(_key=[headlines._key(title) for title in frame["title"]])
     frame = frame.sort_values(["seen_utc", "published_utc", "url"], kind="stable").drop_duplicates("_key")
     return frame.drop(columns="_key").reset_index(drop=True)
@@ -82,7 +92,7 @@ def _write(path: Path, table: pd.DataFrame) -> None:
 
 
 def _read_file(path: Path) -> pd.DataFrame:
-    return pd.read_parquet(path).astype(str)[list(headline_log.COLUMNS)]
+    return _full(pd.read_parquet(path))
 
 
 def add(folder: str | os.PathLike, rows: pd.DataFrame, *, now=None) -> list[str]:
@@ -92,7 +102,7 @@ def add(folder: str | os.PathLike, rows: pd.DataFrame, *, now=None) -> list[str]
     folder.mkdir(parents=True, exist_ok=True)
     manifest = read_manifest(folder)
     files = dict(manifest["files"])
-    rows = rows[list(headline_log.COLUMNS)].astype(str)
+    rows = _full(rows)
     seen = pd.to_datetime(rows["seen_utc"], errors="coerce", utc=True)
     rows, months = rows[seen.notna().to_numpy()], seen[seen.notna()].dt.strftime("%Y-%m")
     written = []
@@ -126,9 +136,11 @@ def verify(folder: str | os.PathLike) -> list[str]:
             if not (folder / name).is_file() or _sha(folder / name) != entry.get("sha256")]
 
 
-def read(folder: str | os.PathLike, *, since: str | None = None, until: str | None = None) -> pd.DataFrame:
+def read(folder: str | os.PathLike, *, since: str | None = None, until: str | None = None,
+         important: bool = False) -> pd.DataFrame:
     """Arşivin satırları (ilk görülen üstte). `since` / `until` ("YYYY-AA-GG", haber tarihi `date`, dahil) verilirse
-    sadece o ayları kapsayabilecek dosyalar açılır. Arşiv yoksa boş tablo; bozuk dosyada `Corrupt`."""
+    sadece o ayları kapsayabilecek dosyalar açılır; `important`: sadece önemli başlıklar. Arşiv yoksa boş tablo; bozuk
+    dosyada `Corrupt`."""
     folder = Path(folder)
     parts = []
     for name, entry in read_manifest(folder)["files"].items():
@@ -143,8 +155,10 @@ def read(folder: str | os.PathLike, *, since: str | None = None, until: str | No
             raise Corrupt(f"{name}: özet tutmuyor ya da dosya yok")
         parts.append(_read_file(path))
     if not parts:
-        return pd.DataFrame(columns=list(headline_log.COLUMNS))
+        return pd.DataFrame(columns=list(COLUMNS))
     frame = pd.concat(parts, ignore_index=True)
+    if important:
+        frame = frame[frame["important"] == "1"]
     if since:
         frame = frame[frame["date"] >= since]
     if until:
