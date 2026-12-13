@@ -484,3 +484,57 @@ def test_split_setting_is_saved_and_used_by_chain_tests(setup):
     assert client.put("/api/causal/settings", json={"split": None}).json()["split"] == "2018-01-01"
     other_site = client.put("/api/causal/settings", json={"split": "2015-01-01"}, headers={"origin": "http://evil.example"})
     assert other_site.status_code == 403
+
+
+def test_both_directions_run_as_two_searches_and_both_count_as_trials(setup, monkeypatch):
+    """G-741 (Yağız 13.12): "ikisi de" yönü artışı ve düşüşü tek istekte arar; sonuç yön yön döner, iki yönün taranan
+    adayları da şans düzeltmesine girer. Takvim olayında yön yoktur: tek arama."""
+    import time
+
+    from vela.causal import deep, trials
+
+    client, work, _, _ = setup
+    work.build()
+    both = {"column": "close:BZ=F", "direction": "both"}
+    found = client.post("/api/causal/search", json={"cause": both, "depth": 2, "beam": 1}).json()
+    assert [way["cause"]["direction"] for way in found["ways"]] == ["up", "down"]
+    one = client.post("/api/causal/search", json={"cause": {**both, "direction": "up"}, "depth": 2, "beam": 1}).json()
+    assert found["ways"][0]["screened"] == one["screened"] and found["screened"] == 2 * one["screened"]
+    rows = trials.Register(workspace.folder() / trials.FILE).all()
+    assert sorted(r["cause"]["direction"] for r in rows if "screened_p" in r) == ["down", "up", "up"]
+
+    auto = client.post("/api/causal/auto", json={"cause": both}).json()
+    assert [way["cause"]["direction"] for way in auto["ways"]] == ["up", "down"]
+    assert auto["screened"] == sum(way["screened"] for way in auto["ways"])
+    from vela.web import causal_api
+    assert causal_api._ways({"column": "olay:tcmb_faiz", "direction": "both"}) == [
+        {"column": "olay:tcmb_faiz", "direction": "up"}]  # takvim olayında yön yok: tek arama
+    # iki yön bitince hükümler ortak aileyle yenilenir: iki yönün zincirleri aynı aile büyüklüğünü gösterir
+    sizes = {item["fdr"]["family"] for way in found["ways"] for item in way["chains"]}
+    assert len(sizes) <= 1
+
+    calls = []
+    def fake(panel, cause, *a, progress=None, **k):
+        calls.append(cause["direction"])
+        if len(calls) == 4:
+            raise RuntimeError("ikinci yön düştü")
+        return {"cause": cause, "chains": [], "screened": 3, "passes": [], "counts": {}, "seconds": 0.0, "note": "",
+                "family": 0}
+
+    monkeypatch.setattr(deep, "run", fake)
+    assert client.post("/api/causal/deep", json={"cause": both}).json() == {"started": True}
+    for _ in range(100):
+        state = client.get("/api/causal/deep").json()
+        if not state["running"]:
+            break
+        time.sleep(0.05)
+    assert calls == ["up", "down"] and [w["cause"]["direction"] for w in state["result"]["ways"]] == ["up", "down"]
+    assert client.post("/api/causal/deep", json={"cause": both}).json() == {"started": True}  # ikinci yön hata verir
+    for _ in range(100):
+        state = client.get("/api/causal/deep").json()
+        if not state["running"]:
+            break
+        time.sleep(0.05)
+    assert state["error"] is None and state["result"]["ways"][0]["screened"] == 3  # biten yön kaybolmaz
+    assert state["result"]["ways"][1]["error"] == "ikinci yön düştü"
+    assert client.post("/api/causal/search", json={"cause": {**both, "direction": "yan"}}).status_code == 400

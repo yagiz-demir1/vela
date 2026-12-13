@@ -389,7 +389,49 @@ function chainStep(step) {
   }
   if (measure.after?.status === 'destekliyor') line.append(' ', element('span', '', 'İlk tepkiden sonraki günlerde de aynı yönde belirgin.'));
   row.append(line);
+  const recent = step.event?.recent; // G-750: bu olay türü son yıllarda kaç kez yaşandı (çerçeve)
+  if (recent?.count) row.append(element('span', 'soluk-not nd-tek-ozet nd-zincir-yakin', `Son yıllarda ${recent.count} kez yaşandı (son: ${recent.last}).`));
   return row;
+}
+
+// --- son yılların çerçevesi (G-750) ------------------------------------------------------------------------------------
+
+const DRIVER_STATUS = { 'örnek az': 'Ölçülemedi: örnek az', kendisi: 'Hedefin kendi hareketi' };
+
+function driverTable(rows) {
+  const node = tools.table(['Olay türü', 'Son yıllarda', 'Son örnek', 'Bütün geçmiş', 'Geçmişteki etki', 'Yükselme sıklığı', 'Olağan günler', 'Pencere', 'Büyük hareket'], rows.map((row) => {
+    const whole = `${row.n} (${row.first.slice(0, 4)}–)`;
+    if (row.status !== 'ölçüldü') return [row.title, String(row.count), row.last, whole, DRIVER_STATUS[row.status], '–', '–', '–', '–'];
+    const best = row.best;
+    return [row.title, String(row.count), row.last, whole, verdictBadge(row.verdict), tools.pct(best.p_up), tools.pct(best.base_rate),
+      days(best.days), sized(row) ? sizeBadge(row.size.verdict) : '–'];
+  }));
+  node.classList.add('nd-zincir-etkenler');
+  return node;
+}
+
+function seriesTable(rows) {
+  const node = tools.table(['Gösterge', 'Yıl sonu değerleri', 'En düşük', 'En yüksek', 'Dönemde değişim'], rows.map((row) => [
+    tools.dataSpan(row.label), row.points.map((point) => `${point.year.slice(0, 4)}: ${tools.num(point.value, 2)}`).join(' · '),
+    `${tools.num(row.low.value, 2)} (${row.low.date})`, `${tools.num(row.high.value, 2)} (${row.high.date})`,
+    row.change === null ? '–' : row.level ? `${row.change < 0 ? '−' : '+'}${tools.num(Math.abs(row.change), 2)} puan` : tools.pct(row.change)]));
+  node.classList.add('nd-zincir-gostergeler');
+  return node;
+}
+
+function frameBlock(frame) {
+  const measured = frame.measured;
+  const box = element('div', 'nd-zincir-cerceve');
+  const line = element('p', 'nd-kisim-ozet');
+  line.append(element('strong', '', `Son ${frame.years} yılın çerçevesi`), ' ', element('span', '', `(${frame.start} – ${frame.end}):`), ' ',
+    element('span', '', `${frame.drivers.length} olay türü yaşandı; ${measured.found} tanesi bütün geçmişte belirgin fark yaratmış:`), ' ',
+    tools.dataSpan(frame.label));
+  const clear = measured.rows.filter((row) => row.status === 'ölçüldü' && (directed(row) || sized(row)));
+  box.append(line);
+  if (clear.length) box.append(driverTable(clear));
+  box.append(details(`Bütün etkenler (${measured.rows.length})`, driverTable(measured.rows)),
+    details(`Göstergeler (${frame.series.length})`, seriesTable(frame.series)), element('p', 'soluk-not', measured.note));
+  return box;
 }
 
 function chainCard(chain, index) {
@@ -434,6 +476,7 @@ function chainAnswer(result) {
     nodes.push(details(`Zincire verilen haberler (${result.news.length})`, list));
   }
   nodes.push(...result.chains.map(chainCard));
+  if (result.context) nodes.push(frameBlock(result.context));
   if (result.rejected.length) nodes.push(element('p', 'soluk-not', `${result.rejected.length} zincir biçim denetiminden geçmedi ve gösterilmedi.`));
   if (result.tracked?.total) {
     const note = element('p', 'soluk-not nd-zincir-izleme', `${result.tracked.total} tahmin ileri teste yazıldı (${result.tracked.new} yeni): süresi dolunca gerçekleşenle karşılaştırılır, durum Diğer bölümler → Kayıt bölümünde. Karneye sadece ana tahmin girer.`);

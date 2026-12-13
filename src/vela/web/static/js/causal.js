@@ -115,9 +115,20 @@ function wayLabels(column, tail) {
   return [['down', 'düştü (yeni değer)'], ['up', 'yükseldi (yeni değer)']];
 }
 
+// G-741 (Yağız 13.12): aramalarda iki yön tek seferde ("ikisi de"); sunucu artışı ve düşüşü ayrı arar, ikisi de deneme
+function withBoth(labels) {
+  if (labels.length < 2) return labels;
+  const name = (value) => labels.find(([v]) => v === value)[1].split(' (')[0]; // "sert düşüş (en kötü %10)" → kısa ad
+  return [...labels, ['both', `ikisi de (${name('up')} + ${name('down')})`]];
+}
+
+function wayName(column, direction) {
+  return wayLabels(column, false).find(([value]) => value === direction)?.[1] ?? direction;
+}
+
 function syncWay(causeId, wayId) {
   const way = $(wayId);
-  const labels = wayLabels($(causeId).value, wayId === 'nd-neden-yon');
+  const labels = withBoth(wayLabels($(causeId).value, wayId === 'nd-neden-yon'));
   // Karşılaştırma `data-ad` ile: görünen yazı seçili dile çevrilmiş olabilir
   if (labels.length === way.options.length && labels.every(([value, label], i) => way.options[i].value === value && way.options[i].dataset.ad === label)) return;
   const previous = way.value;
@@ -236,6 +247,7 @@ function numberSteps() {
 
 export function currentSpec() {
   const cause = { column: $('nd-neden').value, direction: $('nd-neden-yon').value };
+  if (cause.direction === 'both') throw new Error('Elle kurulan zincirde nedenin tek yönünü seç ("ikisi de" sadece aramalarda).');
   // Sorudan gelen dilim/pencere (G-153): neden değişince silinir
   if ($('nd-neden').dataset.quantile) cause.quantile = Number($('nd-neden').dataset.quantile);
   if ($('nd-neden').dataset.window) cause.window = Number($('nd-neden').dataset.window);
@@ -314,22 +326,36 @@ async function runAuto() {
       cause: { column: $('nd-neden').value, direction: $('nd-neden-yon').value },
       target: $('nd-hedef').value || null, gemini, strong: strong(),
     });
-    const nodes = [element('p', 'soluk-not', `${result.screened} aday tarandı. ${sentences(result.note)}`)];
-    if (result.suggested.length) {
-      const list = element('ul', 'soluk-not nd-oneriler');
-      list.append(...result.suggested.map((item) => {
-        const row = element('li', '', `${item.label}: `);
-        row.append(dataSpan(item.reason));
-        return row;
-      }));
-      nodes.push(element('span', 'kucuk-baslik', 'Gemini\'nin önerdiği seriler'), list);
-    }
-    nodes.push(...result.chains.map(resultCard));
-    if (!result.chains.length) nodes.unshift(noChainCard(result));
-    $('nd-oto-sonuc').replaceChildren(...nodes);
-    if (result.chains.length) await applySpec(result.chains[0].spec);
-    return `Bitti: ${result.screened} aday tarandı, ${result.chains.length} zincir.`;
+    const ways = result.ways ?? [result];
+    $('nd-oto-sonuc').replaceChildren(...ways.flatMap((way) => [...wayHeading(result, way), ...autoNodes(way)]));
+    // Kurucuya iki yönün en iyisi yazılır (sunucunun sırası: hüküm, sonra bulma p'si)
+    const rank = (item) => [Object.keys(VERDICTS).indexOf(item.verdict), item.discovery.direct.p_analytic ?? 1];
+    const best = ways.flatMap((way) => way.chains.slice(0, 1)).sort((a, b) => rank(a)[0] - rank(b)[0] || rank(a)[1] - rank(b)[1])[0];
+    if (best) await applySpec(best.spec);
+    const found = ways.reduce((total, way) => total + way.chains.length, 0);
+    return `Bitti: ${result.screened} aday tarandı, ${found} zincir.`;
   });
+}
+
+/** "İkisi de" sonucunda her yönün başlığı (tek yönde başlık yok). */
+function wayHeading(result, way) {
+  return result.ways ? [element('h4', 'kucuk-baslik', wayName(way.cause.column, way.cause.direction))] : [];
+}
+
+function autoNodes(result) {
+  const nodes = [element('p', 'soluk-not', `${result.screened} aday tarandı. ${sentences(result.note)}`)];
+  if (result.suggested.length) {
+    const list = element('ul', 'soluk-not nd-oneriler');
+    list.append(...result.suggested.map((item) => {
+      const row = element('li', '', `${item.label}: `);
+      row.append(dataSpan(item.reason));
+      return row;
+    }));
+    nodes.push(element('span', 'kucuk-baslik', 'Gemini\'nin önerdiği seriler'), list);
+  }
+  nodes.push(...result.chains.map(resultCard));
+  if (!result.chains.length) nodes.unshift(noChainCard(result));
+  return nodes;
 }
 
 /** G-398: zincir çıkmayınca açık kart: ne oldu, olası sebep, ne denenir (hedef seçiliyse tek tuşla hedefsiz arama). */
@@ -569,13 +595,16 @@ async function runSearch() {
       cause: { column: $('nd-ara-neden').value, direction: $('nd-ara-yon').value },
       depth: Number($('nd-ara-derinlik').value), beam: 3, market: $('nd-ara-endeks').checked,
     });
-    const rows = result.chains.map((item) => [badge(VERDICTS[item.verdict] ?? item.verdict, verdictKind(item.verdict)),
-      chainText(item.spec), pct(item.discovery.direct.p_chain), pct(item.discovery.direct.base_rate),
-      num(item.discovery.direct.p_value), num(item.fdr.q_value), pct(item.confirmation.direct.p_chain)]);
-    $('nd-ara-sonuc').replaceChildren(
-      element('p', 'soluk-not', `${result.screened} aday tarandı; her biri deneme sayıldı. ${result.note}`),
-      table(['Hüküm', 'Zincir', 'Bulma: olasılık', 'Taban', 'p', 'Düzeltilmiş', 'Doğrulama: olasılık'], rows));
+    $('nd-ara-sonuc').replaceChildren(...(result.ways ?? [result]).flatMap((way) => [...wayHeading(result, way), ...searchNodes(way)]));
   });
+}
+
+function searchNodes(result) {
+  const rows = result.chains.map((item) => [badge(VERDICTS[item.verdict] ?? item.verdict, verdictKind(item.verdict)),
+    chainText(item.spec), pct(item.discovery.direct.p_chain), pct(item.discovery.direct.base_rate),
+    num(item.discovery.direct.p_value), num(item.fdr.q_value), pct(item.confirmation.direct.p_chain)]);
+  return [element('p', 'soluk-not', `${result.screened} aday tarandı; her biri deneme sayıldı. ${result.note}`),
+    table(['Hüküm', 'Zincir', 'Bulma: olasılık', 'Taban', 'p', 'Düzeltilmiş', 'Doğrulama: olasılık'], rows)];
 }
 
 // --- derin arama (G-372) --------------------------------------------------------------------------------------------
@@ -601,6 +630,8 @@ function deepTrackButton(item, tracked) {
 }
 
 function deepResult(result, tracked) {
+  if (result.ways) return result.ways.flatMap((way) => [...wayHeading(result, way), ...deepResult(way, tracked)]);
+  if (result.error) return [element('p', 'soluk-not nd-uyari', `Derin arama tamamlanamadı: ${result.error}`)];
   const counts = Object.entries(result.counts).map(([verdict, count]) => `${t(VERDICTS[verdict] ?? verdict)}: ${count}`).join(' · ');
   const share = (p, base, n) => `${pct(p, 0)} / ${pct(base, 0)} (n=${n})`;
   const rows = result.chains.map((item) => {
@@ -631,7 +662,8 @@ async function refreshDeep() {
   const line = $('nd-derin-ilerleme');
   if (state.running) {
     const p = state.progress;
-    line.textContent = p ? `Geçiş ${p.pass}/${p.passes} (${t(p.name)}): ${p.screened} aday tarandı…` : 'Derin arama başlıyor…';
+    const way = p?.ways > 1 ? `${t(`Yön ${p.way}/${p.ways}`)} (${t(wayName(p.column, p.direction))}) · ` : '';
+    line.textContent = p ? `${way}${t(`Geçiş ${p.pass}/${p.passes} (${t(p.name)}): ${p.screened} aday tarandı…`)}` : 'Derin arama başlıyor…';
     if (!deepPoll) deepPoll = setInterval(refreshDeep, 1500);
   } else {
     if (deepPoll) { clearInterval(deepPoll); deepPoll = null; }
