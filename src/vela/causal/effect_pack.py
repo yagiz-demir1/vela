@@ -2,7 +2,7 @@
 arşivlemiş ve tamamlamış olalım … çok derin aramalar sadece spesifik hisse düzeyinde istenince yapılır").
 
 Her olay türü (en az `step.MIN_SAMPLE` örneği olan) × tablodaki her fiyat serisi için `analog.event_effect` ölçümü
-(`permutations=0`: hisse görünümü ve Sektör/Makro bölümleriyle aynı analitik p) haftada bir GitHub'da hesaplanır ve
+(`permutations=0`: hisse görünümü ve Sektör/Makro bölümleriyle aynı analitik p) ayda bir GitHub'da hesaplanır ve
 `veri-paketi` sürümüne yazılır. Programın tek hedef için hesapladığı sayılarla **aynıdır** (testi var); kazanç, tek
 bilgisayarda dakikalar süren enine sorunun ("bu olay türü en çok hangi serileri oynattı?") hazır gelmesidir.
 
@@ -180,7 +180,7 @@ def read(folder: str | os.PathLike, *, target: str | None = None, kind: str | No
 
 
 def main(argv: list[str] | None = None) -> int:
-    """GitHub Actions girişi (haftalık). Çıkış kodu: 0 tamam, 1 tablo okunamadı ya da yazılamadı."""
+    """GitHub Actions girişi (aylık). Çıkış kodu: 0 tamam, 1 tablo okunamadı ya da yazılamadı."""
     parser = argparse.ArgumentParser(description="Her olay türü × her seri için olay etkisi tablosunu yazar.")
     parser.add_argument("--tablo", required=True, help="hizalı tablo (hizali.parquet)")
     parser.add_argument("--cikti", required=True, help="paket klasörü (önceki içerik listesi buradaysa aynı içerik yazılmaz)")

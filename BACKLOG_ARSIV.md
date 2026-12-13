@@ -5634,7 +5634,7 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 
 ## [x] G-787: Önceden hesaplanmış olay etkileri tablosu (her olay türü × her seri)
 
-**Amaç:** Yağız (13.12): "ilişki istatistiği kısmı için büyük kısmını önceden arşivlemiş ve tamamlamış olalım; çok derin aramalar sadece spesifik hisse düzeyinde istenince yapılır". Her olay türü × her fiyat serisi için olay etkisi ölçümü haftada bir GitHub'da hesaplanır ve `veri-paketi` sürümüne yazılır.
+**Amaç:** Yağız (13.12): "ilişki istatistiği kısmı için büyük kısmını önceden arşivlemiş ve tamamlamış olalım; çok derin aramalar sadece spesifik hisse düzeyinde istenince yapılır". Her olay türü × her fiyat serisi için olay etkisi ölçümü ayda bir GitHub'da hesaplanır ve `veri-paketi` sürümüne yazılır.
 
 **Bitme şartı (test):**
 - En az `step.MIN_SAMPLE` örneği olan her tür, tablodaki her fiyat serisine karşı ölçülür; serinin kendi sert hareketi neden sayılmaz.

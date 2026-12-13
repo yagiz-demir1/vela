@@ -1663,7 +1663,7 @@ Zincir motorunda sonuç en erken olaydan sonraki günden ölçülür (ileriye ba
 
 ## 13.12: Olay etkileri önceden hesaplanır; ham p saklanır, düzeltme okuyan tarafta (G-787)
 
-- Karar: her olay türü × her fiyat serisi ölçümü haftada bir GitHub'da (gizli vela-veri) hesaplanıp `veri-paketi` sürümüne yazılır. Gecelik değil haftalık: tam tablo dakikalar sürer, gizli depoda Actions ayda 2000 dakikayla sınırlı; olay etkisi oranları haftadan haftaya az değişir.
+- Karar: her olay türü × her fiyat serisi ölçümü ayda bir GitHub'da (gizli vela-veri) hesaplanıp `veri-paketi` sürümüne yazılır. Gecelik ya da haftalık değil aylık: tam tablo GitHub makinesinde 30 dk sürdü (13.12 ölçümü: 1.314 seri × 78 tür = 1.125.467 satır), gizli depoda Actions ayda 2000 dakikayla sınırlı ve diğer işler bu sınıra yakın (haftalık ≈ 130 dk/ay, aylık 30 dk/ay); oranlar 10-20 yıllık geçmişten gelir, bir ayda az değişir. Gerekirse elle çalıştırılır.
 - Tabloda `p_raw` (ham) durur, şans düzeltmesi (Benjamini–Hochberg) yapılmaz: düzeltme sorulan soruya göre kurulur (tek hissenin bütün türleri, tek türün bütün serileri…). Tablonun tamamından "en iyi" satırları seçen için doğru aile bütün tablodur; bu sayı içerik listesinde `clear` olarak yazılır.
 - Taban oran ve taban ortanca ayrı dosyada: yalnızca (hedef, pencere) çiftine bağlıdır, her satırda yinelenmez.
 - Sayılar programın tek hedef için hesapladığıyla aynı fonksiyondan gelir (`analog.event_effect`, `permutations=0`): iki ayrı hesap yolu yok. Pakette 5.000 karıştırmalı deneme yok (analitik p); kesin sonuç için hisse görünümü ya da zincir testi yine yerinde çalışır.
