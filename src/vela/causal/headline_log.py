@@ -4,7 +4,7 @@ Yağız'ın isteği: haber akışları günde birkaç kez taransın, her başlı
 (`events.catalog`) çevrilsin ve olay kaydı olarak saklansın; program her seferinde yeniden sınıflamak yerine bu kaydı
 okusun ve yeterli geçmiş birikince bu olay türleri İlişki istatistiğinde neden olarak kullanılsın (sonraki parçalar).
 
-Çalıştığı yer: gizli `vela-veri` deposunda GitHub Actions (`haber-olaylari.yml`, saatte bir); kayıt `kayit/haberler`
+Çalıştığı yer: gizli `vela-veri` deposunda GitHub Actions (`haber-olaylari.yml`, saatte bir); kayıt `kayit/haber-olaylari`
 dalında `haber-olaylari.csv`. Bulut ortamı RSS sunucularına çıkamaz; GitHub makinesi çıkabilir.
 
 Kurallar:
@@ -73,8 +73,9 @@ Olay türleri (kod: anlamı):
 
 
 def sources() -> tuple[news.Source, ...]:
-    """Kayıtta okunan kaynaklar: RSS akışları (`headlines.FEEDS`) + resmi kurumlar (`OFFICIAL`)."""
-    return (*headlines.FEEDS, *(news.SOURCES[code] for code in OFFICIAL))
+    """Kayıtta okunan kaynaklar: canlı taramanın akışları (`headlines.FEEDS`) + ek akışlar (`EXTRA_FEEDS`) + resmi
+    kurumlar (`OFFICIAL`)."""
+    return (*headlines.FEEDS, *headlines.EXTRA_FEEDS, *(news.SOURCES[code] for code in OFFICIAL))
 
 
 def schema(codes: list[str]) -> dict:
@@ -154,7 +155,7 @@ def _seen(path: Path, log: pd.DataFrame, moment: pd.Timestamp) -> pd.DataFrame:
 
 def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fetch | None = None, today=None,
            feeds: tuple[news.Source, ...] | None = None, model: Callable[[], str] | str = "") -> dict:
-    """Akışları okur, yeni başlıkları tek çağrıda sınıflar, önemlileri kayda ekler. Dönen özet: {time, scanned, new,
+    """Akışları okur, yeni başlıkları `BATCH`'lik çağrılarla sınıflar, önemlileri kayda ekler. Dönen özet: {time, scanned, new,
     added, rejected, failed, model, total}. Hiçbir akış okunamazsa `headlines.Unreadable`; model hata verirse hata
     yükselir ve hiçbir dosya değişmez."""
     folder = Path(folder)

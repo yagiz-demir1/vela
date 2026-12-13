@@ -1623,4 +1623,5 @@ Zincir motorunda sonuç en erken olaydan sonraki günden ölçülür (ileriye ba
 - Karar: RSS başlıkları GitHub'da saatte bir okunur; görülmemiş başlık bir kez sınıflanır, önemliler kayda eklenir. Önemsiz başlık kayda yazılmaz, sadece 4 gün "görüldü" sayılır.
 - Neden: aynı başlığı her soruda yeniden sınıflamak tutarsız ve kota harcar; geçmiş başlıklar ücretsiz kaynaklardan sonradan alınamaz, kayıt erken başlamalı. Başlık ve bağlantı saklanır, model ve istem sürümü satırda durur: model değişince satırlar yeniden sınıflanabilir. Haber metni saklanmaz (lisans).
 - Sayfa okunmaz (G-478 teyidi yok): saatte onlarca sayfa açmak ücret duvarı ve engel riskini artırır; kayıt "sadece başlık"tır.
+- 25 ek akış (`headlines.EXTRA_FEEDS`) sadece kayıtta okunur; canlı tarama 19 akışta kalır: 120 başlık sınırında çok yayın yapan yeni akışlar eski Türk ve resmi kaynakları sınır dışına iterdi. Canlı tarama kayda geçince (G-781) bütün kaynaklar ona gelir.
 - Devlet medyası (TASS) adında belirtilir; Rusya için bağımsız (Meduza, Moscow Times) ve Ukrayna (Kyiv Independent) kaynaklarıyla dengelenir.

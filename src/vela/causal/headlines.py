@@ -80,7 +80,13 @@ FEEDS: tuple[news.Source, ...] = (
     news.Source("guardian_dunya", "The Guardian World", "UK", url="https://www.theguardian.com/world/rss"),
     news.Source("nyt_dunya", "New York Times World", "US", url="https://rss.nytimes.com/services/xml/rss/nyt/World.xml"),
     news.Source("dw", "DW News", "DE", url="https://rss.dw.com/rdf/rss-en-top"),
-    # G-780 (Yağız 13.12): resmi kurumlar, Türk ekonomi basını, Asya; ABD ve Avrupa basını, Orta Doğu, Rusya.
+)
+POLITICAL = frozenset({"aa_guncel", "aa_dunya", "trt_gundem", "trt_dunya", "bbc_dunya", "aljazeera", "guardian_dunya",
+                       "nyt_dunya", "dw"})  # konu "siyaset" (siyaset ve dünya); diğerleri "ekonomi"
+# G-780 (Yağız 13.12): ek akışlar sadece haber olay kaydında (`headline_log`) okunur. Canlı taramada 120 başlık sınırı
+# var; bu kadar akış eklemek eski kaynakları sınırın dışına iterdi. Canlı tarama kayda geçince (G-781) kayıttan okur.
+EXTRA_FEEDS: tuple[news.Source, ...] = (
+    # resmi kurumlar, Türk ekonomi basını, Asya; ABD ve Avrupa basını, Orta Doğu, Rusya
     # Adresler GitHub makinesinde denendi (`headline_log --dene`, 13.12). Okunamadığı için çıkarılanlar: BLS ve OPEC (403),
 # IMF ve Yahoo Finance (404, iki adres daha denendi), Times of Israel ve Arab News (403), eski WSJ akışı (2025'te durmuş),
 # NTV Ekonomi (Ekim'den beri yeni başlık yok). Resmi kurumlar kayıtta `news.SOURCES`'tan gelir (`headline_log.OFFICIAL`).
@@ -110,11 +116,9 @@ FEEDS: tuple[news.Source, ...] = (
     news.Source("cnbce", "CNBC-e", "TR", url="https://www.cnbce.com/rss"),
     news.Source("scmp_ekonomi", "South China Morning Post Economy", "HK", url="https://www.scmp.com/rss/92/feed"),
 )
-POLITICAL = frozenset({"aa_guncel", "aa_dunya", "trt_gundem", "trt_dunya", "bbc_dunya", "aljazeera", "guardian_dunya",
-                       "nyt_dunya", "dw", "wsj_dunya", "ft_dunya", "npr_dunya", "politico", "politico_avrupa",
-                       "euronews", "france24", "middle_east_eye", "al_monitor", "tass",
-                       "moscow_times", "meduza", "kyiv_independent", "jpost", "the_national", "asharq_alawsat",
-                       "haaretz"})  # konu "siyaset" (siyaset ve dünya); diğerleri "ekonomi"
+EXTRA_POLITICAL = frozenset({"wsj_dunya", "ft_dunya", "npr_dunya", "politico", "politico_avrupa", "euronews", "france24",
+                             "middle_east_eye", "al_monitor", "tass", "moscow_times", "meduza", "kyiv_independent", "jpost",
+                             "the_national", "asharq_alawsat", "haaretz"})
 # Akış adresi ile haber sayfası ayrı sunucudaysa (BBC: akış bbci.co.uk, haber bbc.com) sayfa sitesi de yazılır (G-481)
 PAGE_SITES = {"bbc_dunya": ("bbc.com", "bbc.co.uk"), "wsj_dunya": ("wsj.com",)}  # G-780: WSJ akışı a.dj.com
 READ_WORKERS = 8  # akışlar birlikte okunur: biri zaman aşımına düşse de diğerleri beklemez
@@ -204,7 +208,7 @@ def collect(fetch: news.Fetch, moment: pd.Timestamp,
         if not items:
             failed[source.title] = "akışta okunabilen başlık yok"
             continue
-        topic = "siyaset" if source.code in POLITICAL else "ekonomi"
+        topic = "siyaset" if source.code in POLITICAL or source.code in EXTRA_POLITICAL else "ekonomi"
         recent = []
         for order, item in enumerate(items):
             at = pd.to_datetime(item["published_utc"] or None, errors="coerce", utc=True)

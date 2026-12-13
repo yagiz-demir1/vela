@@ -102,18 +102,27 @@ def test_probe_reports_each_feed():
 
 
 def test_feed_list_has_official_turkish_asian_western_middle_east_and_russian_sources():
-    codes = [source.code for source in headlines.FEEDS]
+    codes = [source.code for source in (*headlines.FEEDS, *headlines.EXTRA_FEEDS)]
     assert len(codes) == len(set(codes))
+    assert len(headlines.FEEDS) == 19  # ek akışlar canlı taramaya girmez: 120 başlık sınırında eski kaynakları itmesin
     assert {"dunya", "ekonomim", "cnbce", "nikkei_asia", "scmp_ekonomi", "wsj_dunya", "ft_dunya", "politico_avrupa",
             "euronews", "middle_east_eye", "haaretz", "the_national", "tass", "meduza", "kyiv_independent"} <= set(codes)
     logged = [source.code for source in headline_log.sources()]
     assert set(codes) | set(headline_log.OFFICIAL) == set(logged)  # kayıt: akışlar + resmi kurumlar (TCMB, Fed, ECB…)
     assert {"tcmb_ppk", "fed", "ecb"} <= set(logged)
-    assert headlines.POLITICAL <= set(codes)
-    assert "devlet" in next(s.title for s in headlines.FEEDS if s.code == "tass")  # devlet medyası adıyla belirtilir
+    assert headlines.POLITICAL | headlines.EXTRA_POLITICAL <= set(codes)
+    assert "devlet" in next(s.title for s in headlines.EXTRA_FEEDS if s.code == "tass")  # devlet medyası adıyla belirtilir
 
 
 def test_main_without_key_exits_2(tmp_path, monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.setenv("VELA_ANAHTAR_DOSYASI", str(tmp_path / "yok.env"))
     assert headline_log.main(["--klasor", str(tmp_path)]) == 2
+
+
+def test_extra_feed_sites_include_page_hosts_and_extra_world_feeds_count_as_politics():
+    sites = headlines.sites(headlines.EXTRA_FEEDS)
+    assert {"dunya.com", "asia.nikkei.com", "wsj.com", "ft.com", "haaretz.com", "tass.com", "meduza.io"} <= sites
+    rows, _ = headlines.collect(lambda url: _feed(("Ateşkes görüşmesi", "https://tass.com/1", "2026-12-12 15:00")), NOW,
+                                feeds=tuple(s for s in headlines.EXTRA_FEEDS if s.code == "tass"))
+    assert rows[0]["topic"] == "siyaset"

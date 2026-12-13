@@ -703,11 +703,11 @@ def test_news_come_from_site_headlines_by_default_and_unreadable_sites_are_named
     assert other.inner_text() == "sadece başlık" and "Sayfa okunamadı" in other.get_attribute("title")
     assert "403" in other.get_attribute("data-hata")
     feeds = [url for url in NEWS_FETCHES if "/ornek/" not in url]
-    assert CAUSAL_SEARCHES == [] and len(feeds) == len(headlines.FEEDS) == 44 and app.page.locator("#nd-tek-yeniden").count() == 0
+    assert CAUSAL_SEARCHES == [] and len(feeds) == len(headlines.FEEDS) == 19 and app.page.locator("#nd-tek-yeniden").count() == 0
     assert sorted(set(NEWS_FETCHES) - set(feeds)) == ["https://www.cnbc.com/ornek/0", "https://www.cnbc.com/ornek/1"]
     app.page.click("#nd-tek-sor")  # aynı soru: üç saat içinde yeniden taranmaz
     app.page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('son 3 saat içinde')")
-    assert len(NEWS_FETCHES) == len(headlines.FEEDS) + 2  # 44 akış (G-780) + 2 sayfa
+    assert len(NEWS_FETCHES) == len(headlines.FEEDS) + 2  # 19 akış + 2 sayfa (G-780 ek akışları canlı taramada yok)
     app.page.click("#nd-tek-yeniden")
     app.page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('Haber başlıkları tarandı')")
     assert len(NEWS_FETCHES) == 2 * (len(headlines.FEEDS) + 2)
