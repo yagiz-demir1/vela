@@ -301,7 +301,7 @@ export const buildCausalTable = () => sendJson('POST', '/api/causal/build');
 export const fetchCausalColumns = (stocks = false) => getJson(`/api/causal/columns?stocks=${stocks}`);
 export const testCausalChain = (spec, label) => sendJson('POST', '/api/causal/chain', { spec, label });
 export const searchCausal = (body) => sendJson('POST', '/api/causal/search', body);
-export const startCausalDeep = (cause) => sendJson('POST', '/api/causal/deep', { cause }); // G-372: derin arama
+export const startCausalDeep = (body) => sendJson('POST', '/api/causal/deep', body); // G-372: derin arama; G-742: {target}
 export const fetchCausalDeep = () => getJson('/api/causal/deep');
 export const autoCausalChain = (body) => sendJson('POST', '/api/causal/auto', body); // G-371: sade zincir
 export const proposeCausal = (request, count, strong = false) => sendJson('POST', '/api/causal/propose', { request, count, strong });

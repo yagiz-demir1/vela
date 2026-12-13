@@ -962,19 +962,22 @@
     <!-- G-372: derin arama (5 adıma kadar, üç geçiş, arka planda) -->
     <div class="nd-bolum" data-bolum="derin" hidden>
       <div class="nd-satir">
-        <span class="etiket">Neden</span>
+        <select id="nd-derin-kip" class="kucuk-kontrol" aria-label="Arama türü" title="Nedenden ileri: seçtiğin neden nelere yol açıyor. Hedeften geri: seçtiğin hedefi neler etkiliyor (bütün aday nedenler iki yönde taranır, hepsi deneme sayılır)."><option value="neden">Nedenden ileri</option><option value="hedef">Hedeften geri (neler etkiliyor?)</option></select>
+        <span id="nd-derin-etiket" class="etiket">Neden</span>
         <select id="nd-derin-neden" class="kucuk-kontrol nd-sutun" aria-label="Derin aramanın nedeni"></select>
         <select id="nd-derin-yon" class="kucuk-kontrol" aria-label="Yön"><option value="down">sert düşüş</option><option value="up">sert yükseliş</option></select>
         <span class="bosluk"></span>
         <button type="button" id="nd-derin" class="dugme birincil">Derin aramayı başlat</button>
       </div>
       <p class="soluk-not">5 adıma kadar, üç geçişte arar: her hareket, büyük hareket (serinin kendi en uç %10'u), nadir neden (en uç %5). Arka planda çalışır, birkaç dakika sürebilir; bu sırada başka sekmeye geçebilirsin. On binlerce aday taranır: çoğu sonuç şanstır ve düzeltmelerden geçemez. Desteklenen zincir de adaydır; ileri teste ekleyip gerçek zamanlı izle.</p>
+      <p class="soluk-not">Hedeften geri: sektör, endeks, emtia, döviz, tahvil, faiz, makro ve takvim olaylarının hepsi iki yönde, hedefin iki yönü ve dört gecikmeyle taranır; desteklenen en iyi üç neden için hedefe giden ara adımlı zincirler de aranır.</p>
       <div id="nd-derin-ilerleme" class="soluk-not" role="status"></div>
       <div id="nd-derin-sonuc"></div>
     </div>
     <div class="nd-bolum" data-bolum="arama" hidden>
       <div class="nd-satir">
-        <span class="etiket">Neden</span>
+        <select id="nd-ara-kip" class="kucuk-kontrol" aria-label="Arama türü" title="Nedenden ileri: seçtiğin neden nelere yol açıyor. Hedeften geri: seçtiğin hedefi neler etkiliyor (bütün aday nedenler iki yönde taranır, hepsi deneme sayılır)."><option value="neden">Nedenden ileri</option><option value="hedef">Hedeften geri (neler etkiliyor?)</option></select>
+        <span id="nd-ara-etiket" class="etiket">Neden</span>
         <select id="nd-ara-neden" class="kucuk-kontrol nd-sutun" aria-label="Aramanın nedeni"></select>
         <select id="nd-ara-yon" class="kucuk-kontrol" aria-label="Yön"><option value="down">sert düşüş</option><option value="up">sert yükseliş</option></select>
         <select id="nd-ara-derinlik" class="kucuk-kontrol" aria-label="Adım sayısı"><option value="2">2 adım</option><option value="3">3 adım</option></select>
@@ -982,7 +985,7 @@
         <span class="bosluk"></span>
         <button type="button" id="nd-ara" class="dugme birincil">Ara</button>
       </div>
-      <p class="soluk-not">Sadece sektörlerde arar. Taranan her aday bir deneme sayılır: geniş arama düzeltmeden geçmeyi zorlaştırır. Bulunan zinciri hipotez olarak not al ve ileriye dönük izle.</p>
+      <p class="soluk-not">Sadece sektörlerde arar. Taranan her aday bir deneme sayılır: geniş arama düzeltmeden geçmeyi zorlaştırır. Bulunan zinciri hipotez olarak not al ve ileriye dönük izle. Hedeften geri: hedefi etkileyen sektörler taranır (zincir aranmaz).</p>
       <div id="nd-ara-sonuc"></div>
     </div>
     <div class="nd-bolum" data-bolum="gemini" hidden>
