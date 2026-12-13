@@ -1646,3 +1646,9 @@ Zincir motorunda sonuç en erken olaydan sonraki günden ölçülür (ileriye ba
 - Önemli kayıt (`haber-olaylari.csv`) ayrı dosya olarak kaldı: programın güncel durumu ve olay kütüphanesi onu okuyor, biçimi değişmedi. Genel kayıt aylık CSV'dir (yılda tahmini 40–60 MB; tek dosya GitHub'ın 50 MB uyarı sınırına bir yılda dayanırdı).
 - Özet sadece önemli başlıkta yazdırılır (cevap uzunluğu ve saklama boyutu); çağrı başına başlık 150'den 100'e indi (her başlığa satır dönen cevap çıktı sınırına takılmasın). Hiç geçerli satır içermeyen cevap hata sayılır: kesilmiş cevap yüzünden başlıklar "görüldü" olup kaybolmasın.
 
+## 13.12: Olay etkileri önceden hesaplanır; ham p saklanır, düzeltme okuyan tarafta (G-787)
+
+- Karar: her olay türü × her fiyat serisi ölçümü haftada bir GitHub'da (gizli vela-veri) hesaplanıp `veri-paketi` sürümüne yazılır. Gecelik değil haftalık: tam tablo dakikalar sürer, gizli depoda Actions ayda 2000 dakikayla sınırlı; olay etkisi oranları haftadan haftaya az değişir.
+- Tabloda `p_raw` (ham) durur, şans düzeltmesi (Benjamini–Hochberg) yapılmaz: düzeltme sorulan soruya göre kurulur (tek hissenin bütün türleri, tek türün bütün serileri…). Tablonun tamamından "en iyi" satırları seçen için doğru aile bütün tablodur; bu sayı içerik listesinde `clear` olarak yazılır.
+- Taban oran ve taban ortanca ayrı dosyada: yalnızca (hedef, pencere) çiftine bağlıdır, her satırda yinelenmez.
+- Sayılar programın tek hedef için hesapladığıyla aynı fonksiyondan gelir (`analog.event_effect`, `permutations=0`): iki ayrı hesap yolu yok. Pakette 5.000 karıştırmalı deneme yok (analitik p); kesin sonuç için hisse görünümü ya da zincir testi yine yerinde çalışır.

@@ -5604,3 +5604,17 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 
 **Kapsam dışı:** Önemli konular için ayrıntılı ikinci geçiş (aktör, yön, büyüklük, etkilenen varlık); Haberler sayfası (G-784).
 
+## [x] G-787: Önceden hesaplanmış olay etkileri tablosu (her olay türü × her seri)
+
+**Amaç:** Yağız (13.12): "ilişki istatistiği kısmı için büyük kısmını önceden arşivlemiş ve tamamlamış olalım; çok derin aramalar sadece spesifik hisse düzeyinde istenince yapılır". Her olay türü × her fiyat serisi için olay etkisi ölçümü haftada bir GitHub'da hesaplanır ve `veri-paketi` sürümüne yazılır.
+
+**Bitme şartı (test):**
+- En az `step.MIN_SAMPLE` örneği olan her tür, tablodaki her fiyat serisine karşı ölçülür; serinin kendi sert hareketi neden sayılmaz.
+- Sayılar `analog.event_effect(permutations=0)` ile aynıdır (oran, taban oran, fark, ortanca, ham p).
+- Birden çok süreçle ölçüm tek süreçle aynı tabloyu verir.
+- Yazılan dosyalar içerik listesindeki özetle doğrulanır; bozuk dosya okunmaz; içerik aynıysa yeniden yazılmaz.
+- `pack_sync.sync` paketi kendiliğinden indirir.
+
+**Dokunulacak dosyalar:** `src/vela/causal/effect_pack.py`, `tests/test_causal_effect_pack.py`, `tests/test_olu_kod.py`
+
+**Kapsam dışı:** Programın tabloyu okuyup göstermesi; VIX rejimine göre koşullu ölçüm; haber olay türleri (yeterli geçmiş birikince).
