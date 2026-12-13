@@ -28,6 +28,8 @@ IZINLI = {
     "vela.data.nightly": "gece veri hazırlığı (iş akışı vela-veri'de)",
     # G-780: haber olay kaydı; iş akışı gizli vela-veri deposunda (python -m vela.causal.headline_log).
     "vela.causal.headline_log": "haber olay kaydı (iş akışı vela-veri'de)",
+    # G-785: olay kütüphanesi paketi; gece iş akışının son adımı (python -m vela.causal.event_pack).
+    "vela.causal.event_pack": "olay kütüphanesi paketi (iş akışı vela-veri'de)",
     # Hizalı tablo (nedensellik altyapısı): doldurulmuş kapanış, nedensellik testleri bağlanınca kullanılacak.
     "vela.data.panel:asof_close": "hizalı tablo yardımcısı (nedensellik altyapısı)",
     # Komut satırı aracı: README ve testler belgeliyor (python -m vela.experiments.run).

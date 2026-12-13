@@ -5570,3 +5570,20 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 **Dokunulacak dosyalar:** `src/vela/causal/headline_archive.py`, `src/vela/causal/headline_log.py`, `tests/test_causal_headline_archive.py`, `tests/test_causal_headline_log.py`
 
 **Kapsam dışı:** Haberler sayfasında Akış ve Arşiv bölümleri (G-784), olay kütüphanesi paketi.
+
+## [x] G-785: Olay kütüphanesi paketi: geçmiş olaylar + haber olayları + VIX ortamı
+
+**Hedef:** Geçmişin bütün olayları (tablodan) ve sınıflanmış haber olayları gece tek dosyaya yazılır ve `veri-paketi` sürümünde barınır; her olayın yanında olaydan önce bilinen VIX değeri ve rejimi durur; VIX'in sert sıçradığı ama haber ya da jeopolitik olayı olmayan günler bulunur.
+
+**Bitme şartı (test):**
+- Tablo olayları `events.library` ile aynı satırlardır; `vix` bir önceki iş gününün kapanışıdır.
+- VIX rejimi sadece geçmişten hesaplanır: gelecek silinince geçmiş satırlar değişmez; bir yıldan az geçmişte boştur.
+- Haber başlıkları iş günü ve tür başına tek olaydır (hafta sonu pazartesiye); `diger` ve katalogda olmayan tür girmez; tabloda aynı gün aynı tür varsa yeni satır eklenmez, başlık sayısı o satıra yazılır.
+- Sessiz korku günü: VIX sert yükselmiş, o gün ve bir önceki iş günü haber ya da jeopolitik olayı yok.
+- İçerik aynıysa dosya yazılmaz (yerelde sadece içerik listesi varken de); özeti tutmayan dosya okunmaz.
+- `pack_sync.sync` paketi indirir.
+- 5 bin haber olayıyla dosya 1 MB'ın altındadır.
+
+**Dokunulacak dosyalar:** `src/vela/causal/event_pack.py`, `tests/test_causal_event_pack.py`, `tests/test_olu_kod.py`
+
+**Kapsam dışı:** Programın paketi okuyup kullanması, önceden hesaplanmış istatistikler, OVX ve MOVE gibi ek korku ölçüleri.

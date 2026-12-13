@@ -1,0 +1,206 @@
+"""G-785: olay kütüphanesi paketi. Geçmiş olaylar + haber olayları tek dosyada, VIX ortamı ve içerik listesiyle."""
+
+import hashlib
+import json
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from vela.causal import event_pack, events, headline_archive, headline_log
+from vela.data import pack, pack_sync
+from vela.data import panel as panel_mod
+
+DAYS = pd.bdate_range("2020-01-01", periods=800)
+
+
+def _panel(seed=0):
+    rng = np.random.default_rng(seed)
+    n = len(DAYS)
+    panel = pd.DataFrame({"close:BZ=F": 100 * np.cumprod(1 + rng.normal(0, 0.01, n)),
+                          "close:^VIX": 20 * np.exp(rng.normal(0, 0.05, n))}, index=DAYS)
+    rate = np.full(n, 10.0)
+    rate[400:] = 12.0  # artırım (400. gün)
+    panel["faiz:TRY"] = rate
+    return panel
+
+
+def _news(*items):
+    """(tarih, tür[, başlık[, bölge]]) → haber olay kaydı satırları."""
+    out = []
+    for number, (date, kind, *rest) in enumerate(items):
+        title = rest[0] if rest else f"Başlık {number}"
+        out.append({"seen_utc": f"{date}T08:00:00Z", "published_utc": f"{date}T07:00:00Z", "date": date,
+                    "source": "Ajans", "topic": "siyaset", "region": rest[1] if len(rest) > 1 else "ortadogu",
+                    "type": kind, "summary": f"Özet {number}", "title": title, "url": f"https://a.example/{number}",
+                    "model": "m", "prompt_version": "1"})
+    return pd.DataFrame(out, columns=list(headline_log.COLUMNS))
+
+
+def test_data_events_keep_the_library_columns_and_get_source_and_vix_of_the_previous_day():
+    panel = _panel()
+    library = event_pack.build(panel)
+    assert list(library.columns) == list(event_pack.COLUMNS)
+    assert list(library.columns[:len(events.COLUMNS)]) == list(events.COLUMNS)
+    assert len(library) == len(events.library(panel)) and set(library["source"]) == {"veri"}
+    hike = library[library["type"] == "faiz_artis:TRY"].iloc[0]
+    assert hike["date"] == DAYS[400] and hike["headlines"] == 0
+    assert hike["vix"] == pytest.approx(panel["close:^VIX"].iloc[399])  # olay gününden önce bilinen kapanış
+
+
+def test_vix_regime_compares_the_previous_close_with_its_own_past_only():
+    panel = _panel()
+    vix = np.full(len(DAYS), 15.0)
+    vix[:300] = np.linspace(14, 16, 300)
+    vix[500:] = 40.0   # 500. günden sonra korku
+    vix[700:] = 5.0    # sonra hiç görülmemiş sakinlik
+    panel["close:^VIX"] = vix
+    context = event_pack.vix_context(panel, DAYS)
+    assert context["vix_regime"].iloc[100] == ""  # bir yıllık geçmiş yok: rejim söylenmez
+    assert context["vix_regime"].iloc[500] != event_pack.STRESSED  # sıçrama günü henüz bilinmiyor (önceki kapanış)
+    assert context["vix_regime"].iloc[501] == event_pack.STRESSED
+    assert context["vix_regime"].iloc[701] == event_pack.CALM
+    assert set(context["vix_regime"]) <= {"", event_pack.CALM, event_pack.NORMAL, event_pack.STRESSED}
+    cut = event_pack.vix_context(panel.iloc[:600], DAYS[:600])  # gelecek silinince geçmiş satırlar değişmez
+    pd.testing.assert_frame_equal(cut, context.iloc[:600])
+
+
+def test_past_rows_do_not_change_when_later_days_are_added():
+    panel = _panel()
+    full, cut = event_pack.build(panel), event_pack.build(panel.iloc[:600])
+    past = full[full["date"] <= DAYS[598]].reset_index(drop=True)  # son günün "sabit" hükmü ertesi günü bekler
+    pd.testing.assert_frame_equal(past, cut[cut["date"] <= DAYS[598]].reset_index(drop=True))
+
+
+def test_headlines_become_one_event_per_business_day_and_type():
+    panel = _panel()
+    saturday = "2021-03-06"
+    assert pd.Timestamp(saturday).dayofweek == 5
+    news = _news((saturday, "jeopolitik:catisma_ortadogu", "Saldırı haberi"),
+                 ("2021-03-08", "jeopolitik:catisma_ortadogu", "Aynı olayın başka başlığı"),
+                 ("2021-03-08", "jeopolitik:catisma_ortadogu", "Üçüncü başlık", "tr"),
+                 ("2021-03-09", events.OTHER, "Listede karşılığı yok"),
+                 ("2021-03-09", "uydurma:tur", "Katalogda olmayan tür"),
+                 ("bozuk", "jeopolitik:secim", "Tarihi okunamayan"))
+    library = event_pack.build(panel, news)
+    rows = library[library["source"] == "haber"]
+    assert len(rows) == 1  # cumartesi pazartesiye düşer; aynı gün aynı tür tek olay
+    row = rows.iloc[0]
+    assert row["date"] == pd.Timestamp("2021-03-08") and row["type"] == "jeopolitik:catisma_ortadogu"
+    assert row["headlines"] == 3 and row["size"] == 3.0 and row["region"] == "ortadogu"
+    assert row["group"] == "jeopolitik" and row["subject"] == "catisma_ortadogu"
+    assert row["title"] == events.GEOPOLITICS["catisma_ortadogu"]
+    assert row["vix"] == pytest.approx(panel["close:^VIX"].loc["2021-03-05"])
+
+
+def test_headline_without_a_region_still_becomes_an_event():
+    news = _news(("2021-03-08", "jeopolitik:secim"), ("2021-03-09", "jeopolitik:secim"))
+    news["region"] = news["region"].astype(object)
+    news.loc[0, "region"] = None
+    rows = event_pack.headline_events(news)
+    assert list(rows["region"]) == ["", "ortadogu"] and list(rows["headlines"]) == [1, 1]
+
+
+def test_headline_on_a_data_event_day_confirms_it_instead_of_adding_a_row():
+    panel = _panel()
+    day = DAYS[400].strftime("%Y-%m-%d")
+    library = event_pack.build(panel, _news((day, "faiz_artis:TRY", "Merkez faiz artırdı", "tr")))
+    rows = library[(library["type"] == "faiz_artis:TRY") & (library["date"] == DAYS[400])]
+    assert len(rows) == 1 and rows.iloc[0]["source"] == "veri" and rows.iloc[0]["headlines"] == 1
+    assert len(library) == len(events.library(panel))
+
+
+def test_headline_after_the_last_table_day_is_kept_with_the_last_known_vix():
+    panel = _panel()
+    later = (DAYS[-1] + pd.offsets.BDay(3)).strftime("%Y-%m-%d")
+    row = event_pack.build(panel, _news((later, "jeopolitik:secim"))).iloc[-1]
+    assert row["source"] == "haber" and row["date"] == pd.Timestamp(later)
+    assert row["vix"] == pytest.approx(panel["close:^VIX"].iloc[-1])
+
+
+def test_quiet_fear_days_are_vix_spikes_without_any_news_or_geopolitical_event():
+    panel = _panel()
+    spikes = [DAYS[300], DAYS[350], DAYS[420]]
+    for day in spikes:
+        panel.loc[day:, "close:^VIX"] *= 1.6
+    news = _news((DAYS[300].strftime("%Y-%m-%d"), "jeopolitik:catisma_ortadogu"),  # aynı gün haber var
+                 (DAYS[349].strftime("%Y-%m-%d"), "sirket:birlesme"))             # bir iş günü önce haber var
+    library = event_pack.build(panel, news)
+    assert set(spikes) <= set(library[library["type"] == "sert_yukselis:^VIX"]["date"])
+    quiet = event_pack.quiet_fear_days(library)
+    assert DAYS[420] in quiet and DAYS[300] not in quiet and DAYS[350] not in quiet
+    assert set(quiet) <= set(library[library["type"] == "sert_yukselis:^VIX"]["date"])
+    assert DAYS[300] in event_pack.quiet_fear_days(event_pack.build(panel))  # haber yoksa o gün de sessiz
+
+
+def test_write_makes_a_checked_file_and_skips_unchanged_content(tmp_path):
+    library = event_pack.build(_panel(), _news(("2021-03-08", "jeopolitik:secim")))
+    assert event_pack.write(tmp_path, library, now="2026-12-13 22:40") == [event_pack.FILE, event_pack.MANIFEST]
+    manifest = json.loads((tmp_path / event_pack.MANIFEST).read_text(encoding="utf-8"))
+    raw = (tmp_path / event_pack.FILE).read_bytes()
+    entry = manifest["files"][event_pack.FILE]
+    assert entry["sha256"] == hashlib.sha256(raw).hexdigest() and entry["bytes"] == len(raw)
+    assert manifest["rows"] == entry["rows"] == len(library) and manifest["date"] == "2026-12-13"
+    assert manifest["sources"] == {"haber": 1, "veri": len(library) - 1}
+    assert manifest["first"] == library["date"].min().strftime("%Y-%m-%d")
+    assert manifest["vix"]["spikes"] == int((library["type"] == "sert_yukselis:^VIX").sum())
+    assert manifest["vix"]["quiet"] == len(event_pack.quiet_fear_days(library))
+    pd.testing.assert_frame_equal(event_pack.read(tmp_path), library)
+    stamp = (tmp_path / event_pack.FILE).stat().st_mtime_ns
+    assert event_pack.write(tmp_path, library) == []  # aynı içerik: yazılmaz, yüklenmez
+    assert (tmp_path / event_pack.FILE).stat().st_mtime_ns == stamp
+    (tmp_path / event_pack.FILE).unlink()  # GitHub makinesinde sadece içerik listesi var: yine yazılmaz
+    assert event_pack.write(tmp_path, library) == []
+    assert event_pack.write(tmp_path, library.iloc[:-1]) == [event_pack.FILE, event_pack.MANIFEST]
+
+
+def test_read_refuses_a_file_whose_hash_does_not_match(tmp_path):
+    assert event_pack.read(tmp_path).empty and list(event_pack.read(tmp_path).columns) == list(event_pack.COLUMNS)
+    event_pack.write(tmp_path, event_pack.build(_panel()))
+    with (tmp_path / event_pack.FILE).open("ab") as handle:
+        handle.write(b"x")
+    with pytest.raises(headline_archive.Corrupt):
+        event_pack.read(tmp_path)
+
+
+def test_the_app_downloads_the_library_with_the_data_pack(tmp_path):
+    remote, local = tmp_path / "uzak", tmp_path / "yerel"
+    library = event_pack.build(_panel())
+    event_pack.write(remote, library)
+    (remote / pack.MANIFEST).write_text(json.dumps({"version": 1, "files": {}}), encoding="utf-8")
+    assert event_pack.MANIFEST.endswith("-" + pack.MANIFEST)
+
+    def get(url, secret, accept):
+        if url == pack_sync.RELEASE_URL:
+            return json.dumps({"assets": [{"name": p.name, "url": f"asset:{p.name}"} for p in remote.iterdir()]}).encode()
+        return (remote / url.removeprefix("asset:")).read_bytes()
+
+    state = pack_sync.sync(local, get=get, secret="anahtar", force=True)
+    assert not state.get("error") and len(event_pack.read(local)) == len(library)
+
+
+def test_command_line_builds_the_package_from_the_table_and_the_headline_archive(tmp_path, capsys):
+    panel = _panel()
+    panel_mod.write(panel, tmp_path / "hizali.parquet")
+    headline_archive.add(tmp_path / "arsiv", _news(("2021-03-08", "jeopolitik:secim")))
+    code = event_pack.main(["--tablo", str(tmp_path / "hizali.parquet"), "--haber", str(tmp_path / "arsiv"),
+                            "--cikti", str(tmp_path / "paket")])
+    out = json.loads(capsys.readouterr().out)
+    assert code == 0 and out["written"] == [event_pack.FILE, event_pack.MANIFEST]
+    assert out["rows"] == len(events.library(panel)) + 1 and out["sources"]["haber"] == 1
+    assert len(event_pack.read(tmp_path / "paket")) == out["rows"]
+    assert event_pack.main(["--tablo", str(tmp_path / "hizali.parquet"), "--cikti", str(tmp_path / "bos")]) == 0
+    assert event_pack.main(["--tablo", str(tmp_path / "yok.parquet"), "--cikti", str(tmp_path / "paket")]) == 1
+
+
+def test_one_year_of_daily_headline_events_stays_small(tmp_path):
+    """Boyut sınırı: 27 yıllık tablo olayı ölçeğinde (~10 bin satır) + bir yıl haber olayı tek dosyada < 1 MB."""
+    panel = _panel()
+    types = [row["type"] for row in events.catalog() if row["group"] in ("jeopolitik", "sirket")]
+    days = pd.bdate_range("2021-01-01", periods=260)
+    news = _news(*[(day.strftime("%Y-%m-%d"), types[(i * 7 + k) % len(types)], f"Başlık {i} {k}")
+                   for i, day in enumerate(days) for k in range(40)])
+    library = event_pack.build(panel, news)
+    assert (library["source"] == "haber").sum() > 5000
+    event_pack.write(tmp_path, library)
+    assert (tmp_path / event_pack.FILE).stat().st_size < 1_000_000
