@@ -86,6 +86,11 @@ def test_date_range_opens_only_the_months_it_needs(tmp_path):
     assert list(headline_archive.read(tmp_path, since="2026-12-02")["title"]) == ["Aralık haberi iki"]
     assert list(headline_archive.read(tmp_path, until="2026-11-30")["title"]) == ["Kasım haberi"]
     assert headline_archive.read(tmp_path / "yok").empty
+    # ay sonunda görülen, ertesi günün tarihini taşıyan başlık önceki ayın dosyasındadır: aralık yine bulur
+    ahead = _rows(("2026-10-31T23:30:00Z", "İleri tarihli başlık"))
+    ahead["date"] = "2026-11-01"
+    headline_archive.add(tmp_path, ahead)
+    assert "İleri tarihli başlık" in set(headline_archive.read(tmp_path, since="2026-11-01", until="2026-11-01")["title"])
 
 
 def test_a_year_of_rows_is_small_and_reads_fast(tmp_path):

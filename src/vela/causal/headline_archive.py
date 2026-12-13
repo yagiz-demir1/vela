@@ -132,8 +132,9 @@ def read(folder: str | os.PathLike, *, since: str | None = None, until: str | No
     folder = Path(folder)
     parts = []
     for name, entry in read_manifest(folder)["files"].items():
-        # haber tarihi görülme zamanından en çok iki gün eski (48 saatlik akış penceresi): ay süzgecinde pay bırakılır
-        if since and str(entry.get("last", ""))[:10] < since:
+        # haber tarihi görülme zamanından en çok iki gün eski (48 saatlik akış penceresi) ya da bir gün ileri (akışın
+        # ileri tarihli başlığı, `headlines.collect`) olabilir: ay süzgecinde iki yönde pay bırakılır
+        if since and str(entry.get("last", ""))[:10] < str(pd.Timestamp(since) - pd.Timedelta(days=2))[:10]:
             continue
         if until and str(entry.get("first", ""))[:10] > str(pd.Timestamp(until) + pd.Timedelta(days=3))[:10]:
             continue
