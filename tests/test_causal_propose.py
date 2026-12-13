@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from vela.causal import ask as ask_module
 from vela.causal import forward, propose, sectors, trials
 from vela.data import gdelt
 from vela.research import gemini
@@ -302,3 +303,39 @@ def test_gemini_ask_returns_text():
     proposer = gemini.GeminiProposer({"free": "k"}, models=["m"], opener=opener, sleep=lambda s: None)
     assert proposer.ask("soru") == "merhaba"
     assert seen["body"]["contents"][0]["parts"][0]["text"] == "soru"
+
+
+# G-671: şemalı model çağrısı ve JSON öğeleri tek yerde (propose).
+
+def test_model_is_called_with_a_schema_only_when_it_accepts_one():
+    seen = []
+
+    def with_schema(prompt, schema=None):
+        seen.append(("şemalı", prompt, schema))
+        return "a"
+
+    def plain(prompt):
+        seen.append(("düz", prompt))
+        return "b"
+
+    assert propose.call(with_schema, "soru", {"type": "array"}) == "a"
+    assert propose.call(plain, "soru", {"type": "array"}) == "b"
+    assert seen == [("şemalı", "soru", {"type": "array"}), ("düz", "soru")]
+    assert propose.accepts_schema(with_schema) and not propose.accepts_schema(plain)
+    assert not propose.accepts_schema(print)  # imzası okunamayan işlev: düz çağrılır
+    assert ask_module._call is propose.call  # başlıklar, haber zinciri ve API aynı işlevi kullanır
+
+
+def test_chain_prompt_asks_for_json_only_when_the_model_takes_a_schema():
+    prompts = []
+    propose.ask_chains(lambda prompt, schema=None: prompts.append((prompt, schema)) or "", f"x {propose.BLOCK_WORDS} y")
+    propose.ask_chains(lambda prompt: prompts.append((prompt, None)) or "", f"x {propose.BLOCK_WORDS} y")
+    assert prompts[0] == (f"x {propose.JSON_WORDS} y", propose.CHAIN_SCHEMA)
+    assert prompts[1] == (f"x {propose.BLOCK_WORDS} y", None)
+
+
+def test_json_items_flattens_blocks_and_skips_broken_ones():
+    text = 'önce\n```json\n[{"a": 1}, {"a": 2}]\n```\nara\n```json\n{bozuk\n```\n```json\n{"a": 3}\n```'
+    assert propose.json_items(text) == [{"a": 1}, {"a": 2}, {"a": 3}]
+    assert propose.json_items('cevap: [{"a": 1}] bitti') == [{"a": 1}]  # kod bloğu yoksa ilk [ … son ]
+    assert propose.json_items("JSON yok") == [] and propose.json_items("") == [] and propose.json_items(None) == []

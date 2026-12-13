@@ -20,7 +20,7 @@ KORUMA=(
   tests/test_test_isolation.py
   tests/test_is_akislari.py
   tests/test_web_frontend.py
-  tests/test_buyuk_silme_g672.py
+  tests/test_depo_duzeni.py
   tests/test_no_lookahead.py
 )
 
