@@ -124,3 +124,46 @@ Sıra (kullanıcı): grafik → gösterge seçimi → çekirdek sistem. Mevcut k
 ## Olay tabanlı nedensellik (Yağız 12.12)
 
 Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylardan kurulsun; tarih/gecikme seçilmesin, sistem bugünkü durumu alıp geçmişteki benzer olaylara ve benzer konjonktüre baksın; "X bundan nasıl etkilenir" sorusu ve hisse görünümü (zincirli + doğrudan) olsun. Karar ve gerekçe `KARARLAR.md`'de (2026-12-12 · Olay tabanlı nedensellik). Sıra: G-420 … G-426, her biri ayrı öneri.
+
+### Haber olay kaydı (Yağız 13.12)
+
+Yağız'ın isteği: RSS akışları günde birkaç kez taransın, her başlık bir kez sınıflanıp olay kaydı olarak saklansın; program her seferinde yeniden sınıflamak yerine bu kaydı okusun ve yeterli geçmiş birikince bu olay türleri İlişki istatistiğinde neden olsun. Ek kaynaklar: resmi kurumlar, Türk ekonomi basını, Asya, ABD/Avrupa basını, Orta Doğu ve Rusya.
+
+## [x] G-780: Haber olay kaydı: zamanlanmış sınıflama ve yeni kaynaklar
+
+**Hedef:** `vela-veri`'de saatte bir RSS başlıkları okunur, yeni başlıklar bir kez Gemini ile olay türüne çevrilir ve önemliler `kayit/haber-olaylari` dalındaki `haber-olaylari.csv`'ye eklenir.
+
+**Bitme şartı (test):**
+- Önemli başlıklar zaman, kaynak, bölge, tür, özet, başlık, bağlantı, model ve istem sürümüyle kayda yazılır; haber metni yazılmaz.
+- Aynı başlık ikinci çalışmada modele gitmez; görülenler dosyası kaybolsa da kayıttaki başlıklar yeniden eklenmez.
+- Model hata verirse hiçbir dosya değişmez.
+- 150'den fazla yeni başlık ayrı çağrılarla sınıflanır.
+- Akış denemesi (`--dene`) her akışın okunup okunmadığını yazar; anahtar yoksa çıkış kodu 2.
+
+**Dokunulacak dosyalar:** `src/vela/causal/headline_log.py`, `src/vela/causal/headlines.py`, `tests/test_causal_headline_log.py`, `tests/test_causal_headlines.py`
+
+**Kapsam dışı:** Programın kaydı indirmesi (G-781), olay türlerinin İlişki istatistiğinde neden olması (G-782).
+
+## [ ] G-781: Program haber olay kaydını indirir ve güncel durumda kullanır
+
+**Hedef:** "Başlıkları güncelle" `kayit/haber-olaylari` dalından `haber-olaylari.csv`'yi de indirir (aynı salt okunur anahtar); RSS güncel durum kipi kayıtta son 48 saatte satır varsa yeniden sınıflamak yerine onu kullanır.
+
+**Bitme şartı (test):**
+- Anahtar varken dosya indirilir ve yerelde saklanır; anahtar yoksa canlı tarama eskisi gibi çalışır.
+- Kayıtta son 48 saatte satır varsa güncel durum kipinde model çağrılmaz.
+
+**Dokunulacak dosyalar:** `src/vela/data/news_sync.py`, `src/vela/causal/headlines.py`, ilgili testler
+
+**Kapsam dışı:** Olay türlerinin neden olarak ölçülmesi (G-782).
+
+## [ ] G-782: Haber olay türleri İlişki istatistiğinde neden olur
+
+**Hedef:** Kayıttaki olay türleri hizalı tabloya `haber:<tür>` sütunu olarak girer (iş günü başına satır sayısı, hafta sonu pazartesiye) ve olay kütüphanesinde neden olarak seçilebilir; en az `step.MIN_SAMPLE` günü olan tür gösterilir.
+
+**Bitme şartı (test):**
+- Yeterli günü olmayan tür listede yoktur; olan tür vardır.
+- Satır sadece yayın gününe ya da sonrasına düşer (geleceğe bakmama testi).
+
+**Dokunulacak dosyalar:** `src/vela/data/panel.py`, `src/vela/causal/events.py`, ilgili testler
+
+**Kapsam dışı:** Eski haberlerin geriye dönük toplanması.
