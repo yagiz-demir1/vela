@@ -1,14 +1,14 @@
 """G-115 kabul testi: dış veri katmanı (yayın tarihli makro seriler) (Claude yazdı, 06.12).
 
-Görevin "Bitme şartı" bölümünden önceden yazıldı. Ajan bu dosyayı değiştiremez; kodu bu testleri de geçmeli.
-`vela/data/macro.py` yazılana kadar bütün dosya atlanır. Ağa çıkılmaz.
+Görevin "Bitme şartı" bölümünden önceden yazıldı. Görev bittiği için artık sıradan bir testtir.
+Ağa çıkılmaz.
 """
 
 import numpy as np
 import pandas as pd
 import pytest
 
-macro = pytest.importorskip("vela.data.macro")
+import vela.data.macro as macro
 
 CATALOG = ("name,title,unit,frequency,source\n"
            "tufe_tr,Türkiye TÜFE,endeks,aylik,TÜİK\n"

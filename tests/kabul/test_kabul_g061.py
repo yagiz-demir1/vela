@@ -1,7 +1,6 @@
 """G-061 kabul testi: Sharpe farkının anlamlılık testi (Claude yazdı, 29.11).
 
-Görevin "Bitme şartı" bölümünden önceden yazıldı. Ajan bu dosyayı değiştiremez; kodu bu testleri de geçmeli.
-`validation/sharpe_test.py` yazılana kadar bütün dosya atlanır.
+Görevin "Bitme şartı" bölümünden önceden yazıldı. Görev bittiği için artık sıradan bir testtir.
 """
 
 import math
@@ -10,7 +9,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-sharpe_test = pytest.importorskip("vela.validation.sharpe_test")
+import vela.validation.sharpe_test as sharpe_test
 
 
 def returns(seed, n=1000, mean=0.0003, sd=0.01, start="2020-01-01"):

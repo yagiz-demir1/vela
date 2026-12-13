@@ -1,13 +1,13 @@
 """G-132 kabul testi: kendi göstergesini Python'la yazmak, derleme ve hesap (Claude yazdı, 06.12).
 
-Ajan bu dosyayı değiştiremez. `vela/indicators/custom.py` yazılana kadar bütün dosya atlanır.
+
 """
 
 import numpy as np
 import pandas as pd
 import pytest
 
-custom = pytest.importorskip("vela.indicators.custom")
+import vela.indicators.custom as custom
 
 import vela.indicators.builtin  # noqa: E402,F401
 from vela.indicators import registry  # noqa: E402

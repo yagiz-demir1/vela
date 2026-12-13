@@ -1,7 +1,6 @@
 """G-064 kabul testi: gösterge kayıt sistemi (Claude yazdı, 29.11).
 
-Görevin "Bitme şartı" bölümünden önceden yazıldı. Ajan bu dosyayı değiştiremez; kodu bu testleri de geçmeli.
-`registry.py` yazılana kadar bütün dosya atlanır (main'deki testler yeşil kalsın diye).
+Görevin "Bitme şartı" bölümünden önceden yazıldı. Görev bittiği için artık sıradan bir testtir.
 """
 
 import inspect
@@ -13,8 +12,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-registry = pytest.importorskip("vela.indicators.registry")
-pytest.importorskip("vela.indicators.builtin")
+import vela.indicators.registry as registry
+import vela.indicators.builtin  # noqa: F401
 
 from vela.indicators.atr import atr  # noqa: E402
 from vela.indicators.bollinger import bollinger  # noqa: E402

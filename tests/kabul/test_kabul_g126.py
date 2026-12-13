@@ -1,14 +1,13 @@
 """G-126 kabul testi: kural kurucudan Python strateji kodu (Claude yazdı, 06.12).
 
-Görevin "Bitme şartı" bölümünden önceden yazıldı. Ajan bu dosyayı değiştiremez; kodu bu testleri de geçmeli.
-`vela/strategies/rule_code.py` yazılana kadar bütün dosya atlanır.
+Görevin "Bitme şartı" bölümünden önceden yazıldı. Görev bittiği için artık sıradan bir testtir.
 """
 
 import numpy as np
 import pandas as pd
 import pytest
 
-rule_code = pytest.importorskip("vela.strategies.rule_code")
+import vela.strategies.rule_code as rule_code
 
 import vela.indicators.builtin  # noqa: E402,F401  (yerleşik göstergeler kayda girer)
 from vela.strategies.python_strategy import compile_strategy  # noqa: E402

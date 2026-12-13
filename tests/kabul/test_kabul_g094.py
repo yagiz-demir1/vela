@@ -1,7 +1,6 @@
 """G-094 kabul testi: strateji testi API'si (Claude yazdı, 01.12).
 
-Görevin "Bitme şartı" bölümünden önceden yazıldı. Ajan bu dosyayı değiştiremez; kodu bu testleri de geçmeli.
-`POST /api/strategy/test` yazılana kadar bütün dosya atlanır.
+Görevin "Bitme şartı" bölümünden önceden yazıldı. Görev bittiği için artık sıradan bir testtir.
 """
 
 import numpy as np
@@ -9,7 +8,7 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-pytest.importorskip("vela.strategies.sandbox")
+import vela.strategies.sandbox  # noqa: F401
 
 from vela.engine.backtest import run_backtest  # noqa: E402
 from vela.results.db import count_trials  # noqa: E402
@@ -48,9 +47,6 @@ def all_data_in_development_period(monkeypatch):
 
 @pytest.fixture
 def app(tmp_path):
-    # Önce yolun var olup olmadığına bakılır; results_db parametresi G-094 ile gelir.
-    if not any(getattr(route, "path", "") == "/api/strategy/test" for route in create_app(source=source).routes):
-        pytest.skip("G-094 henüz yapılmadı (/api/strategy/test yok).")
     return create_app(source=source, store_root=tmp_path / "depo", results_db=tmp_path / "sonuclar.sqlite")
 
 
