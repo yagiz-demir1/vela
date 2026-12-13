@@ -680,6 +680,15 @@ function reverseNodes(result, tracked) {
   nodes.push(rows.length
     ? table(confirmed ? [...headers, 'Doğrulama: olasılık / taban', 'Düzeltilmiş (doğrulama)'] : headers, rows)
     : element('p', 'soluk-not', 'Bu hedefi bulma döneminde şanstan ayrılan bir neden yok.'));
+  if (result.groups?.length) { // tabloya giremeyen grup (ör. savaş haberleri) "taranmadı" sanılmasın (G-744)
+    nodes.push(element('p', 'soluk-not', 'Gruplara göre: her grupta taranan seri sayısı ve o grubun en yakın adayı. Tabloda görünmeyen grup da tarandı; adayı diğerlerinden zayıf kaldı.'));
+    nodes.push(table(['Grup', 'Taranan seri', 'En yakın aday', 'Hedef', 'Bulma: olasılık / taban', 'p (tek başına)', 'Düzeltilmiş p'],
+      result.groups.map((group) => (group.best
+        ? [t(group.title), String(group.series), causeName(group.best.cause),
+          `${labelOf(result.target)} ${DIRECTION[group.best.target_direction]} ${t(`(${group.best.lag[0]}–${group.best.lag[1]} gün)`)}`,
+          share(group.best.discovery), num(group.best.discovery.p_value), num(group.best.q_value)]
+        : [t(group.title), String(group.series), t('ölçülebilen aday yok (olay sayısı 30\'un altında)'), '', '', '', '']))));
+  }
   for (const item of result.causes.filter((cause) => cause.chains)) {
     nodes.push(element('h4', 'kucuk-baslik', `${labelOf(item.cause.column)}: ${t(wayName(item.cause.column, item.cause.direction))}`));
     nodes.push(item.chains.length

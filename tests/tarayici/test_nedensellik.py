@@ -1059,3 +1059,28 @@ def test_target_only_search_lists_what_affects_the_target(app):
     app.page.select_option("#nd-derin-kip", "neden")
     assert app.page.is_visible("#nd-derin-yon") and app.page.inner_text("#nd-derin-etiket") == "Neden"
     assert app.problems == []
+
+
+def test_target_only_search_says_plainly_when_nothing_passes(app):
+    """G-744 (Yağız 13.12: "tam doğru bir tablo değil"): bulmada geçen aday yoksa açık bir sonuç cümlesi yazılır, boş
+    doğrulama sütunları gösterilmez; her satırda tek başına p ve grup özeti (hangi grup tarandı) vardır."""
+    _write_panel()
+    app.open()
+    _open(app, "arama")
+    app.page.wait_for_function("() => document.querySelector('#nd-ara-neden').options.length > 3")
+    app.page.select_option("#nd-ara-kip", "hedef")
+    app.page.evaluate("(v) => { const s = document.querySelector('#nd-ara-neden'); s.value = v; s.dispatchEvent(new Event('change')); }", "close:XU100.IS")
+    app.page.click("#nd-ara")
+    app.page.wait_for_selector("#nd-ara-sonuc table")
+    text = app.page.inner_text("#nd-ara-sonuc")
+    assert "hiçbiri bulma döneminde şans düzeltmesinden geçemedi" in text and "kanıt değildir" in text
+    assert "0 tanesi bulma döneminde şans düzeltmesinden geçti" in text
+    headers = app.page.locator("#nd-ara-sonuc table").first.locator("th").all_inner_texts()
+    assert "p (tek başına)" in headers and "Düzeltilmiş p" in headers
+    assert not any("Doğrulama" in h for h in headers)
+    cells = app.page.locator("#nd-ara-sonuc table").first.locator("tbody tr").first.locator("td").count()
+    assert cells == len(headers)
+    groups = app.page.locator("#nd-ara-sonuc table").nth(1).inner_text()
+    assert "Sektörler" in groups and "Taranan seri" in groups
+    assert app.problems == []
+
