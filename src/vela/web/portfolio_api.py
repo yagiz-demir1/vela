@@ -31,12 +31,10 @@ from vela.results.db import count_trials, log_trial
 from vela.strategies import sandbox
 from vela.strategies.sandbox import check_code, run_strategy_code_many
 from vela.ui.saved_strategies import MAX_CODE
-from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, limited_positions, measured,
-                                  portfolio_cost, usd_window)
-from vela.web.portfolio_measure import lag_for_execution, portfolio_cash, portfolio_currencies, summary_metrics
-from vela.web.real_returns import inflation_between, real_return
-from vela.web.research_api import final_boundary
-from vela.web.universe import read_frame, universe
+from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, limited_positions, portfolio_cost)
+from vela.web.portfolio_measure import lag_for_execution, measured_frame, period_cash, period_inflation, summary_metrics
+from vela.web.real_returns import real_return
+from vela.web.universe import load_development, lookahead_found, survivorship_text, universe
 from vela.web.risk_settings import RiskSettings, limit_drawdown, risk_notes, risk_summary, sized_positions
 import vela.data.fundamentals_pit as fundamentals_pit
 
@@ -68,6 +66,20 @@ class PortfolioTest(BaseModel):
     cost_bps: float = Field(default=10.0, ge=0, le=500)
     assumptions: Assumptions = Assumptions()
     risk: RiskSettings = RiskSettings()
+
+
+def diversification(sleeves: list[dict], matrix: list[list[float | None]]) -> dict:
+    """Kolların tek başına ortalama/en iyi Sharpe'ı, düşüşleri ve ortalama korelasyonu (hesapla karşılaştırmak için)."""
+    sharpes = [sleeve["metrics"]["sharpe"] for sleeve in sleeves if sleeve["metrics"]["sharpe"] is not None]
+    drawdowns = [sleeve["metrics"]["max_drawdown"] for sleeve in sleeves if sleeve["metrics"]["max_drawdown"] is not None]
+    pairs = [value for i, row in enumerate(matrix) for j, value in enumerate(row) if j > i and value is not None]
+    return {
+        "average_sharpe": float(np.mean(sharpes)) if sharpes else None,
+        "best_sharpe": max(sharpes) if sharpes else None,
+        "average_drawdown": float(np.mean(drawdowns)) if drawdowns else None,
+        "worst_drawdown": min(drawdowns) if drawdowns else None,
+        "average_correlation": finite_or_none(np.nanmean(pairs or [np.nan])),
+    }
 
 
 def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame], results_db: str,
@@ -114,19 +126,8 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
             raise HTTPException(400, f"Karma testi en fazla {MAX_SYMBOLS} farklı sembolle yapılır ({len(unique)}).")
 
         # 2) Veri: her sembol bir kez okunur; sadece geliştirme dönemi.
-        frames, failed = {}, {}
-        prefetch(unique)  # eskimiş semboller aynı anda indirilir (08.12)
-        for symbol in unique:
-            frame, error = read_frame(read_daily, symbol)
-            if error:
-                failed[symbol] = error
-            else:
-                frames[symbol] = frame
-        if not frames:
-            raise HTTPException(502, "Hiçbir sembolün verisi yüklenemedi.")
-        boundary = final_boundary(frames)
-        development = {symbol: frame[frame.index < boundary] for symbol, frame in frames.items()}
-        development = {symbol: frame for symbol, frame in development.items() if not frame.empty}
+        loaded = load_development(read_daily, unique, prefetch, "Hiçbir sembolün verisi yüklenemedi.")
+        development = loaded.development
 
         # 3) Her kolun pozisyonları (kod kendi sembollerinde çalışır), üyelik, risk kuralları, açığa satış kısıtı.
         notes: list[str] = []
@@ -151,8 +152,7 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
             names.append(str(result["name"]))
             for symbol, text in (result.get("errors") or {}).items():
                 errors[f"{number}. {symbol}"] = text
-            looked = result.get("lookahead") or {}
-            lookahead = lookahead or any(len(days) > 0 for days in (looked.values() if isinstance(looked, dict) else [looked]))
+            lookahead = lookahead or lookahead_found(result)
             positions = {}
             for symbol, series in result["positions"].items():
                 if target["index"]:
@@ -163,8 +163,7 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
                     series, _ = sized_positions(own[symbol], series, body.risk)
                 try:
                     if symbol not in measured_frames:
-                        window, _ = usd_window(own[symbol], symbol, per_symbol, read_daily)
-                        measured_frames[symbol] = window.assign(close=measured(window, symbol, per_symbol, read_daily).close)
+                        measured_frames[symbol] = measured_frame(own[symbol], symbol, per_symbol, read_daily)
                 except ValueError as exc:
                     errors[f"{number}. {symbol}"] = str(exc)
                     continue
@@ -199,12 +198,8 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
             notes.append(f"Dönem bütün stratejilerin verisi olan {start.date().isoformat()} tarihinde başladı.")
 
         costs = portfolio_cost(measured_frames, body.cost_bps, body.assumptions, read_daily, development)
-        cash_frames = {symbol: frame.loc[start:end] for symbol, frame in measured_frames.items()}
-        cash_frames = {symbol: frame for symbol, frame in cash_frames.items() if not frame.empty}
-        cash_returns, risk_free, cash_notes = portfolio_cash(cash_frames, body.assumptions, read_daily)
-        if cash_returns is not None:
-            cash_returns = cash_returns.reindex(closes.index).fillna(0.0)
-            risk_free = risk_free.reindex(closes.index).fillna(0.0) if risk_free is not None else None
+        cash_returns, risk_free, cash_notes, cash_frames = period_cash(measured_frames, closes.index, body.assumptions,
+                                                                       read_daily)
         notes += cash_notes
         sharpe_base = risk_free if risk_free is not None else cash_returns
 
@@ -253,18 +248,6 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
         if high:
             notes.append(f"{len(high)} strateji çifti çok benzer (korelasyon ≥ {HIGH_CORRELATION:g}): aynı günlerde "
                          "birlikte kazanıp kaybediyorlar; birlikte tutmak riski azaltmaz.")
-        sharpes = [sleeve["metrics"]["sharpe"] for sleeve in sleeves_out if sleeve["metrics"]["sharpe"] is not None]
-        drawdowns = [sleeve["metrics"]["max_drawdown"] for sleeve in sleeves_out
-                     if sleeve["metrics"]["max_drawdown"] is not None]
-        diversification = {
-            "average_sharpe": float(np.mean(sharpes)) if sharpes else None,
-            "best_sharpe": max(sharpes) if sharpes else None,
-            "average_drawdown": float(np.mean(drawdowns)) if drawdowns else None,
-            "worst_drawdown": min(drawdowns) if drawdowns else None,
-            "average_correlation": finite_or_none(np.nanmean([pair_value for i, row in enumerate(matrix)
-                                                              for j, pair_value in enumerate(row)
-                                                              if j > i and pair_value is not None] or [np.nan])),
-        }
 
         # 7) Notlar, reel getiri, denemeler.
         if locked:
@@ -285,19 +268,13 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
         for target in targets:
             if not target["index"]:
                 continue
-            text = membership.survivorship_note(target["index"], start)
-            if text is None:  # G-362: geçmişi olan listede fiyatı bulunamayan (ya da yüklenemeyen) eski üyeler
-                missing = [s for s in membership.former_members(target["index"], events=events, since=start)
-                           if s not in frames and s not in target["current"]]
-                text = membership.missing_former_note(target["index"], missing)
+            text = survivorship_text(target["index"], start, events, loaded.frames, target["current"])
             if text and text not in notes:
                 notes.append(text)
                 survivorship = survivorship or text
         notes.append("Paylar her gün korunur (günlük yeniden dengeleme). İki strateji aynı sembolde ters işlem "
                      "yaparsa hesapta netleşir; işlem ve maliyet olmaz.")
-        real_info, real_note = inflation_between(closes.index[0], closes.index[-1],
-                                                 portfolio_currencies(cash_frames or measured_frames,
-                                                                      body.assumptions)[1])
+        real_info, real_note = period_inflation(closes.index, cash_frames or measured_frames, body.assumptions)
         inflation = real_info["inflation"] if real_info else None
         portfolio["real_total_return"] = real_return(portfolio["total_return"], inflation)
         benchmark["real_total_return"] = real_return(benchmark["total_return"], inflation)
@@ -314,11 +291,11 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
             "benchmark": benchmark,
             "correlation": {"names": names, "matrix": matrix},
             "similar": [{**pair, "a": int(pair["a"]), "b": int(pair["b"])} for pair in similar],
-            "diversification": diversification,
+            "diversification": diversification(sleeves_out, matrix),
             "curves": {"portfolio": weekly_points(account["equity"]), "benchmark": weekly_points(account_bench["equity"]),
                        "sleeves": [sleeve.pop("curve") for sleeve in sleeves_out]},
             "period": "gelistirme",
-            "cutoff": boundary.date().isoformat(),
+            "cutoff": loaded.boundary.date().isoformat(),
             "start": first_day,
             "end": last_day,
             "cost_bps": body.cost_bps,
@@ -327,7 +304,7 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
             "notes": notes,
             "survivorship": survivorship,
             "errors": errors,
-            "failed": failed,
+            "failed": loaded.failed,
             "lookahead": lookahead,
             "trials": count_trials(results_db, "gelistirme", source="ekran"),
         }

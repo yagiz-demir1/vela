@@ -13,7 +13,6 @@ kötü N hisseyi eşit ağırlıkla tut, dönem başında yeniden dengele; liste
   yardımcılarla; açığa satış, ödünç ve tavan/taban kuralı yok (sadece alım, ayda bir işlem).
 """
 
-from concurrent.futures import ThreadPoolExecutor
 from typing import Callable, Literal
 
 import numpy as np
@@ -28,12 +27,11 @@ from vela.engine.portfolio import align_closes
 from vela.metrics import finite_or_none
 from vela.research.evaluate import weekly_points
 from vela.results.db import count_trials, log_trial
-from vela.web.assumptions import Assumptions, cost_note, measured, portfolio_cost, usd_window
+from vela.web.assumptions import Assumptions, cost_note, measured, portfolio_cost
 from vela.web.benchmarks import market_index
-from vela.web.portfolio_measure import portfolio_cash, portfolio_currencies, summary_metrics
-from vela.web.real_returns import inflation_between, real_return
-from vela.web.research_api import final_boundary
-from vela.web.universe import read_frame, universe
+from vela.web.portfolio_measure import measured_frame, period_cash, period_inflation, portfolio_currencies, summary_metrics
+from vela.web.real_returns import real_return
+from vela.web.universe import load_development, universe
 
 MAX_SYMBOLS = 700  # S&P 500 ve eski üyeleri sığsın
 MAX_N = 50
@@ -84,23 +82,9 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
             raise HTTPException(400, f"Faktör testi en fazla {MAX_SYMBOLS} sembolle yapılır ({len(symbols)}).")
 
         # 2) Veri: fiyatlar ve nokta-zamanlı finansal oranlar, aynı anda; sadece geliştirme dönemi.
-        prefetch(symbols)
-
-        def read(symbol: str):
-            return symbol, *read_frame(lambda s: fundamentals_pit.run_with(True, read_daily, s), symbol)
-
-        frames, failed = {}, {}
-        with ThreadPoolExecutor(max_workers=READ_WORKERS) as pool:
-            for symbol, frame, error in pool.map(read, symbols):
-                if error:
-                    failed[symbol] = error
-                else:
-                    frames[symbol] = frame
-        if not frames:
-            raise HTTPException(502, "Hiçbir sembolün verisi yüklenemedi.")
-        boundary = final_boundary(frames)
-        development = {s: f[f.index < boundary] for s, f in frames.items()}
-        development = {s: f for s, f in development.items() if not f.empty}
+        loaded = load_development(lambda symbol: fundamentals_pit.run_with(True, read_daily, symbol), symbols, prefetch,
+                                  "Hiçbir sembolün verisi yüklenemedi.", workers=READ_WORKERS)
+        development = loaded.development
         no_ratio = sorted(s for s, f in development.items() if column not in f or f[column].isna().all())
 
         # 3) Ölçüm para birimindeki kapanışlar.
@@ -109,9 +93,7 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
         measured_frames: dict[str, pd.DataFrame] = {}
         for symbol, frame in development.items():
             try:
-                window, _ = usd_window(frame, symbol, body.assumptions, read_daily)
-                measured_frames[symbol] = window.assign(
-                    close=measured(window, symbol, body.assumptions, read_daily).close)
+                measured_frames[symbol] = measured_frame(frame, symbol, body.assumptions, read_daily)
             except ValueError as exc:
                 errors[symbol] = str(exc)
         if not measured_frames:
@@ -167,12 +149,8 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
         # 5) Maliyet, nakit, hesap.
         costs = portfolio_cost(list(window.columns), body.cost_bps, body.assumptions, read_daily,
                                {s: development[s] for s in window.columns})
-        cash_frames = {s: f.loc[start:] for s, f in measured_frames.items()}
-        cash_frames = {s: f for s, f in cash_frames.items() if not f.empty}
-        cash_returns, risk_free, cash_notes = portfolio_cash(cash_frames, body.assumptions, read_daily)
-        if cash_returns is not None:
-            cash_returns = cash_returns.reindex(window.index).fillna(0.0)
-            risk_free = risk_free.reindex(window.index).fillna(0.0) if risk_free is not None else None
+        cash_returns, risk_free, cash_notes, cash_frames = period_cash(measured_frames, window.index, body.assumptions,
+                                                                       read_daily)
         notes += cash_notes
         sharpe_base = risk_free if risk_free is not None else cash_returns
         runs = {key: run_rebalanced(window, weights, cost_bps=costs, cash_returns=cash_returns)
@@ -231,9 +209,7 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
             notes.append(f"Sonuçlar {body.assumptions.currency} bazında; oranlar yerel tablolardan.")
         notes.append("Pozisyonlar iki dengeleme arasında kendi fiyatıyla büyür; borsadan çıkan hisse son fiyatında "
                      "bekler ve sonraki dengelemede satılır. Açığa satış ve tavan/taban kuralı yok.")
-        real_info, real_note = inflation_between(window.index[0], window.index[-1],
-                                                 portfolio_currencies(cash_frames or measured_frames,
-                                                                      body.assumptions)[1])
+        real_info, real_note = period_inflation(window.index, cash_frames or measured_frames, body.assumptions)
         inflation = real_info["inflation"] if real_info else None
         for part in parts.values():
             part["metrics"]["real_total_return"] = real_return(part["metrics"]["total_return"], inflation)
@@ -257,9 +233,9 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
                        "values": {s: finite_or_none(values.at[last, s]) for s in latest_names}},
             "history": history,
             "survivorship": survivorship,
-            "period": "gelistirme", "cutoff": _day(boundary), "start": first_day, "end": last_day,
+            "period": "gelistirme", "cutoff": _day(loaded.boundary), "start": first_day, "end": last_day,
             "cost_bps": body.cost_bps, "assumptions": body.assumptions.model_dump(),
-            "notes": notes, "errors": errors, "failed": failed,
+            "notes": notes, "errors": errors, "failed": loaded.failed,
             "trials": count_trials(results_db, "gelistirme", source="ekran"),
         }
 

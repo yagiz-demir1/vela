@@ -1,4 +1,5 @@
-"""Çok sembollü testlerin ortak adımları (G-713): listenin sembolleri (eski üyeler dahil) ve verinin okunması.
+"""Çok sembollü testlerin ortak adımları (G-713, G-716): listenin sembolleri (eski üyeler dahil), verinin okunması
+ve geliştirme dönemine kırpılması, hayatta kalma notu.
 
 Toplu test (`batch_api`), strateji karması (`portfolio_api`) ve faktör testi (`factor_api`) aynı kuralı kullanır:
 - Hayatta kalma yanılgısı (07.12): endeks listesinde eski üyeler de teste girer; herkes sadece üye olduğu günlerde
@@ -8,6 +9,7 @@ Toplu test (`batch_api`), strateji karması (`portfolio_api`) ve faktör testi (
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from typing import Callable
 
@@ -17,6 +19,7 @@ from fastapi import HTTPException
 import vela.ui.watchlists as watchlists
 from vela.data import membership
 from vela.data.symbols import get_symbol
+from vela.web.research_api import final_boundary
 
 
 @dataclass
@@ -55,3 +58,62 @@ def read_frame(read: Callable[[str], pd.DataFrame], symbol: str) -> tuple[pd.Dat
     except Exception as exc:  # indirilemeyen sembol atlanır; cevapta nedeniyle listelenir
         return None, f"Veri yüklenemedi: {getattr(exc, 'detail', None) or exc}"
     return frame, ("Veri yüklenemedi." if frame.empty else None)
+
+
+@dataclass
+class Development:
+    """Okunan veri ve geliştirme dönemi (final sınırından önceki günler)."""
+    frames: dict[str, pd.DataFrame]  # okunan bütün veri
+    development: dict[str, pd.DataFrame]  # geliştirme döneminde verisi olan semboller
+    boundary: pd.Timestamp  # final döneminin ilk günü
+    failed: dict[str, str]  # okunamayan sembol → neden
+    late: dict[str, str]  # bütün verisi final döneminde olan sembol (ör. yeni halka arz) → neden
+    warnings: dict[str, list[str]]  # sembol → veri temizliğinin notları (`data.quality`)
+
+
+def load_development(read: Callable[[str], pd.DataFrame], symbols: list[str],
+                     prefetch: Callable[[list[str]], None], empty_message: str, workers: int = 1) -> Development:
+    """Sembolleri okur (eskimişler önce aynı anda indirilir) ve geliştirme dönemine kırpar. Hiçbiri okunamazsa 502."""
+    prefetch(list(symbols))
+    if workers > 1:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            results = list(pool.map(lambda symbol: read_frame(read, symbol), symbols))
+    else:
+        results = [read_frame(read, symbol) for symbol in symbols]
+    frames, failed, warnings = {}, {}, {}
+    for symbol, (frame, reason) in zip(symbols, results):
+        if frame is not None and frame.attrs.get("veri_uyarilari"):
+            warnings[symbol] = list(frame.attrs["veri_uyarilari"])
+        if reason:
+            failed[symbol] = reason
+        else:
+            frames[symbol] = frame
+    if not frames:
+        raise HTTPException(502, empty_message)
+    boundary = final_boundary(frames)
+    development, late = {}, {}
+    for symbol, frame in frames.items():
+        part = frame[frame.index < boundary]
+        if part.empty:
+            late[symbol] = (f"Verisi {frame.index[0].date().isoformat()} tarihinde başlıyor; geliştirme "
+                            f"dönemi {boundary.date().isoformat()} tarihinde bitti.")
+        else:
+            development[symbol] = part
+    return Development(frames, development, boundary, failed, late, warnings)
+
+
+def survivorship_text(index: str, since: pd.Timestamp, events: pd.DataFrame | None, tested, current: set[str]) -> str | None:
+    """Endeks listesinin hayatta kalma notu: üyelik geçmişi `since`'ten başlamıyorsa onu söyler; başlıyorsa fiyatı
+    bulunamayan (teste giremeyen) eski üyeleri sayar (G-362). İkisi de yoksa None."""
+    text = membership.survivorship_note(index, since)
+    if text is None:
+        missing = [symbol for symbol in membership.former_members(index, events=events, since=since)
+                   if symbol not in tested and symbol not in current]
+        text = membership.missing_former_note(index, missing)
+    return text
+
+
+def lookahead_found(result: dict) -> bool:
+    """Çalıştırıcının ileriye bakma denetimi bir gün bile bulduysa True (sonuç sembol → günler ya da tek liste)."""
+    looked = result.get("lookahead") or {}
+    return any(len(days) > 0 for days in (looked.values() if isinstance(looked, dict) else [looked]))

@@ -10,6 +10,7 @@ sembollerinde çalıştırır; sembol başına sonucu al-tut'la yan yana döndü
 """
 
 import statistics
+from dataclasses import dataclass, field
 from typing import Callable
 
 import pandas as pd
@@ -30,8 +31,7 @@ from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, eff
 from vela.web.history_api import remember
 from vela.web.portfolio_measure import lag_for_execution, portfolio_cash, portfolio_currencies
 from vela.web.real_returns import inflation_between, real_return
-from vela.web.research_api import final_boundary
-from vela.web.universe import read_frame, universe
+from vela.web.universe import Universe, load_development, lookahead_found, survivorship_text, universe
 from vela.web.risk_settings import RiskSettings, limit_drawdown, risk_notes, risk_summary, sized_positions, stored_assumptions
 import vela.data.fundamentals_pit as fundamentals_pit
 from vela.validation.cross_symbol import summarize as cross_summary
@@ -87,6 +87,157 @@ def symbol_row(symbol: str, close: pd.Series, positions: pd.Series, cost_bps: fl
     }
 
 
+@dataclass
+class _Measured:
+    """Sembol satırlarının ölçümü (G-716: `strategy_batch`'ten ayrıldı)."""
+    rows: list[dict] = field(default_factory=list)
+    frames: dict[str, pd.DataFrame] = field(default_factory=dict)  # ölçüm parasındaki mumlar (portföy özeti için)
+    costs: dict = field(default_factory=dict)  # sembol → kullanılan maliyet (hacme göreyse günlük seri, G-310)
+    notes: list[str] = field(default_factory=list)
+    real_missing: list[tuple[str, str]] = field(default_factory=list)
+    blocked: list[str] = field(default_factory=list)  # açığa satışı kapalı piyasada kısa pozisyonu 0'a çekilenler
+    locked: list[str] = field(default_factory=list)  # tavan/taban yüzünden işlemi ertesi güne kalanlar (G-169)
+    late_fx: list[tuple[str, pd.Timestamp]] = field(default_factory=list)  # USD ölçümünde dönemi kısalanlar
+
+
+def measure_symbols(body: StrategyBatch, development: dict[str, pd.DataFrame], positions: dict[str, pd.Series],
+                    raw_positions: dict[str, pd.Series], errors: dict[str, str],
+                    read_daily: Callable[[str], pd.DataFrame], excess: dict | None) -> _Measured:
+    """G-111: her sembol kendi ölçüm serisiyle (USD çevrimi, açılış fiyatı); sembol satırları ve portföy özetinin girdisi.
+
+    `positions` portföy özetinin pozisyonlarıyla, `raw_positions` risk kuralsız (ama piyasa kurallı) pozisyonlarla,
+    `development` USD ölçümünde kısalan dönemle güncellenir. Ölçülemeyen sembol `errors`'a yazılır ve çıkarılır.
+    """
+    out = _Measured()
+    inflations: dict[tuple, tuple] = {}  # (para birimi, ilk gün, son gün) → (bilgi, not): dosya bir kez okunur
+    for symbol, series in list(positions.items()):
+        try:
+            # USD ölçümünde sembolün dönemi kurun ilk gününden başlar (gerçek veri 06.12: BIST 2000, USDTRY 2005).
+            window, window_note = usd_window(development[symbol], symbol, body.assumptions, read_daily)
+            close, options, risk_free, symbol_notes = measured(window, symbol, body.assumptions, read_daily)
+            # 07.12: piyasaya göre koşullar (seçiliyse): açığa satış kısıtı ve sembolün maliyeti.
+            series, short_note = allowed_positions(series, symbol, body.assumptions)
+            raw_positions[symbol] = allowed_positions(raw_positions[symbol], symbol, body.assumptions)[0]
+            # G-169: tavan/taban (seçiliyse) yerel fiyatla; risk kurallarından sonra. Portföy özeti "ertesi gün
+            # açılışı"nda ertesi kapanıştan dolar: kilidi ayrı ölçülür (sembol satırı açılıştan).
+            summary_series = limited_positions(series, development[symbol], symbol, body.assumptions,
+                                               portfolio=True)[0]
+            raw_positions[symbol] = limited_positions(raw_positions[symbol], development[symbol], symbol,
+                                                      body.assumptions, portfolio=True)[0]
+            series, limit_note = limited_positions(series, development[symbol], symbol, body.assumptions)
+            out.costs[symbol] = effective_cost(symbol, body.cost_bps, body.assumptions, development[symbol],
+                                               read_daily)  # G-310: yerel, kırpılmamış geçmiş
+            row = symbol_row(symbol, close, series, out.costs[symbol], options, risk_free, None, excess)
+        except ValueError as exc:  # sembolün verisi ölçülemiyor (ör. sıfır/negatif fiyat): diğerleri sürer
+            errors[symbol] = str(exc)
+            del positions[symbol]
+            continue
+        key = (measure_currency(symbol, body.assumptions), close.index[0], close.index[-1])
+        if key not in inflations:
+            inflations[key] = inflation_between(key[1], key[2], key[0])
+        info, real_note = inflations[key]
+        if info is None:
+            out.real_missing.append((symbol, real_note))
+        else:
+            row["real_total_return"] = real_return(row["total_return"], info["inflation"])
+            row["bench_real_total_return"] = real_return(row["bench_total_return"], info["inflation"])
+        out.rows.append(row)
+        positions[symbol] = summary_series  # portföy özeti de kısıtlı pozisyonlarla
+        if short_note:
+            out.blocked.append(symbol)
+        if limit_note:
+            out.locked.append(symbol)
+        if window_note:
+            out.late_fx.append((window.attrs["kur_sembolu"], window.index[0]))
+            development[symbol], positions[symbol] = window, summary_series.loc[window.index]
+        out.frames[symbol] = development[symbol].assign(close=close)
+        out.notes += [f"{symbol}: {text}" for text in symbol_notes if "açılış fiyatı yoktu" in text]
+        out.notes += [text for text in symbol_notes if "faiz verisi" in text and text not in out.notes]  # para başına bir kez
+    return out
+
+
+def row_notes(body: StrategyBatch, done: _Measured, members: Universe, development: dict[str, pd.DataFrame]
+              ) -> tuple[list[str], str | None]:
+    """Sembol satırlarının notları ve hayatta kalma uyarısı (G-360: sayfada ayrı kutuda gösterilir)."""
+    notes, survivorship = [], None
+    if done.late_fx:
+        fx_names = ", ".join(sorted({name for name, _ in done.late_fx}))
+        latest = max(day for _, day in done.late_fx).date().isoformat()
+        notes.append(f"{body.assumptions.currency} ölçümü {len(done.late_fx)} sembolde kurun başladığı günden başladı "
+                     f"({fx_names}; en geç {latest}); önceki günler çevrilemez.")
+    if members.index is not None:
+        tested_former = [row["symbol"] for row in done.rows if row["symbol"] in members.former]
+        if tested_former:
+            notes.append(f"{len(tested_former)} eski üye teste girdi; sadece endekste oldukları günlerde pozisyon "
+                         f"alabildiler ({', '.join(tested_former[:5])}{'…' if len(tested_former) > 5 else ''}).")
+        first_day = min(frame.index[0] for frame in development.values())
+        if (text := survivorship_text(body.universe, first_day, members.events, development, members.current)):
+            notes.append(text)
+            survivorship = text
+    if done.blocked:
+        notes.append(f"BIST hisselerinde açığa satış bireysel yatırımcıya kapalı sayıldı: {len(done.blocked)} sembolde "
+                     "kısa pozisyon nakitte beklendi.")
+    if done.locked:
+        notes.append(f"Tavan/taban kuralı: {len(done.locked)} sembolde kilitli günde alım ya da satım yapılamadı; "
+                     "işlem ertesi güne kaldı.")
+    if (text := cost_note([row["symbol"] for row in done.rows], body.assumptions, done.costs)):
+        notes.append(text)
+    if done.real_missing and len(done.real_missing) == len(done.rows):
+        notes.append(done.real_missing[0][1])
+    elif done.real_missing:
+        symbol, reason = done.real_missing[0]
+        notes.append(f"Reel getiri {len(done.real_missing)} sembolde hesaplanmadı (ör. {symbol}: "
+                     f"{reason.removeprefix('Reel getiri hesaplanmadı: ')})")
+    return notes, survivorship
+
+
+def portfolio_summary(body: StrategyBatch, done: _Measured, positions: dict[str, pd.Series],
+                      raw_positions: dict[str, pd.Series], development: dict[str, pd.DataFrame],
+                      read_daily: Callable[[str], pd.DataFrame], notes: list[str]):
+    """Eşit ağırlıklı portföy özeti (G-123: araştırmayla ortak hesap, `portfolio_measure`): (sonuç, durma günü,
+    sınırsız sonuç). Kapanış fiyatıyla; ertesi gün açılışı seçiliyse pozisyonlar bir gün geciktirilir; boştaki para
+    faiz kazanır, Sharpe ölçüm parasının faizine göre. Notlar `notes`'a eklenir."""
+    portfolio_positions, lag_notes = lag_for_execution(positions, body.assumptions)
+    notes += lag_notes
+    if body.assumptions.currency != "local":
+        notes.append(f"Sonuçlar {body.assumptions.currency} bazında; sinyaller yerel fiyattan hesaplandı.")
+    if body.assumptions.borrow_bps:
+        notes.append("Portföy özeti ödünç maliyetini içermez; sembol satırları içerir.")
+    cash_returns, risk_free, cash_notes = portfolio_cash(done.frames, body.assumptions, read_daily)
+    notes += [text for text in cash_notes if text not in notes]  # faiz verisi notu satırlardan gelmiş olabilir
+    costs = portfolio_cost(done.frames, body.cost_bps, body.assumptions, read_daily, development)  # 07.12
+
+    def portfolio_result(chosen: dict[str, pd.Series]) -> dict:
+        return evaluate_candidate(done.frames, chosen, costs, cash_returns=cash_returns, risk_free=risk_free)
+
+    portfolio = portfolio_result(portfolio_positions)
+    halted, without = None, None
+    if body.risk.active:
+        # Azami düşüş sınırı portföyün sermayesine bakar: aşıldığı günden sonra bütün semboller nakitte.
+        closes = align_closes(done.frames)
+
+        def portfolio_equity(weights: pd.DataFrame) -> pd.Series:
+            return run_portfolio(closes, weights, cost_bps=costs, cash_returns=cash_returns)["equity"]
+
+        weights = portfolio_weights(closes, portfolio_positions)
+        _, _, halted = limit_drawdown(weights, portfolio_equity, body.risk)
+        if halted is not None:
+            portfolio_positions = {symbol: series.where(series.index < halted, 0.0)
+                                   for symbol, series in portfolio_positions.items()}
+            portfolio = portfolio_result(portfolio_positions)
+        plain_positions, _ = lag_for_execution({symbol: raw_positions[symbol] for symbol in portfolio_positions},
+                                               body.assumptions)
+        plain = portfolio_result(plain_positions)["metrics"]
+        without = {key: finite_or_none(plain[key]) for key in SUMMARY_KEYS}
+        notes += risk_notes(body.risk, None, None)
+        if body.risk.max_drawdown_pct is not None:
+            notes.append(f"Azami düşüş sınırı portföy özetine uygulanır (%{body.risk.max_drawdown_pct:g}); "
+                         "sembol satırlarında sadece zarar kes ve boyut var."
+                         + (f" Sınır {halted.date().isoformat()} tarihinde aşıldı; sonrasında işlem yapılmadı."
+                            if halted is not None else ""))
+    return portfolio, halted, without
+
+
 def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame], results_db: str,
                           prefetch: Callable[[list[str]], None] = lambda symbols: None,
                           check_own_page: Callable[[Request], None], runner: Callable | None = None) -> None:
@@ -106,34 +257,10 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         listed = len(members.symbols) - len(members.former)
         if listed > MAX_SYMBOLS:
             raise HTTPException(400, f"Toplu test en fazla {MAX_SYMBOLS} sembolle yapılır ({body.universe}: {listed}).")
-        point_in_time, events, current_members, former = (members.index is not None, members.events, members.current,
-                                                          members.former)
-        symbols = members.symbols
-
-        frames, failed, failed_reasons, data_warnings = {}, [], {}, {}
-        prefetch(list(symbols))  # eskimiş semboller aynı anda indirilir (08.12)
-        for symbol in symbols:
-            frame, reason = read_frame(read_daily, symbol)
-            if frame is not None and frame.attrs.get("veri_uyarilari"):  # veri temizliğinin notları (data.quality)
-                data_warnings[symbol] = list(frame.attrs["veri_uyarilari"])
-            if reason:
-                failed.append(symbol)
-                failed_reasons[symbol] = reason
-            else:
-                frames[symbol] = frame
-        if not frames:
-            raise HTTPException(502, f"{body.universe} listesindeki hiçbir sembolün verisi yüklenemedi.")
-
-        boundary = final_boundary(frames)
-        development = {}
-        for symbol, frame in frames.items():
-            part = frame[frame.index < boundary]
-            if part.empty:
-                failed.append(symbol)  # sembolün bütün verisi final döneminde (ör. yeni halka arz)
-                failed_reasons[symbol] = (f"Verisi {frame.index[0].date().isoformat()} tarihinde başlıyor; geliştirme "
-                                          f"dönemi {boundary.date().isoformat()} tarihinde bitti.")
-            else:
-                development[symbol] = part
+        loaded = load_development(read_daily, members.symbols, prefetch,
+                                  f"{body.universe} listesindeki hiçbir sembolün verisi yüklenemedi.")
+        failed_reasons = {**loaded.failed, **loaded.late}  # sembol → neden (indirilemedi, final döneminde başlıyor)
+        development = loaded.development
         if not development:
             raise HTTPException(400, f"{body.universe} listesinde geliştirme döneminde veri yok.")
 
@@ -144,10 +271,10 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         positions = result["positions"]
         if not positions:
             raise HTTPException(400, "Strateji hiçbir sembolde çalışmadı.")
-        if point_in_time:
+        if members.index is not None:
             for symbol, series in list(positions.items()):
-                mask = membership.member_mask(body.universe, symbol, series.index, current=symbol in current_members,
-                                              events=events)
+                mask = membership.member_mask(body.universe, symbol, series.index,
+                                              current=symbol in members.current, events=members.events)
                 positions[symbol] = series.where(mask.to_numpy(), 0.0)
         # Risk kuralları: zarar kes ve işlem başına risk her sembolde kendi yerel mumlarıyla (engine/risk.py).
         raw_positions = dict(positions)
@@ -160,97 +287,14 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                 if info["avg_size"] is not None:
                     risk_info["sizes"] += [info["avg_size"]] * (info["trades"] or 0)
 
-        # G-111: her sembol kendi ölçüm serisiyle (USD çevrimi, açılış fiyatı). Çevrilemeyen sembol hata listesine girer.
         errors = dict(result.get("errors") or {})
-        notes: list[str] = []
-        survivorship = None  # G-360: hayatta kalma uyarısı sayfada ayrı kutuda gösterilir
-        rows, measured_frames = [], {}
         excess: dict[str, pd.Series] | None = {} if body.cross else None  # G-540
-        row_costs: dict = {}  # sembol → kullanılan maliyet (hacme göreyse günlük seri, G-310)
-        inflations: dict[tuple, tuple] = {}  # (para birimi, ilk gün, son gün) → (bilgi, not): dosya bir kez okunur
-        real_missing: list[tuple[str, str]] = []
-        blocked: list[str] = []  # açığa satışı kapalı piyasada kısa pozisyonu 0'a çekilen semboller (07.12)
-        locked: list[str] = []  # tavan/taban yüzünden işlemi ertesi güne kalan semboller (G-169)
-        late_fx: list[tuple[str, pd.Timestamp]] = []  # USD ölçümünde dönemi kurun başladığı güne kısalan semboller
-        for symbol, series in list(positions.items()):
-            try:
-                # USD ölçümünde sembolün dönemi kurun ilk gününden başlar (gerçek veri 06.12: BIST 2000, USDTRY 2005).
-                window, window_note = usd_window(development[symbol], symbol, body.assumptions, read_daily)
-                close, options, risk_free, symbol_notes = measured(window, symbol, body.assumptions, read_daily)
-                # 07.12: piyasaya göre koşullar (seçiliyse): açığa satış kısıtı ve sembolün maliyeti.
-                series, short_note = allowed_positions(series, symbol, body.assumptions)
-                raw_positions[symbol] = allowed_positions(raw_positions[symbol], symbol, body.assumptions)[0]
-                # G-169: tavan/taban (seçiliyse) yerel fiyatla; risk kurallarından sonra. Portföy özeti "ertesi gün
-                # açılışı"nda ertesi kapanıştan dolar: kilidi ayrı ölçülür (sembol satırı açılıştan).
-                summary_series = limited_positions(series, development[symbol], symbol, body.assumptions,
-                                                   portfolio=True)[0]
-                raw_positions[symbol] = limited_positions(raw_positions[symbol], development[symbol], symbol,
-                                                          body.assumptions, portfolio=True)[0]
-                series, limit_note = limited_positions(series, development[symbol], symbol, body.assumptions)
-                row_costs[symbol] = effective_cost(symbol, body.cost_bps, body.assumptions, development[symbol],
-                                                   read_daily)  # G-310: yerel, kırpılmamış geçmiş
-                row = symbol_row(symbol, close, series, row_costs[symbol], options, risk_free, None, excess)
-            except ValueError as exc:  # sembolün verisi ölçülemiyor (ör. sıfır/negatif fiyat): diğerleri sürer
-                errors[symbol] = str(exc)
-                del positions[symbol]
-                continue
-            key = (measure_currency(symbol, body.assumptions), close.index[0], close.index[-1])
-            if key not in inflations:
-                inflations[key] = inflation_between(key[1], key[2], key[0])
-            info, real_note = inflations[key]
-            if info is None:
-                real_missing.append((symbol, real_note))
-            else:
-                row["real_total_return"] = real_return(row["total_return"], info["inflation"])
-                row["bench_real_total_return"] = real_return(row["bench_total_return"], info["inflation"])
-            rows.append(row)
-            positions[symbol] = summary_series  # portföy özeti de kısıtlı pozisyonlarla
-            if short_note:
-                blocked.append(symbol)
-            if limit_note:
-                locked.append(symbol)
-            if window_note:
-                late_fx.append((window.attrs["kur_sembolu"], window.index[0]))
-                development[symbol], positions[symbol] = window, summary_series.loc[window.index]
-            measured_frames[symbol] = development[symbol].assign(close=close)
-            notes += [f"{symbol}: {text}" for text in symbol_notes if "açılış fiyatı yoktu" in text]
-            notes += [text for text in symbol_notes if "faiz verisi" in text and text not in notes]  # para başına bir kez
+        done = measure_symbols(body, development, positions, raw_positions, errors, read_daily, excess)
+        rows = done.rows
         if not rows:
             raise HTTPException(400, "Hiçbir sembol test edilemedi: " + "; ".join(errors.values()))
-        if late_fx:
-            fx_names = ", ".join(sorted({name for name, _ in late_fx}))
-            latest = max(day for _, day in late_fx).date().isoformat()
-            notes.append(f"{body.assumptions.currency} ölçümü {len(late_fx)} sembolde kurun başladığı günden başladı "
-                         f"({fx_names}; en geç {latest}); önceki günler çevrilemez.")
-        if point_in_time:
-            tested_former = [row["symbol"] for row in rows if row["symbol"] in former]
-            if tested_former:
-                notes.append(f"{len(tested_former)} eski üye teste girdi; sadece endekste oldukları günlerde pozisyon "
-                             f"alabildiler ({', '.join(tested_former[:5])}{'…' if len(tested_former) > 5 else ''}).")
-            first_day = min(frame.index[0] for frame in development.values())
-            if (text := membership.survivorship_note(body.universe, first_day)):
-                notes.append(text)
-                survivorship = text
-            else:  # G-362: geçmişi olan listede fiyatı bulunamayan eski üyeler
-                missing = [s for s in membership.former_members(body.universe, events=events, since=first_day)
-                           if s not in development and s not in current_members]  # katalogda yok ya da yüklenemedi
-                if (text := membership.missing_former_note(body.universe, missing)):
-                    notes.append(text)
-                    survivorship = text
-        if blocked:
-            notes.append(f"BIST hisselerinde açığa satış bireysel yatırımcıya kapalı sayıldı: {len(blocked)} sembolde "
-                         "kısa pozisyon nakitte beklendi.")
-        if locked:
-            notes.append(f"Tavan/taban kuralı: {len(locked)} sembolde kilitli günde alım ya da satım yapılamadı; "
-                         "işlem ertesi güne kaldı.")
-        if (text := cost_note([row["symbol"] for row in rows], body.assumptions, row_costs)):
-            notes.append(text)
-        if real_missing and len(real_missing) == len(rows):
-            notes.append(real_missing[0][1])
-        elif real_missing:
-            symbol, reason = real_missing[0]
-            notes.append(f"Reel getiri {len(real_missing)} sembolde hesaplanmadı (ör. {symbol}: "
-                         f"{reason.removeprefix('Reel getiri hesaplanmadı: ')})")
+        extra_notes, survivorship = row_notes(body, done, members, development)
+        notes = done.notes + extra_notes
         rows.sort(key=lambda row: (row["sharpe"] is None, -(row["sharpe"] or 0.0), row["symbol"]))
         log_trials(results_db, [{  # her sembol bir deneme; tek işlemde yazılır (08.12)
             "ticker": row["symbol"], "strategy": f"python:{result['name']}", "params": result["params"],
@@ -259,57 +303,15 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             "period": "gelistirme", "source": "ekran",
         } for row in rows])
 
-        # Portföy özeti (G-123: araştırmayla ortak hesap, `portfolio_measure`): kapanış fiyatıyla; ertesi gün açılışı
-        # seçiliyse pozisyonlar bir gün geciktirilir; boştaki para faiz kazanır, Sharpe ölçüm parasının faizine göre.
-        portfolio_positions, lag_notes = lag_for_execution(positions, body.assumptions)
-        notes += lag_notes
-        if body.assumptions.currency != "local":
-            notes.append(f"Sonuçlar {body.assumptions.currency} bazında; sinyaller yerel fiyattan hesaplandı.")
-        if body.assumptions.borrow_bps:
-            notes.append("Portföy özeti ödünç maliyetini içermez; sembol satırları içerir.")
-        portfolio_currency = portfolio_currencies(measured_frames, body.assumptions)[1]
-        cash_returns, risk_free, cash_notes = portfolio_cash(measured_frames, body.assumptions, read_daily)
-        notes += [text for text in cash_notes if text not in notes]  # faiz verisi notu satırlardan gelmiş olabilir
-        portfolio_costs = portfolio_cost(measured_frames, body.cost_bps, body.assumptions, read_daily,
-                                         development)  # 07.12
-
-        def portfolio_result(chosen: dict[str, pd.Series]) -> dict:
-            return evaluate_candidate(measured_frames, chosen, portfolio_costs, cash_returns=cash_returns,
-                                      risk_free=risk_free)
-
-        portfolio = portfolio_result(portfolio_positions)
-        halted, without = None, None
-        if body.risk.active:
-            # Azami düşüş sınırı portföyün sermayesine bakar: aşıldığı günden sonra bütün semboller nakitte.
-            closes = align_closes(measured_frames)
-
-            def portfolio_equity(weights: pd.DataFrame) -> pd.Series:
-                return run_portfolio(closes, weights, cost_bps=portfolio_costs, cash_returns=cash_returns)["equity"]
-
-            weights = portfolio_weights(closes, portfolio_positions)
-            limited, _, halted = limit_drawdown(weights, portfolio_equity, body.risk)
-            if halted is not None:
-                portfolio_positions = {symbol: series.where(series.index < halted, 0.0)
-                                       for symbol, series in portfolio_positions.items()}
-                portfolio = portfolio_result(portfolio_positions)
-            plain_positions, _ = lag_for_execution({symbol: raw_positions[symbol] for symbol in portfolio_positions},
-                                                   body.assumptions)
-            plain = portfolio_result(plain_positions)["metrics"]
-            without = {key: finite_or_none(plain[key]) for key in SUMMARY_KEYS}
-            notes += risk_notes(body.risk, None, None)
-            if body.risk.max_drawdown_pct is not None:
-                notes.append(f"Azami düşüş sınırı portföy özetine uygulanır (%{body.risk.max_drawdown_pct:g}); "
-                             "sembol satırlarında sadece zarar kes ve boyut var."
-                             + (f" Sınır {halted.date().isoformat()} tarihinde aşıldı; sonrasında işlem yapılmadı."
-                                if halted is not None else ""))
+        portfolio, halted, without = portfolio_summary(body, done, positions, raw_positions, development, read_daily,
+                                                       notes)
+        portfolio_currency = portfolio_currencies(done.frames, body.assumptions)[1]
         portfolio_info, portfolio_real_note = inflation_between(portfolio["first_date"], portfolio["last_date"],
                                                                 portfolio_currency)
-        if portfolio_info is None and not real_missing:
+        if portfolio_info is None and not done.real_missing:
             notes.append(portfolio_real_note)
         sharpes = [row["sharpe"] for row in rows if row["sharpe"] is not None]
         bench_sharpes = [row["bench_sharpe"] for row in rows if row["bench_sharpe"] is not None]
-        lookahead = result.get("lookahead") or {}
-        looked = lookahead.values() if isinstance(lookahead, dict) else [lookahead]
         start = min(frame.index[0] for frame in development.values()).date().isoformat()
         end = max(frame.index[-1] for frame in development.values()).date().isoformat()
         portfolio_metrics = {key: finite_or_none(portfolio["metrics"][key]) for key in SUMMARY_KEYS}
@@ -328,7 +330,7 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             "direction": result["direction"],
             "universe": body.universe,
             "period": "gelistirme",
-            "cutoff": boundary.date().isoformat(),
+            "cutoff": loaded.boundary.date().isoformat(),
             "start": start,
             "end": end,
             "rows": rows,
@@ -350,10 +352,10 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             "risk": risk_summary(body.risk, {"trades": risk_info["trades"], "stops": risk_info["stops"],
                                              "avg_size": statistics.mean(risk_info["sizes"]) if risk_info["sizes"] else None},
                                  halted, without),
-            "failed": failed,
+            "failed": list(failed_reasons),
             "failed_reasons": failed_reasons,
-            "data_warnings": data_warnings,  # sembol → veri uyarıları (düzeltilen birim kırılması, şüpheli günler …)  # sembol → neden (indirilemedi, geliştirme döneminden sonra başlıyor)
-            "lookahead": any(len(days) > 0 for days in looked),
+            "data_warnings": loaded.warnings,  # sembol → veri uyarıları (düzeltilen birim kırılması, şüpheli günler …)
+            "lookahead": lookahead_found(result),
             "trials": count_trials(results_db, "gelistirme", source="ekran"),
             # G-540: başka sembollerde al-tut'u yenme oranı; keşif sembolleri sayılmaz, benzerlikle düzeltilmiş şans
             "cross": cross_summary(rows, pd.DataFrame(excess), set(body.discovery)) if excess is not None else None,
