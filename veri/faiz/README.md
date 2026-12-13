@@ -18,6 +18,14 @@ ya da akla yatkın olmayan değer verirse o dosya yazılmaz.
 | `GBP.csv` | Bank of England Bank Rate (G-426; dosyanın tamamı BIS'ten, elle girilen satır yok) | BIS `WS_CBPOL` `D.GB` (kaynağı: bankofengland.co.uk → Bank Rate) |
 | `JPY.csv` | Bank of Japan politika faizi (G-426; dosyanın tamamı BIS'ten) | BIS `WS_CBPOL` `D.JP` (kaynağı: boj.or.jp) |
 
+## Eski kararlar (`gecmis/`, G-743)
+
+`gecmis/<PARA>.csv` aynı biçimdedir ve ana dosyanın ilk gününden **önceki** kararları taşır (1999'dan beri). Sadece
+nedensellik tablosunun `faiz:<PARA>` sütunları okur (olay sayısı yetsin diye); nakit getirisi, grafik göstergesi ve
+reel faiz ana dosyadan okur, backtest sonuçları değişmez. `python -m vela.data.rates_fetch` dosya yoksa bir kez
+indirir, varsa dokunmaz. Kaynaklar: TRY → BIS `WS_CBPOL` `D.TR`; EUR → FRED `ECBDFR`; USD → FRED `DFEDTAR`
+(2008'den önceki tek hedef). GBP ve JPY ana dosyaları zaten 1999'dan başlar.
+
 ## Bilinen sınırlar
 
 - **GBP ve JPY (G-426):** bu dosyalar gelmeden önce Londra ve Tokyo varlıklarında nakit getirisi 0 sayılıyordu ("faiz verisi yok" notuyla). Artık boşta nakit BoE / BoJ faizini kazanır; bu varlıkların backtest sonuçları nakitte kalınan dönemler kadar değişir. BoE ve BoJ faizi grafik göstergesi olarak sunulmaz; sadece nedensellik tablosunda (`faiz:GBP`, `faiz:JPY`) durur.
@@ -29,3 +37,4 @@ ya da akla yatkın olmayan değer verirse o dosya yazılmaz.
 - Faiz değişikliğinden sonra yeni bir karar eklenmezse son değer geçerli kalır; dosyalar her faiz kararından sonra güncellenmeli.
 - **JPY:** BIS bazı BoJ kararlarını yürürlük gününe yazar (ör. 24 Ocak 2025 kararı dosyada 27 Ocak); 2001–2006 ve 2013–2016 arasındaki miktar hedefli dönemlerde politika faizi tek bir sayı değildi, BIS'in yazdığı değer kullanılır. 2000'den beri 14 değişiklik var: olay ölçümü için yetersiz.
 - **GBP:** 2000'den beri 29 artırım, 28 indirim (12.12.2026); olay ölçümü eşiğinin (30) hemen altında.
+- **TRY eski kararlar:** 20 Mayıs 2010'dan önce politika faizi gecelik borçlanma faiziydi; o gün bir hafta repoya geçiş seride bir artırım gibi görünür (gerçek bir sıkılaştırma değildi). Akla yatkın olmayan değerlerin (2001 krizi) olduğu günler ve öncesi alınmaz.

@@ -1604,3 +1604,8 @@ Test denetiminin ikinci turunda testlerde silinecek kayda değer bir şey kalmad
 ## 13.12: Nedensellik ayrım tarihi ayarlanabilir, varsayılan stratejilerin final sınırı (G-740)
 
 Yağız bulma döneminin 2024'e kadar uzamasını ve ayarlanabilmesini istedi. Varsayılan ayrım `config.HOLDOUT_START` (2024-11-29) seçildi, 2025-01-01 değil: iki araç aynı görülmemiş dönemi kullanır, 29.11–31.12.2024 arası biri için bulma, öbürü için final olmaz. Bedeli: doğrulama ~2 yıl (eskiden ~9 yıl); olay sayısı ~4,5 kat azalır, n < 30 olan zincir "belirsiz" kalır ve tek bir piyasa dönemi sonucu belirleyebilir. Ayar 2005-01-01 ile "bugün − 1 yıl" arasında. Kayıt satırı kendi ayrımını saklar (`split`); eski satırlar 2018 ayrımıyla ölçüldü ve öyle gösterilir, yeniden hesaplanmaz: 2018–2024 artık bulma verisidir, aynı zinciri yeniden ölçmek yeni bir denemedir ve FDR ailesine girer. Ayrımı sık değiştirip aynı zinciri denemek doğrulama dönemini tüketir (veri gözetleme). Gemini'nin bilgi kesimi yeni doğrulama dönemine daha az uzanır: öneri "kirlenmesi" azalır.
+
+## 13.12: Eski faiz kararları ayrı dosyada, sadece nedensellik tablosu okur (G-743)
+
+Faiz dosyaları (`veri/faiz/<PARA>.csv`) nakit getirisini de belirler; geçmişe uzatmak eski backtest sonuçlarını değiştirirdi ve elle girilen satırlarla kaynak (BIS / FRED) ayrışabilirdi. Yağız'ın kararı: sadece nedensellik tablosunda uzat. Eski kararlar `veri/faiz/gecmis/` altında durur, yalnız ana dosyanın ilk gününden önceki satırları kullanılır. TRY'de 20.05.2010 öncesi politika faizi gecelik borçlanma faiziydi; o gün bir hafta repoya geçiş (6,50 → 7,00) seride artırım gibi görünür (bilinen sınır, README'de).
+

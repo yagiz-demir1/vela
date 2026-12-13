@@ -12,6 +12,7 @@ import pandas as pd
 
 # src/vela/data/rates.py → depo kökü üç klasör yukarıda.
 _REPO_RATES_DIR = Path(__file__).resolve().parents[3] / "veri" / "faiz"
+HISTORY_FOLDER = "gecmis"  # G-743: ana dosyanın ilk gününden önceki kararlar (faiz klasörünün altında)
 
 
 # Kodundan para birimi anlaşılmayan endeksler (07.12). Katalogla aynı olmalı (tests/test_symbol_universe.py).
@@ -54,7 +55,24 @@ def load_rates(currency: str, rates_dir: str | os.PathLike | None = None) -> pd.
     iki kez) `ValueError` verir: bozuk bir dosyanın sessizce "faiz yok" sayılması sonuçları yanlış gösterir.
     """
     folder = Path(rates_dir) if rates_dir is not None else default_rates_dir()
-    path = folder / f"{currency}.csv"
+    return _read(folder / f"{currency}.csv")
+
+
+def load_history(currency: str, rates_dir: str | os.PathLike | None = None) -> pd.Series:
+    """`load_rates` + `{rates_dir}/gecmis/{currency}.csv`'deki eski kararlar (G-743; sadece nedensellik tablosu).
+
+    Geçmiş dosyasının yalnız ana dosyanın ilk gününden önceki satırları alınır: ana dosya hiç değişmez, nakit
+    getirisi (`load_rates`) eski kararları görmez. Geçmiş dosyası ya da ana dosya yoksa `load_rates` ile aynıdır.
+    """
+    folder = Path(rates_dir) if rates_dir is not None else default_rates_dir()
+    rates = _read(folder / f"{currency}.csv")
+    if rates.empty:
+        return rates
+    old = _read(folder / HISTORY_FOLDER / f"{currency}.csv")
+    return pd.concat([old[old.index < rates.index[0]], rates])
+
+
+def _read(path: Path) -> pd.Series:
     if not path.is_file():
         return _empty_rates()
 
