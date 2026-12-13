@@ -1,7 +1,7 @@
 """G-078 kabul testi: göstergeler API'si (Claude yazdı, 30.11).
 
-Görevin "Bitme şartı" bölümünden önceden yazıldı. Ajan bu dosyayı değiştiremez; kodu bu testleri de geçmeli.
-`/api/indicators` yazılana kadar bütün dosya atlanır. İnternete çıkılmaz: sahte fiyat kaynağı, geçici depo.
+Görevin "Bitme şartı" bölümünden önceden yazıldı. Görev bittiği için artık sıradan bir testtir.
+İnternete çıkılmaz: sahte fiyat kaynağı, geçici depo.
 """
 
 import math
@@ -31,8 +31,6 @@ def fake_source(ticker, start, end):
 @pytest.fixture
 def client(tmp_path):
     app = create_app(source=fake_source, store_root=tmp_path)
-    if not any(getattr(route, "path", None) == "/api/indicators" for route in app.routes):
-        pytest.skip("G-078 henüz yapılmadı (/api/indicators yok).")
     return TestClient(app)
 
 

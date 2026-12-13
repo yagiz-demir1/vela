@@ -1,14 +1,13 @@
 """G-124 kabul testi: faiz kararları dosyası için değişim noktaları ve birleştirme (Claude yazdı, 06.12).
 
-Görevin "Bitme şartı" bölümünden önceden yazıldı. Ajan bu dosyayı değiştiremez; kodu bu testleri de geçmeli.
-`vela/data/rates_update.py` yazılana kadar bütün dosya atlanır.
+Görevin "Bitme şartı" bölümünden önceden yazıldı. Görev bittiği için artık sıradan bir testtir.
 """
 
 import numpy as np
 import pandas as pd
 import pytest
 
-ru = pytest.importorskip("vela.data.rates_update")
+import vela.data.rates_update as ru
 
 
 def _daily(values, start="2026-01-01"):

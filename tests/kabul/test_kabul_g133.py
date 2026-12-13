@@ -1,6 +1,6 @@
 """G-133 kabul testi: alarmlar, kayıt ve tetiklenme (Claude yazdı, 06.12).
 
-Ajan bu dosyayı değiştiremez. `vela/ui/alarms.py` yazılana kadar bütün dosya atlanır.
+
 """
 
 import json
@@ -9,7 +9,7 @@ from datetime import datetime
 import pandas as pd
 import pytest
 
-alarms = pytest.importorskip("vela.ui.alarms")
+import vela.ui.alarms as alarms
 
 CREATED = datetime(2026, 11, 3, 12, 0)
 INDEX = pd.bdate_range("2026-11-02", periods=10)  # 2–6 ve 9–13 Kasım

@@ -1,13 +1,13 @@
 """G-135 kabul testi: dış serileri (faiz, enflasyon, reel faiz) mum tarihlerine oturtmak (Claude yazdı, 06.12).
 
-Ajan bu dosyayı değiştiremez. `vela/data/external.py` yazılana kadar bütün dosya atlanır.
+
 """
 
 import numpy as np
 import pandas as pd
 import pytest
 
-ext = pytest.importorskip("vela.data.external")
+import vela.data.external as ext
 
 YOY = (1.03 ** 12 - 1) * 100  # aylık %3 → yıllık yüzde
 

@@ -1,14 +1,14 @@
 """G-067 kabul testi: izleme listeleri (Claude yazdı, 29.11).
 
-Görevin "Bitme şartı" bölümünden önceden yazıldı. Ajan bu dosyayı değiştiremez; kodu bu testleri de geçmeli.
-`ui/watchlists.py` yazılana kadar bütün dosya atlanır. (Çoklu grafik sayfasının AppTest'i ajanın testlerinde.)
+Görevin "Bitme şartı" bölümünden önceden yazıldı. Görev bittiği için artık sıradan bir testtir.
+(Çoklu grafik sayfasının AppTest'i ajanın testlerinde.)
 """
 
 import json
 
 import pytest
 
-watchlists = pytest.importorskip("vela.ui.watchlists")
+import vela.ui.watchlists as watchlists
 
 from vela.data.symbols import select_symbols  # noqa: E402
 

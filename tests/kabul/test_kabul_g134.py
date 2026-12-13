@@ -1,13 +1,13 @@
 """G-134 kabul testi: piyasa özeti hesapları (Claude yazdı, 06.12).
 
-Ajan bu dosyayı değiştiremez. `vela/data/market_summary.py` yazılana kadar bütün dosya atlanır.
+
 """
 
 import numpy as np
 import pandas as pd
 import pytest
 
-ms = pytest.importorskip("vela.data.market_summary")
+import vela.data.market_summary as ms
 
 INDEX = pd.bdate_range("2024-12-02", "2026-12-04")  # son gün Cuma 4 Aralık 2026
 CLOSE = pd.Series(np.arange(len(INDEX)) + 100.0, index=INDEX)
