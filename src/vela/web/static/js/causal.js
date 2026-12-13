@@ -328,8 +328,10 @@ async function runAuto() {
     });
     const ways = result.ways ?? [result];
     $('nd-oto-sonuc').replaceChildren(...ways.flatMap((way) => [...wayHeading(result, way), ...autoNodes(way)]));
-    const best = ways.find((way) => way.chains.length);
-    if (best) await applySpec(best.chains[0].spec);
+    // Kurucuya iki yönün en iyisi yazılır (sunucunun sırası: hüküm, sonra bulma p'si)
+    const rank = (item) => [Object.keys(VERDICTS).indexOf(item.verdict), item.discovery.direct.p_analytic ?? 1];
+    const best = ways.flatMap((way) => way.chains.slice(0, 1)).sort((a, b) => rank(a)[0] - rank(b)[0] || rank(a)[1] - rank(b)[1])[0];
+    if (best) await applySpec(best.spec);
     const found = ways.reduce((total, way) => total + way.chains.length, 0);
     return `Bitti: ${result.screened} aday tarandı, ${found} zincir.`;
   });
@@ -629,6 +631,7 @@ function deepTrackButton(item, tracked) {
 
 function deepResult(result, tracked) {
   if (result.ways) return result.ways.flatMap((way) => [...wayHeading(result, way), ...deepResult(way, tracked)]);
+  if (result.error) return [element('p', 'soluk-not nd-uyari', `Derin arama tamamlanamadı: ${result.error}`)];
   const counts = Object.entries(result.counts).map(([verdict, count]) => `${t(VERDICTS[verdict] ?? verdict)}: ${count}`).join(' · ');
   const share = (p, base, n) => `${pct(p, 0)} / ${pct(base, 0)} (n=${n})`;
   const rows = result.chains.map((item) => {
@@ -659,7 +662,7 @@ async function refreshDeep() {
   const line = $('nd-derin-ilerleme');
   if (state.running) {
     const p = state.progress;
-    const way = p?.ways > 1 ? `${t(`Yön ${p.way}/${p.ways}`)} (${t(wayName($('nd-derin-neden').value, p.direction))}) · ` : '';
+    const way = p?.ways > 1 ? `${t(`Yön ${p.way}/${p.ways}`)} (${t(wayName(p.column, p.direction))}) · ` : '';
     line.textContent = p ? `${way}${t(`Geçiş ${p.pass}/${p.passes} (${t(p.name)}): ${p.screened} aday tarandı…`)}` : 'Derin arama başlıyor…';
     if (!deepPoll) deepPoll = setInterval(refreshDeep, 1500);
   } else {

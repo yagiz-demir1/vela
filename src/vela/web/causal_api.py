@@ -160,14 +160,31 @@ def _ways(cause: dict) -> list[dict] | None:
     return [{**cause, "direction": "up"}, {**cause, "direction": "down"}]
 
 
-def both_ways(cause: dict, run: Callable[[dict], dict], check: Callable[[dict], dict]) -> dict:
+def recheck(results: list[dict], register: trials.Register) -> None:
+    """İki yön bittikten sonra hükümleri ortak aileyle yeniler: ilk yön ölçülürken ikinci yönün adayları henüz kayıtta
+    değildi; öyle kalsa ilk yön daha küçük bir aileyle (daha gevşek) düzeltilmiş olurdu."""
+    table = {row["id"]: row for row in trials.fdr_table(register)}
+    for result in results:
+        for item in result.get("chains") or []:
+            now = table.get(item.get("id"))
+            if now is None:
+                continue
+            item["fdr"].update({"passed": now["passed"], "q_value": now["q_value"], "family": now["family"]})
+            if now["verdict_now"] != item["verdict"]:
+                item.update({"verdict": now["verdict_now"],
+                             "reason": "iki yönün adayları birlikte düzeltilince şans düzeltmesinden geçemedi"})
+
+
+def both_ways(cause: dict, run: Callable[[dict], dict], check: Callable[[dict], dict],
+              register: trials.Register) -> dict:
     """Tek yönde `run(check(cause))`. "İkisi de"de iki neden önce denetlenir (biri hatalıysa hiçbiri aranmaz), sonra
-    her yön ayrı aranır: {"ways": [artış, düşüş], "screened": toplam}."""
+    her yön ayrı aranır ve hükümler ortak aileyle yenilenir: {"ways": [artış, düşüş], "screened": toplam}."""
     ways = _ways(cause)
     checked = [check(item) for item in (ways or [cause])]
     results = [run(item) for item in checked]
     if ways is None or len(results) == 1:
         return results[0]
+    recheck(results, register)
     return {"ways": results, "screened": sum(r.get("screened", 0) for r in results)}
 
 
@@ -297,7 +314,8 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
             return both_ways(body.cause, lambda cause: search.search(
                 panel, cause, register=register(), depth=body.depth, beam=body.beam,
                 market_by_exchange=MARKETS if body.market else None, label="arama"),
-                lambda cause: propose.normalize_cause(cause, set(panel.columns), propose.stock_columns(work.symbols)))
+                lambda cause: propose.normalize_cause(cause, set(panel.columns), propose.stock_columns(work.symbols)),
+                register())
         except ValueError as error:
             raise HTTPException(400, str(error)) from None
 
@@ -529,7 +547,7 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
         try:
             result = both_ways(body.cause, lambda cause: auto.auto_chain(
                 panel, cause, work.symbols, register(), target=body.target or None, ask=ask, market_by_exchange=None),
-                lambda cause: propose.normalize_cause(cause, set(panel.columns)))
+                lambda cause: propose.normalize_cause(cause, set(panel.columns)), register())
         except ValueError as error:
             raise HTTPException(400, str(error)) from None
         names = labels(panel)
@@ -572,9 +590,18 @@ def _deep_routes(app, *, table, register, symbols, check_own_page, tracked_trial
             results = []
             for number, item in enumerate(ways, 1):
                 def tagged(update: dict, number=number, item=item) -> None:  # "ikisi de": hangi yön sürüyor
-                    progress({**update, "way": number, "ways": len(ways), "direction": item["direction"]})
+                    progress({**update, "way": number, "ways": len(ways), "direction": item["direction"],
+                              "column": item["column"]})
 
-                results.append(deep.run(panel, item, symbols(), register(), progress=tagged))
+                try:
+                    results.append(deep.run(panel, item, symbols(), register(), progress=tagged))
+                except Exception as error:
+                    if not results:
+                        raise
+                    # biten yön kaybolmasın (adayları kayda girdi; yeniden aramak onları ikinci kez sayardı)
+                    results.append({"cause": item, "error": str(error), "chains": [], "screened": 0})
+            if len(results) > 1:
+                recheck(results, register())
             result = results[0] if len(results) == 1 else {"ways": results,
                                                            "screened": sum(r["screened"] for r in results)}
             with lock:
