@@ -43,7 +43,7 @@ def test_bist_financials_run_after_each_of_two_nightly_slots():
 
 def test_plan_dispatches_only_due_jobs_and_reports_why(monkeypatch):
     now = t("2026-12-10T12:00:00")
-    last = {"sirket-bildirimleri.yml": None,
+    last = {"sirket-bildirimleri.yml": None, "haber-olaylari.yml": t("2026-12-10T10:30:00"),
             "gece-veri.yml": t("2026-12-09T22:45:00"), "bist-finansal.yml": t("2026-12-10T05:50:00")}
     plan = vt.plan(now, last)
     assert [item["workflow"] for item in plan if item["due"]] == ["sirket-bildirimleri.yml"]
@@ -95,4 +95,15 @@ def test_headline_archive_rides_on_the_four_hourly_news_job():
     """13.12 (Yağız, G-795): saatlik başlık arşivi ayrı iş olarak başlatılmaz; vela-veri'de 4 saatlik haber olay kaydı
     işinin (haber-olaylari.yml) bir adımıdır. Gizli depoda ayda ~500 dk kazanç (2.000 dk ücretsiz sınır)."""
     assert "haber-arsivi.yml" not in vt.JOBS
-    assert "haber-olaylari.yml" not in vt.JOBS  # kendi yedek zamanlaması var; tetik eklemek çift çalışma demek
+
+
+def test_news_scan_is_started_every_four_hours():
+    """13.12 (G-796): haber-olaylari.yml kendi zamanlamasına bırakılmıştı; GitHub zamanlayıcısı ilk 5,5 saatte onu hiç
+    başlatmadı (17:53 ve 20:23 UTC atlandı, bütün çalışmalar elle başlatıldı). Tetikleyici son başlangıçtan 230 dk
+    sonra başlatır; zamanlayıcının ya da elle başlatılan çalışma da son başlangıç sayılır (hemen ardından ikincisi
+    başlamaz)."""
+    rule = vt.JOBS["haber-olaylari.yml"]
+    now = t("2026-12-13T21:45:00")
+    assert vt.due(rule, now, None)
+    assert vt.due(rule, now, t("2026-12-13T17:50:00"))  # 3 sa 55 dk önce: vadesi geldi
+    assert not vt.due(rule, now, t("2026-12-13T18:37:00"))  # 3 sa 8 dk önce başlamış: beklenir
