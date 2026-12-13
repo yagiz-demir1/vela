@@ -17,7 +17,7 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
-from vela.causal import analog, ask as ask_module, events, headlines, news_chain, sections, situation, stock_view, workspace
+from vela.causal import analog, ask as ask_module, events, headline_log, headlines, news_chain, sections, situation, stock_view, workspace
 
 
 class SituationBody(BaseModel):
@@ -145,7 +145,8 @@ def register_causal_event_routes(app: FastAPI, ctx) -> None:
                 if source == "rss":  # G-477: hedeften bağımsız genel gündem; arama sınırına sayılmaz
                     return headlines.run(panel, model, cache=situation.Cache(workspace.folder() / situation.CACHE_FILE),
                                          fetch=news_fetch, today=situation.now(), refresh=refresh, log=news_log(),
-                                         variant="güçlü" if strong else "")
+                                         variant="güçlü" if strong else "",
+                                         stored=lambda: headline_log.stored(workspace.folder()))  # G-781
                 return situation.run(panel, target, label, search, budget=search_budget(),
                                      cache=situation.Cache(workspace.folder() / situation.CACHE_FILE),
                                      today=situation.now(), variant="güçlü" if strong else "",

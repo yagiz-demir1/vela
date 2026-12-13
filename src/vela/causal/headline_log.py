@@ -21,20 +21,26 @@ Kurallar:
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import os
 import sys
+import urllib.error
 from collections.abc import Callable
 from pathlib import Path
 
 import pandas as pd
 
 from vela.causal import ask as ask_module, events, headlines, situation
-from vela.data import news
+from vela.data import news, news_sync
+from vela.data.atomic import atomic_write_text
 
 FILE = "haber-olaylari.csv"
 SEEN_FILE = "haber-gorulen.csv"
 SUMMARY_FILE = "haber-olay-ozet.json"
+DOWNLOAD_FILE = "haber-olay-indirme.json"  # programda: son indirme zamanı (G-781)
+REMOTE_URL = "https://api.github.com/repos/yagiz-demir1/vela-veri/contents/{name}?ref=kayit/haber-olaylari"
+SYNC_MINUTES = 60  # program kaydı en çok saatte bir indirir (kayıt saatte bir güncellenir)
 PROMPT_VERSION = "1"
 SEEN_DAYS = 4
 MAX_ITEMS = 40  # bir model çağrısında kabul edilen en çok satır
@@ -206,6 +212,68 @@ def probe(fetch: news.Fetch | None = None, feeds: tuple[news.Source, ...] | None
             out.append({"code": source.code, "title": source.title, "url": source.url, "ok": False, "items": 0,
                         "newest": "", "error": f"{type(error).__name__}: {error}"[:200]})
     return out
+
+
+# --- programda okuma (G-781) ---------------------------------------------------------------------------------------------
+
+
+def download(folder: str | os.PathLike, *, get: news_sync.Get | None = None, secret: object = news_sync.SAVED,
+             now: str | None = None) -> dict:
+    """Gizli depodaki kaydı ve son çalışma özetini indirir (salt okunur anahtar, `news_sync.TOKEN_NAME`). Dönen:
+    {"status": "indirildi" | "anahtar yok" | "hata", "rows", "error"}. Kayıt dosyası henüz yoksa (hiç önemli başlık
+    çıkmadıysa, 404) boş kayıt sayılır; özet yoksa hata. Bozuk dosya yazılmaz."""
+    folder = Path(folder)
+    now = now or pd.Timestamp(situation.now()).strftime(situation.STAMP)
+    secret = news_sync.token() if secret is news_sync.SAVED else secret
+    if not secret:
+        return {"status": "anahtar yok", "rows": 0}
+    get = get or news_sync.default_get
+    try:
+        summary = json.loads(get(REMOTE_URL.format(name=SUMMARY_FILE), secret))
+        if not isinstance(summary, dict) or not isinstance(summary.get("time"), str):
+            raise ValueError("özet dosyası beklenmedik")
+        try:
+            raw = get(REMOTE_URL.format(name=FILE), secret)
+        except urllib.error.HTTPError as error:
+            if error.code != 404:
+                raise
+            raw = ",".join(COLUMNS) + "\n"
+        text = raw.decode("utf-8-sig") if isinstance(raw, bytes) else raw
+        frame = pd.read_csv(io.StringIO(text), dtype=str, keep_default_na=False)
+        missing = [column for column in COLUMNS if column not in frame.columns]
+        if missing:
+            raise ValueError(f"kayıt sütunları eksik: {missing}")
+    except Exception as error:  # noqa: BLE001 — ağ, 401/404, bozuk dosya: canlı tarama yine çalışır
+        result = {"status": "hata", "rows": 0, "error": f"{type(error).__name__}: {error}"[:300]}
+    else:
+        folder.mkdir(parents=True, exist_ok=True)
+        atomic_write_text(folder / FILE, text, newline="")
+        atomic_write_text(folder / SUMMARY_FILE, json.dumps(summary, ensure_ascii=False), newline="")
+        result = {"status": "indirildi", "rows": len(frame)}
+    atomic_write_text(folder / DOWNLOAD_FILE, json.dumps({"time": now, **result}, ensure_ascii=False), newline="")
+    return result
+
+
+def stored(folder: str | os.PathLike, *, get: news_sync.Get | None = None, secret: object = news_sync.SAVED,
+           now=None) -> dict | None:
+    """Programdaki kayıt: son indirme `SYNC_MINUTES`'ten eskiyse (ya da hiç yoksa) önce indirir. Dönen {"rows":
+    tablo, "time": kaydın son çalışma zamanı, "failed", "model"}; yerel kayıt yoksa ya da son çalışma hata verdiyse None."""
+    folder = Path(folder)
+    moment = pd.Timestamp(now if now is not None else situation.now())
+    try:
+        last = pd.Timestamp(json.loads((folder / DOWNLOAD_FILE).read_text(encoding="utf-8"))["time"]).tz_localize(None)
+    except (OSError, ValueError, KeyError, TypeError):
+        last = None
+    if last is None or last > moment or moment - last >= pd.Timedelta(minutes=SYNC_MINUTES):
+        download(folder, get=get, secret=secret, now=moment.strftime(situation.STAMP))
+    try:
+        summary = json.loads((folder / SUMMARY_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(summary, dict) or summary.get("error") or not isinstance(summary.get("time"), str):
+        return None
+    failed = summary.get("failed") if isinstance(summary.get("failed"), dict) else {}
+    return {"rows": load(folder / FILE), "time": summary["time"], "failed": failed, "model": summary.get("model") or ""}
 
 
 def main(argv: list[str] | None = None) -> int:

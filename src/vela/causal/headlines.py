@@ -54,6 +54,10 @@ PAGE_BYTES = 1_500_000  # sayfadan okunan en çok bayt
 PAGE_TIMEOUT = 15  # saniye
 LOG_TARGET = "gundem"  # haber kaydında hedef yerine yazılır (tarama hedeften bağımsız)
 LOG_LABEL = "Genel gündem (RSS)"
+LOG_ITEMS = 30  # haber olay kaydından alınan en çok satır (son WINDOW_HOURS saat, en yeniler; G-781)
+STORED_NOTE = ("Haber satırları YZ çıkarımıdır: haber olay kaydından (GitHub'da saatte bir, haber sitelerinin ve resmi "
+               "kurumların RSS başlıkları bir kez Gemini ile olay türüne çevrilir). Sadece başlık kullanılır; çeviri "
+               "yanlış olabilir. Ölçüm değildir: satırdaki geçmiş etki o olay türünün geçmiş örneklerinden gelir.")
 NOTE = ("Haber satırları YZ çıkarımıdır: Gemini'nin haber sitelerinin RSS başlıklarından seçip olay türüne çevirdiği "
         "başlıklar. Önemli bulunan ilk 5 başlığın sayfası analiz anında okunur (metin saklanmaz); okunamayanlarda "
         "sadece başlık kullanılır. Çeviri yanlış olabilir. Ölçüm değildir: satırdaki geçmiş etki o olay türünün geçmiş "
@@ -419,9 +423,25 @@ def confirm(ask: Callable[..., str], kept: list[dict], texts: list[str], catalog
                            summary=" ".join(str(answer["summary"]).split())[:situation.MAX_SUMMARY])
 
 
+def from_stored(got: dict, moment: pd.Timestamp, catalog: list[dict]) -> list[dict]:
+    """Haber olay kaydının son `WINDOW_HOURS` saatindeki satırları (`parse` biçiminde, en yeni üstte, en çok
+    `LOG_ITEMS`). Türü artık katalogda olmayan satır (eski model ya da istem sürümü) atlanır."""
+    codes = {row["type"] for row in catalog} | {events.OTHER}
+    frame = got["rows"]
+    if frame.empty:
+        return []
+    at = pd.to_datetime(frame["published_utc"].where(frame["published_utc"] != "", frame["seen_utc"]),
+                        errors="coerce", utc=True).dt.tz_localize(None)
+    keep = (at <= moment + pd.Timedelta(days=1)) & (moment - at <= pd.Timedelta(hours=WINDOW_HOURS)) & frame["type"].isin(codes)
+    rows = frame[keep.to_numpy()].assign(_at=at[keep.to_numpy()]).sort_values("_at", ascending=False).head(LOG_ITEMS)
+    return [{"type": row["type"], "summary": row["summary"], "date": row["date"], "source": row["source"],
+             "url": row["url"], "headline": row["title"], "topic": row["topic"] or "ekonomi", "region": row["region"],
+             "inferred": True, "basis": "baslik", "basis_why": "kayit"} for _, row in rows.iterrows()]
+
+
 def run(panel: pd.DataFrame, ask: Callable[..., str], *, cache: situation.Cache, fetch: news.Fetch | None = None,
         today=None, refresh: bool = False, log: situation.NewsLog | None = None, variant: str = "",
-        feeds: tuple[news.Source, ...] | None = None) -> dict:
+        feeds: tuple[news.Source, ...] | None = None, stored: Callable[[], dict | None] | None = None) -> dict:
     """Genel gündem: ölçülen son olaylar + RSS başlıklarından çıkarılan olay türleri (`situation.run` biçiminde).
 
     Ek alanlar: `provider` = "rss", `scanned` (modele giden başlık sayısı), `topics` (konuya göre başlık sayısı,
@@ -429,7 +449,8 @@ def run(panel: pd.DataFrame, ask: Callable[..., str], *, cache: situation.Cache,
     ({"tried": sayfası açılmaya çalışılan satır, "ok": sayfadan kesinleşen satır}). Haber satırlarında `basis`: "sayfa" (özet ve tür
     sayfa metninden) ya da "baslik" (+ `basis_why`: okunamadi | metin_yok | site_disi | sira_disi | teyit_yok).
     `fetch` verilirse (test) sayfalar da onunla okunur; verilmezse akışlar `news.default_fetch`, sayfalar `page_fetch` ile.
-    `search.status`: "ok" ya da "önbellek" (son `MAX_AGE_HOURS` saatte tarandı). `budget` None: arama sınırına sayılmaz.
+    `search.status`: "ok", "önbellek" (son `MAX_AGE_HOURS` saatte tarandı) ya da "kayit" (G-781: `stored()` haber olay
+    kaydını verdi ve son çalışması `MAX_AGE_HOURS` içinde; model çağrılmaz, `refresh` kaydı atlar). `budget` None: arama sınırına sayılmaz.
     Hiçbir kaynak okunamazsa `Unreadable`; model hata verirse hata yükselir (önbelleğe ve kayda yazılmaz)."""
     moment = pd.Timestamp(today if today is not None else situation.now())
     library = events.library(panel)
@@ -438,6 +459,24 @@ def run(panel: pd.DataFrame, ask: Callable[..., str], *, cache: situation.Cache,
               "as_of": as_of.strftime("%Y-%m-%d"), "days": situation.WINDOW_DAYS,
               "measured": events.recent(library, as_of=as_of, days=situation.WINDOW_DAYS), "queries": [],
               "note": NOTE, "budget": None}
+    if stored is not None and not refresh:  # G-781: haber olay kaydı güncelse yeniden sınıflanmaz
+        try:
+            got = stored()
+        except Exception:  # noqa: BLE001 — kayıt okunamazsa canlı tarama
+            got = None
+        at = pd.to_datetime(got["time"], errors="coerce", utc=True) if got else pd.NaT
+        if got and not pd.isna(at) and pd.Timedelta(0) <= moment - at.tz_localize(None) <= pd.Timedelta(hours=MAX_AGE_HOURS):
+            catalog = events.catalog()
+            kept = from_stored(got, moment, catalog)
+            found = {"inferred": situation._with_history(kept, catalog, library), "rejected": 0,
+                     "sources": [{"title": item["headline"], "url": item["url"]} for item in kept], "scanned": len(kept),
+                     "topics": topics(kept), "failed": got.get("failed") or {}, "model": got.get("model") or None,
+                     "read": {"tried": 0, "ok": 0}}
+            if log is not None:
+                log.add_search(moment, LOG_TARGET, LOG_LABEL, found, variant)
+            result.update(found, note=STORED_NOTE, search={"status": "kayit"},
+                          searched_at=at.tz_localize(None).strftime(situation.STAMP))
+            return result
     key = f"rss|{variant}"
     cached = None if refresh else cache.get(key, moment)
     if cached is not None and moment - cached[1] < pd.Timedelta(hours=MAX_AGE_HOURS):

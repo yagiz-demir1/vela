@@ -1,5 +1,6 @@
 """G-780: haber olay kaydı. RSS başlıkları bir kez sınıflanır, önemliler kayda eklenir; model ve istem sürümü saklanır."""
 
+import io
 import json
 import re
 
@@ -126,3 +127,115 @@ def test_extra_feed_sites_include_page_hosts_and_extra_world_feeds_count_as_poli
     rows, _ = headlines.collect(lambda url: _feed(("Ateşkes görüşmesi", "https://tass.com/1", "2026-12-12 15:00")), NOW,
                                 feeds=tuple(s for s in headlines.EXTRA_FEEDS if s.code == "tass"))
     assert rows[0]["topic"] == "siyaset"
+
+
+# ---------- G-781: program kaydı indirir ve güncel durumda kullanır ----------
+
+import urllib.error  # noqa: E402
+
+from test_causal_ask import FakeAsk  # noqa: E402
+from test_causal_stock_view import _panel  # noqa: E402
+
+from vela.causal import situation  # noqa: E402
+
+SUMMARY = {"time": "2026-12-12T15:30:00Z", "scanned": 300, "new": 40, "added": 3, "failed": {"BoJ": "bozuk"},
+           "model": "gemini-test"}
+
+
+def _log_csv(rows):
+    frame = pd.DataFrame([{**dict.fromkeys(headline_log.COLUMNS, ""), **row} for row in rows], columns=list(headline_log.COLUMNS))
+    return frame.to_csv(index=False)
+
+
+ROWS = [
+    {"seen_utc": "2026-12-12T15:30:00Z", "published_utc": "2026-12-12T15:00:00Z", "date": "2026-12-12", "source": "Dünya gazetesi",
+     "topic": "ekonomi", "region": "tr", "type": "faiz_artis:TRY", "summary": "TCMB faizi artırdı.", "title": "TCMB faizi artırdı",
+     "url": "https://www.dunya.com/1", "model": "gemini-test", "prompt_version": "1"},
+    {"seen_utc": "2026-12-12T14:30:00Z", "published_utc": "", "date": "2026-12-12", "source": "TASS (Rus devlet ajansı)",
+     "topic": "siyaset", "region": "rusya_ukrayna", "type": "jeopolitik:catisma", "summary": "Çatışma haberi.",
+     "title": "Clashes reported", "url": "https://tass.com/2", "model": "gemini-test", "prompt_version": "1"},
+    {"seen_utc": "2026-12-01T10:00:00Z", "published_utc": "2026-12-01T09:00:00Z", "date": "2026-12-01", "source": "FT",
+     "topic": "ekonomi", "region": "abd", "type": "faiz_artis:USD", "summary": "Eski haber.", "title": "Old", "url": "https://ft.com/3",
+     "model": "gemini-test", "prompt_version": "1"},
+    {"seen_utc": "2026-12-12T15:30:00Z", "published_utc": "2026-12-12T15:10:00Z", "date": "2026-12-12", "source": "FT",
+     "topic": "ekonomi", "region": "abd", "type": "artik_yok:kod", "summary": "Eski istem kodu.", "title": "Gone", "url": "https://ft.com/4",
+     "model": "eski", "prompt_version": "0"},
+]
+
+
+class Remote:
+    def __init__(self, files):
+        self.files, self.calls = files, []
+
+    def __call__(self, url, secret):
+        self.calls.append(url)
+        assert secret == "anahtar"
+        for name, body in self.files.items():
+            if f"/{name}?" in url:
+                if isinstance(body, Exception):
+                    raise body
+                return body.encode("utf-8")
+        raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+
+
+def test_download_saves_the_log_and_summary_and_an_empty_log_is_404(tmp_path):
+    remote = Remote({headline_log.SUMMARY_FILE: json.dumps(SUMMARY), headline_log.FILE: _log_csv(ROWS)})
+    assert headline_log.download(tmp_path, get=remote, secret="anahtar", now="2026-12-12T16:00:00Z") == {"status": "indirildi", "rows": 4}
+    assert "ref=kayit/haber-olaylari" in remote.calls[0] and len(headline_log.load(tmp_path / headline_log.FILE)) == 4
+    empty = Remote({headline_log.SUMMARY_FILE: json.dumps(SUMMARY)})
+    assert headline_log.download(tmp_path / "bos", get=empty, secret="anahtar")["rows"] == 0
+    assert headline_log.download(tmp_path / "yok", get=remote, secret=None)["status"] == "anahtar yok"
+
+
+def test_broken_download_keeps_the_old_files(tmp_path):
+    good = Remote({headline_log.SUMMARY_FILE: json.dumps(SUMMARY), headline_log.FILE: _log_csv(ROWS)})
+    headline_log.download(tmp_path, get=good, secret="anahtar")
+    bad = Remote({headline_log.SUMMARY_FILE: json.dumps(SUMMARY), headline_log.FILE: "a,b\n1,2\n"})
+    result = headline_log.download(tmp_path, get=bad, secret="anahtar")
+    assert result["status"] == "hata" and "sütunları eksik" in result["error"]
+    assert len(headline_log.load(tmp_path / headline_log.FILE)) == 4
+    down = Remote({headline_log.SUMMARY_FILE: urllib.error.HTTPError("u", 401, "Unauthorized", {}, None)})
+    assert headline_log.download(tmp_path, get=down, secret="anahtar")["status"] == "hata"
+
+
+def test_stored_downloads_at_most_once_an_hour(tmp_path):
+    remote = Remote({headline_log.SUMMARY_FILE: json.dumps(SUMMARY), headline_log.FILE: _log_csv(ROWS)})
+    got = headline_log.stored(tmp_path, get=remote, secret="anahtar", now=NOW)
+    assert got["time"] == SUMMARY["time"] and len(got["rows"]) == 4 and got["failed"] == {"BoJ": "bozuk"}
+    headline_log.stored(tmp_path, get=remote, secret="anahtar", now=NOW + pd.Timedelta(minutes=30))
+    assert len(remote.calls) == 2  # özet + kayıt, ikinci çağrıda indirilmedi
+    headline_log.stored(tmp_path, get=remote, secret="anahtar", now=NOW + pd.Timedelta(minutes=61))
+    assert len(remote.calls) == 4
+    failed = Remote({headline_log.SUMMARY_FILE: json.dumps({"time": "2026-12-12T15:30:00Z", "error": "kota"})})
+    assert headline_log.stored(tmp_path / "hata", get=failed, secret="anahtar", now=NOW) is None  # son çalışma hatalı
+
+
+def _stored(time="2026-12-12T15:30:00Z"):
+    frame = pd.read_csv(io.StringIO(_log_csv(ROWS)), dtype=str, keep_default_na=False)
+    return lambda: {"rows": frame, "time": time, "failed": {"BoJ": "bozuk"}, "model": "gemini-test"}
+
+
+def _ask_run(tmp_path, model, **kwargs):
+    return headlines.run(_panel(hike_effect=0.03), model, cache=situation.Cache(tmp_path / situation.CACHE_FILE),
+                         fetch=_fetch, today=NOW, feeds=FEEDS, **kwargs)
+
+
+def test_fresh_stored_log_is_used_without_calling_the_model(tmp_path):
+    model = FakeAsk(RuntimeError("model çağrılmamalı"))
+    log = situation.NewsLog(tmp_path / situation.LOG_FILE)
+    result = _ask_run(tmp_path, model, stored=_stored(), log=log)
+    assert result["search"] == {"status": "kayit"} and result["searched_at"] == "2026-12-12T15:30:00Z"
+    assert [item["headline"] for item in result["inferred"]] == ["TCMB faizi artırdı", "Clashes reported"]  # 48 saat, bilinen tür
+    assert {item["basis_why"] for item in result["inferred"]} == {"kayit"} and result["read"] == {"tried": 0, "ok": 0}
+    assert result["topics"] == {"ekonomi": 1, "siyaset": 1} and result["failed"] == {"BoJ": "bozuk"}
+    assert "haber olay kaydından" in result["note"] and log.items()  # ileri puanlama için kayda yazılır
+
+
+def test_stale_or_missing_log_and_refresh_fall_back_to_the_live_scan(tmp_path):
+    good = [{"n": 2, "type": "faiz_artis:TRY", "summary": "Merkez bankası faiz artırdı."}]
+    stale = _ask_run(tmp_path / "a", FakeAsk(good), stored=_stored("2026-12-12T12:00:00Z"))  # 4 saat önce
+    assert stale["search"] == {"status": "ok"}
+    missing = _ask_run(tmp_path / "b", FakeAsk(good), stored=lambda: None)
+    assert missing["search"] == {"status": "ok"}
+    forced = _ask_run(tmp_path / "c", FakeAsk(good), stored=_stored(), refresh=True)
+    assert forced["search"] == {"status": "ok"}
