@@ -128,14 +128,46 @@ def test_general_log_starts_by_reclassifying_feed_headlines_once_and_copies_old_
     assert len(model.prompts) == 1 and len(_all(tmp_path)) == 4  # yeniden sınıflama bir kez olur
 
 
-def test_archive_rows_are_the_event_log_plus_the_last_two_months_of_the_general_log(tmp_path):
+def test_archive_rows_are_the_last_two_months_of_the_general_log_plus_their_event_rows(tmp_path):
     headline_log.update(tmp_path, Model(), fetch=_fetch, today=NOW, feeds=FEEDS)
     rows = headline_log.archive_rows(tmp_path)
     assert list(rows.columns) == list(headline_log.ALL_COLUMNS)
     assert len(rows) == 6 and len(rows.drop_duplicates("title")) == 4  # önemliler iki kayıtta da var; arşiv teke indirir
-    for month in ("2026-09", "2026-10"):
-        (tmp_path / headline_log.all_file(month)).write_text((tmp_path / "haber-basliklar-2026-12.csv").read_text("utf-8"), "utf-8")
-    assert len(headline_log.archive_rows(tmp_path)) == 2 + 4 + 4  # en eski ay okunmaz
+    (tmp_path / "haber-basliklar-2026-12.csv").unlink()
+    assert len(headline_log.archive_rows(tmp_path)) == 2  # genel kayıt yokken (G-786 öncesi) önemli kaydın tamamı
+
+
+def test_older_months_keep_their_unimportant_headlines_when_only_the_manifest_is_on_the_machine(tmp_path):
+    """GitHub makinesinde eski ayların arşiv dosyası yoktur: eksik satırla verilen ay yeniden yazılıp önemsizleri silmesin."""
+    from vela.causal import headline_archive
+
+    kayit, arsiv = tmp_path / "kayit", tmp_path / "arsiv"
+    for months in range(3):  # Aralık, Ocak, Şubat: her ay aynı akış, başlıklar unutulacak kadar arayla
+        moment = NOW + pd.DateOffset(months=months)
+        page = {source.url: _feed((f"Fed kararı {months}", f"{source.url}/f{months}", moment.strftime("%Y-%m-%d 10:00")),
+                                  (f"Sıradan haber {months}", f"{source.url}/s{months}", moment.strftime("%Y-%m-%d 11:00")))
+                for source in FEEDS[:1]}
+        headline_log.update(kayit, Model(), fetch=lambda url, page=page: page[url], today=moment, feeds=FEEDS[:1])
+        headline_archive.add(arsiv, headline_log.archive_rows(kayit))
+    assert len(headline_archive.read(arsiv)) == 6
+    before = headline_archive.read_manifest(arsiv)["files"]
+    assert len(before) == 3
+    for path in arsiv.glob("*.parquet"):  # yeni makine: sadece içerik listesi var
+        path.unlink()
+    rows = headline_log.archive_rows(kayit)
+    assert set(rows["seen_utc"].str[:7]) == {"2027-01", "2027-02"}  # Aralık'ın önemli satırı tek başına verilmez
+    assert headline_archive.add(arsiv, rows) == []  # hiçbir ay yeniden yazılmaz
+    assert headline_archive.read_manifest(arsiv)["files"] == before
+
+
+def test_event_row_with_an_unreadable_seen_time_does_not_create_a_general_file(tmp_path):
+    headline_log.update(tmp_path, Model(), fetch=_fetch, today=NOW, feeds=FEEDS)
+    log = headline_log.load(tmp_path / headline_log.FILE)
+    log.loc[0, "seen_utc"] = ""
+    log.to_csv(tmp_path / headline_log.FILE, index=False)
+    (tmp_path / "haber-basliklar-2026-12.csv").unlink()
+    headline_log.update(tmp_path, Model(), fetch=_fetch, today=NOW + pd.Timedelta(hours=4), feeds=FEEDS)
+    assert [path.name for path in tmp_path.glob(headline_log.ALL_PREFIX + "*.csv")] == ["haber-basliklar-2026-12.csv"]
 
 
 def test_log_titles_count_as_seen_even_if_the_seen_file_is_lost(tmp_path):

@@ -163,6 +163,7 @@ def _all_files(folder: Path) -> list[Path]:
 
 def _append_all(folder: Path, rows: pd.DataFrame) -> None:
     """Satırları görüldükleri ayın genel kayıt dosyasına ekler (eski aylar yeniden yazılmaz)."""
+    rows = rows[rows["seen_utc"].str.match(r"\d{4}-\d{2}-").to_numpy()]  # görülme zamanı okunamayan satır dosya adı üretmesin
     for month, part in rows.groupby(rows["seen_utc"].str[:7], sort=True):
         path = folder / all_file(month)
         old = load(path, ALL_COLUMNS)
@@ -170,11 +171,16 @@ def _append_all(folder: Path, rows: pd.DataFrame) -> None:
 
 
 def archive_rows(folder: str | os.PathLike) -> pd.DataFrame:
-    """Arşive işlenecek satırlar (`ALL_COLUMNS`): önemli kayıt (genel kayıttan önceki satırlar da) + genel kaydın son
-    iki ayı. Eski ayların arşiv dosyaları zaten yazılmıştır ve değişmez."""
+    """Arşive işlenecek satırlar (`ALL_COLUMNS`): genel kaydın son iki ayı + önemli kaydın aynı aylardaki (genel kayıt
+    henüz yoksa bütün) satırları. Daha eski ayların satırı verilmez: o ayların arşiv dosyaları yazılmıştır ve GitHub
+    makinesinde yerelde durmaz; eksik satırla verilen ay önemsiz başlıkları silinerek yeniden yazılırdı."""
     folder = Path(folder)
-    parts = [load(folder / FILE).assign(important="1"), *(load(path, ALL_COLUMNS) for path in _all_files(folder)[-2:])]
-    return pd.concat(parts, ignore_index=True)[list(ALL_COLUMNS)]
+    recent = _all_files(folder)[-2:]
+    log = load(folder / FILE).assign(important="1")
+    if recent:
+        first = recent[0].name[len(ALL_PREFIX):-len(".csv")]
+        log = log[(log["seen_utc"].str[:7] >= first).to_numpy()]
+    return pd.concat([log, *(load(path, ALL_COLUMNS) for path in recent)], ignore_index=True)[list(ALL_COLUMNS)]
 
 
 def _write(frame: pd.DataFrame, path: Path) -> None:
