@@ -72,12 +72,8 @@ def test_strategy_test_reports_results_by_regime(client):
     bench = pd.Series([p["value"] for p in result["benchmark_equity"]])
     combined_bench = np.prod([1 + row["benchmark_return"] for row in rows]) - 1
     assert combined_bench == pytest.approx(bench.iloc[-1] / bench.iloc[start] - 1, rel=1e-9)
-
-
-def test_strategy_test_reports_volatility_axis_and_new_fields(client):
-    # G-330: yıllık getiri, en büyük düşüş, yeterlilik, şans testi; ayrıca yüksek/düşük oynaklık satırları.
-    body = {"symbol": "GARAN.IS", "timeframe": "1d", "code": MA, "cost_bps": 10, "period": "gelistirme"}
-    result = client.post("/api/strategy/test", json=body, headers=OWN).json()
+    # G-330: yıllık getiri, en büyük düşüş, yeterlilik, şans testi; ayrıca yüksek/düşük oynaklık satırları
+    # (aynı isteğin cevabı; 13.12'de tek teste alındı).
     regimes = result["regimes"]
     assert regimes["min_days"] == 63
     for row in regimes["rows"]:

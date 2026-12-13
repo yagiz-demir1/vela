@@ -80,7 +80,7 @@ def test_ratio_list_has_titles_and_default_direction(make):
     assert ratios["roe"]["lower_better"] is False and ratios["roe"]["title"] == pit.RATIOS["roe"][0]
 
 
-def test_best_beats_equal_weight_beats_worst_and_picks_follow_the_ratio(make):
+def test_best_beats_equal_weight_beats_worst_starts_after_ratio_is_public_and_warns_about_membership(make):
     client, db = make()
     response = post(client)
     assert response.status_code == 200, response.text
@@ -101,13 +101,11 @@ def test_best_beats_equal_weight_beats_worst_and_picks_follow_the_ratio(make):
     assert 0 < everyone["turnover"] < 0.2  # eşit ağırlığa geri çekmek için küçük alım-satım
     assert body["period"] == "gelistirme" and body["end"] < "2024-01-01"
     assert count_trials(db, "gelistirme", source="ekran") == 1
-
-
-def test_no_lookahead_test_starts_after_the_ratio_is_public(make):
-    client, _ = make()
-    body = post(client).json()
+    # Geleceğe bakmaz: test, oranın kamuya açıklandığı günden sonra başlar (aynı istek; 13.12'de birleştirildi).
     assert date.fromisoformat(body["start"]) >= first_known_day()
     assert any("finansal" in note.lower() for note in body["notes"])
+    # Kendi listesinde üyelik geçmişi yok: sonuç bunu söyler.
+    assert body["survivorship"] and "bugünkü" in body["survivorship"]
 
 
 def test_lower_is_better_flips_the_selection(make):
@@ -115,12 +113,6 @@ def test_lower_is_better_flips_the_selection(make):
     body = post(client, direction="dusuk").json()
     assert body["latest"]["best"] == ["YKBNK.IS"] and body["latest"]["worst"] == ["GARAN.IS"]
     assert body["best"]["metrics"]["total_return"] < body["worst"]["metrics"]["total_return"]
-
-
-def test_custom_list_warns_that_membership_history_is_missing(make):
-    client, _ = make()
-    body = post(client).json()
-    assert body["survivorship"] and "bugünkü" in body["survivorship"]
 
 
 def test_index_list_uses_point_in_time_membership(make, tmp_path, monkeypatch):

@@ -148,10 +148,24 @@ def test_research_uses_panel_assumptions_and_compares_with_and_without_interest(
     assert app.problems == []
 
 
+def pad_to_twenty_candidates(route):
+    """Uzun liste için 20 strateji üretip test ettirmek 12 sn sürüyordu; ölçülen şey sayfanın yerleşimi olduğu için
+    oturum cevabındaki adaylar kopyalanarak 20'ye tamamlanır (13.12, G-700)."""
+    response = route.fetch()
+    data = response.json()
+    if isinstance(data, dict) and data.get("candidates"):
+        real = list(data["candidates"])
+        for number in range(20 - len(real)):
+            data["candidates"].append({**real[number % len(real)], "id": 90_000 + number, "name": f"kopya_{number}"})
+    route.fulfill(response=response, json=data)
+
+
 def test_long_candidate_list_scrolls_to_the_last_row(app):
     """12.12 (Yağız): çok adayda tablo alttan kesiliyordu, kolon kaymıyordu; sağ paneldeki kod ve grafik de eziliyordu."""
+    app.page.route(re.compile(r"/api/research/\d+$"), pad_to_twenty_candidates)
     open_research(app)
-    run_research(app, budget=20)
+    run_research(app)
+    assert app.page.locator("#aday-tablosu tbody tr[data-aday]").count() == 20
     app.page.click("#aday-tablosu tbody tr[data-aday]")
     app.page.wait_for_selector("#aday-grafigi canvas")
     sizes = app.page.evaluate("""() => {

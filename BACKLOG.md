@@ -1029,3 +1029,15 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 **Dokunulacak dosyalar:** `src/vela/indicators/sector.py`, `src/vela/indicators/builtin.py`, `src/vela/scan/presets.py`, `src/vela/web/app.py`, `src/vela/web/scan_api.py`, `js/indicators.js`, `js/indicator-panel.js`, i18n, testler.
 
 **Kapsam dışı:** Strateji testinde sektöre göre fark (sandbox'ta diğer hisselerin mumları yok, endeks göstergeleri gibi sadece grafik/tarama); geçmiş mali tablo arşivi (BIST için yok).
+
+## [x] G-700: Testleri sadeleştir: aynı şeyi iki kez ölçen testler ve gereksiz tekrarlar (Yağız 13.12)
+
+**Hedef:** Aynı güvence daha az testle ve daha az işlemle verilir. `src/` değişmez.
+
+**Bitme şartı (test):**
+- Kural kurucunun göstergeleri kayıt sisteminden olduğu gibi aldığı tek testle korunur (`test_rule_builder_reads_registry_columns_without_adding_a_calculation`); her göstergenin geleceğe bakmadığı bir kez ölçülür
+- Bütün testler geçer; satır kapsamı (coverage) değişiklikten önceki değerin altına düşmez
+
+**Dokunulacak dosyalar:** `tests/test_no_lookahead.py`, `tests/test_vectorized_equivalence.py`, `tests/test_membership.py`, `tests/tarayici/test_arastirma.py`, `tests/test_factor_api.py`, `tests/test_regime_api.py`, `tests/test_research_assumptions.py`, `tests/test_karsilastirma_olcutu.py`
+
+**Kapsam dışı:** `src/` kodu; kabul testleri (`tests/kabul`); koruma testleri (`test_olu_kod.py`, `test_tekrar_kod.py`); istatistik testlerinde tekrar sayısını düşürmek; tarayıcı testlerini tek sayfada birleştirmek.
