@@ -1667,3 +1667,7 @@ Zincir motorunda sonuç en erken olaydan sonraki günden ölçülür (ileriye ba
 - Tabloda `p_raw` (ham) durur, şans düzeltmesi (Benjamini–Hochberg) yapılmaz: düzeltme sorulan soruya göre kurulur (tek hissenin bütün türleri, tek türün bütün serileri…). Tablonun tamamından "en iyi" satırları seçen için doğru aile bütün tablodur; bu sayı içerik listesinde `clear` olarak yazılır.
 - Taban oran ve taban ortanca ayrı dosyada: yalnızca (hedef, pencere) çiftine bağlıdır, her satırda yinelenmez.
 - Sayılar programın tek hedef için hesapladığıyla aynı fonksiyondan gelir (`analog.event_effect`, `permutations=0`): iki ayrı hesap yolu yok. Pakette 5.000 karıştırmalı deneme yok (analitik p); kesin sonuç için hisse görünümü ya da zincir testi yine yerinde çalışır.
+
+## 13.12: Ticaret gerilimi olayın yerine değil iki tarafına göre sayılır; gümrük vergisi ayrılamaz (G-747)
+
+GDELT serileri olayın geçtiği ülkeye göre sayılıyordu; ABD–Çin gerilimi iki başkentte de geçer, bu yüzden ticaret sınıfları olayın iki tarafının ülkesine göre (`Actor1CountryCode` / `Actor2CountryCode`) sayılır. CAMEO'da gümrük vergisinin ayrı kodu yoktur (163 "yaptırım uygulama", 1312 "yaptırımla tehdit" içinde kalır): seri "ekonomik baskı" olarak adlandırıldı, "gümrük" değil. Vergiyi ayırmak GDELT'in tema dosyalarını (GKG, 2015'ten bugüne terabaytlarca) gerektirir; yapılmadı. Tablonun içerik sürümü (`workspace.SCHEMA`) her yeni seri grubunda artırılır: yerel tablo kendiliğinden yeniden kurulur.

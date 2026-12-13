@@ -5658,3 +5658,18 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 **Dokunulacak dosyalar:** `.github/kontrol/veri_tetik.py`, `.github/kontrol/test_veri_tetik.py`, `src/vela/data/news_sync.py` (sadece açıklama); vela-veri: `haber-arsivi.yml` (silinir), `haber-olaylari.yml`, `sirket-bildirimleri.yml` (açıklama), `README.md`
 
 **Kapsam dışı:** 4 saati 6'ya çekmek ya da sunucuya geçmek (Yağız'ın yedek planı, sorun sürerse).
+
+## [x] G-747: GDELT ticaret ve ekonomik baskı olayları (Yağız 13.12)
+
+**Amaç:** "GDELT ticaret ve gümrük olayları: ticaret savaşlarını ölçmek için, bu sistemleri ekle." Var olan GDELT serileri olayın yerine bakar; ticaret gerilimi iki ülke arasındadır.
+
+**Yapılacaklar:**
+- `data/gdelt.py`: `TRADE_CLASSES` (baskı 163 + 1312, gevşeme 085, işbirliği 061) × `PAIRS` (ABD–herkes, ABD–Çin, ABD–AB, Türkiye–herkes; olayın iki tarafının ülkesi). Dosyada `cift_*` sütunları, tabloda `jeopolitik:gdelt_ticaret_<sınıf>_<çift>` (8 seri; günde ortalama 2 olaydan seyrek 4 seri tabloya girmez, `SPARSE`).
+- Eski biçimli dosya okunur (ticaret serileri boş), üstüne eklenmez; `bicim` komutu; `gdelt-veri.yml` sütunlar eksikse bütün yılları yeniden doldurur.
+- Neden listesi (`propose.POLITICAL`) ve olay türleri (`events`) yeni serileri tanır; `workspace.SCHEMA` 3 (yerel tablo yeniden kurulur).
+
+**Bitme şartı (test):** `tests/test_gdelt.py` (çift sayımı, tablo payı, eski dosya, `bicim`; depodaki dosya yeni sütunları taşır).
+
+**Dokunulacak dosyalar:** `src/vela/data/gdelt.py`, `causal/events.py`, `causal/propose.py`, `causal/workspace.py`, `.github/workflows/gdelt-veri.yml`, `veri/jeopolitik/gdelt.csv` (iş akışı yazar), `veri/jeopolitik/README.md`, testler.
+
+**Kapsam dışı:** Gümrük vergisini yaptırımdan ayırmak (CAMEO'da kodu yok; GKG tema dosyaları gerekir, terabaytlarca indirme).

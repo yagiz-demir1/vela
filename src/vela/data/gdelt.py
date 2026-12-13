@@ -19,6 +19,17 @@ ve eksik dosyaları dengeler. Hafta sonu günleri pazartesi satırına toplanır
 birlikte oranlanır): cumartesi olan bir saldırı pazartesi satırında görünür, pencere cuma kapanışından başlar.
 GPR gibi **olay gününe** hizalıdır: D satırındaki değer D günü bitince bilinir; al-sat kuralına girdi olmaz.
 
+Ticaret ve ekonomik baskı olayları (G-747, Yağız 13.12: "ticaret savaşlarını ölçmek için"): yukarıdaki kapsamlar olayın
+**yerine** bakar; ticaret gerilimi ise iki ülke **arasındadır** (olay Washington'da da Pekin'de de geçebilir). Bu yüzden
+ayrı sayılır: `TRADE_CLASSES` (ekonomik baskı: yaptırım, ambargo, boykot uygulama ya da bununla tehdit; gevşeme: ekonomik
+yaptırımın hafifletilmesi; ekonomik işbirliği) × `PAIRS` (olayın iki tarafının ülkesi, `Actor1CountryCode` /
+`Actor2CountryCode`, sıra fark etmez: ABD ile herhangi bir ülke, ABD–Çin, ABD–AB, Türkiye ile herhangi bir ülke). Sütun
+`cift_<çift>_<sınıf>`, tabloda `jeopolitik:gdelt_ticaret_<sınıf>_<çift>` (yine dünya kök olay toplamına binde pay; günde
+ortalama 2 olaydan seyrek dört seri tabloya girmez, `SPARSE`).
+CAMEO'da **gümrük vergisi için ayrı kod yoktur**: vergi haberleri çoğunlukla "yaptırım uygulama" (163) ya da "yaptırımla
+tehdit" (1312) olarak kodlanır ve gerçek yaptırımlarla aynı sayıya girer. Bu seri ticaret savaşının kendisi değil, iki
+ülke arasındaki ekonomik baskı haberlerinin yoğunluğudur.
+
 Bilinen sınırlar: makine kodlamasıdır (aynı olay birçok kez, yanlış ülke ya da yanlış tür kodlanabilir); bu yüzden tek
 kayıt değil günlük yoğunluk kullanılır. Seçim ve hükümet değişikliği CAMEO'da ayrı bir tür değildir.
 
@@ -26,6 +37,8 @@ Kullanım (iş akışı `.github/workflows/gdelt-veri.yml`; internete çıkar, p
 - `python -m vela.data.gdelt guncelle`: dosyadaki son günden dünkü güne kadar ekler.
 - `python -m vela.data.gdelt parca --yil 2019 --cikti p.csv`, `python -m vela.data.gdelt birlestir p*.csv`: ilk
   doldurma, yıl başına ayrı makinede.
+- `python -m vela.data.gdelt bicim`: depodaki dosya bugünkü sütunları taşıyor mu ("tam" / "eksik"); "eksik"se iş akışı
+  bütün yılları yeniden doldurur (yeni bir sınıf ya da kapsam eklendiğinde).
 - `python -m vela.data.gdelt deneme --gun 2024-10-07`: bir günün dosyalarını indirip boyut, süre ve sayıları yazar.
 """
 
@@ -56,6 +69,7 @@ FILE = "gdelt.csv"
 START = date(2015, 2, 19)
 FIELDS = 61  # GDELT 2.0 olay kaydının sütun sayısı
 IS_ROOT, BASE_CODE, ROOT_CODE, COUNTRY = 25, 27, 28, 53  # sütun sırası (0'dan)
+ACTOR1, ACTOR2, EVENT_CODE = 7, 17, 26  # iki tarafın ülkesi (CAMEO üç harf), tam olay kodu (dört haneye kadar)
 MIN_FILES = 96  # günde 192 dosyanın en az yarısı okunmadıysa gün kullanılmaz
 WORKERS = 16
 EXPORT = re.compile(r"/(\d{14})\.(?:translation\.)?export\.CSV\.zip$")
@@ -79,7 +93,27 @@ SCOPES: dict[str, frozenset[str] | None] = {
     "rusya_ukrayna": frozenset({"RS", "UP"}),
 }
 SCOPE_TITLES = {"dunya": "Dünya", "tr": "Türkiye", "ortadogu": "Orta Doğu", "rusya_ukrayna": "Rusya–Ukrayna"}
-COUNT_COLUMNS = [f"{scope}_{name}" for scope in SCOPES for name in ("toplam", *CLASSES)]
+# Ticaret ve ekonomik baskı (G-747): temel kod (üç hane) ya da tam kod (dört hane).
+TRADE_CLASSES = {
+    "baski": {"base": ("163",), "code": ("1312",)},  # yaptırım, ambargo, boykot uygulama; bunlarla tehdit
+    "gevseme": {"base": ("085",)},  # ekonomik yaptırımı, boykotu, ambargoyu hafifletme
+    "isbirligi": {"base": ("061",)},  # ekonomik işbirliği
+}
+TRADE_TITLES = {"baski": "ekonomik baskı (yaptırım, ambargo, vergi tehdidi)", "gevseme": "ekonomik yaptırımın gevşetilmesi",
+                "isbirligi": "ekonomik işbirliği"}
+EU = frozenset({"EUR", "AUT", "BEL", "BGR", "HRV", "CYP", "CZE", "DNK", "EST", "FIN", "FRA", "DEU", "GRC", "HUN", "IRL",
+                "ITA", "LVA", "LTU", "LUX", "MLT", "NLD", "POL", "PRT", "ROU", "ROM", "SVK", "SVN", "ESP", "SWE"})
+# Çift: (bir taraf, öbür taraf). None = o ülkenin dışındaki herhangi bir ülke (ülkesi yazılmamış taraf sayılmaz).
+PAIRS: dict[str, tuple[frozenset[str], frozenset[str] | None]] = {
+    "abd": (frozenset({"USA"}), None),
+    "abd_cin": (frozenset({"USA"}), frozenset({"CHN"})),
+    "abd_ab": (frozenset({"USA"}), EU),
+    "tr": (frozenset({"TUR"}), None),
+}
+PAIR_TITLES = {"abd": "ABD ile diğer ülkeler", "abd_cin": "ABD–Çin", "abd_ab": "ABD–AB", "tr": "Türkiye ile diğer ülkeler"}
+TRADE_COLUMNS = [f"cift_{pair}_{name}" for pair in PAIRS for name in TRADE_CLASSES]
+BASE_COLUMNS = [f"{scope}_{name}" for scope in SCOPES for name in ("toplam", *CLASSES)]  # G-428 dosyasındaki sayılar
+COUNT_COLUMNS = [*BASE_COLUMNS, *TRADE_COLUMNS]
 COLUMNS = [*COUNT_COLUMNS, "dosya"]
 PANEL_PREFIX = "jeopolitik:gdelt_"
 
@@ -93,7 +127,17 @@ def panel_column(name: str, scope: str) -> str:
     return f"{PANEL_PREFIX}{name}_{scope}"
 
 
-PANEL_COLUMNS = [panel_column(name, scope) for name in CLASSES for scope in SCOPES]
+def trade_column(name: str, pair: str) -> str:
+    return f"{PANEL_PREFIX}ticaret_{name}_{pair}"
+
+
+# Günde ortalama 2 olaydan seyrek seriler tabloya girmez (gerçek dosyada 2015–2026 ortalaması: ABD–Çin gevşeme 0,1,
+# ABD–AB gevşeme 0,2, Türkiye gevşeme 0,5, ABD–AB baskı 1,4): sıçraması tek tük kayıttır, deneme sayısını boşuna büyütür.
+# Kural hedef sonuçlarına bakılmadan konuldu; sayılar dosyada durur.
+SPARSE = frozenset({("gevseme", "abd_cin"), ("gevseme", "abd_ab"), ("gevseme", "tr"), ("baski", "abd_ab")})
+TRADE_SERIES = [(name, pair) for name in TRADE_CLASSES for pair in PAIRS if (name, pair) not in SPARSE]
+TRADE_PANEL_COLUMNS = [trade_column(name, pair) for name, pair in TRADE_SERIES]
+PANEL_COLUMNS = [*(panel_column(name, scope) for name in CLASSES for scope in SCOPES), *TRADE_PANEL_COLUMNS]
 
 
 # --- kaynak -------------------------------------------------------------------------------------------------------------
@@ -127,6 +171,26 @@ def _class_of(base: str, root: str) -> str | None:
     return None
 
 
+def _trade_class(base: str, code: str) -> str | None:
+    for name, rule in TRADE_CLASSES.items():
+        if base in rule.get("base", ()) or code in rule.get("code", ()):
+            return name
+    return None
+
+
+def _pairs_of(first: str, second: str) -> list[str]:
+    """Olayın iki tarafının ülkesine göre girdiği çiftler (sıra fark etmez; iki taraf da yazılmış ve farklı olmalı)."""
+    if not first or not second or first == second:
+        return []
+    found = []
+    for pair, (one, other) in PAIRS.items():
+        for a, b in ((first, second), (second, first)):
+            if a in one and (b in other if other is not None else b not in one):
+                found.append(pair)
+                break
+    return found
+
+
 def count_text(text: str) -> tuple[dict[str, int], int]:
     """Bir olay dosyasının metni → (sayılar, hatalı satır sayısı). Sütun sayısı 61 olmayan satır hatalıdır."""
     counts = empty_counts()
@@ -147,6 +211,10 @@ def count_text(text: str) -> tuple[dict[str, int], int]:
                 counts[f"{scope}_toplam"] += 1
                 if name:
                     counts[f"{scope}_{name}"] += 1
+        trade = _trade_class(fields[BASE_CODE], fields[EVENT_CODE])
+        if trade:
+            for pair in _pairs_of(fields[ACTOR1], fields[ACTOR2]):
+                counts[f"cift_{pair}_{trade}"] += 1
     return counts, bad
 
 
@@ -209,6 +277,8 @@ def check(frame: pd.DataFrame) -> None:
         raise ValueError("hiç gün okunamadı")
     if frame.index.has_duplicates:
         raise ValueError("aynı gün birden fazla kez var")
+    if not complete(frame):
+        raise ValueError("eksik sütun var (eski biçim)")
     if (frame[COLUMNS] < 0).any().any():
         raise ValueError("negatif sayı var")
     for scope in SCOPES:
@@ -239,7 +309,14 @@ def load(folder: str | os.PathLike | None = None, path: str | os.PathLike | None
     if not file.is_file():
         return _empty()
     frame = pd.read_csv(file, parse_dates=["date"]).set_index("date")
-    return frame[COLUMNS].astype("int64").sort_index()
+    # Eski biçimli dosyada (ör. G-747'den önce: ticaret sütunları yok) olan sütunlar okunur: `complete` False döner,
+    # tabloda eksik seriler boş kalır.
+    return frame[[c for c in COLUMNS if c in frame.columns]].astype("int64").sort_index()
+
+
+def complete(frame: pd.DataFrame) -> bool:
+    """Dosya bugünkü bütün sayı sütunlarını taşıyor mu (taşımıyorsa yeniden doldurulmalı; üstüne eklenmez)."""
+    return all(column in frame.columns for column in COLUMNS)
 
 
 def write(frame: pd.DataFrame, path: str | os.PathLike) -> None:
@@ -253,6 +330,8 @@ def merge(frames: Iterable[pd.DataFrame]) -> pd.DataFrame:
     parts = [frame for frame in frames if not frame.empty]
     if not parts:
         return _empty()
+    if not all(complete(part) for part in parts):  # karışık birleştirmede eksik sütun NaN olur: önceden reddedilir
+        raise ValueError("eski biçimde parça var (eksik sütun): yeniden doldurulmalı")
     joined = pd.concat(parts).reset_index().sort_values(["date", "dosya"], kind="stable")
     joined = joined.drop_duplicates("date", keep="last").set_index("date")
     return joined[COLUMNS].astype("int64").sort_index()
@@ -277,6 +356,8 @@ def update(folder: str | os.PathLike | None = None, *, text: Callable[[str], str
     try:
         root = Path(folder) if folder is not None else default_dir()
         old = load(root)
+        if len(old) and not complete(old):
+            raise ValueError("dosya eski biçimde (ticaret sütunları yok): üstüne eklenmez, yeniden doldurulmalı")
         first = old.index.max().date() if len(old) else START
         last = until or _yesterday()
         if first > last:
@@ -323,6 +404,14 @@ def shares(frame: pd.DataFrame, index) -> pd.DataFrame:
             with np.errstate(divide="ignore", invalid="ignore"):
                 column[rows] = np.where(total > 0, 1000.0 * pooled[f"{scope}_{name}"].to_numpy() / total, np.nan)
             out[panel_column(name, scope)] = column
+    for name, pair in TRADE_SERIES:
+        source = f"cift_{pair}_{name}"
+        if source not in pooled.columns:  # eski biçimli dosya: seri boş kalır
+            continue
+        column = np.full(len(days), np.nan)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            column[rows] = np.where(total > 0, 1000.0 * pooled[source].to_numpy() / total, np.nan)
+        out[trade_column(name, pair)] = column
     return out
 
 
@@ -357,6 +446,8 @@ def _trial(day: date) -> int:
             for scope in SCOPES:
                 print(f"  {scope}: " + ", ".join(f"{name} {int(row[f'{scope}_{name}'])}"
                                                  for name in ("toplam", *CLASSES)))
+            for pair in PAIRS:
+                print(f"  çift {pair}: " + ", ".join(f"{name} {int(row[f'cift_{pair}_{name}'])}" for name in TRADE_CLASSES))
     return 0
 
 
@@ -369,11 +460,16 @@ def main(argv: list[str] | None = None) -> int:
     part = sub.add_parser("parca")
     part.add_argument("--yil", type=int, required=True)
     part.add_argument("--cikti", required=True)
+    sub.add_parser("bicim")  # depodaki dosya bugünkü sütunları taşıyor mu: "tam" / "eksik" yazar (iş akışı okur)
     joined = sub.add_parser("birlestir")
     joined.add_argument("parcalar", nargs="+")
     args = parser.parse_args(argv)
     if args.komut == "deneme":
         return _trial(date.fromisoformat(args.gun))
+    if args.komut == "bicim":
+        frame = load()
+        print("tam" if len(frame) and complete(frame) else "eksik")
+        return 0
     if args.komut == "parca":
         first = max(START, date(args.yil, 1, 1))
         last = min(date(args.yil, 12, 31), _yesterday())
