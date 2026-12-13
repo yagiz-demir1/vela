@@ -22,9 +22,7 @@ from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
 import vela.data.fundamentals_pit as fundamentals_pit
-import vela.ui.watchlists as watchlists
 from vela.data import membership
-from vela.data.symbols import get_symbol
 from vela.engine.factor import binomial_chance, equal_targets, rebalance_days, run_rebalanced, selections
 from vela.engine.portfolio import align_closes
 from vela.metrics import finite_or_none
@@ -35,6 +33,7 @@ from vela.web.benchmarks import market_index
 from vela.web.portfolio_measure import portfolio_cash, portfolio_currencies, summary_metrics
 from vela.web.real_returns import inflation_between, real_return
 from vela.web.research_api import final_boundary
+from vela.web.universe import read_frame, universe
 
 MAX_SYMBOLS = 700  # S&P 500 ve eski üyeleri sığsın
 MAX_N = 50
@@ -79,21 +78,8 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
         lower_better = direction == "dusuk"
 
         # 1) Semboller: endeks listesinde eski üyeler de (toplu test ve karmadaki gibi).
-        symbols = watchlists.load_watchlists().get(body.universe)
-        if not symbols:
-            raise HTTPException(400, f"Bilinmeyen ya da boş liste: {body.universe}")
-        current = set(symbols)
-        symbols = list(symbols)
-        index = body.universe if body.universe in membership.INDEX_TAGS else None
-        events = membership.load_events() if index else None
-        if index:
-            for symbol in membership.former_members(index, events=events):
-                try:
-                    get_symbol(symbol)
-                except KeyError:
-                    continue
-                if symbol not in current:
-                    symbols.append(symbol)
+        members = universe(body.universe)
+        symbols, current, index, events = members.symbols, members.current, members.index, members.events
         if len(symbols) > MAX_SYMBOLS:
             raise HTTPException(400, f"Faktör testi en fazla {MAX_SYMBOLS} sembolle yapılır ({len(symbols)}).")
 
@@ -101,11 +87,7 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
         prefetch(symbols)
 
         def read(symbol: str):
-            try:
-                frame = fundamentals_pit.run_with(True, read_daily, symbol)
-            except Exception as exc:
-                return symbol, None, f"Veri yüklenemedi: {getattr(exc, 'detail', None) or exc}"
-            return symbol, frame, None if not frame.empty else "Veri yüklenemedi."
+            return symbol, *read_frame(lambda s: fundamentals_pit.run_with(True, read_daily, s), symbol)
 
         frames, failed = {}, {}
         with ThreadPoolExecutor(max_workers=READ_WORKERS) as pool:
