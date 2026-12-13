@@ -66,3 +66,19 @@ def test_tail_step_is_labelled_volatility_when_the_opposite_big_move_rises_as_mu
     assert deep.tail_kinds(_shock_panel(directional=False), spec) == ["oynaklık", None]
     quiet = _shock_panel(directional=True).iloc[:310]  # bir yıllık eşikten sonra çok az olay
     assert deep.tail_kinds(quiet, spec) == ["yetersiz", None]
+
+
+def test_deep_run_keeps_one_split_even_if_the_setting_changes_mid_run(tmp_path, monkeypatch):
+    """Kod incelemesi (#420): derin arama sürerken ayrım değişirse geçişler farklı dönemlerle ölçülmez (aynı ailede
+    düzeltilen finalistler karşılaştırılabilir kalır)."""
+    monkeypatch.delenv("VELA_NEDENSELLIK_AYRIM", raising=False)
+    trials.save_split("2018-01-01", tmp_path, today="2026-12-13")
+    register = trials.Register(tmp_path / trials.FILE)
+
+    def change(state):
+        if state["pass"] == 2:
+            trials.save_split("2012-01-02", tmp_path, today="2026-12-13")
+
+    result = deep.run(_two_link_panel(), CAUSE, _symbols(), register, lags=[(1, 1)], progress=change)
+    assert result["chains"]
+    assert {row["split"] for row in register.all() if row.get("spec")} == {"2018-01-01"}

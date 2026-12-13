@@ -934,6 +934,11 @@ def test_split_date_is_a_setting_and_results_name_their_own_periods(app):
     app.page.wait_for_selector("#nd-denemeler table")
     records = app.page.inner_text("#nd-denemeler")
     assert "Ayrım" in records and "29.11.2024" in records and "01.06.2015" in records
+    assert app.problems == []
+    app.page.fill("#nd-ayrim-tarihi", "2004-06-01")  # sınır dışı: reddedilir, kutu kullanılan ayrıma döner
+    app.page.dispatch_event("#nd-ayrim-tarihi", "change")
+    app.page.wait_for_function("() => document.querySelector('#nd-ayrim-not').textContent.includes('arasında olmalı')")
+    assert app.page.input_value("#nd-ayrim-tarihi") == "2024-11-29"
     app.page.click("#nd-ayrim-varsayilan")
     app.page.wait_for_function("() => document.querySelector('#nd-ayrim-tarihi').value === '2018-01-01'")
-    assert app.problems == []
+    assert all("400" in problem for problem in app.problems), app.problems  # sadece reddedilen tarih

@@ -198,7 +198,7 @@ def history(register: trials.Register, limit: int = 30) -> list[dict]:
     """Modele gösterilecek önceki Gemini önerileri: sadece mekanizma, tarif ve bulma dönemi p / n."""
     rows = [r for r in register.all() if r.get("source") == "gemini"][-limit:]
     return [{"label": r.get("label"), "spec": r.get("spec"), "p_discovery": r.get("p_discovery"),
-             "n_discovery": r.get("n_discovery")} for r in rows]
+             "n_discovery": r.get("n_discovery"), "split": r.get("split") or trials.LEGACY_SPLIT} for r in rows]
 
 
 def _history_lines(items: list[dict]) -> str:
@@ -213,7 +213,7 @@ def _history_lines(items: list[dict]) -> str:
         p_text = "ölçülemedi" if p is None else f"{p:.4g}"
         n = item.get("n_discovery")
         small = " örnek yetersiz: neden olayı çok seyrek" if isinstance(n, (int, float)) and n < MIN_N else ""
-        lines.append(f"{number}. {item.get('label')}: {path} (bulma dönemi p={p_text}, n={n}){small}")
+        lines.append(f"{number}. {item.get('label')}: {path} (bulma {trials.period_text(trials.periods(item.get('split') or trials.LEGACY_SPLIT)[0])} p={p_text}, n={n}){small}")
     return "\n".join(lines)
 
 

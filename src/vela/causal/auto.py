@@ -109,6 +109,7 @@ def auto_chain(panel: pd.DataFrame, cause: dict, symbols: pd.DataFrame | None, r
                 suggested = []
                 notes.append("Gemini zincire yetecek kadar seri önermedi; bütün havuz tarandı.")
     result = search.search(panel, cause, None, register=register, depth=depth, beam=BEAM, keep=KEEP, lags=lags,
+                           split=trials.split_date(register.path.parent),
                            candidates=items, family=FAMILY, source=SOURCE, conditional=True, target=target,
                            label="sade zincir")
     chains = sorted(result["chains"], key=lambda c: (ORDER.get(c["verdict"], 9),
