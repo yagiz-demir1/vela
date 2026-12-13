@@ -1617,3 +1617,11 @@ Faiz dosyaları (`veri/faiz/<PARA>.csv`) nakit getirisini de belirler; geçmişe
 
 Zincir motorunda sonuç en erken olaydan sonraki günden ölçülür (ileriye bakmamak için); bu kural değişmedi. Habere aynı gün tepki veren hedeflerde (petrol ve savaş haberi) etki bu yüzden hiç görünmüyordu. Olay günü ayrı bir tabloda ölçülür ve "birlikte hareket" olarak adlandırılır: haber sayımı günün sonunda bilinir, fiyat gün içinde oluşur, hangisinin önce geldiği günlük veriden anlaşılmaz. Bu yüzden kayda girmez, "destekleniyor" hükmü vermez, ileri teste eklenemez. Düşünülen ama seçilmeyen: zincirde gecikme 0'a izin vermek (öngörü gibi okunurdu).
 
+
+## 13.12: Haber başlıkları bir kez sınıflanır ve kayda yazılır (G-780)
+
+- Karar: RSS başlıkları GitHub'da saatte bir okunur; görülmemiş başlık bir kez sınıflanır, önemliler kayda eklenir. Önemsiz başlık kayda yazılmaz, sadece 4 gün "görüldü" sayılır.
+- Neden: aynı başlığı her soruda yeniden sınıflamak tutarsız ve kota harcar; geçmiş başlıklar ücretsiz kaynaklardan sonradan alınamaz, kayıt erken başlamalı. Başlık ve bağlantı saklanır, model ve istem sürümü satırda durur: model değişince satırlar yeniden sınıflanabilir. Haber metni saklanmaz (lisans).
+- Sayfa okunmaz (G-478 teyidi yok): saatte onlarca sayfa açmak ücret duvarı ve engel riskini artırır; kayıt "sadece başlık"tır.
+- 25 ek akış (`headlines.EXTRA_FEEDS`) sadece kayıtta okunur; canlı tarama 19 akışta kalır: 120 başlık sınırında çok yayın yapan yeni akışlar eski Türk ve resmi kaynakları sınır dışına iterdi. Canlı tarama kayda geçince (G-781) bütün kaynaklar ona gelir.
+- Devlet medyası (TASS) adında belirtilir; Rusya için bağımsız (Meduza, Moscow Times) ve Ukrayna (Kyiv Independent) kaynaklarıyla dengelenir.
