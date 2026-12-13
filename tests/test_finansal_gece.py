@@ -176,3 +176,12 @@ def test_prepared_records_win_over_short_yahoo_cache(tmp_path, monkeypatch):
     (tmp_path / "THYAO.IS_pit.json").write_text(json.dumps(old), encoding="utf-8")
     records = pit.load("THYAO.IS", cache_dir=tmp_path, max_age_days=0)["records"]
     assert [r["values"]["net_income"] for r in records] == [5.0, 9.0]
+
+
+def test_format_error_alone_is_not_an_outage():
+    """13.12: ALBRK.IS (katılım bankası) tablosu tanınmıyor; diğer 99 hisse güncelken iş her gece kırmızıydı."""
+    format_only = {"failed": [("ALBRK.IS", "ValueError: İş Yatırım: tablo biçimi tanınmadı.")], "done": []}
+    assert gece.exit_code(format_only) == 0  # servis cevap verdi; tek sembolün biçimi sorunu kesinti değil
+    outage = {"failed": [("ALBRK.IS", "ValueError: İş Yatırım: tablo biçimi tanınmadı."),
+                         ("THYAO.IS", "TimeoutError: timed out")], "done": []}
+    assert gece.exit_code(outage) == 1  # bağlantı hatası varsa ve hiçbiri gelmediyse yine kırmızı

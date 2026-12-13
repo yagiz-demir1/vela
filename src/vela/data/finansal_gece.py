@@ -250,8 +250,11 @@ def report(summary: dict[str, Any], data: dict[str, Any], market: str = "bist") 
 
 
 def exit_code(summary: dict[str, Any]) -> int:
-    """Denenen sembollerin hiçbiri gelmediyse kırmızı (servis tamamen kapalı olabilir)."""
-    return 1 if summary["failed"] and not summary["done"] else 0
+    """Denenen sembollerin hiçbiri gelmediyse ve en az biri bağlantı/servis hatasıysa kırmızı (servis kapalı olabilir).
+    Sadece biçim hataları (ValueError, örn. ALBRK.IS "tablo biçimi tanınmadı") servis cevap verdiği için kesinti
+    sayılmaz: 13.12'de diğer 99 hisse güncelken tek bu hisse yüzünden iş her çalışmada kırmızıydı."""
+    outage = [r for _, r in summary["failed"] if not r.startswith("ValueError:")]
+    return 1 if outage and not summary["done"] else 0
 
 
 def main(argv: list[str] | None = None) -> int:
