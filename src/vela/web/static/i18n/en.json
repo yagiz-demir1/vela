@@ -2530,7 +2530,12 @@
     "Doğrulama dönemi 3 yıldan kısa: olay sayısı azalır, 30 olayın altında hüküm verilmez ve tek bir piyasa dönemi sonucu belirleyebilir. Ayrımı değiştirip aynı zinciri yeniden test etmek yeni bir denemedir; eski kayıtlar kendi ayrımlarıyla kalır.": "The validation period is shorter than 3 years: there are fewer events, no verdict is given below 30 events, and a single market phase can decide the result. Changing the split and testing the same chain again is a new trial; old records keep their own split.",
     "Ayrım": "Split",
     "Doğrulama olayı": "Validation events",
-    "Varsayılan": "Default"
+    "Varsayılan": "Default",
+    "Elle kurulan zincirde nedenin tek yönünü seç (\"ikisi de\" sadece aramalarda).": "Pick a single direction for the cause in a hand-built chain (\"both\" is only for searches).",
+    "sıçrama": "spike",
+    "yatışma": "easing",
+    "düştü": "fell",
+    "yükseldi": "rose"
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -3269,6 +3274,8 @@
     "Bütün etkenler ({})": "All drivers ({1})",
     "Göstergeler ({})": "Indicators ({1})",
     "{} puan": "{1} pts",
-    "Çerçeve: son {} yılın kendi verimizden özeti; zincirleri kuran model bunu da gördü. Etkenlerin etkisi bütün geçmiş üzerinde ölçüldü (son {} yılla sınırlı değil) ve bütün olay türleri birlikte şansa göre düzeltildi. Tepki ölçümüdür, nedensellik kanıtı değildir.": "Frame: a summary of the last {1} years from our own data; the model that built the chains saw it too. Driver effects were measured over the whole history (not limited to the last {2} years) and all event types were corrected for chance together. This is a reaction measure, not proof of causation."
+    "Çerçeve: son {} yılın kendi verimizden özeti; zincirleri kuran model bunu da gördü. Etkenlerin etkisi bütün geçmiş üzerinde ölçüldü (son {} yılla sınırlı değil) ve bütün olay türleri birlikte şansa göre düzeltildi. Tepki ölçümüdür, nedensellik kanıtı değildir.": "Frame: a summary of the last {1} years from our own data; the model that built the chains saw it too. Driver effects were measured over the whole history (not limited to the last {2} years) and all event types were corrected for chance together. This is a reaction measure, not proof of causation.",
+    "ikisi de ({} + {})": "both ({1} + {2})",
+    "Yön {}/{}": "Direction {1}/{2}"
   }
 }
