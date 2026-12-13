@@ -11,8 +11,6 @@
 
 from __future__ import annotations
 
-import inspect
-import json
 from collections.abc import Callable
 
 import pandas as pd
@@ -67,19 +65,7 @@ Kullanılabilir sütunlar:
 def suggest(cause: dict, target: str | None, guide: propose.Guide, ask: Callable[..., str]) -> tuple[list[dict], list[dict]]:
     """Gemini'den aday seriler. Döner: (geçerli [{column, reason}], reddedilenler [{item, reason}])."""
     allowed = propose._names(guide)
-    try:
-        accepts = "schema" in inspect.signature(ask).parameters
-    except (TypeError, ValueError):
-        accepts = False
-    prompt = build_prompt(cause, target, guide)
-    text = ask(prompt, schema=SUGGEST_SCHEMA) if accepts else ask(prompt)
-    items = []
-    for block in propose._blocks(text):
-        try:
-            data = json.loads(block)
-        except ValueError:
-            continue
-        items.extend(data if isinstance(data, list) else [data])
+    items = propose.json_items(propose.call(ask, build_prompt(cause, target, guide), SUGGEST_SCHEMA))
     proposed, rejected = [], []
     for item in items:
         column = item.get("column") if isinstance(item, dict) else None

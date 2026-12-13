@@ -21,7 +21,6 @@ import time
 from collections import Counter
 from collections.abc import Callable
 
-import numpy as np
 import pandas as pd
 
 from vela.causal import chain, propose, search, sectors, step, trials

@@ -4,7 +4,7 @@
 // G-103: Kaydet ve "Kayıtlı stratejilerim" sekmesi (aç, sil).
 // G-108: "Toplu test" sekmesi ayrı modülde (strategy-batch.js); buradan sadece bağlanır.
 
-import { createChart, LineSeries, ColorType } from '../vendor/lightweight-charts.standalone.production.mjs';
+import { createChart, LineSeries } from '../vendor/lightweight-charts.standalone.production.mjs';
 import {
   postStrategyTest, fetchStrategyPeriods, fetchSavedStrategies, fetchSavedStrategy, saveStrategy, deleteSavedStrategy,
 } from './api.js';

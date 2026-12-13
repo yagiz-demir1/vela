@@ -24,7 +24,6 @@ adayların açıklamadığını gösterir.
 
 from __future__ import annotations
 
-import json
 from collections.abc import Callable
 
 import pandas as pd
@@ -173,21 +172,8 @@ def propose_confounders(spec: dict, mechanism: str, guide: propose.Guide,
     """Gemini'den aday ortak nedenler. Döner: (geçerli [{column, reason}], reddedilenler [{item, reason}])."""
     allowed = {c for items in guide.values() for c, _ in items}
     used = chain_columns(spec)
-    prompt = build_prompt(spec, mechanism, guide)
-    try:
-        import inspect
-        accepts = "schema" in inspect.signature(ask).parameters
-    except (TypeError, ValueError):
-        accepts = False
-    text = ask(prompt, schema=CONFOUNDER_SCHEMA) if accepts else ask(prompt)
-    blocks = propose._blocks(text)
-    items = []
-    for block in blocks:
-        try:
-            data = json.loads(block)
-        except ValueError:
-            continue
-        items.extend(data if isinstance(data, list) else [data])
+    text = propose.call(ask, build_prompt(spec, mechanism, guide), CONFOUNDER_SCHEMA)
+    items = propose.json_items(text)
     proposed, rejected = [], []
     for item in items:
         column = item.get("column") if isinstance(item, dict) else None

@@ -14,7 +14,7 @@
 
 import './i18n.js'; // G-160: dil seçimi; app.js'in gövdesi sözlük yüklendikten sonra çalışır (öncesinde yazılanı da çevirir)
 import {
-  createChart, HistogramSeries, ColorType, CrosshairMode, PriceScaleMode,
+  createChart, HistogramSeries, CrosshairMode, PriceScaleMode,
 } from '../vendor/lightweight-charts.standalone.production.mjs';
 import { setupChartSettings, readChartSettings, requestCurrency, seriesSpec, seriesData, withChartColors } from './chart-settings.js';
 import { formatPrice, legendParts, priceDecimals } from './format.js';

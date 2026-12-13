@@ -4,7 +4,7 @@
 
 import { fetchSavedStrategies, fetchSavedStrategy, fetchUniverses, postStrategyStatus } from './api.js';
 import { formatPrice, isoDay, percent, tone } from './format.js';
-import { $, card, element } from './dom.js';
+import { $, card, element, fillUniverses } from './dom.js';
 
 const UNIVERSE_KEY = 'vela.durum.evren';
 const DEFAULT_UNIVERSE = 'BIST30';
@@ -24,15 +24,7 @@ async function loadUniverses() {
   if (page.universesLoaded) return;
   const select = $('bugun-evren');
   const universes = await fetchUniverses();
-  let saved = null;
-  try { saved = localStorage.getItem(UNIVERSE_KEY); } catch { /* saklama kapalı */ }
-  select.replaceChildren(...universes.map((universe) => {
-    const option = new Option(`${universe.name} (${universe.count})`, universe.name);
-    option.disabled = universe.count === 0;
-    return option;
-  }));
-  const names = universes.filter((universe) => universe.count > 0).map((universe) => universe.name);
-  select.value = names.includes(saved) ? saved : (names.includes(DEFAULT_UNIVERSE) ? DEFAULT_UNIVERSE : names[0] ?? '');
+  fillUniverses(select, universes, UNIVERSE_KEY, DEFAULT_UNIVERSE);
   page.universesLoaded = true;
 }
 

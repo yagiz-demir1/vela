@@ -562,6 +562,18 @@ async function showPart(extra = {}) {
   });
 }
 
+/** Seri grubu → <optgroup>: her seri okunur adıyla (yoksa koduyla) bir seçenek. */
+function columnGroup(group) {
+  const optgroup = element('optgroup');
+  optgroup.label = group.title;
+  optgroup.append(...group.columns.map((item) => {
+    const option = element('option', '', item.label && item.label !== item.column ? item.label : item.column);
+    option.value = item.column;
+    return option;
+  }));
+  return optgroup;
+}
+
 /** Bölümlerin seçenekleri: sektör serisi olan piyasalar, ölçülebilen olay türleri, hisse listesi (hedef listesinden). */
 async function loadParts(groups) {
   let options = { markets: [], events: [] };
@@ -588,16 +600,7 @@ async function loadParts(groups) {
   })]);
   const none = element('option', '', 'hisse seç');
   none.value = '';
-  keep($('nd-kisim-hisse'), [none, ...groups.map((group) => {
-    const optgroup = element('optgroup');
-    optgroup.label = group.title;
-    optgroup.append(...group.columns.map((item) => {
-      const option = element('option', '', item.label && item.label !== item.column ? item.label : item.column);
-      option.value = item.column;
-      return option;
-    }));
-    return optgroup;
-  })]);
+  keep($('nd-kisim-hisse'), [none, ...groups.map(columnGroup)]);
 }
 
 function render(result) {
@@ -638,16 +641,7 @@ export async function loadAskTargets() {
   const none = element('option', '', 'hedef: sorudan anla');
   none.value = '';
   groups = groups.filter((group) => group.columns.every((item) => item.column.startsWith('close:')));
-  select.replaceChildren(none, ...groups.map((group) => {
-    const optgroup = element('optgroup');
-    optgroup.label = group.title;
-    optgroup.append(...group.columns.map((item) => {
-      const option = element('option', '', item.label && item.label !== item.column ? item.label : item.column);
-      option.value = item.column;
-      return option;
-    }));
-    return optgroup;
-  }));
+  select.replaceChildren(none, ...groups.map(columnGroup));
   select.value = [...select.options].some((o) => o.value === chosen) ? chosen : '';
   await loadParts(groups); // hedef listesi önce dolar: bölüm seçenekleri onu bekletmez
 }

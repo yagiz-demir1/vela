@@ -3,7 +3,7 @@
 // (bir liste ya da grafikteki sembol) ve isteğe bağlı sermaye payı. Sonuç: hesabın özeti, her stratejinin tek başına
 // sonucu, stratejilerin günlük getiri korelasyonu (birbirine çok benzeyenler) ve sermaye eğrileri.
 
-import { createChart, LineSeries, ColorType } from '../vendor/lightweight-charts.standalone.production.mjs';
+import { createChart, LineSeries } from '../vendor/lightweight-charts.standalone.production.mjs';
 import {
   fetchSavedStrategies, fetchSavedStrategy, fetchStrategyTemplates, fetchUniverses, postStrategyPortfolio,
 } from './api.js';

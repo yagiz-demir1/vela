@@ -81,6 +81,20 @@ export function confirmFirst(button, text) {
   return false;
 }
 
+/** Liste (evren) seçeneklerini doldurur: boş liste seçilemez. Saklanan seçim, yoksa `fallback`, o da yoksa ilk dolu
+ * liste seçilir (Toplu test ve Bugünkü durum aynı kuralı kullanır). */
+export function fillUniverses(select, universes, storageKey, fallback) {
+  let saved = null;
+  try { saved = localStorage.getItem(storageKey); } catch { /* saklama kapalı: varsayılan liste */ }
+  select.replaceChildren(...universes.map((universe) => {
+    const option = new Option(`${universe.name} (${universe.count})`, universe.name);
+    option.disabled = universe.count === 0;
+    return option;
+  }));
+  const names = universes.filter((universe) => universe.count > 0).map((universe) => universe.name);
+  select.value = names.includes(saved) ? saved : (names.includes(fallback) ? fallback : names[0] ?? '');
+}
+
 /** Kartların altında tek dar satır (reel getiri satırı, G-118): [etiket, değer, sınıf] üçlülerinden. */
 export function statRow(items) {
   const row = element('div', 'kart reel-satiri');

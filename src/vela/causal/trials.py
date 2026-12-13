@@ -39,7 +39,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from vela.causal import chain, step
+from vela.causal import chain
 
 DISCOVERY = ("2000-01-01", "2017-12-31")
 CONFIRMATION = ("2018-01-01", None)

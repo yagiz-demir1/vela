@@ -12,8 +12,6 @@ Sıfır ya da eksi oran (zarar eden şirkette F/K) anlamsız sayılır: yüzdeli
 
 from __future__ import annotations
 
-import math
-
 import numpy as np
 import pandas as pd
 

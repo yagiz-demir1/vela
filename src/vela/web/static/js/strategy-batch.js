@@ -4,7 +4,7 @@
 
 import { fetchUniverses, postStrategyBatch } from './api.js';
 import { percent, decimal, tone, isoDay } from './format.js';
-import { $, element, card, statRow, setBoxStatus } from './dom.js';
+import { $, element, card, statRow, setBoxStatus, fillUniverses } from './dom.js';
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
 import { getRisk, riskLabel, riskRow } from './risk.js';
 
@@ -29,15 +29,7 @@ export async function showBatchTab() {
     setStatus(`Listeler okunamadı: ${error.message}`, 'hata');
     return;
   }
-  let saved = null;
-  try { saved = localStorage.getItem(UNIVERSE_KEY); } catch { /* saklama kapalı: varsayılan liste */ }
-  select.replaceChildren(...universes.map((universe) => {
-    const option = new Option(`${universe.name} (${universe.count})`, universe.name);
-    option.disabled = universe.count === 0;
-    return option;
-  }));
-  const names = universes.filter((universe) => universe.count > 0).map((universe) => universe.name);
-  select.value = names.includes(saved) ? saved : (names.includes(DEFAULT_UNIVERSE) ? DEFAULT_UNIVERSE : names[0] ?? '');
+  fillUniverses(select, universes, UNIVERSE_KEY, DEFAULT_UNIVERSE);
   batch.universesLoaded = true;
 }
 
