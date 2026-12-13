@@ -274,3 +274,30 @@ def test_research_runs_on_picked_stocks_and_remembers_them(app):
     app._wait("() => document.querySelectorAll('#arastirma-secilenler .secilen-sembol').length === 1", None, 10_000,
               "Seçim geri gelmedi")
     assert app.page.input_value("#arastirma-evren") == "__secim__"
+
+
+def test_detailed_report_and_maximize(app):
+    """G-770: seçili adayın ayrıntılı raporu (ölçüler, yıllar, kayan pencere, semboller) ve "Büyüt" / Esc."""
+    open_research(app)
+    run_research(app)
+    select_row(app, "Ortalama üstü")
+    report = app.page.inner_text("#aday-raporu")
+    for text in ("Fikir ve kurallar", "Özet ölçüler", "Yıllık getiri", "En büyük düşüş", "Kazanan işlem oranı",
+                 "Piyasada kalma", "Yıllara göre getiri", "Sembollere göre", "n = 50"):
+        assert text in report, text
+    assert app.page.locator("#aday-raporu .rapor-yillar tbody tr").count() >= 2
+    assert app.page.locator("#aday-raporu .rapor-semboller tbody tr").count() >= 2
+
+    narrow = app.page.locator("#aday-detay").bounding_box()["width"]
+    app.page.click("#rapor-buyut")
+    assert not app.page.is_visible("#aday-tablosu")
+    assert app.page.locator("#aday-detay").bounding_box()["width"] > 2 * narrow
+    assert app.page.get_attribute("#rapor-buyut", "aria-pressed") == "true"
+    app.page.keyboard.press("Escape")
+    assert app.page.is_visible("#aday-tablosu")
+    assert app.page.get_attribute("#rapor-buyut", "aria-pressed") == "false"
+    app.page.click("#rapor-buyut")  # büyükken sayfadan çıkılırsa dönüşte tablo ve üst kısım görünür
+    app.page.click("#atolyede-ac")
+    app.open_workshop("arastirma")
+    assert app.page.is_visible("#aday-tablosu") and app.page.is_visible("#arastirma-baslat")
+    assert app.problems == []
