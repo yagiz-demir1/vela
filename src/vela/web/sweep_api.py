@@ -20,7 +20,7 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from vela.data.symbols import get_symbol
+from vela.web.candles import known_symbol
 from vela.results.db import count_trials, log_trials
 from vela.strategies.sandbox import check_code, run_strategy_code_grid
 from vela.ui.saved_strategies import MAX_CODE
@@ -78,10 +78,7 @@ def register_sweep_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
     @app.post("/api/strategy/sweep")
     def strategy_sweep(request: Request, body: StrategySweep) -> dict:  # async değil: tarama sunucuyu bekletmesin
         check_own_page(request)  # önce: reddedilen istekte hiçbir şey çalışmaz
-        try:
-            get_symbol(body.symbol)
-        except KeyError:
-            raise HTTPException(404, f"Bilinmeyen sembol: {body.symbol}") from None
+        known_symbol(body.symbol)
         try:
             check_code(body.code)  # izin verilmeyen kod veri indirilmeden reddedilir
             fundamentals_pit.want(body.code)  # fk() gibi oran varsa finansal veri indirilir (G-285)

@@ -1,0 +1,347 @@
+"""Strateji testi (G-094): ekranda yazılan Python stratejisi seçili sembolün günlük verisinde.
+
+- `GET /api/strategy/periods`: sembolün varsayılan geliştirme ve final dönemleri (G-395).
+- `POST /api/strategy/test`: test; kod çalıştıran istek sadece kendi sayfamızdan (`check_own_page`, KARARLAR 29.11).
+  Test sabit final sınırına uyar: varsayılan geliştirme dönemi, istenirse final dönemi (G-095).
+
+13.12 (G-711): `app.py`'deki `create_app`'ten ayrıldı; davranış aynı.
+"""
+
+from datetime import date
+from typing import Any, Callable, Literal
+
+import pandas as pd
+from fastapi import FastAPI, HTTPException, Query, Request
+from pydantic import BaseModel
+
+import vela.data.fundamentals_pit as fundamentals_pit
+from vela.engine.backtest import run_backtest
+from vela.metrics import equity_metrics, finite_or_none, hit_rate, trade_count
+from vela.results import history as results_history
+from vela.results.db import count_trials, log_trial
+from vela.strategies.sandbox import run_strategy_code
+from vela.ui.workshop import trade_list
+from vela.validation.holdout import holdout_start, split_holdout
+from vela.validation.monte_carlo import monte_carlo
+from vela.validation.sharpe_test import sharpe_diff_test, sharpe_excess_test
+from vela.web.assumptions import (
+    Assumptions,
+    allowed_positions,
+    cost_note,
+    effective_cost,
+    limited_positions,
+    measure_currency,
+    measured,
+    shown_cost,
+    usd_window,
+)
+from vela.web.benchmarks import CASH_LABEL, HOLD_LABEL, benchmark_equity
+from vela.web.candles import clean_candles, known_symbol, series_to_points
+from vela.web.history_api import remember
+from vela.web.real_returns import real_summary
+from vela.web.regime_api import strategy_regimes
+from vela.web.risk_settings import (
+    RiskSettings,
+    limit_drawdown,
+    risk_notes,
+    risk_summary,
+    sized_positions,
+    stored_assumptions,
+)
+
+
+class StrategyTest(BaseModel):
+    """Strateji testi isteği (G-094). JSON olmalı: başka sitenin formu JSON gönderemez."""
+    code: str
+    symbol: str
+    timeframe: str = "1d"
+    params: dict[str, Any] = {}
+    cost_bps: float = 10.0
+    period: str = "gelistirme"  # "gelistirme" ya da "final" (G-095)
+    assumptions: Assumptions = Assumptions()  # test varsayımları (G-111); verilmezse kapanış, 0, yerel
+    risk: RiskSettings = RiskSettings()  # zarar kes, işlem başına risk, azami düşüş; verilmezse kapalı
+    # G-341: karşılaştırma "hold" (al-tut; eski davranış), "index" (piyasanın endeksi) ya da "cash" (politika faizi).
+    # Varsayımların dışında: sadece tek testte (toplu test, tarama, karma al-tut ile karşılaştırır).
+    benchmark: Literal["hold", "index", "cash"] = "hold"
+    # G-395: kullanıcının seçtiği tarih aralığı (seçili dönemin içinde). Boşsa dönemin tamamı (eski davranış).
+    start: date | None = None
+    end: date | None = None
+    # Yağız 11.12 (G-395): final (saklanan) döneminin başladığı gün de seçilebilir; boşsa sabit sınır (G-045).
+    cutoff: date | None = None
+
+
+# Strateji testinin dönemleri (G-095): geliştirme (varsayılan) ve final (ayrılmış dönem, G-045).
+PERIODS = ("gelistirme", "final")
+PERIOD_NAMES = {"gelistirme": "geliştirme", "final": "final"}
+
+
+def sharpe_summary(equity: pd.Series, benchmark: pd.Series, deposit: bool = False) -> dict | None:
+    """Strateji ve karşılaştırma günlük getirilerinin Sharpe farkı testi (G-061); 30 günden kısa veride None.
+
+    `deposit`: karşılaştırma mevduat faizi. Onun Sharpe'ı tanım gereği 0'dır (kendi faizine göre); test stratejinin
+    faizin üstündeki getirisinin Sharpe'ının 0'dan farkıdır (ham faiz serisinin Sharpe'ı 15–20 çıkar, inceleme 11.12).
+    """
+    strategy_returns = equity.pct_change().dropna()
+    benchmark_returns = benchmark.pct_change().dropna()
+    if len(strategy_returns) < 30:
+        return None
+    if deposit:
+        test = sharpe_excess_test(strategy_returns, benchmark_returns)
+    else:
+        test = sharpe_diff_test(strategy_returns, benchmark_returns)
+    return {"diff": finite_or_none(test["diff"]), "p_value": finite_or_none(test["p_value"])}
+
+
+def period_boundary(cutoff: str | None, final: pd.DataFrame) -> str | None:
+    """Final döneminin başladığı gün (YYYY-AA-GG): sabit sınır, yoksa kayan sınırdaki ilk final günü."""
+    if cutoff:
+        return pd.Timestamp(cutoff).date().isoformat()
+    return final.index[0].date().isoformat() if not final.empty else None
+
+
+def chosen_range(period_prices: pd.DataFrame, period: str, cutoff: str | None, final: pd.DataFrame,
+                 start: date | None, end: date | None) -> tuple[pd.DataFrame, str | None]:
+    """G-395: dönemin fiyatlarını kullanıcının seçtiği aralığa keser; dönem dışına taşan uç sınıra kırpılır.
+
+    Ayrılmış (final) dönem sınırı değişmez: geliştirmede bitiş sınırdan sonraysa sınırın öncesine, finalde başlangıç
+    sınırdan önceyse sınıra çekilir ve not döner. Aralıkta veri yoksa ValueError.
+    """
+    if start is not None and end is not None and start > end:
+        raise ValueError("Başlangıç tarihi bitiş tarihinden sonra olamaz.")
+    if start is None and end is None:
+        return period_prices, None
+    boundary = period_boundary(cutoff, final)
+    note = None
+    if boundary is not None:
+        if period == "gelistirme" and end is not None and end >= date.fromisoformat(boundary):
+            note = (f"Bitiş tarihi ayrılmış dönemin içindeydi; test {boundary} öncesinde bitti. "
+                    "Sonrası için dönemi Final seç.")
+        if period == "final" and start is not None and start < date.fromisoformat(boundary):
+            note = f"Başlangıç tarihi ayrılmış dönemden önceydi; test {boundary} gününden başladı."
+    selected = period_prices
+    if start is not None:
+        selected = selected[selected.index >= pd.Timestamp(start)]
+    if end is not None:
+        selected = selected[selected.index <= pd.Timestamp(end)]
+    if selected.empty:
+        raise ValueError("Seçilen tarih aralığında veri yok.")
+    return selected, note
+
+
+def moved_boundary_note(chosen: date | None, default: str | None, period: str) -> str | None:
+    """G-395: sınır varsayılandan sonraya alınıp geliştirmede test edilirse saklanan veri kullanılmış olur: uyarı."""
+    if chosen is None or default is None or period != "gelistirme":
+        return None
+    if chosen <= date.fromisoformat(pd.Timestamp(default).date().isoformat()):
+        return None
+    return (f"Final sınırı varsayılandan ({pd.Timestamp(default).date().isoformat()}) sonraya alındı: geliştirme dönemi "
+            f"saklanan verinin {chosen.isoformat()} öncesine kadarki kısmını içeriyor. Bu veriye göre ayar yapmak "
+            "aşırı uyum riskini artırır; sonucu ileride tutacak diye okuma.")
+
+
+def single_deflated_sharpe(results_db, history_id: int | None) -> dict:
+    """Tek testin deflated Sharpe'ı ve hesaba giren deneme sayısı (`history.comparison` ile aynı hesap).
+
+    Geçmişte aynı dönemde en az iki kayıt yoksa ya da kayıt yazılamadıysa None.
+    """
+    if history_id is None:
+        return {"deflated_sharpe": None, "dsr_trials": None}
+    try:
+        row = results_history.comparison(str(results_db), [history_id])[0]
+    except Exception:  # veritabanı okunamadı: sonuç yine gösterilir
+        return {"deflated_sharpe": None, "dsr_trials": None}
+    return {"deflated_sharpe": finite_or_none(row["deflated_sharpe"]), "dsr_trials": row["n_trials"]}
+
+
+def trade_to_json(row: dict) -> dict:
+    """İşlem listesi satırı (G-070) → JSON: tarihler YYYY-AA-GG, gün tam sayı, boş değerler null."""
+    out = {}
+    for key, value in row.items():
+        if isinstance(value, pd.Timestamp):
+            out[key] = value.date().isoformat()
+        elif isinstance(value, str):
+            out[key] = value
+        else:
+            number = finite_or_none(value)
+            out[key] = int(number) if key == "gun" and number is not None else number
+    return out
+
+
+def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, read_daily: Callable, results_db: str,
+                                  check_own_page: Callable) -> Callable:
+    """Yolları ekler; döner: `strategy_test(request, body)` (strateji karşılaştırması aynı testi çağırır)."""
+
+    @app.get("/api/strategy/periods")
+    def strategy_periods(symbol: str = Query(...)) -> dict:
+        """G-395: sembolün varsayılan geliştirme ve ayrılmış (final) dönemleri; Test ayarlarındaki not için."""
+        known_symbol(symbol)
+        df, _ = read_or_download(symbol, "1d")
+        prices = clean_candles(df) if not df.empty else df
+        if prices.empty:
+            raise HTTPException(502, f"{symbol} için veri yok.")
+        prices.index = prices.index.tz_localize(None)
+        cutoff = holdout_start()
+        development, final = split_holdout(prices, years=2, cutoff=cutoff)
+
+        def span(part: pd.DataFrame) -> dict | None:
+            return ({"start": part.index[0].date().isoformat(), "end": part.index[-1].date().isoformat()}
+                    if not part.empty else None)
+
+        return {"symbol": symbol, "development": span(development), "final": span(final),
+                "cutoff": period_boundary(cutoff, final)}
+
+    @app.post("/api/strategy/test")
+    def strategy_test(request: Request, body: StrategyTest) -> dict:  # async değil: test sunucuyu bekletmesin
+        """Python stratejisini seçili sembolün günlük verisinde test eder; her test bir deneme sayılır (G-094)."""
+        check_own_page(request)  # önce: reddedilen istekte hiçbir şey çalışmaz
+        known_symbol(body.symbol)
+        if body.timeframe != "1d":
+            raise HTTPException(400, "Strateji testi şimdilik sadece günlük (1d) veride yapılır.")
+        if body.period not in PERIODS:
+            raise HTTPException(400, f"Bilinmeyen dönem: {body.period!r}; seçenekler: {', '.join(PERIODS)}.")
+
+        fundamentals_pit.want(body.code)  # fk() gibi oran varsa finansal veri indirilir (G-285)
+        df, warning = read_or_download(body.symbol, "1d")
+        prices = clean_candles(df) if not df.empty else df  # grafiğin gördüğü mumlar
+        if prices.empty:
+            raise HTTPException(502, f"{body.symbol} için veri yok.")
+        prices.index = prices.index.tz_localize(None)  # günlük veri: saat dilimsiz tarih (çekirdekteki gibi)
+        prices_all = prices
+
+        # Sabit final sınırı (G-045, G-095). Geliştirmede kod final verisini hiç görmez; finalde pozisyonlar
+        # bütün veriden hesaplanır (göstergeler ısınsın), sonra final günlerine kesilir.
+        default_cutoff = holdout_start()
+        cutoff = body.cutoff.isoformat() if body.cutoff else default_cutoff  # G-395: kullanıcı sınırı taşıyabilir
+        development, final = split_holdout(prices, years=2, cutoff=cutoff)
+        period_prices = development if body.period == "gelistirme" else final
+        if period_prices.empty:
+            raise HTTPException(400, f"{body.symbol} için {PERIOD_NAMES[body.period]} döneminde veri yok.")
+        try:  # G-395: seçilen aralık; strateji yine dönemin bütün geçmişini görür (göstergeler ısınsın)
+            period_prices, range_note = chosen_range(period_prices, body.period, cutoff, final, body.start, body.end)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from None
+        try:
+            result = run_strategy_code(body.code, development if body.period == "gelistirme" else prices,
+                                       params=body.params)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from None
+
+        prices = period_prices
+        try:  # G-111: ölçüm serileri (USD çevrimi, açılış fiyatı); strateji yukarıda yerel fiyatı gördü
+            # USD ölçümünde dönem kurun ilk gününden başlar (strateji bütün veriyi gördü: göstergeler ısınır).
+            prices, window_note = usd_window(prices, body.symbol, body.assumptions, read_daily)
+            close, options, risk_free, notes = measured(prices, body.symbol, body.assumptions, read_daily)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from None
+        positions = result["positions"].loc[prices.index]
+        if window_note:
+            notes.insert(0, window_note)
+        if range_note:
+            notes.insert(0, range_note)
+        default_final = default_cutoff or (body.cutoff and period_boundary(None, split_holdout(prices_all, years=2)[1]))
+        boundary_note = moved_boundary_note(body.cutoff, default_final, body.period)
+        if boundary_note:
+            notes.insert(0, boundary_note)
+        # 07.12: piyasaya göre koşullar (seçiliyse): BIST hissesinde açığa satış yok, maliyet piyasanın profili.
+        # Açığa satış kısıtı risk kurallarından önce: önce izin verilen yön, sonra boyut.
+        positions, short_note = allowed_positions(positions, body.symbol, body.assumptions)
+        # G-310: hacme göre kayma bütün yerel geçmişten (dönemin ilk günleri de geçmişi görsün; her gün sadece öncesi)
+        cost_bps = effective_cost(body.symbol, body.cost_bps, body.assumptions,
+                                  development if body.period == "gelistirme" else prices_all, read_daily)
+        notes += [text for text in (cost_note([body.symbol], body.assumptions, {body.symbol: cost_bps}), short_note)
+                  if text]
+        # Risk kuralları (engine/risk.py): zarar kes ve boyut stratejinin gördüğü yerel mumlarla (ATR ısınsın).
+        raw_positions = positions
+        positions, risk_info = sized_positions(development if body.period == "gelistirme" else prices_all,
+                                               positions, body.risk)
+        # G-169: tavan/taban (seçiliyse) risk kurallarından sonra: zarar kes satışı da tabanda dolmaz.
+        local_prices = development if body.period == "gelistirme" else prices_all
+        positions, limit_note = limited_positions(positions, local_prices, body.symbol, body.assumptions)
+        raw_positions = limited_positions(raw_positions, local_prices, body.symbol, body.assumptions)[0]
+        if limit_note:
+            notes.append(limit_note)
+
+        def backtest_equity(series: pd.Series) -> pd.Series:
+            # G-122: nakit faizi seçiliyse boştaki para faiz kazanır (options) ve Sharpe faize göre ölçülür.
+            return run_backtest(close, series, cost_bps=cost_bps, **options)["equity"]
+
+        positions, equity, halted = limit_drawdown(positions, backtest_equity, body.risk)
+        if halted:  # G-169: durdurma satışı da tabanda kilitli günde olmaz; ertesi güne kalır
+            relimited, _ = limited_positions(positions, local_prices, body.symbol, body.assumptions)
+            if not relimited.equals(positions):
+                positions, equity = relimited, backtest_equity(relimited)
+        notes += risk_notes(body.risk, risk_info, halted)
+        # G-341: karşılaştırma al-tut, piyasanın endeksi ya da mevduat faizi (seçime göre).
+        benchmark, benchmark_label, benchmark_note = benchmark_equity(close, body.symbol, body.assumptions, body.benchmark,
+                                                                      cost_bps, options, read_daily)
+        if benchmark_note:
+            notes.append(benchmark_note)
+        metrics = {**equity_metrics(equity, risk_free), "trades": trade_count(positions),
+                   "hit_rate": hit_rate(close, positions)}
+        deposit = benchmark_label == CASH_LABEL
+        bench = equity_metrics(benchmark, risk_free)
+        if deposit:  # risksiz getirinin kendi faizine göre Sharpe'ı 0 (ham hâli neredeyse sıfır oynaklıkla 15–20 çıkar)
+            bench["sharpe"] = 0.0
+        trades = trade_list(prices, positions)
+
+        log_trial(results_db, {
+            "ticker": body.symbol, "strategy": f"python:{result['name']}", "params": result["params"],
+            "start": prices.index[0].date().isoformat(), "end": prices.index[-1].date().isoformat(),
+            "period": body.period, "source": "ekran",
+        })
+        # G-118: reel getiri, ölçüm para biriminin enflasyonuyla (USD ölçümünde ABD TÜFE, yoksa varlığın parası).
+        real, real_note = real_summary(equity, benchmark, measure_currency(body.symbol, body.assumptions))
+        if real_note:
+            notes.append(real_note)
+        clean_metrics = {key: (int(value) if key == "trades" else finite_or_none(value)) for key, value in metrics.items()}
+        clean_benchmark = {key: finite_or_none(bench[key]) for key in ("total_return", "sharpe", "max_drawdown")}
+        without = None
+        if body.risk.active:  # karşılaştırma: aynı test risk kuralları olmadan
+            plain = equity_metrics(backtest_equity(raw_positions), risk_free)
+            without = {key: finite_or_none(plain[key]) for key in ("total_return", "sharpe", "max_drawdown")}
+        # G-122: reel getiri metriklerde de durur (geçmişe yazılır); hesaplanamadıysa None.
+        clean_metrics["real_total_return"] = real["total_return"] if real else None
+        clean_benchmark["real_total_return"] = real["benchmark_total_return"] if real else None
+        stored = stored_assumptions(body.assumptions, body.risk)
+        if benchmark_label != HOLD_LABEL:  # geçmişte neye karşı test edildiği (al-tut eski kayıtlar gibi yazılmaz)
+            stored["benchmark_label"] = benchmark_label
+        if body.cutoff:  # G-395: kullanıcının seçtiği final sınırı geçmişte görünsün
+            stored["final_boundary"] = body.cutoff.isoformat()
+        history_id = remember(  # G-117: sonuç geçmişe yazılır (ekrandan gidince kaybolmasın)
+            results_db, kind="tek", strategy=result["name"], target=body.symbol, period=body.period,
+            cost_bps=shown_cost(cost_bps), assumptions=stored,
+            params=result["params"], metrics=clean_metrics, benchmark=clean_benchmark, start=prices.index[0].date().isoformat(),
+            end=prices.index[-1].date().isoformat(), code=body.code, equity=equity, risk_free=risk_free)
+        return {
+            "name": result["name"],
+            "params": result["params"],
+            "direction": result["direction"],
+            "warning": warning,
+            "metrics": clean_metrics,
+            "benchmark": clean_benchmark,
+            "benchmark_label": benchmark_label,  # G-341: "Al-tut", endeksin adı ya da "Mevduat (politika faizi)"
+            "equity": series_to_points(equity),
+            "benchmark_equity": series_to_points(benchmark),
+            "trades": [trade_to_json(row) for row in trades.to_dict("records")],
+            "lookahead": [pd.Timestamp(day).date().isoformat() for day in result["lookahead"]],
+            "trials": count_trials(results_db, body.period, source="ekran"),
+            "period": body.period,
+            "cutoff": period_boundary(cutoff, final),
+            "range": {"start": body.start.isoformat() if body.start else None,  # G-395: kullanıcının seçtiği aralık
+                      "end": body.end.isoformat() if body.end else None},
+            "sharpe_test": sharpe_summary(equity, benchmark, deposit),
+            "assumptions": body.assumptions.model_dump(),
+            "cost_bps": shown_cost(cost_bps),  # kullanılan maliyet (hacme göreyse dönemin ortalaması); (piyasaya göre seçiliyse profilin değeri)
+            "notes": notes,
+            "history_id": history_id,
+            # Güvenilirlik denetimi 3 (07.12): karşılaştırma sayfasındaki deflated Sharpe, tek test için.
+            **single_deflated_sharpe(results_db, history_id),
+            "real": real,
+            "risk": risk_summary(body.risk, risk_info, halted, without),
+            # 07.12: piyasa rejimine göre sonuç (yükseliş / düşüş / yatay; yerel kapanışlardan, geleceğe bakmadan).
+            "regimes": strategy_regimes(prices_all["close"], equity, benchmark, positions),
+            # G-137: Monte Carlo (işlem sırası karıştırma ve yeniden örnekleme; sabit tohum).
+            "monte_carlo": monte_carlo(equity, positions),
+        }
+
+    return strategy_test

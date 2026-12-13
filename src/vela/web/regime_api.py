@@ -4,9 +4,9 @@ Hesap `vela.metrics.regime`'de; burada sadece günlük mumlar okunup ekranın be
 """
 
 import pandas as pd
-from fastapi import HTTPException, Query
+from fastapi import Query
 
-from vela.data.symbols import get_symbol
+from vela.web.candles import known_symbol
 from vela.metrics import finite_or_none
 from vela.metrics.regime import (
     METHOD_TEXT, MIN_DAYS, NAMES, ORDER, VOL_METHOD_TEXT, VOL_ORDER, current_regime, market_regime, regime_breakdown,
@@ -46,10 +46,7 @@ def register_regime_routes(app, *, read_daily) -> None:
     @app.get("/api/regime")
     def regime(symbol: str = Query(...)) -> dict:  # async değil: indirme diğer istekleri bekletmesin
         """Grafikteki rejim bölgeleri: günlük kapanışlardan [{regime, start, end}] ve son günün rejimi."""
-        try:
-            get_symbol(symbol)
-        except KeyError:
-            raise HTTPException(404, f"Bilinmeyen sembol: {symbol}") from None
+        known_symbol(symbol)
         prices = read_daily(symbol)
         if prices.empty:
             return {"symbol": symbol, "current": None, "segments": [], "summary": regime_summary(pd.Series(dtype=object)),

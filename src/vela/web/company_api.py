@@ -1,0 +1,67 @@
+"""Şirket verileri: finansal tablolar (G-087), sektör karşılaştırması (G-204) ve grafikteki olaylar (07.12).
+
+13.12 (G-711): `app.py`'deki `create_app`'ten ayrıldı; davranış aynı.
+"""
+
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Query
+
+from vela.data.corporate_actions import get_corporate_actions
+from vela.data.fundamentals import compare_financials, get_financials
+from vela.web.candles import known_symbol
+
+
+def register_company_routes(app: FastAPI, *, store_root, financials_source=None, events_source=None) -> None:
+    @app.get("/api/financials")
+    def financials(  # async değil: indirme sunucunun diğer isteklerini bekletmesin
+        symbol: str = Query(...),
+        period: str = Query("annual"),
+        tum: bool = Query(False),
+    ) -> dict:
+        """Şirketin finansal tablolarını ve özet oranlarını döndürür (G-087). `tum`: bütün dönemler (G-287)."""
+        known_symbol(symbol)
+
+        if period not in ("annual", "quarterly"):
+            raise HTTPException(400, f"Geçersiz dönem: {period}. 'annual' veya 'quarterly' olmalıdır.")
+
+        cache_dir = Path(store_root) / "finansallar" if store_root is not None else None
+        try:
+            return get_financials(
+                symbol=symbol,
+                period=period,
+                source=financials_source,
+                cache_dir=cache_dir,
+                stale_ok=True,  # G-360: eski kayıt beklemeden gösterilir, arka planda yenilenir
+                full_history=tum,
+            )
+        except Exception as exc:
+            raise HTTPException(502, f"{symbol} için finansal tablolar alınamadı: {exc}") from exc
+
+    @app.get("/api/financials/peers")
+    def financial_peers(  # async değil: şirketler sırayla indirilebilir
+        symbol: str = Query(...),
+        period: str = Query("annual"),
+        extra: str = Query("", description="Virgülle ayrılmış, karşılaştırmaya elle eklenen semboller (en çok 5)"),
+    ) -> dict:
+        """Şirketi aynı pazar ve sektördeki hisselerle aynı oranlarda karşılaştırır (G-204)."""
+        known_symbol(symbol)
+        if period not in ("annual", "quarterly"):
+            raise HTTPException(400, f"Geçersiz dönem: {period}. 'annual' veya 'quarterly' olmalıdır.")
+        cache_dir = Path(store_root) / "finansallar" if store_root is not None else None
+        extras = [item.strip().upper() for item in extra.split(",") if item.strip()]
+        try:
+            return compare_financials(symbol, period=period, extra=extras, source=financials_source,
+                                      cache_dir=cache_dir, stale_ok=True)
+        except Exception as exc:
+            raise HTTPException(502, f"{symbol} için finansal tablolar alınamadı: {exc}") from exc
+
+    @app.get("/api/events")
+    def events(symbol: str = Query(...)) -> dict:  # async değil: indirme diğer istekleri bekletmesin
+        """Grafikteki olay işaretleri: temettü, bölünme ve bilanço tarihleri (07.12)."""
+        known_symbol(symbol)
+        cache_dir = Path(store_root) / "olaylar" if store_root is not None else None
+        try:
+            return get_corporate_actions(symbol, source=events_source, cache_dir=cache_dir)
+        except Exception as exc:
+            raise HTTPException(502, f"{symbol} için temettü ve bilanço tarihleri alınamadı: {exc}") from exc
