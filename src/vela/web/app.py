@@ -427,8 +427,11 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         result = update_store([symbol], HISTORY_START, end, source=source, root=store_root)
         return result["hatalar"].get(symbol)
 
-    def read_or_download(symbol: str, timeframe: str) -> tuple[pd.DataFrame, str | None]:
+    def read_or_download(symbol: str, timeframe: str, read: bool = True) -> tuple[pd.DataFrame | None, str | None]:
         """Depodaki mumlar ve varsa uyarı. Depoda yoksa indirir; eskiyse yeniler.
+
+        `read=False`: sadece depo tazelenir, tablo kurulmaz (None döner). Tarama dosyayı kendi okur (G-670: her
+        sembolde temizlik ve finansal oran hesabı boşuna yapılıyordu).
 
         Aynı sembolün indirmesi başka bir istekte sürüyorsa en fazla LOCK_WAIT_SECONDS beklenir: takılan bir
         indirme (gerçek veri denemesi, 06.12) bütün listeyi kilitlemesin. Süre dolunca kayıtlı veri varsa o
@@ -441,10 +444,10 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
                 busy = "Veri şu an başka bir istekte güncelleniyor; son kaydedilen veri gösteriliyor."
                 if hourly:
                     return intraday.read_hourly(symbol, timeframe, root=store_root), busy
-                return checked_daily(symbol, timeframe, busy)
+                return checked_daily(symbol, timeframe, busy) if read else (None, busy)
             raise HTTPException(503, f"{symbol} verisi şu an başka bir istekte indiriliyor; biraz sonra tekrar deneyin.")
         try:
-            return _read_or_download_locked(symbol, timeframe)
+            return _read_or_download_locked(symbol, timeframe, read)
         finally:
             lock.release()
 
@@ -521,7 +524,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             raise HTTPException(400, str(exc)) from None
         return df, " · ".join(filter(None, [warning, note])) or None
 
-    def _read_or_download_locked(symbol: str, timeframe: str) -> tuple[pd.DataFrame, str | None]:
+    def _read_or_download_locked(symbol: str, timeframe: str, read: bool = True) -> tuple[pd.DataFrame | None, str | None]:
         """Kilit alınmışken: depodaki mumlar ve varsa uyarı."""
         warning = None
         if timeframe in HOURLY_TIMEFRAMES:
@@ -544,7 +547,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
                     if not store_path(symbol, "1d", root=store_root).is_file():
                         raise HTTPException(502, f"{symbol} için veri alınamadı: {error}")
                     warning = f"Veri güncellenemedi, son kaydedilen veri gösteriliyor ({error})"
-            return checked_daily(symbol, timeframe, warning)
+            return checked_daily(symbol, timeframe, warning) if read else (None, warning)
 
     # Temizlenmiş günlük veri bellekte (08.12): sembol → (dosyanın değişme zamanı ve boyutu, tablo, notlar).
     # Dosya değişmedikçe Parquet yeniden okunmaz ve temizlik yeniden yapılmaz; en son kullanılan
@@ -1087,7 +1090,8 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
 
     register_research_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page,
                              proposer_factory=research_proposer, runner=research_runner)
-    register_scan_routes(app, refresh_daily=lambda symbol: read_or_download(symbol, "1d"), store_root=store_root,
+    register_scan_routes(app, refresh_daily=lambda symbol: read_or_download(symbol, "1d", read=False),
+                         store_root=store_root,
                          enrich=with_fundamentals,
                          prefetch=prefetch_daily,
                          index_loader=lambda ticker, tf: clean_candles(read_or_download(ticker, tf)[0]),
@@ -1122,7 +1126,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     def refresh_daily_error(symbol: str) -> str | None:
         """Veri sağlığı için (G-136): sembolü kilitle günceller; döner: indirme hatası ya da None."""
         try:
-            _, warning = read_or_download(symbol, "1d")
+            _, warning = read_or_download(symbol, "1d", read=False)
         except HTTPException as exc:
             return str(exc.detail)
         return warning if warning and warning.startswith("Veri güncellenemedi") else None

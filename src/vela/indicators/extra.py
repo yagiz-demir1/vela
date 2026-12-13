@@ -118,8 +118,19 @@ def aroon(high: pd.Series, low: pd.Series, window: int = 25) -> pd.DataFrame:
     """Aroon yukarı/aşağı (0–100): son window+1 mumdaki en yüksek/en düşük fiyattan bu yana geçen mum sayısı."""
     _check_window(window)
     span = window + 1
-    since_high = high.rolling(span).apply(lambda values: span - 1 - int(np.argmax(values)), raw=True)
-    since_low = low.rolling(span).apply(lambda values: span - 1 - int(np.argmin(values)), raw=True)
+
+    def bars_since(series: pd.Series, pick) -> pd.Series:
+        # Bütün pencereler tek seferde (G-670; eskiden pencere başına bir Python çağrısı). İçinde boş ya da sonsuz
+        # değer olan pencere boş kalır (pandas'ın kayan penceresi gibi).
+        values = series.to_numpy(dtype=float)
+        out = np.full(len(values), np.nan)
+        if len(values) >= span:
+            windows = np.lib.stride_tricks.sliding_window_view(values, span)
+            full = np.isfinite(windows).all(axis=1)
+            out[span - 1:][full] = span - 1 - pick(windows[full], axis=1)
+        return pd.Series(out, index=series.index)
+
+    since_high, since_low = bars_since(high, np.argmax), bars_since(low, np.argmin)
     return pd.DataFrame({"aroon_up": 100 * (window - since_high) / window,
                          "aroon_down": 100 * (window - since_low) / window}, index=high.index)
 
