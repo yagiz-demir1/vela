@@ -15,15 +15,18 @@ from vela.data import news
 class Model:
     """Sahte Gemini: her başlığa bir satır döner. "Fed" geçen faiz artırımı, "Petrol" geçen petrol düşüşüdür (önemli);
     diğerleri önemsizdir. `skip`: başlığında bu kelime geçenlere satır dönmez; `answer`: sabit cevap; `cut_over`: bundan çok başlık
-    sorulursa cevap yarıda kesilir."""
+    sorulursa cevap yarıda kesilir; `kinds`: başlıktaki kelime → tür (önemli); `plain`: bu kelime geçen başlık önemsiz;
+    `fail_on`: başlıklar arasında bu metin geçen çağrı hata verir."""
 
-    def __init__(self, fail: bool = False, skip: str = "", answer: str | None = None, cut_over: int = 0):
+    def __init__(self, fail: bool = False, skip: str = "", answer: str | None = None, cut_over: int = 0,
+                 kinds: dict[str, str] | None = None, plain: str = "", fail_on: str = ""):
         self.prompts: list[str] = []
         self.fail, self.skip, self.answer, self.cut_over = fail, skip, answer, cut_over
+        self.kinds, self.plain, self.fail_on = kinds or {}, plain, fail_on
 
     def __call__(self, prompt: str, schema: dict | None = None) -> str:
         self.prompts.append(prompt)
-        if self.fail:
+        if self.fail or (self.fail_on and self.fail_on in prompt.partition("Olay türleri")[0]):
             raise RuntimeError("kota doldu")
         if self.answer is not None:
             return self.answer
@@ -31,7 +34,13 @@ class Model:
         for number, title in re.findall(r"^(\d+)\. \[[^\]]+\] (.+)$", prompt, re.M):
             if self.skip and self.skip in title.lower():
                 continue
-            if "fed" in title.lower():
+            kind = next((code for word, code in self.kinds.items() if word in title.lower()), "")
+            if self.plain and self.plain in title.lower():
+                out.append({"n": int(number), "type": "diger", "region": "dunya", "important": False, "summary": ""})
+            elif kind:
+                out.append({"n": int(number), "type": kind, "region": "avrupa", "important": True,
+                            "summary": "Yeni listeyle özet."})
+            elif "fed" in title.lower():
                 out.append({"n": int(number), "type": "faiz_artis:USD", "region": "abd", "important": True,
                             "summary": "" if "özetsiz" in title.lower() else "Fed faizi artırdı."})
             elif "petrol" in title.lower():
@@ -191,11 +200,15 @@ def test_seen_headlines_are_forgotten_after_seen_days(tmp_path):
 
 def test_undated_headline_still_in_the_feed_is_not_classified_again_after_seen_days(tmp_path):
     feeds = (news.Source("tarihsiz", "Tarihsiz Kurum", "TR", url="https://t.example/rss"),)
-    page = _feed(("Fed kararı tarihsiz", "https://t.example/1", None))
+    listed = _feed(("Fed kararı eski liste", "https://t.example/0", None))
     model = Model()
+    headline_log.update(tmp_path, model, fetch=lambda url: listed, today=NOW - pd.Timedelta(days=1), feeds=feeds)
+    assert model.prompts == []  # G-791: tarihsiz kaynağın ilk listesi sadece hatırlanır
+    page = _feed(("Fed kararı tarihsiz", "https://t.example/1", None), ("Fed kararı eski liste", "https://t.example/0", None))
     for day in range(headline_log.SEEN_DAYS + 3):
         headline_log.update(tmp_path, model, fetch=lambda url: page, today=NOW + pd.Timedelta(days=day), feeds=feeds)
     assert len(model.prompts) == 1 and len(headline_log.load(tmp_path / headline_log.FILE)) == 1
+    assert "eski liste" not in model.prompts[0]  # ilk liste akışta durdukça hatırlanır
 
 
 def _many(count=20, each=15):
@@ -267,6 +280,230 @@ def test_feed_list_has_official_turkish_asian_western_middle_east_and_russian_so
     assert {"tcmb_ppk", "fed", "ecb"} <= set(logged)
     assert headlines.POLITICAL | headlines.EXTRA_POLITICAL <= set(codes)
     assert "devlet" in next(s.title for s in headlines.EXTRA_FEEDS if s.code == "tass")  # devlet medyası adıyla belirtilir
+
+
+# ---------- G-791: onaylanan tür listesi, tarihsiz ilk liste, eski sürüm satırların yeniden sınıflanması ----------
+
+UNDATED = (news.Source("resmi", "Tarihsiz Kurum", "TR", url="https://resmi.example/rss"),)
+
+
+def _undated(*titles):
+    return {"https://resmi.example/rss": _feed(*((title, f"https://resmi.example/{k}", None)
+                                                for k, title in enumerate(titles)))}
+
+
+def test_prompt_offers_the_news_types_without_proxy_only_codes():
+    codes = [row["type"] for row in headline_log.events.news_catalog()]
+    prompt = headline_log.build_prompt([{"n": 1, "date": "2026-12-12", "source": "x", "title": "y"}],
+                                       headline_log.events.news_catalog(), NOW)
+    assert "- siyaset:tutuklama: Tutuklama ya da siyasi dava" in prompt and "- afet:kaza:" in prompt
+    assert "jeopolitik:risk" not in prompt and "jeopolitik:catisma_ortadogu" not in prompt
+    assert "afet:kaza" in headline_log.schema(codes)["items"]["properties"]["type"]["enum"]
+    assert int(headline_log.PROMPT_VERSION) >= 3
+
+
+def test_update_asks_with_the_news_types(tmp_path):
+    model = Model()
+    headline_log.update(tmp_path, model, fetch=_fetch, today=NOW, feeds=FEEDS)
+    assert "- siyaset:secim:" in model.prompts[0] and "jeopolitik:risk" not in model.prompts[0]
+    assert "jeopolitik:protesto_tr" not in model.prompts[0]
+
+
+def test_first_list_of_an_undated_source_is_remembered_but_not_logged(tmp_path):
+    """TCMB duyuru listesinde tarih yok ve 2024'e kadar gider (13.12): ilk görüldüğünde hepsi o günün haberi
+    sayılmamalı. Sonradan eklenen başlık görüldüğü günle kayda girer."""
+    pages = _undated("Fed kararı 2024-01", "Fed kararı 2025-07")
+    summary = headline_log.update(tmp_path, Model(), fetch=lambda url: pages[url], today=NOW, feeds=UNDATED)
+    assert summary["scanned"] == 2 and summary["baseline"] == 2 and summary["stored"] == 0
+    assert not list(tmp_path.glob(headline_log.ALL_PREFIX + "*")) and not (tmp_path / headline_log.FILE).exists()
+    later = NOW + pd.Timedelta(hours=4)
+    pages = _undated("Fed kararı 2026-12", "Fed kararı 2024-01", "Fed kararı 2025-07")
+    model = Model()
+    summary = headline_log.update(tmp_path, model, fetch=lambda url: pages[url], today=later, feeds=UNDATED)
+    assert summary["baseline"] == 0 and summary["stored"] == 1 and len(model.prompts) == 1
+    row = _all(tmp_path).iloc[0]
+    assert row["title"] == "Fed kararı 2026-12" and row["date"] == "2026-12-12" and row["published_utc"] == ""
+    assert "2024-01" not in model.prompts[0]  # eski liste modele de gitmez
+
+
+def test_undated_headline_in_a_dated_feed_is_logged_as_before(tmp_path):
+    headline_log.update(tmp_path, Model(), fetch=_fetch, today=NOW, feeds=FEEDS)
+    assert "Tarihsiz başlık" in set(_all(tmp_path)["title"])  # tarihli akışın tek tük tarihsiz başlığı yenidir
+
+
+def _legacy(tmp_path, monkeypatch, model=None, version="2"):
+    """Eski istem sürümüyle yazılmış kayıt (4 başlık, 2'si önemli)."""
+    monkeypatch.setattr(headline_log, "PROMPT_VERSION", version)
+    headline_log.update(tmp_path, model or Model(), fetch=_fetch, today=NOW, feeds=FEEDS, model="eski-model")
+    monkeypatch.undo()
+    return _all(tmp_path)
+
+
+def test_rows_of_an_older_prompt_version_are_classified_again_in_place(tmp_path, monkeypatch):
+    before = _legacy(tmp_path, monkeypatch)
+    assert set(before["prompt_version"]) == {"2"} and len(before) == 4
+    model = Model(kinds={"petrol": "enerji:arz", "celebrity": "siyaset:tutuklama"}, plain="fed")
+    later = NOW + pd.Timedelta(hours=4)
+    summary = headline_log.update(tmp_path, model, fetch=_fetch, today=later, feeds=FEEDS, model="yeni-model")
+    assert summary["new"] == 0 and summary["reclassified"] == 4 and summary["stale"] == 0 and len(model.prompts) == 1
+    after = _all(tmp_path)
+    assert list(after["title"]) == list(before["title"]) and list(after["seen_utc"]) == list(before["seen_utc"])
+    assert list(after["date"]) == list(before["date"]) and list(after["url"]) == list(before["url"])
+    assert set(after["prompt_version"]) == {headline_log.PROMPT_VERSION} and set(after["model"]) == {"yeni-model"}
+    kinds = dict(zip(after["title"], after["type"]))
+    assert kinds["Petrol sert düştü"] == "enerji:arz" and kinds["Celebrity news"] == "siyaset:tutuklama"
+    assert kinds["FED RAISES RATES BY 25 BP"] == "diger"
+    log = headline_log.load(tmp_path / headline_log.FILE)  # önemli kayıt genel kayıtla aynı şeyi söyler
+    assert sorted(log["type"]) == ["enerji:arz", "siyaset:tutuklama"] and set(log["summary"]) == {"Yeni listeyle özet."}
+    assert set(log["prompt_version"]) == {headline_log.PROMPT_VERSION} and not log.duplicated(["url"]).any()
+    recent = headline_log.load(tmp_path / headline_log.RECENT_FILE)
+    assert sorted(recent["type"]) == sorted(log["type"])
+    again = headline_log.update(tmp_path, model, fetch=_fetch, today=later + pd.Timedelta(hours=4), feeds=FEEDS)
+    assert again["reclassified"] == 0 and len(model.prompts) == 1  # bir kez
+
+
+def test_reclassification_is_capped_per_run_and_skips_old_rows(tmp_path, monkeypatch):
+    _legacy(tmp_path, monkeypatch)
+    monkeypatch.setattr(headline_log, "RECLASSIFY_MAX", 3)
+    later = NOW + pd.Timedelta(hours=4)
+    summary = headline_log.update(tmp_path, Model(), fetch=_fetch, today=later, feeds=FEEDS)
+    assert summary["reclassified"] == 3 and summary["stale"] == 1
+    summary = headline_log.update(tmp_path, Model(), fetch=_fetch, today=later + pd.Timedelta(hours=4), feeds=FEEDS)
+    assert summary["reclassified"] == 1 and summary["stale"] == 0
+    # RECLASSIFY_DAYS'ten eski satır kendiliğinden yeniden sınıflanmaz (model çağrısı sınırsız büyümesin)
+    old = tmp_path / "eski"
+    _legacy(old, monkeypatch)
+    far = NOW + pd.Timedelta(days=headline_log.RECLASSIFY_DAYS + 5)
+    model = Model()
+    page = _feed(("Yeni haber", "https://bir.example/yeni", far.strftime("%Y-%m-%d 10:00")))
+    summary = headline_log.update(old, model, fetch=lambda url: page, today=far, feeds=FEEDS[:1])
+    assert summary["reclassified"] == 0 and summary["stored"] == 1 and len(model.prompts) == 1
+    assert "Celebrity" not in model.prompts[0]
+
+
+def test_legacy_undated_rows_of_a_first_sight_are_dropped_at_reclassification(tmp_path, monkeypatch):
+    """İlk taramalarda tarihsiz listeler (TCMB kararları, 2024'e kadar) tarama günüyle kayda girmişti: yeniden
+    sınıflanmaz, kayıttan çıkarılır. Kaynağın ilk görülmesinden saatler sonra gelen tarihsiz satır gerçektir, kalır."""
+    _legacy(tmp_path, monkeypatch)
+    path = tmp_path / headline_log.all_file("2026-12")
+    rows = headline_log.load(path, headline_log.ALL_COLUMNS)
+    seen = rows["seen_utc"].iloc[0]
+    late = (pd.Timestamp(seen).tz_localize(None) + pd.Timedelta(hours=8)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    base = {"published_utc": "", "date": "2026-12-12", "source": "TCMB PPK kararları", "topic": "ekonomi", "region": "tr",
+            "type": "diger", "summary": "Eski karar.", "model": "eski-model", "prompt_version": "2", "important": "1"}
+    extra = pd.DataFrame([{**base, "seen_utc": seen, "title": "Faiz Duyurusu (2024-01)", "url": "https://tcmb.example/1"},
+                          {**base, "seen_utc": seen, "title": "Faiz Duyurusu (2025-05)", "url": "https://tcmb.example/2"},
+                          {**base, "seen_utc": late, "title": "Faiz Duyurusu (2026-53)", "url": "https://tcmb.example/3"}])
+    pd.concat([rows, extra], ignore_index=True)[list(headline_log.ALL_COLUMNS)].to_csv(path, index=False)
+    log = headline_log.load(tmp_path / headline_log.FILE)
+    pd.concat([log, extra[list(headline_log.COLUMNS)]], ignore_index=True).to_csv(tmp_path / headline_log.FILE, index=False)
+    model = Model()
+    summary = headline_log.update(tmp_path, model, fetch=_fetch, today=NOW + pd.Timedelta(hours=12), feeds=FEEDS)
+    assert summary["dropped"] == 2 and summary["reclassified"] == 5
+    titles = set(_all(tmp_path)["title"])
+    assert "Faiz Duyurusu (2026-53)" in titles and not {"Faiz Duyurusu (2024-01)", "Faiz Duyurusu (2025-05)"} & titles
+    assert "Tarihsiz başlık" in titles  # tarihli akışın tarihsiz başlığı ilk liste sayılmaz
+    assert not headline_log.load(tmp_path / headline_log.FILE)["title"].str.contains("2024-01|2025-05").any()
+    assert "2024-01" not in model.prompts[0]
+
+
+def test_failed_reclassification_does_not_block_new_headlines(tmp_path, monkeypatch):
+    before = _legacy(tmp_path, monkeypatch)
+    later = NOW + pd.Timedelta(hours=4)
+    fresh = lambda url: _feed(("Yepyeni Fed haberi", "https://bir.example/yeni", "2026-12-12 19:00"))  # noqa: E731
+    summary = headline_log.update(tmp_path, Model(fail_on="Celebrity news"), fetch=fresh, today=later, feeds=FEEDS[:1])
+    assert summary["stored"] == 1 and summary["reclassified"] == 0 and "kota" in summary["reclassify_error"]
+    after = _all(tmp_path)
+    assert len(after) == len(before) + 1 and (after["prompt_version"] == "2").sum() == len(before)
+
+
+def _tcmb(seen, *numbers, important="1"):
+    base = {"published_utc": "", "date": "2026-12-12", "source": "TCMB PPK kararları", "topic": "ekonomi", "region": "tr",
+            "type": "diger", "summary": "Eski karar.", "model": "eski-model", "prompt_version": "2", "important": important,
+            "seen_utc": seen}
+    return pd.DataFrame([{**base, "title": f"Faiz Duyurusu ({number})", "url": f"https://tcmb.example/{number}"}
+                         for number in numbers], columns=list(headline_log.ALL_COLUMNS))
+
+
+@pytest.mark.parametrize("old_type, kept", [("faiz_artis:USD", True), ("jeopolitik:secim", False)])
+def test_row_the_model_skips_at_reclassification_keeps_its_label_if_the_type_still_exists(tmp_path, monkeypatch, old_type, kept):
+    _legacy(tmp_path, monkeypatch)
+    for name, columns in ((headline_log.all_file("2026-12"), headline_log.ALL_COLUMNS), (headline_log.FILE, headline_log.COLUMNS)):
+        rows = headline_log.load(tmp_path / name, columns)
+        rows.loc[rows["title"].str.contains("FED"), "type"] = old_type
+        rows.to_csv(tmp_path / name, index=False)
+    model = Model(skip="fed")
+    summary = headline_log.update(tmp_path, model, fetch=_fetch, today=NOW + pd.Timedelta(hours=4), feeds=FEEDS)
+    row = _all(tmp_path).query("title.str.contains('FED')").iloc[0]
+    assert row["prompt_version"] == headline_log.PROMPT_VERSION and summary["stale"] == 0  # yeniden sorulmaz
+    log = headline_log.load(tmp_path / headline_log.FILE)
+    if kept:  # tür hâlâ listede: eski etiket, özet ve önem kalır
+        assert row["type"] == old_type and row["important"] == "1" and row["model"] == "eski-model"
+        assert log["title"].str.contains("FED").sum() == 1 and "Fed faizi artırdı." in set(log["summary"])
+    else:  # tür listeden kalktı: türsüz, önemsiz
+        assert row["type"] == "" and row["important"] == "0" and not log["title"].str.contains("FED").any()
+    headline_log.update(tmp_path, model, fetch=_fetch, today=NOW + pd.Timedelta(hours=8), feeds=FEEDS)
+    assert len(model.prompts) == 1
+
+
+def test_a_failing_group_does_not_stop_the_other_groups(tmp_path, monkeypatch):
+    _legacy(tmp_path, monkeypatch)
+    monkeypatch.setattr(headline_log, "BATCH", 2)
+    model = Model(fail_on="Celebrity news")
+    summary = headline_log.update(tmp_path, model, fetch=_fetch, today=NOW + pd.Timedelta(hours=4), feeds=FEEDS)
+    assert summary["reclassified"] == 2 and summary["stale"] == 2 and "kota" in summary["reclassify_error"]
+    assert len(model.prompts) == 2
+    versions = dict(zip(_all(tmp_path)["title"], _all(tmp_path)["prompt_version"]))
+    assert versions["Celebrity news"] == "2" and versions["Petrol sert düştü"] == headline_log.PROMPT_VERSION
+
+
+def test_reclassification_stops_after_consecutive_failing_groups(tmp_path, monkeypatch):
+    """Kota ya da bağlantı sorunu: her grubu tek tek denemek çalışmayı uzatır, kalan sonraki çalışmaya kalır."""
+    _legacy(tmp_path, monkeypatch)
+    monkeypatch.setattr(headline_log, "BATCH", 1)
+    model = Model(fail_on="[")  # her çağrı hata verir
+    summary = headline_log.update(tmp_path, model, fetch=_fetch, today=NOW + pd.Timedelta(hours=4), feeds=FEEDS)
+    assert len(model.prompts) == headline_log.RECLASSIFY_FAILURES < 4
+    assert summary["reclassified"] == 0 and summary["stale"] == 4 and "kota" in summary["reclassify_error"]
+
+
+def test_legacy_undated_rows_are_not_dropped_when_older_months_exist(tmp_path, monkeypatch):
+    """Kaynağın ilk görülmesi ancak bütün genel kayıt yüklüyse bilinir: daha eski ay dosyaları varsa satır çıkarılmaz."""
+    _legacy(tmp_path, monkeypatch)
+    path = tmp_path / headline_log.all_file("2026-12")
+    rows = headline_log.load(path, headline_log.ALL_COLUMNS)
+    pd.concat([rows, _tcmb(rows["seen_utc"].iloc[0], "2024-01")], ignore_index=True).to_csv(path, index=False)
+    for month in ("2026-10", "2026-11"):
+        _tcmb(f"{month}-05T10:00:00Z", f"{month}-x", important="0").to_csv(tmp_path / headline_log.all_file(month), index=False)
+    summary = headline_log.update(tmp_path, Model(), fetch=_fetch, today=NOW + pd.Timedelta(hours=4), feeds=FEEDS)
+    assert summary["dropped"] == 0 and "Faiz Duyurusu (2024-01)" in set(_all(tmp_path)["title"])
+
+
+def test_recent_file_is_rewritten_when_every_event_row_is_removed(tmp_path):
+    seen = "2026-12-12T12:00:00Z"
+    rows = _tcmb(seen, "2024-01", "2025-05")
+    rows.to_csv(tmp_path / headline_log.all_file("2026-12"), index=False)
+    for name in (headline_log.FILE, headline_log.RECENT_FILE):
+        rows[list(headline_log.COLUMNS)].to_csv(tmp_path / name, index=False)
+    summary = headline_log.update(tmp_path, Model(), fetch=_fetch, today=NOW, feeds=())
+    assert summary["dropped"] == 2 and summary["total"] == 0
+    assert headline_log.load(tmp_path / headline_log.FILE).empty and headline_log.load(tmp_path / headline_log.RECENT_FILE).empty
+
+
+def test_archive_follows_reclassified_and_dropped_rows(tmp_path, monkeypatch):
+    from vela.causal import headline_archive
+
+    kayit, arsiv = tmp_path / "kayit", tmp_path / "arsiv"
+    _legacy(kayit, monkeypatch)
+    assert headline_log.archive(kayit, arsiv)
+    assert set(headline_archive.read(arsiv)["prompt_version"]) == {"2"}
+    model = Model(kinds={"petrol": "enerji:arz"}, plain="fed")
+    headline_log.update(kayit, model, fetch=_fetch, today=NOW + pd.Timedelta(hours=4), feeds=FEEDS)
+    assert headline_log.archive(kayit, arsiv)
+    frame = headline_archive.read(arsiv)
+    assert len(frame) == 4 and set(frame["prompt_version"]) == {headline_log.PROMPT_VERSION}
+    assert list(frame[frame["important"] == "1"]["type"]) == ["enerji:arz"]
+    assert headline_log.archive(kayit, arsiv) == []
 
 
 def test_main_writes_why_the_model_answer_was_unusable(tmp_path, monkeypatch):

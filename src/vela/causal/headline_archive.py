@@ -95,9 +95,11 @@ def _read_file(path: Path) -> pd.DataFrame:
     return _full(pd.read_parquet(path))
 
 
-def add(folder: str | os.PathLike, rows: pd.DataFrame, *, now=None) -> list[str]:
+def add(folder: str | os.PathLike, rows: pd.DataFrame, *, now=None, complete: bool = False) -> list[str]:
     """Kayıt satırlarını arşive işler; yazılan dosyaların adlarını döner (içerik listesi dahil; değişiklik yoksa boş).
-    Görülme zamanı okunamayan satır atlanır."""
+    Görülme zamanı okunamayan satır atlanır. `complete` (G-791): verilen satırlar o ayların **tamamıdır** (genel
+    kayıttan); ay dosyası üstüne eklenmeden yeniden kurulur, böylece yeniden sınıflanan satır yeni etiketiyle yazılır
+    ve kayıttan çıkarılan satır arşivden de çıkar. Verilmeyen aylara iki durumda da dokunulmaz."""
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     manifest = read_manifest(folder)
@@ -110,7 +112,7 @@ def add(folder: str | os.PathLike, rows: pd.DataFrame, *, now=None) -> list[str]
         name = month_file(month)
         path = folder / name
         old = files.get(name)
-        if old and path.is_file() and _sha(path) == old.get("sha256"):  # yerelde sağlam: üstüne eklenir
+        if not complete and old and path.is_file() and _sha(path) == old.get("sha256"):  # yerelde sağlam: üstüne eklenir
             part = pd.concat([_read_file(path), part], ignore_index=True)
         table = _tidy(part)
         content = _content(table)
