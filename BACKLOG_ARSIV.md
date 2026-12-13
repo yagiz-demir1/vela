@@ -5401,3 +5401,17 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 **Dokunulacak dosyalar:** `src/vela/causal/{trials,search,explain,propose,auto,deep}.py`, `src/vela/web/causal_api.py`, `src/vela/web/static/{index.html,js/causal.js,js/causal-split.js,js/api.js,i18n/en.json,i18n/de.json}`, `tests/conftest.py`, `tests/test_causal_{trials,api,explain,sectors}.py`, `tests/tarayici/test_{nedensellik,dil}.py`
 
 **Kapsam dışı:** Eski kayıt hükümlerini yeni ayrımla yeniden hesaplamak; stratejilerin final sınırını değiştirmek; "İlişki değişti mi?" tarihinin varsayılanı.
+
+## [x] G-750: Zincir kurarken son 6 yılın yapısal etkenleri (Yağız 13.12)
+
+**Hedef:** "Zincir kur" sadece son 48 saatin haberlerine değil, son 6 yılın çerçevesine (faiz döngüsü, enflasyon, kur, emtia, küresel risk, jeopolitik) de bakar; çerçevedeki her etkenin hedefteki etkisi verinin izin verdiği bütün geçmişte ölçülür.
+
+**Bitme şartı (test):**
+- `context.frame`: son N yılda yaşanan her olay türü pencere içi sayısı, yıllara göre dağılımı, son tarihi ve bütün geçmişteki örnek sayısı/ilk tarihiyle; göstergeler yıl sonu değerleri ve pencerenin en düşük/en yüksek günüyle.
+- `context.measure`: etkenler bütün geçmiş üzerinde, bütün türler tek aileyle (BH) ölçülür; 30'dan az örnekli tür "örnek az".
+- Zincir istemi çerçeveyi ve "en az bir zincir yapısal etkenden başlasın" kuralını taşır; `years=0` ile ikisi de yok. Sonuçta `context`; olay kodlu adımda `event.recent` (çerçevede kaç kez, son tarih).
+- Arayüz: zincir cevabının altında "Son 6 yılın çerçevesi" özeti, belirgin etkenler tablosu, "Bütün etkenler" ve "Göstergeler" tabloları.
+
+**Dokunulacak dosyalar:** `src/vela/causal/context.py`, `src/vela/causal/news_chain.py`, `src/vela/web/static/js/causal-ask.js`, `src/vela/web/static/i18n/en.json`, `de.json`, `tests/test_causal_context.py`, `tests/test_causal_news_chain.py`, `tests/tarayici/test_nedensellik.py`
+
+**Kapsam dışı:** eski haber arşivi (yok; arşiv 2026-12'de başlar), etkenin sadece son 6 yıldaki etkisi (az örnek), ölçüm motorunun kendisi.
