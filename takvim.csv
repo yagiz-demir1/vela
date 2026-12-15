@@ -215,7 +215,7 @@ ea_tufe:2026-11,ea_tufe,EA,enflasyon,Euro bölgesi öncü enflasyon (yıllık),2
 tr_tufe:2026-11,tr_tufe,TR,enflasyon,Türkiye TÜFE (yıllık),2026-12-03,07:00,2026-11,30.08,,29.77,%,TÜİK (değer: TCMB),https://www.tuik.gov.tr/Kurumsal/Veri_Takvimi
 us_issizlik:2026-11,us_issizlik,US,istihdam,ABD işsizlik oranı,2026-12-04,13:30,2026-11,4,,4.1,%,BLS (takvim ve veri: FRED),https://fred.stlouisfed.org/releases/calendar?rid=50
 us_istihdam:2026-11,us_istihdam,US,istihdam,ABD tarım dışı istihdam (aylık değişim),2026-12-04,13:30,2026-11,-6,,144,bin kişi,BLS (takvim ve veri: FRED),https://fred.stlouisfed.org/releases/calendar?rid=50
-fed_faiz:2026-12-09,fed_faiz,US,faiz,Fed faiz kararı,2026-12-09,19:00,,,,3.875,%,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+fed_faiz:2026-12-09,fed_faiz,US,faiz,Fed faiz kararı,2026-12-09,19:00,,4.125,,3.875,%,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
 tcmb_faiz:2026-12-10,tcmb_faiz,TR,faiz,TCMB faiz kararı (PPK),2026-12-10,11:00,,,,36,%,TCMB,https://www.tcmb.gov.tr/wps/wcm/connect/tr/tcmb+tr/main+menu/duyurular/takvim
 us_tufe:2026-11,us_tufe,US,enflasyon,ABD TÜFE (yıllık),2026-12-10,13:30,2026-11,3.7,,3.7,%,BLS (takvim ve veri: FRED),https://fred.stlouisfed.org/releases/calendar?rid=10
 uk_tufe:2026-11,uk_tufe,GB,enflasyon,Birleşik Krallık TÜFE (yıllık),2026-12-16,07:00,2026-11,,,3.6,%,ONS,https://www.ons.gov.uk/releasecalendar
