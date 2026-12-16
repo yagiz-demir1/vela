@@ -218,12 +218,13 @@ us_istihdam:2026-11,us_istihdam,US,istihdam,ABD tarım dışı istihdam (aylık 
 fed_faiz:2026-12-09,fed_faiz,US,faiz,Fed faiz kararı,2026-12-09,19:00,,4.125,,3.875,%,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
 tcmb_faiz:2026-12-10,tcmb_faiz,TR,faiz,TCMB faiz kararı (PPK),2026-12-10,11:00,,,,36,%,TCMB,https://www.tcmb.gov.tr/wps/wcm/connect/tr/tcmb+tr/main+menu/duyurular/takvim
 us_tufe:2026-11,us_tufe,US,enflasyon,ABD TÜFE (yıllık),2026-12-10,13:30,2026-11,3.7,,3.7,%,BLS (takvim ve veri: FRED),https://fred.stlouisfed.org/releases/calendar?rid=10
-uk_tufe:2026-11,uk_tufe,GB,enflasyon,Birleşik Krallık TÜFE (yıllık),2026-12-16,07:00,2026-11,,,3.6,%,ONS,https://www.ons.gov.uk/releasecalendar
+uk_tufe:2026-11,uk_tufe,GB,enflasyon,Birleşik Krallık TÜFE (yıllık),2026-12-16,07:00,2026-11,3.6,,3.6,%,ONS,https://www.ons.gov.uk/releasecalendar
 boe_faiz:2026-12-17,boe_faiz,GB,faiz,BoE faiz kararı,2026-12-17,12:00,,,,4,%,Bank of England,https://www.bankofengland.co.uk/monetary-policy/upcoming-mpc-dates
 ecb_faiz:2026-12-17,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2026-12-17,13:15,,,,2.5,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
 jp_tufe:2026-11,jp_tufe,JP,enflasyon,Japonya TÜFE (yıllık),2026-12-17,23:30,2026-11,,,2.3,%,Japonya İstatistik Bürosu,https://www.stat.go.jp/english/data/cpi/1582.htm
 boj_faiz:2026-12-18,boj_faiz,JP,faiz,BoJ faiz kararı,2026-12-18,,,,,1.25,%,Bank of Japan,https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm
 ea_tufe:2026-12,ea_tufe,EA,enflasyon,Euro bölgesi öncü enflasyon (yıllık),2027-01-06,10:00,2026-12,,,3.7,%,Eurostat,https://ec.europa.eu/eurostat/web/main/news/release-calendar
+uk_tufe:2026-12,uk_tufe,GB,enflasyon,Birleşik Krallık TÜFE (yıllık),2027-01-20,07:00,2026-12,,,3.6,%,ONS,https://www.ons.gov.uk/releasecalendar
 tcmb_faiz:2027-01-21,tcmb_faiz,TR,faiz,TCMB faiz kararı (PPK),2027-01-21,11:00,,,,36,%,TCMB,https://www.tcmb.gov.tr/wps/wcm/connect/tr/tcmb+tr/main+menu/duyurular/takvim
 jp_tufe:2026-12,jp_tufe,JP,enflasyon,Japonya TÜFE (yıllık),2027-01-21,23:30,2026-12,,,2.3,%,Japonya İstatistik Bürosu,https://www.stat.go.jp/english/data/cpi/1582.htm
 boj_faiz:2027-01-22,boj_faiz,JP,faiz,BoJ faiz kararı,2027-01-22,,,,,1.25,%,Bank of Japan,https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm
