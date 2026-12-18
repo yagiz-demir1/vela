@@ -113,6 +113,10 @@ def _write_store(data: dict[str, Any]) -> None:
     atomic_write_text(_store_path(), json.dumps(data, ensure_ascii=False, indent=2), newline="")
 
 
+class AlreadyTracking(ValueError):
+    """Aynı strateji aynı listede zaten açık takipte (G-807)."""
+
+
 def code_hash(code: str) -> str:
     return hashlib.sha256(code.encode("utf-8")).hexdigest()[:12]
 
@@ -126,6 +130,9 @@ def add_tracking(*, strategy_file: str, name: str, code: str, symbols: list[str]
     if len(symbols) > MAX_SYMBOLS:
         raise ValueError(f"Bir takipte en fazla {MAX_SYMBOLS} sembol olabilir ({source}: {len(symbols)}).")
     data = _read_store()
+    if any(t.get("active") and t["strategy_file"] == strategy_file and t["source"] == source
+           for t in data["takipler"]):
+        raise AlreadyTracking(f"{name} bu listede ({source}) zaten takipte.")
     tracking = {
         "id": int(data["next_id"]), "strategy_file": strategy_file, "name": name, "code": code,
         "code_hash": code_hash(code), "symbols": symbols, "source": source,
@@ -339,21 +346,23 @@ def trades(rows: pd.DataFrame) -> list[dict[str, Any]]:
 
 
 def summary(tracking: dict[str, Any], rows: pd.DataFrame | None = None) -> dict[str, Any]:
-    """Veri okumadan, sadece günlükten: gün sayısı, kağıt getiri (sembol ortalaması), pozisyondakiler, işlem sayısı."""
+    """Veri okumadan, sadece günlükten: gün sayısı, kağıt getiri ve aynı günlerde al-tut (sembol ortalaması),
+    pozisyondakiler, işlem sayısı."""
     if rows is None:
         rows = read_journal(tracking["id"])
     base = {key: tracking[key] for key in ("id", "name", "strategy_file", "symbols", "source", "created_at",
                                            "active", "stopped_at", "code_hash")}
     if rows.empty:
-        return {**base, "days": 0, "first": None, "last": None, "paper_return": None, "in_position": 0,
-                "trades": 0, "late_days": 0}
-    returns, in_position = [], 0
+        return {**base, "days": 0, "first": None, "last": None, "paper_return": None, "bench_return": None,
+                "in_position": 0, "trades": 0, "late_days": 0}
+    returns, bench, in_position = [], [], 0
     for symbol, group in rows.groupby("symbol", sort=False):
         positions, price_returns = paper_series(group)
         returns.append(_chain(positions, price_returns, trade_cost_bps(symbol) / 10_000))
+        bench.append(_chain(np.ones(len(positions)), price_returns, 0.0))  # G-807: aynı günlerde al-tut
         in_position += int(positions[-1] != 0)
     return {**base, "days": int(rows["date"].nunique()), "first": rows["date"].min(), "last": rows["date"].max(),
-            "paper_return": float(np.mean(returns)), "in_position": in_position, "trades": len(trades(rows)),
+            "paper_return": float(np.mean(returns)), "bench_return": float(np.mean(bench)), "in_position": in_position, "trades": len(trades(rows)),
             "late_days": int(rows.loc[rows["late"], "date"].nunique())}
 
 

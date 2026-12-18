@@ -30,3 +30,33 @@ def test_forward_tab_is_gone_but_open_trackings_keep_recording(app):
     app.wait_until_ready()
     app.page.wait_for_function(f"({DAYS})().then((days) => days === 20)", timeout=30_000)
     assert app.problems == []
+
+
+DISCOVERY_CODE = "# Keşif listesi: Emtia | GC=F, SI=F\n" + CODE.replace("Ortalama üstü", "Keşifli")
+
+
+def test_saved_strategy_goes_to_paper_tracking_and_stops(app):
+    """G-807: Strateji fikirleri → Kayıtlı stratejiler → "Takibe al"; açık takip özeti ve "Durdur"."""
+    saved_strategies.save_strategy(DISCOVERY_CODE)
+    sunucu.PAPER_CLOCK["now"] = datetime(2026, 11, 2, 12, 0, tzinfo=UTC)
+    app.open()
+    app.open_workshop("arastirma")
+    row = app.page.locator('#kayitli-fikirler tbody tr:has-text("Keşifli")')
+    row.locator("button", has_text="Takibe al").click()
+    app.page.wait_for_selector('#acik-takipler tbody tr[data-takip]:has-text("Keşifli")')
+    summary = app.page.inner_text("#acik-takipler")
+    assert "Emtia" in summary and "02.11.2026" in summary
+    assert "Takibe alındı" in app.page.inner_text("#kayitli-durum")
+
+    row.locator("button", has_text="Takibe al").click()  # aynı liste ikinci kez alınmaz
+    app._wait("() => document.getElementById('kayitli-durum').innerText.includes('zaten takipte')", None, 5_000,
+              "İkinci takip reddedilmedi")
+    assert app.page.locator("#acik-takipler tbody tr[data-takip]").count() == 1
+
+    stop = app.page.locator("#acik-takipler tbody tr[data-takip] button")
+    assert stop.inner_text() == "Durdur"
+    stop.click()
+    stop.click()  # "Emin misin?"
+    app._wait("() => !document.querySelector('#acik-takipler tbody tr[data-takip]')", None, 5_000, "Takip durmadı")
+    assert "Açık takip yok" in app.page.inner_text("#acik-takipler")
+    assert all("409" in problem for problem in app.problems), app.problems  # sadece beklenen "zaten takipte"

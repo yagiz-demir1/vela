@@ -50,7 +50,7 @@ def utc(text: str) -> datetime:
 
 
 def track(code=HONEST, symbols=("AAPL",), created="2026-11-02 12:00"):
-    return paper.add_tracking(strategy_file="s", name="S", code=code, symbols=list(symbols), source="x",
+    return paper.add_tracking(strategy_file="s", name="S", code=code, symbols=list(symbols), source=",".join(symbols),
                               now=utc(created))
 
 
@@ -209,3 +209,38 @@ def test_api_errors(client):
                        headers={"Origin": "https://kotu.example"}).status_code == 403
     assert client.get("/api/paper/99").status_code == 404
     assert client.delete("/api/paper/99", headers=OWN).status_code == 404
+
+
+# --- G-807: Strateji fikirleri → Kayıtlı stratejiler → "Takibe al" (Yağız 18.12) ---
+
+
+def test_api_tracks_with_discovery_list_and_refuses_same_list_twice(client):
+    code = "# Keşif listesi: Deneme | AAPL, MSFT\n" + HONEST.replace("Ortalama üstü", "Keşifli")
+    file = saved_strategies.save_strategy(code)["file"]
+    started = client.post("/api/paper", json={"strategy": file, "discovery": True}, headers=OWN)
+    assert started.status_code == 200, started.text
+    assert started.json()["symbols"] == ["AAPL", "MSFT"] and started.json()["source"] == "Deneme"
+
+    again = client.post("/api/paper", json={"strategy": file, "discovery": True}, headers=OWN)
+    assert again.status_code == 409 and "zaten takipte" in again.json()["detail"]
+    other = client.post("/api/paper", json={"strategy": file, "symbol": "AAPL"}, headers=OWN)
+    assert other.status_code == 200  # başka listede takip açılabilir
+
+    client.post(f"/api/paper/{started.json()['id']}/active", json={"active": False}, headers=OWN)
+    assert client.post("/api/paper", json={"strategy": file, "discovery": True}, headers=OWN).status_code == 200
+
+    plain = saved_strategies.list_strategies()
+    no_discovery = next(item["file"] for item in plain if item["file"] != file)
+    missing = client.post("/api/paper", json={"strategy": no_discovery, "discovery": True}, headers=OWN)
+    assert missing.status_code == 400 and "keşif listesi" in missing.json()["detail"]
+
+
+def test_summary_has_buy_and_hold_return_for_the_same_days():
+    tracking = track(symbols=("AAPL", "MSFT"))
+    for symbol in ("AAPL", "MSFT"):
+        paper.record_tracking({**tracking, "symbols": [symbol]}, lambda s: frame(s), runner, now=utc("2026-12-01 23:00"))
+    item = paper.summary(tracking)
+    days = INDEX[(INDEX >= "2026-11-02") & (INDEX <= "2026-12-01")]
+    expected = CLOSE[INDEX.get_loc(days[-1])] / CLOSE[INDEX.get_loc(days[0])] - 1.0
+    assert item["bench_return"] == pytest.approx(expected)
+    assert paper.summary(track(symbols=("SPY",)))["bench_return"] is None  # kayıt yokken

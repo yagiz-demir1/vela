@@ -3,12 +3,22 @@
 // klasördedir (`/api/strategies`). Adayın keşif listesi kodun başına yorum olarak yazılır (sunucu
 // `saved_strategies.discovery_of` aynı biçimi okur): çapraz test o sembolleri sayıma katmaz.
 
-import { fetchSavedStrategies, fetchSavedStrategy, saveStrategy, deleteSavedStrategy } from './api.js';
-import { $, element, confirmFirst } from './dom.js';
+//
+// G-807 (Yağız 18.12): her satırda "Takibe al" stratejiyi keşif listesiyle ya da "Takip listesi"nde seçilen listeyle
+// kağıt işlem kaydına alır (`POST /api/paper`; kayıt arka planda, paper-background.js). Tablonun altında açık
+// takiplerin özeti ve "Durdur". Eski İleri test ekranı geri gelmez; aynı strateji aynı listede iki kez takibe alınmaz.
+
+import {
+  fetchSavedStrategies, fetchSavedStrategy, saveStrategy, deleteSavedStrategy, fetchUniverses, fetchPaper, startPaper,
+  setPaperActive,
+} from './api.js';
+import { $, element, confirmFirst, messageRow } from './dom.js';
 import { locale } from './i18n.js';
+import { percent, tone } from './format.js';
 import { openSavedInCrossTest } from './cross-test.js';
 
 const HEADER = '# Keşif listesi: ';
+const TRACK_LIST_KEY = 'vela.takip.liste'; // "Takip listesi" seçimi ('' = keşif listesi)
 
 /** Kodun başına keşif satırı (zaten varsa kod olduğu gibi). */
 export function withDiscovery(code, session) {
@@ -72,6 +82,7 @@ export async function loadSavedList() {
     const actions = element('td', 'kayit-dugmeleri');
     actions.append(
       smallButton('Çapraz test', () => openSavedInCrossTest(item.file)),
+      smallButton('Takibe al', () => track(item)),
       smallButton('Atölyede aç', async () => {
         try {
           openInWorkshop((await fetchSavedStrategy(item.file)).code);
@@ -93,6 +104,85 @@ export async function loadSavedList() {
     row.append(name, list, element('td', '', savedDay(item.updated_at)), actions);
     return row;
   }));
+}
+
+// --- Sanal portföyde takip (G-807) ------------------------------------------------
+
+async function track(item) {
+  const list = $('takip-listesi').value;
+  if (!list && !item.discovery_name) {
+    listStatus(`${item.name}: keşif listesi yok; "Takip listesi"nden bir liste seç.`);
+    return;
+  }
+  try {
+    const result = await startPaper(list ? { strategy: item.file, universe: list } : { strategy: item.file, discovery: true });
+    listStatus(`Takibe alındı: ${result.name} (${result.source}, ${result.symbols.length} sembol). İlk gün kapanıştan sonra yazılır.`);
+  } catch (error) {
+    listStatus(error.message);
+  }
+  loadTrackings();
+}
+
+export async function loadTrackLists() {
+  const select = $('takip-listesi');
+  const universes = await fetchUniverses().catch(() => []);
+  let stored = '';
+  try { stored = localStorage.getItem(TRACK_LIST_KEY) ?? ''; } catch { /* saklama kapalı: keşif listesi */ }
+  const first = element('option', '', 'Keşif listesi');
+  first.value = '';
+  select.replaceChildren(first, ...universes.map(({ name, count }) => {
+    const option = element('option', '', `${name} (${count})`);
+    option.value = name;
+    option.translate = false;
+    return option;
+  }));
+  select.value = universes.some(({ name }) => name === stored) ? stored : '';
+}
+
+function returnCell(value) {
+  const missing = value === null || value === undefined;
+  return element('td', `sayi ${missing ? '' : tone(value)}`, missing ? '–' : percent(value, true));
+}
+
+function trackingRow(item) {
+  const row = element('tr');
+  row.dataset.takip = String(item.id);
+  const name = element('td', '', item.name);
+  name.translate = false;
+  const list = element('td', '', item.source);
+  list.translate = false;
+  const started = element('td', '', savedDay(item.created_at));
+  const days = element('td', 'sayi', String(item.days));
+  const gap = item.paper_return === null || item.bench_return === null ? null : item.paper_return - item.bench_return;
+  const stop = smallButton('Durdur', async (button) => {
+    if (!confirmFirst(button, 'Emin misin?')) return;
+    try {
+      await setPaperActive(item.id, false);
+      listStatus(`Takip durduruldu: ${item.name} (${item.source}). Kayıtlı günler saklanır.`);
+    } catch (error) {
+      listStatus(error.message);
+    }
+    loadTrackings();
+  });
+  const actions = element('td', 'kayit-dugmeleri');
+  actions.append(stop);
+  row.append(name, list, started, days, returnCell(item.paper_return), returnCell(item.bench_return),
+    returnCell(gap), actions);
+  return row;
+}
+
+/** Açık takiplerin özeti (veri okumaz; sadece kayıtlı günlerden). */
+export async function loadTrackings() {
+  const body = $('acik-takipler').querySelector('tbody');
+  let items;
+  try {
+    items = (await fetchPaper()).trackings.filter((item) => item.active);
+  } catch (error) {
+    body.replaceChildren(messageRow(error.message, 8));
+    return;
+  }
+  body.replaceChildren(...(items.length ? items.map(trackingRow)
+    : [messageRow('Açık takip yok. Kayıtlı bir stratejide "Takibe al"a bas.', 8)]));
 }
 
 /** Seçili adayın ad kutusu ve "Kaydet" düğmesi; aynı ad varsa ikinci basış üstüne yazar. */
@@ -147,4 +237,7 @@ export function saveRow(candidate, session) {
 
 export function setupSavedList(workshop) {
   openInWorkshop = workshop;
+  $('takip-listesi').addEventListener('change', (event) => {
+    try { localStorage.setItem(TRACK_LIST_KEY, event.target.value); } catch { /* seçim bu oturumda geçerli */ }
+  });
 }
