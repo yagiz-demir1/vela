@@ -21,6 +21,12 @@ Kurallar:
 - Genel kayıt ilk kez başlarken akışta duran başlıklar bir kez yeniden sınıflanır (görülenler dosyası yok sayılır; önemli
   kayıttakiler hariç) ve önemli kaydın eski satırları genel kayda kopyalanır.
 - Model hata verirse hiçbir şey yazılmaz (başlıklar görülmüş sayılmaz, sonraki çalışma yeniden dener).
+- Model **kullanılamıyorsa** (G-800; `update(unavailable=...)`, gerçek çalışmada `QuotaExhausted` ve `ModelError`:
+  projenin aylık harcama sınırı ya da kotası dolmuş, anahtar geçersiz, model art arda denemelerde cevap vermiyor) durum
+  günlerce sürebilir ve başlıklar akıştan düşer: o çalışmada model bir kez denenir,
+  sınıflanamayan yeni başlıklar genel kayda **bekleyen** olarak yazılır (`prompt_version` = `WAITING`, tür boş, önemsiz)
+  ve görülmüş sayılır. Model dönünce eski sürüm satırları gibi kendiliğinden sınıflanırlar (`_reclassify`; görülme
+  zamanı değişmez). Özette `waiting` ve `model_error`; iş kırmızı biter (çıkış 1) ki sorun görünsün, dosyalar yine kaydedilir.
 - Cevap çıktı sınırında kesilirse (hiç geçerli satır yok) grup ikiye bölünüp yeniden sorulur (`_classify`, G-788;
   özette `split`). Düşünme belirteçleri de sınıra sayıldığı için sınır yüksek (`OUTPUT_TOKENS`), düşünme düşük
   (`THINKING`) istenir. Hata olursa özetteki `answer` son cevabın bitiş nedenini ve belirteç sayılarını söyler.
@@ -69,6 +75,7 @@ SUMMARY_FILE = "haber-olay-ozet.json"
 DOWNLOAD_FILE = "haber-olay-indirme.json"  # programda: son indirme zamanı (G-781)
 REMOTE_URL = "https://api.github.com/repos/yagiz-demir1/vela-veri/contents/{name}?ref=kayit/haber-olaylari"
 SYNC_MINUTES = 60  # program kaydı en çok saatte bir indirir (kayıt saatte bir güncellenir)
+WAITING = "0"  # G-800: model kullanılamıyorken görülen, henüz sınıflanmamış başlığın istem sürümü
 PROMPT_VERSION = "4"  # 2 (G-786): her başlığa bir satır, `important` alanı. 3 (G-791): onaylanan haber türleri.
 # 4 (G-792): olay anahtarı (`event`)
 EVENT_DAYS = 3  # başlık, haber günü olayın ilk-son günlerine en çok bu kadar uzaksa o olaya katılabilir
@@ -377,7 +384,8 @@ def _row_key(frame: pd.DataFrame) -> pd.Series:
 
 def _reclassify(general: dict[str, pd.DataFrame], ask: Callable[..., str], catalog: list[dict], codes: list[str],
                 moment: pd.Timestamp, model: Callable[[], str], open_events: dict[str, list[dict]], *,
-                whole: bool = True) -> tuple[dict[str, pd.DataFrame], set[str], dict]:
+                whole: bool = True, unavailable: tuple[type[BaseException], ...] = (),
+                halted: bool = False) -> tuple[dict[str, pd.DataFrame], set[str], dict]:
     """Genel kayıttaki eski istem sürümü satırlarını bugünkü tür listesiyle yeniden sınıflar (G-791).
 
     `general`: dosya adı → satırlar (son aylar); `whole`: bunlar genel kaydın tamamı mı. Dönen: (değişen dosyalar,
@@ -393,7 +401,9 @@ def _reclassify(general: dict[str, pd.DataFrame], ask: Callable[..., str], catal
       yeniden sınıflanmaz, kayıttan çıkarılır (`dropped`). Kaynağın ilk görülmesi ancak kaydın tamamı yüklüyse bilinir:
       `whole` False ise (daha eski ay dosyaları var) hiçbir satır çıkarılmaz, hepsi yeniden sınıflanır.
     - Model bir grupta hata verirse o grup sonraki çalışmaya kalır, diğer gruplar sürer (`reclassify_error`: ilk hata);
-      art arda `RECLASSIFY_FAILURES` grup hata verirse (kota, bağlantı) kalanı denenmez."""
+      art arda `RECLASSIFY_FAILURES` grup hata verirse (kota, bağlantı) kalanı denenmez.
+    - G-800: hata `unavailable` türündense (model kullanılamıyor) kalan gruplar denenmez (`model_error`); `halted`
+      (model bu çalışmada zaten kullanılamadı) ise hiçbir grup sorulmaz. Bekleyen başlıklar (`WAITING`) da buradan sınıflanır."""
     counts: dict = {"reclassified": 0, "dropped": 0, "stale": 0}
     if not general:
         return {}, set(), counts
@@ -412,7 +422,7 @@ def _reclassify(general: dict[str, pd.DataFrame], ask: Callable[..., str], catal
     touched = set(_row_key(frame[legacy]))
     valid = {*codes, events.OTHER}
     done = failures = 0
-    for start in range(0, len(todo), BATCH):
+    for start in range(0, 0 if halted else len(todo), BATCH):
         part = todo.iloc[start:start + BATCH]
         before = part.to_dict("records")
         rows = [{"title": row["title"], "url": row["url"], "source": row["source"], "topic": row["topic"],
@@ -422,6 +432,9 @@ def _reclassify(general: dict[str, pd.DataFrame], ask: Callable[..., str], catal
         except Exception as error:  # noqa: BLE001 — yeni başlıkların kaydı bu yüzden durmaz; grup sonraki çalışmada
             counts.setdefault("reclassify_error", f"{type(error).__name__}: {error}"[:300])
             failures += 1
+            if isinstance(error, unavailable):
+                counts["model_error"] = f"{type(error).__name__}: {error}"[:300]
+                break
             if failures >= RECLASSIFY_FAILURES:
                 break
             continue
@@ -444,12 +457,17 @@ def _reclassify(general: dict[str, pd.DataFrame], ask: Callable[..., str], catal
 
 
 def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fetch | None = None, today=None,
-           feeds: tuple[news.Source, ...] | None = None, model: Callable[[], str] | str = "") -> dict:
+           feeds: tuple[news.Source, ...] | None = None, model: Callable[[], str] | str = "",
+           unavailable: tuple[type[BaseException], ...] = ()) -> dict:
     """Akışları okur, yeni başlıkları `BATCH`'lik çağrılarla sınıflar; hepsini genel kayda, önemlileri önemli kayda ekler.
     Dönen özet: {time, scanned, new, stored (genel kayda yazılan), added (önemli), unlabelled (modelin satır dönmediği),
     rejected, split (kesilen cevap yüzünden ikiye bölünen grup), baseline (tarihsiz kaynağın kayda girmeyen ilk listesi),
     reclassified / dropped / stale (`_reclassify`), events (bugünün başlığının katılabileceği olay sayısı), failed, model, total}. Hiçbir akış okunamazsa `headlines.Unreadable`; model hata verirse hata yükselir ve
-    hiçbir dosya değişmez. Önemli kaydın son `RECENT_DAYS` günü ayrıca `RECENT_FILE`'a yazılır."""
+    hiçbir dosya değişmez. Önemli kaydın son `RECENT_DAYS` günü ayrıca `RECENT_FILE`'a yazılır.
+
+    `unavailable` (G-800): "model kullanılamıyor" anlamına gelen hata türleri. Böyle bir hatada yükseltilmez: o ana kadar
+    sınıflananlar yazılır, kalan yeni başlıklar genel kayda bekleyen olarak girer (`waiting`), özete `model_error` yazılır
+    ve bu çalışmada model bir daha sorulmaz."""
     folder = Path(folder)
     moment = pd.Timestamp(today if today is not None else situation.now()).tz_localize(None).floor("s")
     stamp = moment.strftime(situation.STAMP)
@@ -482,18 +500,28 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
     def name() -> str:
         return model() if callable(model) else model
 
-    if fresh:
-        for start in range(0, len(fresh), BATCH):  # model hatası yükselir: hiçbir dosya yazılmadan çıkılır
+    waiting, model_error = [], ""
+    for start in range(0, len(fresh), BATCH):  # model hatası yükselir: hiçbir dosya yazılmadan çıkılır
+        try:
             got, dropped, halved = _classify(ask, fresh[start:start + BATCH], catalog, codes, moment, open_events)
-            kept += got
-            rejected += dropped
-            split += halved
+        except unavailable as error:  # G-800: model yok; kalan başlıklar akıştan düşmeden beklemeye yazılır
+            model_error = f"{type(error).__name__}: {error}"[:300]
+            waiting = parse("[]", [{**row, "n": number} for number, row in enumerate(fresh[start:], start=1)], set())[0]
+            break
+        kept += got
+        rejected += dropped
+        split += halved
+    if kept:
         used_model = name()
     stored = pd.DataFrame([{**row, "seen_utc": stamp, "model": used_model if row["type"] else "",
                             "prompt_version": PROMPT_VERSION} for row in kept], columns=list(ALL_COLUMNS))
+    held = pd.DataFrame([{**row, "seen_utc": stamp, "model": "", "prompt_version": WAITING} for row in waiting],
+                        columns=list(ALL_COLUMNS))
     added = stored[stored["important"] == "1"][list(COLUMNS)]
     changed, touched, redone = _reclassify(general, ask, catalog, codes, moment, name, open_events,  # hata yükseltmez
-                                           whole=len(files) <= len(general))
+                                           whole=len(files) <= len(general), unavailable=unavailable,
+                                           halted=bool(model_error))
+    model_error = model_error or redone.pop("model_error", "")
     if first and len(log):  # önemli kaydın eski satırları genel kayıtta da bulunsun
         _append_all(folder, log.assign(important="1")[list(ALL_COLUMNS)])
     for file, part in changed.items():
@@ -503,8 +531,8 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
         again = again[(again["important"] == "1").to_numpy() & _row_key(again).isin(touched).to_numpy()][list(COLUMNS)]
         log = pd.concat([log[~_row_key(log).isin(touched).to_numpy()], again], ignore_index=True)
         used_model = used_model or (name() if redone["reclassified"] else "")
-    if len(stored):
-        _append_all(folder, stored)
+    if len(stored) or len(held):
+        _append_all(folder, pd.concat([stored, held], ignore_index=True))
     if len(added):
         log = pd.concat([log, added], ignore_index=True) if len(log) else added
     if len(added) or touched:
@@ -519,7 +547,7 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
     _write(seen, folder / SEEN_FILE)
     return {"time": stamp, "scanned": len(rows), "new": len(fresh), "baseline": baseline, "stored": len(stored),
             "added": len(added), "unlabelled": int((stored["type"] == "").sum()), "rejected": rejected, "split": split,
-            **redone, "events": sum(_joinable(event, moment.date()) for found in open_events.values() for event in found),
+            "waiting": len(held), **({"model_error": model_error} if model_error else {}), **redone, "events": sum(_joinable(event, moment.date()) for found in open_events.values() for event in found),
             "failed": failed, "model": used_model,
             "prompt_version": PROMPT_VERSION, "total": len(log)}
 
@@ -608,7 +636,8 @@ def stored(folder: str | os.PathLike, *, get: news_sync.Get | None = None, secre
 
 
 def main(argv: list[str] | None = None) -> int:
-    """GitHub Actions girişi. Çıkış kodu: 0 tamam, 1 hiçbir akış okunamadı ya da model hatası, 2 anahtar yok."""
+    """GitHub Actions girişi. Çıkış kodu: 0 tamam, 1 hiçbir akış okunamadı ya da model hatası (model kullanılamıyorsa
+    başlıklar beklemeye yazılmıştır, G-800), 2 anahtar yok."""
     parser = argparse.ArgumentParser(description="RSS başlıklarını bir kez sınıflayıp haber olay kaydına ekler.")
     parser.add_argument("--klasor", help="kayıt klasörü (haber-olaylari.csv burada)")
     parser.add_argument("--dene", action="store_true", help="sadece akışları dene (model yok, dosya yazılmaz)")
@@ -623,7 +652,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if not args.klasor:
         parser.error("--klasor gerekli")
-    from vela.research.gemini import GeminiProposer, QuotaExhausted
+    from vela.research.gemini import GeminiProposer, ModelError, QuotaExhausted
     from vela.research.keys import load_keys
 
     folder = Path(args.klasor)
@@ -633,8 +662,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Gemini anahtarı yok: {error}")
         return 2
     try:
-        summary = update(folder, proposer.ask, model=lambda: proposer.model)
-        code = 0
+        summary = update(folder, proposer.ask, model=lambda: proposer.model, unavailable=(QuotaExhausted, ModelError))
+        code = 1 if summary.get("model_error") else 0
     except Exception as error:  # akış ya da model hatası: dosyalar değişmedi; özet yine yazılır
         summary = {"time": pd.Timestamp(situation.now()).strftime(situation.STAMP),
                    "error": f"{type(error).__name__}: {error}"[:500]}

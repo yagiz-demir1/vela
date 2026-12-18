@@ -793,3 +793,125 @@ def test_rows_weeks_apart_do_not_share_an_event_even_if_the_model_reuses_the_key
     # yeni başlık önce sınıflandığı için kimlik onun gününü taşır; bir gün öncesinin eski satırı aynı olaya katılır
     assert found["Blast at Serbian factory, report 2"] == found["Blast at Serbian factory kills 11"] == "20261212-serbia-factory-blast"
 
+
+
+# ---------- G-800: model kullanılamıyorken (harcama sınırı, kota) başlıklar kaybolmaz ----------
+
+
+class Down(RuntimeError):
+    """Model kullanılamıyor (gerçek çalışmada `QuotaExhausted`)."""
+
+
+class Tired(Model):
+    """`left` çağrıdan sonra kullanılamaz olur."""
+
+    def __init__(self, left: int = 0):
+        super().__init__()
+        self.left = left
+
+    def __call__(self, prompt: str, schema: dict | None = None) -> str:
+        if len(self.prompts) >= self.left:
+            self.prompts.append(prompt)
+            raise Down("Gemini projesinin aylık harcama sınırı doldu")
+        return super().__call__(prompt, schema)
+
+
+def test_headlines_wait_in_the_general_log_while_the_model_is_unavailable_and_are_classified_later(tmp_path):
+    summary = headline_log.update(tmp_path, Tired(), fetch=_fetch, today=NOW, feeds=FEEDS, unavailable=(Down,))
+    assert summary["waiting"] == 4 and summary["stored"] == 0 and summary["added"] == 0 and summary["unlabelled"] == 0
+    assert summary["model_error"].startswith("Down: ") and "harcama sınırı" in summary["model_error"]
+    waiting = _all(tmp_path)
+    assert len(waiting) == 4 and set(waiting["prompt_version"]) == {headline_log.WAITING}
+    assert set(waiting["type"]) == {""} and set(waiting["important"]) == {"0"} and set(waiting["model"]) == {""}
+    assert (waiting["date"] != "").all() and (waiting["url"] != "").all()
+    assert not (tmp_path / headline_log.FILE).exists()  # sınıflanmamış başlık önemli kayda girmez
+    # 4 saat sonra başlıklar akıştan düşmüş, model çalışıyor: bekleyenler ilk görüldükleri zamanla sınıflanır
+    model, later = Model(), NOW + pd.Timedelta(hours=4)
+    gone = lambda url: _feed(("Yepyeni haber", "https://bir.example/yeni", "2026-12-12 19:00"))  # noqa: E731
+    summary = headline_log.update(tmp_path, model, fetch=gone, today=later, feeds=FEEDS[:1], model="gemini-test",
+                                  unavailable=(Down,))
+    assert summary["new"] == 1 and summary["waiting"] == 0 and summary["reclassified"] == 4 and summary["stale"] == 0
+    assert "model_error" not in summary and len(model.prompts) == 2
+    rows = _all(tmp_path)
+    assert len(rows) == 5 and set(rows["prompt_version"]) == {headline_log.PROMPT_VERSION}
+    old = rows[rows["title"] != "Yepyeni haber"]
+    assert set(old["seen_utc"]) == set(waiting["seen_utc"]) and set(old["model"]) == {"gemini-test"}
+    assert sorted(headline_log.load(tmp_path / headline_log.FILE)["type"]) == ["faiz_artis:USD", "sert_dusus:BZ=F"]
+
+
+def test_unavailable_model_is_asked_once_per_run_and_waiting_headlines_are_stored_once(tmp_path):
+    feeds, pages = _many()  # 300 başlık: üç çağrılık iş
+    model = Tired()
+    summary = headline_log.update(tmp_path, model, fetch=lambda url: pages[url], today=NOW, feeds=feeds,
+                                  unavailable=(Down,))
+    assert len(model.prompts) == 1 and summary["waiting"] == 300 and summary["new"] == 300
+    # sınır sürerken sonraki çalışma: akıştaki aynı başlıklar yeniden yazılmaz, bekleyenler için model bir kez denenir
+    again = headline_log.update(tmp_path, model, fetch=lambda url: pages[url], today=NOW + pd.Timedelta(hours=4),
+                                feeds=feeds, unavailable=(Down,))
+    assert len(model.prompts) == 2 and again["new"] == 0 and again["waiting"] == 0 and again["stale"] == 300
+    assert "harcama sınırı" in again["model_error"]  # iş kırmızı kalır: yeni başlık olmasa da model hâlâ yok
+    assert len(_all(tmp_path)) == 300 and not _all(tmp_path).duplicated("url").any()
+
+
+def test_groups_classified_before_the_model_became_unavailable_are_kept(tmp_path):
+    feeds, pages = _many()
+    model = Tired(left=1)
+    summary = headline_log.update(tmp_path, model, fetch=lambda url: pages[url], today=NOW, feeds=feeds,
+                                  model="gemini-test", unavailable=(Down,))
+    assert len(model.prompts) == 2 and summary["stored"] == 100 and summary["waiting"] == 200
+    rows = _all(tmp_path)
+    assert len(rows) == 300 and not rows.duplicated("url").any()
+    assert (rows["prompt_version"] == headline_log.PROMPT_VERSION).sum() == 100
+    assert set(rows[rows["prompt_version"] == headline_log.WAITING]["model"]) == {""}
+    assert len(headline_log.load(tmp_path / headline_log.FILE)) == summary["added"] > 0
+
+
+def test_other_model_errors_still_write_nothing(tmp_path):
+    """Geçici hata (bağlantı, bozuk cevap) eski kuralda kalır: hiçbir şey yazılmaz, sonraki çalışma akıştan yeniden dener."""
+    with pytest.raises(RuntimeError, match="kota"):
+        headline_log.update(tmp_path, Model(fail=True), fetch=_fetch, today=NOW, feeds=FEEDS, unavailable=(Down,))
+    assert not list(tmp_path.glob("haber-*"))
+
+
+def test_capped_project_costs_one_request_and_the_headlines_wait_and_reach_the_archive(tmp_path):
+    """İki yarı birlikte: gerçek istemci 18.12'deki harcama sınırı cevabında beklemeden durur, tarama başlıkları saklar."""
+    from test_research_gemini import CAP, FREE, FakeHttp, http_error
+
+    from vela.research.gemini import GeminiProposer, QuotaExhausted
+
+    http, waits = FakeHttp([http_error(429, CAP)]), []
+    proposer = GeminiProposer({"free": FREE, "paid": None}, models=["m1", "m2"], opener=http, sleep=waits.append)
+    summary = headline_log.update(tmp_path, proposer.ask, fetch=_fetch, today=NOW, feeds=FEEDS,
+                                  model=lambda: proposer.model, unavailable=(QuotaExhausted,))
+    assert len(http.requests) == 1 and waits == []
+    assert summary["waiting"] == 4 and "harcama sınırı" in summary["model_error"] and summary["model"] == ""
+    written = headline_log.archive(tmp_path, tmp_path / "arsiv")
+    frame = pd.read_parquet(tmp_path / "arsiv" / next(name for name in written if name.endswith(".parquet")))
+    assert len(frame) == 4 and set(frame["prompt_version"]) == {headline_log.WAITING} and set(frame["type"]) == {""}
+
+
+def test_main_names_the_unavailable_error_and_stays_red_while_headlines_wait(tmp_path, monkeypatch):
+    from vela.research.gemini import ModelError, QuotaExhausted
+
+    class Proposer:
+        model, last = "gemini-test", {}
+
+        def __init__(self, keys, **options):
+            pass
+
+        def ask(self, prompt, schema=None):
+            raise QuotaExhausted("harcama sınırı doldu")
+
+    given = {}
+
+    def waited(folder, ask, **options):
+        given.update(options)
+        return {"time": "2026-12-18T05:00:00", "waiting": 12, "model_error": "QuotaExhausted: harcama sınırı doldu"}
+
+    monkeypatch.setattr("vela.research.gemini.GeminiProposer", Proposer)
+    monkeypatch.setattr(headline_log, "update", waited)
+    assert headline_log.main(["--klasor", str(tmp_path)]) == 1  # veri yazıldı ama iş kırmızı: sorun görünür kalsın
+    # sınır ve kota (`QuotaExhausted`), geçersiz anahtar ya da art arda cevapsız denemeler (`ModelError`): başlıklar bekler
+    assert given["unavailable"] == (QuotaExhausted, ModelError)
+    summary = json.loads((tmp_path / headline_log.SUMMARY_FILE).read_text(encoding="utf-8"))
+    assert summary["waiting"] == 12 and "error" not in summary  # program özeti geçerli sayar (`stored`)
