@@ -16,7 +16,7 @@ import pytest
 
 from vela.research import store
 from vela.research.session import run_session, session_summary
-from vela.research.template_scan import TemplateProposer, param_values
+from vela.research.template_scan import TemplateProposer, all_candidates, param_values
 from vela.results.db import count_trials
 from vela.strategies.python_strategy import compile_strategy
 from vela.strategies.templates import TEMPLATES
@@ -98,3 +98,20 @@ def test_final_test_of_a_template_candidate_counts_as_sablon(tmp_path, frames):
     assert count_trials(db, "final", source="sablon") == 1
     with pytest.raises(ValueError):  # final kuralı aynı: aday başına bir kez
         final_test(db, candidate["id"], frames, "2019-01-01", runner=in_process)
+
+
+def test_second_session_on_the_same_universe_skips_codes_already_tried(tmp_path, frames):
+    """İkinci şablon oturumu aynı evrende aynı adayları yeniden denemez (deneme sayısı boşuna artmasın)."""
+    db = str(tmp_path / "sonuc.sqlite")
+    first = store.create_session(db, "Hazır şablonlar", list(frames), "Deneme", 3, 10.0, source="sablon")
+    run_session(db, first, TemplateProposer(), frames, runner=in_process)
+    tried = store.tried_codes(db, list(frames), "sablon")
+    assert len(tried) == 3 and store.tried_codes(db, ["BAŞKA"], "sablon") == set()
+    second = store.create_session(db, "Hazır şablonlar", list(frames), "Deneme", 3, 10.0, source="sablon")
+    run_session(db, second, TemplateProposer(tried), frames, runner=in_process)
+    assert not tried & {c["code"] for c in store.list_candidates(db, second)}
+
+    every = set(all_candidates())
+    done = store.create_session(db, "Hazır şablonlar", list(frames), "Deneme", 3, 10.0, source="sablon")
+    run_session(db, done, TemplateProposer(every), frames, runner=in_process)
+    assert store.get_session(db, done)["message"] == "Bu evrende denenmemiş şablon varyasyonu kalmadı."
