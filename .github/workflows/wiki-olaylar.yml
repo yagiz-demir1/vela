@@ -1,0 +1,44 @@
+name: Wikipedia güncel olaylar
+
+# Wikipedia "Güncel olaylar" günlük sayfalarından (Portal:Current events) tarihli olay maddeleri (G-798):
+# python -m vela.data.wiki_events. Kaynak en.wikipedia.org (MediaWiki API; metin CC BY-SA 4.0).
+# Şimdilik sadece ölçüm: bu dosya ya da betik değişen önerilerde 2002'den düne bütün günlük sayfalar okunur; yıllara
+# ve başlıklara göre sayfa, madde ve metin uzunluğu günlüğe ve iş özetine yazılır. Depoya dosya yazılmaz.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "src/vela/data/wiki_events.py"
+      - ".github/workflows/wiki-olaylar.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wiki-olaylar-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  olc:
+    if: github.repository_owner == 'yagiz-demir1' && !endsWith(github.repository, '-yedek')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kurulum
+      - name: Sayfaları oku ve say
+        run: |
+          set -o pipefail
+          python -u -m vela.data.wiki_events olc \
+            --ornek 2002-06-14 --ornek 2004-06-15 --ornek 2006-06-15 --ornek 2008-09-15 --ornek 2010-06-15 \
+            --ornek 2012-06-15 --ornek 2016-07-15 --ornek 2020-03-11 --ornek 2024-03-22 --ornek 2026-12-01 \
+            | tee /tmp/wiki.txt
+      - name: Özet
+        if: always()
+        run: |
+          {
+            echo '```'
+            sed -n '1,/^=== HAM/p' /tmp/wiki.txt | sed '$d'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

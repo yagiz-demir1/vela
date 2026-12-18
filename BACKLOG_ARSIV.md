@@ -5714,3 +5714,18 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 **Dokunulacak dosyalar:** `src/vela/data/ucdp.py` (yeni), `src/vela/data/panel.py`, `src/vela/causal/events.py`, `src/vela/causal/sameday.py`, `src/vela/causal/workspace.py`, `src/vela/web/static/i18n/*.json`, `.github/workflows/makro-veri.yml`, `veri/jeopolitik/ucdp.csv` (yeni), `veri/jeopolitik/README.md`, ilgili testler
 
 **Kapsam dışı:** POLECAT/ICEWS ve Wikipedia güncel olaylar arşivleri; UCDP'nin "olay günü birlikte hareket" ölçümüne girmesi; ülke düzeyinde seriler; haber türlerinin bölgeyle bu geçmişe bağlanması.
+
+## [x] G-798: Wikipedia "Güncel olaylar" sayfalarından sınıflanmış olay kaydı (Yağız 13.12)
+
+**Amaç:** Yağız'ın onayladığı geçmiş olay arşivlerinin ikincisi (UCDP'den sonra). Haber olay kaydı 13.12.2026'da başladı; nadir olay türlerinin (darbe, temerrüt, seçim, banka batması) geçmişi yok. Wikipedia'nın günlük "Güncel olaylar" sayfaları 2002'den beri elle derlenmiş, tarihli olay cümleleri verir.
+
+**Yapılanlar:**
+- `data/wiki_events.py`: sayfaları MediaWiki API'sinden toplu okur (istek başına 50 sayfa), maddelere ayırır (`{day, category, topics, text, links, sources}`), ölçer (`olc`). Ölçüm (13.12): 2002-01-01 … 2026-12-12 arasında 8.967 sayfa, 121.020 madde (2005'ten 115.717; 2015'ten 66.825), yaklaşık 20 milyon karakter.
+- `causal/wiki_log.py`: her günün maddelerini **bir kez** haber olay türlerine (tür, bölge, önemli mi) çevirir; yıllık `wiki-olaylar-YYYY.parquet` dosyaları ve `wiki-olaylar-liste.json` (özetler, kayıttaki günler, kaydın ilk günü). Çağrı sayısı ve süre sınırı, 4 eşzamanlı çağrı, 40 çağrıda bir kayıt, 3 hatada durma; kayıttaki gün yeniden sorulmaz.
+- vela-veri: `wiki-olaylar.yml` (elle başlatılan ilk doldurma ve haftalık ek; kayıt `veri-paketi` sürümünde).
+
+**Bitme şartı (test):** `tests/test_wiki_events.py` (14), `tests/test_causal_wiki_log.py` (21): sayfa biçimleri (başlıklı, başlıksız, konu başlığı, şablon, HTML varlığı), toplu okuma ve devam cevabı; istem ve cevap, günün bir kez sınıflanması, yerleşmemiş günlerin beklemesi, çağrı ve süre sınırı, hata veren çağrının günlerinin beklemesi, kapsamın hatırlanması, büyük ölçüde eksik cevabın reddi, özeti tutmayan dosyanın reddi ve listeden ileride kalan yıl dosyasının onarımı.
+
+**Dokunulacak dosyalar:** `src/vela/data/wiki_events.py`, `src/vela/causal/wiki_log.py`, `.github/workflows/wiki-olaylar.yml` (ölçüm), testler, `tests/test_olu_kod.py` (izinli modül); vela-veri `.github/workflows/wiki-olaylar.yml`.
+
+**Kapsam dışı:** Kaydın olay kütüphanesine girmesi (G-799); maddelerin programda gösterilmesi; 2002–2004 (fiyat geçmişinin çoğu 2005'te başlar).

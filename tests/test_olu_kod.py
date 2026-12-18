@@ -32,6 +32,8 @@ IZINLI = {
     "vela.causal.event_pack": "olay kütüphanesi paketi (iş akışı vela-veri'de)",
     # G-787: önceden hesaplanmış olay etkileri; haftalık iş akışı (python -m vela.causal.effect_pack).
     "vela.causal.effect_pack": "olay etkileri tablosu (iş akışı vela-veri'de)",
+    # G-798: Wikipedia güncel olaylar kaydı; iş akışı gizli vela-veri deposunda (python -m vela.causal.wiki_log).
+    "vela.causal.wiki_log": "Wikipedia olay kaydı (iş akışı vela-veri'de)",
     # Hizalı tablo (nedensellik altyapısı): doldurulmuş kapanış, nedensellik testleri bağlanınca kullanılacak.
     "vela.data.panel:asof_close": "hizalı tablo yardımcısı (nedensellik altyapısı)",
     # Komut satırı aracı: README ve testler belgeliyor (python -m vela.experiments.run).
