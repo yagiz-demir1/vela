@@ -90,7 +90,7 @@ def run_session(db_path: str, session_id: int, proposer: Proposer, frames: dict[
             finally:
                 _record_usage(db_path, session_id, proposer)
             if not codes:
-                message = "Model yeni öneri vermedi."
+                message = getattr(proposer, "empty_message", None) or "Model yeni öneri vermedi."
                 break
             for code in codes:
                 if stop is not None and stop.is_set():

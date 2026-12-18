@@ -227,7 +227,8 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
         else:
             symbols, universe_name = universe_symbols(body.universe), body.universe
         try:
-            proposer = TemplateProposer() if body.source == "sablon" else factory(load_keys())
+            proposer = (TemplateProposer(store.tried_codes(results_db, symbols, "sablon")) if body.source == "sablon"
+                        else factory(load_keys()))
         except QuotaExhausted as exc:
             raise HTTPException(400, str(exc)) from None
         if hasattr(proposer, "conditions"):  # modele test koşulları da anlatılır (Gemini)

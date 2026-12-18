@@ -105,6 +105,15 @@ def list_sessions(db_path: str, limit: int = 20) -> list[dict]:
     return [_session_row(row) for row in rows]
 
 
+def tried_codes(db_path: str, universe: list[str], source: str) -> set[str]:
+    """G-809: aynı evrende (aynı semboller) bu kaynaktan önceki oturumlarda denenmiş kodlar."""
+    with closing(_connect(db_path)) as conn:
+        rows = conn.execute(
+            "SELECT c.code FROM research_candidates c JOIN research_sessions s ON s.id = c.session_id"
+            " WHERE s.source = ? AND s.universe = ?", (source, json.dumps(universe, ensure_ascii=False))).fetchall()
+    return {row["code"] for row in rows}
+
+
 def add_candidate(db_path: str, session_id: int, name: str | None, code: str, error: str | None = None,
                   result: dict | None = None) -> int:
     with closing(_connect(db_path)) as conn:
