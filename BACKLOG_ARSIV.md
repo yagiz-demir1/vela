@@ -5740,6 +5740,6 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 
 **Bitme şartı (test):** `tests/test_research_gemini.py` (3 yeni): sınır cevabında tek istek ve bekleme yok; öteki anahtara geçiş; art arda cevapsız denemelerin ayrı hata türü. `tests/test_causal_headline_log.py` (7 yeni): üçüncü takvim ayındaki bekleyenin sınıflanması, başlıkların beklemesi ve sonradan sınıflanması, çalışma başına tek deneme ve tek kayıt, sınırdan önce sınıflanan grupların korunması, öteki hataların eski kuralda kalması, gerçek istemciyle uçtan uca (tek istek, arşive giriş), işin kırmızı kalması.
 
-**Dokunulacak dosyalar:** `src/vela/research/gemini.py`, `src/vela/causal/headline_log.py`, testleri.
+**Dokunulacak dosyalar:** `src/vela/research/gemini.py`, `src/vela/causal/headline_log.py`, testleri. Ek (görev dışı, testler yeşil olsun diye): `src/vela/data/finansal_gece.py`. Güncelleme zamanı `load`'ın yazdığı gerçek saat yerine çalışmanın saati (`now`) oldu; `tests/test_finansal_gece.py`'nin iki testi 18.12.2026'dan beri ana dalda da düşüyordu (test 25.12.2026'yı "sonra" sayıyor, kayıt gerçek saatle damgalanınca 7 günden yeni görünüyordu).
 
 **Kapsam dışı:** Sınırın yükseltilmesi (Yağız, AI Studio); 16–18.12 arasında akıştan düşmüş başlıklar (geri getirilemez); Wikipedia kaydında bekletme (günler zaten kayıtta olmadığı için sonraki çalışmada yeniden sorulur).

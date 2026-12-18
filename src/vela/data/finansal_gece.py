@@ -183,7 +183,9 @@ def run(path: str | Path, symbols: Iterable[str], *, source: Source | None = Non
             if (expected_source and result.get("source") != expected_source) or not result.get("records"):
                 failed.append((symbol, "kayıt gelmedi"))
                 continue
-            stored[symbol] = result
+            # Güncelleme zamanı bu çalışmanın saatidir (`now`): `load` gerçek saati yazar; verilen saatle çalışan
+            # testler 18.12.2026'dan beri "yeni güncellenmiş" sanıp sembolü atlıyordu (G-800).
+            stored[symbol] = {**result, "updated": now.isoformat(timespec="seconds")}
             done.append(symbol)
     left = [s for s in due if s not in done and s not in {f for f, _ in failed}]
     data = {"updated": now.isoformat(timespec="seconds"), "symbols": dict(sorted(stored.items()))}
