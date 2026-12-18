@@ -119,3 +119,61 @@ def test_archive_reads_new_file_after_sync(client):
     assert client.get("/api/news/archive").json()["total"] == 1
     write_archive(ROWS)
     assert client.get("/api/news/archive").json()["total"] == 5  # içerik listesi değişince önbellek yenilenir
+
+
+# --- 18.12 (Yağız "1 2 4 olunca"): grafikte önemli olay işaretleri ve arşivin özet grafiği -------------------------
+
+MARK_ROWS = [
+    archive_row("2026-12-15T08:00:00Z", "2026-12-15T07:30:00Z", "siyaset:secim", "tr", "TR election"),
+    archive_row("2026-12-15T09:00:00Z", "2026-12-15T08:30:00Z", "siyaset:secim", "abd", "US election news"),
+    archive_row("2026-12-15T10:00:00Z", "2026-12-15T09:30:00Z", "jeopolitik:catisma", "ortadogu", "Gaza strikes",
+                event="gazze"),
+    archive_row("2026-12-15T11:00:00Z", "2026-12-15T10:30:00Z", "jeopolitik:catisma", "ortadogu", "More Gaza strikes",
+                event="gazze"),
+    archive_row("2026-12-16T11:00:00Z", "2026-12-16T10:30:00Z", "diger", "tr", "Unimportant TR item", important="0"),
+    archive_row("2026-12-22T11:00:00Z", "2026-12-22T10:30:00Z", "enerji:arz", "dunya", "OPEC cut"),
+]
+
+
+def test_marks_show_important_events_of_the_symbols_market(client):
+    write_archive(MARK_ROWS)
+    days = client.get("/api/news/archive/marks", params={"symbol": "THYAO.IS"}).json()["days"]
+    assert [day["date"] for day in days] == ["2026-12-15", "2026-12-22"]  # önemsiz başlık işaret olmaz
+    first = days[0]
+    # Türkiye hissesi: ABD'nin iç haberi yok; Orta Doğu ve dünya geneli var. Aynı olayın iki başlığı tek satır.
+    assert [item["title"] for item in first["items"]] == ["Gaza strikes", "TR election"] or \
+        [item["title"] for item in first["items"]] == ["More Gaza strikes", "TR election"]
+    assert first["count"] == 3 and first["events"] == 2
+    assert all("summary" not in item for item in first["items"])
+    us = client.get("/api/news/archive/marks", params={"symbol": "AAPL"}).json()["days"][0]
+    assert "US election news" in [item["title"] for item in us["items"]]
+    assert "TR election" not in [item["title"] for item in us["items"]]
+    gold = client.get("/api/news/archive/marks", params={"symbol": "GC=F"}).json()["days"][0]  # emtia: bütün bölgeler
+    assert gold["count"] == 4
+
+
+def test_marks_without_archive_are_empty(client):
+    assert client.get("/api/news/archive/marks", params={"symbol": "THYAO.IS"}).json() == {"days": [], "missing": "anahtar"}
+
+
+def test_summary_counts_important_events_by_type_per_day_and_week(client):
+    write_archive(MARK_ROWS)
+    daily = client.get("/api/news/archive/summary").json()
+    assert daily["periods"] == ["2026-12-15", "2026-12-22"]
+    series = {item["code"]: item["counts"] for item in daily["series"]}
+    assert series["jeopolitik:catisma"] == [2, 0] and series["siyaset:secim"] == [2, 0] and series["enerji:arz"] == [0, 1]
+    assert [item["code"] for item in daily["series"]][:2] == ["jeopolitik:catisma", "siyaset:secim"]  # çoktan aza
+    assert daily["totals"] == [4, 1]
+    weekly = client.get("/api/news/archive/summary", params={"period": "week"}).json()
+    assert weekly["periods"] == ["2026-12-14", "2026-12-21"]  # haftanın pazartesisi
+    assert weekly["totals"] == [4, 1]
+
+
+def test_summary_folds_rare_types_into_other(client):
+    rows = [archive_row(f"2026-12-15T0{i}:00:00Z", f"2026-12-15T0{i}:00:00Z", kind, "tr", f"t{i}")
+            for i, kind in enumerate(["siyaset:secim", "siyaset:hukumet", "siyaset:darbe", "siyaset:tutuklama",
+                                      "siyaset:protesto", "siyaset:diplomasi", "ticaret:tarife", "ticaret:anlasma"])]
+    write_archive(rows)
+    series = client.get("/api/news/archive/summary").json()["series"]
+    assert len(series) == news_api.SUMMARY_TYPES + 1 and series[-1]["code"] == "_diger_turler"
+    assert series[-1]["counts"] == [8 - news_api.SUMMARY_TYPES]

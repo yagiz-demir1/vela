@@ -10,15 +10,20 @@
 // 11.12 (Yağız): şirket bildirimleri (KAP, SEC, NSM) de işaret olabilir (H: o günün başlıkları; basınca bağlantılı
 // liste). Varsayılan kapalı, kendi düğmesiyle açılır, seçim saklanır. Veri: /api/news?symbol= (Haberler → Başlıklar).
 // Testler için: data-haber-sayisi (yerleşen haber günü sayısı).
+//
+// 18.12 (Yağız): haber arşivinin önemli olayları da işaret olabilir (!: o günün önemli olayları; basınca bağlantılı
+// liste, aynı olay tek satır). Sembolün piyasasına göre başka ülkenin iç haberi gelmez. Varsayılan kapalı, kendi
+// düğmesiyle açılır, seçim saklanır. Veri: /api/news/archive/marks?symbol=. Testler için: data-arsiv-sayisi.
 
 import { decimal, formatPrice, isMissing, isoDay, percent, tone } from './format.js';
-import { fetchEvents, fetchNews } from './api.js';
+import { fetchEvents, fetchNews, fetchArchiveMarks } from './api.js';
 
 const HIDDEN_KEY = 'vela.olaylar.gizli';
 const NEWS_KEY = 'vela.haberler.isaretler'; // '1': açık (varsayılan kapalı)
+const ARCHIVE_KEY = 'vela.haberler.arsivIsaretleri'; // '1': açık (varsayılan kapalı)
 const NEWS_LIMIT = 2000;
 const BADGE = 18; // px
-const NAMES = { temettu: 'Temettü', bolunme: 'Bölünme', bilanco: 'Bilanço', haber: 'Şirket bildirimi' };
+const NAMES = { temettu: 'Temettü', bolunme: 'Bölünme', bilanco: 'Bilanço', haber: 'Şirket bildirimi', arsiv: 'Önemli olaylar' };
 
 /** Başlıklar → gün başına bir haber olayı ({type: 'haber', date, items}); gün UTC yayın günüdür. */
 export function newsEvents(rows) {
@@ -72,6 +77,7 @@ export function placeEvents(events, bars) {
 /** İşaretin harfi ve rengi (tone: bilançoda beklenti aşıldıysa "yukari", altında kaldıysa "asagi"). */
 export function badgeOf(event) {
   if (event.type === 'haber') return { letter: 'H', tone: '' };
+  if (event.type === 'arsiv') return { letter: '!', tone: '' };
   if (event.type === 'temettu') return { letter: 'T', tone: '' };
   if (event.type === 'bolunme') return { letter: '÷', tone: '' };
   const { eps_actual: actual, eps_estimate: estimate } = event;
@@ -95,6 +101,11 @@ export function detailLines(event, currency) {
   if (event.type === 'haber') {
     const count = event.items.length;
     return { title: count > 1 ? `${title} (${count})` : title, rows: [] };
+  }
+  if (event.type === 'arsiv') {
+    const rows = [['Önemli başlık', String(event.count)], ['Farklı olay', String(event.events)]];
+    if (event.events > event.items.length) rows.push(['Not', `İlk ${event.items.length} olay gösteriliyor`]);
+    return { title, rows };
   }
   if (event.type === 'temettu') {
     const yieldText = isMissing(event.yield_pct) ? '–' : percent(event.yield_pct / 100);
@@ -124,7 +135,7 @@ export function detailLines(event, currency) {
  * Katmanı kurar. chart: Lightweight Charts grafiği; host: grafiğin kabı (.grafik-alani); toggle: aç/kapa düğmesi.
  * Döner: { load(symbol, bars) } — her yeni mum verisinden sonra çağrılır.
  */
-export function setupEvents({ chart, host, toggle, newsToggle }) {
+export function setupEvents({ chart, host, toggle, newsToggle, archiveToggle }) {
   const layer = document.createElement('div');
   layer.id = 'olay-katmani';
   layer.className = 'olay-katmani';
@@ -138,6 +149,8 @@ export function setupEvents({ chart, host, toggle, newsToggle }) {
 
   let hidden = localStorage.getItem(HIDDEN_KEY) === '1';
   let newsShown = localStorage.getItem(NEWS_KEY) === '1';
+  let archiveShown = localStorage.getItem(ARCHIVE_KEY) === '1';
+  let archiveDays = [];
   let groups = [];
   let data = null;
   let headlines = [];
@@ -163,12 +176,13 @@ export function setupEvents({ chart, host, toggle, newsToggle }) {
       for (const item of event.items ?? []) { // haber: kaynak ve başlık (bağlantı tarayıcıda açılır)
         const link = document.createElement('a');
         link.className = 'olay-haber';
-        link.href = item.url;
+        if (item.url) link.href = item.url;
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
         link.setAttribute('translate', 'no'); // haber başlığı veridir, çevrilmez
         link.textContent = item.title;
-        link.title = item.source_title;
+        link.title = event.type === 'arsiv' ? `${item.type_title} · ${item.region_title} · ${item.source}`
+          : item.source_title;
         box.append(link);
       }
       for (const [label, value] of rows) {
@@ -203,7 +217,8 @@ export function setupEvents({ chart, host, toggle, newsToggle }) {
     for (const group of groups) {
       const x = chart.timeScale().timeToCoordinate(group.time);
       if (x === null || x < 0 || x > plotWidth) continue;
-      const shown = group.events.filter((event) => (event.type === 'haber' ? newsShown : !hidden));
+      const shown = group.events.filter((event) => (
+        event.type === 'haber' ? newsShown : event.type === 'arsiv' ? archiveShown : !hidden));
       if (!shown.length) continue;
       const visible = { ...group, events: shown };
       shown.forEach((event, i) => {
@@ -227,10 +242,12 @@ export function setupEvents({ chart, host, toggle, newsToggle }) {
   const update = (bars) => {
     lastBars = bars;
     const corporate = data?.available ? (data.events ?? []) : [];
-    groups = placeEvents([...corporate, ...newsEvents(headlines)], bars);
-    const count = (news) => groups.reduce((n, g) => n + g.events.filter((e) => (e.type === 'haber') === news).length, 0);
-    layer.dataset.olaySayisi = String(count(false));
-    layer.dataset.haberSayisi = String(count(true));
+    const archive = archiveDays.map((day) => ({ type: 'arsiv', ...day }));
+    groups = placeEvents([...corporate, ...newsEvents(headlines), ...archive], bars);
+    const count = (test) => groups.reduce((n, g) => n + g.events.filter(test).length, 0);
+    layer.dataset.olaySayisi = String(count((e) => e.type !== 'haber' && e.type !== 'arsiv'));
+    layer.dataset.haberSayisi = String(count((e) => e.type === 'haber'));
+    layer.dataset.arsivSayisi = String(count((e) => e.type === 'arsiv'));
     closePopup();
     render();
   };
@@ -251,6 +268,14 @@ export function setupEvents({ chart, host, toggle, newsToggle }) {
     newsToggle.setAttribute('aria-pressed', String(newsShown));
     closePopup();
     if (newsShown && lastSymbol) loadNews(lastSymbol, request); else render();
+  });
+  archiveToggle?.setAttribute('aria-pressed', String(archiveShown));
+  archiveToggle?.addEventListener('click', () => {
+    archiveShown = !archiveShown;
+    localStorage.setItem(ARCHIVE_KEY, archiveShown ? '1' : '0');
+    archiveToggle.setAttribute('aria-pressed', String(archiveShown));
+    closePopup();
+    if (archiveShown && lastSymbol) loadArchive(lastSymbol, request); else render();
   });
 
   chart.timeScale().subscribeVisibleLogicalRangeChange(() => {
@@ -282,6 +307,21 @@ export function setupEvents({ chart, host, toggle, newsToggle }) {
     }
     update(lastBars);
   }
+  let archiveSymbol = null;
+  // Arşiv işaretleri sadece düğme açıkken istenir; sembol değişince yeniden.
+  async function loadArchive(symbol, mine) {
+    if (archiveSymbol === symbol) { update(lastBars); return; }
+    try {
+      const result = await fetchArchiveMarks(symbol);
+      if (mine !== request || symbol !== lastSymbol) return;
+      archiveDays = result.days ?? [];
+      archiveSymbol = symbol;
+    } catch {
+      if (mine !== request) return;
+      archiveDays = [];
+    }
+    update(lastBars);
+  }
   return {
     async load(symbol, bars) {
       const mine = ++request;
@@ -289,6 +329,8 @@ export function setupEvents({ chart, host, toggle, newsToggle }) {
         data = null;
         headlines = [];
         newsSymbol = null;
+        archiveDays = [];
+        archiveSymbol = null;
         update(bars);
         lastSymbol = symbol;
         try {
@@ -302,6 +344,7 @@ export function setupEvents({ chart, host, toggle, newsToggle }) {
       }
       update(bars);
       if (newsShown) await loadNews(symbol, mine);
+      if (archiveShown) await loadArchive(symbol, mine);
     },
   };
 }

@@ -17,6 +17,9 @@ gizli depoda 4 saatte bir büyür, `pack_sync` indirir).
   yoksa görülme zamanı). Her başlık kendi satırıdır: aynı olayın (`event`) başlıkları gruplanmaz, özet gönderilmez
   (satırın "içi" açılmaz). `missing`: arşiv yoksa nedeni ("anahtar": veri anahtarı yok, "inmedi": henüz inmedi).
 - `POST /api/news/archive/refresh`: veri paketini hemen eşitler (sadece değişen dosyalar iner).
+- `GET /api/news/archive/marks?symbol=` (Yağız 18.12, grafikte önemli olay işaretleri, varsayılan kapalı): gün başına
+  önemli başlıklar; sembolün piyasasına göre başka ülkenin iç haberi atılır (`symbol_regions`). Aynı olay tek satır.
+- `GET /api/news/archive/summary?period=day|week` (Yağız 18.12): önemli başlık sayıları, dönem × olay türü.
 """
 
 from __future__ import annotations
@@ -84,6 +87,78 @@ def archive_table(folder: Path) -> pd.DataFrame | None:
         frame = frame.sort_values(["time", "seen_utc"], ascending=False, kind="stable").reset_index(drop=True)
         _ARCHIVE_MEMO[str(folder)] = (stamp, frame)
         return frame
+
+
+MARK_ITEMS = 12  # işaretin kutusunda en çok olay
+SUMMARY_TYPES = 6  # özet grafikte ayrı renkli en çok tür; kalanı "Diğer türler"
+OTHER_TYPES = "_diger_turler"
+HOME_REGIONS = ("tr", "abd", "avrupa", "asya")  # bir piyasanın "iç" bölgesi olabilenler
+
+
+def symbol_regions(symbol: str) -> set[str] | None:
+    """Sembolün grafiğinde gösterilecek bölgeler: kendi piyasasının bölgesi + ülke dışı bölgeler (dünya geneli, Orta
+    Doğu, Rusya–Ukrayna, diğer); başka piyasanın iç haberi atılır. Emtia, döviz, kripto ya da bilinmeyen sembol: None
+    (bütün bölgeler)."""
+    from vela.data.symbols import get_symbol
+
+    try:
+        info = get_symbol(symbol)
+    except (KeyError, ValueError):
+        return None
+    zone = str(info.get("timezone") or "")
+    if info.get("asset_class") not in ("hisse", "endeks", "tahvil") or not zone:
+        return None
+    home = ("tr" if zone == "Europe/Istanbul" else "abd" if zone.startswith("America/")
+            else "avrupa" if zone.startswith("Europe/") else "asya" if zone.startswith("Asia/") else None)
+    if home is None:
+        return None
+    return set(headline_log.REGIONS) - (set(HOME_REGIONS) - {home})
+
+
+def archive_marks(folder: Path, symbol: str) -> dict:
+    frame = archive_table(folder)
+    if frame is None:
+        return {"days": [], "missing": "anahtar" if not news_sync.token() else "inmedi"}
+    part = frame[(frame["important"] == "1") & (frame["date"] != "")]
+    regions = symbol_regions(symbol) if symbol else None
+    if regions is not None:
+        part = part[part["region"].isin(regions)]
+    types, days = type_titles(), []
+    for date, day in part.groupby("date", sort=True):
+        keys = day["event"].where(day["event"] != "", day["folded"])  # olay kimliği yoksa başlığın kendisi
+        unique = day[~keys.duplicated()]
+        items = [{"title": raw.title, "url": _safe_url(raw.url), "source": raw.source,
+                  "type_title": types.get(raw.type, raw.type),
+                  "region_title": headline_log.REGIONS.get(raw.region, raw.region)}
+                 for raw in unique.head(MARK_ITEMS).itertuples(index=False)]
+        days.append({"date": date, "count": int(len(day)), "events": int(len(unique)), "items": items})
+    return {"days": days, "missing": None}
+
+
+def archive_summary(folder: Path, period: str = "day") -> dict:
+    frame = archive_table(folder)
+    empty = {"periods": [], "series": [], "totals": [], "period": period}
+    if frame is None:
+        return {**empty, "missing": "anahtar" if not news_sync.token() else "inmedi"}
+    part = frame[(frame["important"] == "1") & (frame["date"] != "")]
+    days = pd.to_datetime(part["date"], errors="coerce")
+    part, days = part[days.notna().to_numpy()], days[days.notna()]
+    if part.empty:
+        return {**empty, "missing": None}
+    keys = (days - pd.to_timedelta(days.dt.weekday, unit="D")) if period == "week" else days
+    keys = keys.dt.strftime("%Y-%m-%d").to_numpy()
+    table = pd.crosstab(keys, part["type"].to_numpy())
+    order = table.sum().sort_values(ascending=False, kind="stable")
+    order = order.reindex(sorted(order.index, key=lambda code: (-order[code], code)))
+    types = type_titles()
+    series = [{"code": code, "title": types.get(code, code), "counts": table[code].astype(int).tolist()}
+              for code in order.index[:SUMMARY_TYPES]]
+    rest = order.index[SUMMARY_TYPES:]
+    if len(rest):
+        series.append({"code": OTHER_TYPES, "title": "Diğer türler",
+                       "counts": table[list(rest)].sum(axis=1).astype(int).tolist()})
+    return {"periods": table.index.tolist(), "series": series, "totals": table.sum(axis=1).astype(int).tolist(),
+            "period": period, "missing": None}
 
 
 def _counts(column: pd.Series, titles: dict[str, str]) -> list[dict]:
@@ -186,3 +261,11 @@ def register_news_routes(app: FastAPI, *, check_own_page: Callable[[Request], No
         check_own_page(request)
         state = pack_sync.sync(force=True)
         return {"error": state.get("error") or ""}
+
+    @app.get("/api/news/archive/marks")
+    def news_archive_marks(symbol: str = "") -> dict:
+        return archive_marks(pack_sync.default_dir(), symbol)
+
+    @app.get("/api/news/archive/summary")
+    def news_archive_summary(period: str = Query("day", pattern="^(day|week)$")) -> dict:
+        return archive_summary(pack_sync.default_dir(), period)

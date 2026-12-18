@@ -2664,7 +2664,16 @@
     "Haber arşivi yok: veri anahtarı yok (anahtarlar.env → VELA_VERI_ANAHTARI). Arşiv gizli veri deposundan iner.": "Kein Nachrichtenarchiv: kein Datenschlüssel (anahtarlar.env → VELA_VERI_ANAHTARI). Das Archiv wird aus dem privaten Datenrepository geladen.",
     "Haber arşivi henüz inmedi. \"Arşivi güncelle\"ye bas ya da biraz sonra yeniden aç.": "Das Nachrichtenarchiv wurde noch nicht geladen. Klicken Sie auf „Archiv aktualisieren“ oder öffnen Sie es etwas später erneut.",
     "Veri paketi eşitleniyor…": "Datenpaket wird synchronisiert…",
-    "Arşiv güncel.": "Archiv ist aktuell."
+    "Arşiv güncel.": "Archiv ist aktuell.",
+    "Önemli başlık sayısı, döneme ve olay türüne göre": "Anzahl wichtiger Schlagzeilen nach Zeitraum und Ereignistyp",
+    "Önemli olay işaretleri": "Markierungen wichtiger Ereignisse",
+    "Önemli olay sayısı": "Wichtige Ereignisse",
+    "Önemli olaylar: haber arşivindeki önemli başlıkları grafikte göster/gizle (bu piyasanın ve ülke dışı bölgelerin olayları; Haberler → Haber arşivi)": "Wichtige Ereignisse: wichtige Schlagzeilen aus dem Nachrichtenarchiv im Chart ein-/ausblenden (Ereignisse dieses Marktes und länderübergreifender Regionen; Nachrichten → Nachrichtenarchiv)",
+    "Özet dönemi": "Zusammenfassungszeitraum",
+    "Önemli olaylar": "Wichtige Ereignisse",
+    "Önemli başlık": "Wichtige Schlagzeilen",
+    "Farklı olay": "Verschiedene Ereignisse",
+    "Diğer türler": "Andere Typen"
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -3423,6 +3432,8 @@
     "{} karşılaştırma birlikte düzeltildi; {} tanesi belirgin, {} tanesi belirti (tek başına p < 0,05 ama düzeltmeden geçmiyor).": "{1} Vergleiche gemeinsam korrigiert; {2} sind deutlich, {3} sind Hinweise (einzeln p < 0,05, aber die Korrektur nicht bestanden).",
     "İlk {} satır gösteriliyor (p sırasıyla).": "Die ersten {1} Zeilen werden gezeigt (nach p).",
     "Eşitlenemedi: {}": "Synchronisierung fehlgeschlagen: {1}",
-    "Haber arşivi okunamadı: {}": "Nachrichtenarchiv konnte nicht gelesen werden: {1}"
+    "Haber arşivi okunamadı: {}": "Nachrichtenarchiv konnte nicht gelesen werden: {1}",
+    "İlk {} olay gösteriliyor": "Erste {1} Ereignisse angezeigt",
+    "{} önemli başlık": "{1} wichtige Schlagzeilen"
   }
 }
