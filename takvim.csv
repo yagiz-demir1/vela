@@ -254,6 +254,7 @@ ecb_faiz:2027-06-10,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2027-06-10
 boj_faiz:2027-06-11,boj_faiz,JP,faiz,BoJ faiz kararı,2027-06-11,,,,,1.25,%,Bank of Japan,https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm
 boe_faiz:2027-06-17,boe_faiz,GB,faiz,BoE faiz kararı,2027-06-17,11:00,,,,4,%,Bank of England,https://www.bankofengland.co.uk/monetary-policy/upcoming-mpc-dates
 ea_tufe:2027-06,ea_tufe,EA,enflasyon,Euro bölgesi öncü enflasyon (yıllık),2027-07-01,09:00,2027-06,,,3.7,%,Eurostat,https://ec.europa.eu/eurostat/web/main/news/release-calendar
+tcmb_faiz:2027-07-22,tcmb_faiz,TR,faiz,TCMB faiz kararı (PPK),2027-07-22,11:00,,,,36,%,TCMB,https://www.tcmb.gov.tr/wps/wcm/connect/tr/tcmb+tr/main+menu/duyurular/takvim
 ecb_faiz:2027-07-22,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2027-07-22,12:15,,,,2.5,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
 boj_faiz:2027-07-22,boj_faiz,JP,faiz,BoJ faiz kararı,2027-07-22,,,,,1.25,%,Bank of Japan,https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm
 fed_faiz:2027-07-28,fed_faiz,US,faiz,Fed faiz kararı,2027-07-28,18:00,,,,3.875,%,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
@@ -263,8 +264,10 @@ ea_tufe:2027-08,ea_tufe,EA,enflasyon,Euro bölgesi öncü enflasyon (yıllık),2
 ecb_faiz:2027-09-09,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2027-09-09,12:15,,,,2.5,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
 fed_faiz:2027-09-15,fed_faiz,US,faiz,Fed faiz kararı,2027-09-15,18:00,,,,3.875,%,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
 boe_faiz:2027-09-16,boe_faiz,GB,faiz,BoE faiz kararı,2027-09-16,11:00,,,,4,%,Bank of England,https://www.bankofengland.co.uk/monetary-policy/upcoming-mpc-dates
+tcmb_faiz:2027-09-16,tcmb_faiz,TR,faiz,TCMB faiz kararı (PPK),2027-09-16,11:00,,,,36,%,TCMB,https://www.tcmb.gov.tr/wps/wcm/connect/tr/tcmb+tr/main+menu/duyurular/takvim
 boj_faiz:2027-09-22,boj_faiz,JP,faiz,BoJ faiz kararı,2027-09-22,,,,,1.25,%,Bank of Japan,https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm
 ea_tufe:2027-09,ea_tufe,EA,enflasyon,Euro bölgesi öncü enflasyon (yıllık),2027-10-01,09:00,2027-09,,,3.7,%,Eurostat,https://ec.europa.eu/eurostat/web/main/news/release-calendar
+tcmb_faiz:2027-10-21,tcmb_faiz,TR,faiz,TCMB faiz kararı (PPK),2027-10-21,11:00,,,,36,%,TCMB,https://www.tcmb.gov.tr/wps/wcm/connect/tr/tcmb+tr/main+menu/duyurular/takvim
 fed_faiz:2027-10-27,fed_faiz,US,faiz,Fed faiz kararı,2027-10-27,18:00,,,,3.875,%,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
 ecb_faiz:2027-10-28,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2027-10-28,12:15,,,,2.5,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
 boj_faiz:2027-10-29,boj_faiz,JP,faiz,BoJ faiz kararı,2027-10-29,,,,,1.25,%,Bank of Japan,https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm
@@ -272,13 +275,18 @@ ea_tufe:2027-10,ea_tufe,EA,enflasyon,Euro bölgesi öncü enflasyon (yıllık),2
 boe_faiz:2027-11-04,boe_faiz,GB,faiz,BoE faiz kararı,2027-11-04,12:00,,,,4,%,Bank of England,https://www.bankofengland.co.uk/monetary-policy/upcoming-mpc-dates
 fed_faiz:2027-11-17,fed_faiz,US,faiz,Fed faiz kararı,2027-11-17,19:00,,,,3.875,%,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
 ea_tufe:2027-11,ea_tufe,EA,enflasyon,Euro bölgesi öncü enflasyon (yıllık),2027-12-01,10:00,2027-11,,,3.7,%,Eurostat,https://ec.europa.eu/eurostat/web/main/news/release-calendar
+tcmb_faiz:2027-12-16,tcmb_faiz,TR,faiz,TCMB faiz kararı (PPK),2027-12-16,11:00,,,,36,%,TCMB,https://www.tcmb.gov.tr/wps/wcm/connect/tr/tcmb+tr/main+menu/duyurular/takvim
 boe_faiz:2027-12-16,boe_faiz,GB,faiz,BoE faiz kararı,2027-12-16,12:00,,,,4,%,Bank of England,https://www.bankofengland.co.uk/monetary-policy/upcoming-mpc-dates
 ecb_faiz:2027-12-16,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2027-12-16,13:15,,,,2.5,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
 boj_faiz:2027-12-17,boj_faiz,JP,faiz,BoJ faiz kararı,2027-12-17,,,,,1.25,%,Bank of Japan,https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm
+tcmb_faiz:2028-01-20,tcmb_faiz,TR,faiz,TCMB faiz kararı (PPK),2028-01-20,11:00,,,,36,%,TCMB,https://www.tcmb.gov.tr/wps/wcm/connect/tr/tcmb+tr/main+menu/duyurular/takvim
 ecb_faiz:2028-02-03,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2028-02-03,13:15,,,,2.5,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
+tcmb_faiz:2028-03-16,tcmb_faiz,TR,faiz,TCMB faiz kararı (PPK),2028-03-16,11:00,,,,36,%,TCMB,https://www.tcmb.gov.tr/wps/wcm/connect/tr/tcmb+tr/main+menu/duyurular/takvim
 ecb_faiz:2028-03-23,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2028-03-23,13:15,,,,2.5,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
+tcmb_faiz:2028-04-27,tcmb_faiz,TR,faiz,TCMB faiz kararı (PPK),2028-04-27,11:00,,,,36,%,TCMB,https://www.tcmb.gov.tr/wps/wcm/connect/tr/tcmb+tr/main+menu/duyurular/takvim
 ecb_faiz:2028-05-04,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2028-05-04,12:15,,,,2.5,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
 ecb_faiz:2028-06-08,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2028-06-08,12:15,,,,2.5,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
+tcmb_faiz:2028-06-15,tcmb_faiz,TR,faiz,TCMB faiz kararı (PPK),2028-06-15,11:00,,,,36,%,TCMB,https://www.tcmb.gov.tr/wps/wcm/connect/tr/tcmb+tr/main+menu/duyurular/takvim
 ecb_faiz:2028-07-20,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2028-07-20,12:15,,,,2.5,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
 ecb_faiz:2028-09-07,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2028-09-07,12:15,,,,2.5,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
 ecb_faiz:2028-10-12,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2028-10-12,12:15,,,,2.5,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
