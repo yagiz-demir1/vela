@@ -21,13 +21,41 @@ Depoya ham kayıt girmez, sadece günlük sayılar (`veri/jeopolitik/polecat.csv
 - "Yaptırım" sınıfı PLOVER'ın SANCTION türüdür ama `convict` (mahkûmiyet) kipi sayılmaz: yaptırım ve ambargo haberi değildir.
 
 Hizalı tabloya giriş (`on_event_days`): `jeopolitik:polecat_<sınıf>_<kapsam>` = binde pay: sınıfın o kapsamdaki olay
-sayısı / günün bütün İngilizce olayları × 1000 (GDELT serileriyle aynı ölçü). Paya bölmek kaynak sayısındaki değişimi ve
-hafta sonu düşüşünü (hafta içinin yaklaşık %40'ı) dengeler. Hafta sonu günleri pazartesi satırına toplanır. Olay sayısı
-`MIN_EVENTS`'ten az olan gün (kaynakta eksik gün) kullanılmaz. Seyrek seriler (`SPARSE`) dosyada durur, tabloya girmez.
+sayısı / bütün İngilizce olaylar × 1000 (GDELT serileriyle aynı ölçü). Paya bölmek kaynak sayısındaki değişimi (yılda
+343 bin olaydan 217 bine) ve hafta sonu düşüşünü (hafta içinin yaklaşık %45'i) dengeler. Hafta sonu günleri pazartesi
+satırına toplanır; pay toplamlardan hesaplanır. Toplamı `MIN_EVENTS`'ten az olan satır boştur.
 
-Bilinen sınırlar: günde yaklaşık 900 olay (GDELT'te yaklaşık 200 bin kök olay): seriler gürültülüdür. Kaynak karışımı
-dengesizdir (en çok olay veren kaynak Hindustan Times; yeri bilinen olayların %12'si Hindistan). Olayların yarısının
-yeri bilinmez (`Country` boş): kapsam sayıları olayların yaklaşık yarısından gelir. Makine kodlamasıdır.
+Gerçek dosyanın ölçümü (18.12.2026; 2018-01-01 … 2024-06-29, 2.372 gün; 2.231.756 tekil olay, 1.728.039'u İngilizce;
+öteki diller 2020-04-13'te başlar): günlük İngilizce olay ortancası 769; 1.695 iş günü satırının 38'i `MIN_EVENTS`'in
+altında. Olay kuralı "payın günlük artışı kendi son bir yılının en uç %2'si"dir ve her seride yılda yaklaşık 5 gün
+verir; bu günlerin gerçek olay mı yoksa az sayıdan doğan örnekleme oynaması mı olduğu ayrıca ölçüldü: artış, örnekleme
+hatasının (binom; payın son bir yıllık ortalaması ve iki günün olay toplamından) en az 3 katı mı? **Seri tabloya, günde
+ortalama en az 2 olayı varsa ve sıçrama günlerinin en az 30'u bu sınırı geçiyorsa girer** (`PANEL_SERIES`):
+
+| seri | olay/gün | sıçrama günü | 3 katını geçen | GDELT'in aynı serisiyle örtüşme |
+|---|---|---|---|---|
+| çatışma, dünya | 106 | 37 | 36 | %34 |
+| çatışma, Orta Doğu | 16 | 40 | 39 | %56 |
+| çatışma, Rusya–Ukrayna | 7,9 | 35 | 32 | %40 |
+| protesto, dünya | 31 | 36 | 35 | %32 |
+| protesto, Orta Doğu | 2,5 | 40 | 39 | %32 |
+| baskı, Rusya–Ukrayna | 2,3 | 34 | 32 | (GDELT'te yok) |
+| tehdit, dünya | 50 | 34 | 27 | %9 |
+| tehdit, Orta Doğu | 3,6 | 40 | 26 | %31 |
+| yaptırım, dünya | 44 | 32 | 11 | %7 |
+| baskı, dünya | 59 | 38 | 16 | (GDELT'te yok) |
+| baskı, Orta Doğu | 3,6 | 35 | 16 | (GDELT'te yok) |
+| seferberlik, dünya | 9,7 | 39 | 16 | (GDELT'te yok) |
+
+Örtüşme: POLECAT sıçrama gününün ±1 iş günü içinde GDELT'in aynı sınıf ve kapsamdaki serisinin de sıçraması (2019-01 …
+2024-06; rastlantı beklentisi yaklaşık %7–8). İki ölçüm aynı yöne bakar: gürültü sınırını geçemeyen serilerin (yaptırım
+ve tehdit, dünya) GDELT ile örtüşmesi de rastlantı düzeyindedir. Kalan 12 seri (Türkiye'nin altısı, Rusya–Ukrayna ve
+Orta Doğu'nun seyrek sınıfları) günde 2 olaydan azdır. Elenen seriler dosyada durur.
+
+Bilinen sınırlar: günde yaklaşık 770 İngilizce olay (GDELT'te yaklaşık 200 bin kök olay). Kaynak karışımı dengesizdir
+(en çok olay veren kaynak Hindustan Times; yeri bilinen olayların %12'si Hindistan). Olayların yarısının yeri bilinmez
+(`Country` boş; yeri bilinen %48): kapsam sayıları olayların yaklaşık yarısından gelir. Makine kodlamasıdır. Kayıt 2024
+ortasında biter: seriler olay kütüphanesinde geçmiş örnek verir, bugünün haberini ölçmez.
 
 Kullanım: `python -m vela.data.polecat` (iş akışı `.github/workflows/polecat-veri.yml`; internete çıkar, yedi dosyayı
 indirir). Veri seti donduğu için zamanlanmış güncelleme yoktur; dosya programla birlikte gelir.
@@ -54,7 +82,9 @@ FILE = "polecat.csv"
 SOURCE_COLUMNS = {"Event ID": "id", "Event Date": "day", "Event Type": "type", "Event Mode": "mode", "Country": "country",
                   "Language": "language"}
 LANGUAGE = "English"
-MIN_EVENTS = 100  # günün İngilizce olay sayısı bundan azsa gün kullanılmaz (kaynakta eksik gün)
+# Tablo satırına düşen günlerin İngilizce olay toplamı bundan azsa satır boştur (kaynakta eksik gün; küçük payda sahte
+# sıçrama üretir: 100 sınırıyla "baskı, Orta Doğu" serisinde 110 olaylı bir günde 2 olay sıçrama sayılıyordu).
+MIN_EVENTS = 300
 # Sınıf: PLOVER olay türü; `skip`: sayılmayan kipler (`Event Mode`).
 CLASSES: dict[str, dict] = {
     "catisma": {"type": "ASSAULT"},  # saldırı, silahlı şiddet
@@ -64,7 +94,7 @@ CLASSES: dict[str, dict] = {
     "baski": {"type": "COERCE"},  # tutuklama, sansür, sokağa çıkma yasağı
     "seferberlik": {"type": "MOBILIZE"},  # asker ya da polis yığma
 }
-CLASS_TITLES = {"catisma": "saldırı ve silahlı şiddet", "protesto": "protesto ve gösteri", "tehdit": "tehdit",
+CLASS_TITLES = {"catisma": "silahlı çatışma ve saldırı", "protesto": "protesto ve gösteri", "tehdit": "tehdit",
                 "yaptirim": "yaptırım ve ambargo", "baski": "tutuklama ve baskı", "seferberlik": "asker ve polis yığma"}
 # Kapsam: olayın yeri (ISO-3). None = bütün olaylar (yeri bilinmeyenler dahil). Ülkeler `gdelt.SCOPES` ile aynıdır.
 SCOPES: dict[str, frozenset[str] | None] = {
@@ -78,16 +108,16 @@ SCOPE_TITLES = {"dunya": "Dünya", "tr": "Türkiye", "ortadogu": "Orta Doğu", "
 COUNT_COLUMNS = [f"{scope}_{name}" for scope in SCOPES for name in CLASSES]
 COLUMNS = ["toplam", "diger_dil", *COUNT_COLUMNS]
 PANEL_PREFIX = "jeopolitik:polecat_"
-# Gerçek dosyada günde ortalama 2 olaydan seyrek seriler (`gdelt.SPARSE` ile aynı kural): dosyada durur, tabloya girmez.
-SPARSE: frozenset[tuple[str, str]] = frozenset()
+# Tabloya ve olay kütüphanesine giren seriler (sınıf, kapsam): modül açıklamasındaki ölçüm. Kalanlar dosyada durur.
+PANEL_SERIES = (("catisma", "dunya"), ("catisma", "ortadogu"), ("catisma", "rusya_ukrayna"), ("protesto", "dunya"),
+                ("protesto", "ortadogu"), ("baski", "rusya_ukrayna"))
 
 
 def panel_column(name: str, scope: str) -> str:
     return f"{PANEL_PREFIX}{name}_{scope}"
 
 
-SERIES = [(name, scope) for name in CLASSES for scope in SCOPES if (name, scope) not in SPARSE]
-PANEL_COLUMNS = [panel_column(name, scope) for name, scope in SERIES]
+PANEL_COLUMNS = [panel_column(name, scope) for name, scope in PANEL_SERIES]
 
 
 def default_dir() -> Path:
@@ -164,7 +194,7 @@ def measure(events: pd.DataFrame, frame: pd.DataFrame) -> list[str]:
     """Kurulan dosyanın ölçümü (iş akışı özetine yazılır): kapsam, diller, eksik günler, serilerin yoğunluğu."""
     english = events["language"] == LANGUAGE
     other = events[~english]
-    usable = frame[frame["toplam"] >= MIN_EVENTS]
+    usable = frame[frame["toplam"] > 0]  # pay için; seri ortalamaları bütün takvim günlerinden
     thin = frame[frame["toplam"] < MIN_EVENTS]
     located = float((events.loc[english, "country"] != "None").mean()) if english.any() else 0.0
     lines = [f"olay {len(events)} (İngilizce {int(english.sum())}, öteki diller {len(other)}); gün {len(frame)} "
@@ -184,10 +214,11 @@ def measure(events: pd.DataFrame, frame: pd.DataFrame) -> list[str]:
              "seri | günlük ortalama | sıfır gün payı | binde pay ortalaması"]
     for name in CLASSES:
         for scope in SCOPES:
-            column = usable[f"{scope}_{name}"]
-            share = 1000.0 * column / usable["toplam"]
+            column = frame[f"{scope}_{name}"]
+            share = 1000.0 * usable[f"{scope}_{name}"] / usable["toplam"]
             lines.append(f"{scope}_{name} | {column.mean():.2f} | %{100 * (column == 0).mean():.1f} | {share.mean():.2f}"
-                         + (" | SEYREK" if column.mean() < 2 else ""))
+                         + (" | SEYREK" if column.mean() < 2 else "")
+                         + (" | TABLODA" if (name, scope) in PANEL_SERIES else ""))
     return lines
 
 
@@ -236,23 +267,22 @@ def load(folder: str | os.PathLike | None = None) -> pd.DataFrame:
 
 def on_event_days(index, folder: str | os.PathLike | None = None) -> pd.DataFrame:
     """Hizalı tablo sütunları (`PANEL_COLUMNS`, binde pay; modül açıklaması). Dosya yoksa, gün dosyanın dışındaysa ya
-    da güne düşen takvim günlerinin hiçbiri kullanılabilir değilse boş (NaN)."""
+    da güne düşen takvim günlerinin olay toplamı `MIN_EVENTS`'ten azsa boş (NaN)."""
     table = pd.DatetimeIndex(index)
     days = (table.tz_localize(None) if table.tz is not None else table).normalize()
     out = pd.DataFrame(np.nan, index=table, columns=PANEL_COLUMNS)
     frame = load(folder)
-    usable = frame[frame["toplam"] >= MIN_EVENTS]
-    if usable.empty or len(days) == 0:
+    if frame.empty or len(days) == 0:
         return out
     # Takvim günü kendisinden sonraki (ya da kendisi olan) ilk tablo gününe yazılır: cumartesi ve pazar pazartesiye.
     # Tablonun ilk gününden önceki geçmiş ilk satıra, dosyanın son gününden sonraki satıra yarım hafta sonu yığılmaz.
-    stamps = usable.index.to_numpy(dtype="datetime64[ns]")
+    stamps = frame.index.to_numpy(dtype="datetime64[ns]")
     target = np.searchsorted(days.to_numpy(dtype="datetime64[ns]"), stamps, side="left")
     inside = (target < len(days)) & (stamps > np.datetime64(days[0] - pd.offsets.BDay(1)))
-    sums = usable[inside].groupby(target[inside]).sum()
-    sums = sums[np.asarray(days[sums.index] <= frame.index.max())]
+    sums = frame[inside].groupby(target[inside]).sum()
+    sums = sums[np.asarray(days[sums.index] <= frame.index.max()) & (sums["toplam"] >= MIN_EVENTS).to_numpy()]
     total = sums["toplam"].to_numpy(dtype=float)
-    for name, scope in SERIES:
+    for name, scope in PANEL_SERIES:
         out.iloc[sums.index, out.columns.get_loc(panel_column(name, scope))] = (
             1000.0 * sums[f"{scope}_{name}"].to_numpy(dtype=float) / total)
     return out

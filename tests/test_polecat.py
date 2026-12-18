@@ -1,5 +1,7 @@
 """G-801: POLECAT olay kayıtlarından günlük siyasi olay sayıları (geçmiş olay arşivi). Ağa çıkılmaz: kaynak sahte."""
 
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -120,22 +122,55 @@ def write_file(folder, counts: dict[str, dict[str, int]]):
     (folder / polecat.FILE).write_text(polecat._text(frame), encoding="utf-8")
 
 
-def test_table_columns_are_shares_of_the_day_pooled_over_the_weekend_and_thin_days_are_skipped(tmp_path, monkeypatch):
+def test_table_columns_are_shares_of_the_pooled_days_and_thin_rows_are_left_empty(tmp_path, monkeypatch):
+    """Pay, iş gününe düşen takvim günlerinin (hafta sonu pazartesiye) toplamından hesaplanır. Toplamı `MIN_EVENTS`'ten
+    az olan satır boştur (küçük payda sahte sıçrama üretir); az olaylı bir hafta sonu günü ise toplamın parçasıdır."""
     monkeypatch.setattr(polecat, "MIN_EVENTS", 100)
     write_file(tmp_path, {
         "2023-10-06": {"toplam": 1000, "dunya_catisma": 150, "ortadogu_catisma": 20},  # cuma
-        "2023-10-07": {"toplam": 400, "dunya_catisma": 140, "ortadogu_catisma": 60},   # cumartesi
+        "2023-10-07": {"toplam": 40, "dunya_catisma": 30, "ortadogu_catisma": 10},     # cumartesi (az olaylı)
         "2023-10-08": {"toplam": 600, "dunya_catisma": 270, "ortadogu_catisma": 120},  # pazar
         "2023-10-09": {"toplam": 1000, "dunya_catisma": 390, "ortadogu_catisma": 220},  # pazartesi
-        "2023-10-10": {"toplam": 40, "dunya_catisma": 30, "ortadogu_catisma": 30},      # eksik gün: kullanılmaz
-        "2023-10-11": {"toplam": 1000, "dunya_catisma": 200, "ortadogu_catisma": 50}})
+        "2023-10-10": {"toplam": 40, "dunya_catisma": 30, "ortadogu_catisma": 30},      # eksik gün: satır boş
+        "2023-10-11": {"toplam": 1000, "dunya_catisma": 200, "ortadogu_catisma": 50, "dunya_protesto": 80}})
     days = pd.bdate_range("2023-10-05", "2023-10-12")
     table_ = polecat.on_event_days(days, tmp_path)
     assert list(table_.columns) == polecat.PANEL_COLUMNS and table_.index.equals(days)
     world, east = polecat.panel_column("catisma", "dunya"), polecat.panel_column("catisma", "ortadogu")
     assert table_.loc["2023-10-06", world] == pytest.approx(150.0) and table_.loc["2023-10-06", east] == pytest.approx(20.0)
-    assert table_.loc["2023-10-09", world] == pytest.approx(1000 * 800 / 2000)  # cumartesi + pazar + pazartesi birlikte
-    assert table_.loc["2023-10-09", east] == pytest.approx(1000 * 400 / 2000)
+    assert table_.loc["2023-10-09", world] == pytest.approx(1000 * 690 / 1640)  # cumartesi + pazar + pazartesi birlikte
+    assert table_.loc["2023-10-09", east] == pytest.approx(1000 * 350 / 1640)
     assert np.isnan(table_.loc["2023-10-10", world]) and table_.loc["2023-10-11", east] == pytest.approx(50.0)
+    assert table_.loc["2023-10-11", polecat.panel_column("protesto", "dunya")] == pytest.approx(80.0)
     assert np.isnan(table_.loc["2023-10-05", world]) and np.isnan(table_.loc["2023-10-12", world])  # dosyanın dışı
     assert polecat.on_event_days(days, tmp_path / "yok").isna().all().all()
+
+
+def test_only_series_with_clear_spikes_enter_the_table():
+    """Gerçek dosyanın ölçümü (modül açıklaması): 24 serinin 6'sında sıçrama günlerinin en az 30'u örnekleme
+    gürültüsünün belirgin üstündedir. Kalanlar (yaptırım, tehdit, seferberlik, Türkiye, …) dosyada durur, tabloya ve
+    olay kütüphanesine girmez."""
+    assert polecat.PANEL_COLUMNS == [
+        "jeopolitik:polecat_catisma_dunya", "jeopolitik:polecat_catisma_ortadogu",
+        "jeopolitik:polecat_catisma_rusya_ukrayna", "jeopolitik:polecat_protesto_dunya",
+        "jeopolitik:polecat_protesto_ortadogu", "jeopolitik:polecat_baski_rusya_ukrayna"]
+    assert all(column.startswith(polecat.PANEL_PREFIX) for column in polecat.PANEL_COLUMNS)
+    assert {"dunya_yaptirim", "dunya_tehdit", "dunya_seferberlik", "tr_catisma"} <= set(polecat.COLUMNS)
+
+
+def test_repo_file_is_consistent():
+    """Depodaki dosya (testler VELA_JEOPOLITIK_DIR'i geçici klasöre çevirir; bu yüzden yol açıkça verilir). Kaynak
+    donmuştur (sürüm 62); bilinen günler yine de aralıkla sınanır."""
+    folder = Path(__file__).resolve().parents[1] / "veri" / "jeopolitik"
+    frame = polecat.load(folder)
+    polecat.check(frame, sorted(polecat.FILES))
+    assert frame.index.min() == pd.Timestamp("2018-01-01") and frame.index.max() == pd.Timestamp("2024-06-29")
+    assert list(frame.index) == list(pd.date_range(frame.index.min(), frame.index.max()))  # gün atlanmamış
+    assert 1_600_000 <= frame["toplam"].sum() <= 1_800_000 and frame.loc[:"2020-04-12", "diger_dil"].sum() == 0
+    assert 600 <= frame["toplam"].median() <= 900 and (frame["toplam"] < polecat.MIN_EVENTS).mean() < 0.15
+    assert 100 <= frame.loc["2022-02-24", "rusya_ukrayna_catisma"] <= 200  # Ukrayna'nın işgali (önceki 7 hafta: günde 1,7)
+    assert 180 <= frame.loc["2020-01-08", "ortadogu_catisma"] <= 320  # İran'ın füze saldırısı
+    assert 200 <= frame.loc["2023-10-07":"2023-10-09", "ortadogu_catisma"].sum() <= 300  # 7 Ekim ve sonrası
+    table_ = polecat.on_event_days(pd.bdate_range("2018-01-01", "2024-07-05"), folder)
+    filled = table_[polecat.panel_column("catisma", "dunya")].notna()
+    assert 1640 <= filled.sum() <= 1670 and not filled.loc["2024-07-01":].any()  # 1.695 iş gününün 38'i az olaylı

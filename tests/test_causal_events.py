@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from vela.causal import events, workspace
-from vela.data import gdelt, ucdp
+from vela.data import gdelt, polecat, ucdp
 from vela.web.app import check_own_page
 from vela.web.causal_api import register_causal_routes
 
@@ -274,6 +274,37 @@ def test_conflict_death_spikes_become_events_with_their_own_proxy_note():
     types = {row["type"] for row in events.catalog()}
     assert kinds <= types and "jeopolitik:can_kaybi_tr" not in types
     assert all("UCDP" in events.proxy_note(kind) for kind in kinds)
+    assert not kinds & {row["type"] for row in events.news_catalog()}
+
+
+def test_polecat_share_spikes_become_events_with_their_own_proxy_note():
+    """G-801: POLECAT olay payının (seçilmiş altı seri) kendi son bir yılının uç günlük sıçraması olaydır; eşik sadece
+    geçmişten. GDELT'in aynı adlı türlerinden ayrı türlerdir (bağımsız ikinci ölçü) ve haber sınıflamasının türü
+    değildir. Kayıt 2024 ortasında biter: boş günlerde olay çıkmaz."""
+    rng = np.random.default_rng(6)
+    panel = _panel()
+    for column in polecat.PANEL_COLUMNS:
+        panel[column] = 20 + rng.normal(0, 2, len(panel))
+        panel.loc[DAYS[700]:, column] = np.nan  # kaydın bittiği gün
+    east = polecat.panel_column("catisma", "ortadogu")
+    panel.loc[DAYS[600], east] += 90
+    library = events.library(panel)
+    rows = _rows(library, "jeopolitik:polecat_catisma_ortadogu")
+    assert DAYS[600] in set(rows["date"]) and DAYS[601] not in set(rows["date"])
+    assert rows["date"].min() >= DAYS[252] and rows["date"].max() < DAYS[700] and set(rows["direction"]) == {"up"}
+    assert 3 <= len(rows) <= 25 and rows["title"].iloc[0] == "Silahlı çatışma ve saldırı – Orta Doğu (POLECAT)"
+    assert DAYS[600] not in set(_rows(library, "jeopolitik:polecat_catisma_dunya")["date"])
+    for cut in (605, 690):  # geleceğe bakmaz
+        part = _rows(events.library(panel.iloc[:cut]), "jeopolitik:polecat_catisma_ortadogu")
+        assert list(part["date"]) == list(rows[rows["date"] <= DAYS[cut - 1]]["date"])
+    titles = {row["type"]: row["title"] for row in events.catalog()}
+    kinds = {"jeopolitik:polecat_catisma_dunya", "jeopolitik:polecat_catisma_ortadogu",
+             "jeopolitik:polecat_catisma_rusya_ukrayna", "jeopolitik:polecat_protesto_dunya",
+             "jeopolitik:polecat_protesto_ortadogu", "jeopolitik:polecat_baski_rusya_ukrayna"}
+    assert {kind for kind in titles if "polecat" in kind} == kinds
+    assert titles["jeopolitik:polecat_protesto_dunya"] == "Protesto ve gösteri – Dünya (POLECAT)"
+    assert titles["jeopolitik:polecat_baski_rusya_ukrayna"] == "Tutuklama ve baskı – Rusya–Ukrayna (POLECAT)"
+    assert all("POLECAT" in events.proxy_note(kind) and "2024" in events.proxy_note(kind) for kind in kinds)
     assert not kinds & {row["type"] for row in events.news_catalog()}
 
 

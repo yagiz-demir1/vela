@@ -29,8 +29,8 @@ PANEL_FILE = "hizali.parquet"
 META_FILE = "tablo.json"
 # Tablonun içerik sürümü (G-746): `panel.build`e yeni seri grubu eklendiğinde artırılır. Daha eski sürümle kurulmuş
 # tablo `outdated` sayılır ve sayfa onu yeniden kurar (2: GDELT olay serileri ve uzun faiz geçmişi, 13.12; 3: GDELT
-# ticaret ve ekonomik baskı serileri, G-747; 4: UCDP çatışma can kaybı serileri, G-797).
-SCHEMA = 4
+# ticaret ve ekonomik baskı serileri, G-747; 4: UCDP çatışma can kaybı serileri, G-797; 5: POLECAT olay payları, G-801).
+SCHEMA = 5
 
 
 def folder() -> Path:

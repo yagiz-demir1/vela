@@ -5729,3 +5729,19 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 **Dokunulacak dosyalar:** `src/vela/data/wiki_events.py`, `src/vela/causal/wiki_log.py`, `.github/workflows/wiki-olaylar.yml` (ölçüm), testler, `tests/test_olu_kod.py` (izinli modül); vela-veri `.github/workflows/wiki-olaylar.yml`.
 
 **Kapsam dışı:** Kaydın olay kütüphanesine girmesi (G-799); maddelerin programda gösterilmesi; 2002–2004 (fiyat geçmişinin çoğu 2005'te başlar).
+
+## [x] G-801: POLECAT olay kayıtlarından günlük siyasi olay sayıları olay kütüphanesinde (Yağız 13.12)
+
+**Amaç:** Yağız'ın onayladığı geçmiş olay arşivlerinin üçüncüsü (UCDP ve Wikipedia'dan sonra). Lisans denetimi: ICEWS ticari kullanıma kapalı (alınmadı); POLECAT CC0 ama 2024 ortasında donmuş. Yağız'ın kararı (13.12, kart): "Yine de ekle (2018–2024)".
+
+**Yapılanlar:**
+- `data/polecat.py`: Harvard Dataverse'teki yedi yıl dosyasını (1,2 GB) okur, olayları tekilleştirir, günlük sayıları `veri/jeopolitik/polecat.csv`'ye yazar (2018-01-01 … 2024-06-29; 2.231.756 olay, 1.728.039'u İngilizce; 6 sınıf × 4 kapsam, sadece İngilizce olaylar sayılır).
+- Hizalı tabloda altı seri (`jeopolitik:polecat_<sınıf>_<kapsam>`, binde pay; tablo sürümü 5) ve olay kütüphanesinde altı tür (`jeopolitik:polecat_…`, başlıkta "(POLECAT)"): çatışma (dünya, Orta Doğu, Rusya–Ukrayna), protesto (dünya, Orta Doğu), baskı (Rusya–Ukrayna). Gerçek dosyadan 222 olay günü (tür başına 34–40).
+- Olay günü birlikte hareket ölçümüne ve zincir aramasının neden listesine girmez (kayıt donmuş); haber sınıflamasının türü değildir.
+- `polecat-veri.yml`: dosyayı kaynaktan yeniden kurar, ölçer ve depodaki dosyayla karşılaştırır (modül değişince öneride).
+
+**Bitme şartı (test):** `tests/test_polecat.py` (8): satır okuma, yıl dosyaları arasında tekillik, kapsam ve sınıf sayıları (İngilizce, mahkûmiyet hariç), dosyanın kurulması ve ölçümü, bozuk kaynakta yazmama, payların hafta sonuyla birlikte hesaplanması ve az olaylı satırın boş kalması, seçilmiş altı seri, depodaki dosyanın tutarlılığı. `tests/test_panel.py`, `tests/test_causal_events.py`, `tests/test_causal_sameday.py`, `tests/test_causal_propose.py`: tabloya giriş, olaylar ve vekil notu, aynı gün ölçümüne ve neden listesine girmeme.
+
+**Dokunulacak dosyalar:** `src/vela/data/polecat.py`, `src/vela/data/panel.py`, `src/vela/causal/events.py`, `src/vela/causal/sameday.py`, `src/vela/causal/workspace.py` (tablo sürümü), `veri/jeopolitik/polecat.csv`, `veri/jeopolitik/README.md`, `.github/workflows/polecat-veri.yml`, iki sözlük, testler.
+
+**Kapsam dışı:** Elenen 18 seri (dosyada durur); öteki dillerdeki olaylar; haber türlerinin bölgeyle bu geçmişe bağlanması; POLECAT ile GDELT sıçramalarının tek "doğrulanmış olay" türünde birleştirilmesi.

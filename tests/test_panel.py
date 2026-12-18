@@ -121,6 +121,30 @@ def test_conflict_death_columns_are_on_event_days(dirs, tmp_path):
     assert empty["jeopolitik:ucdp_can_kaybi_ortadogu"].isna().all()
 
 
+def test_polecat_event_share_columns_are_on_event_days(dirs, tmp_path):
+    """G-801: POLECAT olay payları (binde) tabloya olay gününe hizalı girer (hafta sonu pazartesiye toplanır); dosyanın
+    bittiği günden sonrası ve dosya yoksa sütunlar boştur. Sadece seçilmiş seriler girer."""
+    from test_polecat import write_file
+
+    from vela.data import polecat
+
+    geo = tmp_path / "jeopolitik"
+    write_file(geo, {"2026-02-27": {"toplam": 1000, "ortadogu_catisma": 20},   # cuma
+                     "2026-02-28": {"toplam": 400, "ortadogu_catisma": 60},    # cumartesi
+                     "2026-03-01": {"toplam": 600, "ortadogu_catisma": 120},   # pazar
+                     "2026-03-02": {"toplam": 1000, "ortadogu_catisma": 220, "tr_catisma": 9},
+                     "2026-03-03": {"toplam": 800, "ortadogu_catisma": 40, "rusya_ukrayna_baski": 16}})
+    table = panel.build(PRICES, start="2026-03-02", geo_dir=geo, **dirs)
+    assert table.loc["2026-03-02", "jeopolitik:polecat_catisma_ortadogu"] == pytest.approx(1000 * 400 / 2000)
+    assert table.loc["2026-03-03", "jeopolitik:polecat_catisma_ortadogu"] == pytest.approx(50.0)
+    assert table.loc["2026-03-03", "jeopolitik:polecat_baski_rusya_ukrayna"] == pytest.approx(20.0)
+    assert np.isnan(table.loc["2026-03-04", "jeopolitik:polecat_catisma_ortadogu"])
+    assert [c for c in table.columns if c.startswith(polecat.PANEL_PREFIX)] == polecat.PANEL_COLUMNS
+    assert "jeopolitik:polecat_catisma_tr" not in table.columns  # seyrek seri tabloya girmez
+    empty = panel.build(PRICES, start="2026-03-02", geo_dir=tmp_path / "yok", **dirs)
+    assert empty["jeopolitik:polecat_catisma_ortadogu"].isna().all()
+
+
 def test_calendar_events_mark_the_first_business_day(dirs):
     rows = [{"event": "us_tufe", "date": "2026-03-03"}, {"event": "tr_faiz", "date": "2026-03-01"},  # pazar
             {"event": "us_tufe", "date": "2026-04-10"},  # tablonun dışında

@@ -23,6 +23,7 @@ concurrency:
 
 jobs:
   kur:
+    if: github.repository_owner == 'yagiz-demir1' && !endsWith(github.repository, '-yedek')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
