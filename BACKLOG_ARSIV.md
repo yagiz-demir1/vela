@@ -5863,3 +5863,18 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Kapsam dışı:** Formda seçim (G-810).
 
 **Örnek girdi → çıktı:** `TemplateProposer().propose("", [], 5)` → 5 geçerli, birbirinden farklı şablon kodu
+
+## [x] G-810: Strateji fikirleri formunda aday kaynağı seçimi
+
+**Hedef:** Kullanıcı "Yapay zekâ (Gemini)" ile "Yapay zekâsız: hazır şablonlar (ücretsiz)" arasında seçer. Önce G-809 bitmeli.
+
+**Bitme şartı (test):**
+- Şablon seçiliyken Gemini anahtarı istenmez; oturum anahtarsız başlar ve biter
+- Aday tablosunda her adayın kaynağı etiketle görünür
+- Seçim saklanır (sayfa yenilenince aynı kalır)
+
+**Dokunulacak dosyalar:** `src/vela/web/static/index.html`, `src/vela/web/static/js/research.js`, `src/vela/web/static/css/app.css` (etiket), i18n, `tests/tarayici/test_arastirma.py` (sunucu tarafı `source: "sablon"` G-809'da geldi)
+
+**Kapsam dışı:** Yeni ekran.
+
+**Örnek girdi → çıktı:** Kaynak "hazır şablonlar", anahtar yok → oturum "bitti", adaylar "Şablon" etiketli

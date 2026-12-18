@@ -346,7 +346,6 @@
     "⚙ Varsayımlar": "⚙ Assumptions",
     "Her aday iki hesapla ölçülür: boştaki para faiz kazanırsa ve kazanmazsa. Karar, araştırmanın varsayımına göre verilir; öteki hesap karşılaştırma içindir.": "Each candidate is measured two ways: with and without interest on idle cash. The decision follows the research's assumption; the other figure is for comparison.",
     "Faizli ve faizsiz hesabı karşılaştır": "Compare with and without interest",
-    "Aday strateji (yapay zeka yazdı)": "Candidate strategy (written by AI)",
     "Al-tut'a fark": "Difference vs buy & hold",
     "Kayan pencere": "Rolling window",
     "Deflated Sharpe": "Deflated Sharpe",
@@ -2694,7 +2693,16 @@
     "Takipteki strateji her gün kapanıştan sonra o güne kadarki veriyle kaydedilir (program açıkken). 1–3 aylık sonuç kanıt değildir; kötü sonuç erken bir uyarıdır.": "A tracked strategy is recorded after each day's close using only data up to that day (while the program is open). A 1–3 month result is not proof; a bad result is an early warning.",
     "Bu stratejinin keşif listesi yok; takip için bir liste seçin.": "This strategy has no discovery list; choose a list to track on.",
     "Açık takip yok. Kayıtlı bir stratejide \"Takibe al\"a bas.": "No open tracking. Press \"Track\" on a saved strategy.",
-    "Model istekleri": "Model requests"
+    "Model istekleri": "Model requests",
+    "Aday strateji": "Candidate strategy",
+    "Aday kaynağı": "Candidate source",
+    "Yapay zekâ (Gemini)": "AI (Gemini)",
+    "Yapay zekâsız: hazır şablonlar (ücretsiz)": "No AI: ready-made templates (free)",
+    "Yapay zekâ isteğine göre yeni kod yazar (Gemini anahtarı gerekir, ücretli olabilir). Hazır şablonlar: 13 klasik stratejinin parametre varyasyonları denenir; anahtar istemez, ücretsizdir, yeni fikir üretmez.": "AI writes new code for your request (needs a Gemini key, may be paid). Ready-made templates: parameter variations of 13 classic strategies are tested; no key, free, no new ideas.",
+    "Şablon": "Template",
+    "İstek gerekmez: hazır şablonların varyasyonları denenir": "No request needed: template variations are tested",
+    "hazır şablonlar (yapay zekâsız)": "ready-made templates (no AI)",
+    "Hazır şablonlar": "Ready-made templates"
   },
   "scoped": {
     "#ayarlar-tema": {

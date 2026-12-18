@@ -374,3 +374,29 @@ def test_research_by_asset_type_and_stock_list_warning(app):
     app._wait("() => document.getElementById('arastirma-evren').value === '__tur__:vadeliler'", None, 10_000,
               "Varlık türü seçimi geri gelmedi")
     assert app.problems == []
+
+
+def test_template_source_runs_without_key_labels_candidates_and_is_remembered(app):
+    """G-810: "Yapay zekâsız: hazır şablonlar" seçiliyken istek ve anahtar istenmez; adaylar "Şablon" etiketli;
+    seçim sayfa yenilenince kalır."""
+    open_research(app)
+    app.page.select_option("#arastirma-kaynak", "sablon")
+    assert app.page.is_hidden("#anahtar-uyarisi")
+    app.page.fill("#arastirma-istegi", "")
+    app.page.click("#arastirma-ayarlar-dugmesi")
+    app.page.select_option("#arastirma-evren", "Emtia")
+    app.page.fill("#arastirma-butce", "3")
+    app.page.click("#arastirma-baslat")
+    app._wait("() => ['bitti', 'hata', 'durduruldu'].includes(document.getElementById('arastirma-durum').dataset.durum)",
+              None, RESEARCH_TIMEOUT, "Şablon taraması bitmedi")
+    status = app.page.inner_text("#arastirma-durum")
+    assert app.page.get_attribute("#arastirma-durum", "data-durum") == "bitti", status
+    assert "hazır şablonlar (yapay zekâsız)" in status and "Model istekleri: 0 · tahmini ≈ 0,00 ¢" in status
+    labels = app.page.locator("#aday-tablosu tbody tr[data-aday] .kaynak-etiketi").all_inner_texts()
+    assert labels == ["Şablon"] * 3
+
+    app.page.reload()
+    app.wait_until_ready()
+    app.open_workshop("arastirma")
+    assert app.page.input_value("#arastirma-kaynak") == "sablon"
+    assert app.problems == []

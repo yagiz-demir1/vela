@@ -15,21 +15,6 @@ Onaylanan ekran taslağında üç ekran var: grafik ve atölye, yapay zeka araş
 
 Gerekçe ve bilinen sınırlar `KARARLAR.md`'de (18.12 · Strateji atölyesi). Bu beş görev bitene kadar yeni veri kaynağı ya da yeni ekran önerilmez (Yağız açıkça isterse yapılır).
 
-## [ ] G-810: Strateji fikirleri formunda aday kaynağı seçimi
-
-**Hedef:** Kullanıcı "Yapay zekâ (Gemini)" ile "Yapay zekâsız: hazır şablonlar (ücretsiz)" arasında seçer. Önce G-809 bitmeli.
-
-**Bitme şartı (test):**
-- Şablon seçiliyken Gemini anahtarı istenmez; oturum anahtarsız başlar ve biter
-- Aday tablosunda her adayın kaynağı etiketle görünür
-- Seçim saklanır (sayfa yenilenince aynı kalır)
-
-**Dokunulacak dosyalar:** `src/vela/web/static/index.html`, `src/vela/web/static/js/research.js`, i18n, testler (sunucu tarafı `source: "sablon"` G-809'da geldi)
-
-**Kapsam dışı:** Yeni ekran.
-
-**Örnek girdi → çıktı:** Kaynak "hazır şablonlar", anahtar yok → oturum "bitti", adaylar "Şablon" etiketli
-
 ## [ ] G-811: Yapay zekâ oturumunda istek sayısını azalt
 
 **Hedef:** 40 adaylık bir oturum 8 yerine en çok 4 model isteğiyle biter; hiçbir aday kaybolmaz. Önce G-808 bitmeli.
