@@ -11,6 +11,89 @@ Onaylanan ekran taslağında üç ekran var: grafik ve atölye, yapay zeka araş
 2. Ekranın parçaları (aşağıdaki taslak).
 3. En son giriş, kod yalıtımı ve yayın.
 
+## Strateji atölyesini ölçülebilir ve ucuz yap (Yağız 18.12; açık görevlerin önünde, bu sırayla, her biri ayrı öneri)
+
+Gerekçe ve bilinen sınırlar `KARARLAR.md`'de (18.12 · Strateji atölyesi). Bu beş görev bitene kadar yeni veri kaynağı ya da yeni ekran önerilmez (Yağız açıkça isterse yapılır).
+
+## [x] G-807: Kayıtlı stratejiyi sanal portföyde takibe al
+
+**Hedef:** Strateji fikirleri → Kayıtlı stratejiler tablosundan bir strateji tek düğmeyle kağıt işlem kaydına girer ve açık takiplerin sonucu aynı sayfada görünür.
+
+**Bitme şartı (test):**
+- `POST /api/paper` `{"strategy", "discovery": true}` stratejiyi kodundaki keşif listesiyle takibe alır; keşif listesi yoksa 400
+- Aynı strateji aynı listede açık takipteyse 409; başka listede ya da durdurulduktan sonra yeniden alınabilir
+- `paper.summary` aynı kayıtlı günlerde al-tut getirisini (`bench_return`) verir; kayıt yokken `None`
+- Tarayıcı: satırdaki "Takibe al" → tablonun altındaki özette başlangıç, liste, gün, getiri, al-tut, fark; "Durdur" takibi kapatır
+
+**Dokunulacak dosyalar:** `src/vela/forward/paper.py`, `src/vela/web/paper_api.py`, `src/vela/web/static/js/research-saved.js`, `src/vela/web/static/js/research.js`, `src/vela/web/static/js/api.js`, `src/vela/web/static/index.html`, `src/vela/web/static/i18n/*.json`, `tests/test_paper.py`, `tests/tarayici/test_kagit_islem.py`
+
+**Kapsam dışı:** 12.12'de kaldırılan İleri test / kağıt işlem ekranını geri getirmek; takip ayrıntı sayfası.
+
+**Örnek girdi → çıktı:** "Takibe al" (keşif listesi Emtia) → özet satırı `Keşifli · Emtia · 02.11.2026 · 0 · – · – · –`
+
+## [ ] G-808: Yapay zekâ denemesinin maliyetini ölç
+
+**Hedef:** Her araştırma oturumunun model isteği sayısı ve tahmini USD maliyeti, cevaplardaki belirteç sayılarından hesaplanıp görünür.
+
+**Bitme şartı (test):**
+- `GeminiProposer` her cevabın `usageMetadata`'sından girdi, çıktı ve düşünme belirteçlerini model bazında toplar (sahte cevapla)
+- Fiyat tablosu tek yerde (model → 1 milyon belirteç başına USD; kaynak ve tarih yorumda); tabloda olmayan model için maliyet `None` ("bilinmiyor"), ücretsiz anahtarla yapılan istek 0
+- Toplamlar oturum kaydına yazılır; Strateji fikirleri durum satırında "Model istekleri N · tahmini ≈ X ¢" görünür (tarayıcı testi)
+
+**Dokunulacak dosyalar:** `src/vela/research/gemini.py`, `src/vela/research/session.py`, `src/vela/research/store.py`, `src/vela/web/research_api.py`, `src/vela/web/static/js/research.js`, i18n, testler
+
+**Kapsam dışı:** İstek sayısını azaltmak (G-811); haber taramasının maliyeti.
+
+**Örnek girdi → çıktı:** 2 istek, gemini-3.8-flash, 10 000 girdi + 4 000 çıktı belirteci → "Model istekleri 2 · tahmini ≈ X ¢" (X tablodan)
+
+## [ ] G-809: Yapay zekâsız aday kaynağı: hazır şablon taraması
+
+**Hedef:** Dil modeli çağırmayan bir öneren, 14 hazır şablonun parametre varyasyonlarını aday olarak üretir.
+
+**Bitme şartı (test):**
+- `research/template_scan.py` `Proposer` arayüzünü uygular; her parametre için alt sınır, varsayılan ve üst sınırdan en çok 3 değer seçer
+- Geçersiz kombinasyon (kısa ortalama ≥ uzun ortalama vb.) ve tekrar üretilmez
+- Değerlendirme, deneme sayımı (`source` "sablon") ve final kuralı mevcut sistemle aynı
+- 40 adaylık oturum hiç ağ isteği yapmadan biter (ağ engellenmiş testte)
+
+**Dokunulacak dosyalar:** `src/vela/research/template_scan.py`, `src/vela/research/session.py`, `src/vela/strategies/templates.py` (sadece okuma yardımcısı gerekirse), testler
+
+**Kapsam dışı:** Formda seçim (G-810).
+
+**Örnek girdi → çıktı:** `TemplateProposer().propose("", [], 5)` → 5 geçerli, birbirinden farklı şablon kodu
+
+## [ ] G-810: Strateji fikirleri formunda aday kaynağı seçimi
+
+**Hedef:** Kullanıcı "Yapay zekâ (Gemini)" ile "Yapay zekâsız: hazır şablonlar (ücretsiz)" arasında seçer. Önce G-809 bitmeli.
+
+**Bitme şartı (test):**
+- Şablon seçiliyken Gemini anahtarı istenmez; oturum anahtarsız başlar ve biter
+- Aday tablosunda her adayın kaynağı etiketle görünür
+- Seçim saklanır (sayfa yenilenince aynı kalır)
+
+**Dokunulacak dosyalar:** `src/vela/web/research_api.py`, `src/vela/web/static/index.html`, `src/vela/web/static/js/research.js`, i18n, testler
+
+**Kapsam dışı:** Yeni ekran.
+
+**Örnek girdi → çıktı:** Kaynak "hazır şablonlar", anahtar yok → oturum "bitti", adaylar "Şablon" etiketli
+
+## [ ] G-811: Yapay zekâ oturumunda istek sayısını azalt
+
+**Hedef:** 40 adaylık bir oturum 8 yerine en çok 4 model isteğiyle biter; hiçbir aday kaybolmaz. Önce G-808 bitmeli.
+
+**Bitme şartı (test):**
+- İstek başına aday sayısı varsayılan 10, 5–10 arası ayarlanabilir
+- Önerme isteğinde düşünme düzeyi "low"; reddeden modelde düzeysiz
+- Cevap çıktı sınırına takılırsa (`finishReason` MAX_TOKENS) grup ikiye bölünüp yeniden sorulur (G-788 yöntemi); aday kaybolmaz
+- 40 adaylık oturum sahte modelle en çok 4 istek
+- Gerçek bir oturumun öncesi/sonrası maliyeti ve hatalı aday oranı `ILERLEME.md`'de
+
+**Dokunulacak dosyalar:** `src/vela/research/gemini.py`, `src/vela/research/session.py`, `src/vela/web/research_api.py`, `src/vela/web/static/js/research.js`, testler, `ILERLEME.md`
+
+**Kapsam dışı:** Haber taramasının istekleri.
+
+**Örnek girdi → çıktı:** bütçe 40, istek başına 10 → 4 istek
+
 ## [ ] G-233: Endekse göre göreli güç, 2. parça: strateji testi, formül ve kural kurucu (Yağız 11.12)
 
 **Hedef:** `goreli_guc` strateji testinde (kod, formül, kural kurucu) da değer versin. Şimdi endeks mumları sadece grafik isteğinde okunuyor; strateji kodu ayrı süreçte çalıştığı için değer boş kalıyor, kural kurucuda gizli.

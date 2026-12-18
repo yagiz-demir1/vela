@@ -1738,3 +1738,16 @@ GDELT serileri olayın geçtiği ülkeye göre sayılıyordu; ABD–Çin gerilim
 - **Neden geri okuma:** 18.12 12:23 taraması 61 saatlik kesintiden sonra sabit 48 saatlik pencereyle okudu; akışta hâlâ duran ama 48 saatten eski başlıklar atıldı. Geniş pencerede görülenler dosyası (4 gün) yetmediği için yüklenen genel kayıttaki başlıklar da görülmüş sayılır.
 - **Neden bu eşikler:** 13–15.12'de altı akış birer kez düştü (tek hata gürültü); Middle East Eye 21 taramanın 13'ünde düştü ama arada okunduğu için "24 saat kesintisiz" kuralına hiç girmedi, bu yüzden ayrı `aksak` kuralı var. Basın akışlarının hepsi 21 günlük varsayılan sessizlik sınırını taşıyordu; günlük yayın yapan sitede 7 gün yeter (haftalık The Economist yanlış alarm vermesin diye 3 değil 7).
 - **Bilinen sınır:** Geri okuma akışta kalan başlığı getirir; listeden düşen geri gelmez (kalabalık akışlar 20–50 başlık tutar). Boşluk kaydındaki dönemlerde olay sayıları eksiktir; istatistik bu günleri ayırmalıdır (G-804). Wikipedia kaydı sadece sürümde duracağı ve yeniden kurması ücretli olduğu için doldurma sırasında ikinci kopyası alınacak.
+
+## 18.12: Strateji atölyesi adaylarıyla ölçülür; yapay zekâ denemesi ucuzlar (G-807 … G-811)
+
+Yağız'ın isteği (18.12): beş iş açık görevlerin önünde, bu sırayla, her biri ayrı öneri: 1) kayıtlı stratejiyi sanal portföyde takibe al, 2) deneme maliyetini ölç, 3) yapay zekâsız şablon taraması, 4) formda kaynak seçimi, 5) istek sayısını azalt. Bu iş bitene kadar yeni veri kaynağı ya da yeni ekran önerilmez.
+
+- Neden: projenin amacı tek bir strateji bulmak değil, strateji üreten bir atölye kurmak. Atölyenin işe yarayıp yaramadığı ancak ürettiği adaylarla ölçülür: final testini ve ileri testi geçen aday var mı? Bulut oturumu Yağız'ın bilgisayarındaki araştırma kayıtlarını göremez; "şimdiye kadar ikisini de geçen aday yok" okuması bu yüzden doğrulanmadı. İleri test ancak takip başlarsa birikir; bu yüzden takip (G-807) önce.
+- Maliyet: Yağız'ın gözlemi deneme başına ≈ 40 sent. Bu tahmin; gerçek sayı G-808'in belirteç ölçümüyle çıkar ve G-811'in etkisi onunla ölçülür.
+- G-807 kuralları: takip mevcut kağıt işlem kaydına girer (`forward/paper.py`, `POST /api/paper`); eski İleri test ekranı geri gelmez. Liste varsayılan olarak stratejinin keşif listesidir, "Takip listesi"nden başka liste seçilebilir. Aynı strateji (kayıtlı dosya) aynı listede açık takipteyken ikinci kez alınamaz (409); durdurulan takip yerine yenisi açılabilir. Özetteki al-tut aynı kayıtlı günler üzerinden, maliyetsiz hesaplanır; "Durdur" takibi kapatır, kayıtlı günler silinmez.
+
+Bilinen sınırlar:
+- Şablon taraması yeni fikir üretmez; bilinen stratejilerin parametre varyasyonlarını üretir.
+- Her aday deneme sayıldığı için çok aday denendikçe şans düzeltmesi (deflated Sharpe) sertleşir.
+- 1–3 aylık ileri test kısa bir süredir: iyi sonuç kanıt sayılmaz, kötü sonuç erken bir uyarıdır.
