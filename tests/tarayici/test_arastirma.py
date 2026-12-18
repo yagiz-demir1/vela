@@ -41,6 +41,7 @@ def test_research_runs_and_shows_candidates_and_details(app):
 
     status = app.page.inner_text("#arastirma-durum")
     assert "3 / 3 deneme" in status and "geliştirme" in status and "sahte model" in status
+    assert "Model istekleri: 1 · tahmini ≈ 1,23 ¢" in status  # G-808
     rows = app.page.locator("#aday-tablosu tbody tr[data-aday]")  # karşılaştırma satırları (G-123) ayrı sayılır
     assert rows.count() == 3
     header = app.page.inner_text("#aday-tablosu thead")

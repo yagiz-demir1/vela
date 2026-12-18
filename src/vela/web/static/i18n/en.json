@@ -2685,7 +2685,8 @@
     "S&P 500 (vadeli)": "S&P 500 (futures)",
     "NASDAQ-100 (vadeli)": "NASDAQ-100 (futures)",
     "Dow Jones (vadeli)": "Dow Jones (futures)",
-    "Russell 2000 (vadeli)": "Russell 2000 (futures)"
+    "Russell 2000 (vadeli)": "Russell 2000 (futures)",
+    "Model istekleri": "Model requests"
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -3451,6 +3452,8 @@
     "İlk {} olay gösteriliyor": "First {1} events shown",
     "{} önemli başlık": "{1} important headlines",
     "{} ({} sembol)": "{1} ({2} symbols)",
-    "Bilinmeyen varlık türü: {}": "Unknown asset type: {1}"
+    "Bilinmeyen varlık türü: {}": "Unknown asset type: {1}",
+    "{} · tahmini ≈ {} ¢": "{1} · estimated ≈ {2} ¢",
+    "{} · tahmini maliyet bilinmiyor ({} fiyat tablosunda yok)": "{1} · estimated cost unknown ({2} not in the price table)"
   }
 }
