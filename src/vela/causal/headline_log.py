@@ -45,6 +45,12 @@ Kurallar:
   katılır (`_joinable`; çalışma anına göre değil başlığın kendi gününe göre: yeniden sınıflama haftalar öncesini de
   sorar); yoksa aynı anahtar yeni kimlik açar (haftalarca süren konu tek olay olarak büyümesin). Gömme (embedding)
   modeliyle kümeleme ölçüldü ve seçilmedi (KARARLAR.md).
+- Tarama sağlığı (G-802, `scan_health`): tamamlanan her tarama kaynak başına okuma geçmişini yeniler
+  (`haber-kaynak-sagligi.json`: bozuk, aksayan, sessiz ve taşan akış), uzun aradan sonra boşluk kaydına satır ekler
+  (`haber-bosluklar.csv`) ve o kadar geriye okur (`READ_BACK_HOURS`, `MAX_WINDOW_HOURS`; akışta hâlâ duran başlık 48
+  saatten eski diye atılmasın). Her çalışma, hata verse de, tarama günlüğüne bir satır yazar
+  (`haber-tarama-gunlugu.csv`). Arşivin içerik listesi tarama durumunu taşır (program oradan okur); arşiv ayı kayıttan
+  daha az satırla yeniden kurulacaksa yazılmaz ve iş kırmızı biter (`headline_archive.Shrunk`).
 - Satırlar "YZ çıkarımı"dır: başlıktan türe çeviri yanlış olabilir.
 """
 
@@ -63,7 +69,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from vela.causal import ask as ask_module, events, headlines, situation
+from vela.causal import ask as ask_module, events, headlines, scan_health, situation
 from vela.data import news, news_sync
 from vela.data.atomic import atomic_write_text
 
@@ -91,6 +97,10 @@ RECLASSIFY_FAILURES = 2  # yeniden sınıflamada art arda bu kadar grup hata ver
 LEGACY_UNDATED = ("1", "2")  # bu istem sürümlerinde tarihsiz kaynakların ilk listesi tarama günüyle kayda girmişti
 BASELINE_HOURS = 2  # o sürümlerde kaynağın ilk görülmesinden bu kadar saat içindeki tarihsiz satır "ilk liste" sayılır
 SEEN_DAYS = 4
+# G-802: tarama uzun süre durduysa sonraki tarama o kadar geriye okur (akışta hâlâ duran başlık 48 saatten eski diye
+# atılmasın): pencere = önceki tamamlanan taramadan beri geçen süre + READ_BACK_HOURS, en çok MAX_WINDOW_HOURS.
+READ_BACK_HOURS = 24
+MAX_WINDOW_HOURS = 14 * 24
 MAX_ITEMS = 40  # bir model çağrısında önemli sayılan en çok başlık (fazlası genel kayıtta kalır)
 MIN_BATCH = 10  # kesilen cevapta grup ikiye bölünür; yarılar bundan küçük kalacaksa bölünmez (hata)
 # G-788 (13.12): 100 başlığın cevabı ~6-7 bin belirteç; varsayılan düşünme (~6 bin) ile 8192 sınırında yarıda kesildi.
@@ -339,12 +349,15 @@ def archive_rows(folder: str | os.PathLike) -> pd.DataFrame:
     return pd.concat([log, *(load(path, ALL_COLUMNS) for path in recent)], ignore_index=True)[list(ALL_COLUMNS)]
 
 
-def archive(folder: str | os.PathLike, target: str | os.PathLike) -> list[str]:
+def archive(folder: str | os.PathLike, target: str | os.PathLike, *, allow_shrink: int | None = None) -> list[str]:
     """Kaydı arşive işler (`headline_archive.add`); yazılan dosya adlarını döner. Genel kayıt varsa son `RECENT_FILES` ay arşivde
-    kayıttan yeniden kurulur (kayıt kaynaktır: yeniden sınıflanan ve çıkarılan satırlar arşive yansır, G-791)."""
+    kayıttan yeniden kurulur (kayıt kaynaktır: yeniden sınıflanan ve çıkarılan satırlar arşive yansır, G-791).
+    G-802: tarama durumu (`scan_health.status`: sorunlu kaynaklar, boşluklar) içerik listesine yazılır; `allow_shrink`
+    verilirse bir ay en çok o kadar satır küçülebilir (`headline_archive.Shrunk`)."""
     from vela.causal import headline_archive
 
-    return headline_archive.add(target, archive_rows(folder), complete=bool(_all_files(Path(folder))))
+    return headline_archive.add(target, archive_rows(folder), complete=bool(_all_files(Path(folder))),
+                                status=scan_health.status(folder), allow_shrink=allow_shrink)
 
 
 def _write(frame: pd.DataFrame, path: Path) -> None:
@@ -459,7 +472,7 @@ def _reclassify(general: dict[str, pd.DataFrame], ask: Callable[..., str], catal
 
 def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fetch | None = None, today=None,
            feeds: tuple[news.Source, ...] | None = None, model: Callable[[], str] | str = "",
-           unavailable: tuple[type[BaseException], ...] = ()) -> dict:
+           unavailable: tuple[type[BaseException], ...] = (), window: float | None = None) -> dict:
     """Akışları okur, yeni başlıkları `BATCH`'lik çağrılarla sınıflar; hepsini genel kayda, önemlileri önemli kayda ekler.
     Dönen özet: {time, scanned, new, stored (genel kayda yazılan), added (önemli), unlabelled (modelin satır dönmediği),
     rejected, split (kesilen cevap yüzünden ikiye bölünen grup), baseline (tarihsiz kaynağın kayda girmeyen ilk listesi),
@@ -468,7 +481,13 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
 
     `unavailable` (G-800): "model kullanılamıyor" anlamına gelen hata türleri. Böyle bir hatada yükseltilmez: o ana kadar
     sınıflananlar yazılır, kalan yeni başlıklar genel kayda bekleyen olarak girer (`waiting`), özete `model_error` yazılır
-    ve bu çalışmada model bir daha sorulmaz."""
+    ve bu çalışmada model bir daha sorulmaz.
+
+    G-802 (tarama sağlığı, `scan_health`): tamamlanan her tarama kaynak başına okuma geçmişini yeniler (özette `health`:
+    sorunlu kaynaklar). Önceki tamamlanan taramadan beri `WINDOW_HOURS`'tan uzun süre geçtiyse pencere o kadar geriye
+    genişler (özette `window_hours`), `scan_health.GAP_HOURS`'u aşan ara boşluk kaydına yazılır (özette `gap`; bütün
+    boşluklar `gaps`). `window` (saat) pencereyi elle büyütür. Geniş pencerede yüklenen genel kayıttaki her başlık da
+    görülmüş sayılır (görülenler dosyası `SEEN_DAYS` sonra unutur)."""
     folder = Path(folder)
     moment = pd.Timestamp(today if today is not None else situation.now()).tz_localize(None).floor("s")
     stamp = moment.strftime(situation.STAMP)
@@ -476,12 +495,24 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
     # G-786 öncesinden kalan kayıt (önemli satırlar var, genel kayıt yok): akıştaki başlıklar bir kez yeniden sınıflanır
     first = not _all_files(folder) and len(log) > 0
     seen = _seen(None if first else folder / SEEN_FILE, log, moment)
-    rows, failed = headlines.collect(fetch or news.default_fetch, moment, sources() if feeds is None else feeds,
-                                     limit=COLLECT_LIMIT, per_feed=PER_FEED)
+    feeds = sources() if feeds is None else feeds
+    previous = scan_health.previous(folder)
+    if previous is None and len(seen):  # durum dosyası yokken (G-802 öncesi kayıt): görülenler dosyasının son damgası
+        previous = _at(seen["seen_utc"]).max()
+    since = None if previous is None or pd.isna(previous) or previous > moment else previous
+    hours = float(headlines.WINDOW_HOURS)
+    if since is not None:
+        hours = max(hours, (moment - since) / pd.Timedelta(hours=1) + READ_BACK_HOURS)
+    hours = min(float(MAX_WINDOW_HOURS), max(hours, float(window or 0)))
+    report: dict[str, dict] = {}
+    rows, failed = headlines.collect(fetch or news.default_fetch, moment, feeds, limit=COLLECT_LIMIT, per_feed=PER_FEED,
+                                     window_hours=hours, report=report)
     files = _all_files(folder)
     # G-800: son iki ay yetmez; 28.11'de bekleyen başlık 02.01'de (35 gün sonra) üçüncü dosyadadır
     general = {path.name: load(path, ALL_COLUMNS) for path in files[-RECENT_FILES:]}
     known = set(seen["key"])
+    if hours > headlines.WINDOW_HOURS:  # geri okunan başlık kayıtta olabilir; görülenler dosyası onu unutmuştur
+        known |= {headlines._key(title) for part in general.values() for title in part["title"]}
     # G-791: tarihsiz kaynağın (hiçbir başlığında yayın zamanı yok; TCMB duyuruları gibi) ilk görülen listesi yıllar
     # öncesine uzanabilir ve hepsi tarama gününe yazılırdı. İlk liste sadece hatırlanır; sonradan eklenen başlık kayda girer.
     watched = (set(seen["source"]) | set(log["source"]) | {s for part in general.values() for s in part["source"]}) - {""}
@@ -547,7 +578,14 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
                                     "source": [r["source"] for r in rows]}), seen],
                      ignore_index=True).drop_duplicates("key")
     _write(seen, folder / SEEN_FILE)
-    return {"time": stamp, "scanned": len(rows), "new": len(fresh), "baseline": baseline, "stored": len(stored),
+    state = scan_health.step(scan_health.load(folder), [
+        (source.code, source.title, source.max_quiet_days if source.code in OFFICIAL else scan_health.PRESS_QUIET_DAYS)
+        for source in feeds], report, moment, since)
+    scan_health.save(folder, state)
+    gap = scan_health.note_gap(folder, since, moment, window=hours)
+    return {"time": stamp, "window_hours": int(hours) if hours == int(hours) else round(hours, 1),
+            **({"gap": gap} if gap else {}), "health": scan_health.problems(state), "gaps": scan_health.gaps(folder),
+            "scanned": len(rows), "new": len(fresh), "baseline": baseline, "stored": len(stored),
             "added": len(added), "unlabelled": int((stored["type"] == "").sum()), "rejected": rejected, "split": split,
             "waiting": len(held), **({"model_error": model_error} if model_error else {}), **redone, "events": sum(_joinable(event, moment.date()) for found in open_events.values() for event in found),
             "failed": failed, "model": used_model,
@@ -638,12 +676,17 @@ def stored(folder: str | os.PathLike, *, get: news_sync.Get | None = None, secre
 
 
 def main(argv: list[str] | None = None) -> int:
-    """GitHub Actions girişi. Çıkış kodu: 0 tamam, 1 hiçbir akış okunamadı ya da model hatası (model kullanılamıyorsa
-    başlıklar beklemeye yazılmıştır, G-800), 2 anahtar yok."""
+    """GitHub Actions girişi. Çıkış kodu: 0 tamam, 1 hiçbir akış okunamadı, model hatası (model kullanılamıyorsa
+    başlıklar beklemeye yazılmıştır, G-800) ya da arşiv ayı küçülecekti (G-802), 2 anahtar yok. Her çalışma tarama
+    günlüğüne bir satır yazar (`scan_health.log_run`)."""
     parser = argparse.ArgumentParser(description="RSS başlıklarını bir kez sınıflayıp haber olay kaydına ekler.")
     parser.add_argument("--klasor", help="kayıt klasörü (haber-olaylari.csv burada)")
     parser.add_argument("--dene", action="store_true", help="sadece akışları dene (model yok, dosya yazılmaz)")
     parser.add_argument("--arsiv", help="arşiv klasörü: kayıt aylık dosyalara işlenir (`headline_archive`, G-783)")
+    parser.add_argument("--pencere", type=float, help="akışlarda geriye okunacak saat (G-802; verilmezse 48 ya da "
+                        "kesinti kadar): fark edilmeyen bir kesintinin başlıklarını geri okumak için")
+    parser.add_argument("--kucult", action="store_true", help="arşiv ayı küçülse de yazılsın (G-802: bilerek çıkarılan "
+                        "satırlar için; verilmezse küçülen ay yazılmaz ve iş kırmızı olur)")
     args = parser.parse_args(argv)
     if args.dene:
         rows = probe()
@@ -664,7 +707,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Gemini anahtarı yok: {error}")
         return 2
     try:
-        summary = update(folder, proposer.ask, model=lambda: proposer.model, unavailable=(QuotaExhausted, Unreachable))
+        summary = update(folder, proposer.ask, model=lambda: proposer.model, unavailable=(QuotaExhausted, Unreachable),
+                         window=args.pencere)
         code = 1 if summary.get("model_error") else 0
     except Exception as error:  # akış ya da model hatası: dosyalar değişmedi; özet yine yazılır
         summary = {"time": pd.Timestamp(situation.now()).strftime(situation.STAMP),
@@ -673,10 +717,17 @@ def main(argv: list[str] | None = None) -> int:
             summary["answer"] = proposer.last
         code = 1
     if args.arsiv:  # arşiv kayıttan türetilir: sınıflama düşse de önceki satırlar işlenir
-        try:
-            summary["archive"] = archive(folder, args.arsiv)
+        from vela.causal import headline_archive
+
+        try:  # G-802: bu çalışmada bilerek çıkarılan (`dropped`) satırdan fazlası eksilmişse ay yazılmaz
+            summary["archive"] = archive(folder, args.arsiv,
+                                         allow_shrink=None if args.kucult else int(summary.get("dropped") or 0))
         except Exception as error:  # noqa: BLE001 — arşiv yazılamazsa kayıt yine kaydedilir
             summary["archive_error"] = f"{type(error).__name__}: {error}"[:300]
+            if isinstance(error, headline_archive.Shrunk):  # kayıt küçülmüş: sessiz kalmasın
+                code = 1
+    folder.mkdir(parents=True, exist_ok=True)
+    scan_health.log_run(folder, summary)
     (folder / SUMMARY_FILE).write_text(json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
     print(json.dumps(summary, ensure_ascii=False, indent=1))
     return code
