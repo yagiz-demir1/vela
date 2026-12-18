@@ -1,5 +1,8 @@
 {
   "exact": {
+    "Fikirler bu sembollerde test edilir: bir listenin hisseleri, listenin endeksinin kendisi ya da kendi seçtiğin hisseler (birden çoksa eşit ağırlıklı)": "Ideas are tested on these symbols: a list's stocks, the list's index itself or stocks you pick (equal weight if more than one)",
+    "Listenin hisseleri (eşit ağırlıklı)": "The list's stocks (equal weight)",
+    "Endeksin kendisi (tek sembol)": "The index itself (single symbol)",
     "Hedefin kendi hareketi": "The target's own move",
     "Olay türü": "Event type",
     "Son yıllarda": "Recent years",
@@ -2406,7 +2409,6 @@
     "En yüksek/düşük uzunluğu": "High/low length",
     "Hacim çarpanı": "Volume factor",
     "Test edilecek semboller": "Symbols to test",
-    "Fikirler bu sembollerde test edilir: bir liste ya da kendi seçtiğin hisseler (birden çoksa eşit ağırlıklı)": "Ideas are tested on these symbols: a list or stocks you pick (equal weight if more than one)",
     "Eklenecek sembol": "Symbol to add",
     "Seçilen semboller": "Selected symbols",
     "En az bir sembol seç.": "Pick at least one symbol.",
@@ -2718,6 +2720,9 @@
     }
   },
   "patterns": {
+    "{} endeksi ({})": "{1} index ({2})",
+    "Fikirler sadece {} üzerinde test edilir (tek sembol); al-tut da endeksi alıp tutmaktır. Endeks fiyat endeksidir: temettüler dahil değil.": "Ideas are tested only on {1} (single symbol); buy & hold means holding the index. It is a price index: dividends are not included.",
+    "{} listesinin endeksi tanımlı değil.": "No index is defined for the {1} list.",
     "Adiutorius · sürüm {}": "Adiutorius · version {1}",
     "Karşılaştırma al-tut kaldı: {} faiz verisi bu dönemi kapsamıyor.": "Comparison stayed buy & hold: {1} rate data does not cover this period.",
     "Karşılaştırma: {} politika faizi (boştaki paranın mevduatta kazanacağına yakın; vergi ve banka farkı yok).": "Comparison: {1} policy rate (close to what idle money earns on deposit; no tax or bank spread).",

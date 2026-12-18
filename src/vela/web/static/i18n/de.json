@@ -1,5 +1,8 @@
 {
   "exact": {
+    "Fikirler bu sembollerde test edilir: bir listenin hisseleri, listenin endeksinin kendisi ya da kendi seçtiğin hisseler (birden çoksa eşit ağırlıklı)": "Ideen werden mit diesen Symbolen getestet: die Aktien einer Liste, der Index der Liste selbst oder selbst gewählte Aktien (bei mehreren gleich gewichtet)",
+    "Listenin hisseleri (eşit ağırlıklı)": "Aktien der Liste (gleich gewichtet)",
+    "Endeksin kendisi (tek sembol)": "Der Index selbst (ein Symbol)",
     "Hedefin kendi hareketi": "Eigene Bewegung des Ziels",
     "Olay türü": "Ereignistyp",
     "Son yıllarda": "Letzte Jahre",
@@ -2406,7 +2409,6 @@
     "En yüksek/düşük uzunluğu": "Hoch/Tief-Länge",
     "Hacim çarpanı": "Volumenfaktor",
     "Test edilecek semboller": "Zu testende Symbole",
-    "Fikirler bu sembollerde test edilir: bir liste ya da kendi seçtiğin hisseler (birden çoksa eşit ağırlıklı)": "Ideen werden mit diesen Symbolen getestet: eine Liste oder selbst gewählte Aktien (bei mehreren gleich gewichtet)",
     "Eklenecek sembol": "Hinzuzufügendes Symbol",
     "Seçilen semboller": "Ausgewählte Symbole",
     "En az bir sembol seç.": "Wähle mindestens ein Symbol.",
@@ -2718,6 +2720,9 @@
     }
   },
   "patterns": {
+    "{} endeksi ({})": "{1}-Index ({2})",
+    "Fikirler sadece {} üzerinde test edilir (tek sembol); al-tut da endeksi alıp tutmaktır. Endeks fiyat endeksidir: temettüler dahil değil.": "Ideen werden nur mit {1} getestet (ein Symbol); Buy & Hold heißt, den Index zu halten. Es ist ein Kursindex: Dividenden sind nicht enthalten.",
+    "{} listesinin endeksi tanımlı değil.": "Für die Liste {1} ist kein Index definiert.",
     "Adiutorius · sürüm {}": "Adiutorius · Version {1}",
     "Karşılaştırma al-tut kaldı: {} faiz verisi bu dönemi kapsamıyor.": "Vergleich blieb Buy & Hold: Die Zinsdaten für {1} decken diesen Zeitraum nicht ab.",
     "Karşılaştırma: {} politika faizi (boştaki paranın mevduatta kazanacağına yakın; vergi ve banka farkı yok).": "Vergleich: Leitzins {1} (nahe an dem, was ungenutztes Geld als Einlage erhält; ohne Steuer oder Bankmarge).",

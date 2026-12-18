@@ -5789,3 +5789,16 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Dokunulacak dosyalar:** `src/vela/causal/scan_health.py`, `src/vela/causal/headlines.py`, `src/vela/causal/headline_log.py`, `src/vela/causal/headline_archive.py`, testleri; gizli depoda `haber-olaylari.yml` (yeni dosyaların kaydı, `pencere` ve `kucult` girdileri).
 
 **Kapsam dışı:** Durumun programda gösterilmesi (G-803); istatistiklerin boşluk günlerini ayırması (G-804); arşivin GitHub dışında ikinci kopyası (gerekçe `KARARLAR.md`); Wikipedia kaydının ikinci kopyası (doldurma sırasında).
+
+## [x] G-805: Strateji fikirleri endeksin kendisinde test edilebilir
+
+**Hedef:** "Test edilecek semboller" kutusunda ayrı bir "Endeksin kendisi (tek sembol)" grubu vardır; seçilince fikirler listenin hisseleri yerine endeksin kendisinde (NASDAQ100 → ^NDX, BIST30 → XU030.IS …) test edilir ve al-tut endeksi alıp tutmaktır (Yağız 18.12: "endeks için denediğimiz ayrı bi yer olsun seçenek olsun").
+
+**Bitme şartı (test):**
+- `GET /api/research/universes` her listenin endeksini verir (`index`; endeksi olmayan listede None).
+- `POST /api/research/start` `on_index: true` ile sadece endeks sembolünü test eder; oturum adı "NASDAQ100 endeksi (^NDX)"; endeksi olmayan listede 400.
+- Sayfada ayrı grup, seçilince not görünür, seçim saklanır; varsayılan (BIST30 hisseleri) değişmez.
+
+**Dokunulacak dosyalar:** `src/vela/web/research_api.py`, `src/vela/web/static/js/research-symbols.js`, `src/vela/web/static/index.html`, `src/vela/web/static/i18n/{en,de}.json`, `tests/test_research_api.py`, `tests/tarayici/test_arastirma.py`
+
+**Kapsam dışı:** ETF'ler (QQQ, SPY: sembol listesinde yok), temettü dahil (toplam getiri) endeks, S&P 100 endeksi (^OEX listede yok).

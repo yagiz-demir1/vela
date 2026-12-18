@@ -1,12 +1,14 @@
 // Strateji fikirleri: test edilecek semboller (G-570, Yağız 12.12 "strateji fikirleri hisseler içinde yapılabilsin").
 // Evren kutusunda hazır listeler (endeksler, Emtia, izleme listeleri) ve "Kendi seçimim" vardır. Kendi seçiminde
 // aramalı listeden tek tek hisse eklenir; seçim ve evren `vela.` anahtarlarıyla saklanır (kalici.js dosyaya yazar).
+// G-805 (Yağız 18.12): ayrı grupta "Endeksin kendisi": listenin hisseleri yerine endeksi tek sembol olarak test edilir.
 
 import { fetchSymbols, fetchUniverses } from './api.js';
 import { $, element } from './dom.js';
 import { searchable } from './select-search.js';
 
 export const OWN_PICK = '__secim__';
+const ON_INDEX = '__endeks__:'; // G-805: listenin endeksinin kendisi (ör. `__endeks__:NASDAQ100` → ^NDX)
 const UNIVERSE_KEY = 'vela.arastirma.evren';
 const PICKED_KEY = 'vela.arastirma.semboller'; // JSON dizi
 const MAX_PICKED = 50; // sunucudaki sınırla aynı
@@ -80,9 +82,17 @@ async function loadSymbolOptions() {
 }
 
 function showPicker() {
-  const own = $('arastirma-evren').value === OWN_PICK;
+  const select = $('arastirma-evren');
+  const own = select.value === OWN_PICK;
   $('arastirma-secim').hidden = !own;
   if (own) loadSymbolOptions();
+  const note = $('arastirma-endeks-notu');
+  const option = select.selectedOptions[0];
+  note.hidden = !select.value.startsWith(ON_INDEX);
+  if (!note.hidden) {
+    note.textContent = `Fikirler sadece ${option.dataset.endeks} üzerinde test edilir (tek sembol); al-tut da `
+      + 'endeksi alıp tutmaktır. Endeks fiyat endeksidir: temettüler dahil değil.';
+  }
 }
 
 /** Evren kutusunu doldurur (bir kez) ve kayıtlı seçimi geri yükler. */
@@ -93,11 +103,25 @@ export async function loadUniverses() {
   const own = element('option', '', 'Kendi seçimim (tek ya da birkaç hisse)');
   own.value = OWN_PICK;
   select.append(own);
+  const lists = element('optgroup');
+  lists.label = 'Listenin hisseleri (eşit ağırlıklı)';
+  lists.dataset.grup = 'liste';
+  const indexes = element('optgroup');
+  indexes.label = 'Endeksin kendisi (tek sembol)';
+  indexes.dataset.grup = 'endeks';
   for (const universe of universes) {
     const option = element('option', '', `${universe.name} (${universe.count})`);
     option.value = universe.name;
-    select.append(option);
+    lists.append(option);
+    if (universe.index) {
+      const whole = element('option', '', `${universe.index_name} (${universe.index})`);
+      whole.value = ON_INDEX + universe.name;
+      whole.dataset.endeks = universe.index;
+      indexes.append(whole);
+    }
   }
+  select.append(lists);
+  if (indexes.children.length) select.append(indexes);
   let saved = null;
   try { saved = localStorage.getItem(UNIVERSE_KEY); } catch { /* saklama kapalı */ }
   if (saved && [...select.options].some((o) => o.value === saved)) select.value = saved;
@@ -105,10 +129,12 @@ export async function loadUniverses() {
   showPicker();
 }
 
-/** Başlatma isteğinin evren alanları: `{universe}` ya da `{universe: '', symbols}`. */
+/** Başlatma isteğinin evren alanları: `{universe}`, `{universe, on_index: true}` ya da `{universe: '', symbols}`. */
 export function universeRequest() {
   const universe = $('arastirma-evren').value;
-  return universe === OWN_PICK ? { universe: '', symbols: [...state.picked] } : { universe };
+  if (universe === OWN_PICK) return { universe: '', symbols: [...state.picked] };
+  if (universe.startsWith(ON_INDEX)) return { universe: universe.slice(ON_INDEX.length), on_index: true };
+  return { universe };
 }
 
 export function setupSymbolPicker() {
