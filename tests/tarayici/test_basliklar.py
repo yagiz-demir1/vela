@@ -142,3 +142,76 @@ def test_news_archive_page_says_why_when_missing(app):
     app.page.wait_for_function(
         "() => document.getElementById('haber-arsivi-tablosu').innerText.includes('veri anahtarı')")
     assert app.problems == []
+
+
+def write_news_archive(rows):
+    import pandas as pd
+
+    from vela.causal import headline_archive
+    from vela.data import pack_sync
+
+    headline_archive.add(pack_sync.default_dir(), pd.DataFrame(rows))
+
+
+def archive_item(date, kind, region, title, important="1", event=""):
+    from vela.causal import headline_log
+
+    item = dict.fromkeys(headline_log.ALL_COLUMNS, "")
+    item.update(seen_utc=f"{date}T10:00:00Z", published_utc=f"{date}T09:00:00Z", date=date, source="Reuters",
+                region=region, type=kind, title=title, url="https://example.com/" + title[:4], event=event,
+                important=important)
+    return item
+
+
+def test_important_event_markers_are_off_by_default_and_toggle(app):
+    """Yağız 18.12: grafikte haber arşivinin önemli olayları (!), varsayılan kapalı; başka ülkenin iç haberi yok."""
+    write_news_archive([
+        archive_item("2026-11-04", "siyaset:secim", "tr", "TR election held"),
+        archive_item("2026-11-04", "siyaset:secim", "abd", "US vote news"),
+        archive_item("2026-11-19", "jeopolitik:catisma", "ortadogu", "Gaza strikes", event="gazze"),
+        archive_item("2026-11-19", "jeopolitik:catisma", "ortadogu", "More Gaza strikes", event="gazze"),
+        archive_item("2026-11-20", "diger", "tr", "Unimportant", important="0"),
+    ])
+    app.open("#THYAO.IS")
+    assert app.page.get_attribute("#arsiv-isaretleri", "aria-pressed") == "false"
+    assert app.page.locator(".olay-isareti.arsiv").count() == 0
+
+    app.page.click("#arsiv-isaretleri")
+    app.page.wait_for_function("() => document.getElementById('olay-katmani').dataset.arsivSayisi === '2'")
+    badge = app.page.locator(".olay-isareti.arsiv").last
+    badge.click()
+    popup = app.page.locator("#olay-detayi")
+    assert "Önemli olaylar" in popup.inner_text()
+    assert popup.locator("a.olay-haber").count() == 1  # aynı olayın iki başlığı tek satır
+    app.page.keyboard.press("Escape")
+    app.page.locator(".olay-isareti.arsiv").first.click()
+    assert "TR election" in popup.inner_text() and "US vote" not in popup.inner_text()
+
+    app.page.reload()
+    app.wait_until_ready()
+    app.page.wait_for_function("() => document.getElementById('olay-katmani').dataset.arsivSayisi === '2'")
+    app.page.click("#arsiv-isaretleri")
+    app.page.wait_for_function("() => document.querySelectorAll('.olay-isareti.arsiv').length === 0")
+    assert app.problems == []
+
+
+def test_news_archive_summary_chart_counts_important_events(app):
+    write_news_archive([
+        archive_item("2026-12-14", "siyaset:secim", "tr", "Election day in Turkey"),
+        archive_item("2026-12-15", "jeopolitik:catisma", "ortadogu", "Strikes near Gaza city"),
+        archive_item("2026-12-15", "jeopolitik:catisma", "ortadogu", "Rockets fired at northern Israel"),
+        archive_item("2026-12-22", "enerji:arz", "dunya", "OPEC agrees output cut"),
+        archive_item("2026-12-22", "diger", "tr", "Minimum wage talks begin", important="0"),
+    ])
+    app.open("#THYAO.IS")
+    app.page.click("#sayfa-haberler")
+    app.page.click("#sayfa-haber-arsivi")
+    app.page.wait_for_function("() => document.getElementById('haber-arsivi-grafik').dataset.donemSayisi === '3'")
+    assert app.page.is_visible("#haber-arsivi-ozet")
+    legend = app.page.inner_text("#haber-arsivi-lejant")
+    assert legend.index("Savaş ya da silahlı çatışma") < legend.index("Seçim ve sonucu")  # çoktan aza
+    app.page.click("[data-ozet-donem='week']")
+    # haftanın pazartesisi: 14.12 ve 15.12 aynı hafta, 22.12 sonraki
+    app.page.wait_for_function(
+        "() => [...document.querySelectorAll('#haber-arsivi-grafik rect[data-donem]')].map(r => r.dataset.donem).join() === '2026-12-14,2026-12-21'")
+    assert app.problems == []

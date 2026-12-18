@@ -128,6 +128,7 @@
     <button type="button" id="grafik-buyut" class="arac" aria-pressed="false" aria-label="Grafiği büyüt" title="Grafiği büyüt: üst çubuğu, strateji panelini ve listeyi gizler (Esc ile geri döner)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" /></svg></button>
     <button type="button" id="olay-isaretleri" class="arac" aria-pressed="true" aria-label="Temettü, bilanço ve bölünme işaretleri" title="Temettü (T), bilanço (B) ve bölünme (÷) işaretlerini göster/gizle"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5" /><path d="M10 9h4M12 9v7" /></svg></button>
     <button type="button" id="haber-isaretleri" class="arac" aria-pressed="false" aria-label="Şirket bildirimi işaretleri" title="Şirket bildirimleri (H): KAP, SEC, NSM başlıklarını grafikte göster/gizle (Haberler → Başlıklar'daki arşiv)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h11v14H7a2 2 0 0 1-2-2z" /><path d="M16 9h3v8a2 2 0 0 1-2 2M8 9h5M8 12h5M8 15h3" /></svg></button>
+    <button type="button" id="arsiv-isaretleri" class="arac" aria-pressed="false" aria-label="Önemli olay işaretleri" title="Önemli olaylar: haber arşivindeki önemli başlıkları grafikte göster/gizle (bu piyasanın ve ülke dışı bölgelerin olayları; Haberler → Haber arşivi)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /><path d="M12 7.5v5.5M12 16v.5" /></svg></button>
     <button type="button" id="rejim-bolgeleri" class="arac" aria-pressed="false" aria-label="Piyasa rejimi bölgeleri" title="Piyasa rejimi: yükseliş (yeşil), düşüş (kırmızı) ve yatay (gri) dönemleri göster/gizle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M4 16l5-6 4 3 7-8" /><path d="M14 5h6v6" /></svg></button>
     <button type="button" id="log-olcek" class="arac" aria-pressed="false" aria-label="Logaritmik ölçek" title="Log ölçek: fiyat ekseninde eşit yüzdelik değişimler eşit aralıkta görünür"><span class="arac-yazi" aria-hidden="true">log</span></button>
     <button type="button" id="cizim-miknatis" class="arac" aria-pressed="false" aria-label="Mıknatıs" title="Mıknatıs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v8a6 6 0 0 0 12 0V4h-4v8a2 2 0 0 1-4 0V4zM6 8h4M14 8h4" /></svg></button>
@@ -865,6 +866,17 @@
       <button type="button" id="haber-arsivi-guncelle" class="dugme" title="Veri paketini şimdi eşitle (arşiv gizli depoda 4 saatte bir büyür; sadece değişen dosyalar iner)">Arşivi güncelle</button>
     </div>
     <p class="soluk-not">Dünya ve Türkiye haber sitelerinden ve resmi kurumlardan toplanan başlıklar; her başlık bir kez sınıflanır (olay türü, bölge, önemli mi). En yeni üstte, her başlık kendi satırında; aynı olayın başlıkları şimdilik gruplanmaz ve satırın içi açılmaz. Başlığa tıklayınca kaynağı tarayıcıda açılır.</p>
+    <div id="haber-arsivi-ozet" class="arsiv-ozet" hidden>
+      <div class="arsiv-ozet-ust">
+        <span class="kucuk-baslik">Önemli olay sayısı</span>
+        <div class="dugme-grubu" role="group" aria-label="Özet dönemi">
+          <button type="button" data-ozet-donem="day" aria-pressed="true">Günlük</button>
+          <button type="button" data-ozet-donem="week" aria-pressed="false">Haftalık</button>
+        </div>
+        <div id="haber-arsivi-lejant" class="arsiv-ozet-lejant"></div>
+      </div>
+      <svg id="haber-arsivi-grafik" role="img" aria-label="Önemli başlık sayısı, döneme ve olay türüne göre"></svg>
+    </div>
     <div id="haber-arsivi-durum" class="durum-satiri" role="status" data-durum="bos"></div>
   </div>
   <div class="aday-kolonu">

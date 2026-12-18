@@ -2,17 +2,114 @@
 // açılmasın şimdilik ama tarih sıralamayla orda dursun"). Veri paketindeki sınıflanmış başlıklar en yeni üstte;
 // her başlık kendi satırı, satırın içi (özet, aynı olayın diğer başlıkları) açılmaz. Süzme sunucuda (news_api.py).
 
-import { fetchNewsArchive, refreshNewsArchive } from './api.js';
+import { fetchArchiveSummary, fetchNewsArchive, refreshNewsArchive } from './api.js';
 import { $, element, setBoxStatus } from './dom.js';
 import { bindPageButton, showPage } from './pages.js';
 import { newsTime } from './news.js';
+import { isoDay } from './format.js';
 
 const STEP = 500;
 const MISSING = {
   anahtar: 'Haber arşivi yok: veri anahtarı yok (anahtarlar.env → VELA_VERI_ANAHTARI). Arşiv gizli veri deposundan iner.',
   inmedi: 'Haber arşivi henüz inmedi. "Arşivi güncelle"ye bas ya da biraz sonra yeniden aç.',
 };
-const page = { request: 0, shown: 0, filled: false };
+const page = { request: 0, shown: 0, filled: false, period: 'day', summaryRequest: 0 };
+const SVG = 'http://www.w3.org/2000/svg';
+const OTHER_TYPES = '_diger_turler';
+
+// --- Özet grafik (Yağız 18.12): dönem başına önemli başlık sayısı, olay türüne göre yığılmış çubuk -------------------
+
+function svgNode(tag, attributes = {}) {
+  const node = document.createElementNS(SVG, tag);
+  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, String(value));
+  return node;
+}
+
+/** Türün rengi: sırası sabit (en çok görülen ilk renk), "Diğer türler" gri. */
+function seriesColor(code, index) {
+  return code === OTHER_TYPES ? 'var(--ozet-diger)' : `var(--ozet-${index + 1})`;
+}
+
+function drawSummary(data) {
+  const box = $('haber-arsivi-ozet');
+  box.hidden = !data.periods.length;
+  if (!data.periods.length) return;
+  const legend = $('haber-arsivi-lejant');
+  legend.replaceChildren(...data.series.map((item, i) => {
+    const entry = element('span');
+    const swatch = element('i');
+    swatch.style.background = seriesColor(item.code, i);
+    entry.append(swatch, document.createTextNode(item.title));
+    return entry;
+  }));
+  const svg = $('haber-arsivi-grafik');
+  const width = Math.max(300, svg.clientWidth || 800);
+  const height = 120;
+  const left = 34;
+  const bottom = 16;
+  const top = 6;
+  const plot = height - bottom - top;
+  const max = Math.max(1, ...data.totals);
+  const slot = (width - left) / data.periods.length;
+  const bar = Math.max(2, Math.min(28, slot - 4));
+  svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+  const hits = []; // dönem başına görünmez alan: çubukların altında, çubuğun kendi ipucu önce gelir
+  const nodes = [svgNode('line', { class: 'eksen', x1: left, x2: width, y1: top + plot, y2: top + plot })];
+  for (const value of [max, Math.round(max / 2)]) {
+    const y = top + plot - (value / max) * plot;
+    const label = svgNode('text', { x: left - 4, y: y + 3, 'text-anchor': 'end' });
+    label.textContent = String(value);
+    nodes.push(label, svgNode('line', { class: 'eksen', x1: left, x2: width, y1: y, y2: y, 'stroke-dasharray': '2 3' }));
+  }
+  const labelEvery = Math.ceil(data.periods.length / Math.max(1, Math.floor((width - left) / 70)));
+  data.periods.forEach((period, p) => {
+    const x = left + p * slot + (slot - bar) / 2;
+    let y = top + plot;
+    data.series.forEach((item, i) => {
+      const count = item.counts[p];
+      if (!count) return;
+      const h = Math.max(1, (count / max) * plot - 1); // 1 px boşluk: yığılmış parçalar ayrı görünsün
+      y -= (count / max) * plot;
+      const rect = svgNode('rect', { x, y, width: bar, height: h, rx: 1.5, fill: seriesColor(item.code, i) });
+      const tip = svgNode('title');
+      tip.textContent = `${isoDay(period)} · ${item.title} · ${count}`;
+      rect.append(tip);
+      nodes.push(rect);
+    });
+    const hit = svgNode('rect', { x: left + p * slot, y: top, width: slot, height: plot, fill: 'transparent' });
+    hit.dataset.donem = period;
+    const total = svgNode('title');
+    total.textContent = `${isoDay(period)} · ${data.totals[p]} önemli başlık`;
+    hit.append(total);
+    hits.push(hit);
+    if (p % labelEvery === 0) {
+      const label = svgNode('text', { x: left + p * slot + slot / 2, y: height - 4, 'text-anchor': 'middle' });
+      label.textContent = isoDay(period);
+      nodes.push(label);
+    }
+  });
+  svg.replaceChildren(...hits, ...nodes);
+  svg.dataset.donemSayisi = String(data.periods.length);
+}
+
+async function loadSummary() {
+  const mine = ++page.summaryRequest;
+  try {
+    const data = await fetchArchiveSummary(page.period);
+    if (mine !== page.summaryRequest) return;
+    drawSummary(data);
+  } catch {
+    if (mine === page.summaryRequest) $('haber-arsivi-ozet').hidden = true; // özet olmadan liste çalışır
+  }
+}
+
+function setPeriod(period) {
+  page.period = period;
+  for (const button of document.querySelectorAll('[data-ozet-donem]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.ozetDonem === period));
+  }
+  loadSummary();
+}
 
 function setStatus(text, kind) {
   setBoxStatus('haber-arsivi-durum', text, kind);
@@ -89,7 +186,7 @@ async function refresh() {
     setStatus(result.error ? `Eşitlenemedi: ${result.error}` : 'Arşiv güncel.', result.error ? 'hata' : 'tamam');
     page.filled = false;
     for (const id of ['haber-arsivi-tur', 'haber-arsivi-bolge', 'haber-arsivi-kaynak']) $(id).length = 1;
-    await load();
+    await Promise.all([load(), loadSummary()]);
   } catch (error) {
     setStatus(`Eşitlenemedi: ${error.message}`, 'hata');
   } finally {
@@ -98,7 +195,10 @@ async function refresh() {
 }
 
 export function setupNewsArchivePage() {
-  bindPageButton('haber-arsivi', () => load());
+  bindPageButton('haber-arsivi', () => { load(); loadSummary(); });
+  for (const button of document.querySelectorAll('[data-ozet-donem]')) {
+    button.addEventListener('click', () => setPeriod(button.dataset.ozetDonem));
+  }
   $('haber-arsivi-geri').addEventListener('click', () => showPage(null));
   $('haber-arsivi-guncelle').addEventListener('click', refresh);
   $('haber-arsivi-daha').addEventListener('click', () => load({ more: true }));
