@@ -100,10 +100,10 @@ def test_control_script_tests_still_run_on_github():
 
 def test_readme_installs_the_windows_program():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert readme.count("## Kurulum") == 1 and "## Kaldırma" in readme
-    install = readme.split("## Kurulum", 1)[1].split("\n## ", 1)[0]
+    assert readme.count("## Installation") == 1 and "## Uninstall" in readme
+    install = readme.split("## Installation", 1)[1].split("\n## ", 1)[0]
     assert "Adiutorius.exe" in install and "releases/latest" in install
-    assert "Python" not in install.replace("Python ya da başka bir şey kurmanız gerekmez", "")
+    assert "Python" not in install.replace("You do not need to install Python or anything else", "")
 
 
 def test_source_run_shows_the_git_version_and_ignores_the_old_zip_stamp(tmp_path):
