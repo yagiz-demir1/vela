@@ -5759,3 +5759,17 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 **Dokunulacak dosyalar:** `src/vela/data/polecat.py`, `src/vela/data/panel.py`, `src/vela/causal/events.py`, `src/vela/causal/sameday.py`, `src/vela/causal/workspace.py` (tablo sürümü), `veri/jeopolitik/polecat.csv`, `veri/jeopolitik/README.md`, `.github/workflows/polecat-veri.yml`, iki sözlük, testler.
 
 **Kapsam dışı:** Elenen 18 seri (dosyada durur); öteki dillerdeki olaylar; haber türlerinin bölgeyle bu geçmişe bağlanması; POLECAT ile GDELT sıçramalarının tek "doğrulanmış olay" türünde birleştirilmesi.
+
+## [x] G-784: Haberler sayfasında Akış ve Arşiv bölümleri (Yağız 13.12)
+
+_18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sadece önemli" süzgeci olduğu için ayrı "Akış" bölümü gerekmedi. Yağız 18.12: satırın içi (özet, aynı olayın başlıkları) şimdilik açılmaz._
+
+**Hedef:** Haberler sayfasında "Akış" bölümü sınıflanmış haberleri en yeniden eskiye gösterir; "Başlıklar" bölümü arşiv olur ve bütün haber olay arşivine (`headline_archive.read`) tarih, bölge, olay türü, kaynak ve kelime süzgeciyle ulaşılır. Bölüm günde bir kendiliğinden, ayrıca düğmeyle yenilenir.
+
+**Bitme şartı (test):**
+- Akış en yeni satırı üstte gösterir; süzgeçler satır sayısını değiştirir (tarayıcı testi).
+- Arşiv yokken sayfa nedenini yazar (anahtar yok / henüz indirilmedi).
+
+**Dokunulacak dosyalar:** `src/vela/web/news_api.py`, haber sayfasının JS ve HTML dosyaları, ilgili testler
+
+**Kapsam dışı:** Olay türlerinin neden olarak ölçülmesi (G-782).

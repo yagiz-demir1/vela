@@ -86,6 +86,16 @@ def test_archive_filters_reduce_rows(client):
     assert total(since="2026-12-16", until="2026-12-16") == 2
     data = client.get("/api/news/archive", params={"limit": 2}).json()
     assert len(data["rows"]) == 2 and data["total"] == 5
+    older = client.get("/api/news/archive", params={"limit": 2, "offset": 4}).json()["rows"]  # "Daha eski başlıklar"
+    assert [row["title"] for row in older] == ["Not yet classified headline"]
+
+
+def test_archive_sends_only_web_links(client):
+    """İnceleme 18.12: akıştan gelen `javascript:` adresi sayfada bağlantı olmaz."""
+    bad = archive_row("2026-12-18T08:00:00Z", "2026-12-18T08:00:00Z", "diger", "tr", "Kötü bağlantı")
+    write_archive([*ROWS, {**bad, "url": "javascript:alert(1)"}])
+    rows = {row["title"]: row["url"] for row in client.get("/api/news/archive").json()["rows"]}
+    assert rows["Kötü bağlantı"] == "" and rows["Election held in Germany"].startswith("https://")
 
 
 def test_archive_missing_says_why(client, monkeypatch):

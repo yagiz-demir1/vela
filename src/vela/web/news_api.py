@@ -13,7 +13,7 @@ Haberler → Haber arşivi (G-784, Yağız 18.12: "haber kısmına arşiv ekleye
 şimdilik ama tarih sıralamayla orda dursun"): veri paketindeki sınıflanmış haber olay arşivi (`headline_archive`,
 gizli depoda 4 saatte bir büyür, `pack_sync` indirir).
 
-- `GET /api/news/archive?q=&type=&region=&source=&important=&since=&until=&limit=`: en yeni üstte (yayın zamanı,
+- `GET /api/news/archive?q=&type=&region=&source=&important=&since=&until=&limit=&offset=`: en yeni üstte (yayın zamanı,
   yoksa görülme zamanı). Her başlık kendi satırıdır: aynı olayın (`event`) başlıkları gruplanmaz, özet gönderilmez
   (satırın "içi" açılmaz). `missing`: arşiv yoksa nedeni ("anahtar": veri anahtarı yok, "inmedi": henüz inmedi).
 - `POST /api/news/archive/refresh`: veri paketini hemen eşitler (sadece değişen dosyalar iner).
@@ -91,14 +91,19 @@ def _counts(column: pd.Series, titles: dict[str, str]) -> list[dict]:
     return [{"code": code, "title": titles.get(code, code), "n": int(n)} for code, n in counts.items()]
 
 
+def _safe_url(url: str) -> str:
+    """Sadece http(s) bağlantısı geçer: akıştan gelen `javascript:` gibi adres sayfada çalışmasın."""
+    return url if str(url).lower().startswith(("http://", "https://")) else ""
+
+
 def _archive_row(raw, types: dict[str, str]) -> dict:
     return {"time": raw.time, "date": raw.date, "type": raw.type, "type_title": types.get(raw.type, raw.type),
             "region": raw.region, "region_title": headline_log.REGIONS.get(raw.region, raw.region),
-            "source": raw.source, "title": raw.title, "url": raw.url, "important": raw.important == "1"}
+            "source": raw.source, "title": raw.title, "url": _safe_url(raw.url), "important": raw.important == "1"}
 
 
 def archive_list(folder: Path, *, q: str = "", kind: str = "", region: str = "", source: str = "",
-                 important: bool = False, since: str = "", until: str = "", limit: int = ARCHIVE_LIMIT) -> dict:
+                 important: bool = False, since: str = "", until: str = "", limit: int = ARCHIVE_LIMIT, offset: int = 0) -> dict:
     frame = archive_table(folder)
     if frame is None:
         return {"rows": [], "total": 0, "types": [], "regions": [], "sources": [], "first": None, "last": None,
@@ -121,7 +126,7 @@ def archive_list(folder: Path, *, q: str = "", kind: str = "", region: str = "",
     if needle:
         part = part[part["folded"].str.contains(needle, regex=False)]
     dates = frame["date"][frame["date"] != ""]
-    return {"rows": [_archive_row(raw, types) for raw in part.head(limit).itertuples(index=False)],
+    return {"rows": [_archive_row(raw, types) for raw in part.iloc[offset:offset + limit].itertuples(index=False)],
             "total": int(len(part)), "types": _counts(frame["type"], types),
             "regions": _counts(frame["region"][frame["region"] != ""], headline_log.REGIONS),
             "sources": sorted(frame["source"].unique().tolist()),
@@ -172,9 +177,9 @@ def register_news_routes(app: FastAPI, *, check_own_page: Callable[[Request], No
     @app.get("/api/news/archive")
     def news_archive(q: str = "", type: str = "", region: str = "", source: str = "",  # noqa: A002
                      important: bool = False, since: str = "", until: str = "",
-                     limit: int = Query(ARCHIVE_LIMIT, ge=1, le=MAX_LIMIT)) -> dict:
+                     limit: int = Query(ARCHIVE_LIMIT, ge=1, le=MAX_LIMIT), offset: int = Query(0, ge=0)) -> dict:
         return archive_list(pack_sync.default_dir(), q=q, kind=type, region=region, source=source,
-                            important=important, since=since, until=until, limit=limit)
+                            important=important, since=since, until=until, limit=limit, offset=offset)
 
     @app.post("/api/news/archive/refresh")
     def news_archive_refresh(request: Request) -> dict:

@@ -12,7 +12,7 @@ const MISSING = {
   anahtar: 'Haber arşivi yok: veri anahtarı yok (anahtarlar.env → VELA_VERI_ANAHTARI). Arşiv gizli veri deposundan iner.',
   inmedi: 'Haber arşivi henüz inmedi. "Arşivi güncelle"ye bas ya da biraz sonra yeniden aç.',
 };
-const page = { request: 0, limit: STEP, filled: false };
+const page = { request: 0, shown: 0, filled: false };
 
 function setStatus(text, kind) {
   setBoxStatus('haber-arsivi-durum', text, kind);
@@ -23,7 +23,7 @@ function archiveRow(row) {
   tr.dataset.tur = row.type;
   if (row.important) tr.dataset.onemli = '1';
   const link = element('a', 'baslik-baglanti', row.title);
-  link.href = row.url;
+  if (row.url) link.href = row.url; // sunucu sadece http(s) adresi gönderir
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
   link.setAttribute('translate', 'no'); // haber başlığı veridir, çevrilmez
@@ -54,24 +54,26 @@ function message(text) {
 
 async function load({ more = false } = {}) {
   const mine = ++page.request;
-  page.limit = more ? page.limit + STEP : STEP;
   const params = {
     q: $('haber-arsivi-ara').value.trim(), type: $('haber-arsivi-tur').value, region: $('haber-arsivi-bolge').value,
     source: $('haber-arsivi-kaynak').value, important: $('haber-arsivi-onemli').checked,
-    since: $('haber-arsivi-baslangic').value, until: $('haber-arsivi-bitis').value, limit: page.limit,
+    since: $('haber-arsivi-baslangic').value, until: $('haber-arsivi-bitis').value, limit: STEP,
+    offset: more ? page.shown : 0,
   };
   try {
     const data = await fetchNewsArchive(params);
     if (mine !== page.request) return;
     fillFilters(data);
     const body = $('haber-arsivi-tablosu').querySelector('tbody');
+    page.shown = (more ? page.shown : 0) + data.rows.length; // "Daha eski başlıklar": sonraki sayfa alta eklenir
     if (data.missing) body.replaceChildren(message(MISSING[data.missing] ?? data.missing));
+    else if (more) body.append(...data.rows.map(archiveRow));
     else if (data.rows.length) body.replaceChildren(...data.rows.map(archiveRow));
     else body.replaceChildren(message('Bu süzgeçle başlık yok.'));
     $('haber-arsivi-sayilar').textContent = data.missing ? ''
-      : data.total > data.rows.length ? `${data.total} başlık (en yeni ${data.rows.length} gösteriliyor)`
+      : data.total > page.shown ? `${data.total} başlık (en yeni ${page.shown} gösteriliyor)`
         : `${data.total} başlık`;
-    $('haber-arsivi-daha').hidden = !(data.total > data.rows.length);
+    $('haber-arsivi-daha').hidden = !(data.total > page.shown);
   } catch (error) {
     if (mine !== page.request) return;
     setStatus(`Haber arşivi okunamadı: ${error.message}`, 'hata');
