@@ -15,21 +15,6 @@ Onaylanan ekran taslağında üç ekran var: grafik ve atölye, yapay zeka araş
 
 Gerekçe ve bilinen sınırlar `KARARLAR.md`'de (18.12 · Strateji atölyesi). Bu beş görev bitene kadar yeni veri kaynağı ya da yeni ekran önerilmez (Yağız açıkça isterse yapılır).
 
-## [ ] G-808: Yapay zekâ denemesinin maliyetini ölç
-
-**Hedef:** Her araştırma oturumunun model isteği sayısı ve tahmini USD maliyeti, cevaplardaki belirteç sayılarından hesaplanıp görünür.
-
-**Bitme şartı (test):**
-- `GeminiProposer` her cevabın `usageMetadata`'sından girdi, çıktı ve düşünme belirteçlerini model bazında toplar (sahte cevapla)
-- Fiyat tablosu tek yerde (model → 1 milyon belirteç başına USD; kaynak ve tarih yorumda); tabloda olmayan model için maliyet `None` ("bilinmiyor"), ücretsiz anahtarla yapılan istek 0
-- Toplamlar oturum kaydına yazılır; Strateji fikirleri durum satırında "Model istekleri N · tahmini ≈ X ¢" görünür (tarayıcı testi)
-
-**Dokunulacak dosyalar:** `src/vela/research/gemini.py`, `src/vela/research/session.py`, `src/vela/research/store.py`, `src/vela/web/research_api.py`, `src/vela/web/static/js/research.js`, i18n, testler
-
-**Kapsam dışı:** İstek sayısını azaltmak (G-811); haber taramasının maliyeti.
-
-**Örnek girdi → çıktı:** 2 istek, gemini-3.8-flash, 10 000 girdi + 4 000 çıktı belirteci → "Model istekleri 2 · tahmini ≈ X ¢" (X tablodan)
-
 ## [ ] G-809: Yapay zekâsız aday kaynağı: hazır şablon taraması
 
 **Hedef:** Dil modeli çağırmayan bir öneren, 14 hazır şablonun parametre varyasyonlarını aday olarak üretir.
