@@ -42,6 +42,9 @@ def _connect(db_path: str) -> sqlite3.Connection:
     if "assumptions" not in columns:
         conn.execute("ALTER TABLE research_sessions ADD COLUMN assumptions TEXT")
         conn.commit()
+    if "source" not in columns:  # G-809: aday kaynağı ("gemini" ya da "sablon"); eski oturumlar Gemini'dir
+        conn.execute("ALTER TABLE research_sessions ADD COLUMN source TEXT DEFAULT 'gemini'")
+        conn.commit()
     if "usage" not in columns:  # G-808: model istekleri ve tahmini maliyet (JSON); eski oturumlarda NULL
         conn.execute("ALTER TABLE research_sessions ADD COLUMN usage TEXT")
         conn.commit()
@@ -49,14 +52,15 @@ def _connect(db_path: str) -> sqlite3.Connection:
 
 
 def create_session(db_path: str, request: str, universe: list[str], universe_name: str, budget: int,
-                   cost_bps: float, assumptions: dict | None = None) -> int:
-    """Yeni oturum (`calisiyor`) ve id'si. `assumptions`: test varsayımları (G-123); None = eski hesap."""
+                   cost_bps: float, assumptions: dict | None = None, source: str = "gemini") -> int:
+    """Yeni oturum (`calisiyor`) ve id'si. `assumptions`: test varsayımları (G-123); None = eski hesap.
+    `source`: aday kaynağı (G-809): "gemini" ya da "sablon"."""
     with closing(_connect(db_path)) as conn:
         cursor = conn.execute(
             "INSERT INTO research_sessions (created_at, request, universe, universe_name, budget, cost_bps, status,"
-            " message, assumptions) VALUES (?, ?, ?, ?, ?, ?, 'calisiyor', '', ?)",
+            " message, assumptions, source) VALUES (?, ?, ?, ?, ?, ?, 'calisiyor', '', ?, ?)",
             (_now(), request, json.dumps(universe, ensure_ascii=False), universe_name, int(budget), float(cost_bps),
-             json.dumps(assumptions) if assumptions is not None else None))
+             json.dumps(assumptions) if assumptions is not None else None, source))
         conn.commit()
         return cursor.lastrowid
 

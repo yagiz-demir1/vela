@@ -6,6 +6,7 @@
   `stocks`: liste hisselerden mi oluşuyor (bugünkü üyeler → iyimser sonuç uyarısı, G-806).
 - `GET /api/research/asset-types`: varlık türüne göre sabit sepetler (endeksler, emtialar, vadeliler; G-806).
 - `POST /api/research/start`: araştırmayı arka planda başlatır (aynı anda bir tane); sadece kendi sayfamızdan.
+  `source`: "gemini" (varsayılan) ya da "sablon" (G-809: hazır şablon taraması, anahtar istemez).
 - `GET /api/research/sessions`, `GET /api/research/{id}`: oturumlar ve özet (G-097).
 - `POST /api/research/{id}/stop`, `POST /api/research/candidates/{id}/final`: sadece kendi sayfamızdan.
 
@@ -13,7 +14,7 @@ Döngü sadece geliştirme verisini görür (sabit final sınırı; yoksa evreni
 """
 
 import threading
-from typing import Callable
+from typing import Callable, Literal
 
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Request
@@ -24,6 +25,7 @@ from vela.data.symbols import load_symbols
 from vela.research import store
 from vela.research.gemini import GeminiProposer, QuotaExhausted
 from vela.research.keys import key_file, load_keys
+from vela.research.template_scan import TemplateProposer
 from vela.research.session import final_test, run_session, session_summary
 from vela.research.evaluate import evaluate_candidate
 from vela.strategies.sandbox import run_strategy_code_many
@@ -62,7 +64,9 @@ def asset_type_baskets() -> list[dict]:
 
 class ResearchStart(BaseModel):
     """Araştırma isteği (G-099)."""
-    request: str = Field(min_length=1, max_length=2000)
+    request: str = Field(default="", max_length=2000)  # Gemini'de boş olamaz; şablon taramasında kullanılmaz
+    # G-809: aday kaynağı: "gemini" (dil modeli) ya da "sablon" (hazır şablon taraması, anahtarsız, ücretsiz)
+    source: Literal["gemini", "sablon"] = "gemini"
     universe: str = ""
     # G-570: elle seçilen semboller (tek hisse ya da birkaç hisse); verilirse liste adı (`universe`) yok sayılır.
     symbols: list[str] = Field(default_factory=list, max_length=MAX_PICKED)
@@ -204,7 +208,7 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
     @app.post("/api/research/start")
     def research_start(request: Request, body: ResearchStart) -> dict:
         check_own_page(request)
-        text = body.request.strip()
+        text = body.request.strip() or ("Hazır şablonlar" if body.source == "sablon" else "")
         if not text:
             raise HTTPException(400, "Araştırma isteği boş olamaz.")
         if body.asset_type:
@@ -222,7 +226,7 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
         else:
             symbols, universe_name = universe_symbols(body.universe), body.universe
         try:
-            proposer = factory(load_keys())
+            proposer = TemplateProposer() if body.source == "sablon" else factory(load_keys())
         except QuotaExhausted as exc:
             raise HTTPException(400, str(exc)) from None
         if hasattr(proposer, "conditions"):  # modele test koşulları da anlatılır (Gemini)
@@ -231,7 +235,7 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
             if active["session"] is not None:
                 raise HTTPException(409, "Bir araştırma zaten çalışıyor; önce durdur ya da bitmesini bekle.")
             session_id = store.create_session(results_db, text, symbols, universe_name, body.budget, body.cost_bps,
-                                              assumptions=body.assumptions.model_dump())
+                                              assumptions=body.assumptions.model_dump(), source=body.source)
             stop = threading.Event()
             thread = threading.Thread(target=background, args=(session_id, symbols, proposer, stop), daemon=True)
             active.update(session=session_id, stop=stop, thread=thread)

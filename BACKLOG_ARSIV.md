@@ -5847,3 +5847,19 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Kapsam dışı:** İstek sayısını azaltmak (G-811); haber taramasının maliyeti.
 
 **Örnek girdi → çıktı:** 2 istek, gemini-3.8-flash, 10 000 girdi + 4 000 çıktı belirteci → "Model istekleri 2 · tahmini ≈ X ¢" (X tablodan)
+
+## [x] G-809: Yapay zekâsız aday kaynağı: hazır şablon taraması
+
+**Hedef:** Dil modeli çağırmayan bir öneren, hazır şablonların (13; istekte 14 yazıyordu) parametre varyasyonlarını aday olarak üretir.
+
+**Bitme şartı (test):**
+- `research/template_scan.py` `Proposer` arayüzünü uygular; her parametre için alt sınır–varsayılan ortası, varsayılan, varsayılan–üst sınır ortası: en çok 3 değer, hepsi sınırların içinde
+- Geçersiz kombinasyon (kısa ortalama ≥ uzun ortalama vb.) ve tekrar üretilmez
+- Değerlendirme, deneme sayımı (`source` "sablon") ve final kuralı mevcut sistemle aynı
+- 40 adaylık oturum hiç ağ isteği yapmadan biter (ağ engellenmiş testte)
+
+**Dokunulacak dosyalar:** `src/vela/research/template_scan.py`, `src/vela/research/session.py`, `src/vela/research/store.py` (oturumun `source` sütunu), `src/vela/web/research_api.py` (`source: "sablon"`; ölü kod testi modülün bir giriş noktasından kullanılmasını ister), `tests/test_sablon_taramasi.py`, `tests/test_research_api.py`
+
+**Kapsam dışı:** Formda seçim (G-810).
+
+**Örnek girdi → çıktı:** `TemplateProposer().propose("", [], 5)` → 5 geçerli, birbirinden farklı şablon kodu

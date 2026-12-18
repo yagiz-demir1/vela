@@ -75,6 +75,8 @@ def run_session(db_path: str, session_id: int, proposer: Proposer, frames: dict[
     session = store.get_session(db_path, session_id)
     budget, cost_bps = session["budget"], session["cost_bps"]
     history = [candidate_brief(c) for c in store.list_candidates(db_path, session_id)]
+    # G-809: deneme kaydının kaynağı; şablon taraması "sablon", dil modeli "arastirma" (eski ad korunur)
+    trial_source = getattr(proposer, "source", None) or "arastirma"
     evaluated = sum(1 for c in history if not c["error"])
     attempts = len(history)
     message = ""
@@ -105,7 +107,7 @@ def run_session(db_path: str, session_id: int, proposer: Proposer, frames: dict[
                     log_trial(db_path, {
                         "ticker": session["universe_name"], "strategy": f"python:{name}", "params": result["params"],
                         "start": result["first_date"], "end": result["last_date"],
-                        "period": "gelistirme", "source": "arastirma",
+                        "period": "gelistirme", "source": trial_source,
                     })
                     evaluated += 1
                     history.append(candidate_brief({"name": name, "code": code, "error": None, "result": result}))
@@ -187,6 +189,7 @@ def final_test(db_path: str, candidate_id: int, frames: dict[str, pd.DataFrame],
     store.set_final(db_path, candidate_id, result)
     log_trial(db_path, {
         "ticker": session["universe_name"], "strategy": f"python:{candidate['name']}", "params": run["params"],
-        "start": result["first_date"], "end": result["last_date"], "period": "final", "source": "arastirma",
+        "start": result["first_date"], "end": result["last_date"], "period": "final",
+        "source": "sablon" if session.get("source") == "sablon" else "arastirma",  # G-809
     })
     return result
