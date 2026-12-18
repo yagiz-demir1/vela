@@ -1,6 +1,6 @@
 {
   "exact": {
-    "Fikirler bu sembollerde test edilir: bir listenin hisseleri, listenin endeksinin kendisi ya da kendi seçtiğin hisseler (birden çoksa eşit ağırlıklı)": "Ideas are tested on these symbols: a list's stocks, the list's index itself or stocks you pick (equal weight if more than one)",
+    "Fikirler bu sembollerde test edilir: bir varlık türü (endeksler, emtialar, vadeliler), bir listenin hisseleri, listenin endeksinin kendisi ya da kendi seçtiğin hisseler (birden çoksa eşit ağırlıklı)": "Ideas are tested on these symbols: an asset type (indices, commodities, futures), a list's stocks, the list's index itself or stocks you pick (equal weight if more than one)",
     "Listenin hisseleri (eşit ağırlıklı)": "The list's stocks (equal weight)",
     "Endeksin kendisi (tek sembol)": "The index itself (single symbol)",
     "Hedefin kendi hareketi": "The target's own move",
@@ -2675,7 +2675,17 @@
     "Önemli olaylar": "Important events",
     "Önemli başlık": "Important headlines",
     "Farklı olay": "Distinct events",
-    "Diğer türler": "Other types"
+    "Diğer türler": "Other types",
+    "Varlık türüne göre (sabit sepet, eşit ağırlıklı)": "By asset type (fixed basket, equal weight)",
+    "Vadeliler": "Futures",
+    "Liste bugünkü üyelerden oluşur: geçmişte endekste olmayıp sonradan yükselip giren şirketler (ör. NVDA) baştan sepette sayılır. Fikirler de al-tut da bu yüzden iyimser çıkar; tarafsız karşılaştırma için varlık türünü ya da endeksin kendisini seç.": "The list holds today's members: companies that were not in the index back then and rose into it later (e.g. NVDA) count as members from the start. Ideas and buy & hold therefore look too good; for a fair comparison pick an asset type or the index itself.",
+    "Sepet sabittir (sonradan yükseleni seçme yanılgısı yok); her endeks eşit ağırlıklı, al-tut aynı sepeti alıp tutmaktır. Fiyat endeksleridir: temettüler dahil değil; her endeks kendi para biriminde.": "The basket is fixed (no picking of later winners); each index has equal weight, buy & hold means holding the same basket. These are price indices: dividends are not included; each index is in its own currency.",
+    "Sepet sabittir (sonradan yükseleni seçme yanılgısı yok); her emtia eşit ağırlıklı, al-tut aynı sepeti alıp tutmaktır. Fiyatlar en yakın vadeli sözleşmedir: vade geçişindeki fark hesaba girmez.": "The basket is fixed (no picking of later winners); each commodity has equal weight, buy & hold means holding the same basket. Prices are the front-month futures contract: the gap at contract roll is not included.",
+    "Sepet sabittir (sonradan yükseleni seçme yanılgısı yok): emtia ve endeks vadelileri eşit ağırlıklı, al-tut aynı sepeti alıp tutmaktır. Fiyatlar en yakın vadeli sözleşmedir: vade geçişindeki fark ve kaldıraç hesaba girmez.": "The basket is fixed (no picking of later winners): commodity and index futures with equal weight, buy & hold means holding the same basket. Prices are the front-month futures contract: the gap at contract roll and leverage are not included.",
+    "S&P 500 (vadeli)": "S&P 500 (futures)",
+    "NASDAQ-100 (vadeli)": "NASDAQ-100 (futures)",
+    "Dow Jones (vadeli)": "Dow Jones (futures)",
+    "Russell 2000 (vadeli)": "Russell 2000 (futures)"
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -3439,6 +3449,8 @@
     "Eşitlenemedi: {}": "Could not sync: {1}",
     "Haber arşivi okunamadı: {}": "Could not read the news archive: {1}",
     "İlk {} olay gösteriliyor": "First {1} events shown",
-    "{} önemli başlık": "{1} important headlines"
+    "{} önemli başlık": "{1} important headlines",
+    "{} ({} sembol)": "{1} ({2} symbols)",
+    "Bilinmeyen varlık türü: {}": "Unknown asset type: {1}"
   }
 }

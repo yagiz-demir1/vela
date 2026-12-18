@@ -2,7 +2,9 @@
 
 - `GET /api/research/keys`: Gemini anahtarı var mı (değerler asla dönmez), anahtar dosyasının yeri; `required`: sahte
   model değilse True.
-- `GET /api/research/universes`: evren seçenekleri (izleme listeleri); `index`: listenin endeksi (yoksa None, G-805).
+- `GET /api/research/universes`: evren seçenekleri (izleme listeleri); `index`: listenin endeksi (yoksa None, G-805);
+  `stocks`: liste hisselerden mi oluşuyor (bugünkü üyeler → iyimser sonuç uyarısı, G-806).
+- `GET /api/research/asset-types`: varlık türüne göre sabit sepetler (endeksler, emtialar, vadeliler; G-806).
 - `POST /api/research/start`: araştırmayı arka planda başlatır (aynı anda bir tane); sadece kendi sayfamızdan.
 - `GET /api/research/sessions`, `GET /api/research/{id}`: oturumlar ve özet (G-097).
 - `POST /api/research/{id}/stop`, `POST /api/research/candidates/{id}/final`: sadece kendi sayfamızdan.
@@ -35,6 +37,27 @@ MAX_PICKED = 50  # G-570: elle seçilen en fazla sembol
 # al-tut da endeksi alıp tutmak olur. S&P 100'ün endeksi (^OEX) sembol listesinde yok.
 LIST_INDEX = {"BIST30": "XU030.IS", "BIST100": "XU100.IS", "DAX40": "^GDAXI", "MDAX": "^MDAXI", "NASDAQ100": "^NDX",
               "SP500": "^GSPC", "FTSE100": "^FTSE", "N225": "^N225"}
+# G-806 (Yağız 18.12): varlık türüne göre sabit sepet. Bugünkü endeks üyeleri geçmişe taşınınca sonradan yükselen
+# şirketler (ör. NVDA) baştan sepette olur; bu sepetler sabittir, o yanılgı yoktur. Her biri (anahtar, ad, seçici).
+# Endeks sepetine girmeyenler: VIX (oynaklık ölçüsü, alınıp tutulamaz), dolar endeksi (döviz sepeti), endeks
+# vadelileri (aynı endeksin kopyası; Vadeliler sepetinde).
+NOT_STOCK_INDEX = {"^VIX", "DX-Y.NYB"}
+ASSET_TYPES = (
+    ("endeksler", "Endeksler", lambda row: row.asset_class == "endeks" and not row.symbol.endswith("=F")
+     and row.symbol not in NOT_STOCK_INDEX),
+    ("emtialar", "Emtialar", lambda row: row.asset_class == "emtia"),
+    ("vadeliler", "Vadeliler", lambda row: row.symbol.endswith("=F")),
+)
+
+
+def asset_type_baskets() -> list[dict]:
+    """Varlık türü sepetleri, `semboller.csv` sırasıyla: `{key, name, count, symbols}`."""
+    rows = list(load_symbols().itertuples(index=False))
+    result = []
+    for key, name, keep in ASSET_TYPES:
+        symbols = [row.symbol for row in rows if keep(row)]
+        result.append({"key": key, "name": name, "count": len(symbols), "symbols": symbols})
+    return result
 
 
 class ResearchStart(BaseModel):
@@ -45,6 +68,8 @@ class ResearchStart(BaseModel):
     symbols: list[str] = Field(default_factory=list, max_length=MAX_PICKED)
     # G-805: listenin hisseleri yerine endeksinin kendisinde test (tek sembol).
     on_index: bool = False
+    # G-806: varlık türü sepeti (`ASSET_TYPES` anahtarı); verilirse liste adı yok sayılır.
+    asset_type: str = ""
     budget: int = Field(default=40, ge=1, le=100)
     cost_bps: float = Field(default=10.0, ge=0, le=500)
     # G-123: ekrandaki testlerle aynı varsayımlar; verilmezse eski hesap (kapanışta işlem, faizsiz).
@@ -163,12 +188,18 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
     def research_universes() -> list[dict]:
         table = load_symbols()
         names = dict(zip(table["symbol"], table["name"]))
+        stock = set(table.loc[table["asset_class"] == "hisse", "symbol"])
         result = []
         for name, symbols in watchlists.load_watchlists().items():
             index = LIST_INDEX.get(name) if LIST_INDEX.get(name) in names else None
             result.append({"name": name, "count": len(symbols), "index": index,
-                           "index_name": names.get(index) if index else None})
+                           "index_name": names.get(index) if index else None,
+                           "stocks": bool(symbols) and all(s in stock for s in symbols)})
         return result
+
+    @app.get("/api/research/asset-types")
+    def research_asset_types() -> list[dict]:
+        return asset_type_baskets()
 
     @app.post("/api/research/start")
     def research_start(request: Request, body: ResearchStart) -> dict:
@@ -176,7 +207,12 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
         text = body.request.strip()
         if not text:
             raise HTTPException(400, "Araştırma isteği boş olamaz.")
-        if body.symbols or not body.universe:
+        if body.asset_type:
+            basket = next((b for b in asset_type_baskets() if b["key"] == body.asset_type), None)
+            if basket is None or not basket["symbols"]:
+                raise HTTPException(400, f"Bilinmeyen varlık türü: {body.asset_type}")
+            symbols, universe_name = basket["symbols"], f"{basket['name']} ({basket['count']} sembol)"
+        elif body.symbols or not body.universe:
             symbols, universe_name = picked_symbols(body.symbols)
         elif body.on_index:
             index = LIST_INDEX.get(body.universe)
