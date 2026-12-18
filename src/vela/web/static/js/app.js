@@ -43,6 +43,7 @@ import { setupCrossTestPage } from './cross-test.js';
 import { setupCausalPage } from './causal.js';
 import { setupCalendarPage } from './calendar.js';
 import { setupNewsPage } from './news.js';
+import { setupNewsArchivePage } from './news-archive.js';
 import { setupCustomIndicatorEditor } from './custom-indicators.js';
 import { setupSettings, versionText } from './settings.js';
 import { setupGuide } from './guide.js';
@@ -432,6 +433,7 @@ async function start() {
   setupCausalPage(); // G-146: Strateji atölyesi → Nedensellik
   setupCalendarPage(); // 07.12: ekonomik takvim
   setupNewsPage({ getSymbol: () => state.symbol }); // 11.12: Haberler → Başlıklar
+  setupNewsArchivePage(); // G-784: Haberler → Haber arşivi
   onPageChange((now) => {
     if (applyingHistory) return; // G-106: geri/ileride sekmeyi geçmiş kaydı belirler; yeni kayıt da açılmaz
     if (now === null && state.tab !== 'grafik') { // grafiğe dönüşte grafik sekmesi (strateji paneli görünür)

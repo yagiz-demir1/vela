@@ -80,3 +80,65 @@ def test_company_news_markers_are_off_by_default_and_toggle(app):
     app.page.wait_for_function("() => document.querySelectorAll('.olay-isareti.haber').length === 0")
     assert layer.get_attribute("data-haber-sayisi") == "1"  # yerleşik ama gizli
     assert app.problems == []
+
+
+def test_news_archive_page_lists_newest_first_without_detail(app):
+    """G-784 (Yağız 18.12): Haberler → Haber arşivi. En yeni üstte; aynı olayın başlıkları ayrı satır, satırın içi
+    açılmaz (tıklanınca ayrıntı yok, sadece kaynak bağlantısı); süzgeçler satır sayısını değiştirir."""
+    import pandas as pd
+
+    from vela.causal import headline_archive, headline_log
+    from vela.data import pack_sync
+
+    def row(seen, kind, region, title, important="1", event=""):
+        item = dict.fromkeys(headline_log.ALL_COLUMNS, "")
+        item.update(seen_utc=seen, published_utc=seen, date=seen[:10], source="Reuters", region=region, type=kind,
+                    summary="özet metni", title=title, url="https://example.com/" + title[:5], event=event,
+                    important=important)
+        return item
+
+    headline_archive.add(pack_sync.default_dir(), pd.DataFrame([
+        row("2026-12-15T08:00:00Z", "siyaset:secim", "avrupa", "Election held in Germany"),
+        row("2026-12-16T09:00:00Z", "jeopolitik:catisma", "ortadogu", "Strikes reported near Gaza", event="gazze"),
+        row("2026-12-16T10:00:00Z", "jeopolitik:catisma", "ortadogu", "Second report of Gaza strikes", event="gazze"),
+        row("2026-12-17T11:00:00Z", "diger", "tr", "Asgari ücret görüşmesi başladı", important="0"),
+    ]))
+    app.open("#THYAO.IS")
+    app.page.click("#sayfa-haberler")
+    app.page.click("#sayfa-haber-arsivi")
+    rows = app.page.locator("#haber-arsivi-tablosu tbody tr[data-tur]")
+    app.page.wait_for_function(
+        "() => document.querySelectorAll('#haber-arsivi-tablosu tbody tr[data-tur]').length === 4")
+    assert not app.page.is_visible("#grafik")
+    assert "Asgari ücret" in rows.nth(0).inner_text()  # en yeni üstte
+    assert "Election" in rows.nth(3).inner_text()
+    assert "Savaş ya da silahlı çatışma" in rows.nth(1).inner_text() and "Orta Doğu" in rows.nth(1).inner_text()
+    assert "4 başlık" in app.page.inner_text("#haber-arsivi-sayilar")
+
+    rows.nth(1).locator("td").first.click()  # satırın içi açılmaz: ayrıntı / özet yok
+    assert app.page.locator("#haber-arsivi-tablosu tbody tr").count() == 4
+    assert "özet metni" not in app.page.inner_text("#haber-arsivi")
+    link = rows.nth(1).locator("a")
+    assert link.get_attribute("target") == "_blank" and link.get_attribute("href").startswith("https://")
+
+    app.page.select_option("#haber-arsivi-tur", "jeopolitik:catisma")
+    app.page.wait_for_function("() => document.getElementById('haber-arsivi-sayilar').innerText.startsWith('2 ')")
+    app.page.select_option("#haber-arsivi-tur", "")
+    app.page.check("#haber-arsivi-onemli")
+    app.page.wait_for_function("() => document.getElementById('haber-arsivi-sayilar').innerText.startsWith('3 ')")
+    app.page.uncheck("#haber-arsivi-onemli")
+    app.page.fill("#haber-arsivi-ara", "ucret")
+    app.page.wait_for_function("() => document.getElementById('haber-arsivi-sayilar').innerText.startsWith('1 ')")
+    app.page.fill("#haber-arsivi-ara", "")
+    app.page.fill("#haber-arsivi-baslangic", "2026-12-16")
+    app.page.wait_for_function("() => document.getElementById('haber-arsivi-sayilar').innerText.startsWith('3 ')")
+    assert app.problems == []
+
+
+def test_news_archive_page_says_why_when_missing(app):
+    app.open("#THYAO.IS")
+    app.page.click("#sayfa-haberler")
+    app.page.click("#sayfa-haber-arsivi")
+    app.page.wait_for_function(
+        "() => document.getElementById('haber-arsivi-tablosu').innerText.includes('veri anahtarı')")
+    assert app.problems == []

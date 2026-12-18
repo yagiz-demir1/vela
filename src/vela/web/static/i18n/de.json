@@ -2645,7 +2645,26 @@
     "Olay günü tablosu (savaş ve siyaset haberleri) çıkarılamadı: programın savaş ve siyaset haberleri veri dosyası okunamadı (tablodaki sütunlar boş). Bu bir veri eksiğidir, ölçüm sonucu değildir. Programı son sürüme güncelle, sonra \"Veriyi güncelle\"ye bas.": "Die Ereignistag-Tabelle (Kriegs- und Politiknachrichten) konnte nicht erstellt werden: Die Datendatei des Programms zu Kriegs- und Politiknachrichten konnte nicht gelesen werden (die Spalten der Tabelle sind leer). Das sind fehlende Daten, kein Messergebnis. Aktualisieren Sie das Programm auf die neueste Version und klicken Sie dann auf „Daten aktualisieren“.",
     "Tablonda GDELT olay serileri boş (veri dosyası okunamadı): aşağıda yalnız jeopolitik risk endeksi ölçüldü. Programı son sürüme güncelle, sonra \"Veriyi güncelle\"ye bas.": "Die GDELT-Ereignisreihen in Ihrer Tabelle sind leer (die Datendatei konnte nicht gelesen werden): Unten wurde nur der geopolitische Risikoindex gemessen. Aktualisieren Sie das Programm auf die neueste Version und klicken Sie dann auf „Daten aktualisieren“.",
     "Tablonda jeopolitik risk endeksi boş (veri dosyası okunamadı): aşağıda yalnız GDELT olay serileri ölçüldü. Programı son sürüme güncelle, sonra \"Veriyi güncelle\"ye bas.": "Der geopolitische Risikoindex in Ihrer Tabelle ist leer (die Datendatei konnte nicht gelesen werden): Unten wurden nur die GDELT-Ereignisreihen gemessen. Aktualisieren Sie das Programm auf die neueste Version und klicken Sie dann auf „Daten aktualisieren“.",
-    "Veri tablosu programın eski bir sürümüyle kurulmuş: sonradan eklenen seriler (savaş ve siyaset haberleri gibi) içinde yok. Tablo şimdi kendiliğinden yeniden kuruluyor (birkaç dakika).": "Die Datentabelle wurde mit einer älteren Programmversion aufgebaut: Später hinzugefügte Reihen (etwa Kriegs- und Politiknachrichten) fehlen. Die Tabelle wird jetzt automatisch neu aufgebaut (einige Minuten)."
+    "Veri tablosu programın eski bir sürümüyle kurulmuş: sonradan eklenen seriler (savaş ve siyaset haberleri gibi) içinde yok. Tablo şimdi kendiliğinden yeniden kuruluyor (birkaç dakika).": "Die Datentabelle wurde mit einer älteren Programmversion aufgebaut: Später hinzugefügte Reihen (etwa Kriegs- und Politiknachrichten) fehlen. Die Tabelle wird jetzt automatisch neu aufgebaut (einige Minuten).",
+    "Haber arşivi": "Nachrichtenarchiv",
+    "Arşivi güncelle": "Archiv aktualisieren",
+    "Başlangıç tarihi": "Startdatum",
+    "Bitiş tarihi": "Enddatum",
+    "Bölge": "Region",
+    "Daha eski başlıklar": "Ältere Schlagzeilen",
+    "Sadece önemli": "Nur wichtige",
+    "Dünya ve Türkiye haber sitelerinden ve resmi kurumlardan toplanan başlıklar; her başlık bir kez sınıflanır (olay türü, bölge, önemli mi). En yeni üstte, her başlık kendi satırında; aynı olayın başlıkları şimdilik gruplanmaz ve satırın içi açılmaz. Başlığa tıklayınca kaynağı tarayıcıda açılır.": "Schlagzeilen von Nachrichtenseiten aus aller Welt und der Türkei sowie von offiziellen Stellen; jede Schlagzeile wird einmal klassifiziert (Ereignistyp, Region, wichtig oder nicht). Neueste oben, jede Schlagzeile in eigener Zeile; Schlagzeilen desselben Ereignisses werden vorerst nicht gruppiert und Zeilen klappen nicht auf. Ein Klick auf die Schlagzeile öffnet die Quelle im Browser.",
+    "Sınıflanmış haber başlıklarının arşivi: en yeni üstte, olay türü ve bölgesiyle": "Archiv klassifizierter Schlagzeilen: neueste oben, mit Ereignistyp und Region",
+    "Veri paketini şimdi eşitle (arşiv gizli depoda 4 saatte bir büyür; sadece değişen dosyalar iner)": "Datenpaket jetzt synchronisieren (das Archiv wächst alle 4 Stunden im privaten Repository; nur geänderte Dateien werden geladen)",
+    "Sınıflanmadı": "Nicht klassifiziert",
+    "Diğer (listede yok)": "Sonstiges (nicht in der Liste)",
+    "Avrupa": "Europa",
+    "Asya": "Asien",
+    "Dünya geneli": "Weltweit",
+    "Haber arşivi yok: veri anahtarı yok (anahtarlar.env → VELA_VERI_ANAHTARI). Arşiv gizli veri deposundan iner.": "Kein Nachrichtenarchiv: kein Datenschlüssel (anahtarlar.env → VELA_VERI_ANAHTARI). Das Archiv wird aus dem privaten Datenrepository geladen.",
+    "Haber arşivi henüz inmedi. \"Arşivi güncelle\"ye bas ya da biraz sonra yeniden aç.": "Das Nachrichtenarchiv wurde noch nicht geladen. Klicken Sie auf „Archiv aktualisieren“ oder öffnen Sie es etwas später erneut.",
+    "Veri paketi eşitleniyor…": "Datenpaket wird synchronisiert…",
+    "Arşiv güncel.": "Archiv ist aktuell."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -3402,6 +3421,8 @@
     "Her sembol tek başına; işlem maliyeti ve nakit faizi hariç. Al-tut'tan iyi sembol: {} / {}": "Jedes Symbol einzeln; ohne Handelskosten und Zinsen auf Barmittel. Symbole besser als Buy & Hold: {1} / {2}",
     "Kaydedildi: {}": "Gespeichert: {1}",
     "{} karşılaştırma birlikte düzeltildi; {} tanesi belirgin, {} tanesi belirti (tek başına p < 0,05 ama düzeltmeden geçmiyor).": "{1} Vergleiche gemeinsam korrigiert; {2} sind deutlich, {3} sind Hinweise (einzeln p < 0,05, aber die Korrektur nicht bestanden).",
-    "İlk {} satır gösteriliyor (p sırasıyla).": "Die ersten {1} Zeilen werden gezeigt (nach p)."
+    "İlk {} satır gösteriliyor (p sırasıyla).": "Die ersten {1} Zeilen werden gezeigt (nach p).",
+    "Eşitlenemedi: {}": "Synchronisierung fehlgeschlagen: {1}",
+    "Haber arşivi okunamadı: {}": "Nachrichtenarchiv konnte nicht gelesen werden: {1}"
   }
 }

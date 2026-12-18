@@ -129,18 +129,6 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 
 Yağız'ın isteği: RSS akışları günde birkaç kez taransın, her başlık bir kez sınıflanıp olay kaydı olarak saklansın; program her seferinde yeniden sınıflamak yerine bu kaydı okusun ve yeterli geçmiş birikince bu olay türleri İlişki istatistiğinde neden olsun. Ek kaynaklar: resmi kurumlar, Türk ekonomi basını, Asya, ABD/Avrupa basını, Orta Doğu ve Rusya.
 
-## [ ] G-784: Haberler sayfasında Akış ve Arşiv bölümleri (Yağız 13.12)
-
-**Hedef:** Haberler sayfasında "Akış" bölümü sınıflanmış haberleri en yeniden eskiye gösterir; "Başlıklar" bölümü arşiv olur ve bütün haber olay arşivine (`headline_archive.read`) tarih, bölge, olay türü, kaynak ve kelime süzgeciyle ulaşılır. Bölüm günde bir kendiliğinden, ayrıca düğmeyle yenilenir.
-
-**Bitme şartı (test):**
-- Akış en yeni satırı üstte gösterir; süzgeçler satır sayısını değiştirir (tarayıcı testi).
-- Arşiv yokken sayfa nedenini yazar (anahtar yok / henüz indirilmedi).
-
-**Dokunulacak dosyalar:** `src/vela/web/news_api.py`, haber sayfasının JS ve HTML dosyaları, ilgili testler
-
-**Kapsam dışı:** Olay türlerinin neden olarak ölçülmesi (G-782).
-
 ## [ ] G-782: Haber olay türleri İlişki istatistiğinde neden olur
 
 **Hedef:** Kayıttaki olay türleri hizalı tabloya `haber:<tür>` sütunu olarak girer (iş günü başına satır sayısı, hafta sonu pazartesiye) ve olay kütüphanesinde neden olarak seçilebilir; en az `step.MIN_SAMPLE` günü olan tür gösterilir.
