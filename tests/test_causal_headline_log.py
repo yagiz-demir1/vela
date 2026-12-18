@@ -160,20 +160,21 @@ def test_older_months_keep_their_unimportant_headlines_when_only_the_manifest_is
     from vela.causal import headline_archive
 
     kayit, arsiv = tmp_path / "kayit", tmp_path / "arsiv"
-    for months in range(3):  # Aralık, Ocak, Şubat: her ay aynı akış, başlıklar unutulacak kadar arayla
+    assert headline_log.RECENT_FILES == 3  # G-800: kayıttan son üç ay verilir (önce iki); daha eskisi verilmez
+    for months in range(4):  # Aralık, Ocak, Şubat, Mart: her ay aynı akış, başlıklar unutulacak kadar arayla
         moment = NOW + pd.DateOffset(months=months)
         page = {source.url: _feed((f"Fed kararı {months}", f"{source.url}/f{months}", moment.strftime("%Y-%m-%d 10:00")),
                                   (f"Sıradan haber {months}", f"{source.url}/s{months}", moment.strftime("%Y-%m-%d 11:00")))
                 for source in FEEDS[:1]}
         headline_log.update(kayit, Model(), fetch=lambda url, page=page: page[url], today=moment, feeds=FEEDS[:1])
         headline_archive.add(arsiv, headline_log.archive_rows(kayit))
-    assert len(headline_archive.read(arsiv)) == 6
+    assert len(headline_archive.read(arsiv)) == 8
     before = headline_archive.read_manifest(arsiv)["files"]
-    assert len(before) == 3
+    assert len(before) == 4
     for path in arsiv.glob("*.parquet"):  # yeni makine: sadece içerik listesi var
         path.unlink()
     rows = headline_log.archive_rows(kayit)
-    assert set(rows["seen_utc"].str[:7]) == {"2027-01", "2027-02"}  # Aralık'ın önemli satırı tek başına verilmez
+    assert set(rows["seen_utc"].str[:7]) == {"2027-01", "2027-02", "2027-03"}  # Aralık'ın önemli satırı tek başına verilmez
     assert headline_archive.add(arsiv, rows) == []  # hiçbir ay yeniden yazılmaz
     assert headline_archive.read_manifest(arsiv)["files"] == before
 
@@ -866,6 +867,25 @@ def test_groups_classified_before_the_model_became_unavailable_are_kept(tmp_path
     assert len(headline_log.load(tmp_path / headline_log.FILE)) == summary["added"] > 0
 
 
+def test_waiting_headlines_in_a_third_calendar_month_are_still_classified(tmp_path):
+    """45 günlük pencere üç takvim ayına yayılabilir (28.11 → 02.01): bekleyen satır o ayın dosyasından da sınıflanır."""
+    def at(day):
+        return lambda url: _feed((f"Fed haberi {day}", f"https://bir.example/{day}", f"{day} 10:00"))
+
+    down = Tired()
+    for day in ("2026-11-28", "2026-12-15", "2027-01-02"):
+        summary = headline_log.update(tmp_path, down, fetch=at(day), today=pd.Timestamp(f"{day} 12:00"),
+                                      feeds=FEEDS[:1], unavailable=(Down,))
+        assert summary["waiting"] == 1
+    assert len(list(tmp_path.glob(headline_log.ALL_PREFIX + "*.csv"))) == 3
+    summary = headline_log.update(tmp_path, Model(), fetch=at("2027-01-02"), today=pd.Timestamp("2027-01-02 16:00"),
+                                  feeds=FEEDS[:1], unavailable=(Down,))
+    assert summary["reclassified"] == 3 and summary["stale"] == 0
+    assert set(_all(tmp_path)["prompt_version"]) == {headline_log.PROMPT_VERSION}
+    months = headline_log.archive_rows(tmp_path)["seen_utc"].str[:7]
+    assert sorted(set(months)) == ["2026-11", "2026-12", "2027-01"]  # arşiv de aynı ayları yeniden kurar
+
+
 def test_other_model_errors_still_write_nothing(tmp_path):
     """Geçici hata (bağlantı, bozuk cevap) eski kuralda kalır: hiçbir şey yazılmaz, sonraki çalışma akıştan yeniden dener."""
     with pytest.raises(RuntimeError, match="kota"):
@@ -891,7 +911,7 @@ def test_capped_project_costs_one_request_and_the_headlines_wait_and_reach_the_a
 
 
 def test_main_names_the_unavailable_error_and_stays_red_while_headlines_wait(tmp_path, monkeypatch):
-    from vela.research.gemini import ModelError, QuotaExhausted
+    from vela.research.gemini import QuotaExhausted, Unreachable
 
     class Proposer:
         model, last = "gemini-test", {}
@@ -911,7 +931,8 @@ def test_main_names_the_unavailable_error_and_stays_red_while_headlines_wait(tmp
     monkeypatch.setattr("vela.research.gemini.GeminiProposer", Proposer)
     monkeypatch.setattr(headline_log, "update", waited)
     assert headline_log.main(["--klasor", str(tmp_path)]) == 1  # veri yazıldı ama iş kırmızı: sorun görünür kalsın
-    # sınır ve kota (`QuotaExhausted`), geçersiz anahtar ya da art arda cevapsız denemeler (`ModelError`): başlıklar bekler
-    assert given["unavailable"] == (QuotaExhausted, ModelError)
+    # sınır ve kota (`QuotaExhausted`), art arda cevapsız denemeler (`Unreachable`): başlıklar bekler. Tek isteğe özgü
+    # `ModelError` (engellenen istem, reddedilen istek) buraya girmez: yoksa o grup her çalışmada kalanları da durdururdu.
+    assert given["unavailable"] == (QuotaExhausted, Unreachable)
     summary = json.loads((tmp_path / headline_log.SUMMARY_FILE).read_text(encoding="utf-8"))
     assert summary["waiting"] == 12 and "error" not in summary  # program özeti geçerli sayar (`stored`)

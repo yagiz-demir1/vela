@@ -21,9 +21,9 @@ Kurallar:
 - Genel kayıt ilk kez başlarken akışta duran başlıklar bir kez yeniden sınıflanır (görülenler dosyası yok sayılır; önemli
   kayıttakiler hariç) ve önemli kaydın eski satırları genel kayda kopyalanır.
 - Model hata verirse hiçbir şey yazılmaz (başlıklar görülmüş sayılmaz, sonraki çalışma yeniden dener).
-- Model **kullanılamıyorsa** (G-800; `update(unavailable=...)`, gerçek çalışmada `QuotaExhausted` ve `ModelError`:
-  projenin aylık harcama sınırı ya da kotası dolmuş, anahtar geçersiz, model art arda denemelerde cevap vermiyor) durum
-  günlerce sürebilir ve başlıklar akıştan düşer: o çalışmada model bir kez denenir,
+- Model **kullanılamıyorsa** (G-800; `update(unavailable=...)`, gerçek çalışmada `QuotaExhausted` ve `Unreachable`:
+  projenin aylık harcama sınırı ya da kotası dolmuş, model art arda denemelerde cevap vermiyor) durum günlerce
+  sürebilir ve başlıklar akıştan düşer: o çalışmada model bir kez denenir,
   sınıflanamayan yeni başlıklar genel kayda **bekleyen** olarak yazılır (`prompt_version` = `WAITING`, tür boş, önemsiz)
   ve görülmüş sayılır. Model dönünce eski sürüm satırları gibi kendiliğinden sınıflanırlar (`_reclassify`; görülme
   zamanı değişmez). Özette `waiting` ve `model_error`; iş kırmızı biter (çıkış 1) ki sorun görünsün, dosyalar yine kaydedilir.
@@ -86,6 +86,7 @@ EVENT_KEY_MAX = 60
 EVENT_TEXT = 90  # istemde olayın örnek başlığından gösterilen en çok karakter
 RECLASSIFY_MAX = 1000  # bir çalışmada yeniden sınıflanan en çok eski sürüm satırı (10 model çağrısı)
 RECLASSIFY_DAYS = 45  # bundan eski satır kendiliğinden yeniden sınıflanmaz (çağrı sayısı geçmişle birlikte büyümesin)
+RECENT_FILES = 3  # taramada yüklenen ve arşivde yeniden kurulan son ay dosyaları: 45 gün üç takvim ayına yayılabilir
 RECLASSIFY_FAILURES = 2  # yeniden sınıflamada art arda bu kadar grup hata verirse kalanı sonraki çalışmaya bırakılır
 LEGACY_UNDATED = ("1", "2")  # bu istem sürümlerinde tarihsiz kaynakların ilk listesi tarama günüyle kayda girmişti
 BASELINE_HOURS = 2  # o sürümlerde kaynağın ilk görülmesinden bu kadar saat içindeki tarihsiz satır "ilk liste" sayılır
@@ -326,11 +327,11 @@ def _append_all(folder: Path, rows: pd.DataFrame) -> None:
 
 
 def archive_rows(folder: str | os.PathLike) -> pd.DataFrame:
-    """Arşive işlenecek satırlar (`ALL_COLUMNS`): genel kaydın son iki ayı + önemli kaydın aynı aylardaki (genel kayıt
+    """Arşive işlenecek satırlar (`ALL_COLUMNS`): genel kaydın son `RECENT_FILES` ayı + önemli kaydın aynı aylardaki (genel kayıt
     henüz yoksa bütün) satırları. Daha eski ayların satırı verilmez: o ayların arşiv dosyaları yazılmıştır ve GitHub
     makinesinde yerelde durmaz; eksik satırla verilen ay önemsiz başlıkları silinerek yeniden yazılırdı."""
     folder = Path(folder)
-    recent = _all_files(folder)[-2:]
+    recent = _all_files(folder)[-RECENT_FILES:]
     log = load(folder / FILE).assign(important="1")
     if recent:
         first = recent[0].name[len(ALL_PREFIX):-len(".csv")]
@@ -339,7 +340,7 @@ def archive_rows(folder: str | os.PathLike) -> pd.DataFrame:
 
 
 def archive(folder: str | os.PathLike, target: str | os.PathLike) -> list[str]:
-    """Kaydı arşive işler (`headline_archive.add`); yazılan dosya adlarını döner. Genel kayıt varsa son iki ay arşivde
+    """Kaydı arşive işler (`headline_archive.add`); yazılan dosya adlarını döner. Genel kayıt varsa son `RECENT_FILES` ay arşivde
     kayıttan yeniden kurulur (kayıt kaynaktır: yeniden sınıflanan ve çıkarılan satırlar arşive yansır, G-791)."""
     from vela.causal import headline_archive
 
@@ -478,7 +479,8 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
     rows, failed = headlines.collect(fetch or news.default_fetch, moment, sources() if feeds is None else feeds,
                                      limit=COLLECT_LIMIT, per_feed=PER_FEED)
     files = _all_files(folder)
-    general = {path.name: load(path, ALL_COLUMNS) for path in files[-2:]}  # RECLASSIFY_DAYS iki aya sığar
+    # G-800: son iki ay yetmez; 28.11'de bekleyen başlık 02.01'de (35 gün sonra) üçüncü dosyadadır
+    general = {path.name: load(path, ALL_COLUMNS) for path in files[-RECENT_FILES:]}
     known = set(seen["key"])
     # G-791: tarihsiz kaynağın (hiçbir başlığında yayın zamanı yok; TCMB duyuruları gibi) ilk görülen listesi yıllar
     # öncesine uzanabilir ve hepsi tarama gününe yazılırdı. İlk liste sadece hatırlanır; sonradan eklenen başlık kayda girer.
@@ -652,7 +654,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if not args.klasor:
         parser.error("--klasor gerekli")
-    from vela.research.gemini import GeminiProposer, ModelError, QuotaExhausted
+    from vela.research.gemini import GeminiProposer, QuotaExhausted, Unreachable
     from vela.research.keys import load_keys
 
     folder = Path(args.klasor)
@@ -662,7 +664,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Gemini anahtarı yok: {error}")
         return 2
     try:
-        summary = update(folder, proposer.ask, model=lambda: proposer.model, unavailable=(QuotaExhausted, ModelError))
+        summary = update(folder, proposer.ask, model=lambda: proposer.model, unavailable=(QuotaExhausted, Unreachable))
         code = 1 if summary.get("model_error") else 0
     except Exception as error:  # akış ya da model hatası: dosyalar değişmedi; özet yine yazılır
         summary = {"time": pd.Timestamp(situation.now()).strftime(situation.STAMP),

@@ -222,6 +222,20 @@ def test_spending_cap_on_one_key_moves_to_the_other_key():
     assert len(http.requests) == 2 and waits == []
 
 
+def test_no_answer_after_every_attempt_is_its_own_kind_of_model_error():
+    """G-800: istekle değil modelle ilgili (bağlantı, sunucu, süren kota); tarama bunu "model yok" sayıp başlıkları bekletir."""
+    from vela.research.gemini import MAX_ATTEMPTS, ModelError, Unreachable
+
+    gemini, http, waits = proposer([http_error(503, {"error": {}})] * MAX_ATTEMPTS)
+    with pytest.raises(Unreachable, match="cevap vermedi"):
+        gemini.ask("soru")
+    assert len(http.requests) == MAX_ATTEMPTS == len(waits) and issubclass(Unreachable, ModelError)
+    gemini, _, _ = proposer([{"candidates": []}])  # cevapsız tek istek (engellenen istem) isteğe özgüdür
+    with pytest.raises(ModelError) as error:
+        gemini.ask("soru")
+    assert not isinstance(error.value, Unreachable)
+
+
 def test_missing_free_key_is_a_clear_error():
     with pytest.raises(QuotaExhausted, match="anahtar"):
         GeminiProposer({"free": None, "paid": None})

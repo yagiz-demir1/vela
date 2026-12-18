@@ -65,6 +65,11 @@ class ModelError(RuntimeError):
     """Model cevap vermedi ya da cevap kullanılamaz."""
 
 
+class Unreachable(ModelError):
+    """Art arda denemelerde hiç cevap alınamadı (bağlantı, sunucu hatası, süren kota): sorun istekte değil, modele
+    ulaşmakta. Haber taraması bunu "model yok" sayar ve başlıkları bekletir (G-800)."""
+
+
 def extract_codes(text: str) -> list[str]:
     """Cevaptaki kod bloklarından `@strateji` içerenler."""
     return [block.strip() for block in CODE_BLOCK.findall(text) if "@strateji" in block]
@@ -322,7 +327,7 @@ class GeminiProposer:
             except (urllib.error.URLError, TimeoutError, OSError):
                 self._sleep(RETRY_WAIT)
                 continue
-        raise ModelError("Gemini birkaç denemede cevap vermedi; bağlantıyı kontrol et.")
+        raise Unreachable("Gemini birkaç denemede cevap vermedi; bağlantıyı kontrol et.")
 
     def ask(self, prompt: str, schema: dict | None = None) -> str:
         """İstemi gönderir, cevap metnini döndürür (nedensellik önerisi, G-144); kota ve yeniden deneme aynı.
