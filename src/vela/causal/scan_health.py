@@ -15,6 +15,8 @@ Bu modül üç küçük dosyayı kayıt klasöründe (gizli deponun `kayit/haber
   - `tasma`: dolu akış listesinin en eski başlığı önceki tamamlanan taramadan yeni; liste iki tarama arasında tümüyle
     yenilenmiş, aradaki başlıklar kaçmış olabilir (tarama aralığı o akışa yetmiyor). Ölçülen son okumaların en az
     yarısında (en az `OVERFLOW_READS` ölçüm) görülürse.
+  Dosyadaki `drops`: kayıttan bilerek çıkarılan (`headline_log._reclassify`) ve henüz arşive işlenmemiş satır sayısı;
+  arşivin küçülme koruması (`headline_archive.Shrunk`) bu kadarına izin verir, arşiv yazılınca sıfırlanır.
 - `haber-bosluklar.csv`: kaydın eksik olduğu dönemler (`note_gap`). İki tamamlanan tarama arası `GAP_HOURS`'u aşarsa
   satır eklenir. O dönemin başlıkları kayıtta eksiktir (akış listesinden düşenler geri gelmez): olay sayan
   istatistik bu günleri ayırmalı ya da işaretlemelidir. 15-18.12.2026 kesintisi (`KNOWN_GAPS`) dosyaya elle yazılır.
@@ -140,7 +142,7 @@ def step(state: dict, feeds, report: dict[str, dict], now, previous: pd.Timestam
                 entry["over"] = (entry["over"] + ("1" if full and pd.Timestamp(oldest) > previous else "0"))[-HISTORY:]
         entry["status"] = _judge(entry, now, int(quiet_days))
         out[code] = entry
-    return {"time": _stamp(now), "feeds": out}
+    return {"time": _stamp(now), "drops": int(state.get("drops") or 0), "feeds": out}
 
 
 def problems(state: dict) -> list[dict]:

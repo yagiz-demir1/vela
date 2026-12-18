@@ -578,9 +578,12 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
                                     "source": [r["source"] for r in rows]}), seen],
                      ignore_index=True).drop_duplicates("key")
     _write(seen, folder / SEEN_FILE)
-    state = scan_health.step(scan_health.load(folder), [
+    health = scan_health.load(folder)
+    state = scan_health.step(health, [
         (source.code, source.title, source.max_quiet_days if source.code in OFFICIAL else scan_health.PRESS_QUIET_DAYS)
         for source in feeds], report, moment, since)
+    # kayıttan bilerek çıkarılan satırlar arşive işlenene kadar birikir (`main`): küçülme koruması onlara takılmasın
+    state["drops"] = int(health.get("drops") or 0) + int(redone.get("dropped") or 0)
     scan_health.save(folder, state)
     gap = scan_health.note_gap(folder, since, moment, window=hours)
     return {"time": stamp, "window_hours": int(hours) if hours == int(hours) else round(hours, 1),
@@ -719,9 +722,14 @@ def main(argv: list[str] | None = None) -> int:
     if args.arsiv:  # arşiv kayıttan türetilir: sınıflama düşse de önceki satırlar işlenir
         from vela.causal import headline_archive
 
-        try:  # G-802: bu çalışmada bilerek çıkarılan (`dropped`) satırdan fazlası eksilmişse ay yazılmaz
-            summary["archive"] = archive(folder, args.arsiv,
-                                         allow_shrink=None if args.kucult else int(summary.get("dropped") or 0))
+        # G-802: kayıttan bilerek çıkarılan ve henüz arşive işlenmemiş satırlardan (`drops`; arşivsiz ya da arşivi
+        # yazılamayan çalışmalardan taşınır) fazlası eksilmişse ay yazılmaz
+        health = scan_health.load(folder)
+        drops = int(health.get("drops") or 0)
+        try:
+            summary["archive"] = archive(folder, args.arsiv, allow_shrink=None if args.kucult else drops)
+            if drops:
+                scan_health.save(folder, {**health, "drops": 0})
         except Exception as error:  # noqa: BLE001 — arşiv yazılamazsa kayıt yine kaydedilir
             summary["archive_error"] = f"{type(error).__name__}: {error}"[:300]
             if isinstance(error, headline_archive.Shrunk):  # kayıt küçülmüş: sessiz kalmasın

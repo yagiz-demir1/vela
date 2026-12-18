@@ -1040,3 +1040,32 @@ def test_main_logs_every_run_passes_the_manual_window_and_guards_the_archive(tmp
     assert headline_archive.read_manifest(arsiv) == before and headline_archive.verify(arsiv) == []
     assert headline_log.main(["--klasor", str(kayit), "--arsiv", str(arsiv), "--kucult"]) == 0  # bilerek küçültme
     assert headline_archive.read_manifest(arsiv)["rows"] == 3  # kalan genel satır + önemli kaydın iki satırı
+
+
+def test_rows_dropped_in_a_run_without_an_archive_do_not_trip_the_shrink_guard_later(tmp_path, monkeypatch):
+    """Bilerek çıkarılan satırlar o çalışmada arşive işlenemezse (arşivsiz çalışma, yazma hatası) izin sonraki
+    çalışmaya taşınır; yoksa koruma her taramada yanlış alarm verirdi."""
+    from vela.causal import headline_archive, scan_health
+
+    class Proposer:
+        model, last = "gemini-test", {}
+
+        def __init__(self, keys, **options):
+            pass
+
+        def ask(self, prompt, schema=None):
+            return "[]"
+
+    kayit, arsiv = tmp_path / "kayit", tmp_path / "arsiv"
+    kayit.mkdir()
+    rows = _tcmb("2026-12-12T12:00:00Z", "2024-01", "2025-05", "2025-06")
+    rows.to_csv(kayit / headline_log.all_file("2026-12"), index=False)
+    for name in (headline_log.FILE, headline_log.RECENT_FILE):
+        rows[list(headline_log.COLUMNS)].to_csv(kayit / name, index=False)
+    assert headline_log.archive(kayit, arsiv) and headline_archive.read_manifest(arsiv)["rows"] == 3
+    summary = headline_log.update(kayit, Model(), fetch=_fetch, today=NOW, feeds=FEEDS[:1])  # arşiv adımı yok
+    assert summary["dropped"] == 3 and len(_all(kayit)) == 2 and scan_health.load(kayit)["drops"] == 3
+    monkeypatch.setattr("vela.research.gemini.GeminiProposer", Proposer)
+    monkeypatch.setattr(headline_log, "update", lambda folder, ask, **options: {"time": "2026-12-12T20:00:00Z", "dropped": 0})
+    assert headline_log.main(["--klasor", str(kayit), "--arsiv", str(arsiv)]) == 0
+    assert headline_archive.read_manifest(arsiv)["rows"] == 2 and scan_health.load(kayit)["drops"] == 0  # izin kullanıldı
