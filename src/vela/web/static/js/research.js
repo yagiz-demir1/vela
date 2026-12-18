@@ -164,6 +164,10 @@ function renderStatus(data) {
     : 'eski hesap (kapanışta işlem, nakit faizsiz)'));
   if (data.model) items.push(statusItem('Model', data.model));
   if (session.usage) items.push(statusItem('Model istekleri', costText(session.usage)));
+  // G-811: istek başına çok aday istemek kaliteyi düşürebilir; hatalı aday oranı karşılaştırma için görünür.
+  if (data.candidates.length) {
+    items.push(statusItem('Hatalı aday', `${data.candidates.filter((c) => c.error).length} / ${data.candidates.length}`));
+  }
   if (session.message) items.push(element('span', '', session.message));
   status.replaceChildren(...items);
   status.dataset.durum = session.status;
@@ -495,6 +499,7 @@ async function start() {
     return;
   }
   const budget = Number.parseInt($('arastirma-butce').value, 10);
+  const perRequest = Number.parseInt($('arastirma-istek-basina').value, 10); // G-811: 5–10
   const cost = Number.parseFloat($('arastirma-maliyet').value);
   button.disabled = true;
   stopPolling();
@@ -508,6 +513,7 @@ async function start() {
       source,
       ...target,
       budget: Number.isFinite(budget) ? budget : 40,
+      per_request: Number.isFinite(perRequest) ? Math.min(10, Math.max(5, perRequest)) : 10,
       cost_bps: Number.isFinite(cost) && cost >= 0 ? cost : 10,
       assumptions: getAssumptions(), // G-123: strateji paneliyle aynı varsayımlar ("⚙")
     });

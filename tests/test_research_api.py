@@ -275,3 +275,23 @@ def test_template_source_needs_no_key_and_counts_as_sablon(tmp_path):
     assert start(real, source="baska").status_code == 422
     empty = start(real, request="")  # Gemini'de istek gerekir
     assert empty.status_code == 400 and "boş olamaz" in empty.json()["detail"]
+
+
+def test_candidates_per_request_is_five_to_ten(make):
+    """G-811: istek başına aday sayısı 5–10 (varsayılan 10)."""
+    client = make()
+    assert start(client, per_request=4).status_code == 422 and start(client, per_request=11).status_code == 422
+    seen = []
+
+    class Recording(Proposer):
+        def propose(self, request, history, count):
+            seen.append(count)
+            return super().propose(request, history, count)
+
+    client = make(proposer=lambda keys: Recording([[MA, ALWAYS]] * 3))
+    response = start(client, budget=2, per_request=5)
+    wait_done(client, response.json()["session_id"])
+    assert seen[0] == 2  # bütçe küçükse bütçe kadar
+    client = make(proposer=lambda keys: Recording([[MA, ALWAYS]] * 10))
+    data = wait_done(client, start(client, budget=12, per_request=7).json()["session_id"])
+    assert seen[1] == 7 and data["session"]["status"] in {"bitti"}

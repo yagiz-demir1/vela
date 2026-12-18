@@ -2702,7 +2702,11 @@
     "Şablon": "Template",
     "İstek gerekmez: hazır şablonların varyasyonları denenir": "No request needed: template variations are tested",
     "hazır şablonlar (yapay zekâsız)": "ready-made templates (no AI)",
-    "Hazır şablonlar": "Ready-made templates"
+    "Hazır şablonlar": "Ready-made templates",
+    "İstek başına": "Per request",
+    "aday": "candidates",
+    "İstek başına aday": "Candidates per request",
+    "Bir model isteğinde istenen aday sayısı. Çok aday istemek istek sayısını ve maliyeti azaltır ama hatalı aday oranını artırabilir.": "Candidates asked for in one model request. Asking for many lowers the number of requests and the cost but may raise the share of broken candidates."
   },
   "scoped": {
     "#ayarlar-tema": {

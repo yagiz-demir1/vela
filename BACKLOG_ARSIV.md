@@ -5878,3 +5878,21 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Kapsam dışı:** Yeni ekran.
 
 **Örnek girdi → çıktı:** Kaynak "hazır şablonlar", anahtar yok → oturum "bitti", adaylar "Şablon" etiketli
+
+## [x] G-811: Yapay zekâ oturumunda istek sayısını azalt
+
+**Hedef:** 40 adaylık bir oturum 8 yerine en çok 4 model isteğiyle biter; hiçbir aday kaybolmaz. Önce G-808 bitmeli.
+
+**Bitme şartı (test):**
+- İstek başına aday sayısı varsayılan 10, 5–10 arası ayarlanabilir
+- Önerme isteğinde düşünme düzeyi "low"; reddeden modelde düzeysiz
+- Cevap çıktı sınırına takılırsa (`finishReason` MAX_TOKENS) grup ikiye bölünüp yeniden sorulur (G-788 yöntemi); aday kaybolmaz
+- 40 adaylık oturum sahte modelle en çok 4 istek
+- Durum satırında hatalı aday oranı (karşılaştırma için)
+- Gerçek oturum ölçümü G-812'ye ayrıldı (Yağız'ın anahtarı ve bilgisayarı gerekir)
+
+**Dokunulacak dosyalar:** `src/vela/research/gemini.py`, `src/vela/research/session.py`, `src/vela/web/research_api.py`, `src/vela/web/static/js/research.js`, `src/vela/web/static/index.html`, i18n, `tests/test_istek_azaltma.py`, `tests/test_research_api.py`, `tests/tarayici/test_arastirma.py`, `ILERLEME.md`
+
+**Kapsam dışı:** Haber taramasının istekleri.
+
+**Örnek girdi → çıktı:** bütçe 40, istek başına 10 → 4 istek

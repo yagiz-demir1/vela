@@ -25,6 +25,10 @@ DEFAULT_MODELS = ["gemini-3.8-flash", "gemini-3-flash-preview", "gemini-3.7-flas
 DEFAULT_PAID_MODEL = "gemini-3.8-flash"
 # Güçlü model (G-153, Yağız 10.12): sadece ücretli anahtarla; `VELA_GUCLU_MODEL` ile değişir. Ücretsiz kotası yok.
 DEFAULT_STRONG_MODEL = "gemini-3.1-pro-preview"
+# G-811 (Yağız 18.12): istek başına 10 aday; önerme isteğinde düşünme "low" (reddeden modelde düzeysiz) ve 10 kod sığsın
+# diye daha geniş çıktı sınırı. Cevap yine sınırda kesilirse grup ikiye bölünüp yeniden sorulur (`propose`).
+PROPOSE_THINKING = "low"
+PROPOSE_OUTPUT_TOKENS = 16384
 BILLING_WORDS = ("billing", "prepay", "credit")
 # G-800: aylık harcama sınırı dolan proje her modelde ayrıntısız 429 döner ("... exceeded its monthly spending cap
 # ... manage your project spend cap"); beklemekle geçmez.
@@ -259,12 +263,15 @@ class GeminiProposer:
             raise QuotaExhausted("Gemini projesinin aylık harcama sınırı doldu; istek gönderilmiyor. Sınır Google AI "
                                  "Studio'nun Spend sayfasından (aistudio.google.com/spend) yönetilir.") from None
 
-    def _payload(self, prompt: str, schema: dict | None, model: str) -> bytes:
+    def _payload(self, prompt: str, schema: dict | None, model: str, thinking: str | None = None,
+                 output_tokens: int | None = None) -> bytes:
         # Gemini 3 için önerilen sıcaklık varsayılan 1,0'dır (G-168): `temperature` gönderilmez.
-        # Düşünme de bu sınıra sayılır (G-153, G-788).
-        config = {"maxOutputTokens": self._output_tokens or (32768 if self._strong else 8192)}
-        if self._thinking and model not in self._no_thinking:
-            config["thinkingConfig"] = {"thinkingLevel": self._thinking}
+        # Düşünme de bu sınıra sayılır (G-153, G-788). `thinking`/`output_tokens`: bu istek için (G-811).
+        base = 32768 if self._strong else 8192
+        config = {"maxOutputTokens": self._output_tokens or max(base, output_tokens or 0)}
+        thinking = self._thinking or thinking
+        if thinking and model not in self._no_thinking:
+            config["thinkingConfig"] = {"thinkingLevel": thinking}
         if schema is not None and model not in self._no_json:
             config.update({"responseMimeType": "application/json", "responseJsonSchema": schema})
         body = {"contents": [{"role": "user", "parts": [{"text": prompt}]}], "generationConfig": config}
@@ -276,13 +283,15 @@ class GeminiProposer:
             body["systemInstruction"] = {"parts": [{"text": rule}]}
         return json.dumps(body).encode("utf-8")
 
-    def _generate(self, prompt: str, schema: dict | None = None) -> str:
+    def _generate(self, prompt: str, schema: dict | None = None, thinking: str | None = None,
+                  output_tokens: int | None = None) -> str:
         self.last = {}
+        thinking = self._thinking or thinking
         for _ in range(MAX_ATTEMPTS):
             if self._route >= len(self._routes):
                 raise QuotaExhausted("Kullanılabilir Gemini modeli kalmadı.")
             model, key, paid = self._routes[self._route]
-            payload = self._payload(prompt, schema, model)
+            payload = self._payload(prompt, schema, model, thinking, output_tokens)
             request = urllib.request.Request(API_URL.format(model=model), data=payload,
                                              headers={"Content-Type": "application/json", "x-goog-api-key": key})
             label = f"{model} (ücretli)" if paid else model
@@ -318,7 +327,7 @@ class GeminiProposer:
                     raise QuotaExhausted("Ücretli Gemini kredisi bitti; araştırma durdu.") from None
                 # Model bu düşünme düzeyini kabul etmedi: düzeysiz tekrar. JSON şemasından önce bakılır: hata metni
                 # ikisini birlikte anabilir, şema boşuna kapanmasın.
-                if (error.code == 400 and self._thinking and model not in self._no_thinking
+                if (error.code == 400 and thinking and model not in self._no_thinking
                         and "thinking" in detail.lower()):
                     self._no_thinking.add(model)
                     continue
@@ -382,4 +391,11 @@ class GeminiProposer:
         return {"text": text, "sources": sources, "queries": queries, "model": self.model}
 
     def propose(self, request: str, history: list[dict], count: int) -> list[str]:
-        return extract_codes(self._generate(build_prompt(request, history, count, self.conditions)))
+        """`count` aday kodu. Cevap çıktı sınırında kesildiyse (MAX_TOKENS) kesik cevap atılır, grup ikiye bölünüp
+        yeniden sorulur (G-788 yöntemi, G-811): aday kaybolmaz. Tek adaylık kesik cevapta gelen kod kullanılır."""
+        text = self._generate(build_prompt(request, history, count, self.conditions), thinking=PROPOSE_THINKING,
+                              output_tokens=PROPOSE_OUTPUT_TOKENS)
+        if self.last.get("finish") != "MAX_TOKENS" or count <= 1:
+            return extract_codes(text)
+        half = count // 2
+        return self.propose(request, history, half) + self.propose(request, history, count - half)

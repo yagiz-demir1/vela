@@ -26,7 +26,7 @@ from vela.research import store
 from vela.research.gemini import GeminiProposer, QuotaExhausted
 from vela.research.keys import key_file, load_keys
 from vela.research.template_scan import TemplateProposer
-from vela.research.session import final_test, run_session, session_summary
+from vela.research.session import BATCH, final_test, run_session, session_summary
 from vela.research.evaluate import evaluate_candidate
 from vela.strategies.sandbox import run_strategy_code_many
 from vela.web.assumptions import Assumptions, describe_for_model
@@ -75,6 +75,7 @@ class ResearchStart(BaseModel):
     # G-806: varlık türü sepeti (`ASSET_TYPES` anahtarı); verilirse liste adı yok sayılır.
     asset_type: str = ""
     budget: int = Field(default=40, ge=1, le=100)
+    per_request: int = Field(default=BATCH, ge=5, le=10)  # G-811: bir model isteğinde istenen aday sayısı
     cost_bps: float = Field(default=10.0, ge=0, le=500)
     # G-123: ekrandaki testlerle aynı varsayımlar; verilmezse eski hesap (kapanışta işlem, faizsiz).
     assumptions: Assumptions = Field(default_factory=Assumptions)
@@ -149,7 +150,7 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
         return lambda frames, positions, cost_bps: evaluate_universe(
             frames, positions, cost_bps, assumptions, read_daily, compare_cash=True)
 
-    def background(session_id: int, symbols: list[str], proposer, stop: threading.Event) -> None:
+    def background(session_id: int, symbols: list[str], proposer, stop: threading.Event, batch: int) -> None:
         try:
             frames, failed = load_frames(symbols, session_id)
             if not frames:
@@ -159,7 +160,7 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
             development = {s: df[df.index < boundary] for s, df in frames.items() if (df.index < boundary).any()}
             note = f"Yüklenemeyen semboller: {', '.join(failed)}. " if failed else ""
             store.update_session(results_db, session_id, "calisiyor", f"{note}Adaylar isteniyor…")
-            run_session(results_db, session_id, proposer, development, stop=stop, runner=run_code,
+            run_session(results_db, session_id, proposer, development, stop=stop, runner=run_code, batch=batch,
                         evaluator=evaluator_for(store.get_session(results_db, session_id)))
         except Exception as exc:  # beklenmeyen hata da oturumda görünsün
             store.update_session(results_db, session_id, "hata", str(exc))
@@ -237,7 +238,7 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
             session_id = store.create_session(results_db, text, symbols, universe_name, body.budget, body.cost_bps,
                                               assumptions=body.assumptions.model_dump(), source=body.source)
             stop = threading.Event()
-            thread = threading.Thread(target=background, args=(session_id, symbols, proposer, stop), daemon=True)
+            thread = threading.Thread(target=background, args=(session_id, symbols, proposer, stop, body.per_request), daemon=True)
             active.update(session=session_id, stop=stop, thread=thread)
             proposers[session_id] = proposer
             thread.start()

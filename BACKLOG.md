@@ -15,22 +15,19 @@ Onaylanan ekran taslağında üç ekran var: grafik ve atölye, yapay zeka araş
 
 Gerekçe ve bilinen sınırlar `KARARLAR.md`'de (18.12 · Strateji atölyesi). Bu beş görev bitene kadar yeni veri kaynağı ya da yeni ekran önerilmez (Yağız açıkça isterse yapılır).
 
-## [ ] G-811: Yapay zekâ oturumunda istek sayısını azalt
+## [ ] G-812: Gerçek oturumda istek azaltmanın maliyetini ve kalitesini ölç
 
-**Hedef:** 40 adaylık bir oturum 8 yerine en çok 4 model isteğiyle biter; hiçbir aday kaybolmaz. Önce G-808 bitmeli.
+**Hedef:** G-811'in gerçek etkisi (maliyet ve hatalı aday oranı) Yağız'ın anahtarıyla iki gerçek oturumda ölçülüp yazılır. Önce G-808 ve G-811 bitmeli.
 
 **Bitme şartı (test):**
-- İstek başına aday sayısı varsayılan 10, 5–10 arası ayarlanabilir
-- Önerme isteğinde düşünme düzeyi "low"; reddeden modelde düzeysiz
-- Cevap çıktı sınırına takılırsa (`finishReason` MAX_TOKENS) grup ikiye bölünüp yeniden sorulur (G-788 yöntemi); aday kaybolmaz
-- 40 adaylık oturum sahte modelle en çok 4 istek
-- Gerçek bir oturumun öncesi/sonrası maliyeti ve hatalı aday oranı `ILERLEME.md`'de
+- Aynı istek, liste ve 40 bütçeyle iki oturum: "İstek başına" 5 (eski) ve 10 (yeni); her birinin durum satırındaki model isteği, tahmini maliyet ve hatalı aday sayısı `ILERLEME.md`'ye yazılır
+- `tests/test_istek_azaltma.py` yeşil kalır (40 aday ≤ 4 istek)
 
-**Dokunulacak dosyalar:** `src/vela/research/gemini.py`, `src/vela/research/session.py`, `src/vela/web/research_api.py`, `src/vela/web/static/js/research.js`, testler, `ILERLEME.md`
+**Dokunulacak dosyalar:** `ILERLEME.md` (gerekirse `KARARLAR.md`: varsayılan 10 kalsın mı)
 
-**Kapsam dışı:** Haber taramasının istekleri.
+**Kapsam dışı:** Kod değişikliği (sonuç kötüyse ayrı görev).
 
-**Örnek girdi → çıktı:** bütçe 40, istek başına 10 → 4 istek
+**Örnek girdi → çıktı:** 5/istek → "Model istekleri 8 · ≈ X ¢ · hatalı 3/43"; 10/istek → "4 · ≈ Y ¢ · hatalı k/m"
 
 ## [ ] G-233: Endekse göre göreli güç, 2. parça: strateji testi, formül ve kural kurucu (Yağız 11.12)
 

@@ -19,7 +19,7 @@ from vela.validation.dsr import expected_max_sharpe, probabilistic_sharpe
 
 DSR_THRESHOLD = 0.95
 ATTEMPT_FACTOR = 2  # hatalı adaylar dahil deneme sınırı = bütçe × 2
-BATCH = 5
+BATCH = 10  # istek başına aday (G-811: 5'ten 10'a; araştırma formunda 5–10)
 DECISIONS = ("hata", "geleceğe bakıyor", "final testine hazır", "zayıf")
 
 
