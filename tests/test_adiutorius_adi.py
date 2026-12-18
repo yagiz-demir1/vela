@@ -65,4 +65,4 @@ def test_old_backups_named_vela_still_open():
 
 def test_readme_starts_with_the_new_name():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert readme.startswith("# Adiutorius") and "eski adı Vela" in readme
+    assert readme.startswith("# Adiutorius") and "called Vela" in readme

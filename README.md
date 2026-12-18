@@ -1,157 +1,120 @@
 # Adiutorius
 
-![Adiutorius logosu](src/vela/web/static/logo.svg)
+![Adiutorius logo](src/vela/web/static/logo.svg)
 
-Programın eski adı Vela (12.12'de değişti; "Vela" ABD'de finans yazılımında tescilli), daha önce Strateji Laboratuvarı. Kurulu eski Vela.exe kendiliğinden Adiutorius.exe'ye geçer; veri klasörü taşınır (G-414). (Depo adı `vela`; eski `strateji-lab` adresi GitHub tarafından yönlendirilir). Yatırım stratejilerini toplayan, kaydeden ve geçmiş veride test eden bir araştırma sistemi.
+Adiutorius was called Vela until 12 December 2026 ("Vela" is a registered trademark for financial software in the US), and Strateji Laboratuvarı before that. An installed old Vela.exe switches to Adiutorius.exe by itself; its data folder is moved (G-414). The repository is still named `vela`; the old `strateji-lab` address is redirected by GitHub.
 
-## Ne işe yarar
+## What it is for
 
-Adiutorius, bir yatırım fikrinin **geçmiş veride gerçekten işe yarayıp yaramadığını** ölçen Windows programıdır. Al-sat tavsiyesi
-vermez, emir göndermez; amaç, bir stratejinin şansa mı yoksa gerçek bir etkiye mi dayandığını olasılıklarla göstermektir.
-Veriler Yahoo Finance'ten (gecikmeli, kişisel kullanım) ve resmi kaynaklardan gelir.
+Adiutorius is a Windows program that measures whether an investment idea **really worked on past data**. It gives no buy or sell advice and sends no orders. It shows whether a strategy rests on a real effect or on luck, using probabilities. The user interface is available in Turkish, English and German. Prices come from Yahoo Finance (delayed, personal use) and from official sources.
 
-![Adiutorius açılış ekranı](docs/ekran/acilis.png)
+### 1. Chart, indicators and strategy tests
 
-### 1. Grafik, göstergeler ve strateji testi
+Search for a symbol and open its candlestick chart. Indicators, drawing tools, TL/USD/EUR currency and news markers are on the chart. Below it you write strategy code (or pick a ready-made template) and press **Run test**. The result includes trading costs and slippage and is compared with buy and hold.
 
-Sembol arayıp mum grafiğini açarsınız; göstergeler, çizim araçları, TL/USD/EUR para birimi ve haber işaretleri grafikte durur.
-Altta strateji kodunu (ya da hazır şablonu) yazıp **Test et**'e basarsınız: sonuç maliyet ve kayma dahil, al-tut ile karşılaştırılarak çıkar.
-Grafikteki işaretler o günün önemli haberlerini gösterir.
+![Chart with a strategy test result](docs/ekran/chart.png)
 
-![Grafik ekranı: mum grafiği, haber işaretleri, strateji editörü ve izleme listesi](docs/ekran/grafik.png)
+### 2. Strategy ideas (AI)
 
-### 2. Strateji fikirleri (yapay zeka)
+You type a request, for example "find trend-following strategies on commodities". An AI model writes candidate strategies and Adiutorius tests them on past data. Every trial is counted and the "good by luck" chance is corrected (deflated Sharpe); the final period stays locked for a one-time final test.
 
-Bir istek yazarsınız ("emtialarda trend takip eden stratejiler bul"). Yapay zeka aday stratejiler yazar; Adiutorius bunları
-geçmiş veride test eder. Her deneme sayılır ve "şans eseri iyi çıkma" olasılığı (deflated Sharpe) düzeltilir; son dönem
-final testi için saklı kalır.
+![Strategy ideas: candidates, Sharpe, deflated Sharpe and decision](docs/ekran/strategy-ideas.png)
 
-![Strateji fikirleri: adaylar, Sharpe, deflated Sharpe ve karar](docs/ekran/strateji-fikirleri.png)
+### 3. Cross test
 
-### 3. Çapraz test
+A strategy that looks good on one symbol may have fit it by chance. The cross test runs the same code on every symbol of the lists you pick (BIST 30, DAX 40, S&P 500 and others) and compares each with buy and hold. The summary table gives the chance that the result is luck.
 
-Bir sembolde iyi görünen strateji başka sembollerde de çalışıyor mu? Aynı kodu seçtiğiniz listelerin (BIST 30, DAX 40, S&P 500…)
-her sembolünde ayrı ayrı test eder ve al-tut ile karşılaştırır; özet tablo "şansa uymuş olma" olasılığını verir.
+![Cross test: list summary and symbol results](docs/ekran/cross-test.png)
 
-![Çapraz test: liste özeti ve sembol sonuçları](docs/ekran/capraz-test.png)
+### 4. Relationship statistics (cause and effect)
 
-### 4. İlişki istatistiği (neden-sonuç)
+"What happens to Y after X?" is measured from similar past events: interest rates, oil, VIX or a news event against sectors and stocks, compared with ordinary days. The result is a reaction measure, not proof of causality and not investment advice. The screenshot uses sample data.
 
-"X olursa Y ne yapar?" sorusunu geçmişteki benzer olaylardan ölçer: faiz, petrol, VIX, haber olayı gibi nedenlerin sektörlere ve
-hisselere etkisini, olağan günlerle karşılaştırarak tabloya döker. Sonuç bir tepki ölçümüdür; nedensellik kanıtı ya da
-yatırım tavsiyesi değildir.
+![Relationship statistics: past effect of an event on sectors](docs/ekran/relationship-statistics.png)
 
-![İlişki istatistiği: olayların sektörler üzerindeki geçmiş etkisi](docs/ekran/iliski-istatistigi.png)
+### 5. News archive
 
-### 5. Tahmin karnesi
+Headlines from world and Turkish news sites and official sources are collected, and each headline is classified once (event type, region, importance). You can search and filter the archive, and important events can be shown as markers on the chart.
 
-Kurduğunuz zincirlerin tahminleri kaydedilir ve süresi dolunca gerçekleşenle karşılaştırılır; tahminlerin kaçı tuttuğu,
-hiçbir şey bilmeden beklenenle birlikte görünür.
+![News archive](docs/ekran/news-archive.png)
 
-![Tahmin karnesi: bekleyen, tutan ve tutmayan tahminler](docs/ekran/tahmin-karnesi.png)
+There is more: a screener (by formula or plain text), financials (ratios, quarterly and trailing figures, peer comparison), macro series, market overview, sector explorer, portfolio and factor tests, an economic calendar, alerts and a forward test. The detailed goal is in `HEDEF.md` and the architecture principles are in `YOL_HARITASI.md` (both in Turkish).
 
-### 6. Haber arşivi
+## Installation
 
-Dünya ve Türkiye haber sitelerinden ve resmi kurumlardan başlıklar toplanır; her başlık bir kez sınıflanır (olay türü, bölge,
-önemli mi). Arşivde arayıp süzebilir, önemli olayları grafikte işaretli görebilirsiniz.
+On Windows, once:
 
-![Haber arşivi](docs/ekran/haber-arsivi.png)
+1. **Find the latest version:** open the [latest release page](https://github.com/yagiz-demir1/vela/releases/latest). It always shows the newest version (every code change merged into the main branch publishes a new version automatically).
+2. **Download:** under **Assets** at the bottom of the page, click `Adiutorius.exe`. The `Vela.exe` in the list is a copy under the old name, kept so that old installations can switch over by themselves; for a new installation download `Adiutorius.exe`.
+3. **Open:** double-click the file. You do not need to install Python or anything else. If Windows says "Windows protected your PC", choose **More info → Run anyway** (the program is not signed).
+4. On first launch the program installs itself into `%LOCALAPPDATA%\Programs\Adiutorius` and adds an **Adiutorius** shortcut to the desktop and the Start menu. Open it with that shortcut from then on.
 
-Bunların yanında tarayıcı (formülle ya da yazıyla hisse tarama), finansallar (oranlar, çeyreklik, benzer şirket karşılaştırması),
-makro seriler, piyasa bakışı, sektör gezgini, portföy ve faktör testleri, ekonomik takvim, alarmlar ve ileri test de vardır.
-Arayüz Türkçe, İngilizce ve Almanca. Ayrıntılı hedef `HEDEF.md`'de, mimari ilkeler `YOL_HARITASI.md`'de.
+On every launch the program checks for a newer version and installs it by itself, so you do not need to download it again. The app opens in its own window and is reachable only from this computer. Close the window to quit.
 
-## Kurulum
+## Uninstall
 
-Windows'ta, bir kez:
+- Delete the **Adiutorius** shortcut on the desktop and in the Start menu.
+- Delete the program: the `%LOCALAPPDATA%\Programs\Adiutorius` folder.
+- To delete the data as well (downloaded prices, watch lists, drawings, strategies, key file): the `%LOCALAPPDATA%\Adiutorius` folder. Copy what you want to keep somewhere else first (Settings → Backup can also be used).
+- The old folder-based version (until 13 December; it is no longer updated and no longer opens): delete the project folder you downloaded and the old desktop shortcut. On its first launch Adiutorius copies the data in that folder to its own folder; open Adiutorius once before deleting.
 
-1. **En son sürümü bulmak:** [Son sürüm sayfasını](https://github.com/yagiz-demir1/vela/releases/latest) açın. Sayfa her zaman
-   en yeni sürümü gösterir (ana dala her kod değişikliği eklendiğinde yeni sürüm kendiliğinden yayımlanır).
-2. **İndirmek:** sayfanın altındaki **Assets** bölümünde `Adiutorius.exe` dosyasına tıklayın. Listedeki `Vela.exe` eski adla
-   yayımlanan kopyadır (eski kurulumların kendiliğinden geçişi için); yeni kurulumda `Adiutorius.exe`'yi indirin.
-3. **Açmak:** dosyaya çift tıklayın. Python ya da başka bir şey kurmanız gerekmez. Windows "Windows bilgisayarınızı korudu"
-   derse: **Ek bilgi → Yine de çalıştır** (program imzalı değil).
-4. İlk açılışta program kendini `%LOCALAPPDATA%\Programs\Adiutorius` klasörüne kurar, masaüstüne ve Başlat menüsüne
-   **Adiutorius** kısayolunu ekler. Sonra hep bu kısayolla açın.
+## Development and tests
 
-Her açılışta son sürüme bakılır; yeni sürüm varsa kendiliğinden kurulur, yani bir daha indirmeniz gerekmez. Uygulama kendi
-penceresinde açılır ve sadece bu bilgisayardan erişilir. Kapatmak için pencereyi kapatın.
+Development environment (Mac/Linux): `bash araclar/gelistirme_kurulum.sh`.
 
-## Kaldırma
-
-- Masaüstündeki ve Başlat menüsündeki **Adiutorius** kısayolunu silin.
-- Programı silin: `%LOCALAPPDATA%\Programs\Adiutorius` klasörü.
-- Verileri de silmek isterseniz (indirilen fiyatlar, izleme listeleri, çizimler, stratejiler, anahtar dosyası):
-  `%LOCALAPPDATA%\Adiutorius` klasörü. Saklamak istediklerinizi önce başka bir yere kopyalayın
-  (Ayarlar → Yedekleme de kullanılabilir).
-- Eski, klasörden kurulan sürüm (13.12'ye kadar; artık güncellenmez ve açılmaz): indirdiğiniz proje klasörünü ve
-  masaüstündeki eski kısayolu silin. Adiutorius ilk açılışında o klasördeki verileri kendi klasörüne kopyalar;
-  silmeden önce Adiutorius'u bir kez açın.
-
-## Geliştirme ve testler
-
-Geliştirme ortamı (Mac/Linux): `bash araclar/gelistirme_kurulum.sh`.
-
-Bütün testleri çalıştırmak için:
+To run all tests:
 
 ```bash
-python -m pytest                          # proje testleri (tarayıcı testleri dahil; Chrome yoksa atlanır)
-python -m pytest .github/kontrol -q       # kontrol betiklerinin testleri
+python -m pytest                          # project tests (including browser tests; skipped if Chrome is missing)
+python -m pytest .github/kontrol -q       # tests of the check scripts
 ```
 
-- Tarayıcı testleri (`tests/tarayici/`) Playwright ile bilgisayardaki Chrome'u kullanır (`pip install -r requirements-test.txt`).
-  GitHub'da atlanamaz (`VELA_TARAYICI_ZORUNLU=1`).
-- Kabul testleri (`tests/kabul/`) görevden önce yazılır; görevin kodu yokken kendini atlar, görev bitince atlama kaldırılır.
+- Browser tests (`tests/tarayici/`) use the Chrome on the computer through Playwright (`pip install -r requirements-test.txt`). They cannot be skipped on GitHub (`VELA_TARAYICI_ZORUNLU=1`).
+- Acceptance tests (`tests/kabul/`) are written before the task; while the task's code does not exist they skip themselves, and the skip is removed when the task is done.
 
-## Otomatik işler (GitHub Actions)
+## Automatic jobs (GitHub Actions)
 
-Saatler UTC'dir (Berlin kışın +1, yazın +2). Hiçbiri ana dala doğrudan yazmaz; değişiklik önerisi açar ya da
-`kayit/` veri dallarına yazar.
+Times are UTC (Berlin is +1 in winter, +2 in summer). None of them writes to the main branch directly; they open a change proposal or write to the `kayit/` data branches.
 
-| İş akışı | Ne zaman | Ne yapar |
+| Workflow | When | What it does |
 |---|---|---|
-| Testler | her öneride ve ana dala her eklemede | bütün testler (tarayıcı ve JavaScript testleri dahil) |
-| Windows programı | kod ana dala eklenince; elle | `Adiutorius.exe`'yi oluşturur, Windows'ta dener, sürüm (Release) olarak yayımlar |
-| Endeks listeleri | hafta içi 05:17 | endeks bileşenlerini kaynaklardan okur; fark varsa öneri açar (kendiliğinden birleşmez) |
-| Sembol kontrolü (gerçek veri) | her gün 06:23; sembol listesi ya da veri katmanı değişince | her sembol gerçek veriyle açılıyor mu; bilinen sorunlar `.github/kontrol/bilinen_sorunlar.csv`'de |
-| Makro veri ve faizler | pazartesi ve ayın 20'si 06:23 | enflasyon, makro seriler, politika faizleri, jeopolitik risk; fark varsa öneri açar |
-| Ekonomik takvim | hafta içi 06:41 ve 18:41 | faiz kararları ve veri açıklamalarını `kayit/takvim` dalına yazar |
-| GDELT olay sayıları | pazartesi 07:41 | günlük siyasi olay sayıları; fark varsa öneri açar |
-| İleri günlük | hafta içi 22:17 | sabit stratejilerin o günkü sinyalini `kayit/ileri` dalına ekler (sanal portföy) |
-| Veri tetikleyicisi | 10 dakikada bir | gizli `vela-veri` deposundaki vadesi gelmiş veri işini başlatır |
-| Yedek | her eklemede ve pazar 04:23 | ana dalı ve `kayit/` dallarını gizli yedek deposuna kopyalar |
-| Gerçek veri kontrolü | elle | ayrı deneme |
+| Tests | on every pull request and every push to the main branch | all tests (including browser and JavaScript tests) |
+| Windows program | when code is merged into the main branch; manual | builds `Adiutorius.exe`, tries it on Windows and publishes it as a release |
+| Index lists | weekdays 05:17 | reads index members from their sources; opens a proposal if something changed (never merges by itself) |
+| Symbol check (real data) | daily 06:23; when the symbol list or the data layer changes | does every symbol open with real data; known problems are in `.github/kontrol/bilinen_sorunlar.csv` |
+| Macro data and interest rates | Mondays and the 20th of the month, 06:23 | inflation, macro series, policy rates, geopolitical risk; opens a proposal if something changed |
+| Economic calendar | weekdays 06:41 and 18:41 | writes rate decisions and data releases to the `kayit/takvim` branch |
+| GDELT event counts | Mondays 07:41 | daily political event counts; opens a proposal if something changed |
+| Forward daily | weekdays 22:17 | appends the day's signal of the fixed strategies to the `kayit/ileri` branch (virtual portfolio) |
+| Data trigger | every 10 minutes | starts the due data job in the private `vela-veri` repository |
+| Backup | on every push and Sundays 04:23 | copies the main branch and the `kayit/` branches to the private backup repository |
+| Real data check | manual | separate trial |
 
-## Kullanım
+## Usage
 
-### Arayüz (web)
+### Interface (web)
 
-Yeni web arayüzü (grafik, izleme listesi; TradingView benzeri):
+The web interface (chart, watch list; similar to TradingView):
 
 ```bash
-python -m vela.web          # http://127.0.0.1:8000 açılır; sadece bu bilgisayardan erişilir
+python -m vela.web          # opens http://127.0.0.1:8000; reachable only from this computer
 ```
 
-Windows'ta kurulu Adiutorius aynı arayüzü kendi penceresinde açar.
+On Windows, the installed Adiutorius opens the same interface in its own window.
 
-### Strateji fikirleri (yapay zeka)
+### Strategy ideas (AI)
 
-"Strateji fikirleri" sekmesi araştırma sayfasını açar. İsteği yazarsın (ör. "BIST30'da trendi takip eden
-stratejiler bul"); Gemini aday stratejiler yazar. Her aday sadece geliştirme döneminde test edilir. Final dönemi
-her aday için bir kez açılır.
+The "Strategy ideas" tab opens the research page. You write the request (for example "find trend-following strategies on BIST30"); Gemini writes candidate strategies. Each candidate is tested only on the development period. The final period is opened once per candidate.
 
-Gemini anahtarını sen eklersin; anahtar sadece bilgisayarında kalır ve depoya girmez:
+You add the Gemini key yourself; the key stays on your computer and never enters the repository:
 
-1. `anahtarlar.env` adlı bir metin dosyası oluştur. Yeri: `%LOCALAPPDATA%\Adiutorius` (kaynak koddan
-   çalışırken depo klasörü). Anahtar yokken araştırma sayfası dosyanın tam yolunu gösterir.
-2. İçine şu satırı yaz: `GEMINI_API_KEY=...` (Google AI Studio'daki ücretsiz anahtarın).
-3. İsteğe bağlı: ücretsiz kota dolunca ücretli anahtara geçilsin diye `GEMINI_UCRETLI_API_KEY=...` satırını da ekle.
-4. Uygulamayı yeniden başlat.
+1. Create a text file named `anahtarlar.env`. Its place: `%LOCALAPPDATA%\Adiutorius` (the repository folder when running from source). While there is no key, the research page shows the full path of the file.
+2. Write this line into it: `GEMINI_API_KEY=...` (your free key from Google AI Studio).
+3. Optional: so that a paid key is used when the free quota runs out, also add the line `GEMINI_UCRETLI_API_KEY=...`.
+4. Restart the application.
 
-Haber arşivi (isteğe bağlı): Nedensellik → "Başlıkları güncelle" gizli `vela-veri` deposundaki saatlik başlık arşivini
-de indirsin diye aynı dosyaya `VELA_VERI_ANAHTARI=...` satırını ekle. Anahtar GitHub → Settings → Developer settings →
-Fine-grained tokens'tan, sadece `vela-veri` deposu ve "Contents: Read-only" izniyle oluşturulur.
+News archive (optional): so that Causality → "Update headlines" also downloads the hourly headline archive from the private `vela-veri` repository, add the line `VELA_VERI_ANAHTARI=...` to the same file. Create the key at GitHub → Settings → Developer settings → Fine-grained tokens, only for the `vela-veri` repository and with the "Contents: Read-only" permission.
 
 ---
 
-Daha fazla bilgi için `HEDEF.md` dosyasını inceleyebilirsiniz.
+For more information see `HEDEF.md`.
