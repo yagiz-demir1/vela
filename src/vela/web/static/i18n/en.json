@@ -2645,7 +2645,26 @@
     "Olay günü tablosu (savaş ve siyaset haberleri) çıkarılamadı: programın savaş ve siyaset haberleri veri dosyası okunamadı (tablodaki sütunlar boş). Bu bir veri eksiğidir, ölçüm sonucu değildir. Programı son sürüme güncelle, sonra \"Veriyi güncelle\"ye bas.": "The event-day table (war and political news) could not be produced: the program's war and political news data file could not be read (the columns in the table are empty). This is missing data, not a measurement result. Update the program to the latest version, then press \"Update data\".",
     "Tablonda GDELT olay serileri boş (veri dosyası okunamadı): aşağıda yalnız jeopolitik risk endeksi ölçüldü. Programı son sürüme güncelle, sonra \"Veriyi güncelle\"ye bas.": "The GDELT event series in your table are empty (the data file could not be read): only the geopolitical risk index was measured below. Update the program to the latest version, then press \"Update data\".",
     "Tablonda jeopolitik risk endeksi boş (veri dosyası okunamadı): aşağıda yalnız GDELT olay serileri ölçüldü. Programı son sürüme güncelle, sonra \"Veriyi güncelle\"ye bas.": "The geopolitical risk index in your table is empty (the data file could not be read): only the GDELT event series were measured below. Update the program to the latest version, then press \"Update data\".",
-    "Veri tablosu programın eski bir sürümüyle kurulmuş: sonradan eklenen seriler (savaş ve siyaset haberleri gibi) içinde yok. Tablo şimdi kendiliğinden yeniden kuruluyor (birkaç dakika).": "The data table was built by an older version of the program: series added later (such as war and political news) are missing. The table is now being rebuilt automatically (a few minutes)."
+    "Veri tablosu programın eski bir sürümüyle kurulmuş: sonradan eklenen seriler (savaş ve siyaset haberleri gibi) içinde yok. Tablo şimdi kendiliğinden yeniden kuruluyor (birkaç dakika).": "The data table was built by an older version of the program: series added later (such as war and political news) are missing. The table is now being rebuilt automatically (a few minutes).",
+    "Haber arşivi": "News archive",
+    "Arşivi güncelle": "Update archive",
+    "Başlangıç tarihi": "Start date",
+    "Bitiş tarihi": "End date",
+    "Bölge": "Region",
+    "Daha eski başlıklar": "Older headlines",
+    "Sadece önemli": "Important only",
+    "Dünya ve Türkiye haber sitelerinden ve resmi kurumlardan toplanan başlıklar; her başlık bir kez sınıflanır (olay türü, bölge, önemli mi). En yeni üstte, her başlık kendi satırında; aynı olayın başlıkları şimdilik gruplanmaz ve satırın içi açılmaz. Başlığa tıklayınca kaynağı tarayıcıda açılır.": "Headlines collected from world and Turkish news sites and official institutions; each headline is classified once (event type, region, important or not). Newest on top, each headline on its own row; headlines of the same event are not grouped for now and rows do not expand. Click a headline to open its source in the browser.",
+    "Sınıflanmış haber başlıklarının arşivi: en yeni üstte, olay türü ve bölgesiyle": "Archive of classified news headlines: newest on top, with event type and region",
+    "Veri paketini şimdi eşitle (arşiv gizli depoda 4 saatte bir büyür; sadece değişen dosyalar iner)": "Sync the data pack now (the archive grows every 4 hours in the private repo; only changed files are downloaded)",
+    "Sınıflanmadı": "Not classified",
+    "Diğer (listede yok)": "Other (not in list)",
+    "Avrupa": "Europe",
+    "Asya": "Asia",
+    "Dünya geneli": "Worldwide",
+    "Haber arşivi yok: veri anahtarı yok (anahtarlar.env → VELA_VERI_ANAHTARI). Arşiv gizli veri deposundan iner.": "No news archive: no data key (anahtarlar.env → VELA_VERI_ANAHTARI). The archive is downloaded from the private data repository.",
+    "Haber arşivi henüz inmedi. \"Arşivi güncelle\"ye bas ya da biraz sonra yeniden aç.": "The news archive has not been downloaded yet. Press \"Update archive\" or reopen a little later.",
+    "Veri paketi eşitleniyor…": "Syncing the data pack…",
+    "Arşiv güncel.": "Archive is up to date."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -3402,6 +3421,8 @@
     "Her sembol tek başına; işlem maliyeti ve nakit faizi hariç. Al-tut'tan iyi sembol: {} / {}": "Each symbol on its own; excluding trading costs and cash interest. Symbols better than buy & hold: {1} / {2}",
     "Kaydedildi: {}": "Saved: {1}",
     "{} karşılaştırma birlikte düzeltildi; {} tanesi belirgin, {} tanesi belirti (tek başına p < 0,05 ama düzeltmeden geçmiyor).": "{1} comparisons corrected together; {2} are clear, {3} are hints (p < 0.05 on its own but not passing the correction).",
-    "İlk {} satır gösteriliyor (p sırasıyla).": "First {1} rows shown (by p)."
+    "İlk {} satır gösteriliyor (p sırasıyla).": "First {1} rows shown (by p).",
+    "Eşitlenemedi: {}": "Could not sync: {1}",
+    "Haber arşivi okunamadı: {}": "Could not read the news archive: {1}"
   }
 }

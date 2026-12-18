@@ -129,7 +129,9 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 
 Yağız'ın isteği: RSS akışları günde birkaç kez taransın, her başlık bir kez sınıflanıp olay kaydı olarak saklansın; program her seferinde yeniden sınıflamak yerine bu kaydı okusun ve yeterli geçmiş birikince bu olay türleri İlişki istatistiğinde neden olsun. Ek kaynaklar: resmi kurumlar, Türk ekonomi basını, Asya, ABD/Avrupa basını, Orta Doğu ve Rusya.
 
-## [ ] G-784: Haberler sayfasında Akış ve Arşiv bölümleri (Yağız 13.12)
+## [x] G-784: Haberler sayfasında Akış ve Arşiv bölümleri (Yağız 13.12)
+
+_18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sadece önemli" süzgeci olduğu için ayrı "Akış" bölümü gerekmedi. Yağız 18.12: satırın içi (özet, aynı olayın başlıkları) şimdilik açılmaz._
 
 **Hedef:** Haberler sayfasında "Akış" bölümü sınıflanmış haberleri en yeniden eskiye gösterir; "Başlıklar" bölümü arşiv olur ve bütün haber olay arşivine (`headline_archive.read`) tarih, bölge, olay türü, kaynak ve kelime süzgeciyle ulaşılır. Bölüm günde bir kendiliğinden, ayrıca düğmeyle yenilenir.
 

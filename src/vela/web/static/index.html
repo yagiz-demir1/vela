@@ -56,6 +56,7 @@
   <span class="kucuk-baslik">Haberler</span>
   <button type="button" id="sayfa-takvim" class="dugme" aria-pressed="false" title="Faiz kararları ve önemli veri açıklamaları: resmi tarihler ve açıklanan değerler">Ekonomik takvim</button>
   <button type="button" id="sayfa-basliklar" class="dugme" aria-pressed="false" title="Merkez bankası duyuruları ve şirket bildirimleri (KAP, SEC, NSM): başlık, kaynak ve zaman">Başlıklar</button>
+  <button type="button" id="sayfa-haber-arsivi" class="dugme" aria-pressed="false" title="Sınıflanmış haber başlıklarının arşivi: en yeni üstte, olay türü ve bölgesiyle">Haber arşivi</button>
 </nav>
 
 <div class="govde">
@@ -841,6 +842,39 @@
         <tbody><tr><td class="soluk-not" colspan="4">Yükleniyor…</td></tr></tbody>
       </table>
     </div>
+  </div>
+</section>
+
+<section id="haber-arsivi" class="arastirma" aria-label="Haber arşivi" hidden>
+  <div class="arastirma-ust">
+    <div class="arastirma-baslik-satiri">
+      <button type="button" id="haber-arsivi-geri" class="dugme">← Grafik</button>
+      <span class="kucuk-baslik">Haber arşivi</span>
+      <span id="haber-arsivi-sayilar" class="soluk-not"></span>
+      <span class="bosluk"></span>
+      <input type="search" id="haber-arsivi-ara" class="menu-arama" placeholder="Başlıkta ara…" autocomplete="off" aria-label="Başlıkta ara">
+      <label class="takvim-suzgec">Olay türü <select id="haber-arsivi-tur"><option value="">Hepsi</option></select></label>
+      <label class="takvim-suzgec">Bölge <select id="haber-arsivi-bolge"><option value="">Hepsi</option></select></label>
+      <label class="takvim-suzgec">Kaynak <select id="haber-arsivi-kaynak"><option value="">Hepsi</option></select></label>
+    </div>
+    <div class="arastirma-baslik-satiri">
+      <label class="takvim-suzgec">Başlangıç <input type="date" id="haber-arsivi-baslangic" class="kucuk-kontrol" aria-label="Başlangıç tarihi"></label>
+      <label class="takvim-suzgec">Bitiş <input type="date" id="haber-arsivi-bitis" class="kucuk-kontrol" aria-label="Bitiş tarihi"></label>
+      <label class="takvim-suzgec"><input type="checkbox" id="haber-arsivi-onemli"> Sadece önemli</label>
+      <span class="bosluk"></span>
+      <button type="button" id="haber-arsivi-guncelle" class="dugme" title="Veri paketini şimdi eşitle (arşiv gizli depoda 4 saatte bir büyür; sadece değişen dosyalar iner)">Arşivi güncelle</button>
+    </div>
+    <p class="soluk-not">Dünya ve Türkiye haber sitelerinden ve resmi kurumlardan toplanan başlıklar; her başlık bir kez sınıflanır (olay türü, bölge, önemli mi). En yeni üstte, her başlık kendi satırında; aynı olayın başlıkları şimdilik gruplanmaz ve satırın içi açılmaz. Başlığa tıklayınca kaynağı tarayıcıda açılır.</p>
+    <div id="haber-arsivi-durum" class="durum-satiri" role="status" data-durum="bos"></div>
+  </div>
+  <div class="aday-kolonu">
+    <div class="tablo-cercevesi">
+      <table id="haber-arsivi-tablosu" class="veri-tablosu aday-tablosu takvim-tablosu">
+        <thead><tr><th>Zaman</th><th>Olay türü</th><th>Bölge</th><th>Kaynak</th><th>Başlık</th></tr></thead>
+        <tbody><tr><td class="soluk-not" colspan="5">Yükleniyor…</td></tr></tbody>
+      </table>
+    </div>
+    <button type="button" id="haber-arsivi-daha" class="dugme" hidden>Daha eski başlıklar</button>
   </div>
 </section>
 

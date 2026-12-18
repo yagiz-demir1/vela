@@ -8,18 +8,29 @@ Başlık arşivi bu bilgisayarda: `veri/nedensellik/haberler.csv` (`VELA_NEDENSE
   ilk kelimesi şirket kodu: KAP "THYAO …", SEC "AAPL 8-K: …", NSM "AZN.L …"). `q` başlıkta arar (Türkçe harf ve
   büyük/küçük harf farkı yok). `total` süzgeçten geçen satır sayısı (limit'ten önce).
 - `POST /api/news/refresh`: gizli arşiv (anahtar varsa) + resmi akışlar + KAP/NSM (30 dakikada bir), `news_sync`.
+
+Haberler → Haber arşivi (G-784, Yağız 18.12: "haber kısmına arşiv ekleyelim ve kodu olan haberlerin içi açılmasın
+şimdilik ama tarih sıralamayla orda dursun"): veri paketindeki sınıflanmış haber olay arşivi (`headline_archive`,
+gizli depoda 4 saatte bir büyür, `pack_sync` indirir).
+
+- `GET /api/news/archive?q=&type=&region=&source=&important=&since=&until=&limit=`: en yeni üstte (yayın zamanı,
+  yoksa görülme zamanı). Her başlık kendi satırıdır: aynı olayın (`event`) başlıkları gruplanmaz, özet gönderilmez
+  (satırın "içi" açılmaz). `missing`: arşiv yoksa nedeni ("anahtar": veri anahtarı yok, "inmedi": henüz inmedi).
+- `POST /api/news/archive/refresh`: veri paketini hemen eşitler (sadece değişen dosyalar iner).
 """
 
 from __future__ import annotations
 
+import threading
 from functools import partial
 from pathlib import Path
 from typing import Callable
 
+import pandas as pd
 from fastapi import FastAPI, Query, Request
 
-from vela.causal import workspace
-from vela.data import news, news_sync
+from vela.causal import events, headline_archive, headline_log, workspace
+from vela.data import news, news_sync, pack_sync
 
 MAX_LIMIT = 2000
 _FOLD = str.maketrans("çğıöşüâîûÇĞIİÖŞÜ", "cgiosuaiucgiiosu")
@@ -40,6 +51,82 @@ def matches_symbol(source: str, title: str, symbol: str) -> bool:
     first = str(title or "").split(" ", 1)[0].upper()
     symbol = symbol.upper()
     return first in {symbol, symbol.split(".", 1)[0]}
+
+
+ARCHIVE_LIMIT = 500
+OTHER_TITLE = "Diğer (listede yok)"
+UNLABELLED = "sinifsiz"  # türü boş satır (model etiketlemedi ya da sınıflama bekliyor): süzgeçte seçilebilsin diye kod
+UNLABELLED_TITLE = "Sınıflanmadı"
+_ARCHIVE_MEMO: dict[str, tuple[str, pd.DataFrame]] = {}  # klasör → (içerik listesinin özetleri, tablo)
+_ARCHIVE_LOCK = threading.Lock()
+
+
+def type_titles() -> dict[str, str]:
+    titles = {row["type"]: row["title"] for row in events.news_catalog()}
+    return {**titles, events.OTHER: OTHER_TITLE, UNLABELLED: UNLABELLED_TITLE}
+
+
+def archive_table(folder: Path) -> pd.DataFrame | None:
+    """Arşivin bütün satırları, en yeni üstte ve `time`, `folded` sütunlarıyla; arşiv yoksa None. İçerik listesi
+    değişmedikçe dosyalar yeniden okunmaz."""
+    files = headline_archive.read_manifest(folder)["files"]
+    if not files:
+        return None
+    stamp = "|".join(f"{name}:{entry.get('sha256')}" for name, entry in sorted(files.items()))
+    with _ARCHIVE_LOCK:
+        memo = _ARCHIVE_MEMO.get(str(folder))
+        if memo and memo[0] == stamp:
+            return memo[1]
+        frame = headline_archive.read(folder)
+        frame = frame.assign(type=frame["type"].where(frame["type"] != "", UNLABELLED))
+        frame = frame.assign(time=frame["published_utc"].where(frame["published_utc"] != "", frame["seen_utc"]))
+        frame = frame.assign(folded=[fold(title) for title in frame["title"]])
+        frame = frame.sort_values(["time", "seen_utc"], ascending=False, kind="stable").reset_index(drop=True)
+        _ARCHIVE_MEMO[str(folder)] = (stamp, frame)
+        return frame
+
+
+def _counts(column: pd.Series, titles: dict[str, str]) -> list[dict]:
+    counts = column.value_counts()
+    return [{"code": code, "title": titles.get(code, code), "n": int(n)} for code, n in counts.items()]
+
+
+def _archive_row(raw, types: dict[str, str]) -> dict:
+    return {"time": raw.time, "date": raw.date, "type": raw.type, "type_title": types.get(raw.type, raw.type),
+            "region": raw.region, "region_title": headline_log.REGIONS.get(raw.region, raw.region),
+            "source": raw.source, "title": raw.title, "url": raw.url, "important": raw.important == "1"}
+
+
+def archive_list(folder: Path, *, q: str = "", kind: str = "", region: str = "", source: str = "",
+                 important: bool = False, since: str = "", until: str = "", limit: int = ARCHIVE_LIMIT) -> dict:
+    frame = archive_table(folder)
+    if frame is None:
+        return {"rows": [], "total": 0, "types": [], "regions": [], "sources": [], "first": None, "last": None,
+                "missing": "anahtar" if not news_sync.token() else "inmedi"}
+    types = type_titles()
+    part = frame
+    if kind:
+        part = part[part["type"] == kind]
+    if region:
+        part = part[part["region"] == region]
+    if source:
+        part = part[part["source"] == source]
+    if important:
+        part = part[part["important"] == "1"]
+    if since:
+        part = part[part["date"] >= since]
+    if until:
+        part = part[part["date"] <= until]
+    needle = fold(q).strip()
+    if needle:
+        part = part[part["folded"].str.contains(needle, regex=False)]
+    dates = frame["date"][frame["date"] != ""]
+    return {"rows": [_archive_row(raw, types) for raw in part.head(limit).itertuples(index=False)],
+            "total": int(len(part)), "types": _counts(frame["type"], types),
+            "regions": _counts(frame["region"][frame["region"] != ""], headline_log.REGIONS),
+            "sources": sorted(frame["source"].unique().tolist()),
+            "first": dates.min() if len(dates) else None, "last": dates.max() if len(dates) else None,
+            "missing": None}
 
 
 def _row(raw: dict) -> dict:
@@ -81,3 +168,16 @@ def register_news_routes(app: FastAPI, *, check_own_page: Callable[[Request], No
         warning = ("Okunamayan başlık kaynakları: " + "; ".join(f"{code} ({reason})" for code, reason in failed.items())
                    if failed else None)
         return {"note": news_sync.note(summary), "warning": warning}
+
+    @app.get("/api/news/archive")
+    def news_archive(q: str = "", type: str = "", region: str = "", source: str = "",  # noqa: A002
+                     important: bool = False, since: str = "", until: str = "",
+                     limit: int = Query(ARCHIVE_LIMIT, ge=1, le=MAX_LIMIT)) -> dict:
+        return archive_list(pack_sync.default_dir(), q=q, kind=type, region=region, source=source,
+                            important=important, since=since, until=until, limit=limit)
+
+    @app.post("/api/news/archive/refresh")
+    def news_archive_refresh(request: Request) -> dict:
+        check_own_page(request)
+        state = pack_sync.sync(force=True)
+        return {"error": state.get("error") or ""}
