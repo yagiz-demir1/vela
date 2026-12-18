@@ -23,6 +23,7 @@
   --kenar-koyu: #4a4a4a;
   --secili-satir: #1b1f26;
   --kaydirma: #3d3d3d; --kaydirma-ust: #555555;
+  --ozet-1: #338ced; --ozet-2: #e76624; --ozet-3: #00a888; --ozet-4: #d28e05; --ozet-5: #e24d8b; --ozet-6: #0aac23; --ozet-diger: #6b6b6b; /* haber arşivi özet grafiği (18.12) */
 }
 :root[data-tema="acik"] {
   --zemin: #ffffff;
@@ -46,6 +47,7 @@
   --kenar-koyu: #b9b9c0;
   --secili-satir: #eaf0fb;
   --kaydirma: #c4c4ca; --kaydirma-ust: #a2a2aa;
+  --ozet-1: #257de0; --ozet-2: #f47230; --ozet-3: #00b894; --ozet-4: #f2a600; --ozet-5: #ee7fac; --ozet-6: #008a17; --ozet-diger: #a8a8a8;
 }
 
 * { box-sizing: border-box; }
@@ -744,13 +746,14 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .olay-isareti.bilanco.yukari { background: var(--yukari); color: #0b0b0b; }
 .olay-isareti.bilanco.asagi { background: var(--asagi); color: #0b0b0b; }
 .olay-isareti.haber { background: #4dd0e1; }
+.olay-isareti.arsiv { background: #ee7fac; }
 .olay-isareti:hover { outline: 2px solid var(--parlak); }
 .olay-detayi:has(.olay-haber) { max-width: 440px; max-height: 260px; overflow-y: auto; }
 .olay-haber { display: block; margin: 2px 0; color: var(--yazi); text-decoration: none; line-height: 1.35; }
 .olay-haber:hover { text-decoration: underline; }
 .olay-detayi {
   position: absolute; z-index: 30; min-width: 190px; max-width: 260px; padding: 8px 10px; display: flex; flex-direction: column; gap: 8px;
-  background: var(--kontrol); border: 1px solid var(--kenar-koyu); border-radius: 6px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5); font-size: 12px;
+  background: var(--kontrol); border: 1px solid var(--kenar-koyu); border-radius: 6px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5); font-size: 12px; max-height: 320px; overflow-y: auto;
 }
 .olay-baslik { color: var(--parlak); font-weight: 600; margin-bottom: 4px; }
 .olay-satir { display: flex; justify-content: space-between; gap: 16px; color: var(--ikincil); }
@@ -1063,3 +1066,14 @@ body.grafik-buyuk :is(.ust, .alt-baslik, #alt-panel, .izleme) { display: none !i
 .aday-kayit { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .aday-kayit .aday-kayit-adi { flex: 1 1 160px; min-width: 0; }
 .kayit-dugmeleri { display: flex; gap: 4px; justify-content: flex-end; }
+
+/* Haberler → Haber arşivi: önemli olay sayısı özet grafiği (Yağız 18.12) */
+.arsiv-ozet { margin: 6px 0 2px; }
+.arsiv-ozet-ust { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.arsiv-ozet-lejant { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--soluk); }
+.arsiv-ozet-lejant span { display: inline-flex; align-items: center; gap: 4px; }
+.arsiv-ozet-lejant i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.arsiv-ozet svg { display: block; width: 100%; height: 120px; }
+.arsiv-ozet svg text { fill: var(--soluk); font-size: 10px; }
+.arsiv-ozet svg .eksen { stroke: var(--kenar); stroke-width: 1; }
+.arsiv-ozet svg rect:hover { opacity: 0.8; }
