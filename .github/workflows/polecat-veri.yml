@@ -1,0 +1,80 @@
+name: POLECAT olay sayıları
+
+# G-801 (Yağız 13.12: geçmiş olay arşivleri): POLECAT olay kayıtlarından günlük sayılar (python -m vela.data.polecat).
+# Kaynak: Harvard Dataverse, doi:10.7910/DVN/AJGVIT, CC0. Yedi yıl dosyası (toplam 1,2 GB) indirilir; depoya ham kayıt
+# girmez, sadece günlük sayılar (veri/jeopolitik/polecat.csv).
+# Veri seti dondu (sürüm 62, 2024-08-16): zamanlanmış çalışma yoktur. İş, modül değişince öneride ya da elle çalışır;
+# dosyayı geçici klasörde yeniden kurar, ölçümü özete yazar ve dosyayı günlüğe ve ek olarak verir. Depoya yazmaz:
+# kurulan dosya öneriye elle eklenir (özetteki sha256 ile karşılaştırılır).
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "src/vela/data/polecat.py"
+      - ".github/workflows/polecat-veri.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: polecat-veri-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kur:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Paketler
+        run: python -m pip install --disable-pip-version-check -q -r requirements.txt -e .
+
+      - name: Dosyayı kur ve ölç
+        env:
+          VELA_JEOPOLITIK_DIR: /tmp/polecat
+        run: |
+          set +e
+          mkdir -p /tmp/polecat
+          python -u -m vela.data.polecat > /tmp/olcum.txt 2>&1
+          kod=$?
+          cat /tmp/olcum.txt
+          { echo "### POLECAT olay sayıları"; echo '```'; cat /tmp/olcum.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if [ -f /tmp/polecat/polecat.csv ]; then
+            echo "sha256: $(sha256sum /tmp/polecat/polecat.csv | cut -d' ' -f1), satır: $(wc -l < /tmp/polecat/polecat.csv)" | tee -a "$GITHUB_STEP_SUMMARY"
+            depodaki=veri/jeopolitik/polecat.csv
+            if [ -f "$depodaki" ]; then
+              if cmp -s "$depodaki" /tmp/polecat/polecat.csv; then
+                echo "Depodaki dosya kaynaktan kurulanla aynı." | tee -a "$GITHUB_STEP_SUMMARY"
+              else
+                echo "Depodaki dosya kaynaktan kurulandan FARKLI." | tee -a "$GITHUB_STEP_SUMMARY"
+                kod=1
+              fi
+            fi
+          fi
+          exit $kod
+
+      - name: Dosya (günlükte; sandık ek dosyayı indiremezse buradan alınır)
+        if: ${{ !cancelled() }}
+        run: |
+          if [ -f /tmp/polecat/polecat.csv ]; then
+            echo "DOSYA_BASLA"
+            gzip -9 -c /tmp/polecat/polecat.csv | base64 -w 120
+            echo "DOSYA_SON"
+          fi
+
+      - name: Dosya (ek)
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: polecat
+          path: /tmp/polecat/polecat.csv
+          if-no-files-found: ignore
+          retention-days: 7
