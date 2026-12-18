@@ -5816,3 +5816,19 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Dokunulacak dosyalar:** `src/vela/web/research_api.py`, `src/vela/web/static/js/research-symbols.js`, `src/vela/web/static/js/api.js`, `src/vela/web/static/index.html`, `src/vela/web/static/i18n/{en,de}.json`, `veri/semboller.csv` (ES=F, NQ=F, YM=F, RTY=F), `tests/test_research_api.py`, `tests/tarayici/test_arastirma.py`
 
 **Kapsam dışı:** Vade geçişi düzeltilmiş (back-adjusted) vadeli serileri, kaldıraç/teminat hesabı, döviz sepeti, geçmiş üyelikle (point-in-time) hisse listesi.
+
+## [x] G-807: Kayıtlı stratejiyi sanal portföyde takibe al
+
+**Hedef:** Strateji fikirleri → Kayıtlı stratejiler tablosundan bir strateji tek düğmeyle kağıt işlem kaydına girer ve açık takiplerin sonucu aynı sayfada görünür.
+
+**Bitme şartı (test):**
+- `POST /api/paper` `{"strategy", "discovery": true}` stratejiyi kodundaki keşif listesiyle takibe alır; keşif listesi yoksa 400
+- Aynı strateji aynı listede açık takipteyse 409; başka listede ya da durdurulduktan sonra yeniden alınabilir
+- `paper.summary` aynı kayıtlı günlerde al-tut getirisini (`bench_return`) verir; kayıt yokken `None`
+- Tarayıcı: satırdaki "Takibe al" → tablonun altındaki özette başlangıç, liste, gün, getiri, al-tut, fark; "Durdur" takibi kapatır
+
+**Dokunulacak dosyalar:** `src/vela/forward/paper.py`, `src/vela/web/paper_api.py`, `src/vela/web/static/js/research-saved.js`, `src/vela/web/static/js/research.js`, `src/vela/web/static/js/api.js`, `src/vela/web/static/index.html`, `src/vela/web/static/i18n/*.json`, `tests/test_paper.py`, `tests/tarayici/test_kagit_islem.py`
+
+**Kapsam dışı:** 12.12'de kaldırılan İleri test / kağıt işlem ekranını geri getirmek; takip ayrıntı sayfası.
+
+**Örnek girdi → çıktı:** "Takibe al" (keşif listesi Emtia) → özet satırı `Keşifli · Emtia · 02.11.2026 · 0 · – · – · –`

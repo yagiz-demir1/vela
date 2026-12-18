@@ -15,22 +15,6 @@ Onaylanan ekran taslağında üç ekran var: grafik ve atölye, yapay zeka araş
 
 Gerekçe ve bilinen sınırlar `KARARLAR.md`'de (18.12 · Strateji atölyesi). Bu beş görev bitene kadar yeni veri kaynağı ya da yeni ekran önerilmez (Yağız açıkça isterse yapılır).
 
-## [x] G-807: Kayıtlı stratejiyi sanal portföyde takibe al
-
-**Hedef:** Strateji fikirleri → Kayıtlı stratejiler tablosundan bir strateji tek düğmeyle kağıt işlem kaydına girer ve açık takiplerin sonucu aynı sayfada görünür.
-
-**Bitme şartı (test):**
-- `POST /api/paper` `{"strategy", "discovery": true}` stratejiyi kodundaki keşif listesiyle takibe alır; keşif listesi yoksa 400
-- Aynı strateji aynı listede açık takipteyse 409; başka listede ya da durdurulduktan sonra yeniden alınabilir
-- `paper.summary` aynı kayıtlı günlerde al-tut getirisini (`bench_return`) verir; kayıt yokken `None`
-- Tarayıcı: satırdaki "Takibe al" → tablonun altındaki özette başlangıç, liste, gün, getiri, al-tut, fark; "Durdur" takibi kapatır
-
-**Dokunulacak dosyalar:** `src/vela/forward/paper.py`, `src/vela/web/paper_api.py`, `src/vela/web/static/js/research-saved.js`, `src/vela/web/static/js/research.js`, `src/vela/web/static/js/api.js`, `src/vela/web/static/index.html`, `src/vela/web/static/i18n/*.json`, `tests/test_paper.py`, `tests/tarayici/test_kagit_islem.py`
-
-**Kapsam dışı:** 12.12'de kaldırılan İleri test / kağıt işlem ekranını geri getirmek; takip ayrıntı sayfası.
-
-**Örnek girdi → çıktı:** "Takibe al" (keşif listesi Emtia) → özet satırı `Keşifli · Emtia · 02.11.2026 · 0 · – · – · –`
-
 ## [ ] G-808: Yapay zekâ denemesinin maliyetini ölç
 
 **Hedef:** Her araştırma oturumunun model isteği sayısı ve tahmini USD maliyeti, cevaplardaki belirteç sayılarından hesaplanıp görünür.
