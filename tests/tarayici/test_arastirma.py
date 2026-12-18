@@ -328,7 +328,7 @@ def test_research_on_the_index_itself_is_a_separate_choice(app):
     group = app.page.locator('#arastirma-evren optgroup[data-grup="endeks"] option')
     values = [group.nth(i).get_attribute("value") for i in range(group.count())]
     assert "__endeks__:NASDAQ100" in values and not any(v.endswith(":Emtia") for v in values)
-    assert not app.page.is_visible("#arastirma-endeks-notu")
+    assert "^NDX" not in app.page.inner_text("#arastirma-endeks-notu")  # G-806: hisse listesinde iyimserlik uyarısı var
     app.page.select_option("#arastirma-evren", "__endeks__:NASDAQ100")
     assert "^NDX" in app.page.inner_text("#arastirma-endeks-notu")  # al-tut endeksin kendisi; temettü notu
     app.page.fill("#arastirma-istegi", "Endekste düşüşte nakde geçen stratejiler bul")
@@ -344,3 +344,32 @@ def test_research_on_the_index_itself_is_a_separate_choice(app):
         app.open_workshop("arastirma")
     app._wait("() => document.getElementById('arastirma-evren').value === '__endeks__:NASDAQ100'", None, 10_000,
               "Endeks seçimi geri gelmedi")
+
+
+def test_research_by_asset_type_and_stock_list_warning(app):
+    """G-806 (Yağız 18.12): hisse listesi yerine varlık türü (endeksler, emtialar, vadeliler) sabit sepet olarak seçilir;
+    hisse listesi seçiliyken bugünkü üyelerin iyimser sonuç verdiği yazılır."""
+    open_research(app)
+    group = app.page.locator('#arastirma-evren optgroup[data-grup="tur"] option')
+    values = [group.nth(i).get_attribute("value") for i in range(group.count())]
+    assert values == ["__tur__:endeksler", "__tur__:emtialar", "__tur__:vadeliler"]
+    assert "NVDA" in app.page.inner_text("#arastirma-endeks-notu")  # varsayılan BIST30 hisseleri: uyarı görünür
+    app.page.select_option("#arastirma-evren", "Emtia")
+    assert not app.page.is_visible("#arastirma-endeks-notu")
+    app.page.select_option("#arastirma-evren", "__tur__:vadeliler")
+    note = app.page.inner_text("#arastirma-endeks-notu")
+    assert "sabit" in note and "vade" in note.lower()
+    app.page.fill("#arastirma-istegi", "Trendde kalan, düşüşte nakde geçen stratejiler bul")
+    app.page.click("#arastirma-ayarlar-dugmesi")
+    app.page.fill("#arastirma-butce", "2")
+    app.page.click("#arastirma-baslat")
+    app._wait("() => ['bitti', 'hata', 'durduruldu'].includes(document.getElementById('arastirma-durum').dataset.durum)",
+              None, RESEARCH_TIMEOUT, "Araştırma bitmedi")
+    assert app.page.get_attribute("#arastirma-durum", "data-durum") == "bitti", app.page.inner_text("#arastirma-durum")
+    assert "Evren: Vadeliler (" in app.page.inner_text("#arastirma-durum")
+    app.open()  # seçim saklanır
+    if not app.page.is_visible("#arastirma"):
+        app.open_workshop("arastirma")
+    app._wait("() => document.getElementById('arastirma-evren').value === '__tur__:vadeliler'", None, 10_000,
+              "Varlık türü seçimi geri gelmedi")
+    assert app.problems == []

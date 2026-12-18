@@ -221,3 +221,41 @@ def test_research_on_the_index_itself_tests_only_the_index(make):
 def test_index_option_without_an_index_is_rejected(make):
     response = start(make(), universe="Emtia", on_index=True)
     assert response.status_code == 400 and "endeks" in response.json()["detail"]
+
+
+# --- G-806: varlık türüne göre sabit sepet (Yağız 18.12: "endeks içine değil de hisse, endeks, emtia ve vadeliler bazlı
+# test etmeli": bugünkü üyeler geçmişe taşınınca sonradan yükselen şirketler, ör. NVDA, baştan sepette olur) ---
+
+
+def test_asset_types_are_fixed_baskets_without_stocks(make):
+    types = {t["key"]: t for t in make().get("/api/research/asset-types").json()}
+    assert list(types) == ["endeksler", "emtialar", "vadeliler"]
+    indexes, commodities, futures = (types[k]["symbols"] for k in ("endeksler", "emtialar", "vadeliler"))
+    assert {"^GSPC", "^NDX", "^GDAXI", "XU100.IS"} <= set(indexes)
+    assert not {"^VIX", "DX-Y.NYB"} & set(indexes)  # VIX alınıp tutulamaz; dolar endeksi hisse endeksi değil
+    assert not any(s.endswith("=F") for s in indexes)
+    assert {"GC=F", "CL=F"} <= set(commodities)
+    assert {"ES=F", "NQ=F", "GC=F", "CL=F"} <= set(futures) and all(s.endswith("=F") for s in futures)
+    assert all(t["count"] == len(t["symbols"]) and t["name"] for t in types.values())
+
+
+def test_universes_say_which_lists_are_stocks(make):
+    universes = {u["name"]: u for u in make().get("/api/research/universes").json()}
+    assert universes["NASDAQ100"]["stocks"] is True and universes["SP100"]["stocks"] is True
+    assert universes["Emtia"]["stocks"] is False
+
+
+def test_research_on_an_asset_type_tests_the_whole_basket(make):
+    client = make()
+    response = start(client, universe="", asset_type="endeksler")
+    assert response.status_code == 200, response.text
+    data = wait_done(client, response.json()["session_id"])
+    assert data["session"]["status"] == "bitti"
+    expected = next(t for t in client.get("/api/research/asset-types").json() if t["key"] == "endeksler")
+    assert data["session"]["universe"] == expected["symbols"]
+    assert data["session"]["universe_name"] == f"Endeksler ({expected['count']} sembol)"
+
+
+def test_unknown_asset_type_is_rejected(make):
+    response = start(make(), universe="", asset_type="kripto")
+    assert response.status_code == 400 and "varlık türü" in response.json()["detail"]

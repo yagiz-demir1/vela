@@ -5802,3 +5802,17 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Dokunulacak dosyalar:** `src/vela/web/research_api.py`, `src/vela/web/static/js/research-symbols.js`, `src/vela/web/static/index.html`, `src/vela/web/static/i18n/{en,de}.json`, `tests/test_research_api.py`, `tests/tarayici/test_arastirma.py`
 
 **Kapsam dışı:** ETF'ler (QQQ, SPY: sembol listesinde yok), temettü dahil (toplam getiri) endeks, S&P 100 endeksi (^OEX listede yok).
+
+## [x] G-806: Strateji fikirleri varlık türüne göre sabit sepette test edilir
+
+**Hedef:** "Test edilecek semboller" kutusunda "Varlık türüne göre (sabit sepet)" grubu vardır: Endeksler, Emtialar, Vadeliler. Sepetler sabittir; bugünkü endeks üyelerini geçmişe taşıma yanılgısı (2000'de endekste olmayan NVDA'nın baştan sayılması) yoktur. Hisse listesi seçiliyken bu iyimserlik yazılır (Yağız 18.12: "endeks içine değil de bu tabloyu hisse, endeks, emtia ve vadeliler bazlı test etmeli").
+
+**Bitme şartı (test):**
+- `GET /api/research/asset-types` üç sepeti verir; Endeksler'de VIX, dolar endeksi ve `=F` yok; Vadeliler'de sadece `=F` (emtia + ES/NQ/YM/RTY).
+- `GET /api/research/universes` her liste için `stocks` verir.
+- `POST /api/research/start` `asset_type` ile sepetin tamamını test eder; oturum adı "Endeksler (N sembol)"; bilinmeyen tür 400.
+- Sayfada ayrı grup; hisse listesinde NVDA uyarısı, sepette vade notu; seçim saklanır.
+
+**Dokunulacak dosyalar:** `src/vela/web/research_api.py`, `src/vela/web/static/js/research-symbols.js`, `src/vela/web/static/js/api.js`, `src/vela/web/static/index.html`, `src/vela/web/static/i18n/{en,de}.json`, `veri/semboller.csv` (ES=F, NQ=F, YM=F, RTY=F), `tests/test_research_api.py`, `tests/tarayici/test_arastirma.py`
+
+**Kapsam dışı:** Vade geçişi düzeltilmiş (back-adjusted) vadeli serileri, kaldıraç/teminat hesabı, döviz sepeti, geçmiş üyelikle (point-in-time) hisse listesi.

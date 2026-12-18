@@ -2,13 +2,28 @@
 // Evren kutusunda hazır listeler (endeksler, Emtia, izleme listeleri) ve "Kendi seçimim" vardır. Kendi seçiminde
 // aramalı listeden tek tek hisse eklenir; seçim ve evren `vela.` anahtarlarıyla saklanır (kalici.js dosyaya yazar).
 // G-805 (Yağız 18.12): ayrı grupta "Endeksin kendisi": listenin hisseleri yerine endeksi tek sembol olarak test edilir.
+// G-806 (Yağız 18.12): "Varlık türüne göre" grubu: endeksler, emtialar, vadeliler sabit sepet olarak test edilir.
+// Hisse listesi seçiliyken bugünkü üyelerin geçmişe taşındığı (sonuç iyimser) yazılır.
 
-import { fetchSymbols, fetchUniverses } from './api.js';
+import { fetchAssetTypes, fetchSymbols, fetchUniverses } from './api.js';
 import { $, element } from './dom.js';
 import { searchable } from './select-search.js';
 
 export const OWN_PICK = '__secim__';
 const ON_INDEX = '__endeks__:'; // G-805: listenin endeksinin kendisi (ör. `__endeks__:NASDAQ100` → ^NDX)
+const ASSET_TYPE = '__tur__:'; // G-806: varlık türü sepeti (ör. `__tur__:vadeliler`)
+const STOCK_NOTE = 'Liste bugünkü üyelerden oluşur: geçmişte endekste olmayıp sonradan yükselip giren şirketler '
+  + '(ör. NVDA) baştan sepette sayılır. Fikirler de al-tut da bu yüzden iyimser çıkar; tarafsız karşılaştırma için '
+  + 'varlık türünü ya da endeksin kendisini seç.';
+const ASSET_NOTES = {
+  endeksler: 'Sepet sabittir (sonradan yükseleni seçme yanılgısı yok); her endeks eşit ağırlıklı, al-tut aynı '
+    + 'sepeti alıp tutmaktır. Fiyat endeksleridir: temettüler dahil değil; her endeks kendi para biriminde.',
+  emtialar: 'Sepet sabittir (sonradan yükseleni seçme yanılgısı yok); her emtia eşit ağırlıklı, al-tut aynı sepeti '
+    + 'alıp tutmaktır. Fiyatlar en yakın vadeli sözleşmedir: vade geçişindeki fark hesaba girmez.',
+  vadeliler: 'Sepet sabittir (sonradan yükseleni seçme yanılgısı yok): emtia ve endeks vadelileri eşit ağırlıklı, '
+    + 'al-tut aynı sepeti alıp tutmaktır. Fiyatlar en yakın vadeli sözleşmedir: vade geçişindeki fark ve kaldıraç '
+    + 'hesaba girmez.',
+};
 const UNIVERSE_KEY = 'vela.arastirma.evren';
 const PICKED_KEY = 'vela.arastirma.semboller'; // JSON dizi
 const MAX_PICKED = 50; // sunucudaki sınırla aynı
@@ -88,21 +103,35 @@ function showPicker() {
   if (own) loadSymbolOptions();
   const note = $('arastirma-endeks-notu');
   const option = select.selectedOptions[0];
-  note.hidden = !select.value.startsWith(ON_INDEX);
-  if (!note.hidden) {
-    note.textContent = `Fikirler sadece ${option.dataset.endeks} üzerinde test edilir (tek sembol); al-tut da `
+  let text = '';
+  if (select.value.startsWith(ON_INDEX)) {
+    text = `Fikirler sadece ${option.dataset.endeks} üzerinde test edilir (tek sembol); al-tut da `
       + 'endeksi alıp tutmaktır. Endeks fiyat endeksidir: temettüler dahil değil.';
+  } else if (select.value.startsWith(ASSET_TYPE)) {
+    text = ASSET_NOTES[select.value.slice(ASSET_TYPE.length)] ?? '';
+  } else if (option?.dataset.hisse === '1') {
+    text = STOCK_NOTE;
   }
+  note.hidden = !text;
+  note.textContent = text;
 }
 
 /** Evren kutusunu doldurur (bir kez) ve kayıtlı seçimi geri yükler. */
 export async function loadUniverses() {
   const select = $('arastirma-evren');
   if (select.options.length > 0) return;
-  const universes = await fetchUniverses().catch(() => []);
+  const [universes, types] = await Promise.all([fetchUniverses().catch(() => []), fetchAssetTypes().catch(() => [])]);
   const own = element('option', '', 'Kendi seçimim (tek ya da birkaç hisse)');
   own.value = OWN_PICK;
   select.append(own);
+  const byType = element('optgroup');
+  byType.label = 'Varlık türüne göre (sabit sepet, eşit ağırlıklı)';
+  byType.dataset.grup = 'tur';
+  for (const type of types) {
+    const option = element('option', '', `${type.name} (${type.count})`);
+    option.value = ASSET_TYPE + type.key;
+    byType.append(option);
+  }
   const lists = element('optgroup');
   lists.label = 'Listenin hisseleri (eşit ağırlıklı)';
   lists.dataset.grup = 'liste';
@@ -112,6 +141,7 @@ export async function loadUniverses() {
   for (const universe of universes) {
     const option = element('option', '', `${universe.name} (${universe.count})`);
     option.value = universe.name;
+    if (universe.stocks) option.dataset.hisse = '1';
     lists.append(option);
     if (universe.index) {
       const whole = element('option', '', `${universe.index_name} (${universe.index})`);
@@ -120,6 +150,7 @@ export async function loadUniverses() {
       indexes.append(whole);
     }
   }
+  if (byType.children.length) select.append(byType);
   select.append(lists);
   if (indexes.children.length) select.append(indexes);
   let saved = null;
@@ -129,10 +160,12 @@ export async function loadUniverses() {
   showPicker();
 }
 
-/** Başlatma isteğinin evren alanları: `{universe}`, `{universe, on_index: true}` ya da `{universe: '', symbols}`. */
+/** Başlatma isteğinin evren alanları: `{universe}`, `{universe, on_index: true}`, `{universe: '', asset_type}` ya da
+ * `{universe: '', symbols}`. */
 export function universeRequest() {
   const universe = $('arastirma-evren').value;
   if (universe === OWN_PICK) return { universe: '', symbols: [...state.picked] };
+  if (universe.startsWith(ASSET_TYPE)) return { universe: '', asset_type: universe.slice(ASSET_TYPE.length) };
   if (universe.startsWith(ON_INDEX)) return { universe: universe.slice(ON_INDEX.length), on_index: true };
   return { universe };
 }

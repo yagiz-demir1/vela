@@ -159,6 +159,7 @@ async function sendJson(method, url, payload) {
 
 export const fetchResearchKeys = () => getJson('/api/research/keys');
 export const fetchUniverses = () => getJson('/api/research/universes');
+export const fetchAssetTypes = () => getJson('/api/research/asset-types');
 export const fetchResearchSessions = () => getJson('/api/research/sessions');
 export const fetchResearch = (id) => getJson(`/api/research/${encodeURIComponent(id)}`);
 export const startResearch = (payload) => sendJson('POST', '/api/research/start', payload);
