@@ -9,7 +9,7 @@ import pytest
 
 from vela.causal import ask as ask_module
 from vela.causal import forward, propose, sectors, trials
-from vela.data import gdelt, ucdp
+from vela.data import gdelt, polecat, ucdp
 from vela.research import gemini
 
 
@@ -142,6 +142,15 @@ def test_conflict_death_series_are_not_offered_as_causes():
         panel[column] = np.linspace(1, 5, len(panel))
     names = propose._names(propose.allowed_columns(panel, _symbols(), allow_stocks=True))
     assert not names & set(ucdp.PANEL_COLUMNS) and not any(c.startswith(ucdp.PANEL_PREFIX) for c in names)
+
+
+def test_polecat_series_are_not_offered_as_causes():
+    """G-801: POLECAT kaydı 2024 ortasında biter (yeni gün gelmez): neden listesine ve aday havuzuna girmez."""
+    panel = _panel(n=600)
+    for column in polecat.PANEL_COLUMNS:
+        panel[column] = np.linspace(1, 5, len(panel))
+    names = propose._names(propose.allowed_columns(panel, _symbols(), allow_stocks=True))
+    assert not names & set(polecat.PANEL_COLUMNS) and not any(c.startswith(polecat.PANEL_PREFIX) for c in names)
 
 
 def test_prompt_history_shows_discovery_only(logs):

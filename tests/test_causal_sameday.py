@@ -91,6 +91,17 @@ def test_conflict_death_series_are_not_measured_as_same_day_news():
     assert sameday.run(only, "close:BZ=F") == {"missing": "veri"}
 
 
+def test_polecat_series_are_not_measured_as_same_day_news():
+    """G-801: POLECAT kaydı 2024 ortasında dondu; olay günü ölçümü yaşayan haber serileriyle (GPR, GDELT) kalır."""
+    panel = _panel(effect=0.06)
+    panel["jeopolitik:polecat_catisma_ortadogu"] = panel["jeopolitik:gpr_eylem"]
+    result = sameday.run(panel, "close:BZ=F")
+    assert result["series"] == 2 and result["tests"] == 8
+    assert all(not row["cause"]["column"].startswith("jeopolitik:polecat_") for row in result["rows"])
+    only = panel[["close:BZ=F", "close:^GSPC", "jeopolitik:polecat_catisma_ortadogu"]]
+    assert sameday.run(only, "close:BZ=F") == {"missing": "veri"}
+
+
 def test_market_gaps_neither_drop_days_nor_mix_return_spans():
     """Vekilin tatili günü düşürmez (ham getiri kalır); hedefin tatilinden sonraki gün vekilin bütün aradaki hareketi
     çıkarılır (tek günlük vekil getirisiyle çok günlük hedef getirisi karşılaştırılmaz)."""

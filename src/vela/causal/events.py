@@ -40,7 +40,7 @@ from __future__ import annotations
 import pandas as pd
 
 from vela.causal import sharp, step
-from vela.data import calendar, external, gdelt, ucdp
+from vela.data import calendar, external, gdelt, polecat, ucdp
 
 COLUMNS = ("date", "type", "group", "subject", "direction", "size", "title")
 RATE_EVENTS = {"TRY": "tcmb_faiz", "USD": "fed_faiz", "EUR": "ecb_faiz",  # para → takvimdeki karar günü kodu
@@ -105,6 +105,15 @@ GEOPOLITICS.update({f"can_kaybi_{scope}": f"Çatışmada can kaybı – {ucdp.SC
 UCDP_NOTE = ("Geçmiş örnekler tek tek seçilmiş olaylar değil, UCDP çatışma kayıtlarında (Uppsala Üniversitesi; ölümle "
              "sonuçlanan silahlı olaylar) o bölgedeki günlük can kaybının sıçradığı günlerdir. Sayılar sonradan derlenir; "
              "son aylar kayıtta yoktur.")
+# G-801: geçmişi POLECAT olay kayıtlarından gelen türler → tablodaki sütun (binde pay; 2018 … 2024 ortası). GDELT'in aynı
+# sınıf ve kapsamdaki türlerinden ayrı türlerdir: başka haber kaynağı ve başka kodlayıcıyla bağımsız ikinci ölçü.
+POLECAT_COLUMNS = {f"polecat_{name}_{scope}": polecat.panel_column(name, scope) for name, scope in polecat.PANEL_SERIES}
+GEOPOLITICS.update({f"polecat_{name}_{scope}":
+                    f"{polecat.CLASS_TITLES[name].capitalize()} – {polecat.SCOPE_TITLES[scope]} (POLECAT)"
+                    for name, scope in polecat.PANEL_SERIES})
+POLECAT_NOTE = ("Geçmiş örnekler tek tek seçilmiş olaylar değil, POLECAT olay kayıtlarında (İngilizce haber metinlerinden "
+                "makine ile çıkarılan; GDELT'ten bağımsız ikinci ölçü) bu tür olayların payının sıçradığı günlerdir: vekil "
+                "ölçü. Kayıt 2018'de başlar ve 2024 ortasında biter; sonraki günler bu türde yoktur.")
 MARKET = {"BZ=F": "Brent petrol", "USDTRY=X": "USD/TRY", "^VIX": "VIX", "^GSPC": "S&P 500", "DX-Y.NYB": "Dolar endeksi",
           "^TNX": "ABD 10 yıllık tahvil getirisi", "GC=F": "Altın"}
 
@@ -198,7 +207,8 @@ def _geopolitical_events(panel: pd.DataFrame) -> list[dict]:
             drop = (step.event(panel, column, direction="down", quantile=sharp.TAIL, window=sharp.WINDOW) > 0.5) & ~fading
             days = panel.index[drop.to_numpy()]
             rows += _rows(days, "jeopolitik", "jeopolitik", CALM, "down", jump[days], GEOPOLITICS[CALM])
-    for code, column in {**GDELT_COLUMNS, **UCDP_COLUMNS}.items():  # G-428, G-797: aynı ölçü, GDELT payları ve UCDP can kaybı
+    # G-428, G-797, G-801: aynı ölçü; GDELT payları, UCDP can kaybı ve POLECAT payları
+    for code, column in {**GDELT_COLUMNS, **UCDP_COLUMNS, **POLECAT_COLUMNS}.items():
         if column not in panel.columns:
             continue
         series = panel[column].ffill()
@@ -220,6 +230,8 @@ def proxy_note(kind: str) -> str:
         return GDELT_NOTE
     if code in UCDP_COLUMNS:
         return UCDP_NOTE
+    if code in POLECAT_COLUMNS:
+        return POLECAT_NOTE
     return CALM_NOTE if code == CALM else GPR_NOTE if code in GPR_COLUMNS else ""
 
 
@@ -268,7 +280,7 @@ def news_catalog() -> list[dict]:
     sıçraması (`jeopolitik:risk`) bir haber türü değildir; GDELT'in bölgeli türleri (`jeopolitik:catisma_ortadogu`…)
     haberde bölgesiz karşılığıyla yazılır, bölge ayrı alandadır."""
     proxy = {"jeopolitik:risk", *(f"jeopolitik:{code}" for code in GDELT_COLUMNS if code not in ("yaptirim",)),
-             *(f"jeopolitik:{code}" for code in UCDP_COLUMNS)}
+             *(f"jeopolitik:{code}" for code in (*UCDP_COLUMNS, *POLECAT_COLUMNS))}
     return [row for row in catalog() if row["type"] not in proxy]
 
 
