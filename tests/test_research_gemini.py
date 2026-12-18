@@ -198,6 +198,44 @@ def test_paid_credit_exhausted_stops():
     assert "kredi" in str(error.value).lower() and PAID not in str(error.value)
 
 
+CAP = {"error": {"code": 429, "status": "RESOURCE_EXHAUSTED", "message":
+                 "Your project has exceeded its monthly spending cap. Please go to AI Studio at "
+                 "https://aistudio.google.com/spend to manage your project spend cap."}}
+
+
+def test_spending_cap_stops_at_once_without_waiting():
+    """G-800 (18.12 gerçek cevap): harcama sınırı dolan projede her model ayrıntısız 429 döner. Dakikalık kota sanılıp
+    8 kez 62 sn beklenirdi; sınır projenin olduğu için aynı anahtarın öteki modeli de denenmez."""
+    gemini, http, waits = proposer([http_error(429, CAP)], paid=None)
+    with pytest.raises(QuotaExhausted, match="harcama sınırı") as error:
+        gemini.ask("soru")
+    assert len(http.requests) == 1 and waits == [] and FREE not in str(error.value)
+
+
+def test_spending_cap_on_one_key_moves_to_the_other_key():
+    gemini, http, waits = proposer([http_error(429, CAP), answer("tamam")])
+    assert gemini.ask("soru") == "tamam"
+    assert [r["key"] for r in http.requests] == [FREE, PAID] and "/models/p1:" in http.requests[-1]["url"]
+    gemini, http, waits = proposer([http_error(429, CAP), http_error(429, CAP)])
+    with pytest.raises(QuotaExhausted, match="harcama sınırı"):
+        gemini.ask("soru")
+    assert len(http.requests) == 2 and waits == []
+
+
+def test_no_answer_after_every_attempt_is_its_own_kind_of_model_error():
+    """G-800: istekle değil modelle ilgili (bağlantı, sunucu, süren kota); tarama bunu "model yok" sayıp başlıkları bekletir."""
+    from vela.research.gemini import MAX_ATTEMPTS, ModelError, Unreachable
+
+    gemini, http, waits = proposer([http_error(503, {"error": {}})] * MAX_ATTEMPTS)
+    with pytest.raises(Unreachable, match="cevap vermedi"):
+        gemini.ask("soru")
+    assert len(http.requests) == MAX_ATTEMPTS == len(waits) and issubclass(Unreachable, ModelError)
+    gemini, _, _ = proposer([{"candidates": []}])  # cevapsız tek istek (engellenen istem) isteğe özgüdür
+    with pytest.raises(ModelError) as error:
+        gemini.ask("soru")
+    assert not isinstance(error.value, Unreachable)
+
+
 def test_missing_free_key_is_a_clear_error():
     with pytest.raises(QuotaExhausted, match="anahtar"):
         GeminiProposer({"free": None, "paid": None})

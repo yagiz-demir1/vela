@@ -24,6 +24,9 @@ DEFAULT_PAID_MODEL = "gemini-3.8-flash"
 # Güçlü model (G-153, Yağız 10.12): sadece ücretli anahtarla; `VELA_GUCLU_MODEL` ile değişir. Ücretsiz kotası yok.
 DEFAULT_STRONG_MODEL = "gemini-3.1-pro-preview"
 BILLING_WORDS = ("billing", "prepay", "credit")
+# G-800: aylık harcama sınırı dolan proje her modelde ayrıntısız 429 döner ("... exceeded its monthly spending cap
+# ... manage your project spend cap"); beklemekle geçmez.
+CAP_WORDS = ("spending cap", "spend cap")
 # 400 cevabında bunlar geçerse hata JSON modundandır (G-168); geçersiz anahtar gibi öteki 400'ler hemen hata verir.
 JSON_WORDS = ("responsejsonschema", "responsemimetype", "response_json_schema", "response_mime_type",
               "response_schema", "responseschema", "response mime type", "response schema")
@@ -60,6 +63,11 @@ class QuotaExhausted(RuntimeError):
 
 class ModelError(RuntimeError):
     """Model cevap vermedi ya da cevap kullanılamaz."""
+
+
+class Unreachable(ModelError):
+    """Art arda denemelerde hiç cevap alınamadı (bağlantı, sunucu hatası, süren kota): sorun istekte değil, modele
+    ulaşmakta. Haber taraması bunu "model yok" sayar ve başlıkları bekletir (G-800)."""
 
 
 def extract_codes(text: str) -> list[str]:
@@ -238,6 +246,14 @@ class GeminiProposer:
             raise QuotaExhausted("Gemini'nin günlük ücretsiz kotası doldu ve ücretli anahtar yok; araştırma "
                                  "yarın devam edebilir.")
 
+    def _skip_key(self, key: str) -> None:
+        """Harcama sınırı (G-800) projenindir: aynı anahtarın kalan modelleri de denenmez, başka anahtar varsa ona geçilir."""
+        while self._route < len(self._routes) and self._routes[self._route][1] == key:
+            self._route += 1
+        if self._route >= len(self._routes):
+            raise QuotaExhausted("Gemini projesinin aylık harcama sınırı doldu; istek gönderilmiyor. Sınır Google AI "
+                                 "Studio'nun Spend sayfasından (aistudio.google.com/spend) yönetilir.") from None
+
     def _payload(self, prompt: str, schema: dict | None, model: str) -> bytes:
         # Gemini 3 için önerilen sıcaklık varsayılan 1,0'dır (G-168): `temperature` gönderilmez.
         # Düşünme de bu sınıra sayılır (G-153, G-788).
@@ -279,6 +295,9 @@ class GeminiProposer:
                 return _text(data)
             except urllib.error.HTTPError as error:
                 detail = error.read().decode("utf-8", "replace")
+                if error.code == 429 and any(word in detail.lower() for word in CAP_WORDS):
+                    self._skip_key(key)
+                    continue
                 if error.code == 429:
                     daily, delay = _classify_quota(detail)
                     if daily:
@@ -308,7 +327,7 @@ class GeminiProposer:
             except (urllib.error.URLError, TimeoutError, OSError):
                 self._sleep(RETRY_WAIT)
                 continue
-        raise ModelError("Gemini birkaç denemede cevap vermedi; bağlantıyı kontrol et.")
+        raise Unreachable("Gemini birkaç denemede cevap vermedi; bağlantıyı kontrol et.")
 
     def ask(self, prompt: str, schema: dict | None = None) -> str:
         """İstemi gönderir, cevap metnini döndürür (nedensellik önerisi, G-144); kota ve yeniden deneme aynı.

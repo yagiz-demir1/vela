@@ -1705,6 +1705,22 @@ GDELT serileri olayın geçtiği ülkeye göre sayılıyordu; ABD–Çin gerilim
 - Kayıt gizli depoda (`veri-paketi` sürümü) durur. Metin CC BY-SA 4.0'dır: programda gösterilirse "Wikipedia katkıcıları" ve günün sayfasının bağlantısı yazılır, türetilen metin aynı lisansla paylaşılır. Tür ve bölge etiketleri bizim üretimimizdir. Liste dosyasının adı bilerek `-icerik.json` ile bitmez: program bu kaydı henüz okumuyor, kendiliğinden indirmesin.
 - Maliyet (13.12 ölçümü, gemini-3.8-flash, 100 madde başına ≈ 26,7 bin karakter istem ve ≈ 3.150 token çıktı, çağrı ≈ 15 sn): 2005'ten bugüne ≈ 1.160 çağrı ≈ 20 $, 2015'ten ≈ 670 çağrı ≈ 11 $ (liste fiyatı üçüncü taraf sayfalardan; anahtarın ücretli olup olmadığı doğrulanmadı). Sonrası haftada 1–2 çağrı. Kapsam kararı Yağız'ındır.
 
+## 18.12: Model kullanılamıyorken başlıklar bekletilir; geçici hatada eski kural sürer (G-800)
+
+- Olay: Gemini projesinin aylık harcama sınırı 16.12'de doldu. Tarama 2,5 gün boyunca her çalışmada hata verdi ve "model hata verirse hiçbir şey yazılmaz, sonraki çalışma akıştan yeniden dener" kuralı yüzünden o sürede akıştan düşen başlıklar kayboldu. Kural geçici hatalar için doğru (4 saat sonra başlık hâlâ akıştadır), günlerce süren durum için yanlış.
+- Karar: iki hata türü ayrılır. **Model kullanılamıyor ya da ona ulaşılamıyor** (`QuotaExhausted`: harcama sınırı, biten kota, kalmayan model; `Unreachable`: art arda 8 denemede cevap yok): yeni başlıklar genel kayda bekleyen olarak yazılır ve model dönünce sınıflanır. **Tek isteğe özgü hata** (kesilmiş ya da okunamayan cevap, engellenen istem, reddedilen istek): eski kural, hiçbir şey yazılmaz ve sonraki çalışma akıştan yeniden dener.
+- Neden bütün `ModelError`'lar değil (kod incelemesi): engellenen bir istem de `ModelError` verir. "Model yok" sayılsaydı o grup her çalışmada kalan grupları da durdurur, arkasındaki bekleyenler hiç sınıflanmazdı. Geçersiz anahtar bu yüzden eski kuralda kalır (iş kırmızı olur; anahtar ancak elle değişir).
+- Tarama son üç ay dosyasını yükler ve arşivde yeniden kurar (`RECENT_FILES`; önce iki): 45 günlük pencere üç takvim ayına yayılabilir (28.11'de bekleyen başlık 02.01'de üçüncü dosyadadır).
+- Bekleyenler için ayrı dosya ya da kuyruk yok: istem sürümü `0` olan genel kayıt satırıdır ve eski sürümleri yeniden sınıflayan yol onları da işler (çalışma başına en çok 1.000 satır, son 45 gün). Model çağrısı sayısı değişmez, sadece gecikir. Bekleyen satır türsüz ve önemsizdir; önemli kayda sınıflanınca girer.
+- İş, başlıklar saklansa da kırmızı biter: sorun (sınır, kota) görünür kalmalı. Program özeti geçerli sayar (`error` değil `model_error`).
+- Harcama sınırı cevabı kelimeyle tanınır ("spending cap", "spend cap"): cevapta ayrıntı alanı ya da ayrı bir durum kodu yok (18.12 gerçek cevap). Google metni değiştirirse istemci eski davranışa düşer (8 deneme, yaklaşık 10 dk bekleme, `Unreachable`); başlıklar yine bekletilir, sadece çalışma uzar.
+
+## 13.12: Yerel (gömme tabanlı) başlık sınıflayıcı şimdilik kullanılmaz; ölçüm
+
+- Yağız "yerel sınıflayıcı, zor başlıklar için Gemini" fikrini ölçmek koşuluyla onaylamıştı. Ölçüm (13.12, gizli depoda, model çağrısı yok): Gemini'nin etiketlediği 1.146 başlık, çok dilli gömme + lojistik regresyon, 5 katlı çapraz doğrulama. Gemini etiketiyle uyum: tür %68 (MiniLM, 28 sn), %71 (mpnet, 102 sn), %74 (e5-large, 369 sn); bölge %75–85; önem %78–81. Taban oranlar: tür %35, önem %66, bölge %28. mpnet, güveni 0,9 ve üstü olan başlıkların %41'inde %93 uyum verdi.
+- Karar: kullanılmaz, bütün başlıklar Gemini'de kalır. Gerekçe: uyum %68–74 iken Gemini'nin kendi tür doğruluğu elle okumada yaklaşık %90; yerel model olay anahtarı ve özet üretemez (aynı olayı birleştirme buna dayanıyor); tasarruf küçük (tarama yılda yaklaşık 1.900 çağrı), gömme ise taramaya 0,5–1 Actions dakikası ekler.
+- Yeniden ölçme koşulu: eğitim verisi 50–100 kat büyüyünce (Wikipedia kaydı doldurulunca ≈ 67–116 bin etiketli cümle, ya da başlık kaydı 10 bin satırı geçince).
+
 ## 18.12: POLECAT'ten sadece gürültüden ayrışan altı seri kütüphaneye girer; sadece İngilizce, pay ölçüsü (G-801)
 
 - Lisans ve tazelik (13.12): ICEWS (1995–2023) "ticari amaçla kullanılamaz" şartı taşıyor, alınmadı. POLECAT CC0 ama son sürümü 2024-08-16 ve veri 2024-06-29'da bitiyor. Öneri "ekleme" idi; Yağız "yine de ekle (2018–2024)" dedi. Değeri: GDELT'ten bağımsız (başka haber kaynağı, başka kodlayıcı) ikinci ölçü.

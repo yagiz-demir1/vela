@@ -5730,6 +5730,20 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 
 **Kapsam dışı:** Kaydın olay kütüphanesine girmesi (G-799); maddelerin programda gösterilmesi; 2002–2004 (fiyat geçmişinin çoğu 2005'te başlar).
 
+## [x] G-800: Gemini kullanılamazken haber taraması hemen durur ve başlıkları bekletir (18.12)
+
+**Amaç:** 16.12 01:23 UTC'den beri 4 saatlik haber taraması her çalışmada hata veriyor. Neden (18.12, gizli depoda anahtarla tek istek): Gemini projesinin aylık harcama sınırı dolmuş; her model HTTP 429 ve "Your project has exceeded its monthly spending cap" döner, ayrıntı alanı yoktur. İstemci bunu dakikalık kota sanıp 8 kez 62 sn bekliyordu (çalışma başına yaklaşık 10 dk, günde yaklaşık 60 Actions dakikası) ve sonunda "Gemini birkaç denemede cevap vermedi" diyordu. Bu sürede başlıklar sınıflanmadı; akıştan düşenler kayboldu.
+
+**Yapılanlar:**
+- `research/gemini.py`: 429 cevabında harcama sınırı geçiyorsa (`CAP_WORDS`) beklenmez; sınır projenin olduğu için aynı anahtarın kalan modelleri de denenmez, başka anahtar varsa ona geçilir, yoksa `QuotaExhausted` ("aylık harcama sınırı doldu").
+- `causal/headline_log.py`: model kullanılamıyorsa (`update(unavailable=...)`; gerçek çalışmada `QuotaExhausted` ve art arda denemelerde cevap alınamayınca `Unreachable`) model çalışmada bir kez denenir, sınıflanamayan yeni başlıklar genel kayda bekleyen olarak yazılır (`prompt_version` = `WAITING`) ve görülmüş sayılır. Model dönünce eski sürüm satırlarını yeniden sınıflayan yol (`_reclassify`) onları ilk görülme zamanlarıyla sınıflar. Özette `waiting` ve `model_error`; iş kırmızı biter, dosyalar yine kaydedilir.
+
+**Bitme şartı (test):** `tests/test_research_gemini.py` (3 yeni): sınır cevabında tek istek ve bekleme yok; öteki anahtara geçiş; art arda cevapsız denemelerin ayrı hata türü. `tests/test_causal_headline_log.py` (7 yeni): üçüncü takvim ayındaki bekleyenin sınıflanması, başlıkların beklemesi ve sonradan sınıflanması, çalışma başına tek deneme ve tek kayıt, sınırdan önce sınıflanan grupların korunması, öteki hataların eski kuralda kalması, gerçek istemciyle uçtan uca (tek istek, arşive giriş), işin kırmızı kalması.
+
+**Dokunulacak dosyalar:** `src/vela/research/gemini.py`, `src/vela/causal/headline_log.py`, testleri. Ek (görev dışı, testler yeşil olsun diye): `src/vela/data/finansal_gece.py`. Güncelleme zamanı `load`'ın yazdığı gerçek saat yerine çalışmanın saati (`now`) oldu; `tests/test_finansal_gece.py`'nin iki testi 18.12.2026'dan beri ana dalda da düşüyordu (test 25.12.2026'yı "sonra" sayıyor, kayıt gerçek saatle damgalanınca 7 günden yeni görünüyordu).
+
+**Kapsam dışı:** Sınırın yükseltilmesi (Yağız, AI Studio); 16–18.12 arasında akıştan düşmüş başlıklar (geri getirilemez); Wikipedia kaydında bekletme (günler zaten kayıtta olmadığı için sonraki çalışmada yeniden sorulur).
+
 ## [x] G-801: POLECAT olay kayıtlarından günlük siyasi olay sayıları olay kütüphanesinde (Yağız 13.12)
 
 **Amaç:** Yağız'ın onayladığı geçmiş olay arşivlerinin üçüncüsü (UCDP ve Wikipedia'dan sonra). Lisans denetimi: ICEWS ticari kullanıma kapalı (alınmadı); POLECAT CC0 ama 2024 ortasında donmuş. Yağız'ın kararı (13.12, kart): "Yine de ekle (2018–2024)".
