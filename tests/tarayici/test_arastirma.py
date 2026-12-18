@@ -319,3 +319,28 @@ def test_save_candidate_with_name_and_send_to_cross_test(app):
               "Kayıtlı strateji çapraz testte seçili değil")
     assert app.page.is_visible("#capraz-kesif") and "Emtia" in app.page.inner_text("#capraz-kesif")
     assert app.problems == []
+
+
+def test_research_on_the_index_itself_is_a_separate_choice(app):
+    """G-805 (Yağız 18.12): listenin hisseleri yerine endeksin kendisinde test ayrı bir seçenek; varsayılan değişmez."""
+    open_research(app)
+    assert app.page.input_value("#arastirma-evren") == "BIST30"  # varsayılan aynı
+    group = app.page.locator('#arastirma-evren optgroup[data-grup="endeks"] option')
+    values = [group.nth(i).get_attribute("value") for i in range(group.count())]
+    assert "__endeks__:NASDAQ100" in values and not any(v.endswith(":Emtia") for v in values)
+    assert not app.page.is_visible("#arastirma-endeks-notu")
+    app.page.select_option("#arastirma-evren", "__endeks__:NASDAQ100")
+    assert "^NDX" in app.page.inner_text("#arastirma-endeks-notu")  # al-tut endeksin kendisi; temettü notu
+    app.page.fill("#arastirma-istegi", "Endekste düşüşte nakde geçen stratejiler bul")
+    app.page.click("#arastirma-ayarlar-dugmesi")
+    app.page.fill("#arastirma-butce", "2")
+    app.page.click("#arastirma-baslat")
+    app._wait("() => ['bitti', 'hata', 'durduruldu'].includes(document.getElementById('arastirma-durum').dataset.durum)",
+              None, RESEARCH_TIMEOUT, "Araştırma bitmedi")
+    assert app.page.get_attribute("#arastirma-durum", "data-durum") == "bitti", app.page.inner_text("#arastirma-durum")
+    assert "Evren: NASDAQ100 endeksi (^NDX)" in app.page.inner_text("#arastirma-durum")
+    app.open()  # seçim saklanır
+    if not app.page.is_visible("#arastirma"):
+        app.open_workshop("arastirma")
+    app._wait("() => document.getElementById('arastirma-evren').value === '__endeks__:NASDAQ100'", None, 10_000,
+              "Endeks seçimi geri gelmedi")

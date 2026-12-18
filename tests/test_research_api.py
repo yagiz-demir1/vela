@@ -196,3 +196,28 @@ def test_unknown_or_missing_picked_symbol_is_rejected(make):
     assert response.status_code == 400 and "YOKBOYLE" in response.json()["detail"]
     assert start(client, universe="", symbols=[]).status_code == 400
     assert start(client, universe="", symbols=[f"S{i}" for i in range(51)]).status_code == 422
+
+
+# --- G-805: listenin endeksinin kendisinde test (Yağız 18.12: "endeks için denediğimiz ayrı bi yer olsun seçenek olsun") ---
+
+
+def test_universes_name_their_index_when_it_exists(make):
+    universes = {u["name"]: u for u in make().get("/api/research/universes").json()}
+    assert universes["NASDAQ100"]["index"] == "^NDX" and universes["BIST30"]["index"] == "XU030.IS"
+    assert universes["SP500"]["index"] == "^GSPC" and "NASDAQ" in universes["NASDAQ100"]["index_name"]
+    assert universes["Emtia"]["index"] is None
+
+
+def test_research_on_the_index_itself_tests_only_the_index(make):
+    client = make()
+    response = start(client, universe="NASDAQ100", on_index=True)
+    assert response.status_code == 200, response.text
+    data = wait_done(client, response.json()["session_id"])
+    assert data["session"]["status"] == "bitti"
+    assert data["session"]["universe"] == ["^NDX"]  # al-tut da endeksin kendisi (tek sembol)
+    assert data["session"]["universe_name"] == "NASDAQ100 endeksi (^NDX)"
+
+
+def test_index_option_without_an_index_is_rejected(make):
+    response = start(make(), universe="Emtia", on_index=True)
+    assert response.status_code == 400 and "endeks" in response.json()["detail"]
