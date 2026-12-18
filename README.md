@@ -4,25 +4,78 @@
 
 Programın eski adı Vela (12.12'de değişti; "Vela" ABD'de finans yazılımında tescilli), daha önce Strateji Laboratuvarı. Kurulu eski Vela.exe kendiliğinden Adiutorius.exe'ye geçer; veri klasörü taşınır (G-414). (Depo adı `vela`; eski `strateji-lab` adresi GitHub tarafından yönlendirilir). Yatırım stratejilerini toplayan, kaydeden ve geçmiş veride test eden bir araştırma sistemi.
 
-## Neler var
+## Ne işe yarar
 
-Grafik ve göstergeler, formülle ya da Python'la strateji yazma ve geçmiş veride test (maliyet, kayma, sabit final
-dönemi, kayan pencere, Monte Carlo), tarayıcı, portföy ve faktör testleri, finansallar, makro seriler, ilişki
-istatistiği (nedensellik), haberler ve ekonomik takvim, ileri test ve kâğıt işlem. Arayüz Türkçe, İngilizce ve
-Almanca. Ayrıntılı hedef `HEDEF.md`'de, mimari ilkeler `YOL_HARITASI.md`'de.
+Adiutorius, bir yatırım fikrinin **geçmiş veride gerçekten işe yarayıp yaramadığını** ölçen Windows programıdır. Al-sat tavsiyesi
+vermez, emir göndermez; amaç, bir stratejinin şansa mı yoksa gerçek bir etkiye mi dayandığını olasılıklarla göstermektir.
+Veriler Yahoo Finance'ten (gecikmeli, kişisel kullanım) ve resmi kaynaklardan gelir.
+
+![Adiutorius açılış ekranı](docs/ekran/acilis.png)
+
+### 1. Grafik, göstergeler ve strateji testi
+
+Sembol arayıp mum grafiğini açarsınız; göstergeler, çizim araçları, TL/USD/EUR para birimi ve haber işaretleri grafikte durur.
+Altta strateji kodunu (ya da hazır şablonu) yazıp **Test et**'e basarsınız: sonuç maliyet ve kayma dahil, al-tut ile karşılaştırılarak çıkar.
+Grafikteki işaretler o günün önemli haberlerini gösterir.
+
+![Grafik ekranı: mum grafiği, haber işaretleri, strateji editörü ve izleme listesi](docs/ekran/grafik.png)
+
+### 2. Strateji fikirleri (yapay zeka)
+
+Bir istek yazarsınız ("emtialarda trend takip eden stratejiler bul"). Yapay zeka aday stratejiler yazar; Adiutorius bunları
+geçmiş veride test eder. Her deneme sayılır ve "şans eseri iyi çıkma" olasılığı (deflated Sharpe) düzeltilir; son dönem
+final testi için saklı kalır.
+
+![Strateji fikirleri: adaylar, Sharpe, deflated Sharpe ve karar](docs/ekran/strateji-fikirleri.png)
+
+### 3. Çapraz test
+
+Bir sembolde iyi görünen strateji başka sembollerde de çalışıyor mu? Aynı kodu seçtiğiniz listelerin (BIST 30, DAX 40, S&P 500…)
+her sembolünde ayrı ayrı test eder ve al-tut ile karşılaştırır; özet tablo "şansa uymuş olma" olasılığını verir.
+
+![Çapraz test: liste özeti ve sembol sonuçları](docs/ekran/capraz-test.png)
+
+### 4. İlişki istatistiği (neden-sonuç)
+
+"X olursa Y ne yapar?" sorusunu geçmişteki benzer olaylardan ölçer: faiz, petrol, VIX, haber olayı gibi nedenlerin sektörlere ve
+hisselere etkisini, olağan günlerle karşılaştırarak tabloya döker. Sonuç bir tepki ölçümüdür; nedensellik kanıtı ya da
+yatırım tavsiyesi değildir.
+
+![İlişki istatistiği: olayların sektörler üzerindeki geçmiş etkisi](docs/ekran/iliski-istatistigi.png)
+
+### 5. Tahmin karnesi
+
+Kurduğunuz zincirlerin tahminleri kaydedilir ve süresi dolunca gerçekleşenle karşılaştırılır; tahminlerin kaçı tuttuğu,
+hiçbir şey bilmeden beklenenle birlikte görünür.
+
+![Tahmin karnesi: bekleyen, tutan ve tutmayan tahminler](docs/ekran/tahmin-karnesi.png)
+
+### 6. Haber arşivi
+
+Dünya ve Türkiye haber sitelerinden ve resmi kurumlardan başlıklar toplanır; her başlık bir kez sınıflanır (olay türü, bölge,
+önemli mi). Arşivde arayıp süzebilir, önemli olayları grafikte işaretli görebilirsiniz.
+
+![Haber arşivi](docs/ekran/haber-arsivi.png)
+
+Bunların yanında tarayıcı (formülle ya da yazıyla hisse tarama), finansallar (oranlar, çeyreklik, benzer şirket karşılaştırması),
+makro seriler, piyasa bakışı, sektör gezgini, portföy ve faktör testleri, ekonomik takvim, alarmlar ve ileri test de vardır.
+Arayüz Türkçe, İngilizce ve Almanca. Ayrıntılı hedef `HEDEF.md`'de, mimari ilkeler `YOL_HARITASI.md`'de.
 
 ## Kurulum
 
 Windows'ta, bir kez:
 
-1. **İndirmek:** [son sürüm sayfasından](https://github.com/yagiz-demir1/vela/releases/latest) `Adiutorius.exe` dosyasını indirin.
-2. **Açmak:** dosyaya çift tıklayın. Python ya da başka bir şey kurmanız gerekmez. Windows "Windows bilgisayarınızı korudu"
+1. **En son sürümü bulmak:** [Son sürüm sayfasını](https://github.com/yagiz-demir1/vela/releases/latest) açın. Sayfa her zaman
+   en yeni sürümü gösterir (ana dala her kod değişikliği eklendiğinde yeni sürüm kendiliğinden yayımlanır).
+2. **İndirmek:** sayfanın altındaki **Assets** bölümünde `Adiutorius.exe` dosyasına tıklayın. Listedeki `Vela.exe` eski adla
+   yayımlanan kopyadır (eski kurulumların kendiliğinden geçişi için); yeni kurulumda `Adiutorius.exe`'yi indirin.
+3. **Açmak:** dosyaya çift tıklayın. Python ya da başka bir şey kurmanız gerekmez. Windows "Windows bilgisayarınızı korudu"
    derse: **Ek bilgi → Yine de çalıştır** (program imzalı değil).
-3. İlk açılışta program kendini `%LOCALAPPDATA%\Programs\Adiutorius` klasörüne kurar, masaüstüne ve Başlat menüsüne
+4. İlk açılışta program kendini `%LOCALAPPDATA%\Programs\Adiutorius` klasörüne kurar, masaüstüne ve Başlat menüsüne
    **Adiutorius** kısayolunu ekler. Sonra hep bu kısayolla açın.
 
-Her açılışta son sürüme bakılır; yeni sürüm varsa kendiliğinden kurulur. Uygulama kendi penceresinde açılır ve sadece
-bu bilgisayardan erişilir. Kapatmak için pencereyi kapatın.
+Her açılışta son sürüme bakılır; yeni sürüm varsa kendiliğinden kurulur, yani bir daha indirmeniz gerekmez. Uygulama kendi
+penceresinde açılır ve sadece bu bilgisayardan erişilir. Kapatmak için pencereyi kapatın.
 
 ## Kaldırma
 
