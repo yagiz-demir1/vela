@@ -28,7 +28,9 @@ from vela.causal import step, trials
 
 PREFIX = "jeopolitik:"
 GDELT_PREFIX = "jeopolitik:gdelt_"  # `data.gdelt.PANEL_PREFIX`; kalan jeopolitik seriler GPR endeksidir
-ARCHIVE_PREFIX = "jeopolitik:ucdp_"  # `data.ucdp.PANEL_PREFIX` (G-797): sonradan derlenen sayılar, haber serisi değil
+# Arşiv serileri, yaşayan haber serisi değildir: UCDP (`data.ucdp.PANEL_PREFIX`, G-797) sonradan derlenir, POLECAT
+# (`data.polecat.PANEL_PREFIX`, G-801) 2024 ortasında dondu.
+ARCHIVE_PREFIXES = ("jeopolitik:ucdp_", "jeopolitik:polecat_")
 MARKET = "close:^GSPC"  # arındırmada kullanılan dünya vekili (tabloda yoksa ham getiri ölçülür)
 QUANTILES = (0.1, 0.02)  # sıçrama: en uç %10; çok sert sıçrama: en uç %2
 TAIL = 0.1  # büyük hareket: hedefin kendi son bir yılının en büyük %10'u
@@ -83,7 +85,7 @@ def run(panel: pd.DataFrame, target: str, q: float = trials.Q) -> dict:
     veriyle ölçülmüştür, `absent` o kaynağın sütunları tabloda hiç yok mu (yoksa: var ama boş) söyler."""
     if not target.startswith("close:") or target not in panel.columns:
         return {"missing": "hedef"}
-    present = [c for c in panel.columns if c.startswith(PREFIX) and not c.startswith(ARCHIVE_PREFIX)]
+    present = [c for c in panel.columns if c.startswith(PREFIX) and not c.startswith(ARCHIVE_PREFIXES)]
     columns = [c for c in present if panel[c].notna().any()]
     if not columns:
         return {"missing": "dosya" if present else "veri"}

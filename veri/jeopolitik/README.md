@@ -166,3 +166,42 @@ az kalıyordu.
   düşük gösterir; kural kendi son bir yılına baktığı için düzey farkı olay seçimini bozmaz ama yıllar arası sayı
   karşılaştırması yapılmaz.
 - 2–6 günlük aralıkla kayıtlı olay son gününe yazılır: gerçek gün birkaç gün önce olabilir.
+
+# POLECAT olay kayıtları: günlük siyasi olay sayıları (G-801)
+
+`polecat.csv`: `date` (takvim günü) + `toplam` (o gün yayımlanan İngilizce haberlerden çıkan olay sayısı) + `diger_dil`
+(öteki dillerdeki olaylar; sayılmaz, sadece izlenir) + her kapsam ve sınıf için `<kapsam>_<sınıf>` (olay sayısı).
+2018-01-01 … 2024-06-29 (2.372 gün; 2.231.756 tekil olay, 1.728.039'u İngilizce). **Kayıt dondu:** kaynağın son sürümü
+62'dir (2024-08-16); yeni gün gelmez, zamanlanmış güncelleme yoktur.
+
+**Kaynak ve atıf:** POLECAT Weekly Data, Harvard Dataverse, https://doi.org/10.7910/DVN/AJGVIT (lisans CC0 1.0: serbest).
+Halterman, Andrew, Benjamin E. Bagozzi, Andreas Beger, Philip A. Schrodt & Grace I. Scarborough (2023). PLOVER and
+POLECAT: A New Political Event Ontology and Dataset. Haber metinlerinden (Factiva) makineyle çıkarılan, PLOVER
+türleriyle kodlanmış olay kayıtlarıdır; ICEWS'in devamıdır. Ham kayıt saklanmaz; sadece günlük sayılar. ICEWS'in kendisi
+(1995–2023, doi:10.7910/DVN/28075) "ticari amaçla kullanılamaz" şartı taşıdığı için alınmadı.
+
+| Parça | Tanım |
+|---|---|
+| Gün | `Event Date`; ölçülen dosyalarda her satırda `Publication Date` ile aynıdır: olayın değil **haberin** günü |
+| Tekillik | aynı `Event ID` bir kez sayılır (yıl dosyaları örtüşür: "2023" dosyası 2022-10-13 … 2024-01-02 günlerini taşır) |
+| Dil | sadece İngilizce (`Language`). Öteki diller (Rusça, İspanyolca, Fransızca, Arapça, Portekizce, Çince; 503.717 olay) 2020-04-13'te başlar; sayılsaydı o gün bölge payları basamak yapardı |
+| Sınıflar (PLOVER türü) | `catisma` ASSAULT; `protesto` PROTEST; `tehdit` THREATEN; `yaptirim` SANCTION (`convict` kipi hariç); `baski` COERCE (tutuklama, sansür, sokağa çıkma yasağı); `seferberlik` MOBILIZE |
+| Kapsamlar (olay yeri, `Country` ISO-3) | `dunya` hepsi (yeri bilinmeyenler dahil); `tr` TUR; `ortadogu` ISR PSE IRN IRQ SYR LBN JOR SAU YEM KWT ARE QAT OMN BHR EGY; `rusya_ukrayna` RUS UKR (GDELT kapsamlarıyla aynı ülkeler) |
+
+Tabloda `jeopolitik:polecat_<sınıf>_<kapsam>` = sınıfın o kapsamdaki olay sayısı / bütün İngilizce olaylar × 1000
+(hafta sonu pazartesi satırına toplanır; olay toplamı 300'den az olan satır boştur: 1.695 iş gününün 38'i). 24 serinin
+**altısı** tabloya ve olay kütüphanesine girer (`polecat.PANEL_SERIES`): çatışma (dünya, Orta Doğu, Rusya–Ukrayna),
+protesto (dünya, Orta Doğu), baskı (Rusya–Ukrayna). Kural ve ölçüm `src/vela/data/polecat.py` açıklamasında ve
+`KARARLAR.md`'dedir: seri günde en az 2 olay taşımalı ve sıçrama günlerinin en az 30'u örnekleme gürültüsünün 3 katını
+geçmeli. Kütüphanede altı seriden 222 olay günü çıkar (seri başına 34–40; 2018-12 … 2024-06).
+
+Bilinen günler dosyada görünür: 2022-02-24 Rusya–Ukrayna çatışma 138 (önceki haftalarda günde 1,7), 2020-01-08 Orta
+Doğu çatışma 246 (İran'ın füze saldırısı), 2023-10-07 … 09 Orta Doğu çatışma 19 + 61 + 162.
+
+**Sınırlar:** günde yaklaşık 770 İngilizce olay (GDELT'te yaklaşık 200 bin). Olayların %52'sinin yeri yoktur. Kaynak
+karışımı dengesizdir (en çok olay veren kaynak Hindustan Times). Yıllık İngilizce olay sayısı 343 binden (2018) 217 bine
+(2021) düşer; pay ölçüsü bunu dengeler. Kayıt 2024 ortasında bittiği için seriler geçmiş örnek verir, bugünü ölçmez.
+
+**Yeniden kurma:** `python -m vela.data.polecat` (`.github/workflows/polecat-veri.yml`; yedi yıl dosyasını indirir,
+toplam 1,2 GB; modül değişince öneride çalışır ve depodaki dosya kaynaktan kurulandan farklıysa kırmızı olur). Kaynağa
+sadece GitHub makinesinden ulaşılır.
