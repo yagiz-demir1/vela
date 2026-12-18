@@ -389,3 +389,24 @@ def test_feeds_are_read_in_parallel_but_ties_go_to_the_earlier_feed():
     rows, _ = headlines.collect(slow, NOW, feeds=POLITICS)
     assert len(rows) == 1 and rows[0]["source"] == "Birinci Ajans"
     assert len(started) == 2 and time.monotonic() - begin < 0.7  # sırayla okunsa 0,75 sn
+
+
+# ---------- G-802: tarama sağlığı için okuma raporu; kesinti sonrası daha geriye okuma ----------
+
+
+def test_collect_reports_each_feed_reading_and_can_read_further_back():
+    report = {}
+    rows, failed = headlines.collect(_fetch, NOW, feeds=FEEDS, report=report)
+    assert report["bozuk"] == {"error": failed["Bozuk Kaynak"]}
+    assert report["bir"]["items"] == 3 and report["bir"]["newest"] == pd.Timestamp("2026-12-12 15:00")
+    assert report["bir"]["oldest"] == pd.Timestamp("2026-12-09 10:00")  # pencere dışındaki başlık da okumanın parçası
+    assert len(report["bir"]["mark"]) == 12 and report["bir"]["mark"] != report["iki"]["mark"]
+    again = {}
+    headlines.collect(_fetch, NOW + pd.Timedelta(hours=4), feeds=FEEDS, report=again)
+    assert again["iki"]["mark"] == report["iki"]["mark"]  # liste aynıysa iz aynı (tarihsiz akışta "yeni başlık yok")
+    empty = {}
+    headlines.collect(lambda url: _feed() if "bir" in url else _fetch(url), NOW, feeds=FEEDS, report=empty)
+    assert empty["bir"] == {"error": "akışta okunabilen başlık yok"}
+    assert "Old story" not in [row["title"] for row in rows]  # 78 saatlik başlık 48 saatlik pencerenin dışında
+    wide, _ = headlines.collect(_fetch, NOW, feeds=FEEDS, window_hours=96)
+    assert "Old story" in [row["title"] for row in wide]

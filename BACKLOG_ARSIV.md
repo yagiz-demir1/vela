@@ -5773,3 +5773,19 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Dokunulacak dosyalar:** `src/vela/web/news_api.py`, haber sayfasının JS ve HTML dosyaları, ilgili testler
 
 **Kapsam dışı:** Olay türlerinin neden olarak ölçülmesi (G-782).
+
+## [x] G-802: Haber arşivinde tarama sağlığı: kaynak durumu, boşluk kaydı, geri okuma, küçülme koruması (Yağız 18.12)
+
+**Amaç:** Yağız 18.12: bozuk ya da sessiz akış kendiliğinden yakalansın; "arşivde eksilme, artma, birleştirme dışında eklememiz gereken bir şey varsa yapalım". Kayıt dalındaki 40 tarama özetinden ölçülen: Middle East Eye okunabilen 21 taramanın 13'ünde düştü ama hiçbir yerde "sürekli bozuk" görünmedi; tarama 16.12 01:32 – 18.12 11:37 arası 16 kez hata verdi ve 18.12 12:23 taraması sadece 48 saat geriye okudu (15.12 23:01 – 16.12 12:23 arası hiç yok; dönemin tamamında beklenen yaklaşık 4.860 başlığın 1.453'ü var). Bu dönem hiçbir dosyada işaretli değildi.
+
+**Yapılanlar:**
+- `causal/scan_health.py` (yeni): kaynak başına okuma geçmişi ve durum (`hata`: 24 saattir okunamıyor; `aksak`: son 30 okumanın en az üçte biri hatalı; `sessiz`: sınırından uzun süredir yeni başlık yok; `tasma`: dolu liste iki tarama arasında tümüyle yenileniyor), boşluk kaydı (15–18.12 kesintisi elle yazılı; 12 saati aşan her ara eklenir), tarama günlüğü (çalışma başına satır).
+- `causal/headlines.py`: `collect` kaynak başına okuma raporu verir ve pencere parametre alır.
+- `causal/headline_log.py`: tamamlanan tarama durumu ve boşluğu yazar (özette `health`, `gaps`, `gap`, `window_hours`); önceki tamamlanan taramadan beri 24 saatten uzun süre geçtiyse pencere "kesinti + 24 saat"e genişler (en çok 14 gün) ve yüklenen genel kayıttaki başlıklar da görülmüş sayılır; `--pencere` elle geri okuma; her çalışma günlüğe yazılır.
+- `causal/headline_archive.py`: içerik listesinde `status` anahtarı (sorunlu kaynaklar, boşluklar; program veri paketiyle indirir); `allow_shrink` verilince bir ay listedekinden fazla küçülecekse hiçbir dosya yazılmaz (`Shrunk`), iş kırmızı biter; izin, kayıttan bilerek çıkarılan ve henüz arşive işlenmemiş satır sayısıdır (durum dosyasında `drops`); `--kucult` bilerek küçültme.
+
+**Bitme şartı (test):** `tests/test_causal_scan_health.py` (11 yeni): dört durumun kuralları ve sınırları, sorun listesi, durum dosyası, boşluk kaydı, günlük, program özeti. `tests/test_causal_headlines.py` (1): okuma raporu ve geniş pencere. `tests/test_causal_headline_log.py` (6): sürekli okunamayan akışın özete çıkması, basın ve resmi kaynak sessizlik sınırı, beş günlük aradan sonra geri okuma + boşluk satırı + çift kayıt olmaması, elle pencere, `main`'in günlüğü, pencereyi ve küçülme korumasını uygulaması, bilerek çıkarılan satır izninin arşiv yazılana kadar taşınması. `tests/test_causal_headline_archive.py` (3): küçülme koruması, `status` anahtarının programa ulaşması, zamanlanmış arşivin durumu yazması.
+
+**Dokunulacak dosyalar:** `src/vela/causal/scan_health.py`, `src/vela/causal/headlines.py`, `src/vela/causal/headline_log.py`, `src/vela/causal/headline_archive.py`, testleri; gizli depoda `haber-olaylari.yml` (yeni dosyaların kaydı, `pencere` ve `kucult` girdileri).
+
+**Kapsam dışı:** Durumun programda gösterilmesi (G-803); istatistiklerin boşluk günlerini ayırması (G-804); arşivin GitHub dışında ikinci kopyası (gerekçe `KARARLAR.md`); Wikipedia kaydının ikinci kopyası (doldurma sırasında).

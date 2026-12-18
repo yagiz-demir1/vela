@@ -217,3 +217,52 @@ def test_complete_rows_replace_the_month_so_reclassified_and_removed_rows_follow
     assert list(frame["title"]) == ["Kasım haberi", "Aralık haberi bir"]
     assert list(frame["type"]) == ["faiz_artis:TRY", "siyaset:secim"]
     assert headline_archive.add(tmp_path, changed, complete=True) == [] and headline_archive.verify(tmp_path) == []
+
+
+# ---------- G-802: küçülme koruması ve içerik listesindeki tarama durumu ----------
+
+
+def test_month_is_not_overwritten_with_fewer_rows_unless_allowed(tmp_path):
+    headline_archive.add(tmp_path, _rows(NOV, DEC1, DEC2), complete=True)
+    before = headline_archive.read_manifest(tmp_path)
+    with pytest.raises(headline_archive.Shrunk, match=r"haber-olaylari-2026-12\.parquet: 2 satır yerine 1"):
+        headline_archive.add(tmp_path, _rows(("2026-11-21T10:00:00Z", "Yeni Kasım haberi"), NOV, DEC1), complete=True,
+                             allow_shrink=0)
+    assert headline_archive.read_manifest(tmp_path) == before and headline_archive.verify(tmp_path) == []  # hiçbir ay yazılmadı
+    assert len(headline_archive.read(tmp_path)) == 3
+    assert headline_archive.add(tmp_path, _rows(NOV, DEC1), complete=True, allow_shrink=1)  # bu çalışmada çıkarılan satır kadar
+    assert headline_archive.add(tmp_path, _rows(NOV), complete=True, allow_shrink=0) == []  # verilmeyen ay küçülme değildir
+    assert len(headline_archive.read(tmp_path)) == 2
+
+
+def test_manifest_carries_the_scan_status_to_the_app_and_is_rewritten_only_when_it_changes(tmp_path):
+    remote, local = tmp_path / "uzak", tmp_path / "yerel"
+    status = {"feeds": [{"code": "bozuk", "title": "Bozuk Kaynak", "status": "hata", "since": "2026-12-12T16:00:00Z",
+                         "days": 1, "error": "OSError: HTTP 403", "detail": ""}], "gaps": []}
+    assert headline_archive.add(remote, _rows(DEC1), status=status) == ["haber-olaylari-2026-12.parquet", headline_archive.MANIFEST]
+    assert headline_archive.read_manifest(remote)["status"] == status
+    assert headline_archive.add(remote, _rows(DEC1), status=status) == []
+    assert headline_archive.add(remote, _rows(DEC1)) == []  # durum verilmezse listedeki korunur
+    assert headline_archive.read_manifest(remote)["status"] == status
+    (remote / pack.MANIFEST).write_text(json.dumps({"version": 1, "files": {}}), encoding="utf-8")
+
+    def get(url, secret, accept):
+        if url == pack_sync.RELEASE_URL:
+            return json.dumps({"assets": [{"name": path.name, "url": f"asset:{path.name}"} for path in remote.iterdir()]}).encode()
+        return (remote / url.removeprefix("asset:")).read_bytes()
+
+    pack_sync.sync(local, get=get, secret="anahtar", force=True)
+    assert headline_archive.read_manifest(local)["status"] == status  # program ayrı istek atmadan okur
+    healthy = {"feeds": [], "gaps": []}
+    assert headline_archive.add(remote, _rows(DEC1), status=healthy, now="2026-12-13 10:00") == [headline_archive.MANIFEST]
+    manifest = headline_archive.read_manifest(remote)
+    assert manifest["status"] == healthy and manifest["updated"] == "2026-12-13T10:00:00Z" and manifest["rows"] == 1
+
+
+def test_scheduled_archive_writes_the_scan_status_of_the_log_folder(tmp_path):
+    kayit, arsiv = tmp_path / "kayit", tmp_path / "arsiv"
+    for hours in range(0, 28, 4):
+        headline_log.update(kayit, Model(), fetch=_fetch, today=NOW + pd.Timedelta(hours=hours), feeds=FEEDS)
+    assert headline_log.archive(kayit, arsiv)
+    status = headline_archive.read_manifest(arsiv)["status"]
+    assert [row["code"] for row in status["feeds"]] == ["bozuk"] and status["gaps"][0]["kind"] == "eksik"

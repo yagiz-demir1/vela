@@ -153,3 +153,27 @@ Yağız'ın isteği: RSS akışları günde birkaç kez taransın, her başlık 
 **Dokunulacak dosyalar:** `src/vela/causal/event_pack.py`, `src/vela/causal/events.py`, vela-veri `gece-veri.yml`, ilgili testler
 
 **Kapsam dışı:** Maddelerin programda gösterilmesi (CC BY-SA 4.0: kaynak ve gün sayfası bağlantısı gerekir); haber kaydıyla aynı olayın eşleştirilmesi.
+
+## [ ] G-803: Haber arşivi sekmesi tarama durumunu gösterir
+
+**Hedef:** Haberler → "Haber arşivi" sekmesi, arşivin içerik listesindeki tarama durumunu (`haber-olaylari-icerik.json` → `status`, G-802) gösterir: sorunlu kaynaklar (okunamıyor, aksıyor, sessiz, taşıyor; ne zamandan beri) ve kaydın eksik olduğu dönemler. Sorun yoksa hiçbir şey görünmez.
+
+**Bitme şartı (test):**
+- `GET /api/news/archive` cevabında `status` vardır (`feeds`, `gaps`); içerik listesinde anahtar yoksa ikisi de boş listedir.
+- Sorunlu kaynak ya da boşluk varken sekmede uyarı satırı görünür, yokken görünmez (tarayıcı testi); metinler iki sözlükte de vardır.
+
+**Dokunulacak dosyalar:** `src/vela/web/news_api.py`, `src/vela/web/static/js/news-archive.js`, `src/vela/web/static/index.html`, iki sözlük, ilgili testler
+
+**Kapsam dışı:** Durumun hesaplanması (`causal/scan_health.py`); kaynak adreslerinin düzeltilmesi.
+
+## [ ] G-804: Olay istatistikleri kaydın eksik olduğu günleri ayırır
+
+**Hedef:** Haber olay kaydından gün başına olay sayan her hesap (aylık olay etkileri tablosu, G-782 sütunları) boşluk kaydındaki (`haber-bosluklar.csv`, `scan_health.gaps`) günleri "olay yok" saymaz: o günler boş bırakılır ve çıktıda kaç günün ayrıldığı yazılır.
+
+**Bitme şartı (test):**
+- Boşluk aralığına düşen iş günü sayıma 0 olarak değil boş olarak girer; aralık dışındaki günler değişmez.
+- Boşluk kaydı yoksa hesap eskisi gibi çalışır.
+
+**Dokunulacak dosyalar:** `src/vela/causal/effect_pack.py`, `src/vela/data/panel.py`, ilgili testler
+
+**Kapsam dışı:** Eksik başlıkların başka kaynaktan tamamlanması.

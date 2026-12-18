@@ -29,6 +29,7 @@ bilgisayarında okunamayan kaynak arayüzde görünür.
 
 from __future__ import annotations
 
+import hashlib
 import re
 import urllib.error
 import urllib.parse
@@ -189,10 +190,15 @@ def _key(title: str) -> str:
 
 def collect(fetch: news.Fetch, moment: pd.Timestamp,
             feeds: tuple[news.Source, ...] | None = None, limit: int = MAX_TITLES,
-            per_feed: int = MAX_PER_FEED) -> tuple[list[dict], dict[str, str]]:
-    """Kaynakları okur → (başlıklar, okunamayan kaynaklar {ad: hata}). Başlıklar: son `WINDOW_HOURS` saat, aynı başlık
+            per_feed: int = MAX_PER_FEED, *, window_hours: float = WINDOW_HOURS,
+            report: dict[str, dict] | None = None) -> tuple[list[dict], dict[str, str]]:
+    """Kaynakları okur → (başlıklar, okunamayan kaynaklar {ad: hata}). Başlıklar: son `window_hours` saat, aynı başlık
     bir kez (en yeni yayın), en yeni üstte (yayın zamanı olmayan sona; bugünün sayılır), en çok `limit` (`MAX_TITLES`);
-    {"n", "title", "url", "source", "date", "published"}."""
+    {"n", "title", "url", "source", "date", "published"}.
+
+    `report` (G-802) verilirse kaynak kodu → okuma sonucu yazılır (`scan_health.step` için): okunamayan kaynakta
+    {"error"}; okunanda {"items", "newest", "oldest" (akıştaki tarihli başlıkların en yenisi ve en eskisi, pencereden
+    bağımsız; tarihli başlık yoksa None), "mark" (başlık listesinin izi: liste değişmediyse aynı kalır)}."""
     feeds = FEEDS if feeds is None else feeds
     moment = pd.Timestamp(moment)
     found: dict[str, dict] = {}
@@ -207,20 +213,27 @@ def collect(fetch: news.Fetch, moment: pd.Timestamp,
     with ThreadPoolExecutor(max_workers=max(1, min(READ_WORKERS, len(feeds)))) as pool:
         answers = list(pool.map(read, feeds))  # akış sırasıyla birleşir: eşit zamanlı aynı başlıkta öndeki kalır
     for source, (items, error) in zip(feeds, answers):
+        if error is None and not items:
+            error = "akışta okunabilen başlık yok"
         if error is not None:
             failed[source.title] = error
-            continue
-        if not items:
-            failed[source.title] = "akışta okunabilen başlık yok"
+            if report is not None:
+                report[source.code] = {"error": error}
             continue
         topic = "siyaset" if source.code in POLITICAL or source.code in EXTRA_POLITICAL else "ekonomi"
-        recent = []
+        recent, times = [], []
         for order, item in enumerate(items):
             at = pd.to_datetime(item["published_utc"] or None, errors="coerce", utc=True)
             at = None if pd.isna(at) else at.tz_localize(None)
-            if at is not None and not pd.Timedelta(days=-1) <= moment - at <= pd.Timedelta(hours=WINDOW_HOURS):
+            if at is not None:
+                times.append(at)
+            if at is not None and not pd.Timedelta(days=-1) <= moment - at <= pd.Timedelta(hours=window_hours):
                 continue
             recent.append((at, order, item))
+        if report is not None:
+            mark = hashlib.sha256("\n".join(sorted(_key(item["title"]) for item in items)).encode("utf-8")).hexdigest()[:12]
+            report[source.code] = {"items": len(items), "newest": max(times, default=None),
+                                   "oldest": min(times, default=None), "mark": mark}
         # G-481: akış başına en çok MAX_PER_FEED başlık (en yeniler; tarihsizler sonda, akış sırası korunur)
         recent.sort(key=lambda entry: (entry[0] is None, -(entry[0].value if entry[0] is not None else 0), entry[1]))
         for at, _, item in recent[:per_feed]:

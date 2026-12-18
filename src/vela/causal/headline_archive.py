@@ -44,6 +44,10 @@ class Corrupt(Exception):
     """Arşiv dosyasının özeti içerik listesiyle tutmuyor ya da dosya yok."""
 
 
+class Shrunk(Exception):
+    """Bir ay, içerik listesindekinden izin verilenden fazla satır eksik yazılacaktı (G-802); hiçbir dosya yazılmadı."""
+
+
 def month_file(month: str) -> str:
     return f"{PREFIX}{month}.parquet"
 
@@ -97,11 +101,17 @@ def _read_file(path: Path) -> pd.DataFrame:
     return _full(pd.read_parquet(path))
 
 
-def add(folder: str | os.PathLike, rows: pd.DataFrame, *, now=None, complete: bool = False) -> list[str]:
+def add(folder: str | os.PathLike, rows: pd.DataFrame, *, now=None, complete: bool = False,
+        status: dict | None = None, allow_shrink: int | None = None) -> list[str]:
     """Kayıt satırlarını arşive işler; yazılan dosyaların adlarını döner (içerik listesi dahil; değişiklik yoksa boş).
     Görülme zamanı okunamayan satır atlanır. `complete` (G-791): verilen satırlar o ayların **tamamıdır** (genel
     kayıttan); ay dosyası üstüne eklenmeden yeniden kurulur, böylece yeniden sınıflanan satır yeni etiketiyle yazılır
-    ve kayıttan çıkarılan satır arşivden de çıkar. Verilmeyen aylara iki durumda da dokunulmaz."""
+    ve kayıttan çıkarılan satır arşivden de çıkar. Verilmeyen aylara iki durumda da dokunulmaz.
+
+    G-802: `status` (tarama durumu, `scan_health.status`) içerik listesinin `status` anahtarına yazılır; verilmezse
+    listedeki korunur, değiştiyse ay dosyası değişmese de liste yeniden yazılır. `allow_shrink` verilirse bir ayın
+    satır sayısı listedekinden en çok o kadar küçülebilir; fazlasında `Shrunk` (hiçbir dosya yazılmaz): sürümdeki
+    dosyanın geçmişi yoktur, kırpılmış bir kayıt dosyası arşivi sessizce küçültmesin."""
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     manifest = read_manifest(folder)
@@ -109,7 +119,7 @@ def add(folder: str | os.PathLike, rows: pd.DataFrame, *, now=None, complete: bo
     rows = _full(rows)
     seen = pd.to_datetime(rows["seen_utc"], errors="coerce", utc=True)
     rows, months = rows[seen.notna().to_numpy()], seen[seen.notna()].dt.strftime("%Y-%m")
-    written = []
+    changed = []
     for month, part in rows.groupby(months.to_numpy(), sort=True):
         name = month_file(month)
         path = folder / name
@@ -120,15 +130,25 @@ def add(folder: str | os.PathLike, rows: pd.DataFrame, *, now=None, complete: bo
         content = _content(table)
         if old and old.get("content") == content:
             continue
+        changed.append((name, path, table, content, int(old.get("rows") or 0) if old else 0))
+    if allow_shrink is not None:
+        shrunk = [f"{name}: {before} satır yerine {len(table)}" for name, _, table, _, before in changed
+                  if len(table) < before - allow_shrink]
+        if shrunk:
+            raise Shrunk("arşiv ayı küçülecekti, yazılmadı (" + "; ".join(shrunk) + ")")
+    written = []
+    for name, path, table, content, _ in changed:
         _write(path, table)
         files[name] = {"sha256": _sha(path), "content": content, "bytes": path.stat().st_size, "rows": len(table),
                        "first": table["seen_utc"].min(), "last": table["seen_utc"].max()}
         written.append(name)
-    if not written:
+    kept = manifest.get("status") if status is None else status
+    if not written and (not files or kept == manifest.get("status")):
         return []
     stamp = pd.Timestamp(now if now is not None else pd.Timestamp.now(tz="UTC").tz_localize(None))
     manifest = {"version": VERSION, "date": stamp.strftime("%Y-%m-%d"), "updated": stamp.strftime("%Y-%m-%dT%H:%M:%SZ"),
-                "rows": sum(entry["rows"] for entry in files.values()), "files": dict(sorted(files.items()))}
+                "rows": sum(entry["rows"] for entry in files.values()), "files": dict(sorted(files.items())),
+                **({} if kept is None else {"status": kept})}
     atomic_write_text(folder / MANIFEST, json.dumps(manifest, ensure_ascii=False, indent=1), newline="")
     return [*written, MANIFEST]
 

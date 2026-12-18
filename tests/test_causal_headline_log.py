@@ -936,3 +936,136 @@ def test_main_names_the_unavailable_error_and_stays_red_while_headlines_wait(tmp
     assert given["unavailable"] == (QuotaExhausted, Unreachable)
     summary = json.loads((tmp_path / headline_log.SUMMARY_FILE).read_text(encoding="utf-8"))
     assert summary["waiting"] == 12 and "error" not in summary  # program özeti geçerli sayar (`stored`)
+
+
+# ---------- G-802: kaynak sağlığı, boşluk kaydı, kesinti sonrası geri okuma, tarama günlüğü ----------
+
+
+def test_update_keeps_feed_health_and_reports_a_feed_that_stays_unreadable(tmp_path):
+    from vela.causal import scan_health
+
+    summary = headline_log.update(tmp_path, Model(), fetch=_fetch, today=NOW, feeds=FEEDS)
+    assert summary["health"] == [] and summary["window_hours"] == 48  # tek hatalı okuma sorun sayılmaz
+    state = scan_health.load(tmp_path)
+    assert list(state["feeds"]) == ["bir", "iki", "bozuk"] and state["feeds"]["bir"]["items"] == 3
+    for hours in range(4, 28, 4):
+        summary = headline_log.update(tmp_path, Model(), fetch=_fetch, today=NOW + pd.Timedelta(hours=hours), feeds=FEEDS)
+    (problem,) = summary["health"]
+    assert (problem["code"], problem["status"], problem["since"]) == ("bozuk", "hata", "2026-12-12T16:00:00Z")
+    assert "403" in problem["error"] and summary["gaps"] == scan_health.gaps(tmp_path)
+    assert scan_health.status(tmp_path)["feeds"] == [problem]
+
+
+def test_press_feeds_are_quiet_after_a_week_and_official_sources_after_their_own_limit(tmp_path):
+    official = news.SOURCES["tcmb_ppk"]  # ayda bir karar: 60 gün
+    press = news.Source("ajans", "Ajans", "US", url="https://ajans.example/rss")
+    pages = {press.url: _feed(("Fed raises rates", "https://ajans.example/1", NOW - pd.Timedelta(days=9))),
+             official.url: _feed(("Faiz kararı", "https://www.tcmb.gov.tr/1", NOW - pd.Timedelta(days=9)))}
+    summary = headline_log.update(tmp_path, Model(), fetch=lambda url: pages[url], today=NOW, feeds=(press, official))
+    assert [(row["code"], row["status"], row["days"]) for row in summary["health"]] == [("ajans", "sessiz", 9)]
+
+
+def test_scan_after_a_long_pause_reads_back_records_the_gap_and_stores_nothing_twice(tmp_path):
+    from vela.causal import scan_health
+
+    feeds = (news.Source("bir", "Birinci Ajans", "US", url="https://bir.example/rss"),)
+    fed = ("Fed raises rates by 25 bp", "https://bir.example/fed", "2026-12-12 14:00")
+    first = headline_log.update(tmp_path, Model(), fetch=lambda url: _feed(fed), today=NOW, feeds=feeds)
+    assert first["new"] == 1 and "gap" not in first
+    later = NOW + pd.Timedelta(days=5)  # beş gün tarama yok: görülenler dosyası (SEEN_DAYS) Fed başlığını unuttu
+    page = _feed(fed, ("Petrol sert düştü", "https://bir.example/petrol", "2026-12-13 02:00"))
+    summary = headline_log.update(tmp_path, Model(), fetch=lambda url: page, today=later, feeds=feeds)
+    # 48 saatlik pencere 110 saatlik petrol başlığını atardı; pencere kesinti + 24 saat kadar genişler
+    assert summary["window_hours"] == 144 and summary["new"] == 1
+    assert list(_all(tmp_path)["title"]) == ["Fed raises rates by 25 bp", "Petrol sert düştü"]  # Fed ikinci kez yazılmadı
+    assert summary["gap"] == {"start_utc": "2026-12-12T16:00:00Z", "end_utc": "2026-12-17T16:00:00Z", "kind": "eksik",
+                              "note": "120 saat tarama yapılmadı; sonraki tarama 144 saat geriye okudu"}
+    assert scan_health.gaps(tmp_path)[-1] == summary["gap"] and len(summary["gaps"]) == len(scan_health.KNOWN_GAPS) + 1
+    again = headline_log.update(tmp_path, Model(), fetch=lambda url: page, today=later + pd.Timedelta(hours=4), feeds=feeds)
+    assert again["window_hours"] == 48 and again["new"] == 0 and "gap" not in again
+    # geri okuma sınırlıdır: aylar süren aradan sonra akışta ne kaldıysa en çok MAX_WINDOW_HOURS geriye bakılır
+    far = headline_log.update(tmp_path, Model(), fetch=lambda url: page, today=later + pd.Timedelta(days=90), feeds=feeds)
+    assert far["window_hours"] == headline_log.MAX_WINDOW_HOURS
+
+
+def test_manual_window_reads_older_headlines_once(tmp_path):
+    """Kesinti fark edilmeden tarama tamamlandıysa (18.12 12:23) eksik aralık elle verilen pencereyle geri okunur."""
+    assert headline_log.update(tmp_path, Model(), fetch=_fetch, today=NOW, feeds=FEEDS)["new"] == 4
+    summary = headline_log.update(tmp_path, Model(), fetch=_fetch, today=NOW + pd.Timedelta(hours=1), feeds=FEEDS, window=96)
+    assert summary["window_hours"] == 96 and summary["new"] == 1 and "Old story" in set(_all(tmp_path)["title"])
+    again = headline_log.update(tmp_path, Model(), fetch=_fetch, today=NOW + pd.Timedelta(hours=2), feeds=FEEDS, window=96)
+    assert again["new"] == 0 and len(_all(tmp_path)) == 5
+
+
+def test_main_logs_every_run_passes_the_manual_window_and_guards_the_archive(tmp_path, monkeypatch):
+    from vela.causal import headline_archive, scan_health
+
+    class Proposer:
+        model, last = "gemini-test", {}
+
+        def __init__(self, keys, **options):
+            pass
+
+        def ask(self, prompt, schema=None):
+            return "[]"
+
+    given, answers = {}, [{"time": "2026-12-18T16:00:00Z", "scanned": 5, "new": 2, "stored": 2, "failed": {},
+                           "window_hours": 96, "dropped": 0}]
+
+    def scanned(folder, ask, **options):
+        given.update(options)
+        if not answers:
+            raise ValueError("model cevabında hiçbir geçerli satır yok")
+        return answers.pop()
+
+    monkeypatch.setattr("vela.research.gemini.GeminiProposer", Proposer)
+    monkeypatch.setattr(headline_log, "update", scanned)
+    assert headline_log.main(["--klasor", str(tmp_path), "--pencere", "96"]) == 0 and given["window"] == 96
+    assert headline_log.main(["--klasor", str(tmp_path)]) == 1 and given["window"] is None
+    frame = pd.read_csv(tmp_path / scan_health.RUN_FILE, dtype=str, keep_default_na=False)
+    assert list(frame["status"]) == ["tamam", "hata"] and frame.loc[0, "window_hours"] == "96"
+    # arşiv ayı daha az satırla üzerine yazılmaz: sürümdeki dosyanın geçmişi yok, küçülen kayıt görünür kalmalı
+    kayit, arsiv = tmp_path / "kayit", tmp_path / "arsiv"
+    monkeypatch.undo()
+    monkeypatch.setattr("vela.research.gemini.GeminiProposer", Proposer)
+    headline_log.update(kayit, Model(), fetch=_fetch, today=NOW, feeds=FEEDS)
+    assert headline_log.archive(kayit, arsiv)
+    before = headline_archive.read_manifest(arsiv)
+    path = kayit / headline_log.all_file("2026-12")
+    headline_log.load(path, headline_log.ALL_COLUMNS).iloc[:1].to_csv(path, index=False)  # kayıt dosyası kırpıldı
+    monkeypatch.setattr(headline_log, "update", lambda folder, ask, **options: {"time": "2026-12-12T20:00:00Z", "dropped": 0})
+    assert headline_log.main(["--klasor", str(kayit), "--arsiv", str(arsiv)]) == 1
+    summary = json.loads((kayit / headline_log.SUMMARY_FILE).read_text(encoding="utf-8"))
+    assert "2026-12" in summary["archive_error"] and "4" in summary["archive_error"] and "archive" not in summary
+    assert headline_archive.read_manifest(arsiv) == before and headline_archive.verify(arsiv) == []
+    assert headline_log.main(["--klasor", str(kayit), "--arsiv", str(arsiv), "--kucult"]) == 0  # bilerek küçültme
+    assert headline_archive.read_manifest(arsiv)["rows"] == 3  # kalan genel satır + önemli kaydın iki satırı
+
+
+def test_rows_dropped_in_a_run_without_an_archive_do_not_trip_the_shrink_guard_later(tmp_path, monkeypatch):
+    """Bilerek çıkarılan satırlar o çalışmada arşive işlenemezse (arşivsiz çalışma, yazma hatası) izin sonraki
+    çalışmaya taşınır; yoksa koruma her taramada yanlış alarm verirdi."""
+    from vela.causal import headline_archive, scan_health
+
+    class Proposer:
+        model, last = "gemini-test", {}
+
+        def __init__(self, keys, **options):
+            pass
+
+        def ask(self, prompt, schema=None):
+            return "[]"
+
+    kayit, arsiv = tmp_path / "kayit", tmp_path / "arsiv"
+    kayit.mkdir()
+    rows = _tcmb("2026-12-12T12:00:00Z", "2024-01", "2025-05", "2025-06")
+    rows.to_csv(kayit / headline_log.all_file("2026-12"), index=False)
+    for name in (headline_log.FILE, headline_log.RECENT_FILE):
+        rows[list(headline_log.COLUMNS)].to_csv(kayit / name, index=False)
+    assert headline_log.archive(kayit, arsiv) and headline_archive.read_manifest(arsiv)["rows"] == 3
+    summary = headline_log.update(kayit, Model(), fetch=_fetch, today=NOW, feeds=FEEDS[:1])  # arşiv adımı yok
+    assert summary["dropped"] == 3 and len(_all(kayit)) == 2 and scan_health.load(kayit)["drops"] == 3
+    monkeypatch.setattr("vela.research.gemini.GeminiProposer", Proposer)
+    monkeypatch.setattr(headline_log, "update", lambda folder, ask, **options: {"time": "2026-12-12T20:00:00Z", "dropped": 0})
+    assert headline_log.main(["--klasor", str(kayit), "--arsiv", str(arsiv)]) == 0
+    assert headline_archive.read_manifest(arsiv)["rows"] == 2 and scan_health.load(kayit)["drops"] == 0  # izin kullanıldı
