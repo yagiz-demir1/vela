@@ -220,3 +220,24 @@ def test_missing_data_key_and_short_yahoo_financials_are_warned(make, monkeypatc
     assert data["paket"]["anahtar"] is False
     notes = " ".join(result["notes"])
     assert "veri anahtarı yok" in notes and "YKBNK.IS" in notes and "Yahoo" in notes
+# --- G-841 (Yağız 19.12: "faktör testinde tarihi nereden değiştireceğiz … değiştirilebilir yapalım") --------------
+
+def test_chosen_start_and_end_limit_the_test(make):
+    client, _ = make()
+    body = post(client, start="2020-01-01", end="2022-06-30").json()
+    assert "2020-01-01" <= body["start"] <= "2020-01-10" and "2022-06-20" <= body["end"] <= "2022-06-30"
+    assert all("2020-01-01" <= row["day"] <= "2022-06-30" for row in body["history"])
+    assert body["range"] == {"start": "2020-01-01", "end": "2022-06-30"}
+    whole = post(client).json()
+    assert whole["start"] < body["start"] and whole["end"] > body["end"] and whole["range"] == {"start": None, "end": None}
+
+
+def test_end_after_the_final_boundary_is_clipped_and_bad_ranges_are_refused(make):
+    client, _ = make()
+    clipped = post(client, start="2021-01-01", end="2025-06-30")
+    assert clipped.status_code == 200, clipped.text
+    body = clipped.json()
+    assert body["end"] < "2024-01-01" and body["period"] == "gelistirme"
+    assert any("final" in note.lower() and "kırpıldı" in note for note in body["notes"])
+    assert post(client, start="2022-01-01", end="2021-01-01").status_code == 400
+    assert post(client, start="2024-06-01").status_code == 400  # geliştirme döneminde veri yok

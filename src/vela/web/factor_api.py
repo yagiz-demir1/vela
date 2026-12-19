@@ -8,7 +8,8 @@ kötü N hisseyi eşit ağırlıkla tut, dönem başında yeniden dengele; liste
   kapanışında ("ertesi gün" varsayımında bir gün sonra). Zarar eden şirketin F/K'sı, FD/FAVÖK'ü yoktur: sıralamaya girmez.
 - Endeks listesinde eski üyeler de okunur ve her hisse sadece üye olduğu günlerde sıralanır (`membership.py`). Üyelik
   geçmişi olmayan dönem ya da endeks olmayan liste için hayatta kalma uyarısı döner (`survivorship`).
-- Sadece geliştirme dönemi (final dönemi açılmaz); her test bir deneme sayılır (kaynak "ekran").
+- Sadece geliştirme dönemi (final dönemi açılmaz); her test bir deneme sayılır (kaynak "ekran"). G-841: `start`/`end`
+  (isteğe bağlı) testi bu aralığa keser; final sınırını geçen bitiş sınıra kırpılır ve not yazılır.
 - G-840 (Yağız 19.12, iki bilgisayarda aynı ayarla farklı sonuç): cevapta `veri` (hisselerin finansal veri kaynağı,
   Yahoo'ya düşenler, veri paketi/anahtar durumu) ve fiyat ile oran tablolarının kısa imzası döner. İki bilgisayarda
   imzalar aynıysa sonuç da aynıdır; değilse farkın nedeni kaynak satırında görünür.
@@ -18,6 +19,7 @@ kötü N hisseyi eşit ağırlıkla tut, dönem başında yeniden dengele; liste
 
 import hashlib
 import re
+from datetime import date
 from typing import Callable, Literal
 
 import numpy as np
@@ -55,6 +57,29 @@ class FactorTest(BaseModel):
     every: Literal["ay", "ceyrek", "yil"] = "ay"
     cost_bps: float = Field(default=10.0, ge=0, le=500)
     assumptions: Assumptions = Assumptions()
+    start: date | None = None  # G-841: boşsa verinin başı
+    end: date | None = None  # G-841: boşsa final sınırından önceki son gün
+
+
+def _cut_to_range(development: dict[str, pd.DataFrame], start: date | None, end: date | None,
+                  boundary: pd.Timestamp) -> tuple[dict[str, pd.DataFrame], str | None]:
+    """G-841: geliştirme verisini seçilen aralığa keser. Bitiş final sınırını geçerse sınıra kırpılır (not döner)."""
+    if start is not None and end is not None and start >= end:
+        raise HTTPException(400, "Başlangıç tarihi bitişten önce olmalı.")
+    note = None
+    if end is not None and pd.Timestamp(end) >= boundary:
+        note = (f"Bitiş final dönemi sınırına kırpıldı: test en geç {_day(boundary - pd.Timedelta(days=1))} gününde "
+                "biter; final dönemi bu testte açılmaz.")
+    if start is None and end is None:
+        return development, note
+    low = pd.Timestamp(start) if start is not None else None
+    high = pd.Timestamp(end) if end is not None else None
+    cut = {symbol: frame.loc[low:high] for symbol, frame in development.items()}
+    cut = {symbol: frame for symbol, frame in cut.items() if not frame.empty}
+    if not cut:
+        raise HTTPException(400, f"Seçilen aralıkta geliştirme döneminde veri yok (final dönemi {_day(boundary)} "
+                                 "gününde başlar).")
+    return cut, note
 
 
 SOURCE_NOTE = re.compile(r"^Finansal veri \((?P<source>.+)\): \d{4}-\d{2}-\d{2} gününden")
@@ -143,11 +168,11 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
         # 2) Veri: fiyatlar ve nokta-zamanlı finansal oranlar, aynı anda; sadece geliştirme dönemi.
         loaded = load_development(lambda symbol: fundamentals_pit.run_with(True, read_daily, symbol), symbols, prefetch,
                                   "Hiçbir sembolün verisi yüklenemedi.", workers=READ_WORKERS)
-        development = loaded.development
+        development, range_note = _cut_to_range(loaded.development, body.start, body.end, loaded.boundary)
         no_ratio = sorted(s for s, f in development.items() if column not in f or f[column].isna().all())
 
         # 3) Ölçüm para birimindeki kapanışlar.
-        notes: list[str] = []
+        notes: list[str] = [range_note] if range_note else []
         errors: dict[str, str] = {}
         measured_frames: dict[str, pd.DataFrame] = {}
         for symbol, frame in development.items():
@@ -296,6 +321,7 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
             "history": history,
             "survivorship": survivorship,
             "period": "gelistirme", "cutoff": _day(loaded.boundary), "start": first_day, "end": last_day,
+            "range": {"start": body.start and body.start.isoformat(), "end": body.end and body.end.isoformat()},
             "cost_bps": body.cost_bps, "assumptions": body.assumptions.model_dump(),
             "notes": notes, "errors": errors, "failed": loaded.failed, "veri": data,
             "trials": count_trials(results_db, "gelistirme", source="ekran"),

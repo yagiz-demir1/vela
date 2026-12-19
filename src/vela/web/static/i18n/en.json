@@ -2753,7 +2753,10 @@
     "aday": "candidates",
     "İstek başına aday": "Candidates per request",
     "Bir model isteğinde istenen aday sayısı. Çok aday istemek istek sayısını ve maliyeti azaltır ama hatalı aday oranını artırabilir.": "Candidates asked for in one model request. Asking for many lowers the number of requests and the cost but may raise the share of broken candidates.",
-    "Bu bilgisayarda veri anahtarı yok: fiyatlar ve finansallar veri paketi yerine canlı kaynaklardan geldi; anahtarı olan bilgisayardaki sonuçtan farklı çıkabilir.": "This computer has no data key: prices and financials came from live sources instead of the data pack; the result may differ from a computer that has the key."
+    "Bu bilgisayarda veri anahtarı yok: fiyatlar ve finansallar veri paketi yerine canlı kaynaklardan geldi; anahtarı olan bilgisayardaki sonuçtan farklı çıkabilir.": "This computer has no data key: prices and financials came from live sources instead of the data pack; the result may differ from a computer that has the key.",
+    "Testin başlangıç günü (boşsa verinin başı)": "Test start day (empty: start of the data)",
+    "Testin bitiş günü (boşsa final döneminden önceki son gün)": "Test end day (empty: last day before the final period)",
+    "Başlangıç tarihi bitişten önce olmalı.": "The start date must be before the end date."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -3536,6 +3539,8 @@
     "{} · tahmini maliyet bilinmiyor ({} fiyat tablosunda yok)": "{1} · estimated cost unknown ({2} not in the price table)",
     "{} hissenin finansalları Yahoo'dan geldi (yaklaşık son 4 yıl; öncesinde sıralamaya girmedi): {}.": "Financials of {1} stocks came from Yahoo (about the last 4 years; not ranked before that): {2}.",
     "Finansal veri kaynağı: {}.": "Financial data source: {1}.",
-    "Veri imzası: fiyat {}, finansal {}. İki bilgisayarda aynı ayarla imzalar aynıysa sonuç da aynıdır.": "Data signature: prices {1}, financials {2}. If two computers show the same signatures with the same settings, the result is the same too."
+    "Veri imzası: fiyat {}, finansal {}. İki bilgisayarda aynı ayarla imzalar aynıysa sonuç da aynıdır.": "Data signature: prices {1}, financials {2}. If two computers show the same signatures with the same settings, the result is the same too.",
+    "Bitiş final dönemi sınırına kırpıldı: test en geç {} gününde biter; final dönemi bu testte açılmaz.": "End clipped to the final-period boundary: the test ends on {1} at the latest; the final period is not opened in this test.",
+    "Seçilen aralıkta geliştirme döneminde veri yok (final dönemi {} gününde başlar).": "No development-period data in the chosen range (the final period starts on {1})."
   }
 }
