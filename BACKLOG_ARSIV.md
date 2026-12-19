@@ -6332,3 +6332,15 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Dokunulacak dosyalar:** `src/vela/data/panel.py`, `src/vela/causal/events.py`, ilgili testler
 
 **Kapsam dışı:** Eski haberlerin geriye dönük toplanması.
+
+## [x] G-804: Olay istatistikleri kaydın eksik olduğu günleri ayırır
+
+**Hedef:** Haber olay kaydından gün başına olay sayan her hesap (aylık olay etkileri tablosu, G-782 sütunları) boşluk kaydındaki (`haber-bosluklar.csv`, `scan_health.gaps`) günleri "olay yok" saymaz: o günler boş bırakılır ve çıktıda kaç günün ayrıldığı yazılır.
+
+**Bitme şartı (test):**
+- Boşluk aralığına düşen iş günü sayıma 0 olarak değil boş olarak girer; aralık dışındaki günler değişmez.
+- Boşluk kaydı yoksa hesap eskisi gibi çalışır.
+
+**Dokunulacak dosyalar:** `src/vela/causal/effect_pack.py`, `src/vela/data/panel.py`, ilgili testler
+
+**Kapsam dışı:** Eksik başlıkların başka kaynaktan tamamlanması.

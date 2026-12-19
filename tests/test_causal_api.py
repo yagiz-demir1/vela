@@ -606,3 +606,28 @@ def test_table_takes_news_event_types_from_the_downloaded_event_library(setup):
     types = {row["type"]: row for row in client.get("/api/causal/events").json()["types"]}
     assert types["siyaset:secim"]["n"] == len(days) and types["siyaset:secim"]["enough"]
     assert events.proxy_note("siyaset:secim") == events.NEWS_NOTE
+
+
+def test_scan_gaps_of_the_headline_archive_blank_news_days_and_are_counted(setup):
+    """G-804: arşivin içerik listesindeki boşluklar (G-802) tabloda haber sütunlarını o günlerde boş bırakır; kaç günün
+    ayrıldığı tablo bilgisinde yazar. Boşluk yoksa sayı 0."""
+    import json as json_mod
+
+    from vela.causal import event_pack, headline_archive, wiki_log
+    from vela.data import pack_sync
+
+    client, work, _, _ = setup
+    days = DAYS[100:5000:100]
+    items = pd.DataFrame([dict.fromkeys(wiki_log.COLUMNS, "") | {"date": d.strftime("%Y-%m-%d"), "type": "siyaset:secim",
+                                                                 "region": "avrupa", "important": "0"} for d in days])
+    event_pack.write(pack_sync.default_dir(), event_pack.build(pd.DataFrame({"close:X": 1.0}, index=DAYS), None, items))
+    assert work.build()["news_gap_days"] == 0
+    gap_start, gap_end = DAYS[101], DAYS[103]  # üç iş günü, hiçbirinde olay yok
+    manifest = {"version": 1, "files": {}, "status": {"feeds": [], "gaps": [
+        {"start_utc": f"{gap_start:%Y-%m-%d}T05:00:00Z", "end_utc": f"{gap_end:%Y-%m-%d}T20:00:00Z", "kind": "eksik",
+         "note": ""}]}}
+    (pack_sync.default_dir() / headline_archive.MANIFEST).write_text(json_mod.dumps(manifest), encoding="utf-8")
+    assert work.build()["news_gap_days"] == 3
+    assert client.get("/api/causal/status").json()["news_gap_days"] == 3
+    column = work.load()["haber:siyaset:secim"]
+    assert column[gap_start:gap_end].isna().all() and column[DAYS[100]] == 1.0 and column[DAYS[104]] == 0.0

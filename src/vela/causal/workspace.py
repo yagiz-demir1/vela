@@ -30,8 +30,8 @@ META_FILE = "tablo.json"
 # Tablonun içerik sürümü (G-746): `panel.build`e yeni seri grubu eklendiğinde artırılır. Daha eski sürümle kurulmuş
 # tablo `outdated` sayılır ve sayfa onu yeniden kurar (2: GDELT olay serileri ve uzun faiz geçmişi, 13.12; 3: GDELT
 # ticaret ve ekonomik baskı serileri, G-747; 4: UCDP çatışma can kaybı serileri, G-797; 5: POLECAT olay payları, G-801;
-# 6: haber olay türleri `haber:<tür>`, G-782).
-SCHEMA = 6
+# 6: haber olay türleri `haber:<tür>`, G-782; 7: boşluk günleri boş, G-804).
+SCHEMA = 7
 
 
 def folder() -> Path:
@@ -68,6 +68,17 @@ class Workspace:
         part = library[library["source"].isin([event_pack.NEWS, event_pack.WIKI])]
         return part[["date", "type"]] if len(part) else None
 
+    @staticmethod
+    def news_gaps() -> list[tuple[str, str]]:
+        """G-804: indirilmiş haber arşivinin içerik listesindeki boşluklar (G-802, `scan_health.gaps`)."""
+        from vela.causal import headline_archive
+        from vela.data import pack_sync
+
+        status = headline_archive.read_manifest(pack_sync.default_dir()).get("status")
+        gaps = status.get("gaps") if isinstance(status, dict) else None
+        return [(str(gap.get("start_utc") or ""), str(gap.get("end_utc") or "")) for gap in gaps or []
+                if isinstance(gap, dict)]
+
     @property
     def symbols(self) -> pd.DataFrame:
         return self._symbols() if callable(self._symbols) else self._symbols
@@ -93,7 +104,7 @@ class Workspace:
         ready = self.panel_path.is_file()
         return {"ready": ready, "outdated": ready and int(meta.get("schema") or 1) < SCHEMA, **state,
                 **{k: meta.get(k) for k in
-                   ("built_at", "rows", "columns", "first_date", "last_date", "sectors", "failed")}}
+                   ("built_at", "rows", "columns", "first_date", "last_date", "sectors", "failed", "news_gap_days")}}
 
     def _claim(self) -> bool:
         """Kurulumu başlatma hakkı (kilit altında): zaten sürüyorsa False."""
@@ -131,7 +142,8 @@ class Workspace:
                 raise RuntimeError("Hiç sembolün verisi okunamadı (internet bağlantısını kontrol et)")
             with self._lock:
                 self._state["phase"] = "hizalanıyor"
-            table = panel_mod.build(prices, calendar_rows=self.calendar_rows(), news=self.news_events())
+            table = panel_mod.build(prices, calendar_rows=self.calendar_rows(), news=self.news_events(),
+                                    news_gaps=self.news_gaps())
             if table.empty:
                 raise RuntimeError("Tablo boş: okunan sembollerin verisi 2000'den önce bitiyor")
             table = sectors.add_sector_series(table, symbols, min_members=3)
@@ -141,7 +153,8 @@ class Workspace:
                     "columns": int(len(table.columns)),
                     "first_date": table.index.min().strftime("%Y-%m-%d"),
                     "last_date": table.index.max().strftime("%Y-%m-%d"),
-                    "sectors": len(sectors.sector_columns(table)), "failed": failed, "schema": SCHEMA}
+                    "sectors": len(sectors.sector_columns(table)), "failed": failed, "schema": SCHEMA,
+                    "news_gap_days": panel_mod.news_gap_days(table)}  # G-804: haber kaydının eksik olduğu günler
             atomic_write_text(self.root / META_FILE, json.dumps(meta, ensure_ascii=False), newline="")
             return meta
         except Exception as error:
