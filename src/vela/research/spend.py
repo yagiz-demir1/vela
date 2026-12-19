@@ -13,6 +13,8 @@ belirteçlerini ve tahmini maliyetini deftere yazar; ayın toplamı sınırla ka
 - Ay, UTC takvim ayıdır. Tahmin sınırın `WARN_SHARE` payına ulaşınca `warning` dolar; işler bunu kırmızı bitirir, dosyalar
   yine yazılır. İstekleri durduran bu kural değil Google'ın kendi sınırıdır (dolunca başlıklar bekler, G-800).
 - Sayı tahmindir (cevapsız denemeler sayılmaz, fiyat tablodan); kesin tutar Google'ın faturasındadır.
+- Defter çalışmayı durdurmaz: satırlar sona eklenir (var olan içerik yeniden yazılmaz), okunamayan satır atlanıp
+  söylenir, defter işlenemezse `account` hata yükseltmez, uyarı döndürür (çalışmanın özeti ve günlüğü yine yazılsın).
 """
 
 from __future__ import annotations
@@ -24,7 +26,6 @@ from collections.abc import Iterable
 from datetime import date
 from pathlib import Path
 
-from vela.data.atomic import atomic_write_text
 from vela.research import cost
 
 NEWS_FILE = "haber-harcama.csv"
@@ -67,22 +68,26 @@ def total(new: list[dict]) -> dict:
 
 def _read(path: str | os.PathLike) -> list[dict]:
     try:
-        return list(csv.DictReader(io.StringIO(Path(path).read_text(encoding="utf-8"))))
+        return list(csv.DictReader(io.StringIO(Path(path).read_text(encoding="utf-8", errors="replace"))))
     except OSError:
         return []
 
 
 def record(path: str | os.PathLike, new: list[dict]) -> None:
-    """Satırları defterin sonuna ekler (defter yoksa başlığıyla açar)."""
+    """Satırları defterin sonuna ekler (defter yoksa başlığıyla açar); var olan içerik okunmaz ve yeniden yazılmaz."""
     if not new:
         return
-    out = io.StringIO()
-    writer = csv.DictWriter(out, fieldnames=COLUMNS, lineterminator="\n")
-    writer.writeheader()
-    writer.writerows([{column: "" if row.get(column) is None else row[column] for column in COLUMNS}
-                      for row in [*_read(path), *new]])
-    Path(path).parent.mkdir(parents=True, exist_ok=True)
-    atomic_write_text(path, out.getvalue())
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    old = target.read_bytes() if target.exists() else b""
+    with target.open("a", encoding="utf-8", newline="") as handle:
+        if old and not old.endswith(b"\n"):  # yarım kalmış son satır: yeni satır ona yapışmasın
+            handle.write("\n")
+        writer = csv.DictWriter(handle, fieldnames=COLUMNS, lineterminator="\n")
+        if not old:
+            writer.writeheader()
+        writer.writerows([{column: "" if row.get(column) is None else row[column] for column in COLUMNS}
+                          for row in new])
 
 
 def month(paths: Iterable[str | os.PathLike], stamp: str, cap: float | None = None) -> dict:
@@ -90,14 +95,19 @@ def month(paths: Iterable[str | os.PathLike], stamp: str, cap: float | None = No
     (USD) verilirse `cap` ve `share` (harcama / sınır) eklenir; eşik aşılmışsa ya da fiyatsız istek varsa `warning`."""
     out = {"month": stamp[:7], **dict.fromkeys(COUNTS, 0), "usd": 0.0, "unknown": 0}
     priceless: set[str] = set()
+    broken = 0
     for path in paths:
         for row in _read(path):
             if not str(row.get("time") or "").startswith(out["month"]):
                 continue
-            counts = {name: int(float(row.get(name) or 0)) for name in COUNTS}
+            try:
+                counts = {name: int(float(row.get(name) or 0)) for name in COUNTS}
+                usd = float(row["usd"]) if row.get("usd") else _usd(row.get("model") or "", counts, row["time"])
+            except (TypeError, ValueError):  # elle bozulmuş ya da yarım yazılmış satır: toplamı durdurmaz
+                broken += 1
+                continue
             for name in COUNTS:
                 out[name] += counts[name]
-            usd = float(row["usd"]) if row.get("usd") else _usd(row.get("model") or "", counts, row["time"])
             if usd is None:
                 out["unknown"] += counts["requests"]
                 priceless.add(row.get("model") or "?")
@@ -114,6 +124,8 @@ def month(paths: Iterable[str | os.PathLike], stamp: str, cap: float | None = No
     if priceless:
         notes.append(f"{out['unknown']} isteğin modeli fiyat tablosunda yok ({', '.join(sorted(priceless))}): "
                      "tahmin eksik, fiyat `research/cost.py`'ye eklenmeli.")
+    if broken:
+        notes.append(f"{broken} defter satırı okunamadı ve sayılmadı: tahmin eksik olabilir.")
     if notes:
         out["warning"] = " ".join(notes)
     return out
@@ -122,7 +134,12 @@ def month(paths: Iterable[str | os.PathLike], stamp: str, cap: float | None = No
 def account(ledger: str | os.PathLike, job: str, used: Iterable[dict[str, dict]], stamp: str, *,
             others: Iterable[str | os.PathLike] = (), cap: float | None = None) -> dict:
     """Çalışmayı kendi defterine işler; özete eklenecek iki parçayı döndürür: `tokens` (bu çalışma) ve `spend` (ayın
-    durumu; `others`: öteki işlerin defterleri)."""
+    durumu; `others`: öteki işlerin defterleri). Defter yazılamaz ya da okunamazsa hata yükselmez: `spend` sadece
+    `warning` taşır."""
     new = rows(used, job, stamp)
-    record(ledger, new)
-    return {"tokens": total(new), "spend": month([ledger, *others], stamp, cap)}
+    try:
+        record(ledger, new)
+        state = month([ledger, *others], stamp, cap)
+    except Exception as error:  # noqa: BLE001 — defter yüzünden çalışmanın özeti ve günlüğü kaybolmasın
+        state = {"warning": f"Harcama defteri işlenemedi ({type(error).__name__}: {error})"[:300]}
+    return {"tokens": total(new), "spend": state}

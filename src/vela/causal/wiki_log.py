@@ -409,13 +409,16 @@ def main(argv: list[str] | None = None) -> int:
     except QuotaExhausted as error:
         print(f"Gemini anahtarı yok: {error}")
         return 2
-    summary = update(args.klasor, make_ask, start=args.bas, max_calls=args.cagri, max_minutes=args.dakika,
-                     workers=args.isci)
     root = Path(args.klasor)
-    root.mkdir(parents=True, exist_ok=True)
-    summary.update(spend.account(root / spend.WIKI_FILE, "wikipedia", [proposer.tokens for proposer in made],
-                                 pd.Timestamp(situation.now()).strftime(situation.STAMP), others=args.harcama,
-                                 cap=args.sinir))
+    try:
+        summary = update(root, make_ask, start=args.bas, max_calls=args.cagri, max_minutes=args.dakika,
+                         workers=args.isci)
+    finally:  # çalışma yarıda kesilse de cevap gelen (ücretlenen) istekler deftere girer
+        root.mkdir(parents=True, exist_ok=True)
+        spent = spend.account(root / spend.WIKI_FILE, "wikipedia", [proposer.tokens for proposer in made],
+                              pd.Timestamp(situation.now()).strftime(situation.STAMP), others=args.harcama,
+                              cap=args.sinir)
+    summary.update(spent)
     (root / SUMMARY_FILE).write_text(json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
     print(json.dumps(summary, ensure_ascii=False, indent=1))
     failed = summary["calls"] and summary["failed"] == summary["calls"]

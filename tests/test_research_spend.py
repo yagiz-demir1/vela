@@ -71,3 +71,19 @@ def test_model_without_a_price_is_not_counted_as_free(tmp_path, monkeypatch):
     monkeypatch.setitem(cost.PRICES, "m-yeni", [(None, 2.0, 8.0)])
     fixed = spend.month([ledger], STAMP, cap=100)
     assert fixed["usd"] == 6.0 and fixed["unknown"] == 0 and "warning" not in fixed
+
+
+def test_ledger_trouble_is_reported_and_never_stops_the_run(tmp_path):
+    """Defter yüzünden çalışmanın özeti ve günlüğü kaybolmamalı (kod incelemesi, 19.12): bozuk satır atlanır ve söylenir,
+    var olan içerik yeniden yazılmaz, yazılamayan defter hata yükseltmez."""
+    ledger = tmp_path / spend.NEWS_FILE
+    spend.record(ledger, spend.rows([_tokens()], "haber", STAMP))
+    with ledger.open("a", encoding="utf-8") as handle:
+        handle.write(f"{STAMP},haber,m-fiyatli,standart,üç,x,y,z,çok\n")  # elle bozulmuş satır
+    spend.record(ledger, spend.rows([_tokens()], "haber", STAMP))
+    assert "üç,x,y,z,çok" in ledger.read_text(encoding="utf-8")  # sona eklenir; eski satırlara dokunulmaz
+    state = spend.month([ledger], STAMP, cap=100)
+    assert state["usd"] == 4.0 and state["requests"] == 20 and "1 defter satırı okunamadı" in state["warning"]
+    (tmp_path / "klasor.csv").mkdir()  # defterin yerinde klasör var: yazılamaz
+    result = spend.account(tmp_path / "klasor.csv", "haber", [_tokens()], STAMP, cap=100)
+    assert result["tokens"]["usd"] == 2.0 and "işlenemedi" in result["spend"]["warning"]

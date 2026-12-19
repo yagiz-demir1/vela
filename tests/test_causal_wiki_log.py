@@ -345,3 +345,31 @@ def test_main_records_the_tokens_of_every_worker_and_turns_red_at_80_percent_of_
     ledger = pd.read_csv(kayit / spend.WIKI_FILE)
     assert list(ledger["job"]) == ["wikipedia"] * 2 and list(ledger["requests"]) == [2, 2]
     assert list(ledger["time"]) == ["2026-12-19T07:00:00Z"] * 2
+
+
+def test_main_records_the_billed_tokens_even_when_the_run_breaks_midway(tmp_path, monkeypatch):
+    from vela.research import cost, spend
+
+    class Proposer:
+        model = "gemini-test"
+
+        def __init__(self, keys, **options):
+            self.tokens = {}
+
+        def ask(self, prompt, schema=None):
+            self.tokens = {"gemini-test": {"model": "gemini-test", "paid": False, "requests": 1, "input": 500_000,
+                                           "output": 0, "thoughts": 0}}
+            return "[]"
+
+    def broken(folder, make_ask, **options):
+        make_ask()("istem")  # cevap geldi (ücretlendi), sonra kayıt yazılamadı
+        raise OSError("disk dolu")
+
+    monkeypatch.setattr(cost, "PRICES", {"gemini-test": [(None, 1.0, 4.0)]})
+    monkeypatch.setattr("vela.research.gemini.GeminiProposer", Proposer)
+    monkeypatch.setattr("vela.research.keys.load_keys", lambda *a, **k: {"free": "anahtar", "paid": ""})
+    monkeypatch.setattr(wiki_log, "update", broken)
+    with pytest.raises(OSError, match="disk dolu"):
+        wiki_log.main(["--klasor", str(tmp_path / "wiki")])
+    ledger = pd.read_csv(tmp_path / "wiki" / spend.WIKI_FILE)
+    assert list(ledger["requests"]) == [1] and list(ledger["usd"]) == [0.5]

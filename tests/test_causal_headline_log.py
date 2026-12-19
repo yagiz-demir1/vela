@@ -1124,3 +1124,28 @@ def test_main_records_the_tokens_of_the_run_and_turns_red_at_80_percent_of_the_c
     assert list(ledger["job"]) == ["haber"] * 3 and list(ledger["usd"]) == [2.0] * 3
     assert headline_log.main(["--klasor", str(kayit)]) == 0  # sınır verilmezse uyarı yok; defter yine tutulur
     assert len(pd.read_csv(kayit / spend.NEWS_FILE)) == 4
+
+
+def test_main_still_writes_the_run_log_and_summary_when_the_ledger_cannot_be_written(tmp_path, monkeypatch):
+    from vela.causal import scan_health
+    from vela.research import spend
+
+    class Proposer:
+        model, last, tokens = "gemini-test", {}, {}
+
+        def __init__(self, keys, **options):
+            pass
+
+        def ask(self, prompt, schema=None):
+            return "[]"
+
+    monkeypatch.setattr("vela.research.gemini.GeminiProposer", Proposer)
+    monkeypatch.setattr(headline_log, "update",
+                        lambda folder, ask, **options: {"time": "2026-12-19T08:00:00Z", "dropped": 0})
+    Proposer.tokens = {"gemini-test": {"model": "gemini-test", "paid": False, "requests": 1, "input": 10, "output": 1,
+                                       "thoughts": 0}}
+    (tmp_path / spend.NEWS_FILE).mkdir()  # defterin yerinde klasör var: yazılamaz
+    assert headline_log.main(["--klasor", str(tmp_path)]) == 1  # sorun görünür kalır
+    summary = json.loads((tmp_path / headline_log.SUMMARY_FILE).read_text(encoding="utf-8"))
+    assert "işlenemedi" in summary["spend"]["warning"] and summary["tokens"]["requests"] == 1
+    assert len(pd.read_csv(tmp_path / scan_health.RUN_FILE)) == 1  # tarama günlüğü yine yazıldı
