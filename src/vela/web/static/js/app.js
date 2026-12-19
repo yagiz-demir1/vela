@@ -40,6 +40,7 @@ import { setupHealthPage } from './health.js';
 import { setupExplorerPage } from './explorer.js';
 import { startPaperRecording } from './paper-background.js';
 import { setupCrossTestPage } from './cross-test.js';
+import { setupParamSearchPage } from './param-search.js';
 import { setupCausalPage } from './causal.js';
 import { setupCalendarPage } from './calendar.js';
 import { setupNewsPage } from './news.js';
@@ -430,6 +431,7 @@ async function start() {
   setupExplorerPage({ onOpenSymbol: selectSymbol }); // G-380: sektör gezgini
   startPaperRecording(); // G-540: ileri test sekmesi kalktı; açık kağıt işlem takipleri arka planda kaydedilmeye devam eder
   setupCrossTestPage({ getEditorCode: () => document.getElementById('strateji-kodu')?.value ?? '', onOpenSymbol: selectSymbol }); // G-540
+  setupParamSearchPage({ getEditorCode: () => document.getElementById('strateji-kodu')?.value ?? '' }); // G-830
   setupCausalPage(); // G-146: Strateji atölyesi → Nedensellik
   setupCalendarPage(); // 07.12: ekonomik takvim
   setupNewsPage({ getSymbol: () => state.symbol }); // 11.12: Haberler → Başlıklar

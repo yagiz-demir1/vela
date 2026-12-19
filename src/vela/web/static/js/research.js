@@ -55,7 +55,7 @@ async function openPage() {
 // G-810: aday kaynağı ("gemini", "sablon" ya da G-828 "kendi"); seçim saklanır. Gemini dışında anahtar istenmez.
 const SOURCE_KEY = 'vela.arastirma.kaynak';
 const OWN_CODE_KEY = 'vela.arastirma.kod'; // G-828: kendi yazdığın kod
-const SOURCE_LABELS = { gemini: 'Gemini', sablon: 'Şablon', kendi: 'Kendi' };
+const SOURCE_LABELS = { gemini: 'Gemini', sablon: 'Şablon', kendi: 'Kendi', parametre: 'Parametre' };
 const chosenSource = () => {
   const value = $('arastirma-kaynak').value;
   return value === 'sablon' || value === 'kendi' ? value : 'gemini';
@@ -233,7 +233,8 @@ function renderStatus(data) {
   if (session.message) items.push(element('span', '', session.message));
   status.replaceChildren(...items);
   status.dataset.durum = session.status;
-  if (!$('arastirma-istegi').value && session.source !== 'kendi') $('arastirma-istegi').value = session.request;
+  // Kendi kodu ve parametre aramasının oturum adı bir istek değildir: Gemini istek kutusuna yazılmaz.
+  if (!$('arastirma-istegi').value && !['kendi', 'parametre'].includes(session.source)) $('arastirma-istegi').value = session.request;
 }
 
 // --- Aday tablosu ----------------------------------------------------------------
@@ -611,6 +612,16 @@ function openInWorkshop(code) {
     editor.dispatchEvent(new Event('input')); // strateji paneli kodu saklar (G-095)
   }
   showPage(null);
+}
+
+/** G-830: Parametre arama sekmesinden: oturumu ve adayı seçip Strateji fikirlerini açar (rapor, kaydet, final). */
+export function openResearchCandidate(sessionId, candidateId) {
+  stopPolling();
+  ++page.refreshToken;
+  page.sessionId = sessionId;
+  page.selected = candidateId;
+  page.data = null;
+  showPage('arastirma');
 }
 
 export function setupResearchPage() {

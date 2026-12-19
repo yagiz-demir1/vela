@@ -6148,3 +6148,16 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Dokunulacak dosyalar:** `src/vela/research/param_grid.py` (yeni), `src/vela/web/research_api.py`, `src/vela/research/session.py`, testler
 
 **Kapsam dışı:** Arayüz (G-830).
+
+## [x] G-830: "Parametre arama" sekmesi (Strateji fikirleri ile Çapraz test arasında)
+
+**Hedef:** Kayıtlı strateji seçilir, her sayı parametresi için başlangıç/bitiş/adım yazılır, semboller seçilir; sonuçlar parametre sütunlarıyla sıralı tabloda görünür, seçili kombinasyonun raporu Strateji fikirlerinde açılır.
+
+**Bitme şartı (test):**
+- Atölye sekmelerinde sıra: Sonuç geçmişi, Strateji fikirleri, Parametre arama, Çapraz test, İlişki istatistiği
+- Strateji seçilince parametre satırları koddan dolar; kombinasyon sayısı yazılır; 200'ü geçince Başlat kapalı
+- Başlatınca tablo her kombinasyonu parametre değerleriyle gösterir; satırdaki "Raporu aç" Strateji fikirlerinde o adayı seçer
+
+**Dokunulacak dosyalar:** `src/vela/web/static/index.html`, `src/vela/web/static/js/param-search.js` (yeni), `src/vela/web/static/js/research-symbols.js`, `src/vela/web/static/js/research.js`, `src/vela/web/static/js/pages.js`, `src/vela/web/static/js/app.js`, `src/vela/web/static/css/app.css`, rehber/çeviri dosyaları, testler
+
+**Kapsam dışı:** Kayan pencere (walk-forward) ve sağlamlık haritası (grafik altındaki Tarama'da var).

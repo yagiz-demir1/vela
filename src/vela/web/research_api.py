@@ -5,6 +5,7 @@
 - `GET /api/research/universes`: evren seçenekleri (izleme listeleri); `index`: listenin endeksi (yoksa None, G-805);
   `stocks`: liste hisselerden mi oluşuyor (bugünkü üyeler → iyimser sonuç uyarısı, G-806).
 - `GET /api/research/asset-types`: varlık türüne göre sabit sepetler (endeksler, emtialar, vadeliler; G-806).
+- `POST /api/research/params` `{code}`: koddaki sayı parametreleri (G-830; kod çalıştırılmaz).
 - `POST /api/research/start`: araştırmayı arka planda başlatır (aynı anda bir tane); sadece kendi sayfamızdan.
   `source`: "gemini" (varsayılan), "sablon" (G-809: hazır şablon taraması, anahtar istemez) ya da "kendi" (G-828:
   `code` alanındaki kullanıcı kodu tek aday olarak; anahtar istemez) ya da "parametre" (G-829: `code`'un sayı
@@ -28,7 +29,7 @@ from vela.research import store
 from vela.research.gemini import GeminiProposer, QuotaExhausted
 from vela.research.keys import key_file, load_keys
 from vela.research.own_code import OwnCodeProposer, checked_code
-from vela.research.param_grid import ParamGridProposer, describe, grid_codes
+from vela.research.param_grid import ParamGridProposer, code_params, describe, grid_codes
 from vela.research.template_scan import TemplateProposer
 from vela.research.session import BATCH, final_test, run_session, session_summary
 from vela.research.evaluate import evaluate_candidate
@@ -74,6 +75,11 @@ class ParamRange(BaseModel):
     step: float
 
 
+class CodeBody(BaseModel):
+    """Parametreleri okunacak kod (G-830)."""
+    code: str = Field(max_length=MAX_CODE)
+
+
 class ResearchStart(BaseModel):
     """Araştırma isteği (G-099)."""
     request: str = Field(default="", max_length=2000)  # Gemini'de boş olamaz; şablon taramasında kullanılmaz
@@ -82,7 +88,7 @@ class ResearchStart(BaseModel):
     source: Literal["gemini", "sablon", "kendi", "parametre"] = "gemini"
     code: str = Field(default="", max_length=MAX_CODE)
     # G-829: parametre arama aralıkları: {"ad": {"start", "stop", "step"}} (bitiş dahil)
-    ranges: dict[str, ParamRange] = Field(default_factory=dict, max_length=6)
+    ranges: dict[str, ParamRange] = Field(default_factory=dict, max_length=20)  # kombinasyon sınırı asıl sınırdır
     universe: str = ""
     # G-570: elle seçilen semboller (tek hisse ya da birkaç hisse); verilirse liste adı (`universe`) yok sayılır.
     symbols: list[str] = Field(default_factory=list, max_length=MAX_PICKED)
@@ -218,6 +224,14 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
                            "stocks": bool(symbols) and all(s in stock for s in symbols)})
         return result
 
+    @app.post("/api/research/params")
+    def research_params(body: CodeBody) -> dict:
+        """G-830: koddaki sayı parametreleri (kod çalıştırılmaz; arama motoruyla aynı okuma). Bozuk kod → 400."""
+        try:
+            return {"params": code_params(body.code)}
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from None
+
     @app.get("/api/research/asset-types")
     def research_asset_types() -> list[dict]:
         return asset_type_baskets()
@@ -292,6 +306,9 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
         summary["model"] = getattr(proposer, "model", None)
         summary["usage"] = getattr(proposer, "usage", None)
         summary["period"] = period_info(summary["session"])
+        if summary["session"].get("source") == "parametre":  # G-830: her kombinasyonun değerleri (hatalı olanın da)
+            for candidate in summary["candidates"]:
+                candidate["code_params"] = code_params(candidate["code"])
         return summary
 
     @app.post("/api/research/{session_id}/stop")

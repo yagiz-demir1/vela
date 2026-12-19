@@ -29,7 +29,7 @@
     <div id="gosterge-menusu" class="menu"></div>
   </div>
   <button type="button" id="sayfa-piyasa-bakisi" class="dugme" aria-pressed="false" title="Piyasa bakışı: genel bakış (endeksler, döviz, emtia, faizler), sektör gezgini ve tarayıcı">Piyasa bakışı</button>
-  <button type="button" id="sayfa-atolye" class="dugme" aria-pressed="false" title="Strateji atölyesi: sonuç geçmişi, strateji fikirleri, çapraz test, ilişki istatistiği">Strateji atölyesi</button>
+  <button type="button" id="sayfa-atolye" class="dugme" aria-pressed="false" title="Strateji atölyesi: sonuç geçmişi, strateji fikirleri, parametre arama, çapraz test, ilişki istatistiği">Strateji atölyesi</button>
   <button type="button" id="sayfa-haberler" class="dugme" aria-pressed="false" title="Haberler: ekonomik takvim (faiz kararları, enflasyon, istihdam)">Haberler</button>
   <span class="bosluk"></span>
   <span class="kullanici">özel çalışma alanı</span>
@@ -48,6 +48,7 @@
   <span class="kucuk-baslik">Strateji atölyesi</span>
   <button type="button" id="sayfa-gecmis" class="dugme" aria-pressed="false" title="Yapılan testlerin kaydı ve karşılaştırma">Sonuç geçmişi</button>
   <button type="button" id="sayfa-arastirma" class="dugme" aria-pressed="false" title="Yapay zeka al-sat stratejisi önerir, Adiutorius geçmiş veride test eder">Strateji fikirleri</button>
+  <button type="button" id="sayfa-parametre" class="dugme" aria-pressed="false" title="Kayıtlı stratejinin sayılarını (ör. ortalama uzunluğu) istediğin aralıkta değiştirip seçtiğin sembollerde dene: hangi değerler en iyi?">Parametre arama</button>
   <button type="button" id="sayfa-capraz" class="dugme" aria-pressed="false" title="Bir stratejiyi başka endeks, hisse ve emtialarda test et: tek sembole şansla mı uydu?">Çapraz test</button>
   <button type="button" id="sayfa-nedensellik" class="dugme" aria-pressed="false" title="Bir olaydan sonra piyasalar ne yaptı: olağan günlerle karşılaştırma, şans testi, zincirler, sert hareketler. İlişkiyi ölçer, nedeni kanıtlamaz.">İlişki istatistiği</button>
 </nav>
@@ -600,6 +601,49 @@
     <aside id="aday-detay" class="aday-detay" aria-label="Seçili aday">
       <p class="soluk-not">Bir aday seçince kodu, sermaye eğrisi ve denetimleri burada görünür.</p>
     </aside>
+  </div>
+</section>
+
+<section id="parametre" class="arastirma" aria-label="Parametre arama" hidden>
+  <div class="arastirma-ust">
+    <div class="arastirma-baslik-satiri">
+      <button type="button" id="parametre-geri" class="dugme">← Grafik</button>
+      <span class="kucuk-baslik">Parametre arama: stratejinin sayılarını aralıklarla dene</span>
+    </div>
+    <p class="soluk-not">Kayıtlı stratejini seç; her sayı için başlangıç, bitiş ve adım yaz. Bütün kombinasyonlar seçtiğin sembollerde, sadece geliştirme döneminde test edilir ve en iyiden kötüye sıralanır. Her kombinasyon bir deneme sayılır: çok kombinasyon denemek en iyisinin şansla iyi çıkma ihtimalini artırır (deflated Sharpe bunu düzeltir). En iyisini raporda kaydedip çapraz testte ve finalde dene.</p>
+    <div class="ayar-satiri parametre-ayarlar">
+      <label class="alan-etiketi">Strateji <select id="parametre-strateji" class="kucuk-kontrol" aria-label="Parametreleri aranacak strateji"></select></label>
+      <label class="alan-etiketi" title="Bu sembollerde test edilir: bir varlık türü, bir listenin hisseleri, listenin endeksinin kendisi ya da kendi seçtiğin semboller (birden çoksa eşit ağırlıklı)">Test edilecek semboller <select id="parametre-evren" class="kucuk-kontrol" aria-label="Varlık evreni"></select></label>
+      <span id="parametre-secim" class="alan-etiketi sembol-secimi" hidden>
+        <select id="parametre-sembol" class="kucuk-kontrol" aria-label="Eklenecek sembol"></select>
+        <button type="button" id="parametre-sembol-ekle" class="dugme">Ekle</button>
+        <span id="parametre-secilenler" class="secilen-semboller" aria-label="Seçilen semboller"></span>
+      </span>
+      <label class="alan-etiketi">Maliyet <input id="parametre-maliyet" class="kucuk-kontrol sayi" type="number" min="0" max="500" step="1" value="10" aria-label="İşlem maliyeti (baz puan)"> bps</label>
+      <span class="alan-etiketi"><button type="button" id="parametre-varsayimlar" class="dugme" data-varsayim-ac title="Strateji panelindeki test varsayımlarıyla aynı seçim">⚙ Varsayımlar</button> <span data-varsayim-ozeti></span></span>
+    </div>
+    <span id="parametre-endeks-notu" class="soluk-not" hidden></span>
+    <div class="tablo-cercevesi parametre-aralik-cercevesi">
+      <table id="parametre-araliklar" class="veri-tablosu">
+        <thead><tr><th title="İşaretli parametreler aralıkta denenir; işaretsizler koddaki değerinde kalır">Dene</th><th>Parametre</th><th>Koddaki değer</th><th>Başlangıç</th><th>Bitiş</th><th>Adım</th><th>Değer sayısı</th></tr></thead>
+        <tbody><tr><td class="soluk-not" colspan="7">Bir strateji seç: sayı parametreleri burada listelenir.</td></tr></tbody>
+      </table>
+    </div>
+    <div class="ayar-satiri parametre-ayarlar">
+      <span id="parametre-sayi" class="alan-etiketi" role="status"></span>
+      <button type="button" id="parametre-baslat" class="dugme birincil" disabled>▶ Aramayı başlat</button>
+      <button type="button" id="parametre-durdur" class="dugme" hidden>Durdur</button>
+    </div>
+    <div id="parametre-durum" class="durum-satiri" role="status" data-durum="bos"></div>
+  </div>
+  <div class="aday-kolonu">
+    <span class="kucuk-baslik">Sonuçlar (en iyi Sharpe üstte)</span>
+    <div class="tablo-cercevesi">
+      <table id="parametre-sonuclar" class="veri-tablosu aday-tablosu piyasa-tablosu">
+        <thead><tr><th>Sharpe</th><th>Al-tut'a fark</th><th>Kayan pencere</th><th>Deflated Sharpe</th><th>Karar</th><th></th></tr></thead>
+        <tbody><tr><td class="soluk-not" colspan="6">Henüz parametre araması yapılmadı.</td></tr></tbody>
+      </table>
+    </div>
   </div>
 </section>
 

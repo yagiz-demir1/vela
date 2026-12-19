@@ -3,6 +3,8 @@
 // aramalı listeden tek tek hisse eklenir; seçim ve evren `vela.` anahtarlarıyla saklanır (kalici.js dosyaya yazar).
 // G-805 (Yağız 18.12): ayrı grupta "Endeksin kendisi": listenin hisseleri yerine endeksi tek sembol olarak test edilir.
 // G-806 (Yağız 18.12): "Varlık türüne göre" grubu: endeksler, emtialar, vadeliler sabit sepet olarak test edilir.
+// G-830: aynı seçici Parametre arama sekmesinde de kullanılır (`createSymbolPicker(önek)`: kimlikler `<önek>-evren`…,
+// saklama `vela.<önek>.evren` ve `vela.<önek>.semboller`).
 // Hisse listesi seçiliyken bugünkü üyelerin geçmişe taşındığı (sonuç iyimser) yazılır.
 // G-827 (Yağız 19.12 "hisseler, vadelilerin kendisini seçebilelim"): kendi seçimindeki sembol listesi varlık türüne
 // göre gruplu (Hisseler, Vadeliler, Endeksler, Emtialar, Döviz, Diğer); `=F` ile biten her sembol vadelidir.
@@ -26,8 +28,6 @@ const ASSET_NOTES = {
     + 'al-tut aynı sepeti alıp tutmaktır. Fiyatlar en yakın vadeli sözleşmedir: vade geçişindeki fark ve kaldıraç '
     + 'hesaba girmez.',
 };
-const UNIVERSE_KEY = 'vela.arastirma.evren';
-const PICKED_KEY = 'vela.arastirma.semboller'; // JSON dizi
 const MAX_PICKED = 50; // sunucudaki sınırla aynı
 
 // G-827: kendi seçimindeki gruplar (sırasıyla) ve sembolün grubu.
@@ -38,159 +38,172 @@ function symbolGroup(item) {
   return SYMBOL_GROUPS.some(([key]) => key === item.asset_class) ? item.asset_class : 'diger';
 }
 
-const state = { picked: [], names: new Map(), loaded: false };
+/** `<önek>-evren`, `-secim`, `-sembol`, `-sembol-ekle`, `-secilenler`, `-endeks-notu` öğelerini yöneten seçici. */
+export function createSymbolPicker(prefix) {
+  const node = (name) => $(`${prefix}-${name}`);
+  const universeKey = `vela.${prefix}.evren`;
+  const pickedKey = `vela.${prefix}.semboller`; // JSON dizi
+  const state = { picked: [], names: new Map(), loaded: false };
 
-function save() {
-  try {
-    localStorage.setItem(UNIVERSE_KEY, $('arastirma-evren').value);
-    localStorage.setItem(PICKED_KEY, JSON.stringify(state.picked));
-  } catch { /* saklama kapalı: seçim bu oturumda geçerli */ }
-}
-
-function restorePicked() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(PICKED_KEY) ?? '[]');
-    if (Array.isArray(saved)) state.picked = saved.filter((s) => typeof s === 'string').slice(0, MAX_PICKED);
-  } catch { /* bozuk kayıt: boş başlar */ }
-}
-
-function renderPicked() {
-  const box = $('arastirma-secilenler');
-  if (!state.picked.length) {
-    box.replaceChildren(element('span', 'soluk-not', 'Henüz sembol yok: listeden seçip Ekle\'ye bas.'));
-    return;
+  function save() {
+    try {
+      localStorage.setItem(universeKey, node('evren').value);
+      localStorage.setItem(pickedKey, JSON.stringify(state.picked));
+    } catch { /* saklama kapalı: seçim bu oturumda geçerli */ }
   }
-  box.replaceChildren(...state.picked.map((symbol) => {
-    const chip = element('span', 'secilen-sembol', symbol);
-    chip.dataset.sembol = symbol;
-    if (state.names.has(symbol)) chip.title = state.names.get(symbol);
-    const remove = element('button', '', '×');
-    remove.type = 'button';
-    remove.title = 'Seçimden çıkar';
-    remove.setAttribute('aria-label', `${symbol} çıkar`);
-    remove.addEventListener('click', () => {
-      state.picked = state.picked.filter((s) => s !== symbol);
-      save();
-      renderPicked();
-    });
-    chip.append(remove);
-    return chip;
-  }));
-}
 
-function addSelected() {
-  const symbol = $('arastirma-sembol').value;
-  if (!symbol || state.picked.includes(symbol) || state.picked.length >= MAX_PICKED) return;
-  state.picked.push(symbol);
-  save();
-  renderPicked();
-}
-
-async function loadSymbolOptions() {
-  if (state.loaded) return;
-  state.loaded = true;
-  const symbols = await fetchSymbols().catch(() => []);
-  if (!symbols.length) state.loaded = false; // alınamadı: liste yeniden seçilince tekrar denenir
-  const groups = new Map(SYMBOL_GROUPS.map(([key, label]) => {
-    const group = element('optgroup');
-    group.label = label;
-    return [key, group];
-  }));
-  for (const item of symbols) {
-    state.names.set(item.symbol, item.name);
-    const option = element('option', '', `${item.symbol} · ${item.name}`);
-    option.value = item.symbol;
-    groups.get(symbolGroup(item)).append(option);
+  function restorePicked() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(pickedKey) ?? '[]');
+      if (Array.isArray(saved)) state.picked = saved.filter((s) => typeof s === 'string').slice(0, MAX_PICKED);
+    } catch { /* bozuk kayıt: boş başlar */ }
   }
-  const select = $('arastirma-sembol');
-  select.replaceChildren(...[...groups.values()].filter((group) => group.children.length));
-  renderPicked();
-}
 
-function showPicker() {
-  const select = $('arastirma-evren');
-  const own = select.value === OWN_PICK;
-  $('arastirma-secim').hidden = !own;
-  if (own) loadSymbolOptions();
-  const note = $('arastirma-endeks-notu');
-  const option = select.selectedOptions[0];
-  let text = '';
-  if (select.value.startsWith(ON_INDEX)) {
-    text = `Fikirler sadece ${option.dataset.endeks} üzerinde test edilir (tek sembol); al-tut da `
-      + 'endeksi alıp tutmaktır. Endeks fiyat endeksidir: temettüler dahil değil.';
-  } else if (select.value.startsWith(ASSET_TYPE)) {
-    text = ASSET_NOTES[select.value.slice(ASSET_TYPE.length)] ?? '';
-  } else if (option?.dataset.hisse === '1') {
-    text = STOCK_NOTE;
-  }
-  note.hidden = !text;
-  note.textContent = text;
-}
-
-/** Evren kutusunu doldurur (bir kez) ve kayıtlı seçimi geri yükler. */
-export async function loadUniverses() {
-  const select = $('arastirma-evren');
-  if (select.options.length > 0) return;
-  const [universes, types] = await Promise.all([fetchUniverses().catch(() => []), fetchAssetTypes().catch(() => [])]);
-  const own = element('option', '', 'Kendi seçimim (hisse, vadeli, endeks, emtia…)');
-  own.value = OWN_PICK;
-  select.append(own);
-  const byType = element('optgroup');
-  byType.label = 'Varlık türüne göre (sabit sepet, eşit ağırlıklı)';
-  byType.dataset.grup = 'tur';
-  for (const type of types) {
-    const option = element('option', '', `${type.name} (${type.count})`);
-    option.value = ASSET_TYPE + type.key;
-    byType.append(option);
-  }
-  const lists = element('optgroup');
-  lists.label = 'Listenin hisseleri (eşit ağırlıklı)';
-  lists.dataset.grup = 'liste';
-  const indexes = element('optgroup');
-  indexes.label = 'Endeksin kendisi (tek sembol)';
-  indexes.dataset.grup = 'endeks';
-  for (const universe of universes) {
-    const option = element('option', '', `${universe.name} (${universe.count})`);
-    option.value = universe.name;
-    if (universe.stocks) option.dataset.hisse = '1';
-    lists.append(option);
-    if (universe.index) {
-      const whole = element('option', '', `${universe.index_name} (${universe.index})`);
-      whole.value = ON_INDEX + universe.name;
-      whole.dataset.endeks = universe.index;
-      indexes.append(whole);
+  function renderPicked() {
+    const box = node('secilenler');
+    if (!state.picked.length) {
+      box.replaceChildren(element('span', 'soluk-not', 'Henüz sembol yok: listeden seçip Ekle\'ye bas.'));
+      return;
     }
+    box.replaceChildren(...state.picked.map((symbol) => {
+      const chip = element('span', 'secilen-sembol', symbol);
+      chip.dataset.sembol = symbol;
+      if (state.names.has(symbol)) chip.title = state.names.get(symbol);
+      const remove = element('button', '', '×');
+      remove.type = 'button';
+      remove.title = 'Seçimden çıkar';
+      remove.setAttribute('aria-label', `${symbol} çıkar`);
+      remove.addEventListener('click', () => {
+        state.picked = state.picked.filter((s) => s !== symbol);
+        save();
+        renderPicked();
+      });
+      chip.append(remove);
+      return chip;
+    }));
   }
-  if (byType.children.length) select.append(byType);
-  select.append(lists);
-  if (indexes.children.length) select.append(indexes);
-  let saved = null;
-  try { saved = localStorage.getItem(UNIVERSE_KEY); } catch { /* saklama kapalı */ }
-  if (saved && [...select.options].some((o) => o.value === saved)) select.value = saved;
-  else if (universes.some((u) => u.name === 'BIST30')) select.value = 'BIST30';
-  showPicker();
-}
 
-/** Başlatma isteğinin evren alanları: `{universe}`, `{universe, on_index: true}`, `{universe: '', asset_type}` ya da
- * `{universe: '', symbols}`. */
-export function universeRequest() {
-  const universe = $('arastirma-evren').value;
-  if (universe === OWN_PICK) return { universe: '', symbols: [...state.picked] };
-  if (universe.startsWith(ASSET_TYPE)) return { universe: '', asset_type: universe.slice(ASSET_TYPE.length) };
-  if (universe.startsWith(ON_INDEX)) return { universe: universe.slice(ON_INDEX.length), on_index: true };
-  return { universe };
-}
-
-export function setupSymbolPicker() {
-  restorePicked();
-  searchable($('arastirma-sembol'));
-  $('arastirma-evren').addEventListener('change', () => {
+  function addSelected() {
+    const symbol = node('sembol').value;
+    if (!symbol || state.picked.includes(symbol) || state.picked.length >= MAX_PICKED) return;
+    state.picked.push(symbol);
     save();
+    renderPicked();
+  }
+
+  async function loadSymbolOptions() {
+    if (state.loaded) return;
+    state.loaded = true;
+    const symbols = await fetchSymbols().catch(() => []);
+    if (!symbols.length) state.loaded = false; // alınamadı: liste yeniden seçilince tekrar denenir
+    const groups = new Map(SYMBOL_GROUPS.map(([key, label]) => {
+      const group = element('optgroup');
+      group.label = label;
+      return [key, group];
+    }));
+    for (const item of symbols) {
+      state.names.set(item.symbol, item.name);
+      const option = element('option', '', `${item.symbol} · ${item.name}`);
+      option.value = item.symbol;
+      groups.get(symbolGroup(item)).append(option);
+    }
+    node('sembol').replaceChildren(...[...groups.values()].filter((group) => group.children.length));
+    renderPicked();
+  }
+
+  function showPicker() {
+    const select = node('evren');
+    const own = select.value === OWN_PICK;
+    node('secim').hidden = !own;
+    if (own) loadSymbolOptions();
+    const note = node('endeks-notu');
+    const option = select.selectedOptions[0];
+    let text = '';
+    if (select.value.startsWith(ON_INDEX)) {
+      text = `Fikirler sadece ${option.dataset.endeks} üzerinde test edilir (tek sembol); al-tut da `
+        + 'endeksi alıp tutmaktır. Endeks fiyat endeksidir: temettüler dahil değil.';
+    } else if (select.value.startsWith(ASSET_TYPE)) {
+      text = ASSET_NOTES[select.value.slice(ASSET_TYPE.length)] ?? '';
+    } else if (option?.dataset.hisse === '1') {
+      text = STOCK_NOTE;
+    }
+    note.hidden = !text;
+    note.textContent = text;
+  }
+
+  /** Evren kutusunu doldurur (bir kez) ve kayıtlı seçimi geri yükler. */
+  async function load() {
+    const select = node('evren');
+    if (select.options.length > 0) return;
+    const [universes, types] = await Promise.all([fetchUniverses().catch(() => []), fetchAssetTypes().catch(() => [])]);
+    const own = element('option', '', 'Kendi seçimim (hisse, vadeli, endeks, emtia…)');
+    own.value = OWN_PICK;
+    select.append(own);
+    const byType = element('optgroup');
+    byType.label = 'Varlık türüne göre (sabit sepet, eşit ağırlıklı)';
+    byType.dataset.grup = 'tur';
+    for (const type of types) {
+      const option = element('option', '', `${type.name} (${type.count})`);
+      option.value = ASSET_TYPE + type.key;
+      byType.append(option);
+    }
+    const lists = element('optgroup');
+    lists.label = 'Listenin hisseleri (eşit ağırlıklı)';
+    lists.dataset.grup = 'liste';
+    const indexes = element('optgroup');
+    indexes.label = 'Endeksin kendisi (tek sembol)';
+    indexes.dataset.grup = 'endeks';
+    for (const universe of universes) {
+      const option = element('option', '', `${universe.name} (${universe.count})`);
+      option.value = universe.name;
+      if (universe.stocks) option.dataset.hisse = '1';
+      lists.append(option);
+      if (universe.index) {
+        const whole = element('option', '', `${universe.index_name} (${universe.index})`);
+        whole.value = ON_INDEX + universe.name;
+        whole.dataset.endeks = universe.index;
+        indexes.append(whole);
+      }
+    }
+    if (byType.children.length) select.append(byType);
+    select.append(lists);
+    if (indexes.children.length) select.append(indexes);
+    let saved = null;
+    try { saved = localStorage.getItem(universeKey); } catch { /* saklama kapalı */ }
+    if (saved && [...select.options].some((o) => o.value === saved)) select.value = saved;
+    else if (universes.some((u) => u.name === 'BIST30')) select.value = 'BIST30';
     showPicker();
-  });
-  $('arastirma-sembol-ekle').addEventListener('click', addSelected);
-  $('arastirma-sembol').addEventListener('dblclick', addSelected);
-  $('arastirma-sembol-ara')?.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter') addSelected(); // ara, Enter: ilk eşleşen eklenir
-  });
+  }
+
+  /** Başlatma isteğinin evren alanları: `{universe}`, `{universe, on_index: true}`, `{universe: '', asset_type}` ya da
+   * `{universe: '', symbols}`. */
+  function request() {
+    const universe = node('evren').value;
+    if (universe === OWN_PICK) return { universe: '', symbols: [...state.picked] };
+    if (universe.startsWith(ASSET_TYPE)) return { universe: '', asset_type: universe.slice(ASSET_TYPE.length) };
+    if (universe.startsWith(ON_INDEX)) return { universe: universe.slice(ON_INDEX.length), on_index: true };
+    return { universe };
+  }
+
+  function setup() {
+    restorePicked();
+    searchable(node('sembol'));
+    node('evren').addEventListener('change', () => {
+      save();
+      showPicker();
+    });
+    node('sembol-ekle').addEventListener('click', addSelected);
+    node('sembol').addEventListener('dblclick', addSelected);
+    node('sembol-ara')?.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') addSelected(); // ara, Enter: ilk eşleşen eklenir
+    });
+  }
+
+  return { load, request, setup };
 }
+
+// Strateji fikirleri sayfasının seçicisi (G-570).
+const research = createSymbolPicker('arastirma');
+export const loadUniverses = research.load;
+export const universeRequest = research.request;
+export const setupSymbolPicker = research.setup;

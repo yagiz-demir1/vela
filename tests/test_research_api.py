@@ -347,3 +347,14 @@ def test_param_search_source_tests_every_combination(tmp_path):
                    {"n": {"start": 10, "stop": 30, "step": 0}}, {}):
         bad = start(real, source="parametre", request="", code=MA, ranges=ranges)
         assert bad.status_code == 400, (ranges, bad.text)
+
+
+def test_params_endpoint_reads_the_decorator_and_search_returns_each_combination(tmp_path):
+    """G-830: sekme parametreleri sunucudan okur (yorumdaki sözlük sayılmaz); arama sonucunda her adayın değerleri."""
+    real = real_client(tmp_path)
+    code = '# eski: parametreler={"x": 5}\n' + MA
+    assert real.post("/api/research/params", json={"code": code}).json() == {"params": {"n": 20}}
+    assert real.post("/api/research/params", json={"code": "def (:"}).status_code == 400
+    response = start(real, source="parametre", request="", code=MA, ranges={"n": {"start": 10, "stop": 20, "step": 10}})
+    data = wait_done(real, response.json()["session_id"])
+    assert sorted(c["code_params"]["n"] for c in data["candidates"]) == [10, 20]

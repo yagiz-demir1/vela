@@ -15,19 +15,6 @@ Onaylanan ekran taslağında üç ekran var: grafik ve atölye, yapay zeka araş
 
 Yağız 19.12: "strateji atölyesinde kendimiz stratejimizi yapay zekâ dışında yazabilelim; test edilecek sembol olarak hisseler, vadelilerin kendisini seçebilelim; çapraz test ve strateji fikirleri arasına kurduğumuz stratejinin değerlerini istediğimiz aralıklarla değiştirerek ideal sayıları bulalım."
 
-## [ ] G-830: "Parametre arama" sekmesi (Strateji fikirleri ile Çapraz test arasında)
-
-**Hedef:** Kayıtlı strateji seçilir, her sayı parametresi için başlangıç/bitiş/adım yazılır, semboller seçilir; sonuçlar parametre sütunlarıyla sıralı tabloda görünür, seçili kombinasyonun raporu Strateji fikirlerinde açılır.
-
-**Bitme şartı (test):**
-- Atölye sekmelerinde sıra: Sonuç geçmişi, Strateji fikirleri, Parametre arama, Çapraz test, İlişki istatistiği
-- Strateji seçilince parametre satırları koddan dolar; kombinasyon sayısı yazılır; 200'ü geçince Başlat kapalı
-- Başlatınca tablo her kombinasyonu parametre değerleriyle gösterir; satırdaki "Raporu aç" Strateji fikirlerinde o adayı seçer
-
-**Dokunulacak dosyalar:** `src/vela/web/static/index.html`, `src/vela/web/static/js/param-search.js` (yeni), `src/vela/web/static/js/research-symbols.js`, `src/vela/web/static/js/research.js`, `src/vela/web/static/js/pages.js`, `src/vela/web/static/js/app.js`, `src/vela/web/static/css/app.css`, rehber/çeviri dosyaları, testler
-
-**Kapsam dışı:** Kayan pencere (walk-forward) ve sağlamlık haritası (grafik altındaki Tarama'da var).
-
 ## Strateji atölyesini ölçülebilir ve ucuz yap (Yağız 18.12; açık görevlerin önünde, bu sırayla, her biri ayrı öneri)
 
 Gerekçe ve bilinen sınırlar `KARARLAR.md`'de (18.12 · Strateji atölyesi). Bu beş görev bitene kadar yeni veri kaynağı ya da yeni ekran önerilmez (Yağız açıkça isterse yapılır).
