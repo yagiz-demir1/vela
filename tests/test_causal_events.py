@@ -399,3 +399,31 @@ def test_news_types_with_enough_days_are_causes_and_others_stay_short():
     assert events.proxy_note("siyaset:secim") and events.proxy_note("finans:temerrut")
     assert library.iloc[: len(library) // 2].equals(  # geleceğe bakmama: önek tablo aynı olayları verir
         events.library(panel.iloc[: 1 + DAYS.get_loc(library.iloc[len(library) // 2 - 1]["date"])]).iloc[: len(library) // 2])
+
+
+# --- G-881: vekilli türlerin haber geçmişi ayrı türdür -------------------------------------------------------------
+
+
+def test_news_history_of_proxy_types_is_a_separate_type_and_does_not_mix():
+    """G-881 (Yağız 19.12): çatışma, tehdit, yumuşama ve yaptırımda vekil tür (GPR/GDELT) olduğu gibi kalır; haber ve
+    Wikipedia olayları `<kod>_haber` türüne yazılır, ikisi de seçilebilir."""
+    base = events.library(_panel())
+    many = np.zeros(len(DAYS))
+    many[::25] = 3.0
+    columns = {f"haber:jeopolitik:{code}": many for code in events.NEWS_TWINS}
+    library = events.library(_panel().assign(**columns))
+    titles = {row["type"]: row["title"] for row in events.catalog()}
+    for code in events.NEWS_TWINS:
+        twin = _rows(library, f"jeopolitik:{code}_haber")
+        assert list(twin["date"]) == list(DAYS[::25]) and set(twin["size"]) == {3.0}
+        assert set(twin["group"]) == {"jeopolitik"} and set(twin["subject"]) == {f"{code}_haber"}
+        assert titles[f"jeopolitik:{code}_haber"] == f"{events.GEOPOLITICS[code]} (Wikipedia ve haber)"
+        assert set(twin["title"]) == {titles[f"jeopolitik:{code}_haber"]}
+        assert _rows(library, f"jeopolitik:{code}").equals(_rows(base, f"jeopolitik:{code}"))  # vekil aynen kalır
+        assert events.proxy_note(f"jeopolitik:{code}_haber") == events.NEWS_NOTE
+        assert events.proxy_note(f"jeopolitik:{code}") not in ("", events.NEWS_NOTE)  # vekilin notu değişmez
+    summary = {row["type"]: row for row in events.summary(library)}
+    assert summary["jeopolitik:catisma_haber"]["n"] == len(DAYS[::25]) and summary["jeopolitik:catisma_haber"]["enough"]
+    codes = {row["type"] for row in events.news_catalog()}
+    assert {f"jeopolitik:{c}" for c in events.NEWS_TWINS} <= codes  # haber temel kodla sınıflanır
+    assert not {f"jeopolitik:{c}_haber" for c in events.NEWS_TWINS} & codes

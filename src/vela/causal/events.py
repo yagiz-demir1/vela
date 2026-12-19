@@ -31,6 +31,9 @@ Olay türleri (`type` = `<tür>:<konu>`):
   başlıkları) sıfırdan büyükse o gün olaydır, `size` o günün olay sayısıdır. Geçmişi model sınıflamasından gelir
   (`NEWS_NOTE`). Verisi tablodan gelen türler (faiz, makro, piyasa, GPR/GDELT/UCDP/POLECAT vekilleri) haberden
   alınmaz: aynı türün iki geçmişi karışmasın. `yorum` grubu olay değildir, girmez.
+- Vekilli türlerin haber geçmişi (G-881; Yağız 19.12): çatışma, tehdit, yumuşama ve yaptırımın (`NEWS_TWINS`) vekil
+  türü olduğu gibi kalır; haber ve Wikipedia olayları ayrı türe yazılır (`jeopolitik:catisma_haber`…, başlıkta
+  "(Wikipedia ve haber)"). İki geçmiş karışmaz, ikisi de seçilebilir.
 
 Geleceğe bakmama: tablo zaten "o gün bilinen değer"dir; her olay kendi gününe kadarki satırlardan çıkar (testi var).
 Bilinen sınırlar:
@@ -126,6 +129,10 @@ POLECAT_COLUMNS = {f"polecat_{name}_{scope}": polecat.panel_column(name, scope) 
 GEOPOLITICS.update({f"polecat_{name}_{scope}":
                     f"{polecat.CLASS_TITLES[name].capitalize()} – {polecat.SCOPE_TITLES[scope]} (POLECAT)"
                     for name, scope in polecat.PANEL_SERIES})
+# G-881: vekil ölçülü olup haberde de sınıflanan türler; haber geçmişleri `<kod>_haber` türünde ayrı durur
+NEWS_TWINS = ("catisma", "tehdit", "yumusama", "yaptirim")
+NEWS_TWIN_SUFFIX = "_haber"
+GEOPOLITICS.update({f"{code}{NEWS_TWIN_SUFFIX}": f"{GEOPOLITICS[code]} (Wikipedia ve haber)" for code in NEWS_TWINS})
 POLECAT_NOTE = ("Geçmiş örnekler tek tek seçilmiş olaylar değil, POLECAT olay kayıtlarında (İngilizce haber metinlerinden "
                 "makine ile çıkarılan; GDELT'ten bağımsız ikinci ölçü) bu tür olayların payının sıçradığı günlerdir: vekil "
                 "ölçü. Kayıt 2018'de başlar ve 2024 ortasında biter; sonraki günler bu türde yoktur.")
@@ -244,11 +251,15 @@ NEWS_NOTE = ("Geçmiş örnekler model sınıflamasından gelir: 2005'ten Wikipe
 
 
 def news_kinds() -> dict[str, dict]:
-    """Geçmişi haber olaylarından gelebilen türler → katalog satırı (G-782): haber türleri, verisi tablodan gelen ya da
-    vekil ölçülü türler ve `yorum` hariç."""
+    """Haber olayının türü → kütüphanede yazılacağı türün katalog satırı (G-782): haber türleri, verisi tablodan gelen ya
+    da vekil ölçülü türler ve `yorum` hariç. Vekilli türlerin (`NEWS_TWINS`) haber olayları ayrı `<kod>_haber` türüne
+    yazılır (G-881): vekil türün geçmişiyle karışmaz."""
     proxies = {f"jeopolitik:{code}" for code in (*GPR_COLUMNS, CALM, *GDELT_COLUMNS, *UCDP_COLUMNS, *POLECAT_COLUMNS)}
-    return {row["type"]: row for row in news_catalog()
-            if row["group"] not in NEWS_SKIP_GROUPS and row["type"] not in proxies}
+    rows = {row["type"]: row for row in catalog()}
+    kinds = {row["type"]: row for row in news_catalog()
+             if row["group"] not in NEWS_SKIP_GROUPS and row["type"] not in proxies}
+    kinds.update({f"jeopolitik:{code}": rows[f"jeopolitik:{code}{NEWS_TWIN_SUFFIX}"] for code in NEWS_TWINS})
+    return kinds
 
 
 def _news_events(panel: pd.DataFrame) -> list[dict]:
@@ -262,8 +273,9 @@ def _news_events(panel: pd.DataFrame) -> list[dict]:
             continue
         values = panel[column]
         days = panel.index[(values > 0).to_numpy()]
-        group, subject = known[kind]["group"], kind.partition(":")[2]
-        rows += [{"date": day, "type": kind, "group": group, "subject": subject, "direction": "", "size": float(size),
+        target = known[kind]["type"]
+        group, subject = known[kind]["group"], target.partition(":")[2]
+        rows += [{"date": day, "type": target, "group": group, "subject": subject, "direction": "", "size": float(size),
                   "title": known[kind]["title"]} for day, size in zip(days, values[days], strict=True)]
     return rows
 
@@ -272,7 +284,7 @@ def proxy_note(kind: str) -> str:
     """Türün geçmişi vekil bir ölçüden ya da model sınıflamasından (G-782) geliyorsa açıklaması (arayüz cevabın altında
     gösterir); değilse boş."""
     prefix, _, code = kind.partition(":")
-    if kind in news_kinds():
+    if kind in {row["type"] for row in news_kinds().values()}:
         return NEWS_NOTE
     if prefix != "jeopolitik":
         return ""
@@ -330,7 +342,8 @@ def news_catalog() -> list[dict]:
     sıçraması (`jeopolitik:risk`) bir haber türü değildir; GDELT'in bölgeli türleri (`jeopolitik:catisma_ortadogu`…)
     haberde bölgesiz karşılığıyla yazılır, bölge ayrı alandadır."""
     proxy = {"jeopolitik:risk", *(f"jeopolitik:{code}" for code in GDELT_COLUMNS if code not in ("yaptirim",)),
-             *(f"jeopolitik:{code}" for code in (*UCDP_COLUMNS, *POLECAT_COLUMNS))}
+             *(f"jeopolitik:{code}" for code in (*UCDP_COLUMNS, *POLECAT_COLUMNS)),
+             *(f"jeopolitik:{code}{NEWS_TWIN_SUFFIX}" for code in NEWS_TWINS)}  # G-881: haberde temel kodla yazılır
     return [row for row in catalog() if row["type"] not in proxy]
 
 

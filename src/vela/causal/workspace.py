@@ -30,8 +30,8 @@ META_FILE = "tablo.json"
 # Tablonun içerik sürümü (G-746): `panel.build`e yeni seri grubu eklendiğinde artırılır. Daha eski sürümle kurulmuş
 # tablo `outdated` sayılır ve sayfa onu yeniden kurar (2: GDELT olay serileri ve uzun faiz geçmişi, 13.12; 3: GDELT
 # ticaret ve ekonomik baskı serileri, G-747; 4: UCDP çatışma can kaybı serileri, G-797; 5: POLECAT olay payları, G-801;
-# 6: haber olay türleri `haber:<tür>`, G-782; 7: boşluk günleri boş, G-804).
-SCHEMA = 7
+# 6: haber olay türleri `haber:<tür>`, G-782; 7: boşluk günleri boş, G-804; 8: vekilli türlerin haber sütunları, G-881).
+SCHEMA = 8
 
 
 def folder() -> Path:

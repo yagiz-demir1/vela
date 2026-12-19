@@ -513,3 +513,10 @@ Gözlemler:
 - Neden olay olan gün kalır: sütun Wikipedia ve başlık olaylarının toplamıdır; Wikipedia taramadan bağımsızdır. Boşlukta da görülen olay gerçekten olmuştur; bilinmeyen sadece "olay yok" hükmüdür.
 - Gün kuralı: boşluğun başladığı UTC gününden bittiği UTC gününe kadar bütün iş günleri (kısmen eksik günler dahil; temkinli taraf). 15–18.12.2026 kesintisi 4 iş günü yapar.
 - Aylık olay etkileri paketi (`effect_pack`) değişmedi: gece işinin tablosunda haber sütunu yok (G-782). Olay etkisi ölçümü taban oranı bütün günlerden alır (koşulsuz), yani boşluk günü "olaysız gün" grubuna konmaz; ayrım sadece gün sayan sütunlarda gerekir.
+
+## 19.12: Çatışma, tehdit, yumuşama ve yaptırımın haber geçmişi vekilden ayrı türdür (G-881)
+
+- Yağız 19.12 önerilen seçeneği onayladı: GPR/GDELT vekil türleri (`jeopolitik:catisma`, `tehdit`, `yumusama`, `yaptirim`) olduğu gibi kalır; Wikipedia ve haber başlığı olayları `jeopolitik:<kod>_haber` türüne yazılır (başlık "… (Wikipedia ve haber)").
+- Neden: iki ölçü farklı şeyi sayar (vekil: endeks ya da pay sıçraması; haber: sınıflanmış tek tek olay günleri). Aynı türde birleşseler örnek sayısı şişer ve sonuç hangi ölçüden geldiği bilinmeden okunurdu. Ayrı türde ikisi de seçilebilir ve karşılaştırılabilir.
+- Haber sınıflaması temel kodu kullanmaya devam eder (`_haber` kodu sınıflama listesinde yok); kütüphanede `events.news_kinds()` temel kodu `_haber` türüne çevirir. Gerçek kayıtta (19.12) bu türlerin haber olayı: çatışma 6.876, tehdit 1.918, yumuşama 1.161, yaptırım 769.
+- Tablo sürümü 8: program tabloyu bir kez yeniden kurar.
