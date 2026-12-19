@@ -330,3 +330,20 @@ def test_own_code_must_be_given_and_pass_the_check(tmp_path):
     assert bad.status_code == 400 and "os" in bad.json()["detail"]
     broken = start(real, source="kendi", request="", code="def (:")
     assert broken.status_code == 400 and "Sözdizimi" in broken.json()["detail"]
+
+
+def test_param_search_source_tests_every_combination(tmp_path):
+    """G-829: "parametre" kaynağı kodun parametrelerini aralıklarla değiştirir; her kombinasyon bir aday ve bir deneme
+    (kaynak "parametre"); 200'den fazla kombinasyon, bilinmeyen parametre ya da adım ≤ 0 → 400."""
+    real = real_client(tmp_path)
+    response = start(real, source="parametre", request="", code=MA, ranges={"n": {"start": 10, "stop": 30, "step": 10}})
+    assert response.status_code == 200, response.text
+    data = wait_done(real, response.json()["session_id"])
+    assert data["session"]["status"] == "bitti" and data["session"]["source"] == "parametre"
+    assert data["session"]["budget"] == 3 and data["session"]["request"] == "Parametre arama: Ortalama üstü (n 10…30, adım 10)"
+    assert sorted(c["result"]["params"]["n"] for c in data["candidates"]) == [10, 20, 30]
+    assert count_trials(str(tmp_path / "s.sqlite"), "gelistirme", source="parametre") == 3
+    for ranges in ({"n": {"start": 1, "stop": 300, "step": 1}}, {"m": {"start": 1, "stop": 3, "step": 1}},
+                   {"n": {"start": 10, "stop": 30, "step": 0}}, {}):
+        bad = start(real, source="parametre", request="", code=MA, ranges=ranges)
+        assert bad.status_code == 400, (ranges, bad.text)

@@ -6135,3 +6135,16 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Dokunulacak dosyalar:** `src/vela/research/own_code.py` (yeni), `src/vela/web/research_api.py`, `src/vela/research/session.py`, `src/vela/web/static/index.html`, `src/vela/web/static/js/research.js`, `src/vela/web/static/css/app.css`, testler
 
 **Kapsam dışı:** Kural kurucu ya da formülle yazım (grafik altındaki strateji panelinde zaten var).
+
+## [x] G-829: Parametre arama motoru: kayıtlı stratejinin parametreleri aralıklarla çok sembolde denenir
+
+**Hedef:** Strateji kodundaki `parametreler={...}` değerleri başlangıç:bitiş:adım aralıklarıyla değiştirilip her kombinasyon araştırma oturumunda bir aday olarak değerlendirilir.
+
+**Bitme şartı (test):**
+- `code_params(kod)` sayı parametrelerini okur; `with_params(kod, {"hizli": 20})` sadece o değeri değiştirir (yorumlar korunur)
+- `POST /api/research/start` `source: "parametre"`, `code`, `ranges` → kombinasyon sayısı kadar aday (en çok 200; fazlası 400), deneme kaynağı "parametre"
+- Bilinmeyen parametre adı ya da adım ≤ 0 → 400
+
+**Dokunulacak dosyalar:** `src/vela/research/param_grid.py` (yeni), `src/vela/web/research_api.py`, `src/vela/research/session.py`, testler
+
+**Kapsam dışı:** Arayüz (G-830).

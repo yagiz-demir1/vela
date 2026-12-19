@@ -7,7 +7,8 @@
 - `GET /api/research/asset-types`: varlık türüne göre sabit sepetler (endeksler, emtialar, vadeliler; G-806).
 - `POST /api/research/start`: araştırmayı arka planda başlatır (aynı anda bir tane); sadece kendi sayfamızdan.
   `source`: "gemini" (varsayılan), "sablon" (G-809: hazır şablon taraması, anahtar istemez) ya da "kendi" (G-828:
-  `code` alanındaki kullanıcı kodu tek aday olarak; anahtar istemez).
+  `code` alanındaki kullanıcı kodu tek aday olarak; anahtar istemez) ya da "parametre" (G-829: `code`'un sayı
+  parametreleri `ranges` aralıklarıyla; her kombinasyon bir aday, en çok 200).
 - `GET /api/research/sessions`, `GET /api/research/{id}`: oturumlar ve özet (G-097).
 - `POST /api/research/{id}/stop`, `POST /api/research/candidates/{id}/final`: sadece kendi sayfamızdan.
 
@@ -27,6 +28,7 @@ from vela.research import store
 from vela.research.gemini import GeminiProposer, QuotaExhausted
 from vela.research.keys import key_file, load_keys
 from vela.research.own_code import OwnCodeProposer, checked_code
+from vela.research.param_grid import ParamGridProposer, describe, grid_codes
 from vela.research.template_scan import TemplateProposer
 from vela.research.session import BATCH, final_test, run_session, session_summary
 from vela.research.evaluate import evaluate_candidate
@@ -65,13 +67,22 @@ def asset_type_baskets() -> list[dict]:
     return result
 
 
+class ParamRange(BaseModel):
+    """Bir parametrenin denenecek aralığı (G-829)."""
+    start: float
+    stop: float
+    step: float
+
+
 class ResearchStart(BaseModel):
     """Araştırma isteği (G-099)."""
     request: str = Field(default="", max_length=2000)  # Gemini'de boş olamaz; şablon taramasında kullanılmaz
     # G-809: aday kaynağı: "gemini" (dil modeli) ya da "sablon" (hazır şablon taraması, anahtarsız, ücretsiz)
     # G-828: "kendi" (kullanıcının yazdığı kod, `code`)
-    source: Literal["gemini", "sablon", "kendi"] = "gemini"
+    source: Literal["gemini", "sablon", "kendi", "parametre"] = "gemini"
     code: str = Field(default="", max_length=MAX_CODE)
+    # G-829: parametre arama aralıkları: {"ad": {"start", "stop", "step"}} (bitiş dahil)
+    ranges: dict[str, ParamRange] = Field(default_factory=dict, max_length=6)
     universe: str = ""
     # G-570: elle seçilen semboller (tek hisse ya da birkaç hisse); verilirse liste adı (`universe`) yok sayılır.
     symbols: list[str] = Field(default_factory=list, max_length=MAX_PICKED)
@@ -215,14 +226,17 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
     def research_start(request: Request, body: ResearchStart) -> dict:
         check_own_page(request)
         text = body.request.strip() or ("Hazır şablonlar" if body.source == "sablon" else "")
-        budget = body.budget
-        if body.source == "kendi":
+        budget, codes = body.budget, []
+        if body.source in ("kendi", "parametre"):
             try:
                 code, name = checked_code(body.code)
+                ranges = {key: value.model_dump() for key, value in body.ranges.items()}
+                codes = grid_codes(code, ranges) if body.source == "parametre" else [code]
             except ValueError as exc:
                 raise HTTPException(400, str(exc)) from None
-            text = text or f"Kendi stratejim: {name}"
-            budget = 1
+            text = text or (f"Parametre arama: {name} ({describe(ranges)})" if body.source == "parametre"
+                            else f"Kendi stratejim: {name}")
+            budget = len(codes)
         if not text:
             raise HTTPException(400, "Araştırma isteği boş olamaz.")
         if body.asset_type:
@@ -240,8 +254,10 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
         else:
             symbols, universe_name = universe_symbols(body.universe), body.universe
         try:
-            if body.source == "kendi":
-                proposer = OwnCodeProposer([code])
+            if body.source == "parametre":
+                proposer = ParamGridProposer(codes)
+            elif body.source == "kendi":
+                proposer = OwnCodeProposer(codes)
             elif body.source == "sablon":
                 proposer = TemplateProposer(store.tried_codes(results_db, symbols, "sablon"))
             else:

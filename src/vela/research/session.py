@@ -64,8 +64,9 @@ def _record_usage(db_path: str, session_id: int, proposer) -> None:
         store.set_usage(db_path, session_id, summary())
 
 
-# Deneme kaydında kendi adıyla sayılan aday kaynakları (G-809 şablon, G-828 kendi kodu); Gemini "arastirma" sayılır.
-OWN_TRIAL_SOURCES = ("sablon", "kendi")
+# Deneme kaydında kendi adıyla sayılan aday kaynakları (G-809 şablon, G-828 kendi kodu, G-829 parametre arama);
+# Gemini "arastirma" sayılır.
+OWN_TRIAL_SOURCES = ("sablon", "kendi", "parametre")
 
 
 def final_source(session_source: str | None) -> str:
