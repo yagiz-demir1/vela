@@ -13,6 +13,9 @@ Kurallar tek dosyadadır (`FILE`; sütunlar `konu,alan,kalip`):
   (`sampiyonlar ligi*`); kısa kökte kullanılmaz (`super lig*` "super light"ı da tutardı: özel adın eki kesme
   işaretiyle ayrılır, "Süper Lig'de" zaten "super lig de" diye katlanır). Kalıp dosyaya katlanmış hâliyle yazılır;
   biçime uymayan kuralı `load` reddeder (yanlış yazılan kural sessizce etkisiz kalmasın).
+- `alan` = `wiki` (G-822): Wikipedia "Güncel olaylar" sayfasının konu başlığı, katlanmış hâliyle ve tam eşleşmeyle
+  (`sports`, `arts and culture`; `heading`). Haber başlığına uygulanmaz. Başlığı olmayan eski Wikipedia maddesi
+  `baslik` kalıplarıyla elenir (`causal.wiki_log`).
 
 Liste bilerek dardır: şirket, ülke ya da kişi adı tek başına kural olmaz ("Ferrari", "Arsenal", "Barcelona" haber de
 olur); emin olunmayan başlık modele gider. Ölçü (`measure`, `LIMIT`): filtre, modelin "önemli" dediği başlıkların en
@@ -39,10 +42,11 @@ from vela.causal import question
 FILE = Path(__file__).resolve().parents[3] / "veri" / "haber" / "on_filtre.csv"
 MARK = "elendi (filtre)"  # elenen satırın `model` sütunu (Yağız'ın yazdığı işaret)
 TOPICS = ("spor", "magazin", "hava", "yasam", "kultur")
-FIELDS = ("adres", "baslik")
+FIELDS = ("adres", "baslik", "wiki")
 LIMIT = 0.01  # modelin "önemli" dediği başlıklardan elenebilecek en büyük pay (Yağız 18.12)
 _WORD = re.compile(r"[a-z0-9]+")
-_SHAPES = {"adres": re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*"), "baslik": re.compile(r"[a-z0-9]+\*?(?: [a-z0-9]+\*?)*")}
+_SHAPES = {"adres": re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*"), "baslik": re.compile(r"[a-z0-9]+\*?(?: [a-z0-9]+\*?)*"),
+           "wiki": re.compile(r"[a-z0-9]+(?: [a-z0-9]+)*")}
 
 Rules = tuple[tuple[str, str, str], ...]
 
@@ -72,27 +76,35 @@ def _repo() -> Rules:
 
 
 @functools.cache
-def _matchers(rules: Rules) -> tuple[dict[str, str], tuple[tuple[str, re.Pattern], ...]]:
-    """(bölüm adı → konu, konu başına tek başlık kalıbı); ilk yazılan kural önce gelir."""
+def _matchers(rules: Rules) -> tuple[dict[str, str], tuple[tuple[str, re.Pattern], ...], dict[str, str]]:
+    """(bölüm adı → konu, konu başına tek başlık kalıbı, Wikipedia konu başlığı → konu); ilk yazılan kural önce gelir."""
     sections: dict[str, str] = {}
     phrases: dict[str, list[str]] = {}
+    headings: dict[str, str] = {}
     for topic, field, pattern in rules:
         if field == "adres":
             sections.setdefault(pattern, topic)
+        elif field == "wiki":
+            headings.setdefault(pattern, topic)
         else:
             phrases.setdefault(topic, []).append(pattern.replace("*", "[a-z0-9]*"))
     return sections, tuple((topic, re.compile(rf"(?<![a-z0-9])(?:{'|'.join(found)})(?![a-z0-9])"))
-                           for topic, found in phrases.items())
+                           for topic, found in phrases.items()), headings
 
 
 def category(title: str, url: str = "", *, rules: Rules | None = None) -> str:
     """Elenecek başlığın konusu (`TOPICS`) ya da "" (başlık modele gider). Önce bağlantının bölümüne, sonra başlığa bakar."""
-    sections, phrases = _matchers(_repo() if rules is None else rules)
+    sections, phrases, _ = _matchers(_repo() if rules is None else rules)
     for part in urlsplit(str(url or "")).path.lower().split("/"):
         if part in sections:
             return sections[part]
     folded = fold(title or "")
     return next((topic for topic, pattern in phrases if pattern.search(folded)), "")
+
+
+def heading(name: str, *, rules: Rules | None = None) -> str:
+    """Wikipedia sayfasındaki konu başlığının (";Sports") konusu ya da "": başlığın tamamı bir `wiki` kuralıyla eşleşmeli."""
+    return _matchers(_repo() if rules is None else rules)[2].get(fold(name or ""), "")
 
 
 def measure(frame: pd.DataFrame, rules: Rules | None = None) -> dict:

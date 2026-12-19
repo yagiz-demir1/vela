@@ -25,6 +25,11 @@ Kurallar:
 - `important` gevşek bir işarettir (62 günlük örnekte 885 maddenin %22'si; ilk, daha gevşek istemde %42) ve
   **bugünden geriye bakarak** verilir: model olayın sonrasını bilir. Olay çalışmasında tek başına süzgeç olarak
   kullanılmaz; tür ve bölge bundan etkilenmez. Aynı örnekte türün elle okunan doğruluğu yaklaşık %90'dır.
+- Ön filtre (G-822, Yağız 18.12): spor ve kültür-sanat maddeleri modele gitmez (`causal.prefilter`, kurallar
+  `veri/haber/on_filtre.csv`). Sayfa başlığı olan madde (2010 ve sonrası) sadece başlığına göre elenir (";Sports",
+  ";Arts and culture"); başlıksız eski madde cümlesindeki anahtar kelimeyle. Elenen madde silinmez: kayda türsüz,
+  önemsiz ve `model` sütununda `prefilter.MARK` ile girer (kural düzelirse yeniden sorulabilsin). Etiketsiz payı
+  (`MAX_UNLABELLED`) sadece sorulan maddeler üzerinden hesaplanır; bütün maddeleri elenen gün model çağrılmadan yazılır.
 - Metin CC BY-SA 4.0'dır (Wikipedia katkıcıları): gösterilirse kaynak ve günün sayfası belirtilir.
 
 Kullanım (iş akışı vela-veri'de): `python -m vela.causal.wiki_log --klasor <klasör> [--bas 2015-01-01] [--cagri N]
@@ -56,7 +61,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from vela.causal import events, headline_log, propose, situation
+from vela.causal import events, headline_log, prefilter, propose, situation
 from vela.data import pack, wiki_events
 from vela.data.atomic import atomic_write_text, atomic_write_with
 
@@ -156,22 +161,39 @@ def parse_answer(text: str, count: int, codes: set[str]) -> list[dict]:
     return [labels.get(number, {"type": "", "region": "", "important": "0"}) for number in range(1, count + 1)]
 
 
+def _screened(item: dict) -> bool:
+    """Ön filtre (G-822): madde modele gitmeyecek mi? Sayfa başlığı olan madde sadece başlığına, başlıksız (eski) madde
+    cümlesindeki anahtar kelimeye göre değerlendirilir."""
+    if item["category"]:
+        return bool(prefilter.heading(item["category"]))
+    return bool(prefilter.category(item["text"]))
+
+
+def _asked(items: list[dict]) -> list[dict]:
+    """Modele sorulacak maddeler, sayfadaki sırayla (istem ve cevap numaraları bunlara göredir)."""
+    return [item for item in items if not _screened(item)]
+
+
 def _rows(items: list[dict], answer: str, codes: list[str], model: str) -> list[dict]:
-    """Maddeler ve model cevabı → kayıt satırları. Etiketsiz kalan madde `MAX_UNLABELLED` payını aşarsa ValueError
+    """Maddeler ve sorulanların (`_asked`) model cevabı → kayıt satırları, sayfadaki sırayla. Elenen madde türsüz ve
+    `prefilter.MARK` işaretiyle yazılır. Sorulanlardan etiketsiz kalan `MAX_UNLABELLED` payını aşarsa ValueError
     (kesilmiş ya da boş cevap: günler yazılmaz, yeniden sorulur). Tek tük atlanan madde türsüz yazılır."""
-    labels = parse_answer(answer, len(items), set(codes))
+    kept = [not _screened(item) for item in items]
+    labels = parse_answer(answer, sum(kept), set(codes))
     missing = sum(1 for label in labels if not label["type"])
-    if missing > len(items) * MAX_UNLABELLED:
-        raise ValueError(f"model cevabında {len(items)} maddenin {missing} tanesi etiketsiz")
+    if missing > sum(kept) * MAX_UNLABELLED:
+        raise ValueError(f"model cevabında {sum(kept)} maddenin {missing} tanesi etiketsiz")
+    found = iter(labels)
     return [{"date": item["day"].isoformat(), "category": item["category"], "topics": " > ".join(item["topics"]),
              "text": item["text"], "links": "|".join(item["links"]), "sources": "|".join(item["sources"]),
-             **label, "model": model, "prompt_version": PROMPT_VERSION}
-            for item, label in zip(items, labels, strict=True)]
+             **(next(found) if asked else {"type": "", "region": "", "important": "0"}),
+             "model": model if asked else prefilter.MARK, "prompt_version": PROMPT_VERSION}
+            for item, asked in zip(items, kept, strict=True)]
 
 
 def _classify(ask: Callable[..., str], items: list[dict], catalog: list[dict], codes: list[str]) -> list[dict]:
-    """Eşzamanlı yol: maddeleri tek model çağrısıyla sınıflar (`_rows`)."""
-    answer = propose.call(ask, build_prompt(items, catalog), schema(codes))
+    """Eşzamanlı yol: sorulacak maddeleri tek model çağrısıyla sınıflar (`_rows`)."""
+    answer = propose.call(ask, build_prompt(_asked(items), catalog), schema(codes))
     return _rows(items, answer, codes, str(getattr(ask, "model", "") or ""))
 
 
@@ -290,17 +312,25 @@ def _waiting(manifest: dict, text: Callable[[str], str] | None, start: date, tod
 
 
 def _batches(waiting: dict[date, list[dict]]) -> list[list[date]]:
-    """Günler bölünmeden, toplamı `BATCH` maddeyi aşmayacak gruplara ayrılır (tek gün daha kalabalıksa tek başına)."""
+    """Günler bölünmeden, sorulacak maddelerinin (`_asked`) toplamı `BATCH`'i aşmayacak gruplara ayrılır (tek gün daha
+    kalabalıksa tek başına). Bütün maddeleri elenen gün sonraki günün grubuna katılır: sorulacak maddesi olmayan grup
+    ancak en sonda kalabilir."""
     groups: list[list[date]] = []
     count = 0
     for day, items in waiting.items():
-        if groups and count + len(items) <= BATCH:
+        size = len(_asked(items))
+        if groups and (count == 0 or count + size <= BATCH):
             groups[-1].append(day)
-            count += len(items)
+            count += size
         else:
             groups.append([day])
-            count = len(items)
+            count = size
     return groups
+
+
+def _unasked(group: list[date], waiting: dict[date, list[dict]]) -> bool:
+    """Grubun bütün maddeleri ön filtrede eleniyor mu (model çağrısı gerekmez)?"""
+    return not any(_asked(waiting[day]) for day in group)
 
 
 def pending(folder: str | os.PathLike, *, text: Callable[[str], str] | None = None, start: date | None = None,
@@ -309,7 +339,7 @@ def pending(folder: str | os.PathLike, *, text: Callable[[str], str] | None = No
     manifest = read_manifest(folder)
     waiting = _waiting(manifest, text, _scope(manifest, start), today or date.today())
     return {"days": len(waiting), "items": sum(len(items) for items in waiting.values()),
-            "calls": len(_batches(waiting))}
+            "calls": sum(1 for group in _batches(waiting) if not _unasked(group, waiting))}
 
 
 def update(folder: str | os.PathLike, make_ask: Callable[[], Callable[..., str]], *,
@@ -318,8 +348,8 @@ def update(folder: str | os.PathLike, make_ask: Callable[[], Callable[..., str]]
     """Bekleyen günleri sınıflar ve kaydeder. `make_ask`: her işçi için bir model işlevi üretir (işlev iş parçacıkları
     arasında paylaşılmaz). `max_calls`: bu çalışmadaki en çok model çağrısı; `max_minutes`: süre sınırı (sayfaların
     okunması dahil; kayıt turları arasında bakılır). Kalan günler sonraki çalışmaya kalır.
-    Döner: `{start, days, items, calls, failed, unlabelled, important, pending_days, written, repaired, error,
-    prompt_version}`."""
+    Döner: `{start, days, items, calls, failed, filtered, unlabelled, important, pending_days, written, repaired, error,
+    prompt_version}` (`filtered`: ön filtrede elenip sorulmadan yazılan madde; `unlabelled` bunları saymaz)."""
     began = time.monotonic()
     root = Path(folder)
     root.mkdir(parents=True, exist_ok=True)
@@ -338,6 +368,8 @@ def update(folder: str | os.PathLike, make_ask: Callable[[], Callable[..., str]]
     state = {"calls": 0, "failed": 0, "error": ""}
 
     def run(group: list[date]) -> list[dict] | None:
+        if _unasked(group, waiting):  # bütün maddeler elendi: model çağrılmaz, çağrı sayılmaz
+            return _rows([item for day in group for item in waiting[day]], "[]", codes, "")
         with lock:
             if state["failed"] >= MAX_FAILURES:
                 return None
@@ -369,7 +401,8 @@ def update(folder: str | os.PathLike, make_ask: Callable[[], Callable[..., str]]
             stored.extend(rows)
     days = {row["date"] for row in stored}
     return {"start": first.isoformat(), "days": len(days), "items": len(stored), "calls": state["calls"],
-            "failed": state["failed"], "unlabelled": sum(1 for row in stored if not row["type"]),
+            "failed": state["failed"], "filtered": sum(1 for row in stored if row["model"] == prefilter.MARK),
+            "unlabelled": sum(1 for row in stored if not row["type"] and row["model"] != prefilter.MARK),
             "important": sum(1 for row in stored if row["important"] == "1"),
             "pending_days": len(waiting) - len(days), "written": sorted(written) + ([MANIFEST] if written else []),
             "repaired": repaired, "error": state["error"], "prompt_version": PROMPT_VERSION}
@@ -401,7 +434,8 @@ def _busy(state: dict) -> frozenset[str]:
 
 
 def _digest(items: list[dict]) -> str:
-    """İsteme giren maddelerin özeti: cevap numarayla verilir; sayfa sonradan değiştiyse cevap o maddelere ait değildir."""
+    """İsteme giren (sorulan) maddelerin özeti: cevap numarayla verilir; sayfa ya da ön filtre kuralları sonradan
+    değiştiyse cevap o maddelere ait değildir."""
     listed = [[item["day"].isoformat(), item["category"], item["text"]] for item in items]
     return hashlib.sha256(json.dumps(listed, ensure_ascii=False).encode("utf-8")).hexdigest()
 
@@ -411,8 +445,11 @@ def submit(folder: str | os.PathLike, client, *, text: Callable[[str], str] | No
     """Bekleyen günleri batch işleri olarak gönderir (`client`: `research.batch.Client`). İş başına en çok
     `JOB_REQUESTS` istek; her işin adı ve günleri gönderilir gönderilmez `JOBS_FILE`'a yazılır. Kayıtta olan ve sonucu
     beklenen günler gönderilmez; `BATCH_TRIES` kez sonuçsuz kalan gün de gönderilmez (`stuck_days`). Gönderim
-    reddedilirse durulur (`error`), kalan günler sonraki çalışmaya kalır.
-    Döner: `{start, jobs, names, requests, days, items, in_batch, stuck_days, pending_days, repaired, error}`."""
+    reddedilirse durulur (`error`), kalan günler sonraki çalışmaya kalır. İstem sadece sorulacak maddeleri taşır
+    (`_asked`); bütün maddeleri elenen günler gönderilmez ve burada yazılmaz (`unasked_days`: iş akışı gönderme adımında
+    kayıt yüklemez; bu günleri eşzamanlı çalışma model çağırmadan yazar).
+    Döner: `{start, jobs, names, requests, days, items, in_batch, stuck_days, unasked_days, pending_days, repaired,
+    error}`."""
     root = Path(folder)
     root.mkdir(parents=True, exist_ok=True)
     repaired = repair(root)
@@ -429,15 +466,18 @@ def submit(folder: str | os.PathLike, client, *, text: Callable[[str], str] | No
     stuck = [day for day in waiting if int(state["tries"].get(day.isoformat(), 0)) >= BATCH_TRIES]
     waiting = {day: items for day, items in waiting.items() if day not in stuck}
     groups = _batches(waiting)
+    unasked = [group for group in groups if _unasked(group, waiting)]
+    groups = [group for group in groups if group not in unasked]
     catalog = events.news_catalog()
     codes = [row["type"] for row in catalog]
     out = {"start": first.isoformat(), "jobs": 0, "names": [], "requests": 0, "days": 0, "items": 0,
-           "in_batch": len(busy), "stuck_days": len(stuck), "repaired": repaired, "error": ""}
+           "in_batch": len(busy), "stuck_days": len(stuck), "unasked_days": sum(len(group) for group in unasked),
+           "repaired": repaired, "error": ""}
     parts = [groups[position:position + JOB_REQUESTS] for position in range(0, len(groups), JOB_REQUESTS)]
     for part in parts if max_jobs is None else parts[:max(max_jobs, 0)]:
         requests, listed = [], []
         for number, group in enumerate(part):
-            items = [item for day in group for item in waiting[day]]
+            items = _asked([item for day in group for item in waiting[day]])
             requests.append((f"g{number}", build_prompt(items, catalog), schema(codes)))
             listed.append({"key": f"g{number}", "days": [day.isoformat() for day in group], "digest": _digest(items)})
         try:
@@ -469,13 +509,14 @@ def collect(folder: str | os.PathLike, client, *, text: Callable[[str], str] | N
     Adı bozulmuş iş (`batch.BadName`) ölü sayılır: hiçbir zaman okunamaz, günleri yeniden gönderilir.
     `unavailable`: "servis yok" anlamına gelen hata türleri; böyle bir hatada kalan işlere bakılmaz (her deneme
     istemcinin zaman aşımı kadar bekler), işler listede kalır.
-    Döner: `{jobs, days, items, unlabelled, important, failed_groups, dead, running, unread, written, error}`."""
+    Döner: `{jobs, days, items, filtered, unlabelled, important, failed_groups, dead, running, unread, written,
+    error}` (`filtered`: ön filtrede elenip sorulmadan yazılan madde)."""
     from vela.research.batch import BadName  # `main` gibi yerel
 
     root = Path(folder)
     state = read_jobs(root)
-    out: dict = {"jobs": 0, "days": 0, "items": 0, "unlabelled": 0, "important": 0, "failed_groups": 0, "dead": [],
-                 "running": 0, "unread": 0, "written": [], "error": ""}
+    out: dict = {"jobs": 0, "days": 0, "items": 0, "filtered": 0, "unlabelled": 0, "important": 0, "failed_groups": 0,
+                 "dead": [], "running": 0, "unread": 0, "written": [], "error": ""}
     if not state["jobs"]:
         return out
     repair(root)
@@ -516,8 +557,8 @@ def collect(folder: str | os.PathLike, client, *, text: Callable[[str], str] | N
                     raise ValueError(f"cevap yok ({(answer or {}).get('error', 'iş bitti ama cevap gelmedi')})")
                 if job.get("prompt_version") != PROMPT_VERSION:
                     raise ValueError("istem sürümü gönderildikten sonra değişti")
-                if _digest(items) != group.get("digest"):
-                    raise ValueError("sayfa gönderildikten sonra değişti")
+                if _digest(_asked(items)) != group.get("digest"):
+                    raise ValueError("sayfa ya da ön filtre gönderildikten sonra değişti")
                 rows.extend(_rows(items, answer["text"], codes, str(job.get("model") or "")))
             except ValueError as error:
                 out["failed_groups"] += 1
@@ -533,7 +574,8 @@ def collect(folder: str | os.PathLike, client, *, text: Callable[[str], str] | N
         out["jobs"] += 1
         out["days"] += len({row["date"] for row in rows})
         out["items"] += len(rows)
-        out["unlabelled"] += sum(1 for row in rows if not row["type"])
+        out["filtered"] += sum(1 for row in rows if row["model"] == prefilter.MARK)
+        out["unlabelled"] += sum(1 for row in rows if not row["type"] and row["model"] != prefilter.MARK)
         out["important"] += sum(1 for row in rows if row["important"] == "1")
     out["written"] = sorted(written) + ([MANIFEST] if written else [])
     return out
@@ -586,8 +628,9 @@ def _batch_run(root: Path, key: str | None, args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """GitHub Actions girişi. Çıkış kodu: 0 tamam, 1 model çağrılarının hiçbiri sonuç vermedi ya da ayın tahmini Gemini
-    harcaması uyarı eşiğini geçti (G-813; kayıt yine yazılmıştır), 2 anahtar yok. Çalışmanın belirteçleri kaydın
+    """GitHub Actions girişi. Çıkış kodu: 0 tamam, 1 model çağrılarının hiçbiri sonuç vermedi, ön filtre kuralları
+    okunamadı (hiçbir şey sorulmaz ve toplanmaz) ya da ayın tahmini Gemini harcaması uyarı eşiğini geçti (G-813; kayıt
+    yine yazılmıştır), 2 anahtar yok. Çalışmanın belirteçleri kaydın
     yanındaki harcama defterine (`research.spend.WIKI_FILE`) yazılır."""
     parser = argparse.ArgumentParser(description="Wikipedia güncel olay maddelerini bir kez sınıflayıp saklar.")
     parser.add_argument("--klasor", required=True, help="kayıt klasörü (wiki-olaylar-*.parquet ve liste burada)")
@@ -610,6 +653,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.onar:
         print(json.dumps({"repaired": repair(args.klasor)}, ensure_ascii=False))
         return 0
+    try:  # filtresiz sormak geri alınamayan harcamadır; toplanan cevap da kaymış numarayla yazılamaz: hiçbir şey yapılmaz
+        prefilter.load()
+    except (OSError, ValueError) as error:
+        print(f"Ön filtre kuralları okunamıyor, iş çalışmadı: {type(error).__name__}: {error}")
+        return 1
     if args.bekleyen:
         print(json.dumps(pending(args.klasor, start=args.bas), ensure_ascii=False))
         return 0
