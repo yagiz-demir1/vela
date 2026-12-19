@@ -821,3 +821,123 @@ def test_item_missing_from_the_second_answer_is_not_stored_as_unsure(tmp_path):
     summary = _run(tmp_path, model)
     assert summary["failed"] == 1 and summary["days"] == 0 and summary["unsure"] == 0  # çelişki yok: gün yeniden sorulur
     assert "ikinci" in summary["error"] and wiki_log.read_manifest(tmp_path)["files"] == {}
+
+
+# --- G-825 (Yağız 18.12): batch yolunda nadir türlerin ikinci sorusu aynı akışın devamıdır -----------------------------------
+
+RARE = {"prime minister": "siyaset:hukumet", "bankruptcy": "finans:banka", "airstrike": "jeopolitik:catisma"}
+
+
+def _no_pages(title):
+    raise AssertionError(f"ikinci turda sayfa okunmaz: {title}")
+
+
+def _first_round(tmp_path):
+    """İlk tur toplandı: 2008 gününde iki madde nadir tür aldı (Lehman → banka, Somchai → hükümet)."""
+    jobs = Jobs()
+    _submit(tmp_path, jobs)
+    jobs.finish("batches/is-1", model=Rounds(RARE))
+    return jobs, wiki_log.collect(tmp_path, jobs, text=_pages())
+
+
+def _kinds(tmp_path):
+    rows = wiki_log.read(tmp_path)
+    return {word: rows.loc[rows["text"].str.contains(word), "type"].item() for word in ("Lehman", "Somchai", "airstrike")}
+
+
+def _second_sent(jobs, name):
+    return [[sentence.split()[0] for _, _, _, sentence in LINE.findall(prompt)] for _, prompt, _ in jobs.sent[name]]
+
+
+def test_rare_items_of_a_collected_day_are_unsure_until_confirmed_and_go_out_as_a_second_round_job(tmp_path):
+    jobs, got = _first_round(tmp_path)
+    assert (got["days"], got["items"], got["second"]) == (2, 9, 2)  # gün ilk cevapla yazıldı; iki madde onay bekliyor
+    assert _kinds(tmp_path) == {"Lehman": events.UNSURE, "Somchai": events.UNSURE, "airstrike": "jeopolitik:catisma"}
+    assert wiki_log.read_jobs(tmp_path)["second"] == {"2008-09-15": {"0": "finans:banka", "2": "siyaset:hukumet"}}
+    sent = _submit(tmp_path, jobs)  # aynı çalışmanın gönderim adımı: elle ayrı adım yok
+    assert (sent["jobs"], sent["names"], sent["second_items"], sent["days"]) == (1, ["batches/is-2"], 2, 0)
+    assert _second_sent(jobs, "batches/is-2") == [["Lehman", "2008"]]  # tek istek, yalnız o iki madde (Somchai maddesi "2008 Thai…")
+    (job,) = wiki_log.read_jobs(tmp_path)["jobs"]
+    assert job["round"] == 2 and job["groups"] == [{"key": "s0", "days": [], "items": [["2008-09-15", "0"], ["2008-09-15", "2"]]}]
+    again = _submit(tmp_path, jobs)  # cevabı beklenen ikinci tur yeniden gönderilmez
+    assert again["jobs"] == 0 and again["second_pending"] == 2 and len(jobs.sent) == 2
+    model = Model()  # eşzamanlı çalışma kayıttaki günü yeniden sormaz
+    assert _run(tmp_path, model)["calls"] == 0 and model.prompts == []
+
+
+def test_second_round_answer_confirms_the_type_or_leaves_the_item_unsure_and_other_rows_do_not_change(tmp_path):
+    jobs, _ = _first_round(tmp_path)
+    _submit(tmp_path, jobs)
+    before = wiki_log.read(tmp_path)
+    jobs.finish("batches/is-2", model=Rounds({"prime minister": "siyaset:hukumet", "bankruptcy": "sirket:iflas"}))
+    used: list = []
+    got = wiki_log.collect(tmp_path, jobs, text=_no_pages, used=used)
+    assert (got["jobs"], got["confirmed"], got["unsure"], got["second"]) == (1, 1, 1, 0) and got["failed_groups"] == 0
+    assert _kinds(tmp_path) == {"Lehman": events.UNSURE, "Somchai": "siyaset:hukumet", "airstrike": "jeopolitik:catisma"}
+    after = wiki_log.read(tmp_path)  # özeti listeyle tutuyor; gün yerinde yeniden yazıldı
+    changed = before["type"] != after["type"]
+    assert changed.sum() == 1 and after.drop(columns="type").equals(before.drop(columns="type"))
+    state = wiki_log.read_jobs(tmp_path)
+    assert state["jobs"] == [] and state["second"] == {} and len(used) == 1  # ikinci turun cevabı da deftere girer
+    assert _submit(tmp_path, jobs)["jobs"] == 0 and len(jobs.sent) == 2  # üçüncü kez sorulmaz
+
+
+def test_item_missing_from_the_second_round_answer_stays_pending_and_only_it_is_sent_again(tmp_path):
+    jobs, _ = _first_round(tmp_path)
+    _submit(tmp_path, jobs)
+    jobs.finish("batches/is-2", model=Rounds({"prime minister": "siyaset:hukumet", "bankruptcy": None}))
+    got = wiki_log.collect(tmp_path, jobs, text=_no_pages)
+    assert (got["confirmed"], got["unsure"], got["second"]) == (1, 0, 1)  # cevap yok: çelişki de yok
+    assert _kinds(tmp_path)["Lehman"] == events.UNSURE and _kinds(tmp_path)["Somchai"] == "siyaset:hukumet"
+    assert wiki_log.read_jobs(tmp_path)["tries"] == {"2:2008-09-15": 1}  # sonsuza dek yeniden gönderilmesin
+    sent = _submit(tmp_path, jobs)
+    assert sent["second_items"] == 1 and _second_sent(jobs, "batches/is-3") == [["Lehman"]]
+    jobs.finish("batches/is-3", model=Rounds({"bankruptcy": "finans:banka"}))
+    got = wiki_log.collect(tmp_path, jobs, text=_no_pages)
+    assert got["confirmed"] == 1 and _kinds(tmp_path)["Lehman"] == "finans:banka"
+    assert wiki_log.read_jobs(tmp_path) == {"jobs": [], "tries": {}, "second": {}}  # çözülünce sayaç da silinir
+
+
+def test_second_round_without_a_usable_answer_is_sent_again_a_limited_number_of_times(tmp_path):
+    jobs, _ = _first_round(tmp_path)
+    for number in (2, 3):
+        assert _submit(tmp_path, jobs)["second_items"] == 2
+        jobs.finish(f"batches/is-{number}", spoil={"s0"})
+        got = wiki_log.collect(tmp_path, jobs, text=_no_pages)
+        assert got["failed_groups"] == 1 and got["second"] == 2 and "ikinci tur" in got["error"]
+    stuck = _submit(tmp_path, jobs)  # iki kez cevapsız: kendiliğinden üçüncü kez gönderilmez, iş kırmızı
+    assert (stuck["jobs"], stuck["stuck_days"], stuck["second_pending"]) == (0, 1, 2) and len(jobs.sent) == 3
+    assert _kinds(tmp_path)["Lehman"] == events.UNSURE  # onaylanmamış nadir tür kayda hiç girmez
+
+
+def test_day_split_over_two_requests_of_one_second_round_job_is_counted_once_when_it_gets_no_answer(tmp_path, monkeypatch):
+    jobs, _ = _first_round(tmp_path)
+    monkeypatch.setattr(wiki_log, "BATCH", 1)  # günün iki maddesi aynı işin iki ayrı isteğine düşer
+    assert _submit(tmp_path, jobs)["requests"] == 2
+    jobs.finish("batches/is-2", spoil={"s0", "s1"})
+    assert wiki_log.collect(tmp_path, jobs, text=_no_pages)["failed_groups"] == 2
+    assert wiki_log.read_jobs(tmp_path)["tries"] == {"2:2008-09-15": 1}  # tek iş tek deneme: gün hemen takılmaz
+    again = _submit(tmp_path, jobs)
+    assert (again["second_items"], again["stuck_days"]) == (2, 0)
+
+
+def test_dead_second_round_job_is_sent_again_without_counting_against_the_day(tmp_path):
+    jobs, _ = _first_round(tmp_path)
+    _submit(tmp_path, jobs)
+    jobs.finish("batches/is-2", state="JOB_STATE_EXPIRED", skip={"s0"})
+    got = wiki_log.collect(tmp_path, jobs, text=_no_pages)
+    assert got["dead"] == ["batches/is-2 (JOB_STATE_EXPIRED)"] and got["second"] == 2 and got["failed_groups"] == 0
+    assert wiki_log.read_jobs(tmp_path)["tries"] == {}
+    assert _submit(tmp_path, jobs)["second_items"] == 2 and len(jobs.sent) == 3
+
+
+def test_second_round_collected_twice_after_an_interruption_gives_the_same_record(tmp_path):
+    jobs, _ = _first_round(tmp_path)
+    _submit(tmp_path, jobs)
+    jobs.finish("batches/is-2", model=Rounds({"prime minister": "siyaset:hukumet", "bankruptcy": "sirket:iflas"}))
+    listed = (tmp_path / wiki_log.JOBS_FILE).read_text(encoding="utf-8")
+    wiki_log.collect(tmp_path, jobs, text=_no_pages)
+    first = wiki_log.read(tmp_path)
+    (tmp_path / wiki_log.JOBS_FILE).write_text(listed, encoding="utf-8")  # kayıt yazıldı, iş listesi yazılamadan kesildi
+    wiki_log.collect(tmp_path, jobs, text=_no_pages)
+    assert wiki_log.read(tmp_path).equals(first) and wiki_log.read_jobs(tmp_path)["second"] == {}
