@@ -146,8 +146,8 @@ TYPE_RULES = """- Tür kuralları (sık yapılan hatalar):
     bankasının faiz artırması bekleniyor", "Banka büyüme tahminini düşürdü"), yetkilinin ileriye dönük sinyali ya da
     uyarısı, köşe yazısı ve analiz "yorum:beklenti"dir; konunun faiz, makro ya da karar kodu yazılmaz.
   - Ülke ya da para birimi taşıyan kodlar (faiz, enflasyon, işsizlik, büyüme, güven) sadece O ülkenin o göstergesinin
-    açıklanması ya da kararı içindir. Kodu olmayan ülke (Japonya, Çin, Kanada) ya da gösterge (ÜFE, sanayi üretimi,
-    istihdam sayısı) için en yakın ülkenin kodunu yazma: "{other}".
+    açıklanması ya da kararı içindir. Listede o ülkenin o gösterge için kodu yoksa (Çin, Kanada, Avustralya;
+    Japonya'da faiz dışındaki veriler; ÜFE, sanayi üretimi, istihdam sayısı) en yakın ülkenin kodunu yazma: "{other}".
   - "sert_yukselis" ve "sert_dusus" sadece kodu olan aracın kendi sert hareketidir; başka borsa ya da tek hisse
     "{other}".
   - "finans:temerrut" ülke içindir; şirketin borcunu ödeyememesi ya da konkordatosu "sirket:iflas". "finans:banka"

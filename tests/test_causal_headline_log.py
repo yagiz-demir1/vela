@@ -318,6 +318,8 @@ def test_prompt_states_the_rules_for_the_known_confusions():
     assert 'veri sızıntısı "afet:siber"dir, "afet:kaza" değil' in rules
     assert 'bekleniyor"' in rules and '"yorum:beklenti"' in rules  # tahmin, konunun faiz ya da makro kodunu almaz
     assert "sadece O ülkenin" in rules and "en yakın ülkenin kodunu yazma" in rules
+    # Japonya'nın faiz kodu vardır (JPY): kural BoJ kararını "diger"e itmemeli (kod incelemesi bulgusu)
+    assert "faiz_artis:JPY" in prompt and "Japonya'da faiz dışındaki veriler" in rules and "(Japonya," not in rules
     assert '"finans:temerrut" ülke içindir' in rules and '"sirket:iflas"' in rules
     assert "{" not in rules  # doldurulmamış yer tutucu kalmadı
     assert "- afet:siber: Siber saldırı ya da veri sızıntısı" in prompt and "- yorum:beklenti:" in prompt
