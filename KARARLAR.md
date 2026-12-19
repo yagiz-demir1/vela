@@ -1800,3 +1800,15 @@ Yağız'ın kuralı (18.12): Wikipedia doldurması (2005'ten bugüne ≈ 1.160 i
 - Haftalık zamanlanmış çalışma eşzamanlı kalır (1–2 çağrı; batch'in 24 saatlik beklemesine değmez). Doldurma (Yağız'ın 6. adımı) "batch" işaretiyle elle başlatılır ve birkaç saat arayla yeniden çalıştırılır.
 - Görev boyu yüzünden bekleyen ve eski sürüm başlıkların batch ile sınıflanması ayrı göreve ayrıldı (G-821). Nadir türlere ikinci soru (G-818) aynı iş listesini kullanacak.
 - Bilinen sınır: batch istemcisi `research/batch.py` şimdilik sadece gizli depodaki iş akışından kullanılıyor; ölü kod bekçisinde izin satırı var, G-821 birleşince kalkar. Fiyat çarpanı `research/cost.py`'de (`TIERS`: batch 0,5; Google'ın 2026 belgesi, değişirse tablo güncellenir).
+
+## 19.12: Bekleyen ve eski sürüm başlıklar Batch API ile sınıflanır; yeni başlıklar canlı yolda kalır (G-821)
+
+Yağız'ın kuralı (18.12): bekleyen yeniden sınıflama Batch API ile yapılsın (yarı fiyat, sonuç en geç 24 saatte).
+
+- Kazanç fiyat değil süredir: Flex de yarı fiyattır, ama canlı yol taramanın 3 dakikalık model süresini (G-814) harcar ve çalışma başına en çok 1.000 satır sorar. İstem sürümü değişince son 45 günün bütün satırları (tam akışta ≈ 85.000) yeniden sınıflanır; canlı yolda bu ≈ 2 hafta sürerdi. Batch'te bir tarama en çok 4 iş (20.000 satır) gönderir, cevaplar taramanın dışında hazırlanır.
+- Kurallar canlı yolla aynıdır ve aynı işlevlerle uygulanır (`parse`, `_assign`, `_relabel`): görülme zamanı değişmez; modelin satır dönmediği başlık yeniden sorulmaz; olay anahtarı toplama anındaki açık olaylara göre kimliğe çevrilir.
+- İşteki satır ne batch'e ne canlı isteğe ikinci kez gider. İş listesi (`haber-batch.json`, kayıt dalında) okunamıyorsa o taramada iş gönderilmez ve toplanmaz; yeni başlıklar yine saklanır. Toplanan iş listeden ancak satırlar dosyaya yazıldıktan sonra çıkar ve harcama o anda bir kez sayılır.
+- Batch gönderimi reddedilirse canlı istek gönderilmez (Yağız'ın Flex kuralıyla aynı mantık: sessizce başka yola düşülmez); satırlar bekler, tarama kırmızı biter. Ölen ya da durumu okunamayan iş de kırmızıdır.
+- Cevabı kullanılamayan istek (kesilmiş ya da boş cevap) satırlarının sayacını artırır; 2 kez cevapsız kalan satırı canlı yol sorar, çünkü o yol kesilen grubu ikiye bölebilir. Ölen iş ve istem sürümü arada değişen iş sayaç artırmaz: satırın kusuru değildir.
+- Bilinen sınır (aynı olayın birleşmesi, G-792): canlı yolda istekler sırayla gider ve her istek öncekilerin açtığı olayları görür. Batch işinin istekleri birbirini göremez; istemdeki olay listesi gönderim anındakidir. Aynı olay, model aynı anahtarı yazarsa toplarken yine birleşir, yazmazsa ayrı kalır. Etkilenen: kesinti sonrası birikenler (o günlerin kayıtta hiç olayı yoktur). İstem sürümü değişiminde etki küçüktür: eski sınıflamanın olayları istemde listelenir. Önem kuralı ölçülürken (G-819) kesinti günleri ayrı bakılacak.
+- Kod varsayılanı canlı yoldur (`--bekleyen canli`); gizli depodaki iş akışı batch'i seçer, `HABER_BEKLEYEN` değişkeni "canli" yapılırsa kod değişmeden eski yola dönülür.

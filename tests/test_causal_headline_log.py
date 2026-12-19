@@ -1307,6 +1307,41 @@ def test_rows_left_unanswered_twice_by_batch_are_asked_live(tmp_path):
     assert set(_all(tmp_path)["prompt_version"]) == {headline_log.PROMPT_VERSION}
 
 
+def test_answer_to_an_older_prompt_version_is_dropped_and_the_rows_are_sent_again(tmp_path, monkeypatch):
+    from test_causal_wiki_log import Jobs
+
+    options, jobs, live = _backlog(tmp_path), Jobs(), Model()
+    headline_log.update(tmp_path, live, today=_later(4), batch=jobs, **options)
+    jobs.finish("batches/is-1")
+    monkeypatch.setattr(headline_log, "PROMPT_VERSION", "99")  # istem iş beklerken değişti: cevap eski isteme ait
+    summary = headline_log.update(tmp_path, live, today=_later(8), batch=jobs, **options)
+    assert summary["batch"]["dead"] == ["batches/is-1 (eski istem sürümü)"] and summary["batch"]["collected"] == 0
+    assert summary["batch"]["sent"] == 5 and len(jobs.sent) == 2  # 4 bekleyen + 4 saat önce eski sürümle sınıflanan 1
+    assert _batch_file(tmp_path)["jobs"][0]["prompt_version"] == "99" and _batch_file(tmp_path)["tries"] == {}
+
+
+def test_large_backlog_is_split_into_jobs_and_a_scan_sends_a_limited_number(tmp_path, monkeypatch):
+    from test_causal_wiki_log import Jobs
+
+    feeds, pages = _many()  # 300 başlık: üç istek
+    scan = {"fetch": lambda url: pages[url], "feeds": feeds, "unavailable": (Down,)}
+    headline_log.update(tmp_path, Tired(), today=NOW, **scan)
+    monkeypatch.setattr(headline_log, "BATCH_REQUESTS", 2)
+    monkeypatch.setattr(headline_log, "BATCH_JOBS", 1)
+    jobs, live = Jobs(), Model()
+    first = headline_log.update(tmp_path, live, today=_later(4), batch=jobs, **scan)
+    assert first["batch"] == {**first["batch"], "sent": 200, "pending": 200, "jobs": 1} and first["stale"] == 300
+    assert [len(requests) for requests in jobs.sent.values()] == [2]
+    second = headline_log.update(tmp_path, live, today=_later(8), batch=jobs, **scan)  # kalan 100 satır ayrı işte
+    assert second["batch"] == {**second["batch"], "sent": 100, "pending": 300, "jobs": 2} and live.prompts == []
+    sent = [row for job in _batch_file(tmp_path)["jobs"] for group in job["groups"] for row in group["rows"]]
+    assert len(sent) == len(set(sent)) == 300  # hiçbir satır iki işte değil
+    jobs.finish("batches/is-1")
+    jobs.finish("batches/is-2")
+    done = headline_log.update(tmp_path, live, today=_later(12), batch=jobs, **scan)
+    assert done["reclassified"] == 300 and done["stale"] == 0 and done["batch"]["jobs"] == 0 and live.prompts == []
+
+
 def test_unreadable_batch_list_stops_reclassification_but_not_the_scan(tmp_path):
     from test_causal_wiki_log import Jobs
 

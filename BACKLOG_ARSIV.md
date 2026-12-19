@@ -5946,3 +5946,19 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Kapsam dışı:** Bekleyen başlıklar (G-821); 4 saatlik canlı tarama (G-814); nadir türlere ikinci soru (G-818).
 
 **Örnek girdi → çıktı:** `python -m vela.causal.wiki_log --klasor wiki --batch gonder --bas 2005-01-01` → özet `sent.jobs` 24, `sent.requests` ≈ 1.160; ertesi gün `--batch topla` → `collected.jobs` 24, yıl dosyaları yazılır, defter satırı `tier` "batch"
+
+## [x] G-821: Bekleyen ve eski sürüm başlıklar Batch API ile yeniden sınıflanır (Yağız 18.12)
+
+**Hedef:** Haber taramasında bekleyen (G-800) ve eski istem sürümünde kalan başlıklar canlı isteklerle değil Gemini Batch API ile sınıflanır (yarı fiyat): bir tarama işi gönderir, sonraki taramalar cevabı toplar. Yeni başlıklar Flex'te kalır (G-814). Önce G-815 bitmeli (batch istemcisi `research.batch`).
+
+**Bitme şartı (test):**
+- Gönderilen işin adı ve kapsadığı satırlar kayıt dalındaki bir dosyaya yazılır; cevap gelmeden çalışan tarama aynı satırları ne batch'e ne canlı isteğe gönderir (`tests/test_causal_headline_log.py::test_waiting_headlines_go_to_a_batch_job_and_are_asked_neither_live_nor_twice`, `::test_large_backlog_is_split_into_jobs_and_a_scan_sends_a_limited_number`)
+- Cevap toplanırken satırlar canlı yoldaki kurallarla yazılır (tür listesi, olay anahtarı, istem sürümü); cevabı gelmeyen ya da ölen işin satırları bekleyen olarak kalır ve yeniden gönderilir (`::test_batch_answers_are_written_by_the_live_rules_and_counted_once`, `::test_dead_batch_job_leaves_the_rows_waiting_and_they_are_sent_again`, `::test_answer_to_an_older_prompt_version_is_dropped_and_the_rows_are_sent_again`, `::test_rows_left_unanswered_twice_by_batch_are_asked_live`)
+- Batch gönderimi reddedilirse (sıra dolu, harcama sınırı) tam fiyatlı ya da Flex istek gönderilmez; satırlar bekler ve neden özete girer (`::test_refused_batch_submission_sends_no_live_request_and_says_why`, `::test_unreadable_batch_list_stops_reclassification_but_not_the_scan`)
+- Harcama defteri satırı katmanı "batch" taşır; özet gönderilen, toplanan ve bekleyen satır sayısını yazar (`::test_main_sends_waiting_headlines_to_batch_when_asked_and_bills_them_at_the_batch_price`)
+
+**Dokunulacak dosyalar:** `src/vela/causal/headline_log.py`, `tests/test_causal_headline_log.py`, `tests/test_causal_wiki_log.py` (sahte batch istemcisine `model` seçeneği), `tests/test_olu_kod.py` (`vela.research.batch` izni kalktı); vela-veri: `haber-olaylari.yml` (iş listesi dosyası "Kaydet" adımına, `HABER_BEKLEYEN`)
+
+**Kapsam dışı:** Yeni başlıkların sınıflanması (Flex, G-814); Wikipedia kaydı (G-815); ön filtre (G-816).
+
+**Örnek girdi → çıktı:** 1.735 bekleyen başlıkla `python -m vela.causal.headline_log --klasor kayit --katman flex --bekleyen batch` → özet `batch.sent` 1.735, `stale` 1.735; cevap geldikten sonraki tarama → `batch.collected` 1.735, `reclassified` 1.735, `stale` 0
