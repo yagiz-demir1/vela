@@ -2702,7 +2702,11 @@
     "Şablon": "Vorlage",
     "İstek gerekmez: hazır şablonların varyasyonları denenir": "Keine Anfrage nötig: Vorlagenvarianten werden getestet",
     "hazır şablonlar (yapay zekâsız)": "fertige Vorlagen (ohne KI)",
-    "Hazır şablonlar": "Fertige Vorlagen"
+    "Hazır şablonlar": "Fertige Vorlagen",
+    "İstek başına": "Pro Anfrage",
+    "aday": "Kandidaten",
+    "İstek başına aday": "Kandidaten pro Anfrage",
+    "Bir model isteğinde istenen aday sayısı. Çok aday istemek istek sayısını ve maliyeti azaltır ama hatalı aday oranını artırabilir.": "Anzahl der Kandidaten pro Modellanfrage. Viele Kandidaten senken Anfragen und Kosten, können aber den Anteil fehlerhafter Kandidaten erhöhen."
   },
   "scoped": {
     "#ayarlar-tema": {
