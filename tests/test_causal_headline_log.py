@@ -1674,3 +1674,104 @@ def test_old_row_keeps_its_state_when_the_second_question_fails_during_reclassif
     assert fed.to_dict() == before.loc["FED RAISES RATES BY 25 BP"].to_dict()  # eski sürümde kalır: sonraki tarama sorar
     assert rows.loc["Petrol sert düştü", "prompt_version"] == "99" and rows.loc["Petrol sert düştü", "model"] == "yeni"
     assert summary["reclassified"] == 3 and summary["stale"] == 1 and summary["model_error"].startswith("RuntimeError")
+
+
+# ---------- G-824 (Yağız 18.12): batch yolunda da nadir tür ikinci kez sorulur; iki cevap uyuşmazsa "belirsiz" ----------
+
+FED = "FED RAISES RATES BY 25 BP"
+COUP = {"fed": "siyaset:darbe"}  # sahte modelde bu başlık nadir tür alır
+
+
+def _held(tmp_path):
+    """Bekleyen 4 başlığın ilk batch cevabı geldi ve `FED`'e nadir tür verdi: o satır yazılmadı, ikinci işe gitti."""
+    from test_causal_wiki_log import Jobs
+
+    options, jobs, live = _backlog(tmp_path), Jobs(), Model()
+    headline_log.update(tmp_path, live, today=_later(4), batch=jobs, **options)
+    jobs.finish("batches/is-1", model=Model(kinds=COUP))
+    summary = headline_log.update(tmp_path, live, today=_later(8), batch=jobs, **options)
+    return options, jobs, live, summary
+
+
+def test_batch_answer_with_a_rare_type_is_held_and_only_that_row_is_asked_again(tmp_path):
+    _, jobs, live, summary = _held(tmp_path)
+    rows = _all(tmp_path).set_index("title")
+    assert rows.loc[FED, "prompt_version"] == headline_log.WAITING and rows.loc[FED, "type"] == ""  # henüz yazılmadı
+    assert rows.loc["Petrol sert düştü", "type"] == "sert_dusus:BZ=F"  # öteki satırlar ilk cevapla yazıldı
+    assert rows.loc["Petrol sert düştü", "prompt_version"] == headline_log.PROMPT_VERSION
+    assert summary["batch"]["collected"] == 3 and summary["reclassified"] == 3 and summary["stale"] == 1
+    assert summary["batch"]["second"] == 1 and summary["batch"]["sent"] == 1 and summary["batch"]["unsure"] == 0
+    state = _batch_file(tmp_path)
+    assert [first["type"] for first in state["second"].values()] == ["siyaset:darbe"] and state["tries"] == {}
+    (request,) = jobs.sent["batches/is-2"]
+    assert _asked_titles(request[1]) == [FED]  # ikinci iş sadece o satırı taşır; parası ödenmiş satır yeniden sorulmaz
+    assert len(live.prompts) == 1  # canlı istek gitmez (tek canlı istek, taramanın yeni başlığıydı)
+
+
+@pytest.mark.parametrize("second, kind, unsure", [(COUP, "siyaset:darbe", 0), ({}, "belirsiz", 1)])
+def test_second_batch_answer_confirms_the_rare_type_or_the_row_is_stored_as_unsure(tmp_path, second, kind, unsure):
+    options, jobs, live, _ = _held(tmp_path)
+    jobs.finish("batches/is-2", model=Model(kinds=second))  # `kinds` boşken sahte model faiz artırımı der
+    summary = headline_log.update(tmp_path, live, today=_later(12), batch=jobs, **options)
+    fed = _all(tmp_path).set_index("title").loc[FED]
+    assert (fed["type"], fed["prompt_version"], fed["model"]) == (kind, headline_log.PROMPT_VERSION, "gemini-test")
+    assert summary["batch"]["collected"] == 1 and summary["batch"]["unsure"] == unsure and summary["stale"] == 0
+    assert summary["batch"]["second"] == 0 and "second" not in _batch_file(tmp_path)
+    headline_log.update(tmp_path, live, today=_later(16), batch=jobs, **options)
+    assert len(jobs.sent) == 2 and len(live.prompts) == 1  # üçüncü kez sorulmaz
+
+
+def test_first_answer_read_again_after_an_interrupted_scan_does_not_count_as_the_second_answer(tmp_path):
+    options, jobs, live, _ = _held(tmp_path)
+    state = _batch_file(tmp_path)
+    first = dict(next(iter(state["second"].values())))
+    assert first["job"] == "batches/is-1" and first["prompt_version"] == headline_log.PROMPT_VERSION
+    # tarama kayıt yazılmadan kesilmiş gibi: ilk iş listede duruyor ve yeniden okunacak
+    state["jobs"].insert(0, {"name": "batches/is-1", "model": "gemini-test", "sent": "2026-12-12T20:00:00Z",
+                             "prompt_version": headline_log.PROMPT_VERSION,
+                             "groups": [{"key": "g0", "rows": list(state["second"])}]})
+    (tmp_path / headline_log.BATCH_FILE).write_text(json.dumps(state), encoding="utf-8")
+    jobs.status["batches/is-1"]["answers"]["g0"]["text"] = json.dumps(
+        [{"n": 1, "type": "siyaset:darbe", "region": "abd", "important": True, "summary": "Darbe."}])
+    summary = headline_log.update(tmp_path, live, today=_later(12), batch=jobs, **options)
+    fed = _all(tmp_path).set_index("title").loc[FED]
+    assert fed["prompt_version"] == headline_log.WAITING and summary["batch"]["collected"] == 0  # tek cevapla yazılmaz
+    assert summary["batch"]["second"] == 1 and len(jobs.sent) == 2  # ikinci iş zaten yolda: yeniden gönderilmez
+
+
+def test_row_whose_second_batch_answer_never_comes_is_asked_live_by_the_live_rule(tmp_path):
+    options, jobs, live, _ = _held(tmp_path)
+    for number, hours in ((2, 12), (3, 16)):  # ikinci sorunun cevabı iki kez kullanılamaz geldi
+        jobs.finish(f"batches/is-{number}", spoil={"g0"})
+        summary = headline_log.update(tmp_path, live, today=_later(hours), batch=jobs, **options)
+    assert len(jobs.sent) == 3 and len(live.prompts) == 2 and _asked_titles(live.prompts[1]) == [FED]
+    fed = _all(tmp_path).set_index("title").loc[FED]
+    assert (fed["type"], fed["model"]) == ("faiz_artis:USD", "gemini-canli")  # canlı yolun kendi cevabı (G-818 kuralıyla)
+    assert summary["stale"] == 0 and summary["batch"]["second"] == 0
+    summary = headline_log.update(tmp_path, live, today=_later(20), batch=jobs, **options)
+    assert "second" not in _batch_file(tmp_path) and _batch_file(tmp_path)["tries"] == {}
+
+
+def test_second_batch_answer_without_that_row_is_not_a_contradiction_and_the_row_is_asked_again(tmp_path):
+    options, jobs, live, _ = _held(tmp_path)
+    jobs.status["batches/is-2"] = {"state": "JOB_STATE_SUCCEEDED", "done": True, "error": "", "answers": {"g0": {
+        "text": json.dumps([{"n": 7, "type": "diger", "region": "dunya", "important": False, "summary": ""}]),
+        "finish": "", "counts": {}}}}  # cevapta bu başlığın satırı yok (başka numara)
+    summary = headline_log.update(tmp_path, live, today=_later(12), batch=jobs, **options)
+    fed = _all(tmp_path).set_index("title").loc[FED]
+    assert fed["prompt_version"] == headline_log.WAITING and summary["batch"]["unsure"] == 0
+    assert summary["batch"]["second"] == 1 and summary["batch"]["sent"] == 1 and len(jobs.sent) == 3  # yeniden soruldu
+    assert list(_batch_file(tmp_path)["tries"].values()) == [1]
+
+
+def test_first_answer_of_an_older_prompt_version_is_forgotten(tmp_path, monkeypatch):
+    options, jobs, live, _ = _held(tmp_path)
+    jobs.finish("batches/is-2", model=Model(kinds=COUP))
+    monkeypatch.setattr(headline_log, "PROMPT_VERSION", "99")  # istem değişti: eski istemin iki cevabı da sayılmaz
+    summary = headline_log.update(tmp_path, live, today=_later(12), batch=jobs, **options)
+    assert summary["batch"]["second"] == 0 and "second" not in _batch_file(tmp_path)
+    assert summary["batch"]["dead"] == ["batches/is-2 (eski istem sürümü)"] and len(jobs.sent) == 3
+    jobs.finish("batches/is-3", model=Model())  # yeni istemin ilk cevabı nadir tür değil: doğrudan yazılır
+    headline_log.update(tmp_path, live, today=_later(16), batch=jobs, **options)
+    fed = _all(tmp_path).set_index("title").loc[FED]
+    assert (fed["type"], fed["prompt_version"]) == ("faiz_artis:USD", "99")

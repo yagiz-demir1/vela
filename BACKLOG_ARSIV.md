@@ -6056,3 +6056,18 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Dokunulacak dosyalar:** `src/vela/causal/headline_log.py`, `src/vela/causal/wiki_log.py`, `src/vela/causal/events.py`, `src/vela/causal/accuracy.py`, `src/vela/web/news_api.py`, `src/vela/web/static/i18n/en.json`, `de.json`, ilgili testler
 
 **Kapsam dışı:** Nadir tür listesinin genişletilmesi. Batch yolları (G-824, G-825).
+
+## [x] G-824: Bekleyen başlıkların batch yolunda nadir türler ikinci kez sorulur
+
+**Hedef:** Batch ile yeniden sınıflanan başlıklarda (G-821) nadir tür alan satır yazılmadan önce ikinci kez sorulur; iki cevap uyuşmazsa tür "belirsiz" yazılır. Önce G-818 bitmeli. Wikipedia doldurmasından ve bekleyen başlıkların sınıflanmasından önce bitmeli.
+
+**Bitme şartı (test):**
+- Batch cevabında nadir tür alan satır o turda yazılmaz; ilk cevabı iş listesinde (`haber-batch.json`) saklanır ve satır sıradaki işle yeniden sorulur; nadir tür almayan satırlar ilk cevapla yazılır ve yeniden sorulmaz (`test_batch_answer_with_a_rare_type_is_held_and_only_that_row_is_asked_again`)
+- İkinci cevap aynı türü verirse satır o türle, farklıysa "belirsiz" türüyle yazılır; üçüncü kez sorulmaz (`test_second_batch_answer_confirms_the_rare_type_or_the_row_is_stored_as_unsure`)
+- Kayıt yazılmadan kesilen taramadan sonra aynı işin yeniden okunan cevabı ikinci cevap sayılmaz (`test_first_answer_read_again_after_an_interrupted_scan_does_not_count_as_the_second_answer`)
+- İkinci cevapta satırı yoksa "belirsiz" yazılmaz, satır yeniden sorulur (`test_second_batch_answer_without_that_row_is_not_a_contradiction_and_the_row_is_asked_again`); ikinci cevabı `BATCH_TRIES` kez gelmeyen satır canlı yola düşer, orada G-818'in kuralı geçerlidir (`test_row_whose_second_batch_answer_never_comes_is_asked_live_by_the_live_rule`)
+- İstem sürümü değişirse eski sürümün ilk cevabı unutulur (`test_first_answer_of_an_older_prompt_version_is_forgotten`)
+
+**Dokunulacak dosyalar:** `src/vela/causal/headline_log.py`, `tests/test_causal_headline_log.py`
+
+**Kapsam dışı:** Wikipedia batch yolu (G-825). Aynı iş içindeki isteklerin birbirinin yeni olayını görmemesi (bilinen sınır, G-821).
