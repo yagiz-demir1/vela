@@ -1,5 +1,6 @@
 // Alarmlar (06.12): fiyat seviyesi, formül koşulu ya da kayıtlı stratejinin sinyal değişimi.
-// 10.12 (Yağız): ayrı sayfa değil; grafiğin altındaki panelde "Durum"un solunda "Alarm" sekmesi.
+// 10.12 (Yağız): ayrı sayfa değil; grafiğin altındaki panelde açılır.
+// 19.12 (Yağız, G-852): açan düğme grafiğin sol araç çubuğunda, "H" düğmesinin eski yerinde; rozet düğmede.
 // Kayıt ve tetiklenme sunucuda (vela.ui.alarms, G-133). Veri gün sonu: alarm kapanışa bakar.
 // Program açıkken açılışta ve 10 dakikada bir kontrol edilir; okunmamış tetiklenme sayısı sekmede görünür.
 
@@ -165,6 +166,8 @@ function tabOpen() {
 }
 
 async function openTab() {
+  // Büyütülmüş grafikte strateji paneli gizli: alarm paneli görünsün diye büyütme kapanır.
+  if (document.body.classList.contains('grafik-buyuk')) $('grafik-buyut').click();
   prefill();
   setStatus('');
   fillStrategies();

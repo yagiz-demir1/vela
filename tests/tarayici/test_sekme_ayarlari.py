@@ -29,11 +29,11 @@ def test_each_tab_shows_only_the_settings_it_uses(app):
 
 
 def test_bar_is_simplified_to_one_row(app):
-    """5 sekme + Diğer menüsü + Test ayarları + Kaydet + Test et; çubuk tek satır."""
+    """4 sekme + Diğer menüsü + Test ayarları + Kaydet + Test et; çubuk tek satır."""
     app.open()
     tabs = app.page.eval_on_selector_all("#alt-panel .alt-sekmeler > .alt-sekme, #alt-panel .alt-sekmeler > .menulu-dugme > .alt-sekme",
                                          "es => es.map(e => e.textContent.trim())")
-    assert tabs == ["Kod", "Sonuç", "Kayıtlılar", "Alarm", "Durum", "Diğer ▾"]  # Alarm Durum'un solunda (G-165)
+    assert tabs == ["Kod", "Sonuç", "Kayıtlılar", "Durum", "Diğer ▾"]  # Alarm sol araç çubuğunda (G-852)
     assert app.page.inner_text("#test-ayarlari").startswith("⚙ Geliştirme · ")  # seçili ayarların özeti
     height = app.page.evaluate("() => document.querySelector('#alt-panel .alt-sekmeler').getBoundingClientRect().height")
     assert height < 50  # tek satır (önceden 15 öğe iki satıra kayıyordu)
