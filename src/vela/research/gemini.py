@@ -190,6 +190,18 @@ def _classify_quota(body: str) -> tuple[bool, float]:
     return daily, delay
 
 
+def request_body(prompt: str, schema: dict | None = None, *, output_tokens: int = 8192,
+                 thinking: str | None = None) -> dict:
+    """`generateContent` gövdesi: istem, çıktı sınırı, istenirse düşünme düzeyi ve JSON şeması. Eşzamanlı istek ve Batch
+    işi (G-815, `research.batch`) aynı gövdeyi gönderir."""
+    config: dict = {"maxOutputTokens": output_tokens}
+    if thinking:
+        config["thinkingConfig"] = {"thinkingLevel": thinking}
+    if schema is not None:
+        config.update({"responseMimeType": "application/json", "responseJsonSchema": schema})
+    return {"contents": [{"role": "user", "parts": [{"text": prompt}]}], "generationConfig": config}
+
+
 def _text(data: dict) -> str:
     candidates = data.get("candidates") or []
     if not candidates:
@@ -292,13 +304,10 @@ class GeminiProposer:
         # Gemini 3 için önerilen sıcaklık varsayılan 1,0'dır (G-168): `temperature` gönderilmez.
         # Düşünme de bu sınıra sayılır (G-153, G-788). `thinking`/`output_tokens`: bu istek için (G-811).
         base = 32768 if self._strong else 8192
-        config = {"maxOutputTokens": self._output_tokens or max(base, output_tokens or 0)}
         thinking = self._thinking or thinking
-        if thinking and model not in self._no_thinking:
-            config["thinkingConfig"] = {"thinkingLevel": thinking}
-        if schema is not None and model not in self._no_json:
-            config.update({"responseMimeType": "application/json", "responseJsonSchema": schema})
-        body = {"contents": [{"role": "user", "parts": [{"text": prompt}]}], "generationConfig": config}
+        body = request_body(prompt, None if model in self._no_json else schema,
+                            output_tokens=self._output_tokens or max(base, output_tokens or 0),
+                            thinking=None if model in self._no_thinking else thinking)
         if self._search:  # G-421: Google aramasıyla temellendirme (Gemini 3'te JSON şemasıyla birlikte kullanılabilir)
             body["tools"] = [{"google_search": {}}]
         if self._tier:  # G-814: verilmezse alan gönderilmez (Standart)

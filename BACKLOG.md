@@ -149,21 +149,23 @@ Yağız'ın isteği: RSS akışları günde birkaç kez taransın, her başlık 
 
 ### Haber sınıflaması ve Gemini harcaması (Yağız 18.12)
 
-Yağız'ın sırası (gerekçe ve bilinen sınırlar `KARARLAR.md`, 19.12): A) Wikipedia doldurmasından önce bitecekler: G-813 (ayrı anahtar ve harcama defteri; bitti), G-814 (tarama Flex katmanında; bitti), G-815, G-816, G-817, G-818, G-819. B) Doldurma bir görev değil, çalıştırmadır: Yağız yeni projenin harcama sınırını koyunca önce bekleyen başlıklar sınıflanır, sonra Wikipedia kaydı 2005'ten doldurulur (batch). C) Sonra sırayla G-799, G-804, G-803, G-782. D) G-820 bağımsızdır. Her görev ayrı öneri; birleştirme Yağız'ın onayıyla. Yağız'ın 2. ve 4. maddesi görev boyu kuralı yüzünden ikişer göreve bölündü (G-814 + G-815, G-817 + G-818).
+Yağız'ın sırası (gerekçe ve bilinen sınırlar `KARARLAR.md`, 19.12): A) Wikipedia doldurmasından önce bitecekler: G-813 (ayrı anahtar ve harcama defteri; bitti), G-814 (tarama Flex katmanında; bitti), G-815 (Wikipedia doldurması Batch API ile; bitti), G-821, G-816, G-817, G-818, G-819. B) Doldurma bir görev değil, çalıştırmadır: Yağız yeni projenin harcama sınırını koyunca önce bekleyen başlıklar sınıflanır, sonra Wikipedia kaydı 2005'ten doldurulur (batch). C) Sonra sırayla G-799, G-804, G-803, G-782. D) G-820 bağımsızdır. Her görev ayrı öneri; birleştirme Yağız'ın onayıyla. Yağız'ın 2. ve 4. maddesi görev boyu kuralı yüzünden bölündü (G-814 + G-815 + G-821, G-817 + G-818).
 
-## [ ] G-815: Wikipedia doldurması ve bekleyen başlıklar Batch API ile sınıflanır
+## [ ] G-821: Bekleyen ve eski sürüm başlıklar Batch API ile yeniden sınıflanır
 
-**Hedef:** Wikipedia kaydının doldurması (2005'ten bugüne ≈ 1.160 istek) ve bekleyen ya da eski sürüm başlıkların yeniden sınıflanması Gemini Batch API ile yapılır (Yağız'ın notu: yarı fiyat, sonuç en geç 24 saatte): bir çalışma işi gönderir, sonraki çalışmalar sonucu toplar. Önce G-813 bitmeli.
+**Hedef:** Haber taramasında bekleyen (G-800) ve eski istem sürümünde kalan başlıklar canlı isteklerle değil Gemini Batch API ile sınıflanır (yarı fiyat): bir tarama işi gönderir, sonraki taramalar cevabı toplar. Yeni başlıklar Flex'te kalır (G-814). Önce G-815 bitmeli (batch istemcisi `research.batch`).
 
 **Bitme şartı (test):**
-- Gönderilen batch işinin kimliği ve kapsadığı günler/satırlar kayda yazılır; sonuç gelmeden yeniden çalışan iş aynı satırları ikinci kez göndermez (parası ödenmiş satır yeniden sorulmaz)
-- Sonuç toplanırken mevcut kurallar aynen geçerlidir: özeti tutmayan dosya reddedilir; etiketsiz oranı %10'u geçen gün yazılmaz ve yeniden sorulur
-- Yarıda kalan batch işinde (kısmen tamamlanan, süresi dolan, iptal edilen) tamamlanan satırlar yazılır, kalanı yeniden gönderilir
-- Harcama defteri satırı katmanı "batch" ve o katmanın fiyat çarpanını taşır
+- Gönderilen işin adı ve kapsadığı satırlar kayıt dalındaki bir dosyaya yazılır; cevap gelmeden çalışan tarama aynı satırları ne batch'e ne canlı isteğe gönderir
+- Cevap toplanırken satırlar canlı yoldaki kurallarla yazılır (tür listesi, olay anahtarı, istem sürümü); cevabı gelmeyen ya da ölen işin satırları bekleyen olarak kalır ve yeniden gönderilir
+- Batch gönderimi reddedilirse (sıra dolu, harcama sınırı) tam fiyatlı ya da Flex istek gönderilmez; satırlar bekler ve neden özete girer
+- Harcama defteri satırı katmanı "batch" taşır; özet gönderilen, toplanan ve bekleyen satır sayısını yazar
 
-**Dokunulacak dosyalar:** `src/vela/research/` (batch istemcisi), `src/vela/causal/wiki_log.py`, `src/vela/causal/headline_log.py`, `src/vela/research/cost.py`, ilgili testler; vela-veri iş akışları
+**Dokunulacak dosyalar:** `src/vela/causal/headline_log.py`, `src/vela/causal/scan_health.py` (gerekirse günlük sütunu), `tests/test_causal_headline_log.py`, `tests/test_olu_kod.py` (`vela.research.batch` izni kalkar); vela-veri: `haber-olaylari.yml` (iş listesi dosyası "Kaydet" adımına)
 
-**Kapsam dışı:** 4 saatlik canlı tarama (G-814); nadir türlere ikinci soru (G-818).
+**Kapsam dışı:** Yeni başlıkların sınıflanması (Flex, G-814); Wikipedia kaydı (G-815); ön filtre (G-816).
+
+**Örnek girdi → çıktı:** 1.735 bekleyen başlıkla `python -m vela.causal.headline_log --klasor kayit --katman flex` → özet `batch_sent` 1.735, `waiting` 1.735; cevap geldikten sonraki tarama → `batch_collected` 1.735, `waiting` 0
 
 ## [ ] G-816: Açıkça ilgisiz başlıklar modele gönderilmez (ön filtre)
 

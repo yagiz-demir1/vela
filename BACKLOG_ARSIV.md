@@ -5929,3 +5929,20 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Kapsam dışı:** Batch (G-815); Wikipedia kaydı.
 
 **Örnek girdi → çıktı:** `python -m vela.causal.headline_log --klasor kayit --katman flex`, Flex üç denemede 503 → özet `waiting` > 0, `model_error` "Unreachable: Flex katmanı isteği kabul etmedi (HTTP 503); tam fiyata düşülmedi, iş bekliyor.", `tier` "flex", çıkış kodu 1
+
+## [x] G-815: Wikipedia doldurması Batch API ile sınıflanır (Yağız 18.12)
+
+**Hedef:** Wikipedia kaydının doldurması (2005'ten bugüne ≈ 1.160 istek) Gemini Batch API ile yapılır (Yağız'ın notu: yarı fiyat, sonuç en geç 24 saatte): bir çalışma işleri gönderir, sonraki çalışmalar cevapları toplar. Görev boyu yüzünden bekleyen başlıkların batch'i G-821'e ayrıldı. Önce G-813 bitmeli.
+
+**Bitme şartı (test):**
+- Gönderilen batch işinin adı ve kapsadığı günler kaydın yanındaki dosyaya yazılır; cevap gelmeden yeniden çalışan iş (batch ya da eşzamanlı) aynı günleri ikinci kez göndermez (`tests/test_causal_wiki_log.py::test_submitted_batch_job_is_recorded_and_its_days_are_not_asked_again`, `::test_batch_jobs_are_small_and_a_run_sends_at_most_the_asked_number`, `::test_refused_submission_leaves_the_days_waiting_and_says_why`)
+- Cevap toplanırken mevcut kurallar aynen geçerlidir: özeti tutmayan dosya reddedilir, kayıttaki gün yeniden sorulmaz, etiketsiz oranı %10'u geçen gün yazılmaz ve yeniden gönderilir (en çok 2 kez) (`::test_batch_answers_are_stored_by_the_same_rules_and_the_job_leaves_the_list`, `::test_group_with_too_many_unlabelled_items_is_not_stored_and_is_sent_again_a_limited_number_of_times`, `::test_failed_tries_are_counted_per_day_so_regrouping_does_not_reset_or_spread_them`, `::test_answer_for_a_page_that_changed_after_sending_is_dropped`)
+- Yarıda kalan batch işinde (kısmen tamamlanan, süresi dolan, iptal edilen, durumu okunamayan) tamamlanan satırlar yazılır, kalanı yeniden gönderilir (`::test_dead_or_partial_batch_job_keeps_what_finished_and_the_rest_is_sent_again`, `::test_job_whose_status_or_pages_cannot_be_read_stays_in_the_list_and_is_billed_once`)
+- Harcama defteri satırı katmanı "batch" ve o katmanın fiyat çarpanını taşır (`::test_main_in_batch_mode_collects_then_sends_and_records_the_spend_at_the_batch_price`, `tests/test_research_batch.py::test_tokens_of_answered_requests_are_priced_at_the_batch_factor`)
+- Batch istemcisi belgedeki iki cevap biçimini ve sonuç dosyasını okur; reddedilen gönderimi adlandırır, yeniden denemez (`tests/test_research_batch.py`, 13 test)
+
+**Dokunulacak dosyalar:** `src/vela/research/batch.py` (yeni), `src/vela/research/gemini.py` (istek gövdesi ortak işleve alındı), `src/vela/research/cost.py`, `src/vela/causal/wiki_log.py`, `tests/test_research_batch.py` (yeni), `tests/test_causal_wiki_log.py`, `tests/test_olu_kod.py` (izin satırı); vela-veri: `wiki-olaylar.yml`
+
+**Kapsam dışı:** Bekleyen başlıklar (G-821); 4 saatlik canlı tarama (G-814); nadir türlere ikinci soru (G-818).
+
+**Örnek girdi → çıktı:** `python -m vela.causal.wiki_log --klasor wiki --batch gonder --bas 2005-01-01` → özet `sent.jobs` 24, `sent.requests` ≈ 1.160; ertesi gün `--batch topla` → `collected.jobs` 24, yıl dosyaları yazılır, defter satırı `tier` "batch"
