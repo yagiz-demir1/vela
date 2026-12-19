@@ -528,3 +528,11 @@ Gözlemler:
 - Şüpheli gün `quality` ile aynı eşik (tek günde ×3 ya da ÷3), tatil boyunca önceki işlem gününe göre. Tahvil getirisi serileri (^IRX, ^FVX, ^TNX, ^TYX) hariç: sıfıra yakın getiride oran anlamsız (^IRX 69 yanlış alarm veriyordu).
 - Karne uyarısı iş akışını kırmızı yapmaz: boş ya da bayat seri veri sorunudur, gece işinin hatası değil; özet ve `veri-karnesi.json` gösterir.
 - Gerçek tablo (19.12): 39 uyarı, 9 bilgi (POLECAT 2024'te bitti, UCDP gecikmeli). Öne çıkanlar: LIN.DE 2007'de iki listeleme karışmış (207 şüpheli gün; G-884'te ele alınacak); `enflasyon:cpi_us` ve `reel:USD` 25 iş günü bayat (açık bekleyen otomatik makro önerileri güncellemeyi durdurmuştu; #447 birleşti).
+
+## 19.12: Hatalı kapanış sadece hizalanmış tabloda boşaltılır; kalıcı sıçrama kalır (G-884)
+
+- Gerçek tablo (19.12): 247 şüpheli gün (tek günde ×3 / ÷3). 207'si LIN.DE'de (2007-01 … 2008-07 arası iki listeleme karışmış: 32 → 3 → 41 → …). Kalan 40'ı 31 seride kalıcı tek sıçrama: bir kısmı gerçek (FNMA/FMCC 08.09.2008 kamulaştırma, JAL 9201.T yeniden listeleme), bir kısmı düzeltilmemiş bölünme ya da birim değişimi olabilir (CCOLA.IS 2024, eski BIST 2000–2005).
+- Kural: sıçrayıp ertesi işlem günü ters yönde aynı ölçüde dönen kapanış ve 60 işlem günü içinde ≥ 3 sıçrama olan dönem (ilk sıçramadan sonuncusuna) tabloda boş. Kalıcı tek sıçrama gerçek olabildiği için kalır; veri karnesi gösterir.
+- Neden sadece tablo: depodaki fiyatlar strateji testinin de verisidir; onları değiştirmek ayrı karar ister. İstatistik (İlişki istatistiği, olay kütüphanesi) tablodan okur.
+- Geleceğe bakmama istisnası: hata ancak ertesi gün anlaşılır. ×3 sıçrayıp ertesi gün geri dönen gerçek fiyat neredeyse yoktur; seçim yanlılığı ihmal edilebilir. Tablo belgesinde yazılı.
+- Tahvil getirileri (^IRX, ^FVX, ^TNX, ^TYX) hiç boşaltılmaz (oran sıfıra yakın getiride anlamsız; G-882 ile aynı liste, `panel.YIELD_SYMBOLS`).

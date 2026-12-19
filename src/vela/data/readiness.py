@@ -25,13 +25,14 @@ import os
 import numpy as np
 import pandas as pd
 
+from vela.data import panel as panel_module
 from vela.data.quality import SUSPICIOUS_RATIO
 
 CARD_FILE = "veri-karnesi.json"
 MAX_MISSING_SHARE = 0.15  # kapanışta tatiller yılda ~%4; bundan çok eksik veri seyrektir
 MAX_STALE_DAYS = 10
 MAX_GAP_DAYS = 10  # iki haftadan uzun boşluk tatil değil, veri kesintisidir
-YIELD_SYMBOLS = ("close:^IRX", "close:^FVX", "close:^TNX", "close:^TYX")
+YIELD_SYMBOLS = tuple(f"close:{symbol}" for symbol in panel_module.YIELD_SYMBOLS)
 WORST = 10
 KNOWN_ENDED = ("jeopolitik:polecat_", "jeopolitik:ucdp_")
 LEVELS = ("uyari", "bilgi", "tamam")
@@ -127,8 +128,6 @@ def summary(rows: list[dict]) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
-    from vela.data import panel as panel_module
-
     parser = argparse.ArgumentParser(description="Hizalanmış tablonun veri karnesi: uyarılı sütunları yazar.")
     parser.add_argument("tablo", help=f"hizalanmış tablo ({panel_module.PANEL_FILE})")
     args = parser.parse_args(argv)

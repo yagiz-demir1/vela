@@ -384,3 +384,18 @@ def test_prepare_writes_the_data_card_and_keeps_the_run_green(tmp_path):
     assert info["levels"]["uyari"] > 0  # sahte veride boş jeopolitik/makro sütunları var
     assert nightly.exit_code(summary) == 0
     assert "Veri karnesi" in nightly.report(summary)
+
+
+def test_prepare_reports_blanked_bad_closes(tmp_path):
+    """G-884: hatalı kapanış (sıçrayıp ertesi gün dönen) tabloda boştur; özet ve rapor sayısını söyler."""
+    from vela.data import panel
+
+    data = Path(__file__).resolve().parents[1] / "veri"
+    spiky = bars("2026-11-02", "2026-12-08")
+    spiky.loc["2026-11-10", "close"] = spiky.loc["2026-11-10", "close"] * 6
+    out = tmp_path / "gece"
+    summary = nightly.prepare(out, ["AAA"], fetch=FakeSource({"AAA": spiky}), today=TODAY,
+                              rates_dir=data / "faiz", macro_dir=data / "makro")
+    assert summary["panel"]["blanked"] == {"AAA": 1}
+    assert np.isnan(panel.read(out / panel.PANEL_FILE).loc["2026-11-10", "close:AAA"])
+    assert "Hatalı kapanış (tabloda boş): 1 gün" in nightly.report(summary)

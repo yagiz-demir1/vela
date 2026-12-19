@@ -279,6 +279,9 @@ def report(summary: dict) -> str:
         info = summary["panel"]
         lines.append(f"Hizalanmış tablo: HATA {info['error']}" if info["error"] else
                      f"Hizalanmış tablo: {info['rows']} gün × {info['columns']} sütun ({info['events']} takvim olayı)")
+        if info.get("blanked"):  # G-884: hatalı kapanışlar tabloda boş
+            lines.append(f"Hatalı kapanış (tabloda boş): {sum(info['blanked'].values())} gün, "
+                         + ", ".join(f"{s} {n}" for s, n in sorted(info["blanked"].items(), key=lambda x: -x[1])[:10]))
         if info.get("warning"):
             lines.append(f"Hizalanmış tablo uyarısı: {info['warning']}")
     if "karne" in summary:  # G-882: bilgi amaçlı; iş akışını kırmızı yapmaz
@@ -337,7 +340,10 @@ def prepare(out_dir: str | Path, symbols: Iterable[str], *, fetch: Fetch | None 
         summary["karne"] = _write_card(table, Path(out_dir))
         summary["panel"] = {"rows": int(len(table)), "columns": int(len(table.columns)),
                             "events": int(sum(c.startswith("olay:") for c in table.columns)), "error": "",
-                            "warning": "; ".join(warnings)}
+                            "warning": "; ".join(warnings),
+                            "blanked": {symbol: count for symbol, df in sorted(prices.items())
+                                        if symbol not in panel.YIELD_SYMBOLS
+                                        and (count := len(panel.bad_days(df["close"])))}}
     except Exception as error:  # tablo hatası fiyatları bekletmesin; iş akışı kırmızı olur
         target.unlink(missing_ok=True)
         summary["panel"] = {"rows": 0, "columns": 0, "events": 0, "error": f"{type(error).__name__}: {error}",

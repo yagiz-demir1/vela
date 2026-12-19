@@ -219,3 +219,47 @@ def test_news_events_of_proxy_types_get_their_own_news_column():
     counts = panel._news_counts(news, days)
     assert list(counts["haber:jeopolitik:catisma"]) == [0.0, 1.0, 0.0, 1.0, 0.0]
     assert list(counts["haber:jeopolitik:yaptirim"]) == [0.0, 1.0, 0.0, 0.0, 0.0]
+
+
+# --- G-884: veri hatası olan kapanışlar istatistiğe girmez --------------------------------------------------------------
+
+def _series(values, start="2026-01-05"):
+    days = pd.bdate_range(start, periods=len(values))
+    return closes(dict(zip(days.strftime("%Y-%m-%d"), values)))
+
+
+def test_one_day_spike_that_reverts_is_blank_in_the_panel(dirs):
+    values = [100.0, 101, 102, 510, 103, 104, 105]  # 4. gün ×5, ertesi gün geri: hatalı kapanış
+    table = panel.build({"AAA": _series(values)}, start="2026-01-05", **dirs)
+    column = table["close:AAA"]
+    assert np.isnan(column.iloc[3])
+    assert column.drop(column.index[3]).tolist() == [100.0, 101, 102, 103, 104, 105]
+    assert list(panel.bad_days(_series(values)["close"])) == [pd.Timestamp("2026-01-08")]
+
+
+def test_lasting_jump_stays_because_it_can_be_real(dirs):
+    values = [100.0, 101, 102, 15, 15.2, 15.1, 15.3]  # ÷6,8 ve kalıcı (ör. FNMA 08.09.2008)
+    table = panel.build({"AAA": _series(values)}, start="2026-01-05", **dirs)
+    assert table["close:AAA"].notna().all()
+    assert len(panel.bad_days(_series(values)["close"])) == 0
+
+
+def test_cluster_of_big_jumps_blanks_the_whole_broken_stretch(dirs):
+    """LIN.DE 2007 gibi: iki listeleme karışmış, 60 işlem günü içinde en az 3 ×3'lük sıçrama → aradaki her gün boş."""
+    values = [100.0] * 10 + [900.0, 905, 100, 101, 899, 102, 103] + [104.0] * 10
+    table = panel.build({"AAA": _series(values)}, start="2026-01-05", **dirs)
+    column = table["close:AAA"]
+    assert column.iloc[:10].notna().all() and column.iloc[16:].notna().all()
+    assert column.iloc[10:16].isna().all()  # ilk sıçrama gününden son sıçrama gününe kadar
+    assert panel.returns(table, "AAA").max() < 0.05  # kalan getirilerde sıçrama yok
+
+
+def test_bond_yields_are_never_blanked(dirs):
+    values = [0.05, 0.05, 0.2, 0.05, 0.05]
+    table = panel.build({"^IRX": _series(values)}, start="2026-01-05", **dirs)
+    assert table["close:^IRX"].notna().all()
+
+
+def test_bad_day_rule_is_documented_as_the_one_exception_to_no_lookahead():
+    """Hatalı kapanış ancak ertesi işlem günü anlaşılır: tablo belgesinde istisna olarak yazılı."""
+    assert "G-884" in panel.__doc__ and "ertesi işlem günü" in panel.__doc__
