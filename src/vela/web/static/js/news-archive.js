@@ -1,6 +1,8 @@
 // Haberler → Haber arşivi (G-784, Yağız 18.12: "haber kısmına arşiv ekleyelim ve kodu olan haberlerin içi
 // açılmasın şimdilik ama tarih sıralamayla orda dursun"). Veri paketindeki sınıflanmış başlıklar en yeni üstte;
 // her başlık kendi satırı, satırın içi (özet, aynı olayın diğer başlıkları) açılmaz. Süzme sunucuda (news_api.py).
+// G-803: arşivin içerik listesindeki tarama durumu (sorunlu kaynaklar, kaydın eksik olduğu dönemler) üstte uyarı
+// kutusu olur; sorun yoksa görünmez.
 
 import { fetchArchiveSummary, fetchNewsArchive, refreshNewsArchive } from './api.js';
 import { $, element, setBoxStatus } from './dom.js';
@@ -111,6 +113,48 @@ function setPeriod(period) {
   loadSummary();
 }
 
+// --- Tarama durumu (G-803) -------------------------------------------------------------------------------------------
+
+const FEED_STATUS = { hata: 'okunamıyor', aksak: 'aksıyor', sessiz: 'sessiz', tasma: 'taşıyor' };
+
+function feedItem(feed) {
+  const item = element('span', 'arsiv-sorun');
+  item.dataset.durum = feed.status;
+  if (feed.error) item.title = feed.error;
+  const name = element('b', '', feed.title || feed.code);
+  name.setAttribute('translate', 'no'); // kaynak adı veridir
+  item.append(name, element('span', '', FEED_STATUS[feed.status] ?? feed.status));
+  const [bad, total] = String(feed.detail || '').split('/');
+  const detail = feed.status === 'aksak' && total ? `${bad}/${total} okuma hatalı`
+    : feed.status === 'tasma' && total ? `${bad}/${total} okumada liste tümüyle yenilendi`
+      : feed.since ? `${newsTime(feed.since)} tarihinden beri` : '';
+  if (detail) item.append(element('span', 'soluk-not', detail));
+  return item;
+}
+
+function gapItem(gap) {
+  const item = element('span', 'arsiv-sorun');
+  item.append(element('span', '', `${newsTime(gap.start_utc)} – ${gap.end_utc ? newsTime(gap.end_utc) : '…'}`));
+  if (gap.note) {
+    const note = element('span', 'soluk-not', gap.note);
+    note.setAttribute('translate', 'no'); // not veri dosyasından gelir
+    item.append(note);
+  }
+  return item;
+}
+
+function drawScanStatus(status) {
+  const feeds = status?.feeds ?? [];
+  const gaps = status?.gaps ?? [];
+  for (const [id, items] of [['haber-arsivi-kaynak-sorunlari', feeds.map(feedItem)],
+    ['haber-arsivi-bosluklar', gaps.map(gapItem)]]) {
+    const box = $(id);
+    box.replaceChildren(box.firstElementChild, ...items); // ilk öğe sabit etiket
+    box.hidden = !items.length;
+  }
+  $('haber-arsivi-saglik').hidden = !feeds.length && !gaps.length;
+}
+
 function setStatus(text, kind) {
   setBoxStatus('haber-arsivi-durum', text, kind);
 }
@@ -161,6 +205,7 @@ async function load({ more = false } = {}) {
     const data = await fetchNewsArchive(params);
     if (mine !== page.request) return;
     fillFilters(data);
+    if (!more) drawScanStatus(data.status);
     const body = $('haber-arsivi-tablosu').querySelector('tbody');
     page.shown = (more ? page.shown : 0) + data.rows.length; // "Daha eski başlıklar": sonraki sayfa alta eklenir
     if (data.missing) body.replaceChildren(message(MISSING[data.missing] ?? data.missing));
