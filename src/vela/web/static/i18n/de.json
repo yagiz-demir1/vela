@@ -2693,7 +2693,8 @@
     "Stratejinin sanal getirisi (maliyet düşülmüş)": "Papierrendite der Strategie (nach Kosten)",
     "Takipteki strateji her gün kapanıştan sonra o güne kadarki veriyle kaydedilir (program açıkken). 1–3 aylık sonuç kanıt değildir; kötü sonuç erken bir uyarıdır.": "Eine beobachtete Strategie wird nach jedem Tagesschluss nur mit Daten bis zu diesem Tag erfasst (solange das Programm offen ist). Ein Ergebnis über 1–3 Monate ist kein Beweis; ein schlechtes Ergebnis ist eine frühe Warnung.",
     "Bu stratejinin keşif listesi yok; takip için bir liste seçin.": "Diese Strategie hat keine Entdeckungsliste; wähle eine Liste für die Beobachtung.",
-    "Açık takip yok. Kayıtlı bir stratejide \"Takibe al\"a bas.": "Keine offene Beobachtung. Drücke bei einer gespeicherten Strategie auf \"Beobachten\"."
+    "Açık takip yok. Kayıtlı bir stratejide \"Takibe al\"a bas.": "Keine offene Beobachtung. Drücke bei einer gespeicherten Strategie auf \"Beobachten\".",
+    "Model istekleri": "Modellanfragen"
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -3463,6 +3464,8 @@
     "{} bu listede ({}) zaten takipte.": "{1} wird auf dieser Liste ({2}) bereits beobachtet.",
     "Takibe alındı: {} ({}, {} sembol). İlk gün kapanıştan sonra yazılır.": "Beobachtung gestartet: {1} ({2}, {3} Symbole). Der erste Tag wird nach Börsenschluss erfasst.",
     "Takip durduruldu: {} ({}). Kayıtlı günler saklanır.": "Beobachtung gestoppt: {1} ({2}). Erfasste Tage bleiben erhalten.",
-    "{}: keşif listesi yok; \"Takip listesi\"nden bir liste seç.": "{1}: keine Entdeckungsliste; wähle unter \"Beobachtungsliste\" eine Liste."
+    "{}: keşif listesi yok; \"Takip listesi\"nden bir liste seç.": "{1}: keine Entdeckungsliste; wähle unter \"Beobachtungsliste\" eine Liste.",
+    "{} · tahmini ≈ {} ¢": "{1} · geschätzt ≈ {2} ¢",
+    "{} · tahmini maliyet bilinmiyor ({} fiyat tablosunda yok)": "{1} · geschätzte Kosten unbekannt ({2} nicht in der Preistabelle)"
   }
 }

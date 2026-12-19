@@ -1751,3 +1751,4 @@ Bilinen sınırlar:
 - Şablon taraması yeni fikir üretmez; bilinen stratejilerin parametre varyasyonlarını üretir.
 - Her aday deneme sayıldığı için çok aday denendikçe şans düzeltmesi (deflated Sharpe) sertleşir.
 - 1–3 aylık ileri test kısa bir süredir: iyi sonuç kanıt sayılmaz, kötü sonuç erken bir uyarıdır.
+- G-808 ölçüm kuralları: cevap gelen her istek sayılır (429 gibi cevapsız denemeler ücretlendirilmez, sayılmaz). Maliyet = girdi × girdi fiyatı + (çıktı + düşünme) × çıktı fiyatı. Fiyatlar tek tabloda (`research/cost.py`, kaynak ve tarih yorumda); gemini-3.7-flash ve gemini-3.5-flash 18.12'de okunan fiyat sayfasında yoktu: ücretli anahtarla kullanılırlarsa toplam "bilinmiyor" görünür. Ücretsiz anahtarla (GEMINI_API_KEY) yapılan istek Yağız'ın kuralıyla 0 sayılır; o anahtarın Google projesinde faturalandırma açıksa gerçek maliyet bundan yüksek olabilir (haber taramasındaki aynı adlı anahtar faturalı çıkmıştı, 18.12).

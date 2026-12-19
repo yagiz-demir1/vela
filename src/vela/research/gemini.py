@@ -12,8 +12,10 @@ import time
 import urllib.error
 import urllib.request
 from contextvars import ContextVar
+from datetime import date
 
 import vela.indicators.builtin  # noqa: F401  (göstergeler kayıt sistemine eklenir)
+from vela.research import cost
 from vela.data.fundamentals_pit import RATIOS
 from vela.indicators import registry
 from vela.strategies.sandbox import ALLOWED_IMPORTS, FORBIDDEN_NAMES
@@ -223,6 +225,9 @@ class GeminiProposer:
         self._opener = opener
         self._sleep = sleep
         self.usage = {"paid_requests": 0}
+        # G-808: cevap gelen istekler, model (ve anahtar) bazında: {etiket: {"model", "paid", "requests", "input",
+        # "output", "thoughts"}}. Maliyet `cost_summary`'de fiyat tablosundan (`vela.research.cost`).
+        self.tokens: dict[str, dict] = {}
         self.conditions = ""  # test koşulları; araştırma başlarken oturumun varsayımlarından yazılır
         language = language or ANSWER_LANGUAGE.get()
         self.language = language if language in LANGUAGES else "tr"  # G-215: cevap dili
@@ -292,6 +297,7 @@ class GeminiProposer:
                 counts = data.get("usageMetadata") or {}
                 self.last = {"finish": candidate.get("finishReason", ""), "tokens": counts.get("candidatesTokenCount"),
                              "thoughts": counts.get("thoughtsTokenCount")}
+                self._count_tokens(label, model, paid, counts)
                 return _text(data)
             except urllib.error.HTTPError as error:
                 detail = error.read().decode("utf-8", "replace")
@@ -328,6 +334,29 @@ class GeminiProposer:
                 self._sleep(RETRY_WAIT)
                 continue
         raise Unreachable("Gemini birkaç denemede cevap vermedi; bağlantıyı kontrol et.")
+
+    def _count_tokens(self, label: str, model: str, paid: bool, counts: dict) -> None:
+        row = self.tokens.setdefault(label, {"model": model, "paid": paid, "requests": 0, "input": 0, "output": 0,
+                                             "thoughts": 0})
+        row["requests"] += 1
+        row["input"] += int(counts.get("promptTokenCount") or 0)
+        row["output"] += int(counts.get("candidatesTokenCount") or 0)
+        row["thoughts"] += int(counts.get("thoughtsTokenCount") or 0)
+
+    def cost_summary(self, day: date | None = None) -> dict:
+        """G-808: {"requests": cevap gelen istek sayısı, "usd": tahmini toplam (tabloda olmayan ücretli model varsa
+        None), "unknown": fiyatı bilinmeyen modeller, "models": {etiket: belirteçler + "usd"}}. Düşünme belirteçleri
+        çıktı fiyatından ödenir."""
+        models, total, unknown = {}, 0.0, []
+        for label, row in self.tokens.items():
+            usd = cost.request_usd(row["model"], row["paid"], row["input"], row["output"] + row["thoughts"], day)
+            models[label] = {**row, "usd": usd}
+            if usd is None:
+                unknown.append(row["model"])
+            else:
+                total += usd
+        return {"requests": sum(row["requests"] for row in self.tokens.values()),
+                "usd": None if unknown else total, "unknown": sorted(set(unknown)), "models": models}
 
     def ask(self, prompt: str, schema: dict | None = None) -> str:
         """İstemi gönderir, cevap metnini döndürür (nedensellik önerisi, G-144); kota ve yeniden deneme aynı.

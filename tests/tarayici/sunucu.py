@@ -120,6 +120,9 @@ class FakeResearchProposer:
     def propose(self, request, history, count):
         return RESEARCH_CODES[:count]
 
+    def cost_summary(self):  # G-808: durum satırındaki "Model istekleri N · tahmini ≈ X ¢"
+        return {"requests": 1, "usd": 0.0123, "unknown": [], "models": {}}
+
 
 def free_port() -> int:
     with socket.socket() as sock:

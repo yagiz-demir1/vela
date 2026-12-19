@@ -57,6 +57,13 @@ def _evaluate_code(code: str, frames: dict, cost_bps: float, runner: Callable,
     return run["name"], result
 
 
+def _record_usage(db_path: str, session_id: int, proposer) -> None:
+    """G-808: model istekleri ve tahmini maliyet her öneriden sonra oturum kaydına (hata olsa da) yazılır."""
+    summary = getattr(proposer, "cost_summary", None)
+    if callable(summary):
+        store.set_usage(db_path, session_id, summary())
+
+
 def run_session(db_path: str, session_id: int, proposer: Proposer, frames: dict[str, pd.DataFrame],
                 stop: threading.Event | None = None, runner: Callable = run_strategy_code_many,
                 batch: int = BATCH, evaluator: Callable = evaluate_candidate) -> None:
@@ -76,7 +83,10 @@ def run_session(db_path: str, session_id: int, proposer: Proposer, frames: dict[
             if stop is not None and stop.is_set():
                 store.update_session(db_path, session_id, "durduruldu", "Kullanıcı durdurdu.")
                 return
-            codes = proposer.propose(session["request"], history, min(batch, budget - evaluated))
+            try:
+                codes = proposer.propose(session["request"], history, min(batch, budget - evaluated))
+            finally:
+                _record_usage(db_path, session_id, proposer)
             if not codes:
                 message = "Model yeni öneri vermedi."
                 break

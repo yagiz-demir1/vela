@@ -107,6 +107,14 @@ function statusItem(label, value) {
   return item;
 }
 
+/** G-808: "Model istekleri N · tahmini ≈ X ¢" (tabloda olmayan ücretli model varsa maliyet bilinmiyor). */
+function costText(usage) {
+  if (usage.usd === null || usage.usd === undefined) {
+    return `${usage.requests} · tahmini maliyet bilinmiyor (${(usage.unknown ?? []).join(', ')} fiyat tablosunda yok)`;
+  }
+  return `${usage.requests} · tahmini ≈ ${decimal(usage.usd * 100)} ¢`;
+}
+
 function renderStatus(data) {
   const status = $('arastirma-durum');
   const running = data?.session.status === 'calisiyor';
@@ -130,6 +138,7 @@ function renderStatus(data) {
     ? `${assumptionsLabel(session.assumptions)}${session.assumptions.cash === 'rate' ? '' : ' · nakit faizsiz'}`
     : 'eski hesap (kapanışta işlem, nakit faizsiz)'));
   if (data.model) items.push(statusItem('Model', data.model));
+  if (session.usage) items.push(statusItem('Model istekleri', costText(session.usage)));
   if (session.message) items.push(element('span', '', session.message));
   status.replaceChildren(...items);
   status.dataset.durum = session.status;

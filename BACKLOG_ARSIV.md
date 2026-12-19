@@ -5832,3 +5832,18 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Kapsam dışı:** 12.12'de kaldırılan İleri test / kağıt işlem ekranını geri getirmek; takip ayrıntı sayfası.
 
 **Örnek girdi → çıktı:** "Takibe al" (keşif listesi Emtia) → özet satırı `Keşifli · Emtia · 02.11.2026 · 0 · – · – · –`
+
+## [x] G-808: Yapay zekâ denemesinin maliyetini ölç
+
+**Hedef:** Her araştırma oturumunun model isteği sayısı ve tahmini USD maliyeti, cevaplardaki belirteç sayılarından hesaplanıp görünür.
+
+**Bitme şartı (test):**
+- `GeminiProposer` her cevabın `usageMetadata`'sından girdi, çıktı ve düşünme belirteçlerini model bazında toplar (sahte cevapla)
+- Fiyat tablosu tek yerde (model → 1 milyon belirteç başına USD; kaynak ve tarih yorumda); tabloda olmayan model için maliyet `None` ("bilinmiyor"), ücretsiz anahtarla yapılan istek 0
+- Toplamlar oturum kaydına yazılır; Strateji fikirleri durum satırında "Model istekleri N · tahmini ≈ X ¢" görünür (tarayıcı testi)
+
+**Dokunulacak dosyalar:** `src/vela/research/cost.py` (yeni, fiyat tablosu), `src/vela/research/gemini.py`, `src/vela/research/session.py`, `src/vela/research/store.py`, `src/vela/web/static/js/research.js`, i18n, `tests/tarayici/sunucu.py`, testler
+
+**Kapsam dışı:** İstek sayısını azaltmak (G-811); haber taramasının maliyeti.
+
+**Örnek girdi → çıktı:** 2 istek, gemini-3.8-flash, 10 000 girdi + 4 000 çıktı belirteci → "Model istekleri 2 · tahmini ≈ X ¢" (X tablodan)

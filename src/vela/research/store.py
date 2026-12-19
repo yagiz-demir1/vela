@@ -1,6 +1,7 @@
 """Araştırma oturumları ve adayları (G-097): sonuç veritabanında iki tablo.
 
-- `research_sessions`: istek, evren, bütçe, maliyet, durum (`calisiyor`, `bitti`, `durduruldu`, `hata`), mesaj.
+- `research_sessions`: istek, evren, bütçe, maliyet, durum (`calisiyor`, `bitti`, `durduruldu`, `hata`), mesaj,
+  model istekleri ve tahmini maliyet (`usage`, G-808).
 - `research_candidates`: oturumdaki her aday: ad, kod, hata ya da değerlendirme sonucu (JSON), final sonucu (bir kez).
 """
 
@@ -41,6 +42,9 @@ def _connect(db_path: str) -> sqlite3.Connection:
     if "assumptions" not in columns:
         conn.execute("ALTER TABLE research_sessions ADD COLUMN assumptions TEXT")
         conn.commit()
+    if "usage" not in columns:  # G-808: model istekleri ve tahmini maliyet (JSON); eski oturumlarda NULL
+        conn.execute("ALTER TABLE research_sessions ADD COLUMN usage TEXT")
+        conn.commit()
     return conn
 
 
@@ -65,8 +69,17 @@ def update_session(db_path: str, session_id: int, status: str, message: str = ""
         conn.commit()
 
 
+def set_usage(db_path: str, session_id: int, usage: dict) -> None:
+    """G-808: oturumun model istekleri ve tahmini maliyeti (`GeminiProposer.cost_summary`)."""
+    with closing(_connect(db_path)) as conn:
+        conn.execute("UPDATE research_sessions SET usage = ? WHERE id = ?",
+                     (json.dumps(usage, ensure_ascii=False), session_id))
+        conn.commit()
+
+
 def _session_row(row: sqlite3.Row) -> dict:
     data = dict(row)
+    data["usage"] = json.loads(data["usage"]) if data.get("usage") else None
     data["universe"] = json.loads(data["universe"] or "[]")
     data["assumptions"] = json.loads(data["assumptions"]) if data.get("assumptions") else None
     return data

@@ -239,3 +239,20 @@ def test_final_test_runs_once_on_final_days_and_is_counted(tmp_path, frames):
         final_test(db, candidate["id"], frames, cutoff, runner=in_process)
     summary = session_summary(db, session)
     assert summary["candidates"][0]["final"]["metrics"]["total_return"] == result["metrics"]["total_return"]
+
+
+class CountingProposer(FakeProposer):
+    """G-808: her öneride bir model isteği; maliyet özeti GeminiProposer.cost_summary ile aynı biçimde."""
+
+    def cost_summary(self):
+        calls = len(self.seen)
+        return {"requests": calls, "usd": 0.001 * calls, "unknown": [], "models": {}}
+
+
+def test_session_record_keeps_the_model_cost_totals(tmp_path, frames):
+    db = str(tmp_path / "sonuc.sqlite")
+    session = new_session(db, budget=2)
+    run_session(db, session, CountingProposer([[MA], [ALWAYS]]), frames, runner=in_process)
+    usage = get_session(db, session)["usage"]
+    assert usage["requests"] == 2 and usage["usd"] == pytest.approx(0.002)
+    assert get_session(db, new_session(db))["usage"] is None  # Gemini'siz ya da eski oturum
