@@ -95,6 +95,11 @@ async function loadOwnCodeList() {
   }));
 }
 
+// İlk kullanımda kod alanına yazılan örnek (kutu boşsa); kod alanının içi çevrilmez.
+const OWN_CODE_EXAMPLE = '# Fikrim: fiyat 50 günlük ortalamanın üstündeyken içeride\n'
+  + '@strateji(ad="Ortalama üstü", parametreler={"n": 50})\n'
+  + 'def ortalama_ustu(f, g, p):\n    return f.close > g.sma(p.n), f.close < g.sma(p.n)\n';
+
 function setOwnCode(code) {
   const box = $('arastirma-kodu');
   box.value = code;
@@ -103,7 +108,7 @@ function setOwnCode(code) {
 
 function setupOwnCode() {
   const box = $('arastirma-kodu');
-  try { box.value = localStorage.getItem(OWN_CODE_KEY) ?? ''; } catch { /* saklama kapalı */ }
+  try { box.value = localStorage.getItem(OWN_CODE_KEY) ?? OWN_CODE_EXAMPLE; } catch { box.value = OWN_CODE_EXAMPLE; }
   box.addEventListener('input', () => setOwnCode(box.value));
   box.addEventListener('keydown', (event) => { // Tab girinti yazar (odak kutudan çıkmaz)
     if (event.key !== 'Tab' || event.shiftKey) return;
