@@ -2752,7 +2752,8 @@
     "İstek başına": "Per request",
     "aday": "candidates",
     "İstek başına aday": "Candidates per request",
-    "Bir model isteğinde istenen aday sayısı. Çok aday istemek istek sayısını ve maliyeti azaltır ama hatalı aday oranını artırabilir.": "Candidates asked for in one model request. Asking for many lowers the number of requests and the cost but may raise the share of broken candidates."
+    "Bir model isteğinde istenen aday sayısı. Çok aday istemek istek sayısını ve maliyeti azaltır ama hatalı aday oranını artırabilir.": "Candidates asked for in one model request. Asking for many lowers the number of requests and the cost but may raise the share of broken candidates.",
+    "Bu bilgisayarda veri anahtarı yok: fiyatlar ve finansallar veri paketi yerine canlı kaynaklardan geldi; anahtarı olan bilgisayardaki sonuçtan farklı çıkabilir.": "This computer has no data key: prices and financials came from live sources instead of the data pack; the result may differ from a computer that has the key."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -3532,6 +3533,9 @@
     "Takip durduruldu: {} ({}). Kayıtlı günler saklanır.": "Tracking stopped: {1} ({2}). Recorded days are kept.",
     "{}: keşif listesi yok; \"Takip listesi\"nden bir liste seç.": "{1}: no discovery list; choose a list under \"Tracking list\".",
     "{} · tahmini ≈ {} ¢": "{1} · estimated ≈ {2} ¢",
-    "{} · tahmini maliyet bilinmiyor ({} fiyat tablosunda yok)": "{1} · estimated cost unknown ({2} not in the price table)"
+    "{} · tahmini maliyet bilinmiyor ({} fiyat tablosunda yok)": "{1} · estimated cost unknown ({2} not in the price table)",
+    "{} hissenin finansalları Yahoo'dan geldi (yaklaşık son 4 yıl; öncesinde sıralamaya girmedi): {}.": "Financials of {1} stocks came from Yahoo (about the last 4 years; not ranked before that): {2}.",
+    "Finansal veri kaynağı: {}.": "Financial data source: {1}.",
+    "Veri imzası: fiyat {}, finansal {}. İki bilgisayarda aynı ayarla imzalar aynıysa sonuç da aynıdır.": "Data signature: prices {1}, financials {2}. If two computers show the same signatures with the same settings, the result is the same too."
   }
 }

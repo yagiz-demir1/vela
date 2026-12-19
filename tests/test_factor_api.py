@@ -169,3 +169,54 @@ def test_next_day_execution_does_not_buy_a_stock_whose_data_ended_on_the_ranking
     assert same_day["2021-06-01"]["eligible"] == 4  # aynı kapanışta alınabilir (son gün)
     assert next_day["2021-06-01"]["eligible"] == 3  # ertesi gün işlem yok: sıralamaya girmez
     assert "ISCTR.IS" not in next_day["2021-06-01"]["best"] + next_day["2021-06-01"]["worst"]
+
+
+# --- G-840 (Yağız 19.12: "aynı parametrelere rağmen farklı sonuçlar alıyoruz") -------------------------------------
+
+def no_key(monkeypatch, key: bool = False):
+    from vela.data import pack_sync
+    monkeypatch.setattr(pack_sync, "status", lambda *a, **k: {"anahtar": key, "tarih": "2026-12-19" if key else None})
+
+
+def test_result_names_the_data_sources_and_signs_the_data_so_two_computers_can_compare(make, monkeypatch):
+    no_key(monkeypatch, key=True)
+    client, _ = make()
+    first, second = post(client).json(), post(client).json()
+    data = first["veri"]
+    assert data["finansal"] == {"Sahte": 4} and data["yahoo"] == [] and data["eksik"] == []
+    assert data["paket"] == {"anahtar": True, "tarih": "2026-12-19"}
+    assert len(data["imza"]["fiyat"]) == 8 and len(data["imza"]["finansal"]) == 8
+    assert second["veri"]["imza"] == data["imza"]  # aynı veri → aynı imza
+    assert any(data["imza"]["fiyat"] in note and data["imza"]["finansal"] in note for note in first["notes"])
+    assert not any("veri anahtarı yok" in note for note in first["notes"])
+
+
+def test_signature_changes_with_the_prices_but_not_the_financial_part(make, monkeypatch, tmp_path):
+    no_key(monkeypatch, key=True)
+    client, _ = make()
+    before = post(client).json()["veri"]["imza"]
+    monkeypatch.setitem(DRIFT, "ISCTR.IS", 0.0002)  # başka bir bilgisayardaki biraz farklı fiyatlar
+    (tmp_path / "onbellek2").mkdir()
+    monkeypatch.setenv("VELA_CACHE_DIR", str(tmp_path / "onbellek2"))
+    other = create_app(source=prices, store_root=tmp_path / "depo2", results_db=tmp_path / "s2.sqlite",
+                       fundamentals_pit_source=fundamentals)
+    after = post(TestClient(other, base_url=BASE)).json()["veri"]["imza"]
+    assert after["fiyat"] != before["fiyat"] and after["finansal"] == before["finansal"]
+
+
+def test_missing_data_key_and_short_yahoo_financials_are_warned(make, monkeypatch, tmp_path):
+    no_key(monkeypatch, key=False)
+
+    def mixed(symbol, first):
+        tables, dates = fundamentals(symbol, first)
+        return {**tables, "source": "Yahoo" if symbol == "YKBNK.IS" else "İş Yatırım"}, dates
+
+    make()  # liste ve sınır
+    app = create_app(source=prices, store_root=tmp_path / "depo3", results_db=tmp_path / "s3.sqlite",
+                     fundamentals_pit_source=mixed)
+    result = post(TestClient(app, base_url=BASE)).json()
+    data = result["veri"]
+    assert data["finansal"] == {"İş Yatırım": 3, "Yahoo": 1} and data["yahoo"] == ["YKBNK.IS"]
+    assert data["paket"]["anahtar"] is False
+    notes = " ".join(result["notes"])
+    assert "veri anahtarı yok" in notes and "YKBNK.IS" in notes and "Yahoo" in notes

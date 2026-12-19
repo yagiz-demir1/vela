@@ -2752,7 +2752,8 @@
     "İstek başına": "Pro Anfrage",
     "aday": "Kandidaten",
     "İstek başına aday": "Kandidaten pro Anfrage",
-    "Bir model isteğinde istenen aday sayısı. Çok aday istemek istek sayısını ve maliyeti azaltır ama hatalı aday oranını artırabilir.": "Anzahl der Kandidaten pro Modellanfrage. Viele Kandidaten senken Anfragen und Kosten, können aber den Anteil fehlerhafter Kandidaten erhöhen."
+    "Bir model isteğinde istenen aday sayısı. Çok aday istemek istek sayısını ve maliyeti azaltır ama hatalı aday oranını artırabilir.": "Anzahl der Kandidaten pro Modellanfrage. Viele Kandidaten senken Anfragen und Kosten, können aber den Anteil fehlerhafter Kandidaten erhöhen.",
+    "Bu bilgisayarda veri anahtarı yok: fiyatlar ve finansallar veri paketi yerine canlı kaynaklardan geldi; anahtarı olan bilgisayardaki sonuçtan farklı çıkabilir.": "Auf diesem Computer fehlt der Datenschlüssel: Kurse und Finanzdaten kamen aus Live-Quellen statt aus dem Datenpaket; das Ergebnis kann von einem Computer mit Schlüssel abweichen."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -3532,6 +3533,9 @@
     "Takip durduruldu: {} ({}). Kayıtlı günler saklanır.": "Beobachtung gestoppt: {1} ({2}). Erfasste Tage bleiben erhalten.",
     "{}: keşif listesi yok; \"Takip listesi\"nden bir liste seç.": "{1}: keine Entdeckungsliste; wähle unter \"Beobachtungsliste\" eine Liste.",
     "{} · tahmini ≈ {} ¢": "{1} · geschätzt ≈ {2} ¢",
-    "{} · tahmini maliyet bilinmiyor ({} fiyat tablosunda yok)": "{1} · geschätzte Kosten unbekannt ({2} nicht in der Preistabelle)"
+    "{} · tahmini maliyet bilinmiyor ({} fiyat tablosunda yok)": "{1} · geschätzte Kosten unbekannt ({2} nicht in der Preistabelle)",
+    "{} hissenin finansalları Yahoo'dan geldi (yaklaşık son 4 yıl; öncesinde sıralamaya girmedi): {}.": "Finanzdaten von {1} Aktien kamen von Yahoo (etwa die letzten 4 Jahre; davor nicht gerankt): {2}.",
+    "Finansal veri kaynağı: {}.": "Quelle der Finanzdaten: {1}.",
+    "Veri imzası: fiyat {}, finansal {}. İki bilgisayarda aynı ayarla imzalar aynıysa sonuç da aynıdır.": "Datensignatur: Kurse {1}, Finanzdaten {2}. Zeigen zwei Computer bei gleichen Einstellungen dieselben Signaturen, ist auch das Ergebnis gleich."
   }
 }

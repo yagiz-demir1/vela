@@ -11,6 +11,35 @@ Onaylanan ekran taslağında üç ekran var: grafik ve atölye, yapay zeka araş
 2. Ekranın parçaları (aşağıdaki taslak).
 3. En son giriş, kod yalıtımı ve yayın.
 
+## Faktör testi: iki bilgisayarda aynı sonuç ve tarih seçimi (Yağız 19.12; açık görevlerin önünde, bu sırayla, her biri ayrı öneri)
+
+Yağız 19.12: "biz ikimiz şu anda kullanabiliyoruz ama faktör testi kısmında aynı parametrelere rağmen farklı sonuçlar alıyoruz"; "faktör testinde tarihi nereden değiştireceğiz … değiştirilebilir yapalım".
+
+## [x] G-840: Faktör testi sonucu hangi veriyle yapıldığını ve veri imzasını gösterir
+
+**Hedef:** İki bilgisayarda aynı ayarla farklı sonuç çıkınca nedeni (veri anahtarı yok, Yahoo'ya düşen finansallar, farklı fiyat) ekranda görünür.
+
+**Bitme şartı (test):**
+- Cevapta `veri`: finansal kaynak sayıları, Yahoo'dan gelen ve finansalı olmayan hisseler, paket/anahtar durumu, 8 harflik fiyat ve oran imzası; aynı veride iki çalıştırmanın imzası aynı.
+- Fiyat değişince fiyat imzası değişir, oran imzası (ROE) değişmez.
+- Anahtar yoksa ve Yahoo'ya düşen hisse varsa not yazılır; sekmede "Finansal veri kaynağı" ve "Veri imzası" satırları görünür.
+
+**Dokunulacak dosyalar:** `src/vela/web/factor_api.py`, `src/vela/web/static/i18n/en.json`, `src/vela/web/static/i18n/de.json`, `tests/test_factor_api.py`, `tests/tarayici/test_faktor_testi.py`
+
+**Kapsam dışı:** Veri anahtarını ikinci kullanıcıya dağıtmak; tarih seçimi (G-841).
+
+## [ ] G-841: Faktör testinde başlangıç ve bitiş tarihi seçilir
+
+**Hedef:** Faktör testi verinin başından final sınırına kadar sabit değil, kullanıcının seçtiği tarih aralığında çalışır.
+
+**Bitme şartı (test):**
+- `POST /api/strategy/factor` `start`/`end` alır; sonuç bu aralıkta başlar ve biter; final sınırını geçen bitiş final dönemi açmaz (400 ya da sınıra kırpılır ve not yazılır).
+- Sekmede Başlangıç/Bitiş alanları var; boş bırakılınca eski davranış.
+
+**Dokunulacak dosyalar:** `src/vela/web/factor_api.py`, `src/vela/web/static/js/strategy-factor.js`, `src/vela/web/static/index.html`, `src/vela/web/static/i18n/en.json`, `src/vela/web/static/i18n/de.json`, `tests/test_factor_api.py`, `tests/tarayici/test_faktor_testi.py`
+
+**Kapsam dışı:** Diğer testlerin tarih ayarı (Test ayarları, G-395).
+
 ## Strateji atölyesi: elle yazım, sembol seçimi, parametre arama (Yağız 19.12; açık görevlerin önünde, bu sırayla, her biri ayrı öneri)
 
 Yağız 19.12: "strateji atölyesinde kendimiz stratejimizi yapay zekâ dışında yazabilelim; test edilecek sembol olarak hisseler, vadelilerin kendisini seçebilelim; çapraz test ve strateji fikirleri arasına kurduğumuz stratejinin değerlerini istediğimiz aralıklarla değiştirerek ideal sayıları bulalım."
