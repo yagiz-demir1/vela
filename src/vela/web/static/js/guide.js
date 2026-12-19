@@ -1,5 +1,5 @@
 // İlk açılış rehberi (G-201): yeni kullanıcıya Vela'nın ne olduğu, veri, ilk strateji ve ilk test.
-// G-275 (Yağız 11.12): parametre taraması, tarayıcı ve Strateji atölyesi de anlatılır (12.12'den beri 12 adım; İlişki istatistiği iki adım). Bu adımlar ilgili
+// G-275 (Yağız 11.12): tarayıcı ve Strateji atölyesi de anlatılır (G-844: parametre adımı atölyedeki Parametre aramayı açar) (12.12'den beri 12 adım; İlişki istatistiği iki adım). Bu adımlar ilgili
 // sayfayı açar (`page`); rehber kapanınca grafiğe dönülür. `target` bir öğe ya da öğe listesi döndürür.
 // Bir kez görünür (bilgisayarda `veri/rehber.json`, G-275; tarayıcıda ayrıca localStorage "vela.rehber"); her adımda "Geç" ya da Escape ile kapanır; Ayarlar → Rehber yeniden açar.
 // Kart sayfayı kilitlemez: kullanıcı vurgulanan öğeyi kart açıkken deneyebilir.
@@ -47,18 +47,6 @@ const STEPS = [
     target: () => $('strateji-test-et'),
   },
   {
-    title: 'Parametre taraması',
-    text: [
-      '1. Strateji panelinde Diğer → Tarama (rehber şimdi açtı).',
-      '2. "Öner"e bas: koddaki sayılar aralık olarak yazılır (ör. hizli=10,20,30). İstersen elle değiştir.',
-      '3. "▶ Tara"ya bas: her kombinasyon test edilir, en iyisi ve tablo görünür.',
-      '4. "Komşular" ±%20 ve ±%40 değerleri dener. Sonuç komşularda da benzerse kural daha sağlamdır; tek bir değerde '
-        + 'iyiyse şans olabilir. Her kombinasyon bir deneme sayılır.',
-    ],
-    target: () => $('param-izgara'),
-    before: () => $('sekme-param')?.click(),
-  },
-  {
     title: 'Tarayıcı',
     text: [
       '1. Üstte Piyasa bakışı → Tarayıcı (rehber şimdi açtı).',
@@ -73,7 +61,7 @@ const STEPS = [
     title: 'Strateji atölyesi: sonuç geçmişi',
     text: [
       '1. Üstteki "Strateji atölyesi" düğmesi testlerin sonrasını toplar. İlk sayfa: Sonuç geçmişi.',
-      '2. Her test (tek sembol, toplu test, parametre taraması) buraya kendiliğinden kaydedilir.',
+      '2. Her test (tek sembol, toplu test) buraya kendiliğinden kaydedilir.',
       '3. En az iki satırı işaretle ve "Karşılaştır"a bas: sonuçlar yan yana görünür.',
     ],
     target: () => $('sayfa-gecmis'),
@@ -87,6 +75,19 @@ const STEPS = [
     ],
     target: () => $('sayfa-arastirma'),
     page: 'arastirma',
+  },
+  {
+    // G-844 (Yağız 19.12): grafik altındaki Tarama sekmesi kalktı; bu adım atölyedeki Parametre aramayı açar.
+    title: 'Strateji atölyesi: parametre arama',
+    text: [
+      '1. Atölyede Parametre arama (rehber şimdi açtı). Kayıtlı stratejini seç; koddaki sayılar tabloya dolar.',
+      '2. Her sayı için başlangıç, bitiş ve adım yaz, test edilecek sembolleri seç, "▶ Aramayı başlat"a bas.',
+      '3. Sonuçlar en iyi Sharpe üstte sıralanır. 3\'ten az işlemli kombinasyonlar "İşlem yok" yazar, en iyi sayılmaz.',
+      '4. İki parametre değiştiyse sağlamlık haritası çıkar: en iyi ayar komşularında da iyiyse kural daha sağlamdır; '
+        + '◆ sağlam bölgenin ortası. Her kombinasyon bir deneme sayılır.',
+    ],
+    target: () => $('parametre-araliklar'),
+    page: 'parametre',
   },
   {
     // G-540 (Yağız 12.12): ileri test sekmesi kalktı; yerine çapraz test (fikir başka sembollerde de çalışıyor mu?).

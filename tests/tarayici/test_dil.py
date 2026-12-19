@@ -166,11 +166,6 @@ def test_english_strategy_result_shows_no_turkish_text(app):
 
 def test_english_sweep_and_mix_show_no_turkish_text(app):
     open_in(app, "en")
-    app.strategy_tab("param")
-    app.page.fill("#param-izgara", "hizli=10,20; yavas=50,60")
-    app.page.click("#param-tara")
-    app.page.wait_for_selector("#param-ozet .kart", timeout=90_000)
-    assert turkish_leftovers(app) == []
     app.strategy_tab("portfoy")
     app.page.click("#portfoy-test-et")
     app.page.wait_for_selector("#portfoy-ozet .kart", timeout=90_000)
@@ -178,6 +173,18 @@ def test_english_sweep_and_mix_show_no_turkish_text(app):
     for name in ("kayitli", "alarm", "bugun", "toplu"):
         app.strategy_tab(name)
         assert turkish_leftovers(app) == [], name
+    # G-844: grafik altındaki Tarama kalktı; parametre aramasının sonuçları ve sağlamlık haritası İngilizce
+    code = ('@strateji(ad="Map cross", parametreler={"fast": 10, "slow": 50})\n'
+            'def cross(f, g, p):\n    return g.sma(p.fast) > g.sma(p.slow), g.sma(p.fast) < g.sma(p.slow)\n')
+    status = app.page.evaluate("""async (code) => (await fetch('/api/research/start', {method: 'POST',
+        headers: {'Content-Type': 'application/json'}, body: JSON.stringify({source: 'parametre', request: '', code,
+        universe: 'Emtia', cost_bps: 10, ranges: {fast: {start: 5, stop: 15, step: 5}, slow: {start: 40, stop: 60, step: 10}}})}))
+        .status""", code)
+    assert status == 200
+    app.open_workshop("parametre")
+    app.page.wait_for_selector("#parametre-harita .harita-tablosu", timeout=120_000)
+    app._wait("() => document.getElementById('parametre-durum').dataset.durum === 'bitti'", None, 120_000, "Arama bitmedi")
+    assert turkish_leftovers(app) == []
     assert app.problems == []
 
 
@@ -293,9 +300,9 @@ def test_english_first_run_guide(fresh_app):
     app.page.wait_for_function("() => document.getElementById('rehber-baslik').textContent === 'Welcome to Adiutorius'")
     assert "not investment advice" in app.page.inner_text("#rehber-metin")
     assert app.page.inner_text("#rehber-gec") == "Skip"
-    titles = ("Data: pick a symbol", "First strategy: pick a rule", "First test", "Parameter sweep", "Screener",
+    titles = ("Data: pick a symbol", "First strategy: pick a rule", "First test", "Screener",
               "Strategy workshop: result history", "Strategy workshop: backtest",
-              "Strategy workshop: cross test", "How do relationship statistics work?",
+              "Strategy workshop: parameter search", "Strategy workshop: cross test", "How do relationship statistics work?",
               "Relationship statistics: question and chain")
     for title in titles:
         app.page.click("#rehber-ileri")
