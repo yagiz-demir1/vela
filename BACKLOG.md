@@ -165,18 +165,6 @@ Yağız'ın sırası (gerekçe ve bilinen sınırlar `KARARLAR.md`, 19.12): A) W
 
 **Kapsam dışı:** Bölgeye göre ayrı eşik (bilinen sınır, `KARARLAR.md`).
 
-## [ ] G-820: Haber taraması dış zamanlayıcıdan da başlar; 6 saat tarama yoksa bildirim gelir
-
-**Hedef:** Haber işi GitHub dışındaki ücretsiz bir zamanlayıcıdan (cron-job.org gibi) GitHub API'si üzerinden de başlatılabilir; anahtar yalnız bu işi başlatabilen en dar yetkidedir (kurulum Yağız'la adım adım). 6 saattir tamamlanmış tarama yoksa bildirim gelir (e-posta ya da Telegram; Yağız seçer).
-
-**Bitme şartı (test):**
-- Gözcü, son tamamlanan taramanın zamanı 6 saatten eskiyse bildirim gönderir, yeniyse göndermez (sahte göndericiyle); aynı kesinti için yeniden göndermez
-- Kurulum adımları ve anahtarın yetkisi belgede yazılıdır; anahtar hiçbir dosyada yoktur
-
-**Dokunulacak dosyalar:** `.github/kontrol/` (gözcü ve testi), ilgili iş akışı, belge; vela-veri iş akışı gerekirse
-
-**Kapsam dışı:** Taramanın sunucuya taşınması.
-
 ## [ ] G-782: Haber olay türleri İlişki istatistiğinde neden olur
 
 **Hedef:** Kayıttaki olay türleri hizalı tabloya `haber:<tür>` sütunu olarak girer (iş günü başına satır sayısı, hafta sonu pazartesiye) ve olay kütüphanesinde neden olarak seçilebilir; en az `step.MIN_SAMPLE` günü olan tür gösterilir.

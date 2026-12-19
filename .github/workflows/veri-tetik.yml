@@ -3,15 +3,28 @@
 # depoda 10 dakikada bir çalışır (dakika ücretsiz), vadesi gelmiş vela-veri işini elle başlatır; atlanan çalışmayı
 # bir sonraki telafi eder. Kurallar: .github/kontrol/veri_tetik.py. Gerekli gizli değişken: VELA_VERI_TETIK
 # (sadece vela-veri'de "Actions: Read and write" izinli ince ayarlı token). Günlüğe veri yazılmaz.
+# 19.12 (Yağız, G-820): aynı iş tarama gözcüsünü de çalıştırır (.github/kontrol/tarama_gozcu.py): 6 saattir tamamlanmış
+# haber taraması yoksa e-posta gider (gizli değişkenler POSTA_SUNUCU, POSTA_ADRES, POSTA_SIFRE, isteğe bağlı POSTA_ALICI;
+# yoksa sadece bu depoda bir kayıt açılır) ve kesinti bu depoda açık bir kayıt (issue) olarak tutulur; tarama dönünce
+# kapanır.
+# Bu iş GitHub dışındaki bir zamanlayıcıdan da başlatılabilir (workflow_dispatch); kurulum ve anahtarların yetkisi:
+# .github/kontrol/DIS_ZAMANLAYICI.md.
 name: Veri tetikleyicisi
 
 on:
   schedule:
     - cron: "3-59/10 * * * *"
   workflow_dispatch:
+    inputs:
+      bildirim_dene:
+        description: "Bildirim kanalını dene (e-posta ile deneme bildirimi gönderir)"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
+  issues: write # G-820: tarama gözcüsü kesintiyi bu depoda kayıt (issue) olarak açar ve kapatır
 
 concurrency:
   group: veri-tetik
@@ -30,3 +43,14 @@ jobs:
         env:
           VELA_VERI_TETIK: ${{ secrets.VELA_VERI_TETIK }}
         run: python3 .github/kontrol/veri_tetik.py
+      - name: Tarama gözcüsü (6 saattir tamamlanmış haber taraması yoksa bildirim)
+        if: ${{ !cancelled() }}
+        env:
+          VELA_VERI_TETIK: ${{ secrets.VELA_VERI_TETIK }}
+          GITHUB_TOKEN: ${{ github.token }}
+          POSTA_SUNUCU: ${{ secrets.POSTA_SUNUCU }}
+          POSTA_ADRES: ${{ secrets.POSTA_ADRES }}
+          POSTA_SIFRE: ${{ secrets.POSTA_SIFRE }}
+          POSTA_ALICI: ${{ secrets.POSTA_ALICI }}
+          GOZCU_DENEME: ${{ inputs.bildirim_dene && '1' || '' }}
+        run: python3 .github/kontrol/tarama_gozcu.py
