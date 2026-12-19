@@ -47,6 +47,8 @@ function readForm() {
     direction: $('faktor-yon').value,
     n: Number($('faktor-n').value),
     every: $('faktor-siklik').value,
+    start: $('faktor-baslangic').value || null,  // G-841: boşsa verinin başı
+    end: $('faktor-bitis').value || null,  // boşsa final döneminden önceki son gün
   };
 }
 
@@ -78,6 +80,8 @@ export async function showFactorTab() {
   if (saved.direction) $('faktor-yon').value = saved.direction;
   if (saved.n) $('faktor-n').value = saved.n;
   if (saved.every) $('faktor-siklik').value = saved.every;
+  if (saved.start) $('faktor-baslangic').value = saved.start;
+  if (saved.end) $('faktor-bitis').value = saved.end;
 }
 
 // --- Sonuç ---------------------------------------------------------------------

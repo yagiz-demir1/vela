@@ -45,6 +45,31 @@ def test_factor_test_ranks_a_list_and_shows_best_worst_list_and_index(app):
     assert app.problems == []
 
 
+def test_chosen_start_and_end_are_sent_and_shown_in_the_title(app):
+    """G-841 (Yağız 19.12): faktör testinin tarihi değiştirilebilir; boş alan eski davranış."""
+    open_tab(app)
+    bodies = []
+    app.page.on("request", lambda request: bodies.append(request.post_data_json)
+                if request.method == "POST" and request.url.endswith("/api/strategy/factor") else None)
+    app.page.select_option("#faktor-liste", "BIST30")
+    app.page.select_option("#faktor-oran", "roe")
+    app.page.fill("#faktor-n", "5")
+    app.page.fill("#faktor-baslangic", "")
+    app.page.fill("#faktor-bitis", "")
+    run(app)
+    assert bodies[-1]["start"] is None and bodies[-1]["end"] is None
+    whole = app.page.inner_text("#faktor-baslik")
+    app.page.fill("#faktor-baslangic", "2023-01-01")
+    app.page.fill("#faktor-bitis", "2024-06-30")
+    run(app)
+    assert bodies[-1]["start"] == "2023-01-01" and bodies[-1]["end"] == "2024-06-30"
+    title = app.page.inner_text("#faktor-baslik")
+    assert title != whole and "28.06.2024" in title  # bitiş seçilen günde ya da hemen önce
+    app.page.fill("#faktor-baslangic", "")
+    app.page.fill("#faktor-bitis", "")
+    assert app.problems == []
+
+
 def test_english_factor_tab_shows_no_turkish_text(app):
     open_in(app, "en")
     app.strategy_tab("faktor")

@@ -6175,6 +6175,18 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Kapsam dışı:** Veri anahtarını ikinci kullanıcıya dağıtmak; tarih seçimi (G-841).
 
+## [x] G-841: Faktör testinde başlangıç ve bitiş tarihi seçilir
+
+**Hedef:** Faktör testi verinin başından final sınırına kadar sabit değil, kullanıcının seçtiği tarih aralığında çalışır.
+
+**Bitme şartı (test):**
+- `POST /api/strategy/factor` `start`/`end` alır; sonuç bu aralıkta başlar ve biter; final sınırını geçen bitiş final dönemi açmaz (400 ya da sınıra kırpılır ve not yazılır).
+- Sekmede Başlangıç/Bitiş alanları var; boş bırakılınca eski davranış.
+
+**Dokunulacak dosyalar:** `src/vela/web/factor_api.py`, `src/vela/web/static/js/strategy-factor.js`, `src/vela/web/static/index.html`, `src/vela/web/static/i18n/en.json`, `src/vela/web/static/i18n/de.json`, `tests/test_factor_api.py`, `tests/tarayici/test_faktor_testi.py`
+
+**Kapsam dışı:** Diğer testlerin tarih ayarı (Test ayarları, G-395).
+
 ## [x] G-842: "Strateji fikirleri" sekmesinin adı "Geriye dönük test" olur (Yağız 19.12: "strateji fikirlerinin adını geriye dönük test backtest")
 
 **Hedef:** Sekme düğmesi, sayfa adı, rehber ve ipuçlarında görünen ad "Geriye dönük test" (EN/DE "Backtest"). İç adlar (`arastirma`, `/api/research`, `vela.arastirma.*`) değişmez.
