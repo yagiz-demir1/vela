@@ -212,9 +212,6 @@ export const fetchFactorRatios = () => getJson('/api/factor/ratios');
 export const postStrategyFactor = (payload) => sendJson('POST', '/api/strategy/factor', payload);
 export const postFactorCurrent = (payload) => sendJson('POST', '/api/factor/current', payload); // G-842
 
-// G-116: parametre taraması (sadece geliştirme dönemi; her kombinasyon bir deneme sayılır).
-export const postStrategySweep = (payload) => sendJson('POST', '/api/strategy/sweep', payload);
-
 // G-129: hazır stratejiler ve kural kurucu (kod üretir, çalıştırmaz).
 export const fetchStrategyTemplates = () => getJson('/api/strategy/templates');
 // G-200: hazır stratejinin kodu, formdaki parametrelerle.

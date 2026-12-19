@@ -445,3 +445,10 @@ Bilinen sınırlar:
 
 - Yağız'ın isteği: "strateji fikirlerinin adını geriye dönük test backtest". Sekme artık yapay zekâ dışında hazır şablon ve kendi kodla da test ediyor; ad bunu karşılıyor. EN/DE "Backtest".
 - Sadece görünen metin değişti (G-412 ve G-531'deki gibi): `#arastirma`, `sayfa-arastirma`, `/api/research`, `vela.arastirma.*` aynı, kayıtlı ayarlar bozulmaz. "Fikir üret ve test et" düğmesi yapay zekâ kaynağında hâlâ fikir ürettiği için kaldı.
+
+## 19.12: Grafik altındaki Tarama kalktı, haritası Parametre aramada; 3'ten az işlem en iyi sayılmaz (G-844)
+
+- Yağız'ın isteği: "o zaman grafik kısmındakini kaldıralım". İki araç aynı işi yapıyordu (bütün kombinasyonları deneyip en iyisini bulmak); tek sembollü panel sekmesi kalktı, çok sembollü Parametre arama kaldı.
+- Taşınan: sağlamlık haritası (ısı haritası, en iyi çerçeve, sağlam bölge ◆, 0–100 skor, kenar uyarısı). Hesap aynı modül (`validation/robustness.py`); `research/param_map.py` adaylardan tabloyu kurar.
+- 3'ten az işlemli kombinasyon (bütün sembollerde toplam) çalışmıyor sayılır: en iyi ve sağlam bölge seçimine girmez, komşu olarak 0 sayılır, tabloda "İşlem yok"/"Çok az işlem (n)" ve en altta. Neden: işlem yokken para nakitte faiz kazanınca Sharpe çok yüksek çıkabiliyor (Yağız'ın ekranında k=3'te 0 işlemle 8,28). Eşik 3 bir varsayım; veriye göre ayarlanmadı.
+- Taşınmayan: eski taramanın "eğitim diliminde en iyiyi seç, sonraki dilimde ölç" walk-forward'u (her aday için günlük getiri gerekir; adaylar haftalık eğri saklıyor). Adayların yıllık "Kayan pencere" sütunu duruyor. Sunucudaki `/api/strategy/sweep` ve testleri duruyor (pazar kuralı, nakit faizi, maliyet testleri onu kullanıyor); ekrandan çağrılmıyor.

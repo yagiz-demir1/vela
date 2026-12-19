@@ -1,5 +1,5 @@
 // Hazır stratejiler ve kural kurucu (G-129): ikisi de editöre Python kodu yazar; kod sonra her kod gibi
-// test edilir (Test et, Toplu test, Tarama). Kural kurucu kodu sunucuda üretir (POST /api/strategy/rules-code).
+// test edilir (Test et, Toplu test; parametreleri atölyedeki Parametre aramada). Kural kurucu kodu sunucuda üretir (POST /api/strategy/rules-code).
 // G-200: hazır stratejiler türe göre gruplanır; seçilince editörün üstünde parametre formu açılır. Formdaki sayılar
 // sunucuda koda yazılır (POST /api/strategy/template-code): kullanıcı kod yazmadan sayıları değiştirip test eder.
 

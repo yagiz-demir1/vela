@@ -9,7 +9,6 @@ import {
   postStrategyTest, fetchStrategyPeriods, fetchSavedStrategies, fetchSavedStrategy, saveStrategy, deleteSavedStrategy,
 } from './api.js';
 import { setupBatchTest, showBatchTab } from './strategy-batch.js';
-import { setupSweep, showSweepTab } from './strategy-sweep.js';
 import { setupStrategyBuilder } from './strategy-builder.js';
 import { setupStatusTab, showStatusTab } from './strategy-status.js';
 import { setupStrategyCompare } from './strategy-compare.js';
@@ -104,7 +103,7 @@ function setupEditor() {
 // --- Sekmeler ------------------------------------------------------------------
 
 const TABS = {
-  kod: 'alt-kod', sonuc: 'alt-sonuc', kayitli: 'alt-kayitli', toplu: 'alt-toplu', param: 'alt-param',
+  kod: 'alt-kod', sonuc: 'alt-sonuc', kayitli: 'alt-kayitli', toplu: 'alt-toplu',
   bugun: 'alt-bugun', // G-130: bugünkü durum
   portfoy: 'alt-portfoy', // 07.12: portföy testi ve korelasyon
   faktor: 'alt-faktor', // G-390: finansal orana göre sıralanan hisse portföyü
@@ -115,7 +114,7 @@ const TABS = {
 // Toplu test ve tarama hep geliştirme dönemindedir; Durum ve Kayıtlılar test yapmaz.
 const TAB_SETTINGS = {
   kod: ['donem', 'maliyet', 'varsayim', 'karsilastir'], sonuc: ['donem', 'maliyet', 'varsayim', 'karsilastir'],
-  toplu: ['maliyet', 'varsayim'], param: ['maliyet', 'varsayim'],
+  toplu: ['maliyet', 'varsayim'],
   kayitli: [], bugun: [], alarm: [], portfoy: ['maliyet', 'varsayim'], faktor: ['maliyet', 'varsayim'],
 };
 
@@ -129,8 +128,8 @@ function showTabSettings(name) {
 }
 
 // --- Açılır menüler (10.12, Yağız: çubuk sadeleştirildi) ----------------------------
-// "Diğer ▾": seyrek kullanılan sekmeler (Toplu test, Tarama, Strateji karması) ve Karşılaştır; "⚙ Test ayarları ▾": dönem, maliyet, varsayımlar, risk.
-const MENU_TABS = ['toplu', 'param', 'portfoy', 'faktor']; // Alarm ve Durum görünür kalır (G-165: Alarm, Durum'un solunda)
+// "Diğer ▾": seyrek kullanılan sekmeler (Toplu test, Strateji karması, Faktör testi) ve Karşılaştır; "⚙ Test ayarları ▾": dönem, maliyet, varsayımlar, risk.
+const MENU_TABS = ['toplu', 'portfoy', 'faktor']; // Alarm ve Durum görünür kalır (G-165: Alarm, Durum'un solunda)
 const MENUS = [['diger-sekmeler', 'diger-menusu'], ['test-ayarlari', 'test-ayar-menusu']];
 
 function closeMenus(except = null) {
@@ -235,7 +234,6 @@ function showTab(name) {
   if (name === 'sonuc') renderEquityChart();
   if (name === 'kayitli') loadSaved();
   if (name === 'toplu') showBatchTab();
-  if (name === 'param') showSweepTab();
   if (name === 'bugun') showStatusTab();
   if (name === 'portfoy') showPortfolioTab();
   if (name === 'faktor') showFactorTab();
@@ -767,7 +765,6 @@ export function setupStrategyPanel({ getSymbol, onOpenSymbol }) {
   setupRisk();
   setupMenus();
   setupBatchTest({ getCode: () => $('strateji-kodu').value, getCost: costBps, onOpenSymbol });
-  setupSweep({ getCode: () => $('strateji-kodu').value, getCost: costBps, getSymbol });
   setupStrategyBuilder({ writeCode, runTest }); // G-129, G-200
   setupStatusTab({ getCode: () => $('strateji-kodu').value, onOpenSymbol }); // G-130
   setupStrategyCompare({ // G-131 (toplu) ve 07.12 (seçili sembolde)

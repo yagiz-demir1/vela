@@ -358,3 +358,16 @@ def test_params_endpoint_reads_the_decorator_and_search_returns_each_combination
     response = start(real, source="parametre", request="", code=MA, ranges={"n": {"start": 10, "stop": 20, "step": 10}})
     data = wait_done(real, response.json()["session_id"])
     assert sorted(c["code_params"]["n"] for c in data["candidates"]) == [10, 20]
+
+
+def test_param_search_answer_has_robustness_map_and_marks_few_trade_combos(tmp_path):
+    """G-844: parametre aramasının cevabında sağlamlık haritası (`param_map`) ve her adayda `few_trades`."""
+    real = real_client(tmp_path)
+    response = start(real, source="parametre", request="", code=MA, ranges={"n": {"start": 10, "stop": 30, "step": 10}})
+    data = wait_done(real, response.json()["session_id"])
+    assert all(isinstance(c["few_trades"], bool) for c in data["candidates"])
+    working = [c for c in data["candidates"] if c["result"] and not c["few_trades"]]
+    assert data["param_map"] is not None and len(working) >= 1
+    assert data["param_map"]["heatmaps"][0]["x"] == "n" and data["param_map"]["heatmaps"][0]["x_values"] == [10, 20, 30]
+    best = max(working, key=lambda c: c["result"]["metrics"]["sharpe"])
+    assert data["param_map"]["best"]["params"] == {"n": best["code_params"]["n"]}

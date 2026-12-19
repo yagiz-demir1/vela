@@ -1,5 +1,5 @@
 """12.12 (Yağız): tema ve arka plana uymayan yerler. İki temada yazı ile arkasındaki zemin arasındaki karşıtlık
-(WCAG oranı) ölçülür; 3'ün altı okunmaz sayılır. Açık temada beyaz kalan yazılar (tarama ısı haritası, Finansallar
+(WCAG oranı) ölçülür; 3'ün altı okunmaz sayılır. Açık temada beyaz kalan yazılar (parametre ısı haritası, Finansallar
 çubuk grafikleri), siyah görünen renk kutuları ve beyaz kalan sermaye eğrisi buradan yakalanır."""
 
 import pytest
@@ -65,13 +65,24 @@ def test_financial_bar_charts_are_readable_in_both_themes(app, theme):
     assert unreadable(app, "#nakit-grafigi") == []
 
 
+MAP_CODE = ('@strateji(ad="Tema haritası", parametreler={"hizli": 10, "yavas": 50})\n'
+            'def harita(f, g, p):\n    return g.sma(p.hizli) > g.sma(p.yavas), g.sma(p.hizli) < g.sma(p.yavas)\n')
+
+
 @pytest.mark.parametrize("theme", ["koyu", "acik"])
-def test_sweep_heatmap_is_readable_in_both_themes(app, theme):
+def test_param_search_heatmap_is_readable_in_both_themes(app, theme):
+    """G-844: ısı haritası grafik altındaki Tarama sekmesinden Parametre aramaya taşındı."""
     set_theme(app, theme)
-    app.strategy_tab("param")
-    app.page.click("#param-tara")
+    status = app.page.evaluate("""async (code) => (await fetch('/api/research/start', {method: 'POST',
+        headers: {'Content-Type': 'application/json'}, body: JSON.stringify({source: 'parametre', request: '', code,
+        universe: 'Emtia', cost_bps: 10, ranges: {hizli: {start: 5, stop: 15, step: 5}, yavas: {start: 40, stop: 60, step: 10}}})}))
+        .status""", MAP_CODE)
+    assert status == 200
+    app.open_workshop("parametre")  # son parametre araması açılır
     app.page.wait_for_selector(".harita-tablosu td.h0, .harita-tablosu td.h1, .harita-tablosu td.h2, .harita-tablosu td.h3",
                                timeout=120_000)
+    # sıradaki test yeni arama başlatabilsin (aynı anda tek araştırma oturumu çalışır)
+    app._wait("() => document.getElementById('parametre-durum').dataset.durum === 'bitti'", None, 120_000, "Arama bitmedi")
     assert unreadable(app, ".harita-tablosu") == []
 
 

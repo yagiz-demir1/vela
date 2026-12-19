@@ -6209,3 +6209,17 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Dokunulacak dosyalar:** `src/vela/web/factor_api.py`, `src/vela/web/static/index.html`, `src/vela/web/static/js/strategy-factor.js`, `src/vela/web/static/js/api.js`, `src/vela/web/static/css/app.css`, `src/vela/web/static/i18n/en.json`, `src/vela/web/static/i18n/de.json`, `tests/test_factor_api.py`, `tests/tarayici/test_faktor_testi.py`
 
 **Kapsam dışı:** Geçmiş testinin kaldırılması.
+## [x] G-844: Grafik altındaki Tarama sekmesi kalkar; ısı haritası ve sağlam bölge Parametre aramaya taşınır (Yağız 19.12)
+
+**Hedef:** Aynı işi yapan iki araç yerine tek araç: strateji panelindeki "Tarama" sekmesi kalkar; sağlamlık haritası (ısı haritası, en iyi çerçeve, sağlam bölge ◆, skor) atölyedeki Parametre aramada görünür; 3'ten az işlemli kombinasyon "İşlem yok" yazar ve en iyi sayılmaz.
+
+**Bitme şartı (test):**
+- `param_map` iki değişen parametrede 3×3 ısı haritası, en iyi ve sağlam bölge verir; sabit parametre eksen olmaz
+- 0 işlemli ve Sharpe'ı en yüksek kombinasyon en iyi seçilmez, haritada değeri boş, `few_trades` listesinde
+- Parametre aramanın cevabında `param_map` ve her adayda `few_trades`
+- Sayfada ısı haritası 9 hücre, bir en iyi çerçeve; işlemsiz satırlar "İşlem yok", en altta; haritada "işlem yok"
+- Strateji panelinde `param` sekmesi ve `#alt-param` yok; rehberin parametre adımı Parametre aramayı açar; İngilizcede Türkçe yazı kalmaz
+
+**Dokunulacak dosyalar:** `src/vela/research/param_map.py`, `src/vela/web/research_api.py`, `src/vela/web/static/{index.html,css/app.css,i18n/*.json}`, `js/{param-map,param-search,strategy,guide,api}.js`, testler
+
+**Kapsam dışı:** Sunucudaki `/api/strategy/sweep` yolu ve testleri (pazar kuralları, nakit faizi, maliyet testleri onu kullanıyor) durur. Eski taramanın "eğitimde seç, sonraki yılda test et" walk-forward'u taşınmadı (adayların yıllık "Kayan pencere" sütunu duruyor).
