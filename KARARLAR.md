@@ -486,3 +486,14 @@ Gözlemler:
 - Batch sırası: Google aynı anda 8 işten fazlasını (yaklaşık 3 milyon belirteç) kabul etmedi (429 "quota"). Kalan günler sonraki çalışmada gitti, kayıp olmadı; o çalışmalar tasarım gereği kırmızı bitti.
 - Batch beklenenden hızlı: 50 istekli işler 1,5 saatten kısa sürede, ikinci tur işleri dakikalar içinde bitti (sınır 24 saat).
 - Flex öğleden sonra ve akşam yavaş: 14:14 ve 18:15 UTC taramalarında 3 dakikalık süre doldu; yeni başlıklar (41 ve 176) bekleyen kaldı, sonraki taramada batch'e gitti, tarama kırmızı bitti. Sürerse `HABER_MODEL_DAKIKA` büyütülür (Actions dakikası harcar).
+
+## 19.12: Wikipedia olayları kütüphanede ayrı kaynaktır; konu başlığının ardışık günleri tek olaydır (G-799)
+
+- Ne: Gece işi Wikipedia olay kaydını (`wiki_log`) okur; `event_pack.wiki_events` tür × bölge × iş günü başına en çok bir olay yazar (`source` = `wikipedia`, `headlines` 0, `size` o günün madde sayısı). Hafta sonu maddesi pazartesiye düşer. O günün bütün maddeleri bir önceki iş günü de aynı tür ve bölgede görülen bir konu başlığının (`topics`) altındaysa gün yeni olay değildir: aynı konunun ardışık günleri tek olaydır, olay ilk gündür. Başlıksız madde (%42) kendi gününde sayılır.
+- Neden ayrı satır: tablo ya da haber olayına katılsaydı `headlines` (haber teyidi) ile Wikipedia maddesi karışırdı; ayrı kaynak, istatistikte hangi kaynağın kullanılacağını seçmeyi sağlar. Bedeli: aynı olay birden çok kaynakta ve bölgede görünebilir; gün sayan tüketici kaynak ve bölge üstünden tekilleştirmelidir.
+- Neden ömür sınırı yok: gerçek kayıtta konu zincirleri kısa (ortanca 0, %99'u en çok 3 iş günü, en uzunu 14); 7 günlük sınır olay sayısını değiştirmedi.
+- Önem bayrağı süzgeç değildir (G-798). `diger`, `belirsiz`, elenmiş ve katalogda olmayan türler girmez.
+- Korku günü denetimine (`quiet_fear_days`) girmez: kayıt hemen her gün bir çatışma maddesi taşır; denetim haber kaydının kaçırdığı olayı arar ve ölçülen sayısı değişmesin.
+- Kayıt yoksa ya da özeti tutmuyorsa kütüphane bu olaylar olmadan yazılır, neden çıktıya girer. İndirme başarısızsa o gece kütüphane güncellenmez (haber arşivindeki gibi): yoksa 57 bin satır bir gece kaybolup ertesi gece geri gelir.
+- Ölçüm (19.12, gerçek kayıt): 114.763 madde, katalog türlü 79.384; tür × bölge × gün 59.036, konu zinciri birleşince 57.154 olay. En sık: çatışma 6.876, kaza 6.228, terör 4.649, diplomasi 4.468. Nadir türler: darbe 321, temerrüt 130, banka batması 63, hükümet değişimi 1.977, seçim 3.331. Kütüphaneye ek ~0,3 MB; okuma ve hesap ~1 sn.
+- Bilinen sınırlar: aynı olay farklı bölge etiketleriyle ayrı satır olabilir; bölgeler arasında konu zinciri kurulmaz. Maddelerin metni kütüphaneye girmez (CC BY-SA 4.0; programda gösterme kapsam dışı).
