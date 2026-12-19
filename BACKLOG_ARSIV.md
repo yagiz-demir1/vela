@@ -6308,6 +6308,19 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Kapsam dışı:** Durumun hesaplanması (`causal/scan_health.py`); kaynak adreslerinin düzeltilmesi.
 
+## [x] G-826: Haber arşivi sekmesi kuruluş sayısını gösterir ve "en az N kuruluş" süzgeci sunar
+
+**Hedef:** Haber arşivi sekmesinde başlığın olayını kaç kuruluşun yazdığı görünür ve liste önem kuralına (`headline_log.IMPORTANT_ORGS`) göre süzülebilir; modelin "önemli" süzgeci ayrı kalır.
+
+**Bitme şartı (test):**
+- `/api/news/archive` satırında kuruluş sayısı vardır; `wide=1` sadece olayı en az `IMPORTANT_ORGS` kuruluşun yazdığı başlıkları döner, `important=1` ile birlikte verilince ikisini de sağlayanları
+- Sekmede süzgeç kutusu vardır, varsayılan kapalıdır ve seçim saklanır (tarayıcı testi)
+- Kuruluş sayısı sütunundan önce yazılmış arşiv dosyasında süzgeç boş liste döner, hata vermez
+
+**Dokunulacak dosyalar:** `src/vela/web/news_api.py`, Haber arşivi sekmesinin sayfa dosyaları, ilgili testler
+
+**Kapsam dışı:** Grafik işaretlerinin, olay paketinin ve canlı haber akışının kurala geçmesi (Yağız'ın kararı gerekir; iki yöntemin ölçümü `KARARLAR.md`, 19.12, G-819).
+
 ## [x] G-782: Haber olay türleri İlişki istatistiğinde neden olur
 
 **Hedef:** Kayıttaki olay türleri hizalı tabloya `haber:<tür>` sütunu olarak girer (iş günü başına satır sayısı, hafta sonu pazartesiye) ve olay kütüphanesinde neden olarak seçilebilir; en az `step.MIN_SAMPLE` günü olan tür gösterilir.

@@ -157,6 +157,44 @@ def test_news_archive_page_shows_scan_problems_and_gaps(app):
     assert app.problems == []
 
 
+def test_news_archive_organisation_filter_is_off_by_default_and_remembered(app):
+    """G-826: başlığın olayını kaç kuruluşun yazdığı sütunda görünür; "en az 3 kuruluş" süzgeci varsayılan kapalı,
+    seçim saklanır."""
+    import pandas as pd
+
+    from vela.causal import headline_archive, headline_log
+    from vela.data import pack_sync
+
+    def row(seen, source, title, event):
+        item = dict.fromkeys(headline_log.ALL_COLUMNS, "")
+        item.update(seen_utc=seen, published_utc=seen, date=seen[:10], source=source, region="ortadogu",
+                    type="jeopolitik:catisma", title=title, url="https://example.com/" + title[:4], event=event,
+                    important="1")
+        return item
+
+    headline_archive.add(pack_sync.default_dir(), pd.DataFrame([
+        row("2026-12-16T09:00:00Z", "Reuters", "Gaza one", "gazze"), row("2026-12-16T10:00:00Z", "BBC News", "Gaza two", "gazze"),
+        row("2026-12-16T11:00:00Z", "Al Jazeera", "Gaza three", "gazze"),
+        row("2026-12-17T08:00:00Z", "Reuters", "Lone report", "tek")]))
+    app.open("#THYAO.IS")
+    app.page.click("#sayfa-haberler")
+    app.page.click("#sayfa-haber-arsivi")
+    app.page.wait_for_function("() => document.getElementById('haber-arsivi-sayilar').innerText.startsWith('4 ')")
+    assert not app.page.is_checked("#haber-arsivi-genis")
+    assert "3" in app.page.inner_text("#haber-arsivi-genis-etiket")
+    gaza = app.page.locator("#haber-arsivi-tablosu tbody tr", has_text="Gaza one")
+    assert gaza.locator("td.kurulus").inner_text().strip() == "3"
+    app.page.check("#haber-arsivi-genis")
+    app.page.wait_for_function("() => document.getElementById('haber-arsivi-sayilar').innerText.startsWith('3 ')")
+    app.page.reload()  # seçim saklanır
+    app.wait_until_ready()
+    app.page.click("#sayfa-haberler")
+    app.page.click("#sayfa-haber-arsivi")
+    app.page.wait_for_function("() => document.getElementById('haber-arsivi-sayilar').innerText.startsWith('3 ')")
+    assert app.page.is_checked("#haber-arsivi-genis")
+    assert app.problems == []
+
+
 def test_news_archive_page_says_why_when_missing(app):
     app.open("#THYAO.IS")
     app.page.click("#sayfa-haberler")

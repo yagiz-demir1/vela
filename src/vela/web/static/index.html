@@ -913,6 +913,7 @@
       <label class="takvim-suzgec">Başlangıç <input type="date" id="haber-arsivi-baslangic" class="kucuk-kontrol" aria-label="Başlangıç tarihi"></label>
       <label class="takvim-suzgec">Bitiş <input type="date" id="haber-arsivi-bitis" class="kucuk-kontrol" aria-label="Bitiş tarihi"></label>
       <label class="takvim-suzgec"><input type="checkbox" id="haber-arsivi-onemli"> Sadece önemli</label>
+      <label class="takvim-suzgec" id="haber-arsivi-genis-etiket" title="Sadece olayını en az bu kadar farklı kuruluşun yazdığı başlıklar (önem kuralı); modelin önemli işaretinden ayrıdır"><input type="checkbox" id="haber-arsivi-genis"> <span>En az 3 kuruluş</span></label>
       <span class="bosluk"></span>
       <button type="button" id="haber-arsivi-guncelle" class="dugme" title="Veri paketini şimdi eşitle (arşiv gizli depoda 4 saatte bir büyür; sadece değişen dosyalar iner)">Arşivi güncelle</button>
     </div>
@@ -938,8 +939,8 @@
   <div class="aday-kolonu">
     <div class="tablo-cercevesi">
       <table id="haber-arsivi-tablosu" class="veri-tablosu aday-tablosu takvim-tablosu">
-        <thead><tr><th>Zaman</th><th>Olay türü</th><th>Bölge</th><th>Kaynak</th><th>Başlık</th></tr></thead>
-        <tbody><tr><td class="soluk-not" colspan="5">Yükleniyor…</td></tr></tbody>
+        <thead><tr><th>Zaman</th><th>Olay türü</th><th>Bölge</th><th>Kaynak</th><th title="Başlığın olayını yazan farklı kuruluş sayısı">Kuruluş</th><th>Başlık</th></tr></thead>
+        <tbody><tr><td class="soluk-not" colspan="6">Yükleniyor…</td></tr></tbody>
       </table>
     </div>
     <button type="button" id="haber-arsivi-daha" class="dugme" hidden>Daha eski başlıklar</button>

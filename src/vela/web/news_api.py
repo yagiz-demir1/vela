@@ -18,6 +18,9 @@ gizli depoda 4 saatte bir büyür, `pack_sync` indirir).
   (satırın "içi" açılmaz). `missing`: arşiv yoksa nedeni ("anahtar": veri anahtarı yok, "inmedi": henüz inmedi).
   `status` (G-803): içerik listesindeki tarama durumu (G-802, `scan_health.status`): `feeds` sorunlu kaynaklar, `gaps`
   kaydın eksik olduğu dönemler; anahtar yoksa ya da bozuksa ikisi de boş liste (tanınmayan alan geçmez).
+  G-826: her satırda `orgs` (olayı yazan farklı kuruluş sayısı, G-819; olay kimliği yoksa ya da sütundan önce
+  yazılmış dosyada 0). `wide=1` sadece olayı en az `wide_orgs` (`headline_log.IMPORTANT_ORGS`) kuruluşun yazdığı
+  başlıkları döner; `important=1` ile birlikte ikisini de sağlayanları. Modelin "önemli" süzgeci ayrı kalır.
 - `POST /api/news/archive/refresh`: veri paketini hemen eşitler (sadece değişen dosyalar iner).
 - `GET /api/news/archive/marks?symbol=` (Yağız 18.12, grafikte önemli olay işaretleri, varsayılan kapalı): gün başına
   önemli başlıklar; sembolün piyasasına göre başka ülkenin iç haberi atılır (`symbol_regions`). Aynı olay tek satır.
@@ -86,7 +89,8 @@ def archive_table(folder: Path) -> pd.DataFrame | None:
         frame = headline_archive.read(folder)
         frame = frame.assign(type=frame["type"].where(frame["type"] != "", UNLABELLED))
         frame = frame.assign(time=frame["published_utc"].where(frame["published_utc"] != "", frame["seen_utc"]))
-        frame = frame.assign(folded=[fold(title) for title in frame["title"]])
+        frame = frame.assign(folded=[fold(title) for title in frame["title"]],
+                             orgs_n=pd.to_numeric(frame[headline_archive.BREADTH], errors="coerce").fillna(0).astype(int))
         frame = frame.sort_values(["time", "seen_utc"], ascending=False, kind="stable").reset_index(drop=True)
         _ARCHIVE_MEMO[str(folder)] = (stamp, frame)
         return frame
@@ -177,7 +181,8 @@ def _safe_url(url: str) -> str:
 def _archive_row(raw, types: dict[str, str]) -> dict:
     return {"time": raw.time, "date": raw.date, "type": raw.type, "type_title": types.get(raw.type, raw.type),
             "region": raw.region, "region_title": headline_log.REGIONS.get(raw.region, raw.region),
-            "source": raw.source, "title": raw.title, "url": _safe_url(raw.url), "important": raw.important == "1"}
+            "source": raw.source, "title": raw.title, "url": _safe_url(raw.url), "important": raw.important == "1",
+            "orgs": int(raw.orgs_n)}
 
 
 FEED_FIELDS = ("code", "title", "status", "since", "days", "error", "detail")  # `scan_health.problems`
@@ -206,11 +211,12 @@ def scan_status(folder: Path) -> dict:
 
 
 def archive_list(folder: Path, *, q: str = "", kind: str = "", region: str = "", source: str = "",
-                 important: bool = False, since: str = "", until: str = "", limit: int = ARCHIVE_LIMIT, offset: int = 0) -> dict:
+                 important: bool = False, wide: bool = False, since: str = "", until: str = "",
+                 limit: int = ARCHIVE_LIMIT, offset: int = 0) -> dict:
     frame = archive_table(folder)
     if frame is None:
         return {"rows": [], "total": 0, "types": [], "regions": [], "sources": [], "first": None, "last": None,
-                "status": scan_status(folder), "missing": "anahtar" if not news_sync.token() else "inmedi"}
+                "wide_orgs": headline_log.IMPORTANT_ORGS, "status": scan_status(folder), "missing": "anahtar" if not news_sync.token() else "inmedi"}
     types = type_titles()
     part = frame
     if kind:
@@ -221,6 +227,8 @@ def archive_list(folder: Path, *, q: str = "", kind: str = "", region: str = "",
         part = part[part["source"] == source]
     if important:
         part = part[part["important"] == "1"]
+    if wide:
+        part = part[part["orgs_n"] >= headline_log.IMPORTANT_ORGS]
     if since:
         part = part[part["date"] >= since]
     if until:
@@ -234,7 +242,7 @@ def archive_list(folder: Path, *, q: str = "", kind: str = "", region: str = "",
             "regions": _counts(frame["region"][frame["region"] != ""], headline_log.REGIONS),
             "sources": sorted(frame["source"].unique().tolist()),
             "first": dates.min() if len(dates) else None, "last": dates.max() if len(dates) else None,
-            "status": scan_status(folder), "missing": None}
+            "wide_orgs": headline_log.IMPORTANT_ORGS, "status": scan_status(folder), "missing": None}
 
 
 def _row(raw: dict) -> dict:
@@ -279,10 +287,10 @@ def register_news_routes(app: FastAPI, *, check_own_page: Callable[[Request], No
 
     @app.get("/api/news/archive")
     def news_archive(q: str = "", type: str = "", region: str = "", source: str = "",  # noqa: A002
-                     important: bool = False, since: str = "", until: str = "",
+                     important: bool = False, wide: bool = False, since: str = "", until: str = "",
                      limit: int = Query(ARCHIVE_LIMIT, ge=1, le=MAX_LIMIT), offset: int = Query(0, ge=0)) -> dict:
         return archive_list(pack_sync.default_dir(), q=q, kind=type, region=region, source=source,
-                            important=important, since=since, until=until, limit=limit, offset=offset)
+                            important=important, wide=wide, since=since, until=until, limit=limit, offset=offset)
 
     @app.post("/api/news/archive/refresh")
     def news_archive_refresh(request: Request) -> dict:
