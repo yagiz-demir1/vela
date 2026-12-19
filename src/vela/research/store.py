@@ -28,6 +28,22 @@ CREATE TABLE IF NOT EXISTS research_candidates (
 """
 
 
+# Sonradan eklenen sütunlar: assumptions (G-123), source (G-809: "gemini"/"sablon"; eski oturumlar Gemini),
+# usage (G-808: model istekleri ve tahmini maliyet, JSON).
+COLUMNS = (("assumptions", "TEXT"), ("source", "TEXT DEFAULT 'gemini'"), ("usage", "TEXT"))
+
+
+def _add_column(conn: sqlite3.Connection, name: str, kind: str) -> None:
+    """Sütunu ekler. Aynı anda açılan iki bağlantı ikisi de eksik görüp eklemeye çalışabilir (19.12, GitHub'da
+    "duplicate column name" ile 500): öteki eklediyse hata yok sayılır."""
+    try:
+        conn.execute(f"ALTER TABLE research_sessions ADD COLUMN {name} {kind}")
+        conn.commit()
+    except sqlite3.OperationalError as exc:
+        if "duplicate column name" not in str(exc):
+            raise
+
+
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
@@ -39,15 +55,9 @@ def _connect(db_path: str) -> sqlite3.Connection:
     conn.executescript(SCHEMA)
     # G-123: eski veritabanlarında oturumun test varsayımları sütunu yok; eklenir (eski oturumlarda NULL kalır).
     columns = {row["name"] for row in conn.execute("PRAGMA table_info(research_sessions)")}
-    if "assumptions" not in columns:
-        conn.execute("ALTER TABLE research_sessions ADD COLUMN assumptions TEXT")
-        conn.commit()
-    if "source" not in columns:  # G-809: aday kaynağı ("gemini" ya da "sablon"); eski oturumlar Gemini'dir
-        conn.execute("ALTER TABLE research_sessions ADD COLUMN source TEXT DEFAULT 'gemini'")
-        conn.commit()
-    if "usage" not in columns:  # G-808: model istekleri ve tahmini maliyet (JSON); eski oturumlarda NULL
-        conn.execute("ALTER TABLE research_sessions ADD COLUMN usage TEXT")
-        conn.commit()
+    for name, kind in COLUMNS:
+        if name not in columns:
+            _add_column(conn, name, kind)
     return conn
 
 
