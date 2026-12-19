@@ -423,6 +423,7 @@ def test_submitted_batch_job_is_recorded_and_its_days_are_not_asked_again(tmp_pa
     jobs = Jobs()
     sent = _submit(tmp_path, jobs)
     assert (sent["jobs"], sent["requests"], sent["days"], sent["items"], sent["error"]) == (1, 2, 2, 9, "")
+    assert sent["names"] == ["batches/is-1"]  # iş adı çalışma özetinde de görünür (liste dosyası kaybolursa iz kalsın)
     (job,) = wiki_log.read_jobs(tmp_path)["jobs"]  # işin kimliği ve kapsadığı günler kayıtta
     assert job["name"] == "batches/is-1" and job["model"] == "gemini-test"
     assert job["prompt_version"] == wiki_log.PROMPT_VERSION
@@ -580,6 +581,10 @@ def test_main_in_batch_mode_collects_then_sends_and_records_the_spend_at_the_bat
     assert summary["tokens"]["usd"] == 1.0  # standart 2 $'ın yarısı
     ledger = pd.read_csv(kayit / spend.WIKI_FILE)
     assert list(ledger["tier"]) == ["batch"] and list(ledger["usd"]) == [1.0] and list(ledger["requests"]) == [1]
+    for step, ran, absent in (("topla", ["topla"], "sent"), ("gonder", ["gönder"], "collected")):
+        order.clear()  # iş akışı iki adımı ayrı çalıştırır: toplananlar yüklenmeden yeni iş gönderilmez
+        assert wiki_log.main(["--klasor", str(kayit), "--batch", step]) == 0 and order == ran
+        assert absent not in json.loads((kayit / wiki_log.SUMMARY_FILE).read_text(encoding="utf-8"))
     quiet = {"jobs": 0, "days": 0, "failed_groups": 0, "dead": [], "error": "", "running": 0, "unread": 0}
     resent = {"failed_groups": 1, "error": "2024-03-22: etiketsiz"}  # yeniden gönderilen istek tek başına kırmızı değildir
     for change, code in ((resent, 0), ({"dead": ["batches/x (JOB_STATE_EXPIRED)"]}, 1), ({"unread": 1}, 1)):

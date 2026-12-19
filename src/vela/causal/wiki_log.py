@@ -31,9 +31,10 @@ Kullanım (iş akışı vela-veri'de): `python -m vela.causal.wiki_log --klasor 
 [--dakika N]`;
 `--bekleyen` sadece kalan gün, madde ve çağrı sayısını yazar (model çağrılmaz); `--onar` sadece listeyi onarır.
 
-Batch kipi (G-815; büyük doldurma için, yarı fiyat, cevap en geç 24 saatte): `--batch [--is N]`. Her çalışma önce biten
-işlerin cevaplarını kayda yazar (`collect`), sonra kalan günleri yeni işlere bölüp gönderir (`submit`); bekleyen işler
-kaydın yanındaki `JOBS_FILE` dosyasında durur. Süresi dolan batch işi hiç cevap vermez (Google: 48 saat): bu yüzden iş
+Batch kipi (G-815; büyük doldurma için, yarı fiyat, cevap en geç 24 saatte): `--batch [topla|gonder] [--is N]`. Her
+çalışma önce biten işlerin cevaplarını kayda yazar (`collect`), sonra kalan günleri yeni işlere bölüp gönderir
+(`submit`); bekleyen işler kaydın yanındaki `JOBS_FILE` dosyasında durur. İş akışı iki adımı ayrı çalıştırır: toplanan
+satırlar ve iş listesi yüklenmeden yeni iş gönderilmez (yükleme düşerse parası ödenmiş cevap da, iş adı da kaybolmasın). Süresi dolan batch işi hiç cevap vermez (Google: 48 saat): bu yüzden iş
 küçüktür (`JOB_REQUESTS` istek) ve her iş ayrı yazılır; biten işlerin satırları yarıda kalan işten etkilenmez. Yukarıdaki
 kurallar aynen geçerlidir: kayıttaki gün sorulmaz, etiketsiz oranı sınırı geçen gün yazılmaz ve yeniden gönderilir (en
 çok `BATCH_TRIES` kez; sonrası `stuck_days` ile görünür kalır), işte bekleyen günü eşzamanlı yol da sormaz.
@@ -74,6 +75,8 @@ SUMMARY_FILE = "wiki-olay-ozet.json"
 JOBS_FILE = "wiki-olaylar-batch.json"  # G-815: gönderilmiş, sonucu beklenen batch işleri (kayıtla birlikte sürümde durur)
 JOB_REQUESTS = 50  # bir batch işindeki en çok istek: süresi dolan işin sonucu olmaz, kayıp bununla sınırlı kalsın
 BATCH_TRIES = 2  # bir isteğin günleri batch'te bu kadar kez sonuçsuz kalırsa kendiliğinden yeniden gönderilmez
+BATCH_STEPS = ("topla", "gonder")  # `--batch <adım>`: iş akışı toplananları yükledikten sonra gönderir
+BATCH_BOTH = "hepsi"
 COLUMNS = ("date", "category", "topics", "text", "links", "sources", "type", "region", "important", "model",
            "prompt_version")
 CATEGORIES = ("category", "type", "region", "important", "model", "prompt_version")  # az farklı değer: sözlük kodlaması
@@ -409,7 +412,7 @@ def submit(folder: str | os.PathLike, client, *, text: Callable[[str], str] | No
     `JOB_REQUESTS` istek; her işin adı ve günleri gönderilir gönderilmez `JOBS_FILE`'a yazılır. Kayıtta olan ve sonucu
     beklenen günler gönderilmez; `BATCH_TRIES` kez sonuçsuz kalan istek de gönderilmez (`stuck_days`). Gönderim
     reddedilirse durulur (`error`), kalan günler sonraki çalışmaya kalır.
-    Döner: `{start, jobs, requests, days, items, in_batch, stuck_days, pending_days, repaired, error}`."""
+    Döner: `{start, jobs, names, requests, days, items, in_batch, stuck_days, pending_days, repaired, error}`."""
     root = Path(folder)
     root.mkdir(parents=True, exist_ok=True)
     repaired = repair(root)
@@ -427,8 +430,8 @@ def submit(folder: str | os.PathLike, client, *, text: Callable[[str], str] | No
     groups = [group for group in groups if group not in stuck]
     catalog = events.news_catalog()
     codes = [row["type"] for row in catalog]
-    out = {"start": first.isoformat(), "jobs": 0, "requests": 0, "days": 0, "items": 0, "in_batch": len(busy),
-           "stuck_days": sum(len(group) for group in stuck), "repaired": repaired, "error": ""}
+    out = {"start": first.isoformat(), "jobs": 0, "names": [], "requests": 0, "days": 0, "items": 0,
+           "in_batch": len(busy), "stuck_days": sum(len(group) for group in stuck), "repaired": repaired, "error": ""}
     parts = [groups[position:position + JOB_REQUESTS] for position in range(0, len(groups), JOB_REQUESTS)]
     for part in parts if max_jobs is None else parts[:max(max_jobs, 0)]:
         requests, listed = [], []
@@ -445,6 +448,7 @@ def submit(folder: str | os.PathLike, client, *, text: Callable[[str], str] | No
                               "sent": pd.Timestamp(situation.now()).strftime(situation.STAMP)})
         _write_jobs(root, state)
         out["jobs"] += 1
+        out["names"].append(name)
         out["requests"] += len(part)
         out["days"] += sum(len(group) for group in part)
         out["items"] += sum(len(waiting[day]) for group in part for day in group)
@@ -536,7 +540,7 @@ class _Asker:
 
 
 def _batch_run(root: Path, key: str | None, args: argparse.Namespace) -> int:
-    """`--batch` çalışması: önce topla, sonra gönder. Çıkış kodu: 0 tamam; 1 ölen iş, durumu okunamayan iş, cevabı
+    """`--batch` çalışması: önce topla, sonra gönder (`args.batch` tek adımı seçebilir). Çıkış kodu: 0 tamam; 1 ölen iş, durumu okunamayan iş, cevabı
     `BATCH_TRIES` kez yetersiz gelen gün (`stuck_days`), reddedilen gönderim ya da harcama uyarısı (kayıt yine
     yazılmıştır); 2 anahtar yok. Yeniden gönderilen istek (`failed_groups`) tek başına kırmızı değildir."""
     from vela.research import batch, gemini, spend
@@ -549,8 +553,10 @@ def _batch_run(root: Path, key: str | None, args: argparse.Namespace) -> int:
     used: list = []  # toplanan cevaplar: belirteçleri deftere batch fiyatıyla girer
     summary: dict = {"mode": "batch", "prompt_version": PROMPT_VERSION}
     try:
-        summary["collected"] = collect(root, client, used=used)
-        summary["sent"] = submit(root, client, start=args.bas, max_jobs=args.jobs)
+        if args.batch != BATCH_STEPS[1]:
+            summary["collected"] = collect(root, client, used=used)
+        if args.batch != BATCH_STEPS[0]:
+            summary["sent"] = submit(root, client, start=args.bas, max_jobs=args.jobs)
     finally:  # toplama ya da gönderme yarıda kesilse de cevabı okunan (ücretlenen) istekler deftere girer
         root.mkdir(parents=True, exist_ok=True)
         spent = spend.account(root / spend.WIKI_FILE, "wikipedia", [batch.tokens(client.model, used)],
@@ -559,8 +565,8 @@ def _batch_run(root: Path, key: str | None, args: argparse.Namespace) -> int:
     summary.update(spent)
     (root / SUMMARY_FILE).write_text(json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
     print(json.dumps(summary, ensure_ascii=False, indent=1))
-    collected, sent = summary["collected"], summary["sent"]
-    failed = collected["dead"] or collected["unread"] or sent["error"] or sent["stuck_days"]
+    collected, sent = summary.get("collected", {}), summary.get("sent", {})
+    failed = collected.get("dead") or collected.get("unread") or sent.get("error") or sent.get("stuck_days")
     return 1 if failed or summary["spend"].get("warning") else 0
 
 
@@ -581,8 +587,9 @@ def main(argv: list[str] | None = None) -> int:
                         "USD (G-813): ayın tahmini harcaması bunun %%80'ine ulaşınca iş kırmızı biter")
     parser.add_argument("--harcama", action="append", default=[], help="aynı anahtarı kullanan öteki işin harcama "
                         "defteri (haber taraması); ayın toplamına katılır")
-    parser.add_argument("--batch", action="store_true", help="Batch API kipi (G-815): biten işlerin cevaplarını kayda "
-                        "yazar, kalan günleri yeni işlere bölüp gönderir; cevaplar sonraki çalışmalarda toplanır")
+    parser.add_argument("--batch", nargs="?", const=BATCH_BOTH, default=None, choices=(BATCH_BOTH, *BATCH_STEPS),
+                        help="Batch API kipi (G-815): biten işlerin cevaplarını kayda yazar (topla), kalan günleri yeni "
+                        "işlere bölüp gönderir (gonder); adım verilmezse ikisi sırayla. Cevaplar sonraki çalışmada toplanır")
     parser.add_argument("--is", dest="jobs", type=int, default=None, help="--batch: bu çalışmada gönderilecek en çok iş")
     args = parser.parse_args(argv)
     if args.onar:
