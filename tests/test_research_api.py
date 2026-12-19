@@ -259,3 +259,19 @@ def test_research_on_an_asset_type_tests_the_whole_basket(make):
 def test_unknown_asset_type_is_rejected(make):
     response = start(make(), universe="", asset_type="kripto")
     assert response.status_code == 400 and "varlık türü" in response.json()["detail"]
+
+
+def test_template_source_needs_no_key_and_counts_as_sablon(tmp_path):
+    """G-809: "sablon" kaynağı anahtar istemez, dil modeli çağırmaz; denemeler "sablon" kaynağıyla sayılır."""
+    real = TestClient(create_app(source=source, store_root=tmp_path / "d", results_db=tmp_path / "s.sqlite",
+                                 research_runner=lambda code, frames, **kw: in_process(code, frames)), base_url=BASE)
+    response = start(real, source="sablon", request="")
+    assert response.status_code == 200, response.text
+    data = wait_done(real, response.json()["session_id"])
+    assert data["session"]["status"] == "bitti" and data["session"]["source"] == "sablon"
+    assert data["model"] == "hazır şablonlar (yapay zekâsız)" and len(data["candidates"]) == 2
+    assert data["session"]["usage"]["usd"] == 0
+    assert count_trials(str(tmp_path / "s.sqlite"), "gelistirme", source="sablon") == 2
+    assert start(real, source="baska").status_code == 422
+    empty = start(real, request="")  # Gemini'de istek gerekir
+    assert empty.status_code == 400 and "boş olamaz" in empty.json()["detail"]

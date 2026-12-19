@@ -15,22 +15,6 @@ Onaylanan ekran taslağında üç ekran var: grafik ve atölye, yapay zeka araş
 
 Gerekçe ve bilinen sınırlar `KARARLAR.md`'de (18.12 · Strateji atölyesi). Bu beş görev bitene kadar yeni veri kaynağı ya da yeni ekran önerilmez (Yağız açıkça isterse yapılır).
 
-## [ ] G-809: Yapay zekâsız aday kaynağı: hazır şablon taraması
-
-**Hedef:** Dil modeli çağırmayan bir öneren, 14 hazır şablonun parametre varyasyonlarını aday olarak üretir.
-
-**Bitme şartı (test):**
-- `research/template_scan.py` `Proposer` arayüzünü uygular; her parametre için alt sınır, varsayılan ve üst sınırdan en çok 3 değer seçer
-- Geçersiz kombinasyon (kısa ortalama ≥ uzun ortalama vb.) ve tekrar üretilmez
-- Değerlendirme, deneme sayımı (`source` "sablon") ve final kuralı mevcut sistemle aynı
-- 40 adaylık oturum hiç ağ isteği yapmadan biter (ağ engellenmiş testte)
-
-**Dokunulacak dosyalar:** `src/vela/research/template_scan.py`, `src/vela/research/session.py`, `src/vela/strategies/templates.py` (sadece okuma yardımcısı gerekirse), testler
-
-**Kapsam dışı:** Formda seçim (G-810).
-
-**Örnek girdi → çıktı:** `TemplateProposer().propose("", [], 5)` → 5 geçerli, birbirinden farklı şablon kodu
-
 ## [ ] G-810: Strateji fikirleri formunda aday kaynağı seçimi
 
 **Hedef:** Kullanıcı "Yapay zekâ (Gemini)" ile "Yapay zekâsız: hazır şablonlar (ücretsiz)" arasında seçer. Önce G-809 bitmeli.
@@ -40,7 +24,7 @@ Gerekçe ve bilinen sınırlar `KARARLAR.md`'de (18.12 · Strateji atölyesi). B
 - Aday tablosunda her adayın kaynağı etiketle görünür
 - Seçim saklanır (sayfa yenilenince aynı kalır)
 
-**Dokunulacak dosyalar:** `src/vela/web/research_api.py`, `src/vela/web/static/index.html`, `src/vela/web/static/js/research.js`, i18n, testler
+**Dokunulacak dosyalar:** `src/vela/web/static/index.html`, `src/vela/web/static/js/research.js`, i18n, testler (sunucu tarafı `source: "sablon"` G-809'da geldi)
 
 **Kapsam dışı:** Yeni ekran.
 
