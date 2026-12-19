@@ -1529,3 +1529,30 @@ def test_main_filters_with_the_repo_rules_and_can_measure_them_on_the_record(tmp
     assert sorted(path.name for path in record.iterdir()) == [headline_log.all_file("2026-12")]  # ölçüm dosya yazmaz
     monkeypatch.setattr(prefilter, "LIMIT", 0.005)
     assert headline_log.main(["--klasor", str(record), "--filtre-olc"]) == 1  # sınırın üstünde: kırmızı
+
+
+def test_main_scans_without_the_filter_and_turns_red_when_the_rule_file_cannot_be_read(tmp_path, monkeypatch):
+    from vela.causal import prefilter
+
+    class Proposer:
+        model, last, tokens = "gemini-test", {}, {}
+
+        def __init__(self, keys, **options):
+            pass
+
+        def ask(self, prompt, schema=None):
+            return "[]"
+
+    def broken(path=None):
+        raise FileNotFoundError("on_filtre.csv yok")
+
+    given = {}
+    monkeypatch.setattr("vela.research.gemini.GeminiProposer", Proposer)
+    monkeypatch.setattr(prefilter, "load", broken)
+    monkeypatch.setattr(headline_log, "update",
+                        lambda folder, ask, **options: given.update(options) or {"time": "2026-12-19T08:00:00Z"})
+    # kural dosyası yüzünden tarama durmaz (akıştan düşen başlık geri gelmez): filtresiz sürer, sorun görünür kalır
+    assert headline_log.main(["--klasor", str(tmp_path)]) == 1
+    assert given["skip"] is None
+    summary = json.loads((tmp_path / headline_log.SUMMARY_FILE).read_text(encoding="utf-8"))
+    assert "on_filtre.csv" in summary["filter_error"] and summary["time"] == "2026-12-19T08:00:00Z"

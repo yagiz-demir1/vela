@@ -10,8 +10,9 @@ Kurallar tek dosyadadır (`FILE`; sütunlar `konu,alan,kalip`):
   En güvenilir işaret: başlığı yayının kendisi o bölüme koymuştur.
 - `alan` = `baslik`: başlıkta geçen kelime ya da kelime öbeği. Başlık katlanır (`fold`: küçük harf, Türkçe ve aksanlı
   harfler ASCII, noktalama boşluk); kalıp bütün kelimelerle eşleşir, sondaki `*` kelimenin devamını serbest bırakır
-  (`sampiyon*`). Kalıp dosyaya katlanmış hâliyle yazılır; biçime uymayan kuralı `load` reddeder (yanlış yazılan kural
-  sessizce etkisiz kalmasın).
+  (`sampiyonlar ligi*`); kısa kökte kullanılmaz (`super lig*` "super light"ı da tutardı: özel adın eki kesme
+  işaretiyle ayrılır, "Süper Lig'de" zaten "super lig de" diye katlanır). Kalıp dosyaya katlanmış hâliyle yazılır;
+  biçime uymayan kuralı `load` reddeder (yanlış yazılan kural sessizce etkisiz kalmasın).
 
 Liste bilerek dardır: şirket, ülke ya da kişi adı tek başına kural olmaz ("Ferrari", "Arsenal", "Barcelona" haber de
 olur); emin olunmayan başlık modele gider. Ölçü (`measure`, `LIMIT`): filtre, modelin "önemli" dediği başlıkların en

@@ -39,11 +39,13 @@ def test_repo_rule_file_covers_the_five_topics_and_lets_market_news_through():
     assert len({(field, pattern) for _, field, pattern in rules}) == len(rules)  # aynı kalıp iki kez yazılmaz
     assert prefilter.category("x", "https://www.aa.com.tr/tr/spor/super-lig/123") == "spor"
     assert prefilter.category("x", "https://www.thenationalnews.com/arts-culture/2026/12/12/y/") == "kultur"
+    assert prefilter.category("Süper Lig'de haftanın programı") == "spor"
     for title, url in (("Fed faizi 25 baz puan artırdı", "https://www.aa.com.tr/tr/ekonomi/fed/123"),
                        ("Oil rises after hitting 4-month lows", "https://www.investing.com/news/commodities-news/x"),
                        ("Russia strikes Kyiv power grid", "https://www.bbc.co.uk/news/articles/abc"),
                        ("Borsa güne yükselişle başladı", ""), ("Storm shuts Gulf oil ports", ""),
-                       ("Ferrari shares fall after profit warning", ""), ("Arsenal of drones shown in Tehran", "")):
+                       ("Ferrari shares fall after profit warning", ""), ("Arsenal of drones shown in Tehran", ""),
+                       ("Chipmaker unveils super light laptop battery", "")):  # `*` kısa kökü başka kelimeye uzatmasın
         assert prefilter.category(title, url) == "", title
 
 

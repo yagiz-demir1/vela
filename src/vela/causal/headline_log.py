@@ -914,8 +914,8 @@ def main(argv: list[str] | None = None) -> int:
     (`scan_health.log_run`) ve harcama defterine (`research.spend`) yazar. `--katman flex` (G-814): istekler Flex
     katmanında gider; reddedilen ya da süresi yetmeyen istek tam fiyatla gönderilmez, başlıklar bekler (çıkış 1).
     `--bekleyen batch` (G-821): bekleyen ve eski sürüm başlıklar batch işiyle sınıflanır; reddedilen gönderim, ölen ya
-    da durumu okunamayan iş çıkışı 1 yapar (özette `batch`). Ön filtre (G-816) her taramada açıktır; `--filtre-olc`
-    sadece ölçer: filtrenin genel kayıtta eleyeceği payı yazar, modelin önemli dediklerinden `prefilter.LIMIT`'ten
+    da durumu okunamayan iş çıkışı 1 yapar (özette `batch`). Ön filtre (G-816) her taramada açıktır; kural dosyası
+    okunamıyorsa tarama filtresiz sürer ve çıkış 1 olur (özette `filter_error`). `--filtre-olc` sadece ölçer: filtrenin genel kayıtta eleyeceği payı yazar, modelin önemli dediklerinden `prefilter.LIMIT`'ten
     fazlasını eleyecekse çıkış 1."""
     parser = argparse.ArgumentParser(description="RSS başlıklarını bir kez sınıflayıp haber olay kaydına ekler.")
     parser.add_argument("--klasor", help="kayıt klasörü (haber-olaylari.csv burada)")
@@ -979,10 +979,14 @@ def main(argv: list[str] | None = None) -> int:
 
         backlog = {"batch": batch_api.Client(load_keys()["free"], gemini.DEFAULT_PAID_MODEL,
                                              output_tokens=OUTPUT_TOKENS, thinking=THINKING), "used": used}
+    skip, filter_error = prefilter.category, ""
+    try:
+        prefilter.load()
+    except (OSError, ValueError) as error:  # kural dosyası yok ya da bozuk: tarama filtresiz sürer, iş kırmızı biter
+        skip, filter_error = None, f"{type(error).__name__}: {error}"[:300]
     try:
         summary = update(folder, proposer.ask if proposer else no_key, model=lambda: proposer.model if proposer else "",
-                         unavailable=(QuotaExhausted, Unreachable), window=args.pencere, skip=prefilter.category,
-                         **backlog)
+                         unavailable=(QuotaExhausted, Unreachable), window=args.pencere, skip=skip, **backlog)
         state = summary.get("batch") or {}  # reddedilen gönderim, ölen ya da okunamayan iş: veri yazıldı, sorun görünsün
         code = 1 if summary.get("model_error") or state.get("error") or state.get("dead") or state.get("unread") else 0
     except Exception as error:  # akış ya da model hatası: dosyalar değişmedi; özet yine yazılır
@@ -990,6 +994,9 @@ def main(argv: list[str] | None = None) -> int:
                    "error": f"{type(error).__name__}: {error}"[:500]}
         if getattr(proposer, "last", None):  # son model cevabı neden kullanılamadı: bitiş nedeni, belirteç sayıları
             summary["answer"] = proposer.last
+        code = 1
+    if filter_error:
+        summary["filter_error"] = filter_error
         code = 1
     if args.arsiv:  # arşiv kayıttan türetilir: sınıflama düşse de önceki satırlar işlenir
         from vela.causal import headline_archive
