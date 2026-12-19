@@ -1,6 +1,8 @@
 // Haberler → Haber arşivi (G-784, Yağız 18.12: "haber kısmına arşiv ekleyelim ve kodu olan haberlerin içi
 // açılmasın şimdilik ama tarih sıralamayla orda dursun"). Veri paketindeki sınıflanmış başlıklar en yeni üstte;
 // her başlık kendi satırı, satırın içi (özet, aynı olayın diğer başlıkları) açılmaz. Süzme sunucuda (news_api.py).
+// G-826: başlığın olayını kaç kuruluşun yazdığı sütunda; "En az N kuruluş" süzgeci (önem kuralı, G-819) varsayılan
+// kapalı, seçim saklanır; modelin "Sadece önemli" süzgecinden ayrıdır.
 // G-803: arşivin içerik listesindeki tarama durumu (sorunlu kaynaklar, kaydın eksik olduğu dönemler) üstte uyarı
 // kutusu olur; sorun yoksa görünmez.
 
@@ -18,6 +20,15 @@ const MISSING = {
 const page = { request: 0, shown: 0, filled: false, period: 'day', summaryRequest: 0 };
 const SVG = 'http://www.w3.org/2000/svg';
 const OTHER_TYPES = '_diger_turler';
+const WIDE_KEY = 'vela.haberArsiviGenis';
+
+function storedWide() {
+  try { return localStorage.getItem(WIDE_KEY) === '1'; } catch { return false; }
+}
+
+function storeWide(on) {
+  try { localStorage.setItem(WIDE_KEY, on ? '1' : '0'); } catch { /* saklanamazsa sadece bu açılışta geçerli */ }
+}
 
 // --- Özet grafik (Yağız 18.12): dönem başına önemli başlık sayısı, olay türüne göre yığılmış çubuk -------------------
 
@@ -172,8 +183,9 @@ function archiveRow(row) {
   title.append(link);
   const source = element('td', 'soluk-not', row.source);
   source.setAttribute('translate', 'no'); // kaynak adı veridir
+  const orgs = element('td', 'kurulus', row.orgs ? String(row.orgs) : '');
   tr.append(element('td', 'gun', newsTime(row.time)), element('td', '', row.type_title),
-    element('td', 'soluk-not', row.region_title), source, title);
+    element('td', 'soluk-not', row.region_title), source, orgs, title);
   return tr;
 }
 
@@ -187,7 +199,7 @@ function fillFilters(data) {
 
 function message(text) {
   const cell = element('td', 'soluk-not', text);
-  cell.colSpan = 5;
+  cell.colSpan = 6;
   const tr = element('tr');
   tr.append(cell);
   return tr;
@@ -198,6 +210,7 @@ async function load({ more = false } = {}) {
   const params = {
     q: $('haber-arsivi-ara').value.trim(), type: $('haber-arsivi-tur').value, region: $('haber-arsivi-bolge').value,
     source: $('haber-arsivi-kaynak').value, important: $('haber-arsivi-onemli').checked,
+    wide: $('haber-arsivi-genis').checked,
     since: $('haber-arsivi-baslangic').value, until: $('haber-arsivi-bitis').value, limit: STEP,
     offset: more ? page.shown : 0,
   };
@@ -206,6 +219,7 @@ async function load({ more = false } = {}) {
     if (mine !== page.request) return;
     fillFilters(data);
     if (!more) drawScanStatus(data.status);
+    if (data.wide_orgs) $('haber-arsivi-genis-etiket').querySelector('span').textContent = `En az ${data.wide_orgs} kuruluş`;
     const body = $('haber-arsivi-tablosu').querySelector('tbody');
     page.shown = (more ? page.shown : 0) + data.rows.length; // "Daha eski başlıklar": sonraki sayfa alta eklenir
     if (data.missing) body.replaceChildren(message(MISSING[data.missing] ?? data.missing));
@@ -250,6 +264,8 @@ export function setupNewsArchivePage() {
   let timer = null;
   $('haber-arsivi-ara').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(load, 250); });
   $('haber-arsivi-ara').addEventListener('keydown', (event) => event.stopPropagation()); // harfler grafik kısayoluna gitmesin
+  $('haber-arsivi-genis').checked = storedWide();
+  $('haber-arsivi-genis').addEventListener('change', (event) => storeWide(event.target.checked));
   for (const id of ['haber-arsivi-tur', 'haber-arsivi-bolge', 'haber-arsivi-kaynak', 'haber-arsivi-onemli',
-    'haber-arsivi-baslangic', 'haber-arsivi-bitis']) $(id).addEventListener('change', () => load());
+    'haber-arsivi-genis',    'haber-arsivi-baslangic', 'haber-arsivi-bitis']) $(id).addEventListener('change', () => load());
 }

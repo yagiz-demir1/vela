@@ -139,7 +139,7 @@ Yağız'ın isteği: RSS akışları günde birkaç kez taransın, her başlık 
 
 ### Haber sınıflaması ve Gemini harcaması (Yağız 18.12)
 
-Yağız'ın sırası (gerekçe ve bilinen sınırlar `KARARLAR.md`, 19.12): A) Wikipedia doldurmasından önce bitecekler: G-813 (ayrı anahtar ve harcama defteri; bitti), G-814 (tarama Flex katmanında; bitti), G-815 (Wikipedia doldurması Batch API ile; bitti), G-821 (bekleyen başlıklar Batch API ile; bitti), G-816 (ön filtre, haber başlıkları; bitti), G-822 (ön filtre, Wikipedia; bitti), G-817 (test seti ve doğruluk ölçümü; bitti), G-823 (yeni türler ve istem düzeltmeleri; bitti), G-818 (nadir türlere ikinci soru, eşzamanlı yollar; bitti), G-824 (ikinci soru, başlıkların batch yolu; bitti), G-825 (ikinci soru, Wikipedia batch yolu; bitti), G-819 (önem kuralı; bitti). B) Doldurma bir görev değil, çalıştırmadır (19.12'de bitti; sonuçlar `KARARLAR.md`): Yağız yeni projenin harcama sınırını koyunca önce yeni istemin doğruluğu ölçülür (G-817'nin komutu; eskisinden düşükse istem geri alınır), sonra bekleyen başlıklar sınıflanır, sonra Wikipedia kaydı 2005'ten doldurulur (batch). C) Sonra sırayla G-799 (bitti), G-804, G-803 (bitti), G-826 (G-819'un devamı: kuruluş sayısı sekmede), G-782. D) G-820 (tarama gözcüsü ve 6 saat uyarısı; bitti. Dış zamanlayıcı 11.12'den beri kurulu). Her görev ayrı öneri; birleştirme Yağız'ın onayıyla. Yağız'ın 2. ve 4. maddesi görev boyu kuralı yüzünden bölündü (G-814 + G-815 + G-821, G-817 + G-823 + G-818 + G-824 + G-825).
+Yağız'ın sırası (gerekçe ve bilinen sınırlar `KARARLAR.md`, 19.12): A) Wikipedia doldurmasından önce bitecekler: G-813 (ayrı anahtar ve harcama defteri; bitti), G-814 (tarama Flex katmanında; bitti), G-815 (Wikipedia doldurması Batch API ile; bitti), G-821 (bekleyen başlıklar Batch API ile; bitti), G-816 (ön filtre, haber başlıkları; bitti), G-822 (ön filtre, Wikipedia; bitti), G-817 (test seti ve doğruluk ölçümü; bitti), G-823 (yeni türler ve istem düzeltmeleri; bitti), G-818 (nadir türlere ikinci soru, eşzamanlı yollar; bitti), G-824 (ikinci soru, başlıkların batch yolu; bitti), G-825 (ikinci soru, Wikipedia batch yolu; bitti), G-819 (önem kuralı; bitti). B) Doldurma bir görev değil, çalıştırmadır (19.12'de bitti; sonuçlar `KARARLAR.md`): Yağız yeni projenin harcama sınırını koyunca önce yeni istemin doğruluğu ölçülür (G-817'nin komutu; eskisinden düşükse istem geri alınır), sonra bekleyen başlıklar sınıflanır, sonra Wikipedia kaydı 2005'ten doldurulur (batch). C) Sonra sırayla G-799 (bitti), G-804, G-803 (bitti), G-826 (G-819'un devamı: kuruluş sayısı sekmede; bitti), G-782. D) G-820 (tarama gözcüsü ve 6 saat uyarısı; bitti. Dış zamanlayıcı 11.12'den beri kurulu). Her görev ayrı öneri; birleştirme Yağız'ın onayıyla. Yağız'ın 2. ve 4. maddesi görev boyu kuralı yüzünden bölündü (G-814 + G-815 + G-821, G-817 + G-823 + G-818 + G-824 + G-825).
 
 ## [ ] G-782: Haber olay türleri İlişki istatistiğinde neden olur
 
@@ -152,19 +152,6 @@ Yağız'ın sırası (gerekçe ve bilinen sınırlar `KARARLAR.md`, 19.12): A) W
 **Dokunulacak dosyalar:** `src/vela/data/panel.py`, `src/vela/causal/events.py`, ilgili testler
 
 **Kapsam dışı:** Eski haberlerin geriye dönük toplanması.
-
-## [ ] G-826: Haber arşivi sekmesi kuruluş sayısını gösterir ve "en az N kuruluş" süzgeci sunar
-
-**Hedef:** Haber arşivi sekmesinde başlığın olayını kaç kuruluşun yazdığı görünür ve liste önem kuralına (`headline_log.IMPORTANT_ORGS`) göre süzülebilir; modelin "önemli" süzgeci ayrı kalır.
-
-**Bitme şartı (test):**
-- `/api/news/archive` satırında kuruluş sayısı vardır; `wide=1` sadece olayı en az `IMPORTANT_ORGS` kuruluşun yazdığı başlıkları döner, `important=1` ile birlikte verilince ikisini de sağlayanları
-- Sekmede süzgeç kutusu vardır, varsayılan kapalıdır ve seçim saklanır (tarayıcı testi)
-- Kuruluş sayısı sütunundan önce yazılmış arşiv dosyasında süzgeç boş liste döner, hata vermez
-
-**Dokunulacak dosyalar:** `src/vela/web/news_api.py`, Haber arşivi sekmesinin sayfa dosyaları, ilgili testler
-
-**Kapsam dışı:** Grafik işaretlerinin, olay paketinin ve canlı haber akışının kurala geçmesi (Yağız'ın kararı gerekir; iki yöntemin ölçümü `KARARLAR.md`, 19.12, G-819).
 
 ## [ ] G-804: Olay istatistikleri kaydın eksik olduğu günleri ayırır
 
