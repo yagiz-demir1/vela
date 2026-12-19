@@ -117,18 +117,31 @@ def code_hash(code: str) -> str:
     return hashlib.sha256(code.encode("utf-8")).hexdigest()[:12]
 
 
+class AlreadyTracked(ValueError):
+    """Aynı strateji aynı sembollerde zaten açık takipte (G-810)."""
+
+
 def add_tracking(*, strategy_file: str, name: str, code: str, symbols: list[str], source: str,
                  now: datetime | None = None) -> dict[str, Any]:
-    """Yeni takip: kodun kopyası ve semboller saklanır. `source`: sembol ya da liste adı (ekranda gösterilir)."""
+    """Yeni takip: kodun kopyası ve semboller saklanır. `source`: sembol ya da liste adı (ekranda gösterilir).
+
+    G-810: aynı strateji (aynı dosya ya da aynı kod) aynı sembol kümesinde açık takipteyse `AlreadyTracked`;
+    durdurulmuş takip engel değildir (yeniden başlatılabilir, kayıtları ayrı tutulur)."""
     symbols = list(dict.fromkeys(s.strip() for s in symbols if s and s.strip()))
     if not symbols:
         raise ValueError("Takip için en az bir sembol gerekir.")
     if len(symbols) > MAX_SYMBOLS:
         raise ValueError(f"Bir takipte en fazla {MAX_SYMBOLS} sembol olabilir ({source}: {len(symbols)}).")
     data = _read_store()
+    digest = code_hash(code)
+    for other in data["takipler"]:
+        same_strategy = other["strategy_file"] == strategy_file or other["code_hash"] == digest
+        if other.get("active") and same_strategy and set(other["symbols"]) == set(symbols):
+            raise AlreadyTracked(f"{name} bu listede zaten takipte ({other['source']}, "
+                                 f"{other['created_at'][:10]} başladı).")
     tracking = {
         "id": int(data["next_id"]), "strategy_file": strategy_file, "name": name, "code": code,
-        "code_hash": code_hash(code), "symbols": symbols, "source": source,
+        "code_hash": digest, "symbols": symbols, "source": source,
         "created_at": _now(now).isoformat(timespec="seconds"), "active": True, "stopped_at": None,
     }
     data["next_id"] = tracking["id"] + 1
@@ -339,21 +352,25 @@ def trades(rows: pd.DataFrame) -> list[dict[str, Any]]:
 
 
 def summary(tracking: dict[str, Any], rows: pd.DataFrame | None = None) -> dict[str, Any]:
-    """Veri okumadan, sadece günlükten: gün sayısı, kağıt getiri (sembol ortalaması), pozisyondakiler, işlem sayısı."""
+    """Veri okumadan, sadece günlükten: gün sayısı, kağıt getiri (sembol ortalaması), pozisyondakiler, işlem sayısı.
+
+    `bench_return` (G-810): al-tut, ilk kayıtlı kapanıştan son kayıtlıya, kağıt getiriyle aynı günlük zincirle
+    (maliyetsiz), sembol ortalaması."""
     if rows is None:
         rows = read_journal(tracking["id"])
     base = {key: tracking[key] for key in ("id", "name", "strategy_file", "symbols", "source", "created_at",
                                            "active", "stopped_at", "code_hash")}
     if rows.empty:
-        return {**base, "days": 0, "first": None, "last": None, "paper_return": None, "in_position": 0,
-                "trades": 0, "late_days": 0}
-    returns, in_position = [], 0
+        return {**base, "days": 0, "first": None, "last": None, "paper_return": None, "bench_return": None,
+                "in_position": 0, "trades": 0, "late_days": 0}
+    returns, bench, in_position = [], [], 0
     for symbol, group in rows.groupby("symbol", sort=False):
         positions, price_returns = paper_series(group)
         returns.append(_chain(positions, price_returns, trade_cost_bps(symbol) / 10_000))
+        bench.append(float(np.prod(1.0 + price_returns[1:]) - 1.0))
         in_position += int(positions[-1] != 0)
     return {**base, "days": int(rows["date"].nunique()), "first": rows["date"].min(), "last": rows["date"].max(),
-            "paper_return": float(np.mean(returns)), "in_position": in_position, "trades": len(trades(rows)),
+            "paper_return": float(np.mean(returns)), "bench_return": float(np.mean(bench)), "in_position": in_position, "trades": len(trades(rows)),
             "late_days": int(rows.loc[rows["late"], "date"].nunique())}
 
 

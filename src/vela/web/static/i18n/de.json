@@ -2685,7 +2685,16 @@
     "S&P 500 (vadeli)": "S&P 500 (Futures)",
     "NASDAQ-100 (vadeli)": "NASDAQ-100 (Futures)",
     "Dow Jones (vadeli)": "Dow Jones (Futures)",
-    "Russell 2000 (vadeli)": "Russell 2000 (Futures)"
+    "Russell 2000 (vadeli)": "Russell 2000 (Futures)",
+    "Açık takipler (sanal portföy)": "Offene Verfolgungen (virtuelles Portfolio)",
+    "Strateji getirisi": "Strategierendite",
+    "Kaydedilen kesinleşmiş gün sayısı": "Anzahl der erfassten endgültigen Tage",
+    "\"Takibe al\" stratejinin sinyalini her gün kapanıştan sonra, o güne kadarki veriyle kaydeder (kağıt işlem; gerçek emir yok). 1–3 aylık iyi sonuç kanıt sayılmaz; kötü sonuç erken bir uyarıdır.": "\"Verfolgen\" zeichnet das Signal der Strategie jeden Tag nach Handelsschluss auf, nur mit den Daten bis zu diesem Tag (Papierhandel; keine echten Orders). Ein gutes Ergebnis über 1–3 Monate ist kein Beweis; ein schlechtes Ergebnis ist eine frühe Warnung.",
+    "Başlat": "Starten",
+    "Vazgeç": "Abbrechen",
+    "Takip edilecek liste": "Zu verfolgende Liste",
+    "Açık takip yok. Kayıtlı bir stratejide \"Takibe al\"a bas.": "Keine offenen Verfolgungen. Drücke bei einer gespeicherten Strategie auf \"Verfolgen\".",
+    "Bu stratejinin keşif listesi yok; bir liste seçin.": "Diese Strategie hat keine Entdeckungsliste; wähle eine Liste."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -3451,6 +3460,9 @@
     "İlk {} olay gösteriliyor": "Erste {1} Ereignisse angezeigt",
     "{} önemli başlık": "{1} wichtige Schlagzeilen",
     "{} ({} sembol)": "{1} ({2} Symbole)",
-    "Bilinmeyen varlık türü: {}": "Unbekannte Anlageklasse: {1}"
+    "Bilinmeyen varlık türü: {}": "Unbekannte Anlageklasse: {1}",
+    "Keşif listesi: {}": "Entdeckungsliste: {1}",
+    "Takip başladı: {} · {}": "Verfolgung gestartet: {1} · {2}",
+    "{} bu listede zaten takipte ({}, {} başladı).": "{1} wird auf dieser Liste bereits verfolgt ({2}, gestartet am {3})."
   }
 }

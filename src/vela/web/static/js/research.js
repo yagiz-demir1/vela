@@ -14,7 +14,7 @@ import { locale } from './i18n.js';
 import { openCrossTest } from './cross-test.js';
 import { loadUniverses, setupSymbolPicker, universeRequest } from './research-symbols.js';
 import { maximizeButton, reportSections, setReportBig, setupReportKeys } from './research-report.js';
-import { loadSavedList, saveRow, setupSavedList } from './research-saved.js';
+import { loadSavedList, loadTrackings, saveRow, setupSavedList } from './research-saved.js';
 
 const POLL_MS = 2000;
 const CONFIRM_MS = 4000;
@@ -39,7 +39,7 @@ const capital = (text) => text.charAt(0).toLocaleUpperCase('tr-TR') + text.slice
 // --- Sayfa geçişi (pages.js) -----------------------------------------------------
 
 async function openPage() {
-  await Promise.all([loadKeys(), loadUniverses(), loadSavedList()]);
+  await Promise.all([loadKeys(), loadUniverses(), loadSavedList(), loadTrackings()]);
   if (page.sessionId === null) {
     const sessions = await fetchResearchSessions().catch(() => []);
     // Bu arada yeni araştırma başlatıldıysa (page.sessionId doldu) eski oturuma dönülmez.

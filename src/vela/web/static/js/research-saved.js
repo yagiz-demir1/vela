@@ -2,10 +2,16 @@
 // tarafında birikir ve oradan Çapraz teste ya da atölyeye gönderilir. Kayıt atölyedeki kayıtlı stratejilerle aynı
 // klasördedir (`/api/strategies`). Adayın keşif listesi kodun başına yorum olarak yazılır (sunucu
 // `saved_strategies.discovery_of` aynı biçimi okur): çapraz test o sembolleri sayıma katmaz.
+// G-810 (Yağız 18.12): her satırda "Takibe al" stratejiyi keşif listesiyle ya da seçilen listeyle kağıt işlem kaydına
+// sokar (`/api/paper`, forward/paper.py); altta açık takiplerin kısa özeti ve "Durdur". Kağıt işlem ekranı geri gelmez.
 
-import { fetchSavedStrategies, fetchSavedStrategy, saveStrategy, deleteSavedStrategy } from './api.js';
-import { $, element, confirmFirst } from './dom.js';
+import {
+  fetchSavedStrategies, fetchSavedStrategy, saveStrategy, deleteSavedStrategy, fetchPaper, startPaper, setPaperActive,
+  fetchUniverses,
+} from './api.js';
+import { $, element, confirmFirst, messageRow } from './dom.js';
 import { locale } from './i18n.js';
+import { percent, tone } from './format.js';
 import { openSavedInCrossTest } from './cross-test.js';
 
 const HEADER = '# Keşif listesi: ';
@@ -71,6 +77,7 @@ export async function loadSavedList() {
     list.translate = false;
     const actions = element('td', 'kayit-dugmeleri');
     actions.append(
+      smallButton('Takibe al', () => pickTrackingList(item, actions)),
       smallButton('Çapraz test', () => openSavedInCrossTest(item.file)),
       smallButton('Atölyede aç', async () => {
         try {
@@ -91,6 +98,94 @@ export async function loadSavedList() {
       }),
     );
     row.append(name, list, element('td', '', savedDay(item.updated_at)), actions);
+    return row;
+  }));
+}
+
+const DISCOVERY = '__kesif';
+
+/** "Takibe al": satırın düğmeleri yerine liste seçimi (keşif listesi önce), "Başlat" ve "Vazgeç". */
+async function pickTrackingList(item, cell) {
+  const buttons = [...cell.childNodes];
+  const restore = () => cell.replaceChildren(...buttons);
+  const select = element('select', 'kucuk-kontrol takip-listesi');
+  select.setAttribute('aria-label', 'Takip edilecek liste');
+  if (item.discovery?.length) {
+    const option = new Option(`Keşif listesi: ${item.discovery_name ?? '–'}`, DISCOVERY);
+    option.translate = false;
+    select.append(option);
+  }
+  try {
+    for (const universe of await fetchUniverses()) {
+      if (universe.count > 0) select.append(new Option(`${universe.name} (${universe.count})`, universe.name));
+    }
+  } catch (error) {
+    trackingStatus(error.message);
+  }
+  const start = smallButton('Başlat', async () => {
+    const body = select.value === DISCOVERY
+      ? { strategy: item.file, discovery: true } : { strategy: item.file, universe: select.value };
+    try {
+      const tracking = await startPaper(body);
+      trackingStatus(`Takip başladı: ${tracking.name} · ${tracking.source}`);
+      restore();
+      loadTrackings();
+    } catch (error) {
+      trackingStatus(error.message);
+    }
+  });
+  start.disabled = !select.options.length;
+  const wrapper = element('span', 'takip-secimi');
+  wrapper.append(select, start, smallButton('Vazgeç', restore));
+  cell.replaceChildren(wrapper);
+}
+
+function trackingStatus(text) {
+  $('takip-durum').textContent = text;
+}
+
+/** Değer hücresi: yüzde, renkli; eksikse "–". */
+function returnCell(value) {
+  return element('td', `sayi ${tone(value)}`.trim(), percent(value, true));
+}
+
+/** "Açık takipler": başlangıç, gün, strateji ve al-tut getirisi, fark; her satırda "Durdur". */
+export async function loadTrackings() {
+  const body = $('acik-takipler').querySelector('tbody');
+  let items;
+  try {
+    items = (await fetchPaper()).trackings.filter((item) => item.active);
+  } catch (error) {
+    body.replaceChildren(messageRow(error.message, 8));
+    return;
+  }
+  if (!items.length) {
+    body.replaceChildren(messageRow('Açık takip yok. Kayıtlı bir stratejide "Takibe al"a bas.', 8));
+    return;
+  }
+  body.replaceChildren(...items.map((item) => {
+    const row = element('tr');
+    row.dataset.takip = String(item.id);
+    const name = element('td', '', item.name);
+    name.translate = false;
+    const list = element('td', '', item.source);
+    list.translate = false;
+    const difference = item.paper_return == null || item.bench_return == null
+      ? null : item.paper_return - item.bench_return;
+    const stop = smallButton('Durdur', async (button) => {
+      if (!confirmFirst(button, 'Emin misin?')) return;
+      try {
+        await setPaperActive(item.id, false);
+        trackingStatus('');
+      } catch (error) {
+        trackingStatus(error.message);
+      }
+      loadTrackings();
+    });
+    const actions = element('td', 'kayit-dugmeleri');
+    actions.append(stop);
+    row.append(name, list, element('td', '', savedDay(item.created_at)), element('td', 'sayi', String(item.days)),
+      returnCell(item.paper_return), returnCell(item.bench_return), returnCell(difference), actions);
     return row;
   }));
 }

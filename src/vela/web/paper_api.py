@@ -1,7 +1,9 @@
 """Kağıt işlem API'si (07.12; kayıt ve hesap `vela.forward.paper`).
 
 - `GET /api/paper`: takipler ve günlükten özetleri (veri okumaz).
-- `POST /api/paper` `{"strategy": dosya, "symbol"?: str, "universe"?: liste adı}`: takip başlar (kod kopyalanır).
+- `POST /api/paper` `{"strategy": dosya, "symbol"?: str, "universe"?: liste adı, "discovery"?: bool}`: takip başlar (kod
+  kopyalanır). `discovery` (G-810): stratejinin keşif listesindeki semboller. Aynı strateji aynı sembollerde açık
+  takipteyse 409.
 - `POST /api/paper/check`: açık takiplerin kesinleşmiş yeni günleri kaydedilir. Ekran açılışta ve saatte bir çağırır.
 - `GET /api/paper/{id}`: ayrıntı ve aynı kodun bugünkü veriyle backtesti (aynı günlerde), işlemler, uyuşmayan günler.
 - `POST /api/paper/{id}/active` `{"active": bool}`, `DELETE /api/paper/{id}`.
@@ -35,6 +37,7 @@ class PaperSpec(BaseModel):
     strategy: str = Field(min_length=1, max_length=120)
     symbol: str | None = Field(default=None, max_length=40)
     universe: str | None = Field(default=None, max_length=120)
+    discovery: bool = False  # G-810: Strateji fikirlerinde bulunduğu liste (kodun ilk satırı)
 
 
 class Active(BaseModel):
@@ -79,7 +82,12 @@ def register_paper_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             saved = saved_strategies.load_strategy(body.strategy)
         except (KeyError, OSError, ValueError):
             raise HTTPException(404, f"Kayıtlı strateji bulunamadı: {body.strategy}") from None
-        if body.universe:
+        if body.discovery:
+            symbols = saved.get("discovery") or []
+            if not symbols:
+                raise HTTPException(400, "Bu stratejinin keşif listesi yok; bir liste seçin.")
+            source = saved.get("discovery_name") or "Keşif listesi"
+        elif body.universe:
             symbols = watchlists.load_watchlists().get(body.universe)
             if not symbols:
                 raise HTTPException(400, f"Bilinmeyen ya da boş liste: {body.universe}")
@@ -92,6 +100,8 @@ def register_paper_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         try:
             tracking = paper.add_tracking(strategy_file=saved["file"], name=saved["name"], code=saved["code"],
                                           symbols=symbols, source=source, now=now())
+        except paper.AlreadyTracked as exc:
+            raise HTTPException(409, str(exc)) from None
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
         return _with_code_note(paper.summary(tracking))

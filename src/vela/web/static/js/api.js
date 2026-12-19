@@ -278,6 +278,9 @@ export const markAlarmEventsSeen = () => sendJson('POST', '/api/alarms/events/se
 // 07.12: kağıt işlem kaydı (kendi stratejilerin gerçek zamanlı sinyali; paper_api.py).
 export const fetchPaper = () => getJson('/api/paper');
 export const checkPaper = () => sendJson('POST', '/api/paper/check');
+// G-810: Strateji fikirlerinden takibe alma ({strategy, discovery} ya da {strategy, universe}) ve durdurma.
+export const startPaper = (body) => sendJson('POST', '/api/paper', body);
+export const setPaperActive = (id, active) => sendJson('POST', `/api/paper/${encodeURIComponent(id)}/active`, { active });
 
 // 06.12: kendi göstergeleri (G-132 hesabı; kod sunucuda ayrı süreçte çalışır).
 export const fetchCustomIndicators = () => getJson('/api/custom-indicators');

@@ -503,6 +503,10 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 #strateji-kaydet[data-onay="bekliyor"], #kayitli-tablosu button[data-onay="bekliyor"] { color: #fff; background: #6b1f1f; border-color: #6b1f1f; }
 #kayitli-tablosu td:last-child { display: flex; gap: 6px; justify-content: flex-end; }
 #kayitli-tablosu .dugme { padding: 3px 9px; font-size: 12px; }
+/* G-810: Strateji fikirlerinde takibe alma ve açık takipler */
+#acik-takipler tbody tr { cursor: default; }
+.takip-secimi { display: inline-flex; gap: 4px; align-items: center; }
+.takip-secimi select { max-width: 180px; }
 .strateji-durum[data-durum="bilgi"] { color: var(--ikincil); }
 
 /* Gösterge ayarları penceresi (G-104) */

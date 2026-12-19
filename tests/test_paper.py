@@ -209,3 +209,40 @@ def test_api_errors(client):
                        headers={"Origin": "https://kotu.example"}).status_code == 403
     assert client.get("/api/paper/99").status_code == 404
     assert client.delete("/api/paper/99", headers=OWN).status_code == 404
+
+
+# --- G-810: Strateji fikirlerinden takibe alma ---
+
+DISCOVERY = "# Keşif listesi: Kağıt listesi | AAPL, MSFT\n" + HONEST
+
+
+def test_summary_has_buy_and_hold_return_from_first_recorded_close():
+    """G-810: özet al-tut getirisini de verir (ilk kayıtlı kapanıştan son kayıtlıya, sembol ortalaması)."""
+    tracking = track(symbols=("AAPL", "MSFT"), created="2026-11-02 12:00")
+    paper.record_tracking(tracking, lambda s: frame(s), runner, now=utc("2026-12-01 23:00"))
+    rows = paper.read_journal(tracking["id"])
+    expected = np.mean([g["close"].iloc[-1] / g["close"].iloc[0] - 1 for _, g in rows.groupby("symbol")])
+    item = paper.summary(tracking)
+    assert item["bench_return"] == pytest.approx(expected)
+    assert paper.summary(track(created="2026-12-07 12:00"))["bench_return"] is None  # henüz gün yok
+
+
+def test_same_strategy_cannot_be_tracked_twice_on_the_same_symbols():
+    """G-810: aynı strateji aynı sembollerde ikinci kez takibe alınamaz; durdurulmuşsa yeniden alınabilir."""
+    first = track(symbols=("AAPL", "MSFT"))
+    with pytest.raises(paper.AlreadyTracked):
+        track(symbols=("MSFT", "AAPL"))
+    track(symbols=("AAPL",))  # başka sembol kümesi serbest
+    paper.set_active(first["id"], False)
+    track(symbols=("AAPL", "MSFT"))
+
+
+def test_api_tracks_saved_strategy_on_its_discovery_list(client):
+    file = saved_strategies.save_strategy(DISCOVERY, name="Keşifli")["file"]
+    started = client.post("/api/paper", json={"strategy": file, "discovery": True}, headers=OWN)
+    assert started.status_code == 200, started.text
+    assert started.json()["symbols"] == ["AAPL", "MSFT"] and started.json()["source"] == "Kağıt listesi"
+    again = client.post("/api/paper", json={"strategy": file, "discovery": True}, headers=OWN)
+    assert again.status_code == 409 and "zaten takipte" in again.json()["detail"]
+    plain = saved_strategies.list_strategies()[-1]["file"]  # keşif satırı olmayan strateji
+    assert client.post("/api/paper", json={"strategy": plain, "discovery": True}, headers=OWN).status_code == 400
