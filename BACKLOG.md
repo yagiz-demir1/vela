@@ -149,20 +149,7 @@ Yağız'ın isteği: RSS akışları günde birkaç kez taransın, her başlık 
 
 ### Haber sınıflaması ve Gemini harcaması (Yağız 18.12)
 
-Yağız'ın sırası (gerekçe ve bilinen sınırlar `KARARLAR.md`, 19.12): A) Wikipedia doldurmasından önce bitecekler: G-813 (ayrı anahtar ve harcama defteri; bitti), G-814, G-815, G-816, G-817, G-818, G-819. B) Doldurma bir görev değil, çalıştırmadır: Yağız yeni projenin harcama sınırını koyunca önce bekleyen başlıklar sınıflanır, sonra Wikipedia kaydı 2005'ten doldurulur (batch). C) Sonra sırayla G-799, G-804, G-803, G-782. D) G-820 bağımsızdır. Her görev ayrı öneri; birleştirme Yağız'ın onayıyla. Yağız'ın 2. ve 4. maddesi görev boyu kuralı yüzünden ikişer göreve bölündü (G-814 + G-815, G-817 + G-818).
-
-## [ ] G-814: Haber taraması Flex katmanında çalışır
-
-**Hedef:** 4 saatlik haber taramasının istekleri Gemini'nin Flex katmanında gider (Yağız'ın notu: yarı fiyat, cevap dakikalar içinde; `service_tier`). Alanın doğru değeri ve destekleyen modeller işe başlarken resmi belgeden doğrulanır. Önce G-813 bitmeli.
-
-**Bitme şartı (test):**
-- Haber taramasının isteğinde katman alanı vardır; strateji fikirlerinin isteklerinde yoktur
-- Flex isteği reddedilirse tam fiyatlı istek gönderilmez: kalan başlıklar bekleyen olarak yazılır (G-800) ve neden özete girer
-- Özet ve harcama defteri satırı katmanı ve belirteç sayılarını taşır; maliyet katmanın fiyat çarpanıyla hesaplanır (çarpan fiyat tablosunda, kaynağıyla)
-
-**Dokunulacak dosyalar:** `src/vela/research/gemini.py`, `src/vela/research/cost.py`, `src/vela/research/spend.py`, `src/vela/causal/headline_log.py`, ilgili testler
-
-**Kapsam dışı:** Batch (G-815); Wikipedia kaydı.
+Yağız'ın sırası (gerekçe ve bilinen sınırlar `KARARLAR.md`, 19.12): A) Wikipedia doldurmasından önce bitecekler: G-813 (ayrı anahtar ve harcama defteri; bitti), G-814 (tarama Flex katmanında; bitti), G-815, G-816, G-817, G-818, G-819. B) Doldurma bir görev değil, çalıştırmadır: Yağız yeni projenin harcama sınırını koyunca önce bekleyen başlıklar sınıflanır, sonra Wikipedia kaydı 2005'ten doldurulur (batch). C) Sonra sırayla G-799, G-804, G-803, G-782. D) G-820 bağımsızdır. Her görev ayrı öneri; birleştirme Yağız'ın onayıyla. Yağız'ın 2. ve 4. maddesi görev boyu kuralı yüzünden ikişer göreve bölündü (G-814 + G-815, G-817 + G-818).
 
 ## [ ] G-815: Wikipedia doldurması ve bekleyen başlıklar Batch API ile sınıflanır
 

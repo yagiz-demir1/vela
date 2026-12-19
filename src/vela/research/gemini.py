@@ -6,6 +6,7 @@ anahtar yer almaz.
 """
 
 import json
+import math
 import os
 import re
 import time
@@ -39,6 +40,19 @@ JSON_WORDS = ("responsejsonschema", "responsemimetype", "response_json_schema", 
 MAX_ATTEMPTS = 8
 RETRY_WAIT = 5.0
 REQUEST_TIMEOUT = 180
+# Flex katmanı (G-814, Yağız 18.12; kaynak `cost.TIERS`'ın yanında): gövdede `service_tier: "flex"`, Standart fiyatın
+# yarısı. Cevap dakikalar sürebilir (hedef 1-15 dk), kapasite yoksa istek 503 ya da 429 ile reddedilir ve sunucu
+# Standart'a düşürmez. İstemci de düşürmez: kısa aralıklarla `FLEX_ATTEMPTS` kez dener, sonra `Unreachable` (çağıran işi
+# bekletir). Süresinde gelmeyen cevap (istemci zaman aşımı ya da sunucunun 504'ü) yeniden sorulmaz.
+FLEX = "flex"
+FLEX_MODELS = ["gemini-3.8-flash", "gemini-3-flash-preview"]  # belgede Flex'i destekleyen ve fiyatı tabloda olan modeller
+FLEX_TIMEOUT = 600  # sunucunun varsayılan bekleme süresi
+FLEX_ATTEMPTS = 3
+FLEX_WAIT = 10.0  # ilk yeniden denemeden önce; her denemede ikiye katlanır
+FLEX_WORDS = ("service_tier", "service tier", "servicetier", "flex")  # katmanı reddeden 400 cevabı
+SERVER_MARGIN = 5  # `X-Server-Timeout` istemcinin bekleme süresinden bu kadar kısa: sunucu önce vazgeçsin
+BUDGET_MIN = 30  # süre bütçesinden bundan az kaldıysa yeni istek gönderilmez
+LATE = "Flex cevabı {seconds} saniyede gelmedi; yeniden sorulmadı, iş bekliyor."
 CODE_BLOCK = re.compile(r"```(?:python|py)?[ \t]*\n(.*?)```", re.S)
 
 # Cevap dili (G-215, Yağız 11.12): arayüz English seçiliyse Gemini'nin yazdığı metinler de İngilizce gelir. Sayfa dili
@@ -192,12 +206,18 @@ class GeminiProposer:
 
     strong=True (G-153, "Güçlü model (ücretli)"): bütün istekler ücretli anahtarla güçlü modele gider
     (`strong_model`, yoksa `VELA_GUCLU_MODEL`, yoksa `DEFAULT_STRONG_MODEL`); ücretsiz modele düşülmez.
+
+    tier (G-814): isteklerin katmanı (`FLEX`); verilmezse alan gönderilmez (Standart). budget: ilk istekten itibaren
+    modele ayrılan saniye; her isteğin bekleme süresi kalanla sınırlanır, `BUDGET_MIN`'den az kalınca istek gönderilmez
+    (`Unreachable`). `waited`: isteklerde ve yeniden deneme beklemelerinde geçen toplam saniye. clock testlerde
+    değiştirilir.
     """
 
     def __init__(self, keys: dict, models: list[str] | None = None, paid_model: str | None = None,
                  opener=urllib.request.urlopen, sleep=time.sleep, *, strong: bool = False,
                  strong_model: str | None = None, paid_fallback: bool = True, language: str | None = None,
-                 search: bool = False, output_tokens: int | None = None, thinking: str | None = None):
+                 search: bool = False, output_tokens: int | None = None, thinking: str | None = None,
+                 tier: str | None = None, budget: float | None = None, clock=time.monotonic):
         if not keys.get("free"):
             raise QuotaExhausted("Gemini anahtarı yok: anahtarlar.env dosyasına GEMINI_API_KEY yaz.")
         self._strong = strong
@@ -217,7 +237,8 @@ class GeminiProposer:
             self._routes = [(model, keys["paid"], True)]
         else:
             env_models = [m.strip() for m in os.environ.get("VELA_ARASTIRMA_MODELLERI", "").split(",") if m.strip()]
-            self._routes = [(model, keys["free"], False) for model in (models or env_models or DEFAULT_MODELS)]
+            default = FLEX_MODELS if tier == FLEX else DEFAULT_MODELS
+            self._routes = [(model, keys["free"], False) for model in (models or env_models or default)]
             if keys.get("paid") and paid_fallback:  # G-155: döngüde varsayılan kapalı
                 self._routes.append((paid_model or DEFAULT_PAID_MODEL, keys["paid"], True))
         self._route = 0
@@ -228,6 +249,9 @@ class GeminiProposer:
         self._no_thinking: set[str] = set()  # düşünme düzeyini reddeden modeller (düzeysiz çalışır)
         self._opener = opener
         self._sleep = sleep
+        self._tier, self._budget, self._clock = tier, budget, clock
+        self._started: float | None = None  # ilk isteğin zamanı (süre bütçesi buradan sayılır)
+        self.waited = 0.0
         self.usage = {"paid_requests": 0}
         # G-808: cevap gelen istekler, model (ve anahtar) bazında: {etiket: {"model", "paid", "requests", "input",
         # "output", "thoughts"}}. Maliyet `cost_summary`'de fiyat tablosundan (`vela.research.cost`).
@@ -277,29 +301,57 @@ class GeminiProposer:
         body = {"contents": [{"role": "user", "parts": [{"text": prompt}]}], "generationConfig": config}
         if self._search:  # G-421: Google aramasıyla temellendirme (Gemini 3'te JSON şemasıyla birlikte kullanılabilir)
             body["tools"] = [{"google_search": {}}]
+        if self._tier:  # G-814: verilmezse alan gönderilmez (Standart)
+            body["service_tier"] = self._tier
         if self.language in LANGUAGE_RULES:  # G-215/G-450: istemdeki "Türkçe gerekçe" talimatı seçili dille çelişmesin
             name, rule = LANGUAGE_RULES[self.language]
             body["contents"][0]["parts"][0]["text"] = prompt.replace("Türkçe", name)
             body["systemInstruction"] = {"parts": [{"text": rule}]}
         return json.dumps(body).encode("utf-8")
 
+    def _left(self) -> float:
+        """Süre bütçesinden kalan saniye (bütçe yoksa sonsuz)."""
+        return math.inf if self._budget is None else self._budget - (self._clock() - self._started)
+
+    def _timeout(self) -> float:
+        """İsteğin bekleme süresi: Flex'te `FLEX_TIMEOUT`, yoksa `REQUEST_TIMEOUT`; süre bütçesinden kalanı aşmaz."""
+        left = self._left()
+        if left < BUDGET_MIN:
+            raise Unreachable("Bu çalışmada modele ayrılan süre doldu; kalan istekler sonraki çalışmaya kaldı.")
+        return min(FLEX_TIMEOUT if self._tier == FLEX else REQUEST_TIMEOUT, left)
+
+    def _shed(self, tries: int, reason: str) -> None:
+        """Flex isteği kabul edilmedi ya da ulaşmadı: `tries`'ıncı denemeden sonra bekler; denemeler ya da süre bittiyse
+        `Unreachable`. Tam fiyatlı (katmansız) istek hiç gönderilmez."""
+        wait = FLEX_WAIT * 2 ** (tries - 1)
+        if tries >= FLEX_ATTEMPTS or self._left() < wait + BUDGET_MIN:
+            raise Unreachable(f"Flex katmanı isteği kabul etmedi ({reason}); tam fiyata düşülmedi, iş bekliyor.") from None
+        self._sleep(wait)
+
     def _generate(self, prompt: str, schema: dict | None = None, thinking: str | None = None,
                   output_tokens: int | None = None) -> str:
         self.last = {}
         thinking = self._thinking or thinking
+        flex, shed = self._tier == FLEX, 0
+        if self._started is None:
+            self._started = self._clock()
         for _ in range(MAX_ATTEMPTS):
             if self._route >= len(self._routes):
                 raise QuotaExhausted("Kullanılabilir Gemini modeli kalmadı.")
             model, key, paid = self._routes[self._route]
             payload = self._payload(prompt, schema, model, thinking, output_tokens)
-            request = urllib.request.Request(API_URL.format(model=model), data=payload,
-                                             headers={"Content-Type": "application/json", "x-goog-api-key": key})
+            timeout = self._timeout()
+            headers = {"Content-Type": "application/json", "x-goog-api-key": key}
+            if flex:
+                headers["X-Server-Timeout"] = str(int(timeout) - SERVER_MARGIN)
+            request = urllib.request.Request(API_URL.format(model=model), data=payload, headers=headers)
             label = f"{model} (ücretli)" if paid else model
             self.usage[label] = self.usage.get(label, 0) + 1
             if paid:
                 self.usage["paid_requests"] += 1
+            begun = self._clock()
             try:
-                with self._opener(request, timeout=REQUEST_TIMEOUT) as response:
+                with self._opener(request, timeout=timeout) as response:
                     data = json.load(response)
                 candidate = (data.get("candidates") or [{}])[0] or {}
                 self._grounding = candidate.get("groundingMetadata") or {}
@@ -317,11 +369,20 @@ class GeminiProposer:
                     daily, delay = _classify_quota(detail)
                     if daily:
                         self._next_route()
+                    elif flex:  # Flex'te 429 "kapasite yok" da demektir: uzun beklenmez
+                        shed += 1
+                        self._shed(shed, "HTTP 429")
                     else:
                         self._sleep(min(delay + 2, 120))
                     continue
                 if error.code == 404:
                     self._next_route()
+                    continue
+                if error.code == 400 and flex and any(word in detail.lower() for word in FLEX_WORDS):
+                    self._route += 1  # model Flex'i desteklemiyor: sıradaki model, yine Flex ile
+                    if self._route >= len(self._routes):
+                        raise Unreachable(f"Flex katmanını kabul eden model kalmadı ({model}); tam fiyata düşülmedi, iş "
+                                          "bekliyor.") from None
                     continue
                 if error.code in (400, 402, 403) and any(word in detail.lower() for word in BILLING_WORDS):
                     raise QuotaExhausted("Ücretli Gemini kredisi bitti; araştırma durdu.") from None
@@ -335,18 +396,32 @@ class GeminiProposer:
                         and any(word in detail.lower() for word in JSON_WORDS)):
                     self._no_json.add(model)  # model ya da API JSON şemasını kabul etmedi: düz istemle tekrar
                     continue
+                if error.code == 504 and flex:  # sunucu `X-Server-Timeout` içinde cevap üretemedi
+                    raise Unreachable(LATE.format(seconds=round(timeout))) from None
+                if error.code >= 500 and flex:
+                    shed += 1
+                    self._shed(shed, f"HTTP {error.code}")
+                    continue
                 if error.code >= 500:
                     self._sleep(RETRY_WAIT)
                     continue
                 raise ModelError(f"Gemini hatası (HTTP {error.code}, {model}): {detail[:300]}") from None
-            except (urllib.error.URLError, TimeoutError, OSError):
+            except (urllib.error.URLError, TimeoutError, OSError) as error:
+                if flex and isinstance(getattr(error, "reason", error), TimeoutError):
+                    raise Unreachable(LATE.format(seconds=round(timeout))) from None
+                if flex:
+                    shed += 1
+                    self._shed(shed, type(error).__name__)
+                    continue
                 self._sleep(RETRY_WAIT)
                 continue
+            finally:
+                self.waited += self._clock() - begun
         raise Unreachable("Gemini birkaç denemede cevap vermedi; bağlantıyı kontrol et.")
 
     def _count_tokens(self, label: str, model: str, paid: bool, counts: dict) -> None:
         row = self.tokens.setdefault(label, {"model": model, "paid": paid, "requests": 0, "input": 0, "output": 0,
-                                             "thoughts": 0})
+                                             "thoughts": 0, **({"tier": self._tier} if self._tier else {})})
         row["requests"] += 1
         row["input"] += int(counts.get("promptTokenCount") or 0)
         row["output"] += int(counts.get("candidatesTokenCount") or 0)
@@ -358,7 +433,8 @@ class GeminiProposer:
         çıktı fiyatından ödenir."""
         models, total, unknown = {}, 0.0, []
         for label, row in self.tokens.items():
-            usd = cost.request_usd(row["model"], row["paid"], row["input"], row["output"] + row["thoughts"], day)
+            usd = cost.request_usd(row["model"], row["paid"], row["input"], row["output"] + row["thoughts"], day,
+                                   row.get("tier") or "standart")
             models[label] = {**row, "usd": usd}
             if usd is None:
                 unknown.append(row["model"])

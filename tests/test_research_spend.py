@@ -87,3 +87,28 @@ def test_ledger_trouble_is_reported_and_never_stops_the_run(tmp_path):
     (tmp_path / "klasor.csv").mkdir()  # defterin yerinde klasör var: yazılamaz
     result = spend.account(tmp_path / "klasor.csv", "haber", [_tokens()], STAMP, cap=100)
     assert result["tokens"]["usd"] == 2.0 and "işlenemedi" in result["spend"]["warning"]
+
+
+# --- Katman (G-814): Flex standart fiyatın yarısıdır; çarpan fiyat tablosunda ------------------------------------
+
+def test_tier_factor_is_in_the_price_table_with_its_source():
+    import inspect
+
+    assert cost.TIERS["standart"] == 1.0 and cost.TIERS["flex"] == 0.5
+    assert "https://ai.google.dev/gemini-api/docs/flex-inference" in inspect.getsource(cost)  # kaynak tablonun yanında
+    assert cost.request_usd("m-fiyatli", True, 1_000_000, 250_000, tier="flex") == 1.0  # standart 2 $'ın yarısı
+    assert cost.request_usd("m-fiyatli", True, 1_000_000, 250_000) == 2.0  # katman verilmezse standart
+    assert cost.request_usd("m-fiyatli", True, 1_000_000, 250_000, tier="yeni-katman") is None  # bilinmiyor, sıfır değil
+
+
+def test_rows_keep_the_tier_of_the_requests_and_price_them_with_its_factor(tmp_path, monkeypatch):
+    cheap = {"m-fiyatli": {**_tokens()["m-fiyatli"], "tier": "flex"}}
+    rows = spend.rows([cheap, _tokens(requests=2, sent=1_000_000, answer=0, thoughts=0)], "haber", STAMP)
+    assert [(row["tier"], row["requests"], row["usd"]) for row in rows] == [("flex", 10, 1.0), ("standart", 2, 1.0)]
+    assert spend.total(rows)["usd"] == 2.0
+    # fiyatı sonradan gelen modelin Flex satırı da okunurken yarı fiyatla sayılır
+    ledger = tmp_path / spend.NEWS_FILE
+    spend.record(ledger, spend.rows([{"m-yeni": {**_tokens("m-yeni")["m-yeni"], "tier": "flex"}}], "haber", STAMP))
+    assert spend.month([ledger], STAMP)["unknown"] == 10
+    monkeypatch.setitem(cost.PRICES, "m-yeni", [(None, 1.0, 4.0)])
+    assert spend.month([ledger], STAMP)["usd"] == 1.0

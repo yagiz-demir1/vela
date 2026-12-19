@@ -377,3 +377,115 @@ def test_search_falls_back_to_plain_prompt_when_schema_with_tools_is_refused():
     assert result["sources"] == [{"title": "x", "url": "https://kaynak/2"}]
     second = http.requests[1]["body"]
     assert "responseJsonSchema" not in second["generationConfig"] and second["tools"] == [{"google_search": {}}]
+
+
+# --- Flex katmanı (G-814, Yağız 18.12): yarı fiyat; reddedilirse tam fiyata düşülmez ------------------------------
+
+class FlexHttp(FakeHttp):
+    """`FakeHttp` + her isteğin bekleme süresi ve sunucu süresi başlığı; `took`: cevapların sürdüğü saniyeler (saat ilerler)."""
+
+    def __init__(self, responses, took=()):
+        super().__init__(responses)
+        self.timeouts, self.server, self.took, self.now = [], [], list(took), 0.0
+
+    def __call__(self, request, timeout=None):
+        self.timeouts.append(timeout)
+        self.server.append(request.get_header("X-server-timeout"))
+        self.now += self.took.pop(0) if self.took else 0
+        return super().__call__(request, timeout)
+
+
+def flex(responses, took=(), models=("m1", "m2"), **options):
+    from vela.research import gemini as module
+
+    http, waits = FlexHttp(responses, took), []
+    made = GeminiProposer({"free": FREE, "paid": None}, models=list(models), opener=http, sleep=waits.append,
+                          tier=module.FLEX, clock=lambda: http.now, **options)
+    return made, http, waits
+
+
+def test_flex_tier_is_sent_only_when_asked_and_gets_a_longer_wait():
+    from vela.research import gemini as module
+
+    http = FlexHttp([answer("tamam")])  # strateji fikirleri: katman alanı yok, bekleme süresi eskisi gibi
+    gemini = GeminiProposer({"free": FREE, "paid": None}, models=["m1"], opener=http)
+    gemini.ask("soru")
+    assert "service_tier" not in http.requests[0]["body"]
+    assert http.timeouts == [module.REQUEST_TIMEOUT] and http.server == [None] and "tier" not in gemini.tokens["m1"]
+    gemini, http, _ = flex([answer("tamam")])
+    assert gemini.ask("soru") == "tamam"
+    assert http.requests[0]["body"]["service_tier"] == "flex"  # resmi belgedeki alan ve değer
+    assert http.timeouts == [module.FLEX_TIMEOUT] and http.server == [str(module.FLEX_TIMEOUT - module.SERVER_MARGIN)]
+    assert gemini.tokens["m1"]["tier"] == "flex" and gemini.tokens["m1"]["requests"] == 1
+
+
+def test_flex_models_are_the_documented_ones_with_a_known_price():
+    from vela.research import cost
+    from vela.research import gemini as module
+
+    http = FlexHttp([answer("tamam")])
+    GeminiProposer({"free": FREE, "paid": None}, opener=http, tier=module.FLEX).ask("soru")
+    assert module.FLEX_MODELS[0] in http.requests[0]["url"]  # model verilmezse Flex'i destekleyenler denenir
+    assert module.FLEX_MODELS and all(model in cost.PRICES for model in module.FLEX_MODELS)  # harcama "bilinmiyor" olmasın
+
+
+def test_refused_flex_request_is_retried_a_few_times_and_never_sent_at_full_price():
+    from vela.research import gemini as module
+    from vela.research.gemini import Unreachable
+
+    def busy():  # her cevabın gövdesi bir kez okunur
+        return http_error(503, {"error": {"code": 503, "message": "The model is overloaded."}})
+
+    full = http_error(429, {"error": {"code": 429, "message": "Resource exhausted.", "status": "RESOURCE_EXHAUSTED"}})
+    gemini, http, waits = flex([busy(), full, busy(), answer("gitmemeli")])
+    with pytest.raises(Unreachable, match="Flex"):
+        gemini.ask("soru")
+    assert len(http.requests) == module.FLEX_ATTEMPTS == 3 and waits == [module.FLEX_WAIT, module.FLEX_WAIT * 2]
+    assert all(request["body"]["service_tier"] == "flex" for request in http.requests)  # katmansız (tam fiyat) istek yok
+    assert gemini.tokens == {}  # cevap gelmedi: harcama yok
+    gemini, http, waits = flex([busy(), answer("geldi")])  # kısa süren yoğunluk: aynı katmanda yeniden denenir
+    assert gemini.ask("soru") == "geldi" and len(waits) == 1
+
+
+def test_flex_answer_that_does_not_arrive_in_time_is_not_asked_again():
+    from vela.research.gemini import Unreachable
+
+    gemini, http, waits = flex([TimeoutError("timed out"), answer("gitmemeli")])
+    with pytest.raises(Unreachable, match="Flex"):
+        gemini.ask("soru")
+    assert len(http.requests) == 1 and waits == []  # dakikalarca beklenen istek ikinci kez beklenmez
+    late = http_error(504, {"error": {"code": 504, "message": "Deadline expired.", "status": "DEADLINE_EXCEEDED"}})
+    gemini, http, waits = flex([late, answer("gitmemeli")])  # sunucu kendi süresinde (X-Server-Timeout) cevap üretemedi
+    with pytest.raises(Unreachable, match="Flex"):
+        gemini.ask("soru")
+    assert len(http.requests) == 1 and waits == []
+
+
+def test_model_that_refuses_the_flex_tier_is_skipped_not_asked_without_it():
+    from vela.research.gemini import Unreachable
+
+    def refused():  # her cevabın gövdesi bir kez okunur
+        return http_error(400, {"error": {"code": 400, "message": "Service tier 'flex' is not supported for this model."}})
+
+    gemini, http, _ = flex([refused(), answer("ikinci model")])
+    assert gemini.ask("soru") == "ikinci model"
+    assert [request["url"].split("/models/")[1].split(":")[0] for request in http.requests] == ["m1", "m2"]
+    assert http.requests[1]["body"]["service_tier"] == "flex"
+    gemini, http, _ = flex([refused(), refused(), answer("gitmemeli")])
+    with pytest.raises(Unreachable, match="Flex"):
+        gemini.ask("soru")
+    assert len(http.requests) == 2  # destekleyen model kalmadı: katmansız istek gönderilmez
+
+
+def test_time_budget_bounds_every_wait_and_stops_new_requests_when_it_runs_out():
+    from vela.research import gemini as module
+    from vela.research.gemini import Unreachable
+
+    # 180 sn bütçe: ilk cevap 100 sn, ikincisi 60 sn sürer; kalan 20 sn yeni bir Flex isteğine yetmez
+    gemini, http, _ = flex([answer("bir"), answer("iki"), answer("gitmemeli")], took=[100, 60], budget=180)
+    assert gemini.ask("soru") == "bir" and gemini.ask("soru") == "iki"
+    assert http.timeouts == [180, 80] and http.server == ["175", "75"]
+    with pytest.raises(Unreachable, match="süre"):
+        gemini.ask("soru")
+    assert len(http.requests) == 2 and gemini.waited == 160  # modelde geçen süre özete yazılır
+    assert module.BUDGET_MIN > module.SERVER_MARGIN

@@ -106,6 +106,11 @@ MIN_BATCH = 10  # kesilen cevapta grup ikiye bölünür; yarılar bundan küçü
 # G-788 (13.12): 100 başlığın cevabı ~6-7 bin belirteç; varsayılan düşünme (~6 bin) ile 8192 sınırında yarıda kesildi.
 OUTPUT_TOKENS = 32768  # düşünme + cevap için çıktı sınırı
 THINKING = "low"  # sınıflama için düşük düşünme düzeyi yeter; reddeden model düzeysiz çalışır
+# G-814: Flex katmanında cevap dakikalar sürebilir; bir taramada modele ayrılan en çok dakika (`--butce` ile değişir).
+# Gizli deponun ayda 2.000 Actions dakikası var, öteki işler ≈ 800'ünü kullanıyor (19.12 ölçümü): ayda 180 tarama ×
+# (model hariç ≈ 65 sn + bu süre, yukarı yuvarlanır) sınırın altında kalmalı; hesap KARARLAR.md'de (19.12, G-814).
+# Süre dolunca kalan başlıklar bekler (G-800).
+MODEL_MINUTES = 3
 BATCH = 100  # bir model çağrısına giden en çok başlık; fazlası ayrı çağrılarla sınıflanır. G-786: model her başlığa
 # satır döndüğü için 150 yerine 100 (cevap ~4 bin belirteç: çıktı sınırına takılıp kesilmesin)
 COLLECT_LIMIT = 5000  # akışlardan alınan en çok başlık (canlı taramadaki 120 sınırı burada yok)
@@ -682,7 +687,8 @@ def main(argv: list[str] | None = None) -> int:
     """GitHub Actions girişi. Çıkış kodu: 0 tamam, 1 hiçbir akış okunamadı, model hatası (model kullanılamıyorsa
     başlıklar beklemeye yazılmıştır, G-800), arşiv ayı küçülecekti (G-802) ya da ayın tahmini Gemini harcaması uyarı
     eşiğini geçti (G-813), 2 anahtar yok (akışlar yine okunur, başlıklar bekler). Her çalışma tarama günlüğüne
-    (`scan_health.log_run`) ve harcama defterine (`research.spend`) yazar."""
+    (`scan_health.log_run`) ve harcama defterine (`research.spend`) yazar. `--katman flex` (G-814): istekler Flex
+    katmanında gider; reddedilen ya da süresi yetmeyen istek tam fiyatla gönderilmez, başlıklar bekler (çıkış 1)."""
     parser = argparse.ArgumentParser(description="RSS başlıklarını bir kez sınıflayıp haber olay kaydına ekler.")
     parser.add_argument("--klasor", help="kayıt klasörü (haber-olaylari.csv burada)")
     parser.add_argument("--dene", action="store_true", help="sadece akışları dene (model yok, dosya yazılmaz)")
@@ -695,6 +701,10 @@ def main(argv: list[str] | None = None) -> int:
                         "ayın tahmini harcaması bunun %%80'ine ulaşınca iş kırmızı biter; verilmezse sadece defter tutulur")
     parser.add_argument("--harcama", action="append", default=[], help="aynı anahtarı kullanan öteki işin harcama "
                         "defteri (Wikipedia kaydı); ayın toplamına katılır")
+    parser.add_argument("--katman", choices=("standart", "flex"), default="standart", help="isteklerin katmanı (G-814): "
+                        "flex yarı fiyattır, cevap dakikalar sürebilir; reddedilirse tam fiyata düşülmez, başlıklar bekler")
+    parser.add_argument("--butce", type=float, help="bu çalışmada modele ayrılan en çok dakika; dolunca kalan başlıklar "
+                        f"bekler (verilmezse flex'te {MODEL_MINUTES}, standartta sınırsız)")
     args = parser.parse_args(argv)
     if args.dene:
         rows = probe()
@@ -711,8 +721,12 @@ def main(argv: list[str] | None = None) -> int:
 
     folder = Path(args.klasor)
     proposer, missing = None, None
+    flex = args.katman == "flex"
+    minutes = args.butce or (MODEL_MINUTES if flex else 0)
+    options = {**({"tier": args.katman} if flex else {}), **({"budget": minutes * 60} if minutes else {})}
     try:
-        proposer = GeminiProposer(load_keys(), paid_fallback=False, output_tokens=OUTPUT_TOKENS, thinking=THINKING)
+        proposer = GeminiProposer(load_keys(), paid_fallback=False, output_tokens=OUTPUT_TOKENS, thinking=THINKING,
+                                  **options)
     except QuotaExhausted as error:
         # G-813: tarama kendi anahtarını bekliyor olabilir. Akışlar yine okunur ve başlıklar bekleyen olarak saklanır
         # (akıştan düşen başlık geri gelmez); iş kırmızı kalır (2).
@@ -748,6 +762,8 @@ def main(argv: list[str] | None = None) -> int:
             if isinstance(error, headline_archive.Shrunk):  # kayıt küçülmüş: sessiz kalmasın
                 code = 1
     folder.mkdir(parents=True, exist_ok=True)
+    # G-814: katman ve modelde geçen süre (Flex'in gecikmesi buradan ve tarama günlüğünden izlenir)
+    summary.update(tier=args.katman, model_seconds=round(getattr(proposer, "waited", 0) or 0))
     # G-813: çalışmanın belirteçleri deftere, ayın tahmini harcaması özete; eşik aşıldıysa iş kırmızı (dosyalar yazılır)
     summary.update(spend.account(folder / spend.NEWS_FILE, "haber", [getattr(proposer, "tokens", None) or {}],
                                  summary["time"], others=args.harcama, cap=args.sinir))

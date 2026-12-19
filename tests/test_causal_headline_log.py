@@ -1149,3 +1149,57 @@ def test_main_still_writes_the_run_log_and_summary_when_the_ledger_cannot_be_wri
     summary = json.loads((tmp_path / headline_log.SUMMARY_FILE).read_text(encoding="utf-8"))
     assert "işlenemedi" in summary["spend"]["warning"] and summary["tokens"]["requests"] == 1
     assert len(pd.read_csv(tmp_path / scan_health.RUN_FILE)) == 1  # tarama günlüğü yine yazıldı
+
+
+# ---------- G-814 (Yağız 18.12): tarama Flex katmanında; reddedilen istek tam fiyata düşmez, başlıklar bekler ----------
+
+
+def test_refused_flex_scan_sends_no_full_price_request_and_the_headlines_wait(tmp_path):
+    from test_research_gemini import flex, http_error
+
+    from vela.research.gemini import QuotaExhausted, Unreachable
+
+    proposer, http, _ = flex([http_error(503, {"error": {"code": 503, "message": "The model is overloaded."}})
+                              for _ in range(3)])
+    summary = headline_log.update(tmp_path, proposer.ask, fetch=_fetch, today=NOW, feeds=FEEDS,
+                                  model=lambda: proposer.model, unavailable=(QuotaExhausted, Unreachable))
+    assert http.requests and all(request["body"].get("service_tier") == "flex" for request in http.requests)
+    assert summary["waiting"] == 4 and summary["stored"] == 0 and "Flex" in summary["model_error"]  # neden özette
+    assert set(_all(tmp_path)["prompt_version"]) == {headline_log.WAITING}
+
+
+def test_main_runs_the_scan_on_the_asked_tier_with_a_time_budget_and_reports_both(tmp_path, monkeypatch):
+    from vela.causal import scan_health
+    from vela.research import cost, spend
+
+    class Proposer:
+        model, last, waited = "gemini-test", {}, 83.6
+        tokens = {"gemini-test": {"model": "gemini-test", "paid": False, "requests": 2, "input": 1_000_000,
+                                  "output": 200_000, "thoughts": 50_000, "tier": "flex"}}
+
+        def __init__(self, keys, **options):
+            Proposer.options = options
+
+        def ask(self, prompt, schema=None):
+            return "[]"
+
+    monkeypatch.setattr(cost, "PRICES", {"gemini-test": [(None, 1.0, 4.0)]})  # standart katmanda 2 $
+    monkeypatch.setattr("vela.research.gemini.GeminiProposer", Proposer)
+    monkeypatch.setattr(headline_log, "update",
+                        lambda folder, ask, **options: {"time": "2026-12-19T08:00:00Z", "dropped": 0})
+    assert headline_log.main(["--klasor", str(tmp_path), "--katman", "flex"]) == 0
+    assert Proposer.options["tier"] == "flex" and Proposer.options["budget"] == headline_log.MODEL_MINUTES * 60
+    assert Proposer.options["paid_fallback"] is False  # tek anahtar: başka (tam fiyatlı) yola düşülmez
+    summary = json.loads((tmp_path / headline_log.SUMMARY_FILE).read_text(encoding="utf-8"))
+    assert summary["tier"] == "flex" and summary["model_seconds"] == 84
+    assert summary["tokens"] == {"requests": 2, "input": 1_000_000, "output": 200_000, "thoughts": 50_000, "usd": 1.0}
+    ledger = pd.read_csv(tmp_path / spend.NEWS_FILE)
+    assert list(ledger["tier"]) == ["flex"] and list(ledger["usd"]) == [1.0]  # yarı fiyat
+    runs = pd.read_csv(tmp_path / scan_health.RUN_FILE)
+    assert list(runs["tier"]) == ["flex"] and list(runs["model_seconds"]) == [84]  # Flex'in gecikmesi günlükten izlenir
+    assert headline_log.main(["--klasor", str(tmp_path), "--katman", "flex", "--butce", "1.5"]) == 0
+    assert Proposer.options["budget"] == 90
+    assert headline_log.main(["--klasor", str(tmp_path)]) == 0  # katman verilmezse eski davranış (standart, süre sınırı yok)
+    assert "tier" not in Proposer.options and "budget" not in Proposer.options
+    summary = json.loads((tmp_path / headline_log.SUMMARY_FILE).read_text(encoding="utf-8"))
+    assert summary["tier"] == "standart"
