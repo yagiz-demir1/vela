@@ -2685,7 +2685,15 @@
     "S&P 500 (vadeli)": "S&P 500 (futures)",
     "NASDAQ-100 (vadeli)": "NASDAQ-100 (futures)",
     "Dow Jones (vadeli)": "Dow Jones (futures)",
-    "Russell 2000 (vadeli)": "Russell 2000 (futures)"
+    "Russell 2000 (vadeli)": "Russell 2000 (futures)",
+    "Takip listesi": "Tracking list",
+    "Takibe alınacak liste": "List to track on",
+    "Sanal portföyde takip": "Paper portfolio tracking",
+    "Başladı": "Started",
+    "Stratejinin sanal getirisi (maliyet düşülmüş)": "The strategy's paper return (after costs)",
+    "Takipteki strateji her gün kapanıştan sonra o güne kadarki veriyle kaydedilir (program açıkken). 1–3 aylık sonuç kanıt değildir; kötü sonuç erken bir uyarıdır.": "A tracked strategy is recorded after each day's close using only data up to that day (while the program is open). A 1–3 month result is not proof; a bad result is an early warning.",
+    "Bu stratejinin keşif listesi yok; takip için bir liste seçin.": "This strategy has no discovery list; choose a list to track on.",
+    "Açık takip yok. Kayıtlı bir stratejide \"Takibe al\"a bas.": "No open tracking. Press \"Track\" on a saved strategy."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -3451,6 +3459,10 @@
     "İlk {} olay gösteriliyor": "First {1} events shown",
     "{} önemli başlık": "{1} important headlines",
     "{} ({} sembol)": "{1} ({2} symbols)",
-    "Bilinmeyen varlık türü: {}": "Unknown asset type: {1}"
+    "Bilinmeyen varlık türü: {}": "Unknown asset type: {1}",
+    "{} bu listede ({}) zaten takipte.": "{1} is already tracked on this list ({2}).",
+    "Takibe alındı: {} ({}, {} sembol). İlk gün kapanıştan sonra yazılır.": "Tracking started: {1} ({2}, {3} symbols). The first day is recorded after the close.",
+    "Takip durduruldu: {} ({}). Kayıtlı günler saklanır.": "Tracking stopped: {1} ({2}). Recorded days are kept.",
+    "{}: keşif listesi yok; \"Takip listesi\"nden bir liste seç.": "{1}: no discovery list; choose a list under \"Tracking list\"."
   }
 }
