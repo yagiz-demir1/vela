@@ -30,6 +30,13 @@ Kurallar:
 Kullanım (iş akışı vela-veri'de): `python -m vela.causal.wiki_log --klasor <klasör> [--bas 2015-01-01] [--cagri N]
 [--dakika N]`;
 `--bekleyen` sadece kalan gün, madde ve çağrı sayısını yazar (model çağrılmaz); `--onar` sadece listeyi onarır.
+
+Batch kipi (G-815; büyük doldurma için, yarı fiyat, cevap en geç 24 saatte): `--batch [--is N]`. Her çalışma önce biten
+işlerin cevaplarını kayda yazar (`collect`), sonra kalan günleri yeni işlere bölüp gönderir (`submit`); bekleyen işler
+kaydın yanındaki `JOBS_FILE` dosyasında durur. Süresi dolan batch işi hiç cevap vermez (Google: 48 saat): bu yüzden iş
+küçüktür (`JOB_REQUESTS` istek) ve her iş ayrı yazılır; biten işlerin satırları yarıda kalan işten etkilenmez. Yukarıdaki
+kurallar aynen geçerlidir: kayıttaki gün sorulmaz, etiketsiz oranı sınırı geçen gün yazılmaz ve yeniden gönderilir (en
+çok `BATCH_TRIES` kez; sonrası `stuck_days` ile görünür kalır), işte bekleyen günü eşzamanlı yol da sormaz.
 """
 
 from __future__ import annotations
@@ -451,13 +458,14 @@ def collect(folder: str | os.PathLike, client, *, text: Callable[[str], str] | N
     (`_rows`: etiketsiz payı `MAX_UNLABELLED`'ı aşan isteğin günleri yazılmaz). Cevabı olmayan, hatalı gelen ya da
     sayfası gönderildikten sonra değişmiş isteklerin günleri yazılmaz ve yeniden gönderilebilir (`failed_groups`; her
     biri `tries` sayacını artırır). Ölen işin (başarısız, iptal, süresi dolmuş, bulunamayan; `dead`) varsa gelen
-    cevapları yine yazılır, kalan günleri sayaç artmadan yeniden gönderilir. Durumu okunamayan iş listede kalır.
-    `used`: cevap gelen (ücretlenen) isteklerin sonuçları buna eklenir (harcama defteri için).
-    Döner: `{jobs, days, items, unlabelled, important, failed_groups, dead, running, written, error}`."""
+    cevapları yine yazılır, kalan günleri sayaç artmadan yeniden gönderilir. Durumu ya da sayfaları okunamayan iş
+    listede kalır (`unread`); süren iş `running`.
+    `used`: kayda işlenen işlerin cevapları buna eklenir (harcama defteri için; iş listeden çıkarken, bir kez).
+    Döner: `{jobs, days, items, unlabelled, important, failed_groups, dead, running, unread, written, error}`."""
     root = Path(folder)
     state = read_jobs(root)
     out: dict = {"jobs": 0, "days": 0, "items": 0, "unlabelled": 0, "important": 0, "failed_groups": 0, "dead": [],
-                 "running": 0, "written": [], "error": ""}
+                 "running": 0, "unread": 0, "written": [], "error": ""}
     if not state["jobs"]:
         return out
     repair(root)
@@ -465,11 +473,13 @@ def collect(folder: str | os.PathLike, client, *, text: Callable[[str], str] | N
     codes = [row["type"] for row in events.news_catalog()]
     written: set[str] = set()
     for job in list(state["jobs"]):
+        days = [date.fromisoformat(day) for group in job["groups"] for day in group["days"]]
         try:
             found = client.look(job["name"], [group["key"] for group in job["groups"]])
-        except Exception as error:  # noqa: BLE001 — durumu okunamayan iş bekler; öteki işler toplanır
+            pages = wiki_events.fetch_pages(days, text) if found["done"] and found["answers"] else {}
+        except Exception as error:  # noqa: BLE001 — durumu ya da sayfaları okunamayan iş bekler; öteki işler toplanır
             out["error"] = out["error"] or f"{type(error).__name__}: {error}"[:300]
-            out["running"] += 1
+            out["unread"] += 1
             continue
         if not found["done"]:
             out["running"] += 1
@@ -477,10 +487,6 @@ def collect(folder: str | os.PathLike, client, *, text: Callable[[str], str] | N
         dead = found["state"] != "JOB_STATE_SUCCEEDED"
         if dead:
             out["dead"].append(f"{job['name']} ({found['state']})")
-        if used is not None:
-            used.extend(found["answers"].values())
-        days = [date.fromisoformat(day) for group in job["groups"] for day in group["days"]]
-        pages = wiki_events.fetch_pages(days, text) if found["answers"] else {}
         rows: list[dict] = []
         for group in job["groups"]:
             answer = found["answers"].get(group["key"])
@@ -504,6 +510,8 @@ def collect(folder: str | os.PathLike, client, *, text: Callable[[str], str] | N
             written.update(_store(root, manifest, rows))
         state["jobs"].remove(job)
         _write_jobs(root, state)  # satırlar yazıldıktan sonra: arada kesilirse iş yeniden toplanır (aynı günlerin üstüne)
+        if used is not None:
+            used.extend(found["answers"].values())
         out["jobs"] += 1
         out["days"] += len({row["date"] for row in rows})
         out["items"] += len(rows)
@@ -527,6 +535,35 @@ class _Asker:
         return self._proposer.model
 
 
+def _batch_run(root: Path, key: str | None, args: argparse.Namespace) -> int:
+    """`--batch` çalışması: önce topla, sonra gönder. Çıkış kodu: 0 tamam; 1 ölen iş, durumu okunamayan iş, cevabı
+    `BATCH_TRIES` kez yetersiz gelen gün (`stuck_days`), reddedilen gönderim ya da harcama uyarısı (kayıt yine
+    yazılmıştır); 2 anahtar yok. Yeniden gönderilen istek (`failed_groups`) tek başına kırmızı değildir."""
+    from vela.research import batch, gemini, spend
+
+    if not key:
+        print("Gemini anahtarı yok: batch işi gönderilemez.")
+        return 2
+    client = batch.Client(key, gemini.DEFAULT_PAID_MODEL, output_tokens=headline_log.OUTPUT_TOKENS,
+                          thinking=headline_log.THINKING)
+    used: list = []  # toplanan cevaplar: belirteçleri deftere batch fiyatıyla girer
+    summary: dict = {"mode": "batch", "prompt_version": PROMPT_VERSION}
+    try:
+        summary["collected"] = collect(root, client, used=used)
+        summary["sent"] = submit(root, client, start=args.bas, max_jobs=args.jobs)
+    finally:  # toplama ya da gönderme yarıda kesilse de cevabı okunan (ücretlenen) istekler deftere girer
+        root.mkdir(parents=True, exist_ok=True)
+        spent = spend.account(root / spend.WIKI_FILE, "wikipedia", [batch.tokens(client.model, used)],
+                              pd.Timestamp(situation.now()).strftime(situation.STAMP), others=args.harcama,
+                              cap=args.sinir)
+    summary.update(spent)
+    (root / SUMMARY_FILE).write_text(json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(json.dumps(summary, ensure_ascii=False, indent=1))
+    collected, sent = summary["collected"], summary["sent"]
+    failed = collected["dead"] or collected["unread"] or sent["error"] or sent["stuck_days"]
+    return 1 if failed or summary["spend"].get("warning") else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     """GitHub Actions girişi. Çıkış kodu: 0 tamam, 1 model çağrılarının hiçbiri sonuç vermedi ya da ayın tahmini Gemini
     harcaması uyarı eşiğini geçti (G-813; kayıt yine yazılmıştır), 2 anahtar yok. Çalışmanın belirteçleri kaydın
@@ -544,6 +581,9 @@ def main(argv: list[str] | None = None) -> int:
                         "USD (G-813): ayın tahmini harcaması bunun %%80'ine ulaşınca iş kırmızı biter")
     parser.add_argument("--harcama", action="append", default=[], help="aynı anahtarı kullanan öteki işin harcama "
                         "defteri (haber taraması); ayın toplamına katılır")
+    parser.add_argument("--batch", action="store_true", help="Batch API kipi (G-815): biten işlerin cevaplarını kayda "
+                        "yazar, kalan günleri yeni işlere bölüp gönderir; cevaplar sonraki çalışmalarda toplanır")
+    parser.add_argument("--is", dest="jobs", type=int, default=None, help="--batch: bu çalışmada gönderilecek en çok iş")
     args = parser.parse_args(argv)
     if args.onar:
         print(json.dumps({"repaired": repair(args.klasor)}, ensure_ascii=False))
@@ -555,6 +595,8 @@ def main(argv: list[str] | None = None) -> int:
     from vela.research.gemini import GeminiProposer, QuotaExhausted
     from vela.research.keys import load_keys
 
+    if args.batch:
+        return _batch_run(Path(args.klasor), load_keys()["free"], args)
     made: list = []  # işçi başına bir istemci; belirteçleri çalışma sonunda toplanır (G-813)
 
     def make_ask() -> _Asker:

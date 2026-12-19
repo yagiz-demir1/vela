@@ -523,14 +523,24 @@ def test_answer_for_a_page_that_changed_after_sending_is_dropped(tmp_path, monke
     assert set(wiki_log.read(tmp_path)["date"]) == {"2008-09-15"}
 
 
-def test_job_whose_status_cannot_be_read_stays_in_the_list(tmp_path):
+def test_job_whose_status_or_pages_cannot_be_read_stays_in_the_list_and_is_billed_once(tmp_path):
     from vela.research.gemini import Unreachable
 
-    jobs = Jobs()
+    def no_network(url):
+        raise OSError("ağ yok")
+
+    jobs, used = Jobs(), []
     _submit(tmp_path, jobs)
     jobs.status["batches/is-1"] = Unreachable("ulaşmadı")
-    got = wiki_log.collect(tmp_path, jobs, text=_pages())
+    got = wiki_log.collect(tmp_path, jobs, text=_pages(), used=used)
     assert got["jobs"] == 0 and "ulaşmadı" in got["error"] and len(wiki_log.read_jobs(tmp_path)["jobs"]) == 1
+    assert (got["unread"], got["running"]) == (1, 0)
+    jobs.finish("batches/is-1")
+    got = wiki_log.collect(tmp_path, jobs, text=no_network, used=used)  # cevap geldi ama sayfalar okunamadı
+    assert (got["jobs"], got["unread"]) == (0, 1) and "ağ yok" in got["error"]
+    assert len(wiki_log.read_jobs(tmp_path)["jobs"]) == 1 and used == []  # iş bekler; harcama henüz deftere girmez
+    got = wiki_log.collect(tmp_path, jobs, text=_pages(), used=used)
+    assert (got["jobs"], got["days"], got["unread"]) == (1, 2, 0) and len(used) == 1  # bir kez yazılır, bir kez sayılır
 
 
 def test_main_in_batch_mode_collects_then_sends_and_records_the_spend_at_the_batch_price(tmp_path, monkeypatch):
@@ -546,7 +556,7 @@ def test_main_in_batch_mode_collects_then_sends_and_records_the_spend_at_the_bat
     def collected(folder, client, *, used=None, **options):
         order.append("topla")
         used.append({"text": "[]", "finish": "", "counts": {"promptTokenCount": 1_000_000, "candidatesTokenCount": 250_000}})
-        return {"jobs": 1, "days": 3, "failed_groups": 0, "dead": [], "error": "", "running": 0}
+        return {"jobs": 1, "days": 3, "failed_groups": 0, "dead": [], "error": "", "running": 0, "unread": 0}
 
     def sent(folder, client, **options):
         order.append("gönder")
@@ -570,8 +580,15 @@ def test_main_in_batch_mode_collects_then_sends_and_records_the_spend_at_the_bat
     assert summary["tokens"]["usd"] == 1.0  # standart 2 $'ın yarısı
     ledger = pd.read_csv(kayit / spend.WIKI_FILE)
     assert list(ledger["tier"]) == ["batch"] and list(ledger["usd"]) == [1.0] and list(ledger["requests"]) == [1]
-    monkeypatch.setattr(wiki_log, "collect", lambda folder, client, **options: {
-        "jobs": 0, "days": 0, "failed_groups": 0, "dead": ["batches/x (JOB_STATE_EXPIRED)"], "error": "", "running": 0})
-    assert wiki_log.main(["--klasor", str(kayit), "--batch"]) == 1  # ölen iş görünür kalır; günleri yeniden gönderilir
+    quiet = {"jobs": 0, "days": 0, "failed_groups": 0, "dead": [], "error": "", "running": 0, "unread": 0}
+    resent = {"failed_groups": 1, "error": "2024-03-22: etiketsiz"}  # yeniden gönderilen istek tek başına kırmızı değildir
+    for change, code in ((resent, 0), ({"dead": ["batches/x (JOB_STATE_EXPIRED)"]}, 1), ({"unread": 1}, 1)):
+        monkeypatch.setattr(wiki_log, "collect", lambda folder, client, change=change, **options: {**quiet, **change})
+        assert wiki_log.main(["--klasor", str(kayit), "--batch"]) == code
+    monkeypatch.setattr(wiki_log, "collect", lambda folder, client, **options: dict(quiet))
+    for change in ({"error": "QuotaExhausted: sıra dolu"}, {"stuck_days": 2}):  # reddedilen gönderim, takılan gün
+        monkeypatch.setattr(wiki_log, "submit", lambda folder, client, change=change, **options: {
+            "jobs": 0, "requests": 0, "error": "", "stuck_days": 0, "pending_days": 0, **change})
+        assert wiki_log.main(["--klasor", str(kayit), "--batch"]) == 1
     monkeypatch.setattr("vela.research.keys.load_keys", lambda *a, **k: {"free": "", "paid": ""})
     assert wiki_log.main(["--klasor", str(kayit), "--batch"]) == 2  # anahtar yok
