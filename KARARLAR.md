@@ -288,3 +288,9 @@ Yağız'ın kuralı (18.12): Wikipedia doldurması (2005'ten bugüne ≈ 1.160 i
 - **Karar:** 206 eski karar `KARARLAR_ARSIV.md`'ye taşındı (her çalışmada okunmaz, Grep ile aranır); `KARARLAR.md`'de son 40 karar kalır, 60'ı geçince en eskiler arşive taşınır. `AGENTS.md` 1. adım: `BACKLOG.md`'nin ilk açık göreve kadar olan kısmı tam, gerisi başlık; `ILERLEME.md`'nin son 10 satırı (önceden 20).
 - **Neden:** her oturumun başında okunan ~85 KB'ın ~40 KB'ı (KARARLAR başlıkları ~16 KB, BACKLOG ~20 KB, ILERLEME ~5 KB) azalır; kabaca 10–12 bin token.
 - **Bedel:** arşivdeki bir karar başlığıyla bile görünmez, sadece aranırsa bulunur; koddaki "KARARLAR <tarih>" atıfları arşivde olabilir.
+
+## 19.12: Strateji fikirlerinde istek başına 10 aday varsayılan kalır (G-812 ölçümü)
+
+- **Karar:** "İstek başına" varsayılanı 10 kalır (Ayarlar'da 5–10 seçilebilir).
+- **Neden:** Yağız'ın bilgisayarında aynı istek/liste/bütçe 40 ile: 5'te 10 istek, 78 822 belirteç, hatalı 9/49; 10'da 5 istek, 43 587 belirteç, hatalı 2/42. Ücretli fiyatla maliyet ≈ %36 az (11,4 → 7,3 ¢), süre aynı (~10 dk); hatalı aday artmadı.
+- **Bedel / sınır:** her ayardan tek oturum ölçüldü; hatalı oran farkı (18% → 5%) rastlantı olabilir, büyük karar için birkaç oturum daha gerekir. Ölçüm ücretsiz anahtarla yapıldı (uygulamada 0 ¢); ¢ değerleri fiyat tablosundan hesaplanmış tahmindir. Model tek (gemini-3.8-flash).

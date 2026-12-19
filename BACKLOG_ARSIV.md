@@ -5946,3 +5946,17 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Kapsam dışı:** Bekleyen başlıklar (G-821); 4 saatlik canlı tarama (G-814); nadir türlere ikinci soru (G-818).
 
 **Örnek girdi → çıktı:** `python -m vela.causal.wiki_log --klasor wiki --batch gonder --bas 2005-01-01` → özet `sent.jobs` 24, `sent.requests` ≈ 1.160; ertesi gün `--batch topla` → `collected.jobs` 24, yıl dosyaları yazılır, defter satırı `tier` "batch"
+
+## [x] G-812: Gerçek oturumda istek azaltmanın maliyetini ve kalitesini ölç
+
+**Hedef:** G-811'in gerçek etkisi (maliyet ve hatalı aday oranı) Yağız'ın anahtarıyla iki gerçek oturumda ölçülüp yazılır. Önce G-808 ve G-811 bitmeli.
+
+**Bitme şartı (test):**
+- Aynı istek, liste ve 40 bütçeyle iki oturum: "İstek başına" 5 (eski) ve 10 (yeni); her birinin durum satırındaki model isteği, tahmini maliyet ve hatalı aday sayısı `ILERLEME.md`'ye yazılır
+- `tests/test_istek_azaltma.py` yeşil kalır (40 aday ≤ 4 istek)
+
+**Dokunulacak dosyalar:** `ILERLEME.md` (gerekirse `KARARLAR.md`: varsayılan 10 kalsın mı)
+
+**Kapsam dışı:** Kod değişikliği (sonuç kötüyse ayrı görev).
+
+**Örnek girdi → çıktı:** 5/istek → "Model istekleri 8 · ≈ X ¢ · hatalı 3/43"; 10/istek → "4 · ≈ Y ¢ · hatalı k/m"

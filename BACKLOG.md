@@ -15,20 +15,6 @@ Onaylanan ekran taslağında üç ekran var: grafik ve atölye, yapay zeka araş
 
 Gerekçe ve bilinen sınırlar `KARARLAR.md`'de (18.12 · Strateji atölyesi). Bu beş görev bitene kadar yeni veri kaynağı ya da yeni ekran önerilmez (Yağız açıkça isterse yapılır).
 
-## [ ] G-812: Gerçek oturumda istek azaltmanın maliyetini ve kalitesini ölç
-
-**Hedef:** G-811'in gerçek etkisi (maliyet ve hatalı aday oranı) Yağız'ın anahtarıyla iki gerçek oturumda ölçülüp yazılır. Önce G-808 ve G-811 bitmeli.
-
-**Bitme şartı (test):**
-- Aynı istek, liste ve 40 bütçeyle iki oturum: "İstek başına" 5 (eski) ve 10 (yeni); her birinin durum satırındaki model isteği, tahmini maliyet ve hatalı aday sayısı `ILERLEME.md`'ye yazılır
-- `tests/test_istek_azaltma.py` yeşil kalır (40 aday ≤ 4 istek)
-
-**Dokunulacak dosyalar:** `ILERLEME.md` (gerekirse `KARARLAR.md`: varsayılan 10 kalsın mı)
-
-**Kapsam dışı:** Kod değişikliği (sonuç kötüyse ayrı görev).
-
-**Örnek girdi → çıktı:** 5/istek → "Model istekleri 8 · ≈ X ¢ · hatalı 3/43"; 10/istek → "4 · ≈ Y ¢ · hatalı k/m"
-
 ## [ ] G-233: Endekse göre göreli güç, 2. parça: strateji testi, formül ve kural kurucu (Yağız 11.12)
 
 **Hedef:** `goreli_guc` strateji testinde (kod, formül, kural kurucu) da değer versin. Şimdi endeks mumları sadece grafik isteğinde okunuyor; strateji kodu ayrı süreçte çalıştığı için değer boş kalıyor, kural kurucuda gizli.
