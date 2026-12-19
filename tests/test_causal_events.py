@@ -206,7 +206,8 @@ def test_catalog_lists_geopolitical_types_and_names_their_proxy():
     assert {"jeopolitik:catisma", "jeopolitik:yaptirim", "jeopolitik:teror"} <= set(rows)
     # Geçmişi GPR endeksinden gelen türler vekil ölçüdür: açıklaması vardır; geçmişi olmayanlarda yoktur.
     assert "GPR" in events.proxy_note("jeopolitik:risk") and "GPR" in events.proxy_note("jeopolitik:catisma")
-    assert events.proxy_note("jeopolitik:teror") == "" and events.proxy_note("faiz_artis:TRY") == ""
+    assert events.proxy_note("jeopolitik:teror") == events.NEWS_NOTE  # G-782: geçmişi haber olaylarından
+    assert events.proxy_note("faiz_artis:TRY") == ""
     # G-428: yaptırımın geçmişi GDELT olay kayıtlarından gelir (o da vekil ölçü).
     assert "GDELT" in events.proxy_note("jeopolitik:yaptirim")
 
@@ -356,7 +357,8 @@ def test_catalog_has_the_cyber_attack_and_expectation_types():
     assert (rows["afet:siber"]["group"], rows["afet:siber"]["title"]) == ("afet", "Siber saldırı ya da veri sızıntısı")
     assert (rows["yorum:beklenti"]["group"], rows["yorum:beklenti"]["title"]) == ("yorum", "Beklenti, tahmin ya da yorum")
     assert "siber" not in rows["afet:kaza"]["title"].lower()
-    assert all(events.proxy_note(code) == "" for code in APPROVED)  # geçmişleri vekil ölçüden gelmiyor
+    # geçmişleri vekil ölçüden gelmiyor; G-782'den beri haber olaylarından gelir (not bunu söyler)
+    assert all(events.proxy_note(code) in ("", events.NEWS_NOTE) for code in APPROVED)
     library = events.library(_panel())
     assert not set(library["type"]) & APPROVED  # tablodan olay üretilmez: geçmiş haber kaydından ve arşivlerden gelecek
 
@@ -370,3 +372,30 @@ def test_news_catalog_leaves_out_types_that_only_measure_a_proxy():
     assert regional <= full and not regional & set(codes)  # haberde bölge ayrı alandır
     assert APPROVED | {"jeopolitik:catisma", "jeopolitik:tehdit", "jeopolitik:yaptirim", "jeopolitik:yumusama",
                        "faiz_artis:TRY", "enflasyon_yukari:tufe_tr", "sert_dusus:BZ=F", "sirket:temettu"} <= set(codes)
+
+
+# --- G-782: haber olay türleri neden olur ------------------------------------------------------------------------------
+
+
+def test_news_types_with_enough_days_are_causes_and_others_stay_short():
+    panel = _panel()
+    many = np.zeros(len(DAYS))
+    many[::20] = 2.0  # 40 gün
+    few = np.zeros(len(DAYS))
+    few[[5, 50, 500]] = 1.0
+    panel = panel.assign(**{"haber:siyaset:secim": many, "haber:finans:temerrut": few,
+                            "haber:jeopolitik:catisma": many, "haber:yorum:beklenti": many,
+                            "haber:yok:boyle": many})
+    library = events.library(panel)
+    summary = {row["type"]: row for row in events.summary(library)}
+    assert summary["siyaset:secim"]["enough"] and summary["siyaset:secim"]["n"] == 40
+    assert summary["siyaset:secim"]["group"] == "siyaset"
+    assert not summary["finans:temerrut"]["enough"] and summary["finans:temerrut"]["n"] == 3
+    assert "yorum:beklenti" not in summary and "yok:boyle" not in summary  # yorum olay değil; bilinmeyen tür yok
+    gpr = summary.get("jeopolitik:catisma", {"n": 0})["n"]  # vekil ölçünün türü haber sütunuyla şişmez
+    assert gpr == len(events.library(_panel()).query("type == 'jeopolitik:catisma'"))
+    rows = library[library["type"] == "siyaset:secim"]
+    assert list(rows["date"]) == list(DAYS[::20]) and set(rows["size"]) == {2.0}
+    assert events.proxy_note("siyaset:secim") and events.proxy_note("finans:temerrut")
+    assert library.iloc[: len(library) // 2].equals(  # geleceğe bakmama: önek tablo aynı olayları verir
+        events.library(panel.iloc[: 1 + DAYS.get_loc(library.iloc[len(library) // 2 - 1]["date"])]).iloc[: len(library) // 2])

@@ -175,3 +175,20 @@ def test_write_and_read_round_trip(dirs, tmp_path):
 def test_weekend_closes_are_counted():
     prices = {"AAA": closes({"2026-03-06": 1.0, "2026-03-07": 2.0}), "BBB": closes({"2026-03-08": 3.0})}
     assert panel.weekend_closes(prices) == 2
+
+
+# --- G-782: haber olay türleri tabloda ---------------------------------------------------------------------------------
+
+
+def test_news_events_become_counts_per_business_day_on_their_day_or_later(dirs):
+    news = pd.DataFrame({"date": pd.to_datetime(["2026-03-03", "2026-03-03", "2026-03-07", "2026-03-04"]),
+                         "type": ["siyaset:secim", "siyaset:secim", "afet:dogal", "faiz_artis:TRY"]})
+    table = panel.build(PRICES, start="2026-03-02", news=news, **dirs)
+    assert list(table["haber:siyaset:secim"]) == [0.0, 2.0, 0.0, 0.0]  # sadece kendi günü, önceki gün boş
+    assert table["haber:afet:dogal"].sum() == 0  # cumartesi → pazartesi; tablo perşembe bitiyor
+    assert "haber:faiz_artis:TRY" not in table  # verisi tablodan gelen türün haber sütunu yok
+    later = panel.build({**PRICES, "CCC": closes({"2026-03-09": 1.0})}, start="2026-03-02", news=news, **dirs)
+    assert later.loc["2026-03-09", "haber:afet:dogal"] == 1.0
+    news_columns = [c for c in table if c.startswith("haber:")]
+    assert later.loc[:"2026-03-05", news_columns].equals(table[news_columns])  # sonraki günler önceki satırı değiştirmez
+    assert not any(column.startswith("haber:") for column in panel.build(PRICES, start="2026-03-02", **dirs))
