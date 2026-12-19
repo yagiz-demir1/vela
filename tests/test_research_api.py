@@ -340,7 +340,7 @@ def test_param_search_source_tests_every_combination(tmp_path):
     assert response.status_code == 200, response.text
     data = wait_done(real, response.json()["session_id"])
     assert data["session"]["status"] == "bitti" and data["session"]["source"] == "parametre"
-    assert data["session"]["budget"] == 3 and data["session"]["request"] == "Parametre arama: Ortalama üstü (n 10…30, adım 10)"
+    assert data["session"]["budget"] == 3 and data["session"]["request"] == "Parametre arama: Ortalama üstü (n 10…30 (+10))"
     assert sorted(c["result"]["params"]["n"] for c in data["candidates"]) == [10, 20, 30]
     assert count_trials(str(tmp_path / "s.sqlite"), "gelistirme", source="parametre") == 3
     for ranges in ({"n": {"start": 1, "stop": 300, "step": 1}}, {"m": {"start": 1, "stop": 3, "step": 1}},

@@ -115,10 +115,10 @@ def grid_codes(code: str, ranges: dict[str, dict]) -> list[str]:
 
 
 def describe(ranges: dict[str, dict]) -> str:
-    """Oturum adında görünen aralıklar: "n 10…30, adım 10; m 1…3, adım 1"."""
+    """Oturum adında görünen aralıklar: "n 10…30 (+10); m 1…3 (+1)" (dile bağlı kelime yok: çevrilmeden okunur)."""
     def short(value):
         return _text(int(value) if float(value).is_integer() else value)
-    return "; ".join(f"{name} {short(r['start'])}…{short(r['stop'])}, adım {short(r['step'])}" for name, r in ranges.items())
+    return "; ".join(f"{name} {short(r['start'])}…{short(r['stop'])} (+{short(r['step'])})" for name, r in ranges.items())
 
 
 class ParamGridProposer(OwnCodeProposer):
