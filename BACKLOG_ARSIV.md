@@ -6357,3 +6357,20 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Dokunulacak dosyalar:** `src/vela/causal/events.py`, `src/vela/causal/workspace.py` (tablo sürümü 8), `src/vela/web/static/i18n/{en,de}.json`, ilgili testler
 
 **Kapsam dışı:** Vekil serilerin değiştirilmesi ya da kaldırılması.
+
+## [x] G-883: Olay etkisinde dönem tabanı: olay günleri belli yıllarda yoğunsa uyarı
+
+**Hedef:** Olay → hedef ölçümünde (İlişki istatistiği) olay günleri belli yıllarda yoğunsa (Wikipedia kaydı yıldan yıla 3.000–8.400 madde) taban oranın dönem payı görünsün; test ve hüküm değişmesin.
+
+**Bitme şartı (test):**
+- `analog.year_matched_base(outcome, chosen)` her olayın kendi yılındaki taban oranını olay sayısıyla ağırlıklı ortalar (elle hesaplı örnek) ve istenirse standart hatasını verir
+- `event_effect` her penceresinde (yön ve büyüklük) `base_year`, `era_shift` = base_year − base_rate ve `era_warning` verir
+- Olaylar hedefin hep yükseldiği yıllarda yoğunsa `era_warning` doğru ve `base_year` tabandan en az 20 puan yüksek
+- Yıllara dağılmış rastgele olayda yanlış alarm ≤ %10 (20 tohum × 3 pencere)
+- Soru kartında uyarı cümlesi görünür (tarayıcı testi); İngilizce ve Almanca çevirisi var
+
+**Dokunulacak dosyalar:** `src/vela/causal/analog.py`, `src/vela/web/static/js/causal-ask.js`, `src/vela/web/static/i18n/en.json`, `src/vela/web/static/i18n/de.json`, `tests/test_causal_analog.py`, `tests/tarayici/test_nedensellik.py`
+
+**Kapsam dışı:** Testin ya da hükmün tabanını değiştirmek; gece hesaplanan olay etkileri paketi (`effect_pack`); hisse görünümü ve bölüm tablolarında ayrı sütun.
+
+**Örnek girdi → çıktı:** `event_effect(...)["windows"][1]` → `{..., "base_rate": 0.58, "base_year": 0.61, "era_shift": 0.03, "era_warning": True}`

@@ -3462,6 +3462,7 @@
     "{n} gün": "{1} Tage",
     "sonraki {n} gün": "folgende {1} Tage",
     "Geçmişte sadece {} örnek var; 30'dan az örnekle ölçüm yapılmaz.": "Es gibt nur {1} vergangene Fälle; unter 30 wird nichts gemessen.",
+    "Olay günleri belli yıllarda yoğun: aynı yılların olağan günlerinde bu oran {} (bütün günlerde {}). Farkın bir kısmı olaydan değil dönemden olabilir.": "Die Ereignistage häufen sich in bestimmten Jahren: an gewöhnlichen Tagen derselben Jahre liegt die Quote bei {1} (an allen Tagen {2}). Ein Teil des Unterschieds kann vom Zeitraum statt vom Ereignis kommen.",
     "Olaydan {} işlem günü sonra hedef {} örneğin {} kadarında olay öncesinin üstündeydi; olağan günlerde bu oran {}.": "{1} Handelstage nach dem Ereignis lag das Ziel in {3} von {2} Fällen über seinem Schlusskurs vor dem Ereignis; an gewöhnlichen Tagen liegt die Quote bei {4}.",
     "Fark {} işlem günü sonra da görülüyor (pencere olay gününü içerir).": "Der Unterschied ist {1} Handelstage später noch sichtbar (das Fenster enthält den Ereignistag).",
     "{} ölçüm birlikte düzeltildi; {} olay türünde yönde, {} olay türünde hareket büyüklüğünde belirgin fark var.": "{1} Messungen wurden gemeinsam korrigiert; {2} Ereignistypen zeigen einen klaren Unterschied in der Richtung, {3} in der Größe der Bewegung.",

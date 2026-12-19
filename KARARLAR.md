@@ -520,3 +520,11 @@ Gözlemler:
 - Neden: iki ölçü farklı şeyi sayar (vekil: endeks ya da pay sıçraması; haber: sınıflanmış tek tek olay günleri). Aynı türde birleşseler örnek sayısı şişer ve sonuç hangi ölçüden geldiği bilinmeden okunurdu. Ayrı türde ikisi de seçilebilir ve karşılaştırılabilir.
 - Haber sınıflaması temel kodu kullanmaya devam eder (`_haber` kodu sınıflama listesinde yok); kütüphanede `events.news_kinds()` temel kodu `_haber` türüne çevirir. Gerçek kayıtta (19.12) bu türlerin haber olayı: çatışma 6.876, tehdit 1.918, yumuşama 1.161, yaptırım 769.
 - Tablo sürümü 8: program tabloyu bir kez yeniden kurar.
+
+## 19.12: Dönem tabanı uyarıdır, testi değiştirmez (G-883)
+
+- Soru: Wikipedia kaydı yıldan yıla değişiyor (2.987 madde 2008, 8.363 madde 2021; çatışma 2005'te 275, 2026'da 1.641); olay günleri belli yıllarda yoğunsa "olaysız günler" tabanı farkı dönemden üretebilir mi?
+- Ölçüm (19.12, 90 tür × hedef, 5 gün yükselme, S&P 500 / BIST 100 / altın): aynı yılların tabanı bütün günlerinkinden ortanca 0,3 puan, en çok 3,4 puan ayrılıyor. Yıllık tabanların örnek hatası (~0,7–0,9 puan) hesaba katılınca 90 çiftin 5'i uyarı veriyor; bu şans düzeyine yakın. Tek açık örnek salgın × BIST 100 (+3,4 puan, ~4 standart hata; lift +0,5 → −3,0).
+- Karar: test ve hüküm bütün günlerin tabanıyla kalır; her pencere `base_year`, `era_shift`, `era_warning` verir, kart uyarı cümlesi gösterir. Neden: etki küçük ve çoğunlukla gürültü; tabanı yıla bağlamak her testin gücünü düşürür (yıl başına ~250 gün) ve kaydırma testini (`step.stats`) yeniden kurmayı gerektirirdi.
+- Uyarı eşiği: |fark| > 1 puan VE > 2 × standart hata; rastgele olayda yanlış alarm ~%5.
+- Bilinen sınır: gece hesaplanan olay etkileri paketi (`effect_pack`) bu alanları taşımaz; hisse görünümü ve bölüm tablolarında uyarı yok (sadece soru kartı).
