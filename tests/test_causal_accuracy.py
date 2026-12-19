@@ -75,12 +75,24 @@ def test_stored_version_is_scored_from_its_column_without_a_model(folder):
 def test_headlines_are_asked_with_the_scan_prompt_and_scored(folder):
     model = Model()
     result = accuracy.measure(folder, "haber", model)
-    assert len(model.prompts) == 1 and model.prompts[0].startswith("Bugün 2026-12-14.")  # setin son günü: istem sabit
+    assert model.prompts[0].startswith("Bugün 2026-12-14.")  # setin son günü: istem sabit
+    assert len(model.prompts) == 2 and "Devlet Örnek Bank" in model.prompts[1]  # nadir tür ikinci kez sorulur (G-818)
     assert "3. [2026-12-14, Example Wire] State of emergency lifted in Examplestan" in model.prompts[0]
     measured = result["measured"]
     assert measured["prompt_version"] == headline_log.PROMPT_VERSION and measured["model"] == "sahte-model"
     assert (measured["exact"], measured["accepted"], measured["unlabelled"]) == (4, 4, 0)
     assert measured["confused"] == [] and result["ok"] is True
+
+
+def test_headline_measurement_fails_when_the_second_question_gets_no_answer(folder):
+    class Once(Model):  # G-818: ilk istek cevaplanır, nadir türün ikinci sorusu hata verir
+        def __call__(self, prompt, schema=None):
+            if self.prompts:
+                raise RuntimeError("model yok")
+            return super().__call__(prompt, schema)
+
+    with pytest.raises(ValueError, match="ikinci soru"):  # tek cevapla ölçüm, kayıttaki kuralı ölçmez
+        accuracy.measure(folder, "haber", Once())
 
 
 def test_wikipedia_items_are_asked_with_the_record_prompt_and_scored(folder):

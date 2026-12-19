@@ -60,13 +60,14 @@ ARCHIVE_LIMIT = 500
 OTHER_TITLE = "Diğer (listede yok)"
 UNLABELLED = "sinifsiz"  # türü boş satır (model etiketlemedi ya da sınıflama bekliyor): süzgeçte seçilebilsin diye kod
 UNLABELLED_TITLE = "Sınıflanmadı"
+UNSURE_TITLE = "Belirsiz (iki cevap uyuşmadı)"  # G-818: nadir türde modelin iki cevabı farklı çıkan satır
 _ARCHIVE_MEMO: dict[str, tuple[str, pd.DataFrame]] = {}  # klasör → (içerik listesinin özetleri, tablo)
 _ARCHIVE_LOCK = threading.Lock()
 
 
 def type_titles() -> dict[str, str]:
     titles = {row["type"]: row["title"] for row in events.news_catalog()}
-    return {**titles, events.OTHER: OTHER_TITLE, UNLABELLED: UNLABELLED_TITLE}
+    return {**titles, events.OTHER: OTHER_TITLE, events.UNSURE: UNSURE_TITLE, UNLABELLED: UNLABELLED_TITLE}
 
 
 def archive_table(folder: Path) -> pd.DataFrame | None:

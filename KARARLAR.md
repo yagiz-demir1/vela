@@ -358,6 +358,19 @@ Karar (Yağız, 19.12, iki kartla): haber türleri 21'den 23'e çıktı.
 
 Bilinen sınırlar: yorum ile "diğer" arasındaki sınır keskin değil (olgu bildiren açıklama, anket ve veri haberi "diğer"dir; sette sınır başlıklarda iki tür de kabul edilir). Önem işareti kuralı değişmedi (istemde "yorum" önemsiz sayılır): faiz beklentisi haberleri önemli listesinden düşebilir; önem kuralı zaten G-819'da kaynak sayısına bağlanacak. Bu tür, İlişki istatistiğinde (G-782) "neden" olarak zayıf bir adaydır. Yeni türleri bilmeyen eski program sürümü o satırları güncel durumda atlar; başlıkları sonraki sürümle görünür.
 
+## 19.12: Nadir türler hemen ikinci kez sorulur; uyuşmayan cevap "belirsiz" yazılır (G-818)
+
+Karar (Yağız'ın 18.12 planı, 4. madde): model darbe, temerrüt, banka batması ya da hükümet değişikliği (`events.RARE`) dediğinde o satırlar, yalnız onlar, ikinci kez sorulur; ikinci cevap aynı türü vermezse tür `events.UNSURE` ("belirsiz") yazılır.
+
+- Neden bu dört tür: nadirdirler ve piyasaya etkileri büyüktür; yanlış bir "darbe" satırı olay istatistiğini az örnekle bozar. Test setindeki (G-817) eski istem hatalarının bir bölümü tam bu türlerdeydi (adında banka geçen haber, şirket temerrüdü, afet nedeniyle olağanüstü hal).
+- "belirsiz" katalogda yoktur: model bu kodu veremez, güncel durum ve olay kütüphanesi satırı o nadir türle olay saymaz. Satır silinmez, güncel istem sürümüyle yazılır (yeniden sorulmaz); bölge, önem ve olay anahtarı ilk cevaptan kalır. Haber arşivinde "Belirsiz (iki cevap uyuşmadı)" adıyla görünür ve süzülebilir. Özetlere `unsure` sayısı yazılır.
+- İkinci soru hemen sorulur (aynı çalışmada, sadece o satırlarla; açık olay listesi gönderilmez): nadir ve önemli başlık 4 saat gecikmesin. Ek maliyet küçüktür: istek sadece birkaç başlık taşır, nadir tür yoksa hiç gitmez.
+- İkinci soru cevapsız kalırsa (Flex reddi, hata, okunamayan cevap ya da cevapta o satırın bulunmaması; cevap yoksa çelişki de yoktur, "belirsiz" yazılmaz): taramada o başlıklar ve henüz sorulmayanlar G-800'deki gibi bekleyen yazılır, ilk cevabın öteki satırları yazılır (parası ödenmiş cevap atılmaz), iş kırmızı biter. Yeniden sınıflamada satır eski hâlinde kalır. Wikipedia'nın haftalık çalışmasında o grubun günleri yazılmaz ve sonraki çalışmada yeniden sorulur (gün ya tam yazılır ya hiç; haftalık çalışma küçük olduğu için kayıp bir istekle sınırlı).
+- Doğruluk ölçümü (G-817) aynı yolu kullanır: ölçülen şey kayda yazılacak türdür. "belirsiz" yazılan satır sette yanlış sayılır; ikinci soru cevapsız kalırsa ölçüm hata verir.
+- Görev üçe bölündü (görev boyu kuralı): bu parça eşzamanlı yollar. Batch yolları ayrı görevdir, çünkü orada cevap saatler sonra gelir ve ikinci soru iş listesinde durum tutmayı gerektirir: G-824 (bekleyen başlıklar), G-825 (Wikipedia doldurması; Yağız'ın "aynı batch işinin devamı olsun" şartı orada karşılanır). İkisi de doldurmadan önce biter.
+
+Bilinen sınırlar: iki cevap aynı istemle sorulduğu için model aynı hatayı iki kez yapabilir; ikinci soru sadece kararsız cevapları yakalar, sistematik hatayı test seti yakalar. Modelin ilk cevapta nadir türü hiç vermediği (kaçırdığı) olaylar bu kuralla bulunmaz.
+
 ## 19.12: Dış zamanlayıcı taramayı değil tetikleyiciyi başlatır; kesinti açık bir kayıtla bir kez bildirilir (G-820)
 
 Karar (Yağız'ın 8. maddesi: "haber işi GitHub dışındaki ücretsiz bir zamanlayıcıdan da başlatılabilsin; en dar yetkili anahtar; 6 saattir tamamlanmış tarama yoksa bildirim gelsin"):

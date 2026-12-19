@@ -135,20 +135,35 @@ Yağız'ın isteği: RSS akışları günde birkaç kez taransın, her başlık 
 
 ### Haber sınıflaması ve Gemini harcaması (Yağız 18.12)
 
-Yağız'ın sırası (gerekçe ve bilinen sınırlar `KARARLAR.md`, 19.12): A) Wikipedia doldurmasından önce bitecekler: G-813 (ayrı anahtar ve harcama defteri; bitti), G-814 (tarama Flex katmanında; bitti), G-815 (Wikipedia doldurması Batch API ile; bitti), G-821 (bekleyen başlıklar Batch API ile; bitti), G-816 (ön filtre, haber başlıkları; bitti), G-822 (ön filtre, Wikipedia; bitti), G-817 (test seti ve doğruluk ölçümü; bitti), G-823 (yeni türler ve istem düzeltmeleri; bitti), G-818, G-819. B) Doldurma bir görev değil, çalıştırmadır: Yağız yeni projenin harcama sınırını koyunca önce yeni istemin doğruluğu ölçülür (G-817'nin komutu; eskisinden düşükse istem geri alınır), sonra bekleyen başlıklar sınıflanır, sonra Wikipedia kaydı 2005'ten doldurulur (batch). C) Sonra sırayla G-799, G-804, G-803, G-782. D) G-820 bağımsızdır. Her görev ayrı öneri; birleştirme Yağız'ın onayıyla. Yağız'ın 2. ve 4. maddesi görev boyu kuralı yüzünden bölündü (G-814 + G-815 + G-821, G-817 + G-823 + G-818).
+Yağız'ın sırası (gerekçe ve bilinen sınırlar `KARARLAR.md`, 19.12): A) Wikipedia doldurmasından önce bitecekler: G-813 (ayrı anahtar ve harcama defteri; bitti), G-814 (tarama Flex katmanında; bitti), G-815 (Wikipedia doldurması Batch API ile; bitti), G-821 (bekleyen başlıklar Batch API ile; bitti), G-816 (ön filtre, haber başlıkları; bitti), G-822 (ön filtre, Wikipedia; bitti), G-817 (test seti ve doğruluk ölçümü; bitti), G-823 (yeni türler ve istem düzeltmeleri; bitti), G-818 (nadir türlere ikinci soru, eşzamanlı yollar; bitti), G-824 (ikinci soru, başlıkların batch yolu), G-825 (ikinci soru, Wikipedia batch yolu), G-819. B) Doldurma bir görev değil, çalıştırmadır: Yağız yeni projenin harcama sınırını koyunca önce yeni istemin doğruluğu ölçülür (G-817'nin komutu; eskisinden düşükse istem geri alınır), sonra bekleyen başlıklar sınıflanır, sonra Wikipedia kaydı 2005'ten doldurulur (batch). C) Sonra sırayla G-799, G-804, G-803, G-782. D) G-820 bağımsızdır. Her görev ayrı öneri; birleştirme Yağız'ın onayıyla. Yağız'ın 2. ve 4. maddesi görev boyu kuralı yüzünden bölündü (G-814 + G-815 + G-821, G-817 + G-823 + G-818 + G-824 + G-825).
 
-## [ ] G-818: Nadir türler ikinci kez sorulur; cevaplar uyuşmazsa "belirsiz"
+## [ ] G-824: Bekleyen başlıkların batch yolunda nadir türler ikinci kez sorulur
 
-**Hedef:** Modelin nadir türlerden birini (darbe, temerrüt, banka batması, hükümet değişikliği) verdiği satırlar, yalnız o satırlar için ikinci kez sorulur; iki cevap uyuşmazsa tür "belirsiz" yazılır. Önce G-815 ve G-817 bitmeli.
+**Hedef:** Batch ile yeniden sınıflanan başlıklarda (G-821) nadir tür alan satır yazılmadan önce ikinci kez sorulur; iki cevap uyuşmazsa tür "belirsiz" yazılır. Önce G-818 bitmeli. Wikipedia doldurmasından ve bekleyen başlıkların sınıflanmasından önce bitmeli.
 
 **Bitme şartı (test):**
-- İkinci istek yalnız nadir tür alan satırları taşır; böyle satır yoksa ek istek gitmez
-- İki cevap aynıysa tür kalır; farklıysa "belirsiz" yazılır ve satır o nadir türle olay sayılmaz
-- Wikipedia kaydında ikinci soru aynı batch akışının devamıdır (ayrı elle adım yoktur)
+- Batch cevabında nadir tür alan satır o turda yazılmaz; ilk cevabı iş listesinde (`haber-batch.json`) saklanır ve satır sonraki gönderimde yeniden sorulur
+- İkinci cevap aynı türü verirse satır o türle, farklıysa "belirsiz" türüyle yazılır; her satır en çok iki kez sorulur
+- Nadir tür almayan satırlar ilk cevapla yazılır; parası ödenmiş cevap yeniden sorulmaz
+- İkinci cevabı `BATCH_TRIES` kez gelmeyen satır canlı yola düşer (orada G-818'in kuralı geçerlidir)
 
-**Dokunulacak dosyalar:** `src/vela/causal/headline_log.py`, `src/vela/causal/wiki_log.py`, `src/vela/causal/events.py`, ilgili testler
+**Dokunulacak dosyalar:** `src/vela/causal/headline_log.py`, `tests/test_causal_headline_log.py`
 
-**Kapsam dışı:** Nadir tür listesinin genişletilmesi.
+**Kapsam dışı:** Wikipedia batch yolu (G-825). Aynı iş içindeki isteklerin birbirinin yeni olayını görmemesi (bilinen sınır, G-821).
+
+## [ ] G-825: Wikipedia batch yolunda nadir türler aynı akışın devamında ikinci kez sorulur
+
+**Hedef:** Wikipedia doldurmasında (batch, G-815) nadir tür alan maddeler elle ayrı adım olmadan ikinci kez sorulur; iki cevap uyuşmazsa günün kaydındaki tür "belirsiz" olur. Önce G-818 bitmeli. Wikipedia doldurmasından önce bitmeli.
+
+**Bitme şartı (test):**
+- Toplanan cevapta nadir tür alan madde varsa gün ilk cevapla yazılır ve o maddeler iş listesine (`wiki-olaylar-batch.json`) ikinci tur olarak eklenir; aynı çalışmanın gönderim adımı ikinci tur isteğini yollar (yalnız o maddeler)
+- İkinci tur toplandığında cevabı farklı çıkan maddenin türü kayıtta "belirsiz" olur; aynı çıkan değişmez; günün öteki satırları yeniden sorulmaz
+- İkinci turu bekleyen gün "bekleyen" sayılmaz (yeniden sorulmaz) ama özet onu `second_pending` olarak sayar; ikinci tur `BATCH_TRIES` kez cevapsız kalırsa özet `stuck_days` ile kırmızı biter
+- Sayfa ya da istem sürümü arada değiştiyse ikinci tur cevabı kullanılmaz (özet uyuşmazlığı; mevcut kural)
+
+**Dokunulacak dosyalar:** `src/vela/causal/wiki_log.py`, `tests/test_causal_wiki_log.py`
+
+**Kapsam dışı:** Başlıkların batch yolu (G-824).
 
 ## [ ] G-819: Önem kuralı: aynı olayı en az N kuruluş yazdıysa olay önemlidir
 
