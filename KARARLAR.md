@@ -506,3 +506,10 @@ Gözlemler:
 - Gece işinin tablosuna girmez: olay kütüphanesi o tablodan kurulur; girseydi haber olayları kütüphaneye iki kez yazılırdı. Aylık olay etkileri paketi (G-787) bu yüzden haber türlerini ölçmez.
 - Tablo sürümü 6: eski tablo "eski" görünür ve yeniden kurulur. Sütunlar tablo kurulurken yazılır; paket sonra büyürse yeni olaylar tablo yeniden kurulunca gelir.
 - Geleceğe bakmama: olay, kütüphanedeki gününe yazılır (başlık görüldüğü günden sonraya düşmez; Wikipedia maddesi olayın günüdür; hafta sonu pazartesiye). GPR ve GDELT gibi olay gününe hizalıdır; zincir değil olay listesi kullanır.
+
+## 19.12: Haber kaydının eksik günlerinde olay yoksa değer boştur, olay varsa sayı kalır (G-804)
+
+- Ne: Programın tablosundaki `haber:<tür>` sütunlarında (G-782), haber taramasının boşluk kaydındaki (arşivin içerik listesi → `status.gaps`, G-802) dönemlerin değdiği iş günleri, o gün o türde olay yoksa 0 değil boş (NaN) yazılır. Tablo bilgisinde ve `/api/causal/status`'ta `news_gap_days`: bu günlerin sayısı. Boşluk kaydı yoksa tablo eskisi gibidir.
+- Neden olay olan gün kalır: sütun Wikipedia ve başlık olaylarının toplamıdır; Wikipedia taramadan bağımsızdır. Boşlukta da görülen olay gerçekten olmuştur; bilinmeyen sadece "olay yok" hükmüdür.
+- Gün kuralı: boşluğun başladığı UTC gününden bittiği UTC gününe kadar bütün iş günleri (kısmen eksik günler dahil; temkinli taraf). 15–18.12.2026 kesintisi 4 iş günü yapar.
+- Aylık olay etkileri paketi (`effect_pack`) değişmedi: gece işinin tablosunda haber sütunu yok (G-782). Olay etkisi ölçümü taban oranı bütün günlerden alır (koşulsuz), yani boşluk günü "olaysız gün" grubuna konmaz; ayrım sadece gün sayan sütunlarda gerekir.

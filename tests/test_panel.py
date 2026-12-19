@@ -192,3 +192,19 @@ def test_news_events_become_counts_per_business_day_on_their_day_or_later(dirs):
     news_columns = [c for c in table if c.startswith("haber:")]
     assert later.loc[:"2026-03-05", news_columns].equals(table[news_columns])  # sonraki günler önceki satırı değiştirmez
     assert not any(column.startswith("haber:") for column in panel.build(PRICES, start="2026-03-02", **dirs))
+
+
+# --- G-804: kaydın eksik olduğu günler -------------------------------------------------------------------------------
+
+
+def test_scan_gap_days_without_events_are_blank_not_zero(dirs):
+    news = pd.DataFrame({"date": pd.to_datetime(["2026-03-03"]), "type": ["siyaset:secim"]})
+    gaps = [("2026-03-02T23:00:00Z", "2026-03-03T10:00:00Z")]  # 2 ve 3 Mart
+    table = panel.build(PRICES, start="2026-03-02", news=news, news_gaps=gaps, **dirs)
+    column = table["haber:siyaset:secim"]
+    assert np.isnan(column["2026-03-02"])  # boşlukta, olay yok: bilinmiyor
+    assert column["2026-03-03"] == 1.0  # boşlukta ama olay var: olay oldu
+    assert column["2026-03-04"] == 0.0 and column["2026-03-05"] == 0.0  # aralık dışı değişmez
+    assert panel.news_gap_days(table) == 1
+    same = panel.build(PRICES, start="2026-03-02", news=news, **dirs)  # boşluk kaydı yok: eskisi gibi
+    assert same["haber:siyaset:secim"].tolist() == [0.0, 1.0, 0.0, 0.0] and panel.news_gap_days(same) == 0
