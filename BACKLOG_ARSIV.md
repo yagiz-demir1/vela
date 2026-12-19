@@ -5978,3 +5978,21 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Kapsam dışı:** Wikipedia maddeleri (G-822); istemin değişmesi (G-817); elenenlerin programda gösterilmesi.
 
 **Örnek girdi → çıktı:** `prefilter.category("x", "https://www.aa.com.tr/tr/spor/super-lig/123")` → `"spor"`; `python -m vela.causal.headline_log --klasor kayit --filtre-olc` → `{"rows": 7488, "filtered": 255, "share": 0.0341, "important": 1752, "important_filtered": 3, "important_share": 0.0017, "ok": true, …}`
+
+## [x] G-822: Wikipedia maddelerinde ön filtre: 2010 sonrası konu başlığı, eskilerde anahtar kelime
+
+**Hedef:** Wikipedia kaydında spor ve kültür-sanat maddeleri modele gitmez (2010 ve sonrasında sayfanın konu başlığıyla, başlıksız eski maddelerde `veri/haber/on_filtre.csv`'deki anahtar kelimelerle); madde kayıtta türsüz ve "elendi (filtre)" işaretiyle durur. G-816'dan ayrıldı (görev boyu); Wikipedia doldurmasından (Yağız'ın 6. adımı) önce bitmeli.
+
+**Bitme şartı (test):**
+- Konu başlığı kural dosyasında olan madde (alan `wiki`: "Sports", "Arts and culture") isteme girmez; kayda türsüz, önemsiz ve `prefilter.MARK` işaretiyle, sayfadaki sırası bozulmadan yazılır (`tests/test_causal_wiki_log.py::test_items_under_a_sport_or_culture_heading_are_stored_with_the_mark_and_not_asked`); `wiki` kuralı başlığın tamamıyla eşleşir ve haber başlığına uygulanmaz (`tests/test_causal_prefilter.py::test_wikipedia_heading_rule_matches_the_whole_heading_only`)
+- Başlıksız madde (eski sayfalar) kural dosyasındaki `baslik` kalıplarıyla elenir, sadece spor ve kültür-sanat kalıplarıyla (hava kalıbı kasırga haberini elemesin); başlığı olan madde sadece başlığına göre değerlendirilir (`tests/test_causal_wiki_log.py::test_item_without_a_heading_is_filtered_by_the_keyword_list`)
+- Eşzamanlı yol ve batch yolu aynı maddeleri eler; batch'te sorulmayan maddelerin sırası iş listesine yazılır (`skipped`): kural dosyası gönderimle toplama arasında değişse de parası ödenmiş cevap atılmaz, gönderilen maddelere yazılır (`::test_batch_path_filters_the_same_items_and_writes_the_answer_to_the_items_that_were_asked`). Görev yazılırken düşünülen "özet sadece sorulan maddeleri kapsar, kural değişirse gün yeniden gönderilir" yolu kod incelemesinde bırakıldı (parası ödenmiş satır yeniden sorulmasın)
+- Bütün maddeleri elenen gün model çağrısı olmadan yazılır; batch isteği olarak gönderilmez (`::test_day_whose_items_are_all_filtered_needs_no_model_call_and_is_not_sent_as_a_batch_request`)
+- Kural dosyası okunamıyorsa iş hiçbir şey sormadan ve toplamadan kırmızı biter (`::test_main_does_nothing_when_the_filter_rules_cannot_be_read`)
+- Elenen madde sayısı çalışma özetlerinde `filtered` olarak görünür (eşzamanlı ve batch toplama). Görev yazılırken istenen "`--bekleyen` çıktısı elenecek madde sayısını da verir" maddesi uygulanmadı: o çıktıyı tam sözlük olarak karşılaştıran eski testler değişmesin diye sayı özetlere yazıldı; `--bekleyen` çağrı sayısını filtreye göre verir
+
+**Dokunulacak dosyalar:** `src/vela/causal/wiki_log.py`, `src/vela/causal/prefilter.py`, `veri/haber/on_filtre.csv`, `tests/test_causal_wiki_log.py`, `tests/test_causal_prefilter.py`
+
+**Kapsam dışı:** Haber başlıkları (G-816); istemin değişmesi (G-817); gerçek kayıtta ölçüm (doldurmadan önce kayıt yok: oran ilk doldurma çalışmasının özetinden `ILERLEME.md`'ye yazılır).
+
+**Örnek girdi → çıktı:** 2024 sayfasında ";Sports" altındaki 2 madde + ";Arts and culture" altındaki 1 madde + başka başlıklardaki 7 madde → istemde 7 madde; kayıtta 10 satır, 3'ünün `model` sütunu "elendi (filtre)"; özet `"filtered": 3`
