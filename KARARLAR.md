@@ -1784,3 +1784,9 @@ Yağız'ın kuralı (18.12): 4 saatlik tarama Flex katmanında çalışsın (yar
 - Bilinmeyen: Flex'in bu istekteki gerçek gecikmesi. Yeni anahtar eklenmeden ölçülemez. Ölçüm için özet ve tarama günlüğü katmanı ve modelde geçen saniyeyi taşır. Flex sık sık 3 dakikaya sığmazsa seçenekler: bekleyenleri Batch ile sınıflamak (G-815 zaten bunu yapacak), taramayı 6 saatte bire indirmek ya da gizli depoda `HABER_KATMAN` değişkenini `standart` yapıp tam fiyata dönmek (kod değişmeden).
 - İstekler sırayla gider, aynı anda değil: aynı olayı birleştiren anahtar (G-792) önceki grubun açtığı olayları sonraki grubun isteminde gösterir; eşzamanlı istek bunu bozardı.
 - Fiyat çarpanı `research/cost.py`'de (`TIERS`: standart 1, flex 0,5); harcama defteri satırı katmanını taşır ve maliyet çarpanla hesaplanır. Strateji fikirlerinin istekleri katman alanı taşımaz, değişmedi.
+
+## 19.12: KARARLAR.md'den her çalışmada son 5 karar tam okunur (önceden 15; Yağız onayı)
+
+- **Karar:** `AGENTS.md` 1. adımda tam okunan son karar sayısı 15 → 5; bütün `## ` başlıkları okunmaya devam eder, işle ilgili eski karar tamamen açılır.
+- **Neden:** son 15 karar ~30 KB, son 5 ~13 KB: her oturumda ~16 KB (kabaca 4–6 bin token) az okunur. 15'in 10'u 13.12'deki haber/olay kararlarıydı; o tarafta çalışılmadığı oturumlarda boşa okunuyordu.
+- **Bedel:** ayrıntısı başlıktan anlaşılmayan bir karar atlanabilir; haber/olay koduna dokunan görevde ilgili kararları başlıktan bulup açmak gerekir.

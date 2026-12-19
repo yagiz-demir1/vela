@@ -92,6 +92,7 @@ def test_claude_guide_exists_and_matches_the_test_workflow():
 
 
 def test_agents_reads_recent_decisions_in_full_and_old_ones_by_title():
-    """08.12 Yağız onayı: KARARLAR.md 108 KB; her çalışmada son 15 karar tam, eskilerin başlıkları okunur."""
+    """08.12 Yağız onayı: KARARLAR.md 108 KB; her çalışmada son kararlar tam, eskilerin başlıkları okunur.
+    19.12 Yağız onayı: tam okunan son karar sayısı 15 → 5 (token tasarrufu)."""
     agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
-    assert "son 15 kararın tamamını" in agents and "sadece başlıklarını" in agents
+    assert "son 5 kararın tamamını" in agents and "sadece başlıklarını" in agents
