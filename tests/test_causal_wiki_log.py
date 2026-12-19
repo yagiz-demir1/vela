@@ -400,8 +400,8 @@ class Jobs:
             raise found
         return found
 
-    def finish(self, name, state="JOB_STATE_SUCCEEDED", skip=(), spoil=()):
-        answers = {key: {"text": "[]" if key in spoil else Model()(prompt), "finish": "",
+    def finish(self, name, state="JOB_STATE_SUCCEEDED", skip=(), spoil=(), model=None):
+        answers = {key: {"text": "[]" if key in spoil else (model or Model())(prompt), "finish": "",
                          "counts": {"promptTokenCount": 1000, "candidatesTokenCount": 100}}
                    for key, prompt, _ in self.sent[name] if key not in skip}
         self.status[name] = {"state": state, "done": True, "answers": answers, "error": ""}
@@ -555,6 +555,33 @@ def test_job_whose_status_or_pages_cannot_be_read_stays_in_the_list_and_is_bille
     assert len(wiki_log.read_jobs(tmp_path)["jobs"]) == 1 and used == []  # iş bekler; harcama henüz deftere girmez
     got = wiki_log.collect(tmp_path, jobs, text=_pages(), used=used)
     assert (got["jobs"], got["days"], got["unread"]) == (1, 2, 0) and len(used) == 1  # bir kez yazılır, bir kez sayılır
+
+
+def test_job_with_a_name_that_can_never_be_read_is_dropped_and_its_days_are_sent_again(tmp_path):
+    from vela.research import batch
+
+    jobs = Jobs()
+    _submit(tmp_path, jobs)
+    jobs.status["batches/is-1"] = batch.BadName("geçersiz batch iş adı")  # dosyadaki ad bozulmuş: her çalışmada aynı hata
+    got = wiki_log.collect(tmp_path, jobs, text=_pages())
+    assert got["dead"] == ["batches/is-1 (geçersiz iş adı)"] and got["unread"] == 0
+    assert wiki_log.read_jobs(tmp_path)["jobs"] == [] and _submit(tmp_path, jobs)["requests"] == 1
+
+
+def test_unreachable_batch_service_is_asked_once_per_run(tmp_path, monkeypatch):
+    from vela.research.gemini import Unreachable
+
+    monkeypatch.setattr(wiki_log, "BATCH", 6)  # her gün ayrı istek
+    monkeypatch.setattr(wiki_log, "JOB_REQUESTS", 1)  # her istek ayrı iş
+    jobs, looked = Jobs(), []
+    assert _submit(tmp_path, jobs)["jobs"] == 2
+    jobs.status = {name: Unreachable("ulaşmadı") for name in jobs.sent}
+    look = jobs.look
+    monkeypatch.setattr(jobs, "look", lambda name, keys: (looked.append(name), look(name, keys))[1], raising=False)
+    got = wiki_log.collect(tmp_path, jobs, text=_pages(), unavailable=(Unreachable,))
+    # her deneme istemcinin zaman aşımı kadar bekler: servis yokken iş sayısı kadar beklenmez
+    assert len(looked) == 1 and got["unread"] == 1 and "ulaşmadı" in got["error"]
+    assert len(wiki_log.read_jobs(tmp_path)["jobs"]) == 2
 
 
 def test_main_in_batch_mode_collects_then_sends_and_records_the_spend_at_the_batch_price(tmp_path, monkeypatch):

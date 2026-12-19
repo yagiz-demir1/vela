@@ -149,23 +149,7 @@ Yağız'ın isteği: RSS akışları günde birkaç kez taransın, her başlık 
 
 ### Haber sınıflaması ve Gemini harcaması (Yağız 18.12)
 
-Yağız'ın sırası (gerekçe ve bilinen sınırlar `KARARLAR.md`, 19.12): A) Wikipedia doldurmasından önce bitecekler: G-813 (ayrı anahtar ve harcama defteri; bitti), G-814 (tarama Flex katmanında; bitti), G-815 (Wikipedia doldurması Batch API ile; bitti), G-821, G-816, G-817, G-818, G-819. B) Doldurma bir görev değil, çalıştırmadır: Yağız yeni projenin harcama sınırını koyunca önce bekleyen başlıklar sınıflanır, sonra Wikipedia kaydı 2005'ten doldurulur (batch). C) Sonra sırayla G-799, G-804, G-803, G-782. D) G-820 bağımsızdır. Her görev ayrı öneri; birleştirme Yağız'ın onayıyla. Yağız'ın 2. ve 4. maddesi görev boyu kuralı yüzünden bölündü (G-814 + G-815 + G-821, G-817 + G-818).
-
-## [ ] G-821: Bekleyen ve eski sürüm başlıklar Batch API ile yeniden sınıflanır
-
-**Hedef:** Haber taramasında bekleyen (G-800) ve eski istem sürümünde kalan başlıklar canlı isteklerle değil Gemini Batch API ile sınıflanır (yarı fiyat): bir tarama işi gönderir, sonraki taramalar cevabı toplar. Yeni başlıklar Flex'te kalır (G-814). Önce G-815 bitmeli (batch istemcisi `research.batch`).
-
-**Bitme şartı (test):**
-- Gönderilen işin adı ve kapsadığı satırlar kayıt dalındaki bir dosyaya yazılır; cevap gelmeden çalışan tarama aynı satırları ne batch'e ne canlı isteğe gönderir
-- Cevap toplanırken satırlar canlı yoldaki kurallarla yazılır (tür listesi, olay anahtarı, istem sürümü); cevabı gelmeyen ya da ölen işin satırları bekleyen olarak kalır ve yeniden gönderilir
-- Batch gönderimi reddedilirse (sıra dolu, harcama sınırı) tam fiyatlı ya da Flex istek gönderilmez; satırlar bekler ve neden özete girer
-- Harcama defteri satırı katmanı "batch" taşır; özet gönderilen, toplanan ve bekleyen satır sayısını yazar
-
-**Dokunulacak dosyalar:** `src/vela/causal/headline_log.py`, `src/vela/causal/scan_health.py` (gerekirse günlük sütunu), `tests/test_causal_headline_log.py`, `tests/test_olu_kod.py` (`vela.research.batch` izni kalkar); vela-veri: `haber-olaylari.yml` (iş listesi dosyası "Kaydet" adımına)
-
-**Kapsam dışı:** Yeni başlıkların sınıflanması (Flex, G-814); Wikipedia kaydı (G-815); ön filtre (G-816).
-
-**Örnek girdi → çıktı:** 1.735 bekleyen başlıkla `python -m vela.causal.headline_log --klasor kayit --katman flex` → özet `batch_sent` 1.735, `waiting` 1.735; cevap geldikten sonraki tarama → `batch_collected` 1.735, `waiting` 0
+Yağız'ın sırası (gerekçe ve bilinen sınırlar `KARARLAR.md`, 19.12): A) Wikipedia doldurmasından önce bitecekler: G-813 (ayrı anahtar ve harcama defteri; bitti), G-814 (tarama Flex katmanında; bitti), G-815 (Wikipedia doldurması Batch API ile; bitti), G-821 (bekleyen başlıklar Batch API ile; bitti), G-816, G-817, G-818, G-819. B) Doldurma bir görev değil, çalıştırmadır: Yağız yeni projenin harcama sınırını koyunca önce bekleyen başlıklar sınıflanır, sonra Wikipedia kaydı 2005'ten doldurulur (batch). C) Sonra sırayla G-799, G-804, G-803, G-782. D) G-820 bağımsızdır. Her görev ayrı öneri; birleştirme Yağız'ın onayıyla. Yağız'ın 2. ve 4. maddesi görev boyu kuralı yüzünden bölündü (G-814 + G-815 + G-821, G-817 + G-818).
 
 ## [ ] G-816: Açıkça ilgisiz başlıklar modele gönderilmez (ön filtre)
 
