@@ -26,6 +26,8 @@ IZINLI = {
     "vela.causal.sharp:known_causes": "nedensellik bilinen nedenler (geliştiriliyor)",
     # Gece veri hazırlığı: iş akışı gizli vela-veri deposunda (python -m vela.data.nightly).
     "vela.data.nightly": "gece veri hazırlığı (iş akışı vela-veri'de)",
+    # G-882: veri karnesi; gece veri hazırlığı (`nightly.prepare`) yazar, komut satırından da okunur.
+    "vela.data.readiness": "veri karnesi (gece veri hazırlığından, iş akışı vela-veri'de)",
     # G-780: haber olay kaydı; iş akışı gizli vela-veri deposunda (python -m vela.causal.headline_log).
     "vela.causal.headline_log": "haber olay kaydı (iş akışı vela-veri'de)",
     # G-785: olay kütüphanesi paketi; gece iş akışının son adımı (python -m vela.causal.event_pack).

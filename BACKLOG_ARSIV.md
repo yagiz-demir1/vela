@@ -6358,6 +6358,25 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Kapsam dışı:** Vekil serilerin değiştirilmesi ya da kaldırılması.
 
+## [x] G-882: Veri karnesi: hizalanmış tablonun her sütunu için kapsam ve zamanlama
+
+**Hedef:** İstatistik testlerine giren her serinin nereden başladığı, ne kadar eksik olduğu, ne kadar eski kaldığı,
+şüpheli gün sayısı ve hangi zamanlama kuralıyla hizalandığı tek bir raporda görünsün; sonraki işler bu rakamlarla ölçülsün.
+
+**Bitme şartı (test):**
+- `readiness.card(panel)` her sütun için bir satır verir: ilk/son dolu gün, aralıktaki iş günü, eksik gün ve payı, en uzun boşluk, son değerden tablo sonuna iş günü (bayatlık), zamanlama kuralı, seviye
+- Kapanış sütununda ardışık iki işlem günü arasında ×3'ten büyük ya da 1/3'ten küçük hareket şüpheli gün sayılır; tahvil getirisi serilerinde (^IRX, ^TNX…) bu ölçülmez
+- Kapanış sütununda 10 iş gününden uzun boşluk (bayram ve uzun tatiller 5–6 gün), %15'ten fazla eksik ya da 10 iş gününden fazla bayatlık "uyari"; sonu bilinen seriler (POLECAT, UCDP) bayatlıkta "bilgi"; sorunsuz sütun "tamam"
+- Tamamen boş sütun "uyari" ve satırı yine vardır
+- Gece işi (`nightly.prepare`) `veri-karnesi.json` yazar, özete seviye sayılarını ve en kötü 10 sütunu koyar; karne uyarısı iş akışını kırmızı yapmaz
+- `python -m vela.data.readiness <hizali.parquet>` uyarılı sütunları yazdırır
+
+**Dokunulacak dosyalar:** `src/vela/data/readiness.py` (yeni), `src/vela/data/nightly.py`, `tests/test_readiness.py` (yeni), `tests/test_nightly.py`, `tests/test_olu_kod.py` (izin satırı)
+
+**Kapsam dışı:** Programda karne ekranı; şüpheli günleri testlerden çıkarmak (G-884); Wikipedia yıllık kayması (G-883).
+
+**Örnek girdi → çıktı:** `card(panel)` → `[{"column": "close:AAA", "first": "2020-01-01", "missing_share": 0.02, "longest_gap": 3, "stale": 0, "suspicious": 0, "level": "tamam", ...}]`
+
 ## [x] G-883: Olay etkisinde dönem tabanı: olay günleri belli yıllarda yoğunsa uyarı
 
 **Hedef:** Olay → hedef ölçümünde (İlişki istatistiği) olay günleri belli yıllarda yoğunsa (Wikipedia kaydı yıldan yıla 3.000–8.400 madde) taban oranın dönem payı görünsün; test ve hüküm değişmesin.

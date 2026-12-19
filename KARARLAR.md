@@ -521,6 +521,14 @@ Gözlemler:
 - Haber sınıflaması temel kodu kullanmaya devam eder (`_haber` kodu sınıflama listesinde yok); kütüphanede `events.news_kinds()` temel kodu `_haber` türüne çevirir. Gerçek kayıtta (19.12) bu türlerin haber olayı: çatışma 6.876, tehdit 1.918, yumuşama 1.161, yaptırım 769.
 - Tablo sürümü 8: program tabloyu bir kez yeniden kurar.
 
+## 19.12: Veri karnesi boşluğu 10 iş gününden, şüpheli günü fiyat oranından ölçer; uyarısı gece işini kırmızı yapmaz (G-882)
+
+- Yağız 19.12: haberden sonra sıra istatistik ve veri işleme; ilk iş her serinin hazırlık karnesi (sıra G-882 → G-883 → G-884).
+- Boşluk eşiği 10 iş günü (`panel.MAX_FILL_DAYS` 5 değil): gerçek tabloda 1.200 kapanışın 223'ünde en uzun boşluk 6 iş günü, neredeyse hepsi Japonya'nın uzun tatilleri ve bayramlar. 5'le 259 sütun uyarı verirdi ve gerçek kesintiler (GBPTRY=X 617, BGEO.L 271, PGSUS.IS 61, PL=F 55 iş günü) gürültüde kaybolurdu. Not: `asof_close` 6 günlük tatilde bir günü boş bırakır.
+- Şüpheli gün `quality` ile aynı eşik (tek günde ×3 ya da ÷3), tatil boyunca önceki işlem gününe göre. Tahvil getirisi serileri (^IRX, ^FVX, ^TNX, ^TYX) hariç: sıfıra yakın getiride oran anlamsız (^IRX 69 yanlış alarm veriyordu).
+- Karne uyarısı iş akışını kırmızı yapmaz: boş ya da bayat seri veri sorunudur, gece işinin hatası değil; özet ve `veri-karnesi.json` gösterir.
+- Gerçek tablo (19.12): 39 uyarı, 9 bilgi (POLECAT 2024'te bitti, UCDP gecikmeli). Öne çıkanlar: LIN.DE 2007'de iki listeleme karışmış (207 şüpheli gün; G-884'te ele alınacak); `enflasyon:cpi_us` ve `reel:USD` 25 iş günü bayat (açık bekleyen otomatik makro önerileri güncellemeyi durdurmuştu; #447 birleşti).
+
 ## 19.12: Dönem tabanı uyarıdır, testi değiştirmez (G-883)
 
 - Soru: Wikipedia kaydı yıldan yıla değişiyor (2.987 madde 2008, 8.363 madde 2021; çatışma 2005'te 275, 2026'da 1.641); olay günleri belli yıllarda yoğunsa "olaysız günler" tabanı farkı dönemden üretebilir mi?
