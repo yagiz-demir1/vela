@@ -16,7 +16,9 @@ def test_workshop_groups_three_pages_under_one_heading(app):
     assert app.page.get_attribute("#sayfa-capraz", "aria-pressed") == "true"
     assert app.page.get_attribute("#sayfa-gecmis", "aria-pressed") == "false"
 
-    app.page.click("#sayfa-atolye")  # atölye açıkken başlığa basmak grafiğe döndürür
+    app.page.click("#sayfa-atolye")  # G-853: atölye açıkken başlığa basmak grafiğe döndürmez
+    assert app.page.is_visible("#capraz")
+    app.page.click("#capraz-geri")  # grafiğe "← Grafik" döndürür
     app.page.wait_for_selector("#capraz", state="hidden")
     assert app.page.is_visible("#grafik") and app.page.is_hidden("#atolye-sekmeleri")
     assert app.page.get_attribute("#sayfa-atolye", "aria-pressed") == "false"
