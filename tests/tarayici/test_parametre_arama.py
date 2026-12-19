@@ -64,7 +64,7 @@ def test_param_search_fills_ranges_runs_and_opens_the_report(app):
     first = results.nth(0)
     combo = first.locator("td").all_inner_texts()[:2]
     first.locator("button", has_text="Raporu aç").click()
-    app._wait("() => document.body.dataset.sayfa === 'arastirma'", None, 5_000, "Strateji fikirleri açılmadı")
+    app._wait("() => document.body.dataset.sayfa === 'arastirma'", None, 5_000, "Geriye dönük test açılmadı")
     app._wait("() => document.querySelector('#aday-tablosu tr.secili') !== null", None, 10_000, "Aday seçilmedi")
     code = app.page.inner_text("#aday-kodu")
     assert f'"hizli": {combo[0]}' in code and f'"yavas": {combo[1]}' in code

@@ -94,7 +94,7 @@ async function loadStrategies() {
 
   if (page.pending) {
     const pending = element('optgroup');
-    pending.label = 'Strateji fikirlerinden';
+    pending.label = 'Geriye dönük testten';
     page.sources.set('secilen', page.pending);
     pending.append(option('secilen', page.pending.label));
     groups.push(pending);
@@ -121,7 +121,7 @@ async function loadStrategies() {
     const candidates = (data?.candidates ?? []).filter((candidate) => candidate.result && candidate.code);
     if (candidates.length) {
       const group = element('optgroup');
-      group.label = `Strateji fikirleri (son oturum: ${data.session.universe_name})`;
+      group.label = `Geriye dönük test (son oturum: ${data.session.universe_name})`;
       for (const candidate of candidates) {
         const value = `aday:${candidate.id}`;
         page.sources.set(value, candidateSource(candidate, data.session));

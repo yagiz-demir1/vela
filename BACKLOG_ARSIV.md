@@ -6186,3 +6186,13 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Dokunulacak dosyalar:** `src/vela/web/factor_api.py`, `src/vela/web/static/js/strategy-factor.js`, `src/vela/web/static/index.html`, `src/vela/web/static/i18n/en.json`, `src/vela/web/static/i18n/de.json`, `tests/test_factor_api.py`, `tests/tarayici/test_faktor_testi.py`
 
 **Kapsam dışı:** Diğer testlerin tarih ayarı (Test ayarları, G-395).
+
+## [x] G-842: "Strateji fikirleri" sekmesinin adı "Geriye dönük test" olur (Yağız 19.12: "strateji fikirlerinin adını geriye dönük test backtest")
+
+**Hedef:** Sekme düğmesi, sayfa adı, rehber ve ipuçlarında görünen ad "Geriye dönük test" (EN/DE "Backtest"). İç adlar (`arastirma`, `/api/research`, `vela.arastirma.*`) değişmez.
+
+**Bitme şartı (test):** `tests/test_geriye_donuk_test_adi.py`: html/js görünen metinlerinde "Strateji fikir" kalmaz; düğme ve bölüm adı "Geriye dönük test"; en/de sözlükte "Backtest".
+
+**Dokunulacak dosyalar:** `src/vela/web/static/index.html`, `src/vela/web/static/js/{cross-test,param-search,guide}.js`, `src/vela/web/static/i18n/{en,de}.json`, `README.md`, ilgili tarayıcı testleri.
+
+**Kapsam dışı:** "Fikir üret ve test et" düğmesi, iç adlar, eski ekran görüntüleri.
