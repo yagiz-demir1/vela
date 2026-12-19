@@ -280,6 +280,8 @@ a:hover { color: var(--parlak); }
 #cizim-hepsini-sil[data-onay="bekliyor"] { color: #fff; background: #6b1f1f; }
 /* Çizgiler menüsü ve seçili çizimin stili (06.12) */
 .arac-grup { position: relative; }
+#sekme-alarm { position: relative; } /* G-852: rozet düğmenin sağ üst köşesinde */
+.arac-rozet { position: absolute; top: 2px; right: 2px; margin: 0; min-width: 14px; padding: 0 3px; font-size: 10px; line-height: 14px; }
 .arac-ok { position: absolute; right: 3px; bottom: 3px; width: 0; height: 0; border-left: 4px solid transparent; border-top: 4px solid currentColor; transform: rotate(-45deg); opacity: 0.7; }
 .arac-grup > .arac { position: relative; }
 .arac-menusu {
@@ -744,7 +746,6 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .olay-isareti.bilanco { background: #5b8cff; }
 .olay-isareti.bilanco.yukari { background: var(--yukari); color: #0b0b0b; }
 .olay-isareti.bilanco.asagi { background: var(--asagi); color: #0b0b0b; }
-.olay-isareti.haber { background: #4dd0e1; }
 .olay-isareti.arsiv { background: #ee7fac; }
 .olay-isareti:hover { outline: 2px solid var(--parlak); }
 .olay-detayi:has(.olay-haber) { max-width: 440px; max-height: 260px; overflow-y: auto; }
@@ -948,7 +949,6 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .alarm-sag { display: flex; flex-direction: column; gap: 8px; }
 .alarm-sag > * { flex: none; }
 .alarm-alt-baslik { margin: 4px 0 0; font-size: 12px; font-weight: 600; color: var(--ikincil); }
-.alt-sekme .rozet { margin-left: 4px; }
 
 /* Ayarlar düğmesi (10.12): üst çubuğun sağında, içi boş dişli simgesi. */
 .simge-dugme { display: inline-flex; align-items: center; justify-content: center; padding: 5px; color: var(--soluk); background: transparent; border: 0; border-radius: 6px; cursor: pointer; }

@@ -55,30 +55,19 @@ def test_headlines_page_lists_filters_and_refreshes(app):
     assert app.problems == []
 
 
-def test_company_news_markers_are_off_by_default_and_toggle(app):
+def test_company_filing_markers_are_gone_from_chart(app):
+    """19.12 (Yağız, G-852): grafikteki şirket bildirimi (H) işaretleri ve düğmesi kalktı; arşiv varken de grafikte
+    H işareti çıkmaz ve sayfa başlıkları istemez. Başlıklar sayfası duruyor."""
     write_archive()
+    asked = []
+    app.page.on("request", lambda r: asked.append(r.url) if "/api/news?" in r.url else None)
+    app.page.add_init_script("try { localStorage.setItem('vela.haberler.isaretler', '1'); } catch (e) {}")  # eski açık seçim
     app.open("#THYAO.IS")
-    layer = app.page.locator("#olay-katmani")
-    assert app.page.get_attribute("#haber-isaretleri", "aria-pressed") == "false"
+    assert app.page.query_selector("#haber-isaretleri") is None
+    app.page.wait_for_function("() => document.getElementById('olay-katmani') !== null")
     assert app.page.locator(".olay-isareti.haber").count() == 0
-
-    app.page.click("#haber-isaretleri")
-    app.page.wait_for_function("() => document.getElementById('olay-katmani').dataset.haberSayisi === '1'")
-    assert app.page.get_attribute("#haber-isaretleri", "aria-pressed") == "true"
-    badge = app.page.locator(".olay-isareti.haber")
-    badge.wait_for()
-    assert badge.count() == 1  # aynı günün iki bildirimi tek işaret
-    badge.click()
-    popup = app.page.locator("#olay-detayi")
-    assert "Şirket bildirimi" in popup.inner_text() and "(2)" in popup.inner_text()
-    assert popup.locator("a.olay-haber").count() == 2
-
-    app.page.reload()
-    app.wait_until_ready()
-    app.page.wait_for_function("() => document.getElementById('olay-katmani').dataset.haberSayisi === '1'")
-    app.page.click("#haber-isaretleri")
-    app.page.wait_for_function("() => document.querySelectorAll('.olay-isareti.haber').length === 0")
-    assert layer.get_attribute("data-haber-sayisi") == "1"  # yerleşik ama gizli
+    assert app.page.get_attribute("#olay-katmani", "data-haber-sayisi") is None
+    assert asked == []
     assert app.problems == []
 
 

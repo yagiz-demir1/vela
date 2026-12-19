@@ -106,7 +106,7 @@ const TABS = {
   kod: 'alt-kod', sonuc: 'alt-sonuc', kayitli: 'alt-kayitli', toplu: 'alt-toplu',
   bugun: 'alt-bugun', // G-130: bugünkü durum
   portfoy: 'alt-portfoy', // 07.12: portföy testi ve korelasyon
-  alarm: 'alt-alarm', // 10.12 (Yağız): alarmlar ayrı sayfa değil, bu panelde (açılış işi alarms.js'te)
+  alarm: 'alt-alarm', // 10.12: bu panelde; 19.12 (G-852) açan düğme sol araç çubuğunda (açılış işi alarms.js'te)
 };
 
 // Üstteki ayarlardan hangisi hangi sekmede işe yarar (06.12): kullanılmayan ayar o sekmede gösterilmez.
@@ -222,6 +222,10 @@ function showTab(name) {
   showTabSettings(name);
   for (const button of document.querySelectorAll('[data-alt-sekme]')) {
     const selected = button.dataset.altSekme === name;
+    if (button.classList.contains('arac')) { // G-852: sol araç çubuğundaki Alarm düğmesi (sekme değil)
+      button.setAttribute('aria-pressed', String(selected));
+      continue;
+    }
     button.classList.toggle('secili', selected);
     button.setAttribute('aria-selected', String(selected));
   }

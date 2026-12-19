@@ -1,6 +1,7 @@
 """Alarmlar (06.12): kurma, kontrol, tetiklenme listesi ve sayı rozeti, aç/kapa, silme.
 
-10.12 (Yağız): alarmlar ayrı sayfa değil, grafiğin altındaki panelde "Durum"un solunda bir sekme."""
+10.12 (Yağız): alarmlar ayrı sayfa değil, grafiğin altındaki panelde açılır.
+19.12 (Yağız, G-852): açan düğme grafiğin sol araç çubuğunda, "H" düğmesinin eski yerinde (H kalktı)."""
 
 from sunucu import END, START, fake_source
 
@@ -103,13 +104,32 @@ def test_check_shows_events_and_badge(app):
     assert app.problems == []
 
 
-def test_alarm_tab_sits_left_of_status_and_top_button_is_gone(app):
-    """10.12 (Yağız): alarm grafiğin altındaki panelde, "Durum" sekmesinin hemen solunda; üst çubukta düğmesi yok."""
+def test_alarm_button_sits_in_chart_toolbar_where_h_was(app):
+    """19.12 (Yağız, G-852): Alarm düğmesi grafiğin sol araç çubuğunda, eskiden "H" (şirket bildirimleri) düğmesinin
+    durduğu yerde; H kalktı. Strateji panelinin sekme çubuğunda Alarm yok; üst çubukta da düğmesi yok."""
     app.open()
     assert app.page.query_selector("#sayfa-alarmlar") is None
     assert app.page.query_selector("section#alarmlar") is None
-    order = app.page.eval_on_selector_all(".alt-sekmeler [data-alt-sekme]", "els => els.map(e => e.dataset.altSekme)")
-    assert order.index("alarm") + 1 == order.index("bugun")
-    assert app.page.is_visible("#sekme-alarm #alarm-sayisi") is False  # rozet sekmenin içinde, olay yokken gizli
+    assert app.page.query_selector(".alt-sekmeler #sekme-alarm") is None
+    order = app.page.eval_on_selector_all("#cizim-araclari > button", "els => els.map(e => e.id)")
+    assert order.index("sekme-alarm") == order.index("olay-isaretleri") + 1  # H'nin eski yeri
+    assert "haber-isaretleri" not in order  # H kalktı (Yağız 19.12)
+    assert order.index("arsiv-isaretleri") == order.index("sekme-alarm") + 1
+    assert app.page.get_attribute("#sekme-alarm", "class").split().count("arac") == 1
+    assert app.page.is_visible("#sekme-alarm #alarm-sayisi") is False  # rozet düğmenin içinde, olay yokken gizli
     assert app.page.query_selector("#sekme-alarm #alarm-sayisi") is not None
+    assert app.problems == []
+
+
+def test_alarm_button_opens_panel_and_leaves_maximized_chart(app):
+    """Grafik büyütülmüşken (strateji paneli gizli) Alarm düğmesi büyütmeyi kapatır ve alarm panelini açar."""
+    app.open()
+    app.page.click("#grafik-buyut")
+    assert app.page.is_hidden("#alt-panel")
+    app.page.click("#sekme-alarm")
+    app.page.wait_for_selector("#alt-alarm", state="visible")
+    assert app.page.get_attribute("#grafik-buyut", "aria-pressed") == "false"
+    assert app.page.get_attribute("#sekme-alarm", "aria-pressed") == "true"
+    app.page.click("#sekme-kod")  # başka sekmeye geçince düğme basılı görünmez
+    assert app.page.get_attribute("#sekme-alarm", "aria-pressed") == "false"
     assert app.problems == []
