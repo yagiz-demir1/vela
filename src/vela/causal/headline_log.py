@@ -441,11 +441,15 @@ class _Backlog:
 
     `counts` (özete `batch` olarak girer): sent / collected (satır), pending (işte bekleyen satır), jobs (bekleyen iş),
     failed_groups (cevabı kullanılamayan istek), dead (ölen işler), unread (durumu okunamayan iş), error.
+    `unavailable`: "servis yok" anlamına gelen hata türleri (`update` ile aynı). Bir işin durumu böyle bir hatayla
+    okunamazsa o taramada öteki işlere bakılmaz ve yeni iş gönderilmez (her deneme istemcinin zaman aşımı kadar bekler).
     Toplanan iş listeden ve cevapları `used`'a ancak `close` ile geçer: kayıt dosyaları yazıldıktan sonra çağrılır
     (arada kesilirse iş yeniden toplanır; parası ödenmiş cevap kaybolmaz, harcama bir kez sayılır)."""
 
-    def __init__(self, folder: Path, client, used: list | None = None):
-        self.folder, self.client, self.used = folder, client, used
+    def __init__(self, folder: Path, client, used: list | None = None,
+                 unavailable: tuple[type[BaseException], ...] = ()):
+        self.folder, self.client, self.used, self.unavailable = folder, client, used, unavailable
+        self._halted = False
         self.counts: dict = {"sent": 0, "collected": 0, "pending": 0, "jobs": 0, "failed_groups": 0, "dead": [],
                              "unread": 0, "error": ""}
         self._done: list[dict] = []
@@ -483,7 +487,8 @@ class _Backlog:
         busy = {row for job in self._open() for group in job["groups"] for row in group["rows"]}
         free = ~ids.isin(busy).to_numpy()
         tried = ids.map(lambda row: int(self.state["tries"].get(row, 0)) >= BATCH_TRIES).to_numpy(dtype=bool)
-        self._submit(todo[free & ~tried], ids[free & ~tried], catalog, codes, moment, open_events)
+        if not self._halted:
+            self._submit(todo[free & ~tried], ids[free & ~tried], catalog, codes, moment, open_events)
         open_jobs = self._open()
         self.counts.update(jobs=len(open_jobs),
                            pending=sum(len(group["rows"]) for job in open_jobs for group in job["groups"]))
@@ -492,17 +497,27 @@ class _Backlog:
     def _collect(self, frame: pd.DataFrame, todo: pd.DataFrame, ids: list[str], codes: list[str],
                  moment: pd.Timestamp, open_events: dict[str, list[dict]], valid: set[str]) -> list[int]:
         """Biten işleri okur; cevabı kullanılabilen isteklerin satırlarını `frame`'e yazar. Döner: yazılan satırların
-        `todo` içindeki sıra numaraları. Ölen işin (ya da istem sürümü sonradan değişen işin) cevapsız satırları
-        sayaç artmadan boşa çıkar; cevabı kullanılamayan isteğin satırlarının sayacı artar."""
+        `todo` içindeki sıra numaraları. Ölen işin (ya da istem sürümü sonradan değişen, adı bozulmuş işin) cevapsız
+        satırları sayaç artmadan boşa çıkar; cevabı kullanılamayan isteğin satırlarının sayacı artar. Satırları bu arada
+        başka yoldan sınıflanmış istek sessizce geçilir."""
+        from vela.research.batch import BadName  # `main` gibi yerel: kaydı okuyan uygulama araştırma paketini yüklemez
+
         where = {row: position for position, row in enumerate(ids)}
         today = pd.Timestamp(moment).date()
         written: list[int] = []
         for job in self._open():
             try:
                 found = self.client.look(job["name"], [group["key"] for group in job["groups"]])
+            except BadName:  # bu ad hiçbir zaman okunamaz: iş listeden çıkar, satırları yeniden gönderilir
+                self.counts["dead"].append(f"{job['name']} (geçersiz iş adı)")
+                self._done.append(job)
+                continue
             except Exception as error:  # noqa: BLE001 — durumu okunamayan iş bekler; tarama ve öteki işler sürer
                 self.counts["error"] = self.counts["error"] or f"{type(error).__name__}: {error}"[:300]
                 self.counts["unread"] += 1
+                if isinstance(error, self.unavailable):  # servis yok: kalan işler ve gönderim sonraki taramaya
+                    self._halted = True
+                    break
                 continue
             if not found["done"]:
                 continue
@@ -515,9 +530,11 @@ class _Backlog:
                 if answer is None and dead:
                     continue
                 asked = [(number, where[row]) for number, row in enumerate(group["rows"], start=1) if row in where]
+                if not asked:  # satırlar artık eski sürüm değil (ör. canlı yol sınıfladı): kusurlu istek sayılmaz
+                    continue
                 before = [todo.iloc[position].to_dict() for _, position in asked]
                 got: list[dict] = []
-                if asked and answer is not None and "text" in answer:
+                if answer is not None and "text" in answer:
                     rows = [{**_question(was), "n": number} for (number, _), was in zip(asked, before, strict=True)]
                     got = parse(answer["text"], rows, set(codes))[0]
                 if not any(row["type"] for row in got):
@@ -732,7 +749,7 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
     held = pd.DataFrame([{**row, "seen_utc": stamp, "model": "", "prompt_version": WAITING} for row in waiting],
                         columns=list(ALL_COLUMNS))
     added = stored[stored["important"] == "1"][list(COLUMNS)]
-    backlog = _Backlog(folder, batch, used) if batch is not None else None
+    backlog = _Backlog(folder, batch, used, unavailable) if batch is not None else None
     changed, touched, redone = _reclassify(general, ask, catalog, codes, moment, name, open_events,  # hata yükseltmez
                                            whole=len(files) <= len(general), unavailable=unavailable,
                                            halted=bool(model_error), backlog=backlog)

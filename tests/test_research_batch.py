@@ -157,6 +157,15 @@ def test_job_name_is_checked_before_it_goes_into_an_address():
     assert http.requests == []
 
 
+def test_bad_job_name_has_its_own_error_type_but_an_unparsable_status_does_not():
+    made, _ = client([b"<html>ge\xc3\xa7ici hata</html>"])
+    with pytest.raises(batch.BadName):  # kalıcı: çağıran işi ölü sayar, satırlarını yeniden gönderir
+        made.look("batches/abc?key=1", [])
+    with pytest.raises(ValueError) as caught:  # geçici (bozuk gövde): çağıran işi listede tutar, sonra yeniden sorar
+        made.look(NAME, [])
+    assert not isinstance(caught.value, batch.BadName)
+
+
 def test_requests_that_would_not_fit_in_one_inline_job_are_refused_before_sending(monkeypatch):
     monkeypatch.setattr(batch, "MAX_BYTES", 300)
     made, http = client([])

@@ -458,7 +458,7 @@ def submit(folder: str | os.PathLike, client, *, text: Callable[[str], str] | No
 
 
 def collect(folder: str | os.PathLike, client, *, text: Callable[[str], str] | None = None,
-            used: list | None = None) -> dict:
+            used: list | None = None, unavailable: tuple[type[BaseException], ...] = ()) -> dict:
     """Biten batch işlerinin cevaplarını kayda işler; biten iş `JOBS_FILE`'dan çıkar. Kurallar eşzamanlı yolla aynıdır
     (`_rows`: etiketsiz payı `MAX_UNLABELLED`'ı aşan isteğin günleri yazılmaz). Cevabı olmayan, hatalı gelen ya da
     sayfası gönderildikten sonra değişmiş isteklerin günleri yazılmaz ve yeniden gönderilebilir (`failed_groups`; her
@@ -466,7 +466,12 @@ def collect(folder: str | os.PathLike, client, *, text: Callable[[str], str] | N
     cevapları yine yazılır, kalan günleri sayaç artmadan yeniden gönderilir. Durumu ya da sayfaları okunamayan iş
     listede kalır (`unread`); süren iş `running`.
     `used`: kayda işlenen işlerin cevapları buna eklenir (harcama defteri için; iş listeden çıkarken, bir kez).
+    Adı bozulmuş iş (`batch.BadName`) ölü sayılır: hiçbir zaman okunamaz, günleri yeniden gönderilir.
+    `unavailable`: "servis yok" anlamına gelen hata türleri; böyle bir hatada kalan işlere bakılmaz (her deneme
+    istemcinin zaman aşımı kadar bekler), işler listede kalır.
     Döner: `{jobs, days, items, unlabelled, important, failed_groups, dead, running, unread, written, error}`."""
+    from vela.research.batch import BadName  # `main` gibi yerel
+
     root = Path(folder)
     state = read_jobs(root)
     out: dict = {"jobs": 0, "days": 0, "items": 0, "unlabelled": 0, "important": 0, "failed_groups": 0, "dead": [],
@@ -482,9 +487,16 @@ def collect(folder: str | os.PathLike, client, *, text: Callable[[str], str] | N
         try:
             found = client.look(job["name"], [group["key"] for group in job["groups"]])
             pages = wiki_events.fetch_pages(days, text) if found["done"] and found["answers"] else {}
+        except BadName:  # bu ad hiçbir zaman okunamaz: iş listeden çıkar, günleri yeniden gönderilir
+            out["dead"].append(f"{job['name']} (geçersiz iş adı)")
+            state["jobs"].remove(job)
+            _write_jobs(root, state)
+            continue
         except Exception as error:  # noqa: BLE001 — durumu ya da sayfaları okunamayan iş bekler; öteki işler toplanır
             out["error"] = out["error"] or f"{type(error).__name__}: {error}"[:300]
             out["unread"] += 1
+            if isinstance(error, unavailable):
+                break
             continue
         if not found["done"]:
             out["running"] += 1
@@ -556,7 +568,8 @@ def _batch_run(root: Path, key: str | None, args: argparse.Namespace) -> int:
     summary: dict = {"mode": "batch", "prompt_version": PROMPT_VERSION}
     try:
         if args.batch != BATCH_STEPS[1]:
-            summary["collected"] = collect(root, client, used=used)
+            summary["collected"] = collect(root, client, used=used,
+                                           unavailable=(gemini.QuotaExhausted, gemini.Unreachable))
         if args.batch != BATCH_STEPS[0]:
             summary["sent"] = submit(root, client, start=args.bas, max_jobs=args.jobs)
     finally:  # toplama ya da gönderme yarıda kesilse de cevabı okunan (ücretlenen) istekler deftere girer

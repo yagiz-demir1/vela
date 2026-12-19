@@ -1342,6 +1342,51 @@ def test_large_backlog_is_split_into_jobs_and_a_scan_sends_a_limited_number(tmp_
     assert done["reclassified"] == 300 and done["stale"] == 0 and done["batch"]["jobs"] == 0 and live.prompts == []
 
 
+def test_job_with_a_name_that_can_never_be_read_is_dropped_and_its_rows_are_sent_again(tmp_path):
+    from test_causal_wiki_log import Jobs
+
+    from vela.research import batch
+
+    options, jobs, live = _backlog(tmp_path), Jobs(), Model()
+    headline_log.update(tmp_path, live, today=_later(4), batch=jobs, **options)
+    jobs.status["batches/is-1"] = batch.BadName("geçersiz batch iş adı")  # dosyadaki ad bozulmuş: her taramada aynı hata
+    summary = headline_log.update(tmp_path, live, today=_later(8), batch=jobs, **options)
+    assert summary["batch"]["dead"] == ["batches/is-1 (geçersiz iş adı)"] and summary["batch"]["unread"] == 0
+    assert summary["batch"]["sent"] == 4 and len(jobs.sent) == 2  # satırlar sonsuza dek işte beklemez
+
+
+def test_job_whose_rows_were_classified_meanwhile_is_dropped_quietly(tmp_path):
+    from test_causal_wiki_log import Jobs
+
+    options, jobs, live = _backlog(tmp_path), Jobs(), Model()
+    headline_log.update(tmp_path, live, today=_later(4), batch=jobs, **options)
+    headline_log.update(tmp_path, live, today=_later(8), **options)  # batch'siz tarama (HABER_BEKLEYEN=canli): canlı sınıflar
+    assert set(_all(tmp_path)["prompt_version"]) == {headline_log.PROMPT_VERSION}
+    jobs.finish("batches/is-1")
+    summary = headline_log.update(tmp_path, live, today=_later(12), batch=jobs, **options)
+    assert summary["batch"] == {**summary["batch"], "collected": 0, "failed_groups": 0, "jobs": 0, "sent": 0, "error": ""}
+    assert _batch_file(tmp_path) == {"jobs": [], "tries": {}} and summary["reclassified"] == 0
+
+
+def test_unreachable_batch_service_is_asked_once_per_scan_and_nothing_is_sent(tmp_path, monkeypatch):
+    from test_causal_wiki_log import Jobs
+
+    feeds, pages = _many()
+    scan = {"fetch": lambda url: pages[url], "feeds": feeds, "unavailable": (Down,)}
+    headline_log.update(tmp_path, Tired(), today=NOW, **scan)
+    monkeypatch.setattr(headline_log, "BATCH_REQUESTS", 1)
+    monkeypatch.setattr(headline_log, "BATCH_JOBS", 2)
+    jobs, live, looked = Jobs(), Model(), []
+    headline_log.update(tmp_path, live, today=_later(4), batch=jobs, **scan)  # iki iş gönderildi, 100 satır boşta
+    jobs.status = {name: Down("Gemini batch isteği ulaşmadı") for name in jobs.sent}
+    look = jobs.look
+    monkeypatch.setattr(jobs, "look", lambda name, keys: (looked.append(name), look(name, keys))[1], raising=False)
+    summary = headline_log.update(tmp_path, live, today=_later(8), batch=jobs, **scan)
+    # her deneme istemcinin zaman aşımı kadar bekler: tarama dakikalarca kilitlenmesin, yeni başlıklar yazılsın
+    assert len(looked) == 1 and len(jobs.sent) == 2 and summary["batch"]["sent"] == 0
+    assert summary["batch"]["unread"] == 1 and "ulaşmadı" in summary["batch"]["error"] and summary["batch"]["jobs"] == 2
+
+
 def test_unreadable_batch_list_stops_reclassification_but_not_the_scan(tmp_path):
     from test_causal_wiki_log import Jobs
 
