@@ -6,6 +6,7 @@
 
 import {
   fetchSavedStrategies, fetchSavedStrategy, fetchResearchSessions, fetchResearch, startResearch, stopResearch,
+  postCodeParams,
 } from './api.js';
 import { percent, decimal, isoDay } from './format.js';
 import { $, element, messageRow } from './dom.js';
@@ -32,30 +33,24 @@ const page = {
 
 // --- Parametreler ------------------------------------------------------------------
 
-/** Koddaki `parametreler={...}` sözlüğünün sayı değerleri (yazıldığı sırayla); metin değerler atlanır. */
-export function numberParams(code) {
-  const block = /parametreler\s*=\s*\{([^}]*)\}/.exec(code ?? '');
-  if (!block) return {};
-  const params = {};
-  for (const match of block[1].matchAll(/["']([A-Za-z_]\w*)["']\s*:\s*(-?\d+(?:\.\d+)?)/g)) {
-    params[match[1]] = Number(match[2]);
-  }
-  return params;
-}
-
 /** Başlangıçtan bitişe (dahil) değer sayısı; geçersizse 0. */
 export function valueCount(start, stop, step) {
   if (![start, stop, step].every(Number.isFinite) || step <= 0 || start > stop) return 0;
   return Math.floor((stop - start) / step + 1e-9) + 1;
 }
 
-/** Varsayılan aralık: değerin yarısından bir buçuk katına, ~5 değer (tam sayılar tam sayı kalır). */
+/** Varsayılan aralık: değerin yarısından bir buçuk katına (eksi değerde tersi), ~5 değer; tam sayılar tam sayı kalır,
+ * pozitif tam sayı 1'in altına inmez. Sıfırda tek değer (0…0). */
 export function defaultRange(value) {
   const whole = Number.isInteger(value);
-  const low = whole ? Math.max(1, Math.round(value / 2)) : value / 2;
-  const high = whole ? Math.max(low, Math.round(value * 1.5)) : value * 1.5;
+  let low = Math.min(value / 2, value * 1.5);
+  let high = Math.max(value / 2, value * 1.5);
+  if (whole) {
+    low = value > 0 ? Math.max(1, Math.round(low)) : Math.round(low);
+    high = Math.max(low, Math.round(high));
+  }
   const step = whole ? Math.max(1, Math.round((high - low) / 4)) : Number(((high - low) / 4).toPrecision(2));
-  return { start: Number(low.toPrecision(6)), stop: Number(high.toPrecision(6)), step: step || 1 };
+  return { start: Number(low.toPrecision(6)), stop: Number(high.toPrecision(6)), step: step > 0 ? step : 1 };
 }
 
 function numberInput(field, value) {
@@ -164,7 +159,14 @@ async function chooseStrategy() {
     page.code = '';
     setStatus(error.message, 'hata');
   }
-  page.params = numberParams(page.code);
+  page.params = {};
+  if (page.code) {
+    try {
+      page.params = (await postCodeParams(page.code)).params; // sunucu arama motoruyla aynı okur (G-829)
+    } catch (error) {
+      setStatus(error.message, 'hata');
+    }
+  }
   renderParams();
 }
 
@@ -230,7 +232,7 @@ function render() {
   status.replaceChildren(...items);
   status.dataset.durum = session.status;
   // Parametre sütunları: bu oturumda değişen sayı parametreleri (adayların kodundan; hatalı adaylarda da görünür)
-  const values = candidates.map((c) => numberParams(c.code));
+  const values = candidates.map((c) => c.code_params ?? {});
   const names = Object.keys(values[0] ?? {}).filter((name) => new Set(values.map((v) => v[name])).size > 1);
   const head = $('parametre-sonuclar').querySelector('thead tr');
   const fixed = ['Sharpe', "Al-tut'a fark", 'Kayan pencere', 'Deflated Sharpe', 'Karar', ''];
@@ -241,7 +243,7 @@ function render() {
   }), ...fixed.map((text) => element('th', '', text)));
   const ordered = [...candidates].sort((a, b) => (b.result?.metrics.sharpe ?? -Infinity) - (a.result?.metrics.sharpe ?? -Infinity));
   const rows = ordered.map((candidate) => {
-    const params = numberParams(candidate.code);
+    const params = candidate.code_params ?? {};
     const row = element('tr');
     row.dataset.aday = String(candidate.id);
     const result = candidate.result;

@@ -45,3 +45,14 @@ def test_grid_codes_rejects_unknown_names_and_too_many_combinations():
         grid_codes(CODE, {})
     with pytest.raises(ValueError, match=str(MAX_COMBOS)):
         grid_codes(CODE, {"hizli": {"start": 1, "stop": 30, "step": 1}, "yavas": {"start": 100, "stop": 190, "step": 10}})
+
+
+def test_params_with_turkish_names_negative_and_scientific_values():
+    """G-830 incelemesi: sekme parametreleri sunucudan okur; Türkçe ad, eksi ve bilimsel yazım da doğru okunur ve yazılır."""
+    code = ('# eski: parametreler={"x": 5}\n'
+            '@strateji(ad="T", parametreler={"kısa": 20, "eşik": 1e-3, "kayma": -0.5})\n'
+            'def t(f, g, p):\n    return f.close > g.sma(p.kısa), f.close < g.sma(p.kısa)\n')
+    assert code_params(code) == {"kısa": 20, "eşik": 0.001, "kayma": -0.5}
+    changed = with_params(code, {"kısa": 30, "eşik": 0.00002, "kayma": -1.5})
+    assert code_params(changed) == {"kısa": 30, "eşik": 0.00002, "kayma": -1.5}
+    assert changed.startswith('# eski: parametreler={"x": 5}\n')

@@ -233,7 +233,8 @@ function renderStatus(data) {
   if (session.message) items.push(element('span', '', session.message));
   status.replaceChildren(...items);
   status.dataset.durum = session.status;
-  if (!$('arastirma-istegi').value && session.source !== 'kendi') $('arastirma-istegi').value = session.request;
+  // Kendi kodu ve parametre aramasının oturum adı bir istek değildir: Gemini istek kutusuna yazılmaz.
+  if (!$('arastirma-istegi').value && !['kendi', 'parametre'].includes(session.source)) $('arastirma-istegi').value = session.request;
 }
 
 // --- Aday tablosu ----------------------------------------------------------------
