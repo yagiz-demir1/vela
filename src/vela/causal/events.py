@@ -72,8 +72,12 @@ NEWS = {
                "temerrut": "Ülke temerrüdü, borç yapılandırma ya da IMF programı",
                "banka": "Banka batması ya da kurtarma"},
     "enerji": {"arz": "Enerji arzı kesintisi ya da OPEC kararı"},
-    "afet": {"dogal": "Doğal afet", "kaza": "Büyük kaza, patlama ya da siber saldırı",
+    # G-823 (Yağız 19.12): siber saldırı kazadan ayrı türdür (kayıtta kaza türünün dörtte biri siber saldırıydı).
+    "afet": {"dogal": "Doğal afet", "kaza": "Büyük kaza ya da patlama", "siber": "Siber saldırı ya da veri sızıntısı",
              "salgin": "Salgın ya da karantina"},
+    # G-823 (Yağız 19.12): gerçekleşmiş olay değil, tahmin, beklenti ya da yorum başlığı; konunun faiz, makro ya da karar
+    # kodunu almaz (o kodlar olayın kendi gününü taşır).
+    "yorum": {"beklenti": "Beklenti, tahmin ya da yorum"},
 }
 # G-427: geçmişi jeopolitik risk endeksinden (GPR) gelen türler → tablodaki sütun. Diğerlerinin geçmişi yok.
 GPR_COLUMNS = {"risk": "jeopolitik:gpr", "catisma": "jeopolitik:gpr_eylem", "tehdit": "jeopolitik:gpr_tehdit"}

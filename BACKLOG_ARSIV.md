@@ -6027,3 +6027,16 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Kapsam dışı:** Tür listesinin ve istemlerin değişmesi (G-823); nadir türlere ikinci soru (G-818).
 
 **Örnek girdi → çıktı:** `python -m vela.causal.accuracy --set test-seti --eski` → `haber`: 300 satır, 4. sürüm tam 147, doğru 204 (`share` 0.68), en çok karışan çift `afet:siber` → `afet:kaza` (7)
+
+## [x] G-823: Siber saldırı ve beklenti türleri eklenir; bilinen karışıklıklar istemde düzeltilir
+
+**Hedef:** Haber türlerine iki tür eklenir (Yağız 19.12, kartla: `afet:siber` siber saldırı ya da veri sızıntısı; `yorum:beklenti` beklenti, tahmin ya da yorum) ve iki istem (başlık, Wikipedia) test setinde görülen karışıklıkları kuralla ve örnekle düzeltir. Önce G-817 bitmeli.
+
+**Bitme şartı (test):**
+- Haber kataloğunda iki yeni tür vardır; `afet:kaza` başlığında siber saldırı geçmez: `tests/test_causal_events.py::test_catalog_has_the_cyber_attack_and_expectation_types`; başlıkları iki sözlükte çevrilidir (`tests/test_ceviri.py::test_every_news_event_type_title_is_translated`, mevcut test). Yeni türü bilmeyen eski program o satırı atlar (mevcut davranış ve test: `tests/test_causal_headline_log.py::test_fresh_stored_log_is_used_without_calling_the_model`)
+- İki istemde şu kurallar örnekle yazılıdır: olağanüstü hâlin kalkması darbe değildir; siber saldırı kaza değildir; tahmin ve beklenti başlığı konunun makro ya da karar kodunu almaz; makro kodu sadece adı geçen ülkenin kendi verisi ya da kararı içindir; şirketin temerrüdü ülke temerrüdü değildir: `tests/test_causal_headline_log.py::test_prompt_states_the_rules_for_the_known_confusions`, `tests/test_causal_wiki_log.py::test_prompt_states_the_same_type_rules_as_the_headline_prompt`
+- İstem sürümleri artar (başlık 5, Wikipedia 2; aynı iki test); eski sürüm başlıklar mevcut yeniden sınıflama yoluyla (G-791, G-821; mevcut testler) yeni sürüme geçer
+
+**Dokunulacak dosyalar:** `src/vela/causal/events.py`, `src/vela/causal/headline_log.py`, `src/vela/causal/wiki_log.py`, `src/vela/web/static/i18n/en.json`, `de.json` (tür başlıklarının çevirisi), ilgili testler
+
+**Kapsam dışı:** Nadir türlere ikinci soru (G-818). Yeni istemin gerçek ölçümü görev değil, çalıştırmadır: anahtar gelince doldurmanın ilk adımıdır (`python -m vela.causal.accuracy`; eskisinden düşükse istem geri alınır, iki sayı `KARARLAR.md`'ye yazılır).

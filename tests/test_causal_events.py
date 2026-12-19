@@ -348,6 +348,14 @@ def test_catalog_has_the_approved_news_event_types():
     assert len({row["title"] for row in rows.values()}) == len(rows)  # iki türün başlığı aynı olamaz
     assert "jeopolitik:secim" not in rows  # seçim ile hükümet değişikliği ayrı türler oldu
     assert "ticaret" not in rows["jeopolitik:yaptirim"]["title"].lower()  # ticaret kısıtı artık `ticaret:tarife`
+
+
+def test_catalog_has_the_cyber_attack_and_expectation_types():
+    """G-823 (Yağız 19.12, kartla): siber saldırı kazadan ayrı türdür; tahmin, beklenti ve yorum ayrı türdür."""
+    rows = {row["type"]: row for row in events.news_catalog()}
+    assert (rows["afet:siber"]["group"], rows["afet:siber"]["title"]) == ("afet", "Siber saldırı ya da veri sızıntısı")
+    assert (rows["yorum:beklenti"]["group"], rows["yorum:beklenti"]["title"]) == ("yorum", "Beklenti, tahmin ya da yorum")
+    assert "siber" not in rows["afet:kaza"]["title"].lower()
     assert all(events.proxy_note(code) == "" for code in APPROVED)  # geçmişleri vekil ölçüden gelmiyor
     library = events.library(_panel())
     assert not set(library["type"]) & APPROVED  # tablodan olay üretilmez: geçmiş haber kaydından ve arşivlerden gelecek

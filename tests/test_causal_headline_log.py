@@ -309,6 +309,23 @@ def test_prompt_offers_the_news_types_without_proxy_only_codes():
     assert int(headline_log.PROMPT_VERSION) >= 3
 
 
+def test_prompt_states_the_rules_for_the_known_confusions():
+    """G-823: test setinde görülen karışıklıklar başlık isteminde kural ve örnekle yazılıdır."""
+    prompt = headline_log.build_prompt([{"n": 1, "date": "2026-12-12", "source": "x", "title": "y"}],
+                                       headline_log.events.news_catalog(), NOW)
+    rules = " ".join(prompt.split("Cevap biçimi")[0].split())
+    assert "Olağanüstü hâlin KALKMASI darbe değildir" in rules  # Yağız'ın iki örneği
+    assert 'veri sızıntısı "afet:siber"dir, "afet:kaza" değil' in rules
+    assert 'bekleniyor"' in rules and '"yorum:beklenti"' in rules  # tahmin, konunun faiz ya da makro kodunu almaz
+    assert "sadece O ülkenin" in rules and "en yakın ülkenin kodunu yazma" in rules
+    # Japonya'nın faiz kodu vardır (JPY): kural BoJ kararını "diger"e itmemeli (kod incelemesi bulgusu)
+    assert "faiz_artis:JPY" in prompt and "Japonya'da faiz dışındaki veriler" in rules and "(Japonya," not in rules
+    assert '"finans:temerrut" ülke içindir' in rules and '"sirket:iflas"' in rules
+    assert "{" not in rules  # doldurulmamış yer tutucu kalmadı
+    assert "- afet:siber: Siber saldırı ya da veri sızıntısı" in prompt and "- yorum:beklenti:" in prompt
+    assert int(headline_log.PROMPT_VERSION) >= 5
+
+
 def test_update_asks_with_the_news_types(tmp_path):
     model = Model()
     headline_log.update(tmp_path, model, fetch=_fetch, today=NOW, feeds=FEEDS)
