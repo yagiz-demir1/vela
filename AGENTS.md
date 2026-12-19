@@ -4,7 +4,7 @@ Bu depoda görevleri tek tek alıp test ederek geliştiren bir kodlama ajanısı
 
 ## Her çalışmada
 
-1. `HEDEF.md`, `DERSLER.md`, `BACKLOG.md` dosyalarını ve `ILERLEME.md`'nin son 20 satırını oku. `KARARLAR.md`'den son 15 kararın tamamını ve eskilerin sadece başlıklarını (`## ` satırları) oku; işinle ilgili eski bir karar varsa onun tamamını aç.
+1. `HEDEF.md`, `DERSLER.md`, `BACKLOG.md` dosyalarını ve `ILERLEME.md`'nin son 20 satırını oku. `KARARLAR.md`'den son 5 kararın tamamını ve eskilerin sadece başlıklarını (`## ` satırları) oku; işinle ilgili eski bir karar varsa onun tamamını aç.
 2. Açık öneri (PR) sayısı 3 veya fazlaysa yeni görev alma; sadece açık önerilerdeki yorumları düzelt.
 3. `BACKLOG.md`'de işaretlenmemiş en üstteki görevi al.
    - Görev `GOREV_SABLONU.md`'ye uymuyorsa ya da tek öneriye sığmayacak kadar büyükse böl: sadece ilk parçayı yap, kalanını şablona uygun şekilde `BACKLOG.md`'ye yaz.

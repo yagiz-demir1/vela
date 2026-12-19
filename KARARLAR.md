@@ -1800,3 +1800,9 @@ Yağız'ın kuralı (18.12): Wikipedia doldurması (2005'ten bugüne ≈ 1.160 i
 - Haftalık zamanlanmış çalışma eşzamanlı kalır (1–2 çağrı; batch'in 24 saatlik beklemesine değmez). Doldurma (Yağız'ın 6. adımı) "batch" işaretiyle elle başlatılır ve birkaç saat arayla yeniden çalıştırılır.
 - Görev boyu yüzünden bekleyen ve eski sürüm başlıkların batch ile sınıflanması ayrı göreve ayrıldı (G-821). Nadir türlere ikinci soru (G-818) aynı iş listesini kullanacak.
 - Bilinen sınır: batch istemcisi `research/batch.py` şimdilik sadece gizli depodaki iş akışından kullanılıyor; ölü kod bekçisinde izin satırı var, G-821 birleşince kalkar. Fiyat çarpanı `research/cost.py`'de (`TIERS`: batch 0,5; Google'ın 2026 belgesi, değişirse tablo güncellenir).
+
+## 19.12: KARARLAR.md'den her çalışmada son 5 karar tam okunur (önceden 15; Yağız onayı)
+
+- **Karar:** `AGENTS.md` 1. adımda tam okunan son karar sayısı 15 → 5; bütün `## ` başlıkları okunmaya devam eder, işle ilgili eski karar tamamen açılır.
+- **Neden:** son 15 karar ~30 KB, son 5 ~13 KB: her oturumda ~16 KB (kabaca 4–6 bin token) az okunur. 15'in 10'u 13.12'deki haber/olay kararlarıydı; o tarafta çalışılmadığı oturumlarda boşa okunuyordu.
+- **Bedel:** ayrıntısı başlıktan anlaşılmayan bir karar atlanabilir; haber/olay koduna dokunan görevde ilgili kararları başlıktan bulup açmak gerekir.
