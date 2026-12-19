@@ -387,3 +387,15 @@ Karar (Yağız'ın 8. maddesi: "haber işi GitHub dışındaki ücretsiz bir zam
 - Bildirim kanalı e-postadır: Yağız kartla "E-posta (kendi posta hesabın)" seçti (19.12; önerim Telegram'dı, diğer seçenek GitHub'ın kendi bildirim e-postasıydı). Posta, hesabın kendi gönderen sunucusundan uygulama şifresiyle gider (`tarama_gozcu.posta`; gizli değişkenler `POSTA_SUNUCU`, `POSTA_ADRES`, `POSTA_SIFRE`, isteğe bağlı `POSTA_ALICI`); bağlantı her zaman şifrelidir (kapı 465'te baştan, başka kapıda STARTTLS). İlk üç değişken yokken kesintide sadece kayıt açılır (GitHub'ın kendi bildirimi). Bilinen sınır: uygulama şifresi dar yetkili değildir (hesabın postasını okutur ve gönderir); bu yüzden alıcı ayrı yazılabilir (`POSTA_ALICI`): gönderen sadece bu iş için açılmış ayrı bir hesap olabilir. Kanal değişirse yalnız gönderici değişir.
 
 Bilinen sınırlar: GitHub Actions tümüyle durursa gözcü de durur (tek işaret cron-job.org'un başarısız istek e-postası). Dış anahtarın süresi dolar (en çok 1 yıl); dolunca dış saat durur, GitHub'ın zamanlaması sürer. Gözcü adım adına bağlıdır: `vela-veri`'deki iş akışında "Kaydet" adı değişirse yanlış alarm verir. Kayıt açılamazsa (izin hatası) bildirim 10 dakikada bir yinelenir.
+
+## 19.12: Batch yolunda nadir tür alan başlık yazılmadan önce sıradaki işle yeniden sorulur (G-824)
+
+Karar: G-818'in kuralı bekleyen başlıkların batch yolunda (G-821) şöyle uygulanır: cevabı nadir tür olan satır o turda kayda yazılmaz; ilk cevabı iş listesinde saklanır (`haber-batch.json` → `second`: tür, iş adı, istem sürümü) ve satır olağan gönderim akışıyla sıradaki işe girer. İki cevap toplanınca satır aynı kuralla yazılır (aynı tür ya da "belirsiz").
+
+- Neden yazmadan beklenir: kayda bir kez yazılan satır güncel sürüm sayılır ve bir daha sorulmaz; onaylanmamış nadir tür arada kayda, arşive ve önemli listesine girmesin. Bedeli: nadir tür alan başlık bir batch turu (en çok 24 saat) geç yazılır. Bu yol sadece bekleyen ve eski sürüm satırlar içindir; yeni başlıklar canlı yolda hemen iki kez sorulur (G-818).
+- Neden ayrı bir "ikinci tur işi" yok: satır zaten eski sürümde kaldığı için mevcut gönderim onu kendiliğinden yeniden sorar; iş listesine yeni bir iş türü eklemek gerekmedi. İkinci istek o satırı öteki bekleyen satırlarla aynı grupta taşıyabilir; ilk cevabı yazılan satırlar yeniden sorulmaz.
+- İş adı saklanır, çünkü tarama kayıt yazılmadan kesilirse aynı iş yeniden okunur: aynı işin cevabı ikinci cevap sayılmaz (yoksa tek cevapla "onaylanmış" olurdu).
+- İkinci cevapta satır yoksa çelişki sayılmaz: sayaç artar, satır yeniden sorulur; `BATCH_TRIES` dolunca canlı yol devralır ve kendi iki sorusunu sorar (saklanan batch cevabı o noktada bırakılır: canlı yolun sonucu kendi içinde tutarlıdır).
+- İstem sürümü değişirse saklanan ilk cevap silinir (eski istemin cevabı yeni istemin cevabıyla karşılaştırılmaz).
+
+Bilinen sınır: canlı yola düşen satırda batch'in verdiği nadir cevap kullanılmadığı için "batch darbe dedi, canlı yol başka tür dedi" durumu "belirsiz" yazılmaz; bu yol iki ardışık kusurlu batch cevabı gerektirir, nadirdir.

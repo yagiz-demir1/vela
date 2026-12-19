@@ -33,7 +33,8 @@ Kurallar:
 - Nadir türler (G-818, `events.RARE`: darbe, temerrüt, banka batması, hükümet değişikliği): bu türü alan başlıklar
   aynı çalışmada, yalnız onlar, ikinci kez sorulur (`_confirm`); iki cevap uyuşmazsa tür `events.UNSURE` yazılır
   (katalogda yok: olay sayılmaz; özette `unsure`). İkinci soru cevapsız kalırsa o başlıklar bekleyen yazılır, ilk
-  cevabın öteki satırları kaydedilir, iş kırmızı biter. Batch ile toplanan cevaplarda henüz sorulmaz (G-824).
+  cevabın öteki satırları kaydedilir, iş kırmızı biter. Batch yolunda (G-824) nadir tür alan satır yazılmaz, sıradaki
+  işle yeniden sorulur ve iki cevap toplanınca aynı kuralla yazılır (`_Backlog._settle`).
 - Tür listesi (G-791, Yağız'ın onayladığı liste): `events.news_catalog()`; bölge türün parçası değil, ayrı alandır.
   İstem ya da liste değişince `PROMPT_VERSION` artar ve genel kayıttaki eski sürüm satırlar tarama sırasında
   kendiliğinden yeniden sınıflanır (`_reclassify`: son `RECLASSIFY_DAYS` gün, çalışma başına en çok `RECLASSIFY_MAX`;
@@ -495,8 +496,15 @@ class _Backlog:
     özetleri, istemdeki sırayla]}]}], "tries": {özet: batch'te cevapsız kalma sayısı}}`. Dosya okunamıyorsa bu
     taramada iş gönderilmez ve toplanmaz (`counts["error"]`; liste bilinmeden gönderilen iş aynı satırı iki kez sorardı).
 
+    Nadir türler (G-824, `events.RARE`): cevabı nadir tür olan satır o turda yazılmaz; ilk cevabı durumda saklanır
+    (`"second": {satır özeti: {type, job, prompt_version}}`) ve satır sıradaki işle yeniden sorulur. Başka bir işten gelen
+    ikinci cevap aynı türse satır o türle, farklıysa `events.UNSURE` ile yazılır; ikinci cevapta satırı yoksa sayacı
+    artar ve yeniden sorulur (`BATCH_TRIES` dolunca canlı yol sorar; orada G-818'in kuralı geçerlidir, saklanan ilk
+    cevap kullanılmaz). Aynı işin yeniden okunan cevabı (kayıt yazılmadan kesilen tarama) ikinci cevap sayılmaz.
+
     `counts` (özete `batch` olarak girer): sent / collected (satır), pending (işte bekleyen satır), jobs (bekleyen iş),
-    failed_groups (cevabı kullanılamayan istek), dead (ölen işler), unread (durumu okunamayan iş), error.
+    failed_groups (cevabı kullanılamayan istek), dead (ölen işler), unread (durumu okunamayan iş), error, second (ikinci
+    cevabını bekleyen satır), unsure (bu taramada iki cevabı uyuşmayıp `events.UNSURE` yazılan).
     `unavailable`: "servis yok" anlamına gelen hata türleri (`update` ile aynı). Bir işin durumu böyle bir hatayla
     okunamazsa o taramada öteki işlere bakılmaz ve yeni iş gönderilmez (her deneme istemcinin zaman aşımı kadar bekler).
     Toplanan iş listeden ve cevapları `used`'a ancak `close` ile geçer: kayıt dosyaları yazıldıktan sonra çağrılır
@@ -507,20 +515,22 @@ class _Backlog:
         self.folder, self.client, self.used, self.unavailable = folder, client, used, unavailable
         self._halted = False
         self.counts: dict = {"sent": 0, "collected": 0, "pending": 0, "jobs": 0, "failed_groups": 0, "dead": [],
-                             "unread": 0, "error": ""}
+                             "unread": 0, "error": "", "second": 0, "unsure": 0}
         self._done: list[dict] = []
         self._answers: list[dict] = []
         path = folder / BATCH_FILE
         try:
             raw = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
-            self.state: dict | None = {"jobs": list(raw.get("jobs") or []), "tries": dict(raw.get("tries") or {})}
+            self.state: dict | None = {"jobs": list(raw.get("jobs") or []), "tries": dict(raw.get("tries") or {}),
+                                       "second": dict(raw.get("second") or {})}
         except (OSError, ValueError, AttributeError, TypeError) as error:
             self.state = None
             self.counts["error"] = f"{BATCH_FILE} okunamıyor ({type(error).__name__}); iş gönderilmedi ve toplanmadı."
 
     def _save(self, jobs: list[dict]) -> None:
         self.folder.mkdir(parents=True, exist_ok=True)
-        atomic_write_text(self.folder / BATCH_FILE, json.dumps({"jobs": jobs, "tries": self.state["tries"]},
+        second = {"second": self.state["second"]} if self.state["second"] else {}  # boşken dosyaya yazılmaz
+        atomic_write_text(self.folder / BATCH_FILE, json.dumps({"jobs": jobs, "tries": self.state["tries"], **second},
                                                                ensure_ascii=False, sort_keys=True))
 
     def _open(self) -> list[dict]:
@@ -536,6 +546,8 @@ class _Backlog:
         ids = _row_key(todo).map(_row_id) if len(todo) else pd.Series([], index=todo.index, dtype=object)
         known = set(ids)
         self.state["tries"] = {row: count for row, count in self.state["tries"].items() if row in known}
+        self.state["second"] = {row: first for row, first in self.state["second"].items()
+                                if row in known and isinstance(first, dict) and first.get("prompt_version") == PROMPT_VERSION}
         written = self._collect(frame, todo, list(ids), codes, moment, open_events, valid)
         touched |= set(_row_key(todo.iloc[written])) if written else set()
         left = ~pd.Series(range(len(todo)), index=todo.index).isin(written)
@@ -546,16 +558,38 @@ class _Backlog:
         if not self._halted:
             self._submit(todo[free & ~tried], ids[free & ~tried], catalog, codes, moment, open_events)
         open_jobs = self._open()
-        self.counts.update(jobs=len(open_jobs),
+        live = todo[free & tried]
+        for row in ids[free & tried]:  # canlı yol kendi iki sorusunu sorar: saklanan ilk cevap artık kullanılmaz
+            self.state["second"].pop(row, None)
+        self.counts.update(jobs=len(open_jobs), second=len(self.state["second"]),
                            pending=sum(len(group["rows"]) for job in open_jobs for group in job["groups"]))
-        return todo[free & tried], len(written)
+        return live, len(written)
+
+    def _settle(self, job: str, row: str, answer: dict) -> bool:
+        """G-824: bu cevapla satır şimdi yazılır mı? Nadir tür veren ilk cevap saklanır ve satır yazılmaz (yeniden
+        sorulur). Başka bir işten gelen ikinci cevap aynı türse satır yazılır, farklıysa türü `events.UNSURE` olur
+        (`answer` yerinde değişir); ikinci cevapta satır yoksa (tür boş) sayacı artar, yazılmaz."""
+        first = self.state["second"].get(row)
+        if first is None or first.get("job") == job:
+            if answer["type"] not in events.RARE:
+                return True
+            self.state["second"][row] = {"type": answer["type"], "job": job, "prompt_version": PROMPT_VERSION}
+            return False
+        if not answer["type"]:
+            self.state["tries"][row] = int(self.state["tries"].get(row, 0)) + 1
+            return False
+        if answer["type"] != first["type"]:
+            answer["type"] = events.UNSURE
+            self.counts["unsure"] += 1
+        del self.state["second"][row]
+        return True
 
     def _collect(self, frame: pd.DataFrame, todo: pd.DataFrame, ids: list[str], codes: list[str],
                  moment: pd.Timestamp, open_events: dict[str, list[dict]], valid: set[str]) -> list[int]:
         """Biten işleri okur; cevabı kullanılabilen isteklerin satırlarını `frame`'e yazar. Döner: yazılan satırların
         `todo` içindeki sıra numaraları. Ölen işin (ya da istem sürümü sonradan değişen, adı bozulmuş işin) cevapsız
         satırları sayaç artmadan boşa çıkar; cevabı kullanılamayan isteğin satırlarının sayacı artar. Satırları bu arada
-        başka yoldan sınıflanmış istek sessizce geçilir."""
+        başka yoldan sınıflanmış istek sessizce geçilir. İkinci cevabını bekleyen satır yazılmaz (`_settle`)."""
         from vela.research.batch import BadName  # `main` gibi yerel: kaydı okuyan uygulama araştırma paketini yüklemez
 
         where = {row: position for position, row in enumerate(ids)}
@@ -599,8 +633,14 @@ class _Backlog:
                         if row in where:
                             self.state["tries"][row] = int(self.state["tries"].get(row, 0)) + 1
                     continue
+                keep = [self._settle(job["name"], group["rows"][number - 1], row)
+                        for (number, _), row in zip(asked, got, strict=True)]
+                got = [row for row, settled in zip(got, keep, strict=True) if settled]
+                before = [was for was, settled in zip(before, keep, strict=True) if settled]
+                positions = [position for (_, position), settled in zip(asked, keep, strict=True) if settled]
+                if not positions:  # hepsi ikinci cevabını bekliyor
+                    continue
                 _assign(got, open_events, today)
-                positions = [position for _, position in asked]
                 frame.loc[todo.index[positions], list(ALL_COLUMNS)] = _relabel(
                     got, before, valid, str(job.get("model") or "")).to_numpy()
                 written += positions
@@ -642,7 +682,8 @@ class _Backlog:
         if self.state is None:
             return
         self.state["jobs"] = self._open()
-        if self._done or self.state["jobs"] or self.state["tries"] or (self.folder / BATCH_FILE).is_file():
+        if (self._done or self.state["jobs"] or self.state["tries"] or self.state["second"]
+                or (self.folder / BATCH_FILE).is_file()):
             self._save(self.state["jobs"])
         if self.used is not None:
             self.used.extend(self._answers)

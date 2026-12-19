@@ -20,6 +20,10 @@ yapıştırılır.
 
 ## 1. Dış zamanlayıcı (cron-job.org)
 
+Bu kurulum 11.12'den beri çalışıyor: cron-job.org'daki iş tetikleyiciyi 15 dakikada bir başlatır (karar:
+`KARARLAR_ARSIV.md`, "2026-12-11 · … zamanlanmış işler dış saatle başlar"). Aşağıdaki adımlar süresi dolan anahtarı
+yenilemek ya da işi yeniden kurmak içindir.
+
 ### 1a. Anahtar (GitHub)
 
 1. GitHub → sağ üstte profil → Settings → Developer settings → Personal access tokens → Fine-grained tokens →
