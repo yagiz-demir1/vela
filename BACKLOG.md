@@ -15,19 +15,6 @@ Onaylanan ekran taslağında üç ekran var: grafik ve atölye, yapay zeka araş
 
 Yağız 19.12: "strateji atölyesinde kendimiz stratejimizi yapay zekâ dışında yazabilelim; test edilecek sembol olarak hisseler, vadelilerin kendisini seçebilelim; çapraz test ve strateji fikirleri arasına kurduğumuz stratejinin değerlerini istediğimiz aralıklarla değiştirerek ideal sayıları bulalım."
 
-## [ ] G-829: Parametre arama motoru: kayıtlı stratejinin parametreleri aralıklarla çok sembolde denenir
-
-**Hedef:** Strateji kodundaki `parametreler={...}` değerleri başlangıç:bitiş:adım aralıklarıyla değiştirilip her kombinasyon araştırma oturumunda bir aday olarak değerlendirilir.
-
-**Bitme şartı (test):**
-- `code_params(kod)` sayı parametrelerini okur; `with_params(kod, {"hizli": 20})` sadece o değeri değiştirir (yorumlar korunur)
-- `POST /api/research/start` `source: "parametre"`, `code`, `ranges` → kombinasyon sayısı kadar aday (en çok 200; fazlası 400), deneme kaynağı "parametre"
-- Bilinmeyen parametre adı ya da adım ≤ 0 → 400
-
-**Dokunulacak dosyalar:** `src/vela/research/param_grid.py` (yeni), `src/vela/web/research_api.py`, `src/vela/research/session.py`, testler
-
-**Kapsam dışı:** Arayüz (G-830).
-
 ## [ ] G-830: "Parametre arama" sekmesi (Strateji fikirleri ile Çapraz test arasında)
 
 **Hedef:** Kayıtlı strateji seçilir, her sayı parametresi için başlangıç/bitiş/adım yazılır, semboller seçilir; sonuçlar parametre sütunlarıyla sıralı tabloda görünür, seçili kombinasyonun raporu Strateji fikirlerinde açılır.
