@@ -29,7 +29,7 @@
     <div id="gosterge-menusu" class="menu"></div>
   </div>
   <button type="button" id="sayfa-piyasa-bakisi" class="dugme" aria-pressed="false" title="Piyasa bakışı: genel bakış (endeksler, döviz, emtia, faizler), sektör gezgini ve tarayıcı">Piyasa bakışı</button>
-  <button type="button" id="sayfa-atolye" class="dugme" aria-pressed="false" title="Strateji atölyesi: sonuç geçmişi, strateji fikirleri, parametre arama, çapraz test, ilişki istatistiği">Strateji atölyesi</button>
+  <button type="button" id="sayfa-atolye" class="dugme" aria-pressed="false" title="Strateji atölyesi: sonuç geçmişi, geriye dönük test, parametre arama, çapraz test, ilişki istatistiği">Strateji atölyesi</button>
   <button type="button" id="sayfa-haberler" class="dugme" aria-pressed="false" title="Haberler: ekonomik takvim (faiz kararları, enflasyon, istihdam)">Haberler</button>
   <span class="bosluk"></span>
   <span class="kullanici">özel çalışma alanı</span>
@@ -47,7 +47,7 @@
 <nav id="atolye-sekmeleri" class="alt-baslik" aria-label="Strateji atölyesi" hidden>
   <span class="kucuk-baslik">Strateji atölyesi</span>
   <button type="button" id="sayfa-gecmis" class="dugme" aria-pressed="false" title="Yapılan testlerin kaydı ve karşılaştırma">Sonuç geçmişi</button>
-  <button type="button" id="sayfa-arastirma" class="dugme" aria-pressed="false" title="Yapay zeka al-sat stratejisi önerir, Adiutorius geçmiş veride test eder">Strateji fikirleri</button>
+  <button type="button" id="sayfa-arastirma" class="dugme" aria-pressed="false" title="Geriye dönük test (backtest): strateji geçmiş veride denenir. Aday yapay zekâdan, hazır şablonlardan ya da kendi yazdığın koddan gelir">Geriye dönük test</button>
   <button type="button" id="sayfa-parametre" class="dugme" aria-pressed="false" title="Kayıtlı stratejinin sayılarını (ör. ortalama uzunluğu) istediğin aralıkta değiştirip seçtiğin sembollerde dene: hangi değerler en iyi?">Parametre arama</button>
   <button type="button" id="sayfa-capraz" class="dugme" aria-pressed="false" title="Bir stratejiyi başka endeks, hisse ve emtialarda test et: tek sembole şansla mı uydu?">Çapraz test</button>
   <button type="button" id="sayfa-nedensellik" class="dugme" aria-pressed="false" title="Bir olaydan sonra piyasalar ne yaptı: olağan günlerle karşılaştırma, şans testi, zincirler, sert hareketler. İlişkiyi ölçer, nedeni kanıtlamaz.">İlişki istatistiği</button>
@@ -528,7 +528,7 @@
   </aside>
 </div>
 
-<section id="arastirma" class="arastirma" aria-label="Strateji fikirleri" hidden>
+<section id="arastirma" class="arastirma" aria-label="Geriye dönük test" hidden>
   <div class="arastirma-ust">
     <div class="arastirma-baslik-satiri">
       <button type="button" id="arastirma-geri" class="dugme">← Grafik</button>
@@ -705,7 +705,7 @@
     <div class="istek-satiri">
       <input id="tarama-yazi" class="istek-alani" maxlength="1000" autocomplete="off"
              aria-label="Taramayı yazıyla tarif et" placeholder="Yazıyla tarif et: ör. hacmi artan, RSI 30 altı bankalar">
-      <button type="button" id="tarama-cevir" class="dugme" title="Yapay zeka (Gemini, Strateji fikirleriyle aynı anahtar) yazdığını tarama formülüne çevirir. Formül denetlenir; kontrol edip istersen değiştirebilirsin.">Formüle çevir</button>
+      <button type="button" id="tarama-cevir" class="dugme" title="Yapay zeka (Gemini, Geriye dönük testle aynı anahtar) yazdığını tarama formülüne çevirir. Formül denetlenir; kontrol edip istersen değiştirebilirsin.">Formüle çevir</button>
     </div>
     <p id="tarama-yz-not" class="soluk-not" role="status" hidden></p>
     <div class="kosul-satiri">

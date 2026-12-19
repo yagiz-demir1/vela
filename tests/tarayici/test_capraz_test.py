@@ -23,7 +23,7 @@ def test_cross_test_tab_sits_right_of_strategy_ideas(app):
     app.page.click("#sayfa-atolye")
     names = app.page.locator("#atolye-sekmeleri button").all_text_contents()
     # G-830 (Yağız 19.12): Parametre arama, Strateji fikirleri ile Çapraz test arasında
-    assert names.index("Çapraz test") == names.index("Parametre arama") + 1 == names.index("Strateji fikirleri") + 2
+    assert names.index("Çapraz test") == names.index("Parametre arama") + 1 == names.index("Geriye dönük test") + 2
     app.open_workshop("capraz")
     app.page.wait_for_selector("#capraz", state="visible")
     app._wait("() => document.querySelectorAll('#capraz-strateji option').length > 0", None, 10_000, "Seçenek yok")

@@ -11,6 +11,16 @@ Onaylanan ekran taslağında üç ekran var: grafik ve atölye, yapay zeka araş
 2. Ekranın parçaları (aşağıdaki taslak).
 3. En son giriş, kod yalıtımı ve yayın.
 
+## [x] G-842: "Strateji fikirleri" sekmesinin adı "Geriye dönük test" olur (Yağız 19.12: "strateji fikirlerinin adını geriye dönük test backtest")
+
+**Hedef:** Sekme düğmesi, sayfa adı, rehber ve ipuçlarında görünen ad "Geriye dönük test" (EN/DE "Backtest"). İç adlar (`arastirma`, `/api/research`, `vela.arastirma.*`) değişmez.
+
+**Bitme şartı (test):** `tests/test_geriye_donuk_test_adi.py`: html/js görünen metinlerinde "Strateji fikir" kalmaz; düğme ve bölüm adı "Geriye dönük test"; en/de sözlükte "Backtest".
+
+**Dokunulacak dosyalar:** `src/vela/web/static/index.html`, `src/vela/web/static/js/{cross-test,param-search,guide}.js`, `src/vela/web/static/i18n/{en,de}.json`, `README.md`, ilgili tarayıcı testleri.
+
+**Kapsam dışı:** "Fikir üret ve test et" düğmesi, iç adlar, eski ekran görüntüleri.
+
 ## Faktör testi: iki bilgisayarda aynı sonuç ve tarih seçimi (Yağız 19.12; açık görevlerin önünde, bu sırayla, her biri ayrı öneri)
 
 Yağız 19.12: "biz ikimiz şu anda kullanabiliyoruz ama faktör testi kısmında aynı parametrelere rağmen farklı sonuçlar alıyoruz"; "faktör testinde tarihi nereden değiştireceğiz … değiştirilebilir yapalım".

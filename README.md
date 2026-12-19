@@ -14,11 +14,11 @@ Search for a symbol and open its candlestick chart. Indicators, drawing tools, T
 
 ![Chart with a strategy test result](docs/ekran/chart.png)
 
-### 2. Strategy ideas (AI)
+### 2. Backtest (AI, templates or your own code)
 
 You type a request, for example "find trend-following strategies on commodities". An AI model writes candidate strategies and Adiutorius tests them on past data. Every trial is counted and the "good by luck" chance is corrected (deflated Sharpe); the final period stays locked for a one-time final test.
 
-![Strategy ideas: candidates, Sharpe, deflated Sharpe and decision](docs/ekran/strategy-ideas.png)
+![Backtest: candidates, Sharpe, deflated Sharpe and decision](docs/ekran/strategy-ideas.png)
 
 ### 3. Cross test
 
@@ -102,9 +102,9 @@ python -m vela.web          # opens http://127.0.0.1:8000; reachable only from t
 
 On Windows, the installed Adiutorius opens the same interface in its own window.
 
-### Strategy ideas (AI)
+### Backtest
 
-The "Strategy ideas" tab opens the research page. You write the request (for example "find trend-following strategies on BIST30"); Gemini writes candidate strategies. Each candidate is tested only on the development period. The final period is opened once per candidate.
+The "Backtest" tab (named "Strategy ideas" before 19.12) opens the research page. You write the request (for example "find trend-following strategies on BIST30"); Gemini writes candidate strategies. Each candidate is tested only on the development period. The final period is opened once per candidate.
 
 You add the Gemini key yourself; the key stays on your computer and never enters the repository:
 

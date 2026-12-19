@@ -256,7 +256,7 @@ function render() {
     const excess = result ? result.metrics.total_return - result.benchmark.total_return : null;
     const open = element('button', 'dugme kucuk-dugme', 'Raporu aç');
     open.type = 'button';
-    open.title = 'Strateji fikirlerinde bu kombinasyonun raporunu aç: kaydet, final ve çapraz test oradan';
+    open.title = 'Geriye dönük testte bu kombinasyonun raporunu aç: kaydet, final ve çapraz test oradan';
     open.addEventListener('click', () => openResearchCandidate(page.sessionId, candidate.id));
     const action = element('td');
     action.append(open);

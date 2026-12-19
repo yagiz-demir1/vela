@@ -80,7 +80,7 @@ const STEPS = [
     page: 'gecmis',
   },
   {
-    title: 'Strateji atölyesi: strateji fikirleri',
+    title: 'Strateji atölyesi: geriye dönük test',
     text: [
       '1. İsteğini yaz ve "Fikir üret ve test et"e bas. Model strateji önerir, Adiutorius onu aynı kurallarla test eder.',
       '2. Gemini anahtarı gerekir; sayfa nasıl ekleneceğini yazar. Sonuç geçmişi ölçer; geleceği garanti etmez.',
@@ -93,7 +93,7 @@ const STEPS = [
     title: 'Strateji atölyesi: çapraz test',
     text: [
       'Soru: strateji tek sembole şansla mı uydu, yoksa başka yerlerde de çalışıyor mu?',
-      '1. Strateji fikirlerinde bir aday seçip "Başka sembollerde test et"e bas ya da burada kayıtlı bir strateji seç.',
+      '1. Geriye dönük testte bir aday seçip "Başka sembollerde test et"e bas ya da burada kayıtlı bir strateji seç.',
       '2. Listeleri seç (ör. BIST100, SP100, Emtia) ve "Çapraz test et"e bas. Sadece geliştirme dönemi kullanılır.',
       '3. Her liste için: al-tut\'u kaç sembolde yendi, ortanca fark ve bu oranın şansla çıkma olasılığı. Aynı '
         + 'piyasadaki hisseler birlikte hareket ettiği için sayı "etkin sembol sayısı"yla küçültülür.',
