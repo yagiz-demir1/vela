@@ -71,3 +71,34 @@ def test_param_search_fills_ranges_runs_and_opens_the_report(app):
     labels = app.page.locator("#aday-tablosu tbody tr[data-aday] .kaynak-etiketi").all_inner_texts()
     assert labels == ["Parametre"] * 4
     assert app.problems == []
+
+
+def test_late_answer_of_the_opening_choice_does_not_reset_entered_ranges(app):
+    """19.12 (GitHub'da ara sıra düşüyordu): sayfa açılırken ilk strateji yüklenirken kullanıcı strateji seçip aralık
+    girerse, ilk seçimin geç gelen cevabı tabloyu yeniden çizip girilen değerleri silmemeli."""
+    app.open()
+    save_strategy(app)
+    # İlk (sayfa açılışındaki) seçimin cevabı 1,5 sn geç gelir.
+    app.page.evaluate("""() => {
+        const original = window.fetch;
+        window.__geciken = 0;
+        window.fetch = (input, init) => {
+            const url = typeof input === 'string' ? input : input.url;
+            if (url.includes('/api/research/params') && window.__geciken++ === 0) {
+                return new Promise((done) => setTimeout(() => done(original(input, init)), 1500));
+            }
+            return original(input, init);
+        };
+    }""")
+    app.open_workshop("parametre")
+    app._wait("() => [...document.querySelectorAll('#parametre-strateji option')].some(o => o.text.includes('Arama kesişimi'))",
+              None, 10_000, "Kayıtlı strateji listede yok")
+    value = app.page.locator('#parametre-strateji option:has-text("Arama kesişimi")').get_attribute("value")
+    app.page.select_option("#parametre-strateji", value)
+    app._wait("() => document.querySelectorAll('#parametre-araliklar tbody tr[data-param]').length === 2", None, 10_000,
+              "Parametre satırları gelmedi")
+    app.page.fill('tr[data-param="hizli"] input[data-alan="start"]', "7")
+    app.page.wait_for_timeout(2_500)  # geciken ilk cevap bu arada gelir
+    assert app.page.evaluate("window.__geciken") >= 2
+    assert app.page.input_value('tr[data-param="hizli"] input[data-alan="start"]') == "7"
+    assert app.problems == []
