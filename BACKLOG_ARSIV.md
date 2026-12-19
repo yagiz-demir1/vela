@@ -6071,3 +6071,17 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Dokunulacak dosyalar:** `src/vela/causal/headline_log.py`, `tests/test_causal_headline_log.py`
 
 **Kapsam dışı:** Wikipedia batch yolu (G-825). Aynı iş içindeki isteklerin birbirinin yeni olayını görmemesi (bilinen sınır, G-821).
+
+## [x] G-825: Wikipedia batch yolunda nadir türler aynı akışın devamında ikinci kez sorulur
+
+**Hedef:** Wikipedia doldurmasında (batch, G-815) nadir tür alan maddeler elle ayrı adım olmadan ikinci kez sorulur; iki cevap uyuşmazsa günün kaydındaki tür "belirsiz" kalır. Önce G-818 bitmeli. Wikipedia doldurmasından önce bitmeli.
+
+**Bitme şartı (test):**
+- Toplanan cevapta nadir tür alan madde varsa gün ilk cevapla yazılır, o maddeler onaylanana dek "belirsiz" durur ve iş listesine (`wiki-olaylar-batch.json`, `second`) girer; aynı çalışmanın gönderim adımı yalnız o maddeleri ikinci tur işi olarak yollar; bekleyen ikinci tur yeniden gönderilmez, eşzamanlı çalışma günü yeniden sormaz (`test_rare_items_of_a_collected_day_are_unsure_until_confirmed_and_go_out_as_a_second_round_job`)
+- İkinci tur toplandığında aynı türü alan madde o türle yeniden yazılır, başka tür alan "belirsiz" kalır; günün öteki satırları değişmez, sayfa okunmaz, üçüncü kez sorulmaz (`test_second_round_answer_confirms_the_type_or_leaves_the_item_unsure_and_other_rows_do_not_change`)
+- İkinci tur cevabında satırı olmayan madde beklemeye devam eder ve yalnız o yeniden gönderilir (`test_item_missing_from_the_second_round_answer_stays_pending_and_only_it_is_sent_again`); ikinci tur `BATCH_TRIES` kez sonuçsuz kalırsa gün `stuck_days` sayılır (iş kırmızı biter) ve onaylanmamış nadir tür kayda girmez (`test_second_round_without_a_usable_answer_is_sent_again_a_limited_number_of_times`)
+- Ölen ikinci tur işi sayaç artmadan yeniden gönderilir (`test_dead_second_round_job_is_sent_again_without_counting_against_the_day`); kayıt yazıldıktan sonra kesilen toplama yeniden çalışınca kayıt aynı kalır (`test_second_round_collected_twice_after_an_interruption_gives_the_same_record`)
+
+**Dokunulacak dosyalar:** `src/vela/causal/wiki_log.py`, `tests/test_causal_wiki_log.py`
+
+**Kapsam dışı:** Başlıkların batch yolu (G-824).

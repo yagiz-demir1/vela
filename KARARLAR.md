@@ -382,3 +382,16 @@ Karar: G-818'in kuralı bekleyen başlıkların batch yolunda (G-821) şöyle uy
 - İstem sürümü değişirse saklanan ilk cevap silinir (eski istemin cevabı yeni istemin cevabıyla karşılaştırılmaz).
 
 Bilinen sınır: canlı yola düşen satırda batch'in verdiği nadir cevap kullanılmadığı için "batch darbe dedi, canlı yol başka tür dedi" durumu "belirsiz" yazılmaz; bu yol iki ardışık kusurlu batch cevabı gerektirir, nadirdir.
+
+## 19.12: Wikipedia batch yolunda nadir tür onaylanana dek "belirsiz" yazılır; ikinci tur yalnız o maddeleri sorar (G-825)
+
+Karar (Yağız'ın şartı: "Wikipedia'da bu ikinci soru aynı batch işinin devamı olsun"): batch cevabı toplanırken gün ilk cevapla kayda yazılır; nadir tür (`events.RARE`) alan maddeler o an "belirsiz" yazılır ve ilk cevaptaki türleri iş listesinde saklanır (`wiki-olaylar-batch.json` → `second`: gün → gündeki sıra → tür). Aynı çalışmanın gönderim adımı bu maddeleri, yalnız onları, ikinci tur işi olarak yollar. Cevabı toplanınca aynı türü alan madde o türle yeniden yazılır; başka tür alan "belirsiz" kalır.
+
+- Neden gün bekletilmez: gün birimdir ve parası ödenmiş cevap yeniden sorulmaz; günü ikinci cevaba kadar yazmamak ya bütün günü yeniden sormayı ya da bütün ilk cevapları iş listesinde taşımayı gerektirirdi.
+- Neden ara değer "belirsiz": batch kipi elle başlatılır; ikinci tur toplanmadan kalırsa kayıtta onaylanmamış bir darbe ya da temerrüt durmamalı. Bu yüzden kayıtta "belirsiz" iki şey demektir: iki cevap uyuşmadı ya da ikinci cevap henüz gelmedi; hangisi olduğu iş listesinden okunur (`second` boşsa hepsi kesindir). Özetlerde `second_pending` 0 olmadan doldurma bitmiş sayılmaz.
+- Cümleler ikinci turda sayfadan değil kayıttan okunur: sayfa arada değişse de sorulan cümle ilk cevabı alan cümledir; sayfa özeti (`digest`) kontrolü gerekmez, Wikipedia'ya yeni istek gitmez.
+- İkinci tur işi `max_jobs` (`--is`) sınırına sayılmaz (küçüktür ve gönderilmiş işin devamıdır); gönderimi reddedilirse o çalışmada başka iş gönderilmez.
+- Cevapsız kalan madde çelişmiş sayılmaz: bekler ve yeniden gönderilir; gün başına sayaç (`tries`, "2:" önekiyle) `BATCH_TRIES` olunca gün `stuck_days` sayılır ve iş kırmızı biter (para yakan sonsuz yeniden gönderim olmasın). Ölen iş ve istem sürümü değişikliği sayacı artırmaz.
+- Kayıt yazıldıktan sonra kesilen toplama yeniden çalışınca sonuç aynıdır (iş listesi kayıttan sonra yazılır; düzeltme sadece "belirsiz" duran satıra uygulanır).
+
+Bilinen sınırlar: haftalık eşzamanlı çalışma ikinci turu toplamaz (o yolun kendi anlık ikinci sorusu var, G-818); batch'te bekleyen ikinci tur ancak batch kipli çalışmayla toplanır. İstem sürümü ikinci tur beklerken değişirse ikinci cevap yeni istemle alınır ve eski istemin ilk cevabıyla karşılaştırılır.

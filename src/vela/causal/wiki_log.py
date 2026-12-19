@@ -34,7 +34,9 @@ Kurallar:
   yazılır (`skipped`): kural dosyası sonradan değişse de parası ödenmiş cevap gönderilen maddelere yazılır.
 - Nadir türler (G-818, `events.RARE`): eşzamanlı yolda bu türü alan maddeler, yalnız onlar, hemen ikinci kez sorulur
   (`_confirm`); iki cevap uyuşmazsa tür `events.UNSURE` yazılır (özette `unsure`). İkinci soru hata verirse o grubun
-  günleri yazılmaz, sonraki çalışma yeniden sorar. Batch ile toplanan cevaplarda henüz sorulmaz (G-825).
+  günleri yazılmaz, sonraki çalışma yeniden sorar. Batch yolunda (G-825) gün ilk cevapla yazılır ama nadir tür alan
+  madde onaylanana dek `events.UNSURE` durur; aynı çalışmanın gönderim adımı yalnız o maddeleri ikinci tur işi
+  olarak yollar, cevabı toplanınca aynı tür çıkan madde o türle yeniden yazılır (`JOBS_FILE` → `second`).
 - Metin CC BY-SA 4.0'dır (Wikipedia katkıcıları): gösterilirse kaynak ve günün sayfası belirtilir.
 
 Kullanım (iş akışı vela-veri'de): `python -m vela.causal.wiki_log --klasor <klasör> [--bas 2015-01-01] [--cagri N]
@@ -59,7 +61,7 @@ import os
 import sys
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from pathlib import Path
@@ -85,6 +87,7 @@ SUMMARY_FILE = "wiki-olay-ozet.json"
 JOBS_FILE = "wiki-olaylar-batch.json"  # G-815: gönderilmiş, sonucu beklenen batch işleri (kayıtla birlikte sürümde durur)
 JOB_REQUESTS = 50  # bir batch işindeki en çok istek: süresi dolan işin sonucu olmaz, kayıp bununla sınırlı kalsın
 BATCH_TRIES = 2  # bir gün batch'te bu kadar kez sonuçsuz kalırsa kendiliğinden yeniden gönderilmez (sayaç gün başına)
+SECOND_KEY = "2:"  # G-825: ikinci turun gün başına sonuçsuz kalma sayacı `tries` içinde bu önekle durur
 BATCH_STEPS = ("topla", "gonder")  # `--batch <adım>`: iş akışı toplananları yükledikten sonra gönderir
 BATCH_BOTH = "hepsi"
 # Başlıksız (2010 öncesi) maddenin cümlesinde aranan konular. Hava, yaşam ve magazin kalıpları haber başlığı içindir:
@@ -448,14 +451,17 @@ def update(folder: str | os.PathLike, make_ask: Callable[[], Callable[..., str]]
 
 def read_jobs(folder: str | os.PathLike) -> dict:
     """Sonucu beklenen batch işleri: `{"jobs": [{name, model, sent, prompt_version, groups: [{key, days, digest, skipped}]}],
-    "tries": {gün: batch'te sonuçsuz kalma sayısı}}`. Dosya yoksa boş; okunamıyorsa `Corrupt` (işlerin adı
-    kaybolursa parası ödenen sonuçlar toplanamaz: sessizce boş sayılmaz)."""
+    "tries": {gün: batch'te sonuçsuz kalma sayısı}, "second": {gün: {gündeki sıra: ilk cevaptaki nadir tür}}}`.
+    `second` (G-825): kayda `events.UNSURE` ile yazılmış, ikinci cevabı beklenen maddeler; ikinci tur işi `round` = 2
+    taşır ve grupları gün yerine madde listeler (`items`: [gün, sıra]; sayacı `SECOND_KEY` + gün). Dosya yoksa boş;
+    okunamıyorsa `Corrupt` (işlerin adı kaybolursa parası ödenen sonuçlar toplanamaz: sessizce boş sayılmaz)."""
     path = Path(folder) / JOBS_FILE
     if not path.is_file():
-        return {"jobs": [], "tries": {}}
+        return {"jobs": [], "tries": {}, "second": {}}
     try:
         state = json.loads(path.read_text(encoding="utf-8"))
-        return {"jobs": list(state["jobs"]), "tries": dict(state.get("tries") or {})}
+        return {"jobs": list(state["jobs"]), "tries": dict(state.get("tries") or {}),
+                "second": {day: dict(found) for day, found in (state.get("second") or {}).items()}}
     except (OSError, ValueError, KeyError, TypeError) as error:
         raise Corrupt(f"{JOBS_FILE}: dosya okunamıyor ({type(error).__name__})") from error
 
@@ -474,6 +480,124 @@ def _digest(items: list[dict]) -> str:
     return hashlib.sha256(json.dumps(listed, ensure_ascii=False).encode("utf-8")).hexdigest()
 
 
+def _day_rows(root: Path, manifest: dict, days: Iterable[str]) -> dict[str, list[dict]]:
+    """Kayıttaki günlerin satırları (gün → sayfadaki sırayla satırlar); kayıtta olmayan gün dönmez."""
+    out: dict[str, list[dict]] = {}
+    wanted = sorted(set(days))
+    for year in sorted({day[:4] for day in wanted}):
+        entry = manifest["files"].get(year_file(int(year)))
+        if not entry:
+            continue
+        table = _checked(root, year_file(int(year)), entry).astype(str)
+        for day in wanted:
+            rows = table[table["date"] == day] if day.startswith(year) else table.iloc[:0]
+            if len(rows):
+                out[day] = rows.to_dict("records")
+    return out
+
+
+def _hold_rare(rows: list[dict], second: dict[str, dict[str, str]]) -> None:
+    """G-825: batch cevabında nadir tür (`events.RARE`) alan maddeler onaylanana dek `events.UNSURE` yazılır; ilk
+    cevabın türü `second`'a girer (gün → gündeki sıra → tür). Onaylanmamış nadir tür kayda hiç girmez."""
+    position: dict[str, int] = {}
+    for row in rows:
+        index = position.get(row["date"], 0)
+        position[row["date"]] = index + 1
+        if row["type"] in events.RARE:
+            second.setdefault(row["date"], {})[str(index)] = row["type"]
+            row["type"] = events.UNSURE
+
+
+def _second_waiting(state: dict) -> int:
+    return sum(len(found) for found in state["second"].values())
+
+
+def _submit_second(root: Path, manifest: dict, state: dict, client, catalog: list[dict], codes: list[str],
+                   out: dict) -> None:
+    """G-825: ikinci cevabı beklenen ve işte olmayan maddeleri (yalnız onları) ikinci tur işi olarak gönderir. Cümleler
+    sayfadan değil kayıttan okunur. Kayıtta `events.UNSURE` olarak durmayan madde (günü kayıtta yok ya da satırı
+    değişmiş) listeden düşer; ikinci turu `BATCH_TRIES` kez sonuçsuz kalan gün gönderilmez (`stuck_days`)."""
+    stored = _day_rows(root, manifest, state["second"])
+    for day in list(state["second"]):  # kayıtta `UNSURE` olarak durmayan madde için onaylanacak bir şey yoktur
+        rows = stored.get(day, [])
+        state["second"][day] = {index: kind for index, kind in state["second"][day].items()
+                                if int(index) < len(rows) and rows[int(index)]["type"] == events.UNSURE}
+        if not state["second"][day]:
+            del state["second"][day]
+            state["tries"].pop(SECOND_KEY + day, None)
+    sent = {(day, index) for job in state["jobs"] if job.get("round") == 2
+            for group in job["groups"] for day, index in group["items"]}
+    stuck = {day for day in state["second"] if int(state["tries"].get(SECOND_KEY + day, 0)) >= BATCH_TRIES}
+    out["stuck_days"] += len(stuck)
+    todo = [(day, index) for day in sorted(state["second"]) if day not in stuck
+            for index in sorted(state["second"][day], key=int) if (day, index) not in sent]
+    parts = [todo[position:position + BATCH] for position in range(0, len(todo), BATCH)]
+    for start in range(0, len(parts), JOB_REQUESTS):
+        requests, listed = [], []
+        for number, part in enumerate(parts[start:start + JOB_REQUESTS]):
+            items = [{"day": day, "category": stored[day][int(index)]["category"], "text": stored[day][int(index)]["text"]}
+                     for day, index in part]
+            requests.append((f"s{number}", build_prompt(items, catalog), schema(codes)))
+            listed.append({"key": f"s{number}", "days": [], "items": [[day, index] for day, index in part]})
+        try:
+            name = client.send(requests, f"wiki ikinci tur {todo[0][0]}")
+        except Exception as error:  # noqa: BLE001 — reddedilen gönderim öncekileri bozmaz; maddeler bekler
+            out["error"] = f"{type(error).__name__}: {error}"[:300]
+            return
+        state["jobs"].append({"name": name, "model": client.model, "prompt_version": PROMPT_VERSION, "groups": listed,
+                              "round": 2, "sent": pd.Timestamp(situation.now()).strftime(situation.STAMP)})
+        _write_jobs(root, state)
+        out["jobs"] += 1
+        out["names"].append(name)
+        out["requests"] += len(listed)
+        out["second_items"] += sum(len(group["items"]) for group in listed)
+
+
+def _collect_second(root: Path, manifest: dict, state: dict, job: dict, found: dict, codes: list[str],
+                    out: dict) -> list[str]:
+    """G-825: ikinci tur işinin cevaplarını kayda işler; yazılan dosya adlarını döndürür. İkinci cevap ilk cevaptaki
+    türü verirse madde o türle yeniden yazılır (`confirmed`), başka tür verirse `events.UNSURE` kalır (`unsure`).
+    Cevabında satırı olmayan madde beklemeye devam eder ve yeniden gönderilir; cevapsız kalan maddenin gününün sayacı
+    artar (ölen işte ya da istem sürümü değişmişse artmaz), `BATCH_TRIES` dolunca gün `stuck_days` sayılır."""
+    dead = found["state"] != "JOB_STATE_SUCCEEDED" or job.get("prompt_version") != PROMPT_VERSION
+    fixes: dict[str, dict[int, str]] = {}
+    for group in job["groups"]:
+        answer = found["answers"].get(group["key"])
+        labels = (parse_answer(answer["text"], len(group["items"]), set(codes))
+                  if answer is not None and "text" in answer and job.get("prompt_version") == PROMPT_VERSION else [])
+        if not any(label["type"] for label in labels):
+            labels = [{"type": ""}] * len(group["items"])
+            if not dead:
+                out["failed_groups"] += 1
+                out["error"] = out["error"] or f"{group['items'][0][0]}: ikinci tur cevabı kullanılamıyor"
+        missing: set[str] = set()
+        for (day, index), label in zip(group["items"], labels, strict=True):
+            first = state["second"].get(day, {}).get(index)
+            if first is None:  # bu madde daha önce çözülmüş (yeniden toplanan iş)
+                continue
+            if not label["type"]:  # cevap yok: çelişki de yok; madde bekler ve yeniden gönderilir
+                missing.add(day)
+                continue
+            if label["type"] == first:
+                fixes.setdefault(day, {})[int(index)] = first
+                out["confirmed"] += 1
+            else:
+                out["unsure"] += 1
+            del state["second"][day][index]
+            if not state["second"][day]:
+                del state["second"][day]
+                state["tries"].pop(SECOND_KEY + day, None)
+        for day in sorted(missing & set(state["second"])) if not dead else ():
+            state["tries"][SECOND_KEY + day] = int(state["tries"].get(SECOND_KEY + day, 0)) + 1
+    rows = []
+    for day, stored in _day_rows(root, manifest, fixes).items():
+        for index, kind in fixes[day].items():
+            if index < len(stored) and stored[index]["type"] == events.UNSURE:
+                stored[index]["type"] = kind
+        rows.extend(stored)
+    return _store(root, manifest, rows) if rows else []
+
+
 def submit(folder: str | os.PathLike, client, *, text: Callable[[str], str] | None = None, start: date | None = None,
            today: date | None = None, max_jobs: int | None = None) -> dict:
     """Bekleyen günleri batch işleri olarak gönderir (`client`: `research.batch.Client`). İş başına en çok
@@ -482,9 +606,11 @@ def submit(folder: str | os.PathLike, client, *, text: Callable[[str], str] | No
     reddedilirse durulur (`error`), kalan günler sonraki çalışmaya kalır. İstem sadece sorulacak maddeleri taşır
     (`_asked`); elenenlerin sırası işin kaydına yazılır (`skipped`). Bütün maddeleri elenen günler gönderilmez ve
     burada yazılmaz (`unasked_days`: iş akışı gönderme adımında kayıt yüklemez; bu günleri eşzamanlı çalışma model
-    çağırmadan yazar).
+    çağırmadan yazar). Önce ikinci cevabı beklenen nadir tür maddeleri ikinci tur işi olarak gider (G-825,
+    `_submit_second`; `max_jobs`'a sayılmaz, reddedilirse başka iş gönderilmez).
     Döner: `{start, jobs, names, requests, days, items, in_batch, stuck_days, unasked_days, pending_days, repaired,
-    error}`."""
+    error, second_items (bu çalışmada ikinci tura giden madde), second_pending (ikinci cevabı beklenen madde)}`;
+    `jobs`, `names` ve `requests` ikinci tur işlerini de sayar, `days` ve `items` saymaz."""
     root = Path(folder)
     root.mkdir(parents=True, exist_ok=True)
     repaired = repair(root)
@@ -507,9 +633,11 @@ def submit(folder: str | os.PathLike, client, *, text: Callable[[str], str] | No
     codes = [row["type"] for row in catalog]
     out = {"start": first.isoformat(), "jobs": 0, "names": [], "requests": 0, "days": 0, "items": 0,
            "in_batch": len(busy), "stuck_days": len(stuck), "unasked_days": sum(len(group) for group in unasked),
-           "repaired": repaired, "error": ""}
+           "repaired": repaired, "error": "", "second_items": 0}
+    _submit_second(root, manifest, state, client, catalog, codes, out)
+    out["second_pending"] = _second_waiting(state)
     parts = [groups[position:position + JOB_REQUESTS] for position in range(0, len(groups), JOB_REQUESTS)]
-    for part in parts if max_jobs is None else parts[:max(max_jobs, 0)]:
+    for part in [] if out["error"] else parts if max_jobs is None else parts[:max(max_jobs, 0)]:
         requests, listed = [], []
         for number, group in enumerate(part):
             items = [item for day in group for item in waiting[day]]
@@ -545,14 +673,19 @@ def collect(folder: str | os.PathLike, client, *, text: Callable[[str], str] | N
     Adı bozulmuş iş (`batch.BadName`) ölü sayılır: hiçbir zaman okunamaz, günleri yeniden gönderilir.
     `unavailable`: "servis yok" anlamına gelen hata türleri; böyle bir hatada kalan işlere bakılmaz (her deneme
     istemcinin zaman aşımı kadar bekler), işler listede kalır.
+    Nadir türler (G-825): cevabı nadir tür olan madde onaylanana dek `events.UNSURE` yazılır ve ikinci tura kalır
+    (`_hold_rare`; gönderen `submit`); ikinci tur işinin cevabı günü yerinde düzeltir (`_collect_second`: sayfa
+    okunmaz).
     Döner: `{jobs, days, items, filtered, unlabelled, important, failed_groups, dead, running, unread, written,
-    error}` (`filtered`: ön filtrede elenip sorulmadan yazılan madde)."""
+    error, confirmed, unsure (ikinci cevabı gelen: aynı tür / başka tür), second (ikinci cevabı beklenen madde)}`
+    (`filtered`: ön filtrede elenip sorulmadan yazılan madde)."""
     from vela.research.batch import BadName  # `main` gibi yerel
 
     root = Path(folder)
     state = read_jobs(root)
     out: dict = {"jobs": 0, "days": 0, "items": 0, "filtered": 0, "unlabelled": 0, "important": 0, "failed_groups": 0,
-                 "dead": [], "running": 0, "unread": 0, "written": [], "error": ""}
+                 "dead": [], "running": 0, "unread": 0, "written": [], "error": "", "confirmed": 0, "unsure": 0,
+                 "second": _second_waiting(state)}
     if not state["jobs"]:
         return out
     repair(root)
@@ -563,7 +696,7 @@ def collect(folder: str | os.PathLike, client, *, text: Callable[[str], str] | N
         days = [date.fromisoformat(day) for group in job["groups"] for day in group["days"]]
         try:
             found = client.look(job["name"], [group["key"] for group in job["groups"]])
-            pages = wiki_events.fetch_pages(days, text) if found["done"] and found["answers"] else {}
+            pages = wiki_events.fetch_pages(days, text) if days and found["done"] and found["answers"] else {}
         except BadName:  # bu ad hiçbir zaman okunamaz: iş listeden çıkar, günleri yeniden gönderilir
             out["dead"].append(f"{job['name']} (geçersiz iş adı)")
             state["jobs"].remove(job)
@@ -581,6 +714,14 @@ def collect(folder: str | os.PathLike, client, *, text: Callable[[str], str] | N
         dead = found["state"] != "JOB_STATE_SUCCEEDED"
         if dead:
             out["dead"].append(f"{job['name']} ({found['state']})")
+        if job.get("round") == 2:
+            written.update(_collect_second(root, manifest, state, job, found, codes, out))
+            state["jobs"].remove(job)
+            _write_jobs(root, state)  # kayıt yazıldıktan sonra: arada kesilirse iş yeniden toplanır, sonuç aynıdır
+            if used is not None:
+                used.extend(found["answers"].values())
+            out["jobs"] += 1
+            continue
         rows: list[dict] = []
         for group in job["groups"]:
             answer = found["answers"].get(group["key"])
@@ -603,6 +744,7 @@ def collect(folder: str | os.PathLike, client, *, text: Callable[[str], str] | N
                 for day in group["days"]:
                     state["tries"][day] = int(state["tries"].get(day, 0)) + 1
         if rows:
+            _hold_rare(rows, state["second"])
             written.update(_store(root, manifest, rows))
         state["jobs"].remove(job)
         _write_jobs(root, state)  # satırlar yazıldıktan sonra: arada kesilirse iş yeniden toplanır (aynı günlerin üstüne)
@@ -615,6 +757,7 @@ def collect(folder: str | os.PathLike, client, *, text: Callable[[str], str] | N
         out["unlabelled"] += sum(1 for row in rows if not row["type"] and row["model"] != prefilter.MARK)
         out["important"] += sum(1 for row in rows if row["important"] == "1")
     out["written"] = sorted(written) + ([MANIFEST] if written else [])
+    out["second"] = _second_waiting(state)
     return out
 
 
