@@ -6393,3 +6393,21 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Kapsam dışı:** Testin ya da hükmün tabanını değiştirmek; gece hesaplanan olay etkileri paketi (`effect_pack`); hisse görünümü ve bölüm tablolarında ayrı sütun.
 
 **Örnek girdi → çıktı:** `event_effect(...)["windows"][1]` → `{..., "base_rate": 0.58, "base_year": 0.61, "era_shift": 0.03, "era_warning": True}`
+
+## [x] G-884: Hatalı kapanışlar (sıçrayıp dönen, bozuk dönem) hizalanmış tabloda boş
+
+**Hedef:** Veri hatası olduğu belli kapanışlar (tek günlük ×3 sıçrayıp ertesi gün dönen; kısa sürede çok sayıda sıçrama olan bozuk dönem) getiri ve olay istatistiğine girmesin; gerçek olabilecek kalıcı sıçramalar kalsın.
+
+**Bitme şartı (test):**
+- Bir günde ×3'ten büyük sıçrayıp ertesi işlem günü geri dönen kapanış tabloda boş; diğer günler aynı
+- Kalıcı tek sıçrama (ör. ÷6,8 ve öyle kalan) boşaltılmaz
+- 60 işlem günü içinde en az 3 sıçrama varsa ilk sıçramadan sonuncusuna kadar her gün boş; kalan getirilerde sıçrama yok
+- Tahvil getirileri (^IRX…) boşaltılmaz
+- Gece özeti `panel.blanked` sembol başına boş gün sayısını, raporu "Hatalı kapanış" satırını verir
+- Geleceğe bakmama kuralının bu tek istisnası tablo belgesinde yazılı; program tabloyu yeniden kurar (SCHEMA 9)
+
+**Dokunulacak dosyalar:** `src/vela/data/panel.py`, `src/vela/data/nightly.py`, `src/vela/data/readiness.py`, `src/vela/causal/workspace.py`, `tests/test_panel.py`, `tests/test_nightly.py`
+
+**Kapsam dışı:** Depodaki fiyatları ya da strateji testinin verisini değiştirmek (`quality.clean_prices`); kalıcı sıçramaları düzeltmek.
+
+**Örnek girdi → çıktı:** `bad_days([100, 101, 102, 510, 103])` → `[4. gün]`

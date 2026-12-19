@@ -27,6 +27,13 @@ günleridir; sütunlar:
 Geleceğe bakmama kuralı: D satırındaki her değer D günü sonunda (UTC) biliniyordu. Ama piyasalar farklı saatlerde
 kapanır: aynı gün ABD kapanışı BIST kapanışından sonradır; aynı gündeki ABD → BIST karşılaştırmasında en az bir gün
 gecikme kullanılmalı. Tablonun D'ye kadarki satırları D'den sonraki veriden etkilenmez (testi var).
+Tek istisna hatalı kapanışlardır (G-884, Yağız 19.12): bir kapanışın veri hatası olduğu ancak ertesi işlem günü
+anlaşılır. `bad_days`: (1) bir günde ×3'ten büyük ya da ÷3'ten küçük sıçrayıp ertesi işlem günü ters yönde aynı ölçüde
+geri dönen kapanış; (2) `CLUSTER_TRADED_DAYS` işlem günü içinde en az `CLUSTER_MIN` böyle sıçrama varsa (iki listeleme
+karışmış, ör. LIN.DE 2007) ilk sıçrama gününden sonuncusuna kadar her gün. Bu günler tabloda boştur (getiri ve olay
+ölçümüne girmez). Kalıcı tek sıçrama (ör. FNMA 08.09.2008 −%90) gerçek olabilir, kalır; veri karnesi
+(G-882) onu "şüpheli gün" olarak gösterir. Tahvil getirileri (`YIELD_SYMBOLS`) hiç boşaltılmaz. Gerçek tabloda (19.12)
+247 şüpheli günün 207'si bu kuralla gider; kalan 40'ı 31 serideki kalıcı sıçramalardır.
 
 Bilinen sınırlar:
 - Kapanışlar temettü ve bölünme **düzeltilmiş**tir: getiriler geleceğe bakmaz ama fiyat **düzeyi** sonradan değişir
@@ -45,9 +52,13 @@ import numpy as np
 import pandas as pd
 
 from vela.data import external, gdelt, gpr, polecat, ucdp
+from vela.data.quality import SUSPICIOUS_RATIO
 
 PANEL_FILE = "hizali.parquet"
 START = "2000-01-03"
+CLUSTER_TRADED_DAYS = 60  # G-884: bu kadar işlem günü içinde
+CLUSTER_MIN = 3  # en az bu kadar ×3 sıçrama: aradaki dönem bozuk veri
+YIELD_SYMBOLS = ("^IRX", "^FVX", "^TNX", "^TYX")  # sıfıra yakın getiride oran anlamsız
 MAX_FILL_DAYS = 5  # `asof_close`: işlem görmeyen en çok 5 iş günü (tatil) son kapanışla doldurulur
 
 
@@ -56,6 +67,25 @@ def _business_days(prices: dict[str, pd.DataFrame], start) -> pd.DatetimeIndex:
     if not lasts:
         return pd.DatetimeIndex([])
     return pd.bdate_range(pd.Timestamp(start), max(lasts))
+
+
+def bad_days(close: pd.Series) -> pd.DatetimeIndex:
+    """G-884: hatalı sayılan kapanış günleri (modül belgesindeki kural). Kapanışı boş ya da sıfır/negatif günler atlanır."""
+    traded = close.dropna()
+    traded = traded[traded > 0]
+    if len(traded) < 2:
+        return pd.DatetimeIndex([])
+    ratio = (traded / traded.shift(1)).to_numpy()
+    jump = (ratio > SUSPICIOUS_RATIO) | (ratio < 1 / SUSPICIOUS_RATIO)
+    bad = np.zeros(len(traded), dtype=bool)
+    for i in np.flatnonzero(jump[:-1]):
+        if jump[i + 1] and (ratio[i] > 1) != (ratio[i + 1] > 1):
+            bad[i] = True  # sıçrayıp ertesi gün geri dönen tek kapanış
+    where = np.flatnonzero(jump)
+    for k in range(len(where) - CLUSTER_MIN + 1):
+        if where[k + CLUSTER_MIN - 1] - where[k] <= CLUSTER_TRADED_DAYS:
+            bad[where[k]:where[k + CLUSTER_MIN - 1] + 1] = True
+    return traded.index[bad]
 
 
 def _calendar_flags(rows: list[dict], days: pd.DatetimeIndex) -> dict[str, np.ndarray]:
@@ -88,7 +118,10 @@ def build(prices: dict[str, pd.DataFrame], *, calendar_rows: list[dict] | None =
     columns: dict[str, np.ndarray] = {}
     for symbol in sorted(prices):
         df = prices[symbol]
-        columns[f"close:{symbol}"] = df["close"].reindex(days).to_numpy(dtype="float64")
+        close = df["close"]
+        if symbol not in YIELD_SYMBOLS:
+            close = close.mask(close.index.isin(bad_days(close)))  # G-884: hatalı kapanış boş
+        columns[f"close:{symbol}"] = close.reindex(days).to_numpy(dtype="float64")
     for item in external.available():
         columns[item["name"]] = external.on_bars(item["name"], days, rates_dir=rates_dir,
                                                  macro_dir=macro_dir).to_numpy()
