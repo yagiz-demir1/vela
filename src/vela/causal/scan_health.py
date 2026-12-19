@@ -58,7 +58,7 @@ GAP_COLUMNS = ("start_utc", "end_utc", "kind", "note")
 KNOWN_GAPS = (("2026-12-15T23:01:32Z", "2026-12-18T12:23:51Z", "eksik",
                "Gemini harcama sınırı kesintisi: tarama başlık saklamadı; başlıkların yaklaşık %30'u sonradan yakalandı"),)
 RUN_COLUMNS = ("time", "status", "window_hours", "scanned", "new", "stored", "waiting", "added", "reclassified", "failed",
-               "error")
+               "error", "tier", "model_seconds")  # son ikisi G-814: isteklerin katmanı ve modelde geçen saniye
 
 
 def _stamp(moment) -> str:

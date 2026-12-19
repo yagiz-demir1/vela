@@ -5913,3 +5913,19 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Kapsam dışı:** Batch ve Flex (G-814, G-815); anahtarın ve Google'daki sınırın açılması (Yağız); strateji fikirlerinin anahtarı (değişmez).
 
 **Örnek girdi → çıktı:** ayın defteri 8 $, sınır 10 $ → özet `spend.warning` "… 8.00 $, sınır 10.00 $ (%80) …", çıkış kodu 1
+
+## [x] G-814: Haber taraması Flex katmanında çalışır (Yağız 18.12)
+
+**Hedef:** 4 saatlik haber taramasının istekleri Gemini'nin Flex katmanında gider (Yağız'ın notu: yarı fiyat, cevap dakikalar içinde; `service_tier`). Alanın doğru değeri ve destekleyen modeller işe başlarken resmi belgeden doğrulanır. Önce G-813 bitmeli.
+
+**Bitme şartı (test):**
+- Haber taramasının isteğinde katman alanı vardır; strateji fikirlerinin isteklerinde yoktur (`tests/test_research_gemini.py::test_flex_tier_is_sent_only_when_asked_and_gets_a_longer_wait`, `tests/test_causal_headline_log.py::test_main_runs_the_scan_on_the_asked_tier_with_a_time_budget_and_reports_both`)
+- Flex isteği reddedilirse tam fiyatlı istek gönderilmez: kalan başlıklar bekleyen olarak yazılır (G-800) ve neden özete girer (`test_refused_flex_request_is_retried_a_few_times_and_never_sent_at_full_price`, `test_flex_answer_that_does_not_arrive_in_time_is_not_asked_again`, `test_model_that_refuses_the_flex_tier_is_skipped_not_asked_without_it`, `tests/test_causal_headline_log.py::test_refused_flex_scan_sends_no_full_price_request_and_the_headlines_wait`)
+- Özet ve harcama defteri satırı katmanı ve belirteç sayılarını taşır; maliyet katmanın fiyat çarpanıyla hesaplanır (çarpan fiyat tablosunda, kaynağıyla) (`tests/test_research_spend.py::test_tier_factor_is_in_the_price_table_with_its_source`, `::test_rows_keep_the_tier_of_the_requests_and_price_them_with_its_factor`)
+- Ek (Actions dakikası için): bir taramada modele ayrılan süre sınırlıdır; her isteğin bekleme süresi kalanla sınırlanır, süre dolunca istek gönderilmez (`test_time_budget_bounds_every_wait_and_stops_new_requests_when_it_runs_out`)
+
+**Dokunulacak dosyalar:** `src/vela/research/gemini.py`, `src/vela/research/cost.py`, `src/vela/research/spend.py`, `src/vela/causal/headline_log.py`, `src/vela/causal/scan_health.py` (tarama günlüğüne iki sütun), ilgili testler; vela-veri: `haber-olaylari.yml`
+
+**Kapsam dışı:** Batch (G-815); Wikipedia kaydı.
+
+**Örnek girdi → çıktı:** `python -m vela.causal.headline_log --klasor kayit --katman flex`, Flex üç denemede 503 → özet `waiting` > 0, `model_error` "Unreachable: Flex katmanı isteği kabul etmedi (HTTP 503); tam fiyata düşülmedi, iş bekliyor.", `tier` "flex", çıkış kodu 1

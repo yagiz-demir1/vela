@@ -32,29 +32,30 @@ NEWS_FILE = "haber-harcama.csv"
 WIKI_FILE = "wiki-olaylar-harcama.csv"  # adı Wikipedia kaydının dosyalarıyla başlar: iş akışı onlarla indirir ve yükler
 COLUMNS = ("time", "job", "model", "tier", "requests", "input", "output", "thoughts", "usd")
 COUNTS = ("requests", "input", "output", "thoughts")
-STANDARD = "standart"  # katman; şimdilik tek değer
+STANDARD = "standart"  # katman verilmemiş istek; öteki katmanlar ve fiyat çarpanları `cost.TIERS`
 WARN_SHARE = 0.8
 
 
-def _usd(model: str, counts: dict, stamp: str) -> float | None:
+def _usd(model: str, tier: str, counts: dict, stamp: str) -> float | None:
     return cost.request_usd(model, True, counts["input"], counts["output"] + counts["thoughts"],
-                            date.fromisoformat(stamp[:10]))
+                            date.fromisoformat(stamp[:10]), tier or STANDARD)
 
 
 def rows(used: Iterable[dict[str, dict]], job: str, stamp: str) -> list[dict]:
     """Bir çalışmanın defter satırları. `used`: çalışmadaki istemcilerin `GeminiProposer.tokens` sözlükleri (Wikipedia
-    kaydında işçi başına bir istemci); aynı model tek satırda toplanır, cevap almamış model satır açmaz."""
-    totals: dict[str, dict] = {}
+    kaydında işçi başına bir istemci); aynı model ve katman (G-814: istemcinin `tier` alanı, yoksa standart) tek satırda
+    toplanır, cevap almamış model satır açmaz. Maliyet katmanın çarpanıyla hesaplanır (`cost.TIERS`)."""
+    totals: dict[tuple[str, str], dict] = {}
     for tokens in used:
         for item in tokens.values():
-            row = totals.setdefault(item["model"], dict.fromkeys(COUNTS, 0))
+            row = totals.setdefault((item["model"], item.get("tier") or STANDARD), dict.fromkeys(COUNTS, 0))
             for name in COUNTS:
                 row[name] += int(item.get(name) or 0)
     out = []
-    for model, counts in totals.items():
+    for (model, tier), counts in totals.items():
         if counts["requests"]:
-            usd = _usd(model, counts, stamp)
-            out.append({"time": stamp, "job": job, "model": model, "tier": STANDARD, **counts,
+            usd = _usd(model, tier, counts, stamp)
+            out.append({"time": stamp, "job": job, "model": model, "tier": tier, **counts,
                         "usd": None if usd is None else round(usd, 6)})
     return out
 
@@ -102,7 +103,8 @@ def month(paths: Iterable[str | os.PathLike], stamp: str, cap: float | None = No
                 continue
             try:
                 counts = {name: int(float(row.get(name) or 0)) for name in COUNTS}
-                usd = float(row["usd"]) if row.get("usd") else _usd(row.get("model") or "", counts, row["time"])
+                usd = (float(row["usd"]) if row.get("usd")
+                       else _usd(row.get("model") or "", row.get("tier") or "", counts, row["time"]))
             except (TypeError, ValueError):  # elle bozulmuş ya da yarım yazılmış satır: toplamı durdurmaz
                 broken += 1
                 continue

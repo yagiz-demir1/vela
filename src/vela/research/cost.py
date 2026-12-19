@@ -5,6 +5,8 @@ Kaynak: Google'ın Gemini API fiyat sayfası (`SOURCE`), Standart (ücretli) kat
 - Tabloda olmayan modelin maliyeti `None`'dur ("bilinmiyor"), sıfır sayılmaz.
 - Ücretsiz anahtarla yapılan istek 0 sayılır (Yağız'ın kuralı); belirteçleri yine sayılır.
 - gemini-3.1-pro-preview: 200 bin belirteçten kısa istemin fiyatı (araştırma istemleri bu sınırın çok altında).
+- Katman (G-814): Flex isteği Standart fiyatın yarısına faturalanır (`TIERS`, kaynağı yanında); adı tabloda olmayan
+  katmanın maliyeti de `None`'dur.
 """
 
 from datetime import UTC, date, datetime
@@ -19,6 +21,10 @@ PRICES: dict[str, list[tuple[date | None, float, float]]] = {
     "gemini-3.5-flash-lite": [(None, 0.30, 2.50)],
 }
 
+# katman → Standart fiyatın çarpanı. Flex: gövdede `service_tier: "flex"`, hedef gecikme 1–15 dk, kapasite yoksa 503/429.
+# Kaynak: https://ai.google.dev/gemini-api/docs/flex-inference (okundu: 19.12.2026; sayfanın 13.10.2026 tarihli kopyası).
+TIERS: dict[str, float] = {"standart": 1.0, "flex": 0.5}
+
 
 def price(model: str, day: date | None = None) -> tuple[float, float] | None:
     """(girdi, çıktı) USD / 1M belirteç; tabloda yoksa None."""
@@ -29,11 +35,12 @@ def price(model: str, day: date | None = None) -> tuple[float, float] | None:
     return None
 
 
-def request_usd(model: str, paid: bool, input_tokens: int, output_tokens: int, day: date | None = None) -> float | None:
-    """Bir isteğin tahmini maliyeti. `output_tokens`: cevap + düşünme belirteçleri."""
+def request_usd(model: str, paid: bool, input_tokens: int, output_tokens: int, day: date | None = None,
+                tier: str = "standart") -> float | None:
+    """Bir isteğin tahmini maliyeti. `output_tokens`: cevap + düşünme belirteçleri. `tier`: isteğin katmanı (`TIERS`)."""
     if not paid:
         return 0.0
-    rates = price(model, day)
-    if rates is None:
+    rates, factor = price(model, day), TIERS.get(tier)
+    if rates is None or factor is None:
         return None
-    return (input_tokens * rates[0] + output_tokens * rates[1]) / 1_000_000
+    return (input_tokens * rates[0] + output_tokens * rates[1]) * factor / 1_000_000
