@@ -5896,3 +5896,20 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Kapsam dışı:** Haber taramasının istekleri.
 
 **Örnek girdi → çıktı:** bütçe 40, istek başına 10 → 4 istek
+
+## [x] G-813: Haber taraması ve Wikipedia kaydı ayrı Gemini anahtarıyla çalışır; aylık harcama tahmini ve %80 uyarısı (Yağız 18.12)
+
+**Hedef:** Haber taraması ve Wikipedia olay kaydı, strateji fikirlerinden ayrı bir Google projesinin anahtarını kullanır (anahtarı Yağız açar, koda yazılmaz); her çalışmanın belirteç sayısından ayın tahmini harcaması çıkar ve sınırın %80'ine gelince iş kırmızı biter.
+
+**Bitme şartı (test):**
+- Çalışmanın belirteçleri (istek, girdi, çıktı, düşünme) ve tahmini maliyeti deftere satır olarak eklenir; maliyet anahtarın adı ne olursa olsun ücretli fiyatla hesaplanır; Wikipedia işinde bütün işçilerin belirteçleri toplanır
+- Ayın toplamı iki işin defterinden hesaplanır; başka ayın satırı sayılmaz; olmayan defter atlanır
+- Tahmin sınırın %80'ine ulaşınca özet uyarı taşır ve iş kırmızı biter (dosyalar yine yazılır); altında ya da sınır verilmemişken uyarı yoktur
+- Fiyatı tabloda olmayan model sıfır sayılmaz: uyarı çıkar; fiyat eklenince eski satırlar da fiyatlanır
+- Anahtar yokken haber taraması akışları yine okur, başlıkları bekleyen olarak saklar ve kırmızı biter (çıkış kodu 2)
+
+**Dokunulacak dosyalar:** `src/vela/research/spend.py` (yeni), `src/vela/causal/headline_log.py`, `src/vela/causal/wiki_log.py`, `tests/test_research_spend.py` (yeni), `tests/test_causal_headline_log.py`, `tests/test_causal_wiki_log.py`, `BACKLOG.md`, `KARARLAR.md`, `ILERLEME.md`; vela-veri: `haber-olaylari.yml`, `wiki-olaylar.yml`
+
+**Kapsam dışı:** Batch ve Flex (G-814, G-815); anahtarın ve Google'daki sınırın açılması (Yağız); strateji fikirlerinin anahtarı (değişmez).
+
+**Örnek girdi → çıktı:** ayın defteri 8 $, sınır 10 $ → özet `spend.warning` "… 8.00 $, sınır 10.00 $ (%80) …", çıkış kodu 1

@@ -301,3 +301,75 @@ def test_stored_rows_keep_the_order_of_the_page(tmp_path):
     assert list(day["category"]) == ["Armed conflicts and attacks"] * 3 + ["Business and economy"] + [
         "Disasters and accidents"] * 2
     assert isinstance(rows, pd.DataFrame) and rows["date"].is_monotonic_increasing
+
+
+# --- G-813: harcama defteri -------------------------------------------------------------------------------------------
+
+
+def test_main_records_the_tokens_of_every_worker_and_turns_red_at_80_percent_of_the_cap(tmp_path, monkeypatch):
+    from vela.research import cost, spend
+
+    class Proposer:
+        model = "gemini-test"
+
+        def __init__(self, keys, **options):
+            self.tokens = {}
+
+        def ask(self, prompt, schema=None):
+            self.tokens = {"gemini-test": {"model": "gemini-test", "paid": False, "requests": 1, "input": 500_000,
+                                           "output": 0, "thoughts": 0}}
+            return "[]"
+
+    def updated(folder, make_ask, **options):
+        for _ in range(2):  # iki işçi, her biri kendi istemcisiyle bir çağrı
+            make_ask()("istem")
+        return {"calls": 2, "failed": 0}
+
+    monkeypatch.setattr(cost, "PRICES", {"gemini-test": [(None, 1.0, 4.0)]})  # çağrı başına 0,5 $
+    monkeypatch.setattr("vela.research.gemini.GeminiProposer", Proposer)
+    monkeypatch.setattr("vela.research.keys.load_keys", lambda *a, **k: {"free": "anahtar", "paid": ""})
+    monkeypatch.setattr(wiki_log, "update", updated)
+    monkeypatch.setattr(wiki_log.situation, "now", lambda: pd.Timestamp("2026-12-19 07:00:00"))
+    news = tmp_path / spend.NEWS_FILE
+    spend.record(news, spend.rows([{"gemini-test": {"model": "gemini-test", "paid": False, "requests": 9,
+                                                    "input": 6_500_000, "output": 0, "thoughts": 0}}],
+                                  "haber", "2026-12-18T20:00:00Z"))  # haber taramasının bu ayki 6,5 $'ı
+    kayit = tmp_path / "wiki"
+    assert wiki_log.main(["--klasor", str(kayit), "--sinir", "10", "--harcama", str(news)]) == 0  # 7,5 $: %75
+    summary = json.loads((kayit / wiki_log.SUMMARY_FILE).read_text(encoding="utf-8"))
+    assert summary["tokens"] == {"requests": 2, "input": 1_000_000, "output": 0, "thoughts": 0, "usd": 1.0}
+    assert summary["spend"]["usd"] == 7.5 and "warning" not in summary["spend"]
+    assert wiki_log.main(["--klasor", str(kayit), "--sinir", "10", "--harcama", str(news)]) == 1  # 8,5 $: %85
+    summary = json.loads((kayit / wiki_log.SUMMARY_FILE).read_text(encoding="utf-8"))
+    assert "%85" in summary["spend"]["warning"]
+    ledger = pd.read_csv(kayit / spend.WIKI_FILE)
+    assert list(ledger["job"]) == ["wikipedia"] * 2 and list(ledger["requests"]) == [2, 2]
+    assert list(ledger["time"]) == ["2026-12-19T07:00:00Z"] * 2
+
+
+def test_main_records_the_billed_tokens_even_when_the_run_breaks_midway(tmp_path, monkeypatch):
+    from vela.research import cost, spend
+
+    class Proposer:
+        model = "gemini-test"
+
+        def __init__(self, keys, **options):
+            self.tokens = {}
+
+        def ask(self, prompt, schema=None):
+            self.tokens = {"gemini-test": {"model": "gemini-test", "paid": False, "requests": 1, "input": 500_000,
+                                           "output": 0, "thoughts": 0}}
+            return "[]"
+
+    def broken(folder, make_ask, **options):
+        make_ask()("istem")  # cevap geldi (ücretlendi), sonra kayıt yazılamadı
+        raise OSError("disk dolu")
+
+    monkeypatch.setattr(cost, "PRICES", {"gemini-test": [(None, 1.0, 4.0)]})
+    monkeypatch.setattr("vela.research.gemini.GeminiProposer", Proposer)
+    monkeypatch.setattr("vela.research.keys.load_keys", lambda *a, **k: {"free": "anahtar", "paid": ""})
+    monkeypatch.setattr(wiki_log, "update", broken)
+    with pytest.raises(OSError, match="disk dolu"):
+        wiki_log.main(["--klasor", str(tmp_path / "wiki")])
+    ledger = pd.read_csv(tmp_path / "wiki" / spend.WIKI_FILE)
+    assert list(ledger["requests"]) == [1] and list(ledger["usd"]) == [0.5]

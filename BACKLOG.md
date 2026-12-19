@@ -147,6 +147,102 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 
 Yağız'ın isteği: RSS akışları günde birkaç kez taransın, her başlık bir kez sınıflanıp olay kaydı olarak saklansın; program her seferinde yeniden sınıflamak yerine bu kaydı okusun ve yeterli geçmiş birikince bu olay türleri İlişki istatistiğinde neden olsun. Ek kaynaklar: resmi kurumlar, Türk ekonomi basını, Asya, ABD/Avrupa basını, Orta Doğu ve Rusya.
 
+### Haber sınıflaması ve Gemini harcaması (Yağız 18.12)
+
+Yağız'ın sırası (gerekçe ve bilinen sınırlar `KARARLAR.md`, 19.12): A) Wikipedia doldurmasından önce bitecekler: G-813 (ayrı anahtar ve harcama defteri; bitti), G-814, G-815, G-816, G-817, G-818, G-819. B) Doldurma bir görev değil, çalıştırmadır: Yağız yeni projenin harcama sınırını koyunca önce bekleyen başlıklar sınıflanır, sonra Wikipedia kaydı 2005'ten doldurulur (batch). C) Sonra sırayla G-799, G-804, G-803, G-782. D) G-820 bağımsızdır. Her görev ayrı öneri; birleştirme Yağız'ın onayıyla. Yağız'ın 2. ve 4. maddesi görev boyu kuralı yüzünden ikişer göreve bölündü (G-814 + G-815, G-817 + G-818).
+
+## [ ] G-814: Haber taraması Flex katmanında çalışır
+
+**Hedef:** 4 saatlik haber taramasının istekleri Gemini'nin Flex katmanında gider (Yağız'ın notu: yarı fiyat, cevap dakikalar içinde; `service_tier`). Alanın doğru değeri ve destekleyen modeller işe başlarken resmi belgeden doğrulanır. Önce G-813 bitmeli.
+
+**Bitme şartı (test):**
+- Haber taramasının isteğinde katman alanı vardır; strateji fikirlerinin isteklerinde yoktur
+- Flex isteği reddedilirse tam fiyatlı istek gönderilmez: kalan başlıklar bekleyen olarak yazılır (G-800) ve neden özete girer
+- Özet ve harcama defteri satırı katmanı ve belirteç sayılarını taşır; maliyet katmanın fiyat çarpanıyla hesaplanır (çarpan fiyat tablosunda, kaynağıyla)
+
+**Dokunulacak dosyalar:** `src/vela/research/gemini.py`, `src/vela/research/cost.py`, `src/vela/research/spend.py`, `src/vela/causal/headline_log.py`, ilgili testler
+
+**Kapsam dışı:** Batch (G-815); Wikipedia kaydı.
+
+## [ ] G-815: Wikipedia doldurması ve bekleyen başlıklar Batch API ile sınıflanır
+
+**Hedef:** Wikipedia kaydının doldurması (2005'ten bugüne ≈ 1.160 istek) ve bekleyen ya da eski sürüm başlıkların yeniden sınıflanması Gemini Batch API ile yapılır (Yağız'ın notu: yarı fiyat, sonuç en geç 24 saatte): bir çalışma işi gönderir, sonraki çalışmalar sonucu toplar. Önce G-813 bitmeli.
+
+**Bitme şartı (test):**
+- Gönderilen batch işinin kimliği ve kapsadığı günler/satırlar kayda yazılır; sonuç gelmeden yeniden çalışan iş aynı satırları ikinci kez göndermez (parası ödenmiş satır yeniden sorulmaz)
+- Sonuç toplanırken mevcut kurallar aynen geçerlidir: özeti tutmayan dosya reddedilir; etiketsiz oranı %10'u geçen gün yazılmaz ve yeniden sorulur
+- Yarıda kalan batch işinde (kısmen tamamlanan, süresi dolan, iptal edilen) tamamlanan satırlar yazılır, kalanı yeniden gönderilir
+- Harcama defteri satırı katmanı "batch" ve o katmanın fiyat çarpanını taşır
+
+**Dokunulacak dosyalar:** `src/vela/research/` (batch istemcisi), `src/vela/causal/wiki_log.py`, `src/vela/causal/headline_log.py`, `src/vela/research/cost.py`, ilgili testler; vela-veri iş akışları
+
+**Kapsam dışı:** 4 saatlik canlı tarama (G-814); nadir türlere ikinci soru (G-818).
+
+## [ ] G-816: Açıkça ilgisiz başlıklar modele gönderilmez (ön filtre)
+
+**Hedef:** Spor, magazin, hava durumu, yaşam tarzı ve kültür-sanat başlıkları ve maddeleri modele gitmez; kayıtta türsüz ve "elendi (filtre)" işaretiyle durur (silinmez; G-786'daki "her başlık genel kayıtta" kuralı bozulmaz).
+
+**Bitme şartı (test):**
+- Elenen başlık genel kayda girer, türü boştur, işareti "elendi (filtre)"dir; modele giden istemde ve önemli kayıtta yoktur
+- Wikipedia'da 2010 ve sonrasının maddeleri sayfanın konu başlığıyla, daha eski maddeler ve haber başlıkları tek dosyadaki anahtar kelime listesiyle elenir
+- Ölçüm komutu, filtrenin mevcut kayıtta eleyeceği satır oranını ve modelin "önemli" dediklerinden eleyeceği oranı verir; gerçek arşivde ikincisi en fazla %1'dir (ölçülen sayılar `ILERLEME.md`'de)
+
+**Dokunulacak dosyalar:** `src/vela/causal/` (filtre modülü), `veri/` (anahtar kelime listesi, tek dosya), `src/vela/causal/headline_log.py`, `src/vela/causal/wiki_log.py`, ilgili testler
+
+**Kapsam dışı:** İstemin değişmesi (G-817); elenenlerin programda gösterilmesi.
+
+## [ ] G-817: Sabit test setiyle tür doğruluğu ölçülür; bilinen karışıklıklar istemde düzeltilir
+
+**Hedef:** 300 haber başlığı ve 200 Wikipedia maddesinden sabit, etiketli bir test seti vardır (etiket Claude'un; emin olmadıkları Yağız'a sorulur); her istem sürümünün tür doğruluğu bu setle ölçülür ve yeni istem en az eskisi kadar doğru değilse kabul edilmez.
+
+**Bitme şartı (test):**
+- Ölçüm komutu bir istem sürümü için doğruluğu ve en çok karışan tür çiftlerini verir (sahte modelle test edilir); set gizli depoda durur (başlıklar gizli veridir)
+- Bilinen karışıklıklar istemde örnekle düzeltilir: olağanüstü hâlin kalkması darbe değildir, siber saldırı kaza değildir; set bu örnekleri içerir
+- Yeni istem sürümünün gerçek ölçümü eskisinden düşük değildir (iki sayı `KARARLAR.md`'de)
+
+**Dokunulacak dosyalar:** `src/vela/causal/` (ölçüm), `src/vela/causal/headline_log.py`, `src/vela/causal/wiki_log.py` (istemler), ilgili testler; vela-veri: test seti ve ölçüm iş akışı
+
+**Kapsam dışı:** Nadir türlere ikinci soru (G-818); tür listesinin değişmesi.
+
+## [ ] G-818: Nadir türler ikinci kez sorulur; cevaplar uyuşmazsa "belirsiz"
+
+**Hedef:** Modelin nadir türlerden birini (darbe, temerrüt, banka batması, hükümet değişikliği) verdiği satırlar, yalnız o satırlar için ikinci kez sorulur; iki cevap uyuşmazsa tür "belirsiz" yazılır. Önce G-815 ve G-817 bitmeli.
+
+**Bitme şartı (test):**
+- İkinci istek yalnız nadir tür alan satırları taşır; böyle satır yoksa ek istek gitmez
+- İki cevap aynıysa tür kalır; farklıysa "belirsiz" yazılır ve satır o nadir türle olay sayılmaz
+- Wikipedia kaydında ikinci soru aynı batch akışının devamıdır (ayrı elle adım yoktur)
+
+**Dokunulacak dosyalar:** `src/vela/causal/headline_log.py`, `src/vela/causal/wiki_log.py`, `src/vela/causal/events.py`, ilgili testler
+
+**Kapsam dışı:** Nadir tür listesinin genişletilmesi.
+
+## [ ] G-819: Önem kuralı: aynı olayı en az N kuruluş yazdıysa olay önemlidir
+
+**Hedef:** Aynı olay anahtarını en az N farklı kuruluş yazdıysa olay önemli sayılır; modelin kendi önem işareti ayrı sütunda kalır ve iki yöntemin uyuşması ölçülür.
+
+**Bitme şartı (test):**
+- Aynı kuruluşun farklı akışları (AA Ekonomi, Güncel, Dünya) tek kuruluş sayılır; eşleme tek yerdedir
+- Kayıtta iki ayrı alan vardır (modelin işareti, kaynak sayısı kuralı); arşiv biçimi sadece eklemeyle genişler, okuyan taraf (Haber arşivi sekmesi) bozulmaz
+- Ölçüm komutu N = 2, 3, 4 için önemli olay sayısını ve modelin işaretiyle uyuşma oranını verir; seçilen N `KARARLAR.md`'de
+- Wikipedia kaydına uygulanmaz (orada tür ve bölge kullanılır, G-798)
+
+**Dokunulacak dosyalar:** `src/vela/causal/headline_log.py`, `src/vela/causal/headline_archive.py`, `src/vela/causal/headlines.py`, ilgili testler
+
+**Kapsam dışı:** Bölgeye göre ayrı eşik (bilinen sınır, `KARARLAR.md`).
+
+## [ ] G-820: Haber taraması dış zamanlayıcıdan da başlar; 6 saat tarama yoksa bildirim gelir
+
+**Hedef:** Haber işi GitHub dışındaki ücretsiz bir zamanlayıcıdan (cron-job.org gibi) GitHub API'si üzerinden de başlatılabilir; anahtar yalnız bu işi başlatabilen en dar yetkidedir (kurulum Yağız'la adım adım). 6 saattir tamamlanmış tarama yoksa bildirim gelir (e-posta ya da Telegram; Yağız seçer).
+
+**Bitme şartı (test):**
+- Gözcü, son tamamlanan taramanın zamanı 6 saatten eskiyse bildirim gönderir, yeniyse göndermez (sahte göndericiyle); aynı kesinti için yeniden göndermez
+- Kurulum adımları ve anahtarın yetkisi belgede yazılıdır; anahtar hiçbir dosyada yoktur
+
+**Dokunulacak dosyalar:** `.github/kontrol/` (gözcü ve testi), ilgili iş akışı, belge; vela-veri iş akışı gerekirse
+
+**Kapsam dışı:** Taramanın sunucuya taşınması.
+
 ## [ ] G-782: Haber olay türleri İlişki istatistiğinde neden olur
 
 **Hedef:** Kayıttaki olay türleri hizalı tabloya `haber:<tür>` sütunu olarak girer (iş günü başına satır sayısı, hafta sonu pazartesiye) ve olay kütüphanesinde neden olarak seçilebilir; en az `step.MIN_SAMPLE` günü olan tür gösterilir.

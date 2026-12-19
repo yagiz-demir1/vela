@@ -680,8 +680,9 @@ def stored(folder: str | os.PathLike, *, get: news_sync.Get | None = None, secre
 
 def main(argv: list[str] | None = None) -> int:
     """GitHub Actions girişi. Çıkış kodu: 0 tamam, 1 hiçbir akış okunamadı, model hatası (model kullanılamıyorsa
-    başlıklar beklemeye yazılmıştır, G-800) ya da arşiv ayı küçülecekti (G-802), 2 anahtar yok. Her çalışma tarama
-    günlüğüne bir satır yazar (`scan_health.log_run`)."""
+    başlıklar beklemeye yazılmıştır, G-800), arşiv ayı küçülecekti (G-802) ya da ayın tahmini Gemini harcaması uyarı
+    eşiğini geçti (G-813), 2 anahtar yok (akışlar yine okunur, başlıklar bekler). Her çalışma tarama günlüğüne
+    (`scan_health.log_run`) ve harcama defterine (`research.spend`) yazar."""
     parser = argparse.ArgumentParser(description="RSS başlıklarını bir kez sınıflayıp haber olay kaydına ekler.")
     parser.add_argument("--klasor", help="kayıt klasörü (haber-olaylari.csv burada)")
     parser.add_argument("--dene", action="store_true", help="sadece akışları dene (model yok, dosya yazılmaz)")
@@ -690,6 +691,10 @@ def main(argv: list[str] | None = None) -> int:
                         "kesinti kadar): fark edilmeyen bir kesintinin başlıklarını geri okumak için")
     parser.add_argument("--kucult", action="store_true", help="arşiv ayı küçülse de yazılsın (G-802: bilerek çıkarılan "
                         "satırlar için; verilmezse küçülen ay yazılmaz ve iş kırmızı olur)")
+    parser.add_argument("--sinir", type=float, help="anahtarın Google projesindeki aylık harcama sınırı, USD (G-813): "
+                        "ayın tahmini harcaması bunun %%80'ine ulaşınca iş kırmızı biter; verilmezse sadece defter tutulur")
+    parser.add_argument("--harcama", action="append", default=[], help="aynı anahtarı kullanan öteki işin harcama "
+                        "defteri (Wikipedia kaydı); ayın toplamına katılır")
     args = parser.parse_args(argv)
     if args.dene:
         rows = probe()
@@ -700,18 +705,26 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if not args.klasor:
         parser.error("--klasor gerekli")
+    from vela.research import spend
     from vela.research.gemini import GeminiProposer, QuotaExhausted, Unreachable
     from vela.research.keys import load_keys
 
     folder = Path(args.klasor)
+    proposer, missing = None, None
     try:
         proposer = GeminiProposer(load_keys(), paid_fallback=False, output_tokens=OUTPUT_TOKENS, thinking=THINKING)
     except QuotaExhausted as error:
+        # G-813: tarama kendi anahtarını bekliyor olabilir. Akışlar yine okunur ve başlıklar bekleyen olarak saklanır
+        # (akıştan düşen başlık geri gelmez); iş kırmızı kalır (2).
         print(f"Gemini anahtarı yok: {error}")
-        return 2
+        missing = error
+
+    def no_key(prompt: str, schema: dict | None = None) -> str:
+        raise missing
+
     try:
-        summary = update(folder, proposer.ask, model=lambda: proposer.model, unavailable=(QuotaExhausted, Unreachable),
-                         window=args.pencere)
+        summary = update(folder, proposer.ask if proposer else no_key, model=lambda: proposer.model if proposer else "",
+                         unavailable=(QuotaExhausted, Unreachable), window=args.pencere)
         code = 1 if summary.get("model_error") else 0
     except Exception as error:  # akış ya da model hatası: dosyalar değişmedi; özet yine yazılır
         summary = {"time": pd.Timestamp(situation.now()).strftime(situation.STAMP),
@@ -735,10 +748,15 @@ def main(argv: list[str] | None = None) -> int:
             if isinstance(error, headline_archive.Shrunk):  # kayıt küçülmüş: sessiz kalmasın
                 code = 1
     folder.mkdir(parents=True, exist_ok=True)
+    # G-813: çalışmanın belirteçleri deftere, ayın tahmini harcaması özete; eşik aşıldıysa iş kırmızı (dosyalar yazılır)
+    summary.update(spend.account(folder / spend.NEWS_FILE, "haber", [getattr(proposer, "tokens", None) or {}],
+                                 summary["time"], others=args.harcama, cap=args.sinir))
+    if summary["spend"].get("warning"):
+        code = code or 1
     scan_health.log_run(folder, summary)
     (folder / SUMMARY_FILE).write_text(json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
     print(json.dumps(summary, ensure_ascii=False, indent=1))
-    return code
+    return 2 if missing else code
 
 
 if __name__ == "__main__":

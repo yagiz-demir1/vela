@@ -370,7 +370,9 @@ class _Asker:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """GitHub Actions girişi. Çıkış kodu: 0 tamam, 1 model çağrılarının hiçbiri sonuç vermedi, 2 anahtar yok."""
+    """GitHub Actions girişi. Çıkış kodu: 0 tamam, 1 model çağrılarının hiçbiri sonuç vermedi ya da ayın tahmini Gemini
+    harcaması uyarı eşiğini geçti (G-813; kayıt yine yazılmıştır), 2 anahtar yok. Çalışmanın belirteçleri kaydın
+    yanındaki harcama defterine (`research.spend.WIKI_FILE`) yazılır."""
     parser = argparse.ArgumentParser(description="Wikipedia güncel olay maddelerini bir kez sınıflayıp saklar.")
     parser.add_argument("--klasor", required=True, help="kayıt klasörü (wiki-olaylar-*.parquet ve liste burada)")
     parser.add_argument("--bas", type=date.fromisoformat, default=None,
@@ -380,6 +382,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--isci", type=int, default=WORKERS, help="aynı anda süren model çağrısı")
     parser.add_argument("--bekleyen", action="store_true", help="sadece kalan gün, madde ve çağrı sayısını yaz")
     parser.add_argument("--onar", action="store_true", help="sadece listeden ileride kalan yıl dosyalarını listeye işle")
+    parser.add_argument("--sinir", type=float, default=None, help="anahtarın Google projesindeki aylık harcama sınırı, "
+                        "USD (G-813): ayın tahmini harcaması bunun %%80'ine ulaşınca iş kırmızı biter")
+    parser.add_argument("--harcama", action="append", default=[], help="aynı anahtarı kullanan öteki işin harcama "
+                        "defteri (haber taraması); ayın toplamına katılır")
     args = parser.parse_args(argv)
     if args.onar:
         print(json.dumps({"repaired": repair(args.klasor)}, ensure_ascii=False))
@@ -387,23 +393,36 @@ def main(argv: list[str] | None = None) -> int:
     if args.bekleyen:
         print(json.dumps(pending(args.klasor, start=args.bas), ensure_ascii=False))
         return 0
+    from vela.research import spend
     from vela.research.gemini import GeminiProposer, QuotaExhausted
     from vela.research.keys import load_keys
 
+    made: list = []  # işçi başına bir istemci; belirteçleri çalışma sonunda toplanır (G-813)
+
     def make_ask() -> _Asker:
-        return _Asker(GeminiProposer(load_keys(), paid_fallback=False, output_tokens=headline_log.OUTPUT_TOKENS,
-                                     thinking=headline_log.THINKING))
+        made.append(GeminiProposer(load_keys(), paid_fallback=False, output_tokens=headline_log.OUTPUT_TOKENS,
+                                   thinking=headline_log.THINKING))
+        return _Asker(made[-1])
 
     try:
         make_ask()
     except QuotaExhausted as error:
         print(f"Gemini anahtarı yok: {error}")
         return 2
-    summary = update(args.klasor, make_ask, start=args.bas, max_calls=args.cagri, max_minutes=args.dakika,
-                     workers=args.isci)
-    (Path(args.klasor) / SUMMARY_FILE).write_text(json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
+    root = Path(args.klasor)
+    try:
+        summary = update(root, make_ask, start=args.bas, max_calls=args.cagri, max_minutes=args.dakika,
+                         workers=args.isci)
+    finally:  # çalışma yarıda kesilse de cevap gelen (ücretlenen) istekler deftere girer
+        root.mkdir(parents=True, exist_ok=True)
+        spent = spend.account(root / spend.WIKI_FILE, "wikipedia", [proposer.tokens for proposer in made],
+                              pd.Timestamp(situation.now()).strftime(situation.STAMP), others=args.harcama,
+                              cap=args.sinir)
+    summary.update(spent)
+    (root / SUMMARY_FILE).write_text(json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
     print(json.dumps(summary, ensure_ascii=False, indent=1))
-    return 1 if summary["calls"] and summary["failed"] == summary["calls"] else 0
+    failed = summary["calls"] and summary["failed"] == summary["calls"]
+    return 1 if failed or summary["spend"].get("warning") else 0
 
 
 if __name__ == "__main__":
