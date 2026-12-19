@@ -5996,3 +5996,17 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Kapsam dışı:** Haber başlıkları (G-816); istemin değişmesi (G-817); gerçek kayıtta ölçüm (doldurmadan önce kayıt yok: oran ilk doldurma çalışmasının özetinden `ILERLEME.md`'ye yazılır).
 
 **Örnek girdi → çıktı:** 2024 sayfasında ";Sports" altındaki 2 madde + ";Arts and culture" altındaki 1 madde + başka başlıklardaki 7 madde → istemde 7 madde; kayıtta 10 satır, 3'ünün `model` sütunu "elendi (filtre)"; özet `"filtered": 3`
+
+## [x] G-812: Gerçek oturumda istek azaltmanın maliyetini ve kalitesini ölç
+
+**Hedef:** G-811'in gerçek etkisi (maliyet ve hatalı aday oranı) Yağız'ın anahtarıyla iki gerçek oturumda ölçülüp yazılır. Önce G-808 ve G-811 bitmeli.
+
+**Bitme şartı (test):**
+- Aynı istek, liste ve 40 bütçeyle iki oturum: "İstek başına" 5 (eski) ve 10 (yeni); her birinin durum satırındaki model isteği, tahmini maliyet ve hatalı aday sayısı `ILERLEME.md`'ye yazılır
+- `tests/test_istek_azaltma.py` yeşil kalır (40 aday ≤ 4 istek)
+
+**Dokunulacak dosyalar:** `ILERLEME.md` (gerekirse `KARARLAR.md`: varsayılan 10 kalsın mı)
+
+**Kapsam dışı:** Kod değişikliği (sonuç kötüyse ayrı görev).
+
+**Örnek girdi → çıktı:** 5/istek → "Model istekleri 8 · ≈ X ¢ · hatalı 3/43"; 10/istek → "4 · ≈ Y ¢ · hatalı k/m"

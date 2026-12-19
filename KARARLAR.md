@@ -326,3 +326,9 @@ Karar (Yağız'ın 18.12 planı, 3. madde): Wikipedia kaydında spor ve kültür
 - Etiketsiz payı (%10 kuralı) sadece sorulan maddeler üzerinden hesaplanır.
 
 Bilinen sınırlar: gerçek Wikipedia kaydı henüz yok, bu yüzden "modelin önemli dediklerinin en fazla %1'i" ölçüsü burada ölçülemedi (haber arşivinde ölçüldü, G-816). Beklenen oran başlıklardan %6 civarı (13.12 sayımı: 121.020 maddenin 7.507'si); başlıksız eski maddelerdeki oran ilk doldurma özetinde (`filtered`) görülecek. Hava durumu, yaşam ve magazin için Wikipedia'da ayrı başlık yoktur; bu konular Wikipedia kaydında elenmez.
+
+## 19.12: Strateji fikirlerinde istek başına 10 aday varsayılan kalır (G-812 ölçümü)
+
+- **Karar:** "İstek başına" varsayılanı 10 kalır (Ayarlar'da 5–10 seçilebilir).
+- **Neden:** Yağız'ın bilgisayarında aynı istek/liste/bütçe 40 ile: 5'te 10 istek, 78 822 belirteç, hatalı 9/49; 10'da 5 istek, 43 587 belirteç, hatalı 2/42. Ücretli fiyatla maliyet ≈ %36 az (11,4 → 7,3 ¢), süre aynı (~10 dk); hatalı aday artmadı.
+- **Bedel / sınır:** her ayardan tek oturum ölçüldü; hatalı oran farkı (18% → 5%) rastlantı olabilir, büyük karar için birkaç oturum daha gerekir. Ölçüm ücretsiz anahtarla yapıldı (uygulamada 0 ¢); ¢ değerleri fiyat tablosundan hesaplanmış tahmindir. Model tek (gemini-3.8-flash).
