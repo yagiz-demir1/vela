@@ -365,3 +365,22 @@ def test_weekend_fx_row_keeps_the_nightly_run_green(tmp_path):
         {"GBPUSD=X": fx, "AAA": bars("2026-11-02", "2026-12-11")}), today=pd.Timestamp("2026-12-13"))
     assert "hafta sonu" not in summary["panel"]["warning"]
     assert summary["symbols"]["GBPUSD=X"]["last"] == "2026-12-11"
+
+
+def test_prepare_writes_the_data_card_and_keeps_the_run_green(tmp_path):
+    """G-882: gece işi veri karnesini yazar; karne uyarısı (ör. boş seri) iş akışını kırmızı yapmaz."""
+    import json
+
+    from vela.data import readiness
+
+    out = tmp_path / "gece"
+    data = Path(__file__).resolve().parents[1] / "veri"
+    summary = nightly.prepare(out, ["AAA"], fetch=FakeSource({"AAA": bars("2026-11-02", "2026-12-08")}),
+                              today=TODAY, rates_dir=data / "faiz", macro_dir=data / "makro")
+    card = json.loads((out / readiness.CARD_FILE).read_text(encoding="utf-8"))
+    assert any(row["column"] == "close:AAA" for row in card)
+    info = summary["karne"]
+    assert info["columns"] == len(card) and sum(info["levels"].values()) == len(card)
+    assert info["levels"]["uyari"] > 0  # sahte veride boş jeopolitik/makro sütunları var
+    assert nightly.exit_code(summary) == 0
+    assert "Veri karnesi" in nightly.report(summary)
