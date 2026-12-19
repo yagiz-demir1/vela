@@ -1573,3 +1573,92 @@ def test_main_scans_without_the_filter_and_turns_red_when_the_rule_file_cannot_b
     assert given["skip"] is None
     summary = json.loads((tmp_path / headline_log.SUMMARY_FILE).read_text(encoding="utf-8"))
     assert "on_filtre.csv" in summary["filter_error"] and summary["time"] == "2026-12-19T08:00:00Z"
+
+
+# ---------- G-818 (Yağız 18.12): nadir türler ikinci kez sorulur; iki cevap uyuşmazsa tür "belirsiz" ----------
+
+
+class Rounds:
+    """Sahte model: her çağrıda sıradaki sözlüğü kullanır (başlıktaki kelime → tür; yoksa "diger"); sözlük yerine hata
+    verilmişse o çağrı hata verir. Son sözlük sonraki çağrılarda da geçerlidir."""
+
+    def __init__(self, *rounds):
+        self.prompts, self.rounds = [], rounds
+
+    def __call__(self, prompt, schema=None):
+        self.prompts.append(prompt)
+        kinds = self.rounds[min(len(self.prompts), len(self.rounds)) - 1]
+        if isinstance(kinds, Exception):
+            raise kinds
+        return json.dumps([{"n": number, "region": "dunya", "important": True, "summary": "Özet.", "event": "",
+                            "type": next((kind for word, kind in kinds.items() if word in title.lower()), "diger")}
+                           for number, title in enumerate(_asked_titles(prompt), start=1)])
+
+
+def _asked_titles(prompt):
+    return [title for _, title in re.findall(r"^(\d+)\. \[[^\]]+\] (.+)$", prompt, re.M)]
+
+
+def test_only_headlines_with_a_rare_type_are_asked_a_second_time(tmp_path):
+    assert set(events.RARE) == {"siyaset:darbe", "finans:temerrut", "finans:banka", "siyaset:hukumet"}
+    model = Rounds({"fed": "siyaset:hukumet", "petrol": "enerji:arz"})
+    summary = headline_log.update(tmp_path, model, fetch=_fetch, today=NOW, feeds=FEEDS, model="gemini-test")
+    assert len(model.prompts) == 2 and len(_asked_titles(model.prompts[0])) == 4
+    assert _asked_titles(model.prompts[1]) == ["FED RAISES RATES BY 25 BP"]  # ikinci istek sadece nadir tür alan başlık
+    rows = _all(tmp_path).set_index("title")
+    assert rows.loc["FED RAISES RATES BY 25 BP", "type"] == "siyaset:hukumet"  # iki cevap aynı: tür kalır
+    assert summary["unsure"] == 0 and summary["stored"] == 4
+    plain = Rounds({"petrol": "enerji:arz"})  # nadir tür alan başlık yok: ek istek gitmez
+    headline_log.update(tmp_path / "ikinci", plain, fetch=_fetch, today=NOW, feeds=FEEDS)
+    assert len(plain.prompts) == 1
+
+
+def test_headline_whose_two_answers_differ_is_stored_as_unsure_and_is_not_an_event(tmp_path):
+    model = Rounds({"fed": "siyaset:darbe", "petrol": "finans:banka"}, {"fed": "siyaset:darbe"})
+    summary = headline_log.update(tmp_path, model, fetch=_fetch, today=NOW, feeds=FEEDS, model="gemini-test")
+    assert sorted(_asked_titles(model.prompts[1])) == ["FED RAISES RATES BY 25 BP", "Petrol sert düştü"]
+    rows = _all(tmp_path).set_index("title")
+    assert rows.loc["FED RAISES RATES BY 25 BP", "type"] == "siyaset:darbe"
+    oil = rows.loc["Petrol sert düştü"]
+    assert oil["type"] == events.UNSURE == "belirsiz"  # ikinci cevap "diger": banka batması yazılmaz
+    assert oil["prompt_version"] == headline_log.PROMPT_VERSION and oil["model"] == "gemini-test"  # yeniden sorulmaz
+    assert summary["unsure"] == 1
+    assert events.UNSURE not in {row["type"] for row in events.catalog()}  # katalogda yok: model veremez, olay sayılmaz
+    stored = {"rows": headline_log.load(tmp_path / headline_log.FILE)}
+    shown = {item["headline"] for item in headlines.from_stored(stored, NOW, events.news_catalog())}
+    assert "FED RAISES RATES BY 25 BP" in shown and "Petrol sert düştü" not in shown
+    again = headline_log.update(tmp_path, model, fetch=_fetch, today=NOW + pd.Timedelta(hours=4), feeds=FEEDS)
+    assert again["new"] == 0 and len(model.prompts) == 2
+
+
+def test_rare_headlines_wait_when_the_second_question_fails_and_the_other_answers_are_kept(tmp_path):
+    model = Rounds({"fed": "siyaset:hukumet", "petrol": "enerji:arz"}, RuntimeError("Flex süresi doldu"))
+    summary = headline_log.update(tmp_path, model, fetch=_fetch, today=NOW, feeds=FEEDS, model="gemini-test")
+    assert summary["model_error"].startswith("RuntimeError: Flex süresi doldu")
+    assert summary["waiting"] == 1 and summary["stored"] == 3  # parası ödenmiş öteki cevaplar yazılır
+    rows = _all(tmp_path).set_index("title")
+    fed = rows.loc["FED RAISES RATES BY 25 BP"]
+    assert (fed["type"], fed["prompt_version"], fed["model"]) == ("", headline_log.WAITING, "")
+    assert rows.loc["Petrol sert düştü", "type"] == "enerji:arz"
+    assert "FED RAISES RATES BY 25 BP" not in set(headline_log.load(tmp_path / headline_log.FILE)["title"])
+    # sonraki tarama: bekleyen başlık yeniden sınıflanır ve nadir tür aldığı için yine iki kez sorulur
+    later = Rounds({"fed": "siyaset:hukumet"}, {"fed": "finans:banka"})
+    summary = headline_log.update(tmp_path, later, fetch=_fetch, today=NOW + pd.Timedelta(hours=4), feeds=FEEDS,
+                                  model="gemini-test")
+    assert summary["reclassified"] == 1 and "model_error" not in summary and len(later.prompts) == 2
+    fed = _all(tmp_path).set_index("title").loc["FED RAISES RATES BY 25 BP"]
+    assert (fed["type"], fed["prompt_version"]) == (events.UNSURE, headline_log.PROMPT_VERSION)
+
+
+def test_old_row_keeps_its_state_when_the_second_question_fails_during_reclassification(tmp_path, monkeypatch):
+    headline_log.update(tmp_path, Rounds({"petrol": "enerji:arz"}), fetch=_fetch, today=NOW, feeds=FEEDS, model="eski")
+    before = _all(tmp_path).set_index("title")
+    monkeypatch.setattr(headline_log, "PROMPT_VERSION", "99")
+    model = Rounds({"fed": "finans:temerrut", "petrol": "enerji:arz"}, RuntimeError("model yok"))
+    summary = headline_log.update(tmp_path, model, fetch=_fetch, today=NOW + pd.Timedelta(hours=4), feeds=FEEDS,
+                                  model="yeni")
+    rows = _all(tmp_path).set_index("title")
+    fed = rows.loc["FED RAISES RATES BY 25 BP"]
+    assert fed.to_dict() == before.loc["FED RAISES RATES BY 25 BP"].to_dict()  # eski sürümde kalır: sonraki tarama sorar
+    assert rows.loc["Petrol sert düştü", "prompt_version"] == "99" and rows.loc["Petrol sert düştü", "model"] == "yeni"
+    assert summary["reclassified"] == 3 and summary["stale"] == 1 and summary["model_error"].startswith("RuntimeError")

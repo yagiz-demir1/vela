@@ -90,6 +90,16 @@ def test_archive_filters_reduce_rows(client):
     assert [row["title"] for row in older] == ["Not yet classified headline"]
 
 
+def test_unsure_rows_are_listed_and_filtered_under_their_own_title(client):
+    # G-818: nadir türde modelin iki cevabı uyuşmayan başlık "belirsiz" türüyle saklanır; arşivde kendi adıyla görünür.
+    write_archive([*ROWS, archive_row("2026-12-17T12:00:00Z", "2026-12-17T11:55:00Z", "belirsiz", "avrupa",
+                                      "Two answers differed on this one")])
+    data = client.get("/api/news/archive", params={"type": "belirsiz"}).json()
+    assert [(row["title"], row["type_title"]) for row in data["rows"]] == [
+        ("Two answers differed on this one", "Belirsiz (iki cevap uyuşmadı)")]
+    assert {"code": "belirsiz", "title": "Belirsiz (iki cevap uyuşmadı)", "n": 1} in data["types"]
+
+
 def test_archive_sends_only_web_links(client):
     """İnceleme 18.12: akıştan gelen `javascript:` adresi sayfada bağlantı olmaz."""
     bad = archive_row("2026-12-18T08:00:00Z", "2026-12-18T08:00:00Z", "diger", "tr", "Kötü bağlantı")

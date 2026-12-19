@@ -79,6 +79,10 @@ NEWS = {
     # kodunu almaz (o kodlar olayın kendi gününü taşır).
     "yorum": {"beklenti": "Beklenti, tahmin ya da yorum"},
 }
+# G-818 (Yağız 18.12): nadir ve piyasayı çok etkileyen türler. Model bunlardan birini verirse o satır ikinci kez sorulur;
+# iki cevap uyuşmazsa tür `UNSURE` yazılır: katalogda yer almaz (model veremez), satır o türle olay sayılmaz.
+RARE = ("siyaset:darbe", "finans:temerrut", "finans:banka", "siyaset:hukumet")
+UNSURE = "belirsiz"
 # G-427: geçmişi jeopolitik risk endeksinden (GPR) gelen türler → tablodaki sütun. Diğerlerinin geçmişi yok.
 GPR_COLUMNS = {"risk": "jeopolitik:gpr", "catisma": "jeopolitik:gpr_eylem", "tehdit": "jeopolitik:gpr_tehdit"}
 GPR_NOTE = ("Geçmiş örnekler tek tek seçilmiş olaylar değil, jeopolitik risk endeksinin (GPR; Caldara ve Iacoviello, "

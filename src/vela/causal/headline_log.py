@@ -30,6 +30,10 @@ Kurallar:
 - Cevap çıktı sınırında kesilirse (hiç geçerli satır yok) grup ikiye bölünüp yeniden sorulur (`_classify`, G-788;
   özette `split`). Düşünme belirteçleri de sınıra sayıldığı için sınır yüksek (`OUTPUT_TOKENS`), düşünme düşük
   (`THINKING`) istenir. Hata olursa özetteki `answer` son cevabın bitiş nedenini ve belirteç sayılarını söyler.
+- Nadir türler (G-818, `events.RARE`: darbe, temerrüt, banka batması, hükümet değişikliği): bu türü alan başlıklar
+  aynı çalışmada, yalnız onlar, ikinci kez sorulur (`_confirm`); iki cevap uyuşmazsa tür `events.UNSURE` yazılır
+  (katalogda yok: olay sayılmaz; özette `unsure`). İkinci soru cevapsız kalırsa o başlıklar bekleyen yazılır, ilk
+  cevabın öteki satırları kaydedilir, iş kırmızı biter. Batch ile toplanan cevaplarda henüz sorulmaz (G-824).
 - Tür listesi (G-791, Yağız'ın onayladığı liste): `events.news_catalog()`; bölge türün parçası değil, ayrı alandır.
   İstem ya da liste değişince `PROMPT_VERSION` artar ve genel kayıttaki eski sürüm satırlar tarama sırasında
   kendiliğinden yeniden sınıflanır (`_reclassify`: son `RECLASSIFY_DAYS` gün, çalışma başına en çok `RECLASSIFY_MAX`;
@@ -260,19 +264,44 @@ def parse(text: str, rows: list[dict], codes: set[str]) -> tuple[list[dict], int
              **labels.get(row["n"], blank)} for row in rows], rejected
 
 
+def _confirm(ask: Callable[..., str], got: list[dict], catalog: list[dict], codes: list[str], moment) -> None:
+    """G-818: nadir tür (`events.RARE`) alan başlıklar, yalnız onlar, ikinci kez sorulur (açık olay listesi olmadan);
+    ikinci cevap aynı türü vermezse tür `events.UNSURE` olur. Nadir tür alan yoksa istek gitmez. İkinci istek hata
+    verirse ya da cevabında hiçbir geçerli satır yoksa o satırlar `late` alanını alır (hata metni): çağıran onları
+    yazmaz, bekletir (ilk cevabın öteki satırları yazılır)."""
+    rare = [row for row in got if row["type"] in events.RARE]
+    if not rare:
+        return
+    again = [{"n": number, "date": row["date"], "source": row["source"], "title": row["title"], "url": row["url"]}
+             for number, row in enumerate(rare, start=1)]
+    try:
+        second = parse(ask_module._call(ask, build_prompt(again, catalog, moment), schema(codes)), again, set(codes))[0]
+        if not any(row["type"] for row in second):
+            raise ValueError("ikinci soruda hiçbir geçerli satır yok")
+    except Exception as error:  # noqa: BLE001 — ilk cevabın parası ödendi: öteki satırlar bu yüzden atılmaz
+        for row in rare:
+            row["late"] = f"{type(error).__name__}: {error}"[:300]
+        return
+    for row, check in zip(rare, second, strict=True):
+        if check["type"] != row["type"]:
+            row["type"] = events.UNSURE
+
+
 def _classify(ask: Callable[..., str], rows: list[dict], catalog: list[dict], codes: list[str],
               moment, open_events: dict[str, list[dict]]) -> tuple[list[dict], int, int]:
     """Bir grup başlık → (her başlık için satır, reddedilen cevap satırı, ikiye bölünen grup sayısı). Cevapta hiç
     geçerli satır yoksa (çıktı sınırında kesilmiş ya da okunamayan JSON) grup ikiye bölünüp yeniden sorulur; yarılar
     `MIN_BATCH`'ten küçük kalacaksa `ValueError`: başlıklar görülmüş sayılmaz, sonraki çalışma yeniden dener.
     `open_events` (anahtar → olaylar): bu başlıkların katılabilecekleri isteme yazılır; cevaptaki yeni olaylarla büyür
-    (sonraki grup onları da görür)."""
+    (sonraki grup onları da görür). Nadir tür alan satırlar ikinci kez sorulur (`_confirm`); ikinci sorusu cevapsız
+    kalan satır `late` alanıyla döner ve olaylara katılmaz."""
     batch = [{**row, "n": number} for number, row in enumerate(rows, start=1)]
     today = pd.Timestamp(moment).date()
     text = ask_module._call(ask, build_prompt(batch, catalog, moment, _listed(open_events, batch, today)), schema(codes))
     got, dropped = parse(text, batch, set(codes))
     if any(row["type"] for row in got):
-        _assign(got, open_events, today)
+        _confirm(ask, got, catalog, codes, moment)
+        _assign([row for row in got if not row.get("late")], open_events, today)
         return got, dropped, 0
     if len(rows) < 2 * MIN_BATCH:
         raise ValueError(f"model cevabında hiçbir geçerli satır yok (cevap {len(text)} karakter, "
@@ -447,8 +476,10 @@ def _question(row: dict) -> dict:
 
 def _relabel(got: list[dict], before: list[dict], valid: set[str], name: str) -> pd.DataFrame:
     """Yeniden sınıflanan satırların yeni hâli: görülme zamanı kalır; modelin satır dönmediği başlığın eski türü
-    bugünkü listede duruyorsa eski etiketi kalır, yoksa türsüz yazılır (`_reclassify`)."""
-    return pd.DataFrame([{**was, "prompt_version": PROMPT_VERSION} if not row["type"] and was["type"] in valid
+    bugünkü listede duruyorsa eski etiketi kalır, yoksa türsüz yazılır (`_reclassify`). İkinci sorusu cevapsız kalan
+    satır (`late`, G-818) hiç değişmez: eski sürümde kalır, sonraki çalışma yeniden sorar."""
+    return pd.DataFrame([was if row.get("late")
+                         else {**was, "prompt_version": PROMPT_VERSION} if not row["type"] and was["type"] in valid
                          else {**row, "seen_utc": was["seen_utc"], "model": name if row["type"] else "",
                                "prompt_version": PROMPT_VERSION}
                          for row, was in zip(got, before, strict=True)], columns=list(ALL_COLUMNS))
@@ -689,9 +720,13 @@ def _reclassify(general: dict[str, pd.DataFrame], ask: Callable[..., str], catal
                 break
             continue
         failures = 0
+        late = [row["late"] for row in got if row.get("late")]
         touched |= set(_row_key(part))
         frame.loc[part.index, list(ALL_COLUMNS)] = _relabel(got, before, valid, model()).to_numpy()
-        done += len(part)
+        done += len(part) - len(late)
+        if late:  # G-818: ikinci soru cevapsız kaldı; o satırlar eski hâlinde, kalan gruplar sonraki çalışmaya
+            counts["model_error"] = late[0]
+            break
     counts.update(reclassified=done, dropped=int(legacy.sum()), stale=counts["stale"] - done - counts["filtered"])
     if not touched:
         return {}, set(), counts
@@ -707,13 +742,15 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
            batch=None, used: list | None = None, skip: Callable[[str, str], str] | None = None) -> dict:
     """Akışları okur, yeni başlıkları `BATCH`'lik çağrılarla sınıflar; hepsini genel kayda, önemlileri önemli kayda ekler.
     Dönen özet: {time, scanned, new, stored (genel kayda yazılan), added (önemli), unlabelled (modelin satır dönmediği),
-    rejected, split (kesilen cevap yüzünden ikiye bölünen grup), baseline (tarihsiz kaynağın kayda girmeyen ilk listesi),
+    unsure (G-818: yeni başlıklardan iki cevabı uyuşmayıp `events.UNSURE` yazılan), rejected, split (kesilen cevap
+    yüzünden ikiye bölünen grup), baseline (tarihsiz kaynağın kayda girmeyen ilk listesi),
     reclassified / dropped / stale (`_reclassify`), events (bugünün başlığının katılabileceği olay sayısı), failed, model, total}. Hiçbir akış okunamazsa `headlines.Unreadable`; model hata verirse hata yükselir ve
     hiçbir dosya değişmez. Önemli kaydın son `RECENT_DAYS` günü ayrıca `RECENT_FILE`'a yazılır.
 
     `unavailable` (G-800): "model kullanılamıyor" anlamına gelen hata türleri. Böyle bir hatada yükseltilmez: o ana kadar
     sınıflananlar yazılır, kalan yeni başlıklar genel kayda bekleyen olarak girer (`waiting`), özete `model_error` yazılır
-    ve bu çalışmada model bir daha sorulmaz.
+    ve bu çalışmada model bir daha sorulmaz. G-818: nadir tür alan başlığın ikinci sorusu cevapsız kalırsa da böyledir:
+    o başlıklar ve henüz sorulmayanlar bekler, ilk cevabın öteki satırları yazılır.
 
     G-802 (tarama sağlığı, `scan_health`): tamamlanan her tarama kaynak başına okuma geçmişini yeniler (özette `health`:
     sorunlu kaynaklar). Önceki tamamlanan taramadan beri `WINDOW_HOURS`'tan uzun süre geçtiyse pencere o kadar geriye
@@ -784,9 +821,15 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
             model_error = f"{type(error).__name__}: {error}"[:300]
             waiting = parse("[]", [{**row, "n": number} for number, row in enumerate(asked[start:], start=1)], set())[0]
             break
-        kept += got
+        late = [question for question, row in zip(asked[start:start + BATCH], got, strict=True) if row.get("late")]
+        kept += [row for row in got if not row.get("late")]
         rejected += dropped
         split += halved
+        if late:  # G-818: ikinci soru cevapsız kaldı: nadir tür alan başlıklar ve henüz sorulmayanlar bekler
+            model_error = next(row["late"] for row in got if row.get("late"))
+            waiting = parse("[]", [{**row, "n": number} for number, row in enumerate(
+                [*late, *asked[start + BATCH:]], start=1)], set())[0]
+            break
     if kept:
         used_model = name()
     stored = pd.DataFrame([*({**row, "seen_utc": stamp, "model": used_model if row["type"] else "",
@@ -839,6 +882,7 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
             **({"gap": gap} if gap else {}), "health": scan_health.problems(state), "gaps": scan_health.gaps(folder),
             "scanned": len(rows), "new": len(fresh), "baseline": baseline, "stored": len(stored),
             "added": len(added), "unlabelled": int((stored["type"] == "").sum()) - len(screened), "filtered": filtered,
+            "unsure": int((stored["type"] == events.UNSURE).sum()),
             "rejected": rejected, "split": split,
             "waiting": len(held), **({"model_error": model_error} if model_error else {}), **redone,
             **({"batch": backlog.counts} if backlog is not None else {}), "events": sum(_joinable(event, moment.date()) for found in open_events.values() for event in found),

@@ -12,7 +12,8 @@ düşükse `ok` yanlıştır ve komut 1 ile biter. Etiket düzeltilirse (`labels
 karşılaştırılmaz; setteki `surum<N>` sütunları her seferinde yeniden hesaplanır.
 
 Başlıklar taramanın kendi yoluyla sorulur (`headline_log._classify`: aynı istem, aynı ayrıştırma, aynı gruplar; açık
-olay listesi boş), maddeler Wikipedia kaydının istemiyle. Ön filtre uygulanmaz: her sürüm aynı satırlarla ölçülür.
+olay listesi boş), maddeler Wikipedia kaydının istemiyle; ikisinde de nadir türler kayıttaki gibi ikinci kez sorulur
+(G-818: "belirsiz" yazılan satır yanlış sayılır). Ön filtre uygulanmaz: her sürüm aynı satırlarla ölçülür.
 
 Komut (GitHub Actions, vela-veri): `python -m vela.causal.accuracy --set <klasör> [--kayit <klasör>] [--tur haber]
 [--eski]`.
@@ -90,18 +91,23 @@ def _headline_types(frame: pd.DataFrame, ask: Callable[..., str], catalog: list[
     rows, open_events, out = frame[["date", "source", "title", "url"]].to_dict("records"), {}, []
     for start in range(0, len(rows), headline_log.BATCH):
         got, _, _ = headline_log._classify(ask, rows[start:start + headline_log.BATCH], catalog, codes, today, open_events)
+        late = [row["late"] for row in got if row.get("late")]
+        if late:  # G-818: tek cevapla ölçüm kayıttaki kuralı ölçmez
+            raise ValueError(f"nadir türlerin ikinci sorusu cevapsız kaldı ({late[0]})")
         out += [row["type"] for row in got]
     return out
 
 
 def _wiki_types(frame: pd.DataFrame, ask: Callable[..., str], catalog: list[dict], codes: list[str]) -> list[str]:
-    items = [{"day": row.date, "category": row.category, "text": row.text} for row in frame.itertuples()]
-    out = []
-    for start in range(0, len(items), wiki_log.BATCH):
-        group = items[start:start + wiki_log.BATCH]
-        answer = propose.call(ask, wiki_log.build_prompt(group, catalog), wiki_log.schema(codes))
-        out += [row["type"] for row in wiki_log.parse_answer(answer, len(group), set(codes))]
-    return out
+    rows = [{"date": row.date, "category": row.category, "text": row.text} for row in frame.itertuples()]
+    for start in range(0, len(rows), wiki_log.BATCH):
+        group = rows[start:start + wiki_log.BATCH]
+        items = [{"day": row["date"], "category": row["category"], "text": row["text"]} for row in group]
+        answer = propose.call(ask, wiki_log.build_prompt(items, catalog), wiki_log.schema(codes))
+        for row, label in zip(group, wiki_log.parse_answer(answer, len(group), set(codes)), strict=True):
+            row.update(label)
+        wiki_log._confirm(ask, group, catalog, codes)  # kayıttaki gibi: nadir türler ikinci kez sorulur (G-818)
+    return [row["type"] for row in rows]
 
 
 def _earlier(results: Path | None, name: str, digest: str) -> dict[str, int]:

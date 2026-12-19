@@ -764,3 +764,51 @@ def test_main_does_nothing_when_the_filter_rules_cannot_be_read(tmp_path, monkey
     assert wiki_log.main(["--klasor", str(kayit), "--batch"]) == 1
     assert wiki_log.main(["--klasor", str(kayit)]) == 1
     assert called == [] and "on_filtre.csv" in capsys.readouterr().out and not kayit.exists()
+
+
+# --- G-818 (Yağız 18.12): nadir türler ikinci kez sorulur; iki cevap uyuşmazsa tür "belirsiz" ----------------------------------
+
+
+class Rounds:
+    """Sahte model: her çağrıda sıradaki sözlüğü kullanır (cümledeki kelime → tür; yoksa "diger"); sözlük yerine hata
+    verilmişse o çağrı hata verir."""
+
+    model = "gemini-test"
+
+    def __init__(self, *rounds):
+        self.prompts, self.rounds = [], rounds
+
+    def __call__(self, prompt, schema=None):
+        self.prompts.append(prompt)
+        kinds = self.rounds[min(len(self.prompts), len(self.rounds)) - 1]
+        if isinstance(kinds, Exception):
+            raise kinds
+        return json.dumps([{"n": int(number), "region": "dunya", "important": False,
+                            "type": next((kind for word, kind in kinds.items() if word in sentence), events.OTHER)}
+                           for number, _, _, sentence in LINE.findall(prompt)])
+
+
+def test_items_with_a_rare_type_are_asked_twice_and_a_different_second_answer_is_stored_as_unsure(tmp_path):
+    model = Rounds({"prime minister": "siyaset:hukumet", "bankruptcy": "finans:banka", "airstrike": "jeopolitik:catisma"},
+                   {"prime minister": "siyaset:hukumet", "bankruptcy": "sirket:iflas"})
+    summary = _run(tmp_path, model)
+    assert len(model.prompts) == 2 and summary["calls"] == 1 and summary["failed"] == 0
+    second = [sentence for _, _, _, sentence in LINE.findall(model.prompts[1])]
+    assert len(second) == 2 and "Lehman Brothers" in second[0] and "Somchai Wongsawat" in second[1]  # sadece nadir tür alanlar
+    rows = wiki_log.read(tmp_path)
+    kinds = {word: rows.loc[rows["text"].str.contains(word), "type"].item() for word in ("Lehman", "Somchai", "airstrike")}
+    assert kinds == {"Lehman": events.UNSURE, "Somchai": "siyaset:hukumet", "airstrike": "jeopolitik:catisma"}
+    assert summary["unsure"] == 1 and summary["unlabelled"] == 0
+    assert set(rows["prompt_version"]) == {wiki_log.PROMPT_VERSION} and set(rows["model"]) == {"gemini-test"}
+    plain = Rounds({"airstrike": "jeopolitik:catisma"})  # nadir tür alan madde yok: ek istek gitmez
+    _run(tmp_path / "ikinci", plain)
+    assert len(plain.prompts) == 1
+
+
+def test_days_are_not_written_when_the_second_question_fails(tmp_path):
+    model = Rounds({"prime minister": "siyaset:hukumet"}, RuntimeError("model yok"))
+    summary = _run(tmp_path, model)
+    assert summary["failed"] == 1 and summary["days"] == 0 and summary["pending_days"] == 2
+    assert "model yok" in summary["error"] and wiki_log.read_manifest(tmp_path)["files"] == {}
+    again = _run(tmp_path, Rounds({"prime minister": "siyaset:hukumet"}))  # sonraki çalışma günleri yeniden sorar
+    assert again["days"] == 2 and again["unsure"] == 0
