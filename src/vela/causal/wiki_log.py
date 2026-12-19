@@ -561,6 +561,7 @@ def _collect_second(root: Path, manifest: dict, state: dict, job: dict, found: d
     artar (ölen işte ya da istem sürümü değişmişse artmaz), `BATCH_TRIES` dolunca gün `stuck_days` sayılır."""
     dead = found["state"] != "JOB_STATE_SUCCEEDED" or job.get("prompt_version") != PROMPT_VERSION
     fixes: dict[str, dict[int, str]] = {}
+    missing: set[str] = set()  # iş başına bir kez sayılır: günün maddeleri aynı işin iki isteğine bölünmüş olabilir
     for group in job["groups"]:
         answer = found["answers"].get(group["key"])
         labels = (parse_answer(answer["text"], len(group["items"]), set(codes))
@@ -570,7 +571,6 @@ def _collect_second(root: Path, manifest: dict, state: dict, job: dict, found: d
             if not dead:
                 out["failed_groups"] += 1
                 out["error"] = out["error"] or f"{group['items'][0][0]}: ikinci tur cevabı kullanılamıyor"
-        missing: set[str] = set()
         for (day, index), label in zip(group["items"], labels, strict=True):
             first = state["second"].get(day, {}).get(index)
             if first is None:  # bu madde daha önce çözülmüş (yeniden toplanan iş)
@@ -587,8 +587,8 @@ def _collect_second(root: Path, manifest: dict, state: dict, job: dict, found: d
             if not state["second"][day]:
                 del state["second"][day]
                 state["tries"].pop(SECOND_KEY + day, None)
-        for day in sorted(missing & set(state["second"])) if not dead else ():
-            state["tries"][SECOND_KEY + day] = int(state["tries"].get(SECOND_KEY + day, 0)) + 1
+    for day in sorted(missing & set(state["second"])) if not dead else ():
+        state["tries"][SECOND_KEY + day] = int(state["tries"].get(SECOND_KEY + day, 0)) + 1
     rows = []
     for day, stored in _day_rows(root, manifest, fixes).items():
         for index, kind in fixes[day].items():
