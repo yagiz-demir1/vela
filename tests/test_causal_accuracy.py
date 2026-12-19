@@ -104,6 +104,7 @@ def test_new_version_below_the_stored_old_version_is_not_ok(folder, monkeypatch)
 
 def test_each_measurement_is_kept_and_later_versions_are_compared_with_the_best_earlier_one(folder, tmp_path, monkeypatch):
     results = tmp_path / "kayit" / accuracy.RESULTS_FILE
+    monkeypatch.setattr(wiki_log, "PROMPT_VERSION", "1")
     first = accuracy.measure(folder, "wiki", Model(), results=results, stamp="2026-12-19T03:00:00Z")
     assert first["ok"] is True and "best_earlier" not in first
     again = accuracy.measure(folder, "wiki", Model({"coup": "siyaset:darbe"}), results=results,
@@ -120,6 +121,7 @@ def test_each_measurement_is_kept_and_later_versions_are_compared_with_the_best_
 
 def test_earlier_results_are_not_compared_after_a_label_is_corrected(folder, tmp_path, monkeypatch):
     results = tmp_path / accuracy.RESULTS_FILE
+    monkeypatch.setattr(wiki_log, "PROMPT_VERSION", "1")
     accuracy.measure(folder, "wiki", Model(), results=results, stamp="2026-12-19T03:00:00Z")
     frame = pd.read_csv(folder / "wiki.csv", dtype=str, keep_default_na=False)
     frame.loc[frame["id"] == "w3", "also"] = ""
