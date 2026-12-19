@@ -71,6 +71,21 @@ def test_look_reads_both_documented_shapes_of_a_finished_job():
     assert made.look(NAME, ["g7"])["answers"]["g7"]["text"] == "[2]"
 
 
+def test_finished_job_is_recognised_by_the_end_of_its_state_and_by_the_done_flag():
+    """Belge durumları `JOB_STATE_…` yazıyor; canlı cevap başka önekle (`BATCH_STATE_…`) ya da sadece `done` ile
+    gelirse iş sonsuza dek "sürüyor" görünmesin: parası ödenmiş cevap toplanamazdı."""
+    lines = [{"response": answer("[1]"), "metadata": {"key": "g0"}}]
+    made, _ = client([{"done": True, "metadata": {"state": "BATCH_STATE_SUCCEEDED"},
+                       "response": {"inlinedResponses": {"inlinedResponses": lines}}}])
+    found = made.look(NAME, ["g0"])
+    assert found["state"] == "JOB_STATE_SUCCEEDED" and found["done"] is True and found["answers"]["g0"]["text"] == "[1]"
+    made, _ = client([{"state": "BATCH_STATE_RUNNING"}])
+    assert made.look(NAME, ["g0"]) == {"state": "JOB_STATE_RUNNING", "done": False, "answers": {}, "error": ""}
+    made, _ = client([{"done": True, "metadata": {"state": "YENI_BIR_DURUM"}, "response": {"inlinedResponses": lines}}])
+    found = made.look(NAME, ["g0"])  # bilinmeyen durum ama bitmiş: cevapları okunur, durum olduğu gibi bildirilir
+    assert found["state"] == "YENI_BIR_DURUM" and found["done"] is True and found["answers"]["g0"]["text"] == "[1]"
+
+
 def test_look_downloads_the_result_file_when_the_answers_are_not_inline():
     rows = [{"key": "g1", "response": answer("[b]")}, {"key": "g0", "error": {"message": "olmadı"}}]
     made, http = client([{"state": "JOB_STATE_SUCCEEDED", "dest": {"fileName": "files/batch-xyz"}},

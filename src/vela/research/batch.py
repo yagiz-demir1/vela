@@ -6,7 +6,8 @@ Kaynak: https://ai.google.dev/gemini-api/docs/batch-api (okundu: 19.12.2026).
   (`MAX_BYTES`). Cevaptaki `name` (`batches/<kimlik>`) işin adıdır.
 - Durum: `GET …/v1beta/{name}`. Belge iki biçim gösteriyor, ikisi de okunur: `state` + `dest.inlinedResponses` /
   `dest.fileName`, ya da `metadata.state` + `response.inlinedResponses` / `response.responsesFile`.
-- Biten iş durumları `FINISHED`. Süresi dolan işin (48 saatten uzun bekleyen ya da süren) sonucu olmaz: çağıran bu
+- Biten iş durumları `FINISHED`; canlı cevap başka önek taşırsa (`…_STATE_SUCCEEDED`) ya da sadece `done` derse de iş
+  bitmiş sayılır (belge örnekleri canlı cevapla sınanamadı: anahtar yokken yazıldı). Süresi dolan işin (48 saatten uzun bekleyen ya da süren) sonucu olmaz: çağıran bu
   yüzden işi küçük parçalara böler. Hedef süre 24 saat; sonuçlar 6 hafta saklanır.
 - Her cevap ya `response` (belirteç sayılarıyla) ya da `error` taşır.
 
@@ -32,6 +33,7 @@ FILE_URL = "https://generativelanguage.googleapis.com/download/v1beta/{name}:dow
 JOB_NAME = re.compile(r"batches/[A-Za-z0-9_-]+")
 FILE_NAME = re.compile(r"files/[A-Za-z0-9_-]+")
 FINISHED = ("JOB_STATE_SUCCEEDED", "JOB_STATE_FAILED", "JOB_STATE_CANCELLED", "JOB_STATE_EXPIRED")
+STATE_MARK = "_STATE_"
 MISSING = "JOB_STATE_MISSING"  # bizim adımız: iş artık yok (404); bitmiş ve sonuçsuz sayılır
 MAX_BYTES = 19_000_000
 TIMEOUT = 120
@@ -117,7 +119,9 @@ class Client:
         except LookupError as error:
             return {"state": MISSING, "done": True, "answers": {}, "error": f"iş bulunamadı: {error}"}
         state = str(data.get("state") or (data.get("metadata") or {}).get("state") or "")
-        found = {"state": state, "done": state in FINISHED, "answers": {}, "error": ""}
+        if STATE_MARK in state:  # öneki ne olursa olsun (belge JOB_STATE_ yazıyor) sonuna bakılır
+            state = "JOB" + STATE_MARK + state.rsplit(STATE_MARK, 1)[1]
+        found = {"state": state, "done": state in FINISHED or data.get("done") is True, "answers": {}, "error": ""}
         if data.get("error"):
             found["error"] = json.dumps(data["error"], ensure_ascii=False)[:300]
         if not found["done"]:
