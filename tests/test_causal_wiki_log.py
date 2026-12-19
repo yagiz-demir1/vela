@@ -64,6 +64,16 @@ def test_prompt_lists_dated_sentences_with_their_heading_and_the_type_codes():
     assert "1. [2008-09-15, -] Lehman Brothers files" in old  # başlıksız eski sayfa
 
 
+def test_prompt_states_the_same_type_rules_as_the_headline_prompt():
+    """G-823: tür kuralları tek yerdedir (`headline_log.TYPE_RULES`); Wikipedia istemi de aynısını taşır."""
+    prompt = wiki_log.build_prompt(wiki_events.parse(MODERN, date(2024, 3, 22)), events.news_catalog())
+    rules = " ".join(prompt.split("Cevap biçimi")[0].split())
+    assert " ".join(wiki_log.headline_log.TYPE_RULES.format(other=events.OTHER).split()) in rules
+    assert "Olağanüstü hâlin KALKMASI darbe değildir" in rules and '"afet:siber"' in rules
+    assert "- afet:siber:" in prompt and "- yorum:beklenti:" in prompt
+    assert int(wiki_log.PROMPT_VERSION) >= 2
+
+
 def test_answer_gives_one_label_per_item_and_bad_rows_are_left_unlabelled():
     items = wiki_events.parse(MODERN, date(2024, 3, 22))[:4]
     codes = {row["type"] for row in events.news_catalog()}

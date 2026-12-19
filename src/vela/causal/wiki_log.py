@@ -67,7 +67,7 @@ from vela.causal import events, headline_log, prefilter, propose, situation
 from vela.data import pack, wiki_events
 from vela.data.atomic import atomic_write_text, atomic_write_with
 
-PROMPT_VERSION = "1"
+PROMPT_VERSION = "2"  # 2 (G-823): siber saldırı ve beklenti/yorum türleri, tür kuralları (`headline_log.TYPE_RULES`)
 START = date(2005, 1, 1)  # hizalı tablonun ve çoğu fiyat geçmişinin başladığı yıl
 SETTLE_DAYS = 2
 BATCH = 100  # bir model çağrısına giden en çok madde (gün bölünmez: tek gün daha kalabalıksa tek başına sorulur)
@@ -99,6 +99,7 @@ Kurallar:
 - Her cümle için tam bir satır yaz: cümle atlama, aynı numarayı iki kez yazma.
 - "n": cümlenin numarası. "type": aşağıdaki kodlardan cümlenin anlattığı olaya en uygun olanı; listede karşılığı
   yoksa "{other}". Kod uydurma. Kodda bölge yoktur: yer "region" alanına yazılır.
+{rules}
 - "region": olayın olduğu yer: {regions}.
 - "important": sadece o gün bir ülkenin hisse endeksini, parasını, faizini ya da bir emtiayı etkileyebilecek büyüklükte
   olayda true: merkez bankası ve hükümet kararları, makro veri açıklamaları, büyük şirket haberleri, sert piyasa
@@ -145,7 +146,8 @@ def build_prompt(items: list[dict], catalog: list[dict]) -> str:
     titles = "\n".join(f"{number}. [{item['day']}, {item['category'] or '-'}] {item['text'][:TEXT_LIMIT]}"
                        for number, item in enumerate(items, start=1))
     regions = ", ".join(f"{code} ({title})" for code, title in headline_log.REGIONS.items())
-    return PROMPT.format(other=events.OTHER, regions=regions, titles=titles, codes=codes)
+    return PROMPT.format(other=events.OTHER, rules=headline_log.TYPE_RULES.format(other=events.OTHER), regions=regions,
+                         titles=titles, codes=codes)
 
 
 def parse_answer(text: str, count: int, codes: set[str]) -> list[dict]:

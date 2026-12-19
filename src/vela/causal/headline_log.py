@@ -94,8 +94,8 @@ DOWNLOAD_FILE = "haber-olay-indirme.json"  # programda: son indirme zamanı (G-7
 REMOTE_URL = "https://api.github.com/repos/yagiz-demir1/vela-veri/contents/{name}?ref=kayit/haber-olaylari"
 SYNC_MINUTES = 60  # program kaydı en çok saatte bir indirir (kayıt saatte bir güncellenir)
 WAITING = "0"  # G-800: model kullanılamıyorken görülen, henüz sınıflanmamış başlığın istem sürümü
-PROMPT_VERSION = "4"  # 2 (G-786): her başlığa bir satır, `important` alanı. 3 (G-791): onaylanan haber türleri.
-# 4 (G-792): olay anahtarı (`event`)
+PROMPT_VERSION = "5"  # 2 (G-786): her başlığa bir satır, `important` alanı. 3 (G-791): onaylanan haber türleri.
+# 4 (G-792): olay anahtarı (`event`). 5 (G-823): siber saldırı ve beklenti/yorum türleri, tür kuralları (`TYPE_RULES`)
 EVENT_DAYS = 3  # başlık, haber günü olayın ilk-son günlerine en çok bu kadar uzaksa o olaya katılabilir
 EVENT_LIFE = 7  # olayın ilk ve son haber günü arası en çok bu kadar gün; aşacak başlık aynı anahtarla yeni olay açar
 EVENT_LIST = 250  # istemde gösterilen en çok açık olay (önce önemli başlığı çok olanlar)
@@ -140,6 +140,26 @@ OFFICIAL = ("tcmb_basin", "tcmb_ppk", "fed", "ecb", "boe", "boj", "eia")
 REGIONS = {"tr": "Türkiye", "abd": "ABD", "avrupa": "Avrupa", "asya": "Asya", "ortadogu": "Orta Doğu",
            "rusya_ukrayna": "Rusya–Ukrayna", "dunya": "Dünya geneli", "diger": "Diğer"}
 
+# G-823: test setinde (G-817) görülen karışıklıklar. Başlık ve Wikipedia istemleri aynı kuralları taşır.
+TYPE_RULES = """- Tür kuralları (sık yapılan hatalar):
+  - Tür, GERÇEKLEŞMİŞ somut olaydır. Henüz olmamış bir karar, veri ya da fiyat için tahmin ve beklenti ("Merkez
+    bankasının faiz artırması bekleniyor", "Banka büyüme tahminini düşürdü"), yetkilinin ileriye dönük sinyali ya da
+    uyarısı, köşe yazısı ve analiz "yorum:beklenti"dir; konunun faiz, makro ya da karar kodu yazılmaz.
+  - Ülke ya da para birimi taşıyan kodlar (faiz, enflasyon, işsizlik, büyüme, güven) sadece O ülkenin o göstergesinin
+    açıklanması ya da kararı içindir. Kodu olmayan ülke (Japonya, Çin, Kanada) ya da gösterge (ÜFE, sanayi üretimi,
+    istihdam sayısı) için en yakın ülkenin kodunu yazma: "{other}".
+  - "sert_yukselis" ve "sert_dusus" sadece kodu olan aracın kendi sert hareketidir; başka borsa ya da tek hisse
+    "{other}".
+  - "finans:temerrut" ülke içindir; şirketin borcunu ödeyememesi ya da konkordatosu "sirket:iflas". "finans:banka"
+    bir bankanın batması ya da kurtarılmasıdır; adında banka geçen her haber değil.
+  - "siyaset:darbe": darbe, darbe girişimi, siyasi ya da askerî olağanüstü hal ve sıkıyönetimin ilanı ya da
+    uzatılması. Olağanüstü hâlin KALKMASI darbe değildir ("{other}"); afet ya da salgın nedeniyle ilan edilen
+    olağanüstü hal afet türüdür.
+  - Siber saldırı, fidye yazılımı ve veri sızıntısı "afet:siber"dir, "afet:kaza" değil; saldırı olmayan sistem
+    kesintisi "afet:kaza".
+  - "siyaset:hukumet": devlet ya da hükümet başkanı, bakan ve kabine değişikliği; parti başkanı, vali, belediye
+    başkanı ya da şirket yöneticisi değil."""
+
 PROMPT = """Bugün {today}. Aşağıda haber sitelerinden ve resmi kurumlardan alınmış numaralı haber başlıkları var.
 Görevin HER başlığı sabit olay türlerine çevirmek ve piyasaları (hisse, endeks, döviz, faiz, emtia) etkileyebilecek
 önemli başlıkları işaretlemek.
@@ -148,6 +168,7 @@ Kurallar:
 - Her başlık için tam bir satır yaz: başlık atlama, aynı numarayı iki kez yazma.
 - "n": başlığın numarası. "type": aşağıdaki kodlardan başlığın anlattığı olaya en uygun olanı; listede karşılığı
   yoksa "{other}". Kod uydurma. Kodda bölge yoktur: yer "region" alanına yazılır.
+{rules}
 - "region": olayın olduğu yer: {regions}.
 - "important": sadece gerçekten önemli başlıkta true: merkez bankası ve hükümet kararları, makro veri açıklamaları,
   jeopolitik gelişmeler, büyük şirket haberleri, sert piyasa hareketleri. Büyük siyasi gelişmeler de önemlidir: seçim ve
@@ -206,7 +227,8 @@ def build_prompt(rows: list[dict], catalog: list[dict], today, open_events: dict
     listed = sorted((open_events or {}).items(), key=lambda item: (-item[1]["important"], -item[1]["count"]))
     listing = "\n".join(f"- {key}: {' '.join(str(event['text']).split())[:EVENT_TEXT]}" for key, event in listed[:EVENT_LIST])
     return PROMPT.format(today=pd.Timestamp(today).strftime("%Y-%m-%d"), count=MAX_ITEMS, other=events.OTHER,
-                         regions=regions, titles=titles, codes=codes, events=listing or "(yok)")
+                         rules=TYPE_RULES.format(other=events.OTHER), regions=regions, titles=titles, codes=codes,
+                         events=listing or "(yok)")
 
 
 def parse(text: str, rows: list[dict], codes: set[str]) -> tuple[list[dict], int]:
