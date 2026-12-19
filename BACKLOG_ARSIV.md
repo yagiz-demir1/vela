@@ -6258,3 +6258,15 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Dokunulacak dosyalar:** `src/vela/web/static/{index.html,css/app.css,i18n/*.json}`, `js/{research,guide}.js`, `src/vela/research/{own_code,param_grid,template_scan}.py` (durum satırındaki model adı), testler
 
 **Kapsam dışı:** Sunucu tarafı; Gemini kaynağının kendisi.
+
+## [x] G-871: Faktör testinin bugünkü sıralamasında oranın girdileri görünür
+
+**Hedef:** Yağız 19.12: "girdileri de gösterelim, PD/DD oranındaki defter değeri gibi; öbür seçeneklerde de". Bugünkü sıralama tablosunda her hissenin satırında seçilen oranın hesaplandığı kalemler (ör. PD/DD → piyasa değeri ve defter değeri) yazar; bütün oranlar için.
+
+**Bitme şartı (test):**
+- `POST /api/factor/current` satırlarında `inputs` [{key, title, value}]; PD/DD için piyasa değeri ve özkaynak; her oranın girdi listesi tanımlı.
+- Tarayıcıda tabloda "Girdiler" sütunu; ROE satırında net kâr ve defter değeri yazar.
+
+**Dokunulacak dosyalar:** `src/vela/data/fundamentals_pit.py`, `src/vela/web/{app,factor_api}.py`, `src/vela/web/static/index.html`, `src/vela/web/static/js/strategy-factor.js`, `src/vela/web/static/css/app.css`, `src/vela/web/static/i18n/{en,de}.json`, `tests/test_factor_api.py`, `tests/tarayici/test_faktor_testi.py`
+
+**Kapsam dışı:** Geçmiş testi (backtest) tabloları; oranların hesabı değişmez.

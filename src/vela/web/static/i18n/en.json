@@ -2775,7 +2775,25 @@
     "kalıplarla backtest": "backtest with patterns",
     "kendi stratejin": "your own strategy",
     "parametre arama": "parameter search",
-    "2. Üç seçenek var: \"Kendi stratejini yaz\", \"Kalıplarla backtest\" (ikisi anahtarsız) ve \"Yapay zekayla\" (Gemini anahtarı ister). Sonuç geçmişi ölçer; geleceği garanti etmez.": "2. There are three options: \"Write your own strategy\", \"Backtest with patterns\" (both without a key) and \"With AI\" (needs a Gemini key). The result measures the past; it does not guarantee the future."
+    "2. Üç seçenek var: \"Kendi stratejini yaz\", \"Kalıplarla backtest\" (ikisi anahtarsız) ve \"Yapay zekayla\" (Gemini anahtarı ister). Sonuç geçmişi ölçer; geleceği garanti etmez.": "2. There are three options: \"Write your own strategy\", \"Backtest with patterns\" (both without a key) and \"With AI\" (needs a Gemini key). The result measures the past; it does not guarantee the future.",
+    "Girdiler": "Inputs",
+    "Oranın hesaplandığı kalemler (son açıklanmış bilançodan; piyasa değeri bugünkü fiyatla)": "Items the ratio is computed from (latest published balance sheet; market value at today's price)",
+    "Net kâr (son 4 çeyrek)": "Net income (last 4 quarters)",
+    "Defter değeri (özkaynak)": "Book value (equity)",
+    "Net borç": "Net debt",
+    "FAVÖK (son 4 çeyrek)": "EBITDA (last 4 quarters)",
+    "Satışlar (son 4 çeyrek)": "Revenue (last 4 quarters)",
+    "Finansal borç": "Financial debt",
+    "Satışlar (bir yıl önce)": "Revenue (one year earlier)",
+    "Net kâr (bir yıl önce)": "Net income (one year earlier)",
+    "Toplam varlık": "Total assets",
+    "Brüt kâr (son 4 çeyrek)": "Gross profit (last 4 quarters)",
+    "Net kâr büyümesi (%)": "Net income growth (%)",
+    "Dönen varlık": "Current assets",
+    "Kısa vadeli borç": "Current liabilities",
+    "Faaliyetlerden nakit": "Operating cash flow",
+    "Birikmiş kâr": "Retained earnings",
+    "Toplam yükümlülük": "Total liabilities"
   },
   "scoped": {
     "#ayarlar-tema": {

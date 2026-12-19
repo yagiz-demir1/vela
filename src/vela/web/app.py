@@ -131,6 +131,13 @@ def today() -> date:
     return datetime.now(UTC).date()
 
 
+def _catalog_currency(symbol: str) -> str | None:
+    try:
+        return get_symbol(symbol).get("currency")
+    except KeyError:
+        return None
+
+
 def check_own_page(request: Request) -> None:
     """Kod çalıştıran istek sadece kendi sayfamızdan gelebilir; değilse 403 (KARARLAR 29.11).
 
@@ -458,7 +465,9 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
                               runner=research_runner, prefetch=prefetch_daily)  # 07.12: portföy testi ve korelasyon
     register_factor_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page,
                            prefetch=prefetch_daily,
-                           last_period=lambda symbol, day: fundamentals_pit.last_period(symbol, day, fundamentals_cache))  # G-390: finansal orana göre sıralanan hisse portföyü
+                           last_period=lambda symbol, day: fundamentals_pit.last_period(symbol, day, fundamentals_cache),
+                           ratio_inputs=lambda symbol, frame, ratio: fundamentals_pit.ratio_inputs(  # G-871
+                               symbol, frame, ratio, fundamentals_cache, _catalog_currency(symbol)))  # G-390: finansal orana göre sıralanan hisse portföyü
     register_history_routes(app, results_db=results_db, check_own_page=check_own_page)
     register_quote_routes(app, read_daily=read_daily, prefetch=prefetch_daily)
     register_market_routes(app, read_daily=read_daily, prefetch=prefetch_daily)  # 06.12: piyasa özeti

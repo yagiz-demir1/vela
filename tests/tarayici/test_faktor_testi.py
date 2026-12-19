@@ -102,6 +102,13 @@ def test_todays_ranking_lists_stocks_by_current_ratio_without_a_backtest(app):
     assert rows.nth(0).locator("td").nth(0).inner_text() == "1" and "En iyi 3" in rows.nth(0).inner_text()
     assert "En kötü 3" in rows.nth(rows.count() - 1).inner_text()
     assert "Son bilanço" in app.page.inner_text("#faktor-guncel-tablosu thead")
+    # G-871 (Yağız 19.12, "girdileri de gösterelim"): ROE'nin kalemleri satırda yazar (net kâr ve defter değeri)
+    assert "Girdiler" in app.page.inner_text("#faktor-guncel-tablosu thead")
+    first = rows.nth(0)
+    assert first.locator(".girdi").evaluate_all("(items) => items.map((item) => item.dataset.girdi)") == [
+        "net_kar", "ozkaynak"]
+    assert "Defter değeri (özkaynak)" in first.inner_text() and "Net kâr (son 4 çeyrek)" in first.inner_text()
+    assert first.locator(".girdi b").nth(1).inner_text() != "–"
     assert "bugünkü sıralama" in app.page.inner_text("#faktor-guncel-baslik")
     assert "Veri imzası" in app.page.inner_text("#faktor-notlar")
     assert app.problems == []

@@ -2775,7 +2775,25 @@
     "kalıplarla backtest": "Backtest mit Mustern",
     "kendi stratejin": "deine eigene Strategie",
     "parametre arama": "Parametersuche",
-    "2. Üç seçenek var: \"Kendi stratejini yaz\", \"Kalıplarla backtest\" (ikisi anahtarsız) ve \"Yapay zekayla\" (Gemini anahtarı ister). Sonuç geçmişi ölçer; geleceği garanti etmez.": "2. Es gibt drei Optionen: \"Eigene Strategie schreiben\", \"Backtest mit Mustern\" (beide ohne Schlüssel) und \"Mit KI\" (braucht einen Gemini-Schlüssel). Das Ergebnis misst die Vergangenheit; es garantiert nicht die Zukunft."
+    "2. Üç seçenek var: \"Kendi stratejini yaz\", \"Kalıplarla backtest\" (ikisi anahtarsız) ve \"Yapay zekayla\" (Gemini anahtarı ister). Sonuç geçmişi ölçer; geleceği garanti etmez.": "2. Es gibt drei Optionen: \"Eigene Strategie schreiben\", \"Backtest mit Mustern\" (beide ohne Schlüssel) und \"Mit KI\" (braucht einen Gemini-Schlüssel). Das Ergebnis misst die Vergangenheit; es garantiert nicht die Zukunft.",
+    "Girdiler": "Eingaben",
+    "Oranın hesaplandığı kalemler (son açıklanmış bilançodan; piyasa değeri bugünkü fiyatla)": "Posten, aus denen die Kennzahl berechnet wird (letzte veröffentlichte Bilanz; Marktwert zum heutigen Kurs)",
+    "Net kâr (son 4 çeyrek)": "Nettogewinn (letzte 4 Quartale)",
+    "Defter değeri (özkaynak)": "Buchwert (Eigenkapital)",
+    "Net borç": "Nettoverschuldung",
+    "FAVÖK (son 4 çeyrek)": "EBITDA (letzte 4 Quartale)",
+    "Satışlar (son 4 çeyrek)": "Umsatz (letzte 4 Quartale)",
+    "Finansal borç": "Finanzschulden",
+    "Satışlar (bir yıl önce)": "Umsatz (ein Jahr zuvor)",
+    "Net kâr (bir yıl önce)": "Nettogewinn (ein Jahr zuvor)",
+    "Toplam varlık": "Bilanzsumme",
+    "Brüt kâr (son 4 çeyrek)": "Bruttogewinn (letzte 4 Quartale)",
+    "Net kâr büyümesi (%)": "Nettogewinnwachstum (%)",
+    "Dönen varlık": "Umlaufvermögen",
+    "Kısa vadeli borç": "Kurzfristige Verbindlichkeiten",
+    "Faaliyetlerden nakit": "Operativer Cashflow",
+    "Birikmiş kâr": "Gewinnrücklagen",
+    "Toplam yükümlülük": "Gesamtverbindlichkeiten"
   },
   "scoped": {
     "#ayarlar-tema": {

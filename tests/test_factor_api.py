@@ -279,3 +279,23 @@ def test_current_ranking_leaves_out_stocks_without_ratio_or_with_old_data(make):
     assert current(client, factor="yok").status_code == 400
     assert client.post("/api/factor/current", json={"universe": "Bankalar", "factor": "roe"},
                        headers={"Origin": "http://baska.site"}).status_code == 403
+
+
+# --- G-871 (Yağız 19.12: "girdileri de gösterelim, PD/DD oranındaki defter değeri gibi; öbür seçeneklerde de") ----
+
+def test_current_ranking_shows_the_inputs_each_ratio_is_computed_from(make):
+    client, _ = make()
+    roe = {row["symbol"]: row for row in current(client).json()["rows"]}
+    inputs = {item["key"]: item for item in roe["GARAN.IS"]["inputs"]}
+    assert inputs["net_kar"]["value"] == pytest.approx(160.0)  # son 4 çeyrek: 4 × 40
+    assert inputs["ozkaynak"]["value"] == pytest.approx(1000.0) and inputs["ozkaynak"]["title"]
+    pddd = {row["symbol"]: row for row in current(client, factor="pddd").json()["rows"]}["GARAN.IS"]
+    parts = {item["key"]: item["value"] for item in pddd["inputs"]}
+    assert set(parts) == {"piyasa_degeri", "ozkaynak"}
+    assert parts["piyasa_degeri"] / parts["ozkaynak"] == pytest.approx(pddd["value"], rel=1e-9)
+
+
+def test_every_ratio_names_its_inputs():
+    for name in pit.RATIOS:
+        keys = pit.RATIO_INPUTS[name]
+        assert keys and all(key in pit.INPUT_TITLES for key in keys), name
