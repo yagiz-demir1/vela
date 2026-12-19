@@ -51,20 +51,45 @@ async function openPage() {
 
 // --- Anahtar ve evrenler -------------------------------------------------------
 
-async function loadKeys() {
+// G-810: aday kaynağı ("gemini" ya da "sablon"); seçim saklanır. Şablonda Gemini anahtarı istenmez.
+const SOURCE_KEY = 'vela.arastirma.kaynak';
+const SOURCE_LABELS = { gemini: 'Gemini', sablon: 'Şablon' };
+const chosenSource = () => ($('arastirma-kaynak').value === 'sablon' ? 'sablon' : 'gemini');
+
+function showKeyWarning() {
   const warning = $('anahtar-uyarisi');
-  try {
-    page.keys = await fetchResearchKeys();
-  } catch {
-    page.keys = null;
-  }
-  const missingKey = page.keys && page.keys.required && !page.keys.free;
+  const missingKey = chosenSource() === 'gemini' && page.keys && page.keys.required && !page.keys.free;
   warning.hidden = !missingKey;
   if (missingKey) {
     warning.textContent = `Gemini anahtarı bulunamadı. Şu dosyayı oluştur: ${page.keys.file} — içine `
       + 'GEMINI_API_KEY=... satırını yaz (isteğe bağlı: GEMINI_UCRETLI_API_KEY=...), sonra sayfayı yenile. '
       + 'Anahtar sadece bu bilgisayarda kalır.';
   }
+}
+
+async function loadKeys() {
+  try {
+    page.keys = await fetchResearchKeys();
+  } catch {
+    page.keys = null;
+  }
+  showKeyWarning();
+}
+
+function setupSource() {
+  const select = $('arastirma-kaynak');
+  try { if (localStorage.getItem(SOURCE_KEY) === 'sablon') select.value = 'sablon'; } catch { /* varsayılan Gemini */ }
+  const apply = () => {
+    $('arastirma-istegi').placeholder = chosenSource() === 'sablon'
+      ? 'İstek gerekmez: hazır şablonların varyasyonları denenir'
+      : "ör. BIST30'da trendi takip eden, düşüşte nakde geçen stratejiler bul";
+    showKeyWarning();
+  };
+  select.addEventListener('change', () => {
+    try { localStorage.setItem(SOURCE_KEY, chosenSource()); } catch { /* seçim bu oturumda geçerli */ }
+    apply();
+  });
+  apply();
 }
 
 // --- Durum ve yenileme ---------------------------------------------------------
@@ -222,9 +247,12 @@ function renderTable(candidates) {
     row.dataset.aday = String(candidate.id);
     const result = candidate.result;
     const excess = result ? result.metrics.total_return - result.benchmark.total_return : null;
-    const name = element('td', '', candidate.name ?? 'Hatalı aday');
-    if (candidate.name) name.translate = false; // adayın adı modelin yazdığı veridir, çevrilmez
+    const name = element('td');
+    const title = element('span', '', candidate.name ?? 'Hatalı aday');
+    if (candidate.name) title.translate = false; // adayın adı modelin yazdığı veridir, çevrilmez
     if (candidate.error) name.title = candidate.error;
+    const origin = page.data?.session.source ?? 'gemini'; // G-810: oturumun aday kaynağı
+    name.append(title, element('span', 'kaynak-etiketi', SOURCE_LABELS[origin] ?? origin));
     row.append(
       name,
       element('td', '', result ? decimal(result.metrics.sharpe) : '–'),
@@ -456,7 +484,8 @@ function render() {
 async function start() {
   const button = $('arastirma-baslat');
   const request = $('arastirma-istegi').value.trim();
-  if (!request) {
+  const source = chosenSource();
+  if (!request && source === 'gemini') {
     renderError('Önce isteğini yaz.');
     return;
   }
@@ -476,6 +505,7 @@ async function start() {
   try {
     const { session_id: sessionId } = await startResearch({
       request,
+      source,
       ...target,
       budget: Number.isFinite(budget) ? budget : 40,
       cost_bps: Number.isFinite(cost) && cost >= 0 ? cost : 10,
@@ -521,6 +551,7 @@ export function setupResearchPage() {
   setupReportKeys(fitChart);
   setupSavedList(openInWorkshop);
   setupSymbolPicker();
+  setupSource();
   $('arastirma-baslat').addEventListener('click', start);
   $('arastirma-durdur').addEventListener('click', stop);
   $('arastirma-istegi').addEventListener('keydown', (event) => {

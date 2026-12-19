@@ -541,6 +541,7 @@
       <button type="button" id="arastirma-durdur" class="dugme" hidden>Durdur</button>
     </div>
     <div id="arastirma-evren-satiri">
+      <label class="alan-etiketi" title="Yapay zekâ isteğine göre yeni kod yazar (Gemini anahtarı gerekir, ücretli olabilir). Hazır şablonlar: 13 klasik stratejinin parametre varyasyonları denenir; anahtar istemez, ücretsizdir, yeni fikir üretmez.">Aday kaynağı <select id="arastirma-kaynak" class="kucuk-kontrol" aria-label="Aday kaynağı"><option value="gemini">Yapay zekâ (Gemini)</option><option value="sablon">Yapay zekâsız: hazır şablonlar (ücretsiz)</option></select></label>
       <label class="alan-etiketi" title="Fikirler bu sembollerde test edilir: bir varlık türü (endeksler, emtialar, vadeliler), bir listenin hisseleri, listenin endeksinin kendisi ya da kendi seçtiğin hisseler (birden çoksa eşit ağırlıklı)">Test edilecek semboller <select id="arastirma-evren" class="kucuk-kontrol" aria-label="Varlık evreni"></select></label>
       <span id="arastirma-secim" class="alan-etiketi sembol-secimi" hidden>
         <select id="arastirma-sembol" class="kucuk-kontrol" aria-label="Eklenecek sembol"></select>
@@ -563,7 +564,7 @@
       <label class="alan-etiketi karsilastirma-secimi" title="Her aday iki hesapla ölçülür: boştaki para faiz kazanırsa ve kazanmazsa. Karar, araştırmanın varsayımına göre verilir; öteki hesap karşılaştırma içindir."><input type="checkbox" id="arastirma-karsilastir" checked> Faizli ve faizsiz hesabı karşılaştır</label>
       <div class="tablo-cercevesi">
         <table id="aday-tablosu" class="veri-tablosu aday-tablosu">
-          <thead><tr><th>Aday strateji (yapay zeka yazdı)</th><th>Sharpe</th><th>Al-tut'a fark</th><th>Kayan pencere</th><th>Deflated Sharpe</th><th>Karar</th></tr></thead>
+          <thead><tr><th>Aday strateji</th><th>Sharpe</th><th>Al-tut'a fark</th><th>Kayan pencere</th><th>Deflated Sharpe</th><th>Karar</th></tr></thead>
           <tbody></tbody>
         </table>
       </div>

@@ -367,6 +367,7 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .aday-tablosu td:first-child { max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
 .karar { font-size: 12px; }
 /* G-123: adayın öteki nakit varsayımıyla (faizli ↔ faizsiz) sonucu; asıl satırın altında, soluk */
+.kaynak-etiketi { margin-left: 6px; padding: 0 5px; border: 1px solid var(--kenar); border-radius: 8px; color: var(--soluk); font-size: 11px; }
 .aday-tablosu tr.karsilastirma-satiri td { color: var(--soluk); font-size: 12px; padding-top: 0; border-top: 0; }
 .aday-tablosu tr.karsilastirma-satiri td:first-child { padding-left: 22px; }
 .karsilastirma-secimi { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 6px; }
