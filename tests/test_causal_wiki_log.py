@@ -910,6 +910,17 @@ def test_second_round_without_a_usable_answer_is_sent_again_a_limited_number_of_
     assert _kinds(tmp_path)["Lehman"] == events.UNSURE  # onaylanmamış nadir tür kayda hiç girmez
 
 
+def test_day_split_over_two_requests_of_one_second_round_job_is_counted_once_when_it_gets_no_answer(tmp_path, monkeypatch):
+    jobs, _ = _first_round(tmp_path)
+    monkeypatch.setattr(wiki_log, "BATCH", 1)  # günün iki maddesi aynı işin iki ayrı isteğine düşer
+    assert _submit(tmp_path, jobs)["requests"] == 2
+    jobs.finish("batches/is-2", spoil={"s0", "s1"})
+    assert wiki_log.collect(tmp_path, jobs, text=_no_pages)["failed_groups"] == 2
+    assert wiki_log.read_jobs(tmp_path)["tries"] == {"2:2008-09-15": 1}  # tek iş tek deneme: gün hemen takılmaz
+    again = _submit(tmp_path, jobs)
+    assert (again["second_items"], again["stuck_days"]) == (2, 0)
+
+
 def test_dead_second_round_job_is_sent_again_without_counting_against_the_day(tmp_path):
     jobs, _ = _first_round(tmp_path)
     _submit(tmp_path, jobs)
