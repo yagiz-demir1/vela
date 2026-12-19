@@ -6111,3 +6111,15 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Dokunulacak dosyalar:** `src/vela/causal/headline_log.py`, `src/vela/causal/headline_archive.py`, `src/vela/causal/headlines.py`, ilgili testler
 
 **Kapsam dışı:** Bölgeye göre ayrı eşik (bilinen sınır, `KARARLAR.md`).
+
+## [x] G-827: "Kendi seçimim" sembol listesi varlık türüne göre gruplu
+
+**Hedef:** Strateji fikirlerinde tek bir hisse, vadeli, endeks, emtia ya da dövizi aramayla seçmek kolaylaşsın.
+
+**Bitme şartı (test):**
+- Sembol kutusunda gruplar: Hisseler, Vadeliler (`=F`), Endeksler, Emtialar, Döviz, Diğer; `CL=F` Vadeliler grubunda, `THYAO.IS` Hisselerde
+- Seçenek adı "Kendi seçimim (hisse, vadeli, endeks, emtia…)"; seçilen vadeliyle araştırma başlatma isteği `symbols: ["CL=F"]` taşır
+
+**Dokunulacak dosyalar:** `src/vela/web/static/js/research-symbols.js`, `tests/tarayici/`
+
+**Kapsam dışı:** Sunucu tarafı (seçilen sembol zaten herhangi bir sembol olabilir).

@@ -4,6 +4,8 @@
 // G-805 (Yağız 18.12): ayrı grupta "Endeksin kendisi": listenin hisseleri yerine endeksi tek sembol olarak test edilir.
 // G-806 (Yağız 18.12): "Varlık türüne göre" grubu: endeksler, emtialar, vadeliler sabit sepet olarak test edilir.
 // Hisse listesi seçiliyken bugünkü üyelerin geçmişe taşındığı (sonuç iyimser) yazılır.
+// G-827 (Yağız 19.12 "hisseler, vadelilerin kendisini seçebilelim"): kendi seçimindeki sembol listesi varlık türüne
+// göre gruplu (Hisseler, Vadeliler, Endeksler, Emtialar, Döviz, Diğer); `=F` ile biten her sembol vadelidir.
 
 import { fetchAssetTypes, fetchSymbols, fetchUniverses } from './api.js';
 import { $, element } from './dom.js';
@@ -27,6 +29,14 @@ const ASSET_NOTES = {
 const UNIVERSE_KEY = 'vela.arastirma.evren';
 const PICKED_KEY = 'vela.arastirma.semboller'; // JSON dizi
 const MAX_PICKED = 50; // sunucudaki sınırla aynı
+
+// G-827: kendi seçimindeki gruplar (sırasıyla) ve sembolün grubu.
+const SYMBOL_GROUPS = [['hisse', 'Hisseler'], ['vadeli', 'Vadeliler'], ['endeks', 'Endeksler'], ['emtia', 'Emtialar'],
+  ['doviz', 'Döviz'], ['diger', 'Diğer']];
+function symbolGroup(item) {
+  if (item.symbol.endsWith('=F')) return 'vadeli';
+  return SYMBOL_GROUPS.some(([key]) => key === item.asset_class) ? item.asset_class : 'diger';
+}
 
 const state = { picked: [], names: new Map(), loaded: false };
 
@@ -81,18 +91,19 @@ async function loadSymbolOptions() {
   state.loaded = true;
   const symbols = await fetchSymbols().catch(() => []);
   if (!symbols.length) state.loaded = false; // alınamadı: liste yeniden seçilince tekrar denenir
-  const stocks = element('optgroup');
-  stocks.label = 'Hisseler';
-  const others = element('optgroup');
-  others.label = 'Endeks, emtia ve diğerleri';
+  const groups = new Map(SYMBOL_GROUPS.map(([key, label]) => {
+    const group = element('optgroup');
+    group.label = label;
+    return [key, group];
+  }));
   for (const item of symbols) {
     state.names.set(item.symbol, item.name);
     const option = element('option', '', `${item.symbol} · ${item.name}`);
     option.value = item.symbol;
-    (item.asset_class === 'hisse' ? stocks : others).append(option);
+    groups.get(symbolGroup(item)).append(option);
   }
   const select = $('arastirma-sembol');
-  select.replaceChildren(stocks, others);
+  select.replaceChildren(...[...groups.values()].filter((group) => group.children.length));
   renderPicked();
 }
 
@@ -121,7 +132,7 @@ export async function loadUniverses() {
   const select = $('arastirma-evren');
   if (select.options.length > 0) return;
   const [universes, types] = await Promise.all([fetchUniverses().catch(() => []), fetchAssetTypes().catch(() => [])]);
-  const own = element('option', '', 'Kendi seçimim (tek ya da birkaç hisse)');
+  const own = element('option', '', 'Kendi seçimim (hisse, vadeli, endeks, emtia…)');
   own.value = OWN_PICK;
   select.append(own);
   const byType = element('optgroup');

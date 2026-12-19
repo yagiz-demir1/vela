@@ -11,6 +11,48 @@ Onaylanan ekran taslağında üç ekran var: grafik ve atölye, yapay zeka araş
 2. Ekranın parçaları (aşağıdaki taslak).
 3. En son giriş, kod yalıtımı ve yayın.
 
+## Strateji atölyesi: elle yazım, sembol seçimi, parametre arama (Yağız 19.12; açık görevlerin önünde, bu sırayla, her biri ayrı öneri)
+
+Yağız 19.12: "strateji atölyesinde kendimiz stratejimizi yapay zekâ dışında yazabilelim; test edilecek sembol olarak hisseler, vadelilerin kendisini seçebilelim; çapraz test ve strateji fikirleri arasına kurduğumuz stratejinin değerlerini istediğimiz aralıklarla değiştirerek ideal sayıları bulalım."
+
+## [ ] G-828: Strateji fikirlerinde "Kendi yazdığım strateji" aday kaynağı (yapay zekâsız)
+
+**Hedef:** Kullanıcı kendi Python stratejisini yazar ya da kayıtlı stratejisini yükler; seçilen sembollerde aynı değerlendirme (geliştirme dönemi, şans düzeltmesi, rapor, kaydet, final, çapraz test) uygulanır.
+
+**Bitme şartı (test):**
+- `POST /api/research/start` `source: "kendi"` + `code` → tek adaylı oturum; kod boşsa ya da denetimden geçmiyorsa 400; deneme kaynağı "kendi"
+- Sayfada kaynak "Kendi yazdığım strateji" seçilince kod alanı ve "Kayıtlı stratejiden yükle" görünür; başlatınca aday tabloda "Kendi" etiketiyle çıkar
+
+**Dokunulacak dosyalar:** `src/vela/research/own_code.py` (yeni), `src/vela/web/research_api.py`, `src/vela/research/session.py`, `src/vela/web/static/index.html`, `src/vela/web/static/js/research.js`, `src/vela/web/static/css/app.css`, testler
+
+**Kapsam dışı:** Kural kurucu ya da formülle yazım (grafik altındaki strateji panelinde zaten var).
+
+## [ ] G-829: Parametre arama motoru: kayıtlı stratejinin parametreleri aralıklarla çok sembolde denenir
+
+**Hedef:** Strateji kodundaki `parametreler={...}` değerleri başlangıç:bitiş:adım aralıklarıyla değiştirilip her kombinasyon araştırma oturumunda bir aday olarak değerlendirilir.
+
+**Bitme şartı (test):**
+- `code_params(kod)` sayı parametrelerini okur; `with_params(kod, {"hizli": 20})` sadece o değeri değiştirir (yorumlar korunur)
+- `POST /api/research/start` `source: "parametre"`, `code`, `ranges` → kombinasyon sayısı kadar aday (en çok 200; fazlası 400), deneme kaynağı "parametre"
+- Bilinmeyen parametre adı ya da adım ≤ 0 → 400
+
+**Dokunulacak dosyalar:** `src/vela/research/param_grid.py` (yeni), `src/vela/web/research_api.py`, `src/vela/research/session.py`, testler
+
+**Kapsam dışı:** Arayüz (G-830).
+
+## [ ] G-830: "Parametre arama" sekmesi (Strateji fikirleri ile Çapraz test arasında)
+
+**Hedef:** Kayıtlı strateji seçilir, her sayı parametresi için başlangıç/bitiş/adım yazılır, semboller seçilir; sonuçlar parametre sütunlarıyla sıralı tabloda görünür, seçili kombinasyonun raporu Strateji fikirlerinde açılır.
+
+**Bitme şartı (test):**
+- Atölye sekmelerinde sıra: Sonuç geçmişi, Strateji fikirleri, Parametre arama, Çapraz test, İlişki istatistiği
+- Strateji seçilince parametre satırları koddan dolar; kombinasyon sayısı yazılır; 200'ü geçince Başlat kapalı
+- Başlatınca tablo her kombinasyonu parametre değerleriyle gösterir; satırdaki "Raporu aç" Strateji fikirlerinde o adayı seçer
+
+**Dokunulacak dosyalar:** `src/vela/web/static/index.html`, `src/vela/web/static/js/param-search.js` (yeni), `src/vela/web/static/js/research-symbols.js`, `src/vela/web/static/js/research.js`, `src/vela/web/static/js/pages.js`, `src/vela/web/static/js/app.js`, `src/vela/web/static/css/app.css`, rehber/çeviri dosyaları, testler
+
+**Kapsam dışı:** Kayan pencere (walk-forward) ve sağlamlık haritası (grafik altındaki Tarama'da var).
+
 ## Strateji atölyesini ölçülebilir ve ucuz yap (Yağız 18.12; açık görevlerin önünde, bu sırayla, her biri ayrı öneri)
 
 Gerekçe ve bilinen sınırlar `KARARLAR.md`'de (18.12 · Strateji atölyesi). Bu beş görev bitene kadar yeni veri kaynağı ya da yeni ekran önerilmez (Yağız açıkça isterse yapılır).

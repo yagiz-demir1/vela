@@ -401,3 +401,36 @@ def test_template_source_runs_without_key_labels_candidates_and_is_remembered(ap
     app.open_workshop("arastirma")
     assert app.page.input_value("#arastirma-kaynak") == "sablon"
     assert app.problems == []
+
+
+# --- G-827: "Kendi seçimim" listesi varlık türüne göre gruplu; tek vadeli seçilebilir ---
+
+
+def test_own_pick_groups_symbols_by_asset_type_and_runs_on_a_future(app):
+    open_research(app)
+    own = app.page.locator('#arastirma-evren option[value="__secim__"]').inner_text()
+    assert "hisse" in own and "vadeli" in own and "endeks" in own
+    app.page.select_option("#arastirma-evren", "__secim__")
+    app._wait("() => document.querySelectorAll('#arastirma-sembol option').length > 100", None, 10_000, "Semboller gelmedi")
+    groups = app.page.eval_on_selector_all("#arastirma-sembol optgroup", "gs => gs.map(g => g.label)")
+    # Bütün emtialar vadeli sözleşme (`=F`): Emtialar grubu boş kalır ve gösterilmez
+    assert groups[:4] == ["Hisseler", "Vadeliler", "Endeksler", "Döviz"], groups
+    group_of = "(s) => document.querySelector(`#arastirma-sembol option[value=\"${s}\"]`).parentElement.label"
+    assert app.page.evaluate(group_of, "CL=F") == "Vadeliler"
+    assert app.page.evaluate(group_of, "THYAO.IS") == "Hisseler"
+    assert app.page.evaluate(group_of, "^GSPC") == "Endeksler"
+    assert app.page.evaluate(group_of, "GC=F") == "Vadeliler"  # vadeli sözleşme: emtia da olsa vadeliler grubunda
+    app.page.fill("#arastirma-sembol-ara", "CL=F")
+    app.page.click("#arastirma-sembol-ekle")
+    chips = app.page.locator("#arastirma-secilenler .secilen-sembol")
+    assert [chips.nth(i).get_attribute("data-sembol") for i in range(chips.count())] == ["CL=F"]
+    app.page.fill("#arastirma-istegi", "Petrolde trend takip eden stratejiler bul")
+    app.page.click("#arastirma-ayarlar-dugmesi")
+    app.page.fill("#arastirma-butce", "1")
+    with app.page.expect_request(lambda r: r.url.endswith("/api/research/start")) as started:
+        app.page.click("#arastirma-baslat")
+    assert started.value.post_data_json["symbols"] == ["CL=F"]
+    app._wait("() => ['bitti', 'hata', 'durduruldu'].includes(document.getElementById('arastirma-durum').dataset.durum)",
+              None, RESEARCH_TIMEOUT, "Araştırma bitmedi")
+    assert "Evren: CL=F" in app.page.inner_text("#arastirma-durum")
+    assert app.problems == []
