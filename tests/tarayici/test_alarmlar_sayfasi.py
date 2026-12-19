@@ -1,7 +1,7 @@
 """Alarmlar (06.12): kurma, kontrol, tetiklenme listesi ve sayı rozeti, aç/kapa, silme.
 
 10.12 (Yağız): alarmlar ayrı sayfa değil, grafiğin altındaki panelde açılır.
-19.12 (Yağız, G-852): açan düğme grafiğin sol araç çubuğunda, "H" düğmesinin eski yerinde."""
+19.12 (Yağız, G-852): açan düğme grafiğin sol araç çubuğunda, "H" düğmesinin eski yerinde (H kalktı)."""
 
 from sunucu import END, START, fake_source
 
@@ -106,14 +106,15 @@ def test_check_shows_events_and_badge(app):
 
 def test_alarm_button_sits_in_chart_toolbar_where_h_was(app):
     """19.12 (Yağız, G-852): Alarm düğmesi grafiğin sol araç çubuğunda, eskiden "H" (şirket bildirimleri) düğmesinin
-    durduğu yerde; H bir alta kayar. Strateji panelinin sekme çubuğunda Alarm yok; üst çubukta da düğmesi yok."""
+    durduğu yerde; H kalktı. Strateji panelinin sekme çubuğunda Alarm yok; üst çubukta da düğmesi yok."""
     app.open()
     assert app.page.query_selector("#sayfa-alarmlar") is None
     assert app.page.query_selector("section#alarmlar") is None
     assert app.page.query_selector(".alt-sekmeler #sekme-alarm") is None
     order = app.page.eval_on_selector_all("#cizim-araclari > button", "els => els.map(e => e.id)")
     assert order.index("sekme-alarm") == order.index("olay-isaretleri") + 1  # H'nin eski yeri
-    assert order.index("haber-isaretleri") == order.index("sekme-alarm") + 1  # H duruyor, bir altta
+    assert "haber-isaretleri" not in order  # H kalktı (Yağız 19.12)
+    assert order.index("arsiv-isaretleri") == order.index("sekme-alarm") + 1
     assert app.page.get_attribute("#sekme-alarm", "class").split().count("arac") == 1
     assert app.page.is_visible("#sekme-alarm #alarm-sayisi") is False  # rozet düğmenin içinde, olay yokken gizli
     assert app.page.query_selector("#sekme-alarm #alarm-sayisi") is not None

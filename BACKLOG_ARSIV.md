@@ -6236,14 +6236,14 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Kapsam dışı:** Faktör testinin hesapları; maliyet ve varsayımlar hâlâ strateji panelinin "Test ayarları"ndan okunur.
 
-## [x] G-852: Alarm düğmesi grafiğin sol araç çubuğunda, "H"nin yerinde
+## [x] G-852: Alarm düğmesi grafiğin sol araç çubuğunda, "H"nin yerinde; H işaretleri kalkar
 
-**Hedef:** Yağız 19.12: "alarm sol kısımdaki h yerine geçicek, bildirim tuşu yerine grafikteki sol kısıma geçsin". Alarm, strateji panelinin sekme çubuğundan çıkar; grafiğin sol araç çubuğunda "H" (şirket bildirimleri) düğmesinin durduğu yere zil simgeli düğme olur. H silinmez, bir alta kayar. Alarm içeriği eskisi gibi grafiğin altındaki panelde açılır; tetiklenme sayısı düğmenin köşesinde.
+**Hedef:** Yağız 19.12: "alarm sol kısımdaki h yerine geçicek, bildirim tuşu yerine grafikteki sol kısıma geçsin". Alarm, strateji panelinin sekme çubuğundan çıkar; grafiğin sol araç çubuğunda "H" (şirket bildirimleri) düğmesinin durduğu yere zil simgeli düğme olur. Ekran görüntüsünde Yağız H için "şu özellik kalksın" dedi: H düğmesi ve grafikteki şirket bildirimi işaretleri kalkar (Haberler → Başlıklar sayfası durur). Alarm içeriği eskisi gibi grafiğin altındaki panelde açılır; tetiklenme sayısı düğmenin köşesinde.
 
 **Bitme şartı (test):**
-- `#sekme-alarm` `#cizim-araclari` içinde, `#olay-isaretleri`'nin hemen altında; `#haber-isaretleri` onun hemen altında; `.alt-sekmeler`'de Alarm yok; rozet düğmenin içinde.
+- `#sekme-alarm` `#cizim-araclari` içinde, `#olay-isaretleri`'nin hemen altında; `#haber-isaretleri` yok, eski açık seçimle de grafikte H işareti çıkmaz ve `/api/news` istenmez; `.alt-sekmeler`'de Alarm yok; rozet düğmenin içinde.
 - Grafik büyütülmüşken Alarm düğmesi büyütmeyi kapatır ve alarm panelini açar; başka sekmeye geçince düğme basılı görünmez.
 
-**Dokunulacak dosyalar:** `src/vela/web/static/index.html`, `src/vela/web/static/js/{alarms,strategy}.js`, `src/vela/web/static/css/app.css`, `src/vela/web/static/i18n/{en,de}.json`, `tests/tarayici/{test_alarmlar_sayfasi,test_sekme_ayarlari}.py`
+**Dokunulacak dosyalar:** `src/vela/web/static/index.html`, `src/vela/web/static/js/{alarms,strategy,events,app}.js`, `src/vela/web/static/css/app.css`, `src/vela/web/static/i18n/{en,de}.json`, `tests/tarayici/{test_alarmlar_sayfasi,test_sekme_ayarlari,test_basliklar}.py`
 
-**Kapsam dışı:** Alarm hesapları ve sunucu tarafı; H düğmesinin kaldırılması.
+**Kapsam dışı:** Alarm hesapları ve sunucu tarafı; Başlıklar sayfası ve `/api/news`.
