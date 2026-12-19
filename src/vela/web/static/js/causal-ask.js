@@ -109,6 +109,8 @@ function effectCard(effect) {
   const size = effect.size?.best; // G-471: yön yanında hareketin büyüklüğü
   if (size) head.append(sizeBadge(effect.size.verdict));
   card.append(head, element('p', 'nd-tek-cumle', effectSentence(effect)));
+  // G-883: olay günleri belli yıllarda yoğunsa taban oranın dönem payı
+  if (effect.best?.era_warning) card.append(element('p', 'nd-uyari', `Olay günleri belli yıllarda yoğun: aynı yılların olağan günlerinde bu oran ${tools.pct(effect.best.base_year)} (bütün günlerde ${tools.pct(effect.best.base_rate)}). Farkın bir kısmı olaydan değil dönemden olabilir.`));
   if (effect.lasts > 1) card.append(element('p', 'soluk-not', `Fark ${effect.lasts} işlem günü sonra da görülüyor (pencere olay gününü içerir).`));
   if (size) card.append(element('p', 'nd-tek-cumle', `Olaydan ${size.days} işlem günü sonra hedef ${size.n} örneğin ${tools.pct(size.rate)} kadarında büyük hareket etti (yönüne bakılmadan); olağan günlerde bu oran ${tools.pct(size.base_rate)}.`));
   if (effect.size?.lasts > 1) card.append(element('p', 'soluk-not', `Büyük hareket farkı ${effect.size.lasts} işlem günü sonra da görülüyor (pencere olay gününü içerir).`));

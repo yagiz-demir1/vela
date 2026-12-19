@@ -29,6 +29,13 @@ her borsada bitmiştir. Bu altı ölçüm tek ailedir (Bonferroni × 6); tepki �
 İstatistik: P(yükseliş | olay) ile taban oran farkı, kümelenme düzeltmeli ve kaydırma testli (`step.stats`); pencereler
 tek ailedir (Bonferroni). n < 30 "yetersiz". Keşif/doğrulama ayrımı yok (nadir olayda örnek yetmez): ileri test (G-425)
 örnek dışı kontroldür. Sonuçlar deneme kaydına G-423'te bağlanır.
+
+Dönem tabanı (G-883, Yağız 19.12): taban oran bütün günlerden alınır; olay günleri belli yıllarda yoğunsa (Wikipedia
+kaydı yıldan yıla 3.000–8.400 madde, çatışma 2022 sonrası 3–6 kat) fark olayın değil dönemin olabilir. Her pencere
+`base_year` (her olayın kendi yılındaki taban oranın olay sayısıyla ağırlıklı ortalaması), `era_shift` = base_year −
+base_rate ve `era_warning` (|era_shift| hem `ERA_LIMIT`'ten hem yıllık tabanların örnek hatasının iki katından büyük,
+n ≥ 30) verir. Test ve hüküm değişmez; uyarı sonucu okuyana
+dönemin payını söyler. 19.12 ölçümü (90 tür × hedef): ortanca fark 0,3 puan, en büyük 3,4 (salgın × BIST 100).
 """
 
 from __future__ import annotations
@@ -42,6 +49,7 @@ from vela.data import external
 EVENT_HORIZONS = (1, 5, 20)
 ANALOG_HORIZONS = (5, 20)
 ALPHA = 0.05
+ERA_LIMIT = 0.01  # G-883: aynı yılların tabanı bütün günlerinkinden 1 puandan çok ayrılıyorsa uyarı
 BIG_TAIL = 0.10  # büyük hareket: hedefin son bir yılındaki aynı uzunluktaki pencerelerin en uç %10'u (mutlak değer)
 NEIGHBORS = 30
 GAP = 20  # komşular arası ve bugünden uzaklık (iş günü)
@@ -109,6 +117,23 @@ def _number(value) -> float | None:
     return None if value is None or not np.isfinite(value) else float(value)
 
 
+def year_matched_base(outcome: pd.Series, chosen: np.ndarray, *, with_error: bool = False):
+    """G-883: seçilen olay günlerinin (`outcome` içindeki sıra numaraları) her biri için kendi yılının taban oranı;
+    olay sayısıyla ağırlıklı ortalama. Olay yoksa NaN. `with_error`: (taban, standart hata); yıllık oranların örnek
+    hatasından (Σ ağırlık² × p(1−p) / gün sayısı) gelir: az olaylı türde yıllık taban da gürültülüdür."""
+    if len(chosen) == 0:
+        return (float("nan"), float("nan")) if with_error else float("nan")
+    years = outcome.index.year
+    grouped = outcome.groupby(years)
+    yearly, counts = grouped.mean(), grouped.size()
+    weights = pd.Series(years[chosen]).value_counts(normalize=True)
+    base = float((weights * yearly.reindex(weights.index)).sum())
+    if not with_error:
+        return base
+    rate, days = yearly.reindex(weights.index), counts.reindex(weights.index)
+    return base, float(np.sqrt((weights ** 2 * rate * (1 - rate) / days).sum()))
+
+
 def _window(flag: pd.Series, outcome: pd.Series, values: pd.Series, days: int, horizons: int, permutations: int,
             rate: str, labels: tuple[str, str]) -> dict:
     """Bir pencerenin ölçümü: `outcome` (1/0) olay günlerinde taban orandan farklı mı. `values`: ortancası verilecek
@@ -119,7 +144,12 @@ def _window(flag: pd.Series, outcome: pd.Series, values: pd.Series, days: int, h
     p_raw = max(p_values) if p_values else 1.0
     p_adjusted = min(1.0, horizons * p_raw)
     n = stats["n"]
+    base_year, era_error = year_matched_base(outcome, chosen, with_error=True)
+    era_shift = base_year - stats["base_rate"] if n else float("nan")
     return {"days": days, "n": n, rate: _number(stats["p_cond"]), "base_rate": _number(stats["base_rate"]),
+            "base_year": _number(base_year), "era_shift": _number(era_shift),
+            "era_warning": bool(n >= step.MIN_SAMPLE and np.isfinite(era_shift)
+                                and abs(era_shift) > max(ERA_LIMIT, 2 * era_error)),
             "lift": _number(stats["lift"]), "ci": list(stats["ci"]),
             "median_event": _number(np.median(values.to_numpy()[chosen])) if n else None,
             "median_base": _number(values.median()) if len(values) else None,

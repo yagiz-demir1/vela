@@ -15,12 +15,15 @@ BANKA = "close:sektor:BIST/Banka"
 
 
 def _write_panel(second_link: bool = False, geopolitics: bool = False, shake: bool = False,
-                 aftermath: bool = False, rates: bool = False, schema: int | None = workspace.SCHEMA) -> None:
+                 aftermath: bool = False, rates: bool = False, schema: int | None = workspace.SCHEMA,
+                 era: bool = False) -> None:
     """Sahte hizalanmış tablo: petrol düşünce ertesi gün enerji sektörü düşer. `second_link`: enerjiden bir gün
     sonra banka da aynı yöne gider (iki adımlı gerçek zincir, G-371). `geopolitics`: jeopolitik risk endeksinin eylem
     sütunu da vardır (G-427): "savaş ya da çatışma" türünün geçmiş örnekleri oluşur. `shake`: petrolün sert düştüğü
     gün BIST 100 **rastgele yönde** sert oynar (G-471): yön etkisi yok, büyük hareket var. `aftermath`: petrolün sert
-    düştüğü günden 2 ve 3 gün sonra da BIST 100 rastgele yönde sert oynar (G-472): sonraki günlerde büyük hareket."""
+    düştüğü günden 2 ve 3 gün sonra da BIST 100 rastgele yönde sert oynar (G-472): sonraki günlerde büyük hareket.
+    `era`: petrolün sert düşüşleri sadece ikinci yarıda, BIST 100 ikinci yarıda her gün yükselir (G-883): olay günleri
+    yükselen yıllarda yoğun, farkın dönemden geldiği uyarısı çıkar."""
     folder = Path(os.environ["VELA_NEDENSELLIK_DIR"])
     folder.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(3)
@@ -42,6 +45,10 @@ def _write_panel(second_link: bool = False, geopolitics: bool = False, shake: bo
             hit = np.flatnonzero(oil < -0.035) + offset
             hit = hit[hit < n]
             data["close:XU100.IS"][hit] += 0.06 * np.random.default_rng(20 + offset).choice([-1.0, 1.0], size=len(hit))
+    if era:
+        half = n // 2
+        data["close:BZ=F"][:half] = np.maximum(data["close:BZ=F"][:half], -0.03)
+        data["close:XU100.IS"][half:] = np.abs(data["close:XU100.IS"][half:]) + 0.001
     panel = pd.DataFrame({k: 100 * np.cumprod(1 + v) for k, v in data.items()}, index=days)
     panel["olay:tcmb_faiz"] = 0.0
     if rates:  # G-476: basamaklı seri: yılda birkaç artırım ve indirim, diğer günler değişmez
@@ -1143,4 +1150,18 @@ def test_table_built_by_an_older_version_is_rebuilt_by_the_page_once(app):
     app.page.wait_for_function("() => !document.querySelector('#nd-tek-sor').disabled")
     app.page.wait_for_timeout(500)
     assert builds == [1]  # bir kez; güncel tabloda yeniden başlamaz
+    assert app.problems == []
+
+
+def test_event_crowded_into_rising_years_warns_that_the_period_may_explain_the_difference(app):
+    """G-883: olay günleri BIST 100'ün her gün yükseldiği yıllarda yoğun; kart aynı yılların tabanını ve uyarıyı gösterir."""
+    _write_panel(era=True)
+    app.open()
+    _open(app, "soru")
+    app.page.wait_for_function("() => !document.querySelector('#nd-tek-sor').disabled")
+    app.page.fill("#nd-tek-metin", "Petrol düşerse BIST 100 ne olur?")
+    app.page.click("#nd-tek-sor")
+    app.page.wait_for_selector("#nd-tek-sonuc .nd-kart")
+    card = app.page.locator("#nd-tek-sonuc .nd-kart").nth(0).inner_text()
+    assert "Olay günleri belli yıllarda yoğun" in card and "dönemden olabilir" in card
     assert app.problems == []

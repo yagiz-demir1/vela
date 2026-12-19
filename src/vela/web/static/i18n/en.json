@@ -3462,6 +3462,7 @@
     "{n} gün": "{1} days",
     "sonraki {n} gün": "following {1} days",
     "Geçmişte sadece {} örnek var; 30'dan az örnekle ölçüm yapılmaz.": "There are only {1} past cases; nothing is measured with fewer than 30.",
+    "Olay günleri belli yıllarda yoğun: aynı yılların olağan günlerinde bu oran {} (bütün günlerde {}). Farkın bir kısmı olaydan değil dönemden olabilir.": "Event days are concentrated in certain years: on ordinary days of the same years the rate is {1} (on all days {2}). Part of the difference may come from the period, not the event.",
     "Olaydan {} işlem günü sonra hedef {} örneğin {} kadarında olay öncesinin üstündeydi; olağan günlerde bu oran {}.": "{1} trading days after the event the target was above its pre-event close in {3} of {2} cases; on ordinary days the rate is {4}.",
     "Fark {} işlem günü sonra da görülüyor (pencere olay gününü içerir).": "The difference is still visible {1} trading days later (the window includes the event day).",
     "{} ölçüm birlikte düzeltildi; {} olay türünde yönde, {} olay türünde hareket büyüklüğünde belirgin fark var.": "{1} measurements were corrected together; {2} event types show a clear difference in direction, {3} in the size of the move.",

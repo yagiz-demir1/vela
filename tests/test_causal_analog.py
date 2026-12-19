@@ -364,3 +364,59 @@ def test_api_effect_and_analog(tmp_path, monkeypatch):
     similar = client.post("/api/causal/analog", json={"target": TARGET}).json()
     assert len(similar["windows"]) == 2 and "check" in similar and "Örnek Şirket" in similar["label"]
     assert client.post("/api/causal/analog", json={"target": "close:YOK"}).status_code == 400
+
+
+# --- G-883: dönem tabanı (olay günleri belli yıllarda yoğunsa) ----------------------------------------------------------
+
+def _era_panel():
+    """İlk yarı yatay rastgele, ikinci yarı her gün yükselen hedef; faiz artırımları sadece ikinci yarıda (etkisiz)."""
+    rng = np.random.default_rng(3)
+    n = len(DAYS)
+    ret = rng.normal(0.0, 0.012, n)
+    half = n // 2
+    ret[half:] = np.abs(ret[half:]) + 0.001  # ikinci yarıda hep yükselir: olaydan bağımsız
+    hike_days = np.sort(rng.choice(np.arange(half + 20, n - 60), size=60, replace=False))
+    rate = np.full(n, 10.0)
+    for day in hike_days:
+        rate[day:] += 0.5
+    panel = pd.DataFrame({TARGET: 100 * np.cumprod(1 + ret)}, index=DAYS)
+    panel["faiz:TRY"] = rate
+    return panel
+
+
+def test_year_matched_base_flags_events_crowded_into_one_era():
+    panel = _era_panel()
+    for part in ("windows", "magnitude"):
+        window = analog.event_effect(panel, events.library(panel), KIND, TARGET, permutations=0)[part][0]
+        assert {"base_year", "era_shift", "era_warning"} <= set(window)
+    week = analog.event_effect(panel, events.library(panel), KIND, TARGET, permutations=0)["windows"][1]
+    # olaylar yükselen yıllarda: aynı yılların olağan günleri neredeyse hep yükselir, bütün günlerin tabanı çok daha düşük
+    assert week["base_year"] > week["base_rate"] + 0.2
+    assert week["era_shift"] == pytest.approx(week["base_year"] - week["base_rate"])
+    assert week["era_warning"] is True
+
+
+def test_evenly_spread_events_rarely_get_an_era_warning():
+    """Rastgele hedef, yıllara dağılmış olay: yıllık tabanların gürültüsü çoğunlukla uyarı sayılmaz. Eşik örnek hatasının
+    iki katı olduğundan beklenen yanlış alarm ~%5; 60 pencerede en çok 6 (%10)."""
+    warned = total = 0
+    for seed in range(20):
+        panel, _ = _panel(seed=seed)
+        for window in analog.event_effect(panel, events.library(panel), KIND, TARGET, permutations=0)["windows"]:
+            warned += window["era_warning"]
+            total += 1
+    assert total == 60 and warned <= 6
+
+
+def test_year_matched_base_weights_each_event_by_its_year():
+    """Elle hesap: 2 yıl, taban 0,2 ve 0,8; olayların 3'ü 2. yılda 1'i 1. yılda → (0,2 + 3 × 0,8) / 4 = 0,65."""
+    days = pd.bdate_range("2020-01-01", "2021-12-31")
+    outcome = pd.Series(0.0, index=days)
+    first, second = days.year == 2020, days.year == 2021
+    outcome.iloc[np.flatnonzero(first)[: int(first.sum() * 0.2)]] = 1.0
+    outcome.iloc[np.flatnonzero(second)[: int(second.sum() * 0.8)]] = 1.0
+    chosen = np.array([10, np.flatnonzero(second)[100], np.flatnonzero(second)[110], np.flatnonzero(second)[120]])
+    expected = (outcome[first].mean() + 3 * outcome[second].mean()) / 4
+    assert analog.year_matched_base(outcome, chosen) == pytest.approx(expected)
+    base, error = analog.year_matched_base(outcome, chosen, with_error=True)
+    assert base == pytest.approx(expected) and 0 < error < 0.05
