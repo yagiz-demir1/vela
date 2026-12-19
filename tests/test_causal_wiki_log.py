@@ -637,3 +637,120 @@ def test_main_in_batch_mode_collects_then_sends_and_records_the_spend_at_the_bat
         assert wiki_log.main(["--klasor", str(kayit), "--batch"]) == 1
     monkeypatch.setattr("vela.research.keys.load_keys", lambda *a, **k: {"free": "", "paid": ""})
     assert wiki_log.main(["--klasor", str(kayit), "--batch"]) == 2  # anahtar yok
+
+
+# --- G-822 (Yağız 18.12): ön filtre. Spor ve kültür-sanat maddeleri modele gitmez; kayıtta işaretli durur ---------------------
+
+TAIL = "<!-- All news items above this line -->|}}"
+SPORTY = MODERN.replace(TAIL, """;Sports
+*[[2024 Formula One World Championship]]
+**[[Carlos Sainz Jr.]] wins the [[2024 Australian Grand Prix]]. [https://www.bbc.com/s (BBC Sport)]
+*An earthquake of criticism hits the national team coach. [https://x.example/e (ESPN)]
+
+;Arts and culture
+*The film ''Dune: Part Two'' leads the weekend box office. [https://x.example/v (Variety)]
+
+;Law and crime
+*A former tennis player is jailed for bankruptcy fraud. [https://x.example/t (BBC News)]
+
+""" + TAIL)
+OLD_SPORT = OLD.replace("<!-- All news items above this line -->",
+                        "* [[Roger Federer]] wins the [[US Open (tennis)|US Open]] tennis title. [http://x.example/f (BBC)]\n"
+                        "* Weather forecasters warn that [[Hurricane Ike]] will reach Texas. [http://x.example/w (CNN)]\n"
+                        "<!-- All news items above this line -->")
+ONLY_SPORT = """{{Current events|year=2024|month=03|day=21|content=
+
+;Sports
+*[[Shohei Ohtani]] hits two home runs in Seoul. [https://x.example/o (ESPN)]
+
+""" + TAIL
+SPORT_DAYS = {date(2008, 9, 15): OLD_SPORT, date(2024, 3, 22): SPORTY}
+
+
+def test_items_under_a_sport_or_culture_heading_are_stored_with_the_mark_and_not_asked(tmp_path):
+    from vela.causal import prefilter
+
+    model = Model()
+    summary = _run(tmp_path, model, text=_pages(SPORT_DAYS), start=date(2024, 3, 22))
+    prompt = model.prompts[0]
+    assert len(model.prompts) == 1 and len(LINE.findall(prompt)) == 7  # 6 eski madde + "Law and crime" maddesi
+    assert "Grand Prix" not in prompt and "box office" not in prompt and "national team coach" not in prompt
+    assert "tennis player is jailed" in prompt  # başlığı olan madde sadece başlığına göre değerlendirilir
+    rows = wiki_log.read(tmp_path)
+    assert len(rows) == 10 and list(rows["text"])[6].startswith("Carlos Sainz")  # sayfadaki sıra bozulmaz
+    gone = rows[rows["model"] == prefilter.MARK]
+    assert list(gone["category"]) == ["Sports", "Sports", "Arts and culture"]
+    assert set(gone["type"]) == {""} and set(gone["region"]) == {""} and set(gone["important"]) == {"0"}
+    assert set(gone["prompt_version"]) == {wiki_log.PROMPT_VERSION}
+    kept = rows[rows["model"] != prefilter.MARK]
+    assert list(kept["type"])[-1] == "sirket:iflas" and (kept["type"] != "").all()  # etiketler doğru maddeye yazılır
+    assert (summary["items"], summary["filtered"], summary["unlabelled"], summary["calls"]) == (10, 3, 0, 1)
+
+
+def test_item_without_a_heading_is_filtered_by_the_keyword_list(tmp_path):
+    from vela.causal import prefilter
+
+    model = Model()
+    summary = _run(tmp_path, model, text=_pages(SPORT_DAYS), today=date(2008, 9, 20))  # sadece başlıksız eski sayfa
+    assert len(LINE.findall(model.prompts[0])) == 4 and "Federer" not in model.prompts[0]
+    # cümlede sadece spor ve kültür-sanat kalıpları aranır: "weather forecast*" kalıbı kasırga haberini elemesin
+    assert prefilter.category("Weather forecasters warn that Hurricane Ike will reach Texas.") == "hava"
+    assert "Weather forecasters warn" in model.prompts[0]
+    rows = wiki_log.read(tmp_path)
+    assert list(rows["model"] == prefilter.MARK) == [False, False, False, True, False] and summary["filtered"] == 1
+
+
+def test_batch_path_filters_the_same_items_and_writes_the_answer_to_the_items_that_were_asked(tmp_path, monkeypatch):
+    from vela.causal import prefilter
+
+    jobs = Jobs()
+    sent = _submit(tmp_path, jobs, text=_pages(SPORT_DAYS), start=date(2024, 3, 22))
+    (requests,) = jobs.sent.values()
+    assert sent["requests"] == 1 and len(LINE.findall(requests[0][1])) == 7 and "Grand Prix" not in requests[0][1]
+    jobs.finish("batches/is-1")
+    got = wiki_log.collect(tmp_path, jobs, text=_pages(SPORT_DAYS))
+    assert (got["items"], got["filtered"], got["unlabelled"], got["failed_groups"]) == (10, 3, 0, 0)
+    rows = wiki_log.read(tmp_path)
+    assert list(rows[rows["model"] == prefilter.MARK]["category"]) == ["Sports", "Sports", "Arts and culture"]
+    assert list(rows[rows["model"] != prefilter.MARK]["type"])[-1] == "sirket:iflas"
+    # kural dosyası gönderimle toplama arasında değişse de parası ödenmiş cevap atılmaz: hangi maddelerin sorulmadığı iş
+    # listesinde durur, etiketler gönderilen maddelere yazılır
+    other, later = tmp_path / "degisen", Jobs()
+    _submit(other, later, text=_pages(SPORT_DAYS), start=date(2024, 3, 22))
+    assert wiki_log.read_jobs(other)["jobs"][0]["groups"][0]["skipped"] == [6, 7, 8]
+    later.finish("batches/is-1")
+    monkeypatch.setattr(prefilter, "heading", lambda name, **options: "")
+    changed = wiki_log.collect(other, later, text=_pages(SPORT_DAYS))
+    assert (changed["items"], changed["filtered"], changed["unlabelled"], changed["failed_groups"]) == (10, 3, 0, 0)
+    assert list(wiki_log.read(other)[lambda rows: rows["model"] != prefilter.MARK]["type"])[-1] == "sirket:iflas"
+
+
+def test_day_whose_items_are_all_filtered_needs_no_model_call_and_is_not_sent_as_a_batch_request(tmp_path):
+    from vela.causal import prefilter
+
+    pages, model = _pages({date(2024, 3, 21): ONLY_SPORT}), Model()
+    jobs = Jobs()
+    sent = _submit(tmp_path / "batch", jobs, text=pages, start=date(2024, 3, 21))
+    assert (sent["jobs"], sent["requests"], sent["unasked_days"], sent["error"]) == (0, 0, 1, "") and jobs.sent == {}
+    assert wiki_log.read_jobs(tmp_path / "batch")["jobs"] == []  # gün bekler: eşzamanlı çalışma modelsiz yazar
+    summary = _run(tmp_path, model, text=pages, start=date(2024, 3, 21))
+    assert model.prompts == [] and (summary["days"], summary["items"], summary["filtered"], summary["calls"]) == (1, 1, 1, 0)
+    assert list(wiki_log.read(tmp_path)["model"]) == [prefilter.MARK]
+
+
+def test_main_does_nothing_when_the_filter_rules_cannot_be_read(tmp_path, monkeypatch, capsys):
+    from vela.causal import prefilter
+
+    def broken(path=None):
+        raise ValueError("on_filtre.csv satır 3: geçersiz kural")
+
+    called = []
+    monkeypatch.setattr(prefilter, "load", broken)
+    monkeypatch.setattr("vela.research.keys.load_keys", lambda *a, **k: called.append("anahtar") or {"free": "a", "paid": ""})
+    monkeypatch.setattr(wiki_log, "collect", lambda *a, **k: called.append("topla"))
+    monkeypatch.setattr(wiki_log, "update", lambda *a, **k: called.append("sor"))
+    # filtresiz sormak geri alınamayan harcamadır, toplanan cevap da kaymış numarayla yazılamaz: iş bir şey yapmadan kırmızı biter
+    kayit = tmp_path / "wiki"
+    assert wiki_log.main(["--klasor", str(kayit), "--batch"]) == 1
+    assert wiki_log.main(["--klasor", str(kayit)]) == 1
+    assert called == [] and "on_filtre.csv" in capsys.readouterr().out and not kayit.exists()

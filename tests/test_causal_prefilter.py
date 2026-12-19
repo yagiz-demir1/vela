@@ -63,3 +63,17 @@ def test_measure_gives_the_share_of_all_rows_and_of_the_rows_the_model_called_im
     assert got["limit"] == prefilter.LIMIT and got["ok"] is False
     empty = prefilter.measure(pd.DataFrame(columns=["title", "url", "important"]), rules)
     assert (empty["rows"], empty["share"], empty["important_share"], empty["ok"]) == (0, 0.0, 0.0, True)
+
+
+def test_wikipedia_heading_rule_matches_the_whole_heading_only(tmp_path):
+    rules = _rules(tmp_path, ("spor", "wiki", "sports"), ("kultur", "wiki", "arts and culture"),
+                   ("spor", "baslik", "tennis"))
+    assert prefilter.heading("Sports", rules=rules) == "spor"
+    assert prefilter.heading("Arts and Culture", rules=rules) == "kultur"  # büyük-küçük harf farkı sayılmaz
+    assert prefilter.heading("Law and crime", rules=rules) == "" and prefilter.heading("", rules=rules) == ""
+    assert prefilter.heading("Sports and politics", rules=rules) == ""  # başlığın tamamı eşleşmeli
+    assert prefilter.category("Sports", rules=rules) == ""  # başlık kuralı haber başlığına uygulanmaz
+    with pytest.raises(ValueError, match="filtre.csv"):
+        _rules(tmp_path, ("spor", "wiki", "sport*"))
+    assert prefilter.heading("Sports") == "spor" and prefilter.heading("Sport") == "spor"  # depodaki kurallar
+    assert prefilter.heading("Arts and culture") == "kultur" and prefilter.heading("Business and economy") == ""
