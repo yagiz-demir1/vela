@@ -5,7 +5,7 @@ from test_dil import open_in, turkish_leftovers
 
 def open_tab(app):
     app.open()
-    app.strategy_tab("faktor")
+    app.open_market("faktor")  # Yağız 19.12: Piyasa bakışında, Tarayıcı'nın sağında
     app.page.wait_for_function("() => document.querySelectorAll('#faktor-oran option').length >= 9")
 
 
@@ -72,7 +72,7 @@ def test_chosen_start_and_end_are_sent_and_shown_in_the_title(app):
 
 def test_english_factor_tab_shows_no_turkish_text(app):
     open_in(app, "en")
-    app.strategy_tab("faktor")
+    app.open_market("faktor")
     app.page.wait_for_function("() => document.querySelectorAll('#faktor-oran option').length >= 9")
     app.page.select_option("#faktor-liste", "BIST30")
     app.page.select_option("#faktor-oran", "roe")  # sahte fiyatlarda ham kapanış yok: F/K, PD/DD boş
@@ -104,4 +104,17 @@ def test_todays_ranking_lists_stocks_by_current_ratio_without_a_backtest(app):
     assert "Son bilanço" in app.page.inner_text("#faktor-guncel-tablosu thead")
     assert "bugünkü sıralama" in app.page.inner_text("#faktor-guncel-baslik")
     assert "Veri imzası" in app.page.inner_text("#faktor-notlar")
+    assert app.problems == []
+
+
+def test_factor_page_sits_right_of_the_scanner_in_market_view_and_left_the_strategy_menu(app):
+    """Yağız 19.12: "faktör testini piyasa bakışında tarayıcının sağına almak istiyorum"."""
+    app.open()
+    app.open_market("faktor")
+    ids = app.page.eval_on_selector_all("#piyasa-sekmeleri button", "bs => bs.map(b => b.id)")
+    assert ids.index("sayfa-faktor") == ids.index("sayfa-tarayici") + 1
+    assert app.page.is_visible("#faktor") and not app.page.is_visible("#grafik")
+    assert app.page.locator('[data-alt-sekme="faktor"]').count() == 0  # strateji panelinin Diğer menüsünde yok
+    app.page.click("#faktor-geri")
+    app._wait("() => document.body.dataset.sayfa === ''", None, 5_000, "Grafiğe dönülmedi")
     assert app.problems == []

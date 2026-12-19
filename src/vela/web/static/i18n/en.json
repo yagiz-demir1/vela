@@ -2232,7 +2232,6 @@
     "F/K eşiğin üstünde (pahalı)": "P/E above threshold (expensive)",
     "PD/DD eşiğin üstünde (pahalı)": "P/B above threshold (expensive)",
     "FD/FAVÖK eşiğin üstünde (pahalı)": "EV/EBITDA above threshold (expensive)",
-    "Ucuz işaret: geçmiş yüzdeliği %25 ya da altı, sektöre oran 0,8 ya da altı. Pahalı işaret: %75 ya da üstü, 1,25 ya da üstü. En az 1 yıllık geçmiş ve sektörde en az 3 şirket gerekir. Zarar eden şirkette F/K, bankalarda FD/FAVÖK hesaplanmaz. Ucuz görünmek fiyatın yükseleceği, pahalı görünmek düşeceği anlamına gelmez; değer yaklaşımının geçmişte işe yarayıp yaramadığını strateji panelindeki Diğer → Faktör testi ölçer.": "Cheap sign: history percentile 25% or lower, sector ratio 0.8 or lower. Expensive sign: 75% or higher, 1.25 or higher. Needs at least 1 year of history and at least 3 companies in the sector. P/E is not computed for loss-making companies, EV/EBITDA not for banks. Looking cheap does not mean the price will rise, nor looking expensive that it will fall; Other → Factor test in the strategy panel measures whether the value approach worked in the past.",
     "Bir stratejiyi başka endeks, hisse ve emtialarda test et: tek sembole şansla mı uydu?": "Test a strategy on other indices, stocks and commodities: did it fit one symbol by chance?",
     "Çapraz test": "Cross test",
     "Çapraz test: strateji başka sembollerde de çalışıyor mu?": "Cross test: does the strategy also work on other symbols?",
@@ -2762,7 +2761,6 @@
     "Bugünkü sıralama hesaplanıyor… (ilk seferde hisselerin verisi indirilir)": "Computing today's ranking… (the stocks' data is downloaded the first time)",
     "Son bilanço": "Last balance sheet",
     "Oranın dayandığı son açıklanmış bilanço döneminin sonu": "End of the latest published balance-sheet period the ratio is based on",
-    "Toplu test, strateji karması, faktör testi ve karşılaştırma": "Batch test, strategy mix, factor test and comparison",
     "Strateji panelindeki her test (tek sembol, toplu test) kendiliğinden buraya kaydedilir. Toplu testte portföy özeti saklanır.": "Every test in the strategy panel (single symbol, batch test) is saved here automatically. For a batch test the portfolio summary is kept.",
     "Giriş doğru olduğu gün pozisyon açılır, çıkış doğru olduğu gün kapanır; arada pozisyon korunur. \"Yukarı keser\": dün altındaydı, bugün üstünde. Göstergelerin uzunlukları ve eşikler kodda parametre olur (Strateji atölyesi → Parametre arama sekmesinde denenebilir). Kod editöre yazılır; test etmek için \"Test et\"e bas.": "A position opens on the day the entry is true and closes on the day the exit is true; in between it is held. \"Crosses above\": below yesterday, above today. Indicator lengths and thresholds become parameters in the code (you can try them in Strategy workshop → Parameter search). The code is written into the editor; press \"Run test\" to test it.",
     "Sonuçlar (en iyi Sharpe üstte; 3'ten az işlemli kombinasyonlar en iyi sayılmaz)": "Results (best Sharpe on top; combinations with fewer than 3 trades are never ranked best)",
@@ -2777,7 +2775,9 @@
     "2. Her sayı için başlangıç, bitiş ve adım yaz, test edilecek sembolleri seç, \"▶ Aramayı başlat\"a bas.": "2. Enter start, stop and step for each number, choose the symbols to test and press \"▶ Start search\".",
     "3. Sonuçlar en iyi Sharpe üstte sıralanır. 3'ten az işlemli kombinasyonlar \"İşlem yok\" yazar, en iyi sayılmaz.": "3. Results are sorted with the best Sharpe on top. Combinations with fewer than 3 trades show \"No trades\" and are never ranked best.",
     "4. İki parametre değiştiyse sağlamlık haritası çıkar: en iyi ayar komşularında da iyiyse kural daha sağlamdır; ◆ sağlam bölgenin ortası. Her kombinasyon bir deneme sayılır.": "4. If two parameters vary, a robustness map appears: if the best setting is also good at its neighbours the rule is more robust; ◆ is the middle of the robust region. Every combination counts as a trial.",
-    "2. Her test (tek sembol, toplu test) buraya kendiliğinden kaydedilir.": "2. Every test (single symbol, batch test) is saved here automatically."
+    "2. Her test (tek sembol, toplu test) buraya kendiliğinden kaydedilir.": "2. Every test (single symbol, batch test) is saved here automatically.",
+    "Ucuz işaret: geçmiş yüzdeliği %25 ya da altı, sektöre oran 0,8 ya da altı. Pahalı işaret: %75 ya da üstü, 1,25 ya da üstü. En az 1 yıllık geçmiş ve sektörde en az 3 şirket gerekir. Zarar eden şirkette F/K, bankalarda FD/FAVÖK hesaplanmaz. Ucuz görünmek fiyatın yükseleceği, pahalı görünmek düşeceği anlamına gelmez; değer yaklaşımının geçmişte işe yarayıp yaramadığını Piyasa bakışı → Faktör testi ölçer.": "Cheap sign: history percentile 25% or lower, sector ratio 0.8 or lower. Expensive sign: 75% or higher, 1.25 or higher. Needs at least 1 year of history and at least 3 companies in the sector. P/E is not computed for loss-making companies, EV/EBITDA not for banks. Looking cheap does not mean the price will rise, nor looking expensive that it will fall; Market view → Factor test measures whether the value approach worked in the past.",
+    "Toplu test, strateji karması ve karşılaştırma": "Batch test, strategy mix and comparison"
   },
   "scoped": {
     "#ayarlar-tema": {
