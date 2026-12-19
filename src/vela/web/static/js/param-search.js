@@ -150,23 +150,29 @@ async function loadStrategies() {
   await chooseStrategy();
 }
 
+let chooseTurn = 0; // 19.12: sayfa açılırken yükleme ile kullanıcının seçimi aynı anda sürebilir; sadece sonuncusu çizer
+
 async function chooseStrategy() {
+  const turn = ++chooseTurn;
   const value = $('parametre-strateji').value;
   try { localStorage.setItem(CHOICE_KEY, value); } catch { /* seçim bu oturumda geçerli */ }
+  let code = '';
+  let params = {};
   try {
-    page.code = value === EDITOR ? page.getEditorCode() : (await fetchSavedStrategy(value)).code;
+    code = value === EDITOR ? page.getEditorCode() : (await fetchSavedStrategy(value)).code;
   } catch (error) {
-    page.code = '';
-    setStatus(error.message, 'hata');
+    if (turn === chooseTurn) setStatus(error.message, 'hata');
   }
-  page.params = {};
-  if (page.code) {
+  if (code) {
     try {
-      page.params = (await postCodeParams(page.code)).params; // sunucu arama motoruyla aynı okur (G-829)
+      params = (await postCodeParams(code)).params; // sunucu arama motoruyla aynı okur (G-829)
     } catch (error) {
-      setStatus(error.message, 'hata');
+      if (turn === chooseTurn) setStatus(error.message, 'hata');
     }
   }
+  if (turn !== chooseTurn) return; // eski seçimin cevabı: yeni seçimin tablosunu (ve girilen aralıkları) silmez
+  page.code = code;
+  page.params = params;
   renderParams();
 }
 

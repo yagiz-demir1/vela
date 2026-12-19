@@ -9,10 +9,15 @@ kötü N hisseyi eşit ağırlıkla tut, dönem başında yeniden dengele; liste
 - Endeks listesinde eski üyeler de okunur ve her hisse sadece üye olduğu günlerde sıralanır (`membership.py`). Üyelik
   geçmişi olmayan dönem ya da endeks olmayan liste için hayatta kalma uyarısı döner (`survivorship`).
 - Sadece geliştirme dönemi (final dönemi açılmaz); her test bir deneme sayılır (kaynak "ekran").
+- G-840 (Yağız 19.12, iki bilgisayarda aynı ayarla farklı sonuç): cevapta `veri` (hisselerin finansal veri kaynağı,
+  Yahoo'ya düşenler, veri paketi/anahtar durumu) ve fiyat ile oran tablolarının kısa imzası döner. İki bilgisayarda
+  imzalar aynıysa sonuç da aynıdır; değilse farkın nedeni kaynak satırında görünür.
 - Maliyet (sabit, piyasaya göre, hacme göre), ölçüm para birimi ve nakit faizi varsayımları portföy hesabındaki
   yardımcılarla; açığa satış, ödünç ve tavan/taban kuralı yok (sadece alım, ayda bir işlem).
 """
 
+import hashlib
+import re
 from typing import Callable, Literal
 
 import numpy as np
@@ -50,6 +55,60 @@ class FactorTest(BaseModel):
     every: Literal["ay", "ceyrek", "yil"] = "ay"
     cost_bps: float = Field(default=10.0, ge=0, le=500)
     assumptions: Assumptions = Assumptions()
+
+
+SOURCE_NOTE = re.compile(r"^Finansal veri \((?P<source>.+)\): \d{4}-\d{2}-\d{2} gününden")
+MISSING_NOTE = "için finansal veri bulunamadı"
+
+
+def _signature(frame: pd.DataFrame) -> str:
+    """Tablonun kısa imzası (8 harf): aynı semboller, günler ve değerler (6 basamak) → aynı imza, her bilgisayarda."""
+    frame = frame.reindex(columns=sorted(frame.columns)).astype(float).round(6)
+    hashed = pd.util.hash_pandas_object(frame.T.reset_index(drop=True).T, index=True).to_numpy()
+    names = "|".join(frame.columns).encode("utf-8")
+    return hashlib.sha256(names + hashed.tobytes()).hexdigest()[:8]
+
+
+def data_summary(warnings: dict[str, list[str]], symbols, closes: pd.DataFrame, values: pd.DataFrame) -> dict:
+    """Testin hangi veriyle yapıldığı (G-840): finansal kaynak sayıları, Yahoo'ya düşen ve finansalı olmayan hisseler,
+    veri paketi durumu ve imzalar."""
+    from vela.data import pack_sync
+
+    sources: dict[str, int] = {}
+    yahoo, missing = [], []
+    for symbol in sorted(symbols):
+        notes = warnings.get(symbol, [])
+        found = next((m.group("source") for m in map(SOURCE_NOTE.match, notes) if m), None)
+        if found is None:
+            if any(MISSING_NOTE in note for note in notes):
+                missing.append(symbol)
+            continue
+        sources[found] = sources.get(found, 0) + 1
+        if found.startswith("Yahoo"):  # Yahoo yaklaşık son 4 yılı verir (uzun kaynak: İş Yatırım, SEC)
+            yahoo.append(symbol)
+    try:
+        status = pack_sync.status()
+    except Exception:  # noqa: BLE001 (bozuk paket dosyası: durum bilinmiyor)
+        status = {}
+    return {"finansal": dict(sorted(sources.items())), "yahoo": yahoo, "eksik": missing,
+            "paket": {"anahtar": bool(status.get("anahtar")), "tarih": status.get("tarih")},
+            "imza": {"fiyat": _signature(closes), "finansal": _signature(values)}}
+
+
+def data_notes(data: dict) -> list[str]:
+    notes = []
+    if not data["paket"]["anahtar"]:
+        notes.append("Bu bilgisayarda veri anahtarı yok: fiyatlar ve finansallar veri paketi yerine canlı kaynaklardan "
+                     "geldi; anahtarı olan bilgisayardaki sonuçtan farklı çıkabilir.")
+    if data["yahoo"]:
+        shown = ", ".join(data["yahoo"][:10]) + (" …" if len(data["yahoo"]) > 10 else "")
+        notes.append(f"{len(data['yahoo'])} hissenin finansalları Yahoo'dan geldi (yaklaşık son 4 yıl; öncesinde "
+                     f"sıralamaya girmedi): {shown}.")
+    sources = ", ".join(f"{name}: {count}" for name, count in data["finansal"].items()) or "–"
+    notes.append(f"Finansal veri kaynağı: {sources}.")
+    notes.append(f"Veri imzası: fiyat {data['imza']['fiyat']}, finansal {data['imza']['finansal']}. İki bilgisayarda "
+                 "aynı ayarla imzalar aynıysa sonuç da aynıdır.")
+    return notes
 
 
 def _day(value) -> str:
@@ -216,6 +275,9 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
         if real_info is None:
             notes.append(real_note)
 
+        data = data_summary(loaded.warnings, closes.columns, window, values.loc[picks.index])
+        notes += data_notes(data)
+
         first_day, last_day = _day(window.index[0]), _day(window.index[-1])
         log_trial(results_db, {"ticker": body.universe, "strategy": f"faktor:{body.factor}",
                                "params": {"yon": direction, "n": body.n, "siklik": body.every},
@@ -235,7 +297,7 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
             "survivorship": survivorship,
             "period": "gelistirme", "cutoff": _day(loaded.boundary), "start": first_day, "end": last_day,
             "cost_bps": body.cost_bps, "assumptions": body.assumptions.model_dump(),
-            "notes": notes, "errors": errors, "failed": loaded.failed,
+            "notes": notes, "errors": errors, "failed": loaded.failed, "veri": data,
             "trials": count_trials(results_db, "gelistirme", source="ekran"),
         }
 

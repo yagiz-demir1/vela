@@ -6161,3 +6161,16 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Dokunulacak dosyalar:** `src/vela/web/static/index.html`, `src/vela/web/static/js/param-search.js` (yeni), `src/vela/web/static/js/research-symbols.js`, `src/vela/web/static/js/research.js`, `src/vela/web/static/js/pages.js`, `src/vela/web/static/js/app.js`, `src/vela/web/static/css/app.css`, rehber/çeviri dosyaları, testler
 
 **Kapsam dışı:** Kayan pencere (walk-forward) ve sağlamlık haritası (grafik altındaki Tarama'da var).
+
+## [x] G-840: Faktör testi sonucu hangi veriyle yapıldığını ve veri imzasını gösterir
+
+**Hedef:** İki bilgisayarda aynı ayarla farklı sonuç çıkınca nedeni (veri anahtarı yok, Yahoo'ya düşen finansallar, farklı fiyat) ekranda görünür.
+
+**Bitme şartı (test):**
+- Cevapta `veri`: finansal kaynak sayıları, Yahoo'dan gelen ve finansalı olmayan hisseler, paket/anahtar durumu, 8 harflik fiyat ve oran imzası; aynı veride iki çalıştırmanın imzası aynı.
+- Fiyat değişince fiyat imzası değişir, oran imzası (ROE) değişmez.
+- Anahtar yoksa ve Yahoo'ya düşen hisse varsa not yazılır; sekmede "Finansal veri kaynağı" ve "Veri imzası" satırları görünür.
+
+**Dokunulacak dosyalar:** `src/vela/web/factor_api.py`, `src/vela/web/static/i18n/en.json`, `src/vela/web/static/i18n/de.json`, `tests/test_factor_api.py`, `tests/tarayici/test_faktor_testi.py`
+
+**Kapsam dışı:** Veri anahtarını ikinci kullanıcıya dağıtmak; tarih seçimi (G-841).
