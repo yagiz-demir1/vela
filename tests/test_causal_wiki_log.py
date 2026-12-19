@@ -656,6 +656,7 @@ SPORTY = MODERN.replace(TAIL, """;Sports
 """ + TAIL)
 OLD_SPORT = OLD.replace("<!-- All news items above this line -->",
                         "* [[Roger Federer]] wins the [[US Open (tennis)|US Open]] tennis title. [http://x.example/f (BBC)]\n"
+                        "* Weather forecasters warn that [[Hurricane Ike]] will reach Texas. [http://x.example/w (CNN)]\n"
                         "<!-- All news items above this line -->")
 ONLY_SPORT = """{{Current events|year=2024|month=03|day=21|content=
 
@@ -691,12 +692,15 @@ def test_item_without_a_heading_is_filtered_by_the_keyword_list(tmp_path):
 
     model = Model()
     summary = _run(tmp_path, model, text=_pages(SPORT_DAYS), today=date(2008, 9, 20))  # sadece başlıksız eski sayfa
-    assert len(LINE.findall(model.prompts[0])) == 3 and "Federer" not in model.prompts[0]
+    assert len(LINE.findall(model.prompts[0])) == 4 and "Federer" not in model.prompts[0]
+    # cümlede sadece spor ve kültür-sanat kalıpları aranır: "weather forecast*" kalıbı kasırga haberini elemesin
+    assert prefilter.category("Weather forecasters warn that Hurricane Ike will reach Texas.") == "hava"
+    assert "Weather forecasters warn" in model.prompts[0]
     rows = wiki_log.read(tmp_path)
-    assert list(rows["model"] == prefilter.MARK) == [False, False, False, True] and summary["filtered"] == 1
+    assert list(rows["model"] == prefilter.MARK) == [False, False, False, True, False] and summary["filtered"] == 1
 
 
-def test_batch_path_filters_the_same_items_and_checks_the_answer_against_the_asked_ones(tmp_path, monkeypatch):
+def test_batch_path_filters_the_same_items_and_writes_the_answer_to_the_items_that_were_asked(tmp_path, monkeypatch):
     from vela.causal import prefilter
 
     jobs = Jobs()
@@ -709,13 +713,16 @@ def test_batch_path_filters_the_same_items_and_checks_the_answer_against_the_ask
     rows = wiki_log.read(tmp_path)
     assert list(rows[rows["model"] == prefilter.MARK]["category"]) == ["Sports", "Sports", "Arts and culture"]
     assert list(rows[rows["model"] != prefilter.MARK]["type"])[-1] == "sirket:iflas"
-    # kural dosyası gönderimle toplama arasında değişirse numaralar kayar: cevap yazılmaz, gün yeniden gönderilir
+    # kural dosyası gönderimle toplama arasında değişse de parası ödenmiş cevap atılmaz: hangi maddelerin sorulmadığı iş
+    # listesinde durur, etiketler gönderilen maddelere yazılır
     other, later = tmp_path / "degisen", Jobs()
     _submit(other, later, text=_pages(SPORT_DAYS), start=date(2024, 3, 22))
+    assert wiki_log.read_jobs(other)["jobs"][0]["groups"][0]["skipped"] == [6, 7, 8]
     later.finish("batches/is-1")
     monkeypatch.setattr(prefilter, "heading", lambda name, **options: "")
     changed = wiki_log.collect(other, later, text=_pages(SPORT_DAYS))
-    assert changed["failed_groups"] == 1 and "değişti" in changed["error"] and changed["items"] == 0
+    assert (changed["items"], changed["filtered"], changed["unlabelled"], changed["failed_groups"]) == (10, 3, 0, 0)
+    assert list(wiki_log.read(other)[lambda rows: rows["model"] != prefilter.MARK]["type"])[-1] == "sirket:iflas"
 
 
 def test_day_whose_items_are_all_filtered_needs_no_model_call_and_is_not_sent_as_a_batch_request(tmp_path):

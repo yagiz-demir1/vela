@@ -27,9 +27,11 @@ Kurallar:
   kullanılmaz; tür ve bölge bundan etkilenmez. Aynı örnekte türün elle okunan doğruluğu yaklaşık %90'dır.
 - Ön filtre (G-822, Yağız 18.12): spor ve kültür-sanat maddeleri modele gitmez (`causal.prefilter`, kurallar
   `veri/haber/on_filtre.csv`). Sayfa başlığı olan madde (2010 ve sonrası) sadece başlığına göre elenir (";Sports",
-  ";Arts and culture"); başlıksız eski madde cümlesindeki anahtar kelimeyle. Elenen madde silinmez: kayda türsüz,
-  önemsiz ve `model` sütununda `prefilter.MARK` ile girer (kural düzelirse yeniden sorulabilsin). Etiketsiz payı
-  (`MAX_UNLABELLED`) sadece sorulan maddeler üzerinden hesaplanır; bütün maddeleri elenen gün model çağrılmadan yazılır.
+  ";Arts and culture"); başlıksız eski madde cümlesindeki anahtar kelimeyle, sadece spor ve kültür-sanat kalıplarıyla
+  (`KEYWORD_TOPICS`). Elenen madde silinmez: kayda türsüz, önemsiz ve `model` sütununda `prefilter.MARK` ile girer
+  (kural düzelirse yeniden sorulabilsin). Etiketsiz payı (`MAX_UNLABELLED`) sadece sorulan maddeler üzerinden
+  hesaplanır; bütün maddeleri elenen gün model çağrılmadan yazılır. Batch'te sorulmayan maddelerin sırası iş listesine
+  yazılır (`skipped`): kural dosyası sonradan değişse de parası ödenmiş cevap gönderilen maddelere yazılır.
 - Metin CC BY-SA 4.0'dır (Wikipedia katkıcıları): gösterilirse kaynak ve günün sayfası belirtilir.
 
 Kullanım (iş akışı vela-veri'de): `python -m vela.causal.wiki_log --klasor <klasör> [--bas 2015-01-01] [--cagri N]
@@ -82,6 +84,9 @@ JOB_REQUESTS = 50  # bir batch işindeki en çok istek: süresi dolan işin sonu
 BATCH_TRIES = 2  # bir gün batch'te bu kadar kez sonuçsuz kalırsa kendiliğinden yeniden gönderilmez (sayaç gün başına)
 BATCH_STEPS = ("topla", "gonder")  # `--batch <adım>`: iş akışı toplananları yükledikten sonra gönderir
 BATCH_BOTH = "hepsi"
+# Başlıksız (2010 öncesi) maddenin cümlesinde aranan konular. Hava, yaşam ve magazin kalıpları haber başlığı içindir:
+# Wikipedia cümlesinde "weather forecasters" bir kasırga haberidir. 2010 sonrasında da sadece bu iki konunun başlığı var.
+KEYWORD_TOPICS = ("spor", "kultur")
 COLUMNS = ("date", "category", "topics", "text", "links", "sources", "type", "region", "important", "model",
            "prompt_version")
 CATEGORIES = ("category", "type", "region", "important", "model", "prompt_version")  # az farklı değer: sözlük kodlaması
@@ -163,10 +168,10 @@ def parse_answer(text: str, count: int, codes: set[str]) -> list[dict]:
 
 def _screened(item: dict) -> bool:
     """Ön filtre (G-822): madde modele gitmeyecek mi? Sayfa başlığı olan madde sadece başlığına, başlıksız (eski) madde
-    cümlesindeki anahtar kelimeye göre değerlendirilir."""
+    cümlesindeki anahtar kelimeye göre (`KEYWORD_TOPICS`) değerlendirilir."""
     if item["category"]:
         return bool(prefilter.heading(item["category"]))
-    return bool(prefilter.category(item["text"]))
+    return prefilter.category(item["text"]) in KEYWORD_TOPICS
 
 
 def _asked(items: list[dict]) -> list[dict]:
@@ -174,11 +179,13 @@ def _asked(items: list[dict]) -> list[dict]:
     return [item for item in items if not _screened(item)]
 
 
-def _rows(items: list[dict], answer: str, codes: list[str], model: str) -> list[dict]:
+def _rows(items: list[dict], answer: str, codes: list[str], model: str, skipped: list[int] | None = None) -> list[dict]:
     """Maddeler ve sorulanların (`_asked`) model cevabı → kayıt satırları, sayfadaki sırayla. Elenen madde türsüz ve
     `prefilter.MARK` işaretiyle yazılır. Sorulanlardan etiketsiz kalan `MAX_UNLABELLED` payını aşarsa ValueError
-    (kesilmiş ya da boş cevap: günler yazılmaz, yeniden sorulur). Tek tük atlanan madde türsüz yazılır."""
-    kept = [not _screened(item) for item in items]
+    (kesilmiş ya da boş cevap: günler yazılmaz, yeniden sorulur). Tek tük atlanan madde türsüz yazılır.
+    `skipped`: batch'te gönderim sırasında elenen maddelerin sırası (0'dan); verilirse filtre yeniden uygulanmaz."""
+    kept = [not _screened(item) for item in items] if skipped is None else [
+        position not in skipped for position in range(len(items))]
     labels = parse_answer(answer, sum(kept), set(codes))
     missing = sum(1 for label in labels if not label["type"])
     if missing > sum(kept) * MAX_UNLABELLED:
@@ -412,7 +419,7 @@ def update(folder: str | os.PathLike, make_ask: Callable[[], Callable[..., str]]
 
 
 def read_jobs(folder: str | os.PathLike) -> dict:
-    """Sonucu beklenen batch işleri: `{"jobs": [{name, model, sent, prompt_version, groups: [{key, days, digest}]}],
+    """Sonucu beklenen batch işleri: `{"jobs": [{name, model, sent, prompt_version, groups: [{key, days, digest, skipped}]}],
     "tries": {gün: batch'te sonuçsuz kalma sayısı}}`. Dosya yoksa boş; okunamıyorsa `Corrupt` (işlerin adı
     kaybolursa parası ödenen sonuçlar toplanamaz: sessizce boş sayılmaz)."""
     path = Path(folder) / JOBS_FILE
@@ -434,8 +441,7 @@ def _busy(state: dict) -> frozenset[str]:
 
 
 def _digest(items: list[dict]) -> str:
-    """İsteme giren (sorulan) maddelerin özeti: cevap numarayla verilir; sayfa ya da ön filtre kuralları sonradan
-    değiştiyse cevap o maddelere ait değildir."""
+    """Günlerin maddelerinin özeti: cevap numarayla verilir; sayfa sonradan değiştiyse cevap o maddelere ait değildir."""
     listed = [[item["day"].isoformat(), item["category"], item["text"]] for item in items]
     return hashlib.sha256(json.dumps(listed, ensure_ascii=False).encode("utf-8")).hexdigest()
 
@@ -446,8 +452,9 @@ def submit(folder: str | os.PathLike, client, *, text: Callable[[str], str] | No
     `JOB_REQUESTS` istek; her işin adı ve günleri gönderilir gönderilmez `JOBS_FILE`'a yazılır. Kayıtta olan ve sonucu
     beklenen günler gönderilmez; `BATCH_TRIES` kez sonuçsuz kalan gün de gönderilmez (`stuck_days`). Gönderim
     reddedilirse durulur (`error`), kalan günler sonraki çalışmaya kalır. İstem sadece sorulacak maddeleri taşır
-    (`_asked`); bütün maddeleri elenen günler gönderilmez ve burada yazılmaz (`unasked_days`: iş akışı gönderme adımında
-    kayıt yüklemez; bu günleri eşzamanlı çalışma model çağırmadan yazar).
+    (`_asked`); elenenlerin sırası işin kaydına yazılır (`skipped`). Bütün maddeleri elenen günler gönderilmez ve
+    burada yazılmaz (`unasked_days`: iş akışı gönderme adımında kayıt yüklemez; bu günleri eşzamanlı çalışma model
+    çağırmadan yazar).
     Döner: `{start, jobs, names, requests, days, items, in_batch, stuck_days, unasked_days, pending_days, repaired,
     error}`."""
     root = Path(folder)
@@ -477,9 +484,10 @@ def submit(folder: str | os.PathLike, client, *, text: Callable[[str], str] | No
     for part in parts if max_jobs is None else parts[:max(max_jobs, 0)]:
         requests, listed = [], []
         for number, group in enumerate(part):
-            items = _asked([item for day in group for item in waiting[day]])
-            requests.append((f"g{number}", build_prompt(items, catalog), schema(codes)))
-            listed.append({"key": f"g{number}", "days": [day.isoformat() for day in group], "digest": _digest(items)})
+            items = [item for day in group for item in waiting[day]]
+            requests.append((f"g{number}", build_prompt(_asked(items), catalog), schema(codes)))
+            listed.append({"key": f"g{number}", "days": [day.isoformat() for day in group], "digest": _digest(items),
+                           "skipped": [position for position, item in enumerate(items) if _screened(item)]})
         try:
             name = client.send(requests, f"wiki {part[0][0].isoformat()} {part[-1][-1].isoformat()}")
         except Exception as error:  # noqa: BLE001 — reddedilen gönderim öncekileri bozmaz; günler bekler
@@ -557,9 +565,10 @@ def collect(folder: str | os.PathLike, client, *, text: Callable[[str], str] | N
                     raise ValueError(f"cevap yok ({(answer or {}).get('error', 'iş bitti ama cevap gelmedi')})")
                 if job.get("prompt_version") != PROMPT_VERSION:
                     raise ValueError("istem sürümü gönderildikten sonra değişti")
-                if _digest(_asked(items)) != group.get("digest"):
-                    raise ValueError("sayfa ya da ön filtre gönderildikten sonra değişti")
-                rows.extend(_rows(items, answer["text"], codes, str(job.get("model") or "")))
+                if _digest(items) != group.get("digest"):
+                    raise ValueError("sayfa gönderildikten sonra değişti")
+                rows.extend(_rows(items, answer["text"], codes, str(job.get("model") or ""),
+                                  skipped=list(group.get("skipped") or [])))
             except ValueError as error:
                 out["failed_groups"] += 1
                 out["error"] = out["error"] or f"{group['days'][0]}: {error}"[:300]
