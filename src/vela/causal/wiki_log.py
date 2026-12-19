@@ -74,7 +74,7 @@ MANIFEST = "wiki-olaylar-liste.json"
 SUMMARY_FILE = "wiki-olay-ozet.json"
 JOBS_FILE = "wiki-olaylar-batch.json"  # G-815: gönderilmiş, sonucu beklenen batch işleri (kayıtla birlikte sürümde durur)
 JOB_REQUESTS = 50  # bir batch işindeki en çok istek: süresi dolan işin sonucu olmaz, kayıp bununla sınırlı kalsın
-BATCH_TRIES = 2  # bir isteğin günleri batch'te bu kadar kez sonuçsuz kalırsa kendiliğinden yeniden gönderilmez
+BATCH_TRIES = 2  # bir gün batch'te bu kadar kez sonuçsuz kalırsa kendiliğinden yeniden gönderilmez (sayaç gün başına)
 BATCH_STEPS = ("topla", "gonder")  # `--batch <adım>`: iş akışı toplananları yükledikten sonra gönderir
 BATCH_BOTH = "hepsi"
 COLUMNS = ("date", "category", "topics", "text", "links", "sources", "type", "region", "important", "model",
@@ -380,7 +380,7 @@ def update(folder: str | os.PathLike, make_ask: Callable[[], Callable[..., str]]
 
 def read_jobs(folder: str | os.PathLike) -> dict:
     """Sonucu beklenen batch işleri: `{"jobs": [{name, model, sent, prompt_version, groups: [{key, days, digest}]}],
-    "tries": {isteğin ilk günü: sonuçsuz kalma sayısı}}`. Dosya yoksa boş; okunamıyorsa `Corrupt` (işlerin adı
+    "tries": {gün: batch'te sonuçsuz kalma sayısı}}`. Dosya yoksa boş; okunamıyorsa `Corrupt` (işlerin adı
     kaybolursa parası ödenen sonuçlar toplanamaz: sessizce boş sayılmaz)."""
     path = Path(folder) / JOBS_FILE
     if not path.is_file():
@@ -410,7 +410,7 @@ def submit(folder: str | os.PathLike, client, *, text: Callable[[str], str] | No
            today: date | None = None, max_jobs: int | None = None) -> dict:
     """Bekleyen günleri batch işleri olarak gönderir (`client`: `research.batch.Client`). İş başına en çok
     `JOB_REQUESTS` istek; her işin adı ve günleri gönderilir gönderilmez `JOBS_FILE`'a yazılır. Kayıtta olan ve sonucu
-    beklenen günler gönderilmez; `BATCH_TRIES` kez sonuçsuz kalan istek de gönderilmez (`stuck_days`). Gönderim
+    beklenen günler gönderilmez; `BATCH_TRIES` kez sonuçsuz kalan gün de gönderilmez (`stuck_days`). Gönderim
     reddedilirse durulur (`error`), kalan günler sonraki çalışmaya kalır.
     Döner: `{start, jobs, names, requests, days, items, in_batch, stuck_days, pending_days, repaired, error}`."""
     root = Path(folder)
@@ -425,13 +425,14 @@ def submit(folder: str | os.PathLike, client, *, text: Callable[[str], str] | No
     if manifest.get("start") != min(first, kept).isoformat():  # kapsam sonuç gelmeden de kayıtta dursun
         manifest["start"] = min(first, kept).isoformat()
         _write_manifest(root, manifest)
+    # Sayaç gün başınadır: gruplar her çalışmada yeniden kurulur, takılan gün başka günleri de bekletmesin.
+    stuck = [day for day in waiting if int(state["tries"].get(day.isoformat(), 0)) >= BATCH_TRIES]
+    waiting = {day: items for day, items in waiting.items() if day not in stuck}
     groups = _batches(waiting)
-    stuck = [group for group in groups if int(state["tries"].get(group[0].isoformat(), 0)) >= BATCH_TRIES]
-    groups = [group for group in groups if group not in stuck]
     catalog = events.news_catalog()
     codes = [row["type"] for row in catalog]
     out = {"start": first.isoformat(), "jobs": 0, "names": [], "requests": 0, "days": 0, "items": 0,
-           "in_batch": len(busy), "stuck_days": sum(len(group) for group in stuck), "repaired": repaired, "error": ""}
+           "in_batch": len(busy), "stuck_days": len(stuck), "repaired": repaired, "error": ""}
     parts = [groups[position:position + JOB_REQUESTS] for position in range(0, len(groups), JOB_REQUESTS)]
     for part in parts if max_jobs is None else parts[:max(max_jobs, 0)]:
         requests, listed = [], []
@@ -452,7 +453,7 @@ def submit(folder: str | os.PathLike, client, *, text: Callable[[str], str] | No
         out["requests"] += len(part)
         out["days"] += sum(len(group) for group in part)
         out["items"] += sum(len(waiting[day]) for group in part for day in group)
-    out["pending_days"] = len(waiting) - out["days"] - out["stuck_days"]
+    out["pending_days"] = len(waiting) - out["days"]
     return out
 
 
@@ -509,7 +510,8 @@ def collect(folder: str | os.PathLike, client, *, text: Callable[[str], str] | N
             except ValueError as error:
                 out["failed_groups"] += 1
                 out["error"] = out["error"] or f"{group['days'][0]}: {error}"[:300]
-                state["tries"][group["days"][0]] = int(state["tries"].get(group["days"][0], 0)) + 1
+                for day in group["days"]:
+                    state["tries"][day] = int(state["tries"].get(day, 0)) + 1
         if rows:
             written.update(_store(root, manifest, rows))
         state["jobs"].remove(job)

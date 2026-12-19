@@ -40,14 +40,15 @@ TIMEOUT = 120
 
 
 def _answer(entry: dict) -> dict:
-    """Bir isteğin sonucu: `{"text", "finish", "counts"}` ya da `{"error"}`."""
+    """Bir isteğin sonucu: `{"text", "finish", "counts"}` ya da `{"error"}` (metni olmayan cevap ücretlendiyse
+    `counts` onda da vardır: deftere girer)."""
     data = entry.get("response")
     if entry.get("error") or not isinstance(data, dict):
         return {"error": json.dumps(entry.get("error") or "cevap yok", ensure_ascii=False)[:300]}
     try:
         text = gemini._text(data)
     except ModelError as error:
-        return {"error": str(error)}
+        return {"error": str(error), "counts": data.get("usageMetadata") or {}}
     candidate = (data.get("candidates") or [{}])[0] or {}
     return {"text": text, "finish": candidate.get("finishReason", ""), "counts": data.get("usageMetadata") or {}}
 
@@ -132,8 +133,15 @@ class Client:
             inline = inline.get("inlinedResponses")
         file = holder.get("fileName") or holder.get("responsesFile")
         if not inline and isinstance(file, str) and FILE_NAME.fullmatch(file):
-            lines = self._open(FILE_URL.format(name=file)).decode("utf-8", "replace").splitlines()
+            try:
+                lines = self._open(FILE_URL.format(name=file)).decode("utf-8", "replace").splitlines()
+            except LookupError as error:  # sonuç dosyası artık yok: iş sonuçsuz bitmiş sayılır, günleri yeniden gönderilir
+                return {**found, "state": MISSING, "error": f"sonuç dosyası bulunamadı: {error}"}
             inline = [json.loads(line) for line in lines if line.strip()]
+        if not inline and state == FINISHED[0]:
+            # Başarıyla biten işin cevabı vardır; bulunamıyorsa biçim beklenenden farklıdır. Boş sonuç gibi dönülürse
+            # çağıran işi listeden çıkarır ve parası ödenmiş cevaplar kaybolur: iş okunamadı sayılır, listede kalır.
+            raise ModelError(f"Gemini batch işi bitti ama cevap yeri okunamadı (alanlar: {sorted(holder)[:8]}).")
         for position, entry in enumerate(inline or []):
             if not isinstance(entry, dict):
                 continue

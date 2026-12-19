@@ -496,6 +496,19 @@ def test_group_with_too_many_unlabelled_items_is_not_stored_and_is_sent_again_a_
     assert _run(tmp_path, Model())["days"] == 1  # eşzamanlı yol o günü yine sınıflayabilir
 
 
+def test_failed_tries_are_counted_per_day_so_regrouping_does_not_reset_or_spread_them(tmp_path, monkeypatch):
+    jobs = Jobs()
+    _submit(tmp_path, jobs)  # iki gün tek istekte
+    jobs.finish("batches/is-1", spoil={"g0"})
+    assert wiki_log.collect(tmp_path, jobs, text=_pages())["failed_groups"] == 1
+    monkeypatch.setattr(wiki_log, "BATCH", 6)  # gruplar her çalışmada yeniden kurulur: bu kez her gün ayrı istek
+    assert _submit(tmp_path, jobs)["requests"] == 2
+    jobs.finish("batches/is-2", spoil={"g0", "g1"})
+    assert wiki_log.collect(tmp_path, jobs, text=_pages())["failed_groups"] == 2
+    stuck = _submit(tmp_path, jobs)  # iki gün de ikişer kez sonuçsuz kaldı: hangi grupta olduklarına bakılmaz
+    assert (stuck["jobs"], stuck["stuck_days"], stuck["pending_days"]) == (0, 2, 0) and len(jobs.sent) == 2
+
+
 def test_dead_or_partial_batch_job_keeps_what_finished_and_the_rest_is_sent_again(tmp_path, monkeypatch):
     monkeypatch.setattr(wiki_log, "BATCH", 6)
     jobs = Jobs()

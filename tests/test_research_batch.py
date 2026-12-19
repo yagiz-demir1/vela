@@ -96,6 +96,33 @@ def test_look_downloads_the_result_file_when_the_answers_are_not_inline():
     assert found["answers"]["g1"]["text"] == "[b]" and "olmadı" in found["answers"]["g0"]["error"]
 
 
+def test_succeeded_job_whose_answers_cannot_be_found_is_an_error_not_an_empty_result():
+    """Biten işin cevap yeri okunamıyorsa (beklenmeyen biçim ya da dosya adı) iş "cevapsız bitti" sayılmaz: çağıran işi
+    listeden çıkarır, parası ödenmiş cevaplar kaybolurdu."""
+    for shape in ({"state": "JOB_STATE_SUCCEEDED"}, {"state": "JOB_STATE_SUCCEEDED", "dest": {"fileName": "files/../x"}},
+                  {"done": True, "metadata": {"state": "JOB_STATE_SUCCEEDED"}, "response": {"yeniAlan": []}}):
+        made, http = client([shape])
+        with pytest.raises(ModelError, match="cevap yeri"):
+            made.look(NAME, ["g0"])
+        assert len(http.requests) == 1  # şüpheli dosya adı adrese girmez
+
+
+def test_result_file_that_is_gone_counts_as_a_missing_job():
+    made, _ = client([{"state": "JOB_STATE_SUCCEEDED", "dest": {"fileName": "files/batch-xyz"}},
+                      http_error(404, {"error": {"code": 404, "message": "File not found."}})])
+    gone = made.look(NAME, ["g0"])  # sonuç dosyası silinmiş (saklama süresi geçmiş): iş listede sonsuza dek kalmasın
+    assert gone["state"] == batch.MISSING and gone["done"] is True and gone["answers"] == {}
+
+
+def test_answer_without_text_still_carries_its_token_counts():
+    usage = {"promptTokenCount": 900, "candidatesTokenCount": 0}
+    lines = [{"response": {"candidates": [], "usageMetadata": usage}, "metadata": {"key": "g0"}}]
+    made, _ = client([{"state": "JOB_STATE_SUCCEEDED", "dest": {"inlinedResponses": lines}}])
+    found = made.look(NAME, ["g0"])["answers"]["g0"]  # engellenen ya da boş cevap da ücretlenir: deftere girmeli
+    assert "text" not in found and "cevap gelmedi" in found["error"] and found["counts"] == usage
+    assert batch.tokens("m1", [found])["m1"]["input"] == 900
+
+
 def test_unfinished_job_has_no_answers_and_a_dead_job_says_why():
     made, _ = client([{"name": NAME, "metadata": {"state": "JOB_STATE_RUNNING"}},
                       {"name": NAME, "state": "JOB_STATE_EXPIRED"},
