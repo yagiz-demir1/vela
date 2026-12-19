@@ -6223,3 +6223,15 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Dokunulacak dosyalar:** `src/vela/research/param_map.py`, `src/vela/web/research_api.py`, `src/vela/web/static/{index.html,css/app.css,i18n/*.json}`, `js/{param-map,param-search,strategy,guide,api}.js`, testler
 
 **Kapsam dışı:** Sunucudaki `/api/strategy/sweep` yolu ve testleri (pazar kuralları, nakit faizi, maliyet testleri onu kullanıyor) durur. Eski taramanın "eğitimde seç, sonraki yılda test et" walk-forward'u taşınmadı (adayların yıllık "Kayan pencere" sütunu duruyor).
+
+## [x] G-851: Faktör testi Piyasa bakışında, Tarayıcı'nın sağında
+
+**Hedef:** Yağız 19.12: "faktör testini piyasa bakışında tarayıcının sağına almak istiyorum". Faktör testi strateji panelinin "Diğer" menüsünden çıkar, Piyasa bakışı şeridinde Tarayıcı'nın sağında ayrı sayfa olur.
+
+**Bitme şartı (test):**
+- Piyasa bakışı şeridinde `sayfa-faktor` düğmesi `sayfa-tarayici`'nin hemen sağında; sayfa açılınca grafik gizlenir, "← Grafik" geri döner.
+- Strateji panelinin "Diğer" menüsünde `faktor` sekmesi yok; faktör testinin bütün eski tarayıcı testleri yeni yerde geçer.
+
+**Dokunulacak dosyalar:** `src/vela/web/static/index.html`, `src/vela/web/static/js/{pages,strategy,strategy-factor}.js`, `src/vela/web/static/css/app.css`, `src/vela/web/static/i18n/{en,de}.json`, `tests/tarayici/{test_faktor_testi,test_parametre_arama,test_sekme_ayarlari}.py`
+
+**Kapsam dışı:** Faktör testinin hesapları; maliyet ve varsayımlar hâlâ strateji panelinin "Test ayarları"ndan okunur.

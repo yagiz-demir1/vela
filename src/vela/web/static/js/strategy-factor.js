@@ -8,6 +8,7 @@ import { fetchFactorRatios, fetchUniverses, postFactorCurrent, postStrategyFacto
 import { decimal, isMissing, isoDay, percent, tone } from './format.js';
 import { $, card, element, setBoxStatus } from './dom.js';
 import { t } from './i18n.js';
+import { bindPageButton, showPage } from './pages.js';
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
 import { chartTheme, themedChart } from './theme.js';
 
@@ -262,7 +263,11 @@ async function runCurrent() {
   }
 }
 
+// 19.12 (Yağız): sekme strateji panelinin "Diğer" menüsünden Piyasa bakışına (Tarayıcı'nın sağına) taşındı. Maliyet
+// ve varsayımlar hâlâ strateji panelinin "Test ayarları"ndan okunur (geçmiş testi için).
 export function setupFactorTab({ getCost }) {
+  bindPageButton('faktor', showFactorTab);
+  $('faktor-geri').addEventListener('click', () => showPage(null));
   $('faktor-guncel-et').addEventListener('click', runCurrent);
   state.getCost = getCost;
   $('faktor-oran').addEventListener('change', defaultDirection);

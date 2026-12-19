@@ -18,6 +18,7 @@ const PAGES = {
   parametre: { section: 'parametre', button: 'sayfa-parametre', group: 'atolye' }, // G-830: parametre arama
   capraz: { section: 'capraz', button: 'sayfa-capraz', group: 'atolye' }, // G-540: çapraz test (fikirlerin sağında)
   tarayici: { section: 'tarayici', button: 'sayfa-tarayici', group: 'piyasa' },
+  faktor: { section: 'faktor', button: 'sayfa-faktor', group: 'piyasa' }, // 19.12: faktör testi (Tarayıcı'nın sağında)
   gecmis: { section: 'gecmis', button: 'sayfa-gecmis', group: 'atolye' }, // G-117: sonuç geçmişi
   piyasa: { section: 'piyasa', button: 'sayfa-piyasa', group: 'piyasa' }, // 06.12: piyasa özeti; 08.12: Piyasa bakışı → Genel bakış
   takvim: { section: 'takvim', button: 'sayfa-takvim', group: 'haberler' }, // 07.12: ekonomik takvim
