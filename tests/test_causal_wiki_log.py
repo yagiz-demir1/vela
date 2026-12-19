@@ -373,3 +373,240 @@ def test_main_records_the_billed_tokens_even_when_the_run_breaks_midway(tmp_path
         wiki_log.main(["--klasor", str(tmp_path / "wiki")])
     ledger = pd.read_csv(tmp_path / "wiki" / spend.WIKI_FILE)
     assert list(ledger["requests"]) == [1] and list(ledger["usd"]) == [0.5]
+
+
+# --- G-815 (Yağız 18.12): doldurma Batch API ile: bir çalışma işi gönderir, sonraki çalışma sonucu toplar ------------------
+
+
+class Jobs:
+    """Sahte Batch istemcisi: gönderilen işleri saklar; `finish` işi bitirir (cevapları `Model` verir)."""
+
+    model = "gemini-test"
+
+    def __init__(self, refuse=None):
+        self.sent, self.status, self.refuse = {}, {}, refuse
+
+    def send(self, requests, title):
+        if self.refuse:
+            raise self.refuse
+        name = f"batches/is-{len(self.sent) + 1}"
+        self.sent[name] = list(requests)
+        return name
+
+    def look(self, name, keys):
+        assert keys == [key for key, _, _ in self.sent[name]]  # anahtarlar gönderildiği sırayla sorulur
+        found = self.status.get(name) or {"state": "JOB_STATE_RUNNING", "done": False, "answers": {}, "error": ""}
+        if isinstance(found, Exception):
+            raise found
+        return found
+
+    def finish(self, name, state="JOB_STATE_SUCCEEDED", skip=(), spoil=()):
+        answers = {key: {"text": "[]" if key in spoil else Model()(prompt), "finish": "",
+                         "counts": {"promptTokenCount": 1000, "candidatesTokenCount": 100}}
+                   for key, prompt, _ in self.sent[name] if key not in skip}
+        self.status[name] = {"state": state, "done": True, "answers": answers, "error": ""}
+
+
+def _submit(folder, jobs, **kwargs):
+    kwargs.setdefault("text", _pages())
+    kwargs.setdefault("start", date(2008, 9, 14))
+    kwargs.setdefault("today", TODAY)
+    return wiki_log.submit(folder, jobs, **kwargs)
+
+
+def _days_sent(jobs, name):
+    return [sorted(set(day for _, day, _, _ in LINE.findall(prompt))) for _, prompt, _ in jobs.sent[name]]
+
+
+def test_submitted_batch_job_is_recorded_and_its_days_are_not_asked_again(tmp_path, monkeypatch):
+    monkeypatch.setattr(wiki_log, "BATCH", 6)  # her gün ayrı istek
+    jobs = Jobs()
+    sent = _submit(tmp_path, jobs)
+    assert (sent["jobs"], sent["requests"], sent["days"], sent["items"], sent["error"]) == (1, 2, 2, 9, "")
+    assert sent["names"] == ["batches/is-1"]  # iş adı çalışma özetinde de görünür (liste dosyası kaybolursa iz kalsın)
+    (job,) = wiki_log.read_jobs(tmp_path)["jobs"]  # işin kimliği ve kapsadığı günler kayıtta
+    assert job["name"] == "batches/is-1" and job["model"] == "gemini-test"
+    assert job["prompt_version"] == wiki_log.PROMPT_VERSION
+    assert [group["days"] for group in job["groups"]] == [["2008-09-15"], ["2024-03-22"]]
+    assert _days_sent(jobs, "batches/is-1") == [["2008-09-15"], ["2024-03-22"]]
+    assert len(wiki_log.read(tmp_path)) == 0  # sonuç gelmeden kayda satır girmez
+    again = _submit(tmp_path, jobs)  # sonuç gelmeden yeniden çalışan iş aynı günleri ikinci kez göndermez
+    assert len(jobs.sent) == 1 and again["jobs"] == 0 and again["in_batch"] == 2
+    model = Model()  # eşzamanlı çalışma da batch'te bekleyen günleri sormaz (aynı güne iki kez para ödenmesin)
+    assert _run(tmp_path, model)["calls"] == 0 and model.prompts == []
+
+
+def test_batch_jobs_are_small_and_a_run_sends_at_most_the_asked_number(tmp_path, monkeypatch):
+    monkeypatch.setattr(wiki_log, "BATCH", 6)
+    monkeypatch.setattr(wiki_log, "JOB_REQUESTS", 1)  # süresi dolan işin kaybı küçük kalsın diye iş küçük tutulur
+    jobs = Jobs()
+    first = _submit(tmp_path, jobs, max_jobs=1)
+    assert first["jobs"] == 1 and first["pending_days"] == 1 and len(jobs.sent) == 1
+    second = _submit(tmp_path, jobs)
+    assert second["jobs"] == 1 and second["pending_days"] == 0 and len(wiki_log.read_jobs(tmp_path)["jobs"]) == 2
+    assert _days_sent(jobs, "batches/is-2") == [["2024-03-22"]]
+
+
+def test_refused_submission_leaves_the_days_waiting_and_says_why(tmp_path):
+    from vela.research.gemini import QuotaExhausted
+
+    sent = _submit(tmp_path, Jobs(refuse=QuotaExhausted("sıra dolu")))
+    assert sent["jobs"] == 0 and "sıra dolu" in sent["error"] and sent["pending_days"] == 2
+    assert wiki_log.read_jobs(tmp_path)["jobs"] == []
+
+
+def test_batch_answers_are_stored_by_the_same_rules_and_the_job_leaves_the_list(tmp_path):
+    jobs, used = Jobs(), []
+    _submit(tmp_path, jobs)
+    waiting = wiki_log.collect(tmp_path, jobs, text=_pages(), used=used)
+    assert waiting["jobs"] == 0 and waiting["running"] == 1 and used == []  # iş sürüyor: beklenir
+    jobs.finish("batches/is-1")
+    got = wiki_log.collect(tmp_path, jobs, text=_pages(), used=used)
+    assert (got["jobs"], got["days"], got["items"], got["unlabelled"], got["important"]) == (1, 2, 9, 0, 4)
+    assert got["failed_groups"] == 0 and got["dead"] == [] and got["running"] == 0
+    assert sorted(got["written"]) == ["wiki-olaylar-2008.parquet", "wiki-olaylar-2024.parquet", wiki_log.MANIFEST]
+    rows = wiki_log.read(tmp_path)  # özet listeyle tutuyor: eşzamanlı yolla aynı dosya ve liste
+    assert len(rows) == 9 and set(rows["model"]) == {"gemini-test"}
+    assert set(rows["prompt_version"]) == {wiki_log.PROMPT_VERSION} and rows.iloc[0]["type"] == "sirket:iflas"
+    assert wiki_log.read_manifest(tmp_path)["start"] == "2008-09-14"  # kaydın kapsamı gönderirken yazılır
+    assert wiki_log.read_jobs(tmp_path)["jobs"] == [] and len(used) == 1 and "counts" in used[0]
+    assert wiki_log.collect(tmp_path, jobs, text=_pages())["jobs"] == 0  # toplanan iş bir daha sorulmaz
+    assert _submit(tmp_path, jobs)["jobs"] == 0 and len(jobs.sent) == 1  # parası ödenmiş günler yeniden gönderilmez
+    (tmp_path / "wiki-olaylar-2008.parquet").write_bytes(b"bozuk")
+    with pytest.raises(wiki_log.Corrupt):  # özeti tutmayan dosya reddedilir (kural değişmedi)
+        wiki_log.read(tmp_path)
+
+
+def test_group_with_too_many_unlabelled_items_is_not_stored_and_is_sent_again_a_limited_number_of_times(
+        tmp_path, monkeypatch):
+    monkeypatch.setattr(wiki_log, "BATCH", 6)
+    jobs = Jobs()
+    _submit(tmp_path, jobs)
+    jobs.finish("batches/is-1", spoil={"g1"})  # 2024 gününün cevabı boş: etiketsiz payı %10'u aşar
+    got = wiki_log.collect(tmp_path, jobs, text=_pages())
+    assert got["days"] == 1 and got["failed_groups"] == 1 and "etiketsiz" in got["error"]
+    assert set(wiki_log.read(tmp_path)["date"]) == {"2008-09-15"}  # öteki günün satırları kaybolmadı
+    again = _submit(tmp_path, jobs)
+    assert again["requests"] == 1 and _days_sent(jobs, "batches/is-2") == [["2024-03-22"]]  # sadece o gün
+    jobs.finish("batches/is-2", spoil={"g0"})
+    assert wiki_log.collect(tmp_path, jobs, text=_pages())["failed_groups"] == 1
+    stuck = _submit(tmp_path, jobs)  # iki kez sonuçsuz kalan gün kendiliğinden üçüncü kez gönderilmez (para yakmasın)
+    assert stuck["jobs"] == 0 and stuck["stuck_days"] == 1 and len(jobs.sent) == 2
+    assert wiki_log.BATCH_TRIES == 2
+    assert _run(tmp_path, Model())["days"] == 1  # eşzamanlı yol o günü yine sınıflayabilir
+
+
+def test_failed_tries_are_counted_per_day_so_regrouping_does_not_reset_or_spread_them(tmp_path, monkeypatch):
+    jobs = Jobs()
+    _submit(tmp_path, jobs)  # iki gün tek istekte
+    jobs.finish("batches/is-1", spoil={"g0"})
+    assert wiki_log.collect(tmp_path, jobs, text=_pages())["failed_groups"] == 1
+    monkeypatch.setattr(wiki_log, "BATCH", 6)  # gruplar her çalışmada yeniden kurulur: bu kez her gün ayrı istek
+    assert _submit(tmp_path, jobs)["requests"] == 2
+    jobs.finish("batches/is-2", spoil={"g0", "g1"})
+    assert wiki_log.collect(tmp_path, jobs, text=_pages())["failed_groups"] == 2
+    stuck = _submit(tmp_path, jobs)  # iki gün de ikişer kez sonuçsuz kaldı: hangi grupta olduklarına bakılmaz
+    assert (stuck["jobs"], stuck["stuck_days"], stuck["pending_days"]) == (0, 2, 0) and len(jobs.sent) == 2
+
+
+def test_dead_or_partial_batch_job_keeps_what_finished_and_the_rest_is_sent_again(tmp_path, monkeypatch):
+    monkeypatch.setattr(wiki_log, "BATCH", 6)
+    jobs = Jobs()
+    _submit(tmp_path, jobs)
+    jobs.finish("batches/is-1", state="JOB_STATE_CANCELLED", skip={"g1"})  # yarıda kalan iş: bir isteğin cevabı var
+    got = wiki_log.collect(tmp_path, jobs, text=_pages())
+    assert got["dead"] == ["batches/is-1 (JOB_STATE_CANCELLED)"] and got["days"] == 1
+    assert set(wiki_log.read(tmp_path)["date"]) == {"2008-09-15"}  # tamamlanan satırlar yazıldı
+    assert wiki_log.read_jobs(tmp_path)["jobs"] == []
+    for number in (2, 3, 4):  # süresi dolan işin sonucu olmaz: günler yeniden gönderilir; bu, günün kusuru sayılmaz
+        assert _submit(tmp_path, jobs)["requests"] == 1
+        jobs.finish(f"batches/is-{number}", state="JOB_STATE_EXPIRED", skip={"g0"})
+        dead = wiki_log.collect(tmp_path, jobs, text=_pages())
+        assert dead["dead"] == [f"batches/is-{number} (JOB_STATE_EXPIRED)"] and dead["days"] == 0
+    assert _days_sent(jobs, "batches/is-4") == [["2024-03-22"]]
+
+
+def test_answer_for_a_page_that_changed_after_sending_is_dropped(tmp_path, monkeypatch):
+    monkeypatch.setattr(wiki_log, "BATCH", 6)
+    jobs = Jobs()
+    _submit(tmp_path, jobs)
+    jobs.finish("batches/is-1")
+    edited = {**DAYS, date(2024, 3, 22): MODERN.replace("kills 12 people", "kills 14 people")}
+    got = wiki_log.collect(tmp_path, jobs, text=_pages(edited))  # cevap eski cümlelerin numaralarına göre verilmişti
+    assert got["days"] == 1 and got["failed_groups"] == 1 and "değişti" in got["error"]
+    assert set(wiki_log.read(tmp_path)["date"]) == {"2008-09-15"}
+
+
+def test_job_whose_status_or_pages_cannot_be_read_stays_in_the_list_and_is_billed_once(tmp_path):
+    from vela.research.gemini import Unreachable
+
+    def no_network(url):
+        raise OSError("ağ yok")
+
+    jobs, used = Jobs(), []
+    _submit(tmp_path, jobs)
+    jobs.status["batches/is-1"] = Unreachable("ulaşmadı")
+    got = wiki_log.collect(tmp_path, jobs, text=_pages(), used=used)
+    assert got["jobs"] == 0 and "ulaşmadı" in got["error"] and len(wiki_log.read_jobs(tmp_path)["jobs"]) == 1
+    assert (got["unread"], got["running"]) == (1, 0)
+    jobs.finish("batches/is-1")
+    got = wiki_log.collect(tmp_path, jobs, text=no_network, used=used)  # cevap geldi ama sayfalar okunamadı
+    assert (got["jobs"], got["unread"]) == (0, 1) and "ağ yok" in got["error"]
+    assert len(wiki_log.read_jobs(tmp_path)["jobs"]) == 1 and used == []  # iş bekler; harcama henüz deftere girmez
+    got = wiki_log.collect(tmp_path, jobs, text=_pages(), used=used)
+    assert (got["jobs"], got["days"], got["unread"]) == (1, 2, 0) and len(used) == 1  # bir kez yazılır, bir kez sayılır
+
+
+def test_main_in_batch_mode_collects_then_sends_and_records_the_spend_at_the_batch_price(tmp_path, monkeypatch):
+    from vela.research import cost, gemini, spend
+
+    order = []
+
+    class Client:
+        def __init__(self, key, model, **options):
+            Client.given = (key, model, options)
+            self.model = model
+
+    def collected(folder, client, *, used=None, **options):
+        order.append("topla")
+        used.append({"text": "[]", "finish": "", "counts": {"promptTokenCount": 1_000_000, "candidatesTokenCount": 250_000}})
+        return {"jobs": 1, "days": 3, "failed_groups": 0, "dead": [], "error": "", "running": 0, "unread": 0}
+
+    def sent(folder, client, **options):
+        order.append("gönder")
+        sent.options = options
+        return {"jobs": 2, "requests": 80, "error": "", "stuck_days": 0, "pending_days": 0}
+
+    monkeypatch.setattr(cost, "PRICES", {gemini.DEFAULT_PAID_MODEL: [(None, 1.0, 4.0)]})
+    monkeypatch.setattr("vela.research.batch.Client", Client)
+    monkeypatch.setattr("vela.research.keys.load_keys", lambda *a, **k: {"free": "anahtar", "paid": ""})
+    monkeypatch.setattr(wiki_log, "collect", collected)
+    monkeypatch.setattr(wiki_log, "submit", sent)
+    monkeypatch.setattr(wiki_log.situation, "now", lambda: pd.Timestamp("2026-12-19 07:00:00"))
+    kayit = tmp_path / "wiki"
+    assert wiki_log.main(["--klasor", str(kayit), "--batch", "--bas", "2005-01-01", "--is", "5"]) == 0
+    assert order == ["topla", "gönder"]  # önce biten işlerin sonucu, sonra yeni işler
+    assert Client.given[:2] == ("anahtar", gemini.DEFAULT_PAID_MODEL) and Client.given[2] == {
+        "output_tokens": wiki_log.headline_log.OUTPUT_TOKENS, "thinking": wiki_log.headline_log.THINKING}
+    assert sent.options["max_jobs"] == 5 and sent.options["start"] == date(2005, 1, 1)
+    summary = json.loads((kayit / wiki_log.SUMMARY_FILE).read_text(encoding="utf-8"))
+    assert summary["mode"] == "batch" and summary["collected"]["days"] == 3 and summary["sent"]["requests"] == 80
+    assert summary["tokens"]["usd"] == 1.0  # standart 2 $'ın yarısı
+    ledger = pd.read_csv(kayit / spend.WIKI_FILE)
+    assert list(ledger["tier"]) == ["batch"] and list(ledger["usd"]) == [1.0] and list(ledger["requests"]) == [1]
+    for step, ran, absent in (("topla", ["topla"], "sent"), ("gonder", ["gönder"], "collected")):
+        order.clear()  # iş akışı iki adımı ayrı çalıştırır: toplananlar yüklenmeden yeni iş gönderilmez
+        assert wiki_log.main(["--klasor", str(kayit), "--batch", step]) == 0 and order == ran
+        assert absent not in json.loads((kayit / wiki_log.SUMMARY_FILE).read_text(encoding="utf-8"))
+    quiet = {"jobs": 0, "days": 0, "failed_groups": 0, "dead": [], "error": "", "running": 0, "unread": 0}
+    resent = {"failed_groups": 1, "error": "2024-03-22: etiketsiz"}  # yeniden gönderilen istek tek başına kırmızı değildir
+    for change, code in ((resent, 0), ({"dead": ["batches/x (JOB_STATE_EXPIRED)"]}, 1), ({"unread": 1}, 1)):
+        monkeypatch.setattr(wiki_log, "collect", lambda folder, client, change=change, **options: {**quiet, **change})
+        assert wiki_log.main(["--klasor", str(kayit), "--batch"]) == code
+    monkeypatch.setattr(wiki_log, "collect", lambda folder, client, **options: dict(quiet))
+    for change in ({"error": "QuotaExhausted: sıra dolu"}, {"stuck_days": 2}):  # reddedilen gönderim, takılan gün
+        monkeypatch.setattr(wiki_log, "submit", lambda folder, client, change=change, **options: {
+            "jobs": 0, "requests": 0, "error": "", "stuck_days": 0, "pending_days": 0, **change})
+        assert wiki_log.main(["--klasor", str(kayit), "--batch"]) == 1
+    monkeypatch.setattr("vela.research.keys.load_keys", lambda *a, **k: {"free": "", "paid": ""})
+    assert wiki_log.main(["--klasor", str(kayit), "--batch"]) == 2  # anahtar yok
