@@ -70,24 +70,22 @@ export function onPageChange(listener) {
   listeners.push(listener);
 }
 
-/** Düğme sayfayı açar; o sayfa açıkken basılırsa grafiğe döner. `onOpen`: sayfa her açıldığında çalışır. */
+/** Düğme sayfayı açar; o sayfa açıkken basılırsa sayfa açık kalır (G-853, Yağız 19.12: grafiğe sadece sayfadaki
+ * "← Grafik" düğmesi döndürür). `onOpen`: sayfa her açıldığında çalışır. */
 export function bindPageButton(name, onOpen) {
   PAGES[name].onOpen = onOpen; // G-106: showPage çağırır; burada ayrıca çağrılmaz (tek basışta iki kez çalışmasın)
   document.getElementById(PAGES[name].button).addEventListener('click', () => {
-    showPage(currentPage() === name ? null : name);
+    showPage(name);
   });
 }
 
 /** Grup düğmesi (ör. "Strateji atölyesi", "Haberler"): grubun son açılan alt sayfasını açar; grup açıkken basılırsa
- * grafiğe döner. */
+ * açık sayfa yerinde kalır (G-853: grafiğe dönmez). */
 export function bindGroupButton(groupName) {
   const info = GROUPS[groupName];
   document.getElementById(info.button).addEventListener('click', () => {
     const current = currentPage();
-    if (current && PAGES[current].group === groupName) {
-      showPage(null);
-      return;
-    }
+    if (current && PAGES[current].group === groupName) return; // G-853: grafiğe sadece "← Grafik" döndürür
     let last = null;
     try { last = localStorage.getItem(info.key); } catch { /* saklama kapalı */ }
     showPage(Object.hasOwn(PAGES, last ?? '') && PAGES[last].group === groupName ? last : info.first);
