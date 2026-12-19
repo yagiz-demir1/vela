@@ -71,7 +71,7 @@ const STEPS = [
     title: 'Strateji atölyesi: geriye dönük test',
     text: [
       '1. İsteğini yaz ve "Fikir üret ve test et"e bas. Model strateji önerir, Adiutorius onu aynı kurallarla test eder.',
-      '2. Gemini anahtarı gerekir; sayfa nasıl ekleneceğini yazar. Sonuç geçmişi ölçer; geleceği garanti etmez.',
+      '2. Üç seçenek var: "Kendi stratejini yaz", "Kalıplarla backtest" (ikisi anahtarsız) ve "Yapay zekayla" (Gemini anahtarı ister). Sonuç geçmişi ölçer; geleceği garanti etmez.',
     ],
     target: () => $('sayfa-arastirma'),
     page: 'arastirma',

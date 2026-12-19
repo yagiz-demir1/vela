@@ -378,10 +378,10 @@ def test_research_by_asset_type_and_stock_list_warning(app):
 
 
 def test_template_source_runs_without_key_labels_candidates_and_is_remembered(app):
-    """G-810: "Yapay zekâsız: hazır şablonlar" seçiliyken istek ve anahtar istenmez; adaylar "Şablon" etiketli;
+    """G-810: "Kalıplarla backtest" (hazır şablonlar) seçiliyken istek ve anahtar istenmez; adaylar "Şablon" etiketli;
     seçim sayfa yenilenince kalır."""
     open_research(app)
-    app.page.select_option("#arastirma-kaynak", "sablon")
+    app.page.click('#arastirma-kaynak [data-kaynak="sablon"]')
     assert app.page.is_hidden("#anahtar-uyarisi")
     app.page.fill("#arastirma-istegi", "")
     app.page.click("#arastirma-ayarlar-dugmesi")
@@ -392,14 +392,14 @@ def test_template_source_runs_without_key_labels_candidates_and_is_remembered(ap
               None, RESEARCH_TIMEOUT, "Şablon taraması bitmedi")
     status = app.page.inner_text("#arastirma-durum")
     assert app.page.get_attribute("#arastirma-durum", "data-durum") == "bitti", status
-    assert "hazır şablonlar (yapay zekâsız)" in status and "Model istekleri: 0 · tahmini ≈ 0,00 ¢" in status
+    assert "kalıplarla backtest" in status and "Model istekleri: 0 · tahmini ≈ 0,00 ¢" in status
     labels = app.page.locator("#aday-tablosu tbody tr[data-aday] .kaynak-etiketi").all_inner_texts()
     assert labels == ["Şablon"] * 3
 
     app.page.reload()
     app.wait_until_ready()
     app.open_workshop("arastirma")
-    assert app.page.input_value("#arastirma-kaynak") == "sablon"
+    assert app.page.get_attribute('#arastirma-kaynak [data-kaynak="sablon"]', "aria-pressed") == "true"
     assert app.problems == []
 
 
@@ -436,7 +436,7 @@ def test_own_pick_groups_symbols_by_asset_type_and_runs_on_a_future(app):
     assert app.problems == []
 
 
-# --- G-828: kendi yazdığın strateji (yapay zekâsız) ---
+# --- G-828: kendi yazdığın strateji ("Kendi stratejini yaz") ---
 
 OWN_CODE = ('# Kendi fikrim: fiyat 30 günlük ortalamanın üstündeyken içeride\n'
             '@strateji(ad="Benim ortalamam", parametreler={"n": 30})\n'
@@ -452,7 +452,7 @@ def test_own_code_source_loads_a_saved_strategy_and_tests_it(app):
                               OWN_CODE)
     assert saved == 200
     assert app.page.is_hidden("#arastirma-kod-satiri")
-    app.page.select_option("#arastirma-kaynak", "kendi")
+    app.page.click('#arastirma-kaynak [data-kaynak="kendi"]')
     assert app.page.is_visible("#arastirma-kodu") and app.page.is_hidden("#anahtar-uyarisi")
     app.page.fill("#arastirma-kodu", "")
     assert app.page.is_hidden("#arastirma-istegi")  # kendi kodunda istek yok
@@ -470,7 +470,7 @@ def test_own_code_source_loads_a_saved_strategy_and_tests_it(app):
               None, RESEARCH_TIMEOUT, "Test bitmedi")
     status = app.page.inner_text("#arastirma-durum")
     assert app.page.get_attribute("#arastirma-durum", "data-durum") == "bitti", status
-    assert "kendi yazdığın kod (yapay zekâsız)" in status and "1 / 1 deneme" in status
+    assert "kendi stratejin" in status and "1 / 1 deneme" in status
     rows = app.page.locator("#aday-tablosu tbody tr[data-aday]")
     assert rows.count() == 1 and "Benim ortalamam" in rows.inner_text()
     assert rows.locator(".kaynak-etiketi").inner_text() == "Kendi"
@@ -479,6 +479,6 @@ def test_own_code_source_loads_a_saved_strategy_and_tests_it(app):
     app.page.reload()
     app.wait_until_ready()
     app.open_workshop("arastirma")
-    assert app.page.input_value("#arastirma-kaynak") == "kendi"
+    assert app.page.get_attribute('#arastirma-kaynak [data-kaynak="kendi"]', "aria-pressed") == "true"
     assert "Benim ortalamam" in app.page.input_value("#arastirma-kodu")
     assert app.problems == []

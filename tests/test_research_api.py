@@ -269,7 +269,7 @@ def test_template_source_needs_no_key_and_counts_as_sablon(tmp_path):
     assert response.status_code == 200, response.text
     data = wait_done(real, response.json()["session_id"])
     assert data["session"]["status"] == "bitti" and data["session"]["source"] == "sablon"
-    assert data["model"] == "hazır şablonlar (yapay zekâsız)" and len(data["candidates"]) == 2
+    assert data["model"] == "kalıplarla backtest" and len(data["candidates"]) == 2
     assert data["session"]["usage"]["usd"] == 0
     assert count_trials(str(tmp_path / "s.sqlite"), "gelistirme", source="sablon") == 2
     assert start(real, source="baska").status_code == 422
@@ -313,7 +313,7 @@ def test_own_code_source_tests_the_written_strategy_once(tmp_path):
     assert data["session"]["status"] == "bitti" and data["session"]["source"] == "kendi"
     assert data["session"]["request"] == "Kendi stratejim: Ortalama üstü"
     assert [c["name"] for c in data["candidates"]] == ["Ortalama üstü"]
-    assert data["candidates"][0]["code"] == MA and data["model"] == "kendi yazdığın kod (yapay zekâsız)"
+    assert data["candidates"][0]["code"] == MA and data["model"] == "kendi stratejin"
     assert data["session"]["usage"]["usd"] == 0
     assert count_trials(str(tmp_path / "s.sqlite"), "gelistirme", source="kendi") == 1
     candidate = data["candidates"][0]["id"]

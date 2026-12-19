@@ -125,5 +125,5 @@ class ParamGridProposer(OwnCodeProposer):
     """Kombinasyon kodlarını sırayla öneren `Proposer` (dil modeli yok, maliyet 0)."""
 
     source = SOURCE
-    model = "parametre arama (yapay zekâsız)"
+    model = "parametre arama"
     empty_message = "Bazı kombinasyonlar çalışmadı: hatalar aday satırlarında."
