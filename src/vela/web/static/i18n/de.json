@@ -2764,7 +2764,9 @@
     "Son fiyat": "Letzter Kurs",
     "Bu oran listedeki hiçbir hissede bugün yok.": "Keine Aktie der Liste hat diese Kennzahl heute.",
     "Bu oran bugün yok (finansal veri yok ya da zarar/negatif).": "Diese Kennzahl gibt es heute nicht (keine Finanzdaten oder Verlust/negativ).",
-    "Bugünkü sıralama hesaplanıyor… (ilk seferde hisselerin verisi indirilir)": "Heutiges Ranking wird berechnet… (beim ersten Mal werden die Daten der Aktien geladen)"
+    "Bugünkü sıralama hesaplanıyor… (ilk seferde hisselerin verisi indirilir)": "Heutiges Ranking wird berechnet… (beim ersten Mal werden die Daten der Aktien geladen)",
+    "Son bilanço": "Letzte Bilanz",
+    "Oranın dayandığı son açıklanmış bilanço döneminin sonu": "Ende des letzten veröffentlichten Bilanzzeitraums, auf dem die Kennzahl beruht"
   },
   "scoped": {
     "#ayarlar-tema": {

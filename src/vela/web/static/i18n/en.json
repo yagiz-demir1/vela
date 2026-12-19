@@ -2764,7 +2764,9 @@
     "Son fiyat": "Last price",
     "Bu oran listedeki hiçbir hissede bugün yok.": "No stock in the list has this ratio today.",
     "Bu oran bugün yok (finansal veri yok ya da zarar/negatif).": "This ratio is not available today (no financial data, or a loss/negative).",
-    "Bugünkü sıralama hesaplanıyor… (ilk seferde hisselerin verisi indirilir)": "Computing today's ranking… (the stocks' data is downloaded the first time)"
+    "Bugünkü sıralama hesaplanıyor… (ilk seferde hisselerin verisi indirilir)": "Computing today's ranking… (the stocks' data is downloaded the first time)",
+    "Son bilanço": "Last balance sheet",
+    "Oranın dayandığı son açıklanmış bilanço döneminin sonu": "End of the latest published balance-sheet period the ratio is based on"
   },
   "scoped": {
     "#ayarlar-tema": {

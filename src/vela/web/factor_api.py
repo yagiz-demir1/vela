@@ -156,7 +156,8 @@ def _day(value) -> str:
 
 def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame], results_db: str,
                            check_own_page: Callable[[Request], None],
-                           prefetch: Callable[[list[str]], None] = lambda symbols: None) -> None:
+                           prefetch: Callable[[list[str]], None] = lambda symbols: None,
+                           last_period: Callable[[str, date], str | None] = lambda symbol, day: None) -> None:
     """Faktör testi yollarını ekler. read_daily(sembol): günlük mumlar (finansal veri istenmişse `fin_*` sütunlarıyla)."""
 
     @app.get("/api/factor/ratios")
@@ -195,7 +196,8 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
                 missing[symbol] = "Bu oran bugün yok (finansal veri yok ya da zarar/negatif)."
                 continue
             rows.append({"symbol": symbol, "value": float(value), "day": _day(last),
-                         "close": finite_or_none(frame["close"].iloc[-1])})
+                         "close": finite_or_none(frame["close"].iloc[-1]),
+                         "period": last_period(symbol, last.date())})  # oranın dayandığı son bilanço dönemi
         lower_better = direction == "dusuk"
         rows.sort(key=lambda row: (row["value"] if lower_better else -row["value"], row["symbol"]))
         for rank, row in enumerate(rows, 1):

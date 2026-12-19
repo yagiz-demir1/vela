@@ -510,6 +510,13 @@ def wanted() -> bool:
     return _WANTED.get()
 
 
+def last_period(symbol: str, day, cache_dir: str | Path | None = None) -> str | None:
+    """G-842: `day` günü bilinen (açıklanmış) son dönemin sonu ("2025-09-30"); kayıt yoksa None. Ağa çıkmaz."""
+    records = load(symbol, cache_dir=cache_dir, refresh=False).get("records") or []
+    known = [r["end"] for r in records if date.fromisoformat(r["available"]) <= day]
+    return max(known) if known else None
+
+
 def run_with(need: bool, func: Callable, *args, **kwargs):
     """`func`'ı ayrı bağlamda çalıştırır; `need` ise bu bağlamda finansal veri istenmiş sayılır. Bir istekte birden çok
     iş (alarm, kağıt takip) varken bayrak birinden ötekine geçmesin diye."""

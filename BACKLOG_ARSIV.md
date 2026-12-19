@@ -6202,7 +6202,7 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Hedef:** Yağız 19.12: "daha çok güncel olana göre sonuç istiyorum, geriye dönük olmasın". Listenin bugünkü hisseleri seçilen orana göre bugünkü değerle sıralanır; geçmiş testi ayrı düğmede kalır.
 
 **Bitme şartı (test):**
-- `POST /api/factor/current` listenin bugünkü üyelerini son gündeki orana göre iyiden kötüye sıralar (sıra, oran, son fiyat, gün), en iyi ve en kötü N'i döner; deneme sayılmaz.
+- `POST /api/factor/current` listenin bugünkü üyelerini son gündeki orana göre iyiden kötüye sıralar (sıra, oran, son fiyat, gün, oranın dayandığı son bilanço dönemi), en iyi ve en kötü N'i döner; deneme sayılmaz.
 - Oranı olmayan ve son verisi 10 günden eski hisse sıralanmaz, nedeniyle `missing`'de listelenir; veri kaynağı ve imza (G-840) döner.
 - Sekmede "▶ Bugünkü sıralama" düğmesi tabloyu gösterir, geçmiş testi çalıştırmaz.
 

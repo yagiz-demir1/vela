@@ -261,6 +261,7 @@ def test_current_ranking_uses_todays_ratio_and_is_not_a_backtest(make, tmp_path)
     assert [row["rank"] for row in rows] == [1, 2, 3, 4]
     assert rows[0]["value"] == pytest.approx(16.0) and rows[0]["day"] == "2025-12-31"  # verinin son günü
     assert rows[0]["close"] > 0 and body["day"] == "2025-12-31" and body["direction"] == "yuksek"
+    assert rows[0]["period"] == "2023-12-31"  # sahte tabloların son çeyreği (açıklanmış)
     assert "veri" in body and len(body["veri"]["imza"]["finansal"]) == 8
     assert count_trials(db, "gelistirme", source="ekran") == 0  # test değil: deneme sayılmaz
     low = current(client, direction="dusuk").json()

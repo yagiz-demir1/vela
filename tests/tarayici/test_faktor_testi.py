@@ -101,6 +101,7 @@ def test_todays_ranking_lists_stocks_by_current_ratio_without_a_backtest(app):
     assert rows.count() >= 6
     assert rows.nth(0).locator("td").nth(0).inner_text() == "1" and "En iyi 3" in rows.nth(0).inner_text()
     assert "En kötü 3" in rows.nth(rows.count() - 1).inner_text()
+    assert "Son bilanço" in app.page.inner_text("#faktor-guncel-tablosu thead")
     assert "bugünkü sıralama" in app.page.inner_text("#faktor-guncel-baslik")
     assert "Veri imzası" in app.page.inner_text("#faktor-notlar")
     assert app.problems == []

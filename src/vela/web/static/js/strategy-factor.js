@@ -221,13 +221,14 @@ function renderCurrent(result) {
       element('td', 'sol', row.symbol),
       element('td', '', result.unit === '%' ? `%${decimal(row.value)}` : decimal(row.value)),
       element('td', '', decimal(row.close)),
+      element('td', '', row.period ? isoDay(row.period) : '–'),
       element('td', best.has(row.symbol) ? 'yukari' : (worst.has(row.symbol) ? 'asagi' : ''), group),
     );
     return tr;
   });
   const empty = element('tr');
   const cell = element('td', 'soluk-not', 'Bu oran listedeki hiçbir hissede bugün yok.');
-  cell.colSpan = 5;
+  cell.colSpan = 6;
   empty.append(cell);
   $('faktor-guncel-tablosu').tBodies[0].replaceChildren(...(rows.length ? rows : [empty]));
   const missing = Object.keys(result.missing ?? {});
