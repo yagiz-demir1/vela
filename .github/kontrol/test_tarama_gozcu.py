@@ -37,7 +37,8 @@ class Hub:
         if method == "GET" and "/issues?" in path:
             return [issue for issue in self.issues if issue["state"] == "open"]
         if method == "POST" and path.endswith("/issues"):
-            self.issues.append({"number": len(self.issues) + 1, "state": "open", "comments": [], **body})
+            self.issues.append({"number": len(self.issues) + 1, "state": "open", "comments": [],
+                                "user": {"login": tg.ISSUE_AUTHOR}, **body})
             return self.issues[-1]
         if method == "POST" and path.endswith("/comments"):
             self.issues[int(path.split("/")[-2]) - 1]["comments"].append(body["body"])
@@ -199,3 +200,65 @@ def test_no_file_in_the_repository_holds_text_shaped_like_a_github_or_telegram_k
         if shapes.search(path.read_bytes()):
             found.append(name)
     assert found == []
+
+
+# --- kod incelemesi (öneri 477) ---
+
+
+def test_record_opened_by_someone_else_neither_hides_an_outage_nor_fakes_a_recovery():
+    """Depo herkese açık: aynı başlıklı kaydı herkes açabilir. Sadece işin kendi açtığı kayıt kesinti durumudur."""
+    hub, sent = Hub(_scan(timedelta(hours=9))), []
+    hub.issues.append({"number": 1, "state": "open", "comments": [], "title": tg.ISSUE_TITLE, "user": {"login": "yabanci"}})
+    assert _round(hub, sent)["state"] == "uyarildi" and len(sent) == 1  # yabancının kaydı uyarıyı susturmaz
+    healthy, quiet = Hub(_scan(timedelta(minutes=30))), []
+    healthy.issues.append({"number": 1, "state": "open", "comments": [], "title": tg.ISSUE_TITLE, "user": {"login": "yabanci"}})
+    assert _round(healthy, quiet)["state"] == "tamam" and quiet == [] and healthy.issues[0]["state"] == "open"
+
+
+def test_scan_whose_save_step_succeeded_counts_even_when_the_run_was_cut_afterwards():
+    """Kayıt yazıldıktan sonraki adımda zaman aşımına düşen ya da durdurulan çalışma da tamamlanmış taramadır."""
+    cut = _scan(timedelta(hours=1), conclusion="timed_out")
+    stopped = _scan(timedelta(hours=2), conclusion="cancelled")
+    assert tg.last_completed(Hub(cut, _scan(timedelta(hours=7))), "o/veri") == NOW - timedelta(hours=1)
+    assert tg.last_completed(Hub(stopped), "o/veri") == NOW - timedelta(hours=2)
+
+
+def test_recovery_that_could_not_be_told_is_tried_again_and_the_record_stays_open():
+    hub, sent = Hub(_scan(timedelta(hours=8))), []
+    _round(hub, sent)
+    hub.runs.insert(0, {"id": 99, "status": "completed", **_scan(timedelta(minutes=5))})
+    with pytest.raises(OSError):
+        _round(hub, sent, fail=True)
+    assert hub.issues[0]["state"] == "open" and hub.issues[0]["comments"] == []  # düzelme "söylendi" sayılmadı
+    assert _round(hub, sent)["state"] == "duzeldi" and len(sent) == 2 and hub.issues[0]["state"] == "closed"
+
+
+def test_scan_runs_that_cannot_be_read_for_lack_of_permission_are_an_outage_told_once():
+    """Tetikleyicinin anahtarı (VELA_VERI_TETIK) biterse taramalar başlamaz ve gözcü de okuyamaz: sessiz kalmasın."""
+    import urllib.error
+
+    hub, sent = Hub(_scan(timedelta(minutes=30))), []
+
+    def denied(method, path, body=None):
+        raise urllib.error.HTTPError(path, 401, "Unauthorized", None, None)
+
+    def blind_round(now=NOW):
+        return tg.check(denied, hub, sent.append, now=now, repo="o/veri", own="o/vela")
+
+    assert blind_round()["state"] == "uyarildi" and len(sent) == 1 and "okuyamıyor" in sent[0] and "401" in sent[0]
+    assert blind_round(NOW + timedelta(minutes=10))["state"] == "kesinti" and len(sent) == 1
+    assert _round(hub, sent)["state"] == "duzeldi"  # anahtar yenilendi, tarama taze: kayıt kapanır
+
+
+def test_setup_trial_needs_only_the_notification_secrets(monkeypatch, capsys):
+    for name in (tg.ENV_DATA, tg.ENV_OWN):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv(tg.ENV_TRY, "1")
+    for name in ("TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"):
+        monkeypatch.delenv(name, raising=False)
+    assert tg.main([]) == 1  # deneme istendi ama kanal yok: belge "gelmezse iş kırmızı biter" diyor
+    sent = []
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "bot-anahtari")
+    monkeypatch.setenv("TELEGRAM_CHAT_ID", "42")
+    monkeypatch.setattr(tg, "telegram", lambda token, chat: sent.append)
+    assert tg.main([]) == 0 and len(sent) == 1

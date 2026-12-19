@@ -12,6 +12,10 @@ taramanın zamanına bakar:
   Tarama yeniden tamamlanınca kayıt kapatılır ve bir kez "düzeldi" bildirimi gider; sonraki kesinti yeniden bildirilir.
 - Bildirim önce gönderilir, kayıt sonra açılır: gönderilemeyen bildirim "bildirildi" sayılmaz, iş kırmızı biter ve
   sonraki tur yeniden dener. Bildirim kanalı tanımlı değilse açılan kayıt tek bildirimdir (GitHub bildirimi).
+- Depo herkese açıktır: aynı başlıklı kaydı herkes açabilir. Sadece işin kendi açtığı kayıt (`ISSUE_AUTHOR`) kesinti
+  durumu sayılır; yabancı bir kayıt uyarıyı susturamaz, sahte "düzeldi" bildirimi de üretemez.
+- Tarama deposu yetki hatasıyla (`DENIED`) okunamıyorsa tetikleyicinin anahtarı bitmiştir ve taramalar da başlamaz:
+  bu da bir kesintidir ve aynı kuralla bir kez bildirilir. Geçici okuma hatasında karar verilmez, sonraki tur bakar.
 - Gizli depodan veri okunmaz: sadece çalışmaların durumu (Actions API). Bildirim metninde zamandan başka bilgi yoktur.
 
 Gizli değişkenler (bu depoda, Settings → Secrets and variables → Actions): `VELA_VERI_TETIK` (tetikleyicinin
@@ -25,6 +29,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import urllib.error
 import urllib.request
 from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
@@ -36,6 +41,8 @@ DONE_STEP = "Kaydet"  # vela-veri/.github/workflows/haber-olaylari.yml: kayıt d
 LIMIT_HOURS = 6  # tarama 230 dakikada bir başlar: bir tarama atlanınca ara ~8 saate çıkar, sınır aşılır
 RUNS = 10  # bakılan en yeni çalışma sayısı
 ISSUE_TITLE = "Haber taraması 6 saattir tamamlanmadı"
+ISSUE_AUTHOR = "github-actions[bot]"  # depo herkese açık: sadece işin kendi açtığı kayıt kesinti durumu sayılır
+DENIED = (401, 403, 404)  # tarama deposu bu cevaplarla okunamıyorsa anahtar bitmiştir: taramalar da başlamaz
 ENV_DATA = veri_tetik.ENV_TOKEN
 ENV_OWN = "GITHUB_TOKEN"
 ENV_TRY = "GOZCU_DENEME"  # "1": sadece deneme bildirimi gönderilir (kurulum)
@@ -46,8 +53,8 @@ Send = Callable[[str], None]
 def last_completed(api: veri_tetik.Api, repo: str = veri_tetik.REPO) -> datetime | None:
     """En yeni tamamlanan taramanın bitiş zamanı; bakılan `RUNS` çalışmanın hiçbiri tamamlanmadıysa None."""
     runs = api("GET", f"repos/{repo}/actions/workflows/{WORKFLOW}/runs?per_page={RUNS}").get("workflow_runs") or []
-    for run in runs:  # en yeni üstte
-        if run.get("status") != "completed" or run.get("conclusion") not in ("success", "failure"):
+    for run in runs:  # en yeni üstte; sonuca bakılmaz: kayıttan sonraki adımda kesilen çalışma da taramadır
+        if run.get("status") != "completed":
             continue
         for job in api("GET", f"repos/{repo}/actions/runs/{run['id']}/jobs").get("jobs") or []:
             for step in job.get("steps") or []:
@@ -56,8 +63,11 @@ def last_completed(api: veri_tetik.Api, repo: str = veri_tetik.REPO) -> datetime
     return None
 
 
-def message(done: datetime | None, now: datetime) -> str:
+def message(done: datetime | None, now: datetime, denied: int = 0) -> str:
     where = "Bakılacak yer: vela-veri → Actions → Haber olay kaydı."
+    if denied:
+        return (f"Tarama gözcüsü tarama işini okuyamıyor (yetki hatası {denied}): {ENV_DATA} anahtarının süresi dolmuş "
+                "olabilir; tetikleyici de taramayı başlatamaz. Bakılacak yer: vela → Actions → Veri tetikleyicisi.")
     if done is None:
         return f"Haber taraması: son {RUNS} çalışmanın hiçbiri tamamlanmadı. {where}"
     hours = int((now - done) / timedelta(hours=1))
@@ -67,7 +77,8 @@ def message(done: datetime | None, now: datetime) -> str:
 
 def _open_issue(api: veri_tetik.Api, own: str) -> dict | None:
     issues = api("GET", f"repos/{own}/issues?state=open&per_page=100")
-    return next((issue for issue in issues if issue.get("title") == ISSUE_TITLE and "pull_request" not in issue), None)
+    return next((issue for issue in issues if issue.get("title") == ISSUE_TITLE and "pull_request" not in issue
+                 and (issue.get("user") or {}).get("login") == ISSUE_AUTHOR), None)
 
 
 def check(data: veri_tetik.Api, own_api: veri_tetik.Api, send: Send | None, *, now: datetime | None = None,
@@ -75,16 +86,22 @@ def check(data: veri_tetik.Api, own_api: veri_tetik.Api, send: Send | None, *, n
     """Bir gözcü turu. `data`: tarama deposunun API'si (okuma), `own_api`: bu deponun API'si (kayıt), `send`: bildirim
     (None: kanal yok). Döner: {state: tamam | uyarildi | kesinti (daha önce bildirildi) | duzeldi | okunamadi, text}."""
     now = now or datetime.now(timezone.utc)
+    done, denied = None, 0
     try:
-        done = last_completed(data, repo)
+        try:
+            done = last_completed(data, repo)
+        except urllib.error.HTTPError as error:
+            if error.code not in DENIED:
+                raise
+            denied = error.code  # anahtar bitmiş: geçici hata değil, kesintidir
         issue = _open_issue(own_api, own)
-    except (OSError, ValueError) as error:  # API okunamadı: karar verilmez, sonraki tur bakar
+    except (OSError, ValueError) as error:  # API geçici olarak okunamadı: karar verilmez, sonraki tur bakar
         return {"state": "okunamadi", "text": type(error).__name__}
     late = done is None or now - done >= timedelta(hours=LIMIT_HOURS)
     if late and issue is not None:
-        return {"state": "kesinti", "text": message(done, now)}
+        return {"state": "kesinti", "text": message(done, now, denied)}
     if late:
-        text = message(done, now)
+        text = message(done, now, denied)
         if send is not None:
             send(text)
         own_api("POST", f"repos/{own}/issues", {"title": ISSUE_TITLE, "body": text})
@@ -92,10 +109,10 @@ def check(data: veri_tetik.Api, own_api: veri_tetik.Api, send: Send | None, *, n
     if issue is None:
         return {"state": "tamam", "text": f"son tamamlanan tarama {done.strftime('%Y-%m-%d %H:%M UTC')}"}
     text = f"Haber taraması yeniden tamamlandı ({done.strftime('%Y-%m-%d %H:%M UTC')})."
+    if send is not None:  # uyarıdaki sıra: önce bildirim; gönderilemezse kayıt açık kalır ve sonraki tur yeniden dener
+        send(text)
     own_api("POST", f"repos/{own}/issues/{issue['number']}/comments", {"body": text})
     own_api("PATCH", f"repos/{own}/issues/{issue['number']}", {"state": "closed"})
-    if send is not None:
-        send(text)
     return {"state": "duzeldi", "text": text}
 
 
@@ -113,21 +130,21 @@ def telegram(token: str, chat: str) -> Send:
 
 def main(argv: list[str] | None = None) -> int:
     data, own = os.environ.get(ENV_DATA, "").strip(), os.environ.get(ENV_OWN, "").strip()
-    if not data or not own:
-        print(f"::warning::{ENV_DATA} ya da {ENV_OWN} yok; tarama gözcüsü çalışmadı.")
-        return 0
     bot, chat = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip(), os.environ.get("TELEGRAM_CHAT_ID", "").strip()
     send = telegram(bot, chat) if bot and chat else None
-    if send is None:
-        print("::notice::Telegram gizli değişkenleri yok; kesintide sadece kayıt (issue) açılır.")
     try:
-        if os.environ.get(ENV_TRY) == "1":  # kurulum denemesi (iş akışında "Bildirim kanalını dene")
+        if os.environ.get(ENV_TRY) == "1":  # kurulum denemesi (iş akışında "Bildirim kanalını dene"): sadece kanal gerekir
             if send is None:
                 print("::error::deneme bildirimi gönderilemedi: Telegram gizli değişkenleri yok.")
                 return 1
             send("Tarama gözcüsü deneme bildirimi: kanal çalışıyor.")
             print("tarama gözcüsü: deneme bildirimi gönderildi")
             return 0
+        if not data or not own:
+            print(f"::warning::{ENV_DATA} ya da {ENV_OWN} yok; tarama gözcüsü çalışmadı.")
+            return 0
+        if send is None:
+            print("::notice::Telegram gizli değişkenleri yok; kesintide sadece kayıt (issue) açılır.")
         result = check(veri_tetik.github_api(data), veri_tetik.github_api(own), send,
                        own=os.environ.get("GITHUB_REPOSITORY", "yagiz-demir1/vela"))
     except Exception as error:  # noqa: BLE001 — ayrıntı yazılmaz: hata metni adres (anahtar) taşıyabilir

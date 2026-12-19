@@ -72,6 +72,11 @@ gelir.
   e-postasıdır (istek reddedilirse).
 - 1a'daki anahtarın süresi dolunca dış saat durur; GitHub'ın kendi zamanlaması sürer. Yeni anahtar üretilip
   cron-job.org'daki başlığa yazılır.
+- Tetikleyicinin kendi anahtarı (`VELA_VERI_TETIK`, `vela` deposunun gizli değişkeni) biterse taramalar başlamaz ve
+  gözcü de tarama işini okuyamaz. Gözcü bunu "yetki hatası" olarak aynı kuralla bir kez bildirir; anahtar yenilenince
+  kayıt kapanır.
+- `vela` herkese açık olduğu için aynı başlıklı kaydı herkes açabilir. Gözcü sadece kendi açtığı kaydı (yazarı
+  `github-actions[bot]`) sayar.
 - Gözcü taramanın "Kaydet" adımına bakar (`tarama_gozcu.DONE_STEP`). `vela-veri`'deki iş akışında bu adımın adı
   değişirse gözcü yanlış alarm verir; iki yer birlikte değişmelidir.
 - Tarama anahtar ya da model yüzünden kırmızı bitse de kayıt yazıldıysa tamamlanmış sayılır (akışlar okundu, başlıklar
