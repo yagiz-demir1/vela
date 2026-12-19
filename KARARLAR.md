@@ -395,3 +395,31 @@ Karar (Yağız'ın şartı: "Wikipedia'da bu ikinci soru aynı batch işinin dev
 - Kayıt yazıldıktan sonra kesilen toplama yeniden çalışınca sonuç aynıdır (iş listesi kayıttan sonra yazılır; düzeltme sadece "belirsiz" duran satıra uygulanır).
 
 Bilinen sınırlar: haftalık eşzamanlı çalışma ikinci turu toplamaz (o yolun kendi anlık ikinci sorusu var, G-818); batch'te bekleyen ikinci tur ancak batch kipli çalışmayla toplanır. İstem sürümü ikinci tur beklerken değişirse ikinci cevap yeni istemle alınır ve eski istemin ilk cevabıyla karşılaştırılır.
+
+## 19.12: Önem kuralında N = 3; kuruluş sayısı arşivde ayrı sütundur, modelin işareti olduğu gibi kalır (G-819)
+
+Karar (Yağız'ın 5. maddesi): bir olayı (aynı olay kimliği) en az 3 farklı kuruluş yazdıysa olay önemlidir (`headline_log.IMPORTANT_ORGS`). Aynı kuruluşun akışları tek kuruluştur (`headlines.ORGANISATIONS`: Anadolu Ajansı, TRT Haber, CNBC, Investing.com, Politico, TCMB). Kural kayda yazılmaz; arşive `orgs` sütunu olarak işlenir (satırın olayını yazan kuruluş sayısı). Modelin işareti `important` sütununda değişmeden durur.
+
+Ölçüm (`python -m vela.causal.headline_log --klasor <kayıt> --onem-olc`; gerçek kayıt: 13–15.12.2026'da görülen, sınıflanmış 4.835 başlık, 37 kuruluş, 399 olay; model 1.749 başlığı önemli dedi):
+
+- N = 2: 193 olay, 1.809 başlık; 1.530'unu model de önemli dedi; iki yöntem başlıkların %89,7'sinde aynı şeyi söylüyor; 9 olayda modelin önemli dediği başlık yok.
+- N = 3: 138 olay, 1.669 başlık; 1.416'sını model de önemli dedi; uyuşma %87,9; modelin hiç işaretlemediği olay yok.
+- N = 4: 92 olay, 1.489 başlık; 1.263'ünü model de önemli dedi; uyuşma %85,3; modelin hiç işaretlemediği olay yok.
+
+Gerekçe:
+
+- Neden 3: N = 2'de tam iki kuruluşun yazdığı 55 olayın 9'unda (%16) model hiçbir başlığı önemli bulmadı (bir ajans haberini tek bir gazetenin aktarması iki kuruluş eder); N = 3'te böyle olay kalmıyor. N = 4 bu açıdan kazanç getirmiyor, ama modelin önemli dediği başlıklardan kurala girenlerin payını %81'den %72'ye düşürüyor (N = 2'de %87,5).
+- Uyuşma oranı N büyüdükçe düşer, çünkü kural daralır; tek başına seçim ölçütü değildir.
+- İki yöntem farklı şeyi ölçer (model: piyasa için önem; kural: haberin yaygınlığı). N = 3'te yalnız modelin önemli dediği 333 başlığın çoğu tek kuruluşun yazdığı şirket, düzenleme ve çatışma haberi; yalnız kuralın önemli saydığı 253 başlığın 96'sı diplomasi, 36'sı "diğer". Bu yüzden kural modelin işaretinin üstüne yazılmaz, iki alan ayrı durur. Uygulamada hangi süzgecin hangisini kullanacağı ayrı görevdir (G-826) ve Yağız'ın kararıdır; bu görevde okuyan taraf değişmedi.
+- Neden sayı saklanır (evet/hayır değil): N değişirse arşiv yeniden yazılmaz; okuyan taraf eşiği kendisi uygular.
+- Neden kayıtta değil arşivde: sayı, kayıttaki kaynak ve olay kimliğinden hesaplanan türetilmiş bir değerdir ve olaya yeni başlık katıldıkça eski satırlarda da değişir. Arşivin son ayları her taramada kayıttan yeniden kurulduğu için orada hep günceldir; kayıt dosyalarında tutmak her taramada eski satırları yeniden yazmayı gerektirirdi. Sayı aya bölmeden önce hesaplanır: ay sınırını aşan olay iki dosyada aynı sayıyı alır.
+- Arşiv biçimi sadece eklemeyle büyür: eski sürüm program dosyadan bildiği sütunları seçer. Sütundan önce yazılmış ay dosyasında sayı "0" okunur; ay ilk taramada sütunla yeniden yazılır.
+- Kuruluş eşlemesi yalnız aynı markanın akışlarını birleştirir; ortak sahiplik (WSJ ve MarketWatch) ve lisanslı ad (CNBC-e) birleştirilmez. Bu kayıtta eşleme 399 olayın 26'sında sayıyı değiştirdi (N = 3'te 140 yerine 138 olay).
+
+Bilinen sınırlar:
+
+- Ölçüm üç günlük kayda dayanır. Bekleyen başlıklar sınıflanınca (doldurma) komut yeniden çalıştırılır ve sonuç buraya eklenir; N değişirse tek sabit değişir.
+- Bölge yanlılığı (Yağız'ın notu: çok yayın yapan Türkiye ve ABD kayrılabilir): bu örnekte N = 3'te görülmedi (kuralın başlıklarında Türkiye payı %7,0, modelin önemli dediklerinde %7,4; ABD %19,2 ve %17,9). Yalnız Türk kuruluşlarının yazdığı olay N = 2'de 193'ün 34'ü, N = 3'te 138'in 18'i. Bölgeye göre ayrı eşik kapsam dışı.
+- Kural olay anahtarının doğruluğuna bağlıdır: model aynı olaya iki ayrı anahtar yazarsa sayı düşük çıkar. Batch ile sınıflanan bekleyen başlıklar aynı işteki öteki başlıkların açtığı yeni olayları göremez (G-821); kesinti günlerinde sayı düşük kalabilir, ölçüm tekrarlanırken o günlere ayrı bakılır.
+- Tek kuruluşun yazabileceği önemli haber (resmi kurum duyurusu, şirket açıklaması) kurala giremez; modelin işareti bu yüzden de kalır.
+- Wikipedia kaydına uygulanmaz (tek kaynak; orada tür ve bölge kullanılır, G-798).

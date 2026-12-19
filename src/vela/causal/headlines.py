@@ -124,6 +124,13 @@ EXTRA_FEEDS: tuple[news.Source, ...] = (
 EXTRA_POLITICAL = frozenset({"wsj_dunya", "ft_dunya", "npr_dunya", "politico", "politico_avrupa", "euronews", "france24",
                              "middle_east_eye", "al_monitor", "tass", "moscow_times", "meduza", "kyiv_independent", "jpost",
                              "the_national", "asharq_alawsat", "haaretz"})
+# G-819 (Yağız 18.12): önem kuralı olayı kaç FARKLI kuruluşun yazdığına bakar; aynı kuruluşun akışları tek kuruluş
+# sayılır. Kuruluş → akış kodları (resmi kurumlar dahil); burada olmayan akış kendi kuruluşudur. Sadece aynı markanın
+# akışları yazılır: ortak sahiplik (WSJ ve MarketWatch) ya da lisanslı ad (CNBC-e) aynı kuruluş sayılmaz.
+ORGANISATIONS = {"Anadolu Ajansı": ("aa_ekonomi", "aa_guncel", "aa_dunya"), "TRT Haber": ("trt_gundem", "trt_dunya"),
+                 "CNBC": ("cnbc_ekonomi", "cnbc_finans", "cnbc_dunya"),
+                 "Investing.com": ("investing_ekonomi", "investing_borsa", "investing_emtia", "investing_doviz"),
+                 "Politico": ("politico", "politico_avrupa"), "TCMB": ("tcmb_basin", "tcmb_ppk")}
 # Akış adresi ile haber sayfası ayrı sunucudaysa (BBC: akış bbci.co.uk, haber bbc.com) sayfa sitesi de yazılır (G-481)
 PAGE_SITES = {"bbc_dunya": ("bbc.com", "bbc.co.uk"), "wsj_dunya": ("wsj.com",)}  # G-780: WSJ akışı a.dj.com
 READ_WORKERS = 8  # akışlar birlikte okunur: biri zaman aşımına düşse de diğerleri beklemez
@@ -182,6 +189,12 @@ _CHARSET = re.compile(rb"charset=[\"']?([A-Za-z0-9_-]+)", re.I)
 
 class Unreadable(Exception):
     """Hiçbir haber kaynağı okunamadı."""
+
+
+def organisations() -> dict[str, str]:
+    """Kayıttaki kaynak adı (akış başlığı) → kuruluş (`ORGANISATIONS`); eşlemede olmayan kaynak kendi kuruluşudur."""
+    titles = {source.code: source.title for source in (*news.SOURCES.values(), *FEEDS, *EXTRA_FEEDS)}
+    return {titles[code]: name for name, codes in ORGANISATIONS.items() for code in codes}
 
 
 def _key(title: str) -> str:

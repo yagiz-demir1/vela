@@ -19,6 +19,12 @@ Kurallar:
 - `verify` her dosyanın bayt özetini listeyle karşılaştırır; `read` özeti tutmayan dosyayı okumaz (hata verir).
 - G-786: arşiv **bütün** başlıkları tutar (genel kayıt); `important` sütunu önemli kayıttakileri ayırır ("1" / "0").
   Bu sütundan önce yazılmış dosyaların bütün satırları önemlidir ("1" sayılır).
+- G-819 (önem kuralı): `orgs` sütunu satırın olayını kaç farklı kuruluşun yazdığını tutar (`headline_log.breadth`;
+  olayı olmayan satırda "0"). Olay önemlidir ⇔ sayı ≥ `headline_log.IMPORTANT_ORGS`; sayı saklandığı için eşik
+  değişince arşiv yeniden yazılmaz. Modelin işareti `important` sütununda ayrı durur. Sayı `add`'e verilen satırlar
+  içinde hesaplanır (taramada son ayların tamamı: ay sınırını aşan olay iki dosyada da aynı sayıyı alır). Biçim
+  sadece eklemeyle büyür: eski sürüm program bildiği sütunları seçer; bu sütundan önce yazılmış dosyada sayı "0"dır
+  ve ay kayıttan yeniden kurulunca dolar.
 """
 
 from __future__ import annotations
@@ -36,8 +42,9 @@ from vela.data.atomic import atomic_write_text, atomic_write_with
 MANIFEST = "haber-olaylari-icerik.json"  # `-icerik.json` ile biter: `pack_sync.sync` kendiliğinden eşitler
 PREFIX = "haber-olaylari-"
 VERSION = 1
-CATEGORIES = ("source", "topic", "region", "type", "model", "prompt_version", "important")  # az farklı değer: sözlük kodlaması
-COLUMNS = headline_log.ALL_COLUMNS
+CATEGORIES = ("source", "topic", "region", "type", "model", "prompt_version", "important", "orgs")  # az farklı değer: sözlük kodlaması
+BREADTH = "orgs"  # G-819: satırın olayını yazan farklı kuruluş sayısı (metin); kayıtta yoktur, arşive işlenirken hesaplanır
+COLUMNS = (*headline_log.ALL_COLUMNS, BREADTH)
 
 
 class Corrupt(Exception):
@@ -80,6 +87,8 @@ def _full(frame: pd.DataFrame) -> pd.DataFrame:
     if "important" not in frame.columns:
         frame = frame.assign(important="1")
     frame = frame.assign(event=frame["event"].astype(object).fillna("") if "event" in frame.columns else "")
+    if BREADTH not in frame.columns:  # G-819 öncesi dosya ya da kayıt satırı: sayı henüz hesaplanmadı
+        frame = frame.assign(**{BREADTH: "0"})
     return frame[list(COLUMNS)].astype(str)
 
 
@@ -117,6 +126,7 @@ def add(folder: str | os.PathLike, rows: pd.DataFrame, *, now=None, complete: bo
     manifest = read_manifest(folder)
     files = dict(manifest["files"])
     rows = _full(rows)
+    rows = rows.assign(**{BREADTH: headline_log.breadth(rows)})  # G-819: verilen satırların bütününde, aya bölmeden önce
     seen = pd.to_datetime(rows["seen_utc"], errors="coerce", utc=True)
     rows, months = rows[seen.notna().to_numpy()], seen[seen.notna()].dt.strftime("%Y-%m")
     changed = []
