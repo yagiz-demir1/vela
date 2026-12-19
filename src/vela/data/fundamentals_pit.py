@@ -83,6 +83,28 @@ RATIOS = {
     "piotroski": ("Piotroski F skoru (0–9)", "puan"),
     "altman_z": ("Altman Z skoru", "puan"),
 }
+# G-871 (Yağız 19.12, "girdileri de gösterelim"): her oranın hesaplandığı kalemler (güncel sıralamada gösterilir).
+INPUT_TITLES = {
+    "piyasa_degeri": "Piyasa değeri", "net_kar": "Net kâr (son 4 çeyrek)", "ozkaynak": "Defter değeri (özkaynak)",
+    "net_borc": "Net borç", "favok": "FAVÖK (son 4 çeyrek)", "satis": "Satışlar (son 4 çeyrek)",
+    "toplam_borc": "Finansal borç", "onceki_satis": "Satışlar (bir yıl önce)", "onceki_net_kar": "Net kâr (bir yıl önce)",
+    "toplam_varlik": "Toplam varlık", "brut_kar": "Brüt kâr (son 4 çeyrek)", "serbest_nakit": "Serbest nakit akışı",
+    "kar_buyume": "Net kâr büyümesi (%)", "donen_varlik": "Dönen varlık", "kisa_borc": "Kısa vadeli borç",
+    "faaliyet_nakit": "Faaliyetlerden nakit", "faaliyet_kari": "Esas faaliyet kârı", "birikmis_kar": "Birikmiş kâr",
+    "yukumluluk": "Toplam yükümlülük",
+}
+RATIO_INPUTS = {
+    "fk": ("piyasa_degeri", "net_kar"), "pddd": ("piyasa_degeri", "ozkaynak"),
+    "fd_favok": ("piyasa_degeri", "net_borc", "favok"), "net_marj": ("net_kar", "satis"),
+    "favok_marj": ("favok", "satis"), "roe": ("net_kar", "ozkaynak"), "borc_ozk": ("toplam_borc", "ozkaynak"),
+    "satis_buyume": ("satis", "onceki_satis"), "kar_buyume": ("net_kar", "onceki_net_kar"),
+    "roa": ("net_kar", "toplam_varlik"), "brut_marj": ("brut_kar", "satis"), "fcf_verim": ("serbest_nakit", "piyasa_degeri"),
+    "peg": ("piyasa_degeri", "net_kar", "kar_buyume"), "cari_oran": ("donen_varlik", "kisa_borc"),
+    "piotroski": ("net_kar", "faaliyet_nakit", "toplam_varlik", "toplam_borc", "donen_varlik", "kisa_borc", "brut_kar",
+                  "satis"),
+    "altman_z": ("donen_varlik", "kisa_borc", "birikmis_kar", "faaliyet_kari", "piyasa_degeri", "yukumluluk", "satis",
+                 "toplam_varlik"),
+}
 COLUMN_PREFIX = "fin_"
 COLUMNS = [COLUMN_PREFIX + name for name in RATIOS]
 
@@ -481,6 +503,49 @@ def coverage(records: list[dict]) -> dict[str, Any]:
     return {"first": available[0], "last": available[-1],
             "quarters": sum(r["kind"] == "Q" for r in records), "years": sum(r["kind"] == "A" for r in records),
             "basis": sorted({r["basis"] for r in records})}
+
+
+def inputs_on_last_bar(records: list[dict], prices: pd.DataFrame, price_scale: float | None = 1.0) -> dict[str, float | None]:
+    """G-871: son mumun günü bilinen kalemler (`INPUT_TITLES` adlarıyla); piyasa değeri `on_bars`'taki gibi. Ağa çıkmaz."""
+    if prices.empty or not records:
+        return {}
+    index = pd.DatetimeIndex(prices.index)
+    days = (index.tz_convert("UTC").tz_localize(None) if index.tz is not None else index).normalize()
+    last_day = days[-1].date()
+    state = state_at(records, last_day)
+    if state is None:
+        return {}
+    flows, balance, before = state["flows"], state["balance"], state["before"]["flows"]
+    close = prices["close"].astype(float).to_numpy()
+    mcap = None
+    shares = balance.get("shares")
+    if "raw_close" in prices.columns and price_scale is not None and shares:
+        raw = prices["raw_close"].astype(float).to_numpy() * price_scale
+        anchor = np.flatnonzero(days.to_numpy().astype("datetime64[D]") <= np.datetime64(state["balance_end"]))
+        if len(anchor) and not math.isnan(raw[anchor[-1]]) and close[anchor[-1]] > 0:
+            mcap = float(raw[anchor[-1]] * shares * close[-1] / close[anchor[-1]])
+    debt, cash = balance.get("total_debt"), balance.get("cash")
+    return {
+        "piyasa_degeri": mcap, "net_kar": flows.get("net_income"), "ozkaynak": balance.get("equity"),
+        "net_borc": (debt or 0.0) - (cash or 0.0) if debt is not None else None, "favok": flows.get("ebitda"),
+        "satis": flows.get("revenue"), "toplam_borc": debt, "onceki_satis": before.get("revenue"),
+        "onceki_net_kar": before.get("net_income"), "toplam_varlik": balance.get("total_assets"),
+        "brut_kar": flows.get("gross_profit"), "serbest_nakit": flows.get("free_cash_flow"),
+        "kar_buyume": state["growth"]["net_income"], "donen_varlik": balance.get("current_assets"),
+        "kisa_borc": balance.get("current_liabilities"), "faaliyet_nakit": flows.get("operating_cash_flow"),
+        "faaliyet_kari": flows.get("operating_income"), "birikmis_kar": balance.get("retained_earnings"),
+        "yukumluluk": balance.get("total_liabilities"),
+    }
+
+
+def ratio_inputs(symbol: str, prices: pd.DataFrame, ratio: str, cache_dir: str | Path | None = None,
+                 catalog_currency: str | None = None) -> list[dict]:
+    """G-871: oranın girdileri [{key, title, value}] (önbellekteki kayıttan, son mumda). Kayıt yoksa boş liste."""
+    data = load(symbol, cache_dir=cache_dir, refresh=False)
+    values = inputs_on_last_bar(data.get("records") or [], prices,
+                                price_scale(symbol, data.get("currency"), catalog_currency))
+    return [{"key": key, "title": INPUT_TITLES[key], "value": values.get(key)} for key in RATIO_INPUTS[ratio]] \
+        if values else []
 
 
 # ---------- Fiyat tablosuna ekleme (G-285) ----------

@@ -5,7 +5,7 @@
 
 import { createChart, LineSeries } from '../vendor/lightweight-charts.standalone.production.mjs';
 import { fetchFactorRatios, fetchUniverses, postFactorCurrent, postStrategyFactor } from './api.js';
-import { decimal, isMissing, isoDay, percent, tone } from './format.js';
+import { decimal, formatVolume, isMissing, isoDay, percent, tone } from './format.js';
 import { $, card, element, setBoxStatus } from './dom.js';
 import { t } from './i18n.js';
 import { bindPageButton, showPage } from './pages.js';
@@ -207,6 +207,23 @@ async function run() {
 
 // --- Bugünkü sıralama (G-850, Yağız 19.12: "güncel olana göre sonuç, geriye dönük olmasın") -----------------
 
+// G-871 (Yağız 19.12): oranın hesaplandığı kalemler (ör. PD/DD → piyasa değeri ve defter değeri). Başlık ayrı öğede
+// durur ki çeviri sözlüğü birebir eşleşsin; tutarlar kısa yazılır (12,4 Mr), büyüme yüzde olarak.
+function inputsCell(inputs) {
+  const cell = element('td', 'sol faktor-girdiler');
+  (inputs ?? []).forEach((input, index) => {
+    if (index) cell.append(' · ');
+    const value = input.key === 'kar_buyume' ? (isMissing(input.value) ? '–' : percent(input.value / 100))
+      : formatVolume(input.value);
+    const item = element('span', 'girdi');
+    item.dataset.girdi = input.key;
+    item.append(element('span', '', input.title), ': ', element('b', '', value));
+    cell.append(item);
+  });
+  if (!(inputs ?? []).length) cell.textContent = '–';
+  return cell;
+}
+
 function renderCurrent(result) {
   const best = new Set(result.best);
   const worst = new Set(result.worst);
@@ -223,13 +240,14 @@ function renderCurrent(result) {
       element('td', '', result.unit === '%' ? `%${decimal(row.value)}` : decimal(row.value)),
       element('td', '', decimal(row.close)),
       element('td', '', row.period ? isoDay(row.period) : '–'),
+      inputsCell(row.inputs),
       element('td', best.has(row.symbol) ? 'yukari' : (worst.has(row.symbol) ? 'asagi' : ''), group),
     );
     return tr;
   });
   const empty = element('tr');
   const cell = element('td', 'soluk-not', 'Bu oran listedeki hiçbir hissede bugün yok.');
-  cell.colSpan = 6;
+  cell.colSpan = 7;
   empty.append(cell);
   $('faktor-guncel-tablosu').tBodies[0].replaceChildren(...(rows.length ? rows : [empty]));
   const missing = Object.keys(result.missing ?? {});
