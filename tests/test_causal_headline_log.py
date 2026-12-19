@@ -1775,3 +1775,71 @@ def test_first_answer_of_an_older_prompt_version_is_forgotten(tmp_path, monkeypa
     headline_log.update(tmp_path, live, today=_later(16), batch=jobs, **options)
     fed = _all(tmp_path).set_index("title").loc[FED]
     assert (fed["type"], fed["prompt_version"]) == ("faiz_artis:USD", "99")
+
+
+# --- G-819: önem kuralı. Olayı en az N farklı kuruluş yazdıysa olay önemlidir; modelin işareti ayrı kalır. ---
+
+
+def _breadth_record():
+    """Uydurma kayıt: A olayını 4 kuruluş (AA'nın iki akışı tek kuruluş), B'yi 3, C'yi 2, D'yi 1 kuruluş yazdı."""
+    rows = [("Anadolu Ajansı Ekonomi", "a", "1"), ("Anadolu Ajansı Güncel", "a", "1"), ("BBC World", "a", "1"),
+            ("DW News", "a", "1"), ("Al Jazeera", "a", "0"),
+            ("BBC World", "b", "1"), ("DW News", "b", "0"), ("Euronews", "b", "0"),
+            ("BBC World", "c", "0"), ("DW News", "c", "0"),
+            ("Anadolu Ajansı Ekonomi", "d", "1"), ("Anadolu Ajansı Dünya", "d", "1"),
+            ("BBC World", "", "1"), ("BBC World", "", "0")]
+    frame = pd.DataFrame([{"source": source, "event": f"20261214-olay-{event}" if event else "", "important": mark,
+                           "type": "diger", "title": f"Başlık {number}", "seen_utc": "2026-12-14T10:00:00Z"}
+                          for number, (source, event, mark) in enumerate(rows)])
+    waiting = {"source": "BBC World", "event": "", "important": "0", "type": "", "title": "Bekleyen başlık",
+               "seen_utc": "2026-12-14T10:00:00Z"}  # sınıflanmamış satır: model bakmadı, ölçüme girmez
+    return pd.concat([frame, pd.DataFrame([waiting])], ignore_index=True).reindex(
+        columns=list(headline_log.ALL_COLUMNS), fill_value="")
+
+
+def test_event_breadth_counts_distinct_organisations_not_feeds():
+    frame = _breadth_record()
+    assert list(headline_log.breadth(frame)) == [*["4"] * 5, *["3"] * 3, "2", "2", "1", "1", "0", "0", "0"]
+    assert list(headline_log.breadth(frame.iloc[:0])) == []
+
+
+def test_importance_measure_gives_event_counts_and_agreement_with_the_model_mark_for_each_level():
+    got = headline_log.measure_breadth(_breadth_record())
+    assert (got["rows"], got["events"], got["model_rows"]) == (14, 4, 8)  # bekleyen satır sayılmaz
+    # elle: N=2 → A, B, C (10 başlık; 5'ini model de işaretledi; 14 başlığın 6'sında iki yöntem aynı şeyi söylüyor);
+    # C olayında modelin işaretlediği başlık yok (`unmarked`)
+    assert got["levels"]["2"] == {"events": 3, "rows": 10, "both": 5, "agreement": 0.429, "unmarked": 1}
+    assert got["levels"]["3"] == {"events": 2, "rows": 8, "both": 5, "agreement": 0.571, "unmarked": 0}
+    assert got["levels"]["4"] == {"events": 1, "rows": 5, "both": 4, "agreement": 0.643, "unmarked": 0}
+    assert got["chosen"] == headline_log.IMPORTANT_ORGS == 3  # seçilen N: KARARLAR.md (19.12, G-819)
+
+
+def test_measure_command_prints_the_levels_from_the_record_and_writes_nothing(tmp_path, capsys):
+    record = tmp_path / "kayit"
+    record.mkdir()
+    _breadth_record().to_csv(record / headline_log.all_file("2026-12"), index=False)
+    capsys.readouterr()
+    assert headline_log.main(["--klasor", str(record), "--onem-olc"]) == 0
+    got = json.loads(capsys.readouterr().out)
+    assert sorted(got["levels"]) == ["2", "3", "4"] and got["levels"]["3"]["events"] == 2
+    assert [path.name for path in record.iterdir()] == [headline_log.all_file("2026-12")]  # ölçüm dosya yazmaz
+
+
+def test_scheduled_archive_carries_the_organisation_count_and_the_log_keeps_only_the_model_mark(tmp_path):
+    from vela.causal import headline_archive
+
+    feeds = (news.Source("aa_ekonomi", "Anadolu Ajansı Ekonomi", "TR", url="https://aa.example/ekonomi"),
+             news.Source("aa_dunya", "Anadolu Ajansı Dünya", "TR", url="https://aa.example/dunya"),
+             news.Source("bbc_dunya", "BBC World", "UK", url="https://bbc.example/rss"))
+    pages = {"https://aa.example/ekonomi": _feed(("Fed faizi artırdı", "https://aa.example/1", "2026-12-12 14:00")),
+             "https://aa.example/dunya": _feed(("Fed kararı piyasaları sarstı", "https://aa.example/2", "2026-12-12 14:10")),
+             "https://bbc.example/rss": _feed(("Fed raises rates", "https://bbc.example/1", "2026-12-12 14:20"),
+                                              ("Sıradan haber", "https://bbc.example/2", "2026-12-12 14:30"))}
+    headline_log.update(tmp_path / "kayit", Model(events={"fed": "fed-faiz-karari"}), fetch=lambda url: pages[url],
+                        today=NOW, feeds=feeds)
+    record = headline_log.load(tmp_path / "kayit" / headline_log.all_file("2026-12"), headline_log.ALL_COLUMNS)
+    assert "orgs" not in record.columns and sorted(record["important"]) == ["0", "1", "1", "1"]  # kayıt: modelin işareti
+    headline_log.archive(tmp_path / "kayit", tmp_path / "arsiv")
+    rows = headline_archive.read(tmp_path / "arsiv").set_index("title")
+    assert rows.loc["Fed faizi artırdı", "orgs"] == rows.loc["Fed raises rates", "orgs"] == "2"  # AA iki akışla tek kuruluş
+    assert rows.loc["Sıradan haber", "orgs"] == "0" and rows.loc["Sıradan haber", "important"] == "0"

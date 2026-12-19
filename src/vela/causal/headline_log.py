@@ -50,6 +50,11 @@ Kurallar:
   katılır (`_joinable`; çalışma anına göre değil başlığın kendi gününe göre: yeniden sınıflama haftalar öncesini de
   sorar); yoksa aynı anahtar yeni kimlik açar (haftalarca süren konu tek olay olarak büyümesin). Gömme (embedding)
   modeliyle kümeleme ölçüldü ve seçilmedi (KARARLAR.md).
+- Önem kuralı (G-819, Yağız 18.12): bir olayı en az `IMPORTANT_ORGS` farklı kuruluş yazdıysa olay önemlidir. Aynı
+  kuruluşun akışları tek kuruluş sayılır (`headlines.ORGANISATIONS`). Kural kayda yazılmaz: kayıttaki kaynak ve olay
+  kimliğinden hesaplanır (`breadth`) ve arşive ayrı sütun olarak işlenir (`headline_archive`, `orgs` = kuruluş
+  sayısı; N değişirse arşiv yeniden yazılmaz). Modelin kendi işareti `important` sütununda olduğu gibi kalır;
+  `--onem-olc` iki yöntemi N = 2, 3, 4 için karşılaştırır (`measure_breadth`). Wikipedia kaydına uygulanmaz.
 - Tarama sağlığı (G-802, `scan_health`): tamamlanan her tarama kaynak başına okuma geçmişini yeniler
   (`haber-kaynak-sagligi.json`: bozuk, aksayan, sessiz ve taşan akış), uzun aradan sonra boşluk kaydına satır ekler
   (`haber-bosluklar.csv`) ve o kadar geriye okur (`READ_BACK_HOURS`, `MAX_WINDOW_HOURS`; akışta hâlâ duran başlık 48
@@ -140,6 +145,8 @@ COLUMNS = ("seen_utc", "published_utc", "date", "source", "topic", "region", "ty
            "model", "prompt_version", "event")  # event (G-792): olay kimliği; aynı olayın başlıklarında aynı, yoksa boş
 ALL_PREFIX = "haber-basliklar-"  # genel kayıt (G-786): her başlık, görüldüğü ayın dosyasında
 ALL_COLUMNS = (*COLUMNS, "important")  # important: "1" önemli (önemli kayıtta da var), "0" değil
+IMPORTANT_ORGS = 3  # G-819: olayı en az bu kadar farklı kuruluş yazdıysa olay önemlidir (seçim: KARARLAR.md, 19.12)
+ORG_LEVELS = (2, 3, 4)  # `measure_breadth` kuralı bu eşiklerle ölçer
 # Resmi kurumların duyuruları (haber arşivindeki kaynaklar, `news.SOURCES`): kayıtta RSS akışlarıyla birlikte sınıflanır.
 OFFICIAL = ("tcmb_basin", "tcmb_ppk", "fed", "ecb", "boe", "boj", "eia")
 REGIONS = {"tr": "Türkiye", "abd": "ABD", "avrupa": "Avrupa", "asya": "Asya", "ortadogu": "Orta Doğu",
@@ -430,6 +437,40 @@ def archive(folder: str | os.PathLike, target: str | os.PathLike, *, allow_shrin
 
     return headline_archive.add(target, archive_rows(folder), complete=bool(_all_files(Path(folder))),
                                 status=scan_health.status(folder), allow_shrink=allow_shrink)
+
+
+def breadth(frame: pd.DataFrame) -> pd.Series:
+    """G-819: her satır için, olayını (`event`) verilen satırlar içinde yazan FARKLI kuruluş sayısı (metin; olayı
+    olmayan satırda "0"). Aynı kuruluşun akışları tek kuruluştur (`headlines.organisations`)."""
+    names = headlines.organisations()
+    event = frame["event"].to_numpy()
+    org = frame["source"].map(lambda title: names.get(title, title)).to_numpy()
+    member = event != ""
+    count = pd.Series(org[member], dtype=object).groupby(event[member]).nunique()  # olay kimliği → kuruluş sayısı
+    return pd.Series([str(count[key]) if key else "0" for key in event], index=frame.index, dtype=object)
+
+
+def measure_breadth(frame: pd.DataFrame) -> dict:
+    """G-819: kaynak sayısı kuralının genel kayıttaki ölçümü. Sadece modelin baktığı (türü olan) satırlar sayılır.
+    {rows, events (olay kimliği sayısı), model_rows (modelin önemli dediği başlık), chosen (`IMPORTANT_ORGS`),
+    levels: N → {events (en az N kuruluşun yazdığı olay), rows (o olayların başlığı), both (modelin de önemli
+    dediği), agreement (iki yöntemin aynı şeyi söylediği başlık payı), unmarked (modelin hiçbir başlığını önemli
+    demediği kural olayı)}}."""
+    frame = frame[(frame["type"] != "").to_numpy()]
+    count = breadth(frame).astype(int)
+    model = frame["important"] == "1"
+    member = (frame["event"] != "").to_numpy()
+    found = pd.DataFrame({"orgs": count.to_numpy()[member], "marked": model.to_numpy()[member]}).groupby(
+        frame["event"].to_numpy()[member]).max()
+    levels = {}
+    for level in ORG_LEVELS:
+        rule = count >= level
+        wide = found[found["orgs"] >= level]
+        levels[str(level)] = {"events": len(wide), "rows": int(rule.sum()), "both": int((rule & model).sum()),
+                              "agreement": round(float((rule == model).mean()), 3) if len(frame) else 0.0,
+                              "unmarked": int((~wide["marked"]).sum())}
+    return {"rows": len(frame), "events": len(found), "model_rows": int(model.sum()), "chosen": IMPORTANT_ORGS,
+            "levels": levels}
 
 
 def _write(frame: pd.DataFrame, path: Path) -> None:
@@ -1022,7 +1063,7 @@ def main(argv: list[str] | None = None) -> int:
     `--bekleyen batch` (G-821): bekleyen ve eski sürüm başlıklar batch işiyle sınıflanır; reddedilen gönderim, ölen ya
     da durumu okunamayan iş çıkışı 1 yapar (özette `batch`). Ön filtre (G-816) her taramada açıktır; kural dosyası
     okunamıyorsa tarama filtresiz sürer ve çıkış 1 olur (özette `filter_error`). `--filtre-olc` sadece ölçer: filtrenin genel kayıtta eleyeceği payı yazar, modelin önemli dediklerinden `prefilter.LIMIT`'ten
-    fazlasını eleyecekse çıkış 1."""
+    fazlasını eleyecekse çıkış 1. `--onem-olc` (G-819) da sadece ölçer: kaynak sayısı kuralı (`measure_breadth`)."""
     parser = argparse.ArgumentParser(description="RSS başlıklarını bir kez sınıflayıp haber olay kaydına ekler.")
     parser.add_argument("--klasor", help="kayıt klasörü (haber-olaylari.csv burada)")
     parser.add_argument("--dene", action="store_true", help="sadece akışları dene (model yok, dosya yazılmaz)")
@@ -1043,6 +1084,8 @@ def main(argv: list[str] | None = None) -> int:
                         "başlıkların yolu (G-821): batch = Batch API işiyle (yarı fiyat; cevabı sonraki taramalar toplar)")
     parser.add_argument("--filtre-olc", action="store_true", help="sadece ölç (G-816): ön filtrenin genel kayıtta "
                         "eleyeceği satır payını ve modelin önemli dediklerinden eleyeceği payı yazar (model yok, dosya yazılmaz)")
+    parser.add_argument("--onem-olc", action="store_true", help="sadece ölç (G-819): olayı en az N kuruluşun yazması "
+                        "kuralını N = 2, 3, 4 için genel kayıtta ölçer; modelin önem işaretiyle uyuşmasını yazar")
     args = parser.parse_args(argv)
     if args.dene:
         rows = probe()
@@ -1053,11 +1096,12 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if not args.klasor:
         parser.error("--klasor gerekli")
-    if args.filtre_olc:
-        measured = prefilter.measure(pd.concat([load(path, ALL_COLUMNS) for path in _all_files(Path(args.klasor))]
-                                               or [pd.DataFrame(columns=list(ALL_COLUMNS))], ignore_index=True))
+    if args.filtre_olc or args.onem_olc:
+        record = pd.concat([load(path, ALL_COLUMNS) for path in _all_files(Path(args.klasor))]
+                           or [pd.DataFrame(columns=list(ALL_COLUMNS))], ignore_index=True)
+        measured = prefilter.measure(record) if args.filtre_olc else measure_breadth(record)
         print(json.dumps(measured, ensure_ascii=False, indent=1))
-        return 0 if measured["ok"] else 1
+        return 0 if measured.get("ok", True) else 1
     from vela.research import spend
     from vela.research.gemini import GeminiProposer, QuotaExhausted, Unreachable
     from vela.research.keys import load_keys

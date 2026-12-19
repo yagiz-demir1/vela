@@ -410,3 +410,25 @@ def test_collect_reports_each_feed_reading_and_can_read_further_back():
     assert "Old story" not in [row["title"] for row in rows]  # 78 saatlik başlık 48 saatlik pencerenin dışında
     wide, _ = headlines.collect(_fetch, NOW, feeds=FEEDS, window_hours=96)
     assert "Old story" in [row["title"] for row in wide]
+
+
+# --- G-819: önem kuralı için kuruluş eşlemesi. Aynı kuruluşun akışları tek kuruluş sayılır; eşleme tek yerdedir. ---
+
+
+def test_feeds_of_one_organisation_share_one_organisation_name():
+    names = headlines.organisations()
+    assert (names["Anadolu Ajansı Ekonomi"] == names["Anadolu Ajansı Güncel"] == names["Anadolu Ajansı Dünya"]
+            == "Anadolu Ajansı")
+    assert names["CNBC Economy"] == names["CNBC Finance"] == names["CNBC World"] == "CNBC"
+    assert names["TCMB basın duyuruları"] == names["TCMB PPK kararları"] == "TCMB"  # resmi kurumun iki akışı
+    # CNBC-e ayrı bir Türk kuruluşudur; tek akışlı kaynak eşlemede yoktur ve kendi kuruluşu sayılır
+    assert "CNBC-e" not in names and "BBC World" not in names
+
+
+def test_organisation_groups_name_existing_feeds_and_every_feed_at_most_once():
+    from vela.causal import headline_log
+
+    codes = [code for group in headlines.ORGANISATIONS.values() for code in group]
+    assert len(codes) == len(set(codes))  # bir akış iki kuruluşa yazılamaz
+    assert set(codes) <= {source.code for source in headline_log.sources()}  # silinen akış eşlemede kalmasın
+    assert all(len(group) > 1 for group in headlines.ORGANISATIONS.values())  # tek akışlı kuruluş yazılmaz

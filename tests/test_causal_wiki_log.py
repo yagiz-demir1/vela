@@ -941,3 +941,12 @@ def test_second_round_collected_twice_after_an_interruption_gives_the_same_recor
     (tmp_path / wiki_log.JOBS_FILE).write_text(listed, encoding="utf-8")  # kayıt yazıldı, iş listesi yazılamadan kesildi
     wiki_log.collect(tmp_path, jobs, text=_no_pages)
     assert wiki_log.read(tmp_path).equals(first) and wiki_log.read_jobs(tmp_path)["second"] == {}
+
+
+# --- G-819: kaynak sayısı kuralı Wikipedia kaydına uygulanmaz (tek kaynak; orada tür ve bölge kullanılır, G-798) ---
+
+
+def test_organisation_count_rule_is_not_applied_to_the_wikipedia_record():
+    from vela.causal import headline_archive
+
+    assert "orgs" in headline_archive.COLUMNS and "orgs" not in wiki_log.COLUMNS

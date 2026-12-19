@@ -6097,3 +6097,17 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Dokunulacak dosyalar:** `src/vela/causal/wiki_log.py`, `tests/test_causal_wiki_log.py`
 
 **Kapsam dışı:** Başlıkların batch yolu (G-824).
+
+## [x] G-819: Önem kuralı: aynı olayı en az N kuruluş yazdıysa olay önemlidir
+
+**Hedef:** Aynı olay anahtarını en az N farklı kuruluş yazdıysa olay önemli sayılır; modelin kendi önem işareti ayrı sütunda kalır ve iki yöntemin uyuşması ölçülür.
+
+**Bitme şartı (test):**
+- Aynı kuruluşun farklı akışları (AA Ekonomi, Güncel, Dünya) tek kuruluş sayılır; eşleme tek yerdedir
+- Kayıtta iki ayrı alan vardır (modelin işareti, kaynak sayısı kuralı); arşiv biçimi sadece eklemeyle genişler, okuyan taraf (Haber arşivi sekmesi) bozulmaz
+- Ölçüm komutu N = 2, 3, 4 için önemli olay sayısını ve modelin işaretiyle uyuşma oranını verir; seçilen N `KARARLAR.md`'de
+- Wikipedia kaydına uygulanmaz (orada tür ve bölge kullanılır, G-798)
+
+**Dokunulacak dosyalar:** `src/vela/causal/headline_log.py`, `src/vela/causal/headline_archive.py`, `src/vela/causal/headlines.py`, ilgili testler
+
+**Kapsam dışı:** Bölgeye göre ayrı eşik (bilinen sınır, `KARARLAR.md`).

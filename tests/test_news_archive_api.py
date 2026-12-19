@@ -5,6 +5,9 @@ Veri paketindeki haber olay arşivi (`headline_archive`) en yeni başlık üstte
 aynı olayın başlıkları gruplanmaz (her başlık kendi satırı, iç ayrıntı yok). Arşiv yokken neden yazılır. Ağa çıkılmaz.
 """
 
+import hashlib
+import json
+
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
@@ -187,3 +190,24 @@ def test_summary_folds_rare_types_into_other(client):
     series = client.get("/api/news/archive/summary").json()["series"]
     assert len(series) == news_api.SUMMARY_TYPES + 1 and series[-1]["code"] == "_diger_turler"
     assert series[-1]["counts"] == [8 - news_api.SUMMARY_TYPES]
+
+
+# --- G-819: arşive kuruluş sayısı sütunu eklendi; Haber arşivi sekmesi iki biçimi de okur ---
+
+
+def test_archive_tab_lists_the_same_rows_with_and_without_the_organisation_count_column(client):
+    write_archive()  # yeni biçim: `orgs` sütunu var
+    assert "orgs" in pd.read_parquet(next(pack_sync.default_dir().glob("*.parquet"))).columns
+    new = client.get("/api/news/archive").json()
+    assert new["total"] == 5 and client.get("/api/news/archive", params={"important": "1"}).json()["total"] == 3
+    for path in pack_sync.default_dir().iterdir():
+        path.unlink()
+    news_api._ARCHIVE_MEMO.clear()
+    old = pd.DataFrame(ROWS)  # sütundan önce yazılmış ay dosyası
+    path = pack_sync.default_dir() / "haber-olaylari-2026-12.parquet"
+    old.to_parquet(path, index=False)
+    manifest = {"version": 1, "files": {path.name: {
+        "sha256": hashlib.sha256(path.read_bytes()).hexdigest(), "content": "eski", "bytes": path.stat().st_size,
+        "rows": len(old), "first": old["seen_utc"].min(), "last": old["seen_utc"].max()}}}
+    (pack_sync.default_dir() / headline_archive.MANIFEST).write_text(json.dumps(manifest), encoding="utf-8")
+    assert client.get("/api/news/archive").json()["rows"] == new["rows"]

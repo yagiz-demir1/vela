@@ -36,7 +36,7 @@ def test_rows_go_to_monthly_files_with_a_manifest_and_read_back_in_order(tmp_pat
     raw = (tmp_path / "haber-olaylari-2026-12.parquet").read_bytes()
     assert entry["sha256"] == hashlib.sha256(raw).hexdigest() and entry["bytes"] == len(raw)
     frame = headline_archive.read(tmp_path)
-    assert list(frame.columns) == list(headline_log.ALL_COLUMNS)
+    assert list(frame.columns) == [*headline_log.ALL_COLUMNS, "orgs"]  # G-819: kayıt sütunları + kuruluş sayısı
     assert set(frame["important"]) == {"1"}  # `important` sütunu olmayan (G-786 öncesi) satırlar önemlidir
     assert list(frame["title"]) == ["Kasım haberi", "Aralık haberi bir", "Aralık haberi iki"]
 
@@ -266,3 +266,57 @@ def test_scheduled_archive_writes_the_scan_status_of_the_log_folder(tmp_path):
     assert headline_log.archive(kayit, arsiv)
     status = headline_archive.read_manifest(arsiv)["status"]
     assert [row["code"] for row in status["feeds"]] == ["bozuk"] and status["gaps"][0]["kind"] == "eksik"
+
+
+# --- G-819: önem kuralının alanı. Arşiv, modelin işaretinin (`important`) yanında olayı yazan kuruluş sayısını tutar. ---
+
+
+def _event_rows():
+    rows = _rows(("2026-12-14T08:00:00Z", "Fed faizi artırdı"), ("2026-12-14T09:00:00Z", "Fed raises rates"),
+                 ("2026-12-14T10:00:00Z", "Fed kararı açıklandı"), ("2026-12-14T11:00:00Z", "Fed decision day"),
+                 ("2026-12-14T12:00:00Z", "Sıradan haber"))
+    return rows.assign(source=["Anadolu Ajansı Ekonomi", "BBC World", "Anadolu Ajansı Güncel", "DW News", "BBC World"],
+                       event=[*["20261214-fed-karari"] * 4, ""], important=["1", "0", "1", "0", "1"])
+
+
+def _old_month(tmp_path, rows):
+    """Sütun eklenmeden önce yazılmış ay dosyası ve içerik listesi."""
+    path = tmp_path / "haber-olaylari-2026-12.parquet"
+    rows.to_parquet(path, index=False)
+    manifest = {"version": 1, "files": {path.name: {"sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+                                                    "content": "eski", "bytes": path.stat().st_size, "rows": len(rows),
+                                                    "first": rows["seen_utc"].min(), "last": rows["seen_utc"].max()}}}
+    (tmp_path / headline_archive.MANIFEST).write_text(json.dumps(manifest), encoding="utf-8")
+    return path
+
+
+def test_archive_stores_the_organisation_count_of_the_event_next_to_the_model_mark(tmp_path):
+    headline_archive.add(tmp_path, _event_rows(), complete=True)
+    frame = headline_archive.read(tmp_path)
+    assert list(frame["orgs"]) == ["3", "3", "3", "3", "0"]  # AA'nın iki akışı tek kuruluş; olayı olmayan satırda 0
+    assert list(frame["important"]) == ["1", "0", "1", "0", "1"]  # modelin işareti ayrı sütunda, olduğu gibi
+
+
+def test_event_seen_in_two_months_gets_the_same_count_in_both_month_files(tmp_path):
+    rows = _rows(("2026-11-30T22:00:00Z", "Darbe girişimi"), ("2026-12-01T06:00:00Z", "Coup attempt reported"))
+    headline_archive.add(tmp_path, rows.assign(source=["Anadolu Ajansı Dünya", "BBC World"], event="20261130-darbe",
+                                               important="1"), complete=True)
+    assert list(headline_archive.read(tmp_path)["orgs"]) == ["2", "2"]  # sayı ay dosyasına göre değil olaya göre
+
+
+def test_archive_format_grows_only_by_one_last_column_and_old_columns_keep_their_content(tmp_path):
+    headline_archive.add(tmp_path, _event_rows(), complete=True)
+    assert headline_archive.COLUMNS == (*headline_log.ALL_COLUMNS, "orgs")
+    raw = pd.read_parquet(tmp_path / "haber-olaylari-2026-12.parquet")
+    assert list(raw.columns) == list(headline_archive.COLUMNS)
+    # eski sürüm program dosyadan sadece bildiği sütunları seçer: hepsi yerinde ve içerikleri aynı
+    old = raw[list(headline_log.ALL_COLUMNS)].astype(str).to_dict("records")
+    assert old == _event_rows()[list(headline_log.ALL_COLUMNS)].astype(str).to_dict("records")
+
+
+def test_month_file_written_before_the_organisation_column_is_read_and_the_next_run_fills_it(tmp_path):
+    path = _old_month(tmp_path, _event_rows())
+    assert set(headline_archive.read(tmp_path)["orgs"]) == {"0"}  # sütundan önce yazılmış dosya: sayı yok
+    # sonraki tarama ayı kayıttan yeniden kurar: satırlar aynı olsa da dosya sütunla yeniden yazılır
+    assert headline_archive.add(tmp_path, _event_rows(), complete=True) == [path.name, headline_archive.MANIFEST]
+    assert list(headline_archive.read(tmp_path)["orgs"]) == ["3", "3", "3", "3", "0"]
