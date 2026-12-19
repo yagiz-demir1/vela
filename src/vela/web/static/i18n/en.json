@@ -2660,6 +2660,7 @@
     "Sınıflanmış haber başlıklarının arşivi: en yeni üstte, olay türü ve bölgesiyle": "Archive of classified news headlines: newest on top, with event type and region",
     "Veri paketini şimdi eşitle (arşiv gizli depoda 4 saatte bir büyür; sadece değişen dosyalar iner)": "Sync the data pack now (the archive grows every 4 hours in the private repo; only changed files are downloaded)",
     "Sınıflanmadı": "Not classified",
+    "Belirsiz (iki cevap uyuşmadı)": "Unsure (two answers differed)",
     "Diğer (listede yok)": "Other (not in list)",
     "Avrupa": "Europe",
     "Asya": "Asia",

@@ -32,6 +32,9 @@ Kurallar:
   (kural düzelirse yeniden sorulabilsin). Etiketsiz payı (`MAX_UNLABELLED`) sadece sorulan maddeler üzerinden
   hesaplanır; bütün maddeleri elenen gün model çağrılmadan yazılır. Batch'te sorulmayan maddelerin sırası iş listesine
   yazılır (`skipped`): kural dosyası sonradan değişse de parası ödenmiş cevap gönderilen maddelere yazılır.
+- Nadir türler (G-818, `events.RARE`): eşzamanlı yolda bu türü alan maddeler, yalnız onlar, hemen ikinci kez sorulur
+  (`_confirm`); iki cevap uyuşmazsa tür `events.UNSURE` yazılır (özette `unsure`). İkinci soru hata verirse o grubun
+  günleri yazılmaz, sonraki çalışma yeniden sorar. Batch ile toplanan cevaplarda henüz sorulmaz (G-825).
 - Metin CC BY-SA 4.0'dır (Wikipedia katkıcıları): gösterilirse kaynak ve günün sayfası belirtilir.
 
 Kullanım (iş akışı vela-veri'de): `python -m vela.causal.wiki_log --klasor <klasör> [--bas 2015-01-01] [--cagri N]
@@ -200,10 +203,31 @@ def _rows(items: list[dict], answer: str, codes: list[str], model: str, skipped:
             for item, asked in zip(items, kept, strict=True)]
 
 
+def _confirm(ask: Callable[..., str], rows: list[dict], catalog: list[dict], codes: list[str]) -> None:
+    """G-818: nadir tür (`events.RARE`) alan maddeler, yalnız onlar, ikinci kez sorulur; ikinci cevap başka bir tür
+    verirse tür `events.UNSURE` olur (satırlar yerinde değişir; bölge ve önem ilk cevaptan kalır). Nadir tür alan yoksa
+    istek gitmez. İkinci cevapta bir maddenin geçerli satırı yoksa ValueError (cevap yok, çelişki de yok): çağıranın
+    günleri yazılmaz, yeniden sorulur."""
+    rare = [row for row in rows if row["type"] in events.RARE]
+    if not rare:
+        return
+    items = [{"day": row["date"], "category": row["category"], "text": row["text"]} for row in rare]
+    second = parse_answer(propose.call(ask, build_prompt(items, catalog), schema(codes)), len(items), set(codes))
+    missing = sum(1 for label in second if not label["type"])
+    if missing:
+        raise ValueError(f"ikinci soruda {len(items)} maddenin {missing} tanesi etiketlenmedi")
+    for row, label in zip(rare, second, strict=True):
+        if label["type"] != row["type"]:
+            row["type"] = events.UNSURE
+
+
 def _classify(ask: Callable[..., str], items: list[dict], catalog: list[dict], codes: list[str]) -> list[dict]:
-    """Eşzamanlı yol: sorulacak maddeleri tek model çağrısıyla sınıflar (`_rows`)."""
+    """Eşzamanlı yol: sorulacak maddeleri tek model çağrısıyla sınıflar (`_rows`); nadir tür alanlar ikinci kez
+    sorulur (`_confirm`)."""
     answer = propose.call(ask, build_prompt(_asked(items), catalog), schema(codes))
-    return _rows(items, answer, codes, str(getattr(ask, "model", "") or ""))
+    rows = _rows(items, answer, codes, str(getattr(ask, "model", "") or ""))
+    _confirm(ask, rows, catalog, codes)
+    return rows
 
 
 # --- dosyalar ----------------------------------------------------------------------------------------------------------------
@@ -357,8 +381,9 @@ def update(folder: str | os.PathLike, make_ask: Callable[[], Callable[..., str]]
     """Bekleyen günleri sınıflar ve kaydeder. `make_ask`: her işçi için bir model işlevi üretir (işlev iş parçacıkları
     arasında paylaşılmaz). `max_calls`: bu çalışmadaki en çok model çağrısı; `max_minutes`: süre sınırı (sayfaların
     okunması dahil; kayıt turları arasında bakılır). Kalan günler sonraki çalışmaya kalır.
-    Döner: `{start, days, items, calls, failed, filtered, unlabelled, important, pending_days, written, repaired, error,
-    prompt_version}` (`filtered`: ön filtrede elenip sorulmadan yazılan madde; `unlabelled` bunları saymaz)."""
+    Döner: `{start, days, items, calls, failed, filtered, unlabelled, unsure, important, pending_days, written, repaired,
+    error, prompt_version}` (`filtered`: ön filtrede elenip sorulmadan yazılan madde; `unlabelled` bunları saymaz;
+    `unsure`: iki cevabı uyuşmayan nadir tür, G-818; ikinci sorular `calls`'a sayılmaz)."""
     began = time.monotonic()
     root = Path(folder)
     root.mkdir(parents=True, exist_ok=True)
@@ -412,6 +437,7 @@ def update(folder: str | os.PathLike, make_ask: Callable[[], Callable[..., str]]
     return {"start": first.isoformat(), "days": len(days), "items": len(stored), "calls": state["calls"],
             "failed": state["failed"], "filtered": sum(1 for row in stored if row["model"] == prefilter.MARK),
             "unlabelled": sum(1 for row in stored if not row["type"] and row["model"] != prefilter.MARK),
+            "unsure": sum(1 for row in stored if row["type"] == events.UNSURE),
             "important": sum(1 for row in stored if row["important"] == "1"),
             "pending_days": len(waiting) - len(days), "written": sorted(written) + ([MANIFEST] if written else []),
             "repaired": repaired, "error": state["error"], "prompt_version": PROMPT_VERSION}

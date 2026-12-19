@@ -6040,3 +6040,19 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Dokunulacak dosyalar:** `src/vela/causal/events.py`, `src/vela/causal/headline_log.py`, `src/vela/causal/wiki_log.py`, `src/vela/web/static/i18n/en.json`, `de.json` (tür başlıklarının çevirisi), ilgili testler
 
 **Kapsam dışı:** Nadir türlere ikinci soru (G-818). Yeni istemin gerçek ölçümü görev değil, çalıştırmadır: anahtar gelince doldurmanın ilk adımıdır (`python -m vela.causal.accuracy`; eskisinden düşükse istem geri alınır, iki sayı `KARARLAR.md`'ye yazılır).
+
+## [x] G-818: Nadir türler ikinci kez sorulur; cevaplar uyuşmazsa "belirsiz" (eşzamanlı yollar)
+
+**Hedef:** Modelin nadir türlerden birini (darbe, temerrüt, banka batması, hükümet değişikliği) verdiği satırlar, yalnız o satırlar için hemen ikinci kez sorulur; iki cevap uyuşmazsa tür "belirsiz" yazılır. Bu parça eşzamanlı yolları kapsar: 4 saatlik tarama, canlı yeniden sınıflama, Wikipedia kaydının haftalık çalışması ve doğruluk ölçümü. Batch yolları G-824 ve G-825'tedir. Önce G-815 ve G-817 bitmeli.
+
+**Bitme şartı (test):**
+- İkinci istek yalnız nadir tür alan satırları taşır; böyle satır yoksa ek istek gitmez (`test_only_headlines_with_a_rare_type_are_asked_a_second_time`, `test_items_with_a_rare_type_are_asked_twice_and_a_different_second_answer_is_stored_as_unsure`)
+- İki cevap aynıysa tür kalır; farklıysa "belirsiz" yazılır, satır o nadir türle olay sayılmaz ve yeniden sorulmaz (`test_headline_whose_two_answers_differ_is_stored_as_unsure_and_is_not_an_event`)
+- İkinci soru cevapsız kalırsa nadir tür alan başlıklar bekler, ilk cevabın öteki satırları yazılır; yeniden sınıflamada eski satır değişmez (`test_rare_headlines_wait_when_the_second_question_fails_and_the_other_answers_are_kept`, `test_old_row_keeps_its_state_when_the_second_question_fails_during_reclassification`); Wikipedia'da o günler yazılmaz (`test_days_are_not_written_when_the_second_question_fails`)
+- İkinci cevapta satırı bulunmayan başlık ya da madde "belirsiz" yazılmaz: başlık bekler, Wikipedia günü yeniden sorulur (`test_rare_headline_missing_from_the_second_answer_waits_instead_of_becoming_unsure`, `test_item_missing_from_the_second_answer_is_not_stored_as_unsure`)
+- Doğruluk ölçümü de ikinci soruyu sorar; cevapsız kalırsa ölçüm hata verir (`test_headlines_are_asked_with_the_scan_prompt_and_scored`, `test_headline_measurement_fails_when_the_second_question_gets_no_answer`)
+- Haber arşivi "belirsiz" satırı kendi adıyla listeler ve süzer (`test_unsure_rows_are_listed_and_filtered_under_their_own_title`)
+
+**Dokunulacak dosyalar:** `src/vela/causal/headline_log.py`, `src/vela/causal/wiki_log.py`, `src/vela/causal/events.py`, `src/vela/causal/accuracy.py`, `src/vela/web/news_api.py`, `src/vela/web/static/i18n/en.json`, `de.json`, ilgili testler
+
+**Kapsam dışı:** Nadir tür listesinin genişletilmesi. Batch yolları (G-824, G-825).
