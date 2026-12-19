@@ -96,3 +96,22 @@ def test_agents_reads_recent_decisions_in_full_and_old_ones_by_title():
     19.12 Yağız onayı: tam okunan son karar sayısı 15 → 5 (token tasarrufu)."""
     agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
     assert "son 5 kararın tamamını" in agents and "sadece başlıklarını" in agents
+
+
+def test_agents_reads_backlog_top_task_and_short_progress():
+    """19.12 Yağız onayı (token tasarrufu): BACKLOG.md'den sadece ilk açık göreve kadar olan kısım tam, gerisi başlık;
+    ILERLEME.md'nin son 10 satırı."""
+    agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+    assert "işaretlenmemiş ilk görevin sonuna kadar" in agents
+    assert "`ILERLEME.md`'nin son 10 satırını" in agents
+
+
+def test_old_decisions_live_in_the_archive_and_decisions_stay_short():
+    """19.12 Yağız onayı: eski kararlar KARARLAR_ARSIV.md'de (her çalışmada okunmaz, Grep ile aranır).
+    KARARLAR.md 60 kararı geçerse en eskiler arşive taşınır, 40 karar kalır (AGENTS.md 7. adım)."""
+    agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+    assert "KARARLAR_ARSIV.md" in agents
+    archive = (ROOT / "KARARLAR_ARSIV.md").read_text(encoding="utf-8")
+    assert archive.count("\n## ") > 0
+    count = sum(line.startswith("## ") for line in (ROOT / "KARARLAR.md").read_text(encoding="utf-8").splitlines())
+    assert count <= 60, f"KARARLAR.md {count} karar: en eskileri KARARLAR_ARSIV.md'nin sonuna taşı, 40 kalsın"
