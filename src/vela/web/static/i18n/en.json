@@ -2500,7 +2500,6 @@
     "Tepe/dip doğrulama mumu": "Peak/trough confirmation bars",
     "Gecikme (mum)": "Lag (bars)",
     "Veri paketi henüz inmedi": "Data pack not downloaded yet",
-    "Veri paketi kapalı: anahtar yok (anahtarlar.env → VELA_VERI_ANAHTARI)": "Data pack off: no key (anahtarlar.env → VELA_VERI_ANAHTARI)",
     "anahtar yok": "no key",
     "Gece hazırlanan fiyat paketi (gizli vela-veri deposu, anahtarlar.env → VELA_VERI_ANAHTARI). Paketteki semboller Yahoo'ya gitmeden açılır; Yahoo sadece paketten sonraki günler ve paketsiz semboller için kullanılır.": "Price pack prepared overnight (private vela-veri repository, anahtarlar.env → VELA_VERI_ANAHTARI). Symbols in the pack open without asking Yahoo; Yahoo is used only for days after the pack and for symbols not in it.",
     "Puan": "Score",
@@ -2793,7 +2792,23 @@
     "Kısa vadeli borç": "Current liabilities",
     "Faaliyetlerden nakit": "Operating cash flow",
     "Birikmiş kâr": "Retained earnings",
-    "Toplam yükümlülük": "Total liabilities"
+    "Toplam yükümlülük": "Total liabilities",
+    "Veri anahtarı yok: fiyatlar Yahoo'dan, finansallar canlı kaynaklardan gelir. Testlerin sonucu veri paketini kullanan bilgisayarlardakinden farklı çıkabilir.": "No data key: prices come from Yahoo and financials from live sources. Test results may differ from computers that use the data pack.",
+    "Gizli veri deposunu (vela-veri) okuyan salt okunur GitHub anahtarı. Kaydedince denetlenir ve bu bilgisayarın anahtarlar.env dosyasına yazılır.": "Read-only GitHub key for the private data repository (vela-veri). It is checked when saved and written to this computer's anahtarlar.env file.",
+    "Veri anahtarı": "Data key",
+    "github_pat_…": "github_pat_…",
+    "Anahtarı kaydet": "Save key",
+    "Anahtarı sil": "Delete key",
+    "Anahtar kayıtlı (değiştirmek için yenisini yapıştır)": "Key saved (paste a new one to replace it)",
+    "Önce anahtarı yapıştır.": "Paste the key first.",
+    "Anahtar denetleniyor…": "Checking key…",
+    "Anahtar kaydedildi; veri paketi iniyor.": "Key saved; downloading the data pack.",
+    "Anahtar silindi.": "Key deleted.",
+    "Bu bir GitHub anahtarı gibi görünmüyor (github_pat_ ile başlamalı).": "This does not look like a GitHub key (it should start with github_pat_).",
+    "Anahtar geçersiz ya da süresi dolmuş.": "The key is invalid or expired.",
+    "Anahtar gizli veri deposunu okuyamıyor (izin: vela-veri, Contents: Read-only).": "The key cannot read the private data repository (permission: vela-veri, Contents: Read-only).",
+    "GitHub'a ulaşılamadı; internet bağlantısını denetleyip yeniden dene.": "Could not reach GitHub; check the internet connection and try again.",
+    "Veri paketi kapalı: anahtar yok": "Data pack off: no key"
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -3588,6 +3603,7 @@
     "Sabit: {} (en iyinin değeri).": "Fixed: {1} (the best setting's value).",
     "Sağlamlık {}/100 ({}): en iyinin komşuları en iyinin Sharpe'ının ortalama %{}'ini koruyor. 70 ve üstü sağlam, 40 altı kırılgan; bir adım yanında çalışmayan ayar büyük olasılıkla geçmişe uydurulmuştur.": "Robustness {1}/100 ({2}): the best setting's neighbours keep {3}% of its Sharpe on average. 70 and above is robust, below 40 fragile; a setting that fails one step away is most likely fitted to the past.",
     "Sağlam bölgenin ortası: {} (Sharpe {}). Tek bir tepe yerine bunu seçmek geçmişe uydurma riskini azaltır.": "Middle of the robust region: {1} (Sharpe {2}). Choosing it instead of a single peak lowers the risk of fitting to the past.",
-    "🔒 \"Yapay zekayla\" için Gemini anahtarı gerekir: {} dosyasını oluştur, içine GEMINI_API_KEY=... satırını yaz (isteğe bağlı: GEMINI_UCRETLI_API_KEY=...), sonra sayfayı yenile. Anahtar sadece bu bilgisayarda kalır. \"Kendi stratejini yaz\" ve \"Kalıplarla backtest\" anahtarsız çalışır.": "🔒 \"With AI\" needs a Gemini key: create the file {1}, put a GEMINI_API_KEY=... line in it (optional: GEMINI_UCRETLI_API_KEY=...), then reload the page. The key stays on this computer only. \"Write your own strategy\" and \"Backtest with patterns\" work without a key."
+    "🔒 \"Yapay zekayla\" için Gemini anahtarı gerekir: {} dosyasını oluştur, içine GEMINI_API_KEY=... satırını yaz (isteğe bağlı: GEMINI_UCRETLI_API_KEY=...), sonra sayfayı yenile. Anahtar sadece bu bilgisayarda kalır. \"Kendi stratejini yaz\" ve \"Kalıplarla backtest\" anahtarsız çalışır.": "🔒 \"With AI\" needs a Gemini key: create the file {1}, put a GEMINI_API_KEY=... line in it (optional: GEMINI_UCRETLI_API_KEY=...), then reload the page. The key stays on this computer only. \"Write your own strategy\" and \"Backtest with patterns\" work without a key.",
+    "Silinemedi: {}": "Could not delete: {1}"
   }
 }

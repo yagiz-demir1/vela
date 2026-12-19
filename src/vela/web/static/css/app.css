@@ -961,6 +961,9 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .simge-dugme:hover, .simge-dugme:focus-visible { color: var(--parlak); background: var(--kontrol); }
 .ayar-guncelleme { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-bottom: 10px; }
 .ayar-guncelleme .soluk-not { margin: 0; max-width: 360px; }
+/* G-880: veri anahtarı kutusu */
+.anahtar-kutusu { width: 100%; max-width: 360px; box-sizing: border-box; font-family: monospace; }
+#ayarlar-anahtar-uyari { margin: 0 0 8px; max-width: 380px; }
 
 /* Ayarlar penceresi satır satır (10.12, Yağız): satır → bölüm, "‹" ile listeye dönüş. */
 .ayarlar-penceresi { width: min(440px, 92vw); }

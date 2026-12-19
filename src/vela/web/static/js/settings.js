@@ -2,8 +2,8 @@
 // Çıkış: sadece masaüstü uygulamasında (Vela.exe penceresi, pywebview) görünür; tarayıcıda program kapatılamaz.
 import { $ } from './dom.js';
 import {
-  checkForUpdate, clearErrorLog, createBackup, fetchBackups, fetchDataRefresh, fetchErrorLog, fetchErrorText, fetchSearchBudget, fetchVersion, saveSearchLimit,
-  openBackupFolder, openErrorFolder, restoreBackup, startDataRefresh, uploadBackup,
+  checkForUpdate, clearErrorLog, createBackup, deleteDataKey, fetchBackups, fetchDataRefresh, fetchErrorLog, fetchErrorText, fetchSearchBudget, fetchVersion, saveSearchLimit,
+  openBackupFolder, openErrorFolder, restoreBackup, saveDataKey, startDataRefresh, uploadBackup,
 } from './api.js';
 import { ZONES, clockSettings, formatMoment, setClockSettings } from './clock.js';
 import { THEMES, setTheme, themeChoice } from './theme.js';
@@ -52,7 +52,7 @@ let dataTimer = null;
 // G-621: veri paketinin durumu (tarih, sembol, boyut; anahtar yoksa ya da indirilemediyse nedeni).
 function packText(info) {
   if (!info) return '';
-  if (!info.tarih) return info.anahtar ? `Veri paketi henüz inmedi${info.hata ? `: ${info.hata}` : ''}` : 'Veri paketi kapalı: anahtar yok (anahtarlar.env → VELA_VERI_ANAHTARI)';
+  if (!info.tarih) return info.anahtar ? `Veri paketi henüz inmedi${info.hata ? `: ${info.hata}` : ''}` : 'Veri paketi kapalı: anahtar yok';
   const size = (info.bayt / 1e6).toFixed(0);
   const text = `Veri paketi: ${info.tarih} · ${info.sembol} sembol · ${size} MB`;
   return info.hata ? `${text} · ${info.hata}` : text;
@@ -63,6 +63,7 @@ function showDataState(state) {
     ? `Son güncelleme: ${moment(state.son_guncelleme)} · ${state.sembol_sayisi} sembol kayıtlı`
     : 'Henüz kayıtlı fiyat verisi yok.';
   $('ayarlar-paket-durum').textContent = packText(state.paket);
+  showKeyState(state.paket);
   const job = state.is;
   const errors = Object.keys(job.hatalar || {});
   const errorText = errors.length ? `, ${errors.length} hata (${errors.slice(0, 5).join(', ')}${errors.length > 5 ? '…' : ''})` : '';
@@ -72,6 +73,37 @@ function showDataState(state) {
   $('ayarlar-veri-guncelle').disabled = job.calisiyor;
   clearTimeout(dataTimer);
   if (job.calisiyor && $('ayarlar-penceresi').open) dataTimer = setTimeout(refreshDataState, 1000);
+}
+
+// G-880: anahtar yoksa uyarı; ortamdan gelen anahtar buradan silinemez.
+function showKeyState(info) {
+  const has = Boolean(info?.anahtar);
+  $('ayarlar-anahtar-uyari').hidden = !info || has;
+  $('ayarlar-anahtar-sil').hidden = info?.anahtar_yeri !== 'dosya';
+  $('ayarlar-veri-anahtari').placeholder = has ? 'Anahtar kayıtlı (değiştirmek için yenisini yapıştır)' : 'github_pat_…';
+}
+
+function setupDataKey() {
+  const status = $('ayarlar-anahtar-durum');
+  const busy = (on) => { $('ayarlar-anahtar-kaydet').disabled = on; $('ayarlar-anahtar-sil').disabled = on; };
+  $('ayarlar-anahtar-kaydet').addEventListener('click', () => {
+    const value = $('ayarlar-veri-anahtari').value.trim();
+    if (!value) { status.textContent = 'Önce anahtarı yapıştır.'; return; }
+    busy(true);
+    status.textContent = 'Anahtar denetleniyor…';
+    saveDataKey(value).then((state) => {
+      $('ayarlar-veri-anahtari').value = '';
+      status.textContent = 'Anahtar kaydedildi; veri paketi iniyor.';
+      showDataState(state);
+    }).catch((error) => { status.textContent = `Kaydedilemedi: ${error.message}`; })
+      .finally(() => busy(false));
+  });
+  $('ayarlar-anahtar-sil').addEventListener('click', () => {
+    busy(true);
+    deleteDataKey().then((state) => { status.textContent = 'Anahtar silindi.'; showDataState(state); })
+      .catch((error) => { status.textContent = `Silinemedi: ${error.message}`; })
+      .finally(() => busy(false));
+  });
 }
 
 function refreshDataState() {
@@ -351,6 +383,7 @@ export function setupSettings() {
   setupErrorLog();
   setupBackup();
   setupSearchBudget();
+  setupDataKey();
   $('ayarlar').addEventListener('click', () => {
     showExit();
     showSection(null);
