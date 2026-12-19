@@ -6197,7 +6197,7 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Kapsam dışı:** "Fikir üret ve test et" düğmesi, iç adlar, eski ekran görüntüleri.
 
-## [x] G-842: Faktör testinde bugünkü sıralama (geriye dönük olmayan sonuç)
+## [x] G-850: Faktör testinde bugünkü sıralama (geriye dönük olmayan sonuç)
 
 **Hedef:** Yağız 19.12: "daha çok güncel olana göre sonuç istiyorum, geriye dönük olmasın". Listenin bugünkü hisseleri seçilen orana göre bugünkü değerle sıralanır; geçmiş testi ayrı düğmede kalır.
 

@@ -243,7 +243,7 @@ def test_end_after_the_final_boundary_is_clipped_and_bad_ranges_are_refused(make
     assert post(client, start="2024-06-01").status_code == 400  # geliştirme döneminde veri yok
 
 
-# --- G-842 (Yağız 19.12: "daha çok güncel olana göre sonuç istiyorum, geriye dönük olmasın") ----------------------
+# --- G-850 (Yağız 19.12: "daha çok güncel olana göre sonuç istiyorum, geriye dönük olmasın") ----------------------
 
 def current(client, **body):
     payload = {"universe": "Bankalar", "factor": "roe", "n": 2, **body}

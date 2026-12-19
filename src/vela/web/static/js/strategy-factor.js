@@ -204,7 +204,7 @@ async function run() {
   }
 }
 
-// --- Bugünkü sıralama (G-842, Yağız 19.12: "güncel olana göre sonuç, geriye dönük olmasın") -----------------
+// --- Bugünkü sıralama (G-850, Yağız 19.12: "güncel olana göre sonuç, geriye dönük olmasın") -----------------
 
 function renderCurrent(result) {
   const best = new Set(result.best);

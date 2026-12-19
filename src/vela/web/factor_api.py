@@ -13,7 +13,7 @@ kötü N hisseyi eşit ağırlıkla tut, dönem başında yeniden dengele; liste
 - G-840 (Yağız 19.12, iki bilgisayarda aynı ayarla farklı sonuç): cevapta `veri` (hisselerin finansal veri kaynağı,
   Yahoo'ya düşenler, veri paketi/anahtar durumu) ve fiyat ile oran tablolarının kısa imzası döner. İki bilgisayarda
   imzalar aynıysa sonuç da aynıdır; değilse farkın nedeni kaynak satırında görünür.
-- G-842 (Yağız 19.12, "güncel olana göre sonuç, geriye dönük olmasın"): `POST /api/factor/current`
+- G-850 (Yağız 19.12, "güncel olana göre sonuç, geriye dönük olmasın"): `POST /api/factor/current`
   `{"universe", "factor", "direction"?, "n"}` listenin bugünkü üyelerini her hissenin son günündeki (bilinen son
   bilançoyla) orana göre sıralar. Test değildir: deneme sayılmaz, portföy hesabı yoktur. Son verisi listenin en
   yeni gününden `STALE_DAYS` günden eski olan hisse (ör. borsadan çıkmış) ve oranı olmayan hisse sıralanmaz.
@@ -51,11 +51,11 @@ READ_WORKERS = 8  # finansal tablolar sembol başına ayrı istek: aynı anda ok
 LOWER_IS_BETTER = {"fk", "pddd", "fd_favok", "borc_ozk"}  # ucuzluk ve borç: küçük olan iyi sayılır
 LOSS_EMPTY = {"fk", "fd_favok"}  # zarar (ya da negatif FAVÖK) varken oran yok
 FEW_PERIODS = 24
-STALE_DAYS = 10  # G-842: son verisi bundan eski hisse güncel sıralamaya girmez
+STALE_DAYS = 10  # G-850: son verisi bundan eski hisse güncel sıralamaya girmez
 
 
 class FactorCurrent(BaseModel):
-    """Güncel sıralama isteği (G-842)."""
+    """Güncel sıralama isteği (G-850)."""
     universe: str = Field(min_length=1, max_length=80)
     factor: str = Field(min_length=1, max_length=40)
     direction: Literal["dusuk", "yuksek"] | None = None

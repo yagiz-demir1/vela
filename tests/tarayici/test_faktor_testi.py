@@ -84,7 +84,7 @@ def test_english_factor_tab_shows_no_turkish_text(app):
 
 
 def test_todays_ranking_lists_stocks_by_current_ratio_without_a_backtest(app):
-    """G-842 (Yağız 19.12): "güncel olana göre sonuç, geriye dönük olmasın": bugünkü sıralama tablosu."""
+    """G-850 (Yağız 19.12): "güncel olana göre sonuç, geriye dönük olmasın": bugünkü sıralama tablosu."""
     open_tab(app)
     urls = []
     app.page.on("request", lambda request: urls.append(request.url) if request.method == "POST" else None)
