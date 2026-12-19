@@ -540,6 +540,7 @@ def test_main_writes_why_the_model_answer_was_unusable(tmp_path, monkeypatch):
 def test_main_without_key_exits_2(tmp_path, monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.setenv("VELA_ANAHTAR_DOSYASI", str(tmp_path / "yok.env"))
+    monkeypatch.setattr(news, "default_fetch", _fetch)  # G-813: anahtar yokken de akışlar okunur; test ağa çıkmasın
     assert headline_log.main(["--klasor", str(tmp_path)]) == 2
 
 
@@ -1069,3 +1070,57 @@ def test_rows_dropped_in_a_run_without_an_archive_do_not_trip_the_shrink_guard_l
     monkeypatch.setattr(headline_log, "update", lambda folder, ask, **options: {"time": "2026-12-12T20:00:00Z", "dropped": 0})
     assert headline_log.main(["--klasor", str(kayit), "--arsiv", str(arsiv)]) == 0
     assert headline_archive.read_manifest(arsiv)["rows"] == 2 and scan_health.load(kayit)["drops"] == 0  # izin kullanıldı
+
+
+# ---------- G-813: ayrı anahtar, harcama defteri, sınırın %80'inde uyarı ----------
+
+
+def test_main_without_a_key_still_reads_the_feeds_and_keeps_the_headlines_waiting(tmp_path, monkeypatch):
+    """Tarama kendi anahtarını bekler (ayrı Google projesi): anahtar eklenene kadar başlıklar akıştan düşüp kaybolmasın."""
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.setenv("VELA_ANAHTAR_DOSYASI", str(tmp_path / "yok.env"))
+    monkeypatch.setattr(news, "default_fetch", _fetch)
+    monkeypatch.setattr(headline_log, "sources", lambda: FEEDS)
+    monkeypatch.setattr(headline_log.situation, "now", lambda: NOW)
+    kayit = tmp_path / "kayit"
+    assert headline_log.main(["--klasor", str(kayit)]) == 2  # iş kırmızı kalır: anahtarın eksik olduğu görünsün
+    rows = _all(kayit)
+    assert len(rows) == 4 and set(rows["prompt_version"]) == {headline_log.WAITING} and set(rows["type"]) == {""}
+    summary = json.loads((kayit / headline_log.SUMMARY_FILE).read_text(encoding="utf-8"))
+    assert summary["waiting"] == 4 and "anahtarı yok" in summary["model_error"] and "error" not in summary
+    assert summary["tokens"]["requests"] == 0 and summary["spend"]["usd"] == 0.0  # istek gitmedi: harcama yok
+
+
+def test_main_records_the_tokens_of_the_run_and_turns_red_at_80_percent_of_the_cap(tmp_path, monkeypatch):
+    from vela.research import cost, spend
+
+    class Proposer:
+        model, last = "gemini-test", {}
+        tokens = {"gemini-test": {"model": "gemini-test", "paid": False, "requests": 3, "input": 1_000_000,
+                                  "output": 200_000, "thoughts": 50_000}}
+
+        def __init__(self, keys, **options):
+            pass
+
+        def ask(self, prompt, schema=None):
+            return "[]"
+
+    monkeypatch.setattr(cost, "PRICES", {"gemini-test": [(None, 1.0, 4.0)]})  # çalışma başına 1 $ + 1 $
+    monkeypatch.setattr("vela.research.gemini.GeminiProposer", Proposer)
+    monkeypatch.setattr(headline_log, "update",
+                        lambda folder, ask, **options: {"time": "2026-12-19T08:00:00Z", "dropped": 0})
+    kayit, wiki = tmp_path / "kayit", tmp_path / spend.WIKI_FILE
+    spend.record(wiki, spend.rows([Proposer.tokens], "wikipedia", "2026-12-05T06:41:00Z"))  # öteki işin bu ayki 2 $'ı
+    args = ["--klasor", str(kayit), "--sinir", "10", "--harcama", str(wiki)]
+    assert headline_log.main(args) == 0
+    summary = json.loads((kayit / headline_log.SUMMARY_FILE).read_text(encoding="utf-8"))
+    assert summary["tokens"] == {"requests": 3, "input": 1_000_000, "output": 200_000, "thoughts": 50_000, "usd": 2.0}
+    assert summary["spend"]["usd"] == 4.0 and summary["spend"]["cap"] == 10 and "warning" not in summary["spend"]
+    assert headline_log.main(args) == 0  # 6 $: sınırın %60'ı
+    assert headline_log.main(args) == 1  # 8 $: %80; dosyalar yazıldı ama iş kırmızı
+    summary = json.loads((kayit / headline_log.SUMMARY_FILE).read_text(encoding="utf-8"))
+    assert summary["spend"]["usd"] == 8.0 and "%80" in summary["spend"]["warning"] and "error" not in summary
+    ledger = pd.read_csv(kayit / spend.NEWS_FILE)
+    assert list(ledger["job"]) == ["haber"] * 3 and list(ledger["usd"]) == [2.0] * 3
+    assert headline_log.main(["--klasor", str(kayit)]) == 0  # sınır verilmezse uyarı yok; defter yine tutulur
+    assert len(pd.read_csv(kayit / spend.NEWS_FILE)) == 4
