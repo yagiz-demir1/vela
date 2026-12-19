@@ -64,6 +64,9 @@ MAX_UNLABELLED = 0.1  # cevapta etiketsiz kalan maddelerin payı bunu aşarsa ç
 PREFIX = "wiki-olaylar-"
 MANIFEST = "wiki-olaylar-liste.json"
 SUMMARY_FILE = "wiki-olay-ozet.json"
+JOBS_FILE = "wiki-olaylar-batch.json"  # G-815: gönderilmiş, sonucu beklenen batch işleri (kayıtla birlikte sürümde durur)
+JOB_REQUESTS = 50  # bir batch işindeki en çok istek: süresi dolan işin sonucu olmaz, kayıp bununla sınırlı kalsın
+BATCH_TRIES = 2  # bir isteğin günleri batch'te bu kadar kez sonuçsuz kalırsa kendiliğinden yeniden gönderilmez
 COLUMNS = ("date", "category", "topics", "text", "links", "sources", "type", "region", "important", "model",
            "prompt_version")
 CATEGORIES = ("category", "type", "region", "important", "model", "prompt_version")  # az farklı değer: sözlük kodlaması
@@ -143,18 +146,23 @@ def parse_answer(text: str, count: int, codes: set[str]) -> list[dict]:
     return [labels.get(number, {"type": "", "region": "", "important": "0"}) for number in range(1, count + 1)]
 
 
-def _classify(ask: Callable[..., str], items: list[dict], catalog: list[dict], codes: list[str]) -> list[dict]:
-    """Maddeler → kayıt satırları. Etiketsiz kalan madde `MAX_UNLABELLED` payını aşarsa ValueError (kesilmiş ya da
-    boş cevap: günler yazılmaz, sonraki çalışmada yeniden sorulur). Tek tük atlanan madde türsüz yazılır."""
-    labels = parse_answer(propose.call(ask, build_prompt(items, catalog), schema(codes)), len(items), set(codes))
+def _rows(items: list[dict], answer: str, codes: list[str], model: str) -> list[dict]:
+    """Maddeler ve model cevabı → kayıt satırları. Etiketsiz kalan madde `MAX_UNLABELLED` payını aşarsa ValueError
+    (kesilmiş ya da boş cevap: günler yazılmaz, yeniden sorulur). Tek tük atlanan madde türsüz yazılır."""
+    labels = parse_answer(answer, len(items), set(codes))
     missing = sum(1 for label in labels if not label["type"])
     if missing > len(items) * MAX_UNLABELLED:
         raise ValueError(f"model cevabında {len(items)} maddenin {missing} tanesi etiketsiz")
-    model = str(getattr(ask, "model", "") or "")
     return [{"date": item["day"].isoformat(), "category": item["category"], "topics": " > ".join(item["topics"]),
              "text": item["text"], "links": "|".join(item["links"]), "sources": "|".join(item["sources"]),
              **label, "model": model, "prompt_version": PROMPT_VERSION}
             for item, label in zip(items, labels, strict=True)]
+
+
+def _classify(ask: Callable[..., str], items: list[dict], catalog: list[dict], codes: list[str]) -> list[dict]:
+    """Eşzamanlı yol: maddeleri tek model çağrısıyla sınıflar (`_rows`)."""
+    answer = propose.call(ask, build_prompt(items, catalog), schema(codes))
+    return _rows(items, answer, codes, str(getattr(ask, "model", "") or ""))
 
 
 # --- dosyalar ----------------------------------------------------------------------------------------------------------------
@@ -258,9 +266,11 @@ def _scope(manifest: dict, start: date | None) -> date:
         return START
 
 
-def _waiting(manifest: dict, text: Callable[[str], str] | None, start: date, today: date) -> dict[date, list[dict]]:
-    """Kayıtta olmayan ve sayfası yerleşmiş günlerin maddeleri (maddesi olan günler, gün sırasıyla)."""
-    done = {day for entry in manifest["files"].values() for day in entry.get("days", [])}
+def _waiting(manifest: dict, text: Callable[[str], str] | None, start: date, today: date,
+             skip: frozenset[str] = frozenset()) -> dict[date, list[dict]]:
+    """Kayıtta olmayan ve sayfası yerleşmiş günlerin maddeleri (maddesi olan günler, gün sırasıyla). `skip`: sonucu
+    beklenen batch işlerindeki günler (G-815): ikinci kez sorulmaz."""
+    done = {day for entry in manifest["files"].values() for day in entry.get("days", [])} | skip
     end = today - timedelta(days=SETTLE_DAYS)
     days = [start + timedelta(days=offset) for offset in range(max((end - start).days + 1, 0))]
     days = [day for day in days if day.isoformat() not in done]
@@ -306,7 +316,7 @@ def update(folder: str | os.PathLike, make_ask: Callable[[], Callable[..., str]]
     repaired = repair(root)
     manifest = read_manifest(root)
     first = _scope(manifest, start)
-    waiting = _waiting(manifest, text, first, today or date.today())
+    waiting = _waiting(manifest, text, first, today or date.today(), _busy(read_jobs(root)))
     kept = _scope(manifest, None) if "start" in manifest else first
     manifest["start"] = min(first, kept).isoformat()  # dosya yazılırken listeye girer
     groups = _batches(waiting)
@@ -353,6 +363,154 @@ def update(folder: str | os.PathLike, make_ask: Callable[[], Callable[..., str]]
             "important": sum(1 for row in stored if row["important"] == "1"),
             "pending_days": len(waiting) - len(days), "written": sorted(written) + ([MANIFEST] if written else []),
             "repaired": repaired, "error": state["error"], "prompt_version": PROMPT_VERSION}
+
+
+# --- Batch API ile (G-815) -----------------------------------------------------------------------------------------------------
+
+
+def read_jobs(folder: str | os.PathLike) -> dict:
+    """Sonucu beklenen batch işleri: `{"jobs": [{name, model, sent, prompt_version, groups: [{key, days, digest}]}],
+    "tries": {isteğin ilk günü: sonuçsuz kalma sayısı}}`. Dosya yoksa boş; okunamıyorsa `Corrupt` (işlerin adı
+    kaybolursa parası ödenen sonuçlar toplanamaz: sessizce boş sayılmaz)."""
+    path = Path(folder) / JOBS_FILE
+    if not path.is_file():
+        return {"jobs": [], "tries": {}}
+    try:
+        state = json.loads(path.read_text(encoding="utf-8"))
+        return {"jobs": list(state["jobs"]), "tries": dict(state.get("tries") or {})}
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        raise Corrupt(f"{JOBS_FILE}: dosya okunamıyor ({type(error).__name__})") from error
+
+
+def _write_jobs(root: Path, state: dict) -> None:
+    atomic_write_text(root / JOBS_FILE, json.dumps(state, ensure_ascii=False, indent=1, sort_keys=True))
+
+
+def _busy(state: dict) -> frozenset[str]:
+    return frozenset(day for job in state["jobs"] for group in job["groups"] for day in group["days"])
+
+
+def _digest(items: list[dict]) -> str:
+    """İsteme giren maddelerin özeti: cevap numarayla verilir; sayfa sonradan değiştiyse cevap o maddelere ait değildir."""
+    listed = [[item["day"].isoformat(), item["category"], item["text"]] for item in items]
+    return hashlib.sha256(json.dumps(listed, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+def submit(folder: str | os.PathLike, client, *, text: Callable[[str], str] | None = None, start: date | None = None,
+           today: date | None = None, max_jobs: int | None = None) -> dict:
+    """Bekleyen günleri batch işleri olarak gönderir (`client`: `research.batch.Client`). İş başına en çok
+    `JOB_REQUESTS` istek; her işin adı ve günleri gönderilir gönderilmez `JOBS_FILE`'a yazılır. Kayıtta olan ve sonucu
+    beklenen günler gönderilmez; `BATCH_TRIES` kez sonuçsuz kalan istek de gönderilmez (`stuck_days`). Gönderim
+    reddedilirse durulur (`error`), kalan günler sonraki çalışmaya kalır.
+    Döner: `{start, jobs, requests, days, items, in_batch, stuck_days, pending_days, repaired, error}`."""
+    root = Path(folder)
+    root.mkdir(parents=True, exist_ok=True)
+    repaired = repair(root)
+    manifest = read_manifest(root)
+    state = read_jobs(root)
+    first = _scope(manifest, start)
+    busy = _busy(state)
+    waiting = _waiting(manifest, text, first, today or date.today(), busy)
+    kept = _scope(manifest, None) if "start" in manifest else first
+    if manifest.get("start") != min(first, kept).isoformat():  # kapsam sonuç gelmeden de kayıtta dursun
+        manifest["start"] = min(first, kept).isoformat()
+        _write_manifest(root, manifest)
+    groups = _batches(waiting)
+    stuck = [group for group in groups if int(state["tries"].get(group[0].isoformat(), 0)) >= BATCH_TRIES]
+    groups = [group for group in groups if group not in stuck]
+    catalog = events.news_catalog()
+    codes = [row["type"] for row in catalog]
+    out = {"start": first.isoformat(), "jobs": 0, "requests": 0, "days": 0, "items": 0, "in_batch": len(busy),
+           "stuck_days": sum(len(group) for group in stuck), "repaired": repaired, "error": ""}
+    parts = [groups[position:position + JOB_REQUESTS] for position in range(0, len(groups), JOB_REQUESTS)]
+    for part in parts if max_jobs is None else parts[:max(max_jobs, 0)]:
+        requests, listed = [], []
+        for number, group in enumerate(part):
+            items = [item for day in group for item in waiting[day]]
+            requests.append((f"g{number}", build_prompt(items, catalog), schema(codes)))
+            listed.append({"key": f"g{number}", "days": [day.isoformat() for day in group], "digest": _digest(items)})
+        try:
+            name = client.send(requests, f"wiki {part[0][0].isoformat()} {part[-1][-1].isoformat()}")
+        except Exception as error:  # noqa: BLE001 — reddedilen gönderim öncekileri bozmaz; günler bekler
+            out["error"] = f"{type(error).__name__}: {error}"[:300]
+            break
+        state["jobs"].append({"name": name, "model": client.model, "prompt_version": PROMPT_VERSION, "groups": listed,
+                              "sent": pd.Timestamp(situation.now()).strftime(situation.STAMP)})
+        _write_jobs(root, state)
+        out["jobs"] += 1
+        out["requests"] += len(part)
+        out["days"] += sum(len(group) for group in part)
+        out["items"] += sum(len(waiting[day]) for group in part for day in group)
+    out["pending_days"] = len(waiting) - out["days"] - out["stuck_days"]
+    return out
+
+
+def collect(folder: str | os.PathLike, client, *, text: Callable[[str], str] | None = None,
+            used: list | None = None) -> dict:
+    """Biten batch işlerinin cevaplarını kayda işler; biten iş `JOBS_FILE`'dan çıkar. Kurallar eşzamanlı yolla aynıdır
+    (`_rows`: etiketsiz payı `MAX_UNLABELLED`'ı aşan isteğin günleri yazılmaz). Cevabı olmayan, hatalı gelen ya da
+    sayfası gönderildikten sonra değişmiş isteklerin günleri yazılmaz ve yeniden gönderilebilir (`failed_groups`; her
+    biri `tries` sayacını artırır). Ölen işin (başarısız, iptal, süresi dolmuş, bulunamayan; `dead`) varsa gelen
+    cevapları yine yazılır, kalan günleri sayaç artmadan yeniden gönderilir. Durumu okunamayan iş listede kalır.
+    `used`: cevap gelen (ücretlenen) isteklerin sonuçları buna eklenir (harcama defteri için).
+    Döner: `{jobs, days, items, unlabelled, important, failed_groups, dead, running, written, error}`."""
+    root = Path(folder)
+    state = read_jobs(root)
+    out: dict = {"jobs": 0, "days": 0, "items": 0, "unlabelled": 0, "important": 0, "failed_groups": 0, "dead": [],
+                 "running": 0, "written": [], "error": ""}
+    if not state["jobs"]:
+        return out
+    repair(root)
+    manifest = read_manifest(root)
+    codes = [row["type"] for row in events.news_catalog()]
+    written: set[str] = set()
+    for job in list(state["jobs"]):
+        try:
+            found = client.look(job["name"], [group["key"] for group in job["groups"]])
+        except Exception as error:  # noqa: BLE001 — durumu okunamayan iş bekler; öteki işler toplanır
+            out["error"] = out["error"] or f"{type(error).__name__}: {error}"[:300]
+            out["running"] += 1
+            continue
+        if not found["done"]:
+            out["running"] += 1
+            continue
+        dead = found["state"] != "JOB_STATE_SUCCEEDED"
+        if dead:
+            out["dead"].append(f"{job['name']} ({found['state']})")
+        if used is not None:
+            used.extend(found["answers"].values())
+        days = [date.fromisoformat(day) for group in job["groups"] for day in group["days"]]
+        pages = wiki_events.fetch_pages(days, text) if found["answers"] else {}
+        rows: list[dict] = []
+        for group in job["groups"]:
+            answer = found["answers"].get(group["key"])
+            if answer is None and dead:
+                continue  # ölen işte cevabı hiç gelmeyen istek: günün kusuru değil, sayaç artmaz
+            items = [item for day in map(date.fromisoformat, group["days"]) if day in pages
+                     for item in wiki_events.parse(pages[day], day)]
+            try:
+                if answer is None or "text" not in answer:
+                    raise ValueError(f"cevap yok ({(answer or {}).get('error', 'iş bitti ama cevap gelmedi')})")
+                if job.get("prompt_version") != PROMPT_VERSION:
+                    raise ValueError("istem sürümü gönderildikten sonra değişti")
+                if _digest(items) != group.get("digest"):
+                    raise ValueError("sayfa gönderildikten sonra değişti")
+                rows.extend(_rows(items, answer["text"], codes, str(job.get("model") or "")))
+            except ValueError as error:
+                out["failed_groups"] += 1
+                out["error"] = out["error"] or f"{group['days'][0]}: {error}"[:300]
+                state["tries"][group["days"][0]] = int(state["tries"].get(group["days"][0], 0)) + 1
+        if rows:
+            written.update(_store(root, manifest, rows))
+        state["jobs"].remove(job)
+        _write_jobs(root, state)  # satırlar yazıldıktan sonra: arada kesilirse iş yeniden toplanır (aynı günlerin üstüne)
+        out["jobs"] += 1
+        out["days"] += len({row["date"] for row in rows})
+        out["items"] += len(rows)
+        out["unlabelled"] += sum(1 for row in rows if not row["type"])
+        out["important"] += sum(1 for row in rows if row["important"] == "1")
+    out["written"] = sorted(written) + ([MANIFEST] if written else [])
+    return out
 
 
 class _Asker:
