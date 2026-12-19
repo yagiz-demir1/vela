@@ -43,7 +43,7 @@ def test_financials_unavailable_message(app):
     app.open("#XU100.IS/finansallar")
     app.wait_until_ready()
     # Mesajın gelmesini bekle (Yükleniyor... metninden kurtulana kadar)
-    app.page.wait_for_function("() => { const t = document.getElementById('finansal-mesaj').innerText; return t && t !== 'Yükleniyor…'; }")
+    app.page.wait_for_function("() => { const t = document.getElementById('finansal-mesaj').innerText; return t && !t.startsWith('Yükleniyor'); }")  # bekleme metni uzun da olabilir
     mesaj = app.page.locator("#finansal-mesaj").inner_text()
     assert "finansal tablo yok" in mesaj
     assert app.problems == []
@@ -54,7 +54,7 @@ def test_financials_error_message(app):
     app.open("#SNDK/finansallar")
     app.wait_until_ready()
     # Mesajın gelmesini bekle
-    app.page.wait_for_function("() => { const t = document.getElementById('finansal-mesaj').innerText; return t && t !== 'Yükleniyor…'; }")
+    app.page.wait_for_function("() => { const t = document.getElementById('finansal-mesaj').innerText; return t && !t.startsWith('Yükleniyor'); }")  # bekleme metni uzun da olabilir
     mesaj = app.page.locator("#finansal-mesaj").inner_text()
     assert "alınamadı" in mesaj
     assert "SNDK" in mesaj
@@ -190,7 +190,7 @@ def test_no_summary_cards_or_period_buttons_for_index(app):
     # Ayrı sayfa: aynı sayfada sadece adresin # kısmını değiştirmek sayfayı yeniden yüklemez.
     app.open("#XU100.IS/finansallar")
     app.wait_until_ready()
-    app.page.wait_for_function("() => { const t = document.getElementById('finansal-mesaj').innerText; return t && t !== 'Yükleniyor…'; }")
+    app.page.wait_for_function("() => { const t = document.getElementById('finansal-mesaj').innerText; return t && !t.startsWith('Yükleniyor'); }")  # bekleme metni uzun da olabilir
     assert not app.page.locator("#finansal-ozet").is_visible()
     assert not app.page.locator("button[data-donem='annual']").is_visible()
     assert not app.page.locator("#finansal-tablo-konteyner").is_visible()
@@ -227,7 +227,7 @@ def test_revenue_and_free_cash_flow_charts(app):
 def test_info_boxes_are_shown_and_charts_hidden_without_statements(app):
     app.open("#XU100.IS/finansallar")
     app.page.wait_for_function("() => { const t = document.getElementById('finansal-mesaj').innerText;"
-                               " return t && t !== 'Yükleniyor…'; }")
+                               " return t && !t.startsWith('Yükleniyor'); }")  # bekleme metni uzun da olabilir
     assert not app.page.is_visible("#finansal-grafikler")
     info = app.page.inner_text(".finansal-bilgi")
     assert "Varlık türüne göre bu sekme" in info and "Yahoo Finance" in info
