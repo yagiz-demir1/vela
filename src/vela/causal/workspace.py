@@ -29,8 +29,9 @@ PANEL_FILE = "hizali.parquet"
 META_FILE = "tablo.json"
 # Tablonun içerik sürümü (G-746): `panel.build`e yeni seri grubu eklendiğinde artırılır. Daha eski sürümle kurulmuş
 # tablo `outdated` sayılır ve sayfa onu yeniden kurar (2: GDELT olay serileri ve uzun faiz geçmişi, 13.12; 3: GDELT
-# ticaret ve ekonomik baskı serileri, G-747; 4: UCDP çatışma can kaybı serileri, G-797; 5: POLECAT olay payları, G-801).
-SCHEMA = 5
+# ticaret ve ekonomik baskı serileri, G-747; 4: UCDP çatışma can kaybı serileri, G-797; 5: POLECAT olay payları, G-801;
+# 6: haber olay türleri `haber:<tür>`, G-782).
+SCHEMA = 6
 
 
 def folder() -> Path:
@@ -52,6 +53,20 @@ class Workspace:
         self._lock = threading.Lock()
         self._state = {"building": False, "done": 0, "total": 0, "error": None, "phase": None}
         self._cache: tuple[float, pd.DataFrame] | None = None
+
+    @staticmethod
+    def news_events() -> pd.DataFrame | None:
+        """G-782: indirilmiş olay kütüphanesinin haber ve Wikipedia satırları (veri anahtarı yoksa, paket inmediyse ya da
+        okunamıyorsa None: tablo bu türler olmadan kurulur)."""
+        from vela.causal import event_pack
+        from vela.data import pack_sync
+
+        try:
+            library = event_pack.read(pack_sync.default_dir())
+        except Exception:  # noqa: BLE001 — bozuk paket tabloyu durdurmasın
+            return None
+        part = library[library["source"].isin([event_pack.NEWS, event_pack.WIKI])]
+        return part[["date", "type"]] if len(part) else None
 
     @property
     def symbols(self) -> pd.DataFrame:
@@ -116,7 +131,7 @@ class Workspace:
                 raise RuntimeError("Hiç sembolün verisi okunamadı (internet bağlantısını kontrol et)")
             with self._lock:
                 self._state["phase"] = "hizalanıyor"
-            table = panel_mod.build(prices, calendar_rows=self.calendar_rows())
+            table = panel_mod.build(prices, calendar_rows=self.calendar_rows(), news=self.news_events())
             if table.empty:
                 raise RuntimeError("Tablo boş: okunan sembollerin verisi 2000'den önce bitiyor")
             table = sectors.add_sector_series(table, symbols, min_members=3)

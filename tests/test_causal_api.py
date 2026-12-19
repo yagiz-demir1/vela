@@ -584,3 +584,25 @@ def test_target_only_search_scans_what_affects_the_target(setup):
     best = result["causes"][0]
     assert best["cause"]["column"] == "close:BZ=F" and best["verdict"] == "destekleniyor" and "chains" in best
     assert client.get("/api/causal/status").json()["trials"] == 0  # ana aile değişmedi
+
+
+def test_table_takes_news_event_types_from_the_downloaded_event_library(setup):
+    """G-782: indirilmiş olay kütüphanesinin haber ve Wikipedia olayları tabloya `haber:<tür>` olarak girer ve olay
+    listesinde neden olur; paket yoksa tablo bu türler olmadan kurulur."""
+    from vela.causal import event_pack, events, wiki_log
+    from vela.data import pack_sync
+
+    client, work, _, _ = setup
+    work.build()
+    assert not any(c.startswith("haber:") for c in work.load().columns)  # paket yok
+    days = DAYS[100:5000:100]  # 49 olay günü
+    items = pd.DataFrame([dict.fromkeys(wiki_log.COLUMNS, "") | {"date": d.strftime("%Y-%m-%d"), "type": "siyaset:secim",
+                                                                 "region": "avrupa", "important": "0"} for d in days])
+    library = event_pack.build(pd.DataFrame({"close:X": 1.0}, index=DAYS), None, items)
+    event_pack.write(pack_sync.default_dir(), library)
+    work.build()
+    panel = work.load()
+    assert panel["haber:siyaset:secim"].sum() == len(days)
+    types = {row["type"]: row for row in client.get("/api/causal/events").json()["types"]}
+    assert types["siyaset:secim"]["n"] == len(days) and types["siyaset:secim"]["enough"]
+    assert events.proxy_note("siyaset:secim") == events.NEWS_NOTE

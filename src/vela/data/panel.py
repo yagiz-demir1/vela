@@ -18,6 +18,9 @@ günleridir; sütunlar:
   kullanır (G-801).
 - `olay:<kod>`: ekonomik takvimdeki olayın açıklandığı ilk iş günü 1, diğer günler 0 (hafta sonu açıklanan olay
   pazartesiye düşer).
+- `haber:<tür>` (G-782): o iş günü o türdeki haber ve Wikipedia olayı sayısı (olay kütüphanesinin `haber` ve
+  `wikipedia` satırları; hafta sonu pazartesiye). Sadece `news` verilince ve `events.news_kinds` türleri için; olay
+  gününe hizalı, sadece olay kütüphanesi kullanır. Gece işinin tablosunda yoktur (kütüphane o tablodan kurulur).
 
 Geleceğe bakmama kuralı: D satırındaki her değer D günü sonunda (UTC) biliniyordu. Ama piyasalar farklı saatlerde
 kapanır: aynı gün ABD kapanışı BIST kapanışından sonradır; aynı gündeki ABD → BIST karşılaştırmasında en az bir gün
@@ -74,8 +77,9 @@ def _calendar_flags(rows: list[dict], days: pd.DatetimeIndex) -> dict[str, np.nd
 
 def build(prices: dict[str, pd.DataFrame], *, calendar_rows: list[dict] | None = None, start=START,
           rates_dir: str | os.PathLike | None = None, macro_dir: str | os.PathLike | None = None,
-          geo_dir: str | os.PathLike | None = None) -> pd.DataFrame:
-    """Fiyatlar (`nightly.read_prices`), dış seriler ve takvimden hizalanmış tablo."""
+          geo_dir: str | os.PathLike | None = None, news: pd.DataFrame | None = None) -> pd.DataFrame:
+    """Fiyatlar (`nightly.read_prices`), dış seriler ve takvimden hizalanmış tablo. `news`: olay kütüphanesinin haber
+    ve Wikipedia satırları (`date`, `type`; G-782) → `haber:<tür>` sütunları."""
     days = _business_days(prices, start)
     columns: dict[str, np.ndarray] = {}
     for symbol in sorted(prices):
@@ -97,9 +101,25 @@ def build(prices: dict[str, pd.DataFrame], *, calendar_rows: list[dict] | None =
     for name, values in polecat.on_event_days(days, geo_dir).items():  # G-801: POLECAT olay payları (2018 … 2024 ortası)
         columns[name] = values.to_numpy()
     columns.update(_calendar_flags(calendar_rows or [], days))
+    columns.update(_news_counts(news, days))
     panel = pd.DataFrame(columns, index=days)
     panel.index.name = "date"
     return panel
+
+
+def _news_counts(news: pd.DataFrame | None, days: pd.DatetimeIndex) -> dict[str, np.ndarray]:
+    """`haber:<tür>` → iş günü başına olay sayısı (G-782). Hafta sonu tarihli olay pazartesiye yazılır."""
+    if news is None or news.empty or len(days) == 0:
+        return {}
+    from vela.causal import events  # döngüsel içe aktarmayı önler (events tablo modülünü kullanır)
+
+    known = events.news_kinds()
+    part = news[news["type"].isin(list(known))]
+    day = pd.to_datetime(part["date"], errors="coerce").dt.normalize()
+    day = day + pd.to_timedelta(day.dt.dayofweek.map({5: 2, 6: 1}).fillna(0), unit="D")
+    counts = pd.crosstab(day, part["type"]) if len(part) else pd.DataFrame()
+    return {f"{events.NEWS_COLUMN}{kind}": counts[kind].reindex(days, fill_value=0).to_numpy(dtype="float64")
+            for kind in sorted(counts.columns)}
 
 
 def weekend_closes(prices: dict[str, pd.DataFrame]) -> int:

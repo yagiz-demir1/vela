@@ -6320,3 +6320,15 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Dokunulacak dosyalar:** `src/vela/web/news_api.py`, Haber arşivi sekmesinin sayfa dosyaları, ilgili testler
 
 **Kapsam dışı:** Grafik işaretlerinin, olay paketinin ve canlı haber akışının kurala geçmesi (Yağız'ın kararı gerekir; iki yöntemin ölçümü `KARARLAR.md`, 19.12, G-819).
+
+## [x] G-782: Haber olay türleri İlişki istatistiğinde neden olur
+
+**Hedef:** Kayıttaki olay türleri hizalı tabloya `haber:<tür>` sütunu olarak girer (iş günü başına satır sayısı, hafta sonu pazartesiye) ve olay kütüphanesinde neden olarak seçilebilir; en az `step.MIN_SAMPLE` günü olan tür gösterilir.
+
+**Bitme şartı (test):**
+- Yeterli günü olmayan tür listede yoktur; olan tür vardır.
+- Satır sadece yayın gününe ya da sonrasına düşer (geleceğe bakmama testi).
+
+**Dokunulacak dosyalar:** `src/vela/data/panel.py`, `src/vela/causal/events.py`, ilgili testler
+
+**Kapsam dışı:** Eski haberlerin geriye dönük toplanması.

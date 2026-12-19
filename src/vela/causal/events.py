@@ -26,6 +26,12 @@ Olay türleri (`type` = `<tür>:<konu>`):
   `jeopolitik:yaptirim` dünya genelindeki yaptırım payının sıçramasıdır. Dünya geneli çatışma, tehdit ve yatışma GPR'de
   kalır. Bu da vekil ölçüdür (`GDELT_NOTE`): makine ile kodlanmış haber kayıtlarının yoğunluğu.
 
+- Haber olay türleri (G-782; `siyaset:secim`, `afet:dogal`, `finans:temerrut`…): tablodaki `haber:<tür>` sütunu
+  (`panel.build`'e verilen olay kütüphanesi satırları: 2005'ten Wikipedia "Güncel olaylar", 13.12.2026'dan haber
+  başlıkları) sıfırdan büyükse o gün olaydır, `size` o günün olay sayısıdır. Geçmişi model sınıflamasından gelir
+  (`NEWS_NOTE`). Verisi tablodan gelen türler (faiz, makro, piyasa, GPR/GDELT/UCDP/POLECAT vekilleri) haberden
+  alınmaz: aynı türün iki geçmişi karışmasın. `yorum` grubu olay değildir, girmez.
+
 Geleceğe bakmama: tablo zaten "o gün bilinen değer"dir; her olay kendi gününe kadarki satırlardan çıkar (testi var).
 Bilinen sınırlar:
 - Beklenti (konsensüs) verisi yok: "sürpriz" ölçülmez, sadece önceki değere göre yön.
@@ -230,9 +236,44 @@ def _geopolitical_events(panel: pd.DataFrame) -> list[dict]:
     return rows
 
 
+NEWS_COLUMN = "haber:"  # G-782: `haber:<tür>` sütunu (iş günü başına olay sayısı)
+NEWS_SKIP_GROUPS = ("faiz", "makro", "piyasa", "yorum")
+NEWS_NOTE = ("Geçmiş örnekler model sınıflamasından gelir: 2005'ten Wikipedia 'Güncel olaylar' maddeleri, 13.12.2026'dan "
+             "haber başlıkları. Gün, olayın günüdür; aynı konunun ardışık günleri tek olaydır. Tür doğruluğu ölçümde "
+             "yaklaşık %92 (Wikipedia, 200 madde).")
+
+
+def news_kinds() -> dict[str, dict]:
+    """Geçmişi haber olaylarından gelebilen türler → katalog satırı (G-782): haber türleri, verisi tablodan gelen ya da
+    vekil ölçülü türler ve `yorum` hariç."""
+    proxies = {f"jeopolitik:{code}" for code in (*GPR_COLUMNS, CALM, *GDELT_COLUMNS, *UCDP_COLUMNS, *POLECAT_COLUMNS)}
+    return {row["type"]: row for row in news_catalog()
+            if row["group"] not in NEWS_SKIP_GROUPS and row["type"] not in proxies}
+
+
+def _news_events(panel: pd.DataFrame) -> list[dict]:
+    columns = [c for c in panel.columns if c.startswith(NEWS_COLUMN)]
+    if not columns:
+        return []
+    known, rows = news_kinds(), []
+    for column in columns:
+        kind = column[len(NEWS_COLUMN):]
+        if kind not in known:
+            continue
+        values = panel[column]
+        days = panel.index[(values > 0).to_numpy()]
+        group, subject = known[kind]["group"], kind.partition(":")[2]
+        rows += [{"date": day, "type": kind, "group": group, "subject": subject, "direction": "", "size": float(size),
+                  "title": known[kind]["title"]} for day, size in zip(days, values[days], strict=True)]
+    return rows
+
+
 def proxy_note(kind: str) -> str:
-    """Türün geçmişi vekil bir ölçüden geliyorsa açıklaması (arayüz cevabın altında gösterir); değilse boş."""
+    """Türün geçmişi vekil bir ölçüden ya da model sınıflamasından (G-782) geliyorsa açıklaması (arayüz cevabın altında
+    gösterir); değilse boş."""
     prefix, _, code = kind.partition(":")
+    if kind in news_kinds():
+        return NEWS_NOTE
     if prefix != "jeopolitik":
         return ""
     if code in GDELT_COLUMNS:
@@ -254,7 +295,7 @@ def library(panel: pd.DataFrame) -> pd.DataFrame:
     titles = {item["name"]: item["title"] for item in external.available()}
     titles.update({f"faiz:{c}": title for c, title in _panel_rate_titles().items()})
     rows = (_rate_events(panel, titles) + _macro_events(panel, titles) + _calendar_events(panel)
-            + _market_events(panel) + _geopolitical_events(panel))
+            + _market_events(panel) + _geopolitical_events(panel) + _news_events(panel))
     frame = pd.DataFrame(rows, columns=list(COLUMNS))
     return frame.sort_values(["date", "type"], kind="stable").reset_index(drop=True)
 
