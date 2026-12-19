@@ -210,7 +210,9 @@ def test_archive_tab_lists_the_same_rows_with_and_without_the_organisation_count
         "sha256": hashlib.sha256(path.read_bytes()).hexdigest(), "content": "eski", "bytes": path.stat().st_size,
         "rows": len(old), "first": old["seen_utc"].min(), "last": old["seen_utc"].max()}}}
     (pack_sync.default_dir() / headline_archive.MANIFEST).write_text(json.dumps(manifest), encoding="utf-8")
-    assert client.get("/api/news/archive").json()["rows"] == new["rows"]
+    without_count = lambda rows: [{k: v for k, v in row.items() if k != "orgs"} for row in rows]  # noqa: E731
+    assert without_count(client.get("/api/news/archive").json()["rows"]) == without_count(new["rows"])  # G-826 alanı hariç
+    assert client.get("/api/news/archive", params={"wide": "1"}).json()["total"] == 0  # G-826: sayı yok, hata yok
 
 
 # --- G-803: tarama durumu ----------------------------------------------------------------------------------------------
@@ -248,3 +250,27 @@ def test_scan_status_texts_are_in_both_dictionaries():
             assert text in dictionary["exact"], (language, text)
         for pattern in ("{} tarihinden beri", "{n}/{n} okuma hatalı", "{n}/{n} okumada liste tümüyle yenilendi"):
             assert pattern in dictionary["patterns"], (language, pattern)
+
+
+# --- G-826: kuruluş sayısı ve "en az N kuruluş" süzgeci ------------------------------------------------------------------
+
+WIDE_ROWS = [*ROWS, archive_row("2026-12-16T11:00:00Z", "2026-12-16T10:40:00Z", "jeopolitik:catisma", "ortadogu",
+                                "Third outlet on Gaza strikes", event="gazze-saldiri", source="BBC News",
+                                important="0")]
+
+
+def test_rows_carry_the_organisation_count_and_wide_keeps_events_written_by_enough_organisations(client):
+    assert headline_log.IMPORTANT_ORGS == 3
+    write_archive(WIDE_ROWS)
+    data = client.get("/api/news/archive").json()
+    assert data["wide_orgs"] == headline_log.IMPORTANT_ORGS
+    counts = {row["title"]: row["orgs"] for row in data["rows"]}
+    assert counts["Third outlet on Gaza strikes"] == 3 and counts["Strikes reported near Gaza"] == 3
+    assert counts["Election held in Germany"] == 0  # olay kimliği yok: sayı yok
+    wide = client.get("/api/news/archive", params={"wide": "1"}).json()
+    assert wide["total"] == 3 and {row["orgs"] for row in wide["rows"]} == {3}
+    both = client.get("/api/news/archive", params={"wide": "1", "important": "1"}).json()
+    assert both["total"] == 2  # ikisini de sağlayanlar: modelin önemli bulmadığı üçüncü başlık düşer
+    assert client.get("/api/news/archive", params={"important": "1"}).json()["total"] == 3  # model süzgeci ayrı
+    for language in ("en", "de"):  # sayfanın sonradan yazdığı süzgeç etiketi iki sözlükte de
+        assert "En az {n} kuruluş" in json.loads((STATIC / "i18n" / f"{language}.json").read_text(encoding="utf-8"))["patterns"]
