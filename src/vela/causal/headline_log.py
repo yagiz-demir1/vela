@@ -58,6 +58,10 @@ Kurallar:
   istek gönderilmez, satırlar bekler. Batch'te `BATCH_TRIES` kez cevapsız kalan satırı canlı yol sorar. Bilinen sınır:
   bir işin istekleri birbirinin açtığı olayları göremez (istemdeki olay listesi gönderim anındakidir); aynı olay,
   model aynı anahtarı yazarsa birleşir, yazmazsa ayrı kalır. Yeni başlıklar canlı yolda kalır (etkilenmez).
+- Ön filtre (G-816, Yağız 18.12; `prefilter`, `update(skip=...)`): açıkça ilgisiz başlık (spor, magazin, hava durumu,
+  yaşam tarzı, kültür-sanat) modele gitmez; genel kayda türsüz, önemsiz ve `model` = `prefilter.MARK` ("elendi
+  (filtre)") ile yazılır (silinmez). Bekleyen ve eski sürüm satırlar da yeniden sorulmadan önce süzülür. Kurallar tek
+  dosyada (`veri/haber/on_filtre.csv`); kayıttaki etkisi `--filtre-olc` ile ölçülür.
 - Satırlar "YZ çıkarımı"dır: başlıktan türe çeviri yanlış olabilir.
 """
 
@@ -77,7 +81,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from vela.causal import ask as ask_module, events, headlines, scan_health, situation
+from vela.causal import ask as ask_module, events, headlines, prefilter, scan_health, situation
 from vela.data import news, news_sync
 from vela.data.atomic import atomic_write_text
 
@@ -596,7 +600,8 @@ class _Backlog:
 def _reclassify(general: dict[str, pd.DataFrame], ask: Callable[..., str], catalog: list[dict], codes: list[str],
                 moment: pd.Timestamp, model: Callable[[], str], open_events: dict[str, list[dict]], *,
                 whole: bool = True, unavailable: tuple[type[BaseException], ...] = (),
-                halted: bool = False, backlog: _Backlog | None = None) -> tuple[dict[str, pd.DataFrame], set[str], dict]:
+                halted: bool = False, backlog: _Backlog | None = None,
+                skip: Callable[[str, str], str] | None = None) -> tuple[dict[str, pd.DataFrame], set[str], dict]:
     """Genel kayıttaki eski istem sürümü satırlarını bugünkü tür listesiyle yeniden sınıflar (G-791).
 
     `general`: dosya adı → satırlar (son aylar); `whole`: bunlar genel kaydın tamamı mı. Dönen: (değişen dosyalar,
@@ -616,8 +621,10 @@ def _reclassify(general: dict[str, pd.DataFrame], ask: Callable[..., str], catal
     - G-800: hata `unavailable` türündense (model kullanılamıyor) kalan gruplar denenmez (`model_error`); `halted`
       (model bu çalışmada zaten kullanılamadı) ise hiçbir grup sorulmaz. Bekleyen başlıklar (`WAITING`) da buradan sınıflanır.
     - G-821: `backlog` verilirse eski sürüm satırlar batch işleriyle sınıflanır (`_Backlog.run`): biten işlerin cevapları
-      yazılır, kalanlar işe gönderilir; canlı istek sadece batch'te `BATCH_TRIES` kez cevapsız kalan satırlar içindir."""
-    counts: dict = {"reclassified": 0, "dropped": 0, "stale": 0}
+      yazılır, kalanlar işe gönderilir; canlı istek sadece batch'te `BATCH_TRIES` kez cevapsız kalan satırlar içindir.
+    - G-816: `skip` (ön filtre) verilirse elediği eski sürüm satırlar sorulmaz: türsüz, önemsiz ve `prefilter.MARK`
+      işaretiyle bugünkü sürüme yazılır (özette `filtered`)."""
+    counts: dict = {"reclassified": 0, "dropped": 0, "stale": 0, "filtered": 0}
     if not general:
         return {}, set(), counts
     frame = pd.concat(general, names=["file", "row"])
@@ -633,6 +640,14 @@ def _reclassify(general: dict[str, pd.DataFrame], ask: Callable[..., str], catal
     touched = set(_row_key(frame[legacy]))
     valid = {*codes, events.OTHER}
     done = failures = 0
+    gone = todo.apply(lambda row: bool(skip(row["title"], row["url"])), axis=1) if skip and len(todo) else None
+    if gone is not None and gone.any():
+        out = todo.index[gone.to_numpy(dtype=bool)]
+        frame.loc[out, ["region", "type", "summary", "event"]] = ""
+        frame.loc[out, ["important", "model", "prompt_version"]] = ["0", prefilter.MARK, PROMPT_VERSION]
+        touched |= set(_row_key(frame.loc[out]))
+        counts["filtered"] = len(out)
+        todo = todo[~gone.to_numpy(dtype=bool)]
     if backlog is not None:
         todo, done = backlog.run(frame, todo, catalog, codes, moment, open_events, valid, touched)
     # en yeni görülen `RECLASSIFY_MAX` satır, haber gününe göre eskiden yeniye (olaylar oluş sırasıyla açılsın)
@@ -655,7 +670,7 @@ def _reclassify(general: dict[str, pd.DataFrame], ask: Callable[..., str], catal
         touched |= set(_row_key(part))
         frame.loc[part.index, list(ALL_COLUMNS)] = _relabel(got, before, valid, model()).to_numpy()
         done += len(part)
-    counts.update(reclassified=done, dropped=int(legacy.sum()), stale=counts["stale"] - done)
+    counts.update(reclassified=done, dropped=int(legacy.sum()), stale=counts["stale"] - done - counts["filtered"])
     if not touched:
         return {}, set(), counts
     frame = frame[~legacy]
@@ -667,7 +682,7 @@ def _reclassify(general: dict[str, pd.DataFrame], ask: Callable[..., str], catal
 def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fetch | None = None, today=None,
            feeds: tuple[news.Source, ...] | None = None, model: Callable[[], str] | str = "",
            unavailable: tuple[type[BaseException], ...] = (), window: float | None = None,
-           batch=None, used: list | None = None) -> dict:
+           batch=None, used: list | None = None, skip: Callable[[str, str], str] | None = None) -> dict:
     """Akışları okur, yeni başlıkları `BATCH`'lik çağrılarla sınıflar; hepsini genel kayda, önemlileri önemli kayda ekler.
     Dönen özet: {time, scanned, new, stored (genel kayda yazılan), added (önemli), unlabelled (modelin satır dönmediği),
     rejected, split (kesilen cevap yüzünden ikiye bölünen grup), baseline (tarihsiz kaynağın kayda girmeyen ilk listesi),
@@ -685,7 +700,11 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
     görülmüş sayılır (görülenler dosyası `SEEN_DAYS` sonra unutur).
 
     `batch` (G-821; `research.batch.Client`): verilirse bekleyen ve eski sürüm satırlar canlı istekle değil batch
-    işleriyle sınıflanır (`_Backlog`; özette `batch`). `used`: kayda işlenen batch cevapları buna eklenir (harcama)."""
+    işleriyle sınıflanır (`_Backlog`; özette `batch`). `used`: kayda işlenen batch cevapları buna eklenir (harcama).
+
+    `skip` (G-816; `prefilter.category`): başlık ve bağlantıdan konu adı ya da "" döner. Konu dönen başlık modele
+    gitmez; genel kayda türsüz ve `prefilter.MARK` işaretiyle yazılır (özette `filtered`; `stored` içindedir,
+    `unlabelled` içinde değildir). Model kullanılamıyorken de yazılır: modele ihtiyacı yoktur."""
     folder = Path(folder)
     moment = pd.Timestamp(today if today is not None else situation.now()).tz_localize(None).floor("s")
     stamp = moment.strftime(situation.STAMP)
@@ -732,28 +751,35 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
         return model() if callable(model) else model
 
     waiting, model_error = [], ""
-    for start in range(0, len(fresh), BATCH):  # model hatası yükselir: hiçbir dosya yazılmadan çıkılır
+    out = [bool(skip and skip(row["title"], row["url"])) for row in fresh]  # G-816: ön filtrenin elediği başlıklar
+    asked = [row for row, gone in zip(fresh, out, strict=True) if not gone]
+    screened = parse("[]", [{**row, "n": number} for number, row in enumerate(
+        (row for row, gone in zip(fresh, out, strict=True) if gone), start=1)], set())[0]
+    for start in range(0, len(asked), BATCH):  # model hatası yükselir: hiçbir dosya yazılmadan çıkılır
         try:
-            got, dropped, halved = _classify(ask, fresh[start:start + BATCH], catalog, codes, moment, open_events)
+            got, dropped, halved = _classify(ask, asked[start:start + BATCH], catalog, codes, moment, open_events)
         except unavailable as error:  # G-800: model yok; kalan başlıklar akıştan düşmeden beklemeye yazılır
             model_error = f"{type(error).__name__}: {error}"[:300]
-            waiting = parse("[]", [{**row, "n": number} for number, row in enumerate(fresh[start:], start=1)], set())[0]
+            waiting = parse("[]", [{**row, "n": number} for number, row in enumerate(asked[start:], start=1)], set())[0]
             break
         kept += got
         rejected += dropped
         split += halved
     if kept:
         used_model = name()
-    stored = pd.DataFrame([{**row, "seen_utc": stamp, "model": used_model if row["type"] else "",
-                            "prompt_version": PROMPT_VERSION} for row in kept], columns=list(ALL_COLUMNS))
+    stored = pd.DataFrame([*({**row, "seen_utc": stamp, "model": used_model if row["type"] else "",
+                              "prompt_version": PROMPT_VERSION} for row in kept),
+                           *({**row, "seen_utc": stamp, "model": prefilter.MARK, "prompt_version": PROMPT_VERSION}
+                             for row in screened)], columns=list(ALL_COLUMNS))
     held = pd.DataFrame([{**row, "seen_utc": stamp, "model": "", "prompt_version": WAITING} for row in waiting],
                         columns=list(ALL_COLUMNS))
     added = stored[stored["important"] == "1"][list(COLUMNS)]
     backlog = _Backlog(folder, batch, used, unavailable) if batch is not None else None
     changed, touched, redone = _reclassify(general, ask, catalog, codes, moment, name, open_events,  # hata yükseltmez
                                            whole=len(files) <= len(general), unavailable=unavailable,
-                                           halted=bool(model_error), backlog=backlog)
+                                           halted=bool(model_error), backlog=backlog, skip=skip)
     model_error = model_error or redone.pop("model_error", "")
+    filtered = len(screened) + redone.pop("filtered", 0)
     if first and len(log):  # önemli kaydın eski satırları genel kayıtta da bulunsun
         _append_all(folder, log.assign(important="1")[list(ALL_COLUMNS)])
     for file, part in changed.items():
@@ -790,7 +816,8 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
     return {"time": stamp, "window_hours": int(hours) if hours == int(hours) else round(hours, 1),
             **({"gap": gap} if gap else {}), "health": scan_health.problems(state), "gaps": scan_health.gaps(folder),
             "scanned": len(rows), "new": len(fresh), "baseline": baseline, "stored": len(stored),
-            "added": len(added), "unlabelled": int((stored["type"] == "").sum()), "rejected": rejected, "split": split,
+            "added": len(added), "unlabelled": int((stored["type"] == "").sum()) - len(screened), "filtered": filtered,
+            "rejected": rejected, "split": split,
             "waiting": len(held), **({"model_error": model_error} if model_error else {}), **redone,
             **({"batch": backlog.counts} if backlog is not None else {}), "events": sum(_joinable(event, moment.date()) for found in open_events.values() for event in found),
             "failed": failed, "model": used_model,
@@ -887,7 +914,9 @@ def main(argv: list[str] | None = None) -> int:
     (`scan_health.log_run`) ve harcama defterine (`research.spend`) yazar. `--katman flex` (G-814): istekler Flex
     katmanında gider; reddedilen ya da süresi yetmeyen istek tam fiyatla gönderilmez, başlıklar bekler (çıkış 1).
     `--bekleyen batch` (G-821): bekleyen ve eski sürüm başlıklar batch işiyle sınıflanır; reddedilen gönderim, ölen ya
-    da durumu okunamayan iş çıkışı 1 yapar (özette `batch`)."""
+    da durumu okunamayan iş çıkışı 1 yapar (özette `batch`). Ön filtre (G-816) her taramada açıktır; `--filtre-olc`
+    sadece ölçer: filtrenin genel kayıtta eleyeceği payı yazar, modelin önemli dediklerinden `prefilter.LIMIT`'ten
+    fazlasını eleyecekse çıkış 1."""
     parser = argparse.ArgumentParser(description="RSS başlıklarını bir kez sınıflayıp haber olay kaydına ekler.")
     parser.add_argument("--klasor", help="kayıt klasörü (haber-olaylari.csv burada)")
     parser.add_argument("--dene", action="store_true", help="sadece akışları dene (model yok, dosya yazılmaz)")
@@ -906,6 +935,8 @@ def main(argv: list[str] | None = None) -> int:
                         f"bekler (verilmezse flex'te {MODEL_MINUTES}, standartta sınırsız)")
     parser.add_argument("--bekleyen", choices=("canli", "batch"), default="canli", help="bekleyen ve eski sürüm "
                         "başlıkların yolu (G-821): batch = Batch API işiyle (yarı fiyat; cevabı sonraki taramalar toplar)")
+    parser.add_argument("--filtre-olc", action="store_true", help="sadece ölç (G-816): ön filtrenin genel kayıtta "
+                        "eleyeceği satır payını ve modelin önemli dediklerinden eleyeceği payı yazar (model yok, dosya yazılmaz)")
     args = parser.parse_args(argv)
     if args.dene:
         rows = probe()
@@ -916,6 +947,11 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if not args.klasor:
         parser.error("--klasor gerekli")
+    if args.filtre_olc:
+        measured = prefilter.measure(pd.concat([load(path, ALL_COLUMNS) for path in _all_files(Path(args.klasor))]
+                                               or [pd.DataFrame(columns=list(ALL_COLUMNS))], ignore_index=True))
+        print(json.dumps(measured, ensure_ascii=False, indent=1))
+        return 0 if measured["ok"] else 1
     from vela.research import spend
     from vela.research.gemini import GeminiProposer, QuotaExhausted, Unreachable
     from vela.research.keys import load_keys
@@ -945,7 +981,8 @@ def main(argv: list[str] | None = None) -> int:
                                              output_tokens=OUTPUT_TOKENS, thinking=THINKING), "used": used}
     try:
         summary = update(folder, proposer.ask if proposer else no_key, model=lambda: proposer.model if proposer else "",
-                         unavailable=(QuotaExhausted, Unreachable), window=args.pencere, **backlog)
+                         unavailable=(QuotaExhausted, Unreachable), window=args.pencere, skip=prefilter.category,
+                         **backlog)
         state = summary.get("batch") or {}  # reddedilen gönderim, ölen ya da okunamayan iş: veri yazıldı, sorun görünsün
         code = 1 if summary.get("model_error") or state.get("error") or state.get("dead") or state.get("unread") else 0
     except Exception as error:  # akış ya da model hatası: dosyalar değişmedi; özet yine yazılır

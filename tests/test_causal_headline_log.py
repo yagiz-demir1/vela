@@ -1443,3 +1443,89 @@ def test_main_sends_waiting_headlines_to_batch_when_asked_and_bills_them_at_the_
     for change in ({"error": "QuotaExhausted: sıra dolu"}, {"dead": ["batches/x (JOB_STATE_EXPIRED)"]}, {"unread": 1}):
         scanned.batch = {**scanned.batch, "error": "", "dead": [], "unread": 0, **change}
         assert headline_log.main(["--klasor", str(tmp_path), "--bekleyen", "batch"]) == 1  # veri yazıldı, sorun görünür
+
+
+# ---------- G-816 (Yağız 18.12): açıkça ilgisiz başlık modele gitmez; kayıtta türsüz ve "elendi (filtre)" işaretiyle durur ----------
+
+
+def _magazine(title, url=""):
+    """Sahte ön filtre: `prefilter.category` gibi konu adı ya da boş döner."""
+    return "magazin" if "celebrity" in title.lower() else ""
+
+
+def test_filtered_headline_is_stored_untyped_with_the_mark_and_never_reaches_the_model(tmp_path):
+    from vela.causal import prefilter
+
+    model = Model()
+    summary = headline_log.update(tmp_path, model, fetch=_fetch, today=NOW, feeds=FEEDS, model="gemini-test",
+                                  skip=_magazine)
+    assert len(model.prompts) == 1 and "Celebrity news" not in model.prompts[0] and "Petrol sert" in model.prompts[0]
+    assert summary["filtered"] == 1 and summary["new"] == 4 and summary["stored"] == 4 and summary["unlabelled"] == 0
+    rows = _all(tmp_path)
+    gone = rows[rows["title"] == "Celebrity news"].iloc[0]
+    assert prefilter.MARK == "elendi (filtre)"
+    assert (gone["type"], gone["model"], gone["prompt_version"]) == ("", prefilter.MARK, headline_log.PROMPT_VERSION)
+    assert (gone["important"], gone["region"], gone["summary"], gone["event"]) == ("0", "", "", "")
+    assert gone["url"] == "https://bir.example/celeb" and gone["seen_utc"] == summary["time"]  # silinmez: genel kayıtta
+    assert "Celebrity news" not in set(headline_log.load(tmp_path / headline_log.FILE)["title"])  # önemli kayıtta yok
+    again = headline_log.update(tmp_path, model, fetch=_fetch, today=_later(4), feeds=FEEDS, skip=_magazine)
+    assert again["new"] == 0 and again["filtered"] == 0 and len(_all(tmp_path)) == 4  # görülmüş sayılır: bir kez yazılır
+    plain = Model()
+    headline_log.update(tmp_path / "filtresiz", plain, fetch=_fetch, today=NOW, feeds=FEEDS)
+    assert "Celebrity news" in plain.prompts[0]  # filtre verilmezse her başlık sorulur
+
+
+def test_waiting_and_old_version_rows_are_filtered_before_they_are_asked_again(tmp_path):
+    from test_causal_wiki_log import Jobs
+    from vela.causal import prefilter
+
+    options, jobs, live = _backlog(tmp_path), Jobs(), Model()  # bekleyen 4 başlıktan biri "Celebrity news"
+    summary = headline_log.update(tmp_path, live, today=_later(4), batch=jobs, skip=_magazine, **options)
+    assert summary["filtered"] == 1 and summary["batch"]["sent"] == 3 and summary["stale"] == 3
+    (requests,) = jobs.sent.values()
+    assert "Celebrity news" not in requests[0][1] and "Celebrity news" not in "".join(live.prompts)
+    gone = _all(tmp_path).set_index("title").loc["Celebrity news"]
+    assert (gone["type"], gone["model"], gone["prompt_version"]) == ("", prefilter.MARK, headline_log.PROMPT_VERSION)
+    assert gone["seen_utc"] == NOW.strftime("%Y-%m-%dT%H:%M:%SZ")  # ilk görülme zamanı değişmez
+    live_only, other = Model(), tmp_path / "canli"
+    options = _backlog(other)
+    summary = headline_log.update(other, live_only, today=_later(4), skip=_magazine, **options)  # batch'siz: canlı yol
+    assert summary["filtered"] == 1 and summary["reclassified"] == 3 and summary["stale"] == 0
+    assert "Celebrity news" not in "".join(live_only.prompts)
+    assert _all(other).set_index("title").loc["Celebrity news", "model"] == prefilter.MARK
+
+
+def test_main_filters_with_the_repo_rules_and_can_measure_them_on_the_record(tmp_path, monkeypatch, capsys):
+    from vela.causal import prefilter
+
+    class Proposer:
+        model, last, tokens = "gemini-test", {}, {}
+
+        def __init__(self, keys, **options):
+            pass
+
+        def ask(self, prompt, schema=None):
+            return "[]"
+
+    given = {}
+    monkeypatch.setattr("vela.research.gemini.GeminiProposer", Proposer)
+    monkeypatch.setattr(headline_log, "update",
+                        lambda folder, ask, **options: given.update(options) or {"time": "2026-12-19T08:00:00Z"})
+    assert headline_log.main(["--klasor", str(tmp_path)]) == 0
+    assert given["skip"] is prefilter.category  # gerçek taramada filtre hep açık
+    rows = [{"title": f"Haber {k}", "url": f"https://x.example/ekonomi/{k}", "important": "1" if k < 150 else "0"}
+            for k in range(198)]
+    rows += [{"title": "Derbi", "url": "https://x.example/spor/1", "important": "0"},
+             {"title": "Kulüp başkanı tutuklandı", "url": "https://x.example/spor/2", "important": "1"}]
+    record = tmp_path / "kayit"
+    record.mkdir()
+    pd.DataFrame(rows).reindex(columns=list(headline_log.ALL_COLUMNS), fill_value="").to_csv(
+        record / headline_log.all_file("2026-12"), index=False)
+    capsys.readouterr()
+    assert headline_log.main(["--klasor", str(record), "--filtre-olc"]) == 0  # 151 önemlinin 1'i: %0,66 ≤ %1
+    got = json.loads(capsys.readouterr().out)
+    assert (got["rows"], got["filtered"], got["important"], got["important_filtered"]) == (200, 2, 151, 1)
+    assert got["share"] == 0.01 and got["ok"] is True and got["lost"] == ["Kulüp başkanı tutuklandı"]
+    assert sorted(path.name for path in record.iterdir()) == [headline_log.all_file("2026-12")]  # ölçüm dosya yazmaz
+    monkeypatch.setattr(prefilter, "LIMIT", 0.005)
+    assert headline_log.main(["--klasor", str(record), "--filtre-olc"]) == 1  # sınırın üstünde: kırmızı
