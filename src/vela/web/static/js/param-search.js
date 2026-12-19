@@ -3,6 +3,7 @@
 // seçilir, koddaki sayı parametreleri için başlangıç/bitiş/adım yazılır; her kombinasyon araştırma oturumunda bir aday
 // olarak (`source: "parametre"`, G-829) seçilen sembollerde test edilir. Sonuçlar parametre sütunlarıyla, Sharpe'a
 // göre sıralı; "Raporu aç" adayı Strateji fikirlerinde açar (rapor, kaydet, final, çapraz test orada).
+// G-844: grafik altındaki Tarama sekmesi kaldırıldı; sağlamlık haritası ve sağlam bölge burada (param-map.js).
 
 import {
   fetchSavedStrategies, fetchSavedStrategy, fetchResearchSessions, fetchResearch, startResearch, stopResearch,
@@ -14,6 +15,7 @@ import { bindPageButton, onPageChange, showPage } from './pages.js';
 import { getAssumptions } from './assumptions.js';
 import { createSymbolPicker } from './research-symbols.js';
 import { openResearchCandidate } from './research.js';
+import { renderParamMap } from './param-map.js';
 
 const MAX_COMBOS = 200; // sunucudaki sınırla aynı (`param_grid.MAX_COMBOS`)
 const MAX_VALUES = 50;
@@ -241,13 +243,16 @@ function render() {
   const values = candidates.map((c) => c.code_params ?? {});
   const names = Object.keys(values[0] ?? {}).filter((name) => new Set(values.map((v) => v[name])).size > 1);
   const head = $('parametre-sonuclar').querySelector('thead tr');
-  const fixed = ['Sharpe', "Al-tut'a fark", 'Kayan pencere', 'Deflated Sharpe', 'Karar', ''];
+  const fixed = ['Sharpe', "Al-tut'a fark", 'Kayan pencere', 'Deflated Sharpe', 'İşlem', 'Karar', ''];
   head.replaceChildren(...names.map((name) => {
     const th = element('th', '', name);
     th.translate = false;
     return th;
   }), ...fixed.map((text) => element('th', '', text)));
-  const ordered = [...candidates].sort((a, b) => (b.result?.metrics.sharpe ?? -Infinity) - (a.result?.metrics.sharpe ?? -Infinity));
+  // G-844: 3'ten az işlemli kombinasyon (nakit faiziyle yüksek Sharpe gösterebilir) en iyi sayılmaz: işlemlilerin altında
+  const rank = (c) => (c.result ? (c.few_trades ? 1 : 0) : 2);
+  const ordered = [...candidates].sort((a, b) => rank(a) - rank(b)
+    || (b.result?.metrics.sharpe ?? -Infinity) - (a.result?.metrics.sharpe ?? -Infinity));
   const rows = ordered.map((candidate) => {
     const params = candidate.code_params ?? {};
     const row = element('tr');
@@ -262,13 +267,21 @@ function render() {
     action.append(open);
     const error = element('td', 'karar hata', 'Hata');
     if (candidate.error) error.title = candidate.error;
+    const trades = result?.metrics.trades;
+    let decision = result ? element('td', `karar ${DECISION_CLASSES[candidate.decision] ?? ''}`, capital(candidate.decision)) : error;
+    if (candidate.few_trades) {
+      row.dataset.islemYok = '1';
+      decision = element('td', 'karar zayif', trades ? `Çok az işlem (${trades})` : 'İşlem yok');
+      decision.title = "3'ten az işlem: Sharpe'ı anlamlı değil (para nakitte faiz kazanmış olabilir); en iyi sayılmaz";
+    }
     row.append(
       ...names.map((name) => element('td', 'parametre-degeri', String(params[name] ?? '–'))),
       element('td', '', result ? decimal(result.metrics.sharpe) : '–'),
       element('td', '', percent(excess, true)),
       element('td', '', windowsText(result)),
       element('td', '', decimal(candidate.deflated_sharpe)),
-      result ? element('td', `karar ${DECISION_CLASSES[candidate.decision] ?? ''}`, capital(candidate.decision)) : error,
+      element('td', '', result ? String(trades) : '–'),
+      decision,
       action,
     );
     return row;
@@ -276,6 +289,7 @@ function render() {
   const columns = names.length + fixed.length;
   $('parametre-sonuclar').querySelector('tbody').replaceChildren(...(rows.length ? rows
     : [messageRow(running ? 'Kombinasyonlar test ediliyor…' : 'Sonuç yok.', columns)]));
+  renderParamMap($('parametre-harita'), page.data.param_map);
 }
 
 async function start() {

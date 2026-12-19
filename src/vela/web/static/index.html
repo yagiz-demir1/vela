@@ -220,10 +220,9 @@
         <button type="button" role="tab" id="sekme-alarm" aria-controls="alt-alarm" aria-selected="false" class="alt-sekme" data-alt-sekme="alarm" title="Fiyat, koşul ve strateji alarmları">Alarm <span id="alarm-sayisi" class="rozet" hidden></span></button>
         <button type="button" role="tab" id="sekme-bugun" aria-controls="alt-bugun" aria-selected="false" class="alt-sekme" data-alt-sekme="bugun" title="Stratejinin bugünkü durumu: listedeki hangi sembolde şu an içeride">Durum</button>
         <div class="menulu-dugme">
-          <button type="button" id="diger-sekmeler" class="alt-sekme" aria-haspopup="menu" aria-expanded="false" title="Toplu test, tarama, strateji karması, faktör testi ve karşılaştırma">Diğer ▾</button>
+          <button type="button" id="diger-sekmeler" class="alt-sekme" aria-haspopup="menu" aria-expanded="false" title="Toplu test, strateji karması, faktör testi ve karşılaştırma">Diğer ▾</button>
           <div id="diger-menusu" class="menu" role="menu">
             <button type="button" role="tab" id="sekme-toplu" aria-controls="alt-toplu" aria-selected="false" class="alt-sekme menu-sekme" data-alt-sekme="toplu">Toplu test</button>
-            <button type="button" role="tab" id="sekme-param" aria-controls="alt-param" aria-selected="false" class="alt-sekme menu-sekme" data-alt-sekme="param" title="Parametre taraması">Tarama</button>
             <button type="button" role="tab" id="sekme-portfoy" aria-controls="alt-portfoy" aria-selected="false" class="alt-sekme menu-sekme" data-alt-sekme="portfoy" title="Birden çok stratejiyi aynı sermayeyle birlikte geçmişte test et; birbirine benzeyenler. Araştırma aracı: emir göndermez, pozisyon tutmaz.">Strateji karması</button>
             <button type="button" role="tab" id="sekme-faktor" aria-controls="alt-faktor" aria-selected="false" class="alt-sekme menu-sekme" data-alt-sekme="faktor" title="Listenin hisselerini finansal orana göre sırala; en iyi ve en kötü N hisseyi geçmişte test et. Araştırma aracı: emir göndermez, pozisyon tutmaz.">Faktör testi</button>
             <div class="menu-ayirici" role="separator"></div>
@@ -339,43 +338,6 @@
           <table id="toplu-tablosu" class="veri-tablosu">
             <thead><tr><th>Sembol</th><th>Ad</th><th>Getiri</th><th title="Enflasyondan arındırılmış getiri">Reel</th><th>Al-tut</th><th>Sharpe</th><th>Al-tut Sharpe</th><th title="En büyük düşüş">Düşüş</th><th>İşlem</th></tr></thead>
             <tbody><tr><td class="soluk-not" colspan="9">Henüz toplu test yapılmadı.</td></tr></tbody>
-          </table>
-        </div>
-      </div>
-      <div id="alt-param" class="alt-icerik toplu" role="tabpanel" aria-labelledby="sekme-param" hidden>
-        <div class="toplu-sol">
-          <div class="toplu-kontroller">
-            <input id="param-izgara" class="kucuk-kontrol izgara" type="text" spellcheck="false" autocomplete="off" placeholder="hizli=10,20,30; yavas=50:200:50" aria-label="Parametre ızgarası">
-            <button type="button" id="param-oner" class="dugme" title="Koddaki parametrelerden öneri yaz">Öner</button>
-            <button type="button" id="param-komsu" class="dugme" title="Koddaki değerlerin ±%20 ve ±%40 komşularını yaz (sağlamlık haritası)">Komşular</button>
-            <button type="button" id="param-tara" class="dugme birincil">▶ Tara</button>
-          </div>
-          <div class="toplu-kontroller wf-ayarlar" title="Walk-forward: parametre eğitim diliminde seçilir, hemen sonraki test diliminde ölçülür; pencere kayarak tekrarlanır">
-            <label for="param-egitim">Eğitim</label>
-            <select id="param-egitim" class="kucuk-kontrol"><option value="1">1 yıl</option><option value="2">2 yıl</option><option value="3" selected>3 yıl</option><option value="4">4 yıl</option><option value="5">5 yıl</option><option value="6">6 yıl</option><option value="7">7 yıl</option><option value="8">8 yıl</option><option value="9">9 yıl</option><option value="10">10 yıl</option></select>
-            <label for="param-test">Test</label>
-            <select id="param-test" class="kucuk-kontrol"><option value="1">1 yıl</option><option value="2">2 yıl</option><option value="3">3 yıl</option></select>
-            <select id="param-pencere" class="kucuk-kontrol" aria-label="Pencere türü"><option value="kayan">Kayan pencere</option><option value="genisleyen">Genişleyen pencere</option></select>
-          </div>
-          <p id="param-aciklama" class="soluk-not">Parametreleri ";" ile ayır. Liste: <code>hizli=10,20,30</code>. Aralık: <code>yavas=50:200:50</code> (başlangıç:bitiş:adım). Grafikteki sembolde, sadece geliştirme döneminde denenir; her kombinasyon bir deneme sayılır.</p>
-          <div id="param-durum" class="strateji-durum" role="status" data-durum="bos"></div>
-          <div id="param-baslik" class="toplu-baslik"></div>
-          <div id="param-ozet" class="kartlar"></div>
-          <div id="param-notlar" class="strateji-notlar"></div>
-        </div>
-        <div class="tablo-kaydirma">
-          <div id="param-harita" class="param-harita" hidden></div>
-          <div id="param-wf" class="param-wf" hidden>
-            <div class="harita-baslik">Walk-forward: test dilimleri art arda (görülmemiş veri)</div>
-            <div id="param-wf-grafigi" class="sermaye-grafigi param-wf-grafigi" aria-label="Walk-forward sermaye eğrileri"></div>
-            <table id="param-wf-tablosu" class="veri-tablosu">
-              <thead><tr><th>Test dilimi</th><th>Seçilen parametre</th><th title="Seçilen parametrenin eğitim dilimindeki Sharpe'ı">Eğitim Sharpe</th><th title="Aynı parametrenin test dilimindeki Sharpe'ı">Test Sharpe</th><th>Test getirisi</th><th>Al-tut</th></tr></thead>
-              <tbody></tbody>
-            </table>
-          </div>
-          <table id="param-tablosu" class="veri-tablosu">
-            <thead></thead>
-            <tbody><tr><td class="soluk-not">Henüz tarama yapılmadı.</td></tr></tbody>
           </table>
         </div>
       </div>
@@ -639,11 +601,12 @@
     <div id="parametre-durum" class="durum-satiri" role="status" data-durum="bos"></div>
   </div>
   <div class="aday-kolonu">
-    <span class="kucuk-baslik">Sonuçlar (en iyi Sharpe üstte)</span>
+    <div id="parametre-harita" class="param-harita" hidden></div>
+    <span class="kucuk-baslik">Sonuçlar (en iyi Sharpe üstte; 3'ten az işlemli kombinasyonlar en iyi sayılmaz)</span>
     <div class="tablo-cercevesi">
       <table id="parametre-sonuclar" class="veri-tablosu aday-tablosu piyasa-tablosu">
-        <thead><tr><th>Sharpe</th><th>Al-tut'a fark</th><th>Kayan pencere</th><th>Deflated Sharpe</th><th>Karar</th><th></th></tr></thead>
-        <tbody><tr><td class="soluk-not" colspan="6">Henüz parametre araması yapılmadı.</td></tr></tbody>
+        <thead><tr><th>Sharpe</th><th>Al-tut'a fark</th><th>Kayan pencere</th><th>Deflated Sharpe</th><th>İşlem</th><th>Karar</th><th></th></tr></thead>
+        <tbody><tr><td class="soluk-not" colspan="7">Henüz parametre araması yapılmadı.</td></tr></tbody>
       </table>
     </div>
   </div>
@@ -765,7 +728,7 @@
       <span class="bosluk"></span>
       <button type="button" id="gecmis-karsilastir" class="dugme birincil" disabled>Karşılaştır</button>
     </div>
-    <p class="soluk-not">Strateji panelindeki her test (tek sembol, toplu test, parametre taraması) kendiliğinden buraya kaydedilir. Toplu testte portföy özeti, taramada en iyi kombinasyon saklanır.</p>
+    <p class="soluk-not">Strateji panelindeki her test (tek sembol, toplu test) kendiliğinden buraya kaydedilir. Toplu testte portföy özeti saklanır.</p>
     <div id="gecmis-durum" class="durum-satiri" role="status" data-durum="bos"></div>
   </div>
   <div class="aday-kolonu">
@@ -1395,7 +1358,7 @@
       <button type="button" id="kural-cikis-ekle" class="dugme kucuk-dugme">+ Koşul</button>
     </fieldset>
     <p class="pencere-not">Her koşul soldan sağa okunur: <b>zaman dilimi</b> (Grafik: grafiğin mumları; Haftalık/Aylık: biten haftanın/ayın değeri) → <b>gösterge</b> → <b>ayarı</b> (Uzunluk: kaç mum üzerinden hesaplandığı, ör. 20 günlük ortalama) → <b>karşılaştırma</b> → <b>bir sayıyla</b> ya da <b>başka göstergeyle</b>. Örnek: "Haftalık · Kapanış · büyüktür · başka göstergeyle · Haftalık · Basit Hareketli Ortalama · Uzunluk 10" = haftalık trend yukarı.</p>
-    <p class="pencere-not">Giriş doğru olduğu gün pozisyon açılır, çıkış doğru olduğu gün kapanır; arada pozisyon korunur. "Yukarı keser": dün altındaydı, bugün üstünde. Göstergelerin uzunlukları ve eşikler kodda parametre olur ("Tarama" sekmesinde denenebilir). Kod editöre yazılır; test etmek için "Test et"e bas.</p>
+    <p class="pencere-not">Giriş doğru olduğu gün pozisyon açılır, çıkış doğru olduğu gün kapanır; arada pozisyon korunur. "Yukarı keser": dün altındaydı, bugün üstünde. Göstergelerin uzunlukları ve eşikler kodda parametre olur (Strateji atölyesi → Parametre arama sekmesinde denenebilir). Kod editöre yazılır; test etmek için "Test et"e bas.</p>
     <p id="kural-hata" class="pencere-hata" role="alert"></p>
     <div class="pencere-dugmeleri">
       <span class="bosluk"></span>

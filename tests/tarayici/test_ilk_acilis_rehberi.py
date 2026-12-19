@@ -35,10 +35,10 @@ def test_guide_shows_once_walks_all_steps_and_highlights_the_targets(fresh_app):
         (["izleme"], ""),
         (["hazir-stratejiler"], ""),
         (["strateji-test-et"], ""),
-        (["param-izgara"], ""),
         (["tarama-kosulu"], "tarayici"),
         (["sayfa-gecmis"], "gecmis"),
         (["sayfa-arastirma"], "arastirma"),
+        (["parametre-araliklar"], "parametre"),  # G-844: grafik altındaki Tarama yerine atölyedeki Parametre arama
         (["capraz-baslat"], "capraz"),
         (["nd-hazirla"], "nedensellik"),
         (["nd-tek-sor", "nd-tek-zincir"], "nedensellik"),
@@ -54,8 +54,6 @@ def test_guide_shows_once_walks_all_steps_and_highlights_the_targets(fresh_app):
         for target in targets:  # vurgulanan öğe görünür (gizli sayfada ya da kapalı sekmede değil)
             selector = f"#{target}" if target != "izleme" else ".izleme"
             assert app.page.locator(selector).first.is_visible(), target
-        if "param-izgara" in targets:
-            assert app.page.is_visible("#alt-param")  # tarama adımı parametre taraması sekmesini açar
     # Geri dönünce grafik ve Kod sekmesi yeniden açılır.
     for _ in range(STEPS - 3):
         app.page.click("#rehber-geri")

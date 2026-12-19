@@ -365,7 +365,6 @@
     "200 günlük ortalamaya uzaklık": "Abstand zum 200-Tage-Durchschnitt",
     "Koşulu yazıp \"Tara\"ya bas.": "Gib eine Bedingung ein und drücke „Scannen“.",
     "Karşılaştır": "Vergleichen",
-    "Strateji panelindeki her test (tek sembol, toplu test, parametre taraması) kendiliğinden buraya kaydedilir. Toplu testte portföy özeti, taramada en iyi kombinasyon saklanır.": "Jeder Test im Strategie-Panel (Einzelsymbol, Batch-Test, Parameter-Sweep) wird hier automatisch gespeichert. Beim Batch-Test wird die Portfolio-Zusammenfassung behalten, beim Sweep die beste Kombination.",
     "Hedef": "Ziel",
     "Piyasa özeti": "Marktzusammenfassung",
     "Yenile": "Aktualisieren",
@@ -550,7 +549,6 @@
     "ya da": "oder",
     "başka göstergeyle": "mit einem anderen Indikator",
     ". Örnek: \"Haftalık · Kapanış · büyüktür · başka göstergeyle · Haftalık · Basit Hareketli Ortalama · Uzunluk 10\" = haftalık trend yukarı.": ". Beispiel: „Wöchentlich · Schlusskurs · größer als · mit einem anderen Indikator · Wöchentlich · Einfacher gleitender Durchschnitt · Länge 10“ = Wochentrend aufwärts.",
-    "Giriş doğru olduğu gün pozisyon açılır, çıkış doğru olduğu gün kapanır; arada pozisyon korunur. \"Yukarı keser\": dün altındaydı, bugün üstünde. Göstergelerin uzunlukları ve eşikler kodda parametre olur (\"Tarama\" sekmesinde denenebilir). Kod editöre yazılır; test etmek için \"Test et\"e bas.": "Eine Position wird am Tag eröffnet, an dem der Einstieg zutrifft, und am Tag geschlossen, an dem der Ausstieg zutrifft; dazwischen wird sie gehalten. „Kreuzt nach oben“: gestern darunter, heute darüber. Indikatorlängen und Schwellen werden zu Parametern im Code (du kannst sie im Tab „Sweep“ ausprobieren). Der Code wird in den Editor geschrieben; drücke „Test starten“, um ihn zu testen.",
     "Koda çevir": "In Code umwandeln",
     "Stratejileri karşılaştır": "Strategien vergleichen",
     "Seçilen her strateji Toplu test sekmesindeki listede ayrı ayrı toplu test edilir (geliştirme dönemi, aynı varsayımlar ve maliyet). Her strateji × sembol bir deneme sayılır; her stratejinin portföy özeti Geçmiş'e yazılır. Tabloda hücre: stratejinin Sharpe'ı eksi o sembolü alıp tutmanın Sharpe'ı.": "Jede gewählte Strategie wird im Tab Batch-Test einzeln auf der Liste getestet (Entwicklungszeitraum, gleiche Annahmen und Kosten). Jede Kombination Strategie × Symbol zählt als ein Versuch; die Portfolio-Zusammenfassung jeder Strategie wird in den Verlauf geschrieben. Tabellenzelle: Sharpe der Strategie minus Sharpe von Kaufen und Halten dieses Symbols.",
@@ -1246,7 +1244,6 @@
     "3. Listeyi seç ve \"Tara\"ya bas: koşulu son günde sağlayan semboller listelenir.": "3. Wähle die Liste und drücke „Scannen“: Die Symbole, die die Bedingung am letzten Tag erfüllen, werden aufgelistet.",
     "4. Bir satıra basınca o sembolün grafiği açılır; oradan stratejiyi o sembolde test edebilirsin.": "4. Klicke auf eine Zeile, um den Chart dieses Symbols zu öffnen; von dort kannst du die Strategie auf diesem Symbol testen.",
     "1. Üstteki \"Strateji atölyesi\" düğmesi testlerin sonrasını toplar. İlk sayfa: Sonuç geçmişi.": "1. Die Schaltfläche „Strategiewerkstatt“ oben bündelt alles, was nach einem Test kommt. Erste Seite: Ergebnisverlauf.",
-    "2. Her test (tek sembol, toplu test, parametre taraması) buraya kendiliğinden kaydedilir.": "2. Jeder Test (Einzelsymbol, Batch-Test, Parameter-Sweep) wird hier automatisch gespeichert.",
     "3. En az iki satırı işaretle ve \"Karşılaştır\"a bas: sonuçlar yan yana görünür.": "3. Hake mindestens zwei Zeilen an und drücke „Vergleichen“: Die Ergebnisse werden nebeneinander angezeigt.",
     "Soru: geçmişte iyi görünen kural sonradan da tutuyor mu?": "Frage: Hält eine Regel, die in der Vergangenheit gut aussah, auch danach?",
     "1. Kağıt işlem bölümünde kayıtlı bir strateji ve sembol seç, \"Takibe al\"a bas (gerçek para yok).": "1. Wähle im Bereich Papierhandel eine gespeicherte Strategie und ein Symbol und drücke „Verfolgung starten“ (kein echtes Geld).",
@@ -1824,7 +1821,6 @@
     "Göreli güç %": "Relative Stärke %",
     "endeks 0 ile 6 arasında bir tam sayı olmalıdır.": "endeks muss eine ganze Zahl zwischen 0 und 6 sein.",
     "Göreli güçte başka zaman dilimi henüz seçilemiyor.": "Für die relative Stärke kann noch kein anderer Zeitrahmen gewählt werden.",
-    "Toplu test, tarama, strateji karması, faktör testi ve karşılaştırma": "Batch-Test, Sweep, Strategiemix, Faktortest und Vergleich",
     "Listenin hisselerini finansal orana göre sırala; en iyi ve en kötü N hisseyi geçmişte test et. Araştırma aracı: emir göndermez, pozisyon tutmaz.": "Die Aktien der Liste nach einer Finanzkennzahl ordnen; die besten und schlechtesten N Aktien mit historischen Daten testen. Recherchewerkzeug: sendet keine Orders, hält keine Positionen.",
     "Faktör testi": "Faktortest",
     "Hisse listesi": "Aktienliste",
@@ -2711,7 +2707,6 @@
     "Değer sayısı": "Anzahl Werte",
     "Bir strateji seç: sayı parametreleri burada listelenir.": "Wähle eine Strategie: Ihre Zahlenparameter werden hier aufgelistet.",
     "▶ Aramayı başlat": "▶ Suche starten",
-    "Sonuçlar (en iyi Sharpe üstte)": "Ergebnisse (bester Sharpe oben)",
     "Henüz parametre araması yapılmadı.": "Noch keine Parametersuche.",
     "Editördeki kod (grafiğin altındaki strateji paneli)": "Code im Editor (Strategiefenster unter dem Chart)",
     "Bu stratejide sayı parametresi yok: kodda parametreler={\"n\": 20} gibi bir sözlük olmalı.": "Diese Strategie hat keine Zahlenparameter: Der Code braucht ein Wörterbuch wie parametreler={\"n\": 20}.",
@@ -2755,7 +2750,23 @@
     "Bu bilgisayarda veri anahtarı yok: fiyatlar ve finansallar veri paketi yerine canlı kaynaklardan geldi; anahtarı olan bilgisayardaki sonuçtan farklı çıkabilir.": "Auf diesem Computer fehlt der Datenschlüssel: Kurse und Finanzdaten kamen aus Live-Quellen statt aus dem Datenpaket; das Ergebnis kann von einem Computer mit Schlüssel abweichen.",
     "Testin başlangıç günü (boşsa verinin başı)": "Starttag des Tests (leer: Datenbeginn)",
     "Testin bitiş günü (boşsa final döneminden önceki son gün)": "Endtag des Tests (leer: letzter Tag vor dem Finalzeitraum)",
-    "Başlangıç tarihi bitişten önce olmalı.": "Das Startdatum muss vor dem Enddatum liegen."
+    "Başlangıç tarihi bitişten önce olmalı.": "Das Startdatum muss vor dem Enddatum liegen.",
+    "Toplu test, strateji karması, faktör testi ve karşılaştırma": "Batch-Test, Strategiemix, Faktortest und Vergleich",
+    "Strateji panelindeki her test (tek sembol, toplu test) kendiliğinden buraya kaydedilir. Toplu testte portföy özeti saklanır.": "Jeder Test im Strategie-Panel (Einzelsymbol, Batch-Test) wird hier automatisch gespeichert. Beim Batch-Test wird die Portfolio-Zusammenfassung behalten.",
+    "Giriş doğru olduğu gün pozisyon açılır, çıkış doğru olduğu gün kapanır; arada pozisyon korunur. \"Yukarı keser\": dün altındaydı, bugün üstünde. Göstergelerin uzunlukları ve eşikler kodda parametre olur (Strateji atölyesi → Parametre arama sekmesinde denenebilir). Kod editöre yazılır; test etmek için \"Test et\"e bas.": "Eine Position wird am Tag eröffnet, an dem der Einstieg zutrifft, und am Tag geschlossen, an dem der Ausstieg zutrifft; dazwischen wird sie gehalten. „Kreuzt nach oben“: gestern darunter, heute darüber. Indikatorlängen und Schwellen werden zu Parametern im Code (du kannst sie in Strategie-Werkstatt → Parametersuche ausprobieren). Der Code wird in den Editor geschrieben; drücke „Test starten“, um ihn zu testen.",
+    "Sonuçlar (en iyi Sharpe üstte; 3'ten az işlemli kombinasyonlar en iyi sayılmaz)": "Ergebnisse (bester Sharpe oben; Kombinationen mit weniger als 3 Trades gelten nie als beste)",
+    "işlem yok": "keine Trades",
+    "İşlem yok": "Keine Trades",
+    "3'ten az işlem: Sharpe'ı anlamlı değil (para nakitte faiz kazanmış olabilir); en iyi sayılmaz": "Weniger als 3 Trades: Der Sharpe ist nicht aussagekräftig (das Geld hat evtl. Zinsen in bar verdient); gilt nie als beste",
+    "\"işlem yok\": 3'ten az işlem; Sharpe anlamlı değil, en iyi sayılmaz.": "„keine Trades“: weniger als 3 Trades; der Sharpe ist nicht aussagekräftig und gilt nie als beste.",
+    "Sağlamlık ölçülemedi: en iyinin komşusu yok (bir parametreye en az 2 değer ver).": "Robustheit nicht messbar: Die beste Einstellung hat keine Nachbarn (gib einem Parameter mindestens 2 Werte).",
+    "En iyi ayar aralığın kenarında: öte tarafı denenmedi; aralığı o yöne genişlet.": "Die beste Einstellung liegt am Rand des Bereichs: Die andere Seite wurde nicht getestet; erweitere den Bereich in diese Richtung.",
+    "Strateji atölyesi: parametre arama": "Strategie-Werkstatt: Parametersuche",
+    "1. Atölyede Parametre arama (rehber şimdi açtı). Kayıtlı stratejini seç; koddaki sayılar tabloya dolar.": "1. Parametersuche in der Werkstatt (die Anleitung hat sie gerade geöffnet). Wähle deine gespeicherte Strategie; die Zahlen im Code füllen die Tabelle.",
+    "2. Her sayı için başlangıç, bitiş ve adım yaz, test edilecek sembolleri seç, \"▶ Aramayı başlat\"a bas.": "2. Gib für jede Zahl Start, Ende und Schritt ein, wähle die zu testenden Symbole und drücke „▶ Suche starten“.",
+    "3. Sonuçlar en iyi Sharpe üstte sıralanır. 3'ten az işlemli kombinasyonlar \"İşlem yok\" yazar, en iyi sayılmaz.": "3. Die Ergebnisse sind nach bestem Sharpe sortiert. Kombinationen mit weniger als 3 Trades zeigen „Keine Trades“ und gelten nie als beste.",
+    "4. İki parametre değiştiyse sağlamlık haritası çıkar: en iyi ayar komşularında da iyiyse kural daha sağlamdır; ◆ sağlam bölgenin ortası. Her kombinasyon bir deneme sayılır.": "4. Ändern sich zwei Parameter, erscheint eine Robustheitskarte: Ist die beste Einstellung auch bei ihren Nachbarn gut, ist die Regel robuster; ◆ ist die Mitte des robusten Bereichs. Jede Kombination zählt als Versuch.",
+    "2. Her test (tek sembol, toplu test) buraya kendiliğinden kaydedilir.": "2. Jeder Test (Einzelsymbol, Batch-Test) wird hier automatisch gespeichert."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -3540,6 +3551,10 @@
     "Finansal veri kaynağı: {}.": "Quelle der Finanzdaten: {1}.",
     "Veri imzası: fiyat {}, finansal {}. İki bilgisayarda aynı ayarla imzalar aynıysa sonuç da aynıdır.": "Datensignatur: Kurse {1}, Finanzdaten {2}. Zeigen zwei Computer bei gleichen Einstellungen dieselben Signaturen, ist auch das Ergebnis gleich.",
     "Bitiş final dönemi sınırına kırpıldı: test en geç {} gününde biter; final dönemi bu testte açılmaz.": "Ende auf die Grenze des Finalzeitraums gekürzt: Der Test endet spätestens am {1}; der Finalzeitraum wird in diesem Test nicht geöffnet.",
-    "Seçilen aralıkta geliştirme döneminde veri yok (final dönemi {} gününde başlar).": "Keine Daten des Entwicklungszeitraums im gewählten Bereich (der Finalzeitraum beginnt am {1})."
+    "Seçilen aralıkta geliştirme döneminde veri yok (final dönemi {} gününde başlar).": "Keine Daten des Entwicklungszeitraums im gewählten Bereich (der Finalzeitraum beginnt am {1}).",
+    "Çok az işlem ({})": "Zu wenige Trades ({1})",
+    "Sabit: {} (en iyinin değeri).": "Fest: {1} (Wert der besten Einstellung).",
+    "Sağlamlık {}/100 ({}): en iyinin komşuları en iyinin Sharpe'ının ortalama %{}'ini koruyor. 70 ve üstü sağlam, 40 altı kırılgan; bir adım yanında çalışmayan ayar büyük olasılıkla geçmişe uydurulmuştur.": "Robustheit {1}/100 ({2}): Die Nachbarn der besten Einstellung behalten im Schnitt {3} % ihres Sharpe. Ab 70 robust, unter 40 fragil; eine Einstellung, die einen Schritt daneben versagt, ist sehr wahrscheinlich an die Vergangenheit angepasst.",
+    "Sağlam bölgenin ortası: {} (Sharpe {}). Tek bir tepe yerine bunu seçmek geçmişe uydurma riskini azaltır.": "Mitte des robusten Bereichs: {1} (Sharpe {2}). Sie statt einer einzelnen Spitze zu wählen senkt das Risiko der Überanpassung."
   }
 }

@@ -102,3 +102,78 @@ def test_late_answer_of_the_opening_choice_does_not_reset_entered_ranges(app):
     assert app.page.evaluate("window.__geciken") >= 2
     assert app.page.input_value('tr[data-param="hizli"] input[data-alan="start"]') == "7"
     assert app.problems == []
+
+
+# --- G-844: grafik altındaki Tarama sekmesinin ısı haritası ve sağlam bölgesi burada ----------------------------------
+
+MAP_CODE = ('@strateji(ad="Harita kesişimi", parametreler={"hizli": 10, "yavas": 50})\n'
+            'def harita(f, g, p):\n    return g.sma(p.hizli) > g.sma(p.yavas), g.sma(p.hizli) < g.sma(p.yavas)\n')
+# k = 5'te fiyat hiçbir zaman ortalamanın 5 katını geçmez: işlem yok
+NO_TRADE_CODE = ('@strateji(ad="Işlemsiz eşik", parametreler={"n": 20, "k": 1})\n'
+                 'def esik(f, g, p):\n    return f.close > g.sma(p.n) * p.k, f.close < g.sma(p.n)\n')
+
+
+def run_search(app, name, ranges):
+    app.open_workshop("parametre")
+    app._wait("(name) => [...document.querySelectorAll('#parametre-strateji option')].some(o => o.text.includes(name))",
+              name, 10_000, "Kayıtlı strateji listede yok")
+    value = app.page.locator(f'#parametre-strateji option:has-text("{name}")').get_attribute("value")
+    app.page.select_option("#parametre-strateji", value)
+    app._wait("(n) => document.querySelectorAll('#parametre-araliklar tbody tr[data-param]').length === n", len(ranges),
+              10_000, "Parametre satırları gelmedi")
+    for param, (start, stop, step) in ranges.items():
+        app.page.fill(f'tr[data-param="{param}"] input[data-alan="start"]', start)
+        app.page.fill(f'tr[data-param="{param}"] input[data-alan="stop"]', stop)
+        app.page.fill(f'tr[data-param="{param}"] input[data-alan="step"]', step)
+    app.page.select_option("#parametre-evren", "Emtia")
+    app.page.click("#parametre-baslat")
+    app._wait("() => ['bitti', 'hata', 'durduruldu'].includes(document.getElementById('parametre-durum').dataset.durum)",
+              None, RUN_TIMEOUT, "Arama bitmedi")
+    assert app.page.get_attribute("#parametre-durum", "data-durum") == "bitti", app.page.inner_text("#parametre-durum")
+
+
+def test_two_param_search_shows_heatmap_with_best_and_robust_middle(app):
+    app.open()
+    save_strategy(app, MAP_CODE)
+    run_search(app, "Harita kesişimi", {"hizli": ("5", "15", "5"), "yavas": ("40", "60", "10")})
+    app.page.wait_for_selector("#parametre-harita:not([hidden])")
+    cells = app.page.locator("#parametre-harita td")
+    assert cells.count() == 9  # 3 × 3
+    assert app.page.locator("#parametre-harita td[data-en-iyi]").count() == 1
+    assert app.page.locator("#parametre-harita td[data-saglam]").count() <= 1
+    text = app.page.inner_text("#parametre-harita")
+    assert "Sağlamlık haritası (Sharpe)" in text and "Çerçeve: en iyi" in text and "Sağlamlık" in text
+    # En iyi hücre tablonun en üstündeki kombinasyon
+    best = app.page.locator("#parametre-harita td[data-en-iyi]")
+    top = app.page.locator("#parametre-sonuclar tbody tr[data-aday]").nth(0).locator("td").all_inner_texts()
+    assert best.get_attribute("data-params") == f"hizli={top[0]}, yavas={top[1]}"
+    assert app.problems == []
+
+
+def test_no_trade_combos_are_marked_and_never_ranked_best(app):
+    app.open()
+    save_strategy(app, NO_TRADE_CODE)
+    run_search(app, "Işlemsiz eşik", {"n": ("10", "30", "10"), "k": ("1", "5", "4")})
+    rows = app.page.locator("#parametre-sonuclar tbody tr[data-aday]")
+    assert rows.count() == 6
+    header = app.page.locator("#parametre-sonuclar thead").inner_text()
+    assert "İşlem" in header
+    texts = [rows.nth(i).locator("td").all_inner_texts() for i in range(6)]
+    k_column = 1  # n, k sırasıyla
+    marked = [t for t in texts if "İşlem yok" in " ".join(t)]
+    assert len(marked) == 3 and all(t[k_column] == "5" for t in marked)
+    assert all(t[k_column] == "1" for t in texts[:3])  # işlemli olanlar üstte (en iyi seçimine giriyor)
+    assert app.page.locator("#parametre-sonuclar tbody tr[data-islem-yok]").count() == 3
+    assert app.page.locator('#parametre-harita td.islem-yok').count() == 3
+    assert "işlem yok" in app.page.inner_text("#parametre-harita")
+    assert app.problems == []
+
+
+def test_chart_panel_has_no_sweep_tab_anymore(app):
+    """G-844 (Yağız 19.12): grafik altındaki strateji panelinde "Tarama" sekmesi yok; aynı iş Parametre aramada."""
+    app.open()
+    assert app.page.locator('[data-alt-sekme="param"]').count() == 0
+    assert app.page.locator("#alt-param, #param-izgara, #param-tara").count() == 0
+    menu = app.page.eval_on_selector_all("#diger-menusu [data-alt-sekme]", "bs => bs.map(b => b.dataset.altSekme)")
+    assert menu == ["toplu", "portfoy", "faktor"]
+    assert app.problems == []

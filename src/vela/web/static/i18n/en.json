@@ -365,7 +365,6 @@
     "200 günlük ortalamaya uzaklık": "Distance from 200-day average",
     "Koşulu yazıp \"Tara\"ya bas.": "Type a condition and press \"Scan\".",
     "Karşılaştır": "Compare",
-    "Strateji panelindeki her test (tek sembol, toplu test, parametre taraması) kendiliğinden buraya kaydedilir. Toplu testte portföy özeti, taramada en iyi kombinasyon saklanır.": "Every test in the strategy panel (single symbol, batch test, parameter sweep) is saved here automatically. For a batch test the portfolio summary is kept; for a sweep, the best combination.",
     "Hedef": "Goal",
     "Piyasa özeti": "Market summary",
     "Yenile": "Refresh",
@@ -550,7 +549,6 @@
     "ya da": "or",
     "başka göstergeyle": "with another indicator",
     ". Örnek: \"Haftalık · Kapanış · büyüktür · başka göstergeyle · Haftalık · Basit Hareketli Ortalama · Uzunluk 10\" = haftalık trend yukarı.": ". Example: \"Weekly · Close · greater than · with another indicator · Weekly · Simple Moving Average · Length 10\" = weekly trend up.",
-    "Giriş doğru olduğu gün pozisyon açılır, çıkış doğru olduğu gün kapanır; arada pozisyon korunur. \"Yukarı keser\": dün altındaydı, bugün üstünde. Göstergelerin uzunlukları ve eşikler kodda parametre olur (\"Tarama\" sekmesinde denenebilir). Kod editöre yazılır; test etmek için \"Test et\"e bas.": "A position opens on the day the entry is true and closes on the day the exit is true; in between it is held. \"Crosses above\": below yesterday, above today. Indicator lengths and thresholds become parameters in the code (you can try them in the \"Sweep\" tab). The code is written into the editor; press \"Run test\" to test it.",
     "Koda çevir": "Convert to code",
     "Stratejileri karşılaştır": "Compare strategies",
     "Seçilen her strateji Toplu test sekmesindeki listede ayrı ayrı toplu test edilir (geliştirme dönemi, aynı varsayımlar ve maliyet). Her strateji × sembol bir deneme sayılır; her stratejinin portföy özeti Geçmiş'e yazılır. Tabloda hücre: stratejinin Sharpe'ı eksi o sembolü alıp tutmanın Sharpe'ı.": "Each selected strategy is batch-tested separately on the list in the Batch test tab (development period, same assumptions and cost). Each strategy × symbol counts as one trial; each strategy's portfolio summary is written to History. Table cell: the strategy's Sharpe minus the Sharpe of buying and holding that symbol.",
@@ -1246,7 +1244,6 @@
     "3. Listeyi seç ve \"Tara\"ya bas: koşulu son günde sağlayan semboller listelenir.": "3. Pick the list and press \"Scan\": the symbols that meet the condition on the last day are listed.",
     "4. Bir satıra basınca o sembolün grafiği açılır; oradan stratejiyi o sembolde test edebilirsin.": "4. Click a row to open that symbol's chart; from there you can test the strategy on that symbol.",
     "1. Üstteki \"Strateji atölyesi\" düğmesi testlerin sonrasını toplar. İlk sayfa: Sonuç geçmişi.": "1. The \"Strategy workshop\" button at the top gathers what comes after a test. First page: Result history.",
-    "2. Her test (tek sembol, toplu test, parametre taraması) buraya kendiliğinden kaydedilir.": "2. Every test (single symbol, batch test, parameter sweep) is saved here automatically.",
     "3. En az iki satırı işaretle ve \"Karşılaştır\"a bas: sonuçlar yan yana görünür.": "3. Tick at least two rows and press \"Compare\": the results are shown side by side.",
     "Soru: geçmişte iyi görünen kural sonradan da tutuyor mu?": "Question: does a rule that looked good in the past also hold up afterwards?",
     "1. Kağıt işlem bölümünde kayıtlı bir strateji ve sembol seç, \"Takibe al\"a bas (gerçek para yok).": "1. In the paper trading section, pick a saved strategy and a symbol and press \"Start tracking\" (no real money).",
@@ -1824,7 +1821,6 @@
     "Göreli güç %": "Relative strength %",
     "endeks 0 ile 6 arasında bir tam sayı olmalıdır.": "endeks must be a whole number between 0 and 6.",
     "Göreli güçte başka zaman dilimi henüz seçilemiyor.": "Another timeframe cannot be chosen yet for relative strength.",
-    "Toplu test, tarama, strateji karması, faktör testi ve karşılaştırma": "Batch test, sweep, strategy mix, factor test and comparison",
     "Listenin hisselerini finansal orana göre sırala; en iyi ve en kötü N hisseyi geçmişte test et. Araştırma aracı: emir göndermez, pozisyon tutmaz.": "Rank the list's stocks by a financial ratio; test the best and worst N stocks on past data. Research tool: sends no orders, holds no positions.",
     "Faktör testi": "Factor test",
     "Hisse listesi": "Stock list",
@@ -2711,7 +2707,6 @@
     "Değer sayısı": "Number of values",
     "Bir strateji seç: sayı parametreleri burada listelenir.": "Choose a strategy: its number parameters are listed here.",
     "▶ Aramayı başlat": "▶ Start search",
-    "Sonuçlar (en iyi Sharpe üstte)": "Results (best Sharpe on top)",
     "Henüz parametre araması yapılmadı.": "No parameter search yet.",
     "Editördeki kod (grafiğin altındaki strateji paneli)": "Code in the editor (strategy panel below the chart)",
     "Bu stratejide sayı parametresi yok: kodda parametreler={\"n\": 20} gibi bir sözlük olmalı.": "This strategy has no number parameters: the code needs a dictionary like parametreler={\"n\": 20}.",
@@ -2755,7 +2750,23 @@
     "Bu bilgisayarda veri anahtarı yok: fiyatlar ve finansallar veri paketi yerine canlı kaynaklardan geldi; anahtarı olan bilgisayardaki sonuçtan farklı çıkabilir.": "This computer has no data key: prices and financials came from live sources instead of the data pack; the result may differ from a computer that has the key.",
     "Testin başlangıç günü (boşsa verinin başı)": "Test start day (empty: start of the data)",
     "Testin bitiş günü (boşsa final döneminden önceki son gün)": "Test end day (empty: last day before the final period)",
-    "Başlangıç tarihi bitişten önce olmalı.": "The start date must be before the end date."
+    "Başlangıç tarihi bitişten önce olmalı.": "The start date must be before the end date.",
+    "Toplu test, strateji karması, faktör testi ve karşılaştırma": "Batch test, strategy mix, factor test and comparison",
+    "Strateji panelindeki her test (tek sembol, toplu test) kendiliğinden buraya kaydedilir. Toplu testte portföy özeti saklanır.": "Every test in the strategy panel (single symbol, batch test) is saved here automatically. For a batch test the portfolio summary is kept.",
+    "Giriş doğru olduğu gün pozisyon açılır, çıkış doğru olduğu gün kapanır; arada pozisyon korunur. \"Yukarı keser\": dün altındaydı, bugün üstünde. Göstergelerin uzunlukları ve eşikler kodda parametre olur (Strateji atölyesi → Parametre arama sekmesinde denenebilir). Kod editöre yazılır; test etmek için \"Test et\"e bas.": "A position opens on the day the entry is true and closes on the day the exit is true; in between it is held. \"Crosses above\": below yesterday, above today. Indicator lengths and thresholds become parameters in the code (you can try them in Strategy workshop → Parameter search). The code is written into the editor; press \"Run test\" to test it.",
+    "Sonuçlar (en iyi Sharpe üstte; 3'ten az işlemli kombinasyonlar en iyi sayılmaz)": "Results (best Sharpe on top; combinations with fewer than 3 trades are never ranked best)",
+    "işlem yok": "no trades",
+    "İşlem yok": "No trades",
+    "3'ten az işlem: Sharpe'ı anlamlı değil (para nakitte faiz kazanmış olabilir); en iyi sayılmaz": "Fewer than 3 trades: its Sharpe is not meaningful (the money may have earned interest in cash); never ranked best",
+    "\"işlem yok\": 3'ten az işlem; Sharpe anlamlı değil, en iyi sayılmaz.": "\"no trades\": fewer than 3 trades; the Sharpe is not meaningful and is never ranked best.",
+    "Sağlamlık ölçülemedi: en iyinin komşusu yok (bir parametreye en az 2 değer ver).": "Robustness could not be measured: the best has no neighbours (give a parameter at least 2 values).",
+    "En iyi ayar aralığın kenarında: öte tarafı denenmedi; aralığı o yöne genişlet.": "The best setting is at the edge of the range: the other side was not tried; widen the range in that direction.",
+    "Strateji atölyesi: parametre arama": "Strategy workshop: parameter search",
+    "1. Atölyede Parametre arama (rehber şimdi açtı). Kayıtlı stratejini seç; koddaki sayılar tabloya dolar.": "1. Parameter search in the workshop (the guide has just opened it). Pick your saved strategy; the numbers in the code fill the table.",
+    "2. Her sayı için başlangıç, bitiş ve adım yaz, test edilecek sembolleri seç, \"▶ Aramayı başlat\"a bas.": "2. Enter start, stop and step for each number, choose the symbols to test and press \"▶ Start search\".",
+    "3. Sonuçlar en iyi Sharpe üstte sıralanır. 3'ten az işlemli kombinasyonlar \"İşlem yok\" yazar, en iyi sayılmaz.": "3. Results are sorted with the best Sharpe on top. Combinations with fewer than 3 trades show \"No trades\" and are never ranked best.",
+    "4. İki parametre değiştiyse sağlamlık haritası çıkar: en iyi ayar komşularında da iyiyse kural daha sağlamdır; ◆ sağlam bölgenin ortası. Her kombinasyon bir deneme sayılır.": "4. If two parameters vary, a robustness map appears: if the best setting is also good at its neighbours the rule is more robust; ◆ is the middle of the robust region. Every combination counts as a trial.",
+    "2. Her test (tek sembol, toplu test) buraya kendiliğinden kaydedilir.": "2. Every test (single symbol, batch test) is saved here automatically."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -3540,6 +3551,10 @@
     "Finansal veri kaynağı: {}.": "Financial data source: {1}.",
     "Veri imzası: fiyat {}, finansal {}. İki bilgisayarda aynı ayarla imzalar aynıysa sonuç da aynıdır.": "Data signature: prices {1}, financials {2}. If two computers show the same signatures with the same settings, the result is the same too.",
     "Bitiş final dönemi sınırına kırpıldı: test en geç {} gününde biter; final dönemi bu testte açılmaz.": "End clipped to the final-period boundary: the test ends on {1} at the latest; the final period is not opened in this test.",
-    "Seçilen aralıkta geliştirme döneminde veri yok (final dönemi {} gününde başlar).": "No development-period data in the chosen range (the final period starts on {1})."
+    "Seçilen aralıkta geliştirme döneminde veri yok (final dönemi {} gününde başlar).": "No development-period data in the chosen range (the final period starts on {1}).",
+    "Çok az işlem ({})": "Too few trades ({1})",
+    "Sabit: {} (en iyinin değeri).": "Fixed: {1} (the best setting's value).",
+    "Sağlamlık {}/100 ({}): en iyinin komşuları en iyinin Sharpe'ının ortalama %{}'ini koruyor. 70 ve üstü sağlam, 40 altı kırılgan; bir adım yanında çalışmayan ayar büyük olasılıkla geçmişe uydurulmuştur.": "Robustness {1}/100 ({2}): the best setting's neighbours keep {3}% of its Sharpe on average. 70 and above is robust, below 40 fragile; a setting that fails one step away is most likely fitted to the past.",
+    "Sağlam bölgenin ortası: {} (Sharpe {}). Tek bir tepe yerine bunu seçmek geçmişe uydurma riskini azaltır.": "Middle of the robust region: {1} (Sharpe {2}). Choosing it instead of a single peak lowers the risk of fitting to the past."
   }
 }
