@@ -281,7 +281,25 @@ def report(summary: dict) -> str:
                      f"Hizalanmış tablo: {info['rows']} gün × {info['columns']} sütun ({info['events']} takvim olayı)")
         if info.get("warning"):
             lines.append(f"Hizalanmış tablo uyarısı: {info['warning']}")
+    if "karne" in summary:  # G-882: bilgi amaçlı; iş akışını kırmızı yapmaz
+        info = summary["karne"]
+        lines.append(f"Veri karnesi: HATA {info['error']}" if info.get("error") else
+                     f"Veri karnesi: {info['columns']} sütun · "
+                     + ", ".join(f"{k}: {v}" for k, v in info["levels"].items()))
+        lines += [f"- {row['column']}: {'; '.join(row['notes'])}" for row in info.get("worst", [])]
     return "\n".join(lines)
+
+
+def _write_card(table: pd.DataFrame, out_dir: Path) -> dict:
+    """G-882: veri karnesini yazar, özet için seviye sayılarını döndürür. Karne kurulamazsa tablo yine yazılmış olur."""
+    from vela.data import readiness
+
+    try:
+        rows = readiness.card(table)
+        atomic_write_text(out_dir / readiness.CARD_FILE, json.dumps(rows, ensure_ascii=False), newline="")
+        return readiness.summary(rows)
+    except Exception as error:  # karne ölçümdür; kırılması gece işini durdurmasın
+        return {"columns": 0, "levels": {}, "worst": [], "error": f"{type(error).__name__}: {error}"}
 
 
 def prepare(out_dir: str | Path, symbols: Iterable[str], *, fetch: Fetch | None = None,
@@ -316,6 +334,7 @@ def prepare(out_dir: str | Path, symbols: Iterable[str], *, fetch: Fetch | None 
         if weekend:
             warnings.append(f"{weekend} hafta sonu tarihli kapanış tabloya girmedi")
         panel.write(table, target)
+        summary["karne"] = _write_card(table, Path(out_dir))
         summary["panel"] = {"rows": int(len(table)), "columns": int(len(table.columns)),
                             "events": int(sum(c.startswith("olay:") for c in table.columns)), "error": "",
                             "warning": "; ".join(warnings)}
