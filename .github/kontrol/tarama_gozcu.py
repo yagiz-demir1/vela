@@ -10,6 +10,8 @@ taramanın zamanına bakar:
 - Son tamamlanan tarama `LIMIT_HOURS` saatten eskiyse bildirim gönderilir ve bu depoda bir kayıt (issue,
   `ISSUE_TITLE`) açılır. Açık kayıt "bu kesinti bildirildi" demektir: aynı kesinti için yeniden gönderilmez.
   Tarama yeniden tamamlanınca kayıt kapatılır ve bir kez "düzeldi" bildirimi gider; sonraki kesinti yeniden bildirilir.
+- Bildirim kanalı e-postadır (Yağız 19.12, kart: "E-posta (kendi posta hesabın)"): posta, hesabın kendi sunucusundan
+  uygulama şifresiyle gönderilir (`posta`); bağlantı her zaman şifrelidir.
 - Bildirim önce gönderilir, kayıt sonra açılır: gönderilemeyen bildirim "bildirildi" sayılmaz, iş kırmızı biter ve
   sonraki tur yeniden dener. Bildirim kanalı tanımlı değilse açılan kayıt tek bildirimdir (GitHub bildirimi).
 - Depo herkese açıktır: aynı başlıklı kaydı herkes açabilir. Sadece işin kendi açtığı kayıt (`ISSUE_AUTHOR`) kesinti
@@ -19,20 +21,24 @@ taramanın zamanına bakar:
 - Gizli depodan veri okunmaz: sadece çalışmaların durumu (Actions API). Bildirim metninde zamandan başka bilgi yoktur.
 
 Gizli değişkenler (bu depoda, Settings → Secrets and variables → Actions): `VELA_VERI_TETIK` (tetikleyicinin
-kullandığı token: sadece vela-veri'de "Actions" izni), `TELEGRAM_BOT_TOKEN` ve `TELEGRAM_CHAT_ID` (bildirim; yoksa
-sadece kayıt açılır). Bu depodaki kayıtlar işin kendi `GITHUB_TOKEN`'ıyla (`issues: write`) açılır ve kapatılır.
+kullandığı token: sadece vela-veri'de "Actions" izni); bildirim için `POSTA_SUNUCU` (gönderen sunucu, ör.
+`smtp.ornek.com` ya da `smtp.ornek.com:587`), `POSTA_ADRES` (giriş adı ve gönderen adres), `POSTA_SIFRE` (uygulama
+şifresi) ve isteğe bağlı `POSTA_ALICI` (yazılmazsa posta gönderen adrese gider). İlk üçü yoksa sadece kayıt açılır.
+Bu depodaki kayıtlar işin kendi `GITHUB_TOKEN`'ıyla (`issues: write`) açılır ve kapatılır.
 Kurulum adımları ve dış zamanlayıcı: `.github/kontrol/DIS_ZAMANLAYICI.md`.
 """
 
 from __future__ import annotations
 
-import json
 import os
+import smtplib
+import ssl
 import sys
 import urllib.error
-import urllib.request
 from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
+from email.message import EmailMessage
+from email.utils import formatdate, make_msgid
 
 import veri_tetik
 
@@ -46,6 +52,9 @@ DENIED = (401, 403, 404)  # tarama deposu bu cevaplarla okunamıyorsa anahtar bi
 ENV_DATA = veri_tetik.ENV_TOKEN
 ENV_OWN = "GITHUB_TOKEN"
 ENV_TRY = "GOZCU_DENEME"  # "1": sadece deneme bildirimi gönderilir (kurulum)
+ENV_MAIL = ("POSTA_SUNUCU", "POSTA_ADRES", "POSTA_SIFRE", "POSTA_ALICI")  # sonuncusu isteğe bağlı
+SSL_PORT = 465  # bağlantı baştan şifreli; sunucu ayarında başka kapı yazılırsa (587) şifreleme STARTTLS ile açılır
+SUBJECT = "Vela: "  # konu = bu önek + bildirimin ilk cümlesi
 
 Send = Callable[[str], None]
 
@@ -116,26 +125,39 @@ def check(data: veri_tetik.Api, own_api: veri_tetik.Api, send: Send | None, *, n
     return {"state": "duzeldi", "text": text}
 
 
-def telegram(token: str, chat: str) -> Send:
+def posta(server: str, address: str, password: str, to: str = "") -> Send:
+    """E-posta göndericisi. `server`: "sunucu" ya da "sunucu:kapı"; `address`: giriş adı ve gönderen; `to`: alıcı
+    (boşsa gönderen adresin kendisi). Şifresiz gönderim yoktur; reddedilen giriş ya da alıcı hatadır (OSError)."""
+    host, _, port = server.partition(":")
+    number = int(port) if port else SSL_PORT
+
     def send(text: str) -> None:
-        request = urllib.request.Request(
-            f"https://api.telegram.org/bot{token}/sendMessage", method="POST",
-            data=json.dumps({"chat_id": chat, "text": text}).encode(), headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310 (sabit Telegram adresi)
-            if not json.loads(response.read()).get("ok"):
-                raise OSError("Telegram bildirimi kabul etmedi")
+        mail = EmailMessage()
+        mail["Subject"] = SUBJECT + text.split(". ")[0].rstrip(".")
+        mail["From"], mail["To"] = address, to or address
+        mail["Date"], mail["Message-ID"] = formatdate(), make_msgid(domain=address.rpartition("@")[2] or None)
+        mail.set_content(text, cte="quoted-printable")  # 8 bitlik gövde sunucuya bildirilmeden gönderilmez
+        context = ssl.create_default_context()
+        encrypted = number == SSL_PORT
+        link = (smtplib.SMTP_SSL(host, number, timeout=30, context=context) if encrypted
+                else smtplib.SMTP(host, number, timeout=30))
+        with link:
+            if not encrypted:
+                link.starttls(context=context)
+            link.login(address, password)
+            link.send_message(mail)
 
     return send
 
 
 def main(argv: list[str] | None = None) -> int:
     data, own = os.environ.get(ENV_DATA, "").strip(), os.environ.get(ENV_OWN, "").strip()
-    bot, chat = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip(), os.environ.get("TELEGRAM_CHAT_ID", "").strip()
-    send = telegram(bot, chat) if bot and chat else None
+    server, address, password, to = (os.environ.get(name, "").strip() for name in ENV_MAIL)
     try:
+        send = posta(server, address, password, to) if server and address and password else None
         if os.environ.get(ENV_TRY) == "1":  # kurulum denemesi (iş akışında "Bildirim kanalını dene"): sadece kanal gerekir
             if send is None:
-                print("::error::deneme bildirimi gönderilemedi: Telegram gizli değişkenleri yok.")
+                print("::error::deneme bildirimi gönderilemedi: posta gizli değişkenleri eksik.")
                 return 1
             send("Tarama gözcüsü deneme bildirimi: kanal çalışıyor.")
             print("tarama gözcüsü: deneme bildirimi gönderildi")
@@ -144,10 +166,10 @@ def main(argv: list[str] | None = None) -> int:
             print(f"::warning::{ENV_DATA} ya da {ENV_OWN} yok; tarama gözcüsü çalışmadı.")
             return 0
         if send is None:
-            print("::notice::Telegram gizli değişkenleri yok; kesintide sadece kayıt (issue) açılır.")
+            print("::notice::posta gizli değişkenleri eksik; kesintide sadece kayıt (issue) açılır.")
         result = check(veri_tetik.github_api(data), veri_tetik.github_api(own), send,
                        own=os.environ.get("GITHUB_REPOSITORY", "yagiz-demir1/vela"))
-    except Exception as error:  # noqa: BLE001 — ayrıntı yazılmaz: hata metni adres (anahtar) taşıyabilir
+    except Exception as error:  # noqa: BLE001 — ayrıntı yazılmaz: hata metni posta adresini ya da ayarı taşıyabilir
         print(f"::error::tarama gözcüsü bildirimi tamamlayamadı ({type(error).__name__}); sonraki tur yeniden dener.")
         return 1
     print(f"tarama gözcüsü: {result['state']} ({result['text']})")

@@ -51,23 +51,41 @@ REST belgesi, "Create a workflow dispatch event": "Actions" repository permissio
 7. Kaydet → "Test run". Beklenen cevap 2xx; `vela` → Actions → Veri tetikleyicisi'nde olayı `workflow_dispatch` olan yeni
    bir çalışma görünür.
 
-## 2. Bildirim (Telegram)
+## 2. Bildirim (e-posta, kendi posta hesabın)
 
-1. Telegram'da `@BotFather` ile konuş → `/newbot` → bota bir ad ve kullanıcı adı ver → BotFather'ın verdiği anahtarı
-   kopyala.
-2. Yeni bota bir mesaj yaz ("merhaba"): bot sana ancak sen ona yazdıktan sonra mesaj gönderebilir.
-3. Sohbet numarası: tarayıcıda `https://api.telegram.org/bot<anahtar>/getUpdates` adresini aç; cevaptaki
-   `"chat":{"id": ...}` sayısı sohbet numarasıdır.
-4. `vela` → Settings → Secrets and variables → Actions → New repository secret: `TELEGRAM_BOT_TOKEN` (1. adımdaki
-   anahtar) ve `TELEGRAM_CHAT_ID` (3. adımdaki sayı).
-5. Deneme: `vela` → Actions → Veri tetikleyicisi → Run workflow → "Bildirim kanalını dene" işaretli. Telegram'a
-   "deneme bildirimi" gelmeli; gelmezse iş kırmızı biter.
+Yağız'ın seçimi (19.12): uyarı kendi posta hesabından e-posta olarak gelir. Gözcü, hesabın gönderen sunucusuna
+(SMTP) şifreli bağlantıyla girer ve postayı o hesaptan gönderir.
 
-Bu iki gizli değişken yoksa gözcü yine çalışır: kesintide sadece kayıt (issue) açılır ve GitHub'ın kendi bildirimi
-gelir.
+1. Posta hesabında bir **uygulama şifresi** aç (hesabın asıl şifresi kullanılmaz). Gmail'de: Google hesabında 2 adımlı
+   doğrulama açık olmalı → `https://myaccount.google.com/apppasswords` → bir ad ver (`vela gozcu`) → çıkan 16 haneli
+   şifreyi kopyala (bir daha gösterilmez).
+2. `vela` → Settings → Secrets and variables → Actions → New repository secret; üç değer:
+   - `POSTA_SUNUCU`: hesabın gönderen sunucusu. Gmail'de `smtp.gmail.com`. Sadece ad yazılırsa kapı 465'tir (bağlantı
+     baştan şifreli). Sağlayıcı 587 istiyorsa `sunucu:587` yazılır (bağlantı STARTTLS ile şifrelenir).
+   - `POSTA_ADRES`: posta adresin (giriş adı ve gönderen).
+   - `POSTA_SIFRE`: 1. adımdaki uygulama şifresi, boşluksuz.
+3. İsteğe bağlı dördüncü değer `POSTA_ALICI`: uyarının gideceği adres. Yazılmazsa posta `POSTA_ADRES`'e, yani hesabın
+   kendisine gider.
+4. Deneme: `vela` → Actions → Veri tetikleyicisi → Run workflow → "Bildirim kanalını dene" işaretli. Gelen kutusuna
+   konusu "Vela: Tarama gözcüsü deneme bildirimi" ile başlayan bir posta gelmeli; gelmezse iş kırmızı biter.
+
+İlk üç gizli değişkenden biri yoksa gözcü yine çalışır: kesintide sadece kayıt (issue) açılır ve GitHub'ın kendi
+bildirimi gelir.
+
+Uygulama şifresinin yetkisi dar değildir: o şifreyi bilen, hesabın postasını okuyabilir ve o hesaptan posta
+gönderebilir. Bu yüzden sadece yukarıdaki gizli değişkene yazılır; GitHub gizli değişkeni günlükte göstermez ve
+çatallardan (fork) gelen önerilere vermez. Asıl hesabın şifresi hiç kullanılmasın istenirse sadece bu iş için ayrı
+bir posta hesabı açılır: `POSTA_ADRES` ve `POSTA_SIFRE` o hesabın, `POSTA_ALICI` asıl adresin olur.
+
+Gmail'e özgü notlar (kaynak: Google Hesap Yardımı, "Sign in with app passwords"; Google for Developers, "IMAP, POP,
+and SMTP"): iş ya da okul hesabında, Gelişmiş Koruma açıkken ya da 2 adımlı doğrulama sadece güvenlik anahtarıyla
+kuruluysa uygulama şifresi seçeneği çıkmaz. Google hesap şifresi değişince uygulama şifreleri iptal olur: gözcü
+postayı gönderemez, iş kırmızı biter; yeni uygulama şifresi açılıp `POSTA_SIFRE` yenilenir.
 
 ## 3. Bilinen sınırlar
 
+- Posta gönderilemiyorsa (şifre iptal oldu, sunucu reddetti) kesinti "bildirildi" sayılmaz: iş kırmızı biter ve her
+  turda yeniden denenir; kayıt (issue) ancak posta gittikten sonra açılır. Bu sırada tek işaret işin kırmızı sonucudur.
 - GitHub Actions tümüyle çalışmıyorsa gözcü de çalışmaz. O durumda tek işaret cron-job.org'un "başarısız istek"
   e-postasıdır (istek reddedilirse).
 - 1a'daki anahtarın süresi dolunca dış saat durur; GitHub'ın kendi zamanlaması sürer. Yeni anahtar üretilip

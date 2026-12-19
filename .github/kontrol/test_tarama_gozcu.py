@@ -2,8 +2,10 @@
 
 Gözcü herkese açık depodaki veri tetikleyicisiyle birlikte 10 dakikada bir çalışır. Gizli depodaki tarama işinin
 çalışmalarına Actions API'siyle bakar (veri okumaz); kesinti durumu bu depoda açık bir kayıt (issue) olarak tutulur.
-Testlerde GitHub ve Telegram sahtedir: ağa çıkılmaz."""
+Bildirim kanalı e-postadır (Yağız 19.12, kart: "E-posta (kendi posta hesabın)"). Testlerde GitHub ve posta sunucusu
+sahtedir: ağa çıkılmaz."""
 
+import smtplib
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -58,10 +60,18 @@ def _scan(ago: timedelta, *, saved="success", conclusion="failure"):
 def _round(hub, sent, now=NOW, fail=False):
     def send(text):
         if fail:
-            raise OSError("telegram yok")
+            raise OSError("posta yok")
         sent.append(text)
 
     return tg.check(hub, hub, send, now=now, repo="o/veri", own="o/vela")
+
+
+def _mail_secrets(monkeypatch, **changed):
+    """Üç zorunlu posta değişkeni (alıcı yazılmaz: posta gönderen adrese gider); `changed` bir değeri değiştirir."""
+    values = {"POSTA_SUNUCU": "smtp.ornek.test", "POSTA_ADRES": "ben@ornek.test", "POSTA_SIFRE": "posta-anahtari",
+              "POSTA_ALICI": "", **changed}
+    for name, value in values.items():
+        monkeypatch.setenv(name, value)
 
 
 def test_alert_is_sent_when_the_last_completed_scan_is_older_than_six_hours_and_only_once_per_outage():
@@ -137,22 +147,21 @@ def test_missing_tokens_are_a_warning_not_a_failure(monkeypatch, capsys):
 def test_main_reports_a_failed_notification_without_printing_details(monkeypatch, capsys):
     monkeypatch.setenv(tg.ENV_DATA, "veri-anahtari")
     monkeypatch.setenv(tg.ENV_OWN, "depo-anahtari")
-    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "bot-anahtari")
-    monkeypatch.setenv("TELEGRAM_CHAT_ID", "42")
+    _mail_secrets(monkeypatch)
 
     def broken(*args, **kwargs):
-        raise OSError("https://api.telegram.org/botbot-anahtari/sendMessage reddedildi")
+        raise smtplib.SMTPRecipientsRefused({"ben@ornek.test": (550, b"posta-anahtari reddedildi")})
 
     monkeypatch.setattr(tg, "check", broken)
     assert tg.main([]) == 1  # iş kırmızı biter: 10 dakika sonra yeniden denenir
     out = capsys.readouterr().out
-    assert "OSError" in out and "anahtari" not in out
+    assert "SMTPRecipientsRefused" in out and "anahtari" not in out and "ornek" not in out
 
 
 def test_trigger_workflow_runs_the_watchdog_with_secrets_by_name_only():
     text = (Path(__file__).parents[1] / "workflows" / "veri-tetik.yml").read_text(encoding="utf-8")
     assert "python3 .github/kontrol/tarama_gozcu.py" in text and "issues: write" in text
-    for name in ("VELA_VERI_TETIK", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"):
+    for name in ("VELA_VERI_TETIK", *tg.ENV_MAIL):
         assert f"{name}: ${{{{ secrets.{name} }}}}" in text  # değer dosyada yok, sadece gizli değişkenin adı
 
 
@@ -161,29 +170,28 @@ def test_setup_trial_sends_one_test_notification_and_fails_when_no_channel_is_co
     monkeypatch.setenv(tg.ENV_OWN, "depo-anahtari")
     monkeypatch.setenv(tg.ENV_TRY, "1")
     monkeypatch.setattr(tg, "check", lambda *args, **kwargs: pytest.fail("denemede tarama durumuna bakılmaz"))
-    for name in ("TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"):
+    for name in tg.ENV_MAIL:
         monkeypatch.delenv(name, raising=False)
     assert tg.main([]) == 1 and "::error::" in capsys.readouterr().out
     sent = []
-    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "bot-anahtari")
-    monkeypatch.setenv("TELEGRAM_CHAT_ID", "42")
-    monkeypatch.setattr(tg, "telegram", lambda token, chat: sent.append)
+    _mail_secrets(monkeypatch)
+    monkeypatch.setattr(tg, "posta", lambda server, address, password, to="": sent.append)
     assert tg.main([]) == 0 and len(sent) == 1 and "deneme" in sent[0]
 
 
 def test_setup_document_names_the_steps_and_the_narrowest_token_scope():
     text = (Path(__file__).parent / "DIS_ZAMANLAYICI.md").read_text(encoding="utf-8")
-    # dış zamanlayıcının çağırdığı adres, anahtarın tek deposu ve tek izni, bildirim için iki gizli değişken
+    # dış zamanlayıcının çağırdığı adres, anahtarın tek deposu ve tek izni, bildirim (e-posta) için gizli değişkenler
     assert "repos/yagiz-demir1/vela/actions/workflows/veri-tetik.yml/dispatches" in text
     assert "sadece `yagiz-demir1/vela`" in text and "Actions: Read and write" in text and "Başka hiçbir izin" in text
-    assert "TELEGRAM_BOT_TOKEN" in text and "TELEGRAM_CHAT_ID" in text and "vela-veri" in text
+    assert all(f"`{name}`" in text for name in tg.ENV_MAIL) and "uygulama şifresi" in text and "vela-veri" in text
+    assert "Telegram" not in text  # seçilen kanal e-posta: belgede başka kanalın adımı kalmaz
 
 
-SECRET_SHAPES = (r"github_pat_[A-Za-z0-9_]{30,}", r"gh[pousr]_[A-Za-z0-9]{36,}",  # GitHub anahtarları
-                 r"(?<![0-9A-Za-z])[0-9]{8,10}:[A-Za-z0-9_-]{35}(?![A-Za-z0-9_-])")  # Telegram bot anahtarı
+SECRET_SHAPES = (r"github_pat_[A-Za-z0-9_]{30,}", r"gh[pousr]_[A-Za-z0-9]{36,}")  # GitHub anahtarları
 
 
-def test_no_file_in_the_repository_holds_text_shaped_like_a_github_or_telegram_key():
+def test_no_file_in_the_repository_holds_text_shaped_like_a_github_key():
     import re
     import subprocess
 
@@ -254,11 +262,130 @@ def test_setup_trial_needs_only_the_notification_secrets(monkeypatch, capsys):
     for name in (tg.ENV_DATA, tg.ENV_OWN):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv(tg.ENV_TRY, "1")
-    for name in ("TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"):
+    for name in tg.ENV_MAIL:
         monkeypatch.delenv(name, raising=False)
     assert tg.main([]) == 1  # deneme istendi ama kanal yok: belge "gelmezse iş kırmızı biter" diyor
     sent = []
-    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "bot-anahtari")
-    monkeypatch.setenv("TELEGRAM_CHAT_ID", "42")
-    monkeypatch.setattr(tg, "telegram", lambda token, chat: sent.append)
+    _mail_secrets(monkeypatch)
+    monkeypatch.setattr(tg, "posta", lambda server, address, password, to="": sent.append)
     assert tg.main([]) == 0 and len(sent) == 1
+
+
+# --- bildirim kanalı: e-posta (Yağız 19.12) ---
+
+
+class Server:
+    """Sahte posta sunucusu: bağlantıyı, girişi ve gönderilen postayı sırayla kaydeder."""
+
+    log: list = []
+
+    def __init__(self, host, port, timeout=None, context=None):
+        Server.log.append(("connect", type(self).__name__, host, port, context is not None))
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *error):
+        Server.log.append(("quit",))
+        return False
+
+    def starttls(self, context=None):
+        Server.log.append(("starttls", context is not None))
+
+    def login(self, user, password):
+        if password == "yanlis":
+            raise smtplib.SMTPAuthenticationError(535, b"reddedildi")
+        Server.log.append(("login", user, password))
+
+    def send_message(self, mail):
+        Server.log.append(("mail", mail))
+
+
+class Encrypted(Server):  # smtplib.SMTP_SSL: bağlantı baştan şifreli
+    pass
+
+
+class Plain(Server):  # smtplib.SMTP: şifreleme STARTTLS ile açılır
+    pass
+
+
+@pytest.fixture
+def mailbox(monkeypatch):
+    Server.log = []
+    monkeypatch.setattr(tg.smtplib, "SMTP_SSL", Encrypted)
+    monkeypatch.setattr(tg.smtplib, "SMTP", Plain)
+    return Server.log
+
+
+ALERT = "Haber taraması 7 saattir tamamlanmadı (sınır 6 saat). Son tamamlanan tarama: 2026-12-19 05:00 UTC."
+
+
+def test_mail_goes_from_the_own_account_to_itself_over_a_link_encrypted_from_the_start(mailbox):
+    tg.posta("smtp.ornek.test", "ben@ornek.test", "sifre")(ALERT)
+    assert [entry[0] for entry in mailbox] == ["connect", "login", "mail", "quit"]
+    assert mailbox[0] == ("connect", "Encrypted", "smtp.ornek.test", 465, True)
+    assert mailbox[1] == ("login", "ben@ornek.test", "sifre")
+    mail = mailbox[2][1]
+    assert mail["From"] == mail["To"] == "ben@ornek.test"
+    assert mail["Subject"] == "Vela: Haber taraması 7 saattir tamamlanmadı (sınır 6 saat)"  # konu = ilk cümle
+    assert "Son tamamlanan tarama: 2026-12-19 05:00 UTC" in mail.get_content()
+    # tarih ve kimlik başlığı gönderende yazılır: eksik başlıklı postayı alıcı sunucu şüpheli sayabilir
+    assert mail["Date"] and mail["Message-ID"].endswith("@ornek.test>")
+
+
+def test_mail_is_written_in_plain_ascii_on_the_wire_even_for_a_short_turkish_text(mailbox):
+    """Sunucuya 8 bitlik gövde bildirilmez: Türkçe harfler konuda ve gövdede kodlanmış gider, okunurken geri çözülür."""
+    tg.posta("smtp.ornek.test", "ben@ornek.test", "sifre")("Tarama gözcüsü deneme bildirimi: kanal çalışıyor.")
+    mail = mailbox[2][1]
+    assert bytes(mail).isascii()
+    assert mail["Subject"] == "Vela: Tarama gözcüsü deneme bildirimi: kanal çalışıyor"
+    assert mail.get_content().strip() == "Tarama gözcüsü deneme bildirimi: kanal çalışıyor."
+
+
+def test_mail_can_go_from_a_separate_sending_account_to_another_address(mailbox):
+    """Asıl hesabın şifresi hiç kullanılmasın diye: gönderen ayrı bir hesap, alıcı asıl adres (POSTA_ALICI)."""
+    tg.posta("smtp.ornek.test", "gonderen@ornek.test", "sifre", "ben@ornek.test")(ALERT)
+    mail = mailbox[2][1]
+    assert mailbox[1] == ("login", "gonderen@ornek.test", "sifre")
+    assert mail["From"] == "gonderen@ornek.test" and mail["To"] == "ben@ornek.test"
+
+
+def test_mail_link_on_another_port_is_encrypted_before_the_login(mailbox):
+    tg.posta("smtp.ornek.test:587", "ben@ornek.test", "sifre")(ALERT)
+    assert mailbox[0] == ("connect", "Plain", "smtp.ornek.test", 587, False)
+    assert [entry[0] for entry in mailbox] == ["connect", "starttls", "login", "mail", "quit"]
+    assert mailbox[1] == ("starttls", True)  # şifresiz gönderim yok: giriş şifrelemeden sonra
+
+
+def test_mail_that_the_server_refuses_is_an_error_so_the_alert_is_tried_again(mailbox):
+    hub = Hub(_scan(timedelta(hours=9)))
+    with pytest.raises(OSError):
+        tg.check(hub, hub, tg.posta("smtp.ornek.test", "ben@ornek.test", "yanlis"), now=NOW, repo="o/veri", own="o/vela")
+    assert hub.issues == [] and not any(entry[0] == "mail" for entry in mailbox)  # kesinti "bildirildi" sayılmadı
+    assert tg.check(hub, hub, tg.posta("smtp.ornek.test", "ben@ornek.test", "sifre"), now=NOW, repo="o/veri",
+                    own="o/vela")["state"] == "uyarildi"
+    assert sum(entry[0] == "mail" for entry in mailbox) == 1 and len(hub.issues) == 1
+
+
+def test_main_builds_the_mail_sender_from_the_secrets_and_only_when_all_three_are_set(monkeypatch, capsys):
+    monkeypatch.setenv(tg.ENV_DATA, "veri-anahtari")
+    monkeypatch.setenv(tg.ENV_OWN, "depo-anahtari")
+    built, rounds = [], []
+    monkeypatch.setattr(tg, "posta", lambda *settings: built.append(settings) or "gonderici")
+    monkeypatch.setattr(tg, "check", lambda data, own_api, send, **rest: rounds.append(send) or {"state": "tamam", "text": ""})
+    _mail_secrets(monkeypatch, POSTA_ALICI="baska@ornek.test")
+    assert tg.main([]) == 0
+    assert built == [("smtp.ornek.test", "ben@ornek.test", "posta-anahtari", "baska@ornek.test")] and rounds == ["gonderici"]
+    _mail_secrets(monkeypatch, POSTA_SIFRE="")  # eksik değişken: gönderici yok, kesintide sadece kayıt açılır
+    assert tg.main([]) == 0 and rounds == ["gonderici", None] and len(built) == 1
+    assert "::notice::" in capsys.readouterr().out
+
+
+def test_malformed_mail_server_setting_turns_the_job_red_without_printing_the_value(monkeypatch, capsys):
+    monkeypatch.setenv(tg.ENV_DATA, "veri-anahtari")
+    monkeypatch.setenv(tg.ENV_OWN, "depo-anahtari")
+    _mail_secrets(monkeypatch, POSTA_SUNUCU="smtp.ornek.test:kapi")
+    monkeypatch.setattr(tg, "check", lambda *args, **kwargs: pytest.fail("bozuk ayarla tur atılmaz"))
+    assert tg.main([]) == 1  # kesinti gününe kalmadan görünür: iş her turda kırmızı biter
+    out = capsys.readouterr().out
+    assert "::error::" in out and "ornek" not in out
