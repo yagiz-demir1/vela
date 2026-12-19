@@ -107,7 +107,7 @@ const drawings = setupDrawings({
 
 // 07.12: temettü, bölünme ve bilanço işaretleri (events.js).
 const corporateEvents = setupEvents({ chart, host: document.querySelector('.grafik-alani'), toggle: $('olay-isaretleri'),
-  newsToggle: $('haber-isaretleri'), archiveToggle: $('arsiv-isaretleri') }); // 11.12: şirket bildirimi, 18.12: önemli olay işaretleri (ikisi de varsayılan kapalı)
+  archiveToggle: $('arsiv-isaretleri') }); // 18.12: önemli olay işaretleri (varsayılan kapalı); H işaretleri 19.12'de kalktı
 // 07.12: piyasa rejimi bölgeleri (regime.js): yükseliş, düşüş, yatay.
 const regimes = setupRegimes({ chart, host: document.querySelector('.grafik-alani'), toggle: $('rejim-bolgeleri') });
 
