@@ -2755,7 +2755,16 @@
     "Bu bilgisayarda veri anahtarı yok: fiyatlar ve finansallar veri paketi yerine canlı kaynaklardan geldi; anahtarı olan bilgisayardaki sonuçtan farklı çıkabilir.": "This computer has no data key: prices and financials came from live sources instead of the data pack; the result may differ from a computer that has the key.",
     "Testin başlangıç günü (boşsa verinin başı)": "Test start day (empty: start of the data)",
     "Testin bitiş günü (boşsa final döneminden önceki son gün)": "Test end day (empty: last day before the final period)",
-    "Başlangıç tarihi bitişten önce olmalı.": "The start date must be before the end date."
+    "Başlangıç tarihi bitişten önce olmalı.": "The start date must be before the end date.",
+    "Bugünkü sıralama: listenin şu anki hisseleri, her birinin bilinen son bilançosu ve son fiyatıyla hesaplanan orana göre sıralanır; deneme sayılmaz. Geçmişte test et: her dönemin ilk işlem günü listenin o gün üye olan hisseleri, o gün bilinen orana göre sıralanır; en iyi ve en kötü N hisse eşit ağırlıkla alınır ve dönem sonuna kadar tutulur. Sadece geliştirme dönemi; her test bir deneme sayılır.": "Today's ranking: the list's current stocks are ranked by the ratio computed from each one's latest known balance sheet and last price; not counted as a trial. Test on history: on the first trading day of each period, the stocks that are list members that day are ranked by the ratio known that day; the best and worst N stocks are bought with equal weights and held until the period ends. Development period only; each test counts as one trial.",
+    "▶ Bugünkü sıralama": "▶ Today's ranking",
+    "Geçmişte test et": "Test on history",
+    "Listenin hisselerini bugünkü orana göre sıralar (test değil)": "Ranks the list's stocks by today's ratio (not a test)",
+    "Bu oranla seçilen hisselerin geçmişte nasıl sonuç verdiğini test eder": "Tests how stocks picked by this ratio performed in the past",
+    "Son fiyat": "Last price",
+    "Bu oran listedeki hiçbir hissede bugün yok.": "No stock in the list has this ratio today.",
+    "Bu oran bugün yok (finansal veri yok ya da zarar/negatif).": "This ratio is not available today (no financial data, or a loss/negative).",
+    "Bugünkü sıralama hesaplanıyor… (ilk seferde hisselerin verisi indirilir)": "Computing today's ranking… (the stocks' data is downloaded the first time)"
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -3540,6 +3549,12 @@
     "Finansal veri kaynağı: {}.": "Financial data source: {1}.",
     "Veri imzası: fiyat {}, finansal {}. İki bilgisayarda aynı ayarla imzalar aynıysa sonuç da aynıdır.": "Data signature: prices {1}, financials {2}. If two computers show the same signatures with the same settings, the result is the same too.",
     "Bitiş final dönemi sınırına kırpıldı: test en geç {} gününde biter; final dönemi bu testte açılmaz.": "End clipped to the final-period boundary: the test ends on {1} at the latest; the final period is not opened in this test.",
-    "Seçilen aralıkta geliştirme döneminde veri yok (final dönemi {} gününde başlar).": "No development-period data in the chosen range (the final period starts on {1})."
+    "Seçilen aralıkta geliştirme döneminde veri yok (final dönemi {} gününde başlar).": "No development-period data in the chosen range (the final period starts on {1}).",
+    "Güncel sıralama en fazla {} sembolle yapılır ({}).": "Today's ranking works with at most {1} symbols ({2}).",
+    "{} · {} · {} · bugünkü sıralama ({})": "{1} · {2} · {3} · today's ranking ({4})",
+    "Sıralanmayan {} hisse: {}": "{1} stocks not ranked: {2}",
+    "{} hisse bugünkü orana göre sıralandı.": "{1} stocks ranked by today's ratio.",
+    "Sıralama yapılamadı: {}": "Ranking failed: {1}",
+    "Son verisi {} tarihinde: güncel değil.": "Its last data is from {1}: not current."
   }
 }

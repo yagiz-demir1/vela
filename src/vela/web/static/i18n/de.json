@@ -2755,7 +2755,16 @@
     "Bu bilgisayarda veri anahtarı yok: fiyatlar ve finansallar veri paketi yerine canlı kaynaklardan geldi; anahtarı olan bilgisayardaki sonuçtan farklı çıkabilir.": "Auf diesem Computer fehlt der Datenschlüssel: Kurse und Finanzdaten kamen aus Live-Quellen statt aus dem Datenpaket; das Ergebnis kann von einem Computer mit Schlüssel abweichen.",
     "Testin başlangıç günü (boşsa verinin başı)": "Starttag des Tests (leer: Datenbeginn)",
     "Testin bitiş günü (boşsa final döneminden önceki son gün)": "Endtag des Tests (leer: letzter Tag vor dem Finalzeitraum)",
-    "Başlangıç tarihi bitişten önce olmalı.": "Das Startdatum muss vor dem Enddatum liegen."
+    "Başlangıç tarihi bitişten önce olmalı.": "Das Startdatum muss vor dem Enddatum liegen.",
+    "Bugünkü sıralama: listenin şu anki hisseleri, her birinin bilinen son bilançosu ve son fiyatıyla hesaplanan orana göre sıralanır; deneme sayılmaz. Geçmişte test et: her dönemin ilk işlem günü listenin o gün üye olan hisseleri, o gün bilinen orana göre sıralanır; en iyi ve en kötü N hisse eşit ağırlıkla alınır ve dönem sonuna kadar tutulur. Sadece geliştirme dönemi; her test bir deneme sayılır.": "Heutiges Ranking: die aktuellen Aktien der Liste werden nach der Kennzahl aus der letzten bekannten Bilanz und dem letzten Kurs gerankt; zählt nicht als Versuch. In der Vergangenheit testen: am ersten Handelstag jeder Periode werden die an diesem Tag zur Liste gehörenden Aktien nach der an diesem Tag bekannten Kennzahl geordnet; die besten und schlechtesten N Aktien werden gleichgewichtet gekauft und bis zum Periodenende gehalten. Nur Entwicklungszeitraum; jeder Test zählt als ein Versuch.",
+    "▶ Bugünkü sıralama": "▶ Heutiges Ranking",
+    "Geçmişte test et": "In der Vergangenheit testen",
+    "Listenin hisselerini bugünkü orana göre sıralar (test değil)": "Ordnet die Aktien der Liste nach der heutigen Kennzahl (kein Test)",
+    "Bu oranla seçilen hisselerin geçmişte nasıl sonuç verdiğini test eder": "Testet, wie die nach dieser Kennzahl gewählten Aktien in der Vergangenheit abgeschnitten haben",
+    "Son fiyat": "Letzter Kurs",
+    "Bu oran listedeki hiçbir hissede bugün yok.": "Keine Aktie der Liste hat diese Kennzahl heute.",
+    "Bu oran bugün yok (finansal veri yok ya da zarar/negatif).": "Diese Kennzahl gibt es heute nicht (keine Finanzdaten oder Verlust/negativ).",
+    "Bugünkü sıralama hesaplanıyor… (ilk seferde hisselerin verisi indirilir)": "Heutiges Ranking wird berechnet… (beim ersten Mal werden die Daten der Aktien geladen)"
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -3540,6 +3549,12 @@
     "Finansal veri kaynağı: {}.": "Quelle der Finanzdaten: {1}.",
     "Veri imzası: fiyat {}, finansal {}. İki bilgisayarda aynı ayarla imzalar aynıysa sonuç da aynıdır.": "Datensignatur: Kurse {1}, Finanzdaten {2}. Zeigen zwei Computer bei gleichen Einstellungen dieselben Signaturen, ist auch das Ergebnis gleich.",
     "Bitiş final dönemi sınırına kırpıldı: test en geç {} gününde biter; final dönemi bu testte açılmaz.": "Ende auf die Grenze des Finalzeitraums gekürzt: Der Test endet spätestens am {1}; der Finalzeitraum wird in diesem Test nicht geöffnet.",
-    "Seçilen aralıkta geliştirme döneminde veri yok (final dönemi {} gününde başlar).": "Keine Daten des Entwicklungszeitraums im gewählten Bereich (der Finalzeitraum beginnt am {1})."
+    "Seçilen aralıkta geliştirme döneminde veri yok (final dönemi {} gününde başlar).": "Keine Daten des Entwicklungszeitraums im gewählten Bereich (der Finalzeitraum beginnt am {1}).",
+    "Güncel sıralama en fazla {} sembolle yapılır ({}).": "Das heutige Ranking geht mit höchstens {1} Symbolen ({2}).",
+    "{} · {} · {} · bugünkü sıralama ({})": "{1} · {2} · {3} · heutiges Ranking ({4})",
+    "Sıralanmayan {} hisse: {}": "{1} Aktien nicht gerankt: {2}",
+    "{} hisse bugünkü orana göre sıralandı.": "{1} Aktien nach der heutigen Kennzahl gerankt.",
+    "Sıralama yapılamadı: {}": "Ranking fehlgeschlagen: {1}",
+    "Son verisi {} tarihinde: güncel değil.": "Letzte Daten vom {1}: nicht aktuell."
   }
 }

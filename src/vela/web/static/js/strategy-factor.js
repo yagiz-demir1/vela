@@ -4,7 +4,7 @@
 // son dengelemede seçilenler. Araştırma aracı: emir göndermez, pozisyon tutmaz.
 
 import { createChart, LineSeries } from '../vendor/lightweight-charts.standalone.production.mjs';
-import { fetchFactorRatios, fetchUniverses, postStrategyFactor } from './api.js';
+import { fetchFactorRatios, fetchUniverses, postFactorCurrent, postStrategyFactor } from './api.js';
 import { decimal, isMissing, isoDay, percent, tone } from './format.js';
 import { $, card, element, setBoxStatus } from './dom.js';
 import { t } from './i18n.js';
@@ -204,7 +204,65 @@ async function run() {
   }
 }
 
+// --- Bugünkü sıralama (G-842, Yağız 19.12: "güncel olana göre sonuç, geriye dönük olmasın") -----------------
+
+function renderCurrent(result) {
+  const best = new Set(result.best);
+  const worst = new Set(result.worst);
+  const direction = result.direction === 'dusuk' ? 'düşük olan iyi' : 'yüksek olan iyi';
+  $('faktor-guncel-baslik').textContent = `${result.title} · ${direction} · ${result.universe} · `
+    + `bugünkü sıralama (${isoDay(result.day)})`;
+  const rows = result.rows.map((row) => {
+    const group = best.has(row.symbol) ? `En iyi ${result.n}` : (worst.has(row.symbol) ? `En kötü ${result.n}` : '');
+    const tr = element('tr');
+    tr.dataset.sembol = row.symbol;
+    tr.append(
+      element('td', '', String(row.rank)),
+      element('td', 'sol', row.symbol),
+      element('td', '', result.unit === '%' ? `%${decimal(row.value)}` : decimal(row.value)),
+      element('td', '', decimal(row.close)),
+      element('td', best.has(row.symbol) ? 'yukari' : (worst.has(row.symbol) ? 'asagi' : ''), group),
+    );
+    return tr;
+  });
+  const empty = element('tr');
+  const cell = element('td', 'soluk-not', 'Bu oran listedeki hiçbir hissede bugün yok.');
+  cell.colSpan = 5;
+  empty.append(cell);
+  $('faktor-guncel-tablosu').tBodies[0].replaceChildren(...(rows.length ? rows : [empty]));
+  const missing = Object.keys(result.missing ?? {});
+  $('faktor-guncel-eksik').textContent = missing.length ? `Sıralanmayan ${missing.length} hisse: ${missing.join(', ')}` : '';
+  $('faktor-guncel').hidden = false;
+  $('faktor-notlar').replaceChildren(...result.notes.map((text) => element('p', 'not', text)));
+}
+
+async function runCurrent() {
+  if (state.running) return;
+  if (!state.loaded) await showFactorTab();
+  const form = readForm();
+  if (!form.universe || !form.factor) {
+    setStatus('Bir liste ve bir oran seç.', 'hata');
+    return;
+  }
+  remember();
+  state.running = true;
+  $('faktor-guncel-et').disabled = true;
+  setStatus('Bugünkü sıralama hesaplanıyor… (ilk seferde hisselerin verisi indirilir)', 'calisiyor');
+  try {
+    const result = await postFactorCurrent({ universe: form.universe, factor: form.factor,
+      direction: form.direction, n: form.n });
+    renderCurrent(result);
+    setStatus(`${result.rows.length} hisse bugünkü orana göre sıralandı.`, 'tamam');
+  } catch (problem) {
+    setStatus(`Sıralama yapılamadı: ${problem.message}`, 'hata');
+  } finally {
+    state.running = false;
+    $('faktor-guncel-et').disabled = false;
+  }
+}
+
 export function setupFactorTab({ getCost }) {
+  $('faktor-guncel-et').addEventListener('click', runCurrent);
   state.getCost = getCost;
   $('faktor-oran').addEventListener('change', defaultDirection);
   $('faktor-test-et').addEventListener('click', run);

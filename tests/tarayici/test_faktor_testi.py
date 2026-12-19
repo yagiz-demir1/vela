@@ -81,3 +81,26 @@ def test_english_factor_tab_shows_no_turkish_text(app):
     app.page.wait_for_selector("#faktor-ozet .kart", timeout=120_000)
     assert turkish_leftovers(app) == []
     assert app.problems == []
+
+
+def test_todays_ranking_lists_stocks_by_current_ratio_without_a_backtest(app):
+    """G-842 (Yağız 19.12): "güncel olana göre sonuç, geriye dönük olmasın": bugünkü sıralama tablosu."""
+    open_tab(app)
+    urls = []
+    app.page.on("request", lambda request: urls.append(request.url) if request.method == "POST" else None)
+    app.page.select_option("#faktor-liste", "BIST30")
+    app.page.select_option("#faktor-oran", "roe")
+    app.page.fill("#faktor-n", "3")
+    app.page.click("#faktor-guncel-et")
+    app._wait("(state) => document.getElementById('faktor-durum').dataset.durum === state", "tamam", 120_000,
+              "Bugünkü sıralama gelmedi")
+    assert any(url.endswith("/api/factor/current") for url in urls)
+    assert not any(url.endswith("/api/strategy/factor") for url in urls)  # geçmiş testi çalışmadı
+    assert app.page.is_visible("#faktor-guncel")
+    rows = app.page.locator("#faktor-guncel-tablosu tbody tr[data-sembol]")
+    assert rows.count() >= 6
+    assert rows.nth(0).locator("td").nth(0).inner_text() == "1" and "En iyi 3" in rows.nth(0).inner_text()
+    assert "En kötü 3" in rows.nth(rows.count() - 1).inner_text()
+    assert "bugünkü sıralama" in app.page.inner_text("#faktor-guncel-baslik")
+    assert "Veri imzası" in app.page.inner_text("#faktor-notlar")
+    assert app.problems == []

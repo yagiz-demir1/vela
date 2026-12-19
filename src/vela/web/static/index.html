@@ -425,15 +425,24 @@
             <label class="alan-etiketi">Başlangıç <input id="faktor-baslangic" class="kucuk-kontrol" type="date" aria-label="Testin başlangıç günü (boşsa verinin başı)"></label>
             <label class="alan-etiketi">Bitiş <input id="faktor-bitis" class="kucuk-kontrol" type="date" aria-label="Testin bitiş günü (boşsa final döneminden önceki son gün)"></label>
             <span class="bosluk"></span>
-            <button type="button" id="faktor-test-et" class="dugme birincil">▶ Faktörü test et</button>
+            <button type="button" id="faktor-guncel-et" class="dugme birincil" title="Listenin hisselerini bugünkü orana göre sıralar (test değil)">▶ Bugünkü sıralama</button>
+            <button type="button" id="faktor-test-et" class="dugme" title="Bu oranla seçilen hisselerin geçmişte nasıl sonuç verdiğini test eder">Geçmişte test et</button>
           </div>
-          <p class="soluk-not">Her dönemin ilk işlem günü listenin o gün üye olan hisseleri, o gün bilinen orana göre sıralanır; en iyi ve en kötü N hisse eşit ağırlıkla alınır ve dönem sonuna kadar tutulur. Sadece geliştirme dönemi; her test bir deneme sayılır.</p>
+          <p class="soluk-not">Bugünkü sıralama: listenin şu anki hisseleri, her birinin bilinen son bilançosu ve son fiyatıyla hesaplanan orana göre sıralanır; deneme sayılmaz. Geçmişte test et: her dönemin ilk işlem günü listenin o gün üye olan hisseleri, o gün bilinen orana göre sıralanır; en iyi ve en kötü N hisse eşit ağırlıkla alınır ve dönem sonuna kadar tutulur. Sadece geliştirme dönemi; her test bir deneme sayılır.</p>
           <div id="faktor-durum" class="strateji-durum" role="status" data-durum="bos"></div>
           <div id="faktor-baslik" class="toplu-baslik"></div>
           <div id="faktor-ozet" class="kartlar"></div>
           <div id="faktor-notlar" class="strateji-notlar"></div>
         </div>
         <div class="tablo-kaydirma portfoy-sag">
+          <div id="faktor-guncel" hidden>
+            <h3 id="faktor-guncel-baslik" class="portfoy-alt-baslik"></h3>
+            <table id="faktor-guncel-tablosu" class="veri-tablosu">
+              <thead><tr><th>Sıra</th><th>Hisse</th><th>Oran</th><th>Son fiyat</th><th>Grup</th></tr></thead>
+              <tbody></tbody>
+            </table>
+            <p id="faktor-guncel-eksik" class="not"></p>
+          </div>
           <table id="faktor-tablosu" class="veri-tablosu">
             <thead><tr><th>Portföy</th><th>Getiri</th><th>Yıllık</th><th>Sharpe</th><th title="En büyük düşüş">Düşüş</th><th title="Dengeleme başına satılıp yerine alınan kısım">Devir</th></tr></thead>
             <tbody><tr><td class="soluk-not" colspan="6">Henüz faktör testi yapılmadı.</td></tr></tbody>

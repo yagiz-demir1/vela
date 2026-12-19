@@ -210,6 +210,7 @@ export const postStrategyPortfolio = (payload) => sendJson('POST', '/api/strateg
 // G-390: faktör testi (listeyi finansal orana göre sırala; en iyi / en kötü N hisse).
 export const fetchFactorRatios = () => getJson('/api/factor/ratios');
 export const postStrategyFactor = (payload) => sendJson('POST', '/api/strategy/factor', payload);
+export const postFactorCurrent = (payload) => sendJson('POST', '/api/factor/current', payload); // G-842
 
 // G-116: parametre taraması (sadece geliştirme dönemi; her kombinasyon bir deneme sayılır).
 export const postStrategySweep = (payload) => sendJson('POST', '/api/strategy/sweep', payload);

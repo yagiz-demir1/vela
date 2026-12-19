@@ -6196,3 +6196,16 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Dokunulacak dosyalar:** `src/vela/web/static/index.html`, `src/vela/web/static/js/{cross-test,param-search,guide}.js`, `src/vela/web/static/i18n/{en,de}.json`, `README.md`, ilgili tarayıcı testleri.
 
 **Kapsam dışı:** "Fikir üret ve test et" düğmesi, iç adlar, eski ekran görüntüleri.
+
+## [x] G-842: Faktör testinde bugünkü sıralama (geriye dönük olmayan sonuç)
+
+**Hedef:** Yağız 19.12: "daha çok güncel olana göre sonuç istiyorum, geriye dönük olmasın". Listenin bugünkü hisseleri seçilen orana göre bugünkü değerle sıralanır; geçmiş testi ayrı düğmede kalır.
+
+**Bitme şartı (test):**
+- `POST /api/factor/current` listenin bugünkü üyelerini son gündeki orana göre iyiden kötüye sıralar (sıra, oran, son fiyat, gün), en iyi ve en kötü N'i döner; deneme sayılmaz.
+- Oranı olmayan ve son verisi 10 günden eski hisse sıralanmaz, nedeniyle `missing`'de listelenir; veri kaynağı ve imza (G-840) döner.
+- Sekmede "▶ Bugünkü sıralama" düğmesi tabloyu gösterir, geçmiş testi çalıştırmaz.
+
+**Dokunulacak dosyalar:** `src/vela/web/factor_api.py`, `src/vela/web/static/index.html`, `src/vela/web/static/js/strategy-factor.js`, `src/vela/web/static/js/api.js`, `src/vela/web/static/css/app.css`, `src/vela/web/static/i18n/en.json`, `src/vela/web/static/i18n/de.json`, `tests/test_factor_api.py`, `tests/tarayici/test_faktor_testi.py`
+
+**Kapsam dışı:** Geçmiş testinin kaldırılması.
