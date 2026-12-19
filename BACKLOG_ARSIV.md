@@ -6282,3 +6282,16 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Dokunulacak dosyalar:** `src/vela/research/keys.py`, `src/vela/data/pack_sync.py`, `src/vela/web/data_refresh_api.py`, `src/vela/web/static/{index.html,css/app.css,i18n/en.json,i18n/de.json}`, `src/vela/web/static/js/{api,settings}.js`, `tests/test_veri_anahtari.py`, `tests/tarayici/test_ayarlar.py`, `README.md`
 
 **Kapsam dışı:** Anahtarın kendisi (Yağız GitHub'da oluşturur, koda/depoya yazılmaz); anahtar yokken canlı kaynağa düşüşün davranışı (ayrı karar).
+
+## [x] G-799: Wikipedia olay kaydı olay kütüphanesine girer
+
+**Hedef:** Gizli depodaki Wikipedia olay kaydı (`causal.wiki_log`, 2005'ten bugüne sınıflanmış maddeler) gece işinde okunur ve haber olay türlerinin geçmişi olarak olay kütüphanesine yazılır: nadir türler (darbe, temerrüt, banka batması, seçim) günlük haberden 30 örneğe yıllarca ulaşmaz, bu kayıt 20 yıllık geçmiş verir.
+
+**Bitme şartı (test):**
+- Bir tür × bölge için olay günü, o gün o türde en az bir maddesi olan gündür; aynı konu başlığı altındaki ardışık günler tek olaydır (ilk gün). Hafta sonu maddesi pazartesiye yazılır.
+- `important` tek başına süzgeç değildir: kural tür, bölge ve konu başlığıyla kurulur (gerekçe `KARARLAR.md`, G-798).
+- Kayıt yoksa ya da özeti tutmuyorsa gece işi durmaz; kütüphane bu türler olmadan yazılır.
+
+**Dokunulacak dosyalar:** `src/vela/causal/event_pack.py`, `src/vela/causal/events.py`, vela-veri `gece-veri.yml`, ilgili testler
+
+**Kapsam dışı:** Maddelerin programda gösterilmesi (CC BY-SA 4.0: kaynak ve gün sayfası bağlantısı gerekir); haber kaydıyla aynı olayın eşleştirilmesi.

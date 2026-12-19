@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from vela.causal import event_pack, events, headline_archive, headline_log
+from vela.causal import event_pack, events, headline_archive, headline_log, wiki_log
 from vela.data import pack, pack_sync
 from vela.data import panel as panel_mod
 
@@ -35,6 +35,20 @@ def _news(*items):
                     "type": kind, "summary": f"Özet {number}", "title": title, "url": f"https://a.example/{number}",
                     "model": "m", "prompt_version": "1"})
     return pd.DataFrame(out, columns=list(headline_log.COLUMNS))
+
+
+def _wiki(*items):
+    """(gün, tür[, bölge[, konu başlıkları[, önemli]]]) → Wikipedia olay kaydı satırları (G-799)."""
+    out = []
+    for number, (day, kind, *rest) in enumerate(items):
+        out.append({"date": day, "category": "", "topics": rest[1] if len(rest) > 1 else "", "text": f"Madde {number}.",
+                    "links": "", "sources": "", "type": kind, "region": rest[0] if rest else "avrupa",
+                    "important": rest[2] if len(rest) > 2 else "0", "model": "m", "prompt_version": "2"})
+    return pd.DataFrame(out, columns=list(wiki_log.COLUMNS)).astype(str)
+
+
+def _wiki_rows(library):
+    return library[library["source"] == event_pack.WIKI].reset_index(drop=True)
 
 
 def test_data_events_keep_the_library_columns_and_get_source_and_vix_of_the_previous_day():
@@ -218,3 +232,110 @@ def test_one_year_of_daily_headline_events_stays_small(tmp_path):
     assert (library["source"] == "haber").sum() > 5000
     event_pack.write(tmp_path, library)
     assert (tmp_path / event_pack.FILE).stat().st_size < 1_000_000
+
+
+# --- G-799: Wikipedia olay kaydı ---------------------------------------------------------------------------------------
+
+
+def test_wikipedia_items_make_one_event_per_day_type_and_region_whatever_their_importance():
+    items = _wiki(("2021-03-09", "siyaset:darbe", "asya"), ("2021-03-09", "siyaset:darbe", "asya", "", "1"),
+                  ("2021-03-09", "siyaset:darbe", "avrupa"),
+                  ("2021-03-09", "diger", "asya"), ("2021-03-09", events.UNSURE, "asya"),  # olay değil
+                  ("2021-03-09", "", ""), ("2021-03-09", "yok:boyle", "asya"))              # elenmiş, bilinmeyen
+    rows = event_pack.wiki_events(items)
+    assert list(rows.columns) == [c for c in event_pack.COLUMNS if not c.startswith("vix")]
+    assert len(rows) == 2 and set(rows["region"]) == {"asya", "avrupa"}
+    asia = rows[rows["region"] == "asya"].iloc[0]
+    assert asia["date"] == pd.Timestamp("2021-03-09") and asia["size"] == 2 and asia["headlines"] == 0
+    assert asia["source"] == event_pack.WIKI and asia["group"] == "siyaset" and asia["subject"] == "darbe"
+    assert asia["title"] == {row["type"]: row["title"] for row in events.catalog()}["siyaset:darbe"]
+
+
+def test_consecutive_days_under_one_topic_header_are_one_event_on_their_first_day():
+    war, other = "Gaza war > Siege", "Strike at port"
+    rows = event_pack.wiki_events(_wiki(
+        ("2021-03-09", "jeopolitik:catisma", "ortadogu", war), ("2021-03-10", "jeopolitik:catisma", "ortadogu", war),
+        ("2021-03-11", "jeopolitik:catisma", "ortadogu", war),            # 9–11 Mart: tek olay (9 Mart)
+        ("2021-03-15", "jeopolitik:catisma", "ortadogu", war),            # 12 Mart boş: yeni olay
+        ("2021-03-16", "jeopolitik:catisma", "ortadogu", war),
+        ("2021-03-16", "jeopolitik:catisma", "ortadogu", other),          # aynı gün başka konu: yeni olay
+        ("2021-03-17", "jeopolitik:catisma", "asya", war),                # başka bölge: ayrı olay
+        ("2021-03-09", "afet:kaza", "asya"), ("2021-03-10", "afet:kaza", "asya")))  # başlıksız: her gün ayrı
+    days = lambda kind, region: list(rows[(rows["type"] == kind) & (rows["region"] == region)]["date"])  # noqa: E731
+    assert days("jeopolitik:catisma", "ortadogu") == [pd.Timestamp(d) for d in ("2021-03-09", "2021-03-15", "2021-03-16")]
+    assert days("jeopolitik:catisma", "asya") == [pd.Timestamp("2021-03-17")]
+    assert days("afet:kaza", "asya") == [pd.Timestamp("2021-03-09"), pd.Timestamp("2021-03-10")]
+    assert rows.loc[(rows["region"] == "ortadogu") & (rows["date"] == "2021-03-16"), "size"].iloc[0] == 2
+
+
+def test_weekend_items_move_to_monday_and_friday_to_monday_is_consecutive():
+    rows = event_pack.wiki_events(_wiki(
+        ("2021-03-13", "siyaset:secim", "avrupa"),                                   # cumartesi → pazartesi
+        ("2021-03-19", "siyaset:protesto", "abd", "Unrest"), ("2021-03-21", "siyaset:protesto", "abd", "Unrest")))
+    assert list(rows[rows["type"] == "siyaset:secim"]["date"]) == [pd.Timestamp("2021-03-15")]
+    assert list(rows[rows["type"] == "siyaset:protesto"]["date"]) == [pd.Timestamp("2021-03-19")]  # cuma + pazar → tek
+
+
+def test_wikipedia_events_stand_beside_table_and_news_events_without_merging_into_them():
+    panel = _panel()
+    hike = DAYS[400].strftime("%Y-%m-%d")
+    library = event_pack.build(panel, _news((hike, "siyaset:secim")),
+                               _wiki((hike, "faiz_artis:TRY", "tr"), (hike, "siyaset:secim", "tr")))
+    same = library[(library["date"] == DAYS[400]) & (library["type"] == "faiz_artis:TRY")]
+    assert set(same["source"]) == {event_pack.DATA, event_pack.WIKI} and same["headlines"].max() == 0
+    election = library[(library["date"] == DAYS[400]) & (library["type"] == "siyaset:secim")]
+    assert set(election["source"]) == {event_pack.NEWS, event_pack.WIKI}
+    wiki = _wiki_rows(library)
+    assert len(wiki) == 2 and wiki["vix"].notna().all()
+    assert library.equals(event_pack.build(panel, _news((hike, "siyaset:secim")), _wiki(
+        (hike, "siyaset:secim", "tr"), (hike, "faiz_artis:TRY", "tr"))))  # sıra satırların sırasına bağlı değil
+
+
+def test_wikipedia_events_do_not_explain_quiet_fear_days():
+    """Korku günü denetimi haber kaydının kaçırdığı olayı arar; Wikipedia hemen her gün bir çatışma maddesi taşır."""
+    panel = _panel()
+    panel.loc[DAYS[420]:, "close:^VIX"] *= 1.6
+    wiki = _wiki((DAYS[420].strftime("%Y-%m-%d"), "jeopolitik:catisma", "ortadogu"))
+    library = event_pack.build(panel, None, wiki)
+    assert len(_wiki_rows(library)) == 1 and DAYS[420] in event_pack.quiet_fear_days(library)
+
+
+def _wiki_record(folder, items):
+    wiki_log._store(folder, wiki_log.read_manifest(folder), items.to_dict("records"))
+
+
+def test_command_line_adds_the_wikipedia_record_and_goes_on_without_it_when_it_is_missing_or_broken(tmp_path, capsys):
+    panel = _panel()
+    panel_mod.write(panel, tmp_path / "hizali.parquet")
+    (tmp_path / "wiki").mkdir()
+    _wiki_record(tmp_path / "wiki", _wiki(("2021-03-09", "siyaset:darbe", "asya"), ("2021-03-10", "diger", "asya"),
+                                          ("2022-05-03", "afet:dogal", "asya")))
+    args = ["--tablo", str(tmp_path / "hizali.parquet"), "--cikti", str(tmp_path / "paket")]
+    assert event_pack.main([*args, "--wiki", str(tmp_path / "wiki")]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["sources"][event_pack.WIKI] == 2 and out["wiki"] == {"items": 3, "events": 2}
+    assert len(_wiki_rows(event_pack.read(tmp_path / "paket"))) == 2
+    assert event_pack.main([*args, "--wiki", str(tmp_path / "yok")]) == 0  # kayıt yok: bu türler olmadan
+    out = json.loads(capsys.readouterr().out)
+    assert event_pack.WIKI not in out["sources"] and out["wiki"] == {"items": 0, "events": 0}
+    year = tmp_path / "wiki" / wiki_log.year_file(2022)
+    year.write_bytes(year.read_bytes() + b"x")  # özeti tutmuyor
+    assert event_pack.main([*args, "--wiki", str(tmp_path / "wiki")]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert event_pack.WIKI not in out["sources"] and "Corrupt" in out["wiki"]["error"]
+    assert out["rows"] == len(events.library(panel)) and len(event_pack.read(tmp_path / "paket")) == out["rows"]
+
+
+def test_twenty_years_of_wikipedia_events_stay_small(tmp_path):
+    """Boyut: gerçek kayıt (2005–2026) yaklaşık 57 bin olay verir; tablo olaylarıyla tek dosyada 2 MB'ın altında."""
+    rng = np.random.default_rng(1)
+    kinds = [row["type"] for row in events.news_catalog() if ":" in row["type"]][:30]
+    regions = list(headline_log.REGIONS)
+    days = pd.bdate_range("2005-01-03", "2026-12-17")
+    picked = rng.choice(len(days), 60_000)
+    items = _wiki(*[(days[i].strftime("%Y-%m-%d"), kinds[rng.integers(len(kinds))], regions[rng.integers(len(regions))])
+                    for i in picked])
+    library = event_pack.build(_panel(), None, items)
+    assert len(_wiki_rows(library)) > 50_000
+    event_pack.write(tmp_path, library)
+    assert (tmp_path / event_pack.FILE).stat().st_size < 2_000_000
