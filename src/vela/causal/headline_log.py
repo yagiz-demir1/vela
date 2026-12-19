@@ -51,6 +51,13 @@ Kurallar:
   saatten eski diye atılmasın). Her çalışma, hata verse de, tarama günlüğüne bir satır yazar
   (`haber-tarama-gunlugu.csv`). Arşivin içerik listesi tarama durumunu taşır (program oradan okur); arşiv ayı kayıttan
   daha az satırla yeniden kurulacaksa yazılmaz ve iş kırmızı biter (`headline_archive.Shrunk`).
+- Bekleyen ve eski sürüm satırlar Batch API ile (G-821, Yağız 18.12; `update(batch=...)`, `--bekleyen batch`): bu
+  satırlar canlı istekle değil batch işiyle sınıflanır (yarı fiyat; modelde geçen tarama süresini harcamaz). Bir tarama
+  işi gönderir, cevabı sonraki taramalar toplar; bekleyen işler `BATCH_FILE`'da durur (kayıt dalında). İşteki satır ne
+  batch'e ne canlı isteğe ikinci kez gider. Cevaplar canlı yoldaki kurallarla yazılır. Gönderim reddedilirse canlı
+  istek gönderilmez, satırlar bekler. Batch'te `BATCH_TRIES` kez cevapsız kalan satırı canlı yol sorar. Bilinen sınır:
+  bir işin istekleri birbirinin açtığı olayları göremez (istemdeki olay listesi gönderim anındakidir); aynı olay,
+  model aynı anahtarı yazarsa birleşir, yazmazsa ayrı kalır. Yeni başlıklar canlı yolda kalır (etkilenmez).
 - Satırlar "YZ çıkarımı"dır: başlıktan türe çeviri yanlış olabilir.
 """
 
@@ -58,6 +65,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import hashlib
 import io
 import json
 import os
@@ -94,6 +102,10 @@ RECLASSIFY_MAX = 1000  # bir çalışmada yeniden sınıflanan en çok eski sür
 RECLASSIFY_DAYS = 45  # bundan eski satır kendiliğinden yeniden sınıflanmaz (çağrı sayısı geçmişle birlikte büyümesin)
 RECENT_FILES = 3  # taramada yüklenen ve arşivde yeniden kurulan son ay dosyaları: 45 gün üç takvim ayına yayılabilir
 RECLASSIFY_FAILURES = 2  # yeniden sınıflamada art arda bu kadar grup hata verirse kalanı sonraki çalışmaya bırakılır
+BATCH_FILE = "haber-batch.json"  # G-821: gönderilmiş, cevabı beklenen batch işleri ve satır başına cevapsız kalma sayısı
+BATCH_REQUESTS = 50  # bir batch işindeki en çok istek: süresi dolan işin cevabı olmaz, kayıp bununla sınırlı kalsın
+BATCH_JOBS = 4  # bir taramada gönderilen en çok iş (4 × 50 istek × 100 başlık = 20.000 satır)
+BATCH_TRIES = 2  # satır batch'te bu kadar kez cevapsız kalırsa canlı yol sorar (o yol kesilen grubu ikiye bölebilir)
 LEGACY_UNDATED = ("1", "2")  # bu istem sürümlerinde tarihsiz kaynakların ilk listesi tarama günüyle kayda girmişti
 BASELINE_HOURS = 2  # o sürümlerde kaynağın ilk görülmesinden bu kadar saat içindeki tarihsiz satır "ilk liste" sayılır
 SEEN_DAYS = 4
@@ -401,10 +413,173 @@ def _row_key(frame: pd.DataFrame) -> pd.Series:
     return frame["seen_utc"] + "\x1f" + frame["url"] + "\x1f" + frame["title"]
 
 
+def _question(row: dict) -> dict:
+    """Kayıt satırı → modele sorulan başlık (yeniden sınıflamada)."""
+    return {"title": row["title"], "url": row["url"], "source": row["source"], "topic": row["topic"],
+            "date": row["date"], "published": row["published_utc"]}
+
+
+def _relabel(got: list[dict], before: list[dict], valid: set[str], name: str) -> pd.DataFrame:
+    """Yeniden sınıflanan satırların yeni hâli: görülme zamanı kalır; modelin satır dönmediği başlığın eski türü
+    bugünkü listede duruyorsa eski etiketi kalır, yoksa türsüz yazılır (`_reclassify`)."""
+    return pd.DataFrame([{**was, "prompt_version": PROMPT_VERSION} if not row["type"] and was["type"] in valid
+                         else {**row, "seen_utc": was["seen_utc"], "model": name if row["type"] else "",
+                               "prompt_version": PROMPT_VERSION}
+                         for row, was in zip(got, before, strict=True)], columns=list(ALL_COLUMNS))
+
+
+def _row_id(key: str) -> str:
+    """Satır kimliğinin (`_row_key`) kısa özeti: iş listesi dosyası küçük kalsın."""
+    return hashlib.sha256(key.encode("utf-8")).hexdigest()[:16]
+
+
+class _Backlog:
+    """Bekleyen ve eski sürüm satırların batch işleri (G-821). `client`: `research.batch.Client` (`send`, `look`,
+    `model`). Durum `BATCH_FILE`'da: `{"jobs": [{name, model, sent, prompt_version, groups: [{key, rows: [satır kimliği
+    özetleri, istemdeki sırayla]}]}], "tries": {özet: batch'te cevapsız kalma sayısı}}`. Dosya okunamıyorsa bu
+    taramada iş gönderilmez ve toplanmaz (`counts["error"]`; liste bilinmeden gönderilen iş aynı satırı iki kez sorardı).
+
+    `counts` (özete `batch` olarak girer): sent / collected (satır), pending (işte bekleyen satır), jobs (bekleyen iş),
+    failed_groups (cevabı kullanılamayan istek), dead (ölen işler), unread (durumu okunamayan iş), error.
+    Toplanan iş listeden ve cevapları `used`'a ancak `close` ile geçer: kayıt dosyaları yazıldıktan sonra çağrılır
+    (arada kesilirse iş yeniden toplanır; parası ödenmiş cevap kaybolmaz, harcama bir kez sayılır)."""
+
+    def __init__(self, folder: Path, client, used: list | None = None):
+        self.folder, self.client, self.used = folder, client, used
+        self.counts: dict = {"sent": 0, "collected": 0, "pending": 0, "jobs": 0, "failed_groups": 0, "dead": [],
+                             "unread": 0, "error": ""}
+        self._done: list[dict] = []
+        self._answers: list[dict] = []
+        path = folder / BATCH_FILE
+        try:
+            raw = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+            self.state: dict | None = {"jobs": list(raw.get("jobs") or []), "tries": dict(raw.get("tries") or {})}
+        except (OSError, ValueError, AttributeError, TypeError) as error:
+            self.state = None
+            self.counts["error"] = f"{BATCH_FILE} okunamıyor ({type(error).__name__}); iş gönderilmedi ve toplanmadı."
+
+    def _save(self, jobs: list[dict]) -> None:
+        self.folder.mkdir(parents=True, exist_ok=True)
+        atomic_write_text(self.folder / BATCH_FILE, json.dumps({"jobs": jobs, "tries": self.state["tries"]},
+                                                               ensure_ascii=False, sort_keys=True))
+
+    def _open(self) -> list[dict]:
+        return [job for job in self.state["jobs"] if not any(job is done for done in self._done)]
+
+    def run(self, frame: pd.DataFrame, todo: pd.DataFrame, catalog: list[dict], codes: list[str], moment: pd.Timestamp,
+            open_events: dict[str, list[dict]], valid: set[str], touched: set[str]) -> tuple[pd.DataFrame, int]:
+        """Biten işlerin cevaplarını `frame`'e yazar, işte olmayan satırları yeni işlere gönderir. `todo`: eski sürüm
+        satırlar (en yeni görülen önce). Döner: (canlı yola kalan satırlar: batch'te `BATCH_TRIES` kez cevapsız
+        kalanlar; batch cevabıyla yazılan satır sayısı). `touched`'a yazılan satırların kimlikleri eklenir."""
+        if self.state is None:
+            return todo.iloc[0:0], 0
+        ids = _row_key(todo).map(_row_id) if len(todo) else pd.Series([], index=todo.index, dtype=object)
+        known = set(ids)
+        self.state["tries"] = {row: count for row, count in self.state["tries"].items() if row in known}
+        written = self._collect(frame, todo, list(ids), codes, moment, open_events, valid)
+        touched |= set(_row_key(todo.iloc[written])) if written else set()
+        left = ~pd.Series(range(len(todo)), index=todo.index).isin(written)
+        todo, ids = todo[left.to_numpy()], ids[left.to_numpy()]
+        busy = {row for job in self._open() for group in job["groups"] for row in group["rows"]}
+        free = ~ids.isin(busy).to_numpy()
+        tried = ids.map(lambda row: int(self.state["tries"].get(row, 0)) >= BATCH_TRIES).to_numpy(dtype=bool)
+        self._submit(todo[free & ~tried], ids[free & ~tried], catalog, codes, moment, open_events)
+        open_jobs = self._open()
+        self.counts.update(jobs=len(open_jobs),
+                           pending=sum(len(group["rows"]) for job in open_jobs for group in job["groups"]))
+        return todo[free & tried], len(written)
+
+    def _collect(self, frame: pd.DataFrame, todo: pd.DataFrame, ids: list[str], codes: list[str],
+                 moment: pd.Timestamp, open_events: dict[str, list[dict]], valid: set[str]) -> list[int]:
+        """Biten işleri okur; cevabı kullanılabilen isteklerin satırlarını `frame`'e yazar. Döner: yazılan satırların
+        `todo` içindeki sıra numaraları. Ölen işin (ya da istem sürümü sonradan değişen işin) cevapsız satırları
+        sayaç artmadan boşa çıkar; cevabı kullanılamayan isteğin satırlarının sayacı artar."""
+        where = {row: position for position, row in enumerate(ids)}
+        today = pd.Timestamp(moment).date()
+        written: list[int] = []
+        for job in self._open():
+            try:
+                found = self.client.look(job["name"], [group["key"] for group in job["groups"]])
+            except Exception as error:  # noqa: BLE001 — durumu okunamayan iş bekler; tarama ve öteki işler sürer
+                self.counts["error"] = self.counts["error"] or f"{type(error).__name__}: {error}"[:300]
+                self.counts["unread"] += 1
+                continue
+            if not found["done"]:
+                continue
+            outdated = job.get("prompt_version") != PROMPT_VERSION
+            dead = outdated or found["state"] != "JOB_STATE_SUCCEEDED"
+            if dead:
+                self.counts["dead"].append(f"{job['name']} ({'eski istem sürümü' if outdated else found['state']})")
+            for group in job["groups"]:
+                answer = None if outdated else found["answers"].get(group["key"])
+                if answer is None and dead:
+                    continue
+                asked = [(number, where[row]) for number, row in enumerate(group["rows"], start=1) if row in where]
+                before = [todo.iloc[position].to_dict() for _, position in asked]
+                got: list[dict] = []
+                if asked and answer is not None and "text" in answer:
+                    rows = [{**_question(was), "n": number} for (number, _), was in zip(asked, before, strict=True)]
+                    got = parse(answer["text"], rows, set(codes))[0]
+                if not any(row["type"] for row in got):
+                    self.counts["failed_groups"] += 1
+                    for row in group["rows"]:
+                        if row in where:
+                            self.state["tries"][row] = int(self.state["tries"].get(row, 0)) + 1
+                    continue
+                _assign(got, open_events, today)
+                positions = [position for _, position in asked]
+                frame.loc[todo.index[positions], list(ALL_COLUMNS)] = _relabel(
+                    got, before, valid, str(job.get("model") or "")).to_numpy()
+                written += positions
+            self._done.append(job)
+            self._answers.extend(found["answers"].values())
+        self.counts["collected"] = len(written)
+        return written
+
+    def _submit(self, todo: pd.DataFrame, ids: pd.Series, catalog: list[dict], codes: list[str],
+                moment: pd.Timestamp, open_events: dict[str, list[dict]]) -> None:
+        """Satırları `BATCH`'lik isteklere, istekleri `BATCH_REQUESTS`'lik işlere böler ve gönderir (en çok `BATCH_JOBS`
+        iş; en yeni görülenler, haber gününe göre eskiden yeniye). Her işin adı gönderilir gönderilmez dosyaya yazılır.
+        Gönderim reddedilirse durulur (`counts["error"]`); satırlar bekler, canlı istek gönderilmez."""
+        today = pd.Timestamp(moment).date()
+        chosen = todo.assign(_id=ids).head(BATCH_JOBS * BATCH_REQUESTS * BATCH).iloc[::-1].sort_values("date", kind="stable")
+        groups = [chosen.iloc[start:start + BATCH] for start in range(0, len(chosen), BATCH)]
+        for start in range(0, len(groups), BATCH_REQUESTS):
+            part = groups[start:start + BATCH_REQUESTS]
+            requests, listed = [], []
+            for number, group in enumerate(part):
+                rows = [{**_question(row), "n": position}
+                        for position, row in enumerate(group.to_dict("records"), start=1)]
+                requests.append((f"g{number}", build_prompt(rows, catalog, moment, _listed(open_events, rows, today)),
+                                 schema(codes)))
+                listed.append({"key": f"g{number}", "rows": list(group["_id"])})
+            stamp = pd.Timestamp(moment).strftime(situation.STAMP)
+            try:
+                name = self.client.send(requests, f"haber {stamp} {start // BATCH_REQUESTS + 1}")
+            except Exception as error:  # noqa: BLE001 — reddedilen gönderim taramayı durdurmaz; satırlar bekler
+                self.counts["error"] = self.counts["error"] or f"{type(error).__name__}: {error}"[:300]
+                break
+            self.state["jobs"].append({"name": name, "model": self.client.model, "sent": stamp,
+                                       "prompt_version": PROMPT_VERSION, "groups": listed})
+            self._save(self.state["jobs"])  # toplanan işler hâlâ listede: onlar `close` ile çıkar
+            self.counts["sent"] += sum(len(group) for group in part)
+
+    def close(self) -> None:
+        """Kayıt dosyaları yazıldıktan sonra: toplanan işler listeden çıkar, cevapları harcama için `used`'a geçer."""
+        if self.state is None:
+            return
+        self.state["jobs"] = self._open()
+        if self._done or self.state["jobs"] or self.state["tries"] or (self.folder / BATCH_FILE).is_file():
+            self._save(self.state["jobs"])
+        if self.used is not None:
+            self.used.extend(self._answers)
+        self._done, self._answers = [], []
+
+
 def _reclassify(general: dict[str, pd.DataFrame], ask: Callable[..., str], catalog: list[dict], codes: list[str],
                 moment: pd.Timestamp, model: Callable[[], str], open_events: dict[str, list[dict]], *,
                 whole: bool = True, unavailable: tuple[type[BaseException], ...] = (),
-                halted: bool = False) -> tuple[dict[str, pd.DataFrame], set[str], dict]:
+                halted: bool = False, backlog: _Backlog | None = None) -> tuple[dict[str, pd.DataFrame], set[str], dict]:
     """Genel kayıttaki eski istem sürümü satırlarını bugünkü tür listesiyle yeniden sınıflar (G-791).
 
     `general`: dosya adı → satırlar (son aylar); `whole`: bunlar genel kaydın tamamı mı. Dönen: (değişen dosyalar,
@@ -422,7 +597,9 @@ def _reclassify(general: dict[str, pd.DataFrame], ask: Callable[..., str], catal
     - Model bir grupta hata verirse o grup sonraki çalışmaya kalır, diğer gruplar sürer (`reclassify_error`: ilk hata);
       art arda `RECLASSIFY_FAILURES` grup hata verirse (kota, bağlantı) kalanı denenmez.
     - G-800: hata `unavailable` türündense (model kullanılamıyor) kalan gruplar denenmez (`model_error`); `halted`
-      (model bu çalışmada zaten kullanılamadı) ise hiçbir grup sorulmaz. Bekleyen başlıklar (`WAITING`) da buradan sınıflanır."""
+      (model bu çalışmada zaten kullanılamadı) ise hiçbir grup sorulmaz. Bekleyen başlıklar (`WAITING`) da buradan sınıflanır.
+    - G-821: `backlog` verilirse eski sürüm satırlar batch işleriyle sınıflanır (`_Backlog.run`): biten işlerin cevapları
+      yazılır, kalanlar işe gönderilir; canlı istek sadece batch'te `BATCH_TRIES` kez cevapsız kalan satırlar içindir."""
     counts: dict = {"reclassified": 0, "dropped": 0, "stale": 0}
     if not general:
         return {}, set(), counts
@@ -436,18 +613,18 @@ def _reclassify(general: dict[str, pd.DataFrame], ask: Callable[..., str], catal
               & (seen - first <= pd.Timedelta(hours=BASELINE_HOURS)))
     todo = frame[old & ~legacy].assign(_seen=seen[old & ~legacy]).sort_values("_seen", ascending=False, kind="stable")
     counts["stale"] = len(todo)
-    # en yeni görülen `RECLASSIFY_MAX` satır, haber gününe göre eskiden yeniye (olaylar oluş sırasıyla açılsın)
-    todo = todo.head(RECLASSIFY_MAX).iloc[::-1].sort_values("date", kind="stable")
     touched = set(_row_key(frame[legacy]))
     valid = {*codes, events.OTHER}
     done = failures = 0
+    if backlog is not None:
+        todo, done = backlog.run(frame, todo, catalog, codes, moment, open_events, valid, touched)
+    # en yeni görülen `RECLASSIFY_MAX` satır, haber gününe göre eskiden yeniye (olaylar oluş sırasıyla açılsın)
+    todo = todo.head(RECLASSIFY_MAX).iloc[::-1].sort_values("date", kind="stable")
     for start in range(0, 0 if halted else len(todo), BATCH):
         part = todo.iloc[start:start + BATCH]
         before = part.to_dict("records")
-        rows = [{"title": row["title"], "url": row["url"], "source": row["source"], "topic": row["topic"],
-                 "date": row["date"], "published": row["published_utc"]} for row in before]
         try:
-            got, _, _ = _classify(ask, rows, catalog, codes, moment, open_events)
+            got, _, _ = _classify(ask, [_question(row) for row in before], catalog, codes, moment, open_events)
         except Exception as error:  # noqa: BLE001 — yeni başlıkların kaydı bu yüzden durmaz; grup sonraki çalışmada
             counts.setdefault("reclassify_error", f"{type(error).__name__}: {error}"[:300])
             failures += 1
@@ -458,13 +635,8 @@ def _reclassify(general: dict[str, pd.DataFrame], ask: Callable[..., str], catal
                 break
             continue
         failures = 0
-        name = model()
-        new = pd.DataFrame([{**was, "prompt_version": PROMPT_VERSION} if not row["type"] and was["type"] in valid
-                            else {**row, "seen_utc": was["seen_utc"], "model": name if row["type"] else "",
-                                  "prompt_version": PROMPT_VERSION}
-                            for row, was in zip(got, before, strict=True)], columns=list(ALL_COLUMNS))
         touched |= set(_row_key(part))
-        frame.loc[part.index, list(ALL_COLUMNS)] = new.to_numpy()
+        frame.loc[part.index, list(ALL_COLUMNS)] = _relabel(got, before, valid, model()).to_numpy()
         done += len(part)
     counts.update(reclassified=done, dropped=int(legacy.sum()), stale=counts["stale"] - done)
     if not touched:
@@ -477,7 +649,8 @@ def _reclassify(general: dict[str, pd.DataFrame], ask: Callable[..., str], catal
 
 def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fetch | None = None, today=None,
            feeds: tuple[news.Source, ...] | None = None, model: Callable[[], str] | str = "",
-           unavailable: tuple[type[BaseException], ...] = (), window: float | None = None) -> dict:
+           unavailable: tuple[type[BaseException], ...] = (), window: float | None = None,
+           batch=None, used: list | None = None) -> dict:
     """Akışları okur, yeni başlıkları `BATCH`'lik çağrılarla sınıflar; hepsini genel kayda, önemlileri önemli kayda ekler.
     Dönen özet: {time, scanned, new, stored (genel kayda yazılan), added (önemli), unlabelled (modelin satır dönmediği),
     rejected, split (kesilen cevap yüzünden ikiye bölünen grup), baseline (tarihsiz kaynağın kayda girmeyen ilk listesi),
@@ -492,7 +665,10 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
     sorunlu kaynaklar). Önceki tamamlanan taramadan beri `WINDOW_HOURS`'tan uzun süre geçtiyse pencere o kadar geriye
     genişler (özette `window_hours`), `scan_health.GAP_HOURS`'u aşan ara boşluk kaydına yazılır (özette `gap`; bütün
     boşluklar `gaps`). `window` (saat) pencereyi elle büyütür. Geniş pencerede yüklenen genel kayıttaki her başlık da
-    görülmüş sayılır (görülenler dosyası `SEEN_DAYS` sonra unutur)."""
+    görülmüş sayılır (görülenler dosyası `SEEN_DAYS` sonra unutur).
+
+    `batch` (G-821; `research.batch.Client`): verilirse bekleyen ve eski sürüm satırlar canlı istekle değil batch
+    işleriyle sınıflanır (`_Backlog`; özette `batch`). `used`: kayda işlenen batch cevapları buna eklenir (harcama)."""
     folder = Path(folder)
     moment = pd.Timestamp(today if today is not None else situation.now()).tz_localize(None).floor("s")
     stamp = moment.strftime(situation.STAMP)
@@ -556,9 +732,10 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
     held = pd.DataFrame([{**row, "seen_utc": stamp, "model": "", "prompt_version": WAITING} for row in waiting],
                         columns=list(ALL_COLUMNS))
     added = stored[stored["important"] == "1"][list(COLUMNS)]
+    backlog = _Backlog(folder, batch, used) if batch is not None else None
     changed, touched, redone = _reclassify(general, ask, catalog, codes, moment, name, open_events,  # hata yükseltmez
                                            whole=len(files) <= len(general), unavailable=unavailable,
-                                           halted=bool(model_error))
+                                           halted=bool(model_error), backlog=backlog)
     model_error = model_error or redone.pop("model_error", "")
     if first and len(log):  # önemli kaydın eski satırları genel kayıtta da bulunsun
         _append_all(folder, log.assign(important="1")[list(ALL_COLUMNS)])
@@ -577,6 +754,8 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
         _write(log, folder / FILE)
     if len(log) or touched:  # küçük dosya: kayıt büyüse de programın indirdiği boyut sabit kalır (boşalan kayıtta da yenilenir)
         _write(log[(_at(log["seen_utc"]) >= moment - pd.Timedelta(days=RECENT_DAYS)).to_numpy()], folder / RECENT_FILE)
+    if backlog is not None:  # satırlar yazıldı: toplanan batch işleri listeden çıkar
+        backlog.close()
     # akışta hâlâ duran başlığın zamanı yenilenir: tarihsiz akışların (TCMB, Investing) eski başlıkları SEEN_DAYS sonra
     # yeniden sınıflanmasın; başlık akıştan düştükten SEEN_DAYS gün sonra unutulur
     seen = pd.concat([pd.DataFrame({"key": [headlines._key(r["title"]) for r in rows], "seen_utc": stamp,
@@ -595,7 +774,8 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
             **({"gap": gap} if gap else {}), "health": scan_health.problems(state), "gaps": scan_health.gaps(folder),
             "scanned": len(rows), "new": len(fresh), "baseline": baseline, "stored": len(stored),
             "added": len(added), "unlabelled": int((stored["type"] == "").sum()), "rejected": rejected, "split": split,
-            "waiting": len(held), **({"model_error": model_error} if model_error else {}), **redone, "events": sum(_joinable(event, moment.date()) for found in open_events.values() for event in found),
+            "waiting": len(held), **({"model_error": model_error} if model_error else {}), **redone,
+            **({"batch": backlog.counts} if backlog is not None else {}), "events": sum(_joinable(event, moment.date()) for found in open_events.values() for event in found),
             "failed": failed, "model": used_model,
             "prompt_version": PROMPT_VERSION, "total": len(log)}
 
@@ -688,7 +868,9 @@ def main(argv: list[str] | None = None) -> int:
     başlıklar beklemeye yazılmıştır, G-800), arşiv ayı küçülecekti (G-802) ya da ayın tahmini Gemini harcaması uyarı
     eşiğini geçti (G-813), 2 anahtar yok (akışlar yine okunur, başlıklar bekler). Her çalışma tarama günlüğüne
     (`scan_health.log_run`) ve harcama defterine (`research.spend`) yazar. `--katman flex` (G-814): istekler Flex
-    katmanında gider; reddedilen ya da süresi yetmeyen istek tam fiyatla gönderilmez, başlıklar bekler (çıkış 1)."""
+    katmanında gider; reddedilen ya da süresi yetmeyen istek tam fiyatla gönderilmez, başlıklar bekler (çıkış 1).
+    `--bekleyen batch` (G-821): bekleyen ve eski sürüm başlıklar batch işiyle sınıflanır; reddedilen gönderim, ölen ya
+    da durumu okunamayan iş çıkışı 1 yapar (özette `batch`)."""
     parser = argparse.ArgumentParser(description="RSS başlıklarını bir kez sınıflayıp haber olay kaydına ekler.")
     parser.add_argument("--klasor", help="kayıt klasörü (haber-olaylari.csv burada)")
     parser.add_argument("--dene", action="store_true", help="sadece akışları dene (model yok, dosya yazılmaz)")
@@ -705,6 +887,8 @@ def main(argv: list[str] | None = None) -> int:
                         "flex yarı fiyattır, cevap dakikalar sürebilir; reddedilirse tam fiyata düşülmez, başlıklar bekler")
     parser.add_argument("--butce", type=float, help="bu çalışmada modele ayrılan en çok dakika; dolunca kalan başlıklar "
                         f"bekler (verilmezse flex'te {MODEL_MINUTES}, standartta sınırsız)")
+    parser.add_argument("--bekleyen", choices=("canli", "batch"), default="canli", help="bekleyen ve eski sürüm "
+                        "başlıkların yolu (G-821): batch = Batch API işiyle (yarı fiyat; cevabı sonraki taramalar toplar)")
     args = parser.parse_args(argv)
     if args.dene:
         rows = probe()
@@ -736,10 +920,17 @@ def main(argv: list[str] | None = None) -> int:
     def no_key(prompt: str, schema: dict | None = None) -> str:
         raise missing
 
+    backlog, used = {}, []  # G-821: bekleyenler batch ile; anahtar yoksa batch de yok
+    if args.bekleyen == "batch" and proposer is not None:
+        from vela.research import batch as batch_api, gemini
+
+        backlog = {"batch": batch_api.Client(load_keys()["free"], gemini.DEFAULT_PAID_MODEL,
+                                             output_tokens=OUTPUT_TOKENS, thinking=THINKING), "used": used}
     try:
         summary = update(folder, proposer.ask if proposer else no_key, model=lambda: proposer.model if proposer else "",
-                         unavailable=(QuotaExhausted, Unreachable), window=args.pencere)
-        code = 1 if summary.get("model_error") else 0
+                         unavailable=(QuotaExhausted, Unreachable), window=args.pencere, **backlog)
+        state = summary.get("batch") or {}  # reddedilen gönderim, ölen ya da okunamayan iş: veri yazıldı, sorun görünsün
+        code = 1 if summary.get("model_error") or state.get("error") or state.get("dead") or state.get("unread") else 0
     except Exception as error:  # akış ya da model hatası: dosyalar değişmedi; özet yine yazılır
         summary = {"time": pd.Timestamp(situation.now()).strftime(situation.STAMP),
                    "error": f"{type(error).__name__}: {error}"[:500]}
@@ -765,8 +956,11 @@ def main(argv: list[str] | None = None) -> int:
     # G-814: katman ve modelde geçen süre (Flex'in gecikmesi buradan ve tarama günlüğünden izlenir)
     summary.update(tier=args.katman, model_seconds=round(getattr(proposer, "waited", 0) or 0))
     # G-813: çalışmanın belirteçleri deftere, ayın tahmini harcaması özete; eşik aşıldıysa iş kırmızı (dosyalar yazılır)
-    summary.update(spend.account(folder / spend.NEWS_FILE, "haber", [getattr(proposer, "tokens", None) or {}],
-                                 summary["time"], others=args.harcama, cap=args.sinir))
+    spent = [getattr(proposer, "tokens", None) or {}]
+    if backlog:  # toplanan batch cevapları: katmanı "batch", yarı fiyat
+        spent.append(batch_api.tokens(backlog["batch"].model, used))
+    summary.update(spend.account(folder / spend.NEWS_FILE, "haber", spent, summary["time"], others=args.harcama,
+                                 cap=args.sinir))
     if summary["spend"].get("warning"):
         code = code or 1
     scan_health.log_run(folder, summary)

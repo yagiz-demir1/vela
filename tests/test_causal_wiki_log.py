@@ -400,8 +400,8 @@ class Jobs:
             raise found
         return found
 
-    def finish(self, name, state="JOB_STATE_SUCCEEDED", skip=(), spoil=()):
-        answers = {key: {"text": "[]" if key in spoil else Model()(prompt), "finish": "",
+    def finish(self, name, state="JOB_STATE_SUCCEEDED", skip=(), spoil=(), model=None):
+        answers = {key: {"text": "[]" if key in spoil else (model or Model())(prompt), "finish": "",
                          "counts": {"promptTokenCount": 1000, "candidatesTokenCount": 100}}
                    for key, prompt, _ in self.sent[name] if key not in skip}
         self.status[name] = {"state": state, "done": True, "answers": answers, "error": ""}

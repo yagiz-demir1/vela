@@ -1203,3 +1203,163 @@ def test_main_runs_the_scan_on_the_asked_tier_with_a_time_budget_and_reports_bot
     assert "tier" not in Proposer.options and "budget" not in Proposer.options
     summary = json.loads((tmp_path / headline_log.SUMMARY_FILE).read_text(encoding="utf-8"))
     assert summary["tier"] == "standart"
+
+
+# ---------- G-821 (Yağız 18.12): bekleyen ve eski sürüm başlıklar canlı istekle değil Batch API ile sınıflanır ----------
+
+
+def _backlog(tmp_path):
+    """Model yokken görülen 4 başlık bekliyor; dönen: 4 saat sonraki taramanın ortak seçenekleri (akışta tek yeni başlık)."""
+    headline_log.update(tmp_path, Tired(), fetch=_fetch, today=NOW, feeds=FEEDS, unavailable=(Down,))
+    gone = lambda url: _feed(("Yepyeni haber", "https://bir.example/yeni", "2026-12-12 19:00"))  # noqa: E731
+    return {"fetch": gone, "feeds": FEEDS[:1], "model": "gemini-canli", "unavailable": (Down,)}
+
+
+def _later(hours):
+    return NOW + pd.Timedelta(hours=hours)
+
+
+def _batch_file(folder):
+    return json.loads((folder / headline_log.BATCH_FILE).read_text(encoding="utf-8"))
+
+
+def test_waiting_headlines_go_to_a_batch_job_and_are_asked_neither_live_nor_twice(tmp_path):
+    from test_causal_wiki_log import Jobs
+
+    options, jobs, live = _backlog(tmp_path), Jobs(), Model()
+    summary = headline_log.update(tmp_path, live, today=_later(4), batch=jobs, **options)
+    assert len(live.prompts) == 1 and "Yepyeni haber" in live.prompts[0]  # canlı istek sadece yeni başlık için
+    assert summary["batch"]["sent"] == 4 and summary["batch"]["jobs"] == 1 and summary["batch"]["error"] == ""
+    assert summary["reclassified"] == 0 and summary["stale"] == 4 and "model_error" not in summary
+    (requests,) = jobs.sent.values()
+    assert len(requests) == 1 and requests[0][1].count("bir.example") == 0  # istemde bağlantı yok, numaralı başlık var
+    assert len(re.findall(r"^\d+\. \[", requests[0][1], re.M)) == 4 and "Yepyeni haber" not in requests[0][1]
+    state = _batch_file(tmp_path)
+    assert state["jobs"][0]["name"] == "batches/is-1" and state["jobs"][0]["prompt_version"] == headline_log.PROMPT_VERSION
+    assert len(state["jobs"][0]["groups"][0]["rows"]) == 4
+    rows = _all(tmp_path)
+    assert (rows["prompt_version"] == headline_log.WAITING).sum() == 4  # cevap gelene kadar bekleyen olarak durur
+    again = headline_log.update(tmp_path, live, today=_later(8), batch=jobs, **options)  # cevap henüz yok
+    assert len(jobs.sent) == 1 and len(live.prompts) == 1  # ne batch'e ne canlı isteğe ikinci kez gider
+    assert again["batch"]["sent"] == 0 and again["batch"]["pending"] == 4 and again["stale"] == 4
+
+
+def test_batch_answers_are_written_by_the_live_rules_and_counted_once(tmp_path):
+    from test_causal_wiki_log import Jobs
+
+    options, jobs, live, used = _backlog(tmp_path), Jobs(), Model(), []
+    waiting = _all(tmp_path)
+    headline_log.update(tmp_path, live, today=_later(4), batch=jobs, used=used, **options)
+    assert used == []
+    jobs.finish("batches/is-1", model=Model(events={"fed": "fed-faiz-karari"}))
+    summary = headline_log.update(tmp_path, live, today=_later(8), batch=jobs, used=used, **options)
+    assert summary["reclassified"] == 4 and summary["stale"] == 0 and summary["batch"]["collected"] == 4
+    assert summary["batch"]["jobs"] == 0 and summary["batch"]["pending"] == 0 and len(jobs.sent) == 1
+    rows = _all(tmp_path)
+    old = rows[rows["title"] != "Yepyeni haber"]
+    assert set(old["prompt_version"]) == {headline_log.PROMPT_VERSION} and set(old["model"]) == {"gemini-test"}
+    assert set(old["seen_utc"]) == set(waiting["seen_utc"])  # ilk görüldükleri zaman değişmez
+    assert sorted(headline_log.load(tmp_path / headline_log.FILE)["type"]) == ["faiz_artis:USD", "sert_dusus:BZ=F"]
+    fed = old[old["type"] == "faiz_artis:USD"].iloc[0]
+    assert fed["event"].endswith("-fed-faiz-karari")  # olay anahtarı canlı yoldaki gibi kimliğe çevrilir
+    assert _batch_file(tmp_path)["jobs"] == [] and len(used) == 1 and used[0]["counts"]["promptTokenCount"] == 1000
+    headline_log.update(tmp_path, live, today=_later(12), batch=jobs, used=used, **options)
+    assert len(used) == 1 and len(jobs.sent) == 1 and len(live.prompts) == 1  # toplanan iş bir daha sorulmaz
+
+
+def test_dead_batch_job_leaves_the_rows_waiting_and_they_are_sent_again(tmp_path):
+    from test_causal_wiki_log import Jobs
+
+    options, jobs, live = _backlog(tmp_path), Jobs(), Model()
+    headline_log.update(tmp_path, live, today=_later(4), batch=jobs, **options)
+    jobs.finish("batches/is-1", state="JOB_STATE_EXPIRED", skip={"g0"})
+    summary = headline_log.update(tmp_path, live, today=_later(8), batch=jobs, **options)
+    assert summary["batch"]["dead"] == ["batches/is-1 (JOB_STATE_EXPIRED)"] and summary["batch"]["collected"] == 0
+    assert summary["batch"]["sent"] == 4 and list(jobs.sent) == ["batches/is-1", "batches/is-2"]  # aynı taramada yeniden
+    assert (_all(tmp_path)["prompt_version"] == headline_log.WAITING).sum() == 4 and len(live.prompts) == 1
+    assert _batch_file(tmp_path)["tries"] == {}  # ölen iş satırın kusuru değildir
+
+
+def test_refused_batch_submission_sends_no_live_request_and_says_why(tmp_path):
+    from test_causal_wiki_log import Jobs
+    from vela.research.gemini import QuotaExhausted
+
+    options, live = _backlog(tmp_path), Model()
+    jobs = Jobs(refuse=QuotaExhausted("Batch işi kabul edilmedi: sıra dolu"))
+    summary = headline_log.update(tmp_path, live, today=_later(4), batch=jobs, **options)
+    assert "sıra dolu" in summary["batch"]["error"] and summary["batch"]["sent"] == 0 and summary["stale"] == 4
+    assert len(live.prompts) == 1 and summary["stored"] == 1  # yeni başlık yine sınıflandı; bekleyenler canlı sorulmadı
+    assert (_all(tmp_path)["prompt_version"] == headline_log.WAITING).sum() == 4
+
+
+def test_rows_left_unanswered_twice_by_batch_are_asked_live(tmp_path):
+    from test_causal_wiki_log import Jobs
+
+    options, jobs, live = _backlog(tmp_path), Jobs(), Model()
+    headline_log.update(tmp_path, live, today=_later(4), batch=jobs, **options)
+    for number, hours in ((1, 8), (2, 12)):  # cevap iki kez kullanılamaz geldi (kesilmiş ya da boş)
+        jobs.finish(f"batches/is-{number}", spoil={"g0"})
+        summary = headline_log.update(tmp_path, live, today=_later(hours), batch=jobs, **options)
+        assert summary["batch"]["failed_groups"] == 1 and summary["batch"]["collected"] == 0
+    assert len(jobs.sent) == 2 and headline_log.BATCH_TRIES == 2
+    # ikinci başarısızlıkla aynı taramada canlı yol devralır (o yol grubu ikiye bölebilir): satırlar sonsuza dek beklemez
+    assert summary["reclassified"] == 4 and summary["stale"] == 0 and len(live.prompts) == 2
+    assert set(_all(tmp_path)["prompt_version"]) == {headline_log.PROMPT_VERSION}
+
+
+def test_unreadable_batch_list_stops_reclassification_but_not_the_scan(tmp_path):
+    from test_causal_wiki_log import Jobs
+
+    options, jobs, live = _backlog(tmp_path), Jobs(), Model()
+    (tmp_path / headline_log.BATCH_FILE).write_text("{bozuk", encoding="utf-8")
+    summary = headline_log.update(tmp_path, live, today=_later(4), batch=jobs, **options)
+    assert summary["stored"] == 1 and "okunamıyor" in summary["batch"]["error"]  # yeni başlık kaybolmaz
+    assert jobs.sent == {} and len(live.prompts) == 1 and summary["stale"] == 4  # liste bilinmeden iş gönderilmez
+    assert (tmp_path / headline_log.BATCH_FILE).read_text(encoding="utf-8") == "{bozuk"  # elle bakılsın diye durur
+
+
+def test_main_sends_waiting_headlines_to_batch_when_asked_and_bills_them_at_the_batch_price(tmp_path, monkeypatch):
+    from vela.research import cost, gemini, spend
+
+    class Proposer:
+        model, last, tokens = "gemini-test", {}, {}
+
+        def __init__(self, keys, **options):
+            pass
+
+        def ask(self, prompt, schema=None):
+            return "[]"
+
+    class Client:
+        def __init__(self, key, model, **options):
+            Client.given = (key, model, options)
+            self.model = model
+
+    given = {}
+
+    def scanned(folder, ask, **options):
+        given.update(options)
+        if options.get("used") is not None:
+            options["used"].append({"text": "[]", "finish": "", "counts": {"promptTokenCount": 2_000_000}})
+        return {"time": "2026-12-19T08:00:00Z", "batch": dict(scanned.batch)}
+
+    scanned.batch = {"sent": 300, "collected": 100, "pending": 300, "jobs": 1, "failed_groups": 1, "dead": [],
+                     "unread": 0, "error": ""}
+    monkeypatch.setattr(cost, "PRICES", {gemini.DEFAULT_PAID_MODEL: [(None, 1.0, 4.0)]})
+    monkeypatch.setattr("vela.research.gemini.GeminiProposer", Proposer)
+    monkeypatch.setattr("vela.research.batch.Client", Client)
+    monkeypatch.setattr("vela.research.keys.load_keys", lambda *a, **k: {"free": "anahtar", "paid": ""})
+    monkeypatch.setattr(headline_log, "update", scanned)
+    assert headline_log.main(["--klasor", str(tmp_path)]) == 0
+    assert given.get("batch") is None  # istenmedikçe batch yok (kod varsayılanı canlı yol)
+    assert headline_log.main(["--klasor", str(tmp_path), "--bekleyen", "batch"]) == 0  # yeniden gönderilen grup kırmızı değil
+    assert Client.given[:2] == ("anahtar", gemini.DEFAULT_PAID_MODEL) and Client.given[2] == {
+        "output_tokens": headline_log.OUTPUT_TOKENS, "thinking": headline_log.THINKING}
+    assert isinstance(given["batch"], Client)
+    summary = json.loads((tmp_path / headline_log.SUMMARY_FILE).read_text(encoding="utf-8"))
+    assert summary["batch"]["sent"] == 300 and summary["tokens"]["usd"] == 1.0  # 2 M girdi belirteci, yarı fiyat
+    ledger = pd.read_csv(tmp_path / spend.NEWS_FILE)
+    assert list(ledger["tier"].dropna()) == ["batch"] and list(ledger["usd"].dropna())[-1] == 1.0
+    for change in ({"error": "QuotaExhausted: sıra dolu"}, {"dead": ["batches/x (JOB_STATE_EXPIRED)"]}, {"unread": 1}):
+        scanned.batch = {**scanned.batch, "error": "", "dead": [], "unread": 0, **change}
+        assert headline_log.main(["--klasor", str(tmp_path), "--bekleyen", "batch"]) == 1  # veri yazıldı, sorun görünür
