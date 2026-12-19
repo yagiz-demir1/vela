@@ -6057,6 +6057,18 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Kapsam dışı:** Nadir tür listesinin genişletilmesi. Batch yolları (G-824, G-825).
 
+## [x] G-820: Haber taraması dış zamanlayıcıdan da başlar; 6 saat tarama yoksa bildirim gelir
+
+**Hedef:** Haber işi GitHub dışındaki ücretsiz bir zamanlayıcıdan (cron-job.org gibi) GitHub API'si üzerinden de başlatılabilir; anahtar yalnız bu işi başlatabilen en dar yetkidedir (kurulum Yağız'la adım adım). 6 saattir tamamlanmış tarama yoksa bildirim gelir (e-posta ya da Telegram; Yağız seçer).
+
+**Bitme şartı (test):**
+- Gözcü, son tamamlanan taramanın zamanı 6 saatten eskiyse bildirim gönderir, yeniyse göndermez (sahte göndericiyle); aynı kesinti için yeniden göndermez
+- Kurulum adımları ve anahtarın yetkisi belgede yazılıdır; anahtar hiçbir dosyada yoktur
+
+**Dokunulacak dosyalar:** `.github/kontrol/` (gözcü ve testi), ilgili iş akışı, belge; vela-veri iş akışı gerekirse
+
+**Kapsam dışı:** Taramanın sunucuya taşınması.
+
 ## [x] G-824: Bekleyen başlıkların batch yolunda nadir türler ikinci kez sorulur
 
 **Hedef:** Batch ile yeniden sınıflanan başlıklarda (G-821) nadir tür alan satır yazılmadan önce ikinci kez sorulur; iki cevap uyuşmazsa tür "belirsiz" yazılır. Önce G-818 bitmeli. Wikipedia doldurmasından ve bekleyen başlıkların sınıflanmasından önce bitmeli.
