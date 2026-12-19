@@ -1196,6 +1196,14 @@
     <section class="ayar-icerik" data-bolum="veri" data-baslik="Veri" hidden>
       <p id="ayarlar-veri-durum" class="soluk-not"></p>
       <p id="ayarlar-paket-durum" class="soluk-not" title="Gece hazırlanan fiyat paketi (gizli vela-veri deposu, anahtarlar.env → VELA_VERI_ANAHTARI). Paketteki semboller Yahoo'ya gitmeden açılır; Yahoo sadece paketten sonraki günler ve paketsiz semboller için kullanılır."></p>
+      <!-- G-880 (Yağız 19.12): veri anahtarı buradan girilir; anahtarlar.env elle düzenlenmez. -->
+      <p id="ayarlar-anahtar-uyari" class="nd-uyari" hidden>Veri anahtarı yok: fiyatlar Yahoo'dan, finansallar canlı kaynaklardan gelir. Testlerin sonucu veri paketini kullanan bilgisayarlardakinden farklı çıkabilir.</p>
+      <div class="ayar-guncelleme ayar-anahtar">
+        <input id="ayarlar-veri-anahtari" type="password" autocomplete="off" spellcheck="false" class="anahtar-kutusu" placeholder="github_pat_…" aria-label="Veri anahtarı" title="Gizli veri deposunu (vela-veri) okuyan salt okunur GitHub anahtarı. Kaydedince denetlenir ve bu bilgisayarın anahtarlar.env dosyasına yazılır.">
+        <button type="button" id="ayarlar-anahtar-kaydet" class="dugme">Anahtarı kaydet</button>
+        <button type="button" id="ayarlar-anahtar-sil" class="dugme" hidden>Anahtarı sil</button>
+        <span id="ayarlar-anahtar-durum" class="soluk-not" role="status"></span>
+      </div>
       <div class="ayar-guncelleme">
         <button type="button" id="ayarlar-veri-guncelle" class="dugme" title="Bu bilgisayarda kayıtlı bütün sembollerin fiyatlarını şimdi yeniden indirir">Şimdi güncelle</button>
         <span id="ayarlar-veri-is" class="soluk-not" role="status"></span>

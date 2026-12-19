@@ -44,3 +44,18 @@ def load_keys() -> dict[str, str | None]:
     free = os.environ.get(FREE_NAME) or from_file.get(FREE_NAME) or None
     paid = os.environ.get(PAID_NAME) or from_file.get(PAID_NAME) or None
     return {"free": free, "paid": paid if free else None}
+
+
+def save_value(name: str, value: str | None) -> None:
+    """G-880: `anahtarlar.env`'de tek satırı yazar ya da (value None) siler; öbür satırlar ve yorumlar kalır."""
+    from vela.data.atomic import atomic_write_text
+
+    path = key_file()
+    try:
+        lines = path.read_text(encoding="utf-8-sig").splitlines()
+    except OSError:
+        lines = []
+    kept = [line for line in lines if line.split("=", 1)[0].strip() != name or line.lstrip().startswith("#")]
+    if value is not None:
+        kept.append(f"{name}={value}")
+    atomic_write_text(path, "".join(line + "\n" for line in kept), newline="")

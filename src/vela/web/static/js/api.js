@@ -237,6 +237,9 @@ export function fetchVersion() {
 export const checkForUpdate = () => getJson('/api/guncelleme'); // 10.12: Ayarlar → Hakkında
 export const fetchDataRefresh = () => getJson('/api/veri-guncelleme'); // 10.12: Ayarlar → Veri
 export const startDataRefresh = () => sendJson('POST', '/api/veri-guncelleme');
+// G-880: veri anahtarı (denetlenir, anahtarlar.env'e yazılır; cevapta anahtar dönmez)
+export const saveDataKey = (anahtar) => sendJson('POST', '/api/veri-anahtari', { anahtar });
+export const deleteDataKey = () => sendJson('DELETE', '/api/veri-anahtari');
 // G-185: Ayarlar → Hata kaydı
 export const fetchErrorLog = () => getJson('/api/hatalar?limit=1');
 export async function fetchErrorText() {

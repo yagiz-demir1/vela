@@ -282,3 +282,39 @@ def test_data_section_shows_the_data_pack_state(app):
     app.page.wait_for_function("() => document.getElementById('ayarlar-paket-durum').innerText.includes('Veri paketi')")
     assert "anahtar yok" in app.page.inner_text("#ayarlar-paket-durum")
     assert app.problems == []
+
+
+def test_data_key_is_pasted_checked_and_deleted_in_settings(app, monkeypatch):
+    """G-880 (Yağız 19.12): veri anahtarı Ayarlar → Veri'ye yapıştırılır; anahtar yokken açık uyarı görünür."""
+    from vela.data import pack_sync
+
+    asked = []
+    monkeypatch.delenv("VELA_VERI_ANAHTARI", raising=False)
+    monkeypatch.setattr(pack_sync, "default_get", lambda url, secret, accept: asked.append(secret) or b"{}")
+    monkeypatch.setattr(pack_sync, "sync", lambda *a, **k: {})
+    app.open()
+    app.page.click("#ayarlar")
+    open_section(app, "veri")
+    app.page.wait_for_selector("#ayarlar-anahtar-uyari", state="visible")
+    assert "Testlerin sonucu" in app.page.inner_text("#ayarlar-anahtar-uyari")
+    assert app.page.is_hidden("#ayarlar-anahtar-sil")
+
+    app.page.fill("#ayarlar-veri-anahtari", "yanlis")
+    app.page.click("#ayarlar-anahtar-kaydet")
+    app.page.wait_for_function("() => document.getElementById('ayarlar-anahtar-durum').innerText.includes('GitHub anahtarı gibi')")
+    assert asked == []
+
+    key = "github_pat_" + "Ab3" * 20
+    app.page.fill("#ayarlar-veri-anahtari", key)
+    app.page.click("#ayarlar-anahtar-kaydet")
+    app.page.wait_for_function("() => document.getElementById('ayarlar-anahtar-durum').innerText.includes('kaydedildi')")
+    assert asked == [key]
+    assert app.page.input_value("#ayarlar-veri-anahtari") == ""  # kutuda kalmaz
+    assert app.page.is_hidden("#ayarlar-anahtar-uyari") and app.page.is_visible("#ayarlar-anahtar-sil")
+    assert f"VELA_VERI_ANAHTARI={key}" in Path(os.environ["VELA_ANAHTAR_DOSYASI"]).read_text(encoding="utf-8")
+
+    app.page.click("#ayarlar-anahtar-sil")
+    app.page.wait_for_selector("#ayarlar-anahtar-uyari", state="visible")
+    assert "VELA_VERI_ANAHTARI" not in Path(os.environ["VELA_ANAHTAR_DOSYASI"]).read_text(encoding="utf-8")
+    # yanlış anahtarın 400 cevabı beklenen (ağ kaydı ve konsol); başka sorun olmamalı
+    assert [p for p in app.problems if "/api/veri-anahtari" not in p and "400 (Bad Request)" not in p] == []

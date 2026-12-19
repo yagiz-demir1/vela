@@ -3,6 +3,10 @@
 `GET /api/veri-guncelleme`: depodaki günlük verisi olan sembol sayısı, en son yazılan dosyanın anı (ms) ve
 süren/biten işin durumu; `paket`: veri paketinin durumu (G-621, `pack_sync.status`). `POST /api/veri-guncelleme`: depodaki bütün sembolleri (taze olsalar da) arka planda
 yeniden indirir; iş sürerken yeni iş başlamaz. Sadece kendi sayfamızdan (`check_own_page`).
+
+G-880 (Yağız 19.12): `POST /api/veri-anahtari` {"anahtar"} salt okunur veri anahtarını GitHub'a sorarak denetler
+(`pack_sync.check_key`), geçerse `anahtarlar.env`'e yazar ve paketi beklemeden eşitletir; `DELETE` siler.
+Anahtar hiçbir cevapta geri dönmez.
 """
 
 from __future__ import annotations
@@ -12,13 +16,19 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Callable
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
+from pydantic import BaseModel
 
-from vela.data import pack_sync
+from vela.data import news_sync, pack_sync
 from vela.data.store import store_path
 from vela.data.symbols import load_symbols
+from vela.research import keys
 
 WORKERS = 4
+
+
+class DataKey(BaseModel):
+    anahtar: str = ""
 
 
 def register_data_refresh_routes(app: FastAPI, *, store_root, refresh_one: Callable[[str], str | None],
@@ -81,4 +91,21 @@ def register_data_refresh_routes(app: FastAPI, *, store_root, refresh_one: Calla
                 threading.Thread(target=run, args=(symbols,), daemon=True).start()
                 # G-621: veri paketi de beklemeden denetlenir (12 saat sınırı olmadan).
                 threading.Thread(target=pack_sync.sync, kwargs={"force": True}, daemon=True).start()
+        return status()
+
+    @app.post("/api/veri-anahtari")
+    def save_data_key(body: DataKey, request: Request) -> dict:
+        check_own_page(request)
+        try:
+            secret = pack_sync.check_key(body.anahtar)
+        except ValueError as error:
+            raise HTTPException(400, str(error)) from None
+        keys.save_value(news_sync.TOKEN_NAME, secret)
+        threading.Thread(target=pack_sync.sync, kwargs={"force": True}, daemon=True).start()
+        return status()
+
+    @app.delete("/api/veri-anahtari")
+    def delete_data_key(request: Request) -> dict:
+        check_own_page(request)
+        keys.save_value(news_sync.TOKEN_NAME, None)
         return status()

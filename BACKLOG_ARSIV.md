@@ -6270,3 +6270,15 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Dokunulacak dosyalar:** `src/vela/data/fundamentals_pit.py`, `src/vela/web/{app,factor_api}.py`, `src/vela/web/static/index.html`, `src/vela/web/static/js/strategy-factor.js`, `src/vela/web/static/css/app.css`, `src/vela/web/static/i18n/{en,de}.json`, `tests/test_factor_api.py`, `tests/tarayici/test_faktor_testi.py`
 
 **Kapsam dışı:** Geçmiş testi (backtest) tabloları; oranların hesabı değişmez.
+
+## [x] G-880: Veri anahtarı Ayarlar → Veri'den girilir
+
+**Hedef:** Yağız 19.12: "paylaşılabilir şekilde güncelleyelim, imza gerektirmesin". Arkadaşın bilgisayarı da aynı gizli veri paketini kullansın: salt okunur veri anahtarı `anahtarlar.env` elle düzenlenmeden Ayarlar → Veri'ye yapıştırılır, GitHub'a sorularak denetlenir, kaydedilince paket hemen iner; anahtar yokken açık uyarı görünür.
+
+**Bitme şartı (test):**
+- `POST /api/veri-anahtari`: biçimi bozuk anahtar GitHub'a sorulmadan reddedilir; GitHub 401/403/404 ya da ağ hatasında kaydedilmez ve nedeni Türkçe yazar; geçerli anahtar `anahtarlar.env`'e yazılır (öbür satırlar kalır), cevapta dönmez, paket eşitlemesi başlar. `DELETE` sadece bu satırı siler. Başka siteden istek 403.
+- Tarayıcıda: anahtar yokken uyarı görünür; yanlış anahtar hata yazar; doğru anahtar kaydedilir, kutu boşalır, uyarı gizlenir, "Anahtarı sil" görünür; silince uyarı geri gelir.
+
+**Dokunulacak dosyalar:** `src/vela/research/keys.py`, `src/vela/data/pack_sync.py`, `src/vela/web/data_refresh_api.py`, `src/vela/web/static/{index.html,css/app.css,i18n/en.json,i18n/de.json}`, `src/vela/web/static/js/{api,settings}.js`, `tests/test_veri_anahtari.py`, `tests/tarayici/test_ayarlar.py`, `README.md`
+
+**Kapsam dışı:** Anahtarın kendisi (Yağız GitHub'da oluşturur, koda/depoya yazılmaz); anahtar yokken canlı kaynağa düşüşün davranışı (ayrı karar).

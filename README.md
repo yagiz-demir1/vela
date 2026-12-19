@@ -113,7 +113,7 @@ You add the Gemini key yourself; the key stays on your computer and never enters
 3. Optional: so that a paid key is used when the free quota runs out, also add the line `GEMINI_UCRETLI_API_KEY=...`.
 4. Restart the application.
 
-News archive (optional): so that Causality → "Update headlines" also downloads the hourly headline archive from the private `vela-veri` repository, add the line `VELA_VERI_ANAHTARI=...` to the same file. Create the key at GitHub → Settings → Developer settings → Fine-grained tokens, only for the `vela-veri` repository and with the "Contents: Read-only" permission.
+News archive (optional): so that Causality → "Update headlines" also downloads the hourly headline archive from the private `vela-veri` repository, paste a data key in Settings → Data → "Save key" (it is checked and written to the same file; the data pack with prices and financials then downloads too). Create the key at GitHub → Settings → Developer settings → Fine-grained tokens, only for the `vela-veri` repository and with the "Contents: Read-only" permission.
 
 ---
 

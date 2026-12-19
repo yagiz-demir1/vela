@@ -21,7 +21,9 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import threading
+import urllib.error
 import urllib.parse
 import urllib.request
 from collections import OrderedDict
@@ -67,6 +69,28 @@ def default_get(url: str, secret: str, accept: str) -> bytes:
                                                    "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "vela"})
     with urllib.request.build_opener(_DropAuthOnRedirect).open(request, timeout=120) as response:
         return response.read()
+
+
+KEY_SHAPE = re.compile(r"(github_pat_[A-Za-z0-9_]{20,255}|ghp_[A-Za-z0-9]{30,255})")
+
+
+def check_key(secret: str) -> str:
+    """G-880: anahtarı biçim ve GitHub'a sorarak denetler (veri paketi sürümünü okuyabiliyor mu).
+
+    Dönen değer temizlenmiş anahtardır; geçmezse Türkçe nedenle `ValueError`.
+    """
+    secret = (secret or "").strip()
+    if not KEY_SHAPE.fullmatch(secret):
+        raise ValueError("Bu bir GitHub anahtarı gibi görünmüyor (github_pat_ ile başlamalı).")
+    try:
+        default_get(RELEASE_URL, secret, "application/vnd.github+json")
+    except urllib.error.HTTPError as error:
+        if error.code == 401:
+            raise ValueError("Anahtar geçersiz ya da süresi dolmuş.") from None
+        raise ValueError("Anahtar gizli veri deposunu okuyamıyor (izin: vela-veri, Contents: Read-only).") from None
+    except (OSError, ValueError):
+        raise ValueError("GitHub'a ulaşılamadı; internet bağlantısını denetleyip yeniden dene.") from None
+    return secret
 
 
 def read_state(pack_dir: str | Path | None = None) -> dict:
@@ -268,4 +292,5 @@ def status(pack_dir: str | Path | None = None) -> dict:
     manifest = pack.read_manifest(pack_dir)
     return {"tarih": manifest.get("date"), "sembol": manifest.get("symbols"),
             "bayt": sum(entry.get("bytes", 0) for entry in manifest["files"].values()),
-            "denetim": state.get("checked"), "hata": state.get("error", ""), "anahtar": bool(news_sync.token())}
+            "denetim": state.get("checked"), "hata": state.get("error", ""), "anahtar": bool(news_sync.token()),
+            "anahtar_yeri": "ortam" if os.environ.get(news_sync.TOKEN_NAME) else ("dosya" if news_sync.token() else None)}

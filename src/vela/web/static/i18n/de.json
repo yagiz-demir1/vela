@@ -2500,7 +2500,6 @@
     "Tepe/dip doğrulama mumu": "Kerzen zur Bestätigung von Hoch/Tief",
     "Gecikme (mum)": "Verzögerung (Kerzen)",
     "Veri paketi henüz inmedi": "Datenpaket noch nicht heruntergeladen",
-    "Veri paketi kapalı: anahtar yok (anahtarlar.env → VELA_VERI_ANAHTARI)": "Datenpaket aus: kein Schlüssel (anahtarlar.env → VELA_VERI_ANAHTARI)",
     "anahtar yok": "kein Schlüssel",
     "Gece hazırlanan fiyat paketi (gizli vela-veri deposu, anahtarlar.env → VELA_VERI_ANAHTARI). Paketteki semboller Yahoo'ya gitmeden açılır; Yahoo sadece paketten sonraki günler ve paketsiz semboller için kullanılır.": "Über Nacht vorbereitetes Kurspaket (privates Repository vela-veri, anahtarlar.env → VELA_VERI_ANAHTARI). Symbole im Paket öffnen ohne Yahoo-Abfrage; Yahoo wird nur für Tage nach dem Paket und für Symbole außerhalb des Pakets genutzt.",
     "Puan": "Punkte",
@@ -2793,7 +2792,23 @@
     "Kısa vadeli borç": "Kurzfristige Verbindlichkeiten",
     "Faaliyetlerden nakit": "Operativer Cashflow",
     "Birikmiş kâr": "Gewinnrücklagen",
-    "Toplam yükümlülük": "Gesamtverbindlichkeiten"
+    "Toplam yükümlülük": "Gesamtverbindlichkeiten",
+    "Veri anahtarı yok: fiyatlar Yahoo'dan, finansallar canlı kaynaklardan gelir. Testlerin sonucu veri paketini kullanan bilgisayarlardakinden farklı çıkabilir.": "Kein Datenschlüssel: Kurse kommen von Yahoo, Finanzdaten aus Live-Quellen. Testergebnisse können von Rechnern mit Datenpaket abweichen.",
+    "Gizli veri deposunu (vela-veri) okuyan salt okunur GitHub anahtarı. Kaydedince denetlenir ve bu bilgisayarın anahtarlar.env dosyasına yazılır.": "Schreibgeschützter GitHub-Schlüssel für das private Datenrepository (vela-veri). Er wird beim Speichern geprüft und in die Datei anahtarlar.env dieses Rechners geschrieben.",
+    "Veri anahtarı": "Datenschlüssel",
+    "github_pat_…": "github_pat_…",
+    "Anahtarı kaydet": "Schlüssel speichern",
+    "Anahtarı sil": "Schlüssel löschen",
+    "Anahtar kayıtlı (değiştirmek için yenisini yapıştır)": "Schlüssel gespeichert (zum Ersetzen neuen einfügen)",
+    "Önce anahtarı yapıştır.": "Zuerst den Schlüssel einfügen.",
+    "Anahtar denetleniyor…": "Schlüssel wird geprüft…",
+    "Anahtar kaydedildi; veri paketi iniyor.": "Schlüssel gespeichert; Datenpaket wird geladen.",
+    "Anahtar silindi.": "Schlüssel gelöscht.",
+    "Bu bir GitHub anahtarı gibi görünmüyor (github_pat_ ile başlamalı).": "Das sieht nicht wie ein GitHub-Schlüssel aus (er sollte mit github_pat_ beginnen).",
+    "Anahtar geçersiz ya da süresi dolmuş.": "Der Schlüssel ist ungültig oder abgelaufen.",
+    "Anahtar gizli veri deposunu okuyamıyor (izin: vela-veri, Contents: Read-only).": "Der Schlüssel kann das private Datenrepository nicht lesen (Berechtigung: vela-veri, Contents: Read-only).",
+    "GitHub'a ulaşılamadı; internet bağlantısını denetleyip yeniden dene.": "GitHub nicht erreichbar; Internetverbindung prüfen und erneut versuchen.",
+    "Veri paketi kapalı: anahtar yok": "Datenpaket aus: kein Schlüssel"
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -3588,6 +3603,7 @@
     "Sabit: {} (en iyinin değeri).": "Fest: {1} (Wert der besten Einstellung).",
     "Sağlamlık {}/100 ({}): en iyinin komşuları en iyinin Sharpe'ının ortalama %{}'ini koruyor. 70 ve üstü sağlam, 40 altı kırılgan; bir adım yanında çalışmayan ayar büyük olasılıkla geçmişe uydurulmuştur.": "Robustheit {1}/100 ({2}): Die Nachbarn der besten Einstellung behalten im Schnitt {3} % ihres Sharpe. Ab 70 robust, unter 40 fragil; eine Einstellung, die einen Schritt daneben versagt, ist sehr wahrscheinlich an die Vergangenheit angepasst.",
     "Sağlam bölgenin ortası: {} (Sharpe {}). Tek bir tepe yerine bunu seçmek geçmişe uydurma riskini azaltır.": "Mitte des robusten Bereichs: {1} (Sharpe {2}). Sie statt einer einzelnen Spitze zu wählen senkt das Risiko der Überanpassung.",
-    "🔒 \"Yapay zekayla\" için Gemini anahtarı gerekir: {} dosyasını oluştur, içine GEMINI_API_KEY=... satırını yaz (isteğe bağlı: GEMINI_UCRETLI_API_KEY=...), sonra sayfayı yenile. Anahtar sadece bu bilgisayarda kalır. \"Kendi stratejini yaz\" ve \"Kalıplarla backtest\" anahtarsız çalışır.": "🔒 \"Mit KI\" braucht einen Gemini-Schlüssel: lege die Datei {1} an, schreibe eine Zeile GEMINI_API_KEY=... hinein (optional: GEMINI_UCRETLI_API_KEY=...) und lade dann die Seite neu. Der Schlüssel bleibt nur auf diesem Computer. \"Eigene Strategie schreiben\" und \"Backtest mit Mustern\" funktionieren ohne Schlüssel."
+    "🔒 \"Yapay zekayla\" için Gemini anahtarı gerekir: {} dosyasını oluştur, içine GEMINI_API_KEY=... satırını yaz (isteğe bağlı: GEMINI_UCRETLI_API_KEY=...), sonra sayfayı yenile. Anahtar sadece bu bilgisayarda kalır. \"Kendi stratejini yaz\" ve \"Kalıplarla backtest\" anahtarsız çalışır.": "🔒 \"Mit KI\" braucht einen Gemini-Schlüssel: lege die Datei {1} an, schreibe eine Zeile GEMINI_API_KEY=... hinein (optional: GEMINI_UCRETLI_API_KEY=...) und lade dann die Seite neu. Der Schlüssel bleibt nur auf diesem Computer. \"Eigene Strategie schreiben\" und \"Backtest mit Mustern\" funktionieren ohne Schlüssel.",
+    "Silinemedi: {}": "Löschen nicht möglich: {1}"
   }
 }
