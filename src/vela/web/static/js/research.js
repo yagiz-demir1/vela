@@ -55,7 +55,7 @@ async function openPage() {
 // G-810: aday kaynağı ("gemini", "sablon" ya da G-828 "kendi"); seçim saklanır. Gemini dışında anahtar istenmez.
 const SOURCE_KEY = 'vela.arastirma.kaynak';
 const OWN_CODE_KEY = 'vela.arastirma.kod'; // G-828: kendi yazdığın kod
-const SOURCE_LABELS = { gemini: 'Gemini', sablon: 'Şablon', kendi: 'Kendi' };
+const SOURCE_LABELS = { gemini: 'Gemini', sablon: 'Şablon', kendi: 'Kendi', parametre: 'Parametre' };
 const chosenSource = () => {
   const value = $('arastirma-kaynak').value;
   return value === 'sablon' || value === 'kendi' ? value : 'gemini';
@@ -611,6 +611,16 @@ function openInWorkshop(code) {
     editor.dispatchEvent(new Event('input')); // strateji paneli kodu saklar (G-095)
   }
   showPage(null);
+}
+
+/** G-830: Parametre arama sekmesinden: oturumu ve adayı seçip Strateji fikirlerini açar (rapor, kaydet, final). */
+export function openResearchCandidate(sessionId, candidateId) {
+  stopPolling();
+  ++page.refreshToken;
+  page.sessionId = sessionId;
+  page.selected = candidateId;
+  page.data = null;
+  showPage('arastirma');
 }
 
 export function setupResearchPage() {
