@@ -435,7 +435,8 @@ Gerekçe:
 
 Bilinen sınırlar:
 
-- Ölçüm üç günlük kayda dayanır. Bekleyen başlıklar sınıflanınca (doldurma) komut yeniden çalıştırılır ve sonuç buraya eklenir; N değişirse tek sabit değişir.
+- Ölçüm üç günlük kayda dayanır; doldurmadan sonraki yeniden ölçüm hemen aşağıda. N değişirse tek sabit değişir.
+- Yeniden ölçüm (19.12 akşam, bekleyen başlıklar istem 5 ile sınıflandıktan sonra; 7.709 başlık, 813 olay, model 2.303 başlığı önemli dedi): N = 2: 298 olay, 2.414 başlık, 1.847'sini model de önemli dedi, uyuşma %86,7, modelin hiç işaretlemediği olay 23; N = 3: 187, 2.155, 1.643, %84,8, 8; N = 4: 131, 1.945, 1.467, %83,0, 3. N = 3 kaldı: modelin işaretlemediği olay artık sıfır değil (187'nin 8'i, %4), ama N = 2'de %8; N = 4'te modelin önemli dediklerinin ancak %64'ü kurala giriyor (N = 3'te %71). Başlık başına olay sayısı arttı (0,105; önce 0,083): batch ile sınıflanan başlıklar birbirinin açtığı olayı göremediği için aynı olay birkaç kimliğe bölünmüş olabilir (doğrulanmadı); o zaman kuruluş sayısı düşük çıkar.
 - Bölge yanlılığı (Yağız'ın notu: çok yayın yapan Türkiye ve ABD kayrılabilir): bu örnekte N = 3'te görülmedi (kuralın başlıklarında Türkiye payı %7,0, modelin önemli dediklerinde %7,4; ABD %19,2 ve %17,9). Yalnız Türk kuruluşlarının yazdığı olay N = 2'de 193'ün 34'ü, N = 3'te 138'in 18'i. Bölgeye göre ayrı eşik kapsam dışı.
 - Kural olay anahtarının doğruluğuna bağlıdır: model aynı olaya iki ayrı anahtar yazarsa sayı düşük çıkar. Batch ile sınıflanan bekleyen başlıklar aynı işteki öteki başlıkların açtığı yeni olayları göremez (G-821); kesinti günlerinde sayı düşük kalabilir, ölçüm tekrarlanırken o günlere ayrı bakılır.
 - Tek kuruluşun yazabileceği önemli haber (resmi kurum duyurusu, şirket açıklaması) kurala giremez; modelin işareti bu yüzden de kalır.
@@ -452,3 +453,36 @@ Bilinen sınırlar:
 - Taşınan: sağlamlık haritası (ısı haritası, en iyi çerçeve, sağlam bölge ◆, 0–100 skor, kenar uyarısı). Hesap aynı modül (`validation/robustness.py`); `research/param_map.py` adaylardan tabloyu kurar.
 - 3'ten az işlemli kombinasyon (bütün sembollerde toplam) çalışmıyor sayılır: en iyi ve sağlam bölge seçimine girmez, komşu olarak 0 sayılır, tabloda "İşlem yok"/"Çok az işlem (n)" ve en altta. Neden: işlem yokken para nakitte faiz kazanınca Sharpe çok yüksek çıkabiliyor (Yağız'ın ekranında k=3'te 0 işlemle 8,28). Eşik 3 bir varsayım; veriye göre ayarlanmadı.
 - Taşınmayan: eski taramanın "eğitim diliminde en iyiyi seç, sonraki dilimde ölç" walk-forward'u (her aday için günlük getiri gerekir; adaylar haftalık eğri saklıyor). Adayların yıllık "Kayan pencere" sütunu duruyor. Sunucudaki `/api/strategy/sweep` ve testleri duruyor (pazar kuralı, nakit faizi, maliyet testleri onu kullanıyor); ekrandan çağrılmıyor.
+
+## 19.12: Doldurma bitti; yeni istemler eskisinden doğru, gerçek maliyet plandaki gibi (Yağız'ın 6. maddesi)
+
+Ne yapıldı (Yağız 19.12 "başlayalım", %25'te kontrol isteğiyle): önce tür doğruluğu ölçüldü, sonra bekleyen başlıklar batch ile yeniden sınıflandı, sonra Wikipedia kaydı 2005-01-01'den bugüne batch ile dolduruldu (deneme partisi, %25 kontrolü, kalan üç parti). Sayılar iş özetlerinden ve gizli depodaki kayıt dosyalarından.
+
+Tür doğruluğu (`tur-dogrulugu.csv`; Flex, gemini-3.8-flash):
+
+- Başlıklar, istem 5: 300 başlıkta tam isabet 217, kabul 262 (%87,3). İstem 4: 147 ve 204 (%68). Şart (yeni en az eskisi kadar) sağlandı. En sık kalan karışıklık: "diğer" beklenen başlığa `yorum:beklenti` (6) ve `politika:duzenleme` (3).
+- Wikipedia, istem 2: 200 maddede tam isabet 160, kabul 184 (%92). İlk ölçüm; karşılaştırılacak eski sürüm yok.
+- Sınır: ölçüm aracı iki sete tek Flex süresi ayırır (`accuracy.MODEL_MINUTES` = 10 dk). İkinci sorularla başlık seti 7 istek sürdü, Wikipedia setine 91 sn kaldı ve set ölçülemedi. Şimdilik setler ayrı çalıştırılır (`tur=haber`, `tur=wiki`); kod değişmedi.
+
+Wikipedia kaydı (2005-01-01 → 2026-12-17):
+
+- 8.020 günün hepsi, 114.763 madde. Etiketsiz 30 (%0,03); reddedilen grup, ölü iş ve takılan gün yok.
+- Ön filtre 7.617 madde eledi (%6,6): 2010 öncesinde anahtar kelime listesi %0,85 (sayfada konu başlığı yok), 2010 ve sonrasında konu başlığı %7,7 (Sport, Arts and culture ve benzerleri).
+- Tür payları (elenmeyenler): diğer %24,1, çatışma %12,1, kaza %7,5, salgın %7,0 (çoğu 2020–2021), doğal afet %6,0, terör %5,5, diplomasi %5,0, düzenleme %4,7, seçim %4,6, protesto %4,5. Model maddelerin %19,9'unu önemli dedi.
+- Nadir türler (G-825 ikinci tur): 4.749 maddenin 3.101'i (%65) ikinci cevapta aynı türü aldı, 1.648'i "belirsiz" yazıldı (bütün maddelerin %1,4'ü). Örneklere göre belirsizlerin çoğu sınırda haber: aday gösterme, bakan olmayan görevlilerin istifası, hükümet kurma görüşmeleri.
+
+Başlıklar:
+
+- Eski istemle sınıflanmış 7.508 başlık batch ile istem 5'e geçti (77 istek). Nadir tür alan 93 başlığın 20'si doğrulandı, 73'ü "belirsiz" (%78; Wikipedia'da %35). Belirsizlerin çoğu bir hükümet değişikliğinin ardından gelen haberler (atama, yorum, istifa çağrısı). Kural Yağız'ın tarifi gibi çalışıyor; oran canlı taramalarda da yüksek kalırsa bu türlerin istem örnekleri gözden geçirilir.
+- Kayıtta ön filtrenin elediği başlık 285 / 8.069 (%3,5; filtre 19.12'den beri yeni satırlara uygulanıyor).
+
+Maliyet (harcama defterleri; plandaki tahmin doldurma için yaklaşık 10 $):
+
+- Wikipedia doldurması 10,32 $ (1.219 istek, ikinci tur dahil); 1.000 madde başına yaklaşık 0,09 $.
+- Başlıkların yeniden sınıflanması 1,15 $ (tek seferlik), doğruluk ölçümü 0,08 $, taramalar 0,04 $. Aralık toplamı 11,58 $.
+
+Gözlemler:
+
+- Batch sırası: Google aynı anda 8 işten fazlasını (yaklaşık 3 milyon belirteç) kabul etmedi (429 "quota"). Kalan günler sonraki çalışmada gitti, kayıp olmadı; o çalışmalar tasarım gereği kırmızı bitti.
+- Batch beklenenden hızlı: 50 istekli işler 1,5 saatten kısa sürede, ikinci tur işleri dakikalar içinde bitti (sınır 24 saat).
+- Flex öğleden sonra ve akşam yavaş: 14:14 ve 18:15 UTC taramalarında 3 dakikalık süre doldu; yeni başlıklar (41 ve 176) bekleyen kaldı, sonraki taramada batch'e gitti, tarama kırmızı bitti. Sürerse `HABER_MODEL_DAKIKA` büyütülür (Actions dakikası harcar).
