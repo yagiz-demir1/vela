@@ -770,8 +770,8 @@ def test_main_does_nothing_when_the_filter_rules_cannot_be_read(tmp_path, monkey
 
 
 class Rounds:
-    """Sahte model: her çağrıda sıradaki sözlüğü kullanır (cümledeki kelime → tür; yoksa "diger"); sözlük yerine hata
-    verilmişse o çağrı hata verir."""
+    """Sahte model: her çağrıda sıradaki sözlüğü kullanır (cümledeki kelime → tür; yoksa "diger"; tür None ise o
+    maddeye satır dönmez); sözlük yerine hata verilmişse o çağrı hata verir."""
 
     model = "gemini-test"
 
@@ -783,9 +783,10 @@ class Rounds:
         kinds = self.rounds[min(len(self.prompts), len(self.rounds)) - 1]
         if isinstance(kinds, Exception):
             raise kinds
-        return json.dumps([{"n": int(number), "region": "dunya", "important": False,
-                            "type": next((kind for word, kind in kinds.items() if word in sentence), events.OTHER)}
-                           for number, _, _, sentence in LINE.findall(prompt)])
+        found = [(int(number), next((kind for word, kind in kinds.items() if word in sentence), events.OTHER))
+                 for number, _, _, sentence in LINE.findall(prompt)]
+        return json.dumps([{"n": number, "region": "dunya", "important": False, "type": kind}
+                           for number, kind in found if kind is not None])
 
 
 def test_items_with_a_rare_type_are_asked_twice_and_a_different_second_answer_is_stored_as_unsure(tmp_path):
@@ -812,3 +813,11 @@ def test_days_are_not_written_when_the_second_question_fails(tmp_path):
     assert "model yok" in summary["error"] and wiki_log.read_manifest(tmp_path)["files"] == {}
     again = _run(tmp_path, Rounds({"prime minister": "siyaset:hukumet"}))  # sonraki çalışma günleri yeniden sorar
     assert again["days"] == 2 and again["unsure"] == 0
+
+
+def test_item_missing_from_the_second_answer_is_not_stored_as_unsure(tmp_path):
+    model = Rounds({"prime minister": "siyaset:hukumet", "bankruptcy": "finans:banka"},
+                   {"prime minister": "siyaset:hukumet", "bankruptcy": None})  # ikinci cevapta Lehman satırı yok
+    summary = _run(tmp_path, model)
+    assert summary["failed"] == 1 and summary["days"] == 0 and summary["unsure"] == 0  # çelişki yok: gün yeniden sorulur
+    assert "ikinci" in summary["error"] and wiki_log.read_manifest(tmp_path)["files"] == {}

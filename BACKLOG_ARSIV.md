@@ -6049,6 +6049,7 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 - İkinci istek yalnız nadir tür alan satırları taşır; böyle satır yoksa ek istek gitmez (`test_only_headlines_with_a_rare_type_are_asked_a_second_time`, `test_items_with_a_rare_type_are_asked_twice_and_a_different_second_answer_is_stored_as_unsure`)
 - İki cevap aynıysa tür kalır; farklıysa "belirsiz" yazılır, satır o nadir türle olay sayılmaz ve yeniden sorulmaz (`test_headline_whose_two_answers_differ_is_stored_as_unsure_and_is_not_an_event`)
 - İkinci soru cevapsız kalırsa nadir tür alan başlıklar bekler, ilk cevabın öteki satırları yazılır; yeniden sınıflamada eski satır değişmez (`test_rare_headlines_wait_when_the_second_question_fails_and_the_other_answers_are_kept`, `test_old_row_keeps_its_state_when_the_second_question_fails_during_reclassification`); Wikipedia'da o günler yazılmaz (`test_days_are_not_written_when_the_second_question_fails`)
+- İkinci cevapta satırı bulunmayan başlık ya da madde "belirsiz" yazılmaz: başlık bekler, Wikipedia günü yeniden sorulur (`test_rare_headline_missing_from_the_second_answer_waits_instead_of_becoming_unsure`, `test_item_missing_from_the_second_answer_is_not_stored_as_unsure`)
 - Doğruluk ölçümü de ikinci soruyu sorar; cevapsız kalırsa ölçüm hata verir (`test_headlines_are_asked_with_the_scan_prompt_and_scored`, `test_headline_measurement_fails_when_the_second_question_gets_no_answer`)
 - Haber arşivi "belirsiz" satırı kendi adıyla listeler ve süzer (`test_unsure_rows_are_listed_and_filtered_under_their_own_title`)
 

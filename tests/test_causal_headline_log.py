@@ -1579,8 +1579,8 @@ def test_main_scans_without_the_filter_and_turns_red_when_the_rule_file_cannot_b
 
 
 class Rounds:
-    """Sahte model: her çağrıda sıradaki sözlüğü kullanır (başlıktaki kelime → tür; yoksa "diger"); sözlük yerine hata
-    verilmişse o çağrı hata verir. Son sözlük sonraki çağrılarda da geçerlidir."""
+    """Sahte model: her çağrıda sıradaki sözlüğü kullanır (başlıktaki kelime → tür; yoksa "diger"; tür None ise o başlığa
+    satır dönmez); sözlük yerine hata verilmişse o çağrı hata verir. Son sözlük sonraki çağrılarda da geçerlidir."""
 
     def __init__(self, *rounds):
         self.prompts, self.rounds = [], rounds
@@ -1590,9 +1590,10 @@ class Rounds:
         kinds = self.rounds[min(len(self.prompts), len(self.rounds)) - 1]
         if isinstance(kinds, Exception):
             raise kinds
+        found = [(number, next((kind for word, kind in kinds.items() if word in title.lower()), "diger"))
+                 for number, title in enumerate(_asked_titles(prompt), start=1)]
         return json.dumps([{"n": number, "region": "dunya", "important": True, "summary": "Özet.", "event": "",
-                            "type": next((kind for word, kind in kinds.items() if word in title.lower()), "diger")}
-                           for number, title in enumerate(_asked_titles(prompt), start=1)])
+                            "type": kind} for number, kind in found if kind is not None])
 
 
 def _asked_titles(prompt):
@@ -1622,6 +1623,7 @@ def test_headline_whose_two_answers_differ_is_stored_as_unsure_and_is_not_an_eve
     oil = rows.loc["Petrol sert düştü"]
     assert oil["type"] == events.UNSURE == "belirsiz"  # ikinci cevap "diger": banka batması yazılmaz
     assert oil["prompt_version"] == headline_log.PROMPT_VERSION and oil["model"] == "gemini-test"  # yeniden sorulmaz
+    assert oil["important"] == "1" and oil["region"] == "dunya"  # belirsiz olan türdür: önem ve bölge ilk cevaptan kalır
     assert summary["unsure"] == 1
     assert events.UNSURE not in {row["type"] for row in events.catalog()}  # katalogda yok: model veremez, olay sayılmaz
     stored = {"rows": headline_log.load(tmp_path / headline_log.FILE)}
@@ -1629,6 +1631,16 @@ def test_headline_whose_two_answers_differ_is_stored_as_unsure_and_is_not_an_eve
     assert "FED RAISES RATES BY 25 BP" in shown and "Petrol sert düştü" not in shown
     again = headline_log.update(tmp_path, model, fetch=_fetch, today=NOW + pd.Timedelta(hours=4), feeds=FEEDS)
     assert again["new"] == 0 and len(model.prompts) == 2
+
+
+def test_rare_headline_missing_from_the_second_answer_waits_instead_of_becoming_unsure(tmp_path):
+    model = Rounds({"fed": "siyaset:darbe", "petrol": "finans:banka"}, {"fed": "siyaset:darbe", "petrol": None})
+    summary = headline_log.update(tmp_path, model, fetch=_fetch, today=NOW, feeds=FEEDS, model="gemini-test")
+    rows = _all(tmp_path).set_index("title")
+    assert rows.loc["FED RAISES RATES BY 25 BP", "type"] == "siyaset:darbe"  # ikinci cevabı gelen satır yazılır
+    oil = rows.loc["Petrol sert düştü"]
+    assert (oil["type"], oil["prompt_version"]) == ("", headline_log.WAITING)  # cevap yok: çelişki de yok, bekler
+    assert summary["unsure"] == 0 and summary["waiting"] == 1 and "ikinci" in summary["model_error"]
 
 
 def test_rare_headlines_wait_when_the_second_question_fails_and_the_other_answers_are_kept(tmp_path):

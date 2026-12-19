@@ -204,16 +204,18 @@ def _rows(items: list[dict], answer: str, codes: list[str], model: str, skipped:
 
 
 def _confirm(ask: Callable[..., str], rows: list[dict], catalog: list[dict], codes: list[str]) -> None:
-    """G-818: nadir tür (`events.RARE`) alan maddeler, yalnız onlar, ikinci kez sorulur; ikinci cevap aynı türü
-    vermezse tür `events.UNSURE` olur (satırlar yerinde değişir). Nadir tür alan yoksa istek gitmez. İkinci cevapta
-    hiçbir geçerli satır yoksa ValueError: çağıranın günleri yazılmaz, yeniden sorulur."""
+    """G-818: nadir tür (`events.RARE`) alan maddeler, yalnız onlar, ikinci kez sorulur; ikinci cevap başka bir tür
+    verirse tür `events.UNSURE` olur (satırlar yerinde değişir; bölge ve önem ilk cevaptan kalır). Nadir tür alan yoksa
+    istek gitmez. İkinci cevapta bir maddenin geçerli satırı yoksa ValueError (cevap yok, çelişki de yok): çağıranın
+    günleri yazılmaz, yeniden sorulur."""
     rare = [row for row in rows if row["type"] in events.RARE]
     if not rare:
         return
     items = [{"day": row["date"], "category": row["category"], "text": row["text"]} for row in rare]
     second = parse_answer(propose.call(ask, build_prompt(items, catalog), schema(codes)), len(items), set(codes))
-    if not any(label["type"] for label in second):
-        raise ValueError(f"ikinci soruda {len(items)} maddenin hiçbiri etiketlenmedi")
+    missing = sum(1 for label in second if not label["type"])
+    if missing:
+        raise ValueError(f"ikinci soruda {len(items)} maddenin {missing} tanesi etiketlenmedi")
     for row, label in zip(rare, second, strict=True):
         if label["type"] != row["type"]:
             row["type"] = events.UNSURE

@@ -266,24 +266,23 @@ def parse(text: str, rows: list[dict], codes: set[str]) -> tuple[list[dict], int
 
 def _confirm(ask: Callable[..., str], got: list[dict], catalog: list[dict], codes: list[str], moment) -> None:
     """G-818: nadir tür (`events.RARE`) alan başlıklar, yalnız onlar, ikinci kez sorulur (açık olay listesi olmadan);
-    ikinci cevap aynı türü vermezse tür `events.UNSURE` olur. Nadir tür alan yoksa istek gitmez. İkinci istek hata
-    verirse ya da cevabında hiçbir geçerli satır yoksa o satırlar `late` alanını alır (hata metni): çağıran onları
-    yazmaz, bekletir (ilk cevabın öteki satırları yazılır)."""
+    ikinci cevap başka bir tür verirse tür `events.UNSURE` olur (bölge, önem ve olay anahtarı ilk cevaptan kalır). Nadir
+    tür alan yoksa istek gitmez. İkinci cevabı olmayan satır (istek hata verdi ya da cevapta o başlığın geçerli satırı
+    yok) `late` alanını alır (neden): çağıran onu yazmaz, bekletir; ilk cevabın öteki satırları yazılır."""
     rare = [row for row in got if row["type"] in events.RARE]
     if not rare:
         return
     again = [{"n": number, "date": row["date"], "source": row["source"], "title": row["title"], "url": row["url"]}
              for number, row in enumerate(rare, start=1)]
+    reason, second = "ValueError: ikinci cevapta bu başlığın satırı yok", [{"type": ""}] * len(rare)
     try:
         second = parse(ask_module._call(ask, build_prompt(again, catalog, moment), schema(codes)), again, set(codes))[0]
-        if not any(row["type"] for row in second):
-            raise ValueError("ikinci soruda hiçbir geçerli satır yok")
     except Exception as error:  # noqa: BLE001 — ilk cevabın parası ödendi: öteki satırlar bu yüzden atılmaz
-        for row in rare:
-            row["late"] = f"{type(error).__name__}: {error}"[:300]
-        return
+        reason = f"{type(error).__name__}: {error}"[:300]
     for row, check in zip(rare, second, strict=True):
-        if check["type"] != row["type"]:
+        if not check["type"]:
+            row["late"] = reason
+        elif check["type"] != row["type"]:
             row["type"] = events.UNSURE
 
 
