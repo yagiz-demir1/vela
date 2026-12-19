@@ -5963,3 +5963,18 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Kapsam dışı:** Yeni başlıkların sınıflanması (Flex, G-814); Wikipedia kaydı (G-815); ön filtre (G-816).
 
 **Örnek girdi → çıktı:** 1.735 bekleyen başlıkla `python -m vela.causal.headline_log --klasor kayit --katman flex --bekleyen batch` → özet `batch.sent` 1.735, `stale` 1.735; cevap geldikten sonraki tarama → `batch.collected` 1.735, `reclassified` 1.735, `stale` 0
+
+## [x] G-816: Açıkça ilgisiz başlıklar modele gönderilmez (ön filtre) (Yağız 18.12)
+
+**Hedef:** Spor, magazin, hava durumu, yaşam tarzı ve kültür-sanat başlıkları modele gitmez; kayıtta türsüz ve "elendi (filtre)" işaretiyle durur (silinmez; G-786'daki "her başlık genel kayıtta" kuralı bozulmaz). Wikipedia maddeleri görev boyu yüzünden G-822'ye ayrıldı.
+
+**Bitme şartı (test):**
+- Elenen başlık genel kayda girer, türü boştur, işareti "elendi (filtre)"dir; modele giden istemde ve önemli kayıtta yoktur (`tests/test_causal_headline_log.py::test_filtered_headline_is_stored_untyped_with_the_mark_and_never_reaches_the_model`); bekleyen ve eski sürüm satırlar da yeniden sorulmadan önce süzülür, canlı yolda ve batch'te (`::test_waiting_and_old_version_rows_are_filtered_before_they_are_asked_again`)
+- Kurallar tek dosyadadır (`veri/haber/on_filtre.csv`): bağlantının bölüm adı ve başlıktaki anahtar kelime; biçime uymayan kural reddedilir (`tests/test_causal_prefilter.py::test_url_section_and_title_keyword_name_the_topic_and_other_headlines_pass`, `::test_rule_file_with_an_unknown_topic_or_field_or_an_unfolded_pattern_is_refused`, `::test_repo_rule_file_covers_the_five_topics_and_lets_market_news_through`); kural dosyası okunamıyorsa tarama filtresiz sürer ve kırmızı biter (`tests/test_causal_headline_log.py::test_main_scans_without_the_filter_and_turns_red_when_the_rule_file_cannot_be_read`)
+- Ölçüm komutu, filtrenin mevcut kayıtta eleyeceği satır oranını ve modelin "önemli" dediklerinden eleyeceği oranı verir; ikincisi %1'i geçerse kırmızı biter (`::test_measure_gives_the_share_of_all_rows_and_of_the_rows_the_model_called_important`, `tests/test_causal_headline_log.py::test_main_filters_with_the_repo_rules_and_can_measure_them_on_the_record`). Gerçek arşivde (19.12, 7.488 satır): elenen 255 satır (%3,4); modelin önemli dediği 1.752 başlıktan 3'ü (%0,17)
+
+**Dokunulacak dosyalar:** `src/vela/causal/prefilter.py` (yeni), `veri/haber/on_filtre.csv` (yeni), `src/vela/causal/headline_log.py`, `tests/test_causal_prefilter.py` (yeni), `tests/test_causal_headline_log.py`
+
+**Kapsam dışı:** Wikipedia maddeleri (G-822); istemin değişmesi (G-817); elenenlerin programda gösterilmesi.
+
+**Örnek girdi → çıktı:** `prefilter.category("x", "https://www.aa.com.tr/tr/spor/super-lig/123")` → `"spor"`; `python -m vela.causal.headline_log --klasor kayit --filtre-olc` → `{"rows": 7488, "filtered": 255, "share": 0.0341, "important": 1752, "important_filtered": 3, "important_share": 0.0017, "ok": true, …}`

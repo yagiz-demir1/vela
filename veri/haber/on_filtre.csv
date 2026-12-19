@@ -1,0 +1,106 @@
+konu,alan,kalip
+spor,adres,sport
+spor,adres,sports
+spor,adres,spor
+spor,adres,football
+spor,adres,futbol
+spor,adres,soccer
+spor,adres,cricket
+spor,adres,tennis
+spor,adres,tenis
+spor,adres,golf
+spor,adres,f1
+spor,adres,formula-1
+spor,adres,formula1
+spor,adres,motorsport
+spor,adres,rugby
+spor,adres,basketball
+spor,adres,basketbol
+spor,adres,voleybol
+spor,adres,boxing
+spor,adres,nba
+spor,adres,nfl
+magazin,adres,magazin
+magazin,adres,celebrity
+magazin,adres,celebrities
+magazin,adres,showbiz
+magazin,adres,entertainment
+yasam,adres,lifestyle
+yasam,adres,lifeandstyle
+yasam,adres,life-style
+yasam,adres,travel
+yasam,adres,seyahat
+yasam,adres,food
+yasam,adres,yemek
+yasam,adres,fashion
+yasam,adres,fashion-beauty
+yasam,adres,moda
+yasam,adres,wellness
+kultur,adres,culture
+kultur,adres,kultur
+kultur,adres,kultur-sanat
+kultur,adres,arts
+kultur,adres,arts-culture
+kultur,adres,art-design
+kultur,adres,artanddesign
+kultur,adres,film
+kultur,adres,film-tv
+kultur,adres,music
+kultur,adres,music-stage
+kultur,adres,muzik
+kultur,adres,books
+kultur,adres,kitap
+kultur,adres,sinema
+kultur,adres,sanat
+kultur,adres,stage
+kultur,adres,tv-and-radio
+spor,baslik,premier league
+spor,baslik,champions league
+spor,baslik,europa league
+spor,baslik,conference league
+spor,baslik,league cup
+spor,baslik,la liga
+spor,baslik,serie a
+spor,baslik,bundesliga
+spor,baslik,super lig
+spor,baslik,super ligi*
+spor,baslik,sampiyonlar ligi*
+spor,baslik,avrupa ligi*
+spor,baslik,world cup qualifier*
+spor,baslik,grand prix
+spor,baslik,grand slam
+spor,baslik,wimbledon
+spor,baslik,australian open
+spor,baslik,heavyweight champion*
+spor,baslik,tennis
+spor,baslik,cricket
+spor,baslik,rugby
+spor,baslik,derbi*
+spor,baslik,golle
+spor,baslik,teknik direktor*
+spor,baslik,milli takim*
+magazin,baslik,yayin akisi
+magazin,baslik,hangi diziler var
+magazin,baslik,unlu sarkici*
+magazin,baslik,unlu oyuncu*
+magazin,baslik,unlu sunucu*
+magazin,baslik,unlu manken*
+hava,baslik,hava durumu
+hava,baslik,hava nasil olacak
+hava,baslik,hava tahmin*
+hava,baslik,weather forecast*
+hava,baslik,meteoroloji*
+hava,baslik,kar tatili
+yasam,baslik,horoscope*
+yasam,baslik,burc yorum*
+yasam,baslik,gunluk burc*
+yasam,baslik,astroloji*
+yasam,baslik,yemek tarif*
+yasam,baslik,recipes
+kultur,baslik,film festival*
+kultur,baslik,book fair
+kultur,baslik,kitap fuari*
+kultur,baslik,art exhibition*
+kultur,baslik,sergisi
+kultur,baslik,box office
+kultur,baslik,ballet
