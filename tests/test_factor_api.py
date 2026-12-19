@@ -241,3 +241,41 @@ def test_end_after_the_final_boundary_is_clipped_and_bad_ranges_are_refused(make
     assert any("final" in note.lower() and "kırpıldı" in note for note in body["notes"])
     assert post(client, start="2022-01-01", end="2021-01-01").status_code == 400
     assert post(client, start="2024-06-01").status_code == 400  # geliştirme döneminde veri yok
+
+
+# --- G-850 (Yağız 19.12: "daha çok güncel olana göre sonuç istiyorum, geriye dönük olmasın") ----------------------
+
+def current(client, **body):
+    payload = {"universe": "Bankalar", "factor": "roe", "n": 2, **body}
+    return client.post("/api/factor/current", json=payload, headers=OWN)
+
+
+def test_current_ranking_uses_todays_ratio_and_is_not_a_backtest(make, tmp_path):
+    client, db = make()
+    response = current(client)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["best"] == ["GARAN.IS", "AKBNK.IS"] and body["worst"] == ["YKBNK.IS", "ISCTR.IS"]
+    rows = body["rows"]
+    assert [row["symbol"] for row in rows] == ["GARAN.IS", "AKBNK.IS", "ISCTR.IS", "YKBNK.IS"]  # iyiden kötüye
+    assert [row["rank"] for row in rows] == [1, 2, 3, 4]
+    assert rows[0]["value"] == pytest.approx(16.0) and rows[0]["day"] == "2025-12-31"  # verinin son günü
+    assert rows[0]["close"] > 0 and body["day"] == "2025-12-31" and body["direction"] == "yuksek"
+    assert rows[0]["period"] == "2023-12-31"  # sahte tabloların son çeyreği (açıklanmış)
+    assert "veri" in body and len(body["veri"]["imza"]["finansal"]) == 8
+    assert count_trials(db, "gelistirme", source="ekran") == 0  # test değil: deneme sayılmaz
+    low = current(client, direction="dusuk").json()
+    assert low["best"] == ["YKBNK.IS", "ISCTR.IS"]
+
+
+def test_current_ranking_leaves_out_stocks_without_ratio_or_with_old_data(make):
+    LOSS_FROM["YKBNK.IS"] = "2023-03-31"  # son 4 çeyrek zarar: F/K yok
+    ENDS["ISCTR.IS"] = "2024-06-03"  # borsadan çıktı: verisi eski
+    client, _ = make()
+    body = current(client, factor="fk").json()
+    symbols = [row["symbol"] for row in body["rows"]]
+    assert "YKBNK.IS" not in symbols and "ISCTR.IS" not in symbols
+    assert body["missing"]["YKBNK.IS"] and "2024-06-03" in body["missing"]["ISCTR.IS"]
+    assert current(client, factor="yok").status_code == 400
+    assert client.post("/api/factor/current", json={"universe": "Bankalar", "factor": "roe"},
+                       headers={"Origin": "http://baska.site"}).status_code == 403

@@ -13,12 +13,17 @@ kötü N hisseyi eşit ağırlıkla tut, dönem başında yeniden dengele; liste
 - G-840 (Yağız 19.12, iki bilgisayarda aynı ayarla farklı sonuç): cevapta `veri` (hisselerin finansal veri kaynağı,
   Yahoo'ya düşenler, veri paketi/anahtar durumu) ve fiyat ile oran tablolarının kısa imzası döner. İki bilgisayarda
   imzalar aynıysa sonuç da aynıdır; değilse farkın nedeni kaynak satırında görünür.
+- G-850 (Yağız 19.12, "güncel olana göre sonuç, geriye dönük olmasın"): `POST /api/factor/current`
+  `{"universe", "factor", "direction"?, "n"}` listenin bugünkü üyelerini her hissenin son günündeki (bilinen son
+  bilançoyla) orana göre sıralar. Test değildir: deneme sayılmaz, portföy hesabı yoktur. Son verisi listenin en
+  yeni gününden `STALE_DAYS` günden eski olan hisse (ör. borsadan çıkmış) ve oranı olmayan hisse sıralanmaz.
 - Maliyet (sabit, piyasaya göre, hacme göre), ölçüm para birimi ve nakit faizi varsayımları portföy hesabındaki
   yardımcılarla; açığa satış, ödünç ve tavan/taban kuralı yok (sadece alım, ayda bir işlem).
 """
 
 import hashlib
 import re
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from typing import Callable, Literal
 
@@ -38,7 +43,7 @@ from vela.web.assumptions import Assumptions, cost_note, measured, portfolio_cos
 from vela.web.benchmarks import market_index
 from vela.web.portfolio_measure import measured_frame, period_cash, period_inflation, portfolio_currencies, summary_metrics
 from vela.web.real_returns import real_return
-from vela.web.universe import load_development, universe
+from vela.web.universe import load_development, read_frame, universe
 
 MAX_SYMBOLS = 700  # S&P 500 ve eski üyeleri sığsın
 MAX_N = 50
@@ -46,6 +51,15 @@ READ_WORKERS = 8  # finansal tablolar sembol başına ayrı istek: aynı anda ok
 LOWER_IS_BETTER = {"fk", "pddd", "fd_favok", "borc_ozk"}  # ucuzluk ve borç: küçük olan iyi sayılır
 LOSS_EMPTY = {"fk", "fd_favok"}  # zarar (ya da negatif FAVÖK) varken oran yok
 FEW_PERIODS = 24
+STALE_DAYS = 10  # G-850: son verisi bundan eski hisse güncel sıralamaya girmez
+
+
+class FactorCurrent(BaseModel):
+    """Güncel sıralama isteği (G-850)."""
+    universe: str = Field(min_length=1, max_length=80)
+    factor: str = Field(min_length=1, max_length=40)
+    direction: Literal["dusuk", "yuksek"] | None = None
+    n: int = Field(default=10, ge=1, le=MAX_N)
 
 
 class FactorTest(BaseModel):
@@ -142,13 +156,61 @@ def _day(value) -> str:
 
 def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame], results_db: str,
                            check_own_page: Callable[[Request], None],
-                           prefetch: Callable[[list[str]], None] = lambda symbols: None) -> None:
+                           prefetch: Callable[[list[str]], None] = lambda symbols: None,
+                           last_period: Callable[[str, date], str | None] = lambda symbol, day: None) -> None:
     """Faktör testi yollarını ekler. read_daily(sembol): günlük mumlar (finansal veri istenmişse `fin_*` sütunlarıyla)."""
 
     @app.get("/api/factor/ratios")
     def factor_ratios() -> list[dict]:
         return [{"key": key, "title": title, "unit": unit, "lower_better": key in LOWER_IS_BETTER}
                 for key, (title, unit) in fundamentals_pit.RATIOS.items()]
+
+    @app.post("/api/factor/current")
+    def factor_current(request: Request, body: FactorCurrent) -> dict:  # async değil: veri indirme bekletmesin
+        check_own_page(request)
+        if body.factor not in fundamentals_pit.RATIOS:
+            raise HTTPException(400, f"Bilinmeyen finansal oran: {body.factor}")
+        column = fundamentals_pit.COLUMN_PREFIX + body.factor
+        direction = body.direction or ("dusuk" if body.factor in LOWER_IS_BETTER else "yuksek")
+        symbols = sorted(universe(body.universe).current)  # bugünkü üyeler
+        if len(symbols) > MAX_SYMBOLS:
+            raise HTTPException(400, f"Güncel sıralama en fazla {MAX_SYMBOLS} sembolle yapılır ({len(symbols)}).")
+        prefetch(symbols)
+        with ThreadPoolExecutor(max_workers=READ_WORKERS) as pool:
+            results = list(pool.map(lambda s: read_frame(
+                lambda symbol: fundamentals_pit.run_with(True, read_daily, symbol), s), symbols))
+        frames = {s: f for s, (f, reason) in zip(symbols, results) if not reason}
+        missing = {s: reason for s, (f, reason) in zip(symbols, results) if reason}
+        if not frames:
+            raise HTTPException(502, "Hiçbir sembolün verisi yüklenemedi.")
+        newest = max(f.index[-1] for f in frames.values())
+        rows, warnings = [], {}
+        for symbol, frame in frames.items():
+            warnings[symbol] = list(frame.attrs.get("veri_uyarilari", []))
+            last = frame.index[-1]
+            if (newest - last).days > STALE_DAYS:
+                missing[symbol] = f"Son verisi {_day(last)} tarihinde: güncel değil."
+                continue
+            value = frame[column].iloc[-1] if column in frame else np.nan
+            if not np.isfinite(value):
+                missing[symbol] = "Bu oran bugün yok (finansal veri yok ya da zarar/negatif)."
+                continue
+            rows.append({"symbol": symbol, "value": float(value), "day": _day(last),
+                         "close": finite_or_none(frame["close"].iloc[-1]),
+                         "period": last_period(symbol, last.date())})  # oranın dayandığı son bilanço dönemi
+        lower_better = direction == "dusuk"
+        rows.sort(key=lambda row: (row["value"] if lower_better else -row["value"], row["symbol"]))
+        for rank, row in enumerate(rows, 1):
+            row["rank"] = rank
+        names = [row["symbol"] for row in rows]
+        values = pd.DataFrame({row["symbol"]: [row["value"]] for row in rows}, index=[newest])
+        closes = pd.DataFrame({row["symbol"]: [row["close"]] for row in rows}, index=[newest], dtype=float)
+        data = data_summary(warnings, frames.keys(), closes, values)
+        return {"factor": body.factor, "title": fundamentals_pit.RATIOS[body.factor][0],
+                "unit": fundamentals_pit.RATIOS[body.factor][1], "direction": direction, "n": body.n,
+                "universe": body.universe, "day": _day(newest), "rows": rows,
+                "best": names[:body.n], "worst": names[::-1][:body.n],
+                "missing": dict(sorted(missing.items())), "veri": data, "notes": data_notes(data)}
 
     @app.post("/api/strategy/factor")
     def strategy_factor(request: Request, body: FactorTest) -> dict:  # async değil: test sunucuyu bekletmesin

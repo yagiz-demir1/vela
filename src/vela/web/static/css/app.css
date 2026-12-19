@@ -827,6 +827,9 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .faktor-formu { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; } /* G-390 */
 #faktor-tablosu td.sol, #faktor-tablosu th:first-child { text-align: left; }
 #faktor-tablosu th, #faktor-tablosu td { padding: 5px 8px; }
+#faktor-guncel-tablosu td.sol, #faktor-guncel-tablosu th:nth-child(2) { text-align: left; } /* G-850 */
+#faktor-guncel-tablosu th, #faktor-guncel-tablosu td { padding: 4px 8px; }
+#faktor-guncel { margin-bottom: 12px; }
 #portfoy-korelasyon td.portfoy-korelasyon-hucre { text-align: center; min-width: 48px; }
 .portfoy-grafigi { flex: 0 0 220px; min-height: 220px; border: 1px solid var(--kenar); }
 .portfoy-grafigi[hidden] { display: none; }

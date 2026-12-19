@@ -457,7 +457,8 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     register_portfolio_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page,
                               runner=research_runner, prefetch=prefetch_daily)  # 07.12: portföy testi ve korelasyon
     register_factor_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page,
-                           prefetch=prefetch_daily)  # G-390: finansal orana göre sıralanan hisse portföyü
+                           prefetch=prefetch_daily,
+                           last_period=lambda symbol, day: fundamentals_pit.last_period(symbol, day, fundamentals_cache))  # G-390: finansal orana göre sıralanan hisse portföyü
     register_history_routes(app, results_db=results_db, check_own_page=check_own_page)
     register_quote_routes(app, read_daily=read_daily, prefetch=prefetch_daily)
     register_market_routes(app, read_daily=read_daily, prefetch=prefetch_daily)  # 06.12: piyasa özeti
