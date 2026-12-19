@@ -276,3 +276,12 @@ def test_every_news_event_type_title_is_translated():
     assert len(titles) >= 30
     for dictionary in (load_dictionary()["exact"], load_german()["exact"]):
         assert [title for title in titles if title not in dictionary] == []
+
+
+def test_news_history_titles_of_proxy_types_are_translated():
+    """G-881: vekilli türlerin haber geçmişi ayrı türdür; başlıkları da iki sözlükte olmalı."""
+    from vela.causal import events
+
+    titles = [events.GEOPOLITICS[f"{code}{events.NEWS_TWIN_SUFFIX}"] for code in events.NEWS_TWINS]
+    for dictionary in (load_dictionary()["exact"], load_german()["exact"]):
+        assert [title for title in titles if title not in dictionary] == []

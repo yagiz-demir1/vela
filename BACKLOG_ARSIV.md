@@ -6344,3 +6344,16 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Dokunulacak dosyalar:** `src/vela/causal/effect_pack.py`, `src/vela/data/panel.py`, ilgili testler
 
 **Kapsam dışı:** Eksik başlıkların başka kaynaktan tamamlanması.
+
+## [x] G-881: Vekilli türlerin haber geçmişi ayrı türdür
+
+**Hedef:** Çatışma, tehdit, yumuşama ve yaptırımda vekil tür (GPR/GDELT) olduğu gibi kalır; haber ve Wikipedia olayları `jeopolitik:<kod>_haber` türüne ("… (Wikipedia ve haber)") yazılır. İki geçmiş karışmaz, İlişki istatistiğinde ikisi de seçilebilir (Yağız 19.12, önerilen seçenek).
+
+**Bitme şartı (test):**
+- `haber:jeopolitik:<kod>` sütunu ayrı türde olay üretir; vekil türün olayları değişmez; notu haber notudur.
+- Haber sınıflaması temel kodu kullanır (`_haber` kodu sınıflama listesinde yok).
+- Başlıklar iki sözlükte var.
+
+**Dokunulacak dosyalar:** `src/vela/causal/events.py`, `src/vela/causal/workspace.py` (tablo sürümü 8), `src/vela/web/static/i18n/{en,de}.json`, ilgili testler
+
+**Kapsam dışı:** Vekil serilerin değiştirilmesi ya da kaldırılması.

@@ -208,3 +208,14 @@ def test_scan_gap_days_without_events_are_blank_not_zero(dirs):
     assert panel.news_gap_days(table) == 1
     same = panel.build(PRICES, start="2026-03-02", news=news, **dirs)  # boşluk kaydı yok: eskisi gibi
     assert same["haber:siyaset:secim"].tolist() == [0.0, 1.0, 0.0, 0.0] and panel.news_gap_days(same) == 0
+
+
+def test_news_events_of_proxy_types_get_their_own_news_column():
+    """G-881: haber kaydındaki `jeopolitik:catisma` olayları tabloda `haber:jeopolitik:catisma` sütununa girer (vekil
+    GPR sütunu değişmez)."""
+    days = pd.bdate_range("2026-03-02", periods=5)
+    news = pd.DataFrame({"date": ["2026-03-03", "2026-03-03", "2026-03-05"],
+                         "type": ["jeopolitik:catisma", "jeopolitik:yaptirim", "jeopolitik:catisma"]})
+    counts = panel._news_counts(news, days)
+    assert list(counts["haber:jeopolitik:catisma"]) == [0.0, 1.0, 0.0, 1.0, 0.0]
+    assert list(counts["haber:jeopolitik:yaptirim"]) == [0.0, 1.0, 0.0, 0.0, 0.0]
