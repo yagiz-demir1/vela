@@ -15,18 +15,6 @@ Onaylanan ekran taslağında üç ekran var: grafik ve atölye, yapay zeka araş
 
 Yağız 19.12: "strateji atölyesinde kendimiz stratejimizi yapay zekâ dışında yazabilelim; test edilecek sembol olarak hisseler, vadelilerin kendisini seçebilelim; çapraz test ve strateji fikirleri arasına kurduğumuz stratejinin değerlerini istediğimiz aralıklarla değiştirerek ideal sayıları bulalım."
 
-## [ ] G-828: Strateji fikirlerinde "Kendi yazdığım strateji" aday kaynağı (yapay zekâsız)
-
-**Hedef:** Kullanıcı kendi Python stratejisini yazar ya da kayıtlı stratejisini yükler; seçilen sembollerde aynı değerlendirme (geliştirme dönemi, şans düzeltmesi, rapor, kaydet, final, çapraz test) uygulanır.
-
-**Bitme şartı (test):**
-- `POST /api/research/start` `source: "kendi"` + `code` → tek adaylı oturum; kod boşsa ya da denetimden geçmiyorsa 400; deneme kaynağı "kendi"
-- Sayfada kaynak "Kendi yazdığım strateji" seçilince kod alanı ve "Kayıtlı stratejiden yükle" görünür; başlatınca aday tabloda "Kendi" etiketiyle çıkar
-
-**Dokunulacak dosyalar:** `src/vela/research/own_code.py` (yeni), `src/vela/web/research_api.py`, `src/vela/research/session.py`, `src/vela/web/static/index.html`, `src/vela/web/static/js/research.js`, `src/vela/web/static/css/app.css`, testler
-
-**Kapsam dışı:** Kural kurucu ya da formülle yazım (grafik altındaki strateji panelinde zaten var).
-
 ## [ ] G-829: Parametre arama motoru: kayıtlı stratejinin parametreleri aralıklarla çok sembolde denenir
 
 **Hedef:** Strateji kodundaki `parametreler={...}` değerleri başlangıç:bitiş:adım aralıklarıyla değiştirilip her kombinasyon araştırma oturumunda bir aday olarak değerlendirilir.

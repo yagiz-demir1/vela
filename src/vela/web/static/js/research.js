@@ -4,6 +4,7 @@
 import { createChart, LineSeries } from '../vendor/lightweight-charts.standalone.production.mjs';
 import {
   fetchResearchKeys, fetchResearchSessions, fetchResearch, startResearch, stopResearch, runFinalTest,
+  fetchSavedStrategies, fetchSavedStrategy,
 } from './api.js';
 import { bindPageButton, onPageChange, showPage } from './pages.js';
 import { percent, decimal, isoDay } from './format.js';
@@ -39,7 +40,7 @@ const capital = (text) => text.charAt(0).toLocaleUpperCase('tr-TR') + text.slice
 // --- Sayfa geçişi (pages.js) -----------------------------------------------------
 
 async function openPage() {
-  await Promise.all([loadKeys(), loadUniverses(), loadSavedList(), loadTrackLists(), loadTrackings()]);
+  await Promise.all([loadKeys(), loadUniverses(), loadSavedList(), loadTrackLists(), loadTrackings(), loadOwnCodeList()]);
   if (page.sessionId === null) {
     const sessions = await fetchResearchSessions().catch(() => []);
     // Bu arada yeni araştırma başlatıldıysa (page.sessionId doldu) eski oturuma dönülmez.
@@ -51,10 +52,14 @@ async function openPage() {
 
 // --- Anahtar ve evrenler -------------------------------------------------------
 
-// G-810: aday kaynağı ("gemini" ya da "sablon"); seçim saklanır. Şablonda Gemini anahtarı istenmez.
+// G-810: aday kaynağı ("gemini", "sablon" ya da G-828 "kendi"); seçim saklanır. Gemini dışında anahtar istenmez.
 const SOURCE_KEY = 'vela.arastirma.kaynak';
-const SOURCE_LABELS = { gemini: 'Gemini', sablon: 'Şablon' };
-const chosenSource = () => ($('arastirma-kaynak').value === 'sablon' ? 'sablon' : 'gemini');
+const OWN_CODE_KEY = 'vela.arastirma.kod'; // G-828: kendi yazdığın kod
+const SOURCE_LABELS = { gemini: 'Gemini', sablon: 'Şablon', kendi: 'Kendi' };
+const chosenSource = () => {
+  const value = $('arastirma-kaynak').value;
+  return value === 'sablon' || value === 'kendi' ? value : 'gemini';
+};
 
 function showKeyWarning() {
   const warning = $('anahtar-uyarisi');
@@ -76,11 +81,67 @@ async function loadKeys() {
   showKeyWarning();
 }
 
+/** G-828: "Kayıtlı stratejiden yükle" kutusu (strateji kaydedilince ya da sayfa açılınca yenilenir). */
+async function loadOwnCodeList() {
+  const select = $('arastirma-kod-yukle');
+  const first = element('option', '', 'Kayıtlı stratejiden yükle…');
+  first.value = '';
+  const items = await fetchSavedStrategies().catch(() => []);
+  select.replaceChildren(first, ...items.map((item) => {
+    const option = element('option', '', item.name);
+    option.value = item.file;
+    option.translate = false;
+    return option;
+  }));
+}
+
+// İlk kullanımda kod alanına yazılan örnek (kutu boşsa); kod alanının içi çevrilmez.
+const OWN_CODE_EXAMPLE = '# Fikrim: fiyat 50 günlük ortalamanın üstündeyken içeride\n'
+  + '@strateji(ad="Ortalama üstü", parametreler={"n": 50})\n'
+  + 'def ortalama_ustu(f, g, p):\n    return f.close > g.sma(p.n), f.close < g.sma(p.n)\n';
+
+function setOwnCode(code) {
+  const box = $('arastirma-kodu');
+  box.value = code;
+  try { localStorage.setItem(OWN_CODE_KEY, code); } catch { /* kod bu oturumda geçerli */ }
+}
+
+function setupOwnCode() {
+  const box = $('arastirma-kodu');
+  try { box.value = localStorage.getItem(OWN_CODE_KEY) ?? OWN_CODE_EXAMPLE; } catch { box.value = OWN_CODE_EXAMPLE; }
+  box.addEventListener('input', () => setOwnCode(box.value));
+  box.addEventListener('keydown', (event) => { // Tab girinti yazar (odak kutudan çıkmaz)
+    if (event.key !== 'Tab' || event.shiftKey) return;
+    event.preventDefault();
+    box.setRangeText('    ', box.selectionStart, box.selectionEnd, 'end');
+    setOwnCode(box.value);
+  });
+  const load = $('arastirma-kod-yukle');
+  load.addEventListener('change', async () => {
+    if (!load.value) return;
+    try {
+      setOwnCode((await fetchSavedStrategy(load.value)).code);
+    } catch (error) {
+      renderError(error.message);
+    }
+    load.value = '';
+  });
+  $('arastirma-kod-editorden').addEventListener('click', () => setOwnCode($('strateji-kodu')?.value ?? ''));
+}
+
 function setupSource() {
   const select = $('arastirma-kaynak');
-  try { if (localStorage.getItem(SOURCE_KEY) === 'sablon') select.value = 'sablon'; } catch { /* varsayılan Gemini */ }
+  try {
+    const saved = localStorage.getItem(SOURCE_KEY);
+    if (saved === 'sablon' || saved === 'kendi') select.value = saved;
+  } catch { /* varsayılan Gemini */ }
   const apply = () => {
-    $('arastirma-istegi').placeholder = chosenSource() === 'sablon'
+    const source = chosenSource();
+    const own = source === 'kendi';
+    $('arastirma-kod-satiri').hidden = !own;
+    $('arastirma-istegi').hidden = own; // kendi kodunda istek yok: oturumun adı stratejinin adıdır
+    $('arastirma-baslat').textContent = own ? 'Test et' : 'Fikir üret ve test et';
+    $('arastirma-istegi').placeholder = source === 'sablon'
       ? 'İstek gerekmez: hazır şablonların varyasyonları denenir'
       : "ör. BIST30'da trendi takip eden, düşüşte nakde geçen stratejiler bul";
     showKeyWarning();
@@ -88,6 +149,7 @@ function setupSource() {
   select.addEventListener('change', () => {
     try { localStorage.setItem(SOURCE_KEY, chosenSource()); } catch { /* seçim bu oturumda geçerli */ }
     apply();
+    if (chosenSource() === 'kendi') loadOwnCodeList(); // bu arada kaydedilen stratejiler de görünsün
   });
   apply();
 }
@@ -171,7 +233,7 @@ function renderStatus(data) {
   if (session.message) items.push(element('span', '', session.message));
   status.replaceChildren(...items);
   status.dataset.durum = session.status;
-  if (!$('arastirma-istegi').value) $('arastirma-istegi').value = session.request;
+  if (!$('arastirma-istegi').value && session.source !== 'kendi') $('arastirma-istegi').value = session.request;
 }
 
 // --- Aday tablosu ----------------------------------------------------------------
@@ -487,10 +549,15 @@ function render() {
 
 async function start() {
   const button = $('arastirma-baslat');
-  const request = $('arastirma-istegi').value.trim();
   const source = chosenSource();
+  const request = source === 'kendi' ? '' : $('arastirma-istegi').value.trim();
+  const code = source === 'kendi' ? $('arastirma-kodu').value.trim() : '';
   if (!request && source === 'gemini') {
     renderError('Önce isteğini yaz.');
+    return;
+  }
+  if (source === 'kendi' && !code) {
+    renderError('Önce strateji kodunu yaz ya da kayıtlı bir stratejiyi yükle.');
     return;
   }
   const target = universeRequest(); // G-570: liste ya da elle seçilen hisseler
@@ -511,6 +578,7 @@ async function start() {
     const { session_id: sessionId } = await startResearch({
       request,
       source,
+      ...(code ? { code } : {}),
       ...target,
       budget: Number.isFinite(budget) ? budget : 40,
       per_request: Number.isFinite(perRequest) ? Math.min(10, Math.max(5, perRequest)) : 10,
@@ -558,6 +626,7 @@ export function setupResearchPage() {
   setupSavedList(openInWorkshop);
   setupSymbolPicker();
   setupSource();
+  setupOwnCode();
   $('arastirma-baslat').addEventListener('click', start);
   $('arastirma-durdur').addEventListener('click', stop);
   $('arastirma-istegi').addEventListener('keydown', (event) => {

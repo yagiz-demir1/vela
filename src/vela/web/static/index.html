@@ -541,7 +541,7 @@
       <button type="button" id="arastirma-durdur" class="dugme" hidden>Durdur</button>
     </div>
     <div id="arastirma-evren-satiri">
-      <label class="alan-etiketi" title="Yapay zekâ isteğine göre yeni kod yazar (Gemini anahtarı gerekir, ücretli olabilir). Hazır şablonlar: 13 klasik stratejinin parametre varyasyonları denenir; anahtar istemez, ücretsizdir, yeni fikir üretmez.">Aday kaynağı <select id="arastirma-kaynak" class="kucuk-kontrol" aria-label="Aday kaynağı"><option value="gemini">Yapay zekâ (Gemini)</option><option value="sablon">Yapay zekâsız: hazır şablonlar (ücretsiz)</option></select></label>
+      <label class="alan-etiketi" title="Yapay zekâ isteğine göre yeni kod yazar (Gemini anahtarı gerekir, ücretli olabilir). Hazır şablonlar: 13 klasik stratejinin parametre varyasyonları denenir; anahtar istemez, ücretsizdir, yeni fikir üretmez. Kendi yazdığım strateji: Python kodunu sen yazarsın ya da kayıtlı stratejini yüklersin; aynı ölçümle bir kez test edilir.">Aday kaynağı <select id="arastirma-kaynak" class="kucuk-kontrol" aria-label="Aday kaynağı"><option value="gemini">Yapay zekâ (Gemini)</option><option value="sablon">Yapay zekâsız: hazır şablonlar (ücretsiz)</option><option value="kendi">Yapay zekâsız: kendi yazdığım strateji</option></select></label>
       <label class="alan-etiketi" title="Fikirler bu sembollerde test edilir: bir varlık türü (endeksler, emtialar, vadeliler), bir listenin hisseleri, listenin endeksinin kendisi ya da kendi seçtiğin hisseler (birden çoksa eşit ağırlıklı)">Test edilecek semboller <select id="arastirma-evren" class="kucuk-kontrol" aria-label="Varlık evreni"></select></label>
       <span id="arastirma-secim" class="alan-etiketi sembol-secimi" hidden>
         <select id="arastirma-sembol" class="kucuk-kontrol" aria-label="Eklenecek sembol"></select>
@@ -549,6 +549,14 @@
         <span id="arastirma-secilenler" class="secilen-semboller" aria-label="Seçilen semboller"></span>
       </span>
       <span id="arastirma-endeks-notu" class="soluk-not" hidden></span>
+    </div>
+    <div id="arastirma-kod-satiri" class="arastirma-kod-satiri" hidden>
+      <div class="arastirma-kod-araclari">
+        <select id="arastirma-kod-yukle" class="kucuk-kontrol" aria-label="Kayıtlı stratejiden yükle"></select>
+        <button type="button" id="arastirma-kod-editorden" class="dugme" title="Grafiğin altındaki strateji editöründeki kodu buraya al">Editördeki kodu al</button>
+        <span class="soluk-not"><code>f</code> fiyatlar (f.close…), <code>g</code> göstergeler (g.sma(20), g.rsi(14)…), <code>p</code> parametreler; fonksiyon giriş ve çıkış koşulunu döndürür. İlk satırdaki # yorum raporda fikrin açıklaması olur.</span>
+      </div>
+      <textarea id="arastirma-kodu" class="kod-alani arastirma-kodu" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Kendi strateji kodun"></textarea>
     </div>
     <p id="arastirma-amac-notu" class="soluk-not">Yapay zeka senin isteğine göre al-sat stratejisi yazar; Adiutorius onu geçmiş veride test edip al-tut'la karşılaştırır. "A olunca B olur mu?" gibi neden-sonuç soruları için İlişki istatistiği sayfasını kullan.</p>
     <div id="arastirma-ayarlar" class="ayar-satiri" hidden>
