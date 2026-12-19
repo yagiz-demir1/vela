@@ -295,3 +295,38 @@ def test_candidates_per_request_is_five_to_ten(make):
     client = make(proposer=lambda keys: Recording([[MA, ALWAYS]] * 10))
     data = wait_done(client, start(client, budget=12, per_request=7).json()["session_id"])
     assert seen[1] == 7 and data["session"]["status"] in {"bitti"}
+
+
+def real_client(tmp_path):
+    """Gemini'siz uygulama (anahtar yok); kod aynı süreçte çalışır."""
+    return TestClient(create_app(source=source, store_root=tmp_path / "d", results_db=tmp_path / "s.sqlite",
+                                 research_runner=lambda code, frames, **kw: in_process(code, frames)), base_url=BASE)
+
+
+def test_own_code_source_tests_the_written_strategy_once(tmp_path):
+    """G-828 (Yağız 19.12 "stratejimizi yapay zekâ dışında yazabilelim"): "kendi" kaynağı yazılan kodu tek aday
+    olarak değerlendirir; anahtar istemez, deneme kaynağı "kendi"; istek boşsa oturum adı stratejinin adıdır."""
+    real = real_client(tmp_path)
+    response = start(real, source="kendi", request="", code=MA, budget=40)
+    assert response.status_code == 200, response.text
+    data = wait_done(real, response.json()["session_id"])
+    assert data["session"]["status"] == "bitti" and data["session"]["source"] == "kendi"
+    assert data["session"]["request"] == "Kendi stratejim: Ortalama üstü"
+    assert [c["name"] for c in data["candidates"]] == ["Ortalama üstü"]
+    assert data["candidates"][0]["code"] == MA and data["model"] == "kendi yazdığın kod (yapay zekâsız)"
+    assert data["session"]["usage"]["usd"] == 0
+    assert count_trials(str(tmp_path / "s.sqlite"), "gelistirme", source="kendi") == 1
+    candidate = data["candidates"][0]["id"]
+    final = real.post(f"/api/research/candidates/{candidate}/final", headers=OWN)
+    assert final.status_code == 200, final.text
+    assert count_trials(str(tmp_path / "s.sqlite"), "final", source="kendi") == 1
+
+
+def test_own_code_must_be_given_and_pass_the_check(tmp_path):
+    real = real_client(tmp_path)
+    empty = start(real, source="kendi", request="", code="  ")
+    assert empty.status_code == 400 and "kod" in empty.json()["detail"].lower()
+    bad = start(real, source="kendi", request="", code="import os\n" + MA)
+    assert bad.status_code == 400 and "os" in bad.json()["detail"]
+    broken = start(real, source="kendi", request="", code="def (:")
+    assert broken.status_code == 400 and "Sözdizimi" in broken.json()["detail"]

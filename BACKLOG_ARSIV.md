@@ -6123,3 +6123,15 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Dokunulacak dosyalar:** `src/vela/web/static/js/research-symbols.js`, `tests/tarayici/`
 
 **Kapsam dışı:** Sunucu tarafı (seçilen sembol zaten herhangi bir sembol olabilir).
+
+## [x] G-828: Strateji fikirlerinde "Kendi yazdığım strateji" aday kaynağı (yapay zekâsız)
+
+**Hedef:** Kullanıcı kendi Python stratejisini yazar ya da kayıtlı stratejisini yükler; seçilen sembollerde aynı değerlendirme (geliştirme dönemi, şans düzeltmesi, rapor, kaydet, final, çapraz test) uygulanır.
+
+**Bitme şartı (test):**
+- `POST /api/research/start` `source: "kendi"` + `code` → tek adaylı oturum; kod boşsa ya da denetimden geçmiyorsa 400; deneme kaynağı "kendi"
+- Sayfada kaynak "Kendi yazdığım strateji" seçilince kod alanı ve "Kayıtlı stratejiden yükle" görünür; başlatınca aday tabloda "Kendi" etiketiyle çıkar
+
+**Dokunulacak dosyalar:** `src/vela/research/own_code.py` (yeni), `src/vela/web/research_api.py`, `src/vela/research/session.py`, `src/vela/web/static/index.html`, `src/vela/web/static/js/research.js`, `src/vela/web/static/css/app.css`, testler
+
+**Kapsam dışı:** Kural kurucu ya da formülle yazım (grafik altındaki strateji panelinde zaten var).

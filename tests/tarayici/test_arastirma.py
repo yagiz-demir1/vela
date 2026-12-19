@@ -434,3 +434,51 @@ def test_own_pick_groups_symbols_by_asset_type_and_runs_on_a_future(app):
               None, RESEARCH_TIMEOUT, "Araştırma bitmedi")
     assert "Evren: CL=F" in app.page.inner_text("#arastirma-durum")
     assert app.problems == []
+
+
+# --- G-828: kendi yazdığın strateji (yapay zekâsız) ---
+
+OWN_CODE = ('# Kendi fikrim: fiyat 30 günlük ortalamanın üstündeyken içeride\n'
+            '@strateji(ad="Benim ortalamam", parametreler={"n": 30})\n'
+            'def benim(f, g, p):\n    return f.close > g.sma(p.n), f.close < g.sma(p.n)\n')
+
+
+def test_own_code_source_loads_a_saved_strategy_and_tests_it(app):
+    """G-828: "Kendi yazdığım strateji" seçilince kod alanı görünür, anahtar istenmez; kayıtlı strateji yüklenir;
+    tek aday "Kendi" etiketiyle çıkar; kod ve seçim sayfa yenilenince kalır."""
+    open_research(app)
+    saved = app.page.evaluate("""async (code) => (await fetch('/api/strategies', {method: 'POST',
+        headers: {'Content-Type': 'application/json'}, body: JSON.stringify({code, overwrite: true})})).status""",
+                              OWN_CODE)
+    assert saved == 200
+    assert app.page.is_hidden("#arastirma-kod-satiri")
+    app.page.select_option("#arastirma-kaynak", "kendi")
+    assert app.page.is_visible("#arastirma-kodu") and app.page.is_hidden("#anahtar-uyarisi")
+    app.page.fill("#arastirma-kodu", "")
+    assert app.page.is_hidden("#arastirma-istegi")  # kendi kodunda istek yok
+    app.page.select_option("#arastirma-evren", "Emtia")
+    app.page.click("#arastirma-baslat")  # kod yokken başlamaz
+    assert "kod" in app.page.inner_text("#arastirma-durum").lower()
+    app._wait("() => [...document.querySelectorAll('#arastirma-kod-yukle option')].some(o => o.text.includes('Benim ortalamam'))",
+              None, 10_000, "Kayıtlı strateji listede yok")
+    label = app.page.locator('#arastirma-kod-yukle option:has-text("Benim ortalamam")').get_attribute("value")
+    app.page.select_option("#arastirma-kod-yukle", label)
+    app._wait("() => document.getElementById('arastirma-kodu').value.includes('Benim ortalamam')", None, 10_000,
+              "Kod yüklenmedi")
+    app.page.click("#arastirma-baslat")
+    app._wait("() => ['bitti', 'hata', 'durduruldu'].includes(document.getElementById('arastirma-durum').dataset.durum)",
+              None, RESEARCH_TIMEOUT, "Test bitmedi")
+    status = app.page.inner_text("#arastirma-durum")
+    assert app.page.get_attribute("#arastirma-durum", "data-durum") == "bitti", status
+    assert "kendi yazdığın kod (yapay zekâsız)" in status and "1 / 1 deneme" in status
+    rows = app.page.locator("#aday-tablosu tbody tr[data-aday]")
+    assert rows.count() == 1 and "Benim ortalamam" in rows.inner_text()
+    assert rows.locator(".kaynak-etiketi").inner_text() == "Kendi"
+    assert "Kendi fikrim" in app.page.inner_text("#aday-detay")  # rapor ve kod aynı yerde
+
+    app.page.reload()
+    app.wait_until_ready()
+    app.open_workshop("arastirma")
+    assert app.page.input_value("#arastirma-kaynak") == "kendi"
+    assert "Benim ortalamam" in app.page.input_value("#arastirma-kodu")
+    assert app.problems == []

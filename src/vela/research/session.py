@@ -64,6 +64,15 @@ def _record_usage(db_path: str, session_id: int, proposer) -> None:
         store.set_usage(db_path, session_id, summary())
 
 
+# Deneme kaydında kendi adıyla sayılan aday kaynakları (G-809 şablon, G-828 kendi kodu); Gemini "arastirma" sayılır.
+OWN_TRIAL_SOURCES = ("sablon", "kendi")
+
+
+def final_source(session_source: str | None) -> str:
+    """Final denemesinin kaynağı: geliştirme denemesiyle aynı ad."""
+    return session_source if session_source in OWN_TRIAL_SOURCES else "arastirma"
+
+
 def run_session(db_path: str, session_id: int, proposer: Proposer, frames: dict[str, pd.DataFrame],
                 stop: threading.Event | None = None, runner: Callable = run_strategy_code_many,
                 batch: int = BATCH, evaluator: Callable = evaluate_candidate) -> None:
@@ -190,6 +199,6 @@ def final_test(db_path: str, candidate_id: int, frames: dict[str, pd.DataFrame],
     log_trial(db_path, {
         "ticker": session["universe_name"], "strategy": f"python:{candidate['name']}", "params": run["params"],
         "start": result["first_date"], "end": result["last_date"], "period": "final",
-        "source": "sablon" if session.get("source") == "sablon" else "arastirma",  # G-809
+        "source": final_source(session.get("source")),
     })
     return result
