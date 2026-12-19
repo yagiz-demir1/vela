@@ -135,20 +135,20 @@ Yağız'ın isteği: RSS akışları günde birkaç kez taransın, her başlık 
 
 ### Haber sınıflaması ve Gemini harcaması (Yağız 18.12)
 
-Yağız'ın sırası (gerekçe ve bilinen sınırlar `KARARLAR.md`, 19.12): A) Wikipedia doldurmasından önce bitecekler: G-813 (ayrı anahtar ve harcama defteri; bitti), G-814 (tarama Flex katmanında; bitti), G-815 (Wikipedia doldurması Batch API ile; bitti), G-821 (bekleyen başlıklar Batch API ile; bitti), G-816 (ön filtre, haber başlıkları; bitti), G-822 (ön filtre, Wikipedia; bitti), G-817, G-818, G-819. B) Doldurma bir görev değil, çalıştırmadır: Yağız yeni projenin harcama sınırını koyunca önce bekleyen başlıklar sınıflanır, sonra Wikipedia kaydı 2005'ten doldurulur (batch). C) Sonra sırayla G-799, G-804, G-803, G-782. D) G-820 bağımsızdır. Her görev ayrı öneri; birleştirme Yağız'ın onayıyla. Yağız'ın 2. ve 4. maddesi görev boyu kuralı yüzünden bölündü (G-814 + G-815 + G-821, G-817 + G-818).
+Yağız'ın sırası (gerekçe ve bilinen sınırlar `KARARLAR.md`, 19.12): A) Wikipedia doldurmasından önce bitecekler: G-813 (ayrı anahtar ve harcama defteri; bitti), G-814 (tarama Flex katmanında; bitti), G-815 (Wikipedia doldurması Batch API ile; bitti), G-821 (bekleyen başlıklar Batch API ile; bitti), G-816 (ön filtre, haber başlıkları; bitti), G-822 (ön filtre, Wikipedia; bitti), G-817 (test seti ve doğruluk ölçümü; bitti), G-823 (yeni türler ve istem düzeltmeleri), G-818, G-819. B) Doldurma bir görev değil, çalıştırmadır: Yağız yeni projenin harcama sınırını koyunca önce yeni istemin doğruluğu ölçülür (G-817'nin komutu; eskisinden düşükse istem geri alınır), sonra bekleyen başlıklar sınıflanır, sonra Wikipedia kaydı 2005'ten doldurulur (batch). C) Sonra sırayla G-799, G-804, G-803, G-782. D) G-820 bağımsızdır. Her görev ayrı öneri; birleştirme Yağız'ın onayıyla. Yağız'ın 2. ve 4. maddesi görev boyu kuralı yüzünden bölündü (G-814 + G-815 + G-821, G-817 + G-823 + G-818).
 
-## [ ] G-817: Sabit test setiyle tür doğruluğu ölçülür; bilinen karışıklıklar istemde düzeltilir
+## [ ] G-823: Siber saldırı ve beklenti türleri eklenir; bilinen karışıklıklar istemde düzeltilir
 
-**Hedef:** 300 haber başlığı ve 200 Wikipedia maddesinden sabit, etiketli bir test seti vardır (etiket Claude'un; emin olmadıkları Yağız'a sorulur); her istem sürümünün tür doğruluğu bu setle ölçülür ve yeni istem en az eskisi kadar doğru değilse kabul edilmez.
+**Hedef:** Haber türlerine iki tür eklenir (Yağız 19.12, kartla: `afet:siber` siber saldırı ya da veri sızıntısı; `yorum:beklenti` beklenti, tahmin ya da yorum) ve iki istem (başlık, Wikipedia) test setinde görülen karışıklıkları kuralla ve örnekle düzeltir. Önce G-817 bitmeli.
 
 **Bitme şartı (test):**
-- Ölçüm komutu bir istem sürümü için doğruluğu ve en çok karışan tür çiftlerini verir (sahte modelle test edilir); set gizli depoda durur (başlıklar gizli veridir)
-- Bilinen karışıklıklar istemde örnekle düzeltilir: olağanüstü hâlin kalkması darbe değildir, siber saldırı kaza değildir; set bu örnekleri içerir
-- Yeni istem sürümünün gerçek ölçümü eskisinden düşük değildir (iki sayı `KARARLAR.md`'de)
+- Haber kataloğunda iki yeni tür vardır; `afet:kaza` başlığında siber saldırı geçmez; yeni türü bilmeyen eski program o satırı atlar (bozulmaz)
+- İki istemde şu kurallar örnekle yazılıdır: olağanüstü hâlin kalkması darbe değildir; siber saldırı kaza değildir; tahmin ve beklenti başlığı konunun makro ya da karar kodunu almaz; makro kodu sadece adı geçen ülkenin kendi verisi ya da kararı içindir; şirketin temerrüdü ülke temerrüdü değildir
+- İstem sürümleri artar (başlık 5, Wikipedia 2); eski sürüm başlıklar mevcut yeniden sınıflama yoluyla (G-791, G-821) yeni sürüme geçer
 
-**Dokunulacak dosyalar:** `src/vela/causal/` (ölçüm), `src/vela/causal/headline_log.py`, `src/vela/causal/wiki_log.py` (istemler), ilgili testler; vela-veri: test seti ve ölçüm iş akışı
+**Dokunulacak dosyalar:** `src/vela/causal/events.py`, `src/vela/causal/headline_log.py`, `src/vela/causal/wiki_log.py`, ilgili testler
 
-**Kapsam dışı:** Nadir türlere ikinci soru (G-818); tür listesinin değişmesi.
+**Kapsam dışı:** Nadir türlere ikinci soru (G-818). Yeni istemin gerçek ölçümü görev değil, çalıştırmadır: anahtar gelince doldurmanın ilk adımıdır (`python -m vela.causal.accuracy`; eskisinden düşükse istem geri alınır, iki sayı `KARARLAR.md`'ye yazılır).
 
 ## [ ] G-818: Nadir türler ikinci kez sorulur; cevaplar uyuşmazsa "belirsiz"
 

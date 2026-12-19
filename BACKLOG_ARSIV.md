@@ -6010,3 +6010,20 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Kapsam dışı:** Kod değişikliği (sonuç kötüyse ayrı görev).
 
 **Örnek girdi → çıktı:** 5/istek → "Model istekleri 8 · ≈ X ¢ · hatalı 3/43"; 10/istek → "4 · ≈ Y ¢ · hatalı k/m"
+
+## [x] G-817: Sabit test setiyle tür doğruluğu ölçülür
+
+**Hedef:** 300 haber başlığı ve 200 Wikipedia maddesinden sabit, etiketli bir test seti vardır (etiket Claude'un; emin olmadıkları Yağız'a soruldu); her istem sürümünün tür doğruluğu bu setle ölçülür ve yeni istem en az eskisi kadar doğru değilse komut kırmızı biter. Görev bölündü: yeni türler ve istem düzeltmeleri G-823.
+
+**Bitme şartı (test):** (`tests/test_causal_accuracy.py`)
+- Ölçüm bir istem sürümü için tam ve doğru cevap sayısını ve en çok karışan tür çiftlerini verir (sahte modelle): `test_score_counts_exact_and_accepted_answers_and_lists_the_most_confused_pairs`, `test_headlines_are_asked_with_the_scan_prompt_and_scored`, `test_wikipedia_items_are_asked_with_the_record_prompt_and_scored`
+- Kayıttaki eski sürüm model çağrılmadan ölçülür: `test_stored_version_is_scored_from_its_column_without_a_model`, `test_main_with_the_old_flag_scores_stored_versions_only`
+- Yeni sürüm eskisinden düşükse sonuç olumsuzdur ve komut 1 ile biter; her ölçüm deftere yazılır, etiket düzeltilince eski ölçümle karşılaştırılmaz: `test_new_version_below_the_stored_old_version_is_not_ok`, `test_each_measurement_is_kept_and_later_versions_are_compared_with_the_best_earlier_one`, `test_earlier_results_are_not_compared_after_a_label_is_corrected`, `test_main_exits_1_when_a_set_is_below_its_best_earlier_version_and_writes_results_and_spend`
+- Bozuk set reddedilir, katalogda olmayan kod bildirilir, anahtar yokken çıkış 2: `test_set_with_a_repeated_id_or_an_unlabelled_row_is_rejected`, `test_codes_of_the_set_that_the_catalog_lacks_are_reported`, `test_main_without_a_key_prints_the_stored_versions_and_exits_2`
+- Set gizli depoda durur (vela-veri `test-seti/`; başlıklar gizli veridir); testlerdeki başlıklar uydurmadır
+
+**Dokunulacak dosyalar:** `src/vela/causal/accuracy.py` (yeni), `tests/test_causal_accuracy.py` (yeni), `tests/test_olu_kod.py` (yeni komut satırı modülü izinli listeye); vela-veri: `test-seti/`, `.github/workflows/tur-dogrulugu.yml`
+
+**Kapsam dışı:** Tür listesinin ve istemlerin değişmesi (G-823); nadir türlere ikinci soru (G-818).
+
+**Örnek girdi → çıktı:** `python -m vela.causal.accuracy --set test-seti --eski` → `haber`: 300 satır, 4. sürüm tam 147, doğru 204 (`share` 0.68), en çok karışan çift `afet:siber` → `afet:kaza` (7)
