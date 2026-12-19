@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 from vela.causal import headline_archive, headline_log
 from vela.data import pack_sync
 from vela.web import news_api
-from vela.web.app import create_app
+from vela.web.app import STATIC_DIR as STATIC, create_app
 
 BASE = "http://127.0.0.1:8000"
 OWN = {"Origin": BASE}
@@ -211,3 +211,40 @@ def test_archive_tab_lists_the_same_rows_with_and_without_the_organisation_count
         "rows": len(old), "first": old["seen_utc"].min(), "last": old["seen_utc"].max()}}}
     (pack_sync.default_dir() / headline_archive.MANIFEST).write_text(json.dumps(manifest), encoding="utf-8")
     assert client.get("/api/news/archive").json()["rows"] == new["rows"]
+
+
+# --- G-803: tarama durumu ----------------------------------------------------------------------------------------------
+
+STATUS = {
+    "feeds": [{"code": "mee", "title": "Middle East Eye", "status": "aksak", "since": "", "days": 0,
+               "error": "XML bozuk", "detail": "4/12"},
+              {"code": "abc", "title": "ABC Haber", "status": "hata", "since": "2026-12-17T08:00:00Z", "days": 2,
+               "error": "HTTP 404", "detail": ""}],
+    "gaps": [{"start_utc": "2026-12-15T23:01:32Z", "end_utc": "2026-12-18T12:23:51Z", "kind": "eksik",
+              "note": "Harcama sınırı kesintisi"}]}
+
+
+def test_archive_answer_carries_the_scan_status_and_empty_lists_without_it(client):
+    empty = {"feeds": [], "gaps": []}
+    assert client.get("/api/news/archive").json()["status"] == empty  # arşiv yok
+    write_archive()
+    assert client.get("/api/news/archive").json()["status"] == empty  # içerik listesinde anahtar yok
+    headline_archive.add(pack_sync.default_dir(), pd.DataFrame(ROWS), status=STATUS)
+    assert client.get("/api/news/archive").json()["status"] == STATUS
+    path = pack_sync.default_dir() / headline_archive.MANIFEST
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    for broken in ("bozuk", {"feeds": "bozuk", "gaps": [3, {"start_utc": "2026-12-15T23:01:32Z", "extra": "x"}]}):
+        path.write_text(json.dumps({**manifest, "status": broken}), encoding="utf-8")
+        status = client.get("/api/news/archive").json()["status"]
+        assert status["feeds"] == []  # bozuk durum programı düşürmez; tanınmayan alan geçmez
+        assert status["gaps"] in ([], [{"start_utc": "2026-12-15T23:01:32Z", "end_utc": "", "kind": "", "note": ""}])
+
+
+def test_scan_status_texts_are_in_both_dictionaries():
+    for language in ("en", "de"):
+        dictionary = json.loads((STATIC / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
+        for text in ("Tarama sorunları", "Sorunlu kaynaklar", "Kaydın eksik olduğu dönemler", "okunamıyor", "aksıyor",
+                     "sessiz", "taşıyor"):
+            assert text in dictionary["exact"], (language, text)
+        for pattern in ("{} tarihinden beri", "{n}/{n} okuma hatalı", "{n}/{n} okumada liste tümüyle yenilendi"):
+            assert pattern in dictionary["patterns"], (language, pattern)

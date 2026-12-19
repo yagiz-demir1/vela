@@ -103,6 +103,7 @@ def test_news_archive_page_lists_newest_first_without_detail(app):
     assert "Election" in rows.nth(3).inner_text()
     assert "Savaş ya da silahlı çatışma" in rows.nth(1).inner_text() and "Orta Doğu" in rows.nth(1).inner_text()
     assert "4 başlık" in app.page.inner_text("#haber-arsivi-sayilar")
+    assert not app.page.is_visible("#haber-arsivi-saglik")  # G-803: sorun yokken tarama uyarısı görünmez
 
     rows.nth(1).locator("td").first.click()  # satırın içi açılmaz: ayrıntı / özet yok
     assert app.page.locator("#haber-arsivi-tablosu tbody tr").count() == 4
@@ -124,12 +125,45 @@ def test_news_archive_page_lists_newest_first_without_detail(app):
     assert app.problems == []
 
 
+def test_news_archive_page_shows_scan_problems_and_gaps(app):
+    """G-803: içerik listesindeki tarama durumu (G-802) sekmede uyarı satırı olur: sorunlu kaynak (ne zamandan beri)
+    ve kaydın eksik olduğu dönem."""
+    import pandas as pd
+
+    from vela.causal import headline_archive, headline_log
+    from vela.data import pack_sync
+
+    item = dict.fromkeys(headline_log.ALL_COLUMNS, "")
+    item.update(seen_utc="2026-12-18T08:00:00Z", published_utc="2026-12-18T08:00:00Z", date="2026-12-18",
+                source="Reuters", region="avrupa", type="siyaset:secim", title="Election held", important="1",
+                url="https://example.com/a")
+    status = {"feeds": [{"code": "mee", "title": "Middle East Eye", "status": "aksak", "since": "", "days": 0,
+                         "error": "XML bozuk", "detail": "4/12"},
+                        {"code": "abc", "title": "ABC Haber", "status": "hata", "since": "2026-12-17T08:00:00Z",
+                         "days": 2, "error": "HTTP 404", "detail": ""}],
+              "gaps": [{"start_utc": "2026-12-15T23:01:32Z", "end_utc": "2026-12-18T12:23:51Z", "kind": "eksik",
+                        "note": "Harcama sınırı kesintisi"}]}
+    headline_archive.add(pack_sync.default_dir(), pd.DataFrame([item]), status=status)
+    app.open("#THYAO.IS")
+    app.page.click("#sayfa-haberler")
+    app.page.click("#sayfa-haber-arsivi")
+    app.page.wait_for_selector("#haber-arsivi-saglik", state="visible")
+    feeds = app.page.inner_text("#haber-arsivi-kaynak-sorunlari")
+    assert "Middle East Eye" in feeds and "aksıyor" in feeds and "4/12 okuma hatalı" in feeds
+    assert "ABC Haber" in feeds and "okunamıyor" in feeds and "tarihinden beri" in feeds
+    gaps = app.page.inner_text("#haber-arsivi-bosluklar")
+    assert "Harcama sınırı kesintisi" in gaps and "2026" in gaps
+    assert app.page.locator("#haber-arsivi-kaynak-sorunlari [data-durum]").count() == 2
+    assert app.problems == []
+
+
 def test_news_archive_page_says_why_when_missing(app):
     app.open("#THYAO.IS")
     app.page.click("#sayfa-haberler")
     app.page.click("#sayfa-haber-arsivi")
     app.page.wait_for_function(
         "() => document.getElementById('haber-arsivi-tablosu').innerText.includes('veri anahtarı')")
+    assert not app.page.is_visible("#haber-arsivi-saglik")
     assert app.problems == []
 
 

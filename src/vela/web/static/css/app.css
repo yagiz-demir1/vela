@@ -259,6 +259,11 @@ a:hover { color: var(--parlak); }
 .uyari-kutusu { padding: 8px 10px; color: var(--uyari-yazi); background: var(--uyari-zemin); border: 1px solid var(--uyari-kenar); border-radius: 6px; }
 .uyari-kutusu[hidden] { display: none; }
 .uyari-kutusu.ciddi { color: var(--hata-yazi); background: var(--hata-zemin); border-color: var(--hata-kenar); }
+/* G-803: Haber arşivinde tarama sorunları */
+.arsiv-saglik { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.arsiv-saglik > div { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.arsiv-saglik > div[hidden] { display: none; }
+.arsiv-sorun { display: inline-flex; gap: 5px; }
 .strateji-notlar { display: flex; flex-direction: column; gap: 6px; }
 .strateji-notlar .not { margin: 0; color: var(--ikincil); }
 .strateji-durum { color: var(--soluk); }

@@ -16,6 +16,8 @@ gizli depoda 4 saatte bir büyür, `pack_sync` indirir).
 - `GET /api/news/archive?q=&type=&region=&source=&important=&since=&until=&limit=&offset=`: en yeni üstte (yayın zamanı,
   yoksa görülme zamanı). Her başlık kendi satırıdır: aynı olayın (`event`) başlıkları gruplanmaz, özet gönderilmez
   (satırın "içi" açılmaz). `missing`: arşiv yoksa nedeni ("anahtar": veri anahtarı yok, "inmedi": henüz inmedi).
+  `status` (G-803): içerik listesindeki tarama durumu (G-802, `scan_health.status`): `feeds` sorunlu kaynaklar, `gaps`
+  kaydın eksik olduğu dönemler; anahtar yoksa ya da bozuksa ikisi de boş liste (tanınmayan alan geçmez).
 - `POST /api/news/archive/refresh`: veri paketini hemen eşitler (sadece değişen dosyalar iner).
 - `GET /api/news/archive/marks?symbol=` (Yağız 18.12, grafikte önemli olay işaretleri, varsayılan kapalı): gün başına
   önemli başlıklar; sembolün piyasasına göre başka ülkenin iç haberi atılır (`symbol_regions`). Aynı olay tek satır.
@@ -178,12 +180,37 @@ def _archive_row(raw, types: dict[str, str]) -> dict:
             "source": raw.source, "title": raw.title, "url": _safe_url(raw.url), "important": raw.important == "1"}
 
 
+FEED_FIELDS = ("code", "title", "status", "since", "days", "error", "detail")  # `scan_health.problems`
+GAP_FIELDS = ("start_utc", "end_utc", "kind", "note")  # `scan_health.GAP_COLUMNS`
+
+
+def _records(value, fields: tuple[str, ...]) -> list[dict]:
+    """Listedeki sözlüklerin sadece bilinen alanları (`days` tam sayı, diğerleri metin); başka biçim atlanır."""
+    if not isinstance(value, list):
+        return []
+    out = []
+    for item in value:
+        if isinstance(item, dict):
+            row = {field: str(item.get(field) or "") for field in fields}
+            if "days" in row:
+                row["days"] = int(item["days"]) if isinstance(item.get("days"), int) else 0
+            out.append(row)
+    return out
+
+
+def scan_status(folder: Path) -> dict:
+    """Arşivin içerik listesindeki tarama durumu (G-802): {"feeds": sorunlu kaynaklar, "gaps": boşluklar}."""
+    status = headline_archive.read_manifest(folder).get("status")
+    status = status if isinstance(status, dict) else {}
+    return {"feeds": _records(status.get("feeds"), FEED_FIELDS), "gaps": _records(status.get("gaps"), GAP_FIELDS)}
+
+
 def archive_list(folder: Path, *, q: str = "", kind: str = "", region: str = "", source: str = "",
                  important: bool = False, since: str = "", until: str = "", limit: int = ARCHIVE_LIMIT, offset: int = 0) -> dict:
     frame = archive_table(folder)
     if frame is None:
         return {"rows": [], "total": 0, "types": [], "regions": [], "sources": [], "first": None, "last": None,
-                "missing": "anahtar" if not news_sync.token() else "inmedi"}
+                "status": scan_status(folder), "missing": "anahtar" if not news_sync.token() else "inmedi"}
     types = type_titles()
     part = frame
     if kind:
@@ -207,7 +234,7 @@ def archive_list(folder: Path, *, q: str = "", kind: str = "", region: str = "",
             "regions": _counts(frame["region"][frame["region"] != ""], headline_log.REGIONS),
             "sources": sorted(frame["source"].unique().tolist()),
             "first": dates.min() if len(dates) else None, "last": dates.max() if len(dates) else None,
-            "missing": None}
+            "status": scan_status(folder), "missing": None}
 
 
 def _row(raw: dict) -> dict:
