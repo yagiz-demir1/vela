@@ -53,22 +53,30 @@ async function openPage() {
 // --- Anahtar ve evrenler -------------------------------------------------------
 
 // G-810: aday kaynağı ("gemini", "sablon" ya da G-828 "kendi"); seçim saklanır. Gemini dışında anahtar istenmez.
+// G-860 (Yağız 19.12): kaynaklar görünür düğmelerdir; anahtar yoksa sadece "Yapay zekayla" kilitlidir.
 const SOURCE_KEY = 'vela.arastirma.kaynak';
 const OWN_CODE_KEY = 'vela.arastirma.kod'; // G-828: kendi yazdığın kod
 const SOURCE_LABELS = { gemini: 'Gemini', sablon: 'Şablon', kendi: 'Kendi', parametre: 'Parametre' };
-const chosenSource = () => {
-  const value = $('arastirma-kaynak').value;
-  return value === 'sablon' || value === 'kendi' ? value : 'gemini';
-};
+const SOURCES = ['kendi', 'sablon', 'gemini'];
+let currentSource = 'gemini';
+const chosenSource = () => currentSource;
+const sourceButtons = () => [...$('arastirma-kaynak').querySelectorAll('button[data-kaynak]')];
+// Anahtar dosyası yoksa yapay zekâ kaynağı kullanılamaz (sahte modelli testte anahtar istenmez).
+const aiLocked = () => Boolean(page.keys && page.keys.required && !page.keys.free);
+let applySource = () => {};
 
 function showKeyWarning() {
   const warning = $('anahtar-uyarisi');
-  const missingKey = chosenSource() === 'gemini' && page.keys && page.keys.required && !page.keys.free;
-  warning.hidden = !missingKey;
-  if (missingKey) {
-    warning.textContent = `Gemini anahtarı bulunamadı. Şu dosyayı oluştur: ${page.keys.file} — içine `
-      + 'GEMINI_API_KEY=... satırını yaz (isteğe bağlı: GEMINI_UCRETLI_API_KEY=...), sonra sayfayı yenile. '
-      + 'Anahtar sadece bu bilgisayarda kalır.';
+  const locked = aiLocked();
+  for (const button of sourceButtons()) {
+    button.disabled = locked && button.dataset.kaynak === 'gemini';
+    button.setAttribute('aria-pressed', String(button.dataset.kaynak === currentSource));
+  }
+  warning.hidden = !locked;
+  if (locked) {
+    warning.textContent = `🔒 "Yapay zekayla" için Gemini anahtarı gerekir: ${page.keys.file} dosyasını oluştur, `
+      + 'içine GEMINI_API_KEY=... satırını yaz (isteğe bağlı: GEMINI_UCRETLI_API_KEY=...), sonra sayfayı yenile. '
+      + 'Anahtar sadece bu bilgisayarda kalır. "Kendi stratejini yaz" ve "Kalıplarla backtest" anahtarsız çalışır.';
   }
 }
 
@@ -78,6 +86,7 @@ async function loadKeys() {
   } catch {
     page.keys = null;
   }
+  if (aiLocked() && currentSource === 'gemini') applySource('sablon'); // kilitli seçenek seçili kalmaz
   showKeyWarning();
 }
 
@@ -130,28 +139,30 @@ function setupOwnCode() {
 }
 
 function setupSource() {
-  const select = $('arastirma-kaynak');
-  try {
-    const saved = localStorage.getItem(SOURCE_KEY);
-    if (saved === 'sablon' || saved === 'kendi') select.value = saved;
-  } catch { /* varsayılan Gemini */ }
-  const apply = () => {
-    const source = chosenSource();
-    const own = source === 'kendi';
+  let saved = null;
+  try { saved = localStorage.getItem(SOURCE_KEY); } catch { /* varsayılan Gemini */ }
+  applySource = (source, remember = false) => {
+    currentSource = SOURCES.includes(source) ? source : 'gemini';
+    if (remember) {
+      try { localStorage.setItem(SOURCE_KEY, currentSource); } catch { /* seçim bu oturumda geçerli */ }
+    }
+    const own = currentSource === 'kendi';
     $('arastirma-kod-satiri').hidden = !own;
     $('arastirma-istegi').hidden = own; // kendi kodunda istek yok: oturumun adı stratejinin adıdır
     $('arastirma-baslat').textContent = own ? 'Test et' : 'Fikir üret ve test et';
-    $('arastirma-istegi').placeholder = source === 'sablon'
+    $('arastirma-istegi').placeholder = currentSource === 'sablon'
       ? 'İstek gerekmez: hazır şablonların varyasyonları denenir'
       : "ör. BIST30'da trendi takip eden, düşüşte nakde geçen stratejiler bul";
     showKeyWarning();
   };
-  select.addEventListener('change', () => {
-    try { localStorage.setItem(SOURCE_KEY, chosenSource()); } catch { /* seçim bu oturumda geçerli */ }
-    apply();
-    if (chosenSource() === 'kendi') loadOwnCodeList(); // bu arada kaydedilen stratejiler de görünsün
-  });
-  apply();
+  for (const button of sourceButtons()) {
+    button.addEventListener('click', () => {
+      if (button.disabled) return;
+      applySource(button.dataset.kaynak, true);
+      if (currentSource === 'kendi') loadOwnCodeList(); // bu arada kaydedilen stratejiler de görünsün
+    });
+  }
+  applySource(saved);
 }
 
 // --- Durum ve yenileme ---------------------------------------------------------

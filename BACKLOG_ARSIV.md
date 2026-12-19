@@ -6247,3 +6247,14 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Dokunulacak dosyalar:** `src/vela/web/static/index.html`, `src/vela/web/static/js/{alarms,strategy,events,app}.js`, `src/vela/web/static/css/app.css`, `src/vela/web/static/i18n/{en,de}.json`, `tests/tarayici/{test_alarmlar_sayfasi,test_sekme_ayarlari,test_basliklar}.py`
 
 **Kapsam dışı:** Alarm hesapları ve sunucu tarafı; Başlıklar sayfası ve `/api/news`.
+## [x] G-860: Geriye dönük test Gemini anahtarı olmadan da açık
+
+**Hedef:** Yağız 19.12: "başkasında gemini keyinden dolayı geriye dönük test çalışmıyor; sadece gemini için olan kısım kilitli olsun, kalanları açık olsun; ismi yapay zekasız denmesin: kendi stratejini yaz, kalıplarla backtest ve yapay zekayla olsun; seçenekler açılmıyor". Aday kaynağı açılır kutu yerine üç görünür düğme; anahtar yoksa sadece "Yapay zekayla" kilitli.
+
+**Bitme şartı (test):**
+- Sayfada üç düğme: "Kendi stratejini yaz", "Kalıplarla backtest", "Yapay zekayla"; sayfada "yapay zekâsız" yazmaz
+- Anahtar yokken "Yapay zekayla" kilitli, öbür ikisi açık; kayıtlı seçim Gemini olsa da "Kalıplarla backtest" seçili gelir; not anahtar dosyasını ve anahtarsız seçenekleri söyler; kalıplarla test anahtarsız biter
+
+**Dokunulacak dosyalar:** `src/vela/web/static/{index.html,css/app.css,i18n/*.json}`, `js/{research,guide}.js`, `src/vela/research/{own_code,param_grid,template_scan}.py` (durum satırındaki model adı), testler
+
+**Kapsam dışı:** Sunucu tarafı; Gemini kaynağının kendisi.

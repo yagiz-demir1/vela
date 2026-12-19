@@ -25,7 +25,7 @@ class OwnCodeProposer:
     """Verilen kodları bir kez öneren `Proposer` (dil modeli yok, maliyet 0)."""
 
     source = SOURCE
-    model = "kendi yazdığın kod (yapay zekâsız)"
+    model = "kendi stratejin"
     # Sadece kod hata verince görünür (başarıda bütçe = kod sayısı dolar: "1 aday değerlendirildi.")
     empty_message = "Kod çalışmadı: hata aday satırında."
 

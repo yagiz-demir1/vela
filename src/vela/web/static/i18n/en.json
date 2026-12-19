@@ -1254,7 +1254,6 @@
     "4. Karne her satırı al-tut ile karşılaştırır. 63 iş gününden (~3 ay) azsa hüküm \"Erken\". Sonra fark aralığına bakılır: tamamı 0'ın üstündeyse \"Al-tut'tan iyi\", altındaysa \"Al-tut'tan kötü\", 0'ı içeriyorsa \"Belirsiz\".": "4. The scorecard compares each row with buy-and-hold. Under 63 business days (~3 months) the verdict is \"Early\". After that the difference range decides: entirely above 0 is \"Beat buy & hold\", entirely below is \"Worse than buy-and-hold\", containing 0 is \"Unclear\".",
     "5. Zincirlerde hüküm: tutuyor, zayıf ya da tutmuyor (yeterli olay yoksa erken). Gerçek para kullanılmaz.": "5. For chains the verdict is: holds, weak or fails (early if there are not enough events). No real money is used.",
     "1. İsteğini yaz ve \"Fikir üret ve test et\"e bas. Model strateji önerir, Adiutorius onu aynı kurallarla test eder.": "1. Write your request and press \"Generate and test ideas\". The model proposes a strategy; Adiutorius tests it with the same rules.",
-    "2. Gemini anahtarı gerekir; sayfa nasıl ekleneceğini yazar. Sonuç geçmişi ölçer; geleceği garanti etmez.": "2. A Gemini key is needed; the page explains how to add it. The result measures the past; it does not guarantee the future.",
     "İlişki istatistiği nasıl çalışır?": "How do relationship statistics work?",
     "İlişki istatistiği: soru ve zincir": "Relationship statistics: question and chain",
     "Bu sekme bir olaydan sonra piyasaların nasıl tepki verdiğinin istatistiğini tutar: olay olunca hedef ne yaptı, olağan günlerden farklı mı?": "This tab keeps statistics on how markets reacted after an event: what did the target do when the event happened, and was it different from normal days?",
@@ -2689,8 +2688,6 @@
     "Model istekleri": "Model requests",
     "Aday strateji": "Candidate strategy",
     "Aday kaynağı": "Candidate source",
-    "Yapay zekâ (Gemini)": "AI (Gemini)",
-    "Yapay zekâsız: hazır şablonlar (ücretsiz)": "No AI: ready-made templates (free)",
     "Kayıtlı stratejinin sayılarını (ör. ortalama uzunluğu) istediğin aralıkta değiştirip seçtiğin sembollerde dene: hangi değerler en iyi?": "Vary the numbers of a saved strategy (e.g. moving average length) over the range you choose and test them on the symbols you pick: which values work best?",
     "Parametre arama": "Parameter search",
     "Parametre arama: stratejinin sayılarını aralıklarla dene": "Parameter search: try the strategy's numbers over ranges",
@@ -2714,14 +2711,10 @@
     "Önce test edilecek en az bir sembol ekle.": "First add at least one symbol to test.",
     "Kombinasyon": "Combinations",
     "Arama": "Search",
-    "parametre arama (yapay zekâsız)": "parameter search (no AI)",
     "Bazı kombinasyonlar çalışmadı: hatalar aday satırlarında.": "Some combinations did not run: the errors are in the candidate rows.",
     "En az bir parametre için aralık ver.": "Give a range for at least one parameter.",
     "Adım sıfırdan büyük olmalı.": "The step must be greater than zero.",
     "Başlangıç bitişten büyük olamaz.": "The start cannot be greater than the end.",
-    "kendi yazdığın kod (yapay zekâsız)": "your own code (no AI)",
-    "Yapay zekâ isteğine göre yeni kod yazar (Gemini anahtarı gerekir, ücretli olabilir). Hazır şablonlar: 13 klasik stratejinin parametre varyasyonları denenir; anahtar istemez, ücretsizdir, yeni fikir üretmez. Kendi yazdığım strateji: Python kodunu sen yazarsın ya da kayıtlı stratejini yüklersin; aynı ölçümle bir kez test edilir.": "AI writes new code from your request (needs a Gemini key, may be paid). Ready-made templates: parameter variations of 13 classic strategies are tried; no key, free, no new ideas. My own strategy: you write the Python code or load a saved strategy; it is tested once with the same measurement.",
-    "Yapay zekâsız: kendi yazdığım strateji": "No AI: my own strategy",
     "Kayıtlı stratejiden yükle": "Load a saved strategy",
     "Kayıtlı stratejiden yükle…": "Load a saved strategy…",
     "Grafiğin altındaki strateji editöründeki kodu buraya al": "Copy the code from the strategy editor below the chart",
@@ -2734,10 +2727,8 @@
     "Strateji kodu boş: kodu yaz ya da kayıtlı bir stratejiyi yükle.": "Strategy code is empty: write the code or load a saved strategy.",
     "Kod çalışmadı: hata aday satırında.": "The code did not run: the error is in the candidate row.",
     "Kendi": "Own",
-    "Yapay zekâ isteğine göre yeni kod yazar (Gemini anahtarı gerekir, ücretli olabilir). Hazır şablonlar: 13 klasik stratejinin parametre varyasyonları denenir; anahtar istemez, ücretsizdir, yeni fikir üretmez.": "AI writes new code for your request (needs a Gemini key, may be paid). Ready-made templates: parameter variations of 13 classic strategies are tested; no key, free, no new ideas.",
     "Şablon": "Template",
     "İstek gerekmez: hazır şablonların varyasyonları denenir": "No request needed: template variations are tested",
-    "hazır şablonlar (yapay zekâsız)": "ready-made templates (no AI)",
     "Hazır şablonlar": "Ready-made templates",
     "İstek başına": "Per request",
     "aday": "candidates",
@@ -2774,7 +2765,17 @@
     "4. İki parametre değiştiyse sağlamlık haritası çıkar: en iyi ayar komşularında da iyiyse kural daha sağlamdır; ◆ sağlam bölgenin ortası. Her kombinasyon bir deneme sayılır.": "4. If two parameters vary, a robustness map appears: if the best setting is also good at its neighbours the rule is more robust; ◆ is the middle of the robust region. Every combination counts as a trial.",
     "2. Her test (tek sembol, toplu test) buraya kendiliğinden kaydedilir.": "2. Every test (single symbol, batch test) is saved here automatically.",
     "Ucuz işaret: geçmiş yüzdeliği %25 ya da altı, sektöre oran 0,8 ya da altı. Pahalı işaret: %75 ya da üstü, 1,25 ya da üstü. En az 1 yıllık geçmiş ve sektörde en az 3 şirket gerekir. Zarar eden şirkette F/K, bankalarda FD/FAVÖK hesaplanmaz. Ucuz görünmek fiyatın yükseleceği, pahalı görünmek düşeceği anlamına gelmez; değer yaklaşımının geçmişte işe yarayıp yaramadığını Piyasa bakışı → Faktör testi ölçer.": "Cheap sign: history percentile 25% or lower, sector ratio 0.8 or lower. Expensive sign: 75% or higher, 1.25 or higher. Needs at least 1 year of history and at least 3 companies in the sector. P/E is not computed for loss-making companies, EV/EBITDA not for banks. Looking cheap does not mean the price will rise, nor looking expensive that it will fall; Market view → Factor test measures whether the value approach worked in the past.",
-    "Toplu test, strateji karması ve karşılaştırma": "Batch test, strategy mix and comparison"
+    "Toplu test, strateji karması ve karşılaştırma": "Batch test, strategy mix and comparison",
+    "Kendi stratejini yaz": "Write your own strategy",
+    "Kalıplarla backtest": "Backtest with patterns",
+    "Yapay zekayla": "With AI",
+    "Python kodunu sen yazarsın ya da kayıtlı stratejini yüklersin; aynı ölçümle bir kez test edilir. Anahtar istemez.": "You write the Python code or load a saved strategy; it is tested once with the same measurement. No key needed.",
+    "13 klasik stratejinin (kalıbın) parametre varyasyonları denenir. Anahtar istemez, ücretsizdir; yeni fikir üretmez.": "Parameter variations of 13 classic strategies (patterns) are tested. No key needed, free; does not create new ideas.",
+    "Yapay zekâ isteğine göre yeni strateji kodu yazar (Gemini anahtarı gerekir, ücretli olabilir).": "AI writes new strategy code from your request (needs a Gemini key, may cost money).",
+    "kalıplarla backtest": "backtest with patterns",
+    "kendi stratejin": "your own strategy",
+    "parametre arama": "parameter search",
+    "2. Üç seçenek var: \"Kendi stratejini yaz\", \"Kalıplarla backtest\" (ikisi anahtarsız) ve \"Yapay zekayla\" (Gemini anahtarı ister). Sonuç geçmişi ölçer; geleceği garanti etmez.": "2. There are three options: \"Write your own strategy\", \"Backtest with patterns\" (both without a key) and \"With AI\" (needs a Gemini key). The result measures the past; it does not guarantee the future."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -3085,7 +3086,6 @@
     "{} yeni kayıt. Hata: {}": "{1} new records. Error: {2}",
     "{} yeni kayıt. {} gün sırada (bir sonraki kontrolde). Hata: {}": "{1} new records. {2} days queued (for the next check). Error: {3}",
     "Takibe alındı: {}. İlk kayıt piyasa kapandıktan sonra.": "Now tracking: {1}. The first record comes after the market closes.",
-    "Gemini anahtarı bulunamadı. Şu dosyayı oluştur: {} — içine GEMINI_API_KEY=... satırını yaz (isteğe bağlı: GEMINI_UCRETLI_API_KEY=...), sonra sayfayı yenile. Anahtar sadece bu bilgisayarda kalır.": "No Gemini key found. Create this file: {1} — put a GEMINI_API_KEY=... line in it (optional: GEMINI_UCRETLI_API_KEY=...), then reload the page. The key stays on this computer only.",
     "{}:": "{1}:",
     "{} / {} deneme": "{1} / {2} trials",
     "{} – {} geliştirme ({} ve sonrası final, kilitli)": "{1} – {2} development ({3} and later final, locked)",
@@ -3569,6 +3569,7 @@
     "Çok az işlem ({})": "Too few trades ({1})",
     "Sabit: {} (en iyinin değeri).": "Fixed: {1} (the best setting's value).",
     "Sağlamlık {}/100 ({}): en iyinin komşuları en iyinin Sharpe'ının ortalama %{}'ini koruyor. 70 ve üstü sağlam, 40 altı kırılgan; bir adım yanında çalışmayan ayar büyük olasılıkla geçmişe uydurulmuştur.": "Robustness {1}/100 ({2}): the best setting's neighbours keep {3}% of its Sharpe on average. 70 and above is robust, below 40 fragile; a setting that fails one step away is most likely fitted to the past.",
-    "Sağlam bölgenin ortası: {} (Sharpe {}). Tek bir tepe yerine bunu seçmek geçmişe uydurma riskini azaltır.": "Middle of the robust region: {1} (Sharpe {2}). Choosing it instead of a single peak lowers the risk of fitting to the past."
+    "Sağlam bölgenin ortası: {} (Sharpe {}). Tek bir tepe yerine bunu seçmek geçmişe uydurma riskini azaltır.": "Middle of the robust region: {1} (Sharpe {2}). Choosing it instead of a single peak lowers the risk of fitting to the past.",
+    "🔒 \"Yapay zekayla\" için Gemini anahtarı gerekir: {} dosyasını oluştur, içine GEMINI_API_KEY=... satırını yaz (isteğe bağlı: GEMINI_UCRETLI_API_KEY=...), sonra sayfayı yenile. Anahtar sadece bu bilgisayarda kalır. \"Kendi stratejini yaz\" ve \"Kalıplarla backtest\" anahtarsız çalışır.": "🔒 \"With AI\" needs a Gemini key: create the file {1}, put a GEMINI_API_KEY=... line in it (optional: GEMINI_UCRETLI_API_KEY=...), then reload the page. The key stays on this computer only. \"Write your own strategy\" and \"Backtest with patterns\" work without a key."
   }
 }

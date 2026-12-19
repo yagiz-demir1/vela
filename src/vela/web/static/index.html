@@ -467,7 +467,11 @@
       <button type="button" id="arastirma-durdur" class="dugme" hidden>Durdur</button>
     </div>
     <div id="arastirma-evren-satiri">
-      <label class="alan-etiketi" title="Yapay zekâ isteğine göre yeni kod yazar (Gemini anahtarı gerekir, ücretli olabilir). Hazır şablonlar: 13 klasik stratejinin parametre varyasyonları denenir; anahtar istemez, ücretsizdir, yeni fikir üretmez. Kendi yazdığım strateji: Python kodunu sen yazarsın ya da kayıtlı stratejini yüklersin; aynı ölçümle bir kez test edilir.">Aday kaynağı <select id="arastirma-kaynak" class="kucuk-kontrol" aria-label="Aday kaynağı"><option value="gemini">Yapay zekâ (Gemini)</option><option value="sablon">Yapay zekâsız: hazır şablonlar (ücretsiz)</option><option value="kendi">Yapay zekâsız: kendi yazdığım strateji</option></select></label>
+      <span id="arastirma-kaynak" class="alan-etiketi kaynak-secimi" role="group" aria-label="Aday kaynağı">Aday kaynağı
+        <button type="button" class="dugme" data-kaynak="kendi" aria-pressed="false" title="Python kodunu sen yazarsın ya da kayıtlı stratejini yüklersin; aynı ölçümle bir kez test edilir. Anahtar istemez.">Kendi stratejini yaz</button>
+        <button type="button" class="dugme" data-kaynak="sablon" aria-pressed="false" title="13 klasik stratejinin (kalıbın) parametre varyasyonları denenir. Anahtar istemez, ücretsizdir; yeni fikir üretmez.">Kalıplarla backtest</button>
+        <button type="button" class="dugme" data-kaynak="gemini" aria-pressed="false" title="Yapay zekâ isteğine göre yeni strateji kodu yazar (Gemini anahtarı gerekir, ücretli olabilir).">Yapay zekayla</button>
+      </span>
       <label class="alan-etiketi" title="Fikirler bu sembollerde test edilir: bir varlık türü (endeksler, emtialar, vadeliler), bir listenin hisseleri, listenin endeksinin kendisi ya da kendi seçtiğin hisseler (birden çoksa eşit ağırlıklı)">Test edilecek semboller <select id="arastirma-evren" class="kucuk-kontrol" aria-label="Varlık evreni"></select></label>
       <span id="arastirma-secim" class="alan-etiketi sembol-secimi" hidden>
         <select id="arastirma-sembol" class="kucuk-kontrol" aria-label="Eklenecek sembol"></select>
@@ -492,7 +496,7 @@
       <span class="alan-etiketi"><button type="button" id="arastirma-varsayimlar" class="dugme" data-varsayim-ac title="Strateji panelindeki test varsayımlarıyla aynı seçim">⚙ Varsayımlar</button> <span id="arastirma-varsayim-ozeti" data-varsayim-ozeti></span></span>
     </div>
     <div id="arastirma-durum" class="durum-satiri" role="status" data-durum="bos"></div>
-    <div id="anahtar-uyarisi" class="uyari-kutusu" hidden></div>
+    <div id="anahtar-uyarisi" class="soluk-not" hidden></div>
   </div>
   <div class="arastirma-govde">
     <div class="aday-kolonu">

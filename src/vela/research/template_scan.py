@@ -64,7 +64,7 @@ class TemplateProposer:
     """Dil modeli çağırmayan `Proposer`: sıradaki `count` şablon varyasyonunu verir."""
 
     source = SOURCE
-    model = "hazır şablonlar (yapay zekâsız)"
+    model = "kalıplarla backtest"
 
     empty_message = "Bu evrende denenmemiş şablon varyasyonu kalmadı."
 
