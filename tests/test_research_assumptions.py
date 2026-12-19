@@ -218,3 +218,19 @@ def test_candidates_carry_the_real_return_like_the_batch_test(client):
     assert result["metrics"]["real_total_return"] == pytest.approx(summary["portfolio"]["real_total_return"])
     assert result["benchmark"]["real_total_return"] == pytest.approx(summary["benchmark"]["real_total_return"])
     assert result["alt"]["metrics"]["real_total_return"] is not None
+
+
+def test_column_added_by_another_connection_at_the_same_time_is_not_an_error(tmp_path):
+    """19.12: iki istek aynı anda eski veritabanını açınca ikisi de sütunu eklemeye çalışıyordu ("duplicate column
+    name" → 500). Öteki bağlantı eklediyse hata yok sayılır; başka hata yine yükselir."""
+    db = tmp_path / "eski.sqlite"
+    with sqlite3.connect(db) as conn:
+        conn.executescript(store.SCHEMA)
+    with sqlite3.connect(db) as first, sqlite3.connect(db) as second:
+        store._add_column(first, "assumptions", "TEXT")
+        store._add_column(second, "assumptions", "TEXT")  # ikinci bağlantı da eksik görmüştü
+        names = [row[1] for row in second.execute("PRAGMA table_info(research_sessions)")]
+        assert names.count("assumptions") == 1
+        with pytest.raises(sqlite3.OperationalError):
+            store._add_column(second, "bozuk", "TEXT )(")
+    store.create_session(str(db), "istek", ["A"], "liste", 1, 10.0)  # bütün sütunlar tamamlanır
