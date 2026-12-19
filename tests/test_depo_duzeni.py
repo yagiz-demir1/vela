@@ -48,7 +48,7 @@ STALE_NAMES = (
 # `kur.bat` ayrı: Adiutorius.exe eski kaynak kurulum klasörünü (diskte duran) bu dosyadan tanır ve verisini taşır.
 KUR_BAT_ALLOWED = {"src/vela/web/masaustu_guncelle.py", "tests/test_masaustu_guncelle.py"}
 # Geçmiş kayıtları ve ajanın değiştiremediği dosyalar taranmaz.
-NOT_SCANNED = {"BACKLOG.md", "BACKLOG_ARSIV.md", "ILERLEME.md", "KARARLAR.md", "YOL_HARITASI.md", "HEDEF.md",
+NOT_SCANNED = {"BACKLOG.md", "BACKLOG_ARSIV.md", "ILERLEME.md", "KARARLAR.md", "KARARLAR_ARSIV.md", "YOL_HARITASI.md", "HEDEF.md",
                "AGENTS.md", "DERSLER.md", "tests/test_depo_duzeni.py"}
 SCANNED_SUFFIXES = {".py", ".js", ".json", ".html", ".css", ".md", ".yml", ".txt", ".sh", ".toml", ".ps1", ".bat"}
 # Adı benzeyen ama silinmeyen dosyalar: endeks listeleri ve Adiutorius.exe'nin kendi güncellemesi.

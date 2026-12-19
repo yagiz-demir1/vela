@@ -1,0 +1,1530 @@
+# Kararlar arşivi
+
+`KARARLAR.md`'den taşınan eski kararlar (eskiden yeniye). Her çalışmada okunmaz; gerekince Grep ile aranır.
+
+## 2026-10-30 · Kodlama ajanı: Google Jules, ücretsiz katman
+
+- **Neden:** ek maliyet yok, GitHub ile doğrudan çalışıyor.
+- **Alternatifler:** Claude zamanlanmış görev, ayrı Claude Pro hesabı, GitHub Actions + API.
+- **Tekrar bakılacak:** 2. hafta; aynı tür görevler Claude ile denenip `OLCUM.md`'deki sayılarla karşılaştırılacak.
+
+## 2026-10-30 · Görev listesi: depoda `BACKLOG.md`
+
+- **Neden:** iki ajan da dosyayı okuyabiliyor; ajan değiştirmek kolay.
+- **Alternatif:** GitHub Issues.
+
+## 2026-10-30 · Çalışma sıklığı: günde 1, ilk haftadan sonra 2
+
+- **Neden:** darboğaz ajanın kotası değil, insanın inceleme süresi.
+- **Kural:** açık öneri 3 veya fazlaysa ajan yeni görev almaz.
+
+## 2026-11-27 · İlk proje: Strateji Laboratuvarı
+
+- **Neden:** sonuçlar sayı olduğu için testle doğrulanabilir; kariyer hedefiyle (yatırım alanı) örtüşür; izin ya da talep doğrulaması beklemeden başlanabilir.
+- **Alternatifler:** işletme izleme altyapısı (talep henüz doğrulanmadı), gayrimenkul veri takibi, alarm botu.
+
+## 2026-11-27 · Dil Python, arayüz Streamlit
+
+- **Neden:** proje sahibi Python'u temel seviyede biliyor; Streamlit arayüzü de Python ile yazılır, ayrıca JavaScript gerekmez.
+- **Alternatif:** TypeScript ile web arayüzü (okuması ve test etmesi daha zor).
+
+## 2026-11-27 · Araştırma verisi: yfinance, günlük
+
+- **Neden:** ücretsiz; BIST (`.IS` uzantısı) ve Xetra hisselerini kapsıyor.
+- **Sınır:** resmi bir API değil, kişisel kullanım içindir ve bozulabilir. Bu yüzden veri erişimi tek bir modülde toplanır. Sonuçlar dışarıya fiyat verisi olarak yayınlanmaz.
+
+## 2026-11-27 · Kurulum komutu: `bash setup.sh`
+
+- **Neden:** GitHub'ın web arayüzünden yüklenen dosyalar çalıştırma iznini taşımıyor; `./setup.sh` bu yüzden hata verir.
+
+## 2026-11-27 · Kodlama ajanı değişti: Gemini CLI + GitHub Actions (Jules yerine)
+
+- **Neden:** Jules 11 Kasım 2026'dan beri sadece görüntüleme modunda, 31 Aralık 2026'da kapanıyor. Ajan, proje sahibinin Claude kotasından ayrı bir kotayla çalışmalı.
+- **Nasıl:** `.github/workflows/ajan.yml` her gün bir kez çalışır. Model ayrı bir Google AI Studio projesinin ücretsiz API anahtarıyla (`GEMINI_API_KEY`) çağrılır. Model adı `GEMINI_MODEL` depo değişkeniyle değiştirilebilir.
+- **Güvenlik:** öneriyi ajan değil iş akışının son adımı açar; ana dala yazılmaz. Testler iş akışında tekrar çalışır; `HEDEF.md`, `AGENTS.md`, `DERSLER.md` ve `.github/` değişirse öneri açılmaz.
+- **Sınırlar:** ücretsiz katmanda sadece Flash modelleri; gönderilen içerik Google'ın ürün geliştirmesinde kullanılabilir.
+- **Alternatifler:** Antigravity + Google AI Plus (muhtemelen bilgisayarın açık olmasını gerektirir), Claude zamanlanmış görevi (proje sahibinin Claude kotasını kullanır), aynı kurulumun ücretli API ile çalışması.
+- **Tekrar bakılacak:** 2. hafta karar kapısında `OLCUM.md`'deki sayılarla.
+
+## 2026-11-27 · Piyasalar: BIST, DAX, NASDAQ, altın ve petrol
+
+- **Karar:** proje sahibinin seçimi. Faz 1'de her piyasadan 5 büyük hisse, 3 endeks ve 3 emtia (altın, WTI, Brent); tam endeks bileşenleri Faz 2'de.
+- **Neden çekirdek evrenle başlanıyor:** bileşen listelerini doğru tutmak ayrı bir iş; Faz 1'in amacı motoru doğrulamak.
+- **Bilinen sınırlar:** vadeli kontrat devirleri, farklı para birimleri ve işlem takvimleri (`HEDEF.md`).
+
+## 2026-11-27 · Varsayımlar: Streamlit arayüzü ve 5 klasik strateji
+
+- **Durum:** proje sahibi bu iki soruyu cevaplamadı; öneriler varsayıldı ve değiştirilebilir.
+- **Arayüz:** Streamlit, önce yerel bilgisayarda.
+- **Stratejiler:** hareketli ortalama kesişimi, RSI ortalamaya dönüş, 12-1 momentum, Bollinger kırılımı, MACD.
+
+## 2026-11-27 · Mimari yön: ajan araştırır, test edilmiş motor karar verir
+
+- **Karar:** dil modeli tabanlı ajan araştırma, hipotez üretme ve raporlamada; alım-satım kararı sabit kodlu, test edilmiş karar motorunda.
+- **Neden:** dil modelinin kararları geçmiş veride güvenilir test edilemez (gelecek sızıntısı); aynı girdiye farklı cevap verebilir; ikna edici ama yanlış gerekçe üretebilir; her karar için çağırmak pahalı ve yavaş.
+- **İstisna:** ajanın ürettiği skorlar sinyal olarak karar motoruna girebilir; ağırlıkları ileriye dönük testle belirlenir.
+- **Alternatif:** kararı doğrudan ajanın vermesi (test edilemez, denetlenemez).
+
+## 2026-11-27 · Yedek: ayrı bir gizli GitHub deposu
+
+- **Karar:** ana daldaki proje her birleştirmede ve haftada bir `strateji-lab-yedek` adlı gizli depoya kopyalanır (`.github/workflows/yedek.yml`). Proje sahibinin tercihi.
+- **Neden:** git geçmişi ajan hatalarına karşı zaten koruyor; yedek, ana deponun silinmesi ya da bozulması gibi durumlara karşı.
+- **Güvenlik:** zorla yazma yok; geçmiş beklenmedik şekilde değişirse kopyalama durur ve yedek ezilmez. Erişim anahtarı sadece yedek deposuna yazabilir.
+- **Sınır:** iki depo aynı GitHub hesabında; hesaba bir şey olursa ikisi birden etkilenir. Bu risk için ileride farklı bir sağlayıcı (ör. GitLab) eklenebilir.
+
+## 2026-11-27 · Kodlama ajanının motoru: az istekli kendi betiğimiz (`.github/ajan/ajan.py`), ücretsiz Gemini Flash
+
+- **Neden:** Gemini CLI her küçük adımda ayrı istek gönderiyor; ücretsiz katmanda Flash'ın günde 20, Flash-Lite'ın dakikada 15 isteklik sınırına ilk görevde takıldı (ölçüldü). Yeni betik bir görevi 2–5 istekte bitirir: önce testler (başarısız olduğu görülür), sonra kod, gerekirse en fazla 3 düzeltme.
+- **Güvenlik:** model sadece görevin "Dokunulacak dosyalar" listesindeki dosyaları yazabilir; yollar betikte denetlenir. `BACKLOG.md`, `ILERLEME.md` ve `KARARLAR.md`'yi betik günceller. Başarısız çalışmada dosyalar eski hâline döner. Betik `.github/` altında olduğu için ajan kendi kodunu değiştiremez.
+- **Sınırlar:** model depoyu kendisi gezemez; görev metnindeki dosya listesine güvenir. Büyük görevleri kendisi bölmez ve öneri yorumlarını düzeltmez; bunlar şimdilik insanın işi. Başarısız çalışmanın nedeni `ILERLEME.md`'ye değil, Actions çalışma özetine yazılır.
+- **Model:** varsayılan `gemini-flash-latest`; `GEMINI_MODEL` depo değişkeniyle ya da elle çalıştırırken değiştirilebilir.
+- **Yedek plan:** günlük sınır yetmezse Gemini'ye 5–10 $ ön ödeme (kod değişmez). İlk 5 önerinin yarısından fazlası reddedilirse 2. hafta karar kapısında model ya da yöntem yeniden değerlendirilir.
+- **Alternatifler:** Gemini CLI'yı bekleyip devam ettirmek (günlük sınıra yine takılır), Aider (geliştirilmesi 2025'te durdu), birkaç ücretsiz sağlayıcıyı birleştirmek (kod tutarlılığı düşer, bakım artar), Hugging Face (ücretsiz çağrı kredisi Ekim 2026'da kaldırıldı).
+
+## 2026-11-27 · Ajanın aynı anda en fazla 1 açık önerisi olur (önceki kural: 3)
+
+- **Neden:** her öneri `BACKLOG.md` ve `ILERLEME.md`'yi ve çoğu zaman aynı `__init__.py` dosyalarını değiştiriyor; aynı anda açık öneriler birleştirmede çakışır. Ayrıca görevler bir öncekinin birleştirilmiş koduna dayanıyor. Darboğaz zaten inceleme süresi.
+- **Nasıl:** sayı `AJAN_EN_FAZLA_ACIK` depo değişkeniyle değiştirilebilir.
+
+## 2026-11-27 · Ajanın çalışma saati: 08:41 UTC
+
+- **Neden:** Gemini'nin günlük kotası Pasifik saatiyle gece yarısı (Berlin 09:00) sıfırlanıyor. Çalışma sıfırlamadan hemen sonra olunca, akşam yapılan elle denemeler ertesi sabahki çalışmanın kotasını yemez.
+
+## 2026-11-27 · Ajan, önerisi birleştirilince hemen sıradaki göreve başlar
+
+- **Neden:** hızı kota değil inceleme belirliyor; tek ücretsiz anahtar günde yaklaşık 3 görevi karşılıyor (görev başına 2–5 istek, Flash'ta günde 20). Birden fazla kişi incelerse hız inceleme hızına çıkar. Tek açık öneri kuralı korunduğu için öneriler çakışmaz.
+- **Reddedilen alternatif:** başka kişilerin Google API anahtarlarını aynı sisteme bağlamak (Google API şartları anahtarın sahibine özel olduğunu ve sınırların aşılmamasını söylüyor; risk anahtar sahiplerinin hesaplarında; ayrıca gereksiz).
+
+## 2026-11-27 · Yarım kalan iş `taslak/G-xxx` dalına kaydedilir
+
+- **Neden:** kota dolduğunda ya da testler geçmediğinde yazılan testler ve kod kaybolmasın; sonraki çalışma kaldığı adımdan (kod ya da düzeltme) devam etsin.
+- **Sınır:** aynı görev 3 çalışmada bitmezse ajan durur; insan görevi böler ya da düzeltir ve taslak dalını siler. Kota dolması bu sayıya dahil değildir.
+
+## 2026-11-28 · Yedek model, Google kaynaklı hatalar ve ikinci çalışma saati
+
+- **Neden:** 28 Kasım'daki ilk planlı çalışma, Google'ın sunucuları 503 verip zaman aşımına uğradığı için yarıda kaldı; 08:41'deki zamanlanmış çalışma da GitHub tarafından hiç başlatılmadı.
+- **Yedek model:** ana model (`gemini-flash-latest`) üst üste iki kez sunucu hatası verirse ya da günlük kotası dolarsa, o çalışmanın geri kalanında `gemini-flash-lite-latest` kullanılır (`AJAN_YEDEK_MODEL` değişkeniyle değiştirilebilir, boş bırakılırsa kapanır). Her modelin kendi kotası var; öneri açıklamasında hangi modelin yazdığı görünür.
+- **Sayım:** kota dolması ve Google'ın sunucu hataları "3 başarısız çalışma" sınırına sayılmaz; sadece ajanın kendi başarısızlıkları sayılır.
+- **İkinci saat:** her gün 14:41 UTC'de (Berlin kışın 15:41) bir çalışma daha var. Açık öneri varsa hiçbir şey yapmaz.
+
+## 2026-11-28 · Yedek model zinciri: 3.8 Flash → 3 Flash → 3.5 Flash-Lite
+
+- **Neden:** AI Studio'daki kullanım tablosu her model sürümünün ayrı kotası olduğunu gösterdi. 28 Kasım'da `gemini-flash-latest` (3.8 Flash) günlük 20 isteğini 503 hataları ve zaman aşımları içinde tüketti; aynı anda Gemini 3 Flash'ın 20 isteğinden 2'si, 3.5 Flash-Lite'ın 500 isteğinden 43'ü kullanılmıştı.
+- **Nasıl:** `AJAN_YEDEK_MODEL` artık virgülle ayrılmış bir liste; varsayılan `gemini-3-flash-preview,gemini-flash-lite-latest`. Model bulunamazsa (404) da sıradakine geçilir.
+- **Kurallara uygunluk:** kotalar Google tarafından model başına veriliyor; tek projede farklı modeller kullanmak sınırları aşmak değil (ikinci hesap ya da proje açılmıyor).
+
+## 2026-11-28 · CAGR ve Volatilite yıllıklandırma katsayısı: 252
+
+- **Neden:** Borsa İstanbul ve uluslararası hisse senedi piyasalarındaki yıllık yaklaşık iş günü sayısı 252'dir.
+
+## 2026-11-28 · Sharpe oranının tanımı: standart (günlük ortalama ÷ günlük standart sapma × √252)
+
+- **Neden:** Sharpe'ın kendi tanımı ve yaygın backtest kütüphaneleri aritmetik ortalamayı kullanır; Faz 2'deki aşırı uyum düzeltmesi (deflated Sharpe) da bu tanımı varsayar. Öneri #8'deki ilk hâl (yıllık bileşik getiri ÷ yıllık volatilite) aynı veride değeri yaklaşık %20 düşük gösteriyordu.
+- **Risksiz faiz:** yıllık oran olarak verilir, günlüğe 252'ye bölünerek çevrilir; varsayılan 0.
+
+## 2026-11-28 · Wilder ATR hesaplaması
+
+- **Neden:** ATR standart olarak Wilder'ın "New Concepts in Technical Trading Systems" kitabındaki yöntemi (ilk window ortalaması, sonraki Wilder düzeltmesi) takip eder. Pandas'ın ewm fonksiyonu başlangıç davranışı nedeniyle bu özel başlatmayı sağlamak için döngü tercih edildi.
+
+## 2026-11-28 · RSI stratejisi için durum korumalı bir eşikleyici (threshold_positions) tasarlandı.
+
+- **Neden:** Bu yardımcı fonksiyon, sinyal belirli bir eşiğin altına indiğinde alım yapıp, diğer eşiğin üstüne çıkana kadar pozisyonu koruma mantığını (hysteresis) temiz bir şekilde uygular ve diğer osilatör stratejilerinde de kullanılabilir.
+
+## 2026-11-28 · İnceleme ve birleştirme Claude'a devredildi (proje sahibinin izniyle)
+
+- **Karar:** Claude her öneriyi görev şartlarına, kendi bağımsız hesabına ve `DERSLER.md`'ye göre inceler; sorunsuzsa birleştirir, küçük eksikleri öneriye ekleyip birleştirir. Tasarım kararı, büyük sorun ya da `DERSLER.md`'ye yazılacak bir ders gerekiyorsa durur ve proje sahibine sorar.
+- **Neden:** proje sahibinin açık talebi; inceleme darboğazı ortadan kalktı.
+- **Sınır:** `DERSLER.md` ve `HEDEF.md` sadece proje sahibinin onayıyla değişir.
+
+## 2026-11-28 · Ajan, bozuk açıklama tırnaklarını kendisi onarır
+
+- **Neden:** modeller Python'daki üçlü tırnağı (`"""`) bazen ikili tırnak olarak yazıyor; 28 Kasım'da üç görev (G-006, G-008, G-014) bu yüzden takıldı ya da düzeltme isteği harcadı.
+- **Nasıl:** yazılan bir `.py` dosyası derlenmiyorsa, sadece açıklama satırlarındaki ikili tırnaklar üçlüye çevrilir; onarılmış hâl de derlenmiyorsa dosyaya dokunulmaz. Onarım öneri açıklamasında uyarı olarak yazılır.
+
+## 2026-11-28 · Streamlit arayüzü ve hesaplama mantığının ayrılması
+
+- **Neden:** arayüz kodunun test edilebilir olması için hesaplama mantığı `logic.py` modülüne ayrıldı.
+
+## 2026-11-28 · Kurulum projeyi paket olarak da yükler (`pip install -e .`)
+
+- **Neden:** testler `pyproject.toml`'daki `pythonpath` ayarıyla `src/` klasörünü buluyordu, ama README'deki `python -m stratlab.run` ve `streamlit run src/stratlab/ui/app.py` komutları "No module named 'stratlab'" hatası veriyordu. G-020 incelemesinde bulundu.
+- **Nasıl:** `pyproject.toml`'a setuptools yapılandırması (`src` düzeni), `setup.sh`'e `pip install -e .` eklendi. Temiz bir ortamda denendi: komut satırı ve arayüz içe aktarımları çalışıyor.
+
+## 2026-11-28 · Veri temizliği için ayrı bir modül tasarlandı
+
+- **Neden:** Veri temizleme mantığının hem komut satırı hem de web arayüzünde tutarlı olması ve test edilebilirliği için `src/stratlab/data/cleaning.py` oluşturuldu.
+
+## 2026-11-28 · Türkçe Sayı Biçimlendirme Modülü
+
+- **Neden:** Raporların yerel kullanıcıya hitap etmesi için ondalık virgül ve binlik nokta kullanımı zorunluydu. Standart locale ayarları yerine platform bağımsızlığı ve kesin kontrol için özel formatlama fonksiyonları (format.py) tercih edildi.
+
+## 2026-11-28 · Karşılaştırma Tablosuna Deflated Sharpe Desteği
+
+- **Neden:** Çok sayıda strateji denendiğinde birinin tamamen şans eseri yüksek Sharpe vermesi (p-hacking) riskini yönetmek için, yapılan toplam deneme sayısını ve getirilerin istatistiksel dağılımını hesaba katan DSR metriği karşılaştırma sayfasına çekirdek bir özellik olarak eklendi.
+
+## 2026-11-28 · Grafik ve gösterge seçimi, Faz 2'nin kalanından önce
+
+- **Karar:** G-035'ten sonra sıra: TradingView benzeri grafik (G-036, G-037), parametre ve SMA/EMA seçimi (G-038), arayüz denemelerinin kaydı (G-039), yeni göstergeler (G-040, G-041), kural kurucu (G-042). Sonra Faz 2'nin kalanı (kayan pencere, parametre taraması, döviz çevirimi, tam endeks bileşenleri), sonra Faz 3–5.
+- **Neden:** kullanıcı isteği. Nedensellik (Faz 4) bu arayüz işlerine bağlı değil ama Faz 2'nin kalan korumalarına (kayan pencere) ve döviz/makro verisine bağlı; bu yüzden nedensellik Faz 2 bitmeden başlamaz.
+- **Koruma:** arayüzde parametre değiştirmek aşırı uyum riskini artırır. Bu yüzden G-039'da her elle deneme kaydedilir, deflated Sharpe'ın deneme sayısına girer ve elle denemeler varsayılan olarak ayrılmış son 2 yılı görmez.
+
+## 2026-11-28 · Grafik kütüphanesi: Plotly
+
+- **Neden:** Streamlit'te yerleşik (`st.plotly_chart`), mum grafiği, alt paneller ve yakınlaştırma var; şekil nesnesi testte incelenebilir (iz sayısı, değerler).
+- **Değerlendirilen alternatif:** TradingView'in açık kaynaklı Lightweight Charts kütüphanesi: görünüşü en yakın, ama Streamlit sarmalayıcıları üçüncü taraf ve daha az bakımlı, testte incelemesi zor, atıf şartı var. Gerekirse grafik modülü (`ui/charts.py`) tek yerde olduğu için sonradan değiştirilebilir.
+
+## 2026-11-28 · Gösterge kütüphanesi G-041'den sonra genişletilmez (gerekçeli istisna hariç)
+
+- **Karar:** G-040 ve G-041 ile 4 aile (trend, momentum, volatilite/kanal, hacim) kapsanır. Bundan sonra yeni gösterge sadece belirli bir fikir ya da çalışma gerektirdiğinde, kaynağı ve hipoteziyle bir strateji kartı üzerinden eklenir.
+- **Neden:** göstergelerin çoğu aynı kapanış serisinden türer ve birbirine çok benzer (ör. RSI, Stokastik, Williams %R, CCI); yeni bilgi az katar. Her gösterge ve parametre deneme sayısını artırır; deflated Sharpe eşiği yükselir ve şans eseri "kazanan" sayısı artar (gerçek veride 105 denemede Sharpe'ta 16 kazanan, düzeltmeden sonra 1). Sullivan, Timmermann ve White (1999) da teknik kuralların görünen kazancının veri madenciliği düzeltmesinden sonra büyük ölçüde kaybolduğunu buldu. Asıl ek bilgi farklı veride (faiz, kur, emtia, temel veriler; Faz 4).
+
+## 2026-11-28 · Fiyat grafiği: TradingView Lightweight Charts (Plotly yedek)
+
+- **Karar:** tek varlık sayfasındaki fiyat grafiği TradingView'in açık kaynaklı Lightweight Charts kütüphanesiyle (sürüm 4.2.3, tarayıcıda CDN'den) çizilir (G-043); Plotly grafiği "Basit" seçenek olarak kalır.
+- **Neden:** kullanıcının istediği davranışlar (fiyat ve tarih ekseni sürüklenince ölçeğin büyüyüp küçülmesi, imleçteki günün ayrıntıları, TradingView mumları) bu kütüphanede yerleşik; Plotly'de ekseni sürüklemek ölçeklemek yerine kaydırıyor. Önceki "Plotly" kararı bu yüzden değişti.
+- **Bedel:** grafik için internet bağlantısı gerekir (CDN); yoksa Plotly seçeneği kullanılır. Lisans gereği TradingView logosu grafikte kalır.
+
+## 2026-11-28 · Çekirdek mimari: tek pozisyon arayüzü, eklentiler, JSON deneyler, eğit/test
+
+- **Karar:** `YOL_HARITASI.md`'deki 8 ilke. Özet: pozisyon üreten her şey aynı arayüzü kullanır (−1 ile 1 arası pozisyon), stratejiler kayıt sistemiyle eklenti olarak eklenir, deneyler JSON tanımdır ve kod sürümü + veri özetiyle kaydedilir, ayarlanan her şey eğit/test (kayan pencere) ile değerlendirilir.
+- **Neden:** kullanıcının hedefi kombinasyonları deneyen bir araştırma ajanı ve sonra nedensellik robotu. Bunların ikisi de motoru kod yazmadan, tekrar üretilebilir ve sayılan denemelerle kullanabilmeli; ileride eklenecek veri kaynakları ve modeller çekirdeği değiştirmeden takılabilmeli.
+
+## 2026-11-28 · Ayrılmış dönem sınırı sabitlenir: 2024-11-29
+
+- **Karar:** final dönemi 2024-11-29 ve sonrasıdır (G-045). Sınır sadece bir final testi yapıldıktan sonra, bu dosyaya yazılan bir kararla ileri alınır.
+- **Neden:** "son 2 yıl" her gün bugüne göre hesaplandığı için sınır her gün kayıyor ve final verisi zamanla geliştirme dönemine geçiyordu. Sabit sınırda yeni gelen veri final dönemine eklenir; geliştirme verisi değişmez.
+
+## 2026-11-29 · Deney tanımı: sabit varsayılanlar, açık uçlu bitiş
+
+- **Karar:** deney tanımında verilmeyen alanlar sabit varsayılan alır: `start` 2015-01-01, `cost_bps` 10, `period` gelistirme. `end` verilmezse `None` kalır ve çalıştırma anında bugüne kadar kullanılır (kullanılan tarih sonuçta `end_used`). Bilinmeyen alanlar reddedilir.
+- **Neden:** varsayılan olarak bugünün tarihi yazılsaydı aynı tanımın özeti her gün değişirdi (`YOL_HARITASI.md` ilke 3). Yeni gelen veri tanımı değil veriyi değiştirir; bu fark deney kaydındaki `data_hash` ile görülür (ilke 6).
+
+## 2026-11-29 · `run_selected` kayıt sistemindeki bütün stratejileri çalıştırır
+
+- **Karar:** 5 klasik strateji eskisi gibi `build_strategy` ile kurulur; diğer kayıtlı stratejiler (kombinasyon, kural, eklentiler) `registry.get(ad).func(fiyatlar, **parametreler)` ile çalışır (G-049).
+- **Neden:** deney motoru ve ileride araştırma ajanı aynı hesap yolunu kullanmalı; kombinasyonlar ancak böyle denenebilir. Klasik stratejilerin yolu değişmediği için arayüz sonuçları aynı kalır.
+
+## 2026-11-29 · Fiyat önbelleği CSV'si tam hassasiyetle okunur
+
+- **Karar:** önbellek `read_csv(..., float_precision="round_trip")` ile okunur.
+- **Neden:** varsayılan hızlı okuyucu son basamakta sapıyordu; ilk çalıştırma (kaynaktan) ile sonrakiler (önbellekten) farklı metrik ve veri özeti veriyordu. Tekrar üretilebilirlik (ilke 6) için veri bit bit aynı olmalı.
+
+## 2026-11-29 · Cursor, Gemini'den sonra son yedek model
+
+- **Karar:** bütün Gemini modellerinin günlük kotası dolunca ya da Google cevap vermeyince, o çalışmanın geri kalanında Cursor komut satırı (`agent -p`) kullanılır. Sadece `CURSOR_API_KEY` gizli değişkeni eklenmişse açılır; yoksa ajan eskisi gibi sadece Gemini kullanır. Elle çalıştırırken model `cursor` seçilirse sadece Cursor kullanılır (karşılaştırma için). Model `CURSOR_MODEL` depo değişkeniyle seçilir (boşsa Cursor'un varsayılanı); ek bayraklar `CURSOR_EKSTRA` ile verilir.
+- **Neden:** proje sahibi Cursor'u kota dolunca devam etmek için kurdu ve Gemini ile Cursor'dan hangisinin daha iyi olduğuna veriye göre karar verilmesini istedi.
+- **Güvenlik:** Cursor'un yazma modu çalışma klasörüne dosya yazabildiği için her istek boş bir geçici klasörde, salt okunur `--mode ask` ile ve GitHub/Gemini anahtarları olmadan çalışır. Cursor sadece JSON metni döndürür; dosyaları yine `ajan.py` yazar, izin listesi ve testler aynı kalır.
+- **Maliyet:** Cursor'un kullanımı anahtarın bağlı olduğu hesabın planından düşer. Ücretli bir plan ya da ek ödeme gerekirse önce bu dosyaya yazılır (`HEDEF.md`). Sürpriz fatura olmaması için Cursor panelinde ek kullanım (on-demand) kapalı ya da sınırı 0 olmalı.
+- **Karşılaştırma:** birkaç görev boyunca ilk denemede testlerin geçmesi, inceleme düzeltmeleri, görev başına maliyet ve süre (`YOL_HARITASI.md`).
+
+## 2026-11-29 · Ajan, satır sonları "\n" yazısı olarak gelen dosyaları onarır
+
+- **Karar:** derlenemeyen ve neredeyse hiç gerçek satır sonu olmayan `.py` dosyalarında `\n` yazıları satır sonuna çevrilir; onarılmış hâl derlenirse kullanılır (tırnak onarımıyla aynı yöntem).
+- **Neden:** G-049'da `experiments/__init__.py` bu yüzden bozuk gelmişti. Aynı çalışmada test dosyası ise satır sonları tamamen silinmiş ve yarıda kesilmiş geldi; bu onarılamaz, ajan o durumda yine başarısız sayılır.
+
+## 2026-11-29 · Ajanın bağlamı göreve göre seçilir; depo haritası
+
+- **Karar:** modele giden bağlam sırayla: kurallar, `KARARLAR.md`'nin son 12 kararı (öncekilerin sadece başlığı), görevle ilgili dosyaların tam içeriği, bütün `src/` modüllerinin haritası (fonksiyon ve sınıf imzaları, açıklamaların ilk satırı, sabitler), kalan bütçeyle diğer dosyalar. "Görevle ilgili": görevde adı geçen dosya, modül ve fonksiyonlar; görev dosyalarının ve bunların içe aktardığı modüller (paket `__init__`'lerinin yeniden dışa aktardıkları dahil); `tests/conftest.py` ve `tests/helpers.py`. Bağlam her istekten önce yeniden kurulur; yazılan testlerin içe aktardıkları da girer.
+- **Neden:** 120.000 karakterlik sınır dolmuştu ve dosyalar alfabetik sırayla eklendiği için 76 dosya (kayıt sistemi, stratejiler, doğrulama, veritabanı, `ui/logic.py`) hiç gönderilmiyordu. Son başarısız görevler tam bu dosyalara dokunuyordu (G-048 olmayan bir fonksiyonu kullanmıştı).
+- **Alternatif:** sınırı büyütmek; istek başına token ve süre artar, depo büyüdükçe sorun geri gelir.
+
+## 2026-11-29 · Flash-Lite ile yeni görev başlatılmaz
+
+- **Karar:** `gemini-flash-lite-latest` yedek model zincirinden çıkarıldı. Güçlü modellerin (3.8 Flash, 3 Flash) günlük kotası dolunca ajan Cursor'a geçer (anahtar varsa) ya da çalışmayı kota hatasıyla bitirir; bu başarısız çalışma sayısına girmez. `AJAN_ZAYIF_MODEL_IZIN=evet` depo değişkeniyle eski davranış geri gelir. Elle çalıştırırken model olarak Flash-Lite seçmek hâlâ mümkün.
+- **Neden:** 28.11'deki çalışmalarda cevabı 3 Flash'ın verdiği 7 görevin 7'si bitti; Flash-Lite 22 görevin 12'sini bitirdi, son 5'inde hiçbirini bitiremedi. Her başarısız deneme 7–8 istek harcıyor ve görev çoğu zaman Claude tarafından yeniden yazılıyor.
+- **Bedel:** günde bitebilecek görev sayısı güçlü modellerin kotasıyla sınırlı (yaklaşık 40 istek, görev başına 3–7 istek). Darboğaz zaten inceleme.
+
+## 2026-11-29 · Paket sürümleri sabit aralıkta
+
+- **Karar:** `requirements.txt` uyumlu sürüm aralıklarıyla sabitlendi (`pandas~=3.0.5`, `numpy~=2.5.3`, `pytest~=9.1`, `streamlit~=1.67`, `plotly~=7.2`); `yfinance` sadece ana sürümde (`>=1.8,<2`).
+- **Neden:** `>=` ile her kurulum en yeni sürümü alıyordu; pandas 3'e geçiş bir görevi bozmuştu (`YOL_HARITASI.md` sorun 5). yfinance Yahoo'daki değişikliklere karşı sık düzeltildiği için ara sürümlere açık bırakıldı.
+
+## 2026-11-29 · Sıcak döngüler vektörel; sonuçlar bit bit aynı
+
+- **Karar:** `run_backtest`, `trade_count`, `hit_rate`, `threshold_positions` (RSI stratejisi), `bollinger_breakout_positions` gün gün Python döngüsü yerine NumPy ile hesaplanır; RSI ve ATR'nin Wilder döngüsü `iloc` yerine listeden okur. Eski döngülü hâller `tests/test_vectorized_equivalence.py`'de kopya olarak durur ve yeni kod rastgele girdilerde onlarla bit bit aynı sonucu vermek zorundadır.
+- **Neden:** 105 backtest'lik toplu çalıştırma 70 sn sürüyordu (%66'sı backtest döngüsü). Parametre taraması, kayan pencere ve araştırma ajanı binlerce backtest çalıştıracak. Şimdi 5,2 sn; testler 29 sn'den 18 sn'ye indi.
+- **Yöntem:** backtest'te her günün iki çarpanı (getiri, maliyet) sırayla dizilip `np.cumprod` ile soldan sağa çarpılır; bu, eski döngüyle aynı işlemleri aynı sırada yapar. 105 backtest'in bütün metrikleri eski ve yeni kodla karşılaştırıldı: fark 0.
+
+## 2026-11-29 — Sharpe'ta nakit getirisi: payda getirinin standart sapması
+
+- **Karar:** `sharpe(..., cash_returns=...)` fazla getirinin ortalamasını getirinin (fazla getirinin değil) standart sapmasına böler.
+
+- **Neden:** Hep nakitte duran stratejide fazla getiri sadece yuvarlama gürültüsüdür; onun standart sapmasına bölmek rastgele büyük Sharpe değerleri verir. Günlük veride iki tanımın farkı ihmal edilebilir.
+
+## 2026-11-29 — Bozuk faiz dosyası hata verir
+
+- **Karar:** `load_rates` dosya yoksa boş seri döner, dosya bozuksa `ValueError` verir.
+
+- **Neden:** Bozuk dosyanın sessizce '%0 faiz' sayılması TL stratejilerini fark edilmeden kötü gösterir.
+
+## 2026-11-29 — Önbellekte ölçek kontrolü (düzeltilmiş fiyatlar)
+
+- **Karar:** Önbelleğe eksik kısım eklenirken önbellekteki son (baş kısımda ilk) geçerli gün de yeniden indirilir. O günün kapanışı göreli 1e-6'dan fazla değişmişse eski önbellek atılır ve bütün aralık tek seferde indirilir.
+
+- **Neden:** yfinance `auto_adjust=True` geçmiş fiyatları her yeni temettü ve bölünmede yeniden ölçekler. Eski ölçekteki parça yeni ölçekteki parçayla birleşince birleşme gününde sahte bir getiri oluşuyordu: 2'ye 1 bölünmede −%50, temettüde temettü kadar. BIST'te bedelsiz sermaye artırımları sık olduğu için bu, TL varlıklarda önbellek her güncellendiğinde sonuçları bozabiliyordu.
+
+- **Bedel:** Her artımlı indirme 1 gün fazla veri ister; ölçek değişince bütün aralık yeniden indirilir (temettü başına bir kez).
+
+## 2026-11-29 — Geleceğe bakma testi
+
+- **Karar:** `tests/test_no_lookahead.py` kayıt sistemindeki her stratejiyi (eklentiler dahil), kural kurucudaki her göstergeyi ve bütün gösterge fonksiyonlarını kesilmiş veriyle dener: t gününde kesilen verinin sonucu, bütün verinin ilk t günüyle bit bit aynı olmalı.
+
+- **Neden:** Ajan yeni strateji ve gösterge yazdıkça geleceğe bakan bir hata (shift(-1), center=True, bütün serinin ortalaması) sonuçları sessizce şişirebilir; bu test her yeni stratejiyi otomatik yakalar. Varsayılan parametreyle çalışmayan yeni strateji için teste örnek parametre eklenmelidir.
+
+## 2026-11-29 — İleri günlük ayrı veri dalında
+
+- **Karar:** G-053 günlüğü ana dalda değil `kayit/ileri` veri dalında tutulur; her iş günü `ileri-gunluk.yml` sona ekler ve yedek iş akışı bu dalı da gizli yedeğe kopyalar.
+
+- **Neden:** Ana dala her değişiklik öneriyle gelir; günlük her gün değişen veri olduğu için her gün öneri açmak gürültü olurdu. Günlük geriye dönük yeniden üretilemez; bu yüzden ayrı dalda, sadece sona eklenerek (var olan satır değişirse iş hata verir) ve yedekli tutulur.
+
+## 2026-11-29 — Strateji atölyesi mimarisi
+
+- **Karar (kullanıcı onayı):** Çok sembol ve grafik için dört katman: (1) sembol listesi + Parquet/DuckDB veri deposu, (2) gösterge kayıt sistemi + güvenli formül dili, (3) tarayıcı, (4) arayüz (şimdilik Streamlit + Lightweight Charts). Çekirdek arayüzden bağımsız tutulur.
+
+- **Neden:** Göstergeler sabit listedeydi; yeni gösterge çekirdeğe dokunmayı gerektiriyordu. Çok sembolde önce tarayıcı süzer, sonra grafiğe bakılır. DuckDB çok dosyalı analitik taramada hızlı ve kurulumsuz.
+
+- **Reddedilen:** TradingView Advanced Charts: ücretsiz lisansı sadece herkese açık ve ücretsiz ortamlarda geçerli, kütüphane açık depolarda kullanılamıyor ve Pine Script'i desteklemiyor. Elle grafik incelemek için TradingView kullanılmaya devam eder; bu sistem sistematik test, deneme sayımı ve ileriye dönük kayda odaklanır.
+
+- **Açık soru:** Sistem ileride herkese açık bir siteye dönüşecek mi? (Arayüz seçimini etkiler; çekirdek iki durumda da aynı.)
+
+## 2026-11-29 · Ertesi gün açılışında işlem (next_open) için vektörel hesaplama
+
+- **Neden:** Python döngüsü yerine NumPy kullanılarak binlerce testin saniyeler içinde bitmesi sağlandı. Hesaplama gece getirisi, maliyet ve gün içi getiri olarak üç ayrı çarpanın birleşimiyle modülerleştirildi.
+
+## 2026-11-29 · Veri deposu için zaman dilimi bazlı klasör yapısı ve sütunlu Parquet biçimi seçildi.
+
+- **Neden:** Parquet büyük veri taramalarında CSV'ye göre çok daha hızlıdır ve veri tiplerini korur. DuckDB ile tüm depoya tek bir SQL görünümü üzerinden erişim sağlanarak analitik sorgu kapasitesi artırıldı.
+
+## 2026-11-29 — OpenRouter üçüncü yedek (kapalı başlar)
+
+- **Karar:** Ajan zinciri Gemini → Cursor → OpenRouter. OpenRouter elle `model=openrouter` seçilince kullanılır; kendiliğinden yedek olması `AJAN_OPENROUTER_YEDEK=evet` ile açılır.
+
+- **Neden:** Ücretsiz modellerin kalitesi bilinmiyor. Zayıf model bir görevde 3 başarısız çalışmayı harcayıp ajanı durdurabilir (Flash-Lite dersi). Önce elle bir görevde denenecek; iyi çıkarsa açılacak. Ücretsiz sınır: günde 50 istek, hesaba toplam 10 $ yüklenince 1.000.
+
+## 2026-11-29 · Ajan verimliliği: tek istekte test ve kod, otomatik kontroller, son yedek model
+
+- **Karar:** İlk istek testleri ve kodu birlikte ister. "Önce test" kuralı sırayla korunur: önce sadece testler yazılıp kodsuz çalıştırılır (başarısız olmalı), sonra kod uygulanır.
+- **Neden:** Ücretsiz kotada en kıt şey istek sayısı (Gemini 3.8 Flash günde 20). Her görevde 1 istek tasarruf, günde 1–2 görev daha demek. Kodsuz test çalıştırması aynı kaldığı için testin yeni davranışı ölçtüğü yine görülür.
+- **Karar:** Öneri öncesi model isteği harcamayan kontroller: "i" yerine "ı" bozulması depodaki kelimelere bakılarak düzeltilir (testler bozulursa geri alınır), 3 ve daha fazla yorum satırı silinirse ve ruff bulgusu (kullanılmayan içe aktarma, tanımsız ad) varsa öneriye uyarı yazılır.
+- **Neden:** Son incelemelerde en sık elle düzeltilen şeyler bunlardı (G-063 Türkçe harf, silinen açıklamalar). Uyarı incelemeyi hızlandırır; otomatik düzeltme sadece güvenli olanlarda yapılır.
+- **Karar:** Zincir Gemini → Cursor → gemini-3.6-flash. Kapatmak için depo değişkeni `AJAN_SON_YEDEK=yok`.
+- **Neden:** 3.6 Flash'ın ayrı günlük ücretsiz hakkı var; ölçümde kolay görevi (G-062) 2 istekte bitirdi, orta görevde (G-056) 503 hataları ve istek sınırıyla kaldı. Bu yüzden en sonda: ancak diğerleri bitince denenir.
+- **Karar:** Haftalık ölçüm otomatik (`.github/ajan/olcum.py`, pazar 20:43 UTC); "düzeltmeyle" = ajan dışında birinin kod/test değiştiren commit'i. Küçük düzeltme için yaklaşık ölçü ≤10 satır.
+- **Neden:** Elle sayım hatalıydı (1. hafta 34 değiştirmeden sayılmıştı, commit'lere bakınca 22). Karar kapıları doğru sayıya dayanmalı.
+
+## 2026-11-29 · Aynı anda en fazla 2 açık ajan önerisi (bağımsız görevlerle)
+
+- **Karar:** Sınır 1 → 2 (depo değişkeni `AJAN_EN_FAZLA_ACIK` ile değiştirilebilir). Açık önerisi olan görev alınmış sayılır; ajan BACKLOG'da sıradaki ilk uygun görevi alır. Uygun değil: açık bir göreve ya da işaretlenmemiş bir göreve bağlı olanlar ("Önce G-xxx bitmeli") ve açık bir öneriyle aynı kod/test dosyasına dokunanlar. ILERLEME/KARARLAR/BACKLOG ortak dosyadır, engel sayılmaz (çakışma birleştirmede çözülür).
+- **Neden:** Tek açık öneriyle ajan, öneri incelenene kadar boş bekliyordu; günlük kota kullanılmadan kalıyordu. Bağımlılık ve dosya kontrolü, ikinci önerinin birincinin değiştirdiği koda göre eski hâlden yazılmasını önler.
+- **Not:** AGENTS.md'deki "en üstteki görevi al" kuralı değişmedi; açık önerisi olan görev zaten alınmış sayılır. Sıra atlanır: G-064 açıkken G-057 yapılır (G-065…G-070 G-064'e bağlı).
+
+## 2026-11-29 · Kabul testleri Claude tarafından önceden yazılır (`tests/kabul/`)
+
+- **Karar:** Sıradaki görevler için Claude, bitme şartını önceden test olarak yazar (`tests/kabul/test_kabul_gXXX.py`). Ajan bu klasöre yazamaz (ajan kodu ve iş akışı ikisi de engeller). Görev metnine "Kabul testi" satırı eklenir; böylece test ajanın bağlamına tam girer ve ajanın düzeltme adımı bu testlerin hata çıktısını görür.
+- **Neden:** 1. haftada önerilerin 36/59'u düzeltmeyle birleşti, çoğu mantık hatası. Ajanın kendi testleri kendi yanlış anlamasını doğruluyordu. Bağımsız yazılmış test hatayı öneri açılmadan yakalar; inceleme süresi kısalır.
+- **Kural:** Kabul testi, görevin modülü ya da yeni parametresi yokken kendini atlar (`pytest.importorskip` ya da imza kontrolü); main yeşil kalır. Yazılan her kabul testi, geçici bir örnek kodla geçilebilir olduğu görülmeden eklenmez (imkânsız test ajanı 3 çalışmada durdurur).
+
+## 2026-11-29 · Açığa satış ödünç maliyeti hesaplaması
+
+- **Neden:** Açığa satış gerçek dünyada ücretsiz değildir. Yıllık baz puan (borrow_bps) cinsinden verilen maliyet, pozisyonun açık kaldığı her gün için (takvim günü bazında) sermayeden düşülür. Bu, özellikle uzun süreli düşüş bekleyen stratejilerin maliyetlerini gerçeğe yaklaştırır.
+
+## 2026-11-29 · Tarayıcı modülü eklendi
+
+- **Neden:** Çok sayıda sembolü hızlıca süzmek ve formül bazlı teknik tarama yapabilmek için DuckDB deposu ve G-065 formül dili birleştirildi. Hatalı sembollerin taranmayı durdurmaması için `attrs['errors']` mekanizması kullanıldı.
+
+## 2026-11-29 · Öncelik: kullanıcının kendi stratejisi (formül + eklenti), sonra diğerleri
+
+- **Karar:** Kuyruk sırası G-069 (formülle strateji) → G-070 (atölye sayfası) → G-072 (kartlar ve eklentiler toplu çalıştırmada ve deneylerde) → G-067 (izleme listeleri) → G-059 … G-061.
+- **Neden:** Yağız (29.11): "sistemin sadece belirli stratejileri denemesini istemiyorum; kendi stratejisini oluşturabilen bir sistem istiyorum." Formül (arayüzde, güvenli) ve Python eklentisi (dosya olarak) birlikte desteklenir; arayüze serbest Python kodu yazma alanı konmaz (sistem ileride herkese açık olursa kod çalıştırma riski).
+
+## 2026-11-29 · Silinen test öneriyi durdurur
+
+- **Karar:** Ajanın değiştirdiği var olan bir test dosyasında test fonksiyonu eksilirse, bütün testler geçse bile öneri açılmaz; ajan silinen testlerin adlarıyla düzeltme adımına döner. 3 denemede geri konmazsa iş taslağa kaydedilir. Kontrol sayısı azalan testler sadece uyarı olur (görev yeni davranış istiyorsa bir kontrolün değişmesi meşru olabilir).
+- **Neden:** `AGENTS.md` testleri silmeyi yasaklıyor ama bu sadece incelemede yakalanıyordu (G-057: 3 test, 4 kontrol). Silinen test, kodun bozduğu davranışı gizler; insan incelemesine bırakılmamalı.
+
+## 2026-11-29 · Yeni hedef: TradingView benzeri, Python'la strateji yazılan özel site
+
+- **Karar:** Arayüz Streamlit'ten tarayıcıda çalışan bir web uygulamasına geçer:
+  - Arka uç FastAPI. Python çekirdeği (veri, göstergeler, motor, doğrulama) aynen kalır.
+  - Ön yüz derleme adımı olmadan HTML, CSS ve JavaScript modülleriyle yazılır. Grafik kütüphanesi Lightweight Charts 5 (depoda, Apache 2.0).
+  - Streamlit sayfaları, web uygulaması aynı işleri yapana kadar kalır; sonra kaldırılır. Yeni Streamlit sayfası yazılmaz (G-067 ve G-070'in sayfa kısımları çıkarıldı).
+- **Neden:** Yağız (29.11): şimdiye kadar yapılanların çoğu hayal ettiğine yakın bile değil. Hedef TradingView gibi tek ekran. Onaylanan taslak:
+  - solda çizim araçları (trend çizgisi, Fibonacci oranları, ölçüm…),
+  - ortada mum grafiği, altında Python editörü ve strateji testi,
+  - sağda düzenlenebilir izleme listesi,
+  - ayrı sekmede Finansallar,
+  - siyah-gri tema.
+  Streamlit her tıklamada sayfayı baştan çalıştırır; kalıcı çizimler, sürüklenen ölçekler ve yan yana paneller onunla yapılamaz. Derleme adımı olmadığı için Windows'ta Node kurmadan çalışır ve ajan dosyaları doğrudan yazar.
+- **Karar:** Strateji arayüzde Python koduyla yazılır. Bu, 29.11'deki "arayüze serbest Python kodu yazma alanı konmaz" kararının yerini alır.
+  - Kod ayrı bir süreçte, zaman ve bellek sınırıyla çalışır.
+  - Site arkadaşlara açılmadan önce gerçek yalıtım şarttır: kod ağsız, salt okunur bir konteynerde çalışır.
+- **Neden:** Yağız arayüzde Python kodunu seçti. Kod çalıştırmak, siteye giren herkesin sunucuda kod çalıştırabilmesi demektir. Bu yüzden yalıtım ayrı bir görev ve sitenin açılış şartıdır.
+- **Karar:** Kullanıcılar Yağız ve davet ettiği arkadaşlarıdır; hesapla giriş yaparlar. Herkese açık kayıt ve ödeme yoktur.
+- **Karar:** Zaman dilimlerine 1 saat, 2 saat ve 4 saat eklenir. 1 saatlik veri indirilir, 2 ve 4 saatlik mumlar ondan üretilir.
+  - Ücretsiz kaynakta saatlik veri sadece son ~2 yıl için var. Depoya yazılan veri silinmediği için geçmiş zamanla uzar.
+  - Gün içi strateji sonuçları bu kısa geçmişi not eder.
+- **Karar:** Ana ekranda yapay zeka asistanı yoktur (Yağız, 29.11); yapay zeka araştırma sayfasındadır. Grafikte al/sat düğmesi yoktur. Gerçek emir yoktur (HEDEF ilke 6 aynı).
+- **Karar:** Finansal tablolar (gelir tablosu, bilanço, nakit akışı) gerçek veriyle gelir; bulunamayan kalem "–" olarak gösterilir. Taslaktaki rakamlar sadece örnekti.
+  - Strateji testinde finansal veri kullanılmaz. Neden: kaynak açıklanma tarihini değil dönem sonunu veriyor (geleceğe bakma riski); bunun için ileride nokta-zamanlı kayıt gerekir.
+- **Karar:** Kaynaktan güncel liste gerektiren veri (endeks bileşenleri) ve mimari iskelet Claude tarafından yazılır (görevde "**Yapan:** Claude"). Ajan bu görevleri almaz.
+- **Neden:** Model endeks bileşenlerini ezberinden yazarsa eski ya da yanlış liste çıkar. İskelet sonraki görevlerin örneğidir; ajan onu izleyerek yazar.
+- **Açık:** Barındırma (sunucu) ücretli olabilir. Seçenekler karşılaştırılıp Yağız'a sunulur; hesapları Yağız açar.
+
+## 2026-11-29 · Web ön yüzünün yapısı ve testleri
+
+- **Karar:**
+  - Ön yüz `src/stratlab/web/static/` altında, derleme adımı yok.
+  - `index.html` → `js/app.js` sadece parçaları bağlar. Hesap ve biçim işleri ayrı modüllerdedir (`format.js`, `timeframes.js`, `lists.js`, `api.js`); yeni özellik kendi modülünde yazılır.
+  - Lightweight Charts 5.3.0 depoya konur (`vendor/`), CDN'den yüklenmez.
+- **Neden:** Kod internet olmadan da çalışır, sürüm değişince sayfa kendiliğinden bozulmaz. Lisans TradingView'e atıf istiyor: sayfanın altında yazılı, grafikte logo var.
+- **Karar:** Ön yüz testleri iki katmanlıdır.
+  - Saf JavaScript fonksiyonları: `tests/js/*.test.mjs`, `node --test`. Python testi (`tests/test_web_frontend.py`) bunları çalıştırır; Node yoksa atlar.
+  - Sayfa: gerekli öğe kimlikleri, bağlanan dosyaların türü, modül içe aktarmalarının gerçekten var olan dosyaları göstermesi.
+- **Neden:** Olmayan bir modül yolu ya da yanlış dosya türü sayfayı hata vermeden tamamen boş bırakır; testler bunu yakalar. Görsel kontrol (ekran görüntüsü) bu görevde Claude tarafından elle yapıldı, otomatik testin parçası değil.
+- **Karar:** Sunucu sadece `127.0.0.1`'i dinler. Giriş ve kod yalıtımı gelmeden ağa açılmaz.
+
+## 2026-11-29 · Kontrol: verinin yenilenmesi, gerçek veri kontrolü, yerel sunucunun güvenliği
+
+- **Karar:** Web arka ucu depodaki veriyi 6 saatten eskiyse yeniler; önbellek sadece eksik günleri indirir.
+  - Yenileme başarısız olursa son kaydedilen veri gösterilir; grafikte sarı uyarı çıkar.
+  - Aynı sembole aynı anda gelen istekler tek indirme yapar.
+- **Neden:** 29.11 kontrolünde bulundu. Sembol bir kez indirildikten sonra veri hiç güncellenmiyordu; iki tıklama aynı dosyaya aynı anda yazabiliyordu.
+- **Bilinen sınır:** gün içinde açılan mum, o günün ilk indirmesindeki hâliyle kalır; ertesi günkü yenilemede düzelir. Canlıya yakın fiyat sonraki iş.
+- **Karar:** `Sembol kontrolü (gerçek veri)` iş akışı her sembolü API'den 1d/1w/1mo ile gerçek Yahoo verisiyle açar.
+  - Sembol listesi, veri katmanı ya da web arka ucu değişen önerilerde kendiliğinden çalışır.
+  - Hata, boş veri ve 7 günden eski veri sorun sayılır.
+- **Neden:** Sahte veriyle geçen testler, yanlış hisse kodunu ve kaynağın gerçek davranışını göremez. 29.11'de 190 sembolün hepsi açıldı; SNDK'nın verisi 8'e 1 bölünmenin başladığı 20.11'den beri gelmiyor (kaynak tarafı).
+- **Kural (kod çalıştıran görevler için):** yerel sunucuda veri değiştiren ya da kod çalıştıran her istek sadece kendi sayfamızdan kabul edilir: `Origin` ve `Host` kontrolü.
+  - **Neden:** Bilgisayardaki tarayıcıda açılan başka bir site de `127.0.0.1:8000`'e istek gönderebilir. Okuma tehlikesiz, kod çalıştırma değil.
+
+## 2026-11-29 · Ajan ekranı görecek, endeks listeleri kendiliğinden güncellenecek, al/sat işareti yok
+
+- **Karar (Yağız):** Ajan ekran görevlerinde sayfayı gerçek tarayıcıda test eder ve ekran görüntüsünü taslakla karşılaştırır (G-079). Bu bitince ekran görevleri ajana verilir; Claude inceler.
+- **Neden:** Ajan görsel sonucu göremediği için ekran görevleri Claude'a kalıyordu; Yağız Claude kotasının ajan işine harcanmasını istemiyor. Tarayıcı testi güvenilir. Ekran görüntüsü yorumu daha az güvenilir, bu yüzden görünüşün son onayı insanda kalır.
+- **Karar (Yağız):** Endeks listeleri haftalık kontrol edilir; değişiklik varsa öneri kendiliğinden açılır, kendiliğinden birleşmez (G-080).
+- **Neden:** BIST 30, DAX 40 ve NASDAQ-100 her çeyrek değişiyor (NASDAQ 2026'dan beri ara değişikliklerle). Ücretsiz kaynaklar bazen geç güncelleniyor; sayı kontrolü ve inceleme bu yüzden şart.
+- **Karar (Yağız):** Grafikte al/sat düğmesi de, al/sat işareti de yoktur. Strateji testinin işlemleri "İşlem listesi" sekmesinde görünür.
+
+## 2026-11-30 · Ajanın görsel kontrolü nasıl çalışıyor (G-079)
+
+- **Tarayıcı testleri Playwright ile, önce bilgisayardaki Chrome.** GitHub'ın sunucularında Chrome hazır kurulu; ayrıca
+  tarayıcı indirmek gerekmiyor. Yoksa Playwright'ın kendi Chromium'u denenir, o da yoksa testler atlanır (Yağız'ın
+  Windows bilgisayarı). GitHub'da ve ajanın çalışmasında `STRATLAB_TARAYICI_ZORUNLU=1`: atlamak yerine hata verir.
+  Playwright sadece testler için (`requirements-test.txt`); uygulamanın kendisi kullanmıyor.
+- **Sahte veri.** Testler ve ekran görüntüsü internete çıkmaz; her sembol için sabit tohumlu rastgele mumlar
+  üretilir. Neden: sonuç her seferinde aynı olsun ve Yahoo'ya bağlı kalınmasın.
+- **Görsel kontrol sadece arayüz görevlerinde** (dosyalarından biri `src/stratlab/web/static/` ya da `tests/tarayici/`
+  altında) ve testler geçtikten sonra. 1 model isteği; sorun bulunursa 1 düzeltme isteği daha. İkinci kez kontrol
+  edilmez (istek tasarrufu); düzeltmeden sonraki görüntü öneriye konur, son onay incelemede verilir.
+- **Düzeltme testleri bozarsa geri alınır**, bulunan sorunlar öneride yazar. Model isteği kalmadıysa ya da görüntü
+  alınamadıysa kontrol atlanır ve öneride yazar; öneri yine açılır.
+- **Görüntü yalnızca Gemini'ye gönderilir** (Cursor komut satırı görüntü almıyor). Ana modelin kotası bittiyse son yedek
+  Gemini modeli kullanılır.
+- **Görüntüler `kayit/ekran/<çalışma numarası>/` dalında.** Ana dala resim yazılmaz; depo açık olduğu için öneri
+  açıklamasında resim doğrudan görünür. Taslak görüntüleri (`tests/tarayici/referans/`) korunan dosyalardır, ajan
+  değiştiremez.
+
+## 2026-11-30 · Endeks listelerinin otomatik güncellenmesi (G-080)
+
+- **Kaynaklar (30.11'de GitHub'ın sunucusundan denendi):**
+  - BIST 30: KAP "Endeksler" (resmî kamuyu aydınlatma platformu). Borsa İstanbul'un kendi endeks sayfası bileşenleri
+    sayfaya koymuyor. Yedek: Mynet Finans.
+  - DAX 40: onvista. STOXX'un sayfası otomatik isteklere 403 veriyor; İngilizce Wikipedia güncel değil (Porsche SE hâlâ
+    listede), Almanca Wikipedia güncel ve yedek.
+  - NASDAQ-100: Nasdaq'ın kendi API'si (resmî). Yedek: stockanalysis.com.
+  - İki kaynak da okunabiliyorsa farkları öneride yazılır (biri gecikmiş olabilir).
+- **Akıl kontrolü:** BIST 30 = 30, DAX 40 = 40, NASDAQ-100 = 100–110; kodlar sıkı biçimde denetlenir; bir seferde
+  listenin üçte birinden fazlası değişmez. Bir liste bile tutmazsa hiçbir dosya değişmez, iş akışı kırmızı olur.
+- **BIST 30'dan çıkan pay silinmez,** BIST 100 etiketiyle kalır (BIST 30 her zaman BIST 100'ün içinde). DAX ve
+  NASDAQ'tan çıkanın başka etiketi yoksa satırı silinir.
+- **Sektör:** kaynaktaki sektör adı doğrudan yazılmaz, eşleme tablosundan gelir; bulunamazsa "Diğer" ve öneride uyarı.
+  Eşleme kaba (bugünkü elle yazılan sektörlerle: BIST 29/30, DAX 35/40, NASDAQ 56/101 aynı). Yeni şirketin sektörü
+  incelemede kontrol edilir.
+- **Testler kurallara bağlandı:** `tests/test_symbols.py` ve `tests/test_symbol_universe.py`'deki sabit sayılar (190,
+  101, 41, 30) liste her değiştiğinde otomatik öneriyi kırmızı yapardı. Yerine aynı kurallar sınanıyor (BIST 30 = 30,
+  DAX 40 = 40, NASDAQ-100 100–110, NASDAQ grubu = NASDAQ-100 etiketlileri, kaynak notundaki sayılar = listedeki
+  sayılar).
+- **Öneriyi bu iş akışı açtığı için GitHub başka iş akışlarını kendiliğinden başlatmaz.** Bu yüzden testler aynı
+  çalışmada koşulur (sonuç öneride ve "Endeks: testler" işaretinde), `Sembol kontrolü (gerçek veri)` öneri dalında
+  elle başlatılır.
+- Açık bir endeks önerisi varken yenisi açılmaz (önce o incelenir).
+
+## 2026-11-30 · Ekran görevleri artık ajana veriliyor
+
+- **Neden:** G-079'dan beri ajan ekranı görüyor (tarayıcı testleri + ekran görüntüsü kontrolü). Ekran işlerini Claude
+  yapınca Claude'un kotası harcanıyor; ajan kendi kotasıyla çalışıyor.
+- **Nasıl:** her ekran görevi iki parçaya bölünür: önce API (kabul testi Claude'dan), sonra ekran (tarayıcı testleri
+  ajandan, görsel kontrol ve son onay incelemede). Ekran görevinde sabit öğe kimlikleri (`id`, `data-…`) görev
+  metninde yazılır; testler bunlara dayanır.
+- **Ekran görevlerinde `prompt()`, `alert()`, `confirm()` yok:** tarayıcı testlerini kilitler. Onay iki adımlı düğmeyle.
+- **Listeleri değiştiren istekler sadece PUT/DELETE:** başka bir sitenin formu (POST) yerel sunucudaki listeleri
+  değiştiremesin; PUT/DELETE'i tarayıcı başka siteden izinsiz göndermez.
+- **Seçimler şimdilik tarayıcıda (`localStorage`):** kullanıcı hesapları gelene kadar (en son faz) göstergeler ve
+  seçili liste bu tarayıcıda saklanır; izleme listeleri ise sunucuda (dosya).
+
+## 2026-11-30 · Finansal tablo oranlarının hesaplanması
+
+- **Neden:** Görev tanımında oranların 'son yıllık sütundan hesaplanan' olduğu belirtilmiştir. Bu nedenle bu oranlar 'period="annual"' olduğunda ve tabloda en az bir yıllık veri mevcut olduğunda hesaplanmaktadır. Çeyreklik verilerde oranlar şimdilik 'None' döner.
+
+## 2026-11-30 · Ajan saatte bir çalışıyor
+
+- **Neden:** GitHub zamanlanmış çalışmaları bu depoda 6–8 saat geciktiriyor (28–30.11: 08:41 → ~17:10, 14:41 →
+  ~21:55 UTC; pazartesi 05:17'deki endeks kontrolü de öğlene kadar başlamadı). Günde iki çalışma akşama kayıyordu.
+  Saatlik çalışma gecikse de gün içinde düzenli başlar. Yağız saatlik istedi.
+- **Boş çalışmalar ucuz:** açık öneri sınırı dolu, görev yok ya da kota dolu ise çalışma birkaç saniyede biter
+  (depo herkese açık; Actions dakikaları ücretsiz).
+- **Kota dolunca çalışma başarılı biter** (`exit_code`, `.ajan/kota_doldu`): yoksa her saat "başarısız" çalışma ve
+  bildirim olurdu. Yarım kalan iş yine `taslak/` dalına kaydedilir. Sunucu sorunu (ServiceUnavailable) kota sayılmaz;
+  sonraki saat yeniden denenir.
+- **Kota işareti `refs/ajan/kota/<Pasifik günü>` referansı:** önbellek dala bağlı olduğu için birleştirme sonrası
+  çalışmada yazılan işaret saatlik çalışmalara görünmezdi. Referans dal ya da etiket değildir: arayüzde görünmez, iş
+  akışı tetiklemez; eski günlerinki silinir. Elle başlatılan çalışma işarete bakmaz.
+
+## 2026-11-30 · Python stratejileri için kontrollü exec ortamı
+
+- **Neden:** Kullanıcıların esnek bir şekilde strateji yazabilmesi için Python'un dinamik yapısından faydalanıldı. `exec` kullanımı, strateji fonksiyonunu `(f, g, p)` arayüzüyle yalıtılmış bir ortamda çalıştırarak hem kullanım kolaylığı sağlar hem de gelecekteki yalıtım (sandbox) çalışmalarına temel oluşturur.
+
+## 2026-11-30 · Windows programı: PyInstaller, tek dosya, Artifacts
+
+- **Neden PyInstaller tek dosya (onefile):** kullanıcı "bir exe dosyası gibi" çift tıklayınca açılan bir program istedi.
+  Tek dosya taşınabilir; bedeli her açılışta geçici klasöre açılma (10–30 sn). Açılış çok yavaş gelirse klasör
+  biçimine (onedir, zip içinde) geçilir: daha hızlı açılır, virüs programlarının yanlış alarmı daha seyrektir.
+- **Neden Release değil Actions Artifacts:** Release herkese açık içerik yayımlamaktır; kullanıcının ayrıca izni
+  gerekir. Artifacts sadece GitHub girişiyle indirilir ve 30 gün sonra silinir.
+- **Veriler `%LOCALAPPDATA%\StratejiLab`:** program geçici klasörden çalıştığı için göreli yollar (`.cache/…`,
+  `veri/izleme_listeleri.json`) oraya yönlendirilir; yeni sürüm indirilince veriler kalır. Kullanıcının kendi
+  `STRATLAB_*` ayarları ezilmez.
+- **Programa alınmayanlar:** Streamlit, plotly, matplotlib, pytest, eski arayüz (`stratlab.ui`): web arayüzü
+  kullanmıyor; program küçülür.
+- **Yeni kütüphane:** `pyinstaller` (sadece `requirements-exe.txt`, programı oluştururken; uygulama kullanmaz).
+
+## 2026-11-30 · Ajan: görev ön kontrolü, Google meşgulken bekleme, kota tablosu
+
+- **Görev ön kontrolü (`task_problems`):** ajan görevi almadan önce, model isteği harcamadan, görev metnini koda karşı
+  denetler: listedeki yeni dosyanın adı başka yerde var mı (yol yanlış); arayüz görevi metnindeki API ucunu
+  (`/api/...`) `api.js` biliyor mu, `api.js` listede değilse; uç `app.py`'de var mı; kabul testinin içe aktardığı adlar,
+  modül listede değilse, modülde var mı. Sorunlu görev atlanır, sıradaki alınır; sorunlar kota tablosunda görünür.
+  - **Neden:** 30.11'de G-081'in iki denemesi (günün kotasının yaklaşık yarısı) `api.js` listede olmadığı için boşa
+    gitti; kontrol o görevi baştan yakalıyor (eski metinle denendi). Bütün liste testte de denetlenir
+    (`test_current_backlog_passes_the_precheck`): Claude'un yazdığı hatalı görev CI'da kırmızı olur.
+  - **Sınır:** sadece kesin ölçülebilen eksikler; görevin gerektirdiği her dosyayı bulamaz.
+- **Google meşgulken (503, zaman aşımı):** bu denemeler çalışmanın 10 isteklik sınırına sayılmaz (kotadan düşmez);
+  çalışma başarısız sayılmaz (taslak sayacı artmaz) ve kota işareti konmaz (kotası dolmamış model varsa);
+  ajan 1 saat sonra kendini yeniden başlatır, bir zincirde en fazla 3 kez.
+  - **Neden:** 30.11 12:50: ana model gün boyu 503 verdi, 10 isteklik sınır 503'lerle doldu ve çalışma "başarısız"
+    sayıldı (1/3). Zamanlanmış çalışmalar bu depoda saatlerce gecikiyor; 1 saatlik bekleme ayrı bir işte
+    (`mesgul_tekrar`) ve "ajan" grubunu tutmuyor. Depo herkese açık olduğu için beklemenin maliyeti yok.
+- **Kota tablosu:** her çalışmadan sonra model başına günlük kullanım `kayit/kota` dalındaki `KOTA.md`'ye yazılır
+  (`.github/ajan/kota.py`). Sayılar ajanın kendi kayıtlarından (Google kalan kotayı göstermiyor); "DOLDU" Google'ın
+  günlük kota cevabıyla kesinleşir. Ana dala yazılmaz.
+
+## 2026-11-30 · Kota tablosu ayrı depoda (`ajan-kota`), deponun ana sayfasında
+
+- **Karar:** kota tablosu ayrı, gizli `yagiz-demir1/ajan-kota` deposunun ana sayfasında (README'nin başı) görünür.
+  strateji-lab sadece veriyi üretir: ajan her çalışmadan sonra `kayit/kota` dalına yazar. `ajan-kota` 4 saatte bir
+  bu dalı okur (depo herkese açık, anahtar gerekmez), strateji-lab'deki `kota.py` ile tabloyu çizer (gün
+  değiştiyse sıfırlar) ve README'ye yazar.
+- **Neden:** Yağız tablonun strateji-lab ve Claude dışında, 4 saatte bir kendini yenileyerek durmasını istedi.
+  Önce Claude'da bir sayfa (veri Hugging Face üzerinden) kuruldu; Yağız Claude'u yormamak için kaldırttı. GitHub
+  ana sayfası ek servis ve anahtar gerektirmiyor; GitHub uygulamasından da açılır.
+- **Not:** `ajan-kota` `kota.py`'yi strateji-lab'in ana dalından indirir; `kota.py`'nin komut satırı
+  (`--durum`, `--tablo`, `--ozet`) değişirse `ajan-kota/.github/workflows/kota.yml` da değişmeli.
+
+## 2026-11-30 · Ajanın ana modeli `gemini-3.8-flash`, zincir uzadı
+
+- **Ölçüm (model yoklama, 30.11 ~18:20):** `gemini-flash-latest`, `gemini-3.6-flash`, `gemini-3.5-flash`,
+  `gemini-3.1-flash-lite-preview` → 503 (Google: "high demand"); `gemini-3.8-flash`, `gemini-3-flash-preview`,
+  `gemini-3.1-flash-lite`, `gemini-3.5-flash-lite`, `gemini-flash-lite-latest` → cevap verdi; `gemini-3.7-flash` → zaman
+  aşımı; `gemini-2.5-flash(-lite)` → artık yeni kullanıcılara kapalı (404). Birkaç dakika sonra 3.8 de 503 verdi.
+- **Karar:** ana model `gemini-3.8-flash` (= `gemini-flash-latest`, aynı kota: 28.11 AI Studio tablosu; yoklamada takma
+  ad 503 verirken bu ad cevap verdi). Yedekler: `gemini-3-flash-preview`, `gemini-3.7-flash`, `gemini-3.5-flash`
+  (+ zayıf `gemini-flash-lite-latest`, varsayılan kapalı), sonra Cursor, son `gemini-3.6-flash`. Her modelin kendi
+  günlük kotası var: 3.7 ve 3.5 Flash günlük kapasiteye eklendi. Meşgul model 2 denemede atlanır (istek sınırına
+  sayılmaz).
+- **Açık soru:** yoklamada `gemini-3-flash-preview` küçük isteğe cevap verdi, birkaç dakika sonra ajanın büyük
+  isteği "günlük kota doldu" aldı. Ya son istek hakkını yoklama kullandı ya da dolan kota istek değil token kotası.
+  Günlük kota hatası artık hangi kotanın dolduğunu (`quotaId`) yazıyor; ilk seferde netleşir.
+- Elle yoklama: Actions → Model yoklama (`.github/ajan/model_yoklama.py`).
+
+## 2026-11-30 · Ek model kaynakları: Mistral, OpenRouter, ücretli Gemini
+
+- **Neden:** 30.11'de ücretsiz Gemini öğleden sonra tükendi/meşguldü; ajan 13:00'ten sonra hiç iş çıkaramadı.
+  Yağız üç kaynağı birden istedi: Mistral (ücretsiz plan), OpenRouter (ücretsiz modeller), Gemini (10 $ ön ödeme).
+- **Sıra:** ücretsiz Gemini (3.8 → 3 preview → 3.7 → 3.5) → Cursor → `gemini-3.6-flash` → Mistral → OpenRouter →
+  ücretli Gemini. Para harcayan en sonda: ücretsiz hakların hepsi bitmeden kullanılmaz, 10 $ uzun dayanır.
+- **Mistral ve OpenRouter kendiliğinden yedek değil** (`AJAN_MISTRAL_YEDEK`, `AJAN_OPENROUTER_YEDEK` varsayılanı
+  hayır): önce biten bir görevde ölçülür (Model ölçümü, `model: mistral`/`openrouter`); iyi çıkarsa açılır (Flash-Lite
+  dersi: zayıf model 3 başarısız çalışmayı harcayıp görevi durdurabilir).
+- **Ücretli Gemini anahtarı ayrı projede** (`GEMINI_UCRETLI_API_KEY`): ücretsiz projeye ödeme bağlanırsa ücretsiz hak
+  biter ve her istek ücretli olur. Ön ödeme (otomatik yükleme kapalı) harcamayı 10 $ ile sınırlar; kredi bitince
+  ajan bunu kota gibi görür (başarısız sayılmaz). Kapatmak için `AJAN_UCRETLI=hayir`. Ölçümler para harcamaz.
+- **Kota tablosu:** Mistral (aylık hak: istek sayısı), OpenRouter (günde 50), ücretli Gemini (istek sayısı) satırları.
+- **Kod:** OpenAI uyumlu yedekler tek sınıfta (`ChatClient`); Mistral JSON modu kullanır, "capacity exceeded"
+  meşgul, aylık sınır kota sayılır. Model yoklama Mistral ve OpenRouter modellerini de dener.
+
+## 2026-12-01 · KARARLAR.md bozulması onarıldı
+
+- #125'teki bir düzenleme betiği boş metni değiştirdi (`str.replace("", …)`): karar metni dosyanın her karakterinin
+  arasına girdi ve dosya 537 satırdan 264.578 satıra (25 MB) çıktı. Ajan son 12 kararı isteğine koyduğu için
+  #125'ten sonraki çalışmaların istekleri dev boyuta ulaştı. Dosya #123'teki hâlinden ve #125/#127 kararlarından
+  yeniden kuruldu.
+- **Önlem:** `test_decision_and_progress_files_stay_small` KARARLAR.md ve ILERLEME.md'nin boyutunu sınırlar; Claude
+  belge düzenlerken aranan metnin bulunduğunu (`count == 1`) doğrular.
+
+## 2026-12-01 · Mistral'in ücretsiz API planı yok
+
+- Yağız'ın hesabında yönetim panelinde görüldü (admin.mistral.ai → Subscription): planlar Free, Pro, Education, Team;
+  Free planda API için kullandıkça öde açılması gerekiyor (aylık 10 $ hakkı sadece Vibe ve Studio için). İnternetteki
+  "Experiment (ücretsiz) planı" bilgisi eski. Ayrıca `mistral-medium-latest`'in dakikalık sınırı 20 bin token; ajanın
+  bir isteği ~45 bin token.
+- **Karar:** Mistral kapalı kalır (kod hazır, `AJAN_MISTRAL_YEDEK` hayır). Ek kapasite için OpenRouter ölçülür.
+
+## 2026-12-01 · Ajan bölünmüş Türkçe kelimeleri de onarıyor
+
+- G-069 önerisinde model kelimeleri "ğ" ve "ş" harfinden sonra boşlukla bölmüş, "ü" yerine İspanyolca "ñ" ve HTML
+  kodu (`&#252;`) yazmıştı; mevcut onarım (sadece "i" → "ı") bunları yakalamadı. Claude incelemede elle düzeltti.
+- **Yeni onarım (`repair_split_words`):** Türkçe harflerin HTML kodları harfe; depoda hiç "ñ" yoksa "ñ" → "ü";
+  bölünmüş kelime birleşik hâli depoda geçiyorsa (ya da sol parça "ğ" ile bitip depoda hiç geçmiyorsa) birleştirilir.
+  Gerçek kelime çiftlerine ("giriş ve") dokunulmaz; testler bozulursa onarım geri alınır (eski kural).
+- **Dikkat:** depodaki kelimeler sözlük olarak kullanılır. Belgelere ve testlere bozuk kelime örnekleri yazma
+  (`.github/` hariç); yoksa onarım o kelimeyi "doğru" sanar.
+
+## 2026-12-01 · G-088 (Finansallar sekmesi) dört göreve bölündü
+
+- **Neden:** üç denemede bitmedi. Taslak görevi yapmak yerine var olan `app.js`'in ~560 satırını, `api.js`'i ve test
+  sunucusunu baştan yazdı (açıklamalar, URL kodlaması, saat dilimli sahte saatlik veri kayboldu); sahte finansal kaynağı
+  `get_financials`'ın beklemediği biçimde yazdığı için kartlar boş kaldı. Taslak kullanılmadı.
+- **Bölünme:** G-089 biçim fonksiyonları (`financials.js`, ekrandan bağımsız) · G-090 sekme, adres, başlık, mesajlar ·
+  G-091 özet kartları ve dönem düğmeleri · G-092 tablolar. Her ekran görevinde "var olan kodu yeniden yazma" kapsam dışı.
+- **Claude'un hazırlığı:** sahte finansal kaynak `tests/tarayici/sunucu.py`'ye eklendi (`fake_financials_source`, sabit
+  değerler; FAVÖK ve temettü verimi bilerek yok). Ekran görevlerinin beklenen değerleri bu veriden; `sunucu.py` ekran
+  görevlerinde kapsam dışı.
+- Finansallar açıkken grafik verisi arka planda yine yüklenir: tarayıcı testlerinin sayfa-hazır beklemesi (`#mum-bilgisi`)
+  doğrudan `#SEMBOL/finansallar` açılışında da çalışsın. Hata mesajı `#durum` yerine `#finansal-mesaj`'da (grafik alanı gizli).
+
+## 2026-12-01 · Finansal sayıların biçimlendirilmesinde JavaScript'in yerleşik 'Intl' (toLocaleString) yeteneklerinden faydalanıldı.
+
+- **Neden:** Türkçe ondalık virgül, binlik nokta ve sayısal kısaltmaların tarayıcı ortamında tutarlı ve performanslı bir şekilde yapılması için en güvenilir yöntem budur.
+
+## 2026-12-01 · Başarısız denemeden sonra ajan kendini yeniden başlatır
+
+- **Neden:** G-091'in ilk denemesi 04:02 UTC'de başarısız oldu; ajan sadece öneri açınca kendini yeniden başlatıyordu ve
+  saatlik zamanlanmış çalışma bu depoda gelmediği için 5,5 saat boş kaldı.
+- **Karar:** `ajan.yml`'de `basarisiz_tekrar` işi: deneme başarısızsa (kota dolmadıysa, Google meşgul değilse) ve
+  taslakta bu görev için 3'ten az başarısızlık varsa hemen yeni çalışma başlatır. Sınır görevin kendisi: 3. başarısızlıkta
+  ajan o görevde durur, taslak yazmaz, zincir biter. Ücretsiz modeller doluysa ya da meşgulse yeniden denemeler ücretli
+  yedeğe geçebilir (en fazla görev başına iki ek deneme).
+- Günlük kota türü belli oldu (01.12 gece): `GenerateRequestsPerDayPerProjectPerModel-FreeTier`, yani istek sayısı
+  (token değil); istekleri küçültmek kotayı artırmaz.
+
+## 2026-12-01 · Kart stratejileri ve parametresiz çalışabilen stratejiler (G-072)
+
+- `--strategies all` ve deneyler eklentileri ve atölye kartlarını (`kart:{ad}`) da yükler; hangi stratejinin
+  parametresiz çalışabileceği ad listesinden değil, 300 iş günlük sahte OHLCV tablosunda denenerek bulunur
+  (`runnable_strategies`). Yeni eklenti ya da kart kod değişikliği olmadan "all"a girer.
+- Kartın tanımı (`giris`, `cikis`, `yon`) `StrategyCard.params`'ta; aynı adla gelen kart, tanımı aynıysa atlanır.
+- İnceleme (Claude): ajan `batch.py` ve `spec.py`'de görevle ilgisiz docstring, açıklama ve yardım metinlerini silmiş,
+  kombinasyon hata yolunu bozmuştu (`members[{i}]`); iki dosya `main`'den alınıp sadece görevin satırları eklendi.
+
+## 2026-12-01 · İzleme listeleri JSON dosyasında (G-067)
+
+- Kullanıcı listeleri `veri/izleme_listeleri.json` (`STRATLAB_IZLEME_DOSYASI`): `{ad: [sembol, ...]}`; elle de
+  düzenlenebilir, SQLite gerekmez. Kayıt atomik (geçici dosya + `os.replace`). Hazır listeler (BIST30, DAX40,
+  NASDAQ100, Emtia) dosyada tutulmaz, `select_symbols`'tan gelir; değiştirilemez, silinemez.
+- İnceleme (Claude): ajanın dosyasında Türkçe harfler bozuktu (Ř/đ/Ġ, görünmez karakterler); modül yeniden yazıldı.
+  Varsayılan yol diğer modüller gibi çalışma klasörüne göre (`veri/...`); ajan paket klasöründen yukarı çıkıyordu,
+  bu Windows programında (PyInstaller) yanlış klasörü gösterirdi.
+
+## 2026-12-01 · Çok Varlıklı Portföy Motoru Faktör Yapısı
+
+- **Neden:** `run_portfolio` içindeki sermaye ve maliyet hesaplaması, `run_backtest`'teki vektörel 'faktör' mantığını (maliyet, getiri, maliyet zinciri) birebir takip ederek bit-seviyesinde tutarlılık sağlar. Bu yapı, tek varlıklı portföyün `run_backtest` ile aynı sonucu vermesini garanti eder.
+
+## 2026-12-01 · İş akışları sadece ana depoda; Windows programına stratlab.ui girer
+
+- **Karar 1:** Her iş akışındaki her işin koşulu `github.repository_owner == 'yagiz-demir1' && !endsWith(github.repository, '-yedek')` ile başlar (test: `tests/test_is_akislari.py`).
+  - **Neden:** Yedek deposu (strateji-lab-yedek) projenin birebir kopyası; iş akışlarını orada da çalıştırdı. 01.12'de ileri günlük (10:52) ve arşiv (11:10) yedekte ayrıca çalışıp kendi kayıtlarını yazdı; ana deponun kayıtları yedeğe "fetch first" hatasıyla kopyalanamadı. Ana depodaki veri sağlam.
+  - Yedekteki iki ayrık dal (`kayit/ileri`, `kayit/arsiv`) bir kez elle silinmeli; sonraki yedek ana deponunkini koyar. Yedek zorla yazmaz (bilerek).
+- **Karar 2:** Windows programından (PyInstaller) sadece Streamlit tarafı ve ağır paketler çıkarılır; `stratlab.ui` paketi çıkarılmaz.
+  - **Neden:** G-083 web uygulamasına `stratlab.ui.watchlists`'i ekledi; paket çıkarıldığı için program açılmadı. Test (`test_web_app_starts_without_the_modules_left_out_of_the_program`) aynı durumu Windows'a gerek kalmadan yakalar.
+
+## 2026-12-01 · Tek kurulum: kur.bat, masaüstünde tek kısayol (Yağız'ın isteği)
+
+- **Karar:** Windows'ta tek kurulum yolu `kur.bat`: paketleri kurar, uygulamayı bir kez dener (`baslat.ps1 -Web -SadeceKur` → `stratlab.web.masaustu --test`), sadece başarılıysa masaüstüne tek kısayol ekler ("Strateji Laboratuvarı" → `baslat_web.bat`, yeni web ekranı). Kaldırma `kaldir.bat` ile, aynen.
+  - README'de tek "Kurulum" bölümü. Windows programı (exe) talimatı README'den çıktı; exe GitHub'da üretilmeye devam ediyor. "Sonuçları güncelle" kısayolu ve eski ekran README'den çıktı (`baslat.bat`, `sonuclari_guncelle.bat` dosyaları duruyor). `masaustu_kisayolu_olustur.bat` silindi (yerini `kur.bat` aldı).
+  - Eski kurulumdan kalan ikinci kısayol `kur.bat` ile kaldırılır.
+- **Neden:** İki ayrı kurulum talimatı kafa karıştırıyordu. İleride sunucuya geçilince yerel kurulum gereksizleşeceği için en basit hali yeterli.
+- Deneme verisi kullanıcının `%LOCALAPPDATA%` klasörüne değil depo klasörüne (`.cache/kurulum_denemesi`) yazılır; `kaldir.bat` klasörle birlikte siler.
+- Windows'un kısayol aracı (WScript.Shell) dosya adındaki "ı"yı Windows'un dil ayarına göre "i" yapıyor (GitHub'ın Windows makinesinde görüldü: "Strateji Laboratuvari.lnk"). Kısayol Türkçe harfsiz geçici adla kaydedilip asıl adına taşınır; eski "i"li adlar kurulumda ve `kaldir.bat`'ta da aranır (önceki kaldırıcı bunları bulamıyordu).
+- Test: `tests/test_launcher.py`; gerçek Windows'ta baştan sona: `.github/workflows/windows-kurulum.yml`.
+
+## 2026-12-01 · Sadeleştirme 1: ortak kurulum adımı, tek test çalıştırması, biten görevler arşivde
+
+- **Ortak kurulum:** Python ve paket kurulumu tek yerde, `.github/actions/kurulum` (pip önbelleğiyle). Bütün iş akışları onu çağırır; `setup.sh` ve Windows başlatıcısı paketleri tek pip çağrısıyla kurar. Test: `tests/test_is_akislari.py`.
+  - **Neden:** Aynı 5–6 satır 8 iş akışında tekrar ediyordu; her çalıştırmada paketler baştan indiriliyordu (~28 sn).
+- **Testler iki paralel işte:** proje testleri ve ajan/kontrol testleri ayrı işlerde aynı anda.
+- **Ajan iş akışında ikinci test çalıştırması kaldırıldı** ("Testleri doğrula" ve ona bağlı kayıt adımı).
+  - **Neden:** Ajan testleri kendi içinde aynı klasörde iki kez çalıştırıyor (`run_full_tests`, G-053); öneri açılınca "Testler" bağımsız olarak bir kez daha çalışıyor ve Claude yeşil olmadan birleştirmiyor. Üçüncü çalıştırma görev başına ~50 sn'ydi.
+- **Model denemeleri tek iş akışında:** "Cursor testi" ve "OpenRouter testi" kaldırıldı; "Model yoklama" OpenRouter'ı (zaten) ve Cursor'u (paralel iş) dener.
+- **Biten görevler `BACKLOG_ARSIV.md`'de:** `BACKLOG.md` sadece bekleyen görevler ve taslak notlar (2318 → 200 satır). Bağımlılık satırı arşivdeki görevi bitmiş sayar (ajan sadece işaretlenmemiş görevlere bakar).
+
+## 2026-12-01 · Sadeleştirme 2: tekrar eden hesaplar tek fonksiyonda
+
+- **Karar:** Sermaye eğrisinin standart beş metriği (toplam/yıllık getiri, volatilite, Sharpe, en büyük düşüş) `stratlab.metrics.equity_metrics(sermaye, nakit_getirisi)` ile, Türkçe adları `METRIC_LABELS` ile tek yerde. Al-tut backtesti `stratlab.engine.backtest.run_buy_and_hold(kapanış, **seçenekler)`. Gösterge ve strateji eklentilerinin yüklenmesi `stratlab.plugins.import_submodules`.
+  - Kullananlar: karşılaştırma tablosu, deney ve toplu çalıştırma, ekran mantığı, komut satırı; G-094 de bunları kullanacak (görev metninde yazılı).
+  - **Neden:** Aynı beş metrik ve Türkçe adları dört modülde ayrı ayrı yazılıydı, al-tut iki yerde elle kuruluyordu, eklenti yükleyici iki kayıt modülünde birebir aynıydı. Yeni bir metrik ya da ad değişikliği artık tek yerde.
+  - Toplu çalıştırmada al-tut Sharpe'ı her zaman nakit getirisine göre (ekrandaki "Al-tut Sharpe Oranı" ile aynı değer; önceden bu değer yoksa nakitsiz hesaplanıyordu).
+- Kullanılmayan içe aktarmalar (testlerde 30 satır) ve yer tutucusu olmayan f-string'ler temizlendi. Kabul testlerine dokunulmadı.
+
+## 2026-12-01 · Sadeleştirme 3: ajan testleri bir kez çalıştırır, depoya iz bırakılmasını denetler
+
+- **Karar:** `run_full_tests` testleri bir kez çalıştırır; öncesi ve sonrası depodaki dosyaların (boyut, değişme zamanı) karşılaştırılır. Test depoya dosya yazar, değiştirir ya da silerse başarısız (önbellek klasörleri hariç).
+  - **Neden:** İki kez üst üste çalıştırma (G-053, 29.11) testin önceki çalışmadan kalan dosyaya bağlı olmasını yakalamak içindi; bunun kaynağı testin depoya iz bırakması. Doğrudan denetim milisaniyeler sürüyor; ikinci çalıştırma her seferinde ~55 sn'ydi (görev başına 1–3 kez). İş akışındaki doğrulama adımı da kaldırıldığı için (Sadeleştirme 1) ikinci çalıştırmanın asıl gerekçesi kalmadı.
+  - Bugünkü testler depoya hiçbir şey yazmıyor (yerelde denendi: 1233 test, iz yok).
+- **Ölçüm (01.12):** CI "Testler" ~126 sn → ~66 sn (iki paralel iş + kurulu paket önbelleği; kurulum 28 → 9 sn). Ajan görev başına: iş akışındaki tekrar test (~50 sn) ve ajan içindeki ikinci çalıştırmalar (~55 sn × 1–3) kalktı.
+- **Tarayıcı testlerinde bekleme sınırı 10 sn** (Playwright varsayılanı 30 sn; `tests/tarayici/sayfa.py`, `DEFAULT_TIMEOUT`). Ekran bozulunca her test 30 sn bekliyordu: ajanın G-084 denemesi bu yüzden 28 dakika sürdü. Sayfa sahte veriyle yerelde 1–2 sn'de geliyor.
+
+## 2026-12-02 · G-094 Claude'da; kod çalıştıran isteklerin denetimi tek fonksiyonda
+
+- **Karar:** G-094'ü ajan 3 denemede yapamadı (`app.py`'yi baştan yazıp mum, haftalık grafik ve Finansallar API'lerini bozdu); Yağız'ın onayıyla Claude yaptı. Mevcut `app.py`'ye sadece görevin parçaları eklendi.
+- Kod çalıştıran isteklerin denetimi tek fonksiyonda: `check_own_page` (Host 127.0.0.1/localhost; Origin varsa aynı bilgisayar ve port, `http`). İzinli adlar `OWN_HOSTS`. Sunucuya geçişte değişecek yer burası.
+- Zaman → UNIX saniyesi çevirisi tek fonksiyonda (`unix_seconds`): mumlar, göstergeler ve sermaye eğrileri aynı noktalara denk gelir.
+- Durma noktası (01.12): G-093 ve G-094 bitti; bekleyen görev yok, ajan boşta biter.
+
+## 2026-12-05 · Web ekranındaki strateji testi sabit final sınırına uyar (G-095)
+
+- **Karar:** `POST /api/strategy/test` varsayılan olarak sadece geliştirme dönemini kullanır; kod final verisini hiç görmez. Final dönemi panelde uyarıyla seçilir ve "final" denemesi olarak kaydedilir. Streamlit ekranındaki kuralla (G-039, G-045) aynı.
+- **Neden:** G-094'te test bütün veride yapılıp "geliştirme" denemesi sayılıyordu. Ekranda kod değiştirip tekrar tekrar test etmek, final dönemine göre aşırı uyuma (final verisinin sızmasına) yol açar ve deneme sayıları yanlış olurdu.
+- **Finalde:** Pozisyonlar bütün veriden hesaplanır (göstergeler ısınsın), sonra final günlerine kesilir.
+- **Ek:** Panel, al-tut'a göre Sharpe farkını ve p değerini (G-061) gösterir. Deflated Sharpe ekranda yok: ekran denemelerinin Sharpe'ları saklanmıyor; yerine deneme sayısı uyarısı var.
+
+## 2026-12-05 · Çizimler sembol başına dosyada, noktalar mum zamanında (G-096)
+
+- **Karar:** Grafik çizimleri `veri/cizimler.json`'da sembol başına tutulur (izleme listeleriyle aynı yol; dosya depoya girmez). Bir nokta `{time: mumun UNIX saniyesi, price}`; ekrandaki konum mumların sıra numarasından hesaplanır, verinin dışı (gelecek) tipik mum aralığıyla uzatılır.
+- **Neden:** Zamana bağlı nokta, çizimin günlük, haftalık ve saatlik grafikte aynı tarihte durmasını sağlar; sıra numarasıyla saklamak zaman dilimi değişince çizimi kaydırırdı. Dosya, hesaplar ve sunucu gelene kadar yeterli; o zaman kullanıcı başına veritabanına taşınır.
+- **Etkileşim:** Çizim aracı seçiliyken ya da çizimin üstüne basılınca basış grafiğe iletilmez (grafik kaymaz); boş yerde grafik eskisi gibi kayar. Bunu ölçen tarayıcı testi, engelleme kapatılınca düştüğü doğrulanarak yazıldı.
+
+## 2026-12-05 · Araştırma ajanı: bilgisayarda, Python adaylarıyla, bütün denemeler sayılır (G-097)
+
+- **Karar (Yağız, 05.12):** Araştırma ajanı Yağız'ın bilgisayarında, web ekranından çalışır. Önce ücretsiz Gemini kullanılır, kotası dolunca ücretli Gemini'ye geçilir. Model adayları Python koduyla yazar (G-085 biçimi) ve kod ayrı süreçte çalışır (G-093). Gemini anahtarlarını Yağız bilgisayarına kendisi yazar.
+- **Değişen ilke:** YOL_HARITASI'ndaki "araştırma ajanı kod yazmaz, JSON tanım yazar" ilkesinin yerini bu karar alır. Onaylanan araştırma ekranı taslağında adaylar Python kodu.
+- **Değerlendirme:**
+  - Adaylar sadece geliştirme döneminde denenir. Evren eşit ağırlıklı portföy olarak al-tut'la karşılaştırılır.
+  - Ek denetimler: 3/1 yıl kayan pencere, iki kat maliyet, geleceğe bakma.
+- **Karar kuralı:** "Final testine hazır" için üç şart: geleceğe bakmıyor, deflated Sharpe ≥ 0,95, pencerelerin en az yarısında al-tut'tan iyi.
+- **Deflated Sharpe:** Bütün araştırma oturumlarındaki değerlendirilmiş adaylarla hesaplanır (N ve Sharpe varyansı); deneme arttıkça eşik yükselir. Hatalı (derlenmeyen) aday deneme sayılmaz, çünkü sonucu görülmedi.
+- **Final:** Final dönemi aday başına bir kez açılır ve "final" denemesi olarak sayılır.
+
+## 2026-12-05 · Kayıtlı Python stratejileri dosya olarak saklanır (G-103)
+
+- **Karar:** Paneldeki kod `veri/stratejiler/<dosya>.py` olarak kaydedilir; dosya adı `@strateji(ad=...)` adından üretilir (Türkçe harfler sadeleşir). Aynı ad üstüne yazmayı onayla ister.
+- **Neden:** Dosya olarak saklanan kod okunabilir, git'le izlenebilir ve ileride toplu deneylerde ya da araştırma ajanında aynen kullanılabilir. Kaydederken kod çalıştırılmaz, sadece `check_code` ile denetlenir.
+- **Not:** G-070 formül kartları aynı klasörde `.json` olarak durur; listede sadece `.py` dosyaları görünür.
+
+## 2026-12-05 · Kendi listelerim: seçili liste kuralı ve kayıt güvenliği (G-105)
+
+- **Seçili liste:** Sembol seçilince açık liste sembolü içeriyorsa ya da kullanıcının listesiyse değişmez; değilse sembolü içeren ilk hazır listeye geçilir. Neden: kullanıcı listesinde gezinirken panel hazır listeye atlamasın.
+- **Kayıt güvenliği:** Liste kaydetme ve silme isteklerine (`PUT/DELETE /api/watchlists`) "kendi sayfamız" denetimi eklenmedi. Neden: istekler JSON gövdeli PUT/DELETE olduğu için başka bir site tarayıcıdan gönderemez (CORS ön isteği reddedilir). Kalan risk (DNS yeniden bağlama) sadece listeleri değiştirir; ayrıca G-083 kabul testi değişmeden kalır. Kod çalıştıran ve dosya yazan istekler (strateji, araştırma, kayıtlı stratejiler) denetimli kalır.
+
+## 2026-12-05 · Tarayıcı geçmişi: neler kayıt açar (G-106)
+
+- **Karar:** Sembol seçimi, grafik/finansallar sekmesi ve sayfa açma/kapama geçmişe yeni kayıt ekler; zaman dilimi eklemez (adres yerinde güncellenir). Açık sayfa adreste değil `history.state.sayfa`'da durur. Tek kullanıcı hareketi en çok bir kayıt açar (ör. tarayıcı sonucuna tıklamak).
+- **Neden:** Geri tuşu "önceki ekrana" dönmeli; zaman dilimi denemeleri geçmişi doldurmamalı. Sayfa adı adrese yazılmadı: adres biçimi (`#SEMBOL/görünüm`) ve eski bağlantılar değişmesin.
+- **Bilinen sınır:** Sayfa yenilenince açık sayfa (araştırma, tarayıcı) geri gelmez, grafik açılır.
+
+## 2026-12-05 · Eski Streamlit arayüzü kaldırıldı (G-107, Yağız'ın kararı)
+
+- **Karar:** Streamlit ekranı (`ui/app.py`, `ui/pages/`), sadece onun kullandığı grafik yardımcıları (`ui/charts.py`, `ui/tv_chart.py`, `ui/layers.py`), Streamlit ekranını çalıştıran testler ve `streamlit` ile `plotly` paketleri depodan çıkarıldı. Tek arayüz web uygulamasıdır.
+- **Neden:** Yağız'ın kararı ("Kaldır", 05.12). İki arayüzü birlikte sürdürmek her değişiklikte çift iş ve yavaş test demekti.
+- **Kalanlar:** Ekrandan bağımsız mantık yerinde: `ui/logic.py` (toplu çalıştırma ve deney motoru kullanır), `ui/params.py`, `ui/compare.py` (karşılaştırma tablosu ve deflated Sharpe hesabı), `ui/options.py`, `ui/workshop.py`. Bunların mantık testleri de kaldı.
+- **Web ekranında henüz karşılığı olmayanlar** (Yağız biliyor; gerekirse ayrı görev olur):
+  - Karşılaştırma sayfası: toplu sonuçlarda strateji × varlık tablosu, "kaç varlıkta al-tut'u geçti", Sharpe farkı tablosu, deflated Sharpe, dönem seçimi. Hesap mantığı `ui/compare.py`'de duruyor.
+  - Kayıtlı hazır stratejileri (ortalama kesişimi, RSI…) menüden seçip parametreyle çalıştırma ve strateji kartını gösterme. Web ekranında strateji Python koduyla yazılır.
+  - Kural kurucu (gösterge A, gösterge B'yi yukarı keser…) ile kod yazmadan strateji.
+  - İşlem seçenekleri (ertesi gün açılışında işlem, nakit getirisi, para birimi) ekrandan seçimi.
+- **Not:** `HEDEF.md`'de "Eski Streamlit arayüzü, web uygulaması aynı işleri yapana kadar kalır" cümlesi ve dizin listesindeki "eski arayüz (Streamlit)" satırı bu kararla eskidi; `HEDEF.md` Yağız'ın onayıyla güncellenecek.
+- **Kabul testi:** `tests/kabul/test_kabul_g071.py`'den Streamlit ekranını çalıştıran iki test çıkarıldı; seçeneklerin mantığını sınayan üç test kaldı.
+
+## 2026-12-05 · Toplu test sadece geliştirme döneminde (G-108)
+
+- **Karar:** `POST /api/strategy/batch` final dönemini hiç açmaz; kod sabit final sınırından sonraki veriyi görmez. Final testi tek sembolde, uyarıyla kalır. Toplu testte her sembol ayrı bir deneme olarak kaydedilir (kaynak "ekran").
+- **Neden:** Otuz sembolde birden final açmak ayrılmış veriyi tek tıklamayla tüketir ve "en iyi çıkan sembolü seçme" yanlılığına kapı açar. Denemelerin hepsini saymak deflated Sharpe eşiğini dürüst tutar.
+- **"Al-tut'tan iyi" tanımı:** Sharpe oranı o sembolün al-tut Sharpe'ından büyük (karşılaştırma tablosundaki `beat_count` ile aynı).
+- **Portföy özeti:** araştırma ajanıyla aynı hesap (`evaluate_candidate`): her gün pozisyondaki sembollere eşit pay; karşılaştırma bütün sembollere eşit paylı al-tut.
+
+## 2026-12-06 · Sınırlı sadeleştirme turu: ne silindi, ne silinmedi (G-109, Yağız'ın kararı)
+
+- **Karar:** Yağız sınırlı bir sadeleştirme turu istedi ("sistemi değiştirdikten sonra yine optimize etmek gerekecek; gereksiz olanları sil"). Kapsam ölçümle belirlendi: içe aktarma grafiği (giriş noktalarından ulaşılamayan modüller), hiçbir yerde çağrılmayan fonksiyonlar, kullanılmayan JS dışa aktarımları ve CSS kuralları.
+- **Silinenler:** `ui/options.py` ve iki test dosyası (kabul testi G-071 dahil; seçenekleri sadece Streamlit ekranı kullanıyordu), `sonuclari_guncelle.bat` ve `baslat.ps1`'deki toplu sonuç yolu (yerelde bu sonuçları gösteren ekran kalmadı), iki CSS kuralı, `_finite`'in iki kopyası.
+- **Bilerek silinmeyenler:** ekrana henüz bağlanmamış ama `HEDEF.md`'de planlı çekirdek işlevler (`validation/sweep.py` parametre taraması, `engine/portfolio.strategy_weights`, formül kartları `ui/workshop.save_card`, `experiments/run.py`); `ui/compare.py` (GitHub'daki `karsilastirma_ozeti.py` kullanıyor); `baslat.bat` ve `baslat_web.bat` (aynı işi yapıyorlar ama biri kurulu kısayolların hedefi, diğeri kaldırıcının proje işareti; birini silmek kurulu bilgisayarda kısayolu bozar).
+- **Yağız'a bırakılan:** Windows programı (exe: `windows-exe.yml`, `araclar/exe_olustur.py`) README'de yok ve kullanılmıyor; kaldırılması ayrı karar. `src/stratlab/ui/` adı artık yanıltıcı (ortak mantık); yeniden adlandırma çok dosyaya dokunduğu için yapılmadı.
+- **Sonuç:** büyük bir sorun bulunmadı; ölü kod azdı. Asıl kazanç ön yüzde (G-110).
+
+## 2026-12-06 · Ön yüz modül düzeni (G-110)
+
+- **Karar:** `app.js` sadece grafik, mum bilgisi, veri yükleme, adres/geçmiş, üst çubuk ve başlangıcı içerir. Her konu kendi modülündedir: `indicator-panel.js`, `financials-view.js`, `list-panel.js`, `strategy.js`, `strategy-batch.js`, `drawings.js`, `research.js`, `scanner.js`. Ortak durum `state.js`'de, ortak yardımcılar `dom.js` (öğe kurma, kart, durum mesajı, iki basışlı onay) ve `format.js`'de (sayı ve tarih biçimleri).
+- **Kural:** Yeni bir konu `app.js`'ye değil kendi modülüne yazılır (`tests/test_web_frontend.py`: `app.js` en fazla 550 satır; ortak yardımcılar tek yerde tanımlı).
+- **Neden:** Her web görevi `app.js`'ye dokunuyordu; dosya büyüdükçe bir değişikliğin başka özelliği bozma riski artıyordu (ajan bu dosyayı iki kez bozdu). Küçük, konu başına dosyalar ajan için de daha güvenli.
+- **Neden ortak durum nesnesi:** kod neredeyse satır satır taşındı (davranış değişmesin diye); ekranın parçaları aynı seçime (sembol, zaman dilimi, liste) bakıyor. Modüller arası çağrılar (`selectSymbol`, grafik nesnesi) kurulum fonksiyonlarıyla verilir.
+
+## 2026-12-06 · Program gerçek işlem yapmaz; test varsayımları (G-111)
+
+- **Kapsam (Yağız, 06.12):** Program sadece takip, izleme ve strateji testi içindir; işleme girilmez. "İşlem zamanı", "ödünç maliyeti" gibi ayarlar gerçek emir değil, testin geçmiş veride varsaydığı alım satımın hesap seçenekleridir. Ekranda bu yüzden "Test varsayımları" adıyla durur.
+- **Ekranın varsayılanı ertesi gün açılışı:** sinyal kapanış fiyatıyla oluşur; aynı kapanıştan işlem yapıldığını varsaymak sonucu olduğundan iyi gösterebilir. API'nin varsayılanı eski davranıştır (kapanış, ödünç 0, yerel para): eski istekler ve testler aynı sonucu verir.
+- **USD bazında ölçüm:** strateji kodu her zaman yerel fiyatı görür (sinyaller değişmez); sadece ölçülen fiyat serisi kurla çevrilir. Kur, o güne kadarki son kapanışla hizalanır (geleceğe bakmaz). İşlem listesi grafikteki yerel fiyatlarla kalır.
+- **Toplu testte portföy özeti:** portföy hesabında açılış fiyatı yok. "Ertesi gün açılışı" seçiliyken pozisyonlar bir gün geciktirilir (işlem ertesi günün kapanışında sayılır) ve bu not olarak gösterilir. Ödünç maliyeti portföy özetine girmez, sembol satırlarına girer.
+- **Bilinen fark:** araştırma ajanının değerlendirmesi (G-097) kapanışta işlem varsayar. Aynı stratejinin araştırma sayfasındaki ve strateji panelindeki sonucu bu yüzden farklı çıkabilir; ajanı da ertesi gün açılışına almak ayrı karar (eski adaylarla karşılaştırılabilirlik bozulur).
+
+## 2026-12-06 · İş bölümü: kilit kısımlar Claude'da, saf Python hesapları Gemini'de (Yağız'ın kararı)
+
+- **Karar:** Yağız, verim için Gemini'nin (depodaki kodlama ajanı) daha çok kullanılmasını istedi: "çok kilit kısımları sen yaz ve tasarla". Claude şunları yazar: tasarım ve görev tanımı, kabul testleri, kullanıcı kodunu çalıştıran bölüm (`sandbox.py`), güvenlik denetimleri, final dönemi koruması, API yollarının iskeleti, web ekranı. Ajan şunları yazar: kabul testleriyle tanımlanmış saf Python hesapları ve veri katmanı.
+- **Nasıl:** Görev iki parçaya bölünür. Claude yolu ve korumaları yazar; hesap ayrı bir saf modüle (`validation/…`, `data/…`) bırakılır ve ajana görev olur. Ajan `src/stratlab/web/` ve `sandbox.py`'ye dokunmaz (bu dosyaları iki kez bozdu; güvenlik orada).
+- **Geçici köprü:** Hesap modülü yokken yol 501 ("henüz yazılmadı") döner ve kabul testi kendini atlar; böylece ana dal yeşil kalır. Ekran görevi (Claude) bu köprüyü kaldırır.
+- **Maliyet:** Ajan önce ücretsiz Gemini kotasını kullanır; biterse zincirin sonunda ücretli anahtara geçer. Ücretli kullanım olursa Yağız'a söylenir.
+- **Parametre taramasında Sharpe'ı tanımsız kombinasyon** (hiç pozisyon almayan) 0.0 sayılır: sıralama ve kayan pencere seçimi tanımlı kalsın; "hiç işlem yapmamak" getirisi 0, riski 0 bir seçenektir.
+
+## 2026-12-06 · Reel getiri: enflasyon verisi FRED ve OECD'den, yayın tarihi yaklaşık, eksik veride hesap yok (G-118)
+
+- **Kaynak:** ABD FRED'den (`CPIAUCSL`); Türkiye, Almanya ve Birleşik Krallık OECD'nin veri servisinden. İkisi de anahtar istemez. Veri depoda durur (`veri/makro/`), aylık iş akışı öneri açarak günceller; böylece bilgisayardaki program internete ayrıca çıkmaz ve sonuçlar tekrarlanabilir kalır.
+- **Yayın tarihi yaklaşık:** kaynaklar bu çıktılarda yayın gününü vermez. `yayın = dönem + 45 gün` alındı (iki ülke için de gerçek takvimden geç, yani temkinli). Gerçek ilk açıklanan değerler (revizyon öncesi) saklanmıyor; reel getiri için etkisi küçük, nedensellik testlerinde (Faz 4) gerekirse kaynak değişir.
+- **Hangi enflasyon:** ölçüm para biriminin enflasyonu. TRY sonuç → Türkiye TÜFE; USD varlık ya da USD bazında ölçüm → ABD TÜFE; EUR → Almanya TÜFE (euro bölgesi ortalaması değil: evrendeki EUR varlıklar DAX hisseleri, Yağız Almanya'da yaşıyor); GBP → Birleşik Krallık. Başka para biriminde reel getiri gösterilmez.
+- **Eksik veride hesap yok:** seri testin sonunu kapsamıyorsa son değer ileri taşınmaz (bu, o günlerde enflasyonu sıfır saymak olur ve reel getiriyi olduğundan iyi gösterir). Sınır: son yayından 75 gün. Ekranda nedeni yazar.
+- **Kaynak seçimi ölçülerek yapıldı** (GitHub makinesinden, 06.12): FRED'deki Türkiye serisi (`TURCPIALLMINMEI`) 2025-04'te, OECD'nin eski akışı (COICOP 1999) 2025-12'de bitiyor; yeni akış (COICOP 2018) aynı bazla 2026-10'a kadar geliyor. Bu yüzden Türkiye yeni akıştan alınır. İstekler kendini tanıtan ajan adıyla (`strateji-lab/1.0 (+depo adresi)`) ve `Accept: text/csv` başlığıyla gider: OECD Python'ın varsayılan ajan adına 403 veriyor, FRED başlıksız kısa ajan adını cevapsız bırakıyor.
+- **Bilinen risk:** bir ülke eski akışta güncellenmeyi bırakırsa serisi eskir. O zaman reel getiri hesaplanmaz (not düşülür) ve aylık çalışmanın özetinde son dönem görünür; katalogdaki kod yeni akışa çevrilir.
+- **Kapsam:** şimdilik sadece tek sembol testinde ve sadece toplam getiri için. Reel Sharpe gösterilmiyor: enflasyon aylık basamaklı geldiği için günlük reel oynaklık yanıltıcı olur. Ekrandaki Sharpe nominaldir ve nakit getirisi (faiz) düşülmez; yüksek faizli para birimlerinde (TRY) bu Sharpe'ı olduğundan yüksek gösterir. Çekirdekte karşılığı var (`equity_metrics(cash_returns=…)`, G-052); ekrana bağlamak ayrı görev.
+
+## 2026-12-06 · Ekrandaki testlerde boştaki nakit faiz kazanır, Sharpe faize göre ölçülür (G-119 … G-122)
+
+- **Sorun:** ekrandaki testlerde pozisyonda olmayan para getirisiz sayılıyor, Sharpe faiz düşülmeden ölçülüyordu. Faiz %40 iken bu iki yönden yanıltır: çoğu zaman nakitte duran strateji olduğundan kötü görünür (faizi alamaz), her stratejinin Sharpe'ı ise olduğundan iyi (faizin kendisi "getiri" sayılır).
+- **Karar:** test varsayımlarına `cash` eklendi. Ekranın varsayılanı `"rate"` (faizli), API'nin varsayılanı `"none"` (eski sonuçlar ve betikler değişmesin). Tek sembol, toplu test (satırlar ve portföy), tarama ve geçmişe yazılan istatistik aynı kuralı kullanır.
+- **Hangi faiz:** boştaki para varlığın para biriminin politika faizini kazanır (`veri/faiz/`; USD ölçümünde kurla dolara çevrilir). Sharpe ölçüm para biriminin faizine göre ölçülür (USD ölçümünde dolar faizi). Portföy özetinde para birimi sembollerin çoğunluğununkidir.
+- **Sharpe tanımı değişmedi:** pay faizin üstündeki ortalama getiri, payda getirinin (fazla getirinin değil) standart sapması (`metrics.basic.sharpe`, G-052). Ajan tarama raporundaki günlük Sharpe'larda ve `daily_stats`'ta aynı paydayı kullandı; görev metni "fazla getirinin standart sapması" diyordu. Ajanın seçimi kabul edildi: çekirdekle tutarlı, hep nakitte duran sermayede sayısal gürültüye bölmüyor; faiz günden güne neredeyse sabit olduğu için iki payda arasındaki fark ihmal edilebilir.
+- **Eksik faiz verisi sessizce 0 sayılmaz:** para biriminin dosyası yoksa ya da test daha erken başlıyorsa sonuçta not çıkar (GBP için dosya yok).
+- **Bilinen sınırlar:** faiz dosyaları elle güncelleniyor (her faiz kararından sonra); politika faizi bir yatırımcının gerçekten aldığı getiriden biraz farklıdır (`veri/faiz/README.md`). Araştırma ajanının değerlendirmesi hâlâ faizsiz. Portföy özeti ertesi gün açılışını ve ödünç maliyetini zaten yaklaşık hesaplıyordu; nakit faizi bunlara eklenir.
+- **Reel getiri** artık toplu testte (satırlar, portföy), taramada (en iyi ve al-tut) ve geçmiş kayıtlarında da var: nominal toplam getiri, dönemin başındaki ve sonundaki (o gün yayımlanmış) endeks değerleriyle arındırılır; tek sembol testindeki hesapla aynı sonucu verir.
+
+## 2026-12-06 · Araştırma ekrandaki testlerle aynı varsayımlarla; faizli ve faizsiz karşılaştırma (G-123)
+
+- **Sorun:** yapay zeka araştırması adayları kapanışta işlem ve faizsiz nakitle değerlendiriyordu; strateji paneli ise ertesi gün açılışı ve faizli nakitle. Aynı strateji iki sayfada farklı sonuç veriyordu.
+- **Karar:** araştırma oturumu strateji panelindeki varsayımlarla başlar ve onları saklar. Hesap toplu testin portföy özetiyle ortaktır (`web/portfolio_measure.py`), böylece iki sayfa aynı sayıyı verir.
+- **Karşılaştırma (Yağız'ın isteği):** her aday öteki nakit varsayımıyla da ölçülür (faizli ↔ faizsiz) ve tabloda asıl satırın altında gösterilir. Bu **ayrı deneme sayılmaz** (aynı strateji, başka ölçüm) ve kararı değiştirmez: "final testine hazır" oturumun kendi varsayımına göre verilir. Karşılaştırmanın deflated Sharpe'ı aynı deneme sayısıyla, kendi Sharpe'larının varyansıyla hesaplanır.
+- **Eski oturumlar:** varsayımı kayıtlı olmayan oturumlar eski hesapla kalır (final testleri de); ekranda "eski hesap" yazar.
+- **Bilinen sınır:** modele verilen istek metni varsayımları anlatmıyor; model faizli ortamda "nakde geçmenin" ödüllendirildiğini sonuçlardan öğrenir.
+
+## 2026-12-06 · Faiz değişim noktaları hesaplanırken 4 ondalık hassasiyet seçildi.
+
+- **Neden:** Politika faizleri genellikle 0.25 (25 baz puan) veya 0.10 adımlarla değişir; 4 ondalık (baz puanın yüzde biri) gürültüyü temizlemek için yeterli bir eşiktir.
+
+## 2026-12-06 · Faz 3 öncesi turu: bugünkü durum, hazır stratejiler, kural kurucu, karşılaştırma (G-129 … G-131)
+
+- **Bugünkü durum final dönemini de kullanır (G-130):** takip için son günün sinyali gerekir. Getiri ölçülmez (sadece girişten beri fiyat değişimi), deneme sayılmaz, geçmişe yazılmaz; böylece ayrılmış dönem strateji seçiminde kullanılmış olmaz. Sinyal günün kapanışına göredir; "bugün değişti" ertesi gün açılışta işlem demektir.
+- **Hazır stratejiler ve kural kurucu kod üretir (G-129):** ayrı bir strateji türü yerine editöre Python kodu yazılır; test, toplu test, tarama, kaydetme ve geçmiş aynen çalışır. Şablonların yerleşik stratejilerle aynı sonucu verdiği testle sınanır. Kod tarayıcının metin ekleme komutuyla yazılır (Ctrl+Z eski kodu getirir).
+- **Karşılaştırma ayrı API değil (G-131):** her strateji var olan toplu test yoluyla çalışır; deneme sayımı, geçmiş kaydı ve varsayımlar toplu testle aynı kalır. Strateji başına deflated Sharpe gösterilmez (toplu kayıtta günlük istatistik yok).
+- **Web ekranında karşılığı olmayanlar listesi (2026-12-06 · G-107) kapandı:** karşılaştırma G-131, hazır stratejiler ve kural kurucu G-129, işlem seçenekleri G-111/G-122.
+
+## 2026-12-06 · Tek kurma, tek kaldırma (Yağız'ın isteği)
+
+- **İstek:** "1 tane kurma, 1 tane de silme olsun." Depo kökünde iki başlatıcı (`baslat.bat`, `baslat_web.bat`) ve bir `setup.sh` vardı; kurulum dosyası gibi görünüp karışıyordu.
+- **Karar:** Windows'ta kök klasörde sadece `kur.bat` (kurma), `kaldir.bat` (kaldırma) ve kısayolun açtığı `baslat_web.bat` kalır. `baslat.bat` silindi (aynı işi yapıyordu; kurulu kısayollar `baslat_web.bat`'ı gösteriyor, o yüzden ona dokunulmadı). Kaldırıcının proje işareti `kur.bat` oldu. `setup.sh` → `araclar/gelistirme_kurulum.sh` (sadece GitHub, ajan ve Mac/Linux geliştirme ortamı; Windows kullanıcısı için değil).
+- **Windows programı (exe)** ayrı bir kurulum değil: GitHub'da üretilir, kurulum gerektirmez, README'de yok.
+
+## 2026-12-06: Kod paketi adı `vela`
+Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `src/vela`, ortam değişkenleri `VELA_*`. `src/stratlab` sadece eski başlatıcı için köprü (`python -m stratlab.web` → `vela.web`); yeni kod oraya eklenmez. Geçmiş kayıtlar (ILERLEME, BACKLOG_ARSIV, KARARLAR) eski adı korur. `HEDEF.md`'deki eski ad Yağız'ın onayıyla değişir.
+
+## 2026-12-07 · Endeks üyeleri: beş yeni liste ve kaynakları
+
+- **Karar:** BIST 100, MDAX, S&P 100, FTSE 100 ve Nikkei 225 üyeleri `semboller.csv`'ye eklendi ve günlük endeks kontrolüne bağlandı (Yağız, 07.12).
+- **Kaynaklar:** her aday kaynak GitHub'ın sunucusundan denendi (geçici teşhis betiği). BIST 100: KAP + Mynet. FTSE 100: Wikipedia (en) + Hargreaves Lansdown. Nikkei 225: Nikkei bileşen sayfası + Nikkei ağırlık dosyası. **S&P 100 ve MDAX tek kaynaklı:** S&P 100 için denenen diğer kaynaklar (stockanalysis, slickcharts, iShares) ya 404 verdi ya da tam listeyi vermedi; MDAX için Wikipedia tablosunda sembol yok, İngilizce Wikipedia eski. Tek kaynak okunamazsa iş akışı kırmızı olur, dosya değişmez.
+- **Wikipedia:** tarayıcı gibi görünen istek 429 alıyor; kendini otomatik istek olarak tanıtan başlıkla okunuyor (`headers_for`). Başlıkta depo ya da kişi adı yok.
+- **Satır kuralları:** iki listede olan şirket tek satırdır (`NASDAQ100;SP100`); S&P 100'ün yeni satırları `group` = `nyse`, borsa NYSE. Londra `KOD.L` (peni cinsinden fiyat, para birimi `GBP` yazılır; getiri hesabı etkilenmez), Tokyo `NNNN.T`.
+- **Hazır listelerin sırası:** API'de ilk dört liste (BIST30, DAX40, NASDAQ100, Emtia) yerinde kaldı, yeniler arkaya eklendi; G-083 kabul testi değişmedi. Sağ paneldeki sıra `lists.js`'tedir (BIST 30, BIST 100, DAX 40, MDAX …).
+- **Bilinen eksik:** GBP ve JPY faiz dosyası yok (nakit getirisi bu hisselerde 0 sayılır, not düşülür).
+
+## 2026-12-07 · Haberler → Ekonomik takvim
+
+- **İstek (Yağız, 07.12):** ekonomik takvim "Haberler" başlığının alt sayfası olsun (sonra başka haberler de eklenecek); resmi tarihler ve geçmişte açıklananlar görünsün.
+- **Ekran:** üst çubukta "Haberler" grubu (Strateji atölyesi gibi alt başlık şeridi; `pages.js` `GROUPS`). İlk alt sayfa "Ekonomik takvim": yaklaşan ve geçmiş olaylar, ülke ve tür süzgeci, saatler bilgisayarın saatiyle.
+- **Kaynaklar sadece resmi:** toplantı tarihleri bankaların kendi sayfaları (Fed, ECB, BoE, BoJ, TCMB); veri tarihleri FRED (BLS takvimi; BLS sitesi GitHub'a 403 veriyor), Eurostat iCal, ONS bülten sayfaları. Karar sonrası faiz BIS `WS_CBPOL`; değerler FRED, ECB veri API'si (Eurostat HICP; eski `prc_hicp_manr` 2025'te bitti), ONS `D7G7`. Hepsi GitHub makinesinden denendi (geçici teşhis iş akışı, silindi).
+- **Saklama:** `kayit/takvim` dalında tek `takvim.csv` (ileri test günlüğü gibi); ana dala veri önerisi açılmaz, program dosyayı indirir. Olay kodu sabit, `date`+`time_utc` açıklama anı; ilk yazılan `actual` değişmez (nedensellik aşaması "o gün ne biliniyordu"yu geleceğe bakmadan sorar). Geçmişe dönük ilk doldurmada istihdam, işsizlik ve Euro bölgesi enflasyonu bugünkü (revize) değerdir.
+- **Eksikler (sonraki adım):** Türkiye ve Japonya TÜFE tarihleri (TÜİK ve Japonya istatistik sayfaları programla okunamadı), piyasa beklentisi (resmi kaynak yok), GBP/JPY dışında yeni ülke.
+
+## 2026-12-07 · Piyasaya göre maliyet ve BIST açığa satış kısıtı (güvenilirlik denetimi)
+
+- **Karar:** Test varsayımlarına iki seçenek: `costs` ("market": sembolün piyasasına göre komisyon + kayma [+ vergi], `engine/market_rules.py`; "fixed": kutudaki bps) ve `shorts` ("market": BIST hisselerinde kısa pozisyon 0; "allow": her yerde serbest). Ekranın varsayılanı ikisi de "market"; sunucunun varsayılanı eski davranış (eski istekler ve kayıtlar aynı sonucu verir).
+- **Değerler (işlem başına, bps):** BIST hissesi 20 (komisyon 10 + kayma 10), ABD 5 (1 + 4), Xetra ve Tokyo 10 (5 + 5), Londra 35 (5 + 5 + alıştaki %0,5 damga vergisinin işlem başına payı 25), BIST endeksi 10, diğer endeks/emtia/tahvil 5, döviz 3, TL'li döviz 15, katalogda olmayan 10. Bireysel yatırımcı için ortalama; kesin değil.
+- **Neden:** Yağız (07.12) gerçekçi maliyetin ve BIST açığa satış kısıtının her testte varsayılan olmasını onayladı. Tek tip 10 bps BIST'te maliyeti düşük, ABD'de yüksek gösteriyordu; BIST hisselerinde açığa satış bireysel yatırımcıya fiilen kapalı (kredili hesap ve ödünç gerekir; SPK 2020, 2023 ve 2025'te uzun süreli yasak koydu), test ise serbest sayıyordu.
+- **Portföy:** `run_portfolio` maliyeti varlık başına sözlük olarak da alır; araştırmanın "iki kat maliyet" kontrolü her sembolün maliyetini ikiye katlar, raporda ortalama yazılır.
+
+## 2026-12-07 · Endeks üyelik geçmişi (hayatta kalma yanılgısı)
+
+- **Karar:** Günlük endeks kontrolü giriş ve çıkışları tarihiyle `veri/endeks_degisiklikleri.csv`'ye yazar. Endeksten çıkan şirketin satırı artık silinmez (etiketsiz kalır). Toplu testte endeks listesi seçilince eski üyeler de teste girer ve her sembol sadece üye olduğu günlerde pozisyon alır (`vela.data.membership`). Kayıt başlamadan önceki dönem için bugünkü üyeler kullanılır ve sonuçta not edilir.
+- **Neden:** Yağız (07.12) onayladı. Bugünkü üyeleri geçmişe uygulamak sonucu yukarı saptırır. Ücretsiz kaynaklarda geçmiş üye listesi yok (bulut ortamı KAP, Wikipedia ve Yahoo'ya da çıkamıyor); bu yüzden kayıt bugünden başlar ve yanılgı zamanla azalır.
+- **Sınır:** Yapay zeka araştırması ve tek sembol testi üyelik kuralını uygulamaz. Yeni bir listenin ilk doldurması giriş sayılmaz (üyelerin ne zamandan beri endekste olduğu bilinmiyor).
+
+## 2026-12-07 · Tek testte deflated Sharpe
+
+- **Karar:** Tek strateji testinin sonucu, Karşılaştır'daki hesapla (`history.comparison`) aynı deflated Sharpe'ı ve hesaba giren deneme sayısını da döndürür; notlarda 0,95 eşiğine göre yorumlanır. Geçmişte aynı dönemde iki kayıt yoksa hesaplanmaz.
+- **Neden:** Yağız (07.12) aşırı uyum kontrolünü onayladı. Kayıt, deneme sayımı ve ayrılmış final dönemi zaten vardı; tek testte sadece deneme sayısı uyarısı görünüyordu, şans düzeltmesi görünmüyordu.
+
+## 2026-12-07 · Piyasa rejimi: tek uzun ortalamaya dayanan basit kural
+
+- **Kural:** kapanış 200 günlük ortalamanın üstünde ve ortalama 20 günde en az %1 yükselmişse yükseliş; altında ve en az %1 düşmüşse düşüş; diğer günler yatay. Rejim, yenisi art arda 5 gün sürünce değişir. Bir günün getirisi önceki kapanıştaki rejime yazılır.
+- **Neden:** açıklanabilir ve geleceğe bakmaz; nedensellik aşamasında rejim bir koşul olarak kullanılabilir. Eşikler sabit, veriye göre ayarlanmadı (aşırı uyum olmasın).
+- **Alternatifler:** gizli Markov modeli ya da kümeleme (açıklaması zor, geçmişe göre yeniden etiketler), ADX ile trend gücü (yön için ayrıca kural gerekir), oynaklık rejimi (ileride ayrı bir eksen olarak eklenebilir).
+
+## 2026-12-08 · Temizlik turu 2: ne yapıldı, ne bilerek yapılmadı (Yağız'ın isteği)
+
+- **Yapılanlar:** ortak atomik kayıt (`data/atomic.atomic_write_text`; Parquet deposu metin yazmadığı için kendi yolunda kalır), günlük veri belleği (`DAILY_MEMORY_MAX = 150`, sembol başına ~0,45 MB), denemelerin tek işlemde yazılması (`log_trials`; ya hepsi ya hiçbiri), test yalıtımı (`tests/helpers.temporary_paths`: programın okuduğu her dosya ayarı listede olmalı, `test_test_isolation.py` denetler), paralel testler.
+- **Paralel testler sadece GitHub'da zorunlu:** `test.yml` `-n auto` ile çalışır. `python -m pytest` yerelde ve ajanda eskisi gibi tek süreçtir (ajan pytest çıktısını okuyor; biçimi değişmesin). Yerelde hız için `python -m pytest -n auto`. Kazanç makineye bağlı: GitHub'da %13 (4 dk 07 sn → 3 dk 35 sn), 4 çekirdekli geliştirme makinesinde 2 kat. Yeni kütüphane: `pytest-xdist` (sadece test).
+- **Bilerek yapılmayanlar:**
+  - `src/stratlab` köprüsü silinmedi: Yağız'ın bilgisayarındaki eski kaynak klasörünün (`Projeler\strateji-lab`, #216 sürümü) başlatıcısı hâlâ `python -m stratlab.web` çalıştırıyor.
+  - `web/app.py`'deki `create_app` (çok uzun) bölünmedi: davranışı değiştirmeyen büyük bir taşıma, aynı dosyaya dokunan paralel işlerle çakışır; kazancı kullanıcıya görünmez. Yeni yollar zaten kendi modülünde (`register_*_routes`).
+  - Ekrana bağlanmamış ama `HEDEF.md`'de planlı fonksiyonlar (G-109'daki liste) yerinde.
+  - Hızlı açılış (exe her açılışta 211 MB'ı geçici klasöre açıyor; açılış ~24 sn) Yağız'ın kararıyla şimdilik ertelendi.
+- **Ölçüm (Yağız'ın bilgisayarı, kurulu Vela.exe):** mumlar 0,05 sn, kod çalıştırma (alt süreç) 0,77 sn, BIST30 taraması 0,65 sn. Strateji testinde sürenin çoğu alt sürecin açılması; hazır bekleyen yedek süreç fikri ayrı iş.
+
+## 2026-12-08 · Semboller aynı anda indirilir (optimizasyon)
+
+- **Karar:** Çok sembollü isteklerde eskimiş (6 saatten eski ya da depoda olmayan) günlük veriler önce aynı anda indirilir (`PREFETCH_WORKERS = 6`), sonra eskisi gibi sembol sembol depodan okunur. Hesaplar ve sonuçlar değişmez.
+- **Neden 6:** Yahoo'yu sıkıştırmadan bekleme süresini ~5'te 1'e indirir; yfinance'in kendi çoklu indirmesi de iş parçacığı kullanır.
+- **Hata:** ön indirmede hata veren sembolün hatası 60 sn boyunca bir kez hatırlanır; aynı isteğin döngüsü onu ikinci kez indirmeye çalışmaz. Sonraki istek yeniden dener.
+- **Sembol dosyası:** (yol, değişme zamanı, boyut) anahtarıyla bellekte; dosya değişince yeniden okunur, çağıran hep kopya alır.
+
+## 2026-12-08 · BIST finansal tabloları İş Yatırım'dan
+
+- Yahoo'da BIST tabloları eksik ve eski (THYAO'da son kayıt 2022). İş Yatırım'ın mali tablo verisi anahtarsız, KAP'a gönderilen tabloların aynısı ve güncel (2026 9 ay dahil). `.IS` hisselerinde önce İş Yatırım, okunamazsa Yahoo.
+- Hisse başı kâr İş Yatırım'da yuvarlanmış (0) geliyor: net kâr / ödenmiş sermaye ile hesaplanır (BIST'te pay başı nominal 1 TL). FAVÖK = brüt kâr − pazarlama − genel yönetim − Ar-Ge + amortisman.
+- Grup seçimi: en yeni yılı dolu grup (AKGRT'de konsolide tablo 2023'te kalmış).
+
+## 2026-12-07 · Kağıt işlem kaydı (Faz 6: kendi stratejilerin)
+
+- **İstek (Yağız, 07.12):** sinyaller canlı kaydedilsin ve aynı dönemin backtestiyle karşılaştırılsın; gerçek paradan önce 1–3 ay izlenecek.
+- **Karar:** İleri test sayfasının üstünde "Kağıt işlem" bölümü (`forward/paper.py`, `web/paper_api.py`, `js/paper.js`). Kayıtlı bir strateji bir sembolde ya da listede (en çok 100 sembol) takibe alınır; kod o andaki haliyle kopyalanır (dosya sonradan değişse de takip aynı kodla sürer, ekranda not). Kayıt bu bilgisayarda (`veri/kagit/`, .gitignore'da); program açıkken açılışta ve saatte bir kontrol edilir.
+- **Kesinleşmiş gün:** bir gün ancak piyasanın kapanışından 30 dakika sonra yazılır (borsa başına saat dilimi ve kapanış saati `MARKET_CLOSE`); gün içindeki yarım Yahoo mumu kaydedilmez. Takipten önce kapanmış gün yazılmaz. Her günün sinyali veri o günde kesilerek hesaplanır. Uygulama kapalıyken kaçan günler sonradan yazılır ama kapanıştan 24 saatten fazla sonra yazılan satır "geç" işaretlenir.
+- **Hesap:** işlem o günün kapanışından (programın varsayılanı); maliyet piyasa profilinden, BIST hisselerinde kısa pozisyon yok (backtestle aynı kurallar). Karşılaştırma: aynı kod bugünkü veriyle çalıştırılır, aynı günlerde pozisyon ve getiri karşılaştırılır; "uyuşmayan gün" geleceğe bakan kodu ya da sonradan düzeltilen veriyi gösterir.
+- **Neden GitHub değil:** kayıtlı stratejiler kullanıcının bilgisayarında; GitHub günlüğü (beş sabit strateji) olduğu gibi kalır. Bilgisayar kapalı kalırsa "geç" işareti bunu dürüstçe gösterir.
+- **Sınır:** risk ayarları (zarar kes, boyut) ve açılış fiyatıyla işlem kağıt kayda uygulanmaz.
+
+## 2026-12-08 – Gemini ajanı beklemede (Yağız kararı)
+
+- **Karar:** `ajan.yml` sadece elle (Actions → Ajan → Run workflow) başlar; saatlik çalışma ve "öneri birleşince sıradaki görev" tetiklemesi kaldırıldı.
+- **Neden:** Ajanın son birleşen önerisi 06.12 (#215); sonraki iki önerisi (#226, #235) kapatıldı, 08.12'deki denemeler Google 503 hatasıyla düştü. 07.12'den beri birleşen bütün işler Claude'dan geldi; ajan saatte bir boşa çalışıyordu.
+- **Geri açmak:** `ajan.yml`'deki `on:` açıklamasında yazan iki tetikleyici geri eklenir ve `tests/test_is_akislari.py::test_agent_is_paused_and_only_starts_by_hand` güncellenir. Kota tablosu (ajan-kota) ve model yoklama değişmedi.
+
+## 2026-12-08 – KARARLAR.md kısaltılmış okunur (Yağız onayı)
+
+- **Karar:** `AGENTS.md` 1. adım: son 15 karar tam metin, eskilerin sadece `## ` başlıkları; işle ilgili eski karar gerekirse tamamı açılır.
+- **Neden:** dosya 121 karar, 108 KB (~30 bin token) ve her çalışmanın başında baştan sona okunuyordu. Gemini ajanı zaten son 12 kararla çalışıyordu (`ajan.py` `CONTEXT_DECISIONS`).
+
+## 2026-12-08 · Gece veri hazırlama: GitHub'da, veri gizli depoda (Yağız'ın kararı)
+
+- **Nerede:** GitHub Actions (Yağız seçti; bilgisayarın açık olması gerekmez). Hafta içi 22:37 UTC.
+- **Veri gizli:** bu depo herkese açık; sürüm eki herkesçe indirilebilir ve Yahoo verisini açıkça dağıtmak kullanım
+  şartlarıyla çelişebilir. Bu yüzden iş akışı ve veri gizli `yagiz-demir1/vela-veri` deposunda; kod (`data/nightly.py`)
+  burada. Gizli depoda Actions ayda 2000 dk ücretsiz; bir gece ~5 dk.
+- **Saklama:** depoya işlenmez, `gece-veri` sürüm ekinde tek `fiyatlar.parquet` (uzun tablo, ~100 MB) her gece üzerine
+  yazılır; depo şişmez. Haber arşivi (sadece sona eklenen) aynı gizli depoda olacak.
+- **Düzeltilmiş fiyatlar:** son günlerle önceki 10 gün de indirilir; ortak günlerde kapanış %0,01'den fazla değişmişse
+  (küçük temettü dahil) ya da ortak gün yoksa sembol baştan indirilir. Saklanan son gün karşılaştırılmaz (vadeliler gece
+  de işlem görür). Tam indirme saklanandan bir yıldan fazla kısa dönerse eski geçmiş korunur.
+- **Hata:** indirilemeyen sembolün eski satırları kalır; indirilemeyen pay %10'u aşarsa iş akışı kırmızı olur. Kaynakta
+  yeni gün yoksa (işlem durmuş) "degismedi" sayılır, hata değil; eskilik `ozet.json`'daki `stale` ile görünür.
+  Sembol listesi boşsa dosyalara dokunulmaz; önceki gecenin dosyası indirilemezse yükleme yapılmaz.
+
+## 2026-12-08 · Hizalanmış veri tablosu: doldurmasız kapanış, yayın günü, iş günü satırları
+
+- **Satırlar** pazartesi–cuma; her piyasanın tatili ayrı olduğu için ortak takvim iş günüdür.
+- **Kapanışlar doldurulmaz:** işlem olmayan gün boş kalır (hangi günün gerçek işlem günü olduğu kaybolmasın).
+  Doldurma okuyanda (`asof_close`, en çok 5 iş günü); getiri sadece işlem günleri arasında (`returns`), tatil sıfır
+  getiri sayılmaz.
+- **Dış seriler yayın gününe göre** (`external`, G-135): enflasyon açıklandığı günden itibaren bilinir. Takvim olayı
+  açıklandığı ilk iş günü 1.
+- **Saat farkı:** D satırı D günü sonunda (UTC) bilinenlerdir; ABD aynı gün BIST'ten sonra kapanır, ABD → BIST
+  ilişkisinde en az bir gün gecikme kullanılmalı (modül notunda yazıyor).
+- **Bilinen sınırlar:** kapanışlar düzeltilmiş olduğu için fiyat **düzeyi** sonradan değişir (bölünme); düzey kuralları
+  ("10 TL altı") bu tabloyla sınanmaz, getiri ve oran kuralları güvenli. Enflasyonun ilk açıklanan değeri saklanmaz.
+- **Eksik kurulum kırmızıdır:** takvim inmezse ya da bütün faiz/enflasyon sütunları boşsa tablo yazılır ama iş akışı kırmızı olur;
+  tablo kurulamazsa eski tablo silinir (fiyatlarla uyuşmayan tablo kalmasın).
+- G-135 Gemini'nin göreviydi; ajan beklemede olduğu ve tablo buna dayandığı için Claude yaptı (kabul testi aynen).
+
+## 2026-12-08 · Çoklu zaman dilimi: hafta bitmeden haftalık değer kullanılmaz (G-139)
+
+- **Karar:** Haftalık (aylık) değer, hafta takvimde bittikten (pazar) sonraki ilk günden itibaren kullanılır; bitmemiş haftanın "gelişen" değeri grafikte de stratejide de yok. Hesap tek yerde (`vela.indicators.timeframe`); grafik (`source_timeframe`), strateji kodu (`g.haftalik`, `f.aylik`) ve kural kurucu (`timeframe`) bunu kullanır.
+- **Neden:** Böylece veri hangi günde kesilirse kesilsin sonuç aynı çıkar (geleceğe bakma denetimi geçer; kağıt işlem kaydı backtestle uyuşur). Gelişen değer TradingView'daki gibi daha güncel görünür ama backtestte cuma kapanışını hafta içine sızdırır.
+- **Bedeli:** cuma kapanışıyla oluşan haftalık değer pazartesi kullanılabilir (bir iş günü gecikme). Haftalık grafikte "haftalık" kaynak yok sayılır (grafikten büyük olmayan kaynak).
+- **Veri zaten haftalıksa:** "haftalık" değer mumun kendisidir (gecikme yok). Haftalık mumlardan aylık değer kurulmaz (ay sınırını aşan hafta yanlış aya düşer): strateji kodunda açık hata; grafikte haftalık grafiğin aylık göstergesi günlük veriden hesaplanıp haftanın son işlem gününe okunur.
+- **Parametreler:** kural kurucuda haftalık parçanın parametresi ayrı adla yazılır (`haftalik_sma_window`), tarama günlük ve haftalık uzunluğu ayrı değiştirebilsin.
+
+## 2026-12-08 · Parametre sağlamlık haritası: komşuların koruma oranı (G-138)
+
+- **Karar:** Skor = en iyi ayarın komşularının (her parametrede ızgarada en çok bir adım) en iyinin Sharpe'ını koruma oranının ortalaması × 100; oran 0–1'e kırpılır, hata veren komşu 0. ≥70 "sağlam", ≥40 "orta", altı "kırılgan"; en iyi Sharpe ≤ 0 ise 0. "Sağlam bölge" = kendisi ve komşularının ortalama Sharpe'ı en yüksek iç kombinasyon (kenardakilerin öte tarafı denenmedi). Isı haritasında diğer parametreler en iyinin değerinde.
+- **Neden:** Aşırı uyumun en açık belirtisi sivri tepe; oran açıklanabilir ve stratejinin Sharpe ölçeğinden bağımsız. Deflated Sharpe "çok denemede şans mı?" sorusunu, bu skor "ayar kırılgan mı?" sorusunu cevaplar; ikisi birlikte gösterilir. Eşikler sabit, veriye göre ayarlanmadı. Hesap saf Python (`validation/robustness.py`), web'e taşınırken aynen kullanılır.
+- **Alternatifler:** komşuların Sharpe standart sapması (ölçeğe bağlı, yorumu zor), parametreye gürültü ekleyip yeniden test (ek deneme sayısı ve süre), sadece en kötü komşu (tek kötü noktaya aşırı duyarlı).
+
+## 2026-12-08 · Monte Carlo: işlem blokları, sabit tohum, 10 işlem alt sınırı (G-137)
+
+- **Karar:** Monte Carlo günlük getirileri değil işlem bloklarını karıştırır (işlemin başladığı günden sonraki işleme kadar, nakit günleri dahil; blok içinde gün gün yol korunur). İki yöntem: sıra karıştırma (düşüş dağılımı; karıştırmaların ≥%90'ında düşüş daha derinse "şanslı sıra") ve yerine koyarak yeniden örnekleme (getiri dağılımı, zarar olasılığı). 1000 deneme, sabit tohum; 10'dan az işlemde hesaplanmaz. Maliyet, nakit faizi ve risk kuralları sermaye eğrisinden gelir.
+- **Neden:** Soru "sonuç işlemlerin sırasına/şansına mı dayanıyor"; günlük getirileri karıştırmak işlemleri parçalar ve trend stratejilerinin yapısını bozar. Sabit tohum "her çalıştırmada aynı sonuç" ilkesi için. Eşik %90 ve 10 işlem ayarlanmadı, açıklanabilir sabitler.
+- **Bilinen sınır:** bir işlemin giriş maliyeti önceki bloğun son gününe düşer (toplam değişmez). Bloklar birbirinden bağımsız varsayılır (rejim bağımlılığı yok sayılır).
+
+## 2026-12-08 · Haber başlığı arşivi: sadece resmi kaynak, sadece başlık
+
+- **Neden şimdi:** ücretsiz kaynaklar geçmiş başlıkları vermez; arşiv ancak bugünden itibaren birikir.
+- **Kaynaklar:** TCMB (basın duyuruları, PPK), Fed, ECB, BoE, BoJ, EIA (enerji). Hepsi kurumların kendi RSS/Atom akışı.
+  Uygulama ileride topluluğa açılacak (Yağız, 08.12): haber sitelerinin içeriği dağıtılmaz; sadece başlık, bağlantı,
+  zaman saklanır, metin saklanmaz. Şirket duyuruları (KAP) programla sorgulamayı engellediği için yok.
+- **Sadece eklenir:** satır ilk görüldüğü gibi kalır; `first_seen_utc` "o gün biliniyor muydu" için esas (TCMB
+  akışında yayın zamanı yok).
+- **Sıklık:** üç saatte bir, gizli depoda ayda ~240 dk (gece işiyle birlikte ~300 dk / 2000).
+
+## 2026-12-08 · Nedensellik adımı: koşullu olasılık, dairesel kaydırmalı p-değeri
+
+- **Ölçü:** P(Y | X) ve taban oran P(Y). Getiri regresyonu yerine olasılık, çünkü Yağız zincirde her adımın ve bütün zincirin olasılığını istiyor; olasılıklar zincirde çarpılıp doğrudan gözlemle karşılaştırılabilir.
+- **Olay eşiği:** önceki 252 işlem gününün uç dilimi (varsayılan %10), o gün hariç. Sabit eşik (ör. −%2) farklı oynaklıktaki semboller ve dönemler için aynı anlama gelmez; kayan dilim geleceğe bakmaz.
+- **p-değeri:** olay dizisi zamanda dairesel kaydırılır (1000 kez, sabit tohum). Olayların kümelenmesi ve sonucun kendi gidişi korunur; rastgele karıştırma kümelenmeyi bozup p'yi olduğundan küçük gösterirdi. Yapay bağsız veride %5 eşiğinde yanlış alarm oranı 60 denemede %3.
+- **Örtüşme:** b günlük pencerede bir olaydan sonraki b gün içindeki olaylar atlanır; aksi halde aynı hareket birkaç kez sayılır ve n şişer.
+- **Bilinen sınır:** düzeltilmiş kapanışlar yüzünden fiyat düzeyi olayı reddedilir. Öngörü gücü nedensellik değildir; ortak bir üçüncü neden (ör. küresel risk iştahı) için endeksten arındırma tek kontroldür.
+
+## 2026-12-08 · Nedensellik zinciri: üç okuma ve "şüpheli" kuralı (G-141)
+
+- **Karar:** Zincir tek sayıyla değil üç okumayla verilir. (1) Adım adım: 2. adımdan itibaren olay, önceki düğümün **koşulsuz** hareketidir (A'dan bağımsız, bütün günlerde), böylece n büyük kalır. (2) Çarpım: adım olasılıklarının çarpımı, "her adım sadece bir öncekine bağlı" (Markov) varsayımıyla. (3) Doğrudan: A olduktan sonra ara düğümler gerçekten beklenen yönde gittiğinde son düğümün olasılığı ve bütün yolun olasılığı; her aşamada yolda kalan olay sayısı gösterilir.
+- **Neden:** Çarpım, ara düğümün "herhangi bir düşüşü" ile "A'dan sonraki büyük düşüşü"nü aynı sayar; A'nın son düğüme ara düğümden geçmeyen bir yolu varsa (ortak neden ya da doğrudan etki) doğrudan okuma çarpımdan yüksek çıkar. İkisinin farkı tam olarak "ara düğüm gerçekten aracı mı" sorusunun cevabıdır. Doğrudan okuma tek başına da yetmez: adım arttıkça n hızla düşer (gerçek veride 3 adımda 331 → 81).
+- **Şüpheli:** doğrudan okumanın %95 Wilson aralığı ile çarpımın kaba aralığı (adım aralıklarının alt ve üst uçlarının çarpımı) hiç örtüşmüyorsa, ya da bir okuma n < 30 ise. Çarpım aralığı yaklaşıktır (adımlar bağımsız sayılır); kural kaba bir eleme, kesin bir test değil. Eşik veriye göre ayarlanmadı.
+- **Seyreltme:** doğrudan yolda olaylar bütün yolun uzunluğuyla (b'lerin toplamı) seyreltilir; adım okumalarında kendi penceresiyle. Bu yüzden doğrudan okumanın n'i ilk adımınkinden küçüktür. Huni (yolda kalan sayılar) aynı olay kümesinde sayılır: yolun bir penceresi ölçülemeyen (tatil) günler baştan düşer; ilk sayı n, son sayı isabettir.
+- **Dış seri düğüm:** kapanışta oran, faiz/enflasyon/reel seride fark ölçülür (`step.outcome` tam sütun adı kabul eder).
+- **Sınır:** p-değerleri çoklu deneme düzeltmesinden geçmedi (3. parça); öngörü gücü nedensellik değildir, sonuç notunda yazar.
+
+## 2026-12-08 · Nedensellik: bulma 2000–2017, doğrulama 2018–, FDR bütün denemeler üzerinde (G-142)
+
+- **Karar:** Zincir hükmü iki aşamalı. Bulma döneminde (2000–2017 olayları) doğrudan yol okumasının p-değeri, kayıttaki **bütün** nedensellik denemeleriyle birlikte Benjamini-Hochberg'den (q = 0,05) geçmeli; sonra aynı tarif, değiştirilmeden, doğrulama döneminde (2018–bugün) aynı yönde p < 0,05 vermeli. İkisi de tutarsa "destekleniyor"; bir dönemde n < 30 ise "belirsiz"; yol yazıldığı yönün tersine (beklenenden az) gerçekleşiyorsa "ters"; aksi hâlde "desteklenmiyor". Okumalar tutarsızsa (G-141 "şüpheli") hüküm değişmez ama nedende yazar ve kayda girer.
+- **Neden sabit tarih:** Strateji testlerindeki kayan "son 2 yıl" ayrılmış dönemi burada yetersiz: nadir olaylarda (yılda ~25) 2 yıl 50 olay eder, n < 30 sınırına takılır. 2018 sınırı iki dönemde de yüzlerce olay bırakır (gerçek tabloda ~160–250 / dönem). Doğrulama dönemi tek kullanımlıktır: tutmayan tarif değiştirilip yeniden denenirse yeni deneme olarak kayda girer; bu yüzden kayıt sadece eklenir ve her okuma/ekleme öncesi dosya yeniden okunur (iki yerden yazılsa da numaralar çakışmaz, FDR ailesi eksik kalmaz).
+- **Neden FDR (Benjamini-Hochberg):** Bonferroni'den daha az tutucu, aramada yüzlerce deneme olacak; yanlış keşif oranı "bulduklarımızın kaçı şans" sorusuna doğrudan cevap verir. Aile = kayıttaki bütün denemeler (hipotez, arama, Gemini birlikte); yeni deneme geldikçe eskilerin düzeltilmiş değeri değişir, `fdr_table` güncel hâlini verir.
+- **Dönem olayları kırpar, veriyi değil:** eşik penceresi (252 gün) ve dönem sonundaki sonuç pencereleri bütün tablodan okunur; böylece 2018 başındaki olaylar 2017 eşiğiyle ölçülür ve 2017 sonundaki olayların sonucu kaybolmaz.
+- **Bilinen sınır:** FDR tek bir p-değeri (doğrudan yol) üzerinden; adım adım okumalar ve çarpım bilgi amaçlı. Gemini önerileri için ayrıca ileriye dönük test şart (model geçmişi biliyor).
+
+## 2026-12-08 · Sektör serileri eşit ağırlıklı; arama dar ve her taranan aday deneme (G-143)
+
+- **Sektör serisi:** aynı borsadaki aynı sektör hisselerinin eşit ağırlıklı günlük getirisi (o gün fiyatı olan üyeler). Piyasa değeri ağırlığı yok: tablo piyasa değeri tutmuyor ve eşit ağırlık küçük sektörlerde tek hissenin baskınlığını önler. En az 2 üye (aramada 3). Bugünkü üyelik geçmişe uygulanır (bilinen hayatta kalma yanlılığı).
+- **Arama sadece sektörde:** hisse sütunları aramaya girmez (Yağız: hisse düzeyi sadece açık soruda). Işın araması: her adımda sektör × yön × gecikme adayları hızlı p ile sıralanır, en iyi `beam` (3) alınır, `depth` (2) adım. Aynı sektör yolda iki kez kullanılmaz.
+- **Taranan her aday deneme:** tarama p-değerleri tek bir arama satırında (`screened_p`) kayda yazılır ve FDR ailesine girer (n < 30 olan aday sayılır ama p'si yok: küçük n'de p yanıltıcı). Kayıt verilmeyen aramada bile aile aynı kurulur (geçici kayıt). Sonuç: 1444 adaylık bir aramada p = 0,001'lik zincir bile düzeltmeden geçemez. Bu bilerek böyle: arama bir eleme aracıdır, hükmü hipotez gibi az denemeyle ve ileriye dönük testle alınır. Aramayı geniş tutmak sonucu daha "iyi" göstermez, sadece aileyi büyütür.
+- **FDR'ye giren p:** normal yaklaşımı (`p_analytic`), çünkü kaydırma testi 1/1001'den küçük p veremez ve büyük ailede rank-1 eşiği (0,05/1445 ≈ 3·10⁻⁵) hiç geçilemezdi. Kaydırma p'si (kümelenme kontrolü) ayrıca < 0,05 olmalı; ikisi de raporda.
+- **Piyasa arındırma:** aramada sektör kendi borsa endeksinden arındırılabilir (`market_by_exchange`: BIST→XU100, XETRA→DAX, NASDAQ→NDX, NYSE→S&P 500, LSE→FTSE, TSE→Nikkei); varsayılan yok, çağıran verir.
+
+## 2026-12-08 · Gemini zincir önerisi: model önerir, motor karar verir; asıl sınav ileri kayıt (G-144)
+
+- **Sadece mevcut Gemini istemcisi** (`GeminiProposer.ask`); Claude API yok (Yağız'ın seçimi).
+- **Her geçerli öneri bir deneme:** `trials.evaluate(source="gemini")` ile kayda ve FDR ailesine girer. Geçersiz (bilinmeyen sütun, hisse, adım sayısı, gecikme) ya da kayıtta zaten olan zincir ölçülmez ve deneme sayılmaz; aynı tarifi tekrar ölçmek aynı veriye ikinci kez bakmaktır.
+- **Bulaşma:** model 2000–bugün piyasasını eğitiminden biliyor olabilir; geçmişte "doğrulanan" zincir ezber olabilir. Bu yüzden sonuç `contaminated` işaretlenir ve zincir ileri test kaydına girer (kayıttan sonraki ilk iş gününden itibaren olaylar). Gemini zincirinde güvenilir hüküm ileri kayıttan gelir.
+- **Modele sadece bulma dönemi sonucu gösterilir** (p, n). Doğrulama sonucu gösterilseydi model ona göre tarif değiştirir, doğrulama dönemi tek kullanımlık olmaktan çıkardı.
+- **Hisse sütunu istemde yok** (sektör düzeyi varsayılan); `allow_stocks=True` sadece kullanıcının açık sorusu için.
+
+## 2026-12-08 · Sert hareket açıklaması: "aynı anda olan" ve taban oranıyla birlikte (G-145)
+
+- **Sert hareket:** kendi son 252 iş gününün en uç %2'si (iki yön), eşik sadece geçmişten. Sabit yüzde (ör. %3) yerine kendi dağılımı: sakin ve oynak seriler aynı ölçüyle karşılaştırılır.
+- **Bilinen neden sadece ilgili olanlar:** BIST için TR/TCMB ve ABD/Fed olayları, TRY ve USD faizi; Avrupa için EA/ECB; Londra BoE/UK; Tokyo BoJ/JP; döviz çiftinde iki para biriminin olayları; bilinmeyen borsada (emtia) sadece ABD/Fed. Takvimde saat olmadığı için aynı gün ve önceki işlem günü birlikte bakılır. Hepsini saymak her güne bir neden bulurdu. Sürücüler (petrol, USD/TRY, ABD 10 yıllık, dolar endeksi) de aynı %2 uçta, aynı gün ya da önceki gün.
+- **Taban oran zorunlu:** sıradan günlerin ne kadarında da "bilinen neden" var (`base_known`) her sonuçta döner. Gerçek tabloda XU100 2010–: sert günlerde %54, sıradan günlerde %32 (S&P 500: %61 / %30). Fark var ama etiket kesin açıklama değildir.
+- **Haber:** adaylar önceki kapanış → o günün kapanışı (borsa saatiyle) arasında yayımlanan resmi başlıklar. Model sadece adaylardan numarayla gösterebilir; listede olmayan numara atılır. Başlık metinleri istemde "veri, talimat değil" diye işaretlenir. Arşiv 08.12'de başladı; öncesi "haber arşivi yok".
+- **Sosyal medya:** kaynak yok; her zaman "veri yok" (uydurma etiket verilmez).
+- **İlişki değişti mi:** iki oran testi (önce/sonra doğrudan yol olasılığı); tarih veriye bakılarak seçildiyse p iyimserdir (notta yazıyor).
+
+## 2026-12-08 · Nedensellik sekmesi: tablo bu bilgisayarda kurulur (G-146)
+
+- Uygulama hizalanmış tabloyu kendisi kurar (bütün semboller depodan, eskiyse indirilir; ilk sefer birkaç dakika). Gizli `vela-veri` deposundan indirmek token ister ve uygulama topluluğa açılınca çalışmaz; kendi kurulumu her kullanıcıda çalışır.
+- Haber başlıkları uygulamada ayrı bir yerel arşivde (`veri/nedensellik/haberler.csv`); "Başlıkları güncelle" ile resmi akışlardan eklenir. Gizli depodaki arşiv uygulamaya gelmez.
+- Hisse sütunu sadece kullanıcının kendi zincirinde ("Hisseleri de göster"); arama ve Gemini önerisi sektör düzeyinde kalır.
+
+## 2026-12-09 · FDR'ye giren p-değeri kümelenmeyi sayar (G-147)
+
+- **Sorun:** `p_analytic` (normal yaklaşımı) olayları bağımsız sayıyordu. Olaylar kümelendiğinde (aynı haftaya düşen uç günler) ve sonuç kalıcı olduğunda (faiz, enflasyon: aylarca aynı yön) yakın olaylar aynı sonucu paylaşır, etkin örnek sayısı küçülür. Bağ olmayan yapay veride p < 0,05 oranı %15–35 çıktı; FDR ailesi bu p'yi kullandığı için düzeltme koruma sağlamıyordu (kaydırma testi doğruydu: %3–5).
+- **Çözüm:** varyans `design_effect` ile büyütülür: D = 1 + 2/n · Σ ρ(olaylar arası gün farkı); ρ sonuç serisinin öz ilişkisi (Bartlett ağırlıklı, 252 güne kadar), D en az 1. Sıfır hipotezi kaydırma testininkiyle aynı (olay günleri sabit, sonuç serisi bağımsız ama kendi içinde ilişkili). Hızlı kalır, çözünürlüğü sınırsız kalır.
+- **Sonuç:** aynı yapay veride yanlış alarm %1–2,5 (biraz temkinli); bağımsız sonuçta D ≈ 1, güç kaybı yok. Gerçek tabloda D fiyat adımlarında 1,0–1,5, faiz/enflasyon düğümlerinde 1,4–2,5.
+- **Eski kayıt:** daha önce kaydedilmiş denemelerin `p_discovery` değeri eski yöntemle; FDR tablosu kayıttaki değeri kullanır. Kayıt 08.12'de başladığı için yeniden ölçülmedi.
+
+## 2026-12-09 · ABD şirket bildirimleri: SEC EDGAR, ayrı ve seyrek (G-152)
+
+- **Kaynak:** SEC'in ücretsiz resmi JSON arayüzü (şirket başına `submissions`). Formlar 8-K (madde numaralarından kısa Türkçe başlık), 10-Q, 10-K, 6-K, 20-F, 40-F. Metin indirilmez (topluluğa açılacak üründe başkasının içeriği dağıtılmaz).
+- **SEC kuralları:** istekte ad ve iletişim e-postası (`VELA_SEC_KULLANICI`; koda yazılmaz, vela-veri'de gizli değişken) ve saniyede en çok 10 istek (burada 5).
+- **Zaman:** `acceptanceDateTime` sonunda "Z" olsa da New York saatidir; New York sayılır. Yanılırsak zaman ileri kayar, geriye değil: başlık kapanıştan önce yayımlanmış gibi görünmez.
+- **Seyrek ve ayrı:** ~170 şirket = ~170 istek. Saatlik arşive girmez (varsayılan değil), 4 saatte bir ayrı iş akışıyla çalışır; uygulamadaki "Başlıkları güncelle" de çağırmaz.
+- **İlgi:** şirket bildirimi sadece kendi hissesinin sert hareketine aday olur; yoksa her endeks hareketine yüzlerce aday düşerdi.
+
+## 2026-12-10 · Ters giden vakada sebep: karşılaştırma tutan vakalarla (G-156)
+
+- **Karar:** Bir etkenin "sebep olabilir" sayılması için, o adımda kopan vakalarda görülme oranı, yolun tuttuğu vakaların aynı adımdaki penceresinde görülme oranından belirgin yüksek olmalı (tek yönlü Fisher kesin testi, adım × etken sayısıyla Bonferroni). Ters vaka ya da tutan vaka 10'dan azsa "yetersiz".
+- **Neden:** Bütün günlerin oranıyla karşılaştırmak zincirin kendi olayıyla birlikte gelen etkenleri (ör. olay günü uç hareket) sebep sanardı. Tutan vakaların oranını kesin taban sayan binom testi yapay veride %10 yanlış alarm verdi; Fisher iki grubun gürültüsünü de sayar (%5). Adımlar ayrı test edilir: bir düğümü bozan etken öteki adımın vakalarıyla seyrelmesin.
+- **Sınır:** Aynı anda olmak neden olmak değildir; model sadece arşivdeki başlıklardan seçer, motorun hükmünü değiştirmez.
+
+## 2026-12-10 · KAP: çalışma başına tek istek (G-157)
+
+- **Karar:** KAP bir çalışmada tek istekle okunur (son iki günün bütün şirket bildirimleri, sonra izlenen hisselere süzülür); şirket başına istek yok. 4 saatte bir, SEC ile aynı iş akışında. 429 ya da hata tekrar denenmez; sonraki çalışma aynı günleri yine kapsar.
+- **Neden:** KAP sık sorguyu engelliyor (Yağız). Şirket başına sorgu ~250 istek olurdu. Arşiv tekrarı attığı için iki günlük pencere kaçırılan çalışmayı kapatır.
+- **Sınır:** Başlıkta KAP'ın tek satırlık özeti kısaltılmış durur; bildirim metni ve ekleri indirilmez (topluluk açılışı: sadece başlık).
+
+## 2026-12-10 · İngiltere bildirimleri: FCA NSM, bağlantısız (G-158)
+
+- **Karar:** NSM'den başlık ve zaman alınır; bağlantı her satırda FCA ana sayfası. Arşivde satırlar NSM bildirim numarasıyla ayrılır (`key`). Şirket eşlemesi ad sadeleştirmesiyle birebir.
+- **Neden:** FCA NSM kullanım şartları ana sayfa dışına bağlantıyı yasaklıyor (Yağız kartta "genel bağlantıyla yap" seçti). NSM satırlarında sembol yok; LEI eşlemesi ayrı bir kaynak isterdi.
+- **Sınır:** Uç nokta belgesiz (arama sayfası kullanıyor); biçimi değişirse okuma hata verir ve özet "okunamadı" gösterir. Ad eşleşmeyen hisseler (ör. "Autotrader" / "Auto Trader") kaçar; aynı adlı yan şirket ya da borç ihraççısının bildirimi hisseye yazılabilir ("Final Terms" atlanır). Sayfa sınırı (3 × 500) dolarsa en eski kısım okunmaz.
+
+## 2026-12-10 · vela-veri işleri herkese açık depodaki tetikleyiciyle başlar (G-153)
+
+- **Sorun:** gizli vela-veri'deki zamanlanmış işler GitHub'da sık atlanıyor; 09.12 07:06 → 10.12 01:30 arası hiçbiri başlamadı (iş akışları "aktif", elle başlatınca çalışıyor). Herkese açık vela'nın zamanlanmış işleri de gecikiyor ama başlıyor.
+- **Seçilen yol:** vela'da 10 dakikada bir çalışan küçük betik, her vela-veri işinin son başlangıcına bakar ve vadesi gelmişi `workflow_dispatch` ile başlatır. Kaçan çalışma bir sonraki denemede telafi edilir; vela-veri'nin kendi zamanlaması da yerinde kalır (hangisi önce gelirse).
+- **Neden bu:** herkese açık depoda dakika ücretsiz; veri gizli depoda kalır (tetikleyici veriyi görmez, günlüğe sadece iş adları yazılır). Claude'un zamanlanmış görevi kotadan yerdi; uzun süre bekleyen (uyuyan) iş GitHub'ın kullanım kurallarına uymazdı.
+- **Gerekli:** `VELA_VERI_TETIK` gizli değişkeni: sadece vela-veri'de "Actions: Read and write" izinli ince ayarlı token.
+
+## 2026-12-10 · Logo: eğit/test yelkeni (P2)
+
+- **Karar:** Yağız ~40 taslak arasından P2'yi seçti: sağ yelken çapraz bölünmüş (yeşil = eğitim verisi, kırmızı uç = test verisi), sol yelken açık yeşil, düz gövde.
+- **Neden:** eski logoda gri yelken ve ince direk 16–22 pikselde kayboluyordu; yeni çizim küçükte okunur ve programın temel yöntemini (eğitim/test ayrımı) anlatır. Mumlu yelkenler reddedildi (küçükte çubuk grafiğe dönüşüyor).
+- **Kural:** logo tek kaynaktan çizilir: `static/logo.svg` ile `masaustu_guncelle.LOGO_SVG` aynı şekilleri taşır (test denetler); `vela.ico` ve `vela_acilis.png` bu SVG'den üretilir. Taslaklar: proje dosyalarında `vela-logo/`.
+
+## 2026-12-11 · Başlık arşivi uygulamaya salt okunur anahtarla iner (G-167)
+
+- **Karar:** Yağız (kart) salt okunur GitHub anahtarını seçti: `VELA_VERI_ANAHTARI` (`anahtarlar.env` ya da ortam), sadece `vela-veri` içeriğini okuma izni. Anahtar yoksa uygulama KAP/NSM'yi kendisi okur.
+- **Neden:** arşiv saatlik ve boşluksuz; doğrudan okuma sadece düğmeye basılan anları (KAP son 2 gün) kapsar. Veri gizli kalır (Yağız, 08.12).
+- **Kural:** arşiv satırı kendi `first_seen_utc`'siyle eklenir, ileri tarihli satır atılır (ileriye bakma yok); arşiv önce eklenir ki bu bilgisayarda henüz olmayan başlıkta arşivin erken zamanı kalsın (var olan satır değişmez). KAP/NSM en fazla 30 dakikada bir sorgulanır (KAP sık sorguyu engelliyor).
+
+## 2026-12-11 · Gemini: JSON şeması, sıcaklık varsayılan (G-168)
+
+- Zincir önerisi ve soru çevirisi `responseMimeType: application/json` + `responseJsonSchema` ile istenir; model ya da API 400 verirse o istemci için JSON modu kapanır ve düz istemle tekrar denenir. Neden: bozuk cevap ve ret azalır; yeni model adlarında kırılmaz.
+- `temperature` gönderilmez (önceden 0,9). Neden: Google, Gemini 3 modellerinde varsayılan 1,0'ı öneriyor; düşük değer döngüye girme ve kalite kaybı yapabiliyor (ai.google.dev, Gemini 3 belgesi).
+- Model doğrulama/ileri test sonucunu yine görmez; yeni gördükleri sadece ret nedenleri, n < 30 işareti ve konu sayıları.
+
+## 2026-12-11 · Hata kaydı yerel kalır (G-185)
+
+- **Karar:** Hatalar sadece kullanıcının bilgisayarındaki `hatalar.jsonl`'e yazılır; dış hata toplama servisi (Sentry vb.) ve otomatik gönderim yok. Kullanıcı kaydı Ayarlar'dan kopyalayıp kendisi paylaşır.
+- **Neden:** Yağız veriyi gizli tutmak istiyor (08.12); dış servis hem gizlilik metni hem hesap gerektirir. Beta kullanıcısı az olduğu sürece elle paylaşım yeterli. Dış servis Yağız onaylarsa ayrı görev.
+- **Kural:** kayda yazmadan önce anahtar/token/şifreye benzeyen değerler `***` olur; arayüzden gelen kayıt sadece kendi sayfamızdan ve dakikada 30 taneyle sınırlı.
+
+## 2026-12-11 · Yedek sunucuda yazılır, tarayıcıdan inmez (G-186)
+
+- **Karar:** "Yedek al" dosyayı Belgeler\Vela yedekleri'ne (`VELA_YEDEK_DIR`) yazar; "Klasörü aç" Gezgin'i açar. Başka yerdeki yedek "Dosyadan ekle…" ile seçilir.
+- **Neden:** Vela.exe penceresi (pywebview, WebView2) dosya indirmeyi varsayılan olarak engelliyor (`ALLOW_DOWNLOADS` kapalı); açmak masaüstü başlatıcısını değiştirmeyi gerektirirdi. Belgeler klasörü Vela kaldırılsa da kalır.
+- **Kural:** API anahtarları (`anahtarlar.env`) ve fiyat verisi yedeğe girmez. Geri yükleme önce şimdiki durumu yedekler; yedekte olan parça yedekteki hâliyle değişir, olmayan parçaya dokunulmaz. Biçim `manifest.json` `bicim` ile sürümlenir; daha yeni biçim reddedilir.
+
+## 2026-12-11 · BIST tavan/taban: kilitli günde işlem ertesi güne kalır (G-169)
+
+- **Karar:** BIST hisselerinde kapanış %9,5 ve üstü yükselmiş ve günün en yükseğindeyse alım, %9,5 ve üstü düşmüş ve günün en düşüğündeyse satım o gün yapılmaz; pozisyon önceki hâlinde kalır, ertesi gün hedefe yeniden gidilir. "next_open"da aynı kural işlemin yapılacağı açılışa uygulanır. Risk kurallarından sonra uygulanır (zarar kes satışı da tabanda dolmaz). Ekranın varsayılanı açık, sunucunun varsayılanı eski davranış.
+- **Neden:** Gerçek veride (BIST 100, 2000–2026) günlük değişimler %9,5–10'da yığılıyor (sınır); tavan kapanışı günlerin %0,55'i, 2020–2023'te %1–2,3'ü. Motor bunu bilmeyince sert yükselişi kovalayan stratejiler gerçekte dolmayan alımlarla iyi görünüyordu: yıllık getiri 20 günlük kırılımda ortalama −0,7 puan, sert yükseliş takibinde −1,9 puan (en kötü sembolde −25) değişti; 50/200 ortalama kesişiminde etki yok.
+- **Sınır:** Fiyatlar düzeltilmiş olduğu için sınır tam %10 değil, %9,5 eşiği kullanılır; temettü günlerinde sapabilir. Tavanda kısmi dolum ve seans içi sınır dokunuşları modellenmez. Portföy hesabı "ertesi gün açılışı"nda ertesi kapanıştan dolduğu için kilidi ertesi kapanışa bakar. Tek testte düşüş durdurmasının satışı da kurala uyar; toplu/karma portföy düşüş durdurmasında uygulanmaz. Kağıt işlem ve alarmlar kapsam dışı.
+
+## 2026-12-11 · Toplu Yahoo indirmesi yapılmadı; zamanlanmış işler dış saatle başlar
+
+- **Bulgu:** yfinance 1.8 `download([çok sembol])` her sembol için ayrı istek atıyor (iş parçacığıyla); istek sayısı azalmaz, program zaten 6 işçiyle aynı anda indiriyor. İstek sayısını gerçekten azaltan yol vela-veri'nin hazır dosyası (uygulamaya token gerekir; sunucu adımına bırakıldı).
+- **Bulgu:** GitHub zamanlayıcısı vela'daki 10 dakikalık tetikleyiciyi de atlıyor (10.12'de ~23 saatte 1 çalışma). Yağız'a dış zamanlayıcı (cron-job.org → `veri-tetik.yml` `workflow_dispatch`, sadece vela'da Actions izinli ayrı token) kurulumu verildi; kod değişmedi.
+
+## 2026-12-11 · Sadece testlerin kullandığı kod tutulmaz (G-180)
+
+- **Karar:** Yağız (kart) "kırpma" işini seçti. Uygulamanın, iş akışlarının ve `.github` betiklerinin çağırmadığı fonksiyon ve modüller silindi; `tests/test_olu_kod.py` yenilerini yakalar.
+- **Neden:** böyle kod ekranda hiçbir şey yapmaz ama bakım ister, testleri uzatır ve ajanlara yanlış ipucu verir (ör. eski `validation/sweep.py` dururken yeni tarama `code_sweep.py`'de yazılmıştı).
+- **Kural:** yeni bir fonksiyon bir giriş noktasına bağlanmadan birleşmez. Bilerek bekletilen kod (geliştirilen nedensellik parçaları, `vela-veri`'deki iş akışının çalıştırdığı `data/nightly.py`) testteki `IZINLI` listesine nedeniyle yazılır; kullanılmaya başlayınca oradan çıkar (liste eskiyince test uyarır).
+
+## 2026-12-11 · İngilizce çeviri: kod Türkçe kalır, sözlük sayfayı çevirir (G-160)
+
+- **Karar:** Metinler kodda Türkçe kalır. English seçilince `js/i18n.js` sayfadaki metin düğümlerini ve ipuçlarını `static/i18n/en.json` sözlüğüyle değiştirir; sonradan yazılanları (sunucu mesajları dahil) MutationObserver yakalar. Değişkenli metinler `{}` kalıbıyla (`"Son kapanış: {}"` → `"Last close: {1}"`); aynı kelime yerine göre farklıysa `scoped` (CSS seçici). Dil değişince sayfa yeniden yüklenir.
+- **Neden:** ~1.800 metin 40 JS dosyasına ve sunucuya dağılmış; her birini `t('anahtar')`'a çevirmek her dosyayı değiştirir ve paralel işlerle sürekli çakışır. Bu yolla sayfa modülleri değişmeden kalır, Türkçede hiçbir şey değişmez (çeviri sadece English'te çalışır).
+- **Kural:** `translate="no"` olan öğeler (şirket adları, haber başlıkları gibi veriler) ve kod kutuları çevrilmez. Tuvale (canvas) yazılan metin sayfa çevirisine girmez: orada `t()` çağrılır. Ekrandaki metni Türkçe bir sabitle karşılaştıran kod yazılmaz (İngilizcede metin değişmiştir). index.html'ye eklenen her metin sözlüğe de eklenir (`tests/test_ceviri.py` denetler).
+
+## 2026-12-11 · DuckDB çıktı; exe'ye pyarrow'un sadece Parquet parçaları girer (G-181)
+
+- **Karar:** Yağız (kart) "kırpma" işini seçti. DuckDB kaldırıldı; `araclar/pyinstaller_hooks/hook-pyarrow.py` hazır kancanın yerine geçer.
+- **Neden:** Vela.exe v2026.12.11 açılınca 237 MB; DuckDB 45 MB'tı ve tek kullanıcısı (`store.query`) uygulamada çağrılmıyordu. pyarrow'un Flight, S3, ORC, başlık ve `.lib` dosyaları ~35 MB ve hiç kullanılmıyor (Parquet sadece yerel diskte, pandas ile).
+- **Kural:** Çok sembollü SQL sorgusu gerekirse DuckDB geri eklenir (exe'de `--exclude-module duckdb` satırı da çıkar). pyarrow'dan yeni bir parça (ör. S3) kullanılırsa kancadaki `LEFT_OUT`'tan çıkarılır. `Vela.exe --test` Parquet'i dener; Windows derlemesi eksik parçayı yakalar.
+
+## 2026-12-11 · İleri test karnesi: 3 aydan önce hüküm yok, çoklu satır düzeltmesi (G-171)
+
+- **Karar:** Strateji satırı 63 iş gününden (≈3 ay) önce hüküm almaz ("erken"; yıllık fark gösterilmez). Hüküm günlük farkın (strateji − al-tut) ortalamasının aralığından; aralık hüküm alan satır sayısına göre Bonferroni ile genişler. Zincirlerde "tutuyor" oranı şansla beklenen α/2 = %2,5'in yanında yazılır.
+- **Neden:** HEDEF.md Faz 6 "en az 3–6 ay" diyor; kısa kayıtta yıllığa çevrilmiş fark yüzlerce puan oynar. Çok strateji aynı anda izlenince biri şansla "iyi" çıkar; düzeltme olmadan karne yanıltır (topluluğa gösterilecek kanıt olacak).
+- **Sınır:** Günler bağımsız sayılır (otokorelasyon yok varsayımı); çok sembollü takipte günlük fark sembollerin eşit ağırlıklı ortalaması, toplam getiri ise sembol getirilerinin ortalaması (kağıt tablosuyla aynı).
+
+## 2026-12-11 · Düzeltilmemiş kapanış aynı istekten; strateji f.raw_close ile görür (G-170)
+
+- **Karar:** Fiyat Yahoo'dan `auto_adjust=False, actions=True` ile alınır. Düzeltilmiş OHLC = OHLC × (Adj Close / Close) (yfinance'in `auto_adjust` hesabı; getiriler değişmez). `raw_close` = Close × o günden sonraki bölünme oranlarının çarpımı. Strateji `f.raw_close` ile görür; `f.close` düzeltilmiş kalır. Sadece kapanış tutulur (seviye kuralları için yeterli; OHLC'nin ham hâli gerekirse aynı oranla türetilir).
+- **Neden:** Düzeltilmiş fiyatta geçmiş seviyeler değişir (bölünme ve BIST bedelsizlerinde katlarca); "100 TL'yi geçerse" kuralı eski yıllarda yanlış günlerde tetiklenirdi. Ayrı indirme gerekmez: aynı istek iki fiyatı da verir.
+- **Sınır:** Yeni bölünme olunca önbellek zaten baştan iner (ölçek kontrolü), ham değerler o zaman yeniden hesaplanır. İlk güncellemede eski önbellekteki her sembol bir kez baştan iner (715 sembolde birkaç dakika). Endeks ve dövizde ham = düzeltilmiş. Gece veri tablosu ve saatlik veri henüz ham kapanış taşımaz.
+
+## 2026-12-11 · Zaman damgalı kur/faiz/emtia arşivi silindi (G-054 kaldırıldı)
+
+- **Karar (Yağız, karar kartı):** `vela/archive`, `tests/test_archive.py` ve hafta içi çalışan `arsiv.yml` silindi. `kayit/arsiv` dalındaki toplanmış dosyalar silinmedi.
+- **Neden:** Arşiv hiçbir ekranda ya da hesapta kullanılmıyordu. 7 seri (USDTRY, EURUSD, EURTRY, Brent, altın, ABD 10 yıl, VIX) gece veri hazırlığında zaten var. Piyasa fiyatları sonradan pek değişmez; değişen kısım çoğunlukla temettü/bölünme düzeltmesi, bunu da veri sağlığı ekranı yakalıyor.
+- **Yan etki:** `model-olcum.yml`'den G-054 seçeneği kaldırıldı (kabul testi silindi).
+
+## 2026-12-11 · İkinci gösterge paketi: dönem sayı kodu, geleceğe bakanlar yok (G-200)
+
+- VWAP ve Pivot'un dönemi sayı kodudur (0 gün, 1 hafta, 2 ay, 3 yıl; varsayılan 1). Neden: ayar penceresi, `/api/indicator` ve formül dili sadece sayı parametre alır; seçenek listesi üç yeri birden değiştirirdi. Etiket kodları açıklar.
+- Pivot takvimde hemen önceki dönemin değerlerini kullanır; verideki ilk dönem (yarım olabilir) ve arada mumsuz dönem varsa değer boştur. VWAP dönem içinde birikir. İkisi de kesilmiş veride aynı sonucu verir.
+- Tarihsel oynaklık yıllıklaştırmayı mum aralığından bulur (günlük 252, haftalık 52, aylık 12, saatlik günlük mum × 252); `annual` 0 dışında verilirse o kullanılır.
+- ZigZag ve ortalanmış DPO eklenmedi: ikisi de sonraki mumlara bakar, testte sahte başarı üretir.
+
+## 2026-12-11 · Finansal oranların dayanağı: son yıl ya da son 4 çeyrek (G-203)
+
+- Yıllıkta oranlar son yıl sütunundan; çeyreklikte akış kalemleri (hasılat, kâr, FAVÖK, serbest nakit) son 4 çeyreğin toplamı, bilanço kalemleri son çeyrek. Art arda 4 çeyrek yoksa tablodan hesaplanan oranlar boş kalır. Neden: tek çeyrek yıllık oranlarla (F/K, FD/FAVÖK) karşılaştırılamaz; eksik çeyrekle toplam yanıltır.
+- Çeyreklik büyüme geçen yılın aynı çeyreğine göre (mevsimsellik). Yahoo çoğunlukla 5 çeyrek verir; son 4 çeyreği önceki 4 çeyrekle karşılaştırmak 8 çeyrek isterdi.
+- Eski değer sıfır ya da eksiyse büyüme, payda eksiyse kat (F/K, FD/FAVÖK, net borç/FAVÖK) boş. Neden: zarardan kâra geçişte yüzde ve eksi kat anlamsız sayı üretir.
+- Piyasa değeri kaynağın güncel değeri, tablolar son dönem: FD/FAVÖK ve serbest nakit verimi bu ikisini karıştırır; ekranda not olarak yazılı. Strateji testinde finansal veri yine kullanılmaz (bkz. 2026-11 kararı).
+
+## 2026-12-11 · Benzer şirket: aynı pazar ve sektör, düğmeyle indirme (G-204)
+
+- Benzer = sembol listesinde aynı pazar (grup; NASDAQ+NYSE tek "ABD") ve aynı sektör. Neden: farklı ülkelerde muhasebe, para birimi ve piyasa çarpanları farklı; sektör listedeki tek ortak sınıflama. 227 pazar-sektör grubunun 83'ünde tek şirket var: bu yüzden elle sembol ekleme var.
+- Tablo kendiliğinden değil "Karşılaştır" ile indirilir: 10'a yakın şirketin tablosu ilk seferde yavaş (önbellek 7 gün). Aynı şirkette dönem değişince yenilenir; başka şirkete geçince sıfırlanır.
+- Ortanca seçili şirket hariç. Para birimleri karışıksa piyasa değeri ortancası yazılmaz (oranlar birimsiz, karşılaştırılabilir).
+
+## 2026-12-11 · Zincir karnesinde ileri sonuç düzeltilir (G-205)
+
+- `forward.check` her zinciri tek başına p < 0,05 ile "tutuyor" sayar; karne bütün hükümlü ileri kayıtları birlikte Benjamini-Hochberg ile düzeltir (q < 0,05). Tek başına anlamlı ama düzeltmeden geçemeyen "zayif". Neden: 40 zincir izlenince ilişki yokken ~1'i şansla "tutuyor" görünür. `forward.check` değişmedi (İleri test karnesi ve YZ karnesi aynı sayıları kullanmaya devam eder).
+- Özet testi tek başına tutma sayısını şansla beklenen α/2 oranıyla karşılaştırır (tek yönlü binom). Zincirler aynı günleri paylaşır, bağımsız değildir: p yaklaşık; ekranda yazılı.
+- Kullanıcının ve taramanın zincirleri ileri teste kendiliğinden girmez, düğmeyle eklenir (aynı zincir bir kez). Neden: tarama çok aday üretir; hepsini izlemek ailenin düzeltmesini gereksiz ağırlaştırır.
+
+## 2026-12-11 · Hız turu: blok özetleriyle hesap; düz örneklem sayılmaz; (G-240, G-242, G-244)
+
+- **Tek test (G-240):** Sharpe farkı testi ve Monte Carlo günleri tek tek kopyalamak yerine blok toplamları/özetleriyle hesaplanır; yöntem, örneklem sayısı ve tohum aynıdır, sonuçlar eski hesapla yuvarlama farkı dışında aynıdır. Neden: "Test et" süresinin 3/4'ü bu yan hesaplardı (600 → ~110 ms) ve Sharpe testi her testte geçici ~260 MB bellek ayırıyordu.
+- **Davranış düzeltmesi:** Sharpe farkı testinde tamamen düz örneklem (bütün günleri aynı getiri, ör. hep nakit) artık kesin olarak sayılmaz. Eski kod bunu `std > 0` ile amaçlıyordu ama yuvarlama gürültüsü (1e-19) yüzünden sayıyor, Sharpe 4e16 çıkıyor ve güven aralığının üst ucu bozuluyordu. Sadece çok az işlem yapan stratejilerde ve kısa dönemlerde p değeri değişebilir.
+- **Tarama (G-244):** Kayan pencere Sharpe'ları toplu; getirisi tanımsız (sermayesi sıfıra inen) aday için eski tek tek hesap kullanılır ki seçim aynı kalsın.
+- **Arşiv (G-243):** `BACKLOG.md` kısa tutulur: biten görevler `BACKLOG_ARSIV.md`'nin sonuna taşınır. Neden: her çalışma başında baştan okunan dosya 104 KB olmuştu. Yağız 11.12'de `kur.bat` kurulum yolunun ve bekleyen Gemini ajanı dosyalarının şimdilik kalmasını seçti.
+- **Ek hazır süreçler (G-246):** Karşılaştırma ve karma testi kalan iş sayısı kadar (en çok 4) süreci önceden açtırır; her iş yine tek kullanımlık süreçte. Stratejileri aynı anda çalıştırmak seçilmedi: deneme sayımı ve Geçmiş sırası değişirdi, kazancın çoğu zaten süreç açılmasındaydı. Sınır 4: süreç başına ~100 MB ve 4 çekirdekte yüklemeler birbirini yavaşlatmasın.
+- **Testlerin hızı (ölçüm, değişiklik yok):** 606 işlemci-saniyesi, 4 çekirdek dolu (~2,5 dk); sabit bekleme ~5 sn. Kalan büyük pay tarayıcı testleri (%55) ve strateji süreçlerinin açılması (%17). Testlerde hazır süreci kapatmak ya da Linux'ta `forkserver` kullanmak süreyi kısaltırdı ama Windows'taki gerçek yolu (spawn + hazır süreç) daha az sınardı; yapılmadı.
+
+## 2026-12-11 · Üçüncü gösterge paketi: tanım seçimleri (G-230)
+
+- Connors RSI'ın yüzdelik sırası önceki `rank` getiriden **küçük** olanların yüzdesidir (Connors'un tanımı; TradingView "küçük ya da eşit" sayar, fark sadece eşit getirilerde).
+- McGinley Dinamik TradingView gibi k sabiti olmadan (`window · (K/önceki)^4`), ilk değer basit ortalama. Fisher dönüşümü Ehlers'in 0,33/0,67 yumuşatmasıyla, ±0,999'da kırpılır.
+- Endekse göre göreli güç bu pakete alınmadı: ikinci sembolün fiyatını göstergeye taşımak gösterge API'sini değiştirir; ayrı öneri (G-231).
+
+## 2026-12-11 · Walk-forward: adım = test süresi, verim oranı yıllık getiriyle (G-241)
+
+- Pencere test süresi kadar kayar; test dilimleri çakışmaz, böylece art arda eklenince her gün bir kez sayılır (birleşik eğri). Eski 1 yıllık adım 1 yıllık testte aynı sonucu verir.
+- Seçim ölçütü eskisi gibi eğitimdeki Sharpe (taramanın sıralamasıyla aynı).
+- Verim oranı (Pardo'nun walk-forward efficiency'si): testteki yıllık getiri / eğitimde seçilenlerin yıllık getirilerinin ortalaması; 0,5 ve üstü kabul. Eğitim ortalaması yıllık %1'in altındaysa oran anlamsız (sıfıra yakın bölen dev sayı, negatif bölen ters işaret verir): gösterilmez. Eğitimi %75'ten, testi yarıdan kısa dilim atlanır (kısa dilimi yıllıklaştırmak abartır).
+- İki olasılık: al-tut'u en az bu kadar pencerede şansla yenme (her pencere yazı-tura, tek yönlü binom; pencereler az olduğu için kaba) ve test günlerinde Sharpe farkı için eşleştirilmiş blok önyükleme p değeri (G-061'in testi, 1000 örnek).
+- Ayrı sekme açılmadı: walk-forward tarama ızgarasının üstünde çalışır; aynı denemeler tekrar sayılmaz.
+
+## 2026-12-11 · Dönemli göstergelerde mum boyu ve oynaklık yıllıklaştırması (G-232)
+
+- Mum boyu her mumda o ana kadarki en kısa aralıktan bulunur (sadece geçmiş; hafta sonu/tatil etkilemez). Gün içi grafikte günlük mum sayısı, verinin ilk (çoğu zaman yarım) günü hariç biten günlerin medyanıdır. Neden: bütün serinin medyanı yarım kalan son günle geçmiş değerleri değiştiriyordu (geleceğe bakma).
+- Bilinen sınır: veri cuma akşamı tek saatlik mumla başlarsa ilk mumlar günlük sanılır; VWAP verinin ilk pazartesisinde bir kez gün ortasında sıfırlanabilir. Sonrası etkilenmez.
+- Pivot: istenen dönem mumdan kısaysa mumun kendi dönemi kullanılır (aylık grafikte haftalık pivot = önceki ayın pivotu). VWAP: dönem mumdan uzun olmalı, değilse bir üst dönem (günlük grafikte "gün" seçilirse hafta, aylıkta yıl). Neden: aksi halde pivot hiç çizilmiyor, VWAP tipik fiyata eşit kalıyordu; kullanıcı hata görmüyordu.
+
+## 2026-12-11 · Finansal veri stratejide: açıklanma günü geç tarafta (G-284)
+
+- **İstek (Yağız, 11.12):** finansallar strateji formülünde kullanılabilsin ("çok önemli"). 2026-11 kararı (dönem sonu verildiği için kullanılmaz) nokta-zamanlı kayıtla kaldırılıyor.
+- **Açıklanma günü:** BIST'te yasal son gün (SPK II-14.1 konsolide: çeyrek 40, sınırlı denetimli 6 ay 50, yıl 70 gün) + 10 gün tatil payı + 1 gün; 2024 Ç1/Ç2 ek süreleri (21.06, 30.09) tabloda; 2019 yıl – 2020 6 ay salgın ertelemesi kesin bilinmediği için +60 gün. Diğer piyasalarda Yahoo'nun açıklama günü + 1 (kapanıştan sonra açıklanmış olabilir); yoksa çeyrek 90, yıl 120 gün. Neden: erken tarih geleceğe bakar (sahte başarı), geç tarih sadece sinyali birkaç hafta geciktirir.
+- **Piyasa değeri:** dönem sonundaki ham fiyat × o dönemin pay sayısı × sonraki düzeltilmiş getiri. Neden: bölünme/bedelsiz pay sayısı açıklanmadan önce olur; ham fiyat × eski pay sayısı F/K'yı yarıya düşürürdü. Sınır: aradaki temettü değeri birkaç puan yukarı iter.
+- **TTM:** art arda 4 çeyrek ya da daha yeni yıllık tablo; zararda F/K, FD/FAVÖK boş; eski değer sıfır/eksiyse büyüme boş (G-203 ile aynı).
+- **Önbellek birikir:** ilk görülen rakam korunur (o gün bilinen buydu; kaynakların sonradan düzelttiği dönemler değişmez). Yahoo sadece 5 çeyrek verdiği için geçmiş zamanla uzar.
+- **Sınır:** Yahoo'da geçmiş 4–5 yıl. Daha uzun geçmiş: BIST İş Yatırım (15 yıl istenir), ABD SEC (G-286).
+
+## 2026-12-11 · Finansal oranlar gösterge; veri sadece istenince iner (G-285)
+
+- **Karar:** 9 oran (fk, pddd, fd_favok, net_marj, favok_marj, roe, borc_ozk, satis_buyume, kar_buyume) gösterge kaydında; değerler fiyat tablosundaki `fin_*` sütunlarından. Günlük veri (`checked_daily`) her hissede önbellekteki kaydı ekler; istekteki kod/formül/gösterge adı bu adları içeriyorsa (`fundamentals_pit.want`, istek başına ContextVar) önce ağdan yenilenir. Neden: her grafik açılışında finansal indirme olmasın; strateji testi, toplu test, tarama, portföy, kağıt işlem, alarm ve grafik aynı yoldan geçer.
+- Veri olmayan günde değer NaN: `fk() < 10` sağlanmaz (işlem yok). Sonuç uyarısında kapsam: ilk gün, dönem sayısı ve tarih dayanağı. Hisse olmayan sembolde açık not.
+- Haftalık/aylıkta dönemin son günündeki değer. Saatlik grafikte oranlar gösterge ucunda eklenir.
+- **İnceleme sonrası (11.12):** İş Yatırım yıl sayıları 4'ün katı (ilk 16, yenileme 4; 4'ten az dönemli istek boş döner). Uzun geçmiş gelene kadar (BIST'te kaynak Yahoo'ya düştüyse) her yenilemede yeniden istenir. Fiyat ve tablo para birimi farklıysa (ör. TWD tablo, USD fiyat) piyasa değerli oranlar (F/K, PD/DD, FD/FAVÖK) boş; Londra fiyatı peni → sterlin. Ham kapanış yoksa (saatlik mum, eski depo) piyasa değerli oranlar boş (bölünmeden sonra yanlış olurdu); marj, ROE, büyüme yine hesaplanır. Bilanço kalemleri onları taşıyan en yeni dönemden. Haftalık/aylık son değer boşsa boş kalır. Alarm ve kağıt takipte indirme bayrağı her iş için ayrı. Yapay zeka araştırması finansal veriyi henüz indirmediği için oranlar modelin gösterge listesinde yok.
+
+## 2026-12-11 · Hacme göre kayma: Kyle-Obizhaeva makas terimi, sabit kaymanın altına inmez (G-310)
+
+- Model: yarım makas = 8,21 bps · (σ/%2) · (W/W*)^(−1/3), W = σ · günlük dolar hacmi, W* = 0,02 · 40 milyon $ (Kyle-Obizhaeva 2016, Econometrica; değerler yazarların sunumundan). σ ve hacim (medyan) önceki 60 günden, en az 20 gün; o günün verisi kullanılmaz.
+- Neden bu model: günlük OHLC'den makas tahmini (Abdi-Ranaldo) gerçek veride (715 sembol, 2016–2026, çeyreklik) büyük hisselerde de ~30 bps verdi ve hacimle ilişkisi çıkmadı (oynaklık gürültüsü). Endeks üyesi dışında küçük hisse verisi olmadığı için kendi kalibrasyonumuz mümkün değildi.
+- Kayma en az piyasanın eski sabit değeri: büyük hissede sonuç değişmez, model sadece cezayı artırır (tutucu). Tavan 300 bps. Hacim dolara çevrilir (TL enflasyonu nominal hacmi şişirmesin); Yahoo Londra fiyatı peni olduğu için 100'e bölünür.
+- Sadece hisselerde (endeks, döviz, emtia hacmi anlamlı değil). Seçenek ayrı ("liquidity"); varsayılan "market" kaldı: Yağız seçerse varsayılan yapılabilir.
+- Bilinen sınır: düzeltilmiş kapanış × hacim eski yıllarda dolar hacmini temettü oranı kadar düşük gösterir (kayma biraz yüksek çıkar); kendi emrinin fiyat etkisi yok.
+
+## 2026-12-11 · Grafikte para birimi çevrimi (G-340)
+
+- **Karar:** Mumlar sunucuda çevrilir: günlük mum o günün kur kapanışıyla (OHLC aynı kurla, mumun şekli korunur), haftalık/aylık mum çevrilmiş günlüklerden, saatlik mum bir önceki günün kur kapanışıyla. Kur zinciri USD üzerinden. Kur yoksa son bilinen kur (sadece geçmiş); kur başlamadan önceki mumlar gösterilmez.
+- **Neden:** Göstergeler ve çizimler grafiğin gördüğü fiyatı kullanmalı; saatlikte günün kapanış kuru o saatte bilinmez (geleceğe bakma). Açılışı da kapanış kuruyla çevirmek günlük mumda küçük bir yaklaşıklıktır; grafik içindir, strateji testi bu yolu kullanmaz.
+- **Ana seri:** Her grafik türü için bir seri bir kez kurulur, seçili olmayan boş kalır: seriyi kaldırmak fare grafiğin üstündeyken Lightweight Charts'ta "Assertion failed" veriyordu.
+
+## 2026-12-11 · Rehberin "görüldü" bilgisi dosyada (G-275)
+
+- Vela.exe'nin penceresi pywebview ile açılır; pywebview varsayılan olarak gizli modda çalışır (`private_mode=True`): localStorage her kapanışta silinir. Rehber bu yüzden her açılışta çıkıyordu.
+- Rehber bilgisi `veri/rehber.json`'a yazılır (masaüstünde `%LOCALAPPDATA%\Vela\veri`). pywebview belgeleri de önemli ayarlar için Python tarafında dosyayı önerir; `private_mode=False` port değişince (8000–8010) yine kaybeder.
+- Aynı sorun diğer `vela.*` ayarlarını (tema, dil, saat…) da etkiler; ayrı görev olarak önerildi.
+
+## 2026-12-11 · Endekse göre göreli güç: endeks verisi ve zamanlama (G-231)
+
+- Göstergeye sadece mumlar gelir; endeks mumları istek başına verilen okuyucudan (`relative.use_loader`, `contextvars`) okunur. Neden: gösterge API'si ve formül dili değişmeden ikinci sembol okunabilsin; paralel isteklerde okuyucu karışmasın.
+- Okuyucu şimdilik sadece grafik isteğinde (`/api/indicator`) var; strateji kodu ayrı süreçte çalıştığı için orada değer boş kalırdı. Bu yüzden kural kurucuda gizli (`CHART_ONLY_INDICATORS`), başka zaman dilimi seçilemez (400). Strateji testi G-233.
+- Endeks verisi en çok 5 mum ileri taşınır (tatil); daha eskiyse değer boş (indirme yarım kalmışsa donmuş endeksle yanlış çizgi çıkmasın).
+- Endeks hisseyle aynı saat dilimindeyse aynı günün kapanışı, değilse bir önceki mumun kapanışı kullanılır (BIST hissesi + S&P 500: S&P aynı gün daha geç kapanır; yoksa geleceğe bakardı). Bilerek temkinli: önce kapanan endekste de (ABD hissesi + BIST 100) bir mum geriden gelir; haftalık grafikte bir hafta.
+- `window` 0: ortalama yok, ham oran × 100 (görevdeki "isteğe bağlı oran ortalaması"). Varsayılan Mansfield (50): ham oran (ör. 0,03) okunmuyor; 0 çizgisi "endeksten iyi/kötü".
+
+## 2026-12-11 · Karşılaştırma ölçütü varsayımların dışında (G-341)
+
+- **Karar:** Karşılaştırma (al-tut / endeks / faiz) strateji testi isteğinde ayrı alan (`benchmark`), `Assumptions`'ta değil. Ekranda Test varsayımları penceresinde seçilir ve saklanır.
+- **Neden:** Varsayımlar toplu test, tarama, karma, araştırma ve sonuç geçmişinde aynı sözlükle saklanıp karşılaştırılıyor; yeni alan eski kayıtlarla eşleşmeyi bozardı. Karşılaştırma şimdilik sadece tek testte anlamlı.
+- **Endeks eşlemesi:** BIST → BIST 100, NASDAQ/NYSE → S&P 500, XETRA → DAX, LSE → FTSE 100, Tokyo → Nikkei 225. Endeks ölçüm parasına günün kuruyla çevrilir; eksik günde son kapanış.
+- **Faiz:** Ölçüm parasının politika faizi (`veri/faiz`); mevduat stopajı ve banka farkı yok (gerçek mevduat getirisi biraz daha düşük).
+
+## 2026-12-11 · Oynaklık hedefi: boyut, bant, kaldıraç yok (G-333)
+
+- Boyut = min(1, hedef / tarihsel oynaklık(20)). Oynaklık `hist_vol` ile, sadece o güne kadarki kapanışlardan; pozisyon o günün kapanışında alınır (geleceğe bakmaz). Neden 1 üst sınır: kaldıraç motorda yok (pozisyon −1…1), düşük oynaklıkta boyut büyütülmez.
+- Boyut girişte alınır; işlem sürerken yeni boyut 10 puan ve üstü farklıysa güncellenir. Neden: her gün yeniden boyutlamak küçük farklarda bile maliyet doğurur; işlem başına risk de girişte sabitti.
+- İşlem başına riskle birlikte seçilirse küçük boyut. Neden: çarpım iki kuralın hiçbirine karşılık gelmez.
+- Isınmada (ilk 20 getiri) girilmez: ATR'li zarar kesle aynı davranış.
+
+## 2026-12-11 · Arayüz ayarları dosyada; pencere gizli modda değil (G-276)
+
+- Kökten çözüm: `webview.start(private_mode=False, storage_path=<veri>/pencere)`. Yetmez: port 8000 doluysa başka porta geçilir ve localStorage o adrese ayrıdır; WebView2 profili silinebilir. Bu yüzden asıl kopya dosyada.
+- Genel eşitleme: `js/kalici.js` `Storage.prototype.setItem/removeItem`'ı sarar; `vela.` ile başlayan her anahtar tam liste olarak `PUT /api/arayuz-ayarlari`'ye gider. Açılışta eşzamanlı GET (yerel sunucu, ms) eksik anahtarları doldurur; tema ve dil ilk çizimden önce hazır olur.
+- Çakışmada tarayıcıdaki değer kazanır (en yeni odur); dosya sadece eksikleri doldurur. `localStorage.clear()` dosyaya yansımaz (exe'nin silmesiyle aynı görünür).
+- Yeni ayar ekleyen: anahtarı `vela.` ile başlat, değeri metin yap; başka bir şey gerekmez.
+
+## 2026-12-11 · Rejim sonucu: yeterlilik eşiği, şans testi ve oynaklık ekseni (G-330)
+
+- **Yeterlilik:** rejimde 63 getiri gününden azsa (≈3 ay, ileri test karnesindeki "erken" eşiğiyle aynı) yıllık getiri ve şans testi gösterilmez, toplam getiri soluk yazılır. 22 günü yıllığa çevirmek uç sayılar üretir.
+- **Şans testi:** rejim günlerindeki günlük fark getirisinin (strateji − al-tut) ortalaması sıfırdan farklı mı; dairesel blok önyükleme (blok ≈ n^(1/3), 1000 çekiliş, sabit tohum), iki yönlü. Bir eksende birden çok rejim sınandığı için Bonferroni (p × testli rejim sayısı < 0,05). Sharpe farkı yerine ortalama fark: rejim günleri parça parça ve kısa, Sharpe tahmini oynak.
+- **Oynaklık ekseni:** 20 günlük günlük log getiri oynaklığı, kendi geçmiş 252 günlük ortancasının üstündeyse yüksek, değilse düşük; 5 gün onay (trend rejimiyle aynı). Ortanca sadece geçmişten; eşik veriye göre ayarlanmadı. Alternatifler: sabit oynaklık eşiği (varlıklar arasında taşınmaz), VIX (her piyasada yok).
+
+## 2026-12-11 · Hayatta kalma yanılgısı ölçüldü; uyarı sayıyla (G-360)
+
+- **Ölçüm:** vela-veri `claude/project-thread-kf4iwv` dalı, `olcum/hayatta_kalma.py`. S&P 500, 2006–2025, günlük eşit ağırlık, Yahoo fiyatları; geçmiş üyeler github.com/fja05680/sp500 (MIT). Bugünkü 503 üye: yıllık %16,5, Sharpe 0,84. O gün üye olanlar (976 sembolün 660'ının verisi var, üye-gün kapsaması %76): %11,6, 0,62. Gerçek eşit ağırlıklı fon RSP: %9,7. 200 günlük ortalama stratejisi %8,9'a karşı %6,1. Her 5 yıllık dilimde 4–6 puan.
+- **Karar:** Uyarı "yılda ~5–7 puan" yazar (alt sınır ölçülen 4,9; üst sınır fona göre 6,8). "Al-tut'a göre fark daha güvenilir" cümlesi kaldırıldı: fark da ~2 puan saptı.
+- **Neden S&P 500:** ücretsiz ve günlük geçmiş üyelik sadece burada var. BIST, FTSE, Nikkei, NASDAQ-100, S&P 100 için bulunamadı; Borsa İstanbul sitesi GitHub sunucusundan bağlantıyı kesiyor.
+- **Sınır:** Yahoo batmış ve satın alınmış şirketlerin çoğunun fiyatını tutmuyor; tam düzeltme ücretli veri ister.
+
+## 2026-12-11 · S&P 500 ve DAX geçmiş üyeliği (G-361, G-362)
+
+- **Karar:** Yağız (11.12, kart) "uyarı + S&P 500 ve DAX geçmişi"ni seçti. S&P 500 hazır liste oldu; geçmişi fja05680/sp500'den (1996+), DAX'ınki Wikipedia (de) değişiklik tablosundan (2000+, ad → Yahoo kodu elle eşlendi) `endeks_degisiklikleri.csv`'ye yazıldı (`araclar/gecmis_uyelik.py`, GitHub'ın sunucusunda çalıştırıldı). `membership.HISTORY_START` bu iki listede kaydın başladığı günü söyler; test o günden sonra başlıyorsa genel uyarı yerine fiyatı bulunamayan eski üyelerin sayısı not edilir.
+- **Eski üyeler:** Yahoo'da üye olduğu dönemle çakışan ≥20 günlük fiyatı olanlar (130) katalogda etiketsiz satır. Kodu bugün başka şirkete ait olanlar (GENZ, CCU, EP … 9 tane) elle çıkarıldı: fiyatları yanlış şirketin olurdu. ~600 eski üyenin fiyatı yok (çoğu satın alınan ya da batan); sonuç hâlâ biraz iyimser (ölçümde geçmiş üyelerle %11,6, gerçek fon %9,7).
+- **Kod değişikliği:** geçmiş dosyası FB → META'yı "FB çıktı, META girdi" diye gösterir. Wikipedia'nın "Date added" günü yeni kodun girişinden ≥7 gün önceyse şirket o günden beri yeni koduyla üye sayılır, eski kodun kaydı silinir (28 şirket). Aynı gün birden çok çıkış varsa eski kod bilinemez; kaydı kalır.
+- **Sınır:** fja05680'in son listesi 18.08.2026; sonraki girişler Wikipedia'daki günle, çıkışlar o aralıktaki ilk giriş günüyle (21.09.2026) yazıldı. DAX'ta Yahoo kodu bilinmeyen eski üyeler (Mannesmann, Metro, Schering …) `KOD-YOK:<ad>` koduyla kayıtta: fiyatı bulunamayan eski üye olarak sayılırlar, liste her gün 30/40 şirket. Sembol sayısı arttığı için toplu test ve karma sınırı 230 → 900.
+- **Lisans:** fja05680 MIT; 1996–2019 kısmı A. Clenow'un kitabından (Norgate verisi). Topluluğa açılışta ayrıca bakılmalı.
+
+## 2026-12-11 · Nedensellik derin arama: ayrı aile, koşullu tarama, adım adım doğrulama (G-370)
+
+- **Ayrı aile:** Geniş arama neden başına 13–28 bin aday tarar. Bunlar ana aileye girseydi elle yazılan her zincir düzeltmeden geçemez olurdu. Kayıt satırındaki `family` aileyi ayırır; düzeltme her ailede ayrı. Kayda p ≤ 0,2 olan tarama değerleri tek tek, gerisi sayı olarak yazılır (satır ~80 KB; p > 0,05 zaten geçemez).
+- **Doğrulama da düzeltilir:** 2018 sonrası dönem aramanın bütün finalistleri arasında paylaşılıyor; adlı ailede doğrulama p'leri bütün finalistlerle birlikte Benjamini-Hochberg'den geçer. Her yeni derin arama eski "destekleniyor" hükmünü düşürebilir (`verdict_now`).
+- **Adım adım doğrulama:** Bütün yolun p'si tek güçlü adım sayesinde küçülür; test verisinde araya şansla giren halka bütün yol p'si 10⁻²⁰ iken "destekleniyor" çıkıyordu. Aramayla bulunan zincirde doğrulama p'si = max(bütün yol, her adımın yolda kalanlar arasındaki koşullu p'si). Doğrulama dönemi seçimde kullanılmadığı için adım testleri yansız.
+- **Koşullu tarama:** Eski sektör aramasında 2. adımın olayı önceki düğümün koşulsuz hareketi. Gerçek veride geniş havuzla bu, her nedenin arkasına aynı genel bağı (VIX düştü → Nikkei çıktı) ekledi. Derin aramada sıradaki olay yolun kendisi (neden oldu, adımlar tuttu); adım ancak p < 0,05 ve fark > 0 ise alınır; ışın sırası bütün yolun p'si; son adım 30'dan az olayla ölçülecekse yol orada biter. Eski sektör araması (`conditional=False`) aynen duruyor.
+- **Tam binom:** Büyük hareketlerden oluşan yolun tabanı binde birkaçtır; normal yaklaşımı tek isabeti "imkânsız" gösteriyordu (gerçek veride q = 0,02 ile geçen sahte zincir). Beklenen isabet 5'ten azsa `step.binomial_p`.
+- **Bilinen sınır (ölçüldü):** 18 yıllık bulma döneminde %10'luk neden ~130–350 olay verir; her adım olayı kabaca yarılar, 4–5 adımda 30'un altına iner. %2'lik neden (~35 olay) tek adım bile taşımaz. Büyük hareketler oynaklık kümelenmesi yüzünden her sarsıntıdan sonra iki yönde de artar; bu yön bilgisi değildir, G-372'de sonuçta ayrı etiketlenecek.
+- **Gece verisinde makro yok:** vela-veri'deki `hizali.parquet`'te işsizlik/büyüme/güven sütunları henüz yok (uygulamanın yerelde kurduğu tabloda var); havuz tabloda olanı alır.
+
+## 2026-12-11 · Ek finansal oranların tanımı (G-371)
+
+- PEG = F/K / yıllık net kâr büyümesi (%); büyüme sıfır ya da eksiyse boş (eksi PEG yanıltır).
+- FCF verimi = TTM serbest nakit akışı / piyasa değeri × 100; eksi olabilir (nakit yakan şirket).
+- Cari oran ve ROA bilançodaki en yeni değerden; bankalar ve sigortada dönen varlık ayrımı olmadığı için cari oran boş.
+- Önbellekte kalem sürümü (`rows`); sürüm eskiyse kayıt günü dolmadan uzun geçmişle yeniden indirilir, yoksa eski dönemlerde yeni oranlar hep boş kalırdı.
+
+## 2026-12-11 · Faktör testi: dönem başı sıralama, arada tutma, şans testi (G-390)
+
+- **Karar:** Sıralama dönemin (ay, çeyrek, yıl) ilk işlem günü, o günün kapanışında bilinen oranla; işlem aynı kapanışta ("ertesi gün" varsayımında bir gün sonra). Pozisyonlar iki dengeleme arasında kendi fiyatıyla büyür (`engine/factor.py`, `run_portfolio` değil): `run_portfolio` ağırlığı her gün sabit tutar, bu bedava günlük dengeleme olurdu. Maliyet sadece dengeleme günündeki alım-satımdan.
+- **Karşılaştırma:** en iyi N, en kötü N, listenin (o gün üye olan) eşit ağırlıklısı ve piyasa endeksi. "Faktör işe yarıyor mu" için en iyi − en kötü farkı ve en iyinin eşit ağırlıklıyı kaç dönemde geçtiği; olasılık yazı-tura (binom, iki yönlü). 24 dönemden azsa not: Yahoo finansalları çoğu hissede 4–5 yıl.
+- **Eksik değer:** Oranı olmayan (zarar eden şirketin F/K'sı dahil) hisse o dönemde sıralanmaz; yerine 0 ya da son değer konmaz. En az N hissenin oranı olan ilk dengelemede test başlar.
+- **Hayatta kalma:** Endeks listesinde eski üyeler okunur, her hisse sadece üye olduğu günlerde sıralanır; geçmiş kaydı yoksa `membership.survivorship_note`, endeks olmayan listede ayrı uyarı (kutuda, notların başında).
+- **Neden:** Yağız 11.12 faktör portföy testini seçti; geleceğe bakmama ve hayatta kalma yanılgısı bu testte en büyük sapma kaynakları.
+
+## 2026-12-11 · Mevduata karşı Sharpe testi fazla getiriyle (G-341 düzeltmesi)
+- Mevduat serisi neredeyse hiç oynamaz: ham Sharpe'ı 15–30 çıkar ve "Sharpe farkı" anlamsız biçimde anlamlı görünür. Karşılaştırma mevduatsa onun Sharpe'ı 0 sayılır (kendi faizine göre) ve test stratejinin faizin üstündeki günlük getirisinin Sharpe'ının 0'dan farkıdır (`sharpe_excess_test`).
+- Geçmişe karşılaştırmanın adı varsayımların içinde `benchmark_label` olarak yazılır, sadece al-tut dışındaysa: eski kayıtlar ve al-tut kayıtları aynı kalır.
+
+## 2026-12-11 · Derin arama: üç geçiş, bellekte tek iş, oynaklık etiketi (G-372)
+
+- **Üç geçiş** (Yağız'ın seçimi "ikisi birden"): her hareket, büyük hareket, nadir neden (%5). Tek havuzda birlikte taranınca büyük hareket adayları (tabanı düşük, p'si küçük) ışını dolduruyor, yön ilişkileri hiç çıkmıyordu; ayrı geçişte her birinden en çok 5 finalist. %2'lik neden yok: 18 yılda ~35 olay, tek adım taşımıyor (G-370'te ölçüldü).
+- **Arka plan işi bellekte, aynı anda tek iş:** bir arama gerçek veride ~2 dakika. Durum dosyaya yazılmaz; program kapanırsa ilerleme gider ama bulunan zincirler deneme kaydında kalır.
+- **Oynaklık etiketi hükmü değiştirmez:** büyük hareket adımında yolda kalan olaylarda karşı yöndeki büyük hareket de sayılır; yazılan yön işaret testinde (p < 0,05) daha sık değilse "Oynaklık". Kuyruk riski bilgisi olarak geçerli (büyük hareket olasılığı gerçekten arttı), yön bilgisi değil; bu yüzden eleme yerine etiket.
+- **Sıralama:** desteklenenler başta, sonra doğrulama dönemindeki olasılığın tabana oranı ("Tabanın katı"): en uç olasılıklar üstte.
+
+## 2026-12-11 · BIST mali tabloları gece indirilir (G-373)
+
+- Neden: İş Yatırım gündüz programdan 20 sn'de çoğu zaman cevap vermiyor, Yahoo 4–5 yıl veriyor. Gece 90 sn bekleme ve 3 deneme ile 2007'den beri (veri 2008'den) indirilir; Yağız gece indirmeyi seçti (11.12 kart).
+- Gecede yalnız İş Yatırım: Yahoo'ya düşülmez, okunamayan sembolün eski kaydı kalır. 45 dk sınır; kalan sonraki gece. Güncel kayıt 7 gün atlanır.
+- Dosya gizli vela-veri'nin `kayit/finansallar` dalında (veri dağıtılmaz; birkaç MB, sürüm ekindeki yönlendirme/anahtar sorunu yok); program haber arşiviyle aynı salt okunur anahtarla 12 saatte bir indirir (G-374). Anahtar yoksa eski yol.
+
+## 2026-12-11 · Piotroski F ve Altman Z tanımı (G-372)
+
+- Piotroski: 9 ölçüt, bir yıl önceki döneme (TTM ve 4 çeyrek önceki bilanço) göre. Uzun vadeli borç yerine toplam finansal borç / varlık (İş Yatırım ve Yahoo'da ortak kalem). Kalemlerden biri eksikse boş (eksik ölçütü 0 saymak skoru düşük gösterirdi).
+- Altman Z: 1968 orijinali (halka açık sanayi). Banka/sigortada dönen varlık yok → boş. Esas faaliyet kârı FVÖK yerine kullanıldı.
+- Eşikler sadece çizgi (Piotroski 2/8, Altman 1,81/2,99); al-sat önerisi değil.
+
+## 2026-12-11 · ABD finansal geçmişi SEC'ten, ilk başvurulan rakamla (G-286)
+
+- **Karar:** NYSE/NASDAQ hisselerinde nokta-zamanlı kayıt SEC XBRL companyfacts'ten (`data/sec_financials.py`). Aynı dönemin rakamı sonraki raporlarda karşılaştırma ya da düzeltme olarak yeniden geçer: ilk başvurulan kullanılır. Dönem, kullandığı rakamların ilk başvuru günlerinin en geçinden bir gün sonra görünür (başvuru kapanıştan sonra olabilir).
+- Çeyrek: 3 aylık rakam, yoksa aynı başlangıçlı birikimlilerin farkı (Ç4 = yıl − 9 ay). FAVÖK = esas faaliyet kârı + amortisman; borç = uzun vadeli (kısa ve uzun kısmı) + kısa vadeli borçlanma + ticari senet. Pay sayısı bilançodan, yoksa kapak sayfasındaki ilk sayımdan. Şirket etiket değiştirince (Revenues → RevenueFromContract…) sıradaki etiket.
+- 52/53 haftalık mali yıl: çeyrek numarası bitiş gününden bir hafta geri sayılır (Apple'ın 1 Temmuz'da biten çeyreği Haziran çeyreği).
+- **İletişim bilgisi şart:** SEC iletişim adresi olmayan isteği reddediyor (11.12 ölçüm: e-postasız User-Agent ile 403). `VELA_SEC_KULLANICI` ortamda ya da `anahtarlar.env`'de yoksa SEC'e gidilmez, Yahoo kullanılır.
+
+## 2026-12-11 · SEC gerçek veri kontrolü sonrası (G-286)
+
+- 5 hisse, Actions'ta gerçek SEC verisiyle denendi: veri 2009'dan beri. Yahoo'nun son yılıyla net kâr, özkaynak, toplam varlık, dönen kalemler, yükümlülük ve birikmiş kâr aynı çıktı.
+- Fark kalanlar:
+  - Borç: SEC rakamına kiralama yükümlülüğü katılmıyor (MSFT %−29); KO'da fark %0,1.
+  - Esas faaliyet kârı: KO'da %−7,7; şirketin beyanı esas alındı.
+- Borç kalemi iki yılda da yoksa Piotroski'de borç 0 sayılır: borçsuz şirketlerin (ör. AAPL 2012) skoru boş kalmasın.
+- Bilinen boşluk: bazı çeyreklerde işletme nakit akışı türetilemiyor (AAPL, MSFT 2018). O günlerde Piotroski boş kalıyor.
+
+## 2026-12-11 · Kullanıcı test tarih aralığını ve final sınırını seçer (G-395)
+
+- **Karar:** Tek testte (▶ Test et) başlangıç ve bitiş tarihi seçilebilir; aralık seçili dönemin içinde uygulanır. Geliştirmede bitiş 29.11.2024 sınırını geçerse sınırın öncesine, finalde başlangıç sınırdan önceyse sınıra kırpılır ve sonuçta not yazar. Strateji yine dönemin bütün geçmişini görür (göstergeler ısınsın), sonuç sadece seçilen günlerden ölçülür.
+- **Neden:** Yağız test aralığını kendisi seçmek istedi.
+- **Ek (Yağız, 11.12 kart):** Final başlangıcı (sınır) da tek testte seçilebilir; boşsa 29.11.2024 (G-045 varsayılanı değişmez). Sınır varsayılandan sonraya alınırsa sonuçta aşırı uyum uyarısı yazar ve geçmiş kaydına `final_boundary` girer. Uyarı ayarın hemen altında durur. Risk: saklanan veri geliştirmeye katılır; bunu Yağız bilerek seçti.
+
+## 2026-12-12 · Görünen ad Adiutorius; iç adlar Vela kalır (G-413)
+
+- **Karar:** Kullanıcının gördüğü ad Adiutorius. Depo, Python paketi `vela`, ayar anahtarları `vela.`, `X-Vela-Dil` başlığı ve yedek manifestindeki uygulama kimliği "Vela" değişmez. Windows programı, kısayol ve klasörler ayrı görevde (G-414) taşınır.
+- **Neden:** "VELA" ABD'de Exegy adına alım-satım/piyasa verisi yazılımı için 5 kayıtla tescilli; topluluğa açılışta çakışma riski yüksek. Yağız tek seferlik değişiklik istedi; adiutorius.com/.app ve GitHub adı boş. İç adlar değişirse kayıtlı ayarlar ve eski yedekler kaybolur; kullanıcı onları görmez. Exe adı ayrı, çünkü kurulu eski Vela.exe güncellemeyi `Vela.exe` adlı dosyada arıyor: geçiş adımı Windows'ta denenmeli.
+
+## 2026-12-12 · Olay tabanlı nedensellik: geçmiş yapılandırılmış olaydan, bugün haberden (G-420 … G-426)
+
+- **Karar:** Nedensellik fiyat serisi seçerek değil olay türleriyle kurulur. Geçmiş olaylar hizalı tablodan çıkar (faiz kararı, makro açıklama, takvim, sürücü serilerin sert hareketi); haber başlıkları sadece "bugün ne oluyor"u olay türüne çevirmek için kullanılır (Gemini, "YZ çıkarımı" etiketiyle). Kullanıcı tarih/gecikme seçmez: 1, 5 ve 20 günlük pencereler birlikte ölçülür ve birlikte düzeltilir.
+- **Neden:** Yağız fiyat hareketi zincirlerinin asıl istediği şey olmadığını söyledi (12.12). Haber arşivi 08.12.2026'da başlıyor; geçmiş haberden kurulamaz.
+- **Yağız'ın seçimi (12.12 kart):** Geçmiş kaynakları = eldeki veri + BoE/BoJ faiz geçmişi + GDELT (2015'ten beri, jeopolitik olaylar; son parça). Ücretli beklenti verisi alınmadı.
+- **Bilinen sınırlar:** Beklenti verisi yok, "sürpriz" ölçülmez (sadece önceki değere göre yön). Faiz kararlarında örnek az (TCMB 18 artırım / 29 indirim, Fed 21 / 11, ECB 12 / 12): çoğu "yetersiz" çıkar. Makale metni saklanmaz (başlık, link, tür kodu).
+- **Tarihleme:** Faiz dosyası bazı kararları yürürlük gününe yazar; artırım/indirim olayı en çok bir iş günü geç tarihlenir (erken değil), "sabit" hükmü ertesi iş gününü bekler.
+
+## 2026-12-12 · Güncel haber: Gemini + Google arama, sayaç ve önbellekle (G-421)
+
+- **Ölçüm:** Haber arşivindeki 406 başlığın ~35'i faiz kararıyla ilgili, sadece 2'si kararın yönünü söylüyor (TCMB başlıkları hep "Faiz Oranlarına İlişkin Basın Duyurusu"). Başlık sınıflaması durumu anlamaya yetmez.
+- **Yağız'ın seçimi (12.12 kart):** Güncel durum Gemini'nin Google aramasıyla alınır (ücretli anahtar). Seçilmeyenler: resmi sayfa metnini anlık okuma, sadece başlık.
+- **Kurallar:** Model sadece sabit tür kodlarını döndürür; her satır "YZ çıkarımı", arama bağlantısı yoksa gösterilmez; olasılığı motor ölçer, model ölçüm görmez. Haber metni saklanmaz (tür kodu, tek cümle özet, tarih, kaynak adı, bağlantılar).
+- **Maliyet (Google fiyat sayfası, 28.10.2026 kopyası; uygulamaya koymadan önce Yağız'ın anahtarıyla denenecek):** Arama ücretsiz anahtarda yok; ücretli anahtarda ayda 5.000 arama ücretsiz, sonrası 1.000 arama 14 $. Bir soru birkaç arama yapabilir; sayaç yapılan arama sayısını sayar. Aynı hedef aynı gün bir kez aranır; aylık sınır varsayılan 1000 (`VELA_ARAMA_LIMIT` ya da ayar), sınırda sadece ölçülen olaylar döner. Zamanlanmış otomatik arama yok.
+- **Sağlayıcı değişebilir:** `situation.run` sadece `search(istem, schema)` işlevini bilir; başka sağlayıcı aynı biçimde cevap veren tek işlevle bağlanır.
+
+## 2026-12-12 · Olay etkisi penceresi olaydan önceki kapanışta başlar; benzer gün yöntemi kendi karnesiyle gelir (G-422)
+
+- **Karar:** Olay → hedef ölçümünde pencere D−1 kapanışından D+1, D+5, D+20 kapanışına. Tabloda saat yok: gün içinde açıklanan karar aynı gün, kapanıştan sonra açıklanan ertesi gün fiyatlanır; ikisi de pencerede kalır. Bu tepki ölçümüdür, al-sat kuralı değil (olay gününün hareketi dahil); `sert_*` türlerinde aynı günkü birlikte hareket nedensellik kanıtı sayılmaz.
+- **İstatistik:** P(yükseliş | olay) taban orana karşı, kaydırma testi ile kümelenme düzeltmeli p'nin büyüğü, üç pencere için × 3. Getiri özeti ortanca (düzeltilmiş eski fiyatlarda ortalama anlamsız: THYAO'da 20 günlük ortalama %314 çıkıyordu). Keşif/doğrulama ayrımı yok (nadir olayda örnek yetmez); örnek dışı kontrol ileri test (G-425).
+- **Benzer gün:** 30 komşu, aralarında ≥ 20 iş günü. Her sonuçla birlikte yöntem kontrolü döner (geçmiş tarihlerde aynı yöntemin yön isabeti, "hep çoğunluk yönü"ne karşı). 12.12 gerçek veri ölçümü: 6 hedefin hiçbirinde naif tahmini geçemedi. Arayüz (G-424) bunu sonucun yanında göstermeli; "benzer günlerde şöyle oldu" cümlesi karnesiz yazılmaz.
+
+## 2026-12-12 · Vela.exe'den Adiutorius.exe'ye geçiş yolu (G-414)
+
+- **Karar:** Her sürüm `Adiutorius.exe` ile birlikte aynı dosyanın `Vela.exe` adlı kopyasını da yayımlar. Kurulu eski program güncellemeyi `Vela.exe` adında aradığı için bu kopyayı indirir; kopya eski yerinden (`Programs\Vela`) açılınca kendini `Programs\Adiutorius`'a kurar, "Adiutorius" kısayolunu ekler, "Vela" kısayolunu siler, yeni yerden ilk açılışta eski program klasörünü kaldırır (içinde bilinmeyen dosya varsa klasör kalır).
+- **Veri:** `%LOCALAPPDATA%\Vela` (yoksa daha eski `StratejiLab`) açılışın en başında, günlük dosyası açılmadan önce, klasör olarak bütün halde `Adiutorius` adını alır (öğe öğe birleştirme yok: SQLite ve WebView2 deposu yarım taşınmasın). Kilitliyse 5 kez denenir; yine olmazsa o açılışta eski klasör kullanılır, taşıma sonraki açılışta denenir. Yeni klasörde sadece günlük ve konum notu varsa onlar eskiye eklenip taşınır; gerçek veri iki yerde birden varsa hiçbirine dokunulmaz. Hiçbir şey silinmez ya da üzerine yazılmaz. Yedek klasörü "Vela yedekleri" bir kez "Adiutorius yedekleri" adını alır.
+- **Neden:** Tek seferlik ad değişikliğinde kullanıcı hiçbir şey yapmadan yeni ada geçsin ve verisi kaybolmasın. `Vela.exe` kopyası, kurulu programların çoğu yeni ada geçince (birkaç hafta) kaldırılabilir.
+
+## 2026-12-12 · Testler GitHub'da parçalara bölünür; sembol kontrolü her öneride değil her gün (G-430)
+
+- **Bölme:** `VELA_TEST_PARCASI="i/n"` (tests/conftest.py) toplanan testleri sırayla n parçaya dağıtır; `test.yml` proje testlerini 2, tarayıcı testlerini 3 makinede çalıştırır. Neden: testler işlemciye bağlı (4 çekirdek dolu), tek tek hızlandırılacak büyük bir test yok (en yavaşı ~7 sn, toplamın %1'i); depo herkese açık olduğu için ek makine ücretsiz. Yerelde ayar yokken bütün testler çalışır.
+- **Yapılmadı:** stratejiyi testlerde `spawn` yerine `fork`/`forkserver` ile çalıştırmak (~%15 kazanç). Program Windows'ta `spawn` kullanıyor; testler başka yoldan çalışırsa o yol sınanmamış kalır, çok iş parçacıklı süreçte `fork` da yeni ara sıra düşmeler getirir.
+- **Testler arası sızıntı:** tarayıcı testlerinin sunucusu oturum boyunca açık ve dosya yollarını istek anındaki ortamdan okuyor. Sayfa kapanırken giden istek sonraki testin ortamında işlenebiliyordu. `RunningServer.wait_idle` her testin sonunda süren istek kalmayana kadar bekler. Yeni tarayıcı testi yazarken ayrıca beklemeye gerek yok.
+- **Sembol kontrolü:** öneri tetikleyicisinden `src/vela/web/**` çıktı (neredeyse her öneride 6–17 dk çalışıyordu), zamanlama haftalıktan günlüğe çıktı. Bedeli: web katmanından gelen gerçek veri bozulması birleşmeden önce değil en geç ertesi sabah görünür. Mum/fiyat yolunu değiştiren öneride elle çalıştırılır.
+
+## 2026-12-12 · Soru kutusunda yapay zeka sadece sınıflar; sayıları ve cümleleri motor verir (G-424)
+
+- **Karar:** Tek soru kutusunda Gemini'nin işi soruyu çözmektir: kip (olay / hisse / durum), sabit katalogdan olay kodları ve (birden çok seri anılmışsa) hedef. Cevap metnini model yazmaz; ekrandaki cümleler motorun sayılarından sabit kalıplarla kurulur. Böylece "modelin yazdığı sayı motorla tutuyor mu" denetimine gerek kalmaz.
+- **Model yoksa:** Soru kural tabanlı çözülür (sadece hedefin adı ya da "ne etkiler" → hisse görünümü; "şu an", "güncel" gibi kelimeler → durum) ve bu ekranda söylenir. Olay sorusu modelsiz çözülmez; hisse görünümüne düşer.
+- **Hedef:** Kod BÜYÜK HARFLE ya da şirketin tam adı (G-153 kuralı), birkaç gündelik ad (dolar, altın, petrol, BIST) ya da listeden seçim. Model hedefi sadece soruda anılan seriler arasından seçebilir.
+- **Haber araması varsayılan kapalı:** Durum sorusu kutu işaretlenmeden arama yapmaz (ücretli, aylık sınıra sayılır); ölçülen olaylar her zaman gösterilir. Anahtar yoksa cevap yine gelir, hata cevabın içinde yazar.
+- **Deneme sayımı:** Ölçülen her olay sorusu (tür → hedef, gün başına bir kez) ve her hisse görünümü "olay" ailesiyle kayda girer; elle yazılan zincirlerin ailesini büyütmez.
+- **Eski bölümler:** Zincir, Derin arama, Sektör araması, Gemini önerisi, Sert hareketler, Kayıt "Gelişmiş" düğmesinin altında; seçim saklanır.
+
+## 2026-12-12 · Olay tahminleri ileri testte: sadece belirgin cevap yazılır, hüküm sonraki olaylardan gelir (G-425)
+
+- **Ne:** Soru kutusunda belirgin çıkan olay → hedef cevabı (en güçlü penceresiyle) kendiliğinden kayda girer; aynı olay + hedef + pencere bir kez yazılır. Ölçümde sadece başlangıçtan sonraki olaylar sayılır; yükselme sayısı kayıt anındaki taban orana karşı tek yönlü tam binom testiyle sınanır. `tutuyor`: p < 0,05; `tutmuyor`: 30 yeni olay birikti ve fark belirgin değil; yoksa `bekliyor`.
+- **Neden:** Geçmiş ölçüm aynı veriden seçildiği için iyimserdir (çok tür × pencere denenir, belirgin olan gösterilir); temiz sınama ancak cevaptan sonraki olaylarla olur. "Fark yok" cevabı bir tahmin değildir, yazılmaz. Olay seyrek olduğu için (yılda 6–7) 30 olay beklemeden de güçlü etki görülebilsin diye normal yaklaşım yerine tam binom kullanılır.
+- **Bilinen sınırlar:** (1) Hüküm yavaş gelir: 30 yeni olay 4–5 yıl. (2) Durum her bakışta yeniden hesaplanır; çok tahmin ve çok bakış varken bir kısmı şansla "tutuyor" görünür (tahmin başına %5'ten fazla), bu yüzden karnede sayı olarak gösterilir, tek tek kanıt sayılmaz. (3) 30 olayda orta büyüklükte gerçek bir etkinin (ör. %38'e karşı %54) yakalanma olasılığı yaklaşık yarıdır; `tutmuyor` "etki yok" değil "30 olayda görülemedi" demektir. (4) Taban oran kayıt anında dondurulur; taban kayarsa ölçüm de kayar.
+
+## 2026-12-12 · BoE ve BoJ faizi sadece nedensellik tablosunda; grafik göstergesi değil (G-426)
+
+- **Ne:** `veri/faiz/GBP.csv` ve `JPY.csv` BIS'ten kurulur ve `rates_fetch` ile güncellenir. Hizalı tabloya `faiz:GBP`, `faiz:JPY` olarak girer (`external.PANEL_RATES`, `external.policy_rate`); `external.available` ve `on_bars` bunları tanımaz.
+- **Neden:** (1) Kabul testi `tests/kabul/test_kabul_g135.py` `faiz:GBP`'yi "bilinmeyen dış seri" örneği olarak kullanıyor; kabul testleri değiştirilmez (`DERSLER.md`). (2) Seçilebilen seri listesine girseydi grafik göstergesi, reel faiz (Japonya TÜFE'si yok) ve çeviri işleri de gerekirdi; istenen şey olay geçmişiydi.
+- **Yan etki (bilerek):** `veri/faiz`'deki dosya nakit getirisinde de kullanılır. Londra (`.L`, `^FTSE`) ve Tokyo (`.T`, `^N225`) varlıklarında boşta nakit artık BoE / BoJ faizini kazanır; önceden "faiz verisi yok" notuyla 0 sayılıyordu. Bu, TRY / EUR / USD ile aynı davranıştır; bu varlıkların backtest sonuçları nakitte kalınan dönemler kadar yükselir (BoE faizi 2023–2024'te %5 civarı; BoJ 2024'e kadar yaklaşık 0).
+- **Bilinen sınırlar:** BIS bazı BoJ kararlarını yürürlük gününe yazar (olay günü bir iş günü geç). Örnek sayıları küçük: BoE 29 / 28, BoJ 8 / 6; hepsi "yetersiz". Toplantı takvimi 2026'dan önce yok: "sabit" türü geçmişte ölçülemez.
+
+## 2026-12-12 · Jeopolitik olay geçmişi GPR endeksinin sıçrama günlerinden; olay gününe hizalı, hafta gününe göre düzeltilmiş (G-427)
+
+- **Ne:** `jeopolitik:risk`, `jeopolitik:catisma`, `jeopolitik:tehdit` türlerinin geçmiş örnekleri, Caldara ve Iacoviello'nun günlük jeopolitik risk endeksinin (toplam, eylem, tehdit) kendi son bir yılının en uç %2'lik günlük sıçramasıdır (`sharp.TAIL`, `sharp.WINDOW`; `sert_*` türleriyle aynı kural). Gazete günü D'nin değeri D−1 iş gününe yazılır; her değer aynı hafta gününün önceki 52 değerinin medyanına oranlanır (`gpr.weekday_adjusted`, sadece geçmiş). Cevapta bu türlerin "vekil ölçü" olduğu yazılır (`events.proxy_note`).
+- **Neden:** (1) Yağız'ın seçimi (12.12): önce GPR, sonra GDELT. GPR tek küçük dosyadır (310 KB), 1999'dan beri vardır ve akademik olarak belgelidir; GDELT olay dosyaları onlarca GB'dir. (2) Olay gününe hizalama: olay tabanlı ölçüm "o gün ne oldu, hedef ne yaptı" diye sorar (pencere olaydan önceki kapanıştan başlar); gazete ertesi gün yazdığı için gazete gününe yazılsaydı tepki bir gün önce görünürdü. Denetim: 11 Eylül 2001 sıçraması 12 Eylül gazetesindedir. (3) Hafta günü düzeltmesi: düzeltmesiz tanımda 182 olayın 128'i pazartesiydi (cumartesi gazetesi az haber taşır, salı gazetesi normale döner); bu, olayı değil takvimi ölçerdi. z-skorlu sağlam bir seçenek de denendi (bilinen 11 şoktan 9'unu yakaladı, oran yöntemi 10'unu); daha basit olan seçildi. (4) Tanım fiyat etkisine bakılmadan sabitlendi; etki ölçümü sonra yapıldı (seçim yanlılığı olmasın diye).
+- **Bilerek:** Bu sütunlar "o gün bilinen değer" sözleşmesine uymaz (değer ertesi sabah, dosya bir haftaya kadar geç gelir). Bu yüzden `propose.EXTERNAL_PREFIXES`'e eklenmedi: zincir aramasına, soru kutusunun sütun listesine, strateji formülüne ve grafik göstergesine girmez; sadece olay kütüphanesi okur. İleri testte (G-425) jeopolitik bir tahminin yeni olayları veri geldikçe sayılır: dosya haftada bir yenilenir ve kurulu programa yeni sürümle girer (faiz ve makro dosyaları gibi).
+- **Bilinen sınırlar:** (1) Vekil ölçü: haber yoğunluğu sıçraması tek tek seçilmiş olay değildir; "eylem" endeksi savaş ile terör saldırısını ayırmaz. (2) Düzeltmeden sonra da pazartesi (47) ve cuma (42) fazlası var (gün başına 34 beklenir); cuma fazlası gürültüdür, olayların yaklaşık onda biri. (3) Kaynak geçmişi düzeltebilir; dosya her güncellemede yeniden kurulur. (4) Gerçek veride bu türlerin günlük yön olasılığına belirgin etkisi çıkmadı (99 ölçümde 2 tek başına belirgin, şansla beklenen 1,7); "etki yok" değil, "bu tanım ve bu örnekle (n ≈ 100–180) yaklaşık 12 puandan küçük fark görülemiyor" demektir. Büyüklük (getirinin boyu, oynaklık) ölçülmedi: motor yön olasılığını ölçer. (5) Kurulu programda son olaylar ancak yeni sürüm kurulunca görünür.
+
+## 2026-12-12 · Bulunan haberler kalıcı kayıtta; aynı hedef 24 saat içinde yeniden aranmaz (G-470)
+
+- **Ne:** Her haber araması `haber-kayit.jsonl`'a bir satır olarak eklenir ve silinmez. Önbellek (`guncel-durum.json`) takvim günü yerine aramadan sonraki 24 saat geçerlidir; cevap aramanın zamanını gösterir, "Yeniden ara" 24 saati beklemeden yeni arama yapar (aylık sınıra sayılır).
+- **Neden:** Yağız'ın isteği (12.12): bulunan haberler kayda geçsin, token harcanmasın, güncellik için tarih yazılsın. Takvim günü (UTC) kuralında 23:50 ve 00:10'daki iki soru iki arama harcıyordu; 24 saat kuralı bunu önler. Kalıcı kayıt ayrı dosyadır, çünkü önbellek süresi dolanı siler; kayıt ise ileride `sirket:*` ve `jeopolitik:yaptirim` gibi bugün geçmişi olmayan türlerin geçmişi olabilir.
+- **Saklanan:** aramanın zamanı (UTC), hedef, model, arama sorguları, kaynak adı ve bağlantıları; haber başına tür, başlık, modelin tek cümlelik özeti, haberin tarihi, kaynak adı. Haber metni saklanmaz (G-421 kuralı).
+- **Bilinen sınırlar:** (1) 24 saat içinde çıkan yeni haber kayıttan dönen cevapta görünmez; arama zamanı bu yüzden her cevapta yazar. (2) Kaynak bağlantıları Google'ın yönlendirme adresleridir ve zamanla çalışmaz olur; kalıcı olan kaynağın adıdır. (3) Kayıt YZ çıkarımıdır: yanlış sınıflanmış haber de kayda girer; olay kütüphanesine geçmiş olarak alınmadan önce doğruluk ölçülmelidir (kapsam dışı). (4) Tekilleştirme hedef + tür + haber tarihiyledir: aynı gün aynı türden iki ayrı haber tek satır görünür. (5) Kayıt hedefe özeldir: THYAO için bulunan TCMB haberi GARAN sorusunda yeniden aranır.
+
+## 2026-12-12 · Olay etkisinde ikinci ölçü: büyük hareket sıklığı; tanım sonuçlara bakılmadan sabitlendi (G-471)
+
+- **Ne:** Her olay türü → hedef ölçümünde yön yanında "büyük hareket" sıklığı da ölçülür. Büyük hareket: D−1 kapanışından D+gün kapanışına hareketin mutlak değeri, hedefin D'den önce bitmiş son 252 penceresinin en büyük %10'u içinde (`analog.BIG_TAIL`, `sharp.WINDOW`). Hükümler: "buyuk" / "kucuk" / "fark yok" / "yetersiz". Pencereler ve örnek sınırı (30) yönle aynıdır.
+- **Neden:** Yağız'ın seçimi (12.12). Jeopolitik ve faiz olaylarında yön ölçümü bir şey göstermedi (G-427); bu tür olayların yönü değil oynaklığı değiştirmesi akla yatkın bir varsayımdı ve ölçülmeden bilinemezdi.
+- **Tanım neden böyle:** (1) Eşik hedefin kendi son bir yılına göredir: sabit bir yüzde (ör. %3) sakin ve oynak hedefleri, sakin ve oynak dönemleri karıştırırdı; kayan eşikte taban oran her hedefte yaklaşık %10'dur ve oynak dönemde kümelenen olaylar tek başına "büyük" çıkmaz (test: 20 denemede en çok 2 yanlış alarm). (2) Eşik sadece bitmiş pencerelerden hesaplanır (gün + 1 kaydırma); tablonun başı tek başına aynı sonucu verir (test). (3) %10 ve üç pencere gerçek veriye bakılmadan seçildi ve sonra değiştirilmedi; ayarlanabilir yapılmadı (ayar = ek deneme).
+- **Şans düzeltmesi:** Tek soruda yön ve büyüklük ayrı ailelerdir (her biri üç pencere, Bonferroni × 3): büyüklüğün eklenmesi eski yön hükümlerini değiştirmez. Hisse görünümünde bütün tür × pencere × ölçü satırları tek Benjamini-Hochberg ailesidir (346 ölçüm). Bilinen yan etki: aileye çok sayıda gerçek büyüklük etkisi girince BH eşiği gevşer; gerçek veride yön bulguları azalmadı (ör. S&P 500'de 5 → 6, THYAO'da 3 → 4; kütüphane de bu arada büyüdü).
+- **Yanlış alarm denetimi:** Sıçramalı bir hedef (günlerin %2,5'inde ±%6) ve ilgisiz olaylarla 150 sahte tabloda p < 0,05 oranı: büyüklükte %4,3 / %3,3 / %2,7 (1 / 5 / 20 gün), yönde %4,7 / %3,0 / %2,0. Test nominal ya da tutucu.
+- **Gerçek veri (11.12 tablosu):** Jeopolitik risk / çatışma / tehdit: 9 hedef × 3 pencere × 3 tür = 81 ölçümün hiçbiri belirgin değil (tepki penceresinde ortalama %11,6–11,8, taban %10,6); n ≈ 100–180 ile yaklaşık 8 puandan küçük fark görülemez (tahmin). Faiz kararları: hepsi yetersiz. Sert piyasa hareketleri: hedef başına 6–12 tür belirgin, çoğu sadece tepki penceresinde (aynı gün birlikte hareket). Olay günü dışarıda bırakılınca da günlük büyük hareket oranı 5–10 gün boyunca tabanın yaklaşık iki katı kalıyor (VIX sert yükseliş → S&P 500: olay günü %73, sonraki günler %22–27, taban %10,5): bu bilinen oynaklık kümelenmesidir, yön bilgisi değildir; ekrandaki notta yazar.
+- **Bilinen sınırlar:** (1) Pencere olay gününü içerir: 5 ve 20 günlük "kalıcılık" olay gününün kendi hareketinden gelebilir; olay gününü dışarıda bırakan pencere eklenmedi (kapsam dışı). (2) "kucuk" hükmünün gücü düşüktür: taban %10 iken 100 örnekte sıfıra yakın oran gerekir. (3) Büyüklük tahminleri ileri testte yön tahminlerinden ayrı satırdır (`measure`); alanı olmayan eski satırlar yön sayılır. (4) Hisse görünümü süresi 0,5 sn'den yaklaşık 1,8 sn'ye çıktı (ölçüm sayısı iki katı).
+
+## 2026-12-12 · "Sonraki günler" penceresi D+1 kapanışında başlar ve kendi ailesinde düzeltilir (G-472)
+
+- **Ne:** Her olay türü → hedef ölçümüne ikinci bir bölüm eklendi (`after`): yön ve büyük hareket, D+1 kapanışından 1, 5 ve 20 işlem günü sonrasına. Olay günü (D) ve ertesi gün (D+1) bilerek dışarıdadır.
+- **Neden:** Yağız'ın seçimi (12.12). Tepki penceresi (D−1 → D+gün) olay gününün hareketini içerir; G-471'de "büyük hareket" bulgularının çoğu aynı gün birlikte hareketti ve "olay bilindikten sonra ne olur" sorusunu cevaplamıyordu.
+- **Neden D kapanışı değil D+1 kapanışı:** Tabloda saat yok. ABD seansındaki sert hareket ya da kapanıştan sonra açıklanan karar, daha erken kapanan borsalarda (BIST, Londra, Tokyo) ancak ertesi gün fiyatlanır; pencere D kapanışında başlasaydı bu ilk tepki "sonrası" sayılırdı. D+1 kapanışında ilk tepki her borsada bitmiştir; bu aynı zamanda en kısa tepki penceresinin (D−1 → D+1) bittiği yerdir, yani iki bölüm üst üste binmez. Bedeli: aynı saat dilimindeki olay–hedef çiftlerinde bir gün kaybedilir. Olayın saatine göre borsa bazında başlangıç kapsam dışı (olay başına saat verisi yok).
+- **Şans düzeltmesi:** Tek soruda sonraki günlerin altı ölçümü (iki ölçü × üç pencere) tek ailedir (Bonferroni × 6); hisse görünümünde sonraki günlerin bütün satırları kendi Benjamini-Hochberg ailesidir (`tests_after`). İlke: yeni ölçü eklemek eski cevapları değiştirmez (kayda yazılmış tahminler yeniden üretilebilir kalır). Denendi: tek ortak ailede (692 ölçüm) BIST 100, THYAO ve S&P 500'de birer yön bulgusu düşüyor, sonraki günlerde ise tepki ailesinin güçlü bulgularına yaslanan üç sınırda yön bulgusu çıkıyordu; ayrı ailede bunlar çıkmıyor.
+- **Tanım sonuçlardan önce mi:** Pencere başlangıcı (D+1), süreler (1 / 5 / 20) ve eşik (G-471 ile aynı %10) ölçümden önce seçildi. Açık not: G-471'de olay gününden sonraki günlerin günlük büyük hareket oranlarına bir tanı olarak bakılmıştı (oynaklık kümelenmesi görülmüştü); bu parçanın ölçüsü o tanıya göre ayarlanmadı.
+- **Gerçek veri (11.12 tablosu):** Yön: 6 hedefin hiçbirinde hiçbir olay türü belirgin değil. Büyük hareket: sadece sert piyasa günlerinden sonra (S&P 500: 6 tür, AAPL: 3, BIST 100: 2; THYAO, GARAN, altın: 0), hepsi en çok D+1 → D+2 penceresinde, oran %20–28 (taban %10). Tanı: bu oranın çoğu hedefin kendi oynaklık kümelenmesi. VIX sert yükselişi → S&P 500: olaydan sonra %26,1 (n = 165); olay yok ama S&P 500'ün kendisi tepki penceresinde sert oynamışsa %22,8 (n = 623). Hedef olay gününde sert oynamadıysa bile oran tabanın üstünde (S&P 500 sert düşüşü → BIST 100: %16,7, n = 138, taban %10,2; tek bakış, düzeltilmemiş). Jeopolitik: 3 tür × 9 hedef × 6 = 162 ölçümden 1'i belirgin (çatışma → Brent, sonraki 5 gün %21,1, taban %11,1, düzeltilmiş p = 0,027); 27 ayrı ailede %5 hata payıyla beklenen yanlış bulgu yaklaşık 1,4.
+- **Bilinen sınırlar:** (1) Sonraki günlerdeki büyük hareket, olayın değil oynak dönemin belirtisi olabilir (ortak neden); ekrandaki not bunu söyler; hedefin kendi oynaklığına göre düzeltilmiş karşılaştırma kapsam dışı. (2) 20 günlük pencerede olaylar seyreltildiği için örnek çoğu türde 60'ın altındadır. (3) İleri testte "sonraki" tahminler ayrı satırdır (`yon_sonra`, `buyukluk_sonra`); bir olay türü için en çok dört tahmin birikebilir. (4) Hisse görünümünün süresi hedef başına yaklaşık 1,9 sn.
+
+## 2026-12-12 · Seri listelerinde arama: liste kutusu kalır, önüne arama kutusu gelir (G-473)
+
+- **Ne:** Nedensellik sayfasındaki her seri listesinin (`<select>`) önüne küçük bir arama kutusu eklendi (`select-search.js`, `searchable(select)`). Yazdıkça eşleşmeyen seçenekler `hidden` olur, ilk eşleşen seçilir ve "change" olayı çıkar.
+- **Neden:** Yağız'ın isteği (12.12): liste 1.300'den fazla seri içeriyor, kaydırarak seçmek yavaş.
+- **Neden özel açılır menü değil:** Listeyi okuyan kod (`select.value`, "change" dinleyicileri, `setColumns`) ve tarayıcı testleri (`select_option`) hiç değişmeden çalışmaya devam eder; klavye ve ekran okuyucu davranışı tarayıcınınki olarak kalır. Bedeli: sonuçlar yazarken açılır liste olarak görünmez, seçilen seri liste kutusunda görünür; daralan listeyi görmek için kutuya tıklamak gerekir.
+- **Kurallar:** Arama hem görünen adda hem kodda yapılır; kelimelerin hepsi geçmelidir; Türkçe harfler ve büyük-küçük harf sadeleşir. Kodu ilk kelimeyle başlayan seçenek öne alınır ("thy" → THYAO; yoksa adında "thy" geçen ilk seri seçilirdi). Eşleşme yoksa seçim değişmez, kutu uyarı rengine döner. Liste yeniden doldurulunca (tablo yenilenince) arama silinir. Seçim başka yerden değişip seçili seri gizli kalmışsa (örnek soru, "Zincire aktar") ya da aramanın eşleşmesi yoksa, listeye gelindiğinde arama silinir ve bütün liste döner (kod incelemesi bulgusu).
+- **Bilinen sınırlar:** (1) `option.hidden` Chromium tabanlı görünümlerde (uygulamanın penceresi WebView2, tarayıcıda Chrome/Edge) çalışır; Safari gizlemeyi uygulamaz, orada sadece "ilk eşleşen seçilir" kısmı işler. (2) Kısa aramada ilk eşleşen istenen olmayabilir ("sp" → kodu SP ile başlayan ilk seri); doğrusu için birkaç harf daha ya da listeden seçim gerekir. (3) Başka sayfalardaki listelere eklenmedi.
+
+## 2026-12-12 · Haberden zincir: model kurar, motor etiketler; zincire olasılık verilmez (G-474)
+
+- **Ne:** Soru kutusunda ikinci düğme "Zincir kur". Yazılan gelişme (öncül) ve, arama açıksa, bulunan haberler Gemini'ye verilir; model en çok üç zincir kurar ve her zinciri ölçülebilir bir tahminle bitirir (seri, yön, 1 / 5 / 20 işlem günü). Motor her adımı etiketler ve adımın katalogda karşılığı varsa o olay türünün tahmin edilen serideki geçmiş etkisini ölçer (`news_chain.build`).
+- **Neden:** Yağız'ın asıl isteği (12.12): "Netanyahu'nun oylarının zayıfladığını, bu durumda savaşın sakinleşeceğini, sonucunda petrolün düşeceğini anlayabilen bir sistem". Kart seçimi: "Zincir + ileri puanlama".
+- **Neden zincir olasılığı yok:** Ara adımların (siyasi sonuçlar) geçmiş kaydı yok; olasılıkları bilinmediği için çarpım yapılamaz. Modelin yazacağı bir yüzde ölçüm gibi görünürdü ama uydurma olurdu; bu yüzden istemde sayı yazması yasak ve şemada olasılık alanı yok. Ekrandaki tek sayılar: ölçülen adımın geçmiş oranı ve tahminin taban oranı (hiçbir şey bilmeden o yönün sıklığı).
+- **"Ölçüldü" ne demek:** Sadece "bu olay türü olduğunda tahmin edilen seri geçmişte ne yaptı" (tahminin süresindeki tepki penceresi; `analog.event_effect`, tür içinde Bonferroni). Adımın gerçekleşeceğini ya da zincirin doğru olduğunu göstermez; not bunu söyler. Ölçülen (tür, seri) çifti olay sorusuyla aynı deneme kaydına bir kez yazılır.
+- **Neden kural tabanlı yedek yok:** Olay sorusunda model sadece sınıflar, yokluğunda kural çalışır. Zinciri ise ancak model kurabilir; cevap vermezse ya da biçime uymazsa hata döner, zincir uydurulmaz.
+- **Neden ayrı düğme:** Soru sınıflayıcısına dördüncü kip eklemek her soruda yanlış kipe düşme riskini artırırdı; zincir her seferinde bir model çağrısıdır ve kullanıcının isteğiyle başlamalı.
+- **Karşı senaryo:** İstem, zincirlerden birinin öncül doğru olsa da beklenen sonucun neden gerçekleşmeyebileceğini anlatmasını ister (zorunlu değil). Amaç tek yönlü ikna edici hikâyeyi dengelemek.
+- **Yeni olay türü `jeopolitik:yumusama`:** "Savaş sakinleşir" adımının ölçülebilmesi için. Tanım: toplam GPR serisinin kendi son bir yılının en uç %2'lik günlük düşüşü; bir sıçrama olayından sonraki üç iş günü içindeki düşüş sayılmaz (o, haber yoğunluğunun sönmesidir). Açık not: tanımdan önce ham sert düşüş günlerine bakılmıştı (yaklaşık %42'si bir sıçramanın 1–3 gün sonrasıydı; Brent'te 72 ölçümden hiçbiri belirgin değildi); "sönme" günlerinin çıkarılması o gözleme dayanır, sonuçları iyileştirmek için ayarlanmadı.
+- **Gerçek veri (11.12 tablosu):** Yatışma: 104 gün (2000-12 … 2026-07, yılda ortanca 4). Altı hedefte (Brent, BIST 100, S&P 500, altın, THYAO, USD/TRY) tepki ve sonraki gün pencerelerinin hiçbirinde belirgin fark yok; Brent 20 günde %55,2 yükseldi (n = 58), taban %54,7. Hisse görünümünde tür eklenince hedef başına ölçüm 346'dan 352'ye çıktı; altı hedefin beşinde eski hükümler aynı, THYAO'da sınırdaki bir bulgu (ABD büyümesi yükseldi → yön) düştü.
+- **Kod incelemesi düzeltmeleri:** Taban oran tahmin edilen yönün oranıdır (değişmeyen günler "düştü" sayılmaz); serinin geçmişi süreden kısaysa oran boş kalır (NaN cevabı bozuyordu); sadece haberlerden kurulan zincirde habere dayanmayan ilk adım "öncül" değil "YZ çıkarımı" etiketini alır.
+- **Bilinen sınırlar:** (1) Gerçek Gemini çağrısı denenmedi (bulutta anahtar yok); modelin şemaya uyumu ve zincir kalitesi Yağız'ın bilgisayarında görülecek. (2) İkna edici ama yanlış zincir riski: ara adımlar doğrulanamaz. (3) Geriye dönük sınama yapılamaz (model geçmişi bilir); yöntemin değeri ancak G-475'in ileriye dönük sayımıyla anlaşılır. (4) Yatışma türü zayıf bir vekildir: gerçek bir ateşkes ya da barış haberini ayırt etmez.
+
+## 2026-12-12 · Neden olayı o yönde gerçek bir hareket ister; yön listesi seriye göre adlandırılır (G-476)
+
+- **Ne:** `step.event` (getiri / fark olayı) artık uç dilim koşuluna ek olarak değerin o yönde gerçekten hareket etmesini ister (`value < 0` ya da `value > 0`). Zincir, Sektör araması ve Derin arama bölümlerinde nedenin yön listesi seçilen seriye göre adlandırılır.
+- **Neden:** Yağız sordu (12.12): "Neden'i ilk listeden seçiyoruz, sonraki listede sadece bu ikisi var". Bakınca hata çıktı: faiz ve aylık makro serilerinde fark çoğu gün sıfırdır, son bir yılın %10'luk dilimi de sıfır olur ve "değer ≤ eşik" koşulu değişmeyen her günü olay sayar. Gerçek tabloda TCMB faizi "sert düşüş": 2.983 günün 2.965'i, TÜFE: 6.777 günün 6.620'si. Bu serilerle kurulan zincirlerde neden "hemen her gün" olduğu için sonuç anlamsızdı.
+- **Neden böyle bir koşul:** Tek satırlık ve ilkesel: uç bir düşüş en azından bir düşüştür. Seri türüne göre ayrı kod yolu gerekmez; fiyat serilerinde eşik zaten sıfırdan uzaktır ve olay günleri değişmez (testi var; gerçek tabloda Brent 512 / 472, BIST 100 655 / 659 gün, önceki sayılarla aynı).
+- **Sonuç (gerçek tablo):** TCMB faizi 27 indirim / 18 artırım, Fed 11 / 21, ECB 11 / 12; TÜFE 154 düşüş / 157 yükseliş; ABD işsizliği 132 / 98. Faiz kararlarında örnek 30'un altında: zincirler çoğunlukla "yetersiz" çıkar; bu doğru cevaptır.
+- **Kayıttaki eski zincirler:** Nedeni basamaklı seri (faiz, makro) olan eski denemeler yeniden ölçüldüğünde yeni tanımı kullanır ve hükmü değişebilir; eski hükümleri zaten anlamsızdı. Nedeni fiyat serisi ya da takvim olayı olanlar etkilenmez.
+- **Etkilenmeyenler:** Olay kütüphanesi ve Soru kutusu (faiz ve makro türleri orada zaten değişim günlerinden kurulur); sert piyasa hareketleri ve jeopolitik türler (sürekli seriler).
+- **Bilinen sınırlar:** (1) Dış serilerin listedeki adı hâlâ kodudur ("faiz:TRY"). (2) Aylık makro serisinde "düştü" yeni açıklanan değerin öncekinden düşük olmasıdır; beklentiye göre sürpriz ölçülmez. (3) Kur gibi bazı fiyat serilerinin eski yıllarında değişmeyen günler çoksa uç dilim eşiği sıfıra yaklaşabilir; o günler artık olay sayılmaz (doğru davranış).
+
+## 2026-12-12 · Almanca arayüz: aynı sözlük düzeni, sabit finans terimleri (G-450)
+- **Karar:** Almanca, İngilizceyle aynı yöntemle gelir (metinler kodda Türkçe, `i18n/de.json` yerinde değiştirir). de.json
+  en.json ile birebir aynı anahtarları taşır; test eksik/fazla anahtarı yakalar, yeni İngilizce metin eklenince Almancası da gerekir.
+- **Terimler (tutarlılık testi var):** Backtest, Forward-Test, Rendite, Drawdown, Sharpe/Sharpe-Ratio, Deflated Sharpe,
+  Walk-Forward, KGV (F/K), KBV (PD/DD), Kennzahlen, Kausalität, Kette, Basisrate, Zufallskorrektur, Buy & Hold, Papierhandel,
+  Strategiewerkstatt, Marktübersicht, Einstellungen; hitap "du".
+- **Sayılar:** Almancada ayraçlar Türkçeyle aynı (1.234,5); sadece yüzde işareti boşlukla sona geçer ("44,8 %").
+- **Neden:** Ayrı bir çeviri altyapısı (i18next vb.) gerekmedi; mevcut yapı 3. dili tek dosya ve birkaç satırla taşıyor.
+
+## 2026-12-12 · Zincir tahminlerinin karnesi: sadece ana tahmin, üst üste binmeyen pencereler, sıkı kıyas (G-475)
+
+- **Karar:** Haberden kurulan her zincirin son tahmini kayda geçer, ama karneye sadece her cevabın ilk zinciri girer. Aynı seride bir öncekinin penceresi kapanmadan başlayan tahmin sayılmaz. Tutan sayısı, her tahminin kayıt anında dondurulan kıyasına (bütün geçmişin ve son beş yılın taban oranından yüksek olanı) karşı tek yönlü tam testle (Poisson-binom kuyruğu) sınanır. 30 ana tahminin süresi dolmadan hüküm verilmez.
+- **Neden:** (1) Modelden karşı senaryo da isteniyor; ikinci ve üçüncü zincir çoğu kez ana zincirin tersini söyler, hepsi sayılsa isabet kendiliğinden %50'ye çekilir ve hiçbir zaman fark görünmezdi. Bu yüzden istem modele zincirleri en olasıdan başlayarak sıralatır ve sıra kayda yazılır. (2) Aynı soruyu art arda sormak ya da her gün aynı seriye tahmin kurmak bağımsız kanıt üretmez; pencereler üst üste bindiği için aynı fiyat hareketi tekrar tekrar sayılırdı. (3) Sadece bütün geçmişin taban oranıyla kıyaslanınca yükselen piyasada hep "yukarı" diyen rastgele tahminler gerçek tabloda %12 "taban oranı geçiyor" çıkıyordu (beklenen en çok %5); yüksek olan oranla %4'e iniyor, rastgele yönde %1.
+- **Bilinen sınırlar:** Ayrı serilerin aynı günlerdeki pencereleri bağımsız sayılır; birlikte hareket eden serilerde (ör. S&P 500 ve BIST 100) p iyimser kalabilir. Ölçüm ertesi iş gününün kapanışında başladığı için haberin aynı gün fiyatlanan kısmı tahmine yazılmaz (bilerek: tahmin, yazıldığı gün görülen hareketle şişirilemesin). Değişmeyen fiyat "tutmadı" sayılır. Güç düşük: taban %50 iken 30 tahminde 20 isabet gerekir; gerçek isabet %60 ise fark %29, %70 ise %73 olasılıkla görünür. Aynı seride 5 günlük 30 ana tahmin yaklaşık 7 ay sürer; farklı serilere yayılırsa daha kısa.
+
+## 2026-12-12 · İleri test sekmesi yerine çapraz test; şans hesabı etkin sembol sayısıyla (G-540)
+- **Karar:** "İleri test" sekmesi arayüzden kalktı; yerine Strateji fikirleri'nin sağında "Çapraz test". Karne ve kağıt işlem ekranları silindi, sunucu kodu ve kayıtlar kaldı (Yağız kartı 12.12 16:39 UTC: "Arayüzden kaldır, veriyi sakla"). Açık kağıt takipleri `js/paper-background.js` ile arka planda yazılmaya devam eder. Zincir karnesi Nedensellik sayfasında zaten var.
+- **Şans hesabı:** Yenme ölçüsü toplu testle aynı (Sharpe > al-tut Sharpe). Aynı piyasadaki semboller bağımsız değil: tek yönlü binom, sembollerin günlük fazla getirilerinin ortalama korelasyonuyla küçültülmüş etkin sayıyla (n / (1 + (n − 1)ρ)) hesaplanır. Düz hesap (her sembol bağımsız) şansı olduğundan küçük gösterirdi.
+- **Keşif evreni:** Fikrin bulunduğu semboller sayılmaz (strateji onlara uydurulmuştu), ayrıca gösterilir. Sadece geliştirme dönemi; her sembol bir deneme olarak kaydedilir.
+
+## 2026-12-12 · Haber kaynağı: genel arama yerine haber sitelerinin RSS başlıkları, tek çağrıda ön eleme (G-477)
+
+- **Karar (Yağız):** Güncel haberler varsayılan olarak haber sitelerinin kendi RSS akışlarından okunur (CNBC, MarketWatch, Investing.com, Bloomberg HT, AA ekonomi). Gemini numaralı başlıkları tek çağrıda tarar ve önemli olanları sabit olay türlerine çevirir. Google aramalı yol (ücretli anahtar) seçenek olarak kalır.
+- **Neden:** Google araması ücretli anahtar ister ve arama başına sayılır; RSS ücretsizdir ve ücretsiz anahtarla çalışır. Kaynak seçimi kullanıcının elindedir (hangi sitelerin başlığı okunuyor belli). Sayfa kazınmaz: sadece sitenin kendi yayımladığı akış, sadece başlık, bağlantı ve zaman.
+- **Sınırlar:** (1) Tarama hedeften bağımsızdır (genel gündem); bir şirkete özel haber RSS'te çıkmayabilir, onun için Google yolu ya da şirket bildirimleri (KAP) gerekir. (2) Başlıktan türe çeviri YZ çıkarımıdır; haberin metni okunmaz (bağlantının okunması G-478). Başlık yanıltıcıysa tür de yanlış olur. (3) Akış adresleri bulut ortamından denenemedi; Investing.com otomatik istekleri engelleyebilir. Okunamayan kaynak arayüzde adıyla yazılır, diğerleri kullanılır. (4) Basın kaynakları başlık arşivine (`data/news.py` kaydı, saatlik gizli arşiv) eklenmedi: orası resmi kurum ve şirket bildirimleri içindir; basın başlıklarının arşivlenmesi ayrı bir karar ister. (5) API'de `news_source` verilmezse eski davranış (Google) sürer; arayüz varsayılan olarak "rss" gönderir.
+
+## 2026-12-12 · Önemli başlığın sayfası okunur, metin saklanmaz; sadece kaynağın kendi sitesi açılır (G-478)
+
+- **Karar (Yağız):** RSS taramasında önemli bulunan başlıkların ilk 5 tanesinin sayfası analiz anında açılır; düz metnin ilk 3.000 karakteri ikinci bir Gemini çağrısına gider ve olay türü ile tek cümlelik özet buna göre kesinleşir. Sayfa metni hiçbir yere yazılmaz (önbellek, haber kaydı, günlük).
+- **Neden:** Başlık çoğu kez yönü ya da büyüklüğü söylemez ("Faiz Oranlarına İlişkin Basın Duyurusu"); tür yanlış seçilirse geçmiş etki yanlış olay türünden okunur. 5 sınırı: ücretsiz anahtarda istem boyu (en çok ~15.000 karakter) ve bekleme süresi (sayfalar birlikte okunur, her biri en çok 15 sn).
+- **Güvenlik:** Bağlantılar dış kaynaktan gelir. Sadece http(s) ve akışın kendi sitesindeki (ya da alt alanındaki) adres açılır; yönlendirme de bu sitelerin dışına çıkamaz (yerel ağ adresine istek atılamaz). Sayfa metni istemde veri olarak işaretlidir; modelin cevabı yine sadece listedeki kodlar ve tek cümle özet olabilir.
+- **Sınırlar:** (1) Ücret duvarı aşılmaz: metin 200 karakterden kısaysa "okunabilir metin yok" sayılır ve başlıkla yetinilir (Bloomberg HT ve Investing'de sık olması beklenir; ölçülmedi). (2) Metin çıkarma basittir (`<article>` ya da `<p>`); betikle dolan sayfalar okunamaz. (3) Teyit çağrısı düşerse tarama düşmez, satırlar "sadece başlık" kalır. (4) Tarama başına Gemini çağrısı 1'den 2'ye çıkar (sayfa okunabildiyse). (5) Gerçek siteler bulut ortamından denenemedi; kaç sayfanın okunabildiği tarama satırında görünür.
+
+## 2026-12-12 · Üç bölüm: Sektör ve Makro tabloları tek düzeltme ailesi, en çok 12 olay türü (G-479)
+
+- **Karar (Yağız):** İlişki istatistiği → Soru üç hazır bölüme ayrılır: Sektör (kararlar ve haberler sektörleri nasıl etkilemiş), Makro (genel piyasa göstergeleri), Hisse (kullanıcının seçtiği hisse). Serbest soru kutusu ve zincir kipi kalır.
+- **Karar (Claude):** (1) Sektör ve Makro tablosunda bütün satırlar (olay türü × seri × 1/5/20 gün, yön ve büyüklük) tek Benjamini-Hochberg ailesidir; "sonraki günler" ölçümü ikinci ailedir (hisse görünümündeki kuralın aynısı, `stock_view._correct`). (2) Birlikte ölçülen olay türü en çok 12'dir (`sections.MAX_TYPES`); haberden çıkan türler önce gelir, sığmayanlar adıyla yazılır ve tek tek seçilebilir. (3) Sektör bölümü tek piyasa ister ("bütün piyasalar" seçeneği yok). (4) Bölümler haber için sadece RSS taramasını kullanır (hedefe bağlı Google araması burada anlamsız; arama sayacı harcanmaz). (5) Hisse bölümü soruyu yorumlamaz: kip "güncel durum" olarak zorlanır, model çağrılmaz; altına hisse görünümünün tamamı eklenir. (6) Bir serinin kendi sert hareketi o seriye karşı ölçülmez. (7) Her tablo deneme kaydına bir kez yazılır (aile "olay", kaynak bölüm adı, gün başına bir kez).
+- **Neden:** Tablo büyüdükçe şansa bağlı "belirgin" satır sayısı artar; satırları ayrı ailelere bölmek bunu gizler. 12 sınırı: gerçek tabloda 11 olay türü × 13 BIST sektörü 858 ölçüm ve 6 sn; 118 sektörün hepsi 7.748 ölçüm ve 48 sn sürdü ve düzeltme o boyutta küçük etkileri tamamen siler.
+- **Gerçek veride (12.12):** BIST 13 sektör × 11 olay türü: 15 belirgin satır. 13'ü dolar/TL sert yükselişidir: 13 sektörün hepsinde "büyük hareket" (aynı gün birlikte oynama), yön farkı yalnız Banka'da (yükselme %35,7, olağan %52,0, n=126). Kalan 2 satır Almanya güven verisi düşüşüdür (iş dünyası güveni → Gıda: %35,5, olağan %50,8, n=155; tüketici güveni → Holding: %42,8, olağan %55,7, n=159); açık bir mekanizması yok, şans ya da takvim çakışması olabilir (858 ölçümde düzeltmeden sonra beklenen yanlış bulgu payı %5). NYSE 27 sektör: 1.782 ölçümde belirgin satır yok. Makro: 522 ölçümde 3 belirgin (dolar/TL sert yükseliş → BIST 100 yükselme %37,5, olağan %53,9, n=128). Faiz kararı türleri n<30 olduğu için ölçülmez (TCMB indirimi n=29).
+- **Sınırlar:** (1) Aynı piyasanın sektörleri birlikte hareket eder; bir olayda birçok sektörün belirgin çıkması bağımsız kanıt değildir (not arayüzde yazar). (2) Belirgin çıkanların çoğu piyasa hareketi türleridir (dolar, VIX, petrol sert hareketi); haber türü olayların (şirket, jeopolitik) geçmiş örneği ya yoktur ya azdır. (3) Tepki penceresi olaydan önceki kapanıştan başlar: aynı gün birlikte hareket nedensellik kanıtı değildir. (4) Gerçek RSS taraması ve gerçek Gemini çağrısı bulut ortamından denenemedi.
