@@ -39,6 +39,11 @@ MAX_BYTES = 19_000_000
 TIMEOUT = 120
 
 
+class BadName(ValueError):
+    """İş adı `JOB_NAME` biçiminde değil (durum dosyası bozulmuş): bu ad hiçbir zaman okunamaz. Çağıran işi ölü sayar
+    ve satırlarını yeniden gönderir; geçici okuma hatalarından (bozuk cevap gövdesi de `ValueError`'dır) böyle ayrılır."""
+
+
 def _answer(entry: dict) -> dict:
     """Bir isteğin sonucu: `{"text", "finish", "counts"}` ya da `{"error"}` (metni olmayan cevap ücretlendiyse
     `counts` onda da vardır: deftere girer)."""
@@ -114,7 +119,7 @@ class Client:
         """İşin durumu: `{"state", "done", "answers": {anahtar: _answer}, "error"}`. `keys`: gönderilen anahtarlar,
         gönderildiği sırayla (anahtar taşımayan cevap sırasıyla eşlenir). Bitmemiş işin cevabı boştur."""
         if not JOB_NAME.fullmatch(name or ""):
-            raise ValueError(f"geçersiz batch iş adı: {str(name)[:80]!r}")
+            raise BadName(f"geçersiz batch iş adı: {str(name)[:80]!r}")
         try:
             data = json.loads(self._open(JOB_URL.format(name=name)))
         except LookupError as error:

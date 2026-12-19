@@ -5947,6 +5947,38 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Örnek girdi → çıktı:** `python -m vela.causal.wiki_log --klasor wiki --batch gonder --bas 2005-01-01` → özet `sent.jobs` 24, `sent.requests` ≈ 1.160; ertesi gün `--batch topla` → `collected.jobs` 24, yıl dosyaları yazılır, defter satırı `tier` "batch"
 
+## [x] G-821: Bekleyen ve eski sürüm başlıklar Batch API ile yeniden sınıflanır (Yağız 18.12)
+
+**Hedef:** Haber taramasında bekleyen (G-800) ve eski istem sürümünde kalan başlıklar canlı isteklerle değil Gemini Batch API ile sınıflanır (yarı fiyat): bir tarama işi gönderir, sonraki taramalar cevabı toplar. Yeni başlıklar Flex'te kalır (G-814). Önce G-815 bitmeli (batch istemcisi `research.batch`).
+
+**Bitme şartı (test):**
+- Gönderilen işin adı ve kapsadığı satırlar kayıt dalındaki bir dosyaya yazılır; cevap gelmeden çalışan tarama aynı satırları ne batch'e ne canlı isteğe gönderir (`tests/test_causal_headline_log.py::test_waiting_headlines_go_to_a_batch_job_and_are_asked_neither_live_nor_twice`, `::test_large_backlog_is_split_into_jobs_and_a_scan_sends_a_limited_number`)
+- Cevap toplanırken satırlar canlı yoldaki kurallarla yazılır (tür listesi, olay anahtarı, istem sürümü); cevabı gelmeyen ya da ölen işin satırları bekleyen olarak kalır ve yeniden gönderilir (`::test_batch_answers_are_written_by_the_live_rules_and_counted_once`, `::test_dead_batch_job_leaves_the_rows_waiting_and_they_are_sent_again`, `::test_answer_to_an_older_prompt_version_is_dropped_and_the_rows_are_sent_again`, `::test_rows_left_unanswered_twice_by_batch_are_asked_live`)
+- Batch gönderimi reddedilirse (sıra dolu, harcama sınırı) tam fiyatlı ya da Flex istek gönderilmez; satırlar bekler ve neden özete girer (`::test_refused_batch_submission_sends_no_live_request_and_says_why`, `::test_unreadable_batch_list_stops_reclassification_but_not_the_scan`)
+- İş listesi taramayı ve satırları kilitlemez: adı bozulmuş iş ölü sayılır ve satırları yeniden gönderilir; satırları bu arada sınıflanmış iş sessizce listeden çıkar; Batch servisine ulaşılamıyorsa tarama bir kez dener, yeni iş göndermez (`::test_job_with_a_name_that_can_never_be_read_is_dropped_and_its_rows_are_sent_again`, `::test_job_whose_rows_were_classified_meanwhile_is_dropped_quietly`, `::test_unreachable_batch_service_is_asked_once_per_scan_and_nothing_is_sent`, `tests/test_research_batch.py::test_bad_job_name_has_its_own_error_type_but_an_unparsable_status_does_not`; Wikipedia kaydında aynısı: `tests/test_causal_wiki_log.py::test_job_with_a_name_that_can_never_be_read_is_dropped_and_its_days_are_sent_again`, `::test_unreachable_batch_service_is_asked_once_per_run`)
+- Harcama defteri satırı katmanı "batch" taşır; özet gönderilen, toplanan ve bekleyen satır sayısını yazar (`::test_main_sends_waiting_headlines_to_batch_when_asked_and_bills_them_at_the_batch_price`)
+
+**Dokunulacak dosyalar:** `src/vela/causal/headline_log.py`, `tests/test_causal_headline_log.py`, `tests/test_causal_wiki_log.py` (sahte batch istemcisine `model` seçeneği), `tests/test_olu_kod.py` (`vela.research.batch` izni kalktı); kod incelemesinden sonra `src/vela/research/batch.py` (`BadName`), `src/vela/causal/wiki_log.py` (bozuk adlı iş, ulaşılamayan servis), `tests/test_research_batch.py`; vela-veri: `haber-olaylari.yml` (iş listesi dosyası "Kaydet" adımına, `HABER_BEKLEYEN`)
+
+**Kapsam dışı:** Yeni başlıkların sınıflanması (Flex, G-814); Wikipedia kaydı (G-815); ön filtre (G-816).
+
+**Örnek girdi → çıktı:** 1.735 bekleyen başlıkla `python -m vela.causal.headline_log --klasor kayit --katman flex --bekleyen batch` → özet `batch.sent` 1.735, `stale` 1.735; cevap geldikten sonraki tarama → `batch.collected` 1.735, `reclassified` 1.735, `stale` 0
+
+## [x] G-816: Açıkça ilgisiz başlıklar modele gönderilmez (ön filtre) (Yağız 18.12)
+
+**Hedef:** Spor, magazin, hava durumu, yaşam tarzı ve kültür-sanat başlıkları modele gitmez; kayıtta türsüz ve "elendi (filtre)" işaretiyle durur (silinmez; G-786'daki "her başlık genel kayıtta" kuralı bozulmaz). Wikipedia maddeleri görev boyu yüzünden G-822'ye ayrıldı.
+
+**Bitme şartı (test):**
+- Elenen başlık genel kayda girer, türü boştur, işareti "elendi (filtre)"dir; modele giden istemde ve önemli kayıtta yoktur (`tests/test_causal_headline_log.py::test_filtered_headline_is_stored_untyped_with_the_mark_and_never_reaches_the_model`); bekleyen ve eski sürüm satırlar da yeniden sorulmadan önce süzülür, canlı yolda ve batch'te (`::test_waiting_and_old_version_rows_are_filtered_before_they_are_asked_again`)
+- Kurallar tek dosyadadır (`veri/haber/on_filtre.csv`): bağlantının bölüm adı ve başlıktaki anahtar kelime; biçime uymayan kural reddedilir (`tests/test_causal_prefilter.py::test_url_section_and_title_keyword_name_the_topic_and_other_headlines_pass`, `::test_rule_file_with_an_unknown_topic_or_field_or_an_unfolded_pattern_is_refused`, `::test_repo_rule_file_covers_the_five_topics_and_lets_market_news_through`); kural dosyası okunamıyorsa tarama filtresiz sürer ve kırmızı biter (`tests/test_causal_headline_log.py::test_main_scans_without_the_filter_and_turns_red_when_the_rule_file_cannot_be_read`)
+- Ölçüm komutu, filtrenin mevcut kayıtta eleyeceği satır oranını ve modelin "önemli" dediklerinden eleyeceği oranı verir; ikincisi %1'i geçerse kırmızı biter (`::test_measure_gives_the_share_of_all_rows_and_of_the_rows_the_model_called_important`, `tests/test_causal_headline_log.py::test_main_filters_with_the_repo_rules_and_can_measure_them_on_the_record`). Gerçek arşivde (19.12, 7.488 satır): elenen 255 satır (%3,4); modelin önemli dediği 1.752 başlıktan 3'ü (%0,17)
+
+**Dokunulacak dosyalar:** `src/vela/causal/prefilter.py` (yeni), `veri/haber/on_filtre.csv` (yeni), `src/vela/causal/headline_log.py`, `tests/test_causal_prefilter.py` (yeni), `tests/test_causal_headline_log.py`
+
+**Kapsam dışı:** Wikipedia maddeleri (G-822); istemin değişmesi (G-817); elenenlerin programda gösterilmesi.
+
+**Örnek girdi → çıktı:** `prefilter.category("x", "https://www.aa.com.tr/tr/spor/super-lig/123")` → `"spor"`; `python -m vela.causal.headline_log --klasor kayit --filtre-olc` → `{"rows": 7488, "filtered": 255, "share": 0.0341, "important": 1752, "important_filtered": 3, "important_share": 0.0017, "ok": true, …}`
+
 ## [x] G-812: Gerçek oturumda istek azaltmanın maliyetini ve kalitesini ölç
 
 **Hedef:** G-811'in gerçek etkisi (maliyet ve hatalı aday oranı) Yağız'ın anahtarıyla iki gerçek oturumda ölçülüp yazılır. Önce G-808 ve G-811 bitmeli.

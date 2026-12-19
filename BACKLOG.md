@@ -135,36 +135,23 @@ Yağız'ın isteği: RSS akışları günde birkaç kez taransın, her başlık 
 
 ### Haber sınıflaması ve Gemini harcaması (Yağız 18.12)
 
-Yağız'ın sırası (gerekçe ve bilinen sınırlar `KARARLAR.md`, 19.12): A) Wikipedia doldurmasından önce bitecekler: G-813 (ayrı anahtar ve harcama defteri; bitti), G-814 (tarama Flex katmanında; bitti), G-815 (Wikipedia doldurması Batch API ile; bitti), G-821, G-816, G-817, G-818, G-819. B) Doldurma bir görev değil, çalıştırmadır: Yağız yeni projenin harcama sınırını koyunca önce bekleyen başlıklar sınıflanır, sonra Wikipedia kaydı 2005'ten doldurulur (batch). C) Sonra sırayla G-799, G-804, G-803, G-782. D) G-820 bağımsızdır. Her görev ayrı öneri; birleştirme Yağız'ın onayıyla. Yağız'ın 2. ve 4. maddesi görev boyu kuralı yüzünden bölündü (G-814 + G-815 + G-821, G-817 + G-818).
+Yağız'ın sırası (gerekçe ve bilinen sınırlar `KARARLAR.md`, 19.12): A) Wikipedia doldurmasından önce bitecekler: G-813 (ayrı anahtar ve harcama defteri; bitti), G-814 (tarama Flex katmanında; bitti), G-815 (Wikipedia doldurması Batch API ile; bitti), G-821 (bekleyen başlıklar Batch API ile; bitti), G-816 (ön filtre, haber başlıkları; bitti), G-822 (ön filtre, Wikipedia), G-817, G-818, G-819. B) Doldurma bir görev değil, çalıştırmadır: Yağız yeni projenin harcama sınırını koyunca önce bekleyen başlıklar sınıflanır, sonra Wikipedia kaydı 2005'ten doldurulur (batch). C) Sonra sırayla G-799, G-804, G-803, G-782. D) G-820 bağımsızdır. Her görev ayrı öneri; birleştirme Yağız'ın onayıyla. Yağız'ın 2. ve 4. maddesi görev boyu kuralı yüzünden bölündü (G-814 + G-815 + G-821, G-817 + G-818).
 
-## [ ] G-821: Bekleyen ve eski sürüm başlıklar Batch API ile yeniden sınıflanır
+## [ ] G-822: Wikipedia maddelerinde ön filtre: 2010 sonrası konu başlığı, eskilerde anahtar kelime
 
-**Hedef:** Haber taramasında bekleyen (G-800) ve eski istem sürümünde kalan başlıklar canlı isteklerle değil Gemini Batch API ile sınıflanır (yarı fiyat): bir tarama işi gönderir, sonraki taramalar cevabı toplar. Yeni başlıklar Flex'te kalır (G-814). Önce G-815 bitmeli (batch istemcisi `research.batch`).
-
-**Bitme şartı (test):**
-- Gönderilen işin adı ve kapsadığı satırlar kayıt dalındaki bir dosyaya yazılır; cevap gelmeden çalışan tarama aynı satırları ne batch'e ne canlı isteğe gönderir
-- Cevap toplanırken satırlar canlı yoldaki kurallarla yazılır (tür listesi, olay anahtarı, istem sürümü); cevabı gelmeyen ya da ölen işin satırları bekleyen olarak kalır ve yeniden gönderilir
-- Batch gönderimi reddedilirse (sıra dolu, harcama sınırı) tam fiyatlı ya da Flex istek gönderilmez; satırlar bekler ve neden özete girer
-- Harcama defteri satırı katmanı "batch" taşır; özet gönderilen, toplanan ve bekleyen satır sayısını yazar
-
-**Dokunulacak dosyalar:** `src/vela/causal/headline_log.py`, `src/vela/causal/scan_health.py` (gerekirse günlük sütunu), `tests/test_causal_headline_log.py`, `tests/test_olu_kod.py` (`vela.research.batch` izni kalkar); vela-veri: `haber-olaylari.yml` (iş listesi dosyası "Kaydet" adımına)
-
-**Kapsam dışı:** Yeni başlıkların sınıflanması (Flex, G-814); Wikipedia kaydı (G-815); ön filtre (G-816).
-
-**Örnek girdi → çıktı:** 1.735 bekleyen başlıkla `python -m vela.causal.headline_log --klasor kayit --katman flex` → özet `batch_sent` 1.735, `waiting` 1.735; cevap geldikten sonraki tarama → `batch_collected` 1.735, `waiting` 0
-
-## [ ] G-816: Açıkça ilgisiz başlıklar modele gönderilmez (ön filtre)
-
-**Hedef:** Spor, magazin, hava durumu, yaşam tarzı ve kültür-sanat başlıkları ve maddeleri modele gitmez; kayıtta türsüz ve "elendi (filtre)" işaretiyle durur (silinmez; G-786'daki "her başlık genel kayıtta" kuralı bozulmaz).
+**Hedef:** Wikipedia kaydında spor ve kültür-sanat maddeleri modele gitmez (2010 ve sonrasında sayfanın konu başlığıyla, başlıksız eski maddelerde `veri/haber/on_filtre.csv`'deki anahtar kelimelerle); madde kayıtta türsüz ve "elendi (filtre)" işaretiyle durur. G-816'dan ayrıldı (görev boyu); önce G-816 bitmeli, Wikipedia doldurmasından (Yağız'ın 6. adımı) önce bitmeli.
 
 **Bitme şartı (test):**
-- Elenen başlık genel kayda girer, türü boştur, işareti "elendi (filtre)"dir; modele giden istemde ve önemli kayıtta yoktur
-- Wikipedia'da 2010 ve sonrasının maddeleri sayfanın konu başlığıyla, daha eski maddeler ve haber başlıkları tek dosyadaki anahtar kelime listesiyle elenir
-- Ölçüm komutu, filtrenin mevcut kayıtta eleyeceği satır oranını ve modelin "önemli" dediklerinden eleyeceği oranı verir; gerçek arşivde ikincisi en fazla %1'dir (ölçülen sayılar `ILERLEME.md`'de)
+- Konu başlığı kural dosyasında olan madde (alan `wiki`: "Sports", "Arts and culture") isteme girmez; kayda türsüz, önemsiz ve `prefilter.MARK` işaretiyle yazılır
+- Başlıksız madde (eski sayfalar) kural dosyasındaki `baslik` kalıplarıyla elenir; başlığı olan madde sadece başlığına göre değerlendirilir
+- Eşzamanlı yol ve batch yolu aynı maddeleri eler; batch'te istem özeti (`_digest`) sadece sorulan maddeleri kapsar (kural dosyası gönderimle toplama arasında değişirse cevap atılır, gün yeniden gönderilir); bütün maddeleri elenen gün model çağrısı olmadan yazılır
+- `--bekleyen` çıktısı elenecek madde sayısını da verir (model çağrısı yok)
 
-**Dokunulacak dosyalar:** `src/vela/causal/` (filtre modülü), `veri/` (anahtar kelime listesi, tek dosya), `src/vela/causal/headline_log.py`, `src/vela/causal/wiki_log.py`, ilgili testler
+**Dokunulacak dosyalar:** `src/vela/causal/wiki_log.py`, `src/vela/causal/prefilter.py`, `veri/haber/on_filtre.csv`, `tests/test_causal_wiki_log.py`, `tests/test_causal_prefilter.py`
 
-**Kapsam dışı:** İstemin değişmesi (G-817); elenenlerin programda gösterilmesi.
+**Kapsam dışı:** Haber başlıkları (G-816); istemin değişmesi (G-817); gerçek kayıtta ölçüm (doldurmadan önce kayıt yok: oran ilk doldurma çalışmasının özetinden `ILERLEME.md`'ye yazılır).
+
+**Örnek girdi → çıktı:** 2015 sayfasında ";Sports" başlığı altındaki 3 madde + ";Armed conflicts and attacks" altındaki 5 madde → istemde 5 madde; kayıtta 8 satır, 3'ünün `model` sütunu "elendi (filtre)"
 
 ## [ ] G-817: Sabit test setiyle tür doğruluğu ölçülür; bilinen karışıklıklar istemde düzeltilir
 
