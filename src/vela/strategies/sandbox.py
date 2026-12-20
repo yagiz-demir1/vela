@@ -43,10 +43,26 @@ def _forbidden_attribute(attr: str) -> bool:
     return attr.startswith("to_") and attr not in ALLOWED_TO
 
 
+def _forbidden_import_part(name: str) -> bool:
+    """İçe aktarılan alt modül ya da ad yasak mı (G-907): `from pandas import read_csv`, `import numpy.f2py`,
+    `from statistics import __builtins__`. Fiyat niteliği `open` istisnası burada geçerli değildir."""
+    return name == "open" or name in FORBIDDEN_BUILTINS or _forbidden_attribute(name)
+
+
+def _check_import(module: str, names=()) -> None:
+    parts = module.split(".")
+    if parts[0] not in ALLOWED_IMPORTS:
+        raise ImportError(f"İzin verilmeyen içe aktarma: {parts[0]} (izinli: {', '.join(ALLOWED_IMPORTS)})")
+    bad = next((part for part in (*parts[1:], *names) if part != "*" and _forbidden_import_part(part)), None)
+    if bad is not None or "*" in names:
+        raise ImportError(f"İzin verilmeyen içe aktarma: {module}.{bad or '*'}")
+
+
 def safe_import(name, globals=None, locals=None, fromlist=(), level=0):
     """Strateji/gösterge kodunun `import`u: sadece ALLOWED_IMPORTS ve alt modülleri (G-907, çalışma anı koruması)."""
-    if level != 0 or name.split(".")[0] not in ALLOWED_IMPORTS:
-        raise ImportError(f"İzin verilmeyen içe aktarma: {name} (izinli: {', '.join(ALLOWED_IMPORTS)})")
+    if level != 0:
+        raise ImportError("İzin verilmeyen içe aktarma: bağıl içe aktarma")
+    _check_import(name, tuple(fromlist or ()))
     return __import__(name, globals, locals, fromlist, level)
 
 
@@ -54,9 +70,11 @@ _SAFE_BUILTIN_NAMES = (
     "abs", "all", "any", "bool", "dict", "enumerate", "filter", "float", "frozenset", "int", "isinstance", "len",
     "list", "map", "max", "min", "pow", "print", "range", "reversed", "round", "set", "slice", "sorted", "str",
     "sum", "tuple", "zip", "divmod", "hasattr", "callable", "iter", "next", "repr", "format", "chr", "ord", "hash",
+    "bytes", "complex", "issubclass",
     "True", "False", "None", "NotImplemented", "Ellipsis", "__build_class__",
     "Exception", "ValueError", "TypeError", "KeyError", "IndexError", "ZeroDivisionError", "ArithmeticError",
     "RuntimeError", "AttributeError", "StopIteration", "LookupError", "NameError", "ImportError",
+    "NotImplementedError", "AssertionError", "OverflowError",
 )
 
 
@@ -71,6 +89,7 @@ def safe_globals(**names) -> dict:
     safe["__import__"] = safe_import
     return {"__builtins__": safe, "__name__": "strateji", **names}
 
+
 def check_code(code: str) -> None:
     """Strateji kodunu ast ile denetler; izin verilmeyen içe aktarma veya ad varsa ValueError fırlatır."""
     try:
@@ -81,21 +100,19 @@ def check_code(code: str) -> None:
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
-                base = alias.name.split(".")[0]
-                if base not in ALLOWED_IMPORTS:
-                    raise ValueError(
-                        f"İzin verilmeyen içe aktarma: {base} (izinli: {', '.join(ALLOWED_IMPORTS)})"
-                    )
+                try:
+                    _check_import(alias.name)
+                except ImportError as exc:
+                    raise ValueError(str(exc)) from None
         elif isinstance(node, ast.ImportFrom):
-            if node.module is None:
+            if node.module is None or node.level:
                 raise ValueError(
                     f"İzin verilmeyen içe aktarma: bağıl içe aktarma (izinli: {', '.join(ALLOWED_IMPORTS)})"
                 )
-            base = node.module.split(".")[0]
-            if base not in ALLOWED_IMPORTS:
-                raise ValueError(
-                    f"İzin verilmeyen içe aktarma: {base} (izinli: {', '.join(ALLOWED_IMPORTS)})"
-                )
+            try:
+                _check_import(node.module, tuple(alias.name for alias in node.names))
+            except ImportError as exc:
+                raise ValueError(str(exc)) from None
         elif isinstance(node, ast.Name):
             if node.id in FORBIDDEN_NAMES or node.id in FORBIDDEN_BUILTINS or node.id.startswith("__"):
                 raise ValueError(f"İzin verilmeyen ad: {node.id}")

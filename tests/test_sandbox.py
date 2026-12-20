@@ -400,3 +400,23 @@ def test_run_strategy_code_cannot_read_a_file(tmp_path):
     secret.write_text("a\n1\n", encoding="utf-8")
     with pytest.raises(ValueError, match="İzin verilmeyen"):
         sandbox.run_strategy_code(_wrap(f"x = pd.read_csv({str(secret)!r})"), sample_prices(20))
+
+
+@pytest.mark.parametrize("line", [
+    "from pandas import read_csv", "from numpy import load, save", "from statistics import __builtins__ as b",
+    "import numpy.f2py", "import pandas.io.common", "from numpy.lib import npyio", "from pandas import *",
+    "from math import open",
+])
+def test_check_code_rejects_forbidden_import_forms(line):
+    """CodeRabbit (#514): içe aktarılan adlar ve alt modüller de denetlenir."""
+    with pytest.raises(ValueError, match="İzin verilmeyen içe aktarma"):
+        sandbox.check_code(line + "\n" + _wrap("pass"))
+
+
+def test_runtime_import_rejects_forbidden_names_and_submodules():
+    from vela.strategies.python_strategy import compile_strategy
+
+    for line in ("from statistics import __builtins__ as b", "from pandas import read_csv", "import numpy.f2py"):
+        with pytest.raises(ValueError, match="İzin verilmeyen içe aktarma"):
+            compile_strategy(line + "\n" + _wrap("pass"))
+    compile_strategy("from pandas import Series\nimport numpy.linalg\n" + _wrap("x = issubclass(bool, int)"))
