@@ -6411,3 +6411,18 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Kapsam dışı:** Depodaki fiyatları ya da strateji testinin verisini değiştirmek (`quality.clean_prices`); kalıcı sıçramaları düzeltmek.
 
 **Örnek girdi → çıktı:** `bad_days([100, 101, 102, 510, 103])` → `[4. gün]`
+
+## [x] G-888: [gemini] JavaScript kapalıyken uyarı metni göster (`<noscript>`)
+
+**Hedef:** `index.html` JavaScript kapalı tarayıcıda boş sayfa yerine "Adiutorius için JavaScript gerekir" uyarısını gösterir; metin yalnız İngilizcedir (Yağız 20.12: üç dil yerine tek İngilizce satır).
+
+**Bitme şartı (test):**
+- `tests/test_noscript_uyarisi.py` (yeni): `index.html` içinde `<body>` içinde tam bir `<noscript>…</noscript>` bloğu var; blok JavaScript kapalıyken çeviri betiği çalışmayacağı için **statik** tek İngilizce satır içerir ("Adiutorius" ve "JavaScript" geçer; Türkçe/Almanca satır yok).
+- Mevcut `tests/test_ceviri.py` yeşil kalır. `<noscript>` içindeki her satır `translate="no"` taşıyan bir öğede (ör. `<p translate="no">`) durur; böylece sözlük değişmez.
+- Önce test yazılıp başarısız görülür. `bash araclar/hizli_test.sh tests/test_noscript_uyarisi.py tests/test_ceviri.py tests/test_adiutorius_adi.py` yeşil.
+
+**Dokunulacak dosyalar:** `src/vela/web/static/index.html`, `tests/test_noscript_uyarisi.py`
+
+**Kapsam dışı:** CSS dosyaları, JS dosyaları, sayfanın başka bölümleri. Metin tek cümle olur; `<noscript>` içinde etiket (div, p) kullanılacaksa yeni sınıf adı verilmez (`tests/test_olu_css.py` sınıf bekçisi). Açılışta `<html lang>` ve `<title>` değişmez.
+
+**Örnek girdi → çıktı:** Tek `<p translate="no">` satırı: "Adiutorius needs JavaScript to be enabled in the browser." ("Vela" yazılmaz.)
