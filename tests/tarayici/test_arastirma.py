@@ -547,3 +547,44 @@ def test_settings_menu_opens_as_dropdown_overlay_and_sends_values(app):
     assert payload["cost_bps"] == 25
     assert payload["assumptions"]["cash"] == "none"
     assert app.problems == []
+
+
+def test_settings_labels_and_tooltips_in_all_languages(app):
+    cases = {
+        "tr": {
+            "trial_label": "Deneme sayısı",
+            "req_label": "Aday / istek",
+            "aria_label": "Her model isteğinde kaç aday",
+            "tooltip": "Yapay zekadan tek seferde istenen aday sayısı (5–10). Büyük sayı daha az istek ve daha az maliyet demektir; ama hatalı aday oranı artabilir. Toplam deneme sayısı değişmez.",
+            "forbidden": ["Bütçe", "İstek başına"],
+        },
+        "en": {
+            "trial_label": "Number of trials",
+            "req_label": "Candidates / request",
+            "aria_label": "How many candidates per model request",
+            "tooltip": "Number of candidates requested from AI at once (5–10). A larger number means fewer requests and lower cost, but the share of broken candidates may increase. The total number of trials does not change.",
+            "forbidden": ["Budget", "Per request"],
+        },
+        "de": {
+            "trial_label": "Anzahl der Versuche",
+            "req_label": "Kandidaten / Anfrage",
+            "aria_label": "Wie viele Kandidaten pro Modellanfrage",
+            "tooltip": "Anzahl der auf einmal von der KI angeforderten Kandidaten (5–10). Eine größere Zahl bedeutet weniger Anfragen und geringere Kosten, aber der Anteil fehlerhafter Kandidaten kann steigen. Die Gesamtzahl der Versuche ändert sich nicht.",
+            "forbidden": ["Budget", "Pro Anfrage"],
+        },
+    }
+    for lang, exp in cases.items():
+        app.page.goto(app.base_url)
+        app.page.evaluate("([k, v]) => localStorage.setItem(k, v)", ["vela.dil", lang])
+        open_research(app)
+        app.page.click("#arastirma-ayarlar-dugmesi")
+        settings_text = app.page.inner_text("#arastirma-ayarlar")
+        for bad in exp["forbidden"]:
+            assert bad not in settings_text
+        assert exp["trial_label"] in settings_text
+        assert exp["req_label"] in settings_text
+        tooltip = app.page.get_attribute("label:has(#arastirma-istek-basina)", "title")
+        assert tooltip == exp["tooltip"]
+        assert app.page.get_attribute("#arastirma-istek-basina", "aria-label") == exp["aria_label"]
+    app.page.evaluate("() => localStorage.removeItem('vela.dil')")
+    assert app.problems == []

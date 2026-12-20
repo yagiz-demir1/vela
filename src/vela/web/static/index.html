@@ -467,8 +467,8 @@
       <div class="arastirma-ayarlar-kapsayici">
         <button type="button" id="arastirma-ayarlar-dugmesi" class="dugme" aria-expanded="false" aria-controls="arastirma-ayarlar">Ayarlar</button>
         <div id="arastirma-ayarlar" class="arastirma-ayarlar-menusu" hidden>
-          <label class="alan-etiketi">Bütçe <input id="arastirma-butce" class="kucuk-kontrol sayi" type="number" min="1" max="100" step="1" value="40" aria-label="En fazla deneme"> deneme</label>
-          <label class="alan-etiketi" title="Bir model isteğinde istenen aday sayısı. Çok aday istemek istek sayısını ve maliyeti azaltır ama hatalı aday oranını artırabilir.">İstek başına <input id="arastirma-istek-basina" class="kucuk-kontrol sayi" type="number" min="5" max="10" step="1" value="10" aria-label="İstek başına aday"> aday</label>
+          <label class="alan-etiketi">Deneme sayısı <input id="arastirma-butce" class="kucuk-kontrol sayi" type="number" min="1" max="100" step="1" value="40" aria-label="Deneme sayısı"></label>
+          <label class="alan-etiketi" title="Yapay zekadan tek seferde istenen aday sayısı (5–10). Büyük sayı daha az istek ve daha az maliyet demektir; ama hatalı aday oranı artabilir. Toplam deneme sayısı değişmez.">Aday / istek <input id="arastirma-istek-basina" class="kucuk-kontrol sayi" type="number" min="5" max="10" step="1" value="10" aria-label="Her model isteğinde kaç aday"></label>
           <label class="alan-etiketi">Maliyet <input id="arastirma-maliyet" class="kucuk-kontrol sayi" type="number" min="0" max="500" step="1" value="10" aria-label="İşlem maliyeti (baz puan)"> bps</label>
           <span class="alan-etiketi"><button type="button" id="arastirma-varsayimlar" class="dugme" data-varsayim-ac title="Strateji panelindeki test varsayımlarıyla aynı seçim">⚙ Varsayımlar</button> <span id="arastirma-varsayim-ozeti" data-varsayim-ozeti></span></span>
         </div>
