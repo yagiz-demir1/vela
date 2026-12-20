@@ -403,9 +403,15 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .aday-tablosu tr.karsilastirma-satiri td { color: var(--soluk); font-size: 12px; padding-top: 0; border-top: 0; }
 .aday-tablosu tr.karsilastirma-satiri td:first-child { padding-left: 22px; }
 .karsilastirma-secimi { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 6px; }
-/* Araştırma ayarları yan yana dizilir: .ayar-satiri adı aşağıda gösterge penceresinin ızgarası için de kullanılıyor ve
-   o kural burayı da eziyordu (evren kutusu satırı kaplıyor, sayı kutuları sıkışıyordu). */
-#arastirma-ayarlar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 12px; }
+/* Araştırma ayarları açılır menüsü (G-901) */
+.arastirma-ayarlar-kapsayici { position: relative; display: inline-flex; }
+#arastirma-ayarlar {
+  position: absolute; top: calc(100% + 4px); left: 0; z-index: 100;
+  background: var(--panel); border: 1px solid var(--kenar); border-radius: 6px;
+  box-shadow: var(--golge); padding: 12px 14px;
+  display: flex; flex-direction: column; gap: 10px; min-width: 260px; font-size: 12px;
+  white-space: nowrap;
+}
 #arastirma-ayarlar[hidden] { display: none; }
 #arastirma-ayarlar select, #arastirma-ayarlar input[type="number"] { width: auto; }
 #arastirma-ayarlar .kucuk-kontrol.sayi { width: 56px; }
