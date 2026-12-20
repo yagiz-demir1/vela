@@ -233,17 +233,19 @@ Yağız 20.12 ekran görüntüleriyle istedi. Bölümler: A) izleme listesi (G-8
 
 ## [ ] G-906: Parametre arama: sınırları yükselt, başlamadan süre tahmini ve büyük arama uyarısı
 
-**Hedef:** Şimdiki sınırlar (parametre başına 50 değer, toplam 200 kombinasyon) yükselir (parametre başına 200 değer, toplam 5.000 kombinasyon); başlamadan önce tahmini süre gösterilir; büyük aramada uyarı çıkar. Yağız 20.12: "geriye dönük testin amacı zaten bunu yapabilmek".
+**Hedef:** Şimdiki sınırlar (parametre başına 50 değer, toplam 200 kombinasyon) yükselir (parametre başına 200 değer, toplam 5.000 kombinasyon); başlamadan önce tahmini süre gösterilir; uzun sürecek aramada başlatırken onay istenir ve onaylanan arama sayfa değişse de sürer. Yağız 20.12: "geriye dönük testin amacı zaten bunu yapabilmek"; "sınır üstünde 'çok uzun sürebilir, devam etmek istiyor musunuz' diye sorsun, evet derse sayfa değişse de devam etsin".
 
 **Bitme şartı (test):**
 - `tests/test_param_grid.py`'ye test: 200 değerli parametre ve 5.000 kombinasyon kabul edilir; 201 değer ya da 5.001 kombinasyon `ValueError` verir (mesajda sayılar yazar); sınırlar tek yerde sabittir (`MAX_VALUES`, `MAX_COMBOS` (mevcut adlar; `/api/strategy/sweep` testleri kendi 200 sınırında kalır, ayrı sabit gerekirse bölünür)). `tests/test_research_api*.py`'de sunucu sınırı aynı sabiti kullanır.
 - Önce kod okunup ölçülür: bir kombinasyonun sembol başına ortalama süresi (örnek: 1 sembol ve 25 sembolde, 20 kombinasyon) `ILERLEME.md`'ye yazılır; tahmin = kombinasyon × sembol × bu ölçüm (ölçüm, çalışırken de güncellenir: tamamlananlardan kalan süre).
 - `tests/tarayici/test_parametre_arama.py`'ye test: başlamadan önce "Tahmini süre: yaklaşık N dk" görünür ve aralık değişince güncellenir; 500'ün üstünde kombinasyonda sarı uyarı: "Çok kombinasyon denemek en iyisinin şansla iyi çıkma ihtimalini artırır; deflated Sharpe bütün adaylar için çıtayı yükseltir (araştırmadaki öteki adaylar dahil)." 500 ve altında uyarı yok; arama durdurulabilir ve o ana kadarki sonuçlar korunur (mevcut davranış, testle doğrulanır).
+- Onay: tahmini süre 5 dakikayı (sabit `UZUN_ARAMA_DK = 5`) ya da kombinasyon 500'ü aşınca "Aramayı başlat"a basınca sayfa içi onay penceresi (tarayıcı `confirm` değil) çıkar: "Bu arama yaklaşık N dk sürebilir (K kombinasyon × S sembol). Devam etmek istiyor musunuz?" Hayır: arama başlamaz, form korunur. Evet: arama başlar. Eşiğin altında onay sorulmaz.
+- Arka planda sürme: arama başladıktan sonra başka sayfaya ya da sekmeye geçilse de sunucuda çalışmayı sürdürür (iş parçacığı sayfaya bağlı değil); Parametre arama sayfasına dönünce Durum (kombinasyon i / N, kalan süre) ve sonuçlar kaldığı yerden görünür (`tests/tarayici/test_parametre_arama.py`: aramayı başlat, "← Grafik"e dön, bitene dek bekle, sayfaya dön: sonuç tamam; arama sayfa yenilenince de sürer). Çalışırken başka sayfada küçük "Parametre araması sürüyor i/N" göstergesi görünür ve tıklayınca sayfaya götürür.
 - Mevcut G-829/G-830 testleri (`max 200 combos` sınırına bağlı olanlar) yeni sabitle güncellenir; hiçbiri silinmez ya da zayıflatılmaz.
 
 **Dokunulacak dosyalar:** `src/vela/research/param_grid.py`, `src/vela/web/research_api.py`, `src/vela/web/static/js/param-search.js`, `src/vela/web/static/i18n/*.json`, `tests/test_param_grid.py`, `tests/test_research_api*.py`, `tests/tarayici/test_parametre_arama.py`
 
-**Kapsam dışı:** Deflated Sharpe hesabı, motor hızlandırma, sınırı kullanıcıya ayar yapmak, Strateji fikirleri'ndeki aday sınırı.
+**Kapsam dışı:** Deflated Sharpe hesabı, motor hızlandırma, uygulama kapanınca aramanın sürmesi (sunucu kapanırsa durur), sınırı kullanıcıya ayar yapmak, Strateji fikirleri'ndeki aday sınırı.
 
 **Örnek girdi → çıktı:** 25 sembol × 2.000 kombinasyon → "Tahmini süre: yaklaşık 40 dk" ve büyük arama uyarısı.
 
