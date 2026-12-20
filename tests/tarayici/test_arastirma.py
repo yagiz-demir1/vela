@@ -482,3 +482,65 @@ def test_own_code_source_loads_a_saved_strategy_and_tests_it(app):
     assert app.page.get_attribute('#arastirma-kaynak [data-kaynak="kendi"]', "aria-pressed") == "true"
     assert "Benim ortalamam" in app.page.input_value("#arastirma-kodu")
     assert app.problems == []
+
+
+def test_settings_menu_opens_as_dropdown_overlay_and_sends_values(app):
+    open_research(app)
+    button = app.page.locator("#arastirma-ayarlar-dugmesi")
+    settings = app.page.locator("#arastirma-ayarlar")
+    status = app.page.locator("#arastirma-durum")
+
+    assert not settings.is_visible()
+    assert button.get_attribute("aria-expanded") == "false"
+
+    status_y_before = status.bounding_box()["y"]
+
+    button.click()
+    assert settings.is_visible()
+    assert button.get_attribute("aria-expanded") == "true"
+
+    status_y_after = status.bounding_box()["y"]
+    assert status_y_before == status_y_after
+    position = app.page.evaluate("() => window.getComputedStyle(document.getElementById('arastirma-ayarlar')).position")
+    assert position in ("absolute", "fixed")
+
+    btn_box = button.bounding_box()
+    settings_box = settings.bounding_box()
+    assert settings_box["y"] >= btn_box["y"] + btn_box["height"] - 1
+
+    app.page.keyboard.press("Escape")
+    assert not settings.is_visible()
+    assert button.get_attribute("aria-expanded") == "false"
+
+    button.click()
+    assert settings.is_visible()
+    assert button.get_attribute("aria-expanded") == "true"
+    app.page.click("#arastirma-istegi")
+    assert not settings.is_visible()
+    assert button.get_attribute("aria-expanded") == "false"
+
+    button.click()
+    assert settings.is_visible()
+    app.page.fill("#arastirma-butce", "5")
+    app.page.fill("#arastirma-maliyet", "25")
+
+    app.page.click("#arastirma-varsayimlar")
+    app.page.wait_for_selector("#varsayim-penceresi", state="visible")
+    app.page.select_option("#varsayim-nakit", "none")
+    app.page.click("#varsayim-tamam")
+    app.page.wait_for_selector("#varsayim-penceresi", state="hidden")
+    assert settings.is_visible()
+
+    app.page.click("#arastirma-istegi")
+    assert not settings.is_visible()
+
+    app.page.fill("#arastirma-istegi", "Trend takip eden stratejiler bul")
+    app.page.select_option("#arastirma-evren", "Emtia")
+    with app.page.expect_request(lambda r: r.url.endswith("/api/research/start")) as req:
+        app.page.click("#arastirma-baslat")
+
+    payload = req.value.post_data_json
+    assert payload["budget"] == 5
+    assert payload["cost_bps"] == 25
+    assert payload["assumptions"]["cash"] == "none"
+    assert app.problems == []

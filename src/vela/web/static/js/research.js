@@ -637,10 +637,17 @@ export function openResearchCandidate(sessionId, candidateId) {
 
 export function setupResearchPage() {
   bindPageButton('arastirma', openPage);
+  function closeSettings() {
+    const settings = $('arastirma-ayarlar');
+    const settingsButton = $('arastirma-ayarlar-dugmesi');
+    if (settings) settings.hidden = true;
+    if (settingsButton) settingsButton.setAttribute('aria-expanded', 'false');
+  }
   onPageChange((now, previous) => {
     if (previous === 'arastirma') {
       stopPolling(); // sayfadan çıkınca yoklama durur
       setReportBig(false); // G-770: dönüşte aday tablosu ve üst kısım görünür olsun
+      closeSettings();
     }
   });
   $('arastirma-geri').addEventListener('click', () => showPage(null));
@@ -665,9 +672,25 @@ export function setupResearchPage() {
     th.addEventListener('click', () => sortBy(index));
   });
   const settingsButton = $('arastirma-ayarlar-dugmesi');
-  settingsButton.addEventListener('click', () => {
-    const settings = $('arastirma-ayarlar');
-    settings.hidden = !settings.hidden;
-    settingsButton.setAttribute('aria-expanded', String(!settings.hidden));
+  const settings = $('arastirma-ayarlar');
+  settingsButton.addEventListener('click', (event) => {
+    event.stopPropagation();
+    const open = settings.hidden;
+    settings.hidden = !open;
+    settingsButton.setAttribute('aria-expanded', String(open));
+  });
+  document.addEventListener('pointerdown', (event) => {
+    if (settings.hidden) return;
+    const modal = $('varsayim-penceresi');
+    if (modal && modal.open) return;
+    if (settings.contains(event.target) || settingsButton.contains(event.target)) return;
+    closeSettings();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !settings.hidden) {
+      const modal = $('varsayim-penceresi');
+      if (modal && modal.open) return;
+      closeSettings();
+    }
   });
 }
