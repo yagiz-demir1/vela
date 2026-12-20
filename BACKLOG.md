@@ -168,12 +168,12 @@ Gemini'ye verilecek işler bu başlığın altına `GOREV_SABLONU.md` biçiminde
 
 **Örnek girdi → çıktı:** `<meta name="description" content="Adiutorius: bir yatırım fikrinin geçmiş veride gerçekten işe yarayıp yaramadığını olasılıklarla ölçer. Alım-satım tavsiyesi vermez.">` (İngilizce yazılabilir; tek cümle, tırnak içinde çift tırnak yok.)
 
-## [ ] G-888: [gemini] JavaScript kapalıyken uyarı metni göster (`<noscript>`)
+## [x] G-888: [gemini] JavaScript kapalıyken uyarı metni göster (`<noscript>`)
 
-**Hedef:** `index.html` JavaScript kapalı tarayıcıda boş sayfa yerine "Adiutorius için JavaScript gerekir" uyarısını gösterir; metin üç dilde vardır.
+**Hedef:** `index.html` JavaScript kapalı tarayıcıda boş sayfa yerine "Adiutorius için JavaScript gerekir" uyarısını gösterir; metin yalnız İngilizcedir (Yağız 20.12: üç dil yerine tek İngilizce satır).
 
 **Bitme şartı (test):**
-- `tests/test_noscript_uyarisi.py` (yeni): `index.html` içinde `<body>` içinde tam bir `<noscript>…</noscript>` bloğu var; blok JavaScript kapalıyken çeviri betiği çalışmayacağı için **üç dili de statik olarak** içerir (Türkçe, English, Deutsch satırları; her biri "JavaScript" ve "Adiutorius" içerir).
+- `tests/test_noscript_uyarisi.py` (yeni): `index.html` içinde `<body>` içinde tam bir `<noscript>…</noscript>` bloğu var; blok JavaScript kapalıyken çeviri betiği çalışmayacağı için **statik** tek İngilizce satır içerir ("Adiutorius" ve "JavaScript" geçer; Türkçe/Almanca satır yok).
 - Mevcut `tests/test_ceviri.py` yeşil kalır. `<noscript>` içindeki her satır `translate="no"` taşıyan bir öğede (ör. `<p translate="no">`) durur; böylece sözlük değişmez.
 - Önce test yazılıp başarısız görülür. `bash araclar/hizli_test.sh tests/test_noscript_uyarisi.py tests/test_ceviri.py tests/test_adiutorius_adi.py` yeşil.
 
@@ -181,7 +181,7 @@ Gemini'ye verilecek işler bu başlığın altına `GOREV_SABLONU.md` biçiminde
 
 **Kapsam dışı:** CSS dosyaları, JS dosyaları, sayfanın başka bölümleri. Metin tek cümle olur; `<noscript>` içinde etiket (div, p) kullanılacaksa yeni sınıf adı verilmez (`tests/test_olu_css.py` sınıf bekçisi). Açılışta `<html lang>` ve `<title>` değişmez.
 
-**Örnek girdi → çıktı:** Üç `<p translate="no">` satırı: "Adiutorius'un çalışması için tarayıcıda JavaScript açık olmalıdır." / "Adiutorius needs JavaScript to be enabled in the browser." / "Adiutorius benötigt aktiviertes JavaScript im Browser." ("Vela" yazılmaz.)
+**Örnek girdi → çıktı:** Tek `<p translate="no">` satırı: "Adiutorius needs JavaScript to be enabled in the browser." ("Vela" yazılmaz.)
 
 ## [ ] G-889: [gemini] README'ye "Language" bölümü ekle
 
