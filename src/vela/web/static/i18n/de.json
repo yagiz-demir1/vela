@@ -36,7 +36,6 @@
     "Grafik türü": "Charttyp",
     "Heikin-Ashi": "Heikin-Ashi",
     "Heikin-Ashi mumları gerçek fiyat değildir: her mum kendi fiyatından ve bir önceki Heikin-Ashi mumundan hesaplanır (geleceğe bakmaz). Mum bilgisi ve göstergeler gerçek fiyatları kullanır.": "Heikin-Ashi-Kerzen sind keine echten Kurse: Jede Kerze wird aus ihren eigenen Kursen und der vorherigen Heikin-Ashi-Kerze berechnet (kein Lookahead). Kerzenlegende und Indikatoren verwenden echte Kurse.",
-    "Her mum kendi gününün kuruyla çevrilir (bütün geçmiş; saatlik mumda bir önceki günün kuru). Kur olmayan günde son bilinen kur kullanılır. Göstergeler çevrilmiş fiyattan hesaplanır; çizimler her para biriminde ayrı saklanır.": "Jede Kerze wird zum Wechselkurs ihres eigenen Tages umgerechnet (gesamte Historie; Stundenkerzen verwenden den Kurs des Vortags). An Tagen ohne Kurs wird der letzte bekannte Kurs verwendet. Indikatoren werden aus umgerechneten Kursen berechnet; Zeichnungen werden je Währung getrennt gespeichert.",
     "Izgara": "Raster",
     "Izgarayı göster": "Raster anzeigen",
     "Kendi parası": "Eigene Währung",
