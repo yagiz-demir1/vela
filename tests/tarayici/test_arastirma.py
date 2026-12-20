@@ -522,14 +522,17 @@ def test_settings_menu_opens_as_dropdown_overlay_and_sends_values(app):
     button.click()
     assert settings.is_visible()
     app.page.fill("#arastirma-butce", "5")
-    app.page.fill("#arastirma-maliyet", "25")
 
+    # Varsayımlar penceresi menünün içinden açılır; pencere açıkken menü kapanmaz. Sabit maliyet seçilince
+    # bps kutusu açılır (piyasaya göre maliyette kapalıdır).
     app.page.click("#arastirma-varsayimlar")
     app.page.wait_for_selector("#varsayim-penceresi", state="visible")
     app.page.select_option("#varsayim-nakit", "none")
+    app.page.select_option("#varsayim-maliyet", "fixed")
     app.page.click("#varsayim-tamam")
     app.page.wait_for_selector("#varsayim-penceresi", state="hidden")
     assert settings.is_visible()
+    app.page.fill("#arastirma-maliyet", "25")
 
     app.page.click("#arastirma-istegi")
     assert not settings.is_visible()
