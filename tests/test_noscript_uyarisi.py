@@ -1,7 +1,7 @@
 """G-888: JavaScript kapalı tarayıcı için `<noscript>` uyarısı.
 
-JavaScript kapalıyken çeviri betiği çalışmayacağı için uyarı metni üç dilde (Türkçe, English, Deutsch)
-statik olarak `index.html` içinde bulunur; her satır `translate="no"` taşır ki sözlük değişmesin.
+JavaScript kapalıyken çeviri betiği çalışmayacağı için uyarı metni İngilizce ve statik olarak
+`index.html` içinde bulunur; satır `translate="no"` taşır ki sözlük değişmesin.
 """
 
 import re
@@ -65,19 +65,17 @@ def test_body_has_single_noscript_block():
     assert len(body_blocks) == 1
 
 
-def test_noscript_contains_static_messages_in_three_languages():
+def test_noscript_contains_static_english_message():
     parser = _parse_noscript()
-    assert len(parser.paragraphs) == 3
-    texts = []
-    for attrs, text in parser.paragraphs:
-        assert attrs.get("translate") == "no"
-        assert "Adiutorius" in text
-        assert "JavaScript" in text
-        assert "Vela" not in text
-        texts.append(text)
-    assert any("açık olmalıdır" in text for text in texts), "Türkçe satır eksik"
-    assert any("enabled" in text for text in texts), "English satır eksik"
-    assert any("aktiviertes" in text for text in texts), "Deutsch satır eksik"
+    assert len(parser.paragraphs) == 1
+    attrs, text = parser.paragraphs[0]
+    assert attrs.get("translate") == "no"
+    assert "Adiutorius" in text
+    assert "JavaScript" in text
+    assert "enabled" in text
+    assert "Vela" not in text
+    assert "açık olmalıdır" not in text
+    assert "aktiviertes" not in text
 
 
 def test_noscript_adds_no_css_classes():
