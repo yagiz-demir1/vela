@@ -21,3 +21,9 @@ Plus listede yok. Kaynaklar: Gemini CLI `docs/resources/quota-and-pricing.md`, h
 ## C. Sohbetten kopyala-yapıştır (kurulumsuz)
 gemini.google.com'a ilgili dosyayı ve `GEMINI.md`'yi yapıştır, değişikliği iste, çıktıyı elle dosyaya koy.
 Kota sohbetin kotasıdır; ama test çalıştırmaz, dal/PR açmaz: yalnız küçük metin/çeviri işleri için.
+
+## Ücretsiz yardımcılar (kod yazmadan yardım)
+- **CodeRabbit:** GitHub'a bağlı; açılan PR'ları otomatik inceler ve yorum yazar. Yorum gelmezse PR'a `@coderabbitai review` yaz.
+- **GitHub Copilot (ücretsiz plan):** VS Code'a yerleşik; kod tamamlama ve sohbet için kullanılır.
+- **Antigravity (VS Code eklentisi):** Gemini'yi VS Code içinde çalıştırır. Gemini CLI'nin yerine geçmesi beklenen araç.
+- **Gemini CLI kişisel hesap:** Arama sonuçlarına göre Gemini CLI 18.06.2026 itibarıyla Antigravity CLI'ye geçiyor; bu bölümü kullanmadan önce güncel durumu kontrol et.
