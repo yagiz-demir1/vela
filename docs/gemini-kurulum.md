@@ -1,17 +1,21 @@
 # Gemini ile yan iş: kurulum (Yağız'ın bilgisayarında)
 
-Kurallar `GEMINI.md`'dedir. Önemli: **Google AI Plus** aboneliği Gemini CLI için "desteklenmeyen kademe"dir
-(resmî kota sayfası). "Google ile giriş" yine çalışır ama ücretsiz kademenin kotasını kullanır (günde ~1.000 istek,
-Code Assist Individual); Plus'a özel ek kota vermez. Jules'ta sınırlar: Ücretsiz 15, AI Pro 100, AI Ultra 300 görev/gün;
+Kurallar `GEMINI.md`'dedir. Kota notu: **Google AI Plus** aboneliği Gemini CLI için "desteklenmeyen kademe"ydi (resmî kota sayfası); Antigravity'nin kotası hesabın planına göre değişir, Plus'a özel ek kota varsayma. Jules'ta sınırlar: Ücretsiz 15, AI Pro 100, AI Ultra 300 görev/gün;
 Plus listede yok. Kaynaklar: Gemini CLI `docs/resources/quota-and-pricing.md`, https://jules.google/docs/usage-limits/
 
-## A. Gemini CLI (önerilen)
-1. Node.js 20+ kur (nodejs.org).
-2. `npm install -g @google/gemini-cli`
-3. Depo klasöründe `gemini` yaz; "Sign in with Google" seç, tarayıcıda hesabı seç.
-4. `GEMINI.md` ve `.gemini/settings.json` depoda hazır; ek ayar gerekmez. Kontrol: `gemini` içinde `/memory show`.
-5. İş ver: "BACKLOG.md'deki `[gemini]` görevini al, `GEMINI.md` kurallarıyla yap, dal + PR aç."
-   PR için `gh auth login` (GitHub CLI) gerekir.
+## A. VS Code + Antigravity eklentisi (kullanılan yol)
+Gemini CLI kişisel hesaplarda kapandı; Yağız'ın kullandığı yol VS Code'daki Antigravity eklentisidir.
+1. VS Code'u aç, Antigravity eklentisini kur ve Google hesabıyla giriş yap.
+2. Depo klasörünü aç (`File → Open Folder` → depo klasörü). `GEMINI.md` ve `AGENTS.md` kökte durur.
+3. PR için GitHub CLI giriş yapılmış olmalı: terminalde `gh auth login` (bir kez).
+4. Antigravity sohbetine şu cümleyi yapıştır (`G-xxx` yerine `BACKLOG.md`'deki `[gemini]` görev numarasını, `<konu>` yerine kısa bir dal adını yaz):
+
+```
+GEMINI.md'ye uy, BACKLOG'daki [gemini] G-xxx görevini yap, gemini/<konu> dalında PR aç, main'e yazma.
+```
+
+5. PR'ı Claude inceler; birleştirmeyi yalnız Yağız onaylar. Gemini kendi PR'ını birleştirmez.
+Not: Eski Gemini CLI (`npm install -g @google/gemini-cli`) kişisel hesapta artık çalışmaz; kullanma.
 
 ## B. Jules (jules.google, tarayıcıda)
 1. jules.google → Google ile giriş → GitHub'ı bağla → `yagiz-demir1/vela` seç.
@@ -25,5 +29,3 @@ Kota sohbetin kotasıdır; ama test çalıştırmaz, dal/PR açmaz: yalnız kü�
 ## Ücretsiz yardımcılar (kod yazmadan yardım)
 - **CodeRabbit:** GitHub'a bağlı; açılan PR'ları otomatik inceler ve yorum yazar. Yorum gelmezse PR'a `@coderabbitai review` yaz.
 - **GitHub Copilot (ücretsiz plan):** VS Code'a yerleşik; kod tamamlama ve sohbet için kullanılır.
-- **Antigravity (VS Code eklentisi):** Gemini'yi VS Code içinde çalıştırır. Gemini CLI'nin yerine geçmesi beklenen araç.
-- **Gemini CLI kişisel hesap:** Arama sonuçlarına göre Gemini CLI 18.06.2026 itibarıyla Antigravity CLI'ye geçiyor; bu bölümü kullanmadan önce güncel durumu kontrol et.

@@ -152,3 +152,47 @@ Yağız'ın sırası (gerekçe ve bilinen sınırlar `KARARLAR.md`, 19.12): A) W
 
 Gemini'ye verilecek işler bu başlığın altına `GOREV_SABLONU.md` biçiminde yazılır; görev adı `[gemini]` ile başlar,
 "Dokunulacak dosyalar" izinli alanda kalır (`GEMINI.md`). Görev yoksa Gemini iş almaz.
+
+## [ ] G-887: [gemini] Sayfaya `<meta name="description">` ekle
+
+**Hedef:** `index.html` sayfanın ne olduğunu anlatan bir `description` meta etiketi içerir (arama ve bağlantı önizlemeleri için).
+
+**Bitme şartı (test):**
+- `tests/test_meta_aciklama.py` (yeni): `index.html` `<head>` içinde tam bir `<meta name="description" content="...">` var; içerik 40–160 karakter, "Adiutorius" geçiyor, "Vela" kelimesi geçmiyor.
+- Mevcut `tests/test_ceviri.py` ve `tests/test_adiutorius_adi.py` yeşil kalır (`content` niteliği çeviri sözlüğüne girmez; ayrıca sözlük değişmez).
+- Önce test yazılıp başarısız görülür. `bash araclar/hizli_test.sh tests/test_meta_aciklama.py tests/test_ceviri.py tests/test_adiutorius_adi.py` yeşil.
+
+**Dokunulacak dosyalar:** `src/vela/web/static/index.html`, `tests/test_meta_aciklama.py`
+
+**Kapsam dışı:** CSS, JS, çeviri sözlükleri, `<title>`, `<html lang>`, sayfanın gövdesi.
+
+**Örnek girdi → çıktı:** `<meta name="description" content="Adiutorius: bir yatırım fikrinin geçmiş veride gerçekten işe yarayıp yaramadığını olasılıklarla ölçer. Alım-satım tavsiyesi vermez.">` (İngilizce yazılabilir; tek cümle, tırnak içinde çift tırnak yok.)
+
+## [ ] G-888: [gemini] JavaScript kapalıyken uyarı metni göster (`<noscript>`)
+
+**Hedef:** `index.html` JavaScript kapalı tarayıcıda boş sayfa yerine "Adiutorius için JavaScript gerekir" uyarısını gösterir; metin üç dilde vardır.
+
+**Bitme şartı (test):**
+- `tests/test_noscript_uyarisi.py` (yeni): `index.html` içinde `<body>` içinde tam bir `<noscript>…</noscript>` bloğu var; blok JavaScript kapalıyken çeviri betiği çalışmayacağı için **üç dili de statik olarak** içerir (Türkçe, English, Deutsch satırları; her biri "JavaScript" ve "Adiutorius" içerir).
+- Mevcut `tests/test_ceviri.py` yeşil kalır. `<noscript>` içindeki her satır `translate="no"` taşıyan bir öğede (ör. `<p translate="no">`) durur; böylece sözlük değişmez.
+- Önce test yazılıp başarısız görülür. `bash araclar/hizli_test.sh tests/test_noscript_uyarisi.py tests/test_ceviri.py tests/test_adiutorius_adi.py` yeşil.
+
+**Dokunulacak dosyalar:** `src/vela/web/static/index.html`, `tests/test_noscript_uyarisi.py`
+
+**Kapsam dışı:** CSS dosyaları, JS dosyaları, sayfanın başka bölümleri. Metin tek cümle olur; `<noscript>` içinde etiket (div, p) kullanılacaksa yeni sınıf adı verilmez (`tests/test_olu_css.py` sınıf bekçisi). Açılışta `<html lang>` ve `<title>` değişmez.
+
+**Örnek girdi → çıktı:** Üç `<p translate="no">` satırı: "Adiutorius'un çalışması için tarayıcıda JavaScript açık olmalıdır." / "Adiutorius needs JavaScript to be enabled in the browser." / "Adiutorius benötigt aktiviertes JavaScript im Browser." ("Vela" yazılmaz.)
+
+## [ ] G-889: [gemini] README'ye "Language" bölümü ekle
+
+**Hedef:** README'nin Usage kısmı, arayüz dilinin Ayarlar'dan nasıl değiştirileceğini ve seçimin nerede saklandığını anlatır.
+
+**Bitme şartı (test):**
+- `tests/test_readme_dil.py` (yeni): `README.md` içinde `### Language` başlığı var, `## Usage` ile `---` arasında duruyor; bölüm "Settings", "Language", "Türkçe", "English", "Deutsch", "browser" sözcüklerini ve varsayılan Türkçe arayüzdeki etiketleri ("Ayarlar" ve "Dil") içeriyor; bölüm 8 satırı geçmiyor.
+- Önce test yazılıp başarısız görülür. `bash araclar/hizli_test.sh tests/test_readme_dil.py tests/test_depo_duzeni.py` yeşil.
+
+**Dokunulacak dosyalar:** `README.md`, `tests/test_readme_dil.py`
+
+**Kapsam dışı:** README'nin başka bölümleri, `docs/`, uygulama kodu. README İngilizce yazılıdır; bölüm de İngilizce olur. Doğruluk için `src/vela/web/static/js/i18n.js` başlığındaki açıklama okunur (seçim bu tarayıcıda saklanır, değişince sayfa yeniden yüklenir, Türkçe varsayılandır).
+
+**Örnek girdi → çıktı:** `### Language` altında: "Open Settings → Language (in the default Turkish interface: Ayarlar → Dil) and choose Türkçe, English or Deutsch. The choice is saved in this browser and the page reloads. Turkish is the default." gibi 3–6 satır; `### Backtest` başlığından önce, `### Interface (web)` bölümünden sonra yer alır.
