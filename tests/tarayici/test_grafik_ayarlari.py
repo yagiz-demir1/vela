@@ -60,7 +60,6 @@ def test_currency_choice_is_kept_and_fx_pairs_are_not_converted(app):
 
 
 def test_currency_conversion_note_is_removed(app):
-    import json
     from vela.web.app import STATIC_DIR
 
     app.open("#THYAO.IS/1d")
@@ -70,9 +69,7 @@ def test_currency_conversion_note_is_removed(app):
     assert "Each candle is converted" not in panel_text
     assert "Jede Kerze wird zum Wechselkurs" not in panel_text
 
-    for lang in ("en", "de"):
-        dict_path = STATIC_DIR / "i18n" / f"{lang}.json"
-        with open(dict_path, encoding="utf-8") as f:
-            data = json.load(f)
-        assert not any("Her mum kendi gününün kuruyla" in k for k in data)
+    for lang in ("en", "de"):  # sözlüğün bütün bölümlerinde (exact, scoped, patterns) karşılığı yok
+        text = (STATIC_DIR / "i18n" / f"{lang}.json").read_text(encoding="utf-8")
+        assert "Her mum kendi gününün kuruyla" not in text
     assert not app.problems, app.problems
