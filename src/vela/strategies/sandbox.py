@@ -17,6 +17,60 @@ ALLOWED_IMPORTS = ("math", "statistics", "numpy", "pandas")
 FORBIDDEN_NAMES = ("__import__", "eval", "exec", "open", "compile", "importlib")
 ALLOWED_ATTRIBUTES = ("open",)  # f.open (açılış fiyatı) bir nitelik; open() çağrısı yine yasak (G-103 düzeltmesi)
 
+# G-907: kod dosya okuyamasın, yazamasın, kum havuzundan kaçamasın. Bu yerleşikler ad olarak da kullanılamaz.
+FORBIDDEN_BUILTINS = ("getattr", "setattr", "delattr", "globals", "locals", "vars", "breakpoint", "input", "help",
+                      "exit", "quit", "memoryview", "dir", "type", "object", "super", "classmethod", "staticmethod",
+                      "property")
+# pandas/numpy'nin dosyaya dokunan ya da modül içine açılan nitelikleri. `read_*` ve `to_*` (izinli `to_*` dışında)
+# ayrıca reddedilir; `to_string` ve `to_markdown` dosya yolu da aldığı için izinli değildir.
+FORBIDDEN_ATTRIBUTES = frozenset((
+    "load", "loads", "save", "savez", "savez_compressed", "savetxt", "loadtxt", "genfromtxt", "fromfile", "tofile",
+    "fromregex", "memmap", "open_memmap", "dump", "dumps", "DataSource", "HDFStore", "ExcelWriter", "ExcelFile",
+    "ctypeslib", "f2py", "io", "lib", "testing", "os", "sys", "compat", "util", "_config", "builtins",
+))
+ALLOWED_TO = frozenset(("to_numpy", "to_list", "to_frame", "to_dict", "to_series", "to_datetime", "to_numeric",
+                        "to_timedelta", "to_period", "to_timestamp", "to_pydatetime", "to_offset", "to_flat_index"))
+
+
+def _forbidden_attribute(attr: str) -> bool:
+    """Nitelik adı yasak mı (G-907): alt çizgili adlar, dosya okuyan/yazan adlar, modül kapıları."""
+    if attr in ALLOWED_ATTRIBUTES:
+        return False
+    if attr.startswith("_") or attr in FORBIDDEN_NAMES or attr in FORBIDDEN_ATTRIBUTES:
+        return True
+    if attr.startswith("read_"):
+        return True
+    return attr.startswith("to_") and attr not in ALLOWED_TO
+
+
+def safe_import(name, globals=None, locals=None, fromlist=(), level=0):
+    """Strateji/gösterge kodunun `import`u: sadece ALLOWED_IMPORTS ve alt modülleri (G-907, çalışma anı koruması)."""
+    if level != 0 or name.split(".")[0] not in ALLOWED_IMPORTS:
+        raise ImportError(f"İzin verilmeyen içe aktarma: {name} (izinli: {', '.join(ALLOWED_IMPORTS)})")
+    return __import__(name, globals, locals, fromlist, level)
+
+
+_SAFE_BUILTIN_NAMES = (
+    "abs", "all", "any", "bool", "dict", "enumerate", "filter", "float", "frozenset", "int", "isinstance", "len",
+    "list", "map", "max", "min", "pow", "print", "range", "reversed", "round", "set", "slice", "sorted", "str",
+    "sum", "tuple", "zip", "divmod", "hasattr", "callable", "iter", "next", "repr", "format", "chr", "ord", "hash",
+    "True", "False", "None", "NotImplemented", "Ellipsis", "__build_class__",
+    "Exception", "ValueError", "TypeError", "KeyError", "IndexError", "ZeroDivisionError", "ArithmeticError",
+    "RuntimeError", "AttributeError", "StopIteration", "LookupError", "NameError", "ImportError",
+)
+
+
+def safe_globals(**names) -> dict:
+    """Strateji ve gösterge kodunun `exec` ortamı (G-907): kısıtlı yerleşikler + verilen adlar.
+
+    AST denetimi (`check_code`) asıl korumadır; bu, denetim atlatılsa bile `open`, `eval`, `getattr` gibi
+    yerleşiklerin ve izinsiz `import`un çalışma anında da olmamasını sağlar."""
+    import builtins
+
+    safe = {name: getattr(builtins, name) for name in _SAFE_BUILTIN_NAMES}
+    safe["__import__"] = safe_import
+    return {"__builtins__": safe, "__name__": "strateji", **names}
+
 def check_code(code: str) -> None:
     """Strateji kodunu ast ile denetler; izin verilmeyen içe aktarma veya ad varsa ValueError fırlatır."""
     try:
@@ -43,11 +97,11 @@ def check_code(code: str) -> None:
                     f"İzin verilmeyen içe aktarma: {base} (izinli: {', '.join(ALLOWED_IMPORTS)})"
                 )
         elif isinstance(node, ast.Name):
-            if node.id in FORBIDDEN_NAMES:
+            if node.id in FORBIDDEN_NAMES or node.id in FORBIDDEN_BUILTINS or node.id.startswith("__"):
                 raise ValueError(f"İzin verilmeyen ad: {node.id}")
         elif isinstance(node, ast.Attribute):
             # f.open açılış fiyatıdır (G-085): nitelik olarak serbest; dosya açan open(...) çağrısı yukarıda yasak.
-            if node.attr in FORBIDDEN_NAMES and node.attr not in ALLOWED_ATTRIBUTES:
+            if _forbidden_attribute(node.attr):
                 raise ValueError(f"İzin verilmeyen ad: {node.attr}")
 
 

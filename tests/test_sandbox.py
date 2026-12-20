@@ -189,7 +189,7 @@ SIMPLE = '@strateji(ad="Basit", parametreler={"esik": 105})\ndef basit(f, g, p):
 # Kullanıcı kodu modül durumunu değiştirir; bir sonraki çalıştırma bunu görmemeli (süreç tek kullanımlık).
 DIRTY = ('import pandas as pd\n@strateji(ad="Kirli")\ndef kirli(f, g, p):\n    pd.vela_izi = 1\n'
          '    return f.close > 0, f.close < 0\n')
-CHECK = ('import pandas as pd\n@strateji(ad="Bak")\ndef bak(f, g, p):\n    iz = getattr(pd, "vela_izi", 0)\n'
+CHECK = ('import pandas as pd\n@strateji(ad="Bak")\ndef bak(f, g, p):\n    iz = 1 if hasattr(pd, "vela_izi") else 0\n'
          '    return f.close > 0 if iz == 0 else f.close < 0, f.close < 0\n')
 
 
@@ -338,3 +338,65 @@ def test_stale_extra_processes_are_dropped_when_environment_changes(monkeypatch)
         process.join(timeout=5)
         assert not process.is_alive()
     sandbox.stop_standby()
+
+
+# --- G-907: strateji kodu dosya okuyamaz, yazamaz, kod çalıştıramaz ---------------------------------------------
+
+def _wrap(line: str) -> str:
+    return f"@strateji(ad='t')\ndef s(f, g, p):\n    {line}\n    return f.close > 0, f.close < 0"
+
+
+DANGEROUS = [
+    'x = pd.read_csv("a")', 'x = pd.read_pickle("a")', 'x = pd.read_parquet("a")', 'x = np.load("a")',
+    'np.save("a", f.close)', 'np.savetxt("a", [1])', 'x = np.fromfile("a")', 'f.close.to_csv("a")',
+    'f.close.to_pickle("a")', 'f.close.to_string("a")', 'f.close.values.tofile("a")', 'f.close.values.dump("a")',
+    'x = pd.HDFStore("a")', 'x = pd.ExcelWriter("a")', 'x = np.DataSource()', 'x = pd.io', 'x = np.lib',
+    'x = ().__class__', 'x = f.__dict__', 'x = f._y', 'x = getattr(f, "close")', 'setattr(f, "x", 1)',
+    'delattr(f, "x")', 'x = globals()', 'x = locals()', 'x = vars()', 'x = __builtins__', 'breakpoint()',
+    'x = input()', 'x = __name__',
+]
+
+
+@pytest.mark.parametrize("line", DANGEROUS)
+def test_check_code_rejects_file_access_and_escapes(line):
+    with pytest.raises(ValueError, match="İzin verilmeyen"):
+        sandbox.check_code(_wrap(line))
+
+
+@pytest.mark.parametrize("line", [
+    "x = f.close.to_numpy()", "x = f.close.tolist()", "x = f.close.to_list()", 'x = pd.to_datetime(["2024-01-02"])',
+    'x = pd.to_numeric(["1"])', "x = f.close.to_frame()", "x = f.open > f.close", "x = np.where(f.close > 0, 1, 0)",
+])
+def test_check_code_still_allows_normal_strategy_code(line):
+    sandbox.check_code("import math\nimport numpy as np\nfrom pandas import Series\n" + _wrap(line))
+
+
+def test_compiled_code_has_no_dangerous_builtins_even_without_the_ast_check():
+    """AST denetimi atlatılsa bile (doğrudan compile_strategy) çalışma anında tehlikeli yerleşikler yoktur."""
+    from vela.strategies.python_strategy import compile_strategy
+
+    for name in ("open", "getattr", "eval", "exec", "compile", "globals", "vars", "input", "breakpoint"):
+        with pytest.raises(ValueError, match="(not defined|tanımlı değil)"):
+            compile_strategy(f"x = {name}\n" + _wrap("pass"))
+    for module in ("os", "sys", "subprocess", "importlib", "builtins"):
+        with pytest.raises(ValueError, match="(İzin verilmeyen içe aktarma|import)"):
+            compile_strategy(f"import {module}\n" + _wrap("pass"))
+    strat = compile_strategy("import math\nimport numpy as np\nfrom pandas import Series\n" + _wrap("x = abs(-1)"))
+    assert strat.name == "t"
+
+
+def test_compiled_indicator_has_no_dangerous_builtins_either():
+    from vela.indicators.custom import compile_indicator
+
+    code = "x = {}\n@gosterge(ad='g')\ndef g(f, g, p):\n    return f.close\n"
+    with pytest.raises(ValueError, match="(not defined|tanımlı değil)"):
+        compile_indicator(code.format("open"))
+    with pytest.raises(ValueError, match="(İzin verilmeyen içe aktarma|import)"):
+        compile_indicator("import os\n" + code.format("1"))
+
+
+def test_run_strategy_code_cannot_read_a_file(tmp_path):
+    secret = tmp_path / "gizli.csv"
+    secret.write_text("a\n1\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="İzin verilmeyen"):
+        sandbox.run_strategy_code(_wrap(f"x = pd.read_csv({str(secret)!r})"), sample_prices(20))

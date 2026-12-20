@@ -106,7 +106,9 @@ def compile_indicator(code: str) -> CustomIndicator:
             return f
         return decorator
 
-    env = {"gosterge": gosterge, "pd": pd, "np": np}
+    from vela.strategies.sandbox import safe_globals  # G-907: kısıtlı yerleşikler
+
+    env = safe_globals(gosterge=gosterge, pd=pd, np=np)
 
     try:
         exec(code, env)

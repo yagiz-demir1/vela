@@ -164,7 +164,9 @@ def compile_strategy(code: str) -> PythonStrategy:
             return f
         return decorator
 
-    env = {"strateji": strateji, "pd": pd, "np": np}
+    from vela.strategies.sandbox import safe_globals  # G-907: kısıtlı yerleşikler
+
+    env = safe_globals(strateji=strateji, pd=pd, np=np)
 
     try:
         exec(code, env)
