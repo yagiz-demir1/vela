@@ -440,3 +440,11 @@ Gözlemler:
 - Neden sadece tablo: depodaki fiyatlar strateji testinin de verisidir; onları değiştirmek ayrı karar ister. İstatistik (İlişki istatistiği, olay kütüphanesi) tablodan okur.
 - Geleceğe bakmama istisnası: hata ancak ertesi gün anlaşılır. ×3 sıçrayıp ertesi gün geri dönen gerçek fiyat neredeyse yoktur; seçim yanlılığı ihmal edilebilir. Tablo belgesinde yazılı.
 - Tahvil getirileri (^IRX, ^FVX, ^TNX, ^TYX) hiç boşaltılmaz (oran sıfıra yakın getiride anlamsız; G-882 ile aynı liste, `panel.YIELD_SYMBOLS`).
+
+## 19.12: Gemini yan işleri `GEMINI.md` kurallarıyla, her iş ayrı `[gemini]` PR'ı
+
+- Yağız 19.12: Claude kotası bitince Gemini (CLI / Jules) yan iş yapsın; AGENTS.md'yi yeniden yazmak yerine `GEMINI.md` `@AGENTS.md`'yi içe alır ve sınırları ekler (daha kısıtlayıcı olan geçerli).
+- İzinli: arayüz/tasarım, i18n en/de, README/rehber metni, küçük bağımsız ekran. Yasak: `causal`, `data`, `research`, `engine`, `validation`, vela-veri, test zayıflatma, `main`'e yazma. Neden: bu alanlar ölçüm doğruluğunu taşır, hatayı geç fark ederiz.
+- PR'lar "en fazla 4 eş zamanlı iş" sınırına sayılır; açık Claude işinin dosyasına dokunulmaz; birleştirme Claude incelemesi ve Yağız'ın kartıyla.
+- `.gemini/settings.json` `context.fileName` = `["GEMINI.md","AGENTS.md"]` (Gemini CLI resmî ayarı).
+- Doğrulanan sınır: Google AI Plus, Gemini CLI'da desteklenmeyen kademe (Google ile giriş ücretsiz kotayı kullanır); Jules sınırları Ücretsiz 15 / Pro 100 / Ultra 300 görev. Jules `GEMINI.md`'yi okumaz, `AGENTS.md`'yi okur: görev metnine eklenir. AGENTS.md'ye yönlendirme satırı eklemek öneri olarak Yağız'a bırakıldı (ajan AGENTS.md'yi değiştiremez).
