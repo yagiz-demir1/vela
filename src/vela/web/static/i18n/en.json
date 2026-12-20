@@ -36,7 +36,6 @@
     "Grafik türü": "Chart type",
     "Heikin-Ashi": "Heikin-Ashi",
     "Heikin-Ashi mumları gerçek fiyat değildir: her mum kendi fiyatından ve bir önceki Heikin-Ashi mumundan hesaplanır (geleceğe bakmaz). Mum bilgisi ve göstergeler gerçek fiyatları kullanır.": "Heikin-Ashi candles are not real prices: each candle is computed from its own prices and the previous Heikin-Ashi candle (no lookahead). The candle legend and indicators use real prices.",
-    "Her mum kendi gününün kuruyla çevrilir (bütün geçmiş; saatlik mumda bir önceki günün kuru). Kur olmayan günde son bilinen kur kullanılır. Göstergeler çevrilmiş fiyattan hesaplanır; çizimler her para biriminde ayrı saklanır.": "Each candle is converted at its own day's exchange rate (full history; hourly candles use the previous day's rate). On days without a rate the last known rate is used. Indicators are computed from converted prices; drawings are saved separately per currency.",
     "Izgara": "Grid",
     "Izgarayı göster": "Show grid",
     "Kendi parası": "Own currency",

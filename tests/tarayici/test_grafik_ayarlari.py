@@ -57,3 +57,19 @@ def test_currency_choice_is_kept_and_fx_pairs_are_not_converted(app):
     with app.page.expect_response(lambda r: "/api/candles" in r.url and "USDTRY" in r.url and "currency" not in r.url):
         app.page.goto(app.base_url + "#USDTRY=X/1d")
     assert not app.problems, app.problems
+
+
+def test_currency_conversion_note_is_removed(app):
+    from vela.web.app import STATIC_DIR
+
+    app.open("#THYAO.IS/1d")
+    app.page.click("#grafik-ayarlari-dugmesi")
+    panel_text = app.page.inner_text("#grafik-ayarlari")
+    assert "Her mum kendi gününün kuruyla" not in panel_text
+    assert "Each candle is converted" not in panel_text
+    assert "Jede Kerze wird zum Wechselkurs" not in panel_text
+
+    for lang in ("en", "de"):  # sözlüğün bütün bölümlerinde (exact, scoped, patterns) karşılığı yok
+        text = (STATIC_DIR / "i18n" / f"{lang}.json").read_text(encoding="utf-8")
+        assert "Her mum kendi gününün kuruyla" not in text
+    assert not app.problems, app.problems
