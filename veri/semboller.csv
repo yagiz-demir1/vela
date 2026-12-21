@@ -924,7 +924,7 @@ HSX.L,Hiscox,ftse,LSE,GBP,hisse,Sigorta,FTSE100,Europe/London
 HWDN.L,Howdens Joinery,ftse,LSE,GBP,hisse,Perakende,FTSE100,Europe/London
 HSBA.L,HSBC,ftse,LSE,GBP,hisse,Banka,FTSE100,Europe/London
 ICG.L,ICG,ftse,LSE,GBP,hisse,Finansal hizmetler,FTSE100,Europe/London
-IGG.L,IG Group,ftse,LSE,GBP,hisse,Finansal hizmetler,FTSE100,Europe/London
+IGG.L,IG Group,ftse,LSE,GBP,hisse,Finansal hizmetler,,Europe/London
 IHG.L,IHG Hotels & Resorts,ftse,LSE,GBP,hisse,Turizm,FTSE100,Europe/London
 IMI.L,IMI,ftse,LSE,GBP,hisse,Makine,FTSE100,Europe/London
 IMB.L,Imperial Brands,ftse,LSE,GBP,hisse,Tütün,FTSE100,Europe/London
@@ -978,6 +978,7 @@ VOD.L,Vodafone Group,ftse,LSE,GBP,hisse,Telekomünikasyon,FTSE100,Europe/London
 WEIR.L,Weir,ftse,LSE,GBP,hisse,Makine,FTSE100,Europe/London
 WTB.L,Whitbread,ftse,LSE,GBP,hisse,Turizm,FTSE100,Europe/London
 WPP.L,WPP,ftse,LSE,GBP,hisse,Medya,FTSE100,Europe/London
+AMC.L,Airtel Mobile Commerce,ftse,LSE,GBP,hisse,Finansal hizmetler,FTSE100,Europe/London
 285A.T,Kioxia Holdings,nikkei,TSE,JPY,hisse,Yarı iletken,N225,Asia/Tokyo
 4062.T,Ibiden,nikkei,TSE,JPY,hisse,Elektronik parça,N225,Asia/Tokyo
 6479.T,Minebea Mitsumi,nikkei,TSE,JPY,hisse,Elektronik parça,N225,Asia/Tokyo
