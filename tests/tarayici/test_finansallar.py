@@ -1,5 +1,8 @@
 """G-090, G-091, G-092: Finansallar sekmesinin tarayıcı testleri (sahte veriyle)."""
 
+import math
+from datetime import date, timedelta
+
 
 
 def test_financials_tab_switching_and_address(app):
@@ -200,27 +203,167 @@ def test_no_summary_cards_or_period_buttons_for_index(app):
 # --- G-102: grafikler ve bilgi kutuları -----------------------------------------------------------
 
 def wait_charts(app):
-    app._wait("() => document.querySelectorAll('#hasilat-grafigi rect.cubuk').length > 0", None, 20_000,
-              "Finansal grafikler çizilmedi")
+    app._wait("() => document.querySelectorAll('#egilim-grafikler path.egilim').length > 0", None, 20_000,
+              "Oran grafikleri çizilmedi")
 
 
-def test_revenue_and_free_cash_flow_charts(app):
+def fake_history(app):
+    """Sahte kaynakta pay sayısı yok (F/K hesaplanmaz): 6 yıllık dolu oran geçmişi, FAVÖK'süz."""
+    days = [str(date(2020, 11, 27) + timedelta(days=i)) for i in range(0, 2192)]
+    wave = [round(20 + 5 * math.sin(i / 60), 3) for i in range(len(days))]
+    empty = [None] * len(days)
+    series = {"fk": wave, "peg": [round(v / 20, 3) for v in wave], "pddd": [round(v / 5, 3) for v in wave],
+              "fd_favok": empty, "favok_marj": empty, "brut_marj": [26.1] * len(days), "net_marj": wave,
+              "revenue": [690e9] * len(days), "net_income": [227e9] * len(days), "free_cash_flow": [80e9] * len(days)}
+    app.page.route("**/api/financials/history?*", lambda route: route.fulfill(json={
+        "available": True, "symbol": "THYAO.IS", "source": "Sahte", "currency": "TRY", "note": None, "dates": days,
+        "series": series}))
+
+
+def test_ratio_history_from_the_real_endpoint(app):
     app.open("#THYAO.IS/finansallar")
     wait_charts(app)
-    assert app.page.is_visible("#finansal-grafikler")
-    assert app.page.locator("#hasilat-grafigi rect.cubuk").count() == 6  # 2022–2024, hasılat ve net kâr
-    assert app.page.locator('#hasilat-grafigi rect.cubuk[data-seri="Net kâr"]').count() == 3
-    assert app.page.inner_text("#hasilat-birim") == app.page.inner_text("#finansal-birim")  # tabloyla aynı birim
-    labels = app.page.locator("#nakit-grafigi text.deger").all_text_contents()
-    assert labels == ["40", "65", "80"]  # serbest nakit akışı, milyar
-    # Sağdaki ölçek: zeminde 0, tepede en büyük değeri kapsayan sayı.
-    assert app.page.locator("#nakit-grafigi text.olcek").all_text_contents() == ["0", "20", "40", "60", "80"]
-    assert app.page.inner_text("#nakit-notu") == ""  # eksik yıl yok
+    assert app.page.locator('#egilim-grafikler [data-panel="tutar"] path.egilim').count() == 3
+    assert app.problems == []
 
+
+def test_ratio_history_charts(app):
+    """G-923: çubuk grafiklerin yerine oranların zaman içindeki değişimi (6 panel)."""
+    fake_history(app)
+    app.open("#THYAO.IS/finansallar")
+    wait_charts(app)
+    titles = app.page.locator("#egilim-grafikler figcaption strong").all_inner_texts()
+    assert titles == ["F/K", "PEG (F/K ÷ kâr büyümesi)", "PD/DD", "FD/FAVÖK", "Hasılat, net kâr, serbest nakit", "Marjlar"]
+    pe = app.page.locator('#egilim-grafikler [data-panel="fk"]')
+    assert "ortancası" in pe.inner_text() and "daha düşük olduğu günler: %" in pe.inner_text()
+    assert pe.locator("line.ortanca").count() == 1
+    totals = app.page.locator('#egilim-grafikler [data-panel="tutar"]')
+    assert totals.locator("path.egilim").count() == 3
+    assert "milyar ₺" in totals.inner_text() and "Hasılat 690" in totals.inner_text().replace("\n", " ")
+    # FAVÖK sahte veride yok: çizgisi boş, değeri "–".
+    assert "Bu aralıkta değer yok." in app.page.inner_text('#egilim-grafikler [data-panel="fd_favok"]')
+    assert "NaN" not in app.page.inner_html("#egilim-grafikler")
+    # Dönem değişince oran geçmişi yeniden istenmez, yerinde kalır.
+    requests = []
+    app.page.on("request", lambda r: requests.append(r.url) if "/financials/history" in r.url else None)
     app.page.click('#finansal-kontroller button[data-donem="quarterly"]')
-    app._wait("() => document.querySelectorAll('#hasilat-grafigi rect.cubuk').length === 4", None, 20_000,
+    app.page.wait_for_function("() => document.getElementById('finansal-tablo').querySelectorAll('th').length === 3")
+    assert app.page.is_visible("#egilim-grafikler") and requests == []
+    assert app.problems == []
+
+
+def test_ratio_history_ranges_are_saved(app):
+    fake_history(app)
+    app.open("#THYAO.IS/finansallar")
+    wait_charts(app)
+    buttons = app.page.locator("#egilim-aralik button")
+    assert buttons.all_inner_texts() == ["1 ay", "3 ay", "6 ay", "1 yıl", "2 yıl", "5 yıl", "10 yıl", "Tümü"]
+    assert app.page.get_attribute('#egilim-aralik [data-aralik="5y"]', "aria-pressed") == "true"
+    path = "#egilim-grafikler [data-panel='fk'] path.egilim"
+    before = app.page.get_attribute(path, "d")
+    app.page.click('#egilim-aralik [data-aralik="3a"]')
+    assert app.page.get_attribute('#egilim-aralik [data-aralik="3a"]', "aria-pressed") == "true"
+    assert len(app.page.get_attribute(path, "d")) < len(before)
+    app.page.reload()
+    wait_charts(app)
+    assert app.page.get_attribute('#egilim-aralik [data-aralik="3a"]', "aria-pressed") == "true"
+    assert app.problems == []
+
+
+def test_ratio_history_zoom_by_drag_and_wheel(app):
+    fake_history(app)
+    app.open("#THYAO.IS/finansallar")
+    wait_charts(app)
+    svg = app.page.locator("#egilim-grafikler [data-panel='fk'] svg")
+    path = "#egilim-grafikler [data-panel='pddd'] path.egilim"
+    before = app.page.get_attribute(path, "d")
+    svg.scroll_into_view_if_needed()
+
+    def point(share):
+        box = svg.bounding_box()
+        return box["x"] + box["width"] * share, box["y"] + box["height"] / 2
+    app.page.mouse.move(*point(0.4))
+    assert "F/K" in app.page.inner_text("#egilim-ipucu")  # fareyle değer okuma
+    app.page.mouse.down()
+    app.page.mouse.move(*point(0.8), steps=5)
+    app.page.mouse.up()
+    assert app.page.is_visible("#egilim-sifirla")
+    dragged = app.page.inner_text("#egilim-yakin")
+    assert "–" in dragged and app.page.get_attribute(path, "d") != before  # öteki paneller de aynı aralıkta
+    assert app.page.locator('#egilim-aralik [aria-pressed="true"]').count() == 0
+    app.page.mouse.move(*point(0.5))
+    app.page.keyboard.down("Control")
+    app.page.mouse.wheel(0, -100)
+    app.page.keyboard.up("Control")
+    app.page.wait_for_function("(text) => document.getElementById('egilim-yakin').innerText !== text", arg=dragged)
+    app.page.click("#egilim-sifirla")
+    assert not app.page.is_visible("#egilim-sifirla")
+    assert app.page.get_attribute(path, "d") == before
+    assert app.problems == []
+
+
+def test_ratio_history_error_does_not_hide_the_tables(app):
+    app.page.route("**/api/financials/history?*", lambda route: route.fulfill(
+        status=200, json={"available": False, "message": "Bu şirket için oran geçmişi yok: kaynakta dönem ya da fiyat bulunamadı."}))
+    app.open("#THYAO.IS/finansallar")
+    app.page.wait_for_function("() => document.getElementById('egilim-mesaj').innerText.startsWith('Bu şirket')")
+    assert app.page.is_visible("#finansal-tablo") and not app.page.is_visible("#egilim-grafikler")
+    assert app.problems == []
+
+
+def test_clicking_an_item_draws_its_history(app):
+    """G-923: kalemin adına basınca bütün dönemleri çubuk grafik olur (eski iki sabit grafiğin yerine)."""
+    app.open("#THYAO.IS/finansallar")
+    app.wait_until_ready()
+    app.page.wait_for_selector("#finansal-tablo tbody tr")
+    assert not app.page.is_visible("#kalem-karti")
+    app.page.click("#finansal-tablo tr[data-kalem='revenue'] button")
+    assert app.page.inner_text("#kalem-adi") == "Hasılat"
+    assert app.page.inner_text("#kalem-birim") == app.page.inner_text("#finansal-birim")
+    assert app.page.locator("#kalem-grafigi text.deger").all_text_contents() == ["260", "474", "690"]
+    app.page.click("#finansal-secimi [data-tablo=nakit]")
+    assert not app.page.is_visible("#kalem-karti")  # bu tabloda o kalem yok
+    app.page.click("#finansal-tablo tr[data-kalem='free_cash_flow'] button")
+    assert app.page.locator("#kalem-grafigi text.deger").all_text_contents() == ["40", "65", "80"]
+    # Sağdaki ölçek: zeminde 0, tepede en büyük değeri kapsayan sayı.
+    assert app.page.locator("#kalem-grafigi text.olcek").all_text_contents() == ["0", "20", "40", "60", "80"]
+    assert app.page.inner_text("#kalem-notu") == ""  # eksik yıl yok
+    app.page.click('#finansal-kontroller button[data-donem="quarterly"]')
+    app._wait("() => document.querySelectorAll('#kalem-grafigi rect.cubuk').length === 2", None, 20_000,
               "Çeyreklik grafik çizilmedi")
-    assert app.page.locator("#nakit-grafigi text.deger").all_text_contents() == ["21", "30"]
+    assert app.page.locator("#kalem-grafigi text.deger").all_text_contents() == ["21", "30"]
+    app.page.click("#kalem-kapat")
+    assert not app.page.is_visible("#kalem-karti")
+    assert app.problems == []
+
+
+def test_long_history_table_scrolls_and_opens_at_the_newest_period(app):
+    """G-923: "Tüm geçmiş" + çeyreklikte 62 sütun ekrana sıkışıyordu."""
+    columns = [f"{2011 + i // 4} Ç{i % 4 + 1}" for i in range(1, 63)]
+
+    def long_history(route):
+        body = route.fetch().json()
+        body["columns"] = columns
+        for table in ("income", "balance", "cashflow"):
+            for row in body[table]:
+                row["values"] = [(i + 1) * 1.2345e9 for i in range(62)]
+        body["growth"] = {}
+        route.fulfill(json=body)
+    app.page.route("**/api/financials?*", long_history)
+    app.open("#THYAO.IS/finansallar")
+    app.wait_until_ready()
+    app.page.wait_for_selector("#finansal-tablo tbody tr")
+    clipped = app.page.evaluate("() => [...document.querySelectorAll('#finansal-tablo :is(th, td)')]"
+                                ".filter((c) => c.scrollWidth > c.clientWidth + 1).length")
+    assert clipped == 0
+    frame = app.page.locator(".finansal-kaydirma").first.bounding_box()
+    newest = app.page.locator("#finansal-tablo th").last.bounding_box()
+    item = app.page.locator("#finansal-tablo th").first.bounding_box()
+    assert newest["x"] + newest["width"] <= frame["x"] + frame["width"] + 1  # en yeni dönem görünür
+    assert abs(item["x"] - frame["x"]) <= 2  # kalem adı solda sabit
+    app.page.click("#finansal-tablo tr[data-kalem='revenue'] button")
+    widths = app.page.locator("#kalem-grafigi rect.cubuk").evaluate_all("bars => bars.map(b => +b.getAttribute('width'))")
+    assert len(widths) == 62 and min(widths) > 0
     assert app.problems == []
 
 
@@ -228,7 +371,7 @@ def test_info_boxes_are_shown_and_charts_hidden_without_statements(app):
     app.open("#XU100.IS/finansallar")
     app.page.wait_for_function("() => { const t = document.getElementById('finansal-mesaj').innerText;"
                                " return t && !t.startsWith('Yükleniyor'); }")  # bekleme metni uzun da olabilir
-    assert not app.page.is_visible("#finansal-grafikler")
+    assert not app.page.is_visible("#finansal-egilim")
     info = app.page.inner_text(".finansal-bilgi")
     assert "Varlık türüne göre bu sekme" in info and "Yahoo Finance" in info
     assert app.problems == []

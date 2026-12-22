@@ -100,3 +100,23 @@ test('eksi değer yoksa sıfır çizgisi düz', () => {
   const svg = barChartSvg({ categories: ['2024'], divisor: 1, series: [{ name: 'X', color: '#fff', values: [5] }] });
   assert.doesNotMatch(zeroLine(svg), /stroke-dasharray/);
 });
+
+// G-923: "Tüm geçmiş" + çeyreklik (62 dönem): hasılat çubukları görünmüyor, yazılar üst üste biniyordu.
+test('62 çeyrekte çubuklar görünür, yazılar birbirine binmez', () => {
+  const categories = Array.from({ length: 62 }, (_, i) => `${2011 + Math.floor((i + 1) / 4)} Ç${((i + 1) % 4) + 1}`);
+  const values = categories.map((_, i) => (i + 1) * 1e9);
+  const svg = barChartSvg({ categories, divisor: 1e9, valueLabels: true,
+    series: [{ name: 'Hasılat', color: '#8f8f8f', values }, { name: 'Net kâr', color: '#26a69a', values }] });
+  assert.strictEqual(bars(svg).length, 124);
+  assert.ok(bars(svg).every((bar) => attr(bar, 'width') > 0));
+  assert.strictEqual(count(svg, /class="deger"/g), 0); // sığmaz: değer çubuğun ipucunda
+  const labels = [...svg.matchAll(/<text class="kategori"[^>]*>([^<]*)</g)].map((m) => ({ text: m[1], x: attr(m[0], 'x') }));
+  assert.ok(labels.length >= 4 && labels.every(({ text }) => /^\d{4}$/.test(text)));
+  labels.slice(1).forEach((label, i) => assert.ok(label.x - labels[i].x >= 30));
+  assert.strictEqual(labels.at(-1).text, categories.at(-1).slice(0, 4));
+});
+
+test('axisTicks: sıfırsız ölçek (oranlar)', () => {
+  assert.deepStrictEqual(axisTicks(21, 34, 4, false), [20, 25, 30, 35]);
+  assert.ok(axisTicks(5, 5, 4, false).length > 1);
+});
