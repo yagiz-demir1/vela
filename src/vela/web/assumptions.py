@@ -20,12 +20,14 @@ Gerçek emir gönderilmez; bunlar strateji testinin hesap seçenekleridir (çeki
 
 from typing import Callable, Literal, NamedTuple
 
+import numpy as np
 import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field
 
 from vela.data.cash import cash_series
 from vela.data.rates import currency_of
 from vela.data.symbols import get_symbol
+from vela.engine.sessions import TIMING_TEXTS, half_days, usable_opens
 from vela.engine.market_rules import (cost_profile, describe_cost, liquidity_slippage, restrict_price_limits,
                                      restrict_shorts, trade_cost_bps, uses_liquidity)
 
@@ -344,3 +346,42 @@ def measured(prices: pd.DataFrame, symbol: str, assumptions: Assumptions,
         options["cash_returns"], risk_free = cash["idle"], cash["risk_free"]
         notes += cash["notes"]
     return Measure(close, options, risk_free, notes)
+
+
+def cost_free_note(free: float, paid: float) -> str:
+    """G-970: sık işlem yapan stratejide maliyetin payı görünsün: maliyetsiz ve maliyetli toplam getiri."""
+    def text(value: float) -> str:  # yıllarca bileşik büyüyen getiri yüzdeyle okunmaz: "×19"
+        return f"%{100 * value:.0f}" if value < 10 else f"×{1 + value:.0f}"
+
+    return f"İşlem maliyeti olmasaydı toplam getiri {text(free)} olurdu; maliyetle {text(paid)}."
+
+
+def half_day_steps(prices: pd.DataFrame, close: pd.Series, signal: pd.Series, symbol: str, timing: str,
+                   assumptions: Assumptions) -> tuple[pd.DataFrame, pd.Series, str | None, float]:
+    """G-970: açılışla işlem yapan stratejinin adımları ölçüm para biriminde: (adım fiyatları, adım pozisyonları,
+    tavan/taban notu ya da None, açılışı kullanılamayan günlerin payı).
+
+    `prices` yerel mumlar (kopya açılış ve tavan/taban yerel fiyatla anlaşılır), `close` ölçülen kapanış: adımlar o günün
+    çevrim oranıyla çarpılır (gün içi kur değişimi ölçülmez).
+    """
+    steps, positions, postponed = half_days(prices, signal, timing,
+                                            symbol if assumptions.limits == "market" else None)
+    rate = np.repeat((close / prices["close"]).to_numpy(dtype=float), 2)
+    note = (f"{symbol}: tavan/taban kuralı: {postponed} işlem kilitli açılışta ya da kapanışta yapılamadı; bir sonraki "
+            "fırsata kaldı.") if postponed else None
+    return steps.mul(rate, axis=0), positions, note, float(usable_opens(prices).isna().mean())
+
+
+def timing_notes(timing: str, assumptions: Assumptions, skipped: dict[str, float]) -> list[str]:
+    """G-970: işlem zamanı koddan geldiğinde sonuçla birlikte gösterilen notlar. `skipped`: sembol → açılışı
+    kullanılamayan günlerin payı."""
+    notes = [f"İşlem zamanı koddan: {TIMING_TEXTS[timing]}. Açılış ve kapanış fiyatından işlem yapıldığı varsayıldı; "
+             "gerçekte açılıştaki fiyat farkı daha büyük olabilir."]
+    if assumptions.execution == "next_open":
+        notes.append("Varsayımlardaki işlem zamanı (ertesi gün açılışı) bu stratejide kullanılmadı.")
+    poor = {symbol: share for symbol, share in skipped.items() if share > 0.01}
+    if poor:
+        worst = max(poor, key=poor.get)
+        notes.append(f"Açılış fiyatı eksik ya da kopya olan günlerde işlem yapılmadı: {len(poor)} sembol; en çok {worst} "
+                     f"(günlerin yüzde {100 * poor[worst]:.0f} kadarı).")
+    return notes

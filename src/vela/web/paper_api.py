@@ -81,6 +81,9 @@ def register_paper_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             saved = saved_strategies.load_strategy(body.strategy)
         except (KeyError, OSError, ValueError):
             raise HTTPException(404, f"Kayıtlı strateji bulunamadı: {body.strategy}") from None
+        if saved_strategies.strategy_timing(saved["code"]) != "kapanis":  # G-970: takip kapanış fiyatıyla kaydeder
+            raise HTTPException(400, "Takip yalnız kapanışta işlem yapan stratejilerle çalışır; bu strateji açılışta, gün "
+                                     "içinde ya da gecelik işlem yapıyor.")
         if body.discovery:
             source, symbols = saved_strategies.discovery_of(saved["code"])
             if not symbols:

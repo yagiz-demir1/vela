@@ -15,8 +15,9 @@ from vela.data.cash import cash_series
 from vela.engine.portfolio import align_closes
 from vela.metrics import equity_metrics, finite_or_none
 from vela.research.evaluate import evaluate_candidate
-from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, limited_positions, measure_currency,
-                                  measure_per_unit, measured, portfolio_cost, symbol_currency, usd_window)
+from vela.web.assumptions import (Assumptions, allowed_positions, cost_free_note, cost_note, half_day_steps,
+                                  limited_positions, measure_currency, measure_per_unit, measured, portfolio_cost,
+                                  symbol_currency, timing_notes, usd_window)
 from vela.web.real_returns import inflation_between, real_return
 
 ALT_KEYS = ("metrics", "benchmark", "stats", "windows", "cost")  # karşılaştırma hesabından saklananlar (eğriler hariç)
@@ -97,15 +98,18 @@ def period_inflation(index: pd.DatetimeIndex, frames: dict[str, pd.DataFrame], a
 
 def evaluate_universe(frames: dict[str, pd.DataFrame], positions: dict[str, pd.Series], cost_bps: float,
                       assumptions: Assumptions, read_daily: Callable[[str], pd.DataFrame],
-                      compare_cash: bool = False) -> dict:
+                      compare_cash: bool = False, timing: str = "kapanis") -> dict:
     """Adayın evrendeki sonucu, verilen varsayımlarla (`evaluate_candidate` çıktısı + ek alanlar).
 
     Ek alanlar: `assumptions`, `notes`, `conversion_errors` (USD'ye çevrilemeyen semboller; hesaba girmez),
     `real` (dönem enflasyonu; veri yoksa None) ve `metrics` / `benchmark` içinde `real_total_return`.
     `compare_cash` ise `alt`: aynı adayın öteki nakit varsayımıyla (faizli ↔ faizsiz) sonucu (`cash` + ALT_KEYS).
-    Ölçülebilen sembol kalmazsa ValueError.
+    Ölçülebilen sembol kalmazsa ValueError. `timing` (G-970): açılışla işlem yapan stratejinin zamanı; `positions` o zaman
+    sinyal pozisyonlarıdır, adımlara burada çevrilir ve varsayımlardaki işlem zamanı kullanılmaz.
     """
     notes: list[str] = []
+    steps: dict[str, pd.DataFrame] | None = None if timing == "kapanis" else {}
+    skipped: dict[str, float] = {}
     errors: dict[str, str] = {}
     measured_frames, kept = {}, {}
     blocked = 0  # açığa satışı kapalı piyasada kısa pozisyonu 0'a çekilen semboller (07.12)
@@ -125,6 +129,11 @@ def evaluate_universe(frames: dict[str, pd.DataFrame], positions: dict[str, pd.S
         kept[symbol], short_note = allowed_positions(series.loc[frame.index], symbol, assumptions)
         if short_note:
             blocked += 1
+        if steps is not None:
+            steps[symbol], kept[symbol], limit_note, skipped[symbol] = half_day_steps(
+                frame, measure.close, kept[symbol], symbol, timing, assumptions)
+            locked += bool(limit_note)
+            continue
         kept[symbol], limit_note = limited_positions(kept[symbol], frames[symbol], symbol, assumptions,
                                                      portfolio=True)  # G-169
         if limit_note:
@@ -143,7 +152,10 @@ def evaluate_universe(frames: dict[str, pd.DataFrame], positions: dict[str, pd.S
     if late:
         notes.append(f"{assumptions.currency} ölçümü {late} sembolde kurun başladığı günden başladı; önceki günler "
                      "çevrilemez.")
-    portfolio_positions, lag_notes = lag_for_execution(kept, assumptions)
+    if steps is None:
+        portfolio_positions, lag_notes = lag_for_execution(kept, assumptions)
+    else:
+        portfolio_positions, lag_notes = kept, timing_notes(timing, assumptions, skipped)
     notes += lag_notes
     if assumptions.currency != "local":
         notes.append(f"Sonuçlar {assumptions.currency} bazında; sinyaller yerel fiyattan hesaplandı.")
@@ -153,7 +165,11 @@ def evaluate_universe(frames: dict[str, pd.DataFrame], positions: dict[str, pd.S
     cash_returns, risk_free, cash_notes = portfolio_cash(measured_frames, assumptions, read_daily)
     notes += cash_notes
     result = evaluate_candidate(measured_frames, portfolio_positions, cost_bps, cash_returns=cash_returns,
-                                risk_free=risk_free)
+                                risk_free=risk_free, steps=steps)
+    if steps is not None:
+        free, paid = result["cost"]["free_return"], result["metrics"]["total_return"]
+        if free is not None and paid is not None:
+            notes.append(cost_free_note(free, paid))
     # Reel getiri (portföy döneminin enflasyonu, ölçüm para biriminde); veri yoksa None ve not.
     real_info, real_note = inflation_between(result["first_date"], result["last_date"],
                                              portfolio_currencies(measured_frames, assumptions)[1])
@@ -168,7 +184,7 @@ def evaluate_universe(frames: dict[str, pd.DataFrame], positions: dict[str, pd.S
         other = assumptions.model_copy(update={"cash": "none" if assumptions.cash == "rate" else "rate"})
         other_cash, other_risk_free, _ = portfolio_cash(measured_frames, other, read_daily)
         alt = evaluate_candidate(measured_frames, portfolio_positions, cost_bps, cash_returns=other_cash,
-                                 risk_free=other_risk_free)
+                                 risk_free=other_risk_free, steps=steps)
         for key in ("metrics", "benchmark"):
             alt[key]["real_total_return"] = real_return(alt[key].get("total_return"), inflation)
         result["alt"] = {"cash": other.cash, **{key: alt[key] for key in ALT_KEYS}}

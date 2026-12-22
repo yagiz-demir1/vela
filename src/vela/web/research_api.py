@@ -21,6 +21,7 @@ Döngü sadece geliştirme verisini görür (sabit final sınırı; yoksa evreni
 """
 
 import threading
+from functools import partial
 from datetime import datetime, timedelta, timezone
 from typing import Callable, Literal
 
@@ -30,6 +31,7 @@ from pydantic import BaseModel, Field
 
 import vela.ui.watchlists as watchlists
 from vela.data.symbols import load_symbols
+from vela.engine.sessions import TIMINGS
 from vela.research import param_grid, store
 from vela.research.gemini import GeminiProposer, QuotaExhausted
 from vela.research.keys import key_file, load_keys
@@ -135,6 +137,13 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
     uses_gemini = proposer_factory is None
     factory = proposer_factory or (lambda keys: GeminiProposer(keys))
     run_code = runner or run_strategy_code_many
+    # G-970: kullanıcının kendi kodu açılışta, gün içinde ya da gecelik işlem yapabilir; hazır kalıplar ve yapay zeka
+    # adayları eskisi gibi yalnız kapanışta.
+    run_own_code = runner or partial(run_strategy_code_many, timings=TIMINGS)
+
+    def runner_for(session: dict) -> Callable:
+        return run_own_code if session.get("source") in ("kendi", "parametre") else run_code
+
     active: dict = {"session": None, "stop": None, "thread": None}
     proposers: dict[int, object] = {}
     guard = threading.Lock()
@@ -181,8 +190,8 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
         if not session.get("assumptions"):
             return evaluate_candidate
         assumptions = Assumptions(**session["assumptions"])
-        return lambda frames, positions, cost_bps: evaluate_universe(
-            frames, positions, cost_bps, assumptions, read_daily, compare_cash=True)
+        return lambda frames, positions, cost_bps, **timing: evaluate_universe(
+            frames, positions, cost_bps, assumptions, read_daily, compare_cash=True, **timing)
 
     def background(session_id: int, symbols: list[str], proposer, stop: threading.Event, batch: int) -> None:
         try:
@@ -194,8 +203,9 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
             development = {s: df[df.index < boundary] for s, df in frames.items() if (df.index < boundary).any()}
             note = f"Yüklenemeyen semboller: {', '.join(failed)}. " if failed else ""
             store.update_session(results_db, session_id, "calisiyor", f"{note}Adaylar isteniyor…")
-            run_session(results_db, session_id, proposer, development, stop=stop, runner=run_code, batch=batch,
-                        evaluator=evaluator_for(store.get_session(results_db, session_id)))
+            session = store.get_session(results_db, session_id)
+            run_session(results_db, session_id, proposer, development, stop=stop, runner=runner_for(session), batch=batch,
+                        evaluator=evaluator_for(session))
         except Exception as exc:  # beklenmeyen hata da oturumda görünsün
             store.update_session(results_db, session_id, "hata", str(exc))
         finally:
@@ -398,7 +408,7 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
             raise HTTPException(502, "Evrendeki sembollerin verisi yüklenemedi.")
         boundary = final_boundary(frames).date().isoformat()
         try:
-            return final_test(results_db, candidate_id, frames, boundary, runner=run_code,
+            return final_test(results_db, candidate_id, frames, boundary, runner=runner_for(session),
                               evaluator=evaluator_for(session))
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None

@@ -9,6 +9,7 @@ G-121: `cash_returns` verilirse boşta kalan pay faiz kazanır; Sharpe `risk_fre
 import numpy as np
 import pandas as pd
 
+from vela.engine.sessions import daily_result, spread_cash
 from vela.engine.portfolio import align_closes, equal_weight, run_portfolio
 from vela.metrics import equity_metrics, finite_or_none, hit_rate, trade_count
 from vela.validation.walkforward import walk_forward_splits
@@ -97,6 +98,17 @@ def report_details(closes: pd.DataFrame, weights: pd.DataFrame, positions: dict[
     }
 
 
+def daily_details(details: dict, closes: pd.DataFrame) -> dict:
+    """G-970: yarım günlük adımlarda çıkan ayrıntılar güne çevrilir; al-tut ilk kapanıştan sayılır."""
+    symbols = []
+    for row in details["symbols"]:
+        close = closes[row["symbol"]].dropna()
+        symbols.append({**row, "days_held": row["days_held"] / 2,
+                        "buy_hold": finite_or_none(float(close.iloc[-1] / close.iloc[0] - 1.0))})
+    hold = details["avg_hold_days"]
+    return {**details, "symbols": symbols, "avg_hold_days": hold / 2 if hold is not None else None}
+
+
 def _period_return(equity: pd.Series, dates: pd.DatetimeIndex) -> float:
     """Test penceresinin getirisi: pencereden önceki son değerden pencerenin son değerine."""
     position = equity.index.get_indexer([dates[0]])[0]
@@ -106,19 +118,30 @@ def _period_return(equity: pd.Series, dates: pd.DatetimeIndex) -> float:
 
 def evaluate_candidate(
     frames: dict[str, pd.DataFrame], positions: dict[str, pd.Series], cost_bps: "float | dict[str, float]",
-    cash_returns: pd.Series | None = None, risk_free: pd.Series | None = None
+    cash_returns: pd.Series | None = None, risk_free: pd.Series | None = None,
+    steps: "dict[str, pd.DataFrame] | None" = None
 ) -> dict:
     """Adayın evrendeki sonucu (JSON'a hazır).
 
     Döner: `metrics` (beş sermaye metriği ve `trades`), `benchmark`, `stats` (al-tut'a göre fazla günlük
     getirinin Sharpe'ı, çarpıklığı, basıklığı, gün sayısı), `windows` (3/1 yıl kayan pencerenin test yılları),
     `cost` (iki kat maliyette fark), `curves` (haftalık sermaye eğrileri), `details` (G-770, `report_details`).
+    `steps` (G-970): günü iki adıma bölünmüş fiyatlar (`sessions.half_days`); verilirse `positions` bu adımlardadır,
+    strateji adımlarda ölçülür ve günlüğe indirilir, al-tut günlük kapanışlarda kalır. `cost` ayrıca maliyetsiz
+    getiriyi taşır (`free_return`).
     """
     closes = align_closes({symbol: frames[symbol] for symbol in frames})
-    weights = portfolio_weights(closes, positions)
-    
+    traded = closes if steps is None else align_closes(steps)
+    weights = portfolio_weights(traded, positions)
+
+    def strategy_run(cost) -> pd.DataFrame:
+        if steps is None:
+            return run_portfolio(closes, weights, cost_bps=cost, cash_returns=cash_returns)
+        return daily_result(run_portfolio(traded, weights, cost_bps=cost,
+                                          cash_returns=spread_cash(cash_returns, traded.index)))
+
     sr_base = risk_free if risk_free is not None else cash_returns
-    strategy = run_portfolio(closes, weights, cost_bps=cost_bps, cash_returns=cash_returns)
+    strategy = strategy_run(cost_bps)
     benchmark = run_portfolio(closes, equal_weight(closes), cost_bps=cost_bps, cash_returns=cash_returns)
 
     metrics = {key: finite_or_none(value) for key, value in equity_metrics(strategy["equity"], cash_returns=sr_base).items()}
@@ -152,12 +175,17 @@ def evaluate_candidate(
         shown_double = COST_MULTIPLIER * shown
     else:
         double, shown, shown_double = COST_MULTIPLIER * cost_bps, cost_bps, COST_MULTIPLIER * cost_bps
-    strategy_double = equity_metrics(run_portfolio(closes, weights, cost_bps=double, cash_returns=cash_returns)["equity"], cash_returns=sr_base)["total_return"]
+    strategy_double = equity_metrics(strategy_run(double)["equity"], cash_returns=sr_base)["total_return"]
     benchmark_double = equity_metrics(run_portfolio(closes, equal_weight(closes), cost_bps=double, cash_returns=cash_returns)["equity"], cash_returns=sr_base)[
         "total_return"]
     cost = {"cost_bps": shown, "double_cost_bps": shown_double,
             "excess": finite_or_none(metrics["total_return"] - bench["total_return"]),
             "excess_at_double": finite_or_none(strategy_double - benchmark_double)}
+    details = report_details(traded, weights, positions, strategy["equity"], benchmark["equity"])
+    if steps is not None:
+        free = {symbol: 0.0 for symbol in closes.columns}
+        cost["free_return"] = finite_or_none(equity_metrics(strategy_run(free)["equity"])["total_return"])
+        details = daily_details(details, closes)
 
     return {
         "metrics": metrics,
@@ -166,7 +194,7 @@ def evaluate_candidate(
         "windows": windows,
         "cost": cost,
         "curves": {"equity": weekly_points(strategy["equity"]), "benchmark_equity": weekly_points(benchmark["equity"])},
-        "details": report_details(closes, weights, positions, strategy["equity"], benchmark["equity"]),
+        "details": details,
         "first_date": closes.index[0].date().isoformat(),
         "last_date": closes.index[-1].date().isoformat(),
     }

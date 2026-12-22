@@ -3500,7 +3500,28 @@
     "Anahtar geçersiz ya da süresi dolmuş.": "Der Schlüssel ist ungültig oder abgelaufen.",
     "Anahtar gizli veri deposunu okuyamıyor (izin: vela-veri, Contents: Read-only).": "Der Schlüssel kann das private Datenrepository nicht lesen (Berechtigung: vela-veri, Contents: Read-only).",
     "GitHub'a ulaşılamadı; internet bağlantısını denetleyip yeniden dene.": "GitHub nicht erreichbar; Internetverbindung prüfen und erneut versuchen.",
-    "Veri paketi kapalı: anahtar yok": "Datenpaket aus: kein Schlüssel"
+    "Veri paketi kapalı: anahtar yok": "Datenpaket aus: kein Schlüssel",
+    "Gün içi: her sabah açılışta al, kapanışta sat": "Intraday: jeden Morgen zur Eröffnung kaufen, zum Schluss verkaufen",
+    "Açılış boşluğu: dünden düşük açılırsa al, kapanışta sat": "Eröffnungslücke: kaufen, wenn unter gestern eröffnet wird, zum Schluss verkaufen",
+    "Açılış boşluğu: düşük açılışta al, birkaç gün tut": "Eröffnungslücke: niedrige Eröffnung kaufen, einige Tage halten",
+    "Gecelik: kapanışta al, ertesi sabah sat": "Über Nacht: zum Schluss kaufen, am nächsten Morgen verkaufen",
+    "Haftanın günü: seçilen günün sabahı al, akşamı sat": "Wochentag: am Morgen des gewählten Tages kaufen, am Abend verkaufen",
+    "Ay dönümü: ay sonunda al, ay başında sat": "Monatswechsel: am Monatsende kaufen, am Monatsanfang verkaufen",
+    "Hazır örnek kod": "Beispielcode",
+    "Hazır örnek…": "Beispiel…",
+    "Seçilen örnek kutudaki kodun yerine yazılır": "Das gewählte Beispiel ersetzt den Code im Feld",
+    "İşlem zamanı: gün içi, gecelik ya da açılışta al-sat": "Handelszeitpunkt: intraday, über Nacht oder zur Eröffnung",
+    "açılışta alır, aynı gün kapanışta satar; tek koşul döndürür.": "kauft zur Eröffnung, verkauft zum Schluss desselben Tages; gibt eine Bedingung zurück.",
+    "kapanışta alır, ertesi gün açılışta satar; tek koşul döndürür.": "kauft zum Schluss, verkauft zur Eröffnung des nächsten Tages; gibt eine Bedingung zurück.",
+    "açılışta karar verir ve o açılışta işlem yapar; giriş ve çıkış koşulu döndürür.": "entscheidet zur Eröffnung und handelt zu dieser Eröffnung; gibt Ein- und Ausstiegsbedingung zurück.",
+    "Karar açılışta verilince bugünden sadece açılış fiyatı (f.open) bilinir; önceki gün için f.dun.close, g.dun.sma(20) yazılır.": "Fällt die Entscheidung zur Eröffnung, ist von heute nur der Eröffnungskurs (f.open) bekannt; für den Vortag schreibt man f.dun.close, g.dun.sma(20).",
+    "Sık al-sat pahalıdır: her gün işlem yılda yaklaşık 250 alım ve 250 satım demektir.": "Häufiges Handeln ist teuer: täglicher Handel bedeutet etwa 250 Käufe und 250 Verkäufe im Jahr.",
+    "Takip yalnız kapanışta işlem yapan stratejilerle çalışır; bu strateji açılışta, gün içinde ya da gecelik işlem yapıyor.": "Die Verfolgung funktioniert nur mit Strategien, die zum Schluss handeln; diese Strategie handelt zur Eröffnung, intraday oder über Nacht.",
+    "Risk kuralları (zarar kes, boyut, azami düşüş) açılışta, gün içinde ya da gecelik işlem yapan stratejide kullanılamaz; Risk penceresinden kapatıp yeniden dene.": "Risikoregeln (Stop-Loss, Größe, maximaler Drawdown) sind bei einer Strategie, die zur Eröffnung, intraday oder über Nacht handelt, nicht möglich; im Risikofenster ausschalten und erneut versuchen.",
+    "Varsayımlardaki işlem zamanı (ertesi gün açılışı) bu stratejide kullanılmadı.": "Der Ausführungszeitpunkt aus den Annahmen (Eröffnung am nächsten Tag) wurde bei dieser Strategie nicht verwendet.",
+    "İşlem zamanı koddan: açılışta al, aynı gün kapanışta sat. Açılış ve kapanış fiyatından işlem yapıldığı varsayıldı; gerçekte açılıştaki fiyat farkı daha büyük olabilir.": "Handelszeitpunkt aus dem Code: zur Eröffnung kaufen, zum Schluss desselben Tages verkaufen. Angenommen wird Handel zu Eröffnungs- und Schlusskurs; in Wirklichkeit kann die Kursabweichung zur Eröffnung größer sein.",
+    "İşlem zamanı koddan: kapanışta al, ertesi gün açılışta sat. Açılış ve kapanış fiyatından işlem yapıldığı varsayıldı; gerçekte açılıştaki fiyat farkı daha büyük olabilir.": "Handelszeitpunkt aus dem Code: zum Schluss kaufen, zur Eröffnung des nächsten Tages verkaufen. Angenommen wird Handel zu Eröffnungs- und Schlusskurs; in Wirklichkeit kann die Kursabweichung zur Eröffnung größer sein.",
+    "İşlem zamanı koddan: karar ve işlem günün açılışında. Açılış ve kapanış fiyatından işlem yapıldığı varsayıldı; gerçekte açılıştaki fiyat farkı daha büyük olabilir.": "Handelszeitpunkt aus dem Code: Entscheidung und Handel zur Eröffnung des Tages. Angenommen wird Handel zu Eröffnungs- und Schlusskurs; in Wirklichkeit kann die Kursabweichung zur Eröffnung größer sein."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -4334,6 +4355,11 @@
     "Sağlamlık {}/100 ({}): en iyinin komşuları en iyinin Sharpe'ının ortalama %{}'ini koruyor. 70 ve üstü sağlam, 40 altı kırılgan; bir adım yanında çalışmayan ayar büyük olasılıkla geçmişe uydurulmuştur.": "Robustheit {1}/100 ({2}): Die Nachbarn der besten Einstellung behalten im Schnitt {3} % ihres Sharpe. Ab 70 robust, unter 40 fragil; eine Einstellung, die einen Schritt daneben versagt, ist sehr wahrscheinlich an die Vergangenheit angepasst.",
     "Sağlam bölgenin ortası: {} (Sharpe {}). Tek bir tepe yerine bunu seçmek geçmişe uydurma riskini azaltır.": "Mitte des robusten Bereichs: {1} (Sharpe {2}). Sie statt einer einzelnen Spitze zu wählen senkt das Risiko der Überanpassung.",
     "🔒 \"Yapay zekayla\" için Gemini anahtarı gerekir: {} dosyasını oluştur, içine GEMINI_API_KEY=... satırını yaz (isteğe bağlı: GEMINI_UCRETLI_API_KEY=...), sonra sayfayı yenile. Anahtar sadece bu bilgisayarda kalır. \"Kendi stratejini yaz\" ve \"Kalıplarla backtest\" anahtarsız çalışır.": "🔒 \"Mit KI\" braucht einen Gemini-Schlüssel: lege die Datei {1} an, schreibe eine Zeile GEMINI_API_KEY=... hinein (optional: GEMINI_UCRETLI_API_KEY=...) und lade dann die Seite neu. Der Schlüssel bleibt nur auf diesem Computer. \"Eigene Strategie schreiben\" und \"Backtest mit Mustern\" funktionieren ohne Schlüssel.",
-    "Silinemedi: {}": "Löschen nicht möglich: {1}"
+    "Silinemedi: {}": "Löschen nicht möglich: {1}",
+    "İşlem maliyeti olmasaydı toplam getiri {} olurdu; maliyetle {}.": "Ohne Handelskosten wäre die Gesamtrendite {1}; mit Kosten {2}.",
+    "{}: tavan/taban kuralı: {} işlem kilitli açılışta ya da kapanışta yapılamadı; bir sonraki fırsata kaldı.": "{1}: Kurslimit-Regel: {2} Geschäfte waren bei gesperrter Eröffnung oder gesperrtem Schluss nicht möglich; sie wurden auf die nächste Gelegenheit verschoben.",
+    "Karar açılışta veriliyor: o günün {} değeri henüz bilinmez. Bir önceki günün değeri için {} yaz.": "Die Entscheidung fällt zur Eröffnung: der Wert {1} dieses Tages ist noch nicht bekannt. Für den Vortageswert {2} schreiben.",
+    "Açılış fiyatı eksik ya da kopya olan günlerde işlem yapılmadı: {} sembol; en çok {} (günlerin yüzde {} kadarı).": "Kein Handel an Tagen mit fehlendem oder kopiertem Eröffnungskurs: {1} Symbole; am meisten bei {2} ({3} Prozent der Tage).",
+    "Bu strateji açılış fiyatıyla işlem yapıyor (zaman=\"{}\"); bu bölüm yalnız kapanışta işlem yapan stratejileri çalıştırır. Geriye dönük test → Kendi stratejini yaz, Parametre arama ya da grafiğin altındaki tek sembol testinde dene.": "Diese Strategie handelt zum Eröffnungskurs (zaman=\"{1}\"); dieser Bereich führt nur Strategien aus, die zum Schluss handeln. Versuche es unter Backtest → Eigene Strategie schreiben, Parametersuche oder im Einzelsymbol-Test unter dem Chart."
   }
 }
