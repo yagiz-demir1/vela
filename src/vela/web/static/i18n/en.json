@@ -3596,6 +3596,7 @@
     "Okunamayan: {}": "Could not read: {1}",
     "En çok {} şirket eklenebilir.": "You can add at most {1} companies.",
     "Karşılaştırma alınamadı: {}": "Could not get the comparison: {1}",
+    "Bütün dönemler {}.{} parasıyla (TÜFE ile çevrildi); büyüme enflasyondan arındırılmıştır.": "All periods in {1}.{2} money (converted with Turkish CPI); growth is adjusted for inflation.",
     "Oranlar {} yılı verisinden; büyüme bir önceki yıla göre. Piyasa değeri, F/K ve PD/DD kaynağın güncel değeridir; FD = piyasa değeri + borç − nakit.": "Ratios are from {1} data; growth is versus the previous year. Market cap, P/E and P/B are the source's current values; EV = market cap + debt − cash.",
     "Oranlar son 4 çeyreğin toplamından ({} – {}), bilanço kalemleri son çeyrekten; büyüme son çeyreğin geçen yılın aynı çeyreğine göre değişimi. Piyasa değeri, F/K ve PD/DD kaynağın güncel değeridir; FD = piyasa değeri + borç − nakit.": "Ratios use the sum of the last 4 quarters ({1} – {2}), balance sheet items the last quarter; growth is the last quarter versus the same quarter a year earlier. Market cap, P/E and P/B are the source's current values; EV = market cap + debt − cash.",
     "Yeni sürüm var ({}). Adiutorius'u kapatıp yeniden açınca kendiliğinden kurulur.": "A new version is available ({1}). It installs itself when you close and reopen Adiutorius.",
