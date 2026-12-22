@@ -4,6 +4,8 @@ import { buildLists, displayCode, userLists, chooseList, listNameError, orderSym
 import { fetchWatchlists, saveWatchlist, deleteWatchlist, fetchQuotes } from './api.js';
 import { formatPrice, priceDecimals, quoteChangeText, quoteChangeValue, tone } from './format.js';
 import { state } from './state.js';
+import { sortableRows } from './sortable.js';
+import { addTab, setupListTabs, tabButtons } from './list-tabs.js';
 import { $, span, setStatus, confirmFirst } from './dom.js';
 
 let selectSymbol = () => {}; // setupListPanel verir: listede bir sembole tıklanınca çağrılır
@@ -67,6 +69,7 @@ async function createUserList() {
   input.value = '';
   setStatus('');
   state.list = `kullanici:${name}`;
+  addTab(state.list);
   await reloadUserLists();
 }
 
@@ -104,21 +107,7 @@ function setupUserLists() {
 export function renderListChips() {
   const group = $('liste-secimi');
   if (!group) return;
-  group.replaceChildren();
-  for (const list of state.lists) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = list.label;
-    if (list.user) button.className = 'kullanici-listesi'; // kendi listelerim hazır endekslerden ayrı görünür (08.12)
-    button.title = list.user ? 'Kendi listem' : 'Hazır liste';
-    button.setAttribute('aria-pressed', String(list.key === state.list));
-    button.addEventListener('click', () => {
-      setList(list.key);
-      renderListChips();
-      renderSymbolList();
-    });
-    group.append(button);
-  }
+  group.replaceChildren(...tabButtons());
   const add = document.createElement('button');
   add.type = 'button';
   add.id = 'yeni-liste';
@@ -151,14 +140,6 @@ function saveOrder() {
   const rows = [...document.querySelectorAll('#sembol-listesi li[data-sembol]')];
   const orders = { ...savedOrders(), [state.list]: rows.map((li) => li.dataset.sembol) };
   try { localStorage.setItem(ORDER_KEY, JSON.stringify(orders)); } catch { /* sıra sadece bu çizimde */ }
-}
-
-let dragged = null; // sürüklenen satır
-
-function clearDropMarks() {
-  for (const li of document.querySelectorAll('#sembol-listesi .birak-ust, #sembol-listesi .birak-alt')) {
-    li.classList.remove('birak-ust', 'birak-alt');
-  }
 }
 
 // --- Son / Günlük sütununa göre sıralama (G-891) ------------------------------------------------------
@@ -216,55 +197,6 @@ function setupColumnSort() {
       $('sembol-listesi').scrollTop = 0;
     });
   }
-}
-
-function setupRowSorting() {
-  const ul = $('sembol-listesi');
-  const target = (event) => (dragged?.isConnected ? event.target.closest('li[data-sembol]') : null);
-  const inLowerHalf = (event, li) => {
-    const box = li.getBoundingClientRect();
-    return event.clientY > box.top + box.height / 2;
-  };
-  ul.addEventListener('dragstart', (event) => {
-    dragged = event.target.closest?.('li[data-sembol]') ?? null;
-    if (!dragged) return;
-    event.dataTransfer.effectAllowed = 'move';
-    event.dataTransfer.setData('application/x-vela-sembol', dragged.dataset.sembol); // metin kutusuna yapışmaz
-    dragged.classList.add('suruklenen');
-  });
-  ul.addEventListener('dragover', (event) => {
-    const li = target(event);
-    if (!li) return;
-    event.preventDefault(); // bırakmaya izin ver
-    clearDropMarks();
-    if (li !== dragged) li.classList.add(inLowerHalf(event, li) ? 'birak-alt' : 'birak-ust');
-  });
-  ul.addEventListener('drop', (event) => {
-    const li = target(event);
-    if (!li) return;
-    event.preventDefault();
-    if (li === dragged) return;
-    if (inLowerHalf(event, li)) li.after(dragged); else li.before(dragged);
-    saveOrder();
-  });
-  ul.addEventListener('dragend', () => {
-    clearDropMarks();
-    dragged?.classList.remove('suruklenen');
-    dragged = null;
-  });
-  // Klavye: Alt+↑ / Alt+↓ odaktaki satırı bir sıra taşır.
-  ul.addEventListener('keydown', (event) => {
-    if (!event.altKey || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
-    const li = event.target.closest('li[data-sembol]');
-    if (!li || columnSort) return;
-    event.preventDefault();
-    const focused = event.target;
-    const other = event.key === 'ArrowUp' ? li.previousElementSibling : li.nextElementSibling;
-    if (!other?.dataset.sembol) return;
-    if (event.key === 'ArrowUp') other.before(li); else other.after(li);
-    focused.focus(); // satır taşınınca odak kaybolur
-    saveOrder();
-  });
 }
 
 export function renderSymbolList() {
@@ -390,7 +322,15 @@ export async function setupListPanel({ onSelect }) {
     if (saved && state.lists.some((l) => l.key === saved)) state.list = saved;
   } catch { /* saklama kapalı: varsayılan liste */ }
   setupUserLists();
-  setupRowSorting();
+  sortableRows($('sembol-listesi'), { selector: 'li[data-sembol]', onSort: saveOrder, enabled: () => !columnSort });
+  setupListTabs({
+    open: (key) => {
+      setList(key);
+      renderListChips();
+      renderSymbolList();
+    },
+    redraw: renderListChips,
+  });
   setupColumnSort();
   renderListChips();
   renderSymbolList();

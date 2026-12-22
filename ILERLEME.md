@@ -565,3 +565,5 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
 - 2026-12-22 · G-918 İlk açılışta sistem dili · Hiç ayarı olmayan kullanıcıda arayüz sistem diliyle (Türkçe, Almanca, diğerlerinde İngilizce) açılır; var olan kullanıcının dili değişmez.
 - 2026-12-22 · Geç gelen cevaplar · Parametre aramada yazılan aralık ve Strateji fikirlerinde eksik giriş uyarısı, sayfa açılırken geç gelen cevapla silinmiyor (GitHub testinde iki kez görüldü).
 - 2026-12-22 · G-893 Vadeli listesi · ES, NQ, YM, RTY Endeksler'den çıktı, "Vadeli" listesine geçti; emtia vadelileri Emtia'da kaldı.
+- 2026-12-22 · G-894 Yeni kurlar · Döviz listesine USD/CHF, AUD/USD, USD/CAD, USD/CNY eklendi (6 → 10); USD/JPY zaten JPY=X olarak vardı, dolar endeksi Endeksler'de.
+- 2026-12-22 · G-895 Üstteki listeleri seçme · Üstte varsayılan altı liste durur; diğerleri "⋯" menüsünde. "Listeleri düzenle" ile hangilerinin üstte duracağı ve sırası seçilir (`vela.listeSekmeleri`).
