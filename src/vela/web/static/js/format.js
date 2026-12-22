@@ -110,9 +110,15 @@ export function changeText(value, unit = 'oran') {
  * puan farkı yazılır (önceki kapanış = kapanış / (1 + oran)). Değişim yoksa boş metin.
  */
 export function quoteChangeText(close, change, assetClass) {
-  if (isMissing(change)) return '';
-  if (assetClass !== 'tahvil') return percent(change, true);
-  return decimal(close - close / (1 + change), true);
+  const value = quoteChangeValue(close, change, assetClass);
+  if (value === null) return '';
+  return assetClass === 'tahvil' ? decimal(value, true) : percent(value, true);
+}
+
+/** Yazının sayısı (sütuna göre sıralama, G-891): oran, tahvilde puan farkı; değişim yoksa null. */
+export function quoteChangeValue(close, change, assetClass) {
+  if (isMissing(change)) return null;
+  return assetClass === 'tahvil' ? close - close / (1 + change) : change;
 }
 
 /** Renk sınıfı: artı "yukari", eksi "asagi", sıfır ve eksik değer boş. */

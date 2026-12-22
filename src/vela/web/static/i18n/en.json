@@ -1,5 +1,6 @@
 {
   "exact": {
+    "Sırala: önce azalan, sonra artan, üçüncü basışta özgün sıra": "Sort: descending, then ascending; third press restores the original order",
     "Satırları sürükleyerek ya da Alt+↑/↓ ile sırala": "Drag rows, or use Alt+↑/↓, to reorder them",
     "Önceki arama": "Previous search",
     "Fikirler bu sembollerde test edilir: bir varlık türü (endeksler, emtialar, vadeliler), bir listenin hisseleri, listenin endeksinin kendisi ya da kendi seçtiğin hisseler (birden çoksa eşit ağırlıklı)": "Ideas are tested on these symbols: an asset type (indices, commodities, futures), a list's stocks, the list's index itself or stocks you pick (equal weight if more than one)",
@@ -210,7 +211,6 @@
     "Stratejinin bugünkü durumu: listedeki hangi sembolde şu an içeride": "Today's strategy status: which symbols in the list it is currently in",
     "Durum": "Status",
     "Toplu test, tarama, strateji karması ve karşılaştırma": "Batch test, sweep, strategy mix and comparison",
-    "Diğer ▾": "More ▾",
     "Toplu test": "Batch test",
     "Parametre taraması": "Parameter sweep",
     "Tarama": "Sweep",
@@ -2784,7 +2784,6 @@
     "4. İki parametre değiştiyse sağlamlık haritası çıkar: en iyi ayar komşularında da iyiyse kural daha sağlamdır; ◆ sağlam bölgenin ortası. Her kombinasyon bir deneme sayılır.": "4. If two parameters vary, a robustness map appears: if the best setting is also good at its neighbours the rule is more robust; ◆ is the middle of the robust region. Every combination counts as a trial.",
     "2. Her test (tek sembol, toplu test) buraya kendiliğinden kaydedilir.": "2. Every test (single symbol, batch test) is saved here automatically.",
     "Ucuz işaret: geçmiş yüzdeliği %25 ya da altı, sektöre oran 0,8 ya da altı. Pahalı işaret: %75 ya da üstü, 1,25 ya da üstü. En az 1 yıllık geçmiş ve sektörde en az 3 şirket gerekir. Zarar eden şirkette F/K, bankalarda FD/FAVÖK hesaplanmaz. Ucuz görünmek fiyatın yükseleceği, pahalı görünmek düşeceği anlamına gelmez; değer yaklaşımının geçmişte işe yarayıp yaramadığını Piyasa bakışı → Faktör testi ölçer.": "Cheap sign: history percentile 25% or lower, sector ratio 0.8 or lower. Expensive sign: 75% or higher, 1.25 or higher. Needs at least 1 year of history and at least 3 companies in the sector. P/E is not computed for loss-making companies, EV/EBITDA not for banks. Looking cheap does not mean the price will rise, nor looking expensive that it will fall; Market view → Factor test measures whether the value approach worked in the past.",
-    "Toplu test, strateji karması ve karşılaştırma": "Batch test, strategy mix and comparison",
     "Kendi stratejini yaz": "Write your own strategy",
     "Kalıplarla backtest": "Backtest with patterns",
     "Yapay zekayla": "With AI",

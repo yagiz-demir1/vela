@@ -128,9 +128,8 @@ function showTabSettings(name) {
 }
 
 // --- Açılır menüler (10.12, Yağız: çubuk sadeleştirildi) ----------------------------
-// "Diğer ▾": seyrek kullanılan sekmeler (Toplu test, Strateji karması) ve Karşılaştır; "⚙ Test ayarları ▾": dönem, maliyet, varsayımlar, risk.
-const MENU_TABS = ['toplu', 'portfoy']; // Alarm ve Durum görünür kalır (G-165); 19.12: Faktör testi Piyasa bakışına taşındı
-const MENUS = [['diger-sekmeler', 'diger-menusu'], ['test-ayarlari', 'test-ayar-menusu']];
+// "⚙ Test ayarları ▾": dönem, maliyet, varsayımlar, risk. G-897: "Diğer ▾" kalktı, sekmeleri doğrudan görünür.
+const MENUS = [['test-ayarlari', 'test-ayar-menusu']];
 
 function closeMenus(except = null) {
   for (const [buttonId, menuId] of MENUS) {
@@ -166,7 +165,7 @@ function setupMenus() {
     });
   }
   document.addEventListener('click', (event) => {
-    if (!event.target.closest('#test-ayar-menusu, #diger-menusu')) closeMenus();
+    if (!event.target.closest('#test-ayar-menusu')) closeMenus();
   });
   window.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeMenus(); });
   // Menüden pencere açan ya da sekme seçen düğmeler menüyü kapatır (Dönem/Maliyet değiştirirken açık kalır).
@@ -230,9 +229,13 @@ function showTab(name) {
     button.classList.toggle('secili', selected);
     button.setAttribute('aria-selected', String(selected));
   }
-  const inMenu = MENU_TABS.includes(name);
-  $('diger-sekmeler').classList.toggle('secili', inMenu);
-  $('diger-sekmeler').textContent = inMenu ? `${$(`sekme-${name}`).textContent} ▾` : 'Diğer ▾';
+  const tab = $(`sekme-${name}`);
+  if (tab) { // G-897: dar pencerede şerit kayar, seçilen sekme görünür kalır (sayfa kaymaz)
+    const strip = tab.parentElement;
+    const [box, view] = [tab.getBoundingClientRect(), strip.getBoundingClientRect()];
+    if (box.left < view.left) strip.scrollLeft += box.left - view.left;
+    else if (box.right > view.right) strip.scrollLeft += box.right - view.right;
+  }
   closeMenus();
   for (const [key, id] of Object.entries(TABS)) $(id).hidden = key !== name;
   if (name === 'sonuc') renderEquityChart();

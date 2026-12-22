@@ -216,20 +216,16 @@
       </aside>
     </section>
     <section id="alt-panel" class="alt-panel" aria-label="Strateji">
-      <!-- 10.12 (Yağız): çubuk sadeleştirildi: 3 sekme + Diğer menüsü; test ayarları tek düğmede; sağda Kaydet ve Test et. -->
-      <div class="alt-sekmeler" role="tablist">
-        <button type="button" role="tab" id="sekme-kod" aria-controls="alt-kod" aria-selected="true" class="alt-sekme secili" data-alt-sekme="kod" title="Python kodu">Kod</button>
-        <button type="button" role="tab" id="sekme-sonuc" aria-controls="alt-sonuc" aria-selected="false" class="alt-sekme" data-alt-sekme="sonuc" title="Strateji testi sonucu">Sonuç</button>
-        <button type="button" role="tab" id="sekme-kayitli" aria-controls="alt-kayitli" aria-selected="false" class="alt-sekme" data-alt-sekme="kayitli" title="Kayıtlı stratejilerim">Kayıtlılar</button>
-        <button type="button" role="tab" id="sekme-bugun" aria-controls="alt-bugun" aria-selected="false" class="alt-sekme" data-alt-sekme="bugun" title="Stratejinin bugünkü durumu: listedeki hangi sembolde şu an içeride">Durum</button>
-        <div class="menulu-dugme">
-          <button type="button" id="diger-sekmeler" class="alt-sekme" aria-haspopup="menu" aria-expanded="false" title="Toplu test, strateji karması ve karşılaştırma">Diğer ▾</button>
-          <div id="diger-menusu" class="menu" role="menu">
-            <button type="button" role="tab" id="sekme-toplu" aria-controls="alt-toplu" aria-selected="false" class="alt-sekme menu-sekme" data-alt-sekme="toplu">Toplu test</button>
-            <button type="button" role="tab" id="sekme-portfoy" aria-controls="alt-portfoy" aria-selected="false" class="alt-sekme menu-sekme" data-alt-sekme="portfoy" title="Birden çok stratejiyi aynı sermayeyle birlikte geçmişte test et; birbirine benzeyenler. Araştırma aracı: emir göndermez, pozisyon tutmaz.">Strateji karması</button>
-            <div class="menu-ayirici" role="separator"></div>
-            <button type="button" id="strateji-karsilastir" class="dugme" title="Seçili sembolde birkaç stratejiyi ve al-tut'u aynı dönemde yan yana test et">Karşılaştır…</button>
-          </div>
+      <!-- 10.12 (Yağız): çubuk sadeleştirildi: test ayarları tek düğmede; sağda Kaydet ve Test et. G-897: bütün sekmeler doğrudan; dar pencerede şerit yana kayar. -->
+      <div class="alt-sekmeler">
+        <div class="sekme-seridi" role="tablist">
+          <button type="button" role="tab" id="sekme-kod" aria-controls="alt-kod" aria-selected="true" class="alt-sekme secili" data-alt-sekme="kod" title="Python kodu">Kod</button>
+          <button type="button" role="tab" id="sekme-sonuc" aria-controls="alt-sonuc" aria-selected="false" class="alt-sekme" data-alt-sekme="sonuc" title="Strateji testi sonucu">Sonuç</button>
+          <button type="button" role="tab" id="sekme-kayitli" aria-controls="alt-kayitli" aria-selected="false" class="alt-sekme" data-alt-sekme="kayitli" title="Kayıtlı stratejilerim">Kayıtlılar</button>
+          <button type="button" role="tab" id="sekme-bugun" aria-controls="alt-bugun" aria-selected="false" class="alt-sekme" data-alt-sekme="bugun" title="Stratejinin bugünkü durumu: listedeki hangi sembolde şu an içeride">Durum</button>
+          <button type="button" role="tab" id="sekme-toplu" aria-controls="alt-toplu" aria-selected="false" class="alt-sekme" data-alt-sekme="toplu">Toplu test</button>
+          <button type="button" role="tab" id="sekme-portfoy" aria-controls="alt-portfoy" aria-selected="false" class="alt-sekme" data-alt-sekme="portfoy" title="Birden çok stratejiyi aynı sermayeyle birlikte geçmişte test et; birbirine benzeyenler. Araştırma aracı: emir göndermez, pozisyon tutmaz.">Strateji karması</button>
+          <button type="button" id="strateji-karsilastir" class="alt-sekme" title="Seçili sembolde birkaç stratejiyi ve al-tut'u aynı dönemde yan yana test et">Karşılaştırma</button>
         </div>
         <span class="bosluk"></span>
         <div class="menulu-dugme">
@@ -451,7 +447,7 @@
       <button type="button" id="listeye-ekle" class="dugme">+ Grafikteki sembol</button>
       <button type="button" id="listeyi-sil" class="dugme">Listeyi sil</button>
     </div>
-    <div class="liste-baslik"><span title="Satırları sürükleyerek ya da Alt+↑/↓ ile sırala">Sembol</span><span class="bosluk"></span><span class="son-baslik">Son</span><span class="degisim-baslik">Günlük</span></div>
+    <div class="liste-baslik"><span title="Satırları sürükleyerek ya da Alt+↑/↓ ile sırala">Sembol</span><span class="bosluk"></span><span class="son-baslik"><button type="button" data-sirala="fiyat" title="Sırala: önce azalan, sonra artan, üçüncü basışta özgün sıra">Son</button></span><span class="degisim-baslik"><button type="button" data-sirala="degisim" title="Sırala: önce azalan, sonra artan, üçüncü basışta özgün sıra">Günlük</button></span></div>
     <ul id="sembol-listesi" class="sembol-listesi"></ul>
   </aside>
 </div>
