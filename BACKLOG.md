@@ -23,7 +23,22 @@ Gerekçe ve bilinen sınırlar `KARARLAR.md`'de (18.12 · Strateji atölyesi). B
 
 Haber işi bitti; sıra "istatistik ve veri işleme", sonra nedensellik ölçümü. Yağız 19.12 kartla 1–3'ü seçti:
 G-882 veri karnesi → G-883 Wikipedia kapsam kayması → G-884 şüpheli fiyat günleri. G-885 (tek deneme defteri) ve
-G-886 (makro revizyon payı) karneden sonra değerlendirilir.
+G-886 (makro revizyon payı) karneden sonra değerlendirilir. G-885'in strateji kısmı 22.12'de yapıldı (Romano-Wolf);
+kalanı G-950. İlişki istatistiği ekranının defteri 25.12 Cuma'dan önce ele alınmaz (Yağız 22.12).
+
+## [ ] G-950: Öteki strateji testleri de aynı şans testine girsin (G-885'in 2. parçası)
+
+**Hedef:** Tek strateji testi, portföy testi, toplu test ve faktör testlerinde yapılan denemeler de haftalık getirisiyle kaydedilir ve araştırma adaylarıyla aynı ailede ölçülür; bu ekranlar da şans olasılığını yazar.
+
+**Bitme şartı (test):**
+- Bu dört ekranda geliştirme döneminde yapılan test, haftalık kalan getirisini (`vela.validation.luck.timing_returns`) saklar; final testi saklamaz
+- Saklanan deneme `research.chance.chances` ailesine girer: 40 bağımsız tek test eklenince araştırma adayının p-değeri artar
+- Aynı test ikinci kez yapılınca çıta değişmez
+- Tek strateji testinin sonucunda şans olasılığı ve hesaba giren deneme sayısı yazar
+
+**Dokunulacak dosyalar:** `src/vela/results/db.py`, `src/vela/research/chance.py`, `src/vela/web/strategy_test_api.py`, `src/vela/web/portfolio_api.py`, `src/vela/web/batch_api.py`, `src/vela/web/factor_api.py`, `src/vela/web/static/js/strategy.js`, testler
+
+**Kapsam dışı:** İlişki istatistiği (`src/vela/causal/`); getirisi saklanmamış eski denemeleri yeniden çalıştırmak.
 
 ## [ ] G-233: Endekse göre göreli güç, 2. parça: strateji testi, formül ve kural kurucu (Yağız 11.12)
 

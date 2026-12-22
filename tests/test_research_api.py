@@ -461,7 +461,7 @@ def test_big_search_answer_is_light_and_the_full_candidate_is_read_alone(tmp_pat
         assert small["result"]["metrics"] == whole["result"]["metrics"]
         assert small["result"]["benchmark"] == whole["result"]["benchmark"]
         assert [w["beat"] for w in small["result"]["windows"]] == [w["beat"] for w in whole["result"]["windows"]]
-        for key in ("deflated_sharpe", "decision", "alt_deflated_sharpe", "alt_decision", "code", "code_params", "few_trades"):
+        for key in ("chance_p", "edge", "decision", "alt_decision", "code", "code_params", "few_trades"):
             assert small[key] == whole[key], key
         alone = real.get(f"/api/research/candidates/{small['id']}").json()
         assert alone["result"] == whole["result"]

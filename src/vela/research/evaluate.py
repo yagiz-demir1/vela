@@ -112,7 +112,8 @@ def evaluate_candidate(
 
     Döner: `metrics` (beş sermaye metriği ve `trades`), `benchmark`, `stats` (al-tut'a göre fazla günlük
     getirinin Sharpe'ı, çarpıklığı, basıklığı, gün sayısı), `windows` (3/1 yıl kayan pencerenin test yılları),
-    `cost` (iki kat maliyette fark), `curves` (haftalık sermaye eğrileri), `details` (G-770, `report_details`).
+    `cost` (iki kat maliyette fark), `curves` (haftalık sermaye eğrileri; `cash_equity`:
+    boştaki paranınki, faiz varsa, G-885), `details` (G-770, `report_details`).
     """
     closes = align_closes({symbol: frames[symbol] for symbol in frames})
     weights = portfolio_weights(closes, positions)
@@ -159,13 +160,17 @@ def evaluate_candidate(
             "excess": finite_or_none(metrics["total_return"] - bench["total_return"]),
             "excess_at_double": finite_or_none(strategy_double - benchmark_double)}
 
+    curves = {"equity": weekly_points(strategy["equity"]), "benchmark_equity": weekly_points(benchmark["equity"])}
+    if cash_returns is not None:  # ilk günün faizi motorda sayılmaz (işlem o günün kapanışında başlar)
+        curves["cash_equity"] = weekly_points((1.0 + cash_returns).cumprod() / (1.0 + cash_returns.iloc[0]))
+
     return {
         "metrics": metrics,
         "benchmark": bench,
         "stats": stats,
         "windows": windows,
         "cost": cost,
-        "curves": {"equity": weekly_points(strategy["equity"]), "benchmark_equity": weekly_points(benchmark["equity"])},
+        "curves": curves,
         "details": report_details(closes, weights, positions, strategy["equity"], benchmark["equity"]),
         "first_date": closes.index[0].date().isoformat(),
         "last_date": closes.index[-1].date().isoformat(),

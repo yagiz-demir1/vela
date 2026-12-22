@@ -125,7 +125,7 @@ def test_each_candidate_is_also_measured_without_interest(client):
     assert always["metrics"]["sharpe"] < always["alt"]["metrics"]["sharpe"]                              # Sharpe faize göre
     for candidate in data["candidates"]:
         assert candidate["alt_decision"] in DECISIONS
-        assert candidate["alt_deflated_sharpe"] is None or 0 <= candidate["alt_deflated_sharpe"] <= 1
+        assert candidate["alt_decision"] == candidate["decision"]  # şans testi nakit faizini zaten düşer (G-885)
     assert count_trials(client.app.db, "gelistirme", source="arastirma") == 2  # karşılaştırma ayrı deneme sayılmaz
 
 
@@ -204,7 +204,7 @@ def test_old_database_and_old_sessions_still_work(tmp_path):
     store.add_candidate(db, 1, "Eski aday", "kod", result=legacy)  # karşılaştırması (alt) olmayan eski sonuç
     summary = session_summary(db, 1)
     assert summary["candidates"][0]["decision"] in DECISIONS
-    assert summary["candidates"][0]["alt_decision"] is None and summary["candidates"][0]["alt_deflated_sharpe"] is None
+    assert summary["candidates"][0]["alt_decision"] is None and summary["candidates"][0]["chance_p"] is None
 
 
 def test_candidates_carry_the_real_return_like_the_batch_test(client):

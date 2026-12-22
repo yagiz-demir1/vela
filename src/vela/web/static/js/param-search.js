@@ -29,7 +29,7 @@ const EDITOR = '__editor__';
 const CHOICE_KEY = 'vela.parametre.strateji';
 const STATUS_NAMES = { calisiyor: 'çalışıyor', bitti: 'bitti', durduruldu: 'durduruldu', hata: 'hata' };
 const DECISION_CLASSES = {
-  'final testine hazır': 'hazir', 'geleceğe bakıyor': 'ciddi', 'zayıf': 'zayif', hata: 'hata',
+  'final testine hazır': 'hazir', 'geleceğe bakıyor': 'ciddi', 'zayıf': 'zayif', hata: 'hata', 'ölçülüyor': 'zayif',
 };
 
 const capital = (text) => text.charAt(0).toLocaleUpperCase('tr-TR') + text.slice(1);
@@ -329,7 +329,7 @@ function render() {
   const values = candidates.map((c) => c.code_params ?? {});
   const names = Object.keys(values[0] ?? {}).filter((name) => new Set(values.map((v) => v[name])).size > 1);
   const head = $('parametre-sonuclar').querySelector('thead tr');
-  const fixed = ['Sharpe', "Al-tut'a fark", 'Kayan pencere', 'Deflated Sharpe', 'İşlem', 'Karar', ''];
+  const fixed = ['Sharpe', "Al-tut'a fark", 'Kayan pencere', 'Şans olasılığı', 'İşlem', 'Karar', ''];
   head.replaceChildren(...names.map((name) => {
     const th = element('th', '', name);
     th.translate = false;
@@ -369,7 +369,7 @@ function render() {
       element('td', '', result ? decimal(result.metrics.sharpe) : '–'),
       element('td', '', percent(excess, true)),
       element('td', '', windowsText(result)),
-      element('td', '', decimal(candidate.deflated_sharpe)),
+      element('td', '', percent(candidate.chance_p)),
       element('td', '', result ? String(trades) : '–'),
       decision,
       action,

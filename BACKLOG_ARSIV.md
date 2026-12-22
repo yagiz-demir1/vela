@@ -6426,3 +6426,17 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Kapsam dışı:** CSS dosyaları, JS dosyaları, sayfanın başka bölümleri. Metin tek cümle olur; `<noscript>` içinde etiket (div, p) kullanılacaksa yeni sınıf adı verilmez (`tests/test_olu_css.py` sınıf bekçisi). Açılışta `<html lang>` ve `<title>` değişmez.
 
 **Örnek girdi → çıktı:** Tek `<p translate="no">` satırı: "Adiutorius needs JavaScript to be enabled in the browser." ("Vela" yazılmaz.)
+
+## [x] G-885: Araştırma adaylarında şans testi (Romano-Wolf), 1. parça
+
+**Hedef:** Strateji fikirleri ve Parametre aramadaki karar, bütün adayları birlikte ölçen ve stratejiyi aynı piyasa riskindeki al-tut'la kıyaslayan şans testiyle verilir (deflated Sharpe yerine).
+
+**Bitme şartı (test):**
+- Avantajsız rastgele veride en az bir adayın yanlış geçme oranı ~%5'i aşmaz; içine avantaj gömülen veride o aday bulunur
+- Aynı denemenin kopyaları çıtayı yükseltmez, bağımsız yeni denemeler yükseltir
+- Piyasa riski ve nakit faizi beceri sayılmaz
+- Eski adaylar kayıtlı eğrilerinden bir kez hesaplanır, kod yeniden çalışmaz; süren oturumda karar beklenir
+
+**Dokunulacak dosyalar:** `src/vela/validation/luck.py`, `src/vela/research/`, `src/vela/web/research_api.py`, `src/vela/web/static/`, `tests/test_luck.py`, `tests/test_research_chance.py`
+
+**Kapsam dışı:** Öteki test ekranları (G-950), İlişki istatistiği.
