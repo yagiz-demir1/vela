@@ -26,6 +26,14 @@ medyanıyla düzeltilir. Günlük fark (yuvarlama) düzeltilmez.
 Kurlar (G-991): Yahoo'da USDTRY ve EURTRY 2005-01-03'te, EURUSD ve GBPUSD 2003-12-01'de başlar; GBPTRY'nin eski günleri
 eski liradır ve 2002–2004'te boştur. O günler Avrupa Merkez Bankası'nın günlük euro kurlarından (kaynak: ECB) çapraz
 hesaplanır; TRY baştan yeni liradır. Değerler ölçeklenmez. ECB kuru öğleden sonra 14:15'te belirlenir, gün sonu değildir.
+G-993: USDCHF, USDCAD (2003) ve AUDUSD (2006) de aynı yolla 2000'e uzar.
+
+Hatalı kur günleri (`fix_rate`, G-993): Yahoo'nun kurlarında tek günlük yanlış kapanışlar var (EURUSD 2008-12-08: 1,27 →
+1,49 → 1,29; gün ile ayı karışmış gibi). Ölçüm (22.12.2026, 10 kur): kapanışın, ECB'nin önceki, aynı ve sonraki gününün
+aralığından uzaklığı gerçek kriz günlerinde en çok %4,7 (2021-12-27 TRY), hatalı 10 günde %5,4–%16,9. Bu aralığın
+`RATE_LIMIT` dışındaki gün ECB'den alınır. Gün içi en yüksek/en düşük gerçekten uzağa gidebilir (2015-01-15 CHF %16):
+onlar ancak `WICK_LIMIT` dışındaysa (GBPTRY 280,54) mumun gövdesine çekilir. Küçük hatalar (%2–3) gerçek hareketten
+ayrılamadığı için kalır.
 """
 
 from __future__ import annotations
@@ -33,6 +41,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import http.client
+import io
 import json
 import sys
 import time
@@ -45,21 +54,28 @@ from pathlib import Path
 import pandas as pd
 
 from vela.data.atomic import atomic_write_with
-from vela.data.rates_fetch import parse_bis
 
 HISTORY_FILE = "eski-fiyat.parquet"
 URL = "https://www.isyatirim.com.tr/_layouts/15/Isyatirim.Website/Common/Data.aspx/HisseTekil"
 START = pd.Timestamp("2000-01-01")
 CUTOVER = pd.Timestamp("2012-01-01")
-RATES_URL = ("https://data-api.ecb.europa.eu/service/data/EXR/D.{code}.EUR.SP00.A?format=csvdata&detail=dataonly"
-             "&startPeriod={start}&endPeriod=2006-12-31")
-RATES = {  # kur → (bölünen, bölen, Yahoo'nun güvenilir ilk günü); değerler 1 euro karşılığı
+RATES_URL = ("https://data-api.ecb.europa.eu/service/data/EXR/D.{codes}.EUR.SP00.A?format=csvdata&detail=dataonly"
+             "&startPeriod={start}")
+RATES = {  # kur → (bölünen, bölen, Yahoo'nun güvenilir ilk günü; `START`: eski gün eklenmez); 1 euro karşılığı
     "USDTRY=X": ("TRY", "USD", pd.Timestamp("2005-01-03")),
     "EURTRY=X": ("TRY", None, pd.Timestamp("2005-01-03")),
     "GBPTRY=X": ("TRY", "GBP", pd.Timestamp("2005-01-03")),
     "EURUSD=X": ("USD", None, pd.Timestamp("2003-12-01")),
     "GBPUSD=X": ("USD", "GBP", pd.Timestamp("2003-12-01")),
+    "USDCHF=X": ("CHF", "USD", pd.Timestamp("2003-12-01")),
+    "USDCAD=X": ("CAD", "USD", pd.Timestamp("2003-12-01")),
+    "AUDUSD=X": ("USD", "AUD", pd.Timestamp("2006-06-01")),
+    "JPY=X": ("JPY", "USD", START),
+    "USDCNY=X": ("CNY", "USD", START),
 }
+RATE_LIMIT, WICK_LIMIT = 0.05, 0.20  # kapanışın ve gün içi uçların ECB aralığından en çok uzaklığı
+RATE_MAX_WRONG = 0.05  # hatalı gün seyrektir (ölçümde kur başına en çok 5 gün)
+RATE_REFRESH_DAYS, RATE_MAX_AGE_DAYS = 7, 10  # yenileme aralığı; ECB'nin son günü bundan eskiyse cevap eksiktir
 FIELDS = {"HGDG_KAPANIS": "close", "HGDG_MIN": "low", "HGDG_MAX": "high", "HGDG_AOF": "vwap",
           "HGDG_HACIM": "turnover", "HG_KAPANIS": "raw_close"}
 COLUMNS = ["open", "high", "low", "close", "volume", "raw_close"]
@@ -187,7 +203,37 @@ def fix_raw(df: pd.DataFrame, old: pd.DataFrame | None) -> pd.DataFrame:
     return df.assign(raw_close=df["raw_close"] / level)
 
 
-def _version(before: pd.DataFrame, after: pd.DataFrame) -> str:
+def fix_rate(df: pd.DataFrame, old: pd.DataFrame | None) -> pd.DataFrame:
+    """`df`'nin (Yahoo kuru) ECB'den (`old`) `RATE_LIMIT`'ten çok ayrılan günlerini ECB'den alır, `WICK_LIMIT` dışındaki
+    en yüksek/en düşüğü gövdeye çeker. Sonraki ECB günü henüz yoksa gün yargılanmaz. Hata yoksa ya da çok gün
+    ayrılıyorsa (`RATE_MAX_WRONG`: kaynaklar uyuşmuyor) `df` aynen döner."""
+    if old is None or old.empty or df.empty:
+        return df
+    known = old["close"].to_numpy()
+    before = old.index.searchsorted(df.index, side="left") - 1  # önceki ECB günü
+    after = old.index.searchsorted(df.index, side="right")  # sonraki ECB günü
+    judged = (before >= 0) & (after < len(known))
+    days = df.index[judged]
+    band = pd.DataFrame({"before": known[before[judged]], "same": known[after[judged] - 1],
+                         "after": known[after[judged]]}, index=days)
+    low, high = band.min(axis=1), band.max(axis=1)
+    rows = df.loc[days]
+    wrong = (rows["close"] > high * (1 + RATE_LIMIT)) | (rows["close"] < low * (1 - RATE_LIMIT))
+    body = rows[["open", "close"]]
+    spike = ~wrong & (rows["high"] > high * (1 + WICK_LIMIT))
+    dip = ~wrong & (rows["low"] < low * (1 - WICK_LIMIT))
+    if not (wrong | spike | dip).any() or wrong.mean() > RATE_MAX_WRONG:
+        return df
+    fixed = df.copy()
+    fixed.loc[days[spike], "high"] = body.max(axis=1)[spike]
+    fixed.loc[days[dip], "low"] = body.min(axis=1)[dip]
+    for column in fixed.columns.intersection(["high", "low", "close", "raw_close"]):
+        fixed.loc[days[wrong], column] = band.loc[wrong, "same"]
+    fixed.loc[days[wrong], "open"] = float("nan")
+    return fixed
+
+
+def _version(before: pd.DataFrame, after: pd.DataFrame, rate: bool = False) -> str:
     """Düzeltmenin sürümü: ikinci kaynaktan gelen günler ve ham kapanış katsayıları değişince değişir, yeni temettüde
     (düzeltilmiş fiyatlar yeniden ölçeklenir) değişmez. Program önbelleğini buna göre yeniler."""
     old_days = after.loc[after.index < CUTOVER, "raw_close"] if "raw_close" in after else pd.Series(dtype="float64")
@@ -196,6 +242,11 @@ def _version(before: pd.DataFrame, after: pd.DataFrame) -> str:
         level = (before["raw_close"] / after["raw_close"].reindex(before.index))[before.index >= CUTOVER].round(2)
         steps = level[level != level.shift()].dropna()
         digest.update(pd.util.hash_pandas_object(steps).to_numpy().tobytes())
+    if rate:  # sadece en yüksek/en düşüğü düzelen gün ham kapanıştan görülmez
+        prices = ["high", "low", "close"]
+        now = after[prices].reindex(before.index)
+        changed = now[(now != before[prices]).any(axis=1) & now["close"].notna()]
+        digest.update(pd.util.hash_pandas_object(changed.round(4)).to_numpy().tobytes())
     return digest.hexdigest()[:12]
 
 
@@ -205,12 +256,12 @@ def apply(prices: dict[str, pd.DataFrame], history: dict[str, pd.DataFrame]) -> 
     for symbol, old in history.items():
         if symbol in prices:
             if symbol in RATES:
-                joined = splice(prices[symbol], old, RATES[symbol][2], rescale=False)
+                joined = fix_rate(splice(prices[symbol], old, RATES[symbol][2], rescale=False), old)
             else:
                 joined = splice(fix_raw(prices[symbol], old), old)
             if joined is not prices[symbol]:
                 result[symbol] = joined
-                done[symbol] = _version(prices[symbol], joined)
+                done[symbol] = _version(prices[symbol], joined, symbol in RATES)
     return result, done
 
 
@@ -270,15 +321,24 @@ def _get_text(url: str) -> str:
         return response.read().decode("utf-8")
 
 
-def download_rates(get_text: Callable[[str], str] = _get_text) -> dict[str, pd.DataFrame]:
-    """`RATES`'teki kurların `START`–2006 günleri: ECB'nin euro kurlarından; açılış boş, hacim 0."""
+def download_rates(today: pd.Timestamp, get_text: Callable[[str], str] = _get_text) -> dict[str, pd.DataFrame]:
+    """`RATES`'teki kurların `START`'tan bugüne günleri: ECB'nin euro kurlarından, tek istekte; açılış boş, hacim 0."""
+    codes = sorted({code for top, bottom, _ in RATES.values() for code in (top, bottom) if code})
+    text = get_text(RATES_URL.format(codes="+".join(codes), start=START.strftime("%Y-%m-%d")))
+    frame = pd.read_csv(io.StringIO(text), dtype=str)
+    if not {"CURRENCY", "TIME_PERIOD", "OBS_VALUE"} <= set(frame.columns):
+        raise ValueError("ECB çıktısında beklenen sütunlar yok")
+    values = pd.to_numeric(frame["OBS_VALUE"], errors="coerce")
+    days = pd.to_datetime(frame["TIME_PERIOD"])
+    expected = 0.95 * len(pd.bdate_range(START, today))  # ECB yılda birkaç tatil günü kur yayımlamaz
     per_euro = {}
-    for code in ("TRY", "USD", "GBP"):
-        url = RATES_URL.format(code=code, start=START.strftime("%Y-%m-%d"))
-        per_euro[code] = parse_bis(get_text(url))  # ECB'nin CSV'si de TIME_PERIOD, OBS_VALUE taşır
-        days = per_euro[code].index
-        if len(days) < 1700 or days.min() > pd.Timestamp("2000-01-10") or days.max() < pd.Timestamp("2006-12-15"):
-            raise ValueError(f"ECB {code} serisi eksik ({len(days)} gün)")  # bir kez indiği için eksik seri saklanmaz
+    for code in codes:
+        mine = (frame["CURRENCY"] == code) & (values > 0) & (days >= START)
+        series = pd.Series(values[mine].to_numpy(), index=pd.DatetimeIndex(days[mine])).sort_index()
+        if (len(series) < expected or series.index[0] > pd.Timestamp("2000-01-20")  # CNY 13 Ocak'ta başlar
+                or series.index[-1] < today - pd.Timedelta(days=RATE_MAX_AGE_DAYS)):
+            raise ValueError(f"ECB {code} serisi eksik ({len(series)} gün)")  # saklanan kurlar korunur
+        per_euro[code] = series
     result = {}
     for symbol, (top, bottom, _) in RATES.items():
         close = per_euro[top] if bottom is None else (per_euro[top] / per_euro[bottom]).dropna()
@@ -294,7 +354,7 @@ def _due(history: dict[str, pd.DataFrame], checked: dict[str, pd.Timestamp], pri
     """Yenilenecek hisseler: önce son günlerinin ham kapanışı hâlâ yanlış olanlar, sonra en uzun süredir sorulmayanlar."""
     due = []
     for symbol, old in history.items():
-        if symbol in RATES:  # bir kez iner
+        if symbol in RATES:  # hepsi birlikte yenilenir (`update`)
             continue
         age = (today - checked[symbol]).days
         level = _raw_level(prices[symbol], old) if age > URGENT_DAYS and symbol in prices else None
@@ -337,9 +397,9 @@ def update(out_dir: str | Path, symbols: Iterable[str], today: pd.Timestamp, get
         results = list(pool.map(one, wanted))
     added = {symbol: table for symbol, table, note in results if not note}
     failed = {symbol: note for symbol, _, note in results if note}
-    if not set(RATES) <= set(history):
+    if any(s not in checked or (today - checked[s]).days > RATE_REFRESH_DAYS for s in RATES):
         try:
-            added |= download_rates(get_text)
+            added |= download_rates(today, get_text)
         except (OSError, http.client.HTTPException, ValueError) as error:
             failed["kurlar"] = f"{type(error).__name__}: {error}"
     if added or due:  # sorulan ama yenilenemeyen hisse de sıranın sonuna geçer, ötekileri bekletmez
