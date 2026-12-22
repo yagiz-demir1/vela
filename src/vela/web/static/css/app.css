@@ -660,6 +660,9 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .sembol-listesi .ad { text-align: left; }
 .sembol-listesi .fiyat { flex: none; min-width: 58px; text-align: right; color: var(--yazi); font-variant-numeric: tabular-nums; }
 .sembol-listesi .degisim { flex: none; min-width: 52px; text-align: right; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--soluk); }
+.fiyat-notu { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 12px; color: var(--uyari-yazi); background: var(--uyari-zemin); border-top: 1px solid var(--uyari-kenar); font-size: 12px; }
+.fiyat-notu[hidden] { display: none; }
+.fiyat-notu span { flex: 1; min-width: 0; }
 .sembol-listesi .degisim.yukari { color: var(--yukari); }
 .sembol-listesi .degisim.asagi { color: var(--asagi); }
 .liste-baslik { gap: 8px; }

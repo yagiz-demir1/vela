@@ -6,7 +6,7 @@ import { formatPrice, priceDecimals, quoteChangeText, quoteChangeValue, tone } f
 import { state } from './state.js';
 import { sortableRows } from './sortable.js';
 import { addTab, setupListTabs, tabButtons } from './list-tabs.js';
-import { $, span, setStatus, confirmFirst } from './dom.js';
+import { $, element, span, setStatus, confirmFirst } from './dom.js';
 
 let selectSymbol = () => {}; // setupListPanel verir: listede bir sembole tıklanınca çağrılır
 
@@ -243,8 +243,9 @@ export function renderSymbolList() {
     }
     ul.append(li);
   }
+  shownSymbols = (list?.symbols ?? []).map((item) => item.symbol); // not önceki listeyi saymasın
   fillQuotes();
-  loadQuotes((list?.symbols ?? []).map((item) => item.symbol));
+  loadQuotes(shownSymbols);
 }
 
 // --- Son fiyat ve günlük değişim (G-114) --------------------------------------------------------------
@@ -278,6 +279,28 @@ function fillQuotes() {
     change.className = `degisim ${tone(quote.change)}`.trim();
   }
   if (columnSort) arrangeRows(); // fiyatlar parça parça gelir
+  showPriceNote();
+}
+
+/** G-910: fiyatı gelmeyen satır varsa listenin altında kaç tane olduğu, nedeni ve "Yeniden dene" düğmesi. */
+function showPriceNote() {
+  const box = $('fiyat-notu');
+  const failed = shownSymbols.map((symbol) => quotes.get(symbol)?.quote).filter((quote) => quote && quote.close === null);
+  box.hidden = !failed.length;
+  box.replaceChildren();
+  if (!failed.length) return;
+  const reasons = new Set(failed.map((quote) => quote.reason ?? quote.error ?? ''));
+  const text = reasons.size > 1
+    ? `${failed.length} sembolün fiyatı alınamadı. Nedeni için "–" işaretinin üstüne gelin.`
+    : `${failed.length} sembolün fiyatı alınamadı: ${[...reasons][0]}`;
+  const button = element('button', 'dugme', 'Yeniden dene');
+  button.type = 'button';
+  button.addEventListener('click', () => {
+    button.disabled = true;
+    for (const quote of failed) quotes.get(quote.symbol).at = 0; // eskimiş sayılır: loadQuotes yeniden sorar
+    loadQuotes(shownSymbols);
+  });
+  box.append(span('', text), button);
 }
 
 /**
@@ -299,7 +322,12 @@ async function loadQuotes(symbols, retry = true) {
     try {
       const rows = await fetchQuotes(chunk);
       for (const quote of rows) quotes.set(quote.symbol, { quote, at: Date.now() });
-    } catch { failed = true; /* fiyat gelmezse satır boş kalır; sonraki çizimde yeniden denenir */ }
+    } catch (error) {
+      failed = true;
+      for (const symbol of chunk) { // elde eski fiyat varsa o kalır; `at: 0`: sonraki çizimde yeniden sorulur
+        if (quotes.get(symbol)?.quote.close == null) quotes.set(symbol, { quote: { symbol, close: null, change: null, error: error.message }, at: 0 });
+      }
+    }
     for (const symbol of chunk) asking.delete(symbol);
     fillQuotes(); // önceki çizimin sorduğu parça da gelince ekrandaki satırlar dolar
     // Yeni çizim bu parçayı "soruluyor" diye atlamıştı: cevap gelmediyse ekrandaki liste için bir kez daha sorulur.
