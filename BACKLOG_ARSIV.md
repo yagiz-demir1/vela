@@ -6508,6 +6508,7 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Örnek girdi → çıktı:** 2 ucuz banka + 8 hisse, en iyi 3 → önce B1, B2, S0; şimdi S0, S1, B1.
 
 
+
 ## [x] G-990: BIST hisselerinin 2012 öncesi fiyatı ve yanlış ham kapanışı İş Yatırım'dan (Yağız 22.12)
 
 **Hedef:** Yahoo'nun 2010 öncesi BIST hisse fiyatları bozuk (23 hissede sıfır ya da eksi; endeksle uyumu 0,26–0,82). Veri paketi ve hizalı tablo bu günleri İş Yatırım'dan alsın. Yahoo'nun ham kapanışı 18 hissede yıllarca sabit bir katsayıyla yanlış (CCOLA 2024 öncesi 11 kat): F/K ve piyasa değeri geçmişi bozuk; o da düzelsin.
@@ -6528,6 +6529,21 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Örnek girdi → çıktı:** TSKB 2005'ten bugüne 55,6 kat (Yahoo) → 159,5 kat (İş Yatırım ile).
 
+
+## [x] G-992: Faiz verisinde FRED kapalıyken yedek kaynak (ECB, BIS)
+
+**Hedef:** FRED, GitHub makinelerine zaman zaman 403 veriyor (19–21.12); USD ve EUR politika faizi o günlerde güncellenmiyor. FRED cevap vermezse aynı seri asıl kaynağından okunsun.
+
+**Bitme şartı (test):**
+- FRED hata verince EUR mevduat faizi ECB'den, USD hedef aralığının ortası BIS'ten okunur
+- FRED cevap verirken yedeğe gidilmez
+- İkisi de cevap vermezse eskisi gibi hata bildirilir, eldeki dosya bozulmaz
+
+**Dokunulacak dosyalar:** `src/vela/data/rates_fetch.py`, `tests/test_rates_fetch.py`, `veri/faiz/README.md`
+
+**Kapsam dışı:** ABD enflasyonunun (cpi_us) yedeği; İlişki istatistiği.
+
+**Örnek girdi → çıktı:** FRED 403 → `EUR.csv` ECB `FM/D.U2.EUR.4F.KR.DFR.LEV` serisiyle güncellenir.
 
 ## [x] G-991: 2005 öncesi döviz kurları ECB'den (Yağız 22.12)
 

@@ -11,6 +11,11 @@ Dosyadaki satırlar değişmez; sadece dosyanın son tarihinden sonraki faiz de�
 (`rates_update.merge_rates`). Kaynak dosyanın son gününde başka bir değer veriyorsa uyarı yazılır (kaynaklar elle
 girilen geçmişle uyuşmuyor demektir; öneriyi inceleyen bakar). Bir paranın hatası diğerlerini durdurmaz.
 
+Yedek kaynak (G-992): FRED 19–21.12.2026'da GitHub makinelerine 403 verdi ve EUR ile USD güncellenemedi (22.12'de
+yine açıktı). FRED okunamazsa EUR `ECB FM` serisinden (mevduat imkânı faizi), USD BIS `WS_CBPOL` `D.US`'den (aralığın
+orta noktası) alınır. 22.12'de ikisi de 1999'dan / 2008'den beri dosyalarımızla karar karar aynıydı. BIS'in euro serisi
+`D.XM` kullanılmaz: 2024'ten önce mevduat faizi değil, ana refinansman faizidir.
+
 Kullanım: `python -m vela.data.rates_fetch` (iş akışı: `.github/workflows/makro-veri.yml`).
 """
 
@@ -30,11 +35,13 @@ from vela.data.rates_update import change_points, merge_rates, midpoint
 
 FRED_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv?id={code}"
 BIS_URL = "https://stats.bis.org/api/v1/data/WS_CBPOL/D.{area}?format=csv&startPeriod={start}&detail=dataonly"
+ECB_URL = ("https://data-api.ecb.europa.eu/service/data/FM/D.U2.EUR.4F.KR.DFR.LEV?format=csvdata&detail=dataonly"
+           "&startPeriod={start}")
 STALE_DAYS = 45  # kaynağın son günü bundan eskiyse seri güncel değil sayılır (yazılmaz)
 LOW, HIGH = -2.0, 150.0  # akıl kontrolü: politika faizi (yüzde) bu aralıkta olmalı
 SOURCES = {  # para birimi → kaynak açıklaması (özette ve README'de)
-    "EUR": "FRED ECBDFR",
-    "USD": "FRED DFEDTARU/DFEDTARL orta noktası",
+    "EUR": "FRED ECBDFR",  # okunamazsa ECB (`backup_rates`)
+    "USD": "FRED DFEDTARU/DFEDTARL orta noktası",  # okunamazsa BIS D.US
     "TRY": "BIS WS_CBPOL D.TR",
     "GBP": "BIS WS_CBPOL D.GB",
     "JPY": "BIS WS_CBPOL D.JP",
@@ -73,14 +80,27 @@ def parse_bis(text: str) -> pd.Series:
     return pd.Series(values.to_numpy(), index=pd.to_datetime(frame["TIME_PERIOD"]), dtype=float).dropna()
 
 
+def backup_rates(currency: str, fetch: Callable[[str], str], start: str) -> pd.Series:
+    """FRED okunamazsa EUR ve USD için ikinci kaynak (G-992); ikisinin CSV'si de `TIME_PERIOD`, `OBS_VALUE` taşır."""
+    if currency == "EUR":
+        return parse_bis(fetch(ECB_URL.format(start=start)))
+    return parse_bis(fetch(BIS_URL.format(area="US", start=start)))
+
+
 def daily_rates(currency: str, fetch: Callable[[str], str], start: str) -> pd.Series:
     """Paranın günlük politika faizi serisi (kaynaktan). `start`: BIS'te istenen ilk gün (YYYY-AA-GG)."""
-    if currency == "EUR":
-        return parse_fred(fetch(FRED_URL.format(code="ECBDFR")))
-    if currency == "USD":
-        upper = parse_fred(fetch(FRED_URL.format(code="DFEDTARU")))
-        lower = parse_fred(fetch(FRED_URL.format(code="DFEDTARL")))
-        return midpoint(upper, lower)
+    if currency in ("EUR", "USD"):
+        try:
+            if currency == "EUR":
+                return parse_fred(fetch(FRED_URL.format(code="ECBDFR")))
+            upper = parse_fred(fetch(FRED_URL.format(code="DFEDTARU")))
+            lower = parse_fred(fetch(FRED_URL.format(code="DFEDTARL")))
+            return midpoint(upper, lower)
+        except (OSError, ValueError) as error:
+            try:
+                return backup_rates(currency, fetch, start)
+            except (OSError, ValueError) as second:
+                raise OSError(f"{error}; yedek kaynak da okunamadı: {second}") from second
     if currency in BIS_AREAS:
         return parse_bis(fetch(BIS_URL.format(area=BIS_AREAS[currency][0], start=start)))
     raise ValueError(f"Bilinmeyen para birimi: {currency}")
