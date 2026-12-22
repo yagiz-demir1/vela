@@ -19,6 +19,8 @@ kötü N hisseyi eşit ağırlıkla tut, dönem başında yeniden dengele; liste
   yeni gününden `STALE_DAYS` günden eski olan hisse (ör. borsadan çıkmış) ve oranı olmayan hisse sıralanmaz.
 - G-952: listede hem banka hem başka BIST hissesi varsa bankalar kendi aralarında sıralanır (`bank_groups`). Bankalar
   enflasyon muhasebesi yapmaz, diğer şirketlerin çoğu yapar: kârları, özkaynakları ve büyümeleri aynı ölçüde değildir.
+- G-948: portföy testinde oran yerine 69 puan da seçilebilir (`SCORES`: toplam, temel, teknik; `engine/score.py`).
+  Puan her dengeleme gününde o gün üye olan hisseler arasında yeniden hesaplanır; test en erken 2011'de başlar.
 - Maliyet (sabit, piyasaya göre, hacme göre), ölçüm para birimi ve nakit faizi varsayımları portföy hesabındaki
   yardımcılarla; açığa satış, ödünç ve tavan/taban kuralı yok (sadece alım, ayda bir işlem).
 """
@@ -37,8 +39,10 @@ from pydantic import BaseModel, Field
 import vela.data.fundamentals_pit as fundamentals_pit
 from vela.data import membership
 from vela.data.symbols import load_symbols
-from vela.engine.factor import binomial_chance, equal_targets, ranked, rebalance_days, run_rebalanced, selections
+from vela.engine.factor import (binomial_chance, equal_targets, ranked, rebalance_days, run_rebalanced, selections,
+                                yearly_edge)
 from vela.engine.portfolio import align_closes
+from vela.engine.score import measures_on, score_history
 from vela.metrics import finite_or_none
 from vela.research.evaluate import weekly_points
 from vela.results.db import count_trials, log_trial
@@ -46,14 +50,19 @@ from vela.web.assumptions import Assumptions, cost_note, measured, portfolio_cos
 from vela.web.benchmarks import market_index
 from vela.web.portfolio_measure import measured_frame, period_cash, period_inflation, portfolio_currencies, summary_metrics
 from vela.web.real_returns import real_return
-from vela.web.universe import load_development, read_frame, universe
+from vela.web.universe import load_development, read_frame, survivorship_text, universe
 
 MAX_SYMBOLS = 700  # S&P 500 ve eski üyeleri sığsın
-MAX_N = 50
+MAX_N = 100  # S&P 500'ün beşte biri
 READ_WORKERS = 8  # finansal tablolar sembol başına ayrı istek: aynı anda okunur
 LOWER_IS_BETTER = {"fk", "pddd", "fd_favok", "borc_ozk"}  # ucuzluk ve borç: küçük olan iyi sayılır
 LOSS_EMPTY = {"fk", "fd_favok"}  # zarar (ya da negatif FAVÖK) varken oran yok
 FEW_PERIODS = 24
+PER_YEAR = {"ay": 12, "ceyrek": 4, "yil": 1}
+SCORES = {"puan_toplam": "69 puan: toplam", "puan_temel": "69 puan: temel (46)", "puan_teknik": "69 puan: teknik (23)"}
+# Puan testi 2011'den başlar: SEC'te 2009-2010 dönemlerinin %22-55'i ancak sonraki yılın raporuyla görünür (G-943 ölçümü),
+# BIST'te çeyreklik tablolar 2010'da başlar. Getiriye bakılmadan seçildi.
+SCORE_START = pd.Timestamp("2011-01-01")
 STALE_DAYS = 10  # G-850: son verisi bundan eski hisse güncel sıralamaya girmez
 
 
@@ -79,6 +88,19 @@ def bank_note(groups: dict[str, str] | None, symbols) -> list[str]:
     symbols = set(symbols)
     banks = len(symbols & set(groups or {}))
     return [BANK_NOTE.format(banks=banks, others=len(symbols) - banks)] if banks and banks < len(symbols) else []
+
+
+def _score_values(part: str, history: dict[str, pd.DataFrame], members: pd.DataFrame, notes: list[str]) -> pd.DataFrame:
+    """Sıralama günlerinin 69 puanı (G-948). `history`: aralığa kesilmemiş geliştirme verisi (momentum bir yıl geriye bakar)."""
+    measures = {s: measures_on(history[s], members.index, fundamentals_pit.COLUMN_PREFIX) for s in members.columns}
+    catalog = load_symbols().set_index("symbol")
+    groups = bank_groups(members.columns)
+    if groups:
+        notes.append("Bankalar enflasyon muhasebesi yapmadığı için temel ölçülerde kendi aralarında puanlandı.")
+    apart = pd.Series(members.columns.isin(groups), index=members.columns) if groups else None
+    notes.append("Puan her dengeleme gününde o gün listede olan hisseler arasında, o gün bilinen bilançolarla yeniden "
+                 "hesaplandı. Sektörler bugünkü sınıflamadır.")
+    return score_history(measures, members, catalog["sector"].reindex(members.columns), apart)[part]
 
 
 def _bank_aware_selections(values: pd.DataFrame, members: pd.DataFrame, n: int, lower_better: bool,
@@ -216,8 +238,11 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
 
     @app.get("/api/factor/ratios")
     def factor_ratios() -> list[dict]:
-        return [{"key": key, "title": title, "unit": unit, "lower_better": key in LOWER_IS_BETTER}
-                for key, (title, unit) in fundamentals_pit.RATIOS.items()]
+        ratios = [{"key": key, "title": title, "unit": unit, "lower_better": key in LOWER_IS_BETTER}
+                  for key, (title, unit) in fundamentals_pit.RATIOS.items()]
+        # `only_test`: bugünkü puanın kendi sekmesi var, tek oranlı sıralamada seçilemez
+        return ratios + [{"key": key, "title": title, "unit": "", "lower_better": False, "only_test": True}
+                         for key, title in SCORES.items()]
 
     @app.post("/api/factor/current")
     def factor_current(request: Request, body: FactorCurrent) -> dict:  # async değil: veri indirme bekletmesin
@@ -260,7 +285,7 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
     @app.post("/api/strategy/factor")
     def strategy_factor(request: Request, body: FactorTest) -> dict:  # async değil: test sunucuyu bekletmesin
         check_own_page(request)
-        if body.factor not in fundamentals_pit.RATIOS:
+        if body.factor not in fundamentals_pit.RATIOS and body.factor not in SCORES:
             raise HTTPException(400, f"Bilinmeyen finansal oran: {body.factor}")
         column = fundamentals_pit.COLUMN_PREFIX + body.factor
         direction = body.direction or ("dusuk" if body.factor in LOWER_IS_BETTER else "yuksek")
@@ -276,7 +301,6 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
         loaded = load_development(lambda symbol: fundamentals_pit.run_with(True, read_daily, symbol), symbols, prefetch,
                                   "Hiçbir sembolün verisi yüklenemedi.", workers=READ_WORKERS)
         development, range_note = _cut_to_range(loaded.development, body.start, body.end, loaded.boundary)
-        no_ratio = sorted(s for s, f in development.items() if column not in f or f[column].isna().all())
 
         # 3) Ölçüm para birimindeki kapanışlar.
         notes: list[str] = [range_note] if range_note else []
@@ -293,6 +317,9 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
 
         # 4) Sıralama günleri, o gün üye ve hayatta olanlar, o gün bilinen oranlar.
         days = rebalance_days(closes.index, body.every)
+        if body.factor in SCORES and days[0] < SCORE_START:
+            days = days[days >= SCORE_START]
+            notes.append("Puan testi 2011'den önce başlamaz: daha eski bilançolar eksik ya da geç görünüyor.")
         if body.assumptions.execution == "next_open":  # işlem bir gün sonra (portföy hesabı kapanışla çalışır)
             position = closes.index.get_indexer(days) + 1
             keep = position < len(closes.index)
@@ -311,14 +338,22 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
             members = pd.DataFrame(True, index=days, columns=closes.columns)
         members &= alive
         values = pd.DataFrame(index=days, columns=closes.columns, dtype=float)
-        for symbol in closes.columns:
+        if body.factor in SCORES:
+            values = _score_values(body.factor.removeprefix("puan_"), loaded.development, members, notes)
+        for symbol in closes.columns if body.factor not in SCORES else []:
             frame = development[symbol]
             if column in frame:
                 series = frame[column].astype(float)
                 # Son işlem gününün değeri (o gün boşsa boş kalır: zarar eden şirketin eski F/K'sı taşınmaz).
                 values[symbol] = series.sort_index().reindex(days, method="ffill").to_numpy()
-        picks = _bank_aware_selections(values, members, body.n, lower_better, notes)
-        ready = picks.index[picks["eligible"] >= body.n]
+        no_ratio = sorted(values.columns[values.isna().all()])
+        if body.factor in SCORES:  # bankalar puanın içinde ayrıldı
+            picks = selections(values, members, body.n, lower_better)
+            enough = (picks["eligible"] >= body.n) & (picks["eligible"] >= picks["members"] / 2)
+        else:
+            picks = _bank_aware_selections(values, members, body.n, lower_better, notes)
+            enough = picks["eligible"] >= body.n
+        ready = picks.index[enough]
         if ready.empty:
             most = int(picks["eligible"].max()) if len(picks) else 0
             raise HTTPException(400, f"Hiçbir dengeleme gününde {body.n} hissenin oranı yok (en çok {most}). "
@@ -361,20 +396,23 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
         # portföy aynıysa) sayılmaz.
         edges = list(trade_days) + [window.index[-1]]
         wins = total = ties = 0
+        differences = []
         for a, b in zip(edges[:-1], edges[1:]):
             if b <= a:
                 continue
             best = runs["best"]["before_trade"][b] / runs["best"]["equity"][a]
             plain = runs["all"]["before_trade"][b] / runs["all"]["equity"][a]
+            differences.append(np.log(best / plain))
             if np.isclose(best, plain, rtol=0, atol=1e-12):
                 ties += 1
                 continue
             total += 1
             wins += int(best > plain)
-        periods = {"count": total, "best_wins": wins, "ties": ties, "chance": binomial_chance(wins, total)}
+        periods = {"count": total, "best_wins": wins, "ties": ties, "chance": binomial_chance(wins, total),
+                   "edge": yearly_edge(differences, PER_YEAR[body.every])}
 
         # 7) Notlar ve uyarılar.
-        survivorship = membership.survivorship_note(index, start) if index else (
+        survivorship = survivorship_text(index, start, events, closes.columns, current) if index else (
             f"{body.universe} bir endeks listesi değil: üyelik geçmişi yok, bütün dönemde bugünkü liste kullanıldı. "
             "Sonradan eklenen başarılı şirketler baştan beri listede olduğu için sonuç yukarı sapabilir "
             "(hayatta kalma yanılgısı).")
@@ -420,7 +458,7 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
                    for day, row in picks.iterrows()]
         return {
             **parts,
-            "factor": body.factor, "title": fundamentals_pit.RATIOS[body.factor][0], "direction": direction,
+            "factor": body.factor, "title": SCORES.get(body.factor) or fundamentals_pit.RATIOS[body.factor][0], "direction": direction,
             "n": body.n, "every": body.every, "universe": body.universe,
             "symbols": len(closes.columns), "rebalances": len(picks), "periods": periods,
             "latest": {"day": _day(last), "best": picks.at[last, "best"], "worst": picks.at[last, "worst"],

@@ -40,8 +40,21 @@ function openTab(name) {
   document.querySelectorAll('#faktor [data-faktor-gorunum]').forEach((item) => {
     item.hidden = !item.dataset.faktorGorunum.split(' ').includes(name);
   });
+  hideTestOnlyRatios(name);
   try { localStorage.setItem(TAB_KEY, name); } catch { /* saklama kapalı */ }
   if (name === 'portfoy' && state.waitingChart) renderChart(state.waitingChart);
+}
+
+// G-948: 69 puan sadece portföy testinde seçilir; bugünkü puanın kendi sekmesi var. Seçiliyse ilk orana dönülür.
+function hideTestOnlyRatios(tab) {
+  for (const option of $('faktor-oran').options) {
+    const only = Boolean(state.ratios.find((item) => item.key === option.value)?.only_test);
+    option.hidden = option.disabled = tab === 'bugun' && only;
+  }
+  if ($('faktor-oran').selectedOptions[0]?.disabled) {
+    $('faktor-oran').selectedIndex = 0;
+    defaultDirection();
+  }
 }
 
 function storedTab() {
@@ -107,6 +120,7 @@ export async function showFactorTab() {
   if (saved.direction) $('faktor-yon').value = saved.direction;
   if (saved.n) $('faktor-n').value = saved.n;
   if (saved.every) $('faktor-siklik').value = saved.every;
+  hideTestOnlyRatios(storedTab());
   if (saved.start) $('faktor-baslangic').value = saved.start;
   if (saved.end) $('faktor-bitis').value = saved.end;
 }
@@ -126,6 +140,7 @@ function renderSummary(result) {
     card('Eşit ağırlıklı liste', percent(all.metrics.total_return, true), tone(all.metrics.total_return)),
     card('En iyi N kazandı', `${periods.best_wins} / ${periods.count} dönem`),
     card('Şans olasılığı', isMissing(periods.chance) ? '–' : percent(periods.chance)),
+    card('Listeye yıllık fark', periods.edge ? percent(periods.edge.annual, true) : '–', tone(periods.edge?.annual)),
   ];
   $('faktor-ozet').replaceChildren(...items);
 }
@@ -176,6 +191,13 @@ function renderNotes(result) {
         + `yazı-turayla bu kadar uç sonuç olasılığı ${percent(periods.chance)}.`
       : `En iyi ${result.n}, ${periods.count} dönemin ${periods.best_wins}'inde eşit ağırlıklı listeyi geçti; `
         + `şansla ayırt edilemiyor (olasılık ${percent(periods.chance)}).`));
+  }
+  if (periods.edge) {
+    const { annual, low, high } = periods.edge;
+    const range = `${percent(low, true)} … ${percent(high, true)}`;
+    notes.push(element('p', 'not', low <= 0 && high >= 0
+      ? `Listenin eşit ağırlıklısına yıllık fark ${percent(annual, true)}; %95 aralık ${range}. Aralık sıfırı içeriyor: fark şans olabilir.`
+      : `Listenin eşit ağırlıklısına yıllık fark ${percent(annual, true)}; %95 aralık ${range}. Aralık sıfırı içermiyor.`));
   }
   const errors = Object.entries(result.errors ?? {});
   if (errors.length) notes.push(element('p', 'uyari-kutusu', `Ölçülemeyen semboller: ${errors.map(([key, text]) => `${key} (${text})`).join('; ')}`));

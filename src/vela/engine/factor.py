@@ -138,3 +138,20 @@ def binomial_chance(wins: int, total: int) -> float | None:
     extreme = min(wins, total - wins)
     tail = sum(math.comb(total, k) for k in range(extreme + 1)) / 2 ** total
     return min(1.0, 2 * tail)
+
+
+def yearly_edge(log_differences, per_year: int, samples: int = 10_000, seed: int = 0) -> dict | None:
+    """Dönem başına log getiri farklarından (portföy − karşılaştırma) yıllık fark ve %95 şans aralığı (G-948).
+
+    Aralık bir yıllık dairesel bloklarla yeniden örneklemeden gelir: art arda ayların benzerliği korunur. İki yıldan
+    kısa seride None. Aralık sıfırı içeriyorsa fark şansla açıklanabilir. {"annual", "low", "high"} (oran)."""
+    values = np.asarray(log_differences, dtype=float)
+    count = len(values)
+    if count < 2 * per_year:
+        return None
+    blocks = -(-count // per_year)
+    starts = np.random.default_rng(seed).integers(0, count, size=(samples, blocks, 1))
+    picked = values[(starts + np.arange(per_year)) % count].reshape(samples, -1)[:, :count]
+    low, high = np.percentile(picked.mean(axis=1), [2.5, 97.5])
+    return {name: float(np.expm1(mean * per_year)) for name, mean in
+            (("annual", values.mean()), ("low", low), ("high", high))}

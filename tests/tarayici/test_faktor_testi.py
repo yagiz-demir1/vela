@@ -208,3 +208,19 @@ def test_english_score_tab_shows_no_turkish_text(app):
     run_score(app)
     assert turkish_leftovers(app) == []
     assert app.problems == []
+
+
+def test_score_is_offered_only_in_the_portfolio_test_and_shows_the_yearly_gap(app):
+    """G-948: 69 puan (toplam, temel, teknik) portföy testinde seçilir; bugünkü sıralamada görünmez."""
+    open_tab(app)
+    app.page.select_option("#faktor-liste", "BIST30")
+    app.page.select_option("#faktor-oran", "puan_toplam")
+    assert app.page.input_value("#faktor-yon") == "yuksek"
+    app.page.fill("#faktor-n", "5")
+    run(app)
+    assert "69 puan: toplam" in app.page.inner_text("#faktor-baslik")
+    assert "Listeye yıllık fark" in app.page.inner_text("#faktor-ozet")
+    app.page.click('[data-faktor-sekme="bugun"]')
+    assert app.page.input_value("#faktor-oran") != "puan_toplam"
+    assert app.page.locator('#faktor-oran option[value^="puan_"]:not([disabled])').count() == 0
+    assert app.problems == []

@@ -32,6 +32,8 @@ MIN_PEERS = 5
 MARKET_VALUE = ("fk", "pddd", "fd_favok")  # piyasa değerinden hesaplananlar
 LOWEST_PDDD = 0.05  # bunun altı gerçek olamaz: pay sayısı başka hisse sınıfının (gerçek veri: BRK-B PD/DD 0,001)
 YEAR, MONTH = 252, 21  # işlem günü
+COLUMNS = [*METRICS, "favok_marj"]
+PARTS = ("toplam", "temel", "teknik")
 
 
 def momentum_12_1(close: pd.Series) -> float:
@@ -90,4 +92,32 @@ def score_table(values: pd.DataFrame, sectors: pd.Series, apart: pd.Series | Non
     out["temel"] = out["ucuzluk"] + out["kalite"]
     out["toplam"] = out["temel"] + out["teknik"]
     out["sektor_ici"] = pd.DataFrame(inside).mean(axis=1)
+    return out
+
+
+def measures_on(frame: pd.DataFrame, days: pd.DatetimeIndex, prefix: str) -> pd.DataFrame:
+    """Hissenin `days` günlerinde bilinen ölçüleri (gün × `COLUMNS`): o günün, işlem yoksa son işlem gününün değeri.
+    `prefix`: finansal oran sütunlarının ön eki. Sonraki günlere bakılmaz (G-948)."""
+    close = frame["close"].dropna()
+    known = {name: frame[prefix + name].astype(float) for name in COLUMNS if prefix + name in frame}
+    known["momentum"] = (close.shift(MONTH) / close.shift(YEAR) - 1) * 100
+    return pd.DataFrame({name: series.reindex(days, method="ffill") for name, series in known.items()},
+                        index=days).reindex(columns=COLUMNS)
+
+
+def score_history(measures: dict[str, pd.DataFrame], members: pd.DataFrame, sectors: pd.Series,
+                  apart: pd.Series | None = None) -> dict[str, pd.DataFrame]:
+    """Geçmişteki puanlar (G-948): `PARTS` → gün × sembol. Her gün sadece o gün üye olan hisseler kendi aralarında,
+    o gün bilinen ölçülerle puanlanır. Toplamı hesaplanamayan hisse o gün hiçbir parçada yer almaz: üç parça aynı
+    hisseleri sıralar. `measures`: sembol → `measures_on`."""
+    table = pd.concat(measures, names=["symbol", "day"]).swaplevel().sort_index()
+    out = {part: pd.DataFrame(np.nan, index=members.index, columns=members.columns) for part in PARTS}
+    for day in members.index:
+        names = members.columns[members.loc[day].to_numpy(dtype=bool)]
+        if names.empty:
+            continue
+        scores = score_table(table.loc[day].reindex(names), sectors.reindex(names),
+                             apart.reindex(names) if apart is not None else None).dropna(subset="toplam")
+        for part in PARTS:
+            out[part].loc[day, scores.index] = scores[part]
     return out
