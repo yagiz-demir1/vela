@@ -11,6 +11,8 @@ hisselere göre yeri gösterir, getiri tahmini değildir. Tarayıcı'daki eski "
 
 Zarar eden şirketin F/K'sı, FAVÖK'ü eksi olanın FD/FAVÖK'ü hesaplanamaz: o ölçüde en kötü (0) sayılır; yoksa zarar
 eden şirket kalan ölçüleriyle olduğundan ucuz görünürdü. Verisi hiç olmayan ölçü ortalamaya girmez.
+Özkaynağı eksi şirketin PD/DD'si ve borç / özkaynağı da boştur ve ortalamaya girmez: bu durum zarardan olduğu gibi hisse
+geri alımından da doğar (ör. McDonald's), pahalılık ya da ucuzluk göstermez.
 """
 
 from __future__ import annotations
