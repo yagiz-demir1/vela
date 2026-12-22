@@ -8,7 +8,7 @@ sadece geliştirme dönemi, her kombinasyon bir deneme (kaynak "parametre"), şa
 
 - Sınırlar burada tek yerdedir (G-906): sayfa da buradan okur (`GET /api/research/param-limits`). Çok kombinasyon
   şans düzeltmesini sertleştirir: en iyi kombinasyonun "iyi" görünmesi şans olabilir; final ve çapraz test bu yüzden
-  ayrı. `/api/strategy/sweep`'in kendi 200 sınırı ayrıdır.
+  ayrı.
 - Bitiş dahildir; adıma tam bölünmüyorsa bitişi geçmeyen son değer alınır.
 """
 

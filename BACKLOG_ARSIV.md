@@ -6574,7 +6574,6 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Örnek girdi → çıktı:** THYAO son 12 ay satış büyümesi %40,9 → %7,6.
 
-
 ## [x] G-991: 2005 öncesi döviz kurları ECB'den (Yağız 22.12)
 
 **Hedef:** Yahoo'da USDTRY ve EURTRY 2005'te, EURUSD ve GBPUSD Aralık 2003'te başlıyor; GBPTRY'nin eski günleri eski lira ve 617 iş günü boş. Bu yüzden USD ile ölçülen BIST testi 2005'ten önceye gidemiyor. Eksik günler Avrupa Merkez Bankası'nın günlük kurlarından tamamlansın.
@@ -6590,3 +6589,14 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Kapsam dışı:** Veri anahtarı olmayan kullanıcı; 2005 sonrası kur; 2000 öncesi.
 
 **Örnek girdi → çıktı:** 2000-05-02 USDTRY: boş → ECB'nin euro/TL ve euro/dolar kurundan yaklaşık 0,61.
+
+## [x] G-1001: Ekrandan çağrılmayan eski tarama silinsin (6. sadeleştirme ve hız turu, 2. parça)
+
+**Hedef:** Grafik altındaki eski parametre taramasının (G-112, ekranı G-844'te kalktı) sunucu kodu silinir.
+
+**Bitme şartı (test):** `tests/test_olu_kod.py`
+- Sayfanın çağırmadığı `/api` yolu kalmaz; bilerek duranlar nedeniyle `IZINLI_YOLLAR`'dadır.
+
+**Dokunulacak dosyalar:** `web/sweep_api.py`, `validation/code_sweep.py`, `validation/walkforward.py`, `validation/dsr.py`, `strategies/sandbox.py`, testler
+
+**Kapsam dışı:** İleri test karnesi (`/api/karne`, `/api/forward`), ilişki istatistiği yolları.
