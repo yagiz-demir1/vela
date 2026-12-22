@@ -174,6 +174,8 @@ async function chooseStrategy() {
     }
   }
   if (turn !== chooseTurn) return; // eski seçimin cevabı: yeni seçimin tablosunu (ve girilen aralıkları) silmez
+  // Aynı kod yeniden okunduysa tablo kurulmaz: bu arada yazılan aralıklar kalır.
+  if (code && code === page.code && JSON.stringify(params) === JSON.stringify(page.params)) return;
   page.code = code;
   page.params = params;
   renderParams();
