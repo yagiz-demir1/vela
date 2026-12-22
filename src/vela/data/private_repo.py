@@ -16,6 +16,10 @@ REPO = "https://api.github.com/repos/yagiz-demir1/vela-veri/"
 ACCOUNT = "hesap"  # `news_sync.token` anahtar yerine bunu dönerse indirme hesapla yapılır
 
 
+class Unavailable(OSError):
+    """Mesaj kullanıcıya olduğu gibi gösterilir."""
+
+
 class Account(Protocol):
     def user(self) -> str | None: ...
 
@@ -44,7 +48,10 @@ def get(url: str, *, timeout: float, limit: int | None = None) -> bytes:
     """`url`: GitHub API adresi. Dosya yoksa anahtarlı yoldaki gibi 404 `HTTPError`."""
     if _account is None:
         raise OSError("giriş yapılmadı")
-    answer = _account.data_link(url.removeprefix(REPO))
+    try:
+        answer = _account.data_link(url.removeprefix(REPO))
+    except ValueError as error:  # `sync.account.AccountError`
+        raise Unavailable(str(error)) from None
     if answer is None:
         raise urllib.error.HTTPError(url, 404, "dosya yok", None, None)
     if "adres" not in answer:

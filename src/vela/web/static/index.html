@@ -966,10 +966,10 @@
       <label class="takvim-suzgec">Tür <select id="basliklar-tur"><option value="">Hepsi</option></select></label>
       <label class="takvim-suzgec">Kaynak <select id="basliklar-kaynak"><option value="">Hepsi</option></select></label>
       <label class="takvim-suzgec"><input type="checkbox" id="basliklar-sembol"> <span id="basliklar-sembol-adi">Sadece seçili sembol</span></label>
-      <button type="button" id="basliklar-guncelle" class="dugme" title="Gizli arşiv (giriş yapıldıysa ya da veri anahtarı varsa), merkez bankaları ve KAP/NSM şirket bildirimleri (30 dakikada bir) okunur">Başlıkları güncelle</button>
+      <button type="button" id="basliklar-guncelle" class="dugme" title="Gizli arşiv (giriş yapıldıysa), merkez bankaları ve KAP/NSM şirket bildirimleri (30 dakikada bir) okunur">Başlıkları güncelle</button>
     </div>
     <p class="soluk-not">Resmi kurum duyuruları (TCMB, Fed, ECB, BoE, BoJ, EIA) ve şirket bildirimleri (KAP, SEC EDGAR, FCA NSM). Sadece başlık, kaynak ve zaman saklanır; başlığa tıklayınca kaynağı tarayıcıda açılır. Saatler Ayarlar → Saat dilimi'ndeki seçimle. Arşiv bu bilgisayarda (İlişki istatistiği ekranıyla aynı dosya); "Başlıkları güncelle" ile büyür. Sosyal medya: veri yok.</p>
-    <p id="basliklar-anahtar" class="soluk-not" hidden><span>Giriş yapılmadı, veri anahtarı da yok: bu listede sadece bu bilgisayarın okuduğu başlıklar var, saatlik gizli arşiv eklenmez.</span> <button type="button" id="basliklar-anahtar-gir" class="dugme">Veri anahtarını gir</button></p>
+    <p id="basliklar-giris" class="soluk-not" hidden><span>Giriş yapılmadı: bu listede sadece bu bilgisayarın okuduğu başlıklar var, saatlik gizli arşiv eklenmez.</span> <button type="button" id="basliklar-giris-gir" class="dugme">Giriş yap</button></p>
     <div id="basliklar-durum" class="durum-satiri" role="status" data-durum="bos"></div>
   </div>
   <div class="aday-kolonu">
@@ -1210,7 +1210,7 @@
       <div class="nd-satir">
         <select id="nd-sert-sutun" class="kucuk-kontrol nd-sutun" aria-label="Seri"></select>
         <label class="takvim-suzgec">Başlangıç <input id="nd-sert-bas" type="date" class="kucuk-kontrol" value="2020-01-01"></label>
-        <label class="takvim-suzgec" title="Gizli arşiv (giriş yapıldıysa ya da veri anahtarı varsa), merkez bankaları ve KAP/NSM şirket bildirimleri (30 dakikada bir) okunur"><input type="checkbox" id="nd-sert-haber"> Başlıkları güncelle</label>
+        <label class="takvim-suzgec" title="Gizli arşiv (giriş yapıldıysa), merkez bankaları ve KAP/NSM şirket bildirimleri (30 dakikada bir) okunur"><input type="checkbox" id="nd-sert-haber"> Başlıkları güncelle</label>
         <label class="takvim-suzgec"><input type="checkbox" id="nd-sert-gemini"> Gemini ile haber etiketi</label>
         <span class="bosluk"></span>
         <button type="button" id="nd-sert" class="dugme birincil">Göster</button>
@@ -1268,7 +1268,7 @@
     <!-- G-942 (22.12): isteğe bağlı hesap; ayarlar, listeler ve çizimler bununla eşitlenir (G-981). -->
     <section class="ayar-icerik" data-bolum="hesap" data-baslik="Hesap" hidden>
       <div id="hesap-giris-alani">
-        <p class="soluk-not">Hesap isteğe bağlıdır; program hesapsız da aynı şekilde çalışır. Giriş yapınca ayarların, izleme listelerin ve çizimlerin bilgisayarların arasında eşitlenir. Alarmlar, stratejiler ve kendi göstergelerin şimdilik eşitlenmez. Veri paketi ve haber arşivi de giriş yapınca veri anahtarı girmeden iner.</p>
+        <p class="soluk-not">Hesap isteğe bağlıdır; program hesapsız da aynı şekilde çalışır. Giriş yapınca ayarların, izleme listelerin ve çizimlerin bilgisayarların arasında eşitlenir. Alarmlar, stratejiler ve kendi göstergelerin şimdilik eşitlenmez. Veri paketi ve haber arşivi de giriş yapınca iner.</p>
         <div class="ayar-guncelleme">
           <input id="hesap-eposta" type="email" autocomplete="off" spellcheck="false" class="anahtar-kutusu" placeholder="E-posta" aria-label="E-posta">
           <input id="hesap-sifre" type="password" autocomplete="off" class="anahtar-kutusu" placeholder="Şifre" aria-label="Hesap şifresi">
@@ -1345,16 +1345,9 @@
     </section>
     <section class="ayar-icerik" data-bolum="veri" data-baslik="Veri" hidden>
       <p id="ayarlar-veri-durum" class="soluk-not"></p>
-      <p id="ayarlar-paket-durum" class="soluk-not" title="Gece hazırlanan fiyat paketi (gizli depo; giriş ya da veri anahtarı ister). Paketteki semboller Yahoo'ya gitmeden açılır; Yahoo sadece paketten sonraki günler ve paketsiz semboller için kullanılır."></p>
-      <!-- G-880 (Yağız 19.12): veri anahtarı buradan girilir; anahtarlar.env elle düzenlenmez. -->
-      <p id="ayarlar-anahtar-uyari" class="nd-uyari" hidden>Veri paketi kapalı. Açmak için Ayarlar → Hesap bölümünden giriş yap ya da veri anahtarı gir. Şu an fiyatlar Yahoo'dan, finansallar canlı kaynaklardan gelir. Testlerin sonucu veri paketini kullanan bilgisayarlardakinden farklı çıkabilir.</p>
-      <p id="ayarlar-anahtar-hesap" class="soluk-not" hidden>Veri paketi ve haber arşivi hesabınla iner; veri anahtarı gerekmez.</p>
-      <div id="ayarlar-anahtar-satiri" class="ayar-guncelleme ayar-anahtar">
-        <input id="ayarlar-veri-anahtari" type="password" autocomplete="off" spellcheck="false" class="anahtar-kutusu" placeholder="github_pat_…" aria-label="Veri anahtarı" title="Gizli veri deposunu (vela-veri) okuyan salt okunur GitHub anahtarı. Kaydedince denetlenir ve bu bilgisayarın anahtarlar.env dosyasına yazılır.">
-        <button type="button" id="ayarlar-anahtar-kaydet" class="dugme">Anahtarı kaydet</button>
-        <button type="button" id="ayarlar-anahtar-sil" class="dugme" hidden>Anahtarı sil</button>
-        <span id="ayarlar-anahtar-durum" class="soluk-not" role="status"></span>
-      </div>
+      <p id="ayarlar-paket-durum" class="soluk-not" title="Gece hazırlanan fiyat paketi (giriş ister). Paketteki semboller Yahoo'ya gitmeden açılır; Yahoo sadece paketten sonraki günler ve paketsiz semboller için kullanılır."></p>
+      <p id="ayarlar-paket-uyari" class="nd-uyari" hidden>Veri paketi kapalı. Açmak için giriş yap (Ayarlar → Hesap). Şu an fiyatlar Yahoo'dan, finansallar canlı kaynaklardan gelir. Testlerin sonucu veri paketini kullanan bilgisayarlardakinden farklı çıkabilir.</p>
+      <p id="ayarlar-paket-hesap" class="soluk-not" hidden>Veri paketi ve haber arşivi hesabınla iner.</p>
       <div class="ayar-guncelleme">
         <button type="button" id="ayarlar-veri-guncelle" class="dugme" title="Bu bilgisayarda kayıtlı bütün sembollerin fiyatlarını şimdi yeniden indirir">Şimdi güncelle</button>
         <span id="ayarlar-veri-is" class="soluk-not" role="status"></span>

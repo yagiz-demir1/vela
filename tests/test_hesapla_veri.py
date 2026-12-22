@@ -95,11 +95,10 @@ def test_dead_saved_key_does_not_block_a_signed_in_person(client, cloud, monkeyp
 
     monkeypatch.setattr(pack_sync, "_key_opener", lambda: Refusing())
     monkeypatch.setenv(news_sync.TOKEN_NAME, "suresi-dolmus")
-    assert "HTTP Error" in SYNC(force=True)["error"]  # giriş yok: eskisi gibi hata
+    error = SYNC(force=True)["error"]
+    assert error.startswith("Bu bilgisayarda kayıtlı veri anahtarı artık geçmiyor") if code == 401 else "HTTP Error" in error
     sign_in(client)
     assert SYNC(force=True)["error"] == ""
-    with pytest.raises(ValueError):  # yeni yazılan bozuk anahtar hesap sayesinde geçerli sayılmaz
-        pack_sync.check_key("github_pat_" + "A" * 40)
 
 
 def test_news_files_come_with_the_account_and_a_missing_one_is_a_404(client, cloud, tmp_path):
@@ -124,7 +123,8 @@ def test_server_side_problem_is_named_and_the_old_pack_stays(client, cloud, answ
     sign_in(client)
     SYNC(force=True)
     cloud.private_error = answer
-    assert text in SYNC(force=True)["error"]
+    error = SYNC(force=True)["error"]
+    assert text in error and "Error" not in error and "Unreachable" not in error
     assert (pack_sync.default_dir() / "fiyat-2026.parquet").is_file()
 
 
