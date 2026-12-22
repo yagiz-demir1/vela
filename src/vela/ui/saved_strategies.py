@@ -57,6 +57,15 @@ def strategy_name(code: str) -> str:
     raise ValueError('Kodda @strateji(ad="...") ile işaretli bir fonksiyon yok.')
 
 
+def strategy_timing(code: str) -> str:
+    """`@strateji(..., zaman="...")` değeri (G-970; kod çalıştırılmaz); yazılmamışsa "kapanis"."""
+    for decorator in decorator_calls(code, "strateji"):
+        for keyword in decorator.keywords:
+            if keyword.arg == "zaman" and isinstance(keyword.value, ast.Constant):
+                return str(keyword.value.value)
+    return "kapanis"
+
+
 def discovery_of(code: str) -> tuple[str | None, list[str]]:
     """Koddaki keşif satırı: (liste adı, semboller); yoksa (None, [])."""
     match = _DISCOVERY.match(code)

@@ -52,6 +52,13 @@ export function basisNote(basis, period) {
     : 'Tablodan hesaplanan oranlar için veri yok.';
 }
 
+// G-951: enflasyon muhasebesi yapan BIST şirketinde bütün sütunlar son dönemin parasına çevrilir.
+export function moneyNote(month) {
+  if (!month) return '';
+  const [year, number] = month.split('-');
+  return `Bütün dönemler ${number}.${year} parasıyla (TÜFE ile çevrildi); büyüme enflasyondan arındırılmıştır.`;
+}
+
 function renderFinancialSummary(data) {
   const stats = data.stats || {};
   $('finansal-ozet').replaceChildren(...SUMMARY_GROUPS.map(([title, cards]) => {
@@ -72,7 +79,8 @@ function renderFinancialSummary(data) {
     group.append(heading, list);
     return group;
   }));
-  $('finansal-dayanak').textContent = basisNote(data.stats_basis, data.period);
+  $('finansal-dayanak').replaceChildren(...[basisNote(data.stats_basis, data.period), moneyNote(data.money_month)]
+    .filter(Boolean).map((text) => cell('span', text)));
 }
 
 // Tablo düğmesi → API alanı (G-092).

@@ -129,12 +129,12 @@ export function fetchDrawings(key) {
   return getJson(`/api/drawings?${drawingQuery(key)}`);
 }
 
-export async function saveDrawings(key, drawings) {
-  // G-096: sembolün bütün çizimleri yazılır (sunucu biçimi denetler).
+export async function saveDrawings(key, change) {
+  // G-980: sadece değişen çizimler ve silinen kimlikler gider: {degisen, silinen} (sunucu biçimi denetler).
   const response = await request(`/api/drawings?${drawingQuery(key)}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ drawings }),
+    body: JSON.stringify(change),
   });
   let body = null;
   try {
@@ -205,7 +205,8 @@ export const deleteSavedStrategy = (file) => sendJson('DELETE', `/api/strategies
 
 // G-105: kullanıcının izleme listeleri (G-083 API'si).
 export const fetchWatchlists = () => getJson('/api/watchlists');
-export const saveWatchlist = (name, symbols) => sendJson('PUT', `/api/watchlists/${encodeURIComponent(name)}`, { symbols });
+// G-980: sadece değişiklik gider: {ekle: [semboller], cikar: [semboller]}; liste yoksa oluşur.
+export const changeWatchlist = (name, change) => sendJson('PUT', `/api/watchlists/${encodeURIComponent(name)}`, change);
 export const deleteWatchlist = (name) => sendJson('DELETE', `/api/watchlists/${encodeURIComponent(name)}`);
 
 // G-108: Python stratejisini bir listenin bütün sembollerinde test eder.

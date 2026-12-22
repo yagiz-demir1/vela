@@ -57,6 +57,33 @@ def load_watchlists() -> dict[str, list[str]]:
 
 def save_watchlist(name: str, symbols: list[str]) -> None:
     """Listeyi kaydeder ya da günceller. Boş ad, hazır liste adı ya da listede (G-062) olmayan sembol → ValueError."""
+    known = _check(name, symbols)
+    with LOCK:
+        lists = _read_user_lists()
+        # Sembol tablosunda olmayan eski üyeler sayfada görünmez; kaydedince kaybolmasınlar (G-940: liste daha yeni
+        # sembolleri tanıyan bir bilgisayardan gelmiş olabilir).
+        hidden = [symbol for symbol in lists.get(name, []) if symbol not in known]
+        _store(lists, name, [*symbols, *hidden])
+
+
+def change_watchlist(name: str, added: list[str], removed: list[str]) -> list[str]:
+    """Listeye sembol ekler, listeden çıkarır; liste yoksa oluşturur. Listenin yeni hâlini döndürür.
+
+    Sayfa bunu kullanır (G-980): sayfa açıkken başka bir bilgisayardan gelen semboller silinmesin.
+    """
+    _check(name, added)
+    with LOCK:
+        lists = _read_user_lists()
+        if name not in lists and removed and not added:
+            return []  # başka yerde silinmiş liste, eski sayfadaki × yüzünden geri gelmesin
+        symbols = [symbol for symbol in lists.get(name, []) if symbol not in removed]
+        symbols += [symbol for symbol in dict.fromkeys(added) if symbol not in symbols]
+        _store(lists, name, symbols)
+    return symbols
+
+
+def _check(name: str, symbols: list[str]) -> set[str]:
+    """Ad ve sembolleri denetler; bilinen sembolleri döndürür."""
     if not name or not name.strip():
         raise ValueError("İzleme listesinin adı boş olamaz.")
     if name in BUILTIN:
@@ -65,14 +92,13 @@ def save_watchlist(name: str, symbols: list[str]) -> None:
     unknown = [symbol for symbol in symbols if symbol not in known]
     if unknown:
         raise ValueError(f"Sembol listesinde olmayan semboller: {', '.join(unknown)}")
-    with LOCK:
-        lists = _read_user_lists()
-        # Sembol tablosunda olmayan eski üyeler sayfada görünmez; kaydedince kaybolmasınlar (G-940: liste daha yeni
-        # sembolleri tanıyan bir bilgisayardan gelmiş olabilir).
-        hidden = [symbol for symbol in lists.get(name, []) if symbol not in known]
-        lists[name] = [*symbols, *hidden]
-        update_deleted("liste", removed=[name])
-        _write_user_lists(lists)
+    return known
+
+
+def _store(lists: dict[str, list[str]], name: str, symbols: list[str]) -> None:
+    lists[name] = symbols
+    update_deleted("liste", removed=[name])
+    _write_user_lists(lists)
 
 
 def delete_watchlist(name: str) -> None:

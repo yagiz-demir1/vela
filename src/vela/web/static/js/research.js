@@ -12,6 +12,7 @@ import { $, element, messageRow } from './dom.js';
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
 import { chartTheme, cssVar, themedChart } from './theme.js';
 import { locale } from './i18n.js';
+import { OWN_CODE_EXAMPLES } from './own-code-examples.js';
 import { openCrossTest } from './cross-test.js';
 import { openSettings } from './settings.js';
 import { loadUniverses, setupSymbolPicker, universeRequest } from './research-symbols.js';
@@ -130,6 +131,16 @@ function setupOwnCode() {
     event.preventDefault();
     box.setRangeText('    ', box.selectionStart, box.selectionEnd, 'end');
     setOwnCode(box.value);
+  });
+  const examples = $('arastirma-kod-ornek'); // G-970
+  examples.append(...OWN_CODE_EXAMPLES.map(({ name }, index) => {
+    const option = element('option', '', name);
+    option.value = String(index);
+    return option;
+  }));
+  examples.addEventListener('change', () => {
+    if (examples.value) setOwnCode(OWN_CODE_EXAMPLES[Number(examples.value)].code);
+    examples.value = '';
   });
   const load = $('arastirma-kod-yukle');
   load.addEventListener('change', async () => {

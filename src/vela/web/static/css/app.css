@@ -176,6 +176,7 @@ a:hover { color: var(--parlak); }
 .finansal-ozet .oran-grubu h3 { margin: 0 0 6px; color: var(--soluk); font-size: 12px; font-weight: 600; }
 .finansal-ozet .kartlar { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
 .finansal-dayanak { margin: 0 0 4px; color: var(--soluk); font-size: 12px; }
+.finansal-dayanak span { display: block; }
 .finansal-tablo tr.degisim-satiri td { color: var(--soluk); font-size: 12px; }
 .finansal-tablo tr.degisim-satiri td:first-child { padding-left: 22px; }
 /* 08.12: tabloların kaynağı (BIST: İş Yatırım, diğerleri: Yahoo) */
@@ -439,6 +440,8 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .arastirma-kod-satiri[hidden] { display: none; }
 .arastirma-kod-araclari { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .arastirma-kod-araclari .kucuk-kontrol { width: auto; max-width: 280px; }
+.arastirma-zaman-notu summary { cursor: pointer; }
+.arastirma-zaman-notu ul { margin: 4px 0 0; padding-left: 18px; }
 .kod-alani.arastirma-kodu { height: 180px; resize: vertical; border: 1px solid var(--kenar); border-radius: 4px; }
 .sembol-secimi { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .sembol-secimi[hidden] { display: none; }

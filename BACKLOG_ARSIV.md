@@ -6457,6 +6457,41 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Örnek girdi → çıktı:** THYAO 2025: 12 ay satışı 1.187.816 mn, 1. çeyrek 2026 dönem başı nakdi 83.183, 2025 sonu nakdi 103.411 → katsayı 1,24317 → satış 955.472 mn.
 
+## [x] G-951: BIST finansallarında aynı ayın parası (çeyrekler, son 12 ay, geçmiş testler)
+
+**Hedef:** Enflasyon muhasebesi yapan BIST şirketinde çeyrek, son 12 ay toplamı, büyüme ve geçmiş test oranları aynı ayın parasıyla hesaplanır (Yağız 22.12, kart: "Hepsini sırayla düzelt"; 2. ve 3. adım birlikte, çünkü ikisi de kayda yazılan para ayına dayanıyor).
+
+**Bitme şartı (test):** `tests/test_money_month.py`
+- Çeyrek = birikim − önceki birikim × TÜFE oranı; kendi parasıyla hep 100 satan şirkette her çeyrek 100 çıkar.
+- Son 12 ay, açıklanan birikimlerden elle bulunan toplamla aynıdır.
+- Geçmiş bir gün, o gün bilinen son dönemin parasını görür (Mart 2026 → Aralık 2025 parası).
+- Enflasyon muhasebesi yapmayan şirkette, bankada ve yabancı hissede hiçbir rakam çevrilmez.
+- Sonraki yılın raporu eski kaydın boş kalemini eski kaydın parasıyla doldurur.
+- Finansallar sekmesinde bütün sütunlar son dönemin parasıyladır.
+
+**Dokunulacak dosyalar:** `src/vela/data/money_month.py` (yeni), `src/vela/data/fundamentals.py`, `src/vela/data/fundamentals_pit.py`, `src/vela/web/static/js/financials-view.js`, `css/app.css`, `i18n/*.json`, testler
+
+**Kapsam dışı:** Bankaların faktör sıralamasında ayrılması (G-952), sigorta şirketleri (ölçülmedi).
+
+**Örnek girdi → çıktı:** BİM 2026/Ç3 satışı 270,8 → 245,7 milyar (açıklanan 245,7).
+
+## [x] G-970: Kendi kodunla gün içi, gecelik ve açılış stratejisi (Yağız 22.12)
+
+**Hedef:** Kullanıcının kendi yazdığı strateji açılışta, gün içinde (açılış → kapanış) ve gecelik (kapanış → açılış) işlem yapabilsin; hazır kalıplar ve yapay zeka bölümü değişmesin.
+
+**Bitme şartı (test):**
+- `@strateji(..., zaman="gun_ici" | "gecelik" | "acilis")` elle hesaplanan sonuçları verir; maliyet her alım ve satımda düşülür
+- Açılışta karar veren kod o günün en yüksek, en düşük, kapanış ve hacmini okuyamaz; `f.dun` / `g.dun` dünkü değerdir
+- Açılışı eksik ya da kopya olan günde işlem yapılmaz
+- Geriye dönük test (kendi kodu, final), Parametre arama ve tek sembol testi çalışır; kapanış pozisyonu varsayan bölümler açık mesajla reddeder
+- Hazır örneklerin hepsi çalışır ve geleceğe bakmaz
+
+**Dokunulacak dosyalar:** `src/vela/engine/sessions.py`, `src/vela/strategies/python_strategy.py`, `src/vela/strategies/sandbox.py`, `src/vela/research/evaluate.py`, `src/vela/web/portfolio_measure.py`, `src/vela/web/strategy_test_api.py`, `src/vela/web/static/js/own-code-examples.js`, testler
+
+**Kapsam dışı:** Saatlik veriyle strateji testi (Yahoo saatlik veriyi 730 gün verir; tamamı final dönemine düşer), çapraz test, toplu test, takip ve alarmda bu zamanlar.
+
+**Örnek girdi → çıktı:** açılış 95, kapanış 98, `gun_ici` → o günün getirisi 98/95 − 1
+
 ## [x] G-992: Faiz verisinde FRED kapalıyken yedek kaynak (ECB, BIS)
 
 **Hedef:** FRED, GitHub makinelerine zaman zaman 403 veriyor (19–21.12); USD ve EUR politika faizi o günlerde güncellenmiyor. FRED cevap vermezse aynı seri asıl kaynağından okunsun.
