@@ -6600,3 +6600,19 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Dokunulacak dosyalar:** `web/sweep_api.py`, `validation/code_sweep.py`, `validation/walkforward.py`, `validation/dsr.py`, `strategies/sandbox.py`, testler
 
 **Kapsam dışı:** İleri test karnesi (`/api/karne`, `/api/forward`), ilişki istatistiği yolları.
+
+## [x] G-993: Yahoo'nun hatalı kur günleri ECB ile düzelsin (Yağız 22.12)
+
+**Hedef:** Yahoo'nun kurlarında tek günlük yanlış kapanışlar var (EURUSD 2008-12-08: 1,27 → 1,49 → 1,29) ve dört günün en yüksek/en düşüğü imkânsız (GBPTRY 280,54). Bunlar testlerde sahte kâr, zarar ve stop üretir. ECB'nin günlük kurlarıyla düzelsin; USDCHF, USDCAD ve AUDUSD de 2000'e uzasın.
+
+**Bitme şartı (test):**
+- ECB'nin önceki, aynı ve sonraki gününün aralığından %5'ten çok ayrılan kapanış ECB'den gelir; öteki günler aynı kalır
+- Gerçek büyük hareketler ve henüz sonraki ECB günü olmayan gün değişmez; kaynaklar sürekli ayrışıyorsa hiçbir gün değişmez
+- %20'den uzak en yüksek/en düşük mumun gövdesine çekilir
+- Kurlar haftada bir tek istekle yenilenir; eksik cevap saklananın yerine geçmez
+
+**Dokunulacak dosyalar:** `src/vela/data/old_prices.py`, `tests/test_old_prices.py`
+
+**Kapsam dışı:** Veri anahtarı olmayan kullanıcı; %2–3'lük küçük hatalar (gerçek hareketten ayrılamıyor); emtia ve endeksler.
+
+**Örnek girdi → çıktı:** 2008-12-08 EURUSD kapanışı 1,4918 → 1,2854.
