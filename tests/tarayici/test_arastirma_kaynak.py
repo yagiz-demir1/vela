@@ -91,3 +91,15 @@ def test_model_lines_in_the_status_follow_the_source(app):
     assert "Model" not in text and "Kaynak: Yapay zekayla" in text and "Durum: bitti" in text
     source_button(app, "gemini").click()
     assert "Model istekleri" in app.page.inner_text(status)
+
+
+def test_settings_menu_stays_inside_the_window(app):
+    """G-903 (22.12): menü sağ kenardan taşıyordu, varsayım özeti kesik görünüyordu."""
+    open_research(app)
+    app.page.click("#arastirma-ayarlar-dugmesi")
+    for width in (1440, 1280, 1024):
+        app.page.set_viewport_size({"width": width, "height": 900})
+        box = app.page.locator("#arastirma-ayarlar").bounding_box()
+        assert box["x"] >= 0 and box["x"] + box["width"] <= width, (width, box)
+        inside = app.page.evaluate("() => { const m = document.getElementById('arastirma-ayarlar'); return m.scrollWidth <= m.clientWidth; }")
+        assert inside, width
