@@ -6,6 +6,9 @@ Açmak
 1. Adiutorius.exe'ye çift tıklayın. Python ya da başka bir şey kurmanız gerekmez.
 2. Windows "Windows bilgisayarınızı korudu" derse: "Ek bilgi" -> "Yine de çalıştır".
    (Program imzalı değil; bu uyarı imzasız her programda çıkar.)
+   Bazı antivirüs programları da imzasız yeni dosyayı yanlışlıkla engelleyebilir. Dosyanın GitHub'dakiyle aynı
+   olduğunu PowerShell'de denetleyin:  Get-FileHash Adiutorius.exe
+   Çıkan değer, indirdiğiniz sürümün sayfasında yazan SHA-256 değeriyle aynı olmalı. Aynı değilse dosyayı açmayın.
 3. İlk açılışta program kendini %LOCALAPPDATA%\Programs\Adiutorius klasörüne kurar ve masaüstüne
    ve Başlat menüsüne "Adiutorius" kısayolunu ekler. Sonra hep bu kısayolla açın; indirdiğiniz dosyayı silebilirsiniz.
 4. Açılırken Adiutorius logosu görünür, sonra Adiutorius kendi penceresinde açılır (siyah pencere yok).
@@ -13,7 +16,8 @@ Açmak
 
 Güncelleme
 ----------
-Her açılışta GitHub'daki son sürüme bakılır. Yeni sürüm varsa indirilir ve program yeniden açılır.
+Her açılışta GitHub'daki son sürüme bakılır. Yeni sürüm varsa indirilir, özeti (SHA-256) GitHub'dakiyle
+karşılaştırılır ve program yeniden açılır.
 İnternet yoksa mevcut sürümle açılır. Kurulu sürüm ekranın altında yazar.
 Eski adıyla (Vela) kurulu program da kendiliğinden bu ada geçer: kısayolu, program ve veri klasörü
 yeni ada taşınır; veriler kaybolmaz.

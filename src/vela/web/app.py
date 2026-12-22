@@ -54,6 +54,8 @@ from vela.data.loader import forget_latest_day
 from vela.data.quality import clean_prices
 from vela.data.store import read_prices, resample_prices, store_path, update_store
 from vela.data.symbols import get_symbol, load_symbols
+from vela.data import yahoo_errors
+from vela.data.yahoo_errors import failure_text
 from vela.web import error_log
 from vela.web import version as version_module
 from vela.web.alarms_api import register_alarm_routes
@@ -261,6 +263,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
                 stale.append(symbol)
         if len(stale) < 2:
             return
+        limit_deadline = yahoo_errors.deadline()  # toplu testse işçiler de Yahoo sınırında bekler (G-915)
 
         def fetch(symbol: str) -> None:
             lock = symbol_lock(symbol)
@@ -270,7 +273,8 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
                 if is_fresh(symbol):
                     return
                 try:
-                    error = download(symbol)
+                    with yahoo_errors.patient(until=limit_deadline):
+                        error = download(symbol)
                 except Exception as exc:  # beklenmeyen hata da sadece bu sembolü etkiler
                     error = str(exc)
                 if error is not None:
@@ -339,7 +343,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
                 error = download(symbol)
                 if error is not None:
                     if not store_path(symbol, "1d", root=store_root).is_file():
-                        raise HTTPException(502, f"{symbol} için veri alınamadı: {error}")
+                        raise HTTPException(502, failure_text(symbol, error))
                     warning = f"Veri güncellenemedi, son kaydedilen veri gösteriliyor ({error})"
             return checked_daily(symbol, timeframe, warning) if read else (None, warning)
 
@@ -433,7 +437,8 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     register_indicator_routes(app, read_in_currency=read_in_currency, read_or_download=read_or_download,
                               with_fundamentals=with_fundamentals, check_own_page=check_own_page)
     register_company_routes(app, store_root=store_root, financials_source=financials_source,
-                            events_source=events_source)
+                            events_source=events_source, pit_source=fundamentals_pit_source,
+                            read_daily=lambda symbol: read_or_download(symbol, "1d")[0])
     register_chart_data_routes(app, check_own_page=check_own_page)  # izleme listeleri ve çizimler
 
     def read_daily(symbol: str) -> pd.DataFrame:

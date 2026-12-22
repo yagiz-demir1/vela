@@ -7,6 +7,7 @@ import {
 } from './api.js';
 import { ZONES, clockSettings, formatMoment, setClockSettings } from './clock.js';
 import { THEMES, setTheme, themeChoice } from './theme.js';
+import { setupStartScreenSettings } from './start-screen.js';
 import { LANGUAGES, languageChoice, setLanguage } from './i18n.js';
 
 export function versionText(info) {
@@ -67,7 +68,8 @@ function showDataState(state) {
   const job = state.is;
   const errors = Object.keys(job.hatalar || {});
   const errorText = errors.length ? `, ${errors.length} hata (${errors.slice(0, 5).join(', ')}${errors.length > 5 ? '…' : ''})` : '';
-  if (job.calisiyor) $('ayarlar-veri-is').textContent = `Güncelleniyor: ${job.biten}/${job.toplam}`;
+  if (job.calisiyor && job.bekleme) $('ayarlar-veri-is').textContent = `Yahoo istek sınırı doldu; ${job.bekleme} saniye sonra kendiliğinden sürecek (${job.biten}/${job.toplam}).`;
+  else if (job.calisiyor) $('ayarlar-veri-is').textContent = `Güncelleniyor: ${job.biten}/${job.toplam}`;
   else if (job.bitti) $('ayarlar-veri-is').textContent = `Bitti: ${job.biten}/${job.toplam} sembol${errorText}.`;
   else $('ayarlar-veri-is').textContent = '';
   $('ayarlar-veri-guncelle').disabled = job.calisiyor;
@@ -348,6 +350,7 @@ function showRowValues() {
   const option = (id) => $(id).selectedOptions[0]?.textContent ?? '';
   $('ayarlar-deger-tema').textContent = option('ayarlar-tema');
   $('ayarlar-deger-dil').textContent = option('ayarlar-dil');
+  $('ayarlar-deger-acilis').textContent = option('ayarlar-acilis');
   const hours = $('ayarlar-saat-bicimi').value === '12' ? '12 saat' : '24 saat';
   $('ayarlar-deger-saat').textContent = `${option('ayarlar-saat-dilimi')} · ${hours}`;
 }
@@ -380,19 +383,23 @@ function showSection(name) {
   }
 }
 
+/** Ayarlar penceresini açar; `section` verilirse o bölümle (G-914). */
+export function openSettings(section = null) {
+  showExit();
+  showSection(section);
+  $('ayarlar-penceresi').showModal();
+}
+
 export function setupSettings() {
   setupTheme();
   setupLanguage();
   setupClock();
+  setupStartScreenSettings(); // G-922
   setupErrorLog();
   setupBackup();
   setupSearchBudget();
   setupDataKey();
-  $('ayarlar').addEventListener('click', () => {
-    showExit();
-    showSection(null);
-    $('ayarlar-penceresi').showModal();
-  });
+  $('ayarlar').addEventListener('click', () => openSettings());
   for (const row of document.querySelectorAll('#ayarlar-liste .ayar-oge[data-bolum]')) {
     row.addEventListener('click', () => showSection(row.dataset.bolum));
   }

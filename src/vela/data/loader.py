@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from vela.data import pack_sync
+from vela.data import pack_sync, yahoo_errors
 from vela.data.filenames import safe_stem
 
 
@@ -61,7 +61,7 @@ def _fetch_yfinance(ticker: str, start: str, end: str) -> pd.DataFrame:
     """
     import yfinance as yf
 
-    df = yf.download(ticker, start=start, end=end, auto_adjust=False, actions=True, progress=False)
+    df = yahoo_errors.download(ticker, start=start, end=end, auto_adjust=False, actions=True)
     splits = None
     if pd.Timestamp(end) <= pd.Timestamp.now().normalize():
         try:
@@ -199,6 +199,8 @@ def load_prices(
 
     cached = _read_cache_csv(cache_path) if cache_path.exists() else _normalize(None)
     coverage = _read_coverage(meta_path, cached)
+    if not cached["close"].notna().any():  # eksi fiyat (Nisan 2020 petrol) gerçek veridir, boş sayılmaz
+        coverage = None  # G-909: boş önbellek "bu aralık indirildi" demek değildir (eski sürüm ağ hatasında yazıyordu)
     if RAW_CLOSE not in cached.columns and coverage is not None:
         # 11.12 öncesi önbellek düzeltilmemiş kapanışı tutmuyor: önbelleğin ve isteğin bütün aralığı bir kez baştan
         # indirilir. İndirilemezse (ağ yok) istek önbellekteyse eski veri döner, yazılmaz; sonraki çağrı yeniden dener.
@@ -252,14 +254,14 @@ def load_prices(
     merged = pd.concat(non_empty) if non_empty else _normalize(None)
     merged = merged[~merged.index.duplicated(keep="last")].sort_index()
 
+    if merged.empty:  # G-909: boş sonuç önbelleğe yazılmaz; sonraki çağrı bütün aralığı yeniden ister
+        raise ValueError(f"{ticker} için veri boş döndü veya bulunamadı.")
     Path(cache_dir).mkdir(parents=True, exist_ok=True)
-    if len(parts) > 1 or rescaled or not meta_path.exists():
+    if len(parts) > 1 or rescaled or coverage is None or not meta_path.exists():
         merged.to_csv(cache_path)
         meta_path.write_text(json.dumps({"start": new_start.strftime("%Y-%m-%d"),
                                          "end": new_end.strftime("%Y-%m-%d")}), encoding="utf-8")
 
-    if merged.empty:
-        raise ValueError(f"{ticker} için veri boş döndü veya bulunamadı.")
     # Bitiş günü hariç (yfinance ile aynı): sonuç önbelleğin geçmişine bağlı olmasın, hep aynı olsun.
     df = merged.loc[(merged.index >= req_start) & (merged.index < req_end)].copy()
     if df[RAW_CLOSE].isna().all():  # kaynak ham fiyat vermedi (ör. test kaynağı): sütun eklenmez, eski biçim

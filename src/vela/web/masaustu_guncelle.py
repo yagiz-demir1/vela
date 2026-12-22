@@ -2,7 +2,8 @@
 
 - Güncelleme: GitHub'daki son sürüm (Releases, `Adiutorius.exe`) programın içindeki sürümden farklıysa indirilir.
   Çalışan exe silinemez ama adı değişebilir: eski dosya `Adiutorius.eski.exe` olur, yenisi asıl adı alır,
-  program yeniden başlar; eski dosya bir sonraki açılışta silinir. İndirme eksikse hiçbir şey değişmez.
+  program yeniden başlar; eski dosya bir sonraki açılışta silinir. İndirme eksikse ya da içeriğinin özeti (SHA-256)
+  GitHub'ın yazdığıyla aynı değilse hiçbir şey değişmez (G-917). Özet bozuk indirmeyi yakalar, imza değildir.
 - Kurulum: exe ilk kez başka bir yerden (ör. İndirilenler) açılırsa kendini
   `%LOCALAPPDATA%\\Programs\\Adiutorius`'a kopyalar, masaüstüne ve Başlat menüsüne "Adiutorius" kısayolu ekler.
 - Vela'dan geçiş (12.12, G-414): kurulu eski `Programs\\Vela\\Vela.exe` sürümdeki `Vela.exe` kopyasını indirir.
@@ -14,7 +15,9 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+import re
 import shutil
 from datetime import datetime
 from pathlib import Path
@@ -65,7 +68,7 @@ def _moment(text: str | None) -> datetime | None:
 
 def check_for_update(current: str | None, fetch_json: Callable[[str], dict],
                      built_at: str | None = None) -> dict | None:
-    """Yeni sürüm varsa {"tag", "url", "size"}; güncelse, sürüm bilinmiyorsa ya da GitHub'a ulaşılamazsa None.
+    """Yeni sürüm varsa {"tag", "url", "size", varsa "sha256"}; güncelse, sürüm bilinmiyorsa ya da GitHub'a ulaşılamazsa None.
 
     Yayımlanan sürüm bu programdan ESKİYSE güncelleme değildir (06.12 hatası: yeni derlenen program, GitHub'daki
     bir önceki sürümü "yeni" sanıp kendini ona indiriyordu). Karşılaştırma: sürümün yayımlanma anı
@@ -85,17 +88,26 @@ def check_for_update(current: str | None, fetch_json: Callable[[str], dict],
     built = _moment(built_at)
     if built and published and (built.tzinfo is None) == (published.tzinfo is None) and published <= built:
         return None
-    return {"tag": tag, "url": str(asset["browser_download_url"]), "size": int(asset["size"])}
+    found = {"tag": tag, "url": str(asset["browser_download_url"]), "size": int(asset["size"])}
+    digest = re.fullmatch(r"sha256:([0-9a-f]{64})", str(asset.get("digest") or "").lower())
+    return {**found, "sha256": digest[1]} if digest else found
+
+
+def _sha256(path: Path) -> str:
+    with path.open("rb") as file:
+        return hashlib.file_digest(file, "sha256").hexdigest()
 
 
 def apply_update(exe: Path, release: dict, download: Callable[[str, Path], None]) -> Path:
-    """Yeni exe'yi indirir ve çalışan exe'nin yerine koyar. İndirme eksikse ValueError ve hiçbir şey değişmez."""
+    """Yeni exe'yi indirir ve çalışan exe'nin yerine koyar. İndirme eksik ya da bozuksa ValueError ve hiçbir şey değişmez."""
     new = exe.with_name(exe.stem + NEW_SUFFIX)
     old = exe.with_name(exe.stem + OLD_SUFFIX)
     try:
         download(release["url"], new)
         if not new.is_file() or new.stat().st_size != release["size"]:
             raise ValueError("İndirilen sürüm eksik; mevcut sürümle devam ediliyor.")
+        if release.get("sha256") and _sha256(new) != release["sha256"]:
+            raise ValueError("İndirilen sürümün özeti GitHub'dakiyle aynı değil; mevcut sürümle devam ediliyor.")
     except BaseException:
         new.unlink(missing_ok=True)
         raise
