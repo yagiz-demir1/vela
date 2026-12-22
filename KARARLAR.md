@@ -487,3 +487,11 @@ Gözlemler:
 - Saklanan tek şey yenileme jetonudur; Windows'un kullanıcıya bağlı şifrelemesiyle (DPAPI) yazılır, yeni kütüphane gerekmez. Mac/Linux'ta (sadece kaynaktan çalışır) dosyaya yazılmaz, her açılışta giriş gerekir. Neden: düz metin jeton, dosyayı okuyan herkese hesabı açar.
 - Sunucuya ulaşılamaması çıkış sayılmaz; oturum sadece sunucu jetonu açıkça reddederse biter.
 - Hesap silmek şifreyi yeniden ister.
+
+## 22.12: Büyütülmüş BIST yıllığı şirket listesiyle değil, dönem başı nakitle bulunur (G-950)
+
+- İş Yatırım son yılların 12 aylık rakamlarını TÜFE ile bugüne taşıyor, ara dönemleri taşımıyor. Dolar/avro bilançolu şirkette bu, yılı ve 4. çeyreği bozuyordu.
+- Elle şirket listesi yerine kural: dönem başı nakit 3, 6 ve 9 ayda aynıysa şirket enflasyon muhasebesi kullanmıyor. Neden: şirket para birimini değiştirince ya da listeye yeni hisse girince kural kendiliğinden doğru kalır.
+- Karar her yıl için ayrı verilir; katsayının iki ölçüsü (sonraki raporun nakdi, yıl içi dönem başı) %3'ten fazla ayrışırsa rakama dokunulmaz.
+- Katsayı TÜFE dosyasından değil iki raporun nakdinden alınır. Neden: hangi ayın endeksinin kullanıldığını bilmeye gerek kalmaz.
+- Ölçüm (22.12, 100 hisse): 9 şirket (BRSAN, BRYAT, ENKAI, EREGL, ISDMR, KORDS, PGSUS, TAVHL, THYAO); THYAO 2025 ve 2024 satışı şirketin açıkladığıyla aynı çıktı.
