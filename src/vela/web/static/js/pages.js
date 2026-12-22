@@ -35,10 +35,15 @@ export function currentPage() {
   return document.body.dataset.sayfa || null;
 }
 
+/** Bu adda bir sayfa var mı? */
+export function isPage(name) {
+  return Object.hasOwn(PAGES, name ?? '');
+}
+
 /** Sayfayı açar (null: grafiğe döner), dinleyicilere bildirir ve açılan sayfanın açılış işini çalıştırır. */
 export function showPage(name) {
   // G-106: ad artık tarayıcı geçmişinden de gelir (history.state); bilinmeyen ad boş ekran bırakmasın, grafik açılsın.
-  if (!Object.hasOwn(PAGES, name ?? '')) name = null;
+  if (!isPage(name)) name = null;
   const previous = currentPage();
   document.body.dataset.sayfa = name ?? '';
   for (const [key, page] of Object.entries(PAGES)) {

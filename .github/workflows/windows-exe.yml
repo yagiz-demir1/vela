@@ -90,6 +90,14 @@ jobs:
           $p = Start-Process -FilePath .\dist\Adiutorius.exe -Wait -PassThru
           Get-Content "$env:LOCALAPPDATA\Adiutorius\vela_gunluk.txt" -ErrorAction SilentlyContinue | Select-Object -Last 20
           if ($p.ExitCode -ne 0) { throw "Pencere testi başarısız: $($p.ExitCode)" }
+      - name: WebView2 yokken program tarayıcıyla çalışıyor (G-913)
+        shell: pwsh
+        env:
+          VELA_PENCERE_TEST: "tarayici"
+        run: |
+          $p = Start-Process -FilePath .\dist\Adiutorius.exe -Wait -PassThru
+          Get-Content "$env:LOCALAPPDATA\Adiutorius\vela_gunluk.txt" -ErrorAction SilentlyContinue | Select-Object -Last 20
+          if ($p.ExitCode -ne 0) { throw "Tarayıcı testi başarısız: $($p.ExitCode)" }
       # 06.12 hatası: kurulumdan sonra açılan kopya, kapanan ilk kopyanın silinen geçici klasörünü kullanıyordu.
       # Burada gerçek yol denenir: exe kendini kurar ve kapanır; kurulu kopya pencere testiyle açılıp kapanır.
       - name: Kurulum sonrası açılan kopya çalışıyor
