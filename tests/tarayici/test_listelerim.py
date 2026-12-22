@@ -186,7 +186,7 @@ def test_watchlist_has_column_lines_and_distinct_new_list_button(app):
 
 
 def test_open_list_does_not_remove_symbols_that_arrived_meanwhile(app):
-    """G-943: sayfa açıkken (başka bilgisayardan) listeye gelen sembol, burada ekleyip çıkarınca kaybolmaz."""
+    """G-980: sayfa açıkken (başka bilgisayardan) listeye gelen sembol, burada ekleyip çıkarınca kaybolmaz."""
     from vela.ui.watchlists import change_watchlist
 
     app.open()

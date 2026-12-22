@@ -1,4 +1,4 @@
-"""Eşitleme motoru (G-943): iki bilgisayar, sahte Supabase sunucusu ve gerçek veritabanı kuralları."""
+"""Eşitleme motoru (G-980): iki bilgisayar, sahte Supabase sunucusu ve gerçek veritabanı kuralları."""
 
 import json
 import os

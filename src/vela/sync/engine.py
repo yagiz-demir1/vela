@@ -1,4 +1,4 @@
-"""Eşitleme motoru (G-943): yerel kayıtlarla (`records`) buluttaki tabloyu (`bulut/001_kayitlar.sql`) eşit tutar.
+"""Eşitleme motoru (G-980): yerel kayıtlarla (`records`) buluttaki tabloyu (`bulut/001_kayitlar.sql`) eşit tutar.
 
 Bir tur (`Engine.sync`): önce buluttaki yeni kayıtlar alınır, sonra buradaki değişiklikler gönderilir. Kesinti (internet,
 program kapanması) her noktada zararsızdır: yarım kalan iş sonraki turda yeniden bulunur.

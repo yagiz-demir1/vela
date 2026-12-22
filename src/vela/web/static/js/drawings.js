@@ -561,7 +561,7 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     });
   }
 
-  // G-943: bu yüklemede sunucunun bildiği hâl (kimlik → JSON). Kaydederken sadece farkı gider: sayfa açıkken başka
+  // G-980: bu yüklemede sunucunun bildiği hâl (kimlik → JSON). Kaydederken sadece farkı gider: sayfa açıkken başka
   // bilgisayardan gelen çizim, sayfa onu bilmediği için silinmez. Her yükleme kendi kaydıyla ve boş başlar.
   let stored = { byId: new Map() };
   const byId = (drawings) => new Map(drawings.map((drawing) => [drawing.id, JSON.stringify(drawing)]));

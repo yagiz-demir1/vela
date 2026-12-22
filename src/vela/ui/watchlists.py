@@ -69,7 +69,7 @@ def save_watchlist(name: str, symbols: list[str]) -> None:
 def change_watchlist(name: str, added: list[str], removed: list[str]) -> list[str]:
     """Listeye sembol ekler, listeden çıkarır; liste yoksa oluşturur. Listenin yeni hâlini döndürür.
 
-    Sayfa bunu kullanır (G-943): sayfa açıkken başka bir bilgisayardan gelen semboller silinmesin.
+    Sayfa bunu kullanır (G-980): sayfa açıkken başka bir bilgisayardan gelen semboller silinmesin.
     """
     _check(name, added)
     with LOCK:

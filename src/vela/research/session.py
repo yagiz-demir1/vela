@@ -8,20 +8,19 @@ durdurulunca biter. Adaylar sadece geliştirme döneminde denenir; final dönemi
 import threading
 from typing import Callable, Protocol
 
-import numpy as np
 import pandas as pd
 
 from vela.research import store
+from vela.research.chance import OldCash, chances
 from vela.research.evaluate import evaluate_candidate
 from vela.results.db import log_trial
 from vela.strategies.sandbox import run_strategy_code_many
-from vela.validation.dsr import expected_max_sharpe, probabilistic_sharpe
+from vela.validation.luck import ALPHA
 
-DSR_THRESHOLD = 0.95
 ATTEMPT_FACTOR = 2  # hatalı adaylar dahil deneme sınırı = bütçe × 2
 LIGHT_ABOVE = 200  # G-906: bundan çok adaylı oturumun özeti eğrisiz ve ayrıntısız döner (aday tek tek okunur)
 BATCH = 10  # istek başına aday (G-811: 5'ten 10'a; araştırma formunda 5–10)
-DECISIONS = ("hata", "geleceğe bakıyor", "final testine hazır", "zayıf")
+DECISIONS = ("hata", "geleceğe bakıyor", "final testine hazır", "zayıf", "ölçülüyor", "ölçülemedi")
 
 
 class Proposer(Protocol):
@@ -132,49 +131,40 @@ def run_session(db_path: str, session_id: int, proposer: Proposer, frames: dict[
     store.update_session(db_path, session_id, "bitti", message or f"{evaluated} aday değerlendirildi.")
 
 
-def _deflated(stats: dict, n_trials: int, variance: float) -> float:
-    return float(probabilistic_sharpe(stats["ex_sr_daily"], expected_max_sharpe(n_trials, variance),
-                                      stats["n_days"], stats["ex_skew"], stats["ex_kurt"]))
-
-
-def decide(result: dict | None, error: str | None, deflated_sharpe: float | None) -> str:
-    """Adayın kararı (DECISIONS)."""
+def decide(result: dict | None, error: str | None, chance: float | None, running: bool = False,
+           waiting: bool = False) -> str:
+    """Adayın kararı (DECISIONS). `chance`: şans testinin p-değeri (ölçülecek fark yoksa None); `running`: oturum sürüyor;
+    `waiting`: eski adayın faiz ya da kur verisi şu an alınamadı, sonraki açılışta yeniden denenir."""
     if error or result is None:
         return "hata"
     if result["lookahead"]:
         return "geleceğe bakıyor"
-    windows = result["windows"]
-    beaten = sum(window["beat"] for window in windows)
-    if deflated_sharpe is not None and deflated_sharpe >= DSR_THRESHOLD and windows and 2 * beaten >= len(windows):
-        return "final testine hazır"
-    return "zayıf"
+    if running:
+        return "ölçülüyor"
+    if waiting:
+        return "ölçülemedi"
+    return "final testine hazır" if chance is not None and chance <= ALPHA else "zayıf"
 
 
-def session_summary(db_path: str, session_id: int) -> dict:
-    """Oturum ve adayları; deflated Sharpe bütün araştırma oturumlarındaki değerlendirilmiş adaylarla hesaplanır.
+def session_summary(db_path: str, session_id: int, old_cash: OldCash | None = None) -> dict:
+    """Oturum ve adayları; şans testi (G-885) bütün araştırma oturumlarındaki adaylarla birlikte yapılır.
 
+    `chance_p`: hiçbir adayın avantajı olmasaydı bu kadar iyi sonucun şansla çıkma olasılığı; `edge`: aynı piyasa
+    riskindeki al-tut'un üstünde yıllık getiri. Karar bütün adaylara bağlı olduğu için oturum bitince verilir.
+    Öteki nakit hesabının (`result["alt"]`) ayrı kararı yoktur: açığa satışta nakit faizi sonucu değiştirir.
     `LIGHT_ABOVE`'dan çok adayda sonuçlar kısaltılır (`store.brief_candidates`, `result["partial"]`)."""
     session = store.get_session(db_path, session_id)
-    every = store.daily_sharpes(db_path)
-    sharpes = [main for main, _ in every]
-    n_trials = len(sharpes)
-    variance = float(np.var(sharpes, ddof=1)) if n_trials > 1 else 0.0
-    # G-123: karşılaştırma hesabı (faizli ↔ faizsiz) için aynı düzeltme; varyansı kendi Sharpe'larından (yeterli değilse
-    # asıl hesabınkinden). Karşılaştırma ayrı deneme sayılmaz: aynı strateji, başka ölçüm.
-    alt_sharpes = [alt for _, alt in every if alt is not None]
-    alt_variance = float(np.var(alt_sharpes, ddof=1)) if len(alt_sharpes) > 1 else variance
+    running = session["status"] == "calisiyor"
+    measured = {} if running else chances(db_path, old_cash)
+    waiting = set() if running else set(store.missing_timing(db_path))
     candidates = []
     light = store.progress(db_path, session_id)["done"] > LIGHT_ABOVE
     for candidate in (store.brief_candidates if light else store.list_candidates)(db_path, session_id):
         result = candidate["result"]
-        dsr = _deflated(result["stats"], n_trials, variance) if result else None
-        alt = result.get("alt") if result else None
-        alt_dsr = _deflated(alt["stats"], n_trials, alt_variance) if alt else None
-        alt_decision = decide({**result, "windows": alt["windows"]}, candidate["error"], alt_dsr) if alt else None
-        candidates.append({**candidate, "deflated_sharpe": dsr,
-                           "decision": decide(result, candidate["error"], dsr),
-                           "alt_deflated_sharpe": alt_dsr, "alt_decision": alt_decision})
-    return {"session": session, "candidates": candidates, "trials": n_trials,
+        chance = measured.get(candidate["id"], {"p": None, "edge": None})
+        decision = decide(result, candidate["error"], chance["p"], running, candidate["id"] in waiting)
+        candidates.append({**candidate, "chance_p": chance["p"], "edge": chance["edge"], "decision": decision})
+    return {"session": session, "candidates": candidates, "trials": store.trial_count(db_path),
             "evaluated": sum(1 for c in candidates if c["result"])}
 
 

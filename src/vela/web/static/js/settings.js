@@ -2,8 +2,8 @@
 // Çıkış: sadece masaüstü uygulamasında (Vela.exe penceresi, pywebview) görünür; tarayıcıda program kapatılamaz.
 import { $ } from './dom.js';
 import {
-  checkForUpdate, clearErrorLog, createBackup, deleteDataKey, fetchBackups, fetchDataRefresh, fetchErrorLog, fetchErrorText, fetchSearchBudget, fetchVersion, saveSearchLimit,
-  openBackupFolder, openErrorFolder, restoreBackup, saveDataKey, saveProblemReport, startDataRefresh, uploadBackup,
+  checkForUpdate, clearErrorLog, createBackup, deleteDataKey, deleteGeminiKey, fetchBackups, fetchDataRefresh, fetchErrorLog, fetchErrorText, fetchGeminiKey, fetchSearchBudget, fetchVersion, saveSearchLimit,
+  openBackupFolder, openErrorFolder, restoreBackup, saveDataKey, saveGeminiKey, saveProblemReport, startDataRefresh, uploadBackup,
 } from './api.js';
 import { ZONES, clockSettings, formatMoment, setClockSettings } from './clock.js';
 import { THEMES, setTheme, themeChoice } from './theme.js';
@@ -107,6 +107,48 @@ function setupDataKey() {
       .catch((error) => { status.textContent = `Silinemedi: ${error.message}`; })
       .finally(() => busy(false));
   });
+}
+
+// G-920: Gemini anahtarı. Araştırma sayfası açıksa 'vela:gemini-anahtari' olayıyla kilidini yeniler.
+function showGeminiState(state) {
+  $('ayarlar-deger-yapay').textContent = state.var ? 'Anahtar kayıtlı' : 'Anahtar yok';
+  $('ayarlar-gemini-sil').hidden = state.yer !== 'dosya';
+  // Ortam değişkeni dosyadan önce okunur: buraya yazılan anahtar kullanılmazdı.
+  const fixed = state.yer === 'ortam';
+  $('ayarlar-gemini-anahtari').disabled = fixed;
+  $('ayarlar-gemini-kaydet').disabled = fixed;
+  if (fixed) $('ayarlar-gemini-durum').textContent = 'Anahtar bu bilgisayarın GEMINI_API_KEY ortam değişkeninden okunuyor; buradan değiştirilemez.';
+  $('ayarlar-gemini-anahtari').placeholder = state.var ? 'Anahtar kayıtlı (değiştirmek için yenisini yapıştır)' : 'AIza…';
+}
+
+let geminiRequest = 0; // kaydetme ya da silme başlayınca önceki okumanın cevabı atılır
+function refreshGeminiState() {
+  const mine = ++geminiRequest;
+  return fetchGeminiKey().then((state) => { if (mine === geminiRequest) showGeminiState(state); })
+    .catch(() => { if (mine === geminiRequest) $('ayarlar-deger-yapay').textContent = ''; });
+}
+
+function setupGeminiKey() {
+  const status = $('ayarlar-gemini-durum');
+  const busy = (on) => { for (const id of ['ayarlar-gemini-kaydet', 'ayarlar-gemini-sil']) $(id).disabled = on; };
+  const change = (request, done, failed) => {
+    ++geminiRequest;
+    busy(true);
+    return request.then((state) => {
+      busy(false);
+      $('ayarlar-gemini-anahtari').value = '';
+      status.textContent = done;
+      showGeminiState(state);
+      document.dispatchEvent(new CustomEvent('vela:gemini-anahtari'));
+    }).catch((error) => { busy(false); status.textContent = `${failed}: ${error.message}`; });
+  };
+  $('ayarlar-gemini-kaydet').addEventListener('click', () => {
+    const value = $('ayarlar-gemini-anahtari').value.trim();
+    if (!value) { status.textContent = 'Önce anahtarı yapıştır.'; return; }
+    status.textContent = 'Anahtar denetleniyor…';
+    change(saveGeminiKey(value), 'Anahtar kaydedildi; "Yapay zekayla" kullanılabilir.', 'Kaydedilemedi');
+  });
+  $('ayarlar-gemini-sil').addEventListener('click', () => change(deleteGeminiKey(), 'Anahtar silindi.', 'Silinemedi'));
 }
 
 function refreshDataState() {
@@ -369,11 +411,13 @@ function showSection(name) {
     showErrorCount();
     refreshBackups();
     refreshSearchBudget(false);
+    refreshGeminiState();
     refreshAccount();
   }
   if (name === 'hesap') openAccountSection();
   if (name === 'arama') refreshSearchBudget();
   if (name === 'veri') refreshDataState();
+  if (name === 'yapay') { $('ayarlar-gemini-durum').textContent = ''; refreshGeminiState(); }
   if (name === 'hatalar') refreshErrors();
   if (name === 'yedek') {
     confirmRestore(false);
@@ -402,6 +446,7 @@ export function setupSettings() {
   setupBackup();
   setupSearchBudget();
   setupDataKey();
+  setupGeminiKey();
   setupAccount(); // G-942
   $('ayarlar').addEventListener('click', () => openSettings());
   for (const row of document.querySelectorAll('#ayarlar-liste .ayar-oge[data-bolum]')) {

@@ -16,9 +16,9 @@ Search for a symbol and open its candlestick chart. Indicators, drawing tools, T
 
 ### 2. Backtest (AI, templates or your own code)
 
-You type a request, for example "find trend-following strategies on commodities". An AI model writes candidate strategies and Adiutorius tests them on past data. Every trial is counted and the "good by luck" chance is corrected (deflated Sharpe); the final period stays locked for a one-time final test.
+You type a request, for example "find trend-following strategies on commodities". An AI model writes candidate strategies and Adiutorius tests them on past data. Every trial is counted and the "good by luck" chance is measured over all trials together (Romano-Wolf test); the final period stays locked for a one-time final test.
 
-![Backtest: candidates, Sharpe, deflated Sharpe and decision](docs/ekran/strategy-ideas.png)
+![Backtest: candidates, Sharpe, chance test and decision](docs/ekran/strategy-ideas.png)
 
 ### 3. Cross test
 
@@ -108,10 +108,9 @@ The "Backtest" tab (named "Strategy ideas" before 19.12) opens the research page
 
 You add the Gemini key yourself; the key stays on your computer and never enters the repository:
 
-1. Create a text file named `anahtarlar.env`. Its place: `%LOCALAPPDATA%\Adiutorius` (the repository folder when running from source). While there is no key, the research page shows the full path of the file.
-2. Write this line into it: `GEMINI_API_KEY=...` (your free key from Google AI Studio).
-3. Optional: so that a paid key is used when the free quota runs out, also add the line `GEMINI_UCRETLI_API_KEY=...`.
-4. Restart the application.
+1. Get a free key from [Google AI Studio](https://aistudio.google.com/apikey).
+2. Paste it in Settings → AI → "Save". It is checked with Google and written to `anahtarlar.env` in `%LOCALAPPDATA%\Adiutorius` (the repository folder when running from source).
+3. Optional: so that a paid key is used when the free quota runs out, add the line `GEMINI_UCRETLI_API_KEY=...` to that file.
 
 News archive (optional): so that Causality → "Update headlines" also downloads the hourly headline archive from the private `vela-veri` repository, paste a data key in Settings → Data → "Save key" (it is checked and written to the same file; the data pack with prices and financials then downloads too). Create the key at GitHub → Settings → Developer settings → Fine-grained tokens, only for the `vela-veri` repository and with the "Contents: Read-only" permission.
 

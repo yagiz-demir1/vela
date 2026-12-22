@@ -15,7 +15,7 @@ from vela.web.candles import known_symbol
 
 
 class WatchlistUpdate(BaseModel):
-    """İzleme listesi güncelleme verisi (G-083): listenin tamamı (`symbols`) ya da sadece değişiklik (G-943)."""
+    """İzleme listesi güncelleme verisi (G-083): listenin tamamı (`symbols`) ya da sadece değişiklik (G-980)."""
     symbols: list[str] | None = None
     ekle: list[str] = []
     cikar: list[str] = []
@@ -24,7 +24,7 @@ class WatchlistUpdate(BaseModel):
 class DrawingsUpdate(BaseModel):
     """Sembolün bütün çizimleri (G-096); her çizimin biçimi `vela.ui.drawings` içinde denetlenir.
 
-    `drawings` yerine sadece değişiklik de gönderilebilir (G-943): `degisen` çizimler ve `silinen` kimlikler."""
+    `drawings` yerine sadece değişiklik de gönderilebilir (G-980): `degisen` çizimler ve `silinen` kimlikler."""
     drawings: list[Any] | None = None
     degisen: list[Any] = []
     silinen: list[str] = []

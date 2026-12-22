@@ -4,14 +4,20 @@
   model istekleri ve tahmini maliyet (`usage`, G-808).
 - `research_candidates`: oturumdaki her aday: ad, kod, hata ya da değerlendirme sonucu (JSON), final sonucu (bir kez).
   Sermaye eğrileri sonucun %90'ını tutar: ayrı sütunda sıkıştırılmış durur (`curves`, G-906), okununca sonuca eklenir.
+  `timing`: şans testinin haftalık getirisi (G-885); boş = ölçülemez, NULL = henüz hesaplanmadı (eski aday).
 """
 
 import json
 import sqlite3
+import struct
 import zlib
 from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
+
+import numpy as np
+
+from vela.validation.luck import Timing, timing_returns
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS research_sessions (
@@ -33,7 +39,7 @@ CREATE TABLE IF NOT EXISTS research_candidates (
 # Sonradan eklenen sütunlar: assumptions (G-123), source (G-809: "gemini"/"sablon"; eski oturumlar Gemini),
 # usage (G-808: model istekleri ve tahmini maliyet, JSON).
 COLUMNS = {"research_sessions": (("assumptions", "TEXT"), ("source", "TEXT DEFAULT 'gemini'"), ("usage", "TEXT")),
-           "research_candidates": (("curves", "BLOB"),)}  # G-906
+           "research_candidates": (("curves", "BLOB"), ("timing", "BLOB"))}  # G-906, G-885
 PACE_SAMPLE = 50  # hız son bu kadar kombinasyondan ölçülür
 MIN_PACE_SAMPLE = 5  # önceki aramanın hızı en az bu kadar kombinasyonla kullanılır
 
@@ -130,23 +136,33 @@ def tried_codes(db_path: str, universe: list[str], source: str) -> set[str]:
     return {row["code"] for row in rows}
 
 
+def _pack(timing: Timing | None) -> bytes:
+    """Haftalık getiri → ikili kayıt (ilk hafta + float32 değerler); ölçülemeyen aday boş kayıttır."""
+    return b"" if timing is None else struct.pack("<i", timing[0]) + timing[1].astype("<f4").tobytes()
+
+
 def add_candidate(db_path: str, session_id: int, name: str | None, code: str, error: str | None = None,
                   result: dict | None = None) -> int:
-    curves = None
+    curves = timing = None
     if result and "curves" in result:
+        cash = result["curves"].get("cash_equity")  # sadece şans testi için; saklanan eğrilere girmez
+        result = {**result, "curves": {key: value for key, value in result["curves"].items() if key != "cash_equity"}}
+        timing = _pack(timing_returns(result["curves"]["equity"], result["curves"]["benchmark_equity"], cash))
         curves = zlib.compress(json.dumps(result["curves"]).encode())
         result = {key: value for key, value in result.items() if key != "curves"}
     with closing(_connect(db_path)) as conn:
         cursor = conn.execute(
-            "INSERT INTO research_candidates (session_id, created_at, name, code, error, result, curves)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (session_id, _now(), name, code, error, json.dumps(result, ensure_ascii=False) if result else None, curves))
+            "INSERT INTO research_candidates (session_id, created_at, name, code, error, result, curves, timing)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (session_id, _now(), name, code, error, json.dumps(result, ensure_ascii=False) if result else None, curves,
+             timing))
         conn.commit()
         return cursor.lastrowid
 
 
 def _candidate_row(row: sqlite3.Row) -> dict:
     data = dict(row)
+    data.pop("timing", None)
     data["result"] = json.loads(data["result"]) if data["result"] else None
     data["final"] = json.loads(data["final"]) if data["final"] else None
     curves = data.pop("curves", None)
@@ -192,13 +208,39 @@ def brief_candidates(db_path: str, session_id: int) -> list[dict]:
     return candidates
 
 
-def daily_sharpes(db_path: str) -> list[tuple[float, float | None]]:
-    """Bütün oturumların değerlendirilmiş adayları: günlük Sharpe ve öteki nakit hesabınınki (yoksa None)."""
+def trial_count(db_path: str) -> int:
+    """Bütün oturumlarda değerlendirilmiş (hata vermemiş) aday sayısı."""
     with closing(_connect(db_path)) as conn:
-        rows = conn.execute("SELECT json_extract(result, '$.stats.ex_sr_daily') AS main,"
-                            " json_extract(result, '$.alt.stats.ex_sr_daily') AS alt"
-                            " FROM research_candidates WHERE result IS NOT NULL ORDER BY id").fetchall()
-    return [(row["main"], row["alt"]) for row in rows]
+        return conn.execute("SELECT COUNT(*) FROM research_candidates WHERE result IS NOT NULL").fetchone()[0]
+
+
+def missing_timing(db_path: str) -> list[int]:
+    """Şans testinin haftalık getirisi henüz hesaplanmamış adaylar (G-885'ten önce eklenenler)."""
+    with closing(_connect(db_path)) as conn:
+        rows = conn.execute("SELECT id FROM research_candidates WHERE result IS NOT NULL AND timing IS NULL"
+                            " ORDER BY id").fetchall()
+    return [row["id"] for row in rows]
+
+
+def set_timing(db_path: str, candidate_id: int, timing: Timing | None) -> None:
+    with closing(_connect(db_path)) as conn:
+        conn.execute("UPDATE research_candidates SET timing = ? WHERE id = ?", (_pack(timing), candidate_id))
+        conn.commit()
+
+
+def timing_mark(db_path: str) -> tuple:
+    """Ölçülebilen adayların imzası: aday eklenince (ya da veritabanı yedekten değişince) değişir."""
+    with closing(_connect(db_path)) as conn:
+        return tuple(conn.execute("SELECT COUNT(*), MAX(id), MIN(created_at), MAX(created_at), SUM(LENGTH(timing))"
+                                  " FROM research_candidates WHERE LENGTH(timing) > 0").fetchone())
+
+
+def timings(db_path: str) -> list[tuple[int, Timing]]:
+    """Ölçülebilen bütün adaylar: (id, haftalık getiri)."""
+    with closing(_connect(db_path)) as conn:
+        rows = conn.execute("SELECT id, timing FROM research_candidates WHERE LENGTH(timing) > 0 ORDER BY id").fetchall()
+    return [(row["id"], (struct.unpack_from("<i", row["timing"])[0], np.frombuffer(row["timing"], "<f4", offset=4)))
+            for row in rows]
 
 
 def progress(db_path: str, session_id: int) -> dict:

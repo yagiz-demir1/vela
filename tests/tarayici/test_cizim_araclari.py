@@ -605,7 +605,7 @@ def test_volume_profile_row_count_can_be_changed(app):
 
 
 def test_open_chart_does_not_remove_drawings_that_arrived_meanwhile(app):
-    """G-943: sayfa açıkken (başka bilgisayardan) gelen çizim, burada çizince ya da silince kaybolmaz."""
+    """G-980: sayfa açıkken (başka bilgisayardan) gelen çizim, burada çizince ya da silince kaybolmaz."""
     from vela.ui.drawings import change_drawings
 
     app.open()
@@ -626,7 +626,7 @@ def test_open_chart_does_not_remove_drawings_that_arrived_meanwhile(app):
 
 
 def test_drawing_before_the_saved_ones_are_loaded_does_not_delete_them(app):
-    """G-943: sembole geri dönünce kayıtlı çizimler okunamadıysa, o sırada çizilen onların yerine geçmez."""
+    """G-980: sembole geri dönünce kayıtlı çizimler okunamadıysa, o sırada çizilen onların yerine geçmez."""
     def choose(symbol, legend):
         app.page.fill("#sembol-ara", symbol)
         app.page.press("#sembol-ara", "Enter")

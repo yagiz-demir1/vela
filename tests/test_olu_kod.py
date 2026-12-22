@@ -21,9 +21,9 @@ SRC = ROOT / "src"
 
 # Modül adı ya da "modül:ad" → neden. Boş kalması hedeflenir.
 IZINLI = {
-    # G-943: eşitleme motoru; Ayarlar → Hesap'a bağlanınca (G-944) bu iki satır silinir.
-    "vela.sync.engine": "eşitleme motoru (G-944'te bağlanacak)",
-    "vela.sync.engine:Engine": "eşitleme motoru (G-944'te bağlanacak)",
+    # G-980: eşitleme motoru; Ayarlar → Hesap'a bağlanınca (G-981) bu iki satır silinir.
+    "vela.sync.engine": "eşitleme motoru (G-981'te bağlanacak)",
+    "vela.sync.engine:Engine": "eşitleme motoru (G-981'te bağlanacak)",
     # Nedensellik motoru başka bir çalışmada geliştiriliyor; bağlanınca kullanılacak.
     "vela.causal.step:run_step": "nedensellik adım adım çalıştırıcı (geliştiriliyor)",
     "vela.causal.sharp:known_causes": "nedensellik bilinen nedenler (geliştiriliyor)",

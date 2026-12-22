@@ -236,7 +236,7 @@ def test_rows_only_on_volume_profiles():
         save_drawings("THYAO.IS", [{**TREND, "rows": 50}])
 
 
-# --- Sadece değişikliği yazma (G-943) ---------------------------------------------------------------
+# --- Sadece değişikliği yazma (G-980) ---------------------------------------------------------------
 
 def test_change_replaces_in_place_appends_and_removes():
     save_drawings("AAPL", [TREND, LEVEL])

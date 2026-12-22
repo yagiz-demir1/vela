@@ -166,7 +166,7 @@ def save_drawings(symbol: str, drawings: list) -> list[dict]:
 def change_drawings(symbol: str, changed: list, removed: list) -> list[dict]:
     """Sadece değişen çizimleri yazar (kimliği bilinen yerinde değişir, yenisi sona eklenir), kaydedilen hâli döner.
 
-    Grafik bunu kullanır (G-943): sayfa açıkken başka bir bilgisayardan gelen çizim, sayfa onu bilmediği için
+    Grafik bunu kullanır (G-980): sayfa açıkken başka bir bilgisayardan gelen çizim, sayfa onu bilmediği için
     silinmesin. Hatalı çizim → ValueError (hiçbir şey yazılmaz).
     """
     new = {drawing["id"]: drawing for drawing in validate_drawings(changed)}

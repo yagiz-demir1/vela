@@ -130,7 +130,7 @@ export function fetchDrawings(key) {
 }
 
 export async function saveDrawings(key, change) {
-  // G-943: sadece değişen çizimler ve silinen kimlikler gider: {degisen, silinen} (sunucu biçimi denetler).
+  // G-980: sadece değişen çizimler ve silinen kimlikler gider: {degisen, silinen} (sunucu biçimi denetler).
   const response = await request(`/api/drawings?${drawingQuery(key)}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
@@ -205,7 +205,7 @@ export const deleteSavedStrategy = (file) => sendJson('DELETE', `/api/strategies
 
 // G-105: kullanıcının izleme listeleri (G-083 API'si).
 export const fetchWatchlists = () => getJson('/api/watchlists');
-// G-943: sadece değişiklik gider: {ekle: [semboller], cikar: [semboller]}; liste yoksa oluşur.
+// G-980: sadece değişiklik gider: {ekle: [semboller], cikar: [semboller]}; liste yoksa oluşur.
 export const changeWatchlist = (name, change) => sendJson('PUT', `/api/watchlists/${encodeURIComponent(name)}`, change);
 export const deleteWatchlist = (name) => sendJson('DELETE', `/api/watchlists/${encodeURIComponent(name)}`);
 
@@ -255,6 +255,10 @@ export const fetchDataRefresh = () => getJson('/api/veri-guncelleme'); // 10.12:
 export const startDataRefresh = () => sendJson('POST', '/api/veri-guncelleme');
 // G-880: veri anahtarı (denetlenir, anahtarlar.env'e yazılır; cevapta anahtar dönmez)
 export const saveDataKey = (anahtar) => sendJson('POST', '/api/veri-anahtari', { anahtar });
+// G-920: Ayarlar → Yapay zeka
+export const fetchGeminiKey = () => getJson('/api/gemini-anahtari');
+export const saveGeminiKey = (anahtar) => sendJson('POST', '/api/gemini-anahtari', { anahtar });
+export const deleteGeminiKey = () => sendJson('DELETE', '/api/gemini-anahtari');
 export const deleteDataKey = () => sendJson('DELETE', '/api/veri-anahtari');
 // G-942: Ayarlar → Hesap
 export const fetchAccount = () => getJson('/api/hesap');
