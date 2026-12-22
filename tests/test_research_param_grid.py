@@ -2,7 +2,8 @@
 
 import pytest
 
-from vela.research.param_grid import MAX_COMBOS, code_params, grid_codes, range_values, with_params
+from vela.research.param_grid import (
+    BASE_SECONDS, MAX_COMBOS, MAX_VALUES, SYMBOL_SECONDS, code_params, estimate_rates, grid_codes, range_values, with_params)
 
 CODE = ('# Fikrim: iki ortalama\n'
         '@strateji(ad="Kesişim", parametreler={"hizli": 20, "yavas": 100,  # yorum kalır\n'
@@ -44,7 +45,7 @@ def test_grid_codes_rejects_unknown_names_and_too_many_combinations():
     with pytest.raises(ValueError, match="(?i)en az bir"):
         grid_codes(CODE, {})
     with pytest.raises(ValueError, match=str(MAX_COMBOS)):
-        grid_codes(CODE, {"hizli": {"start": 1, "stop": 30, "step": 1}, "yavas": {"start": 100, "stop": 190, "step": 10}})
+        grid_codes(CODE, {"hizli": {"start": 1, "stop": 101, "step": 1}, "yavas": {"start": 1, "stop": 50, "step": 1}})
 
 
 def test_params_with_turkish_names_negative_and_scientific_values():
@@ -56,3 +57,28 @@ def test_params_with_turkish_names_negative_and_scientific_values():
     changed = with_params(code, {"kısa": 30, "eşik": 0.00002, "kayma": -1.5})
     assert code_params(changed) == {"kısa": 30, "eşik": 0.00002, "kayma": -1.5}
     assert changed.startswith('# eski: parametreler={"x": 5}\n')
+
+
+# --- G-906: yüksek sınırlar ve süre tahmini --------------------------------------------------------------------------
+
+def test_limits_accept_200_values_and_5000_combinations_and_reject_one_more():
+    assert (MAX_VALUES, MAX_COMBOS) == (200, 5000)
+    assert len(range_values(1, 200, 1)) == 200
+    with pytest.raises(ValueError, match="200 değer.*201 çıktı"):
+        range_values(1, 201, 1)
+    codes = grid_codes(CODE, {"hizli": {"start": 1, "stop": 100, "step": 1}, "yavas": {"start": 1, "stop": 50, "step": 1}})
+    assert len(codes) == len(set(codes)) == 5000
+    # 5.001 = 3 × 1.667 (1.667 asal): 200 değer sınırıyla kurulamaz; kurulabilen en küçük aşım 5.002 = 41 × 61 × 2
+    three = CODE.replace('"esik": 0.5', '"esik": 1')
+    with pytest.raises(ValueError, match="5000 kombinasyon.*5002 çıktı"):
+        grid_codes(three, {"hizli": {"start": 1, "stop": 41, "step": 1}, "yavas": {"start": 1, "stop": 61, "step": 1},
+                           "esik": {"start": 1, "stop": 2, "step": 1}})
+
+
+def test_estimate_uses_the_measured_constants_until_this_computer_has_a_search():
+    assert estimate_rates(None) == {"base_seconds": BASE_SECONDS, "symbol_seconds": SYMBOL_SECONDS}
+    # Bu bilgisayarda 10 sembollü son arama kombinasyon başına ölçümün 3 katı sürdüyse iki pay da 3 katına çıkar.
+    expected = BASE_SECONDS + 10 * SYMBOL_SECONDS
+    slow = estimate_rates({"seconds": 3 * expected, "symbols": 10})
+    assert slow["base_seconds"] == pytest.approx(3 * BASE_SECONDS)
+    assert slow["symbol_seconds"] == pytest.approx(3 * SYMBOL_SECONDS)

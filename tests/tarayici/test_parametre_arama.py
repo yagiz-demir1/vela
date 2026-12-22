@@ -37,9 +37,9 @@ def test_param_search_fills_ranges_runs_and_opens_the_report(app):
     assert app.page.input_value('tr[data-param="hizli"] input[data-alan="start"]') == "10"
     # Çok kombinasyon: başlat kapalı
     app.page.fill('tr[data-param="hizli"] input[data-alan="start"]', "1")
-    app.page.fill('tr[data-param="hizli"] input[data-alan="stop"]', "45")
+    app.page.fill('tr[data-param="hizli"] input[data-alan="stop"]', "201")  # 201 değer (G-906: sınır 200)
     app.page.fill('tr[data-param="hizli"] input[data-alan="step"]', "1")
-    assert "en çok 200" in app.page.inner_text("#parametre-sayi") and app.page.is_disabled("#parametre-baslat")
+    assert "en çok 200 değer" in app.page.inner_text("#parametre-sayi") and app.page.is_disabled("#parametre-baslat")
     # 2 × 2 = 4 kombinasyon
     for name, start, stop, step in (("hizli", "10", "20", "10"), ("yavas", "50", "100", "50")):
         app.page.fill(f'tr[data-param="{name}"] input[data-alan="start"]', start)
@@ -226,4 +226,160 @@ def test_late_answer_of_the_same_choice_keeps_typed_ranges(app):
         waiting[0].continue_()
     app.page.wait_for_timeout(300)  # cevap işlensin
     assert app.page.input_value(start) == "3"
+    assert app.problems == []
+
+
+# --- G-906: süre tahmini, büyük arama uyarısı ve onayı, sayfa değişse de süren arama ------------------------------------
+
+LONG_WARNING = ("Çok kombinasyon denemek en iyisinin şansla iyi çıkma ihtimalini artırır; deflated Sharpe bütün adaylar için "
+                "çıtayı yükseltir (araştırmadaki öteki adaylar dahil).")
+RATES = {"max_values": 200, "max_combos": 5000, "base_seconds": 0.6, "symbol_seconds": 0.004}
+
+
+def fixed_rates(app):
+    """Tahmin bu bilgisayardaki önceki aramanın hızına göre değişir: testte sabit paylar."""
+    app.page.route("**/api/research/param-limits", lambda route: route.fulfill(json=RATES))
+
+
+def fill_ranges(app, name, ranges):
+    app.open_workshop("parametre")
+    app._wait("(name) => [...document.querySelectorAll('#parametre-strateji option')].some(o => o.text.includes(name))",
+              name, 10_000, "Kayıtlı strateji listede yok")
+    app.page.select_option("#parametre-strateji", app.page.locator(
+        f'#parametre-strateji option:has-text("{name}")').get_attribute("value"))
+    app._wait("(n) => document.querySelectorAll('#parametre-araliklar tbody tr[data-param]').length === n", len(ranges),
+              10_000, "Parametre satırları gelmedi")
+    app.page.wait_for_load_state("networkidle")
+    for param, values in ranges.items():
+        for field, value in zip(("start", "stop", "step"), values, strict=True):
+            app.page.fill(f'tr[data-param="{param}"] input[data-alan="{field}"]', value)
+
+
+def pick_symbol(app, symbol="GC=F"):
+    app.page.select_option("#parametre-evren", "__secim__")
+    app.page.wait_for_selector(f'#parametre-sembol option[value="{symbol}"]', state="attached")
+    app.page.select_option("#parametre-sembol", symbol)
+    app.page.click("#parametre-sembol-ekle")
+
+
+def stop_search(app):
+    app.page.click("#parametre-durdur")
+    app._wait("() => document.getElementById('parametre-durum').dataset.durum === 'durduruldu'", None, 30_000,
+              "Arama durmadı")
+
+
+def test_estimate_follows_the_ranges_and_symbols_and_big_search_warns(app):
+    fixed_rates(app)
+    app.open()
+    save_strategy(app, MAP_CODE)
+    fill_ranges(app, "Harita kesişimi", {"hizli": ("1", "50", "1"), "yavas": ("51", "60", "1")})  # 500
+    pick_symbol(app)
+    assert app.page.inner_text("#parametre-sure") == "Tahmini süre: yaklaşık 5 dk"  # 500 × (0,6 + 0,004) sn
+    assert app.page.is_hidden("#parametre-cok")
+    app.page.fill('tr[data-param="hizli"] input[data-alan="stop"]', "51")  # 510
+    assert app.page.inner_text("#parametre-cok") == LONG_WARNING
+    app.page.fill('tr[data-param="hizli"] input[data-alan="stop"]', "200")
+    assert app.page.inner_text("#parametre-sure") == "Tahmini süre: yaklaşık 20 dk"  # 2.000 kombinasyon
+    app.page.select_option("#parametre-evren", "Emtia")
+    count = int(app.page.get_attribute('#parametre-evren option[value="Emtia"]', "data-sayi"))
+    assert count > 1
+    assert app.page.inner_text("#parametre-sure") == f"Tahmini süre: yaklaşık {round(2000 * (0.6 + count * 0.004) / 60)} dk"
+    app.page.fill('tr[data-param="yavas"] input[data-alan="stop"]', "76")  # 200 × 26 = 5.200
+    assert "en çok 5000" in app.page.inner_text("#parametre-sayi") and app.page.is_disabled("#parametre-baslat")
+    assert app.page.inner_text("#parametre-sure") == ""
+    app.page.fill('tr[data-param="yavas"] input[data-alan="stop"]', "51")
+    app.page.fill('tr[data-param="hizli"] input[data-alan="stop"]', "10")
+    assert app.page.inner_text("#parametre-sure") == "Tahmini süre: 1 dakikadan az"
+    assert app.problems == []
+
+
+def test_big_search_asks_first_no_keeps_the_form_and_yes_starts(app):
+    fixed_rates(app)
+    app.open()
+    save_strategy(app, MAP_CODE)
+    fill_ranges(app, "Harita kesişimi", {"hizli": ("1", "51", "1"), "yavas": ("60", "69", "1")})  # 510 × 1 sembol
+    pick_symbol(app)
+    started = []
+    app.page.on("request", lambda request: started.append(1) if request.url.endswith("/api/research/start") else None)
+    app.page.click("#parametre-baslat")
+    dialog = app.page.locator("#arama-onayi")
+    assert ("Bu arama yaklaşık 5 dk sürebilir (510 kombinasyon × 1 sembol). Devam etmek istiyor musunuz?"
+            in dialog.inner_text())
+    dialog.locator("button", has_text="Hayır").click()
+    assert not dialog.is_visible() and started == []
+    assert app.page.input_value('tr[data-param="hizli"] input[data-alan="stop"]') == "51"
+    app.page.click("#parametre-baslat")
+    app.page.keyboard.press("Escape")  # Esc de hayırdır
+    assert not dialog.is_visible() and started == []
+    app.page.click("#parametre-baslat")
+    dialog.locator("button", has_text="Evet").click()
+    app._wait("() => document.getElementById('parametre-durum').textContent.includes('Kalan süre')", None, 60_000,
+              "Kalan süre görünmedi")  # en az iki kombinasyon bitti
+    assert "/ 510" in app.page.inner_text("#parametre-durum")
+    stop_search(app)
+    assert app.page.locator("#parametre-sonuclar tbody tr[data-aday]").count() >= 2  # o ana kadarki sonuçlar kalır
+    assert started == [1] and app.problems == []
+
+
+def test_search_goes_on_across_pages_and_reload_with_an_indicator(app):
+    fixed_rates(app)
+    app.open()
+    save_strategy(app, MAP_CODE)
+    fill_ranges(app, "Harita kesişimi", {"hizli": ("5", "14", "1"), "yavas": ("40", "50", "10")})  # 20: onay sorulmaz
+    pick_symbol(app)
+    app.page.click("#parametre-baslat")
+    app.page.wait_for_selector("#parametre-durdur:visible")
+    indicator = app.page.locator("#arama-gostergesi")
+    assert indicator.is_hidden()  # kendi sayfasında gösterge yok
+    app.page.click("#parametre-geri")
+    indicator.wait_for(state="visible")
+    assert indicator.inner_text().startswith("Parametre araması sürüyor ") and indicator.inner_text().endswith("/ 20")
+    height = app.page.locator(".ust").bounding_box()["height"]
+    app.page.reload()
+    app.wait_until_ready()
+    indicator.wait_for(state="visible")
+    assert app.page.locator(".ust").bounding_box()["height"] == height  # gösterge üst çubuğu büyütmez
+    indicator.click()
+    app._wait("() => document.body.dataset.sayfa === 'parametre'", None, 5_000, "Gösterge sayfayı açmadı")
+    app._wait("() => document.getElementById('parametre-durum').textContent.includes('Kalan süre')", None, 30_000,
+              "Dönüşte kalan süre görünmüyor")
+    app.page.click("#parametre-geri")
+    app._wait("() => document.getElementById('arama-gostergesi').hidden", None, RUN_TIMEOUT, "Arama bitmedi")
+    app.open_workshop("parametre")
+    app._wait("() => document.getElementById('parametre-durum').dataset.durum === 'bitti'", None, 10_000, "Sonuç gelmedi")
+    assert app.page.locator("#parametre-sonuclar tbody tr[data-aday]").count() == 20
+    assert app.problems == []
+
+
+def test_huge_result_draws_the_best_rows_first_and_opens_the_full_report(app):
+    """Binlerce satır: önce en iyi 500'ü çizilir; kısa cevaplı adayın raporu tek başına okunan tam sonuçla açılır."""
+    app.open()
+    save_strategy(app, MAP_CODE)
+    run_search(app, "Harita kesişimi", {"hizli": ("5", "10", "5"), "yavas": ("40", "50", "10")})
+
+    def enlarge(route):
+        data = route.fetch().json()
+        first = data["candidates"][0]
+        for candidate in data["candidates"]:
+            candidate["result"] = {**{k: candidate["result"][k] for k in ("metrics", "benchmark", "windows", "lookahead")},
+                                   "partial": True}
+        for number in range(596):  # en kötüler
+            result = {**first["result"], "metrics": {**first["result"]["metrics"], "sharpe": -5 - number}}
+            data["candidates"].append({**first, "id": 10_000_000 + number, "result": result})
+        route.fulfill(json=data)
+
+    import re
+    app.page.route(re.compile(r"/api/research/\d+$"), enlarge)
+    app.page.reload()
+    app.wait_until_ready()
+    app.open_workshop("parametre")
+    rows = app.page.locator("#parametre-sonuclar tbody tr[data-aday]")
+    app._wait("() => document.querySelectorAll('#parametre-sonuclar tbody tr[data-aday]').length === 500", None, 10_000,
+              "İlk 500 satır çizilmedi")
+    app.page.click("text=İlk 500 gösteriliyor; 600 satırın hepsini göster")
+    assert rows.count() == 600 and app.page.is_hidden("#parametre-hepsi")
+    rows.nth(0).locator("button", has_text="Raporu aç").click()
+    app.page.wait_for_selector("#aday-kodu")
+    assert app.page.locator("#aday-detay canvas").count() > 0  # sermaye eğrisi tam sonuçtan
+    assert "600 adayın 500 tanesi gösteriliyor" in app.page.inner_text("#aday-tablosu")
     assert app.problems == []
