@@ -77,7 +77,7 @@ def test_english_factor_tab_shows_no_turkish_text(app):
     app.page.click('[data-faktor-sekme="portfoy"]')
     app.page.wait_for_function("() => document.querySelectorAll('#faktor-oran option').length >= 9")
     app.page.select_option("#faktor-liste", "BIST30")
-    app.page.select_option("#faktor-oran", "roe")  # sahte fiyatlarda ham kapanış yok: F/K, PD/DD boş
+    app.page.select_option("#faktor-oran", "roe")
     app.page.fill("#faktor-n", "5")
     app.page.click("#faktor-test-et")
     app.page.wait_for_selector("#faktor-ozet .kart", timeout=120_000)
@@ -137,7 +137,7 @@ def test_page_has_three_tabs_and_each_shows_only_its_own_controls(app):
     assert tabs.all_inner_texts() == ["Bugünkü sıralama", "Teknik temel puanlama", "Portföy testi"]
     shown = {
         "bugun": ({"#faktor-liste", "#faktor-guncel-et"}, {"#faktor-test-et", "#faktor-siklik", "#faktor-tablosu"}),
-        "puan": (set(), {"#faktor-liste", "#faktor-guncel-et", "#faktor-test-et", "#faktor-tablosu"}),
+        "puan": ({"#puan-liste", "#puan-tablosu"}, {"#faktor-liste", "#faktor-guncel-et", "#faktor-test-et", "#faktor-tablosu"}),
         "portfoy": ({"#faktor-liste", "#faktor-test-et", "#faktor-siklik", "#faktor-tablosu"}, {"#faktor-guncel-et"}),
     }
     assert tabs.nth(0).get_attribute("aria-pressed") == "true"  # ilk açılış: soldaki sekme
@@ -165,4 +165,46 @@ def test_chart_of_a_test_finished_behind_another_tab_is_drawn_when_the_tab_opens
     assert app.page.locator("#faktor-grafigi canvas").count() == 0
     app.page.click('[data-faktor-sekme="portfoy"]')
     app.page.wait_for_selector("#faktor-grafigi canvas", state="visible")
+
+
+# --- G-931 (Yağız 22.12): "teknik temel puanlama diyelim, 2 kısım olsun, ikisini ayrı ayrı görelim" -----------------
+
+def run_score(app):
+    app.page.select_option("#puan-liste", "BIST100")
+    app.page.click("#puan-hesapla")
+    app._wait("(state) => document.getElementById('puan-durum').dataset.durum === state", "tamam", 120_000,
+              "Puanlar gelmedi")
+
+
+def points(app, key):
+    texts = app.page.locator(f'#puan-tablosu [data-puan="{key}"]').all_inner_texts()
+    return [float(text.replace(",", ".")) for text in texts]
+
+
+def test_score_tab_shows_fundamental_and_technical_points_in_their_own_columns(app):
+    open_tab(app, "puan")
+    run_score(app)
+    head = app.page.locator("#puan-tablosu thead th").all_inner_texts()
+    assert head[3:6] == ["Toplam (69)", "Temel (46)", "Teknik (23)"]
+    total, basic, technical = points(app, "toplam"), points(app, "temel"), points(app, "teknik")
+    assert len(total) >= 50 and total == sorted(total, reverse=True)
+    assert all(abs(a - b - c) < 0.11 for a, b, c in zip(total, basic, technical))
+    assert max(basic) <= 46 and max(technical) <= 23
+    first = app.page.locator("#puan-tablosu tbody tr").first
+    assert first.locator(".girdi").evaluate_all("(items) => items.map((item) => item.dataset.olcu)") == [
+        "fk", "pddd", "fd_favok", "piotroski", "net_marj", "borc_ozk", "momentum"]
+    app.page.select_option("#puan-sira", "teknik")  # yeniden istek atmadan sıralanır
+    technical = points(app, "teknik")
+    assert technical == sorted(technical, reverse=True)
+    assert "Veri imzası" in app.page.inner_text("#puan-notlar")
+    assert app.problems == []
+
+
+def test_english_score_tab_shows_no_turkish_text(app):
+    open_in(app, "en")
+    app.open_market("faktor")
+    app.page.click('[data-faktor-sekme="puan"]')
+    app.page.wait_for_function("() => document.querySelectorAll('#puan-liste option').length > 0")
+    run_score(app)
+    assert turkish_leftovers(app) == []
     assert app.problems == []
