@@ -566,3 +566,4 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
 - 2026-12-22 · Geç gelen cevaplar · Parametre aramada yazılan aralık ve Strateji fikirlerinde eksik giriş uyarısı, sayfa açılırken geç gelen cevapla silinmiyor (GitHub testinde iki kez görüldü).
 - 2026-12-22 · G-893 Vadeli listesi · ES, NQ, YM, RTY Endeksler'den çıktı, "Vadeli" listesine geçti; emtia vadelileri Emtia'da kaldı.
 - 2026-12-22 · G-896 Strateji paneli alçaldı · Panel 290 yerine 230 px açılır, üst kenarından sürüklenir ya da ↑/↓ ile boyutlanır (`vela.altPanelYuksekligi`), çift tık varsayılana döner.
+- 2026-12-22 · G-898 Grafiği gizle · Strateji çubuğundaki ⤢ düğmesi grafiği gizler, panel bütün yüksekliği kullanır; aynı düğme ya da Esc geri getirir, seçim saklanmaz.

@@ -1,5 +1,7 @@
 {
   "exact": {
+    "Grafiği gizle": "Hide chart",
+    "Grafiği gizle: panel bütün yüksekliği kullanır (aynı düğme ya da Esc ile geri döner)": "Hide chart: the panel uses the full height (same button or Esc goes back)",
     "Panel yüksekliği": "Panel height",
     "Yüksekliği değiştir: sürükle ya da ↑/↓. Çift tık: varsayılan": "Change height: drag or ↑/↓. Double-click: default",
     "Sırala: önce azalan, sonra artan, üçüncü basışta özgün sıra": "Sort: descending, then ascending; third press restores the original order",

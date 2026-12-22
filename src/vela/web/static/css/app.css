@@ -1124,6 +1124,9 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 
 /* G-640: grafiği büyüt: sadece araç çubuğu ve grafik kalır */
 body.grafik-buyuk :is(.ust, .alt-baslik, #alt-panel, .izleme) { display: none !important; }
+/* G-898: grafiği gizle: strateji paneli bütün yüksekliği kullanır; üst çubuk ve liste kalır */
+body.panel-buyuk :is(.grafik-alani, #cizim-araclari, .alt-panel-ayirici) { display: none !important; }
+body.panel-buyuk .alt-panel { flex: 1 1 0; max-height: none; }
 /* G-771: Strateji fikirlerinde adayı adlandırıp kaydetme ve kayıtlı stratejiler tablosu */
 .aday-kayit { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .aday-kayit .aday-kayit-adi { flex: 1 1 160px; min-width: 0; }

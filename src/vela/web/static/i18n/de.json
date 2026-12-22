@@ -1,5 +1,7 @@
 {
   "exact": {
+    "Grafiği gizle": "Chart ausblenden",
+    "Grafiği gizle: panel bütün yüksekliği kullanır (aynı düğme ya da Esc ile geri döner)": "Chart ausblenden: Das Panel nutzt die ganze Höhe (gleiche Schaltfläche oder Esc führt zurück)",
     "Panel yüksekliği": "Panelhöhe",
     "Yüksekliği değiştir: sürükle ya da ↑/↓. Çift tık: varsayılan": "Höhe ändern: ziehen oder ↑/↓. Doppelklick: Standard",
     "Sırala: önce azalan, sonra artan, üçüncü basışta özgün sıra": "Sortieren: absteigend, dann aufsteigend; dritter Klick stellt die ursprüngliche Reihenfolge wieder her",
