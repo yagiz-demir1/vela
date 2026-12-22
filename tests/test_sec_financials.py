@@ -287,3 +287,74 @@ def test_cover_share_count_is_used_until_the_late_tag():
         fact(None, "2017-01-20", 990, "2017-02-01", "10-K")]}}}
     record = by_end(sec.records(data), "A")["2016-12-31"]
     assert record["values"]["shares"] == 990 and "late" not in record
+
+
+# ---------- G-946: geç ya da boş kalan kalemlere yedek etiketler ----------
+
+YEAR = ("2016-01-01", "2016-12-31")
+
+
+def annual(**tags):
+    """2016 yılı: verilen etiketler 10-K gününde (2017-02-01) ya da (değer, gün) ile verilen günde."""
+    gaap = {"Revenues": usd(fact(*YEAR, 500, "2017-02-01", "10-K")),
+            "NetIncomeLoss": usd(fact(*YEAR, 70, "2017-02-01", "10-K"))}
+    for tag, value in tags.items():
+        value, filed = value if isinstance(value, tuple) else (value, "2017-02-01")
+        instant = tag.startswith(("Stockholders", "Minority", "LongTerm", "ShortTerm", "CommercialPaper"))
+        gaap[tag] = usd(fact(None if instant else YEAR[0], YEAR[1], value, filed, "10-K"))
+    return {"facts": {"us-gaap": gaap}}
+
+
+def year_values(company_data):
+    record = by_end(sec.records(company_data), "A")["2016-12-31"]
+    return record["values"], record.get("late") or {}
+
+
+def test_operating_cash_flow_falls_back_to_continuing_operations():
+    """Apple 2015–2016: toplam etiketi ancak sonraki 10-K'da karşılaştırma olarak verdi."""
+    values, late = year_values(annual(
+        NetCashProvidedByUsedInOperatingActivities=(66, "2018-02-01"),
+        NetCashProvidedByUsedInOperatingActivitiesContinuingOperations=65,
+        PaymentsToAcquirePropertyPlantAndEquipment=(13, "2018-02-01"), PaymentsToAcquireProductiveAssets=12))
+    assert (values["operating_cash_flow"], values["capex"], values["free_cash_flow"]) == (65, -12, 53) and not late
+
+
+def test_net_income_without_its_tag_excludes_minority_share():
+    data = annual(ProfitLoss=80, NetIncomeLossAttributableToNoncontrollingInterest=6)
+    assert year_values(data)[0]["net_income"] == 70  # ana etiket varsa o
+    del data["facts"]["us-gaap"]["NetIncomeLoss"]
+    assert year_values(data)[0]["net_income"] == 74
+    del data["facts"]["us-gaap"]["NetIncomeLossAttributableToNoncontrollingInterest"]
+    assert year_values(data)[0]["net_income"] == 80
+
+
+def test_equity_without_its_tag_excludes_minority_share():
+    total = "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
+    assert year_values(annual(**{total: 100, "MinorityInterest": 10}))[0]["equity"] == 90
+    assert year_values(annual(**{total: 100, "MinorityInterest": 10, "StockholdersEquity": 91}))[0]["equity"] == 91
+
+
+def test_cost_of_goods_and_services_are_added_together():
+    assert year_values(annual(CostOfGoodsSold=200))[0]["gross_profit"] == 300
+    assert year_values(annual(CostOfGoodsSold=200, CostOfServices=50))[0]["gross_profit"] == 250
+    assert year_values(annual(CostOfGoodsSold=200, CostOfServices=50, CostOfRevenue=260))[0]["gross_profit"] == 240
+    assert year_values(annual(CostOfServices=50))[0]["gross_profit"] is None  # tek başına toplam maliyet olmayabilir
+
+
+def test_ebitda_adds_depreciation_and_amortization_only_without_a_combined_tag():
+    parts = {"OperatingIncomeLoss": 100, "Depreciation": 20, "AmortizationOfIntangibleAssets": 5}
+    assert year_values(annual(**parts))[0]["ebitda"] == 125
+    assert year_values(annual(**parts, DepreciationDepletionAndAmortization=27))[0]["ebitda"] == 127
+    assert year_values(annual(OperatingIncomeLoss=100, Depreciation=20))[0]["ebitda"] is None
+
+
+def test_short_debt_first_given_later_does_not_delay_the_total():
+    values, late = year_values(annual(LongTermDebt=50, CommercialPaper=(3, "2017-08-01"), ShortTermBorrowings=4))
+    assert values["total_debt"] == 54 and not late
+
+
+def test_total_with_minority_is_used_early_only_when_it_is_the_same_number():
+    values, late = year_values(annual(ProfitLoss=80, NetIncomeLoss=(74, "2018-02-01")))
+    assert values["net_income"] == 74 and late == {"net_income": "2018-02-02"}
+    values, late = year_values(annual(ProfitLoss=80, NetIncomeLoss=(80, "2018-02-01")))
+    assert values["net_income"] == 80 and not late
