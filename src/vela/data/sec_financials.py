@@ -214,10 +214,9 @@ def records(company: dict) -> list[dict]:
             items["total_debt"] = _debt(end, debt_parts)
             items["total_liabilities"] = _first(items["total_liabilities"], _combine(
                 lambda a, b: a - b, liability_total.get(end), equity_all.get(end)))
-            items["shares"] = instants["shares"].get(end)
-            if items["shares"] is None:  # kapak sayfası: dönem sonundan sonraki ilk sayım
-                items["shares"] = next(((v, f) for e, v, f in cover if end <= e <= end + timedelta(days=COVER_DAYS)),
-                                       None)
+            # kapak sayfası: dönem sonundan sonraki ilk sayım
+            on_cover = next(((v, f) for e, v, f in cover if end <= e <= end + timedelta(days=COVER_DAYS)), None)
+            items["shares"] = _first(instants["shares"].get(end), on_cover)
             # Dönem, satış ya da net kâr ilk verildiğinde görünür; sonra verilen kalem kendi gününü bekler (G-943).
             known = min(items[key][1] for key in ("revenue", "net_income") if items[key])
             record = {"end": end.isoformat(), "kind": kind, "available": _visible_from(known), "basis": BASIS,

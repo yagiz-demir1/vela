@@ -278,3 +278,12 @@ def test_records_from_older_sec_reading_are_fetched_again(tmp_path, monkeypatch)
     (tmp_path / "AAPL_pit.json").write_text(json.dumps({**old, "records": late}), encoding="utf-8")
     again = pit.load("AAPL", cache_dir=tmp_path, source=source, max_age_days=0)
     assert again["records"][0]["available"] == "2017-02-02" and pit.complete("AAPL", again)
+
+
+def test_cover_share_count_is_used_until_the_late_tag():
+    data = year_company(CommonStockSharesOutstanding={"units": {"shares": [
+        fact(None, "2016-12-31", 1000, "2018-02-01", "10-K")]}})
+    data["facts"]["dei"] = {"EntityCommonStockSharesOutstanding": {"units": {"shares": [
+        fact(None, "2017-01-20", 990, "2017-02-01", "10-K")]}}}
+    record = by_end(sec.records(data), "A")["2016-12-31"]
+    assert record["values"]["shares"] == 990 and "late" not in record

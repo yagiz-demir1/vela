@@ -326,6 +326,12 @@ def complete(symbol: str, item: dict[str, Any] | None) -> bool:
             and (_has_long(symbol, item) or bool(item.get("no_long")) or not _long_capable(symbol)))
 
 
+def _new_first(long_done: bool, had_long: bool, is_long: bool) -> bool:
+    """Yeni gelen kayıt eskisinin önüne geçer mi: uzun geçmiş tamamsa ilk görülen rakam kalır; uzun geçmişi olan
+    kaydın önüne kısa kaynak (Yahoo) geçmez."""
+    return is_long if long_done != had_long else not long_done
+
+
 _load_locks: dict[str, threading.Lock] = {}
 _load_locks_guard = threading.Lock()
 
@@ -374,16 +380,16 @@ def _load(symbol: str, cache_dir: Path, source: Callable | None, max_age_days: f
             ready = pack_sync.financials(symbol, "abd" if _is_us(symbol) else "diger")
         if ready is not None:
             old = cached["records"] if cached else []
-            # Önbellek Yahoo'dan (kısa) geldiyse gece kaydı öne geçer; ikisi de uzun kaynaktansa ilk görülen kalır.
-            ready_first = not long_done or (_has_long(symbol, ready) and not had_long)
+            ready_long = _has_long(symbol, ready)
+            ready_first = _new_first(long_done, had_long, ready_long)
             records = (merge_records(ready["records"], _without_stale(ready["records"], old)) if ready_first
                        else merge_records(old, ready["records"]))
             label = "İş Yatırım (gece)" if is_bist else f"{ready.get('source') or 'Yahoo'} (gece)"
             result = {"symbol": symbol, "records": records, "source": label,
                       "updated": datetime.now().isoformat(timespec="seconds"),
                       "full": True if is_bist else bool(ready.get("full")), "rows": ready.get("rows", 1), "currency": ready.get("currency") or {},
-                      "long": had_long or _has_long(symbol, ready), "no_long": bool(ready.get("no_long")),
-                      "sec_version": ready.get("sec_version", 1)}
+                      "long": had_long or ready_long, "no_long": bool(ready.get("no_long")),
+                      "sec_version": (ready if ready_first and ready_long else cached or {}).get("sec_version", 1)}
             cache_dir.mkdir(parents=True, exist_ok=True)
             atomic_write_text(path, json.dumps(result, ensure_ascii=False))
             return result
@@ -399,8 +405,7 @@ def _load(symbol: str, cache_dir: Path, source: Callable | None, max_age_days: f
     old = cached["records"] if cached else []
     # Uzun geçmiş ilk kez geldiyse (önceki kayıt Yahoo'ya düşmüştü) tutarlılık için yeni kaynak öne geçer; BIST'te
     # açıklanma günü yasal süreden geldiği için bu geçmişi değiştirmez.
-    # Uzun geçmişi olan kaydın önüne kısa kaynak geçmez.
-    new_first = full and not (long_done and had_long) and (is_long or not (long_done or had_long))
+    new_first = full and _new_first(long_done, had_long, is_long)
     records = merge_records(new, _without_stale(new, old)) if new_first else merge_records(old, new)
     info = raw.get("info") if isinstance(raw.get("info"), dict) else {}
     # G-950: uzun kaynağa ulaşılamadıysa eski sürümün uzun kayıtları düzelmemiştir; sürüm eski kalır, 1 saat sonra denenir.

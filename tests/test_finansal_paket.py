@@ -228,3 +228,16 @@ def test_program_without_contact_keeps_sec_history_when_only_yahoo_answers(tmp_p
     source = lambda symbol, first: ({"records": json.loads(json.dumps(SHORT["records"])), "source": "Yahoo"}, [])  # noqa: E731
     result = pit.load("AAPL", cache_dir=tmp_path, source=source, max_age_days=0)
     assert points(result["records"]) == JOINED and not pit.complete("AAPL", result)
+
+
+@pytest.mark.parametrize("version, ready_source", [(1, "Yahoo"), (sec_financials.RECORDS_VERSION, "Yahoo"),
+                                                   (sec_financials.RECORDS_VERSION, "SEC")])
+def test_prepared_record_does_not_damage_cached_sec_history(tmp_path, monkeypatch, version, ready_source):
+    """Gece paketi kısa (Yahoo) ya da eski kuralla yazılmışsa önbellekteki SEC geçmişi ve sürümü kalır."""
+    monkeypatch.setattr(pit, "_is_us", lambda symbol: True)
+    monkeypatch.setattr(pack_sync, "financials", lambda symbol, market: {
+        **json.loads(json.dumps(SHORT)), "source": ready_source})
+    old = {**SHORT, "source": "SEC (gece)", "long": True, "sec_version": version, "records": LONG}
+    (tmp_path / "AAPL_pit.json").write_text(json.dumps(old), encoding="utf-8")
+    result = pit.load("AAPL", cache_dir=tmp_path, max_age_days=0)
+    assert points(result["records"]) == JOINED and result["sec_version"] == version
