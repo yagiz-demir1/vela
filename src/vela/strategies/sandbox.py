@@ -8,6 +8,7 @@ import ast
 import atexit
 import multiprocessing
 import os
+import sys
 import threading
 from typing import Any, Dict, Optional
 
@@ -136,14 +137,7 @@ def _worker(
         import vela.indicators.builtin  # noqa: F401
         from vela.strategies.python_strategy import compile_strategy, lookahead_dates
 
-        if memory_mb is not None:
-            try:
-                import resource
-
-                limit_bytes = int(memory_mb * 1024 * 1024)
-                resource.setrlimit(resource.RLIMIT_AS, (limit_bytes, limit_bytes))
-            except (ImportError, AttributeError, ValueError, OSError):
-                pass
+        _apply_memory_limit(memory_mb)
 
         strat = compile_strategy(code)
         user_params = params or {}
@@ -230,8 +224,6 @@ _extra: list = []  # `_standby` ile aynı biçimde kayıtlar; sıradaki iş `_st
 
 def _context_snapshot() -> tuple:
     """Alt sürecin aldığı ortam: bunlar değişirse bekleyen süreç eskimiş sayılır."""
-    import sys
-
     return dict(os.environ), os.getcwd(), list(sys.path)
 
 
@@ -431,14 +423,56 @@ def _error_text(exc: BaseException) -> tuple[str, bool]:
     return str(exc), False
 
 
+def _limit_windows_memory(limit_bytes: int) -> None:
+    """Windows'ta bu sürecin ayırabileceği bellek (G-908): süreç, bellek sınırlı bir iş nesnesine (Job Object) girer.
+    Sınır aşılınca ayırma başarısız olur ve Python `MemoryError` verir. Olmazsa OSError."""
+    import ctypes
+    from ctypes import wintypes
+
+    class BasicLimits(ctypes.Structure):
+        _fields_ = [("PerProcessUserTimeLimit", ctypes.c_int64), ("PerJobUserTimeLimit", ctypes.c_int64),
+                    ("LimitFlags", wintypes.DWORD), ("MinimumWorkingSetSize", ctypes.c_size_t),
+                    ("MaximumWorkingSetSize", ctypes.c_size_t), ("ActiveProcessLimit", wintypes.DWORD),
+                    ("Affinity", ctypes.c_size_t), ("PriorityClass", wintypes.DWORD),
+                    ("SchedulingClass", wintypes.DWORD)]
+
+    class ExtendedLimits(ctypes.Structure):
+        _fields_ = [("BasicLimitInformation", BasicLimits), ("IoInfo", ctypes.c_uint64 * 6),
+                    ("ProcessMemoryLimit", ctypes.c_size_t), ("JobMemoryLimit", ctypes.c_size_t),
+                    ("PeakProcessMemoryUsed", ctypes.c_size_t), ("PeakJobMemoryUsed", ctypes.c_size_t)]
+
+    extended_limit_information = 9  # JobObjectExtendedLimitInformation
+    limit_process_memory = 0x100  # JOB_OBJECT_LIMIT_PROCESS_MEMORY
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateJobObjectW.restype = wintypes.HANDLE
+    kernel32.CreateJobObjectW.argtypes = (wintypes.LPVOID, wintypes.LPCWSTR)
+    kernel32.SetInformationJobObject.argtypes = (wintypes.HANDLE, ctypes.c_int, wintypes.LPVOID, wintypes.DWORD)
+    kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+    kernel32.AssignProcessToJobObject.argtypes = (wintypes.HANDLE, wintypes.HANDLE)
+    limits = ExtendedLimits()
+    limits.BasicLimitInformation.LimitFlags = limit_process_memory
+    limits.ProcessMemoryLimit = limit_bytes
+    job = kernel32.CreateJobObjectW(None, None)  # tutamaç süreç kapanınca kapanır
+    if not job:
+        raise ctypes.WinError(ctypes.get_last_error())
+    if not kernel32.SetInformationJobObject(job, extended_limit_information, ctypes.byref(limits), ctypes.sizeof(limits)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    if not kernel32.AssignProcessToJobObject(job, kernel32.GetCurrentProcess()):
+        raise ctypes.WinError(ctypes.get_last_error())
+
+
 def _apply_memory_limit(memory_mb: Optional[int]) -> None:
-    """Alt süreçte adres alanı sınırı (Windows'ta `resource` yok: sınır uygulanmaz, zaman sınırı geçerli)."""
+    """Alt süreçte bellek sınırı: Linux'ta adres alanı, Windows'ta iş nesnesi (G-908). Konulamazsa (ör. macOS) kod
+    sınırsız çalışır; zaman sınırı geçerlidir."""
     if memory_mb is None:
         return
+    limit_bytes = int(memory_mb * 1024 * 1024)
     try:
+        if sys.platform == "win32":
+            _limit_windows_memory(limit_bytes)
+            return
         import resource
 
-        limit_bytes = int(memory_mb * 1024 * 1024)
         resource.setrlimit(resource.RLIMIT_AS, (limit_bytes, limit_bytes))
     except (ImportError, AttributeError, ValueError, OSError):
         pass
@@ -466,6 +500,8 @@ def _worker_many(conn, code: str, frames: dict, params: Optional[Dict[str, Any]]
             except MemoryError:
                 raise
             except Exception as exc:  # stratejinin o semboldeki hatası; diğer semboller sürer
+                if _error_text(exc)[1]:  # G-908: strateji hatasına sarılmış bellek hatası
+                    raise
                 errors[symbol] = str(exc)
         if not positions:
             first = next(iter(errors.values()), "sembol yok")
@@ -536,6 +572,8 @@ def _worker_grid(conn, code: str, prices: pd.DataFrame, combos: list, memory_mb:
             except MemoryError:
                 raise
             except Exception as exc:  # o kombinasyonun hatası (ör. pencere 0); diğerleri sürer
+                if _error_text(exc)[1]:  # G-908: strateji hatasına sarılmış bellek hatası
+                    raise
                 results.append({"params": effective, "positions": None, "error": str(exc) or type(exc).__name__})
                 continue
             results.append({"params": effective, "positions": positions, "error": None})
