@@ -79,3 +79,10 @@ def test_successful_quotes_are_cached_but_errors_are_retried(monkeypatch):
     client.get("/api/quotes", params={"symbols": "GARAN.IS"})
     assert calls.count("GARAN.IS") == 2  # süre dolunca yeniden okunur
 
+
+
+def test_failed_row_names_the_symbol_once_and_gives_the_reason(client):
+    """G-910: listede "–" görünen satırın nedeni; sembolsüz neden listenin altındaki ortak notta kullanılır."""
+    row = client.get("/api/quotes", params={"symbols": "AKBNK.IS"}).json()[0]
+    assert row["error"] == "AKBNK.IS için veri alınamadı: kaynak cevap vermedi"
+    assert row["reason"] == "kaynak cevap vermedi"

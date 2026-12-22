@@ -3439,6 +3439,8 @@
     }
   },
   "patterns": {
+    "{n} sembolün fiyatı alınamadı. Nedeni için \"–\" işaretinin üstüne gelin.": "Kurs für {1} Symbole nicht verfügbar. Für den Grund auf „–“ zeigen.",
+    "{n} sembolün fiyatı alınamadı: {}": "Kurs für {1} Symbole nicht verfügbar: {2}",
     "{} için veri boş döndü veya bulunamadı.": "{1} wurde nicht gefunden, oder es gibt keine Kursdaten dafür.",
     "Veri güncellenemedi, son kaydedilen veri gösteriliyor ({})": "Daten konnten nicht aktualisiert werden; die zuletzt gespeicherten Daten werden angezeigt ({1})",
     "Final dönemine şimdiye kadar {} kez bakıldı (ekran, toplu test ve araştırma birlikte).": "Der finale Zeitraum wurde bisher {1}-mal angesehen (Bildschirm, Sammeltest und Recherche zusammen).",

@@ -574,3 +574,4 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
 - 2026-12-22 · G-906 Parametre arama sınırları · 200 değer / 5.000 kombinasyon, süre tahmini, 500 üstü uyarı ve onay, sayfa değişse de süren arama göstergesi. Ölçüm (20 kombinasyon): kombinasyon başına 1 sembolde 0,49–0,62 sn, 25 sembolde 0,58–0,65 sn (sembol başına ek ~0,004 sn).
 - 2026-12-22 · G-904 Adım önerisi · Sınır aşılınca parametrenin yanında değer sayısı ve en az adım, altta toplam yazar; "Adımı öner" sığan en küçük dengeli adımları (`oner_adim`) yazar.
 - 2026-12-22 · G-909 Ağ hatası artık "bulunamadı" görünmüyor · Yahoo'ya ulaşılamaması, istek sınırı ve olmayan sembol ayrı yazılır, sembol adı bir kez geçer, grafikte "Yeniden dene" düğmesi var; başarısız indirme önbelleğe "tamam" diye yazılmaz.
+- 2026-12-22 · G-910 İzleme listesinde fiyatın neden gelmediği · Fiyatı alınamayan satır varsa listenin altında sayı, neden ve "Yeniden dene" düğmesi çıkar.

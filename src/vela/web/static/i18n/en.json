@@ -3439,6 +3439,8 @@
     }
   },
   "patterns": {
+    "{n} sembolün fiyatı alınamadı. Nedeni için \"–\" işaretinin üstüne gelin.": "Price unavailable for {1} symbols. Hover over \"–\" to see why.",
+    "{n} sembolün fiyatı alınamadı: {}": "Price unavailable for {1} symbols: {2}",
     "{} için veri boş döndü veya bulunamadı.": "{1} was not found, or there is no price data for it.",
     "Veri güncellenemedi, son kaydedilen veri gösteriliyor ({})": "Could not update data; showing the last saved data ({1})",
     "Final dönemine şimdiye kadar {} kez bakıldı (ekran, toplu test ve araştırma birlikte).": "The final period has been looked at {1} times so far (screen, batch test and research together).",

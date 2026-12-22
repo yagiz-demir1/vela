@@ -3,6 +3,7 @@
 `GET /api/quotes?symbols=A,B,C`: her sembolün son günlük kapanışı ve bir önceki kapanışa göre değişimi.
 Veri grafiğin kullandığı depodan okunur (gerekirse indirilir ya da yenilenir); gecikmeli günlük veridir, canlı
 fiyat değildir. Bir sembolün verisi alınamazsa o satır `close: null` ve `error` ile döner; diğerleri etkilenmez.
+Ağ ya da kaynak hatasında `reason` sembolsüz nedendir (G-910).
 """
 
 import threading
@@ -64,7 +65,9 @@ def register_quote_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                 row = quote(symbol, read_daily(symbol))
             except Exception as exc:  # indirilemeyen sembol listeyi bozmasın
                 detail = getattr(exc, "detail", None) or str(exc)
-                rows.append({**empty, "error": f"Veri alınamadı: {detail}"})
+                # G-910: `error` satırın ipucu (sembolü bir kez yazar), `reason` listenin altındaki ortak neden.
+                rows.append({**empty, "error": detail if detail.startswith(f"{symbol} için ") else f"Veri alınamadı: {detail}",
+                             "reason": detail.removeprefix(f"{symbol} için veri alınamadı: ")})
                 continue
             if row["close"] is not None:
                 with guard:
