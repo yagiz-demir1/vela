@@ -38,8 +38,9 @@ function symbolGroup(item) {
   return SYMBOL_GROUPS.some(([key]) => key === item.asset_class) ? item.asset_class : 'diger';
 }
 
-/** `<önek>-evren`, `-secim`, `-sembol`, `-sembol-ekle`, `-secilenler`, `-endeks-notu` öğelerini yöneten seçici. */
-export function createSymbolPicker(prefix) {
+/** `<önek>-evren`, `-secim`, `-sembol`, `-sembol-ekle`, `-secilenler`, `-endeks-notu` öğelerini yöneten seçici.
+ * `onChange`: evren ya da seçilen semboller değişince çağrılır (G-906: süre tahmini). */
+export function createSymbolPicker(prefix, onChange = () => {}) {
   const node = (name) => $(`${prefix}-${name}`);
   const universeKey = `vela.${prefix}.evren`;
   const pickedKey = `vela.${prefix}.semboller`; // JSON dizi
@@ -60,6 +61,7 @@ export function createSymbolPicker(prefix) {
   }
 
   function renderPicked() {
+    onChange();
     const box = node('secilenler');
     if (!state.picked.length) {
       box.replaceChildren(element('span', 'soluk-not', 'Henüz sembol yok: listeden seçip Ekle\'ye bas.'));
@@ -112,6 +114,7 @@ export function createSymbolPicker(prefix) {
   }
 
   function showPicker() {
+    onChange();
     const select = node('evren');
     const own = select.value === OWN_PICK;
     node('secim').hidden = !own;
@@ -145,6 +148,7 @@ export function createSymbolPicker(prefix) {
     for (const type of types) {
       const option = element('option', '', `${type.name} (${type.count})`);
       option.value = ASSET_TYPE + type.key;
+      option.dataset.sayi = String(type.count);
       byType.append(option);
     }
     const lists = element('optgroup');
@@ -156,12 +160,14 @@ export function createSymbolPicker(prefix) {
     for (const universe of universes) {
       const option = element('option', '', `${universe.name} (${universe.count})`);
       option.value = universe.name;
+      option.dataset.sayi = String(universe.count);
       if (universe.stocks) option.dataset.hisse = '1';
       lists.append(option);
       if (universe.index) {
         const whole = element('option', '', `${universe.index_name} (${universe.index})`);
         whole.value = ON_INDEX + universe.name;
         whole.dataset.endeks = universe.index;
+        whole.dataset.sayi = '1';
         indexes.append(whole);
       }
     }
@@ -185,6 +191,12 @@ export function createSymbolPicker(prefix) {
     return { universe };
   }
 
+  /** Test edilecek sembol sayısı (G-906: süre tahmini). */
+  function count() {
+    const select = node('evren');
+    return select.value === OWN_PICK ? state.picked.length : Number(select.selectedOptions[0]?.dataset.sayi ?? 0);
+  }
+
   function setup() {
     restorePicked();
     searchable(node('sembol'));
@@ -199,7 +211,7 @@ export function createSymbolPicker(prefix) {
     });
   }
 
-  return { load, request, setup };
+  return { load, request, count, setup };
 }
 
 // Strateji fikirleri sayfasının seçicisi (G-570).

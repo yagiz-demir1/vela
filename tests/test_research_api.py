@@ -353,7 +353,7 @@ def test_own_code_must_be_given_and_pass_the_check(tmp_path):
 
 def test_param_search_source_tests_every_combination(tmp_path):
     """G-829: "parametre" kaynağı kodun parametrelerini aralıklarla değiştirir; her kombinasyon bir aday ve bir deneme
-    (kaynak "parametre"); 200'den fazla kombinasyon, bilinmeyen parametre ya da adım ≤ 0 → 400."""
+    (kaynak "parametre"); 200'den fazla değer, bilinmeyen parametre ya da adım ≤ 0 → 400."""
     real = real_client(tmp_path)
     response = start(real, source="parametre", request="", code=MA, ranges={"n": {"start": 10, "stop": 30, "step": 10}})
     assert response.status_code == 200, response.text
@@ -390,3 +390,104 @@ def test_param_search_answer_has_robustness_map_and_marks_few_trade_combos(tmp_p
     assert data["param_map"]["heatmaps"][0]["x"] == "n" and data["param_map"]["heatmaps"][0]["x_values"] == [10, 20, 30]
     best = max(working, key=lambda c: c["result"]["metrics"]["sharpe"])
     assert data["param_map"]["best"]["params"] == {"n": best["code_params"]["n"]}
+
+
+# --- G-906: yüksek sınırlar, süre tahmini ve süren arama ---------------------------------------------------------------
+
+def test_param_limits_come_from_one_place_and_start_uses_them(tmp_path, monkeypatch):
+    from vela.research import param_grid
+
+    real = real_client(tmp_path)
+    limits = real.get("/api/research/param-limits").json()
+    assert limits == {"max_values": param_grid.MAX_VALUES, "max_combos": param_grid.MAX_COMBOS,
+                      "base_seconds": param_grid.BASE_SECONDS, "symbol_seconds": param_grid.SYMBOL_SECONDS}
+    monkeypatch.setattr(param_grid, "MAX_COMBOS", 2)
+    assert real.get("/api/research/param-limits").json()["max_combos"] == 2
+    ranges = {"n": {"start": 10, "stop": 30, "step": 10}}
+    refused = start(real, source="parametre", request="", code=MA, ranges=ranges)
+    assert refused.status_code == 400 and "En çok 2 kombinasyon" in refused.json()["detail"]
+
+
+def test_progress_of_a_running_param_search(tmp_path):
+    """Kombinasyonlar tek tek bırakılır: gösterge i / N'i ve kalan süreyi tamamlananlardan verir."""
+    steps = threading.Semaphore(0)
+
+    def runner(code, frames, **kwargs):
+        steps.acquire(timeout=10)
+        return in_process(code, frames)
+
+    client = TestClient(create_app(source=source, store_root=tmp_path / "depo", results_db=tmp_path / "s.sqlite",
+                                   research_runner=runner), base_url=BASE)
+    session_id = start(client, source="parametre", request="", code=MA,
+                       ranges={"n": {"start": 10, "stop": 50, "step": 10}}).json()["session_id"]
+
+    def progress_at(done):
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline:
+            progress = client.get("/api/research/active").json()
+            if progress and progress["done"] == done:
+                return progress
+            time.sleep(0.02)
+        raise AssertionError(f"{done} kombinasyona ulaşılmadı")
+
+    first = progress_at(0)
+    assert first["session_id"] == session_id and first["source"] == "parametre" and first["total"] == 5
+    assert first["seconds_left"] is None  # ölçecek kombinasyon yok
+    for _ in range(3):
+        time.sleep(0.1)
+        steps.release()
+    running = progress_at(3)
+    assert 0.1 < running["seconds_left"] < 5  # kalan 2 × son kombinasyonların süresi (≈ 0,1 sn ve hesap)
+    assert client.post(f"/api/research/{session_id}/stop", headers=OWN).json() == {"status": "durduruluyor"}
+    steps.release()
+    data = wait_done(client, session_id)
+    assert data["session"]["status"] == "durduruldu" and len(data["candidates"]) == 4  # sonuçlar korunur
+    assert client.get("/api/research/active").json() is None
+
+
+def test_big_search_answer_is_light_and_the_full_candidate_is_read_alone(tmp_path, monkeypatch):
+    """5.000 kombinasyonun eğrileri yüzlerce MB tutar: büyük oturumun cevabı özet, seçilen aday tek başına tam okunur."""
+    from vela.research import session as research_session
+
+    real = real_client(tmp_path)
+    ranges = {"n": {"start": 10, "stop": 40, "step": 10}}
+    session_id = start(real, source="parametre", request="", code=MA, ranges=ranges).json()["session_id"]
+    full = wait_done(real, session_id)
+    assert all("partial" not in c["result"] and c["result"]["curves"]["equity"] for c in full["candidates"])
+    monkeypatch.setattr(research_session, "LIGHT_ABOVE", 3)
+    light = real.get(f"/api/research/{session_id}").json()
+    for small, whole in zip(light["candidates"], full["candidates"], strict=True):
+        assert small["result"]["partial"] is True and "curves" not in small["result"]
+        assert small["result"]["metrics"] == whole["result"]["metrics"]
+        assert small["result"]["benchmark"] == whole["result"]["benchmark"]
+        assert [w["beat"] for w in small["result"]["windows"]] == [w["beat"] for w in whole["result"]["windows"]]
+        for key in ("deflated_sharpe", "decision", "alt_deflated_sharpe", "alt_decision", "code", "code_params", "few_trades"):
+            assert small[key] == whole[key], key
+        alone = real.get(f"/api/research/candidates/{small['id']}").json()
+        assert alone["result"] == whole["result"]
+    assert light["param_map"] == full["param_map"] and light["trials"] == full["trials"]
+    assert real.get("/api/research/candidates/999").status_code == 404
+
+
+def test_search_left_running_by_a_closed_app_is_shown_as_stopped(tmp_path):
+    """Uygulama kapanınca arama durur; kayıtta "çalışıyor" kalan eski oturum açılışta süresiz sürüyor görünmez."""
+    import sqlite3
+
+    from vela.research import store
+
+    real = real_client(tmp_path)
+    db = str(tmp_path / "s.sqlite")
+    fresh = store.create_session(db, "Parametre arama: x", ["GC=F"], "Emtia", 5, 10, source="parametre")
+    assert real.get(f"/api/research/{fresh}").json()["session"]["status"] == "calisiyor"  # başka pencerede sürebilir
+    with sqlite3.connect(db) as conn:
+        conn.execute("UPDATE research_sessions SET created_at = '2026-01-01T00:00:00+00:00' WHERE id = ?", (fresh,))
+    data = real.get(f"/api/research/{fresh}").json()["session"]
+    assert data["status"] == "durduruldu" and "kapandığı için" in data["message"]
+
+
+def test_step_suggestion_endpoint(tmp_path):
+    real = real_client(tmp_path)
+    answer = real.post("/api/research/param-steps", json={"ranges": {"n": {"start": 10, "stop": 1000, "step": 1}}})
+    assert answer.json() == {"steps": {"n": 5}}
+    bad = real.post("/api/research/param-steps", json={"ranges": {"n": {"start": 10, "stop": 1, "step": 1}}})
+    assert bad.status_code == 400 and "Başlangıç" in bad.json()["detail"]

@@ -210,6 +210,8 @@ a:hover { color: var(--parlak); }
 }
 .finansal-tablo th { color: var(--soluk); font-weight: 500; font-size: 11px; }
 .finansal-tablo th:first-child, .finansal-tablo td:first-child { width: 220px; color: var(--yazi); text-align: left; }
+.finansal-tablo.ayrinti-tablo th:first-child, .finansal-tablo.ayrinti-tablo td:first-child { width: 340px; }
+.finansal-tablo.ayrinti-tablo td { padding-top: 6px; padding-bottom: 6px; }
 .finansal-tablo tbody tr:hover { background: var(--kontrol); }
 .finansal-tablo td { font-variant-numeric: tabular-nums; font-size: 12px; }
 
@@ -1126,6 +1128,11 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 #parametre-araliklar input[type="number"] { width: 80px; }
 #parametre-sembol { max-width: 260px; }
 #parametre-sonuclar td.parametre-degeri { font-variant-numeric: tabular-nums; }
+/* G-906: süren aramanın göstergesi alt şeritte: üst çubuk dar pencerede ikinci satıra taşıp grafiği itmesin */
+.arama-gostergesi { margin-left: 14px; padding: 0 8px; color: var(--vurgu); background: transparent; border: 1px solid currentColor; border-radius: 4px; font: inherit; cursor: pointer; }
+.arama-gostergesi:hover { text-decoration: underline; }
+#parametre-araliklar .deger-sayisi.asim { color: var(--uyari-yazi); } /* G-904 */
+#arama-onayi-metni { margin: 0 0 10px; }
 .capraz-listeler { display: flex; gap: 8px; align-items: flex-start; margin-top: 6px; }
 .capraz-liste-secimi { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .secim-kutusu { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; cursor: pointer; white-space: nowrap; }
