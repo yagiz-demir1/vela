@@ -6,7 +6,7 @@
 from typing import Any, Callable
 
 from fastapi import FastAPI, HTTPException, Query, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
 
 import vela.data.chart_currency as chart_currency
 import vela.ui.drawings as drawings
@@ -14,14 +14,23 @@ import vela.ui.watchlists as watchlists
 from vela.web.candles import known_symbol
 
 
-class WatchlistUpdate(BaseModel):
+class _Update(BaseModel):
+    @model_validator(mode="after")
+    def _known_field(self):
+        """Hiçbir alanı tanınmayan gövde boş değişiklik sayılmasın."""
+        if not self.model_fields_set:
+            raise ValueError("Değişiklik yok.")
+        return self
+
+
+class WatchlistUpdate(_Update):
     """İzleme listesi güncelleme verisi (G-083): listenin tamamı (`symbols`) ya da sadece değişiklik (G-980)."""
     symbols: list[str] | None = None
     ekle: list[str] = []
     cikar: list[str] = []
 
 
-class DrawingsUpdate(BaseModel):
+class DrawingsUpdate(_Update):
     """Sembolün bütün çizimleri (G-096); her çizimin biçimi `vela.ui.drawings` içinde denetlenir.
 
     `drawings` yerine sadece değişiklik de gönderilebilir (G-980): `degisen` çizimler ve `silinen` kimlikler."""

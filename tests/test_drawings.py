@@ -262,3 +262,4 @@ def test_api_accepts_only_the_change():
     client = TestClient(create_app(), base_url=BASE)
     reply = client.put("/api/drawings?symbol=AAPL", json={"degisen": [TREND], "silinen": []}, headers=OWN_PAGE)
     assert reply.status_code == 200 and [d["id"] for d in reply.json()["drawings"]] == ["b2", "a1"]
+    assert client.put("/api/drawings?symbol=AAPL", json={"cizimler": []}, headers=OWN_PAGE).status_code == 422

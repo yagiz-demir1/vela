@@ -60,7 +60,7 @@ async function createUserList() {
   }
   const name = input.value.trim();
   try {
-    await changeWatchlist(name, {});
+    await changeWatchlist(name, { ekle: [] });
   } catch (failure) {
     setStatus(`Liste oluşturulamadı: ${failure.message}`, true);
     return;
