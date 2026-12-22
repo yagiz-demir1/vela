@@ -2,10 +2,13 @@
 // çalışır: diğer betikler localStorage'ı okumadan önce eksik `vela.*` anahtarları bilgisayardaki dosyadan
 // (`/api/arayuz-ayarlari`) doldurulur. Sonra her `vela.*` setItem/removeItem dosyaya da yazılır.
 // Neden: Vela.exe'nin penceresi gizli moddaydı, localStorage her kapanışta siliniyordu.
-// Kural: tarayıcıdaki değer önce gelir (en yeni odur); dosya sadece eksikleri doldurur. Yeni bir ayar için kod
-// gerekmez: anahtar "vela." ile başlasın, değer metin olsun. localStorage.clear() dosyaya yansımaz.
+// Kural (G-940): dosyaya henüz ulaşmamış değişiklikte (SENT_KEY'deki anahtarlar) tarayıcı, diğer her şeyde dosya
+// geçerlidir; böylece başka pencerede ya da bilgisayarda değişen ayar eski değerle ezilmez. Tarayıcı ilk kez
+// eşitleniyorsa ya da dosya boşsa tarayıcıdaki değer önce gelir, dosya sadece eksikleri doldurur. Yeni bir ayar için
+// kod gerekmez: anahtar "vela." ile başlasın, değer metin olsun. localStorage.clear() dosyaya yansımaz.
 (function () {
   const PREFIX = 'vela.';
+  const SENT_KEY = 'vela-gonderilecek'; // [dosyaya henüz yazılmamış anahtarlar]; "vela." ile başlamaz, eşitlenmez
   const URL = '/api/arayuz-ayarlari';
   let store;
   try { store = window.localStorage; } catch { return; }
@@ -34,8 +37,25 @@
     return values;
   }
 
+  function unsent() {
+    try {
+      const keys = JSON.parse(store.getItem(SENT_KEY));
+      return Array.isArray(keys) ? keys : null;
+    } catch { return null; }
+  }
+  function setUnsent(keys) {
+    try { setItem.call(store, SENT_KEY, JSON.stringify([...new Set(keys)])); } catch { /* saklama dolu */ }
+  }
+
+  const waiting = Object.keys(saved).length ? unsent() : null; // null: tarayıcıdaki her değer önce gelir
   for (const [key, value] of Object.entries(saved)) {
-    if (key.startsWith(PREFIX) && typeof value === 'string' && store.getItem(key) === null) setItem.call(store, key, value);
+    if (!key.startsWith(PREFIX) || typeof value !== 'string') continue;
+    if (waiting ? !waiting.includes(key) : store.getItem(key) === null) setItem.call(store, key, value);
+  }
+  if (waiting) {
+    for (const key of Object.keys(snapshot())) {
+      if (!(key in saved) && !waiting.includes(key)) removeItem.call(store, key); // başka yerde silindi
+    }
   }
 
   // G-918: ilk açılışta (hiç `vela.*` ayarı yok) dil sistemin dilidir; desteklenmeyen dilde English. Ayarı olan eski
@@ -46,6 +66,9 @@
     if (language !== 'tr') setItem.call(store, 'vela.dil', language);
   }
 
+  const changes = (keys) => Object.fromEntries(keys.map((key) => [key, store.getItem(key)])); // null: silindi
+  const body = (values) => JSON.stringify({ degisen: values });
+
   // Gönderim: aynı anda bir istek; o sürerken gelen değişiklikler bitince tek istekte gider.
   let sending = false;
   let dirty = false;
@@ -53,7 +76,16 @@
     if (sending) { dirty = true; return; }
     sending = true;
     dirty = false;
-    fetch(URL, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ayarlar: snapshot() }) })
+    const values = changes(unsent() ?? []);
+    const put = (text) => fetch(URL, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: text });
+    put(body(values))
+      .then(async (response) => { // dosya yok ya da bozuk: sadece değişeni yazmak öbür ayarları kaybettirirdi
+        if (!response.ok || !(await response.json()).eksik) return response;
+        return put(JSON.stringify({ ayarlar: snapshot() }));
+      })
+      .then((response) => { // gönderirken yeniden değişen anahtar beklemede kalır
+        if (response.ok) setUnsent((unsent() ?? []).filter((key) => !(key in values) || store.getItem(key) !== values[key]));
+      })
       .catch(() => { /* sunucu kapalı: tarayıcıda kalır, sonraki değişiklikte yeniden denenir */ })
       .finally(() => { sending = false; if (dirty) send(); });
   }
@@ -63,21 +95,22 @@
   }
   proto.setItem = function (key, value) {
     setItem.call(this, key, value);
-    if (touches(this, key)) send();
+    if (touches(this, key)) { setUnsent([...(unsent() ?? []), String(key)]); send(); }
   };
   proto.removeItem = function (key) {
     removeItem.call(this, key);
-    if (touches(this, key)) send();
+    if (touches(this, key)) { setUnsent([...(unsent() ?? []), String(key)]); send(); }
   };
   window.addEventListener('pagehide', () => {
-    if (!sending && !dirty) return;
+    const keys = unsent() ?? [];
+    if (!keys.length) return;
     try {
-      navigator.sendBeacon(URL, new Blob([JSON.stringify({ ayarlar: snapshot() })], { type: 'application/json' }));
+      navigator.sendBeacon(URL, new Blob([body(changes(keys))], { type: 'application/json' }));
     } catch { /* kapanıyor */ }
   });
 
   const now = snapshot();
-  const same = Object.keys(now).length === Object.keys(saved).length
-    && Object.entries(now).every(([key, value]) => saved[key] === value);
-  if (!same) send(); // tarayıcıda dosyada olmayan (ya da farklı) ayar var: dosyayı güncelle
+  const different = [...new Set([...Object.keys(now), ...(waiting ?? [])])].filter((key) => now[key] !== saved[key]);
+  setUnsent(different);
+  if (different.length) send(); // tarayıcıda dosyada olmayan (ya da farklı) ayar var: dosyayı güncelle
 }());
