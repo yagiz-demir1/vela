@@ -177,3 +177,28 @@ def test_chart_panel_has_no_sweep_tab_anymore(app):
     menu = app.page.eval_on_selector_all("#diger-menusu [data-alt-sekme]", "bs => bs.map(b => b.dataset.altSekme)")
     assert menu == ["toplu", "portfoy"]  # 19.12: faktör testi Piyasa bakışına taşındı
     assert app.problems == []
+
+
+# --- G-905: sayfa yeniden açılınca görünen sonuç önceki aramanın ----------------------------------------------------
+
+def test_status_of_an_earlier_search_is_labelled_until_a_new_one_starts(app):
+    app.open()
+    save_strategy(app, MAP_CODE)
+    ranges = {"hizli": ("5", "10", "5"), "yavas": ("40", "40", "10")}
+    run_search(app, "Harita kesişimi", ranges)
+    label = "#parametre-durum .onceki-arama"
+    assert app.page.locator(label).count() == 0  # bu sayfada başlatılan arama önceki değildir
+    app.page.reload()
+    app.wait_until_ready()
+    app.open_workshop("parametre")
+    app.page.wait_for_selector(label)
+    status = app.page.inner_text("#parametre-durum")
+    assert status.startswith("Önceki arama") and "bitti" in status and "Emtia" in status
+    color = "(s) => getComputedStyle(document.querySelector(s)).color"
+    assert app.page.evaluate(color, "#parametre-durum strong") == app.page.evaluate(color, label)  # hepsi soluk
+    app.page.select_option("#parametre-evren", index=0)  # form değişir, sonuç hâlâ önceki aramanın
+    assert app.page.input_value("#parametre-evren") != "Emtia"
+    assert app.page.locator(label).count() == 1
+    run_search(app, "Harita kesişimi", ranges)
+    assert app.page.locator(label).count() == 0
+    assert app.problems == []

@@ -377,6 +377,8 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .ayar-satiri[hidden] { display: none; }
 .durum-satiri { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--soluk); font-size: 12px; }
 .durum-satiri strong { color: var(--yazi); font-weight: 500; }
+.durum-satiri.onceki strong { color: inherit; } /* G-905: önceki aramanın sonucu soluk */
+.onceki-arama { padding: 0 6px; border: 1px solid var(--kenar); border-radius: 4px; }
 .arastirma-govde { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 420px; }
 .aday-kolonu { min-width: 0; overflow: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
 .tablo-cercevesi { border: 1px solid var(--kenar); border-radius: 6px; overflow: hidden; }
