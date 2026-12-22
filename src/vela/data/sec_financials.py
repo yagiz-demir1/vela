@@ -88,8 +88,10 @@ COVER_DAYS = 120  # kapak sayfasındaki pay sayısı dönem sonundan en çok bu 
 
 BASIS = "sec_basvuru"
 # Kayıt kurma kuralı değişince artar: eski kuralla yazılmış SEC kayıtları yeniden indirilir (2: G-943, 3: G-946,
-# 4: G-947). BIST etkilenmez.
-RECORDS_VERSION = 4
+# 4: G-947, 5: G-949). BIST etkilenmez.
+RECORDS_VERSION = 5
+
+SMALL_MINORITY = 0.01  # azınlık payı özkaynağın en çok bu kadarıysa toplam kâr ana ortaklığın kârı sayılır (G-949)
 
 Item = tuple[float, date]  # (değer, ilk başvuru günü)
 Fact = tuple[date, date | None, float, date]  # (bitiş, başlangıç, değer, ilk başvuru günü)
@@ -229,13 +231,17 @@ def records(company: dict) -> list[dict]:
         minority_ends |= {end for end, item in series["net_income_minority"].items() if item[0]}
         minority_ends |= {end for end, item in series["net_income_all"].items()
                           if end in series["net_income"] and series["net_income"][end][0] != item[0]}
+    # Payı ihmal edilecek kadar küçük olanlar (gerçek veri: ITW, PH, VNT; kâr farkı %0): kâr boş bırakılmaz
+    small = {end for end, item in instants["equity_minority"].items()
+             if end in instants["equity_all"] and abs(item[0]) <= SMALL_MINORITY * abs(instants["equity_all"][end][0])}
     out = []
     for kind, series in by_kind.items():
         ends = sorted(set(series["revenue"]) | set(series["net_income"]) | set(series["net_income_all"]))
         for end in ends:
             flow = {key: series[key].get(end) for key in FLOW_TAGS}
             items: dict[str, Item | None] = {"revenue": flow["revenue"], "net_income": _less_minority(
-                flow["net_income"], flow["net_income_all"], flow["net_income_minority"], end in minority_ends)}
+                flow["net_income"], flow["net_income_all"], flow["net_income_minority"],
+                end in minority_ends - small)}
             dna = flow["dna"] or _combine(lambda a, b: a + b, flow["depreciation"], flow["amortization"])
             items["ebitda"] = _combine(lambda a, b: a + b, flow["operating_income"], dna)
             for key in ("equity", "cash", "total_assets", "current_assets", "current_liabilities",

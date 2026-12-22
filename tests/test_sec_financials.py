@@ -380,6 +380,16 @@ def test_net_income_stays_blank_when_the_minority_share_cannot_be_split():
     assert year_values(data)[0]["net_income"] is None
 
 
+def test_net_income_uses_the_total_when_the_minority_share_is_negligible():
+    """G-949: ITW, PH, VNT kârını sadece toplam olarak verir; azınlık payları özkaynağın binde birinden az."""
+    data = annual(**{"ProfitLoss": 80, "MinorityInterest": 1, TOTAL_EQUITY: 1000})
+    del data["facts"]["us-gaap"]["NetIncomeLoss"]
+    values, late = year_values(data)
+    assert values["net_income"] == 80 and values["equity"] == 999 and not late
+    data["facts"]["us-gaap"]["MinorityInterest"] = usd(fact(None, YEAR[1], 11, "2017-02-01", "10-K"))
+    assert year_values(data)[0]["net_income"] is None  # %1'den büyük
+
+
 def test_wrong_total_from_the_older_reading_does_not_refill_the_blank():
     new = sec.records(annual(**{TOTAL_EQUITY: 100, "ProfitLoss": 80}))
 
