@@ -22,6 +22,7 @@ Kullanım: `python -m vela.data.rates_fetch` (iş akışı: `.github/workflows/m
 import io
 import sys
 from datetime import date
+from http.client import HTTPException
 from pathlib import Path
 from typing import Callable
 
@@ -37,6 +38,7 @@ FRED_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv?id={code}"
 BIS_URL = "https://stats.bis.org/api/v1/data/WS_CBPOL/D.{area}?format=csv&startPeriod={start}&detail=dataonly"
 ECB_URL = ("https://data-api.ecb.europa.eu/service/data/FM/D.U2.EUR.4F.KR.DFR.LEV?format=csvdata&detail=dataonly"
            "&startPeriod={start}")
+FIRST_DAYS = {"EUR": "1999-01-01", "USD": "2008-12-16"}  # dosya hiç yokken istenen ilk gün (G-991; yedek kaynak buna uyar)
 STALE_DAYS = 45  # kaynağın son günü bundan eskiyse seri güncel değil sayılır (yazılmaz)
 LOW, HIGH = -2.0, 150.0  # akıl kontrolü: politika faizi (yüzde) bu aralıkta olmalı
 SOURCES = {  # para birimi → kaynak açıklaması (özette ve README'de)
@@ -87,19 +89,24 @@ def backup_rates(currency: str, fetch: Callable[[str], str], start: str) -> pd.S
     return parse_bis(fetch(BIS_URL.format(area="US", start=start)))
 
 
-def daily_rates(currency: str, fetch: Callable[[str], str], start: str) -> pd.Series:
-    """Paranın günlük politika faizi serisi (kaynaktan). `start`: BIS'te istenen ilk gün (YYYY-AA-GG)."""
+def daily_rates(currency: str, fetch: Callable[[str], str], start: str,
+                check: Callable[[pd.Series], None] = lambda series: None) -> pd.Series:
+    """Paranın günlük politika faizi serisi (kaynaktan). `start`: BIS ve ECB'de istenen ilk gün (YYYY-AA-GG).
+    `check`: FRED'in serisi bundan geçmezse (boş, eski, akla yatkın değil) de yedeğe gidilir."""
     if currency in ("EUR", "USD"):
         try:
             if currency == "EUR":
-                return parse_fred(fetch(FRED_URL.format(code="ECBDFR")))
-            upper = parse_fred(fetch(FRED_URL.format(code="DFEDTARU")))
-            lower = parse_fred(fetch(FRED_URL.format(code="DFEDTARL")))
-            return midpoint(upper, lower)
-        except (OSError, ValueError) as error:
+                daily = parse_fred(fetch(FRED_URL.format(code="ECBDFR")))
+            else:
+                upper = parse_fred(fetch(FRED_URL.format(code="DFEDTARU")))
+                lower = parse_fred(fetch(FRED_URL.format(code="DFEDTARL")))
+                daily = midpoint(upper, lower)
+            check(daily)
+            return daily
+        except (OSError, HTTPException, ValueError) as error:
             try:
                 return backup_rates(currency, fetch, start)
-            except (OSError, ValueError) as second:
+            except (OSError, HTTPException, ValueError) as second:
                 raise OSError(f"{error}; yedek kaynak da okunamadı: {second}") from second
     if currency in BIS_AREAS:
         return parse_bis(fetch(BIS_URL.format(area=BIS_AREAS[currency][0], start=start)))
@@ -143,8 +150,8 @@ def update_currency(currency: str, folder: Path, fetch: Callable[[str], str], to
         if not existing.empty:  # BIS'ten son tarihten bir yıl öncesi istenir: son günün değeri de karşılaştırılır
             start = (pd.Timestamp(existing["date"].iloc[-1]) - pd.Timedelta(days=365)).date().isoformat()
         else:
-            start = BIS_AREAS.get(currency, ("", "2010-05-20"))[1]
-        daily = daily_rates(currency, fetch, start)
+            start = FIRST_DAYS.get(currency) or BIS_AREAS[currency][1]
+        daily = daily_rates(currency, fetch, start, lambda series: check_daily(series, today))
         check_daily(daily, today)
         merged, notes = merge_rates(existing, change_points(daily))
         added = merged.iloc[len(existing):]

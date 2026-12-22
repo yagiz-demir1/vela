@@ -276,8 +276,9 @@ def download_rates(get_text: Callable[[str], str] = _get_text) -> dict[str, pd.D
     for code in ("TRY", "USD", "GBP"):
         url = RATES_URL.format(code=code, start=START.strftime("%Y-%m-%d"))
         per_euro[code] = parse_bis(get_text(url))  # ECB'nin CSV'si de TIME_PERIOD, OBS_VALUE taşır
-        if len(per_euro[code]) < 1000:
-            raise ValueError(f"ECB {code} serisi eksik ({len(per_euro[code])} gün)")
+        days = per_euro[code].index
+        if len(days) < 1700 or days.min() > pd.Timestamp("2000-01-10") or days.max() < pd.Timestamp("2006-12-15"):
+            raise ValueError(f"ECB {code} serisi eksik ({len(days)} gün)")  # bir kez indiği için eksik seri saklanmaz
     result = {}
     for symbol, (top, bottom, _) in RATES.items():
         close = per_euro[top] if bottom is None else (per_euro[top] / per_euro[bottom]).dropna()

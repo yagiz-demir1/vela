@@ -387,3 +387,13 @@ def test_refresh_does_not_drop_newer_cached_days_when_yahoo_is_down(tmp_path, mo
     monkeypatch.setattr("vela.data.loader._fetch_yfinance", lambda s, a, b: df[(df.index >= a) & (df.index < b)])
     healed = loader.load_prices("AAA.IS", "2009-01-01", "2013-06-29", cache_dir=cache)
     assert (healed["close"] > 0).all() and healed.index[-1] == df.index[-1]
+
+
+def test_truncated_rate_series_is_refused_and_asked_again(tmp_path):
+    def short(url):
+        return "\n".join(line for line in ecb(url).splitlines() if not line.startswith(("x,2005", "x,2006")))
+
+    result = old_prices.update(tmp_path, ["AAA.IS"], TODAY, lambda url: payload(), pause=0, get_text=short)
+    assert "eksik" in result["failed"]["kurlar"] and result["added"] == ["AAA.IS"]
+    result = old_prices.update(tmp_path, ["AAA.IS"], TODAY, lambda url: payload(), pause=0, get_text=ecb)
+    assert "USDTRY=X" in result["added"]
