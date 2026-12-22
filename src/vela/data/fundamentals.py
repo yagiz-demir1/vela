@@ -416,7 +416,7 @@ def isyatirim_tables(
     merged = _merged(annual_values, quarter_values)
     flat = money_month.flat_years({year: _openings(merged, year) for year in {y for y, _ in merged}})
     months = money_month.flow_months(set(merged), flat if style == "sanayi" else {})
-    before = money_month.previous_totals(quarter_values, months)
+    before = money_month.previous_totals(quarter_values, months, STOCK_CODES)
     annual_frames, quarter_frames = frames(annual_values, None), frames(quarter_values, before)
     detail = {f"detail_{table}_{suffix}": frame for suffix, values in (("annual", annual_values), ("quarterly", quarter_values))
               for table, frame in _isyatirim_detail(style, values, before if suffix == "quarterly" else None).items()}

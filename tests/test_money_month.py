@@ -85,6 +85,15 @@ def test_flow_months_follow_the_next_report():
     assert set(money_month.flow_months(periods, {}).values()) == {None}  # yöntem anlaşılamadı: dokunma
 
 
+def test_old_years_without_interims_follow_the_nearest_known_year():
+    """2027'de çeyrekler 2025'ten başlar, yıllıklar 2020'den: 2022 ve 2023 yıllığının parası yine bilinir."""
+    periods = {(2021, 12), (2022, 12), (2023, 12), (2024, 12), (2025, 12), (2026, 9)}
+    months = money_month.flow_months(periods, {2025: False, 2026: False})
+    assert months[(2021, 12)] is None
+    assert (months[(2022, 12)], months[(2023, 12)], months[(2025, 12)]) == ("2023-12", "2024-12", "2026-09")
+    assert money_month.is_flat({2022: True}, 2024) is None  # 2022'de herkes nominal yazdı
+
+
 def test_quarters_are_subtracted_in_the_same_money(periods):
     """2026 çeyreklerinin her biri kendi parasıyla 100'dür; düz çıkarma Ç2'yi 110, Ç3'ü 119 gösterirdi."""
     raw = tables(periods)
@@ -111,6 +120,8 @@ def test_first_restated_year_end_minus_nominal_quarters():
     before = money_month.previous_totals(values, months)
     assert before[(2022, 12)]["3C"] == pytest.approx(100 * 160 / 50 + 100 * 160 / 60 + 100 * 160 / 70)
     assert before[(2022, 9)] == {"3C": 200.0}
+    cash = {p: {**v, "4CBL": 30.0} for p, v in values.items()}  # dönem sonu nakdi birikmez: sadece eylül değeri çevrilir
+    assert money_month.previous_totals(cash, months, {"4CBL"})[(2022, 12)]["4CBL"] == pytest.approx(30 * 160 / 70)
     assert before[(2022, 3)] is None
 
 

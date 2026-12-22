@@ -79,17 +79,18 @@ def flat_years(openings: dict[int, list[float]]) -> dict[int, bool]:
 
 
 def is_flat(flat: dict[int, bool], year: int) -> bool | None:
-    """Yılın kendi ara dönemlerinden; yetmiyorsa sonraki, o da yoksa önceki yıldan (şirket yöntem değiştirebilir)."""
-    return next((flat[y] for y in (year, year + 1, year - 1) if y in flat), None)
+    """Yılın kendi ara dönemlerinden; yetmiyorsa bilinen en yakın yıldan (eşitlikte yenisi). 2023'ten önce herkes nominal
+    yazdığı için o yıllar karara girmez. Hiç bilinmiyorsa None."""
+    known = [y for y in flat if y >= FIRST_INTERIM]
+    return flat[min(known, key=lambda y: (abs(y - year), -y))] if known else None
 
 
 def flow_months(periods: set[Period], flat: dict[int, bool]) -> dict[Period, str | None]:
     """Dolu dönemler → akım kalemlerinin para ayı (kural modül açıklamasında)."""
-    known = {year: value for year, value in flat.items() if year >= FIRST_INTERIM}
     out: dict[Period, str | None] = {}
     for year, month in periods:
         first = FIRST_ANNUAL if month == 12 else FIRST_INTERIM
-        if year < first or is_flat(known, max(year, FIRST_INTERIM)) is not False:
+        if year < first or is_flat(flat, year) is not False:
             out[(year, month)] = None
             continue
         later = [m for y, m in periods if y == year + 1 and (m == month or month == 12)]
@@ -102,10 +103,11 @@ def balance_month(period: Period, flow: str | None) -> str | None:
     return flow if flow is None or period[1] == 12 else label(*period)
 
 
-def previous_totals(values: dict[Period, dict[str, float]], months: dict[Period, str | None]
-                    ) -> dict[Period, dict[str, float] | None]:
+def previous_totals(values: dict[Period, dict[str, float]], months: dict[Period, str | None],
+                    stocks: frozenset[str] | set[str] = frozenset()) -> dict[Period, dict[str, float] | None]:
     """Her dönem → bir önceki çeyreğin birikimi, o dönemin parasıyla (çeyrek = birikim − bu). Önceki dönem ya da
-    endeks yoksa None. Önceki dönemler nominalse (2022) her çeyrek kendi ayının parası sayılıp ayrı çevrilir."""
+    endeks yoksa None. Önceki dönemler nominalse (2022) her çeyrek kendi ayının parası sayılıp ayrı çevrilir. `stocks`: birikmeyen
+    (dönem sonu) kodlar, sadece son değerleri çevrilir."""
     out: dict[Period, dict[str, float] | None] = {}
     for (year, month), raw in values.items():
         previous = values.get((year, month - 3)) if month > 3 else None
@@ -123,7 +125,7 @@ def previous_totals(values: dict[Period, dict[str, float]], months: dict[Period,
             out[(year, month)] = None
             continue
         before = [{}, *totals[:-1]] if not source else [{}]
-        out[(year, month)] = {code: sum((total.get(code, 0.0) - old.get(code, 0.0)) * rate
+        out[(year, month)] = {code: value * rates[-1] if code in stocks else sum((total.get(code, 0.0) - old.get(code, 0.0)) * rate
                                         for total, old, rate in zip(totals, before, rates, strict=True))
-                              for code in previous}
+                              for code, value in previous.items()}
     return out
