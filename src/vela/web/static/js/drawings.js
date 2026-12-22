@@ -614,6 +614,30 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     refresh();
   }
 
+  /** Ekrandaki sembolün çizimlerini yerinde tazeler; henüz kaydedilememiş değişiklik ve seçim korunur. */
+  async function reload(symbol) {
+    if (symbol !== state.symbol) return;
+    const token = state.loadToken;
+    const base = stored;
+    const again = () => setTimeout(reload, 1000, symbol);
+    const waiting = saving;
+    await waiting;
+    const data = await fetchDrawings(symbol).catch(() => null);
+    if (!data || token !== state.loadToken) return; // okunamadı ya da sembol değişti (o zaman yeniden yüklendi)
+    if (waiting !== saving || state.pending || state.drag || textEditor) { again(); return; }
+    const here = byId(payload());
+    const unsaved = new Map(state.drawings.filter(({ id }) => here.get(id) !== base.byId.get(id)).map((drawing) => [drawing.id, drawing]));
+    const known = base.byId;
+    const removed = (id) => known.has(id) && !here.has(id); // burada silindi ama silme kaydedilemedi
+    state.drawings = data.drawings ?? [];
+    base.byId = byId(payload());
+    state.drawings = state.drawings.filter(({ id }) => !removed(id)).map((drawing) => unsaved.get(drawing.id) ?? drawing);
+    const ids = new Set(state.drawings.map(({ id }) => id));
+    state.drawings.push(...[...unsaved.values()].filter(({ id }) => !ids.has(id)));
+    if (!ids.has(state.selected) && !unsaved.has(state.selected)) state.selected = null;
+    refresh();
+  }
+
   function select(id) {
     state.selected = id;
     refresh();
@@ -1027,6 +1051,8 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
       series = newSeries;
       series.attachPrimitive(primitive);
     },
+    /** G-981: bu sembolün çizimleri başka bilgisayardan geldi. Kullanıcı o an çiziyorsa ya da taşıyorsa beklenir. */
+    reload,
     /** Grafiğe yeni mumlar yüklenince çağrılır; sembol değiştiyse o sembolün çizimleri yüklenir. */
     setBars(symbol, bars) {
       state.times = bars.map((bar) => bar.time);

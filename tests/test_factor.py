@@ -34,6 +34,21 @@ def test_selection_ranks_only_members_with_a_value_and_breaks_ties_by_name():
     assert selections(tie, tie.notna(), n=1, lower_better=True).loc[day, "best"] == ["A"]
 
 
+def test_groups_are_ranked_inside_themselves_and_merged_by_percentile():
+    """G-952: ucuz görünen bankalar listenin tepesini doldurmaz; iki grup da payı kadar yer alır."""
+    day = pd.Timestamp("2023-02-01")
+    values = pd.DataFrame({"B1": [1.0], "B2": [2.0], **{f"S{i}": [10.0 + i] for i in range(8)}}, index=[day])
+    members = values.notna()
+    plain = selections(values, members, n=3, lower_better=True).loc[day]
+    assert plain["best"] == ["B1", "B2", "S0"]
+    split = selections(values, members, n=3, lower_better=True, groups={"B1": "Banka", "B2": "Banka"}).loc[day]
+    assert split["best"] == ["S0", "S1", "B1"]  # yerler: 1/16, 3/16, 1/4
+    assert split["worst"] == ["S7", "S6", "B2"]
+    assert split["eligible"] == 10
+    alone = selections(values, members, n=3, lower_better=True, groups={"B1": "Banka"}).loc[day]
+    assert alone["best"] == plain["best"]  # tek hisselik grup ortaya sabitlenmez
+
+
 def test_holdings_drift_between_rebalances_and_only_trades_are_charged():
     index = pd.bdate_range("2023-01-02", periods=5)
     closes = pd.DataFrame({"A": [100, 110, 121, 121, 121.0], "B": [100, 100, 100, 100, 100.0]}, index=index)

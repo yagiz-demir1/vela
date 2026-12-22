@@ -61,27 +61,34 @@ class Engine:
             return {"buradaki": here, "hesaptaki": there, "baska_hesap": other}
         return None
 
-    def link(self, mode: str, backup: Callable[[], object]) -> Result:
-        """Bu bilgisayardaki veriyi girişli hesaba bağlar ve ilk turu yapar. Yedek alınamazsa hiçbir şey değişmez."""
+    def link(self, mode: str, backup: Callable[[], object], user: str | None = None, result: Result | None = None) -> Result:
+        """Bu bilgisayardaki veriyi girişli hesaba bağlar ve ilk turu yapar. Yedek alınamazsa hiçbir şey değişmez.
+
+        `user`: seçimin yapıldığı hesap; bu arada başkası giriş yaptıysa `AccountError`. `result`: bkz. `sync`."""
+        result = result or Result()
         if mode not in ("birlestir", "hesaptaki"):
             raise AccountError(f"Bilinmeyen seçenek: {mode!r}")
-        user = self._user()
+        if user is not None and user != self._user():
+            raise AccountError("Hesap değişti.")
+        user = user or self._user()
         with self._lock:
             self._pull_rows(user, 0, "surum", limit=1)  # ulaşılamıyorsa dosyalara dokunmadan dur
             backup()
             if mode == "hesaptaki":
-                records.clear_local()
+                result.alinan += records.clear_local()
             records.link(user)
             self._refused.clear()
-            return self._sync(user)
+            return self._sync(user, result)
 
-    def sync(self) -> Result:
-        """Bir tur. Bağlı değilse `AccountError`; sunucuya ulaşılamazsa `CloudUnreachable`."""
+    def sync(self, result: Result | None = None) -> Result:
+        """Bir tur. Bağlı değilse `AccountError`; sunucuya ulaşılamazsa `CloudUnreachable`.
+
+        `result` verilirse yerinde doldurulur: tur yarıda kalsa da o ana kadar dosyaya yazılanlar bilinir."""
         user = self._user()
         with self._lock:
             if records.linked_user() != user:
                 raise AccountError("Bu bilgisayardaki veri henüz bu hesaba bağlanmadı.")
-            return self._sync(user)
+            return self._sync(user, result or Result())
 
     def _user(self) -> str:
         user = self.account.user()
@@ -89,8 +96,7 @@ class Engine:
             raise AccountError("Önce giriş yap.")
         return user
 
-    def _sync(self, user: str) -> Result:
-        result = Result()
+    def _sync(self, user: str, result: Result) -> Result:
         for _ in range(ROUNDS):
             self._pull_new(user, result)
             if records.pending_changes().lost:  # dosyası kaybolan kayıtlar aynı sürümle yeniden alınır

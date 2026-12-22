@@ -27,7 +27,7 @@ function currentList() {
 }
 
 /** Kullanıcı listelerini sunucudan yeniden okur; seçili liste silindiyse grafikteki sembole uygun listeye geçer. */
-async function reloadUserLists() {
+export async function reloadUserLists() {
   const apiLists = await fetchWatchlists().catch((error) => {
     setStatus(`Listeler okunamadı: ${error.message}`, true);
     return null;

@@ -264,6 +264,8 @@ export const deleteDataKey = () => sendJson('DELETE', '/api/veri-anahtari');
 export const fetchAccount = () => getJson('/api/hesap');
 export const login = (eposta, sifre) => sendJson('POST', '/api/hesap/giris', { eposta, sifre });
 export const logout = () => sendJson('POST', '/api/hesap/cikis');
+export const syncAccount = (gorulen) => sendJson('POST', '/api/hesap/esitle', { gorulen });
+export const linkAccount = (secim, kimlik, gorulen) => sendJson('POST', '/api/hesap/bagla', { secim, kimlik, gorulen });
 export const deleteAccount = (sifre) => sendJson('POST', '/api/hesap/sil', { sifre });
 // G-185: Ayarlar → Hata kaydı
 export const fetchErrorLog = () => getJson('/api/hatalar?limit=1');

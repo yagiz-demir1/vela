@@ -109,6 +109,18 @@
     } catch { /* kapanıyor */ }
   });
 
+  // G-981: hesapla eşitlenen ayar başka bilgisayardan geldi. Burada bekleyen değişikliği olmayan anahtarlar dosyadaki
+  // değeri alır; yoksa sonraki kayıt eski değerin üstüne yazılıp geleni ezerdi.
+  window.velaAyarlariTazele = async (keys) => {
+    const values = (await (await fetch(URL)).json()).ayarlar;
+    const waitingNow = unsent() ?? [];
+    for (const key of keys) {
+      if (!key.startsWith(PREFIX) || waitingNow.includes(key)) continue;
+      if (typeof values[key] === 'string') setItem.call(store, key, values[key]);
+      else removeItem.call(store, key);
+    }
+  };
+
   const now = snapshot();
   const different = [...new Set([...Object.keys(now), ...(waiting ?? [])])].filter((key) => now[key] !== saved[key]);
   setUnsent(different);

@@ -96,3 +96,18 @@ def test_impossible_market_value_is_treated_as_missing_not_as_the_cheapest():
     scores = score_table(values, one_sector(values))
     assert np.isnan(scores.loc["h5", "ucuzluk"]) and np.isnan(scores.loc["h5", "toplam"])
     assert scores.loc["h0", "ucuzluk"] == 23
+
+
+def test_banks_set_apart_do_not_change_the_fundamental_score_of_other_stocks():
+    """G-952: sektörü küçük olan sanayi hissesi bütün listeyle değil bankalar dışındakilerle karşılaştırılır."""
+    others = ladder(4)
+    sectors = pd.Series([f"Sektör {i}" for i in range(4)], index=others.index)
+    alone = score_table(others, sectors)
+    banks = (ladder(5) - 5).rename(index="b{}".format)  # bankalar her düşük-iyi ölçüde daha ucuz
+    values = pd.concat([others, banks])
+    all_sectors = pd.concat([sectors, pd.Series("Banka", index=banks.index)])
+    apart = pd.Series(values.index.isin(banks.index), index=values.index)
+    scores = score_table(values, all_sectors, apart)
+    assert scores.loc[others.index, "temel"].tolist() == pytest.approx(alone["temel"].tolist())
+    assert score_table(values, all_sectors).loc["h0", "ucuzluk"] < scores.loc["h0", "ucuzluk"] == 23
+    assert scores.loc["h0", "teknik"] == score_table(values, all_sectors).loc["h0", "teknik"]  # fiyat ölçüsü ortak

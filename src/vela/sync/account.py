@@ -28,8 +28,8 @@ from urllib.parse import urlsplit
 from vela.data.atomic import atomic_write_text
 
 # İkisi de gizli değildir: kişileri veritabanındaki erişim kuralları ayırır (bulut/001_kayitlar.sql).
-PROJECT_URL = ""
-PUBLISHABLE_KEY = ""
+PROJECT_URL = "https://catramipwpalaucyyfjl.supabase.co"
+PUBLISHABLE_KEY = "sb_publishable_WwkAbFjcAFbhCfzGDg8NNA_4hXNdGMs"
 DEFAULT_PATH = Path("veri") / "oturum.json"
 TIMEOUT = 15
 EARLY = 60  # erişim jetonu bitmeden bu kadar saniye önce yenilenir
