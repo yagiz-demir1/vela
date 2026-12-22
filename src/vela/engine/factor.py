@@ -34,20 +34,37 @@ def rebalance_days(index, every: str) -> pd.DatetimeIndex:
     return index[first]
 
 
-def selections(values: pd.DataFrame, members: pd.DataFrame, n: int, lower_better: bool) -> pd.DataFrame:
+def ranked(row: pd.Series, lower_better: bool, groups: dict[str, str] | None = None) -> list[str]:
+    """Değerlerin iyiden kötüye sembol sırası; eşitlikte ad sırası.
+
+    `groups` (sembol → grup) verilirse her hisse önce kendi grubunda sıralanır, sonra gruplar yüzdelik yerle
+    birleştirilir ((sıra − 0,5) / gruptaki hisse): muhasebesi farklı iki grubun rakamları doğrudan karşılaştırılmaz ve
+    her grup listelerde kabaca payı kadar yer alır (G-952). Bir grupta tek hisse varsa ayırma yapılmaz."""
+    ordered = [name for name, _ in sorted(row.items(), key=lambda item: (item[1] if lower_better else -item[1], item[0]))]
+    if not groups:
+        return ordered
+    parts: dict[str, list[str]] = {}
+    for name in ordered:
+        parts.setdefault(groups.get(name, ""), []).append(name)
+    if min(map(len, parts.values()), default=0) < 2:  # tek hisselik grubun kendi içinde sırası olmaz
+        return ordered
+    place = {name: (i + 0.5) / len(part) for part in parts.values() for i, name in enumerate(part)}
+    return sorted(ordered, key=lambda name: (place[name], name))
+
+
+def selections(values: pd.DataFrame, members: pd.DataFrame, n: int, lower_better: bool,
+               groups: dict[str, str] | None = None) -> pd.DataFrame:
     """Her sıralama günü (satır) için en iyi ve en kötü `n` sembol.
 
     `values`: gün × sembol oran; `members`: gün × sembol üyelik (bool). Dönen tablo: `best`, `worst` (liste),
-    `eligible` (üye ve oranı olan), `members` (üye sayısı).
+    `eligible` (üye ve oranı olan), `members` (üye sayısı). `groups`: ayrı sıralanacak gruplar (`ranked`).
     """
     rows = []
     for day in values.index:
         member = members.loc[day].fillna(False).astype(bool)
         row = values.loc[day][member.reindex(values.columns, fill_value=False).to_numpy()].dropna()
-        ordered = sorted(row.items(), key=lambda item: (item[1] if lower_better else -item[1], item[0]))
-        names = [name for name, _ in ordered]
-        worst = sorted(row.items(), key=lambda item: (-item[1] if lower_better else item[1], item[0]))
-        rows.append({"best": names[:n], "worst": [name for name, _ in worst][:n],
+        names = ranked(row, lower_better, groups)
+        rows.append({"best": names[:n], "worst": ranked(row, not lower_better, groups)[:n],
                      "eligible": len(names), "members": int(member.sum())})
     return pd.DataFrame(rows, index=values.index, columns=["best", "worst", "eligible", "members"])
 

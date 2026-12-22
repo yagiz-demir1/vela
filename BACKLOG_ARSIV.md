@@ -6492,6 +6492,41 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Örnek girdi → çıktı:** açılış 95, kapanış 98, `gun_ici` → o günün getirisi 98/95 − 1
 
+## [x] G-952: BIST bankaları faktör sıralamasında ayrı
+
+**Hedef:** Karışık bir BIST listesinde bankalar kendi aralarında sıralanır; enflasyon muhasebesi yapan şirketlerle doğrudan karşılaştırılmaz (Yağız 22.12, kart: "Hepsini sırayla düzelt", 4. adım).
+
+**Bitme şartı (test):** `tests/test_factor.py`, `tests/test_score.py`, `tests/test_factor_api.py`
+- İki grup kendi içinde sıralanır, yüzdelik yerle birleşir; her grup listede payı kadar yer alır.
+- Puanlamada sektörü küçük olan sanayi hissesinin temel puanı bankalardan etkilenmez; teknik puan ortaktır.
+- Bugünkü sıralama ve portföy testi notta banka ve diğer hisse sayısını yazar; sadece bankalardan oluşan listede ayırma yoktur.
+
+**Dokunulacak dosyalar:** `src/vela/engine/factor.py`, `src/vela/engine/score.py`, `src/vela/web/factor_api.py`, `src/vela/web/score_api.py`, `static/js/strategy-factor.js`, `i18n/*.json`, testler
+
+**Kapsam dışı:** THYAO gibi 9 şirketin nominal büyümesi, sigorta şirketleri, BIST dışı bankalar.
+
+**Örnek girdi → çıktı:** 2 ucuz banka + 8 hisse, en iyi 3 → önce B1, B2, S0; şimdi S0, S1, B1.
+
+## [x] G-990: BIST hisselerinin 2012 öncesi fiyatı ve yanlış ham kapanışı İş Yatırım'dan (Yağız 22.12)
+
+**Hedef:** Yahoo'nun 2010 öncesi BIST hisse fiyatları bozuk (23 hissede sıfır ya da eksi; endeksle uyumu 0,26–0,82). Veri paketi ve hizalı tablo bu günleri İş Yatırım'dan alsın. Yahoo'nun ham kapanışı 18 hissede yıllarca sabit bir katsayıyla yanlış (CCOLA 2024 öncesi 11 kat): F/K ve piyasa değeri geçmişi bozuk; o da düzelsin.
+
+**Bitme şartı (test):**
+- 2012 öncesi günler İş Yatırım'dan, Yahoo'nun ölçeğinde; birleşme gününde fiyat ve hacim sıçramaz
+- Ortak gün azsa ya da iki kaynağın oranı sabit değilse Yahoo tablosu aynen kalır
+- Ham kapanıştaki kalıcı katsayı hatası parça parça düzelir; günlük küçük fark düzeltilmez
+- İş Yatırım'ın dört basamağa yuvarlı kapanışı ham kapanıştan yeniden hesaplanır
+- Gece dosyası (`fiyatlar.parquet`) Yahoo'nun verdiği gibi kalır; paket ve `hizali.parquet` birleştirilmiş fiyatı taşır
+- Paketten sonra temettü olunca program bozuk geçmişe dönmez
+- Kullanıcının bilgisayarındaki eski önbellek bir kez yenilenir
+- İndirme sadece eksik ve çok eskimiş hisseleri ister; süre sınırı ve hata geceyi durdurmaz
+
+**Dokunulacak dosyalar:** `src/vela/data/old_prices.py`, `src/vela/data/nightly.py`, `src/vela/data/pack.py`, `src/vela/data/pack_sync.py`, `src/vela/data/loader.py`, `tests/test_old_prices.py`
+
+**Kapsam dışı:** Veri anahtarı olmayan kullanıcı (Yahoo'yu doğrudan okur); borsadan çıkan hisseler.
+
+**Örnek girdi → çıktı:** TSKB 2005'ten bugüne 55,6 kat (Yahoo) → 159,5 kat (İş Yatırım ile).
+
 ## [x] G-992: Faiz verisinde FRED kapalıyken yedek kaynak (ECB, BIS)
 
 **Hedef:** FRED, GitHub makinelerine zaman zaman 403 veriyor (19–21.12); USD ve EUR politika faizi o günlerde güncellenmiyor. FRED cevap vermezse aynı seri asıl kaynağından okunsun.

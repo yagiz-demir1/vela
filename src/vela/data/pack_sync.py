@@ -33,7 +33,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from vela.data import pack
+from vela.data import old_prices, pack
 from vela.data.atomic import atomic_write_text, atomic_write_with
 
 RELEASE_URL = "https://api.github.com/repos/yagiz-demir1/vela-veri/releases/tags/veri-paketi"
@@ -175,6 +175,8 @@ def _sync_manifest(pack_dir: Path, manifest_name: str, remote: dict, assets: dic
             if name in local and path.is_file():
                 kept[name] = local[name]  # eski dosya kalır
     manifest = {**remote, "files": kept}
+    if failed:  # G-990: eski kalan dosyada düzeltme yok; program önbelleğini erken yenilemesin
+        manifest["spliced"] = pack.read_manifest(pack_dir, manifest_name).get("spliced") or {}
     atomic_write_text(pack_dir / manifest_name, json.dumps(manifest, ensure_ascii=False, indent=1), newline="")
     for name in set(local) - set(kept):
         (pack_dir / name).unlink(missing_ok=True)
@@ -223,6 +225,11 @@ def stored(symbol: str, pack_dir: str | Path | None = None) -> pd.DataFrame:
     return df.copy()
 
 
+def spliced_version(symbol: str, pack_dir: str | Path | None = None) -> str | None:
+    """Pakette ikinci kaynakla düzeltilen sembolün düzeltme sürümü (G-990); düzeltilmediyse None."""
+    return (pack.read_manifest(pack_dir or default_dir()).get("spliced") or {}).get(symbol)
+
+
 def pack_first(fetch: Callable[[str, str, str], pd.DataFrame], pack_dir: str | Path | None = None
                ) -> Callable[[str, str, str], pd.DataFrame]:
     """`load_prices` biçiminde kaynak: önce paket, paketten sonraki günler `fetch`'ten."""
@@ -248,7 +255,13 @@ def pack_first(fetch: Callable[[str, str, str], pd.DataFrame], pack_dir: str | P
         if final in tail.index:
             old, new = float(data.at[final, "close"]), float(tail.at[final, "close"])
             if abs(new - old) > SEAM_RTOL * abs(old):
-                return fetch(ticker, start, end)  # paketten sonra düzeltme değişmiş: hepsi kaynaktan
+                fresh = fetch(ticker, start, end)  # paketten sonra düzeltme değişmiş: hepsi kaynaktan
+                if fresh is None or fresh.empty or not spliced_version(ticker, pack_dir):
+                    return fresh
+                # G-990: Yahoo'nun eski günleri ve ham kapanışı paketteki düzeltilmiş hâliyle, yeni ölçekte kalır.
+                fresh = _normalize(fresh)
+                joined = old_prices.splice(old_prices.fix_raw(fresh, data), data)
+                return joined[joined.index >= first]
         newer = tail[(tail.index > final) & (tail.index >= first) & (tail.index < last)]
         return pd.concat([part, newer]) if not newer.empty else part
 

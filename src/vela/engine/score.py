@@ -50,17 +50,28 @@ def _places(values: pd.Series, lower_better: bool) -> pd.Series:
     return (values.rank(ascending=not lower_better) - 1) / (count - 1)
 
 
-def score_table(values: pd.DataFrame, sectors: pd.Series) -> pd.DataFrame:
+def _whole_list(column: pd.Series, lower_better: bool, apart: pd.Series | None) -> pd.Series:
+    """Bütün listedeki yer. `apart` (ayrı tutulan hisseler, G-952) kendi aralarında, kalanlar kendi aralarında
+    sıralanır; bir tarafta tek hisse kalırsa o hisse bütün listeyle karşılaştırılır."""
+    whole = _places(column, lower_better)
+    if apart is None:
+        return whole
+    split = _places(column.where(apart), lower_better).fillna(_places(column.where(~apart), lower_better))
+    return split.fillna(whole)
+
+
+def score_table(values: pd.DataFrame, sectors: pd.Series, apart: pd.Series | None = None) -> pd.DataFrame:
     """Sembol × ölçü tablosu (`METRICS` + `favok_marj`) → sembol × (ucuzluk, kalite, temel, teknik, toplam, sektor_ici).
 
     `sektor_ici`: ölçülerin kaçı sektör içinde karşılaştırıldı (0–1). Grubunda yeterli ölçüsü olmayan hissenin o
-    grubu ve toplamı boştur.
+    grubu ve toplamı boştur. `apart` (bool): temel ölçülerde listenin kalanıyla karşılaştırılmayan hisseler (BIST
+    bankaları: enflasyon muhasebesi yapmazlar); fiyattan gelen teknik ölçüde ayrım yok.
     """
     values = values.astype(float)
     wrong_size = values["pddd"] < LOWEST_PDDD  # piyasa değeri yanlış: ondan hesaplanan üç oran da kullanılmaz
     values.loc[wrong_size, list(MARKET_VALUE)] = np.nan
     places, inside = {}, {}
-    for name, (_, lower_better) in METRICS.items():
+    for name, (group, lower_better) in METRICS.items():
         column = values[name]
         if name in LOSS_MARGIN:
             loss = column.isna() & (values[LOSS_MARGIN[name]] < 0)
@@ -68,7 +79,7 @@ def score_table(values: pd.DataFrame, sectors: pd.Series) -> pd.DataFrame:
         peers = column.notna().groupby(sectors).transform("sum").reindex(column.index).fillna(0)
         by_sector = column.notna() & (peers >= MIN_PEERS)
         own = column.groupby(sectors).transform(_places, lower_better=lower_better).reindex(column.index)
-        place = own.where(by_sector, _places(column, lower_better))
+        place = own.where(by_sector, _whole_list(column, lower_better, apart if group != "teknik" else None))
         places[name] = place.mask(np.isinf(column), 0.0)
         inside[name] = by_sector.astype(float).where(column.notna())
     places = pd.DataFrame(places)
