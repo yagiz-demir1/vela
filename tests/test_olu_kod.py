@@ -48,6 +48,12 @@ IZINLI = {
     # Hazır koşul → formül metni (G-520): arayüz aynı kuralı kendi yapar (scan-presets.js `formulaOf`); testler her hazır
     # koşulu bununla formüle çevirip çalıştırır. G-672'ye kadar silinen ajan dosyasındaki aynı adlı fonksiyon bunu gizliyordu.
     "vela.scan.presets:render": "hazır koşulların formül sözleşmesi (testler her koşulu bununla doğrular)",
+    # G-923: hesap ve ayar eşitlemenin yerel katmanı; ağ tarafı (eşitleme motoru) sonraki adımda bağlanacak.
+    "vela.sync": "hesap ve ayar eşitleme paketi (geliştiriliyor)",
+    "vela.sync.records": "yerel kayıt katmanı (eşitleme motoru geliştiriliyor)",
+    "vela.sync.records:pending_changes": "eşitleme motoru kullanacak (geliştiriliyor)",
+    "vela.sync.records:mark_synced": "eşitleme motoru kullanacak (geliştiriliyor)",
+    "vela.sync.records:apply_remote": "eşitleme motoru kullanacak (geliştiriliyor)",
 }
 JS = SRC / "vela" / "web" / "static" / "js"
 

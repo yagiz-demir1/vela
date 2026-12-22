@@ -2,7 +2,8 @@
 // çalışır: diğer betikler localStorage'ı okumadan önce eksik `vela.*` anahtarları bilgisayardaki dosyadan
 // (`/api/arayuz-ayarlari`) doldurulur. Sonra her `vela.*` setItem/removeItem dosyaya da yazılır.
 // Neden: Vela.exe'nin penceresi gizli moddaydı, localStorage her kapanışta siliniyordu.
-// Kural: tarayıcıdaki değer önce gelir (en yeni odur); dosya sadece eksikleri doldurur. Yeni bir ayar için kod
+// Kural: tarayıcıdaki değer önce gelir (en yeni odur); dosya sadece eksikleri doldurur. İstisna
+// (G-923): `gelen` değerleri başka bilgisayardan eşitlendi, tarayıcıdakinin yerine geçer (null: silinir). Yeni bir ayar için kod
 // gerekmez: anahtar "vela." ile başlasın, değer metin olsun. localStorage.clear() dosyaya yansımaz.
 (function () {
   const PREFIX = 'vela.';
@@ -11,13 +12,15 @@
   try { store = window.localStorage; } catch { return; }
   if (!store) return;
   let saved = null;
+  let answer = {};
   try {
     const request = new XMLHttpRequest();
     request.open('GET', URL, false); // eşzamanlı: tema ve dil ilk çizimden önce okunur (bu bilgisayardaki sunucu)
     const language = store.getItem('vela.dil'); // G-215: English seçiliyse her istek dili bildirir (i18n.js)
     if (language && language !== 'tr') request.setRequestHeader('X-Vela-Dil', language);
     request.send();
-    if (request.status === 200) saved = JSON.parse(request.responseText).ayarlar;
+    if (request.status === 200) answer = JSON.parse(request.responseText);
+    saved = answer.ayarlar;
   } catch { /* sunucuya ulaşılamadı: sadece tarayıcı saklaması */ }
   if (!saved || typeof saved !== 'object') return;
 
@@ -34,6 +37,11 @@
     return values;
   }
 
+  for (const [key, value] of Object.entries(answer.gelen ?? {})) {
+    if (!key.startsWith(PREFIX)) continue;
+    if (typeof value === 'string') setItem.call(store, key, value);
+    else removeItem.call(store, key);
+  }
   for (const [key, value] of Object.entries(saved)) {
     if (key.startsWith(PREFIX) && typeof value === 'string' && store.getItem(key) === null) setItem.call(store, key, value);
   }
@@ -46,6 +54,9 @@
     if (language !== 'tr') setItem.call(store, 'vela.dil', language);
   }
 
+  // gelen_no: bu sayfanın aldığı son değerler (sunucu onları artık bekletmez).
+  const body = () => JSON.stringify({ ayarlar: snapshot(), gelen_no: answer.gelen_no });
+
   // Gönderim: aynı anda bir istek; o sürerken gelen değişiklikler bitince tek istekte gider.
   let sending = false;
   let dirty = false;
@@ -53,7 +64,7 @@
     if (sending) { dirty = true; return; }
     sending = true;
     dirty = false;
-    fetch(URL, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ayarlar: snapshot() }) })
+    fetch(URL, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: body() })
       .catch(() => { /* sunucu kapalı: tarayıcıda kalır, sonraki değişiklikte yeniden denenir */ })
       .finally(() => { sending = false; if (dirty) send(); });
   }
@@ -72,12 +83,12 @@
   window.addEventListener('pagehide', () => {
     if (!sending && !dirty) return;
     try {
-      navigator.sendBeacon(URL, new Blob([JSON.stringify({ ayarlar: snapshot() })], { type: 'application/json' }));
+      navigator.sendBeacon(URL, new Blob([body()], { type: 'application/json' }));
     } catch { /* kapanıyor */ }
   });
 
   const now = snapshot();
   const same = Object.keys(now).length === Object.keys(saved).length
     && Object.entries(now).every(([key, value]) => saved[key] === value);
-  if (!same) send(); // tarayıcıda dosyada olmayan (ya da farklı) ayar var: dosyayı güncelle
+  if (!same || answer.gelen_no) send(); // tarayıcıda dosyada olmayan (ya da farklı) ayar var: dosyayı güncelle
 }());
