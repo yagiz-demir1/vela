@@ -1,5 +1,11 @@
 {
   "exact": {
+    "Veri boş döndü veya bulunamadı.": "No price data was found.",
+    "Veri şu an başka bir istekte indiriliyor; biraz sonra tekrar deneyin.": "The data is being downloaded by another request; try again shortly.",
+    "Yeniden dene": "Try again",
+    "Yahoo'ya ulaşılamadı. İnternet bağlantısını kontrol edip yeniden deneyin.": "Could not reach Yahoo. Check your internet connection and try again.",
+    "Yahoo istek sınırı doldu. Birkaç dakika sonra yeniden deneyin.": "Yahoo's request limit was reached. Try again in a few minutes.",
+    "Yahoo beklenmeyen bir cevap verdi. Biraz sonra yeniden deneyin.": "Yahoo gave an unexpected answer. Try again shortly.",
     "Oranların geçmişi": "History of the ratios",
     "Grafik süresi": "Chart period",
     "Yakınlaştırmayı kaldır": "Reset zoom",
@@ -3464,6 +3470,10 @@
     }
   },
   "patterns": {
+    "{n} sembolün fiyatı alınamadı. Nedeni için \"–\" işaretinin üstüne gelin.": "Price unavailable for {1} symbols. Hover over \"–\" to see why.",
+    "{n} sembolün fiyatı alınamadı: {}": "Price unavailable for {1} symbols: {2}",
+    "{} için veri boş döndü veya bulunamadı.": "{1} was not found, or there is no price data for it.",
+    "Veri güncellenemedi, son kaydedilen veri gösteriliyor ({})": "Could not update data; showing the last saved data ({1})",
     "{} için oran geçmişi alınamadı: {}": "Could not load the ratio history for {1}: {2}",
     "{} yılın ortancası {}": "{1}-year median {2}",
     "daha düşük olduğu günler: {}": "days it was lower: {1}",

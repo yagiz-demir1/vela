@@ -1,5 +1,11 @@
 {
   "exact": {
+    "Veri boş döndü veya bulunamadı.": "Es wurden keine Kursdaten gefunden.",
+    "Veri şu an başka bir istekte indiriliyor; biraz sonra tekrar deneyin.": "Die Daten werden gerade von einer anderen Anfrage geladen; bitte gleich erneut versuchen.",
+    "Yeniden dene": "Erneut versuchen",
+    "Yahoo'ya ulaşılamadı. İnternet bağlantısını kontrol edip yeniden deneyin.": "Yahoo ist nicht erreichbar. Internetverbindung prüfen und erneut versuchen.",
+    "Yahoo istek sınırı doldu. Birkaç dakika sonra yeniden deneyin.": "Das Anfragelimit von Yahoo ist erreicht. In einigen Minuten erneut versuchen.",
+    "Yahoo beklenmeyen bir cevap verdi. Biraz sonra yeniden deneyin.": "Yahoo hat unerwartet geantwortet. Bitte gleich erneut versuchen.",
     "Oranların geçmişi": "Verlauf der Kennzahlen",
     "Grafik süresi": "Diagrammzeitraum",
     "Yakınlaştırmayı kaldır": "Zoom zurücksetzen",
@@ -3464,6 +3470,10 @@
     }
   },
   "patterns": {
+    "{n} sembolün fiyatı alınamadı. Nedeni için \"–\" işaretinin üstüne gelin.": "Kurs für {1} Symbole nicht verfügbar. Für den Grund auf „–“ zeigen.",
+    "{n} sembolün fiyatı alınamadı: {}": "Kurs für {1} Symbole nicht verfügbar: {2}",
+    "{} için veri boş döndü veya bulunamadı.": "{1} wurde nicht gefunden, oder es gibt keine Kursdaten dafür.",
+    "Veri güncellenemedi, son kaydedilen veri gösteriliyor ({})": "Daten konnten nicht aktualisiert werden; die zuletzt gespeicherten Daten werden angezeigt ({1})",
     "{} için oran geçmişi alınamadı: {}": "Kennzahlenverlauf für {1} konnte nicht geladen werden: {2}",
     "{} yılın ortancası {}": "{1}-Jahres-Median {2}",
     "daha düşük olduğu günler: {}": "Tage mit niedrigerem Wert: {1}",

@@ -3,6 +3,7 @@
 `GET /api/quotes?symbols=A,B,C`: her sembolün son günlük kapanışı ve bir önceki kapanışa göre değişimi.
 Veri grafiğin kullandığı depodan okunur (gerekirse indirilir ya da yenilenir); gecikmeli günlük veridir, canlı
 fiyat değildir. Bir sembolün verisi alınamazsa o satır `close: null` ve `error` ile döner; diğerleri etkilenmez.
+Ağ ya da kaynak hatasında `reason` sembolsüz nedendir (G-910).
 """
 
 import threading
@@ -29,6 +30,14 @@ def quote(symbol: str, prices: pd.DataFrame) -> dict:
     change = last / previous - 1 if last is not None and previous else None
     return {"symbol": symbol, "close": last, "prev_close": previous, "change": finite_or_none(change),
             "date": close.index[-1].date().isoformat() if len(close) else None}
+
+
+def common_reason(symbol: str, detail: str) -> str:
+    """Hata cümlesinin sembolsüz hâli: aynı nedenle gelmeyen semboller listede tek not olur (G-910)."""
+    for start, instead in ((f"{symbol} için veri alınamadı: ", ""), (f"{symbol} için veri ", "Veri "), (f"{symbol} verisi ", "Veri ")):
+        if detail.startswith(start):
+            return instead + detail[len(start):]
+    return detail
 
 
 def register_quote_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame],
@@ -64,7 +73,9 @@ def register_quote_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                 row = quote(symbol, read_daily(symbol))
             except Exception as exc:  # indirilemeyen sembol listeyi bozmasın
                 detail = getattr(exc, "detail", None) or str(exc)
-                rows.append({**empty, "error": f"Veri alınamadı: {detail}"})
+                # G-910: `error` satırın ipucu (sembolü bir kez yazar), `reason` listenin altındaki ortak neden.
+                rows.append({**empty, "error": detail if detail.startswith(f"{symbol} için ") else f"Veri alınamadı: {detail}",
+                             "reason": common_reason(symbol, detail)})
                 continue
             if row["close"] is not None:
                 with guard:
