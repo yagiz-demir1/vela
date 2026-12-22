@@ -571,3 +571,4 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
 - 2026-12-22 · G-898 Grafiği gizle · Strateji çubuğundaki ⤢ düğmesi grafiği gizler, panel bütün yüksekliği kullanır; aynı düğme ya da Esc geri getirir, seçim saklanmaz.
 - 2026-12-22 · G-903 Yapay zekaya özel ayarlar yalnız "Yapay zekayla" kaynağında · Aday / istek, yapay zeka notu ve model satırları öbür kaynaklarda gizli; kalıp kaynağı per_request'ten bağımsız.
 - 2026-12-22 · G-900 Ayrıntılı finansal tablo · "Ayrıntılı" düğmesi kaynaktaki dolu bütün kalemleri altta listeler (Yahoo, SEC, İş Yatırım); adlar üç dilde. Sigortada yalnız ana satırlar var.
+- 2026-12-22 · G-909 Ağ hatası artık "bulunamadı" görünmüyor · Yahoo'ya ulaşılamaması, istek sınırı ve olmayan sembol ayrı yazılır, sembol adı bir kez geçer, grafikte "Yeniden dene" düğmesi var; başarısız indirme önbelleğe "tamam" diye yazılmaz.

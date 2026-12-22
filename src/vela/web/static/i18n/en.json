@@ -1,5 +1,9 @@
 {
   "exact": {
+    "Yeniden dene": "Try again",
+    "Yahoo'ya ulaşılamadı. İnternet bağlantısını kontrol edip yeniden deneyin.": "Could not reach Yahoo. Check your internet connection and try again.",
+    "Yahoo istek sınırı doldu. Birkaç dakika sonra yeniden deneyin.": "Yahoo's request limit was reached. Try again in a few minutes.",
+    "Yahoo beklenmeyen bir cevap verdi. Biraz sonra yeniden deneyin.": "Yahoo gave an unexpected answer. Try again shortly.",
     "Grafiği gizle": "Hide chart",
     "Grafiği gizle: panel bütün yüksekliği kullanır (aynı düğme ya da Esc ile geri döner)": "Hide chart: the panel uses the full height (same button or Esc goes back)",
     "Panel yüksekliği": "Panel height",
@@ -3423,6 +3427,8 @@
     }
   },
   "patterns": {
+    "{} için veri boş döndü veya bulunamadı.": "{1} was not found, or there is no price data for it.",
+    "Veri güncellenemedi, son kaydedilen veri gösteriliyor ({})": "Could not update data; showing the last saved data ({1})",
     "Final dönemine şimdiye kadar {} kez bakıldı (ekran, toplu test ve araştırma birlikte).": "The final period has been looked at {1} times so far (screen, batch test and research together).",
     "Final dönemine şimdiye kadar {} kez bakıldı (ekran, toplu test ve araştırma birlikte). Bu, {} bakışlık sınıra ulaştı: aynı veriye her bakış onu biraz daha \"görülmüş\" yapar, final sonucu da iyimser çıkabilir. Asıl kontrol, yeni gelen veriyle ileri test.": "The final period has been looked at {1} times so far (screen, batch test and research together). That has reached the limit of {2} looks: every look at the same data makes it a little more \"seen\", so the final result can be optimistic too. The real check is a forward test on new data.",
     "{} endeksi ({})": "{1} index ({2})",

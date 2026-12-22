@@ -234,7 +234,7 @@ async function loadChart() {
     corporateEvents.load(state.symbol, []);
     regimes.load(state.symbol, []);
     state.indexByTime = new Map();
-    setStatus(error.message, true);
+    setStatus(error.message, true, loadChart);
   }
 }
 
