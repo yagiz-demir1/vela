@@ -165,6 +165,7 @@
           <button type="button" class="dugme" data-tablo="bilanco" aria-pressed="false">Bilanço</button>
           <button type="button" class="dugme" data-tablo="nakit" aria-pressed="false">Nakit akışı</button>
         </div>
+        <button type="button" class="dugme" id="finansal-ayrintili" aria-pressed="false" aria-controls="finansal-ayrinti" title="Seçili tablonun kaynakta dolu olan bütün kalemlerini altta göster">Ayrıntılı</button>
       </div>
       <div id="finansal-ozet" class="finansal-ozet" hidden></div>
       <p id="finansal-dayanak" class="finansal-dayanak"></p>
@@ -197,6 +198,11 @@
         <div id="finansal-birim" class="finansal-birim"></div>
         <table id="finansal-tablo" class="finansal-tablo"></table>
       </div>
+      <section id="finansal-ayrinti" class="finansal-tablo-konteyner" aria-label="Ayrıntılı finansal tablo" hidden>
+        <div class="finansal-birim"><strong>Bütün kalemler</strong> · <span id="ayrinti-birim"></span></div>
+        <table id="ayrinti-tablo" class="finansal-tablo ayrinti-tablo"></table>
+        <p id="ayrinti-mesaj" class="soluk-not" hidden>Kaynakta bu tablo için kalem yok.</p>
+      </section>
       <div id="finansal-mesaj" class="finansal-mesaj" role="status"></div>
       <aside class="finansal-bilgi" aria-label="Finansallar hakkında">
         <div class="bilgi-kutusu">

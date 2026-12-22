@@ -78,7 +78,10 @@ def fake_financials_source(ticker: str) -> dict:
         "income_annual": _statement({
             "Total Revenue": [260e9, 474e9, 690e9], "Gross Profit": [70e9, 130e9, 180e9],
             "Operating Income": [40e9, 85e9, 110e9], "Net Income": [80e9, 160e9, 227e9],
-            "Diluted EPS": [58.0, 116.0, 164.5]}, years),
+            "Diluted EPS": [58.0, 116.0, 164.5],
+            # G-900: yalnız "Ayrıntılı" tabloda görünen satırlar
+            "Research And Development": [1e9, 2e9, 3.5e9], "Diluted Average Shares": [1.38e9, 1.38e9, 1.38e9],
+            "Write Off": [None, None, None]}, years),
         "income_quarterly": _statement({
             "Total Revenue": [185e9, 230e9], "Gross Profit": [48e9, 66e9], "Operating Income": [30e9, 45e9],
             "Net Income": [41e9, 72e9], "Diluted EPS": [29.7, 52.2]}, quarters),
