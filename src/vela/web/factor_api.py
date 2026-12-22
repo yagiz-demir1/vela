@@ -81,6 +81,14 @@ def bank_note(groups: dict[str, str] | None, symbols) -> list[str]:
     return [BANK_NOTE.format(banks=banks, others=len(symbols) - banks)] if banks and banks < len(symbols) else []
 
 
+def _bank_aware_selections(values: pd.DataFrame, members: pd.DataFrame, n: int, lower_better: bool,
+                           notes: list[str]) -> pd.DataFrame:
+    """Portföy testinin seçimleri: karışık BIST listesinde bankalar ayrı sıralanır ve `notes`a not eklenir."""
+    groups = bank_groups(values.columns)
+    notes += bank_note(groups, values.columns)
+    return selections(values, members, n, lower_better, groups)
+
+
 class FactorCurrent(BaseModel):
     """Güncel sıralama isteği (G-850)."""
     universe: str = Field(min_length=1, max_length=80)
@@ -309,9 +317,7 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
                 series = frame[column].astype(float)
                 # Son işlem gününün değeri (o gün boşsa boş kalır: zarar eden şirketin eski F/K'sı taşınmaz).
                 values[symbol] = series.sort_index().reindex(days, method="ffill").to_numpy()
-        groups = bank_groups(closes.columns)
-        picks = selections(values, members, body.n, lower_better, groups)
-        notes += bank_note(groups, closes.columns)
+        picks = _bank_aware_selections(values, members, body.n, lower_better, notes)
         ready = picks.index[picks["eligible"] >= body.n]
         if ready.empty:
             most = int(picks["eligible"].max()) if len(picks) else 0
