@@ -7,6 +7,7 @@ Başlık arşivi bu bilgisayarda: `veri/nedensellik/haberler.csv` (`VELA_NEDENSE
 - `GET /api/news?symbol=&kind=&source=&q=&limit=`: en yeni üstte. `symbol` sadece o şirketin bildirimleri (başlığın
   ilk kelimesi şirket kodu: KAP "THYAO …", SEC "AAPL 8-K: …", NSM "AZN.L …"). `q` başlıkta arar (Türkçe harf ve
   büyük/küçük harf farkı yok). `total` süzgeçten geçen satır sayısı (limit'ten önce).
+  `archive_key` (G-914): veri anahtarı var mı; yoksa saatlik gizli arşiv listeye eklenmez, sayfa bunu yazar.
 - `POST /api/news/refresh`: gizli arşiv (anahtar varsa) + resmi akışlar + KAP/NSM (30 dakikada bir), `news_sync`.
 
 Haberler → Haber arşivi (G-784, Yağız 18.12: "haber kısmına arşiv ekleyelim ve kodu olan haberlerin içi açılmasın
@@ -62,6 +63,7 @@ def matches_symbol(source: str, title: str, symbol: str) -> bool:
 
 
 ARCHIVE_LIMIT = 500
+NO_KEY = "veri anahtarı yok (Ayarlar → Veri)."
 OTHER_TITLE = "Diğer (listede yok)"
 UNLABELLED = "sinifsiz"  # türü boş satır (model etiketlemedi ya da sınıflama bekliyor): süzgeçte seçilebilsin diye kod
 UNLABELLED_TITLE = "Sınıflanmadı"
@@ -271,7 +273,8 @@ def register_news_routes(app: FastAPI, *, check_own_page: Callable[[Request], No
         rows.sort(key=lambda row: row["time"], reverse=True)
         return {"rows": rows[:limit], "total": len(rows), "kinds": news.KINDS,
                 "sources": [{"code": code, "title": item.title, "kind": item.kind}
-                            for code, item in news.SOURCES.items()]}
+                            for code, item in news.SOURCES.items()],
+                "archive_key": bool(news_sync.token())}
 
     @app.post("/api/news/refresh")
     def news_refresh_route(request: Request) -> dict:
@@ -296,7 +299,8 @@ def register_news_routes(app: FastAPI, *, check_own_page: Callable[[Request], No
     def news_archive_refresh(request: Request) -> dict:
         check_own_page(request)
         state = pack_sync.sync(force=True)
-        return {"error": state.get("error") or ""}
+        error = state.get("error") or ""
+        return {"error": NO_KEY if error and not news_sync.token() else error}
 
     @app.get("/api/news/archive/marks")
     def news_archive_marks(symbol: str = "") -> dict:

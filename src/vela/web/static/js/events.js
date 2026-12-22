@@ -112,9 +112,10 @@ export function detailLines(event, currency) {
 
 /**
  * Katmanı kurar. chart: Lightweight Charts grafiği; host: grafiğin kabı (.grafik-alani); toggle: aç/kapa düğmesi.
+ * onArchiveMissing(neden): düğmeyle açılan önemli olaylar gösterilemiyorsa (arşiv yok, G-914).
  * Döner: { load(symbol, bars) } — her yeni mum verisinden sonra çağrılır.
  */
-export function setupEvents({ chart, host, toggle, archiveToggle }) {
+export function setupEvents({ chart, host, toggle, archiveToggle, onArchiveMissing }) {
   const layer = document.createElement('div');
   layer.id = 'olay-katmani';
   layer.className = 'olay-katmani';
@@ -242,7 +243,7 @@ export function setupEvents({ chart, host, toggle, archiveToggle }) {
     localStorage.setItem(ARCHIVE_KEY, archiveShown ? '1' : '0');
     archiveToggle.setAttribute('aria-pressed', String(archiveShown));
     closePopup();
-    if (archiveShown && lastSymbol) loadArchive(lastSymbol, request); else render();
+    if (archiveShown && lastSymbol) loadArchive(lastSymbol, request, onArchiveMissing); else render();
   });
 
   chart.timeScale().subscribeVisibleLogicalRangeChange(() => {
@@ -261,13 +262,14 @@ export function setupEvents({ chart, host, toggle, archiveToggle }) {
   let lastSymbol = null;
   let archiveSymbol = null;
   // Arşiv işaretleri sadece düğme açıkken istenir; sembol değişince yeniden.
-  async function loadArchive(symbol, mine) {
+  async function loadArchive(symbol, mine, onMissing) {
     if (archiveSymbol === symbol) { update(lastBars); return; }
     try {
       const result = await fetchArchiveMarks(symbol);
       if (mine !== request || symbol !== lastSymbol) return;
       archiveDays = result.days ?? [];
-      archiveSymbol = symbol;
+      archiveSymbol = result.missing ? null : symbol; // arşiv sonradan inebilir: yeniden sorulur
+      if (result.missing) onMissing?.(result.missing);
     } catch {
       if (mine !== request) return;
       archiveDays = [];
