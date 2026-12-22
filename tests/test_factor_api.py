@@ -299,3 +299,49 @@ def test_every_ratio_names_its_inputs():
     for name in pit.RATIOS:
         keys = pit.RATIO_INPUTS[name]
         assert keys and all(key in pit.INPUT_TITLES for key in keys), name
+
+
+# --- G-931 (Yağız 22.12: "teknik temel puanlama … ikisini ayrı ayrı görelim") --------------------------------------
+
+SCORED = [*SYMBOLS, "VAKBN.IS", "HALKB.IS"]  # altı banka: sektör içinde karşılaştırılır (en az 5)
+
+
+def score(client, name="Altılı"):
+    return client.post("/api/factor/score", json={"universe": name}, headers=OWN)
+
+
+def test_score_shows_fundamental_and_technical_parts_that_add_up_to_the_total(make):
+    client, db = make({"Altılı": SCORED})
+    response = score(client)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["max"] == {"toplam": 69, "temel": 46, "teknik": 23}
+    rows = body["rows"]
+    assert {row["symbol"] for row in rows} == set(SCORED)
+    for row in rows:
+        assert row["toplam"] == pytest.approx(row["temel"] + row["teknik"], abs=0.11)  # 1 basamağa yuvarlı
+        assert row["temel"] == pytest.approx(row["ucuzluk"] + row["kalite"], abs=0.11)
+        assert 0 <= row["temel"] <= 46 and 0 <= row["teknik"] <= 23
+        assert row["sector"] == "Banka" and row["sektor_ici"] == 1
+        assert [item["key"] for item in row["measures"]][0] == "fk"
+    assert [row["toplam"] for row in rows] == sorted((row["toplam"] for row in rows), reverse=True)
+    assert body["day"] == "2025-12-31" and len(body["veri"]["imza"]["finansal"]) == 8
+    assert count_trials(db, "gelistirme", source="ekran") == 0  # test değil: deneme sayılmaz
+
+
+def test_score_lists_unscored_stocks_with_the_reason_and_needs_five_stocks(make):
+    ENDS["ISCTR.IS"] = "2024-06-03"  # verisi eski
+    client, _ = make({"Altılı": SCORED, "Dörtlü": SYMBOLS})
+    body = score(client).json()
+    assert "ISCTR.IS" not in {row["symbol"] for row in body["rows"]}
+    assert "2024-06-03" in body["missing"]["ISCTR.IS"]
+    small = score(client, "Dörtlü")
+    assert small.status_code == 400 and "en az 5" in small.json()["detail"]
+    assert client.post("/api/factor/score", json={"universe": "Altılı"},
+                       headers={"Origin": "http://baska.site"}).status_code == 403
+
+
+def test_score_warns_when_the_list_mixes_currencies(make):
+    client, _ = make({"Altılı": SCORED, "Karışık": [*SCORED, "AAPL"]})
+    assert any("TRY, USD" in note for note in score(client, "Karışık").json()["notes"])
+    assert not any("para birimleri" in note for note in score(client).json()["notes"])

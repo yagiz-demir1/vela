@@ -1,0 +1,75 @@
+"""Teknik temel puanlama (G-931, Yağız 22.12): her hisseye 69 üzerinden puan: 46 temel, 23 teknik.
+
+- Temel (46): ucuzluk 23 (F/K, PD/DD, FD/FAVÖK; düşük olan iyi) + kalite 23 (Piotroski ve net kâr marjı yüksek,
+  borç / özkaynak düşük olan iyi).
+- Teknik (23): momentum, yani son 12 ayın getirisi, son ay hariç (12-1).
+- Ağırlıklar sabittir; geçmiş getiriye bakılarak ayarlanmaz (geçmişe uydurma olmasın).
+
+Her ölçü 0–1 arası sıraya çevrilir (en iyi 1, en kötü 0): aynı sektörde bu ölçüsü olan en az `MIN_PEERS` hisse varsa
+sektör içinde, yoksa bütün listede. Grubun puanı = 23 × ölçülerinin ortalaması. Puan görelidir: listedeki diğer
+hisselere göre yeri gösterir, getiri tahmini değildir. Tarayıcı'daki eski "puan sistemi"nden (69 teknik koşul) ayrıdır.
+
+Zarar eden şirketin F/K'sı, FAVÖK'ü eksi olanın FD/FAVÖK'ü hesaplanamaz: o ölçüde en kötü (0) sayılır; yoksa zarar
+eden şirket kalan ölçüleriyle olduğundan ucuz görünürdü. Verisi hiç olmayan ölçü ortalamaya girmez.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+
+GROUP_POINTS = 23
+METRICS = {  # ölçü → (grup, düşük olan iyi mi)
+    "fk": ("ucuzluk", True), "pddd": ("ucuzluk", True), "fd_favok": ("ucuzluk", True),
+    "piotroski": ("kalite", False), "net_marj": ("kalite", False), "borc_ozk": ("kalite", True),
+    "momentum": ("teknik", False),
+}
+MIN_METRICS = {"ucuzluk": 2, "kalite": 1, "teknik": 1}  # bankalarda FD/FAVÖK, çoğu zaman Piotroski yok
+LOSS_MARGIN = {"fk": "net_marj", "fd_favok": "favok_marj"}  # oran boşken bu marj eksiyse neden zarardır
+MIN_PEERS = 5
+YEAR, MONTH = 252, 21  # işlem günü
+
+
+def momentum_12_1(close: pd.Series) -> float:
+    """Bir yıl önceki kapanıştan bir ay önceki kapanışa getiri (%); 252 günden az geçmişte NaN."""
+    close = close.dropna()
+    if len(close) <= YEAR:
+        return float("nan")
+    return float(close.iloc[-1 - MONTH] / close.iloc[-1 - YEAR] - 1) * 100
+
+
+def _places(values: pd.Series, lower_better: bool) -> pd.Series:
+    """Değerlerin 0 (en kötü) – 1 (en iyi) sırası; eşitler aynı yeri paylaşır. Boş değer boş kalır."""
+    count = values.notna().sum()
+    if count < 2:
+        return pd.Series(np.nan, index=values.index)
+    return (values.rank(ascending=not lower_better) - 1) / (count - 1)
+
+
+def score_table(values: pd.DataFrame, sectors: pd.Series) -> pd.DataFrame:
+    """Sembol × ölçü tablosu (`METRICS` + `favok_marj`) → sembol × (ucuzluk, kalite, temel, teknik, toplam, sektor_ici).
+
+    `sektor_ici`: ölçülerin kaçı sektör içinde karşılaştırıldı (0–1). Grubunda yeterli ölçüsü olmayan hissenin o
+    grubu ve toplamı boştur.
+    """
+    places, inside = {}, {}
+    for name, (_, lower_better) in METRICS.items():
+        column = values[name].astype(float)
+        if name in LOSS_MARGIN:
+            loss = column.isna() & (values[LOSS_MARGIN[name]].astype(float) < 0)
+            column = column.mask(loss, np.inf)
+        peers = column.notna().groupby(sectors).transform("sum").reindex(column.index).fillna(0)
+        by_sector = column.notna() & (peers >= MIN_PEERS)
+        own = column.groupby(sectors).transform(_places, lower_better=lower_better).reindex(column.index)
+        place = own.where(by_sector, _places(column, lower_better))
+        places[name] = place.mask(np.isinf(column), 0.0)
+        inside[name] = by_sector.astype(float).where(column.notna())
+    places = pd.DataFrame(places)
+    out = pd.DataFrame(index=values.index)
+    for group, least in MIN_METRICS.items():
+        part = places[[name for name, (owner, _) in METRICS.items() if owner == group]]
+        out[group] = (part.mean(axis=1) * GROUP_POINTS).where(part.notna().sum(axis=1) >= least)
+    out["temel"] = out["ucuzluk"] + out["kalite"]
+    out["toplam"] = out["temel"] + out["teknik"]
+    out["sektor_ici"] = pd.DataFrame(inside).mean(axis=1)
+    return out

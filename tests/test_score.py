@@ -1,0 +1,89 @@
+"""Teknik temel puanlama (G-931): 46 temel + 23 teknik = 69; sıra sektör içinde, sabit ağırlık. Ağ yok."""
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from vela.engine.score import METRICS, momentum_12_1, score_table
+
+BASE = {"fk": 10.0, "pddd": 2.0, "fd_favok": 8.0, "piotroski": 5.0, "net_marj": 10.0, "borc_ozk": 1.0,
+        "momentum": 10.0, "favok_marj": 20.0}
+
+
+def table(rows: dict[str, dict]) -> pd.DataFrame:
+    return pd.DataFrame({name: {**BASE, **row} for name, row in rows.items()}).T.astype(float)
+
+
+def one_sector(values):
+    return pd.Series("Sanayi", index=values.index)
+
+
+def ladder(count=5):
+    """h0 her ölçüde en iyi, son hisse her ölçüde en kötü."""
+    return table({f"h{i}": {name: (10.0 + i if lower else 10.0 - i) for name, (_, lower) in METRICS.items()}
+                  for i in range(count)})
+
+
+def test_best_everywhere_gets_46_plus_23_and_worst_gets_zero():
+    values = ladder()
+    scores = score_table(values, one_sector(values))
+    assert scores.loc["h0", ["ucuzluk", "kalite", "temel", "teknik", "toplam"]].tolist() == [23, 23, 46, 23, 69]
+    assert scores.loc["h4", ["temel", "teknik", "toplam"]].tolist() == [0, 0, 0]
+    assert scores.loc["h2", "toplam"] == pytest.approx(34.5)  # ortadaki: her ölçüde 0,5
+
+
+def test_stocks_are_compared_inside_their_sector_when_it_has_five_stocks():
+    values = pd.concat([ladder().rename(index="a{}".format), (ladder() + 100).rename(index="b{}".format)])  # b sektörü çok daha pahalı
+    sectors = pd.Series(["Banka"] * 5 + ["Yazılım"] * 5, index=values.index)
+    scores = score_table(values, sectors)
+    assert scores.loc["ah0", "ucuzluk"] == scores.loc["bh0", "ucuzluk"] == 23  # ikisi de sektörünün en ucuzu
+    assert (scores["sektor_ici"] == 1).all()
+
+
+def test_small_sector_is_compared_with_the_whole_list():
+    values = ladder(6)
+    sectors = pd.Series(["Banka"] * 5 + ["Cam"], index=values.index)  # Cam'da tek hisse
+    scores = score_table(values, sectors)
+    assert scores.loc["h5", "sektor_ici"] == 0 and scores.loc["h5", "toplam"] == 0  # listenin en kötüsü
+    assert scores.loc["h0", "sektor_ici"] == 1
+
+
+def test_loss_making_company_is_the_worst_in_cheapness_instead_of_being_skipped():
+    values = ladder()
+    values.loc["h0", ["fk", "net_marj"]] = [np.nan, -5.0]  # zarar: F/K yok; diğer iki ölçüde en ucuz
+    scores = score_table(values, one_sector(values))
+    assert scores.loc["h0", "ucuzluk"] == pytest.approx(23 * 2 / 3)
+    values.loc["h0", "net_marj"] = 5.0  # zarar yok, sadece veri eksik: ölçü ortalamaya girmez
+    assert score_table(values, one_sector(values)).loc["h0", "ucuzluk"] == 23
+
+
+def test_several_loss_makers_all_get_zero_for_that_ratio():
+    values = ladder()
+    values.loc[["h0", "h1", "h2"], "fk"] = np.nan
+    values.loc[["h0", "h1", "h2"], "net_marj"] = -1.0
+    values[["pddd", "fd_favok"]] = 5.0  # bu ikisinde herkes eşit: 0,5
+    scores = score_table(values, one_sector(values))
+    assert scores.loc["h0", "ucuzluk"] == pytest.approx(23 * (0 + 0.5 + 0.5) / 3)
+
+
+def test_missing_group_leaves_total_empty_but_keeps_the_other_part():
+    values = ladder()
+    values.loc["h1", "momentum"] = np.nan  # yeni halka arz: 1 yıl geçmişi yok
+    values.loc["h2", ["pddd", "fd_favok"]] = np.nan  # ucuzlukta tek ölçü: yetmez
+    scores = score_table(values, one_sector(values))
+    assert np.isnan(scores.loc["h1", "toplam"]) and scores.loc["h1", "temel"] > 0
+    assert np.isnan(scores.loc["h2", "temel"]) and scores.loc["h2", "teknik"] > 0
+
+
+def test_unknown_sector_is_compared_with_the_whole_list():
+    values = ladder()
+    scores = score_table(values, pd.Series([None] * 5, index=values.index, dtype=object))
+    assert scores.loc["h0", "toplam"] == 69 and (scores["sektor_ici"] == 0).all()
+
+
+def test_momentum_is_the_return_of_the_last_year_without_the_last_month():
+    close = pd.Series(100.0, index=pd.bdate_range("2024-01-01", periods=253))
+    close.iloc[1:-21] = 150.0  # yıl başından sonra %50 yükseldi
+    close.iloc[-21:] = 300.0  # son 21 günün sıçraması sayılmaz
+    assert momentum_12_1(close) == pytest.approx(50.0)
+    assert np.isnan(momentum_12_1(close.iloc[1:]))  # 252 gün: bir yıl önceki kapanış yok
