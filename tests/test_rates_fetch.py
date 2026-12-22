@@ -1,6 +1,7 @@
 """G-128: faiz dosyalarının kendiliğinden güncellenmesi (FRED ve BIS). Ağa çıkılmaz: kaynaklar sahte."""
 
 from datetime import date
+from http.client import IncompleteRead
 
 import pytest
 
@@ -232,3 +233,26 @@ def test_both_sources_failing_names_both_errors_and_keeps_the_file(folder):
     by = {e["currency"]: e for e in rates_fetch.update_rates(fake_fetch(source=without_fred({})), folder, today=TODAY)}
     assert by["USD"]["status"] == "hata" and "DFEDTARU" in by["USD"]["message"] and "D.US" in by["USD"]["message"]
     assert (folder / "USD.csv").read_text(encoding="utf-8") == before
+
+
+@pytest.mark.parametrize("broken", ["observation_date,ECBDFR\n", "observation_date,ECBDFR\n2026-06-01,2.0\n", None])
+def test_backup_is_used_when_fred_is_empty_stale_or_cut_off(folder, broken):
+    source = without_fred({ECB_KEY: bis([("2026-09-16", "2.5"), ("2026-12-01", "2.25"), ("2026-12-05", "2.25")])})
+
+    def fetch(url):
+        if "id=ECBDFR" in url:
+            if broken is None:
+                raise IncompleteRead(b"")
+            return broken
+        return fake_fetch(source=source)(url)
+
+    by = {e["currency"]: e for e in rates_fetch.update_rates(fetch, folder, today=TODAY)}
+    assert by["EUR"]["status"] == "guncellendi"
+
+
+def test_backup_rebuilds_a_missing_file_from_the_first_day(folder):
+    (folder / "USD.csv").unlink()
+    seen = []
+    source = without_fred({"US": bis([("2008-12-16", "0.125"), ("2026-12-05", "3.875")])})
+    rates_fetch.update_rates(fake_fetch(seen, source), folder, today=TODAY)
+    assert any("D.US" in url and "startPeriod=2008-12-16" in url for url in seen)
