@@ -7,10 +7,12 @@ değiştirilemez ve silinemez. Listeleri yeni web arayüzünün sağ paneli kull
 
 import json
 import os
+import threading
 from pathlib import Path
 
 from vela.data.symbols import load_symbols, select_symbols
 from vela.data.atomic import atomic_write_text
+from vela.data.deletions import update_deleted
 
 DEFAULT_PATH = Path("veri") / "izleme_listeleri.json"
 # Endeks listeleri `semboller.csv`'deki etiketlerdir (07.12: BIST100, MDAX, SP100, FTSE100, N225 eklendi).
@@ -18,7 +20,10 @@ DEFAULT_PATH = Path("veri") / "izleme_listeleri.json"
 BUILTIN = ("BIST30", "DAX40", "NASDAQ100", "Emtia", "BIST100", "MDAX", "SP100", "SP500", "FTSE100", "N225")
 
 
-def _path() -> Path:
+LOCK = threading.Lock()  # aynı anda iki kayıt dosyayı bozmasın (oku-değiştir-yaz)
+
+
+def lists_path() -> Path:
     return Path(os.environ.get("VELA_IZLEME_DOSYASI") or DEFAULT_PATH)
 
 
@@ -29,7 +34,7 @@ def _builtin_lists() -> dict[str, list[str]]:
 
 def _read_user_lists() -> dict[str, list[str]]:
     """Kullanıcı listeleri; dosya yoksa ya da okunamıyorsa boş sözlük."""
-    path = _path()
+    path = lists_path()
     if not path.is_file():
         return {}
     try:
@@ -41,7 +46,7 @@ def _read_user_lists() -> dict[str, list[str]]:
 
 def _write_user_lists(lists: dict[str, list[str]]) -> None:
     """Atomik kayıt: geçici dosyaya yazılır, sonra adı değiştirilir (yarım dosya kalmaz)."""
-    path = _path()
+    path = lists_path()
     atomic_write_text(path, json.dumps(lists, ensure_ascii=False, indent=2))
 
 
@@ -60,18 +65,25 @@ def save_watchlist(name: str, symbols: list[str]) -> None:
     unknown = [symbol for symbol in symbols if symbol not in known]
     if unknown:
         raise ValueError(f"Sembol listesinde olmayan semboller: {', '.join(unknown)}")
-    lists = _read_user_lists()
-    lists[name] = list(symbols)
-    _write_user_lists(lists)
+    with LOCK:
+        lists = _read_user_lists()
+        # Sembol tablosunda olmayan eski üyeler sayfada görünmez; kaydedince kaybolmasınlar (G-940: liste daha yeni
+        # sembolleri tanıyan bir bilgisayardan gelmiş olabilir).
+        hidden = [symbol for symbol in lists.get(name, []) if symbol not in known]
+        lists[name] = [*symbols, *hidden]
+        update_deleted("liste", removed=[name])
+        _write_user_lists(lists)
 
 
 def delete_watchlist(name: str) -> None:
     """Kullanıcının listesini siler; hazır listeler silinemez (ValueError). Olmayan liste sessizce geçilir."""
     if name in BUILTIN:
         raise ValueError(f"{name} hazır bir liste; silinemez.")
-    lists = _read_user_lists()
-    if name in lists:
-        del lists[name]
-        _write_user_lists(lists)
+    with LOCK:
+        lists = _read_user_lists()
+        if name in lists:
+            del lists[name]
+            update_deleted("liste", added=[name])
+            _write_user_lists(lists)
 
 
