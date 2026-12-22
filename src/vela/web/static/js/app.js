@@ -25,9 +25,10 @@ import { state } from './state.js';
 import { $, span, setStatus } from './dom.js';
 import { setupIndicatorPanel, renderIndicatorLegend, updateIndicators } from './indicator-panel.js';
 import { setupFinancialControls, loadFinancials } from './financials-view.js';
-import { setupListPanel, followSymbol, renderSymbolList } from './list-panel.js';
+import { setupListPanel, followSymbol, reloadUserLists, renderSymbolList } from './list-panel.js';
 import { setupStrategyPanel } from './strategy.js';
 import { setupDrawings } from './drawings.js';
+import { startAccountSync } from './account.js';
 import { setupChartMaximize } from './chart-maximize.js';
 import { setupPanelHeight } from './panel-height.js';
 import { setupEvents } from './events.js';
@@ -108,6 +109,20 @@ chart.priceScale('hacim').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } 
 const drawings = setupDrawings({
   chart, series: candleSeries, container: $('grafik'), formatPrice: (price) => formatPrice(price, state.decimals),
 });
+
+// G-981: başka bilgisayardan gelenler. Liste ve çizim hemen görünür; ayarları modüller açılışta okuduğu için sayfa
+// yenilenmeli, buna kullanıcı karar verir (yarım kalan işi kaybolmasın).
+function showArrived(items) {
+  if (items.some(([kind]) => kind === 'liste')) reloadUserLists();
+  items.filter(([kind]) => kind === 'cizim').forEach(([, key]) => drawings.reload(key));
+  const settings = items.filter(([kind]) => kind === 'ayar').map(([, key]) => key);
+  if (settings.length) {
+    window.velaAyarlariTazele?.(settings).catch(() => {});
+    $('esitleme-bildirimi').hidden = false;
+  }
+}
+$('esitleme-yenile').addEventListener('click', () => window.location.reload());
+$('esitleme-kapat').addEventListener('click', () => { $('esitleme-bildirimi').hidden = true; });
 
 // G-914: önemli olaylar neden yok; `null` gelince sadece bu uyarı silinir, sonradan yazılan başka durum kalır.
 let marksWarning = null;
@@ -475,6 +490,7 @@ async function start() {
     await setupIndicatorPanel(chart);
     setupCustomIndicatorEditor(); // 06.12: kendi göstergesi
     setupSettings(); // 10.12: Ayarlar düğmesi
+    startAccountSync({ onArrived: showArrived }); // G-981
     setupGuide(); // G-201: ilk açılış rehberi
   } catch (error) {
     console.error('Start error', error);

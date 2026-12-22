@@ -74,8 +74,7 @@ class Database:
                                    f"order by surum), '[]') from kayitlar where surum > {since};", user))
 
 
-@pytest.fixture(scope="module")
-def server():
+def _start():
     binaries = _binaries()
     if binaries is None or sys.platform == "win32":
         if os.environ.get("GITHUB_ACTIONS"):
@@ -101,3 +100,7 @@ def server():
     finally:
         subprocess.run([*as_user, binaries / "pg_ctl", "-D", data, "-m", "immediate", "stop"], capture_output=True, cwd="/tmp")
         shutil.rmtree(folder, ignore_errors=True)
+
+
+server = pytest.fixture(scope="module", name="server")(_start)
+postgres = pytest.fixture(scope="module", name="postgres")(_start)  # tarayıcı testlerinde `server` programın sunucusudur

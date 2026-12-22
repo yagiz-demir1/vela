@@ -39,6 +39,7 @@ from pydantic import BaseModel
 from vela.causal.trials import DEFAULT_DIR as CAUSAL_DIR
 from vela.data.atomic import atomic_write_with
 from vela.forward.paper import DEFAULT_DIR as PAPER_DIR
+from vela.sync import records
 from vela.ui.alarms import DEFAULT_PATH as ALARMS_PATH
 from vela.ui.drawings import DEFAULT_PATH as DRAWINGS_PATH
 from vela.ui.saved_indicators import DEFAULT_DIR as INDICATORS_DIR
@@ -347,6 +348,9 @@ def restore_backup(name: str, *, results_db, current_settings) -> dict:
             except Exception as exc:
                 raise BackupError(f"Geri yükleme yarım kaldı ({exc}). Önceki durum {before.name} olarak saklandı; "
                                   "onu seçip geri yükleyebilirsin.") from exc
+            finally:
+                if records.linked_user():
+                    records.link(None)  # hesapla eşitleme durur ve hangisinin kalacağı yeniden sorulur (G-981)
     counts = {item: len(entries) for item, entries in parts.items()}
     return {"ayarlar": settings, "icerik": counts, "onceki": before.name, "olusturma": manifest.get("olusturma")}
 

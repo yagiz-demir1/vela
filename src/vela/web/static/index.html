@@ -1265,10 +1265,10 @@
       <button type="button" id="ayarlar-cikis" class="ayar-oge cikis" hidden><span class="ayar-ad">Çıkış</span></button>
     </div>
 
-    <!-- G-942 (22.12): isteğe bağlı hesap; ayar eşitleme sonraki adımda buna bağlanacak. -->
+    <!-- G-942 (22.12): isteğe bağlı hesap; ayarlar, listeler ve çizimler bununla eşitlenir (G-981). -->
     <section class="ayar-icerik" data-bolum="hesap" data-baslik="Hesap" hidden>
       <div id="hesap-giris-alani">
-        <p class="soluk-not">Hesap isteğe bağlıdır; program hesapsız da aynı şekilde çalışır. Ayarların bilgisayarlar arasında eşitlenmesi henüz açık değil.</p>
+        <p class="soluk-not">Hesap isteğe bağlıdır; program hesapsız da aynı şekilde çalışır. Giriş yapınca ayarların, izleme listelerin ve çizimlerin bilgisayarların arasında eşitlenir. Alarmlar, stratejiler ve kendi göstergelerin şimdilik eşitlenmez.</p>
         <div class="ayar-guncelleme">
           <input id="hesap-eposta" type="email" autocomplete="off" spellcheck="false" class="anahtar-kutusu" placeholder="E-posta" aria-label="E-posta">
           <input id="hesap-sifre" type="password" autocomplete="off" class="anahtar-kutusu" placeholder="Şifre" aria-label="Hesap şifresi">
@@ -1277,6 +1277,21 @@
       </div>
       <div id="hesap-acik-alani" hidden>
         <p class="soluk-not">Giriş yapılan hesap: <strong id="hesap-kim" translate="no"></strong></p>
+        <div id="hesap-soru" hidden>
+          <p class="nd-uyari">Hem bu bilgisayarda hem hesabında kayıtlı veri var. Hangisi kalsın? İki seçenekte de önce bu bilgisayardaki verinin yedeği alınır.</p>
+          <p id="hesap-soru-baska" class="nd-uyari" hidden>Bu bilgisayardaki veri başka bir hesaba bağlıydı. Sana ait değilse "Hesaptakini al"ı seç.</p>
+          <p id="hesap-soru-burada" class="soluk-not"></p>
+          <p id="hesap-soru-hesapta" class="soluk-not"></p>
+          <div class="ayar-dugmeler">
+            <button type="button" id="hesap-birlestir" class="dugme" title="İkisi de kalır; aynı ayar, liste ya da çizim iki yerde de varsa hesaptaki geçerli olur">İkisini birleştir</button>
+            <button type="button" id="hesap-hesaptaki" class="dugme" title="Bu bilgisayardaki ayarların, listelerin ve çizimlerin yerine hesaptakiler gelir">Hesaptakini al</button>
+          </div>
+        </div>
+        <div class="ayar-guncelleme">
+          <button type="button" id="hesap-esitle" class="dugme">Şimdi eşitle</button>
+          <span id="hesap-esitleme" class="soluk-not" role="status"></span>
+        </div>
+        <ul id="hesap-sorunlar" class="soluk-not" hidden></ul>
         <div class="ayar-dugmeler">
           <button type="button" id="hesap-cikis" class="dugme">Çıkış yap</button>
           <button type="button" id="hesap-sil" class="dugme">Hesabımı sil…</button>
@@ -1608,6 +1623,13 @@
     </div>
   </form>
 </dialog>
+
+<!-- G-981: hesapla eşitlenen ayarlar başka bilgisayardan geldi -->
+<div id="esitleme-bildirimi" class="esitleme-bildirimi" role="status" hidden>
+  <span>Başka bilgisayarda değişen ayarların geldi. Görmek için sayfayı yenile.</span>
+  <button type="button" id="esitleme-yenile" class="dugme birincil">Yenile</button>
+  <button type="button" id="esitleme-kapat" class="dugme">Sonra</button>
+</div>
 
 <footer class="atif"><span id="surum" class="surum"></span>Grafikler: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a>, Copyright © TradingView, Inc. · Veriler: Yahoo Finance (gecikmeli, kişisel kullanım)<button type="button" id="arama-gostergesi" class="arama-gostergesi" title="Parametre arama sayfasını aç" hidden></button></footer>
 </body>

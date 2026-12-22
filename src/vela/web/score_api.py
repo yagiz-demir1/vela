@@ -16,7 +16,7 @@ import vela.data.fundamentals_pit as fundamentals_pit
 from vela.data.symbols import load_symbols
 from vela.engine.score import GROUP_POINTS, LOSS_MARGIN, METRICS, MIN_PEERS, momentum_12_1, score_table
 from vela.metrics import finite_or_none
-from vela.web.factor_api import MAX_SYMBOLS, data_notes, data_summary, load_current
+from vela.web.factor_api import MAX_SYMBOLS, bank_groups, data_notes, data_summary, load_current
 from vela.web.universe import universe
 
 SHORT = {"fk": "F/K", "pddd": "PD/DD", "fd_favok": "FD/FAVÖK", "piotroski": "Piotroski", "net_marj": "Net marj",
@@ -24,6 +24,10 @@ SHORT = {"fk": "F/K", "pddd": "PD/DD", "fd_favok": "FD/FAVÖK", "piotroski": "Pi
 COLUMNS = [*METRICS, "favok_marj"]
 REASONS = {"ucuzluk": "ucuzluk ölçülerinden en az ikisi yok", "kalite": "kalite ölçülerinin hiçbiri yok",
            "teknik": "bir yıllık fiyat geçmişi yok"}
+
+
+BANK_NOTE = ("Bankalar enflasyon muhasebesi yapmadığı için temel ölçülerde diğer BIST hisseleriyle değil kendi "
+             "aralarında karşılaştırıldı.")
 
 
 class ScoreRequest(BaseModel):
@@ -55,7 +59,8 @@ def register_score_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         catalog = load_symbols().set_index("symbol")
         values = pd.DataFrame({s: _measures(f) for s, f in frames.items()}).T.reindex(columns=COLUMNS)
         sectors = catalog["sector"].reindex(values.index)
-        scores = score_table(values, sectors)
+        groups = bank_groups(values.index)
+        scores = score_table(values, sectors, values.index.to_series().isin(groups) if groups else None)
         for symbol, row in scores[scores["toplam"].isna()].iterrows():
             reasons = [text for group, text in REASONS.items() if np.isnan(row[group])]
             missing[symbol] = f"Puanlanamadı: {'; '.join(reasons)}."
@@ -73,7 +78,7 @@ def register_score_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         warnings = {s: list(f.attrs.get("veri_uyarilari", [])) for s, f in frames.items()}
         closes = pd.DataFrame({s: [f["close"].iloc[-1]] for s, f in frames.items()}, index=[newest], dtype=float)
         data = data_summary(warnings, frames.keys(), closes, scores[["toplam"]].T.set_axis([newest]))
-        notes = []
+        notes = [BANK_NOTE] if groups else []
         currencies = sorted(set(catalog["currency"].reindex(scores.index).dropna()))
         if len(currencies) > 1:
             notes.append(f"Listede farklı para birimleri var ({', '.join(currencies)}): 12 aylık getiriler kendi parasında "

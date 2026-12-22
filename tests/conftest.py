@@ -62,6 +62,13 @@ def fresh_yahoo_limit(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_real_account_project(monkeypatch):
+    """Testler gerçek Supabase projesine gidemez (G-981); hesap testleri sahte sunucunun adresini kendileri verir."""
+    monkeypatch.setattr("vela.sync.account.PROJECT_URL", "")
+    monkeypatch.setattr("vela.sync.account.PUBLISHABLE_KEY", "")
+
+
+@pytest.fixture(autouse=True)
 def block_internet_downloads(monkeypatch):
     """Testlerde gerçek fiyat indirmesi yapılamaz (Claude, 2026-11-29).
 
