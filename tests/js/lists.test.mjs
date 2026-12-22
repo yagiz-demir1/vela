@@ -30,10 +30,10 @@ const WIDE = [
 test('hazır listeler: sıra, adlar ve üyeler', () => {
   const lists = buildLists(SYMBOLS);
   assert.deepEqual(lists.map((l) => l.label), ['BIST 30', 'BIST 100', 'DAX 40', 'MDAX', 'NASDAQ 100', 'S&P 100',
-    'S&P 500', 'FTSE 100', 'Nikkei 225', 'Emtia', 'Döviz', 'Endeksler', 'Tahvil']);
+    'S&P 500', 'FTSE 100', 'Nikkei 225', 'Emtia', 'Döviz', 'Endeksler', 'Vadeli', 'Tahvil']);
   assert.deepEqual(lists.map((l) => l.symbols.map((s) => s.symbol)),
     [['THYAO.IS', 'ISCTR.IS'], ['THYAO.IS', 'ISCTR.IS'], ['SAP.DE'], [], ['INTC', 'AAPL'], [], [], [], [],
-      ['GC=F'], ['USDTRY=X'], ['XU100.IS'], ['^TNX']]);
+      ['GC=F'], ['USDTRY=X'], ['XU100.IS'], [], ['^TNX']]);
   assert.equal(DEFAULT_LIST, 'BIST30');
 });
 
@@ -140,4 +140,12 @@ test('orderSymbols: kayıtlı sıra; yeni sembol sona, listeden kalkan atlanır 
   assert.deepEqual(codes(undefined), ['A', 'B', 'C', 'D']);
   assert.deepEqual(codes('bozuk'), ['A', 'B', 'C', 'D']);
   assert.deepEqual(items.map((s) => s.symbol), ['A', 'B', 'C', 'D']); // girdi değişmez
+});
+
+test('endeks vadelileri Endeksler yerine Vadeli listesinde; kısa kod gerçek sembolü bulur (G-893)', () => {
+  const future = { symbol: 'ES=F', name: 'S&P 500 (vadeli)', asset_class: 'endeks', indices: [] };
+  const members = Object.fromEntries(buildLists([...SYMBOLS, future]).map((l) => [l.key, l.symbols.map((s) => s.symbol)]));
+  assert.deepEqual([members.endeks, members.vadeli, members.emtia], [['XU100.IS'], ['ES=F'], ['GC=F']]);
+  assert.equal(displayCode('ES=F'), 'ES');
+  assert.equal(resolveSymbol([...SYMBOLS, future], 'es'), 'ES=F');
 });

@@ -563,3 +563,4 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
 - 2026-12-22 · G-891 Sütuna göre sıralama · İzleme listesinde Son ve Günlük başlığı: 1. tık azalan, 2. tık artan, 3. tık özgün sıra; verisi olmayan sonda, liste değişince sıfırlanır, elle sıra bozulmaz.
 - 2026-12-22 · G-897 "Diğer" düğmesi kalktı · Strateji çubuğunda Toplu test, Strateji karması ve Karşılaştırma doğrudan görünür; dar pencerede sekme şeridi yana kayar, çubuk tek satır kalır.
 - 2026-12-22 · G-918 İlk açılışta sistem dili · Hiç ayarı olmayan kullanıcıda arayüz sistem diliyle (Türkçe, Almanca, diğerlerinde İngilizce) açılır; var olan kullanıcının dili değişmez.
+- 2026-12-22 · G-893 Vadeli listesi · ES, NQ, YM, RTY Endeksler'den çıktı, "Vadeli" listesine geçti; emtia vadelileri Emtia'da kaldı.
