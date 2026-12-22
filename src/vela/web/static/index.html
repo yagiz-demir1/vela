@@ -570,9 +570,11 @@
     </div>
     <div class="ayar-satiri parametre-ayarlar">
       <span id="parametre-sayi" class="alan-etiketi" role="status"></span>
+      <span id="parametre-sure" class="alan-etiketi"></span>
       <button type="button" id="parametre-baslat" class="dugme birincil" disabled>▶ Aramayı başlat</button>
       <button type="button" id="parametre-durdur" class="dugme" hidden>Durdur</button>
     </div>
+    <p id="parametre-cok" class="uyari-kutusu" hidden>Çok kombinasyon denemek en iyisinin şansla iyi çıkma ihtimalini artırır; deflated Sharpe bütün adaylar için çıtayı yükseltir (araştırmadaki öteki adaylar dahil).</p>
     <div id="parametre-durum" class="durum-satiri" role="status" data-durum="bos"></div>
   </div>
   <div class="aday-kolonu">
@@ -584,6 +586,7 @@
         <tbody><tr><td class="soluk-not" colspan="7">Henüz parametre araması yapılmadı.</td></tr></tbody>
       </table>
     </div>
+    <button type="button" id="parametre-hepsi" class="dugme" hidden></button>
   </div>
 </section>
 
@@ -1280,6 +1283,19 @@
   </form>
 </dialog>
 
+<dialog id="arama-onayi" class="pencere" aria-labelledby="arama-onayi-baslik">
+  <form method="dialog">
+    <h2 id="arama-onayi-baslik">Uzun arama</h2>
+    <p id="arama-onayi-metni"></p>
+    <p class="pencere-not">Arama başka sayfaya geçsen de sürer; istediğin an durdurabilirsin, o ana kadarki sonuçlar kalır. Uygulama kapanırsa durur.</p>
+    <div class="pencere-dugmeleri">
+      <span class="bosluk"></span>
+      <button type="submit" value="hayir" class="dugme">Hayır</button>
+      <button type="submit" value="evet" class="dugme birincil">Evet</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="risk-penceresi" class="pencere" aria-labelledby="risk-baslik">
   <form id="risk-formu" novalidate>
     <h2 id="risk-baslik">Risk yönetimi</h2>
@@ -1463,6 +1479,6 @@
   </form>
 </dialog>
 
-<footer class="atif"><span id="surum" class="surum"></span>Grafikler: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a>, Copyright © TradingView, Inc. · Veriler: Yahoo Finance (gecikmeli, kişisel kullanım)</footer>
+<footer class="atif"><span id="surum" class="surum"></span>Grafikler: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a>, Copyright © TradingView, Inc. · Veriler: Yahoo Finance (gecikmeli, kişisel kullanım)<button type="button" id="arama-gostergesi" class="arama-gostergesi" title="Parametre arama sayfasını aç" hidden></button></footer>
 </body>
 </html>

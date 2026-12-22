@@ -19,6 +19,7 @@ from vela.validation.dsr import expected_max_sharpe, probabilistic_sharpe
 
 DSR_THRESHOLD = 0.95
 ATTEMPT_FACTOR = 2  # hatalı adaylar dahil deneme sınırı = bütçe × 2
+LIGHT_ABOVE = 200  # G-906: bundan çok adaylı oturumun özeti eğrisiz ve ayrıntısız döner (aday tek tek okunur)
 BATCH = 10  # istek başına aday (G-811: 5'ten 10'a; araştırma formunda 5–10)
 DECISIONS = ("hata", "geleceğe bakıyor", "final testine hazır", "zayıf")
 
@@ -150,18 +151,21 @@ def decide(result: dict | None, error: str | None, deflated_sharpe: float | None
 
 
 def session_summary(db_path: str, session_id: int) -> dict:
-    """Oturum ve adayları; deflated Sharpe bütün araştırma oturumlarındaki değerlendirilmiş adaylarla hesaplanır."""
+    """Oturum ve adayları; deflated Sharpe bütün araştırma oturumlarındaki değerlendirilmiş adaylarla hesaplanır.
+
+    `LIGHT_ABOVE`'dan çok adayda sonuçlar kısaltılır (`store.brief_candidates`, `result["partial"]`)."""
     session = store.get_session(db_path, session_id)
-    every = [c for c in store.list_candidates(db_path) if c["result"]]
-    sharpes = [c["result"]["stats"]["ex_sr_daily"] for c in every]
+    every = store.daily_sharpes(db_path)
+    sharpes = [main for main, _ in every]
     n_trials = len(sharpes)
     variance = float(np.var(sharpes, ddof=1)) if n_trials > 1 else 0.0
     # G-123: karşılaştırma hesabı (faizli ↔ faizsiz) için aynı düzeltme; varyansı kendi Sharpe'larından (yeterli değilse
     # asıl hesabınkinden). Karşılaştırma ayrı deneme sayılmaz: aynı strateji, başka ölçüm.
-    alt_sharpes = [c["result"]["alt"]["stats"]["ex_sr_daily"] for c in every if c["result"].get("alt")]
+    alt_sharpes = [alt for _, alt in every if alt is not None]
     alt_variance = float(np.var(alt_sharpes, ddof=1)) if len(alt_sharpes) > 1 else variance
     candidates = []
-    for candidate in store.list_candidates(db_path, session_id):
+    light = store.progress(db_path, session_id)["done"] > LIGHT_ABOVE
+    for candidate in (store.brief_candidates if light else store.list_candidates)(db_path, session_id):
         result = candidate["result"]
         dsr = _deflated(result["stats"], n_trials, variance) if result else None
         alt = result.get("alt") if result else None
