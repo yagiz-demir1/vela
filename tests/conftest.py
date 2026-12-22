@@ -54,6 +54,14 @@ def _no_internet(*args, **kwargs):
 
 
 @pytest.fixture(autouse=True)
+def fresh_yahoo_limit(monkeypatch):
+    """Yahoo istek sınırının beklemesi bir testten diğerine taşınmaz (G-915)."""
+    from vela.data import yahoo_errors
+
+    monkeypatch.setattr(yahoo_errors, "gate", yahoo_errors.LimitGate())
+
+
+@pytest.fixture(autouse=True)
 def block_internet_downloads(monkeypatch):
     """Testlerde gerçek fiyat indirmesi yapılamaz (Claude, 2026-11-29).
 

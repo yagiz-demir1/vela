@@ -221,7 +221,7 @@ async function load({ more = false } = {}) {
     page.shown = (more ? page.shown : 0) + data.rows.length; // "Daha eski başlıklar": sonraki sayfa alta eklenir
     if (data.missing) {
       const row = message(ARCHIVE_MISSING[data.missing] ?? data.missing);
-      if (data.missing === 'anahtar') row.firstChild.append(' ', dataKeyButton(() => load()));
+      if (data.missing === 'anahtar') row.firstChild.append(' ', dataKeyButton(() => { load(); loadSummary(); }));
       body.replaceChildren(row);
     }
     else if (more) body.append(...data.rows.map(archiveRow));
