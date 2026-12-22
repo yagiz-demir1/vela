@@ -56,7 +56,8 @@ def test_a_test_runs_while_the_chart_is_hidden(wide):
     assert wide.page.is_visible("#alt-sonuc") and "%" in wide.page.inner_text("#alt-sonuc")
     assert wide.page.is_hidden(".grafik-alani")
     wide.page.click(BUTTON)
-    assert wide.page.is_visible("#grafik canvas >> nth=0")
+    # Grafik kütüphanesi kutunun yeni boyutunu bir sonraki karede öğrenir (22.12: GitHub'da ara sıra düşüyordu).
+    wide.page.wait_for_selector("#grafik canvas >> nth=0", state="visible", timeout=5_000)
     assert wide.problems == []
 
 

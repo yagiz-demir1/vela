@@ -83,6 +83,38 @@ function cell(tag, text) {
   return el;
 }
 
+// G-900 "Ayrıntılı": seçili tablonun kaynakta dolu bütün kalemleri, varsayılan tablonun altında ayrı kapta.
+let detailOpen = false;
+
+function detailText(kind, value, unit) {
+  if (kind === 'per_share') return formatPrice(value, 2);
+  if (kind === 'shares') return value == null ? '–' : `${formatInUnit(value, 1e6)} mn`;
+  return kind === 'rate' ? formatRatio(value, 'yuzde') : formatInUnit(value, unit.divisor);
+}
+
+function renderFinancialDetail(data, unit) {
+  $('finansal-ayrintili').setAttribute('aria-pressed', String(detailOpen));
+  $('finansal-ayrinti').hidden = !detailOpen;
+  if (!detailOpen) return;
+  const rows = data.detail?.[TABLE_FIELDS[state.financialTable]] ?? [];
+  $('ayrinti-birim').textContent = unit.label;
+  $('ayrinti-mesaj').hidden = rows.length > 0;
+  $('ayrinti-tablo').hidden = rows.length === 0;
+  const header = document.createElement('tr');
+  header.append(cell('th', 'Kalem'), ...data.columns.map((column) => cell('th', column)));
+  const thead = document.createElement('thead');
+  thead.append(header);
+  const tbody = document.createElement('tbody');
+  tbody.append(...rows.map((row) => {
+    const tr = document.createElement('tr');
+    const name = cell('td', row.title);
+    name.title = row.title; // uzun ad kesilirse
+    tr.append(name, ...row.values.map((value) => cell('td', detailText(row.kind, value, unit))));
+    return tr;
+  }));
+  $('ayrinti-tablo').replaceChildren(thead, tbody);
+}
+
 function renderFinancialTable(data) {
   for (const button of document.querySelectorAll('#finansal-secimi button[data-tablo]')) {
     button.setAttribute('aria-pressed', String(button.dataset.tablo === state.financialTable));
@@ -115,6 +147,7 @@ function renderFinancialTable(data) {
   const tbody = document.createElement('tbody');
   tbody.append(...body);
   $('finansal-tablo').replaceChildren(thead, tbody);
+  renderFinancialDetail(data, unit);
 }
 
 // Hasılat ve net kâr; serbest nakit akışı (G-102). Birim tablonunkiyle aynı.
@@ -285,6 +318,7 @@ function showFinancialContent(visible) {
     const el = $(id);
     if (el) el.hidden = !visible;
   }
+  $('finansal-ayrinti').hidden = !(visible && detailOpen);
 }
 
 function updatePeriodButtons() {
@@ -357,6 +391,11 @@ export function setupFinancialControls() {
   $('finansal-tum')?.addEventListener('click', () => {
     state.financialFull = !state.financialFull;
     loadFinancials();
+  });
+  $('finansal-ayrintili').addEventListener('click', () => {
+    detailOpen = !detailOpen;
+    if (state.financialData) renderFinancialTable(state.financialData);
+    if (detailOpen) $('finansal-ayrinti').scrollIntoView({ block: 'start' }); // düğme üstte, tablo ekranın altında
   });
   $('karsilastir')?.addEventListener('click', loadPeers);
   $('karsilastirma-ekle-dugme')?.addEventListener('click', addPeer);
