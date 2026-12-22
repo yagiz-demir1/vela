@@ -6601,6 +6601,18 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Kapsam dışı:** İleri test karnesi (`/api/karne`, `/api/forward`), ilişki istatistiği yolları.
 
+## [x] G-1002: Finansal oranların dönem özetleri bellekte (6. sadeleştirme ve hız turu, 3. parça)
+
+**Hedef:** Puanlama, faktör testi ve toplu test, hisse başına dönem özetlerini her istekte baştan hesaplamaz; sonuç değişmez.
+
+**Bitme şartı (test):** `tests/test_oran_bellegi.py`
+- Aynı kayıtla ikinci istek dönem özeti hesaplamaz; yeni fiyatla oranlar yeni çıkar.
+- Düzeltilen kayıt, yeni TÜFE dosyası ve arındırma ayarı eski özeti kullanmaz.
+
+**Dokunulacak dosyalar:** `src/vela/data/fundamentals_pit.py`, `src/vela/data/money_month.py`, testler
+
+**Kapsam dışı:** Oranların tanımı.
+
 ## [x] G-993: Yahoo'nun hatalı kur günleri ECB ile düzelsin (Yağız 22.12)
 
 **Hedef:** Yahoo'nun kurlarında tek günlük yanlış kapanışlar var (EURUSD 2008-12-08: 1,27 → 1,49 → 1,29) ve dört günün en yüksek/en düşüğü imkânsız (GBPTRY 280,54). Bunlar testlerde sahte kâr, zarar ve stop üretir. ECB'nin günlük kurlarıyla düzelsin; USDCHF, USDCAD ve AUDUSD de 2000'e uzasın.

@@ -46,6 +46,19 @@ def _index() -> dict[str, float]:
         return {}
 
 
+def version() -> tuple[str, float | None] | None:
+    """Endeks dosyası ve değişme zamanı (dosya yoksa zaman None): çevrilmiş rakamı saklayan kod bununla yeniler.
+
+    Dosya var ama okunamıyorsa (ör. o an kilitli) None: o sırada hesaplanan rakam saklanmaz. Bir kez okunan dosya
+    `_prices` belleğinde durduğu için sonraki hesaplar da okunmuş sayılır."""
+    path = macro.default_macro_dir() / f"{SERIES}.csv"
+    try:
+        stamp = os.stat(path).st_mtime
+    except OSError:
+        return str(path), None
+    return (str(path), stamp) if _index() else None
+
+
 def _number(month: str) -> int:
     return int(month[:4]) * 12 + int(month[5:7]) - 1
 
