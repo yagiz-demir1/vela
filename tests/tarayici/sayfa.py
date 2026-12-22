@@ -23,10 +23,15 @@ READY_SCRIPT = """() => {
 
 def launch_browser(playwright):
     """Chromium tabanlı tarayıcıyı başlatır. Açılamazsa RuntimeError (son hatayla)."""
+    return launch_chromium(playwright.chromium)
+
+
+def launch_chromium(chromium, **extra):
+    """Önce kurulu Chrome'u, yoksa Playwright'ın Chromium'unu açar. `extra`: `launch` seçenekleri."""
     last_error = None
     for options in ({"channel": "chrome"}, {}):
         try:
-            return playwright.chromium.launch(**options)
+            return chromium.launch(**options, **extra)
         except Exception as error:  # kurulu değil ya da açılamadı; sıradakini dene
             last_error = error
     raise RuntimeError(f"Tarayıcı açılamadı: {last_error}")

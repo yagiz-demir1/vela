@@ -7,7 +7,7 @@ başlık kaymıyordu; "Günlük" başlığı çubuğun üstüne taşıp kesik g�
 
 import pytest
 
-from sayfa import GUIDE_SEEN_SCRIPT
+from sayfa import GUIDE_SEEN_SCRIPT, launch_chromium
 
 ALIGNMENT = """() => {
   const box = (selector) => document.querySelector(selector).getBoundingClientRect();
@@ -28,7 +28,7 @@ ALIGNMENT = """() => {
 @pytest.fixture(scope="module")
 def scrollbar_browser(browser):
     """Ortak tarayıcıyla aynı Playwright'tan, kaydırma çubuklarını gösteren ikinci bir tarayıcı."""
-    opened = browser.browser_type.launch(ignore_default_args=["--hide-scrollbars"])
+    opened = launch_chromium(browser.browser_type, ignore_default_args=["--hide-scrollbars"])
     yield opened
     opened.close()
 
