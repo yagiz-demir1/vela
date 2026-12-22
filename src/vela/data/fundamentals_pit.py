@@ -193,10 +193,11 @@ def records_from_tables(symbol: str, raw: dict[str, Any], earnings: list[date] |
 
 
 def merge_records(old: list[dict], new: list[dict]) -> list[dict]:
-    """Önbellekteki kayıtlar korunur (ilk görülen rakam); yeni dönemler eklenir, eski kayıtta boş kalem doldurulur."""
-    merged = {(r["end"], r["kind"]): r for r in old}
+    """Önbellekteki kayıtlar korunur (ilk görülen rakam); yeni dönemler eklenir, eski kayıtta boş kalem doldurulur.
+    Dönem takvim çeyreğiyle eşlenir (G-942): SEC 26 Eylül, Yahoo aynı çeyrek için 30 Eylül yazar."""
+    merged = {(_quarter_number(r["end"]), r["kind"]): r for r in old}
     for record in new:
-        key = (record["end"], record["kind"])
+        key = (_quarter_number(record["end"]), record["kind"])
         if key not in merged:
             merged[key] = record
         else:
@@ -256,6 +257,17 @@ def _default_source(symbol: str, first: bool) -> tuple[dict[str, Any], list[date
     return fundamentals._yfinance_source(symbol), _earnings_dates(symbol)
 
 
+def _is_long(item: dict[str, Any] | None) -> bool:
+    return str((item or {}).get("source") or "").startswith(LONG_SOURCES)
+
+
+def complete(symbol: str, item: dict[str, Any] | None) -> bool:
+    """Uzun geçmiş alındı mı. Yahoo kaydı, uzun kaynak yokken "full" yazılmış olsa da o kaynak açılınca (SEC iletişim
+    bilgisi sonradan eklendi, G-942) eksik sayılır."""
+    return (bool(item and item.get("full")) and item.get("rows", 1) == ROWS_VERSION
+            and (_is_long(item) or not _long_capable(symbol)))
+
+
 _load_locks: dict[str, threading.Lock] = {}
 _load_locks_guard = threading.Lock()
 
@@ -292,7 +304,7 @@ def _load(symbol: str, cache_dir: Path, source: Callable | None, max_age_days: f
             return cached
     if not refresh:
         return {"symbol": symbol, "records": [], "source": None, "updated": None}
-    long_done = bool(cached and cached.get("full")) and not old_rows
+    long_done = complete(symbol, cached)
     is_bist = symbol.upper().endswith(".IS")
     if source is None:  # G-374 / G-622: gece hazırlanmış kayıt varsa kaynağa (İş Yatırım, SEC, Yahoo) gidilmez
         from vela.data import finansal_gece, pack_sync
@@ -302,8 +314,9 @@ def _load(symbol: str, cache_dir: Path, source: Callable | None, max_age_days: f
             ready = pack_sync.financials(symbol, "abd" if _is_us(symbol) else "diger")
         if ready is not None:
             old = cached["records"] if cached else []
-            # Önbellek Yahoo'dan (kısa) geldiyse gece kaydı öne geçer; ikisi de İş Yatırım'sa ilk görülen kalır.
-            records = merge_records(ready["records"], old) if not long_done else merge_records(old, ready["records"])
+            # Önbellek Yahoo'dan (kısa) geldiyse gece kaydı öne geçer; ikisi de uzun kaynaktansa ilk görülen kalır.
+            ready_first = not long_done or (_is_long(ready) and not _is_long(cached))
+            records = merge_records(ready["records"], old) if ready_first else merge_records(old, ready["records"])
             label = "İş Yatırım (gece)" if is_bist else f"{ready.get('source') or 'Yahoo'} (gece)"
             result = {"symbol": symbol, "records": records, "source": label,
                       "updated": datetime.now().isoformat(timespec="seconds"),

@@ -119,3 +119,59 @@ def test_sync_downloads_financial_files_with_their_own_manifest(tmp_path):
     assert (local / "finansal-abd.json.gz").read_bytes() == (remote.root / "finansal-abd.json.gz").read_bytes()
     assert pack_sync.financials("AAPL", "abd", local)["source"] == "SEC"
     assert pack_sync.financials("JPM", "abd", local) is None
+
+
+# ---------- G-942: kısa Yahoo kaydından SEC'in uzun geçmişine geçiş ----------
+
+def record(end, kind="Q", available="2026-11-03", **values):
+    return {"end": end, "kind": kind, "available": available, "basis": "aciklama", "values": values}
+
+
+SHORT = {"symbol": "AAPL", "source": "Yahoo", "full": True, "rows": pit.ROWS_VERSION,
+         "updated": "2026-12-11T10:00:00", "currency": {},
+         "records": [record("2026-09-30", net_income=1.0, cash=7.0), record("2026-12-31", net_income=3.0)]}
+LONG = [record("2010-09-25", available="2010-10-27", net_income=0.5),
+        record("2026-09-26", available="2026-10-30", net_income=2.0, cash=None)]
+# SEC 52/53 haftalık yılın gerçek gününü (26 Eylül), Yahoo ay sonunu yazar: aynı çeyrek iki kez durmamalı.
+JOINED = [("2010-09-25", 0.5), ("2026-09-26", 2.0), ("2026-12-31", 3.0)]
+
+
+def points(records):
+    return [(r["end"], r["values"]["net_income"]) for r in records]
+
+
+def test_nightly_asks_sec_again_once_contact_is_set(tmp_path, monkeypatch):
+    """SEC iletişim bilgisi yokken yazılan Yahoo kaydı "uzun" sayılıyordu: bilgi eklenince de atlanıyordu."""
+    monkeypatch.setattr(pit, "_is_us", lambda symbol: True)
+    monkeypatch.setenv("VELA_SEC_KULLANICI", "Vela arastirma vela@example.com")
+    path = tmp_path / gece.market_file("abd")
+    path.write_bytes(gzip.compress(json.dumps({"updated": None, "symbols": {"AAPL": SHORT}}).encode()))
+    asked = []
+
+    def source(symbol, first):
+        asked.append(first)
+        return {"records": json.loads(json.dumps(LONG)), "source": "SEC", "info": {}}, []
+
+    assert gece.run(path, ["AAPL"], source=source, now=NOW, expected_source=None)["done"] == ["AAPL"]
+    stored = gece.read(path)["symbols"]["AAPL"]
+    assert asked == [True] and stored["source"] == "SEC" and points(stored["records"]) == JOINED
+    assert stored["records"][1]["values"]["cash"] == 7.0  # SEC'te boş kalem Yahoo'dan dolar
+    assert gece.run(path, ["AAPL"], source=source, now=NOW, expected_source=None)["skipped"] == 1
+
+
+def test_nightly_still_skips_yahoo_records_without_contact(tmp_path, monkeypatch):
+    monkeypatch.setattr(pit, "_is_us", lambda symbol: True)
+    monkeypatch.delenv("VELA_SEC_KULLANICI", raising=False)
+    monkeypatch.setenv("VELA_ANAHTAR_DOSYASI", str(tmp_path / "yok.env"))
+    path = tmp_path / gece.market_file("abd")
+    path.write_bytes(gzip.compress(json.dumps({"updated": None, "symbols": {"AAPL": SHORT}}).encode()))
+    assert gece.run(path, ["AAPL"], source=sec_like([]), now=NOW, expected_source=None)["skipped"] == 1
+
+
+def test_program_replaces_cached_yahoo_with_prepared_sec(tmp_path, monkeypatch):
+    monkeypatch.setattr(pit, "_is_us", lambda symbol: True)
+    monkeypatch.setattr(pack_sync, "financials", lambda symbol, market: {
+        "records": json.loads(json.dumps(LONG)), "source": "SEC", "full": True, "rows": pit.ROWS_VERSION})
+    (tmp_path / "AAPL_pit.json").write_text(json.dumps({**SHORT, "source": "Yahoo (gece)"}), encoding="utf-8")
+    result = pit.load("AAPL", cache_dir=tmp_path, max_age_days=0)
+    assert result["source"] == "SEC (gece)" and points(result["records"]) == JOINED
