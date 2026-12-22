@@ -2,8 +2,8 @@
 // Çıkış: sadece masaüstü uygulamasında (Vela.exe penceresi, pywebview) görünür; tarayıcıda program kapatılamaz.
 import { $ } from './dom.js';
 import {
-  checkForUpdate, clearErrorLog, createBackup, deleteDataKey, fetchBackups, fetchDataRefresh, fetchErrorLog, fetchErrorText, fetchSearchBudget, fetchVersion, saveSearchLimit,
-  openBackupFolder, openErrorFolder, restoreBackup, saveDataKey, startDataRefresh, uploadBackup,
+  checkForUpdate, clearErrorLog, createBackup, deleteDataKey, deleteGeminiKey, fetchBackups, fetchDataRefresh, fetchErrorLog, fetchErrorText, fetchGeminiKey, fetchSearchBudget, fetchVersion, saveSearchLimit,
+  openBackupFolder, openErrorFolder, restoreBackup, saveDataKey, saveGeminiKey, startDataRefresh, uploadBackup,
 } from './api.js';
 import { ZONES, clockSettings, formatMoment, setClockSettings } from './clock.js';
 import { THEMES, setTheme, themeChoice } from './theme.js';
@@ -104,6 +104,38 @@ function setupDataKey() {
       .catch((error) => { status.textContent = `Silinemedi: ${error.message}`; })
       .finally(() => busy(false));
   });
+}
+
+// G-920: Gemini anahtarı. Araştırma sayfası açıksa 'vela:gemini-anahtari' olayıyla kilidini yeniler.
+function showGeminiState(state) {
+  $('ayarlar-deger-yapay').textContent = state.var ? 'Anahtar kayıtlı' : 'Anahtar yok';
+  $('ayarlar-gemini-sil').hidden = state.yer !== 'dosya';
+  $('ayarlar-gemini-anahtari').placeholder = state.var ? 'Anahtar kayıtlı (değiştirmek için yenisini yapıştır)' : 'AIza…';
+}
+
+function refreshGeminiState() {
+  return fetchGeminiKey().then(showGeminiState).catch(() => { $('ayarlar-deger-yapay').textContent = ''; });
+}
+
+function setupGeminiKey() {
+  const status = $('ayarlar-gemini-durum');
+  const change = (request, done, failed) => {
+    for (const id of ['ayarlar-gemini-kaydet', 'ayarlar-gemini-sil']) $(id).disabled = true;
+    return request.then((state) => {
+      $('ayarlar-gemini-anahtari').value = '';
+      status.textContent = done;
+      showGeminiState(state);
+      document.dispatchEvent(new CustomEvent('vela:gemini-anahtari'));
+    }).catch((error) => { status.textContent = `${failed}: ${error.message}`; })
+      .finally(() => { for (const id of ['ayarlar-gemini-kaydet', 'ayarlar-gemini-sil']) $(id).disabled = false; });
+  };
+  $('ayarlar-gemini-kaydet').addEventListener('click', () => {
+    const value = $('ayarlar-gemini-anahtari').value.trim();
+    if (!value) { status.textContent = 'Önce anahtarı yapıştır.'; return; }
+    status.textContent = 'Anahtar denetleniyor…';
+    change(saveGeminiKey(value), 'Anahtar kaydedildi; "Yapay zekayla" kullanılabilir.', 'Kaydedilemedi');
+  });
+  $('ayarlar-gemini-sil').addEventListener('click', () => change(deleteGeminiKey(), 'Anahtar silindi.', 'Silinemedi'));
 }
 
 function refreshDataState() {
@@ -361,9 +393,11 @@ function showSection(name) {
     showErrorCount();
     refreshBackups();
     refreshSearchBudget(false);
+    refreshGeminiState();
   }
   if (name === 'arama') refreshSearchBudget();
   if (name === 'veri') refreshDataState();
+  if (name === 'yapay') { $('ayarlar-gemini-durum').textContent = ''; refreshGeminiState(); }
   if (name === 'hatalar') refreshErrors();
   if (name === 'yedek') {
     confirmRestore(false);
@@ -391,6 +425,7 @@ export function setupSettings() {
   setupBackup();
   setupSearchBudget();
   setupDataKey();
+  setupGeminiKey();
   $('ayarlar').addEventListener('click', () => openSettings());
   for (const row of document.querySelectorAll('#ayarlar-liste .ayar-oge[data-bolum]')) {
     row.addEventListener('click', () => showSection(row.dataset.bolum));

@@ -1190,6 +1190,7 @@
       <button type="button" class="ayar-oge" data-bolum="dil"><span class="ayar-ad">Dil</span><span class="ayar-deger" id="ayarlar-deger-dil" translate="no"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="saat"><span class="ayar-ad">Saat</span><span class="ayar-deger" id="ayarlar-deger-saat"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="veri"><span class="ayar-ad">Veri</span><span class="ayar-deger" id="ayarlar-deger-veri"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
+      <button type="button" class="ayar-oge" data-bolum="yapay"><span class="ayar-ad">Yapay zeka</span><span class="ayar-deger" id="ayarlar-deger-yapay"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="arama" title="İlişki istatistiği sorularında ücretli haber aramasının aylık sınırı"><span class="ayar-ad">Haber araması</span><span class="ayar-deger" id="ayarlar-deger-arama"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="yedek"><span class="ayar-ad">Yedekleme</span><span class="ayar-deger" id="ayarlar-deger-yedek"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="hatalar"><span class="ayar-ad">Hata kaydı</span><span class="ayar-deger" id="ayarlar-deger-hatalar"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
@@ -1267,6 +1268,19 @@
       <p id="ayarlar-yedek-uyari" class="soluk-not" hidden>Seçili yedekteki veri şimdikinin yerine geçer. Önce şimdiki durum kendiliğinden yedeklenir.</p>
     </section>
     <!-- G-185 (11.12): beklenmeyen hatalar bu bilgisayarda kaydedilir; dışarı gönderilmez. -->
+    <!-- G-920: Gemini anahtarı buradan girilir; nasıl alınacağı adım adım yazar. -->
+    <section class="ayar-icerik" data-bolum="yapay" data-baslik="Yapay zeka" hidden>
+      <p class="soluk-not">Yapay zekayla strateji üretmek ve bazı İlişki istatistiği soruları Google'ın Gemini modelini kullanır ve senin anahtarını ister. Anahtarsız da çalışanlar: grafik, tarayıcı, "Kendi stratejini yaz" ve "Kalıplarla backtest".</p>
+      <p class="soluk-not"><span>1. Google AI Studio'yu aç ve Google hesabınla gir:</span> <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" translate="no">aistudio.google.com/apikey</a></p>
+      <p class="soluk-not">2. "Create API key" düğmesiyle anahtar oluştur (ücretsiz kota yeter) ve kopyala.</p>
+      <p class="soluk-not">3. Aşağıya yapıştır ve "Kaydet"e bas. Anahtar Google'a sorularak denetlenir ve sadece bu bilgisayarda kalır.</p>
+      <div class="ayar-guncelleme ayar-anahtar">
+        <input id="ayarlar-gemini-anahtari" type="password" autocomplete="off" spellcheck="false" class="anahtar-kutusu" aria-label="Gemini anahtarı" title="Google AI Studio'dan aldığın Gemini anahtarı. Kaydedince denetlenir ve bu bilgisayarın anahtarlar.env dosyasına yazılır.">
+        <button type="button" id="ayarlar-gemini-kaydet" class="dugme">Kaydet</button>
+        <button type="button" id="ayarlar-gemini-sil" class="dugme" hidden>Anahtarı sil</button>
+        <span id="ayarlar-gemini-durum" class="soluk-not" role="status"></span>
+      </div>
+    </section>
     <section class="ayar-icerik" data-bolum="hatalar" data-baslik="Hata kaydı" hidden>
       <p id="ayarlar-hata-durum" class="soluk-not" role="status"></p>
       <pre id="ayarlar-hata-metin" class="hata-kaydi" tabindex="0" hidden></pre>

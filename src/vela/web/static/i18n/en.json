@@ -1,5 +1,20 @@
 {
   "exact": {
+    "Yapay zekayla strateji üretmek ve bazı İlişki istatistiği soruları Google'ın Gemini modelini kullanır ve senin anahtarını ister. Anahtarsız da çalışanlar: grafik, tarayıcı, \"Kendi stratejini yaz\" ve \"Kalıplarla backtest\".": "Creating strategies with AI and some Relationship statistics questions use Google's Gemini model and need your own key. These also work without a key: chart, screener, \"Write your own strategy\" and \"Backtest with patterns\".",
+    "1. Google AI Studio'yu aç ve Google hesabınla gir:": "1. Open Google AI Studio and sign in with your Google account:",
+    "2. \"Create API key\" düğmesiyle anahtar oluştur (ücretsiz kota yeter) ve kopyala.": "2. Create a key with the \"Create API key\" button (the free quota is enough) and copy it.",
+    "3. Aşağıya yapıştır ve \"Kaydet\"e bas. Anahtar Google'a sorularak denetlenir ve sadece bu bilgisayarda kalır.": "3. Paste it below and press \"Save\". The key is checked with Google and stays only on this computer.",
+    "Google AI Studio'dan aldığın Gemini anahtarı. Kaydedince denetlenir ve bu bilgisayarın anahtarlar.env dosyasına yazılır.": "The Gemini key you got from Google AI Studio. It is checked when saved and written to the anahtarlar.env file on this computer.",
+    "Yapay zeka": "AI",
+    "Gemini anahtarı": "Gemini key",
+    "Gemini anahtarını gir": "Enter Gemini key",
+    "Anahtar kayıtlı": "Key saved",
+    "Anahtar yok": "No key",
+    "Anahtar kaydedildi; \"Yapay zekayla\" kullanılabilir.": "Key saved; \"With AI\" is available.",
+    "3. Gemini anahtarı Google AI Studio'dan ücretsiz alınır; nasıl alınacağı ve girileceği yer: Ayarlar → Yapay zeka.": "3. A Gemini key is free from Google AI Studio; how to get it and where to enter it: Settings → AI.",
+    "Bu bir Gemini anahtarı gibi görünmüyor. Google AI Studio'daki anahtarın tamamını yapıştır.": "This does not look like a Gemini key. Paste the whole key from Google AI Studio.",
+    "Google bu anahtarı kabul etmedi (geçersiz, silinmiş ya da Gemini API'ye izni yok).": "Google did not accept this key (invalid, deleted or without access to the Gemini API).",
+    "Google'a ulaşılamadı; internet bağlantısını denetleyip yeniden dene.": "Google could not be reached; check your internet connection and try again.",
     "Grafiği gizle": "Hide chart",
     "Grafiği gizle: panel bütün yüksekliği kullanır (aynı düğme ya da Esc ile geri döner)": "Hide chart: the panel uses the full height (same button or Esc goes back)",
     "Panel yüksekliği": "Panel height",
@@ -1564,7 +1579,7 @@
     "Strateji bu günde pozisyon vermedi.": "The strategy gave no position on this day.",
     "Kayıtlı bazı günler bugünkü veride yok; karşılaştırılamadı.": "Some recorded days are missing from today's data; they could not be compared.",
     "Henüz aday yok.": "No candidates yet.",
-    "Gemini anahtarı yok: anahtarlar.env dosyasına GEMINI_API_KEY yaz.": "No Gemini key: add GEMINI_API_KEY to the anahtarlar.env file.",
+    "Gemini anahtarı yok: Ayarlar → Yapay zeka bölümünden gir.": "No Gemini key: enter it in Settings → AI.",
     "Güçlü model ücretli anahtar ister: anahtarlar.env dosyasına GEMINI_UCRETLI_API_KEY yaz ya da \"Güçlü model\" kutusunu kapat.": "The strong model needs the paid key: add GEMINI_UCRETLI_API_KEY to the anahtarlar.env file or untick \"Strong model\".",
     "Gemini'nin günlük ücretsiz kotası doldu ve ücretli anahtar yok; araştırma yarın devam edebilir.": "Gemini's daily free quota is used up and there is no paid key; research can continue tomorrow.",
     "Kullanılabilir Gemini modeli kalmadı.": "No usable Gemini model is left.",
@@ -4206,7 +4221,8 @@
     "Sabit: {} (en iyinin değeri).": "Fixed: {1} (the best setting's value).",
     "Sağlamlık {}/100 ({}): en iyinin komşuları en iyinin Sharpe'ının ortalama %{}'ini koruyor. 70 ve üstü sağlam, 40 altı kırılgan; bir adım yanında çalışmayan ayar büyük olasılıkla geçmişe uydurulmuştur.": "Robustness {1}/100 ({2}): the best setting's neighbours keep {3}% of its Sharpe on average. 70 and above is robust, below 40 fragile; a setting that fails one step away is most likely fitted to the past.",
     "Sağlam bölgenin ortası: {} (Sharpe {}). Tek bir tepe yerine bunu seçmek geçmişe uydurma riskini azaltır.": "Middle of the robust region: {1} (Sharpe {2}). Choosing it instead of a single peak lowers the risk of fitting to the past.",
-    "🔒 \"Yapay zekayla\" için Gemini anahtarı gerekir: {} dosyasını oluştur, içine GEMINI_API_KEY=... satırını yaz (isteğe bağlı: GEMINI_UCRETLI_API_KEY=...), sonra sayfayı yenile. Anahtar sadece bu bilgisayarda kalır. \"Kendi stratejini yaz\" ve \"Kalıplarla backtest\" anahtarsız çalışır.": "🔒 \"With AI\" needs a Gemini key: create the file {1}, put a GEMINI_API_KEY=... line in it (optional: GEMINI_UCRETLI_API_KEY=...), then reload the page. The key stays on this computer only. \"Write your own strategy\" and \"Backtest with patterns\" work without a key.",
+    "Google anahtarı denetleyemedi (HTTP {n}); biraz sonra yeniden dene.": "Google could not check the key (HTTP {1}); try again shortly.",
+    "🔒 \"Yapay zekayla\" için Gemini anahtarı gerekir (Google AI Studio'da ücretsiz alınır). \"Kendi stratejini yaz\" ve \"Kalıplarla backtest\" anahtarsız çalışır. Anahtar dosyası: {}": "🔒 \"With AI\" needs a Gemini key (free from Google AI Studio). \"Write your own strategy\" and \"Backtest with patterns\" work without a key. Key file: {1}",
     "Silinemedi: {}": "Could not delete: {1}"
   }
 }

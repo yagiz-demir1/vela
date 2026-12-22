@@ -43,7 +43,7 @@ def test_settings_button_opens_and_closes_empty_window(app):
     assert app.page.inner_text("#ayarlar-baslik") == "Ayarlar"
     # Satır satır liste (Yağız 10.12); Çıkış tarayıcıda yok
     rows = app.page.eval_on_selector_all("#ayarlar-liste .ayar-oge:not([hidden]) .ayar-ad", "es => es.map(e => e.innerText)")
-    assert rows == ["Tema", "Dil", "Saat", "Veri", "Haber araması", "Yedekleme", "Hata kaydı", "Hakkında", "Rehber"]  # G-185, G-186, G-201, G-424
+    assert rows == ["Tema", "Dil", "Saat", "Veri", "Yapay zeka", "Haber araması", "Yedekleme", "Hata kaydı", "Hakkında", "Rehber"]  # G-185, G-186, G-201, G-424, G-920
     open_section(app, "veri")
     assert app.page.inner_text("#ayarlar-baslik") == "Veri"
     assert app.page.is_hidden("#ayarlar-liste")
@@ -113,6 +113,7 @@ def test_about_shows_version_and_checks_for_updates(app):
 
 def test_data_section_shows_last_update_and_refreshes_now(app):
     app.open()  # grafik açılınca THYAO.IS depoya yazılır
+    app.page.wait_for_load_state("networkidle")  # izleme listesinin fiyatları da depoya yazılır: sayı artık değişmez
     app.page.click("#ayarlar")
     open_section(app, "veri")
     app.page.wait_for_function("() => document.getElementById('ayarlar-veri-durum').innerText.includes('Son güncelleme')")

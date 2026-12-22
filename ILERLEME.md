@@ -575,3 +575,4 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
 - 2026-12-22 · G-904 Adım önerisi · Sınır aşılınca parametrenin yanında değer sayısı ve en az adım, altta toplam yazar; "Adımı öner" sığan en küçük dengeli adımları (`oner_adim`) yazar.
 - 2026-12-22 · G-908 Windows'ta bellek sınırı · Strateji ve gösterge süreci iş nesnesiyle (Job Object) sınırlanır; `Windows programı` iş akışı öneride bunu gerçek Windows'ta dener. Evren ve ızgara testinde bellek hatası artık Türkçe.
 - 2026-12-22 · G-914 Haber arşivi anahtarsız neden boş yazar · Haber arşivi, Başlıklar ve grafikteki önemli olay düğmesi veri anahtarı yoksa nedenini yazar; iki sayfadaki düğme Ayarlar → Veri bölümünü açar.
+- 2026-12-22 · G-920 Gemini anahtarı Ayarlar'dan girilir · Ayarlar → Yapay zeka: nasıl alınacağı adım adım, anahtar Google'a sorularak denetlenir; atölyedeki kilit notu ve ilk açılış rehberi oraya yönlendirir.

@@ -231,7 +231,7 @@ class GeminiProposer:
                  search: bool = False, output_tokens: int | None = None, thinking: str | None = None,
                  tier: str | None = None, budget: float | None = None, clock=time.monotonic):
         if not keys.get("free"):
-            raise QuotaExhausted("Gemini anahtarı yok: anahtarlar.env dosyasına GEMINI_API_KEY yaz.")
+            raise QuotaExhausted("Gemini anahtarı yok: Ayarlar → Yapay zeka bölümünden gir.")
         self._strong = strong
         self._search = search
         self._grounding: dict = {}

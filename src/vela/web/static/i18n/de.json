@@ -1,5 +1,20 @@
 {
   "exact": {
+    "Yapay zekayla strateji üretmek ve bazı İlişki istatistiği soruları Google'ın Gemini modelini kullanır ve senin anahtarını ister. Anahtarsız da çalışanlar: grafik, tarayıcı, \"Kendi stratejini yaz\" ve \"Kalıplarla backtest\".": "Strategien mit KI und einige Fragen der Zusammenhangsstatistik nutzen Googles Gemini-Modell und brauchen deinen eigenen Schlüssel. Ohne Schlüssel funktionieren: Chart, Screener, \"Eigene Strategie schreiben\" und \"Backtest mit Mustern\".",
+    "1. Google AI Studio'yu aç ve Google hesabınla gir:": "1. Öffne Google AI Studio und melde dich mit deinem Google-Konto an:",
+    "2. \"Create API key\" düğmesiyle anahtar oluştur (ücretsiz kota yeter) ve kopyala.": "2. Erstelle mit \"Create API key\" einen Schlüssel (das kostenlose Kontingent reicht) und kopiere ihn.",
+    "3. Aşağıya yapıştır ve \"Kaydet\"e bas. Anahtar Google'a sorularak denetlenir ve sadece bu bilgisayarda kalır.": "3. Füge ihn unten ein und drücke \"Speichern\". Der Schlüssel wird bei Google geprüft und bleibt nur auf diesem Computer.",
+    "Google AI Studio'dan aldığın Gemini anahtarı. Kaydedince denetlenir ve bu bilgisayarın anahtarlar.env dosyasına yazılır.": "Der Gemini-Schlüssel aus Google AI Studio. Er wird beim Speichern geprüft und in die Datei anahtarlar.env auf diesem Computer geschrieben.",
+    "Yapay zeka": "KI",
+    "Gemini anahtarı": "Gemini-Schlüssel",
+    "Gemini anahtarını gir": "Gemini-Schlüssel eingeben",
+    "Anahtar kayıtlı": "Schlüssel gespeichert",
+    "Anahtar yok": "Kein Schlüssel",
+    "Anahtar kaydedildi; \"Yapay zekayla\" kullanılabilir.": "Schlüssel gespeichert; \"Mit KI\" ist verfügbar.",
+    "3. Gemini anahtarı Google AI Studio'dan ücretsiz alınır; nasıl alınacağı ve girileceği yer: Ayarlar → Yapay zeka.": "3. Einen Gemini-Schlüssel gibt es kostenlos bei Google AI Studio; wie du ihn bekommst und wo du ihn eingibst: Einstellungen → KI.",
+    "Bu bir Gemini anahtarı gibi görünmüyor. Google AI Studio'daki anahtarın tamamını yapıştır.": "Das sieht nicht wie ein Gemini-Schlüssel aus. Füge den ganzen Schlüssel aus Google AI Studio ein.",
+    "Google bu anahtarı kabul etmedi (geçersiz, silinmiş ya da Gemini API'ye izni yok).": "Google hat diesen Schlüssel nicht akzeptiert (ungültig, gelöscht oder ohne Zugriff auf die Gemini-API).",
+    "Google'a ulaşılamadı; internet bağlantısını denetleyip yeniden dene.": "Google ist nicht erreichbar; prüfe die Internetverbindung und versuche es erneut.",
     "Grafiği gizle": "Chart ausblenden",
     "Grafiği gizle: panel bütün yüksekliği kullanır (aynı düğme ya da Esc ile geri döner)": "Chart ausblenden: Das Panel nutzt die ganze Höhe (gleiche Schaltfläche oder Esc führt zurück)",
     "Panel yüksekliği": "Panelhöhe",
@@ -1564,7 +1579,7 @@
     "Strateji bu günde pozisyon vermedi.": "Die Strategie ergab an diesem Tag keine Position.",
     "Kayıtlı bazı günler bugünkü veride yok; karşılaştırılamadı.": "Einige aufgezeichnete Tage fehlen in den heutigen Daten; sie konnten nicht verglichen werden.",
     "Henüz aday yok.": "Noch keine Kandidaten.",
-    "Gemini anahtarı yok: anahtarlar.env dosyasına GEMINI_API_KEY yaz.": "Kein Gemini-Schlüssel: Füge GEMINI_API_KEY in die Datei anahtarlar.env ein.",
+    "Gemini anahtarı yok: Ayarlar → Yapay zeka bölümünden gir.": "Kein Gemini-Schlüssel: gib ihn unter Einstellungen → KI ein.",
     "Güçlü model ücretli anahtar ister: anahtarlar.env dosyasına GEMINI_UCRETLI_API_KEY yaz ya da \"Güçlü model\" kutusunu kapat.": "Das starke Modell braucht den kostenpflichtigen Schlüssel: Füge GEMINI_UCRETLI_API_KEY in die Datei anahtarlar.env ein oder entferne den Haken bei „Starkes Modell“.",
     "Gemini'nin günlük ücretsiz kotası doldu ve ücretli anahtar yok; araştırma yarın devam edebilir.": "Das tägliche kostenlose Gemini-Kontingent ist aufgebraucht und es gibt keinen kostenpflichtigen Schlüssel; die Recherche kann morgen weitergehen.",
     "Kullanılabilir Gemini modeli kalmadı.": "Kein nutzbares Gemini-Modell mehr übrig.",
@@ -2835,7 +2850,7 @@
     "1. Geriye dönük testte bir aday seçip \"Başka sembollerde test et\"e bas ya da burada kayıtlı bir strateji seç.": "1. Im Backtest einen Kandidaten wählen und „An anderen Symbolen testen“ drücken oder hier eine gespeicherte Strategie wählen.",
     "2. Listeleri seç (ör. BIST100, SP100, Emtia) ve \"Çapraz test et\"e bas. Sadece geliştirme dönemi kullanılır.": "2. Listen wählen (z. B. BIST100, SP100, Rohstoffe) und „Kreuztest starten“ drücken. Nur der Entwicklungszeitraum wird genutzt.",
     "3. Her liste için: al-tut'u kaç sembolde yendi, ortanca fark ve bu oranın şansla çıkma olasılığı. Aynı piyasadaki hisseler birlikte hareket ettiği için sayı \"etkin sembol sayısı\"yla küçültülür.": "3. Je Liste: bei wie vielen Symbolen Buy & Hold geschlagen wurde, die Median-Differenz und die Wahrscheinlichkeit dieses Anteils durch Zufall. Aktien desselben Marktes bewegen sich gemeinsam, daher wird die Anzahl auf die „effektive Symbolanzahl“ verkleinert.",
-    "Strateji atölyesi: sonuç geçmişi, geriye dönük test, parametre arama, çapraz test, ilişki istatistiği": "Strategiewerkstatt: Ergebnisverlauf, Backtest, Parametersuche, Kreuztest, Beziehungsstatistik",
+    "Strateji atölyesi: sonuç geçmişi, geriye dönük test, parametre arama, çapraz test, ilişki istatistiği": "Strategiewerkstatt: Ergebnisverlauf, Backtest, Parametersuche, Kreuztest, Zusammenhangsstatistik",
     "Güncel haberleri de ara": "Auch aktuelle Nachrichten durchsuchen",
     "Güncel durum sorusunda ve Zincir kur'da son haberler de kullanılır; bulunan haberler sabit olay türlerine çevrilir (YZ çıkarımı). Kapalıyken sadece ölçülen olaylar kullanılır.": "Bei einer Frage zur aktuellen Lage und bei „Kette bauen“ werden auch aktuelle Nachrichten verwendet; die gefundenen Nachrichten werden festen Ereignistypen zugeordnet (KI-Ableitung). Wenn aus, werden nur gemessene Ereignisse verwendet.",
     "Haber kaynağı": "Nachrichtenquelle",
@@ -4206,7 +4221,8 @@
     "Sabit: {} (en iyinin değeri).": "Fest: {1} (Wert der besten Einstellung).",
     "Sağlamlık {}/100 ({}): en iyinin komşuları en iyinin Sharpe'ının ortalama %{}'ini koruyor. 70 ve üstü sağlam, 40 altı kırılgan; bir adım yanında çalışmayan ayar büyük olasılıkla geçmişe uydurulmuştur.": "Robustheit {1}/100 ({2}): Die Nachbarn der besten Einstellung behalten im Schnitt {3} % ihres Sharpe. Ab 70 robust, unter 40 fragil; eine Einstellung, die einen Schritt daneben versagt, ist sehr wahrscheinlich an die Vergangenheit angepasst.",
     "Sağlam bölgenin ortası: {} (Sharpe {}). Tek bir tepe yerine bunu seçmek geçmişe uydurma riskini azaltır.": "Mitte des robusten Bereichs: {1} (Sharpe {2}). Sie statt einer einzelnen Spitze zu wählen senkt das Risiko der Überanpassung.",
-    "🔒 \"Yapay zekayla\" için Gemini anahtarı gerekir: {} dosyasını oluştur, içine GEMINI_API_KEY=... satırını yaz (isteğe bağlı: GEMINI_UCRETLI_API_KEY=...), sonra sayfayı yenile. Anahtar sadece bu bilgisayarda kalır. \"Kendi stratejini yaz\" ve \"Kalıplarla backtest\" anahtarsız çalışır.": "🔒 \"Mit KI\" braucht einen Gemini-Schlüssel: lege die Datei {1} an, schreibe eine Zeile GEMINI_API_KEY=... hinein (optional: GEMINI_UCRETLI_API_KEY=...) und lade dann die Seite neu. Der Schlüssel bleibt nur auf diesem Computer. \"Eigene Strategie schreiben\" und \"Backtest mit Mustern\" funktionieren ohne Schlüssel.",
+    "Google anahtarı denetleyemedi (HTTP {n}); biraz sonra yeniden dene.": "Google konnte den Schlüssel nicht prüfen (HTTP {1}); versuche es gleich erneut.",
+    "🔒 \"Yapay zekayla\" için Gemini anahtarı gerekir (Google AI Studio'da ücretsiz alınır). \"Kendi stratejini yaz\" ve \"Kalıplarla backtest\" anahtarsız çalışır. Anahtar dosyası: {}": "🔒 \"Mit KI\" braucht einen Gemini-Schlüssel (kostenlos bei Google AI Studio). \"Eigene Strategie schreiben\" und \"Backtest mit Mustern\" funktionieren ohne Schlüssel. Schlüsseldatei: {1}",
     "Silinemedi: {}": "Löschen nicht möglich: {1}"
   }
 }

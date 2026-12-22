@@ -73,6 +73,7 @@ from vela.web.compare_api import register_compare_routes
 from vela.web.custom_indicators_api import register_custom_indicator_routes
 from vela.web.data_refresh_api import register_data_refresh_routes
 from vela.web.factor_api import register_factor_routes
+from vela.web.gemini_key_api import register_gemini_key_routes
 from vela.web.forward_api import register_forward_routes
 from vela.web.guide_api import register_guide_routes
 from vela.web.health_api import register_health_routes
@@ -509,6 +510,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
 
     register_data_refresh_routes(app, store_root=store_root, refresh_one=force_download,
                                  check_own_page=check_own_page)
+    register_gemini_key_routes(app, check_own_page=check_own_page)  # G-920: Ayarlar → Yapay zeka
     register_backup_routes(app, check_own_page=check_own_page, results_db=results_db)  # G-186: Ayarlar → Yedekleme
     # G-146: Strateji atölyesi → Nedensellik (tablo bu bilgisayarda kurulur)
     causal_work = default_workspace(read_daily=read_daily, prefetch=prefetch_daily)
