@@ -17,6 +17,8 @@ kötü N hisseyi eşit ağırlıkla tut, dönem başında yeniden dengele; liste
   `{"universe", "factor", "direction"?, "n"}` listenin bugünkü üyelerini her hissenin son günündeki (bilinen son
   bilançoyla) orana göre sıralar. Test değildir: deneme sayılmaz, portföy hesabı yoktur. Son verisi listenin en
   yeni gününden `STALE_DAYS` günden eski olan hisse (ör. borsadan çıkmış) ve oranı olmayan hisse sıralanmaz.
+- G-952: listede hem banka hem başka BIST hissesi varsa bankalar kendi aralarında sıralanır (`bank_groups`). Bankalar
+  enflasyon muhasebesi yapmaz, diğer şirketlerin çoğu yapar: kârları, özkaynakları ve büyümeleri aynı ölçüde değildir.
 - Maliyet (sabit, piyasaya göre, hacme göre), ölçüm para birimi ve nakit faizi varsayımları portföy hesabındaki
   yardımcılarla; açığa satış, ödünç ve tavan/taban kuralı yok (sadece alım, ayda bir işlem).
 """
@@ -34,7 +36,8 @@ from pydantic import BaseModel, Field
 
 import vela.data.fundamentals_pit as fundamentals_pit
 from vela.data import membership
-from vela.engine.factor import binomial_chance, equal_targets, rebalance_days, run_rebalanced, selections
+from vela.data.symbols import load_symbols
+from vela.engine.factor import binomial_chance, equal_targets, ranked, rebalance_days, run_rebalanced, selections
 from vela.engine.portfolio import align_closes
 from vela.metrics import finite_or_none
 from vela.research.evaluate import weekly_points
@@ -52,6 +55,38 @@ LOWER_IS_BETTER = {"fk", "pddd", "fd_favok", "borc_ozk"}  # ucuzluk ve borç: k�
 LOSS_EMPTY = {"fk", "fd_favok"}  # zarar (ya da negatif FAVÖK) varken oran yok
 FEW_PERIODS = 24
 STALE_DAYS = 10  # G-850: son verisi bundan eski hisse güncel sıralamaya girmez
+
+
+BANK = "Banka"  # sembol listesindeki sektör adı
+BANK_NOTE = ("Bankalar enflasyon muhasebesi yapmadığı için kendi aralarında sıralandı ({banks} banka, {others} diğer hisse); "
+             "iki grup yüzdelik yerle birleştirildi.")
+
+
+def bist_banks(symbols) -> set[str]:
+    catalog = load_symbols()
+    banks = catalog[(catalog["sector"] == BANK) & catalog["symbol"].str.upper().str.endswith(".IS")]
+    return set(banks["symbol"]) & set(symbols)
+
+
+def bank_groups(symbols) -> dict[str, str] | None:
+    """BIST bankaları → "Banka"; iki tarafta da en az iki hisse yoksa None (ayrı sıra kurulamaz)."""
+    banks = bist_banks(symbols)
+    others = [s for s in symbols if s.upper().endswith(".IS") and s not in banks]
+    return dict.fromkeys(sorted(banks), BANK) if min(len(banks), len(others)) >= 2 else None
+
+
+def bank_note(groups: dict[str, str] | None, symbols) -> list[str]:
+    symbols = set(symbols)
+    banks = len(symbols & set(groups or {}))
+    return [BANK_NOTE.format(banks=banks, others=len(symbols) - banks)] if banks and banks < len(symbols) else []
+
+
+def _bank_aware_selections(values: pd.DataFrame, members: pd.DataFrame, n: int, lower_better: bool,
+                           notes: list[str]) -> pd.DataFrame:
+    """Portföy testinin seçimleri: karışık BIST listesinde bankalar ayrı sıralanır ve `notes`a not eklenir."""
+    groups = bank_groups(values.columns)
+    notes += bank_note(groups, values.columns)
+    return selections(values, members, n, lower_better, groups)
 
 
 class FactorCurrent(BaseModel):
@@ -208,18 +243,19 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
                          "period": last_period(symbol, last.date()),  # oranın dayandığı son bilanço dönemi
                          "inputs": ratio_inputs(symbol, frame, body.factor)})  # G-871: oranın girdileri
         lower_better = direction == "dusuk"
-        rows.sort(key=lambda row: (row["value"] if lower_better else -row["value"], row["symbol"]))
-        for rank, row in enumerate(rows, 1):
-            row["rank"] = rank
-        names = [row["symbol"] for row in rows]
+        ratio = pd.Series({row["symbol"]: row["value"] for row in rows}, dtype=float)
+        groups = bank_groups(ratio.index)
+        names = ranked(ratio, lower_better, groups)
+        by_symbol = {row["symbol"]: row for row in rows}
+        rows = [{**by_symbol[name], "rank": rank, "group": (groups or {}).get(name)} for rank, name in enumerate(names, 1)]
         values = pd.DataFrame({row["symbol"]: [row["value"]] for row in rows}, index=[newest])
         closes = pd.DataFrame({row["symbol"]: [row["close"]] for row in rows}, index=[newest], dtype=float)
         data = data_summary(warnings, frames.keys(), closes, values)
         return {"factor": body.factor, "title": fundamentals_pit.RATIOS[body.factor][0],
                 "unit": fundamentals_pit.RATIOS[body.factor][1], "direction": direction, "n": body.n,
                 "universe": body.universe, "day": _day(newest), "rows": rows,
-                "best": names[:body.n], "worst": names[::-1][:body.n],
-                "missing": dict(sorted(missing.items())), "veri": data, "notes": data_notes(data)}
+                "best": names[:body.n], "worst": ranked(ratio, not lower_better, groups)[:body.n] if groups else names[::-1][:body.n],
+                "missing": dict(sorted(missing.items())), "veri": data, "notes": bank_note(groups, names) + data_notes(data)}
 
     @app.post("/api/strategy/factor")
     def strategy_factor(request: Request, body: FactorTest) -> dict:  # async değil: test sunucuyu bekletmesin
@@ -281,7 +317,7 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
                 series = frame[column].astype(float)
                 # Son işlem gününün değeri (o gün boşsa boş kalır: zarar eden şirketin eski F/K'sı taşınmaz).
                 values[symbol] = series.sort_index().reindex(days, method="ffill").to_numpy()
-        picks = selections(values, members, body.n, lower_better)
+        picks = _bank_aware_selections(values, members, body.n, lower_better, notes)
         ready = picks.index[picks["eligible"] >= body.n]
         if ready.empty:
             most = int(picks["eligible"].max()) if len(picks) else 0

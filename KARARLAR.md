@@ -531,3 +531,10 @@ Gözlemler:
 - Bir çeyrekte açılışların %40'ından fazlası o günün ya da dünkü kapanışın aynısıysa o çeyrekte işlem yapılmaz. Ölçüm: BIST hisselerinde 2000–2005 ve 2010–2013'te günlerin %60–96'sı kopya, 2015'ten sonra çoğunlukla sağlam; ^FTSE'de %95'i dünkü kapanış. Süzülmezse "düşük açılışta al" kuralı o günün kapanışını önceden bilir.
 - Saatli strateji ("açılıştan 1 saat sonra") eklenmedi: Yahoo saatlik veriyi 730 gün verir, tamamı final sınırından (29.11.2024) sonradır; geliştirme döneminde hiç veri yok.
 - Toplu test, çapraz test, takip, durum ve alarm bu stratejileri reddeder: pozisyonu kapanış pozisyonu sanıp sessizce yanlış sonuç verirlerdi.
+
+## 22.12: BIST bankaları listeden çıkarılmaz, ayrı sıralanıp yüzdelikle birleştirilir (G-952)
+
+- Neden: bankalar enflasyon muhasebesi yapmaz, diğer BIST şirketlerinin çoğu yapar; F/K, PD/DD ve büyüme aynı ölçü değildir. Bankaları çıkarmak listenin bir kısmını test dışı bırakırdı.
+- Yer = (sıra − 0,5) / gruptaki hisse; her grup en iyi ve en kötü listede kabaca payı kadar bulunur.
+- Sadece BIST ve sadece karışık listede geçerli; bütün finansal oranlara uygulanır.
+- Dolar/avro bilançolu 9 şirket (THYAO…) diğer hisselerle kalır. Büyümeleri nominaldir ve büyüme sıralamasında yukarıda çıkabilirler (açık konu).

@@ -6491,3 +6491,18 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Kapsam dışı:** Saatlik veriyle strateji testi (Yahoo saatlik veriyi 730 gün verir; tamamı final dönemine düşer), çapraz test, toplu test, takip ve alarmda bu zamanlar.
 
 **Örnek girdi → çıktı:** açılış 95, kapanış 98, `gun_ici` → o günün getirisi 98/95 − 1
+
+## [x] G-952: BIST bankaları faktör sıralamasında ayrı
+
+**Hedef:** Karışık bir BIST listesinde bankalar kendi aralarında sıralanır; enflasyon muhasebesi yapan şirketlerle doğrudan karşılaştırılmaz (Yağız 22.12, kart: "Hepsini sırayla düzelt", 4. adım).
+
+**Bitme şartı (test):** `tests/test_factor.py`, `tests/test_score.py`, `tests/test_factor_api.py`
+- İki grup kendi içinde sıralanır, yüzdelik yerle birleşir; her grup listede payı kadar yer alır.
+- Puanlamada sektörü küçük olan sanayi hissesinin temel puanı bankalardan etkilenmez; teknik puan ortaktır.
+- Bugünkü sıralama ve portföy testi notta banka ve diğer hisse sayısını yazar; sadece bankalardan oluşan listede ayırma yoktur.
+
+**Dokunulacak dosyalar:** `src/vela/engine/factor.py`, `src/vela/engine/score.py`, `src/vela/web/factor_api.py`, `src/vela/web/score_api.py`, `static/js/strategy-factor.js`, `i18n/*.json`, testler
+
+**Kapsam dışı:** THYAO gibi 9 şirketin nominal büyümesi, sigorta şirketleri, BIST dışı bankalar.
+
+**Örnek girdi → çıktı:** 2 ucuz banka + 8 hisse, en iyi 3 → önce B1, B2, S0; şimdi S0, S1, B1.
