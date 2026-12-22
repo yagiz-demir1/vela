@@ -6426,3 +6426,19 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Kapsam dışı:** CSS dosyaları, JS dosyaları, sayfanın başka bölümleri. Metin tek cümle olur; `<noscript>` içinde etiket (div, p) kullanılacaksa yeni sınıf adı verilmez (`tests/test_olu_css.py` sınıf bekçisi). Açılışta `<html lang>` ve `<title>` değişmez.
 
 **Örnek girdi → çıktı:** Tek `<p translate="no">` satırı: "Adiutorius needs JavaScript to be enabled in the browser." ("Vela" yazılmaz.)
+
+## [x] G-950: Enflasyon muhasebesi kullanmayan BIST şirketinin büyütülmüş yıllığı düzeltilir
+
+**Hedef:** THYAO, EREGL, PGSUS gibi enflasyon muhasebesi kullanmayan şirketlerde yıllık ve 4. çeyrek rakamları şirketin açıkladığı rakam olur (Yağız 22.12, kart: "Hepsini sırayla düzelt"; 4 adımın 1.si).
+
+**Bitme şartı (test):** `tests/test_fundamentals.py`
+- Dönem başı nakdi 3, 6 ve 9 ayda aynı olan şirkette 2024 ve 2025 yıllığı, 4. çeyreği ve bilançosu katsayısız gelir; ödenmiş sermaye değişmez.
+- Sonraki yılın çeyreği yoksa katsayı yıl içinden, çeyreği olmayan eski yılda sonraki yıldan bulunur.
+- Dönem başı nakdi her çeyrek büyüyen (enflasyon muhasebesi kullanan) şirketin rakamı değişmez.
+- Tek ara dönemi olan şirketin rakamı değişmez.
+
+**Dokunulacak dosyalar:** `src/vela/data/fundamentals.py`, `src/vela/data/fundamentals_pit.py`, `tests/test_fundamentals.py`
+
+**Kapsam dışı:** Çeyreklerin aynı ayın parasına çevrilmesi (2. adım), geçmiş testlerde o günkü para (3. adım), bankaların ayrı sıralanması (4. adım).
+
+**Örnek girdi → çıktı:** THYAO 2025: 12 ay satışı 1.187.816 mn, 1. çeyrek 2026 dönem başı nakdi 83.183, 2025 sonu nakdi 103.411 → katsayı 1,24317 → satış 955.472 mn.
