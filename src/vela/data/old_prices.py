@@ -7,8 +7,8 @@ Bu yüzden `CUTOVER`'dan önceki günler İş Yatırım'dan, sonrası Yahoo'dan 
 
 Akış (gece işi, `vela-veri`):
 - `python -m vela.data.old_prices --dir gece`: `HISTORY_FILE`'da olmayan BIST hisselerini indirir. Eski günler değişmez;
-  dosyadaki hisse sadece `REFRESH_DAYS` günden eskiyse yenilenir (yeni bedelli ya da bedelsiz sonrası ham kapanış için),
-  gecede en çok `REFRESH_LIMIT` hisse.
+  dosyadaki hisse `REFRESH_DAYS` günde bir yenilenir, gecede en çok `REFRESH_LIMIT` hisse. Son parçasının ham kapanışı
+  yanlış çıkan hisse (yeni bedelli ya da bedelsiz) öne alınır ve `URGENT_DAYS` sonra yenilenir.
 - `nightly`: Yahoo'dan gelen tabloyu olduğu gibi saklar (`fiyatlar.parquet`); veri paketi ve hizalı tablo `splice`
   uygulanmış fiyatlardan kurulur.
 
@@ -27,6 +27,7 @@ medyanıyla düzeltilir. Günlük fark (yuvarlama) düzeltilmez.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import http.client
 import json
 import sys
@@ -54,7 +55,8 @@ ROUNDING = 0.5001e-4  # düzeltilmiş kapanış dört basamağa yuvarlı
 RAW_STEP = 0.015  # ham kapanış oranı bu kadar değişince yeni parça başlar
 RAW_WINDOW, RAW_MIN_DAYS = 21, 10  # oranın ortalanmış medyanı; daha kısa parça sonraki parçaya katılır
 RAW_TOLERANCE = 0.02  # parçanın oranı 1'e bu kadar yakınsa ham kapanış doğru sayılır
-REFRESH_DAYS, REFRESH_LIMIT = 60, 5
+REFRESH_DAYS, REFRESH_LIMIT, URGENT_DAYS = 60, 5, 7
+SHORT_HISTORY_DAYS = 90  # yenileme saklanandan bu kadar geç başlıyorsa cevap eksiktir; saklanan kalır
 TIMEOUT, TRIES, WORKERS, BUDGET_MINUTES = 90, 3, 6, 25
 
 Fetch = Callable[[str], dict]
@@ -83,6 +85,8 @@ def precise_close(close: pd.Series, raw: pd.Series) -> pd.Series:
 
 def parse(payload: dict) -> pd.DataFrame:
     """İş Yatırım cevabı → tarih indeksli tablo (`COLUMNS`); kapanışı olmayan gün atılır, boş cevap boş tablodur."""
+    if not isinstance(payload, dict) or not isinstance(payload.get("value") or [], list):
+        raise ValueError("İş Yatırım cevabı beklenen biçimde değil")
     rows = pd.DataFrame(payload.get("value") or [])
     if rows.empty:
         return pd.DataFrame(columns=COLUMNS, index=pd.DatetimeIndex([]), dtype="float64")
@@ -92,6 +96,7 @@ def parse(payload: dict) -> pd.DataFrame:
     days = pd.to_datetime(rows["HGDG_TARIH"], format="%d-%m-%Y")
     data = rows[list(FIELDS)].apply(pd.to_numeric, errors="coerce").rename(columns=FIELDS)
     data.index = pd.DatetimeIndex(days)
+    data["raw_close"] = data["raw_close"].where(data["raw_close"] > 0)
     data["open"] = float("nan")
     data["volume"] = (data["turnover"] / data["vwap"].where(data["vwap"] > 0)).fillna(0.0)
     data = data.loc[(data["close"] > 0) & (data.index.dayofweek < 5), COLUMNS].astype("float64")
@@ -108,8 +113,8 @@ def splice(df: pd.DataFrame, old: pd.DataFrame | None, cutover: pd.Timestamp = C
     if old is None or old.empty or df.empty or old.index[0] >= cutover:
         return df
     common = df.index[df.index >= cutover].intersection(old.index)
-    ratio = (df.loc[common, "close"] / old.loc[common, "close"]).iloc[:MIN_COMMON]  # birleşme günündeki ölçek
-    ratio = ratio[(ratio > 0) & (ratio < float("inf"))]
+    ratio = df.loc[common, "close"] / old.loc[common, "close"]
+    ratio = ratio[(ratio > 0) & (ratio < float("inf"))].iloc[:MIN_COMMON]  # birleşme günündeki ölçek
     if len(ratio) < MIN_COMMON or ratio.quantile(0.9) / ratio.quantile(0.1) - 1 > MAX_SPREAD:
         return df
     before = old[old.index < cutover].reindex(columns=COLUMNS).copy()
@@ -138,35 +143,53 @@ def raw_ratio(ratio: pd.Series) -> pd.Series:
     for first, last in zip(starts, [*starts[1:], len(ratio)]):
         level = float(ratio.iloc[first:last].median())
         result.iloc[first:last] = level if abs(level - 1) > RAW_TOLERANCE else 1.0
+    # Serinin sonuna birkaç gün kala olan olayı ortalanmış medyan göremez: kendi oranı doğru olan son günler doğrudur.
+    tail = ratio.index[-(RAW_WINDOW // 2):]
+    result.loc[tail] = result.loc[tail].where((ratio.loc[tail] - 1).abs() > RAW_TOLERANCE, 1.0)
     return result
+
+
+def _raw_level(df: pd.DataFrame, old: pd.DataFrame) -> pd.Series | None:
+    """Ortak günlerde ham kapanışın katsayı hatası (`raw_ratio`); ortak gün azsa None."""
+    if "raw_close" not in df.columns:
+        return None
+    ratio = df["raw_close"] / old["raw_close"].where(old["raw_close"] > 0).reindex(df.index)
+    ratio = ratio[(ratio > 0) & (ratio < float("inf"))]
+    return raw_ratio(ratio) if len(ratio) >= MIN_COMMON else None
 
 
 def fix_raw(df: pd.DataFrame, old: pd.DataFrame | None) -> pd.DataFrame:
     """`df`'nin ham kapanışındaki kalıcı katsayı hatasını `old`'a göre düzeltir; hata yoksa `df` aynen döner."""
-    if old is None or old.empty or "raw_close" not in df.columns:
-        return df
-    ratio = df["raw_close"] / old["raw_close"].where(old["raw_close"] > 0).reindex(df.index)
-    ratio = ratio[(ratio > 0) & (ratio < float("inf"))]
-    if len(ratio) < MIN_COMMON:
-        return df
-    level = raw_ratio(ratio)
-    if (level == 1.0).all():
+    level = _raw_level(df, old) if old is not None and not old.empty else None
+    if level is None or (level == 1.0).all():
         return df
     # Kaynakta olmayan gün komşu parçadandır; `old`'un son gününden sonrası düzeltilmez.
     level = level.reindex(df.index).ffill().bfill().where(df.index <= old.index[-1], 1.0)
     return df.assign(raw_close=df["raw_close"] / level)
 
 
-def apply(prices: dict[str, pd.DataFrame], history: dict[str, pd.DataFrame]) -> tuple[dict[str, pd.DataFrame], list[str]]:
-    """(birleştirilmiş fiyatlar, değişen semboller); verilen sözlük değişmez."""
-    result, done = dict(prices), []
+def _version(before: pd.DataFrame, after: pd.DataFrame) -> str:
+    """Düzeltmenin sürümü: ikinci kaynaktan gelen günler ve ham kapanış katsayıları değişince değişir, yeni temettüde
+    (düzeltilmiş fiyatlar yeniden ölçeklenir) değişmez. Program önbelleğini buna göre yeniler."""
+    old_days = after.loc[after.index < CUTOVER, "raw_close"] if "raw_close" in after else pd.Series(dtype="float64")
+    digest = hashlib.sha256(pd.util.hash_pandas_object(old_days.round(4)).to_numpy().tobytes())
+    if "raw_close" in after:
+        level = (before["raw_close"] / after["raw_close"].reindex(before.index))[before.index >= CUTOVER].round(2)
+        steps = level[level != level.shift()].dropna()
+        digest.update(pd.util.hash_pandas_object(steps).to_numpy().tobytes())
+    return digest.hexdigest()[:12]
+
+
+def apply(prices: dict[str, pd.DataFrame], history: dict[str, pd.DataFrame]) -> tuple[dict[str, pd.DataFrame], dict[str, str]]:
+    """(birleştirilmiş fiyatlar, değişen semboller → düzeltmenin sürümü); verilen sözlük değişmez."""
+    result, done = dict(prices), {}
     for symbol, old in history.items():
         if symbol in prices:
             joined = splice(fix_raw(prices[symbol], old), old)
             if joined is not prices[symbol]:
                 result[symbol] = joined
-                done.append(symbol)
-    return result, sorted(done)
+                done[symbol] = _version(prices[symbol], joined)
+    return result, done
 
 
 def read(path: str | Path) -> dict[str, pd.DataFrame]:
@@ -183,9 +206,18 @@ def read(path: str | Path) -> dict[str, pd.DataFrame]:
     return result
 
 
-def write(path: str | Path, history: dict[str, pd.DataFrame]) -> None:
-    parts = [table.rename_axis("date").reset_index().assign(symbol=symbol) for symbol, table in sorted(history.items())]
-    long = pd.concat(parts, ignore_index=True)[["symbol", "date", *COLUMNS]]
+def read_checked(path: str | Path) -> dict[str, pd.Timestamp]:
+    """Hisse → kaynağa son sorulduğu gün."""
+    path = Path(path)
+    if not path.is_file():
+        return {}
+    return pd.read_parquet(path, columns=["symbol", "checked"]).groupby("symbol")["checked"].max().to_dict()
+
+
+def write(path: str | Path, history: dict[str, pd.DataFrame], checked: dict[str, pd.Timestamp]) -> None:
+    parts = [table.rename_axis("date").reset_index().assign(symbol=symbol, checked=checked[symbol])
+             for symbol, table in sorted(history.items())]
+    long = pd.concat(parts, ignore_index=True)[["symbol", "date", *COLUMNS, "checked"]]
     atomic_write_with(path, lambda temp: long.to_parquet(temp, index=False, compression="zstd"))
 
 
@@ -210,9 +242,22 @@ def download(symbol: str, today: pd.Timestamp, get: Fetch = _get, pause: float =
     raise AssertionError("ulaşılmaz")
 
 
+def _due(history: dict[str, pd.DataFrame], checked: dict[str, pd.Timestamp], prices: dict[str, pd.DataFrame],
+         today: pd.Timestamp) -> list[str]:
+    """Yenilenecek hisseler: önce son günlerinin ham kapanışı hâlâ yanlış olanlar, sonra en uzun süredir sorulmayanlar."""
+    due = []
+    for symbol, old in history.items():
+        age = (today - checked[symbol]).days
+        level = _raw_level(prices[symbol], old) if age > URGENT_DAYS and symbol in prices else None
+        urgent = level is not None and level.iloc[-1] != 1.0
+        if urgent or age > REFRESH_DAYS:
+            due.append((not urgent, checked[symbol], symbol))
+    return [symbol for *_, symbol in sorted(due)[:REFRESH_LIMIT]]
+
+
 def update(out_dir: str | Path, symbols: Iterable[str], today: pd.Timestamp, get: Fetch = _get, pause: float = 3.0,
-           clock: Callable[[], float] = time.monotonic) -> dict:
-    """Dosyada olmayan hisseleri indirir, en eskilerden birkaçını yeniler.
+           clock: Callable[[], float] = time.monotonic, prices: dict[str, pd.DataFrame] | None = None) -> dict:
+    """Dosyada olmayan hisseleri indirir, birkaçını yeniler (`_due`; `prices`: Yahoo'nun tabloları).
 
     Süre (`BUDGET_MINUTES`) dolunca kalanlar sonraki geceye kalır; indirilen saklanır. Yenilenemeyen hissenin eski
     kaydı durur.
@@ -220,9 +265,9 @@ def update(out_dir: str | Path, symbols: Iterable[str], today: pd.Timestamp, get
     path = Path(out_dir) / HISTORY_FILE
     symbols = sorted(set(symbols))
     history = {symbol: table for symbol, table in read(path).items() if symbol in symbols}
-    old = sorted((table.index[-1], symbol) for symbol, table in history.items()
-                 if (today - table.index[-1]).days > REFRESH_DAYS)
-    wanted = [s for s in symbols if s not in history] + [symbol for _, symbol in old[:REFRESH_LIMIT]]
+    checked = {symbol: day for symbol, day in read_checked(path).items() if symbol in history}
+    due = _due(history, checked, prices or {}, today)
+    wanted = [s for s in symbols if s not in history] + due
     stop = clock() + BUDGET_MINUTES * 60
 
     def one(symbol: str):
@@ -232,13 +277,18 @@ def update(out_dir: str | Path, symbols: Iterable[str], today: pd.Timestamp, get
             table = download(symbol, today, get, pause)
         except (OSError, http.client.HTTPException, ValueError) as error:
             return symbol, None, f"{type(error).__name__}: {error}"
-        return symbol, table, "" if len(table) else "kaynak boş döndü"
+        if table.empty:
+            return symbol, None, "kaynak boş döndü"
+        if symbol in history and table.index[0] > history[symbol].index[0] + pd.Timedelta(days=SHORT_HISTORY_DAYS):
+            return symbol, None, f"cevap eksik ({table.index[0]:%Y-%m-%d} başlıyor); saklanan korundu"
+        return symbol, table, ""
 
     with ThreadPoolExecutor(max_workers=WORKERS) as pool:
         results = list(pool.map(one, wanted))
     added = {symbol: table for symbol, table, note in results if not note}
-    if added:
-        write(path, history | added)
+    if added or due:  # sorulan ama yenilenemeyen hisse de sıranın sonuna geçer, ötekileri bekletmez
+        checked |= {symbol: today for symbol in [*added, *due]}
+        write(path, history | added, checked)
     return {"stored": len(history | added), "added": sorted(added),
             "failed": {symbol: note for symbol, _, note in results if note}}
 
@@ -247,11 +297,14 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="BIST hisselerinin eski fiyatlarını İş Yatırım'dan tamamlar.")
     parser.add_argument("--dir", default="gece", help=f"{HISTORY_FILE} klasörü")
     args = parser.parse_args(argv)
+    from vela.data import nightly
     from vela.data.symbols import load_symbols
 
     listed = load_symbols()  # endeksler (XU100…) Yahoo'da doğru: sadece hisseler
     stocks = set(listed.loc[(listed["asset_class"] == "hisse") & listed["symbol"].str.endswith(".IS"), "symbol"])
-    result = update(args.dir, stocks, pd.Timestamp.now(tz="UTC").tz_localize(None).normalize())
+    prices = nightly.read_prices(Path(args.dir) / nightly.PRICES_FILE, raw=True)
+    result = update(args.dir, stocks, pd.Timestamp.now(tz="UTC").tz_localize(None).normalize(),
+                    prices={symbol: df for symbol, df in prices.items() if symbol in stocks})
     print(f"Eski fiyat: {result['stored']} hisse, indirilen {len(result['added'])}")
     for symbol, note in result["failed"].items():
         print(f"- {symbol}: {note}")

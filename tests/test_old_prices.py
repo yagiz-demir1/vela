@@ -124,7 +124,8 @@ def test_update_downloads_only_missing_stocks_and_keeps_what_it_got(tmp_path):
 
 def test_update_refreshes_a_few_of_the_oldest_records(tmp_path):
     names = [f"S{i}.IS" for i in range(8)]
-    old_prices.write(tmp_path / old_prices.HISTORY_FILE, {n: old_prices.parse(payload()) for n in names})
+    old_prices.write(tmp_path / old_prices.HISTORY_FILE, {n: old_prices.parse(payload()) for n in names},
+                     {n: pd.Timestamp("2013-01-01") for n in names})
     asked = []
 
     def get(url):
@@ -142,7 +143,7 @@ def test_update_stops_asking_when_the_time_budget_is_spent(tmp_path):
 
 
 def nightly_folder(tmp_path):
-    old_prices.write(tmp_path / old_prices.HISTORY_FILE, {"AAA.IS": old_prices.parse(payload())})
+    old_prices.write(tmp_path / old_prices.HISTORY_FILE, {"AAA.IS": old_prices.parse(payload())}, {"AAA.IS": TODAY})
     df = yahoo()
 
     def fetch(symbol, start, end):
@@ -160,9 +161,9 @@ def test_nightly_stores_yahoo_as_is_but_pack_and_panel_get_the_spliced_prices(tm
     table = pd.read_parquet(tmp_path / "hizali.parquet")
     column = next(c for c in table.columns if "AAA.IS" in c)
     assert (table[column].dropna() > 0).all()
-    assert summary["eski_fiyat"] == ["AAA.IS"] and "Eski fiyat" in nightly.report(summary)
+    assert summary["eski_fiyat"] == {"symbols": ["AAA.IS"], "error": ""} and "Eski fiyat" in nightly.report(summary)
     manifest = json.loads((tmp_path / pack.PACK_DIR / pack.MANIFEST).read_text(encoding="utf-8"))
-    assert manifest["spliced"] == ["AAA.IS"]
+    assert list(manifest["spliced"]) == ["AAA.IS"]
 
 
 def test_new_dividend_after_the_pack_does_not_bring_the_broken_history_back(tmp_path):
@@ -194,9 +195,140 @@ def test_local_cache_from_before_the_fix_is_refreshed_once(tmp_path, monkeypatch
     old = loader.load_prices("AAA.IS", "2009-01-01", "2013-06-29", cache_dir=cache)
     assert (old["close"] == -1.0).any()  # paket yokken eski davranış
     spliced = old_prices.splice(df, old_prices.parse(payload()))
-    pack.write(pack_sync.default_dir(), {"AAA.IS": spliced}, TODAY, spliced=["AAA.IS"])
+    pack.write(pack_sync.default_dir(), {"AAA.IS": spliced}, TODAY, spliced={"AAA.IS": "v1"})
     calls.clear()
     new = loader.load_prices("AAA.IS", "2009-01-01", "2013-06-29", cache_dir=cache)
     assert (new["close"] > 0).all() and calls == []
     monkeypatch.setattr(pack_sync, "stored", lambda *args: pytest.fail("ikinci kez yenilenmemeli"))
     loader.load_prices("AAA.IS", "2009-01-01", "2013-06-29", cache_dir=cache)
+
+
+# --- inceleme bulguları (22.12) ---
+
+def test_parse_refuses_unexpected_answers_and_drops_zero_raw_prices():
+    for answer in (None, [], {"value": "bakım"}):
+        with pytest.raises(ValueError):
+            old_prices.parse(answer)
+    data = payload("2012-01-02", "2012-01-04")
+    data["value"][1]["HG_KAPANIS"] = 0
+    assert old_prices.parse(data)["raw_close"].isna().tolist() == [False, True, False]
+
+
+def test_one_invalid_close_does_not_prevent_the_splice():
+    df = yahoo()
+    df.loc[df.index[df.index >= CUTOVER][5], "close"] = 0.0
+    assert old_prices.splice(df, old_prices.parse(payload())) is not df
+
+
+def test_event_just_before_the_second_source_ends_does_not_spoil_the_last_days():
+    df, old = raw_pair([1.0])
+    wrong = df["raw_close"].where(df.index >= df.index[-4], df["raw_close"] * 11)
+    fixed = old_prices.fix_raw(df.assign(raw_close=wrong), old)
+    assert (fixed["raw_close"] / old["raw_close"] - 1).abs().max() < 0.01
+
+
+def test_halted_or_failing_stocks_do_not_block_the_refresh_queue(tmp_path):
+    names = [f"S{i}.IS" for i in range(8)]
+    path = tmp_path / old_prices.HISTORY_FILE
+    old_prices.write(path, {n: old_prices.parse(payload()) for n in names}, {n: pd.Timestamp("2013-01-01") for n in names})
+    asked = []
+
+    def get(url):
+        asked.append(url.split("hisse=")[1].split("&")[0])
+        if "S0" in url:
+            raise OSError("kapalı")
+        return payload()  # yeni gün yok: işlem durmuş
+
+    for _ in range(2):
+        old_prices.update(tmp_path, names, pd.Timestamp("2013-06-28"), get, pause=0)
+    assert set(asked) == {n[:-3] for n in names}
+
+
+def test_short_answer_does_not_replace_the_stored_history(tmp_path):
+    path = tmp_path / old_prices.HISTORY_FILE
+    old_prices.write(path, {"AAA.IS": old_prices.parse(payload())}, {"AAA.IS": pd.Timestamp("2012-12-31")})
+    result = old_prices.update(tmp_path, ["AAA.IS"], pd.Timestamp("2013-06-28"),
+                               lambda url: payload("2011-06-01", "2013-06-28"), pause=0)
+    assert "eksik" in result["failed"]["AAA.IS"]
+    assert old_prices.read(path)["AAA.IS"].index[0] == pd.Timestamp("2009-01-01")
+
+
+def test_stock_whose_recent_raw_close_is_wrong_is_refreshed_first():
+    df, old = raw_pair([1.0])
+    history = {"AAA.IS": old, "BBB.IS": old}
+    checked = {"AAA.IS": pd.Timestamp("2013-01-01"), "BBB.IS": pd.Timestamp("2013-12-20")}
+    prices = {"AAA.IS": df, "BBB.IS": df.assign(raw_close=df["raw_close"] * 5)}
+    assert old_prices._due(history, checked, prices, pd.Timestamp("2013-12-31")) == ["BBB.IS", "AAA.IS"]
+    assert old_prices._due(history, checked, prices, pd.Timestamp("2013-12-23")) == ["AAA.IS"]
+
+
+def test_correction_version_changes_with_the_correction_but_not_with_a_dividend():
+    df, old = yahoo(), old_prices.parse(payload())
+    prices = ["open", "high", "low", "close"]
+    version = old_prices.apply({"A": df}, {"A": old})[1]["A"]
+    dividend = df.assign(**{c: df[c] * 0.95 for c in prices})
+    assert old_prices.apply({"A": dividend}, {"A": old})[1]["A"] == version
+    wrong = df.assign(raw_close=df["raw_close"].where(df.index >= "2012-08-01", df["raw_close"] * 4))
+    assert old_prices.apply({"A": wrong}, {"A": old})[1]["A"] != version
+
+
+def test_broken_old_price_file_keeps_the_night_running_but_red(tmp_path):
+    (tmp_path / old_prices.HISTORY_FILE).write_bytes(b"yarim")
+    df = yahoo()
+    summary = nightly.prepare(tmp_path, ["AAA.IS"], fetch=lambda s, a, b: df[(df.index >= a) & (df.index < b)], today=TODAY)
+    assert summary["eski_fiyat"]["error"] and summary["paket"]["files"] and not summary["panel"]["error"]
+    assert nightly.exit_code(summary) == 1 and "HATA" in nightly.report(summary)
+
+
+def test_new_dividend_keeps_the_corrected_raw_close(tmp_path):
+    df = yahoo()
+    df["raw_close"] = df["raw_close"].where(df.index >= "2012-10-01", df["raw_close"] * 11)
+    used, versions = old_prices.apply({"AAA.IS": df}, {"AAA.IS": old_prices.parse(payload())})
+    pack.write(tmp_path, used, TODAY, versions)
+    fresh = df.assign(close=df["close"] * 0.9)
+    fetch = pack_sync.pack_first(lambda s, a, b: fresh[(fresh.index >= a) & (fresh.index < b)], tmp_path)
+    fresh.loc[pd.Timestamp("2013-07-01")] = fresh.iloc[-1]
+    out = fetch("AAA.IS", "2009-01-01", "2013-07-02")
+    assert out.loc["2012-03-01", "raw_close"] == pytest.approx(used["AAA.IS"].loc["2012-03-01", "raw_close"], rel=1e-4)
+
+
+def test_empty_answer_after_a_new_dividend_is_passed_on(tmp_path):
+    _, _ = nightly_folder(tmp_path)
+    tail = yahoo().iloc[[-1]].assign(close=1.0)
+    tail = pd.concat([tail, tail.set_axis(pd.to_datetime(["2013-07-01"]))])
+    fetch = pack_sync.pack_first(lambda s, a, b: tail if a > "2013" else pd.DataFrame(), tmp_path / pack.PACK_DIR)
+    assert fetch("AAA.IS", "2009-01-01", "2013-07-02").empty
+
+
+def test_partly_failed_sync_keeps_the_old_correction_list(tmp_path):
+    table = old_prices.parse(payload("2012-01-02", "2012-03-30"))
+    remote_dir, local = tmp_path / "uzak", tmp_path / "yerel"
+    remote, _ = pack.write(remote_dir, {"AAA.IS": table}, TODAY, {"AAA.IS": "v2"})
+    failed = []
+
+    def get(name, secret, accept):
+        if name.startswith("fiyat"):
+            raise OSError("zaman aşımı")
+        return (remote_dir / name).read_bytes()
+
+    local.mkdir()
+    pack_sync._sync_manifest(local, pack.MANIFEST, remote, {n: n for n in remote["files"]}, get, "", failed)
+    assert failed and pack_sync.spliced_version("AAA.IS", local) is None
+
+
+def test_refresh_does_not_drop_newer_cached_days_when_yahoo_is_down(tmp_path, monkeypatch):
+    df = yahoo()
+    monkeypatch.setattr("vela.data.loader._fetch_yfinance", lambda s, a, b: df[(df.index >= a) & (df.index < b)])
+    cache = str(tmp_path / "onbellek")
+    loader.load_prices("AAA.IS", "2009-01-01", "2013-06-29", cache_dir=cache)
+    behind = old_prices.splice(df, old_prices.parse(payload())).iloc[:-3]
+    pack.write(pack_sync.default_dir(), {"AAA.IS": behind}, TODAY, {"AAA.IS": "v1"})
+
+    def down(*args):
+        raise OSError("Yahoo kapalı")
+
+    monkeypatch.setattr("vela.data.loader._fetch_yfinance", down)
+    assert loader.load_prices("AAA.IS", "2009-01-01", "2013-06-29", cache_dir=cache).index[-1] == df.index[-1]
+    monkeypatch.setattr("vela.data.loader._fetch_yfinance", lambda s, a, b: df[(df.index >= a) & (df.index < b)])
+    healed = loader.load_prices("AAA.IS", "2009-01-01", "2013-06-29", cache_dir=cache)
+    assert (healed["close"] > 0).all() and healed.index[-1] == df.index[-1]

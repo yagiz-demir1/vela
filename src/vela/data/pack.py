@@ -136,10 +136,10 @@ def read_manifest(pack_dir: str | Path, name: str = MANIFEST) -> dict:
 
 
 def write(pack_dir: str | Path, prices: dict[str, pd.DataFrame], today: pd.Timestamp,
-          spliced: list[str] | None = None) -> tuple[dict, list[str]]:
+          spliced: dict[str, str] | None = None) -> tuple[dict, list[str]]:
     """Paketi yazar: (içerik listesi, yazılan dosyalar). İçeriği önceki listedekiyle aynı dosya yazılmaz.
 
-    `spliced`: eski günleri ikinci kaynaktan gelen semboller (G-990); listeye yazılır, program önbelleğini yeniler."""
+    `spliced`: ikinci kaynakla düzeltilen semboller → düzeltmenin sürümü (G-990); listeye yazılır, program önbelleğini yeniler."""
     pack_dir = Path(pack_dir)
     pack_dir.mkdir(parents=True, exist_ok=True)
     old = read_manifest(pack_dir)["files"]
@@ -157,7 +157,7 @@ def write(pack_dir: str | Path, prices: dict[str, pd.DataFrame], today: pd.Times
         written.append(name)
     manifest = {"version": VERSION, "date": pd.Timestamp(today).strftime("%Y-%m-%d"),
                 "symbols": len([s for s, df in prices.items() if not df.empty]), "files": entries,
-                "spliced": sorted(spliced or [])}
+                "spliced": spliced or {}}
     atomic_write_text(pack_dir / MANIFEST, json.dumps(manifest, ensure_ascii=False, indent=1, sort_keys=True),
                       newline="")
     return manifest, written

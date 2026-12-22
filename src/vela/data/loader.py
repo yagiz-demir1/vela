@@ -102,15 +102,15 @@ def _read_coverage(meta_path: Path, cached: pd.DataFrame) -> tuple[pd.Timestamp,
     return cached.index.min(), cached.index.max()
 
 
-def _read_spliced(meta_path: Path) -> bool:
-    """Önbellek, paketteki eski günler ikinci kaynaktan geldikten sonra mı yazıldı (G-990)?"""
-    return meta_path.exists() and bool(json.loads(meta_path.read_text(encoding="utf-8")).get("spliced"))
+def _read_spliced(meta_path: Path) -> str | None:
+    """Önbellek yazılırken paketteki düzeltmenin sürümü (G-990)."""
+    return json.loads(meta_path.read_text(encoding="utf-8")).get("spliced") if meta_path.exists() else None
 
 
-def _write_meta(meta_path: Path, start: pd.Timestamp, end: pd.Timestamp, spliced: bool) -> None:
+def _write_meta(meta_path: Path, start: pd.Timestamp, end: pd.Timestamp, spliced: str | None) -> None:
     meta = {"start": start.strftime("%Y-%m-%d"), "end": end.strftime("%Y-%m-%d")}
     if spliced:
-        meta["spliced"] = True
+        meta["spliced"] = spliced
     meta_path.write_text(json.dumps(meta), encoding="utf-8")
 
 
@@ -213,10 +213,10 @@ def load_prices(
     coverage = _read_coverage(meta_path, cached)
     if not cached["close"].notna().any():  # eksi fiyat (Nisan 2020 petrol) gerçek veridir, boş sayılmaz
         coverage = None  # G-909: boş önbellek "bu aralık indirildi" demek değildir (eski sürüm ağ hatasında yazıyordu)
-    # G-990: paketteki eski BIST günleri ikinci kaynaktan; önbellek ondan önce yazıldıysa (Yahoo'nun bozuk günleri)
+    # G-990: paketteki bazı semboller ikinci kaynakla düzeltilir; önbellek başka bir düzeltme sürümüyle yazıldıysa
     # bir kez yenilenir. Ölçek karşılaştırması bunu göremez: son günler aynıdır.
-    spliced = source is None and pack_sync.is_spliced(ticker)
-    outdated = spliced and not _read_spliced(meta_path)
+    spliced = pack_sync.spliced_version(ticker) if source is None else None
+    outdated = bool(spliced) and _read_spliced(meta_path) != spliced
     if (RAW_CLOSE not in cached.columns or outdated) and coverage is not None:
         # 11.12 öncesi önbellek düzeltilmemiş kapanışı tutmuyor: önbelleğin ve isteğin bütün aralığı bir kez baştan
         # indirilir. İndirilemezse (ağ yok) istek önbellekteyse eski veri döner, yazılmaz; sonraki çağrı yeniden dener.
@@ -230,7 +230,9 @@ def load_prices(
                     raise ValueError(f"{ticker} için veri boş döndü veya bulunamadı.") from None
                 return old
             raise
-        if not fresh.empty:
+        # Kaynak kapalıyken paket önbellekten geride olabilir: eldeki son günler silinmez, sonraki çağrı yeniden dener.
+        behind = outdated and not fresh.empty and fresh.index[-1] < cached.index[-1]
+        if not fresh.empty and not behind:
             cached, coverage = fresh, (span_start, span_end)
             Path(cache_dir).mkdir(parents=True, exist_ok=True)
             cached.to_csv(cache_path)
@@ -274,7 +276,8 @@ def load_prices(
     Path(cache_dir).mkdir(parents=True, exist_ok=True)
     if len(parts) > 1 or rescaled or coverage is None or not meta_path.exists():
         merged.to_csv(cache_path)
-        _write_meta(meta_path, new_start, new_end, spliced and (coverage is None or rescaled or _read_spliced(meta_path)))
+        _write_meta(meta_path, new_start, new_end,
+                    spliced if coverage is None or rescaled else _read_spliced(meta_path))
 
     # Bitiş günü hariç (yfinance ile aynı): sonuç önbelleğin geçmişine bağlı olmasın, hep aynı olsun.
     df = merged.loc[(merged.index >= req_start) & (merged.index < req_end)].copy()
