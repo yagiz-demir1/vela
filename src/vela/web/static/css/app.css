@@ -214,7 +214,8 @@ a:hover { color: var(--parlak); }
 .finansal-tablo td { font-variant-numeric: tabular-nums; font-size: 12px; }
 
 .alt-panel[hidden] { display: none; }
-.alt-panel { flex: 0 0 290px; display: flex; flex-direction: column; min-height: 0; border-top: 1px solid var(--kenar); }
+/* G-896: alçak açılır (grafiğe yer), üst kenarından sürüklenir (js/panel-height.js); küçük pencerede grafik kaybolmaz. */
+.alt-panel { position: relative; flex: 0 0 var(--alt-panel-yuksekligi, 230px); max-height: max(120px, calc(100vh - 330px)); display: flex; flex-direction: column; min-height: 0; border-top: 1px solid var(--kenar); }
 .alt-sekmeler { display: flex; align-items: center; gap: 4px; padding: 4px 10px; border-bottom: 1px solid var(--kenar); }
 .alt-sekme { padding: 7px 10px; color: var(--soluk); background: transparent; border: 0; border-bottom: 2px solid transparent; }
 .alt-sekme.secili { color: var(--parlak); border-bottom-color: var(--vurgu); font-weight: 600; }
@@ -256,6 +257,8 @@ a:hover { color: var(--parlak); }
 .dugme.birincil { color: var(--vurgu-yazi); background: var(--vurgu); border-color: var(--vurgu); font-weight: 600; }
 .dugme.birincil:not(:disabled):hover { color: var(--vurgu-yazi); background: var(--vurgu); border-color: var(--vurgu); filter: brightness(0.92); }
 .dugme.birincil:disabled { opacity: 0.6; cursor: progress; }
+.alt-panel-ayirici { position: absolute; top: -5px; left: 0; right: 0; height: 9px; z-index: 5; cursor: ns-resize; touch-action: none; }
+.alt-panel-ayirici:is(:hover, :focus-visible, :active) { background: linear-gradient(var(--vurgu), var(--vurgu)) center / 100% 2px no-repeat; outline: none; }
 .alt-icerik { flex: 1; min-height: 0; overflow: hidden; }
 .alt-icerik[hidden] { display: none; }
 .iki-kolon { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
