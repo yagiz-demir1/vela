@@ -153,8 +153,8 @@ def build_prompt(request: str, history: list[dict], count: int, conditions: str 
     guide = FORMAT.replace("{imports}", ", ".join(ALLOWED_IMPORTS)).replace("{forbidden}", ", ".join(FORBIDDEN_NAMES))
     return f"""Sen bir nicel strateji araştırmacısısın. Kullanıcının araştırma isteğine uygun, günlük veride işlem yapan
 alım-satım stratejileri yazıyorsun. Her strateji bir varlık evreninde eşit ağırlıklı portföy olarak, eşit ağırlıklı
-al-tut'la karşılaştırılır; sadece geliştirme döneminde test edilir. Çok deneme yapıldığı için sonuçlar deflated
-Sharpe ile düzeltilir: az sayıda, gerekçesi olan, birbirinden farklı fikirler dene; parametre ince ayarıyla aynı fikri
+al-tut'la karşılaştırılır; sadece geliştirme döneminde test edilir. Çok deneme yapıldığı için sonuçlar şans
+testiyle elenir: az sayıda, gerekçesi olan, birbirinden farklı fikirler dene; parametre ince ayarıyla aynı fikri
 tekrarlama.
 
 Araştırma isteği: {request}
@@ -231,7 +231,7 @@ class GeminiProposer:
                  search: bool = False, output_tokens: int | None = None, thinking: str | None = None,
                  tier: str | None = None, budget: float | None = None, clock=time.monotonic):
         if not keys.get("free"):
-            raise QuotaExhausted("Gemini anahtarı yok: anahtarlar.env dosyasına GEMINI_API_KEY yaz.")
+            raise QuotaExhausted("Gemini anahtarı yok: Ayarlar → Yapay zeka bölümünden gir.")
         self._strong = strong
         self._search = search
         self._grounding: dict = {}

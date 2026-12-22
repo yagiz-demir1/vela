@@ -4,7 +4,7 @@ sayıları bulalım"): yapay zekâsız aday kaynağı.
 Kodun `@strateji(..., parametreler={...})` sözlüğündeki sayı değerleri kullanıcının verdiği başlangıç:bitiş:adım
 aralıklarıyla değiştirilir; her kombinasyon ayrı bir aday koddur (değer koda yazılır, yorumlar ve geri kalan kod
 aynen kalır). Adaylar araştırma oturumunda Gemini ve şablon adaylarıyla aynı ölçülür (`vela.research.session`):
-sadece geliştirme dönemi, her kombinasyon bir deneme (kaynak "parametre"), deflated Sharpe bütün denemelerle.
+sadece geliştirme dönemi, her kombinasyon bir deneme (kaynak "parametre"), şans testi bütün denemelerle.
 
 - Sınırlar burada tek yerdedir (G-906): sayfa da buradan okur (`GET /api/research/param-limits`). Çok kombinasyon
   şans düzeltmesini sertleştirir: en iyi kombinasyonun "iyi" görünmesi şans olabilir; final ve çapraz test bu yüzden
