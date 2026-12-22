@@ -1129,6 +1129,7 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 /* G-906: süren aramanın göstergesi alt şeritte: üst çubuk dar pencerede ikinci satıra taşıp grafiği itmesin */
 .arama-gostergesi { margin-left: 14px; padding: 0 8px; color: var(--vurgu); background: transparent; border: 1px solid currentColor; border-radius: 4px; font: inherit; cursor: pointer; }
 .arama-gostergesi:hover { text-decoration: underline; }
+#parametre-araliklar .deger-sayisi.asim { color: var(--uyari-yazi); } /* G-904 */
 #arama-onayi-metni { margin: 0 0 10px; }
 .capraz-listeler { display: flex; gap: 8px; align-items: flex-start; margin-top: 6px; }
 .capraz-liste-secimi { display: flex; flex-wrap: wrap; gap: 4px 14px; }

@@ -7,9 +7,10 @@
 
 import {
   fetchSavedStrategies, fetchSavedStrategy, fetchResearchSessions, fetchResearch, startResearch, stopResearch,
-  postCodeParams, fetchParamLimits,
+  postCodeParams, fetchParamLimits, postParamSteps,
 } from './api.js';
 import { percent, decimal, isoDay } from './format.js';
+import { locale } from './i18n.js';
 import { $, element, messageRow } from './dom.js';
 import { bindPageButton, onPageChange, showPage } from './pages.js';
 import { getAssumptions } from './assumptions.js';
@@ -148,27 +149,55 @@ function confirmBigSearch() {
   });
 }
 
+/** G-904: "Adımı öner": sınırlara sığan en küçük adımları (sunucu hesaplar) alanlara yazar. */
+async function suggestSteps() {
+  const asked = chosenRanges();
+  let steps;
+  try {
+    ({ steps } = await postParamSteps(asked));
+  } catch (error) {
+    setStatus(error.message, 'hata');
+    return;
+  }
+  if (JSON.stringify(asked) !== JSON.stringify(chosenRanges())) return; // bu arada aralık değişti: üstüne yazılmaz
+  for (const [name, step] of Object.entries(steps)) {
+    $('parametre-araliklar').querySelector(`tr[data-param="${CSS.escape(name)}"] [data-alan="step"]`).value = String(step);
+  }
+  updateCount();
+}
+
+const number = (value) => value.toLocaleString(locale());
+
 function updateCount() {
   const maxValues = page.limits?.max_values ?? Infinity;
   const maxCombos = page.limits?.max_combos ?? Infinity;
   const ranges = chosenRanges();
   let total = Object.keys(ranges).length ? 1 : 0;
   let problem = '';
+  let crowded = false; // G-904: bir parametrenin değer sayısı sınırı aşıyor
   for (const row of $('parametre-araliklar').querySelectorAll('tbody tr[data-param]')) {
     const range = ranges[row.dataset.param];
     const count = range ? valueCount(range.start, range.stop, range.step) : 1;
-    row.querySelector('.deger-sayisi').textContent = range ? String(count) : 'sabit';
+    const cell = row.querySelector('.deger-sayisi');
+    cell.textContent = range ? String(count) : 'sabit';
+    cell.classList.toggle('asim', count > maxValues);
     if (!range) continue;
     if (count === 0) problem = `${row.dataset.param}: başlangıç bitişten küçük, adım sıfırdan büyük olmalı.`;
-    else if (count > maxValues) problem = `${row.dataset.param}: en çok ${maxValues} değer; adımı büyüt.`;
+    else if (count > maxValues) {
+      crowded = true;
+      const step = Number(((Math.floor((count - 1) / maxValues) + 1) * range.step).toPrecision(10));
+      cell.textContent = `${row.dataset.param}: ${number(count)} değer, en çok ${number(maxValues)}. Adım en az ${step} olmalı`;
+    }
     total *= count;
   }
   const label = $('parametre-sayi');
   if (problem) label.textContent = problem;
   else if (!total) label.textContent = page.code ? 'En az bir parametre işaretle.' : '';
-  else if (total > maxCombos) label.textContent = `Kombinasyon: ${total} (en çok ${maxCombos}): aralığı daralt ya da adımı büyüt.`;
+  else if (total > maxCombos) label.textContent = `Toplam ${number(total)} kombinasyon, en çok ${number(maxCombos)}.`;
+  else if (crowded) label.textContent = `Bir parametre en çok ${number(maxValues)} değer alabilir.`;
   else label.textContent = `Kombinasyon: ${total} (her biri bir deneme)`;
-  const valid = !problem && total > 0 && total <= maxCombos;
+  const valid = !problem && !crowded && total > 0 && total <= maxCombos;
+  $('parametre-adim-oner').hidden = Boolean(problem) || !(crowded || total > maxCombos);
   $('parametre-baslat').disabled = !valid;
   page.combos = valid ? total : 0;
   updateEstimate();
@@ -416,6 +445,7 @@ export function setupParamSearchPage({ getEditorCode }) {
     if (progress?.session_id === page.sessionId && page.data.session.status === 'calisiyor') renderStatus();
     else if (ended && page.data.session.status === 'calisiyor') refresh(); // bitti: son sonuçlar beklemeden
   });
+  $('parametre-adim-oner').addEventListener('click', suggestSteps);
   $('parametre-hepsi').addEventListener('click', () => { page.allRows = true; render(); });
   $('parametre-geri').addEventListener('click', () => showPage(null));
   $('parametre-strateji').addEventListener('change', chooseStrategy);

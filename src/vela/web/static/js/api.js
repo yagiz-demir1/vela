@@ -169,6 +169,7 @@ export const postCodeParams = (code) => sendJson('POST', '/api/research/params',
 export const fetchResearchSessions = () => getJson('/api/research/sessions');
 export const fetchResearch = (id) => getJson(`/api/research/${encodeURIComponent(id)}`);
 export const fetchResearchCandidate = (id) => getJson(`/api/research/candidates/${encodeURIComponent(id)}`); // G-906
+export const postParamSteps = (ranges) => sendJson('POST', '/api/research/param-steps', { ranges }); // G-904
 export const fetchParamLimits = () => getJson('/api/research/param-limits'); // G-906: sınırlar ve süre tahmini
 export const fetchActiveResearch = () => getJson('/api/research/active'); // G-906: süren oturumun ilerlemesi
 export const startResearch = (payload) => sendJson('POST', '/api/research/start', payload);

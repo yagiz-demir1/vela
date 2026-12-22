@@ -15,6 +15,7 @@ sadece geliştirme dönemi, her kombinasyon bir deneme (kaynak "parametre"), def
 import ast
 from functools import lru_cache
 from itertools import product
+from math import prod
 
 from vela.research.own_code import OwnCodeProposer
 from vela.ui.saved_strategies import decorator_calls
@@ -110,6 +111,39 @@ def range_values(start: float, stop: float, step: float) -> list[int | float]:
     whole = all(float(x).is_integer() for x in (start, stop, step))
     values = [start + i * step for i in range(count)]
     return [int(round(v)) for v in values] if whole else [round(v, 10) for v in values]
+
+
+def oner_adim(araliklar: dict[str, dict]) -> dict[str, int | float]:
+    """G-904: sınırlara (`MAX_VALUES`, `MAX_COMBOS`) sığan en küçük adımlar: `{ad: adım}`; sığanın adımı değişmez.
+
+    Yeni adım yazılan adımın tam katıdır (değerler yazılan ızgaranın üstünde kalır). Toplam aşılıyorsa her turda en çok
+    değeri olan parametre bir basamak seyreltilir (denge); sonda gereksiz büyüyen adım geri küçültülür. Geçersiz aralık →
+    ValueError.
+    """
+    spans, factor = {}, {}
+    for name, spec in araliklar.items():
+        start, stop, step = spec["start"], spec["stop"], spec["step"]
+        if step <= 0:
+            raise ValueError(f"{name}: Adım sıfırdan büyük olmalı.")
+        if start > stop:
+            raise ValueError(f"{name}: Başlangıç bitişten büyük olamaz.")
+        spans[name] = int((stop - start) / step + 1e-9)  # yazılan adımla aralık sayısı
+        factor[name] = spans[name] // MAX_VALUES + 1
+
+    def total() -> int:
+        return prod(spans[name] // factor[name] + 1 for name in spans)
+
+    while total() > MAX_COMBOS:
+        name = max(spans, key=lambda n: spans[n] // factor[n])
+        factor[name] = spans[name] // (spans[name] // factor[name]) + 1  # değer sayısını düşüren ilk kat
+    for name in spans:
+        while factor[name] > spans[name] // MAX_VALUES + 1:
+            factor[name] -= 1
+            if total() > MAX_COMBOS:
+                factor[name] += 1
+                break
+    steps = {name: factor[name] * araliklar[name]["step"] for name in spans}
+    return {name: int(step) if float(step).is_integer() else round(step, 10) for name, step in steps.items()}
 
 
 def grid_codes(code: str, ranges: dict[str, dict]) -> list[str]:

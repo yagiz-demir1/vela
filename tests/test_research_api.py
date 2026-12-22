@@ -483,3 +483,11 @@ def test_search_left_running_by_a_closed_app_is_shown_as_stopped(tmp_path):
         conn.execute("UPDATE research_sessions SET created_at = '2026-01-01T00:00:00+00:00' WHERE id = ?", (fresh,))
     data = real.get(f"/api/research/{fresh}").json()["session"]
     assert data["status"] == "durduruldu" and "kapandığı için" in data["message"]
+
+
+def test_step_suggestion_endpoint(tmp_path):
+    real = real_client(tmp_path)
+    answer = real.post("/api/research/param-steps", json={"ranges": {"n": {"start": 10, "stop": 1000, "step": 1}}})
+    assert answer.json() == {"steps": {"n": 5}}
+    bad = real.post("/api/research/param-steps", json={"ranges": {"n": {"start": 10, "stop": 1, "step": 1}}})
+    assert bad.status_code == 400 and "Başlangıç" in bad.json()["detail"]
