@@ -6521,4 +6521,4 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Kapsam dışı:** Sigortaların faktör sıralamasında ayrılması (listede 3 şirket).
 
-**Örnek girdi → çıktı:** THYAO son 12 ay satış büyümesi %40,9 → enflasyondan arındırılmış değer.
+**Örnek girdi → çıktı:** THYAO son 12 ay satış büyümesi %40,9 → %7,6.

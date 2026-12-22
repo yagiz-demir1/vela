@@ -112,6 +112,7 @@ RATIO_INPUTS = {
     "altman_z": ("donen_varlik", "kisa_borc", "birikmis_kar", "faaliyet_kari", "piyasa_degeri", "yukumluluk", "satis",
                  "toplam_varlik"),
 }
+GROWTH_RATIOS = ("satis_buyume", "kar_buyume")
 COLUMN_PREFIX = "fin_"
 COLUMNS = [COLUMN_PREFIX + name for name in RATIOS]
 
@@ -497,7 +498,8 @@ def state_at(records: list[dict], day: date, real_growth: bool = True) -> dict[s
         "flows": flows or {key: None for key in FLOWS}, "flow_end": flow_end,
         "balance": balance, "balance_end": shares_record["end"],
         "growth": {key: _growth((real_flows or {}).get(key), (real_base or {}).get(key)) for key in ("revenue", "net_income")},
-        "deflated": in_month is not None,
+        # Büyümenin iki yanı: arındırılmışsa ikisi de son dönemin parasıyla, değilse açıklanan rakamlar
+        "growth_of": (real_flows or {}, real_base or {}), "deflated": in_month is not None,
         "before": {"flows": growth_base or {}, "balance": balance_before},
     }
 
@@ -630,7 +632,8 @@ def coverage(records: list[dict]) -> dict[str, Any]:
             "basis": sorted({r["basis"] for r in records})}
 
 
-def inputs_on_last_bar(records: list[dict], prices: pd.DataFrame, price_scale: float | None = 1.0) -> dict[str, float | None]:
+def inputs_on_last_bar(records: list[dict], prices: pd.DataFrame, price_scale: float | None = 1.0,
+                       ratio: str | None = None) -> dict[str, float | None]:
     """G-871: son mumun günü bilinen kalemler (`INPUT_TITLES` adlarıyla); piyasa değeri `on_bars`'taki gibi. Ağa çıkmaz."""
     if prices.empty or not records:
         return {}
@@ -640,10 +643,9 @@ def inputs_on_last_bar(records: list[dict], prices: pd.DataFrame, price_scale: f
     state = state_at(records, last_day, real_growth=price_scale is not None)
     if state is None:
         return {}
-    flows, balance, before = state["flows"], state["balance"], state["before"]["flows"]
-    if state["deflated"]:  # G-953: bir yıl önceki rakam bugünkü parayla (büyüme ekrandaki iki girdiden çıksın)
-        before = {key: flows[key] / (1 + growth / 100) if growth not in (None, -100) and flows.get(key) is not None
-                  else before.get(key) for key, growth in state["growth"].items()}
+    flows, balance = state["flows"], state["balance"]
+    current, before = state["growth_of"]
+    shown = current if ratio in GROWTH_RATIOS else flows  # büyüme, ekrandaki iki girdiden çıksın (G-953)
     close = prices["close"].astype(float).to_numpy()
     mcap = None
     shares = balance.get("shares")
@@ -654,9 +656,9 @@ def inputs_on_last_bar(records: list[dict], prices: pd.DataFrame, price_scale: f
             mcap = float(raw[anchor[-1]] * shares * close[-1] / close[anchor[-1]])
     debt, cash = balance.get("total_debt"), balance.get("cash")
     return {
-        "piyasa_degeri": mcap, "net_kar": flows.get("net_income"), "ozkaynak": balance.get("equity"),
+        "piyasa_degeri": mcap, "net_kar": shown.get("net_income"), "ozkaynak": balance.get("equity"),
         "net_borc": (debt or 0.0) - (cash or 0.0) if debt is not None else None, "favok": flows.get("ebitda"),
-        "satis": flows.get("revenue"), "toplam_borc": debt, "onceki_satis": before.get("revenue"),
+        "satis": shown.get("revenue"), "toplam_borc": debt, "onceki_satis": before.get("revenue"),
         "onceki_net_kar": before.get("net_income"), "toplam_varlik": balance.get("total_assets"),
         "brut_kar": flows.get("gross_profit"), "serbest_nakit": flows.get("free_cash_flow"),
         "kar_buyume": state["growth"]["net_income"], "donen_varlik": balance.get("current_assets"),
@@ -671,7 +673,7 @@ def ratio_inputs(symbol: str, prices: pd.DataFrame, ratio: str, cache_dir: str |
     """G-871: oranın girdileri [{key, title, value}] (önbellekteki kayıttan, son mumda). Kayıt yoksa boş liste."""
     data = load(symbol, cache_dir=cache_dir, refresh=False)
     values = inputs_on_last_bar(data.get("records") or [], prices,
-                                price_scale(symbol, data.get("currency"), catalog_currency))
+                                price_scale(symbol, data.get("currency"), catalog_currency), ratio)
     return [{"key": key, "title": INPUT_TITLES[key], "value": values.get(key)} for key in RATIO_INPUTS[ratio]] \
         if values else []
 

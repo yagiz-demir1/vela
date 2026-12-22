@@ -212,8 +212,22 @@ def test_growth_stays_nominal_abroad_in_other_currencies_and_before_2022(cpi_202
 
 def test_shown_inputs_reproduce_the_deflated_growth(cpi_2024):
     prices = pd.DataFrame({"close": [10.0]}, index=pd.DatetimeIndex(["2026-12-01"]))
-    inputs = pit.inputs_on_last_bar(nominal_years(), prices)
-    assert inputs["satis"] / inputs["onceki_satis"] - 1 == pytest.approx(0.20)
+    inputs = pit.inputs_on_last_bar(nominal_years(), prices, ratio="satis_buyume")
+    assert (inputs["satis"], inputs["onceki_satis"]) == (pytest.approx(150.0), pytest.approx(125.0))
+
+
+def test_shown_inputs_when_the_deflated_total_changes_sign(cpi_2024):
+    """Eski çeyrekteki zarar enflasyonla büyür: nominal kâr artı, arındırılmış toplam eksi olabilir."""
+    blank = {key: None for key in pit.ROWS}
+    ends = ["2025-12-31", "2026-03-31", "2026-06-30", "2026-09-30"]
+    base = ["2024-12-31", "2025-03-31", "2025-06-30", "2025-09-30"]
+    records = [{"end": e, "kind": "Q", "available": "2026-11-20", "basis": "yasal_sure", "values": {**blank, "net_income": v}}
+               for e, v in [*zip(base, [10.0] * 4), *zip(ends, [-100.0, 40.0, 40.0, 40.0])]]
+    prices = pd.DataFrame({"close": [10.0]}, index=pd.DatetimeIndex(["2026-12-01"]))
+    inputs = pit.inputs_on_last_bar(records, prices, ratio="kar_buyume")
+    assert inputs["net_kar"] < 0 < inputs["onceki_net_kar"]
+    assert (inputs["net_kar"] / inputs["onceki_net_kar"] - 1) * 100 == pytest.approx(inputs["kar_buyume"])
+    assert pit.inputs_on_last_bar(records, prices, ratio="fk")["net_kar"] == pytest.approx(20.0)
 
 
 def test_financials_tab_deflates_growth_of_nominal_company(tmp_path, periods, monkeypatch):
