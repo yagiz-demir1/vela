@@ -67,8 +67,8 @@ def test_rows_can_be_added_removed_and_weights_must_be_complete(app):
 def test_tab_is_named_strategy_mix_not_portfolio(app):
     """10.12 (Yağız): Vela alım-satım platformu değil; sekmenin adı "Portföy" değil "Strateji karması"."""
     app.open()
-    assert app.page.text_content("#sekme-portfoy").strip() == "Strateji karması"  # 10.12: "Diğer ▾" menüsünde
+    assert app.page.text_content("#sekme-portfoy").strip() == "Strateji karması"
     app.strategy_tab("portfoy")
-    assert app.page.inner_text("#diger-sekmeler").startswith("Strateji karması")
+    assert app.page.get_attribute("#sekme-portfoy", "aria-selected") == "true"
     assert "Portföy" not in app.page.inner_text("#alt-portfoy")
     assert app.problems == []

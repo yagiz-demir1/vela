@@ -174,8 +174,8 @@ def test_chart_panel_has_no_sweep_tab_anymore(app):
     app.open()
     assert app.page.locator('[data-alt-sekme="param"]').count() == 0
     assert app.page.locator("#alt-param, #param-izgara, #param-tara").count() == 0
-    menu = app.page.eval_on_selector_all("#diger-menusu [data-alt-sekme]", "bs => bs.map(b => b.dataset.altSekme)")
-    assert menu == ["toplu", "portfoy"]  # 19.12: faktör testi Piyasa bakışına taşındı
+    menu = app.page.eval_on_selector_all(".sekme-seridi [data-alt-sekme]", "bs => bs.map(b => b.dataset.altSekme)")
+    assert menu == ["kod", "sonuc", "kayitli", "bugun", "toplu", "portfoy"]  # 19.12: faktör testi Piyasa bakışına taşındı
     assert app.problems == []
 
 
