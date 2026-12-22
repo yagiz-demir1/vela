@@ -199,7 +199,7 @@ def load_prices(
 
     cached = _read_cache_csv(cache_path) if cache_path.exists() else _normalize(None)
     coverage = _read_coverage(meta_path, cached)
-    if not len(_valid_days(cached)):
+    if not cached["close"].notna().any():  # eksi fiyat (Nisan 2020 petrol) gerçek veridir, boş sayılmaz
         coverage = None  # G-909: boş önbellek "bu aralık indirildi" demek değildir (eski sürüm ağ hatasında yazıyordu)
     if RAW_CLOSE not in cached.columns and coverage is not None:
         # 11.12 öncesi önbellek düzeltilmemiş kapanışı tutmuyor: önbelleğin ve isteğin bütün aralığı bir kez baştan

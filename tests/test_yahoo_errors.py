@@ -53,6 +53,36 @@ def test_unknown_symbol_is_an_empty_answer_not_a_network_error(monkeypatch, reas
     assert yahoo_errors.download("YOKBOYLE", start="2024-01-01").empty
 
 
+def test_network_error_behind_a_missing_timezone_is_found(monkeypatch):
+    """yfinance 1.8: ağ kesikken son satır "no timezone found"dur, asıl neden bir önceki satırdadır."""
+    def download(ticker, threads=True, **kwargs):
+        def work():
+            logging.getLogger("yfinance").error("Failed to get ticker '%s' reason: Could not resolve host", ticker)
+        if threads:  # varsayılan: ayrı iş parçacığı
+            worker = threading.Thread(target=work)
+            worker.start()
+            worker.join()
+        else:
+            work()
+        return failing_download(MISSING)(ticker)
+    monkeypatch.setattr("yfinance.download", download)
+    with pytest.raises(yahoo_errors.SourceError) as caught:
+        yahoo_errors.download("AAPL")
+    assert caught.value.kind == "network"
+
+
+def test_cached_negative_price_is_not_an_empty_cache(tmp_path):
+    asked = []
+
+    def oil(*args):
+        asked.append(args)
+        return frame("2020-04-20", 1).assign(open=-20.0, high=-10.0, low=-40.0, close=-37.63)
+
+    for _ in range(2):
+        assert load_prices("CL=F", "2020-04-20", "2020-04-21", source=oil, cache_dir=str(tmp_path))["close"].iloc[0] == -37.63
+    assert len(asked) == 1
+
+
 def test_logged_error_with_data_is_ignored(monkeypatch):
     monkeypatch.setattr("yfinance.download", failing_download(NETWORK, frame()))
     assert len(yahoo_errors.download("AAPL")) == 5

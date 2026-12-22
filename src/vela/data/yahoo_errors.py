@@ -66,13 +66,16 @@ def download(ticker: str, **options) -> pd.DataFrame:
     collector = _Collector()
     logger.addHandler(collector)
     try:
-        table = yf.download(ticker, progress=False, **options)
+        # threads=False: nedenler bu iş parçacığında yazılır, başka indirmelerinkiyle karışmaz (tek sembol, hız aynı).
+        table = yf.download(ticker, progress=False, threads=False, **options)
     finally:
         logger.removeHandler(collector)
     if table is not None and not table.empty:
         return table
     # Son satırlar sembolün nedenidir: "['AAPL']: ConnectionError(…)". Başlık ("1 Failed download:") neden değildir.
-    reasons = [line for line in collector.lines if line.lstrip().startswith("[")]
+    # Bazı yfinance sürümleri saat dilimini ağ yüzünden okuyamayınca sonda "no timezone found" der; asıl neden
+    # önceki "Failed to get ticker 'AAPL' reason: …" satırındadır.
+    reasons = [line for line in collector.lines if line.lstrip().startswith(("[", "Failed to get ticker"))]
     kinds = [error_kind(line) for line in reasons]
     kind = next((k for k in kinds if k), None)
     if kind:
