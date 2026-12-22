@@ -12,6 +12,7 @@ dayanır; program tek tek indirmek zorunda kalmaz.
   düzeltilmiş fiyatlar (programdaki `loader` ile aynı kaynak ve ayar). Temizlenmemiş: temizliği okuyan yapar.
 - `paket/`: programın indireceği veri paketi (`vela.data.pack`, G-620): yıl yıl ham fiyatlar, düzeltme çarpanları ve
   içerik listesi. Sadece içeriği değişen dosyalar yazılır.
+- `eski-fiyat.parquet` (varsa okunur, G-990): paket ve hizalı tablodaki BIST hisselerinin eski günleri buradandır.
 - `ozet.json`: her sembolün durumu, satır sayısı, ilk ve son günü, eskiyip eskimediği ve veri kalitesi notları
   (`vela.data.quality.clean_prices`). Veri uyarı paneli ve iş akışı özeti bunu okur.
 - `hizali.parquet`: her iş günü için o gün bilinen değerler (`vela.data.panel`, 2. parça).
@@ -37,7 +38,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from vela.data import pack
+from vela.data import old_prices, pack
 from vela.data.atomic import atomic_write_text, atomic_write_with
 from vela.data.quality import clean_prices
 
@@ -221,8 +222,10 @@ def run(out_dir: str | Path, symbols: Iterable[str], fetch: Fetch | None = None,
 
     prices = {symbol: df for symbol, df, _, _ in results}
     write_prices(out_dir / PRICES_FILE, prices)
-    pack_info = _write_pack(out_dir / pack.PACK_DIR, prices, today)
-    per_symbol = {symbol: _symbol_summary(df, status, note, today) for symbol, df, status, note in results}
+    # G-990: saklanan dosya Yahoo'nun verdiği gibi kalır (geçmiş değişti mi karşılaştırması ona dayanır).
+    used, spliced, old_error = _with_old_prices(out_dir, prices)
+    pack_info = _write_pack(out_dir / pack.PACK_DIR, used, today, spliced)
+    per_symbol = {symbol: _symbol_summary(used[symbol], status, note, today) for symbol, _, status, note in results}
     summary = {
         "date": today.strftime("%Y-%m-%d"),
         "counts": dict(Counter(info["status"] for info in per_symbol.values())),
@@ -230,15 +233,26 @@ def run(out_dir: str | Path, symbols: Iterable[str], fetch: Fetch | None = None,
         "stale": [s for s, info in per_symbol.items() if info["stale"]],
         "symbols": per_symbol,
         "paket": pack_info,
+        "eski_fiyat": {"symbols": sorted(spliced), "error": old_error},
     }
     atomic_write_text(out_dir / SUMMARY_FILE, json.dumps(summary, ensure_ascii=False, indent=1), newline="")
     return summary
 
 
-def _write_pack(pack_dir: Path, prices: dict[str, pd.DataFrame], today: pd.Timestamp) -> dict:
+def _with_old_prices(out_dir: str | Path, prices: dict[str, pd.DataFrame]
+                     ) -> tuple[dict[str, pd.DataFrame], dict[str, str], str]:
+    """(ikinci kaynakla düzeltilmiş fiyatlar, düzeltilen sembol → sürüm, hata). Dosya bozuksa Yahoo fiyatıyla sürer;
+    hata özette görünür ve iş akışını kırmızı yapar."""
+    try:
+        return *old_prices.apply(prices, old_prices.read(Path(out_dir) / old_prices.HISTORY_FILE)), ""
+    except Exception as error:
+        return prices, {}, f"{type(error).__name__}: {error}"
+
+
+def _write_pack(pack_dir: Path, prices: dict[str, pd.DataFrame], today: pd.Timestamp, spliced: dict[str, str]) -> dict:
     """Veri paketini yazar (G-620); hata fiyat dosyasını bekletmez, özette görünür ve iş akışını kırmızı yapar."""
     try:
-        manifest, written = pack.write(pack_dir, prices, today)
+        manifest, written = pack.write(pack_dir, prices, today, spliced)
     except Exception as error:
         return {"error": f"{type(error).__name__}: {error}", "files": 0, "written": []}
     return {"error": "", "files": len(manifest["files"]), "written": written,
@@ -250,7 +264,8 @@ def exit_code(summary: dict) -> int:
     aşıyor."""
     total = len(summary["symbols"])
     info = summary.get("panel", {})
-    if total == 0 or info.get("error") or info.get("warning") or summary.get("paket", {}).get("error"):
+    if total == 0 or info.get("error") or info.get("warning") or summary.get("paket", {}).get("error") \
+            or summary.get("eski_fiyat", {}).get("error"):
         return 1
     return 1 if len(summary["failed"]) / total > MAX_FAIL_SHARE else 0
 
@@ -273,6 +288,9 @@ def report(summary: dict) -> str:
         lines.append(f"Veri paketi: HATA {info['error']}" if info["error"] else
                      f"Veri paketi: {info['files']} dosya, {info['bytes'] / 1e6:.1f} MB; bu gece değişen: "
                      + (", ".join(info["written"]) or "yok"))
+    if any((info := summary.get("eski_fiyat", {})).values()):
+        lines.append(f"Eski fiyat (G-990): HATA {info['error']}" if info["error"] else
+                     f"Eski fiyat ikinci kaynaktan (G-990): {len(info['symbols'])} sembol")
     noted = [s for s, info in summary["symbols"].items() if info["quality"]]
     lines.append(f"Kalite notu olan sembol: {len(noted)}")
     if "panel" in summary:
@@ -328,7 +346,7 @@ def prepare(out_dir: str | Path, symbols: Iterable[str], *, fetch: Fetch | None 
                 rows = calendar.load(calendar_path)
             else:
                 warnings.append(f"takvim dosyası yok ({calendar_path}); olay sütunu yok")
-        prices = read_prices(Path(out_dir) / PRICES_FILE)
+        prices, _, _ = _with_old_prices(out_dir, read_prices(Path(out_dir) / PRICES_FILE))
         table = panel.build(prices, calendar_rows=rows, rates_dir=rates_dir, macro_dir=macro_dir)
         names = [item["name"] for item in external.available()]
         if len(table) and table[names].isna().all().all():
