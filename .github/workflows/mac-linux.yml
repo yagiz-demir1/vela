@@ -1,0 +1,36 @@
+name: Mac ve Linux açılışı
+
+# G-921: `araclar/mac_linux.sh` programı Mac'te ve Linux'ta kuruyor ve açıyor mu? Sunucu başlar, sayfa ve semboller
+# denenir, kapanır (`--test`). İkinci açılış paketleri yeniden kurmaz. Depo herkese açık: Mac makinesi de ücretsiz.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "araclar/mac_linux.sh"
+      - "requirements.txt"
+      - "pyproject.toml"
+      - "src/vela/web/masaustu.py"
+      - ".github/workflows/mac-linux.yml"
+
+jobs:
+  ac:
+    if: github.repository_owner == 'yagiz-demir1' && !endsWith(github.repository, '-yedek') # yedek deposunda çalışmaz
+    strategy:
+      fail-fast: false
+      matrix:
+        makine: [macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.makine }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: İlk açılış (kurulumla)
+        run: bash araclar/mac_linux.sh --test
+      - name: İkinci açılış (kurulumsuz)
+        run: |
+          bash araclar/mac_linux.sh --test | tee ikinci.txt
+          grep -q "TEST: tamam" ikinci.txt
+          if grep -q "Paketler kuruluyor" ikinci.txt; then echo "Paketler yeniden kuruldu"; exit 1; fi
