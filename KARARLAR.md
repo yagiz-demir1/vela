@@ -507,6 +507,13 @@ Gözlemler:
 - Katsayı TÜFE dosyasından değil iki raporun nakdinden alınır. Neden: hangi ayın endeksinin kullanıldığını bilmeye gerek kalmaz.
 - Ölçüm (22.12, 100 hisse): 9 şirket (BRSAN, BRYAT, ENKAI, EREGL, ISDMR, KORDS, PGSUS, TAVHL, THYAO); THYAO 2025 ve 2024 satışı şirketin açıkladığıyla aynı çıktı.
 
+## 22.12: Eşitlemenin kuralları (G-980)
+
+- Sayfa çizimin ve listenin tamamını değil, sadece değişikliği kaydeder. Neden: sayfa açıkken başka bilgisayardan gelen çizim ya da sembol, sayfa onu bilmediği için silinirdi.
+- Aynı kayıt iki yerde değiştiyse son eşitlenen kazanır; kaybeden değer `records.conflicts_path()` dosyasında durur. Alan alan birleştirme yok: kayıtlar küçük, karmaşıklığa değmez.
+- Eşitleme durumu hesap kimliğine bağlıdır. Hesap değişince hiçbir şey kendiliğinden gitmez; önce ne yapılacağı sorulur, yedek alınır. Neden: bir kişinin verisi başkasının hesabına karışmasın.
+- Buluttaki veri geriye dönmüşse (`sifirlandi` ya da son alınan sürüm artık yoksa) baştan birleştirilir, çakışmada bu bilgisayardaki kalır. Sınır: başka bilgisayarlar bulutu eski sürüm numarasının ötesine taşıdıktan sonra bağlanan bilgisayar bunu fark edemez; veritabanı yedekten döndürülürse bütün bilgisayarlar yeniden bağlanmalı.
+
 ## 22.12: BIST rakamları tek paraya hesap anında çevrilir (G-951)
 
 - Kayıtta rakam kaynaktan geldiği parayla durur, yanına para ayı (`money`) yazılır; çevirme `state_at` ve `_build` içinde yapılır. Neden: ilk görülen kayıt değişmez, sonraki yılın başka parayla gelen raporuyla karışmaz.

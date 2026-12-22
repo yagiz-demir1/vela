@@ -1,7 +1,7 @@
 // Sağ paneldeki listeler: hazır listeler (G-075) ve kendi listelerim (G-105). G-110'da app.js'den ayrıldı.
 
 import { buildLists, displayCode, userLists, chooseList, listNameError, orderSymbols } from './lists.js';
-import { fetchWatchlists, saveWatchlist, deleteWatchlist, fetchQuotes } from './api.js';
+import { fetchWatchlists, changeWatchlist, deleteWatchlist, fetchQuotes } from './api.js';
 import { formatPrice, priceDecimals, quoteChangeText, quoteChangeValue, tone } from './format.js';
 import { state } from './state.js';
 import { sortableRows } from './sortable.js';
@@ -39,9 +39,9 @@ async function reloadUserLists() {
 }
 
 /** Kullanıcı listesini kaydeder; hata olursa mesaj verir. Her durumda liste sunucudaki hâliyle yeniden çizilir. */
-async function storeUserList(name, symbols) {
+async function storeUserList(name, change) {
   try {
-    await saveWatchlist(name, symbols);
+    await changeWatchlist(name, change);
     return true;
   } catch (error) {
     setStatus(`Liste kaydedilemedi: ${error.message}`, true);
@@ -60,7 +60,7 @@ async function createUserList() {
   }
   const name = input.value.trim();
   try {
-    await saveWatchlist(name, []);
+    await changeWatchlist(name, { ekle: [] });
   } catch (failure) {
     setStatus(`Liste oluşturulamadı: ${failure.message}`, true);
     return;
@@ -90,7 +90,7 @@ function setupUserLists() {
       setStatus(`${displayCode(state.symbol)} zaten listede.`);
       return;
     }
-    storeUserList(list.name, [...symbols, state.symbol]);
+    storeUserList(list.name, { ekle: [state.symbol] });
   });
   $('listeyi-sil').addEventListener('click', async () => {
     const list = currentList();
@@ -237,7 +237,7 @@ export function renderSymbolList() {
       remove.textContent = '×';
       remove.title = 'Listeden çıkar';
       remove.addEventListener('click', () => {
-        storeUserList(list.name, list.symbols.map((s) => s.symbol).filter((s) => s !== item.symbol));
+        storeUserList(list.name, { cikar: [item.symbol] });
       });
       li.append(remove);
     }

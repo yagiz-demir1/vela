@@ -602,3 +602,50 @@ def test_volume_profile_row_count_can_be_changed(app):
     assert app.page.is_hidden("#cizim-satir")
     assert "rows" not in saved(app, count=3)[2]
     assert app.problems == []
+
+
+def test_open_chart_does_not_remove_drawings_that_arrived_meanwhile(app):
+    """G-980: sayfa açıkken (başka bilgisayardan) gelen çizim, burada çizince ya da silince kaybolmaz."""
+    from vela.ui.drawings import change_drawings
+
+    app.open()
+    wait_count(app, 0)
+    pick(app, "yatay")
+    click(app, 400, 200)
+    wait_count(app, 1)
+    [own] = saved(app, count=1)
+    change_drawings(SYMBOL, [{**own, "id": "uzaktan"}], [])
+    pick(app, "yatay")
+    click(app, 400, 120)
+    wait_count(app, 2)
+    assert {own["id"], "uzaktan"} < {drawing["id"] for drawing in saved(app, count=3)}
+    app.page.keyboard.press("Delete")  # son çizim seçili kalır
+    wait_count(app, 1)
+    assert {drawing["id"] for drawing in saved(app, count=2)} == {own["id"], "uzaktan"}
+    assert app.problems == []
+
+
+def test_drawing_before_the_saved_ones_are_loaded_does_not_delete_them(app):
+    """G-980: sembole geri dönünce kayıtlı çizimler okunamadıysa, o sırada çizilen onların yerine geçmez."""
+    def choose(symbol, legend):
+        app.page.fill("#sembol-ara", symbol)
+        app.page.press("#sembol-ara", "Enter")
+        app.wait_for_legend(legend)
+
+    app.open()
+    wait_count(app, 0)
+    symbol = app.page.evaluate("() => decodeURIComponent(location.hash.slice(1).split('/')[0])")
+    pick(app, "yatay")
+    click(app, 400, 200)
+    [own] = saved(app, symbol, count=1)
+    choose("GARAN", "GARAN.IS · ")
+    wait_count(app, 0)
+    fail = "**/api/drawings?*"
+    app.page.route(fail, lambda route: route.abort() if route.request.method == "GET" else route.continue_())
+    choose(symbol.removesuffix(".IS"), f"{symbol} · ")
+    app.page.wait_for_selector("#grafik[data-cizim-hatasi]")
+    pick(app, "yatay")
+    click(app, 400, 120)
+    wait_count(app, 1)
+    app.page.unroute(fail)
+    assert own["id"] in {drawing["id"] for drawing in saved(app, symbol, count=2)}
