@@ -1,0 +1,284 @@
+"""Yerel kayıt katmanı (G-940): bilgisayardaki dosyaları eşitlenebilir tek tek kayıtlar olarak gösterir. Ağa çıkmaz.
+
+Kayıt = (tür, anahtar) → değer:
+
+| tür   | anahtar                        | dosya                      |
+|-------|--------------------------------|----------------------------|
+| ayar  | `vela.tema` gibi arayüz ayarı  | `arayuz_ayarlari.json`     |
+| liste | izleme listesinin adı          | `izleme_listeleri.json`    |
+| cizim | sembol (`AAPL`, `AAPL@EUR`)    | `cizimler.json`            |
+
+Kurallar:
+- Program hep kendi dosyalarını okur ve yazar; onları yazan kod eşitlemeyi bilmez. Değişen kayıt, dosyanın şimdiki hâli
+  son eşitlenen hâlle (`veri/esitleme.json`: kaydın özeti ve buluttaki sürümü) karşılaştırılarak bulunur. Böylece
+  internetsizken ya da program çökünce de hiçbir değişiklik kaybolmaz; ayrı bir kuyruk yoktur.
+- Silme: silen kod bildirdiyse (`vela.data.deletions`). Bildirilmeden yok olan kayıt (kayıp ya da bozuk dosya) kayıptır:
+  buluttan silinmez, geri istenir.
+- Çakışma: kayıt iki tarafta da değiştiyse bu bilgisayardaki kalır (buluta son yazan o olur). Kayıt burada hiç
+  eşitlenmediyse (yeni bilgisayarın ilk açılış ayarları) buluttaki geçerlidir. Kaybeden değer iki durumda da
+  `esitleme_cakisma.jsonl`'a yazılır.
+- Uygulanamayan kayıt (yeni sürümün bilinmeyen türü ya da çizimi, bozuk yerel dosya) atılmaz; bekletilir, sonraki
+  uygulamada yeniden denenir. O sırada aynı kaydın yerel değişikliği gönderilmez (buluttakini görmeden ezerdi).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import threading
+from contextlib import AbstractContextManager
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any, Callable
+
+from vela.data.atomic import atomic_write_text
+from vela.data.deletions import deleted_keys, update_deleted
+from vela.ui import drawings, watchlists
+from vela.web import ui_settings_api as settings
+
+DEFAULT_PATH = Path("veri") / "esitleme.json"
+MAX_RECORD_BYTES = 128 * 1024  # bundan büyük kayıt gönderilmez (veritabanı da reddeder)
+MAX_CONFLICTS = 200  # çakışma kaydında tutulan son satır sayısı
+# Bilgisayara özel ayarlar ve (ayrı onay isteyen) kod taslakları eşitlenmez.
+LOCAL_SETTINGS = {
+    "vela.acilis.son",  # son kalınan ekran: her sembol değişiminde yazılır
+    "vela.altPanelYuksekligi",  # ekran boyuna bağlı
+    "vela.rehber",
+    "vela.strateji.kod",
+    "vela.arastirma.kod",
+}
+_LOCK = threading.RLock()
+
+
+@dataclass(frozen=True)
+class Change:
+    """Buluta gönderilecek kayıt. `version`: bu bilgisayarın son gördüğü bulut sürümü (0: hiç eşitlenmedi)."""
+
+    kind: str
+    key: str
+    value: Any  # silindiyse None
+    deleted: bool
+    version: int
+
+
+@dataclass(frozen=True)
+class RemoteRecord:
+    """Buluttan gelen kayıt."""
+
+    kind: str
+    key: str
+    value: Any
+    deleted: bool
+    version: int
+
+
+@dataclass(frozen=True)
+class Pending:
+    """`changes`: gönderilecekler; `too_large`: sınırı aşanlar; `lost`: silinmeden yok olanlar (buluttan geri istenir)."""
+
+    changes: list[Change]
+    too_large: list[tuple[str, str]]
+    lost: list[tuple[str, str]]
+
+
+@dataclass(frozen=True)
+class _Store:
+    path: Callable[[], Path]
+    lock: AbstractContextManager
+    check: Callable[[str, Any], Any]  # gelen değeri denetler, tek biçime getirir; hatalıysa ValueError
+    synced: Callable[[str], bool] = lambda key: True
+
+
+def _check_setting(key: str, value: Any) -> str:
+    if not key.startswith(settings.PREFIX) or not isinstance(value, str):
+        raise ValueError(f"Geçersiz ayar: {key}")
+    return value
+
+
+def _check_watchlist(key: str, value: Any) -> list[str]:
+    if not key.strip() or key in watchlists.BUILTIN:
+        raise ValueError(f"Geçersiz liste adı: {key!r}")
+    if not isinstance(value, list) or not all(isinstance(symbol, str) for symbol in value):
+        raise ValueError(f"Liste sembollerden oluşmalı: {key}")
+    return value
+
+
+STORES = {
+    "ayar": _Store(settings.settings_path, settings.LOCK, _check_setting, lambda key: key not in LOCAL_SETTINGS),
+    "liste": _Store(watchlists.lists_path, watchlists.LOCK, _check_watchlist),
+    "cizim": _Store(drawings.drawings_path, drawings.LOCK, lambda key, value: drawings.validate_drawings(value)),
+}
+
+
+def _state_path() -> Path:
+    return Path(os.environ.get("VELA_ESITLEME_DOSYASI") or DEFAULT_PATH)
+
+
+def conflicts_path() -> Path:
+    return _state_path().with_name("esitleme_cakisma.jsonl")
+
+
+def _read_state() -> dict[str, Any]:
+    """{"kayitlar": {tür: {anahtar: [özet ya da null (silindi), sürüm]}}, "bekleyen": [uygulanamayan kayıtlar]}"""
+    try:
+        state = json.loads(_state_path().read_text(encoding="utf-8"))
+        return {"kayitlar": dict(state["kayitlar"]), "bekleyen": list(state["bekleyen"])}
+    except (OSError, ValueError, KeyError, TypeError):
+        return {"kayitlar": {}, "bekleyen": []}
+
+
+def _write_state(state: dict[str, Any]) -> None:
+    atomic_write_text(_state_path(), json.dumps(state, ensure_ascii=False, sort_keys=True))
+
+
+def _text(value: Any) -> str:
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+def _digest(value: Any) -> str:
+    return hashlib.sha256(_text(value).encode()).hexdigest()
+
+
+def _read_file(store: _Store) -> dict[str, Any] | None:
+    """Dosyanın kayıtları; dosya yoksa None. Bozuk ya da okunamayan dosya → ValueError."""
+    try:
+        data = json.loads(store.path().read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None
+    except OSError as exc:
+        raise ValueError(f"Dosya okunamadı: {store.path().name}") from exc
+    if not isinstance(data, dict):
+        raise ValueError(f"Dosya bozuk: {store.path().name}")
+    return data
+
+
+def pending_changes() -> Pending:
+    """Son eşitlemeden beri bu bilgisayarda değişen kayıtlar."""
+    result = Pending([], [], [])
+    with _LOCK:
+        state = _read_state()
+        waiting = {(row[0], row[1]) for row in state["bekleyen"]}
+        for kind, store in STORES.items():
+            with store.lock:  # Windows'ta okunan dosyanın yerine yenisi konamaz
+                try:
+                    data = _read_file(store) or {}
+                except ValueError:
+                    continue  # bozuk dosya: kullanıcı ya da yedek düzeltene kadar dokunulmaz
+                deleted = deleted_keys(kind)
+                if back := deleted & data.keys():  # yedekten geri gelmiş: artık silinmiş sayılmaz
+                    update_deleted(kind, removed=back)
+            known = state["kayitlar"].get(kind, {})
+            for key, value in sorted(data.items()):
+                digest, version = known.get(key, (None, 0))
+                if not store.synced(key) or (kind, key) in waiting or _digest(value) == digest:
+                    continue
+                if len(_text(value).encode()) > MAX_RECORD_BYTES:
+                    result.too_large.append((kind, key))
+                else:
+                    result.changes.append(Change(kind, key, value, False, version))
+            for key, (digest, version) in sorted(known.items()):
+                if digest is None or key in data or (kind, key) in waiting:
+                    continue
+                if key in deleted:
+                    result.changes.append(Change(kind, key, None, True, version))
+                else:
+                    result.lost.append((kind, key))
+    return result
+
+
+def mark_synced(sent: list[tuple[Change, int]]) -> None:
+    """Bulutun kabul ettiği değişiklikler ve aldıkları sürüm. Gönderirken yeniden değişen kayıt beklemede kalır."""
+    with _LOCK:
+        state = _read_state()
+        for change, version in sent:
+            known = state["kayitlar"].setdefault(change.kind, {})
+            if version <= known.get(change.key, (None, 0))[1]:
+                continue  # onay gecikti; bu arada daha yeni bulut sürümü uygulandı
+            known[change.key] = [None if change.deleted else _digest(change.value), version]
+            if change.deleted:
+                update_deleted(change.kind, removed=[change.key])
+        _write_state(state)
+
+
+def apply_remote(records: list[RemoteRecord]) -> dict[str, list[tuple[str, str]]]:
+    """Buluttan gelen kayıtları dosyalara yazar. Döner: (tür, anahtar) listeleri: uygulanan, cakisan, bekleyen."""
+    applied: list[tuple[str, str]] = []
+    conflicts: list[dict[str, Any]] = []
+    waiting: list[RemoteRecord] = []
+    with _LOCK:
+        state = _read_state()
+        newest: dict[tuple[str, str], RemoteRecord] = {}
+        for record in [*(RemoteRecord(*row) for row in state["bekleyen"]), *records]:
+            old = newest.get((record.kind, record.key))
+            if old is None or record.version > old.version:
+                newest[record.kind, record.key] = record
+        for kind in dict.fromkeys(record.kind for record in newest.values()):
+            group = [record for record in newest.values() if record.kind == kind]
+            if kind not in STORES:
+                waiting += group
+                continue
+            _apply_kind(kind, group, state["kayitlar"].setdefault(kind, {}), applied, conflicts, waiting)
+        state["bekleyen"] = [[r.kind, r.key, r.value, r.deleted, r.version] for r in waiting]
+        _write_state(state)  # en son: yarıda kalırsa kayıtlar yeniden gelir, aynı değer iki kez yazılmış olur
+    return {"uygulanan": applied, "cakisan": [(row["tur"], row["anahtar"]) for row in conflicts],
+            "bekleyen": [(record.kind, record.key) for record in waiting]}
+
+
+def _apply_kind(kind: str, group: list[RemoteRecord], known: dict[str, list], applied: list[tuple[str, str]],
+                conflicts: list[dict[str, Any]], waiting: list[RemoteRecord]) -> None:
+    store = STORES[kind]
+    with store.lock:
+        try:
+            data = _read_file(store) or {}
+        except ValueError:
+            waiting += group
+            return
+        deleted = deleted_keys(kind)
+        written: list[str] = []
+        losers: list[dict[str, Any]] = []
+        for record in group:
+            key = record.key
+            old_digest, old_version = known.get(key, (None, 0))
+            lost = old_digest is not None and key not in data and key not in deleted
+            if not store.synced(key) or record.version < old_version or (record.version == old_version and not lost):
+                continue
+            try:
+                value = None if record.deleted else store.check(key, record.value)
+            except (ValueError, TypeError, OverflowError):
+                waiting.append(record)
+                continue
+            digest = None if record.deleted else _digest(value)
+            local = _digest(data[key]) if key in data else None
+            known[key] = [digest, record.version]
+            if local == digest:
+                continue
+            if local != old_digest and not lost:
+                keep_local = old_version > 0
+                losers.append({"zaman": datetime.now(UTC).isoformat(timespec="seconds"), "tur": kind, "anahtar": key,
+                               "kaybeden": "bulut" if keep_local else "bilgisayar", "surum": record.version,
+                               "deger": record.value if keep_local else data[key]})
+                if keep_local:
+                    continue
+            written.append(key)
+            if value is None:
+                data.pop(key, None)
+            else:
+                data[key] = value
+        _log_conflicts(losers)  # dosyadan önce: ezilen değer önce saklanır
+        conflicts += losers
+        if written:
+            atomic_write_text(store.path(), json.dumps(data, ensure_ascii=False, indent=1))
+            update_deleted(kind, removed=written)
+            applied += [(kind, key) for key in written]
+
+
+def _log_conflicts(rows: list[dict[str, Any]]) -> None:
+    if not rows:
+        return
+    path = conflicts_path()
+    # splitlines değil: metindeki U+2028 gibi işaretler satırı bölmesin.
+    lines = path.read_text(encoding="utf-8").rstrip("\n").split("\n") if path.is_file() else []
+    lines += [json.dumps(row, ensure_ascii=False) for row in rows]
+    atomic_write_text(path, "\n".join(lines[-MAX_CONFLICTS:]) + "\n")

@@ -27,6 +27,7 @@ import re
 import threading
 from pathlib import Path
 from vela.data.atomic import atomic_write_text
+from vela.data.deletions import update_deleted
 
 DEFAULT_PATH = Path("veri") / "cizimler.json"
 POINT_COUNTS = {"trend": 2, "yatay": 1, "fib": 2, "olcum": 2, "dikdortgen": 2, "kanal": 3, "metin": 1,
@@ -43,15 +44,15 @@ MAX_TEXT = 200
 MAX_DRAWINGS = 500
 MAX_ID_LENGTH = 64
 _COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
-_LOCK = threading.Lock()  # aynı anda iki kayıt dosyayı bozmasın (oku-değiştir-yaz)
+LOCK = threading.Lock()  # aynı anda iki kayıt dosyayı bozmasın (oku-değiştir-yaz)
 
 
-def _path() -> Path:
+def drawings_path() -> Path:
     return Path(os.environ.get("VELA_CIZIM_DOSYASI") or DEFAULT_PATH)
 
 
 def _read_all() -> dict[str, list[dict]]:
-    path = _path()
+    path = drawings_path()
     if not path.exists():
         return {}
     try:
@@ -63,7 +64,7 @@ def _read_all() -> dict[str, list[dict]]:
 
 def _write_all(data: dict[str, list[dict]]) -> None:
     """Atomik kayıt: geçici dosyaya yazılır, sonra adı değiştirilir (yarım dosya kalmaz)."""
-    path = _path()
+    path = drawings_path()
     atomic_write_text(path, json.dumps(data, ensure_ascii=False, indent=1))
 
 
@@ -138,11 +139,8 @@ def load_drawings(symbol: str) -> list[dict]:
     return drawings if isinstance(drawings, list) else []
 
 
-def save_drawings(symbol: str, drawings: list) -> list[dict]:
-    """Sembolün bütün çizimlerini yazar ve kaydedilen hâlini döndürür; boş liste sembolü dosyadan siler.
-
-    Hatalı çizim, tekrar eden kimlik ya da MAX_DRAWINGS'ten fazla çizim → ValueError (hiçbir şey yazılmaz).
-    """
+def validate_drawings(drawings) -> list[dict]:
+    """Bir sembolün çizimleri. Hatalı çizim, tekrar eden kimlik ya da MAX_DRAWINGS'ten fazla çizim → ValueError."""
     if not isinstance(drawings, list):
         raise ValueError("Çizimler bir liste olmalı.")
     if len(drawings) > MAX_DRAWINGS:
@@ -151,11 +149,21 @@ def save_drawings(symbol: str, drawings: list) -> list[dict]:
     ids = [drawing["id"] for drawing in clean]
     if len(set(ids)) != len(ids):
         raise ValueError("Çizim kimlikleri tekrar edemez.")
-    with _LOCK:
+    return clean
+
+
+def save_drawings(symbol: str, drawings: list) -> list[dict]:
+    """Sembolün bütün çizimlerini yazar ve kaydedilen hâlini döndürür; boş liste sembolü dosyadan siler.
+
+    Hatalı çizim (`validate_drawings`) → ValueError (hiçbir şey yazılmaz).
+    """
+    clean = validate_drawings(drawings)
+    with LOCK:
         data = _read_all()
         if clean:
             data[symbol] = clean
-        else:
-            data.pop(symbol, None)
+            update_deleted("cizim", removed=[symbol])
+        elif data.pop(symbol, None) is not None:
+            update_deleted("cizim", added=[symbol])
         _write_all(data)
     return clean

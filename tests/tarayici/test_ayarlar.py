@@ -113,6 +113,7 @@ def test_about_shows_version_and_checks_for_updates(app):
 
 def test_data_section_shows_last_update_and_refreshes_now(app):
     app.open()  # grafik açılınca THYAO.IS depoya yazılır
+    app.page.wait_for_load_state("networkidle")  # listenin fiyatları da depoya yazılsın: sayı okunurken artmasın
     app.page.click("#ayarlar")
     open_section(app, "veri")
     app.page.wait_for_function("() => document.getElementById('ayarlar-veri-durum').innerText.includes('Son güncelleme')")
