@@ -91,6 +91,11 @@ export function fetchStrategyPeriods(symbol) {
   return getJson(`/api/strategy/periods?${new URLSearchParams({ symbol })}`);
 }
 
+export function fetchFinalLooks() {
+  // G-912: final dönemine şimdiye kadar kaç kez bakıldığı ve uyarı sınırı
+  return getJson('/api/strategy/final-looks');
+}
+
 export async function postStrategyTest(payload) {
   // G-095: kod çalıştıran istek JSON olmalı (G-094 güvenlik kuralı); hata mesajı sunucunun Türkçe metnidir.
   const response = await request('/api/strategy/test', {

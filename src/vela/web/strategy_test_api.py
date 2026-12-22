@@ -1,6 +1,7 @@
 """Strateji testi (G-094): ekranda yazılan Python stratejisi seçili sembolün günlük verisinde.
 
 - `GET /api/strategy/periods`: sembolün varsayılan geliştirme ve final dönemleri (G-395).
+- `GET /api/strategy/final-looks`: final dönemine kaç kez bakıldığı (G-912).
 - `POST /api/strategy/test`: test; kod çalıştıran istek sadece kendi sayfamızdan (`check_own_page`, KARARLAR 29.11).
   Test sabit final sınırına uyar: varsayılan geliştirme dönemi, istenirse final dönemi (G-095).
 
@@ -73,6 +74,9 @@ class StrategyTest(BaseModel):
 # Strateji testinin dönemleri (G-095): geliştirme (varsayılan) ve final (ayrılmış dönem, G-045).
 PERIODS = ("gelistirme", "final")
 PERIOD_NAMES = {"gelistirme": "geliştirme", "final": "final"}
+# G-912: final dönemine en az bu kadar bakıldıysa (ekran, toplu test ve araştırma birlikte) test öncesi uyarı güçlenir.
+# Ayrılmış veri ancak az bakılırsa "görülmemiş" sayılır; 10, tek tek bakışların gözle izlenebildiği bir sınır.
+FINAL_LOOK_LIMIT = 10
 
 
 def sharpe_summary(equity: pd.Series, benchmark: pd.Series, deposit: bool = False) -> dict | None:
@@ -189,6 +193,11 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
 
         return {"symbol": symbol, "development": span(development), "final": span(final),
                 "cutoff": period_boundary(cutoff, final)}
+
+    @app.get("/api/strategy/final-looks")
+    def final_looks() -> dict:
+        """G-912: final dönemine şimdiye kadar kaç kez bakıldı (bütün kaynaklar) ve uyarı sınırı."""
+        return {"count": count_trials(results_db, "final"), "limit": FINAL_LOOK_LIMIT}
 
     @app.post("/api/strategy/test")
     def strategy_test(request: Request, body: StrategyTest) -> dict:  # async değil: test sunucuyu bekletmesin
