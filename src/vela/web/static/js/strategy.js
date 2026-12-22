@@ -7,6 +7,7 @@
 import { createChart, LineSeries } from '../vendor/lightweight-charts.standalone.production.mjs';
 import {
   postStrategyTest, fetchStrategyPeriods, fetchSavedStrategies, fetchSavedStrategy, saveStrategy, deleteSavedStrategy,
+  fetchFinalLooks,
 } from './api.js';
 import { setupBatchTest, showBatchTab } from './strategy-batch.js';
 import { setupStrategyBuilder } from './strategy-builder.js';
@@ -611,6 +612,7 @@ async function runTest() {
     renderEquityChart();
     $('rapor-indir').disabled = false;
     setStatus('', 'tamam');
+    if (result.period === 'final') showFinalLooks(); // G-912: sayı arttı
   } catch (error) {
     setStatus(error.message, 'hata');
   } finally {
@@ -748,6 +750,30 @@ async function loadSaved() {
   body.replaceChildren(...rows);
 }
 
+// G-912: final seçiliyken şimdiye kadar kaç kez bakıldığı (ekran, toplu test, araştırma); sınır aşılınca uyarı güçlenir.
+async function showFinalLooks() {
+  const box = $('final-bakis');
+  if ($('strateji-donem').value !== 'final') {
+    box.hidden = true;
+    return;
+  }
+  let looks;
+  try {
+    looks = await fetchFinalLooks();
+  } catch {
+    box.hidden = true; // sayı okunamadı: üstteki genel uyarı yine görünür
+    return;
+  }
+  if ($('strateji-donem').value !== 'final') return; // bu arada dönem değişti
+  let text = `Final dönemine şimdiye kadar ${looks.count} kez bakıldı (ekran, toplu test ve araştırma birlikte).`;
+  if (looks.count >= looks.limit) {
+    text += ` Bu, ${looks.limit} bakışlık sınırın üstünde: aynı veriye her bakış onu biraz daha "görülmüş" yapar, `
+      + 'final sonucu da iyimser çıkabilir. Asıl kontrol, yeni gelen veriyle ileri test.';
+  }
+  box.textContent = text;
+  box.hidden = false;
+}
+
 function setupControls() {
   $('strateji-test-et').addEventListener('click', runTest);
   $('rapor-indir').addEventListener('click', downloadReport);
@@ -755,6 +781,7 @@ function setupControls() {
   const period = $('strateji-donem');
   period.addEventListener('change', () => {
     $('final-uyarisi').hidden = period.value !== 'final';
+    showFinalLooks();
   });
 }
 

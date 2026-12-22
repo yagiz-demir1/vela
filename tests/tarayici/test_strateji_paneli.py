@@ -487,3 +487,17 @@ def test_report_download_after_a_test(app):
                  "## İşlemler", "Giriş fiyatı", "```python", "@strateji"):
         assert part in text, part
     assert app.problems == []
+
+
+def test_final_secilince_bakis_sayisi_gorunur(app):
+    """G-912: final seçilince şimdiye kadar kaç kez bakıldığı yazar; final testinden sonra sayı artar."""
+    app.open()
+    app.reveal("#strateji-donem")
+    app.page.select_option("#strateji-donem", "final")
+    app._wait("() => /\\d+ kez bakıldı/.test(document.getElementById('final-bakis').textContent)",
+              None, 20_000, "Final bakış sayısı gelmedi")
+    before = int(app.page.inner_text("#final-bakis").split("şimdiye kadar ")[1].split(" kez")[0])
+    run_test(app)
+    app._wait(f"() => document.getElementById('final-bakis').textContent.includes('{before + 1} kez bakıldı')",
+              None, 20_000, "Final testinden sonra sayı artmadı")
+    assert app.problems == []
