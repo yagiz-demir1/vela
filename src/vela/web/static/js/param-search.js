@@ -31,6 +31,7 @@ const capital = (text) => text.charAt(0).toLocaleUpperCase('tr-TR') + text.slice
 const symbols = createSymbolPicker('parametre');
 const page = {
   code: '', params: {}, sessionId: null, data: null, pollTimer: null, token: 0, getEditorCode: () => '',
+  previous: false, // G-905: gösterilen sonuç bu sayfada başlatılmadı (formdaki seçimle ilgisi olmayabilir)
 };
 
 // --- Parametreler ------------------------------------------------------------------
@@ -192,6 +193,7 @@ function setStatus(text, kind) {
   const status = $('parametre-durum');
   status.textContent = text;
   status.dataset.durum = kind;
+  status.classList.remove('onceki');
 }
 
 function stopPolling() {
@@ -236,8 +238,11 @@ function render() {
   ];
   if (page.data.period) items.push(statusItem('Dönem', `${isoDay(page.data.period.start)} – ${isoDay(page.data.period.end)}`));
   if (session.message) items.push(element('span', '', session.message));
+  const previous = page.previous && !running; // hâlâ süren arama güncel sayılır
+  if (previous) items.unshift(element('span', 'onceki-arama', 'Önceki arama'));
   const status = $('parametre-durum');
   status.replaceChildren(...items);
+  status.classList.toggle('onceki', previous);
   status.dataset.durum = session.status;
   // Parametre sütunları: bu oturumda değişen sayı parametreleri (adayların kodundan; hatalı adaylarda da görünür)
   const values = candidates.map((c) => c.code_params ?? {});
@@ -314,6 +319,7 @@ async function start() {
       assumptions: getAssumptions(),
     });
     page.sessionId = sessionId;
+    page.previous = false;
     await refresh();
   } catch (error) {
     setStatus(error.message, 'hata');
@@ -327,7 +333,10 @@ async function openPage() {
   if (page.sessionId === null) {
     const sessions = await fetchResearchSessions().catch(() => []);
     const last = sessions.find((s) => s.source === 'parametre');
-    if (page.sessionId === null && last) page.sessionId = last.id;
+    if (page.sessionId === null && last) {
+      page.sessionId = last.id;
+      page.previous = last.status !== 'calisiyor';
+    }
   }
   if (page.sessionId !== null) await refresh();
 }
