@@ -17,7 +17,7 @@
 const KEY = 'vela.dil';
 export const LANGUAGES = [['tr', 'Türkçe'], ['en', 'English'], ['de', 'Deutsch']];
 const LOCALES = { tr: 'tr-TR', en: 'en-US', de: 'de-DE' };
-// Dil seçmemiş kullanıcının dili (Yağız 11.12: ileride English olabilir). Değişirse index.html'deki küçük betikteki
+// Dil seçmemiş kullanıcının dili (Yağız 11.12: ileride English olabilir). İlk açılışta kalici.js sistem dilini yazar (G-918). Değişirse index.html'deki küçük betikteki
 // aynı değer de değişir (tests/test_ceviri.py ikisinin aynı olduğunu denetler).
 export const DEFAULT_LANGUAGE = 'tr';
 const ATTRIBUTES = ['title', 'placeholder', 'aria-label', 'alt', 'label'];
