@@ -2,7 +2,7 @@
 
 import { buildLists, displayCode, userLists, chooseList, listNameError, orderSymbols } from './lists.js';
 import { fetchWatchlists, saveWatchlist, deleteWatchlist, fetchQuotes } from './api.js';
-import { formatPrice, priceDecimals, quoteChangeText, tone } from './format.js';
+import { formatPrice, priceDecimals, quoteChangeText, quoteChangeValue, tone } from './format.js';
 import { state } from './state.js';
 import { $, span, setStatus, confirmFirst } from './dom.js';
 
@@ -161,6 +161,63 @@ function clearDropMarks() {
   }
 }
 
+// --- Son / Günlük sütununa göre sıralama (G-891) ------------------------------------------------------
+
+let columnSort = null; // {column: 'fiyat' | 'degisim', down: bool}; null: özgün (elle ya da varsayılan) sıra
+let drawnList = null; // ekrandaki listenin anahtarı: başka listeye geçince sütun sıralaması sıfırlanır
+
+/** Satırın sıralanan değeri; veri yoksa null (her iki yönde de sonda kalır). */
+function sortValue(symbol) {
+  const quote = quotes.get(symbol)?.quote;
+  if (!quote || quote.close === null) return null;
+  if (columnSort.column === 'fiyat') return quote.close;
+  return quoteChangeValue(quote.close, quote.change, state.bySymbol.get(symbol)?.asset_class);
+}
+
+/** Listenin sembolleri ekranda görünecek sırayla. */
+function orderedItems(list) {
+  const items = orderSymbols(list?.symbols ?? [], savedOrders()[list?.key]);
+  if (!columnSort) return items;
+  const values = new Map(items.map((item) => [item, sortValue(item.symbol)]));
+  return [...items].sort((a, b) => {
+    const [x, y] = [values.get(a), values.get(b)];
+    if (x === null || y === null) return (x === null) - (y === null);
+    return columnSort.down ? y - x : x - y;
+  });
+}
+
+/** Satırları yeniden kurmadan sıraya dizer; sıra zaten doğruysa dokunmaz (odak ve kaydırma bozulmaz). */
+function arrangeRows() {
+  const ul = $('sembol-listesi');
+  const rows = new Map([...ul.querySelectorAll('li[data-sembol]')].map((li) => [li.dataset.sembol, li]));
+  const wanted = orderedItems(currentList()).map((item) => rows.get(item.symbol)).filter(Boolean);
+  if (wanted.some((li, index) => li !== ul.children[index])) ul.append(...wanted);
+  for (const li of wanted) li.draggable = !columnSort; // sütuna göre sıralıyken elle sıralama kapalı
+}
+
+function showColumnSort() {
+  for (const button of document.querySelectorAll('.liste-baslik button[data-sirala]')) {
+    button.querySelector('.sira-isareti')?.remove();
+    const active = columnSort?.column === button.dataset.sirala;
+    if (!active) { delete button.dataset.yon; continue; }
+    button.dataset.yon = columnSort.down ? 'azalan' : 'artan';
+    button.prepend(span('sira-isareti', columnSort.down ? '▼' : '▲'));
+  }
+}
+
+function setupColumnSort() {
+  for (const button of document.querySelectorAll('.liste-baslik button[data-sirala]')) {
+    button.addEventListener('click', () => {
+      const column = button.dataset.sirala;
+      if (columnSort?.column !== column) columnSort = { column, down: true };
+      else columnSort = columnSort.down ? { column, down: false } : null;
+      showColumnSort();
+      arrangeRows();
+      $('sembol-listesi').scrollTop = 0;
+    });
+  }
+}
+
 function setupRowSorting() {
   const ul = $('sembol-listesi');
   const target = (event) => (dragged?.isConnected ? event.target.closest('li[data-sembol]') : null);
@@ -199,7 +256,7 @@ function setupRowSorting() {
   ul.addEventListener('keydown', (event) => {
     if (!event.altKey || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
     const li = event.target.closest('li[data-sembol]');
-    if (!li) return;
+    if (!li || columnSort) return;
     event.preventDefault();
     const focused = event.target;
     const other = event.key === 'ArrowUp' ? li.previousElementSibling : li.nextElementSibling;
@@ -215,6 +272,11 @@ export function renderSymbolList() {
   if (!ul) return;
   ul.replaceChildren();
   const list = currentList();
+  if (drawnList !== state.list) {
+    drawnList = state.list;
+    columnSort = null;
+    showColumnSort();
+  }
   // G-892: "STOXX50E" gibi uzun kod varsa kod sütunu genişler (başlıkla birlikte); öbür listelerde ada yer kalır.
   const longCode = (list?.symbols ?? []).some((item) => displayCode(item.symbol).length > SHORT_CODE_LENGTH);
   ul.parentElement.classList.toggle('uzun-kodlu', longCode);
@@ -224,10 +286,10 @@ export function renderSymbolList() {
     empty.textContent = 'Liste boş. Grafikteki sembolü eklemek için "+ Grafikteki sembol"e bas.';
     ul.append(empty);
   }
-  for (const item of orderSymbols(list?.symbols ?? [], savedOrders()[list?.key])) {
+  for (const item of orderedItems(list)) {
     const li = document.createElement('li');
     li.dataset.sembol = item.symbol;
-    li.draggable = true; // G-890
+    li.draggable = !columnSort; // G-890
     const button = document.createElement('button');
     button.type = 'button';
     button.title = `${item.symbol} · ${item.name}`;
@@ -283,6 +345,7 @@ function fillQuotes() {
     change.textContent = quoteChangeText(quote.close, quote.change, assetClass);
     change.className = `degisim ${tone(quote.change)}`.trim();
   }
+  if (columnSort) arrangeRows(); // fiyatlar parça parça gelir
 }
 
 /**
@@ -328,6 +391,7 @@ export async function setupListPanel({ onSelect }) {
   } catch { /* saklama kapalı: varsayılan liste */ }
   setupUserLists();
   setupRowSorting();
+  setupColumnSort();
   renderListChips();
   renderSymbolList();
 }

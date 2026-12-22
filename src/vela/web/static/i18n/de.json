@@ -1,5 +1,6 @@
 {
   "exact": {
+    "Sırala: önce azalan, sonra artan, üçüncü basışta özgün sıra": "Sortieren: absteigend, dann aufsteigend; dritter Klick stellt die ursprüngliche Reihenfolge wieder her",
     "Satırları sürükleyerek ya da Alt+↑/↓ ile sırala": "Zeilen ziehen oder mit Alt+↑/↓ umsortieren",
     "Önceki arama": "Vorherige Suche",
     "Fikirler bu sembollerde test edilir: bir varlık türü (endeksler, emtialar, vadeliler), bir listenin hisseleri, listenin endeksinin kendisi ya da kendi seçtiğin hisseler (birden çoksa eşit ağırlıklı)": "Ideen werden mit diesen Symbolen getestet: eine Anlageklasse (Indizes, Rohstoffe, Futures), die Aktien einer Liste, der Index der Liste selbst oder selbst gewählte Aktien (bei mehreren gleich gewichtet)",
