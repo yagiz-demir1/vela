@@ -898,6 +898,9 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .sembol-listesi li > button { padding: 0; }
 .sembol-listesi .ad { padding-left: 0 !important; }
 .sembol-listesi .fiyat, .sembol-listesi .degisim { min-width: 0; }
+.liste-baslik button { position: relative; padding: 0; color: inherit; background: none; border: 0; font: inherit; cursor: pointer; } /* G-891 */
+.liste-baslik button:hover, .liste-baslik button[data-yon] { color: var(--yazi); }
+.liste-baslik .sira-isareti { position: absolute; right: calc(100% + 1px); top: 0.3em; font-size: 8px; line-height: 1; } /* yazı kaymaz */
 /* G-890: satır sürüklenirken bırakılacak yer çizgiyle görünür (kutu gölgesi: satırlar kaymaz) */
 .sembol-listesi li.suruklenen { opacity: 0.45; }
 .sembol-listesi li.birak-ust > button:first-child { box-shadow: inset 0 2px 0 var(--vurgu); }
