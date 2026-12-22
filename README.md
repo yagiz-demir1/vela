@@ -51,6 +51,17 @@ On Windows, once:
 
 On every launch the program checks for a newer version and installs it by itself, so you do not need to download it again. The app opens in its own window and is reachable only from this computer. Close the window to quit.
 
+## Mac and Linux (from source)
+
+There is no packaged app; the program runs from the source code and opens in your browser. You need Git and Python 3.12 or newer.
+
+```bash
+git clone https://github.com/yagiz-demir1/vela.git
+bash vela/araclar/mac_linux.sh
+```
+
+The first start installs the packages (a few minutes); use the second line for every later start. It also fetches the newest code. Stop the program with Ctrl+C. Data is kept in `~/.local/share/Adiutorius`.
+
 ## Uninstall
 
 - Delete the **Adiutorius** shortcut on the desktop and in the Start menu.
@@ -80,6 +91,7 @@ Times are UTC (Berlin is +1 in winter, +2 in summer). None of them writes to the
 |---|---|---|
 | Tests | on every pull request and every push to the main branch | all tests (including browser and JavaScript tests) |
 | Windows program | when code is merged into the main branch; manual | builds `Adiutorius.exe`, tries it on Windows and publishes it as a release |
+| Mac and Linux start | proposals that touch the start script, packages or the launcher; manual | installs and starts the program with `araclar/mac_linux.sh` on a Mac and a Linux machine |
 | Index lists | weekdays 05:17 | reads index members from their sources; opens a proposal if something changed (never merges by itself) |
 | Symbol check (real data) | daily 06:23; when the symbol list or the data layer changes | does every symbol open with real data; known problems are in `.github/kontrol/bilinen_sorunlar.csv` |
 | Macro data and interest rates | Mondays and the 20th of the month, 06:23 | inflation, macro series, policy rates, geopolitical risk; opens a proposal if something changed |
