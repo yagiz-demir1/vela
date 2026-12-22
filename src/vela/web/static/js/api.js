@@ -259,6 +259,11 @@ export const fetchGeminiKey = () => getJson('/api/gemini-anahtari');
 export const saveGeminiKey = (anahtar) => sendJson('POST', '/api/gemini-anahtari', { anahtar });
 export const deleteGeminiKey = () => sendJson('DELETE', '/api/gemini-anahtari');
 export const deleteDataKey = () => sendJson('DELETE', '/api/veri-anahtari');
+// G-942: Ayarlar → Hesap
+export const fetchAccount = () => getJson('/api/hesap');
+export const login = (eposta, sifre) => sendJson('POST', '/api/hesap/giris', { eposta, sifre });
+export const logout = () => sendJson('POST', '/api/hesap/cikis');
+export const deleteAccount = (sifre) => sendJson('POST', '/api/hesap/sil', { sifre });
 // G-185: Ayarlar → Hata kaydı
 export const fetchErrorLog = () => getJson('/api/hatalar?limit=1');
 export async function fetchErrorText() {
