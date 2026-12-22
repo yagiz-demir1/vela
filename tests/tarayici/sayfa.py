@@ -66,9 +66,12 @@ class AppPage:
             self.page.click(f"#sayfa-{name}")
 
     def open_market(self, name: str) -> None:
-        """Piyasa bakışının alt sayfasını açar (08.12): 'piyasa' (genel bakış) ya da 'tarayici'."""
-        if not self.page.is_visible("#piyasa-sekmeleri"):
-            self.page.click("#sayfa-piyasa-bakisi")
+        """Piyasa bakışının ('piyasa', 'gezgin', 'veri-sagligi') ya da Tarama sistemlerinin (G-930: 'tarayici',
+        'faktor') alt sayfasını açar."""
+        nav, group = (("#tarama-sekmeleri", "#sayfa-tarama-sistemleri") if name in ("tarayici", "faktor")
+                      else ("#piyasa-sekmeleri", "#sayfa-piyasa-bakisi"))
+        if not self.page.is_visible(nav):
+            self.page.click(group)
         if self.page.get_attribute(f"#sayfa-{name}", "aria-pressed") != "true":
             self.page.click(f"#sayfa-{name}")
 
