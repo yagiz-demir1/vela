@@ -3,6 +3,7 @@
 Ağa çıkılmaz: GitHub'ın cevabı ve indirme sahte fonksiyonlarla verilir.
 """
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -183,3 +184,36 @@ def test_folder_with_only_a_data_folder_is_not_an_old_install(tmp_path):
     data = tmp_path / "Adiutorius"
     assert mg.migrate_data(data, [other]) == []
     assert not (data / mg.MIGRATED_MARK).exists()  # sonra gerçek eski kurulum bulunursa yine taşınabilsin
+
+
+def test_update_carries_the_published_fingerprint():
+    """G-917: GitHub'ın dosya özeti (sha256) güncelleme bilgisine geçer; tanınmayan biçim geçmez."""
+    def release(digest):
+        return lambda url: {"tag_name": "v2", "assets": [
+            {"name": "Adiutorius.exe", "browser_download_url": "https://x/a.exe", "size": 5, "digest": digest}]}
+    assert mg.check_for_update("v1", release("sha256:" + "AB" * 32))["sha256"] == "ab" * 32
+    for digest in (None, "", "sha256:kisa", "md5:" + "a" * 32):
+        assert "sha256" not in mg.check_for_update("v1", release(digest))
+
+
+def test_same_size_but_different_content_is_not_installed(tmp_path):
+    folder = tmp_path / "program"
+    folder.mkdir()
+    exe = folder / "Adiutorius.exe"
+    exe.write_bytes(b"eski")
+    release = {"url": "u", "size": 5, "tag": "v2", "sha256": hashlib.sha256(b"yeni!").hexdigest()}
+    with pytest.raises(ValueError, match="özeti"):
+        mg.apply_update(exe, release, lambda url, dest: dest.write_bytes(b"bozuk"))
+    assert exe.read_bytes() == b"eski" and [p.name for p in folder.iterdir()] == ["Adiutorius.exe"]
+    mg.apply_update(exe, release, lambda url, dest: dest.write_bytes(b"yeni!"))
+    assert exe.read_bytes() == b"yeni!"
+
+
+def test_release_page_and_readme_tell_how_to_check_the_file():
+    """İmza yok: indiren kişi dosyanın GitHub'dakiyle aynı olduğunu özetle denetleyebilir."""
+    root = Path(__file__).parents[1]
+    workflow = (root / ".github" / "workflows" / "windows-exe.yml").read_text(encoding="utf-8")
+    step = workflow.split("Sürümü yayımla", 1)[1]
+    assert "Get-FileHash dist\\Adiutorius.exe -Algorithm SHA256" in step and "SHA-256: $ozet" in step
+    guide = (root / "araclar" / "windows_benioku.txt").read_text(encoding="utf-8")
+    assert "Get-FileHash" in guide and "antivirüs" in guide
