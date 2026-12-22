@@ -3,7 +3,7 @@
 import { $ } from './dom.js';
 import {
   checkForUpdate, clearErrorLog, createBackup, deleteDataKey, fetchBackups, fetchDataRefresh, fetchErrorLog, fetchErrorText, fetchSearchBudget, fetchVersion, saveSearchLimit,
-  openBackupFolder, openErrorFolder, restoreBackup, saveDataKey, startDataRefresh, uploadBackup,
+  openBackupFolder, openErrorFolder, restoreBackup, saveDataKey, saveProblemReport, startDataRefresh, uploadBackup,
 } from './api.js';
 import { ZONES, clockSettings, formatMoment, setClockSettings } from './clock.js';
 import { THEMES, setTheme, themeChoice } from './theme.js';
@@ -68,7 +68,8 @@ function showDataState(state) {
   const job = state.is;
   const errors = Object.keys(job.hatalar || {});
   const errorText = errors.length ? `, ${errors.length} hata (${errors.slice(0, 5).join(', ')}${errors.length > 5 ? '…' : ''})` : '';
-  if (job.calisiyor) $('ayarlar-veri-is').textContent = `Güncelleniyor: ${job.biten}/${job.toplam}`;
+  if (job.calisiyor && job.bekleme) $('ayarlar-veri-is').textContent = `Yahoo istek sınırı doldu; ${job.bekleme} saniye sonra kendiliğinden sürecek (${job.biten}/${job.toplam}).`;
+  else if (job.calisiyor) $('ayarlar-veri-is').textContent = `Güncelleniyor: ${job.biten}/${job.toplam}`;
   else if (job.bitti) $('ayarlar-veri-is').textContent = `Bitti: ${job.biten}/${job.toplam} sembol${errorText}.`;
   else $('ayarlar-veri-is').textContent = '';
   $('ayarlar-veri-guncelle').disabled = job.calisiyor;
@@ -160,6 +161,10 @@ function setupErrorLog() {
       window.getSelection().addRange(range);
       $('ayarlar-hata-durum').textContent = 'Panoya yazılamadı; metin seçildi, Ctrl+C ile kopyala.';
     }
+  });
+  $('ayarlar-hata-rapor').addEventListener('click', () => {
+    saveProblemReport().then((answer) => { $('ayarlar-hata-durum').textContent = `Rapor kaydedildi: ${answer.dosya}`; })
+      .catch((error) => { $('ayarlar-hata-durum').textContent = error.message; });
   });
   $('ayarlar-hata-klasor').addEventListener('click', () => {
     openErrorFolder().then((answer) => { $('ayarlar-hata-durum').textContent = `Klasör açıldı: ${answer.klasor}`; })

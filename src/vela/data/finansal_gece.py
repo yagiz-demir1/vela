@@ -135,13 +135,12 @@ def _order(symbols: list[str], stored: dict[str, Any], now: datetime) -> list[st
     """Güncellenecekler: kaydı olmayan ya da uzun geçmişi gelmemiş olanlar önce, sonra en eski güncellenen."""
     def key(symbol: str):
         item = stored.get(symbol) or {}
-        return (bool(item.get("full")) and item.get("rows") == fundamentals_pit.ROWS_VERSION,
-                item.get("updated") or "")
+        return fundamentals_pit.complete(symbol, item), item.get("updated") or ""
     due = []
     for symbol in symbols:
         item = stored.get(symbol) or {}
         fresh = item.get("updated") and now - datetime.fromisoformat(item["updated"]) < timedelta(days=REFRESH_DAYS)
-        if not (fresh and item.get("full") and item.get("rows") == fundamentals_pit.ROWS_VERSION):
+        if not (fresh and fundamentals_pit.complete(symbol, item)):
             due.append(symbol)
     return sorted(due, key=key)
 
