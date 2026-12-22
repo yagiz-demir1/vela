@@ -52,6 +52,7 @@ import { setupSettings, versionText } from './settings.js';
 import { setupGuide } from './guide.js';
 import { setupErrorReporting } from './error-report.js';
 import { onPageChange, currentPage, showPage, bindWorkshopButton, bindGroupButton } from './pages.js';
+import { rememberScreen, startScreen } from './start-screen.js';
 import { chartTheme, themedChart } from './theme.js';
 import { locale } from './i18n.js';
 
@@ -284,6 +285,7 @@ function writeHash(mode = 'replace') {
   } else {
     history.replaceState(entry, '', url);
   }
+  rememberScreen(); // G-922
 }
 
 /** Geri/ileri tuşu ya da elle değişen adres: geçmiş kaydındaki sayfa ve adresteki sembol, sekme, zaman dilimi uygulanır. */
@@ -465,6 +467,12 @@ async function start() {
     setStatus('Başlatma hatası: ' + error.message, true);
   }
 
+  const opening = startScreen(); // G-922: adres boşsa son kalınan ya da seçilen sabit ekran
+  if (opening) {
+    state.timeframe = opening.timeframe; // Finansallar adresinde zaman dilimi yazmaz
+    const view = opening.tab === 'finansallar' ? 'finansallar' : opening.timeframe;
+    history.replaceState({ sayfa: opening.page }, '', `#${encodeURIComponent(opening.symbol)}/${view}`);
+  }
   readHash();
   // Sayfa yenilenince açık sayfa (araştırma, tarayıcı, geçmiş) geri gelir: tarayıcı history.state'i yenilemede saklar.
   showPage(history.state?.sayfa ?? null);
