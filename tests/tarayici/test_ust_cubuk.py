@@ -7,6 +7,7 @@ GROUPS = [
     ("#sayfa-atolye", "#atolye-sekmeleri", "#gecmis", "#gecmis-geri"),
     ("#sayfa-haberler", "#haberler-sekmeleri", "#takvim", "#takvim-geri"),
     ("#sayfa-piyasa-bakisi", "#piyasa-sekmeleri", "#piyasa", "#piyasa-geri"),
+    ("#sayfa-tarama-sistemleri", "#tarama-sekmeleri", "#tarayici", "#tarama-geri"),
 ]
 
 
@@ -42,3 +43,35 @@ def test_sub_page_button_pressed_again_keeps_the_page(app):
     app.page.wait_for_selector("#grafik", state="visible")
     assert open_page(app) == ""
     assert app.problems == []
+
+
+def test_scan_systems_group_sits_right_of_market_view_with_scanner_and_factor_tests(app):
+    """G-930 (Yağız 22.12): "piyasa bakışının yanına tarama sistemleri olsun, altında tarayıcı ve faktör testleri"."""
+    app.open()
+    top = app.page.eval_on_selector_all(".ust > .dugme[id^='sayfa-']", "bs => bs.map(b => b.id)")
+    assert top.index("sayfa-tarama-sistemleri") == top.index("sayfa-piyasa-bakisi") + 1
+    names = "bs => bs.map(b => b.textContent)"
+    assert app.page.eval_on_selector_all("#tarama-sekmeleri button", names) == ["Tarayıcı", "Faktör testleri"]
+    assert app.page.eval_on_selector_all("#piyasa-sekmeleri button", names) == ["Genel bakış", "Sektör gezgini",
+                                                                                "Veri sağlığı"]
+    assert app.problems == []
+
+
+def test_page_remembered_under_market_view_before_the_move_opens_the_overview(app):
+    """Eski kayıtta Piyasa bakışının son sayfası Tarayıcı olabilir: artık o grupta değil, genel bakış açılır."""
+    app.open()
+    app.page.evaluate("() => localStorage.setItem('vela.piyasa.sayfa', 'tarayici')")
+    app.page.click("#sayfa-piyasa-bakisi")
+    app.page.wait_for_selector("#piyasa", state="visible")
+    assert app.page.is_hidden("#tarayici")
+    assert app.problems == []
+
+
+def test_top_bar_stays_on_one_line_in_a_1280_window(app):
+    """G-930: eklenen başlık düğmesi dar pencerede çubuğu iki satıra taşırmaz."""
+    size = app.page.viewport_size
+    app.page.set_viewport_size({"width": 1280, "height": 800})
+    app.open()
+    height = app.page.evaluate("() => document.querySelector('.ust').offsetHeight")
+    app.page.set_viewport_size(size)
+    assert height < 60

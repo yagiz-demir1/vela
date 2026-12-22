@@ -136,8 +136,9 @@ def test_page_buttons_look_like_tabs(app):
     assert app.problems == []
 
 
-def test_market_group_has_overview_and_scanner_subpages(app):
-    """08.12 (Yağız): üstte tek "Piyasa bakışı"; altında Genel bakış (eski Piyasa) ve Tarayıcı."""
+def test_market_group_has_overview_and_explorer_subpages(app):
+    """08.12 (Yağız): üstte tek "Piyasa bakışı"; altında Genel bakış (eski Piyasa) ve öbürleri. G-930: Tarayıcı artık
+    "Tarama sistemleri" altında; burada ikinci sayfa olarak Sektör gezgini denenir."""
     app.open()
     assert app.page.is_hidden("#piyasa-sekmeleri")
     assert app.page.locator(".ust > #sayfa-tarayici").count() == 0  # üst çubukta artık ayrı Tarayıcı düğmesi yok
@@ -146,16 +147,16 @@ def test_market_group_has_overview_and_scanner_subpages(app):
     assert app.page.is_visible("#piyasa-sekmeleri")
     assert app.page.inner_text("#sayfa-piyasa") == "Genel bakış"
     assert app.page.get_attribute("#sayfa-piyasa", "aria-pressed") == "true"
-    app.page.click("#sayfa-tarayici")
-    app.page.wait_for_selector("#tarayici", state="visible")
+    app.page.click("#sayfa-gezgin")
+    app.page.wait_for_selector("#gezgin", state="visible")
     assert app.page.is_hidden("#piyasa") and app.page.is_visible("#piyasa-sekmeleri")
     app.page.click("#sayfa-piyasa-bakisi")  # G-853: başlık açıkken basılırsa sayfa açık kalır
-    assert app.page.is_visible("#tarayici")
-    app.page.click("#tarama-geri")  # grafiğe "← Grafik" döndürür
+    assert app.page.is_visible("#gezgin")
+    app.page.click("#gezgin-geri")  # grafiğe "← Grafik" döndürür
     app.page.wait_for_selector("#grafik", state="visible")
     assert app.page.is_hidden("#piyasa-sekmeleri")
     app.page.click("#sayfa-piyasa-bakisi")  # son açılan alt sayfa hatırlanır
-    app.page.wait_for_selector("#tarayici", state="visible")
+    app.page.wait_for_selector("#gezgin", state="visible")
     assert app.problems == []
 
 
