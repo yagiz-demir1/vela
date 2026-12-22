@@ -46,9 +46,12 @@ CONTRAST = """(args) => {
 
 
 def set_theme(app, theme, address=""):
-    # Sayfa yüklenmeden önce (ilk çizim temayı okur); sonradan eklenen betik öncekini ezer.
-    app.page.add_init_script(f"try {{ localStorage.setItem('vela.tema', '{theme}'); }} catch (e) {{}}")
+    # Kullanıcı gibi: tema açık sayfada seçilir, sonra sayfa yenilenir (ilk çizim temayı okur). Sayfa yüklenmeden
+    # araya yazılan değer sayılmaz: `kalici.js` onu görmez ve dosyadaki kayıtlı tema geçerli olur (G-923).
     app.open(address)
+    app.page.evaluate("(theme) => localStorage.setItem('vela.tema', theme)", theme)
+    app.page.reload()
+    app.wait_until_ready()
     assert app.page.evaluate("() => document.documentElement.dataset.tema") == theme
 
 
