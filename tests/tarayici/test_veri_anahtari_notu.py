@@ -74,3 +74,43 @@ def test_chart_stays_quiet_when_the_page_opens_with_marks_on(app, no_key):
     with app.page.expect_response(lambda r: "/api/news/archive/marks" in r.url):
         app.open("#THYAO.IS")
     assert "veri anahtarı" not in app.page.inner_text("#durum")
+
+
+def test_chart_warning_goes_away_when_marks_are_switched_off(app, no_key):
+    app.open("#THYAO.IS")
+    app.page.click("#arsiv-isaretleri")
+    app.page.wait_for_function("() => document.getElementById('durum').innerText.includes('veri anahtarı')")
+    app.page.click("#arsiv-isaretleri")
+    app.page.wait_for_function("() => document.getElementById('durum').innerText === ''")
+
+
+def test_chart_warning_goes_away_when_the_archive_arrives(app, no_key):
+    app.open("#THYAO.IS")
+    answers = [{"days": [], "missing": "anahtar"}, {"days": []}]
+    app.page.route("**/api/news/archive/marks**", lambda route: route.fulfill(json=answers.pop(0)))
+    app.page.click("#arsiv-isaretleri")
+    app.page.wait_for_function("() => document.getElementById('durum').innerText.includes('veri anahtarı')")
+    app.page.click("#arsiv-isaretleri")
+    with app.page.expect_response("**/api/news/archive/marks**"):
+        app.page.click("#arsiv-isaretleri")
+    app.page.wait_for_function("() => document.getElementById('durum').innerText === ''")
+
+
+def test_chart_stays_quiet_when_marks_are_off_before_the_answer(app, no_key):
+    app.open("#THYAO.IS")
+    waiting = []
+    app.page.route("**/api/news/archive/marks**", lambda route: waiting.append(route))
+    with app.page.expect_request("**/api/news/archive/marks**"):
+        app.page.click("#arsiv-isaretleri")
+    app.page.click("#arsiv-isaretleri")
+    with app.page.expect_response("**/api/news/archive/marks**"):
+        waiting[0].fulfill(json={"days": [], "missing": "anahtar"})
+    app.page.wait_for_timeout(200)
+    assert "veri anahtarı" not in app.page.inner_text("#durum")
+
+
+def test_summary_is_read_again_when_settings_close(app, no_key):
+    open_page(app, "haber-arsivi")
+    app.page.locator("#haber-arsivi-tablosu").get_by_role("button", name="Veri anahtarını gir").click()
+    with app.page.expect_request("**/api/news/archive/summary**"):
+        app.page.keyboard.press("Escape")
