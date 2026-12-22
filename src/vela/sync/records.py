@@ -15,7 +15,7 @@ Kurallar:
 - Silme: silen kod bildirdiyse (`vela.data.deletions`). Bildirilmeden yok olan kayıt (kayıp ya da bozuk dosya) kayıptır:
   buluttan silinmez, geri istenir.
 - Çakışma: kayıt iki tarafta da değiştiyse bu bilgisayardaki kalır (buluta son yazan o olur). Kayıt burada hiç
-  eşitlenmediyse (yeni bilgisayarın ilk açılış ayarları) buluttaki geçerlidir. Kaybeden değer iki durumda da
+  eşitlenmediyse (yeni bilgisayarın ilk açılış ayarları) buluttaki geçerlidir; bulutta silinmişse buradaki kalır. Kaybeden değer iki durumda da
   `esitleme_cakisma.jsonl`'a yazılır.
 - Uygulanamayan kayıt (yeni sürümün bilinmeyen türü ya da çizimi, bozuk yerel dosya) atılmaz; bekletilir, sonraki
   uygulamada yeniden denenir. O sırada aynı kaydın yerel değişikliği gönderilmez (buluttakini görmeden ezerdi).
@@ -121,24 +121,100 @@ def conflicts_path() -> Path:
 
 
 def _read_state() -> dict[str, Any]:
-    """{"kayitlar": {tür: {anahtar: [özet ya da null (silindi), sürüm]}}, "bekleyen": [uygulanamayan kayıtlar]}"""
+    """{"kayitlar": {tür: {anahtar: [özet ya da null (silindi), sürüm]}}, "bekleyen": [uygulanamayan kayıtlar],
+    "kullanici": bu bilgisayardaki verinin bağlı olduğu hesap ya da null, "son": buluttan alınan son sürüm}"""
     try:
         state = json.loads(_state_path().read_text(encoding="utf-8"))
-        return {"kayitlar": dict(state["kayitlar"]), "bekleyen": list(state["bekleyen"])}
-    except (OSError, ValueError, KeyError, TypeError):
-        return {"kayitlar": {}, "bekleyen": []}
+        return {"kayitlar": dict(state["kayitlar"]), "bekleyen": list(state["bekleyen"]),
+                "kullanici": state.get("kullanici"), "son": int(state.get("son") or 0)}
+    except FileNotFoundError:
+        return {"kayitlar": {}, "bekleyen": [], "kullanici": None, "son": 0}
+    except (ValueError, KeyError, TypeError):
+        return {"kayitlar": {}, "bekleyen": [], "kullanici": None, "son": 0}
+
+
+def linked_user() -> str | None:
+    """Bu bilgisayardaki verinin eşitlendiği hesap; çıkış yapılınca da kalır (başka hesap girince ayırt edilsin)."""
+    return _read_state()["kullanici"]
+
+
+def link(user: str | None) -> None:
+    """Veriyi hesaba bağlar; eşitleme geçmişi sıfırlanır, yerel dosyalara dokunulmaz."""
+    with _LOCK:
+        _write_state({"kayitlar": {}, "bekleyen": [], "kullanici": user, "son": 0})
+
+
+def restart_sync() -> None:
+    """Buluttaki veri geriye dönmüş: bilinen sürümler geçersizdir, buradaki kayıtlar geçerli kalıp yeniden gönderilir.
+
+    Bilinen kayıt boş özet ve 0 sürümüyle tutulur: hem "değişti" sayılır hem de çakışmada bu bilgisayardaki kalır.
+    """
+    with _LOCK:
+        state = _read_state()
+        kept: dict[str, dict[str, list]] = {}
+        for kind, known in state["kayitlar"].items():
+            store = STORES.get(kind)
+            try:
+                here = (_read_file(store) or {}).keys() | deleted_keys(kind) if store else set()
+            except ValueError:
+                here = known.keys()
+            kept[kind] = {key: ["", 0] for key in known if key in here}
+        _write_state({"kayitlar": kept, "bekleyen": [], "kullanici": state["kullanici"], "son": 0})
+
+
+def last_pulled() -> int:
+    return _read_state()["son"]
+
+
+def set_last_pulled(version: int) -> None:
+    with _LOCK:
+        state = _read_state()
+        state["son"] = version
+        _write_state(state)
+
+
+def local_counts() -> dict[str, int]:
+    """Tür başına eşitlenebilir yerel kayıt sayısı. Bozuk dosya → ValueError."""
+    counts = {}
+    for kind, store in STORES.items():
+        with store.lock:
+            counts[kind] = sum(1 for key in (_read_file(store) or {}) if store.synced(key))
+    return counts
+
+
+def clear_local() -> None:
+    """Eşitlenebilir yerel kayıtları kaldırır (yerlerine hesaptakiler gelecek); silme sayılmaz. Önce yedek alınır.
+    Dosyalardan biri bozuksa ValueError; hiçbiri değişmez."""
+    for store in STORES.values():
+        with store.lock:
+            _read_file(store)
+    for store in STORES.values():
+        with store.lock:
+            data = _read_file(store)
+            if data:
+                _write_json(store.path(), {key: value for key, value in data.items() if not store.synced(key)}, indent=1)
+
+
+def _json(value: Any, **options) -> str:
+    """Okunur JSON; dosyaya yazılamayan yarım karakter (tek kalmış `\\ud83d`) kaçışlı yazılır."""
+    return json.dumps(value, ensure_ascii=False, **options).encode("utf-8", "backslashreplace").decode("utf-8")
+
+
+def _write_json(path: Path, value: Any, **options) -> None:
+    atomic_write_text(path, _json(value, **options))
 
 
 def _write_state(state: dict[str, Any]) -> None:
-    atomic_write_text(_state_path(), json.dumps(state, ensure_ascii=False, sort_keys=True))
+    _write_json(_state_path(), state, sort_keys=True)
 
 
-def _text(value: Any) -> str:
+def record_text(value: Any) -> str:
+    """Buluta giden metin; boyut sınırı ve özet de bununla hesaplanır."""
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
 
 def _digest(value: Any) -> str:
-    return hashlib.sha256(_text(value).encode()).hexdigest()
+    return hashlib.sha256(record_text(value).encode("utf-8", "surrogatepass")).hexdigest()
 
 
 def _read_file(store: _Store) -> dict[str, Any] | None:
@@ -174,7 +250,7 @@ def pending_changes() -> Pending:
                 digest, version = known.get(key, (None, 0))
                 if not store.synced(key) or (kind, key) in waiting or _digest(value) == digest:
                     continue
-                if len(_text(value).encode()) > MAX_RECORD_BYTES:
+                if len(record_text(value).encode("utf-8", "surrogatepass")) > MAX_RECORD_BYTES:
                     result.too_large.append((kind, key))
                 else:
                     result.changes.append(Change(kind, key, value, False, version))
@@ -240,6 +316,7 @@ def _apply_kind(kind: str, group: list[RemoteRecord], known: dict[str, list], ap
         losers: list[dict[str, Any]] = []
         for record in group:
             key = record.key
+            keep_local = key in known or record.deleted  # hiç eşitlenmemiş yerel kayıt, eski bir silme yüzünden gitmesin
             old_digest, old_version = known.get(key, (None, 0))
             lost = old_digest is not None and key not in data and key not in deleted
             if not store.synced(key) or record.version < old_version or (record.version == old_version and not lost):
@@ -255,7 +332,6 @@ def _apply_kind(kind: str, group: list[RemoteRecord], known: dict[str, list], ap
             if local == digest:
                 continue
             if local != old_digest and not lost:
-                keep_local = old_version > 0
                 losers.append({"zaman": datetime.now(UTC).isoformat(timespec="seconds"), "tur": kind, "anahtar": key,
                                "kaybeden": "bulut" if keep_local else "bilgisayar", "surum": record.version,
                                "deger": record.value if keep_local else data[key]})
@@ -269,7 +345,7 @@ def _apply_kind(kind: str, group: list[RemoteRecord], known: dict[str, list], ap
         _log_conflicts(losers)  # dosyadan önce: ezilen değer önce saklanır
         conflicts += losers
         if written:
-            atomic_write_text(store.path(), json.dumps(data, ensure_ascii=False, indent=1))
+            _write_json(store.path(), data, indent=1)
             update_deleted(kind, removed=written)
             applied += [(kind, key) for key in written]
 
@@ -280,5 +356,5 @@ def _log_conflicts(rows: list[dict[str, Any]]) -> None:
     path = conflicts_path()
     # splitlines değil: metindeki U+2028 gibi işaretler satırı bölmesin.
     lines = path.read_text(encoding="utf-8").rstrip("\n").split("\n") if path.is_file() else []
-    lines += [json.dumps(row, ensure_ascii=False) for row in rows]
+    lines += [_json(row) for row in rows]
     atomic_write_text(path, "\n".join(lines[-MAX_CONFLICTS:]) + "\n")

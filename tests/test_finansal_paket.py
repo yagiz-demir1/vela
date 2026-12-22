@@ -10,7 +10,7 @@ import pandas as pd
 import pytest
 
 from vela.data import finansal_gece as gece
-from vela.data import fundamentals, pack_sync
+from vela.data import fundamentals, pack_sync, sec_financials
 from vela.data import fundamentals_pit as pit
 
 NOW = datetime(2026, 12, 12, 1, 30)
@@ -151,7 +151,8 @@ def test_nightly_asks_sec_again_once_contact_is_set(tmp_path, monkeypatch):
 
     def source(symbol, first):
         asked.append(first)
-        return {"records": json.loads(json.dumps(LONG)), "source": "SEC", "info": {}}, []
+        return {"records": json.loads(json.dumps(LONG)), "source": "SEC", "info": {},
+                "sec_version": sec_financials.RECORDS_VERSION}, []
 
     assert gece.run(path, ["AAPL"], source=source, now=NOW, expected_source=None)["done"] == ["AAPL"]
     stored = gece.read(path)["symbols"]["AAPL"]
@@ -204,7 +205,6 @@ def test_merge_joins_quarters_already_doubled_in_the_old_record():
     (TimeoutError("timed out"), 0), (HTTPError("u", 503, "meşgul", None, None), 0)])
 def test_company_without_sec_tables_is_not_asked_every_night(tmp_path, monkeypatch, error, skipped):
     """SEC'te tablosu olmayan şirket (IFRS) haftada bir denenir; geçici hata ertesi gece yeniden denenir."""
-    from vela.data import sec_financials
     monkeypatch.setattr(pit, "_is_us", lambda symbol: True)
     monkeypatch.setenv("VELA_SEC_KULLANICI", "Vela arastirma vela@example.com")
 
@@ -216,3 +216,28 @@ def test_company_without_sec_tables_is_not_asked_every_night(tmp_path, monkeypat
     path = tmp_path / gece.market_file("abd")
     gece.run(path, ["AAPL"], source=gece.pit_source(), now=NOW, expected_source=None)
     assert gece.run(path, ["AAPL"], source=gece.pit_source(), now=NOW, expected_source=None)["skipped"] == skipped
+
+
+def test_program_without_contact_keeps_sec_history_when_only_yahoo_answers(tmp_path, monkeypatch):
+    """G-943: eski kuralla yazılmış SEC kaydı eksik sayılır, ama yerine kısa Yahoo kaydı geçmez."""
+    monkeypatch.setattr(pit, "_is_us", lambda symbol: True)
+    monkeypatch.delenv("VELA_SEC_KULLANICI", raising=False)
+    monkeypatch.setenv("VELA_ANAHTAR_DOSYASI", str(tmp_path / "yok.env"))
+    old = {**SHORT, "source": "SEC (gece)", "long": True, "records": json.loads(json.dumps(LONG))}
+    (tmp_path / "AAPL_pit.json").write_text(json.dumps(old), encoding="utf-8")
+    source = lambda symbol, first: ({"records": json.loads(json.dumps(SHORT["records"])), "source": "Yahoo"}, [])  # noqa: E731
+    result = pit.load("AAPL", cache_dir=tmp_path, source=source, max_age_days=0)
+    assert points(result["records"]) == JOINED and not pit.complete("AAPL", result)
+
+
+@pytest.mark.parametrize("version, ready_source", [(1, "Yahoo"), (sec_financials.RECORDS_VERSION, "Yahoo"),
+                                                   (sec_financials.RECORDS_VERSION, "SEC")])
+def test_prepared_record_does_not_damage_cached_sec_history(tmp_path, monkeypatch, version, ready_source):
+    """Gece paketi kısa (Yahoo) ya da eski kuralla yazılmışsa önbellekteki SEC geçmişi ve sürümü kalır."""
+    monkeypatch.setattr(pit, "_is_us", lambda symbol: True)
+    monkeypatch.setattr(pack_sync, "financials", lambda symbol, market: {
+        **json.loads(json.dumps(SHORT)), "source": ready_source})
+    old = {**SHORT, "source": "SEC (gece)", "long": True, "sec_version": version, "records": LONG}
+    (tmp_path / "AAPL_pit.json").write_text(json.dumps(old), encoding="utf-8")
+    result = pit.load("AAPL", cache_dir=tmp_path, max_age_days=0)
+    assert points(result["records"]) == JOINED and result["sec_version"] == version

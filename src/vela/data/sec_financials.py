@@ -6,8 +6,11 @@ kayıtları (`fundamentals_pit` biçiminde) kurulur:
 
 - Aynı dönemin rakamı sonraki başvurularda (karşılaştırma sütunu, düzeltme) yeniden geçer: **ilk başvurulan** rakam
   kullanılır (o gün bilinen buydu).
-- Dönem, kullandığı rakamların ilk başvuru günlerinin en geçinden bir gün sonra görünür (başvuru kapanıştan sonra
-  olabilir).
+- Şirket etiket değiştirdiyse aynı dönem için **önce başvurulan** etiket kullanılır (G-943): yeni etiket eski dönemi
+  ancak bir iki yıl sonraki karşılaştırma sütununda verir.
+- Dönem, satış ya da net kârın ilk başvurusundan bir gün sonra görünür (başvuru kapanıştan sonra olabilir); daha geç
+  verilen kalem kendi gününe kadar boştur (`late`).
+- 10-Q'daki "son 12 ay" rakamları (Amazon) mali yıl değildir, kullanılmaz.
 - Çeyrek akımları: 3 aylık rakam varsa o; yoksa yıl başından birikimli iki rakamın farkı (6 ay − 3 ay; Ç4 = yıl −
   9 ay). Nakit akış tablosu çoğunlukla birikimlidir.
 - FAVÖK = esas faaliyet kârı + amortisman (SEC'te FAVÖK kalemi yok). Borç = uzun vadeli (kısa ve uzun kısmı) + kısa
@@ -73,6 +76,11 @@ QUARTER_DAYS = (80, 100)
 YEAR_DAYS = (340, 380)
 COVER_DAYS = 120  # kapak sayfasındaki pay sayısı dönem sonundan en çok bu kadar sonra
 
+BASIS = "sec_basvuru"
+# Kayıt kurma kuralı değişince artar: eski kuralla yazılmış SEC kayıtları yeniden indirilir (2: G-943). BIST etkilenmez.
+RECORDS_VERSION = 2
+
+Item = tuple[float, date]  # (değer, ilk başvuru günü)
 Fact = tuple[date, date | None, float, date]  # (bitiş, başlangıç, değer, ilk başvuru günü)
 
 
@@ -92,6 +100,8 @@ def _facts(company: dict, tags: list[str], unit_kind: str = "money") -> dict[str
                 value = float(row["val"])
             except (KeyError, TypeError, ValueError):
                 continue
+            if start and YEAR_DAYS[0] <= (end - start).days <= YEAR_DAYS[1] and str(row.get("form")).startswith("10-Q"):
+                continue  # son 12 ay
             key = (start, end)
             if key not in first or filed < first[key][3]:
                 first[key] = (end, start, value, filed)
@@ -101,7 +111,8 @@ def _facts(company: dict, tags: list[str], unit_kind: str = "money") -> dict[str
 
 
 def _quarterly(facts: list[Fact], cumulative_too: bool = True) -> dict[date, tuple[float, date]]:
-    """Bitiş → (çeyrek değeri, en geç ilk başvuru): doğrudan 3 aylık ya da birikimli iki rakamın farkı.
+    """Bitiş → (çeyrek değeri, en geç ilk başvuru): doğrudan 3 aylık ya da birikimli iki rakamın farkı; hangisi önce
+    bilindiyse o (aynı günse doğrudan).
     `cumulative_too=False`: sadece doğrudan rakamlar (hisse başı kâr ve ortalama pay sayısı toplanamaz)."""
     direct, cumulative = {}, {}
     for end, start, value, filed in facts:
@@ -121,8 +132,9 @@ def _quarterly(facts: list[Fact], cumulative_too: bool = True) -> dict[date, tup
         chain.sort()
         for (prev_end, prev_value, prev_filed), (end, value, filed) in zip(chain, chain[1:]):
             gap = (end - prev_end).days
-            if end not in out and QUARTER_DAYS[0] <= gap <= QUARTER_DAYS[1]:
-                out[end] = (value - prev_value, max(filed, prev_filed))
+            known = max(filed, prev_filed)
+            if QUARTER_DAYS[0] <= gap <= QUARTER_DAYS[1] and (end not in out or known < out[end][1]):
+                out[end] = (value - prev_value, known)
     return out
 
 
@@ -135,43 +147,51 @@ def _annual(facts: list[Fact]) -> dict[date, tuple[float, date]]:
 
 
 def _merge_tags(by_tag: dict[str, list[Fact]], tags: list[str], pick: Callable) -> dict[date, tuple[float, date]]:
-    """Etiketler sırayla: şirket zamanla etiket değiştirebilir (ör. Revenues → RevenueFromContract…)."""
+    """Önce başvurulan etiket; aynı günse sıradaki ilk: şirket zamanla etiket değiştirebilir (ör. Revenues →
+    RevenueFromContract…)."""
     out: dict[date, tuple[float, date]] = {}
     for tag in tags:
         for end, item in pick(by_tag.get(tag, [])).items():
-            out.setdefault(end, item)
+            if end not in out or item[1] < out[end][1]:
+                out[end] = item
     return out
 
 
 def _instants(by_tag: dict[str, list[Fact]], tags: list[str]) -> dict[date, tuple[float, date]]:
-    out: dict[date, tuple[float, date]] = {}
-    for tag in tags:
-        for end, start, value, filed in by_tag.get(tag, []):
-            if start is None:
-                out.setdefault(end, (value, filed))
-    return out
+    return _merge_tags(by_tag, tags, lambda facts: {end: (value, filed) for end, start, value, filed in facts
+                                                    if start is None})
 
 
-def _debt(take: Callable, parts: dict) -> float | None:
-    """Uzun vadeli borç (dönemde dolu ilk etiket grubu) + kısa vadeli borçlanma; hiçbiri yoksa None."""
-    long_values: list[float] = []
-    for group in LONG_DEBT_GROUPS:
-        found = [v for v in (take(parts[tag]) for tag in group) if v is not None]
-        if found:
-            long_values = found
-            break
-    short = [v for v in (take(parts[tag]) for tag in SHORT_DEBT_TAGS) if v is not None]
-    return sum(long_values + short) if long_values or short else None
+def _combine(func: Callable, *items: Item | None) -> Item | None:
+    """Kalemlerden hesap; biri yoksa None. Sonuç en geç verilen kalemle birlikte bilinir."""
+    if any(item is None for item in items):
+        return None
+    return func(*(item[0] for item in items)), max(item[1] for item in items)
+
+
+def _first(*items: Item | None) -> Item | None:
+    """Önce bilinen; aynı günse sıradaki ilk."""
+    return min((item for item in items if item), key=lambda item: item[1], default=None)
+
+
+def _debt(end: date, parts: dict[str, dict[date, Item]]) -> Item | None:
+    """Uzun vadeli borç (ilk verilen etiket grubu; aynı günse sıradaki ilk) + kısa vadeli borçlanma; hiçbiri yoksa None."""
+    def found(tags: list[str]) -> list[Item]:
+        return [parts[tag][end] for tag in tags if end in parts[tag]]
+    groups = [items for items in map(found, LONG_DEBT_GROUPS) if items]
+    items = (min(groups, key=lambda group: max(day for _, day in group)) if groups else []) + found(SHORT_DEBT_TAGS)
+    return (sum(value for value, _ in items), max(day for _, day in items)) if items else None
 
 
 def records(company: dict) -> list[dict]:
-    """companyfacts cevabı → dönem kayıtları ({"end", "kind", "available", "basis", "values"})."""
+    """companyfacts cevabı → dönem kayıtları ({"end", "kind", "available", "basis", "values"[, "late"]}).
+    `late`: dönemden sonra bilinen kalemler → bilindikleri gün (G-943)."""
     flows = {key: _facts(company, tags) for key, tags in FLOW_TAGS.items()}
     instants = {key: _instants(_facts(company, tags, "shares" if key == "shares" else "money"), tags)
                 for key, tags in INSTANT_TAGS.items()}
     debt_parts = {tag: _instants(_facts(company, [tag]), [tag]) for tag in DEBT_TAGS}
-    liability_parts = {tag: _instants(_facts(company, [tag]), [tag]) for tag in LIABILITY_FALLBACK[1]}
-    liability_parts["total"] = _instants(_facts(company, [LIABILITY_FALLBACK[0]]), [LIABILITY_FALLBACK[0]])
+    liability_total = _instants(_facts(company, [LIABILITY_FALLBACK[0]]), [LIABILITY_FALLBACK[0]])
+    equity_all = _instants(_facts(company, LIABILITY_FALLBACK[1]), LIABILITY_FALLBACK[1])
     cover = sorted(((end, value, filed) for end, _, value, filed in
                     _facts_dei(company)), key=lambda row: row[0])
     out = []
@@ -179,49 +199,35 @@ def records(company: dict) -> list[dict]:
         series = {key: _merge_tags(flows[key], FLOW_TAGS[key], pick) for key in FLOW_TAGS}
         ends = sorted(set(series["revenue"]) | set(series["net_income"]))
         for end in ends:
-            used: list[date] = []
-
-            def take(table: dict[date, tuple[float, date]]) -> float | None:
-                item = table.get(end)
-                if item is None:
-                    return None
-                used.append(item[1])
-                return item[0]
-
-            values: dict[str, Any] = {key: take(series[key]) for key in ("revenue", "net_income")}
-            operating, dna = take(series["operating_income"]), take(series["dna"])
-            values["ebitda"] = operating + dna if operating is not None and dna is not None else None
+            flow = {key: series[key].get(end) for key in FLOW_TAGS}
+            items: dict[str, Item | None] = {key: flow[key] for key in ("revenue", "net_income")}
+            items["ebitda"] = _combine(lambda a, b: a + b, flow["operating_income"], flow["dna"])
             for key in ("equity", "cash", "total_assets", "current_assets", "current_liabilities",
                         "total_liabilities", "retained_earnings"):
-                values[key] = take(instants[key])
-            values["operating_income"] = operating
-            gross, cost = take(series["gross_profit"]), take(series["cost_of_revenue"])
-            if gross is None and cost is not None and values["revenue"] is not None:
-                gross = values["revenue"] - cost
-            values["gross_profit"] = gross
-            ocf, capex = take(series["operating_cash_flow"]), take(series["capex"])
-            values["operating_cash_flow"] = ocf
-            values["capex"] = -capex if capex is not None else None  # Yahoo gibi eksi (nakit çıkışı)
-            values["free_cash_flow"] = ocf - capex if ocf is not None and capex is not None else None
-            values["total_debt"] = _debt(take, debt_parts)
-            if values["total_liabilities"] is None:
-                total = take(liability_parts["total"])
-                equity_all = next((v for v in (take(liability_parts[t]) for t in LIABILITY_FALLBACK[1])
-                                   if v is not None), None)
-                if total is not None and equity_all is not None:
-                    values["total_liabilities"] = total - equity_all
-            values["shares"] = take(instants["shares"])
-            if values["shares"] is None:  # kapak sayfası: dönem sonundan sonraki ilk sayım
-                later = [(e, v, f) for e, v, f in cover if end <= e <= end + timedelta(days=COVER_DAYS)]
-                if later:
-                    values["shares"] = later[0][1]
-                    used.append(later[0][2])
-            if not used:
-                continue
-            available = max(used) + timedelta(days=1)
-            out.append({"end": end.isoformat(), "kind": kind, "available": available.isoformat(),
-                        "basis": "sec_basvuru", "values": values})
+                items[key] = instants[key].get(end)
+            items["operating_income"] = flow["operating_income"]
+            items["gross_profit"] = _first(flow["gross_profit"], _combine(lambda a, b: a - b, flow["revenue"],
+                                                                          flow["cost_of_revenue"]))
+            items["operating_cash_flow"] = flow["operating_cash_flow"]
+            items["capex"] = _combine(lambda a: -a, flow["capex"])  # Yahoo gibi eksi (nakit çıkışı)
+            items["free_cash_flow"] = _combine(lambda a, b: a - b, flow["operating_cash_flow"], flow["capex"])
+            items["total_debt"] = _debt(end, debt_parts)
+            items["total_liabilities"] = _first(items["total_liabilities"], _combine(
+                lambda a, b: a - b, liability_total.get(end), equity_all.get(end)))
+            # kapak sayfası: dönem sonundan sonraki ilk sayım
+            on_cover = next(((v, f) for e, v, f in cover if end <= e <= end + timedelta(days=COVER_DAYS)), None)
+            items["shares"] = _first(instants["shares"].get(end), on_cover)
+            # Dönem, satış ya da net kâr ilk verildiğinde görünür; sonra verilen kalem kendi gününü bekler (G-943).
+            known = min(items[key][1] for key in ("revenue", "net_income") if items[key])
+            record = {"end": end.isoformat(), "kind": kind, "available": _visible_from(known), "basis": BASIS,
+                      "values": {key: item[0] if item else None for key, item in items.items()}}
+            late = {key: _visible_from(item[1]) for key, item in items.items() if item and item[1] > known}
+            out.append({**record, "late": late} if late else record)
     return out
+
+
+def _visible_from(filed: date) -> str:
+    return (filed + timedelta(days=1)).isoformat()
 
 
 def _facts_dei(company: dict) -> list[Fact]:
@@ -288,7 +294,7 @@ def _company(ticker: str, get: Callable[[str], bytes | str]) -> tuple[dict, list
 def source(ticker: str, get: Callable[[str], bytes | str] = _get) -> dict[str, Any]:
     """`fundamentals_pit` kaynağı: {"records", "source": "SEC", "info"}."""
     _, found = _company(ticker, get)
-    return {"records": found, "source": "SEC", "info": {"currency": "USD", "financialCurrency": "USD"}}
+    return {"records": found, "source": "SEC", "sec_version": RECORDS_VERSION, "info": {"currency": "USD", "financialCurrency": "USD"}}
 
 
 # Finansallar sekmesi (G-287): kayıt kalemi → (tablo, Yahoo satır adı)

@@ -177,13 +177,14 @@ def locked_days(prices: pd.DataFrame, execution: str = "close") -> tuple[pd.Seri
     "close": sinyal günü kapanışı tavanda/tabanda mı. "next_open": ertesi günün açılışı tavanda/tabanda mı.
     "next_close": ertesi günün kapanışı (portföy hesabı "ertesi gün açılışı"nda pozisyonu bir gün geciktirip
     kapanıştan doldurur, `portfolio_measure.lag_for_execution`). Son gün için ertesi gün yok: kilitli değil.
+    "open": o günün açılışı (kararı ve işlemi açılışta olan stratejiler, G-970).
     Önceki kapanışı olmayan ilk gün ve açılışı eksik (0 ya da boş) gün kilitli sayılmaz.
     """
-    if execution not in ("close", "next_open", "next_close"):
+    if execution not in ("close", "next_open", "next_close", "open"):
         raise ValueError(f"Bilinmeyen execution yöntemi: {execution}")
     close = prices["close"].astype(float)
     prev_close = close.shift(1)
-    price = prices["open"].astype(float) if execution == "next_open" else close
+    price = prices["open"].astype(float) if execution in ("next_open", "open") else close
     top, bottom = prices["high"].astype(float), prices["low"].astype(float)
     price = price.where(price > 0)  # eksik açılış ölçümde önceki kapanışla doldurulur: kilit sayılmaz
     move = price / prev_close - 1.0
