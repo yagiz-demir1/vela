@@ -545,6 +545,13 @@ Gözlemler:
 - Sadece BIST ve sadece karışık listede geçerli; bütün finansal oranlara uygulanır.
 - Dolar/avro bilançolu 9 şirket (THYAO…) diğer hisselerle kalır. Büyümeleri nominaldir ve büyüme sıralamasında yukarıda çıkabilirler (açık konu).
 
+## 22.12: 2012 öncesi BIST hisse fiyatı İş Yatırım'dan (G-990)
+
+- Kesim 2012-01-01. Neden: iki kaynağın oranı 2012'de on binde bir içinde sabit, 2010–2011'de hâlâ %1'den çok oynuyor; öncesinde Yahoo'da sıfır ve eksi fiyat var.
+- Yahoo tablosu gece dosyasında değişmeden durur, birleştirme okurken yapılır. Neden: "geçmiş değişti mi" karşılaştırması Yahoo ile Yahoo arasında kalmalı.
+- Ham kapanış günlük değil parça parça (sermaye olayları arası) düzeltilir. Neden: kaynakların yuvarlaması farklı; günlük düzeltme her güne ayrı çarpan yazar, veri paketi büyürdü.
+- İş Yatırım'dan inen geçmiş her gece yeniden istenmez (60 günde bir, gecede en çok 5 hisse); sadece ölçeği ilk 60 ortak günden her gece yeniden bulunur. Neden: site yavaş (hisse başına 1–5 dakika) ve eski günler değişmez.
+- Açılış fiyatı uydurulmaz, boş kalır; `clean_prices` önceki kapanışı kullanır. Sınır: 2012 öncesinde açılıştan işlem yapan BIST testi gerçek açılışı görmez.
 ## 22.12: BIST'te büyüme her şirkette reel, rakamlar açıklandığı gibi (G-953)
 
 - Neden: enflasyon muhasebesi yapan şirketin büyümesi zaten reeldi; yapmayanınki (THYAO, bankalar, sigortalar) nominal olduğu için sıralamada enflasyon kadar yukarıda çıkıyordu. PEG de aynı büyümeyi kullanır.

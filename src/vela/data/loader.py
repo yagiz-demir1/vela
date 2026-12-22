@@ -102,6 +102,18 @@ def _read_coverage(meta_path: Path, cached: pd.DataFrame) -> tuple[pd.Timestamp,
     return cached.index.min(), cached.index.max()
 
 
+def _read_spliced(meta_path: Path) -> str | None:
+    """Önbellek yazılırken paketteki düzeltmenin sürümü (G-990)."""
+    return json.loads(meta_path.read_text(encoding="utf-8")).get("spliced") if meta_path.exists() else None
+
+
+def _write_meta(meta_path: Path, start: pd.Timestamp, end: pd.Timestamp, spliced: str | None) -> None:
+    meta = {"start": start.strftime("%Y-%m-%d"), "end": end.strftime("%Y-%m-%d")}
+    if spliced:
+        meta["spliced"] = spliced
+    meta_path.write_text(json.dumps(meta), encoding="utf-8")
+
+
 _CSV_MEMO: dict[tuple, pd.DataFrame] = {}
 _CSV_MEMO_MAX = 64
 _CSV_MEMO_LOCK = threading.Lock()  # web sunucusu sembolleri aynı anda indirir (08.12)
@@ -201,7 +213,11 @@ def load_prices(
     coverage = _read_coverage(meta_path, cached)
     if not cached["close"].notna().any():  # eksi fiyat (Nisan 2020 petrol) gerçek veridir, boş sayılmaz
         coverage = None  # G-909: boş önbellek "bu aralık indirildi" demek değildir (eski sürüm ağ hatasında yazıyordu)
-    if RAW_CLOSE not in cached.columns and coverage is not None:
+    # G-990: paketteki bazı semboller ikinci kaynakla düzeltilir; önbellek başka bir düzeltme sürümüyle yazıldıysa
+    # bir kez yenilenir. Ölçek karşılaştırması bunu göremez: son günler aynıdır.
+    spliced = pack_sync.spliced_version(ticker) if source is None else None
+    outdated = bool(spliced) and _read_spliced(meta_path) != spliced
+    if (RAW_CLOSE not in cached.columns or outdated) and coverage is not None:
         # 11.12 öncesi önbellek düzeltilmemiş kapanışı tutmuyor: önbelleğin ve isteğin bütün aralığı bir kez baştan
         # indirilir. İndirilemezse (ağ yok) istek önbellekteyse eski veri döner, yazılmaz; sonraki çağrı yeniden dener.
         span_start, span_end = min(req_start, coverage[0]), max(req_end, coverage[1])
@@ -214,14 +230,15 @@ def load_prices(
                     raise ValueError(f"{ticker} için veri boş döndü veya bulunamadı.") from None
                 return old
             raise
-        if not fresh.empty:
+        # Kaynak kapalıyken paket önbellekten geride olabilir: eldeki son günler silinmez, sonraki çağrı yeniden dener.
+        behind = outdated and not fresh.empty and fresh.index[-1] < cached.index[-1]
+        if not fresh.empty and not behind:
             cached, coverage = fresh, (span_start, span_end)
             Path(cache_dir).mkdir(parents=True, exist_ok=True)
             cached.to_csv(cache_path)
-            meta_path.write_text(json.dumps({"start": span_start.strftime("%Y-%m-%d"),
-                                             "end": span_end.strftime("%Y-%m-%d")}), encoding="utf-8")
+            _write_meta(meta_path, span_start, span_end, spliced)
             cached = _read_cache_csv(cache_path)
-        else:
+        elif RAW_CLOSE not in cached.columns:
             cached = cached.assign(**{RAW_CLOSE: float("nan")})
 
     parts = [cached]
@@ -259,8 +276,8 @@ def load_prices(
     Path(cache_dir).mkdir(parents=True, exist_ok=True)
     if len(parts) > 1 or rescaled or coverage is None or not meta_path.exists():
         merged.to_csv(cache_path)
-        meta_path.write_text(json.dumps({"start": new_start.strftime("%Y-%m-%d"),
-                                         "end": new_end.strftime("%Y-%m-%d")}), encoding="utf-8")
+        _write_meta(meta_path, new_start, new_end,
+                    spliced if coverage is None or rescaled else _read_spliced(meta_path))
 
     # Bitiş günü hariç (yfinance ile aynı): sonuç önbelleğin geçmişine bağlı olmasın, hep aynı olsun.
     df = merged.loc[(merged.index >= req_start) & (merged.index < req_end)].copy()

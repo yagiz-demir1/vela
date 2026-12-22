@@ -6507,6 +6507,25 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Örnek girdi → çıktı:** 2 ucuz banka + 8 hisse, en iyi 3 → önce B1, B2, S0; şimdi S0, S1, B1.
 
+## [x] G-990: BIST hisselerinin 2012 öncesi fiyatı ve yanlış ham kapanışı İş Yatırım'dan (Yağız 22.12)
+
+**Hedef:** Yahoo'nun 2010 öncesi BIST hisse fiyatları bozuk (23 hissede sıfır ya da eksi; endeksle uyumu 0,26–0,82). Veri paketi ve hizalı tablo bu günleri İş Yatırım'dan alsın. Yahoo'nun ham kapanışı 18 hissede yıllarca sabit bir katsayıyla yanlış (CCOLA 2024 öncesi 11 kat): F/K ve piyasa değeri geçmişi bozuk; o da düzelsin.
+
+**Bitme şartı (test):**
+- 2012 öncesi günler İş Yatırım'dan, Yahoo'nun ölçeğinde; birleşme gününde fiyat ve hacim sıçramaz
+- Ortak gün azsa ya da iki kaynağın oranı sabit değilse Yahoo tablosu aynen kalır
+- Ham kapanıştaki kalıcı katsayı hatası parça parça düzelir; günlük küçük fark düzeltilmez
+- İş Yatırım'ın dört basamağa yuvarlı kapanışı ham kapanıştan yeniden hesaplanır
+- Gece dosyası (`fiyatlar.parquet`) Yahoo'nun verdiği gibi kalır; paket ve `hizali.parquet` birleştirilmiş fiyatı taşır
+- Paketten sonra temettü olunca program bozuk geçmişe dönmez
+- Kullanıcının bilgisayarındaki eski önbellek bir kez yenilenir
+- İndirme sadece eksik ve çok eskimiş hisseleri ister; süre sınırı ve hata geceyi durdurmaz
+
+**Dokunulacak dosyalar:** `src/vela/data/old_prices.py`, `src/vela/data/nightly.py`, `src/vela/data/pack.py`, `src/vela/data/pack_sync.py`, `src/vela/data/loader.py`, `tests/test_old_prices.py`
+
+**Kapsam dışı:** Veri anahtarı olmayan kullanıcı (Yahoo'yu doğrudan okur); borsadan çıkan hisseler.
+
+**Örnek girdi → çıktı:** TSKB 2005'ten bugüne 55,6 kat (Yahoo) → 159,5 kat (İş Yatırım ile).
 ## [x] G-953: BIST'te büyüme herkes için enflasyondan arındırılmış
 
 **Hedef:** Enflasyon muhasebesi yapmayan BIST şirketlerinin (THYAO gibi 9 şirket, bankalar, sigortalar) satış ve kâr büyümesi, yapanlarınkiyle aynı temelde hesaplanır (Yağız 22.12, kart: "Hepsini sırayla düzelt"; koordinatör 22.12: açık kalan noktalar).
