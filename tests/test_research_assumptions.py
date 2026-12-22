@@ -124,8 +124,7 @@ def test_each_candidate_is_also_measured_without_interest(client):
     assert always["metrics"]["total_return"] == pytest.approx(always["alt"]["metrics"]["total_return"], rel=0.01)
     assert always["metrics"]["sharpe"] < always["alt"]["metrics"]["sharpe"]                              # Sharpe faize göre
     for candidate in data["candidates"]:
-        assert candidate["alt_decision"] in DECISIONS
-        assert candidate["alt_deflated_sharpe"] is None or 0 <= candidate["alt_deflated_sharpe"] <= 1
+        assert candidate["decision"] in DECISIONS and "alt_decision" not in candidate  # karar asıl hesapla (G-885)
     assert count_trials(client.app.db, "gelistirme", source="arastirma") == 2  # karşılaştırma ayrı deneme sayılmaz
 
 
@@ -204,7 +203,7 @@ def test_old_database_and_old_sessions_still_work(tmp_path):
     store.add_candidate(db, 1, "Eski aday", "kod", result=legacy)  # karşılaştırması (alt) olmayan eski sonuç
     summary = session_summary(db, 1)
     assert summary["candidates"][0]["decision"] in DECISIONS
-    assert summary["candidates"][0]["alt_decision"] is None and summary["candidates"][0]["alt_deflated_sharpe"] is None
+    assert summary["candidates"][0]["chance_p"] is None
 
 
 def test_candidates_carry_the_real_return_like_the_batch_test(client):
@@ -234,3 +233,26 @@ def test_column_added_by_another_connection_at_the_same_time_is_not_an_error(tmp
         with pytest.raises(sqlite3.OperationalError):
             store._add_column(second, "bozuk", "TEXT )(")
     store.create_session(str(db), "istek", ["A"], "liste", 1, 10.0)  # bütün sütunlar tamamlanır
+
+
+def test_old_candidates_are_measured_when_the_exchange_rate_starts_midweek(tmp_path, monkeypatch):
+    """G-885: USD ölçümünde dönem kurun ilk gününden (çarşamba) başlar; eski adayın nakit faizi de o günden aranır."""
+    def late_rate(ticker, start, end):
+        frame = source(ticker, start, end)
+        return frame[frame.index >= "2016-06-08"] if ticker == "USDTRY=X" else frame
+
+    monkeypatch.setenv("VELA_HOLDOUT_START", "2024-01-01")
+    watchlists.save_watchlist("Bankalar", SYMBOLS)
+    db = str(tmp_path / "s.sqlite")
+    app = create_app(source=late_rate, store_root=tmp_path / "depo", results_db=db,
+                     research_proposer=lambda keys: Proposer(), research_runner=runner)
+    client = TestClient(app, base_url=BASE)
+    write_rates(TRY=40.0, USD=2.0)
+    data = research(client, assumptions={**REALISTIC, "currency": "USD"})
+    fresh = {c["name"]: c for c in data["candidates"]}["Ortalama üstü"]
+    assert fresh["result"]["first_date"] == "2016-06-08" and fresh["chance_p"] is not None
+    with sqlite3.connect(db) as conn:
+        conn.execute("UPDATE research_candidates SET timing = NULL")
+    again = {c["name"]: c for c in client.get(f"/api/research/{data['session']['id']}").json()["candidates"]}["Ortalama üstü"]
+    assert again["decision"] == fresh["decision"]
+    assert again["edge"] == pytest.approx(fresh["edge"], abs=0.005)

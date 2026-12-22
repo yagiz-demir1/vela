@@ -25,6 +25,8 @@ on:
     paths:
       - "src/vela/strategies/sandbox.py" # G-908: bellek sınırı sadece Windows'ta denenebilir
       - "tests/test_sandbox_memory.py"
+      - "src/vela/sync/account.py" # G-942: oturumun Windows şifrelemesi sadece Windows'ta denenebilir
+      - "tests/test_hesap_windows.py"
       - "src/vela/web/masaustu.py"
       - "src/vela/web/masaustu_guncelle.py"
       - "araclar/vela_acilis.png"
@@ -61,11 +63,11 @@ jobs:
         run: |
           $etiket = "v$(Get-Date -Format 'yyyy.MM.dd')-$($env:GITHUB_SHA.Substring(0,7))"
           "VELA_SURUM=$etiket" >> $env:GITHUB_ENV
-      - name: Strateji kodunun bellek sınırı (G-908)
+      - name: Strateji kodunun bellek sınırı (G-908) ve oturum şifrelemesi (G-942)
         if: github.event_name == 'pull_request' # ana dalda aynı kod zaten öneride denendi; sürüm gecikmesin
         run: |
           python -m pip install -r requirements-test.txt
-          python -m pytest -q tests/test_sandbox_memory.py
+          python -m pytest -q tests/test_sandbox_memory.py tests/test_hesap_windows.py
       - name: Programı oluştur
         run: python araclar/exe_olustur.py
       # Pencereli program (siyah pencere yok): PowerShell beklemez; Start-Process -Wait ile çıkış kodu okunur.

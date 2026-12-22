@@ -11,7 +11,7 @@ Dosyadaki satırlar değişmez; sadece dosyanın son tarihinden sonraki faiz de�
 (`rates_update.merge_rates`). Kaynak dosyanın son gününde başka bir değer veriyorsa uyarı yazılır (kaynaklar elle
 girilen geçmişle uyuşmuyor demektir; öneriyi inceleyen bakar). Bir paranın hatası diğerlerini durdurmaz.
 
-Yedek kaynak (G-962): FRED 19–21.12.2026'da GitHub makinelerine 403 verdi ve EUR ile USD güncellenemedi (22.12'de
+Yedek kaynak (G-992): FRED 19–21.12.2026'da GitHub makinelerine 403 verdi ve EUR ile USD güncellenemedi (22.12'de
 yine açıktı). FRED okunamazsa EUR `ECB FM` serisinden (mevduat imkânı faizi), USD BIS `WS_CBPOL` `D.US`'den (aralığın
 orta noktası) alınır. 22.12'de ikisi de 1999'dan / 2008'den beri dosyalarımızla karar karar aynıydı. BIS'in euro serisi
 `D.XM` kullanılmaz: 2024'ten önce mevduat faizi değil, ana refinansman faizidir.
@@ -81,7 +81,7 @@ def parse_bis(text: str) -> pd.Series:
 
 
 def backup_rates(currency: str, fetch: Callable[[str], str], start: str) -> pd.Series:
-    """FRED okunamazsa EUR ve USD için ikinci kaynak (G-962); ikisinin CSV'si de `TIME_PERIOD`, `OBS_VALUE` taşır."""
+    """FRED okunamazsa EUR ve USD için ikinci kaynak (G-992); ikisinin CSV'si de `TIME_PERIOD`, `OBS_VALUE` taşır."""
     if currency == "EUR":
         return parse_bis(fetch(ECB_URL.format(start=start)))
     return parse_bis(fetch(BIS_URL.format(area="US", start=start)))

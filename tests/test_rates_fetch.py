@@ -201,7 +201,7 @@ def test_backfill_refuses_a_source_that_stops_long_before_the_main_file(folder):
     assert by["USD"]["status"] == "hata" and "ana dosya yok" in by["USD"]["message"]
 
 
-# --- G-962: FRED kapalıyken yedek kaynak ---
+# --- G-992: FRED kapalıyken yedek kaynak ---
 
 def without_fred(extra):
     return {**{k: v for k, v in SOURCE.items() if k not in ("ECBDFR", "DFEDTARU", "DFEDTARL")}, **extra}

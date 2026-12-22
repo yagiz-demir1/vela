@@ -2,11 +2,17 @@
 
 `yfinance.download` ağ hatasını fırlatmaz: günlüğe yazar ve boş tablo döndürür. Boş tablo "böyle bir sembol yok" ile
 aynı görünüyordu. Buradaki `download` günlüğe yazılan nedeni okur ve sembolün olmaması dışındaki nedenleri hata yapar.
+
+İstek sınırı (G-915): veri paketi olmayan bilgisayar bütün sembolleri Yahoo'dan indirir ve sınıra takılabilir. Sınır
+dolunca `gate` bütün indirmeleri birlikte durdurur: sormaya devam etmek sınırı uzatır. Ekrandaki tek istek beklemeden
+"sınır doldu" hatası alır; `patient` içindeki toplu iş bekler ve aynı sembolü yeniden ister.
 """
 
 import logging
 import re
 import threading
+import time
+from contextlib import contextmanager
 
 import pandas as pd
 
@@ -45,6 +51,66 @@ def failure_text(symbol: str, error: object) -> str:
     return text if text.startswith(f"{symbol} için ") else f"{symbol} için veri alınamadı: {text}"
 
 
+FIRST_PAUSE = 30  # saniye; ara vermeden yeniden sınıra takılınca iki katına çıkar
+LONGEST_PAUSE = 300
+
+
+class LimitGate:
+    """Yahoo istek sınırının ortak bekleme süresi (bütün iş parçacıkları)."""
+
+    def __init__(self, clock=time.monotonic, sleep=time.sleep):
+        self._clock, self._sleep, self._guard = clock, sleep, threading.Lock()
+        self._until, self._pause = float("-inf"), 0
+
+    def now(self) -> float:
+        return self._clock()
+
+    def remaining(self) -> float:
+        with self._guard:
+            return max(0.0, self._until - self._clock())
+
+    def hit(self, started: float) -> None:
+        """`started` anında başlayan istek sınıra takıldı. Önceki beklemeden önce başlamışsa aynı sınırdır, sayılmaz."""
+        with self._guard:
+            if started >= self._until:
+                self._pause = min(self._pause * 2, LONGEST_PAUSE) if self._pause else FIRST_PAUSE
+                self._until = self._clock() + self._pause
+
+    def passed(self) -> None:
+        with self._guard:
+            if self._clock() >= self._until:
+                self._pause = 0
+
+    def wait(self, deadline: float) -> bool:
+        """Beklemenin bitmesini bekler; süre `deadline`'a sığmıyorsa hiç beklemeden False."""
+        while (left := self.remaining()) > 0:
+            if self._clock() + left > deadline:
+                return False
+            self._sleep(left)
+        return True
+
+
+gate = LimitGate()
+_bulk = threading.local()
+
+
+def deadline() -> float | None:
+    """Bu iş parçacığındaki toplu işin bekleme sonu; toplu iş değilse None."""
+    return getattr(_bulk, "deadline", None)
+
+
+@contextmanager
+def patient(seconds: float | None = None, *, until: float | None = None):
+    """Bu iş parçacığındaki indirmeler sınırda en çok `seconds` saniye bekleyip yeniden dener (toplu işler). `until`:
+    işi başka iş parçacıklarına bölen, kendi `deadline()` değerini onlara böyle verir (None: beklenmez)."""
+    before = deadline()
+    _bulk.deadline = until if seconds is None else gate.now() + seconds
+    try:
+        yield
+    finally:
+        _bulk.deadline = before
+
+
 class _Collector(logging.Handler):
     """Sadece bu iş parçacığının yazdığı hataları toplar (sunucu sembolleri aynı anda indirir)."""
 
@@ -59,7 +125,26 @@ class _Collector(logging.Handler):
 
 
 def download(ticker: str, **options) -> pd.DataFrame:
-    """`yfinance.download`, ama boş cevabın nedeni ağ ya da kaynak hatasıysa `SourceError`."""
+    """`yfinance.download`, ama boş cevabın nedeni ağ ya da kaynak hatasıysa `SourceError`. İstek sınırında `gate`."""
+    end = deadline()
+    while True:
+        if gate.remaining() and (end is None or not gate.wait(end)):
+            raise SourceError("limit")
+        started = gate.now()
+        try:
+            table = _download(ticker, **options)
+        except SourceError as error:
+            if error.kind != "limit":
+                raise
+            gate.hit(started)
+            if end is None:
+                raise
+            continue
+        gate.passed()
+        return table
+
+
+def _download(ticker: str, **options) -> pd.DataFrame:
     import yfinance as yf
 
     logger = logging.getLogger("yfinance")

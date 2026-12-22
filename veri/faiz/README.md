@@ -6,7 +6,7 @@ kullanılmayan kısmı (nakit) bu faizi kazanır (G-051, G-052). Geçmiş satır
 **Kendiliğinden güncelleme (G-128):** `python -m vela.data.rates_fetch` her pazartesi ve ayın 20'sinde
 `.github/workflows/makro-veri.yml` içinde çalışır. Kaynaklar (anahtar gerekmez; GitHub makinesinden denendi):
 EUR → FRED `ECBDFR`; USD → FRED `DFEDTARU` ve `DFEDTARL` (orta nokta); TRY → BIS `WS_CBPOL` `D.TR`
-(TCMB politika faizi); GBP ve JPY → BIS `WS_CBPOL` `D.GB`, `D.JP` (G-426). FRED okunamazsa EUR ECB'den (`FM` `D.U2.EUR.4F.KR.DFR.LEV`), USD BIS `D.US`'den alınır (G-962). Var olan satırlar değişmez; sadece son tarihten sonraki kararlar eklenir ve öneri olarak
+(TCMB politika faizi); GBP ve JPY → BIS `WS_CBPOL` `D.GB`, `D.JP` (G-426). FRED okunamazsa EUR ECB'den (`FM` `D.U2.EUR.4F.KR.DFR.LEV`), USD BIS `D.US`'den alınır (G-992). Var olan satırlar değişmez; sadece son tarihten sonraki kararlar eklenir ve öneri olarak
 gelir. Kaynak dosyanın son gününde başka bir değer veriyorsa uyarı yazılır. Kaynak boş, eski (45 günden fazla)
 ya da akla yatkın olmayan değer verirse o dosya yazılmaz.
 

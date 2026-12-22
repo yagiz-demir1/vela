@@ -531,11 +531,11 @@
       <label class="alan-etiketi karsilastirma-secimi" title="Her aday iki hesapla ölçülür: boştaki para faiz kazanırsa ve kazanmazsa. Karar, araştırmanın varsayımına göre verilir; öteki hesap karşılaştırma içindir."><input type="checkbox" id="arastirma-karsilastir" checked> Faizli ve faizsiz hesabı karşılaştır</label>
       <div class="tablo-cercevesi">
         <table id="aday-tablosu" class="veri-tablosu aday-tablosu">
-          <thead><tr><th>Aday strateji</th><th>Sharpe</th><th>Al-tut'a fark</th><th>Kayan pencere</th><th>Deflated Sharpe</th><th>Karar</th></tr></thead>
+          <thead><tr><th>Aday strateji</th><th>Sharpe</th><th>Al-tut'a fark</th><th>Kayan pencere</th><th>Şans olasılığı</th><th>Karar</th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
-      <p class="soluk-not">Her deneme sayılır. Çok deneme yapıldıkça "şans eseri iyi" sonuç çıkma ihtimali artar; deflated Sharpe bunu düzeltir. 0,95'in altındakiler final testine gönderilmez.</p>
+      <p class="soluk-not">Her deneme sayılır. Çok deneme yapıldıkça "şans eseri iyi" sonuç çıkma ihtimali artar; şans testi (Romano-Wolf) bütün denemeleri birlikte hesaba katar ve stratejiyi aynı piyasa riskindeki al-tut'la kıyaslar. Şans olasılığı %5'in üstündeki aday zayıf sayılır.</p>
       <span class="kucuk-baslik">Kayıtlı stratejiler</span>
       <label class="alan-etiketi">Takip listesi <select id="takip-listesi" class="kucuk-kontrol" aria-label="Takibe alınacak liste"><option value="">Keşif listesi</option></select></label>
       <div class="tablo-cercevesi">
@@ -567,7 +567,7 @@
       <button type="button" id="parametre-geri" class="dugme">← Grafik</button>
       <span class="kucuk-baslik">Parametre arama: stratejinin sayılarını aralıklarla dene</span>
     </div>
-    <p class="soluk-not">Kayıtlı stratejini seç; her sayı için başlangıç, bitiş ve adım yaz. Bütün kombinasyonlar seçtiğin sembollerde, sadece geliştirme döneminde test edilir ve en iyiden kötüye sıralanır. Her kombinasyon bir deneme sayılır: çok kombinasyon denemek en iyisinin şansla iyi çıkma ihtimalini artırır (deflated Sharpe bunu düzeltir). En iyisini raporda kaydedip çapraz testte ve finalde dene.</p>
+    <p class="soluk-not">Kayıtlı stratejini seç; her sayı için başlangıç, bitiş ve adım yaz. Bütün kombinasyonlar seçtiğin sembollerde, sadece geliştirme döneminde test edilir ve en iyiden kötüye sıralanır. Her kombinasyon bir deneme sayılır: çok kombinasyon denemek en iyisinin şansla iyi çıkma ihtimalini artırır (şans testi bunu hesaba katar). En iyisini raporda kaydedip çapraz testte ve finalde dene.</p>
     <div class="ayar-satiri parametre-ayarlar">
       <label class="alan-etiketi">Strateji <select id="parametre-strateji" class="kucuk-kontrol" aria-label="Parametreleri aranacak strateji"></select></label>
       <label class="alan-etiketi" title="Bu sembollerde test edilir: bir varlık türü, bir listenin hisseleri, listenin endeksinin kendisi ya da kendi seçtiğin semboller (birden çoksa eşit ağırlıklı)">Test edilecek semboller <select id="parametre-evren" class="kucuk-kontrol" aria-label="Varlık evreni"></select></label>
@@ -593,7 +593,7 @@
       <button type="button" id="parametre-baslat" class="dugme birincil" disabled>▶ Aramayı başlat</button>
       <button type="button" id="parametre-durdur" class="dugme" hidden>Durdur</button>
     </div>
-    <p id="parametre-cok" class="uyari-kutusu" hidden>Çok kombinasyon denemek en iyisinin şansla iyi çıkma ihtimalini artırır; deflated Sharpe bütün adaylar için çıtayı yükseltir (araştırmadaki öteki adaylar dahil).</p>
+    <p id="parametre-cok" class="uyari-kutusu" hidden>Çok kombinasyon denemek en iyisinin şansla iyi çıkma ihtimalini artırır; şans testi bütün adayları (araştırmadaki öteki adaylar dahil) birlikte hesaba katar.</p>
     <div id="parametre-durum" class="durum-satiri" role="status" data-durum="bos"></div>
   </div>
   <div class="aday-kolonu">
@@ -601,7 +601,7 @@
     <span class="kucuk-baslik">Sonuçlar (en iyi Sharpe üstte; 3'ten az işlemli kombinasyonlar en iyi sayılmaz)</span>
     <div class="tablo-cercevesi">
       <table id="parametre-sonuclar" class="veri-tablosu aday-tablosu piyasa-tablosu">
-        <thead><tr><th>Sharpe</th><th>Al-tut'a fark</th><th>Kayan pencere</th><th>Deflated Sharpe</th><th>İşlem</th><th>Karar</th><th></th></tr></thead>
+        <thead><tr><th>Sharpe</th><th>Al-tut'a fark</th><th>Kayan pencere</th><th>Şans olasılığı</th><th>İşlem</th><th>Karar</th><th></th></tr></thead>
         <tbody><tr><td class="soluk-not" colspan="7">Henüz parametre araması yapılmadı.</td></tr></tbody>
       </table>
     </div>
@@ -1239,11 +1239,13 @@
     </div>
     <!-- 10.12 (Yağız): satır satır liste; satıra basınca bölümü açılır, "‹" listeye döner. -->
     <div id="ayarlar-liste" class="ayar-liste">
+      <button type="button" id="hesap-satiri" class="ayar-oge" data-bolum="hesap" hidden><span class="ayar-ad">Hesap</span><span class="ayar-deger" id="ayarlar-deger-hesap"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="tema"><span class="ayar-ad">Tema</span><span class="ayar-deger" id="ayarlar-deger-tema"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="dil"><span class="ayar-ad">Dil</span><span class="ayar-deger" id="ayarlar-deger-dil" translate="no"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="saat"><span class="ayar-ad">Saat</span><span class="ayar-deger" id="ayarlar-deger-saat"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="acilis"><span class="ayar-ad">Açılış ekranı</span><span class="ayar-deger" id="ayarlar-deger-acilis"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="veri"><span class="ayar-ad">Veri</span><span class="ayar-deger" id="ayarlar-deger-veri"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
+      <button type="button" class="ayar-oge" data-bolum="yapay"><span class="ayar-ad">Yapay zeka</span><span class="ayar-deger" id="ayarlar-deger-yapay"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="arama" title="İlişki istatistiği sorularında ücretli haber aramasının aylık sınırı"><span class="ayar-ad">Haber araması</span><span class="ayar-deger" id="ayarlar-deger-arama"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="yedek"><span class="ayar-ad">Yedekleme</span><span class="ayar-deger" id="ayarlar-deger-yedek"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="hatalar"><span class="ayar-ad">Hata kaydı</span><span class="ayar-deger" id="ayarlar-deger-hatalar"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
@@ -1252,6 +1254,34 @@
       <button type="button" id="ayarlar-cikis" class="ayar-oge cikis" hidden><span class="ayar-ad">Çıkış</span></button>
     </div>
 
+    <!-- G-942 (22.12): isteğe bağlı hesap; ayar eşitleme sonraki adımda buna bağlanacak. -->
+    <section class="ayar-icerik" data-bolum="hesap" data-baslik="Hesap" hidden>
+      <div id="hesap-giris-alani">
+        <p class="soluk-not">Hesap isteğe bağlıdır; program hesapsız da aynı şekilde çalışır. Ayarların bilgisayarlar arasında eşitlenmesi henüz açık değil.</p>
+        <div class="ayar-guncelleme">
+          <input id="hesap-eposta" type="email" autocomplete="off" spellcheck="false" class="anahtar-kutusu" placeholder="E-posta" aria-label="E-posta">
+          <input id="hesap-sifre" type="password" autocomplete="off" class="anahtar-kutusu" placeholder="Şifre" aria-label="Hesap şifresi">
+          <button type="button" id="hesap-giris" class="dugme">Giriş yap</button>
+        </div>
+      </div>
+      <div id="hesap-acik-alani" hidden>
+        <p class="soluk-not">Giriş yapılan hesap: <strong id="hesap-kim" translate="no"></strong></p>
+        <div class="ayar-dugmeler">
+          <button type="button" id="hesap-cikis" class="dugme">Çıkış yap</button>
+          <button type="button" id="hesap-sil" class="dugme">Hesabımı sil…</button>
+        </div>
+        <div id="hesap-sil-onay" class="ayar-guncelleme" hidden>
+          <p class="nd-uyari">Hesabın ve buluttaki bütün verin kalıcı olarak silinir; geri alınamaz. Bu bilgisayardaki ayarların, listelerin ve çizimlerin kalır.</p>
+          <input id="hesap-sil-sifre" type="password" autocomplete="off" class="anahtar-kutusu" placeholder="Onay için şifren" aria-label="Onay için şifren">
+          <div class="ayar-dugmeler">
+            <button type="button" id="hesap-sil-evet" class="dugme tehlikeli">Evet, hesabımı sil</button>
+            <button type="button" id="hesap-sil-vazgec" class="dugme">Vazgeç</button>
+          </div>
+        </div>
+      </div>
+      <p id="hesap-gecici" class="soluk-not" hidden>Oturum bu bilgisayara kaydedilmiyor: program kapanınca yeniden giriş gerekir.</p>
+      <p id="hesap-durum" class="soluk-not" role="status"></p>
+    </section>
     <section class="ayar-icerik" data-bolum="tema" data-baslik="Tema" hidden>
       <label class="ayar-satiri genis">Tema
         <select id="ayarlar-tema"></select>
@@ -1334,15 +1364,29 @@
       <p id="ayarlar-yedek-uyari" class="soluk-not" hidden>Seçili yedekteki veri şimdikinin yerine geçer. Önce şimdiki durum kendiliğinden yedeklenir.</p>
     </section>
     <!-- G-185 (11.12): beklenmeyen hatalar bu bilgisayarda kaydedilir; dışarı gönderilmez. -->
+    <!-- G-920: Gemini anahtarı buradan girilir; nasıl alınacağı adım adım yazar. -->
+    <section class="ayar-icerik" data-bolum="yapay" data-baslik="Yapay zeka" hidden>
+      <p class="soluk-not">Yapay zekayla strateji üretmek ve bazı İlişki istatistiği soruları Google'ın Gemini modelini kullanır ve senin anahtarını ister. Anahtarsız da çalışanlar: grafik, tarayıcı, "Kendi stratejini yaz" ve "Kalıplarla backtest".</p>
+      <p class="soluk-not"><span>1. Google AI Studio'yu aç ve Google hesabınla gir:</span> <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" translate="no">aistudio.google.com/apikey</a></p>
+      <p class="soluk-not">2. "Create API key" düğmesiyle anahtar oluştur (ücretsiz kota yeter) ve kopyala.</p>
+      <p class="soluk-not">3. Aşağıya yapıştır ve "Kaydet"e bas. Anahtar Google'a sorularak denetlenir ve sadece bu bilgisayarda kalır.</p>
+      <div class="ayar-guncelleme ayar-anahtar">
+        <input id="ayarlar-gemini-anahtari" type="password" autocomplete="off" spellcheck="false" class="anahtar-kutusu" aria-label="Gemini anahtarı" title="Google AI Studio'dan aldığın Gemini anahtarı. Kaydedince denetlenir ve bu bilgisayarın anahtarlar.env dosyasına yazılır.">
+        <button type="button" id="ayarlar-gemini-kaydet" class="dugme">Kaydet</button>
+        <button type="button" id="ayarlar-gemini-sil" class="dugme" hidden>Anahtarı sil</button>
+        <span id="ayarlar-gemini-durum" class="soluk-not" role="status"></span>
+      </div>
+    </section>
     <section class="ayar-icerik" data-bolum="hatalar" data-baslik="Hata kaydı" hidden>
       <p id="ayarlar-hata-durum" class="soluk-not" role="status"></p>
       <pre id="ayarlar-hata-metin" class="hata-kaydi" tabindex="0" hidden></pre>
       <div class="ayar-dugmeler">
+        <button type="button" id="ayarlar-hata-rapor" class="dugme birincil" title="Hata kaydını, açılış günlüğünün sonunu, sürümü ve Windows bilgisini tek dosyaya yazar ve klasörünü açar">Sorun raporunu kaydet</button>
         <button type="button" id="ayarlar-hata-kopyala" class="dugme" title="Kaydı panoya kopyalar; destek için paylaşabilirsin">Panoya kopyala</button>
         <button type="button" id="ayarlar-hata-klasor" class="dugme" title="Kayıt dosyasının bulunduğu klasörü açar">Klasörü aç</button>
         <button type="button" id="ayarlar-hata-temizle" class="dugme">Temizle</button>
       </div>
-      <p class="soluk-not">Kayıt sadece bu bilgisayarda tutulur, hiçbir yere gönderilmez. Anahtar ve şifreye benzeyen değerler "***" olarak yazılır.</p>
+      <p class="soluk-not">Kayıt sadece bu bilgisayarda tutulur, hiçbir yere gönderilmez. Anahtar ve şifreye benzeyen değerler "***" olarak yazılır. Sorun raporunu göndermek istersen dosyayı kendin paylaşırsın; önce içine bakabilirsin.</p>
     </section>
     <section class="ayar-icerik" data-bolum="hakkinda" data-baslik="Hakkında" hidden>
       <p id="ayarlar-surum" class="soluk-not"></p>
