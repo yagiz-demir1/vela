@@ -20,11 +20,14 @@ sonradan değişse de ilk görülen hali tutulur (o gün bilinen buydu).
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
+import pickle
 import re
 import threading
 import contextvars
+from collections import OrderedDict
 from contextvars import ContextVar
 from datetime import date, datetime, timedelta
 from functools import lru_cache
@@ -563,6 +566,28 @@ def current_rows(data: dict[str, Any]) -> bool:
     return data.get("rows", 1) == ROWS_VERSION
 
 
+# Dönem özetleri bellekte (G-1002): kayıtların içeriği → {açıklanma günü: `state_at` sonucu}. Her istek (puanlama, faktör
+# ve toplu test) hisse başına ~90 özeti baştan hesaplıyordu; bu, `on_bars` süresinin %90'ından fazlasıydı. Anahtar
+# içerikten çıktığı için düzeltilen kayıt ya da yeni TÜFE dosyası eski özeti kullanamaz. Özetler sadece okunur.
+STATE_MEMORY_MAX = 300  # hisse, en son kullanılanlar; hisse başına ~190 KB (BIST100 ve eski üyeleri sığar)
+_states: OrderedDict[tuple, dict[date, dict | None]] = OrderedDict()
+_states_guard = threading.Lock()
+
+
+def _remembered_states(records: list[dict], real_growth: bool) -> dict[date, dict | None]:
+    """Bu kayıtların şimdiye kadar hesaplanan dönem özetleri; çağıran eksik günü ekler."""
+    index = money_month.version()
+    if index is None:  # TÜFE dosyası şu an okunamıyor: eksik büyüme saklanmasın
+        return {}
+    key = (hashlib.blake2b(pickle.dumps(records), digest_size=16).digest(), real_growth, index)
+    with _states_guard:
+        states = _states.setdefault(key, {})
+        _states.move_to_end(key)
+        while len(_states) > STATE_MEMORY_MAX:
+            _states.popitem(last=False)
+        return states
+
+
 def on_bars(records: list[dict], prices: pd.DataFrame, price_scale: float | None = 1.0,
             real_growth: bool = True) -> pd.DataFrame:
     """Her muma o gün bilinen dönemlerden oranlar (`fin_fk`, `fin_pddd`, …). Bilinmeyen günde NaN.
@@ -584,12 +609,16 @@ def on_bars(records: list[dict], prices: pd.DataFrame, price_scale: float | None
     raw = prices["raw_close"].astype(float).to_numpy() * price_scale if has_raw else close
     change_days = [date.fromisoformat(day) for day in known_days(records)]
     bar_dates = days.to_numpy().astype("datetime64[D]")
+    real_growth = real_growth and price_scale is not None
+    states = _remembered_states(records, real_growth)
     for i, start in enumerate(change_days):
         stop = change_days[i + 1] if i + 1 < len(change_days) else None
         mask = (bar_dates >= np.datetime64(start)) & ((bar_dates < np.datetime64(stop)) if stop is not None else True)
         if not mask.any():
             continue
-        state = state_at(records, start, real_growth=real_growth and price_scale is not None)
+        if start not in states:
+            states[start] = state_at(records, start, real_growth=real_growth)
+        state = states[start]
         flows, balance = state["flows"], state["balance"]
         rows = np.flatnonzero(mask)
         # Piyasa değeri dayanağı: bilanço dönemi sonundaki son mum (geçmişte; açıklanma ondan sonra)
