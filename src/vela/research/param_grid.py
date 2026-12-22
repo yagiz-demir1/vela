@@ -6,20 +6,27 @@ aralıklarıyla değiştirilir; her kombinasyon ayrı bir aday koddur (değer ko
 aynen kalır). Adaylar araştırma oturumunda Gemini ve şablon adaylarıyla aynı ölçülür (`vela.research.session`):
 sadece geliştirme dönemi, her kombinasyon bir deneme (kaynak "parametre"), deflated Sharpe bütün denemelerle.
 
-- Kombinasyon sınırı `MAX_COMBOS` (grafik altındaki Tarama ile aynı: 200). Çok kombinasyon şans düzeltmesini
-  sertleştirir: en iyi kombinasyonun "iyi" görünmesi şans olabilir; final ve çapraz test bu yüzden ayrı.
+- Sınırlar burada tek yerdedir (G-906): sayfa da buradan okur (`GET /api/research/param-limits`). Çok kombinasyon
+  şans düzeltmesini sertleştirir: en iyi kombinasyonun "iyi" görünmesi şans olabilir; final ve çapraz test bu yüzden
+  ayrı. `/api/strategy/sweep`'in kendi 200 sınırı ayrıdır.
 - Bitiş dahildir; adıma tam bölünmüyorsa bitişi geçmeyen son değer alınır.
 """
 
 import ast
+from functools import lru_cache
 from itertools import product
+from math import prod
 
 from vela.research.own_code import OwnCodeProposer
 from vela.ui.saved_strategies import decorator_calls
 
 SOURCE = "parametre"
-MAX_COMBOS = 200
-MAX_VALUES = 50  # bir parametrenin en çok değeri
+MAX_COMBOS = 5000  # G-906 (Yağız 20.12): 200'den
+MAX_VALUES = 200  # bir parametrenin en çok değeri (G-906: 50'den)
+# G-906: bir kombinasyonun süresi ölçüldü (22.12, 4 çekirdekli Linux, günlük 10–26 yıl, 20 kombinasyon): kod ayrı
+# süreçte başladığı için sabit pay büyük, sembol başına pay küçük (1 sembol 0,49–0,62 sn, 25 sembol 0,58–0,65 sn).
+BASE_SECONDS = 0.55
+SYMBOL_SECONDS = 0.004
 
 
 def _params_dict(code: str) -> ast.Dict | None:
@@ -50,9 +57,24 @@ def _number_nodes(code: str) -> dict[str, ast.expr]:
     return nodes
 
 
+@lru_cache(maxsize=2 * MAX_COMBOS)  # G-906: büyük aramada her yenilemede aynı binlerce kod yeniden okunmaz
+def _code_params(code: str) -> tuple[tuple[str, int | float], ...]:
+    return tuple((name, _number(node)) for name, node in _number_nodes(code).items())
+
+
 def code_params(code: str) -> dict[str, int | float]:
     """Koddaki sayı parametreleri ve varsayılan değerleri (metin parametreleri atlanır). Sözlük yoksa boş."""
-    return {name: _number(node) for name, node in _number_nodes(code).items()}
+    return dict(_code_params(code))
+
+
+def estimate_rates(last: dict | None) -> dict[str, float]:
+    """Süre tahmininin payları: kombinasyon başına saniye = `base_seconds` + sembol sayısı × `symbol_seconds`.
+
+    `last`: bu bilgisayardaki son aramanın ölçümü `{"seconds": kombinasyon başına, "symbols": sembol sayısı}`
+    (`store.last_pace`); varsa sabit ölçüm onun hızına göre ölçeklenir, yoksa olduğu gibi kullanılır.
+    """
+    scale = 1.0 if last is None else last["seconds"] / (BASE_SECONDS + last["symbols"] * SYMBOL_SECONDS)
+    return {"base_seconds": scale * BASE_SECONDS, "symbol_seconds": scale * SYMBOL_SECONDS}
 
 
 def _text(value: int | float) -> str:
@@ -89,6 +111,39 @@ def range_values(start: float, stop: float, step: float) -> list[int | float]:
     whole = all(float(x).is_integer() for x in (start, stop, step))
     values = [start + i * step for i in range(count)]
     return [int(round(v)) for v in values] if whole else [round(v, 10) for v in values]
+
+
+def oner_adim(araliklar: dict[str, dict]) -> dict[str, int | float]:
+    """G-904: sınırlara (`MAX_VALUES`, `MAX_COMBOS`) sığan en küçük adımlar: `{ad: adım}`; sığanın adımı değişmez.
+
+    Yeni adım yazılan adımın tam katıdır (değerler yazılan ızgaranın üstünde kalır). Toplam aşılıyorsa her turda en çok
+    değeri olan parametre bir basamak seyreltilir (denge); sonda gereksiz büyüyen adım geri küçültülür. Geçersiz aralık →
+    ValueError.
+    """
+    spans, factor = {}, {}
+    for name, spec in araliklar.items():
+        start, stop, step = spec["start"], spec["stop"], spec["step"]
+        if step <= 0:
+            raise ValueError(f"{name}: Adım sıfırdan büyük olmalı.")
+        if start > stop:
+            raise ValueError(f"{name}: Başlangıç bitişten büyük olamaz.")
+        spans[name] = int((stop - start) / step + 1e-9)  # yazılan adımla aralık sayısı
+        factor[name] = spans[name] // MAX_VALUES + 1
+
+    def total() -> int:
+        return prod(spans[name] // factor[name] + 1 for name in spans)
+
+    while total() > MAX_COMBOS:
+        name = max(spans, key=lambda n: spans[n] // factor[n])
+        factor[name] = spans[name] // (spans[name] // factor[name]) + 1  # değer sayısını düşüren ilk kat
+    for name in spans:
+        while factor[name] > spans[name] // MAX_VALUES + 1:
+            factor[name] -= 1
+            if total() > MAX_COMBOS:
+                factor[name] += 1
+                break
+    steps = {name: factor[name] * araliklar[name]["step"] for name in spans}
+    return {name: int(step) if float(step).is_integer() else round(step, 10) for name, step in steps.items()}
 
 
 def grid_codes(code: str, ranges: dict[str, dict]) -> list[str]:

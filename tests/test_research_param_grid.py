@@ -2,7 +2,8 @@
 
 import pytest
 
-from vela.research.param_grid import MAX_COMBOS, code_params, grid_codes, range_values, with_params
+from vela.research.param_grid import (
+    BASE_SECONDS, MAX_COMBOS, MAX_VALUES, SYMBOL_SECONDS, code_params, estimate_rates, grid_codes, oner_adim, range_values, with_params)
 
 CODE = ('# Fikrim: iki ortalama\n'
         '@strateji(ad="Kesişim", parametreler={"hizli": 20, "yavas": 100,  # yorum kalır\n'
@@ -44,7 +45,7 @@ def test_grid_codes_rejects_unknown_names_and_too_many_combinations():
     with pytest.raises(ValueError, match="(?i)en az bir"):
         grid_codes(CODE, {})
     with pytest.raises(ValueError, match=str(MAX_COMBOS)):
-        grid_codes(CODE, {"hizli": {"start": 1, "stop": 30, "step": 1}, "yavas": {"start": 100, "stop": 190, "step": 10}})
+        grid_codes(CODE, {"hizli": {"start": 1, "stop": 101, "step": 1}, "yavas": {"start": 1, "stop": 50, "step": 1}})
 
 
 def test_params_with_turkish_names_negative_and_scientific_values():
@@ -56,3 +57,65 @@ def test_params_with_turkish_names_negative_and_scientific_values():
     changed = with_params(code, {"kısa": 30, "eşik": 0.00002, "kayma": -1.5})
     assert code_params(changed) == {"kısa": 30, "eşik": 0.00002, "kayma": -1.5}
     assert changed.startswith('# eski: parametreler={"x": 5}\n')
+
+
+# --- G-906: yüksek sınırlar ve süre tahmini --------------------------------------------------------------------------
+
+def test_limits_accept_200_values_and_5000_combinations_and_reject_one_more():
+    assert (MAX_VALUES, MAX_COMBOS) == (200, 5000)
+    assert len(range_values(1, 200, 1)) == 200
+    with pytest.raises(ValueError, match="200 değer.*201 çıktı"):
+        range_values(1, 201, 1)
+    codes = grid_codes(CODE, {"hizli": {"start": 1, "stop": 100, "step": 1}, "yavas": {"start": 1, "stop": 50, "step": 1}})
+    assert len(codes) == len(set(codes)) == 5000
+    # 5.001 = 3 × 1.667 (1.667 asal): 200 değer sınırıyla kurulamaz; kurulabilen en küçük aşım 5.002 = 41 × 61 × 2
+    three = CODE.replace('"esik": 0.5', '"esik": 1')
+    with pytest.raises(ValueError, match="5000 kombinasyon.*5002 çıktı"):
+        grid_codes(three, {"hizli": {"start": 1, "stop": 41, "step": 1}, "yavas": {"start": 1, "stop": 61, "step": 1},
+                           "esik": {"start": 1, "stop": 2, "step": 1}})
+
+
+def test_estimate_uses_the_measured_constants_until_this_computer_has_a_search():
+    assert estimate_rates(None) == {"base_seconds": BASE_SECONDS, "symbol_seconds": SYMBOL_SECONDS}
+    # Bu bilgisayarda 10 sembollü son arama kombinasyon başına ölçümün 3 katı sürdüyse iki pay da 3 katına çıkar.
+    expected = BASE_SECONDS + 10 * SYMBOL_SECONDS
+    slow = estimate_rates({"seconds": 3 * expected, "symbols": 10})
+    assert slow["base_seconds"] == pytest.approx(3 * BASE_SECONDS)
+    assert slow["symbol_seconds"] == pytest.approx(3 * SYMBOL_SECONDS)
+
+
+# --- G-904: sınırı aşan aralığa adım önerisi -----------------------------------------------------------------------------
+
+def total_of(ranges, steps):
+    total = 1
+    for name, spec in ranges.items():
+        total *= len(range_values(spec["start"], spec["stop"], steps[name]))
+    return total
+
+
+def test_suggested_step_is_the_smallest_that_fits_one_parameter():
+    assert oner_adim({"hizli": {"start": 10, "stop": 1000, "step": 1}}) == {"hizli": 5}  # 991 değer → 199
+    # Sınırı aşmayan parametrenin adımı değişmez.
+    ranges = {"hizli": {"start": 1, "stop": MAX_VALUES + 1, "step": 1}, "yavas": {"start": 10, "stop": 30, "step": 10}}
+    assert oner_adim(ranges) == {"hizli": 2, "yavas": 10}
+    fine = {"n": {"start": 0.1, "stop": 0.5, "step": 0.1}}
+    assert oner_adim(fine) == {"n": 0.1}
+
+
+def test_suggested_steps_share_the_total_limit_and_no_smaller_step_fits():
+    ranges = {name: {"start": 1, "stop": 400, "step": 1} for name in ("a", "b", "c")}
+    steps = oner_adim(ranges)
+    assert total_of(ranges, steps) <= MAX_COMBOS
+    counts = [len(range_values(1, 400, step)) for step in steps.values()]
+    assert max(counts) - min(counts) <= 2  # dengeli: bir parametre tek başına seyreltilmez
+    for name in ranges:
+        assert total_of(ranges, {**steps, name: steps[name] - 1}) > MAX_COMBOS, name
+    mixed = {"a": {"start": 0, "stop": 1, "step": 0.001}, "b": {"start": -500, "stop": 500, "step": 1},
+             "c": {"start": 1, "stop": 3, "step": 1}}
+    steps = oner_adim(mixed)
+    assert total_of(mixed, steps) <= MAX_COMBOS and steps["c"] == 1
+
+
+def test_suggestion_refuses_an_invalid_range():
+    with pytest.raises(ValueError, match="n: Adım"):
+        oner_adim({"n": {"start": 1, "stop": 5, "step": 0}})

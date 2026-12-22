@@ -3,10 +3,12 @@
 - `research_sessions`: istek, evren, bütçe, maliyet, durum (`calisiyor`, `bitti`, `durduruldu`, `hata`), mesaj,
   model istekleri ve tahmini maliyet (`usage`, G-808).
 - `research_candidates`: oturumdaki her aday: ad, kod, hata ya da değerlendirme sonucu (JSON), final sonucu (bir kez).
+  Sermaye eğrileri sonucun %90'ını tutar: ayrı sütunda sıkıştırılmış durur (`curves`, G-906), okununca sonuca eklenir.
 """
 
 import json
 import sqlite3
+import zlib
 from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
@@ -30,14 +32,17 @@ CREATE TABLE IF NOT EXISTS research_candidates (
 
 # Sonradan eklenen sütunlar: assumptions (G-123), source (G-809: "gemini"/"sablon"; eski oturumlar Gemini),
 # usage (G-808: model istekleri ve tahmini maliyet, JSON).
-COLUMNS = (("assumptions", "TEXT"), ("source", "TEXT DEFAULT 'gemini'"), ("usage", "TEXT"))
+COLUMNS = {"research_sessions": (("assumptions", "TEXT"), ("source", "TEXT DEFAULT 'gemini'"), ("usage", "TEXT")),
+           "research_candidates": (("curves", "BLOB"),)}  # G-906
+PACE_SAMPLE = 50  # hız son bu kadar kombinasyondan ölçülür
+MIN_PACE_SAMPLE = 5  # önceki aramanın hızı en az bu kadar kombinasyonla kullanılır
 
 
-def _add_column(conn: sqlite3.Connection, name: str, kind: str) -> None:
+def _add_column(conn: sqlite3.Connection, name: str, kind: str, table: str = "research_sessions") -> None:
     """Sütunu ekler. Aynı anda açılan iki bağlantı ikisi de eksik görüp eklemeye çalışabilir (19.12, GitHub'da
     "duplicate column name" ile 500): öteki eklediyse hata yok sayılır."""
     try:
-        conn.execute(f"ALTER TABLE research_sessions ADD COLUMN {name} {kind}")
+        conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {kind}")
         conn.commit()
     except sqlite3.OperationalError as exc:
         if "duplicate column name" not in str(exc):
@@ -54,10 +59,11 @@ def _connect(db_path: str) -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     conn.executescript(SCHEMA)
     # G-123: eski veritabanlarında oturumun test varsayımları sütunu yok; eklenir (eski oturumlarda NULL kalır).
-    columns = {row["name"] for row in conn.execute("PRAGMA table_info(research_sessions)")}
-    for name, kind in COLUMNS:
-        if name not in columns:
-            _add_column(conn, name, kind)
+    for table, wanted in COLUMNS.items():
+        columns = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
+        for name, kind in wanted:
+            if name not in columns:
+                _add_column(conn, name, kind, table)
     return conn
 
 
@@ -126,10 +132,15 @@ def tried_codes(db_path: str, universe: list[str], source: str) -> set[str]:
 
 def add_candidate(db_path: str, session_id: int, name: str | None, code: str, error: str | None = None,
                   result: dict | None = None) -> int:
+    curves = None
+    if result and "curves" in result:
+        curves = zlib.compress(json.dumps(result["curves"]).encode())
+        result = {key: value for key, value in result.items() if key != "curves"}
     with closing(_connect(db_path)) as conn:
         cursor = conn.execute(
-            "INSERT INTO research_candidates (session_id, created_at, name, code, error, result) VALUES (?, ?, ?, ?, ?, ?)",
-            (session_id, _now(), name, code, error, json.dumps(result, ensure_ascii=False) if result else None))
+            "INSERT INTO research_candidates (session_id, created_at, name, code, error, result, curves)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (session_id, _now(), name, code, error, json.dumps(result, ensure_ascii=False) if result else None, curves))
         conn.commit()
         return cursor.lastrowid
 
@@ -138,6 +149,9 @@ def _candidate_row(row: sqlite3.Row) -> dict:
     data = dict(row)
     data["result"] = json.loads(data["result"]) if data["result"] else None
     data["final"] = json.loads(data["final"]) if data["final"] else None
+    curves = data.pop("curves", None)
+    if curves is not None and data["result"] is not None:
+        data["result"]["curves"] = json.loads(zlib.decompress(curves))
     return data
 
 
@@ -149,6 +163,79 @@ def list_candidates(db_path: str, session_id: int | None = None) -> list[dict]:
     with closing(_connect(db_path)) as conn:
         rows = conn.execute(query + " ORDER BY id", args).fetchall()
     return [_candidate_row(row) for row in rows]
+
+
+def brief_candidates(db_path: str, session_id: int) -> list[dict]:
+    """G-906: `list_candidates`'in özeti (eğriler, yıllar, pencere ayrıntıları okunmaz): sonuçta sadece tabloda ve
+    kararda kullanılanlar; `partial: True`. Tam sonuç `get_candidate` ile tek tek okunur."""
+    keys = ("metrics", "benchmark", "stats", "windows", "lookahead", "alt")
+    columns = ", ".join(f"json_extract(result, '$.{key}') AS {key}" for key in keys)
+    with closing(_connect(db_path)) as conn:
+        rows = conn.execute(f"SELECT id, session_id, created_at, name, code, error, final, final_at,"
+                            f" result IS NOT NULL AS has_result, {columns}"
+                            f" FROM research_candidates WHERE session_id = ? ORDER BY id", (session_id,)).fetchall()
+
+    def beats(part: dict) -> dict:
+        return {**part, "windows": [{"beat": window["beat"]} for window in part["windows"]]}
+
+    candidates = []
+    for row in rows:
+        data = {key: row[key] for key in ("id", "session_id", "created_at", "name", "code", "error", "final_at")}
+        data["final"] = json.loads(row["final"]) if row["final"] else None
+        result = None
+        if row["has_result"]:
+            result = beats({key: json.loads(row[key]) for key in keys if row[key] is not None})
+            if result.get("alt"):
+                result["alt"] = beats(result["alt"])
+            result["partial"] = True
+        candidates.append({**data, "result": result})
+    return candidates
+
+
+def daily_sharpes(db_path: str) -> list[tuple[float, float | None]]:
+    """Bütün oturumların değerlendirilmiş adayları: günlük Sharpe ve öteki nakit hesabınınki (yoksa None)."""
+    with closing(_connect(db_path)) as conn:
+        rows = conn.execute("SELECT json_extract(result, '$.stats.ex_sr_daily') AS main,"
+                            " json_extract(result, '$.alt.stats.ex_sr_daily') AS alt"
+                            " FROM research_candidates WHERE result IS NOT NULL ORDER BY id").fetchall()
+    return [(row["main"], row["alt"]) for row in rows]
+
+
+def progress(db_path: str, session_id: int) -> dict:
+    """G-906: `{done, total, seconds_left}`: denenen aday, bütçe ve kalan süre (son kombinasyonların hızıyla; ölçecek
+    en az iki kombinasyon yoksa None). Sonuçlar okunmaz: sık sorulabilir."""
+    with closing(_connect(db_path)) as conn:
+        total = conn.execute("SELECT budget FROM research_sessions WHERE id = ?", (session_id,)).fetchone()["budget"]
+        done, pace = _pace(conn, session_id)
+    return {"done": done, "total": total, "seconds_left": None if pace is None else max(total - done, 0) * pace}
+
+
+def _pace(conn: sqlite3.Connection, session_id: int) -> tuple[int, float | None]:
+    """(aday sayısı, son `PACE_SAMPLE` adayda aday başına saniye)."""
+    done = conn.execute("SELECT COUNT(*) FROM research_candidates WHERE session_id = ?", (session_id,)).fetchone()[0]
+    times = [datetime.fromisoformat(row["created_at"]) for row in conn.execute(
+        "SELECT created_at FROM research_candidates WHERE session_id = ? ORDER BY id DESC LIMIT ?",
+        (session_id, PACE_SAMPLE))]
+    return done, (times[0] - times[-1]).total_seconds() / (len(times) - 1) if len(times) > 1 else None
+
+
+def last_pace(db_path: str, source: str) -> dict | None:
+    """Bu bilgisayarda `source` kaynağının son yeterli oturumunun hızı: `{seconds, symbols}`; yoksa None."""
+    with closing(_connect(db_path)) as conn:
+        for row in conn.execute("SELECT id, universe FROM research_sessions WHERE source = ? ORDER BY id DESC LIMIT 20",
+                                (source,)).fetchall():
+            done, pace = _pace(conn, row["id"])
+            if done >= MIN_PACE_SAMPLE and pace:
+                return {"seconds": pace, "symbols": len(json.loads(row["universe"] or "[]"))}
+    return None
+
+
+def last_activity(db_path: str, session_id: int) -> datetime:
+    """Oturumun son adayının (yoksa başlangıcının) zamanı."""
+    with closing(_connect(db_path)) as conn:
+        row = conn.execute("SELECT COALESCE((SELECT MAX(created_at) FROM research_candidates WHERE session_id = s.id),"
+                           " s.created_at) AS moment FROM research_sessions s WHERE s.id = ?", (session_id,)).fetchone()
+    return datetime.fromisoformat(row["moment"])
 
 
 def get_candidate(db_path: str, candidate_id: int) -> dict:

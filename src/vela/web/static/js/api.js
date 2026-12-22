@@ -168,6 +168,10 @@ export const fetchAssetTypes = () => getJson('/api/research/asset-types');
 export const postCodeParams = (code) => sendJson('POST', '/api/research/params', { code }); // G-830
 export const fetchResearchSessions = () => getJson('/api/research/sessions');
 export const fetchResearch = (id) => getJson(`/api/research/${encodeURIComponent(id)}`);
+export const fetchResearchCandidate = (id) => getJson(`/api/research/candidates/${encodeURIComponent(id)}`); // G-906
+export const postParamSteps = (ranges) => sendJson('POST', '/api/research/param-steps', { ranges }); // G-904
+export const fetchParamLimits = () => getJson('/api/research/param-limits'); // G-906: sınırlar ve süre tahmini
+export const fetchActiveResearch = () => getJson('/api/research/active'); // G-906: süren oturumun ilerlemesi
 export const startResearch = (payload) => sendJson('POST', '/api/research/start', payload);
 export const stopResearch = (id) => sendJson('POST', `/api/research/${encodeURIComponent(id)}/stop`);
 export const runFinalTest = (candidateId) => sendJson('POST', `/api/research/candidates/${encodeURIComponent(candidateId)}/final`);

@@ -3,12 +3,12 @@
 
 import { createChart, LineSeries } from '../vendor/lightweight-charts.standalone.production.mjs';
 import {
-  fetchResearchKeys, fetchResearchSessions, fetchResearch, startResearch, stopResearch, runFinalTest,
+  fetchResearchKeys, fetchResearchSessions, fetchResearch, fetchResearchCandidate, startResearch, stopResearch, runFinalTest,
   fetchSavedStrategies, fetchSavedStrategy,
 } from './api.js';
 import { bindPageButton, onPageChange, showPage } from './pages.js';
 import { percent, decimal, isoDay } from './format.js';
-import { $, element } from './dom.js';
+import { $, element, messageRow } from './dom.js';
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
 import { chartTheme, cssVar, themedChart } from './theme.js';
 import { locale } from './i18n.js';
@@ -18,6 +18,7 @@ import { maximizeButton, reportSections, setReportBig, setupReportKeys } from '.
 import { loadSavedList, loadTrackings, loadTrackLists, saveRow, setupSavedList } from './research-saved.js';
 
 const POLL_MS = 2000;
+const MAX_ROWS = 500; // G-906
 const CONFIRM_MS = 4000;
 const DSR_THRESHOLD = 0.95;
 const COMPARE_KEY = 'vela.arastirma.karsilastir'; // "0" ise faizli/faizsiz karşılaştırma satırları gizli
@@ -30,6 +31,7 @@ const DECISION_CLASSES = {
 const page = {
   sessionId: null, data: null, selected: null, pollTimer: null, chart: null, strategySeries: null,
   inputError: null,
+  full: null, // G-906: kısa cevaplı oturumda seçili adayın tam hali
   benchmarkSeries: null, confirmTimer: null, keys: null, refreshToken: 0,
   sort: null, // 12.12: { column, direction: 1 artan | -1 azalan }; null ise adaylar geliş sırasında
 };
@@ -188,6 +190,7 @@ async function refresh() {
   // Sadece en son istenen yenileme ekrana yazılır ve yoklamayı sürdürür (geç gelen eski cevap yok sayılır).
   const token = ++page.refreshToken;
   const sessionId = page.sessionId;
+  const began = performance.now();
   let data;
   try {
     data = await fetchResearch(sessionId);
@@ -199,7 +202,8 @@ async function refresh() {
   page.data = data;
   render();
   if (page.data.session.status === 'calisiyor' && document.body.dataset.sayfa === 'arastirma') {
-    page.pollTimer = setTimeout(refresh, POLL_MS);
+    // G-906: binlerce adaylı oturum daha seyrek yenilenir (okuma ve çizme süresinin 10 katı arayla)
+    page.pollTimer = setTimeout(refresh, Math.max(POLL_MS, 10 * (performance.now() - began)));
   }
 }
 
@@ -342,7 +346,10 @@ function sortBy(column) {
 function renderTable(candidates) {
   const body = $('aday-tablosu').querySelector('tbody');
   const compare = $('arastirma-karsilastir').checked;
-  const rows = sortedCandidates(candidates).flatMap((candidate) => {
+  // G-906: binlerce kombinasyonlu parametre aramasında ilk satırlar (ve seçili aday) çizilir; tamamı Parametre aramada.
+  const sorted = sortedCandidates(candidates);
+  const shown = sorted.length > MAX_ROWS ? sorted.filter((c, i) => i < MAX_ROWS || c.id === page.selected) : sorted;
+  const rows = shown.flatMap((candidate) => {
     const row = element('tr', candidate.id === page.selected ? 'secili' : '');
     row.dataset.aday = String(candidate.id);
     const result = candidate.result;
@@ -376,6 +383,9 @@ function renderTable(candidates) {
     cell.colSpan = 6;
     row.append(cell);
     rows.push(row);
+  }
+  if (shown.length < sorted.length) {
+    rows.push(messageRow(`${sorted.length} adayın ${shown.length} tanesi gösteriliyor; tamamı Parametre arama sayfasında.`, 6));
   }
   body.replaceChildren(...rows);
 }
@@ -576,7 +586,27 @@ function render() {
   if (!data) return;
   page.selected = defaultSelection(data.candidates);
   renderTable(data.candidates);
-  renderDetail(data.candidates.find((c) => c.id === page.selected), data.trials);
+  const chosen = data.candidates.find((c) => c.id === page.selected);
+  if (chosen?.result?.partial) loadFullCandidate(chosen);
+  else renderDetail(chosen, data.trials);
+}
+
+/** G-906: çok adaylı oturumda cevap kısadır; seçilen adayın eğrileri ve ayrıntıları ayrıca okunur (bir kez). */
+async function loadFullCandidate(chosen) {
+  const known = page.full?.id === chosen.id ? page.full : null;
+  const { data } = page;
+  let full = known;
+  if (!full) {
+    try {
+      full = await fetchResearchCandidate(chosen.id);
+    } catch (error) {
+      if (page.data === data && page.selected === chosen.id) renderError(error.message);
+      return;
+    }
+    if (page.data !== data || page.selected !== chosen.id) return; // bu arada başka aday ya da oturum açıldı
+    page.full = full;
+  }
+  renderDetail({ ...chosen, result: full.result, final: chosen.final }, data.trials);
 }
 
 // --- Başlat, durdur, atölyeye taşı -----------------------------------------------

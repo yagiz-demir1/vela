@@ -9,14 +9,19 @@
 - `POST /api/research/start`: araştırmayı arka planda başlatır (aynı anda bir tane); sadece kendi sayfamızdan.
   `source`: "gemini" (varsayılan), "sablon" (G-809: hazır şablon taraması, anahtar istemez) ya da "kendi" (G-828:
   `code` alanındaki kullanıcı kodu tek aday olarak; anahtar istemez) ya da "parametre" (G-829: `code`'un sayı
-  parametreleri `ranges` aralıklarıyla; her kombinasyon bir aday, en çok 200).
-- `GET /api/research/sessions`, `GET /api/research/{id}`: oturumlar ve özet (G-097).
+  parametreleri `ranges` aralıklarıyla; her kombinasyon bir aday, en çok `param_grid.MAX_COMBOS`).
+- `GET /api/research/param-limits`: parametre aramanın sınırları ve süre tahmininin payları (G-906).
+- `POST /api/research/param-steps` `{ranges}`: sınırlara sığan en küçük adımlar (G-904).
+- `GET /api/research/active`: süren oturumun ilerlemesi ve kalan süresi; yoksa null (G-906).
+- `GET /api/research/sessions`, `GET /api/research/{id}`: oturumlar ve özet (G-097); çok adaylı oturumda sonuçlar
+  kısadır, tamı `GET /api/research/candidates/{id}` ile (G-906).
 - `POST /api/research/{id}/stop`, `POST /api/research/candidates/{id}/final`: sadece kendi sayfamızdan.
 
 Döngü sadece geliştirme verisini görür (sabit final sınırı; yoksa evrenin son tarihinden 2 yıl önce).
 """
 
 import threading
+from datetime import datetime, timedelta, timezone
 from typing import Callable, Literal
 
 import pandas as pd
@@ -25,11 +30,11 @@ from pydantic import BaseModel, Field
 
 import vela.ui.watchlists as watchlists
 from vela.data.symbols import load_symbols
-from vela.research import store
+from vela.research import param_grid, store
 from vela.research.gemini import GeminiProposer, QuotaExhausted
 from vela.research.keys import key_file, load_keys
 from vela.research.own_code import OwnCodeProposer, checked_code
-from vela.research.param_grid import ParamGridProposer, code_params, describe, grid_codes
+from vela.research.param_grid import ParamGridProposer, code_params, describe, grid_codes, oner_adim
 from vela.research.param_map import mark_few_trades, param_map
 from vela.research.template_scan import TemplateProposer
 from vela.research.session import BATCH, final_test, run_session, session_summary
@@ -41,6 +46,7 @@ from vela.web.portfolio_measure import evaluate_universe
 from vela.validation.holdout import holdout_start
 
 FINAL_YEARS = 2
+ABANDONED_AFTER = timedelta(minutes=15)  # G-906: bu süredir ilerlemeyen ve burada çalışmayan oturum yarım kalmıştır
 MAX_PICKED = 50  # G-570: elle seçilen en fazla sembol
 # G-805: hazır listenin endeksi (veri kaynağında olanlar). "Endeksin kendisi" seçilince sadece bu sembol test edilir;
 # al-tut da endeksi alıp tutmak olur. S&P 100'ün endeksi (^OEX) sembol listesinde yok.
@@ -79,6 +85,11 @@ class ParamRange(BaseModel):
 class CodeBody(BaseModel):
     """Parametreleri okunacak kod (G-830)."""
     code: str = Field(max_length=MAX_CODE)
+
+
+class RangesBody(BaseModel):
+    """Adım önerisi istenen aralıklar (G-904)."""
+    ranges: dict[str, ParamRange] = Field(min_length=1, max_length=20)
 
 
 class ResearchStart(BaseModel):
@@ -192,6 +203,18 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
                 if active["session"] == session_id:
                     active.update(session=None, stop=None, thread=None)
 
+    def close_abandoned(session_id: int) -> None:
+        """G-906: uygulama arama sürerken kapandıysa kayıt "çalışıyor" kalır; "durduruldu" yazılır. Aynı veritabanını
+        kullanan başka bir pencerede sürüyor olabileceği için yeni ilerlemiş oturuma dokunulmaz."""
+        if store.get_session(results_db, session_id)["status"] != "calisiyor":
+            return
+        with guard:
+            if active["session"] == session_id:
+                return
+        if datetime.now(timezone.utc) - store.last_activity(results_db, session_id) > ABANDONED_AFTER:
+            store.update_session(results_db, session_id, "durduruldu",
+                                 "Uygulama kapandığı için yarım kaldı; o ana kadarki sonuçlar duruyor.")
+
     def period_info(session: dict) -> dict | None:
         try:
             frames = {s: read_daily(s) for s in session["universe"][:3]}
@@ -232,6 +255,37 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
             return {"params": code_params(body.code)}
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
+
+    @app.get("/api/research/param-limits")
+    def research_param_limits() -> dict:
+        """G-906: sayfanın sınırları ve süre tahmini sunucudakiyle aynı yerden."""
+        return {"max_values": param_grid.MAX_VALUES, "max_combos": param_grid.MAX_COMBOS,
+                **param_grid.estimate_rates(store.last_pace(results_db, param_grid.SOURCE))}
+
+    @app.post("/api/research/param-steps")
+    def research_param_steps(body: RangesBody) -> dict:
+        """G-904: sınırı aşan aralıklar için sığan en küçük adımlar. Geçersiz aralık → 400."""
+        try:
+            return {"steps": oner_adim({key: value.model_dump() for key, value in body.ranges.items()})}
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from None
+
+    @app.get("/api/research/active")
+    def research_active() -> dict | None:
+        with guard:
+            session_id = active["session"]
+        if session_id is None:
+            return None
+        session = store.get_session(results_db, session_id)
+        return {"session_id": session_id, "source": session["source"], **store.progress(results_db, session_id)}
+
+    @app.get("/api/research/candidates/{candidate_id}")
+    def research_candidate(candidate_id: int) -> dict:
+        """G-906: tek adayın tam sonucu (eğriler, yıllar, denetimler)."""
+        try:
+            return store.get_candidate(results_db, candidate_id)
+        except KeyError as exc:
+            raise HTTPException(404, str(exc)) from None
 
     @app.get("/api/research/asset-types")
     def research_asset_types() -> list[dict]:
@@ -301,6 +355,7 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
     @app.get("/api/research/{session_id}")
     def research_session(session_id: int) -> dict:
         try:
+            close_abandoned(session_id)
             summary = session_summary(results_db, session_id)
         except KeyError:
             raise HTTPException(404, f"Araştırma oturumu yok: {session_id}") from None
