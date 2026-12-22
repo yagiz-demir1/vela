@@ -176,6 +176,7 @@ a:hover { color: var(--parlak); }
 .finansal-ozet .oran-grubu h3 { margin: 0 0 6px; color: var(--soluk); font-size: 12px; font-weight: 600; }
 .finansal-ozet .kartlar { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
 .finansal-dayanak { margin: 0 0 4px; color: var(--soluk); font-size: 12px; }
+.finansal-dayanak span { display: block; }
 .finansal-tablo tr.degisim-satiri td { color: var(--soluk); font-size: 12px; }
 .finansal-tablo tr.degisim-satiri td:first-child { padding-left: 22px; }
 /* 08.12: tabloların kaynağı (BIST: İş Yatırım, diğerleri: Yahoo) */

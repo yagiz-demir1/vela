@@ -25,6 +25,7 @@ from vela.data.symbols import get_symbol, load_symbols
 from vela.data.atomic import atomic_write_text
 from vela.data.filenames import safe_stem
 from vela.data.financial_items import ITEMS as DETAIL_ITEMS
+from vela.data import money_month
 from vela.data.financial_items import KIND_OF
 
 # Sabit kalem tanımları (kod -> (Türkçe başlık, Yahoo satır adı))
@@ -79,7 +80,7 @@ QUARTER_YEARS = 3  # çeyreklikte 3 yıl × 4 çeyrek (ilk çeyreklerin farkı i
 ISYATIRIM_TIMEOUT = 20
 ISYATIRIM_WORKERS = 8
 ISYATIRIM_PAUSE = 600  # sn
-ISYATIRIM_VERSION = 2  # İş Yatırım rakamlarının hesabı değişince artar: ekrandaki eski kayıt yenilenir (2: G-950)
+ISYATIRIM_VERSION = 3  # İş Yatırım rakamlarının hesabı değişince artar: ekrandaki eski kayıt yenilenir (3: G-951)
 _isyatirim_down_until = 0.0  # time.monotonic() değeri; bu ana kadar İş Yatırım atlanır
 # G-375 (11.12 inceleme): site ~8 eş zamanlı istekten sonra cevap vermeyi kesiyor. Bütün program için aynı anda en çok
 # `ISYATIRIM_SLOTS` istek (karşılaştırma ve arka plan yenilemeleri dahil); arka planda aynı anda en çok
@@ -166,19 +167,20 @@ STOCK_CODES = {"4BE", "4BEA", "4BEB", CLOSING_CASH}  # 4'lü kodlarda dönem son
 
 
 def _isyatirim_detail(style: str, values: dict[tuple[int, int], dict[str, float]],
-                      quarterly: bool) -> dict[str, pd.DataFrame]:
+                      previous: dict[tuple[int, int], dict[str, float] | None] | None) -> dict[str, pd.DataFrame]:
     """Bütün dolu kalemler (G-900): tablo → satırlar Türkçe kalem adı, sütunlar dönem sonu.
 
-    Çeyreklikte birikimli kalemler çeyreğe çevrilir; hisse başı tutarlar çevrilmez (pay sayısı değişmiş olabilir)."""
+    Çeyreklikte (`previous`: bir önceki çeyreğin birikimi, dönemin kendi parasıyla) birikimli kalemler çeyreğe
+    çevrilir; hisse başı tutarlar çevrilmez (pay sayısı değişmiş olabilir)."""
     def value(item, year: int, month: int) -> float | None:
         code = item.keys[0]
         now = values[(year, month)].get(code)
-        if not quarterly or month == 3 or code[0] in "12" or code in STOCK_CODES:
+        if previous is None or month == 3 or code[0] in "12" or code in STOCK_CODES:
             return now
-        previous = values.get((year, month - 3)) or {}
+        before = previous.get((year, month)) or {}
         if code == OPENING_CASH:
-            return previous.get(CLOSING_CASH)
-        return None if item.kind == "per_share" else _diff(now, previous.get(code))
+            return before.get(CLOSING_CASH)
+        return None if item.kind == "per_share" else _diff(now, before.get(code))
 
     rows: dict[str, dict[str, dict]] = {table: {} for table in ITEMS}
     for year, month in sorted(p for p, raw in values.items() if raw):
@@ -189,10 +191,19 @@ def _isyatirim_detail(style: str, values: dict[tuple[int, int], dict[str, float]
 
 
 INFLATION_START = 2024  # İş Yatırım'ın büyüttüğü ilk yıl (22.12.2026 ölçümü: 2022 ve 2023 yıllıkları olduğu gibi)
-FLAT_OPENING = 0.005  # ara dönemlerin dönem başı nakdi bundan az oynuyorsa şirket rakamlarını enflasyona göre çevirmiyor
 MIN_SCALE, MAX_SCALE = 1.01, 3.0
 SCALE_TOLERANCE = 0.03  # katsayının iki ölçüsü arasında izin verilen fark (KORDS 2025: %0,8)
 UNSCALED_CODES = {"2OA"}  # ödenmiş sermaye büyütülmeden gelir (pay sayısı)
+MONEY_KINDS = ("money", "per_share")  # para ayına göre çevrilen kalem türleri (pay sayısı ve oran çevrilmez)
+
+
+def _merged(*tables: dict[tuple[int, int], dict[str, float]]) -> dict[tuple[int, int], dict[str, float]]:
+    return {period: raw for values in tables for period, raw in values.items() if raw}
+
+
+def _openings(merged: dict[tuple[int, int], dict[str, float]], year: int) -> list[float]:
+    """Yılın ara dönemlerinde yazan dönem başı nakitler."""
+    return [v for month in (3, 6, 9) if (v := merged.get((year, month), {}).get(OPENING_CASH))]
 
 
 def _undo_annual_scale(*tables: dict[tuple[int, int], dict[str, float]]) -> dict[int, float]:
@@ -204,32 +215,19 @@ def _undo_annual_scale(*tables: dict[tuple[int, int], dict[str, float]]) -> dict
     kalmasından tanınır; enflasyon muhasebesinde bu sayı her çeyrek büyür. Katsayı, yıl sonu nakdinin (4CBL) sonraki
     raporun dönem başı nakdine oranıdır (22.12.2026 ölçümü: 100 hissenin 9'u, 2024 ve 2025).
     """
-    merged: dict[tuple[int, int], dict[str, float]] = {}
-    for values in tables:
-        for period, raw in values.items():
-            if raw:
-                merged[period] = raw
+    merged = _merged(*tables)
 
     def cash(year: int, month: int, code: str) -> float | None:
         return merged.get((year, month), {}).get(code) or None
 
-    def openings(year: int) -> list[float]:
-        return [v for v in (cash(year, month, OPENING_CASH) for month in (3, 6, 9)) if v]
-
     years = sorted({year for year, _ in merged}, reverse=True)
-    flat = {year: max(found) / min(found) - 1 <= FLAT_OPENING
-            for year in years if len(found := openings(year)) >= 2}
-
-    def unadjusted(year: int) -> bool:
-        """Yılın kendi ara dönemlerinden; yetmiyorsa sonraki, o da yoksa önceki yıldan (şirket yöntem değiştirebilir)."""
-        return next((flat[y] for y in (year, year + 1, year - 1) if y in flat), False)
-
+    flat = money_month.flat_years({year: _openings(merged, year) for year in years})
     scales: dict[int, float] = {}
     for year in years:
-        if year < INFLATION_START or not unadjusted(year):
+        if year < INFLATION_START or not money_month.is_flat(flat, year):
             continue
-        closing, following = cash(year, 12, CLOSING_CASH), openings(year + 1)
-        annual_opening, within = cash(year, 12, OPENING_CASH), openings(year)
+        closing, following = cash(year, 12, CLOSING_CASH), _openings(merged, year + 1)
+        annual_opening, within = cash(year, 12, OPENING_CASH), _openings(merged, year)
         next_opening = cash(year + 1, 12, OPENING_CASH)
         by_closing = closing / following[0] if closing and following else None
         by_opening = annual_opening / within[-1] if annual_opening and within else None
@@ -284,6 +282,10 @@ def _isyatirim_format(codes: set[str]) -> str:
     if "3K" in codes:
         return "sigorta"
     raise ValueError("İş Yatırım: tablo biçimi tanınmadı.")
+
+
+def _period_end(period: tuple[int, int]) -> str:
+    return (pd.Timestamp(*period, 1) + pd.offsets.MonthEnd(0)).date().isoformat()
 
 
 def isyatirim_tables(
@@ -375,12 +377,12 @@ def isyatirim_tables(
                 out[key] = sum(found) if found else None
         return out
 
-    def frames(values: dict[tuple[int, int], dict[str, float]], quarterly_mode: bool) -> dict[str, pd.DataFrame]:
+    def frames(values: dict[tuple[int, int], dict[str, float]], before: dict | None) -> dict[str, pd.DataFrame]:
         per_period = {p: item_values(raw) for p, raw in values.items() if raw}
-        if quarterly_mode:  # birikimli akımlar → çeyrek
+        if before is not None:  # birikimli akımlar → çeyrek
             discrete = {}
             for (year, month), row in per_period.items():
-                previous = per_period.get((year, month - 3)) if month > 3 else None
+                previous = item_values(before[(year, month)]) if before.get((year, month)) else None
                 fixed = dict(row)
                 for key in FLOW_KEYS:
                     if month > 3:
@@ -410,11 +412,18 @@ def isyatirim_tables(
     quarter_values = collect([(c, r) for k, c, r in answers if k == "quarterly"])
     if style == "sanayi":
         _undo_annual_scale(annual_values, quarter_values)
-    annual_frames, quarter_frames = frames(annual_values, False), frames(quarter_values, True)
+    # G-951: hangi rakam hangi ayın parasıyla; çeyrek, önceki birikim aynı paraya çevrilerek bulunur.
+    merged = _merged(annual_values, quarter_values)
+    flat = money_month.flat_years({year: _openings(merged, year) for year in {y for y, _ in merged}})
+    months = money_month.flow_months(set(merged), flat if style == "sanayi" else {})
+    before = money_month.previous_totals(quarter_values, months, STOCK_CODES)
+    annual_frames, quarter_frames = frames(annual_values, None), frames(quarter_values, before)
     detail = {f"detail_{table}_{suffix}": frame for suffix, values in (("annual", annual_values), ("quarterly", quarter_values))
-              for table, frame in _isyatirim_detail(style, values, suffix == "quarterly").items()}
+              for table, frame in _isyatirim_detail(style, values, before if suffix == "quarterly" else None).items()}
     return {
         **detail,
+        "money": {_period_end(p): {"flow": flow, "balance": money_month.balance_month(p, flow)}
+                  for p, flow in sorted(months.items()) if flow},
         "income_annual": annual_frames["income"], "balance_annual": annual_frames["balance"],
         "cashflow_annual": annual_frames["cashflow"], "income_quarterly": quarter_frames["income"],
         "balance_quarterly": quarter_frames["balance"], "cashflow_quarterly": quarter_frames["cashflow"],
@@ -746,9 +755,25 @@ def _build(symbol: str, info_dict: dict, raw: dict[str, Any], period: str, full_
                 res.append(None)
         return res
 
+    # G-951: enflasyon muhasebesinde sütunlar farklı ayların parasıyla gelir; hepsi son sütunun kendi ayına çevrilir
+    # (son dönem açıklandığı gibi kalır, toplam ve büyüme aynı parayla hesaplanır).
+    money = raw.get("money") or {}
+    ends = [pd.Timestamp(d).date().isoformat() for d in all_dates]
+    money_of = ends[-1][:7] if any(end in money for end in ends) else None
+
+    unscaled = {item.title for item in DETAIL_ITEMS["i"] if item.keys[0] in UNSCALED_CODES}
+
+    def in_one_money(values: list[float | None], table: str, title: str = "") -> list[float | None]:
+        if money_of is None or KIND_OF.get((table, title), "money") not in MONEY_KINDS or title in unscaled:
+            return values
+        side = "balance" if table == "balance" else "flow"
+        return [money_month.convert(value, (money.get(end) or {}).get(side) or end[:7], money_of)
+                for value, end in zip(values, ends, strict=True)]
+
     result: dict[str, Any] = {
         "symbol": symbol,
         "available": True,
+        "money_month": money_of,
         "currency": raw.get("info", {}).get("financialCurrency", info_dict["currency"]),
         "source": raw.get("source", "Yahoo"),
         "isyatirim_version": ISYATIRIM_VERSION if raw.get("source") == "İş Yatırım" else None,
@@ -765,7 +790,7 @@ def _build(symbol: str, info_dict: dict, raw: dict[str, Any], period: str, full_
             result[table_name].append({
                 "key": key,
                 "title": title,
-                "values": get_row_values(dfs[table_name], yahoo_key)
+                "values": in_one_money(get_row_values(dfs[table_name], yahoo_key), table_name)
             })
 
     # G-900 "Ayrıntılı": kaynakta dolu olan bütün kalemler; hiç değeri olmayan (ya da hep 0) kalem satır olmaz.
@@ -775,7 +800,8 @@ def _build(symbol: str, info_dict: dict, raw: dict[str, Any], period: str, full_
         details = _yahoo_detail(table_name, df) if details is None else details
         if not details.empty:
             details.columns = pd.to_datetime(details.columns)
-        found = ((str(title), get_row_values(details, title)) for title in details.index)
+        found = ((str(title), in_one_money(get_row_values(details, title), table_name, str(title)))
+                 for title in details.index)
         result["detail"][table_name] = [
             {"title": title, "kind": KIND_OF.get((table_name, title), "money"), "values": values}
             for title, values in found if any(values)]
