@@ -1,6 +1,9 @@
 // Sağ paneldeki hazır sembol listeleri ve sembol arama (G-075).
 // G-105: kullanıcının kendi listeleri (sunucuda `/api/watchlists`, G-083) ve hangi listenin seçili kalacağı.
 
+// Endeks vadelileri (ES=F, NQ=F…). Emtia vadelileri (GC=F…) asset_class 'emtia' olduğu için buraya girmez.
+const isIndexFuture = (s) => s.asset_class === 'endeks' && s.symbol.endsWith('=F');
+
 export const LISTS = [
   { key: 'BIST30', label: 'BIST 30', match: (s) => s.indices.includes('BIST30') },
   { key: 'BIST100', label: 'BIST 100', match: (s) => s.indices.includes('BIST100') },
@@ -13,7 +16,8 @@ export const LISTS = [
   { key: 'N225', label: 'Nikkei 225', match: (s) => s.indices.includes('N225') },
   { key: 'emtia', label: 'Emtia', match: (s) => s.asset_class === 'emtia' },
   { key: 'doviz', label: 'Döviz', match: (s) => s.asset_class === 'doviz' },
-  { key: 'endeks', label: 'Endeksler', match: (s) => s.asset_class === 'endeks' },
+  { key: 'endeks', label: 'Endeksler', match: (s) => s.asset_class === 'endeks' && !isIndexFuture(s) },
+  { key: 'vadeli', label: 'Vadeli', match: isIndexFuture }, // G-893
   { key: 'tahvil', label: 'Tahvil', match: (s) => s.asset_class === 'tahvil' },
 ];
 
@@ -74,11 +78,12 @@ export function listNameError(name, lists) {
 
 /**
  * Listede gösterilen kısa kod: "THYAO.IS" → "THYAO", "7203.T" → "7203", "USDTRY=X" → "USDTRY",
- * "^NDX" → "NDX", "DX-Y.NYB" → "DXY" (G-892). Sadece görünen yazı: her yerde gerçek sembol kullanılır.
+ * "^NDX" → "NDX", "DX-Y.NYB" → "DXY" (G-892), "ES=F" → "ES" (G-893; emtia "GC=F" aynen kalır). Sadece görünen yazı: her yerde gerçek sembol kullanılır.
  */
 export function displayCode(symbol) {
   if (symbol === 'DX-Y.NYB') return 'DXY';
-  return symbol.replace(/^\^/, '').replace(/\.(IS|DE|L|T|NYB)$/, '').replace(/=X$/, '');
+  return symbol.replace(/^\^/, '').replace(/\.(IS|DE|L|T|NYB)$/, '').replace(/=X$/, '')
+    .replace(/^(ES|NQ|YM|RTY)=F$/, '$1');
 }
 
 /**
