@@ -289,7 +289,7 @@ def test_cover_share_count_is_used_until_the_late_tag():
     assert record["values"]["shares"] == 990 and "late" not in record
 
 
-# ---------- G-944: geç ya da boş kalan kalemlere yedek etiketler ----------
+# ---------- G-946: geç ya da boş kalan kalemlere yedek etiketler ----------
 
 YEAR = ("2016-01-01", "2016-12-31")
 

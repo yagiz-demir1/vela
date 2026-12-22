@@ -39,7 +39,7 @@ FLOW_TAGS = {
     "revenue": ["Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax", "SalesRevenueNet",
                 "RevenueFromContractWithCustomerIncludingAssessedTax", "SalesRevenueGoodsNet"],
     "net_income": ["NetIncomeLoss"],
-    # G-944 yedekleri: ana etiketi olmayan ya da onu ancak sonraki yılın karşılaştırmasında veren şirketler için
+    # G-946 yedekleri: ana etiketi olmayan ya da onu ancak sonraki yılın karşılaştırmasında veren şirketler için
     "net_income_all": ["ProfitLoss"],  # azınlık payı dahil
     "net_income_minority": ["NetIncomeLossAttributableToNoncontrollingInterest"],
     "operating_income": ["OperatingIncomeLoss"],
@@ -87,7 +87,7 @@ YEAR_DAYS = (340, 380)
 COVER_DAYS = 120  # kapak sayfasındaki pay sayısı dönem sonundan en çok bu kadar sonra
 
 BASIS = "sec_basvuru"
-# Kayıt kurma kuralı değişince artar: eski kuralla yazılmış SEC kayıtları yeniden indirilir (2: G-943, 3: G-944). BIST etkilenmez.
+# Kayıt kurma kuralı değişince artar: eski kuralla yazılmış SEC kayıtları yeniden indirilir (2: G-943, 3: G-946). BIST etkilenmez.
 RECORDS_VERSION = 3
 
 Item = tuple[float, date]  # (değer, ilk başvuru günü)
