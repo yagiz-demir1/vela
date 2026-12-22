@@ -2,7 +2,7 @@
 
 `GET /api/veri-guncelleme`: depodaki günlük verisi olan sembol sayısı, en son yazılan dosyanın anı (ms) ve
 süren/biten işin durumu; `paket`: veri paketinin durumu (G-621, `pack_sync.status`). `POST /api/veri-guncelleme`: depodaki bütün sembolleri (taze olsalar da) arka planda
-yeniden indirir; iş sürerken yeni iş başlamaz. Sadece kendi sayfamızdan (`check_own_page`).
+yeniden indirir; iş sürerken yeni iş başlamaz. `is.bekleme`: Yahoo istek sınırı dolduysa kalan saniye (G-915). Sadece kendi sayfamızdan (`check_own_page`).
 
 G-880 (Yağız 19.12): `POST /api/veri-anahtari` {"anahtar"} salt okunur veri anahtarını GitHub'a sorarak denetler
 (`pack_sync.check_key`), geçerse `anahtarlar.env`'e yazar ve paketi beklemeden eşitletir; `DELETE` siler.
@@ -11,6 +11,7 @@ Anahtar hiçbir cevapta geri dönmez.
 
 from __future__ import annotations
 
+import math
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -19,12 +20,13 @@ from typing import Callable
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel
 
-from vela.data import news_sync, pack_sync
+from vela.data import news_sync, pack_sync, yahoo_errors
 from vela.data.store import store_path
 from vela.data.symbols import load_symbols
 from vela.research import keys
 
 WORKERS = 4
+LIMIT_WAIT_SECONDS = 15 * 60  # Yahoo sınırında bir sembolün en uzun beklemesi (arka plan işi, G-915)
 
 
 class DataKey(BaseModel):
@@ -48,7 +50,7 @@ def register_data_refresh_routes(app: FastAPI, *, store_root, refresh_one: Calla
 
     def snapshot() -> dict:
         with guard:
-            return {**job, "hatalar": dict(job["hatalar"])}
+            return {**job, "hatalar": dict(job["hatalar"]), "bekleme": math.ceil(yahoo_errors.gate.remaining())}
 
     def status() -> dict:
         files = stored()
@@ -59,7 +61,8 @@ def register_data_refresh_routes(app: FastAPI, *, store_root, refresh_one: Calla
     def run(symbols: list[str]) -> None:
         def one(symbol: str) -> None:
             try:
-                error = refresh_one(symbol)
+                with yahoo_errors.patient(LIMIT_WAIT_SECONDS):
+                    error = refresh_one(symbol)
             except Exception as exc:  # beklenmeyen hata sadece bu sembolü etkiler
                 error = str(exc)
             with guard:

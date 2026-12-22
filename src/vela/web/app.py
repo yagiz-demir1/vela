@@ -54,6 +54,7 @@ from vela.data.loader import forget_latest_day
 from vela.data.quality import clean_prices
 from vela.data.store import read_prices, resample_prices, store_path, update_store
 from vela.data.symbols import get_symbol, load_symbols
+from vela.data import yahoo_errors
 from vela.data.yahoo_errors import failure_text
 from vela.web import error_log
 from vela.web import version as version_module
@@ -262,6 +263,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
                 stale.append(symbol)
         if len(stale) < 2:
             return
+        limit_deadline = yahoo_errors.deadline()  # toplu testse işçiler de Yahoo sınırında bekler (G-915)
 
         def fetch(symbol: str) -> None:
             lock = symbol_lock(symbol)
@@ -271,7 +273,8 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
                 if is_fresh(symbol):
                     return
                 try:
-                    error = download(symbol)
+                    with yahoo_errors.patient(until=limit_deadline):
+                        error = download(symbol)
                 except Exception as exc:  # beklenmeyen hata da sadece bu sembolü etkiler
                     error = str(exc)
                 if error is not None:

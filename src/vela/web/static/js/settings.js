@@ -67,7 +67,8 @@ function showDataState(state) {
   const job = state.is;
   const errors = Object.keys(job.hatalar || {});
   const errorText = errors.length ? `, ${errors.length} hata (${errors.slice(0, 5).join(', ')}${errors.length > 5 ? '…' : ''})` : '';
-  if (job.calisiyor) $('ayarlar-veri-is').textContent = `Güncelleniyor: ${job.biten}/${job.toplam}`;
+  if (job.calisiyor && job.bekleme) $('ayarlar-veri-is').textContent = `Yahoo istek sınırı doldu; ${job.bekleme} saniye sonra kendiliğinden sürecek (${job.biten}/${job.toplam}).`;
+  else if (job.calisiyor) $('ayarlar-veri-is').textContent = `Güncelleniyor: ${job.biten}/${job.toplam}`;
   else if (job.bitti) $('ayarlar-veri-is').textContent = `Bitti: ${job.biten}/${job.toplam} sembol${errorText}.`;
   else $('ayarlar-veri-is').textContent = '';
   $('ayarlar-veri-guncelle').disabled = job.calisiyor;

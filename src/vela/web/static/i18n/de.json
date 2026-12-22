@@ -3488,6 +3488,7 @@
     "Oranlar son 4 çeyreğin toplamından ({} – {}), bilanço kalemleri son çeyrekten; büyüme son çeyreğin geçen yılın aynı çeyreğine göre değişimi. Piyasa değeri, F/K ve PD/DD kaynağın güncel değeridir; FD = piyasa değeri + borç − nakit.": "Kennzahlen nutzen die Summe der letzten 4 Quartale ({1} – {2}), Bilanzposten das letzte Quartal; Wachstum ist das letzte Quartal ggü. dem Vorjahresquartal. Marktkapitalisierung, KGV und KBV sind aktuelle Werte der Quelle; EV = Marktkapitalisierung + Schulden − Cash.",
     "Yeni sürüm var ({}). Adiutorius'u kapatıp yeniden açınca kendiliğinden kurulur.": "Eine neue Version ist verfügbar ({1}). Sie installiert sich, wenn du Adiutorius schließt und wieder öffnest.",
     "Son güncelleme: {} · {} sembol kayıtlı": "Letzte Aktualisierung: {1} · {2} Symbole gespeichert",
+    "Yahoo istek sınırı doldu; {n} saniye sonra kendiliğinden sürecek ({}).": "Yahoo-Anfragelimit erreicht; wird in {1} Sekunden automatisch fortgesetzt ({2}).",
     "Güncelleniyor: {}": "Wird aktualisiert: {1}",
     "Bitti: {} sembol.": "Fertig: {1} Symbole.",
     "Bitti: {} sembol, {} hata ({}).": "Fertig: {1} Symbole, {2} Fehler ({3}).",
