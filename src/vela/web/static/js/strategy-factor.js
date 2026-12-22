@@ -264,7 +264,7 @@ function renderCurrent(result) {
     tr.dataset.sembol = row.symbol;
     tr.append(
       element('td', '', String(row.rank)),
-      element('td', 'sol', row.symbol),
+      element('td', 'sol', row.group ? `${row.symbol} (Banka)` : row.symbol),
       element('td', '', result.unit === '%' ? `%${decimal(row.value)}` : decimal(row.value)),
       element('td', '', decimal(row.close)),
       element('td', '', row.period ? isoDay(row.period) : '–'),

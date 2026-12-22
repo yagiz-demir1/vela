@@ -281,6 +281,20 @@ def test_current_ranking_leaves_out_stocks_without_ratio_or_with_old_data(make):
                        headers={"Origin": "http://baska.site"}).status_code == 403
 
 
+def test_banks_are_ranked_among_themselves_when_the_list_has_other_bist_stocks(make):
+    """G-952: bankalar enflasyon muhasebesi yapmaz; karışık listede kendi aralarında sıralanır ve not düşülür."""
+    client, _ = make({"Karışık": [*SYMBOLS, "THYAO.IS", "BIMAS.IS"], "Bankalar": SYMBOLS})
+    body = current(client, universe="Karışık").json()
+    # ROE: GARAN 16, AKBNK 12, diğer ikisi 10. Yerler: GARAN 1/8, BIMAS 1/4, AKBNK 3/8, ISCTR 5/8, THYAO 3/4, YKBNK 7/8
+    assert [row["symbol"] for row in body["rows"]] == ["GARAN.IS", "BIMAS.IS", "AKBNK.IS", "ISCTR.IS", "THYAO.IS", "YKBNK.IS"]
+    assert {row["symbol"] for row in body["rows"] if row["group"] == "Banka"} == set(SYMBOLS)
+    assert body["worst"] == ["YKBNK.IS", "BIMAS.IS"]  # BIMAS ve THYAO eşit: ad sırası
+    assert any("(4 banka, 2 diğer hisse)" in note for note in body["notes"])
+    assert not any("kendi aralarında" in note for note in current(client).json()["notes"])  # sadece banka: ayırma yok
+    test = post(client, universe="Karışık").json()
+    assert any("(4 banka, 2 diğer hisse)" in note for note in test["notes"])
+
+
 # --- G-871 (Yağız 19.12: "girdileri de gösterelim, PD/DD oranındaki defter değeri gibi; öbür seçeneklerde de") ----
 
 def test_current_ranking_shows_the_inputs_each_ratio_is_computed_from(make):
