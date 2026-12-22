@@ -35,7 +35,8 @@ def quarter_tables(currency=None):
 
 def built(currency=None):
     records = pit.records_from_tables("GARAN.IS", quarter_tables(currency))
-    data = {"records": records, "source": "Sahte", "currency": {"price": "TRY", "financial": currency or "TRY"}}
+    data = {"records": records, "rows": pit.ROWS_VERSION, "source": "Sahte",
+            "currency": {"price": "TRY", "financial": currency or "TRY"}}
     return records, ratio_history.build("GARAN.IS", prices_frame(), data, "TRY")
 
 

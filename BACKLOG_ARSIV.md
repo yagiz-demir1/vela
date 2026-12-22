@@ -6535,6 +6535,7 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 - Yabancı hissede, tablosu lira olmayan şirkette ve 2022 öncesinde büyüme değişmez.
 - Bugünkü sıralamada gösterilen iki girdi, gösterilen büyümeyi verir.
 - Finansallar sekmesinde büyüme arındırılır ve not yazar.
+- Eski sürüm kayıt (yenilenene kadar) ikinci kez arındırılmaz.
 
 **Dokunulacak dosyalar:** `src/vela/data/fundamentals_pit.py`, `src/vela/data/fundamentals.py`, `static/js/financials-view.js`, `i18n/*.json`, testler
 

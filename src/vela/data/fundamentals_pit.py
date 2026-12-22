@@ -557,7 +557,14 @@ def altman_z(flows: dict, balance: dict, mcap):
             + 1.0 * sales / ta)
 
 
-def on_bars(records: list[dict], prices: pd.DataFrame, price_scale: float | None = 1.0) -> pd.DataFrame:
+def current_rows(data: dict[str, Any]) -> bool:
+    """Kayıt bugünkü sürümle mi kuruldu? Eskisinde para ayı yazmaz ama geçen yılın rakamı zaten çevrilmiş olabilir:
+    onda büyüme arındırılmaz (G-953)."""
+    return data.get("rows", 1) == ROWS_VERSION
+
+
+def on_bars(records: list[dict], prices: pd.DataFrame, price_scale: float | None = 1.0,
+            real_growth: bool = True) -> pd.DataFrame:
     """Her muma o gün bilinen dönemlerden oranlar (`fin_fk`, `fin_pddd`, …). Bilinmeyen günde NaN.
 
     Mumun günü (UTC tarih) açıklanma gününe eşit ya da sonraysa dönem görünür. Piyasa değeri, pay sayısının geldiği
@@ -582,7 +589,7 @@ def on_bars(records: list[dict], prices: pd.DataFrame, price_scale: float | None
         mask = (bar_dates >= np.datetime64(start)) & ((bar_dates < np.datetime64(stop)) if stop is not None else True)
         if not mask.any():
             continue
-        state = state_at(records, start, real_growth=price_scale is not None)
+        state = state_at(records, start, real_growth=real_growth and price_scale is not None)
         flows, balance = state["flows"], state["balance"]
         rows = np.flatnonzero(mask)
         # Piyasa değeri dayanağı: bilanço dönemi sonundaki son mum (geçmişte; açıklanma ondan sonra)
@@ -633,14 +640,14 @@ def coverage(records: list[dict]) -> dict[str, Any]:
 
 
 def inputs_on_last_bar(records: list[dict], prices: pd.DataFrame, price_scale: float | None = 1.0,
-                       ratio: str | None = None) -> dict[str, float | None]:
+                       ratio: str | None = None, real_growth: bool = True) -> dict[str, float | None]:
     """G-871: son mumun günü bilinen kalemler (`INPUT_TITLES` adlarıyla); piyasa değeri `on_bars`'taki gibi. Ağa çıkmaz."""
     if prices.empty or not records:
         return {}
     index = pd.DatetimeIndex(prices.index)
     days = (index.tz_convert("UTC").tz_localize(None) if index.tz is not None else index).normalize()
     last_day = days[-1].date()
-    state = state_at(records, last_day, real_growth=price_scale is not None)
+    state = state_at(records, last_day, real_growth=real_growth and price_scale is not None)
     if state is None:
         return {}
     flows, balance = state["flows"], state["balance"]
@@ -673,7 +680,7 @@ def ratio_inputs(symbol: str, prices: pd.DataFrame, ratio: str, cache_dir: str |
     """G-871: oranın girdileri [{key, title, value}] (önbellekteki kayıttan, son mumda). Kayıt yoksa boş liste."""
     data = load(symbol, cache_dir=cache_dir, refresh=False)
     values = inputs_on_last_bar(data.get("records") or [], prices,
-                                price_scale(symbol, data.get("currency"), catalog_currency), ratio)
+                                price_scale(symbol, data.get("currency"), catalog_currency), ratio, current_rows(data))
     return [{"key": key, "title": INPUT_TITLES[key], "value": values.get(key)} for key in RATIO_INPUTS[ratio]] \
         if values else []
 
@@ -755,7 +762,7 @@ def attach(symbol: str, daily: pd.DataFrame, is_stock: bool, cache_dir: str | Pa
     scale = price_scale(symbol, data.get("currency"), currency)
     if records and not daily.empty:
         daily = daily.copy()
-        ratios = on_bars(records, daily, scale)
+        ratios = on_bars(records, daily, scale, current_rows(data))
         for column in COLUMNS:
             daily[column] = ratios[column].to_numpy()
     if not ask:

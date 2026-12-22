@@ -239,3 +239,17 @@ def test_financials_tab_deflates_growth_of_nominal_company(tmp_path, periods, mo
     revenue = next(r["values"] for r in data["income"] if r["key"] == "revenue")
     assert data["money_month"] is None and data["real_growth"] is True
     assert data["growth"]["revenue"][-1] == pytest.approx(revenue[-1] / (revenue[-5] * 600 / 400) - 1)
+
+
+def test_records_of_an_older_version_are_not_deflated(cpi_2024, tmp_path, monkeypatch):
+    """Eski sürüm kayıtta para ayı yazmaz ama geçen yıl zaten çevrilmiş olabilir: ikinci kez arındırılmaz."""
+    prices = pd.DataFrame({"close": [10.0], "raw_close": [10.0]}, index=pd.DatetimeIndex(["2026-12-01"]))
+    seen = {}
+    for version in (pit.ROWS_VERSION - 1, pit.ROWS_VERSION):
+        data = {"records": nominal_years(), "rows": version, "currency": {"price": "TRY", "financial": "TRY"}}
+        monkeypatch.setattr(pit, "load", lambda *a, _data=data, **k: _data)
+        inputs = {i["key"]: i["value"] for i in pit.ratio_inputs("X.IS", prices, "satis_buyume")}
+        growth = pit.on_bars(data["records"], prices, real_growth=pit.current_rows(data))["fin_satis_buyume"].iloc[-1]
+        assert (inputs["satis"] / inputs["onceki_satis"] - 1) * 100 == pytest.approx(growth)
+        seen[version] = growth
+    assert seen == {pit.ROWS_VERSION - 1: pytest.approx(50.0), pit.ROWS_VERSION: pytest.approx(20.0)}
