@@ -129,7 +129,9 @@ def excess_p_value(excess, draws: int = BOOT_DRAWS, seed: int = 0) -> float | No
     lengths = np.full(blocks, block)
     lengths[-1] = n - block * (blocks - 1)
     boot_means = (running[starts + lengths] - running[starts]).sum(axis=1) / n
-    extreme = int((np.abs(boot_means) >= abs(mean)).sum())
+    # Fark birkaç güne sığıyorsa çekilişlerin çoğu tam ±ortalamaya eşittir; pay, yuvarlamanın eşitliği bozmasını önler.
+    slack = 1e-12 * np.abs(centered).max()
+    extreme = int((np.abs(boot_means) >= abs(mean) - slack).sum())
     return (extreme + 1) / (draws + 1)
 
 

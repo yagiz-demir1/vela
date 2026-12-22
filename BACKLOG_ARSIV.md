@@ -6549,7 +6549,7 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Bitme şartı (test):** `tests/test_macro.py`, `tests/test_hiz_g1000.py`
 - Değişmeyen makro seri dosyası bir kez okunur; yeniden yazılan ya da silinen dosya bellekten verilmez.
-- Rejim tablosunun şans olasılığı eski yöntemle aynıdır ve 25 yıllık seride 20 MB'tan az bellek kullanır.
+- Rejim tablosunun şans olasılığı tam sayılarla yapılan kesin hesapla aynıdır (birkaç gün farklı seriler dahil) ve 25 yıllık seride 20 MB'tan az bellek kullanır.
 
 **Dokunulacak dosyalar:** `src/vela/data/macro.py`, `src/vela/metrics/regime.py`, testler
 
