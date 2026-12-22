@@ -609,6 +609,10 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 /* Araç çubuğu dar ekranda ikinci satıra iner; düğme ve sekme adları kendi içinde bölünmez. */
 .alt-sekmeler { flex-wrap: wrap; row-gap: 2px; }
 .alt-sekmeler .alt-sekme, .alt-sekmeler .dugme, .alt-sekmeler .alan-etiketi { white-space: nowrap; flex: none; }
+/* G-897: sekmeler kendi şeridinde; sığmayınca çubuk ikinci satıra inmez, şerit yana kayar. */
+.sekme-seridi { display: flex; gap: 4px; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+@media (min-width: 900px) { .alt-sekmeler { flex-wrap: nowrap; } .alt-sekmeler > :not(.sekme-seridi, .bosluk) { flex: none; } }
+@media (max-width: 1300px) { #test-ayar-ozet { display: inline-block; max-width: 150px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; } } /* yer önce sekmelerin */
 .ayar-satiri.genis input[type="number"] { grid-column: auto; }
 .pencere-not { margin: 0 0 10px; font-size: 12px; line-height: 1.45; color: var(--soluk); }
 
@@ -731,7 +735,6 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .genis-pencere .kod-alani { width: 100%; box-sizing: border-box; min-height: 260px; }
 .editor-ust { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .editor-ust select { padding: 5px 8px; color: var(--yazi); background: var(--kontrol); border: 1px solid var(--kenar); border-radius: 4px; font: inherit; }
-.menu .menu-ayirici { height: 1px; margin: 4px 0; background: var(--kenar); }
 .menu button.menu-ozel { color: var(--ikincil); }
 /* Gösterge menüsü (08.12): Kendin yap en üstte, arama, gruplar */
 #gosterge-menusu { min-width: 260px; max-height: min(70vh, 560px); }
@@ -1036,13 +1039,9 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .ayar-icerik[data-bolum="yedek"] > .soluk-not { margin-bottom: 10px; }
 .ayar-oge[hidden], .simge-dugme[hidden] { display: none; }
 
-/* Strateji çubuğu sadeleştirildi (10.12, Yağız): "Diğer ▾" ve "⚙ Test ayarları ▾" açılır menüleri. */
+/* Strateji çubuğu sadeleştirildi (10.12, Yağız): "⚙ Test ayarları ▾" açılır menüsü. */
 .menu.acik { display: block; }
 .alt-sekmeler .menulu-dugme[hidden] { display: none; }
-#diger-menusu { min-width: 180px; }
-#diger-menusu .alt-sekme { border-bottom: 0; font-weight: normal; }
-#diger-menusu .alt-sekme.secili { color: var(--parlak); background: var(--kontrol); }
-#diger-menusu #strateji-karsilastir { border: 0; border-radius: 0; }
 .test-ayar-menusu { left: auto; right: 0; min-width: 240px; padding: 8px; }
 .test-ayar-menusu.acik { display: flex; flex-direction: column; gap: 8px; }
 .test-ayar-menusu .alan-etiketi { display: flex; align-items: center; justify-content: space-between; gap: 10px; }

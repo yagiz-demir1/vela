@@ -72,8 +72,8 @@ class AppPage:
         if self.page.get_attribute(f"#sayfa-{name}", "aria-pressed") != "true":
             self.page.click(f"#sayfa-{name}")
 
-    # 10.12 (Yağız): strateji çubuğu sadeleşti; seyrek sekmeler "Diğer ▾", test ayarları "⚙ Test ayarları ▾" menüsünde.
-    MENU_BUTTONS = {"diger-menusu": "#diger-sekmeler", "test-ayar-menusu": "#test-ayarlari"}
+    # 10.12 (Yağız): strateji çubuğu sadeleşti; test ayarları "⚙ Test ayarları ▾" menüsünde.
+    MENU_BUTTONS = {"test-ayar-menusu": "#test-ayarlari"}
 
     def reveal(self, selector: str) -> None:
         """Öğe strateji çubuğundaki bir açılır menünün içindeyse ve menü kapalıysa menüyü açar."""
@@ -82,7 +82,7 @@ class AppPage:
             self.page.click(self.MENU_BUTTONS[menu])
 
     def strategy_tab(self, name: str) -> None:
-        """Strateji panelinin sekmesini açar (gerekirse "Diğer ▾" menüsünden)."""
+        """Strateji panelinin sekmesini açar."""
         selector = f'[data-alt-sekme="{name}"]'
         self.reveal(selector)
         self.page.click(selector)
