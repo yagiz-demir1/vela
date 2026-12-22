@@ -46,10 +46,18 @@ def candidate_brief(candidate: dict) -> dict:
     return brief
 
 
+def _measure(evaluator: Callable, frames: dict, run: dict, positions: dict, cost_bps, history: dict) -> dict:
+    """Adayın hesabı; açılışla işlem yapan stratejide (G-970) işlem zamanı ve kesilmemiş mumlar (`history`) da verilir."""
+    timing = run.get("timing", "kapanis")
+    if timing == "kapanis":
+        return evaluator(frames, positions, cost_bps)
+    return {**evaluator(frames, positions, cost_bps, timing=timing, history=history), "timing": timing}
+
+
 def _evaluate_code(code: str, frames: dict, cost_bps: float, runner: Callable,
                    evaluator: Callable = evaluate_candidate) -> tuple[str, dict]:
     run = runner(code, frames)
-    result = evaluator(frames, run["positions"], cost_bps)
+    result = _measure(evaluator, frames, run, run["positions"], cost_bps, frames)
     lookahead = sorted({pd.Timestamp(day).date().isoformat() for days in run["lookahead"].values() for day in days})
     # conversion_errors (G-123): ölçüm para birimine çevrilemeyen semboller; kodun hata verdikleriyle birlikte gösterilir.
     result.update({"params": run["params"], "direction": run["direction"], "lookahead": lookahead,
@@ -187,7 +195,7 @@ def final_test(db_path: str, candidate_id: int, frames: dict[str, pd.DataFrame],
         raise ValueError(f"Final döneminde ({cutoff} ve sonrası) veri yok.")
     positions = {s: run["positions"][s].loc[final_frames[s].index] for s in final_frames if s in run["positions"]}
     session = store.get_session(db_path, candidate["session_id"])
-    result = evaluator(final_frames, positions, session["cost_bps"])  # geliştirme dönemiyle aynı varsayımlar (G-123)
+    result = _measure(evaluator, final_frames, run, positions, session["cost_bps"], frames)  # geliştirme dönemiyle aynı varsayımlar (G-123)
     result["symbol_errors"] = {**run["errors"], **result.pop("conversion_errors", {})}
     result["cutoff"] = boundary.date().isoformat()
     store.set_final(db_path, candidate_id, result)

@@ -190,3 +190,100 @@ def test_tables_for_financials_tab():
     assert income.loc["Diluted EPS", pd.Timestamp("2023-03-31")] == pytest.approx(10 / 1000)
     assert raw["balance_quarterly"].loc["Stockholders Equity", pd.Timestamp("2023-03-31")] == 400
     assert raw["income_annual"].loc["Total Revenue", pd.Timestamp("2023-12-31")] == 500
+
+
+# ---------- G-943: dönem gerçek açıklama gününde görünür ----------
+
+def usd(*rows):
+    return {"units": {"USD": list(rows)}}
+
+
+def year_company(**extra):
+    """2016 yılı kendi 10-K'sında eski etiketle, 2018'deki 10-K'da karşılaştırma olarak yeni etiketle verildi."""
+    year = ("2016-01-01", "2016-12-31")
+    return {"facts": {"us-gaap": {
+        "SalesRevenueNet": usd(fact(*year, 500, "2017-02-01", "10-K")),
+        "RevenueFromContractWithCustomerExcludingAssessedTax": usd(fact(*year, 480, "2019-02-01", "10-K")),
+        "NetIncomeLoss": usd(fact(*year, 70, "2017-02-01", "10-K")), **extra}}}
+
+
+def test_first_filed_tag_wins_over_later_comparison_column():
+    record = by_end(sec.records(year_company()), "A")["2016-12-31"]
+    assert record["values"]["revenue"] == 500 and record["available"] == "2017-02-02" and "late" not in record
+
+
+def test_same_day_filing_keeps_tag_preference():
+    data = year_company(Revenues=usd(fact("2016-01-01", "2016-12-31", 510, "2017-02-01", "10-K")))
+    assert by_end(sec.records(data), "A")["2016-12-31"]["values"]["revenue"] == 510
+
+
+def test_balance_uses_first_filed_tag():
+    data = year_company(
+        CashAndCashEquivalentsAtCarryingValue=usd(fact(None, "2016-12-31", 40, "2019-02-01", "10-K")),
+        CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents=usd(
+            fact(None, "2016-12-31", 42, "2017-02-01", "10-K")))
+    record = by_end(sec.records(data), "A")["2016-12-31"]
+    assert record["values"]["cash"] == 42 and record["available"] == "2017-02-02"
+
+
+def test_late_item_waits_alone():
+    """Bir kalem ilk kez sonraki yılın raporunda verildiyse sadece o kalem bekler; dönem kâr ve satışla görünür."""
+    data = year_company(GrossProfit=usd(fact("2016-01-01", "2016-12-31", 200, "2018-02-01", "10-K")))
+    record = by_end(sec.records(data), "A")["2016-12-31"]
+    assert record["available"] == "2017-02-02" and record["late"] == {"gross_profit": "2018-02-02"}
+    before, after = (pit.state_at([record], pd.Timestamp(day).date())["flows"] for day in ("2018-02-01", "2018-02-02"))
+    assert before["net_income"] == 70 and before["gross_profit"] is None and after["gross_profit"] == 200
+    index = pd.bdate_range("2016-12-01", "2018-03-01")
+    close = pd.Series(1.0, index=index)
+    out = pit.on_bars([record], pd.DataFrame({"close": close, "raw_close": close}))["fin_brut_marj"]
+    assert out[:"2018-02-01"].isna().all() and out["2018-02-02"] == pytest.approx(40.0)
+
+
+def test_quarter_prefers_earlier_filed_difference():
+    """4. çeyrek: yıl − 9 ay 10-K gününde bilinir; doğrudan rakam ancak sonraki yılın raporunda geçer."""
+    data = company()
+    data["facts"]["us-gaap"]["Revenues"]["units"]["USD"].append(
+        fact("2023-10-01", "2023-12-31", 139, "2025-02-01", "10-K"))
+    record = by_end(sec.records(data))["2023-12-31"]
+    assert record["values"]["revenue"] == 140 and record["available"] == "2024-02-02"
+
+
+def test_rolling_twelve_months_is_not_a_fiscal_year():
+    """Amazon 10-Q'da son 12 ayın kârını da verir: yıllık dönem sayılırsa satışı boş bir yıl oluşur."""
+    data = company()
+    data["facts"]["us-gaap"]["NetIncomeLoss"]["units"]["USD"].append(
+        fact("2023-04-01", "2024-03-31", 90, "2024-05-01", "10-Q"))
+    assert set(by_end(sec.records(data), "A")) == {"2023-12-31"}
+
+
+def test_merged_blank_keeps_its_own_day():
+    old = [{"end": "2016-12-31", "kind": "A", "available": "2017-02-02", "basis": "sec_basvuru",
+            "values": {"net_income": 70, "gross_profit": None}}]
+    new = [{"end": "2016-12-31", "kind": "A", "available": "2018-02-02", "basis": "sec_basvuru",
+            "values": {"net_income": 71, "gross_profit": 200}}]
+    merged = pit.merge_records(old, new)[0]
+    assert merged["values"] == {"net_income": 70, "gross_profit": 200} and merged["late"] == {"gross_profit": "2018-02-02"}
+
+
+def test_records_from_older_sec_reading_are_fetched_again(tmp_path, monkeypatch):
+    monkeypatch.setattr(pit, "_is_us", lambda symbol: True)
+    monkeypatch.setenv("VELA_SEC_KULLANICI", "Vela arastirma vela@example.com")
+    monkeypatch.setattr(sec, "_CIK", {"AAPL": 1})
+    source = lambda symbol, first: (sec.source(symbol, lambda url: json.dumps(year_company())), [])  # noqa: E731
+    fresh = pit.load("AAPL", cache_dir=tmp_path, source=source)
+    assert pit.complete("AAPL", fresh)
+    old = {k: v for k, v in fresh.items() if k != "sec_version"}
+    assert not pit.complete("AAPL", old)
+    late = [{**r, "available": "2019-02-02"} for r in old["records"]]
+    (tmp_path / "AAPL_pit.json").write_text(json.dumps({**old, "records": late}), encoding="utf-8")
+    again = pit.load("AAPL", cache_dir=tmp_path, source=source, max_age_days=0)
+    assert again["records"][0]["available"] == "2017-02-02" and pit.complete("AAPL", again)
+
+
+def test_cover_share_count_is_used_until_the_late_tag():
+    data = year_company(CommonStockSharesOutstanding={"units": {"shares": [
+        fact(None, "2016-12-31", 1000, "2018-02-01", "10-K")]}})
+    data["facts"]["dei"] = {"EntityCommonStockSharesOutstanding": {"units": {"shares": [
+        fact(None, "2017-01-20", 990, "2017-02-01", "10-K")]}}}
+    record = by_end(sec.records(data), "A")["2016-12-31"]
+    assert record["values"]["shares"] == 990 and "late" not in record

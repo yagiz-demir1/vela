@@ -11,6 +11,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 import numpy as np
 import pandas as pd
 
+from vela.engine.sessions import OPEN_DECISION, TIMINGS, usable_opens
 from vela.indicators import registry as indicator_registry
 from vela.indicators.timeframe import higher_indicator, higher_prices
 
@@ -23,16 +24,30 @@ class PythonStrategy:
     func: Callable
     params: Dict[str, Any] = field(default_factory=dict)
     direction: str = "uzun"
+    timing: str = "kapanis"  # işlem zamanı (G-970): `vela.engine.sessions.TIMINGS`
+
+    def prepared(self, prices: pd.DataFrame) -> pd.DataFrame:
+        """Stratejinin göreceği fiyatlar: açılışla işlem yapan stratejide güvenilmez açılışlar boş (G-970). Kesilmiş
+        veride süzgeç başka karar verebileceği için çalıştırmadan ve geleceğe bakma denetiminden önce bir kez uygulanır."""
+        return prices if self.timing == "kapanis" else prices.assign(open=usable_opens(prices))
 
     def signals(self, prices: pd.DataFrame, **params) -> Tuple[pd.Series, pd.Series]:
         """Giriş ve çıkış sinyallerini (mantıksal seri) hesaplar."""
         p_obj, f, g = call_arguments(self.params, params, prices)
+        if self.timing in OPEN_DECISION:
+            f, g = OpenF(prices), OpenG(prices)
 
         try:
             result = self.func(f, g, p_obj)
         except Exception as exc:
             raise ValueError(f"Strateji çalışırken hata: {exc}")
 
+        if self.timing in ("gun_ici", "gecelik"):  # tek koşul: çıkış zamanı zaten belli
+            if not isinstance(result, pd.Series) or result.dtype != bool:
+                example = "f.dun.close > g.dun.sma(50)" if self.timing == "gun_ici" else "f.close > g.sma(50)"
+                raise ValueError(f'zaman="{self.timing}" stratejisi tek koşul döndürmelidir (çıkış yazılmaz), '
+                                 f"ör. return {example}")
+            result = (result, ~result)
         if not isinstance(result, (tuple, list)) or len(result) != 2:
             raise ValueError("Strateji fonksiyonu iki değer döndürmelidir: (giriş, çıkış).")
 
@@ -64,21 +79,27 @@ class PythonStrategy:
 
 
 class ProxyF:
-    """Fiyat sütunlarına (open, high, low, close, volume, raw_close) erişim sağlayan yardımcı."""
+    """Fiyat sütunlarına (open, high, low, close, volume, raw_close) erişim sağlayan yardımcı.
 
-    def __init__(self, df: pd.DataFrame):
+    `f.dun.close` bir önceki işlem gününün değeridir (G-970); `lag` kaç gün geriye bakıldığıdır."""
+
+    def __init__(self, df: pd.DataFrame, lag: int = 0):
         self._df = df
+        self._lag = lag
+
+    def _column(self, name: str) -> pd.Series:
+        return self._df[name].shift(self._lag) if self._lag else self._df[name]
 
     @property
-    def open(self): return self._df["open"]
+    def open(self): return self._column("open")
     @property
-    def high(self): return self._df["high"]
+    def high(self): return self._column("high")
     @property
-    def low(self): return self._df["low"]
+    def low(self): return self._column("low")
     @property
-    def close(self): return self._df["close"]
+    def close(self): return self._column("close")
     @property
-    def volume(self): return self._df["volume"]
+    def volume(self): return self._column("volume")
 
     @property
     def raw_close(self):
@@ -87,18 +108,59 @@ class ProxyF:
         olmayan veride (endeks, eski önbellek) düzeltilmiş kapanış döner."""
         close = self._df["close"]
         if "raw_close" not in self._df.columns:
-            return close.rename("raw_close")
+            return self.close.rename("raw_close")
         # Boş günlerde ham/düzeltilmiş oranı en yakın günden taşınır (oran bölünmeler arasında sabite yakın):
         # ham ve düzeltilmiş fiyat aynı seride karışıp sahte seviye sıçraması yapmaz.
         ratio = (self._df["raw_close"].astype(float) / close).ffill().bfill().fillna(1.0)
-        return (close * ratio).rename("raw_close")
+        raw = (close * ratio).rename("raw_close")
+        return raw.shift(self._lag) if self._lag else raw
 
     # 08.12 çoklu zaman dilimi: f.haftalik.close, f.aylik.high … (en son biten haftanın/ayın değeri;
     # dönem bitmeden kullanılmaz, bkz. vela.indicators.timeframe)
     @property
-    def haftalik(self): return ProxyF(higher_prices(self._df, "1w"))
+    def haftalik(self): return ProxyF(higher_prices(self._df, "1w"), self._lag)
     @property
-    def aylik(self): return ProxyF(higher_prices(self._df, "1mo"))
+    def aylik(self): return ProxyF(higher_prices(self._df, "1mo"), self._lag)
+    @property
+    def dun(self): return ProxyF(self._df, self._lag + 1)
+
+
+def _unknown_at_open(name: str) -> ValueError:
+    return ValueError(f"Karar açılışta veriliyor: o günün {name} değeri henüz bilinmez. "
+                      f"Bir önceki günün değeri için {name.replace('.', '.dun.', 1)} yaz.")
+
+
+class OpenF:
+    """Kararı açılışta verilen stratejinin fiyatları (G-970): bugünden sadece `f.open`, gerisi `f.dun`dan. Böylece kod
+    günün kapanışını yanlışlıkla kullanamaz; denetimin örnek günlerine kalmaz."""
+
+    def __init__(self, df: pd.DataFrame):
+        self._df = df
+
+    @property
+    def open(self): return self._df["open"]
+    @property
+    def dun(self): return ProxyF(self._df).dun
+
+    def __getattr__(self, name: str):
+        if name in ("high", "low", "close", "volume", "raw_close", "haftalik", "aylik"):
+            raise _unknown_at_open(f"f.{name}")
+        raise AttributeError(name)
+
+
+class OpenG:
+    """Kararı açılışta verilen stratejinin göstergeleri (G-970): sadece dünkü değerler, `g.dun.sma(20)`."""
+
+    def __init__(self, prices: pd.DataFrame):
+        self._prices = prices
+
+    @property
+    def dun(self): return ProxyG(self._prices).dun
+
+    def __getattr__(self, name: str):
+        if name.startswith("_"):
+            raise AttributeError(name)
+        raise _unknown_at_open(f"g.{name}")
 
 
 def call_arguments(defaults: Dict[str, Any], overrides: Dict[str, Any], prices: pd.DataFrame) -> tuple:
@@ -117,14 +179,17 @@ class ProxyG:
     biten haftanın/ayın değeri yazılır (08.12, `vela.indicators.timeframe`).
     """
 
-    def __init__(self, prices: pd.DataFrame, timeframe: Optional[str] = None):
+    def __init__(self, prices: pd.DataFrame, timeframe: Optional[str] = None, lag: int = 0):
         self._prices = prices
         self._timeframe = timeframe
+        self._lag = lag
 
     @property
-    def haftalik(self): return ProxyG(self._prices, "1w")
+    def haftalik(self): return ProxyG(self._prices, "1w", self._lag)
     @property
-    def aylik(self): return ProxyG(self._prices, "1mo")
+    def aylik(self): return ProxyG(self._prices, "1mo", self._lag)
+    @property
+    def dun(self): return ProxyG(self._prices, self._timeframe, self._lag + 1)
 
     def __getattr__(self, name: str):
         if name.startswith("_"):  # Python'un iç adları (kopyalama, hasattr) gösterge sayılmaz
@@ -146,6 +211,8 @@ class ProxyG:
                 res = higher_indicator(self._prices, self._timeframe, name, **final_kwargs)
             else:
                 res = indicator_registry.compute(name, self._prices, **final_kwargs)
+            if self._lag:
+                res = res.shift(self._lag)
             # Tek çıktılı gösterge seri, çok çıktılı tablo döndürür
             if len(defn.outputs) == 1:
                 return res.iloc[:, 0]
@@ -158,9 +225,10 @@ def compile_strategy(code: str) -> PythonStrategy:
     """Metin halindeki kodu derleyip PythonStrategy nesnesi üretir."""
     collected = []
 
-    def strateji(ad: str, parametreler: Optional[Dict] = None, yon: str = "uzun"):
+    def strateji(ad: str, parametreler: Optional[Dict] = None, yon: str = "uzun",
+                 zaman: str = "kapanis"):
         def decorator(f):
-            collected.append((ad, f, parametreler or {}, yon))
+            collected.append((ad, f, parametreler or {}, yon, zaman))
             return f
         return decorator
 
@@ -180,10 +248,12 @@ def compile_strategy(code: str) -> PythonStrategy:
     if len(collected) > 1:
         raise ValueError("Birden fazla @strateji fonksiyonu tanımlanamaz. Sadece bir tane tanımlanabilir.")
 
-    name, func, params, direction = collected[0]
+    name, func, params, direction, timing = collected[0]
     if direction not in ("uzun", "kisa"):
         raise ValueError(f'yon "uzun" ya da "kisa" olmalı, "{direction}" yazılmış.')
-    return PythonStrategy(name, func, params, direction)
+    if timing not in TIMINGS:
+        raise ValueError(f'zaman şunlardan biri olmalı: {", ".join(TIMINGS)}; "{timing}" yazılmış.')
+    return PythonStrategy(name, func, params, direction, timing)
 
 
 def lookahead_dates(
