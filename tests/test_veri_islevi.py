@@ -30,7 +30,8 @@ globalThis.fetch = async (url, options) => {
     return new Response(ok ? '{"id": "u1"}' : "{}", { status: ok ? 200 : 403 });
   }
   if (setup.broken) throw new Error("ağ " + setup.key);
-  const headers = setup.location ? { Location: setup.location } : {};
+  if (setup.listing && url.endsWith("/tags/veri-paketi")) return new Response(JSON.stringify(setup.listing));
+  const headers = { ...setup.headers, ...(setup.location ? { Location: setup.location } : {}) };
   return new Response(setup.status === 302 ? null : JSON.stringify(setup.body ?? {}), { status: setup.status ?? 200, headers });
 };
 await import(process.argv[3]);
@@ -102,13 +103,21 @@ def test_listing_has_only_names_and_addresses(run):
 
 
 def test_release_file_is_answered_with_its_temporary_address(run):
-    answers, github = run(ask("releases/assets/5"), status=302, location="https://indir.example/5?sig=a")
-    assert answers == [[200, {"adres": "https://indir.example/5?sig=a"}]]
-    assert github[0]["headers"]["Accept"] == "application/octet-stream"
+    listing = {"assets": [{"name": "a", "url": private_repo.REPO + "releases/assets/5"}]}
+    answers, github = run(ask("releases/assets/5"), ask("releases/assets/5"), ask("releases/assets/6"), status=302,
+                          location="https://indir.example/5?sig=a", listing=listing)
+    link = [200, {"adres": "https://indir.example/5?sig=a"}]
+    assert answers == [link, link, [403, {"code": "izin_yok"}]]  # 6 başka bir sürümün eki: verilmez
+    asked = [entry["url"].removeprefix(private_repo.REPO) for entry in github]
+    assert asked == [LISTING, "releases/assets/5", "releases/assets/5", LISTING]
+    assert github[1]["headers"]["Accept"] == "application/octet-stream"
 
 
 @pytest.mark.parametrize(("setup", "expected"), [
     ({"key": ""}, [424, {"code": "anahtar_yok"}]), ({"status": 401}, [424, {"code": "anahtar_gecersiz"}]),
+    ({"status": 403}, [424, {"code": "anahtar_gecersiz"}]), ({"status": 429}, [429, {"code": "yogun"}]),
+    ({"status": 403, "headers": {"x-ratelimit-remaining": "0"}}, [429, {"code": "yogun"}]),
+    ({"status": 403, "headers": {"retry-after": "60"}}, [429, {"code": "yogun"}]),
     ({"status": 404}, [404, {"code": "dosya_yok"}]), ({"status": 500}, [502, {"code": "depo"}]),
     ({"broken": True}, [502, {"code": "depo"}])])
 def test_failures_have_a_reason_and_never_the_key(run, setup, expected):

@@ -6,6 +6,7 @@
   sorusunun cevabı; `vela.sync.service` durumunu döner.
 """
 
+import threading
 from typing import Callable, Literal
 
 from fastapi import FastAPI, HTTPException, Request
@@ -55,7 +56,8 @@ def register_account_routes(app: FastAPI, *, check_own_page: Callable[[Request],
     def login(body: Credentials, request: Request) -> dict:
         check_own_page(request)
         state = answer(lambda: account.login(body.eposta, body.sifre))
-        pack_sync.sync_in_background()  # G-983: veri paketi ilk grafiği beklemeden insin
+        # G-983: önceki başarısız denemenin bekleme süresi dolmadan da iner (anahtar kaydetmek gibi).
+        threading.Thread(target=pack_sync.sync, kwargs={"force": True}, daemon=True).start()
         return state
 
     @app.post("/api/hesap/cikis")

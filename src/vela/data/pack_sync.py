@@ -64,13 +64,24 @@ class _DropAuthOnRedirect(urllib.request.HTTPRedirectHandler):
         return new
 
 
+def _key_opener() -> urllib.request.OpenerDirector:
+    return urllib.request.build_opener(_DropAuthOnRedirect)
+
+
 def default_get(url: str, secret: str, accept: str) -> bytes:
     if secret == private_repo.ACCOUNT:
         return private_repo.get(url, timeout=120)
     request = urllib.request.Request(url, headers={"Authorization": f"Bearer {secret}", "Accept": accept,
                                                    "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "vela"})
-    with urllib.request.build_opener(_DropAuthOnRedirect).open(request, timeout=120) as response:
-        return response.read()
+    try:
+        with _key_opener().open(request, timeout=120) as response:
+            return response.read()
+    except urllib.error.HTTPError as error:
+        from vela.data import news_sync
+
+        if not private_repo.account_instead(error, secret == news_sync.saved_key()):
+            raise
+        return private_repo.get(url, timeout=120)
 
 
 KEY_SHAPE = re.compile(r"(github_pat_[A-Za-z0-9_]{20,255}|ghp_[A-Za-z0-9]{30,255})")

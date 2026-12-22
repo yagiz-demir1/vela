@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import threading
 import urllib.error
 
 import pytest
@@ -11,11 +12,13 @@ from sahte_supabase import KEY, FakeSupabase
 
 from vela.causal import headline_log
 from vela.data import news_sync, pack, pack_sync, private_repo
+from vela.web import account_api
 from vela.web.app import create_app
 
 EMAIL, PASSWORD = "ayse@example.com", "gizli-sifre"
 OWN = {"origin": "http://127.0.0.1"}
 LISTING = "releases/tags/veri-paketi"
+SYNC = pack_sync.sync
 
 
 @pytest.fixture
@@ -39,7 +42,7 @@ def cloud(monkeypatch):
 @pytest.fixture
 def client(cloud, tmp_path, monkeypatch):
     monkeypatch.setenv("VELA_DEPO_DIR", str(tmp_path / "depo"))
-    monkeypatch.setattr(pack_sync, "sync_in_background", lambda *a: None)  # testler kendileri çağırır
+    monkeypatch.setattr(account_api.pack_sync, "sync", lambda **k: None)  # girişin başlattığı iş; testler `SYNC`'i çağırır
     return TestClient(create_app(source=lambda *a: None, store_root=tmp_path / "depo"), base_url="http://127.0.0.1", headers=OWN)
 
 
@@ -49,9 +52,9 @@ def sign_in(client):
 
 def test_signed_in_person_gets_the_pack_without_a_key(client, cloud):
     assert client.get("/api/veri-guncelleme").json()["paket"]["anahtar_yeri"] is None
-    assert pack_sync.sync(force=True)["error"] == "anahtar yok"
+    assert SYNC(force=True)["error"] == "anahtar yok"
     sign_in(client)
-    state = pack_sync.sync(force=True)
+    state = SYNC(force=True)
     assert state["error"] == "" and state["symbols"] == 3
     assert (pack_sync.default_dir() / "fiyat-2026.parquet").read_bytes() == b"fiyat"
     info = client.get("/api/veri-guncelleme").json()["paket"]
@@ -61,19 +64,20 @@ def test_signed_in_person_gets_the_pack_without_a_key(client, cloud):
 
 
 def test_signing_in_starts_the_download(client, monkeypatch):
-    started = []
-    monkeypatch.setattr(pack_sync, "sync_in_background", lambda *a: started.append(news_sync.token()))
+    started, done = [], threading.Event()
+    monkeypatch.setattr(pack_sync, "sync", lambda **options: (started.append((news_sync.token(), options)), done.set()))
     client.post("/api/hesap/giris", json={"eposta": EMAIL, "sifre": "yanlis"})
     assert started == []
     sign_in(client)
-    assert started == [private_repo.ACCOUNT]
+    assert done.wait(5)
+    assert started == [(private_repo.ACCOUNT, {"force": True})]  # az önceki başarısız deneme beklemeye yol açmaz
 
 
 def test_after_signing_out_nothing_more_is_downloaded(client, cloud):
     sign_in(client)
     client.post("/api/hesap/cikis")
     assert news_sync.token() is None
-    assert pack_sync.sync(force=True)["error"] == "anahtar yok" and cloud.downloads == []
+    assert SYNC(force=True)["error"] == "anahtar yok" and cloud.downloads == []
 
 
 def test_own_key_is_still_used_when_there_is_one(client, monkeypatch):
@@ -81,6 +85,21 @@ def test_own_key_is_still_used_when_there_is_one(client, monkeypatch):
     monkeypatch.setenv(news_sync.TOKEN_NAME, "kendi-anahtari")
     assert news_sync.token() == "kendi-anahtari"
     assert client.get("/api/veri-guncelleme").json()["paket"]["anahtar_yeri"] == "ortam"
+
+
+@pytest.mark.parametrize("code", [401, 403, 404])
+def test_dead_saved_key_does_not_block_a_signed_in_person(client, cloud, monkeypatch, code):
+    class Refusing:
+        def open(self, request, timeout=None):
+            raise urllib.error.HTTPError(request.full_url, code, "olmaz", None, None)
+
+    monkeypatch.setattr(pack_sync, "_key_opener", lambda: Refusing())
+    monkeypatch.setenv(news_sync.TOKEN_NAME, "suresi-dolmus")
+    assert "HTTP Error" in SYNC(force=True)["error"]  # giriş yok: eskisi gibi hata
+    sign_in(client)
+    assert SYNC(force=True)["error"] == ""
+    with pytest.raises(ValueError):  # yeni yazılan bozuk anahtar hesap sayesinde geçerli sayılmaz
+        pack_sync.check_key("github_pat_" + "A" * 40)
 
 
 def test_news_files_come_with_the_account_and_a_missing_one_is_a_404(client, cloud, tmp_path):
@@ -95,7 +114,7 @@ def test_news_files_come_with_the_account_and_a_missing_one_is_a_404(client, clo
 def test_session_token_that_ended_early_is_renewed(client, cloud):
     sign_in(client)
     cloud.access.clear()
-    assert pack_sync.sync(force=True)["error"] == ""
+    assert SYNC(force=True)["error"] == ""
 
 
 @pytest.mark.parametrize(("answer", "text"), [
@@ -103,9 +122,9 @@ def test_session_token_that_ended_early_is_renewed(client, cloud):
     ((424, {"code": "anahtar_gecersiz"}), "süresi dolmuş")])
 def test_server_side_problem_is_named_and_the_old_pack_stays(client, cloud, answer, text):
     sign_in(client)
-    pack_sync.sync(force=True)
+    SYNC(force=True)
     cloud.private_error = answer
-    assert text in pack_sync.sync(force=True)["error"]
+    assert text in SYNC(force=True)["error"]
     assert (pack_sync.default_dir() / "fiyat-2026.parquet").is_file()
 
 

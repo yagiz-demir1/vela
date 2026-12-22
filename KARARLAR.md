@@ -395,5 +395,5 @@ Gözlemler:
 
 - Yağız: "bu olunca veri anahtarı girmeye gerek kalmasın". Anahtar programa ya da kişiye gönderilmez: Supabase işlevi (`bulut/veri.ts`) girişi denetler ve süreli indirme bağlantısı verir. Neden: anahtarı alan kişi hesabı kapatılsa da okumayı sürdürürdü.
 - İşlev sadece programın indirdiği dosyaları verir; dosya işlevden geçmez (ücretsiz planın trafiği dolmasın).
-- Kayıtlı anahtar varsa önce o kullanılır. Ayarlar'daki anahtar kutusu da kalkacak (Yağız, 22.12), ama gerçek girişle veri indiği doğrulandıktan sonra: arada kimse verisiz kalmasın. Kayıtlı anahtar kutu kalkınca da okunur.
+- Kayıtlı anahtar varsa önce o kullanılır; GitHub onu kabul etmezse giriş yapılmış hesapla sürer. Ayarlar'daki anahtar kutusu da kalkacak (Yağız, 22.12), ama gerçek girişle veri indiği doğrulandıktan sonra: arada kimse verisiz kalmasın. Kayıtlı anahtar kutu kalkınca da okunur.
 - Hesabı olan herkes gizli fiyat paketini okur: yeni kayıtlar açılmadan önce veri lisansı yeniden değerlendirilmeli.

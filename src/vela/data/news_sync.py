@@ -25,6 +25,7 @@ import json
 import os
 import re
 import threading
+import urllib.error
 import urllib.request
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
@@ -67,8 +68,13 @@ def default_get(url: str, secret: str) -> bytes:
         headers = {"Authorization": f"Bearer {secret}", "Accept": "application/vnd.github.raw",
                    "X-GitHub-Api-Version": "2022-11-28", "User-Agent": news.HEADERS["User-Agent"]}
         request = urllib.request.Request(url, headers=headers)
-        with urllib.request.urlopen(request, timeout=60) as response:
-            data = response.read(MAX_BYTES + 1)
+        try:
+            with urllib.request.urlopen(request, timeout=60) as response:
+                data = response.read(MAX_BYTES + 1)
+        except urllib.error.HTTPError as error:
+            if not private_repo.account_instead(error, secret == saved_key()):
+                raise
+            data = private_repo.get(url, timeout=60, limit=MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
         raise ValueError("arşiv çok büyük")
     return data

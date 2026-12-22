@@ -35,6 +35,11 @@ def signed_in() -> bool:
     return _account is not None and _account.user() is not None
 
 
+def account_instead(error: urllib.error.HTTPError, used_saved_key: bool) -> bool:
+    """Kayıtlı anahtarın süresi dolmuş ya da izni kalkmışsa (izinsiz depoya GitHub 404 der) giriş yapan hesapla sürer."""
+    return used_saved_key and error.code in (401, 403, 404) and signed_in()
+
+
 def get(url: str, *, timeout: float, limit: int | None = None) -> bytes:
     """`url`: GitHub API adresi. Dosya yoksa anahtarlı yoldaki gibi 404 `HTTPError`."""
     if _account is None:
