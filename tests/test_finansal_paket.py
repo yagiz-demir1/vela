@@ -4,6 +4,7 @@ import gzip
 import hashlib
 import json
 from datetime import datetime
+from urllib.error import HTTPError
 
 import pandas as pd
 import pytest
@@ -175,3 +176,43 @@ def test_program_replaces_cached_yahoo_with_prepared_sec(tmp_path, monkeypatch):
     (tmp_path / "AAPL_pit.json").write_text(json.dumps({**SHORT, "source": "Yahoo (gece)"}), encoding="utf-8")
     result = pit.load("AAPL", cache_dir=tmp_path, max_age_days=0)
     assert result["source"] == "SEC (gece)" and points(result["records"]) == JOINED
+
+
+def test_one_yahoo_fallback_does_not_reopen_long_history(tmp_path):
+    """Uzun geçmişi olan kayıt bir kez Yahoo'ya düşünce ilk görülen rakamlar sonradan düzeltilenlerle değişmemeli."""
+    values = iter([("İş Yatırım", 1.0), ("Yahoo", 1.5), ("İş Yatırım", 2.0)])
+    asked = []
+
+    def source(symbol, first):
+        asked.append(first)
+        name, value = next(values)
+        return {"records": [record("2025-12-31", net_income=value)], "source": name, "info": {}}, []
+
+    for _ in range(3):
+        result = pit.load("THYAO.IS", cache_dir=tmp_path, source=source, max_age_days=0)
+    assert asked == [True, False, False] and points(result["records"]) == [("2025-12-31", 1.0)]
+
+
+def test_merge_joins_quarters_already_doubled_in_the_old_record():
+    old = [record("2026-09-26", net_income=2.0, cash=None), record("2026-09-30", net_income=1.0, cash=7.0)]
+    merged = pit.merge_records(old, [])
+    assert points(merged) == [("2026-09-26", 2.0)] and merged[0]["values"]["cash"] == 7.0
+
+
+@pytest.mark.parametrize("error, skipped", [
+    (LookupError("us-gaap yok"), 1), (HTTPError("u", 404, "yok", None, None), 1),
+    (TimeoutError("timed out"), 0), (HTTPError("u", 503, "meşgul", None, None), 0)])
+def test_company_without_sec_tables_is_not_asked_every_night(tmp_path, monkeypatch, error, skipped):
+    """SEC'te tablosu olmayan şirket (IFRS) haftada bir denenir; geçici hata ertesi gece yeniden denenir."""
+    from vela.data import sec_financials
+    monkeypatch.setattr(pit, "_is_us", lambda symbol: True)
+    monkeypatch.setenv("VELA_SEC_KULLANICI", "Vela arastirma vela@example.com")
+
+    def fail(symbol):
+        raise error
+    monkeypatch.setattr(sec_financials, "source", fail)
+    monkeypatch.setattr(fundamentals, "_yfinance_source", lambda symbol: sec_like([], "Yahoo")(symbol, True)[0])
+    monkeypatch.setattr(pit, "_earnings_dates", lambda symbol: [])
+    path = tmp_path / gece.market_file("abd")
+    gece.run(path, ["AAPL"], source=gece.pit_source(), now=NOW, expected_source=None)
+    assert gece.run(path, ["AAPL"], source=gece.pit_source(), now=NOW, expected_source=None)["skipped"] == skipped

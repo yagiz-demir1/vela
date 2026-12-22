@@ -195,8 +195,8 @@ def records_from_tables(symbol: str, raw: dict[str, Any], earnings: list[date] |
 def merge_records(old: list[dict], new: list[dict]) -> list[dict]:
     """Önbellekteki kayıtlar korunur (ilk görülen rakam); yeni dönemler eklenir, eski kayıtta boş kalem doldurulur.
     Dönem takvim çeyreğiyle eşlenir (G-942): SEC 26 Eylül, Yahoo aynı çeyrek için 30 Eylül yazar."""
-    merged = {(_quarter_number(r["end"]), r["kind"]): r for r in old}
-    for record in new:
+    merged: dict[tuple[int, str], dict] = {}
+    for record in [*old, *new]:
         key = (_quarter_number(record["end"]), record["kind"])
         if key not in merged:
             merged[key] = record
@@ -243,8 +243,9 @@ def _default_source(symbol: str, first: bool) -> tuple[dict[str, Any], list[date
         if sec_financials.available():
             try:
                 return sec_financials.source(symbol), []
-            except (OSError, ValueError, LookupError):
-                pass
+            except (OSError, ValueError, LookupError) as exc:
+                if isinstance(exc, LookupError) or getattr(exc, "code", None) == 404:  # SEC'te tablosu yok (IFRS…)
+                    return {**fundamentals._yfinance_source(symbol), "no_long": True}, _earnings_dates(symbol)
     if symbol.upper().endswith(".IS"):
         years = PIT_YEARS if first else REFRESH_YEARS
         if not fundamentals.isyatirim_paused():  # G-375: site cevap vermiyorsa her hissede beklenmez
@@ -257,15 +258,21 @@ def _default_source(symbol: str, first: bool) -> tuple[dict[str, Any], list[date
     return fundamentals._yfinance_source(symbol), _earnings_dates(symbol)
 
 
-def _is_long(item: dict[str, Any] | None) -> bool:
-    return str((item or {}).get("source") or "").startswith(LONG_SOURCES)
+def _has_long(symbol: str, item: dict[str, Any] | None) -> bool:
+    """Kayıtta uzun kaynağın geçmişi var mı. `long` sonradan Yahoo'ya düşülse de kalır. Alanı olmayan eski kayıtta
+    kaynağın adına bakılır; BIST'te `full` sadece İş Yatırım geldiyse yazılıyordu."""
+    item = item or {}
+    if "long" in item:
+        return bool(item["long"])
+    return (str(item.get("source") or "").startswith(LONG_SOURCES)
+            or (symbol.upper().endswith(".IS") and bool(item.get("full"))))
 
 
 def complete(symbol: str, item: dict[str, Any] | None) -> bool:
     """Uzun geçmiş alındı mı. Yahoo kaydı, uzun kaynak yokken "full" yazılmış olsa da o kaynak açılınca (SEC iletişim
-    bilgisi sonradan eklendi, G-942) eksik sayılır."""
+    bilgisi sonradan eklendi, G-942) eksik sayılır; kaynakta şirketin tablosu yoksa (`no_long`) sayılmaz."""
     return (bool(item and item.get("full")) and item.get("rows", 1) == ROWS_VERSION
-            and (_is_long(item) or not _long_capable(symbol)))
+            and (_has_long(symbol, item) or bool(item.get("no_long")) or not _long_capable(symbol)))
 
 
 _load_locks: dict[str, threading.Lock] = {}
@@ -304,7 +311,7 @@ def _load(symbol: str, cache_dir: Path, source: Callable | None, max_age_days: f
             return cached
     if not refresh:
         return {"symbol": symbol, "records": [], "source": None, "updated": None}
-    long_done = complete(symbol, cached)
+    long_done, had_long = complete(symbol, cached), _has_long(symbol, cached)
     is_bist = symbol.upper().endswith(".IS")
     if source is None:  # G-374 / G-622: gece hazırlanmış kayıt varsa kaynağa (İş Yatırım, SEC, Yahoo) gidilmez
         from vela.data import finansal_gece, pack_sync
@@ -315,12 +322,13 @@ def _load(symbol: str, cache_dir: Path, source: Callable | None, max_age_days: f
         if ready is not None:
             old = cached["records"] if cached else []
             # Önbellek Yahoo'dan (kısa) geldiyse gece kaydı öne geçer; ikisi de uzun kaynaktansa ilk görülen kalır.
-            ready_first = not long_done or (_is_long(ready) and not _is_long(cached))
+            ready_first = not long_done or (_has_long(symbol, ready) and not had_long)
             records = merge_records(ready["records"], old) if ready_first else merge_records(old, ready["records"])
             label = "İş Yatırım (gece)" if is_bist else f"{ready.get('source') or 'Yahoo'} (gece)"
             result = {"symbol": symbol, "records": records, "source": label,
                       "updated": datetime.now().isoformat(timespec="seconds"),
-                      "full": True if is_bist else bool(ready.get("full")), "rows": ready.get("rows", 1), "currency": ready.get("currency") or {}}
+                      "full": True if is_bist else bool(ready.get("full")), "rows": ready.get("rows", 1), "currency": ready.get("currency") or {},
+                      "long": had_long or _has_long(symbol, ready), "no_long": bool(ready.get("no_long"))}
             cache_dir.mkdir(parents=True, exist_ok=True)
             atomic_write_text(path, json.dumps(result, ensure_ascii=False))
             return result
@@ -330,15 +338,18 @@ def _load(symbol: str, cache_dir: Path, source: Callable | None, max_age_days: f
         if cached is not None:
             return cached
         raise
-    full = raw.get("source") in LONG_SOURCES or not _long_capable(symbol)
+    is_long, no_long = raw.get("source") in LONG_SOURCES, bool(raw.get("no_long"))
+    full = is_long or no_long or not _long_capable(symbol)
     new = raw["records"] if "records" in raw else records_from_tables(symbol, raw, earnings)
     old = cached["records"] if cached else []
     # Uzun geçmiş ilk kez geldiyse (önceki kayıt Yahoo'ya düşmüştü) tutarlılık için yeni kaynak öne geçer; BIST'te
     # açıklanma günü yasal süreden geldiği için bu geçmişi değiştirmez.
-    records = merge_records(new, old) if full and not long_done and old else merge_records(old, new)
+    new_first = full and (not long_done or (is_long and not had_long))
+    records = merge_records(new, old) if new_first else merge_records(old, new)
     info = raw.get("info") if isinstance(raw.get("info"), dict) else {}
     result = {"symbol": symbol, "records": records, "source": raw.get("source", "Yahoo"),
               "updated": datetime.now().isoformat(timespec="seconds"), "full": full or long_done, "rows": ROWS_VERSION,
+              "long": is_long or had_long, "no_long": no_long,
               "currency": {"price": info.get("currency"), "financial": info.get("financialCurrency")}}
     cache_dir.mkdir(parents=True, exist_ok=True)
     atomic_write_text(path, json.dumps(result, ensure_ascii=False))
