@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buildLists, DEFAULT_LIST, resolveSymbol, displayCode, userLists, chooseList, listNameError, orderSymbols,
+  buildLists, DEFAULT_LIST, resolveSymbol, displayCode, userLists, chooseList, listNameError, orderSymbols, tabLists,
 } from '../../src/vela/web/static/js/lists.js';
 
 const SYMBOLS = [
@@ -148,4 +148,14 @@ test('endeks vadelileri Endeksler yerine Vadeli listesinde; kısa kod gerçek se
   assert.deepEqual([members.endeks, members.vadeli, members.emtia], [['XU100.IS'], ['ES=F'], ['GC=F']]);
   assert.equal(displayCode('ES=F'), 'ES');
   assert.equal(resolveSymbol([...SYMBOLS, future], 'es'), 'ES=F');
+});
+
+test('tabLists: varsayılan altı liste, kayıtlı seçim ve silinmiş liste (G-895)', () => {
+  const lists = [...buildLists(SYMBOLS), { key: 'kullanici:Benim', label: 'Benim', user: true, symbols: [] }];
+  const labels = (saved) => tabLists(lists, saved).shown.map((l) => l.label);
+  assert.deepEqual(labels(null), ['NASDAQ 100', 'S&P 500', 'DAX 40', 'FTSE 100', 'Emtia', 'Tahvil', 'Benim']);
+  assert.deepEqual(labels(['tahvil', 'kullanici:Silinen', 'BIST30']), ['Tahvil', 'BIST 30']);
+  assert.deepEqual(labels([]), []);
+  const { shown, hidden } = tabLists(lists, ['tahvil']);
+  assert.equal(shown.length + hidden.length, lists.length);
 });

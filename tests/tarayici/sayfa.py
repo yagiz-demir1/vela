@@ -87,6 +87,17 @@ class AppPage:
         self.reveal(selector)
         self.page.click(selector)
 
+    def open_list(self, label: str) -> None:
+        """Sağ paneldeki listeyi açar: üstteki düğmeden ya da (G-895) "Daha fazla" menüsünden."""
+        button = self.page.locator(f'#liste-secimi button[data-liste]:text-is("{label}")')
+        if button.count():
+            button.click()
+        else:
+            self.page.click("#liste-daha-fazla")
+            self.page.click(f'#liste-menusu button:text-is("{label}")')
+        self._wait("(l) => document.querySelector('#liste-secimi button[aria-pressed=\"true\"]')?.innerText === l",
+                   label, 10_000, f"{label} seçilmedi")
+
     def wait_until_ready(self, timeout: float = 20_000) -> None:
         self._wait(READY_SCRIPT, None, timeout, "Sayfa hazır olmadı (grafik ya da hata mesajı gelmedi)")
 

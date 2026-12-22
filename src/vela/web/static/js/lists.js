@@ -23,6 +23,19 @@ export const LISTS = [
 
 export const DEFAULT_LIST = 'BIST30';
 
+// G-895 (Yağız 20.12): seçim yapmamış kullanıcıda üstte duran listeler.
+export const DEFAULT_TABS = ['NASDAQ100', 'SP500', 'DAX40', 'FTSE100', 'emtia', 'tahvil'];
+
+/**
+ * Üstte duran (`shown`, kayıtlı sırayla) ve "Daha fazla" menüsündeki (`hidden`) listeler. `saved`: liste anahtarları;
+ * null ise varsayılanlar ve kullanıcının kendi listeleri. Artık olmayan listenin anahtarı atlanır.
+ */
+export function tabLists(lists, saved) {
+  const keys = saved ?? [...DEFAULT_TABS, ...lists.filter((list) => list.user).map((list) => list.key)];
+  const shown = keys.map((key) => lists.find((list) => list.key === key)).filter(Boolean);
+  return { shown, hidden: lists.filter((list) => !shown.includes(list)) };
+}
+
 /** Sembol listesinden hazır listeler: [{key, label, symbols}], LISTS sırasıyla. */
 export function buildLists(symbols) {
   return LISTS.map((list) => ({ key: list.key, label: list.label, symbols: symbols.filter(list.match) }));
