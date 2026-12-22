@@ -3,6 +3,8 @@
 // Aynı düğme ya da Esc geri döner. Esc'ye basıldığında açık menü/panel, seçili çizim aracı ya da seçili çizim
 // varsa Esc önce onları kapatır (onların kendi işleyicileri); büyütme ancak sonraki Esc'de kapanır.
 // Seçim saklanmaz: program her açılışta normal görünümle gelir.
+// G-898: strateji çubuğundaki "Grafiği gizle" düğmesi tersini yapar (grafik gizlenir, panel büyür); Esc kuralı aynıdır.
+// İkisi aynı anda açılamaz: her görünüm öbürünün düğmesini gizler.
 import { $ } from './dom.js';
 
 const BUSY = [
@@ -21,14 +23,16 @@ function isTyping(target) {
   return Boolean(target?.closest?.('input, textarea, select, [contenteditable="true"]'));
 }
 
+const VIEWS = [['grafik-buyut', 'grafik-buyuk'], ['grafigi-gizle', 'panel-buyuk']]; // [düğme, body sınıfı]
+
 export function setupChartMaximize() {
-  const button = $('grafik-buyut');
-  if (!button) return;
-  const set = (on) => {
-    document.body.classList.toggle('grafik-buyuk', on);
+  const isOn = (view) => document.body.classList.contains(view);
+  const set = (button, view, on) => {
+    document.body.classList.toggle(view, on);
     button.setAttribute('aria-pressed', String(on));
   };
-  button.addEventListener('click', () => set(!document.body.classList.contains('grafik-buyuk')));
+  const views = VIEWS.map(([id, view]) => [$(id), view]).filter(([button]) => button);
+  for (const [button, view] of views) button.addEventListener('click', () => set(button, view, !isOn(view)));
   // Diğer Esc işleyicilerinden önce (yakalama evresi) bakılır: o an açık bir şey varsa bu Esc onundur.
   let escapeBusy = false;
   window.addEventListener('keydown', (event) => {
@@ -36,6 +40,6 @@ export function setupChartMaximize() {
   }, true);
   window.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || escapeBusy || event.defaultPrevented) return;
-    if (document.body.classList.contains('grafik-buyuk')) set(false);
+    for (const [button, view] of views) if (isOn(view)) set(button, view, false);
   });
 }
