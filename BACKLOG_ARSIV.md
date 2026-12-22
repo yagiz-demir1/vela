@@ -6543,6 +6543,35 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Örnek girdi → çıktı:** FRED 403 → `EUR.csv` ECB `FM/D.U2.EUR.4F.KR.DFR.LEV` serisiyle güncellenir.
 
+## [x] G-1000: Strateji testi hızlansın (6. sadeleştirme ve hız turu, 1. parça)
+
+**Hedef:** Strateji testinin hesap dışı süresi azalsın, sonuç değişmesin (Yağız 22.12: "optimizasyon ve ölü kodları temizleme").
+
+**Bitme şartı (test):** `tests/test_macro.py`, `tests/test_hiz_g1000.py`
+- Değişmeyen makro seri dosyası bir kez okunur; yeniden yazılan ya da silinen dosya bellekten verilmez.
+- Rejim tablosunun şans olasılığı tam sayılarla yapılan kesin hesapla aynıdır (birkaç gün farklı seriler dahil) ve 25 yıllık seride 20 MB'tan az bellek kullanır.
+
+**Dokunulacak dosyalar:** `src/vela/data/macro.py`, `src/vela/metrics/regime.py`, testler
+
+**Kapsam dışı:** Finansal oranların her istekte yeniden hesaplanması (G-1002).
+
+## [x] G-953: BIST'te büyüme herkes için enflasyondan arındırılmış
+
+**Hedef:** Enflasyon muhasebesi yapmayan BIST şirketlerinin (THYAO gibi 9 şirket, bankalar, sigortalar) satış ve kâr büyümesi, yapanlarınkiyle aynı temelde hesaplanır (Yağız 22.12, kart: "Hepsini sırayla düzelt"; koordinatör 22.12: açık kalan noktalar).
+
+**Bitme şartı (test):** `tests/test_money_month.py`
+- Satışı 100'den 150'ye çıkan şirkette TÜFE %25 ise büyüme %50 değil %20; akım ve bilanço rakamları nominal kalır.
+- Yabancı hissede, tablosu lira olmayan şirkette ve 2022 öncesinde büyüme değişmez.
+- Bugünkü sıralamada gösterilen iki girdi, gösterilen büyümeyi verir.
+- Finansallar sekmesinde büyüme arındırılır ve not yazar.
+- Eski sürüm kayıt (yenilenene kadar) ikinci kez arındırılmaz.
+
+**Dokunulacak dosyalar:** `src/vela/data/fundamentals_pit.py`, `src/vela/data/fundamentals.py`, `static/js/financials-view.js`, `i18n/*.json`, testler
+
+**Kapsam dışı:** Sigortaların faktör sıralamasında ayrılması (listede 3 şirket).
+
+**Örnek girdi → çıktı:** THYAO son 12 ay satış büyümesi %40,9 → %7,6.
+
 ## [x] G-1001: Ekrandan çağrılmayan eski tarama silinsin (6. sadeleştirme ve hız turu, 2. parça)
 
 **Hedef:** Grafik altındaki eski parametre taramasının (G-112, ekranı G-844'te kalktı) sunucu kodu silinir.

@@ -29,7 +29,7 @@ def build(symbol: str, daily: pd.DataFrame, data: dict[str, Any], catalog_curren
     if not records or daily.empty:
         return {"available": False, "message": NO_DATA}
     scale = pit.price_scale(symbol, data.get("currency"), catalog_currency)
-    ratios = pit.on_bars(records, daily, scale)
+    ratios = pit.on_bars(records, daily, scale, pit.current_rows(data))
     index = pd.DatetimeIndex(daily.index)
     days = (index.tz_convert("UTC").tz_localize(None) if index.tz is not None else index).normalize()
     columns = {name: ratios[pit.COLUMN_PREFIX + name].to_numpy(dtype=float) for name in RATIOS}

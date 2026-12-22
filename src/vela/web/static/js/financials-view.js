@@ -53,8 +53,10 @@ export function basisNote(basis, period) {
 }
 
 // G-951: enflasyon muhasebesi yapan BIST şirketinde bütün sütunlar son dönemin parasına çevrilir.
-export function moneyNote(month) {
-  if (!month) return '';
+export function moneyNote(month, realGrowth = false) {
+  if (!month) {
+    return realGrowth ? 'Rakamlar açıklandığı gibi; büyüme enflasyondan arındırılmıştır (TÜFE).' : '';
+  }
   const [year, number] = month.split('-');
   return `Bütün dönemler ${number}.${year} parasıyla (TÜFE ile çevrildi); büyüme enflasyondan arındırılmıştır.`;
 }
@@ -79,7 +81,7 @@ function renderFinancialSummary(data) {
     group.append(heading, list);
     return group;
   }));
-  $('finansal-dayanak').replaceChildren(...[basisNote(data.stats_basis, data.period), moneyNote(data.money_month)]
+  $('finansal-dayanak').replaceChildren(...[basisNote(data.stats_basis, data.period), moneyNote(data.money_month, data.real_growth)]
     .filter(Boolean).map((text) => cell('span', text)));
 }
 
