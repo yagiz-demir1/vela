@@ -150,3 +150,19 @@ def test_page_has_three_tabs_and_each_shows_only_its_own_controls(app):
     app.open_market("faktor")
     assert app.page.get_attribute('[data-faktor-sekme="portfoy"]', "aria-pressed") == "true"  # açık sekme korunur
     assert app.problems == []
+
+
+def test_chart_of_a_test_finished_behind_another_tab_is_drawn_when_the_tab_opens(app):
+    """G-930: test sürerken başka sekmeye geçilirse grafik gizli (0 genişlikte) kutuya çizilmez."""
+    open_tab(app)
+    app.page.select_option("#faktor-liste", "BIST30")
+    app.page.select_option("#faktor-oran", "roe")
+    app.page.fill("#faktor-n", "5")
+    app.page.click("#faktor-test-et")
+    app.page.click('[data-faktor-sekme="bugun"]')
+    app._wait("(state) => document.getElementById('faktor-durum').dataset.durum === state", "tamam", 60_000,
+              "Test bitmedi")
+    assert app.page.locator("#faktor-grafigi canvas").count() == 0
+    app.page.click('[data-faktor-sekme="portfoy"]')
+    app.page.wait_for_selector("#faktor-grafigi canvas", state="visible")
+    assert app.problems == []

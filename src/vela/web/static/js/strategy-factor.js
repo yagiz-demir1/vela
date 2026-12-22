@@ -25,7 +25,7 @@ const LINES = [
 ];
 const EVERY = { ay: 'aylık', ceyrek: 'çeyreklik', yil: 'yıllık' };
 
-const state = { getCost: () => 10, loaded: false, ratios: [], chart: null };
+const state = { getCost: () => 10, loaded: false, ratios: [], chart: null, waitingChart: null };
 
 const setTestStatus = (text, kind) => setBoxStatus('faktor-durum', text, kind);
 const setCurrentStatus = (text, kind) => setBoxStatus('faktor-guncel-durum', text, kind);
@@ -40,6 +40,7 @@ function openTab(name) {
     item.hidden = !item.dataset.faktorGorunum.split(' ').includes(name);
   });
   try { localStorage.setItem(TAB_KEY, name); } catch { /* saklama kapalı */ }
+  if (name === 'portfoy' && state.waitingChart) renderChart(state.waitingChart);
 }
 
 function storedTab() {
@@ -186,6 +187,10 @@ function renderNotes(result) {
 
 function renderChart(result) {
   const container = $('faktor-grafigi');
+  // Test sürerken başka sekmeye geçildiyse grafik 0 genişlikte çizilip döneme sığmazdı: sekme açılınca çizilir.
+  const hidden = container.closest('[data-faktor-gorunum]').hidden;
+  state.waitingChart = hidden ? result : null;
+  if (hidden) return;
   container.hidden = false;
   if (state.chart) state.chart.remove();
   const panelTheme = () => chartTheme({ background: '--panel' });
