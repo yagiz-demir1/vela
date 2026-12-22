@@ -415,6 +415,7 @@ function setupTabs() {
 // --- Başlangıç ----------------------------------------------------------------
 
 async function start() {
+  const addressGiven = location.hash.length > 1; // G-922: açılış sürerken basılan düğme de adres yazar; ilk hâli geçerli
   setupErrorReporting(); // G-185: yakalanmamış hatalar bu bilgisayardaki hata kaydına
   renderTimeframes();
   setupLogScale();
@@ -467,16 +468,17 @@ async function start() {
     setStatus('Başlatma hatası: ' + error.message, true);
   }
 
-  const opening = startScreen(); // G-922: adres boşsa son kalınan ya da seçilen sabit ekran
+  const opening = startScreen(addressGiven); // G-922: adres boşsa son kalınan ya da seçilen sabit ekran
   if (opening) {
     state.timeframe = opening.timeframe; // Finansallar adresinde zaman dilimi yazmaz
     const view = opening.tab === 'finansallar' ? 'finansallar' : opening.timeframe;
-    history.replaceState({ sayfa: opening.page }, '', `#${encodeURIComponent(opening.symbol)}/${view}`);
+    history.replaceState({ sayfa: currentPage() ?? opening.page }, '', `#${encodeURIComponent(opening.symbol)}/${view}`);
   }
   readHash();
   // Sayfa yenilenince açık sayfa (araştırma, tarayıcı, geçmiş) geri gelir: tarayıcı history.state'i yenilemede saklar.
   showPage(history.state?.sayfa ?? null);
   renderTabs();
+  renderTimeframes();
   followSymbol(state.symbol);
   renderSymbolList();
 

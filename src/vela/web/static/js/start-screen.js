@@ -39,14 +39,24 @@ function savedScreen(key) {
   };
 }
 
-/** Ekran her değiştiğinde çağrılır (app.js `writeHash`). */
+let applied = false; // açılış ekranı uygulanmadan yazılan adres (açılışta basılan sayfa düğmesi) kaydı ezmesin
+
+/** Ekran her değiştiğinde çağrılır (app.js `writeHash`). Sembol listesi gelmediyse kayıt korunur. */
 export function rememberScreen() {
-  write(LAST_KEY, currentScreen());
+  if (applied && state.bySymbol.has(state.symbol)) write(LAST_KEY, currentScreen());
 }
 
-/** Açılışta uygulanacak ekran; adres doluysa ya da kayıt yoksa null. */
-export function startScreen() {
-  if (location.hash.length > 1) return null;
+/** Açılışta uygulanacak ekran; kayıt yoksa null. `addressGiven`: sayfa sembollü bir adresle açıldı (adres geçerli). */
+export function startScreen(addressGiven) {
+  applied = true;
+  if (addressGiven) {
+    // Finansallar adresinde (#AAPL/finansallar) zaman dilimi yazmaz: yenilemede aynı sembolün son kaydından gelir.
+    const last = savedScreen(LAST_KEY);
+    if (last?.tab === 'finansallar' && location.hash === `#${encodeURIComponent(last.symbol)}/finansallar`) {
+      state.timeframe = last.timeframe;
+    }
+    return null;
+  }
   return (startMode() === 'sabit' && savedScreen(FIXED_KEY)) || savedScreen(LAST_KEY);
 }
 

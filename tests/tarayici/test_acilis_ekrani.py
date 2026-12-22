@@ -113,3 +113,42 @@ def test_going_back_to_last_screen_mode(app):
     app.wait_for_legend("THYAO.IS")
     reopen(app)
     assert screen(app) == ["#THYAO.IS/1d", None]
+
+
+def test_timeframe_button_matches_the_opened_screen(app):
+    app.open("#AAPL/1w")
+    reopen(app)
+    pressed = app.page.eval_on_selector_all("#zaman-dilimleri button[aria-pressed='true']", "es => es.map(e => e.innerText)")
+    assert pressed == ["1H"]
+
+
+def test_failed_symbol_list_does_not_erase_the_saved_screen(app):
+    app.open("#AAPL/1w")
+    app.page.route("**/api/symbols", lambda route: route.abort())
+    reopen(app)
+    app.page.unroute("**/api/symbols")
+    reopen(app)
+    assert screen(app) == ["#AAPL/1w", None]
+
+
+def test_page_clicked_during_startup_stays_open_with_the_saved_symbol(app):
+    app.open("#AAPL/1w")
+    app.page.goto("about:blank")
+    waiting = []
+    app.page.route("**/api/symbols", lambda route: waiting.append(route))
+    app.page.goto(app.base_url)
+    app.page.wait_for_function("() => document.getElementById('durum').textContent === 'Yükleniyor…'")
+    app.page.click("#sayfa-haberler")
+    waiting[0].continue_()
+    app.wait_until_ready()
+    app.page.wait_for_function("() => location.hash === '#AAPL/1w'")
+    assert screen(app) == ["#AAPL/1w", "takvim"]
+
+
+def test_reloading_the_financials_tab_keeps_the_timeframe(app):
+    app.open("#AAPL/1w")
+    app.page.click("#sekme-finansallar")
+    app.page.reload()
+    app.wait_until_ready()
+    app.page.click("#sekme-grafik")
+    assert screen(app) == ["#AAPL/1w", None]
