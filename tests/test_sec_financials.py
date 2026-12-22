@@ -358,3 +358,46 @@ def test_total_with_minority_is_used_early_only_when_it_is_the_same_number():
     assert values["net_income"] == 74 and late == {"net_income": "2018-02-02"}
     values, late = year_values(annual(ProfitLoss=80, NetIncomeLoss=(80, "2018-02-01")))
     assert values["net_income"] == 80 and not late
+
+
+TOTAL_EQUITY = "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
+
+
+def test_equity_stays_blank_when_the_minority_share_cannot_be_split():
+    """G-947: azınlık kârı var ama azınlık payının tutarı yok (OI, SANM, WEC): toplam, ana ortaklığın özkaynağı değildir."""
+    assert year_values(annual(**{TOTAL_EQUITY: 100, "ProfitLoss": 70}))[0]["equity"] == 100  # azınlık yok
+    for extra in ({"ProfitLoss": 80}, {"NetIncomeLossAttributableToNoncontrollingInterest": 6}):
+        assert year_values(annual(**{TOTAL_EQUITY: 100, **extra}))[0]["equity"] is None
+        assert year_values(annual(**{TOTAL_EQUITY: 100, "MinorityInterest": 10, **extra}))[0]["equity"] == 90
+        assert year_values(annual(**{TOTAL_EQUITY: 100, "StockholdersEquity": 91, **extra}))[0]["equity"] == 91
+
+
+def test_net_income_stays_blank_when_the_minority_share_cannot_be_split():
+    data = annual(**{"ProfitLoss": 80, "MinorityInterest": 10})
+    del data["facts"]["us-gaap"]["NetIncomeLoss"]
+    assert year_values(data)[0]["net_income"] is None
+    del data["facts"]["us-gaap"]["Revenues"]  # dönem yine de görünür
+    assert year_values(data)[0]["net_income"] is None
+
+
+def test_wrong_total_from_the_older_reading_does_not_refill_the_blank():
+    new = sec.records(annual(**{TOTAL_EQUITY: 100, "ProfitLoss": 80}))
+
+    def old(equity):
+        return [{**record, "values": {**record["values"], "equity": equity}} for record in new]
+
+    def merged(equity):
+        fresh = [{**record, "values": dict(record["values"])} for record in new]
+        return by_end(pit.merge_records(fresh, pit._without_stale(new, old(equity))), "A")["2016-12-31"]["values"]["equity"]
+
+    assert merged(100) is None
+    assert merged(91) == 91  # Yahoo'nun doldurduğu ana ortaklık rakamı kalır
+
+
+def test_blank_equity_does_not_fall_back_to_an_older_period():
+    old = {"end": "2013-12-31", "kind": "A", "available": "2014-02-02", "basis": "sec_basvuru", "values": {"equity": 60}}
+    new = sec.records(annual(**{TOTAL_EQUITY: 100, "ProfitLoss": 80}))
+    day = pd.Timestamp("2018-06-01").date()
+    assert pit.state_at([old, *new], day)["balance"]["equity"] is None
+    yahoo = [{"end": "2016-12-31", "kind": "A", "available": "2017-02-02", "basis": "tahmini", "values": {"equity": 91}}]
+    assert pit.state_at(pit.merge_records([old, *new], yahoo), day)["balance"]["equity"] == 91
