@@ -182,17 +182,20 @@ def local_counts() -> dict[str, int]:
     return counts
 
 
-def clear_local() -> None:
+def clear_local() -> list[tuple[str, str]]:
     """Eşitlenebilir yerel kayıtları kaldırır (yerlerine hesaptakiler gelecek); silme sayılmaz. Önce yedek alınır.
-    Dosyalardan biri bozuksa ValueError; hiçbiri değişmez."""
+    Dosyalardan biri bozuksa ValueError; hiçbiri değişmez. Döner: kaldırılan (tür, anahtar) kayıtları."""
+    removed = []
     for store in STORES.values():
         with store.lock:
             _read_file(store)
-    for store in STORES.values():
+    for kind, store in STORES.items():
         with store.lock:
             data = _read_file(store)
             if data:
+                removed += [(kind, key) for key in data if store.synced(key)]
                 _write_json(store.path(), {key: value for key, value in data.items() if not store.synced(key)}, indent=1)
+    return removed
 
 
 def _json(value: Any, **options) -> str:
