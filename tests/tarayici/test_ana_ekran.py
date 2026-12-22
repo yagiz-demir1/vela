@@ -157,3 +157,17 @@ def test_market_group_has_overview_and_scanner_subpages(app):
     app.page.click("#sayfa-piyasa-bakisi")  # son açılan alt sayfa hatırlanır
     app.page.wait_for_selector("#tarayici", state="visible")
     assert app.problems == []
+
+
+def test_failed_chart_can_be_tried_again(app):
+    """G-909: hata kutusundaki "Yeniden dene" aynı grafiği yeniden ister; veri gelince kutu kapanır."""
+    broken = {"detail": "AAPL için veri alınamadı: Yahoo'ya ulaşılamadı. İnternet bağlantısını kontrol edip yeniden deneyin."}
+    app.page.route("**/api/candles?*", lambda route: route.fulfill(status=502, json=broken))
+    app.open("#AAPL/1d")
+    button = app.page.locator("#durum .yeniden-dene")
+    button.wait_for()
+    assert app.status().count("AAPL") == 1
+    app.page.unroute("**/api/candles?*")
+    button.click()
+    app.page.wait_for_function("() => document.getElementById('durum').textContent === ''")
+    assert "Hacim" in app.legend()

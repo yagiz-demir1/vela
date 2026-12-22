@@ -7,6 +7,7 @@ import {
 } from './api.js';
 import { ZONES, clockSettings, formatMoment, setClockSettings } from './clock.js';
 import { THEMES, setTheme, themeChoice } from './theme.js';
+import { setupStartScreenSettings } from './start-screen.js';
 import { LANGUAGES, languageChoice, setLanguage } from './i18n.js';
 
 export function versionText(info) {
@@ -344,6 +345,7 @@ function showRowValues() {
   const option = (id) => $(id).selectedOptions[0]?.textContent ?? '';
   $('ayarlar-deger-tema').textContent = option('ayarlar-tema');
   $('ayarlar-deger-dil').textContent = option('ayarlar-dil');
+  $('ayarlar-deger-acilis').textContent = option('ayarlar-acilis');
   const hours = $('ayarlar-saat-bicimi').value === '12' ? '12 saat' : '24 saat';
   $('ayarlar-deger-saat').textContent = `${option('ayarlar-saat-dilimi')} · ${hours}`;
 }
@@ -387,6 +389,7 @@ export function setupSettings() {
   setupTheme();
   setupLanguage();
   setupClock();
+  setupStartScreenSettings(); // G-922
   setupErrorLog();
   setupBackup();
   setupSearchBudget();

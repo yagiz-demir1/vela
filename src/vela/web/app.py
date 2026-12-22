@@ -54,6 +54,7 @@ from vela.data.loader import forget_latest_day
 from vela.data.quality import clean_prices
 from vela.data.store import read_prices, resample_prices, store_path, update_store
 from vela.data.symbols import get_symbol, load_symbols
+from vela.data.yahoo_errors import failure_text
 from vela.web import error_log
 from vela.web import version as version_module
 from vela.web.alarms_api import register_alarm_routes
@@ -339,7 +340,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
                 error = download(symbol)
                 if error is not None:
                     if not store_path(symbol, "1d", root=store_root).is_file():
-                        raise HTTPException(502, f"{symbol} için veri alınamadı: {error}")
+                        raise HTTPException(502, failure_text(symbol, error))
                     warning = f"Veri güncellenemedi, son kaydedilen veri gösteriliyor ({error})"
             return checked_daily(symbol, timeframe, warning) if read else (None, warning)
 

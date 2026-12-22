@@ -21,11 +21,18 @@ export function card(label, value, className = '') {
   return node;
 }
 
-/** Grafiğin altındaki durum satırı (#durum). Hata olmayan mesaj 4 saniye sonra kendiliğinden silinir. */
-export function setStatus(text, isError = false) {
+/** Grafiğin altındaki durum satırı (#durum). Hata olmayan mesaj 4 saniye sonra kendiliğinden silinir.
+ *  `retry` verilirse mesajın altında "Yeniden dene" düğmesi çıkar (G-909). */
+export function setStatus(text, isError = false, retry = null) {
   const box = $('durum');
   if (!box) return;
   box.textContent = text ?? '';
+  if (retry) {
+    const button = element('button', 'yeniden-dene', 'Yeniden dene');
+    button.type = 'button';
+    button.addEventListener('click', retry);
+    box.append(button);
+  }
   box.classList.toggle('hata', Boolean(isError));
   // G-160: İngilizcede metin çevrildiği için yazı değil sıra numarası karşılaştırılır.
   const turn = String(Number(box.dataset.sira || 0) + 1);
