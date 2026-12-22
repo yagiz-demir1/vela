@@ -223,7 +223,7 @@ def run(out_dir: str | Path, symbols: Iterable[str], fetch: Fetch | None = None,
     prices = {symbol: df for symbol, df, _, _ in results}
     write_prices(out_dir / PRICES_FILE, prices)
     # G-990: saklanan dosya Yahoo'nun verdiği gibi kalır (geçmiş değişti mi karşılaştırması ona dayanır).
-    used, spliced = old_prices.apply(prices, old_prices.read(out_dir / old_prices.HISTORY_FILE))
+    used, spliced, old_error = _with_old_prices(out_dir, prices)
     pack_info = _write_pack(out_dir / pack.PACK_DIR, used, today, spliced)
     per_symbol = {symbol: _symbol_summary(used[symbol], status, note, today) for symbol, _, status, note in results}
     summary = {
@@ -233,13 +233,23 @@ def run(out_dir: str | Path, symbols: Iterable[str], fetch: Fetch | None = None,
         "stale": [s for s, info in per_symbol.items() if info["stale"]],
         "symbols": per_symbol,
         "paket": pack_info,
-        "eski_fiyat": spliced,
+        "eski_fiyat": {"symbols": sorted(spliced), "error": old_error},
     }
     atomic_write_text(out_dir / SUMMARY_FILE, json.dumps(summary, ensure_ascii=False, indent=1), newline="")
     return summary
 
 
-def _write_pack(pack_dir: Path, prices: dict[str, pd.DataFrame], today: pd.Timestamp, spliced: list[str]) -> dict:
+def _with_old_prices(out_dir: str | Path, prices: dict[str, pd.DataFrame]
+                     ) -> tuple[dict[str, pd.DataFrame], dict[str, str], str]:
+    """(ikinci kaynakla düzeltilmiş fiyatlar, düzeltilen sembol → sürüm, hata). Dosya bozuksa Yahoo fiyatıyla sürer;
+    hata özette görünür ve iş akışını kırmızı yapar."""
+    try:
+        return *old_prices.apply(prices, old_prices.read(Path(out_dir) / old_prices.HISTORY_FILE)), ""
+    except Exception as error:
+        return prices, {}, f"{type(error).__name__}: {error}"
+
+
+def _write_pack(pack_dir: Path, prices: dict[str, pd.DataFrame], today: pd.Timestamp, spliced: dict[str, str]) -> dict:
     """Veri paketini yazar (G-620); hata fiyat dosyasını bekletmez, özette görünür ve iş akışını kırmızı yapar."""
     try:
         manifest, written = pack.write(pack_dir, prices, today, spliced)
@@ -254,7 +264,8 @@ def exit_code(summary: dict) -> int:
     aşıyor."""
     total = len(summary["symbols"])
     info = summary.get("panel", {})
-    if total == 0 or info.get("error") or info.get("warning") or summary.get("paket", {}).get("error"):
+    if total == 0 or info.get("error") or info.get("warning") or summary.get("paket", {}).get("error") \
+            or summary.get("eski_fiyat", {}).get("error"):
         return 1
     return 1 if len(summary["failed"]) / total > MAX_FAIL_SHARE else 0
 
@@ -277,8 +288,9 @@ def report(summary: dict) -> str:
         lines.append(f"Veri paketi: HATA {info['error']}" if info["error"] else
                      f"Veri paketi: {info['files']} dosya, {info['bytes'] / 1e6:.1f} MB; bu gece değişen: "
                      + (", ".join(info["written"]) or "yok"))
-    if summary.get("eski_fiyat"):
-        lines.append(f"Eski fiyat ikinci kaynaktan (G-990): {len(summary['eski_fiyat'])} sembol")
+    if any((info := summary.get("eski_fiyat", {})).values()):
+        lines.append(f"Eski fiyat (G-990): HATA {info['error']}" if info["error"] else
+                     f"Eski fiyat ikinci kaynaktan (G-990): {len(info['symbols'])} sembol")
     noted = [s for s, info in summary["symbols"].items() if info["quality"]]
     lines.append(f"Kalite notu olan sembol: {len(noted)}")
     if "panel" in summary:
@@ -334,8 +346,7 @@ def prepare(out_dir: str | Path, symbols: Iterable[str], *, fetch: Fetch | None 
                 rows = calendar.load(calendar_path)
             else:
                 warnings.append(f"takvim dosyası yok ({calendar_path}); olay sütunu yok")
-        prices, _ = old_prices.apply(read_prices(Path(out_dir) / PRICES_FILE),
-                                       old_prices.read(Path(out_dir) / old_prices.HISTORY_FILE))
+        prices, _, _ = _with_old_prices(out_dir, read_prices(Path(out_dir) / PRICES_FILE))
         table = panel.build(prices, calendar_rows=rows, rates_dir=rates_dir, macro_dir=macro_dir)
         names = [item["name"] for item in external.available()]
         if len(table) and table[names].isna().all().all():
