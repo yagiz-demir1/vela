@@ -91,7 +91,8 @@ def _read_symbols(path: Path) -> pd.DataFrame:
         dup = df.loc[df["symbol"].duplicated(), "symbol"].iloc[0]
         raise ValueError(f"{dup} sembolü birden fazla kez yazılmış.")
 
-    valid_currencies = {"TRY", "EUR", "USD", "GBP", "JPY"}  # GBP, JPY: 07.12 (FTSE 100, Nikkei 225)
+    # GBP, JPY: 07.12 (FTSE 100, Nikkei 225); CHF, CAD, CNY: sadece döviz kurları (G-894)
+    valid_currencies = {"TRY", "EUR", "USD", "GBP", "JPY", "CHF", "CAD", "CNY"}
     valid_classes = {"hisse", "endeks", "emtia", "doviz", "tahvil"}  # doviz: G-073; tahvil: getiri serileri (07.12)
 
     # Satır satır dolaşılmaz: liste 700 sembolü geçti (07.12) ve bu dosya her istekte okunuyor.

@@ -77,7 +77,8 @@ Yahoo Finance kodları:
   `^N225`, `XBANK.IS`. `^FTSE` GBP, `^N225` JPY cinsindendir.
 - ABD tahvil getirileri (07.12; yüzde cinsinden getiri, fiyat değil): `^IRX` (13 hafta), `^FVX` (5 yıl), `^TNX` (10 yıl), `^TYX` (30 yıl).
 - Vadeli emtialar: `GC=F`, `SI=F`, `PL=F`, `CL=F`, `BZ=F`, `NG=F`, `HG=F`, `ZW=F`, `ZC=F`.
-- Dövizler: `USDTRY=X`, `EURTRY=X`, `GBPTRY=X`, `EURUSD=X`, `GBPUSD=X`, `JPY=X` (USD/JPY; yen → dolar çevrimi için).
+- Dövizler: `USDTRY=X`, `EURTRY=X`, `GBPTRY=X`, `EURUSD=X`, `GBPUSD=X`, `JPY=X` (USD/JPY; yen → dolar çevrimi için),
+  `USDCHF=X`, `AUDUSD=X`, `USDCAD=X`, `USDCNY=X` (G-894). `USDJPY=X` eklenmedi: `JPY=X` ile aynı kur.
 
 Vadeli kontratlarda kontrat devirlerinde fiyat sıçrayabilir (`HEDEF.md`).
 
