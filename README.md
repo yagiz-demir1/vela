@@ -16,9 +16,9 @@ Search for a symbol and open its candlestick chart. Indicators, drawing tools, T
 
 ### 2. Backtest (AI, templates or your own code)
 
-You type a request, for example "find trend-following strategies on commodities". An AI model writes candidate strategies and Adiutorius tests them on past data. Every trial is counted and the "good by luck" chance is corrected (deflated Sharpe); the final period stays locked for a one-time final test.
+You type a request, for example "find trend-following strategies on commodities". An AI model writes candidate strategies and Adiutorius tests them on past data. Every trial is counted and the "good by luck" chance is measured over all trials together (Romano-Wolf test); the final period stays locked for a one-time final test.
 
-![Backtest: candidates, Sharpe, deflated Sharpe and decision](docs/ekran/strategy-ideas.png)
+![Backtest: candidates, Sharpe, chance test and decision](docs/ekran/strategy-ideas.png)
 
 ### 3. Cross test
 
@@ -51,6 +51,17 @@ On Windows, once:
 
 On every launch the program checks for a newer version and installs it by itself, so you do not need to download it again. The app opens in its own window and is reachable only from this computer. Close the window to quit.
 
+## Mac and Linux (from source)
+
+There is no packaged app; the program runs from the source code and opens in your browser. You need Git and Python 3.12 or newer.
+
+```bash
+git clone https://github.com/yagiz-demir1/vela.git
+bash vela/araclar/mac_linux.sh
+```
+
+The first start installs the packages (a few minutes); use the second line for every later start. It also fetches the newest code. Stop the program with Ctrl+C. Data is kept in `~/.local/share/Adiutorius`.
+
 ## Uninstall
 
 - Delete the **Adiutorius** shortcut on the desktop and in the Start menu.
@@ -80,6 +91,7 @@ Times are UTC (Berlin is +1 in winter, +2 in summer). None of them writes to the
 |---|---|---|
 | Tests | on every pull request and every push to the main branch | all tests (including browser and JavaScript tests) |
 | Windows program | when code is merged into the main branch; manual | builds `Adiutorius.exe`, tries it on Windows and publishes it as a release |
+| Mac and Linux start | proposals that touch the start script, packages or the launcher; manual | installs and starts the program with `araclar/mac_linux.sh` on a Mac and a Linux machine |
 | Index lists | weekdays 05:17 | reads index members from their sources; opens a proposal if something changed (never merges by itself) |
 | Symbol check (real data) | daily 06:23; when the symbol list or the data layer changes | does every symbol open with real data; known problems are in `.github/kontrol/bilinen_sorunlar.csv` |
 | Macro data and interest rates | Mondays and the 20th of the month, 06:23 | inflation, macro series, policy rates, geopolitical risk; opens a proposal if something changed |
@@ -108,10 +120,9 @@ The "Backtest" tab (named "Strategy ideas" before 19.12) opens the research page
 
 You add the Gemini key yourself; the key stays on your computer and never enters the repository:
 
-1. Create a text file named `anahtarlar.env`. Its place: `%LOCALAPPDATA%\Adiutorius` (the repository folder when running from source). While there is no key, the research page shows the full path of the file.
-2. Write this line into it: `GEMINI_API_KEY=...` (your free key from Google AI Studio).
-3. Optional: so that a paid key is used when the free quota runs out, also add the line `GEMINI_UCRETLI_API_KEY=...`.
-4. Restart the application.
+1. Get a free key from [Google AI Studio](https://aistudio.google.com/apikey).
+2. Paste it in Settings → AI → "Save". It is checked with Google and written to `anahtarlar.env` in `%LOCALAPPDATA%\Adiutorius` (the repository folder when running from source).
+3. Optional: so that a paid key is used when the free quota runs out, add the line `GEMINI_UCRETLI_API_KEY=...` to that file.
 
 News archive (optional): so that Causality → "Update headlines" also downloads the hourly headline archive from the private `vela-veri` repository, paste a data key in Settings → Data → "Save key" (it is checked and written to the same file; the data pack with prices and financials then downloads too). Create the key at GitHub → Settings → Developer settings → Fine-grained tokens, only for the `vela-veri` repository and with the "Contents: Read-only" permission.
 
