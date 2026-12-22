@@ -147,7 +147,7 @@ def test_list_rows_show_last_price_and_daily_change(app):
     app.page.click("#listeye-ekle")
     app.page.wait_for_selector(f'{ROWS}[data-sembol="{chart_symbol(app)}"]')
     quotes_filled(app, 1)
-    app.page.click(f"{CHIPS} button:text-is('BIST 30')")  # listeye dönünce fiyatlar hemen (bellekten) yazılır
+    app.open_list("BIST 30")  # listeye dönünce fiyatlar hemen (bellekten) yazılır
     app.page.wait_for_selector(f'{ROWS}[data-sembol="{symbol}"]')
     assert app.page.locator(ROWS).first.locator(".fiyat").inner_text() == price
     app.page.click(f"{CHIPS} button:text-is('Fiyatlı')")
