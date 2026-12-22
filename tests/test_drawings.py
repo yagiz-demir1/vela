@@ -10,7 +10,7 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-from vela.ui.drawings import MAX_DRAWINGS, load_drawings, save_drawings
+from vela.ui.drawings import MAX_DRAWINGS, change_drawings, load_drawings, save_drawings
 from vela.web.app import create_app
 
 BASE = "http://127.0.0.1:8000"
@@ -234,3 +234,31 @@ def test_volume_profile_rows_must_be_whole_number_in_range(rows):
 def test_rows_only_on_volume_profiles():
     with pytest.raises(ValueError):
         save_drawings("THYAO.IS", [{**TREND, "rows": 50}])
+
+
+# --- Sadece değişikliği yazma (G-943) ---------------------------------------------------------------
+
+def test_change_replaces_in_place_appends_and_removes():
+    save_drawings("AAPL", [TREND, LEVEL])
+    red = {**TREND, "color": "#ff0000"}
+    new = {**LEVEL, "id": "c3"}
+    assert [d["id"] for d in change_drawings("AAPL", [red, new], ["b2", "bilinmeyen"])] == ["a1", "c3"]
+    assert load_drawings("AAPL")[0]["color"] == "#ff0000"
+    assert change_drawings("AAPL", [], ["a1", "c3"]) == []
+    with open(drawings_file(), encoding="utf-8") as handle:
+        assert json.load(handle) == {}
+
+
+def test_bad_or_too_many_changes_write_nothing():
+    save_drawings("AAPL", [{**LEVEL, "id": f"d{number}"} for number in range(MAX_DRAWINGS)])
+    for changed in ([TREND], [{"id": "x"}]):
+        with pytest.raises(ValueError):
+            change_drawings("AAPL", changed, [])
+    assert len(load_drawings("AAPL")) == MAX_DRAWINGS
+
+
+def test_api_accepts_only_the_change():
+    save_drawings("AAPL", [LEVEL])
+    client = TestClient(create_app(), base_url=BASE)
+    reply = client.put("/api/drawings?symbol=AAPL", json={"degisen": [TREND], "silinen": []}, headers=OWN_PAGE)
+    assert reply.status_code == 200 and [d["id"] for d in reply.json()["drawings"]] == ["b2", "a1"]

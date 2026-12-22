@@ -183,3 +183,17 @@ def test_watchlist_has_column_lines_and_distinct_new_list_button(app):
     create_list(app, "Benim")
     assert app.page.get_attribute('#liste-secimi button[aria-pressed="true"]', "class") == "kullanici-listesi"
     assert app.problems == []
+
+
+def test_open_list_does_not_remove_symbols_that_arrived_meanwhile(app):
+    """G-943: sayfa açıkken (başka bilgisayardan) listeye gelen sembol, burada ekleyip çıkarınca kaybolmaz."""
+    from vela.ui.watchlists import change_watchlist
+
+    app.open()
+    first = chart_symbol(app)
+    create_list(app, "Bankalar")
+    change_watchlist("Bankalar", ["AKBNK.IS"], [])
+    app.page.click("#listeye-ekle")
+    app.page.wait_for_selector(f'{ROWS}[data-sembol="{first}"]')
+    assert row_symbols(app) == ["AKBNK.IS", first]
+    assert server_lists(app)["Bankalar"] == ["AKBNK.IS", first]

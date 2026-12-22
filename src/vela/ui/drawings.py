@@ -173,7 +173,8 @@ def change_drawings(symbol: str, changed: list, removed: list) -> list[dict]:
     gone = set(removed) - new.keys()
     with LOCK:
         stored = _read_all().get(symbol)
-        old = [item for item in (stored if isinstance(stored, list) else []) if item.get("id") not in gone]
+        old = [item for item in (stored if isinstance(stored, list) else [])
+               if isinstance(item, dict) and item.get("id") not in gone]
         merged = [new.pop(item.get("id"), item) for item in old] + list(new.values())
         if len(merged) > MAX_DRAWINGS:
             raise ValueError(f"Bir sembolde en fazla {MAX_DRAWINGS} çizim olabilir.")

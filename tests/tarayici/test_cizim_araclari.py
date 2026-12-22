@@ -602,3 +602,24 @@ def test_volume_profile_row_count_can_be_changed(app):
     assert app.page.is_hidden("#cizim-satir")
     assert "rows" not in saved(app, count=3)[2]
     assert app.problems == []
+
+
+def test_open_chart_does_not_remove_drawings_that_arrived_meanwhile(app):
+    """G-943: sayfa açıkken (başka bilgisayardan) gelen çizim, burada çizince ya da silince kaybolmaz."""
+    from vela.ui.drawings import change_drawings
+
+    app.open()
+    wait_count(app, 0)
+    pick(app, "yatay")
+    click(app, 400, 200)
+    wait_count(app, 1)
+    [own] = saved(app, count=1)
+    change_drawings(SYMBOL, [{**own, "id": "uzaktan"}], [])
+    pick(app, "yatay")
+    click(app, 400, 120)
+    wait_count(app, 2)
+    assert {own["id"], "uzaktan"} < {drawing["id"] for drawing in saved(app, count=3)}
+    app.page.keyboard.press("Delete")  # son çizim seçili kalır
+    wait_count(app, 1)
+    assert {drawing["id"] for drawing in saved(app, count=2)} == {own["id"], "uzaktan"}
+    assert app.problems == []

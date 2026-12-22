@@ -2,14 +2,17 @@
 eskisi reddedilir (gerçeğinde kısa bir hoşgörü süresi var, burada yok: jeton iki kez kullanılırsa test düşsün)."""
 
 import json
+import re
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qsl
 
 KEY = "test-anahtari"
 
 
 class FakeSupabase:
-    def __init__(self):
+    def __init__(self, database=None):
+        self.database = database  # `gecici_postgres.Database`: tablo istekleri orada, gerçek kurallarla çalışır
         self.users = {"ayse@example.com": {"id": "u-ayse", "password": "gizli-sifre"}}
         self.refresh: dict[str, str] = {}  # geçerli yenileme jetonu → e-posta
         self.access: dict[str, str] = {}
@@ -21,8 +24,11 @@ class FakeSupabase:
         owner = self
 
         class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.do_POST()
+
             def do_POST(self):
-                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])) or b"{}")
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"] or 0)) or b"{}")
                 status, answer = owner.handle(self.path, body, self.headers)
                 data = json.dumps(answer).encode() if answer is not None else b""
                 self.send_response(status)
@@ -66,6 +72,13 @@ class FakeSupabase:
         if path == "/auth/v1/logout?scope=local":
             self.refresh = {token: owner for token, owner in self.refresh.items() if owner != email}
             return 204, None
+        if self.database and path.startswith("/rest/v1/kayitlar?"):
+            query = dict(parse_qsl(path.partition("?")[2]))
+            return 200, self._select(self.users[email]["id"], query)
+        if self.database and path == "/rest/v1/rpc/kayitlari_yaz":
+            text = json.dumps(body["kayitlar"], ensure_ascii=False)
+            return 200, json.loads(self.database.run(
+                f"select coalesce(json_agg(y), '[]') from kayitlari_yaz($veri${text}$veri$) y;", self.users[email]["id"]))
         if path == "/rest/v1/rpc/hesabimi_sil":
             del self.users[email]
             self.refresh = {token: owner for token, owner in self.refresh.items() if owner != email}
@@ -78,3 +91,15 @@ class FakeSupabase:
         self.access[access], self.refresh[refresh] = email, email
         return {"access_token": access, "refresh_token": refresh, "token_type": "bearer", "expires_in": self.expires_in,
                 "user": {"id": self.users[email]["id"], "email": email}}
+
+    def _select(self, user, query):
+        """PostgREST'in programın kullandığı sorgu biçimi; tanınmayan alan testi düşürür."""
+        assert query.keys() <= {"select", "surum", "order", "limit", "silindi"} and query["order"] == "surum.asc", query
+        assert re.fullmatch(r"[a-z,]+", query["select"])
+        where = [f"surum > {int(query['surum'].removeprefix('gt.'))}"]
+        if "silindi" in query:
+            assert query["silindi"] == "is.false"
+            where.append("silindi is false")
+        return json.loads(self.database.run(
+            f"select coalesce(json_agg(s), '[]') from (select {query['select']} from kayitlar where {' and '.join(where)} "
+            f"order by surum limit {int(query['limit'])}) s;", user))
