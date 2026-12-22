@@ -880,7 +880,8 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .liste-secimi button.kullanici-listesi[aria-pressed="true"] { color: var(--vurgu-yazi); }
 .liste-secimi button.yeni-liste { margin-left: auto; padding: 3px 10px; border: 1px solid var(--vurgu); border-radius: 12px; color: var(--vurgu); background: rgba(245, 210, 122, 0.08); font-weight: 600; }
 .liste-secimi button.yeni-liste:hover { background: rgba(245, 210, 122, 0.2); }
-.liste-baslik, .sembol-listesi li > button { display: grid; grid-template-columns: 66px minmax(0, 1fr) 68px 58px; gap: 0; align-items: baseline; padding: 0; }
+.liste-baslik, .sembol-listesi li > button { display: grid; grid-template-columns: var(--kod-sutunu, 66px) minmax(0, 1fr) 68px 58px; gap: 0; align-items: baseline; padding: 0; }
+.uzun-kodlu { --kod-sutunu: 92px; } /* G-892: STOXX50E gibi kodlar adın üstüne binmesin */
 .liste-baslik { padding: 4px 0; }
 .liste-baslik > span, .sembol-listesi li > button > span { padding: 0 8px; border-left: 1px solid var(--izgara); min-width: 0; }
 .liste-baslik > span:first-child, .sembol-listesi li > button > span:first-child { padding-left: 12px; border-left: 0; }

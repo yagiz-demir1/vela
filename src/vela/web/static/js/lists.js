@@ -64,9 +64,13 @@ export function listNameError(name, lists) {
   return null;
 }
 
-/** Listede gösterilen kısa kod: "THYAO.IS" → "THYAO", "7203.T" → "7203", "USDTRY=X" → "USDTRY". */
+/**
+ * Listede gösterilen kısa kod: "THYAO.IS" → "THYAO", "7203.T" → "7203", "USDTRY=X" → "USDTRY",
+ * "^NDX" → "NDX", "DX-Y.NYB" → "DXY" (G-892). Sadece görünen yazı: her yerde gerçek sembol kullanılır.
+ */
 export function displayCode(symbol) {
-  return symbol.replace(/\.(IS|DE|L|T)$/, '').replace(/=X$/, '');
+  if (symbol === 'DX-Y.NYB') return 'DXY';
+  return symbol.replace(/^\^/, '').replace(/\.(IS|DE|L|T|NYB)$/, '').replace(/=X$/, '');
 }
 
 /**
