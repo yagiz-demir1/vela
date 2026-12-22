@@ -49,7 +49,6 @@ IZINLI = {
     # koşulu bununla formüle çevirip çalıştırır. G-672'ye kadar silinen ajan dosyasındaki aynı adlı fonksiyon bunu gizliyordu.
     "vela.scan.presets:render": "hazır koşulların formül sözleşmesi (testler her koşulu bununla doğrular)",
     # G-940: hesap ve ayar eşitlemenin yerel katmanı; ağ tarafı (eşitleme motoru) sonraki adımda bağlanacak.
-    "vela.sync": "hesap ve ayar eşitleme paketi (geliştiriliyor)",
     "vela.sync.records": "yerel kayıt katmanı (eşitleme motoru geliştiriliyor)",
     "vela.sync.records:pending_changes": "eşitleme motoru kullanacak (geliştiriliyor)",
     "vela.sync.records:mark_synced": "eşitleme motoru kullanacak (geliştiriliyor)",

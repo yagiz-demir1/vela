@@ -1,0 +1,78 @@
+"""Supabase'in programın kullandığı uçlarını taklit eden küçük sunucu (G-942). Yenileme jetonu her kullanımda değişir;
+eskisi reddedilir (gerçeğinde kısa bir hoşgörü süresi var, burada yok: jeton iki kez kullanılırsa test düşsün)."""
+
+import json
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+KEY = "test-anahtari"
+
+
+class FakeSupabase:
+    def __init__(self):
+        self.users = {"ayse@example.com": {"id": "u-ayse", "password": "gizli-sifre"}}
+        self.refresh: dict[str, str] = {}  # geçerli yenileme jetonu → e-posta
+        self.access: dict[str, str] = {}
+        self.calls: list[tuple[str, dict]] = []
+        self.failure: tuple[int, dict] | None = None  # her isteğe bu cevap
+        self.expires_in = 3600
+        self._counter = 0
+        owner = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])) or b"{}")
+                status, answer = owner.handle(self.path, body, self.headers)
+                data = json.dumps(answer).encode() if answer is not None else b""
+                self.send_response(status)
+                if status == 302:
+                    self.send_header("Location", "/baska-yer")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def log_message(self, *args):
+                pass
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{self.server.server_port}"
+        threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True).start()
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+    def handle(self, path, body, headers):
+        self.calls.append((path, body))
+        if self.failure:
+            return self.failure
+        if headers.get("apikey") != KEY:
+            return 401, {"message": "Invalid API key"}
+        email = self.access.get((headers.get("Authorization") or "").removeprefix("Bearer "))
+        if path == "/auth/v1/token?grant_type=password":
+            user = self.users.get(body["email"])
+            if not user or user["password"] != body["password"]:
+                return 400, {"code": 400, "error_code": "invalid_credentials", "msg": "Invalid login credentials"}
+            return 200, self._tokens(body["email"])
+        if path == "/auth/v1/token?grant_type=refresh_token":
+            email = self.refresh.pop(body["refresh_token"], None)
+            if email is None:
+                return 400, {"code": 400, "error_code": "refresh_token_not_found", "msg": "Invalid Refresh Token"}
+            return 200, self._tokens(email)
+        if email is None:
+            return 401, {"code": "PGRST301", "message": "JWT expired"}
+        if path == "/auth/v1/logout?scope=local":
+            self.refresh = {token: owner for token, owner in self.refresh.items() if owner != email}
+            return 204, None
+        if path == "/rest/v1/rpc/hesabimi_sil":
+            del self.users[email]
+            self.refresh = {token: owner for token, owner in self.refresh.items() if owner != email}
+            return 204, None
+        return 404, {"code": "404", "message": path}
+
+    def _tokens(self, email):
+        self._counter += 1
+        access, refresh = f"erisim-{self._counter}", f"yenileme-{self._counter}"
+        self.access[access], self.refresh[refresh] = email, email
+        return {"access_token": access, "refresh_token": refresh, "token_type": "bearer", "expires_in": self.expires_in,
+                "user": {"id": self.users[email]["id"], "email": email}}
