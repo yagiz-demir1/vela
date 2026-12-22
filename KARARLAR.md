@@ -544,3 +544,10 @@ Gözlemler:
 - Yer = (sıra − 0,5) / gruptaki hisse; her grup en iyi ve en kötü listede kabaca payı kadar bulunur.
 - Sadece BIST ve sadece karışık listede geçerli; bütün finansal oranlara uygulanır.
 - Dolar/avro bilançolu 9 şirket (THYAO…) diğer hisselerle kalır. Büyümeleri nominaldir ve büyüme sıralamasında yukarıda çıkabilirler (açık konu).
+
+## 22.12: BIST'te büyüme her şirkette reel, rakamlar açıklandığı gibi (G-953)
+
+- Neden: enflasyon muhasebesi yapan şirketin büyümesi zaten reeldi; yapmayanınki (THYAO, bankalar, sigortalar) nominal olduğu için sıralamada enflasyon kadar yukarıda çıkıyordu. PEG de aynı büyümeyi kullanır.
+- Her çeyrek kendi ayından son dönemin ayına TÜFE ile çevrilir, büyüme bu toplamlardan bulunur; F/K gibi oranlar nominal rakamla kalır.
+- 2022 yılından itibaren geçerli: enflasyon muhasebeli ilk yıl. Kayıt sürümü değişmez, hesap okurken yapılır.
+- Sigorta ölçümü (22.12): SEDDK sigortalarda enflasyon muhasebesini uygulatmıyor. TURSG 2025 net kârı 19,5, ANSGR 2026 9 ay konsolide 11,6, ANHYT 2026/3. çeyrek 2,3 milyar TL açıklandı; kayıttaki rakamlar aynı.

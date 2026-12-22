@@ -179,3 +179,49 @@ def test_financials_tab_shows_every_column_in_the_last_periods_money(tmp_path, p
     assert annual["money_month"] == "2025-12"  # yıl açıklandığı parayla
     assert next(r["values"] for r in annual["income"] if r["key"] == "revenue")[-1] == pytest.approx(
         periods[(2025, 12)]["3C"] * 440 / 600)
+
+
+# ---------- G-953: enflasyon muhasebesi yapmayan BIST şirketinin büyümesi ----------
+
+def nominal_years(basis="yasal_sure", years=(2024, 2025)):
+    blank = {key: None for key in pit.ROWS}
+    sales = {2021: 50.0, 2022: 100.0, 2024: 100.0, 2025: 150.0}
+    return [{"end": f"{y}-12-31", "kind": "A", "available": f"{y + 1}-03-22", "basis": basis,
+             "values": {**blank, "revenue": sales[y], "equity": 40.0}} for y in years]
+
+
+@pytest.fixture
+def cpi_2024(cpi, monkeypatch):
+    monkeypatch.setattr(money_month, "_index", lambda: {**CPI, "2021-12": 40.0, "2024-12": 352.0})
+
+
+def test_nominal_bist_company_growth_is_deflated_but_its_figures_are_not(cpi_2024):
+    """Satış 100 → 150, TÜFE 352 → 440 (+%25): büyüme %50 değil %20."""
+    state = pit.state_at(nominal_years(), date(2026, 12, 1))
+    assert state["growth"]["revenue"] == pytest.approx(20.0)
+    assert (state["flows"]["revenue"], state["balance"]["equity"], state["before"]["flows"]["revenue"]) == (150.0, 40.0, 100.0)
+
+
+def test_growth_stays_nominal_abroad_in_other_currencies_and_before_2022(cpi_2024):
+    day = date(2026, 12, 1)
+    assert pit.state_at(nominal_years("aciklama"), day)["growth"]["revenue"] == pytest.approx(50.0)
+    assert pit.state_at(nominal_years(), day, real_growth=False)["growth"]["revenue"] == pytest.approx(50.0)
+    assert pit.state_at(nominal_years(years=(2021,)), day)["deflated"] is False
+    assert pit.state_at(nominal_years(years=(2021, 2022)), day)["deflated"] is True
+
+
+def test_shown_inputs_reproduce_the_deflated_growth(cpi_2024):
+    prices = pd.DataFrame({"close": [10.0]}, index=pd.DatetimeIndex(["2026-12-01"]))
+    inputs = pit.inputs_on_last_bar(nominal_years(), prices)
+    assert inputs["satis"] / inputs["onceki_satis"] - 1 == pytest.approx(0.20)
+
+
+def test_financials_tab_deflates_growth_of_nominal_company(tmp_path, periods, monkeypatch):
+    flat = {p: {**v, "4CBK": 10.0} for p, v in periods.items()}
+    real = fundamentals.isyatirim_tables
+    monkeypatch.setattr(fundamentals, "isyatirim_tables", lambda company: real(company, fetch=fake(flat), today=TODAY))
+    monkeypatch.setattr(fundamentals, "_yahoo_info", lambda symbol: {})
+    data = fundamentals.get_financials("BIMAS.IS", period="quarterly", cache_dir=tmp_path)
+    revenue = next(r["values"] for r in data["income"] if r["key"] == "revenue")
+    assert data["money_month"] is None and data["real_growth"] is True
+    assert data["growth"]["revenue"][-1] == pytest.approx(revenue[-1] / (revenue[-5] * 600 / 400) - 1)

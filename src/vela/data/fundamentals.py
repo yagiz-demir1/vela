@@ -80,7 +80,7 @@ QUARTER_YEARS = 3  # çeyreklikte 3 yıl × 4 çeyrek (ilk çeyreklerin farkı i
 ISYATIRIM_TIMEOUT = 20
 ISYATIRIM_WORKERS = 8
 ISYATIRIM_PAUSE = 600  # sn
-ISYATIRIM_VERSION = 3  # İş Yatırım rakamlarının hesabı değişince artar: ekrandaki eski kayıt yenilenir (3: G-951)
+ISYATIRIM_VERSION = 4  # İş Yatırım rakamlarının hesabı değişince artar: ekrandaki eski kayıt yenilenir (4: G-953)
 _isyatirim_down_until = 0.0  # time.monotonic() değeri; bu ana kadar İş Yatırım atlanır
 # G-375 (11.12 inceleme): site ~8 eş zamanlı istekten sonra cevap vermeyi kesiyor. Bütün program için aynı anda en çok
 # `ISYATIRIM_SLOTS` istek (karşılaştırma ve arka plan yenilemeleri dahil); arka planda aynı anda en çok
@@ -770,10 +770,15 @@ def _build(symbol: str, info_dict: dict, raw: dict[str, Any], period: str, full_
         return [money_month.convert(value, (money.get(end) or {}).get(side) or end[:7], money_of)
                 for value, end in zip(values, ends, strict=True)]
 
+    # G-953: enflasyon muhasebesi yapmayan BIST şirketinde (THYAO, banka) rakam nominal kalır, büyüme arındırılır.
+    deflate = bool(raw.get("source") == "İş Yatırım" and money_of is None and ends
+                   and ends[-1] >= f"{money_month.FIRST_ANNUAL}-12-01")
+
     result: dict[str, Any] = {
         "symbol": symbol,
         "available": True,
         "money_month": money_of,
+        "real_growth": deflate,  # rakamlar nominal, büyüme enflasyondan arındırılmış
         "currency": raw.get("info", {}).get("financialCurrency", info_dict["currency"]),
         "source": raw.get("source", "Yahoo"),
         "isyatirim_version": ISYATIRIM_VERSION if raw.get("source") == "İş Yatırım" else None,
@@ -820,7 +825,10 @@ def _build(symbol: str, info_dict: dict, raw: dict[str, Any], period: str, full_
     stats.update(_table_ratios(flows, balances, stats["market_cap"]))
     if stats["pe"] is None:
         stats["pe"] = _positive_ratio(stats["market_cap"], flows.get("net_income"))
-    growth = {key: _growth_series(rows[key], all_dates, period) for key in GROWTH_KEYS}
+    growing = {key: rows[key] if not deflate else
+               [money_month.convert(value, end[:7], ends[-1][:7]) for value, end in zip(rows[key], ends, strict=True)]
+               for key in GROWTH_KEYS}
+    growth = {key: _growth_series(growing[key], all_dates, period) for key in GROWTH_KEYS}
     stats["revenue_growth"] = growth["revenue"][-1] if basis and growth["revenue"] else None
     stats["net_income_growth"] = growth["net_income"][-1] if basis and growth["net_income"] else None
     result["stats"] = stats
