@@ -15,6 +15,8 @@ GitHub'daki son sürüme bakılır, varsa indirilip program yeniden başlar (`ma
 program kapanır. İlk açılışta kendini `%LOCALAPPDATA%\\Programs\\Vela`'ya kurar, masaüstüne kısayol ekler ve eski
 kaynak kurulumun verilerini taşır.
 
+Pencere açılamazsa (WebView2 ya da .NET yok) sayfa tarayıcıda açılır ve bir ileti kutusu nedeni yazar (G-913).
+
 Vela zaten açıkken açılan pencere açık kopyanın sunucusunu kullanır; o kopya kapanırsa pencere bekçisi kendi
 sunucusunu başlatır (11.12, "Failed to fetch"; `watch_server`).
 
@@ -449,6 +451,96 @@ def exit_function(window, state: dict):
     return cikis
 
 
+WEBVIEW2_PAGE = "https://developer.microsoft.com/microsoft-edge/webview2"
+
+
+def window_problem(platform: str = sys.platform) -> str | None:
+    """Program kendi penceresini açabilir mi (G-913)? Açabiliyorsa None, açamıyorsa neden.
+
+    WebView2 yoksa pywebview hata vermez: Internet Explorer motoruyla (mshtml) pencere açar; sayfanın kodu orada
+    çalışmaz ve pencere boş kalır. Bu yüzden pencereden önce hangi motorun seçildiğine bakılır.
+    """
+    if platform != "win32":
+        return None
+    try:
+        from webview.platforms import winforms
+    except Exception as error:  # .NET ya da pythonnet yüklenemedi
+        return f"pencere bileşeni yüklenemedi ({type(error).__name__})"
+    return None if winforms.renderer == "edgechromium" else "Microsoft Edge WebView2 kurulu değil"
+
+
+def show_message(text: str) -> None:
+    """Windows ileti kutusu; kapatılana kadar bekler. Windows dışında yazıp Enter bekler."""
+    print(text)
+    if sys.platform == "win32":
+        import ctypes
+
+        ctypes.windll.user32.MessageBoxW(None, text, APP_NAME, 0x40 | 0x10000)  # bilgi simgesi, öne getir
+
+
+def get_ready(data: Path, bundle: Path | None, exe: Path, url: str, port: int, running: bool, state: dict,
+              status: Callable[[str], None], update: bool) -> str:
+    """Açılış adımları: güncelleme → veri taşıma → sunucu. Döner: "hazir", "yeniden" (yeni sürüm açıldı, bu kopya
+    kapanmalı) ya da "hata" (nedeni `status`e yazıldı)."""
+    from vela.web import masaustu_guncelle as mg
+
+    if update:
+        status("Güncelleme kontrol ediliyor…")
+        release = mg.check_for_update(mg.bundle_version(bundle), fetch_json, mg.bundle_built_at(bundle))
+        if release:
+            status(f"Yeni sürüm indiriliyor ({release['tag']})…")
+            try:
+                mg.apply_update(exe, release, download)
+            except Exception as error:
+                status(f"Güncelleme yapılamadı ({error}); bu sürümle açılıyor…")
+            else:
+                status("Yeni sürüm açılıyor…")
+                _hidden([str(exe)], env=independent_env(os.environ, bundle))
+                return "yeniden"
+    copied = mg.migrate_data(data, mg.source_candidates(data))
+    if copied:
+        status(f"Eski kurulumdan {len(copied)} dosya taşındı.")
+    if not running and not own_server_alive(state):
+        status("Başlatılıyor…")
+        start_server(port, state)
+        errors: list[str] = []
+        if not wait_until_up(url + "api/symbols", timeout=120, errors=errors):
+            reason = errors[0] if errors else "sunucu 2 dakikada açılmadı"
+            status(f"Adiutorius başlatılamadı: {reason}. Ayrıntı: " + str(data / "vela_gunluk.txt"))
+            return "hata"
+    return "hazir"
+
+
+def run_in_browser(reason: str, data: Path, url: str, running: bool, state: dict, ready: Callable[[Callable[[str], None]], str],
+                   open_page: Callable[[str], None] = open_window, message: Callable[[str], None] = show_message) -> int:
+    """Kendi penceresi açılamayınca sayfa tarayıcıda açılır (G-913). Siyah pencere de olmadığı için ileti kutusu
+    programın kapatma düğmesidir: kutu kapanınca sunucu durur. Program zaten açıksa sadece sayfa açılır."""
+    print(f"Pencere açılamadı: {reason}; tarayıcı kullanılıyor.")
+    close_splash()
+    last = [""]
+
+    def status(text: str) -> None:
+        last[0] = text
+        print(text)
+
+    result = ready(status)
+    if result == "yeniden":
+        return 0
+    if result == "hata":
+        message(last[0])
+        return 1
+    open_page(url)
+    if running:
+        return 0
+    message(f"Adiutorius tarayıcınızda açıldı: {url}\n\n"
+            f"Kendi penceresinde açılamadı: {reason}. Kendi penceresi için WebView2'yi kurun:\n{WEBVIEW2_PAGE}\n\n"
+            "Adiutorius bu kutu açıkken çalışır. Kapatmak için Tamam'a basın.")
+    if state.get("server"):
+        state["server"].should_exit = True
+        state["thread"].join(15)
+    return 0
+
+
 def run_app(data: Path, bundle: Path | None, url: str, port: int, running: bool) -> int:
     """Uygulama penceresi: açılış ekranı → güncelleme → veri taşıma → sunucu → Vela. Pencere kapanınca biter."""
     from vela.web import masaustu_guncelle as mg
@@ -477,13 +569,30 @@ def run_app(data: Path, bundle: Path | None, url: str, port: int, running: bool)
             _hidden([str(target)], env=child_env)
             return 0
 
+    state: dict = {}
+
+    def ready(status: Callable[[str], None]) -> str:
+        # GitHub'daki pencere denemesinde güncelleme yapılmaz: denenen, yeni derlenen programın kendisidir.
+        update = False
+        if bundle is not None and not window_test:
+            update = True
+        return get_ready(data, bundle, exe, url, port, running, state, status, update)
+
+    if os.environ.get("VELA_PENCERE_TEST") == "tarayici":  # GitHub denemesi: WebView2 yokmuş gibi (G-913)
+        code = run_in_browser("deneme", data, url, running, state, ready, message=lambda text: print(text),
+                              open_page=lambda page: state.update(ok=self_test(page)))
+        print("TARAYICI TESTİ: tamam" if state.get("ok") else "TARAYICI TESTİ: BAŞARISIZ")
+        return code if state.get("ok") else 1
+    problem = window_problem()
+    if problem:
+        return run_in_browser(problem, data, url, running, state, ready)
+
     import webview  # sadece pencere modunda (requirements-exe.txt)
 
     webview.settings["ALLOW_DOWNLOADS"] = True  # 11.12: "Raporu indir" (pywebview indirmeyi varsayılan olarak kapatır)
 
     window = webview.create_window("Adiutorius", html=mg.loading_html(), width=1440, height=900, min_size=(960, 600),
                                    background_color="#0B0B0B", text_select=True, zoomable=True)
-    state: dict = {}
     window.expose(exit_function(window, state))  # 10.12: Ayarlar → Çıkış
 
     def status(text: str) -> None:
@@ -517,32 +626,11 @@ def run_app(data: Path, bundle: Path | None, url: str, port: int, running: bool)
     def background() -> None:
         close_splash()  # pencere açıldı: logo artık pencerede
         try:
-            # GitHub'daki pencere denemesinde güncelleme yapılmaz: denenen, yeni derlenen programın kendisidir.
-            if bundle is not None and not window_test:
-                status("Güncelleme kontrol ediliyor…")
-                release = mg.check_for_update(mg.bundle_version(bundle), fetch_json, mg.bundle_built_at(bundle))
-                if release:
-                    status(f"Yeni sürüm indiriliyor ({release['tag']})…")
-                    try:
-                        mg.apply_update(exe, release, download)
-                    except Exception as error:
-                        status(f"Güncelleme yapılamadı ({error}); bu sürümle açılıyor…")
-                    else:
-                        status("Yeni sürüm açılıyor…")
-                        _hidden([str(exe)], env=independent_env(os.environ, bundle))
-                        window.destroy()
-                        return
-            copied = mg.migrate_data(data, mg.source_candidates(data))
-            if copied:
-                status(f"Eski kurulumdan {len(copied)} dosya taşındı.")
-            if not running:
-                status("Başlatılıyor…")
-                start_server(port, state)
-                errors: list[str] = []
-                if not wait_until_up(url + "api/symbols", timeout=120, errors=errors):
-                    reason = errors[0] if errors else "sunucu 2 dakikada açılmadı"
-                    status(f"Adiutorius başlatılamadı: {reason}. Ayrıntı: " + str(data / "vela_gunluk.txt"))
-                    return
+            result = ready(status)
+            if result == "yeniden":
+                window.destroy()
+            if result != "hazir":
+                return
             window.load_url(url)
             threading.Thread(target=watch_server, daemon=True, name="vela-bekci", kwargs=dict(
                 state=watch, gone=server_gone, own_alive=lambda: own_server_alive(state), start_own=take_over,
@@ -557,7 +645,10 @@ def run_app(data: Path, bundle: Path | None, url: str, port: int, running: bool)
             traceback.print_exc()
             status("Bir hata oldu. Ayrıntı: " + str(data / "vela_gunluk.txt"))
 
-    webview.start(background, **window_start_options(data))
+    try:
+        webview.start(background, **window_start_options(data))
+    except webview.WebViewException as error:  # pencere sistemi hiç başlamadı
+        return run_in_browser(str(error), data, url, running, state, ready)
     stopped.set()
     if state.get("server"):
         state["server"].should_exit = True
