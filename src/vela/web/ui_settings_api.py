@@ -8,7 +8,8 @@ için ayrıca kod gerekmez. Dosya: `veri/arayuz_ayarlari.json` (masaüstünde `%
 - `GET /api/arayuz-ayarlari` → `{"ayarlar": {anahtar: metin}}`; dosya yoksa ya da bozuksa boş.
 - `PUT` (ya da sayfa kapanırken `navigator.sendBeacon` için `POST`) `{"degisen": {anahtar: metin ya da null}}`: sadece
   değişen anahtarları yazar (null: siler). Sayfa bunu kullanır (G-923): eski değerlerle açık kalmış ikinci bir pencere ya
-  da eşitlemeyle gelen ayar, başka bir ayar değişince ezilmesin. `{"ayarlar": {...}}` tam listeyi yazar;
+  da eşitlemeyle gelen ayar, başka bir ayar değişince ezilmesin. Dosya yoksa ya da okunamıyorsa hiçbir şey yazılmaz, yanıtta
+  `"eksik": true` döner ve sayfa tam listeyi gönderir. `{"ayarlar": {...}}` tam listeyi yazar;
   listede olmayan anahtar silinir. Sadece kendi sayfamızdan; `vela.` dışı ve metin olmayan değerler atlanır.
 """
 
@@ -40,21 +41,29 @@ def clean(values) -> dict[str, str]:
             if isinstance(key, str) and key.startswith(PREFIX) and isinstance(value, str)}
 
 
-def read_settings() -> dict[str, str]:
+def _read_file() -> dict[str, str] | None:
+    """None: dosya yok ya da okunamıyor (boş ayar listesinden farklıdır)."""
     try:
-        return clean(json.loads(settings_path().read_text(encoding="utf-8")))
+        data = json.loads(settings_path().read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return {}
+        return None
+    return clean(data) if isinstance(data, dict) else None
+
+
+def read_settings() -> dict[str, str]:
+    return _read_file() or {}
 
 
 def write_settings(values: dict[str, str]) -> None:
     atomic_write_text(settings_path(), json.dumps(values, ensure_ascii=False, indent=1, sort_keys=True))
 
 
-def _save_page(body: dict) -> dict[str, str]:
+def _save_page(body: dict) -> dict:
     with LOCK:
-        before = read_settings()
+        before = _read_file()
         if isinstance(body.get("degisen"), dict):
+            if before is None:
+                return {"ayarlar": {}, "eksik": True}
             changed = body["degisen"]
             values = {**before, **clean(changed)}
             for key in [key for key, value in changed.items() if value is None]:
@@ -63,9 +72,9 @@ def _save_page(body: dict) -> dict[str, str]:
             values = clean(body.get("ayarlar"))
         if sum(len(key) + len(value) for key, value in values.items()) > MAX_BYTES:
             raise HTTPException(413, "Arayüz ayarları çok büyük.")
-        update_deleted("ayar", added=before.keys() - values.keys(), removed=values.keys())
+        update_deleted("ayar", added=(before or {}).keys() - values.keys(), removed=values.keys())
         write_settings(values)
-    return values
+    return {"ayarlar": values}
 
 
 def register_ui_settings_routes(app: FastAPI, *, check_own_page: Callable[[Request], None]) -> None:
@@ -82,6 +91,6 @@ def register_ui_settings_routes(app: FastAPI, *, check_own_page: Callable[[Reque
             body = json.loads(raw or b"{}")
         except ValueError as exc:
             raise HTTPException(400, "Arayüz ayarları okunamadı.") from exc
-        return {"ayarlar": _save_page(body if isinstance(body, dict) else {})}
+        return _save_page(body if isinstance(body, dict) else {})
 
     app.add_api_route("/api/arayuz-ayarlari", save, methods=["PUT", "POST"])

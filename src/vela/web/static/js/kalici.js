@@ -77,7 +77,12 @@
     sending = true;
     dirty = false;
     const values = changes(unsent() ?? []);
-    fetch(URL, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: body(values) })
+    const put = (text) => fetch(URL, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: text });
+    put(body(values))
+      .then(async (response) => { // dosya yok ya da bozuk: sadece değişeni yazmak öbür ayarları kaybettirirdi
+        if (!response.ok || !(await response.json()).eksik) return response;
+        return put(JSON.stringify({ ayarlar: snapshot() }));
+      })
       .then((response) => { // gönderirken yeniden değişen anahtar beklemede kalır
         if (response.ok) setUnsent((unsent() ?? []).filter((key) => !(key in values) || store.getItem(key) !== values[key]));
       })

@@ -266,3 +266,32 @@ def test_symbols_unknown_to_this_computer_stay_in_the_list():
     apply_remote([RemoteRecord("liste", "Benim", ["AAPL", "YENI.XX"], False, 1)])
     save_watchlist("Benim", ["AAPL", "MSFT"])
     assert load_watchlists()["Benim"] == ["AAPL", "MSFT", "YENI.XX"]
+
+
+@pytest.mark.parametrize("synced", [True, False])  # silme buluta ulaştıktan sonra / ulaşmadan önce geri yükleme
+def test_restored_record_that_is_lost_later_is_not_deleted_from_the_cloud(synced):
+    path = Path(os.environ["VELA_CIZIM_DOSYASI"])
+    save_drawings("AAPL", [LINE])
+    save_drawings("MSFT", [LINE])
+    sync_all()
+    backup = path.read_text(encoding="utf-8")
+    save_drawings("AAPL", [])
+    if synced:
+        sync_all(version=2)
+    path.write_text(backup, encoding="utf-8")  # yedekten geri yükleme dosyayı doğrudan yazar
+    sync_all(version=3)
+    path.unlink()
+    waiting = pending_changes()
+    assert waiting.changes == [] and ("cizim", "AAPL") in waiting.lost
+
+
+@pytest.mark.parametrize("damage", ["", "{bozuk", None])
+def test_partial_save_is_refused_when_the_settings_file_is_unreadable(client, damage):
+    path = Path(os.environ["VELA_ARAYUZ_AYAR_DOSYASI"])
+    if damage is None:
+        path.unlink(missing_ok=True)
+    else:
+        path.write_text(damage, encoding="utf-8")
+    answer = client.put(URL, json={"degisen": {"vela.tema": "acik"}}, headers=OWN).json()
+    assert answer == {"ayarlar": {}, "eksik": True}
+    assert (path.read_text(encoding="utf-8") if path.exists() else None) == damage

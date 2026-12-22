@@ -167,6 +167,8 @@ def pending_changes() -> Pending:
                 except ValueError:
                     continue  # bozuk dosya: kullanıcı ya da yedek düzeltene kadar dokunulmaz
                 deleted = deleted_keys(kind)
+                if back := deleted & data.keys():  # yedekten geri gelmiş: artık silinmiş sayılmaz
+                    update_deleted(kind, removed=back)
             known = state["kayitlar"].get(kind, {})
             for key, value in sorted(data.items()):
                 digest, version = known.get(key, (None, 0))
@@ -195,6 +197,8 @@ def mark_synced(sent: list[tuple[Change, int]]) -> None:
             if version <= known.get(change.key, (None, 0))[1]:
                 continue  # onay gecikti; bu arada daha yeni bulut sürümü uygulandı
             known[change.key] = [None if change.deleted else _digest(change.value), version]
+            if change.deleted:
+                update_deleted(change.kind, removed=[change.key])
         _write_state(state)
 
 

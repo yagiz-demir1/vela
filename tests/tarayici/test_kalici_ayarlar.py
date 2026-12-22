@@ -93,3 +93,15 @@ def test_change_made_while_the_server_is_unreachable_is_sent_later(app):
     assert app.page.evaluate("() => localStorage.getItem('vela.tema')") == "acik"
     app.page.wait_for_function("""async () => (await (await fetch('/api/arayuz-ayarlari')).json())
         .ayarlar['vela.tema'] === 'acik'""")
+
+
+def test_broken_settings_file_is_repaired_from_the_browser(app):
+    app.open()
+    app.page.evaluate("() => { localStorage.setItem('vela.tema', 'acik'); localStorage.setItem('vela.risk', '3'); }")
+    app.page.wait_for_timeout(400)
+    file = Path(os.environ["VELA_ARAYUZ_AYAR_DOSYASI"])
+    file.write_text("{bozuk", encoding="utf-8")
+    app.page.evaluate("() => localStorage.setItem('vela.saat', '{}')")
+    app.page.wait_for_timeout(400)
+    saved = json.loads(file.read_text(encoding="utf-8"))
+    assert (saved["vela.tema"], saved["vela.risk"], saved["vela.saat"]) == ("acik", "3", "{}")
