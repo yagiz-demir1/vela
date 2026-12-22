@@ -576,7 +576,10 @@ _states_guard = threading.Lock()
 
 def _remembered_states(records: list[dict], real_growth: bool) -> dict[date, dict | None]:
     """Bu kayıtların şimdiye kadar hesaplanan dönem özetleri; çağıran eksik günü ekler."""
-    key = (hashlib.blake2b(pickle.dumps(records), digest_size=16).digest(), real_growth, money_month.version())
+    index = money_month.version()
+    if index is None:  # TÜFE dosyası şu an okunamıyor: eksik büyüme saklanmasın
+        return {}
+    key = (hashlib.blake2b(pickle.dumps(records), digest_size=16).digest(), real_growth, index)
     with _states_guard:
         states = _states.setdefault(key, {})
         _states.move_to_end(key)

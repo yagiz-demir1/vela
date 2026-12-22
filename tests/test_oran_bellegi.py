@@ -83,3 +83,17 @@ def test_nominal_and_real_growth_are_kept_apart(prices):
     real = pit.on_bars(records, prices)["fin_satis_buyume"].iloc[-1]
     nominal = pit.on_bars(records, prices, real_growth=False)["fin_satis_buyume"].iloc[-1]
     assert real < nominal
+
+
+def test_ratios_computed_while_the_inflation_file_was_unreadable_are_not_kept(prices, monkeypatch):
+    tufe(0.02)
+    records = make_records(7.0)
+    original = macro.load_series
+
+    def locked(*args, **kwargs):
+        raise ValueError("dosya kilitli")
+
+    monkeypatch.setattr(macro, "load_series", locked)
+    assert np.isnan(pit.on_bars(records, prices)["fin_satis_buyume"].iloc[-1])
+    monkeypatch.setattr(macro, "load_series", original)
+    assert np.isfinite(pit.on_bars(records, prices)["fin_satis_buyume"].iloc[-1])

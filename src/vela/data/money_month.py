@@ -38,23 +38,25 @@ def _prices(path: str, stamp: float) -> dict[str, float]:
     return {f"{period:%Y-%m}": float(value) for period, value in zip(frame["period"], frame["value"], strict=True)}
 
 
-def version() -> tuple[str, float]:
-    """Endeks dosyası ve değişme zamanı (dosya yoksa 0): çevrilmiş rakamı saklayan kod dosya değişince yenisini hesaplar."""
-    path = str(macro.default_macro_dir() / f"{SERIES}.csv")
-    try:
-        return path, os.stat(path).st_mtime
-    except OSError:
-        return path, 0.0
-
-
 def _index() -> dict[str, float]:
-    path, stamp = version()
-    if not stamp:
-        return {}
+    path = macro.default_macro_dir() / f"{SERIES}.csv"
     try:
-        return _prices(path, stamp)
+        return _prices(str(path), os.stat(path).st_mtime)
     except (OSError, KeyError, ValueError):
         return {}
+
+
+def version() -> tuple[str, float | None] | None:
+    """Endeks dosyası ve değişme zamanı (dosya yoksa zaman None): çevrilmiş rakamı saklayan kod bununla yeniler.
+
+    Dosya var ama okunamıyorsa (ör. o an kilitli) None: o sırada hesaplanan rakam saklanmaz. Bir kez okunan dosya
+    `_prices` belleğinde durduğu için sonraki hesaplar da okunmuş sayılır."""
+    path = macro.default_macro_dir() / f"{SERIES}.csv"
+    try:
+        stamp = os.stat(path).st_mtime
+    except OSError:
+        return str(path), None
+    return (str(path), stamp) if _index() else None
 
 
 def _number(month: str) -> int:
