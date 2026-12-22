@@ -1,5 +1,6 @@
 {
   "exact": {
+    "Satırları sürükleyerek ya da Alt+↑/↓ ile sırala": "Drag rows, or use Alt+↑/↓, to reorder them",
     "Önceki arama": "Previous search",
     "Fikirler bu sembollerde test edilir: bir varlık türü (endeksler, emtialar, vadeliler), bir listenin hisseleri, listenin endeksinin kendisi ya da kendi seçtiğin hisseler (birden çoksa eşit ağırlıklı)": "Ideas are tested on these symbols: an asset type (indices, commodities, futures), a list's stocks, the list's index itself or stocks you pick (equal weight if more than one)",
     "Listenin hisseleri (eşit ağırlıklı)": "The list's stocks (equal weight)",

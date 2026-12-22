@@ -559,3 +559,7 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
 - 2026-12-22 · G-911 "Günlük" başlığı kesik · İzleme listesinin başlığı ve satırları aynı kaydırma çubuğu boşluğunu ayırır (`scrollbar-gutter: stable`); Windows'ta Son/Günlük başlıkları değerlerle hizalı.
 - 2026-12-22 · G-892 Endeks kodları · Listelerde endeks kodları Yahoo işaretleri olmadan görünür (`^NDX` → NDX, `DX-Y.NYB` → DXY); uzun kod (STOXX50E) olan listede kod sütunu genişler. Gerçek sembol ipucunda ve her yerde aynı.
 - 2026-12-22 · G-905 "Önceki arama" etiketi · Parametre arama sayfası açılınca görünen eski sonucun durum satırı "Önceki arama" etiketiyle ve soluk yazılır; form değişse de kalır, yeni arama başlayınca kalkar.
+- 2026-12-22 · G-890 Listeyi sürükleyip sıralama · İzleme listesinin satırları sürüklenerek ya da Alt+↑/↓ ile sıralanır; sıra liste başına `vela.listeSirasi` ayarında durur, yeni sembol sona gider.
+- 2026-12-22 · G-891 Sütuna göre sıralama · İzleme listesinde Son ve Günlük başlığı: 1. tık azalan, 2. tık artan, 3. tık özgün sıra; verisi olmayan sonda, liste değişince sıfırlanır, elle sıra bozulmaz.
+- 2026-12-22 · G-897 "Diğer" düğmesi kalktı · Strateji çubuğunda Toplu test, Strateji karması ve Karşılaştırma doğrudan görünür; dar pencerede sekme şeridi yana kayar, çubuk tek satır kalır.
+- 2026-12-22 · G-918 İlk açılışta sistem dili · Hiç ayarı olmayan kullanıcıda arayüz sistem diliyle (Türkçe, Almanca, diğerlerinde İngilizce) açılır; var olan kullanıcının dili değişmez.

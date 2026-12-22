@@ -54,6 +54,14 @@ export function chooseList(lists, currentKey, symbol) {
   return current ? currentKey : DEFAULT_LIST;
 }
 
+/** G-890: sembolleri kayıtlı sıraya dizer. Kayıtta olmayan (sonradan eklenen) sona gider, listeden kalkan atlanır. */
+export function orderSymbols(symbols, saved) {
+  if (!Array.isArray(saved)) return symbols;
+  const place = new Map(saved.map((symbol, index) => [symbol, index]));
+  const rank = (item) => place.get(item.symbol) ?? Infinity;
+  return [...symbols].sort((a, b) => (rank(a) === rank(b) ? 0 : rank(a) - rank(b)));
+}
+
 /** Yeni liste adının hatası (Türkçe) ya da geçerliyse null. */
 export function listNameError(name, lists) {
   const clean = (name ?? '').trim();

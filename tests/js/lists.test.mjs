@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buildLists, DEFAULT_LIST, resolveSymbol, displayCode, userLists, chooseList, listNameError,
+  buildLists, DEFAULT_LIST, resolveSymbol, displayCode, userLists, chooseList, listNameError, orderSymbols,
 } from '../../src/vela/web/static/js/lists.js';
 
 const SYMBOLS = [
@@ -131,4 +131,13 @@ test('listNameError: boş, uzun, "/" içeren ve var olan ad reddedilir', () => {
   assert.equal(listNameError('a/b', lists), 'Listenin adında "/" olamaz.');
   assert.equal(listNameError(' Bankalar ', lists), 'Bu adla bir liste var: Bankalar');
   assert.equal(listNameError('Teknoloji', lists), null);
+});
+
+test('orderSymbols: kayıtlı sıra; yeni sembol sona, listeden kalkan atlanır (G-890)', () => {
+  const items = ['A', 'B', 'C', 'D'].map((symbol) => ({ symbol }));
+  const codes = (saved) => orderSymbols(items, saved).map((s) => s.symbol);
+  assert.deepEqual(codes(['C', 'YOK', 'A']), ['C', 'A', 'B', 'D']);
+  assert.deepEqual(codes(undefined), ['A', 'B', 'C', 'D']);
+  assert.deepEqual(codes('bozuk'), ['A', 'B', 'C', 'D']);
+  assert.deepEqual(items.map((s) => s.symbol), ['A', 'B', 'C', 'D']); // girdi değişmez
 });

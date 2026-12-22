@@ -1,6 +1,6 @@
 // Sağ paneldeki listeler: hazır listeler (G-075) ve kendi listelerim (G-105). G-110'da app.js'den ayrıldı.
 
-import { buildLists, displayCode, userLists, chooseList, listNameError } from './lists.js';
+import { buildLists, displayCode, userLists, chooseList, listNameError, orderSymbols } from './lists.js';
 import { fetchWatchlists, saveWatchlist, deleteWatchlist, fetchQuotes } from './api.js';
 import { formatPrice, priceDecimals, quoteChangeText, tone } from './format.js';
 import { state } from './state.js';
@@ -135,6 +135,81 @@ export function renderListChips() {
   if (!editable && $('listeyi-sil').dataset.onay) confirmFirst($('listeyi-sil')); // bekleyen silme onayı iptal
 }
 
+// --- Satırları sürükleyip sıralama (G-890) -------------------------------------------------------------
+
+const ORDER_KEY = 'vela.listeSirasi'; // {liste anahtarı: [semboller]}
+
+function savedOrders() {
+  try {
+    const orders = JSON.parse(localStorage.getItem(ORDER_KEY));
+    return orders && typeof orders === 'object' ? orders : {};
+  } catch { return {}; }
+}
+
+/** Ekrandaki satır sırasını seçili listenin sırası olarak saklar. */
+function saveOrder() {
+  const rows = [...document.querySelectorAll('#sembol-listesi li[data-sembol]')];
+  const orders = { ...savedOrders(), [state.list]: rows.map((li) => li.dataset.sembol) };
+  try { localStorage.setItem(ORDER_KEY, JSON.stringify(orders)); } catch { /* sıra sadece bu çizimde */ }
+}
+
+let dragged = null; // sürüklenen satır
+
+function clearDropMarks() {
+  for (const li of document.querySelectorAll('#sembol-listesi .birak-ust, #sembol-listesi .birak-alt')) {
+    li.classList.remove('birak-ust', 'birak-alt');
+  }
+}
+
+function setupRowSorting() {
+  const ul = $('sembol-listesi');
+  const target = (event) => (dragged?.isConnected ? event.target.closest('li[data-sembol]') : null);
+  const inLowerHalf = (event, li) => {
+    const box = li.getBoundingClientRect();
+    return event.clientY > box.top + box.height / 2;
+  };
+  ul.addEventListener('dragstart', (event) => {
+    dragged = event.target.closest?.('li[data-sembol]') ?? null;
+    if (!dragged) return;
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('application/x-vela-sembol', dragged.dataset.sembol); // metin kutusuna yapışmaz
+    dragged.classList.add('suruklenen');
+  });
+  ul.addEventListener('dragover', (event) => {
+    const li = target(event);
+    if (!li) return;
+    event.preventDefault(); // bırakmaya izin ver
+    clearDropMarks();
+    if (li !== dragged) li.classList.add(inLowerHalf(event, li) ? 'birak-alt' : 'birak-ust');
+  });
+  ul.addEventListener('drop', (event) => {
+    const li = target(event);
+    if (!li) return;
+    event.preventDefault();
+    if (li === dragged) return;
+    if (inLowerHalf(event, li)) li.after(dragged); else li.before(dragged);
+    saveOrder();
+  });
+  ul.addEventListener('dragend', () => {
+    clearDropMarks();
+    dragged?.classList.remove('suruklenen');
+    dragged = null;
+  });
+  // Klavye: Alt+↑ / Alt+↓ odaktaki satırı bir sıra taşır.
+  ul.addEventListener('keydown', (event) => {
+    if (!event.altKey || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+    const li = event.target.closest('li[data-sembol]');
+    if (!li) return;
+    event.preventDefault();
+    const focused = event.target;
+    const other = event.key === 'ArrowUp' ? li.previousElementSibling : li.nextElementSibling;
+    if (!other?.dataset.sembol) return;
+    if (event.key === 'ArrowUp') other.before(li); else other.after(li);
+    focused.focus(); // satır taşınınca odak kaybolur
+    saveOrder();
+  });
+}
+
 export function renderSymbolList() {
   const ul = $('sembol-listesi');
   if (!ul) return;
@@ -149,9 +224,10 @@ export function renderSymbolList() {
     empty.textContent = 'Liste boş. Grafikteki sembolü eklemek için "+ Grafikteki sembol"e bas.';
     ul.append(empty);
   }
-  for (const item of list?.symbols ?? []) {
+  for (const item of orderSymbols(list?.symbols ?? [], savedOrders()[list?.key])) {
     const li = document.createElement('li');
     li.dataset.sembol = item.symbol;
+    li.draggable = true; // G-890
     const button = document.createElement('button');
     button.type = 'button';
     button.title = `${item.symbol} · ${item.name}`;
@@ -251,6 +327,7 @@ export async function setupListPanel({ onSelect }) {
     if (saved && state.lists.some((l) => l.key === saved)) state.list = saved;
   } catch { /* saklama kapalı: varsayılan liste */ }
   setupUserLists();
+  setupRowSorting();
   renderListChips();
   renderSymbolList();
 }
