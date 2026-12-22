@@ -10,6 +10,8 @@ function askDelete(show) {
   $('hesap-sil-sifre').value = '';
 }
 
+let changes = 0; // geç gelen durum cevabı, bu arada yapılan girişi ya da çıkışı geri almasın
+
 function show(state) {
   const signedIn = Boolean(state.eposta);
   $('hesap-satiri').hidden = !state.acik;
@@ -18,12 +20,14 @@ function show(state) {
   $('hesap-acik-alani').hidden = !signedIn;
   $('hesap-kim').textContent = state.eposta ?? '';
   $('hesap-gecici').hidden = state.kalici;
-  askDelete(false);
+  if (!signedIn) askDelete(false);
 }
 
 /** Durumu yeniden okur. Satır görünmeden önce okunur; okunamazsa son bilinen durum kalır. */
 export function refreshAccount() {
+  const before = ++changes;
   return fetchAccount().then((state) => {
+    if (before !== changes) return;
     show(state);
     if (state.sona_erdi) say('Oturum sona erdi. Yeniden giriş yap.');
   }).catch(() => {});
@@ -33,8 +37,12 @@ async function run(button, busyText, action, doneText) {
   if (button.disabled) return;
   button.disabled = true;
   say(busyText);
+  changes += 1;
   try {
-    show(await action());
+    const state = await action();
+    changes += 1;
+    askDelete(false);
+    show(state);
     say(doneText);
   } catch (error) {
     say(error.message);
@@ -66,6 +74,7 @@ function onEnter(id, action) {
 /** Bölüm açılırken: eski mesaj ve yazılmış şifre kalmasın. */
 export function openAccountSection() {
   say('');
+  askDelete(false);
   $('hesap-sifre').value = '';
   return refreshAccount();
 }

@@ -1,5 +1,7 @@
 {
   "exact": {
+    "Çıkış yapılamadı: oturum dosyası başka bir programda açık. Biraz sonra yeniden dene.": "Could not sign out: the session file is open in another program. Try again shortly.",
+    "Sunucudan cevap gelmedi; hesap silinmiş olabilir. Yeniden dene: şifren kabul edilmezse hesap silinmiştir.": "The server did not answer; the account may have been deleted. Try again: if your password is not accepted, the account is deleted.",
     "Hesap": "Account",
     "Giriş yapılmadı": "Not signed in",
     "Hesap isteğe bağlıdır; program hesapsız da aynı şekilde çalışır. Ayarların bilgisayarlar arasında eşitlenmesi henüz açık değil.": "An account is optional; the program works the same without one. Syncing settings between computers is not available yet.",
@@ -7,7 +9,7 @@
     "Şifre": "Password",
     "Hesap şifresi": "Account password",
     "Giriş yap": "Sign in",
-    "Bu sistemde oturum saklanmaz: program kapanınca yeniden giriş gerekir.": "The session is not saved on this system: you need to sign in again after closing the program.",
+    "Oturum bu bilgisayara kaydedilmiyor: program kapanınca yeniden giriş gerekir.": "The session is not saved on this computer: you need to sign in again after closing the program.",
     "Giriş yapılan hesap:": "Signed in as:",
     "Çıkış yap": "Sign out",
     "Hesabımı sil…": "Delete my account…",

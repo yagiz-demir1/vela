@@ -16,6 +16,7 @@ class FakeSupabase:
         self.calls: list[tuple[str, dict]] = []
         self.failure: tuple[int, dict] | None = None  # her isteğe bu cevap
         self.expires_in = 3600
+        self.cut_off = False  # cevap yarıda kesilir
         self._counter = 0
         owner = self
 
@@ -27,9 +28,10 @@ class FakeSupabase:
                 self.send_response(status)
                 if status == 302:
                     self.send_header("Location", "/baska-yer")
-                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Content-Length", str(len(data) + (10 if owner.cut_off else 0)))
                 self.end_headers()
                 self.wfile.write(data)
+                self.close_connection = True
 
             def log_message(self, *args):
                 pass

@@ -30,7 +30,8 @@ def register_account_routes(app: FastAPI, *, check_own_page: Callable[[Request],
         return account.status()
 
     @app.get("/api/hesap")
-    def get_account() -> dict:
+    def get_account(request: Request) -> dict:
+        check_own_page(request)  # e-posta başka siteye okunmasın
         return account.status()
 
     @app.post("/api/hesap/giris")

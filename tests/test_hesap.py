@@ -163,6 +163,8 @@ def test_page_never_receives_tokens_and_other_sites_are_refused(cloud, tmp_path)
     body = {"eposta": EMAIL, "sifre": PASSWORD}
     for path in ("giris", "cikis", "sil"):
         assert client.post(f"/api/hesap/{path}", json=body, headers={"origin": "https://kotu.example"}).status_code == 403
+    foreign = TestClient(create_app(results_db=tmp_path / "s.sqlite"), base_url="http://kotu.example")
+    assert foreign.get("/api/hesap").status_code == 403  # e-posta da okunamaz
     assert cloud.calls == []
     answers = [client.post("/api/hesap/giris", json=body, headers=OWN), client.get("/api/hesap")]
     for answer in answers:
@@ -171,6 +173,81 @@ def test_page_never_receives_tokens_and_other_sites_are_refused(cloud, tmp_path)
     assert wrong.status_code == 400 and wrong.json()["detail"] == "E-posta ya da şifre yanlış."
     cloud.failure = 500, {}
     assert client.post("/api/hesap/giris", json=body, headers=OWN).status_code == 503
+
+
+def test_second_copy_of_the_program_uses_the_renewed_token(cloud, windows):
+    cloud.expires_in = 0
+    first = signed_in()
+    second = Account()
+    assert second.access_token() and first.access_token() and second.access_token()
+    second.logout()
+    assert first.status()["eposta"] is None
+
+
+def test_token_renewed_by_the_other_copy_during_the_request_is_not_a_logout(cloud, windows, monkeypatch):
+    cloud.expires_in = 0
+    first, second = signed_in(), Account()
+    original, pending = module._request, [True]
+
+    def request(path, body, token=""):
+        if pending:
+            pending.clear()
+            second.access_token()  # birinci okuduktan sonra ikinci yeniler
+        return original(path, body, token)
+
+    monkeypatch.setattr(module, "_request", request)
+    assert first.access_token() and first.status()["eposta"] == EMAIL
+
+
+def test_locked_session_file_is_read_again_later(cloud, windows, monkeypatch):
+    signed_in()
+    restarted = Account()
+    with monkeypatch.context() as locked:
+        locked.setattr(Path, "read_text", lambda *args, **kwargs: (_ for _ in ()).throw(PermissionError()))
+        assert restarted.status()["eposta"] is None
+    assert restarted.status()["eposta"] == EMAIL
+
+
+def test_unwritable_session_file_keeps_the_user_signed_in_until_closing(cloud, windows, monkeypatch):
+    def refuse(*args):
+        raise PermissionError
+
+    monkeypatch.setattr(module, "atomic_write_text", refuse)
+    status = signed_in().status()
+    assert status["eposta"] == EMAIL and not status["kalici"]
+
+
+def test_logout_fails_openly_when_the_session_file_cannot_be_removed(cloud, windows, monkeypatch):
+    account = signed_in()
+    with monkeypatch.context() as locked:
+        locked.setattr(Path, "unlink", lambda *args, **kwargs: (_ for _ in ()).throw(PermissionError()))
+        with pytest.raises(AccountError, match="Çıkış yapılamadı"):
+            account.logout()
+    assert account.status()["eposta"] == EMAIL
+    account.logout()
+    assert Account().status()["eposta"] is None
+
+
+def test_cut_off_answer_counts_as_no_connection(cloud):
+    account = signed_in()
+    cloud.cut_off = True
+    with pytest.raises(CloudUnreachable):
+        Account().login(EMAIL, PASSWORD)
+    account.logout()
+    assert account.status()["eposta"] is None
+
+
+def test_lost_answer_to_a_deletion_says_the_result_is_unknown(cloud, monkeypatch):
+    account = signed_in()
+    original = cloud.handle
+
+    def handle(path, body, headers):
+        answer = original(path, body, headers)
+        return (500, {}) if "hesabimi_sil" in path else answer
+
+    monkeypatch.setattr(cloud, "handle", handle)
+    with pytest.raises(CloudUnreachable, match="silinmiş olabilir"):
+        account.delete(PASSWORD)
 
 
 def test_backup_does_not_contain_the_session():

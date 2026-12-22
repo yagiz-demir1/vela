@@ -5,12 +5,14 @@
   kullanıcı hesabına bağlı şifrelemesiyle (DPAPI); başka kullanıcı ya da bilgisayar açamaz. Windows dışında dosyaya
   yazılmaz: oturum program kapanınca biter.
 - Jeton her yenilemede değişir (eskisi geçersiz olur): yenisi kullanılmadan önce dosyaya yazılır.
+- Dosya her kullanımda yeniden okunur: programın ikinci bir kopyası jetonu yenilemiş ya da çıkış yapmış olabilir.
 - Sunucuya ulaşılamaması çıkış sayılmaz; oturum sadece sunucu jetonu açıkça reddederse biter.
 """
 
 from __future__ import annotations
 
 import base64
+import http.client
 import json
 import os
 import sys
@@ -140,10 +142,10 @@ def _request(path: str, body: dict, token: str = "") -> dict:
             try:
                 details = json.loads(error.read())
                 code = str(details.get("error_code") or details.get("code") or "")
-            except (OSError, ValueError, AttributeError):
+            except (OSError, ValueError, AttributeError, http.client.HTTPException):
                 code = ""
             raise _Refused(error.code, code) from None
-    except (OSError, ValueError):  # URLError, zaman aşımı, yarım kalan cevap
+    except (OSError, ValueError, http.client.HTTPException):  # URLError, zaman aşımı, yarım kalan cevap
         raise CloudUnreachable("Hesap sunucusuna ulaşılamadı. İnternet bağlantısını kontrol et.") from None
     return answer if isinstance(answer, dict) else {}
 
@@ -153,12 +155,14 @@ class Account:
         self._lock = threading.RLock()
         self._source: tuple[str, Path] | None = None  # oturumun okunduğu yer
         self._session: _Session | None = None
+        self._text: str | None = None  # oturum dosyasının son bilinen içeriği
+        self._unsaved = False  # dosyaya yazılamadı: oturum sadece bellekte
         self._ended = False  # sunucu oturumu bitirdi: kullanıcıya bir kez nedeni yazılır
 
     def status(self) -> dict:
         with self._lock:
             session = self._load() if configured() else None
-            return {"acik": configured(), "eposta": session.email if session else None, "kalici": can_store(),
+            return {"acik": configured(), "eposta": session.email if session else None, "kalici": can_store() and not self._unsaved,
                     "sona_erdi": self._ended and session is None}
 
     def login(self, email: str, password: str) -> None:
@@ -175,11 +179,17 @@ class Account:
             if self._load() is None:
                 return
             try:
-                _request("/auth/v1/logout?scope=local", {}, self.access_token())
-            except (AccountError, _Refused):
-                pass
-            self._forget()
+                token = self.access_token()
+            except AccountError:
+                token = ""
+            if not self._forget():
+                raise AccountError("Çıkış yapılamadı: oturum dosyası başka bir programda açık. Biraz sonra yeniden dene.")
             self._ended = False
+            if token:
+                try:
+                    _request("/auth/v1/logout?scope=local", {}, token)
+                except (AccountError, _Refused):
+                    pass
 
     def delete(self, password: str) -> None:
         """Hesabı ve buluttaki bütün kayıtlarını siler. Şifre yeniden istenir: açık kalan bilgisayardan silinemesin."""
@@ -195,7 +205,10 @@ class Account:
                 _request("/rest/v1/rpc/hesabimi_sil", {}, fresh.access)
             except _Refused as error:
                 raise AccountError(f"Hesap silinemedi ({error}).") from None
-            self._forget()
+            except CloudUnreachable:
+                raise CloudUnreachable("Sunucudan cevap gelmedi; hesap silinmiş olabilir. Yeniden dene: şifren kabul "
+                                       "edilmezse hesap silinmiştir.") from None
+            self._forget(required=False)
 
     def access_token(self) -> str:
         """Geçerli erişim jetonu; gerekirse yeniler. Oturum yoksa ya da bittiyse `AccountError`."""
@@ -211,7 +224,9 @@ class Account:
             except _Refused as error:
                 if error.code not in ENDED:
                     raise CloudUnreachable(f"Oturum yenilenemedi ({error}).") from None
-                self._forget()
+                if self._load() is not session:
+                    return self.access_token()  # öbür kopya bu arada yenilemiş
+                self._forget(required=False)
                 self._ended = True
                 raise AccountError("Oturum sona erdi. Yeniden giriş yap.") from None
             self._keep(self._read(answer))
@@ -241,23 +256,51 @@ class Account:
     def _load(self) -> _Session | None:
         source = (base_url(), session_path())
         if source != self._source:
-            self._source, self._session, self._ended = source, None, False
-            if can_store():
-                try:
-                    saved = json.loads(unprotect(base64.b64decode(json.loads(source[1].read_text("utf-8"))["oturum"])))
-                    if saved["adres"] == source[0]:
-                        self._session = _Session(saved["kullanici"], saved["eposta"], saved["jeton"])
-                except (OSError, ValueError, KeyError, TypeError):
-                    pass  # dosya yok, bozuk ya da başka bilgisayarın: giriş istenir
+            self._source, self._session, self._text, self._ended = source, None, None, False
+        if can_store():
+            try:
+                text = source[1].read_text("utf-8")
+            except FileNotFoundError:
+                text = None
+            except (OSError, ValueError):  # dosya kilitli: bildiğimizle devam, sonra yeniden okunur
+                return self._session
+            if text != self._text:
+                self._text, self._session = text, self._decode(text)
         return self._session
 
-    def _keep(self, session: _Session) -> None:
-        self._session = session
-        if can_store():
-            text = json.dumps({"adres": base_url(), "kullanici": session.user, "eposta": session.email,
-                               "jeton": session.refresh})
-            atomic_write_text(session_path(), json.dumps({"oturum": base64.b64encode(protect(text.encode())).decode()}))
+    @staticmethod
+    def _decode(text: str | None) -> _Session | None:
+        if text is None:
+            return None
+        try:
+            saved = json.loads(unprotect(base64.b64decode(json.loads(text)["oturum"])))
+            return _Session(saved["kullanici"], saved["eposta"], saved["jeton"]) if saved["adres"] == base_url() else None
+        except (OSError, ValueError, KeyError, TypeError):
+            return None  # bozuk ya da başka bilgisayarın dosyası: giriş istenir
 
-    def _forget(self) -> None:
-        self._session = None
-        session_path().unlink(missing_ok=True)
+    def _keep(self, session: _Session) -> None:
+        self._session, self._unsaved = session, False
+        if can_store():
+            content = json.dumps({"adres": base_url(), "kullanici": session.user, "eposta": session.email,
+                                  "jeton": session.refresh})
+            try:
+                text = json.dumps({"oturum": base64.b64encode(protect(content.encode())).decode()})
+                atomic_write_text(session_path(), text)
+                self._text = text
+            except OSError:
+                self._unsaved = True
+
+    def _forget(self, required: bool = True) -> bool:
+        """Oturumu siler. Dosya silinemezse ve `required` ise oturum durur: yeniden açılışta geri gelirdi."""
+        removed = False
+        for wait in (0, 0.2, 0.5):  # Windows'ta virüs tarayıcısı dosyayı kısa süre açık tutabilir
+            time.sleep(wait)
+            try:
+                session_path().unlink(missing_ok=True)
+                self._text, removed = None, True
+                break
+            except OSError:
+                pass
+        if removed or not required:
+            self._session, self._unsaved = None, False
+        return removed

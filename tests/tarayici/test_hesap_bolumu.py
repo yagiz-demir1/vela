@@ -62,6 +62,22 @@ def test_wrong_password_then_sign_in_and_out(app, cloud):
     assert app.page.is_visible("#hesap-giris-alani") and cloud.refresh == {}
 
 
+def test_late_status_answer_does_not_close_the_delete_confirmation(app, cloud):
+    open_account(app)
+    sign_in(app)
+    app.page.click("#ayarlar-geri")
+    waiting = []
+    app.page.route("**/api/hesap", lambda route: waiting.append(route))
+    open_section(app, "hesap")
+    app.page.click("#hesap-sil")
+    app.page.fill("#hesap-sil-sifre", "yarim")
+    with app.page.expect_response("**/api/hesap"):
+        for route in waiting:
+            route.continue_()
+    app.page.wait_for_timeout(100)
+    assert app.page.is_visible("#hesap-sil-onay") and app.page.input_value("#hesap-sil-sifre") == "yarim"
+
+
 def test_account_is_deleted_only_after_the_password_is_repeated(app, cloud):
     open_account(app)
     sign_in(app)

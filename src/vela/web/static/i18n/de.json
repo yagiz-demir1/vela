@@ -1,5 +1,7 @@
 {
   "exact": {
+    "Çıkış yapılamadı: oturum dosyası başka bir programda açık. Biraz sonra yeniden dene.": "Abmelden fehlgeschlagen: Die Sitzungsdatei ist in einem anderen Programm geöffnet. Versuche es gleich noch einmal.",
+    "Sunucudan cevap gelmedi; hesap silinmiş olabilir. Yeniden dene: şifren kabul edilmezse hesap silinmiştir.": "Der Server hat nicht geantwortet; das Konto wurde möglicherweise gelöscht. Versuche es erneut: Wird dein Passwort nicht akzeptiert, ist das Konto gelöscht.",
     "Hesap": "Konto",
     "Giriş yapılmadı": "Nicht angemeldet",
     "Hesap isteğe bağlıdır; program hesapsız da aynı şekilde çalışır. Ayarların bilgisayarlar arasında eşitlenmesi henüz açık değil.": "Ein Konto ist freiwillig; das Programm funktioniert ohne Konto genauso. Der Abgleich der Einstellungen zwischen Computern ist noch nicht verfügbar.",
@@ -7,7 +9,7 @@
     "Şifre": "Passwort",
     "Hesap şifresi": "Passwort des Kontos",
     "Giriş yap": "Anmelden",
-    "Bu sistemde oturum saklanmaz: program kapanınca yeniden giriş gerekir.": "Auf diesem System wird die Anmeldung nicht gespeichert: Nach dem Schließen des Programms musst du dich neu anmelden.",
+    "Oturum bu bilgisayara kaydedilmiyor: program kapanınca yeniden giriş gerekir.": "Auf diesem Computer wird die Anmeldung nicht gespeichert: Nach dem Schließen des Programms musst du dich neu anmelden.",
     "Giriş yapılan hesap:": "Angemeldet als:",
     "Çıkış yap": "Abmelden",
     "Hesabımı sil…": "Mein Konto löschen…",
