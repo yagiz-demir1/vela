@@ -138,3 +138,28 @@ def binomial_chance(wins: int, total: int) -> float | None:
     extreme = min(wins, total - wins)
     tail = sum(math.comb(total, k) for k in range(extreme + 1)) / 2 ** total
     return min(1.0, 2 * tail)
+
+
+# Student t dağılımının %97,5 noktası (serbestlik derecesi 4-30; sonrası normal dağılıma yakın)
+T_975 = (2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228, 2.201, 2.179, 2.160, 2.145, 2.131, 2.120, 2.110, 2.101, 2.093,
+         2.086, 2.080, 2.074, 2.069, 2.064, 2.060, 2.056, 2.052, 2.048, 2.045, 2.042)
+MIN_EDGE_YEARS = 5
+
+
+def yearly_edge(log_differences, per_year: int) -> dict | None:
+    """Dönem başına log getiri farklarından (portföy − karşılaştırma) yıllık fark ve %95 şans aralığı (G-948).
+
+    Standart hata bir yıllık (örtüşen, dairesel) dilimlerin toplamından gelir: art arda ayların benzerliği korunur.
+    Aralık yıl sayısına göre t dağılımıyla genişler; `MIN_EDGE_YEARS` yıldan kısa seride None. Aralık sıfırı içeriyorsa
+    fark şansla açıklanabilir. {"annual", "low", "high"} (oran)."""
+    values = np.asarray(log_differences, dtype=float)
+    years = len(values) / per_year
+    if years < MIN_EDGE_YEARS:
+        return None
+    sums = sum(np.roll(values, -shift) for shift in range(per_year))  # her dönemden başlayan bir yıl
+    annual = float(sums.mean())
+    error = float(np.sqrt(((sums - annual) ** 2).mean() / (years - 1)))
+    freedom = int(years) - 1
+    margin = error * (T_975[freedom - 4] if freedom <= 30 else 1.96)
+    return {name: float(np.expm1(value)) for name, value in
+            (("annual", annual), ("low", annual - margin), ("high", annual + margin))}

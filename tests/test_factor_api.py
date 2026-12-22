@@ -75,7 +75,8 @@ def first_known_day() -> date:
 def test_ratio_list_has_titles_and_default_direction(make):
     client, _ = make()
     ratios = {item["key"]: item for item in client.get("/api/factor/ratios").json()}
-    assert set(ratios) == set(pit.RATIOS)
+    scores = {key for key, item in ratios.items() if item.get("only_test")}  # G-948: puanlar sadece portföy testinde
+    assert scores == {"puan_toplam", "puan_temel", "puan_teknik"} and set(ratios) - scores == set(pit.RATIOS)
     assert ratios["fk"]["lower_better"] is True and ratios["pddd"]["lower_better"] is True
     assert ratios["roe"]["lower_better"] is False and ratios["roe"]["title"] == pit.RATIOS["roe"][0]
 
@@ -363,3 +364,31 @@ def test_score_warns_when_the_list_mixes_currencies(make):
     client, _ = make({"Altılı": SCORED, "Karışık": [*SCORED, "AAPL"]})
     assert any("TRY, USD" in note for note in score(client, "Karışık").json()["notes"])
     assert not any("para birimleri" in note for note in score(client).json()["notes"])
+
+
+def test_score_backtest_ranks_by_the_score_known_that_day_and_starts_with_enough_data(make, monkeypatch):
+    """G-948: 69 puan geçmişte test edilir; toplam, temel ve teknik ayrı seçilir."""
+    monkeypatch.setenv("VELA_HOLDOUT_START", "2025-01-01")  # yıllık farkın aralığı için en az beş yıl
+    client, db = make({"Altılı": SCORED})
+    bodies = {part: post(client, universe="Altılı", factor=f"puan_{part}").json() for part in ("toplam", "temel", "teknik")}
+    total = bodies["toplam"]
+    assert total["title"] == "69 puan: toplam" and total["direction"] == "yuksek"
+    assert date.fromisoformat(total["start"]) >= first_known_day() and total["end"] < "2025-01-01"
+    assert {body["start"] for body in bodies.values()} == {total["start"]}  # üç parça aynı günleri ve hisseleri ölçer
+    assert all(0 <= value <= 69 for value in total["latest"]["values"].values())
+    assert all(0 <= value <= 23 for value in bodies["teknik"]["latest"]["values"].values())
+    edge = total["periods"]["edge"]
+    assert edge["low"] <= edge["annual"] <= edge["high"]
+    assert count_trials(db, "gelistirme", source="ekran") == 3
+    assert client.post("/api/factor/current", json={"universe": "Altılı", "factor": "puan_toplam"},
+                       headers=OWN).status_code == 400
+
+
+def test_chosen_start_does_not_shorten_the_history_behind_the_score(make):
+    client, _ = make({"Altılı": SCORED})
+    late = post(client, universe="Altılı", factor="puan_teknik", start="2021-01-01").json()
+    assert late["periods"]["edge"] is None  # üç yıl: şans aralığı verilmez
+    whole = post(client, universe="Altılı", factor="puan_teknik").json()
+    assert late["start"] <= "2021-01-08"  # bir yıllık momentum geçmişi aralığın öncesinden okunur
+    by_day = {row["day"]: row["best"] for row in whole["history"]}
+    assert all(by_day[row["day"]] == row["best"] for row in late["history"] if row["day"] in by_day)

@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from vela.engine.factor import binomial_chance, rebalance_days, run_rebalanced, selections
+from vela.engine.factor import binomial_chance, rebalance_days, run_rebalanced, selections, yearly_edge
 
 DAYS = pd.bdate_range("2023-01-02", "2023-06-30")
 
@@ -99,3 +99,19 @@ def test_binomial_chance_is_two_sided_and_one_for_even_split():
     assert binomial_chance(10, 10) == pytest.approx(2 * 0.5 ** 10)
     assert binomial_chance(0, 10) == pytest.approx(2 * 0.5 ** 10)
     assert binomial_chance(0, 0) is None
+
+
+def test_yearly_edge_range_covers_zero_for_noise_and_not_for_a_steady_gain():
+    noise = np.random.default_rng(3).normal(0, 0.02, 120)
+    flat = yearly_edge(noise - noise.mean(), 12)
+    assert flat["annual"] == pytest.approx(0) and flat["low"] < 0 < flat["high"]
+    steady = yearly_edge(0.01 + (noise - noise.mean()) / 10, 12)
+    assert steady["annual"] == pytest.approx(np.expm1(0.12)) and steady["low"] > 0
+    assert yearly_edge(noise[:59], 12) is None  # beş yıldan kısa: aralık güvenilir değil
+
+
+@pytest.mark.parametrize("years", [5, 14])
+def test_yearly_edge_range_excludes_zero_rarely_when_there_is_no_edge(years):
+    rng = np.random.default_rng(0)
+    ranges = [yearly_edge(rng.normal(0, 0.02, 12 * years), 12) for _ in range(1000)]
+    assert np.mean([not item["low"] < 0 < item["high"] for item in ranges]) < 0.09

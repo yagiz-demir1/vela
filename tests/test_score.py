@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from vela.engine.score import METRICS, momentum_12_1, score_table
+from vela.engine.score import COLUMNS, METRICS, measures_on, momentum_12_1, score_history, score_table
 
 BASE = {"fk": 10.0, "pddd": 2.0, "fd_favok": 8.0, "piotroski": 5.0, "net_marj": 10.0, "borc_ozk": 1.0,
         "momentum": 10.0, "favok_marj": 20.0}
@@ -111,3 +111,32 @@ def test_banks_set_apart_do_not_change_the_fundamental_score_of_other_stocks():
     assert scores.loc[others.index, "temel"].tolist() == pytest.approx(alone["temel"].tolist())
     assert score_table(values, all_sectors).loc["h0", "ucuzluk"] < scores.loc["h0", "ucuzluk"] == 23
     assert scores.loc["h0", "teknik"] == score_table(values, all_sectors).loc["h0", "teknik"]  # fiyat ölçüsü ortak
+
+
+def test_past_measures_use_only_what_was_known_on_the_day():
+    index = pd.bdate_range("2019-01-01", periods=600)
+    close = pd.Series(np.exp(np.random.default_rng(1).normal(0, 0.01, 600).cumsum()), index=index)
+    frame = pd.DataFrame({"close": close, "fin_fk": np.arange(600.0)}, index=index)
+    days = pd.DatetimeIndex([index[100], index[400], index[599] + pd.Timedelta(days=1)])
+    known = measures_on(frame, days, "fin_")
+    assert list(known.columns) == COLUMNS and known["fk"].tolist() == [100, 400, 599]
+    assert np.isnan(known["momentum"].iloc[0]) and known["pddd"].isna().all()
+    assert known["momentum"].iloc[1] == pytest.approx(momentum_12_1(close.iloc[:401]))
+    changed = frame.copy()
+    changed.iloc[401:] = 9.0  # gelecek değişse de geçmiş ölçü değişmez
+    pd.testing.assert_series_equal(measures_on(changed, days, "fin_").iloc[1], known.iloc[1])
+
+
+def test_past_scores_compare_only_that_days_members_and_match_the_daily_table():
+    values = ladder(7)
+    values.loc["h6", "momentum"] = np.nan  # toplamı hesaplanamaz: hiçbir parçada yer almaz
+    days = pd.DatetimeIndex(["2020-01-02", "2020-02-03"])
+    measures = {name: pd.DataFrame([row, row], index=days)[COLUMNS] for name, row in values.iterrows()}
+    members = pd.DataFrame(True, index=days, columns=values.index)
+    members.loc[days[1], "h0"] = False
+    history = score_history(measures, members, one_sector(values))
+    expected = score_table(values, one_sector(values))
+    for part in ("toplam", "temel", "teknik"):
+        assert history[part].loc[days[0]].drop("h6").tolist() == pytest.approx(expected[part].drop("h6").tolist())
+        assert history[part]["h6"].isna().all() and np.isnan(history[part].loc[days[1], "h0"])
+    assert history["toplam"].loc[days[1], "h1"] == 69  # h0 yokken en iyisi h1

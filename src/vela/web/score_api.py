@@ -14,14 +14,13 @@ from pydantic import BaseModel, Field
 
 import vela.data.fundamentals_pit as fundamentals_pit
 from vela.data.symbols import load_symbols
-from vela.engine.score import GROUP_POINTS, LOSS_MARGIN, METRICS, MIN_PEERS, momentum_12_1, score_table
+from vela.engine.score import COLUMNS, GROUP_POINTS, LOSS_MARGIN, METRICS, MIN_PEERS, momentum_12_1, score_table
 from vela.metrics import finite_or_none
 from vela.web.factor_api import MAX_SYMBOLS, bank_groups, data_notes, data_summary, load_current
 from vela.web.universe import universe
 
 SHORT = {"fk": "F/K", "pddd": "PD/DD", "fd_favok": "FD/FAVÖK", "piotroski": "Piotroski", "net_marj": "Net marj",
          "borc_ozk": "Borç/özk.", "momentum": "12-1 ay getiri"}  # tabloda yer az: kısa adlar
-COLUMNS = [*METRICS, "favok_marj"]
 REASONS = {"ucuzluk": "ucuzluk ölçülerinden en az ikisi yok", "kalite": "kalite ölçülerinin hiçbiri yok",
            "teknik": "bir yıllık fiyat geçmişi yok"}
 
