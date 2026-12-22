@@ -6609,9 +6609,10 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 - ECB'nin önceki, aynı ve sonraki gününün aralığından %5'ten çok ayrılan kapanış ECB'den gelir; öteki günler aynı kalır
 - Gerçek büyük hareketler ve henüz sonraki ECB günü olmayan gün değişmez; kaynaklar sürekli ayrışıyorsa hiçbir gün değişmez
 - %20'den uzak en yüksek/en düşük mumun gövdesine çekilir
+- Program paketi canlı günlerle birleştirirken düzeltilmiş kur günleri kalır
 - Kurlar haftada bir tek istekle yenilenir; eksik cevap saklananın yerine geçmez
 
-**Dokunulacak dosyalar:** `src/vela/data/old_prices.py`, `tests/test_old_prices.py`
+**Dokunulacak dosyalar:** `src/vela/data/old_prices.py`, `src/vela/data/pack_sync.py`, `tests/test_old_prices.py`
 
 **Kapsam dışı:** Veri anahtarı olmayan kullanıcı; %2–3'lük küçük hatalar (gerçek hareketten ayrılamıyor); emtia ve endeksler.
 

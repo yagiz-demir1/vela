@@ -252,7 +252,10 @@ def pack_first(fetch: Callable[[str, str, str], pd.DataFrame], pack_dir: str | P
             return part
         tail.index = pd.DatetimeIndex(tail.index).tz_localize(None) if pd.DatetimeIndex(tail.index).tz else tail.index
         tail.index = pd.DatetimeIndex(tail.index).normalize()
-        if final in tail.index:
+        if final in tail.index and ticker in old_prices.RATES:
+            part = part[part.index < final]  # kur ölçeklenmez: fark günün kapanmamış olmasından; düzeltilmiş günler kalır
+            final -= pd.Timedelta(days=1)
+        elif final in tail.index:
             old, new = float(data.at[final, "close"]), float(tail.at[final, "close"])
             if abs(new - old) > SEAM_RTOL * abs(old):
                 fresh = fetch(ticker, start, end)  # paketten sonra düzeltme değişmiş: hepsi kaynaktan

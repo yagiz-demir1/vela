@@ -318,6 +318,34 @@ def test_wrong_rate_days_are_corrected_in_the_pack_prices():
     assert changed.keys() == first.keys() == {"EURUSD=X"}
 
 
+def rate_table(end="2012-12-31"):
+    days = pd.bdate_range("2003-12-01", end)
+    return pd.DataFrame({c: 1.2 for c in old_prices.COLUMNS}, index=days).assign(volume=0.0)
+
+
+def test_correcting_only_a_high_changes_the_version():
+    history = old_prices.download_rates(TODAY, ecb)
+    clean = rate_table()
+    wrong = clean.copy()
+    wrong.loc["2012-06-01", "high"] = 280.54
+    versions = [old_prices.apply({"EURUSD=X": df}, history)[1]["EURUSD=X"] for df in (clean, wrong, wrong)]
+    assert versions[0] != versions[1] == versions[2]
+
+
+def test_corrected_rate_days_survive_when_the_last_close_differs(tmp_path):
+    wrong = rate_table()
+    wrong.loc["2012-06-01", ["high", "close", "raw_close"]] = 1.5
+    fixed, versions = old_prices.apply({"EURUSD=X": wrong}, old_prices.download_rates(TODAY, ecb))
+    pack.write(tmp_path, fixed, pd.Timestamp("2012-12-31"), spliced=versions)
+    fresh = pd.concat([wrong, rate_table("2013-01-03").loc["2013-01-01":]])
+    fresh.loc["2012-12-31", ["high", "close", "raw_close"]] = 1.21  # paket gün bitmeden yazılmış
+    fetch = pack_sync.pack_first(lambda s, a, b: fresh[(fresh.index >= a) & (fresh.index < b)], tmp_path)
+    out = fetch("EURUSD=X", "2003-01-01", "2013-01-04")
+    assert out.loc["2012-06-01", "close"] == pytest.approx(1.2)
+    assert out.loc["2012-12-31", "close"] == 1.21 and str(out.index[-1].date()) == "2013-01-03"
+    assert out.index.is_unique and out.index[0] == pd.Timestamp("2003-01-01")
+
+
 def test_rates_are_refreshed_weekly_and_a_short_answer_is_refused(tmp_path):
     asked = []
 

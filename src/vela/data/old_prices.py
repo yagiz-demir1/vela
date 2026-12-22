@@ -233,7 +233,7 @@ def fix_rate(df: pd.DataFrame, old: pd.DataFrame | None) -> pd.DataFrame:
     return fixed
 
 
-def _version(before: pd.DataFrame, after: pd.DataFrame) -> str:
+def _version(before: pd.DataFrame, after: pd.DataFrame, rate: bool = False) -> str:
     """Düzeltmenin sürümü: ikinci kaynaktan gelen günler ve ham kapanış katsayıları değişince değişir, yeni temettüde
     (düzeltilmiş fiyatlar yeniden ölçeklenir) değişmez. Program önbelleğini buna göre yeniler."""
     old_days = after.loc[after.index < CUTOVER, "raw_close"] if "raw_close" in after else pd.Series(dtype="float64")
@@ -242,6 +242,11 @@ def _version(before: pd.DataFrame, after: pd.DataFrame) -> str:
         level = (before["raw_close"] / after["raw_close"].reindex(before.index))[before.index >= CUTOVER].round(2)
         steps = level[level != level.shift()].dropna()
         digest.update(pd.util.hash_pandas_object(steps).to_numpy().tobytes())
+    if rate:  # sadece en yüksek/en düşüğü düzelen gün ham kapanıştan görülmez
+        prices = ["high", "low", "close"]
+        now = after[prices].reindex(before.index)
+        changed = now[(now != before[prices]).any(axis=1) & now["close"].notna()]
+        digest.update(pd.util.hash_pandas_object(changed.round(4)).to_numpy().tobytes())
     return digest.hexdigest()[:12]
 
 
@@ -256,7 +261,7 @@ def apply(prices: dict[str, pd.DataFrame], history: dict[str, pd.DataFrame]) -> 
                 joined = splice(fix_raw(prices[symbol], old), old)
             if joined is not prices[symbol]:
                 result[symbol] = joined
-                done[symbol] = _version(prices[symbol], joined)
+                done[symbol] = _version(prices[symbol], joined, symbol in RATES)
     return result, done
 
 
