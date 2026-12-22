@@ -16,9 +16,9 @@ Search for a symbol and open its candlestick chart. Indicators, drawing tools, T
 
 ### 2. Backtest (AI, templates or your own code)
 
-You type a request, for example "find trend-following strategies on commodities". An AI model writes candidate strategies and Adiutorius tests them on past data. Every trial is counted and the "good by luck" chance is corrected (deflated Sharpe); the final period stays locked for a one-time final test.
+You type a request, for example "find trend-following strategies on commodities". An AI model writes candidate strategies and Adiutorius tests them on past data. Every trial is counted and the "good by luck" chance is measured over all trials together (Romano-Wolf test); the final period stays locked for a one-time final test.
 
-![Backtest: candidates, Sharpe, deflated Sharpe and decision](docs/ekran/strategy-ideas.png)
+![Backtest: candidates, Sharpe, chance test and decision](docs/ekran/strategy-ideas.png)
 
 ### 3. Cross test
 

@@ -28,6 +28,10 @@ def portfolio_weights(closes: pd.DataFrame, positions: dict[str, pd.Series]) -> 
     return frame.div(count, axis=0).fillna(0.0)
 
 
+# Faiz ya da kur verisi yokken portföy faizsiz hesaplanır; nota bu yazılır (şans testi de nakdi faizsiz sayar, G-885).
+NO_INTEREST_NOTE = "Portföy özeti nakit faizi olmadan hesaplandı"
+
+
 def weekly_points(equity: pd.Series) -> list[dict]:
     """Haftanın son değeri → [{time (UNIX saniyesi), value}] (grafik için)."""
     weekly = equity.resample("W").last().dropna()
@@ -125,7 +129,8 @@ def evaluate_candidate(
 
     Döner: `metrics` (beş sermaye metriği ve `trades`), `benchmark`, `stats` (al-tut'a göre fazla günlük
     getirinin Sharpe'ı, çarpıklığı, basıklığı, gün sayısı), `windows` (3/1 yıl kayan pencerenin test yılları),
-    `cost` (iki kat maliyette fark), `curves` (haftalık sermaye eğrileri), `details` (G-770, `report_details`).
+    `cost` (iki kat maliyette fark), `curves` (haftalık sermaye eğrileri; `cash_equity`:
+    boştaki paranınki, faiz varsa, G-885), `details` (G-770, `report_details`).
     `steps` (G-970): günü iki adıma bölünmüş fiyatlar (`sessions.half_days`); verilirse `positions` bu adımlardadır,
     strateji adımlarda ölçülür ve günlüğe indirilir, al-tut günlük kapanışlarda kalır. `cost` ayrıca maliyetsiz
     getiriyi taşır (`free_return`).
@@ -187,13 +192,17 @@ def evaluate_candidate(
         cost["free_return"] = finite_or_none(equity_metrics(strategy_run(free)["equity"])["total_return"])
         details = daily_details(details, closes)
 
+    curves = {"equity": weekly_points(strategy["equity"]), "benchmark_equity": weekly_points(benchmark["equity"])}
+    if cash_returns is not None:  # ilk günün faizi motorda sayılmaz (işlem o günün kapanışında başlar)
+        curves["cash_equity"] = weekly_points((1.0 + cash_returns).cumprod() / (1.0 + cash_returns.iloc[0]))
+
     return {
         "metrics": metrics,
         "benchmark": bench,
         "stats": stats,
         "windows": windows,
         "cost": cost,
-        "curves": {"equity": weekly_points(strategy["equity"]), "benchmark_equity": weekly_points(benchmark["equity"])},
+        "curves": curves,
         "details": details,
         "first_date": closes.index[0].date().isoformat(),
         "last_date": closes.index[-1].date().isoformat(),

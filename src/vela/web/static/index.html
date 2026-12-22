@@ -542,11 +542,11 @@
       <label class="alan-etiketi karsilastirma-secimi" title="Her aday iki hesapla ölçülür: boştaki para faiz kazanırsa ve kazanmazsa. Karar, araştırmanın varsayımına göre verilir; öteki hesap karşılaştırma içindir."><input type="checkbox" id="arastirma-karsilastir" checked> Faizli ve faizsiz hesabı karşılaştır</label>
       <div class="tablo-cercevesi">
         <table id="aday-tablosu" class="veri-tablosu aday-tablosu">
-          <thead><tr><th>Aday strateji</th><th>Sharpe</th><th>Al-tut'a fark</th><th>Kayan pencere</th><th>Deflated Sharpe</th><th>Karar</th></tr></thead>
+          <thead><tr><th>Aday strateji</th><th>Sharpe</th><th>Al-tut'a fark</th><th>Kayan pencere</th><th>Şans olasılığı</th><th>Karar</th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
-      <p class="soluk-not">Her deneme sayılır. Çok deneme yapıldıkça "şans eseri iyi" sonuç çıkma ihtimali artar; deflated Sharpe bunu düzeltir. 0,95'in altındakiler final testine gönderilmez.</p>
+      <p class="soluk-not">Her deneme sayılır. Çok deneme yapıldıkça "şans eseri iyi" sonuç çıkma ihtimali artar; şans testi (Romano-Wolf) bütün denemeleri birlikte hesaba katar ve stratejiyi aynı piyasa riskindeki al-tut'la kıyaslar. Şans olasılığı %5'in üstündeki aday zayıf sayılır.</p>
       <span class="kucuk-baslik">Kayıtlı stratejiler</span>
       <label class="alan-etiketi">Takip listesi <select id="takip-listesi" class="kucuk-kontrol" aria-label="Takibe alınacak liste"><option value="">Keşif listesi</option></select></label>
       <div class="tablo-cercevesi">
@@ -578,7 +578,7 @@
       <button type="button" id="parametre-geri" class="dugme">← Grafik</button>
       <span class="kucuk-baslik">Parametre arama: stratejinin sayılarını aralıklarla dene</span>
     </div>
-    <p class="soluk-not">Kayıtlı stratejini seç; her sayı için başlangıç, bitiş ve adım yaz. Bütün kombinasyonlar seçtiğin sembollerde, sadece geliştirme döneminde test edilir ve en iyiden kötüye sıralanır. Her kombinasyon bir deneme sayılır: çok kombinasyon denemek en iyisinin şansla iyi çıkma ihtimalini artırır (deflated Sharpe bunu düzeltir). En iyisini raporda kaydedip çapraz testte ve finalde dene.</p>
+    <p class="soluk-not">Kayıtlı stratejini seç; her sayı için başlangıç, bitiş ve adım yaz. Bütün kombinasyonlar seçtiğin sembollerde, sadece geliştirme döneminde test edilir ve en iyiden kötüye sıralanır. Her kombinasyon bir deneme sayılır: çok kombinasyon denemek en iyisinin şansla iyi çıkma ihtimalini artırır (şans testi bunu hesaba katar). En iyisini raporda kaydedip çapraz testte ve finalde dene.</p>
     <div class="ayar-satiri parametre-ayarlar">
       <label class="alan-etiketi">Strateji <select id="parametre-strateji" class="kucuk-kontrol" aria-label="Parametreleri aranacak strateji"></select></label>
       <label class="alan-etiketi" title="Bu sembollerde test edilir: bir varlık türü, bir listenin hisseleri, listenin endeksinin kendisi ya da kendi seçtiğin semboller (birden çoksa eşit ağırlıklı)">Test edilecek semboller <select id="parametre-evren" class="kucuk-kontrol" aria-label="Varlık evreni"></select></label>
@@ -604,7 +604,7 @@
       <button type="button" id="parametre-baslat" class="dugme birincil" disabled>▶ Aramayı başlat</button>
       <button type="button" id="parametre-durdur" class="dugme" hidden>Durdur</button>
     </div>
-    <p id="parametre-cok" class="uyari-kutusu" hidden>Çok kombinasyon denemek en iyisinin şansla iyi çıkma ihtimalini artırır; deflated Sharpe bütün adaylar için çıtayı yükseltir (araştırmadaki öteki adaylar dahil).</p>
+    <p id="parametre-cok" class="uyari-kutusu" hidden>Çok kombinasyon denemek en iyisinin şansla iyi çıkma ihtimalini artırır; şans testi bütün adayları (araştırmadaki öteki adaylar dahil) birlikte hesaba katar.</p>
     <div id="parametre-durum" class="durum-satiri" role="status" data-durum="bos"></div>
   </div>
   <div class="aday-kolonu">
@@ -612,7 +612,7 @@
     <span class="kucuk-baslik">Sonuçlar (en iyi Sharpe üstte; 3'ten az işlemli kombinasyonlar en iyi sayılmaz)</span>
     <div class="tablo-cercevesi">
       <table id="parametre-sonuclar" class="veri-tablosu aday-tablosu piyasa-tablosu">
-        <thead><tr><th>Sharpe</th><th>Al-tut'a fark</th><th>Kayan pencere</th><th>Deflated Sharpe</th><th>İşlem</th><th>Karar</th><th></th></tr></thead>
+        <thead><tr><th>Sharpe</th><th>Al-tut'a fark</th><th>Kayan pencere</th><th>Şans olasılığı</th><th>İşlem</th><th>Karar</th><th></th></tr></thead>
         <tbody><tr><td class="soluk-not" colspan="7">Henüz parametre araması yapılmadı.</td></tr></tbody>
       </table>
     </div>
