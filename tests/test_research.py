@@ -15,6 +15,7 @@ from vela.research.evaluate import evaluate_candidate
 from vela.research.session import final_test, run_session, session_summary
 from vela.research.store import create_session, get_session, list_candidates
 from vela.results.db import count_trials
+from vela.validation.luck import ALPHA
 from vela.strategies.python_strategy import compile_strategy, lookahead_dates
 from vela.strategies.sandbox import run_strategy_code_many
 
@@ -203,7 +204,7 @@ def test_too_many_broken_candidates_end_the_session(tmp_path, frames):
     assert count_trials(db, "gelistirme", source="arastirma") == 0
 
 
-def test_summary_decisions_and_deflated_sharpe_use_all_research_candidates(tmp_path, frames):
+def test_summary_decisions_and_chance_test_use_all_research_candidates(tmp_path, frames):
     db = str(tmp_path / "sonuc.sqlite")
     session = new_session(db, budget=4)
     run_session(db, session, FakeProposer([[MA, ALWAYS, FUTURE, NEVER]]), frames, runner=in_process)
@@ -212,16 +213,20 @@ def test_summary_decisions_and_deflated_sharpe_use_all_research_candidates(tmp_p
     assert summary["session"]["status"] == "bitti" and summary["trials"] == 4
     assert by_name["Yarını bilen"]["decision"] == "geleceğe bakıyor"
     assert by_name["Hep içeride"]["decision"] == "zayıf"
+    assert by_name["Hep içeride"]["chance_p"] is None and by_name["Hiç girmez"]["chance_p"] is None  # ölçülecek fark yok
+    assert by_name["Yarını bilen"]["chance_p"] <= ALPHA  # geleceği gören strateji şansla açıklanamaz; kararı yine ayrı
+    assert by_name["Ortalama üstü"]["chance_p"] > ALPHA and by_name["Ortalama üstü"]["decision"] == "zayıf"  # rastgele veri
     for candidate in summary["candidates"]:
-        assert 0.0 <= candidate["deflated_sharpe"] <= 1.0
+        assert candidate["chance_p"] is None or 0.0 < candidate["chance_p"] <= 1.0
         assert candidate["decision"] in {"geleceğe bakıyor", "final testine hazır", "zayıf"}
 
-    # Başka oturumdaki adaylar da sayılır: deneme sayısı arttıkça aynı adayın deflated Sharpe'ı düşmez, artmaz.
+    # Başka oturumdaki adaylar da sayılır: deneme sayısı arttıkça aynı adayın şans olasılığı azalmaz
+    # (eklenenler aynı adayların kopyası ve ölçülemeyenler: çıta da yükselmez).
     other = new_session(db, budget=3)
     run_session(db, other, FakeProposer([[MA, ALWAYS, NEVER]]), frames, runner=in_process)
     again = {c["name"]: c for c in session_summary(db, session)["candidates"]}
     assert session_summary(db, session)["trials"] == 7
-    assert again["Ortalama üstü"]["deflated_sharpe"] <= by_name["Ortalama üstü"]["deflated_sharpe"] + 1e-12
+    assert again["Ortalama üstü"]["chance_p"] == pytest.approx(by_name["Ortalama üstü"]["chance_p"])
 
 
 def test_final_test_runs_once_on_final_days_and_is_counted(tmp_path, frames):
