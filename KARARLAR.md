@@ -513,3 +513,9 @@ Gözlemler:
 - Aynı kayıt iki yerde değiştiyse son eşitlenen kazanır; kaybeden değer `records.conflicts_path()` dosyasında durur. Alan alan birleştirme yok: kayıtlar küçük, karmaşıklığa değmez.
 - Eşitleme durumu hesap kimliğine bağlıdır. Hesap değişince hiçbir şey kendiliğinden gitmez; önce ne yapılacağı sorulur, yedek alınır. Neden: bir kişinin verisi başkasının hesabına karışmasın.
 - Buluttaki veri geriye dönmüşse (`sifirlandi` ya da son alınan sürüm artık yoksa) baştan birleştirilir, çakışmada bu bilgisayardaki kalır. Sınır: başka bilgisayarlar bulutu eski sürüm numarasının ötesine taşıdıktan sonra bağlanan bilgisayar bunu fark edemez; veritabanı yedekten döndürülürse bütün bilgisayarlar yeniden bağlanmalı.
+
+## 22.12: Eşitlemeyi açık sayfa ister (G-981)
+
+- Sunucuda arka plan işi yok; sayfa açılışta, 30 saniyede bir, öne gelince ve arkaya geçince bir tur ister. Neden: kapanışta temizlenecek iş parçacığı olmaz, değişiklik zaten dosyada durduğu için kapanışta gitmeyen sonraki açılışta gider.
+- Gelen liste ve çizim hemen görünür; gelen ayar için sayfa kendiliğinden yenilenmez, "Yenile" önerilir. Neden: ayarlar açılışta okunur, kendiliğinden yenileme yarım kalan işi siler.
+- Publishable anahtar koddadır; gizli değildir, kişileri SQL'deki kurallar ayırır. Secret anahtar ve veritabanı şifresi hiçbir yere yazılmaz (test denetler).

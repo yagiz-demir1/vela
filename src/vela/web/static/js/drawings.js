@@ -1027,6 +1027,13 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
       series = newSeries;
       series.attachPrimitive(primitive);
     },
+    /** G-981: bu sembolün çizimleri başka bilgisayardan geldi. Kullanıcı o an çiziyorsa ya da taşıyorsa beklenir. */
+    reload(symbol) {
+      if (symbol !== state.symbol) return true;
+      if (state.pending || state.drag || textEditor) return false;
+      load(symbol);
+      return true;
+    },
     /** Grafiğe yeni mumlar yüklenince çağrılır; sembol değiştiyse o sembolün çizimleri yüklenir. */
     setBars(symbol, bars) {
       state.times = bars.map((bar) => bar.time);

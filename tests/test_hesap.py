@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -253,3 +254,11 @@ def test_lost_answer_to_a_deletion_says_the_result_is_unknown(cloud, monkeypatch
 def test_backup_does_not_contain_the_session():
     assert not any("oturum" in json.dumps([name, str(value)]) for name, value in ITEMS.items())
     assert Path(os.environ["VELA_OTURUM_DOSYASI"]).name == "oturum.json"
+
+
+def test_program_carries_only_the_public_project_values():
+    """G-981: programa sadece herkese açık adres ve publishable anahtar girer; secret/service_role anahtarı giremez."""
+    text = Path(module.__file__).read_text(encoding="utf-8")
+    assert re.search(r'^PROJECT_URL = "https://[a-z]{20}\.supabase\.co"$', text, re.M)
+    assert re.search(r'^PUBLISHABLE_KEY = "sb_publishable_[\w-]+"$', text, re.M)
+    assert "sb_secret_" not in text

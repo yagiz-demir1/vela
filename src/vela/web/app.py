@@ -488,7 +488,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     register_regime_routes(app, read_daily=read_daily)  # 07.12: piyasa rejimi bölgeleri
     register_builder_routes(app)  # G-129: hazır stratejiler, kural kurucu
     register_guide_routes(app, check_own_page=check_own_page)  # G-275: rehber görüldü bilgisi dosyada
-    register_account_routes(app, check_own_page=check_own_page)  # G-942: Ayarlar → Hesap
+    register_account_routes(app, check_own_page=check_own_page, results_db=results_db)  # G-942: Ayarlar → Hesap
     register_ui_settings_routes(app, check_own_page=check_own_page)  # G-276: vela.* ayarları dosyada da
     register_alarm_routes(app, read_daily=read_daily, check_own_page=check_own_page,  # 06.12: alarmlar
                           prefetch=prefetch_daily)
