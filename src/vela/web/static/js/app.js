@@ -31,6 +31,7 @@ import { setupDrawings } from './drawings.js';
 import { setupChartMaximize } from './chart-maximize.js';
 import { setupPanelHeight } from './panel-height.js';
 import { setupEvents } from './events.js';
+import { MARKS_MISSING } from './data-key.js';
 import { setupRegimes } from './regime.js';
 import { setupResearchPage } from './research.js';
 import { setupScannerPage } from './scanner.js';
@@ -110,7 +111,7 @@ const drawings = setupDrawings({
 
 // 07.12: temettü, bölünme ve bilanço işaretleri (events.js).
 const corporateEvents = setupEvents({ chart, host: document.querySelector('.grafik-alani'), toggle: $('olay-isaretleri'),
-  archiveToggle: $('arsiv-isaretleri') }); // 18.12: önemli olay işaretleri (varsayılan kapalı); H işaretleri 19.12'de kalktı
+  archiveToggle: $('arsiv-isaretleri'), onArchiveMissing: (why) => setStatus(MARKS_MISSING[why] ?? why, true) }); // 18.12: önemli olay işaretleri (varsayılan kapalı); H işaretleri 19.12'de kalktı
 // 07.12: piyasa rejimi bölgeleri (regime.js): yükseliş, düşüş, yatay.
 const regimes = setupRegimes({ chart, host: document.querySelector('.grafik-alani'), toggle: $('rejim-bolgeleri') });
 
