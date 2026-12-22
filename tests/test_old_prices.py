@@ -43,6 +43,17 @@ def test_parse_reads_adjusted_and_raw_prices_and_turns_turnover_into_shares():
     assert old_prices.parse({"value": []}).empty
 
 
+def test_rounded_adjusted_close_is_rebuilt_from_the_raw_price():
+    days = pd.bdate_range("2003-01-01", periods=300)
+    raw = pd.Series(5 + np.sin(np.arange(300) / 7), index=days).round(2)
+    factor = pd.Series(np.where(np.arange(300) < 150, 0.0005, 0.001), index=days)  # 150. günde bedelsiz
+    exact = raw * factor
+    rebuilt = old_prices.precise_close(exact.round(4), raw)
+    assert (exact.round(4) / exact - 1).abs().max() > 0.01  # yuvarlama hatası
+    assert (rebuilt / exact - 1).abs().max() < 0.005
+    np.testing.assert_allclose(rebuilt.pct_change().iloc[1:149], raw.pct_change().iloc[1:149], atol=1e-9)
+
+
 def test_splice_replaces_the_old_days_in_the_yahoo_scale_without_a_jump():
     df, old = yahoo(), old_prices.parse(payload())
     joined = old_prices.splice(df, old)
@@ -63,6 +74,35 @@ def test_splice_leaves_the_table_alone_when_the_sources_cannot_be_matched():
     assert old_prices.splice(df, noisy) is df  # oran sabit değil
 
 
+def raw_pair(levels):
+    """(Yahoo tablosu, İş Yatırım tablosu): Yahoo'nun ham kapanışı `levels` parçalarında o katsayıyla yanlış."""
+    bist = old_prices.parse(payload("2012-01-02", "2013-12-31"))
+    factor = np.repeat(levels, int(np.ceil(len(bist) / len(levels))))[:len(bist)]
+    noise = 1 + 0.004 * np.sin(np.arange(len(bist)))  # yuvarlama farkı
+    return bist.assign(raw_close=bist["raw_close"] * factor * noise), bist
+
+
+def test_wrong_raw_close_is_corrected_piece_by_piece():
+    df, old = raw_pair([0.06, 0.4, 1.0])
+    fixed = old_prices.fix_raw(df, old)
+    assert (fixed["raw_close"] / old["raw_close"] - 1).abs().max() < 0.01
+    last = df.index[-100:]
+    pd.testing.assert_series_equal(fixed.loc[last, "raw_close"], df.loc[last, "raw_close"])  # doğru parça aynı kalır
+    pd.testing.assert_series_equal(fixed["close"], df["close"])
+
+
+def test_small_daily_differences_do_not_change_the_raw_close():
+    df, old = raw_pair([1.0])
+    assert old_prices.fix_raw(df, old) is df
+
+
+def test_days_after_the_second_source_ends_keep_the_yahoo_raw_close():
+    df, old = raw_pair([11.0])
+    fixed = old_prices.fix_raw(df, old[old.index < "2013-07-01"])
+    assert fixed.loc["2013-06-28", "raw_close"] == pytest.approx(old.loc["2013-06-28", "raw_close"], rel=0.01)
+    assert fixed.loc["2013-07-01", "raw_close"] == df.loc["2013-07-01", "raw_close"]
+
+
 def test_update_downloads_only_missing_stocks_and_keeps_what_it_got(tmp_path):
     urls = []
 
@@ -72,21 +112,32 @@ def test_update_downloads_only_missing_stocks_and_keeps_what_it_got(tmp_path):
             raise OSError("zaman aşımı")
         return payload()
 
-    first = {"AAA.IS": pd.Timestamp("2000-01-03"), "BBB.IS": pd.Timestamp("2000-01-03"),
-             "NEW.IS": pd.Timestamp("2021-05-03")}
-    result = old_prices.update(tmp_path, first, get, pause=0)
+    today = pd.Timestamp("2013-01-15")
+    result = old_prices.update(tmp_path, ["AAA.IS", "BBB.IS"], today, get, pause=0)
     assert result["added"] == ["AAA.IS"] and "zaman aşımı" in result["failed"]["BBB.IS"]
-    assert not any("NEW" in url for url in urls)  # 2012'den sonra halka açılan hissede eski gün yok
+    assert "enddate=15-01-2013" in urls[0]
     urls.clear()
-    assert old_prices.update(tmp_path, first, get, pause=0)["stored"] == 1
+    assert old_prices.update(tmp_path, ["AAA.IS", "BBB.IS"], today, get, pause=0)["stored"] == 1
     assert urls and all("hisse=BBB" in url for url in urls)
     assert list(old_prices.read(tmp_path / old_prices.HISTORY_FILE)) == ["AAA.IS"]
 
 
+def test_update_refreshes_a_few_of_the_oldest_records(tmp_path):
+    names = [f"S{i}.IS" for i in range(8)]
+    old_prices.write(tmp_path / old_prices.HISTORY_FILE, {n: old_prices.parse(payload()) for n in names})
+    asked = []
+
+    def get(url):
+        asked.append(url)
+        return payload(end="2013-06-28")
+
+    result = old_prices.update(tmp_path, names, pd.Timestamp("2013-06-28"), get, pause=0)
+    assert len(asked) == old_prices.REFRESH_LIMIT and result["stored"] == 8
+
+
 def test_update_stops_asking_when_the_time_budget_is_spent(tmp_path):
     ticks = iter([0.0] + [10_000.0] * 10)
-    result = old_prices.update(tmp_path, {"AAA.IS": pd.Timestamp("2000-01-03")}, lambda url: payload(), pause=0,
-                                 clock=lambda: next(ticks))
+    result = old_prices.update(tmp_path, ["AAA.IS"], TODAY, lambda url: payload(), pause=0, clock=lambda: next(ticks))
     assert result["failed"] == {"AAA.IS": "süre doldu"}
 
 

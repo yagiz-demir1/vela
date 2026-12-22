@@ -6457,20 +6457,22 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Örnek girdi → çıktı:** THYAO 2025: 12 ay satışı 1.187.816 mn, 1. çeyrek 2026 dönem başı nakdi 83.183, 2025 sonu nakdi 103.411 → katsayı 1,24317 → satış 955.472 mn.
 
-## [x] G-990: BIST hisselerinin 2012 öncesi fiyatları İş Yatırım'dan (Yağız 22.12)
+## [x] G-990: BIST hisselerinin 2012 öncesi fiyatı ve yanlış ham kapanışı İş Yatırım'dan (Yağız 22.12)
 
-**Hedef:** Yahoo'nun 2010 öncesi BIST hisse fiyatları bozuk (23 hissede sıfır ya da eksi; endeksle uyumu 0,26–0,82). Veri paketi ve hizalı tablo bu günleri İş Yatırım'dan alsın.
+**Hedef:** Yahoo'nun 2010 öncesi BIST hisse fiyatları bozuk (23 hissede sıfır ya da eksi; endeksle uyumu 0,26–0,82). Veri paketi ve hizalı tablo bu günleri İş Yatırım'dan alsın. Yahoo'nun ham kapanışı 18 hissede yıllarca sabit bir katsayıyla yanlış (CCOLA 2024 öncesi 11 kat): F/K ve piyasa değeri geçmişi bozuk; o da düzelsin.
 
 **Bitme şartı (test):**
 - 2012 öncesi günler İş Yatırım'dan, Yahoo'nun ölçeğinde; birleşme gününde fiyat ve hacim sıçramaz
 - Ortak gün azsa ya da iki kaynağın oranı sabit değilse Yahoo tablosu aynen kalır
+- Ham kapanıştaki kalıcı katsayı hatası parça parça düzelir; günlük küçük fark düzeltilmez
+- İş Yatırım'ın dört basamağa yuvarlı kapanışı ham kapanıştan yeniden hesaplanır
 - Gece dosyası (`fiyatlar.parquet`) Yahoo'nun verdiği gibi kalır; paket ve `hizali.parquet` birleştirilmiş fiyatı taşır
 - Paketten sonra temettü olunca program bozuk geçmişe dönmez
 - Kullanıcının bilgisayarındaki eski önbellek bir kez yenilenir
-- İndirme sadece eksik hisseleri ister; süre sınırı ve hata geceyi durdurmaz
+- İndirme sadece eksik ve çok eskimiş hisseleri ister; süre sınırı ve hata geceyi durdurmaz
 
 **Dokunulacak dosyalar:** `src/vela/data/old_prices.py`, `src/vela/data/nightly.py`, `src/vela/data/pack.py`, `src/vela/data/pack_sync.py`, `src/vela/data/loader.py`, `tests/test_old_prices.py`
 
-**Kapsam dışı:** Veri anahtarı olmayan kullanıcı (Yahoo'yu doğrudan okur); 2012 sonrası ham kapanış; borsadan çıkan hisseler.
+**Kapsam dışı:** Veri anahtarı olmayan kullanıcı (Yahoo'yu doğrudan okur); borsadan çıkan hisseler.
 
 **Örnek girdi → çıktı:** TSKB 2005'ten bugüne 55,6 kat (Yahoo) → 159,5 kat (İş Yatırım ile).
