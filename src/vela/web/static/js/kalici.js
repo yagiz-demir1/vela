@@ -38,6 +38,14 @@
     if (key.startsWith(PREFIX) && typeof value === 'string' && store.getItem(key) === null) setItem.call(store, key, value);
   }
 
+  // G-918: ilk açılışta (hiç `vela.*` ayarı yok) dil sistemin dilidir; desteklenmeyen dilde English. Ayarı olan eski
+  // kullanıcının dili kendiliğinden değişmez. Türkçe zaten varsayılan (i18n.js DEFAULT_LANGUAGE), yazılmaz.
+  if (Object.keys(snapshot()).length === 0) {
+    const system = (navigator.languages || []).map((tag) => tag.slice(0, 2).toLowerCase());
+    const language = system.find((code) => ['tr', 'en', 'de'].includes(code)) || 'en';
+    if (language !== 'tr') setItem.call(store, 'vela.dil', language);
+  }
+
   // Gönderim: aynı anda bir istek; o sürerken gelen değişiklikler bitince tek istekte gider.
   let sending = false;
   let dirty = false;
