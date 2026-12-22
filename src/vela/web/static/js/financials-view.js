@@ -4,6 +4,7 @@ import { formatPrice } from './format.js';
 import { formatAmount, formatRatio, tableUnit, formatInUnit } from './financials.js';
 import { fetchFinancials, fetchFinancialPeers } from './api.js';
 import { barChartSvg, missingNote } from './financial-charts.js';
+import { loadTrends, setupTrends } from './financial-trends-view.js';
 import { state } from './state.js';
 import { $, span } from './dom.js';
 
@@ -107,9 +108,7 @@ function renderFinancialDetail(data, unit) {
   const tbody = document.createElement('tbody');
   tbody.append(...rows.map((row) => {
     const tr = document.createElement('tr');
-    const name = cell('td', row.title);
-    name.title = row.title; // uzun ad kesilirse
-    tr.append(name, ...row.values.map((value) => cell('td', detailText(row.kind, value, unit))));
+    tr.append(itemCell(row, row.kind), ...row.values.map((value) => cell('td', detailText(row.kind, value, unit))));
     return tr;
   }));
   $('ayrinti-tablo').replaceChildren(thead, tbody);
@@ -130,7 +129,7 @@ function renderFinancialTable(data) {
   const body = rows.map((row) => {
     const tr = document.createElement('tr');
     tr.dataset.kalem = row.key;
-    tr.append(cell('td', row.title), ...(row.values || []).map((value) => cell('td',
+    tr.append(itemCell(row, row.key === 'eps' ? 'per_share' : 'amount'), ...(row.values || []).map((value) => cell('td',
       // Hisse başı kâr birimsiz, 2 ondalık; diğerleri tablonun biriminde.
       row.key === 'eps' ? formatPrice(value, 2) : formatInUnit(value, unit.divisor))));
     const growth = data.growth?.[row.key];
@@ -148,29 +147,51 @@ function renderFinancialTable(data) {
   tbody.append(...body);
   $('finansal-tablo').replaceChildren(thead, tbody);
   renderFinancialDetail(data, unit);
+  renderItemChart(data, unit);
 }
 
-// Hasılat ve net kâr; serbest nakit akışı (G-102). Birim tablonunkiyle aynı.
-function renderFinancialCharts(data) {
-  const row = (rows, key) => (rows || []).find((item) => item.key === key)?.values ?? [];
-  const categories = data.columns || [];
-  const unit = tableUnit(data.income?.length ? data.income : data.cashflow || [], data.currency);
-  const revenue = row(data.income, 'revenue');
-  const netIncome = row(data.income, 'net_income');
-  const freeCash = row(data.cashflow, 'free_cash_flow');
-  $('hasilat-birim').textContent = unit.label;
-  $('nakit-birim').textContent = unit.label;
-  $('hasilat-grafigi').innerHTML = barChartSvg({
-    categories, divisor: unit.divisor,
-    series: [{ name: 'Hasılat', color: '#8f8f8f', values: revenue }, { name: 'Net kâr', color: '#26a69a', values: netIncome }],
+/** Uzun geçmişte tablo en yeni dönemle açılır (G-923); kalem adı solda sabit kalır. */
+function scrollTablesToNewest() {
+  for (const table of ['finansal-tablo', 'ayrinti-tablo']) $(table).parentElement.scrollLeft = $(table).offsetWidth;
+}
+
+// --- Kalem grafiği (G-923) ------------------------------------------------------------
+// Tablodaki kalemin adına basınca bütün dönemleri tablonun üstünde çubuk grafik olur; aynı ada yeniden basınca kapanır.
+let openItem = null; // { title, kind }: dönem ya da "Tüm geçmiş" değişince aynı kalem yeniden çizilir
+
+function itemCell(row, kind) {
+  const td = document.createElement('td');
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'kalem-dugmesi';
+  button.textContent = row.title;
+  button.title = row.title; // uzun ad kesilirse
+  button.setAttribute('aria-pressed', String(openItem?.title === row.title));
+  button.addEventListener('click', () => {
+    openItem = openItem?.title === row.title ? null : { title: row.title, kind };
+    renderFinancialTable(state.financialData);
+    if (openItem) $('kalem-karti').scrollIntoView({ block: 'nearest' });
   });
-  $('hasilat-notu').textContent = missingNote(categories, revenue);
-  $('nakit-grafigi').innerHTML = barChartSvg({
-    categories, divisor: unit.divisor, valueLabels: true,
-    signColors: { positive: '#26a69a', negative: '#ef5350' },
-    series: [{ name: 'Serbest nakit akışı', values: freeCash }],
+  td.append(button);
+  return td;
+}
+
+const ITEM_UNITS = { per_share: ['hisse başı', 1], shares: ['milyon pay', 1e6], rate: ['%', 0.01] };
+
+function renderItemChart(data, unit) {
+  const field = TABLE_FIELDS[state.financialTable];
+  const row = openItem && [...(data[field] || []), ...(data.detail?.[field] || [])].find((item) => item.title === openItem.title);
+  $('kalem-karti').hidden = !row;
+  if (!row) return;
+  const [label, divisor] = ITEM_UNITS[openItem.kind] ?? [unit.label, unit.divisor];
+  $('kalem-adi').textContent = row.title;
+  $('kalem-birim').textContent = label;
+  $('kalem-grafigi').innerHTML = barChartSvg({
+    categories: data.columns, divisor, valueLabels: true, decimals: openItem.kind === 'per_share' ? 2 : 1,
+    width: Math.max(360, $('kalem-grafigi').clientWidth), height: 240,
+    signColors: { positive: '#26a69a', negative: '#ef5350' }, series: [{ name: row.title, values: row.values }],
   });
-  $('nakit-notu').textContent = missingNote(categories, freeCash);
+  $('kalem-notu').textContent = missingNote(data.columns, row.values);
 }
 
 // --- Benzer şirketlerle karşılaştırma (G-204) ---------------------------------------
@@ -314,11 +335,12 @@ function resetPeers(data) {
 }
 
 function showFinancialContent(visible) {
-  for (const id of ['finansal-kontroller', 'finansal-ozet', 'finansal-dayanak', 'finansal-grafikler', 'finansal-tablo-konteyner']) {
+  for (const id of ['finansal-kontroller', 'finansal-ozet', 'finansal-dayanak', 'finansal-tablo-konteyner']) {
     const el = $(id);
     if (el) el.hidden = !visible;
   }
   $('finansal-ayrinti').hidden = !(visible && detailOpen);
+  if (!visible) for (const id of ['finansal-egilim', 'kalem-karti']) $(id).hidden = true;
 }
 
 function updatePeriodButtons() {
@@ -369,9 +391,10 @@ export async function loadFinancials() {
       $('finansal-kaynak').textContent = !data.source ? ''
         : data.stale ? `Kaynak: ${data.source} · eski kayıt gösteriliyor, arka planda yenileniyor`
           : `Kaynak: ${data.source}`;
-      renderFinancialCharts(data);
+      showFinancialContent(true); // önce görünür olsun: grafik genişliği ve kaydırma ölçülür
       renderFinancialTable(data);
-      showFinancialContent(true);
+      scrollTablesToNewest();
+      loadTrends();
       resetPeers(data);
     }
   } catch (error) {
@@ -395,8 +418,14 @@ export function setupFinancialControls() {
   $('finansal-ayrintili').addEventListener('click', () => {
     detailOpen = !detailOpen;
     if (state.financialData) renderFinancialTable(state.financialData);
+    if (detailOpen) scrollTablesToNewest();
     if (detailOpen) $('finansal-ayrinti').scrollIntoView({ block: 'start' }); // düğme üstte, tablo ekranın altında
   });
+  $('kalem-kapat').addEventListener('click', () => {
+    openItem = null;
+    renderFinancialTable(state.financialData);
+  });
+  setupTrends();
   $('karsilastir')?.addEventListener('click', loadPeers);
   $('karsilastirma-ekle-dugme')?.addEventListener('click', addPeer);
   $('karsilastirma-ekle')?.addEventListener('keydown', (event) => {

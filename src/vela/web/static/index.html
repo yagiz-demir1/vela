@@ -170,19 +170,20 @@
       <div id="finansal-ozet" class="finansal-ozet" hidden></div>
       <p id="finansal-dayanak" class="finansal-dayanak"></p>
       <p id="finansal-kaynak" class="finansal-kaynak"></p>
-      <div id="finansal-grafikler" class="finansal-grafikler" hidden>
-        <figure class="grafik-karti">
-          <figcaption><strong>Hasılat ve net kâr</strong><span id="hasilat-birim" class="birim"></span></figcaption>
-          <div id="hasilat-grafigi" class="cubuk-grafik"></div>
-          <div class="lejant"><span class="renk gri"></span>Hasılat <span class="renk yesil"></span>Net kâr</div>
-          <p id="hasilat-notu" class="grafik-notu"></p>
-        </figure>
-        <figure class="grafik-karti">
-          <figcaption><strong>Serbest nakit akışı</strong><span id="nakit-birim" class="birim"></span></figcaption>
-          <div id="nakit-grafigi" class="cubuk-grafik"></div>
-          <p id="nakit-notu" class="grafik-notu"></p>
-        </figure>
-      </div>
+      <section id="finansal-egilim" class="finansal-egilim" aria-label="Oranların geçmişi" hidden>
+        <p id="egilim-mesaj" class="soluk-not" role="status"></p>
+        <div id="egilim-icerik" hidden>
+          <div class="egilim-ust">
+            <div id="egilim-aralik" class="dugme-grubu" role="group" aria-label="Grafik süresi"></div>
+            <span id="egilim-yakin" class="soluk-not"></span>
+            <button type="button" id="egilim-sifirla" class="dugme" hidden>Yakınlaştırmayı kaldır</button>
+          </div>
+          <div id="egilim-grafikler" class="finansal-grafikler"></div>
+          <p id="egilim-uyari" class="grafik-notu"></p>
+          <p class="grafik-notu">Kesikli çizgi: en çok son 10 yılın ortancası; açık bant: günlerin ortadaki yarısı. Her gün yalnız o gün açıklanmış bilançolar kullanılır; PEG geçmiş kâr büyümesiyledir. Zararda F/K, kâr büyümesi yokken PEG hesaplanmaz. Son 12 ay grafikleri en az 2 yıl gösterir.</p>
+        </div>
+        <div id="egilim-ipucu" class="egilim-ipucu" hidden></div>
+      </section>
       <section id="finansal-karsilastirma" class="finansal-karsilastirma" aria-label="Benzer şirketlerle karşılaştırma" hidden>
         <header><strong>Benzer şirketlerle karşılaştırma</strong><span id="karsilastirma-sektor" class="birim"></span></header>
         <div class="karsilastirma-kontroller">
@@ -194,13 +195,18 @@
         <div class="karsilastirma-kaydirma"><table id="karsilastirma-tablo" class="finansal-tablo karsilastirma-tablo"></table></div>
         <p class="soluk-not">Aynı pazar ve sektördeki en çok 10 şirket, oranlar aynı dönem türünden. Ortanca seçili şirket hariç hesaplanır. Bilgi içindir, yatırım tavsiyesi değildir.</p>
       </section>
+      <figure id="kalem-karti" class="grafik-karti kalem-karti" hidden>
+        <figcaption><strong id="kalem-adi"></strong><span><span id="kalem-birim" class="birim"></span> <button type="button" id="kalem-kapat" class="dugme" title="Kalem grafiğini kapat">×</button></span></figcaption>
+        <div id="kalem-grafigi" class="cubuk-grafik"></div>
+        <p id="kalem-notu" class="grafik-notu"></p>
+      </figure>
       <div id="finansal-tablo-konteyner" class="finansal-tablo-konteyner" hidden>
         <div id="finansal-birim" class="finansal-birim"></div>
-        <table id="finansal-tablo" class="finansal-tablo"></table>
+        <div class="finansal-kaydirma"><table id="finansal-tablo" class="finansal-tablo"></table></div>
       </div>
       <section id="finansal-ayrinti" class="finansal-tablo-konteyner" aria-label="Ayrıntılı finansal tablo" hidden>
         <div class="finansal-birim"><strong>Bütün kalemler</strong> · <span id="ayrinti-birim"></span></div>
-        <table id="ayrinti-tablo" class="finansal-tablo ayrinti-tablo"></table>
+        <div class="finansal-kaydirma"><table id="ayrinti-tablo" class="finansal-tablo ayrinti-tablo"></table></div>
         <p id="ayrinti-mesaj" class="soluk-not" hidden>Kaynakta bu tablo için kalem yok.</p>
       </section>
       <div id="finansal-mesaj" class="finansal-mesaj" role="status"></div>

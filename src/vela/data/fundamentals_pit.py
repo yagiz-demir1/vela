@@ -23,6 +23,7 @@ from __future__ import annotations
 import json
 import math
 import re
+import threading
 import contextvars
 from contextvars import ContextVar
 from datetime import date, datetime, timedelta
@@ -34,6 +35,7 @@ import numpy as np
 import pandas as pd
 
 from vela.data import fundamentals
+from vela.data.atomic import atomic_write_text
 from vela.data.filenames import safe_stem
 
 # Dönem kalemleri → kaynak tablo satırları (Yahoo adları; İş Yatırım tabloları da bu adlarla gelir).
@@ -254,6 +256,10 @@ def _default_source(symbol: str, first: bool) -> tuple[dict[str, Any], list[date
     return fundamentals._yfinance_source(symbol), _earnings_dates(symbol)
 
 
+_load_locks: dict[str, threading.Lock] = {}
+_load_locks_guard = threading.Lock()
+
+
 def load(symbol: str, cache_dir: str | Path | None = None, source: Callable | None = None,
          max_age_days: float = MAX_AGE_DAYS, refresh: bool = True) -> dict[str, Any]:
     """Sembolün nokta-zamanlı dönem kayıtları: {"symbol", "records", "source", "updated"}.
@@ -262,6 +268,16 @@ def load(symbol: str, cache_dir: str | Path | None = None, source: Callable | No
     günleri)` testlerde sahte kaynak içindir. Kaynak hata verirse önbellekteki kayıt (varsa) döner.
     """
     cache_dir = Path(cache_dir) if cache_dir is not None else Path(".cache/finansallar")
+    if not refresh:
+        return _load(symbol, cache_dir, source, max_age_days, refresh)
+    # G-923: aynı şirket için aynı anda gelen iki istek kaydı birlikte yenileyip eski dönemleri silmesin.
+    with _load_locks_guard:
+        lock = _load_locks.setdefault(str(cache_dir / safe_stem(symbol)), threading.Lock())
+    with lock:
+        return _load(symbol, cache_dir, source, max_age_days, refresh)
+
+
+def _load(symbol: str, cache_dir: Path, source: Callable | None, max_age_days: float, refresh: bool) -> dict[str, Any]:
     path = cache_dir / f"{safe_stem(symbol)}_pit.json"
     cached = None
     if path.is_file():
@@ -293,7 +309,7 @@ def load(symbol: str, cache_dir: str | Path | None = None, source: Callable | No
                       "updated": datetime.now().isoformat(timespec="seconds"),
                       "full": True if is_bist else bool(ready.get("full")), "rows": ready.get("rows", 1), "currency": ready.get("currency") or {}}
             cache_dir.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
+            atomic_write_text(path, json.dumps(result, ensure_ascii=False))
             return result
     try:
         raw, earnings = (source or _default_source)(symbol, not long_done)
@@ -312,7 +328,7 @@ def load(symbol: str, cache_dir: str | Path | None = None, source: Callable | No
               "updated": datetime.now().isoformat(timespec="seconds"), "full": full or long_done, "rows": ROWS_VERSION,
               "currency": {"price": info.get("currency"), "financial": info.get("financialCurrency")}}
     cache_dir.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
+    atomic_write_text(path, json.dumps(result, ensure_ascii=False))
     return result
 
 
