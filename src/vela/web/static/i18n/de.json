@@ -1,5 +1,7 @@
 {
   "exact": {
+    "Panel yüksekliği": "Panelhöhe",
+    "Yüksekliği değiştir: sürükle ya da ↑/↓. Çift tık: varsayılan": "Höhe ändern: ziehen oder ↑/↓. Doppelklick: Standard",
     "Diğer listeler ve düzenleme": "Weitere Listen und Bearbeiten",
     "İşaretli listeler üstte durur. Sıra: sürükle ya da Alt+↑/↓.": "Markierte Listen stehen oben. Reihenfolge: ziehen oder Alt+↑/↓.",
     "Listeleri düzenle": "Listen bearbeiten",
