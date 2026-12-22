@@ -20,7 +20,7 @@ from vela.validation.luck import ALPHA
 ATTEMPT_FACTOR = 2  # hatalı adaylar dahil deneme sınırı = bütçe × 2
 LIGHT_ABOVE = 200  # G-906: bundan çok adaylı oturumun özeti eğrisiz ve ayrıntısız döner (aday tek tek okunur)
 BATCH = 10  # istek başına aday (G-811: 5'ten 10'a; araştırma formunda 5–10)
-DECISIONS = ("hata", "geleceğe bakıyor", "final testine hazır", "zayıf", "ölçülüyor")
+DECISIONS = ("hata", "geleceğe bakıyor", "final testine hazır", "zayıf", "ölçülüyor", "ölçülemedi")
 
 
 class Proposer(Protocol):
@@ -131,14 +131,18 @@ def run_session(db_path: str, session_id: int, proposer: Proposer, frames: dict[
     store.update_session(db_path, session_id, "bitti", message or f"{evaluated} aday değerlendirildi.")
 
 
-def decide(result: dict | None, error: str | None, chance: float | None, running: bool = False) -> str:
-    """Adayın kararı (DECISIONS). `chance`: şans testinin p-değeri (ölçülemediyse None); `running`: oturum sürüyor."""
+def decide(result: dict | None, error: str | None, chance: float | None, running: bool = False,
+           waiting: bool = False) -> str:
+    """Adayın kararı (DECISIONS). `chance`: şans testinin p-değeri (ölçülecek fark yoksa None); `running`: oturum sürüyor;
+    `waiting`: eski adayın faiz ya da kur verisi şu an alınamadı, sonraki açılışta yeniden denenir."""
     if error or result is None:
         return "hata"
     if result["lookahead"]:
         return "geleceğe bakıyor"
     if running:
         return "ölçülüyor"
+    if waiting:
+        return "ölçülemedi"
     return "final testine hazır" if chance is not None and chance <= ALPHA else "zayıf"
 
 
@@ -147,19 +151,19 @@ def session_summary(db_path: str, session_id: int, old_cash: OldCash | None = No
 
     `chance_p`: hiçbir adayın avantajı olmasaydı bu kadar iyi sonucun şansla çıkma olasılığı; `edge`: aynı piyasa
     riskindeki al-tut'un üstünde yıllık getiri. Karar bütün adaylara bağlı olduğu için oturum bitince verilir.
-    `alt_decision` asıl kararla aynıdır: nakit faizi testte zaten düşülür (eski, karşılaştırmasız sonuçta None).
+    Öteki nakit hesabının (`result["alt"]`) ayrı kararı yoktur: açığa satışta nakit faizi sonucu değiştirir.
     `LIGHT_ABOVE`'dan çok adayda sonuçlar kısaltılır (`store.brief_candidates`, `result["partial"]`)."""
     session = store.get_session(db_path, session_id)
     running = session["status"] == "calisiyor"
     measured = {} if running else chances(db_path, old_cash)
+    waiting = set() if running else set(store.missing_timing(db_path))
     candidates = []
     light = store.progress(db_path, session_id)["done"] > LIGHT_ABOVE
     for candidate in (store.brief_candidates if light else store.list_candidates)(db_path, session_id):
         result = candidate["result"]
         chance = measured.get(candidate["id"], {"p": None, "edge": None})
-        decision = decide(result, candidate["error"], chance["p"], running)
-        candidates.append({**candidate, "chance_p": chance["p"], "edge": chance["edge"], "decision": decision,
-                           "alt_decision": decision if result and result.get("alt") else None})
+        decision = decide(result, candidate["error"], chance["p"], running, candidate["id"] in waiting)
+        candidates.append({**candidate, "chance_p": chance["p"], "edge": chance["edge"], "decision": decision})
     return {"session": session, "candidates": candidates, "trials": store.trial_count(db_path),
             "evaluated": sum(1 for c in candidates if c["result"])}
 

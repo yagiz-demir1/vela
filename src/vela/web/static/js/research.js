@@ -25,7 +25,7 @@ const COMPARE_KEY = 'vela.arastirma.karsilastir'; // "0" ise faizli/faizsiz kar�
 const CASH_NAMES = { rate: 'faizli', none: 'faizsiz' };
 const STATUS_NAMES = { calisiyor: 'çalışıyor', bitti: 'bitti', durduruldu: 'durduruldu', hata: 'hata' };
 const DECISION_CLASSES = {
-  'final testine hazır': 'hazir', 'geleceğe bakıyor': 'ciddi', 'zayıf': 'zayif', hata: 'hata', 'ölçülüyor': 'zayif',
+  'final testine hazır': 'hazir', 'geleceğe bakıyor': 'ciddi', 'zayıf': 'zayif', hata: 'hata', 'ölçülüyor': 'zayif', 'ölçülemedi': 'zayif',
 };
 
 const page = {
@@ -293,15 +293,15 @@ function comparisonRow(candidate) {
     element('td', '', decimal(alt.metrics.sharpe)),
     element('td', '', percent(alt.metrics.total_return - alt.benchmark.total_return, true)),
     element('td', '', windowsText(alt)),
-    element('td', '', percent(candidate.chance_p)),
-    element('td', 'karar', capital(candidate.alt_decision ?? '–')),
+    element('td', '', '–'), // şans testi ve karar sadece asıl hesapla (G-885)
+    element('td', 'karar', '–'),
   );
   return row;
 }
 
 // 12.12 (Yağız): sütun başlığına tıklayınca sıralanır (ilk tıklama büyükten küçüğe, ikincisi tersi). Hatalı adaylar
 // her sıralamada en altta kalır; faizli/faizsiz karşılaştırma satırı adayıyla birlikte taşınır.
-const DECISION_RANK = { 'final testine hazır': 3, 'zayıf': 2, 'ölçülüyor': 2, 'geleceğe bakıyor': 1, hata: 0 };
+const DECISION_RANK = { 'final testine hazır': 3, 'zayıf': 2, 'ölçülüyor': 2, 'ölçülemedi': 2, 'geleceğe bakıyor': 1, hata: 0 };
 const SORT_VALUES = [
   (c) => c.name ?? '',
   (c) => c.result?.metrics.sharpe,
@@ -432,6 +432,8 @@ function checks(candidate, trials) {
   const { chance_p: chance, edge } = candidate;
   if (candidate.decision === 'ölçülüyor') {
     list.append(check('bilgi', '…', 'Şans testi arama bitince yapılır (bütün adaylar birlikte ölçülür)'));
+  } else if (candidate.decision === 'ölçülemedi') {
+    list.append(check('dikkat', '!', 'Şans testi yapılamadı: faiz ya da kur verisi alınamadı; sayfa yeniden açılınca denenir'));
   } else if (chance === null || chance === undefined) {
     list.append(check('dikkat', '!', "Şans testi yapılamadı: veri bir yıldan kısa ya da aynı piyasa riskindeki al-tut'tan farkı yok"));
   } else {
@@ -448,11 +450,11 @@ function checks(candidate, trials) {
       + `(al-tut ${percent(result.benchmark.real_total_return, true)}; dönem enflasyonu ${percent(result.real.inflation, true)}, `
       + `${result.real.title})`));
   }
-  if (result.alt) { // G-123: aynı adayın öteki nakit varsayımıyla sonucu (şans testi faizi zaten düşer: karar aynı)
+  if (result.alt) { // G-123: aynı adayın öteki nakit varsayımıyla sonucu
     const { alt } = result;
     list.append(check('bilgi', '≈', `${capital(CASH_NAMES[alt.cash])} hesapla: getiri ${percent(alt.metrics.total_return, true)} `
       + `(asıl hesapta ${percent(result.metrics.total_return, true)}), Sharpe ${decimal(alt.metrics.sharpe)} `
-      + `(asıl ${decimal(result.metrics.sharpe)}); karar nakit faizine bağlı değil`));
+      + `(asıl ${decimal(result.metrics.sharpe)}); karar asıl hesapla verilir`));
   }
   for (const text of result.notes ?? []) list.append(check('bilgi', 'i', text));
   if (candidate.final) {

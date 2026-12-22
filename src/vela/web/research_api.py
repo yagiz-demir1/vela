@@ -41,7 +41,7 @@ from vela.research.session import BATCH, final_test, run_session, session_summar
 from vela.research.evaluate import evaluate_candidate, weekly_points
 from vela.strategies.sandbox import run_strategy_code_many
 from vela.ui.saved_strategies import MAX_CODE
-from vela.web.assumptions import Assumptions, describe_for_model
+from vela.web.assumptions import Assumptions, describe_for_model, usd_window
 from vela.web.portfolio_measure import evaluate_universe, portfolio_cash
 from vela.validation.holdout import holdout_start
 
@@ -191,8 +191,13 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
             return None
         week = pd.Timedelta(days=7)
         days = pd.bdate_range(pd.Timestamp(first, unit="s") - week, pd.Timestamp(last, unit="s"))
-        frames = {symbol: pd.DataFrame({"close": 1.0}, index=days) for symbol in session["universe"]}
+        frames = {}
         try:
+            for symbol in session["universe"]:
+                try:  # çevrilen ölçüm kurun ilk gününden başlar; çevrilemeyen sembol asıl hesapta da yoktu
+                    frames[symbol] = usd_window(pd.DataFrame({"close": 1.0}, index=days), symbol, assumptions, read_daily)[0]
+                except ValueError:
+                    continue
             cash, _, notes = portfolio_cash(frames, assumptions, read_daily)
         except Exception as exc:  # kur indirilemedi: sayfa yine açılsın, adaylar sonraki açılışta ölçülür
             raise ValueError(str(exc)) from None

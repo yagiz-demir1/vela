@@ -192,8 +192,7 @@ def add_failed_candidate(route):
     data = response.json()
     if isinstance(data, dict) and data.get("candidates"):
         data["candidates"].insert(0, {**data["candidates"][0], "id": 99_999, "name": None, "error": "SyntaxError",
-                                      "result": None, "chance_p": None, "edge": None, "decision": "hata",
-                                      "alt_decision": None})
+                                      "result": None, "chance_p": None, "edge": None, "decision": "hata"})
     route.fulfill(response=response, json=data)
 
 

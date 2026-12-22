@@ -8,7 +8,7 @@ import pytest
 
 from vela.research import store
 from vela.research.chance import chances
-from vela.research.evaluate import evaluate_candidate, weekly_points
+from vela.research.evaluate import NO_INTEREST_NOTE, evaluate_candidate, weekly_points
 from vela.research.session import decide, session_summary
 from vela.validation.luck import ALPHA, annual_edge, timing_returns
 
@@ -95,15 +95,35 @@ def test_old_candidates_are_measured_from_their_stored_curves(db):
 def test_old_candidate_without_interest_data_is_tried_again_later(db):
     session = new_session(db, assumptions={"cash": "rate"})
     candidate = store.add_candidate(db, session, "eski", "kod", result=result_of(5))
+    other = store.add_candidate(db, session, "eski 2", "kod", result=result_of(9))
+    with sqlite3.connect(db) as conn:
+        conn.execute("UPDATE research_candidates SET timing = NULL")
+
+    calls = []
+
+    def no_rates(*_):
+        calls.append(1)
+        raise ValueError("faiz verisi yok")
+
+    rows = session_summary(db, session, no_rates)["candidates"]
+    assert [(row["chance_p"], row["decision"]) for row in rows] == [(None, "ölçülemedi")] * 2  # "zayıf" değil: test yapılmadı
+    assert store.missing_timing(db) == [candidate, other]
+    assert len(calls) == 1  # aynı oturumun öteki adayları için veri yeniden istenmez
+
+
+def test_old_candidate_computed_without_interest_needs_no_rates(db):
+    """O zaman faiz bulunamadığı için faizsiz hesaplanmış aday: nakit faizsiz sayılır, faiz aranmaz."""
+    session = new_session(db, assumptions={"cash": "rate"})
+    result = {**result_of(8), "notes": [f"{NO_INTEREST_NOTE}: kur yok"]}
+    candidate = store.add_candidate(db, session, "eski", "kod", result=result)
+    fresh = chances(db)[candidate]
     with sqlite3.connect(db) as conn:
         conn.execute("UPDATE research_candidates SET timing = NULL")
 
     def no_rates(*_):
         raise ValueError("faiz verisi yok")
 
-    [row] = session_summary(db, session, no_rates)["candidates"]
-    assert row["chance_p"] is None and row["decision"] == "zayıf"
-    assert store.missing_timing(db) == [candidate]
+    assert chances(db, no_rates)[candidate] == fresh
 
 
 def test_decision_waits_until_the_session_ends(db):

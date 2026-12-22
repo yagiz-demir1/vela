@@ -27,6 +27,10 @@ def portfolio_weights(closes: pd.DataFrame, positions: dict[str, pd.Series]) -> 
     return frame.div(count, axis=0).fillna(0.0)
 
 
+# Faiz ya da kur verisi yokken portföy faizsiz hesaplanır; nota bu yazılır (şans testi de nakdi faizsiz sayar, G-885).
+NO_INTEREST_NOTE = "Portföy özeti nakit faizi olmadan hesaplandı"
+
+
 def weekly_points(equity: pd.Series) -> list[dict]:
     """Haftanın son değeri → [{time (UNIX saniyesi), value}] (grafik için)."""
     weekly = equity.resample("W").last().dropna()
