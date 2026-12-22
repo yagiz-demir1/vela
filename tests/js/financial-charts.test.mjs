@@ -120,3 +120,8 @@ test('axisTicks: sıfırsız ölçek (oranlar)', () => {
   assert.deepStrictEqual(axisTicks(21, 34, 4, false), [20, 25, 30, 35]);
   assert.ok(axisTicks(5, 5, 4, false).length > 1);
 });
+
+test('decimals: hisse başı kâr iki ondalıkla yazılır', () => {
+  const svg = barChartSvg({ categories: ['2023', '2024'], valueLabels: true, decimals: 2, series: [{ name: 'HBK', color: '#fff', values: [0.04, 0.23] }] });
+  assert.ok(svg.includes('>0,04<') && svg.includes('>0,23<'));
+});

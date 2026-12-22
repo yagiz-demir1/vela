@@ -187,7 +187,8 @@ function renderItemChart(data, unit) {
   $('kalem-adi').textContent = row.title;
   $('kalem-birim').textContent = label;
   $('kalem-grafigi').innerHTML = barChartSvg({
-    categories: data.columns, divisor, valueLabels: true, width: Math.max(360, $('kalem-grafigi').clientWidth), height: 240,
+    categories: data.columns, divisor, valueLabels: true, decimals: openItem.kind === 'per_share' ? 2 : 1,
+    width: Math.max(360, $('kalem-grafigi').clientWidth), height: 240,
     signColors: { positive: '#26a69a', negative: '#ef5350' }, series: [{ name: row.title, values: row.values }],
   });
   $('kalem-notu').textContent = missingNote(data.columns, row.values);

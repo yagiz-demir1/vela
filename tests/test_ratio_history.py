@@ -1,6 +1,8 @@
 """Finansallar sekmesindeki oran geçmişi (G-923): F/K, PEG… ve son 12 ay toplamları, gün gün. Ağa çıkılmaz."""
 
 import json
+import time
+from concurrent.futures import ThreadPoolExecutor
 
 import pandas as pd
 import pytest
@@ -106,3 +108,16 @@ def test_endpoint_reports_a_source_error(tmp_path):
         raise ConnectionError("kaynak yok")
     answer = client(tmp_path, broken).get("/api/financials/history", params={"symbol": "GARAN.IS"})
     assert answer.status_code == 502 and "kaynak yok" in answer.json()["detail"]
+
+
+def test_two_requests_at_once_download_the_statements_once(tmp_path):
+    calls = []
+
+    def slow(symbol, first):
+        calls.append(symbol)
+        time.sleep(0.2)
+        return quarter_tables(), []
+    with ThreadPoolExecutor(2) as pool:
+        results = list(pool.map(lambda _: pit.load("GARAN.IS", cache_dir=tmp_path, source=slow), range(2)))
+    assert len(calls) == 1
+    assert len(results[0]["records"]) == len(results[1]["records"]) > 0

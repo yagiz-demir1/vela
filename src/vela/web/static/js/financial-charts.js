@@ -13,8 +13,8 @@ const escapeText = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '
 const missing = (value) => value === null || value === undefined || Number.isNaN(value);
 const round = (value) => Math.round(value * 100) / 100;
 
-function formatValue(value, divisor) {
-  return (value / divisor).toLocaleString(locale(), { minimumFractionDigits: 0, maximumFractionDigits: 1 });
+function formatValue(value, divisor, decimals = 1) {
+  return (value / divisor).toLocaleString(locale(), { minimumFractionDigits: 0, maximumFractionDigits: decimals });
 }
 
 /**
@@ -64,9 +64,9 @@ const formatTick = (value) => value.toLocaleString(locale(), { maximumFractionDi
  * kesikli çizilir (06.12).
  * categories: x ekseni (yıl ya da çeyrek). series: [{ name, color, values }]. divisor: birim böleni.
  * valueLabels: çubuğun üstüne (eksi çubukta altına) değer yazılır. signColors: { positive, negative } verilirse renk
- * değerin işaretine göre seçilir.
+ * değerin işaretine göre seçilir. decimals: yazılan değerlerin en çok ondalığı (hisse başı kârda 2).
  */
-export function barChartSvg({ categories, series, divisor = 1, valueLabels = false, signColors = null,
+export function barChartSvg({ categories, series, divisor = 1, valueLabels = false, signColors = null, decimals = 1,
   width = WIDTH, height = HEIGHT }) {
   const scaled = series.map((item) => item.values.map((value) => (missing(value) ? null : value / divisor)));
   const present = scaled.flat().filter((value) => value !== null);
@@ -84,7 +84,7 @@ export function barChartSvg({ categories, series, divisor = 1, valueLabels = fal
   const barWidth = Math.min(36, (groupWidth * (groupWidth < 24 ? 0.8 : 0.62)) / Math.max(1, series.length));
   const gap = Math.min(2, barWidth * 0.25);
   const showValues = valueLabels && scaled.flat().every((value) => value === null
-    || formatValue(value * divisor, divisor).length * LABEL_CHAR + 2 <= groupWidth);
+    || formatValue(value * divisor, divisor, decimals).length * LABEL_CHAR + 2 <= groupWidth);
   const labels = categoryLabels(categories, groupWidth);
 
   const parts = [`<svg viewBox="0 0 ${width} ${height}" width="100%" role="img" xmlns="http://www.w3.org/2000/svg">`];
@@ -113,10 +113,10 @@ export function barChartSvg({ categories, series, divisor = 1, valueLabels = fal
       const color = signColors ? (value < 0 ? signColors.negative : signColors.positive) : item.color;
       parts.push(`<rect class="cubuk" data-seri="${escapeText(item.name)}" data-kategori="${escapeText(category)}" `
         + `x="${x}" y="${top}" width="${round(barWidth - gap)}" height="${barHeight}" fill="${color}" rx="1">`
-        + `<title>${escapeText(item.name)} ${escapeText(category)}: ${formatValue(value * divisor, divisor)}</title></rect>`);
+        + `<title>${escapeText(item.name)} ${escapeText(category)}: ${formatValue(value * divisor, divisor, decimals)}</title></rect>`);
       if (showValues) {
         const labelY = value < 0 ? round(top + barHeight + 12) : round(top - 5);
-        parts.push(`<text class="deger" x="${labelX}" y="${labelY}" text-anchor="middle" fill="#d6d6d6" font-size="11">${formatValue(value * divisor, divisor)}</text>`);
+        parts.push(`<text class="deger" x="${labelX}" y="${labelY}" text-anchor="middle" fill="#d6d6d6" font-size="11">${formatValue(value * divisor, divisor, decimals)}</text>`);
       }
     });
     if (labels[index]) parts.push(`<text class="kategori" x="${round(center)}" y="${height - 8}" text-anchor="middle" fill="#8f8f8f" font-size="11">${escapeText(labels[index])}</text>`);

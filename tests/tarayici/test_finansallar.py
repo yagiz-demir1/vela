@@ -302,6 +302,20 @@ def test_ratio_history_zoom_by_drag_and_wheel(app):
     assert app.problems == []
 
 
+def test_changing_the_period_while_loading_asks_once(app):
+    fake_history(app)
+    asked, waiting = [], []
+    app.page.route("**/api/financials/history?*", lambda route: (asked.append(1), waiting.append(route)))
+    app.open("#THYAO.IS/finansallar")
+    app.page.wait_for_selector("#finansal-tablo tbody tr")
+    app.page.click('#finansal-kontroller button[data-donem="quarterly"]')
+    app.page.wait_for_function("() => document.getElementById('finansal-tablo').querySelectorAll('th').length === 3")
+    assert len(asked) == 1
+    waiting[0].fallback()  # bekleyen cevap gelsin
+    wait_charts(app)
+    assert app.problems == []
+
+
 def test_ratio_history_error_does_not_hide_the_tables(app):
     app.page.route("**/api/financials/history?*", lambda route: route.fulfill(
         status=200, json={"available": False, "message": "Bu şirket için oran geçmişi yok: kaynakta dönem ya da fiyat bulunamadı."}))

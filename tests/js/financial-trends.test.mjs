@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import { PANELS, RANGES, WIDTH, formatDay, formatNumber, formatPanelValue, indexAt, linePath, longTermStats, monthsBefore,
-  panelSvg, timeLabels, visibleRange, xAt } from '../../src/vela/web/static/js/financial-trends.js';
+  panelSvg, timeLabels, visibleRange, wheelRange, xAt } from '../../src/vela/web/static/js/financial-trends.js';
 
 const panel = (key) => PANELS.find((item) => item.key === key);
 function days(first, count) {
@@ -94,4 +94,21 @@ test('indexAt, xAt ile tersine döner ve kenarda kalır; değer biçimleri', () 
   assert.strictEqual(formatPanelValue(31.94, panel('marj')), '%31,9');
   assert.strictEqual(formatNumber(1234.56), '1.234,6');
   assert.match(formatDay('2024-08-09'), /9 Ağu 2024/);
+});
+
+test('panelSvg: uç değerler günlerin %8\'iyse de kesilir; eksi oranlar kesilmez', () => {
+  const dates = days('2026-01-01', 100);
+  const values = dates.map((_, i) => (i < 8 ? 900 : 10 + (i % 3)));
+  const { svg, clipped } = panelSvg(panel('fk'), dates, [values], longTermStats(dates, values, 10));
+  const scale = [...svg.matchAll(/class="olcek"[^>]*>([^<]*)</g)].map((m) => Number.parseFloat(m[1]));
+  assert.ok(clipped === 900 && Math.max(...scale) <= 20, String(scale));
+  const negative = dates.map((_, i) => -5 + (i % 5));
+  assert.strictEqual(panelSvg(panel('fd_favok'), dates, [negative], longTermStats(dates, negative, -5)).clipped, null);
+});
+
+test('wheelRange: yakınlaşınca aralık daralır, imlecin günü içinde kalır; sınırlar aşılmaz', () => {
+  assert.deepStrictEqual(wheelRange(100, 200, 150, 0.5, 1000), [125, 175]);
+  assert.deepStrictEqual(wheelRange(900, 999, 950, 4, 1000), [750, 999]);
+  // Çeyreklik panelde imleç ortak aralığın dışındaysa aralık geçmişe kaymaz, kendi içinde daralır.
+  assert.deepStrictEqual(wheelRange(800, 900, 500, 0.5, 1000), [800, 850]);
 });

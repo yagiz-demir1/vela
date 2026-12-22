@@ -5,12 +5,12 @@ import { fetchFinancialHistory } from './api.js';
 import { $, span } from './dom.js';
 import { tableUnit } from './financials.js';
 import { DEFAULT_RANGE, MIN_POINTS, PANELS, RANGES, WIDTH, formatDay, formatNumber, formatPanelValue, indexAt, longTermStats,
-  panelSvg, visibleRange, xAt } from './financial-trends.js';
+  panelSvg, visibleRange, wheelRange, xAt } from './financial-trends.js';
 import { withPercent } from './format.js';
 import { state } from './state.js';
 
 const RANGE_KEY = 'vela.finansal.sure';
-const view = { symbol: null, history: null, zoom: null, range: DEFAULT_RANGE };
+const view = { symbol: null, day: null, loading: false, history: null, zoom: null, range: DEFAULT_RANGE };
 
 function button(text, onClick) {
   const el = document.createElement('button');
@@ -159,11 +159,10 @@ function attachPointer(svg, panel, from, count, divisor) {
   svg.addEventListener('wheel', (event) => {
     if (!event.ctrlKey) return; // düz tekerlek sayfayı kaydırır
     event.preventDefault();
-    const index = at(event);
-    const factor = event.deltaY < 0 ? 0.7 : 1 / 0.7;
+    const index = from + at(event);
+    const shared = visibleRange(dates, view.range, view.zoom, PANELS.find((item) => item.single));
     leave();
-    zoomTo(Math.max(0, Math.round(from + index - index * factor)),
-      Math.min(dates.length - 1, Math.round(from + index + (count - 1 - index) * factor)));
+    zoomTo(...wheelRange(...shared, index, event.deltaY < 0 ? 0.7 : 1 / 0.7, dates.length));
   }, { passive: false });
 }
 
@@ -180,12 +179,13 @@ function showMessage(text) {
   $('egilim-icerik').hidden = Boolean(text);
 }
 
-/** Seçili şirketin oran geçmişi; aynı şirkette yıllık/çeyreklik değişince yeniden istenmez. */
+/** Seçili şirketin oran geçmişi; aynı şirkette yıllık/çeyreklik değişince yeniden istenmez, gün değişince yenilenir. */
 export async function loadTrends() {
   const { symbol } = state;
   $('finansal-egilim').hidden = false;
-  if (view.symbol === symbol && view.history) return;
-  view.symbol = symbol;
+  const day = new Date().toDateString();
+  if (view.symbol === symbol && (view.loading || (view.history && view.day === day))) return;
+  Object.assign(view, { symbol, day, loading: true });
   view.history = null;
   view.zoom = null;
   showMessage('Oran geçmişi yükleniyor… (ilk açılışta uzun sürebilir)');
@@ -202,8 +202,9 @@ export async function loadTrends() {
     render();
   } catch (error) {
     if (view.symbol !== symbol) return;
-    view.symbol = null; // sonraki açılışta yeniden denensin
-    showMessage('Oran geçmişi alınamadı: ' + error.message);
+    showMessage('Oran geçmişi alınamadı: ' + error.message); // geçmiş boş kaldığı için sonraki açılışta yeniden denenir
+  } finally {
+    if (view.symbol === symbol) view.loading = false;
   }
 }
 

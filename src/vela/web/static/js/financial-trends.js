@@ -56,6 +56,15 @@ export function visibleRange(dates, rangeKey, zoom, panel) {
   return [Math.max(0, start), end < 0 ? dates.length - 1 : end];
 }
 
+/**
+ * Tekerlekle yakınlaştırma: ortak aralık (`from`–`to` dizinleri) imlecin gününe göre `factor` katına iner ya da çıkar.
+ * Panelin kendi aralığı kullanılmaz: çeyreklik paneller hep en az 2 yıl gösterdiği için aralık geçmişe kayardı.
+ */
+export function wheelRange(from, to, index, factor, count) {
+  const anchor = Math.max(from, Math.min(to, index));
+  return [Math.max(0, Math.round(anchor - (anchor - from) * factor)), Math.min(count - 1, Math.round(anchor + (to - anchor) * factor))];
+}
+
 /** Son 10 yılın ortancası, orta yarısı ve bugünkü değerden düşük günlerin yüzdesi; değer yoksa null. */
 export function longTermStats(dates, values, now) {
   const start = Math.max(0, dates.findIndex((day) => day >= monthsBefore(dates.at(-1), MEDIAN_MONTHS)));
@@ -118,15 +127,16 @@ export function linePath(values, y) {
 
 /**
  * Panelin SVG'si ve kesilen tepe değeri. `data`: gösterilen aralıktaki diziler; `stats`: longTermStats (oranlarda).
- * PEG ve F/K kâr sıfıra yaklaşınca binlere çıkar: tepe %95'lik değere göre kesilir, `clipped` gerçek tepeyi verir.
+ * PEG ve F/K kâr sıfıra yaklaşınca binlere çıkar: tepe %90'lık değerin 1,5 katında kesilir, `clipped` gerçek tepeyi verir.
  */
 export function panelSvg(panel, dates, data, stats, divisor = 1) {
   const scaled = panel.amount ? data.map((values) => values.map((v) => (v === null ? null : v / divisor))) : data;
   const all = sortedValues(scaled.flat());
   if (!all.length) return null;
   const peak = all.at(-1);
-  const clip = panel.single && peak > 2.2 * quantile(all, 0.9);
-  const top = Math.max(clip ? quantile(all, 0.95) * 1.15 : peak, panel.single && stats ? stats.median : -Infinity);
+  const usual = quantile(all, 0.9);
+  const clip = panel.single && usual > 0 && peak > 2.2 * usual;
+  const top = Math.max(clip ? usual * 1.5 : peak, panel.single && stats ? stats.median : -Infinity);
   const bottom = panel.single ? Math.min(all[0], stats ? stats.median : Infinity) : Math.min(0, all[0]);
   const ticks = axisTicks(bottom, top, 4, !panel.single);
   const low = ticks[0];
@@ -155,5 +165,5 @@ export function panelSvg(panel, dates, data, stats, divisor = 1) {
   });
   parts.push(`<rect class="secim" y="${MARGIN.top}" height="${plotHeight}" width="0"/>`
     + `<line class="imlec" y1="${MARGIN.top}" y2="${HEIGHT - MARGIN.bottom}" visibility="hidden"/></svg>`);
-  return { svg: parts.join(''), clipped: clip ? peak : null };
+  return { svg: parts.join(''), clipped: high < peak ? peak : null };
 }
