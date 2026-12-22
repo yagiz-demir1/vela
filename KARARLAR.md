@@ -481,3 +481,9 @@ Gözlemler:
 - Buluttaki sürüm, programın gördüğünden eskiyse yazma 'sifirlandi' döner (hesap yeniden açılmış ya da veritabanı yedekten dönmüş). 5. adımda program `veri/esitleme.json`'u hesap kimliğine bağlar ve hem hesap değişince hem bu yanıtta sıfırlar; yoksa kayıt sonsuza dek beklerdi.
 - Çalıştırılmış SQL dosyası değiştirilmez, `002_…sql` eklenir.
 - 5. adım için: programın kullandığı metin biçimi (`records._text`) gönderilir, yoksa boyut ölçüsü tutmaz; Postgres'in okuyamadığı karakter (`\u0000`) taşıyan kayıt 'reddedildi' döner ve kullanıcıya adıyla gösterilir.
+
+## 22.12: Oturum sadece Windows'ta ve şifreli saklanır (G-942)
+
+- Saklanan tek şey yenileme jetonudur; Windows'un kullanıcıya bağlı şifrelemesiyle (DPAPI) yazılır, yeni kütüphane gerekmez. Mac/Linux'ta (sadece kaynaktan çalışır) dosyaya yazılmaz, her açılışta giriş gerekir. Neden: düz metin jeton, dosyayı okuyan herkese hesabı açar.
+- Sunucuya ulaşılamaması çıkış sayılmaz; oturum sadece sunucu jetonu açıkça reddederse biter.
+- Hesap silmek şifreyi yeniden ister.

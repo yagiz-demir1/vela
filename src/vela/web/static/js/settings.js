@@ -7,6 +7,7 @@ import {
 } from './api.js';
 import { ZONES, clockSettings, formatMoment, setClockSettings } from './clock.js';
 import { THEMES, setTheme, themeChoice } from './theme.js';
+import { openAccountSection, refreshAccount, setupAccount } from './account.js';
 import { setupStartScreenSettings } from './start-screen.js';
 import { LANGUAGES, languageChoice, setLanguage } from './i18n.js';
 
@@ -368,7 +369,9 @@ function showSection(name) {
     showErrorCount();
     refreshBackups();
     refreshSearchBudget(false);
+    refreshAccount();
   }
+  if (name === 'hesap') openAccountSection();
   if (name === 'arama') refreshSearchBudget();
   if (name === 'veri') refreshDataState();
   if (name === 'hatalar') refreshErrors();
@@ -399,6 +402,7 @@ export function setupSettings() {
   setupBackup();
   setupSearchBudget();
   setupDataKey();
+  setupAccount(); // G-942
   $('ayarlar').addEventListener('click', () => openSettings());
   for (const row of document.querySelectorAll('#ayarlar-liste .ayar-oge[data-bolum]')) {
     row.addEventListener('click', () => showSection(row.dataset.bolum));
