@@ -74,6 +74,7 @@ from vela.web.compare_api import register_compare_routes
 from vela.web.custom_indicators_api import register_custom_indicator_routes
 from vela.web.data_refresh_api import register_data_refresh_routes
 from vela.web.factor_api import register_factor_routes
+from vela.web.score_api import register_score_routes
 from vela.web.forward_api import register_forward_routes
 from vela.web.guide_api import register_guide_routes
 from vela.web.health_api import register_health_routes
@@ -470,6 +471,8 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
                            last_period=lambda symbol, day: fundamentals_pit.last_period(symbol, day, fundamentals_cache),
                            ratio_inputs=lambda symbol, frame, ratio: fundamentals_pit.ratio_inputs(  # G-871
                                symbol, frame, ratio, fundamentals_cache, _catalog_currency(symbol)))  # G-390: finansal orana göre sıralanan hisse portföyü
+    register_score_routes(app, read_daily=read_daily, check_own_page=check_own_page,
+                          prefetch=prefetch_daily)  # G-931: teknik temel puanlama
     register_history_routes(app, results_db=results_db, check_own_page=check_own_page)
     register_quote_routes(app, read_daily=read_daily, prefetch=prefetch_daily)
     register_market_routes(app, read_daily=read_daily, prefetch=prefetch_daily)  # 06.12: piyasa özeti

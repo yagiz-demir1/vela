@@ -38,7 +38,8 @@ def fake_source(ticker: str, start, end) -> pd.DataFrame:
     high = np.maximum(open_, close) * (1 + rng.uniform(0, 0.01, len(index)))
     low = np.minimum(open_, close) * (1 - rng.uniform(0, 0.01, len(index)))
     volume = rng.integers(1_000_000, 20_000_000, len(index)).astype(float)
-    return pd.DataFrame({"open": open_, "high": high, "low": low, "close": close, "volume": volume}, index=index)
+    return pd.DataFrame({"open": open_, "high": high, "low": low, "close": close, "volume": volume,
+                         "raw_close": close}, index=index)  # ham kapanış: F/K, PD/DD (piyasa değeri) için
 
 
 def fake_hourly_source(ticker: str) -> pd.DataFrame:
@@ -257,6 +258,9 @@ def fake_pit_source(ticker: str, first: bool) -> tuple[dict, list]:
         if key in tables and "Net Income" in tables[key].index:
             tables[key] = tables[key].copy()
             tables[key].loc["Net Income"] *= scale
+    for key in ("balance_annual", "balance_quarterly"):  # G-931: pay sayısı → piyasa değeri, F/K, PD/DD
+        tables[key] = tables[key].copy()
+        tables[key].loc["Ordinary Shares Number"] = 1.38e9
     return tables, []
 
 
