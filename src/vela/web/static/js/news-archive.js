@@ -11,12 +11,9 @@ import { $, element, setBoxStatus } from './dom.js';
 import { bindPageButton, showPage } from './pages.js';
 import { newsTime } from './news.js';
 import { isoDay } from './format.js';
+import { ARCHIVE_MISSING, dataKeyButton } from './data-key.js';
 
 const STEP = 500;
-const MISSING = {
-  anahtar: 'Haber arşivi yok: veri anahtarı yok (anahtarlar.env → VELA_VERI_ANAHTARI). Arşiv gizli veri deposundan iner.',
-  inmedi: 'Haber arşivi henüz inmedi. "Arşivi güncelle"ye bas ya da biraz sonra yeniden aç.',
-};
 const page = { request: 0, shown: 0, filled: false, period: 'day', summaryRequest: 0 };
 const SVG = 'http://www.w3.org/2000/svg';
 const OTHER_TYPES = '_diger_turler';
@@ -222,7 +219,11 @@ async function load({ more = false } = {}) {
     if (data.wide_orgs) $('haber-arsivi-genis-etiket').querySelector('span').textContent = `En az ${data.wide_orgs} kuruluş`;
     const body = $('haber-arsivi-tablosu').querySelector('tbody');
     page.shown = (more ? page.shown : 0) + data.rows.length; // "Daha eski başlıklar": sonraki sayfa alta eklenir
-    if (data.missing) body.replaceChildren(message(MISSING[data.missing] ?? data.missing));
+    if (data.missing) {
+      const row = message(ARCHIVE_MISSING[data.missing] ?? data.missing);
+      if (data.missing === 'anahtar') row.firstChild.append(' ', dataKeyButton(() => load()));
+      body.replaceChildren(row);
+    }
     else if (more) body.append(...data.rows.map(archiveRow));
     else if (data.rows.length) body.replaceChildren(...data.rows.map(archiveRow));
     else body.replaceChildren(message('Bu süzgeçle başlık yok.'));
