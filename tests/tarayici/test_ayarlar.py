@@ -318,3 +318,13 @@ def test_data_key_is_pasted_checked_and_deleted_in_settings(app, monkeypatch):
     assert "VELA_VERI_ANAHTARI" not in Path(os.environ["VELA_ANAHTAR_DOSYASI"]).read_text(encoding="utf-8")
     # yanlış anahtarın 400 cevabı beklenen (ağ kaydı ve konsol); başka sorun olmamalı
     assert [p for p in app.problems if "/api/veri-anahtari" not in p and "400 (Bad Request)" not in p] == []
+
+
+def test_problem_report_is_saved_with_one_click(app):
+    """G-919: kayıtlı hata olmasa da rapor kaydedilir; dosyanın yeri ekranda yazar."""
+    app.open("#AAPL/1d")
+    app.page.click("#ayarlar")
+    open_section(app, "hatalar")
+    app.page.click("#ayarlar-hata-rapor")
+    app.page.wait_for_function("() => document.getElementById('ayarlar-hata-durum').innerText.includes('sorun-raporu.txt')")
+    assert app.problems == []

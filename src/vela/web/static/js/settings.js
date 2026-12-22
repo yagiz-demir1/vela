@@ -3,7 +3,7 @@
 import { $ } from './dom.js';
 import {
   checkForUpdate, clearErrorLog, createBackup, deleteDataKey, fetchBackups, fetchDataRefresh, fetchErrorLog, fetchErrorText, fetchSearchBudget, fetchVersion, saveSearchLimit,
-  openBackupFolder, openErrorFolder, restoreBackup, saveDataKey, startDataRefresh, uploadBackup,
+  openBackupFolder, openErrorFolder, restoreBackup, saveDataKey, saveProblemReport, startDataRefresh, uploadBackup,
 } from './api.js';
 import { ZONES, clockSettings, formatMoment, setClockSettings } from './clock.js';
 import { THEMES, setTheme, themeChoice } from './theme.js';
@@ -159,6 +159,10 @@ function setupErrorLog() {
       window.getSelection().addRange(range);
       $('ayarlar-hata-durum').textContent = 'Panoya yazılamadı; metin seçildi, Ctrl+C ile kopyala.';
     }
+  });
+  $('ayarlar-hata-rapor').addEventListener('click', () => {
+    saveProblemReport().then((answer) => { $('ayarlar-hata-durum').textContent = `Rapor kaydedildi: ${answer.dosya}`; })
+      .catch((error) => { $('ayarlar-hata-durum').textContent = error.message; });
   });
   $('ayarlar-hata-klasor').addEventListener('click', () => {
     openErrorFolder().then((answer) => { $('ayarlar-hata-durum').textContent = `Klasör açıldı: ${answer.klasor}`; })
