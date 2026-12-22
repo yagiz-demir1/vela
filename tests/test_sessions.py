@@ -8,7 +8,7 @@ from vela.engine.backtest import run_backtest
 from vela.engine.sessions import daily_result, day_trades, half_days, held_days, usable_opens
 from vela.research.evaluate import evaluate_candidate
 from vela.strategies.python_strategy import compile_strategy, lookahead_dates
-from vela.strategies.sandbox import run_strategy_code, run_strategy_code_grid, run_strategy_code_many
+from vela.strategies.sandbox import run_strategy_code, run_strategy_code_many
 from vela.ui.workshop import trade_list
 from vela.web.assumptions import Assumptions
 from vela.web.portfolio_measure import evaluate_universe
@@ -169,8 +169,7 @@ def test_wrong_timing_and_wrong_return_have_clear_messages():
 
 def test_only_callers_that_measure_the_timing_can_run_it():
     prices = noisy(120)
-    for call in (lambda: run_strategy_code(GAP, prices), lambda: run_strategy_code_many(GAP, {"A": prices}),
-                 lambda: run_strategy_code_grid(GAP, prices, [{"d": 0.01}])):
+    for call in (lambda: run_strategy_code(GAP, prices), lambda: run_strategy_code_many(GAP, {"A": prices})):
         with pytest.raises(ValueError, match="açılış fiyatıyla işlem yapıyor"):
             call()
     run = run_strategy_code(GAP, prices, timings=("kapanis", "gun_ici"))

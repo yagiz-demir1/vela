@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from vela.strategies.sandbox import run_indicator_code, run_strategy_code, run_strategy_code_grid, run_strategy_code_many
+from vela.strategies.sandbox import run_indicator_code, run_strategy_code, run_strategy_code_many
 
 LIMIT_MB = 1024
 HEAD = 'import numpy as np\n@strateji(ad="Bellek", parametreler={"n": 1})\ndef b(f, g, p):\n'
@@ -24,7 +24,6 @@ def prices():
 RUNNERS = {
     "tek": lambda code, prices: run_strategy_code(code, prices, timeout=60, memory_mb=LIMIT_MB),
     "evren": lambda code, prices: run_strategy_code_many(code, {"A": prices}, timeout=60, memory_mb=LIMIT_MB),
-    "izgara": lambda code, prices: run_strategy_code_grid(code, prices, [{"n": 1}], timeout=60, memory_mb=LIMIT_MB),
 }
 
 

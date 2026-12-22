@@ -172,7 +172,7 @@ def test_single_test_ignores_limits_elsewhere(client):
     assert not any("tavan" in note for note in limited["notes"])
 
 
-def test_batch_and_sweep_apply_limits(client):
+def test_batch_applies_limits(client):
     body = {"code": CHASE, "universe": "BIST30", "cost_bps": 10, "assumptions": {"limits": "market"}}
     response = client.post("/api/strategy/batch", json=body, headers=OWN)
     assert response.status_code == 200, response.text
@@ -180,11 +180,6 @@ def test_batch_and_sweep_apply_limits(client):
     row = next(row for row in result["rows"] if row["symbol"] == "GARAN.IS")
     assert row["sharpe"] == pytest.approx(expected_sharpe("GARAN.IS", True))
     assert any("Tavan/taban" in note for note in result["notes"])
-
-    body = {"code": CHASE, "symbol": "GARAN.IS", "grid": {"esik": [1.09]}, "cost_bps": 10, "assumptions": {"limits": "market"}}
-    response = client.post("/api/strategy/sweep", json=body, headers=OWN)
-    assert response.status_code == 200, response.text
-    assert response.json()["best"]["sharpe"] == pytest.approx(expected_sharpe("GARAN.IS", True))
 
 
 def test_portfolio_summary_applies_limits(client):

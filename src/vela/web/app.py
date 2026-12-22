@@ -14,7 +14,6 @@ Yeni arayüz (tarayıcıda çalışan sayfa, `static/`) veriyi buradan JSON olar
 - `/api/strategies...`: kayıtlı Python stratejileri (G-103, `strategies_api.py`).
 - `POST /api/strategy/batch`: Python stratejisini bir listenin bütün sembollerinde test eder (G-108, `batch_api.py`).
 - `POST /api/strategy/compare`: birkaç strateji ve al-tut seçili sembolde yan yana (07.12, `compare_api.py`).
-- `POST /api/strategy/sweep`: Python stratejisinin parametre taraması (G-112, `sweep_api.py`).
 - `GET /api/quotes`: izleme listesi için son kapanış ve günlük değişim (G-114, `quotes_api.py`).
 - `/api/alarms...`: fiyat, koşul ve strateji alarmları (06.12, `alarms_api.py`).
 - `GET /api/forward`: ileri test günlüğü özeti (06.12, `forward_api.py`).
@@ -95,7 +94,6 @@ from vela.web.scorecard_api import register_scorecard_routes, workspace_chain_ro
 from vela.web.status_api import register_status_routes
 from vela.web.strategies_api import register_strategy_routes
 from vela.web.strategy_test_api import StrategyTest, register_strategy_test_routes
-from vela.web.sweep_api import register_sweep_routes
 from vela.web.ui_settings_api import register_ui_settings_routes
 from vela.web.version import installed_version
 
@@ -468,7 +466,6 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
                             run_single=lambda request, payload: strategy_test(request, StrategyTest(**payload)))
     register_batch_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page,
                           runner=research_runner, prefetch=prefetch_daily)
-    register_sweep_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page)
     register_portfolio_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page,
                               runner=research_runner, prefetch=prefetch_daily)  # 07.12: portföy testi ve korelasyon
     register_factor_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page,

@@ -1,6 +1,5 @@
 """Korumalı strateji çalıştırma ortamı (sandbox) testleri (G-093)."""
 
-import sys
 import numpy as np
 import pandas as pd
 import pytest
@@ -128,59 +127,6 @@ def h(f, g, p):
 
     res = sandbox.run_strategy_code(code_err, df)
     assert res["name"] == "Hata"
-
-
-# --- G-112: parametre ızgarası ----------------------------------------------------------------------
-
-GRID_CODE = ('@strateji(ad="Kesişim", parametreler={"hizli": 5, "yavas": 20})\ndef k(f, g, p):\n'
-             '    return g.sma(p.hizli) > g.sma(p.yavas), g.sma(p.hizli) < g.sma(p.yavas)\n')
-
-
-def _grid_prices(n=300):
-    import numpy as np
-    index = pd.bdate_range("2020-01-01", periods=n)
-    close = pd.Series(100 + 10 * np.sin(np.arange(n) / 9.0) + np.arange(n) * 0.05, index=index)
-    return pd.DataFrame({"open": close, "high": close + 1, "low": close - 1, "close": close, "volume": 1000.0})
-
-
-def test_grid_runs_every_combination_in_order():
-    prices = _grid_prices()
-    combos = [{"hizli": 5, "yavas": 20}, {"hizli": 10}, {}]
-    out = sandbox.run_strategy_code_grid(GRID_CODE, prices, combos)
-    assert out["name"] == "Kesişim" and out["direction"] == "uzun" and out["params"] == {"hizli": 5, "yavas": 20}
-    assert [r["params"] for r in out["results"]] == [{"hizli": 5, "yavas": 20}, {"hizli": 10, "yavas": 20},
-                                                      {"hizli": 5, "yavas": 20}]
-    assert all(r["error"] is None and len(r["positions"]) == len(prices) for r in out["results"])
-    single = sandbox.run_strategy_code(GRID_CODE, prices, params={"hizli": 10})
-    pd.testing.assert_series_equal(out["results"][1]["positions"], single["positions"])
-    assert not out["results"][0]["positions"].equals(out["results"][1]["positions"])  # parametre sonucu değiştirir
-    assert list(out["lookahead"]) == []
-
-
-def test_grid_keeps_going_when_one_combination_fails():
-    out = sandbox.run_strategy_code_grid(GRID_CODE, _grid_prices(), [{"hizli": 0}, {"hizli": 5}])
-    assert out["results"][0]["positions"] is None and out["results"][0]["error"]
-    assert out["results"][1]["error"] is None
-
-
-def test_grid_rejects_unknown_parameters_empty_grids_and_bad_code():
-    prices = _grid_prices()
-    with pytest.raises(ValueError, match="'yok' adında parametre yok; tanımlı parametreler: hizli, yavas"):
-        sandbox.run_strategy_code_grid(GRID_CODE, prices, [{"yok": 1}])
-    with pytest.raises(ValueError, match="En az bir parametre kombinasyonu"):
-        sandbox.run_strategy_code_grid(GRID_CODE, prices, [])
-    with pytest.raises(ValueError, match="hiçbir kombinasyonda çalışmadı"):
-        sandbox.run_strategy_code_grid(GRID_CODE, prices, [{"hizli": 0}, {"yavas": 0}])
-    with pytest.raises(ValueError, match="İzin verilmeyen içe aktarma: os"):
-        sandbox.run_strategy_code_grid("import os\n" + GRID_CODE, prices, [{}])
-
-
-def test_grid_reports_lookahead():
-    code = ('@strateji(ad="Yarın", parametreler={"n": 1})\ndef y(f, g, p):\n'
-            '    return f.close.shift(-p.n) > f.close, f.close.shift(-p.n) < f.close\n')
-    out = sandbox.run_strategy_code_grid(code, _grid_prices(), [{"n": 1}])
-    assert len(out["lookahead"]) > 0
-
 
 
 # --- Hazır bekleyen süreç (G-182) ---------------------------------------------------------------------------------

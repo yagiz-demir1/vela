@@ -355,8 +355,7 @@ def test_assumptions_dialog_cancel_and_invalid_value(app):
 
 
 # G-116/G-138/G-241 parametre taraması sekmesinin testleri G-844 (Yağız 19.12) ile kalktı: sekme kaldırıldı;
-# ısı haritası ve sağlam bölge Parametre aramada (tests/tarayici/test_parametre_arama.py). Sunucu yolu
-# /api/strategy/sweep ve testleri (tests/test_sweep_route.py ...) duruyor.
+# ısı haritası ve sağlam bölge Parametre aramada (tests/tarayici/test_parametre_arama.py). Sunucu yolu G-1001 ile silindi.
 
 
 def write_inflation(monthly: float = 0.03) -> None:

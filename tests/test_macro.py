@@ -162,3 +162,55 @@ def test_parse_fred_csv_success_and_errors():
         macro.parse_fred_csv("invalid,header\n1,2\n", lag_days=0)
 
 
+
+
+# --- G-1000: seri dosyaları değişmedikçe bellekten okunur ---
+
+def _count_file_reads(monkeypatch) -> list[str]:
+    reads = []
+    original = pd.read_csv
+
+    def counting(path, *args, **kwargs):
+        reads.append(Path(path).name)
+        return original(path, *args, **kwargs)
+
+    monkeypatch.setattr(macro.pd, "read_csv", counting)
+    return reads
+
+
+def _one_row(value: float) -> pd.DataFrame:
+    return pd.DataFrame({"period": pd.to_datetime(["2024-01-01"]), "value": [value],
+                         "published": pd.to_datetime(["2024-02-03"])})
+
+
+def test_unchanged_series_file_is_read_once(macro_dir, monkeypatch):
+    for name in ("seri_bir", "seri_iki"):
+        macro.save_series(name, _one_row(10.0))
+    (macro_dir / "seriler.csv").write_text(
+        "name,title,unit,frequency,source\nseri_bir,Bir,endeks,aylık,x\nseri_iki,İki,endeks,aylık,x\n", encoding="utf-8")
+    first = macro.list_series()
+    reads = _count_file_reads(monkeypatch)
+    assert macro.list_series() == first
+    assert reads == ["seriler.csv"]
+
+
+def test_rewritten_series_file_is_read_again(macro_dir):
+    macro.save_series("seri_bir", _one_row(10.0))
+    assert macro.load_series("seri_bir")["value"].tolist() == [10.0]
+    macro.save_series("seri_bir", _one_row(20.0))  # aynı boyutta yeni dosya
+    assert macro.load_series("seri_bir")["value"].tolist() == [20.0]
+
+
+def test_changing_the_loaded_table_does_not_change_the_next_read(macro_dir):
+    macro.save_series("seri_bir", _one_row(10.0))
+    loaded = macro.load_series("seri_bir")
+    loaded.loc[0, "value"] = -1.0
+    assert macro.load_series("seri_bir")["value"].tolist() == [10.0]
+
+
+def test_removed_series_file_is_not_served_from_memory(macro_dir):
+    macro.save_series("seri_bir", _one_row(10.0))
+    macro.load_series("seri_bir")
+    (macro_dir / "seri_bir.csv").unlink()
+    with pytest.raises(KeyError):
+        macro.load_series("seri_bir")

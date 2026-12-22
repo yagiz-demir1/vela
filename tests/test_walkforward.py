@@ -51,3 +51,11 @@ def test_no_lookahead_test_uses_real_prices():
     assert not pd.isna(close).any()
 
 
+def test_splits_step_and_anchored_mode():
+    dates = pd.bdate_range("2015-01-01", "2022-12-31")
+    rolling = walk_forward_splits(dates, train_years=2, test_years=2, step_years=2)
+    assert [(tr[0].year, tr[-1].year, te[0].year, te[-1].year) for tr, te in rolling] == [
+        (2015, 2016, 2017, 2018), (2017, 2018, 2019, 2020), (2019, 2020, 2021, 2022)]
+    anchored = walk_forward_splits(dates, train_years=3, test_years=1, anchored=True)
+    assert [(tr[0].year, tr[-1].year, te[0].year) for tr, te in anchored] == [
+        (2015, 2017, 2018), (2015, 2018, 2019), (2015, 2019, 2020), (2015, 2020, 2021), (2015, 2021, 2022)]
