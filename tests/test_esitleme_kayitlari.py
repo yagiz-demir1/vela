@@ -1,4 +1,4 @@
-"""G-923: yerel kayıt katmanı. Değişen kayıtlar bulunur, buluttan gelenler uygulanır; ağ yoktur."""
+"""G-940: yerel kayıt katmanı. Değişen kayıtlar bulunur, buluttan gelenler uygulanır; ağ yoktur."""
 
 import json
 import os

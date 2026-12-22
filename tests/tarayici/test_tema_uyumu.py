@@ -47,7 +47,7 @@ CONTRAST = """(args) => {
 
 def set_theme(app, theme, address=""):
     # Kullanıcı gibi: tema açık sayfada seçilir, sonra sayfa yenilenir (ilk çizim temayı okur). Sayfa yüklenmeden
-    # araya yazılan değer sayılmaz: `kalici.js` onu görmez ve dosyadaki kayıtlı tema geçerli olur (G-923).
+    # araya yazılan değer sayılmaz: `kalici.js` onu görmez ve dosyadaki kayıtlı tema geçerli olur (G-940).
     app.open(address)
     app.page.evaluate("(theme) => localStorage.setItem('vela.tema', theme)", theme)
     app.page.reload()

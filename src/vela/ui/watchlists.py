@@ -67,7 +67,7 @@ def save_watchlist(name: str, symbols: list[str]) -> None:
         raise ValueError(f"Sembol listesinde olmayan semboller: {', '.join(unknown)}")
     with LOCK:
         lists = _read_user_lists()
-        # Sembol tablosunda olmayan eski üyeler sayfada görünmez; kaydedince kaybolmasınlar (G-923: liste daha yeni
+        # Sembol tablosunda olmayan eski üyeler sayfada görünmez; kaydedince kaybolmasınlar (G-940: liste daha yeni
         # sembolleri tanıyan bir bilgisayardan gelmiş olabilir).
         hidden = [symbol for symbol in lists.get(name, []) if symbol not in known]
         lists[name] = [*symbols, *hidden]

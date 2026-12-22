@@ -44,7 +44,7 @@ def test_settings_from_an_older_browser_session_are_uploaded(app):
 
 
 def test_setting_from_another_computer_replaces_the_browser_value(app):
-    # G-923: eşitlemeyle gelen ayar tarayıcıdaki eski değeri yener; sonra kullanıcının değişikliği yine geçerlidir.
+    # G-940: eşitlemeyle gelen ayar tarayıcıdaki eski değeri yener; sonra kullanıcının değişikliği yine geçerlidir.
     from vela.sync.records import RemoteRecord, apply_remote, mark_synced, pending_changes
 
     app.open()
@@ -65,7 +65,7 @@ def test_setting_from_another_computer_replaces_the_browser_value(app):
 
 
 def test_second_window_with_old_values_does_not_undo_a_newer_setting(app):
-    # G-923: ayrı tarayıcı saklaması olan ikinci pencere (ör. Vela.exe ve Chrome birlikte açık).
+    # G-940: ayrı tarayıcı saklaması olan ikinci pencere (ör. Vela.exe ve Chrome birlikte açık).
     def settings():
         return json.loads(Path(os.environ["VELA_ARAYUZ_AYAR_DOSYASI"]).read_text(encoding="utf-8"))
 

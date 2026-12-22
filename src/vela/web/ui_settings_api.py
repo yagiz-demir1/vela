@@ -7,7 +7,7 @@ için ayrıca kod gerekmez. Dosya: `veri/arayuz_ayarlari.json` (masaüstünde `%
 
 - `GET /api/arayuz-ayarlari` → `{"ayarlar": {anahtar: metin}}`; dosya yoksa ya da bozuksa boş.
 - `PUT` (ya da sayfa kapanırken `navigator.sendBeacon` için `POST`) `{"degisen": {anahtar: metin ya da null}}`: sadece
-  değişen anahtarları yazar (null: siler). Sayfa bunu kullanır (G-923): eski değerlerle açık kalmış ikinci bir pencere ya
+  değişen anahtarları yazar (null: siler). Sayfa bunu kullanır (G-940): eski değerlerle açık kalmış ikinci bir pencere ya
   da eşitlemeyle gelen ayar, başka bir ayar değişince ezilmesin. Dosya yoksa ya da okunamıyorsa hiçbir şey yazılmaz, yanıtta
   `"eksik": true` döner ve sayfa tam listeyi gönderir. `{"ayarlar": {...}}` tam listeyi yazar;
   listede olmayan anahtar silinir. Sadece kendi sayfamızdan; `vela.` dışı ve metin olmayan değerler atlanır.

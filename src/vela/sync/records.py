@@ -1,4 +1,4 @@
-"""Yerel kayıt katmanı (G-923): bilgisayardaki dosyaları eşitlenebilir tek tek kayıtlar olarak gösterir. Ağa çıkmaz.
+"""Yerel kayıt katmanı (G-940): bilgisayardaki dosyaları eşitlenebilir tek tek kayıtlar olarak gösterir. Ağa çıkmaz.
 
 Kayıt = (tür, anahtar) → değer:
 

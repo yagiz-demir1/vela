@@ -1,4 +1,4 @@
-"""Kullanıcının sildiği kayıtların listesi (G-923): `veri/silinenler.json`, `{tür: [anahtar, …]}`.
+"""Kullanıcının sildiği kayıtların listesi (G-940): `veri/silinenler.json`, `{tür: [anahtar, …]}`.
 
 Neden: eşitleme, bir kaydın dosyada olmamasından silindiğini çıkaramaz. Dosya kaybolduysa ya da bozulup yeniden
 oluştuysa öbür kayıtlar da yoktur; silinmiş sayılsalar buluttan ve diğer bilgisayarlardan da silinirlerdi. Bu yüzden

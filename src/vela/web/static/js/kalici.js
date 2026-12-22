@@ -2,7 +2,7 @@
 // çalışır: diğer betikler localStorage'ı okumadan önce eksik `vela.*` anahtarları bilgisayardaki dosyadan
 // (`/api/arayuz-ayarlari`) doldurulur. Sonra her `vela.*` setItem/removeItem dosyaya da yazılır.
 // Neden: Vela.exe'nin penceresi gizli moddaydı, localStorage her kapanışta siliniyordu.
-// Kural (G-923): dosyaya henüz ulaşmamış değişiklikte (SENT_KEY'deki anahtarlar) tarayıcı, diğer her şeyde dosya
+// Kural (G-940): dosyaya henüz ulaşmamış değişiklikte (SENT_KEY'deki anahtarlar) tarayıcı, diğer her şeyde dosya
 // geçerlidir; böylece başka pencerede ya da bilgisayarda değişen ayar eski değerle ezilmez. Tarayıcı ilk kez
 // eşitleniyorsa ya da dosya boşsa tarayıcıdaki değer önce gelir, dosya sadece eksikleri doldurur. Yeni bir ayar için
 // kod gerekmez: anahtar "vela." ile başlasın, değer metin olsun. localStorage.clear() dosyaya yansımaz.
