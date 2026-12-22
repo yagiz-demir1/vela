@@ -38,10 +38,21 @@ def _prices(path: str, stamp: float) -> dict[str, float]:
     return {f"{period:%Y-%m}": float(value) for period, value in zip(frame["period"], frame["value"], strict=True)}
 
 
-def _index() -> dict[str, float]:
-    path = macro.default_macro_dir() / f"{SERIES}.csv"
+def version() -> tuple[str, float]:
+    """Endeks dosyası ve değişme zamanı (dosya yoksa 0): çevrilmiş rakamı saklayan kod dosya değişince yenisini hesaplar."""
+    path = str(macro.default_macro_dir() / f"{SERIES}.csv")
     try:
-        return _prices(str(path), os.stat(path).st_mtime)
+        return path, os.stat(path).st_mtime
+    except OSError:
+        return path, 0.0
+
+
+def _index() -> dict[str, float]:
+    path, stamp = version()
+    if not stamp:
+        return {}
+    try:
+        return _prices(path, stamp)
     except (OSError, KeyError, ValueError):
         return {}
 

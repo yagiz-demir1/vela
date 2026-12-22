@@ -6558,3 +6558,15 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Kapsam dışı:** Sigortaların faktör sıralamasında ayrılması (listede 3 şirket).
 
 **Örnek girdi → çıktı:** THYAO son 12 ay satış büyümesi %40,9 → %7,6.
+
+## [x] G-1002: Finansal oranların dönem özetleri bellekte (6. sadeleştirme ve hız turu, 3. parça)
+
+**Hedef:** Puanlama, faktör testi ve toplu test, hisse başına dönem özetlerini her istekte baştan hesaplamaz; sonuç değişmez.
+
+**Bitme şartı (test):** `tests/test_oran_bellegi.py`
+- Aynı kayıtla ikinci istek dönem özeti hesaplamaz; yeni fiyatla oranlar yeni çıkar.
+- Düzeltilen kayıt, yeni TÜFE dosyası ve arındırma ayarı eski özeti kullanmaz.
+
+**Dokunulacak dosyalar:** `src/vela/data/fundamentals_pit.py`, `src/vela/data/money_month.py`, testler
+
+**Kapsam dışı:** Oranların tanımı.
