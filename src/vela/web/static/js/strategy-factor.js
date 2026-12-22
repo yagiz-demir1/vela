@@ -2,6 +2,8 @@
 // en iyi ve en kötü N hisse eşit ağırlıkla tutulur, dönem başında yeniden dengelenir (POST /api/strategy/factor).
 // Sonuç: en iyi N, en kötü N, listenin eşit ağırlıklısı ve piyasa endeksi; dönemlerin kaçında en iyi N kazandı,
 // son dengelemede seçilenler. Araştırma aracı: emir göndermez, pozisyon tutmaz.
+// G-930 (Yağız 22.12): sayfa üç sekme: Bugünkü sıralama | Teknik temel puanlama | Portföy testi. Öğenin görüneceği
+// sekmeler HTML'de `data-faktor-gorunum`da yazar; liste, oran, yön ve N iki kenardaki sekmede ortaktır.
 
 import { createChart, LineSeries } from '../vendor/lightweight-charts.standalone.production.mjs';
 import { fetchFactorRatios, fetchUniverses, postFactorCurrent, postStrategyFactor } from './api.js';
@@ -13,6 +15,8 @@ import { getAssumptions, assumptionsLabel } from './assumptions.js';
 import { chartTheme, themedChart } from './theme.js';
 
 const SETTINGS_KEY = 'vela.faktor.ayarlar';
+const TAB_KEY = 'vela.faktor.sekme';
+const TABS = ['bugun', 'puan', 'portfoy'];
 const LINES = [
   ['best', 'En iyi N', '#26a69a', 2],
   ['worst', 'En kötü N', '#ef5350', 1],
@@ -21,10 +25,28 @@ const LINES = [
 ];
 const EVERY = { ay: 'aylık', ceyrek: 'çeyreklik', yil: 'yıllık' };
 
-const state = { getCost: () => 10, loaded: false, running: false, ratios: [], chart: null };
+const state = { getCost: () => 10, loaded: false, ratios: [], chart: null, waitingChart: null };
 
-function setStatus(text, kind) {
-  setBoxStatus('faktor-durum', text, kind);
+const setTestStatus = (text, kind) => setBoxStatus('faktor-durum', text, kind);
+const setCurrentStatus = (text, kind) => setBoxStatus('faktor-guncel-durum', text, kind);
+
+function openTab(name) {
+  document.querySelectorAll('#faktor-sekmeleri [data-faktor-sekme]').forEach((button) => {
+    const open = button.dataset.faktorSekme === name;
+    button.classList.toggle('secili', open);
+    button.setAttribute('aria-pressed', String(open));
+  });
+  document.querySelectorAll('#faktor [data-faktor-gorunum]').forEach((item) => {
+    item.hidden = !item.dataset.faktorGorunum.split(' ').includes(name);
+  });
+  try { localStorage.setItem(TAB_KEY, name); } catch { /* saklama kapalı */ }
+  if (name === 'portfoy' && state.waitingChart) renderChart(state.waitingChart);
+}
+
+function storedTab() {
+  let name = null;
+  try { name = localStorage.getItem(TAB_KEY); } catch { /* saklama kapalı */ }
+  return TABS.includes(name) ? name : TABS[0];
 }
 
 function remember() {
@@ -66,7 +88,9 @@ export async function showFactorTab() {
   try {
     [state.ratios, universes] = await Promise.all([fetchFactorRatios(), fetchUniverses()]);
   } catch (problem) {
-    setStatus(`Oranlar ya da listeler okunamadı: ${problem.message}`, 'hata');
+    for (const show of [setTestStatus, setCurrentStatus]) {
+      show(`Oranlar ya da listeler okunamadı: ${problem.message}`, 'hata');
+    }
     return;
   }
   state.loaded = true;
@@ -163,6 +187,10 @@ function renderNotes(result) {
 
 function renderChart(result) {
   const container = $('faktor-grafigi');
+  // Test sürerken başka sekmeye geçildiyse grafik 0 genişlikte çizilip döneme sığmazdı: sekme açılınca çizilir.
+  const hidden = container.closest('[data-faktor-gorunum]').hidden;
+  state.waitingChart = hidden ? result : null;
+  if (hidden) return;
   container.hidden = false;
   if (state.chart) state.chart.remove();
   const panelTheme = () => chartTheme({ background: '--panel' });
@@ -178,17 +206,16 @@ function renderChart(result) {
 }
 
 async function run() {
-  if (state.running) return;
+  if ($('faktor-test-et').disabled) return;
   if (!state.loaded) await showFactorTab();
   const form = readForm();
   if (!form.universe || !form.factor) {
-    setStatus('Bir liste ve bir oran seç.', 'hata');
+    setTestStatus('Bir liste ve bir oran seç.', 'hata');
     return;
   }
   remember();
-  state.running = true;
   $('faktor-test-et').disabled = true;
-  setStatus('Faktör testi çalışıyor… (ilk seferde hisselerin fiyat ve finansal verisi indirilir; büyük listede birkaç dakika)', 'calisiyor');
+  setTestStatus('Faktör testi çalışıyor… (ilk seferde hisselerin fiyat ve finansal verisi indirilir; büyük listede birkaç dakika)', 'calisiyor');
   try {
     const result = await postStrategyFactor({ ...form, cost_bps: state.getCost(), assumptions: getAssumptions() });
     renderSummary(result);
@@ -196,11 +223,10 @@ async function run() {
     renderLatest(result);
     renderNotes(result);
     renderChart(result);
-    setStatus(`${result.symbols} hisse, ${result.rebalances} dengeleme test edildi.`, 'tamam');
+    setTestStatus(`${result.symbols} hisse, ${result.rebalances} dengeleme test edildi.`, 'tamam');
   } catch (problem) {
-    setStatus(`Faktör testi yapılamadı: ${problem.message}`, 'hata');
+    setTestStatus(`Faktör testi yapılamadı: ${problem.message}`, 'hata');
   } finally {
-    state.running = false;
     $('faktor-test-et').disabled = false;
   }
 }
@@ -253,38 +279,40 @@ function renderCurrent(result) {
   const missing = Object.keys(result.missing ?? {});
   $('faktor-guncel-eksik').textContent = missing.length ? `Sıralanmayan ${missing.length} hisse: ${missing.join(', ')}` : '';
   $('faktor-guncel').hidden = false;
-  $('faktor-notlar').replaceChildren(...result.notes.map((text) => element('p', 'not', text)));
+  $('faktor-guncel-bos').hidden = true;
+  $('faktor-guncel-notlar').replaceChildren(...result.notes.map((text) => element('p', 'not', text)));
 }
 
 async function runCurrent() {
-  if (state.running) return;
+  if ($('faktor-guncel-et').disabled) return;
   if (!state.loaded) await showFactorTab();
   const form = readForm();
   if (!form.universe || !form.factor) {
-    setStatus('Bir liste ve bir oran seç.', 'hata');
+    setCurrentStatus('Bir liste ve bir oran seç.', 'hata');
     return;
   }
   remember();
-  state.running = true;
   $('faktor-guncel-et').disabled = true;
-  setStatus('Bugünkü sıralama hesaplanıyor… (ilk seferde hisselerin verisi indirilir)', 'calisiyor');
+  setCurrentStatus('Bugünkü sıralama hesaplanıyor… (ilk seferde hisselerin verisi indirilir)', 'calisiyor');
   try {
     const result = await postFactorCurrent({ universe: form.universe, factor: form.factor,
       direction: form.direction, n: form.n });
     renderCurrent(result);
-    setStatus(`${result.rows.length} hisse bugünkü orana göre sıralandı.`, 'tamam');
+    setCurrentStatus(`${result.rows.length} hisse bugünkü orana göre sıralandı.`, 'tamam');
   } catch (problem) {
-    setStatus(`Sıralama yapılamadı: ${problem.message}`, 'hata');
+    setCurrentStatus(`Sıralama yapılamadı: ${problem.message}`, 'hata');
   } finally {
-    state.running = false;
     $('faktor-guncel-et').disabled = false;
   }
 }
 
-// 19.12 (Yağız): sekme strateji panelinin "Diğer" menüsünden Piyasa bakışına (Tarayıcı'nın sağına) taşındı. Maliyet
-// ve varsayımlar hâlâ strateji panelinin "Test ayarları"ndan okunur (geçmiş testi için).
+// Maliyet ve varsayımlar hâlâ strateji panelinin "Test ayarları"ndan okunur (geçmiş testi için).
 export function setupFactorTab({ getCost }) {
   bindPageButton('faktor', showFactorTab);
+  document.querySelectorAll('#faktor-sekmeleri [data-faktor-sekme]').forEach((button) => {
+    button.addEventListener('click', () => openTab(button.dataset.faktorSekme));
+  });
+  openTab(storedTab());
   $('faktor-geri').addEventListener('click', () => showPage(null));
   $('faktor-guncel-et').addEventListener('click', runCurrent);
   state.getCost = getCost;

@@ -8,7 +8,8 @@ Gerçek pencere boyutu (1920x940, Windows'ta görev çubuğu ve başlıkla) kull
 
 from sayfa import GUIDE_SEEN_SCRIPT, AppPage
 
-PAGES = [("sayfa-piyasa-bakisi", s) for s in ["piyasa", "gezgin", "tarayici", "veri-sagligi"]] + \
+PAGES = [("sayfa-piyasa-bakisi", s) for s in ["piyasa", "gezgin", "veri-sagligi"]] + \
+        [("sayfa-tarama-sistemleri", s) for s in ["tarayici", "faktor"]] + \
         [("sayfa-atolye", s) for s in ["gecmis", "arastirma", "capraz", "nedensellik"]] + \
         [("sayfa-haberler", s) for s in ["takvim", "basliklar"]]
 LAST_ROWS_REACHABLE = """() => {

@@ -896,6 +896,8 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .portfoy-renk { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; }
 #portfoy-korelasyon { width: auto; align-self: flex-start; }
 .faktor-formu { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; } /* G-390 */
+.faktor-bolum { display: flex; flex-direction: column; gap: 6px; } /* G-930 */
+.faktor-puan { padding: 8px 14px; }
 #faktor-tablosu td.sol, #faktor-tablosu th:first-child { text-align: left; }
 #faktor-tablosu th, #faktor-tablosu td { padding: 5px 8px; }
 #faktor-guncel-tablosu td.sol, #faktor-guncel-tablosu th:nth-child(2) { text-align: left; } /* G-850 */
@@ -956,6 +958,11 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .ust > .dugme[id^="sayfa-"]:hover { color: var(--parlak); background: transparent; }
 .ust > .dugme[id^="sayfa-"]:focus-visible { outline: 2px solid var(--vurgu); outline-offset: -2px; border-radius: 4px; }
 .ust > .dugme[id^="sayfa-"][aria-pressed="true"] { color: var(--parlak); background: transparent; border-bottom-color: var(--vurgu); }
+@media (max-width: 1480px) { /* G-930: "Tarama sistemleri" eklenince dar pencerede ikinci satıra taşmasın */
+  .ust { column-gap: 6px; }
+  .ust .arama { flex-basis: 130px; }
+  .ust > .dugme[id^="sayfa-"], .ust .sekme { padding-inline: 7px; }
+}
 
 /* G-136: veri sağlığı sayfası */
 #saglik-durum[data-durum="hata"] { color: var(--hata-yazi); }

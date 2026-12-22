@@ -431,7 +431,8 @@ async function start() {
   setupHistoryPage(); // G-117
   bindWorkshopButton(); // 06.12: Strateji atölyesi başlığı
   bindGroupButton('haberler'); // 07.12: Haberler başlığı (ekonomik takvim)
-  bindGroupButton('piyasa'); // 08.12: Piyasa bakışı başlığı (genel bakış, tarayıcı)
+  bindGroupButton('piyasa'); // 08.12: Piyasa bakışı başlığı (genel bakış, sektör gezgini, veri sağlığı)
+  bindGroupButton('tarama'); // G-930: Tarama sistemleri başlığı (tarayıcı, faktör testleri)
   setupAlarmsPage(); // 06.12: alarmlar
   setupMarketPage({ onOpenSymbol: selectSymbol }); // 06.12: piyasa özeti
   setupHealthPage({ onOpenSymbol: selectSymbol }); // G-136: veri sağlığı
