@@ -2527,6 +2527,7 @@
     "En iyi N kazandı": "Best N won",
     "Şans olasılığı": "Chance probability",
     "Listeye yıllık fark": "Yearly gap to the list",
+    "Listeye yıllık fark ve şans aralığı 5 yıldan kısa testte hesaplanmaz.": "The yearly gap to the list and its chance range are not calculated for tests shorter than 5 years.",
     "69 puan: toplam": "69 points: total",
     "69 puan: temel (46)": "69 points: fundamental (46)",
     "69 puan: teknik (23)": "69 points: technical (23)",

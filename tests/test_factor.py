@@ -107,4 +107,11 @@ def test_yearly_edge_range_covers_zero_for_noise_and_not_for_a_steady_gain():
     assert flat["annual"] == pytest.approx(0) and flat["low"] < 0 < flat["high"]
     steady = yearly_edge(0.01 + (noise - noise.mean()) / 10, 12)
     assert steady["annual"] == pytest.approx(np.expm1(0.12)) and steady["low"] > 0
-    assert yearly_edge(noise[:23], 12) is None  # iki yıldan kısa
+    assert yearly_edge(noise[:59], 12) is None  # beş yıldan kısa: aralık güvenilir değil
+
+
+@pytest.mark.parametrize("years", [5, 14])
+def test_yearly_edge_range_excludes_zero_rarely_when_there_is_no_edge(years):
+    rng = np.random.default_rng(0)
+    ranges = [yearly_edge(rng.normal(0, 0.02, 12 * years), 12) for _ in range(1000)]
+    assert np.mean([not item["low"] < 0 < item["high"] for item in ranges]) < 0.09

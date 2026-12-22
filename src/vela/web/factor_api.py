@@ -103,6 +103,41 @@ def _score_values(part: str, history: dict[str, pd.DataFrame], members: pd.DataF
     return score_history(measures, members, catalog["sector"].reindex(members.columns), apart)[part]
 
 
+def _ratio_values(column: str, development: dict[str, pd.DataFrame], members: pd.DataFrame) -> pd.DataFrame:
+    """Sıralama günlerinde bilinen oran: son işlem gününün değeri (o gün boşsa boş kalır: zarar eden şirketin eski
+    F/K'sı taşınmaz)."""
+    values = pd.DataFrame(index=members.index, columns=members.columns, dtype=float)
+    for symbol in members.columns:
+        if column in development[symbol]:
+            series = development[symbol][column].astype(float)
+            values[symbol] = series.sort_index().reindex(members.index, method="ffill").to_numpy()
+    return values
+
+
+def _compare_periods(runs: dict[str, pd.DataFrame], edges: list, every: str) -> dict:
+    """En iyi N, dönemlerin kaçında listenin eşit ağırlıklısını geçti (şans testi: yazı-tura) ve yıllık fark (`edge`).
+
+    Yıllık farka sondaki yarım dönem girmez (son dengelemeden verinin sonuna). Dönem getirisi: bir dengelemenin sonrasından sonraki dengelemenin maliyetinden öncesine; kazanma sayısında eşit sonuç
+    (iki portföy aynıysa) sayılmaz. Yıllık fark maliyet dahildir: dengeleme sonrası sermayeler karşılaştırılır."""
+    wins = total = ties = 0
+    differences = []
+    for a, b in zip(edges[:-1], edges[1:]):
+        if b <= a:
+            continue
+        best = runs["best"]["before_trade"][b] / runs["best"]["equity"][a]
+        plain = runs["all"]["before_trade"][b] / runs["all"]["equity"][a]
+        if b != edges[-1]:
+            differences.append(np.log(runs["best"]["equity"][b] / runs["best"]["equity"][a])
+                               - np.log(runs["all"]["equity"][b] / runs["all"]["equity"][a]))
+        if np.isclose(best, plain, rtol=0, atol=1e-12):
+            ties += 1
+            continue
+        total += 1
+        wins += int(best > plain)
+    return {"count": total, "best_wins": wins, "ties": ties, "chance": binomial_chance(wins, total),
+            "edge": yearly_edge(differences, PER_YEAR[every])}
+
+
 def _bank_aware_selections(values: pd.DataFrame, members: pd.DataFrame, n: int, lower_better: bool,
                            notes: list[str]) -> pd.DataFrame:
     """Portföy testinin seçimleri: karışık BIST listesinde bankalar ayrı sıralanır ve `notes`a not eklenir."""
@@ -337,22 +372,15 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
         else:
             members = pd.DataFrame(True, index=days, columns=closes.columns)
         members &= alive
-        values = pd.DataFrame(index=days, columns=closes.columns, dtype=float)
         if body.factor in SCORES:
             values = _score_values(body.factor.removeprefix("puan_"), loaded.development, members, notes)
-        for symbol in closes.columns if body.factor not in SCORES else []:
-            frame = development[symbol]
-            if column in frame:
-                series = frame[column].astype(float)
-                # Son işlem gününün değeri (o gün boşsa boş kalır: zarar eden şirketin eski F/K'sı taşınmaz).
-                values[symbol] = series.sort_index().reindex(days, method="ffill").to_numpy()
-        no_ratio = sorted(values.columns[values.isna().all()])
-        if body.factor in SCORES:  # bankalar puanın içinde ayrıldı
-            picks = selections(values, members, body.n, lower_better)
+            picks = selections(values, members, body.n, lower_better)  # bankalar puanın içinde ayrıldı
             enough = (picks["eligible"] >= body.n) & (picks["eligible"] >= picks["members"] / 2)
         else:
+            values = _ratio_values(column, development, members)
             picks = _bank_aware_selections(values, members, body.n, lower_better, notes)
             enough = picks["eligible"] >= body.n
+        no_ratio = sorted(values.columns[values.isna().all() & members.any()])  # sıralama gününde hiç üye olmayan sayılmaz
         ready = picks.index[enough]
         if ready.empty:
             most = int(picks["eligible"].max()) if len(picks) else 0
@@ -391,25 +419,9 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
         if bench is not None:
             parts["index"] = bench
 
-        # 6) Dönem dönem: en iyi N eşit ağırlıklıyı geçti mi (şans testi: yazı-tura).
-        # Dönem getirisi: bir dengelemenin sonrasından sonraki dengelemenin maliyetinden öncesine. Eşit sonuç (iki
-        # portföy aynıysa) sayılmaz.
-        edges = list(trade_days) + [window.index[-1]]
-        wins = total = ties = 0
-        differences = []
-        for a, b in zip(edges[:-1], edges[1:]):
-            if b <= a:
-                continue
-            best = runs["best"]["before_trade"][b] / runs["best"]["equity"][a]
-            plain = runs["all"]["before_trade"][b] / runs["all"]["equity"][a]
-            differences.append(np.log(best / plain))
-            if np.isclose(best, plain, rtol=0, atol=1e-12):
-                ties += 1
-                continue
-            total += 1
-            wins += int(best > plain)
-        periods = {"count": total, "best_wins": wins, "ties": ties, "chance": binomial_chance(wins, total),
-                   "edge": yearly_edge(differences, PER_YEAR[body.every])}
+        # 6) Dönem dönem: en iyi N eşit ağırlıklıyı geçti mi.
+        periods = _compare_periods(runs, list(trade_days) + [window.index[-1]], body.every)
+        total, ties = periods["count"], periods["ties"]
 
         # 7) Notlar ve uyarılar.
         survivorship = survivorship_text(index, start, events, closes.columns, current) if index else (

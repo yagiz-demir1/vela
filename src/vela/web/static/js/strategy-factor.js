@@ -198,7 +198,7 @@ function renderNotes(result) {
     notes.push(element('p', 'not', low <= 0 && high >= 0
       ? `Listenin eşit ağırlıklısına yıllık fark ${percent(annual, true)}; %95 aralık ${range}. Aralık sıfırı içeriyor: fark şans olabilir.`
       : `Listenin eşit ağırlıklısına yıllık fark ${percent(annual, true)}; %95 aralık ${range}. Aralık sıfırı içermiyor.`));
-  }
+  } else notes.push(element('p', 'not', 'Listeye yıllık fark ve şans aralığı 5 yıldan kısa testte hesaplanmaz.'));
   const errors = Object.entries(result.errors ?? {});
   if (errors.length) notes.push(element('p', 'uyari-kutusu', `Ölçülemeyen semboller: ${errors.map(([key, text]) => `${key} (${text})`).join('; ')}`));
   const failed = Object.keys(result.failed ?? {});
