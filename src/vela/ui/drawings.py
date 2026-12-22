@@ -159,11 +159,33 @@ def save_drawings(symbol: str, drawings: list) -> list[dict]:
     """
     clean = validate_drawings(drawings)
     with LOCK:
-        data = _read_all()
-        if clean:
-            data[symbol] = clean
-            update_deleted("cizim", removed=[symbol])
-        elif data.pop(symbol, None) is not None:
-            update_deleted("cizim", added=[symbol])
-        _write_all(data)
+        _store(symbol, clean)
     return clean
+
+
+def change_drawings(symbol: str, changed: list, removed: list) -> list[dict]:
+    """Sadece değişen çizimleri yazar (kimliği bilinen yerinde değişir, yenisi sona eklenir), kaydedilen hâli döner.
+
+    Grafik bunu kullanır (G-943): sayfa açıkken başka bir bilgisayardan gelen çizim, sayfa onu bilmediği için
+    silinmesin. Hatalı çizim → ValueError (hiçbir şey yazılmaz).
+    """
+    new = {drawing["id"]: drawing for drawing in validate_drawings(changed)}
+    gone = set(removed) - new.keys()
+    with LOCK:
+        stored = _read_all().get(symbol)
+        old = [item for item in (stored if isinstance(stored, list) else []) if item.get("id") not in gone]
+        merged = [new.pop(item.get("id"), item) for item in old] + list(new.values())
+        if len(merged) > MAX_DRAWINGS:
+            raise ValueError(f"Bir sembolde en fazla {MAX_DRAWINGS} çizim olabilir.")
+        _store(symbol, merged)
+    return merged
+
+
+def _store(symbol: str, drawings: list[dict]) -> None:
+    data = _read_all()
+    if drawings:
+        data[symbol] = drawings
+        update_deleted("cizim", removed=[symbol])
+    elif data.pop(symbol, None) is not None:
+        update_deleted("cizim", added=[symbol])
+    _write_all(data)

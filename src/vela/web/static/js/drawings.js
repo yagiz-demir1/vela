@@ -561,12 +561,25 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     });
   }
 
+  // G-943: sunucunun bildiği hâl (sembol → kimlik → JSON). Kaydederken sadece farkı gider: sayfa açıkken başka
+  // bilgisayardan gelen çizim, sayfa onu bilmediği için silinmez.
+  const stored = new Map();
+  const byId = (drawings) => new Map(drawings.map((drawing) => [drawing.id, JSON.stringify(drawing)]));
+
   function save() {
     const symbol = state.symbol;
     const drawings = payload();
     refresh();
     saving = saving
-      .then(() => saveDrawings(symbol, drawings))
+      .then(async () => {
+        const known = stored.get(symbol) ?? new Map();
+        const now = byId(drawings);
+        await saveDrawings(symbol, {
+          degisen: drawings.filter(({ id }) => known.get(id) !== now.get(id)),
+          silinen: [...known.keys()].filter((id) => !now.has(id)),
+        });
+        stored.set(symbol, now);
+      })
       .then(() => { delete container.dataset.cizimHatasi; })
       .catch((error) => { container.dataset.cizimHatasi = error.message; });
   }
@@ -579,9 +592,12 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     closeTextEditor(false);
     refresh();
     try {
+      await saving; // az önceki değişiklik yazılmadan okunan liste onu geri alırdı
+      if (token !== state.loadToken) return;
       const data = await fetchDrawings(symbol);
       if (token !== state.loadToken) return;
       state.drawings = data.drawings ?? [];
+      stored.set(symbol, byId(payload()));
     } catch (error) {
       if (token !== state.loadToken) return;
       container.dataset.cizimHatasi = error.message;

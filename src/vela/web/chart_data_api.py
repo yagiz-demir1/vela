@@ -15,13 +15,19 @@ from vela.web.candles import known_symbol
 
 
 class WatchlistUpdate(BaseModel):
-    """İzleme listesi güncelleme verisi (G-083)."""
-    symbols: list[str]
+    """İzleme listesi güncelleme verisi (G-083): listenin tamamı (`symbols`) ya da sadece değişiklik (G-943)."""
+    symbols: list[str] | None = None
+    ekle: list[str] = []
+    cikar: list[str] = []
 
 
 class DrawingsUpdate(BaseModel):
-    """Sembolün bütün çizimleri (G-096); her çizimin biçimi `vela.ui.drawings` içinde denetlenir."""
-    drawings: list[Any]
+    """Sembolün bütün çizimleri (G-096); her çizimin biçimi `vela.ui.drawings` içinde denetlenir.
+
+    `drawings` yerine sadece değişiklik de gönderilebilir (G-943): `degisen` çizimler ve `silinen` kimlikler."""
+    drawings: list[Any] | None = None
+    degisen: list[Any] = []
+    silinen: list[str] = []
 
 
 def register_chart_data_routes(app: FastAPI, *, check_own_page: Callable) -> None:
@@ -38,8 +44,12 @@ def register_chart_data_routes(app: FastAPI, *, check_own_page: Callable) -> Non
     def put_watchlist(name: str, data: WatchlistUpdate):
         """Kullanıcı izleme listesini kaydeder veya günceller (G-083)."""
         try:
-            watchlists.save_watchlist(name, data.symbols)
-            return {"name": name, "symbols": data.symbols, "builtin": False}
+            if data.symbols is None:
+                symbols = watchlists.change_watchlist(name, data.ekle, data.cikar)
+            else:
+                symbols = data.symbols
+                watchlists.save_watchlist(name, symbols)
+            return {"name": name, "symbols": symbols, "builtin": False}
         except ValueError as e:
             raise HTTPException(400, str(e))
 
@@ -78,7 +88,10 @@ def register_chart_data_routes(app: FastAPI, *, check_own_page: Callable) -> Non
         check_own_page(request)
         key = drawing_key(symbol, currency)
         try:
-            saved = drawings.save_drawings(key, body.drawings)
+            if body.drawings is None:
+                saved = drawings.change_drawings(key, body.degisen, body.silinen)
+            else:
+                saved = drawings.save_drawings(key, body.drawings)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
         return {"symbol": symbol, "drawings": saved}
