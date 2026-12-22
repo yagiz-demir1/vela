@@ -1,6 +1,7 @@
 """Nokta-zamanlı finansal veri (G-284): açıklanma günü, TTM, günlük oranlar ve geleceğe bakmama."""
 
 import json
+import os
 from datetime import date
 
 import numpy as np
@@ -394,3 +395,29 @@ def test_piotroski_without_debt_in_both_years_counts_debt_as_zero():
     records = [annual("2023-12-31", "2024-04-30", **weak),
                annual("2024-12-31", "2025-04-30", **dict(GOOD_YEAR, total_debt=None))]
     assert pit.on_bars(records, daily_prices()).loc[pd.Timestamp("2025-05-02"), "fin_piotroski"] == 8.0
+
+
+def test_old_version_stays_marked_until_the_long_source_answers(tmp_path):
+    """G-950: sürüm yükselince İş Yatırım'a ulaşılamayıp Yahoo gelirse eski kayıt "düzeldi" sayılmaz; 1 saat sonra
+    yeniden denenir ve İş Yatırım gelince yeni rakam öne geçer."""
+    answers, calls = ["Yahoo", "İş Yatırım"], []
+
+    def source(symbol, first):
+        name = answers[len(calls)]
+        calls.append(first)
+        column = pd.Timestamp("2025-12-31")
+        return {"income_annual": pd.DataFrame({column: [955.0]}, index=["Total Revenue"]), "source": name}, []
+
+    old = {"symbol": "THYAO.IS", "source": "İş Yatırım (gece)", "full": True, "rows": pit.ROWS_VERSION - 1,
+           "records": [record("2025-12-31", "A", "2026-03-22", revenue=1188.0)]}
+    path = tmp_path / "THYAO.IS_pit.json"
+    path.write_text(json.dumps(old), encoding="utf-8")
+    first = pit.load("THYAO.IS", cache_dir=tmp_path, source=source)
+    assert first["rows"] == pit.ROWS_VERSION - 1
+    pit.load("THYAO.IS", cache_dir=tmp_path, source=source)
+    assert len(calls) == 1  # bir saat dolmadan yeniden denenmez
+    hours_ago = path.stat().st_mtime - 2 * 3600
+    os.utime(path, (hours_ago, hours_ago))
+    fixed = pit.load("THYAO.IS", cache_dir=tmp_path, source=source)
+    assert calls == [True, True] and fixed["rows"] == pit.ROWS_VERSION
+    assert fixed["records"][0]["values"]["revenue"] == 955.0

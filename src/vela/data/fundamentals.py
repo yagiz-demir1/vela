@@ -79,6 +79,7 @@ QUARTER_YEARS = 3  # çeyreklikte 3 yıl × 4 çeyrek (ilk çeyreklerin farkı i
 ISYATIRIM_TIMEOUT = 20
 ISYATIRIM_WORKERS = 8
 ISYATIRIM_PAUSE = 600  # sn
+ISYATIRIM_VERSION = 2  # İş Yatırım rakamlarının hesabı değişince artar: ekrandaki eski kayıt yenilenir (2: G-950)
 _isyatirim_down_until = 0.0  # time.monotonic() değeri; bu ana kadar İş Yatırım atlanır
 # G-375 (11.12 inceleme): site ~8 eş zamanlı istekten sonra cevap vermeyi kesiyor. Bütün program için aynı anda en çok
 # `ISYATIRIM_SLOTS` istek (karşılaştırma ve arka plan yenilemeleri dahil); arka planda aynı anda en çok
@@ -187,9 +188,10 @@ def _isyatirim_detail(style: str, values: dict[tuple[int, int], dict[str, float]
     return {table: pd.DataFrame(data).T.astype(float) if data else pd.DataFrame() for table, data in rows.items()}
 
 
-INFLATION_START = 2024  # borsa şirketleri enflasyon muhasebesine 2023 yıl sonu raporuyla geçti; ara dönemler 2024'ten
+INFLATION_START = 2024  # İş Yatırım'ın büyüttüğü ilk yıl (22.12.2026 ölçümü: 2022 ve 2023 yıllıkları olduğu gibi)
 FLAT_OPENING = 0.005  # ara dönemlerin dönem başı nakdi bundan az oynuyorsa şirket rakamlarını enflasyona göre çevirmiyor
 MIN_SCALE, MAX_SCALE = 1.01, 3.0
+SCALE_TOLERANCE = 0.03  # katsayının iki ölçüsü arasında izin verilen fark (KORDS 2025: %0,8)
 UNSCALED_CODES = {"2OA"}  # ödenmiş sermaye büyütülmeden gelir (pay sayısı)
 
 
@@ -215,24 +217,28 @@ def _undo_annual_scale(*tables: dict[tuple[int, int], dict[str, float]]) -> dict
         return [v for v in (cash(year, month, OPENING_CASH) for month in (3, 6, 9)) if v]
 
     years = sorted({year for year, _ in merged}, reverse=True)
-    checks = [found for found in (openings(year) for year in years if year >= INFLATION_START) if len(found) >= 2]
-    if not checks or any(abs(max(found) / min(found) - 1) > FLAT_OPENING for found in checks):
-        return {}
+    flat = {year: max(found) / min(found) - 1 <= FLAT_OPENING
+            for year in years if len(found := openings(year)) >= 2}
+
+    def unadjusted(year: int) -> bool:
+        """Yılın kendi ara dönemlerinden; yetmiyorsa sonraki, o da yoksa önceki yıldan (şirket yöntem değiştirebilir)."""
+        return next((flat[y] for y in (year, year + 1, year - 1) if y in flat), False)
 
     scales: dict[int, float] = {}
     for year in years:
+        if year < INFLATION_START or not unadjusted(year):
+            continue
         closing, following = cash(year, 12, CLOSING_CASH), openings(year + 1)
         annual_opening, within = cash(year, 12, OPENING_CASH), openings(year)
         next_opening = cash(year + 1, 12, OPENING_CASH)
-        if closing and following:
-            scale = closing / following[0]
-        elif annual_opening and within:
-            scale = annual_opening / within[-1]
-        elif closing and next_opening:  # çeyreği istenmeyen eski yıl: sonraki yılın düzeltilmiş dönem başı
+        by_closing = closing / following[0] if closing and following else None
+        by_opening = annual_opening / within[-1] if annual_opening and within else None
+        if by_closing and by_opening and abs(by_closing / by_opening - 1) > SCALE_TOLERANCE:
+            continue  # iki ölçü tutmuyor: nakit yeniden sınıflanmış olabilir, rakam olduğu gibi kalır
+        scale = by_closing or by_opening
+        if scale is None and closing and next_opening:  # çeyreği istenmeyen eski yıl: sonraki yılın düzeltilmiş nakdi
             scale = closing / (next_opening / scales.get(year + 1, 1.0))
-        else:
-            continue
-        if MIN_SCALE < scale < MAX_SCALE:
+        if scale and MIN_SCALE < scale < MAX_SCALE:
             scales[year] = scale
     for values in tables:
         for year, scale in scales.items():
@@ -559,6 +565,8 @@ def _cache_state(path: Path, symbol: str, max_age_days: float) -> tuple[dict | N
         return None, False
     if symbol.upper().endswith(".IS") and cached.get("source") == "Yahoo":
         max_age_days = min(max_age_days, 1)
+    if cached.get("source") == "İş Yatırım" and cached.get("isyatirim_version") != ISYATIRIM_VERSION:
+        return cached, False  # G-950: yanlış büyütülmüş yıllık olabilir; süresi dolmadan yenilenir
     return cached, "detail" in cached and datetime.now() - mtime < timedelta(days=max_age_days)
 
 
@@ -743,6 +751,7 @@ def _build(symbol: str, info_dict: dict, raw: dict[str, Any], period: str, full_
         "available": True,
         "currency": raw.get("info", {}).get("financialCurrency", info_dict["currency"]),
         "source": raw.get("source", "Yahoo"),
+        "isyatirim_version": ISYATIRIM_VERSION if raw.get("source") == "İş Yatırım" else None,
         "period": period,
         "columns": columns,
         "income": [],

@@ -1,5 +1,6 @@
 """G-077 testleri: finansal tablo verisi ve temel oranlar."""
 
+import json
 import pandas as pd
 import pytest
 from vela.data import fundamentals
@@ -823,3 +824,53 @@ def test_isyatirim_single_interim_is_not_enough_to_decide():
     periods = {(2025, 9): cash_period(6, 90.0, 93.0), (2025, 12): cash_period(10, 90.0, 100.0, 1.25)}
     raw = fundamentals.isyatirim_tables("YENI", fetch=isyatirim_fake({"XI_29": periods}), today=TODAY)
     assert raw["income_annual"].loc["Total Revenue"].tolist() == [1250.0]
+
+
+def revenue_by_year(periods, company="THYAO"):
+    raw = fundamentals.isyatirim_tables(company, fetch=isyatirim_fake({"XI_29": periods}), today=TODAY)
+    return {ts.year: round(v, 6) for ts, v in raw["income_annual"].loc["Total Revenue"].items()}
+
+
+def test_isyatirim_scale_is_decided_year_by_year():
+    """2024'te enflasyon muhasebesi kullanıp 2025'te bırakan şirkette sadece 2025 düzelir."""
+    periods = thy_like()
+    for month, opening in ((3, 80.0), (6, 85.6), (9, 90.4)):
+        periods[(2024, month)] = {**periods[(2024, month)], "4CBK": opening}
+    assert revenue_by_year(periods) == {2023: 800.0, 2024: 1300.0, 2025: 1000.0}
+
+
+def test_isyatirim_scale_needs_both_measures_to_agree():
+    """Nakit yeniden sınıflanmışsa (iki ölçü farklı) katsayı güvenilmez: yıl olduğu gibi kalır."""
+    periods = thy_like(factor_2025=1.0)
+    for month in (3, 6):
+        periods[(2026, month)] = {**periods[(2026, month)], "4CBK": 80.0}
+    assert revenue_by_year(periods)[2025] == 1000.0
+
+
+def test_isyatirim_years_before_the_scaling_are_left_alone():
+    periods = thy_like()
+    for month in (3, 6, 9):
+        periods[(2024, month)] = {**periods[(2024, month)], "4CBK": 70.0}
+    periods[(2024, 12)] = {**periods[(2024, 12)], "4CBK": 70.0 * 1.3}
+    assert revenue_by_year(periods)[2023] == 800.0
+
+
+def test_isyatirim_cache_from_old_version_is_refreshed(tmp_path, monkeypatch):
+    """Finansallar sekmesindeki eski İş Yatırım kaydı süresi dolmadan yenilenir; yeni kayıt önbellekten okunur."""
+    calls = []
+    real, fetch = fundamentals.isyatirim_tables, isyatirim_fake({"XI_29": thy_like()})
+
+    def tables(company):
+        calls.append(company)
+        return real(company, fetch=fetch, today=TODAY)
+    monkeypatch.setattr(fundamentals, "isyatirim_tables", tables)
+    monkeypatch.setattr(fundamentals, "_yahoo_info", lambda symbol: {})
+    fundamentals.get_financials("THYAO.IS", cache_dir=tmp_path)
+    fundamentals.get_financials("THYAO.IS", cache_dir=tmp_path)
+    assert len(calls) == 1
+    path = tmp_path / fundamentals._cache_name("THYAO.IS", "annual")
+    old = json.loads(path.read_text(encoding="utf-8"))
+    del old["isyatirim_version"]
+    path.write_text(json.dumps(old), encoding="utf-8")
+    fundamentals.get_financials("THYAO.IS", cache_dir=tmp_path)
+    assert len(calls) == 2

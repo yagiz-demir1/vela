@@ -64,6 +64,7 @@ BALANCES = ("equity", "total_debt", "cash", "shares", "total_assets", "current_a
 # Kalem listesi değişince sürüm artar: eski önbellek yeni kalemler için baştan (uzun geçmişle) indirilir.
 # 4 (G-950): THYAO gibi şirketlerin yanlış büyütülmüş yıllıkları düzeltildi; eski kayıtlar yeniden indirilir.
 ROWS_VERSION = 4
+ROWS_RETRY = timedelta(hours=1)  # eski sürüm kayıt varken kaynağa ulaşılamadıysa yeniden deneme aralığı
 
 # Formülde kullanılan oranlar: ad → (Türkçe başlık, birim). Sütun adı `fin_<ad>`.
 RATIOS = {
@@ -308,7 +309,9 @@ def _load(symbol: str, cache_dir: Path, source: Callable | None, max_age_days: f
     old_rows = cached is not None and cached.get("rows", 1) != ROWS_VERSION  # yeni kalemler eksik
     if cached is not None:
         age = datetime.now() - datetime.fromtimestamp(path.stat().st_mtime)
-        if not refresh or (age < timedelta(days=max_age_days) and not old_rows):
+        waiting = bool(old_rows and cached.get("rows_waiting"))
+        limit = min(timedelta(days=max_age_days), ROWS_RETRY) if waiting else timedelta(days=max_age_days)
+        if not refresh or (age < limit and (waiting or not old_rows)):
             return cached
     if not refresh:
         return {"symbol": symbol, "records": [], "source": None, "updated": None}
@@ -348,8 +351,11 @@ def _load(symbol: str, cache_dir: Path, source: Callable | None, max_age_days: f
     new_first = full and (not long_done or (is_long and not had_long))
     records = merge_records(new, old) if new_first else merge_records(old, new)
     info = raw.get("info") if isinstance(raw.get("info"), dict) else {}
+    # G-950: uzun kaynağa ulaşılamadıysa eski sürümün uzun kayıtları düzelmemiştir; sürüm eski kalır, 1 saat sonra denenir.
+    waiting = old_rows and _has_long(symbol, cached) and not is_long
     result = {"symbol": symbol, "records": records, "source": raw.get("source", "Yahoo"),
-              "updated": datetime.now().isoformat(timespec="seconds"), "full": full or long_done, "rows": ROWS_VERSION,
+              "updated": datetime.now().isoformat(timespec="seconds"), "full": full or long_done,
+              "rows": cached.get("rows", 1) if waiting else ROWS_VERSION, "rows_waiting": waiting,
               "long": is_long or had_long, "no_long": no_long,
               "currency": {"price": info.get("currency"), "financial": info.get("financialCurrency")}}
     cache_dir.mkdir(parents=True, exist_ok=True)
