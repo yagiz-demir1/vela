@@ -11,6 +11,7 @@ let selectSymbol = () => {}; // setupListPanel verir: listede bir sembole tıkla
 // --- Listeler (G-075 hazır listeler, G-105 kendi listelerim) ---------------------------
 
 const LIST_KEY = 'vela.secili_liste';
+const SHORT_CODE_LENGTH = 6; // dar kod sütununa sığan en uzun kod (ör. USDTRY)
 
 export function setList(key) {
   const changed = key !== state.list;
@@ -139,6 +140,9 @@ export function renderSymbolList() {
   if (!ul) return;
   ul.replaceChildren();
   const list = currentList();
+  // G-892: "STOXX50E" gibi uzun kod varsa kod sütunu genişler (başlıkla birlikte); öbür listelerde ada yer kalır.
+  const longCode = (list?.symbols ?? []).some((item) => displayCode(item.symbol).length > SHORT_CODE_LENGTH);
+  ul.parentElement.classList.toggle('uzun-kodlu', longCode);
   if (list?.user && list.symbols.length === 0) {
     const empty = document.createElement('li');
     empty.className = 'liste-bos';

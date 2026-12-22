@@ -83,6 +83,15 @@ test('displayCode: listede kısa kod', () => {
   assert.equal(displayCode('AAPL'), 'AAPL');
 });
 
+test('displayCode: endeks işaretleri görünmez, kısa kodla arama gerçek sembolü bulur (G-892)', () => {
+  assert.equal(displayCode('^STOXX50E'), 'STOXX50E');
+  assert.equal(displayCode('DX-Y.NYB'), 'DXY');
+  const indices = [{ symbol: '^NDX', name: 'NASDAQ-100 endeksi' }, { symbol: 'DX-Y.NYB', name: 'Dolar endeksi (DXY)' }];
+  assert.equal(resolveSymbol(indices, 'ndx'), '^NDX');
+  assert.equal(resolveSymbol(indices, '^NDX'), '^NDX');
+  assert.equal(resolveSymbol(indices, 'dxy'), 'DX-Y.NYB');
+});
+
 // --- G-105: kendi listelerim -------------------------------------------------------------------
 
 const API_LISTS = [
