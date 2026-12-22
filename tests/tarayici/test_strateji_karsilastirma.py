@@ -46,3 +46,15 @@ def test_compare_button_is_hidden_where_it_does_not_apply(app):
     assert not app.page.evaluate("() => !document.getElementById('strateji-karsilastir').hidden")
     app.strategy_tab("kod")
     assert app.page.evaluate("() => !document.getElementById('strateji-karsilastir').hidden")
+
+
+def test_final_look_count_includes_compared_strategies(app):
+    """G-912: finalde karşılaştırılan üç strateji üç bakıştır; uyarıdaki sayı hemen yenilenir."""
+    app.open()
+    app.reveal("#strateji-donem")
+    app.page.select_option("#strateji-donem", "final")
+    app.page.wait_for_selector("#final-bakis", state="visible")
+    before = int(app.page.text_content("#final-bakis").split("şimdiye kadar ")[1].split(" kez")[0])
+    run_compare(app)
+    app._wait("(n) => document.getElementById('final-bakis').textContent.includes(`şimdiye kadar ${n} kez`)",
+              before + 3, 20_000, "Karşılaştırmadan sonra sayı 3 artmadı")
