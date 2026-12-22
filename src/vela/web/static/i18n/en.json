@@ -1,5 +1,11 @@
 {
   "exact": {
+    "Veri boş döndü veya bulunamadı.": "No price data was found.",
+    "Veri şu an başka bir istekte indiriliyor; biraz sonra tekrar deneyin.": "The data is being downloaded by another request; try again shortly.",
+    "Yeniden dene": "Try again",
+    "Yahoo'ya ulaşılamadı. İnternet bağlantısını kontrol edip yeniden deneyin.": "Could not reach Yahoo. Check your internet connection and try again.",
+    "Yahoo istek sınırı doldu. Birkaç dakika sonra yeniden deneyin.": "Yahoo's request limit was reached. Try again in a few minutes.",
+    "Yahoo beklenmeyen bir cevap verdi. Biraz sonra yeniden deneyin.": "Yahoo gave an unexpected answer. Try again shortly.",
     "Grafiği gizle": "Hide chart",
     "Grafiği gizle: panel bütün yüksekliği kullanır (aynı düğme ya da Esc ile geri döner)": "Hide chart: the panel uses the full height (same button or Esc goes back)",
     "Panel yüksekliği": "Panel height",
@@ -394,6 +400,12 @@
     "Hepsi": "All",
     "Tarihler resmi takvimlerden: merkez bankaları (Fed, ECB, BoE, BoJ, TCMB) ve istatistik kurumları (ABD: BLS, Euro bölgesi: Eurostat, Birleşik Krallık: ONS). Saatler Ayarlar → Saat dilimi'ndeki seçimle (varsayılan: bu bilgisayarın saati). Faiz kararında \"Açıklanan\" karardan sonraki politika faizidir (ABD: hedef aralığın ortası), enflasyonda yıllık değişim, istihdamda aylık değişim. Takvim her iş günü GitHub'da yenilenir. Beklenti (piyasa tahmini) için resmi kaynak yok; sonra eklenecek. Olay adına tıklayınca resmi sayfası açılır.": "Dates come from official calendars: central banks (Fed, ECB, BoE, BoJ, CBRT) and statistics offices (US: BLS, euro area: Eurostat, UK: ONS). Times follow Settings → Time zone (default: this computer's clock). For rate decisions \"Actual\" is the policy rate after the decision (US: middle of the target range); for inflation, the year-on-year change; for employment, the monthly change. The calendar is refreshed on GitHub every business day. There is no official source for forecasts (market expectations); they will be added later. Click an event name to open its official page.",
     "Yaklaşan": "Upcoming",
+    "Açılış ekranı": "Start screen",
+    "Program açılınca": "When the app opens",
+    "Son kaldığım yer": "Where I left off",
+    "Sabit ekran": "Fixed screen",
+    "Şu anki ekranı kullan": "Use the current screen",
+    "Şu an açık olan sembol, zaman dilimi ve sayfa açılış ekranı olur": "The symbol, timeframe and page open now become the start screen",
     "Saat": "Time",
     "Olay": "Event",
     "Açıklanan": "Actual",
@@ -3435,6 +3447,10 @@
     }
   },
   "patterns": {
+    "{n} sembolün fiyatı alınamadı. Nedeni için \"–\" işaretinin üstüne gelin.": "Price unavailable for {1} symbols. Hover over \"–\" to see why.",
+    "{n} sembolün fiyatı alınamadı: {}": "Price unavailable for {1} symbols: {2}",
+    "{} için veri boş döndü veya bulunamadı.": "{1} was not found, or there is no price data for it.",
+    "Veri güncellenemedi, son kaydedilen veri gösteriliyor ({})": "Could not update data; showing the last saved data ({1})",
     "Final dönemine şimdiye kadar {} kez bakıldı (ekran, toplu test ve araştırma birlikte).": "The final period has been looked at {1} times so far (screen, batch test and research together).",
     "Final dönemine şimdiye kadar {} kez bakıldı (ekran, toplu test ve araştırma birlikte). Bu, {} bakışlık sınıra ulaştı: aynı veriye her bakış onu biraz daha \"görülmüş\" yapar, final sonucu da iyimser çıkabilir. Asıl kontrol, yeni gelen veriyle ileri test.": "The final period has been looked at {1} times so far (screen, batch test and research together). That has reached the limit of {2} looks: every look at the same data makes it a little more \"seen\", so the final result can be optimistic too. The real check is a forward test on new data.",
     "{} endeksi ({})": "{1} index ({2})",

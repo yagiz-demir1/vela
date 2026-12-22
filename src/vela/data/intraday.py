@@ -1,6 +1,7 @@
 """Saatlik veri indirme, saklama ve mum üretme modülü (G-076)."""
 
 import pandas as pd
+from vela.data import yahoo_errors
 from vela.data.symbols import get_symbol
 from vela.data.store import write_prices, read_prices
 
@@ -10,9 +11,8 @@ def load_hourly(symbol, source=None) -> pd.DataFrame:
     Varsayılan kaynak yfinance: period="730d", interval="1h", auto_adjust=True.
     """
     if source is None:
-        import yfinance as yf
         def fetch(s):
-            return yf.download(s, period="730d", interval="1h", auto_adjust=True, progress=False)
+            return yahoo_errors.download(s, period="730d", interval="1h", auto_adjust=True)
         source = fetch
     
     raw = source(symbol)
