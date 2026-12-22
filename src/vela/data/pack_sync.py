@@ -33,7 +33,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from vela.data import pack
+from vela.data import old_prices, pack
 from vela.data.atomic import atomic_write_text, atomic_write_with
 
 RELEASE_URL = "https://api.github.com/repos/yagiz-demir1/vela-veri/releases/tags/veri-paketi"
@@ -223,6 +223,11 @@ def stored(symbol: str, pack_dir: str | Path | None = None) -> pd.DataFrame:
     return df.copy()
 
 
+def is_spliced(symbol: str, pack_dir: str | Path | None = None) -> bool:
+    """Paketteki eski günleri ikinci kaynaktan mı (G-960)?"""
+    return symbol in pack.read_manifest(pack_dir or default_dir()).get("spliced", [])
+
+
 def pack_first(fetch: Callable[[str, str, str], pd.DataFrame], pack_dir: str | Path | None = None
                ) -> Callable[[str, str, str], pd.DataFrame]:
     """`load_prices` biçiminde kaynak: önce paket, paketten sonraki günler `fetch`'ten."""
@@ -248,7 +253,12 @@ def pack_first(fetch: Callable[[str, str, str], pd.DataFrame], pack_dir: str | P
         if final in tail.index:
             old, new = float(data.at[final, "close"]), float(tail.at[final, "close"])
             if abs(new - old) > SEAM_RTOL * abs(old):
-                return fetch(ticker, start, end)  # paketten sonra düzeltme değişmiş: hepsi kaynaktan
+                fresh = fetch(ticker, start, end)  # paketten sonra düzeltme değişmiş: hepsi kaynaktan
+                if not is_spliced(ticker, pack_dir):
+                    return fresh
+                # G-960: Yahoo'nun eski BIST günleri bozuk; o günler paketten, yeni ölçekte kalır.
+                joined = old_prices.splice(_normalize(fresh), data)
+                return joined[joined.index >= first]
         newer = tail[(tail.index > final) & (tail.index >= first) & (tail.index < last)]
         return pd.concat([part, newer]) if not newer.empty else part
 

@@ -6426,3 +6426,21 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Kapsam dışı:** CSS dosyaları, JS dosyaları, sayfanın başka bölümleri. Metin tek cümle olur; `<noscript>` içinde etiket (div, p) kullanılacaksa yeni sınıf adı verilmez (`tests/test_olu_css.py` sınıf bekçisi). Açılışta `<html lang>` ve `<title>` değişmez.
 
 **Örnek girdi → çıktı:** Tek `<p translate="no">` satırı: "Adiutorius needs JavaScript to be enabled in the browser." ("Vela" yazılmaz.)
+
+## [x] G-960: BIST hisselerinin 2012 öncesi fiyatları İş Yatırım'dan (Yağız 22.12)
+
+**Hedef:** Yahoo'nun 2010 öncesi BIST hisse fiyatları bozuk (23 hissede sıfır ya da eksi; endeksle uyumu 0,26–0,82). Veri paketi ve hizalı tablo bu günleri İş Yatırım'dan alsın.
+
+**Bitme şartı (test):**
+- 2012 öncesi günler İş Yatırım'dan, Yahoo'nun ölçeğinde; birleşme gününde fiyat ve hacim sıçramaz
+- Ortak gün azsa ya da iki kaynağın oranı sabit değilse Yahoo tablosu aynen kalır
+- Gece dosyası (`fiyatlar.parquet`) Yahoo'nun verdiği gibi kalır; paket ve `hizali.parquet` birleştirilmiş fiyatı taşır
+- Paketten sonra temettü olunca program bozuk geçmişe dönmez
+- Kullanıcının bilgisayarındaki eski önbellek bir kez yenilenir
+- İndirme sadece eksik hisseleri ister; süre sınırı ve hata geceyi durdurmaz
+
+**Dokunulacak dosyalar:** `src/vela/data/old_prices.py`, `src/vela/data/nightly.py`, `src/vela/data/pack.py`, `src/vela/data/pack_sync.py`, `src/vela/data/loader.py`, `tests/test_old_prices.py`
+
+**Kapsam dışı:** Veri anahtarı olmayan kullanıcı (Yahoo'yu doğrudan okur); 2012 sonrası ham kapanış; borsadan çıkan hisseler.
+
+**Örnek girdi → çıktı:** TSKB 2005'ten bugüne 55,6 kat (Yahoo) → 159,5 kat (İş Yatırım ile).

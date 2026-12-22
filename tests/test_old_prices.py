@@ -1,0 +1,151 @@
+"""BIST hisselerinin eski fiyatları İş Yatırım'dan (G-960); ağ yok, sahte kaynak."""
+
+import json
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from vela.data import old_prices, loader, nightly, pack, pack_sync
+
+CUTOVER = old_prices.CUTOVER
+TODAY = pd.Timestamp("2026-12-08")
+
+
+def payload(start="2009-01-01", end="2012-12-31", price=10.0):
+    """İş Yatırım'ın cevabı: her gün %0,1 artan düzeltilmiş kapanış, ham kapanış iki katı."""
+    rows = []
+    for i, day in enumerate(pd.bdate_range(start, end)):
+        close = price * 1.001 ** i
+        rows.append({"HGDG_TARIH": day.strftime("%d-%m-%Y"), "HGDG_KAPANIS": close, "HGDG_MIN": close * 0.99,
+                     "HGDG_MAX": close * 1.01, "HGDG_AOF": close, "HGDG_HACIM": close * 500, "HG_KAPANIS": close * 2})
+    return {"value": rows}
+
+
+def yahoo(scale=3.0, start="2009-01-01", end="2013-06-28"):
+    """Yahoo tablosu: 2012'den sonra İş Yatırım'ın `scale` katı, öncesi bozuk (eksi kapanış)."""
+    good = old_prices.parse(payload(start, end))
+    df = good.copy()
+    df[["low", "high", "close"]] *= scale
+    df["open"] = df["close"]
+    df["volume"] = 1500.0  # Yahoo'nun hacmi İş Yatırım'ınkinin üç katı
+    df.loc[df.index < CUTOVER, "close"] = -1.0
+    return df
+
+
+def test_parse_reads_adjusted_and_raw_prices_and_turns_turnover_into_shares():
+    data = payload("2012-01-02", "2012-01-04")
+    data["value"].append({**data["value"][0], "HGDG_TARIH": "05-01-2012", "HGDG_KAPANIS": None})
+    df = old_prices.parse(data)
+    assert list(df.index) == list(pd.to_datetime(["2012-01-02", "2012-01-03", "2012-01-04"]))
+    assert df["close"].iloc[0] == 10.0 and df["raw_close"].iloc[0] == 20.0
+    assert df["volume"].iloc[0] == pytest.approx(500) and df["open"].isna().all()
+    assert old_prices.parse({"value": []}).empty
+
+
+def test_splice_replaces_the_old_days_in_the_yahoo_scale_without_a_jump():
+    df, old = yahoo(), old_prices.parse(payload())
+    joined = old_prices.splice(df, old)
+    assert (joined["close"] > 0).all() and joined.index.is_monotonic_increasing and joined.index.is_unique
+    np.testing.assert_allclose(joined["close"].pct_change().dropna(), 0.001, rtol=1e-6)  # birleşme günü dahil
+    pd.testing.assert_frame_equal(joined[joined.index >= CUTOVER], df[df.index >= CUTOVER])
+    assert joined["raw_close"].iloc[0] == 20.0  # ham fiyat ölçeklenmez
+    np.testing.assert_allclose(joined["volume"], 1500.0)  # hacim de birleşme gününde sıçramaz
+    pd.testing.assert_frame_equal(old_prices.splice(joined, old), joined)  # ikinci kez uygulamak değiştirmez
+
+
+def test_splice_leaves_the_table_alone_when_the_sources_cannot_be_matched():
+    df = yahoo()
+    assert old_prices.splice(df, None) is df
+    assert old_prices.splice(df, old_prices.parse(payload(end="2012-02-01"))) is df  # ortak gün az
+    noisy = old_prices.parse(payload())
+    noisy.loc[noisy.index >= CUTOVER, "close"] *= np.where(np.arange((noisy.index >= CUTOVER).sum()) % 2, 1.0, 1.5)
+    assert old_prices.splice(df, noisy) is df  # oran sabit değil
+
+
+def test_update_downloads_only_missing_stocks_and_keeps_what_it_got(tmp_path):
+    urls = []
+
+    def get(url):
+        urls.append(url)
+        if "hisse=BBB" in url:
+            raise OSError("zaman aşımı")
+        return payload()
+
+    first = {"AAA.IS": pd.Timestamp("2000-01-03"), "BBB.IS": pd.Timestamp("2000-01-03"),
+             "NEW.IS": pd.Timestamp("2021-05-03")}
+    result = old_prices.update(tmp_path, first, get, pause=0)
+    assert result["added"] == ["AAA.IS"] and "zaman aşımı" in result["failed"]["BBB.IS"]
+    assert not any("NEW" in url for url in urls)  # 2012'den sonra halka açılan hissede eski gün yok
+    urls.clear()
+    assert old_prices.update(tmp_path, first, get, pause=0)["stored"] == 1
+    assert urls and all("hisse=BBB" in url for url in urls)
+    assert list(old_prices.read(tmp_path / old_prices.HISTORY_FILE)) == ["AAA.IS"]
+
+
+def test_update_stops_asking_when_the_time_budget_is_spent(tmp_path):
+    ticks = iter([0.0] + [10_000.0] * 10)
+    result = old_prices.update(tmp_path, {"AAA.IS": pd.Timestamp("2000-01-03")}, lambda url: payload(), pause=0,
+                                 clock=lambda: next(ticks))
+    assert result["failed"] == {"AAA.IS": "süre doldu"}
+
+
+def nightly_folder(tmp_path):
+    old_prices.write(tmp_path / old_prices.HISTORY_FILE, {"AAA.IS": old_prices.parse(payload())})
+    df = yahoo()
+
+    def fetch(symbol, start, end):
+        return df[(df.index >= start) & (df.index < end)]
+
+    return df, nightly.prepare(tmp_path, ["AAA.IS"], fetch=fetch, today=TODAY)
+
+
+def test_nightly_stores_yahoo_as_is_but_pack_and_panel_get_the_spliced_prices(tmp_path):
+    df, summary = nightly_folder(tmp_path)
+    stored = nightly.read_prices(tmp_path / nightly.PRICES_FILE)["AAA.IS"]
+    assert (stored.loc[stored.index < CUTOVER, "close"] == -1.0).all()  # karşılaştırma kaynağı bozulmaz
+    packed = pack.read_symbol(tmp_path / pack.PACK_DIR, "AAA.IS")
+    assert (packed["close"] > 0).all()
+    table = pd.read_parquet(tmp_path / "hizali.parquet")
+    column = next(c for c in table.columns if "AAA.IS" in c)
+    assert (table[column].dropna() > 0).all()
+    assert summary["eski_fiyat"] == ["AAA.IS"] and "Eski fiyat" in nightly.report(summary)
+    manifest = json.loads((tmp_path / pack.PACK_DIR / pack.MANIFEST).read_text(encoding="utf-8"))
+    assert manifest["spliced"] == ["AAA.IS"]
+
+
+def test_new_dividend_after_the_pack_does_not_bring_the_broken_history_back(tmp_path):
+    df, _ = nightly_folder(tmp_path)
+    fresh = pd.concat([df, df.iloc[[-1]].set_axis(pd.to_datetime(["2013-07-01"]))])
+    fresh[["open", "high", "low", "close"]] *= 0.9  # paketten sonra temettü: Yahoo geçmişi yeniden ölçekledi
+
+    def fetch(symbol, start, end):
+        return fresh[(fresh.index >= start) & (fresh.index < end)]
+
+    out = pack_sync.pack_first(fetch, tmp_path / pack.PACK_DIR)("AAA.IS", "2009-01-01", "2013-07-02")
+    assert (out["close"] > 0).all() and out.index[-1] == pd.Timestamp("2013-07-01")
+    assert out["close"].pct_change().abs().max() < 0.002
+    assert out["close"].iloc[-2] == pytest.approx(df["close"].iloc[-1] * 0.9)
+    late = pack_sync.pack_first(fetch, tmp_path / pack.PACK_DIR)("AAA.IS", "2013-01-01", "2013-07-02")
+    assert late.index[0] == pd.Timestamp("2013-01-01")
+
+
+def test_local_cache_from_before_the_fix_is_refreshed_once(tmp_path, monkeypatch):
+    df = yahoo()
+    calls = []
+
+    def fetch(symbol, start, end):
+        calls.append((start, end))
+        return df[(df.index >= start) & (df.index < end)]
+
+    monkeypatch.setattr("vela.data.loader._fetch_yfinance", fetch)
+    cache = str(tmp_path / "onbellek")
+    old = loader.load_prices("AAA.IS", "2009-01-01", "2013-06-29", cache_dir=cache)
+    assert (old["close"] == -1.0).any()  # paket yokken eski davranış
+    spliced = old_prices.splice(df, old_prices.parse(payload()))
+    pack.write(pack_sync.default_dir(), {"AAA.IS": spliced}, TODAY, spliced=["AAA.IS"])
+    calls.clear()
+    new = loader.load_prices("AAA.IS", "2009-01-01", "2013-06-29", cache_dir=cache)
+    assert (new["close"] > 0).all() and calls == []
+    monkeypatch.setattr(pack_sync, "stored", lambda *args: pytest.fail("ikinci kez yenilenmemeli"))
+    loader.load_prices("AAA.IS", "2009-01-01", "2013-06-29", cache_dir=cache)
