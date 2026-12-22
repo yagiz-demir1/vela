@@ -209,19 +209,21 @@ def test_local_cache_from_before_the_fix_is_refreshed_once(tmp_path, monkeypatch
 
 # --- G-991: 2005 öncesi kurlar ECB'den ---
 
-ECB = {"TRY": 1.8, "USD": 1.2, "GBP": 0.6}  # 1 euro karşılığı
+ECB = {"TRY": 1.8, "USD": 1.2, "GBP": 0.6, "JPY": 132.0, "CHF": 1.56, "AUD": 1.6, "CAD": 1.68, "CNY": 9.0}  # 1 euro karşılığı
 
 
-def ecb(url):
-    code = url.split("/D.")[1][:3]
-    days = pd.bdate_range("1999-01-04", "2006-12-29")
-    return "KEY,TIME_PERIOD,OBS_VALUE\n" + "".join(f"x,{day:%Y-%m-%d},{ECB[code]}\n" for day in days) + "x,2000-05-01,\n"
+def ecb(url, last=TODAY, drop=()):
+    days = pd.bdate_range("1999-01-04", last)
+    return "KEY,CURRENCY,TIME_PERIOD,OBS_VALUE\n" + "".join(
+        f"x,{code},{day:%Y-%m-%d},{value}\n" for code, value in ECB.items() if code not in drop for day in days
+    ) + "x,TRY,2000-05-01,\n"
 
 
 def test_old_rates_are_crossed_from_the_euro_reference_rates():
-    rates = old_prices.download_rates(ecb)
+    rates = old_prices.download_rates(TODAY, ecb)
     last = {symbol: table["close"].iloc[-1] for symbol, table in rates.items()}
-    assert last == pytest.approx({"EURTRY=X": 1.8, "USDTRY=X": 1.5, "GBPTRY=X": 3.0, "EURUSD=X": 1.2, "GBPUSD=X": 2.0})
+    assert last == pytest.approx({"EURTRY=X": 1.8, "USDTRY=X": 1.5, "GBPTRY=X": 3.0, "EURUSD=X": 1.2, "GBPUSD=X": 2.0,
+                                  "JPY=X": 110.0, "USDCHF=X": 1.3, "AUDUSD=X": 0.75, "USDCAD=X": 1.4, "USDCNY=X": 7.5})
     assert rates["USDTRY=X"].index[0] == pd.Timestamp("2000-01-03")
 
 
@@ -230,7 +232,7 @@ def test_old_rates_fill_the_days_before_yahoo_and_replace_old_lira(tmp_path):
     close = [2_000_000.0] + [3.01] * (len(days) - 1)  # 2005 öncesi eski lira
     yahoo_rate = pd.DataFrame({c: close for c in ["open", "high", "low", "close", "raw_close"]} | {"volume": 0.0},
                               index=days)
-    history = old_prices.download_rates(ecb)
+    history = old_prices.download_rates(TODAY, ecb)
     result, changed = old_prices.apply({"GBPTRY=X": yahoo_rate}, history)
     joined = result["GBPTRY=X"]
     assert list(changed) == ["GBPTRY=X"]
@@ -243,7 +245,7 @@ def test_old_rates_fill_the_days_before_yahoo_and_replace_old_lira(tmp_path):
 def test_rates_that_disagree_with_yahoo_are_not_used():
     days = pd.bdate_range("2005-01-03", "2005-12-30")
     df = pd.DataFrame({c: 2.0 for c in old_prices.COLUMNS}, index=days)
-    assert old_prices.apply({"GBPTRY=X": df}, old_prices.download_rates(ecb))[1] == {}
+    assert old_prices.apply({"GBPTRY=X": df}, old_prices.download_rates(TODAY, ecb))[1] == {}
 
 
 def test_rates_are_downloaded_once_and_their_error_does_not_stop_the_stocks(tmp_path):
@@ -253,9 +255,115 @@ def test_rates_are_downloaded_once_and_their_error_does_not_stop_the_stocks(tmp_
     result = old_prices.update(tmp_path, ["AAA.IS"], TODAY, lambda url: payload(), pause=0, get_text=broken)
     assert result["added"] == ["AAA.IS"] and "ECB kapalı" in result["failed"]["kurlar"]
     result = old_prices.update(tmp_path, ["AAA.IS"], TODAY, lambda url: payload(), pause=0, get_text=ecb)
-    assert "USDTRY=X" in result["added"] and result["stored"] == 6
+    assert "USDTRY=X" in result["added"] and result["stored"] == 1 + len(old_prices.RATES)
     again = old_prices.update(tmp_path, ["AAA.IS"], TODAY, lambda url: payload(), pause=0, get_text=broken)
-    assert "kurlar" not in again["failed"]  # bir kez iner
+    assert "kurlar" not in again["failed"]  # aynı hafta yeniden sorulmaz
+
+
+# --- G-993: Yahoo'nun hatalı kur günleri ---
+
+def rate(values, symbol="EURUSD=X", start="2008-12-01", level=1.2):
+    """Düz kur (`level`) + verilen günlerin satırları; ECB'nin aynı kuru `level`."""
+    days = pd.bdate_range(start, periods=30)
+    df = pd.DataFrame({c: level for c in old_prices.COLUMNS}, index=days).assign(volume=0.0)
+    for day, row in values.items():
+        for column, value in row.items():
+            df.loc[day, column] = value
+    old = pd.DataFrame({c: level for c in old_prices.COLUMNS}, index=days).assign(volume=0.0)
+    return df, old
+
+
+def test_a_rate_day_far_from_the_ecb_is_replaced_and_the_rest_is_untouched():
+    df, old = rate({"2008-12-08": {"open": 1.49, "high": 1.4964, "low": 1.27, "close": 1.4918, "raw_close": 1.4918}})
+    fixed = old_prices.fix_rate(df, old)
+    assert fixed.loc["2008-12-08", ["high", "low", "close", "raw_close"]].tolist() == [1.2] * 4
+    assert pd.isna(fixed.loc["2008-12-08", "open"])  # ECB açılış vermez
+    pd.testing.assert_frame_equal(fixed.drop(pd.Timestamp("2008-12-08")), df.drop(pd.Timestamp("2008-12-08")))
+    assert df.loc["2008-12-08", "close"] == 1.4918  # verilen tablo değişmez
+
+
+def test_real_moves_are_kept():
+    df, old = rate({"2008-12-08": {"close": 1.25, "high": 1.25}})  # %4: kriz günlerinde gerçek fark bu kadar olabilir
+    assert old_prices.fix_rate(df, old) is df
+    # Gün içinde ya da ECB'nin 14:15'inden sonra olan büyük hareket ertesi günün ECB kurunda görünür.
+    df, old = rate({day: {c: 1.6 for c in ("open", "high", "low", "close", "raw_close")}
+                    for day in pd.bdate_range("2008-12-08", "2009-01-09")})
+    old.loc[old.index > "2008-12-08", ["open", "high", "low", "close", "raw_close"]] = 1.6
+    assert old_prices.fix_rate(df, old) is df
+
+
+def test_the_day_without_a_later_ecb_rate_is_not_judged():
+    df, old = rate({})
+    df.iloc[-1, df.columns.get_loc("close")] = 1.5
+    assert old_prices.fix_rate(df, old) is df
+    assert old_prices.fix_rate(df, old.iloc[:0]) is df
+
+
+def test_impossible_highs_and_lows_are_clipped_to_the_candle():
+    df, old = rate({"2008-12-08": {"high": 280.0, "open": 1.21}, "2008-12-10": {"low": 0.7},
+                    "2008-12-12": {"low": 1.05}})  # son satır: 2015 frankı gibi gerçek gün içi hareket
+    fixed = old_prices.fix_rate(df, old)
+    assert fixed.loc["2008-12-08", "high"] == 1.21 and fixed.loc["2008-12-10", "low"] == 1.2
+    assert fixed.loc["2008-12-12", "low"] == 1.05 and (fixed["close"] == 1.2).all()
+
+
+def test_wrong_rate_days_are_corrected_in_the_pack_prices():
+    days = pd.bdate_range("2008-01-01", "2008-12-31")
+    df = pd.DataFrame({c: 1.2 for c in old_prices.COLUMNS}, index=days).assign(volume=0.0)
+    history = old_prices.download_rates(TODAY, ecb)
+    first = old_prices.apply({"EURUSD=X": df}, history)[1]
+    df.loc["2008-12-08", ["high", "close", "raw_close"]] = 1.4918
+    result, changed = old_prices.apply({"EURUSD=X": df}, history)
+    assert result["EURUSD=X"]["close"].max() == pytest.approx(1.2)
+    assert changed.keys() == first.keys() == {"EURUSD=X"}
+
+
+def rate_table(end="2012-12-31"):
+    days = pd.bdate_range("2003-12-01", end)
+    return pd.DataFrame({c: 1.2 for c in old_prices.COLUMNS}, index=days).assign(volume=0.0)
+
+
+def test_correcting_only_a_high_changes_the_version():
+    history = old_prices.download_rates(TODAY, ecb)
+    clean = rate_table()
+    wrong = clean.copy()
+    wrong.loc["2012-06-01", "high"] = 280.54
+    versions = [old_prices.apply({"EURUSD=X": df}, history)[1]["EURUSD=X"] for df in (clean, wrong, wrong)]
+    assert versions[0] != versions[1] == versions[2]
+
+
+def test_corrected_rate_days_survive_when_the_last_close_differs(tmp_path):
+    wrong = rate_table()
+    wrong.loc["2012-06-01", ["high", "close", "raw_close"]] = 1.5
+    fixed, versions = old_prices.apply({"EURUSD=X": wrong}, old_prices.download_rates(TODAY, ecb))
+    pack.write(tmp_path, fixed, pd.Timestamp("2012-12-31"), spliced=versions)
+    fresh = pd.concat([wrong, rate_table("2013-01-03").loc["2013-01-01":]])
+    fresh.loc["2012-12-31", ["high", "close", "raw_close"]] = 1.21  # paket gün bitmeden yazılmış
+    fetch = pack_sync.pack_first(lambda s, a, b: fresh[(fresh.index >= a) & (fresh.index < b)], tmp_path)
+    out = fetch("EURUSD=X", "2003-01-01", "2013-01-04")
+    assert out.loc["2012-06-01", "close"] == pytest.approx(1.2)
+    assert out.loc["2012-12-31", "close"] == 1.21 and str(out.index[-1].date()) == "2013-01-03"
+    assert out.index.is_unique and out.index[0] == pd.Timestamp("2003-01-01")
+
+
+def test_rates_are_refreshed_weekly_and_a_short_answer_is_refused(tmp_path):
+    asked = []
+
+    def get_text(url, **kwargs):
+        asked.append(url)
+        return ecb(url, **kwargs)
+
+    def run(day, text=get_text):
+        return old_prices.update(tmp_path, [], pd.Timestamp(day), lambda url: payload(), pause=0, get_text=text)
+
+    run(TODAY)
+    run(TODAY + pd.Timedelta(days=5))
+    assert len(asked) == 1  # bütün kurlar tek istekte
+    later = TODAY + pd.Timedelta(days=8)
+    for wrong in ({"last": TODAY - pd.Timedelta(days=60)}, {"last": later, "drop": ("CHF",)}):
+        assert "ECB" in run(later, lambda url: ecb(url, **wrong))["failed"]["kurlar"]
+    assert old_prices.read(tmp_path / old_prices.HISTORY_FILE)["USDCHF=X"].index[-1] == TODAY  # saklanan durur
+    assert "USDCHF=X" in run(later, lambda url: ecb(url, last=later))["added"]
 
 
 # --- inceleme bulguları (22.12) ---
@@ -391,7 +499,7 @@ def test_refresh_does_not_drop_newer_cached_days_when_yahoo_is_down(tmp_path, mo
 
 def test_truncated_rate_series_is_refused_and_asked_again(tmp_path):
     def short(url):
-        return "\n".join(line for line in ecb(url).splitlines() if not line.startswith(("x,2005", "x,2006")))
+        return "\n".join(line for line in ecb(url).splitlines() if ",2005-" not in line and ",2006-" not in line)
 
     result = old_prices.update(tmp_path, ["AAA.IS"], TODAY, lambda url: payload(), pause=0, get_text=short)
     assert "eksik" in result["failed"]["kurlar"] and result["added"] == ["AAA.IS"]
