@@ -6526,6 +6526,22 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Kapsam dışı:** Veri anahtarı olmayan kullanıcı (Yahoo'yu doğrudan okur); borsadan çıkan hisseler.
 
 **Örnek girdi → çıktı:** TSKB 2005'ten bugüne 55,6 kat (Yahoo) → 159,5 kat (İş Yatırım ile).
+
+
+## [x] G-992: Faiz verisinde FRED kapalıyken yedek kaynak (ECB, BIS)
+
+**Hedef:** FRED, GitHub makinelerine zaman zaman 403 veriyor (19–21.12); USD ve EUR politika faizi o günlerde güncellenmiyor. FRED cevap vermezse aynı seri asıl kaynağından okunsun.
+
+**Bitme şartı (test):**
+- FRED hata verince EUR mevduat faizi ECB'den, USD hedef aralığının ortası BIS'ten okunur
+- FRED cevap verirken yedeğe gidilmez
+- İkisi de cevap vermezse eskisi gibi hata bildirilir, eldeki dosya bozulmaz
+
+**Dokunulacak dosyalar:** `src/vela/data/rates_fetch.py`, `tests/test_rates_fetch.py`, `veri/faiz/README.md`
+
+**Kapsam dışı:** ABD enflasyonunun (cpi_us) yedeği; İlişki istatistiği.
+
+**Örnek girdi → çıktı:** FRED 403 → `EUR.csv` ECB `FM/D.U2.EUR.4F.KR.DFR.LEV` serisiyle güncellenir.
 ## [x] G-953: BIST'te büyüme herkes için enflasyondan arındırılmış
 
 **Hedef:** Enflasyon muhasebesi yapmayan BIST şirketlerinin (THYAO gibi 9 şirket, bankalar, sigortalar) satış ve kâr büyümesi, yapanlarınkiyle aynı temelde hesaplanır (Yağız 22.12, kart: "Hepsini sırayla düzelt"; koordinatör 22.12: açık kalan noktalar).

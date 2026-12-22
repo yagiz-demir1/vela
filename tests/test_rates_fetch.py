@@ -36,7 +36,7 @@ def fake_fetch(seen=None, source=SOURCE):
         if seen is not None:
             seen.append(url)
         for key, text in source.items():
-            if f"id={key}" in url or f"D.{key}?" in url:
+            if f"id={key}" in url or f"D.{key}?" in url or f"/{key}?" in url:
                 return text
         raise OSError(f"bilinmeyen adres: {url}")
     return fetch
@@ -199,3 +199,36 @@ def test_backfill_refuses_a_source_that_stops_long_before_the_main_file(folder):
     (folder / "USD.csv").unlink()
     by = {entry["currency"]: entry for entry in rates_fetch.backfill(fake_fetch(source=OLD), folder)}
     assert by["USD"]["status"] == "hata" and "ana dosya yok" in by["USD"]["message"]
+
+
+# --- G-992: FRED kapalıyken yedek kaynak ---
+
+def without_fred(extra):
+    return {**{k: v for k, v in SOURCE.items() if k not in ("ECBDFR", "DFEDTARU", "DFEDTARL")}, **extra}
+
+
+ECB_KEY = "D.U2.EUR.4F.KR.DFR.LEV"
+
+
+def test_eur_and_usd_come_from_ecb_and_bis_when_fred_is_blocked(folder):
+    source = without_fred({ECB_KEY: bis([("2026-09-16", "2.5"), ("2026-12-01", "2.25"), ("2026-12-05", "2.25")]),
+                           "US": bis([("2026-09-17", "3.875"), ("2026-12-02", "4.125"), ("2026-12-05", "NaN")])})
+    seen = []
+    by = {e["currency"]: e for e in rates_fetch.update_rates(fake_fetch(seen, source), folder, today=TODAY)}
+    assert by["EUR"]["status"] == "guncellendi" and by["USD"]["status"] == "guncellendi"
+    assert (folder / "EUR.csv").read_text(encoding="utf-8").endswith("2026-09-16,2.50\n2026-12-01,2.25\n")
+    assert (folder / "USD.csv").read_text(encoding="utf-8").endswith("2026-09-17,3.875\n2026-12-02,4.125\n")
+    assert not any("D.XM" in url for url in seen)  # BIS'in euro serisi 2024'ten önce başka bir faizdir
+
+
+def test_backup_sources_are_not_asked_while_fred_works(folder):
+    seen = []
+    rates_fetch.update_rates(fake_fetch(seen), folder, today=TODAY)
+    assert not any("ecb.europa.eu" in url or "D.US?" in url for url in seen)
+
+
+def test_both_sources_failing_names_both_errors_and_keeps_the_file(folder):
+    before = (folder / "USD.csv").read_text(encoding="utf-8")
+    by = {e["currency"]: e for e in rates_fetch.update_rates(fake_fetch(source=without_fred({})), folder, today=TODAY)}
+    assert by["USD"]["status"] == "hata" and "DFEDTARU" in by["USD"]["message"] and "D.US" in by["USD"]["message"]
+    assert (folder / "USD.csv").read_text(encoding="utf-8") == before
