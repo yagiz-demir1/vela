@@ -6476,3 +6476,19 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Kapsam dışı:** Veri anahtarı olmayan kullanıcı (Yahoo'yu doğrudan okur); borsadan çıkan hisseler.
 
 **Örnek girdi → çıktı:** TSKB 2005'ten bugüne 55,6 kat (Yahoo) → 159,5 kat (İş Yatırım ile).
+
+## [x] G-991: 2005 öncesi döviz kurları ECB'den (Yağız 22.12)
+
+**Hedef:** Yahoo'da USDTRY ve EURTRY 2005'te, EURUSD ve GBPUSD Aralık 2003'te başlıyor; GBPTRY'nin eski günleri eski lira ve 617 iş günü boş. Bu yüzden USD ile ölçülen BIST testi 2005'ten önceye gidemiyor. Eksik günler Avrupa Merkez Bankası'nın günlük kurlarından tamamlansın.
+
+**Bitme şartı (test):**
+- Beş kur 2000'den başlar, çapraz hesap doğru, TRY baştan yeni lira
+- GBPTRY'nin eski liralı günleri yenileriyle değişir; Yahoo'nun güvenilir günleri aynı kalır
+- Yahoo ile %5'ten çok ayrışan kaynak kullanılmaz
+- Kurlar bir kez iner; ECB hatası hisselerin indirilmesini durdurmaz
+
+**Dokunulacak dosyalar:** `src/vela/data/old_prices.py`, `src/vela/data/nightly.py`, `tests/test_old_prices.py`
+
+**Kapsam dışı:** Veri anahtarı olmayan kullanıcı; 2005 sonrası kur; 2000 öncesi.
+
+**Örnek girdi → çıktı:** 2000-05-02 USDTRY: boş → ECB'nin euro/TL ve euro/dolar kurundan yaklaşık 0,61.

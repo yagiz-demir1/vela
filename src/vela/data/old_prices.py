@@ -22,6 +22,10 @@ Ham kapanış (`fix_raw`): Yahoo bazı bedelli ve bedelsizleri bölünme olarak 
 önceki ham kapanış sabit bir katsayıyla yanlış çıkar (100 hissenin 18'inde; CCOLA 2024 öncesi 11 kat, HEKTS 2019 öncesi
 0,06 kat). F/K ve piyasa değeri geçmişi ham kapanıştan hesaplanır. İki kaynağın oranı parça parça sabittir: her parçanın
 medyanıyla düzeltilir. Günlük fark (yuvarlama) düzeltilmez.
+
+Kurlar (G-991): Yahoo'da USDTRY ve EURTRY 2005-01-03'te, EURUSD ve GBPUSD 2003-12-01'de başlar; GBPTRY'nin eski günleri
+eski liradır ve 2002–2004'te boştur. O günler Avrupa Merkez Bankası'nın günlük euro kurlarından (kaynak: ECB) çapraz
+hesaplanır; TRY baştan yeni liradır. Değerler ölçeklenmez. ECB kuru öğleden sonra 14:15'te belirlenir, gün sonu değildir.
 """
 
 from __future__ import annotations
@@ -40,11 +44,21 @@ from pathlib import Path
 import pandas as pd
 
 from vela.data.atomic import atomic_write_with
+from vela.data.rates_fetch import parse_bis
 
 HISTORY_FILE = "eski-fiyat.parquet"
 URL = "https://www.isyatirim.com.tr/_layouts/15/Isyatirim.Website/Common/Data.aspx/HisseTekil"
 START = pd.Timestamp("2000-01-01")
 CUTOVER = pd.Timestamp("2012-01-01")
+RATES_URL = ("https://data-api.ecb.europa.eu/service/data/EXR/D.{code}.EUR.SP00.A?format=csvdata&detail=dataonly"
+             "&startPeriod={start}&endPeriod=2006-12-31")
+RATES = {  # kur → (bölünen, bölen, Yahoo'nun güvenilir ilk günü); değerler 1 euro karşılığı
+    "USDTRY=X": ("TRY", "USD", pd.Timestamp("2005-01-03")),
+    "EURTRY=X": ("TRY", None, pd.Timestamp("2005-01-03")),
+    "GBPTRY=X": ("TRY", "GBP", pd.Timestamp("2005-01-03")),
+    "EURUSD=X": ("USD", None, pd.Timestamp("2003-12-01")),
+    "GBPUSD=X": ("USD", "GBP", pd.Timestamp("2003-12-01")),
+}
 FIELDS = {"HGDG_KAPANIS": "close", "HGDG_MIN": "low", "HGDG_MAX": "high", "HGDG_AOF": "vwap",
           "HGDG_HACIM": "turnover", "HG_KAPANIS": "raw_close"}
 COLUMNS = ["open", "high", "low", "close", "volume", "raw_close"]
@@ -102,9 +116,11 @@ def parse(payload: dict) -> pd.DataFrame:
     return data
 
 
-def splice(df: pd.DataFrame, old: pd.DataFrame | None, cutover: pd.Timestamp = CUTOVER) -> pd.DataFrame:
+def splice(df: pd.DataFrame, old: pd.DataFrame | None, cutover: pd.Timestamp = CUTOVER,
+           rescale: bool = True) -> pd.DataFrame:
     """`df` (Yahoo) + `old` (İş Yatırım ya da daha önce birleştirilmiş tablo): `cutover` öncesi `old`'dan, `df`'nin
-    ölçeğinde. Birleştirilemiyorsa (`MIN_COMMON`, `MAX_SPREAD`) `df` aynen döner."""
+    ölçeğinde. Birleştirilemiyorsa (`MIN_COMMON`, `MAX_SPREAD`) `df` aynen döner. `rescale=False` (kurlar): `old`
+    olduğu gibi kullanılır; iki kaynak `MAX_SPREAD`'den çok ayrışıyorsa kullanılmaz."""
     if old is None or old.empty or df.empty or old.index[0] >= cutover:
         return df
     common = df.index[df.index >= cutover].intersection(old.index)
@@ -112,12 +128,15 @@ def splice(df: pd.DataFrame, old: pd.DataFrame | None, cutover: pd.Timestamp = C
     ratio = ratio[(ratio > 0) & (ratio < float("inf"))]
     if len(ratio) < MIN_COMMON or ratio.quantile(0.9) / ratio.quantile(0.1) - 1 > MAX_SPREAD:
         return df
+    if not rescale and abs(ratio.median() - 1) > MAX_SPREAD:
+        return df
     before = old[old.index < cutover].reindex(columns=COLUMNS).copy()
-    prices = ["open", "high", "low", "close"]
-    before[prices] = before[prices] * float(ratio.median())
-    shares = (df.loc[ratio.index, "volume"] / old.loc[ratio.index, "volume"].where(old["volume"] > 0)).median()
-    if shares > 0:  # Yahoo'nun hacmi sadece bölünmeye, İş Yatırım'ınki temettüye göre de düzeltilmiş
-        before["volume"] = before["volume"] * float(shares)
+    if rescale:
+        prices = ["open", "high", "low", "close"]
+        before[prices] = before[prices] * float(ratio.median())
+        shares = (df.loc[ratio.index, "volume"] / old.loc[ratio.index, "volume"].where(old["volume"] > 0)).median()
+        if shares > 0:  # Yahoo'nun hacmi sadece bölünmeye, İş Yatırım'ınki temettüye göre de düzeltilmiş
+            before["volume"] = before["volume"] * float(shares)
     joined = pd.concat([before[[c for c in COLUMNS if c in df.columns]], df[df.index >= cutover]])
     return joined[list(df.columns)]
 
@@ -162,7 +181,10 @@ def apply(prices: dict[str, pd.DataFrame], history: dict[str, pd.DataFrame]) -> 
     result, done = dict(prices), []
     for symbol, old in history.items():
         if symbol in prices:
-            joined = splice(fix_raw(prices[symbol], old), old)
+            if symbol in RATES:
+                joined = splice(prices[symbol], old, RATES[symbol][2], rescale=False)
+            else:
+                joined = splice(fix_raw(prices[symbol], old), old)
             if joined is not prices[symbol]:
                 result[symbol] = joined
                 done.append(symbol)
@@ -210,18 +232,40 @@ def download(symbol: str, today: pd.Timestamp, get: Fetch = _get, pause: float =
     raise AssertionError("ulaşılmaz")
 
 
+def _get_text(url: str) -> str:
+    request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (compatible; vela/1.0)"})
+    with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+        return response.read().decode("utf-8")
+
+
+def download_rates(get_text: Callable[[str], str] = _get_text) -> dict[str, pd.DataFrame]:
+    """`RATES`'teki kurların `START`–2006 günleri: ECB'nin euro kurlarından; açılış boş, hacim 0."""
+    per_euro = {}
+    for code in ("TRY", "USD", "GBP"):
+        url = RATES_URL.format(code=code, start=START.strftime("%Y-%m-%d"))
+        per_euro[code] = parse_bis(get_text(url))  # ECB'nin CSV'si de TIME_PERIOD, OBS_VALUE taşır
+    result = {}
+    for symbol, (top, bottom, _) in RATES.items():
+        close = per_euro[top] if bottom is None else (per_euro[top] / per_euro[bottom]).dropna()
+        close = close[close.index >= START].sort_index()
+        table = pd.DataFrame({name: close for name in COLUMNS}).assign(open=float("nan"), volume=0.0)
+        table.index.name = None
+        result[symbol] = table
+    return result
+
+
 def update(out_dir: str | Path, symbols: Iterable[str], today: pd.Timestamp, get: Fetch = _get, pause: float = 3.0,
-           clock: Callable[[], float] = time.monotonic) -> dict:
-    """Dosyada olmayan hisseleri indirir, en eskilerden birkaçını yeniler.
+           clock: Callable[[], float] = time.monotonic, get_text: Callable[[str], str] = _get_text) -> dict:
+    """Dosyada olmayan hisseleri ve kurları indirir, en eskilerden birkaçını yeniler.
 
     Süre (`BUDGET_MINUTES`) dolunca kalanlar sonraki geceye kalır; indirilen saklanır. Yenilenemeyen hissenin eski
     kaydı durur.
     """
     path = Path(out_dir) / HISTORY_FILE
     symbols = sorted(set(symbols))
-    history = {symbol: table for symbol, table in read(path).items() if symbol in symbols}
+    history = {symbol: table for symbol, table in read(path).items() if symbol in symbols or symbol in RATES}
     old = sorted((table.index[-1], symbol) for symbol, table in history.items()
-                 if (today - table.index[-1]).days > REFRESH_DAYS)
+                 if symbol not in RATES and (today - table.index[-1]).days > REFRESH_DAYS)
     wanted = [s for s in symbols if s not in history] + [symbol for _, symbol in old[:REFRESH_LIMIT]]
     stop = clock() + BUDGET_MINUTES * 60
 
@@ -237,10 +281,16 @@ def update(out_dir: str | Path, symbols: Iterable[str], today: pd.Timestamp, get
     with ThreadPoolExecutor(max_workers=WORKERS) as pool:
         results = list(pool.map(one, wanted))
     added = {symbol: table for symbol, table, note in results if not note}
+    failed = {symbol: note for symbol, _, note in results if note}
+    if not set(RATES) <= set(history):
+        try:
+            added |= download_rates(get_text)
+        except (OSError, http.client.HTTPException, ValueError) as error:
+            failed["kurlar"] = f"{type(error).__name__}: {error}"
     if added:
         write(path, history | added)
     return {"stored": len(history | added), "added": sorted(added),
-            "failed": {symbol: note for symbol, _, note in results if note}}
+            "failed": failed}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -252,7 +302,7 @@ def main(argv: list[str] | None = None) -> int:
     listed = load_symbols()  # endeksler (XU100…) Yahoo'da doğru: sadece hisseler
     stocks = set(listed.loc[(listed["asset_class"] == "hisse") & listed["symbol"].str.endswith(".IS"), "symbol"])
     result = update(args.dir, stocks, pd.Timestamp.now(tz="UTC").tz_localize(None).normalize())
-    print(f"Eski fiyat: {result['stored']} hisse, indirilen {len(result['added'])}")
+    print(f"Eski fiyat: {result['stored']} sembol, indirilen {len(result['added'])}")
     for symbol, note in result["failed"].items():
         print(f"- {symbol}: {note}")
     return 0  # eksik hisse geceyi durdurmaz: Yahoo fiyatıyla kalır, sonraki gece yeniden denenir

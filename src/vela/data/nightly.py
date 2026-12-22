@@ -278,7 +278,7 @@ def report(summary: dict) -> str:
                      f"Veri paketi: {info['files']} dosya, {info['bytes'] / 1e6:.1f} MB; bu gece değişen: "
                      + (", ".join(info["written"]) or "yok"))
     if summary.get("eski_fiyat"):
-        lines.append(f"Eski fiyat İş Yatırım'dan (G-990): {len(summary['eski_fiyat'])} hisse")
+        lines.append(f"Eski fiyat ikinci kaynaktan (G-990): {len(summary['eski_fiyat'])} sembol")
     noted = [s for s, info in summary["symbols"].items() if info["quality"]]
     lines.append(f"Kalite notu olan sembol: {len(noted)}")
     if "panel" in summary:
