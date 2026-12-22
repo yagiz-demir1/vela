@@ -379,6 +379,13 @@ function showSection(name) {
   }
 }
 
+/** Ayarlar penceresini açar; `section` verilirse o bölümle (G-914). */
+export function openSettings(section = null) {
+  showExit();
+  showSection(section);
+  $('ayarlar-penceresi').showModal();
+}
+
 export function setupSettings() {
   setupTheme();
   setupLanguage();
@@ -388,11 +395,7 @@ export function setupSettings() {
   setupBackup();
   setupSearchBudget();
   setupDataKey();
-  $('ayarlar').addEventListener('click', () => {
-    showExit();
-    showSection(null);
-    $('ayarlar-penceresi').showModal();
-  });
+  $('ayarlar').addEventListener('click', () => openSettings());
   for (const row of document.querySelectorAll('#ayarlar-liste .ayar-oge[data-bolum]')) {
     row.addEventListener('click', () => showSection(row.dataset.bolum));
   }
