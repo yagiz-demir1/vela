@@ -115,3 +115,30 @@ def test_signed_out_page_never_syncs(app, cloud):
     app.page.click("#ayarlar-geri")
     open_section(app, "hesap")
     assert app.page.is_hidden("#hesap-esitle") and len(cloud.calls) == calls
+
+
+def test_arrived_setting_is_not_overwritten_by_the_open_page(app, cloud):
+    open_account(app)
+    sign_in(app)
+    wait_synced(app)
+    remote(cloud, "ayar", "vela.deneme", "uzak")
+    sync_again(app)
+    app.page.wait_for_function("() => localStorage.getItem('vela.deneme') === 'uzak'")  # yenilemeden
+
+
+def test_unsaved_drawing_survives_a_remote_change(app, cloud):
+    from test_cizim_araclari import click, pick, wait_count
+
+    app.open()
+    symbol = app.page.evaluate("() => decodeURIComponent(location.hash.slice(1).split('/')[0])")
+    app.page.route("**/api/drawings?*", lambda route: route.abort() if route.request.method == "PUT" else route.continue_())
+    pick(app, "yatay")
+    click(app, 400, 200)
+    app.page.wait_for_selector("#grafik[data-cizim-hatasi]")
+    app.page.click("#ayarlar")
+    open_section(app, "hesap")
+    sign_in(app)
+    wait_synced(app)
+    remote(cloud, "cizim", symbol, [LINE])
+    sync_again(app)
+    wait_count(app, 2)

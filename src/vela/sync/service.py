@@ -38,37 +38,36 @@ class SyncService:
         """Bir tur. `seen`: pencerenin gördüğü son `sira`; dönen `gelen` ondan sonra buluttan gelenlerdir."""
         return self._run(seen, self._round)
 
-    def link(self, mode: str, seen: int | None = None) -> dict:
-        """İlk bağlamadaki sorunun cevabı."""
-        return self._run(seen, lambda: self.engine.link(mode, self._backup))
+    def link(self, mode: str, user: str, seen: int | None = None) -> dict:
+        """İlk bağlamadaki sorunun cevabı. `user`: sorunun sorulduğu hesap (`soru.kimlik`)."""
+        return self._run(seen, lambda _, result: self.engine.link(mode, self._backup, user, result))
 
-    def _round(self) -> Result | None:
+    def _round(self, user: str, result: Result) -> object:
         if self.engine.linked():
-            return self.engine.sync()
-        self._question = self.engine.choice_needed()
-        return None if self._question else self.engine.link("birlestir", self._backup)
+            return self.engine.sync(result)
+        question = self.engine.choice_needed()
+        self._question = question and {**question, "kimlik": user}
+        return None if question else self.engine.link("birlestir", self._backup, user, result)
 
-    def _run(self, seen: int | None, action: Callable[[], Result | None]) -> dict:
+    def _run(self, seen: int | None, action: Callable[[str, Result], object]) -> dict:
         with self._lock:
             start = seen if seen is not None and 0 <= seen <= len(self._arrived) else len(self._arrived)
             user = self.account.user()
             if user != self._user:
                 self._reset(user)
             if user is not None:
+                result = Result()
                 try:
-                    result = action()
+                    done = action(user, result)
                     self._error = None
-                    if result:
-                        self._keep(result)
+                    if done:
+                        self._question = None
+                        self._last = datetime.now(UTC).isoformat(timespec="seconds")
+                        self._rejected = result.reddedilen
                 except AccountError as error:  # sunucuya ulaşılamaması da bunlardan biridir
                     self._error = str(error)
                 except (ValueError, OSError) as error:
                     self._error = f"Eşitleme yapılamadı: {error}"
+                self._arrived += result.alinan  # tur yarıda kaldıysa da bunlar dosyaya yazıldı
+                self._conflicts.update(dict.fromkeys(result.cakisan))
             return {**self.state(), "gelen": [list(item) for item in self._arrived[start:]], "sira": len(self._arrived)}
-
-    def _keep(self, result: Result) -> None:
-        self._question = None
-        self._last = datetime.now(UTC).isoformat(timespec="seconds")
-        self._arrived += result.alinan
-        self._conflicts.update(dict.fromkeys(result.cakisan))
-        self._rejected = result.reddedilen

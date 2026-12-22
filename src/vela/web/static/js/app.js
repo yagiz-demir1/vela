@@ -114,9 +114,12 @@ const drawings = setupDrawings({
 // yenilenmeli, buna kullanıcı karar verir (yarım kalan işi kaybolmasın).
 function showArrived(items) {
   if (items.some(([kind]) => kind === 'liste')) reloadUserLists();
-  const reload = (key) => { if (!drawings.reload(key)) setTimeout(reload, 1000, key); };
-  items.filter(([kind]) => kind === 'cizim').forEach(([, key]) => reload(key));
-  if (items.some(([kind]) => kind === 'ayar')) $('esitleme-bildirimi').hidden = false;
+  items.filter(([kind]) => kind === 'cizim').forEach(([, key]) => drawings.reload(key));
+  const settings = items.filter(([kind]) => kind === 'ayar').map(([, key]) => key);
+  if (settings.length) {
+    window.velaAyarlariTazele?.(settings).catch(() => {});
+    $('esitleme-bildirimi').hidden = false;
+  }
 }
 $('esitleme-yenile').addEventListener('click', () => window.location.reload());
 $('esitleme-kapat').addEventListener('click', () => { $('esitleme-bildirimi').hidden = true; });

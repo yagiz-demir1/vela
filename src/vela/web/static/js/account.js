@@ -24,7 +24,10 @@ function show(state) {
   $('hesap-acik-alani').hidden = !signedIn;
   $('hesap-kim').textContent = state.eposta ?? '';
   $('hesap-gecici').hidden = state.kalici;
-  if (!signedIn) askDelete(false);
+  if (!signedIn) {
+    askDelete(false);
+    showSync({}); // eski hesabın sorusu ve durumu sonraki girişte görünmesin
+  }
   signedInNow = signedIn;
 }
 
@@ -40,8 +43,11 @@ const REASONS = { kayitlar_deger: 'çok büyük (en çok 128 KB)', kayitlar_topl
 const named = (kind, key) => `${KINDS[kind] ?? kind}: ${key}`;
 const counts = (group) => `${group.ayar ?? 0} ayar, ${group.liste ?? 0} liste, ${group.cizim ?? 0} sembolde çizim`;
 
+let question = null;
+
 function showSync(state) {
   const asked = state.durum === 'soru';
+  question = asked ? state.soru : null;
   $('hesap-soru').hidden = !asked;
   $('hesap-esitle').hidden = asked;
   if (asked) {
@@ -69,7 +75,9 @@ function syncWith(request) {
   syncing = request(seen).then((state) => {
     seen = state.sira;
     if (state.gelen.length) arrived(state.gelen);
+    if (state.durum === 'kapali') return refreshAccount(); // oturum bitti ya da başka pencerede çıkış yapıldı
     if (signedInNow) showSync(state);
+    return undefined;
   }).catch(() => {}) // kendi sunucumuz kapanmış: sonraki turda
     .finally(() => { syncing = null; });
   return syncing;
@@ -80,11 +88,12 @@ const syncNow = () => (signedInNow && !syncing ? syncWith(syncAccount) : syncing
 
 async function answer(mode) {
   const buttons = [$('hesap-birlestir'), $('hesap-hesaptaki')];
-  if (buttons[0].disabled) return;
+  if (buttons[0].disabled || !question) return;
+  const { kimlik } = question;
   buttons.forEach((button) => { button.disabled = true; });
   $('hesap-esitleme').textContent = 'Eşitleniyor…';
   await syncing;
-  await syncWith((last) => linkAccount(mode, last));
+  await syncWith((last) => linkAccount(mode, kimlik, last));
   buttons.forEach((button) => { button.disabled = false; });
 }
 

@@ -2,7 +2,7 @@
 
 - `GET /api/hesap` → `{acik, eposta, kalici, sona_erdi}`; `acik` false ise bölüm görünmez.
 - `POST /api/hesap/giris` `{eposta, sifre}` · `POST /api/hesap/cikis` · `POST /api/hesap/sil` `{sifre}`: yeni durumu döner.
-- `POST /api/hesap/esitle` `{gorulen}` · `POST /api/hesap/bagla` `{secim, gorulen}` (G-981): bir eşitleme turu / ilk bağlama
+- `POST /api/hesap/esitle` `{gorulen}` · `POST /api/hesap/bagla` `{secim, kimlik, gorulen}` (G-981): bir eşitleme turu / ilk bağlama
   sorusunun cevabı; `vela.sync.service` durumunu döner.
 """
 
@@ -28,6 +28,7 @@ class SyncRequest(BaseModel):
 
 class LinkRequest(SyncRequest):
     secim: Literal["birlestir", "hesaptaki"]
+    kimlik: str
 
 
 def register_account_routes(app: FastAPI, *, check_own_page: Callable[[Request], None], results_db: str) -> None:
@@ -71,4 +72,4 @@ def register_account_routes(app: FastAPI, *, check_own_page: Callable[[Request],
     @app.post("/api/hesap/bagla")
     def link(body: LinkRequest, request: Request) -> dict:
         check_own_page(request)
-        return service.link(body.secim, body.gorulen)
+        return service.link(body.secim, body.kimlik, body.gorulen)
