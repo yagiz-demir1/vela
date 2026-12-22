@@ -29,6 +29,7 @@ const DECISION_CLASSES = {
 
 const page = {
   sessionId: null, data: null, selected: null, pollTimer: null, chart: null, strategySeries: null,
+  inputError: null,
   benchmarkSeries: null, confirmTimer: null, keys: null, refreshToken: 0,
   sort: null, // 12.12: { column, direction: 1 artan | -1 azalan }; null ise adaylar geliş sırasında
 };
@@ -40,6 +41,7 @@ const capital = (text) => text.charAt(0).toLocaleUpperCase('tr-TR') + text.slice
 // --- Sayfa geçişi (pages.js) -----------------------------------------------------
 
 async function openPage() {
+  page.inputError = null;
   await Promise.all([loadKeys(), loadUniverses(), loadSavedList(), loadTrackLists(), loadTrackings(), loadOwnCodeList()]);
   if (page.sessionId === null) {
     const sessions = await fetchResearchSessions().catch(() => []);
@@ -199,6 +201,12 @@ function renderError(message) {
   status.dataset.durum = 'hata';
 }
 
+/** Eksik giriş uyarısı: geç gelen eski oturum cevabı üstüne yazmaz; bir sonraki "başlat"ta silinir. */
+function renderInputError(message) {
+  page.inputError = message;
+  renderError(message);
+}
+
 function statusItem(label, value) {
   const item = element('span', '', `${label}: `);
   item.append(element('strong', '', value));
@@ -218,6 +226,7 @@ function renderStatus(data) {
   const running = data?.session.status === 'calisiyor';
   $('arastirma-baslat').hidden = running;
   $('arastirma-durdur').hidden = !running;
+  if (page.inputError && !running) return;
   if (!data) {
     status.replaceChildren(element('span', '', 'Henüz fikir yok. İsteğini yazıp "Fikir üret ve test et"e bas.'));
     status.dataset.durum = 'bos';
@@ -560,21 +569,22 @@ function render() {
 // --- Başlat, durdur, atölyeye taşı -----------------------------------------------
 
 async function start() {
+  page.inputError = null;
   const button = $('arastirma-baslat');
   const source = chosenSource();
   const request = source === 'kendi' ? '' : $('arastirma-istegi').value.trim();
   const code = source === 'kendi' ? $('arastirma-kodu').value.trim() : '';
   if (!request && source === 'gemini') {
-    renderError('Önce isteğini yaz.');
+    renderInputError('Önce isteğini yaz.');
     return;
   }
   if (source === 'kendi' && !code) {
-    renderError('Önce strateji kodunu yaz ya da kayıtlı bir stratejiyi yükle.');
+    renderInputError('Önce strateji kodunu yaz ya da kayıtlı bir stratejiyi yükle.');
     return;
   }
   const target = universeRequest(); // G-570: liste ya da elle seçilen hisseler
   if (target.symbols && !target.symbols.length) {
-    renderError('Önce test edilecek en az bir hisse ekle.');
+    renderInputError('Önce test edilecek en az bir hisse ekle.');
     return;
   }
   const budget = Number.parseInt($('arastirma-butce').value, 10);
