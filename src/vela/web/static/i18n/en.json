@@ -1,5 +1,7 @@
 {
   "exact": {
+    "Grafiği gizle": "Hide chart",
+    "Grafiği gizle: panel bütün yüksekliği kullanır (aynı düğme ya da Esc ile geri döner)": "Hide chart: the panel uses the full height (same button or Esc goes back)",
     "Panel yüksekliği": "Panel height",
     "Yüksekliği değiştir: sürükle ya da ↑/↓. Çift tık: varsayılan": "Change height: drag or ↑/↓. Double-click: default",
     "Diğer listeler ve düzenleme": "Other lists and editing",
@@ -340,6 +342,8 @@
     "Strateji fikri isteği": "Strategy idea request",
     "ör. BIST30'da trendi takip eden, düşüşte nakde geçen stratejiler bul": "e.g. find strategies on BIST30 that follow the trend and move to cash in declines",
     "Fikir üret ve test et": "Generate and test ideas",
+    "Hazır strateji kalıplarının parametreleri denenir; model çağrılmaz.": "The parameters of ready-made strategy patterns are tried; no model is called.",
+    "Yazdığın tek strateji test edilir; model çağrılmaz.": "The single strategy you wrote is tested; no model is called.",
     "Yapay zeka senin isteğine göre al-sat stratejisi yazar; Adiutorius onu geçmiş veride test edip al-tut'la karşılaştırır. \"A olunca B olur mu?\" gibi neden-sonuç soruları için İlişki istatistiği sayfasını kullan.": "AI writes a buy/sell strategy from your request; Adiutorius tests it on past data and compares it with buy & hold. For cause-and-effect questions like \"If A happens, does B follow?\", use the Relationship statistics page.",
     "Durdur": "Stop",
     "Evren": "Universe",

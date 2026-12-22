@@ -392,7 +392,7 @@ def test_template_source_runs_without_key_labels_candidates_and_is_remembered(ap
               None, RESEARCH_TIMEOUT, "Şablon taraması bitmedi")
     status = app.page.inner_text("#arastirma-durum")
     assert app.page.get_attribute("#arastirma-durum", "data-durum") == "bitti", status
-    assert "kalıplarla backtest" in status and "Model istekleri: 0 · tahmini ≈ 0,00 ¢" in status
+    assert "Kaynak: kalıplarla backtest" in status and "Model" not in status  # G-903: model çağrılmaz
     labels = app.page.locator("#aday-tablosu tbody tr[data-aday] .kaynak-etiketi").all_inner_texts()
     assert labels == ["Şablon"] * 3
 
@@ -596,10 +596,11 @@ def test_late_session_answer_does_not_hide_the_input_error(app):
     run_research(app)
     waiting = []
     app.page.route(re.compile(r"/api/research/\d+$"), lambda route: waiting.append(route))
-    app.page.reload()
-    app.wait_until_ready()
+    # Yenileme açık sayfayı geri getirir: istek grafik hazır olmadan da gidebilir, bu yüzden önceden beklenir.
     with app.page.expect_request(re.compile(r"/api/research/\d+$")):
-        app.open_workshop("arastirma")
+        app.page.reload()
+    app.wait_until_ready()
+    app.open_workshop("arastirma")
     app.page.select_option("#arastirma-evren", "__secim__")
     app.page.fill("#arastirma-istegi", "Bu hissede trend takip eden stratejiler bul")
     app.page.click("#arastirma-baslat")
