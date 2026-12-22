@@ -489,7 +489,7 @@ _refreshing: set[str] = set()  # arka planda yenilenen şirketler (iki dönem te
 
 def _cache_state(path: Path, symbol: str, max_age_days: float) -> tuple[dict | None, bool]:
     """(kayıt, taze mi). Biçimi eski kayıt yok sayılır: 08.12 öncesi kayıtlarda kaynak yok (BIST için eski Yahoo
-    tablosu), G-203 öncesi kayıtlarda büyüme, G-900 öncesi kayıtlarda ayrıntı yok. İş Yatırım'a ulaşılamadığında Yahoo'dan gelen BIST kaydı 1 gün
+    tablosu), G-203 öncesi kayıtlarda büyüme yok. G-900 öncesi kayıtta ayrıntı yok: taze sayılmaz ama özeti geçerlidir. İş Yatırım'a ulaşılamadığında Yahoo'dan gelen BIST kaydı 1 gün
     taze sayılır (G-360): ertesi gün İş Yatırım yeniden denenir."""
     if not path.is_file():
         return None, False
@@ -498,11 +498,11 @@ def _cache_state(path: Path, symbol: str, max_age_days: float) -> tuple[dict | N
         cached = json.loads(path.read_text(encoding="utf-8"))
     except (json.JSONDecodeError, OSError):
         return None, False
-    if not isinstance(cached, dict) or any(field not in cached for field in ("source", "growth", "detail")):
+    if not isinstance(cached, dict) or any(field not in cached for field in ("source", "growth")):
         return None, False
     if symbol.upper().endswith(".IS") and cached.get("source") == "Yahoo":
         max_age_days = min(max_age_days, 1)
-    return cached, datetime.now() - mtime < timedelta(days=max_age_days)
+    return cached, "detail" in cached and datetime.now() - mtime < timedelta(days=max_age_days)
 
 
 def get_financials(
@@ -543,6 +543,14 @@ def get_financials(
     cached, fresh = _cache_state(cache_path, symbol, max_age_days)
     if fresh:
         return cached
+    if cached is not None and "detail" not in cached:
+        # G-900: ayrıntı ilk açılışta görünsün diye beklenir; kaynağa ulaşılamazsa kayıtlı özet gösterilir.
+        try:
+            return _download(symbol, info_dict, source, cache_dir, period, max_age_days, full_history)
+        except Exception:
+            if stale_ok:
+                return {**cached, "stale": True}
+            raise
     if cached is not None and stale_ok:
         key = str(cache_dir.resolve() / safe_stem(symbol))
         queued = cache_path.stat().st_mtime

@@ -138,6 +138,28 @@ def test_record_without_detail_is_refreshed(tmp_path):
     assert fundamentals.get_financials("THYAO.IS", source=lambda _: raw, cache_dir=tmp_path)["detail"]["income"]
 
 
+def test_record_without_detail_is_still_shown_when_the_source_fails(tmp_path):
+    """G-900 öncesi kayıt geçerli özet taşır: kaynağa ulaşılamazsa hata yerine o gösterilir."""
+    raw = full_source()("X")
+    data = fundamentals.get_financials("THYAO.IS", source=lambda _: raw, cache_dir=tmp_path)
+    path = next(tmp_path.glob("*_annual.json"))
+    path.write_text(json.dumps({k: v for k, v in data.items() if k != "detail"}), encoding="utf-8")
+
+    def broken(_):
+        raise OSError("kaynak yok")
+
+    shown = fundamentals.get_financials("THYAO.IS", source=broken, cache_dir=tmp_path, stale_ok=True)
+    assert shown["stale"] is True and shown["income"] == data["income"]
+    with pytest.raises(OSError):  # eskisini istemeyen çağrı hatayı görür
+        fundamentals.get_financials("THYAO.IS", source=broken, cache_dir=tmp_path)
+
+
+def test_every_sec_revenue_tag_of_the_summary_is_in_the_detail():
+    from vela.data.sec_financials import DETAIL_ITEMS, FLOW_TAGS
+    revenue = next(item for item in DETAIL_ITEMS["s"] if item.title == "Hasılat")
+    assert set(FLOW_TAGS["revenue"]) <= set(revenue.keys)
+
+
 @pytest.mark.parametrize("language", ["en", "de"])
 def test_item_names_are_in_the_dictionaries(language):
     exact = json.loads((STATIC_DIR / "i18n" / f"{language}.json").read_text(encoding="utf-8"))["exact"]

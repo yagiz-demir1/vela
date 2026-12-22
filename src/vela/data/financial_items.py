@@ -28,7 +28,7 @@ class Item(NamedTuple):
 
 
 _CATALOG = """\
-gelir|y:Total Revenue;s:Revenues,RevenueFromContractWithCustomerExcludingAssessedTax,SalesRevenueNet,RevenueFromContractWithCustomerIncludingAssessedTax;i:3C|Hasılat
+gelir|y:Total Revenue;s:Revenues,RevenueFromContractWithCustomerExcludingAssessedTax,SalesRevenueNet,RevenueFromContractWithCustomerIncludingAssessedTax,SalesRevenueGoodsNet;i:3C|Hasılat
 gelir|y:Operating Revenue|Faaliyet hasılatı
 gelir|s:RevenuesNetOfInterestExpense|Faiz gideri düşülmüş hasılat
 gelir|s:InterestAndDividendIncomeOperating|Faiz ve temettü geliri
