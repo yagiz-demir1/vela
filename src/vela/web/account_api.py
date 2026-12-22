@@ -2,14 +2,19 @@
 
 - `GET /api/hesap` → `{acik, eposta, kalici, sona_erdi}`; `acik` false ise bölüm görünmez.
 - `POST /api/hesap/giris` `{eposta, sifre}` · `POST /api/hesap/cikis` · `POST /api/hesap/sil` `{sifre}`: yeni durumu döner.
+- `POST /api/hesap/esitle` `{gorulen}` · `POST /api/hesap/bagla` `{secim, kimlik, gorulen}` (G-981): bir eşitleme turu / ilk bağlama
+  sorusunun cevabı; `vela.sync.service` durumunu döner.
 """
 
-from typing import Callable
+from typing import Callable, Literal
 
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel
 
 from vela.sync.account import Account, AccountError, CloudUnreachable
+from vela.sync.service import SyncService
+from vela.web.backup import create_backup
+from vela.web.ui_settings_api import read_settings
 
 
 class Credentials(BaseModel):
@@ -17,8 +22,18 @@ class Credentials(BaseModel):
     sifre: str = ""
 
 
-def register_account_routes(app: FastAPI, *, check_own_page: Callable[[Request], None]) -> None:
+class SyncRequest(BaseModel):
+    gorulen: int | None = None
+
+
+class LinkRequest(SyncRequest):
+    secim: Literal["birlestir", "hesaptaki"]
+    kimlik: str
+
+
+def register_account_routes(app: FastAPI, *, check_own_page: Callable[[Request], None], results_db: str) -> None:
     account = Account()
+    service = SyncService(account, lambda: create_backup(read_settings(), results_db=results_db, suffix="-esitleme-oncesi"))
 
     def answer(action: Callable[[], None]) -> dict:
         try:
@@ -48,3 +63,13 @@ def register_account_routes(app: FastAPI, *, check_own_page: Callable[[Request],
     def delete(body: Credentials, request: Request) -> dict:
         check_own_page(request)
         return answer(lambda: account.delete(body.sifre))
+
+    @app.post("/api/hesap/esitle")
+    def sync(body: SyncRequest, request: Request) -> dict:
+        check_own_page(request)
+        return service.sync(body.gorulen)
+
+    @app.post("/api/hesap/bagla")
+    def link(body: LinkRequest, request: Request) -> dict:
+        check_own_page(request)
+        return service.link(body.secim, body.kimlik, body.gorulen)
