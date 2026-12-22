@@ -24,9 +24,9 @@ Gerekçe ve bilinen sınırlar `KARARLAR.md`'de (18.12 · Strateji atölyesi). B
 Haber işi bitti; sıra "istatistik ve veri işleme", sonra nedensellik ölçümü. Yağız 19.12 kartla 1–3'ü seçti:
 G-882 veri karnesi → G-883 Wikipedia kapsam kayması → G-884 şüpheli fiyat günleri. G-885 (tek deneme defteri) ve
 G-886 (makro revizyon payı) karneden sonra değerlendirilir. G-885'in strateji kısmı 22.12'de yapıldı (Romano-Wolf);
-kalanı G-950. İlişki istatistiği ekranının defteri 25.12 Cuma'dan önce ele alınmaz (Yağız 22.12).
+kalanı G-960. İlişki istatistiği ekranının defteri 25.12 Cuma'dan önce ele alınmaz (Yağız 22.12).
 
-## [ ] G-950: Öteki strateji testleri de aynı şans testine girsin (G-885'in 2. parçası)
+## [ ] G-960: Öteki strateji testleri de aynı şans testine girsin (G-885'in 2. parçası)
 
 **Hedef:** Tek strateji testi, portföy testi, toplu test ve faktör testlerinde (Teknik temel puanlamanın geçmiş testi yazılınca onda da) yapılan denemeler de haftalık getirisiyle kaydedilir ve araştırma adaylarıyla aynı ailede ölçülür; bu ekranlar da şans olasılığını yazar.
 

@@ -6439,4 +6439,4 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Dokunulacak dosyalar:** `src/vela/validation/luck.py`, `src/vela/research/`, `src/vela/web/research_api.py`, `src/vela/web/static/`, `tests/test_luck.py`, `tests/test_research_chance.py`
 
-**Kapsam dışı:** Öteki test ekranları (G-950), İlişki istatistiği.
+**Kapsam dışı:** Öteki test ekranları (G-960), İlişki istatistiği.
