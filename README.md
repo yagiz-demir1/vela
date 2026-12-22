@@ -46,7 +46,7 @@ On Windows, once:
 
 1. **Find the latest version:** open the [latest release page](https://github.com/yagiz-demir1/vela/releases/latest). It always shows the newest version (every code change merged into the main branch publishes a new version automatically).
 2. **Download:** under **Assets** at the bottom of the page, click `Adiutorius.exe`. The `Vela.exe` in the list is a copy under the old name, kept so that old installations can switch over by themselves; for a new installation download `Adiutorius.exe`.
-3. **Open:** double-click the file. You do not need to install Python or anything else. If Windows says "Windows protected your PC", choose **More info → Run anyway** (the program is not signed).
+3. **Open:** double-click the file. You do not need to install Python or anything else. If Windows says "Windows protected your PC", choose **More info → Run anyway** (the program is not signed). To check that your download is the published file, run `Get-FileHash Adiutorius.exe` in PowerShell and compare the result with the SHA-256 on the release page.
 4. On first launch the program installs itself into `%LOCALAPPDATA%\Programs\Adiutorius` and adds an **Adiutorius** shortcut to the desktop and the Start menu. Open it with that shortcut from then on.
 
 On every launch the program checks for a newer version and installs it by itself, so you do not need to download it again. The app opens in its own window and is reachable only from this computer. Close the window to quit.
@@ -120,10 +120,9 @@ The "Backtest" tab (named "Strategy ideas" before 19.12) opens the research page
 
 You add the Gemini key yourself; the key stays on your computer and never enters the repository:
 
-1. Create a text file named `anahtarlar.env`. Its place: `%LOCALAPPDATA%\Adiutorius` (the repository folder when running from source). While there is no key, the research page shows the full path of the file.
-2. Write this line into it: `GEMINI_API_KEY=...` (your free key from Google AI Studio).
-3. Optional: so that a paid key is used when the free quota runs out, also add the line `GEMINI_UCRETLI_API_KEY=...`.
-4. Restart the application.
+1. Get a free key from [Google AI Studio](https://aistudio.google.com/apikey).
+2. Paste it in Settings → AI → "Save". It is checked with Google and written to `anahtarlar.env` in `%LOCALAPPDATA%\Adiutorius` (the repository folder when running from source).
+3. Optional: so that a paid key is used when the free quota runs out, add the line `GEMINI_UCRETLI_API_KEY=...` to that file.
 
 News archive (optional): so that Causality → "Update headlines" also downloads the hourly headline archive from the private `vela-veri` repository, paste a data key in Settings → Data → "Save key" (it is checked and written to the same file; the data pack with prices and financials then downloads too). Create the key at GitHub → Settings → Developer settings → Fine-grained tokens, only for the `vela-veri` repository and with the "Contents: Read-only" permission.
 

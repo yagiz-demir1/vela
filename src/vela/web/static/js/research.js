@@ -13,6 +13,7 @@ import { getAssumptions, assumptionsLabel } from './assumptions.js';
 import { chartTheme, cssVar, themedChart } from './theme.js';
 import { locale } from './i18n.js';
 import { openCrossTest } from './cross-test.js';
+import { openSettings } from './settings.js';
 import { loadUniverses, setupSymbolPicker, universeRequest } from './research-symbols.js';
 import { maximizeButton, reportSections, setReportBig, setupReportKeys } from './research-report.js';
 import { loadSavedList, loadTrackings, loadTrackLists, saveRow, setupSavedList } from './research-saved.js';
@@ -78,9 +79,10 @@ function showKeyWarning() {
   }
   warning.hidden = !locked;
   if (locked) {
-    warning.textContent = `🔒 "Yapay zekayla" için Gemini anahtarı gerekir: ${page.keys.file} dosyasını oluştur, `
-      + 'içine GEMINI_API_KEY=... satırını yaz (isteğe bağlı: GEMINI_UCRETLI_API_KEY=...), sonra sayfayı yenile. '
-      + 'Anahtar sadece bu bilgisayarda kalır. "Kendi stratejini yaz" ve "Kalıplarla backtest" anahtarsız çalışır.';
+    const button = element('button', 'dugme', 'Gemini anahtarını gir');
+    button.type = 'button';
+    button.addEventListener('click', () => openSettings('yapay')); // G-920
+    warning.replaceChildren(`🔒 "Yapay zekayla" için Gemini anahtarı gerekir (Google AI Studio'da ücretsiz alınır). "Kendi stratejini yaz" ve "Kalıplarla backtest" anahtarsız çalışır. Anahtar dosyası: ${page.keys.file}`, ' ', button);
   }
 }
 
@@ -690,6 +692,7 @@ export function openResearchCandidate(sessionId, candidateId) {
 }
 
 export function setupResearchPage() {
+  document.addEventListener('vela:gemini-anahtari', loadKeys); // G-920: anahtar girilince kilit hemen açılır
   bindPageButton('arastirma', openPage);
   function closeSettings() {
     const settings = $('arastirma-ayarlar');

@@ -22,3 +22,42 @@ def test_watchlist_quotes_are_requested_once_per_symbol(app):
     assert asked, "fiyat isteği hiç gitmedi"
     assert not repeated, f"aynı sembolün fiyatı birden çok kez soruldu: {repeated}"
     assert not app.problems
+
+
+REASON = "Yahoo'ya ulaşılamadı. İnternet bağlantısını kontrol edip yeniden deneyin."
+
+
+def _failing_rows(route, reason):
+    symbols = parse_qs(urlparse(route.request.url).query)["symbols"][0].split(",")
+    route.fulfill(json=[{"symbol": s, "close": None, "prev_close": None, "change": None, "date": None,
+                         "error": f"{s} için veri alınamadı: {reason(s)}", "reason": reason(s)} for s in symbols])
+
+
+def _note(app, words):
+    app.page.wait_for_function("(w) => document.getElementById('fiyat-notu').textContent.includes(w)", arg=words)
+    return app.page.inner_text("#fiyat-notu span")
+
+
+def test_missing_prices_say_why_and_can_be_retried(app):
+    """G-910: fiyat gelmeyince sadece "–" değil, nedeni ve "Yeniden dene" düğmesi görünür; fiyat gelince not kapanır."""
+    app.page.route("**/api/quotes?*", lambda route: _failing_rows(route, lambda s: REASON))
+    app.open()
+    text = _note(app, "ulaşılamadı")
+    assert text.endswith(REASON) and text[0].isdigit()
+    app.page.unroute("**/api/quotes?*")
+    app.page.click("#fiyat-notu button")
+    app.page.wait_for_function("() => !document.getElementById('fiyat-notu').textContent.includes('ulaşılamadı')")
+    assert app.page.locator("#sembol-listesi .fiyat").first.inner_text() not in ("", "–")
+
+
+def test_different_reasons_point_to_the_row(app):
+    app.page.route("**/api/quotes?*", lambda route: _failing_rows(route, lambda s: f"neden {s}"))
+    app.open()
+    _note(app, "üstüne gelin")
+    assert "neden" in app.page.locator("#sembol-listesi .fiyat").first.get_attribute("title")
+
+
+def test_lost_quote_request_is_explained(app):
+    app.page.route("**/api/quotes?*", lambda route: route.abort())
+    app.open()
+    _note(app, "yerel sunucusuna ulaşılamadı")

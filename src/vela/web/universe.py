@@ -17,6 +17,7 @@ import pandas as pd
 from fastapi import HTTPException
 
 import vela.ui.watchlists as watchlists
+from vela.data import yahoo_errors
 from vela.data import membership
 from vela.data.symbols import get_symbol
 from vela.web.research_api import final_boundary
@@ -60,6 +61,9 @@ def read_frame(read: Callable[[str], pd.DataFrame], symbol: str) -> tuple[pd.Dat
     return frame, ("Veri yüklenemedi." if frame.empty else None)
 
 
+LIMIT_WAIT_SECONDS = 100  # Yahoo istek sınırı dolunca toplu testin veri okumasının toplam en uzun beklemesi
+
+
 @dataclass
 class Development:
     """Okunan veri ve geliştirme dönemi (final sınırından önceki günler)."""
@@ -74,7 +78,8 @@ class Development:
 def load_development(read: Callable[[str], pd.DataFrame], symbols: list[str],
                      prefetch: Callable[[list[str]], None], empty_message: str, workers: int = 1) -> Development:
     """Sembolleri okur (eskimişler önce aynı anda indirilir) ve geliştirme dönemine kırpar. Hiçbiri okunamazsa 502."""
-    prefetch(list(symbols))
+    with yahoo_errors.patient(LIMIT_WAIT_SECONDS):  # G-915: sınıra takılan semboller testten düşmesin
+        prefetch(list(symbols))
     if workers > 1:
         with ThreadPoolExecutor(max_workers=workers) as pool:
             results = list(pool.map(lambda symbol: read_frame(read, symbol), symbols))

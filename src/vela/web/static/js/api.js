@@ -63,6 +63,11 @@ export function fetchFinancials(symbol, period = 'annual', full = false) {
   return getJson(`/api/financials?${query}`);
 }
 
+export function fetchFinancialHistory(symbol) {
+  // G-923: F/K, PEG gibi oranların gün gün geçmişi.
+  return getJson(`/api/financials/history?${new URLSearchParams({ symbol })}`);
+}
+
 export function fetchFinancialPeers(symbol, period = 'annual', extra = []) {
   // G-204: aynı pazar ve sektördeki şirketlerle oran karşılaştırması.
   const query = new URLSearchParams({ symbol, period, extra: extra.join(',') });
@@ -248,6 +253,10 @@ export const fetchDataRefresh = () => getJson('/api/veri-guncelleme'); // 10.12:
 export const startDataRefresh = () => sendJson('POST', '/api/veri-guncelleme');
 // G-880: veri anahtarı (denetlenir, anahtarlar.env'e yazılır; cevapta anahtar dönmez)
 export const saveDataKey = (anahtar) => sendJson('POST', '/api/veri-anahtari', { anahtar });
+// G-920: Ayarlar → Yapay zeka
+export const fetchGeminiKey = () => getJson('/api/gemini-anahtari');
+export const saveGeminiKey = (anahtar) => sendJson('POST', '/api/gemini-anahtari', { anahtar });
+export const deleteGeminiKey = () => sendJson('DELETE', '/api/gemini-anahtari');
 export const deleteDataKey = () => sendJson('DELETE', '/api/veri-anahtari');
 // G-185: Ayarlar → Hata kaydı
 export const fetchErrorLog = () => getJson('/api/hatalar?limit=1');
@@ -257,6 +266,7 @@ export async function fetchErrorText() {
   return response.text();
 }
 export const clearErrorLog = () => sendJson('DELETE', '/api/hatalar');
+export const saveProblemReport = () => sendJson('POST', '/api/hatalar/rapor'); // G-919
 export const openErrorFolder = () => sendJson('POST', '/api/hatalar/klasor');
 // G-186: Ayarlar → Yedekleme
 export const fetchBackups = () => getJson('/api/yedek');
