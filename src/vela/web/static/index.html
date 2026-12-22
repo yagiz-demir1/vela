@@ -1188,6 +1188,7 @@
       <button type="button" class="ayar-oge" data-bolum="tema"><span class="ayar-ad">Tema</span><span class="ayar-deger" id="ayarlar-deger-tema"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="dil"><span class="ayar-ad">Dil</span><span class="ayar-deger" id="ayarlar-deger-dil" translate="no"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="saat"><span class="ayar-ad">Saat</span><span class="ayar-deger" id="ayarlar-deger-saat"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
+      <button type="button" class="ayar-oge" data-bolum="acilis"><span class="ayar-ad">Açılış ekranı</span><span class="ayar-deger" id="ayarlar-deger-acilis"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="veri"><span class="ayar-ad">Veri</span><span class="ayar-deger" id="ayarlar-deger-veri"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="arama" title="İlişki istatistiği sorularında ücretli haber aramasının aylık sınırı"><span class="ayar-ad">Haber araması</span><span class="ayar-deger" id="ayarlar-deger-arama"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="yedek"><span class="ayar-ad">Yedekleme</span><span class="ayar-deger" id="ayarlar-deger-yedek"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
@@ -1218,6 +1219,19 @@
           <option value="12">12 saat (ÖS 02:30)</option>
         </select>
       </label>
+    </section>
+    <!-- G-922: program hangi ekranla açılsın (start-screen.js). -->
+    <section class="ayar-icerik" data-bolum="acilis" data-baslik="Açılış ekranı" hidden>
+      <label class="ayar-satiri genis">Program açılınca
+        <select id="ayarlar-acilis">
+          <option value="son">Son kaldığım yer</option>
+          <option value="sabit">Sabit ekran</option>
+        </select>
+      </label>
+      <div id="ayarlar-acilis-sabit" class="ayar-guncelleme" hidden>
+        <span id="ayarlar-acilis-ekran" class="soluk-not" role="status"></span>
+        <button type="button" id="ayarlar-acilis-kaydet" class="dugme" title="Şu an açık olan sembol, zaman dilimi ve sayfa açılış ekranı olur">Şu anki ekranı kullan</button>
+      </div>
     </section>
     <section class="ayar-icerik" data-bolum="veri" data-baslik="Veri" hidden>
       <p id="ayarlar-veri-durum" class="soluk-not"></p>
