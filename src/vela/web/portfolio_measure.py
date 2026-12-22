@@ -14,7 +14,7 @@ import pandas as pd
 from vela.data.cash import cash_series
 from vela.engine.portfolio import align_closes
 from vela.metrics import equity_metrics, finite_or_none
-from vela.research.evaluate import evaluate_candidate
+from vela.research.evaluate import NO_INTEREST_NOTE, evaluate_candidate
 from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, limited_positions, measure_currency,
                                   measure_per_unit, measured, portfolio_cost, symbol_currency, usd_window)
 from vela.web.real_returns import inflation_between, real_return
@@ -62,7 +62,7 @@ def portfolio_cash(measured_frames: dict[str, pd.DataFrame], assumptions: Assump
         cash_returns, risk_free = cash["idle"], cash["risk_free"]
         notes += cash["notes"]
     except ValueError as exc:
-        notes.append(f"Portföy özeti nakit faizi olmadan hesaplandı: {exc}")
+        notes.append(f"{NO_INTEREST_NOTE}: {exc}")
     if len({symbol_currency(symbol) for symbol in measured_frames}) > 1:
         notes.append(f"Portföy özeti: semboller farklı para birimlerinde; nakit faizi {majority} üzerinden hesaplandı.")
     return cash_returns, risk_free, notes
