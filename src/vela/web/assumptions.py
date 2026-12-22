@@ -93,8 +93,8 @@ def describe_for_model(assumptions: Assumptions, cost_bps: float) -> str:
                      "satım (tabanda) yapılamaz; işlem ertesi güne kalır.")
     if assumptions.borrow_bps:
         lines.append("- Açığa satışın ödünç maliyeti portföy hesabına girmez.")
-    lines.append("- Sonuç ayrıca enflasyondan arındırılarak (reel getiri) raporlanır; karar Sharpe ve deflated "
-                 "Sharpe'a göre verilir.")
+    lines.append("- Sonuç ayrıca enflasyondan arındırılarak (reel getiri) raporlanır; karar şans testiyle, aynı "
+                 "piyasa riskindeki al-tut'a göre verilir.")
     return "\n".join(lines)
 
 

@@ -52,7 +52,7 @@ def test_param_search_fills_ranges_runs_and_opens_the_report(app):
               None, RUN_TIMEOUT, "Arama bitmedi")
     assert app.page.get_attribute("#parametre-durum", "data-durum") == "bitti", app.page.inner_text("#parametre-durum")
     header = app.page.locator("#parametre-sonuclar thead").inner_text()
-    for text in ("hizli", "yavas", "Sharpe", "Al-tut'a fark", "Deflated Sharpe", "Karar"):
+    for text in ("hizli", "yavas", "Sharpe", "Al-tut'a fark", "Şans olasılığı", "Karar"):
         assert text in header, text
     results = app.page.locator("#parametre-sonuclar tbody tr[data-aday]")
     assert results.count() == 4
@@ -231,8 +231,8 @@ def test_late_answer_of_the_same_choice_keeps_typed_ranges(app):
 
 # --- G-906: süre tahmini, büyük arama uyarısı ve onayı, sayfa değişse de süren arama ------------------------------------
 
-LONG_WARNING = ("Çok kombinasyon denemek en iyisinin şansla iyi çıkma ihtimalini artırır; deflated Sharpe bütün adaylar için "
-                "çıtayı yükseltir (araştırmadaki öteki adaylar dahil).")
+LONG_WARNING = ("Çok kombinasyon denemek en iyisinin şansla iyi çıkma ihtimalini artırır; şans testi bütün adayları "
+                "(araştırmadaki öteki adaylar dahil) birlikte hesaba katar.")
 RATES = {"max_values": 200, "max_combos": 5000, "base_seconds": 0.6, "symbol_seconds": 0.004}
 
 
