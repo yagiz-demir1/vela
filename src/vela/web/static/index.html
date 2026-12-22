@@ -859,8 +859,31 @@
       <div id="faktor-grafigi" class="sermaye-grafigi portfoy-grafigi" aria-label="Faktör portföylerinin sermaye eğrileri" hidden></div>
     </div>
   </div>
-  <div class="alt-icerik faktor-puan" data-faktor-gorunum="puan">
-    <p class="soluk-not">Bu sistem hazırlanıyor. Her hisseye 69 üzerinden puan verecek: 46 puan temel (ucuzluk ve kalite), 23 puan teknik (son 12 ayın getirisi, son ay hariç). Üçü ayrı sütunda görünecek.</p>
+  <div class="alt-icerik toplu" data-faktor-gorunum="puan">
+    <div class="toplu-sol">
+      <div class="faktor-formu">
+        <label class="alan-etiketi">Liste <select id="puan-liste" class="kucuk-kontrol" aria-label="Hisse listesi"></select></label>
+        <label class="alan-etiketi">Sırala
+          <select id="puan-sira" class="kucuk-kontrol" aria-label="Hangi puana göre sıralansın">
+            <option value="toplam">Toplam puan</option>
+            <option value="temel">Temel puan</option>
+            <option value="teknik">Teknik puan</option>
+          </select>
+        </label>
+        <button type="button" id="puan-hesapla" class="dugme birincil" title="Listenin hisselerini bugünkü verilerle puanlar (test değil)">▶ Puanla</button>
+      </div>
+      <p class="soluk-not">Her hisse 69 üzerinden puan alır: 46 temel (23 ucuzluk: F/K, PD/DD, FD/FAVÖK; 23 kalite: Piotroski, net kâr marjı, borç) ve 23 teknik (son 12 ayın getirisi, son ay hariç). Ölçüler sektörde en az 5 hisse varsa sektör içinde, yoksa bütün listede sıralanır. Puan listedeki yeri gösterir, getiri tahmini değildir; geçmişte işe yarayıp yaramadığı henüz test edilmedi. Tarayıcı'daki 69 teknik koşulluk puan sisteminden ayrıdır.</p>
+      <div id="puan-durum" class="strateji-durum" role="status" data-durum="bos"></div>
+      <div id="puan-notlar" class="strateji-notlar"></div>
+    </div>
+    <div class="tablo-kaydirma portfoy-sag">
+      <h3 id="puan-baslik" class="portfoy-alt-baslik"></h3>
+      <table id="puan-tablosu" class="veri-tablosu">
+        <thead><tr><th>Sıra</th><th>Hisse</th><th>Sektör</th><th>Toplam (69)</th><th>Temel (46)</th><th>Teknik (23)</th><th>Ucuzluk (23)</th><th>Kalite (23)</th><th title="Ölçüler sektör içinde mi, bütün listede mi sıralandı">Karşılaştırma</th><th title="Puanın hesaplandığı ölçüler (son açıklanmış bilanço ve son fiyatla)">Ölçüler</th></tr></thead>
+        <tbody><tr><td class="soluk-not" colspan="10">Henüz puanlama yapılmadı.</td></tr></tbody>
+      </table>
+      <p id="puan-eksik" class="not"></p>
+    </div>
   </div>
 </section>
 
