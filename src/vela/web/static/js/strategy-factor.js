@@ -9,6 +9,7 @@ import { createChart, LineSeries } from '../vendor/lightweight-charts.standalone
 import { fetchFactorRatios, fetchUniverses, postFactorCurrent, postStrategyFactor } from './api.js';
 import { decimal, formatVolume, isMissing, isoDay, percent, tone } from './format.js';
 import { $, card, element, setBoxStatus } from './dom.js';
+import { fillScoreLists, setupScoreTab } from './factor-score.js';
 import { t } from './i18n.js';
 import { bindPageButton, showPage } from './pages.js';
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
@@ -88,8 +89,8 @@ export async function showFactorTab() {
   try {
     [state.ratios, universes] = await Promise.all([fetchFactorRatios(), fetchUniverses()]);
   } catch (problem) {
-    for (const show of [setTestStatus, setCurrentStatus]) {
-      show(`Oranlar ya da listeler okunamadı: ${problem.message}`, 'hata');
+    for (const box of ['faktor-durum', 'faktor-guncel-durum', 'puan-durum']) {
+      setBoxStatus(box, `Oranlar ya da listeler okunamadı: ${problem.message}`, 'hata');
     }
     return;
   }
@@ -98,6 +99,7 @@ export async function showFactorTab() {
   $('faktor-oran').replaceChildren(...state.ratios.map((item) => new Option(item.title, item.key)));
   const lists = universes.filter((item) => item.count > 0 && item.name !== 'Emtia');
   $('faktor-liste').replaceChildren(...lists.map((item) => new Option(`${item.name} (${item.count})`, item.name)));
+  fillScoreLists(lists);
   if (saved.factor) $('faktor-oran').value = saved.factor;
   if (saved.universe) $('faktor-liste').value = saved.universe;
   if (!$('faktor-liste').value && lists.length) $('faktor-liste').selectedIndex = 0;
@@ -313,6 +315,7 @@ export function setupFactorTab({ getCost }) {
     button.addEventListener('click', () => openTab(button.dataset.faktorSekme));
   });
   openTab(storedTab());
+  setupScoreTab();
   $('faktor-geri').addEventListener('click', () => showPage(null));
   $('faktor-guncel-et').addEventListener('click', runCurrent);
   state.getCost = getCost;

@@ -225,6 +225,7 @@ export const postStrategyPortfolio = (payload) => sendJson('POST', '/api/strateg
 export const fetchFactorRatios = () => getJson('/api/factor/ratios');
 export const postStrategyFactor = (payload) => sendJson('POST', '/api/strategy/factor', payload);
 export const postFactorCurrent = (payload) => sendJson('POST', '/api/factor/current', payload); // G-850
+export const postFactorScore = (payload) => sendJson('POST', '/api/factor/score', payload); // G-931
 
 // G-129: hazır stratejiler ve kural kurucu (kod üretir, çalıştırmaz).
 export const fetchStrategyTemplates = () => getJson('/api/strategy/templates');
