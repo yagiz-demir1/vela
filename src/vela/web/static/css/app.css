@@ -159,6 +159,7 @@ a:hover { color: var(--parlak); }
 }
 .durum.hata { color: var(--uyari-yazi); border-color: var(--uyari-kenar); background: var(--uyari-zemin); }
 .durum:empty { display: none; }
+.durum .yeniden-dene { display: block; margin: 10px auto 0; }
 
 /* Finansallar sekmesi (G-090) */
 .finansallar {
