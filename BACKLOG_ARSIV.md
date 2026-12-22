@@ -6507,6 +6507,8 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Örnek girdi → çıktı:** 2 ucuz banka + 8 hisse, en iyi 3 → önce B1, B2, S0; şimdi S0, S1, B1.
 
+
+
 ## [x] G-990: BIST hisselerinin 2012 öncesi fiyatı ve yanlış ham kapanışı İş Yatırım'dan (Yağız 22.12)
 
 **Hedef:** Yahoo'nun 2010 öncesi BIST hisse fiyatları bozuk (23 hissede sıfır ya da eksi; endeksle uyumu 0,26–0,82). Veri paketi ve hizalı tablo bu günleri İş Yatırım'dan alsın. Yahoo'nun ham kapanışı 18 hissede yıllarca sabit bir katsayıyla yanlış (CCOLA 2024 öncesi 11 kat): F/K ve piyasa değeri geçmişi bozuk; o da düzelsin.
@@ -6571,3 +6573,20 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Kapsam dışı:** Sigortaların faktör sıralamasında ayrılması (listede 3 şirket).
 
 **Örnek girdi → çıktı:** THYAO son 12 ay satış büyümesi %40,9 → %7,6.
+
+
+## [x] G-991: 2005 öncesi döviz kurları ECB'den (Yağız 22.12)
+
+**Hedef:** Yahoo'da USDTRY ve EURTRY 2005'te, EURUSD ve GBPUSD Aralık 2003'te başlıyor; GBPTRY'nin eski günleri eski lira ve 617 iş günü boş. Bu yüzden USD ile ölçülen BIST testi 2005'ten önceye gidemiyor. Eksik günler Avrupa Merkez Bankası'nın günlük kurlarından tamamlansın.
+
+**Bitme şartı (test):**
+- Beş kur 2000'den başlar, çapraz hesap doğru, TRY baştan yeni lira
+- GBPTRY'nin eski liralı günleri yenileriyle değişir; Yahoo'nun güvenilir günleri aynı kalır
+- Yahoo ile %5'ten çok ayrışan kaynak kullanılmaz
+- Kurlar bir kez iner; ECB hatası hisselerin indirilmesini durdurmaz
+
+**Dokunulacak dosyalar:** `src/vela/data/old_prices.py`, `src/vela/data/nightly.py`, `tests/test_old_prices.py`
+
+**Kapsam dışı:** Veri anahtarı olmayan kullanıcı; 2005 sonrası kur; 2000 öncesi.
+
+**Örnek girdi → çıktı:** 2000-05-02 USDTRY: boş → ECB'nin euro/TL ve euro/dolar kurundan yaklaşık 0,61.

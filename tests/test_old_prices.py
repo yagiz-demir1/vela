@@ -103,6 +103,10 @@ def test_days_after_the_second_source_ends_keep_the_yahoo_raw_close():
     assert fixed.loc["2013-07-01", "raw_close"] == df.loc["2013-07-01", "raw_close"]
 
 
+def no_rates(url):
+    raise OSError("bu testte kur yok")
+
+
 def test_update_downloads_only_missing_stocks_and_keeps_what_it_got(tmp_path):
     urls = []
 
@@ -113,11 +117,11 @@ def test_update_downloads_only_missing_stocks_and_keeps_what_it_got(tmp_path):
         return payload()
 
     today = pd.Timestamp("2013-01-15")
-    result = old_prices.update(tmp_path, ["AAA.IS", "BBB.IS"], today, get, pause=0)
+    result = old_prices.update(tmp_path, ["AAA.IS", "BBB.IS"], today, get, pause=0, get_text=no_rates)
     assert result["added"] == ["AAA.IS"] and "zaman aşımı" in result["failed"]["BBB.IS"]
     assert "enddate=15-01-2013" in urls[0]
     urls.clear()
-    assert old_prices.update(tmp_path, ["AAA.IS", "BBB.IS"], today, get, pause=0)["stored"] == 1
+    assert old_prices.update(tmp_path, ["AAA.IS", "BBB.IS"], today, get, pause=0, get_text=no_rates)["stored"] == 1
     assert urls and all("hisse=BBB" in url for url in urls)
     assert list(old_prices.read(tmp_path / old_prices.HISTORY_FILE)) == ["AAA.IS"]
 
@@ -132,14 +136,14 @@ def test_update_refreshes_a_few_of_the_oldest_records(tmp_path):
         asked.append(url)
         return payload(end="2013-06-28")
 
-    result = old_prices.update(tmp_path, names, pd.Timestamp("2013-06-28"), get, pause=0)
+    result = old_prices.update(tmp_path, names, pd.Timestamp("2013-06-28"), get, pause=0, get_text=no_rates)
     assert len(asked) == old_prices.REFRESH_LIMIT and result["stored"] == 8
 
 
 def test_update_stops_asking_when_the_time_budget_is_spent(tmp_path):
     ticks = iter([0.0] + [10_000.0] * 10)
-    result = old_prices.update(tmp_path, ["AAA.IS"], TODAY, lambda url: payload(), pause=0, clock=lambda: next(ticks))
-    assert result["failed"] == {"AAA.IS": "süre doldu"}
+    result = old_prices.update(tmp_path, ["AAA.IS"], TODAY, lambda url: payload(), pause=0, get_text=no_rates, clock=lambda: next(ticks))
+    assert result["failed"]["AAA.IS"] == "süre doldu"
 
 
 def nightly_folder(tmp_path):
@@ -203,6 +207,57 @@ def test_local_cache_from_before_the_fix_is_refreshed_once(tmp_path, monkeypatch
     loader.load_prices("AAA.IS", "2009-01-01", "2013-06-29", cache_dir=cache)
 
 
+# --- G-991: 2005 öncesi kurlar ECB'den ---
+
+ECB = {"TRY": 1.8, "USD": 1.2, "GBP": 0.6}  # 1 euro karşılığı
+
+
+def ecb(url):
+    code = url.split("/D.")[1][:3]
+    days = pd.bdate_range("1999-01-04", "2006-12-29")
+    return "KEY,TIME_PERIOD,OBS_VALUE\n" + "".join(f"x,{day:%Y-%m-%d},{ECB[code]}\n" for day in days) + "x,2000-05-01,\n"
+
+
+def test_old_rates_are_crossed_from_the_euro_reference_rates():
+    rates = old_prices.download_rates(ecb)
+    last = {symbol: table["close"].iloc[-1] for symbol, table in rates.items()}
+    assert last == pytest.approx({"EURTRY=X": 1.8, "USDTRY=X": 1.5, "GBPTRY=X": 3.0, "EURUSD=X": 1.2, "GBPUSD=X": 2.0})
+    assert rates["USDTRY=X"].index[0] == pd.Timestamp("2000-01-03")
+
+
+def test_old_rates_fill_the_days_before_yahoo_and_replace_old_lira(tmp_path):
+    days = pd.DatetimeIndex(["2002-01-02", *pd.bdate_range("2005-01-03", "2005-12-30")])
+    close = [2_000_000.0] + [3.01] * (len(days) - 1)  # 2005 öncesi eski lira
+    yahoo_rate = pd.DataFrame({c: close for c in ["open", "high", "low", "close", "raw_close"]} | {"volume": 0.0},
+                              index=days)
+    history = old_prices.download_rates(ecb)
+    result, changed = old_prices.apply({"GBPTRY=X": yahoo_rate}, history)
+    joined = result["GBPTRY=X"]
+    assert list(changed) == ["GBPTRY=X"]
+    assert joined.loc["2002-01-02", "close"] == pytest.approx(3.0) and joined["close"].max() < 3.02
+    assert joined.loc["2004-12-31", "close"] == pytest.approx(3.0)  # kur ölçeklenmez: başka kaynağın gerçek değeri
+    assert (joined["raw_close"] == joined["close"]).all()
+    pd.testing.assert_frame_equal(joined[joined.index >= "2005-01-03"], yahoo_rate.iloc[1:])
+
+
+def test_rates_that_disagree_with_yahoo_are_not_used():
+    days = pd.bdate_range("2005-01-03", "2005-12-30")
+    df = pd.DataFrame({c: 2.0 for c in old_prices.COLUMNS}, index=days)
+    assert old_prices.apply({"GBPTRY=X": df}, old_prices.download_rates(ecb))[1] == {}
+
+
+def test_rates_are_downloaded_once_and_their_error_does_not_stop_the_stocks(tmp_path):
+    def broken(url):
+        raise OSError("ECB kapalı")
+
+    result = old_prices.update(tmp_path, ["AAA.IS"], TODAY, lambda url: payload(), pause=0, get_text=broken)
+    assert result["added"] == ["AAA.IS"] and "ECB kapalı" in result["failed"]["kurlar"]
+    result = old_prices.update(tmp_path, ["AAA.IS"], TODAY, lambda url: payload(), pause=0, get_text=ecb)
+    assert "USDTRY=X" in result["added"] and result["stored"] == 6
+    again = old_prices.update(tmp_path, ["AAA.IS"], TODAY, lambda url: payload(), pause=0, get_text=broken)
+    assert "kurlar" not in again["failed"]  # bir kez iner
+
+
 # --- inceleme bulguları (22.12) ---
 
 def test_parse_refuses_unexpected_answers_and_drops_zero_raw_prices():
@@ -240,7 +295,7 @@ def test_halted_or_failing_stocks_do_not_block_the_refresh_queue(tmp_path):
         return payload()  # yeni gün yok: işlem durmuş
 
     for _ in range(2):
-        old_prices.update(tmp_path, names, pd.Timestamp("2013-06-28"), get, pause=0)
+        old_prices.update(tmp_path, names, pd.Timestamp("2013-06-28"), get, pause=0, get_text=no_rates)
     assert set(asked) == {n[:-3] for n in names}
 
 
@@ -248,7 +303,7 @@ def test_short_answer_does_not_replace_the_stored_history(tmp_path):
     path = tmp_path / old_prices.HISTORY_FILE
     old_prices.write(path, {"AAA.IS": old_prices.parse(payload())}, {"AAA.IS": pd.Timestamp("2012-12-31")})
     result = old_prices.update(tmp_path, ["AAA.IS"], pd.Timestamp("2013-06-28"),
-                               lambda url: payload("2011-06-01", "2013-06-28"), pause=0)
+                               lambda url: payload("2011-06-01", "2013-06-28"), pause=0, get_text=no_rates)
     assert "eksik" in result["failed"]["AAA.IS"]
     assert old_prices.read(path)["AAA.IS"].index[0] == pd.Timestamp("2009-01-01")
 
@@ -332,3 +387,13 @@ def test_refresh_does_not_drop_newer_cached_days_when_yahoo_is_down(tmp_path, mo
     monkeypatch.setattr("vela.data.loader._fetch_yfinance", lambda s, a, b: df[(df.index >= a) & (df.index < b)])
     healed = loader.load_prices("AAA.IS", "2009-01-01", "2013-06-29", cache_dir=cache)
     assert (healed["close"] > 0).all() and healed.index[-1] == df.index[-1]
+
+
+def test_truncated_rate_series_is_refused_and_asked_again(tmp_path):
+    def short(url):
+        return "\n".join(line for line in ecb(url).splitlines() if not line.startswith(("x,2005", "x,2006")))
+
+    result = old_prices.update(tmp_path, ["AAA.IS"], TODAY, lambda url: payload(), pause=0, get_text=short)
+    assert "eksik" in result["failed"]["kurlar"] and result["added"] == ["AAA.IS"]
+    result = old_prices.update(tmp_path, ["AAA.IS"], TODAY, lambda url: payload(), pause=0, get_text=ecb)
+    assert "USDTRY=X" in result["added"]
