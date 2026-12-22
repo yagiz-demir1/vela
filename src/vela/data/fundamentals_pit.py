@@ -34,7 +34,7 @@ from typing import Any, Callable
 import numpy as np
 import pandas as pd
 
-from vela.data import fundamentals
+from vela.data import fundamentals, money_month
 from vela.data.atomic import atomic_write_text
 from vela.data.filenames import safe_stem
 
@@ -63,7 +63,8 @@ BALANCES = ("equity", "total_debt", "cash", "shares", "total_assets", "current_a
             "total_liabilities", "retained_earnings")
 # Kalem listesi değişince sürüm artar: eski önbellek yeni kalemler için baştan (uzun geçmişle) indirilir.
 # 4 (G-950): THYAO gibi şirketlerin yanlış büyütülmüş yıllıkları düzeltildi; eski kayıtlar yeniden indirilir.
-ROWS_VERSION = 4
+# 5 (G-951): çeyrekler aynı ayın parasıyla çıkarılır, kayda rakamların para ayı (`money`) yazılır.
+ROWS_VERSION = 5
 ROWS_RETRY = timedelta(hours=1)  # eski sürüm kayıt varken kaynağa ulaşılamadıysa yeniden deneme aralığı
 
 # Formülde kullanılan oranlar: ad → (Türkçe başlık, birim). Sütun adı `fin_<ad>`.
@@ -189,14 +190,31 @@ def records_from_tables(symbol: str, raw: dict[str, Any], earnings: list[date] |
                 continue
             end = pd.Timestamp(column).date()
             available, basis = availability(symbol, end, kind, earnings)
-            out.append({"end": end.isoformat(), "kind": kind, "available": available.isoformat(), "basis": basis,
-                        "values": values})
+            record = {"end": end.isoformat(), "kind": kind, "available": available.isoformat(), "basis": basis,
+                      "values": values}
+            if months := (raw.get("money") or {}).get(end.isoformat()):
+                record["money"] = dict(months)
+            out.append(record)
     return out
+
+
+def _in_money(record: dict, flow: str, balance: str) -> dict[str, float | None]:
+    """Kaydın kalemleri verilen ayların parasıyla (G-951). Para ayı yazmayan kayıt kendi döneminin parası sayılır;
+    pay sayısı çevrilmez."""
+    own, months = record["end"][:7], record.get("money") or {}
+    rates = {"flow": money_month.factor(months.get("flow") or own, flow),
+             "balance": money_month.factor(months.get("balance") or own, balance)}
+
+    def one(key: str, value: float | None) -> float | None:
+        rate = 1.0 if key == "shares" else rates["flow" if key in FLOWS else "balance"]
+        return value * rate if value is not None and rate is not None else None
+    return {key: one(key, value) for key, value in record["values"].items()}
 
 
 def merge_records(old: list[dict], new: list[dict]) -> list[dict]:
     """Önbellekteki kayıtlar korunur (ilk görülen rakam); yeni dönemler eklenir, eski kayıtta boş kalem doldurulur.
-    Dönem takvim çeyreğiyle eşlenir (G-942): SEC 26 Eylül, Yahoo aynı çeyrek için 30 Eylül yazar."""
+    Dönem takvim çeyreğiyle eşlenir (G-942): SEC 26 Eylül, Yahoo aynı çeyrek için 30 Eylül yazar. Doldurulan kalem,
+    kalan kaydın para ayına çevrilir (G-951): sonraki yılın raporu aynı dönemi başka ayın parasıyla verir."""
     merged: dict[tuple[int, str], dict] = {}
     for record in [*old, *new]:
         key = (_quarter_number(record["end"]), record["kind"])
@@ -204,8 +222,12 @@ def merge_records(old: list[dict], new: list[dict]) -> list[dict]:
             merged[key] = record
         else:
             kept = merged[key]
+            values = record["values"]
+            if kept.get("money") or record.get("money"):
+                own, months = kept["end"][:7], kept.get("money") or {}
+                values = _in_money(record, months.get("flow") or own, months.get("balance") or own)
             kept["values"] = {k: (kept["values"].get(k) if kept["values"].get(k) is not None else v)
-                              for k, v in record["values"].items()}
+                              for k, v in values.items()}
     return sorted(merged.values(), key=lambda r: (r["end"], r["kind"]))
 
 
@@ -392,6 +414,9 @@ def state_at(records: list[dict], day: date) -> dict[str, Any] | None:
     known = [r for r in records if date.fromisoformat(r["available"]) <= day]
     if not known:
         return None
+    if any(r.get("money") for r in known):  # G-951: bütün dönemler en yeni dönemin kendi ayının parasına
+        month = max(r["end"] for r in known)[:7]
+        known = [{**r, "values": _in_money(r, month, month)} for r in known]
     quarters = sorted((r for r in known if r["kind"] == "Q"), key=lambda r: r["end"])
     annuals = sorted((r for r in known if r["kind"] == "A"), key=lambda r: r["end"])
     flows = growth_base = None
