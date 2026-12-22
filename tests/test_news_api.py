@@ -94,3 +94,18 @@ def test_refresh_needs_own_page_and_returns_note(client):
     body = client.post("/api/news/refresh", headers=OWN).json()
     assert "3 yeni başlık" in body["note"]
     assert client.refreshed and client.refreshed[0].name == "haberler.csv"
+
+
+def test_list_and_archive_refresh_say_when_the_data_key_is_missing(client, monkeypatch, tmp_path):
+    """G-914: anahtar yoksa sayfa neden eksik olduğunu yazabilsin diye cevapta yazar."""
+    from vela.data import news_sync, pack_sync
+
+    monkeypatch.delenv(news_sync.TOKEN_NAME, raising=False)
+    monkeypatch.setenv("VELA_ANAHTAR_DOSYASI", str(tmp_path / "anahtarlar.env"))
+    own = {"Origin": BASE}
+    assert client.get("/api/news").json()["archive_key"] is False
+    assert "Ayarlar → Veri" in client.post("/api/news/archive/refresh", headers=own).json()["error"]
+    monkeypatch.setenv(news_sync.TOKEN_NAME, "deneme")
+    monkeypatch.setattr(pack_sync, "sync", lambda **_: {"error": ""})
+    assert client.get("/api/news").json()["archive_key"] is True
+    assert client.post("/api/news/archive/refresh", headers=own).json()["error"] == ""

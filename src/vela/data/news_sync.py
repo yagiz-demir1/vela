@@ -162,7 +162,7 @@ def note(summary: dict) -> str:
     if archive["status"] == "indirildi":
         parts.append(f"gizli arşivden {archive['new']}")
     elif archive["status"] == "anahtar yok":
-        parts.append(f"gizli arşiv okunmadı: anahtar yok ({TOKEN_NAME})")
+        parts.append(f"gizli arşiv okunmadı: anahtar yok (Ayarlar → Veri)")
     else:
         parts.append(f"gizli arşiv okunamadı: {archive.get('error', '')}")
     if company["status"] == "okundu":
