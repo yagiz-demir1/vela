@@ -232,6 +232,8 @@ def merge_records(old: list[dict], new: list[dict]) -> list[dict]:
             filled = {k for k, v in values.items() if v is not None and kept["values"].get(k) is None}
             kept["values"] = {k: (kept["values"].get(k) if kept["values"].get(k) is not None else v)
                               for k, v in values.items()}
+            if unsplit := kept.get("unsplit"):
+                kept["unsplit"] = {k: v for k, v in unsplit.items() if k not in filled}
             days = {k: (record.get("late") or {}).get(k, record["available"]) for k in filled}  # G-943
             if late := {k: day for k, day in days.items() if day > kept["available"]}:
                 kept["late"] = {**(kept.get("late") or {}), **late}
@@ -249,9 +251,19 @@ def _known_values(record: dict, day: date) -> dict[str, float | None]:
 
 
 def _without_stale(new: list[dict], old: list[dict]) -> list[dict]:
-    """SEC geçmişi baştan kurulunca eski kuralın ürettiği, artık olmayan SEC dönemleri atılır (G-943)."""
-    kept = {(_quarter_number(r["end"]), r["kind"]) for r in new}
-    return [r for r in old if r.get("basis") != "sec_basvuru" or (_quarter_number(r["end"]), r["kind"]) in kept]
+    """SEC geçmişi baştan kurulunca eski kuralın ürettiği, artık olmayan SEC dönemleri atılır (G-943); ana ortaklık
+    rakamı yerine yazılmış azınlık payı dahil toplam da boşaltılır (`unsplit`, G-947)."""
+    kept = {(_quarter_number(r["end"]), r["kind"]): r.get("unsplit") or {} for r in new}
+    out = []
+    for record in old:
+        if record.get("basis") == "sec_basvuru":
+            totals = kept.get((_quarter_number(record["end"]), record["kind"]))
+            if totals is None:
+                continue
+            record = {**record, "values": {key: None if key in totals and value == totals[key] else value
+                                           for key, value in record["values"].items()}}
+        out.append(record)
+    return out
 
 
 def _earnings_dates(symbol: str) -> list[date]:
@@ -467,6 +479,17 @@ def _flow_window(known: list[dict]) -> tuple[dict | None, str | None, dict | Non
     return flows, flow_end, growth_base
 
 
+def _newest_value(newest_first: list[dict], key: str) -> float | None:
+    """Kalemi taşıyan en yeni dönemdeki değer. Azınlık payı ayrılamadığı için boş bırakılmış döneme (`unsplit`, G-947)
+    gelinirse None: yıllar önceki rakam bugünküymüş gibi kullanılmaz."""
+    for record in newest_first:
+        if (value := record["values"].get(key)) is not None:
+            return value
+        if key in (record.get("unsplit") or {}):
+            return None
+    return None
+
+
 def state_at(records: list[dict], day: date, real_growth: bool = True) -> dict[str, Any] | None:
     """`day` günü bilinen (açıklanma günü ≤ day) dönemlerden akım (TTM), bilanço ve büyüme değerleri.
 
@@ -486,14 +509,12 @@ def state_at(records: list[dict], day: date, real_growth: bool = True) -> dict[s
     real_flows, _, real_base = _flow_window(in_month) if in_month else (flows, None, growth_base)
     # Bilanço: her kalem, onu taşıyan en yeni dönemden (ör. gelir tablosu bilançodan bir çeyrek yeni olabilir).
     newest_first = sorted(known, key=lambda r: (r["end"], r["kind"] == "Q"), reverse=True)
-    balance = {key: next((r["values"][key] for r in newest_first if r["values"].get(key) is not None), None)
-               for key in BALANCES}
+    balance = {key: _newest_value(newest_first, key) for key in BALANCES}
     shares_record = next((r for r in newest_first if r["values"].get("shares") is not None), newest_first[0])
     # Bir yıl önceki bilanço (G-372): akım döneminin sonundan 4 çeyrek önce ya da daha eski en yeni değer
     before = [r for r in newest_first
               if flow_end is not None and _quarter_number(r["end"]) <= _quarter_number(flow_end) - 4]
-    balance_before = {key: next((r["values"][key] for r in before if r["values"].get(key) is not None), None)
-                      for key in BALANCES}
+    balance_before = {key: _newest_value(before, key) for key in BALANCES}
     return {
         "flows": flows or {key: None for key in FLOWS}, "flow_end": flow_end,
         "balance": balance, "balance_end": shares_record["end"],
