@@ -6,11 +6,13 @@
   sorusunun cevabı; `vela.sync.service` durumunu döner.
 """
 
+import threading
 from typing import Callable, Literal
 
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel
 
+from vela.data import pack_sync, private_repo
 from vela.sync.account import Account, AccountError, CloudUnreachable
 from vela.sync.service import SyncService
 from vela.web.backup import create_backup
@@ -33,6 +35,7 @@ class LinkRequest(SyncRequest):
 
 def register_account_routes(app: FastAPI, *, check_own_page: Callable[[Request], None], results_db: str) -> None:
     account = Account()
+    private_repo.use_account(account)
     service = SyncService(account, lambda: create_backup(read_settings(), results_db=results_db, suffix="-esitleme-oncesi"))
 
     def answer(action: Callable[[], None]) -> dict:
@@ -52,7 +55,10 @@ def register_account_routes(app: FastAPI, *, check_own_page: Callable[[Request],
     @app.post("/api/hesap/giris")
     def login(body: Credentials, request: Request) -> dict:
         check_own_page(request)
-        return answer(lambda: account.login(body.eposta, body.sifre))
+        state = answer(lambda: account.login(body.eposta, body.sifre))
+        # G-983: önceki başarısız denemenin bekleme süresi dolmadan da iner (anahtar kaydetmek gibi).
+        threading.Thread(target=pack_sync.sync, kwargs={"force": True}, daemon=True).start()
+        return state
 
     @app.post("/api/hesap/cikis")
     def logout(request: Request) -> dict:

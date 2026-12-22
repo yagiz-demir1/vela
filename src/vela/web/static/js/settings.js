@@ -54,7 +54,7 @@ let dataTimer = null;
 // G-621: veri paketinin durumu (tarih, sembol, boyut; anahtar yoksa ya da indirilemediyse nedeni).
 function packText(info) {
   if (!info) return '';
-  if (!info.tarih) return info.anahtar ? `Veri paketi henüz inmedi${info.hata ? `: ${info.hata}` : ''}` : 'Veri paketi kapalı: anahtar yok';
+  if (!info.tarih) return info.anahtar ? `Veri paketi henüz inmedi${info.hata ? `: ${info.hata}` : ''}` : 'Veri paketi kapalı: giriş ve anahtar yok';
   const size = (info.bayt / 1e6).toFixed(0);
   const text = `Veri paketi: ${info.tarih} · ${info.sembol} sembol · ${size} MB`;
   return info.hata ? `${text} · ${info.hata}` : text;
@@ -81,6 +81,9 @@ function showDataState(state) {
 // G-880: anahtar yoksa uyarı; ortamdan gelen anahtar buradan silinemez.
 function showKeyState(info) {
   const has = Boolean(info?.anahtar);
+  const account = info?.anahtar_yeri === 'hesap'; // G-983: giriş yapan anahtar girmez
+  $('ayarlar-anahtar-satiri').hidden = account;
+  $('ayarlar-anahtar-hesap').hidden = !account;
   $('ayarlar-anahtar-uyari').hidden = !info || has;
   $('ayarlar-anahtar-sil').hidden = info?.anahtar_yeri !== 'dosya';
   $('ayarlar-veri-anahtari').placeholder = has ? 'Anahtar kayıtlı (değiştirmek için yenisini yapıştır)' : 'github_pat_…';

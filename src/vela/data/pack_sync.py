@@ -4,7 +4,7 @@ Paketi gece iş akışı gizli `vela-veri` deposunun `veri-paketi` sürümüne y
 
 - `sync`: en çok `CHECK_HOURS` saatte bir (hata olursa `RETRY_MINUTES` dakika sonra) içerik listesini indirir; sadece
   sha256'sı yereldekinden farklı dosyaları alır, her dosyanın sha256'sını denetler (tutmazsa yazılmaz, eskisi kalır).
-  Salt okunur anahtar gerekir (`VELA_VERI_ANAHTARI`, haber arşiviyle aynı). İlk iniş ~90 MB, sonraki günler birkaç MB.
+  Giriş yapılmış hesap (G-983) ya da salt okunur anahtar gerekir (`VELA_VERI_ANAHTARI`, haber arşiviyle aynı). İlk iniş ~90 MB, sonraki günler birkaç MB.
 - Aynı sürümdeki her içerik listesi (`*icerik.json`) böyle işlenir: fiyat paketi (`icerik.json`) ve gece hazırlanan
   mali tablolar (`finansal-<piyasa>-icerik.json`, G-622). `financials` hazır kaydı verir (`fundamentals_pit.load`).
 - `pack_first`: fiyat kaynağını sarar. Pakette olan sembolde istenen günler paketten gelir; paketin son gününden sonraki
@@ -33,7 +33,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from vela.data import old_prices, pack
+from vela.data import old_prices, pack, private_repo
 from vela.data.atomic import atomic_write_text, atomic_write_with
 
 RELEASE_URL = "https://api.github.com/repos/yagiz-demir1/vela-veri/releases/tags/veri-paketi"
@@ -64,11 +64,24 @@ class _DropAuthOnRedirect(urllib.request.HTTPRedirectHandler):
         return new
 
 
+def _key_opener() -> urllib.request.OpenerDirector:
+    return urllib.request.build_opener(_DropAuthOnRedirect)
+
+
 def default_get(url: str, secret: str, accept: str) -> bytes:
+    if secret == private_repo.ACCOUNT:
+        return private_repo.get(url, timeout=120)
     request = urllib.request.Request(url, headers={"Authorization": f"Bearer {secret}", "Accept": accept,
                                                    "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "vela"})
-    with urllib.request.build_opener(_DropAuthOnRedirect).open(request, timeout=120) as response:
-        return response.read()
+    try:
+        with _key_opener().open(request, timeout=120) as response:
+            return response.read()
+    except urllib.error.HTTPError as error:
+        from vela.data import news_sync
+
+        if not private_repo.account_instead(error, secret == news_sync.saved_key()):
+            raise
+        return private_repo.get(url, timeout=120)
 
 
 KEY_SHAPE = re.compile(r"(github_pat_[A-Za-z0-9_]{20,255}|ghp_[A-Za-z0-9]{30,255})")
@@ -189,8 +202,8 @@ def sync_in_background(pack_dir: str | Path | None = None) -> None:
 
     pack_dir = Path(pack_dir or default_dir())
     state = read_state(pack_dir)
-    if not news_sync.token() or not (_due(state.get("checked"), timedelta(hours=CHECK_HOURS), datetime.now())
-            and _due(state.get("attempt"), timedelta(minutes=RETRY_MINUTES), datetime.now())):
+    if not (_due(state.get("checked"), timedelta(hours=CHECK_HOURS), datetime.now())
+            and _due(state.get("attempt"), timedelta(minutes=RETRY_MINUTES), datetime.now())) or not news_sync.token():
         return
     key = str(pack_dir.resolve())
     with _MEMO_LOCK:
@@ -300,13 +313,19 @@ def financials(symbol: str, market: str, pack_dir: str | Path | None = None) -> 
 
 
 def status(pack_dir: str | Path | None = None) -> dict:
-    """Ayarlar → Veri için: paket tarihi, sembol sayısı, boyut, son denetim, hata, anahtar var mı."""
+    """Ayarlar → Veri için: paket tarihi, sembol sayısı, boyut, son denetim, hata, erişim var mı ve nereden (ortam, dosya, hesap)."""
     from vela.data import news_sync
 
     pack_dir = Path(pack_dir or default_dir())
     state = read_state(pack_dir)
     manifest = pack.read_manifest(pack_dir)
+    secret = news_sync.token()
+    place = "dosya" if secret else None
+    if secret == private_repo.ACCOUNT:
+        place = "hesap"
+    elif os.environ.get(news_sync.TOKEN_NAME):
+        place = "ortam"
     return {"tarih": manifest.get("date"), "sembol": manifest.get("symbols"),
             "bayt": sum(entry.get("bytes", 0) for entry in manifest["files"].values()),
-            "denetim": state.get("checked"), "hata": state.get("error", ""), "anahtar": bool(news_sync.token()),
-            "anahtar_yeri": "ortam" if os.environ.get(news_sync.TOKEN_NAME) else ("dosya" if news_sync.token() else None)}
+            "denetim": state.get("checked"), "hata": state.get("error", ""), "anahtar": bool(secret),
+            "anahtar_yeri": place}

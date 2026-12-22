@@ -2,8 +2,8 @@
 
 Sıra:
 1. Gizli `yagiz-demir1/vela-veri` deposundaki arşiv (4 saatte bir; `kayit/haberler` dalı, `haberler.csv`) indirilir ve bu
-   bilgisayardaki arşive eklenir. Salt okunur anahtar gerekir (`VELA_VERI_ANAHTARI`, ortam ya da `anahtarlar.env`);
-   anahtar yoksa bu adım atlanır, gerisi çalışır.
+   bilgisayardaki arşive eklenir. Giriş yapılmış hesap (G-983) ya da salt okunur anahtar gerekir
+   (`VELA_VERI_ANAHTARI`, ortam ya da `anahtarlar.env`); ikisi de yoksa bu adım atlanır, gerisi çalışır.
 2. Resmi kaynakların akışları (merkez bankaları, EIA) okunur.
 3. KAP ve NSM şirket bildirimleri bu bilgisayardan doğrudan okunur, ama en fazla `COOLDOWN_MINUTES`'te bir
    (KAP sık sorguyu engelliyor). SEC EDGAR okunmaz: iletişim bilgili ad ister, sadece arşivden gelir.
@@ -25,12 +25,13 @@ import json
 import os
 import re
 import threading
+import urllib.error
 import urllib.request
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from vela.data import news
+from vela.data import news, private_repo
 from vela.data.atomic import atomic_write_text
 
 ARCHIVE_URL = "https://api.github.com/repos/yagiz-demir1/vela-veri/contents/haberler.csv?ref=kayit/haberler"
@@ -48,19 +49,32 @@ _LOCK = threading.Lock()
 SAVED = object()  # `refresh(secret=...)` verilmezse kayıtlı anahtar okunur
 
 
-def token() -> str | None:
+def saved_key() -> str | None:
     """Salt okunur GitHub anahtarı: önce ortam, sonra `anahtarlar.env` (Gemini anahtarlarıyla aynı dosya)."""
     from vela.research.keys import _read_file, key_file
 
     return os.environ.get(TOKEN_NAME) or _read_file(key_file()).get(TOKEN_NAME) or None
 
 
+def token() -> str | None:
+    """Gizli depoyu okuma yolu: kayıtlı anahtar; yoksa giriş yapılmışsa `private_repo.ACCOUNT`; ikisi de yoksa None."""
+    return saved_key() or (private_repo.ACCOUNT if private_repo.signed_in() else None)
+
+
 def default_get(url: str, secret: str) -> bytes:
-    headers = {"Authorization": f"Bearer {secret}", "Accept": "application/vnd.github.raw",
-               "X-GitHub-Api-Version": "2022-11-28", "User-Agent": news.HEADERS["User-Agent"]}
-    request = urllib.request.Request(url, headers=headers)
-    with urllib.request.urlopen(request, timeout=60) as response:
-        data = response.read(MAX_BYTES + 1)
+    if secret == private_repo.ACCOUNT:
+        data = private_repo.get(url, timeout=60, limit=MAX_BYTES + 1)
+    else:
+        headers = {"Authorization": f"Bearer {secret}", "Accept": "application/vnd.github.raw",
+                   "X-GitHub-Api-Version": "2022-11-28", "User-Agent": news.HEADERS["User-Agent"]}
+        request = urllib.request.Request(url, headers=headers)
+        try:
+            with urllib.request.urlopen(request, timeout=60) as response:
+                data = response.read(MAX_BYTES + 1)
+        except urllib.error.HTTPError as error:
+            if not private_repo.account_instead(error, secret == saved_key()):
+                raise
+            data = private_repo.get(url, timeout=60, limit=MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
         raise ValueError("arşiv çok büyük")
     return data

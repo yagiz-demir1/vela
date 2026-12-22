@@ -19,6 +19,9 @@ class FakeSupabase:
         self.calls: list[tuple[str, dict]] = []
         self.failure: tuple[int, dict] | None = None  # her isteğe bu cevap
         self.expires_in = 3600
+        self.private: dict[str, bytes] = {}  # gizli deponun dosyaları: `bulut/veri.ts`'ye giden yol → içerik
+        self.private_error: tuple[int, dict] | None = None
+        self.downloads: list[dict] = []  # süreli bağlantıya gelen isteklerin başlıkları
         self.cut_off = False  # cevap yarıda kesilir
         self._counter = 0
         owner = self
@@ -28,6 +31,14 @@ class FakeSupabase:
                 self.do_POST()
 
             def do_POST(self):
+                if self.path.startswith("/indir/"):  # süreli bağlantı: jeton istemez
+                    owner.downloads.append(dict(self.headers))
+                    data = owner.private[self.path.removeprefix("/indir/")]
+                    self.send_response(200)
+                    self.send_header("Content-Length", str(len(data)))
+                    self.end_headers()
+                    self.wfile.write(data)
+                    return
                 owner.raw = self.rfile.read(int(self.headers["Content-Length"] or 0))
                 body = json.loads(owner.raw or b"{}")
                 status, answer = owner.handle(self.path, body, self.headers)
@@ -73,6 +84,8 @@ class FakeSupabase:
         if path == "/auth/v1/logout?scope=local":
             self.refresh = {token: owner for token, owner in self.refresh.items() if owner != email}
             return 204, None
+        if path == "/functions/v1/veri":
+            return self.private_error or self._private(body["yol"])
         if self.database and path.startswith("/rest/v1/kayitlar?"):
             query = dict(parse_qsl(path.partition("?")[2]))
             return 200, self._select(self.users[email]["id"], query)
@@ -85,6 +98,14 @@ class FakeSupabase:
             self.refresh = {token: owner for token, owner in self.refresh.items() if owner != email}
             return 204, None
         return 404, {"code": "404", "message": path}
+
+    def _private(self, path):
+        """`bulut/veri.ts`'nin cevap biçimi (kendisi: test_veri_islevi.py)."""
+        if path == "releases/tags/veri-paketi":
+            return 200, {"assets": json.loads(self.private[path])}
+        if path not in self.private:
+            return 404, {"code": "dosya_yok"}
+        return 200, {"adres": f"{self.url}/indir/{path}"}
 
     def _tokens(self, email):
         self._counter += 1
