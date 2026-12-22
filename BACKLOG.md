@@ -28,10 +28,10 @@ kalanı G-950. İlişki istatistiği ekranının defteri 25.12 Cuma'dan önce el
 
 ## [ ] G-950: Öteki strateji testleri de aynı şans testine girsin (G-885'in 2. parçası)
 
-**Hedef:** Tek strateji testi, portföy testi, toplu test ve faktör testlerinde yapılan denemeler de haftalık getirisiyle kaydedilir ve araştırma adaylarıyla aynı ailede ölçülür; bu ekranlar da şans olasılığını yazar.
+**Hedef:** Tek strateji testi, portföy testi, toplu test ve faktör testlerinde (Teknik temel puanlamanın geçmiş testi yazılınca onda da) yapılan denemeler de haftalık getirisiyle kaydedilir ve araştırma adaylarıyla aynı ailede ölçülür; bu ekranlar da şans olasılığını yazar.
 
 **Bitme şartı (test):**
-- Bu dört ekranda geliştirme döneminde yapılan test, haftalık kalan getirisini (`vela.validation.luck.timing_returns`) saklar; final testi saklamaz
+- Bu ekranlarda geliştirme döneminde yapılan test, haftalık kalan getirisini (`vela.validation.luck.timing_returns`) saklar; final testi saklamaz
 - Saklanan deneme `research.chance.chances` ailesine girer: 40 bağımsız tek test eklenince araştırma adayının p-değeri artar
 - Aynı test ikinci kez yapılınca çıta değişmez
 - Tek strateji testinin sonucunda şans olasılığı ve hesaba giren deneme sayısı yazar
