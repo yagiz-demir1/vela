@@ -86,12 +86,12 @@ function showKeyWarning() {
   }
 }
 
+let keysRequest = 0;
 async function loadKeys() {
-  try {
-    page.keys = await fetchResearchKeys();
-  } catch {
-    page.keys = null;
-  }
+  const mine = ++keysRequest;
+  const found = await fetchResearchKeys().catch(() => null);
+  if (mine !== keysRequest) return; // geç gelen eski cevap yeni girilen anahtarı kilitlemesin
+  page.keys = found;
   if (aiLocked() && currentSource === 'gemini') applySource('sablon'); // kilitli seçenek seçili kalmaz
   showKeyWarning();
 }

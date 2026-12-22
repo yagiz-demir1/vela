@@ -13,6 +13,7 @@
 
 import os
 import re
+import threading
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -20,6 +21,7 @@ from pathlib import Path
 DEFAULT_FILE = Path("anahtarlar.env")
 FREE_NAME = "GEMINI_API_KEY"
 PAID_NAME = "GEMINI_UCRETLI_API_KEY"
+_WRITE = threading.Lock()  # veri ve Gemini anahtarı aynı dosyada: oku-değiştir-yaz bölünmesin
 
 
 def key_file() -> Path:
@@ -54,14 +56,15 @@ def save_value(name: str, value: str | None) -> None:
     from vela.data.atomic import atomic_write_text
 
     path = key_file()
-    try:
-        lines = path.read_text(encoding="utf-8-sig").splitlines()
-    except OSError:
-        lines = []
-    kept = [line for line in lines if line.split("=", 1)[0].strip() != name or line.lstrip().startswith("#")]
-    if value is not None:
-        kept.append(f"{name}={value}")
-    atomic_write_text(path, "".join(line + "\n" for line in kept), newline="")
+    with _WRITE:
+        try:
+            lines = path.read_text(encoding="utf-8-sig").splitlines()
+        except OSError:
+            lines = []
+        kept = [line for line in lines if line.split("=", 1)[0].strip() != name or line.lstrip().startswith("#")]
+        if value is not None:
+            kept.append(f"{name}={value}")
+        atomic_write_text(path, "".join(line + "\n" for line in kept), newline="")
 
 
 MODELS_URL = "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1"  # kota harcamaz

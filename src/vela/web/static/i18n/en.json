@@ -6,6 +6,7 @@
     "3. Aşağıya yapıştır ve \"Kaydet\"e bas. Anahtar Google'a sorularak denetlenir ve sadece bu bilgisayarda kalır.": "3. Paste it below and press \"Save\". The key is checked with Google and stays only on this computer.",
     "Google AI Studio'dan aldığın Gemini anahtarı. Kaydedince denetlenir ve bu bilgisayarın anahtarlar.env dosyasına yazılır.": "The Gemini key you got from Google AI Studio. It is checked when saved and written to the anahtarlar.env file on this computer.",
     "Yapay zeka": "AI",
+    "Anahtar bu bilgisayarın GEMINI_API_KEY ortam değişkeninden okunuyor; buradan değiştirilemez.": "The key is read from the GEMINI_API_KEY environment variable of this computer; it cannot be changed here.",
     "Gemini anahtarı": "Gemini key",
     "Gemini anahtarını gir": "Enter Gemini key",
     "Anahtar kayıtlı": "Key saved",

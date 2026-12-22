@@ -113,24 +113,34 @@ function setupDataKey() {
 function showGeminiState(state) {
   $('ayarlar-deger-yapay').textContent = state.var ? 'Anahtar kayıtlı' : 'Anahtar yok';
   $('ayarlar-gemini-sil').hidden = state.yer !== 'dosya';
+  // Ortam değişkeni dosyadan önce okunur: buraya yazılan anahtar kullanılmazdı.
+  const fixed = state.yer === 'ortam';
+  $('ayarlar-gemini-anahtari').disabled = fixed;
+  $('ayarlar-gemini-kaydet').disabled = fixed;
+  if (fixed) $('ayarlar-gemini-durum').textContent = 'Anahtar bu bilgisayarın GEMINI_API_KEY ortam değişkeninden okunuyor; buradan değiştirilemez.';
   $('ayarlar-gemini-anahtari').placeholder = state.var ? 'Anahtar kayıtlı (değiştirmek için yenisini yapıştır)' : 'AIza…';
 }
 
+let geminiRequest = 0; // kaydetme ya da silme başlayınca önceki okumanın cevabı atılır
 function refreshGeminiState() {
-  return fetchGeminiKey().then(showGeminiState).catch(() => { $('ayarlar-deger-yapay').textContent = ''; });
+  const mine = ++geminiRequest;
+  return fetchGeminiKey().then((state) => { if (mine === geminiRequest) showGeminiState(state); })
+    .catch(() => { if (mine === geminiRequest) $('ayarlar-deger-yapay').textContent = ''; });
 }
 
 function setupGeminiKey() {
   const status = $('ayarlar-gemini-durum');
+  const busy = (on) => { for (const id of ['ayarlar-gemini-kaydet', 'ayarlar-gemini-sil']) $(id).disabled = on; };
   const change = (request, done, failed) => {
-    for (const id of ['ayarlar-gemini-kaydet', 'ayarlar-gemini-sil']) $(id).disabled = true;
+    ++geminiRequest;
+    busy(true);
     return request.then((state) => {
+      busy(false);
       $('ayarlar-gemini-anahtari').value = '';
       status.textContent = done;
       showGeminiState(state);
       document.dispatchEvent(new CustomEvent('vela:gemini-anahtari'));
-    }).catch((error) => { status.textContent = `${failed}: ${error.message}`; })
-      .finally(() => { for (const id of ['ayarlar-gemini-kaydet', 'ayarlar-gemini-sil']) $(id).disabled = false; });
+    }).catch((error) => { busy(false); status.textContent = `${failed}: ${error.message}`; });
   };
   $('ayarlar-gemini-kaydet').addEventListener('click', () => {
     const value = $('ayarlar-gemini-anahtari').value.trim();
