@@ -6426,3 +6426,18 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Kapsam dışı:** CSS dosyaları, JS dosyaları, sayfanın başka bölümleri. Metin tek cümle olur; `<noscript>` içinde etiket (div, p) kullanılacaksa yeni sınıf adı verilmez (`tests/test_olu_css.py` sınıf bekçisi). Açılışta `<html lang>` ve `<title>` değişmez.
 
 **Örnek girdi → çıktı:** Tek `<p translate="no">` satırı: "Adiutorius needs JavaScript to be enabled in the browser." ("Vela" yazılmaz.)
+
+## [x] G-962: Faiz verisinde FRED kapalıyken yedek kaynak (ECB, BIS)
+
+**Hedef:** FRED, GitHub makinelerine zaman zaman 403 veriyor (19–21.12); USD ve EUR politika faizi o günlerde güncellenmiyor. FRED cevap vermezse aynı seri asıl kaynağından okunsun.
+
+**Bitme şartı (test):**
+- FRED hata verince EUR mevduat faizi ECB'den, USD hedef aralığının ortası BIS'ten okunur
+- FRED cevap verirken yedeğe gidilmez
+- İkisi de cevap vermezse eskisi gibi hata bildirilir, eldeki dosya bozulmaz
+
+**Dokunulacak dosyalar:** `src/vela/data/rates_fetch.py`, `tests/test_rates_fetch.py`, `veri/faiz/README.md`
+
+**Kapsam dışı:** ABD enflasyonunun (cpi_us) yedeği; İlişki istatistiği.
+
+**Örnek girdi → çıktı:** FRED 403 → `EUR.csv` ECB `FM/D.U2.EUR.4F.KR.DFR.LEV` serisiyle güncellenir.
