@@ -14,6 +14,8 @@ from typing import Any, Dict, Optional
 
 import pandas as pd
 
+from vela.engine.sessions import CLOSE_ONLY
+
 ALLOWED_IMPORTS = ("math", "statistics", "numpy", "pandas")
 FORBIDDEN_NAMES = ("__import__", "eval", "exec", "open", "compile", "importlib")
 ALLOWED_ATTRIBUTES = ("open",)  # f.open (açılış fiyatı) bir nitelik; open() çağrısı yine yasak (G-103 düzeltmesi)
@@ -142,6 +144,7 @@ def _worker(
         strat = compile_strategy(code)
         user_params = params or {}
         eff_params = {**strat.params, **user_params}
+        prices = strat.prepared(prices)
         pos = strat.positions(prices, **user_params)
         la = lookahead_dates(strat, prices, **user_params)
 
@@ -150,6 +153,7 @@ def _worker(
                 "ok": True,
                 "name": strat.name,
                 "direction": strat.direction,
+                "timing": strat.timing,
                 "params": eff_params,
                 "positions": pos,
                 "lookahead": la,
@@ -180,24 +184,36 @@ def _worker(
             pass
 
 
+def _check_timing(msg: dict, timings: tuple) -> None:
+    """G-970: pozisyonu kapanış pozisyonu sanan bölümler (toplu test, takip, alarm…) açılışla işlem yapan stratejiyi
+    çalıştırmaz: sonuç sessizce yanlış çıkardı. Bu zamanları ölçebilen çağıran `timings` ile izin verir."""
+    if msg["timing"] not in timings:
+        raise ValueError(f'Bu strateji açılış fiyatıyla işlem yapıyor (zaman="{msg["timing"]}"); bu bölüm yalnız kapanışta '
+                         "işlem yapan stratejileri çalıştırır. Geriye dönük test → Kendi stratejini yaz, Parametre arama ya "
+                         "da grafiğin altındaki tek sembol testinde dene.")
+
+
 def run_strategy_code(
     code: str,
     prices: pd.DataFrame,
     params: Optional[Dict[str, Any]] = None,
     timeout: float = 10.0,
     memory_mb: int = 1024,
+    timings: tuple = CLOSE_ONLY,
 ) -> dict[str, Any]:
-    """Strateji kodunu ayrı süreçte, zaman ve bellek sınırlarıyla çalıştırır."""
+    """Strateji kodunu ayrı süreçte, zaman ve bellek sınırlarıyla çalıştırır. `timings`: `_check_timing`."""
     check_code(code)
 
     msg = _run_in_subprocess(_worker, (code, prices, params, memory_mb), timeout)
     if not msg.get("ok"):
         raise ValueError(msg.get("error", "Bilinmeyen strateji hatası"))
 
+    _check_timing(msg, timings)
     return {
         "name": msg["name"],
         "params": msg["params"],
         "direction": msg["direction"],
+        "timing": msg["timing"],
         "positions": msg["positions"],
         "lookahead": msg["lookahead"],
     }
@@ -490,6 +506,7 @@ def _worker_many(conn, code: str, frames: dict, params: Optional[Dict[str, Any]]
         _apply_memory_limit(memory_mb)
         strat = compile_strategy(code)
         user_params = params or {}
+        frames = {symbol: strat.prepared(prices) if len(prices) else prices for symbol, prices in frames.items()}
         positions, errors = {}, {}
         for symbol, prices in frames.items():
             if len(prices) == 0:
@@ -508,7 +525,7 @@ def _worker_many(conn, code: str, frames: dict, params: Optional[Dict[str, Any]]
             raise ValueError(f"Strateji hiçbir sembolde çalışmadı: {first}")
         lookahead = {symbol: lookahead_dates(strat, frames[symbol], **user_params)
                      for symbol in list(positions)[:lookahead_symbols]}
-        conn.send({"ok": True, "name": strat.name, "direction": strat.direction,
+        conn.send({"ok": True, "name": strat.name, "direction": strat.direction, "timing": strat.timing,
                    "params": {**strat.params, **user_params}, "positions": positions, "errors": errors,
                    "lookahead": lookahead})
     except BaseException as exc:
@@ -531,6 +548,7 @@ def run_strategy_code_many(
     timeout: Optional[float] = None,
     memory_mb: int = 2048,
     lookahead_symbols: int = 2,
+    timings: tuple = CLOSE_ONLY,
 ) -> dict[str, Any]:
     """Strateji kodunu tek alt süreçte bütün sembollerde çalıştırır (G-097, araştırma ajanı).
 
@@ -544,7 +562,8 @@ def run_strategy_code_many(
     msg = _run_in_subprocess(_worker_many, (code, frames, params, memory_mb, lookahead_symbols), timeout)
     if not msg.get("ok"):
         raise ValueError(msg.get("error", "Bilinmeyen strateji hatası"))
-    return {key: msg[key] for key in ("name", "params", "direction", "positions", "errors", "lookahead")}
+    _check_timing(msg, timings)
+    return {key: msg[key] for key in ("name", "params", "direction", "timing", "positions", "errors", "lookahead")}
 
 
 def _worker_grid(conn, code: str, prices: pd.DataFrame, combos: list, memory_mb: Optional[int]) -> None:
@@ -557,6 +576,7 @@ def _worker_grid(conn, code: str, prices: pd.DataFrame, combos: list, memory_mb:
 
         _apply_memory_limit(memory_mb)
         strat = compile_strategy(code)
+        prices = strat.prepared(prices)
         known = sorted(strat.params)
         for combo in combos:
             unknown = sorted(set(combo) - set(known))
@@ -582,7 +602,7 @@ def _worker_grid(conn, code: str, prices: pd.DataFrame, combos: list, memory_mb:
         if first_ok is None:
             first = results[0]["error"] if results else "kombinasyon yok"
             raise ValueError(f"Strateji hiçbir kombinasyonda çalışmadı: {first}")
-        conn.send({"ok": True, "name": strat.name, "direction": strat.direction, "params": dict(strat.params),
+        conn.send({"ok": True, "name": strat.name, "direction": strat.direction, "timing": strat.timing, "params": dict(strat.params),
                    "results": results, "lookahead": lookahead_dates(strat, prices, **first_ok)})
     except BaseException as exc:
         message, is_memory = _error_text(exc)
@@ -623,6 +643,7 @@ def run_strategy_code_grid(
     msg = _run_in_subprocess(_worker_grid, (code, prices, list(combos), memory_mb), timeout)
     if not msg.get("ok"):
         raise ValueError(msg.get("error", "Bilinmeyen strateji hatası"))
+    _check_timing(msg, CLOSE_ONLY)
     return {key: msg[key] for key in ("name", "direction", "params", "results", "lookahead")}
 
 
