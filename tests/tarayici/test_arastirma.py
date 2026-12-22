@@ -596,10 +596,11 @@ def test_late_session_answer_does_not_hide_the_input_error(app):
     run_research(app)
     waiting = []
     app.page.route(re.compile(r"/api/research/\d+$"), lambda route: waiting.append(route))
-    app.page.reload()
-    app.wait_until_ready()
+    # Yenileme açık sayfayı geri getirir: istek grafik hazır olmadan da gidebilir, bu yüzden önceden beklenir.
     with app.page.expect_request(re.compile(r"/api/research/\d+$")):
-        app.open_workshop("arastirma")
+        app.page.reload()
+    app.wait_until_ready()
+    app.open_workshop("arastirma")
     app.page.select_option("#arastirma-evren", "__secim__")
     app.page.fill("#arastirma-istegi", "Bu hissede trend takip eden stratejiler bul")
     app.page.click("#arastirma-baslat")
