@@ -198,6 +198,26 @@ def test_isyatirim_bank_format_is_used_when_industrial_is_empty():
     assert raw["income_annual"].loc["Total Revenue"].iloc[-1] == 60.0
 
 
+def test_participation_bank_has_its_own_codes(tmp_path):
+    """G-994: ALBRK bankayla aynı grupta, ama kodları başka kalemler. Rakamlar 2025 yıllığı ve 2026 9 ay, milyon TL."""
+    year = {"1Z": 470998.7, "1A": 87151.8, "2A": 278038.9, "2AAC": 83864.0, "2AAD": 14021.5, "2AAE": 23384.5,
+            "2ABJ": 18624.5, "2NA": 2500.0, "2O": 28680.6, "3A": 66673.7, "3ABH": 35064.4, "3ABK": 14823.0, "3Z": 15017.4}
+    half, nine = {"3ABH": 16636.0, "3Z": 3964.0, "1Z": 541713.0}, {"3ABH": 24013.0, "3Z": 5783.0, "1Z": 589015.0}
+    fetch = isyatirim_fake({"XI_29": {}, "UFRS_K": {(2025, 12): year, (2026, 6): half, (2026, 9): nine}})
+    raw = fundamentals.isyatirim_tables("ALBRK", fetch=fetch, today=TODAY)
+    balance, income = raw["balance_annual"].iloc[:, -1], raw["income_annual"].iloc[:, -1]
+    assert balance["Total Assets"] == 470998.7 and balance["Stockholders Equity"] == 28680.6
+    assert balance["Total Liabilities Net Minority Interest"] == pytest.approx(442318.1)
+    assert balance["Total Debt"] == pytest.approx(139894.5)
+    assert balance["Ordinary Shares Number"] == 2500.0
+    assert (income["Total Revenue"], income["Operating Income"], income["Net Income"]) == (35064.4, 14823.0, 15017.4)
+    assert income["Basic EPS"] == pytest.approx(6.007, abs=0.001)
+    assert raw["income_quarterly"].loc["Total Revenue"].iloc[-1] == pytest.approx(7377.0)  # 3. çeyrek = 9 ay − 6 ay
+    detail = raw["detail_balance_annual"].iloc[:, -1]
+    assert detail["Toplanan fonlar"] == 278038.9 and detail["Ödenmiş sermaye"] == 2500.0
+    assert "Mevduat" not in detail.index
+
+
 def test_isyatirim_unknown_company():
     with pytest.raises(LookupError):
         fundamentals.isyatirim_tables("YOKBOYLE", fetch=isyatirim_fake({}), today=TODAY)
