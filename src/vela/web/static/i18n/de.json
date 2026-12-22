@@ -386,6 +386,7 @@
     "Şimdi kontrol et": "Jetzt prüfen",
     "Alarm günlük kapanışa bakar (veri gün sonu, gecikmeli). Program açıkken 10 dakikada bir kendiliğinden kontrol edilir; tetiklenince sekmede sayı çıkar. Alarm sadece kurulduğu günden sonraki kapanışlara bakar. Emir gönderilmez.": "Alarme betrachten den Tagesschlusskurs (Tagesende, verzögerte Daten). Solange das Programm geöffnet ist, werden sie alle 10 Minuten geprüft; löst einer aus, erscheint eine Zahl am Tab. Ein Alarm betrachtet nur Schlusskurse nach dem Tag, an dem er gesetzt wurde. Es werden keine Orders gesendet.",
     "Bankalar enflasyon muhasebesi yapmadığı için temel ölçülerde diğer BIST hisseleriyle değil kendi aralarında karşılaştırıldı.": "Banken wenden keine Inflationsbilanzierung an und wurden daher bei den Fundamentalwerten untereinander statt mit anderen BIST-Aktien verglichen.",
+    "Rakamlar açıklandığı gibi; büyüme enflasyondan arındırılmıştır (TÜFE).": "Zahlen wie veröffentlicht; das Wachstum ist inflationsbereinigt (türkischer Verbraucherpreisindex).",
     "Tekrar": "Wiederholen",
     "Son kontrol": "Letzte Prüfung",
     "Açık": "Ein",
