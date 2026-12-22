@@ -46,7 +46,7 @@ On Windows, once:
 
 1. **Find the latest version:** open the [latest release page](https://github.com/yagiz-demir1/vela/releases/latest). It always shows the newest version (every code change merged into the main branch publishes a new version automatically).
 2. **Download:** under **Assets** at the bottom of the page, click `Adiutorius.exe`. The `Vela.exe` in the list is a copy under the old name, kept so that old installations can switch over by themselves; for a new installation download `Adiutorius.exe`.
-3. **Open:** double-click the file. You do not need to install Python or anything else. If Windows says "Windows protected your PC", choose **More info → Run anyway** (the program is not signed).
+3. **Open:** double-click the file. You do not need to install Python or anything else. If Windows says "Windows protected your PC", choose **More info → Run anyway** (the program is not signed). To check that your download is the published file, run `Get-FileHash Adiutorius.exe` in PowerShell and compare the result with the SHA-256 on the release page.
 4. On first launch the program installs itself into `%LOCALAPPDATA%\Programs\Adiutorius` and adds an **Adiutorius** shortcut to the desktop and the Start menu. Open it with that shortcut from then on.
 
 On every launch the program checks for a newer version and installs it by itself, so you do not need to download it again. The app opens in its own window and is reachable only from this computer. Close the window to quit.

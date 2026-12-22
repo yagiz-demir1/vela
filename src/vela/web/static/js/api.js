@@ -63,6 +63,11 @@ export function fetchFinancials(symbol, period = 'annual', full = false) {
   return getJson(`/api/financials?${query}`);
 }
 
+export function fetchFinancialHistory(symbol) {
+  // G-923: F/K, PEG gibi oranların gün gün geçmişi.
+  return getJson(`/api/financials/history?${new URLSearchParams({ symbol })}`);
+}
+
 export function fetchFinancialPeers(symbol, period = 'annual', extra = []) {
   // G-204: aynı pazar ve sektördeki şirketlerle oran karşılaştırması.
   const query = new URLSearchParams({ symbol, period, extra: extra.join(',') });
@@ -261,6 +266,7 @@ export async function fetchErrorText() {
   return response.text();
 }
 export const clearErrorLog = () => sendJson('DELETE', '/api/hatalar');
+export const saveProblemReport = () => sendJson('POST', '/api/hatalar/rapor'); // G-919
 export const openErrorFolder = () => sendJson('POST', '/api/hatalar/klasor');
 // G-186: Ayarlar → Yedekleme
 export const fetchBackups = () => getJson('/api/yedek');

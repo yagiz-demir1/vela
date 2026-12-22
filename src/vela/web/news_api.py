@@ -300,7 +300,7 @@ def register_news_routes(app: FastAPI, *, check_own_page: Callable[[Request], No
         check_own_page(request)
         state = pack_sync.sync(force=True)
         error = state.get("error") or ""
-        return {"error": NO_KEY if not news_sync.token() else error}
+        return {"error": NO_KEY if error and not news_sync.token() else error}
 
     @app.get("/api/news/archive/marks")
     def news_archive_marks(symbol: str = "") -> dict:

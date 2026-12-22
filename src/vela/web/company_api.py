@@ -7,12 +7,14 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query
 
+from vela.data import fundamentals_pit, ratio_history
 from vela.data.corporate_actions import get_corporate_actions
 from vela.data.fundamentals import compare_financials, get_financials
 from vela.web.candles import known_symbol
 
 
-def register_company_routes(app: FastAPI, *, store_root, financials_source=None, events_source=None) -> None:
+def register_company_routes(app: FastAPI, *, store_root, read_daily, financials_source=None, events_source=None,
+                            pit_source=None) -> None:
     @app.get("/api/financials")
     def financials(  # async değil: indirme sunucunun diğer isteklerini bekletmesin
         symbol: str = Query(...),
@@ -37,6 +39,22 @@ def register_company_routes(app: FastAPI, *, store_root, financials_source=None,
             )
         except Exception as exc:
             raise HTTPException(502, f"{symbol} için finansal tablolar alınamadı: {exc}") from exc
+
+    @app.get("/api/financials/history")
+    def financial_history(symbol: str = Query(...)) -> dict:  # async değil: ilk açılışta uzun geçmiş indirilebilir
+        """F/K, PEG gibi oranların ve son 12 ay toplamlarının gün gün geçmişi (G-923)."""
+        info = known_symbol(symbol)
+        if info.get("asset_class") != "hisse":
+            return {"available": False, "symbol": symbol, "message": "Oran geçmişi sadece hisselerde var."}
+        cache_dir = Path(store_root) / "finansallar" if store_root is not None else None
+        try:
+            data = fundamentals_pit.load(symbol, cache_dir=cache_dir, source=pit_source)
+            result = ratio_history.build(symbol, read_daily(symbol), data, info.get("currency"))
+        except HTTPException:
+            raise
+        except Exception as exc:
+            raise HTTPException(502, f"{symbol} için oran geçmişi alınamadı: {exc}") from exc
+        return {"symbol": symbol, **result}
 
     @app.get("/api/financials/peers")
     def financial_peers(  # async değil: şirketler sırayla indirilebilir
