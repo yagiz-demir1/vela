@@ -297,6 +297,25 @@ def test_candidates_per_request_is_five_to_ten(make):
     assert seen[1] == 7 and data["session"]["status"] in {"bitti"}
 
 
+def test_template_source_does_not_depend_on_per_request(tmp_path, monkeypatch):
+    """G-903: "Aday / istek" yalnız yapay zekâ içindir; kalıp kaynağında gönderilse de sonucu ve parça boyunu değiştirmez."""
+    from vela.research.template_scan import TemplateProposer
+
+    asked = []
+    original = TemplateProposer.propose
+    monkeypatch.setattr(TemplateProposer, "propose",
+                        lambda self, request, history, count: asked.append(count) or original(self, request, history, count))
+    runs = []
+    for per_request in (5, 10):
+        folder = tmp_path / str(per_request)
+        folder.mkdir()
+        client = real_client(folder)
+        data = wait_done(client, start(client, source="sablon", request="", budget=7, per_request=per_request).json()["session_id"])
+        runs.append([row["code"] for row in data["candidates"]])
+    assert runs[0] == runs[1] and len(runs[0]) == 7
+    assert asked[: len(asked) // 2] == asked[len(asked) // 2:], asked
+
+
 def real_client(tmp_path):
     """Gemini'siz uygulama (anahtar yok); kod aynı süreçte çalışır."""
     return TestClient(create_app(source=source, store_root=tmp_path / "d", results_db=tmp_path / "s.sqlite",

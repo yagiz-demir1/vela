@@ -155,6 +155,14 @@ function setupSource() {
     $('arastirma-istegi').placeholder = currentSource === 'sablon'
       ? 'İstek gerekmez: hazır şablonların varyasyonları denenir'
       : "ör. BIST30'da trendi takip eden, düşüşte nakde geçen stratejiler bul";
+    // G-903: yapay zekaya özel alan ve notlar öbür kaynaklarda görünmez; kendi kodunda tek aday vardır, sayısı sorulmaz.
+    $('arastirma-istek-basina').closest('label').hidden = currentSource !== 'gemini';
+    $('arastirma-butce').closest('label').hidden = own;
+    for (const note of document.querySelectorAll('#arastirma-amac-notu [data-kaynak-notu]')) {
+      note.hidden = note.dataset.kaynakNotu !== currentSource;
+    }
+    // Durumdaki model satırları da kaynağa bağlı; ekranda bir hata mesajı varsa üstüne yazılmaz.
+    if (page.data && $('arastirma-durum').dataset.durum === page.data.session.status) renderStatus(page.data);
     showKeyWarning();
   };
   for (const button of sourceButtons()) {
@@ -244,8 +252,13 @@ function renderStatus(data) {
   items.push(statusItem('Varsayımlar', session.assumptions
     ? `${assumptionsLabel(session.assumptions)}${session.assumptions.cash === 'rate' ? '' : ' · nakit faizsiz'}`
     : 'eski hesap (kapanışta işlem, nakit faizsiz)'));
-  if (data.model) items.push(statusItem('Model', data.model));
-  if (session.usage) items.push(statusItem('Model istekleri', costText(session.usage)));
+  // G-903: model satırları yalnız yapay zeka oturumunda ve "Yapay zekayla" seçiliyken; değilse oturumun kaynağı yazılır.
+  const aiSession = (session.source ?? 'gemini') === 'gemini';
+  const showModel = aiSession && currentSource === 'gemini';
+  const sourceName = aiSession ? 'Yapay zekayla' : data.model;
+  if (!showModel && sourceName) items.push(statusItem('Kaynak', sourceName));
+  if (showModel && data.model) items.push(statusItem('Model', data.model));
+  if (showModel && session.usage) items.push(statusItem('Model istekleri', costText(session.usage)));
   // G-811: istek başına çok aday istemek kaliteyi düşürebilir; hatalı aday oranı karşılaştırma için görünür.
   if (data.candidates.length) {
     items.push(statusItem('Hatalı aday', `${data.candidates.filter((c) => c.error).length} / ${data.candidates.length}`));
@@ -603,7 +616,8 @@ async function start() {
       ...(code ? { code } : {}),
       ...target,
       budget: Number.isFinite(budget) ? budget : 40,
-      per_request: Number.isFinite(perRequest) ? Math.min(10, Math.max(5, perRequest)) : 10,
+      // G-903: yalnız yapay zeka kaynağının ayarı; öbürlerinde alan gizlidir ve gönderilmez.
+      ...(currentSource === 'gemini' && { per_request: Number.isFinite(perRequest) ? Math.min(10, Math.max(5, perRequest)) : 10 }),
       cost_bps: Number.isFinite(cost) && cost >= 0 ? cost : 10,
       assumptions: getAssumptions(), // G-123: strateji paneliyle aynı varsayımlar ("⚙")
     });

@@ -567,3 +567,4 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
 - 2026-12-22 · G-893 Vadeli listesi · ES, NQ, YM, RTY Endeksler'den çıktı, "Vadeli" listesine geçti; emtia vadelileri Emtia'da kaldı.
 - 2026-12-22 · G-894 Yeni kurlar · Döviz listesine USD/CHF, AUD/USD, USD/CAD, USD/CNY eklendi (6 → 10); USD/JPY zaten JPY=X olarak vardı, dolar endeksi Endeksler'de.
 - 2026-12-22 · G-895 Üstteki listeleri seçme · Üstte varsayılan altı liste durur; diğerleri "⋯" menüsünde. "Listeleri düzenle" ile hangilerinin üstte duracağı ve sırası seçilir (`vela.listeSekmeleri`).
+- 2026-12-22 · G-903 Yapay zekaya özel ayarlar yalnız "Yapay zekayla" kaynağında · Aday / istek, yapay zeka notu ve model satırları öbür kaynaklarda gizli; kalıp kaynağı per_request'ten bağımsız.

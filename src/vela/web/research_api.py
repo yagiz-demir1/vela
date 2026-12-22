@@ -287,7 +287,8 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
             session_id = store.create_session(results_db, text, symbols, universe_name, budget, body.cost_bps,
                                               assumptions=body.assumptions.model_dump(), source=body.source)
             stop = threading.Event()
-            thread = threading.Thread(target=background, args=(session_id, symbols, proposer, stop, body.per_request), daemon=True)
+            per_request = body.per_request if body.source == "gemini" else BATCH  # G-903: yalnız modelin ayarı
+            thread = threading.Thread(target=background, args=(session_id, symbols, proposer, stop, per_request), daemon=True)
             active.update(session=session_id, stop=stop, thread=thread)
             proposers[session_id] = proposer
             thread.start()

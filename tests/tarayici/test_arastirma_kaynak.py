@@ -6,7 +6,7 @@
 
 import json
 
-from test_arastirma import RESEARCH_TIMEOUT, open_research
+from test_arastirma import RESEARCH_TIMEOUT, open_research, run_research
 
 SOURCES = {"kendi": "Kendi stratejini yaz", "sablon": "Kalıplarla backtest", "gemini": "Yapay zekayla"}
 
@@ -59,3 +59,35 @@ def test_without_key_only_ai_is_locked_and_templates_run(app):
     app._wait("() => ['bitti', 'hata', 'durduruldu'].includes(document.getElementById('arastirma-durum').dataset.durum)",
               None, RESEARCH_TIMEOUT, "Kalıplarla backtest bitmedi")
     assert app.page.get_attribute("#arastirma-durum", "data-durum") == "bitti", app.page.inner_text("#arastirma-durum")
+
+
+def test_ai_settings_and_notes_show_only_for_the_ai_source(app):
+    """G-903: yapay zekaya özel alan ve not öbür kaynaklarda görünmez; her kaynağın kendi kısa notu vardır."""
+    open_research(app)
+    notes = {"gemini": "Yapay zeka senin isteğine göre", "sablon": "Hazır strateji kalıplarının parametreleri denenir; model çağrılmaz.",
+             "kendi": "Yazdığın tek strateji test edilir; model çağrılmaz."}
+    for source in ("sablon", "kendi", "gemini"):
+        source_button(app, source).click()
+        app.page.click("#arastirma-ayarlar-dugmesi")
+        assert app.page.is_visible("#arastirma-ayarlar")
+        assert app.page.is_visible("#arastirma-istek-basina") == (source == "gemini"), source
+        assert app.page.is_visible("#arastirma-butce") == (source != "kendi"), source  # tek aday: sayı sorulmaz
+        assert app.page.is_visible("#arastirma-maliyet"), source
+        note = app.page.inner_text("#arastirma-amac-notu")
+        assert notes[source] in note, note
+        assert ("Yapay zeka" in note) == (source == "gemini"), note
+        app.page.click("#arastirma-ayarlar-dugmesi")  # açık menü kaynak düğmelerini örter
+    assert app.problems == []
+
+
+def test_model_lines_in_the_status_follow_the_source(app):
+    open_research(app)
+    source_button(app, "gemini").click()
+    run_research(app)
+    status = "#arastirma-durum"
+    assert "Model istekleri" in app.page.inner_text(status) and "Model: sahte model" in app.page.inner_text(status)
+    source_button(app, "sablon").click()
+    text = app.page.inner_text(status)
+    assert "Model" not in text and "Kaynak: Yapay zekayla" in text and "Durum: bitti" in text
+    source_button(app, "gemini").click()
+    assert "Model istekleri" in app.page.inner_text(status)
