@@ -766,3 +766,60 @@ def test_us_source_prefers_sec_and_falls_back_to_yahoo(monkeypatch):
     assert yahoo.calls == 2
     assert fundamentals._default_fetch("AAPL") is fundamentals._us_source
     assert fundamentals._default_fetch("THYAO.IS") is fundamentals._bist_source
+
+
+# ---------- G-950: enflasyon muhasebesi kullanmayan şirketin büyütülmüş yıllığı ----------
+
+def cash_period(scale, opening, closing, factor=1.0):
+    """Nakit akışında dönem başı/sonu nakdi olan dönem; `factor`: İş Yatırım'ın yıllığı büyüttüğü katsayı."""
+    values = {**industrial(scale), "4CBK": opening, "4CBL": closing}
+    return {code: value if code == "2OA" else value * factor for code, value in values.items()}
+
+
+def thy_like(factor_2025=1.25, factor_2024=1.3):
+    """Dönem başı nakdi yıl içinde sabit (dolar bilançolu, THYAO gibi); 2024 ve 2025 yıllıkları büyütülmüş."""
+    return {
+        (2023, 12): cash_period(8, 60.0, 80.0),
+        (2024, 3): cash_period(1, 80.0, 81.0), (2024, 6): cash_period(3, 80.0, 82.0),
+        (2024, 9): cash_period(6, 80.0, 83.0), (2024, 12): cash_period(10, 80.0, 90.0, factor_2024),
+        (2025, 3): cash_period(1, 90.0, 91.0), (2025, 6): cash_period(3, 90.0, 92.0),
+        (2025, 9): cash_period(6, 90.0, 93.0), (2025, 12): cash_period(10, 90.0, 100.0, factor_2025),
+        (2026, 3): cash_period(2, 100.0, 101.0), (2026, 6): cash_period(4, 100.0, 102.0),
+    }
+
+
+def test_isyatirim_scaled_annual_of_unadjusted_company_is_undone():
+    """Yıllık katsayısı geri alınır: yıl, Ç4 ve bilanço şirketin açıkladığı rakam; ödenmiş sermaye değişmez."""
+    raw = fundamentals.isyatirim_tables("THYAO", fetch=isyatirim_fake({"XI_29": thy_like()}), today=TODAY)
+    annual, quarterly = raw["income_annual"], raw["income_quarterly"]
+    revenue = annual.loc["Total Revenue"]
+    assert [round(v, 6) for v in revenue] == [800.0, 1000.0, 1000.0]  # 2023 büyütülmemişti, aynı kalır
+    for year in (2024, 2025):
+        end = pd.Timestamp(year, 12, 31)
+        assert quarterly.loc["Total Revenue", end] == pytest.approx(400.0)  # 1000 − 600
+        assert raw["balance_quarterly"].loc["Stockholders Equity", end] == pytest.approx(240.0)
+        assert raw["balance_annual"].loc[fundamentals.SHARES_ROW, end] == 4.0
+        assert raw["detail_income_annual"][end].dropna().abs().max() == pytest.approx(1000.0)
+
+
+def test_isyatirim_scale_when_next_year_is_not_out_or_quarters_are_missing():
+    """Sonraki yılın çeyreği yoksa katsayı yıl içindeki dönem başı nakitten; çeyreği olmayan eski yılda zincirden."""
+    periods = {p: v for p, v in thy_like().items() if p[0] < 2026 and p not in {(2024, 3), (2024, 6), (2024, 9)}}
+    raw = fundamentals.isyatirim_tables("THYAO", fetch=isyatirim_fake({"XI_29": periods}), today=TODAY)
+    assert [round(v, 6) for v in raw["income_annual"].loc["Total Revenue"]] == [800.0, 1000.0, 1000.0]
+
+
+def test_isyatirim_restated_company_is_left_alone():
+    """Enflasyon muhasebesi kullanan şirkette dönem başı nakit her çeyrek büyür: rakamlara dokunulmaz (BIMAS gibi)."""
+    periods = {(2025, 3): cash_period(1, 100.0, 90.0), (2025, 6): cash_period(3, 107.0, 95.0),
+               (2025, 9): cash_period(6, 113.0, 97.0), (2025, 12): cash_period(10, 113.0, 124.0),
+               (2026, 3): cash_period(1, 110.0, 99.0), (2026, 6): cash_period(3, 117.7, 99.0)}
+    raw = fundamentals.isyatirim_tables("BIMAS", fetch=isyatirim_fake({"XI_29": periods}), today=TODAY)
+    assert raw["income_annual"].loc["Total Revenue"].tolist() == [1000.0]
+
+
+def test_isyatirim_single_interim_is_not_enough_to_decide():
+    """Yılda tek ara dönem varsa şirketin yöntemi anlaşılamaz: rakam değişmez."""
+    periods = {(2025, 9): cash_period(6, 90.0, 93.0), (2025, 12): cash_period(10, 90.0, 100.0, 1.25)}
+    raw = fundamentals.isyatirim_tables("YENI", fetch=isyatirim_fake({"XI_29": periods}), today=TODAY)
+    assert raw["income_annual"].loc["Total Revenue"].tolist() == [1250.0]
