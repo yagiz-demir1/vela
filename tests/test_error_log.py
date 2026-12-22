@@ -200,3 +200,56 @@ def test_quoted_secret_forms_are_hidden_but_error_names_stay():
 def test_half_emoji_does_not_break_the_log():
     entry = error_log.record("arayuz", "kesik \ud83d", "yığın \ud83d")
     assert error_log.read_entries()[0]["mesaj"] == entry["mesaj"] == "kesik ?"
+
+
+# G-919: tek tıkla sorun raporu
+
+
+def save_report(opener=lambda folder: None):
+    return TestClient(small_app(opener=opener), base_url=BASE).post("/api/hatalar/rapor", headers=OWN)
+
+
+def test_report_file_has_computer_info_errors_and_startup_log(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "vela_gunluk.txt").write_text("eski satır\n" * 500 + "açılış satırı\nGEMINI_API_KEY=cokgizlideger\n", encoding="utf-8")
+    error_log.record("sunucu", "rapordaki hata", "Traceback: ayrıntı")
+    opened = []
+    answer = save_report(opened.append).json()
+    path = Path(answer["dosya"])
+    text = path.read_text(encoding="utf-8-sig")
+    assert path.parent == error_log.log_path().parent.resolve() and opened == [path.parent] and answer["acildi"] is True
+    for expected in ("Sürüm:", "Sistem:", "Python:", "Veri anahtarı kayıtlı mı: hayır", "Gemini anahtarı kayıtlı mı: hayır", "rapordaki hata",
+                     "Traceback: ayrıntı", "açılış satırı"):
+        assert expected in text, expected
+    assert "cokgizlideger" not in text
+    assert text.count("eski satır") < error_log.REPORT_LOG_LINES + 1
+
+
+def test_report_is_written_without_any_recorded_error_or_openable_folder():
+    def broken(folder):
+        raise OSError("dosya gezgini yok")
+    answer = save_report(broken).json()
+    assert answer["acildi"] is False
+    assert "Kayıtlı hata yok" in Path(answer["dosya"]).read_text(encoding="utf-8-sig")
+
+
+def test_report_only_from_own_page():
+    client = TestClient(small_app(), base_url=BASE)
+    assert client.post("/api/hatalar/rapor", headers={"Origin": "http://evil.example"}).status_code == 403
+
+
+def test_key_values_never_enter_the_report(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "gercek-gemini-degeri")
+    monkeypatch.setenv("VELA_VERI_ANAHTARI", "gercek-veri-degeri")
+    text = Path(save_report().json()["dosya"]).read_text(encoding="utf-8-sig")
+    assert "Gemini anahtarı kayıtlı mı: evet" in text and "Veri anahtarı kayıtlı mı: evet" in text and "gercek-" not in text
+
+
+def test_user_name_in_paths_is_hidden_in_shared_text():
+    for raw, shown in ((r'File "C:\Users\Ali Veli\AppData\x.py"', r'File "C:\Users\***\AppData\x.py"'),
+                       (r"'C:\\Users\\ali\\x.csv'", r"'C:\\Users\\***\\x.csv'"),
+                       ("/home/ali/vela/x.py", "/home/***/vela/x.py"), ("/Users/ali/x.py", "/Users/***/x.py"),
+                       ("GET /api/users/list", "GET /api/users/list")):
+        assert error_log.hide_user(raw) == shown
+    error_log.record("sunucu", "bozuk dosya", r"C:\Users\ali\veri.csv okunamadı")
+    assert "ali" not in TestClient(small_app(), base_url=BASE).get("/api/hatalar/metin").text
