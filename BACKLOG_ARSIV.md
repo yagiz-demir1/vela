@@ -6542,6 +6542,19 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Kapsam dışı:** ABD enflasyonunun (cpi_us) yedeği; İlişki istatistiği.
 
 **Örnek girdi → çıktı:** FRED 403 → `EUR.csv` ECB `FM/D.U2.EUR.4F.KR.DFR.LEV` serisiyle güncellenir.
+
+## [x] G-1000: Strateji testi hızlansın (6. sadeleştirme ve hız turu, 1. parça)
+
+**Hedef:** Strateji testinin hesap dışı süresi azalsın, sonuç değişmesin (Yağız 22.12: "optimizasyon ve ölü kodları temizleme").
+
+**Bitme şartı (test):** `tests/test_macro.py`, `tests/test_hiz_g1000.py`
+- Değişmeyen makro seri dosyası bir kez okunur; yeniden yazılan ya da silinen dosya bellekten verilmez.
+- Rejim tablosunun şans olasılığı tam sayılarla yapılan kesin hesapla aynıdır (birkaç gün farklı seriler dahil) ve 25 yıllık seride 20 MB'tan az bellek kullanır.
+
+**Dokunulacak dosyalar:** `src/vela/data/macro.py`, `src/vela/metrics/regime.py`, testler
+
+**Kapsam dışı:** Finansal oranların her istekte yeniden hesaplanması (G-1002).
+
 ## [x] G-953: BIST'te büyüme herkes için enflasyondan arındırılmış
 
 **Hedef:** Enflasyon muhasebesi yapmayan BIST şirketlerinin (THYAO gibi 9 şirket, bankalar, sigortalar) satış ve kâr büyümesi, yapanlarınkiyle aynı temelde hesaplanır (Yağız 22.12, kart: "Hepsini sırayla düzelt"; koordinatör 22.12: açık kalan noktalar).

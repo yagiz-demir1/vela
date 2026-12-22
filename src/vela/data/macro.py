@@ -9,6 +9,7 @@ from __future__ import annotations
 import io
 import os
 import re
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -95,12 +96,20 @@ def load_series(name: str, macro_dir: str | os.PathLike | None = None) -> pd.Dat
     path = folder / f"{name}.csv"
     if not path.is_file():
         raise KeyError(f"Seri dosyası bulunamadı: {name}")
+    stat = path.stat()
+    return _read_series(path.absolute(), (stat.st_mtime_ns, stat.st_size, stat.st_ino)).copy()
 
+
+@lru_cache(maxsize=64)
+def _read_series(path: Path, version: tuple[int, int, int]) -> pd.DataFrame:
+    """Dosyayı okuyup doğrular; dosya değişmedikçe (`version`) bellekten verir. Çağıran kopyasını alır.
+
+    G-1000: reel getiri her strateji testinde kataloğu, katalog da 20 seri dosyasının hepsini yeniden okuyordu (~75 ms).
+    """
     try:
         raw = pd.read_csv(path)
     except Exception as exc:
-        raise ValueError(f"{name} dosyası okunamadı: {exc}") from exc
-
+        raise ValueError(f"{path.stem} dosyası okunamadı: {exc}") from exc
     return _validate_and_normalize_frame(raw)
 
 

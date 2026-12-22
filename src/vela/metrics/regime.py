@@ -124,9 +124,14 @@ def excess_p_value(excess, draws: int = BOOT_DRAWS, seed: int = 0) -> float | No
     blocks = -(-n // block)
     rng = np.random.default_rng(seed)
     starts = rng.integers(0, n, size=(draws, blocks))
-    positions = (starts[:, :, None] + np.arange(block)).reshape(draws, -1)[:, :n] % n
-    boot_means = centered[positions].mean(axis=1)
-    extreme = int((np.abs(boot_means) >= abs(mean)).sum())
+    # Blok toplamı = birikimli toplamların farkı; sona gelen blok başa sarsın diye serinin başı sona eklenir. Son blok n güne tamamlar (G-1000).
+    running = np.concatenate(([0.0], np.cumsum(np.concatenate((centered, centered[:block])))))
+    lengths = np.full(blocks, block)
+    lengths[-1] = n - block * (blocks - 1)
+    boot_means = (running[starts + lengths] - running[starts]).sum(axis=1) / n
+    # Fark birkaç güne sığıyorsa çekilişlerin çoğu tam ±ortalamaya eşittir; pay, yuvarlamanın eşitliği bozmasını önler.
+    slack = 1e-12 * np.abs(centered).max()
+    extreme = int((np.abs(boot_means) >= abs(mean) - slack).sum())
     return (extreme + 1) / (draws + 1)
 
 
