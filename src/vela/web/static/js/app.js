@@ -109,9 +109,20 @@ const drawings = setupDrawings({
   chart, series: candleSeries, container: $('grafik'), formatPrice: (price) => formatPrice(price, state.decimals),
 });
 
+// G-914: önemli olaylar neden yok; `null` gelince sadece bu uyarı silinir, sonradan yazılan başka durum kalır.
+let marksWarning = null;
+function showMarksMissing(why) {
+  if (why) {
+    setStatus(MARKS_MISSING[why] ?? why, true);
+    marksWarning = $('durum').dataset.sira;
+  } else if (marksWarning !== null) {
+    if ($('durum').dataset.sira === marksWarning) setStatus('');
+    marksWarning = null;
+  }
+}
 // 07.12: temettü, bölünme ve bilanço işaretleri (events.js).
 const corporateEvents = setupEvents({ chart, host: document.querySelector('.grafik-alani'), toggle: $('olay-isaretleri'),
-  archiveToggle: $('arsiv-isaretleri'), onArchiveMissing: (why) => setStatus(MARKS_MISSING[why] ?? why, true) }); // 18.12: önemli olay işaretleri (varsayılan kapalı); H işaretleri 19.12'de kalktı
+  archiveToggle: $('arsiv-isaretleri'), onArchiveMissing: showMarksMissing }); // 18.12: önemli olay işaretleri (varsayılan kapalı); H işaretleri 19.12'de kalktı
 // 07.12: piyasa rejimi bölgeleri (regime.js): yükseliş, düşüş, yatay.
 const regimes = setupRegimes({ chart, host: document.querySelector('.grafik-alani'), toggle: $('rejim-bolgeleri') });
 
