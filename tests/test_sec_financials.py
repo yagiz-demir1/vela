@@ -351,3 +351,10 @@ def test_ebitda_adds_depreciation_and_amortization_only_without_a_combined_tag()
 def test_short_debt_first_given_later_does_not_delay_the_total():
     values, late = year_values(annual(LongTermDebt=50, CommercialPaper=(3, "2017-08-01"), ShortTermBorrowings=4))
     assert values["total_debt"] == 54 and not late
+
+
+def test_total_with_minority_is_used_early_only_when_it_is_the_same_number():
+    values, late = year_values(annual(ProfitLoss=80, NetIncomeLoss=(74, "2018-02-01")))
+    assert values["net_income"] == 74 and late == {"net_income": "2018-02-02"}
+    values, late = year_values(annual(ProfitLoss=80, NetIncomeLoss=(80, "2018-02-01")))
+    assert values["net_income"] == 80 and not late

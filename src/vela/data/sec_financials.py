@@ -197,8 +197,12 @@ def _debt(end: date, parts: dict[str, dict[date, Item]]) -> Item | None:
 
 
 def _less_minority(own: Item | None, total: Item | None, minority: Item | None) -> Item | None:
-    """Ana ortaklığa düşen tutar: kendi etiketi, yoksa toplam − azınlık payı, o da yoksa toplam."""
-    return _first(own, _combine(lambda a, b: a - b, total, minority), total)
+    """Ana ortaklığa düşen tutar: kendi etiketi ya da toplam − azınlık payı (önce bilinen). Toplam ancak bunlar yoksa
+    ya da aynı rakamı (azınlık payı yok) daha önce verdiyse kullanılır."""
+    parent = _first(own, _combine(lambda a, b: a - b, total, minority))
+    if parent is None or (total and total[0] == parent[0]):
+        return _first(parent, total)
+    return parent
 
 
 def records(company: dict) -> list[dict]:
