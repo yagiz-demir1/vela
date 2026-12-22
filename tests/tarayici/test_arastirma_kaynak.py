@@ -103,3 +103,22 @@ def test_settings_menu_stays_inside_the_window(app):
         assert box["x"] >= 0 and box["x"] + box["width"] <= width, (width, box)
         inside = app.page.evaluate("() => { const m = document.getElementById('arastirma-ayarlar'); return m.scrollWidth <= m.clientWidth; }")
         assert inside, width
+
+
+def test_ready_example_fills_the_box_and_runs_intraday(app):
+    """G-970: hazır örnek kod kutusuna yazılır; gün içi strateji test edilir ve işlem zamanı sonuçta yazar."""
+    open_research(app)
+    source_button(app, "kendi").click()
+    box = app.page.locator("#arastirma-kod-ornek")
+    assert box.locator("option").count() == 7
+    box.select_option(label="Açılış boşluğu: dünden düşük açılırsa al, kapanışta sat")
+    assert 'zaman="gun_ici"' in app.page.input_value("#arastirma-kodu") and box.input_value() == ""
+    app.page.click(".arastirma-zaman-notu summary")
+    assert "f.dun.close" in app.page.inner_text(".arastirma-zaman-notu")
+    app.page.select_option("#arastirma-evren", "Emtia")
+    app.page.click("#arastirma-baslat")
+    app._wait("() => ['bitti', 'hata', 'durduruldu'].includes(document.getElementById('arastirma-durum').dataset.durum)",
+              None, RESEARCH_TIMEOUT, "Test bitmedi")
+    assert app.page.get_attribute("#arastirma-durum", "data-durum") == "bitti", app.page.inner_text("#arastirma-durum")
+    assert "İşlem zamanı koddan" in app.page.inner_text("#aday-detay"), app.page.inner_text("#aday-detay")
+    assert app.problems == []

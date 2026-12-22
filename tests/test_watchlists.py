@@ -100,3 +100,15 @@ def test_watchlist_atomic_save(temp_watchlist_file, monkeypatch):
 
     # Geçici dosyalar kalmamalı
     assert sorted(p.name for p in temp_watchlist_file.parent.iterdir()) == [temp_watchlist_file.name]
+
+
+def test_change_adds_and_removes_only_the_given_symbols(temp_watchlist_file):
+    from vela.ui.watchlists import change_watchlist, load_watchlists, save_watchlist
+
+    assert change_watchlist("Benim", [], []) == []  # liste yoksa oluşur
+    save_watchlist("Benim", ["AAPL", "MSFT"])
+    assert change_watchlist("Benim", ["TSLA", "MSFT", "TSLA"], ["AAPL"]) == ["MSFT", "TSLA"]
+    assert load_watchlists()["Benim"] == ["MSFT", "TSLA"]
+    assert change_watchlist("Silinmiş", [], ["AAPL"]) == [] and "Silinmiş" not in load_watchlists()
+    with pytest.raises(ValueError):
+        change_watchlist("NASDAQ100", ["AAPL"], [])

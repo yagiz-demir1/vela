@@ -3521,7 +3521,28 @@
     "Anahtar geçersiz ya da süresi dolmuş.": "The key is invalid or expired.",
     "Anahtar gizli veri deposunu okuyamıyor (izin: vela-veri, Contents: Read-only).": "The key cannot read the private data repository (permission: vela-veri, Contents: Read-only).",
     "GitHub'a ulaşılamadı; internet bağlantısını denetleyip yeniden dene.": "Could not reach GitHub; check the internet connection and try again.",
-    "Veri paketi kapalı: anahtar yok": "Data pack off: no key"
+    "Veri paketi kapalı: anahtar yok": "Data pack off: no key",
+    "Gün içi: her sabah açılışta al, kapanışta sat": "Intraday: buy at every open, sell at the close",
+    "Açılış boşluğu: dünden düşük açılırsa al, kapanışta sat": "Opening gap: buy if it opens below yesterday, sell at the close",
+    "Açılış boşluğu: düşük açılışta al, birkaç gün tut": "Opening gap: buy the low open, hold for a few days",
+    "Gecelik: kapanışta al, ertesi sabah sat": "Overnight: buy at the close, sell the next morning",
+    "Haftanın günü: seçilen günün sabahı al, akşamı sat": "Day of the week: buy in the morning of the chosen day, sell in the evening",
+    "Ay dönümü: ay sonunda al, ay başında sat": "Turn of the month: buy at month end, sell at the start of the month",
+    "Hazır örnek kod": "Example code",
+    "Hazır örnek…": "Example…",
+    "Seçilen örnek kutudaki kodun yerine yazılır": "The chosen example replaces the code in the box",
+    "İşlem zamanı: gün içi, gecelik ya da açılışta al-sat": "Trade timing: intraday, overnight or at the open",
+    "açılışta alır, aynı gün kapanışta satar; tek koşul döndürür.": "buys at the open, sells at the close of the same day; returns one condition.",
+    "kapanışta alır, ertesi gün açılışta satar; tek koşul döndürür.": "buys at the close, sells at the next day's open; returns one condition.",
+    "açılışta karar verir ve o açılışta işlem yapar; giriş ve çıkış koşulu döndürür.": "decides at the open and trades at that open; returns the entry and exit condition.",
+    "Karar açılışta verilince bugünden sadece açılış fiyatı (f.open) bilinir; önceki gün için f.dun.close, g.dun.sma(20) yazılır.": "When the decision is made at the open, only today's opening price (f.open) is known; for the previous day write f.dun.close, g.dun.sma(20).",
+    "Sık al-sat pahalıdır: her gün işlem yılda yaklaşık 250 alım ve 250 satım demektir.": "Frequent trading is expensive: trading every day means about 250 buys and 250 sells a year.",
+    "Takip yalnız kapanışta işlem yapan stratejilerle çalışır; bu strateji açılışta, gün içinde ya da gecelik işlem yapıyor.": "Tracking only works with strategies that trade at the close; this strategy trades at the open, intraday or overnight.",
+    "Risk kuralları (zarar kes, boyut, azami düşüş) açılışta, gün içinde ya da gecelik işlem yapan stratejide kullanılamaz; Risk penceresinden kapatıp yeniden dene.": "Risk rules (stop loss, size, maximum drawdown) cannot be used with a strategy that trades at the open, intraday or overnight; turn them off in the Risk window and try again.",
+    "Varsayımlardaki işlem zamanı (ertesi gün açılışı) bu stratejide kullanılmadı.": "The execution time in the assumptions (next day's open) was not used for this strategy.",
+    "İşlem zamanı koddan: açılışta al, aynı gün kapanışta sat. Açılış ve kapanış fiyatından işlem yapıldığı varsayıldı; gerçekte açılıştaki fiyat farkı daha büyük olabilir.": "Trade timing from the code: buy at the open, sell at the close of the same day. Trades are assumed to fill at the opening and closing prices; in reality the price gap at the open can be larger.",
+    "İşlem zamanı koddan: kapanışta al, ertesi gün açılışta sat. Açılış ve kapanış fiyatından işlem yapıldığı varsayıldı; gerçekte açılıştaki fiyat farkı daha büyük olabilir.": "Trade timing from the code: buy at the close, sell at the next day's open. Trades are assumed to fill at the opening and closing prices; in reality the price gap at the open can be larger.",
+    "İşlem zamanı koddan: karar ve işlem günün açılışında. Açılış ve kapanış fiyatından işlem yapıldığı varsayıldı; gerçekte açılıştaki fiyat farkı daha büyük olabilir.": "Trade timing from the code: decision and trade at the day's open. Trades are assumed to fill at the opening and closing prices; in reality the price gap at the open can be larger."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -4360,6 +4381,11 @@
     "Sağlam bölgenin ortası: {} (Sharpe {}). Tek bir tepe yerine bunu seçmek geçmişe uydurma riskini azaltır.": "Middle of the robust region: {1} (Sharpe {2}). Choosing it instead of a single peak lowers the risk of fitting to the past.",
     "Google anahtarı denetleyemedi (HTTP {n}); biraz sonra yeniden dene.": "Google could not check the key (HTTP {1}); try again shortly.",
     "🔒 \"Yapay zekayla\" için Gemini anahtarı gerekir (Google AI Studio'da ücretsiz alınır). \"Kendi stratejini yaz\" ve \"Kalıplarla backtest\" anahtarsız çalışır. Anahtar dosyası: {}": "🔒 \"With AI\" needs a Gemini key (free from Google AI Studio). \"Write your own strategy\" and \"Backtest with patterns\" work without a key. Key file: {1}",
-    "Silinemedi: {}": "Could not delete: {1}"
+    "Silinemedi: {}": "Could not delete: {1}",
+    "İşlem maliyeti olmasaydı toplam getiri {} olurdu; maliyetle {}.": "Without trading costs the total return would be {1}; with costs {2}.",
+    "{}: tavan/taban kuralı: {} işlem kilitli açılışta ya da kapanışta yapılamadı; bir sonraki fırsata kaldı.": "{1}: price limit rule: {2} trades could not be made at a locked open or close; they moved to the next opportunity.",
+    "Karar açılışta veriliyor: o günün {} değeri henüz bilinmez. Bir önceki günün değeri için {} yaz.": "The decision is made at the open: that day's {1} value is not known yet. For the previous day's value write {2}.",
+    "Açılış fiyatı eksik ya da kopya olan günlerde işlem yapılmadı: {} sembol; en çok {} (günlerin yüzde {} kadarı).": "No trades on days whose opening price is missing or copied: {1} symbols; most for {2} ({3} percent of days).",
+    "Bu strateji açılış fiyatıyla işlem yapıyor (zaman=\"{}\"); bu bölüm yalnız kapanışta işlem yapan stratejileri çalıştırır. Geriye dönük test → Kendi stratejini yaz, Parametre arama ya da grafiğin altındaki tek sembol testinde dene.": "This strategy trades at the opening price (zaman=\"{1}\"); this section only runs strategies that trade at the close. Try it in Backtest → Write your own strategy, Parameter search or the single-symbol test below the chart."
   }
 }

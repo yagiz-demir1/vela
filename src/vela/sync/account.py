@@ -22,6 +22,7 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlsplit
 
 from vela.data.atomic import atomic_write_text
@@ -52,6 +53,7 @@ class CloudUnreachable(AccountError):
 class _Refused(Exception):
     def __init__(self, status: int, code: str):
         super().__init__(f"{status} {code}")
+        self.status = status
         self.code = code
 
 
@@ -124,11 +126,16 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 _opener = urllib.request.build_opener(_NoRedirect)
 
 
-def _request(path: str, body: dict, token: str = "") -> dict:
+def _request(path: str, body: dict | None, token: str = "") -> Any:
+    """`body` None ise GET, değilse POST. Dönen: çözülmüş JSON (boş cevapta {})."""
     headers = {"apikey": _key(), "Content-Type": "application/json"}
     if token:
         headers["Authorization"] = f"Bearer {token}"
-    request = urllib.request.Request(base_url() + path, data=json.dumps(body).encode(), headers=headers, method="POST")
+    data = None
+    if body is not None:
+        # Boşluksuz: sunucu boyutu gelen metinden ölçer. Yarım kalmış emoji gibi geçersiz karakter \udXXX olarak gider.
+        data = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8", "backslashreplace")
+    request = urllib.request.Request(base_url() + path, headers=headers, data=data)
     try:
         with _opener.open(request, timeout=TIMEOUT) as response:
             raw = response.read()
@@ -147,7 +154,7 @@ def _request(path: str, body: dict, token: str = "") -> dict:
             raise _Refused(error.code, code) from None
     except (OSError, ValueError, http.client.HTTPException):  # URLError, zaman aşımı, yarım kalan cevap
         raise CloudUnreachable("Hesap sunucusuna ulaşılamadı. İnternet bağlantısını kontrol et.") from None
-    return answer if isinstance(answer, dict) else {}
+    return answer
 
 
 class Account:
@@ -231,6 +238,29 @@ class Account:
                 raise AccountError("Oturum sona erdi. Yeniden giriş yap.") from None
             self._keep(self._read(answer))
             return self._session.access
+
+    def user(self) -> str | None:
+        """Giriş yapılmış hesabın kimliği."""
+        with self._lock:
+            session = self._load() if configured() else None
+            return session.user if session else None
+
+    def call(self, user: str, path: str, body: dict | None = None) -> Any:
+        """`user` adına veritabanı isteği. Bu arada başka hesaba geçildiyse `AccountError`: veri karışmasın."""
+        for attempt in (1, 2):
+            with self._lock:
+                token = self.access_token()
+                if self._session is None or self._session.user != user:
+                    raise AccountError("Hesap değişti.")
+            try:
+                return _request(path, body, token)
+            except _Refused as error:
+                if error.status == 401 and attempt == 1:  # jeton erken bitmiş (bilgisayarın saati, uyku)
+                    with self._lock:
+                        if self._session and self._session.access == token:
+                            self._session.expires = 0.0
+                    continue
+                raise CloudUnreachable(f"Hesap sunucusu isteği kabul etmedi ({error}).") from None
 
     @staticmethod
     def _need_cloud() -> None:

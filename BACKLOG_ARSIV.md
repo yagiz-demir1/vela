@@ -6475,6 +6475,23 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Örnek girdi → çıktı:** BİM 2026/Ç3 satışı 270,8 → 245,7 milyar (açıklanan 245,7).
 
+## [x] G-970: Kendi kodunla gün içi, gecelik ve açılış stratejisi (Yağız 22.12)
+
+**Hedef:** Kullanıcının kendi yazdığı strateji açılışta, gün içinde (açılış → kapanış) ve gecelik (kapanış → açılış) işlem yapabilsin; hazır kalıplar ve yapay zeka bölümü değişmesin.
+
+**Bitme şartı (test):**
+- `@strateji(..., zaman="gun_ici" | "gecelik" | "acilis")` elle hesaplanan sonuçları verir; maliyet her alım ve satımda düşülür
+- Açılışta karar veren kod o günün en yüksek, en düşük, kapanış ve hacmini okuyamaz; `f.dun` / `g.dun` dünkü değerdir
+- Açılışı eksik ya da kopya olan günde işlem yapılmaz
+- Geriye dönük test (kendi kodu, final), Parametre arama ve tek sembol testi çalışır; kapanış pozisyonu varsayan bölümler açık mesajla reddeder
+- Hazır örneklerin hepsi çalışır ve geleceğe bakmaz
+
+**Dokunulacak dosyalar:** `src/vela/engine/sessions.py`, `src/vela/strategies/python_strategy.py`, `src/vela/strategies/sandbox.py`, `src/vela/research/evaluate.py`, `src/vela/web/portfolio_measure.py`, `src/vela/web/strategy_test_api.py`, `src/vela/web/static/js/own-code-examples.js`, testler
+
+**Kapsam dışı:** Saatlik veriyle strateji testi (Yahoo saatlik veriyi 730 gün verir; tamamı final dönemine düşer), çapraz test, toplu test, takip ve alarmda bu zamanlar.
+
+**Örnek girdi → çıktı:** açılış 95, kapanış 98, `gun_ici` → o günün getirisi 98/95 − 1
+
 ## [x] G-952: BIST bankaları faktör sıralamasında ayrı
 
 **Hedef:** Karışık bir BIST listesinde bankalar kendi aralarında sıralanır; enflasyon muhasebesi yapan şirketlerle doğrudan karşılaştırılmaz (Yağız 22.12, kart: "Hepsini sırayla düzelt", 4. adım).

@@ -561,27 +561,52 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     });
   }
 
+  // G-980: bu yüklemede sunucunun bildiği hâl (kimlik → JSON). Kaydederken sadece farkı gider: sayfa açıkken başka
+  // bilgisayardan gelen çizim, sayfa onu bilmediği için silinmez. Her yükleme kendi kaydıyla ve boş başlar.
+  let stored = { byId: new Map() };
+  const byId = (drawings) => new Map(drawings.map((drawing) => [drawing.id, JSON.stringify(drawing)]));
+
   function save() {
     const symbol = state.symbol;
     const drawings = payload();
+    const base = stored;
     refresh();
     saving = saving
-      .then(() => saveDrawings(symbol, drawings))
+      .then(async () => {
+        const known = base.byId;
+        const now = byId(drawings);
+        await saveDrawings(symbol, {
+          degisen: drawings.filter(({ id }) => known.get(id) !== now.get(id)),
+          silinen: [...known.keys()].filter((id) => !now.has(id)),
+        });
+        base.byId = now;
+      })
       .then(() => { delete container.dataset.cizimHatasi; })
       .catch((error) => { container.dataset.cizimHatasi = error.message; });
   }
 
   async function load(symbol) {
     const token = ++state.loadToken;
+    stored = { byId: new Map() };
     state.drawings = [];
     state.selected = null;
     state.pending = null;
     closeTextEditor(false);
     refresh();
     try {
-      const data = await fetchDrawings(symbol);
-      if (token !== state.loadToken) return;
+      let saved, data;
+      do { // yazılmamış değişiklik varken okunan liste onu geri alırdı; okurken çizilirse yeniden okunur
+        saved = saving;
+        await saved;
+        if (token !== state.loadToken) return;
+        data = await fetchDrawings(symbol);
+        if (token !== state.loadToken) return;
+      } while (saved !== saving);
+      const drawn = state.drawings; // yüklenirken çizilen ama kaydedilemeyen kaybolmasın
       state.drawings = data.drawings ?? [];
+      stored.byId = byId(payload());
+      const ids = new Set(state.drawings.map(({ id }) => id));
+      state.drawings.push(...drawn.filter(({ id }) => !ids.has(id)));
     } catch (error) {
       if (token !== state.loadToken) return;
       container.dataset.cizimHatasi = error.message;
