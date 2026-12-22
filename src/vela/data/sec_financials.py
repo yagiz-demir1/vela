@@ -39,17 +39,27 @@ FLOW_TAGS = {
     "revenue": ["Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax", "SalesRevenueNet",
                 "RevenueFromContractWithCustomerIncludingAssessedTax", "SalesRevenueGoodsNet"],
     "net_income": ["NetIncomeLoss"],
+    # G-946 yedekleri: ana etiketi olmayan ya da onu ancak sonraki yılın karşılaştırmasında veren şirketler için
+    "net_income_all": ["ProfitLoss"],  # azınlık payı dahil
+    "net_income_minority": ["NetIncomeLossAttributableToNoncontrollingInterest"],
     "operating_income": ["OperatingIncomeLoss"],
     "dna": ["DepreciationDepletionAndAmortization", "DepreciationAndAmortization",
             "DepreciationAmortizationAndAccretionNet"],
+    "depreciation": ["Depreciation"],
+    "amortization": ["AmortizationOfIntangibleAssets"],
     # G-371/G-372 kalemleri (brüt marj, serbest nakit akışı, Piotroski)
     "gross_profit": ["GrossProfit"],
     "cost_of_revenue": ["CostOfRevenue", "CostOfGoodsAndServicesSold"],
-    "operating_cash_flow": ["NetCashProvidedByUsedInOperatingActivities"],
-    "capex": ["PaymentsToAcquirePropertyPlantAndEquipment"],
+    "cost_of_goods": ["CostOfGoodsSold"],
+    "cost_of_services": ["CostOfServices"],
+    "operating_cash_flow": ["NetCashProvidedByUsedInOperatingActivities",
+                            "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations"],
+    "capex": ["PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets"],
 }
 INSTANT_TAGS = {
     "equity": ["StockholdersEquity"],
+    "equity_all": ["StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"],  # azınlık payı dahil
+    "equity_minority": ["MinorityInterest"],
     "cash": ["CashAndCashEquivalentsAtCarryingValue", "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"],
     "shares": ["CommonStockSharesOutstanding"],
     "total_assets": ["Assets"],
@@ -77,8 +87,8 @@ YEAR_DAYS = (340, 380)
 COVER_DAYS = 120  # kapak sayfasındaki pay sayısı dönem sonundan en çok bu kadar sonra
 
 BASIS = "sec_basvuru"
-# Kayıt kurma kuralı değişince artar: eski kuralla yazılmış SEC kayıtları yeniden indirilir (2: G-943). BIST etkilenmez.
-RECORDS_VERSION = 2
+# Kayıt kurma kuralı değişince artar: eski kuralla yazılmış SEC kayıtları yeniden indirilir (2: G-943, 3: G-946). BIST etkilenmez.
+RECORDS_VERSION = 3
 
 Item = tuple[float, date]  # (değer, ilk başvuru günü)
 Fact = tuple[date, date | None, float, date]  # (bitiş, başlangıç, değer, ilk başvuru günü)
@@ -175,12 +185,24 @@ def _first(*items: Item | None) -> Item | None:
 
 
 def _debt(end: date, parts: dict[str, dict[date, Item]]) -> Item | None:
-    """Uzun vadeli borç (ilk verilen etiket grubu; aynı günse sıradaki ilk) + kısa vadeli borçlanma; hiçbiri yoksa None."""
+    """Uzun vadeli borç (ilk verilen etiket grubu; aynı günse sıradaki ilk) + o gün bilinen kısa vadeli borçlanma;
+    hiçbiri yoksa None."""
     def found(tags: list[str]) -> list[Item]:
         return [parts[tag][end] for tag in tags if end in parts[tag]]
     groups = [items for items in map(found, LONG_DEBT_GROUPS) if items]
-    items = (min(groups, key=lambda group: max(day for _, day in group)) if groups else []) + found(SHORT_DEBT_TAGS)
+    items, short = min(groups, key=lambda group: max(day for _, day in group), default=[]), found(SHORT_DEBT_TAGS)
+    known = max((day for _, day in items), default=min((day for _, day in short), default=None))
+    items = items + [item for item in short if item[1] <= known]
     return (sum(value for value, _ in items), max(day for _, day in items)) if items else None
+
+
+def _less_minority(own: Item | None, total: Item | None, minority: Item | None) -> Item | None:
+    """Ana ortaklığa düşen tutar: kendi etiketi ya da toplam − azınlık payı (önce bilinen). Toplam ancak bunlar yoksa
+    ya da aynı rakamı (azınlık payı yok) daha önce verdiyse kullanılır."""
+    parent = _first(own, _combine(lambda a, b: a - b, total, minority))
+    if parent is None or (total and total[0] == parent[0]):
+        return _first(parent, total)
+    return parent
 
 
 def records(company: dict) -> list[dict]:
@@ -197,17 +219,22 @@ def records(company: dict) -> list[dict]:
     out = []
     for kind, pick in (("Q", _quarterly), ("A", _annual)):
         series = {key: _merge_tags(flows[key], FLOW_TAGS[key], pick) for key in FLOW_TAGS}
-        ends = sorted(set(series["revenue"]) | set(series["net_income"]))
+        ends = sorted(set(series["revenue"]) | set(series["net_income"]) | set(series["net_income_all"]))
         for end in ends:
             flow = {key: series[key].get(end) for key in FLOW_TAGS}
-            items: dict[str, Item | None] = {key: flow[key] for key in ("revenue", "net_income")}
-            items["ebitda"] = _combine(lambda a, b: a + b, flow["operating_income"], flow["dna"])
+            items: dict[str, Item | None] = {"revenue": flow["revenue"], "net_income": _less_minority(
+                flow["net_income"], flow["net_income_all"], flow["net_income_minority"])}
+            dna = flow["dna"] or _combine(lambda a, b: a + b, flow["depreciation"], flow["amortization"])
+            items["ebitda"] = _combine(lambda a, b: a + b, flow["operating_income"], dna)
             for key in ("equity", "cash", "total_assets", "current_assets", "current_liabilities",
                         "total_liabilities", "retained_earnings"):
                 items[key] = instants[key].get(end)
+            items["equity"] = _less_minority(items["equity"], instants["equity_all"].get(end),
+                                             instants["equity_minority"].get(end))
             items["operating_income"] = flow["operating_income"]
-            items["gross_profit"] = _first(flow["gross_profit"], _combine(lambda a, b: a - b, flow["revenue"],
-                                                                          flow["cost_of_revenue"]))
+            goods, services = flow["cost_of_goods"], flow["cost_of_services"]
+            cost = _first(flow["cost_of_revenue"], _combine(lambda a, b: a + b, goods, services) if services else goods)
+            items["gross_profit"] = _first(flow["gross_profit"], _combine(lambda a, b: a - b, flow["revenue"], cost))
             items["operating_cash_flow"] = flow["operating_cash_flow"]
             items["capex"] = _combine(lambda a: -a, flow["capex"])  # Yahoo gibi eksi (nakit çıkışı)
             items["free_cash_flow"] = _combine(lambda a, b: a - b, flow["operating_cash_flow"], flow["capex"])

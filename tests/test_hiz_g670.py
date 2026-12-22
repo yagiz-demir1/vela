@@ -241,8 +241,8 @@ def scan_client(tmp_path, monkeypatch):
 
     calls = []
     real = pit.on_bars
-    monkeypatch.setattr(pit, "on_bars", lambda records, frame, scale=1.0: calls.append(len(frame)) or real(
-        records, frame, scale))
+    monkeypatch.setattr(pit, "on_bars", lambda records, frame, *rest: calls.append(len(frame)) or real(
+        records, frame, *rest))
     app = create_app(source=prices, store_root=tmp_path / "depo", fundamentals_pit_source=financials)
     return TestClient(app, base_url="http://127.0.0.1:8000"), calls
 

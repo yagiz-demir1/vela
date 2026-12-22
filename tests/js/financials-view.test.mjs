@@ -23,3 +23,7 @@ test('para ayı notu sadece çevrilmiş tabloda yazılır', () => {
   assert.strictEqual(moneyNote(null), '');
   assert.ok(moneyNote('2026-09').startsWith('Bütün dönemler 09.2026 parasıyla'));
 });
+
+test('rakamı nominal, büyümesi arındırılmış tabloda ayrı not yazılır', () => {
+  assert.ok(moneyNote(null, true).startsWith('Rakamlar açıklandığı gibi'));
+});
