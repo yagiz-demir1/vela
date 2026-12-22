@@ -87,6 +87,25 @@ def test_quarters_whose_opens_copy_the_close_are_not_traded():
     assert usable_opens(prices).notna().all()
 
 
+def test_cut_period_judges_opens_from_the_whole_history():
+    """Çeyreğin son günlerinden başlayan dönemde de kopya açılış tanınır; ilk günün tavanı önceki kapanışla ölçülür."""
+    prices = noisy(260)
+    bad = prices.index.quarter == 2
+    prices.loc[bad, "open"] = prices.loc[bad, "close"]
+    late = prices[prices.index >= prices.index[bad][-6]]
+    signal = pd.Series(1, index=late.index)
+    _, positions, _ = half_days(late, signal, "gun_ici", history=prices)
+    copied = np.repeat(late.index.quarter == 2, 2)
+    assert positions[copied].sum() == 0 and positions[~copied].sum() > 0
+
+
+def test_close_only_data_has_no_usable_open():
+    prices = noisy(260)
+    for column in ("open", "high", "low"):
+        prices[column] = prices["close"]
+    assert usable_opens(prices).isna().all()
+
+
 def test_price_limit_blocks_the_buy_at_a_locked_open():
     prices = frame([100, 110, 112, 112], [100, 105, 112, 112])
     prices.iloc[1, 1] = 110.0  # açılış = en yüksek ve +%10: tavan

@@ -81,6 +81,18 @@ def test_single_test_matches_hand_computed_returns(client):
     assert len(data["equity"]) == len(data["benchmark_equity"]) == len(prices)
 
 
+def test_consecutive_days_are_separate_trades_in_monte_carlo(client):
+    data = single(client, code='@strateji(ad="Hep", zaman="gun_ici")\ndef h(f, g, p):\n    return f.open > 0\n').json()
+    assert data["monte_carlo"]["trades"] == data["metrics"]["trades"] > 1000
+    assert data["monte_carlo"]["shuffle"] is not None
+
+
+def test_trade_list_shows_local_prices_when_measured_in_dollars(client):
+    local = single(client, symbol="GARAN.IS").json()["trades"]
+    dollars = single(client, symbol="GARAN.IS", assumptions={"currency": "USD"}).json()["trades"]
+    assert [t["giris_fiyati"] for t in dollars] == [t["giris_fiyati"] for t in local]
+
+
 @pytest.mark.parametrize("options", [
     {"cash": "rate"}, {"currency": "USD"}, {"costs": "liquidity"}, {"execution": "next_open"},
     {"limits": "market", "shorts": "market", "costs": "market"}])

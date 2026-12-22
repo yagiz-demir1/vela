@@ -35,13 +35,14 @@ MIN_QUARTER_DAYS = 10
 def usable_opens(prices: pd.DataFrame) -> pd.Series:
     """Açılış fiyatı; eksik (≤ 0, boş) ya da kopya olduğu anlaşılan çeyreklerde NaN.
 
-    Pay, o çeyrekte fiyatı oynayan günler üzerindendir. Bu bir veri kalitesi süzgecidir: çeyreğin tamamına bakar ama
+    Pay, o çeyrekte fiyatı oynayan günler üzerindendir; sadece kapanışı olan veri (dört fiyat aynı, dünden farklı) de
+    kopya sayılır. Çeyreğin tamamı gerekir: `prices` kesilmemiş geçmiş olmalıdır. Bu bir veri kalitesi süzgecidir: çeyreğin tamamına bakar ama
     fiyatın yönü hakkında bilgi taşımaz.
     """
     opens = prices["open"].astype(float)
     close = prices["close"].astype(float)
     opens = opens.where(opens > 0)
-    moved = prices["high"].astype(float) > prices["low"].astype(float)
+    moved = (prices["high"].astype(float) > prices["low"].astype(float)) | (close != close.shift(1))
 
     def same(other: pd.Series) -> pd.Series:
         return ((opens / other - 1.0).abs() < 1e-6).where(moved)
@@ -66,10 +67,12 @@ def _targets(signal: np.ndarray, opens_ok: np.ndarray, timing: str) -> tuple[np.
 
 
 def half_days(prices: pd.DataFrame, signal: pd.Series, timing: str,
-              limits_of: str | None = None) -> tuple[pd.DataFrame, pd.Series, int]:
+              limits_of: str | None = None, history: pd.DataFrame | None = None) -> tuple[pd.DataFrame, pd.Series, int]:
     """Günleri iki adıma böler: (adımların fiyatı `close` sütununda, adımların pozisyonu, ertelenen işlem sayısı).
 
     `signal`: sinyalin günlük pozisyonu (-1, 0, 1; `PythonStrategy.positions`), `prices` ile aynı tarihlerde.
+    `history`: `prices` seçilen döneme kesilmişse sembolün bütün geçmişi; açılışların güvenilirliği ve tavan/taban ondan
+    anlaşılır (yarım çeyrek ve ilk gün yanlış sonuç vermesin). Verilmezse `prices`.
     `limits_of`: verilirse o sembolün tavan/taban kuralı (G-169) uygulanır: kilitli açılışta ya da kapanışta işlem olmaz,
     bir sonraki adımda ("acilis"te ertesi açılışta) hedefe yeniden gidilir. Fiyatı güvenilmez açılışta da işlem olmaz; o adımda önceki kapanış yazar ve
     taşınan pozisyon günün hareketini kapanışta alır. İlk günün açılışında pozisyon yoktur (sermaye ilk kapanışta başlar).
@@ -79,7 +82,8 @@ def half_days(prices: pd.DataFrame, signal: pd.Series, timing: str,
     if not signal.index.equals(prices.index):
         raise ValueError("Sinyal ve fiyatlar aynı tarihlere sahip olmalıdır.")
     close = prices["close"].astype(float)
-    opens = usable_opens(prices)
+    history = prices if history is None else history
+    opens = usable_opens(history).reindex(prices.index)
     ok = opens.notna().to_numpy()
     target_open, target_close = _targets(signal.to_numpy(dtype=float), ok, timing)
     n = len(prices)
@@ -91,9 +95,10 @@ def half_days(prices: pd.DataFrame, signal: pd.Series, timing: str,
     blocked_down = blocked_up.copy()
     locked = np.zeros(2 * n, dtype=bool)
     if limits_of is not None and has_price_limits(limits_of):
-        locks = [locked_days(prices, kind) for kind in ("open", "close")]
-        up = np.column_stack([side[0].to_numpy() for side in locks]).ravel()
-        down = np.column_stack([side[1].to_numpy() for side in locks]).ravel()
+        locks = [[side.reindex(prices.index, fill_value=False).to_numpy() for side in locked_days(history, kind)]
+                 for kind in ("open", "close")]
+        up = np.column_stack([side[0] for side in locks]).ravel()
+        down = np.column_stack([side[1] for side in locks]).ravel()
         locked = up | down
         blocked_up, blocked_down = blocked_up | up, blocked_down | down
     held, postponed = _reachable(wanted, blocked_up, blocked_down, locked)
@@ -150,7 +155,7 @@ def day_trades(trades: pd.DataFrame, days: pd.DatetimeIndex) -> pd.DataFrame:
 
 
 def held_days(positions: pd.Series) -> pd.Series:
-    """Günlük pozisyon (rejim ve Monte Carlo için): bu kapanıştan sonrakine kadar tutulan (gece, yoksa ertesi gün içi)."""
+    """Günlük pozisyon (piyasa rejimi tablosu için): bu kapanıştan sonrakine kadar tutulan (gece, yoksa ertesi gün içi)."""
     values = positions.to_numpy(dtype=float)
     days = positions.index[::2].normalize()
     night, day = values[1::2], np.append(values[2::2], 0.0)

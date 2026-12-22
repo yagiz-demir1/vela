@@ -28,6 +28,7 @@ from vela.validation.monte_carlo import monte_carlo
 from vela.validation.sharpe_test import sharpe_diff_test, sharpe_excess_test
 from vela.web.assumptions import (
     Assumptions,
+    HalfDays,
     allowed_positions,
     cost_free_note,
     cost_note,
@@ -161,13 +162,13 @@ def single_deflated_sharpe(results_db, history_id: int | None) -> dict:
     return {"deflated_sharpe": finite_or_none(row["deflated_sharpe"]), "dsr_trials": row["n_trials"]}
 
 
-def step_equity(price: pd.Series, positions: pd.Series, cost_bps: "float | pd.Series", options: dict) -> pd.Series:
-    """G-970: yarım günlük adımlarda (açılış, kapanış) günlük sermaye eğrisi; `options`: `measured` seçenekleri."""
+def step_result(halves: HalfDays, cost_bps: "float | pd.Series", options: dict) -> pd.DataFrame:
+    """G-970: yarım günlük adımlarda (açılış, kapanış) motor sonucu; `options`: `measured` seçenekleri."""
+    index = halves.positions.index
     if isinstance(cost_bps, pd.Series):  # günün maliyeti açılıştaki işleme de uygulanır
-        cost_bps = cost_bps.reindex(price.index, method="ffill")
-    result = run_backtest(price, positions, cost_bps=cost_bps, borrow_bps=options["borrow_bps"],
-                          cash_returns=spread_cash(options.get("cash_returns"), price.index))
-    return daily_result(result)["equity"]
+        cost_bps = cost_bps.reindex(index, method="ffill")
+    return run_backtest(halves.measured["close"], halves.positions, cost_bps=cost_bps, borrow_bps=options["borrow_bps"],
+                        cash_returns=spread_cash(options.get("cash_returns"), index))
 
 
 def trade_to_json(row: dict) -> dict:
@@ -287,10 +288,10 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
         # G-169: tavan/taban (seçiliyse) risk kurallarından sonra: zarar kes satışı da tabanda dolmaz.
         local_prices = development if body.period == "gelistirme" else prices_all
         if by_steps:
-            steps, step_positions, limit_note, skipped = half_day_steps(prices, close, positions, body.symbol, timing,
-                                                                        body.assumptions)
-            notes += timing_notes(timing, chosen_assumptions, {body.symbol: skipped})
-            positions = held_days(step_positions)
+            halves = half_day_steps(prices, close, positions, body.symbol, timing, body.assumptions, local_prices)
+            limit_note = halves.note
+            notes += timing_notes(timing, chosen_assumptions, {body.symbol: halves.skipped})
+            positions = held_days(halves.positions)
         else:
             positions, limit_note = limited_positions(positions, local_prices, body.symbol, body.assumptions)
             raw_positions = limited_positions(raw_positions, local_prices, body.symbol, body.assumptions)[0]
@@ -299,7 +300,7 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
 
         def backtest_equity(series: pd.Series) -> pd.Series:
             if by_steps:
-                return step_equity(steps["close"], step_positions, cost_bps, options)
+                return daily_result(step_result(halves, cost_bps, options))["equity"]
             # G-122: nakit faizi seçiliyse boştaki para faiz kazanır (options) ve Sharpe faize göre ölçülür.
             return run_backtest(close, series, cost_bps=cost_bps, **options)["equity"]
 
@@ -314,17 +315,17 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
                                                                       cost_bps, options, read_daily)
         if benchmark_note:
             notes.append(benchmark_note)
-        traded, trade_positions = (steps["close"], step_positions) if by_steps else (close, positions)
+        traded, trade_positions = (halves.measured["close"], halves.positions) if by_steps else (close, positions)
         metrics = {**equity_metrics(equity, risk_free), "trades": trade_count(trade_positions),
                    "hit_rate": hit_rate(traded, trade_positions)}
         if by_steps:
-            free = equity_metrics(step_equity(steps["close"], step_positions, 0.0, options))["total_return"]
+            free = equity_metrics(daily_result(step_result(halves, 0.0, options))["equity"])["total_return"]
             notes.append(cost_free_note(free, metrics["total_return"]))
         deposit = benchmark_label == CASH_LABEL
         bench = equity_metrics(benchmark, risk_free)
         if deposit:  # risksiz getirinin kendi faizine göre Sharpe'ı 0 (ham hâli neredeyse sıfır oynaklıkla 15–20 çıkar)
             bench["sharpe"] = 0.0
-        trades = (day_trades(trade_list(steps, step_positions), prices.index) if by_steps
+        trades = (day_trades(trade_list(halves.local, halves.positions), prices.index) if by_steps
                   else trade_list(prices, positions))
 
         log_trial(results_db, {
@@ -385,7 +386,9 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
             # 07.12: piyasa rejimine göre sonuç (yükseliş / düşüş / yatay; yerel kapanışlardan, geleceğe bakmadan).
             "regimes": strategy_regimes(prices_all["close"], equity, benchmark, positions),
             # G-137: Monte Carlo (işlem sırası karıştırma ve yeniden örnekleme; sabit tohum).
-            "monte_carlo": monte_carlo(equity, positions),
+            # G-970: yarım günlük adımlarda, art arda günlerin işlemleri ayrı sayılsın.
+            "monte_carlo": (monte_carlo(step_result(halves, cost_bps, options)["equity"], halves.positions) if by_steps
+                            else monte_carlo(equity, positions)),
         }
 
     return strategy_test

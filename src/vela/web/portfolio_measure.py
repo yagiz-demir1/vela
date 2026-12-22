@@ -98,14 +98,16 @@ def period_inflation(index: pd.DatetimeIndex, frames: dict[str, pd.DataFrame], a
 
 def evaluate_universe(frames: dict[str, pd.DataFrame], positions: dict[str, pd.Series], cost_bps: float,
                       assumptions: Assumptions, read_daily: Callable[[str], pd.DataFrame],
-                      compare_cash: bool = False, timing: str = "kapanis") -> dict:
+                      compare_cash: bool = False, timing: str = "kapanis",
+                      history: dict[str, pd.DataFrame] | None = None) -> dict:
     """Adayın evrendeki sonucu, verilen varsayımlarla (`evaluate_candidate` çıktısı + ek alanlar).
 
     Ek alanlar: `assumptions`, `notes`, `conversion_errors` (USD'ye çevrilemeyen semboller; hesaba girmez),
     `real` (dönem enflasyonu; veri yoksa None) ve `metrics` / `benchmark` içinde `real_total_return`.
     `compare_cash` ise `alt`: aynı adayın öteki nakit varsayımıyla (faizli ↔ faizsiz) sonucu (`cash` + ALT_KEYS).
     Ölçülebilen sembol kalmazsa ValueError. `timing` (G-970): açılışla işlem yapan stratejinin zamanı; `positions` o zaman
-    sinyal pozisyonlarıdır, adımlara burada çevrilir ve varsayımlardaki işlem zamanı kullanılmaz.
+    sinyal pozisyonlarıdır, adımlara burada çevrilir ve varsayımlardaki işlem zamanı kullanılmaz. `history`: `frames` final dönemine
+    kesilmişse kesilmemiş mumlar (açılışların güvenilirliği bütün çeyrekten anlaşılır).
     """
     notes: list[str] = []
     steps: dict[str, pd.DataFrame] | None = None if timing == "kapanis" else {}
@@ -130,9 +132,10 @@ def evaluate_universe(frames: dict[str, pd.DataFrame], positions: dict[str, pd.S
         if short_note:
             blocked += 1
         if steps is not None:
-            steps[symbol], kept[symbol], limit_note, skipped[symbol] = half_day_steps(
-                frame, measure.close, kept[symbol], symbol, timing, assumptions)
-            locked += bool(limit_note)
+            halves = half_day_steps(frame, measure.close, kept[symbol], symbol, timing, assumptions,
+                                    (history or frames)[symbol])
+            steps[symbol], kept[symbol], skipped[symbol] = halves.measured, halves.positions, halves.skipped
+            locked += bool(halves.note)
             continue
         kept[symbol], limit_note = limited_positions(kept[symbol], frames[symbol], symbol, assumptions,
                                                      portfolio=True)  # G-169

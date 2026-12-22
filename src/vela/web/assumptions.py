@@ -356,20 +356,26 @@ def cost_free_note(free: float, paid: float) -> str:
     return f"İşlem maliyeti olmasaydı toplam getiri {text(free)} olurdu; maliyetle {text(paid)}."
 
 
-def half_day_steps(prices: pd.DataFrame, close: pd.Series, signal: pd.Series, symbol: str, timing: str,
-                   assumptions: Assumptions) -> tuple[pd.DataFrame, pd.Series, str | None, float]:
-    """G-970: açılışla işlem yapan stratejinin adımları ölçüm para biriminde: (adım fiyatları, adım pozisyonları,
-    tavan/taban notu ya da None, açılışı kullanılamayan günlerin payı).
+class HalfDays(NamedTuple):
+    """G-970: açılışla işlem yapan stratejinin yarım günlük adımları (`vela.engine.sessions.half_days`)."""
+    measured: pd.DataFrame  # adım fiyatları ölçüm para biriminde
+    local: pd.DataFrame  # adım fiyatları yerel para biriminde (işlem listesi grafikteki fiyatları gösterir)
+    positions: pd.Series
+    note: str | None  # tavan/taban yüzünden ertelenen işlemler
+    skipped: float  # açılışı kullanılamayan günlerin payı
 
-    `prices` yerel mumlar (kopya açılış ve tavan/taban yerel fiyatla anlaşılır), `close` ölçülen kapanış: adımlar o günün
-    çevrim oranıyla çarpılır (gün içi kur değişimi ölçülmez).
-    """
-    steps, positions, postponed = half_days(prices, signal, timing,
-                                            symbol if assumptions.limits == "market" else None)
+
+def half_day_steps(prices: pd.DataFrame, close: pd.Series, signal: pd.Series, symbol: str, timing: str,
+                   assumptions: Assumptions, history: pd.DataFrame) -> HalfDays:
+    """`prices`: dönemin yerel mumları, `history`: sembolün kesilmemiş yerel mumları, `close`: ölçülen kapanış. Adımlar o
+    günün çevrim oranıyla çarpılır (gün içi kur değişimi ölçülmez)."""
+    local, positions, postponed = half_days(prices, signal, timing,
+                                            symbol if assumptions.limits == "market" else None, history)
     rate = np.repeat((close / prices["close"]).to_numpy(dtype=float), 2)
     note = (f"{symbol}: tavan/taban kuralı: {postponed} işlem kilitli açılışta ya da kapanışta yapılamadı; bir sonraki "
             "fırsata kaldı.") if postponed else None
-    return steps.mul(rate, axis=0), positions, note, float(usable_opens(prices).isna().mean())
+    skipped = float(usable_opens(history).reindex(prices.index).isna().mean())
+    return HalfDays(local.mul(rate, axis=0), local, positions, note, skipped)
 
 
 def timing_notes(timing: str, assumptions: Assumptions, skipped: dict[str, float]) -> list[str]:
