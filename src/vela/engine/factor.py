@@ -39,13 +39,15 @@ def ranked(row: pd.Series, lower_better: bool, groups: dict[str, str] | None = N
 
     `groups` (sembol → grup) verilirse her hisse önce kendi grubunda sıralanır, sonra gruplar yüzdelik yerle
     birleştirilir ((sıra − 0,5) / gruptaki hisse): muhasebesi farklı iki grubun rakamları doğrudan karşılaştırılmaz ve
-    her grup listelerde kabaca payı kadar yer alır (G-952)."""
+    her grup listelerde kabaca payı kadar yer alır (G-952). Bir grupta tek hisse varsa ayırma yapılmaz."""
     ordered = [name for name, _ in sorted(row.items(), key=lambda item: (item[1] if lower_better else -item[1], item[0]))]
     if not groups:
         return ordered
     parts: dict[str, list[str]] = {}
     for name in ordered:
         parts.setdefault(groups.get(name, ""), []).append(name)
+    if min(map(len, parts.values()), default=0) < 2:  # tek hisselik grubun kendi içinde sırası olmaz
+        return ordered
     place = {name: (i + 0.5) / len(part) for part in parts.values() for i, name in enumerate(part)}
     return sorted(ordered, key=lambda name: (place[name], name))
 

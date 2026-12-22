@@ -69,10 +69,10 @@ def bist_banks(symbols) -> set[str]:
 
 
 def bank_groups(symbols) -> dict[str, str] | None:
-    """BIST bankaları → "Banka"; listede banka yoksa ya da sadece banka varsa None (ayırmaya gerek yok)."""
+    """BIST bankaları → "Banka"; iki tarafta da en az iki hisse yoksa None (ayrı sıra kurulamaz)."""
     banks = bist_banks(symbols)
-    others = any(s.upper().endswith(".IS") and s not in banks for s in symbols)
-    return dict.fromkeys(sorted(banks), BANK) if banks and others else None
+    others = [s for s in symbols if s.upper().endswith(".IS") and s not in banks]
+    return dict.fromkeys(sorted(banks), BANK) if min(len(banks), len(others)) >= 2 else None
 
 
 def bank_note(groups: dict[str, str] | None, symbols) -> list[str]:

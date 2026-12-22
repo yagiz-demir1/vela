@@ -291,6 +291,9 @@ def test_banks_are_ranked_among_themselves_when_the_list_has_other_bist_stocks(m
     assert body["worst"] == ["YKBNK.IS", "BIMAS.IS"]  # BIMAS ve THYAO eşit: ad sırası
     assert any("(4 banka, 2 diğer hisse)" in note for note in body["notes"])
     assert not any("kendi aralarında" in note for note in current(client).json()["notes"])  # sadece banka: ayırma yok
+    client, _ = make({"Tek banka": ["GARAN.IS", "THYAO.IS", "BIMAS.IS"]})
+    single = current(client, universe="Tek banka").json()
+    assert single["best"][0] == "GARAN.IS" and not any("kendi aralarında" in note for note in single["notes"])
     test = post(client, universe="Karışık").json()
     assert any("(4 banka, 2 diğer hisse)" in note for note in test["notes"])
 

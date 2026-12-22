@@ -45,6 +45,8 @@ def test_groups_are_ranked_inside_themselves_and_merged_by_percentile():
     assert split["best"] == ["S0", "S1", "B1"]  # yerler: 1/16, 3/16, 1/4
     assert split["worst"] == ["S7", "S6", "B2"]
     assert split["eligible"] == 10
+    alone = selections(values, members, n=3, lower_better=True, groups={"B1": "Banka"}).loc[day]
+    assert alone["best"] == plain["best"]  # tek hisselik grup ortaya sabitlenmez
 
 
 def test_holdings_drift_between_rebalances_and_only_trades_are_charged():
