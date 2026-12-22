@@ -21,9 +21,6 @@ SRC = ROOT / "src"
 
 # Modül adı ya da "modül:ad" → neden. Boş kalması hedeflenir.
 IZINLI = {
-    # G-980: eşitleme motoru; Ayarlar → Hesap'a bağlanınca (G-981) bu iki satır silinir.
-    "vela.sync.engine": "eşitleme motoru (G-981'te bağlanacak)",
-    "vela.sync.engine:Engine": "eşitleme motoru (G-981'te bağlanacak)",
     # Nedensellik motoru başka bir çalışmada geliştiriliyor; bağlanınca kullanılacak.
     "vela.causal.step:run_step": "nedensellik adım adım çalıştırıcı (geliştiriliyor)",
     "vela.causal.sharp:known_causes": "nedensellik bilinen nedenler (geliştiriliyor)",
@@ -51,11 +48,16 @@ IZINLI = {
     # Hazır koşul → formül metni (G-520): arayüz aynı kuralı kendi yapar (scan-presets.js `formulaOf`); testler her hazır
     # koşulu bununla formüle çevirip çalıştırır. G-672'ye kadar silinen ajan dosyasındaki aynı adlı fonksiyon bunu gizliyordu.
     "vela.scan.presets:render": "hazır koşulların formül sözleşmesi (testler her koşulu bununla doğrular)",
-    # G-940: hesap ve ayar eşitlemenin yerel katmanı; ağ tarafı (eşitleme motoru) sonraki adımda bağlanacak.
-    "vela.sync.records": "yerel kayıt katmanı (eşitleme motoru geliştiriliyor)",
-    "vela.sync.records:pending_changes": "eşitleme motoru kullanacak (geliştiriliyor)",
-    "vela.sync.records:mark_synced": "eşitleme motoru kullanacak (geliştiriliyor)",
-    "vela.sync.records:apply_remote": "eşitleme motoru kullanacak (geliştiriliyor)",
+}
+# G-1001: sayfanın çağırmadığı ama bilerek duran sunucu yolları → neden.
+IZINLI_YOLLAR = {
+    "/api/karne": "ileri test karnesi: ekranı G-540'ta kalktı (Yağız: veriyi sakla), biriken kayıtlar bununla ölçülür",
+    "/api/karne/zincirler": "ileri test karnesi (G-540)",
+    "/api/forward": "ileri test günlüğünün özeti (G-540)",
+    "/api/causal/events": "ilişki istatistiği; 25.12'deki çalışmada ele alınacak",
+    "/api/causal/effect": "ilişki istatistiği; 25.12'deki çalışmada ele alınacak",
+    "/api/causal/stock-view": "ilişki istatistiği; 25.12'deki çalışmada ele alınacak",
+    "/api/causal/analog": "ilişki istatistiği; 25.12'deki çalışmada ele alınacak",
 }
 JS = SRC / "vela" / "web" / "static" / "js"
 
@@ -210,3 +212,14 @@ def test_every_javascript_export_is_used():
             if len(re.findall(pattern, text)) < 2 and not re.search(pattern, rest):
                 dead.append(f"{name}:{match.group(1)}")
     assert dead == [], f"Hiçbir yerde kullanılmayan dışa açık adlar: {dead}"
+
+
+def test_every_server_route_is_called_by_the_page():
+    """Sayfanın (`js/`, `index.html`) hiç çağırmadığı `/api` yolu ölüdür; bilerek duranlar `IZINLI_YOLLAR`'da (G-1001)."""
+    page = "\n".join(path.read_text(encoding="utf-8") for path in [*sorted(JS.glob("*.js")), JS.parent / "index.html"])
+    routes = set()
+    for path in sorted((SRC / "vela" / "web").glob("*.py")):
+        routes.update(re.findall(r'@app\.(?:get|post|put|delete|patch)\(\s*"(/api/[^"]+)"', path.read_text(encoding="utf-8")))
+    assert len(routes) > 100
+    dead = {route for route in routes if not re.search(re.escape(route.split("{")[0].rstrip("/")) + r"(?![\w-])", page)}
+    assert dead == set(IZINLI_YOLLAR), "Sayfanın çağırmadığı yollar (ya da artık çağrılan / silinen istisnalar)"

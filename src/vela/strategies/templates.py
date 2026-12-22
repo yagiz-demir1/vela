@@ -7,7 +7,7 @@ pozisyonları verdiklerini sınar (`tests/test_templates.py`).
 G-200: şablonlar türe göre gruplanır ve her şablon parametrelerini tanımlar (ad, etiket, varsayılan, sınırlar).
 Arayüz bu tanımlarla bir form çizer; `render_code` formdaki sayıları koddaki `parametreler={...}` sözlüğüne yazar.
 Böylece kullanıcı kod yazmadan sayıları değiştirip test eder. Metinler kuralı anlatır; yatırım tavsiyesi değildir.
-Parametreler koddaki sözlükte durduğu için "Tarama" sekmesi onları ızgarada da dener.
+Parametreler koddaki sözlükte durduğu için "Parametre arama" onları ızgarada da dener.
 """
 
 import re

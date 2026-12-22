@@ -1,6 +1,6 @@
-"""08.12 optimizasyon: toplu test ve parametre taraması denemelerini tek seferde yazar (`log_trials`).
+"""08.12 optimizasyon: toplu test denemelerini tek seferde yazar (`log_trials`).
 
-Önce her sembol (ya da kombinasyon) için veritabanı ayrı açılıp ayrı kaydediliyordu: 100 sembolde 100 açma ve
+Önce her sembol için veritabanı ayrı açılıp ayrı kaydediliyordu: 100 sembolde 100 açma ve
 100 kayıt onayı. Kayıtların içeriği ve sayısı aynı kalır; sadece tek işlemde yazılır.
 """
 
@@ -69,9 +69,8 @@ CODE = '@strateji(ad="Ortalama üstü", parametreler={"n": 20})\ndef o(f, g, p):
 OWN = {"Origin": "http://127.0.0.1:8000"}
 
 
-def test_batch_and_sweep_write_their_trials_in_one_go(tmp_path, monkeypatch):
+def test_batch_writes_its_trials_in_one_go(tmp_path, monkeypatch):
     import vela.web.batch_api as batch_api
-    import vela.web.sweep_api as sweep_api
 
     database = str(tmp_path / "s.sqlite")
     client = TestClient(create_app(source=source, store_root=tmp_path / "depo", results_db=database),
@@ -83,14 +82,7 @@ def test_batch_and_sweep_write_their_trials_in_one_go(tmp_path, monkeypatch):
         return log_trials(path, trials)
 
     monkeypatch.setattr(batch_api, "log_trials", counting)
-    monkeypatch.setattr(sweep_api, "log_trials", counting)
     batch = client.post("/api/strategy/batch", json={"code": CODE, "universe": "Emtia"}, headers=OWN)
     assert batch.status_code == 200, batch.text
     assert calls == [9] and len(batch.json()["rows"]) == 9
     assert count_trials(database, "gelistirme", source="ekran") == 9
-
-    sweep = client.post("/api/strategy/sweep", headers=OWN,
-                        json={"code": CODE, "symbol": "GC=F", "grid": {"n": [10, 20, 30, 40]}})
-    assert sweep.status_code == 200, sweep.text
-    assert calls == [9, 4]
-    assert count_trials(database, "gelistirme", source="ekran") == 13
