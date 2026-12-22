@@ -2,25 +2,25 @@
 // çalışır: diğer betikler localStorage'ı okumadan önce eksik `vela.*` anahtarları bilgisayardaki dosyadan
 // (`/api/arayuz-ayarlari`) doldurulur. Sonra her `vela.*` setItem/removeItem dosyaya da yazılır.
 // Neden: Vela.exe'nin penceresi gizli moddaydı, localStorage her kapanışta siliniyordu.
-// Kural: tarayıcıdaki değer önce gelir (en yeni odur); dosya sadece eksikleri doldurur. İstisna
-// (G-923): `gelen` değerleri başka bilgisayardan eşitlendi, tarayıcıdakinin yerine geçer (null: silinir). Yeni bir ayar için kod
-// gerekmez: anahtar "vela." ile başlasın, değer metin olsun. localStorage.clear() dosyaya yansımaz.
+// Kural (G-923): dosyaya henüz ulaşmamış değişiklikte (SENT_KEY'deki anahtarlar) tarayıcı, diğer her şeyde dosya
+// geçerlidir; böylece başka pencerede ya da bilgisayarda değişen ayar eski değerle ezilmez. Tarayıcı ilk kez
+// eşitleniyorsa ya da dosya boşsa tarayıcıdaki değer önce gelir, dosya sadece eksikleri doldurur. Yeni bir ayar için
+// kod gerekmez: anahtar "vela." ile başlasın, değer metin olsun. localStorage.clear() dosyaya yansımaz.
 (function () {
   const PREFIX = 'vela.';
+  const SENT_KEY = 'vela-gonderilecek'; // [dosyaya henüz yazılmamış anahtarlar]; "vela." ile başlamaz, eşitlenmez
   const URL = '/api/arayuz-ayarlari';
   let store;
   try { store = window.localStorage; } catch { return; }
   if (!store) return;
   let saved = null;
-  let answer = {};
   try {
     const request = new XMLHttpRequest();
     request.open('GET', URL, false); // eşzamanlı: tema ve dil ilk çizimden önce okunur (bu bilgisayardaki sunucu)
     const language = store.getItem('vela.dil'); // G-215: English seçiliyse her istek dili bildirir (i18n.js)
     if (language && language !== 'tr') request.setRequestHeader('X-Vela-Dil', language);
     request.send();
-    if (request.status === 200) answer = JSON.parse(request.responseText);
-    saved = answer.ayarlar;
+    if (request.status === 200) saved = JSON.parse(request.responseText).ayarlar;
   } catch { /* sunucuya ulaşılamadı: sadece tarayıcı saklaması */ }
   if (!saved || typeof saved !== 'object') return;
 
@@ -37,13 +37,25 @@
     return values;
   }
 
-  for (const [key, value] of Object.entries(answer.gelen ?? {})) {
-    if (!key.startsWith(PREFIX)) continue;
-    if (typeof value === 'string') setItem.call(store, key, value);
-    else removeItem.call(store, key);
+  function unsent() {
+    try {
+      const keys = JSON.parse(store.getItem(SENT_KEY));
+      return Array.isArray(keys) ? keys : null;
+    } catch { return null; }
   }
+  function setUnsent(keys) {
+    try { setItem.call(store, SENT_KEY, JSON.stringify([...new Set(keys)])); } catch { /* saklama dolu */ }
+  }
+
+  const waiting = Object.keys(saved).length ? unsent() : null; // null: tarayıcıdaki her değer önce gelir
   for (const [key, value] of Object.entries(saved)) {
-    if (key.startsWith(PREFIX) && typeof value === 'string' && store.getItem(key) === null) setItem.call(store, key, value);
+    if (!key.startsWith(PREFIX) || typeof value !== 'string') continue;
+    if (waiting ? !waiting.includes(key) : store.getItem(key) === null) setItem.call(store, key, value);
+  }
+  if (waiting) {
+    for (const key of Object.keys(snapshot())) {
+      if (!(key in saved) && !waiting.includes(key)) removeItem.call(store, key); // başka yerde silindi
+    }
   }
 
   // G-918: ilk açılışta (hiç `vela.*` ayarı yok) dil sistemin dilidir; desteklenmeyen dilde English. Ayarı olan eski
@@ -54,8 +66,8 @@
     if (language !== 'tr') setItem.call(store, 'vela.dil', language);
   }
 
-  // gelen_no: bu sayfanın aldığı son değerler (sunucu onları artık bekletmez).
-  const body = () => JSON.stringify({ ayarlar: snapshot(), gelen_no: answer.gelen_no });
+  const changes = (keys) => Object.fromEntries(keys.map((key) => [key, store.getItem(key)])); // null: silindi
+  const body = (values) => JSON.stringify({ degisen: values });
 
   // Gönderim: aynı anda bir istek; o sürerken gelen değişiklikler bitince tek istekte gider.
   let sending = false;
@@ -64,7 +76,11 @@
     if (sending) { dirty = true; return; }
     sending = true;
     dirty = false;
-    fetch(URL, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: body() })
+    const values = changes(unsent() ?? []);
+    fetch(URL, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: body(values) })
+      .then((response) => { // gönderirken yeniden değişen anahtar beklemede kalır
+        if (response.ok) setUnsent((unsent() ?? []).filter((key) => !(key in values) || store.getItem(key) !== values[key]));
+      })
       .catch(() => { /* sunucu kapalı: tarayıcıda kalır, sonraki değişiklikte yeniden denenir */ })
       .finally(() => { sending = false; if (dirty) send(); });
   }
@@ -74,21 +90,22 @@
   }
   proto.setItem = function (key, value) {
     setItem.call(this, key, value);
-    if (touches(this, key)) send();
+    if (touches(this, key)) { setUnsent([...(unsent() ?? []), String(key)]); send(); }
   };
   proto.removeItem = function (key) {
     removeItem.call(this, key);
-    if (touches(this, key)) send();
+    if (touches(this, key)) { setUnsent([...(unsent() ?? []), String(key)]); send(); }
   };
   window.addEventListener('pagehide', () => {
-    if (!sending && !dirty) return;
+    const keys = unsent() ?? [];
+    if (!keys.length) return;
     try {
-      navigator.sendBeacon(URL, new Blob([body()], { type: 'application/json' }));
+      navigator.sendBeacon(URL, new Blob([body(changes(keys))], { type: 'application/json' }));
     } catch { /* kapanıyor */ }
   });
 
   const now = snapshot();
-  const same = Object.keys(now).length === Object.keys(saved).length
-    && Object.entries(now).every(([key, value]) => saved[key] === value);
-  if (!same || answer.gelen_no) send(); // tarayıcıda dosyada olmayan (ya da farklı) ayar var: dosyayı güncelle
+  const different = [...new Set([...Object.keys(now), ...(waiting ?? [])])].filter((key) => now[key] !== saved[key]);
+  setUnsent(different);
+  if (different.length) send(); // tarayıcıda dosyada olmayan (ya da farklı) ayar var: dosyayı güncelle
 }());

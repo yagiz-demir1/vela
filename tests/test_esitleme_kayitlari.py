@@ -21,7 +21,7 @@ LINE = {"id": "a1", "type": "yatay", "color": "#2962ff", "points": [{"time": 1_7
 
 
 def changes():
-    return pending_changes()[0]
+    return pending_changes().changes
 
 
 def sync_all(version=1):
@@ -97,9 +97,9 @@ def test_computer_specific_settings_and_code_drafts_are_not_synced():
 
 def test_too_large_record_is_named_and_not_sent():
     write_settings({"vela.risk": "x" * (records.MAX_RECORD_BYTES + 1), "vela.tema": "acik"})
-    waiting, too_large = pending_changes()
-    assert [change.key for change in waiting] == ["vela.tema"]
-    assert too_large == [("ayar", "vela.risk")]
+    waiting = pending_changes()
+    assert [change.key for change in waiting.changes] == ["vela.tema"]
+    assert waiting.too_large == [("ayar", "vela.risk")]
 
 
 def test_remote_records_are_written_on_an_empty_computer():
@@ -136,7 +136,7 @@ def test_conflict_keeps_the_local_value_and_saves_the_other_one():
     assert changes() == [Change("liste", "Benim", ["NVDA"], False, 9)]  # buluta son yazan bu bilgisayar olur
     [line] = records.conflicts_path().read_text(encoding="utf-8").splitlines()
     saved = json.loads(line)
-    assert (saved["anahtar"], saved["deger"], saved["surum"]) == ("Benim", ["TSLA"], 9)
+    assert (saved["anahtar"], saved["deger"], saved["surum"], saved["kaybeden"]) == ("Benim", ["TSLA"], 9, "bulut")
 
 
 def test_edit_wins_over_a_remote_deletion_and_local_deletion_over_a_remote_edit():
@@ -190,16 +190,79 @@ def client(tmp_path):
     return TestClient(create_app(store_root=tmp_path / "depo", results_db=tmp_path / "s.sqlite"), base_url=BASE)
 
 
-def test_open_page_cannot_overwrite_an_incoming_setting(client):
+def test_page_sends_only_changed_settings_and_cannot_overwrite_an_incoming_one(client):
     client.put(URL, json={"ayarlar": {"vela.tema": "acik", "vela.dil": "tr"}}, headers=OWN)
     sync_all()
-    apply_remote([RemoteRecord("ayar", "vela.tema", "koyu", False, 2), RemoteRecord("ayar", "vela.dil", None, True, 3)])
-    # Eski sayfa bütün ayarlarını eski değerlerle yeniden yazar.
-    client.put(URL, json={"ayarlar": {"vela.tema": "acik", "vela.dil": "tr", "vela.risk": "1"}}, headers=OWN)
-    assert read_settings() == {"vela.tema": "koyu", "vela.risk": "1"}
-    answer = client.get(URL).json()
-    assert answer["gelen"] == {"vela.tema": "koyu", "vela.dil": None}
-    # Değerleri alan sayfa numarayı geri gönderir; bundan sonra yine sayfadaki değer geçerlidir.
-    client.put(URL, json={"ayarlar": {"vela.tema": "acik"}, "gelen_no": answer["gelen_no"]}, headers=OWN)
-    assert read_settings() == {"vela.tema": "acik"}
-    assert "gelen" not in client.get(URL).json()
+    apply_remote([RemoteRecord("ayar", "vela.tema", "koyu", False, 2)])
+    client.put(URL, json={"degisen": {"vela.risk": "1", "vela.dil": None, "baska": "x"}}, headers=OWN)
+    assert client.get(URL).json() == {"ayarlar": {"vela.tema": "koyu", "vela.risk": "1"}}
+    assert changes() == [Change("ayar", "vela.risk", "1", False, 0), Change("ayar", "vela.dil", None, True, 1)]
+
+
+def test_lost_records_are_asked_back_and_never_deleted_from_the_cloud():
+    save_drawings("AAPL", [LINE])
+    save_drawings("MSFT", [LINE])
+    sync_all(version=3)
+    Path(os.environ["VELA_CIZIM_DOSYASI"]).unlink()
+    save_drawings("NVDA", [LINE])  # dosya tek kayıtla yeniden oluşur
+    waiting = pending_changes()
+    assert waiting.changes == [Change("cizim", "NVDA", [LINE], False, 0)]
+    assert waiting.lost == [("cizim", "AAPL"), ("cizim", "MSFT")]
+    apply_remote([RemoteRecord("cizim", "AAPL", [LINE], False, 3)])  # aynı sürüm yeniden istenir
+    assert load_drawings("AAPL") == [LINE] and pending_changes().lost == [("cizim", "MSFT")]
+
+
+def test_recreated_list_is_no_longer_deleted():
+    fill()
+    sync_all()
+    delete_watchlist("Benim")
+    save_watchlist("Benim", ["NVDA"])
+    assert changes() == [Change("liste", "Benim", ["NVDA"], False, 1)]
+
+
+def test_first_sync_takes_the_cloud_value_and_saves_the_local_one():
+    write_settings({"vela.dil": "en"})  # yeni bilgisayarın ilk açılışında kendiliğinden yazılır
+    apply_remote([RemoteRecord("ayar", "vela.dil", "tr", False, 4)])
+    assert read_settings() == {"vela.dil": "tr"} and changes() == []
+    saved = json.loads(records.conflicts_path().read_text(encoding="utf-8"))
+    assert (saved["kaybeden"], saved["deger"]) == ("bilgisayar", "en")
+
+
+def test_malformed_drawing_waits_without_stopping_the_others():
+    bad = {**LINE, "type": ["a"]}
+    result = apply_remote([RemoteRecord("cizim", "X", [bad], False, 1), RemoteRecord("ayar", "vela.tema", "acik", False, 2)])
+    assert result["bekleyen"] == [("cizim", "X")] and result["uygulanan"] == [("ayar", "vela.tema")]
+
+
+def test_late_confirmation_does_not_hide_a_newer_cloud_version():
+    fill()
+    sync_all()
+    write_settings({"vela.tema": "koyu"})
+    [sent] = changes()
+    apply_remote([RemoteRecord("ayar", "vela.tema", "sistem", False, 9)])
+    mark_synced([(sent, 8)])
+    assert changes() == [Change("ayar", "vela.tema", "koyu", False, 9)]
+
+
+def test_local_edit_waits_while_an_unreadable_cloud_version_exists():
+    fill()
+    sync_all()
+    apply_remote([RemoteRecord("cizim", "AAPL", [{**LINE, "type": "yeni-tur"}], False, 2)])
+    save_drawings("AAPL", [{**LINE, "color": "#ff0000"}])
+    assert changes() == []
+
+
+def test_conflict_log_keeps_line_separators_inside_values():
+    fill()
+    sync_all()
+    for number, text in enumerate(("a\u2028b", "c"), start=2):
+        write_settings({"vela.tema": f"yerel{number}"})
+        apply_remote([RemoteRecord("ayar", "vela.tema", text, False, number)])
+    lines = records.conflicts_path().read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert [json.loads(line)["deger"] for line in lines] == ["a\u2028b", "c"]
+
+
+def test_symbols_unknown_to_this_computer_stay_in_the_list():
+    apply_remote([RemoteRecord("liste", "Benim", ["AAPL", "YENI.XX"], False, 1)])
+    save_watchlist("Benim", ["AAPL", "MSFT"])
+    assert load_watchlists()["Benim"] == ["AAPL", "MSFT", "YENI.XX"]

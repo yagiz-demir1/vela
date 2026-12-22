@@ -12,6 +12,7 @@ from pathlib import Path
 
 from vela.data.symbols import load_symbols, select_symbols
 from vela.data.atomic import atomic_write_text
+from vela.data.deletions import update_deleted
 
 DEFAULT_PATH = Path("veri") / "izleme_listeleri.json"
 # Endeks listeleri `semboller.csv`'deki etiketlerdir (07.12: BIST100, MDAX, SP100, FTSE100, N225 eklendi).
@@ -66,7 +67,11 @@ def save_watchlist(name: str, symbols: list[str]) -> None:
         raise ValueError(f"Sembol listesinde olmayan semboller: {', '.join(unknown)}")
     with LOCK:
         lists = _read_user_lists()
-        lists[name] = list(symbols)
+        # Sembol tablosunda olmayan eski üyeler sayfada görünmez; kaydedince kaybolmasınlar (G-923: liste daha yeni
+        # sembolleri tanıyan bir bilgisayardan gelmiş olabilir).
+        hidden = [symbol for symbol in lists.get(name, []) if symbol not in known]
+        lists[name] = [*symbols, *hidden]
+        update_deleted("liste", removed=[name])
         _write_user_lists(lists)
 
 
@@ -78,6 +83,7 @@ def delete_watchlist(name: str) -> None:
         lists = _read_user_lists()
         if name in lists:
             del lists[name]
+            update_deleted("liste", added=[name])
             _write_user_lists(lists)
 
 

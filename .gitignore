@@ -21,7 +21,7 @@ __pycache__/
 /tests/tarayici/veri/
 /veri/rehber.json
 /veri/arayuz_ayarlari.json
-/veri/arayuz_ayarlari_gelen.json
+/veri/silinenler.json
 /veri/esitleme.json
 /veri/esitleme_cakisma.jsonl
 /veri/hatalar.jsonl

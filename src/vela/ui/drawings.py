@@ -27,6 +27,7 @@ import re
 import threading
 from pathlib import Path
 from vela.data.atomic import atomic_write_text
+from vela.data.deletions import update_deleted
 
 DEFAULT_PATH = Path("veri") / "cizimler.json"
 POINT_COUNTS = {"trend": 2, "yatay": 1, "fib": 2, "olcum": 2, "dikdortgen": 2, "kanal": 3, "metin": 1,
@@ -161,7 +162,8 @@ def save_drawings(symbol: str, drawings: list) -> list[dict]:
         data = _read_all()
         if clean:
             data[symbol] = clean
-        else:
-            data.pop(symbol, None)
+            update_deleted("cizim", removed=[symbol])
+        elif data.pop(symbol, None) is not None:
+            update_deleted("cizim", added=[symbol])
         _write_all(data)
     return clean
