@@ -234,6 +234,12 @@ def records(company: dict) -> list[dict]:
     # Payı ihmal edilecek kadar küçük olanlar (gerçek veri: ITW, PH, VNT; kâr farkı %0): kâr boş bırakılmaz
     small = {end for end, item in instants["equity_minority"].items()
              if end in instants["equity_all"] and abs(item[0]) <= SMALL_MINORITY * abs(instants["equity_all"][end][0])}
+    for series in by_kind.values():  # bakiyesi küçük ama kârdan büyük pay almış (yıl içinde satın alınmış) olanlar hariç
+        for end, (total, _) in series["net_income_all"].items():
+            own, share = series["net_income"].get(end), series["net_income_minority"].get(end)
+            gap = max(abs(total - own[0]) if own else 0.0, abs(share[0]) if share else 0.0)
+            if gap > SMALL_MINORITY * abs(total):
+                small.discard(end)
     out = []
     for kind, series in by_kind.items():
         ends = sorted(set(series["revenue"]) | set(series["net_income"]) | set(series["net_income_all"]))

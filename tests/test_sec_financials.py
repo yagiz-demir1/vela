@@ -390,6 +390,16 @@ def test_net_income_uses_the_total_when_the_minority_share_is_negligible():
     assert year_values(data)[0]["net_income"] is None  # %1'den büyük
 
 
+def test_small_balance_does_not_hide_a_large_minority_share_of_profit():
+    """Azınlık payı yıl içinde satın alındı: bakiye küçük, yıllık kârdan aldığı pay büyük; 4. çeyrek toplamı kullanılmaz."""
+    data = annual(**{"ProfitLoss": 80, "MinorityInterest": 1, TOTAL_EQUITY: 1000})
+    quarter = fact("2016-10-01", YEAR[1], 30, "2017-02-01", "10-K")
+    data["facts"]["us-gaap"]["ProfitLoss"]["units"]["USD"].append(quarter)
+    records = sec.records(data)  # yılda ana ortaklık 70, toplam 80
+    assert by_end(records, "Q")["2016-12-31"]["values"]["net_income"] is None
+    assert by_end(records, "A")["2016-12-31"]["values"]["net_income"] == 70
+
+
 def test_wrong_total_from_the_older_reading_does_not_refill_the_blank():
     new = sec.records(annual(**{TOTAL_EQUITY: 100, "ProfitLoss": 80}))
 
