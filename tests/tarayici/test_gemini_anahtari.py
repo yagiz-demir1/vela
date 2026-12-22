@@ -43,3 +43,53 @@ def test_guide_tells_where_the_key_goes(fresh_app, no_key):
         fresh_app.page.click("#rehber-ileri")
     text = fresh_app.page.inner_text("#rehber")
     assert "Ayarlar → Yapay zeka" in text and "anahtarsız" in text
+
+
+BUTTON = "#arastirma-kaynak button[data-kaynak=gemini]"
+
+
+def open_ai_section(app):
+    app.page.click("#ayarlar")
+    app.page.click("#ayarlar-liste .ayar-oge[data-bolum='yapay']")
+
+
+def test_key_from_environment_cannot_be_replaced_here(app, no_key, monkeypatch):
+    """Ortam değişkeni dosyadan önce okunur: burada kaydetmek işe yaramazdı, "kaydedildi" yanıltırdı."""
+    monkeypatch.setenv(keys.FREE_NAME, "AIza" + "x1Y2" * 9)
+    app.open("#AAPL/1d")
+    open_ai_section(app)
+    app.page.wait_for_function("() => document.getElementById('ayarlar-gemini-durum').innerText.includes('ortam değişkeninden')")
+    assert app.page.is_disabled("#ayarlar-gemini-kaydet") and app.page.is_disabled("#ayarlar-gemini-anahtari")
+
+
+def test_late_status_answer_does_not_undo_a_deletion(app, no_key):
+    keys.save_value(keys.FREE_NAME, "AIza" + "x1Y2" * 9)
+    app.open("#AAPL/1d")
+    open_ai_section(app)
+    app.page.wait_for_selector("#ayarlar-gemini-sil", state="visible")
+    app.page.keyboard.press("Escape")
+    late = []
+    app.page.route("**/api/gemini-anahtari", lambda route: late.append(route) if route.request.method == "GET" else route.continue_())
+    open_ai_section(app)
+    app.page.click("#ayarlar-gemini-sil")
+    app.page.wait_for_function("() => document.getElementById('ayarlar-gemini-durum').innerText.includes('silindi')")
+    assert late
+    for route in late:
+        route.fulfill(json={"var": True, "ucretli": False, "yer": "dosya"})
+    app.page.wait_for_timeout(200)
+    assert app.page.is_hidden("#ayarlar-gemini-sil")
+
+
+def test_late_key_answer_does_not_lock_the_workshop_again(app, no_key):
+    app.open("#AAPL/1d")
+    late = []
+    app.page.route("**/api/research/keys", lambda route: late.append(route))
+    app.page.evaluate("() => document.dispatchEvent(new CustomEvent('vela:gemini-anahtari'))")
+    app.page.evaluate("() => document.dispatchEvent(new CustomEvent('vela:gemini-anahtari'))")
+    app.page.wait_for_timeout(200)
+    assert len(late) == 2
+    late[1].fulfill(json={"free": True, "paid": False, "required": True, "file": "x"})
+    app.page.wait_for_function(f"() => !document.querySelector('{BUTTON}').disabled")
+    late[0].fulfill(json={"free": False, "paid": False, "required": True, "file": "x"})
+    app.page.wait_for_timeout(200)
+    assert app.page.evaluate(f"() => document.querySelector('{BUTTON}').disabled") is False

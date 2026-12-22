@@ -7,7 +7,10 @@ Anahtar hiçbir cevapta geri dönmez.
 import io
 import json
 import os
+import threading
+import time
 import urllib.error
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -106,3 +109,22 @@ def test_other_sites_cannot_set_or_delete_the_key(client, google):
     assert client.post("/api/gemini-anahtari", json={"anahtar": GOOD}, headers=evil).status_code == 403
     assert client.delete("/api/gemini-anahtari", headers=evil).status_code == 403
     assert google["requests"] == []
+
+
+def test_saving_two_keys_at_once_keeps_both(monkeypatch):
+    """Ayarlar → Veri ve Yapay zeka aynı dosyaya yazar: biri öbürünün yeni satırını ezmez."""
+    real = Path.read_text
+
+    def slow_read(path, *args, **kwargs):
+        text = real(path, *args, **kwargs)
+        time.sleep(0.1)  # iki yazma da eski dosyayı okuyabilsin
+        return text
+
+    keys.save_value("BASKA", "1")
+    monkeypatch.setattr(Path, "read_text", slow_read)
+    threads = [threading.Thread(target=keys.save_value, args=pair) for pair in ((keys.FREE_NAME, GOOD), ("VELA_VERI_ANAHTARI", "veri"))]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert set(file_text().splitlines()) == {"BASKA=1", f"GEMINI_API_KEY={GOOD}", "VELA_VERI_ANAHTARI=veri"}
