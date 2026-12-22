@@ -27,21 +27,40 @@ class Account(Protocol):
 
 
 _account: Account | None = None
+_refused: str | None = None
 
 
 def use_account(account: Account | None) -> None:
     """Program açılışında bir kez: hangi hesap nesnesine sorulacağı (`vela.web.account_api`)."""
-    global _account
-    _account = account
+    global _account, _refused
+    _account, _refused = account, None
 
 
 def signed_in() -> bool:
     return _account is not None and _account.user() is not None
 
 
-def account_instead(error: urllib.error.HTTPError, used_saved_key: bool) -> bool:
-    """Kayıtlı anahtarın süresi dolmuş ya da izni kalkmışsa (izinsiz depoya GitHub 404 der) giriş yapan hesapla sürer."""
-    return used_saved_key and error.code in (401, 403, 404) and signed_in()
+def refused(key: str) -> bool:
+    """GitHub bu anahtarı bu çalışmada geri çevirdi mi? Çevirdiyse yok sayılır: ekranlar girişe yönlendirir."""
+    return key == _refused
+
+
+def after_key_error(error: urllib.error.HTTPError, url: str, key: str, *, timeout: float, limit: int | None = None,
+                    missing_means_refused: bool = False) -> bytes:
+    """Kayıtlı anahtarla okunamayan dosya: giriş yapılmışsa hesapla okunur; yoksa nedeni söyler.
+
+    GitHub izinsiz depoya da 404 der; ama dosya gerçekten olmayabilir. `missing_means_refused`: hep var olan adres.
+    """
+    global _refused
+    headers = error.headers or {}
+    limited = "retry-after" in headers or headers.get("x-ratelimit-remaining") == "0"  # istek sınırı da 403
+    if error.code == 401 or (error.code == 403 and not limited) or (error.code == 404 and missing_means_refused):
+        _refused = key
+    if signed_in() and (refused(key) or error.code == 404):
+        return get(url, timeout=timeout, limit=limit)
+    if refused(key):
+        raise Unavailable("Bu bilgisayarda kayıtlı veri anahtarı artık geçmiyor: giriş yap (Ayarlar → Hesap).") from None
+    raise error
 
 
 def get(url: str, *, timeout: float, limit: int | None = None) -> bytes:

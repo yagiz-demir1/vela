@@ -58,7 +58,10 @@ def saved_key() -> str | None:
 
 def token() -> str | None:
     """Gizli depoyu okuma yolu: kayıtlı anahtar; yoksa giriş yapılmışsa `private_repo.ACCOUNT`; ikisi de yoksa None."""
-    return saved_key() or (private_repo.ACCOUNT if private_repo.signed_in() else None)
+    key = saved_key()
+    if key and not private_repo.refused(key):
+        return key
+    return private_repo.ACCOUNT if private_repo.signed_in() else None
 
 
 def default_get(url: str, secret: str) -> bytes:
@@ -72,9 +75,9 @@ def default_get(url: str, secret: str) -> bytes:
             with urllib.request.urlopen(request, timeout=60) as response:
                 data = response.read(MAX_BYTES + 1)
         except urllib.error.HTTPError as error:
-            if not private_repo.account_instead(error, secret == saved_key()):
+            if secret != saved_key():
                 raise
-            data = private_repo.get(url, timeout=60, limit=MAX_BYTES + 1)
+            data = private_repo.after_key_error(error, url, secret, timeout=60, limit=MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
         raise ValueError("arşiv çok büyük")
     return data
@@ -148,7 +151,8 @@ def _refresh(path: Path, *, fetch, get, secret, now) -> dict:
                 news.save(rows, path)
             archive = {"status": "indirildi", "new": added}
         except Exception as error:  # noqa: BLE001 — ağ, 401/404, bozuk dosya: doğrudan okuma yine çalışır
-            archive = {"status": "hata", "new": 0, "error": f"{type(error).__name__}: {error}"[:300]}
+            reason = str(error) if isinstance(error, private_repo.Unavailable) else f"{type(error).__name__}: {error}"
+            archive = {"status": "hata", "new": 0, "error": reason[:300]}
 
     state = _state(path)
     last = _moment(str(state.get("company_read_utc") or ""))

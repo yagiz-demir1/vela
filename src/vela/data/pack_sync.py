@@ -78,11 +78,9 @@ def default_get(url: str, secret: str, accept: str) -> bytes:
     except urllib.error.HTTPError as error:
         from vela.data import news_sync
 
-        if private_repo.account_instead(error, secret == news_sync.saved_key()):
-            return private_repo.get(url, timeout=120)
-        if error.code == 401:
-            raise private_repo.Unavailable("Bu bilgisayarda kayıtlı veri anahtarı artık geçmiyor: giriş yap (Ayarlar → Hesap).") from None
-        raise
+        if secret != news_sync.saved_key():
+            raise
+        return private_repo.after_key_error(error, url, secret, timeout=120, missing_means_refused=url == RELEASE_URL)
 
 
 def read_state(pack_dir: str | Path | None = None) -> dict:
