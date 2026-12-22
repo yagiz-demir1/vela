@@ -6,6 +6,8 @@ Her satır: `tablo|kaynak:anahtar;…|Türkçe ad|tür`. Kaynaklar:
 - `s`: SEC us-gaap etiketleri; şirketler farklı etiket kullanır, dönem başına dolu ilk etiket alınır.
 - `i`, `k`, `r`: İş Yatırım kalem kodları (sanayi `XI_29`, banka ve sigorta `UFRS`/`UFRS_K`). Sigortada sadece ana
   satırlar vardır (405 kodun alt kırılımları yok).
+- `a`: katılım bankası (ALBRK, `UFRS_K`): aynı grup, ama kodlar bankanınkinden farklı kalemleri gösterir (`2A` mevduat
+  değil toplanan fonlar, `2NA` ödenmiş sermaye). Ana satırlar ve başlıca alt kırılımlar vardır.
 
 Tür: boş = para, `h` = hisse başı tutar, `p` = pay sayısı, `o` = oran. Kodlar ve Yahoo adları 22.12.2026'da canlı
 kaynaklardan (THYAO, EREGL, SAHOL, EKGYO, BIMAS, GARAN, ISCTR, AKGRT, TURSG, ANHYT; AAPL, JPM, SAP.DE, HSBA.L, 7203.T)
@@ -143,7 +145,7 @@ gelir|k:3AF|Alım satım amaçlı varlıklardan alınan faizler
 gelir|k:3AG|Gerçeğe uygun değerle ölçülen varlıklardan alınan faizler
 gelir|k:3AH|Satılmaya hazır varlıklardan alınan faizler
 gelir|k:3AJ|Vadeye kadar tutulacak yatırımlardan alınan faizler
-gelir|k:3AK|Finansal kiralama gelirleri
+gelir|k:3AK;a:3AAI|Finansal kiralama gelirleri
 gelir|k:3AL|Diğer faiz gelirleri
 gelir|k:3B|Faiz giderleri
 gelir|k:3BA|Mevduata verilen faizler
@@ -152,31 +154,31 @@ gelir|k:3BC|Para piyasası işlemlerine verilen faizler
 gelir|k:3BD|İhraç edilen menkul kıymetlere verilen faizler
 gelir|k:3BE|Diğer faiz giderleri
 gelir|k:3C|Net faiz geliri (gideri)
-gelir|k:3CA|Net ücret ve komisyon gelirleri
-gelir|k:3CAA|Alınan ücret ve komisyonlar
+gelir|k:3CA;a:3AAS|Net ücret ve komisyon gelirleri
+gelir|k:3CAA;a:3AAT|Alınan ücret ve komisyonlar
 gelir|k:3CAB|Gayri nakdi kredilerden alınan ücretler
 gelir|k:3CAC|Diğer alınan ücret ve komisyonlar
-gelir|k:3CAD|Verilen ücret ve komisyonlar
+gelir|k:3CAD;a:3AAY|Verilen ücret ve komisyonlar
 gelir|k:3CAE|Gayri nakdi kredilere verilen ücretler
 gelir|k:3CAF|Diğer verilen ücret ve komisyonlar
-gelir|k:3CB|Temettü gelirleri
-gelir|k:3CC|Ticari kâr (zarar)
-gelir|k:3CCA|Sermaye piyasası işlemleri kârı (zararı)
-gelir|k:3CCB|Türev işlemlerden kâr (zarar)
-gelir|k:3CCC|Kambiyo kârı (zararı)
-gelir|k:3CD|Diğer faaliyet gelirleri
-gelir|k:3CE|Faaliyet gelirleri toplamı
-gelir|k:3CF|Kredi ve alacak değer düşüş karşılığı
-gelir|k:3CG|Diğer faaliyet giderleri
-gelir|k:3CH|Net faaliyet kârı (zararı)
+gelir|k:3CB;a:3ABB|Temettü gelirleri
+gelir|k:3CC;a:3ABC|Ticari kâr (zarar)
+gelir|k:3CCA;a:3ABD|Sermaye piyasası işlemleri kârı (zararı)
+gelir|k:3CCB;a:3ABE|Türev işlemlerden kâr (zarar)
+gelir|k:3CCC;a:3ABF|Kambiyo kârı (zararı)
+gelir|k:3CD;a:3ABG|Diğer faaliyet gelirleri
+gelir|k:3CE;a:3ABH|Faaliyet gelirleri toplamı
+gelir|k:3CF;a:3ABI|Kredi ve alacak değer düşüş karşılığı
+gelir|k:3CG;a:3ABJ|Diğer faaliyet giderleri
+gelir|k:3CH;a:3ABK|Net faaliyet kârı (zararı)
 gelir|k:3CI|Birleşme sonrası gelir yazılan fazlalık
-gelir|k:3CJ|Özkaynak yöntemiyle değerlenen yatırımlardan kâr (zarar)
+gelir|k:3CJ;a:3ABM|Özkaynak yöntemiyle değerlenen yatırımlardan kâr (zarar)
 gelir|k:3CK|Net parasal pozisyon kârı (zararı)
-gelir|k:3CL|Vergi öncesi kâr
-gelir|k:3CM|Vergi karşılığı
-gelir|k:3CMA|Cari vergi karşılığı
-gelir|k:3CMB|Ertelenmiş vergi karşılığı
-gelir|k:3CN|Sürdürülen faaliyetlerden net kâr
+gelir|k:3CL;a:3ABO|Vergi öncesi kâr
+gelir|k:3CM;a:3ABP|Vergi karşılığı
+gelir|k:3CMA;a:3ABR|Cari vergi karşılığı
+gelir|k:3CMB;a:3ABS|Ertelenmiş vergi karşılığı
+gelir|k:3CN;a:3ABT|Sürdürülen faaliyetlerden net kâr
 gelir|k:3CO|Durdurulan faaliyetlerden gelirler
 gelir|k:3COA|Satış amaçlı duran varlık gelirleri
 gelir|k:3COB|İştirak ve bağlı ortaklık satış kârları
@@ -189,10 +191,10 @@ gelir|k:3CR|Durdurulan faaliyetler vergi öncesi kârı
 gelir|k:3CS|Durdurulan faaliyetler vergi karşılığı
 gelir|k:3CSA|Durdurulan faaliyetler cari vergi karşılığı
 gelir|k:3CSB|Durdurulan faaliyetler ertelenmiş vergi karşılığı
-gelir|k:3CT|Durdurulan faaliyetlerden net kâr
+gelir|k:3CT;a:3ACH|Durdurulan faaliyetlerden net kâr
 gelir|k:3D|Diğer kâr (zarar)
-gelir|k:3Z|Net kâr (azınlık payı dahil)
-gelir|k:3ZA|Net kâr (grubun payı)
+gelir|k:3Z;a:3Z|Net kâr (azınlık payı dahil)
+gelir|k:3ZA;a:3ZA|Net kâr (grubun payı)
 gelir|k:3ZB|Azınlık payına düşen kâr
 gelir|k:3ZC|Hisse başı kâr (temel)|h
 gelir|r:3A|Hayat dışı teknik gelir
@@ -211,7 +213,7 @@ gelir|r:3N|Diğer ve olağan dışı faaliyetlerden gelir (gider)
 gelir|r:3ZA|Vergi öncesi kâr
 gelir|r:3ZB|Vergi karşılığı
 gelir|r:3Z|Net kâr
-bilanco|y:Total Assets;s:Assets;i:1BL;k:1Z;r:1Z|Toplam varlıklar
+bilanco|y:Total Assets;s:Assets;i:1BL;k:1Z;a:1Z;r:1Z|Toplam varlıklar
 bilanco|y:Current Assets;s:AssetsCurrent;i:1A;r:1H|Dönen varlıklar
 bilanco|y:Cash Cash Equivalents And Short Term Investments;s:CashCashEquivalentsAndShortTermInvestments|Nakit ve kısa vadeli yatırımlar
 bilanco|y:Cash And Cash Equivalents;s:CashAndCashEquivalentsAtCarryingValue,CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents;i:1AA;r:1A|Nakit ve benzerleri
@@ -282,7 +284,7 @@ bilanco|i:1BE|Canlı varlıklar (uzun vadeli)
 bilanco|i:1BFA|Stoklar (uzun vadeli)
 bilanco|y:Non Current Prepaid Assets|Peşin ödenen giderler (uzun vadeli)
 bilanco|y:Non Current Deferred Assets|Ertelenmiş varlıklar (uzun vadeli)
-bilanco|y:Non Current Deferred Taxes Assets;s:DeferredIncomeTaxAssetsNet;i:1BJ;k:1ARB|Ertelenmiş vergi varlığı
+bilanco|y:Non Current Deferred Taxes Assets;s:DeferredIncomeTaxAssetsNet;i:1BJ;k:1ARB;a:1ACV|Ertelenmiş vergi varlığı
 bilanco|y:Defined Pension Benefit|Emeklilik planı varlıkları
 bilanco|y:Other Non Current Assets;s:OtherAssetsNoncurrent;i:1BK;r:1R|Diğer duran varlıklar
 bilanco|y:Total Liabilities Net Minority Interest;s:Liabilities|Toplam yükümlülükler
@@ -334,7 +336,7 @@ bilanco|y:Non Current Deferred Revenue;s:ContractWithCustomerLiabilityNoncurrent
 bilanco|y:Non Current Deferred Taxes Liabilities;s:DeferredIncomeTaxLiabilitiesNet;i:2BG;k:2MB|Ertelenmiş vergi yükümlülüğü
 bilanco|y:Long Term Provisions;i:2BE|Uzun vadeli karşılıklar
 bilanco|i:2BF|Çalışanlara sağlanan faydalara ilişkin karşılıklar
-bilanco|y:Employee Benefits;k:2LC|Çalışan hakları yükümlülükleri
+bilanco|y:Employee Benefits;k:2LC;a:2ABA|Çalışan hakları yükümlülükleri
 bilanco|y:Non Current Pension And Other Postretirement Benefit Plans;s:PensionAndOtherPostretirementDefinedBenefitPlansLiabilitiesNoncurrent|Emeklilik yükümlülükleri (uzun vadeli)
 bilanco|y:Derivative Product Liabilities|Türev yükümlülükleri
 bilanco|y:Preferred Securities Outside Stock Equity|Özkaynak dışı imtiyazlı menkul kıymetler
@@ -344,31 +346,31 @@ bilanco|r:2MD|Sigortacılık teknik karşılıkları (uzun vadeli)
 bilanco|r:2MDM|Diğer risklere ilişkin karşılıklar (uzun vadeli)
 bilanco|y:Other Non Current Liabilities;s:OtherLiabilitiesNoncurrent;i:2BH;r:2MDU|Diğer uzun vadeli yükümlülükler
 bilanco|y:Total Equity Gross Minority Interest;s:StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest;i:2N|Özkaynaklar (azınlık payı dahil)
-bilanco|y:Stockholders Equity;s:StockholdersEquity;i:2O;k:2O;r:2O|Özkaynaklar
+bilanco|y:Stockholders Equity;s:StockholdersEquity;i:2O;k:2O;a:2O;r:2O|Özkaynaklar
 bilanco|y:Common Stock Equity|Adi hisse özkaynağı
 bilanco|y:Preferred Stock Equity|İmtiyazlı hisse özkaynağı
 bilanco|y:Capital Stock|Sermaye (adi ve imtiyazlı)
 bilanco|y:Common Stock;s:CommonStockValue|Adi hisse sermayesi
 bilanco|y:Preferred Stock;s:PreferredStockValue|İmtiyazlı hisse sermayesi
-bilanco|i:2OA;k:2OA;r:2MEA|Ödenmiş sermaye
+bilanco|i:2OA;k:2OA;a:2NA;r:2MEA|Ödenmiş sermaye
 bilanco|s:CommonStocksIncludingAdditionalPaidInCapital|Adi hisse sermayesi ve ihraç primleri
-bilanco|y:Additional Paid In Capital;s:AdditionalPaidInCapital,AdditionalPaidInCapitalCommonStock;i:2OCA;k:2OC|Hisse ihraç primleri
+bilanco|y:Additional Paid In Capital;s:AdditionalPaidInCapital,AdditionalPaidInCapitalCommonStock;i:2OCA;k:2OC;a:2NAB|Hisse ihraç primleri
 bilanco|i:2OC|Karşılıklı iştirak sermayesi düzeltmesi
 bilanco|i:2OCB|Değer artış fonları
 bilanco|i:2OCC|Yabancı para çevrim farkları
 bilanco|i:2OCD|Kârdan ayrılan kısıtlanmış yedekler
-bilanco|y:Retained Earnings;s:RetainedEarningsAccumulatedDeficit;i:2OCE;k:2OU;r:2MET|Geçmiş yıllar kârları (zararları)
+bilanco|y:Retained Earnings;s:RetainedEarningsAccumulatedDeficit;i:2OCE;k:2OU;a:2NAS;r:2MET|Geçmiş yıllar kârları (zararları)
 bilanco|r:2MEV|Geçmiş yıllar zararları
-bilanco|i:2OCF;k:2OV;r:2MEZ|Dönem net kârı (zararı)
-bilanco|r:2MEF;k:2OB|Sermaye yedekleri
-bilanco|r:2MEL;k:2OM|Kâr yedekleri
+bilanco|i:2OCF;k:2OV;a:2NAT;r:2MEZ|Dönem net kârı (zararı)
+bilanco|r:2MEF;k:2OB;a:2NAA|Sermaye yedekleri
+bilanco|r:2MEL;k:2OM;a:2NAL|Kâr yedekleri
 bilanco|y:Treasury Stock;s:TreasuryStockValue,TreasuryStockCommonValue|Geri alınmış hisseler
 bilanco|y:Gains Losses Not Affecting Retained Earnings;s:AccumulatedOtherComprehensiveIncomeLossNetOfTax|Birikmiş diğer kapsamlı gelir
 bilanco|y:Unrealized Gain Loss|Gerçekleşmemiş kazanç (kayıp)
 bilanco|y:Other Equity Adjustments|Diğer özkaynak düzeltmeleri
 bilanco|y:Other Equity Interest;i:2OD|Diğer özkaynak kalemleri
 bilanco|y:Minority Interest;s:MinorityInterest;i:2ODA;k:2OVA|Azınlık payları
-bilanco|s:LiabilitiesAndStockholdersEquity;i:2ODB;k:2Z;r:2Z|Toplam kaynaklar
+bilanco|s:LiabilitiesAndStockholdersEquity;i:2ODB;k:2Z;a:2Z;r:2Z|Toplam kaynaklar
 bilanco|y:Total Debt|Toplam borç
 bilanco|y:Net Debt|Net borç
 bilanco|y:Capital Lease Obligations|Kiralama yükümlülükleri toplamı
@@ -384,8 +386,22 @@ bilanco|y:Ordinary Shares Number;s:CommonStockSharesOutstanding|Dolaşımdaki pa
 bilanco|y:Share Issued;s:CommonStockSharesIssued|Çıkarılmış pay sayısı|p
 bilanco|y:Treasury Shares Number;s:TreasuryStockCommonShares|Geri alınmış pay sayısı|p
 bilanco|y:Preferred Shares Number|İmtiyazlı pay sayısı|p
-bilanco|k:1A|Nakit değerler ve merkez bankası
-bilanco|k:1AA|Gerçeğe uygun değerle ölçülen finansal varlıklar
+gelir|a:3A|Kâr payı gelirleri
+gelir|a:3AA|Kredilerden alınan kâr payları
+gelir|a:3AAA|Zorunlu karşılıklardan alınan gelirler
+gelir|a:3AAC|Para piyasası işlemlerinden alınan gelirler
+gelir|a:3AAD|Menkul değerlerden alınan gelirler
+gelir|a:3AAJ|Diğer kâr payı gelirleri
+gelir|a:3AAK|Kâr payı giderleri
+gelir|a:3AAL|Katılma hesaplarına verilen kâr payları
+gelir|a:3AAM|Kullanılan kredilere verilen kâr payları
+gelir|a:3AAN|Para piyasası işlemlerine verilen kâr payları
+gelir|a:3AAO|İhraç edilen menkul kıymetlere verilen kâr payları
+gelir|a:3AAP|Diğer kâr payı giderleri
+gelir|a:3AAR|Net kâr payı geliri (gideri)
+bilanco|a:2A|Toplanan fonlar
+bilanco|k:1A;a:1A|Nakit değerler ve merkez bankası
+bilanco|k:1AA;a:1AA|Gerçeğe uygun değerle ölçülen finansal varlıklar
 bilanco|k:1AAA|Alım satım amaçlı finansal varlıklar
 bilanco|k:1AAB|Alım satım: devlet borçlanma senetleri
 bilanco|k:1AAC|Alım satım: hisse senetleri
@@ -396,39 +412,39 @@ bilanco|k:1ABA|Gerçeğe uygun değer: devlet borçlanma senetleri
 bilanco|k:1ABB|Gerçeğe uygun değer: hisse senetleri
 bilanco|k:1ABC|Gerçeğe uygun değer: krediler
 bilanco|k:1ABD|Gerçeğe uygun değer: diğer menkul değerler
-bilanco|k:1AC|Bankalar
+bilanco|k:1AC;a:1AB|Bankalar
 bilanco|k:1AD|Para piyasalarından alacaklar
 bilanco|k:1ADA|Bankalararası para piyasasından alacaklar
 bilanco|k:1ADB|Takasbank piyasasından alacaklar
 bilanco|k:1ADC|Ters repo alacakları
-bilanco|k:1AE|Satılmaya hazır finansal varlıklar
+bilanco|k:1AE;a:1ABB|Satılmaya hazır finansal varlıklar
 bilanco|k:1AEA|Satılmaya hazır: hisse senetleri
 bilanco|k:1AEB|Satılmaya hazır: devlet borçlanma senetleri
 bilanco|k:1AEC|Satılmaya hazır: diğer menkul değerler
-bilanco|k:1AF|Krediler toplamı
+bilanco|k:1AF;a:1ABF|Krediler toplamı
 bilanco|k:1AFA|Canlı krediler
 bilanco|k:1AFB|Bankanın risk grubuna verilen krediler
 bilanco|k:1AFC|Diğer krediler
-bilanco|k:1AFD|Takipteki krediler
-bilanco|k:1AFE|Özel karşılıklar
+bilanco|k:1AFD;a:1ABJ|Takipteki krediler
+bilanco|k:1AFE;a:1ABK|Özel karşılıklar
 bilanco|k:1AG|Faktoring alacakları
-bilanco|k:1AH|Vadeye kadar tutulacak yatırımlar
+bilanco|k:1AH;a:1ABL|Vadeye kadar tutulacak yatırımlar
 bilanco|k:1AHA|Vadeye kadar: devlet borçlanma senetleri
 bilanco|k:1AHB|Vadeye kadar: diğer menkul değerler
-bilanco|k:1AI|İştirakler
+bilanco|k:1AI;a:1ABM|İştirakler
 bilanco|k:1AIA|İştirakler: özkaynak yöntemiyle
 bilanco|k:1AIB|İştirakler: konsolide edilmeyenler
 bilanco|k:1AIC|Mali iştirakler
 bilanco|k:1AID|Mali olmayan iştirakler
-bilanco|k:1AJ|Bağlı ortaklıklar
+bilanco|k:1AJ;a:1ABS|Bağlı ortaklıklar
 bilanco|k:1AJA|Konsolide edilmeyen mali ortaklıklar
 bilanco|k:1AJB|Konsolide edilmeyen mali olmayan ortaklıklar
-bilanco|k:1AK|İş ortaklıkları
+bilanco|k:1AK;a:1AC|İş ortaklıkları
 bilanco|k:1AKA|İş ortaklıkları: özkaynak yöntemiyle
 bilanco|k:1AKB|İş ortaklıkları: konsolide edilmeyenler
 bilanco|k:1AKC|Mali iş ortaklıkları
 bilanco|k:1AKD|Mali olmayan iş ortaklıkları
-bilanco|k:1AL|Kiralama işlemlerinden alacaklar
+bilanco|k:1AL;a:1ACE|Kiralama işlemlerinden alacaklar
 bilanco|k:1ALA|Finansal kiralama alacakları
 bilanco|k:1ALB|Faaliyet kiralaması alacakları
 bilanco|k:1ALC|Diğer kiralama alacakları
@@ -437,34 +453,34 @@ bilanco|k:1AM|Riskten korunma amaçlı türev varlıklar
 bilanco|k:1AMA|Türev varlıklar: gerçeğe uygun değer riski
 bilanco|k:1AMB|Türev varlıklar: nakit akış riski
 bilanco|k:1AMC|Türev varlıklar: yurt dışı net yatırım riski
-bilanco|k:1AN|Maddi duran varlıklar
-bilanco|k:1AO|Maddi olmayan duran varlıklar
+bilanco|k:1AN;a:1ACN|Maddi duran varlıklar
+bilanco|k:1AO;a:1ACO|Maddi olmayan duran varlıklar
 bilanco|k:1AOB|Diğer maddi olmayan varlıklar
-bilanco|k:1AR|Vergi varlığı
-bilanco|k:1ARA|Cari vergi varlığı
-bilanco|k:1AS|Satış ve durdurulan faaliyet amaçlı duran varlıklar
+bilanco|k:1AR;a:1ACT|Vergi varlığı
+bilanco|k:1ARA;a:1ACU|Cari vergi varlığı
+bilanco|k:1AS;a:1ACY|Satış ve durdurulan faaliyet amaçlı duran varlıklar
 bilanco|k:1ASA|Satış amaçlı duran varlıklar
 bilanco|k:1ASB|Durdurulan faaliyetlere ilişkin duran varlıklar
-bilanco|k:1AT|Diğer aktifler
+bilanco|k:1AT;a:1ADB|Diğer aktifler
 bilanco|k:2AA|Bankanın risk grubunun mevduatı
 bilanco|k:2AB|Diğer mevduat
-bilanco|k:2B|Alım satım amaçlı türev borçlar
-bilanco|k:2C|Alınan krediler
-bilanco|k:2D|Para piyasalarına borçlar
+bilanco|k:2B;a:2AAB|Alım satım amaçlı türev borçlar
+bilanco|k:2C;a:2AAC|Alınan krediler
+bilanco|k:2D;a:2AAD|Para piyasalarına borçlar
 bilanco|k:2DA|Bankalararası para piyasasına borçlar
 bilanco|k:2DB|Takasbank piyasasına borçlar
 bilanco|k:2DC|Repo ile sağlanan fonlar
-bilanco|k:2E|İhraç edilen menkul kıymetler
+bilanco|k:2E;a:2AAE|İhraç edilen menkul kıymetler
 bilanco|k:2EA|Bonolar
 bilanco|k:2EB|Varlığa dayalı menkul kıymetler
 bilanco|k:2EC|Tahviller
 bilanco|k:2F|Fonlar
 bilanco|k:2FA|Müstakriz fonları
 bilanco|k:2FB|Diğer fonlar
-bilanco|k:2G|Muhtelif borçlar
+bilanco|k:2G;a:2AAF|Muhtelif borçlar
 bilanco|k:2H|Diğer yabancı kaynaklar
 bilanco|k:2I|Faktoring borçları
-bilanco|k:2J|Kiralama işlemlerinden borçlar
+bilanco|k:2J;a:2AAH|Kiralama işlemlerinden borçlar
 bilanco|k:2JA|Finansal kiralama borçları
 bilanco|k:2JB|Faaliyet kiralaması borçları
 bilanco|k:2JC|Diğer kiralama borçları
@@ -473,31 +489,31 @@ bilanco|k:2K|Riskten korunma amaçlı türev borçlar
 bilanco|k:2KA|Türev borçlar: gerçeğe uygun değer riski
 bilanco|k:2KB|Türev borçlar: nakit akış riski
 bilanco|k:2KC|Türev borçlar: yurt dışı net yatırım riski
-bilanco|k:2L|Karşılıklar
-bilanco|k:2LA|Genel karşılıklar
+bilanco|k:2L;a:2AAR|Karşılıklar
+bilanco|k:2LA;a:2AAS|Genel karşılıklar
 bilanco|k:2LB|Yeniden yapılanma karşılığı
 bilanco|k:2LD|Sigorta teknik karşılıkları
-bilanco|k:2LE|Diğer karşılıklar
-bilanco|k:2M|Vergi borcu
-bilanco|k:2MA|Cari vergi borcu
-bilanco|k:2N|Satış ve durdurulan faaliyet amaçlı varlık borçları
+bilanco|k:2LE;a:2ABC|Diğer karşılıklar
+bilanco|k:2M;a:2ABD|Vergi borcu
+bilanco|k:2MA;a:2ABE|Cari vergi borcu
+bilanco|k:2N;a:2ABG|Satış ve durdurulan faaliyet amaçlı varlık borçları
 bilanco|k:2NA|Satış amaçlı varlıklara ilişkin yükümlülükler
 bilanco|k:2NB|Durdurulan faaliyetlere ilişkin borçlar
-bilanco|k:2NBA|Sermaye benzeri krediler
+bilanco|k:2NBA;a:2ABJ|Sermaye benzeri krediler
 bilanco|k:2OD|Hisse iptal kârları
-bilanco|k:2OE|Menkul değerler değerleme farkları
-bilanco|k:2OF|Maddi duran varlık yeniden değerleme farkları
+bilanco|k:2OE;a:2NAD|Menkul değerler değerleme farkları
+bilanco|k:2OF;a:2NAE|Maddi duran varlık yeniden değerleme farkları
 bilanco|k:2OG|Maddi olmayan varlık yeniden değerleme farkları
 bilanco|k:2OH|Yatırım amaçlı gayrimenkul yeniden değerleme farkları
 bilanco|k:2OI|İştirak ve ortaklıklardan bedelsiz hisseler
 bilanco|k:2OJ|Riskten korunma fonları
 bilanco|k:2OK|Satış amaçlı duran varlık değerleme farkları
-bilanco|k:2OL|Diğer sermaye yedekleri
-bilanco|k:2ON|Yasal yedekler
+bilanco|k:2OL;a:2NAK|Diğer sermaye yedekleri
+bilanco|k:2ON;a:2NAM|Yasal yedekler
 bilanco|k:2OO|Statü yedekleri
-bilanco|k:2OP|Olağanüstü yedekler
-bilanco|k:2OR|Diğer kâr yedekleri
-bilanco|k:2OT|Kâr veya zarar
+bilanco|k:2OP;a:2NAO|Olağanüstü yedekler
+bilanco|k:2OR;a:2NAP|Diğer kâr yedekleri
+bilanco|k:2OT;a:2NAR|Kâr veya zarar
 nakit|y:Operating Cash Flow;s:NetCashProvidedByUsedInOperatingActivities;i:4C|İşletme faaliyetlerinden nakit
 nakit|y:Cash Flow From Continuing Operating Activities;s:NetCashProvidedByUsedInOperatingActivitiesContinuingOperations|Sürdürülen işletme faaliyetlerinden nakit
 nakit|y:Net Income From Continuing Operations;s:ProfitLoss,NetIncomeLoss|Net kâr (nakit akışı başlangıcı)
@@ -608,7 +624,7 @@ def _parse() -> dict[str, list[Item]]:
             # Yahoo adlarında virgül yok; yalnız SEC'te birden çok etiket var.
             out.setdefault(source, []).append(
                 Item(TABLES[table], tuple(keys.split(",")), title, KINDS[kind[0] if kind else ""]))
-    for source in ("i", "k", "r"):  # İş Yatırım: kaynağın kendi sırası kod sırasıdır
+    for source in ("i", "k", "r", "a"):  # İş Yatırım: kaynağın kendi sırası kod sırasıdır
         out[source].sort(key=lambda item: item.keys[0])
     return out
 

@@ -137,6 +137,17 @@ ISYATIRIM_ITEMS: dict[str, dict[str, Any]] = {
         "total_debt": ["2C", "2D", "2E", "2NBA"],  # alınan krediler, para piyasaları, ihraç edilen menkul, sermaye benzeri
         "shares": ["2OA"],
     },
+    "katilim": {  # UFRS katılım bankası biçimi (ALBRK, 22.12.2026): bankayla aynı kalemler, başka kodlar
+        "revenue": ["3ABH"],
+        "operating_income": ["3ABK"],
+        "net_income": ["3Z"],
+        "total_assets": ["1Z"],
+        "total_liabilities": lambda v: _diff(v.get("1Z"), v.get("2O")),
+        "equity": ["2O"],
+        "cash": ["1A"],
+        "total_debt": ["2AAC", "2AAD", "2AAE", "2ABJ"],
+        "shares": ["2NA"],
+    },
     "sigorta": {  # UFRS sigorta biçimi (AKGRT)
         "revenue": ["3A", "3D", "3FA"],  # hayat dışı, hayat ve emeklilik teknik gelirleri
         "operating_income": ["3K"],  # genel teknik bölüm dengesi
@@ -161,7 +172,7 @@ HIDDEN_BALANCE = {"shares": SHARES_ROW, "current_assets": "Current Assets",  # G
 
 
 # G-900 "Ayrıntılı": İş Yatırım biçimi → kalem kataloğundaki kaynak harfi
-DETAIL_SOURCE = {"sanayi": "i", "banka": "k", "sigorta": "r"}
+DETAIL_SOURCE = {"sanayi": "i", "banka": "k", "sigorta": "r", "katilim": "a"}
 OPENING_CASH, CLOSING_CASH = "4CBK", "4CBL"
 STOCK_CODES = {"4BE", "4BEA", "4BEB", CLOSING_CASH}  # 4'lü kodlarda dönem sonu değerleri: çeyreklikte farkı alınmaz
 
@@ -281,6 +292,8 @@ def _isyatirim_format(codes: set[str]) -> str:
         return "banka"
     if "3K" in codes:
         return "sigorta"
+    if "3ABH" in codes:
+        return "katilim"
     raise ValueError("İş Yatırım: tablo biçimi tanınmadı.")
 
 

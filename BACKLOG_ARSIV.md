@@ -6600,3 +6600,17 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Dokunulacak dosyalar:** `web/sweep_api.py`, `validation/code_sweep.py`, `validation/walkforward.py`, `validation/dsr.py`, `strategies/sandbox.py`, testler
 
 **Kapsam dışı:** İleri test karnesi (`/api/karne`, `/api/forward`), ilişki istatistiği yolları.
+
+## [x] G-994: Albaraka'nın (ALBRK) bilançosu okunsun (Yağız 22.12)
+
+**Hedef:** BIST 100'de İş Yatırım tablosu okunamayan tek şirket Albaraka'ydı ("tablo biçimi tanınmadı"): katılım bankalarının kalem kodları mevduat bankalarından farklı. Tablolar, oranlar ve ayrıntılı kalemler onun için de gelsin.
+
+**Bitme şartı (test):**
+- Katılım bankası biçimi kendi kodlarıyla tanınır; varlık, yükümlülük, özkaynak, borç, gelir, net kâr, pay sayısı doğru kalemden gelir
+- Çeyrek birikimden hesaplanır; ayrıntılı görünümde "Mevduat" yerine "Toplanan fonlar" yazar; yeni adların İngilizcesi ve Almancası var
+
+**Dokunulacak dosyalar:** `src/vela/data/fundamentals.py`, `src/vela/data/financial_items.py`, `src/vela/web/static/i18n/en.json`, `src/vela/web/static/i18n/de.json`, `tests/test_fundamentals.py`
+
+**Kapsam dışı:** Banka ve sigorta biçimleri; BIST 100 dışındaki katılım bankaları.
+
+**Örnek girdi → çıktı:** ALBRK 2025 yıllık: hata → net kâr 15,0 milyar TL, özkaynak 28,7 milyar TL.
