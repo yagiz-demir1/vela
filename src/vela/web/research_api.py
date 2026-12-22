@@ -11,6 +11,7 @@
   `code` alanındaki kullanıcı kodu tek aday olarak; anahtar istemez) ya da "parametre" (G-829: `code`'un sayı
   parametreleri `ranges` aralıklarıyla; her kombinasyon bir aday, en çok `param_grid.MAX_COMBOS`).
 - `GET /api/research/param-limits`: parametre aramanın sınırları ve süre tahmininin payları (G-906).
+- `POST /api/research/param-steps` `{ranges}`: sınırlara sığan en küçük adımlar (G-904).
 - `GET /api/research/active`: süren oturumun ilerlemesi ve kalan süresi; yoksa null (G-906).
 - `GET /api/research/sessions`, `GET /api/research/{id}`: oturumlar ve özet (G-097); çok adaylı oturumda sonuçlar
   kısadır, tamı `GET /api/research/candidates/{id}` ile (G-906).
@@ -33,7 +34,7 @@ from vela.research import param_grid, store
 from vela.research.gemini import GeminiProposer, QuotaExhausted
 from vela.research.keys import key_file, load_keys
 from vela.research.own_code import OwnCodeProposer, checked_code
-from vela.research.param_grid import ParamGridProposer, code_params, describe, grid_codes
+from vela.research.param_grid import ParamGridProposer, code_params, describe, grid_codes, oner_adim
 from vela.research.param_map import mark_few_trades, param_map
 from vela.research.template_scan import TemplateProposer
 from vela.research.session import BATCH, final_test, run_session, session_summary
@@ -84,6 +85,11 @@ class ParamRange(BaseModel):
 class CodeBody(BaseModel):
     """Parametreleri okunacak kod (G-830)."""
     code: str = Field(max_length=MAX_CODE)
+
+
+class RangesBody(BaseModel):
+    """Adım önerisi istenen aralıklar (G-904)."""
+    ranges: dict[str, ParamRange] = Field(min_length=1, max_length=20)
 
 
 class ResearchStart(BaseModel):
@@ -255,6 +261,14 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
         """G-906: sayfanın sınırları ve süre tahmini sunucudakiyle aynı yerden."""
         return {"max_values": param_grid.MAX_VALUES, "max_combos": param_grid.MAX_COMBOS,
                 **param_grid.estimate_rates(store.last_pace(results_db, param_grid.SOURCE))}
+
+    @app.post("/api/research/param-steps")
+    def research_param_steps(body: RangesBody) -> dict:
+        """G-904: sınırı aşan aralıklar için sığan en küçük adımlar. Geçersiz aralık → 400."""
+        try:
+            return {"steps": oner_adim({key: value.model_dump() for key, value in body.ranges.items()})}
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from None
 
     @app.get("/api/research/active")
     def research_active() -> dict | None:

@@ -285,7 +285,7 @@ def test_estimate_follows_the_ranges_and_symbols_and_big_search_warns(app):
     assert count > 1
     assert app.page.inner_text("#parametre-sure") == f"Tahmini süre: yaklaşık {round(2000 * (0.6 + count * 0.004) / 60)} dk"
     app.page.fill('tr[data-param="yavas"] input[data-alan="stop"]', "76")  # 200 × 26 = 5.200
-    assert "en çok 5000" in app.page.inner_text("#parametre-sayi") and app.page.is_disabled("#parametre-baslat")
+    assert "en çok 5.000" in app.page.inner_text("#parametre-sayi") and app.page.is_disabled("#parametre-baslat")
     assert app.page.inner_text("#parametre-sure") == ""
     app.page.fill('tr[data-param="yavas"] input[data-alan="stop"]', "51")
     app.page.fill('tr[data-param="hizli"] input[data-alan="stop"]', "10")
@@ -382,4 +382,47 @@ def test_huge_result_draws_the_best_rows_first_and_opens_the_full_report(app):
     app.page.wait_for_selector("#aday-kodu")
     assert app.page.locator("#aday-detay canvas").count() > 0  # sermaye eğrisi tam sonuçtan
     assert "600 adayın 500 tanesi gösteriliyor" in app.page.inner_text("#aday-tablosu")
+    assert app.problems == []
+
+
+# --- G-904: sınır aşılınca neden ve adım önerisi -------------------------------------------------------------------------
+
+THREE_CODE = ('@strateji(ad="Üç sayı", parametreler={"hizli": 10, "yavas": 50, "esik": 1})\n'
+              'def uc(f, g, p):\n    return g.sma(p.hizli) > g.sma(p.yavas) * p.esik, g.sma(p.hizli) < g.sma(p.yavas)\n')
+
+
+def test_exceeded_limits_say_why_and_one_click_suggests_the_steps(app):
+    from vela.research.param_grid import MAX_COMBOS, MAX_VALUES
+
+    def tr(value):
+        return f"{value:,}".replace(",", ".")
+
+    app.open()
+    save_strategy(app, THREE_CODE)
+    count = 2 * MAX_VALUES
+    fill_ranges(app, "Üç sayı", {name: ("1", str(count), "1") for name in ("hizli", "yavas", "esik")})
+    cells = app.page.locator("#parametre-araliklar .deger-sayisi")
+    assert cells.nth(0).inner_text() == f"hizli: {tr(count)} değer, en çok {tr(MAX_VALUES)}. Adım en az 2 olmalı"
+    assert app.page.inner_text("#parametre-sayi") == f"Toplam {tr(count ** 3)} kombinasyon, en çok {tr(MAX_COMBOS)}."
+    assert app.page.is_disabled("#parametre-baslat")
+    suggest = app.page.locator("#parametre-adim-oner")
+    suggest.click()
+    app._wait("() => !document.getElementById('parametre-baslat').disabled", None, 5_000, "Öneri aramayı açmadı")
+    assert suggest.is_hidden()
+    total = 1
+    for text in cells.all_inner_texts():
+        total *= int(text)  # sınır içinde sadece sayı yazar, mesaj yok
+    assert 1 < total <= MAX_COMBOS and f"Kombinasyon: {total} " in app.page.inner_text("#parametre-sayi")
+    # Toplam sığsa da tek parametre sınırı aşabilir.
+    for name in ("yavas", "esik"):
+        app.page.uncheck(f'tr[data-param="{name}"] input[data-alan="dene"]')
+    for field, value in (("start", "10"), ("stop", "1000"), ("step", "1")):
+        app.page.fill(f'tr[data-param="hizli"] input[data-alan="{field}"]', value)
+    assert app.page.inner_text("#parametre-sayi") == f"Bir parametre en çok {tr(MAX_VALUES)} değer alabilir."
+    suggest.click()
+    app._wait("() => !document.getElementById('parametre-baslat').disabled", None, 5_000, "Öneri aramayı açmadı")
+    assert app.page.input_value('tr[data-param="hizli"] input[data-alan="step"]') == "5" and cells.nth(0).inner_text() == "199"
+    # Geçersiz aralıkta öneri yok: önce aralık düzeltilmeli.
+    app.page.fill('tr[data-param="hizli"] input[data-alan="step"]', "0")
+    assert suggest.is_hidden() and "sıfırdan büyük" in app.page.inner_text("#parametre-sayi")
     assert app.problems == []

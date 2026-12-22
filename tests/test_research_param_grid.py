@@ -3,7 +3,7 @@
 import pytest
 
 from vela.research.param_grid import (
-    BASE_SECONDS, MAX_COMBOS, MAX_VALUES, SYMBOL_SECONDS, code_params, estimate_rates, grid_codes, range_values, with_params)
+    BASE_SECONDS, MAX_COMBOS, MAX_VALUES, SYMBOL_SECONDS, code_params, estimate_rates, grid_codes, oner_adim, range_values, with_params)
 
 CODE = ('# Fikrim: iki ortalama\n'
         '@strateji(ad="Kesişim", parametreler={"hizli": 20, "yavas": 100,  # yorum kalır\n'
@@ -82,3 +82,40 @@ def test_estimate_uses_the_measured_constants_until_this_computer_has_a_search()
     slow = estimate_rates({"seconds": 3 * expected, "symbols": 10})
     assert slow["base_seconds"] == pytest.approx(3 * BASE_SECONDS)
     assert slow["symbol_seconds"] == pytest.approx(3 * SYMBOL_SECONDS)
+
+
+# --- G-904: sınırı aşan aralığa adım önerisi -----------------------------------------------------------------------------
+
+def total_of(ranges, steps):
+    total = 1
+    for name, spec in ranges.items():
+        total *= len(range_values(spec["start"], spec["stop"], steps[name]))
+    return total
+
+
+def test_suggested_step_is_the_smallest_that_fits_one_parameter():
+    assert oner_adim({"hizli": {"start": 10, "stop": 1000, "step": 1}}) == {"hizli": 5}  # 991 değer → 199
+    # Sınırı aşmayan parametrenin adımı değişmez.
+    ranges = {"hizli": {"start": 1, "stop": MAX_VALUES + 1, "step": 1}, "yavas": {"start": 10, "stop": 30, "step": 10}}
+    assert oner_adim(ranges) == {"hizli": 2, "yavas": 10}
+    fine = {"n": {"start": 0.1, "stop": 0.5, "step": 0.1}}
+    assert oner_adim(fine) == {"n": 0.1}
+
+
+def test_suggested_steps_share_the_total_limit_and_no_smaller_step_fits():
+    ranges = {name: {"start": 1, "stop": 400, "step": 1} for name in ("a", "b", "c")}
+    steps = oner_adim(ranges)
+    assert total_of(ranges, steps) <= MAX_COMBOS
+    counts = [len(range_values(1, 400, step)) for step in steps.values()]
+    assert max(counts) - min(counts) <= 2  # dengeli: bir parametre tek başına seyreltilmez
+    for name in ranges:
+        assert total_of(ranges, {**steps, name: steps[name] - 1}) > MAX_COMBOS, name
+    mixed = {"a": {"start": 0, "stop": 1, "step": 0.001}, "b": {"start": -500, "stop": 500, "step": 1},
+             "c": {"start": 1, "stop": 3, "step": 1}}
+    steps = oner_adim(mixed)
+    assert total_of(mixed, steps) <= MAX_COMBOS and steps["c"] == 1
+
+
+def test_suggestion_refuses_an_invalid_range():
+    with pytest.raises(ValueError, match="n: Adım"):
+        oner_adim({"n": {"start": 1, "stop": 5, "step": 0}})
