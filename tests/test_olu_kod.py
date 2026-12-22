@@ -21,8 +21,6 @@ SRC = ROOT / "src"
 
 # Modül adı ya da "modül:ad" → neden. Boş kalması hedeflenir.
 IZINLI = {
-    # G-970: kullanıcının strateji kodunda yazılır (f.dun.close, g.dun.sma); hazır örnekler JS dosyasındadır.
-    "vela.strategies.python_strategy:dun": "strateji kodunda kullanılan ad",
     # Nedensellik motoru başka bir çalışmada geliştiriliyor; bağlanınca kullanılacak.
     "vela.causal.step:run_step": "nedensellik adım adım çalıştırıcı (geliştiriliyor)",
     "vela.causal.sharp:known_causes": "nedensellik bilinen nedenler (geliştiriliyor)",

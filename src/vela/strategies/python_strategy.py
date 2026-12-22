@@ -140,7 +140,7 @@ class OpenF:
     @property
     def open(self): return self._df["open"]
     @property
-    def dun(self): return ProxyF(self._df, 1)
+    def dun(self): return ProxyF(self._df).dun
 
     def __getattr__(self, name: str):
         if name in ("high", "low", "close", "volume", "raw_close", "haftalik", "aylik"):
@@ -155,7 +155,7 @@ class OpenG:
         self._prices = prices
 
     @property
-    def dun(self): return ProxyG(self._prices, lag=1)
+    def dun(self): return ProxyG(self._prices).dun
 
     def __getattr__(self, name: str):
         if name.startswith("_"):
