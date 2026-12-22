@@ -46,13 +46,13 @@ def test_research_runs_and_shows_candidates_and_details(app):
     rows = app.page.locator("#aday-tablosu tbody tr[data-aday]")  # karşılaştırma satırları (G-123) ayrı sayılır
     assert rows.count() == 3
     header = app.page.inner_text("#aday-tablosu thead")
-    for text in ("Aday strateji", "Sharpe", "Al-tut'a fark", "Kayan pencere", "Deflated Sharpe", "Karar"):
+    for text in ("Aday strateji", "Sharpe", "Al-tut'a fark", "Kayan pencere", "Şans olasılığı", "Karar"):
         assert text in header
 
     select_row(app, "Ortalama üstü")
     detail = app.page.inner_text("#aday-detay")
     assert "@strateji" in app.page.inner_text("#aday-kodu")
-    for text in ("Geleceğe bakma testi geçti", "Kayan pencere", "Deflated Sharpe", "deneme", "Final dönem"):
+    for text in ("Geleceğe bakma testi geçti", "Kayan pencere", "Şansla çıkma olasılığı", "Aynı piyasa riskindeki al-tut", "deneme", "Final dönem"):
         assert text in detail, text
     app.page.wait_for_selector("#aday-grafigi canvas")
     assert app.problems == []
@@ -192,8 +192,7 @@ def add_failed_candidate(route):
     data = response.json()
     if isinstance(data, dict) and data.get("candidates"):
         data["candidates"].insert(0, {**data["candidates"][0], "id": 99_999, "name": None, "error": "SyntaxError",
-                                      "result": None, "deflated_sharpe": None, "decision": "hata",
-                                      "alt_deflated_sharpe": None, "alt_decision": None})
+                                      "result": None, "chance_p": None, "edge": None, "decision": "hata"})
     route.fulfill(response=response, json=data)
 
 

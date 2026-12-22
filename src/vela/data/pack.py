@@ -139,7 +139,7 @@ def write(pack_dir: str | Path, prices: dict[str, pd.DataFrame], today: pd.Times
           spliced: list[str] | None = None) -> tuple[dict, list[str]]:
     """Paketi yazar: (içerik listesi, yazılan dosyalar). İçeriği önceki listedekiyle aynı dosya yazılmaz.
 
-    `spliced`: eski günleri ikinci kaynaktan gelen semboller (G-960); listeye yazılır, program önbelleğini yeniler."""
+    `spliced`: eski günleri ikinci kaynaktan gelen semboller (G-990); listeye yazılır, program önbelleğini yeniler."""
     pack_dir = Path(pack_dir)
     pack_dir.mkdir(parents=True, exist_ok=True)
     old = read_manifest(pack_dir)["files"]

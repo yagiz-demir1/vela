@@ -103,7 +103,7 @@ def _read_coverage(meta_path: Path, cached: pd.DataFrame) -> tuple[pd.Timestamp,
 
 
 def _read_spliced(meta_path: Path) -> bool:
-    """Önbellek, paketteki eski günler ikinci kaynaktan geldikten sonra mı yazıldı (G-960)?"""
+    """Önbellek, paketteki eski günler ikinci kaynaktan geldikten sonra mı yazıldı (G-990)?"""
     return meta_path.exists() and bool(json.loads(meta_path.read_text(encoding="utf-8")).get("spliced"))
 
 
@@ -213,7 +213,7 @@ def load_prices(
     coverage = _read_coverage(meta_path, cached)
     if not cached["close"].notna().any():  # eksi fiyat (Nisan 2020 petrol) gerçek veridir, boş sayılmaz
         coverage = None  # G-909: boş önbellek "bu aralık indirildi" demek değildir (eski sürüm ağ hatasında yazıyordu)
-    # G-960: paketteki eski BIST günleri ikinci kaynaktan; önbellek ondan önce yazıldıysa (Yahoo'nun bozuk günleri)
+    # G-990: paketteki eski BIST günleri ikinci kaynaktan; önbellek ondan önce yazıldıysa (Yahoo'nun bozuk günleri)
     # bir kez yenilenir. Ölçek karşılaştırması bunu göremez: son günler aynıdır.
     spliced = source is None and pack_sync.is_spliced(ticker)
     outdated = spliced and not _read_spliced(meta_path)

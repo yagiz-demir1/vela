@@ -1,4 +1,4 @@
-"""BIST hisselerinin eski fiyatları İş Yatırım'dan (G-960); ağ yok, sahte kaynak."""
+"""BIST hisselerinin eski fiyatları İş Yatırım'dan (G-990); ağ yok, sahte kaynak."""
 
 import json
 

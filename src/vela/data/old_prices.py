@@ -1,4 +1,4 @@
-"""BIST hisselerinin eski fiyatları İş Yatırım'dan (G-960): Yahoo'nun eski BIST fiyatları bozuk.
+"""BIST hisselerinin eski fiyatları İş Yatırım'dan (G-990): Yahoo'nun eski BIST fiyatları bozuk.
 
 Ölçüm (22.12.2026, 100 hisse): Yahoo'da 23 hissenin düzeltilmiş kapanışı 2004'e kadar sıfır ya da eksi; 2000–2009'da
 hisselerin ortalama günlük getirisi BIST 100 ile 0,26–0,82 korelasyonlu (sonra 0,91–0,96). İş Yatırım'ın aynı

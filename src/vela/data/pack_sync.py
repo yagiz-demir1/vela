@@ -224,7 +224,7 @@ def stored(symbol: str, pack_dir: str | Path | None = None) -> pd.DataFrame:
 
 
 def is_spliced(symbol: str, pack_dir: str | Path | None = None) -> bool:
-    """Paketteki eski günleri ikinci kaynaktan mı (G-960)?"""
+    """Paketteki eski günleri ikinci kaynaktan mı (G-990)?"""
     return symbol in pack.read_manifest(pack_dir or default_dir()).get("spliced", [])
 
 
@@ -256,7 +256,7 @@ def pack_first(fetch: Callable[[str, str, str], pd.DataFrame], pack_dir: str | P
                 fresh = fetch(ticker, start, end)  # paketten sonra düzeltme değişmiş: hepsi kaynaktan
                 if not is_spliced(ticker, pack_dir):
                     return fresh
-                # G-960: Yahoo'nun eski BIST günleri bozuk; o günler paketten, yeni ölçekte kalır.
+                # G-990: Yahoo'nun eski BIST günleri bozuk; o günler paketten, yeni ölçekte kalır.
                 joined = old_prices.splice(_normalize(fresh), data)
                 return joined[joined.index >= first]
         newer = tail[(tail.index > final) & (tail.index >= first) & (tail.index < last)]

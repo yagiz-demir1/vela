@@ -12,7 +12,7 @@ dayanır; program tek tek indirmek zorunda kalmaz.
   düzeltilmiş fiyatlar (programdaki `loader` ile aynı kaynak ve ayar). Temizlenmemiş: temizliği okuyan yapar.
 - `paket/`: programın indireceği veri paketi (`vela.data.pack`, G-620): yıl yıl ham fiyatlar, düzeltme çarpanları ve
   içerik listesi. Sadece içeriği değişen dosyalar yazılır.
-- `eski-fiyat.parquet` (varsa okunur, G-960): paket ve hizalı tablodaki BIST hisselerinin eski günleri buradandır.
+- `eski-fiyat.parquet` (varsa okunur, G-990): paket ve hizalı tablodaki BIST hisselerinin eski günleri buradandır.
 - `ozet.json`: her sembolün durumu, satır sayısı, ilk ve son günü, eskiyip eskimediği ve veri kalitesi notları
   (`vela.data.quality.clean_prices`). Veri uyarı paneli ve iş akışı özeti bunu okur.
 - `hizali.parquet`: her iş günü için o gün bilinen değerler (`vela.data.panel`, 2. parça).
@@ -222,7 +222,7 @@ def run(out_dir: str | Path, symbols: Iterable[str], fetch: Fetch | None = None,
 
     prices = {symbol: df for symbol, df, _, _ in results}
     write_prices(out_dir / PRICES_FILE, prices)
-    # G-960: saklanan dosya Yahoo'nun verdiği gibi kalır (geçmiş değişti mi karşılaştırması ona dayanır).
+    # G-990: saklanan dosya Yahoo'nun verdiği gibi kalır (geçmiş değişti mi karşılaştırması ona dayanır).
     used, spliced = old_prices.apply(prices, old_prices.read(out_dir / old_prices.HISTORY_FILE))
     pack_info = _write_pack(out_dir / pack.PACK_DIR, used, today, spliced)
     per_symbol = {symbol: _symbol_summary(used[symbol], status, note, today) for symbol, _, status, note in results}
@@ -278,7 +278,7 @@ def report(summary: dict) -> str:
                      f"Veri paketi: {info['files']} dosya, {info['bytes'] / 1e6:.1f} MB; bu gece değişen: "
                      + (", ".join(info["written"]) or "yok"))
     if summary.get("eski_fiyat"):
-        lines.append(f"Eski fiyat İş Yatırım'dan (G-960): {len(summary['eski_fiyat'])} hisse")
+        lines.append(f"Eski fiyat İş Yatırım'dan (G-990): {len(summary['eski_fiyat'])} hisse")
     noted = [s for s, info in summary["symbols"].items() if info["quality"]]
     lines.append(f"Kalite notu olan sembol: {len(noted)}")
     if "panel" in summary:

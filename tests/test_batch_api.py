@@ -205,3 +205,21 @@ def test_batch_cross_summary_on_request(make):
     assert cross["discovery"]["tested"] == 1
     assert cross["verdict"] == "az"  # 5'ten az sembol: hüküm yok
     assert cross["correlation"] is not None and 1 <= cross["effective_n"] <= 2
+
+
+def test_symbols_are_not_dropped_when_yahoo_limit_is_reached(make, monkeypatch):
+    """G-915: paketsiz bilgisayarda sınır dolunca toplu test bekler; ön indirmenin bütün işçileri aynı süreyi kullanır."""
+    from vela.data import yahoo_errors
+    from vela.web import universe
+
+    now = [1000.0]
+    monkeypatch.setattr(yahoo_errors, "gate", yahoo_errors.LimitGate(clock=lambda: now[0]))
+    deadlines = []
+
+    def watched(ticker, start, end):
+        deadlines.append(yahoo_errors.deadline())
+        return source(ticker, start, end)
+
+    client, _, _ = make(watched)
+    assert post(client).status_code == 200
+    assert len(deadlines) > 1 and set(deadlines) == {now[0] + universe.LIMIT_WAIT_SECONDS}
