@@ -569,3 +569,4 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
 - 2026-12-22 · G-895 Üstteki listeleri seçme · Üstte varsayılan altı liste durur; diğerleri "⋯" menüsünde. "Listeleri düzenle" ile hangilerinin üstte duracağı ve sırası seçilir (`vela.listeSekmeleri`).
 - 2026-12-22 · G-896 Strateji paneli alçaldı · Panel 290 yerine 230 px açılır, üst kenarından sürüklenir ya da ↑/↓ ile boyutlanır (`vela.altPanelYuksekligi`), çift tık varsayılana döner.
 - 2026-12-22 · G-898 Grafiği gizle · Strateji çubuğundaki ⤢ düğmesi grafiği gizler, panel bütün yüksekliği kullanır; aynı düğme ya da Esc geri getirir, seçim saklanmaz.
+- 2026-12-22 · G-903 Yapay zekaya özel ayarlar yalnız "Yapay zekayla" kaynağında · Aday / istek, yapay zeka notu ve model satırları öbür kaynaklarda gizli; kalıp kaynağı per_request'ten bağımsız.

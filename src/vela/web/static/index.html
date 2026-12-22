@@ -500,7 +500,11 @@
       </div>
       <textarea id="arastirma-kodu" class="kod-alani arastirma-kodu" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Kendi strateji kodun"></textarea>
     </div>
-    <p id="arastirma-amac-notu" class="soluk-not">Yapay zeka senin isteğine göre al-sat stratejisi yazar; Adiutorius onu geçmiş veride test edip al-tut'la karşılaştırır. "A olunca B olur mu?" gibi neden-sonuç soruları için İlişki istatistiği sayfasını kullan.</p>
+    <p id="arastirma-amac-notu" class="soluk-not">
+      <span data-kaynak-notu="gemini">Yapay zeka senin isteğine göre al-sat stratejisi yazar; Adiutorius onu geçmiş veride test edip al-tut'la karşılaştırır. "A olunca B olur mu?" gibi neden-sonuç soruları için İlişki istatistiği sayfasını kullan.</span>
+      <span data-kaynak-notu="sablon" hidden>Hazır strateji kalıplarının parametreleri denenir; model çağrılmaz.</span>
+      <span data-kaynak-notu="kendi" hidden>Yazdığın tek strateji test edilir; model çağrılmaz.</span>
+    </p>
     <div id="arastirma-durum" class="durum-satiri" role="status" data-durum="bos"></div>
     <div id="anahtar-uyarisi" class="soluk-not" hidden></div>
   </div>

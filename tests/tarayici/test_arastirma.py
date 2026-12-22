@@ -392,7 +392,7 @@ def test_template_source_runs_without_key_labels_candidates_and_is_remembered(ap
               None, RESEARCH_TIMEOUT, "Şablon taraması bitmedi")
     status = app.page.inner_text("#arastirma-durum")
     assert app.page.get_attribute("#arastirma-durum", "data-durum") == "bitti", status
-    assert "kalıplarla backtest" in status and "Model istekleri: 0 · tahmini ≈ 0,00 ¢" in status
+    assert "Kaynak: kalıplarla backtest" in status and "Model" not in status  # G-903: model çağrılmaz
     labels = app.page.locator("#aday-tablosu tbody tr[data-aday] .kaynak-etiketi").all_inner_texts()
     assert labels == ["Şablon"] * 3
 

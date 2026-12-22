@@ -411,7 +411,7 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 /* Araştırma ayarları açılır menüsü (G-901) */
 .arastirma-ayarlar-kapsayici { position: relative; display: inline-flex; }
 #arastirma-ayarlar {
-  position: absolute; top: calc(100% + 4px); left: 0; z-index: 100;
+  position: absolute; top: calc(100% + 4px); right: 0; z-index: 100;
   background: var(--panel); border: 1px solid var(--kenar); border-radius: 6px;
   box-shadow: var(--golge); padding: 12px 14px;
   display: flex; flex-direction: column; gap: 10px; min-width: 260px; font-size: 12px;

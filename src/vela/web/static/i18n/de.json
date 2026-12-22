@@ -342,6 +342,8 @@
     "Strateji fikri isteği": "Anfrage für Strategieideen",
     "ör. BIST30'da trendi takip eden, düşüşte nakde geçen stratejiler bul": "z. B. finde Strategien für den BIST30, die dem Trend folgen und bei Rückgängen in Cash gehen",
     "Fikir üret ve test et": "Ideen erzeugen und testen",
+    "Hazır strateji kalıplarının parametreleri denenir; model çağrılmaz.": "Die Parameter fertiger Strategiemuster werden ausprobiert; kein Modell wird aufgerufen.",
+    "Yazdığın tek strateji test edilir; model çağrılmaz.": "Die eine von dir geschriebene Strategie wird getestet; kein Modell wird aufgerufen.",
     "Yapay zeka senin isteğine göre al-sat stratejisi yazar; Adiutorius onu geçmiş veride test edip al-tut'la karşılaştırır. \"A olunca B olur mu?\" gibi neden-sonuç soruları için İlişki istatistiği sayfasını kullan.": "Die KI schreibt aus deiner Anfrage eine Kauf-/Verkaufsstrategie; Adiutorius testet sie mit historischen Daten und vergleicht sie mit Buy & Hold. Für Ursache-Wirkungs-Fragen wie „Wenn A eintritt, folgt dann B?“ nutze die Seite Zusammenhangsstatistik.",
     "Durdur": "Stopp",
     "Evren": "Universum",
