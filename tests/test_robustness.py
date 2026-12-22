@@ -4,14 +4,9 @@ Aşırı uyumun en net belirtisi: en iyi ayar tek bir sivri tepe, bir adım yan�
 Skor, en iyinin komşularının en iyinin Sharpe'ını ne kadar koruduğudur.
 """
 
-import numpy as np
-import pandas as pd
 import pytest
-from fastapi.testclient import TestClient
 
-from vela.results.db import count_trials
 from vela.validation.robustness import robustness_map
-from vela.web.app import create_app
 
 
 def combos_from(grid, sharpe_of):
@@ -178,32 +173,3 @@ def test_no_working_combination_returns_none():
     grid = {"n": [1, 2]}
     assert robustness_map(combos_from(grid, lambda p: None), grid) is None
 
-
-# --- tarama yolu --------------------------------------------------------------------------------------
-
-def source(ticker, start, end):
-    rng = np.random.default_rng(sum(map(ord, ticker)))
-    index = pd.bdate_range("2016-01-01", "2025-12-31", name="date")
-    close = 100 * np.exp(np.cumsum(rng.normal(0.0003, 0.012, len(index))))
-    return pd.DataFrame({"open": close, "high": close * 1.005, "low": close * 0.995, "close": close,
-                         "volume": 1000.0}, index=index)
-
-
-CODE = '@strateji(ad="Ortalama üstü", parametreler={"n": 20})\ndef o(f, g, p):\n    return f.close > g.sma(p.n), f.close < g.sma(p.n)\n'
-OWN = {"Origin": "http://127.0.0.1:8000"}
-
-
-def test_sweep_route_returns_robustness_and_counts_every_combination_as_a_trial(tmp_path):
-    database = str(tmp_path / "s.sqlite")
-    client = TestClient(create_app(source=source, store_root=tmp_path / "depo", results_db=database),
-                        base_url="http://127.0.0.1:8000")
-    response = client.post("/api/strategy/sweep", headers=OWN,
-                           json={"code": CODE, "symbol": "GC=F", "grid": {"n": [10, 20, 30, 40, 50]}})
-    assert response.status_code == 200, response.text
-    body = response.json()
-    robust = body["robustness"]
-    assert robust["best"]["params"] == body["best"]["params"]
-    assert robust["best"]["sharpe"] == pytest.approx(body["best"]["sharpe"])
-    assert robust["score"] is None or 0 <= robust["score"] <= 100
-    assert robust["heatmaps"][0]["x"] == "n" and robust["heatmaps"][0]["x_values"] == [10, 20, 30, 40, 50]
-    assert count_trials(database, "gelistirme", source="ekran") == 5 == body["trials"]

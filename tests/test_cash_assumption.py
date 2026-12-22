@@ -146,27 +146,6 @@ def test_batch_notes_missing_data_once(client):
     assert result["summary"]["portfolio"]["real_total_return"] is None
 
 
-def test_sweep_uses_cash_and_reports_real_return(client):
-    write_rates(TRY=40.0)
-    write_inflation()
-
-    def sweep(cash):
-        body = {"code": MA, "symbol": "GARAN.IS", "grid": {"n": [10, 50]}, "cost_bps": 10,
-                "assumptions": {"execution": "close", "cash": cash}}
-        response = client.post("/api/strategy/sweep", json=body, headers=OWN)
-        assert response.status_code == 200, response.text
-        return response.json()
-
-    plain, rate = sweep("none"), sweep("rate")
-    assert rate["benchmark"]["sharpe"] < plain["benchmark"]["sharpe"]                    # Sharpe faize göre
-    assert rate["benchmark"]["total_return"] == pytest.approx(plain["benchmark"]["total_return"])
-    assert rate["best"]["total_return"] > plain["best"]["total_return"]                  # boştaki para faiz kazandı
-    real = rate["real"]
-    assert real["series"] == "tufe_tr"
-    assert real["best_total_return"] == pytest.approx((1 + rate["best"]["total_return"]) / (1 + real["inflation"]) - 1)
-    assert real["benchmark_total_return"] == pytest.approx((1 + rate["benchmark"]["total_return"]) / (1 + real["inflation"]) - 1)
-
-
 def test_history_keeps_real_return_and_excess_statistics(client):
     write_rates(TRY=40.0)
     write_inflation()

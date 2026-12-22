@@ -566,88 +566,6 @@ def run_strategy_code_many(
     return {key: msg[key] for key in ("name", "params", "direction", "timing", "positions", "errors", "lookahead")}
 
 
-def _worker_grid(conn, code: str, prices: pd.DataFrame, combos: list, memory_mb: Optional[int]) -> None:
-    """Ayrı süreçte: kod bir kez derlenir, her parametre kombinasyonunda pozisyon hesaplanır (G-112)."""
-    try:
-        import numpy as np  # noqa: F401
-        import pandas as pd  # noqa: F401
-        import vela.indicators.builtin  # noqa: F401
-        from vela.strategies.python_strategy import compile_strategy, lookahead_dates
-
-        _apply_memory_limit(memory_mb)
-        strat = compile_strategy(code)
-        prices = strat.prepared(prices)
-        known = sorted(strat.params)
-        for combo in combos:
-            unknown = sorted(set(combo) - set(known))
-            if unknown:
-                defined = ", ".join(known) if known else "yok"
-                raise ValueError(f"Stratejide {', '.join(repr(name) for name in unknown)} adında parametre yok; "
-                                 f"tanımlı parametreler: {defined}.")
-        results, first_ok = [], None
-        for combo in combos:
-            effective = {**strat.params, **combo}
-            try:
-                positions = strat.positions(prices, **combo)
-            except MemoryError:
-                raise
-            except Exception as exc:  # o kombinasyonun hatası (ör. pencere 0); diğerleri sürer
-                if _error_text(exc)[1]:  # G-908: strateji hatasına sarılmış bellek hatası
-                    raise
-                results.append({"params": effective, "positions": None, "error": str(exc) or type(exc).__name__})
-                continue
-            results.append({"params": effective, "positions": positions, "error": None})
-            if first_ok is None:
-                first_ok = combo
-        if first_ok is None:
-            first = results[0]["error"] if results else "kombinasyon yok"
-            raise ValueError(f"Strateji hiçbir kombinasyonda çalışmadı: {first}")
-        conn.send({"ok": True, "name": strat.name, "direction": strat.direction, "timing": strat.timing, "params": dict(strat.params),
-                   "results": results, "lookahead": lookahead_dates(strat, prices, **first_ok)})
-    except BaseException as exc:
-        message, is_memory = _error_text(exc)
-        try:
-            conn.send({"ok": False, "error": message, "is_memory": is_memory})
-        except Exception:
-            pass
-    finally:
-        try:
-            conn.close()
-        except Exception:
-            pass
-
-
-def run_strategy_code_grid(
-    code: str,
-    prices: pd.DataFrame,
-    combos: list[Dict[str, Any]],
-    timeout: Optional[float] = None,
-    memory_mb: int = 2048,
-) -> dict[str, Any]:
-    """Strateji kodunu tek alt süreçte bir sembolde, birden çok parametre kombinasyonuyla çalıştırır (G-112).
-
-    combos: `[{"hizli": 10, "yavas": 50}, ...]`; her sözlük stratejinin `parametreler`inden bazılarını değiştirir.
-    Döner:
-    - `name`, `direction`, `params` (stratejinin varsayılan parametreleri);
-    - `results`: combos ile aynı sırada `{"params": geçerli parametreler, "positions": seri | None, "error": metin | None}`
-      (bir kombinasyon hata verirse `positions` None olur, diğerleri sürer);
-    - `lookahead`: ilk çalışan kombinasyonda geleceğe bakan günler.
-    Zaman sınırı verilmezse 10 sn + kombinasyon başına 1 sn. ValueError: izin verilmeyen ya da derlenmeyen kod,
-    boş liste, stratejide olmayan parametre adı, hiçbir kombinasyonun çalışmaması, zaman ya da bellek sınırı.
-    """
-    check_code(code)
-    if not combos:
-        raise ValueError("En az bir parametre kombinasyonu gerekli.")
-    if timeout is None:
-        timeout = 10.0 + 1.0 * len(combos)
-    msg = _run_in_subprocess(_worker_grid, (code, prices, list(combos), memory_mb), timeout)
-    if not msg.get("ok"):
-        raise ValueError(msg.get("error", "Bilinmeyen strateji hatası"))
-    _check_timing(msg, CLOSE_ONLY)
-    return {key: msg[key] for key in ("name", "direction", "params", "results", "lookahead")}
-
-
-
 def _worker_indicator(conn, code: str, prices: pd.DataFrame, params: Optional[Dict[str, Any]],
                       memory_mb: Optional[int], check_lookahead: bool) -> None:
     """Ayrı süreçte: kullanıcının göstergesi (G-132 `compile_indicator`) derlenir ve hesaplanır (06.12)."""
@@ -698,4 +616,4 @@ def run_indicator_code(
 
 
 # Hazır sürecin çalıştırabileceği işler (adla gönderilir; süreç kendi modülünden bulur).
-_JOBS = {job.__name__: job for job in (_worker, _worker_many, _worker_grid, _worker_indicator)}
+_JOBS = {job.__name__: job for job in (_worker, _worker_many, _worker_indicator)}

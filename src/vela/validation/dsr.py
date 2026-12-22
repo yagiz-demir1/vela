@@ -2,7 +2,6 @@
 
 import math
 from statistics import NormalDist
-import pandas as pd
 
 
 def probabilistic_sharpe(sr: float, sr_star: float, n: int, skew: float, kurt: float) -> float:
@@ -40,18 +39,3 @@ def expected_max_sharpe(n_trials: int, var_sr: float) -> float:
     inv2 = nd.inv_cdf(1.0 - 1.0 / (n_trials * math.e))
     
     return math.sqrt(var_sr) * ((1.0 - euler_gamma) * inv1 + euler_gamma * inv2)
-
-
-def deflated_sharpe(returns: pd.Series, n_trials: int, var_sr: float) -> float:
-    '''Getiri serisinden Deflated Sharpe Ratio (DSR) hesaplar.'''
-    returns_clean = returns.dropna()
-    if len(returns_clean) < 3:
-        return 0.0
-    
-    sr = float(returns_clean.mean() / returns_clean.std())
-    skew = float(returns_clean.skew())
-    kurt = float(returns_clean.kurt() + 3.0)
-    n = len(returns_clean)
-    
-    sr_star = expected_max_sharpe(n_trials, var_sr)
-    return probabilistic_sharpe(sr, sr_star, n, skew, kurt)

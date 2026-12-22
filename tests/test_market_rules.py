@@ -156,20 +156,6 @@ def test_batch_rows_use_market_rules(client):
     assert any("açığa satış" in note for note in result["notes"])
 
 
-def test_sweep_uses_market_rules(client):
-    body = {"code": LONG, "symbol": "GARAN.IS", "grid": {"n": [20]}, "cost_bps": 10,
-            "assumptions": {"costs": "market"}}
-    response = client.post("/api/strategy/sweep", json=body, headers=OWN)
-    assert response.status_code == 200, response.text
-    assert response.json()["best"]["sharpe"] == pytest.approx(expected_sharpe("GARAN.IS", LONG, 20.0))
-
-    body = {"code": SHORT, "symbol": "GARAN.IS", "grid": {"n": [20]}, "cost_bps": 10,
-            "assumptions": {"shorts": "market"}}
-    response = client.post("/api/strategy/sweep", json=body, headers=OWN)
-    assert response.status_code == 200, response.text
-    assert response.json()["best"]["trades"] == 0
-
-
 def test_portfolio_accepts_cost_per_asset():
     from vela.engine.portfolio import run_portfolio
     index = pd.bdate_range("2020-01-01", periods=6)

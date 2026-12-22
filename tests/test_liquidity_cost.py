@@ -13,7 +13,6 @@ from fastapi.testclient import TestClient
 from vela.engine.backtest import run_backtest
 from vela.engine.market_rules import (MAX_SLIPPAGE_BPS, liquidity_slippage, spread_estimate_bps)
 from vela.engine.portfolio import run_portfolio
-from vela.metrics import equity_metrics
 from vela.strategies.python_strategy import compile_strategy, lookahead_dates
 from vela.web.app import create_app
 from vela.web.assumptions import Assumptions, cost_note, effective_cost, portfolio_cost
@@ -170,14 +169,7 @@ def test_single_test_liquidity(client):
     assert liquid["metrics"]["sharpe"] == pytest.approx(single(client, "GARAN.IS", costs="market")["metrics"]["sharpe"])
 
 
-def test_sweep_batch_and_portfolio_accept_liquidity(client):
-    body = {"code": LONG, "symbol": "ASELS.IS", "grid": {"n": [20, 50]}, "cost_bps": 10,
-            "assumptions": {"costs": "liquidity"}}
-    response = client.post("/api/strategy/sweep", json=body, headers=OWN)
-    assert response.status_code == 200, response.text
-    market = client.post("/api/strategy/sweep", json={**body, "assumptions": {"costs": "market"}}, headers=OWN).json()
-    assert response.json()["best"]["sharpe"] < market["best"]["sharpe"]
-
+def test_batch_and_portfolio_accept_liquidity(client):
     body = {"code": LONG, "universe": "BIST30", "cost_bps": 10, "assumptions": {"costs": "liquidity"}}
     response = client.post("/api/strategy/batch", json=body, headers=OWN)
     assert response.status_code == 200, response.text

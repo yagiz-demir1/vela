@@ -6542,3 +6542,14 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Kapsam dışı:** ABD enflasyonunun (cpi_us) yedeği; İlişki istatistiği.
 
 **Örnek girdi → çıktı:** FRED 403 → `EUR.csv` ECB `FM/D.U2.EUR.4F.KR.DFR.LEV` serisiyle güncellenir.
+
+## [x] G-1001: Ekrandan çağrılmayan eski tarama silinsin (6. sadeleştirme ve hız turu, 2. parça)
+
+**Hedef:** Grafik altındaki eski parametre taramasının (G-112, ekranı G-844'te kalktı) sunucu kodu silinir.
+
+**Bitme şartı (test):** `tests/test_olu_kod.py`
+- Sayfanın çağırmadığı `/api` yolu kalmaz; bilerek duranlar nedeniyle `IZINLI_YOLLAR`'dadır.
+
+**Dokunulacak dosyalar:** `web/sweep_api.py`, `validation/code_sweep.py`, `validation/walkforward.py`, `validation/dsr.py`, `strategies/sandbox.py`, testler
+
+**Kapsam dışı:** İleri test karnesi (`/api/karne`, `/api/forward`), ilişki istatistiği yolları.

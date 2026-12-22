@@ -50,13 +50,11 @@ def test_every_kind_of_test_is_recorded(client):
     one = single(client, assumptions={"execution": "next_open"})
     watchlists.save_watchlist("İkili", ["GARAN.IS", "AKBNK.IS"])
     batch = client.post("/api/strategy/batch", headers=OWN, json={"code": MA, "universe": "İkili", "cost_bps": 10}).json()
-    sweep = client.post("/api/strategy/sweep", headers=OWN, json={"code": MA, "symbol": "GARAN.IS", "cost_bps": 10,
-                                                                   "grid": {"n": [10, 20, 40]}}).json()
     rows = client.get("/api/history").json()
-    assert [row["kind"] for row in rows] == ["tarama", "toplu", "tek"]  # en yeni önce
-    assert [row["id"] for row in rows] == [sweep["history_id"], batch["history_id"], one["history_id"]]
+    assert [row["kind"] for row in rows] == ["toplu", "tek"]  # en yeni önce
+    assert [row["id"] for row in rows] == [batch["history_id"], one["history_id"]]
 
-    tek = rows[2]
+    tek = rows[1]
     assert tek["strategy"] == "Ortalama üstü" and tek["target"] == "GARAN.IS" and tek["period"] == "gelistirme"
     assert tek["assumptions"]["execution"] == "next_open" and tek["params"] == {"n": 20} and tek["cost_bps"] == 10
     assert tek["metrics"] == {key: one["metrics"][key] for key in
@@ -65,14 +63,10 @@ def test_every_kind_of_test_is_recorded(client):
     assert tek["start"] == "2016-01-01" and tek["end"] == "2023-12-29"
     assert tek["stats"]["n_days"] > 1000 and "code" not in tek
 
-    toplu = rows[1]
+    toplu = rows[0]
     assert toplu["target"] == "İkili" and toplu["metrics"]["total_return"] == batch["summary"]["portfolio"]["total_return"]
     assert toplu["metrics"]["trades"] == sum(row["trades"] for row in batch["rows"])
     assert toplu["benchmark"] == batch["summary"]["benchmark"]
-
-    tarama = rows[0]
-    assert tarama["params"] == sweep["best"]["params"] and tarama["metrics"]["sharpe"] == sweep["best"]["sharpe"]
-    assert tarama["benchmark"] == {**sweep["benchmark"], "real_total_return": None}  # testte enflasyon verisi yok
 
     full = client.get(f"/api/history/{one['history_id']}").json()
     assert full["code"] == MA
