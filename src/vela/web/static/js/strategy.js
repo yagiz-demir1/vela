@@ -568,6 +568,7 @@ function showComparison(result) {
   $('strateji-monte-carlo').hidden = true;
   showTab('sonuc');
   renderEquityChart();
+  showFinalLooks(); // G-912: finalde karşılaştırılan her strateji bir bakış
 }
 
 // --- Test et -------------------------------------------------------------------
@@ -751,7 +752,9 @@ async function loadSaved() {
 }
 
 // G-912: final seçiliyken şimdiye kadar kaç kez bakıldığı (ekran, toplu test, araştırma); sınır aşılınca uyarı güçlenir.
+let finalLooksRun = 0; // her çağrıda artar: geç gelen eski cevap yeni sayının üstüne yazmaz
 async function showFinalLooks() {
+  const run = ++finalLooksRun;
   const box = $('final-bakis');
   if ($('strateji-donem').value !== 'final') {
     box.hidden = true;
@@ -761,13 +764,13 @@ async function showFinalLooks() {
   try {
     looks = await fetchFinalLooks();
   } catch {
-    box.hidden = true; // sayı okunamadı: üstteki genel uyarı yine görünür
+    if (run === finalLooksRun) box.hidden = true; // sayı okunamadı: üstteki genel uyarı yine görünür
     return;
   }
-  if ($('strateji-donem').value !== 'final') return; // bu arada dönem değişti
+  if (run !== finalLooksRun) return; // bu arada dönem değişti ya da sayı yeniden soruldu
   let text = `Final dönemine şimdiye kadar ${looks.count} kez bakıldı (ekran, toplu test ve araştırma birlikte).`;
   if (looks.count >= looks.limit) {
-    text += ` Bu, ${looks.limit} bakışlık sınırın üstünde: aynı veriye her bakış onu biraz daha "görülmüş" yapar, `
+    text += ` Bu, ${looks.limit} bakışlık sınıra ulaştı: aynı veriye her bakış onu biraz daha "görülmüş" yapar, `
       + 'final sonucu da iyimser çıkabilir. Asıl kontrol, yeni gelen veriyle ileri test.';
   }
   box.textContent = text;

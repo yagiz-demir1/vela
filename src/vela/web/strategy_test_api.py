@@ -74,7 +74,7 @@ class StrategyTest(BaseModel):
 # Strateji testinin dönemleri (G-095): geliştirme (varsayılan) ve final (ayrılmış dönem, G-045).
 PERIODS = ("gelistirme", "final")
 PERIOD_NAMES = {"gelistirme": "geliştirme", "final": "final"}
-# G-912: final dönemine bundan fazla bakıldıysa (ekran, toplu test ve araştırma birlikte) test öncesi uyarı güçlenir.
+# G-912: final dönemine en az bu kadar bakıldıysa (ekran, toplu test ve araştırma birlikte) test öncesi uyarı güçlenir.
 # Ayrılmış veri ancak az bakılırsa "görülmemiş" sayılır; 10, tek tek bakışların gözle izlenebildiği bir sınır.
 FINAL_LOOK_LIMIT = 10
 

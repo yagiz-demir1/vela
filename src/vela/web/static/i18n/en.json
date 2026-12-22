@@ -2872,7 +2872,7 @@
   },
   "patterns": {
     "Final dönemine şimdiye kadar {} kez bakıldı (ekran, toplu test ve araştırma birlikte).": "The final period has been looked at {1} times so far (screen, batch test and research together).",
-    "Final dönemine şimdiye kadar {} kez bakıldı (ekran, toplu test ve araştırma birlikte). Bu, {} bakışlık sınırın üstünde: aynı veriye her bakış onu biraz daha \"görülmüş\" yapar, final sonucu da iyimser çıkabilir. Asıl kontrol, yeni gelen veriyle ileri test.": "The final period has been looked at {1} times so far (screen, batch test and research together). That is above the limit of {2} looks: every look at the same data makes it a little more \"seen\", so the final result can be optimistic too. The real check is a forward test on new data.",
+    "Final dönemine şimdiye kadar {} kez bakıldı (ekran, toplu test ve araştırma birlikte). Bu, {} bakışlık sınıra ulaştı: aynı veriye her bakış onu biraz daha \"görülmüş\" yapar, final sonucu da iyimser çıkabilir. Asıl kontrol, yeni gelen veriyle ileri test.": "The final period has been looked at {1} times so far (screen, batch test and research together). That has reached the limit of {2} looks: every look at the same data makes it a little more \"seen\", so the final result can be optimistic too. The real check is a forward test on new data.",
     "{} endeksi ({})": "{1} index ({2})",
     "Fikirler sadece {} üzerinde test edilir (tek sembol); al-tut da endeksi alıp tutmaktır. Endeks fiyat endeksidir: temettüler dahil değil.": "Ideas are tested only on {1} (single symbol); buy & hold means holding the index. It is a price index: dividends are not included.",
     "{} listesinin endeksi tanımlı değil.": "No index is defined for the {1} list.",
