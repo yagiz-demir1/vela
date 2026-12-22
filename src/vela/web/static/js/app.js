@@ -29,6 +29,7 @@ import { setupListPanel, followSymbol, renderSymbolList } from './list-panel.js'
 import { setupStrategyPanel } from './strategy.js';
 import { setupDrawings } from './drawings.js';
 import { setupChartMaximize } from './chart-maximize.js';
+import { setupPanelHeight } from './panel-height.js';
 import { setupEvents } from './events.js';
 import { setupRegimes } from './regime.js';
 import { setupResearchPage } from './research.js';
@@ -415,6 +416,7 @@ async function start() {
   renderTimeframes();
   setupLogScale();
   setupChartMaximize(); // G-640: grafiği büyüt
+  setupPanelHeight(); // G-896
   chartSettings = setupChartSettings({ onChange: onChartSettings }).get(); // G-340: Grafik ayarları paneli
   setupTabs();
   setupFinancialControls();
