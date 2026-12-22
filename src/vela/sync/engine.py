@@ -57,7 +57,7 @@ class Engine:
             there[row["tur"]] = there.get(row["tur"], 0) + 1
         other = records.linked_user() not in (None, user)
         mine = any(here.get(kind) for kind in OWNED)
-        if (other and (mine or there)) or (mine and any(there.get(kind) for kind in OWNED)):
+        if (other and (any(here.values()) or there)) or (mine and any(there.get(kind) for kind in OWNED)):
             return {"buradaki": here, "hesaptaki": there, "baska_hesap": other}
         return None
 
@@ -92,12 +92,24 @@ class Engine:
     def _sync(self, user: str) -> Result:
         result = Result()
         for _ in range(ROUNDS):
-            self._pull(user, records.last_pulled(), result)
+            self._pull_new(user, result)
             if records.pending_changes().lost:  # dosyası kaybolan kayıtlar aynı sürümle yeniden alınır
                 self._pull(user, 0, result)
             if self._push(user, result):
                 return result
         raise CloudUnreachable("Eşitleme tamamlanamadı: veri başka bir bilgisayarda sürekli değişiyor.")
+
+    def _pull_new(self, user: str, result: Result) -> None:
+        """Son turdan beri değişenler. Son alınan sürüm bulutta hep durur; yoksa bulut eski bir hâline dönmüştür."""
+        last = records.last_pulled()
+        if last:
+            newer = self._pull_rows(user, last - 1, "surum", limit=2)
+            if not newer:
+                records.restart_sync()
+                last = 0
+            elif [row["surum"] for row in newer] == [last]:
+                return
+        self._pull(user, last, result)
 
     def _pull_rows(self, user: str, since: int, columns: str, extra: str = "", limit: int = 0) -> list[dict]:
         rows: list[dict] = []
@@ -121,6 +133,7 @@ class Engine:
         result.alinan += applied["uygulanan"]
         result.cakisan += applied["cakisan"]
         if rows:
+            self._retry_full()
             records.set_last_pulled(max(records.last_pulled(), rows[-1]["surum"]))
 
     def _push(self, user: str, result: Result) -> bool:
@@ -156,14 +169,13 @@ class Engine:
             else:
                 settled = False
                 reset = reset or answer["sonuc"] == "sifirlandi"
-        if reset:  # bulut baştan başlamış (yedekten dönmüş): bu bilgisayarın bildiği sürümler geçersiz
-            records.link(user)
+        if reset:
+            records.restart_sync()
             return False
         if written:
             records.mark_synced(written)
             result.gonderilen += len(written)
-            for key in [key for key, (_, reason) in self._refused.items() if reason == "kayitlar_toplam"]:
-                del self._refused[key]  # yer açılmış olabilir
+            self._retry_full()
             last = records.last_pulled()
             for version in sorted(version for _, version in written):
                 if version != last + 1:
@@ -171,6 +183,10 @@ class Engine:
                 last = version  # kendi yazdığımız: yeniden indirilmesin
             records.set_last_pulled(last)
         return settled
+
+    def _retry_full(self) -> None:
+        """Hesap dolu diye reddedilenler yeniden denenir: yer açılmış olabilir."""
+        self._refused = {key: value for key, value in self._refused.items() if value[1] != "kayitlar_toplam"}
 
 
 def _batches(waiting: list[tuple[Change, str]]) -> list[list[tuple[Change, str]]]:

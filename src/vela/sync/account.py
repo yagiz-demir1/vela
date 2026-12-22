@@ -131,8 +131,11 @@ def _request(path: str, body: dict | None, token: str = "") -> Any:
     headers = {"apikey": _key(), "Content-Type": "application/json"}
     if token:
         headers["Authorization"] = f"Bearer {token}"
-    request = urllib.request.Request(base_url() + path, headers=headers,
-                                     data=None if body is None else json.dumps(body, ensure_ascii=False).encode())
+    data = None
+    if body is not None:
+        # Boşluksuz: sunucu boyutu gelen metinden ölçer. Yarım kalmış emoji gibi geçersiz karakter \udXXX olarak gider.
+        data = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8", "backslashreplace")
+    request = urllib.request.Request(base_url() + path, headers=headers, data=data)
     try:
         with _opener.open(request, timeout=TIMEOUT) as response:
             raw = response.read()

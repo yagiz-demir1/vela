@@ -561,24 +561,25 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     });
   }
 
-  // G-943: sunucunun bildiği hâl (sembol → kimlik → JSON). Kaydederken sadece farkı gider: sayfa açıkken başka
-  // bilgisayardan gelen çizim, sayfa onu bilmediği için silinmez.
-  const stored = new Map();
+  // G-943: bu yüklemede sunucunun bildiği hâl (kimlik → JSON). Kaydederken sadece farkı gider: sayfa açıkken başka
+  // bilgisayardan gelen çizim, sayfa onu bilmediği için silinmez. Her yükleme kendi kaydıyla ve boş başlar.
+  let stored = { byId: new Map() };
   const byId = (drawings) => new Map(drawings.map((drawing) => [drawing.id, JSON.stringify(drawing)]));
 
   function save() {
     const symbol = state.symbol;
     const drawings = payload();
+    const base = stored;
     refresh();
     saving = saving
       .then(async () => {
-        const known = stored.get(symbol) ?? new Map();
+        const known = base.byId;
         const now = byId(drawings);
         await saveDrawings(symbol, {
           degisen: drawings.filter(({ id }) => known.get(id) !== now.get(id)),
           silinen: [...known.keys()].filter((id) => !now.has(id)),
         });
-        stored.set(symbol, now);
+        base.byId = now;
       })
       .then(() => { delete container.dataset.cizimHatasi; })
       .catch((error) => { container.dataset.cizimHatasi = error.message; });
@@ -586,18 +587,26 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
 
   async function load(symbol) {
     const token = ++state.loadToken;
+    stored = { byId: new Map() };
     state.drawings = [];
     state.selected = null;
     state.pending = null;
     closeTextEditor(false);
     refresh();
     try {
-      await saving; // az önceki değişiklik yazılmadan okunan liste onu geri alırdı
-      if (token !== state.loadToken) return;
-      const data = await fetchDrawings(symbol);
-      if (token !== state.loadToken) return;
+      let saved, data;
+      do { // yazılmamış değişiklik varken okunan liste onu geri alırdı; okurken çizilirse yeniden okunur
+        saved = saving;
+        await saved;
+        if (token !== state.loadToken) return;
+        data = await fetchDrawings(symbol);
+        if (token !== state.loadToken) return;
+      } while (saved !== saving);
+      const drawn = state.drawings; // yüklenirken çizilen ama kaydedilemeyen kaybolmasın
       state.drawings = data.drawings ?? [];
-      stored.set(symbol, byId(payload()));
+      stored.byId = byId(payload());
+      const ids = new Set(state.drawings.map(({ id }) => id));
+      state.drawings.push(...drawn.filter(({ id }) => !ids.has(id)));
     } catch (error) {
       if (token !== state.loadToken) return;
       container.dataset.cizimHatasi = error.message;

@@ -74,6 +74,8 @@ def change_watchlist(name: str, added: list[str], removed: list[str]) -> list[st
     _check(name, added)
     with LOCK:
         lists = _read_user_lists()
+        if name not in lists and removed and not added:
+            return []  # başka yerde silinmiş liste, eski sayfadaki × yüzünden geri gelmesin
         symbols = [symbol for symbol in lists.get(name, []) if symbol not in removed]
         symbols += [symbol for symbol in dict.fromkeys(added) if symbol not in symbols]
         _store(lists, name, symbols)

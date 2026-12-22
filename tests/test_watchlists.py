@@ -109,5 +109,6 @@ def test_change_adds_and_removes_only_the_given_symbols(temp_watchlist_file):
     save_watchlist("Benim", ["AAPL", "MSFT"])
     assert change_watchlist("Benim", ["TSLA", "MSFT", "TSLA"], ["AAPL"]) == ["MSFT", "TSLA"]
     assert load_watchlists()["Benim"] == ["MSFT", "TSLA"]
+    assert change_watchlist("Silinmiş", [], ["AAPL"]) == [] and "Silinmiş" not in load_watchlists()
     with pytest.raises(ValueError):
-        change_watchlist("NASDAQ 100", ["AAPL"], [])
+        change_watchlist("NASDAQ100", ["AAPL"], [])

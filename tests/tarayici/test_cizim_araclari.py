@@ -623,3 +623,29 @@ def test_open_chart_does_not_remove_drawings_that_arrived_meanwhile(app):
     wait_count(app, 1)
     assert {drawing["id"] for drawing in saved(app, count=2)} == {own["id"], "uzaktan"}
     assert app.problems == []
+
+
+def test_drawing_before_the_saved_ones_are_loaded_does_not_delete_them(app):
+    """G-943: sembole geri dönünce kayıtlı çizimler okunamadıysa, o sırada çizilen onların yerine geçmez."""
+    def choose(symbol, legend):
+        app.page.fill("#sembol-ara", symbol)
+        app.page.press("#sembol-ara", "Enter")
+        app.wait_for_legend(legend)
+
+    app.open()
+    wait_count(app, 0)
+    symbol = app.page.evaluate("() => decodeURIComponent(location.hash.slice(1).split('/')[0])")
+    pick(app, "yatay")
+    click(app, 400, 200)
+    [own] = saved(app, symbol, count=1)
+    choose("GARAN", "GARAN.IS · ")
+    wait_count(app, 0)
+    fail = "**/api/drawings?*"
+    app.page.route(fail, lambda route: route.abort() if route.request.method == "GET" else route.continue_())
+    choose(symbol.removesuffix(".IS"), f"{symbol} · ")
+    app.page.wait_for_selector("#grafik[data-cizim-hatasi]")
+    pick(app, "yatay")
+    click(app, 400, 120)
+    wait_count(app, 1)
+    app.page.unroute(fail)
+    assert own["id"] in {drawing["id"] for drawing in saved(app, symbol, count=2)}

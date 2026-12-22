@@ -198,10 +198,12 @@ def test_rejected_record_is_reported_and_not_sent_again_until_it_changes(pair, c
     one, _ = pair
     with one.active():
         write_settings({"vela.tema": "acik", "vela." + "x" * 300: "1", "vela.kod": "x" * 140_000, "vela.nul": "a\0b"})
+        path = Path(os.environ["VELA_ARAYUZ_AYAR_DOSYASI"])
+        path.write_text(json.dumps({**json.loads(path.read_text("utf-8")), "vela.yar": "\ud83d"}), "utf-8")
         reasons = {key[:8]: reason for _, key, reason in one.sync().reddedilen}
-        assert reasons == {"vela.xxx": "kayitlar_anahtar", "vela.kod": "kayitlar_deger", "vela.nul": "okunamadi"}
+        assert reasons == {"vela.xxx": "kayitlar_anahtar", "vela.kod": "kayitlar_deger", "vela.nul": "okunamadi", "vela.yar": "okunamadi"}
         cloud.calls.clear()
-        assert len(one.sync().reddedilen) == 3
+        assert len(one.sync().reddedilen) == 4
         assert not [path for path, _ in cloud.calls if "kayitlari_yaz" in path]
 
 
@@ -213,6 +215,7 @@ def test_many_records_are_sent_and_received_in_parts(pair, cloud, monkeypatch):
         write_settings({"vela.tema": "acik", **{f"vela.k{number}": str(number) for number in range(25)}})
         cloud.calls.clear()
         assert one.sync().gonderilen == 25
+        assert b'", "' not in cloud.raw and b'": ' not in cloud.raw  # sunucu boşlukları da boyuta sayar
         assert len([path for path, _ in cloud.calls if "kayitlari_yaz" in path]) == 3
     with two.active():
         two.sync()
@@ -230,6 +233,37 @@ def test_restored_older_cloud_is_synced_from_the_start(pair, server):  # noqa: F
         one.sync()
     assert {row[1]: row[2] for row in server.rows(A)} == {"vela.tema": "koyu", "vela.risk": "1", "Benim": ["MSFT"],
                                                           "AAPL": [LINE]}
+
+
+@pytest.mark.parametrize("edits", [True, False])
+def test_cloud_restored_from_an_older_backup_does_not_undo_local_work(pair, server, edits):  # noqa: F811
+    one, _ = pair
+    with one.active():
+        save_watchlist("Benim", ["AAPL", "MSFT"])
+        change_drawings("AAPL", [{**LINE, "id": "b2"}], [])
+        one.sync()
+    server.admin("set session_replication_role = replica; delete from kayitlar where tur = 'cizim'; "
+                 "update kayitlar set deger = '[\"AAPL\"]', surum = 2 where tur = 'liste';")
+    with one.active():
+        if edits:
+            write_settings({"vela.tema": "koyu"})
+        one.sync()
+        assert load_watchlists()["Benim"] == ["AAPL", "MSFT"] and len(load_drawings("AAPL")) == 2
+    assert {row[1]: row[2] for row in server.rows(A) if row[0] != "ayar"} == {
+        "Benim": ["AAPL", "MSFT"], "AAPL": [LINE, {**LINE, "id": "b2"}]}
+
+
+def test_record_refused_by_a_full_account_is_sent_after_another_computer_frees_space(pair, cloud):
+    one, two = pair
+    with one.active():
+        write_settings({"vela.tema": "acik", **{f"vela.b{number}": str(number) + "x" * 120_000 for number in range(18)}})
+        assert {reason for *_, reason in one.sync().reddedilen} == {"kayitlar_toplam"}
+    with two.active():
+        two.sync()
+        write_settings({key: "" if key.startswith("vela.b") else value for key, value in read_settings().items()})
+        two.sync()
+    with one.active():
+        assert one.sync().reddedilen == []
 
 
 # --- Bağlama: ilk giriş ve hesap değiştirme -------------------------------------------------------------------------
@@ -298,6 +332,43 @@ def test_failed_link_changes_nothing(pair, tmp_path, cloud, trouble):
         assert everything() == before and records.linked_user() is None
 
 
+def test_unlinked_work_survives_an_old_deletion_in_the_account(pair, tmp_path):
+    one, _ = pair
+    with one.active():
+        delete_watchlist("Benim")
+        save_drawings("AAPL", [])
+        one.sync()
+    three = Computer(tmp_path / "uc")
+    with three.active():
+        save_watchlist("Benim", ["TSLA"])
+        three.login()
+        assert three.engine.choice_needed() is None
+        three.link()
+        assert load_watchlists()["Benim"] == ["TSLA"]
+    with one.active():
+        one.sync()
+        assert load_watchlists()["Benim"] == ["TSLA"]
+
+
+def test_broken_file_stops_taking_the_account_before_anything_changes(pair, tmp_path):
+    with fresh_with_own_data(tmp_path).active() as three:
+        Path(os.environ["VELA_CIZIM_DOSYASI"]).write_text("{bozuk", encoding="utf-8")
+        with pytest.raises(ValueError):
+            three.link("hesaptaki")
+        assert read_settings()["vela.tema"] == "sistem" and load_watchlists()["Yeni"] == ["TSLA"]
+
+
+def test_settings_alone_are_not_sent_to_another_account_without_asking(cloud, tmp_path):
+    one = Computer(tmp_path / "bir")
+    with one.active():
+        write_settings({"vela.tema": "acik"})
+        one.login()
+        one.link()
+        one.login(MEHMET)
+        assert one.engine.choice_needed() == {"buradaki": {"ayar": 1, "liste": 0, "cizim": 0}, "hesaptaki": {},
+                                              "baska_hesap": True}
+
+
 def test_other_account_on_the_same_computer_is_asked_and_kept_apart(pair, server):  # noqa: F811
     one, _ = pair
     with one.active():
@@ -314,13 +385,13 @@ def test_other_account_on_the_same_computer_is_asked_and_kept_apart(pair, server
 
 def test_account_changed_in_the_middle_of_a_round_stops_it(pair, server, monkeypatch):  # noqa: F811
     one, _ = pair
-    original = one.engine._pull
+    original = one.engine._pull_new
 
     def pull(*args):
         original(*args)
         one.login(MEHMET)
 
-    monkeypatch.setattr(one.engine, "_pull", pull)
+    monkeypatch.setattr(one.engine, "_pull_new", pull)
     with one.active():
         write_settings({"vela.tema": "koyu"})
         with pytest.raises(AccountError, match="değişti"):

@@ -28,7 +28,8 @@ class FakeSupabase:
                 self.do_POST()
 
             def do_POST(self):
-                body = json.loads(self.rfile.read(int(self.headers["Content-Length"] or 0)) or b"{}")
+                owner.raw = self.rfile.read(int(self.headers["Content-Length"] or 0))
+                body = json.loads(owner.raw or b"{}")
                 status, answer = owner.handle(self.path, body, self.headers)
                 data = json.dumps(answer).encode() if answer is not None else b""
                 self.send_response(status)
@@ -76,7 +77,7 @@ class FakeSupabase:
             query = dict(parse_qsl(path.partition("?")[2]))
             return 200, self._select(self.users[email]["id"], query)
         if self.database and path == "/rest/v1/rpc/kayitlari_yaz":
-            text = json.dumps(body["kayitlar"], ensure_ascii=False)
+            text = json.dumps(body["kayitlar"], ensure_ascii=False).encode("utf-8", "backslashreplace").decode()
             return 200, json.loads(self.database.run(
                 f"select coalesce(json_agg(y), '[]') from kayitlari_yaz($veri${text}$veri$) y;", self.users[email]["id"]))
         if path == "/rest/v1/rpc/hesabimi_sil":
