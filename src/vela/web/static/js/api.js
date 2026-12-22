@@ -263,6 +263,7 @@ export async function fetchErrorText() {
   return response.text();
 }
 export const clearErrorLog = () => sendJson('DELETE', '/api/hatalar');
+export const saveProblemReport = () => sendJson('POST', '/api/hatalar/rapor'); // G-919
 export const openErrorFolder = () => sendJson('POST', '/api/hatalar/klasor');
 // G-186: Ayarlar → Yedekleme
 export const fetchBackups = () => getJson('/api/yedek');

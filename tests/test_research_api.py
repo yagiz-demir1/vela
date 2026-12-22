@@ -411,8 +411,10 @@ def test_param_limits_come_from_one_place_and_start_uses_them(tmp_path, monkeypa
 def test_progress_of_a_running_param_search(tmp_path):
     """Kombinasyonlar tek tek bırakılır: gösterge i / N'i ve kalan süreyi tamamlananlardan verir."""
     steps = threading.Semaphore(0)
+    started = []
 
     def runner(code, frames, **kwargs):
+        started.append(code)
         steps.acquire(timeout=10)
         return in_process(code, frames)
 
@@ -438,6 +440,9 @@ def test_progress_of_a_running_param_search(tmp_path):
         steps.release()
     running = progress_at(3)
     assert 0.1 < running["seconds_left"] < 5  # kalan 2 × son kombinasyonların süresi (≈ 0,1 sn ve hesap)
+    deadline = time.monotonic() + 20
+    while len(started) < 4 and time.monotonic() < deadline:  # durdurma dördüncü kombinasyon sürerken gelsin
+        time.sleep(0.01)
     assert client.post(f"/api/research/{session_id}/stop", headers=OWN).json() == {"status": "durduruluyor"}
     steps.release()
     data = wait_done(client, session_id)
