@@ -386,6 +386,7 @@
     "Şimdi kontrol et": "Check now",
     "Alarm günlük kapanışa bakar (veri gün sonu, gecikmeli). Program açıkken 10 dakikada bir kendiliğinden kontrol edilir; tetiklenince sekmede sayı çıkar. Alarm sadece kurulduğu günden sonraki kapanışlara bakar. Emir gönderilmez.": "Alerts look at the daily close (end-of-day, delayed data). While the program is open they are checked every 10 minutes; when one fires, a count appears on the tab. An alert only looks at closes after the day it was set. No orders are sent.",
     "Bankalar enflasyon muhasebesi yapmadığı için temel ölçülerde diğer BIST hisseleriyle değil kendi aralarında karşılaştırıldı.": "Banks do not use inflation accounting, so in the fundamental measures they were compared among themselves, not with other BIST stocks.",
+    "Rakamlar açıklandığı gibi; büyüme enflasyondan arındırılmıştır (TÜFE).": "Figures as published; growth is adjusted for inflation (Turkish CPI).",
     "Tekrar": "Repeat",
     "Son kontrol": "Last check",
     "Açık": "On",

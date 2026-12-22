@@ -179,3 +179,77 @@ def test_financials_tab_shows_every_column_in_the_last_periods_money(tmp_path, p
     assert annual["money_month"] == "2025-12"  # yıl açıklandığı parayla
     assert next(r["values"] for r in annual["income"] if r["key"] == "revenue")[-1] == pytest.approx(
         periods[(2025, 12)]["3C"] * 440 / 600)
+
+
+# ---------- G-953: enflasyon muhasebesi yapmayan BIST şirketinin büyümesi ----------
+
+def nominal_years(basis="yasal_sure", years=(2024, 2025)):
+    blank = {key: None for key in pit.ROWS}
+    sales = {2021: 50.0, 2022: 100.0, 2024: 100.0, 2025: 150.0}
+    return [{"end": f"{y}-12-31", "kind": "A", "available": f"{y + 1}-03-22", "basis": basis,
+             "values": {**blank, "revenue": sales[y], "equity": 40.0}} for y in years]
+
+
+@pytest.fixture
+def cpi_2024(cpi, monkeypatch):
+    monkeypatch.setattr(money_month, "_index", lambda: {**CPI, "2021-12": 40.0, "2024-12": 352.0})
+
+
+def test_nominal_bist_company_growth_is_deflated_but_its_figures_are_not(cpi_2024):
+    """Satış 100 → 150, TÜFE 352 → 440 (+%25): büyüme %50 değil %20."""
+    state = pit.state_at(nominal_years(), date(2026, 12, 1))
+    assert state["growth"]["revenue"] == pytest.approx(20.0)
+    assert (state["flows"]["revenue"], state["balance"]["equity"], state["before"]["flows"]["revenue"]) == (150.0, 40.0, 100.0)
+
+
+def test_growth_stays_nominal_abroad_in_other_currencies_and_before_2022(cpi_2024):
+    day = date(2026, 12, 1)
+    assert pit.state_at(nominal_years("aciklama"), day)["growth"]["revenue"] == pytest.approx(50.0)
+    assert pit.state_at(nominal_years(), day, real_growth=False)["growth"]["revenue"] == pytest.approx(50.0)
+    assert pit.state_at(nominal_years(years=(2021,)), day)["deflated"] is False
+    assert pit.state_at(nominal_years(years=(2021, 2022)), day)["deflated"] is True
+
+
+def test_shown_inputs_reproduce_the_deflated_growth(cpi_2024):
+    prices = pd.DataFrame({"close": [10.0]}, index=pd.DatetimeIndex(["2026-12-01"]))
+    inputs = pit.inputs_on_last_bar(nominal_years(), prices, ratio="satis_buyume")
+    assert (inputs["satis"], inputs["onceki_satis"]) == (pytest.approx(150.0), pytest.approx(125.0))
+
+
+def test_shown_inputs_when_the_deflated_total_changes_sign(cpi_2024):
+    """Eski çeyrekteki zarar enflasyonla büyür: nominal kâr artı, arındırılmış toplam eksi olabilir."""
+    blank = {key: None for key in pit.ROWS}
+    ends = ["2025-12-31", "2026-03-31", "2026-06-30", "2026-09-30"]
+    base = ["2024-12-31", "2025-03-31", "2025-06-30", "2025-09-30"]
+    records = [{"end": e, "kind": "Q", "available": "2026-11-20", "basis": "yasal_sure", "values": {**blank, "net_income": v}}
+               for e, v in [*zip(base, [10.0] * 4), *zip(ends, [-100.0, 40.0, 40.0, 40.0])]]
+    prices = pd.DataFrame({"close": [10.0]}, index=pd.DatetimeIndex(["2026-12-01"]))
+    inputs = pit.inputs_on_last_bar(records, prices, ratio="kar_buyume")
+    assert inputs["net_kar"] < 0 < inputs["onceki_net_kar"]
+    assert (inputs["net_kar"] / inputs["onceki_net_kar"] - 1) * 100 == pytest.approx(inputs["kar_buyume"])
+    assert pit.inputs_on_last_bar(records, prices, ratio="fk")["net_kar"] == pytest.approx(20.0)
+
+
+def test_financials_tab_deflates_growth_of_nominal_company(tmp_path, periods, monkeypatch):
+    flat = {p: {**v, "4CBK": 10.0} for p, v in periods.items()}
+    real = fundamentals.isyatirim_tables
+    monkeypatch.setattr(fundamentals, "isyatirim_tables", lambda company: real(company, fetch=fake(flat), today=TODAY))
+    monkeypatch.setattr(fundamentals, "_yahoo_info", lambda symbol: {})
+    data = fundamentals.get_financials("BIMAS.IS", period="quarterly", cache_dir=tmp_path)
+    revenue = next(r["values"] for r in data["income"] if r["key"] == "revenue")
+    assert data["money_month"] is None and data["real_growth"] is True
+    assert data["growth"]["revenue"][-1] == pytest.approx(revenue[-1] / (revenue[-5] * 600 / 400) - 1)
+
+
+def test_records_of_an_older_version_are_not_deflated(cpi_2024, tmp_path, monkeypatch):
+    """Eski sürüm kayıtta para ayı yazmaz ama geçen yıl zaten çevrilmiş olabilir: ikinci kez arındırılmaz."""
+    prices = pd.DataFrame({"close": [10.0], "raw_close": [10.0]}, index=pd.DatetimeIndex(["2026-12-01"]))
+    seen = {}
+    for version in (pit.ROWS_VERSION - 1, pit.ROWS_VERSION):
+        data = {"records": nominal_years(), "rows": version, "currency": {"price": "TRY", "financial": "TRY"}}
+        monkeypatch.setattr(pit, "load", lambda *a, _data=data, **k: _data)
+        inputs = {i["key"]: i["value"] for i in pit.ratio_inputs("X.IS", prices, "satis_buyume")}
+        growth = pit.on_bars(data["records"], prices, real_growth=pit.current_rows(data))["fin_satis_buyume"].iloc[-1]
+        assert (inputs["satis"] / inputs["onceki_satis"] - 1) * 100 == pytest.approx(growth)
+        seen[version] = growth
+    assert seen == {pit.ROWS_VERSION - 1: pytest.approx(50.0), pit.ROWS_VERSION: pytest.approx(20.0)}

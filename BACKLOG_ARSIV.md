@@ -6554,3 +6554,20 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Dokunulacak dosyalar:** `src/vela/data/macro.py`, `src/vela/metrics/regime.py`, testler
 
 **Kapsam dışı:** Finansal oranların her istekte yeniden hesaplanması (G-1002).
+
+## [x] G-953: BIST'te büyüme herkes için enflasyondan arındırılmış
+
+**Hedef:** Enflasyon muhasebesi yapmayan BIST şirketlerinin (THYAO gibi 9 şirket, bankalar, sigortalar) satış ve kâr büyümesi, yapanlarınkiyle aynı temelde hesaplanır (Yağız 22.12, kart: "Hepsini sırayla düzelt"; koordinatör 22.12: açık kalan noktalar).
+
+**Bitme şartı (test):** `tests/test_money_month.py`
+- Satışı 100'den 150'ye çıkan şirkette TÜFE %25 ise büyüme %50 değil %20; akım ve bilanço rakamları nominal kalır.
+- Yabancı hissede, tablosu lira olmayan şirkette ve 2022 öncesinde büyüme değişmez.
+- Bugünkü sıralamada gösterilen iki girdi, gösterilen büyümeyi verir.
+- Finansallar sekmesinde büyüme arındırılır ve not yazar.
+- Eski sürüm kayıt (yenilenene kadar) ikinci kez arındırılmaz.
+
+**Dokunulacak dosyalar:** `src/vela/data/fundamentals_pit.py`, `src/vela/data/fundamentals.py`, `static/js/financials-view.js`, `i18n/*.json`, testler
+
+**Kapsam dışı:** Sigortaların faktör sıralamasında ayrılması (listede 3 şirket).
+
+**Örnek girdi → çıktı:** THYAO son 12 ay satış büyümesi %40,9 → %7,6.

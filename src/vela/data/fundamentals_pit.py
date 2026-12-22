@@ -65,6 +65,8 @@ BALANCES = ("equity", "total_debt", "cash", "shares", "total_assets", "current_a
 # 4 (G-950): THYAO gibi şirketlerin yanlış büyütülmüş yıllıkları düzeltildi; eski kayıtlar yeniden indirilir.
 # 5 (G-951): çeyrekler aynı ayın parasıyla çıkarılır, kayda rakamların para ayı (`money`) yazılır.
 ROWS_VERSION = 5
+# Bu dönemden itibaren BIST'te büyüme enflasyondan arındırılır: enflasyon muhasebeli ilk yıl (G-951, G-953).
+REAL_GROWTH_FROM = f"{money_month.FIRST_ANNUAL}-12-01"
 ROWS_RETRY = timedelta(hours=1)  # eski sürüm kayıt varken kaynağa ulaşılamadıysa yeniden deneme aralığı
 
 # Formülde kullanılan oranlar: ad → (Türkçe başlık, birim). Sütun adı `fin_<ad>`.
@@ -110,6 +112,7 @@ RATIO_INPUTS = {
     "altman_z": ("donen_varlik", "kisa_borc", "birikmis_kar", "faaliyet_kari", "piyasa_degeri", "yukumluluk", "satis",
                  "toplam_varlik"),
 }
+GROWTH_RATIOS = ("satis_buyume", "kar_buyume")
 COLUMN_PREFIX = "fin_"
 COLUMNS = [COLUMN_PREFIX + name for name in RATIOS]
 
@@ -445,14 +448,8 @@ def _growth(new: float | None, old: float | None) -> float | None:
     return (new / old - 1) * 100 if new is not None and old is not None and old > 0 else None
 
 
-def state_at(records: list[dict], day: date) -> dict[str, Any] | None:
-    """`day` günü bilinen (açıklanma günü ≤ day) dönemlerden akım (TTM), bilanço ve büyüme değerleri."""
-    known = [{**r, "values": _known_values(r, day)} for r in records if date.fromisoformat(r["available"]) <= day]
-    if not known:
-        return None
-    if any(r.get("money") for r in known):  # G-951: bütün dönemler en yeni dönemin kendi ayının parasına
-        month = max(r["end"] for r in known)[:7]
-        known = [{**r, "values": _in_money(r, month, month)} for r in known]
+def _flow_window(known: list[dict]) -> tuple[dict | None, str | None, dict | None]:
+    """Bilinen dönemlerden (akımlar, akım döneminin sonu, bir yıl önceki akımlar): son 4 çeyrek ya da daha yeniyse yıl."""
     quarters = sorted((r for r in known if r["kind"] == "Q"), key=lambda r: r["end"])
     annuals = sorted((r for r in known if r["kind"] == "A"), key=lambda r: r["end"])
     flows = growth_base = None
@@ -467,6 +464,26 @@ def state_at(records: list[dict], day: date) -> dict[str, Any] | None:
         flow_end = annuals[-1]["end"]
         previous = [a for a in annuals[:-1] if _quarter_number(a["end"]) == _quarter_number(flow_end) - 4]
         growth_base = {key: previous[-1]["values"].get(key) for key in FLOWS} if previous else None
+    return flows, flow_end, growth_base
+
+
+def state_at(records: list[dict], day: date, real_growth: bool = True) -> dict[str, Any] | None:
+    """`day` günü bilinen (açıklanma günü ≤ day) dönemlerden akım (TTM), bilanço ve büyüme değerleri.
+
+    `real_growth`: enflasyon muhasebesi yapmayan BIST şirketinin (THYAO, banka) büyümesi de TÜFE ile arındırılır (G-953);
+    akım ve bilanço rakamları açıklandığı gibi kalır. Tablosu lira olmayan şirkette kapatılır."""
+    known = [{**r, "values": _known_values(r, day)} for r in records if date.fromisoformat(r["available"]) <= day]
+    if not known:
+        return None
+    newest = max(r["end"] for r in known)
+    month = newest[:7]
+    in_month = None
+    if any(r.get("money") for r in known):  # G-951: bütün dönemler en yeni dönemin kendi ayının parasına
+        known = [{**r, "values": _in_money(r, month, month)} for r in known]
+    elif real_growth and newest >= REAL_GROWTH_FROM and all(r.get("basis") == "yasal_sure" for r in known):
+        in_month = [{**r, "values": _in_money(r, month, month)} for r in known]
+    flows, flow_end, growth_base = _flow_window(known)
+    real_flows, _, real_base = _flow_window(in_month) if in_month else (flows, None, growth_base)
     # Bilanço: her kalem, onu taşıyan en yeni dönemden (ör. gelir tablosu bilançodan bir çeyrek yeni olabilir).
     newest_first = sorted(known, key=lambda r: (r["end"], r["kind"] == "Q"), reverse=True)
     balance = {key: next((r["values"][key] for r in newest_first if r["values"].get(key) is not None), None)
@@ -480,7 +497,9 @@ def state_at(records: list[dict], day: date) -> dict[str, Any] | None:
     return {
         "flows": flows or {key: None for key in FLOWS}, "flow_end": flow_end,
         "balance": balance, "balance_end": shares_record["end"],
-        "growth": {key: _growth((flows or {}).get(key), (growth_base or {}).get(key)) for key in ("revenue", "net_income")},
+        "growth": {key: _growth((real_flows or {}).get(key), (real_base or {}).get(key)) for key in ("revenue", "net_income")},
+        # Büyümenin iki yanı: arındırılmışsa ikisi de son dönemin parasıyla, değilse açıklanan rakamlar
+        "growth_of": (real_flows or {}, real_base or {}), "deflated": in_month is not None,
         "before": {"flows": growth_base or {}, "balance": balance_before},
     }
 
@@ -538,7 +557,14 @@ def altman_z(flows: dict, balance: dict, mcap):
             + 1.0 * sales / ta)
 
 
-def on_bars(records: list[dict], prices: pd.DataFrame, price_scale: float | None = 1.0) -> pd.DataFrame:
+def current_rows(data: dict[str, Any]) -> bool:
+    """Kayıt bugünkü sürümle mi kuruldu? Eskisinde para ayı yazmaz ama geçen yılın rakamı zaten çevrilmiş olabilir:
+    onda büyüme arındırılmaz (G-953)."""
+    return data.get("rows", 1) == ROWS_VERSION
+
+
+def on_bars(records: list[dict], prices: pd.DataFrame, price_scale: float | None = 1.0,
+            real_growth: bool = True) -> pd.DataFrame:
     """Her muma o gün bilinen dönemlerden oranlar (`fin_fk`, `fin_pddd`, …). Bilinmeyen günde NaN.
 
     Mumun günü (UTC tarih) açıklanma gününe eşit ya da sonraysa dönem görünür. Piyasa değeri, pay sayısının geldiği
@@ -563,7 +589,7 @@ def on_bars(records: list[dict], prices: pd.DataFrame, price_scale: float | None
         mask = (bar_dates >= np.datetime64(start)) & ((bar_dates < np.datetime64(stop)) if stop is not None else True)
         if not mask.any():
             continue
-        state = state_at(records, start)
+        state = state_at(records, start, real_growth=real_growth and price_scale is not None)
         flows, balance = state["flows"], state["balance"]
         rows = np.flatnonzero(mask)
         # Piyasa değeri dayanağı: bilanço dönemi sonundaki son mum (geçmişte; açıklanma ondan sonra)
@@ -613,17 +639,20 @@ def coverage(records: list[dict]) -> dict[str, Any]:
             "basis": sorted({r["basis"] for r in records})}
 
 
-def inputs_on_last_bar(records: list[dict], prices: pd.DataFrame, price_scale: float | None = 1.0) -> dict[str, float | None]:
+def inputs_on_last_bar(records: list[dict], prices: pd.DataFrame, price_scale: float | None = 1.0,
+                       ratio: str | None = None, real_growth: bool = True) -> dict[str, float | None]:
     """G-871: son mumun günü bilinen kalemler (`INPUT_TITLES` adlarıyla); piyasa değeri `on_bars`'taki gibi. Ağa çıkmaz."""
     if prices.empty or not records:
         return {}
     index = pd.DatetimeIndex(prices.index)
     days = (index.tz_convert("UTC").tz_localize(None) if index.tz is not None else index).normalize()
     last_day = days[-1].date()
-    state = state_at(records, last_day)
+    state = state_at(records, last_day, real_growth=real_growth and price_scale is not None)
     if state is None:
         return {}
-    flows, balance, before = state["flows"], state["balance"], state["before"]["flows"]
+    flows, balance = state["flows"], state["balance"]
+    current, before = state["growth_of"]
+    shown = current if ratio in GROWTH_RATIOS else flows  # büyüme, ekrandaki iki girdiden çıksın (G-953)
     close = prices["close"].astype(float).to_numpy()
     mcap = None
     shares = balance.get("shares")
@@ -634,9 +663,9 @@ def inputs_on_last_bar(records: list[dict], prices: pd.DataFrame, price_scale: f
             mcap = float(raw[anchor[-1]] * shares * close[-1] / close[anchor[-1]])
     debt, cash = balance.get("total_debt"), balance.get("cash")
     return {
-        "piyasa_degeri": mcap, "net_kar": flows.get("net_income"), "ozkaynak": balance.get("equity"),
+        "piyasa_degeri": mcap, "net_kar": shown.get("net_income"), "ozkaynak": balance.get("equity"),
         "net_borc": (debt or 0.0) - (cash or 0.0) if debt is not None else None, "favok": flows.get("ebitda"),
-        "satis": flows.get("revenue"), "toplam_borc": debt, "onceki_satis": before.get("revenue"),
+        "satis": shown.get("revenue"), "toplam_borc": debt, "onceki_satis": before.get("revenue"),
         "onceki_net_kar": before.get("net_income"), "toplam_varlik": balance.get("total_assets"),
         "brut_kar": flows.get("gross_profit"), "serbest_nakit": flows.get("free_cash_flow"),
         "kar_buyume": state["growth"]["net_income"], "donen_varlik": balance.get("current_assets"),
@@ -651,7 +680,7 @@ def ratio_inputs(symbol: str, prices: pd.DataFrame, ratio: str, cache_dir: str |
     """G-871: oranın girdileri [{key, title, value}] (önbellekteki kayıttan, son mumda). Kayıt yoksa boş liste."""
     data = load(symbol, cache_dir=cache_dir, refresh=False)
     values = inputs_on_last_bar(data.get("records") or [], prices,
-                                price_scale(symbol, data.get("currency"), catalog_currency))
+                                price_scale(symbol, data.get("currency"), catalog_currency), ratio, current_rows(data))
     return [{"key": key, "title": INPUT_TITLES[key], "value": values.get(key)} for key in RATIO_INPUTS[ratio]] \
         if values else []
 
@@ -733,7 +762,7 @@ def attach(symbol: str, daily: pd.DataFrame, is_stock: bool, cache_dir: str | Pa
     scale = price_scale(symbol, data.get("currency"), currency)
     if records and not daily.empty:
         daily = daily.copy()
-        ratios = on_bars(records, daily, scale)
+        ratios = on_bars(records, daily, scale, current_rows(data))
         for column in COLUMNS:
             daily[column] = ratios[column].to_numpy()
     if not ask:
