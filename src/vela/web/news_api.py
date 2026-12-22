@@ -63,7 +63,7 @@ def matches_symbol(source: str, title: str, symbol: str) -> bool:
 
 
 ARCHIVE_LIMIT = 500
-NO_KEY = "veri anahtarı yok (Ayarlar → Veri)."
+NO_KEY = "giriş yapılmadı (Ayarlar → Hesap), veri anahtarı da yok (Ayarlar → Veri)."
 OTHER_TITLE = "Diğer (listede yok)"
 UNLABELLED = "sinifsiz"  # türü boş satır (model etiketlemedi ya da sınıflama bekliyor): süzgeçte seçilebilsin diye kod
 UNLABELLED_TITLE = "Sınıflanmadı"

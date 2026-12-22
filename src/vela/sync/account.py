@@ -35,6 +35,11 @@ TIMEOUT = 15
 EARLY = 60  # erişim jetonu bitmeden bu kadar saniye önce yenilenir
 ENDED = {"refresh_token_not_found", "refresh_token_already_used", "session_not_found", "session_expired",
          "user_not_found", "user_banned"}
+DATA_ERRORS = {  # bulut/veri.ts'nin cevapları (G-983)
+    "anahtar_yok": "Veri paketi hesapla henüz açılmamış (kurulum: bulut/KURULUM.md).",
+    "anahtar_gecersiz": "Sunucudaki veri anahtarının süresi dolmuş ya da izni yok; programı yöneten kişi yenilemeli.",
+    "NOT_FOUND": "Veri paketi hesapla henüz açılmamış (kurulum: bulut/KURULUM.md).",
+}
 LOGIN_ERRORS = {
     "invalid_credentials": "E-posta ya da şifre yanlış.",
     "email_not_confirmed": "Bu hesap henüz onaylanmamış.",
@@ -247,6 +252,24 @@ class Account:
 
     def call(self, user: str, path: str, body: dict | None = None) -> Any:
         """`user` adına veritabanı isteği. Bu arada başka hesaba geçildiyse `AccountError`: veri karışmasın."""
+        try:
+            return self._authorized(user, path, body)
+        except _Refused as error:
+            raise CloudUnreachable(f"Hesap sunucusu isteği kabul etmedi ({error}).") from None
+
+    def data_link(self, path: str) -> dict | None:
+        """Gizli veri deposundaki dosyanın süreli bağlantısı ya da dosya listesi (G-983); dosya yoksa None."""
+        user = self.user()
+        if user is None:
+            raise AccountError("Önce giriş yap.")
+        try:
+            return self._authorized(user, "/functions/v1/veri", {"yol": path})
+        except _Refused as error:
+            if error.code == "dosya_yok":
+                return None
+            raise CloudUnreachable(DATA_ERRORS.get(error.code) or f"Veri paketi alınamadı ({error}).") from None
+
+    def _authorized(self, user: str, path: str, body: dict | None) -> Any:
         for attempt in (1, 2):
             with self._lock:
                 token = self.access_token()
@@ -260,7 +283,7 @@ class Account:
                         if self._session and self._session.access == token:
                             self._session.expires = 0.0
                     continue
-                raise CloudUnreachable(f"Hesap sunucusu isteği kabul etmedi ({error}).") from None
+                raise
 
     @staticmethod
     def _need_cloud() -> None:
