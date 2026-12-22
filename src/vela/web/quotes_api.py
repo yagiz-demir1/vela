@@ -32,6 +32,14 @@ def quote(symbol: str, prices: pd.DataFrame) -> dict:
             "date": close.index[-1].date().isoformat() if len(close) else None}
 
 
+def common_reason(symbol: str, detail: str) -> str:
+    """Hata cümlesinin sembolsüz hâli: aynı nedenle gelmeyen semboller listede tek not olur (G-910)."""
+    for start, instead in ((f"{symbol} için veri alınamadı: ", ""), (f"{symbol} için veri ", "Veri "), (f"{symbol} verisi ", "Veri ")):
+        if detail.startswith(start):
+            return instead + detail[len(start):]
+    return detail
+
+
 def register_quote_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame],
                           prefetch: Callable[[list[str]], None] = lambda symbols: None) -> None:
     """read_daily(sembol): grafiğin gördüğü günlük mumlar (gerekirse yenilenir)."""
@@ -67,7 +75,7 @@ def register_quote_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                 detail = getattr(exc, "detail", None) or str(exc)
                 # G-910: `error` satırın ipucu (sembolü bir kez yazar), `reason` listenin altındaki ortak neden.
                 rows.append({**empty, "error": detail if detail.startswith(f"{symbol} için ") else f"Veri alınamadı: {detail}",
-                             "reason": detail.removeprefix(f"{symbol} için veri alınamadı: ")})
+                             "reason": common_reason(symbol, detail)})
                 continue
             if row["close"] is not None:
                 with guard:

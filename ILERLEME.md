@@ -575,4 +575,7 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
 - 2026-12-22 · G-904 Adım önerisi · Sınır aşılınca parametrenin yanında değer sayısı ve en az adım, altta toplam yazar; "Adımı öner" sığan en küçük dengeli adımları (`oner_adim`) yazar.
 - 2026-12-22 · G-908 Windows'ta bellek sınırı · Strateji ve gösterge süreci iş nesnesiyle (Job Object) sınırlanır; `Windows programı` iş akışı öneride bunu gerçek Windows'ta dener. Evren ve ızgara testinde bellek hatası artık Türkçe.
 - 2026-12-22 · G-909 Ağ hatası artık "bulunamadı" görünmüyor · Yahoo'ya ulaşılamaması, istek sınırı ve olmayan sembol ayrı yazılır, sembol adı bir kez geçer, grafikte "Yeniden dene" düğmesi var; başarısız indirme önbelleğe "tamam" diye yazılmaz.
+<<<<<<< HEAD
 - 2026-12-22 · G-910 İzleme listesinde fiyatın neden gelmediği · Fiyatı alınamayan satır varsa listenin altında sayı, neden ve "Yeniden dene" düğmesi çıkar.
+=======
+>>>>>>> claude/g909-ag-hatasi-1797961081

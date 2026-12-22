@@ -1,5 +1,7 @@
 {
   "exact": {
+    "Veri boş döndü veya bulunamadı.": "No price data was found.",
+    "Veri şu an başka bir istekte indiriliyor; biraz sonra tekrar deneyin.": "The data is being downloaded by another request; try again shortly.",
     "Yeniden dene": "Try again",
     "Yahoo'ya ulaşılamadı. İnternet bağlantısını kontrol edip yeniden deneyin.": "Could not reach Yahoo. Check your internet connection and try again.",
     "Yahoo istek sınırı doldu. Birkaç dakika sonra yeniden deneyin.": "Yahoo's request limit was reached. Try again in a few minutes.",

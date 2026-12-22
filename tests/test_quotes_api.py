@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from vela.web.app import create_app
-from vela.web.quotes_api import MAX_SYMBOLS, quote
+from vela.web.quotes_api import MAX_SYMBOLS, common_reason, quote
 
 
 def source(ticker, start, end):
@@ -86,3 +86,10 @@ def test_failed_row_names_the_symbol_once_and_gives_the_reason(client):
     row = client.get("/api/quotes", params={"symbols": "AKBNK.IS"}).json()[0]
     assert row["error"] == "AKBNK.IS için veri alınamadı: kaynak cevap vermedi"
     assert row["reason"] == "kaynak cevap vermedi"
+
+
+@pytest.mark.parametrize("detail", ["{} için veri alınamadı: kaynak cevap vermedi", "{} için veri boş döndü veya bulunamadı.",
+                                    "{} verisi şu an başka bir istekte indiriliyor; biraz sonra tekrar deneyin."])
+def test_same_cause_gives_the_same_reason_for_every_symbol(detail):
+    reasons = {common_reason(symbol, detail.format(symbol)) for symbol in ("AAPL", "MSFT")}
+    assert len(reasons) == 1 and "AAPL" not in reasons.pop()

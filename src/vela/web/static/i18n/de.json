@@ -1,5 +1,7 @@
 {
   "exact": {
+    "Veri boş döndü veya bulunamadı.": "Es wurden keine Kursdaten gefunden.",
+    "Veri şu an başka bir istekte indiriliyor; biraz sonra tekrar deneyin.": "Die Daten werden gerade von einer anderen Anfrage geladen; bitte gleich erneut versuchen.",
     "Yeniden dene": "Erneut versuchen",
     "Yahoo'ya ulaşılamadı. İnternet bağlantısını kontrol edip yeniden deneyin.": "Yahoo ist nicht erreichbar. Internetverbindung prüfen und erneut versuchen.",
     "Yahoo istek sınırı doldu. Birkaç dakika sonra yeniden deneyin.": "Das Anfragelimit von Yahoo ist erreicht. In einigen Minuten erneut versuchen.",
