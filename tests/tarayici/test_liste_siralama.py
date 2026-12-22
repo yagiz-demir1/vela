@@ -6,9 +6,7 @@ from test_listelerim import ROWS, row_symbols
 
 
 def open_list(app, label):
-    app.page.click(f'#liste-secimi button:text-is("{label}")')
-    app._wait("(l) => document.querySelector('#liste-secimi button[aria-pressed=\"true\"]')?.innerText === l",
-              label, 10_000, f"{label} seçilmedi")
+    app.open_list(label)
 
 
 def drag(app, source, target, below=False):

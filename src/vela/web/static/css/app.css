@@ -881,6 +881,15 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 /* İzleme listesi (08.12, Yağız): sütunlar arasında çizgi; üstteki endeks seçimi ile "+ Liste" düğmesi ayrı görünür */
 .liste-secimi { gap: 4px 3px; padding: 8px 10px; border-bottom: 1px solid var(--izgara); }
 .liste-secimi button { border-radius: 4px; }
+/* G-895: "⋯" (Daha fazla) menüsü: üstte durmayan listeler ve düzenleme. */
+.liste-seridi { position: relative; }
+.liste-secimi button.daha-fazla[aria-pressed="true"]::after { content: " ▾"; }
+.liste-menusu { left: 10px; right: 10px; top: calc(100% - 4px); max-height: min(440px, 55vh); }
+.liste-duzenle-satiri { display: flex; align-items: center; gap: 8px; padding: 6px 14px; font-size: 12px; cursor: grab; }
+.liste-duzenle-satiri:hover { background: var(--kontrol); }
+.liste-duzenle-satiri.suruklenen { opacity: 0.45; }
+.liste-duzenle-satiri.birak-ust { box-shadow: inset 0 2px 0 var(--vurgu); }
+.liste-duzenle-satiri.birak-alt { box-shadow: inset 0 -2px 0 var(--vurgu); }
 .liste-secimi button.kullanici-listesi { border-color: #5a4b1f; color: var(--vurgu); }
 .liste-secimi button.kullanici-listesi[aria-pressed="true"] { color: var(--vurgu-yazi); }
 .liste-secimi button.yeni-liste { margin-left: auto; padding: 3px 10px; border: 1px solid var(--vurgu); border-radius: 12px; color: var(--vurgu); background: rgba(245, 210, 122, 0.08); font-weight: 600; }

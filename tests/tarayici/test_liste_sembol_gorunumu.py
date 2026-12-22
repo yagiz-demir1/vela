@@ -14,9 +14,7 @@ ROWS = """() => [...document.querySelectorAll('#sembol-listesi li[data-sembol]')
 
 
 def open_list(app, label):
-    app.page.click(f'#liste-secimi button:text-is("{label}")')
-    app._wait("(l) => document.querySelector('#liste-secimi button[aria-pressed=\"true\"]')?.innerText === l",
-              label, 10_000, f"{label} seçilmedi")
+    app.open_list(label)
 
 
 @pytest.mark.parametrize("width, height", [(1920, 940), (1280, 800)])  # 1280'de panel 320 px
