@@ -4275,6 +4275,7 @@
     "Güncel sıralama en fazla {} sembolle yapılır ({}).": "Today's ranking works with at most {1} symbols ({2}).",
     "{} · {} · {} · bugünkü sıralama ({})": "{1} · {2} · {3} · today's ranking ({4})",
     "{} · bugünkü puanlar ({})": "{1} · today's scores ({2})",
+    "{}: puanlanan {} hissenin {} tanesinde veri yok; grubun puanı kalan ölçülerden hesaplandı.": "{1}: no data for {3} of the {2} scored stocks; the group's score was computed from the remaining measures.",
     "Puanlanmayan {} hisse: {}": "{1} stocks not scored: {2}",
     "{} hisse puanlandı.": "{1} stocks scored.",
     "Puanlama yapılamadı: {}": "Scoring failed: {1}",

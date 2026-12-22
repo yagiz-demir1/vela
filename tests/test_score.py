@@ -87,3 +87,12 @@ def test_momentum_is_the_return_of_the_last_year_without_the_last_month():
     close.iloc[-21:] = 300.0  # son 21 günün sıçraması sayılmaz
     assert momentum_12_1(close) == pytest.approx(50.0)
     assert np.isnan(momentum_12_1(close.iloc[1:]))  # 252 gün: bir yıl önceki kapanış yok
+
+
+def test_impossible_market_value_is_treated_as_missing_not_as_the_cheapest():
+    """Gerçek veri (22.12): BRK-B'de A sınıfı pay sayısı × B fiyatı → F/K 0,01, PD/DD 0,001; en ucuz görünüyordu."""
+    values = ladder(6)
+    values.loc["h5", ["fk", "pddd", "fd_favok"]] = [0.01, 0.001, 0.5]
+    scores = score_table(values, one_sector(values))
+    assert np.isnan(scores.loc["h5", "ucuzluk"]) and np.isnan(scores.loc["h5", "toplam"])
+    assert scores.loc["h0", "ucuzluk"] == 23

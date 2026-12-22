@@ -29,6 +29,8 @@ METRICS = {  # ölçü → (grup, düşük olan iyi mi)
 MIN_METRICS = {"ucuzluk": 2, "kalite": 1, "teknik": 1}  # bankalarda FD/FAVÖK, çoğu zaman Piotroski yok
 LOSS_MARGIN = {"fk": "net_marj", "fd_favok": "favok_marj"}  # oran boşken bu marj eksiyse neden zarardır
 MIN_PEERS = 5
+MARKET_VALUE = ("fk", "pddd", "fd_favok")  # piyasa değerinden hesaplananlar
+LOWEST_PDDD = 0.05  # bunun altı gerçek olamaz: pay sayısı başka hisse sınıfının (gerçek veri: BRK-B PD/DD 0,001)
 YEAR, MONTH = 252, 21  # işlem günü
 
 
@@ -54,11 +56,14 @@ def score_table(values: pd.DataFrame, sectors: pd.Series) -> pd.DataFrame:
     `sektor_ici`: ölçülerin kaçı sektör içinde karşılaştırıldı (0–1). Grubunda yeterli ölçüsü olmayan hissenin o
     grubu ve toplamı boştur.
     """
+    values = values.astype(float)
+    wrong_size = values["pddd"] < LOWEST_PDDD  # piyasa değeri yanlış: ondan hesaplanan üç oran da kullanılmaz
+    values.loc[wrong_size, list(MARKET_VALUE)] = np.nan
     places, inside = {}, {}
     for name, (_, lower_better) in METRICS.items():
-        column = values[name].astype(float)
+        column = values[name]
         if name in LOSS_MARGIN:
-            loss = column.isna() & (values[LOSS_MARGIN[name]].astype(float) < 0)
+            loss = column.isna() & (values[LOSS_MARGIN[name]] < 0)
             column = column.mask(loss, np.inf)
         peers = column.notna().groupby(sectors).transform("sum").reindex(column.index).fillna(0)
         by_sector = column.notna() & (peers >= MIN_PEERS)

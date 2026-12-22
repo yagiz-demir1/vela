@@ -327,6 +327,7 @@ def test_score_shows_fundamental_and_technical_parts_that_add_up_to_the_total(ma
     assert [row["toplam"] for row in rows] == sorted((row["toplam"] for row in rows), reverse=True)
     assert body["day"] == "2025-12-31" and len(body["veri"]["imza"]["finansal"]) == 8
     assert count_trials(db, "gelistirme", source="ekran") == 0  # test değil: deneme sayılmaz
+    assert any(note.startswith("Piotroski: puanlanan 6 hissenin 6 tanesinde veri yok") for note in body["notes"])
 
 
 def test_score_lists_unscored_stocks_with_the_reason_and_needs_five_stocks(make):

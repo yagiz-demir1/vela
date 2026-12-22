@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 
 import vela.data.fundamentals_pit as fundamentals_pit
 from vela.data.symbols import load_symbols
-from vela.engine.score import GROUP_POINTS, METRICS, MIN_PEERS, momentum_12_1, score_table
+from vela.engine.score import GROUP_POINTS, LOSS_MARGIN, METRICS, MIN_PEERS, momentum_12_1, score_table
 from vela.metrics import finite_or_none
 from vela.web.factor_api import MAX_SYMBOLS, data_notes, data_summary, load_current
 from vela.web.universe import universe
@@ -78,6 +78,11 @@ def register_score_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         if len(currencies) > 1:
             notes.append(f"Listede farklı para birimleri var ({', '.join(currencies)}): 12 aylık getiriler kendi parasında "
                          "ölçüldü, enflasyonu yüksek ülkenin hissesi teknik puanda öne geçebilir.")
+        for key in METRICS:  # ölçü listenin yarısından çoğunda yoksa puan kalanlara dayanır
+            empty = int(values.loc[scores.index, key].isna().sum())
+            if key not in LOSS_MARGIN and empty > len(scores) / 2:
+                notes.append(f"{SHORT[key]}: puanlanan {len(scores)} hissenin {empty} tanesinde veri yok; grubun puanı "
+                             "kalan ölçülerden hesaplandı.")
         return {"universe": body.universe, "day": newest.date().isoformat(), "rows": rows,
                 "max": {"toplam": 3 * GROUP_POINTS, "temel": 2 * GROUP_POINTS, "teknik": GROUP_POINTS},
                 "missing": dict(sorted(missing.items())), "veri": data, "notes": notes + data_notes(data)}

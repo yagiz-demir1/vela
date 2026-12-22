@@ -4275,6 +4275,7 @@
     "Güncel sıralama en fazla {} sembolle yapılır ({}).": "Das heutige Ranking geht mit höchstens {1} Symbolen ({2}).",
     "{} · {} · {} · bugünkü sıralama ({})": "{1} · {2} · {3} · heutiges Ranking ({4})",
     "{} · bugünkü puanlar ({})": "{1} · heutige Punkte ({2})",
+    "{}: puanlanan {} hissenin {} tanesinde veri yok; grubun puanı kalan ölçülerden hesaplandı.": "{1}: für {3} der {2} bewerteten Aktien fehlen Daten; die Gruppenpunkte wurden aus den übrigen Größen berechnet.",
     "Puanlanmayan {} hisse: {}": "{1} Aktien nicht bewertet: {2}",
     "{} hisse puanlandı.": "{1} Aktien bewertet.",
     "Puanlama yapılamadı: {}": "Bewertung fehlgeschlagen: {1}",
