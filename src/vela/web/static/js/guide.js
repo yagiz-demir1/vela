@@ -49,7 +49,7 @@ const STEPS = [
   {
     title: 'Tarayıcı',
     text: [
-      '1. Üstte Piyasa bakışı → Tarayıcı (rehber şimdi açtı).',
+      '1. Üstte Tarama sistemleri → Tarayıcı (rehber şimdi açtı).',
       '2. Kutuya bir koşul yaz ya da alttaki örneklerden birine bas (ör. close > sma(close, 200)).',
       '3. Listeyi seç ve "Tara"ya bas: koşulu son günde sağlayan semboller listelenir.',
       '4. Bir satıra basınca o sembolün grafiği açılır; oradan stratejiyi o sembolde test edebilirsin.',

@@ -3,9 +3,10 @@
 from test_dil import open_in, turkish_leftovers
 
 
-def open_tab(app):
+def open_tab(app, tab="portfoy"):
     app.open()
-    app.open_market("faktor")  # Yağız 19.12: Piyasa bakışında, Tarayıcı'nın sağında
+    app.open_market("faktor")  # G-930: Tarama sistemleri altında, Tarayıcı'nın sağında
+    app.page.click(f'[data-faktor-sekme="{tab}"]')
     app.page.wait_for_function("() => document.querySelectorAll('#faktor-oran option').length >= 9")
 
 
@@ -73,6 +74,7 @@ def test_chosen_start_and_end_are_sent_and_shown_in_the_title(app):
 def test_english_factor_tab_shows_no_turkish_text(app):
     open_in(app, "en")
     app.open_market("faktor")
+    app.page.click('[data-faktor-sekme="portfoy"]')
     app.page.wait_for_function("() => document.querySelectorAll('#faktor-oran option').length >= 9")
     app.page.select_option("#faktor-liste", "BIST30")
     app.page.select_option("#faktor-oran", "roe")  # sahte fiyatlarda ham kapanış yok: F/K, PD/DD boş
@@ -85,14 +87,14 @@ def test_english_factor_tab_shows_no_turkish_text(app):
 
 def test_todays_ranking_lists_stocks_by_current_ratio_without_a_backtest(app):
     """G-850 (Yağız 19.12): "güncel olana göre sonuç, geriye dönük olmasın": bugünkü sıralama tablosu."""
-    open_tab(app)
+    open_tab(app, "bugun")
     urls = []
     app.page.on("request", lambda request: urls.append(request.url) if request.method == "POST" else None)
     app.page.select_option("#faktor-liste", "BIST30")
     app.page.select_option("#faktor-oran", "roe")
     app.page.fill("#faktor-n", "3")
     app.page.click("#faktor-guncel-et")
-    app._wait("(state) => document.getElementById('faktor-durum').dataset.durum === state", "tamam", 120_000,
+    app._wait("(state) => document.getElementById('faktor-guncel-durum').dataset.durum === state", "tamam", 120_000,
               "Bugünkü sıralama gelmedi")
     assert any(url.endswith("/api/factor/current") for url in urls)
     assert not any(url.endswith("/api/strategy/factor") for url in urls)  # geçmiş testi çalışmadı
@@ -110,18 +112,41 @@ def test_todays_ranking_lists_stocks_by_current_ratio_without_a_backtest(app):
     assert "Defter değeri (özkaynak)" in first.inner_text() and "Net kâr (son 4 çeyrek)" in first.inner_text()
     assert first.locator(".girdi b").nth(1).inner_text() != "–"
     assert "bugünkü sıralama" in app.page.inner_text("#faktor-guncel-baslik")
-    assert "Veri imzası" in app.page.inner_text("#faktor-notlar")
+    assert "Veri imzası" in app.page.inner_text("#faktor-guncel-notlar")
     assert app.problems == []
 
 
-def test_factor_page_sits_right_of_the_scanner_in_market_view_and_left_the_strategy_menu(app):
-    """Yağız 19.12: "faktör testini piyasa bakışında tarayıcının sağına almak istiyorum"."""
+def test_factor_page_sits_right_of_the_scanner_in_scan_systems_and_left_the_strategy_menu(app):
+    """Yağız 19.12: Tarayıcı'nın sağında; 22.12 (G-930): ikisi birlikte Tarama sistemleri altında."""
     app.open()
     app.open_market("faktor")
-    ids = app.page.eval_on_selector_all("#piyasa-sekmeleri button", "bs => bs.map(b => b.id)")
+    ids = app.page.eval_on_selector_all("#tarama-sekmeleri button", "bs => bs.map(b => b.id)")
     assert ids.index("sayfa-faktor") == ids.index("sayfa-tarayici") + 1
     assert app.page.is_visible("#faktor") and not app.page.is_visible("#grafik")
     assert app.page.locator('[data-alt-sekme="faktor"]').count() == 0  # strateji panelinin Diğer menüsünde yok
     app.page.click("#faktor-geri")
     app._wait("() => document.body.dataset.sayfa === ''", None, 5_000, "Grafiğe dönülmedi")
+    assert app.problems == []
+
+
+def test_page_has_three_tabs_and_each_shows_only_its_own_controls(app):
+    """G-930 (Yağız 22.12): solda bugünkü sıralama, ortada yeni puanlama, en sağda portföy testi."""
+    app.open()
+    app.open_market("faktor")
+    tabs = app.page.locator("#faktor-sekmeleri button")
+    assert tabs.all_inner_texts() == ["Bugünkü sıralama", "Teknik temel puanlama", "Portföy testi"]
+    shown = {
+        "bugun": ({"#faktor-liste", "#faktor-guncel-et"}, {"#faktor-test-et", "#faktor-siklik", "#faktor-tablosu"}),
+        "puan": (set(), {"#faktor-liste", "#faktor-guncel-et", "#faktor-test-et", "#faktor-tablosu"}),
+        "portfoy": ({"#faktor-liste", "#faktor-test-et", "#faktor-siklik", "#faktor-tablosu"}, {"#faktor-guncel-et"}),
+    }
+    assert tabs.nth(0).get_attribute("aria-pressed") == "true"  # ilk açılış: soldaki sekme
+    for name, (visible, hidden) in shown.items():
+        app.page.click(f'[data-faktor-sekme="{name}"]')
+        assert app.page.get_attribute(f'[data-faktor-sekme="{name}"]', "aria-pressed") == "true"
+        assert all(app.page.is_visible(selector) for selector in visible), name
+        assert all(app.page.is_hidden(selector) for selector in hidden), name
+    app.page.click("#faktor-geri")
+    app.open_market("faktor")
+    assert app.page.get_attribute('[data-faktor-sekme="portfoy"]', "aria-pressed") == "true"  # açık sekme korunur
     assert app.problems == []

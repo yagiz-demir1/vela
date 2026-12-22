@@ -64,7 +64,9 @@ def test_back_and_forward_open_and_close_pages(app):
     key_requests = []
     app.page.on("request", lambda request: key_requests.append(request.url) if "/api/research/keys" in request.url else None)
 
-    app.open_market("tarayici")  # 08.12: Piyasa bakışı önce genel bakışla açılır, sonra tarayıcıya geçilir
+    app.open_market("piyasa")
+    app.page.wait_for_selector("#piyasa", state="visible")
+    app.open_market("tarayici")
     app.page.wait_for_selector("#tarayici", state="visible")
     app.page.go_back()
     app.page.wait_for_selector("#piyasa", state="visible")
