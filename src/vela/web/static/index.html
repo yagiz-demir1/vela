@@ -31,7 +31,8 @@
     <button type="button" id="gostergeler" class="dugme">ƒx Göstergeler</button>
     <div id="gosterge-menusu" class="menu"></div>
   </div>
-  <button type="button" id="sayfa-piyasa-bakisi" class="dugme" aria-pressed="false" title="Piyasa bakışı: genel bakış (endeksler, döviz, emtia, faizler), sektör gezgini ve tarayıcı">Piyasa bakışı</button>
+  <button type="button" id="sayfa-piyasa-bakisi" class="dugme" aria-pressed="false" title="Piyasa bakışı: genel bakış (endeksler, döviz, emtia, faizler), sektör gezgini ve veri sağlığı">Piyasa bakışı</button>
+  <button type="button" id="sayfa-tarama-sistemleri" class="dugme" aria-pressed="false" title="Tarama sistemleri: tarayıcı ve faktör testleri">Tarama sistemleri</button>
   <button type="button" id="sayfa-atolye" class="dugme" aria-pressed="false" title="Strateji atölyesi: sonuç geçmişi, geriye dönük test, parametre arama, çapraz test, ilişki istatistiği">Strateji atölyesi</button>
   <button type="button" id="sayfa-haberler" class="dugme" aria-pressed="false" title="Haberler: ekonomik takvim (faiz kararları, enflasyon, istihdam)">Haberler</button>
   <span class="bosluk"></span>
@@ -43,9 +44,13 @@
   <span class="kucuk-baslik">Piyasa bakışı</span>
   <button type="button" id="sayfa-piyasa" class="dugme" aria-pressed="false" title="Endeksler, döviz, emtia ve faizler tek ekranda">Genel bakış</button>
   <button type="button" id="sayfa-gezgin" class="dugme" aria-pressed="false" title="Ülke seç, endeksleri ve sektörleri gör, sektördeki şirketleri listele">Sektör gezgini</button>
-  <button type="button" id="sayfa-tarayici" class="dugme" aria-pressed="false" title="Formül koşuluyla bir listedeki bütün sembolleri tara">Tarayıcı</button>
-  <button type="button" id="sayfa-faktor" class="dugme" aria-pressed="false" title="Listenin hisselerini finansal orana göre sırala; en iyi ve en kötü N hisseyi geçmişte test et. Araştırma aracı: emir göndermez, pozisyon tutmaz.">Faktör testi</button>
   <button type="button" id="sayfa-veri-sagligi" class="dugme" aria-pressed="false" title="Bir listedeki sembollerin verisinde eksik gün, eski veri, sıfır fiyat gibi sessiz hataları göster">Veri sağlığı</button>
+</nav>
+
+<nav id="tarama-sekmeleri" class="alt-baslik" aria-label="Tarama sistemleri" hidden>
+  <span class="kucuk-baslik">Tarama sistemleri</span>
+  <button type="button" id="sayfa-tarayici" class="dugme" aria-pressed="false" title="Formül koşuluyla bir listedeki bütün sembolleri tara">Tarayıcı</button>
+  <button type="button" id="sayfa-faktor" class="dugme" aria-pressed="false" title="Hisseleri finansal orana göre sırala, seçimi geçmişte test et. Araştırma aracı: emir göndermez, pozisyon tutmaz.">Faktör testleri</button>
 </nav>
 
 <nav id="atolye-sekmeleri" class="alt-baslik" aria-label="Strateji atölyesi" hidden>
@@ -707,7 +712,7 @@
           <tbody></tbody>
         </table>
       </div>
-      <p class="soluk-not">Ucuz işaret: geçmiş yüzdeliği %25 ya da altı, sektöre oran 0,8 ya da altı. Pahalı işaret: %75 ya da üstü, 1,25 ya da üstü. En az 1 yıllık geçmiş ve sektörde en az 3 şirket gerekir. Zarar eden şirkette F/K, bankalarda FD/FAVÖK hesaplanmaz. Ucuz görünmek fiyatın yükseleceği, pahalı görünmek düşeceği anlamına gelmez; değer yaklaşımının geçmişte işe yarayıp yaramadığını Piyasa bakışı → Faktör testi ölçer.</p>
+      <p class="soluk-not">Ucuz işaret: geçmiş yüzdeliği %25 ya da altı, sektöre oran 0,8 ya da altı. Pahalı işaret: %75 ya da üstü, 1,25 ya da üstü. En az 1 yıllık geçmiş ve sektörde en az 3 şirket gerekir. Zarar eden şirkette F/K, bankalarda FD/FAVÖK hesaplanmaz. Ucuz görünmek fiyatın yükseleceği, pahalı görünmek düşeceği anlamına gelmez; değer yaklaşımının geçmişte işe yarayıp yaramadığını Tarama sistemleri → Faktör testleri ölçer.</p>
     </div>
   </div>
 </section>
@@ -784,14 +789,19 @@
   </div>
 </section>
 
-<section id="faktor" class="arastirma" aria-label="Faktör testi" hidden>
+<section id="faktor" class="arastirma" aria-label="Faktör testleri" hidden>
   <div class="arastirma-ust">
     <div class="arastirma-baslik-satiri">
       <button type="button" id="faktor-geri" class="dugme">← Grafik</button>
-      <span class="kucuk-baslik">Faktör testi</span>
+      <span class="kucuk-baslik">Faktör testleri</span>
+      <div id="faktor-sekmeleri" class="sekme-seridi" role="group" aria-label="Faktör testleri">
+        <button type="button" class="alt-sekme" data-faktor-sekme="bugun" aria-pressed="true">Bugünkü sıralama</button>
+        <button type="button" class="alt-sekme" data-faktor-sekme="puan" aria-pressed="false">Teknik temel puanlama</button>
+        <button type="button" class="alt-sekme" data-faktor-sekme="portfoy" aria-pressed="false">Portföy testi</button>
+      </div>
     </div>
   </div>
-  <div class="alt-icerik toplu">
+  <div class="alt-icerik toplu" data-faktor-gorunum="bugun portfoy">
     <div class="toplu-sol">
       <div class="faktor-formu">
         <label class="alan-etiketi">Liste <select id="faktor-liste" class="kucuk-kontrol" aria-label="Hisse listesi"></select></label>
@@ -803,26 +813,34 @@
           </select>
         </label>
         <label class="alan-etiketi">N <input id="faktor-n" class="kucuk-kontrol sayi" type="number" min="1" max="50" step="1" value="10" aria-label="Seçilecek hisse sayısı"></label>
-        <label class="alan-etiketi">Dengeleme
+        <label class="alan-etiketi" data-faktor-gorunum="portfoy">Dengeleme
           <select id="faktor-siklik" class="kucuk-kontrol" aria-label="Yeniden dengeleme sıklığı">
             <option value="ay" selected>Her ay</option>
             <option value="ceyrek">Her çeyrek</option>
             <option value="yil">Her yıl</option>
           </select>
         </label>
-        <label class="alan-etiketi">Başlangıç <input id="faktor-baslangic" class="kucuk-kontrol" type="date" aria-label="Testin başlangıç günü (boşsa verinin başı)"></label>
-        <label class="alan-etiketi">Bitiş <input id="faktor-bitis" class="kucuk-kontrol" type="date" aria-label="Testin bitiş günü (boşsa final döneminden önceki son gün)"></label>
+        <label class="alan-etiketi" data-faktor-gorunum="portfoy">Başlangıç <input id="faktor-baslangic" class="kucuk-kontrol" type="date" aria-label="Testin başlangıç günü (boşsa verinin başı)"></label>
+        <label class="alan-etiketi" data-faktor-gorunum="portfoy">Bitiş <input id="faktor-bitis" class="kucuk-kontrol" type="date" aria-label="Testin bitiş günü (boşsa final döneminden önceki son gün)"></label>
         <span class="bosluk"></span>
-        <button type="button" id="faktor-guncel-et" class="dugme birincil" title="Listenin hisselerini bugünkü orana göre sıralar (test değil)">▶ Bugünkü sıralama</button>
-        <button type="button" id="faktor-test-et" class="dugme" title="Bu oranla seçilen hisselerin geçmişte nasıl sonuç verdiğini test eder">Geçmişte test et</button>
+        <button type="button" id="faktor-guncel-et" data-faktor-gorunum="bugun" class="dugme birincil" title="Listenin hisselerini bugünkü orana göre sıralar (test değil)">▶ Bugünkü sıralama</button>
+        <button type="button" id="faktor-test-et" data-faktor-gorunum="portfoy" class="dugme birincil" title="Bu oranla seçilen hisselerin geçmişte nasıl sonuç verdiğini test eder">Geçmişte test et</button>
       </div>
-      <p class="soluk-not">Bugünkü sıralama: listenin şu anki hisseleri, her birinin bilinen son bilançosu ve son fiyatıyla hesaplanan orana göre sıralanır; deneme sayılmaz. Geçmişte test et: her dönemin ilk işlem günü listenin o gün üye olan hisseleri, o gün bilinen orana göre sıralanır; en iyi ve en kötü N hisse eşit ağırlıkla alınır ve dönem sonuna kadar tutulur. Sadece geliştirme dönemi; her test bir deneme sayılır.</p>
-      <div id="faktor-durum" class="strateji-durum" role="status" data-durum="bos"></div>
-      <div id="faktor-baslik" class="toplu-baslik"></div>
-      <div id="faktor-ozet" class="kartlar"></div>
-      <div id="faktor-notlar" class="strateji-notlar"></div>
+      <div class="faktor-bolum" data-faktor-gorunum="bugun">
+        <p class="soluk-not">Listenin şu anki hisseleri, her birinin bilinen son bilançosu ve son fiyatıyla hesaplanan orana göre sıralanır; deneme sayılmaz.</p>
+        <div id="faktor-guncel-durum" class="strateji-durum" role="status" data-durum="bos"></div>
+        <div id="faktor-guncel-notlar" class="strateji-notlar"></div>
+      </div>
+      <div class="faktor-bolum" data-faktor-gorunum="portfoy">
+        <p class="soluk-not">Her dönemin ilk işlem günü listenin o gün üye olan hisseleri, o gün bilinen orana göre sıralanır; en iyi ve en kötü N hisse eşit ağırlıkla alınır ve dönem sonuna kadar tutulur. Sadece geliştirme dönemi; her test bir deneme sayılır.</p>
+        <div id="faktor-durum" class="strateji-durum" role="status" data-durum="bos"></div>
+        <div id="faktor-baslik" class="toplu-baslik"></div>
+        <div id="faktor-ozet" class="kartlar"></div>
+        <div id="faktor-notlar" class="strateji-notlar"></div>
+      </div>
     </div>
-    <div class="tablo-kaydirma portfoy-sag">
+    <div class="tablo-kaydirma portfoy-sag" data-faktor-gorunum="bugun">
+      <p id="faktor-guncel-bos" class="soluk-not">Henüz sıralama yapılmadı.</p>
       <div id="faktor-guncel" hidden>
         <h3 id="faktor-guncel-baslik" class="portfoy-alt-baslik"></h3>
         <table id="faktor-guncel-tablosu" class="veri-tablosu">
@@ -831,12 +849,40 @@
         </table>
         <p id="faktor-guncel-eksik" class="not"></p>
       </div>
+    </div>
+    <div class="tablo-kaydirma portfoy-sag" data-faktor-gorunum="portfoy">
       <table id="faktor-tablosu" class="veri-tablosu">
         <thead><tr><th>Portföy</th><th>Getiri</th><th>Yıllık</th><th>Sharpe</th><th title="En büyük düşüş">Düşüş</th><th title="Dengeleme başına satılıp yerine alınan kısım">Devir</th></tr></thead>
         <tbody><tr><td class="soluk-not" colspan="6">Henüz faktör testi yapılmadı.</td></tr></tbody>
       </table>
       <div id="faktor-secilenler"></div>
       <div id="faktor-grafigi" class="sermaye-grafigi portfoy-grafigi" aria-label="Faktör portföylerinin sermaye eğrileri" hidden></div>
+    </div>
+  </div>
+  <div class="alt-icerik toplu" data-faktor-gorunum="puan">
+    <div class="toplu-sol">
+      <div class="faktor-formu">
+        <label class="alan-etiketi">Liste <select id="puan-liste" class="kucuk-kontrol" aria-label="Hisse listesi"></select></label>
+        <label class="alan-etiketi">Sırala
+          <select id="puan-sira" class="kucuk-kontrol" aria-label="Hangi puana göre sıralansın">
+            <option value="toplam">Toplam puan</option>
+            <option value="temel">Temel puan</option>
+            <option value="teknik">Teknik puan</option>
+          </select>
+        </label>
+        <button type="button" id="puan-hesapla" class="dugme birincil" title="Listenin hisselerini bugünkü verilerle puanlar (test değil)">▶ Puanla</button>
+      </div>
+      <p class="soluk-not">Her hisse 69 üzerinden puan alır: 46 temel (23 ucuzluk: F/K, PD/DD, FD/FAVÖK; 23 kalite: Piotroski, net kâr marjı, borç) ve 23 teknik (son 12 ayın getirisi, son ay hariç). Ölçüler sektörde en az 5 hisse varsa sektör içinde, yoksa bütün listede sıralanır. Puan listedeki yeri gösterir, getiri tahmini değildir; geçmişte işe yarayıp yaramadığı henüz test edilmedi. Tarayıcı'daki 69 teknik koşulluk puan sisteminden ayrıdır.</p>
+      <div id="puan-durum" class="strateji-durum" role="status" data-durum="bos"></div>
+      <div id="puan-notlar" class="strateji-notlar"></div>
+    </div>
+    <div class="tablo-kaydirma portfoy-sag">
+      <h3 id="puan-baslik" class="portfoy-alt-baslik"></h3>
+      <table id="puan-tablosu" class="veri-tablosu">
+        <thead><tr><th>Sıra</th><th>Hisse</th><th>Sektör</th><th>Toplam (69)</th><th>Temel (46)</th><th>Teknik (23)</th><th>Ucuzluk (23)</th><th>Kalite (23)</th><th title="Ölçüler sektör içinde mi, bütün listede mi sıralandı">Karşılaştırma</th><th title="Puanın hesaplandığı ölçüler (son açıklanmış bilanço ve son fiyatla)">Ölçüler</th></tr></thead>
+        <tbody><tr><td class="soluk-not" colspan="10">Henüz puanlama yapılmadı.</td></tr></tbody>
+      </table>
+      <p id="puan-eksik" class="not"></p>
     </div>
   </div>
 </section>

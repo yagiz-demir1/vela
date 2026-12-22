@@ -154,6 +154,24 @@ def _day(value) -> str:
     return pd.Timestamp(value).date().isoformat()
 
 
+def load_current(symbols: list[str], read_daily: Callable[[str], pd.DataFrame], prefetch: Callable[[list[str]], None],
+                 ) -> tuple[dict[str, pd.DataFrame], dict[str, str], pd.Timestamp]:
+    """Bugünkü sıralamalar için (veri, sıralanmayan → neden, listenin en yeni günü); mumlar `fin_*` sütunlarıyla gelir.
+    Okunamayan ve son verisi `STALE_DAYS` günden eski hisse veriye girmez. Hiçbiri okunamazsa 502."""
+    prefetch(symbols)
+    with ThreadPoolExecutor(max_workers=READ_WORKERS) as pool:
+        results = list(pool.map(lambda s: read_frame(
+            lambda symbol: fundamentals_pit.run_with(True, read_daily, symbol), s), symbols))
+    frames = {s: f for s, (f, reason) in zip(symbols, results) if not reason}
+    missing = {s: reason for s, (f, reason) in zip(symbols, results) if reason}
+    if not frames:
+        raise HTTPException(502, "Hiçbir sembolün verisi yüklenemedi.")
+    newest = max(f.index[-1] for f in frames.values())
+    for symbol in [s for s, f in frames.items() if (newest - f.index[-1]).days > STALE_DAYS]:
+        missing[symbol] = f"Son verisi {_day(frames.pop(symbol).index[-1])} tarihinde: güncel değil."
+    return frames, missing, newest
+
+
 def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame], results_db: str,
                            check_own_page: Callable[[Request], None],
                            prefetch: Callable[[list[str]], None] = lambda symbols: None,
@@ -176,22 +194,11 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
         symbols = sorted(universe(body.universe).current)  # bugünkü üyeler
         if len(symbols) > MAX_SYMBOLS:
             raise HTTPException(400, f"Güncel sıralama en fazla {MAX_SYMBOLS} sembolle yapılır ({len(symbols)}).")
-        prefetch(symbols)
-        with ThreadPoolExecutor(max_workers=READ_WORKERS) as pool:
-            results = list(pool.map(lambda s: read_frame(
-                lambda symbol: fundamentals_pit.run_with(True, read_daily, symbol), s), symbols))
-        frames = {s: f for s, (f, reason) in zip(symbols, results) if not reason}
-        missing = {s: reason for s, (f, reason) in zip(symbols, results) if reason}
-        if not frames:
-            raise HTTPException(502, "Hiçbir sembolün verisi yüklenemedi.")
-        newest = max(f.index[-1] for f in frames.values())
+        frames, missing, newest = load_current(symbols, read_daily, prefetch)
         rows, warnings = [], {}
         for symbol, frame in frames.items():
             warnings[symbol] = list(frame.attrs.get("veri_uyarilari", []))
             last = frame.index[-1]
-            if (newest - last).days > STALE_DAYS:
-                missing[symbol] = f"Son verisi {_day(last)} tarihinde: güncel değil."
-                continue
             value = frame[column].iloc[-1] if column in frame else np.nan
             if not np.isfinite(value):
                 missing[symbol] = "Bu oran bugün yok (finansal veri yok ya da zarar/negatif)."

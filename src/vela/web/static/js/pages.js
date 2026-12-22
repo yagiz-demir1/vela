@@ -7,18 +7,20 @@
 //   yerine Strateji fikirleri'nin sağında çapraz test. G-830 (19.12): ikisinin arasında parametre arama.
 // - Haberler (Yağız, 07.12): ekonomik takvim; 11.12: başlıklar (resmi duyurular, şirket bildirimleri); G-784 (18.12):
 //   haber arşivi.
-// - Piyasa bakışı (Yağız, 08.12): genel bakış (piyasa özeti), sektör gezgini (G-380), tarayıcı ve veri sağlığı (G-136).
+// - Piyasa bakışı (Yağız, 08.12): genel bakış (piyasa özeti), sektör gezgini (G-380) ve veri sağlığı (G-136).
+// - Tarama sistemleri (G-930, Yağız 22.12): Piyasa bakışının sağında; tarayıcı ve faktör testleri.
 const GROUPS = {
   atolye: { button: 'sayfa-atolye', nav: 'atolye-sekmeleri', first: 'gecmis', key: 'vela.atolye.sayfa' },
   haberler: { button: 'sayfa-haberler', nav: 'haberler-sekmeleri', first: 'takvim', key: 'vela.haberler.sayfa' },
   piyasa: { button: 'sayfa-piyasa-bakisi', nav: 'piyasa-sekmeleri', first: 'piyasa', key: 'vela.piyasa.sayfa' },
+  tarama: { button: 'sayfa-tarama-sistemleri', nav: 'tarama-sekmeleri', first: 'tarayici', key: 'vela.tarama.sayfa' },
 };
 const PAGES = {
   arastirma: { section: 'arastirma', button: 'sayfa-arastirma', group: 'atolye' },
   parametre: { section: 'parametre', button: 'sayfa-parametre', group: 'atolye' }, // G-830: parametre arama
   capraz: { section: 'capraz', button: 'sayfa-capraz', group: 'atolye' }, // G-540: çapraz test (fikirlerin sağında)
-  tarayici: { section: 'tarayici', button: 'sayfa-tarayici', group: 'piyasa' },
-  faktor: { section: 'faktor', button: 'sayfa-faktor', group: 'piyasa' }, // 19.12: faktör testi (Tarayıcı'nın sağında)
+  tarayici: { section: 'tarayici', button: 'sayfa-tarayici', group: 'tarama' },
+  faktor: { section: 'faktor', button: 'sayfa-faktor', group: 'tarama' }, // faktör testleri (Tarayıcı'nın sağında)
   gecmis: { section: 'gecmis', button: 'sayfa-gecmis', group: 'atolye' }, // G-117: sonuç geçmişi
   piyasa: { section: 'piyasa', button: 'sayfa-piyasa', group: 'piyasa' }, // 06.12: piyasa özeti; 08.12: Piyasa bakışı → Genel bakış
   takvim: { section: 'takvim', button: 'sayfa-takvim', group: 'haberler' }, // 07.12: ekonomik takvim
