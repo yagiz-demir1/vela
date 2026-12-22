@@ -34,7 +34,7 @@ def build(symbol: str, daily: pd.DataFrame, data: dict[str, Any], catalog_curren
     days = (index.tz_convert("UTC").tz_localize(None) if index.tz is not None else index).normalize()
     columns = {name: ratios[pit.COLUMN_PREFIX + name].to_numpy(dtype=float) for name in RATIOS}
     columns |= {name: np.full(len(days), np.nan) for name in TOTALS}
-    for known in sorted({record["available"] for record in records}):
+    for known in pit.known_days(records):
         flows = pit.state_at(records, date.fromisoformat(known))["flows"]
         start = days.searchsorted(pd.Timestamp(known))
         for name in TOTALS:

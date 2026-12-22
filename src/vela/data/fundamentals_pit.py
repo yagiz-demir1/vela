@@ -226,9 +226,29 @@ def merge_records(old: list[dict], new: list[dict]) -> list[dict]:
             if kept.get("money") or record.get("money"):
                 own, months = kept["end"][:7], kept.get("money") or {}
                 values = _in_money(record, months.get("flow") or own, months.get("balance") or own)
+            filled = {k for k, v in values.items() if v is not None and kept["values"].get(k) is None}
             kept["values"] = {k: (kept["values"].get(k) if kept["values"].get(k) is not None else v)
                               for k, v in values.items()}
+            days = {k: (record.get("late") or {}).get(k, record["available"]) for k in filled}  # G-943
+            if late := {k: day for k, day in days.items() if day > kept["available"]}:
+                kept["late"] = {**(kept.get("late") or {}), **late}
     return sorted(merged.values(), key=lambda r: (r["end"], r["kind"]))
+
+
+def known_days(records: list[dict]) -> list[str]:
+    """Bilinenin değiştiği günler: dönemlerin ve geç verilen kalemlerin (`late`, G-943) açıklanma günleri."""
+    return sorted({r["available"] for r in records} | {day for r in records for day in (r.get("late") or {}).values()})
+
+
+def _known_values(record: dict, day: date) -> dict[str, float | None]:
+    waiting = {key for key, known in (record.get("late") or {}).items() if date.fromisoformat(known) > day}
+    return {key: None if key in waiting else value for key, value in record["values"].items()}
+
+
+def _without_stale(new: list[dict], old: list[dict]) -> list[dict]:
+    """SEC geçmişi baştan kurulunca eski kuralın ürettiği, artık olmayan SEC dönemleri atılır (G-943)."""
+    kept = {(_quarter_number(r["end"]), r["kind"]) for r in new}
+    return [r for r in old if r.get("basis") != "sec_basvuru" or (_quarter_number(r["end"]), r["kind"]) in kept]
 
 
 def _earnings_dates(symbol: str) -> list[date]:
@@ -292,10 +312,17 @@ def _has_long(symbol: str, item: dict[str, Any] | None) -> bool:
             or (symbol.upper().endswith(".IS") and bool(item.get("full"))))
 
 
+def _old_sec(symbol: str, item: dict[str, Any] | None) -> bool:
+    """SEC geçmişi eski kayıt kuralıyla mı yazılmış (`sec_financials.RECORDS_VERSION`)."""
+    from vela.data import sec_financials
+    return (not symbol.upper().endswith(".IS") and _has_long(symbol, item)
+            and (item or {}).get("sec_version", 1) != sec_financials.RECORDS_VERSION)
+
+
 def complete(symbol: str, item: dict[str, Any] | None) -> bool:
     """Uzun geçmiş alındı mı. Yahoo kaydı, uzun kaynak yokken "full" yazılmış olsa da o kaynak açılınca (SEC iletişim
     bilgisi sonradan eklendi, G-942) eksik sayılır; kaynakta şirketin tablosu yoksa (`no_long`) sayılmaz."""
-    return (bool(item and item.get("full")) and item.get("rows", 1) == ROWS_VERSION
+    return (bool(item and item.get("full")) and item.get("rows", 1) == ROWS_VERSION and not _old_sec(symbol, item)
             and (_has_long(symbol, item) or bool(item.get("no_long")) or not _long_capable(symbol)))
 
 
@@ -349,12 +376,14 @@ def _load(symbol: str, cache_dir: Path, source: Callable | None, max_age_days: f
             old = cached["records"] if cached else []
             # Önbellek Yahoo'dan (kısa) geldiyse gece kaydı öne geçer; ikisi de uzun kaynaktansa ilk görülen kalır.
             ready_first = not long_done or (_has_long(symbol, ready) and not had_long)
-            records = merge_records(ready["records"], old) if ready_first else merge_records(old, ready["records"])
+            records = (merge_records(ready["records"], _without_stale(ready["records"], old)) if ready_first
+                       else merge_records(old, ready["records"]))
             label = "İş Yatırım (gece)" if is_bist else f"{ready.get('source') or 'Yahoo'} (gece)"
             result = {"symbol": symbol, "records": records, "source": label,
                       "updated": datetime.now().isoformat(timespec="seconds"),
                       "full": True if is_bist else bool(ready.get("full")), "rows": ready.get("rows", 1), "currency": ready.get("currency") or {},
-                      "long": had_long or _has_long(symbol, ready), "no_long": bool(ready.get("no_long"))}
+                      "long": had_long or _has_long(symbol, ready), "no_long": bool(ready.get("no_long")),
+                      "sec_version": ready.get("sec_version", 1)}
             cache_dir.mkdir(parents=True, exist_ok=True)
             atomic_write_text(path, json.dumps(result, ensure_ascii=False))
             return result
@@ -370,8 +399,9 @@ def _load(symbol: str, cache_dir: Path, source: Callable | None, max_age_days: f
     old = cached["records"] if cached else []
     # Uzun geçmiş ilk kez geldiyse (önceki kayıt Yahoo'ya düşmüştü) tutarlılık için yeni kaynak öne geçer; BIST'te
     # açıklanma günü yasal süreden geldiği için bu geçmişi değiştirmez.
-    new_first = full and (not long_done or (is_long and not had_long))
-    records = merge_records(new, old) if new_first else merge_records(old, new)
+    # Uzun geçmişi olan kaydın önüne kısa kaynak geçmez.
+    new_first = full and not (long_done and had_long) and (is_long or not (long_done or had_long))
+    records = merge_records(new, _without_stale(new, old)) if new_first else merge_records(old, new)
     info = raw.get("info") if isinstance(raw.get("info"), dict) else {}
     # G-950: uzun kaynağa ulaşılamadıysa eski sürümün uzun kayıtları düzelmemiştir; sürüm eski kalır, 1 saat sonra denenir.
     waiting = old_rows and _has_long(symbol, cached) and not is_long
@@ -379,6 +409,7 @@ def _load(symbol: str, cache_dir: Path, source: Callable | None, max_age_days: f
               "updated": datetime.now().isoformat(timespec="seconds"), "full": full or long_done,
               "rows": cached.get("rows", 1) if waiting else ROWS_VERSION, "rows_waiting": waiting,
               "long": is_long or had_long, "no_long": no_long,
+              "sec_version": raw.get("sec_version", 1) if is_long else (cached or {}).get("sec_version", 1),
               "currency": {"price": info.get("currency"), "financial": info.get("financialCurrency")}}
     cache_dir.mkdir(parents=True, exist_ok=True)
     atomic_write_text(path, json.dumps(result, ensure_ascii=False))
@@ -411,7 +442,7 @@ def _growth(new: float | None, old: float | None) -> float | None:
 
 def state_at(records: list[dict], day: date) -> dict[str, Any] | None:
     """`day` günü bilinen (açıklanma günü ≤ day) dönemlerden akım (TTM), bilanço ve büyüme değerleri."""
-    known = [r for r in records if date.fromisoformat(r["available"]) <= day]
+    known = [{**r, "values": _known_values(r, day)} for r in records if date.fromisoformat(r["available"]) <= day]
     if not known:
         return None
     if any(r.get("money") for r in known):  # G-951: bütün dönemler en yeni dönemin kendi ayının parasına
@@ -520,7 +551,7 @@ def on_bars(records: list[dict], prices: pd.DataFrame, price_scale: float | None
     close = prices["close"].astype(float).to_numpy()
     has_raw = "raw_close" in prices.columns and price_scale is not None
     raw = prices["raw_close"].astype(float).to_numpy() * price_scale if has_raw else close
-    change_days = sorted({date.fromisoformat(r["available"]) for r in records})
+    change_days = [date.fromisoformat(day) for day in known_days(records)]
     bar_dates = days.to_numpy().astype("datetime64[D]")
     for i, start in enumerate(change_days):
         stop = change_days[i + 1] if i + 1 < len(change_days) else None
