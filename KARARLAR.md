@@ -471,5 +471,6 @@ Gözlemler:
 
 - Erişim, sürüm ve boyut kuralları programda değil SQL'dedir (`bulut/001_kayitlar.sql`). Neden: programdaki anahtar herkesçe görülebilir; programı atlayan istek de aynı kurallara takılmalı.
 - Yazan, gördüğü son sürümü de gönderir; bulutta daha yenisi varsa yazılmaz. Neden: iki bilgisayardan geç kalan, yeni değeri sessizce ezerdi.
+- Buluttaki sürüm, programın gördüğünden eskiyse yazma 'sifirlandi' döner (hesap yeniden açılmış ya da veritabanı yedekten dönmüş). 5. adımda program `veri/esitleme.json`'u hesap kimliğine bağlar ve hem hesap değişince hem bu yanıtta sıfırlar; yoksa kayıt sonsuza dek beklerdi.
 - Çalıştırılmış SQL dosyası değiştirilmez, `002_…sql` eklenir.
 - 5. adım için: programın kullandığı metin biçimi (`records._text`) gönderilir, yoksa boyut ölçüsü tutmaz; Postgres'in okuyamadığı karakter (`\u0000`) taşıyan kayıt 'reddedildi' döner ve kullanıcıya adıyla gösterilir.

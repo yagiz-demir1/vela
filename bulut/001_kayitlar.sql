@@ -74,7 +74,9 @@ create trigger kayit_hazirla before insert or update on public.kayitlar
   for each row execute function public.kayit_hazirla();
 
 -- Programın yazma yolu: [{"tur", "anahtar", "deger", "silindi", "surum"}, …]. `surum`: programın gördüğü son sürüm
--- (0: hiç görmedi). Bulutta daha yenisi varsa yazılmaz ('cakisma'): program önce onu alır. Bir kaydın reddi
+-- (0: hiç görmedi). Bulutta daha yenisi varsa yazılmaz ('cakisma'): program önce onu alır. Buluttaki, programın
+-- gördüğünden eskiyse (hesap yeniden açılmış, veritabanı yedekten dönmüş) yazılmaz ('sifirlandi'): program eşitleme
+-- durumunu sıfırlayıp baştan eşitler. Bir kaydın reddi
 -- diğerlerini durdurmaz. Yanıt aynı sırada döner; `surum` sütunu kaydın buluttaki sürümüdür.
 create or replace function public.kayitlari_yaz(kayitlar json)
 returns table (tur text, anahtar text, sonuc text, surum bigint, neden text)
@@ -86,6 +88,7 @@ declare
   v_silindi boolean;
   v_deger json;
   buluttaki bigint;
+  gordugu bigint;
 begin
   if kisi is null then
     raise exception 'Oturum yok' using errcode = 'insufficient_privilege';
@@ -103,7 +106,11 @@ begin
       v_deger := case when v_silindi then null else k -> 'deger' end;
       buluttaki := (select b.surum from public.kayitlar b
                     where b.kullanici = kisi and b.tur = k ->> 'tur' and b.anahtar = k ->> 'anahtar');
-      if buluttaki is distinct from (k ->> 'surum')::bigint and buluttaki is not null then
+      gordugu := coalesce((k ->> 'surum')::bigint, 0);
+      if gordugu > coalesce(buluttaki, 0) then
+        sonuc := 'sifirlandi';
+        surum := coalesce(buluttaki, 0);
+      elsif buluttaki > gordugu then
         sonuc := 'cakisma';
         surum := buluttaki;
       elsif buluttaki is null then

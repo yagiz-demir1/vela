@@ -173,6 +173,14 @@ def test_newer_cloud_version_is_not_overwritten(db):
     assert db.rows(A) == [["ayar", "vela.tema", "acik", False, 2]]
 
 
+def test_restarted_cloud_is_reported_instead_of_written(db):
+    # Bilgisayar 40. sürümü biliyor ama bulut boş ya da daha eski: hesap yeniden açılmış, veritabanı yedekten dönmüş.
+    assert db.write(A, theme("koyu", surum=40)) == [("sifirlandi", 0, None)]
+    db.write(A, theme("koyu"))
+    assert db.write(A, theme("acik", surum=40)) == [("sifirlandi", 1, None)]
+    assert db.rows(A) == [["ayar", "vela.tema", "koyu", False, 1]]
+
+
 def test_pull_returns_only_what_changed_since_a_version(db):
     db.write(A, theme("koyu"), {"tur": "liste", "anahtar": "Benim", "deger": ["AAPL", "ş"]})
     db.write(A, theme("acik", surum=1))
