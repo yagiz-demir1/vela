@@ -440,6 +440,8 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .arastirma-kod-satiri[hidden] { display: none; }
 .arastirma-kod-araclari { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .arastirma-kod-araclari .kucuk-kontrol { width: auto; max-width: 280px; }
+.arastirma-zaman-notu summary { cursor: pointer; }
+.arastirma-zaman-notu ul { margin: 4px 0 0; padding-left: 18px; }
 .kod-alani.arastirma-kodu { height: 180px; resize: vertical; border: 1px solid var(--kenar); border-radius: 4px; }
 .sembol-secimi { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .sembol-secimi[hidden] { display: none; }
