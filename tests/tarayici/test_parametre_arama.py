@@ -202,3 +202,28 @@ def test_status_of_an_earlier_search_is_labelled_until_a_new_one_starts(app):
     run_search(app, "Harita kesişimi", ranges)
     assert app.page.locator(label).count() == 0
     assert app.problems == []
+
+
+def test_late_answer_of_the_same_choice_keeps_typed_ranges(app):
+    """Aynı strateji yeniden seçilince geç gelen cevap tabloyu yeniden kurup yazılan aralığı silmez."""
+    app.open()
+    save_strategy(app)
+    app.open_workshop("parametre")
+    app._wait("() => [...document.querySelectorAll('#parametre-strateji option')].some(o => o.text.includes('Arama kesişimi'))",
+              None, 10_000, "Kayıtlı strateji listede yok")
+    value = app.page.locator('#parametre-strateji option:has-text("Arama kesişimi")').get_attribute("value")
+    app.page.select_option("#parametre-strateji", value)
+    rows = "() => document.querySelectorAll('#parametre-araliklar tbody tr[data-param]').length === 2"
+    app._wait(rows, None, 10_000, "Parametre satırları gelmedi")
+    app.page.wait_for_load_state("networkidle")
+    waiting = []
+    app.page.route("**/api/strategies/*", lambda route: waiting.append(route))  # cevap bekletilir
+    with app.page.expect_request("**/api/strategies/*"):
+        app.page.select_option("#parametre-strateji", value)
+    start = 'tr[data-param="hizli"] input[data-alan="start"]'
+    app.page.fill(start, "3")
+    with app.page.expect_response("**/api/research/params"):
+        waiting[0].continue_()
+    app.page.wait_for_timeout(300)  # cevap işlensin
+    assert app.page.input_value(start) == "3"
+    assert app.problems == []

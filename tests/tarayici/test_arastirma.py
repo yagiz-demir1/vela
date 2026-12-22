@@ -588,3 +588,23 @@ def test_settings_labels_and_tooltips_in_all_languages(app):
         assert app.page.get_attribute("#arastirma-istek-basina", "aria-label") == exp["aria_label"]
     app.page.evaluate("() => localStorage.removeItem('vela.dil')")
     assert app.problems == []
+
+
+def test_late_session_answer_does_not_hide_the_input_error(app):
+    """Sayfa açılırken istenen eski oturum geç gelirse "en az bir hisse" uyarısının üstüne yazmaz."""
+    open_research(app)
+    run_research(app)
+    waiting = []
+    app.page.route(re.compile(r"/api/research/\d+$"), lambda route: waiting.append(route))
+    app.page.reload()
+    app.wait_until_ready()
+    with app.page.expect_request(re.compile(r"/api/research/\d+$")):
+        app.open_workshop("arastirma")
+    app.page.select_option("#arastirma-evren", "__secim__")
+    app.page.fill("#arastirma-istegi", "Bu hissede trend takip eden stratejiler bul")
+    app.page.click("#arastirma-baslat")
+    assert "en az bir hisse" in app.page.inner_text("#arastirma-durum")
+    for route in waiting:
+        route.continue_()
+    app._wait("() => document.querySelectorAll('#aday-tablosu tbody tr[data-aday]').length > 0", None, 10_000, "Oturum gelmedi")
+    assert "en az bir hisse" in app.page.inner_text("#arastirma-durum")
