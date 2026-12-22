@@ -434,7 +434,8 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     register_indicator_routes(app, read_in_currency=read_in_currency, read_or_download=read_or_download,
                               with_fundamentals=with_fundamentals, check_own_page=check_own_page)
     register_company_routes(app, store_root=store_root, financials_source=financials_source,
-                            events_source=events_source)
+                            events_source=events_source, pit_source=fundamentals_pit_source,
+                            read_daily=lambda symbol: read_or_download(symbol, "1d")[0])
     register_chart_data_routes(app, check_own_page=check_own_page)  # izleme listeleri ve çizimler
 
     def read_daily(symbol: str) -> pd.DataFrame:
