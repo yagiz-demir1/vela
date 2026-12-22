@@ -27,6 +27,7 @@ from datetime import date, timedelta
 from typing import Any, Callable
 
 from vela.data import sec_edgar
+from vela.data.financial_items import ITEMS as DETAIL_ITEMS
 
 COMPANYFACTS_URL = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json"
 MAX_BYTES = 80_000_000
@@ -81,10 +82,7 @@ def _facts(company: dict, tags: list[str], unit_kind: str = "money") -> dict[str
     gaap = (company.get("facts") or {}).get("us-gaap") or {}
     for tag in tags:
         units = (gaap.get(tag) or {}).get("units") or {}
-        if unit_kind == "shares":
-            rows = units.get("shares") or []
-        else:
-            rows = units.get("USD") or []
+        rows = units.get({"shares": "shares", "per_share": "USD/shares"}.get(unit_kind, "USD")) or []
         first: dict[tuple, Fact] = {}
         for row in rows:
             try:
@@ -102,8 +100,9 @@ def _facts(company: dict, tags: list[str], unit_kind: str = "money") -> dict[str
     return out
 
 
-def _quarterly(facts: list[Fact]) -> dict[date, tuple[float, date]]:
-    """Bitiş → (çeyrek değeri, en geç ilk başvuru): doğrudan 3 aylık ya da birikimli iki rakamın farkı."""
+def _quarterly(facts: list[Fact], cumulative_too: bool = True) -> dict[date, tuple[float, date]]:
+    """Bitiş → (çeyrek değeri, en geç ilk başvuru): doğrudan 3 aylık ya da birikimli iki rakamın farkı.
+    `cumulative_too=False`: sadece doğrudan rakamlar (hisse başı kâr ve ortalama pay sayısı toplanamaz)."""
     direct, cumulative = {}, {}
     for end, start, value, filed in facts:
         if start is None:
@@ -111,7 +110,7 @@ def _quarterly(facts: list[Fact]) -> dict[date, tuple[float, date]]:
         days = (end - start).days
         if QUARTER_DAYS[0] <= days <= QUARTER_DAYS[1]:
             direct[end] = (value, filed)
-        elif days > QUARTER_DAYS[1]:
+        elif cumulative_too and days > QUARTER_DAYS[1]:
             cumulative.setdefault(start, []).append((end, value, filed))
     out = dict(direct)
     for start, rows in cumulative.items():
@@ -277,12 +276,18 @@ def available() -> bool:
     return True
 
 
-def source(ticker: str, get: Callable[[str], bytes | str] = _get) -> dict[str, Any]:
-    """`fundamentals_pit` kaynağı: {"records", "source": "SEC", "info"}."""
+def _company(ticker: str, get: Callable[[str], bytes | str]) -> tuple[dict, list[dict]]:
+    """(companyfacts cevabı, dönem kayıtları). us-gaap tablosu yoksa `LookupError`."""
     company = json.loads(get(COMPANYFACTS_URL.format(cik=cik_of(ticker, get))))
     found = records(company)
     if not found:
         raise LookupError(f"SEC'te {ticker} için us-gaap finansal tablo yok.")
+    return company, found
+
+
+def source(ticker: str, get: Callable[[str], bytes | str] = _get) -> dict[str, Any]:
+    """`fundamentals_pit` kaynağı: {"records", "source": "SEC", "info"}."""
+    _, found = _company(ticker, get)
     return {"records": found, "source": "SEC", "info": {"currency": "USD", "financialCurrency": "USD"}}
 
 
@@ -301,12 +306,30 @@ TABLE_ROWS = {
 }
 
 
+def details(company: dict, kind: str) -> dict[str, dict[str, dict]]:
+    """G-900 "Ayrıntılı": tablo → Türkçe kalem adı → {dönem sonu: değer}. Şirketin hiç vermediği kalem yok."""
+    import pandas as pd
+
+    out: dict[str, dict[str, dict]] = {"income": {}, "balance": {}, "cashflow": {}}
+    for item in DETAIL_ITEMS["s"]:
+        by_tag = _facts(company, list(item.keys), item.kind)
+        if item.table == "balance":
+            series = _instants(by_tag, list(item.keys))
+        elif kind == "A":
+            series = _merge_tags(by_tag, list(item.keys), _annual)
+        else:
+            series = _merge_tags(by_tag, list(item.keys), lambda facts: _quarterly(facts, item.kind == "money"))
+        if series:
+            out[item.table][item.title] = {pd.Timestamp(end): value for end, (value, _) in series.items()}
+    return out
+
+
 def tables(ticker: str, get: Callable[[str], bytes | str] = _get) -> dict[str, Any]:
     """`fundamentals._yfinance_source` biçiminde tablolar (Finansallar sekmesi): bütün dönemler, şirketin ilk beyanı.
     Hisse başı kâr = net kâr / pay sayısı (sulandırılmış değil)."""
     import pandas as pd
 
-    found = source(ticker, get)["records"]
+    company, found = _company(ticker, get)
     out: dict[str, Any] = {"source": "SEC"}
     for kind, suffix in (("A", "annual"), ("Q", "quarterly")):
         rows: dict[str, dict[str, dict]] = {"income": {}, "balance": {}, "cashflow": {}}
@@ -318,4 +341,6 @@ def tables(ticker: str, get: Callable[[str], bytes | str] = _get) -> dict[str, A
             rows["income"].setdefault("Diluted EPS", {})[end] = income / shares if income is not None and shares else None
         for table, data in rows.items():
             out[f"{table}_{suffix}"] = pd.DataFrame(data).T.astype(float) if data else pd.DataFrame()
+        for table, data in details(company, kind).items():
+            out[f"detail_{table}_{suffix}"] = pd.DataFrame(data).T.astype(float) if data else pd.DataFrame()
     return out

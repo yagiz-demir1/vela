@@ -316,3 +316,50 @@ def test_full_history_toggle(app):
         toggle.click()
     assert toggle.get_attribute("aria-pressed") == "false"
     assert app.problems == []
+
+
+def test_detailed_table_opens_below_without_changing_the_default(app):
+    """G-900: "Ayrıntılı" ayrı bir kapta açılır; varsayılan tablo aynı kalır, boş kalem satır olmaz."""
+    app.open("#THYAO.IS/finansallar")
+    app.wait_until_ready()
+    app.page.wait_for_selector("#finansal-tablo tbody tr")
+    before = app.page.inner_text("#finansal-tablo")
+    assert not app.page.is_visible("#finansal-ayrinti")
+    button = app.page.locator("#finansal-ayrintili")
+    assert button.get_attribute("aria-pressed") == "false"
+    button.click()
+    assert button.get_attribute("aria-pressed") == "true"
+    assert app.page.is_visible("#finansal-ayrinti")
+    # Tablo ekranın altında kalır: açılınca görünür yere kayar.
+    top = app.page.locator("#finansal-ayrinti").bounding_box()["y"]
+    assert 0 <= top < app.page.viewport_size["height"] - 100, top
+    assert app.page.inner_text("#finansal-tablo") == before
+
+    def rows():
+        return {row.locator("td").first.inner_text(): row.locator("td").all_inner_texts()[1:]
+                for row in app.page.locator("#ayrinti-tablo tbody tr").all()}
+    income = rows()
+    assert income["Araştırma ve geliştirme giderleri"] == ["1", "2", "3,5"]  # ana tabloyla aynı birim (milyar ₺)
+    assert income["Hisse başı kâr (sulandırılmış)"] == ["58,00", "116,00", "164,50"]
+    assert income["Ortalama pay sayısı (sulandırılmış)"] == ["1.380 mn"] * 3
+    assert "Kayıttan silmeler" not in income
+    app.page.click("#finansal-secimi [data-tablo=bilanco]")
+    assert "Toplam varlıklar" in rows() and "Araştırma ve geliştirme giderleri" not in rows()
+    app.page.click("#finansal-kontroller [data-donem=quarterly]")
+    app.page.wait_for_function("() => document.querySelector('#ayrinti-tablo thead')?.innerText.includes('2025 Ç3')")
+    assert app.page.is_visible("#finansal-ayrinti")  # dönem değişince açık kalır
+    button.click()
+    assert not app.page.is_visible("#finansal-ayrinti")
+    assert app.problems == []
+
+
+def test_detailed_item_names_are_translated(app):
+    app.page.goto(app.base_url)
+    app.page.evaluate("localStorage.setItem('vela.dil', 'de')")
+    app.open("#THYAO.IS/finansallar")
+    app.page.reload()  # aynı sayfada yalnız adres değişti: dil yenilemede okunur
+    app.wait_until_ready()
+    app.page.click("#finansal-ayrintili")
+    app.page.wait_for_function("() => document.getElementById('ayrinti-tablo').innerText.includes('Forschungs- und Entwicklungskosten')")
+    text = app.page.inner_text("#ayrinti-tablo")
+    assert "giderleri" not in text and "1.380 Mio." in text

@@ -24,6 +24,8 @@ import pandas as pd
 from vela.data.symbols import get_symbol, load_symbols
 from vela.data.atomic import atomic_write_text
 from vela.data.filenames import safe_stem
+from vela.data.financial_items import ITEMS as DETAIL_ITEMS
+from vela.data.financial_items import KIND_OF
 
 # Sabit kalem tanımları (kod -> (Türkçe başlık, Yahoo satır adı))
 ITEMS = {
@@ -154,6 +156,44 @@ SHARES_ROW = "Ordinary Shares Number"  # Yahoo bilançosundaki pay sayısı sat�
 # Ekranda gösterilmeyen, sadece nokta-zamanlı oranlar için yazılan bilanço satırları (İş Yatırım anahtarı → Yahoo adı)
 HIDDEN_BALANCE = {"shares": SHARES_ROW, "current_assets": "Current Assets",  # G-371
                   "current_liabilities": "Current Liabilities", "retained_earnings": "Retained Earnings"}
+
+
+# G-900 "Ayrıntılı": İş Yatırım biçimi → kalem kataloğundaki kaynak harfi
+DETAIL_SOURCE = {"sanayi": "i", "banka": "k", "sigorta": "r"}
+OPENING_CASH, CLOSING_CASH = "4CBK", "4CBL"
+STOCK_CODES = {"4BE", "4BEA", "4BEB", CLOSING_CASH}  # 4'lü kodlarda dönem sonu değerleri: çeyreklikte farkı alınmaz
+
+
+def _isyatirim_detail(style: str, values: dict[tuple[int, int], dict[str, float]],
+                      quarterly: bool) -> dict[str, pd.DataFrame]:
+    """Bütün dolu kalemler (G-900): tablo → satırlar Türkçe kalem adı, sütunlar dönem sonu.
+
+    Çeyreklikte birikimli kalemler çeyreğe çevrilir; hisse başı tutarlar çevrilmez (pay sayısı değişmiş olabilir)."""
+    def value(item, year: int, month: int) -> float | None:
+        code = item.keys[0]
+        now = values[(year, month)].get(code)
+        if not quarterly or month == 3 or code[0] in "12" or code in STOCK_CODES:
+            return now
+        previous = values.get((year, month - 3)) or {}
+        if code == OPENING_CASH:
+            return previous.get(CLOSING_CASH)
+        return None if item.kind == "per_share" else _diff(now, previous.get(code))
+
+    rows: dict[str, dict[str, dict]] = {table: {} for table in ITEMS}
+    for year, month in sorted(p for p, raw in values.items() if raw):
+        end = pd.Timestamp(year, month, 1) + pd.offsets.MonthEnd(0)
+        for item in DETAIL_ITEMS[DETAIL_SOURCE[style]]:
+            rows[item.table].setdefault(item.title, {})[end] = value(item, year, month)
+    return {table: pd.DataFrame(data).T.astype(float) if data else pd.DataFrame() for table, data in rows.items()}
+
+
+def _yahoo_detail(table: str, frame: pd.DataFrame) -> pd.DataFrame:
+    """Yahoo tablosunun bütün satırları Türkçe adla, katalog sırasında; katalogda olmayan satır kendi adıyla sonda."""
+    if frame.empty:
+        return frame
+    titles = {item.keys[0]: item.title for item in DETAIL_ITEMS["y"] if item.table == table}
+    known = [name for name in titles if name in frame.index]
+    return frame.loc[known + [name for name in frame.index if name not in titles]].rename(index=titles)
 
 
 def _diff(a: float | None, b: float | None) -> float | None:
@@ -305,9 +345,13 @@ def isyatirim_tables(
             out[table] = frame
         return out
 
-    annual_frames = frames(collect([(latest, first_rows)] + [(c, r) for k, c, r in answers if k == "annual"]), False)
-    quarter_frames = frames(collect([(c, r) for k, c, r in answers if k == "quarterly"]), True)
+    annual_values = collect([(latest, first_rows)] + [(c, r) for k, c, r in answers if k == "annual"])
+    quarter_values = collect([(c, r) for k, c, r in answers if k == "quarterly"])
+    annual_frames, quarter_frames = frames(annual_values, False), frames(quarter_values, True)
+    detail = {f"detail_{table}_{suffix}": frame for suffix, values in (("annual", annual_values), ("quarterly", quarter_values))
+              for table, frame in _isyatirim_detail(style, values, suffix == "quarterly").items()}
     return {
+        **detail,
         "income_annual": annual_frames["income"], "balance_annual": annual_frames["balance"],
         "cashflow_annual": annual_frames["cashflow"], "income_quarterly": quarter_frames["income"],
         "balance_quarterly": quarter_frames["balance"], "cashflow_quarterly": quarter_frames["cashflow"],
@@ -445,7 +489,7 @@ _refreshing: set[str] = set()  # arka planda yenilenen şirketler (iki dönem te
 
 def _cache_state(path: Path, symbol: str, max_age_days: float) -> tuple[dict | None, bool]:
     """(kayıt, taze mi). Biçimi eski kayıt yok sayılır: 08.12 öncesi kayıtlarda kaynak yok (BIST için eski Yahoo
-    tablosu), G-203 öncesi kayıtlarda büyüme yok. İş Yatırım'a ulaşılamadığında Yahoo'dan gelen BIST kaydı 1 gün
+    tablosu), G-203 öncesi kayıtlarda büyüme, G-900 öncesi kayıtlarda ayrıntı yok. İş Yatırım'a ulaşılamadığında Yahoo'dan gelen BIST kaydı 1 gün
     taze sayılır (G-360): ertesi gün İş Yatırım yeniden denenir."""
     if not path.is_file():
         return None, False
@@ -454,7 +498,7 @@ def _cache_state(path: Path, symbol: str, max_age_days: float) -> tuple[dict | N
         cached = json.loads(path.read_text(encoding="utf-8"))
     except (json.JSONDecodeError, OSError):
         return None, False
-    if not isinstance(cached, dict) or "source" not in cached or "growth" not in cached:
+    if not isinstance(cached, dict) or any(field not in cached for field in ("source", "growth", "detail")):
         return None, False
     if symbol.upper().endswith(".IS") and cached.get("source") == "Yahoo":
         max_age_days = min(max_age_days, 1)
@@ -649,6 +693,18 @@ def _build(symbol: str, info_dict: dict, raw: dict[str, Any], period: str, full_
                 "title": title,
                 "values": get_row_values(dfs[table_name], yahoo_key)
             })
+
+    # G-900 "Ayrıntılı": kaynakta dolu olan bütün kalemler; hiç değeri olmayan (ya da hep 0) kalem satır olmaz.
+    result["detail"] = {}
+    for table_name, df in dfs.items():
+        details = raw.get(f"detail_{table_name}_{period}")
+        details = _yahoo_detail(table_name, df) if details is None else details
+        if not details.empty:
+            details.columns = pd.to_datetime(details.columns)
+        found = ((str(title), get_row_values(details, title)) for title in details.index)
+        result["detail"][table_name] = [
+            {"title": title, "kind": KIND_OF.get((table_name, title), "money"), "values": values}
+            for title, values in found if any(values)]
 
     # Özet oranlar (G-203): piyasa oranları kaynaktan; diğerleri tablolardan. Yıllıkta son yıl, çeyreklikte son 4
     # çeyreğin toplamı (TTM; bilanço kalemleri son çeyrek). Dönem dayanağı `stats_basis`'te.
