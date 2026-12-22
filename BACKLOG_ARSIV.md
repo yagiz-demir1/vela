@@ -6601,6 +6601,18 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Kapsam dışı:** İleri test karnesi (`/api/karne`, `/api/forward`), ilişki istatistiği yolları.
 
+## [x] G-1002: Finansal oranların dönem özetleri bellekte (6. sadeleştirme ve hız turu, 3. parça)
+
+**Hedef:** Puanlama, faktör testi ve toplu test, hisse başına dönem özetlerini her istekte baştan hesaplamaz; sonuç değişmez.
+
+**Bitme şartı (test):** `tests/test_oran_bellegi.py`
+- Aynı kayıtla ikinci istek dönem özeti hesaplamaz; yeni fiyatla oranlar yeni çıkar.
+- Düzeltilen kayıt, yeni TÜFE dosyası ve arındırma ayarı eski özeti kullanmaz.
+
+**Dokunulacak dosyalar:** `src/vela/data/fundamentals_pit.py`, `src/vela/data/money_month.py`, testler
+
+**Kapsam dışı:** Oranların tanımı.
+
 ## [x] G-994: Albaraka'nın (ALBRK) bilançosu okunsun (Yağız 22.12)
 
 **Hedef:** BIST 100'de İş Yatırım tablosu okunamayan tek şirket Albaraka'ydı ("tablo biçimi tanınmadı"): katılım bankalarının kalem kodları mevduat bankalarından farklı. Tablolar, oranlar ve ayrıntılı kalemler onun için de gelsin.
