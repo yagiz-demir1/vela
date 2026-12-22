@@ -243,7 +243,7 @@ export function setupEvents({ chart, host, toggle, archiveToggle, onArchiveMissi
     localStorage.setItem(ARCHIVE_KEY, archiveShown ? '1' : '0');
     archiveToggle.setAttribute('aria-pressed', String(archiveShown));
     closePopup();
-    if (archiveShown && lastSymbol) loadArchive(lastSymbol, request, onArchiveMissing); else render();
+    if (archiveShown && lastSymbol) loadArchive(lastSymbol, request, onArchiveMissing); else { onArchiveMissing?.(null); render(); }
   });
 
   chart.timeScale().subscribeVisibleLogicalRangeChange(() => {
@@ -269,7 +269,7 @@ export function setupEvents({ chart, host, toggle, archiveToggle, onArchiveMissi
       if (mine !== request || symbol !== lastSymbol) return;
       archiveDays = result.days ?? [];
       archiveSymbol = result.missing ? null : symbol; // arşiv sonradan inebilir: yeniden sorulur
-      if (result.missing) onMissing?.(result.missing);
+      if (archiveShown) onMissing?.(result.missing ?? null); // null: işaretler gösterilebiliyor, eski uyarı silinir
     } catch {
       if (mine !== request) return;
       archiveDays = [];
