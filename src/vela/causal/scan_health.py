@@ -201,16 +201,18 @@ def note_gap(folder: str | os.PathLike, previous: pd.Timestamp | None, now, *, w
 
 def log_run(folder: str | os.PathLike, summary: dict) -> None:
     """Tarama özetinden günlüğe bir satır. Durum: `hata` (tarama yarıda kaldı, dosyalar değişmedi), `bekliyor` (model
-    kullanılamadı, başlıklar sınıflanmadan saklandı, G-800), `tamam`. `error`: tarama, model ya da arşiv hatası."""
+    kullanılamadı ya da batch gönderimi reddedildi; başlıklar sınıflanmadan saklandı, G-800, G-1050), `tamam`.
+    `error`: tarama, model, batch ya da arşiv hatası."""
     path = Path(folder) / RUN_FILE
     try:
         rows = list(csv.DictReader(io.StringIO(path.read_text(encoding="utf-8"))))
     except OSError:
         rows = []
-    error = str(summary.get("error") or summary.get("model_error") or summary.get("archive_error") or "")
+    refused = summary.get("model_error") or (summary.get("batch") or {}).get("error")
+    error = str(summary.get("error") or refused or summary.get("archive_error") or "")
     failed = summary.get("failed")
     row = {column: summary.get(column, "") for column in RUN_COLUMNS}
-    row.update(status="hata" if summary.get("error") else "bekliyor" if summary.get("model_error") else "tamam",
+    row.update(status="hata" if summary.get("error") else "bekliyor" if refused else "tamam",
                failed=len(failed) if isinstance(failed, dict) else "", error=" ".join(error.split())[:200])
     _write_rows(path, RUN_COLUMNS, [*({column: old.get(column) or "" for column in RUN_COLUMNS} for old in rows), row])
 

@@ -6,7 +6,7 @@
 // G-803: arşivin içerik listesindeki tarama durumu (sorunlu kaynaklar, kaydın eksik olduğu dönemler) üstte uyarı
 // kutusu olur; sorun yoksa görünmez.
 
-import { fetchArchiveSummary, fetchNewsArchive, refreshNewsArchive } from './api.js';
+import { autoRefreshNewsArchive, fetchArchiveSummary, fetchNewsArchive, refreshNewsArchive } from './api.js';
 import { $, element, setBoxStatus } from './dom.js';
 import { bindPageButton, showPage } from './pages.js';
 import { newsTime } from './news.js';
@@ -14,6 +14,7 @@ import { isoDay } from './format.js';
 import { ARCHIVE_MISSING, signInButton } from './sign-in.js';
 
 const STEP = 500;
+const MAX_ROWS = 2000; // API'nin tek seferde verdiği en çok satır
 const page = { request: 0, shown: 0, filled: false, period: 'day', summaryRequest: 0 };
 const SVG = 'http://www.w3.org/2000/svg';
 const OTHER_TYPES = '_diger_turler';
@@ -189,9 +190,19 @@ function archiveRow(row) {
 function fillFilters(data) {
   if (page.filled || data.missing) return;
   page.filled = true;
-  for (const item of data.types) $('haber-arsivi-tur').append(new Option(`${item.title} (${item.n})`, item.code));
-  for (const item of data.regions) $('haber-arsivi-bolge').append(new Option(`${item.title} (${item.n})`, item.code));
-  for (const source of data.sources) $('haber-arsivi-kaynak').append(new Option(source, source));
+  const named = (items) => items.map((item) => new Option(`${item.title} (${item.n})`, item.code));
+  setOptions('haber-arsivi-tur', named(data.types));
+  setOptions('haber-arsivi-bolge', named(data.regions));
+  setOptions('haber-arsivi-kaynak', data.sources.map((source) => new Option(source, source)));
+}
+
+// Listeyi yeniler ("Hepsi" kalır); seçim yeni listede de varsa korunur.
+function setOptions(id, options) {
+  const select = $(id);
+  const chosen = select.value;
+  select.length = 1;
+  select.append(...options);
+  if (options.some((option) => option.value === chosen)) select.value = chosen;
 }
 
 function message(text) {
@@ -202,13 +213,14 @@ function message(text) {
   return tr;
 }
 
-async function load({ more = false } = {}) {
+async function load({ more = false, keep = false } = {}) {
   const mine = ++page.request;
   const params = {
     q: $('haber-arsivi-ara').value.trim(), type: $('haber-arsivi-tur').value, region: $('haber-arsivi-bolge').value,
     source: $('haber-arsivi-kaynak').value, important: $('haber-arsivi-onemli').checked,
     wide: $('haber-arsivi-genis').checked,
-    since: $('haber-arsivi-baslangic').value, until: $('haber-arsivi-bitis').value, limit: STEP,
+    since: $('haber-arsivi-baslangic').value, until: $('haber-arsivi-bitis').value,
+    limit: keep ? Math.min(Math.max(page.shown, STEP), MAX_ROWS) : STEP, // keep: gösterilen satır sayısı kalır
     offset: more ? page.shown : 0,
   };
   try {
@@ -254,8 +266,18 @@ async function refresh() {
   }
 }
 
+// G-1051: eskiyen arşiv sayfa açılınca eşitlenir; yeni dosya geldiyse liste yeniden okunur (süzgeçler ve alta
+// eklenen sayfalar kalır).
+async function autoRefresh() {
+  try {
+    if (!(await autoRefreshNewsArchive()).updated) return;
+    page.filled = false; // süzgeç listeleri yeni verinin türleri ve sayılarıyla yeniden kurulur
+    await Promise.all([load({ keep: true }), loadSummary()]);
+  } catch { /* kendiliğinden deneme sessizdir; "Arşivi güncelle" hatayı yazar */ }
+}
+
 export function setupNewsArchivePage() {
-  bindPageButton('haber-arsivi', () => { load(); loadSummary(); });
+  bindPageButton('haber-arsivi', () => { load(); loadSummary(); autoRefresh(); });
   for (const button of document.querySelectorAll('[data-ozet-donem]')) {
     button.addEventListener('click', () => setPeriod(button.dataset.ozetDonem));
   }
