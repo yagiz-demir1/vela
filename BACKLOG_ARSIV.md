@@ -6716,3 +6716,20 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Kapsam dışı:** Faiz göstergeleri (`faiz_eur` …) ve reel faiz; kayıtlı eski sonuçları yeniden hesaplamak.
 
 **Örnek girdi → çıktı:** DAX'ta 215 hazır kalıp: yıllık getiri ortanca +0,46 puan; NASDAQ-100'de +0,64 puan.
+
+## [x] G-1032: Endeks listesinde yapılan araştırma ve al-tut o günün üyeleriyle ölçülür
+
+**Hedef:** Strateji atölyesinde hisse listesi (ör. DAX 40, S&P 500) seçilince her hisse sadece endekste olduğu günlerde pozisyon alır; endeksten çıkmış şirketler de teste girer; al-tut da her gün o günün üyelerine eşit dağıtılır.
+
+**Bitme şartı (test):**
+- Endekse sonradan giren hissenin girişten önceki yükselişi ne stratejiye ne al-tut'a yazılır; fiyatı biten eski üye payda tutmaz
+- Araştırma oturumu eski üyeleri ayrı saklar; keşif listesi bugünkü üyeler olarak kalır; toplu testle aynı sayı çıkar
+- Bu kuraldan önceki oturumların hesabı (final testi dahil) değişmez; hazır kalıplar yeni kuralla yeniden denenebilir
+- Toplu test ve strateji karmasının al-tut'u da o günün üyeleriyle
+- Seçim kutusunun altında üyelik geçmişi olan listede (DAX 40, S&P 500) doğru açıklama; DAX ve MDAX endeksinde "temettüler dahil"
+
+**Dokunulacak dosyalar:** `src/vela/research/evaluate.py`, `src/vela/research/store.py`, `src/vela/web/universe.py`, `src/vela/web/research_api.py`, `src/vela/web/portfolio_measure.py`, `src/vela/web/batch_api.py`, `src/vela/web/portfolio_api.py`, `src/vela/web/static/js/research-symbols.js`, çeviriler, testler
+
+**Kapsam dışı:** Üyelik geçmişi olmayan listeler (G-995); fiyatı bulunamayan eski üyeler.
+
+**Örnek girdi → çıktı:** Eşit ağırlık, 2000–2024, maliyetsiz: DAX 40 yılda %11,2 → %5,7; S&P 500 %18,0 → %12,3.
