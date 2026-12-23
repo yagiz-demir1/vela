@@ -19,13 +19,15 @@ HEADERS = {"Origin": "http://127.0.0.1:8000"}
 def desk(tmp_path, monkeypatch):
     """`state`: son günün fiyatı ve gün bitti mi. Depo dosyasının işareti gerçek okuma yolundan geçer."""
     monkeypatch.setenv("VELA_ALARM_DOSYASI", str(tmp_path / "alarmlar.json"))
-    state = {"last": 105.0, "open": True}
+    state = {"last": 105.0, "open": True, "late": ()}
 
     def prices(symbol, start, end, **kwargs):
         close = np.full(len(DAYS), 95.0)
         close[-1] = state["last"]
+        if symbol.startswith("^"):
+            close = 1000 + np.arange(len(DAYS)) * 1.0
         df = pd.DataFrame({"open": close, "high": close + 1, "low": close - 1, "close": close, "volume": 1e6}, index=DAYS)
-        df.attrs[UNFINISHED] = "2026-12-22" if state["open"] else ""
+        df.attrs[UNFINISHED] = "2026-12-22" if state["open"] or symbol in state["late"] else ""
         return df
 
     monkeypatch.setattr(webapp, "today", lambda: date(2026, 12, 22))
@@ -37,7 +39,7 @@ def desk(tmp_path, monkeypatch):
         for path in (tmp_path / "depo").rglob("*.parquet"):
             path.unlink()
         body = client.post("/api/alarms/check", headers=HEADERS).json()
-        assert body["errors"] == {}
+        assert bool(body["errors"]) == bool(state["late"])
         return body["new_events"]
 
     def add(**spec):
@@ -70,3 +72,23 @@ def test_close_triggers_even_if_midday_price_was_seen_first(desk, spec):
     assert check() == 1
     assert [event["date"] for event in alarms.list_events()] == ["2026-12-22"]
     assert check() == 0
+
+
+def test_midday_event_of_the_old_version_is_not_written_twice(desk):
+    state, add, check = desk
+    add(**SPECS[0])
+    alarms.record_check(alarms.list_alarms()[0]["id"], "2026-12-22", ["2026-12-22"])
+    assert check() == 0
+    state["open"] = False
+    assert check() == 0 and len(alarms.list_events()) == 1
+
+
+def test_strategy_waits_for_the_close_of_the_index_it_reads(desk, tmp_path, monkeypatch):
+    state, add, check = desk
+    code = "@strateji('t')\ndef s(f, g, p):\n    r = g.goreli_guc(0, 5)\n    return r > 5, r < 0\n"
+    monkeypatch.setattr("vela.web.alarms_api.saved_strategies.load_strategy", lambda file: {"code": code, "name": "t"})
+    add(kind="strateji", strategy="t.json")
+    state.update(open=False, late=("^NDX", "^GSPC", "^DJI"))
+    assert check() == 0 and alarms.list_alarms()[0]["last_checked"] is None  # hata: gün kontrol edilmiş sayılmaz
+    state["late"] = ()
+    assert check() == 1

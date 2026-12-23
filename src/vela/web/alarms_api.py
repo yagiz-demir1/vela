@@ -54,6 +54,9 @@ def _finished(prices: pd.DataFrame) -> pd.DataFrame:
 def register_alarm_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame],
                           prefetch: Callable[[list[str]], None] = lambda symbols: None,
                           check_own_page: Callable[[Request], None]) -> None:
+    def finished_daily(symbol: str) -> pd.DataFrame:
+        return _finished(read_daily(symbol))
+
     @app.get("/api/alarms")
     def alarm_list() -> dict:
         return {"alarms": [_with_text(a) for a in alarms.list_alarms()], "unseen": alarms.unseen_count()}
@@ -99,8 +102,8 @@ def register_alarm_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                 positions = None
                 if code is not None:
                     positions = run_strategy_code(code, prices, live=True,
-                                                  **companion_options(code, symbol, read_daily))["positions"]
-                triggers = alarms.trigger_dates(alarm, prices, positions)
+                                                  **companion_options(code, symbol, finished_daily))["positions"]
+                triggers = alarms.new_dates(alarm, alarms.trigger_dates(alarm, prices, positions))
             except Exception as exc:  # bir sembolün hatası ötekileri durdurmaz
                 errors[symbol] = f"{getattr(exc, 'detail', None) or exc}"
                 continue
