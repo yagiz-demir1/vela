@@ -484,6 +484,40 @@ def _without_stubs(records: list[dict]) -> list[dict]:
     return records if len(kept) == len(records) else kept
 
 
+CASH_RATIO = 1.5  # serbest nakit akışı işletme nakit akışının en çok bu katı olabilir (aslında hiç geçemez)
+
+
+def _plausible_cash(symbol: str, records: list[dict]) -> list[dict]:
+    """G-1201: SEC kayıtlarında tutarsız serbest nakit akışı onarılır (23.12 paketi; diskteki kayıt değişmez).
+
+    - Yatırım harcaması artı yazılmış (eski kural, etiketi eksi yazan şirketler: 190 kayıt, WMB 2007, CCI 2019):
+      yıllık kayıtta işaret çevrilir ve serbest nakit akışı = işletme nakit akışı − harcama olur. Çeyreklik kayıtta
+      rakam karışık işaretli birikimlerin farkı olabilir (CCI 2019 4. çeyrek), ikisi de boş bırakılır; yeni indirilen
+      kayıtta `sec_financials` doğrusunu yazar.
+    - Serbest nakit akışı işletme nakit akışının `CASH_RATIO` katını geçiyor: boş kaleme Yahoo'nun yuan rakamı dolmuş
+      (PDD 2022–2025, verim %83). Kalem boş bırakılır. `YAHOO_OTHER_MONEY` şirketlerinin SEC kaydında bu iki kalem
+      hep Yahoo'dan dolmuştur (SEC verisinde yatırım harcaması yok): büyüklüğe bakılmadan boş bırakılır.
+    Yahoo'nun kendi kayıtlarına dokunulmaz (Japon çeyreklerinde birikimli rakam oynaması)."""
+    out, changed = [], False
+    other_money = symbol.upper() in YAHOO_OTHER_MONEY
+    for record in records:
+        values = record["values"]
+        operating, free, capex = values.get("operating_cash_flow"), values.get("free_cash_flow"), values.get("capex")
+        if record.get("basis") == "sec_basvuru":
+            fixed = None
+            if other_money and (capex is not None or free is not None):
+                fixed = {"capex": None, "free_cash_flow": None}
+            elif capex is not None and capex > 0:
+                exact = record["kind"] == "A" and operating is not None
+                fixed = {"capex": -capex, "free_cash_flow": operating - capex} if exact else {"capex": None, "free_cash_flow": None}
+            elif operating is not None and free is not None and operating > 0 and free > CASH_RATIO * operating:
+                fixed = {"capex": None, "free_cash_flow": None}
+            if fixed:
+                record, changed = {**record, "values": {**values, **fixed}}, True
+        out.append(record)
+    return out if changed else records
+
+
 def _listed_class(symbol: str, data: dict[str, Any], as_published: bool = False) -> dict[str, Any]:
     """G-1062: pay sayısı başka sınıfın payıyla gelen hissede (BRK-B) çevrilmiş kayıtlar; G-1090: yanlış ölçekli ve
     kuruluş bilançosu dönemleri onarılmış kayıtlar. Diskteki kayıt değişmez."""
@@ -491,7 +525,7 @@ def _listed_class(symbol: str, data: dict[str, Any], as_published: bool = False)
         return data
     # Para birimi onarımdan sonra karşılaştırılır: 1000 kat küçük yazılmış SEC bilançosu Yahoo'yu yabancı göstermesin.
     records = statement_scale.repair(share_counts.in_listed_class(symbol, _one_scope(symbol, data["records"])))
-    records = _without_stubs(_one_currency(symbol, records))
+    records = _plausible_cash(symbol, _without_stubs(_one_currency(symbol, records)))
     return data if records is data["records"] else {**data, "records": records}
 
 
