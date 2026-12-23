@@ -12,6 +12,7 @@ from pathlib import Path
 
 from vela.data.symbols import load_symbols, select_symbols
 from vela.data.atomic import atomic_write_text
+from vela.data.user_file import read_to_change, read_to_show
 from vela.data.deletions import update_deleted
 
 DEFAULT_PATH = Path("veri") / "izleme_listeleri.json"
@@ -34,14 +35,7 @@ def _builtin_lists() -> dict[str, list[str]]:
 
 def _read_user_lists() -> dict[str, list[str]]:
     """Kullanıcı listeleri; dosya yoksa ya da okunamıyorsa boş sözlük."""
-    path = lists_path()
-    if not path.is_file():
-        return {}
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return {}
-    return data if isinstance(data, dict) else {}
+    return read_to_show(lists_path()) or {}
 
 
 def _write_user_lists(lists: dict[str, list[str]]) -> None:
@@ -59,7 +53,7 @@ def save_watchlist(name: str, symbols: list[str]) -> None:
     """Listeyi kaydeder ya da günceller. Boş ad, hazır liste adı ya da listede (G-062) olmayan sembol → ValueError."""
     known = _check(name, symbols)
     with LOCK:
-        lists = _read_user_lists()
+        lists = read_to_change(lists_path()) or {}
         # Sembol tablosunda olmayan eski üyeler sayfada görünmez; kaydedince kaybolmasınlar (G-940: liste daha yeni
         # sembolleri tanıyan bir bilgisayardan gelmiş olabilir).
         hidden = [symbol for symbol in lists.get(name, []) if symbol not in known]
@@ -73,7 +67,7 @@ def change_watchlist(name: str, added: list[str], removed: list[str]) -> list[st
     """
     _check(name, added)
     with LOCK:
-        lists = _read_user_lists()
+        lists = read_to_change(lists_path()) or {}
         if name not in lists and removed and not added:
             return []  # başka yerde silinmiş liste, eski sayfadaki × yüzünden geri gelmesin
         symbols = [symbol for symbol in lists.get(name, []) if symbol not in removed]
@@ -106,7 +100,7 @@ def delete_watchlist(name: str) -> None:
     if name in BUILTIN:
         raise ValueError(f"{name} hazır bir liste; silinemez.")
     with LOCK:
-        lists = _read_user_lists()
+        lists = read_to_change(lists_path()) or {}
         if name in lists:
             del lists[name]
             update_deleted("liste", added=[name])

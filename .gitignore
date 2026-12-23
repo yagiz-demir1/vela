@@ -22,6 +22,7 @@ __pycache__/
 /veri/rehber.json
 /veri/arayuz_ayarlari.json
 /veri/silinenler.json
+/veri/*.bozuk-*.json
 /veri/oturum.json
 /veri/esitleme.json
 /veri/esitleme_cakisma.jsonl

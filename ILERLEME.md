@@ -626,6 +626,7 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
 - 2026-12-23 · G-1033 2000 öncesi DAX ve NASDAQ-100 · DAX 1987'den, NASDAQ-100 1985'ten test edilir; o yılların faizi de eklendi (BIS). Karışık sepetler 2000'de başlar. DAX'ta Ekim 1993'e kadar sadece kapanış var.
 - 2026-12-23 · G-1032 O günkü üyeler · Atölyede DAX 40 ve S&P 500 listeleri o günün üyeleriyle ölçülür; al-tut da (araştırma, toplu test, karma). Eski oturumların hesabı değişmez.
 - 2026-12-23 · G-1050, G-1051, G-1052 Haber bölümü · Yeni başlıklar da batch işiyle sınıflanır (canlı istek zaman aşımı taramayı kırmızı yapmaz), haber sayfaları 4 saatten eskiyse açılınca güncellenir, arşivde "Elendi" ve "Bekliyor" ayrı yazar.
+- 2026-12-23 · G-1063 Kayıt dosyaları silinmez · Okunamayan alarm, liste, çizim ya da silinenler dosyasının üzerine boş kayıt yazılmaz (sayfa nedenini yazar), bozuk dosyanın kopyası saklanır.
 - 2026-12-23 · G-1031 Eski yılların faizi · Boştaki para 1999'dan (TL 2002'den) beri politika faizini kazanır; önceden euroda 2014, dolarda 2008 öncesi 0 sayılıyordu.
 - 2026-12-23 · G-1060 Endeks üye testleri · FTSE 100 değişti (AMC.L girdi, IGG.L çıktı; #518); denetim testleri artık kaydedilmiş listeyi kullanır, her üye değişikliğinde düşmez.
 - 2026-12-23 · G-1062 Yanlış pay sayıları · Bin/milyon kat yanlış, simgesel ya da bölünmeyi iki kez sayan pay sayıları okunurken onarılır; BRK-B'nin F/K'sı düzeldi, Japon hisselerinin eski F/K'ları 2–25 kat şişik değil.

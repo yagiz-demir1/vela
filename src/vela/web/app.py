@@ -41,7 +41,7 @@ from pathlib import Path
 
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 import vela.data.chart_currency as chart_currency
@@ -54,6 +54,7 @@ from vela.data.loader import forget_latest_day, needs_final_close
 from vela.data.quality import clean_prices
 from vela.data.store import read_prices, resample_prices, store_path, update_store
 from vela.data.symbols import get_symbol, load_symbols
+from vela.data.user_file import FileBusy
 from vela.data import yahoo_errors
 from vela.data.yahoo_errors import failure_text
 from vela.web import error_log
@@ -188,6 +189,10 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     # G-185: beklenmeyen sunucu ve arayüz hataları bu bilgisayardaki hata kaydına (Ayarlar → Hata kaydı)
     error_log.install_hooks()
     error_log.register_error_log_routes(app, check_own_page=check_own_page)
+
+    @app.exception_handler(FileBusy)  # G-1063: kilitli dosyanın üzerine yazılmaz, sayfa nedenini gösterir
+    def file_busy(request: Request, error: FileBusy) -> JSONResponse:
+        return JSONResponse({"detail": str(error)}, status_code=503)
 
     # Aynı sembol için aynı anda gelen istekler (ör. iki tıklama) birlikte indirmesin: sembol başına kilit.
     locks: dict[str, threading.Lock] = {}
