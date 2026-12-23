@@ -143,12 +143,13 @@ def read_hourly(symbol: str, timeframe: str = "1h", root=None, read_daily=None) 
 
 
 DIVIDEND_STEP = 5e-4  # düzeltme oranı (düzeltilmiş / ham kapanış) günden güne bu kadar değişirse arada temettü ya da bölünme var
-LAST_STEP = 0.02      # son temettüden sonraki fark bundan küçükse yalnız kapanış seansı farkıdır: bugünkü fiyat değişmez
+LAST_STEP = 0.02      # son temettüden sonraki fark bundan küçükse kapanış seansı farkıdır; büyükse günlük dosya bölünmeden eskidir
 WICK = 0.02           # günlük aralığın bu kadar dışına taşan saatlik fiyat hatalı sayılır
 
 
-def _daily_scale(own_close: pd.Series, daily: pd.DataFrame) -> pd.Series:
-    """Gün → günlük fiyat / saatlik fiyat. İki temettü arasında sabittir: o aralıktaki günlerin ortancası alınır."""
+def _daily_scale(own_close: pd.Series, daily: pd.DataFrame) -> pd.Series | None:
+    """Gün → günlük fiyat / saatlik fiyat. İki temettü arasında sabittir: o aralıktaki günlerin ortancası alınır.
+    Bugünkü fiyatlar tutmuyorsa None: bölünmeden önce inmiş günlük dosya bütün grafiği 10 kat büyütürdü."""
     ratio = daily["close"].reindex(own_close.index) / own_close
     step = pd.Series(0, index=daily.index)
     if "raw_close" in daily:
@@ -156,8 +157,9 @@ def _daily_scale(own_close: pd.Series, daily: pd.DataFrame) -> pd.Series:
     part = step.reindex(own_close.index, method="ffill").fillna(0)
     scale = ratio.groupby(part).transform("median")
     last = part == part.iloc[-1]
-    if not abs(scale.iloc[-1] - 1.0) >= LAST_STEP:
-        scale[last] = 1.0
+    if abs(scale.iloc[-1] - 1.0) >= LAST_STEP:
+        return None
+    scale[last] = 1.0
     return scale.fillna(1.0)
 
 
@@ -174,7 +176,10 @@ def like_daily(hourly: pd.DataFrame, daily: pd.DataFrame, info: dict) -> pd.Data
     daily = daily[~daily.index.duplicated(keep="last")].sort_index()
     days = hourly.index.tz_convert(info["timezone"]).tz_localize(None).normalize()
     own_close = hourly["close"].groupby(days).last()
-    scale = _daily_scale(own_close, daily).reindex(days).to_numpy()
+    scale = _daily_scale(own_close, daily)
+    if scale is None:
+        return hourly
+    scale = scale.reindex(days).to_numpy()
     prices = ["open", "high", "low", "close"]
     values = hourly[prices].to_numpy(float) * scale[:, None]
     known = daily[(daily["high"] > daily["low"]) & (daily.index < daily.index[-1])].reindex(days)

@@ -449,5 +449,5 @@ Yağız 23.12: testleri birleştir, gereksizleri sil, aynı işlemin sonucunu te
 
 - **Serbest nakit akışı** her kaynakta işletme nakdi + yatırım harcamasıdır. İş Yatırım'ın hazır satırı (4CB) bütün yatırım faaliyetini sayar: THYAO 2025'te 41 yerine 109 milyar TL.
 - **Kur:** piyasa değeri her gün o güne kadarki son kurla tablonun parasına çevrilir. Tablonun kalemleri çevrilmez: F/K ve PD/DD oran olduğu için aynı sonucu verir, ama kalem çevirmek dönem ortalama kuru isterdi.
-- **Finans şirketinde fcf_verim boştur:** nakit akışı müşteri parasını içerir (LGEN %27, HNR1 %19 ile sıralamanın başındaydı). KCHOL, SAHOL, GSDHO, DOHOL ve BRK-B banka ya da sigorta konsolide ettiği için elle eklendi. Bedeli: CME, SPGI, PYPL, DB1, LSEG de bu oranda sıralanmaz.
+- **Finans şirketinde fcf_verim boştur:** nakit akışı müşteri parasını içerir (LGEN %27, HNR1 %19 ile sıralamanın başındaydı). KCHOL, SAHOL, GSDHO, DOHOL, BRK-B, 6178.T, 4755.T ve 8267.T banka ya da sigorta konsolide ettiği için elle eklendi. Bedeli: CME, SPGI, PYPL, DB1, LSEG de bu oranda sıralanmaz.
 - **Düz mumlar** silinmez, uyarı verilir: kapanışla çalışan stratejilerde o yıllar geçerlidir.

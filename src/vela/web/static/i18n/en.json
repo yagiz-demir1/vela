@@ -3543,6 +3543,7 @@
     "Bu oran listedeki hiçbir hissede bugün yok.": "No stock in the list has this ratio today.",
     "Bu oran bugün yok (kaynakta bir kalem eksik ya da sonuç anlamsız).": "This ratio is not available today (an item is missing at the source or the result is meaningless).",
     "Finans şirketi: nakit akışı müşteri parasını içerdiği için bu oran hesaplanmaz.": "Financial company: this ratio is not calculated because its cash flow includes customers' money.",
+    "Serbest nakit akımı (İş Yatırım tanımı: bütün yatırım faaliyeti)": "Free cash flow (Is Yatirim's definition: all investing activity)",
     "Finansal veri yok.": "No financial data.",
     "Tablo başka para biriminde ve kuru yok: oran hesaplanamadı.": "The statements use another currency and there is no exchange rate: the ratio could not be calculated.",
     "Zarar açıkladı: oran hesaplanamaz.": "The company reported a loss: the ratio cannot be calculated.",

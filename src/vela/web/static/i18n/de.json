@@ -3543,6 +3543,7 @@
     "Bu oran listedeki hiçbir hissede bugün yok.": "Keine Aktie der Liste hat diese Kennzahl heute.",
     "Bu oran bugün yok (kaynakta bir kalem eksik ya da sonuç anlamsız).": "Diese Kennzahl gibt es heute nicht (ein Posten fehlt in der Quelle oder das Ergebnis ist nicht aussagekräftig).",
     "Finans şirketi: nakit akışı müşteri parasını içerdiği için bu oran hesaplanmaz.": "Finanzunternehmen: Diese Kennzahl wird nicht berechnet, weil der Cashflow Kundengelder enthält.",
+    "Serbest nakit akımı (İş Yatırım tanımı: bütün yatırım faaliyeti)": "Freier Cashflow (Definition von Is Yatirim: gesamte Investitionstätigkeit)",
     "Finansal veri yok.": "Keine Finanzdaten.",
     "Tablo başka para biriminde ve kuru yok: oran hesaplanamadı.": "Der Abschluss hat eine andere Währung und es gibt keinen Wechselkurs: Die Kennzahl konnte nicht berechnet werden.",
     "Zarar açıkladı: oran hesaplanamaz.": "Das Unternehmen meldete einen Verlust: Die Kennzahl kann nicht berechnet werden.",

@@ -34,6 +34,7 @@ Yeni arayüz (tarayıcıda çalışan sayfa, `static/`) veriyi buradan JSON olar
 
 import mimetypes
 import os
+import math
 import threading
 import time
 from collections.abc import Callable
@@ -107,6 +108,7 @@ STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 # Depodaki veri bundan eskiyse istenince yenilenir (önbellek sadece eksik günleri indirir).
 # Not: gün içinde açılan mum, o günün ilk indirmesindeki hâliyle kalır; ertesi günkü yenilemede düzelir.
+FX_ERROR_SECONDS = 30  # indirilemeyen kur bu kadar süre yeniden denenmez
 REFRESH_AFTER = timedelta(hours=6)
 # Aynı sembolün süren indirmesi en fazla bu kadar beklenir (indirme takılırsa istekler sonsuza kadar beklemesin).
 LOCK_WAIT_SECONDS = 120
@@ -145,14 +147,31 @@ def _catalog_currency(symbol: str) -> str | None:
         return None
 
 
-def _fx_reader(read_or_download: Callable[[str, str], tuple]) -> Callable[[str], pd.DataFrame]:
-    """Kur mumlarını okuyan işlev (G-1242): grafik ve finansal oranlar aynı kuru kullanır; indirilemezse ValueError."""
+def _fx_readers(read_or_download: Callable[[str, str], tuple], stored_daily: Callable[[str], tuple]) -> tuple:
+    """Kur mumlarını okuyan işlevler (G-1242), okunamazsa ValueError: (gerekirse indiren, oranlar için).
+
+    Oranlar için olan, oran istenmediyse (`fundamentals_pit.wanted`) depodaki kuru yenilemeden okur: düz grafik kuru beklemez.
+    İndirilemeyen kur `FX_ERROR_SECONDS` boyunca yeniden denenmez: listedeki her yabancı şirket aynı kuru ister."""
+    failed: dict[str, tuple[float, str]] = {}
+
     def read_fx(fx_symbol: str) -> pd.DataFrame:
         try:
             return clean_candles(read_or_download(fx_symbol, "1d")[0])
         except HTTPException as exc:
-            raise ValueError(f"{fx_symbol} okunamadı: {exc.detail}") from exc
-    return read_fx
+            failed[fx_symbol] = (time.monotonic(), f"{fx_symbol} okunamadı: {exc.detail}")
+            raise ValueError(failed[fx_symbol][1]) from exc
+
+    def ratio_fx(fx_symbol: str) -> pd.DataFrame:
+        if not fundamentals_pit.wanted():
+            try:
+                return clean_candles(stored_daily(fx_symbol)[0])
+            except (OSError, ValueError, KeyError):
+                pass  # depoda hiç yok: bir kez indirilir
+        when, text = failed.get(fx_symbol, (-math.inf, ""))
+        if time.monotonic() - when < FX_ERROR_SECONDS:
+            raise ValueError(text)
+        return read_fx(fx_symbol)
+    return read_fx, ratio_fx
 
 
 def check_own_page(request: Request) -> None:
@@ -398,7 +417,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
                     daily_memory.pop(next(iter(daily_memory)))
         return daily, notes
 
-    read_fx = _fx_reader(read_or_download)
+    read_fx, ratio_fx = _fx_readers(read_or_download, cleaned_daily)
 
     def with_fundamentals(symbol: str, daily: pd.DataFrame) -> tuple[pd.DataFrame, str | None]:
         """Hisselerde nokta-zamanlı finansal oranlar (G-285, `fin_*` sütunları). İstekte fk() gibi bir ad geçtiyse
@@ -408,7 +427,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         except KeyError:
             info = {}
         return fundamentals_pit.attach(symbol, daily, info.get("asset_class") == "hisse", cache_dir=fundamentals_cache,
-                                       source=fundamentals_pit_source, currency=info.get("currency"), read_fx=read_fx)
+                                       source=fundamentals_pit_source, currency=info.get("currency"), read_fx=ratio_fx)
 
     def checked_daily(symbol: str, timeframe: str, warning: str | None) -> tuple[pd.DataFrame, str | None]:
         """Günlük veri temizlenir (`data.quality`); haftalık ve aylık mumlar temizlenmiş günlükten üretilir.

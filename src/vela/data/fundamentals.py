@@ -85,6 +85,7 @@ QUARTER_YEARS = 3  # çeyreklikte 3 yıl × 4 çeyrek (ilk çeyreklerin farkı i
 ISYATIRIM_TIMEOUT = 20
 ISYATIRIM_WORKERS = 8
 ISYATIRIM_PAUSE = 600  # sn
+RATE_RETRY = timedelta(minutes=10)  # kuru okunamayan kart bu kadar sonra yenilenir (G-1242)
 CARD_VERSION = 1  # özet oranların hesabı değişince artar: ekrandaki eski kayıt yenilenir (1: G-1242, G-1243)
 FOREIGN_RATIO = 3.0  # Yahoo PD/DD ile TL tablodaki PD/DD arasında bu kattan büyük fark: oran başka parayla (G-1191)
 ISYATIRIM_VERSION = 7  # İş Yatırım rakamlarının hesabı değişince artar: ekrandaki eski kayıt yenilenir (7: G-1241)
@@ -523,7 +524,8 @@ def _dividend_yield(symbol: str, info: dict[str, Any]) -> float | None:
 def _in_table_money(market_cap: float | None, info: dict[str, Any], table: str | None,
                     read_fx: Callable[[str], pd.DataFrame] | None) -> float | None:
     """Piyasa değeri tablonun para biriminde, son kurla (G-1242). SHEL.L'de sterlin piyasa değeri dolar nakit akışına
-    bölünüyor, verim %8 yerine %11 çıkıyordu. Yahoo'nun piyasa değeri Londra'da peni değil sterlindir. Kur yoksa None."""
+    bölünüyor, verim %8 yerine %11 çıkıyordu. Yahoo'nun piyasa değeri Londra'da peni değil sterlindir. Bu para biriminin kuru tanımlı
+    değilse None; kur o an okunamadıysa ValueError."""
     from vela.data import chart_currency
 
     price = info.get("currency")
@@ -532,10 +534,7 @@ def _in_table_money(market_cap: float | None, info: dict[str, Any], table: str |
         return market_cap
     if read_fx is None or any(c != "USD" and c not in chart_currency.FX_SYMBOLS for c in (price, table)):
         return None
-    try:
-        rate = chart_currency.daily_factor({"currency": price}, table, read_fx)
-    except ValueError:
-        return None
+    rate = chart_currency.daily_factor({"currency": price}, table, read_fx)
     return market_cap * float(rate.iloc[-1]) if rate is not None and len(rate) else None
 
 
@@ -640,7 +639,8 @@ def _cache_state(path: Path, symbol: str, max_age_days: float) -> tuple[dict | N
         return cached, False  # G-950: yanlış büyütülmüş yıllık olabilir; süresi dolmadan yenilenir
     if cached.get("source") == "SEC" and cached.get("sec_version") != _sec_version():
         return cached, False  # G-1072: borç eski tanımla
-    return cached, "detail" in cached and datetime.now() - mtime < timedelta(days=max_age_days)
+    limit = min(timedelta(days=max_age_days), RATE_RETRY) if cached.get("rate_failed") else timedelta(days=max_age_days)
+    return cached, "detail" in cached and datetime.now() - mtime < limit
 
 
 def get_financials(
@@ -890,7 +890,10 @@ def _build(symbol: str, info_dict: dict, raw: dict[str, Any], period: str, full_
         "dividend_yield": _dividend_yield(symbol, info),
     }
     lease = get_row_values(dfs["balance"], OPERATING_LEASE_ROW)
-    value = _in_table_money(stats["market_cap"], info, result["currency"], read_fx)
+    try:
+        value = _in_table_money(stats["market_cap"], info, result["currency"], read_fx)
+    except ValueError:  # kur indirilemedi: oranlar boş, kart kısa süre sonra yeniden hazırlanır
+        value, result["rate_failed"] = None, True
     stats.update(_table_ratios(flows, balances, value, lease[-1] if lease else None))
     if is_financial(symbol):
         stats["fcf_yield"] = None  # G-1243: nakit akışı müşteri parasını içerir

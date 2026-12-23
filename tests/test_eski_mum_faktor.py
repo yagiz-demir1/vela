@@ -1,10 +1,13 @@
 """Arayüz avı 3. tur (G-1240…G-1244): düz eski mumlar, BIST serbest nakdi, tablo para birimi, finans şirketleri, küçükler."""
 
 import json
+import os
+import time
 
 import numpy as np
 import pandas as pd
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from test_factor_api import BASE, OWN
@@ -15,7 +18,7 @@ from vela.data import corporate_actions, finansal_gece, fundamentals, intraday, 
 from vela.data import fundamentals_pit as pit
 from vela.data.symbols import is_financial
 from vela.indicators import coverage
-from vela.web.app import create_app
+from vela.web.app import _fx_readers, create_app
 
 PLAIN = '@strateji(ad="Ortalama")\ndef u(f, g, p):\n    o = g.sma(50)\n    return f.close > o, f.close < o\n'
 
@@ -182,7 +185,7 @@ def test_missing_reason_is_the_real_one():
 # ---------- G-1243: finans şirketleri ve geciken nakit akışı ----------
 
 @pytest.mark.parametrize("symbol,expected", [("ALV.DE", True), ("LGEN.L", True), ("BARC.L", True), ("GARAN.IS", True),
-                                             ("KCHOL.IS", True), ("SAHOL.IS", True), ("BRK-B", True), ("SAP.DE", False),
+                                             ("KCHOL.IS", True), ("SAHOL.IS", True), ("6178.T", True), ("4755.T", True), ("8267.T", True), ("BRK-B", True), ("SAP.DE", False),
                                              ("THYAO.IS", False), ("V", False), ("YOK.XX", False)])
 def test_financial_firms_are_recognised(symbol, expected):
     assert is_financial(symbol) is expected
@@ -238,6 +241,45 @@ def test_card_divides_cash_by_value_in_the_same_currency(no_cache):
     assert card("SHEL.L", info)["stats"]["fcf_yield"] is None  # kur yok: yanlış oran yerine boş
     same = card("ULVR.L", {**info, "financialCurrency": "GBP"})["stats"]
     assert same["fcf_yield"] == pytest.approx(0.12) and same["market_cap"] == 1000.0
+
+
+def test_card_without_a_rate_is_retried_soon(tmp_path):
+    def broken(symbol):
+        raise ValueError("indirilemedi")
+    raw = {"income_annual": pd.DataFrame([[1.0]], columns=[pd.Timestamp("2025-12-31")], index=["Total Revenue"]),
+           "info": {"marketCap": 1000.0, "currency": "GBp", "financialCurrency": "USD"}}
+    calls = []
+
+    def read(minutes_old, read_fx):
+        path = tmp_path / "SHEL.L_annual.json"
+        if path.is_file():
+            os.utime(path, (time.time() - minutes_old * 60,) * 2)
+        return fundamentals.get_financials("SHEL.L", source=lambda s: calls.append(s) or raw, cache_dir=tmp_path, read_fx=read_fx)
+    assert read(0, broken)["rate_failed"]
+    read(5, broken)
+    assert len(calls) == 1  # her açılışta yeniden indirilmez
+    assert "rate_failed" not in read(11, lambda symbol: fx()) and len(calls) == 2
+    read(60, broken)
+    assert len(calls) == 2
+
+
+def test_rate_is_refreshed_only_when_a_ratio_is_asked_and_failure_is_remembered():
+    asked, stored = [], {"EURUSD=X": (bars(), [])}
+
+    def download(symbol, timeframe):
+        asked.append(symbol)
+        raise HTTPException(502, "ağ yok")
+    read_fx, ratio_fx = _fx_readers(download, lambda symbol: stored[symbol])
+    assert len(ratio_fx("EURUSD=X")) == len(bars()) and asked == []  # oran istenmedi: depodaki kur yeter
+    with pytest.raises(ValueError):
+        pit.run_with(True, ratio_fx, "EURUSD=X")
+    for _ in range(3):  # depoda olmayan kur; listedeki her şirket aynı kuru ister: bir kez denenir
+        with pytest.raises(ValueError):
+            ratio_fx("GBPUSD=X")
+    assert asked == ["EURUSD=X", "GBPUSD=X"]
+    with pytest.raises(ValueError):
+        read_fx("GBPUSD=X")  # grafik para birimi yine kendisi dener
+    assert len(asked) == 3
 
 
 def test_card_has_no_cash_yield_for_financial_firms(no_cache):
@@ -313,6 +355,11 @@ def test_hourly_candles_have_the_daily_dividend_adjustment():
     assert np.allclose(result["close"].iloc[1::2], daily["close"]) and result["volume"].equals(hourly["volume"])
     assert result["close"].iloc[-1] == hourly["close"].iloc[-1]
     assert intraday.like_daily(hourly, daily, {**STOCK, "asset_class": "doviz"}) is hourly
+
+
+def test_daily_file_from_before_a_split_does_not_move_hourly_prices():
+    hourly, daily = hourly_and_daily()
+    assert intraday.like_daily(hourly, daily.iloc[:-3] * 10, STOCK) is hourly
 
 
 def test_bad_hourly_wick_is_pulled_to_the_days_range():

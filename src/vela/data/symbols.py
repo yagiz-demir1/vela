@@ -25,8 +25,8 @@ DELISTED_BIST: frozenset[str] = frozenset(f"{code}.IS" for code in (
 FINANCIAL_SECTORS = frozenset({"Banka", "Sigorta", "Finansal hizmetler", "Borsa ve finansal hizmetler", "Aracı kurum",
                                "Yatırım ortaklığı", "Finansal teknoloji"})
 # Bankasını ya da sigorta şirketini kendi tablosuna katan holdingler (G-1243): Yapı Kredi, Akbank, GSD Yatırım Bankası,
-# Hepiyi Sigorta ve D Yatırım Bankası, GEICO.
-FINANCIAL_HOLDINGS = frozenset({"KCHOL.IS", "SAHOL.IS", "GSDHO.IS", "DOHOL.IS", "BRK-B"})
+# Hepiyi Sigorta ve D Yatırım Bankası, GEICO; Japan Post Bank ve Insurance, Rakuten Bank, Aeon Bank.
+FINANCIAL_HOLDINGS = frozenset({"KCHOL.IS", "SAHOL.IS", "GSDHO.IS", "DOHOL.IS", "BRK-B", "6178.T", "4755.T", "8267.T"})
 
 
 def is_financial(symbol: str, path: "str | Path | None" = None) -> bool:
