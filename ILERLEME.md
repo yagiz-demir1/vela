@@ -614,3 +614,4 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
 - 2026-12-22 · G-993 Hatalı kur günleri · Yahoo'nun 10 kurunda 10 yanlış kapanış ve 4 imkânsız gün içi uç ECB ile düzeltilir (EURUSD'de en büyük günlük hareket %17 → %4); USDCHF, USDCAD, AUDUSD 2000'e uzar.
 - 2026-12-22 · G-994 Albaraka bilançosu · Katılım bankasının kalem kodları ayrı biçim olarak eklendi; BIST 100'de bilançosu okunamayan şirket kalmadı.
 - 2026-12-22 · G-983 Giriş yapan veri anahtarı girmez · Veri paketi, haber arşivi ve BIST finansalları hesapla iner: depo anahtarı Supabase'de durur, program süreli bağlantı alır. İşlevin panelden kurulması gerekir (`bulut/KURULUM.md`).
+- 2026-12-23 · G-1030 OECD güven serileri testte yasak · Geçmiş değerleri sonradan değişen 8 seri kod, formül ve kural stratejisinde hata verir; bunları kullanan eski adaylar "geleceğe bakıyor" sayılır. Grafikte kalırlar.

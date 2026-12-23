@@ -13,6 +13,7 @@ import pandas as pd
 
 from vela.engine.sessions import OPEN_DECISION, TIMINGS, usable_opens
 from vela.indicators import registry as indicator_registry
+from vela.indicators.external_series import refuse_smoothed
 from vela.indicators.timeframe import higher_indicator, higher_prices
 
 
@@ -243,6 +244,7 @@ def compile_strategy(code: str) -> PythonStrategy:
     except Exception as exc:
         raise ValueError(f"Kod derlenirken hata: {exc}")
 
+    refuse_smoothed(code)
     if not collected:
         raise ValueError("@strateji ile işaretli bir fonksiyon bulunamadı.")
     if len(collected) > 1:

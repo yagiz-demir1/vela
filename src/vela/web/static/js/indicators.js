@@ -198,5 +198,11 @@ export function outputLabel(output, indicatorName = '') {
 /** 11.12 (G-200): dönem içinde sabit kalan göstergeler basamaklı çizilir. */
 export const STEP_INDICATORS = new Set(['pivot']);
 
-/** 11.12 (G-231): sadece grafikte hesaplanan göstergeler (endeks mumları strateji testine henüz gitmiyor, G-233). */
-export const CHART_ONLY_INDICATORS = new Set(['goreli_guc', 'endeks_fark', 'sektor_rsi_fark', 'sektor_getiri_fark']); // G-601, G-630: başka sembolün mumlarını okur
+/** 11.12 (G-231): sadece grafikte kullanılan göstergeler. Kural kurucuda listelenmez. */
+export const CHART_ONLY_INDICATORS = new Set([
+  // G-231, G-601, G-630: başka sembolün mumlarını okur; endeks mumları strateji testine henüz gitmiyor (G-233)
+  'goreli_guc', 'endeks_fark', 'sektor_rsi_fark', 'sektor_getiri_fark',
+  // G-1030: geçmiş değerleri sonradan değişir (`external_series.py` SMOOTHED_SERIES)
+  'is_guveni_tr', 'is_guveni_us', 'is_guveni_de', 'is_guveni_uk',
+  'tuketici_guveni_tr', 'tuketici_guveni_us', 'tuketici_guveni_de', 'tuketici_guveni_uk',
+]);
