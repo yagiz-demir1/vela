@@ -6954,6 +6954,19 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Kapsam dışı:** Yerleşim, buton adları, grafik ve çizimler.
 
+## [x] G-1080: Yavaş göstergeler mum başına Python işi yapmasın (7. hız turu, 1. parça)
+
+**Hedef:** Topluluk taramalarının ve ağırlıklı ortalamaların süresi azalsın, sonuç değişmesin (Yağız 23.12: "optimizasyon çalışması"). 25 yıllık veride 124 göstergenin süresinin yarısından fazlası bu sekiz hesaptaydı.
+
+**Bitme şartı (test):** `tests/test_hiz_g1080.py`
+- Ağırlıklı ortalama (WMA, ALMA; Hull ve Coppock dahil), regresyon kanalı, Fisher, tepe/dip arama, trend çizgisi ve pozitif uyumsuzluk eski mum mum hesapla son basamağa kadar aynıdır (boş, sonsuz, kısa, kuruşa yuvarlı ve hiç oynamayan veri dahil); tam sayı olmayan pencere yine reddedilir.
+- Oto Trend'in kırılım işaretleri eskisiyle aynıdır; çizgileri 12 basamağa kadar aynıdır, kapanışın çizgiye değdiği mumlarda son basamağa kadar.
+- 25 yıllık veride Python çağrısı: WMA ve ALMA 400'den, Hull ve regresyon kanalı 1.500'den, tepe/dip arama 200'den, pozitif uyumsuzluk 1.000'den, Oto Trend 5.000'den, trend çizgisi 20.000'den az (eski: 13.000 – 177.000).
+
+**Dokunulacak dosyalar:** `src/vela/indicators/extra.py`, `src/vela/indicators/topluluk_yaklasik.py`, `tests/test_hiz_g1080.py`
+
+**Kapsam dışı:** Formülde aynı göstergenin tekrar hesaplanması; öteki göstergeler (her biri mum başına iş yapmıyor ya da süresi 40 ms'nin altında).
+
 ## [x] G-1053: SEC başlık saatleri doğru olsun, eski kayıtlar dahil (Yağız 23.12)
 
 **Hedef:** SEC bildiriminin zamanı kaynağın verdiği UTC zamanıdır (New York saati sayılmaz); yanlış yazılmış satır yeniden okununca düzelir, bu bilgisayara da arşivden gelir.

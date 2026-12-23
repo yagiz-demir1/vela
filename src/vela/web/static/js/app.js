@@ -41,6 +41,7 @@ import { setupAlarmsPage } from './alarms.js';
 import { setupMarketPage } from './market.js';
 import { setupHealthPage } from './health.js';
 import { setupExplorerPage } from './explorer.js';
+import { setupHeatmapPage } from './heatmap.js';
 import { startPaperRecording } from './paper-background.js';
 import { setupCrossTestPage } from './cross-test.js';
 import { setupParamSearchPage } from './param-search.js';
@@ -457,12 +458,13 @@ async function start() {
   setupHistoryPage(); // G-117
   bindWorkshopButton(); // 06.12: Strateji atölyesi başlığı
   bindGroupButton('haberler'); // 07.12: Haberler başlığı (ekonomik takvim)
-  bindGroupButton('piyasa'); // 08.12: Piyasa bakışı başlığı (genel bakış, sektör gezgini, veri sağlığı)
+  bindGroupButton('piyasa'); // 08.12: Piyasa bakışı başlığı (genel bakış, ısı haritası, sektör gezgini, veri sağlığı)
   bindGroupButton('tarama'); // G-930: Tarama sistemleri başlığı (tarayıcı, faktör testleri)
   setupAlarmsPage(); // 06.12: alarmlar
   setupMarketPage({ onOpenSymbol: selectSymbol }); // 06.12: piyasa özeti
   setupHealthPage({ onOpenSymbol: selectSymbol }); // G-136: veri sağlığı
   setupExplorerPage({ onOpenSymbol: selectSymbol }); // G-380: sektör gezgini
+  setupHeatmapPage({ onOpenSymbol: selectSymbol }); // G-1110: ısı haritası
   startPaperRecording(); // G-540: ileri test sekmesi kalktı; açık kağıt işlem takipleri arka planda kaydedilmeye devam eder
   setupCrossTestPage({ getEditorCode: () => document.getElementById('strateji-kodu')?.value ?? '', onOpenSymbol: selectSymbol }); // G-540
   setupParamSearchPage({ getEditorCode: () => document.getElementById('strateji-kodu')?.value ?? '' }); // G-830
