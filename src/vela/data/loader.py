@@ -440,6 +440,8 @@ def _missing_last_day(ticker: str, valid: pd.DatetimeIndex, end: pd.Timestamp, m
     newest = min(pd.Timestamp(now.date()), end - pd.Timedelta(days=1))
     for day in reversed(pd.bdate_range(newest - pd.Timedelta(days=MISSING_DAYS), newest)):
         if market_close.is_final(ticker, day, now):
+            if pd.Timestamp(now.date()) - day > pd.Timedelta(days=MISSING_DAYS):
+                return None  # geçmiş bir aralık (ör. tatilde biten): o gün artık gelmez
             late = valid[-1] < day and day - valid[-1] <= pd.Timedelta(days=MISSING_DAYS)
             return day if late else None
     return None

@@ -165,6 +165,14 @@ def test_past_range_is_never_asked_again(tmp_path):
     assert len(yahoo.calls) == 1
 
 
+def test_past_range_ending_on_a_holiday_is_not_asked_again(tmp_path):
+    yahoo = Yahoo(weekdays("2024-12-02", "2024-12-30"))  # 31.12.2024: XETRA kapalı
+    for day in (21, 22, 23):
+        load_prices("^GDAXI", "2024-12-01", "2025-01-01", source=yahoo, cache_dir=str(tmp_path),
+                    now=datetime(2026, 12, day, 12, tzinfo=UTC))
+    assert len(yahoo.calls) == 1
+
+
 # --- Gece paketi önbellekten geride ve başka ölçekteyken ---------------------------------------------------------
 
 
