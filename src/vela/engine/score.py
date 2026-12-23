@@ -114,14 +114,35 @@ def score_table(values: pd.DataFrame, sectors: pd.Series, apart: pd.Series | Non
     return rows.set_axis(names)
 
 
+def _rows_on(index: pd.Index, days: pd.DatetimeIndex) -> tuple[np.ndarray, np.ndarray]:
+    """Her gün için o günün, işlem yoksa son işlem gününün satır konumu: (konumlar, satırı olan günler).
+    Hizalamayı pandas yapar (sırasız ya da tekrarlı günlerde aynı hata)."""
+    place = pd.Series(np.arange(len(index), dtype=float), index=index).reindex(days, method="ffill").to_numpy()
+    found = ~np.isnan(place)
+    return place[found].astype(np.intp), found
+
+
 def measures_on(frame: pd.DataFrame, days: pd.DatetimeIndex, prefix: str) -> pd.DataFrame:
     """Hissenin `days` günlerinde bilinen ölçüleri (gün × `COLUMNS`): o günün, işlem yoksa son işlem gününün değeri.
-    `prefix`: finansal oran sütunlarının ön eki. Sonraki günlere bakılmaz (G-948)."""
-    close = frame["close"].dropna()
-    known = {name: frame[prefix + name].astype(float) for name in COLUMNS if prefix + name in frame}
-    known["momentum"] = (close.shift(MONTH) / close.shift(YEAR) - 1) * 100
-    return pd.DataFrame({name: series.reindex(days, method="ffill") for name, series in known.items()},
-                        index=days).reindex(columns=COLUMNS)
+    `prefix`: finansal oran sütunlarının ön eki. Sonraki günlere bakılmaz (G-948).
+
+    G-1088: günler tabloya bir kez hizalanır, ölçüler o satırlardan okunur (önce her ölçü ayrı hizalanıyor, momentum
+    bütün günler için hesaplanıyordu); sonuç aynıdır (`tests/test_hiz_g1088.py`)."""
+    prices = frame["close"].to_numpy(dtype=float)
+    values = np.full((len(days), len(COLUMNS)), np.nan)
+    rows, found = _rows_on(frame.index, days)
+    for position, name in enumerate(COLUMNS):
+        if name != "momentum" and prefix + name in frame:
+            values[found, position] = frame[prefix + name].to_numpy(dtype=float)[rows]
+    traded = ~np.isnan(prices)
+    if not traded.all():  # arada boş kapanış: momentum kapanışı olan günlerle sayılır
+        prices = prices[traded]
+        rows, found = _rows_on(frame.index[traded], days)
+    ready = rows >= YEAR  # bir yıldan kısa geçmişte momentum yok
+    day = np.flatnonzero(found)[ready]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        values[day, COLUMNS.index("momentum")] = (prices[rows[ready] - MONTH] / prices[rows[ready] - YEAR] - 1) * 100
+    return pd.DataFrame(values, index=days, columns=COLUMNS, copy=False)
 
 
 def score_history(measures: dict[str, pd.DataFrame], members: pd.DataFrame, sectors: pd.Series,
