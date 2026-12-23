@@ -55,7 +55,7 @@ def by_end(records, kind="Q"):
     return {r["end"]: r for r in records if r["kind"] == kind}
 
 
-def test_quarters_direct_and_from_cumulative():
+def test_quarters_direct_and_from_cumulative_and_available_day_after_first_filing():
     quarters = by_end(sec.records(company()))
     assert quarters["2023-03-31"]["values"]["revenue"] == 100  # ilk başvurulan rakam (105 değil)
     assert quarters["2023-06-30"]["values"]["revenue"] == 120  # doğrudan 3 aylık
@@ -64,16 +64,14 @@ def test_quarters_direct_and_from_cumulative():
     assert [quarters[e]["values"]["net_income"] for e in ("2023-03-31", "2023-06-30", "2023-09-30", "2023-12-31")] \
         == [10, 15, 20, 25]
 
-
-def test_tag_change_is_followed():
-    assert by_end(sec.records(company()))["2024-03-31"]["values"]["revenue"] == 130
-
-
-def test_available_is_day_after_latest_first_filing():
-    quarters = by_end(sec.records(company()))
+    # available is day after latest first filing
     assert quarters["2023-03-31"]["available"] == "2023-05-02"
     assert quarters["2023-12-31"]["available"] == "2024-02-02"  # 10-K ile
     assert quarters["2023-03-31"]["basis"] == "sec_basvuru"
+
+
+def test_tag_change_is_followed():
+    assert by_end(sec.records(company()))["2024-03-31"]["values"]["revenue"] == 130
 
 
 def test_balance_items_ebitda_debt_and_shares():

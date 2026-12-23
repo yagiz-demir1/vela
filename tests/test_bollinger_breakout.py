@@ -7,7 +7,7 @@ import pandas as pd
 from vela.strategies.bollinger_breakout import bollinger_breakout_positions
 
 
-def test_bollinger_breakout_returns_series_with_zero_or_one():
+def test_bollinger_breakout_returns_zero_or_one_and_starts_at_zero():
     """bollinger_breakout_positions sadece 0 veya 1 içeren bir Series döndürmelidir."""
     close = pd.Series([100.0] * 30)
     positions = bollinger_breakout_positions(close, window=20, k=2)
@@ -16,11 +16,7 @@ def test_bollinger_breakout_returns_series_with_zero_or_one():
     assert len(positions) == len(close)
     assert set(positions.unique()).issubset({0, 1})
 
-
-def test_bollinger_breakout_initial_days_are_zero():
-    """Bantların hesaplanamadığı ilk günler (window-1) pozisyon 0 olmalıdır."""
-    close = pd.Series([100.0] * 30)
-    positions = bollinger_breakout_positions(close, window=20, k=2)
+    # Bantların hesaplanamadığı ilk günler (window-1) pozisyon 0 olmalıdır.
     assert (positions.iloc[:19] == 0).all()
 
 

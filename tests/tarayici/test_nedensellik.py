@@ -347,7 +347,6 @@ def test_deep_search_shows_progress_then_candidates_and_adds_to_forward_test(app
     assert app.problems == []
 
 
-
 def test_simple_chain_without_result_says_so_clearly_and_retries_without_target(app):
     """G-398: zincir çıkmazsa küçük gri not yerine açık kart: bulunamadı, neden olabilir, ne denenir; tek tuşla hedefsiz."""
     _write_panel()
@@ -820,7 +819,6 @@ def test_news_search_shows_its_time_is_reused_from_the_record_and_can_be_repeate
     assert app.problems == []
 
 
-
 def test_three_sections_measure_events_against_sectors_and_market_series_and_show_a_stock(app):
     """G-479 (Yağız 12.12): üç hazır bölüm. Sektör: olay türü seçilen piyasanın bütün sektörlerine karşı tek tabloda;
     Makro: piyasa göstergelerine karşı; Hisse: güncel olayların seçilen hissedeki etkisi + onu etkileyen her şey.
@@ -986,53 +984,6 @@ def test_both_directions_search_shows_rate_hikes_and_cuts_separately(app):
     assert app.problems == []
 
 
-def test_split_date_is_a_setting_and_results_name_their_own_periods(app):
-    """G-740 (Yağız 13.12): bulma/doğrulama ayrımı sayfadan ayarlanır, saklanır; sonuç kartı dönemleri kendi tarihleriyle
-    yazar; doğrulama kısaysa ayarın altında sarı uyarı, olay 30'dan azsa kartta uyarı; kayıt her denemenin ayrımını gösterir."""
-    _write_panel()  # 2001'den ~2025 başına
-    app.open()
-    _open(app)
-    app.page.wait_for_function("() => document.querySelector('#nd-ayrim-tarihi').value === '2018-01-01'")  # testlerde
-    assert "Bulma dönemi 2000–2017; doğrulama 2018–" in app.page.inner_text("#nd-ayrim-not")
-    assert app.page.is_hidden("#nd-ayrim-uyari") and app.page.is_disabled("#nd-ayrim-varsayilan")
-
-    app.page.fill("#nd-ayrim-tarihi", "2015-06-01")
-    app.page.dispatch_event("#nd-ayrim-tarihi", "change")
-    app.page.wait_for_function("() => document.querySelector('#nd-ayrim-not').textContent.includes('01.06.2015')")
-    saved = json.loads((Path(os.environ["VELA_NEDENSELLIK_DIR"]) / "ayarlar.json").read_text(encoding="utf-8"))
-    assert saved == {"ayrim": "2015-06-01"}
-    app.page.wait_for_function("() => document.querySelector('#nd-neden').value === 'close:BZ=F'")
-    app.page.click("#nd-gelismis > summary")
-    steps = app.page.locator("#nd-adimlar .nd-adim")
-    steps.nth(0).locator(".nd-sutun").select_option(ENERJI)
-    steps.nth(0).locator(".nd-yon").select_option("down")
-    steps.nth(1).locator(".nd-sutun").select_option(BANKA)
-    app.page.click("#nd-test")
-    app.page.wait_for_selector("#nd-sonuc .nd-kart")
-    card = app.page.inner_text("#nd-sonuc .nd-kart")
-    assert "2000–31.05.2015 (bulma)" in card and "01.06.2015– (doğrulama)" in card and "30'dan az" not in card
-
-    app.page.fill("#nd-ayrim-tarihi", "2024-11-29")  # sahte veri 2025 başında biter: doğrulamada olay az
-    app.page.dispatch_event("#nd-ayrim-tarihi", "change")
-    app.page.wait_for_selector("#nd-ayrim-uyari", state="visible")
-    app.page.click("#nd-test")
-    app.page.wait_for_function("() => document.querySelector('#nd-sonuc .nd-kart').textContent.includes('29.11.2024–')")
-    assert "30'dan az" in app.page.inner_text("#nd-sonuc .nd-kart")
-
-    _open(app, "kayit")
-    app.page.wait_for_selector("#nd-denemeler table")
-    records = app.page.inner_text("#nd-denemeler")
-    assert "Ayrım" in records and "29.11.2024" in records and "01.06.2015" in records
-    assert app.problems == []
-    app.page.fill("#nd-ayrim-tarihi", "2004-06-01")  # sınır dışı: reddedilir, kutu kullanılan ayrıma döner
-    app.page.dispatch_event("#nd-ayrim-tarihi", "change")
-    app.page.wait_for_function("() => document.querySelector('#nd-ayrim-not').textContent.includes('arasında olmalı')")
-    assert app.page.input_value("#nd-ayrim-tarihi") == "2024-11-29"
-    app.page.click("#nd-ayrim-varsayilan")
-    app.page.wait_for_function("() => document.querySelector('#nd-ayrim-tarihi').value === '2018-01-01'")
-    assert all("400" in problem for problem in app.problems), app.problems  # sadece reddedilen tarih
-
-
 def test_target_only_search_lists_what_affects_the_target(app):
     """G-742 (Yağız 13.12): Sektör araması ve Derin aramada "Hedeften geri": sadece hedef seçilir, yön kutusu gizlenir;
     sonuç hedefi etkileyen nedenleri hükümleriyle listeler."""
@@ -1129,7 +1080,6 @@ def test_deep_target_search_says_why_the_war_news_table_is_missing(app):
     text = app.page.inner_text("#nd-derin-sonuc .nd-olay-gunu-yok")
     assert "savaş ve siyaset haber serisi yok" in text and "Veriyi güncelle" in text
     assert app.problems == []
-
 
 
 def test_table_built_by_an_older_version_is_rebuilt_by_the_page_once(app):

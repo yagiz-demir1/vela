@@ -6953,3 +6953,16 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Dokunulacak dosyalar:** `src/vela/web/static/css/app.css`, `tests/tarayici/test_gecisler.py`
 
 **Kapsam dışı:** Yerleşim, buton adları, grafik ve çizimler.
+
+## [x] G-1120: Testleri elden geçir: aynı işi iki kez yapan testler birleşsin, gereksizler silinsin (Yağız 23.12)
+
+**Hedef:** Aynı çağrının sonucu tek testte, bütün beklentileriyle ölçülür; başka testin zayıf ikizi olan ve bitmiş geçişi bekleyen testler kalkar (Yağız 23.12: "aynı işlemin sonucuyla ölç, gereksiz bulduklarını sil").
+
+**Bitme şartı (test):**
+- Tarayıcı dışı testlerin kapsadığı satır sayısı düşmez (ölçüm: 31.186 → 31.185; eksilen tek satır zamanlamaya bağlı bir yarış dalı)
+- Küçük listeye geçen toplu testler, toplu test koduna konan beş ayrı hatayı (tavan/taban satırda ve özette, satır ve portföy maliyeti, açığa satış kısıtı) yakalar
+- Bütün testler geçer; koruma testleri değişmedi
+
+**Dokunulacak dosyalar:** `tests/**` (30 dosya), `BACKLOG_ARSIV.md`, `ILERLEME.md`, `KARARLAR.md`
+
+**Kapsam dışı:** `src/**`; istatistik testlerinin deneme sayıları; tarayıcı testlerinin birleştirilmesi; süreç yaşam döngüsü testleri (`test_sandbox.py`).

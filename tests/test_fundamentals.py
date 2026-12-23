@@ -336,11 +336,15 @@ def test_annual_extra_ratios_and_growth(tmp_path):
     assert stats["pe"] == pytest.approx(500 / 30)
 
 
-def test_stats_basis_names_the_period(tmp_path):
+def test_stats_basis_names_the_period_and_growth_series_per_column(tmp_path):
     annual = fundamentals.get_financials("AAPL", source=full_source(), cache_dir=tmp_path)
     assert annual["stats_basis"] == {"kind": "annual", "from": "2024", "to": "2024"}
+    assert annual["columns"] == ["2023", "2024"]
+    assert annual["growth"]["revenue"] == [None, pytest.approx(0.25)]
     quarterly = fundamentals.get_financials("AAPL", period="quarterly", source=full_source(), cache_dir=tmp_path)
     assert quarterly["stats_basis"] == {"kind": "ttm", "from": "2024 Ç4", "to": "2025 Ç3"}
+    # Çeyreklikte geçen yılın aynı çeyreğiyle: sadece 2025 Ç3'ün karşılığı (2024 Ç3) var.
+    assert quarterly["growth"]["net_income"] == [None, None, None, None, pytest.approx(1.0)]
 
 
 def test_quarterly_ratios_use_the_last_four_quarters(tmp_path):
@@ -372,15 +376,6 @@ def test_quarterly_ratios_need_four_consecutive_quarters(tmp_path):
     assert result["stats_basis"] is None
     # Piyasa oranları (kaynaktan gelen) yine görünür.
     assert result["stats"]["market_cap"] == 500.0
-
-
-def test_growth_series_per_column(tmp_path):
-    annual = fundamentals.get_financials("AAPL", source=full_source(), cache_dir=tmp_path)
-    assert annual["columns"] == ["2023", "2024"]
-    assert annual["growth"]["revenue"] == [None, pytest.approx(0.25)]
-    quarterly = fundamentals.get_financials("AAPL", period="quarterly", source=full_source(), cache_dir=tmp_path)
-    # Çeyreklikte geçen yılın aynı çeyreğiyle: sadece 2025 Ç3'ün karşılığı (2024 Ç3) var.
-    assert quarterly["growth"]["net_income"] == [None, None, None, None, pytest.approx(1.0)]
 
 
 def test_growth_from_a_loss_is_not_a_percentage(tmp_path):

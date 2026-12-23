@@ -150,13 +150,6 @@ def test_unknown_timeframe_is_400(client, timeframe):
     assert response.status_code == 400
 
 
-@pytest.mark.parametrize("timeframe", ["1h", "2h", "4h"])
-def test_hourly_timeframes_return_candles(client, timeframe):
-    # G-082 ile saatlik zaman dilimleri açıldı (önceden 400 dönüyordu).
-    response = client.get("/api/candles", params={"symbol": "THYAO.IS", "timeframe": timeframe})
-    assert response.status_code == 200
-
-
 def test_hourly_candles_and_timeframe_counts(tmp_path):
     h_source = HourlySource()
     client = TestClient(create_app(source=CountingSource(), store_root=tmp_path / "depo", hourly_source=h_source))
@@ -211,20 +204,6 @@ def test_javascript_is_served_as_javascript():
 
 
 # --- G-078: Gösterge API Testleri ------------------------------------------------------------------
-
-def test_indicators_list_endpoint(client):
-    response = client.get("/api/indicators")
-    assert response.status_code == 200
-    items = response.json()
-    names = [i["name"] for i in items]
-    assert "rsi" in names
-    assert "sma" in names
-    rsi = next(i for i in items if i["name"] == "rsi")
-    assert rsi["title"] == "Göreceli Güç Endeksi"
-    assert rsi["display"] == "panel"
-    assert rsi["levels"] == [30, 70]
-    assert "window" in rsi["params"]
-
 
 def test_indicator_calculation_rsi_with_defaults(client):
     # 10 günlük veri ile RSI(14) hepsi NaN olmalı.
@@ -548,20 +527,6 @@ def test_get_watchlists_order_and_builtin_flag(client, watchlist_env):
     assert names[:10] == ["BIST30", "DAX40", "NASDAQ100", "Emtia", "BIST100", "MDAX", "SP100", "SP500", "FTSE100",
                           "N225"]
     assert all(item["builtin"] for item in data[:10])
-
-
-def test_put_watchlist_creates_and_updates(client, watchlist_env):
-    # Yeni liste oluştur
-    res1 = client.put("/api/watchlists/Bankalar", json={"symbols": ["GARAN.IS", "AKBNK.IS"]})
-    assert res1.status_code == 200
-    assert res1.json() == {"name": "Bankalar", "symbols": ["GARAN.IS", "AKBNK.IS"], "builtin": False}
-
-    # Listeyi güncelle
-    res2 = client.put("/api/watchlists/Bankalar", json={"symbols": ["GARAN.IS"]})
-    assert res2.status_code == 200
-    data = client.get("/api/watchlists").json()
-    bankalar = next(item for item in data if item["name"] == "Bankalar")
-    assert bankalar["symbols"] == ["GARAN.IS"]
 
 
 def test_put_watchlist_validation_errors(client, watchlist_env):
