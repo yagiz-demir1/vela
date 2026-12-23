@@ -191,7 +191,10 @@ def test_split_setting_is_never_half_written(tmp_path, monkeypatch):
     seen, replace = [], os.replace
 
     def watched(source, target):
-        seen.append(trials.split_date(tmp_path))  # yenisi yerine konmadan hemen önce: eski ayar eksiksiz okunur
+        # Yenisi yerine konmadan hemen önce eski ayar eksiksiz durur. Okuma ile yazma aynı kilitte sıraya girer
+        # (Windows'ta okunan dosyanın yerine yenisi konamaz); bu yüzden burada dosya doğrudan okunur.
+        assert trials._SETTINGS_LOCK.locked()
+        seen.append(json.loads((tmp_path / trials.SETTINGS).read_text(encoding="utf-8"))["ayrim"])
         return replace(source, target)
 
     monkeypatch.setattr(os, "replace", watched)
