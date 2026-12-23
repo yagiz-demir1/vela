@@ -1201,7 +1201,13 @@ body.panel-buyuk .alt-panel { flex: 1 1 0; max-height: none; }
 /* G-771: Strateji fikirlerinde adayı adlandırıp kaydetme ve kayıtlı stratejiler tablosu */
 .aday-kayit { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .aday-kayit .aday-kayit-adi { flex: 1 1 160px; min-width: 0; }
-.kayit-dugmeleri { display: flex; gap: 4px; justify-content: flex-end; }
+.kayit-dugmeleri { text-align: right; white-space: nowrap; }
+.kayit-dugmeleri .dugme + .dugme { margin-left: 4px; }
+/* G-1150: açık takibin ayrıntısı ve "strateji değişti" uyarısı */
+.takip-ayrinti { display: grid; gap: 8px; }
+.takip-ayrinti:empty { display: none; }
+.takip-ayrinti .kartlar { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.takip-uyarisi { margin: 2px 0 0; font-size: 12px; white-space: normal; color: var(--uyari-yazi); }
 
 /* Haberler → Haber arşivi: önemli olay sayısı özet grafiği (Yağız 18.12) */
 .arsiv-ozet { margin: 6px 0 2px; }

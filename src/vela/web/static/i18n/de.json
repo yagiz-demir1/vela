@@ -3596,7 +3596,25 @@
     "Sonra": "Später",
     "Hesap değişti.": "Das Konto hat gewechselt.",
     "Bu bilgisayardaki veri henüz bu hesaba bağlanmadı.": "Die Daten auf diesem Computer sind noch nicht mit diesem Konto verbunden.",
-    "Eşitleme tamamlanamadı: veri başka bir bilgisayarda sürekli değişiyor.": "Der Abgleich wurde nicht fertig: Die Daten ändern sich ständig auf einem anderen Computer."
+    "Eşitleme tamamlanamadı: veri başka bir bilgisayarda sürekli değişiyor.": "Der Abgleich wurde nicht fertig: Die Daten ändern sich ständig auf einem anderen Computer.",
+    "Gizle": "Ausblenden",
+    "Ayrıntı": "Details",
+    "Canlı kaydı aynı günlerin geçmiş testiyle karşılaştırır": "Vergleicht die Live-Aufzeichnung mit dem Backtest derselben Tage",
+    "Geçmiş testle karşılaştırılıyor…": "Vergleich mit dem Backtest…",
+    "Canlı kayıt": "Live-Aufzeichnung",
+    "Geçmiş test, aynı günler": "Backtest, gleiche Tage",
+    "Geçmiş test": "Backtest",
+    "Uyuşmayan günler": "Abweichende Tage",
+    "Uyuşmayan gün: kayıt anındaki sinyal ile bugünkü veriyle hesaplanan sinyal farklı. Strateji geleceğe bakıyor ya da veri sonradan düzeltilmiş olabilir; geçmiş test sonucuna güvenme.": "Abweichender Tag: Das Signal bei der Aufzeichnung unterscheidet sich von dem mit heutigen Daten berechneten Signal. Die Strategie blickt möglicherweise in die Zukunft oder die Daten wurden nachträglich korrigiert; dem Backtest-Ergebnis nicht vertrauen.",
+    "Karşılaştırılan bütün günlerde canlı sinyal geçmiş testle aynı. Bu, testin geleceğe bakmadığını destekler; stratejinin kazandıracağını göstermez.": "An allen verglichenen Tagen stimmt das Live-Signal mit dem Backtest überein. Das spricht dafür, dass der Test nicht in die Zukunft blickt; es zeigt nicht, dass die Strategie Gewinn bringt.",
+    "Karşılaştırılamayan semboller:": "Nicht vergleichbare Symbole:",
+    "Canlı pozisyon": "Live-Position",
+    "Testteki pozisyon": "Position im Test",
+    "Sanal işlemler": "Virtuelle Trades",
+    "Önceki pozisyon": "Vorherige Position",
+    "Yeni pozisyon": "Neue Position",
+    "Fiyat": "Preis",
+    "Uyuşmayan / karşılaştırılan; her sembolün her günü ayrı sayılır": "Abweichend / verglichen; jeder Tag jedes Symbols zählt einzeln"
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -4477,6 +4495,7 @@
     "Geleceğe bakıyor: {} serisinin geçmiş değerleri sonradan değişiyor. Bu sonuç gerçekte elde edilemez.": "Lookahead: Frühere Werte der Reihe {1} ändern sich nachträglich. Dieses Ergebnis ist in der Realität nicht erreichbar.",
     "Fikirler sadece {} üzerinde test edilir (tek sembol); al-tut da endeksi alıp tutmaktır. Endeks getiri endeksidir: temettüler dahil.": "Ideen werden nur mit {1} getestet (ein Symbol); Buy & Hold heißt, den Index zu halten. Es ist ein Performance-Index: Dividenden sind enthalten.",
     "Her hisse sadece endekste olduğu günlerde sayılır (üyelik geçmişi {} gününden beri; {} öncesi tahmin). Fiyatı bulunamayan eski üyeler eksiktir; sonuç bu yüzden biraz iyimser kalabilir.": "Jede Aktie zählt nur an den Tagen, an denen sie im Index war (Mitgliederhistorie seit {1}; vor dem {2} geschätzt). Frühere Mitglieder ohne Kurse fehlen; das Ergebnis kann daher etwas zu gut aussehen.",
-    "Her hisse sadece endekste olduğu günlerde sayılır (üyelik geçmişi {} gününden beri). Fiyatı bulunamayan eski üyeler eksiktir; sonuç bu yüzden biraz iyimser kalabilir.": "Jede Aktie zählt nur an den Tagen, an denen sie im Index war (Mitgliederhistorie seit {1}). Frühere Mitglieder ohne Kurse fehlen; das Ergebnis kann daher etwas zu gut aussehen."
+    "Her hisse sadece endekste olduğu günlerde sayılır (üyelik geçmişi {} gününden beri). Fiyatı bulunamayan eski üyeler eksiktir; sonuç bu yüzden biraz iyimser kalabilir.": "Jede Aktie zählt nur an den Tagen, an denen sie im Index war (Mitgliederhistorie seit {1}). Frühere Mitglieder ohne Kurse fehlen; das Ergebnis kann daher etwas zu gut aussehen.",
+    "Tabloların her birinde ilk {} satır gösterilir.": "Jede Tabelle zeigt die ersten {1} Zeilen."
   }
 }

@@ -304,6 +304,7 @@ export const markAlarmEventsSeen = () => sendJson('POST', '/api/alarms/events/se
 
 // 07.12: kağıt işlem kaydı (kendi stratejilerin gerçek zamanlı sinyali; paper_api.py).
 export const fetchPaper = () => getJson('/api/paper');
+export const fetchPaperDetail = (id) => getJson(`/api/paper/${id}`); // G-1150: canlı kayıt ve geçmiş test
 export const checkPaper = () => sendJson('POST', '/api/paper/check');
 // G-807: Kayıtlı stratejiler → "Takibe al" ve açık takiplerde "Durdur".
 export const startPaper = (body) => sendJson('POST', '/api/paper', body);

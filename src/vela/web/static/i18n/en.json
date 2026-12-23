@@ -3596,7 +3596,25 @@
     "Sonra": "Later",
     "Hesap değişti.": "The account changed.",
     "Bu bilgisayardaki veri henüz bu hesaba bağlanmadı.": "The data on this computer is not linked to this account yet.",
-    "Eşitleme tamamlanamadı: veri başka bir bilgisayarda sürekli değişiyor.": "Sync could not finish: the data keeps changing on another computer."
+    "Eşitleme tamamlanamadı: veri başka bir bilgisayarda sürekli değişiyor.": "Sync could not finish: the data keeps changing on another computer.",
+    "Gizle": "Hide",
+    "Ayrıntı": "Details",
+    "Canlı kaydı aynı günlerin geçmiş testiyle karşılaştırır": "Compares the live record with the backtest of the same days",
+    "Geçmiş testle karşılaştırılıyor…": "Comparing with the backtest…",
+    "Canlı kayıt": "Live record",
+    "Geçmiş test, aynı günler": "Backtest, same days",
+    "Geçmiş test": "Backtest",
+    "Uyuşmayan günler": "Mismatched days",
+    "Uyuşmayan gün: kayıt anındaki sinyal ile bugünkü veriyle hesaplanan sinyal farklı. Strateji geleceğe bakıyor ya da veri sonradan düzeltilmiş olabilir; geçmiş test sonucuna güvenme.": "Mismatched day: the signal at recording time differs from the signal computed with today's data. The strategy may be looking ahead or the data may have been corrected later; do not trust the backtest result.",
+    "Karşılaştırılan bütün günlerde canlı sinyal geçmiş testle aynı. Bu, testin geleceğe bakmadığını destekler; stratejinin kazandıracağını göstermez.": "The live signal matches the backtest on all compared days. This supports that the test does not look ahead; it does not show that the strategy will make money.",
+    "Karşılaştırılamayan semboller:": "Symbols that could not be compared:",
+    "Canlı pozisyon": "Live position",
+    "Testteki pozisyon": "Position in the test",
+    "Sanal işlemler": "Paper trades",
+    "Önceki pozisyon": "Previous position",
+    "Yeni pozisyon": "New position",
+    "Fiyat": "Price",
+    "Uyuşmayan / karşılaştırılan; her sembolün her günü ayrı sayılır": "Mismatched / compared; each day of each symbol counts separately"
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -4477,6 +4495,7 @@
     "Geleceğe bakıyor: {} serisinin geçmiş değerleri sonradan değişiyor. Bu sonuç gerçekte elde edilemez.": "Looks ahead: past values of the series {1} change afterwards. This result cannot be achieved in reality.",
     "Fikirler sadece {} üzerinde test edilir (tek sembol); al-tut da endeksi alıp tutmaktır. Endeks getiri endeksidir: temettüler dahil.": "Ideas are tested only on {1} (single symbol); buy & hold means holding the index. It is a total-return index: dividends are included.",
     "Her hisse sadece endekste olduğu günlerde sayılır (üyelik geçmişi {} gününden beri; {} öncesi tahmin). Fiyatı bulunamayan eski üyeler eksiktir; sonuç bu yüzden biraz iyimser kalabilir.": "Each stock counts only on the days it was in the index (membership history since {1}; estimated before {2}). Former members without prices are missing, so the result may still look slightly too good.",
-    "Her hisse sadece endekste olduğu günlerde sayılır (üyelik geçmişi {} gününden beri). Fiyatı bulunamayan eski üyeler eksiktir; sonuç bu yüzden biraz iyimser kalabilir.": "Each stock counts only on the days it was in the index (membership history since {1}). Former members without prices are missing, so the result may still look slightly too good."
+    "Her hisse sadece endekste olduğu günlerde sayılır (üyelik geçmişi {} gününden beri). Fiyatı bulunamayan eski üyeler eksiktir; sonuç bu yüzden biraz iyimser kalabilir.": "Each stock counts only on the days it was in the index (membership history since {1}). Former members without prices are missing, so the result may still look slightly too good.",
+    "Tabloların her birinde ilk {} satır gösterilir.": "Each table shows the first {1} rows."
   }
 }
