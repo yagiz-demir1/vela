@@ -126,3 +126,17 @@ def test_workshop_trial_is_listed_and_opens_its_report(app):
     app.page.wait_for_selector("#arastirma", state="visible")
     app._wait("(id) => document.querySelector(`#aday-tablosu tr[data-aday='${id}']`)?.classList.contains('secili')",
               made["candidate_id"], 15_000, "Adayın raporu açılmadı")
+
+
+def test_narrow_window_can_scroll_to_the_action_buttons(app):
+    """G-1204: 1600 pikselden dar pencerede "Kodu aç" ve "Sil" çerçevenin dışında kalıp kesiliyordu."""
+    app.open()
+    clear_history(app)
+    run_test(app)
+    app.page.set_viewport_size({"width": 900, "height": 800})
+    open_history(app, 1)
+    frame = app.page.locator("#gecmis .tablo-cercevesi")
+    assert frame.evaluate("el => getComputedStyle(el).overflowX") == "auto"
+    app.page.locator("#gecmis-tablosu tbody tr[data-id] .islem-hucresi button").last.scroll_into_view_if_needed()
+    box = app.page.locator("#gecmis-tablosu tbody tr[data-id] .islem-hucresi button").last.bounding_box()
+    assert box["x"] + box["width"] <= 900

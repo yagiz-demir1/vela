@@ -5,7 +5,7 @@ import { fetchWatchlists, changeWatchlist, deleteWatchlist, fetchQuotes } from '
 import { formatPrice, priceDecimals, quoteChangeText, quoteChangeValue, tone } from './format.js';
 import { state } from './state.js';
 import { sortableRows } from './sortable.js';
-import { addTab, setupListTabs, tabButtons } from './list-tabs.js';
+import { addTab, removeTab, setupListTabs, tabButtons } from './list-tabs.js';
 import { $, element, span, setStatus, confirmFirst } from './dom.js';
 
 let selectSymbol = () => {}; // setupListPanel verir: listede bir sembole tıklanınca çağrılır
@@ -97,6 +97,7 @@ function setupUserLists() {
     if (!list?.user || !confirmFirst($('listeyi-sil'), 'Emin misin?')) return;
     try {
       await deleteWatchlist(list.name);
+      removeTab(list.key);
     } catch (error) {
       setStatus(`Liste silinemedi: ${error.message}`, true);
     }

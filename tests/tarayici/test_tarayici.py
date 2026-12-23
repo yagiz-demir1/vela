@@ -49,6 +49,16 @@ def test_bad_formula_shows_message(app):
     assert all("400" in problem for problem in app.problems), app.problems
 
 
+def test_bad_formula_clears_the_previous_result(app):
+    """G-1204: hata satırının altında önceki taramanın hisseleri kalıyordu."""
+    open_scanner(app)
+    run_scan(app, "close > 0")
+    assert app.page.locator("#tarama-sonuclari tbody tr[data-sembol]").count() > 0
+    run_scan(app, "close + 1")
+    assert app.page.get_attribute("#tarama-durum", "data-durum") == "hata"
+    assert app.page.locator("#tarama-sonuclari tbody tr[data-sembol]").count() == 0
+
+
 def test_clicking_a_result_opens_its_chart(app):
     open_scanner(app)
     run_scan(app, "close > 0")
