@@ -3,7 +3,7 @@
 
 import { fetchValuation } from './api.js';
 import { $, element } from './dom.js';
-import { decimal } from './format.js';
+import { decimal, isoDay } from './format.js';
 import { locale } from './i18n.js';
 
 const RATIOS = ['fk', 'pddd', 'fd_favok'];
@@ -46,10 +46,13 @@ function ratioCells(item) {
   if (item.percentile === null) {
     history.textContent = '–';
     history.title = item.value === null ? 'Oran yok' : `Geçmiş yetersiz (${oneDigit.format(item.years)} yıl)`;
+    if (item.value !== null && item.since) history.title += `. Enflasyon muhasebesi öncesi dönem sayılmaz (${isoDay(item.since)} sonrası).`;
   } else {
     const pct = Math.round(item.percentile);
     history.textContent = `%${pct}`;
     history.title = `Son ${oneDigit.format(item.years)} yılın %${pct}'i bundan düşük ya da eşit`;
+    // G-1202: enflasyon muhasebesi yapan BIST şirketinde eski nominal dönem karşılaştırılmaz
+    if (item.since) history.title += `. Enflasyon muhasebesi öncesi dönem sayılmaz (${isoDay(item.since)} sonrası).`;
   }
   const sector = element('td', signal(item.relative, rules.cheap_relative, rules.expensive_relative));
   if (item.relative === null) {
@@ -97,6 +100,17 @@ function render(data) {
     body.append(tr);
   }
   $('tarama-degerleme').hidden = false;
+  // G-1202: kısa karşılaştırma dönemi ekranda da yazar (ipucuna bakmadan görülsün)
+  const since = data.rows.flatMap((row) => Object.values(row.ratios)).map((item) => item.since).find(Boolean);
+  let period = $('tarama-degerleme').querySelector('.degerleme-donem');
+  if (!period) {
+    period = element('p', 'soluk-not degerleme-donem');
+    $('tarama-degerleme').append(period);
+  }
+  period.hidden = !since;
+  period.textContent = since
+    ? `Enflasyon muhasebesi yapan BIST şirketlerinde "Geçmişi" yalnız ${isoDay(since)} sonrasıyla karşılaştırır (yaklaşık 2,5 yıl); öncesi nominal olduğu için sayılmaz.`
+    : '';
   const failed = Object.keys(data.errors ?? {});
   const counts = data.rows.reduce((acc, row) => ({ ...acc, [row.verdict.key]: (acc[row.verdict.key] ?? 0) + 1 }), {});
   const note = failed.length ? ` · analiz edilemeyen: ${failed.join(', ')}` : '';

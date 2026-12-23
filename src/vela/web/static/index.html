@@ -267,8 +267,9 @@
                 <input id="test-siniri" class="kucuk-kontrol" type="date" aria-label="Final döneminin başladığı gün">
               </label>
               <p id="test-siniri-uyarisi" class="test-araligi-notu test-araligi-uyari">Dikkat: ayar yaparken final (ayrılmış) dönemine bakma. Strateji o veriye uydurulur; sonuç iyi görünür ama ileride tutma olasılığı düşer. Final başlangıcını ileri almak saklanan veriyi geliştirmeye katar.</p>
-              <button type="button" id="test-araligi-temizle" class="dugme" title="Tarihleri sil: seçili dönemin tamamı test edilir">Tarihleri temizle</button>
-              <p id="test-araligi-varsayilan" class="soluk-not test-araligi-notu">Boş bırakılırsa seçili dönemin tamamı test edilir.</p>
+              <button type="button" id="test-araligi-temizle" class="dugme" title="Tarihleri sil: varsayılan dönem test edilir">Tarihleri temizle</button>
+              <p id="test-araligi-varsayilan" class="soluk-not test-araligi-notu">Boş bırakılırsa seçili dönemin tamamı test edilir; 1995 öncesi sadece göstergeleri ısıtır.</p>
+              <p id="test-araligi-eski" class="soluk-not test-araligi-notu" hidden></p>
             </div>
             <label class="alan-etiketi">Maliyet
               <input id="strateji-maliyet" class="kucuk-kontrol sayi" type="number" min="0" max="500" step="1" value="10" aria-label="İşlem maliyeti (baz puan)"> bps
@@ -492,7 +493,7 @@
           <label class="alan-etiketi">Deneme sayısı <input id="arastirma-butce" class="kucuk-kontrol sayi" type="number" min="1" max="100" step="1" value="40" aria-label="Deneme sayısı"></label>
           <label class="alan-etiketi" title="Yapay zekadan tek seferde istenen aday sayısı (5–10). Büyük sayı daha az istek ve daha az maliyet demektir; ama hatalı aday oranı artabilir. Toplam deneme sayısı değişmez.">Aday / istek <input id="arastirma-istek-basina" class="kucuk-kontrol sayi" type="number" min="5" max="10" step="1" value="10" aria-label="Her model isteğinde kaç aday"></label>
           <label class="alan-etiketi">Maliyet <input id="arastirma-maliyet" class="kucuk-kontrol sayi" type="number" min="0" max="500" step="1" value="10" aria-label="İşlem maliyeti (baz puan)"> bps</label>
-          <label class="alan-etiketi" title="Al-tut, şans testi, kayan pencere ve maliyet bu günden ölçülür; önceki veri sadece göstergeleri ısıtır. Boşsa verinin ilk gününden başlar.">Başlangıç günü <input id="arastirma-baslangic" class="kucuk-kontrol" type="date" aria-label="Testin başlangıç günü"></label>
+          <label class="alan-etiketi" title="Al-tut, şans testi, kayan pencere ve maliyet bu günden ölçülür; önceki veri sadece göstergeleri ısıtır. Boşsa test 01.01.1995'te başlar; veri daha geç başlıyorsa verinin ilk gününde.">Başlangıç günü <input id="arastirma-baslangic" class="kucuk-kontrol" type="date" aria-label="Testin başlangıç günü"></label>
           <span class="alan-etiketi"><button type="button" id="arastirma-varsayimlar" class="dugme" data-varsayim-ac title="Strateji panelindeki test varsayımlarıyla aynı seçim">⚙ Varsayımlar</button> <span id="arastirma-varsayim-ozeti" data-varsayim-ozeti></span></span>
         </div>
       </div>
@@ -605,7 +606,7 @@
         <span id="parametre-secilenler" class="secilen-semboller" aria-label="Seçilen semboller"></span>
       </span>
       <label class="alan-etiketi">Maliyet <input id="parametre-maliyet" class="kucuk-kontrol sayi" type="number" min="0" max="500" step="1" value="10" aria-label="İşlem maliyeti (baz puan)"> bps</label>
-      <label class="alan-etiketi" title="Al-tut, şans testi, kayan pencere ve maliyet bu günden ölçülür; önceki veri sadece göstergeleri ısıtır. Boşsa verinin ilk gününden başlar.">Başlangıç günü <input id="parametre-baslangic" class="kucuk-kontrol" type="date" aria-label="Testin başlangıç günü"></label>
+      <label class="alan-etiketi" title="Al-tut, şans testi, kayan pencere ve maliyet bu günden ölçülür; önceki veri sadece göstergeleri ısıtır. Boşsa test 01.01.1995'te başlar; veri daha geç başlıyorsa verinin ilk gününde.">Başlangıç günü <input id="parametre-baslangic" class="kucuk-kontrol" type="date" aria-label="Testin başlangıç günü"></label>
       <span class="alan-etiketi"><button type="button" id="parametre-varsayimlar" class="dugme" data-varsayim-ac title="Strateji panelindeki test varsayımlarıyla aynı seçim">⚙ Varsayımlar</button> <span data-varsayim-ozeti></span></span>
     </div>
     <span id="parametre-endeks-notu" class="soluk-not" hidden></span>

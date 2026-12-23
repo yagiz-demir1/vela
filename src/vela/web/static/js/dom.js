@@ -23,6 +23,11 @@ export function isMissingData(text) {
   return text.startsWith('Eksik veri:');
 }
 
+/** G-1162: "Test varsayılan olarak 01.01.1995'te başladı…" notu (`history.DEFAULT_START_NOTE`). */
+export function isDefaultStart(text) {
+  return text.startsWith('Test varsayılan olarak ');
+}
+
 /** Özet kartı: küçük etiket ve büyük değer (strateji testi, toplu test). */
 export function card(label, value, className = '') {
   const node = element('div', 'kart');

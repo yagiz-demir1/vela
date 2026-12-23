@@ -209,14 +209,18 @@ async function showDefaultPeriods() {
     return; // not "boş bırakılırsa…" olarak kalır; test yine çalışır
   }
   if (panel.getSymbol() !== symbol) return; // bu arada sembol değişti
-  const { development: dev, final } = periodCache.get(symbol);
+  const { development: dev, final, first_day: firstDay } = periodCache.get(symbol);
   const span = (part) => (part ? [isoDay(part.start), isoDay(part.end)] : ['—', '—']);
   const [devStart, devEnd] = span(dev);
   const [finalStart, finalEnd] = span(final);
   $('test-araligi-varsayilan').textContent = `Varsayılan (${symbol}): geliştirme ${devStart} – ${devEnd}; `
-    + `final (ayrılmış) ${finalStart} – ${finalEnd}. Tarihler boş bırakılırsa seçili dönemin tamamı test edilir.`;
+    + `final (ayrılmış) ${finalStart} – ${finalEnd}. Boş bırakılan tarih bu varsayılanı kullanır.`;
+  // G-1162: 1985-1987'den başlayan endekslerde varsayılan test 1995'ten başlar
+  const older = Boolean(dev && firstDay < dev.start);
+  $('test-araligi-eski').hidden = !older;
+  $('test-araligi-eski').textContent = older ? `Veri ${isoDay(firstDay)} gününde başlıyor; eski yılları da test etmek için Başlangıç'a o günü yaz.` : '';
   for (const id of ['test-baslangic', 'test-bitis', 'test-siniri']) {
-    $(id).min = (dev ?? final)?.start ?? '';
+    $(id).min = firstDay ?? '';
     $(id).max = (final ?? dev)?.end ?? '';
   }
 }

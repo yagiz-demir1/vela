@@ -2671,8 +2671,6 @@
     "Test başlangıç tarihi": "Test start date",
     "Test bitiş tarihi": "Test end date",
     "Tarihleri temizle": "Clear dates",
-    "Tarihleri sil: seçili dönemin tamamı test edilir": "Clear the dates: the whole selected period is tested",
-    "Boş bırakılırsa seçili dönemin tamamı test edilir.": "If left empty, the whole selected period is tested.",
     "tarih aralığı": "date range",
     "Başlangıç tarihi bitiş tarihinden sonra olamaz.": "The start date cannot be after the end date.",
     "Seçilen tarih aralığında veri yok.": "No data in the selected date range.",
@@ -3639,7 +3637,7 @@
     "Eşitleme tamamlanamadı: veri başka bir bilgisayarda sürekli değişiyor.": "Sync could not finish: the data keeps changing on another computer.",
     "Başlangıç günü": "Start day",
     "Testin başlangıç günü": "Start day of the test",
-    "Al-tut, şans testi, kayan pencere ve maliyet bu günden ölçülür; önceki veri sadece göstergeleri ısıtır. Boşsa verinin ilk gününden başlar.": "Buy & hold, the luck test, the rolling windows and costs are measured from this day; earlier data only warms up the indicators. If empty, the test starts on the first day of the data.",
+    "Al-tut, şans testi, kayan pencere ve maliyet bu günden ölçülür; önceki veri sadece göstergeleri ısıtır. Boşsa test 01.01.1995'te başlar; veri daha geç başlıyorsa verinin ilk gününde.": "Buy & hold, the luck test, the rolling windows and costs are measured from this day; earlier data only warms up the indicators. If empty, the test starts on 01.01.1995, or on the first day of the data if that is later.",
     "Endeks ve emtiada açığa satış vadeliyle yapılmış sayıldı: teminat ve satış tutarı da faiz kazandı.": "Short selling of indices and commodities was treated as done with futures: the collateral and the sale proceeds earned interest too.",
     "Fiyat endeksinde temettü hesapta yok: açığa satış yılda yaklaşık temettü oranı kadar olduğundan iyi görünür.": "A price index leaves out dividends: per year, short selling looks better than it is by roughly the dividend yield.",
     "Isı haritası": "Heatmap",
@@ -3862,7 +3860,10 @@
     "Katmanların istediği toplam teminat sermayeyi aşıyor: kaldıraçları ya da satılan opsiyon adedini düşür.": "The total margin the layers require exceeds the capital: lower the leverage or the number of options sold.",
     "Strateji bu sembolde katman döndürmedi.": "The strategy returned no layers for this symbol.",
     "Bu strateji katmanlı (spot, vadeli, opsiyon); bu bölüm onu ölçemez. Geriye dönük test → Kendi stratejini yaz, Parametre arama ya da grafiğin altındaki tek sembol testinde dene.": "This strategy is layered (spot, futures, options); this section cannot measure it. Try it in Backtest → Write your own strategy, in Parameter search or in the single-symbol test below the chart.",
-    "Katmanlar": "Layers"
+    "Katmanlar": "Layers",
+    "Tarihleri sil: varsayılan dönem test edilir": "Clear the dates: the default period is tested",
+    "Boş bırakılırsa seçili dönemin tamamı test edilir; 1995 öncesi sadece göstergeleri ısıtır.": "If left empty, the whole selected period is tested; years before 1995 only warm up the indicators.",
+    "Test varsayılan olarak 01.01.1995'te başladı; önceki fiyatlar sadece göstergeleri ısıttı.": "By default the test started on 01.01.1995; earlier prices only warmed up the indicators."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -4563,7 +4564,7 @@
     "{n} geçiş, {} saniye. Hükümler: {}": "{1} passes, {2} seconds. Verdicts: {3}",
     "Geçiş {} ({}): {} aday tarandı…": "Pass {1} ({2}): {3} candidates screened…",
     "Derin arama tamamlanamadı: {}": "Deep search could not finish: {1}",
-    "Varsayılan ({}): geliştirme {} – {}; final (ayrılmış) {} – {}. Tarihler boş bırakılırsa seçili dönemin tamamı test edilir.": "Default ({1}): development {2} – {3}; final (held-out) {4} – {5}. If the dates are left empty, the whole selected period is tested.",
+    "Varsayılan ({}): geliştirme {} – {}; final (ayrılmış) {} – {}. Boş bırakılan tarih bu varsayılanı kullanır.": "Default ({1}): development {2} – {3}; final (held-out) {4} – {5}. A date left empty uses this default.",
     "Bitiş tarihi ayrılmış dönemin içindeydi; test {} öncesinde bitti. Sonrası için dönemi Final seç.": "The end date was inside the held-out period; the test ended before {1}. For later dates, choose the Final period.",
     "Başlangıç tarihi ayrılmış dönemden önceydi; test {} gününden başladı.": "The start date was before the held-out period; the test started on {1}.",
     "Final sınırı varsayılandan ({}) sonraya alındı: geliştirme dönemi saklanan verinin {} öncesine kadarki kısmını içeriyor. Bu veriye göre ayar yapmak aşırı uyum riskini artırır; sonucu ileride tutacak diye okuma.": "The final boundary was moved later than the default ({1}): the development period includes the held-out data up to {2}. Tuning on this data raises the risk of overfitting; don't read the result as likely to hold up.",
@@ -4807,6 +4808,11 @@
     "Sermaye bitti: {}, {}. O günden sonra hesap 0'da kaldı.": "Capital ran out: {1}, {2}. The account stayed at 0 from that day on.",
     "{}: Yahoo'nun fiyatı en yakın vadelerin birleşimidir; vade değişimindeki fiyat farkı getiri gibi görünür. Petrol, gaz ve tarımda sonuç gerçekte alınandan belirgin sapabilir.": "{1}: Yahoo's price joins the nearest contracts; the price gap at a roll looks like a return. In oil, gas and agriculture the result can differ clearly from what would really be earned.",
     "{}: vadelide yabancı paranın faizi hesapta yok; alış o faiz kadar kötü, satış o kadar iyi görünür.": "{1}: foreign-currency interest is not included in the futures; a long position looks worse by that interest, a short one better.",
-    "{} için oynaklık endeksi yok; opsiyonun oynaklığını kodda ver: opsiyon(..., oynaklik=g.hv(30)).": "There is no volatility index for {1}; give the option's volatility in the code: opsiyon(..., oynaklik=g.hv(30))."
+    "{} için oynaklık endeksi yok; opsiyonun oynaklığını kodda ver: opsiyon(..., oynaklik=g.hv(30)).": "There is no volatility index for {1}; give the option's volatility in the code: opsiyon(..., oynaklik=g.hv(30)).",
+    "Veri {} gününde başlıyor; eski yılları da test etmek için Başlangıç'a o günü yaz.": "The data starts on {1}; to test the older years as well, enter that day under Start.",
+    "{}: Test varsayılan olarak 01.01.1995'te başladı; önceki fiyatlar sadece göstergeleri ısıttı.": "{1}: By default the test started on 01.01.1995; earlier prices only warmed up the indicators.",
+    "Son {} yılın %{}'i bundan düşük ya da eşit. Enflasyon muhasebesi öncesi dönem sayılmaz ({} sonrası).": "{2}% of the last {1} years were at or below this. The period before inflation accounting is not counted (after {3}).",
+    "Geçmiş yetersiz ({} yıl). Enflasyon muhasebesi öncesi dönem sayılmaz ({} sonrası).": "Not enough history ({1} years). The period before inflation accounting is not counted (after {2}).",
+    "Enflasyon muhasebesi yapan BIST şirketlerinde \"Geçmişi\" yalnız {} sonrasıyla karşılaştırır (yaklaşık 2,5 yıl); öncesi nominal olduğu için sayılmaz.": "For BIST companies using inflation accounting, \"History\" compares only with the period after {1} (about 2.5 years); earlier figures are nominal and are not counted."
   }
 }

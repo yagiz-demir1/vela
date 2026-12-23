@@ -25,6 +25,7 @@ import vela.ui.watchlists as watchlists
 from vela.engine.multi_strategy import (HIGH_CORRELATION, combine_weights, normalize_allocation, return_correlation,
                                         similar_pairs, sleeve_weights)
 from vela.engine.portfolio import align_closes, equal_weight, run_portfolio
+from vela.data.history import DEFAULT_START_NOTE
 from vela.indicators.coverage import late_notes
 from vela.metrics import finite_or_none, trade_count
 from vela.research.evaluate import members_only, weekly_points
@@ -196,10 +197,13 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
             starts.append(has_data.idxmax())
             ends.append(max(measured_frames[symbol].index[-1] for symbol in positions))
         start, end = max(starts), min(ends)
+        if loaded.start is not None and start < loaded.start <= end:  # G-1162
+            start = loaded.start
+            notes.insert(0, DEFAULT_START_NOTE)
         closes = closes.loc[start:end]
         if len(closes) < 2:
             raise HTTPException(400, "Stratejilerin ortak dönemi yok: listelerin verileri aynı yıllarda değil.")
-        if len(set(starts)) > 1:
+        if len(set(starts)) > 1 and start == max(starts):
             notes.append(f"Dönem bütün stratejilerin verisi olan {start.date().isoformat()} tarihinde başladı.")
 
         notes[:0] = dict.fromkeys(note for late in late_series for note in late_notes(late, start))

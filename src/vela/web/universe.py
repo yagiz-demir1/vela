@@ -20,7 +20,7 @@ from fastapi import HTTPException
 import vela.ui.watchlists as watchlists
 from vela.data import yahoo_errors
 from vela.data import membership
-from vela.data.history import shared_history
+from vela.data.history import default_test_start, shared_history
 from vela.data.symbols import get_symbol
 from vela.data.turn import taking_turns
 from vela.research.evaluate import Member
@@ -131,6 +131,7 @@ class Development:
     failed: dict[str, str]  # okunamayan sembol → neden
     late: dict[str, str]  # bütün verisi final döneminde olan sembol (ör. yeni halka arz) → neden
     warnings: dict[str, list[str]]  # sembol → veri temizliğinin notları (`data.quality`)
+    start: pd.Timestamp | None = None  # testin ilk günü (G-1162); öncesi göstergeleri ısıtır. None: verinin ilk günü
 
 
 def load_development(read: Callable[[str], pd.DataFrame], symbols: list[str],
@@ -165,7 +166,10 @@ def load_development(read: Callable[[str], pd.DataFrame], symbols: list[str],
                             f"dönemi {boundary.date().isoformat()} tarihinde bitti.")
         else:
             development[symbol] = part
-    return Development(frames, development, boundary, failed, late, warnings)
+    first = default_test_start(frames, native_currency(frames, currency))
+    start = pd.Timestamp(first) if first and any(df.index[0] < pd.Timestamp(first) <= df.index[-1]
+                                                 for df in development.values()) else None
+    return Development(frames, development, boundary, failed, late, warnings, start)
 
 
 def survivorship_text(index: str, since: pd.Timestamp, events: pd.DataFrame | None, tested, current: set[str]) -> str | None:
