@@ -16,6 +16,7 @@ from vela.engine.backtest import run_backtest
 from vela.engine.market_rules import allow_shorts, cost_profile, restrict_shorts, trade_cost_bps
 from vela.metrics import equity_metrics
 from vela.strategies.python_strategy import compile_strategy, lookahead_dates
+from vela.ui import watchlists
 from vela.web.app import create_app
 from vela.web.assumptions import Assumptions
 
@@ -90,6 +91,8 @@ def source(ticker, start, end):
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     monkeypatch.setenv("VELA_HOLDOUT_START", "2030-01-01")  # bütün veri geliştirme dönemi
+    # Toplu testler hazır BIST30 listesi (45 sembol indirme) yerine dört hisselik listeyle çalışır: ölçülen kural aynı (G-1120).
+    watchlists.save_watchlist("Dörtlü", ["GARAN.IS", "ASELS.IS", "AKBNK.IS", "THYAO.IS"])
 
     def runner(code, frames, params=None, **kwargs):
         strategy = compile_strategy(code)
@@ -142,7 +145,7 @@ def test_single_test_blocks_bist_shorts(client):
 
 
 def test_batch_rows_use_market_rules(client):
-    body = {"code": LONG, "universe": "BIST30", "cost_bps": 10, "assumptions": {"costs": "market"}}
+    body = {"code": LONG, "universe": "Dörtlü", "cost_bps": 10, "assumptions": {"costs": "market"}}
     response = client.post("/api/strategy/batch", json=body, headers=OWN)
     assert response.status_code == 200, response.text
     result = response.json()
@@ -150,7 +153,7 @@ def test_batch_rows_use_market_rules(client):
     assert row["sharpe"] == pytest.approx(expected_sharpe("GARAN.IS", LONG, 20.0))
     assert any("piyasaya göre" in note for note in result["notes"])
 
-    body = {"code": SHORT, "universe": "BIST30", "cost_bps": 10, "assumptions": {"shorts": "market"}}
+    body = {"code": SHORT, "universe": "Dörtlü", "cost_bps": 10, "assumptions": {"shorts": "market"}}
     result = client.post("/api/strategy/batch", json=body, headers=OWN).json()
     assert all(row["trades"] == 0 for row in result["rows"])
     assert any("açığa satış" in note for note in result["notes"])
@@ -170,12 +173,12 @@ def test_portfolio_accepts_cost_per_asset():
 
 
 def test_batch_portfolio_uses_market_costs(client):
-    fixed = client.post("/api/strategy/batch", json={"code": LONG, "universe": "BIST30", "cost_bps": 20},
+    fixed = client.post("/api/strategy/batch", json={"code": LONG, "universe": "Dörtlü", "cost_bps": 20},
                         headers=OWN).json()
-    market = client.post("/api/strategy/batch", json={"code": LONG, "universe": "BIST30", "cost_bps": 0,
+    market = client.post("/api/strategy/batch", json={"code": LONG, "universe": "Dörtlü", "cost_bps": 0,
                                                        "assumptions": {"costs": "market"}}, headers=OWN).json()
     # BIST hisselerinin hepsi 20 bps: sabit 20 ile aynı portföy sonucu
     assert market["summary"]["portfolio"]["total_return"] == pytest.approx(fixed["summary"]["portfolio"]["total_return"])
     assert market["summary"]["portfolio"]["total_return"] != pytest.approx(
-        client.post("/api/strategy/batch", json={"code": LONG, "universe": "BIST30", "cost_bps": 0}, headers=OWN)
+        client.post("/api/strategy/batch", json={"code": LONG, "universe": "Dörtlü", "cost_bps": 0}, headers=OWN)
         .json()["summary"]["portfolio"]["total_return"])

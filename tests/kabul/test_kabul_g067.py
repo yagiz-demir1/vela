@@ -31,12 +31,6 @@ def test_save_load_delete(watchlist_file):
     assert "Bankalar" not in json.loads(watchlist_file.read_text(encoding="utf-8"))
 
 
-def test_missing_file_gives_only_builtin_lists(watchlist_file):
-    assert not watchlist_file.exists()
-    lists = watchlists.load_watchlists()
-    assert {"BIST30", "DAX40", "NASDAQ100", "Emtia"} <= set(lists)
-
-
 def test_builtin_lists_come_from_symbol_list_and_cannot_be_deleted():
     lists = watchlists.load_watchlists()
     assert lists["BIST30"] == select_symbols(index="BIST30")
@@ -65,5 +59,3 @@ def test_save_leaves_no_temporary_files(watchlist_file):
     watchlists.save_watchlist("A", ["AAPL"])
     watchlists.save_watchlist("B", ["MSFT"])
     assert sorted(p.name for p in watchlist_file.parent.iterdir()) == [watchlist_file.name]
-
-

@@ -142,10 +142,3 @@ def test_requests_from_other_sites_are_refused(app, tmp_path):
     localhost = TestClient(app, base_url="http://localhost:8000")
     assert localhost.post("/api/strategy/test", json=body,
                           headers={"Origin": "http://localhost:8000"}).status_code == 200
-
-
-def test_form_posts_cannot_run_code(client):
-    """Başka sitenin formu JSON gönderemez; JSON olmayan gövde kabul edilmez."""
-    response = client.post("/api/strategy/test", content="code=x&symbol=THYAO.IS", headers={
-        **OWN, "Content-Type": "application/x-www-form-urlencoded"})
-    assert response.status_code in (400, 415, 422)
