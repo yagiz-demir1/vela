@@ -32,10 +32,10 @@ INDEX_TAGS = ("BIST30", "BIST100", "DAX40", "MDAX", "NASDAQ100", "SP100", "SP500
 # BIST (G-995): 2017-07-01'den beri Borsa İstanbul'un KAP'taki endeks duyuruları; öncesi tahmindir (`ESTIMATED_UNTIL`).
 HISTORY_START = {"SP500": "1996-01-02", "DAX40": "2000-01-01", "BIST30": "2000-04-01", "BIST100": "2000-04-01"}
 # Bu günden önceki üyelik resmî liste değil tahmindir: her çeyrekte halka açık değer ve işlem hacmi sıralaması, resmî
-# listeden geriye doğru yürütülür. Aynı yöntem 2017–2024'ün resmî listeleriyle BIST 100'de ortalama %89, BIST 30'da
+# listeden geriye doğru yürütülür. Aynı yöntem 2017–2024'ün resmî listeleriyle BIST 100'de ortalama %88, BIST 30'da
 # %92 örtüştü (KARARLAR.md, 2026-12-23).
 ESTIMATED_UNTIL = {"BIST30": "2017-07-01", "BIST100": "2017-07-01"}
-ESTIMATE_OVERLAP = {"BIST30": 92, "BIST100": 89}
+ESTIMATE_OVERLAP = {"BIST30": 92, "BIST100": 88}
 
 _REPO_FILE = Path(__file__).resolve().parents[3] / "veri" / "endeks_degisiklikleri.csv"
 
