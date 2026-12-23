@@ -47,6 +47,9 @@ def test_saved_strategy_goes_to_paper_tracking_and_stops(app):
     summary = app.page.inner_text("#acik-takipler")
     assert "Emtia" in summary and "02.11.2026" in summary
     assert "Takibe alındı" in app.page.inner_text("#kayitli-durum")
+    assert "0,0 / 7,8 yıl" in summary  # G-1010: kanıt için gereken süre
+    evidence = app.page.inner_text("#takip-kanit")
+    assert "yaklaşık 7,8 yıl" in evidence and "6 ayda ise sadece %11" in evidence and "takip denendiği" not in evidence
 
     row.locator("button", has_text="Takibe al").click()  # aynı liste ikinci kez alınmaz
     app._wait("() => document.getElementById('kayitli-durum').innerText.includes('zaten takipte')", None, 5_000,
@@ -59,4 +62,5 @@ def test_saved_strategy_goes_to_paper_tracking_and_stops(app):
     stop.click()  # "Emin misin?"
     app._wait("() => !document.querySelector('#acik-takipler tbody tr[data-takip]')", None, 5_000, "Takip durmadı")
     assert "Açık takip yok" in app.page.inner_text("#acik-takipler")
+    assert app.page.inner_text("#takip-kanit") == ""
     assert all("409" in problem for problem in app.problems), app.problems  # sadece beklenen "zaten takipte"
