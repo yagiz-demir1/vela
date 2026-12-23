@@ -55,7 +55,7 @@ def test_extra_runs_are_limited_and_only_for_rare_signals():
         return original(*args)
     rare.func = counted
     lookahead_dates(rare, prices(0))
-    assert calls[0] <= 41  # tam veri + 20 sabit + giriş ve çıkış için en çok 10'ar
+    assert calls[0] <= 51  # tam veri + 20 sabit + giriş ve çıkış için en çok 10'ar + pozisyon değişimi için en çok 10 (G-1091)
 
 
 @pytest.mark.parametrize("line", [
@@ -100,3 +100,43 @@ def test_extra_runs_do_not_grow_with_the_number_of_outputs():
         return original(*args)
     indicator.func = counted
     assert indicator_lookahead(indicator, prices(0)) == [] and calls[0] <= 41
+
+
+# ---------- G-1091: sık sinyalin içine gizlenmiş seyrek bakış ----------
+
+HIDDEN = [
+    "t = g.sma(20) > g.sma(100); k = f.close.shift(-1) < f.close * 0.97; return t & ~k, ~t | k",
+    "t = g.sma(20) > g.sma(100); k = ~(f.close.shift(-1) < f.close * 0.97); return t & k, ~(t & k)",
+]
+FREQUENT_HONEST = [
+    "t = g.sma(20) > g.sma(100); return t, ~t",
+    "r = g.rsi(14); return r < 30, r > 55",
+    "hi = f.high.rolling(55).max().shift(1); lo = f.low.rolling(20).min().shift(1); return f.close > hi, f.close < lo",
+    "m = g.sma(20); s = f.close.rolling(20).std(); return (f.close < m - 2 * s) & (f.volume > 0), f.close > m",
+]
+
+
+@pytest.mark.parametrize("seed", range(8))
+@pytest.mark.parametrize("body", HIDDEN)
+def test_rare_peek_hidden_in_a_frequent_signal_is_found(seed, body):
+    """Giriş ve çıkış durumları sık (günlerin dörtte birinden çok), bakılan günler seyrek (%1–3): eşit aralıklı 20
+    kesimin hiçbirine denk gelmeyebilir. Pozisyonun değiştiği, ardından büyük hareket gelen günlerde de kesilir."""
+    assert lookahead_dates(strategy(body), prices(seed))
+
+
+@pytest.mark.parametrize("body", FREQUENT_HONEST)
+def test_frequent_honest_signal_is_not_accused(body):
+    for seed in range(4):
+        assert lookahead_dates(strategy(body), prices(seed)) == []
+
+
+def test_extra_runs_stay_limited_with_position_changes():
+    hidden = strategy(HIDDEN[0])
+    calls, original = [0], hidden.func
+
+    def counted(*args):
+        calls[0] += 1
+        return original(*args)
+    hidden.func = counted
+    lookahead_dates(hidden, prices(0))
+    assert calls[0] <= 31  # tam veri + 20 sabit + pozisyon değişimi için en çok 10

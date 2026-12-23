@@ -278,6 +278,30 @@ def rare_cuts(states: List[np.ndarray], start: int) -> List[int]:
     return ordered
 
 
+CHANGE_CUTS, CHANGE_HORIZONS = 5, (1, 5)
+
+
+def change_cuts(held: np.ndarray, prices: pd.DataFrame, start: int) -> List[int]:
+    """Pozisyonun değiştiği günlerden, ardından en büyük fiyat hareketi gelenlerde ek kesimler (G-1091).
+
+    Sık bir sinyalin içine gizlenmiş seyrek bakış ("trend varken, yarın %3 düşecekse çık") giriş ve çıkış durumlarını
+    sık bırakır, `rare_cuts` görmez. Geleceğe bakan kod en çok, sonrasında büyük hareket olan günde pozisyon değiştirir:
+    değişim günleri ertesi günün ve sonraki 5 günün mutlak getirisine göre sıralanır, her birinden en büyük 5'inde
+    veri kesilip o günün sinyaline yeniden bakılır. Dürüst kodda bu kesimler fark göstermez."""
+    if "close" not in prices.columns:
+        return []
+    changed = np.flatnonzero(held[1:] != held[:-1]) + 1
+    changed = changed[changed >= start]
+    close = prices["close"].to_numpy(dtype=float)
+    cuts: set[int] = set()
+    for horizon in CHANGE_HORIZONS:
+        days = changed[changed + horizon < len(close)]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            move = np.nan_to_num(np.abs(close[days + horizon] / close[days] - 1), nan=0.0, posinf=0.0)
+        cuts.update((days[np.argsort(-move, kind="stable")[:CHANGE_CUTS]] + 1).tolist())
+    return sorted(cuts)
+
+
 def lookahead_dates(
     strategy: PythonStrategy, prices: pd.DataFrame, cuts: Optional[List[int]] = None, **params
 ) -> List[pd.Timestamp]:
@@ -302,7 +326,8 @@ def lookahead_dates(
     full_pos = strategy.positions_from(full_entry, full_exit)
 
     if automatic and n >= 5:
-        cuts = sorted({*cuts, *rare_cuts([full_entry.to_numpy(), full_exit.to_numpy()], start)})
+        cuts = sorted({*cuts, *rare_cuts([full_entry.to_numpy(), full_exit.to_numpy()], start),
+                       *change_cuts(full_pos.to_numpy(), prices, start)})
 
     diff_days = set()
     for cut in cuts:
