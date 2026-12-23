@@ -3538,7 +3538,6 @@
     "Bugünkü sıralama hesaplanıyor… (ilk seferde hisselerin verisi indirilir)": "Computing today's ranking… (the stocks' data is downloaded the first time)",
     "Son bilanço": "Last balance sheet",
     "Oranın dayandığı son açıklanmış bilanço döneminin sonu": "End of the latest published balance-sheet period the ratio is based on",
-    "Strateji panelindeki her test (tek sembol, toplu test) kendiliğinden buraya kaydedilir. Toplu testte portföy özeti saklanır.": "Every test in the strategy panel (single symbol, batch test) is saved here automatically. For a batch test the portfolio summary is kept.",
     "Giriş doğru olduğu gün pozisyon açılır, çıkış doğru olduğu gün kapanır; arada pozisyon korunur. \"Yukarı keser\": dün altındaydı, bugün üstünde. Göstergelerin uzunlukları ve eşikler kodda parametre olur (Strateji atölyesi → Parametre arama sekmesinde denenebilir). Kod editöre yazılır; test etmek için \"Test et\"e bas.": "A position opens on the day the entry is true and closes on the day the exit is true; in between it is held. \"Crosses above\": below yesterday, above today. Indicator lengths and thresholds become parameters in the code (you can try them in Strategy workshop → Parameter search). The code is written into the editor; press \"Run test\" to test it.",
     "Sonuçlar (en iyi Sharpe üstte; 3'ten az işlemli kombinasyonlar en iyi sayılmaz)": "Results (best Sharpe on top; combinations with fewer than 3 trades are never ranked best)",
     "işlem yok": "no trades",
@@ -3743,7 +3742,6 @@
     "Endeks seçersen sektörler o endeksin şirketleriyle sayılır.": "If you pick an index, the sectors are counted with that index's companies.",
     "Listedeki sembollerin verisinde eksik gün, eski veri, sıfır fiyat gibi sessiz hataları arar.": "Looks for silent errors in a list's data: missing days, stale data, zero prices.",
     "Veriyi değiştirmez; sadece raporlar. Test sonucuna güvenmeden önce bak.": "It changes no data; it only reports. Check it before trusting a test result.",
-    "Her test kendiliğinden kaydedilir.": "Every test is recorded automatically.",
     "İki ya da daha çok satırı işaretleyip \"Karşılaştır\"a basınca yan yana görünür.": "Tick two or more rows and press \"Compare\" to see them side by side.",
     "Aday üç yerden gelir: kendi kodun, 13 kalıbın parametre çeşitleri ya da yapay zekâ.": "Candidates come from three sources: your own code, parameter variants of 13 templates, or AI.",
     "Her aday aynı ölçümle test edilir: al-tut'a fark, kayan pencere ve şans olasılığı.": "Every candidate is measured the same way: difference to buy and hold, rolling window and luck probability.",
@@ -3791,7 +3789,13 @@
     "Kazanç vergisi (%)": "Capital gains tax (%)",
     "Vergiden muaf pay (%)": "Tax-exempt share (%)",
     "Fon gideri (yıllık, %)": "Fund cost (annual, %)",
-    "Vergi ve fon gideri 0 iken kapalıdır. Şimdilik yalnız tek strateji testinde hesaplanır ve ana sonucu değiştirmez: vergi ve gider sonrası getiri sonucun notlarında yazar. Almanya için: vergi 26,375; hisse fonunda muaf pay 30.": "Tax and fund cost are off at 0. For now they are computed only in the single strategy test and do not change the main result: the return after tax and costs appears in the notes of the result. For Germany: tax 26.375; exempt share for equity funds 30."
+    "Vergi ve fon gideri 0 iken kapalıdır. Şimdilik yalnız tek strateji testinde hesaplanır ve ana sonucu değiştirmez: vergi ve gider sonrası getiri sonucun notlarında yazar. Almanya için: vergi 26,375; hisse fonunda muaf pay 30.": "Tax and fund cost are off at 0. For now they are computed only in the single strategy test and do not change the main result: the return after tax and costs appears in the notes of the result. For Germany: tax 26.375; exempt share for equity funds 30.",
+    "Strateji panelindeki her test (tek sembol, toplu test) ve Strateji atölyesinin her denemesi kendiliğinden burada görünür. Toplu testte portföy özeti saklanır. Atölye satırına basınca raporu atölyede açılır; parametre aramasında arama başına en iyi ayar tek satırdır.": "Every test in the strategy panel (single symbol, batch test) and every trial of the Strategy workshop shows up here automatically. A batch test keeps the portfolio summary. Clicking a workshop row opens its report in the workshop; a parameter search is one row per search, its best setting.",
+    "Her test ve Strateji atölyesinin her denemesi kendiliğinden kaydedilir.": "Every test and every trial of the Strategy workshop is recorded automatically.",
+    "Atölye satırına basınca o denemenin raporu açılır.": "Clicking a workshop row opens that trial's report.",
+    "Atölye": "Workshop",
+    "Parametre arama (en iyi)": "Parameter search (best)",
+    "Raporu Strateji atölyesinde aç": "Open the report in the Strategy workshop"
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -4708,6 +4712,8 @@
     "Vergi oranı 0 ile {} arasında olmalı.": "The tax rate must be between 0 and {1}.",
     "Muaf pay 0 ile {} arasında olmalı.": "The exempt share must be between 0 and {1}.",
     "Fon gideri 0 ile {} arasında olmalı.": "The fund cost must be between 0 and {1}.",
-    "Vergi ve fon gideri sonrası (vergi %{}, muaf pay %{}, fon gideri yılda %{}): strateji yılda %{} (öncesi %{}), karşılaştırma yılda %{} (öncesi %{}). Dönem sonunda her şey satılmış sayıldı; ödenen vergi başlangıç sermayesinin %{} kadarı. Ana sonuç, grafik ve şans testi vergisiz ve gidersizdir.": "After tax and fund cost (tax {1}%, exempt share {2}%, fund cost {3}% a year): strategy {4}% a year (before {5}%), benchmark {6}% a year (before {7}%). Everything was treated as sold at the end of the period; tax paid equals {8}% of the starting capital. The main result, the chart and the luck test are before tax and fund cost."
+    "Vergi ve fon gideri sonrası (vergi %{}, muaf pay %{}, fon gideri yılda %{}): strateji yılda %{} (öncesi %{}), karşılaştırma yılda %{} (öncesi %{}). Dönem sonunda her şey satılmış sayıldı; ödenen vergi başlangıç sermayesinin %{} kadarı. Ana sonuç, grafik ve şans testi vergisiz ve gidersizdir.": "After tax and fund cost (tax {1}%, exempt share {2}%, fund cost {3}% a year): strategy {4}% a year (before {5}%), benchmark {6}% a year (before {7}%). Everything was treated as sold at the end of the period; tax paid equals {8}% of the starting capital. The main result, the chart and the luck test are before tax and fund cost.",
+    "{} · {} ayar": "{1} · {2} settings",
+    "{} kayıt ({} atölye denemesi). Karşılaştırmak için en az iki satır seç.": "{1} records ({2} workshop trials). Select at least two rows to compare."
   }
 }

@@ -3538,7 +3538,6 @@
     "Bugünkü sıralama hesaplanıyor… (ilk seferde hisselerin verisi indirilir)": "Heutiges Ranking wird berechnet… (beim ersten Mal werden die Daten der Aktien geladen)",
     "Son bilanço": "Letzte Bilanz",
     "Oranın dayandığı son açıklanmış bilanço döneminin sonu": "Ende des letzten veröffentlichten Bilanzzeitraums, auf dem die Kennzahl beruht",
-    "Strateji panelindeki her test (tek sembol, toplu test) kendiliğinden buraya kaydedilir. Toplu testte portföy özeti saklanır.": "Jeder Test im Strategie-Panel (Einzelsymbol, Batch-Test) wird hier automatisch gespeichert. Beim Batch-Test wird die Portfolio-Zusammenfassung behalten.",
     "Giriş doğru olduğu gün pozisyon açılır, çıkış doğru olduğu gün kapanır; arada pozisyon korunur. \"Yukarı keser\": dün altındaydı, bugün üstünde. Göstergelerin uzunlukları ve eşikler kodda parametre olur (Strateji atölyesi → Parametre arama sekmesinde denenebilir). Kod editöre yazılır; test etmek için \"Test et\"e bas.": "Eine Position wird am Tag eröffnet, an dem der Einstieg zutrifft, und am Tag geschlossen, an dem der Ausstieg zutrifft; dazwischen wird sie gehalten. „Kreuzt nach oben“: gestern darunter, heute darüber. Indikatorlängen und Schwellen werden zu Parametern im Code (du kannst sie in Strategie-Werkstatt → Parametersuche ausprobieren). Der Code wird in den Editor geschrieben; drücke „Test starten“, um ihn zu testen.",
     "Sonuçlar (en iyi Sharpe üstte; 3'ten az işlemli kombinasyonlar en iyi sayılmaz)": "Ergebnisse (bester Sharpe oben; Kombinationen mit weniger als 3 Trades gelten nie als beste)",
     "işlem yok": "keine Trades",
@@ -3743,7 +3742,6 @@
     "Endeks seçersen sektörler o endeksin şirketleriyle sayılır.": "Mit gewähltem Index werden die Sektoren mit dessen Firmen gezählt.",
     "Listedeki sembollerin verisinde eksik gün, eski veri, sıfır fiyat gibi sessiz hataları arar.": "Sucht stille Fehler in den Daten einer Liste: fehlende Tage, veraltete Daten, Nullkurse.",
     "Veriyi değiştirmez; sadece raporlar. Test sonucuna güvenmeden önce bak.": "Es ändert keine Daten, sondern meldet nur. Vor dem Vertrauen in ein Testergebnis ansehen.",
-    "Her test kendiliğinden kaydedilir.": "Jeder Test wird automatisch gespeichert.",
     "İki ya da daha çok satırı işaretleyip \"Karşılaştır\"a basınca yan yana görünür.": "Zwei oder mehr Zeilen ankreuzen und „Vergleichen“ drücken zeigt sie nebeneinander.",
     "Aday üç yerden gelir: kendi kodun, 13 kalıbın parametre çeşitleri ya da yapay zekâ.": "Kandidaten kommen aus drei Quellen: eigener Code, Parametervarianten von 13 Vorlagen oder KI.",
     "Her aday aynı ölçümle test edilir: al-tut'a fark, kayan pencere ve şans olasılığı.": "Jeder Kandidat wird gleich gemessen: Abstand zu Kaufen-und-Halten, rollendes Fenster und Zufallswahrscheinlichkeit.",
@@ -3791,7 +3789,13 @@
     "Kazanç vergisi (%)": "Kapitalertragsteuer (%)",
     "Vergiden muaf pay (%)": "Steuerfreier Anteil (%)",
     "Fon gideri (yıllık, %)": "Fondskosten (jährlich, %)",
-    "Vergi ve fon gideri 0 iken kapalıdır. Şimdilik yalnız tek strateji testinde hesaplanır ve ana sonucu değiştirmez: vergi ve gider sonrası getiri sonucun notlarında yazar. Almanya için: vergi 26,375; hisse fonunda muaf pay 30.": "Steuer und Fondskosten sind bei 0 ausgeschaltet. Vorerst werden sie nur im einzelnen Strategietest berechnet und lassen das Hauptergebnis gleich: Die Rendite nach Steuer und Kosten steht in den Hinweisen zum Ergebnis. Deutschland: Steuer 26,375; Teilfreistellung bei Aktienfonds 30."
+    "Vergi ve fon gideri 0 iken kapalıdır. Şimdilik yalnız tek strateji testinde hesaplanır ve ana sonucu değiştirmez: vergi ve gider sonrası getiri sonucun notlarında yazar. Almanya için: vergi 26,375; hisse fonunda muaf pay 30.": "Steuer und Fondskosten sind bei 0 ausgeschaltet. Vorerst werden sie nur im einzelnen Strategietest berechnet und lassen das Hauptergebnis gleich: Die Rendite nach Steuer und Kosten steht in den Hinweisen zum Ergebnis. Deutschland: Steuer 26,375; Teilfreistellung bei Aktienfonds 30.",
+    "Strateji panelindeki her test (tek sembol, toplu test) ve Strateji atölyesinin her denemesi kendiliğinden burada görünür. Toplu testte portföy özeti saklanır. Atölye satırına basınca raporu atölyede açılır; parametre aramasında arama başına en iyi ayar tek satırdır.": "Jeder Test im Strategie-Panel (Einzelsymbol, Sammeltest) und jeder Versuch der Strategie-Werkstatt erscheint hier automatisch. Beim Sammeltest wird die Portfolio-Übersicht gespeichert. Ein Klick auf eine Werkstatt-Zeile öffnet ihren Bericht in der Werkstatt; eine Parametersuche ist eine Zeile pro Suche, ihre beste Einstellung.",
+    "Her test ve Strateji atölyesinin her denemesi kendiliğinden kaydedilir.": "Jeder Test und jeder Versuch der Strategie-Werkstatt wird automatisch gespeichert.",
+    "Atölye satırına basınca o denemenin raporu açılır.": "Ein Klick auf eine Werkstatt-Zeile öffnet den Bericht dieses Versuchs.",
+    "Atölye": "Werkstatt",
+    "Parametre arama (en iyi)": "Parametersuche (beste)",
+    "Raporu Strateji atölyesinde aç": "Bericht in der Strategie-Werkstatt öffnen"
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -4708,6 +4712,8 @@
     "Vergi oranı 0 ile {} arasında olmalı.": "Der Steuersatz muss zwischen 0 und {1} liegen.",
     "Muaf pay 0 ile {} arasında olmalı.": "Der steuerfreie Anteil muss zwischen 0 und {1} liegen.",
     "Fon gideri 0 ile {} arasında olmalı.": "Die Fondskosten müssen zwischen 0 und {1} liegen.",
-    "Vergi ve fon gideri sonrası (vergi %{}, muaf pay %{}, fon gideri yılda %{}): strateji yılda %{} (öncesi %{}), karşılaştırma yılda %{} (öncesi %{}). Dönem sonunda her şey satılmış sayıldı; ödenen vergi başlangıç sermayesinin %{} kadarı. Ana sonuç, grafik ve şans testi vergisiz ve gidersizdir.": "Nach Steuer und Fondskosten (Steuer {1} %, steuerfreier Anteil {2} %, Fondskosten {3} % pro Jahr): Strategie {4} % pro Jahr (vorher {5} %), Vergleich {6} % pro Jahr (vorher {7} %). Am Ende des Zeitraums gilt alles als verkauft; die gezahlte Steuer entspricht {8} % des Startkapitals. Hauptergebnis, Chart und Zufallstest sind vor Steuer und Fondskosten."
+    "Vergi ve fon gideri sonrası (vergi %{}, muaf pay %{}, fon gideri yılda %{}): strateji yılda %{} (öncesi %{}), karşılaştırma yılda %{} (öncesi %{}). Dönem sonunda her şey satılmış sayıldı; ödenen vergi başlangıç sermayesinin %{} kadarı. Ana sonuç, grafik ve şans testi vergisiz ve gidersizdir.": "Nach Steuer und Fondskosten (Steuer {1} %, steuerfreier Anteil {2} %, Fondskosten {3} % pro Jahr): Strategie {4} % pro Jahr (vorher {5} %), Vergleich {6} % pro Jahr (vorher {7} %). Am Ende des Zeitraums gilt alles als verkauft; die gezahlte Steuer entspricht {8} % des Startkapitals. Hauptergebnis, Chart und Zufallstest sind vor Steuer und Fondskosten.",
+    "{} · {} ayar": "{1} · {2} Einstellungen",
+    "{} kayıt ({} atölye denemesi). Karşılaştırmak için en az iki satır seç.": "{1} Einträge ({2} Werkstatt-Versuche). Wähle mindestens zwei Zeilen zum Vergleichen."
   }
 }
