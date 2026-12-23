@@ -295,3 +295,9 @@ def test_partial_save_is_refused_when_the_settings_file_is_unreadable(client, da
     answer = client.put(URL, json={"degisen": {"vela.tema": "acik"}}, headers=OWN).json()
     assert answer == {"ayarlar": {}, "eksik": True}
     assert (path.read_text(encoding="utf-8") if path.exists() else None) == damage
+
+
+def test_history_favorite_lists_stay_on_this_computer():
+    """G-1261: listeler deneme numarası tutar; numaralar başka bilgisayarda başka kayıtlarındır."""
+    write_settings({"vela.gecmis.listeler": '[{"name":"","items":["atolye-7"]}]'})
+    assert changes() == []

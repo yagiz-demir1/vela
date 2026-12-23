@@ -3,12 +3,14 @@
 
 import { fetchHistory, fetchHistoryItem, fetchHistoryStorage, deleteHistoryItem, compareHistory } from './api.js';
 import { percent, decimal, tone, isoDay } from './format.js';
-import { $, element, confirmFirst, setBoxStatus } from './dom.js';
+import { $, element, confirmFirst, messageRow, setBoxStatus } from './dom.js';
 import { bindPageButton, showPage } from './pages.js';
 import { assumptionsLabel } from './assumptions.js';
 import { riskLabel } from './risk.js';
 import { formatMoment } from './clock.js';
 import { openResearchCandidate } from './research.js';
+import { nextSort, recordKey, sortHistory } from './history-lists.js';
+import { activeList, forgetRecord, renderFavoriteBar, setupFavorites, starButton } from './history-favorites.js';
 
 const KINDS = { tek: 'Tek sembol', toplu: 'Toplu test', tarama: 'Tarama (en iyi)', atolye: 'Atölye', parametre: 'Parametre arama (en iyi)' };
 /** G-1190: atölye denemesi araştırma tablolarından okunur; karşılaştırmaya ve silmeye girmez, raporu atölyede açılır. */
@@ -18,9 +20,17 @@ const MAX_COMPARE = 20;
 const DSR_GOOD = 0.95;
 const DATE_TIME = { dateStyle: 'short', timeStyle: 'short' }; // 10.12: Ayarlar → Saat
 
-const page = { rows: [], selected: new Set() };
+const COLUMNS = 14;
+const page = { rows: [], selected: new Set(), sort: null };
 /** G-1200: zayıf atölye denemesi (umut vermeyen) kutu işaretlenmedikçe listelenmez. */
 const hiddenWeak = (item) => fromWorkshop(item) && !item.promising && !$('gecmis-zayiflar').checked;
+
+/** Ekrandaki kayıtlar, ekrandaki sırayla. Açık favori listesinde zayıf denemeler de görünür: kullanıcı kendi ekledi. */
+function visibleRows() {
+  const list = activeList();
+  const keys = new Set(list?.items);
+  return sortHistory(page.rows.filter((item) => (list ? keys.has(recordKey(item)) : !hiddenWeak(item))), page.sort);
+}
 
 function setStatus(text, kind) {
   setBoxStatus('gecmis-durum', text, kind);
@@ -67,25 +77,17 @@ function actionButton(text, action, onClick) {
 
 function renderRows() {
   const body = $('gecmis-tablosu').querySelector('tbody');
-  const shown = page.rows.filter((item) => !hiddenWeak(item));
-  if (shown.length === 0 && page.rows.length > 0) {
-    const cell = element('td', 'soluk-not', 'Listelenecek kayıt yok: bütün denemeler zayıf. Görmek için "Zayıfları göster"i işaretle.');
-    cell.colSpan = 13;
-    const row = element('tr');
-    row.append(cell);
-    body.replaceChildren(row);
-    return;
-  }
-  if (page.rows.length === 0) {
-    const cell = element('td', 'soluk-not', 'Henüz kayıt yok. Strateji panelinde bir test yapınca burada görünür.');
-    cell.colSpan = 13;
-    const row = element('tr');
-    row.append(cell);
-    body.replaceChildren(row);
+  const shown = visibleRows();
+  if (shown.length === 0) {
+    let text = 'Listelenecek kayıt yok: bütün denemeler zayıf. Görmek için "Zayıfları göster"i işaretle.';
+    if (page.rows.length === 0) text = 'Henüz kayıt yok. Strateji panelinde bir test yapınca burada görünür.';
+    else if (activeList()) text = 'Bu liste boş. "Hepsi"ne geçip bir satırın yıldızına basarak kayıt ekle.';
+    body.replaceChildren(messageRow(text, COLUMNS));
     return;
   }
   body.replaceChildren(...shown.map((item) => {
     const row = element('tr');
+    row.dataset.kayit = recordKey(item);
     if (fromWorkshop(item)) return workshopRow(row, item);
     row.dataset.id = String(item.id);
     row.classList.toggle('secili', page.selected.has(item.id));
@@ -112,6 +114,7 @@ function renderRows() {
         try {
           await deleteHistoryItem(item.id);
           page.selected.delete(item.id);
+          forgetRecord(item);
         } catch (error) {
           setStatus(error.message, 'hata');
         }
@@ -125,7 +128,10 @@ function renderRows() {
 
 function valueCells(item) {
   const kind = KINDS[item.kind] ?? item.kind;
+  const star = element('td', 'yildiz-hucresi');
+  star.append(starButton(item));
   return [
+    star,
     element('td', '', formatMoment(new Date(item.created_at), DATE_TIME)),
     element('td', '', item.count > 1 ? `${kind} · ${item.count} ayar` : kind),
     element('td', 'sol', item.strategy),
@@ -159,17 +165,46 @@ async function load() {
     setStatus(`Geçmiş okunamadı: ${error.message}`, 'hata');
     return;
   }
-  const ids = new Set(page.rows.map((item) => item.id));
+  refresh();
+}
+
+/** Liste, sıralama ya da kayıtlar değişince: görünmeyen satırın seçimi kalkar (gizli kayıt karşılaştırmaya girmesin). */
+function refresh() {
+  const ids = new Set(visibleRows().map((item) => item.id));
   for (const id of [...page.selected]) if (!ids.has(id)) page.selected.delete(id);
+  renderFavoriteBar(page.rows, page.rows.filter((item) => !hiddenWeak(item)).length);
+  $('gecmis-zayiflar').disabled = Boolean(activeList()); // listede zayıflar zaten görünür
   showStatus();
   renderRows();
   updateCompareButton();
 }
 
 function showStatus() {
+  if (activeList()) {
+    setStatus(`Bu listede ${visibleRows().length} kayıt var. Listeden çıkarmak kaydı silmez.`);
+    return;
+  }
   const workshop = page.rows.filter(fromWorkshop).length;
   const hidden = page.rows.filter(hiddenWeak).length;
   setStatus(page.rows.length ? `${page.rows.length - hidden} kayıt${workshop ? ` (${workshop} atölye denemesinden ${hidden} zayıf gizli)` : ''}. Karşılaştırmak için en az iki satır seç.` : '');
+}
+
+function setupSorting() {
+  const heads = [...$('gecmis-tablosu').querySelectorAll('th[data-sirala]')];
+  const sortBy = (key) => {
+    page.sort = nextSort(page.sort, key);
+    for (const head of heads) {
+      if (head.dataset.sirala === page.sort?.key) head.setAttribute('aria-sort', page.sort.descending ? 'descending' : 'ascending');
+      else head.removeAttribute('aria-sort');
+    }
+    renderRows();
+  };
+  for (const head of heads) {
+    head.classList.add('siralanir');
+    head.tabIndex = 0;
+    head.addEventListener('click', () => sortBy(head.dataset.sirala));
+    head.addEventListener('keydown', (event) => { if (event.key === 'Enter') sortBy(head.dataset.sirala); });
+  }
 }
 
 async function showStorage() {
@@ -240,7 +275,7 @@ function renderComparison(rows) {
 }
 
 async function compare() {
-  const ids = page.rows.filter((item) => page.selected.has(item.id)).map((item) => item.id); // ekrandaki sırayla
+  const ids = visibleRows().filter((item) => page.selected.has(item.id)).map((item) => item.id); // ekrandaki sırayla
   try {
     renderComparison(await compareHistory(ids));
     setStatus('');
@@ -251,8 +286,10 @@ async function compare() {
 }
 
 export function setupHistoryPage() {
+  setupFavorites(refresh);
+  setupSorting();
   bindPageButton('gecmis', () => { showStorage(); return load(); });
-  $('gecmis-zayiflar').addEventListener('change', () => { showStatus(); renderRows(); }); // sayfa her açıldığında liste yenilenir (geri/ileri tuşuyla da)
+  $('gecmis-zayiflar').addEventListener('change', refresh); // sayfa her açıldığında liste yenilenir (geri/ileri tuşuyla da)
   $('gecmis-geri').addEventListener('click', () => showPage(null));
   $('gecmis-karsilastir').addEventListener('click', compare);
 }

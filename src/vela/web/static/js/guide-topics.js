@@ -246,6 +246,7 @@ export const TOPICS = [
       'Her test ve Strateji atölyesinin her denemesi kendiliğinden kaydedilir.',
       'Atölye satırına basınca o denemenin raporu açılır.',
       'İki ya da daha çok satırı işaretleyip "Karşılaştır"a basınca yan yana görünür.',
+      'Sütun başlığı sıralar; satırdaki yıldız kaydı kendi adlandırdığın favori listelerine ekler.',
     ],
     target: () => $('sayfa-gecmis'),
     page: 'gecmis',

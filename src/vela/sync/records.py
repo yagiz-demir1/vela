@@ -51,6 +51,7 @@ LOCAL_SETTINGS = {
     "vela.acilis.son",  # son kalınan ekran: her sembol değişiminde yazılır
     "vela.altPanelYuksekligi",  # ekran boyuna bağlı
     "vela.rehber",
+    "vela.gecmis.listeler",  # deneme numaraları bilgisayara özel: başka bilgisayarda başka kayıtları gösterirdi (G-1261)
     "vela.strateji.kod",
     "vela.arastirma.kod",
 }
