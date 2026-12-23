@@ -4,7 +4,9 @@ Dosyalar `veri/stratejiler/<dosya>.py` (`VELA_STRATEJI_DIR` ile değişir; G-070
 `.json` olarak). Kod kaydedilirken çalıştırılmaz: geçerliliği `check_code` (G-093) ile, adı `@strateji(...)`
 dekoratöründen AST ile okunur. Dosya adı stratejinin adından üretilir ("Ortalama üstü" → `ortalama-ustu`).
 G-771: Strateji fikirlerinden kaydedilen adayın keşif listesi kodun başındaki yorum satırında saklanır
-(`# Keşif listesi: <liste> | <A, B, …>`; sayfada `js/research-saved.js` yazar); çapraz test o sembolleri sayıma katmaz. Kayıtta yeni ad verilirse dekoratördeki ad değişir.
+(`# Keşif listesi: <liste> | <A, B, …>`; sayfada `js/research-saved.js` yazar); çapraz test o sembolleri sayıma katmaz.
+Endeks listesinde ikinci satır (`# Keşifteki eski üyeler: <A, B, …>`, G-1032) da sayılmaz ama takibe girmez. Kayıtta yeni
+ad verilirse dekoratördeki ad değişir.
 """
 
 import ast
@@ -20,6 +22,7 @@ DEFAULT_DIR = Path("veri") / "stratejiler"
 MAX_CODE = 50_000
 _FILE = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 _DISCOVERY = re.compile(r"# Keşif listesi: (?P<name>.+?) \| (?P<symbols>[^\n]+)")  # sadece ilk satır (`re.match`)
+_FORMER = re.compile(r"# Keşif listesi: [^\n]+\n# Keşifteki eski üyeler: (?P<symbols>[^\n]+)")
 _TURKISH = str.maketrans({"ç": "c", "ğ": "g", "ı": "i", "ö": "o", "ş": "s", "ü": "u",
                           "Ç": "c", "Ğ": "g", "İ": "i", "I": "i", "Ö": "o", "Ş": "s", "Ü": "u",
                           "â": "a", "î": "i", "û": "u"})
@@ -73,6 +76,12 @@ def discovery_of(code: str) -> tuple[str | None, list[str]]:
         return None, []
     symbols = [symbol.strip() for symbol in match["symbols"].split(",") if symbol.strip()]
     return match["name"].strip(), symbols
+
+
+def former_of(code: str) -> list[str]:
+    """Keşifte denenen, endeksten çıkmış semboller (G-1032); satır yoksa []."""
+    match = _FORMER.match(code)
+    return [symbol.strip() for symbol in match["symbols"].split(",") if symbol.strip()] if match else []
 
 
 def rename_strategy(code: str, name: str) -> str:
@@ -151,7 +160,8 @@ def list_strategies() -> list[dict]:
         discovery_name, discovery = discovery_of(code)
         modified = datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc)
         items.append({"file": path.stem, "name": name, "updated_at": modified.isoformat(),
-                      "discovery": discovery, "discovery_name": discovery_name})
+                      "discovery": discovery, "discovery_name": discovery_name,
+                      "discovery_former": former_of(code)})
     return sorted(items, key=lambda item: item["updated_at"], reverse=True)
 
 
@@ -165,7 +175,7 @@ def load_strategy(file: str) -> dict:
     item = {"file": file, "name": name, "code": code}
     discovery_name, discovery = discovery_of(code)
     if discovery:
-        item.update(discovery=discovery, discovery_name=discovery_name)
+        item.update(discovery=discovery, discovery_name=discovery_name, discovery_former=former_of(code))
     return item
 
 

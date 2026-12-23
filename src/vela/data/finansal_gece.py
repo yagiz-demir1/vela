@@ -20,6 +20,8 @@ G-622 (Yağız 12.12, veri paketi 3. parça): aynı iş `--piyasa abd` (NYSE/NAS
 (`fundamentals_pit._default_source`). Çıktı `finansal-<piyasa>.json.gz` + içerik listesi `finansal-<piyasa>-icerik.json`
 (sha256); iş akışı ikisini `veri-paketi` sürümüne yükler, program fiyat paketiyle birlikte indirir (`pack_sync`).
 
+G-997: `diger` işinde Alman şirketlerine Yahoo'dan önceki yıllar bir kez eklenir (`german_history`).
+
 Program (G-374, `prepared`): BIST hissesinde önce bu dosyaya bakar. Salt okunur anahtar (`VELA_VERI_ANAHTARI`,
 haber arşiviyle aynı) varsa dosya en çok `PREPARED_HOURS` saatte bir indirilir (hata olursa `RETRY_MINUTES` dakika
 denenmez). Sembol dosyada varsa İş Yatırım'a gündüz hiç gidilmez; yoksa ya da anahtar yoksa eski yol (İş Yatırım,
@@ -44,7 +46,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from vela.data import fundamentals, fundamentals_pit
+from vela.data import fundamentals, fundamentals_pit, german_history
 from vela.data.atomic import atomic_write_text, atomic_write_with
 from vela.data.filenames import safe_stem
 
@@ -138,8 +140,10 @@ def read(path: str | Path) -> dict[str, Any]:
     return data if isinstance(data.get("symbols"), dict) else {"updated": None, "symbols": {}}
 
 
-def _order(symbols: list[str], stored: dict[str, Any], now: datetime) -> list[str]:
-    """Güncellenecekler: kaydı olmayan ya da uzun geçmişi gelmemiş olanlar önce, sonra en eski güncellenen."""
+def _order(symbols: list[str], stored: dict[str, Any], now: datetime,
+           waiting: Callable[[str, dict], bool] = lambda symbol, item: False) -> list[str]:
+    """Güncellenecekler: kaydı olmayan ya da uzun geçmişi gelmemiş olanlar önce, sonra en eski güncellenen.
+    `waiting`: ek geçmişi bekleyen (G-997) sembol yeni güncellenmiş olsa da sıraya girer."""
     def key(symbol: str):
         item = stored.get(symbol) or {}
         return fundamentals_pit.complete(symbol, item), item.get("updated") or ""
@@ -147,24 +151,26 @@ def _order(symbols: list[str], stored: dict[str, Any], now: datetime) -> list[st
     for symbol in symbols:
         item = stored.get(symbol) or {}
         fresh = item.get("updated") and now - datetime.fromisoformat(item["updated"]) < timedelta(days=REFRESH_DAYS)
-        if not (fresh and fundamentals_pit.complete(symbol, item)):
+        if not (fresh and fundamentals_pit.complete(symbol, item)) or waiting(symbol, item):
             due.append(symbol)
     return sorted(due, key=key)
 
 
 def run(path: str | Path, symbols: Iterable[str], *, source: Source | None = None, minutes: float = MINUTES,
         now: datetime | None = None, clock: Callable[[], float] = time.monotonic,
-        expected_source: str | None = "İş Yatırım") -> dict[str, Any]:
+        expected_source: str | None = "İş Yatırım",
+        extend: Callable[[str, dict], dict] | None = None) -> dict[str, Any]:
     """Dosyayı günceller; özet döndürür: {"done", "failed", "skipped", "left", "total"}.
-    `expected_source`: kayıt bu kaynaktan gelmediyse hata sayılır (BIST: İş Yatırım); None: her kaynak kabul."""
+    `expected_source`: kayıt bu kaynaktan gelmediyse hata sayılır (BIST: İş Yatırım); None: her kaynak kabul.
+    `extend`: kayda ikinci kaynaktan eski yılları ekler (G-997); hatası kaydı bozmaz, sonraki çalışmada yeniden denenir."""
     now = now or datetime.now()
     source = source or isyatirim_source()
     symbols = list(dict.fromkeys(symbols))
     data = read(path)
     stored = {s: v for s, v in data["symbols"].items() if s in symbols}  # listeden çıkan sembol dosyadan da çıkar
-    due = _order(symbols, stored, now)
+    due = _order(symbols, stored, now, german_history.missing) if extend else _order(symbols, stored, now)
     stop_at = clock() + minutes * 60
-    done, failed = [], []
+    done, failed, short = [], [], []
     with tempfile.TemporaryDirectory() as work:
         for i, symbol in enumerate(due):
             if clock() >= stop_at:
@@ -191,7 +197,15 @@ def run(path: str | Path, symbols: Iterable[str], *, source: Source | None = Non
                 continue
             # Güncelleme zamanı bu çalışmanın saatidir (`now`): `load` gerçek saati yazar; verilen saatle çalışan
             # testler 18.12.2026'dan beri "yeni güncellenmiş" sanıp sembolü atlıyordu (G-800).
-            stored[symbol] = {**result, "updated": now.isoformat(timespec="seconds")}
+            result = {**result, "updated": now.isoformat(timespec="seconds")}
+            if extend:
+                if german_history.KEY in stored.get(symbol, {}):  # `load` kaydı baştan kurar, işaret taşınır
+                    result[german_history.KEY] = stored[symbol][german_history.KEY]
+                try:
+                    result = extend(symbol, result)
+                except Exception as exc:  # noqa: BLE001 (ikinci kaynağın hatası Yahoo'nun kaydını düşürmez)
+                    short.append((symbol, f"{type(exc).__name__}: {str(exc)[:80]}"))
+            stored[symbol] = result
             done.append(symbol)
     left = [s for s in due if s not in done and s not in {f for f, _ in failed}]
     data = {"updated": now.isoformat(timespec="seconds"), "symbols": dict(sorted(stored.items()))}
@@ -202,7 +216,7 @@ def run(path: str | Path, symbols: Iterable[str], *, source: Source | None = Non
     else:
         atomic_write_text(Path(path), text)
     return {"done": done, "failed": failed, "left": left, "skipped": len(symbols) - len(due), "total": len(symbols),
-            "stored": len(stored)}
+            "stored": len(stored), "short": short}
 
 
 def _older_than(path: Path, delta: timedelta, now: datetime) -> bool:
@@ -251,6 +265,8 @@ def report(summary: dict[str, Any], data: dict[str, Any], market: str = "bist") 
              f" · dosyada: {summary['stored']}"]
     for symbol, reason in summary["failed"]:
         lines.append(f"  hata {symbol}: {reason}")
+    for symbol, reason in summary["short"]:
+        lines.append(f"  eski yıllar eklenemedi {symbol}: {reason}")
     for symbol in summary["done"]:
         cover = fundamentals_pit.coverage(data["symbols"][symbol]["records"])
         lines.append(f"  {symbol}: {cover['years']} yıllık, {cover['quarters']} çeyrek; ilk açıklanma {cover['first']}")
@@ -279,7 +295,7 @@ def main(argv: list[str] | None = None) -> int:
         summary = run(path, bist_stocks(load_symbols(), read(path)["symbols"]), minutes=args.dakika)
     else:
         summary = run(path, market_stocks(load_symbols(), args.piyasa), source=pit_source(), minutes=args.dakika,
-                      expected_source=None)
+                      expected_source=None, extend=german_history.extend if args.piyasa == "diger" else None)
         write_manifest(path, args.piyasa, datetime.now())
     print(report(summary, read(path), args.piyasa))
     return exit_code(summary)

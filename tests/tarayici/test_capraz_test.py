@@ -68,6 +68,30 @@ def test_idea_goes_to_cross_test_and_discovery_symbols_are_not_counted(app):
     assert app.problems == []
 
 
+def test_former_members_seen_in_discovery_are_not_counted(app):
+    """G-1032: endeks listesinde denenen eski üyeler kaydedilir ve çapraz testte görülmemiş sayılmaz."""
+    app.open()
+    app.page.evaluate("""async () => {
+        const { withDiscovery } = await import('/static/js/research-saved.js');
+        const code = withDiscovery(`@strateji(ad="Eski üyeli fikir")
+def hep(fiyat, gosterge, params):
+    return fiyat.close > 0, fiyat.close < 0
+`, { universe_name: 'DAX40', universe: ['SAP.DE'], former: ['GC=F'] });
+        await fetch('/api/strategies', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code }) });
+    }""")
+    app.open_workshop("capraz")
+    app._wait("() => [...document.querySelectorAll('#capraz-strateji option')].some((o) => o.value === 'kayit:eski-uyeli-fikir')",
+              None, 10_000, "Kayıtlı strateji listede yok")
+    app.page.select_option("#capraz-strateji", "kayit:eski-uyeli-fikir")
+    choose_lists(app, {"Emtia"})
+    with app.page.expect_request(lambda request: request.url.endswith("/api/strategy/batch")) as sent:
+        run(app)
+    assert sent.value.post_data_json["discovery"] == ["SAP.DE", "GC=F"]
+    assert "fikrin bulunduğu 1 sembol" in app.page.inner_text("#capraz-notlar")
+    assert app.problems == []
+
+
 def test_english_cross_test_shows_no_turkish_text(app):
     open_in(app, "en")
     app.open_workshop("capraz")

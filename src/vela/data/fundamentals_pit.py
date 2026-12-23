@@ -527,6 +527,7 @@ def state_at(records: list[dict], day: date, real_growth: bool = True) -> dict[s
         # Büyümenin iki yanı: arındırılmışsa ikisi de son dönemin parasıyla, değilse açıklanan rakamlar
         "growth_of": (real_flows or {}, real_base or {}), "deflated": in_month is not None,
         "before": {"flows": growth_base or {}, "balance": balance_before},
+        "debt_unknown": any(r.get("debt_unknown") for r in known),
     }
 
 
@@ -542,13 +543,14 @@ def gross_to_assets(gross, revenue, assets) -> float:
     return _positive(gross, assets) * 100
 
 
-def piotroski(flows: dict, balance: dict, before: dict) -> float:
+def piotroski(flows: dict, balance: dict, before: dict, debt_unknown: bool = False) -> float:
     """Piotroski F (0–9): kârlılık 4, borçluluk/likidite 3, verimlilik 2 ölçüt; her biri 1 puan. Bir yıl önceki
     dönemle karşılaştırılır. Kalemlerden biri eksikse (banka, sigorta, kısa geçmiş) boş. Uzun vadeli borç yerine toplam
-    finansal borç / varlık kullanılır (iki kaynakta da aynı kalem)."""
+    finansal borç / varlık kullanılır (iki kaynakta da aynı kalem). `debt_unknown`: borç kalemi kaynakta hiç yok
+    (G-997); borç sıfır sayılmaz, puan boş kalır."""
     prev_flows, prev_balance = before.get("flows") or {}, dict(before.get("balance") or {})
     balance = dict(balance)
-    if balance.get("total_debt") is None and prev_balance.get("total_debt") is None:
+    if balance.get("total_debt") is None and prev_balance.get("total_debt") is None and not debt_unknown:
         # İki yılda da borç kalemi yok (11.12 gerçek veri: AAPL 2012, NVDA 2012 borçsuz): borç sıfır sayılır; borç
         # oranı düşmediği için o ölçüt puan almaz.
         balance["total_debt"] = prev_balance["total_debt"] = 0.0
@@ -682,7 +684,7 @@ def on_bars(records: list[dict], prices: pd.DataFrame, price_scale: float | None
                     else np.nan),
             "cari_oran": _positive(balance.get("current_assets"), balance.get("current_liabilities"))
             if balance.get("current_assets") is not None else np.nan,
-            "piotroski": piotroski(flows, balance, state["before"]),
+            "piotroski": piotroski(flows, balance, state["before"], state["debt_unknown"]),
             "altman_z": altman_z(flows, balance, mcap),
         }
         for column, name in enumerate(RATIOS):

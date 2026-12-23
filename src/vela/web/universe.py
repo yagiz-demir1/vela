@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from functools import cached_property
 from typing import Callable
 
 import pandas as pd
@@ -20,7 +21,20 @@ import vela.ui.watchlists as watchlists
 from vela.data import yahoo_errors
 from vela.data import membership
 from vela.data.symbols import get_symbol
-from vela.web.research_api import final_boundary
+from vela.research.evaluate import Member
+from vela.validation.holdout import holdout_start
+
+
+FINAL_YEARS = 2
+
+
+def final_boundary(frames: dict[str, pd.DataFrame]) -> pd.Timestamp:
+    """Final döneminin ilk günü: sabit sınır (G-045), yoksa evrenin son tarihinden 2 yıl önce."""
+    cutoff = holdout_start()
+    if cutoff:
+        return pd.Timestamp(cutoff)
+    last = max(df.index.max() for df in frames.values())
+    return last - pd.DateOffset(years=FINAL_YEARS)
 
 
 @dataclass
@@ -30,6 +44,23 @@ class Universe:
     index: str | None  # üyelik kuralı uygulanan endeks etiketi; değilse None
     events: pd.DataFrame | None  # üyelik değişiklikleri (endeksse)
     former: list[str] = field(default_factory=list)  # teste eklenen eski üyeler
+
+    @cached_property
+    def member(self) -> Member | None:
+        """Sembolün verilen günlerdeki üyeliği (`evaluate.members_only`); endeks listesi değilse None. Aynı günler her
+        adayda yeniden sorulduğu için cevap saklanır."""
+        if self.index is None:
+            return None
+        known: dict[tuple, pd.Series] = {}
+
+        def member(symbol: str, dates: pd.DatetimeIndex) -> pd.Series:
+            key = (symbol, dates.asi8.tobytes())
+            if key not in known:
+                known[key] = membership.member_mask(self.index, symbol, dates, current=symbol in self.current,
+                                                    events=self.events)
+            return known[key]
+
+        return member
 
 
 def universe(name: str, lists: dict | None = None, events: pd.DataFrame | None = None) -> Universe:
@@ -50,6 +81,30 @@ def universe(name: str, lists: dict | None = None, events: pd.DataFrame | None =
             if symbol not in current:
                 former.append(symbol)
     return Universe(list(symbols) + former, current, index, events if index else None, former)
+
+
+def session_universe(session: dict) -> Universe:
+    """Araştırma oturumunun listesi (G-1032): o günkü üyeler + oturumda saklanan eski üyeler. Eski üyesi saklanmamış
+    oturumda (G-1032'den önce ya da endeks listesi değil) üyelik kuralı yoktur: hesabı değişmez."""
+    listed, former = list(session["universe"]), session.get("former")
+    if former is None:
+        return Universe(listed, set(listed), None, None)
+    return Universe(listed + former, set(listed), session["universe_name"], membership.load_events(), former)
+
+
+def member_notes(members: Universe, tested, development: dict[str, pd.DataFrame]) -> tuple[list[str], str | None]:
+    """Endeks listesinin notları ve hayatta kalma uyarısı (notların sonuncusu; yoksa None). `tested`: sonucu olan
+    semboller, `development`: verisi okunan semboller."""
+    if members.index is None:
+        return [], None
+    notes = []
+    former = [symbol for symbol in tested if symbol in members.former]
+    if former:
+        notes.append(f"{len(former)} eski üye teste girdi; sadece endekste oldukları günlerde pozisyon "
+                     f"alabildiler ({', '.join(former[:5])}{'…' if len(former) > 5 else ''}).")
+    first_day = min(frame.index[0] for frame in development.values())
+    warning = survivorship_text(members.index, first_day, members.events, development, members.current)
+    return notes + ([warning] if warning else []), warning
 
 
 def read_frame(read: Callable[[str], pd.DataFrame], symbol: str) -> tuple[pd.DataFrame | None, str | None]:

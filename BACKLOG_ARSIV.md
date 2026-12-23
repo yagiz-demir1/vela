@@ -6646,6 +6646,23 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Örnek girdi → çıktı:** 2008-12-08 EURUSD kapanışı 1,4918 → 1,2854.
 
+## [x] G-997: Alman şirketlerinin uzun mali geçmişi
+
+**Hedef:** DAX şirketlerinde F/K, PD/DD, ROE, büyüme gibi kurallar son 4 yılda değil, yaklaşık 2000'den beri denenebilsin (Yağız 22.12: "veri çekebileceğimiz başka yerler", 23.12: "DAX'a odaklanalım").
+
+**Bitme şartı (test):**
+- ariva.de sayfasından yıllık kalemler okunur; çeyrekler, boş ve sıfır hücreler alınmaz; "1997/1998" mali yılı 1998'de biter
+- Yahoo'nun yılları değişmez, sadece öncesi eklenir; açıklanma günü dönem sonu + 120 gün
+- İki kaynağın ortak yıllarında tutmayan kalem o şirkette hiç alınmaz
+- Pay sayısı iki yoldan hesaplanır; ayrıldıkları yıldan öncesi boş kalır
+- Gece işi her şirketi bir kez okur; hata Yahoo'nun kaydını bozmaz ve sonraki gece yeniden denenir
+
+**Dokunulacak dosyalar:** `src/vela/data/german_history.py`, `src/vela/data/finansal_gece.py`, `src/vela/data/fundamentals_pit.py`, `tests/test_alman_gecmisi.py`
+
+**Kapsam dışı:** Çeyrekler, Linde (2018 öncesi Praxair), Almanya dışındaki şirketler, programdan ariva.de'ye istek.
+
+**Örnek girdi → çıktı:** SAP.DE → ilk yıl 2022 yerine 1996; Haziran 2010 F/K'sı 25.
+
 ## [x] G-994: Albaraka'nın (ALBRK) bilançosu okunsun (Yağız 22.12)
 
 **Hedef:** BIST 100'de İş Yatırım tablosu okunamayan tek şirket Albaraka'ydı ("tablo biçimi tanınmadı"): katılım bankalarının kalem kodları mevduat bankalarından farklı. Tablolar, oranlar ve ayrıntılı kalemler onun için de gelsin.
@@ -6745,6 +6762,26 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Örnek girdi → çıktı:** `g.tuketici_guveni_de() > 100` → "tuketici_guveni_de strateji testinde kullanılamaz: …".
 
+## [x] G-1032: Endeks listesinde yapılan araştırma ve al-tut o günün üyeleriyle ölçülür
+
+**Hedef:** Strateji atölyesinde hisse listesi (ör. DAX 40, S&P 500) seçilince her hisse sadece endekste olduğu günlerde pozisyon alır; endeksten çıkmış şirketler de teste girer; al-tut da her gün o günün üyelerine eşit dağıtılır.
+
+**Bitme şartı (test):**
+- Endekse sonradan giren hissenin girişten önceki yükselişi ne stratejiye ne al-tut'a yazılır; fiyatı biten eski üye payda tutmaz
+- Araştırma oturumu eski üyeleri ayrı saklar; keşif listesi bugünkü üyeler olarak kalır; toplu testle aynı sayı çıkar
+- Bu kuraldan önceki oturumların hesabı (final testi dahil) değişmez; hazır kalıplar yeni kuralla yeniden denenebilir
+- Toplu test ve strateji karmasının al-tut'u da o günün üyeleriyle
+- Seçim kutusunun altında üyelik geçmişi olan listede (DAX 40, S&P 500) doğru açıklama; DAX ve MDAX endeksinde "temettüler dahil"
+- Tabanda kilitli günde endeksten çıkan hisse satılana kadar hesapta kalır; raporun sembol satırları da üyelik günlerini ölçer
+- Keşifte denenen eski üyeler çapraz testte sayılmaz (kayıtlı stratejide ayrı satır), kâğıt işlem takibine girmez
+- Süre tahmini eski üyeleri sayar; araştırma sembolleri birlikte ve sınırda bekleyerek indirir
+
+**Dokunulacak dosyalar:** `src/vela/research/evaluate.py`, `src/vela/research/store.py`, `src/vela/web/universe.py`, `src/vela/web/research_api.py`, `src/vela/web/portfolio_measure.py`, `src/vela/web/batch_api.py`, `src/vela/web/portfolio_api.py`, `src/vela/web/app.py`, `src/vela/ui/saved_strategies.py`, `src/vela/web/static/js/` (`research-symbols`, `research-saved`, `research-report`, `cross-test`), çeviriler, testler
+
+**Kapsam dışı:** Üyelik geçmişi olmayan listeler (G-995); fiyatı bulunamayan eski üyeler.
+
+**Örnek girdi → çıktı:** Eşit ağırlık, 2000–2024, maliyetsiz: DAX 40 yılda %11,2 → %5,7; S&P 500 %18,0 → %12,3.
+
 ## [x] G-1031: 2014 (euro), 2008 (dolar) ve 2014 (TL) öncesindeki faiz boştaki paraya sayılır
 
 **Hedef:** Geçmişe dönük testte boştaki para, `veri/faiz/gecmis/` dosyalarındaki eski kararların faizini de kazanır (euro ve dolar 1999'dan, TL 2002'den).
@@ -6760,6 +6797,43 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Kapsam dışı:** Faiz göstergeleri (`faiz_eur` …) ve reel faiz; kayıtlı eski sonuçları yeniden hesaplamak.
 
 **Örnek girdi → çıktı:** DAX'ta 215 hazır kalıp: yıllık getiri ortanca +0,46 puan; NASDAQ-100'de +0,64 puan.
+
+## [x] G-1050: Yeni başlıklar da batch işiyle sınıflansın (Yağız 23.12)
+
+**Hedef:** Tarama canlı istek yanıtı beklediği için kırmızı bitmesin; yeni başlıklar bekleyen satırlarla aynı yoldan, yarı fiyatla sınıflansın.
+
+**Bitme şartı (test):**
+- `--bekleyen batch` taramasında yeni başlıklar canlı istek olmadan aynı taramanın batch işine girer; sonraki tarama cevabı toplar
+- Ön filtrenin elediği başlık işe girmez; gönderim reddedilirse ya da iş listesi bozuksa başlıklar bekler, kaybolmaz
+- `--yeni canli` eski canlı yola döndürür
+
+**Dokunulacak dosyalar:** `src/vela/causal/headline_log.py`, `src/vela/causal/scan_health.py`, testler
+
+**Kapsam dışı:** `vela-veri` iş akışı; batch işinin boyutu; model ve istem.
+
+## [x] G-1051: Haber sayfaları eskiyse kendiliğinden güncellensin (Yağız 23.12)
+
+**Hedef:** Başlıklar ve Haber arşivi düğmeye basmadan güncel olsun.
+
+**Bitme şartı (test):**
+- 4 saatten eski başlık listesi sayfa açılınca güncellenir; hiç güncellenmemiş liste güncellenmez
+- 4 saatten eski arşivde sayfa açılınca sadece haber dosyaları iner; fiyat paketi ve onun denetim zamanı değişmez
+- Güncel arşivde ya da anahtar ve giriş yokken indirme denenmez
+
+**Dokunulacak dosyalar:** `src/vela/web/news_api.py`, `src/vela/data/news_sync.py`, `src/vela/data/pack_sync.py`, `src/vela/web/static/js/{api,news,news-archive}.js`, testler
+
+**Kapsam dışı:** "Arşivi güncelle" düğmesinin davranışı; fiyat paketinin eşitleme sıklığı.
+
+## [x] G-1052: "Sınıflanmadı" yerine "Elendi" ve "Bekliyor" ayrı görünsün (Yağız 23.12)
+
+**Hedef:** Arşivde bilerek elenen satır, henüz sınıflanmamış satırdan ayırt edilsin.
+
+**Bitme şartı (test):**
+- Ön filtrenin elediği satır "Elendi", bekleyen satır "Bekliyor" etiketiyle döner; diğer türsüz satır "Sınıflanmadı" kalır
+
+**Dokunulacak dosyalar:** `src/vela/web/news_api.py`, çeviriler, testler
+
+**Kapsam dışı:** Arşiv dosyalarının biçimi.
 
 ## [x] G-1040: Sayfalar ana ekran gibi gelsin, butonlar tepki versin
 
