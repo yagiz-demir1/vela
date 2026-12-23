@@ -42,8 +42,8 @@ def desk(tmp_path, monkeypatch):
         assert bool(body["errors"]) == bool(state["late"])
         return body["new_events"]
 
-    def add(**spec):
-        body = {"symbol": "AAPL", "created": "2026-12-01", **spec}
+    def add(created="2026-12-01", **spec):
+        body = {"symbol": "AAPL", **({"created": created} if created else {}), **spec}
         assert client.post("/api/alarms", json=body, headers=HEADERS).status_code == 200
 
     return state, add, check
@@ -103,3 +103,33 @@ def test_two_checks_at_once_write_the_event_once(desk):  # G-1092
     alarms.record_check(alarm["id"], "2026-12-22", first)
     alarms.record_check(alarm["id"], "2026-12-22", second)
     assert len(alarms.list_events()) == 1
+
+
+@pytest.mark.parametrize("spec", SPECS, ids=["fiyat", "kosul"])
+def test_alarm_set_during_the_day_rings_on_that_days_close(desk, spec):
+    """G-1203: gün içinde kurulan alarm o günün kapanışını da izler; yoksa fiyat geri dönene kadar susardı."""
+    state, add, check = desk
+    state["last"] = 95.0
+    add(created=None, **spec)
+    assert check() == 0
+    state.update(last=105.0, open=False)
+    assert check() == 1
+    assert [event["date"] for event in alarms.list_events()] == ["2026-12-22"]
+
+
+@pytest.mark.parametrize("spec", SPECS, ids=["fiyat", "kosul"])
+def test_alarm_set_after_the_close_does_not_ring_for_that_day(desk, spec):
+    state, add, check = desk
+    state.update(last=105.0, open=False)
+    add(created=None, **spec)
+    assert check() == 0 and alarms.list_events() == []
+
+
+def test_alarm_set_on_stale_data_does_not_ring_for_days_before_it_existed(desk, monkeypatch):
+    """Veri eskiyse (son kapanış bugünden önceki iş günü değilse) alarm eskisi gibi kuruluş gününden sonrasına bakar."""
+    state, add, check = desk
+    state.update(last=105.0, open=False)
+    monkeypatch.setattr(webapp, "today", lambda: date(2026, 12, 21))  # veri 18.12'de kalmış gibi: araya iş günü girer
+    monkeypatch.setattr("vela.web.alarms_api._finished", lambda prices: prices[prices.index <= "2026-12-17"])
+    add(created=None, kind="fiyat", op="ustune", level=100)
+    assert "watch_after" not in alarms.list_alarms()[0]

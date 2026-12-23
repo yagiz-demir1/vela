@@ -1,6 +1,6 @@
 """Alarm kayıt, doğrulama ve tetiklenme birim testleri (G-133)."""
 
-from datetime import datetime
+from datetime import date, datetime
 import pandas as pd
 import pytest
 
@@ -159,3 +159,24 @@ def test_events_flow(store_file):
 
     alarms.mark_events_seen()
     assert alarms.unseen_count() == 0
+
+
+def test_once_alarm_writes_only_the_first_crossing(store_file):
+    """G-1203: program günlerce açılmadıysa "bir kez" alarmı birikmiş her kesişmeyi yazmaz."""
+    a = alarms.add_alarm({"symbol": "AAPL", "kind": "fiyat", "op": "ustune", "level": 100, "repeat": "bir_kez"})
+    alarms.record_check(a["id"], "2026-12-22", alarms.new_dates(a, ["2026-12-02", "2026-12-09", "2026-12-22"]))
+    assert [event["date"] for event in alarms.list_events()] == ["2026-12-02"]
+    assert alarms.list_alarms()[0]["active"] is False
+
+
+def test_reopened_alarm_does_not_ring_for_the_days_it_was_off(store_file):
+    """G-1203: yerel düğme de eşitleme yolu gibi davranır: kapalıyken geçen günler sayılmaz."""
+    a = alarms.add_alarm({"symbol": "AAPL", "kind": "fiyat", "op": "ustune", "level": 100}, now=datetime(2026, 11, 2))
+    alarms.set_active(a["id"], False)
+    alarms.set_active(a["id"], True, today=date(2026, 12, 22))
+    alarm = alarms.list_alarms()[0]
+    days = pd.bdate_range("2026-11-02", "2026-12-22")
+    close = pd.Series(95.0, index=days)
+    close.loc["2026-12-02"] = 105.0
+    close.loc["2026-12-22"] = 105.0
+    assert alarms.trigger_dates(alarm, pd.DataFrame({"close": close})) == ["2026-12-22"]
