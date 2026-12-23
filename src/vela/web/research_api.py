@@ -30,6 +30,7 @@ from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
 import vela.ui.watchlists as watchlists
+from vela.data.membership import HISTORY_START
 from vela.data.symbols import load_symbols
 from vela.engine.sessions import TIMINGS
 from vela.research import param_grid, store
@@ -45,9 +46,8 @@ from vela.strategies.sandbox import run_strategy_code_many
 from vela.ui.saved_strategies import MAX_CODE
 from vela.web.assumptions import Assumptions, describe_for_model, usd_window
 from vela.web.portfolio_measure import evaluate_universe, portfolio_cash
-from vela.validation.holdout import holdout_start
+from vela.web.universe import final_boundary, member_notes, session_universe, universe
 
-FINAL_YEARS = 2
 ABANDONED_AFTER = timedelta(minutes=15)  # G-906: bu süredir ilerlemeyen ve burada çalışmayan oturum yarım kalmıştır
 MAX_PICKED = 50  # G-570: elle seçilen en fazla sembol
 # G-805: hazır listenin endeksi (veri kaynağında olanlar). "Endeksin kendisi" seçilince sadece bu sembol test edilir;
@@ -117,15 +117,6 @@ class ResearchStart(BaseModel):
     assumptions: Assumptions = Field(default_factory=Assumptions)
 
 
-def final_boundary(frames: dict[str, pd.DataFrame]) -> pd.Timestamp:
-    """Final döneminin ilk günü: sabit sınır (G-045), yoksa evrenin son tarihinden 2 yıl önce."""
-    cutoff = holdout_start()
-    if cutoff:
-        return pd.Timestamp(cutoff)
-    last = max(df.index.max() for df in frames.values())
-    return last - pd.DateOffset(years=FINAL_YEARS)
-
-
 def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame], results_db: str,
                              check_own_page: Callable[[Request], None], proposer_factory=None,
                              runner: Callable | None = None) -> None:
@@ -147,12 +138,6 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
     active: dict = {"session": None, "stop": None, "thread": None}
     proposers: dict[int, object] = {}
     guard = threading.Lock()
-
-    def universe_symbols(name: str) -> list[str]:
-        lists = watchlists.load_watchlists()
-        if name not in lists or not lists[name]:
-            raise HTTPException(400, f"Bilinmeyen ya da boş evren: {name}")
-        return lists[name]
 
     def picked_symbols(symbols: list[str]) -> tuple[list[str], str]:
         """G-570: elle seçilen semboller (sırası korunur, tekrarlar atılır) ve oturumda görünen adı."""
@@ -190,8 +175,15 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
         if not session.get("assumptions"):
             return evaluate_candidate
         assumptions = Assumptions(**session["assumptions"])
-        return lambda frames, positions, cost_bps, **timing: evaluate_universe(
-            frames, positions, cost_bps, assumptions, read_daily, compare_cash=True, **timing)
+        members = session_universe(session)
+
+        def evaluator(frames, positions, cost_bps, **timing) -> dict:
+            result = evaluate_universe(frames, positions, cost_bps, assumptions, read_daily, compare_cash=True,
+                                       member=members.member, **timing)
+            result["notes"] += member_notes(members, positions, frames)[0]  # G-1032
+            return result
+
+        return evaluator
 
     def old_cash(session: dict, first: int, last: int) -> list[dict] | None:
         """G-885: eski oturumun boştaki parasının haftalık eğrisi (o zaman saklanmıyordu), kayıtlı varsayımlarıyla."""
@@ -277,7 +269,8 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
             index = LIST_INDEX.get(name) if LIST_INDEX.get(name) in names else None
             result.append({"name": name, "count": len(symbols), "index": index,
                            "index_name": names.get(index) if index else None,
-                           "stocks": bool(symbols) and all(s in stock for s in symbols)})
+                           "stocks": bool(symbols) and all(s in stock for s in symbols),
+                           "history_since": HISTORY_START.get(name)})  # G-1032: o günkü üyelerle ölçülebilen liste
         return result
 
     @app.post("/api/research/params")
@@ -340,6 +333,7 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
             budget = len(codes)
         if not text:
             raise HTTPException(400, "Araştırma isteği boş olamaz.")
+        former = None  # endeks listesinin eski üyeleri (G-1032); listede olmayan seçimlerde yok
         if body.asset_type:
             basket = next((b for b in asset_type_baskets() if b["key"] == body.asset_type), None)
             if basket is None or not basket["symbols"]:
@@ -353,14 +347,16 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
                 raise HTTPException(400, f"{body.universe} listesinin endeksi tanımlı değil.")
             symbols, universe_name = [index], f"{body.universe} endeksi ({index})"
         else:
-            symbols, universe_name = universe_symbols(body.universe), body.universe
+            members = universe(body.universe)
+            symbols, universe_name = [s for s in members.symbols if s not in members.former], body.universe
+            former = members.former if members.index else None
         try:
             if body.source == "parametre":
                 proposer = ParamGridProposer(codes)
             elif body.source == "kendi":
                 proposer = OwnCodeProposer(codes)
             elif body.source == "sablon":
-                proposer = TemplateProposer(store.tried_codes(results_db, symbols, "sablon"))
+                proposer = TemplateProposer(store.tried_codes(results_db, symbols, "sablon", former))
             else:
                 proposer = factory(load_keys())
         except QuotaExhausted as exc:
@@ -371,10 +367,10 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
             if active["session"] is not None:
                 raise HTTPException(409, "Bir araştırma zaten çalışıyor; önce durdur ya da bitmesini bekle.")
             session_id = store.create_session(results_db, text, symbols, universe_name, budget, body.cost_bps,
-                                              assumptions=body.assumptions.model_dump(), source=body.source)
+                                              assumptions=body.assumptions.model_dump(), source=body.source, former=former)
             stop = threading.Event()
             per_request = body.per_request if body.source == "gemini" else BATCH  # G-903: yalnız modelin ayarı
-            thread = threading.Thread(target=background, args=(session_id, symbols, proposer, stop, per_request), daemon=True)
+            thread = threading.Thread(target=background, args=(session_id, symbols + (former or []), proposer, stop, per_request), daemon=True)
             active.update(session=session_id, stop=stop, thread=thread)
             proposers[session_id] = proposer
             thread.start()
@@ -426,7 +422,7 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
             raise HTTPException(404, str(exc)) from None
         if candidate["final"] is not None:
             raise HTTPException(400, "Final dönemi bu aday için zaten açıldı; her aday için bir kez açılır.")
-        frames, _ = load_frames(session["universe"])
+        frames, _ = load_frames(session_universe(session).symbols)
         if not frames:
             raise HTTPException(502, "Evrendeki sembollerin verisi yüklenemedi.")
         boundary = final_boundary(frames).date().isoformat()

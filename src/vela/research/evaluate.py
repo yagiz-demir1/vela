@@ -6,6 +6,8 @@ Motor `run_portfolio` (ağırlık t kapanışında belirlenir, t+1 getirisine uy
 G-121: `cash_returns` verilirse boşta kalan pay faiz kazanır; Sharpe `risk_free`'ye (yoksa `cash_returns`'e) göre ölçülür.
 """
 
+from typing import Callable
+
 import numpy as np
 import pandas as pd
 
@@ -18,6 +20,18 @@ from vela.validation.walkforward import walk_forward_splits
 TRAIN_YEARS = 3
 TEST_YEARS = 1
 COST_MULTIPLIER = 2
+
+
+# G-1032: sembol o günlerde listenin üyesi miydi (endeks listelerinde): (sembol, tarihler) → günlük mantıksal değerler
+Member = Callable[[str, pd.DatetimeIndex], pd.Series]
+
+
+def members_only(closes: pd.DataFrame, member: Member | None) -> pd.DataFrame:
+    """Ağırlıkların dağıtılacağı fiyatlar: üye olmadığı günlerde sembol yok sayılır (ne payda ne al-tut'ta)."""
+    if member is None:
+        return closes
+    return closes.where(pd.DataFrame({symbol: np.asarray(member(symbol, closes.index), dtype=bool)
+                                      for symbol in closes.columns}, index=closes.index))
 
 
 def portfolio_weights(closes: pd.DataFrame, positions: dict[str, pd.Series]) -> pd.DataFrame:
@@ -124,7 +138,7 @@ def _period_return(equity: pd.Series, dates: pd.DatetimeIndex) -> float:
 def evaluate_candidate(
     frames: dict[str, pd.DataFrame], positions: dict[str, pd.Series], cost_bps: "float | dict[str, float]",
     cash_returns: pd.Series | None = None, risk_free: pd.Series | None = None,
-    steps: "dict[str, pd.DataFrame] | None" = None
+    steps: "dict[str, pd.DataFrame] | None" = None, member: Member | None = None
 ) -> dict:
     """Adayın evrendeki sonucu (JSON'a hazır).
 
@@ -136,10 +150,12 @@ def evaluate_candidate(
     `steps` (G-970): günü iki adıma bölünmüş fiyatlar (`sessions.half_days`); verilirse `positions` bu adımlardadır,
     strateji adımlarda ölçülür ve günlüğe indirilir, al-tut günlük kapanışlarda kalır. `cost` ayrıca maliyetsiz
     getiriyi taşır (`free_return`).
+    `member` (G-1032): endeks listesinde üyelik; ağırlık ve al-tut her gün sadece o günün üyelerine dağıtılır.
     """
     closes = align_closes({symbol: frames[symbol] for symbol in frames})
     traded = closes if steps is None else align_closes(steps)
-    weights = portfolio_weights(traded, positions)
+    weights = portfolio_weights(members_only(traded, member), positions)
+    held = equal_weight(members_only(closes, member))  # al-tut
 
     def strategy_run(cost, held: pd.DataFrame = weights) -> pd.DataFrame:
         if steps is None:
@@ -149,7 +165,7 @@ def evaluate_candidate(
 
     sr_base = risk_free if risk_free is not None else cash_returns
     strategy = strategy_run(cost_bps)
-    benchmark = run_portfolio(closes, equal_weight(closes), cost_bps=cost_bps, cash_returns=cash_returns)
+    benchmark = run_portfolio(closes, held, cost_bps=cost_bps, cash_returns=cash_returns)
 
     metrics = {key: finite_or_none(value) for key, value in equity_metrics(strategy["equity"], cash_returns=sr_base).items()}
     metrics["trades"] = int(sum(trade_count(series) for series in positions.values()))
@@ -183,7 +199,7 @@ def evaluate_candidate(
     else:
         double, shown, shown_double = COST_MULTIPLIER * cost_bps, cost_bps, COST_MULTIPLIER * cost_bps
     strategy_double = equity_metrics(strategy_run(double)["equity"], cash_returns=sr_base)["total_return"]
-    benchmark_double = equity_metrics(run_portfolio(closes, equal_weight(closes), cost_bps=double, cash_returns=cash_returns)["equity"], cash_returns=sr_base)[
+    benchmark_double = equity_metrics(run_portfolio(closes, held, cost_bps=double, cash_returns=cash_returns)["equity"], cash_returns=sr_base)[
         "total_return"]
     cost = {"cost_bps": shown, "double_cost_bps": shown_double,
             "excess": finite_or_none(metrics["total_return"] - bench["total_return"]),

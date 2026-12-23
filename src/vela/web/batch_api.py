@@ -17,12 +17,11 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from vela.data import membership
 from vela.data.symbols import display_name
 from vela.engine.backtest import run_backtest, run_buy_and_hold
 from vela.metrics import equity_metrics, finite_or_none, trade_count
 from vela.engine.portfolio import align_closes, run_portfolio
-from vela.research.evaluate import evaluate_candidate, portfolio_weights
+from vela.research.evaluate import Member, evaluate_candidate, members_only, portfolio_weights
 from vela.results.db import count_trials, log_trials
 from vela.strategies.sandbox import check_code, run_strategy_code_many
 from vela.ui.saved_strategies import MAX_CODE
@@ -31,7 +30,7 @@ from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, eff
 from vela.web.history_api import remember
 from vela.web.portfolio_measure import lag_for_execution, portfolio_cash, portfolio_currencies
 from vela.web.real_returns import inflation_between, real_return
-from vela.web.universe import Universe, load_development, lookahead_found, survivorship_text, universe
+from vela.web.universe import Universe, load_development, lookahead_found, member_notes, universe
 from vela.web.risk_settings import RiskSettings, limit_drawdown, risk_notes, risk_summary, sized_positions, stored_assumptions
 import vela.data.fundamentals_pit as fundamentals_pit
 from vela.validation.cross_symbol import summarize as cross_summary
@@ -159,21 +158,14 @@ def measure_symbols(body: StrategyBatch, development: dict[str, pd.DataFrame], p
 def row_notes(body: StrategyBatch, done: _Measured, members: Universe, development: dict[str, pd.DataFrame]
               ) -> tuple[list[str], str | None]:
     """Sembol satırlarının notları ve hayatta kalma uyarısı (G-360: sayfada ayrı kutuda gösterilir)."""
-    notes, survivorship = [], None
+    notes = []
     if done.late_fx:
         fx_names = ", ".join(sorted({name for name, _ in done.late_fx}))
         latest = max(day for _, day in done.late_fx).date().isoformat()
         notes.append(f"{body.assumptions.currency} ölçümü {len(done.late_fx)} sembolde kurun başladığı günden başladı "
                      f"({fx_names}; en geç {latest}); önceki günler çevrilemez.")
-    if members.index is not None:
-        tested_former = [row["symbol"] for row in done.rows if row["symbol"] in members.former]
-        if tested_former:
-            notes.append(f"{len(tested_former)} eski üye teste girdi; sadece endekste oldukları günlerde pozisyon "
-                         f"alabildiler ({', '.join(tested_former[:5])}{'…' if len(tested_former) > 5 else ''}).")
-        first_day = min(frame.index[0] for frame in development.values())
-        if (text := survivorship_text(body.universe, first_day, members.events, development, members.current)):
-            notes.append(text)
-            survivorship = text
+    found, survivorship = member_notes(members, [row["symbol"] for row in done.rows], development)
+    notes += found
     if done.blocked:
         notes.append(f"BIST hisselerinde açığa satış bireysel yatırımcıya kapalı sayıldı: {len(done.blocked)} sembolde "
                      "kısa pozisyon nakitte beklendi.")
@@ -193,10 +185,11 @@ def row_notes(body: StrategyBatch, done: _Measured, members: Universe, developme
 
 def portfolio_summary(body: StrategyBatch, done: _Measured, positions: dict[str, pd.Series],
                       raw_positions: dict[str, pd.Series], development: dict[str, pd.DataFrame],
-                      read_daily: Callable[[str], pd.DataFrame], notes: list[str]):
+                      read_daily: Callable[[str], pd.DataFrame], notes: list[str], member: Member | None = None):
     """Eşit ağırlıklı portföy özeti (G-123: araştırmayla ortak hesap, `portfolio_measure`): (sonuç, durma günü,
     sınırsız sonuç). Kapanış fiyatıyla; ertesi gün açılışı seçiliyse pozisyonlar bir gün geciktirilir; boştaki para
-    faiz kazanır, Sharpe ölçüm parasının faizine göre. Notlar `notes`'a eklenir."""
+    faiz kazanır, Sharpe ölçüm parasının faizine göre. `member` (G-1032): endeks listesinde pay da al-tut da sadece o
+    günün üyelerine dağıtılır. Notlar `notes`'a eklenir."""
     portfolio_positions, lag_notes = lag_for_execution(positions, body.assumptions)
     notes += lag_notes
     if body.assumptions.currency != "local":
@@ -208,7 +201,8 @@ def portfolio_summary(body: StrategyBatch, done: _Measured, positions: dict[str,
     costs = portfolio_cost(done.frames, body.cost_bps, body.assumptions, read_daily, development)  # 07.12
 
     def portfolio_result(chosen: dict[str, pd.Series]) -> dict:
-        return evaluate_candidate(done.frames, chosen, costs, cash_returns=cash_returns, risk_free=risk_free)
+        return evaluate_candidate(done.frames, chosen, costs, cash_returns=cash_returns, risk_free=risk_free,
+                                  member=member)
 
     portfolio = portfolio_result(portfolio_positions)
     halted, without = None, None
@@ -219,7 +213,7 @@ def portfolio_summary(body: StrategyBatch, done: _Measured, positions: dict[str,
         def portfolio_equity(weights: pd.DataFrame) -> pd.Series:
             return run_portfolio(closes, weights, cost_bps=costs, cash_returns=cash_returns)["equity"]
 
-        weights = portfolio_weights(closes, portfolio_positions)
+        weights = portfolio_weights(members_only(closes, member), portfolio_positions)
         _, _, halted = limit_drawdown(weights, portfolio_equity, body.risk)
         if halted is not None:
             portfolio_positions = {symbol: series.where(series.index < halted, 0.0)
@@ -271,11 +265,9 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         positions = result["positions"]
         if not positions:
             raise HTTPException(400, "Strateji hiçbir sembolde çalışmadı.")
-        if members.index is not None:
+        if members.member is not None:
             for symbol, series in list(positions.items()):
-                mask = membership.member_mask(body.universe, symbol, series.index,
-                                              current=symbol in members.current, events=members.events)
-                positions[symbol] = series.where(mask.to_numpy(), 0.0)
+                positions[symbol] = series.where(members.member(symbol, series.index).to_numpy(), 0.0)
         # Risk kuralları: zarar kes ve işlem başına risk her sembolde kendi yerel mumlarıyla (engine/risk.py).
         raw_positions = dict(positions)
         risk_info = {"trades": 0, "stops": 0, "sizes": []}
@@ -304,7 +296,7 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         } for row in rows])
 
         portfolio, halted, without = portfolio_summary(body, done, positions, raw_positions, development, read_daily,
-                                                       notes)
+                                                       notes, members.member)
         portfolio_currency = portfolio_currencies(done.frames, body.assumptions)[1]
         portfolio_info, portfolio_real_note = inflation_between(portfolio["first_date"], portfolio["last_date"],
                                                                 portfolio_currency)

@@ -102,7 +102,8 @@ def client(tmp_path, monkeypatch):
                 "lookahead": {s: lookahead_dates(strategy, frames[s]) for s in list(frames)[:1]}}
 
     app = create_app(source=lambda ticker, start, end: frame(ticker), store_root=tmp_path / "depo",
-                     results_db=tmp_path / "sonuc.sqlite", research_runner=runner)
+                     results_db=tmp_path / "sonuc.sqlite", research_runner=runner,
+                     research_proposer=lambda keys: OneIdea())
     return TestClient(app, base_url=BASE)
 
 
@@ -137,6 +138,95 @@ def test_user_list_has_no_membership_rule(client, tmp_path, monkeypatch):
     assert result["rows"][0]["total_return"] == pytest.approx(close.iloc[-1] / close.iloc[0] - 1, rel=1e-9)
     assert not any("hayatta kalma" in note for note in result["notes"])
     assert result.get("survivorship") is None
+
+
+# --- G-1032: araştırma oturumu ve al-tut da o günün üyeleriyle ----------------------------------------------------
+
+
+def test_weights_and_benchmark_follow_the_members_of_the_day():
+    from vela.research.evaluate import evaluate_candidate
+
+    days = pd.bdate_range("2020-01-01", periods=9)
+    frames = {"A": pd.DataFrame({"close": np.linspace(100, 108, 9)}, index=days),
+              "GIREN": pd.DataFrame({"close": 100 * 2.0 ** np.arange(9)}, index=days),   # girmeden önce çok yükseldi
+              "BATAN": pd.DataFrame({"close": [100.0, 90, 80]}, index=days[:3])}          # fiyatı bitti, sonra çıktı
+    inside = {"A": np.ones(9, bool), "GIREN": days >= days[6], "BATAN": days < days[4]}
+    positions = {name: pd.Series(1.0, index=frame.index) for name, frame in frames.items()}
+    result = evaluate_candidate(frames, positions, 0.0, member=lambda name, dates: pd.Series(
+        inside[name][days.get_indexer(dates)], index=dates))
+    a, b = (frames[name]["close"].reindex(days).ffill().pct_change().fillna(0) for name in ("A", "BATAN"))
+    giren = frames["GIREN"]["close"].pct_change().fillna(0)
+    expected = pd.concat([(a + b)[1:5] / 2, a[5:7], (a + giren)[7:] / 2])
+    assert result["benchmark"]["total_return"] == pytest.approx((1 + expected).prod() - 1)
+    assert result["metrics"]["total_return"] == pytest.approx(result["benchmark"]["total_return"])
+
+
+class OneIdea:
+    model, usage = "sahte", {}
+
+    def propose(self, request, history, count):
+        return [] if history else [ALWAYS]
+
+
+def research_on(client, name):
+    import time
+    started = client.post("/api/research/start", json={"request": "x", "universe": name, "budget": 1, "cost_bps": 0},
+                          headers=OWN)
+    assert started.status_code == 200, started.text
+    for _ in range(600):
+        data = client.get(f"/api/research/{started.json()['session_id']}").json()
+        if data["session"]["status"] != "calisiyor":
+            assert data["session"]["status"] == "bitti", data["session"]["message"]
+            return data
+        time.sleep(0.05)
+    raise AssertionError("Araştırma bitmedi")
+
+
+def test_research_on_an_index_list_uses_the_members_of_the_day(client):
+    data = research_on(client, "BIST30")
+    session, result = data["session"], data["candidates"][0]["result"]
+    assert session["former"] == ["BINHO.IS"] and "BINHO.IS" not in session["universe"]  # keşif listesi bugünkü üyeler
+    assert any("1 eski üye teste girdi" in note for note in result["notes"])
+    assert any("hayatta kalma" in note for note in result["notes"])
+    batch = client.post("/api/strategy/batch", json={"code": ALWAYS, "universe": "BIST30", "cost_bps": 0},
+                        headers=OWN).json()["summary"]
+    assert result["metrics"]["total_return"] == pytest.approx(batch["portfolio"]["total_return"])
+    assert result["benchmark"]["total_return"] == pytest.approx(batch["benchmark"]["total_return"])
+    assert result["metrics"]["total_return"] == pytest.approx(result["benchmark"]["total_return"])  # hep içeride = al-tut
+    symbols = {row["symbol"]: row for row in result["details"]["symbols"]}
+    held = pd.Series(INDEX <= "2020-01-01", index=INDEX).sum()
+    assert symbols["BINHO.IS"]["days_held"] == held
+
+
+def test_universe_list_tells_which_lists_have_membership_history(client):
+    since = {row["name"]: row["history_since"] for row in client.get("/api/research/universes").json()}
+    assert since["DAX40"] == "2000-01-01" and since["SP500"] == "1996-01-02" and since["Emtia"] is None
+
+
+def test_strategy_mix_shares_the_sleeve_among_the_members_of_the_day(client):
+    result = client.post("/api/strategy/portfolio", json={"cost_bps": 0, "sleeves": [
+        {"code": ALWAYS, "universe": "BIST30"}, {"code": ALWAYS, "symbol": "AKBNK.IS"}]}, headers=OWN)
+    assert result.status_code == 200, result.text
+    batch = client.post("/api/strategy/batch", json={"code": ALWAYS, "universe": "BIST30", "cost_bps": 0},
+                        headers=OWN).json()["summary"]
+    sleeve = result.json()["sleeves"][0]
+    assert sleeve["metrics"]["total_return"] == pytest.approx(batch["portfolio"]["total_return"])
+    assert sleeve["benchmark"]["total_return"] == pytest.approx(batch["benchmark"]["total_return"])
+
+
+def test_sessions_before_the_rule_and_own_picks_keep_their_calculation(client, tmp_path):
+    from vela.research import store
+    from vela.web.universe import session_universe
+
+    db = str(tmp_path / "sonuc.sqlite")
+    old = store.get_session(db, store.create_session(db, "x", ["GARAN.IS"], "BIST30", 1, 0.0))
+    assert old["former"] is None and session_universe(old).member is None
+    assert session_universe({**old, "former": []}).member is not None
+    store.create_session(db, "x", ["GARAN.IS"], "BIST30", 1, 0.0, source="sablon", former=[])
+    session = store.list_sessions(db)[0]["id"]
+    store.add_candidate(db, session, "a", "kod", error="hata")
+    assert store.tried_codes(db, ["GARAN.IS"], "sablon", []) == {"kod"}
+    assert store.tried_codes(db, ["GARAN.IS"], "sablon") == set()
 
 
 # --- G-361/G-362: S&P 500 ve DAX geçmiş üyeliği --------------------------------------------------------------
