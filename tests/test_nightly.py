@@ -424,3 +424,24 @@ def test_new_days_still_arrive_when_the_early_years_cannot_be_downloaded():
     for source in (broken, FakeSource({"^GDAXI": full})):
         df, status, _ = nightly.update_symbol("^GDAXI", old, source, TODAY)
         assert status == "guncel" and df.index[-1] == pd.Timestamp("2026-12-08")
+
+
+def test_full_download_keeps_stored_last_days_the_source_did_not_return():
+    """G-1094: ^GDAXI ve ^NDX baştan indirilirken kaynak son günü vermedi, saklı gün de silindi (pakette 21.12'de bitti)."""
+    old = bars("2026-01-01", "2026-12-07")
+    rescaled = bars("2026-01-01", "2026-12-04")
+    rescaled[["open", "high", "low", "close"]] *= 0.5
+    df, status, _ = nightly.update_symbol("AAA", old, FakeSource({"AAA": rescaled}), TODAY)
+    assert status == "yeniden" and df.index.max() == pd.Timestamp("2026-12-07")
+    assert df.loc["2026-12-07", "close"] == old.loc["2026-12-07", "close"]  # saklı gün olduğu gibi
+    assert df.loc["2026-12-04", "close"] == rescaled.loc["2026-12-04", "close"]
+    assert df.index.is_unique and df.index.is_monotonic_increasing
+
+
+def test_full_download_does_not_keep_a_long_stored_tail():
+    """Kaynağın sildiği uzun dönem (5 günden fazla) geri eklenmez."""
+    old = bars("2026-01-01", "2026-12-07")
+    rescaled = bars("2026-01-01", "2026-11-27")
+    rescaled[["open", "high", "low", "close"]] *= 0.5
+    df, _, _ = nightly.update_symbol("AAA", old, FakeSource({"AAA": rescaled}), TODAY)
+    assert df.index.max() == pd.Timestamp("2026-11-27")

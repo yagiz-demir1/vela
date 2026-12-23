@@ -116,6 +116,9 @@ def _rescaled(old: pd.DataFrame, fresh: pd.DataFrame) -> bool:
     return bool((change > ADJUST_TOLERANCE).any())
 
 
+KEPT_TAIL_DAYS = 5  # baştan indirme en çok bu kadar saklı son günü korur; daha uzunu kaynağın sildiği bir dönemdir
+
+
 def update_symbol(symbol: str, old: pd.DataFrame, fetch: Fetch, today: pd.Timestamp) -> tuple[pd.DataFrame, str, str]:
     """(yeni tablo, durum, not). Durum: "yeni" (ilk indirme), "guncel" (son günler eklendi),
     "yeniden" (geçmiş değişmiş, baştan indirildi), "degismedi" (kaynakta yeni gün yok: işlem durmuş ya da
@@ -132,6 +135,11 @@ def update_symbol(symbol: str, old: pd.DataFrame, fetch: Fetch, today: pd.Timest
         if not old.empty and fresh.index.min() > old.index.min() + pd.Timedelta(days=SHORT_HISTORY_DAYS):
             return old, "hata", (f"tam indirme kısa döndü ({fresh.index.min():%Y-%m-%d} başlıyor, saklanan "
                                  f"{old.index.min():%Y-%m-%d}); eski geçmiş korundu")
+        # G-1094: kaynağın baştan indirmede vermediği saklı son günler korunur (^GDAXI ve ^NDX 22.12'yi böyle
+        # kaybetti). Düzeltme katsayısı geçmiş günlere uygulanır; kaynağın son gününden sonraki saklı günler etkilenmez.
+        tail = old[old.index > fresh.index.max()] if not old.empty else old
+        if len(tail) and len(tail) <= KEPT_TAIL_DAYS:
+            fresh = pd.concat([fresh, tail]).sort_index()
         return fresh, status, note
 
     old = own_days(symbol, _weekdays_only(old))  # 13.12 öncesi saklanan hafta sonu satırları da temizlenir
