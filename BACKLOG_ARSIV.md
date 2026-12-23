@@ -6790,7 +6790,7 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Kapsam dışı:** BIST 100'ün 2000 öncesi (Yahoo'da 1997, TL faizi 2002'den), finansal oranların geç başlaması, temettülü endeksler.
 
-**Örnek:** Test 02.01.1995'te, işsizlik verisi 2005'te başlıyorsa: "Eksik veri: İşsizlik oranı – Türkiye … gününde başlıyor".
+**Örnek:** Test 02.01.1995'te, işsizlik verisi 2005'te başlıyorsa: "Eksik veri: İşsizlik oranı – Türkiye serisi … gününde başlıyor".
 
 ## [x] G-1037: Atölyede isteğe bağlı başlangıç günü
 

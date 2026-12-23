@@ -39,9 +39,9 @@ def late_notes(late: dict[str, str | None] | None, start: pd.Timestamp | str) ->
     notes = []
     for name, day in sorted((late or {}).items()):
         if day is None:
-            notes.append(f"{PREFIX} {name} için bu dönemde veri yok; ona bağlı sinyal oluşmaz, strateji nakitte kalabilir.")
+            notes.append(f"{PREFIX} {name} serisi için bu dönemde veri yok; ona bağlı sinyal oluşmaz, strateji nakitte kalabilir.")
         elif pd.Timestamp(day) > first + pd.Timedelta(days=LATE_DAYS):
-            notes.append(f"{PREFIX} {name} {pd.Timestamp(day):%d.%m.%Y} gününde başlıyor, test {first:%d.%m.%Y} gününde. "
+            notes.append(f"{PREFIX} {name} serisi {pd.Timestamp(day):%d.%m.%Y} gününde başlıyor, test {first:%d.%m.%Y} gününde. "
                          "Aradaki günlerde ona bağlı sinyal oluşmaz, strateji nakitte kalabilir. Başlangıç gününü daha "
                          "geç seçip yeniden test et.")
     return notes

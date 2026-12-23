@@ -4556,9 +4556,11 @@
     "{n} düşen": "{1} down",
     "{n} hissenin verisi alınamadı": "no data for {1} stocks",
     "Tabloların her birinde ilk {} satır gösterilir.": "Each table shows the first {1} rows.",
-    "Eksik veri: {} {} gününde başlıyor, test {} gününde. Aradaki günlerde ona bağlı sinyal oluşmaz, strateji nakitte kalabilir. Başlangıç gününü daha geç seçip yeniden test et.": "Missing data: {1} starts on {2}, the test on {3}. On the days in between, signals that depend on it do not occur and the strategy may stay in cash. Choose a later start day and test again.",
-    "Eksik veri: {} için bu dönemde veri yok; ona bağlı sinyal oluşmaz, strateji nakitte kalabilir.": "Missing data: no data for {1} in this period; signals that depend on it do not occur and the strategy may stay in cash.",
-    "{} {} gününde başlıyor, test {} gününde. Aradaki günlerde ona bağlı sinyal oluşmaz, strateji nakitte kalabilir. Başlangıç gününü daha geç seçip yeniden test et.": "{1} starts on {2}, the test on {3}. On the days in between, signals that depend on it do not occur and the strategy may stay in cash. Choose a later start day and test again.",
-    "{} için bu dönemde veri yok; ona bağlı sinyal oluşmaz, strateji nakitte kalabilir.": "no data for {1} in this period; signals that depend on it do not occur and the strategy may stay in cash."
+    "Eksik veri: {} serisi {} gününde başlıyor, test {} gününde. Aradaki günlerde ona bağlı sinyal oluşmaz, strateji nakitte kalabilir. Başlangıç gününü daha geç seçip yeniden test et.": "Missing data: {1} starts on {2}, the test on {3}. On the days in between, signals that depend on it do not occur and the strategy may stay in cash. Choose a later start day and test again.",
+    "{}: Eksik veri: {} serisi {} gününde başlıyor, test {} gününde. Aradaki günlerde ona bağlı sinyal oluşmaz, strateji nakitte kalabilir. Başlangıç gününü daha geç seçip yeniden test et.": "{1}: Missing data: {2} starts on {3}, the test on {4}. On the days in between, signals that depend on it do not occur and the strategy may stay in cash. Choose a later start day and test again.",
+    "Eksik veri: {} serisi için bu dönemde veri yok; ona bağlı sinyal oluşmaz, strateji nakitte kalabilir.": "Missing data: no data for {1} in this period; signals that depend on it do not occur and the strategy may stay in cash.",
+    "{}: Eksik veri: {} serisi için bu dönemde veri yok; ona bağlı sinyal oluşmaz, strateji nakitte kalabilir.": "{1}: Missing data: no data for {2} in this period; signals that depend on it do not occur and the strategy may stay in cash.",
+    "{} serisi {} gününde başlıyor, test {} gününde. Aradaki günlerde ona bağlı sinyal oluşmaz, strateji nakitte kalabilir. Başlangıç gününü daha geç seçip yeniden test et.": "{1} starts on {2}, the test on {3}. On the days in between, signals that depend on it do not occur and the strategy may stay in cash. Choose a later start day and test again.",
+    "{} serisi için bu dönemde veri yok; ona bağlı sinyal oluşmaz, strateji nakitte kalabilir.": "no data for {1} in this period; signals that depend on it do not occur and the strategy may stay in cash."
   }
 }

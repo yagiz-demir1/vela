@@ -198,7 +198,7 @@ def test_series_that_starts_late_is_shown_as_missing_data(app):
     app.page.fill("#strateji-kodu", LATE_CODE)
     run_test(app)
     boxes = app.page.locator("#strateji-notlar .uyari-kutusu").all_inner_texts()
-    assert any("Eksik veri: Politika faizi – Türkiye 15.01.2024 gününde başlıyor" in text for text in boxes), boxes
+    assert any("Eksik veri: Politika faizi – Türkiye serisi 15.01.2024 gününde başlıyor" in text for text in boxes), boxes
 
     open_research(app)
     source_button(app, "kendi").click()
@@ -209,5 +209,5 @@ def test_series_that_starts_late_is_shown_as_missing_data(app):
     app._wait("() => ['bitti', 'hata'].includes(document.getElementById('arastirma-durum').dataset.durum)",
               None, RESEARCH_TIMEOUT, "Kendi kodu bitmedi")
     status = app.page.inner_text("#arastirma-durum")
-    assert "Eksik veri" in status and "Politika faizi – Türkiye 15.01.2024 gününde başlıyor" in status
+    assert "Eksik veri" in status and "Politika faizi – Türkiye serisi 15.01.2024 gününde başlıyor" in status
     assert app.problems == []

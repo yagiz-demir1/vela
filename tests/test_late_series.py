@@ -69,8 +69,8 @@ def test_late_macro_series_is_reported(tmp_path, monkeypatch):
 def test_notes_compare_with_the_first_measured_day():
     late = {"S&P 500": "2000-01-04", "Politika faizi – ABD": None}
     missing, index = coverage.late_notes(late, "1995-01-02")
-    assert index.startswith("Eksik veri: S&P 500 04.01.2000 gününde başlıyor, test 02.01.1995 gününde.")
-    assert missing.startswith("Eksik veri: Politika faizi – ABD için bu dönemde veri yok")
+    assert index.startswith("Eksik veri: S&P 500 serisi 04.01.2000 gününde başlıyor, test 02.01.1995 gününde.")
+    assert missing.startswith("Eksik veri: Politika faizi – ABD serisi için bu dönemde veri yok")
     assert coverage.late_notes({"S&P 500": "2000-01-04"}, "1999-12-20") == []  # tatil payı
     assert coverage.late_notes({"S&P 500": "2000-01-04"}, "2001-01-01") == [] == coverage.late_notes(None, "2001-01-01")
 
