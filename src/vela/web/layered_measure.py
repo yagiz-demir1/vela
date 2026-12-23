@@ -81,7 +81,7 @@ def _option_notes(accounts: dict[str, Account], report: dict) -> list[str]:
                     for name in [source_name(symbol)] if name})
     source = (f"{', '.join(names)} (oynaklık endeksi) ile faizden" if names else "kodda verilen oynaklık ile faizden")
     notes = [f"Tahmini prim: ücretsiz geçmiş opsiyon fiyatı yok; prim {source} hesaplandı.",
-             "Prim tahmini S&P 500'ün gerçek opsiyon endeksleriyle karşılaştırıldı: uzun dönemde fark yılda 1 puanın altında, "
+             "Prim tahmini S&P 500'ün gerçek opsiyon endeksleriyle karşılaştırıldı: uzun dönemde fark yılda en çok yaklaşık 1 puan, "
              "tek ayda genelde 0,5–0,8 puan, sert düşüşte 2 puan ve üstü. Vade haftasının şansı sonucu yılda 1–3 puan oynatabilir."]
     if any(leg.kind == OPTION and leg.term > 45 for account in accounts.values() for leg in account.legs):
         notes.append("45 günden uzun vadeli opsiyonda prim tahmini daha zayıftır (oynaklık endeksleri 30 günlüktür).")
