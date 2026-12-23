@@ -4,7 +4,7 @@ import json
 
 import pandas as pd
 
-from vela.data import fundamentals_pit, share_counts
+from vela.data import fundamentals_pit
 
 
 def row(end, kind, basis, **values):
