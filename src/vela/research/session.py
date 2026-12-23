@@ -55,10 +55,23 @@ def _measure(evaluator: Callable, frames: dict, run: dict, positions: dict, cost
     return {**evaluator(frames, positions, cost_bps, timing=timing, history=history), "timing": timing}
 
 
+def _since(frames: dict[str, pd.DataFrame], positions: dict[str, pd.Series], day: str) -> tuple[dict, dict]:
+    """`day` ve sonrasının fiyatları ve pozisyonları; o günden sonra verisi olmayan sembol düşer."""
+    first = pd.Timestamp(day)
+    kept = {s: df[df.index >= first] for s, df in frames.items() if (df.index >= first).any()}
+    return kept, {s: positions[s].loc[kept[s].index] for s in kept if s in positions}
+
+
 def _evaluate_code(code: str, frames: dict, cost_bps: float, runner: Callable,
-                   evaluator: Callable = evaluate_candidate) -> tuple[str, dict]:
+                   evaluator: Callable = evaluate_candidate, start: str | None = None) -> tuple[str, dict]:
+    """Kod bütün `frames`'te çalışır; `start` (G-1037) verilirse sonuç o günden ölçülür, öncesi göstergeleri ısıtır."""
     run = runner(code, frames)
-    result = _measure(evaluator, frames, run, run["positions"], cost_bps, frames)
+    if start is None:
+        result = _measure(evaluator, frames, run, run["positions"], cost_bps, frames)
+    else:
+        measured, positions = _since(frames, run["positions"], start)
+        result = _measure(evaluator, measured, run, positions, cost_bps, frames)
+        result["warm_from"] = min(df.index[0] for df in frames.values()).date().isoformat()
     lookahead = sorted({pd.Timestamp(day).date().isoformat() for days in run["lookahead"].values() for day in days})
     # conversion_errors (G-123): ölçüm para birimine çevrilemeyen semboller; kodun hata verdikleriyle birlikte gösterilir.
     result.update({"params": run["params"], "direction": run["direction"], "lookahead": lookahead,
@@ -117,7 +130,7 @@ def run_session(db_path: str, session_id: int, proposer: Proposer, frames: dict[
                     return
                 attempts += 1
                 try:
-                    name, result = _evaluate_code(code, frames, cost_bps, runner, evaluator)
+                    name, result = _evaluate_code(code, frames, cost_bps, runner, evaluator, session["start_date"])
                 except ValueError as exc:  # derleme, kural ya da çalışma hatası: kaydedilir, sayılmaz
                     store.add_candidate(db_path, session_id, None, code, error=str(exc))
                     history.append(candidate_brief({"name": None, "code": code, "error": str(exc), "result": None}))
@@ -195,10 +208,9 @@ def final_test(db_path: str, candidate_id: int, frames: dict[str, pd.DataFrame],
     refuse_smoothed(candidate["code"])
     boundary = pd.Timestamp(cutoff)
     run = runner(candidate["code"], frames)
-    final_frames = {s: df[df.index >= boundary] for s, df in frames.items() if (df.index >= boundary).any()}
+    final_frames, positions = _since(frames, run["positions"], cutoff)
     if not final_frames:
         raise ValueError(f"Final döneminde ({cutoff} ve sonrası) veri yok.")
-    positions = {s: run["positions"][s].loc[final_frames[s].index] for s in final_frames if s in run["positions"]}
     session = store.get_session(db_path, candidate["session_id"])
     result = _measure(evaluator, final_frames, run, positions, session["cost_bps"], frames)  # geliştirme dönemiyle aynı varsayımlar (G-123)
     result["symbol_errors"] = {**run["errors"], **result.pop("conversion_errors", {})}

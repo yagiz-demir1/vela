@@ -48,8 +48,8 @@ def test_reads_recent_material_filings_of_followed_companies():
     assert titles == ["AAPL 8-K: Faaliyet sonuçları (2.02); Mali tablolar ve ekler (9.01)",
                       "AAPL 10-Q: Çeyrek raporu", "ASML 6-K: Yabancı şirket duyurusu"]
     assert items[0]["url"] == "https://www.sec.gov/Archives/edgar/data/320193/000032019326000101/aapl-8k.htm"
-    # SEC'in kabul zamanı New York saatidir (sondaki Z'ye rağmen): 16:30 EST = 21:30 UTC
-    assert items[0]["published_utc"] == "2026-11-28T21:30:05Z"
+    # G-1053: SEC'in kabul zamanı gerçekten UTC'dir (sondaki "Z"): New York saati sayılınca başlık 4–5 saat ileri kayıyordu
+    assert items[0]["published_utc"] == "2026-11-28T16:30:05Z"
     assert set(items[0]) == {"title", "url", "published_utc"}  # metin yok
     assert sum(url == sec_edgar.TICKERS_URL for url in calls) == 1  # şirket listesi bir kez
     assert not any("YOKBOYLE" in url for url in calls)  # SEC'te karşılığı olmayan sembol sorulmaz
@@ -108,3 +108,13 @@ def test_company_filings_are_candidates_only_for_that_companys_own_moves():
     assert [h["id"] for h in sharp.candidate_headlines(rows, start, end, column="close:AAPL")] == ["a", "b"]
     assert [h["id"] for h in sharp.candidate_headlines(rows, start, end, column="close:^GSPC")] == ["b"]
     assert [h["id"] for h in sharp.candidate_headlines(rows, start, end)] == ["a", "b"]  # sütun verilmezse süzme yok
+
+
+def test_wrongly_timed_rows_older_than_the_lookback_are_read_again_for_a_while():
+    """G-1053: 30 günü dolan eski satırlar da düzelsin diye, belirli bir tarihe kadar ilk okunan bildirimlere dönülür."""
+    def days(today):
+        items = sec_edgar.read(_fetch([]), tickers=["AAPL"], today=pd.Timestamp(today))
+        return [item["published_utc"][:10] for item in items]
+
+    assert days("2027-01-10") == ["2026-11-28"]  # 30 günden eski ama ilk okumadan (22.11 sonrası): yeniden okunur
+    assert days("2027-01-23") == []  # süre bitti: yine sadece son 30 gün

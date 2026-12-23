@@ -25,6 +25,11 @@ globalThis.Deno = {
 };
 globalThis.fetch = async (url, options) => {
   calls.push({ url, headers: options.headers });
+  if (url.startsWith("https://proje.example/rest/")) {
+    const own = url.endsWith("/uyeler?select=onayli&kullanici=eq.u1") && options.headers.Authorization === "Bearer iyi";
+    if (!own || setup.approvalFails) return new Response("{}", { status: 500 });
+    return new Response(JSON.stringify(setup.members ?? [{ onayli: true }]));
+  }
   if (url.startsWith("https://proje.example/")) {
     const ok = options.headers.Authorization === "Bearer iyi" && options.headers.apikey === "acik";
     return new Response(ok ? '{"id": "u1"}' : "{}", { status: ok ? 200 : 403 });
@@ -75,6 +80,14 @@ def test_nobody_reads_without_a_valid_sign_in(run):
     answers, github = run(ask(LISTING, token=None), ask(LISTING, token="eski"))
     assert [status for status, _ in answers] == [401, 401]
     assert github == []  # depoya hiç gidilmedi
+
+
+@pytest.mark.parametrize(("setup", "expected"), [
+    ({"members": [{"onayli": False}]}, [403, {"code": "onay_yok"}]), ({"members": []}, [403, {"code": "onay_yok"}]),
+    ({"members": [{"onayli": "true"}]}, [403, {"code": "onay_yok"}]), ({"approvalFails": True}, [502, {"code": "depo"}])])
+def test_account_that_is_not_approved_gets_nothing(run, setup, expected):
+    answers, github = run(ask(LISTING), ask("releases/assets/5"), ask("contents/haberler.csv?ref=kayit/haberler"), **setup)
+    assert answers == [expected] * 3 and github == []
 
 
 def test_only_the_files_the_program_needs_can_be_asked_for(run):

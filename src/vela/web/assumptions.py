@@ -26,7 +26,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from vela.data.cash import cash_series
 from vela.data.rates import currency_of
-from vela.data.symbols import get_symbol
+from vela.data.symbols import earns_short_interest, get_symbol
 from vela.engine.sessions import TIMING_TEXTS, half_days, usable_opens
 from vela.engine.market_rules import (cost_profile, describe_cost, liquidity_slippage, restrict_price_limits,
                                      restrict_shorts, trade_cost_bps, uses_liquidity)
@@ -71,7 +71,8 @@ def describe_for_model(assumptions: Assumptions, cost_bps: float) -> str:
         lines.append("- İşlem zamanı: sinyal günün kapanışında işlem yapılır.")
     if assumptions.cash == "rate":
         lines.append("- Boştaki para: piyasada olmayan para politika faizini kazanır (TRY'de yüksek) ve Sharpe faizin "
-                     "üstündeki getiriye göre ölçülür. Sürekli piyasada kalan strateji bu faizi kaçırır.")
+                     "üstündeki getiriye göre ölçülür. Sürekli piyasada kalan strateji bu faizi kaçırır. Endeks ve "
+                     "emtiada açığa satış vadeliyle yapılmış sayılır: açıkken faizin iki katı kazanılır.")
     else:
         lines.append("- Boştaki para: getiri kazanmaz; Sharpe faiz düşülmeden ölçülür.")
     if assumptions.currency != "local":
@@ -349,8 +350,25 @@ def measured(prices: pd.DataFrame, symbol: str, assumptions: Assumptions,
     if assumptions.cash == "rate":
         cash = cash_series(prices.index, symbol_currency(symbol), target, usd_per_unit=rate)
         options["cash_returns"], risk_free = cash["idle"], cash["risk_free"]
+        options["short_interest"] = earns_short_interest(symbol)  # G-1038
         notes += cash["notes"]
     return Measure(close, options, risk_free, notes)
+
+
+TOTAL_RETURN_INDEXES = {"^GDAXI", "^MDAXI"}  # temettüyü içeren endeksler; öbürleri sadece fiyat
+
+
+def short_interest_notes(positions: dict[str, pd.Series], assumptions: Assumptions) -> list[str]:
+    """G-1038: açığa satışı vadeliyle yapılmış sayılan sembol varsa sonucun notları (faiz kapalıysa yok)."""
+    if assumptions.cash != "rate":
+        return []
+    shorted = [symbol for symbol, series in positions.items() if earns_short_interest(symbol) and (series < 0).any()]
+    if not shorted:
+        return []
+    notes = ["Endeks ve emtiada açığa satış vadeliyle yapılmış sayıldı: teminat ve satış tutarı da faiz kazandı."]
+    if any(get_symbol(symbol)["asset_class"] == "endeks" and symbol not in TOTAL_RETURN_INDEXES for symbol in shorted):
+        notes.append("Fiyat endeksinde temettü hesapta yok: açığa satış yılda yaklaşık temettü oranı kadar olduğundan iyi görünür.")
+    return notes
 
 
 def cost_free_note(free: float, paid: float) -> str:
