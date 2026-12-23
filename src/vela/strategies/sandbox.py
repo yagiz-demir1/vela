@@ -240,7 +240,7 @@ def run_strategy_code(
     if not live:
         refuse_smoothed(code)
 
-    prices, loader = _with_companions(code, {symbol: prices}, read_daily)
+    prices, loader = _with_companions(code, {symbol: prices}, read_daily, fresh=live)
     if loader is not None:  # sektördeki 30 hissenin 25 yıllık kapanışları 1024 MB'a sığmaz
         memory_mb = max(memory_mb, COMPANION_MEMORY_MB)
     msg = _run_in_subprocess(_worker, (code, prices[symbol], params, memory_mb, loader), timeout)
