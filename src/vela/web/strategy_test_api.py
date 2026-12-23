@@ -18,7 +18,7 @@ from pydantic import BaseModel
 import vela.data.fundamentals_pit as fundamentals_pit
 from vela.engine.backtest import run_backtest
 from vela.engine.sessions import TIMINGS, daily_result, day_trades, held_days, spread_cash
-from vela.metrics import equity_metrics, finite_or_none, hit_rate, trade_count
+from vela.metrics import equity_metrics, finite_or_none, hit_rate, sharpe, trade_count
 from vela.metrics.trades import best_trades_report
 from vela.results import history as results_history
 from vela.results.db import count_trials, log_trial
@@ -86,11 +86,16 @@ PERIOD_NAMES = {"gelistirme": "geliştirme", "final": "final"}
 FINAL_LOOK_LIMIT = 10
 
 
-def sharpe_summary(equity: pd.Series, benchmark: pd.Series, deposit: bool = False) -> dict | None:
+def sharpe_summary(equity: pd.Series, benchmark: pd.Series, deposit: bool = False,
+                   cash_returns: pd.Series | None = None) -> dict | None:
     """Strateji ve karşılaştırma günlük getirilerinin Sharpe farkı testi (G-061); 30 günden kısa veride None.
 
     `deposit`: karşılaştırma mevduat faizi. Onun Sharpe'ı tanım gereği 0'dır (kendi faizine göre); test stratejinin
     faizin üstündeki getirisinin Sharpe'ının 0'dan farkıdır (ham faiz serisinin Sharpe'ı 15–20 çıkar, inceleme 11.12).
+
+    `cash_returns` (G-1095): ekrandaki Sharpe faize göre hesaplanıyorsa test de faizin üstündeki getirilerle yapılır ve
+    fark ekrandaki iki Sharpe'ın farkıdır. Ham getiriyle yapılınca TL'de işaret bile ters çıkıyordu (XU100: strateji
+    0,225 < al-tut 0,250, kart +0,143).
     """
     strategy_returns = equity.pct_change().iloc[1:].fillna(0.0)  # sermaye bittiyse (0 / 0) getiri 0
     benchmark_returns = benchmark.pct_change().dropna()
@@ -98,8 +103,12 @@ def sharpe_summary(equity: pd.Series, benchmark: pd.Series, deposit: bool = Fals
         return None
     if deposit:
         test = sharpe_excess_test(strategy_returns, benchmark_returns)
-    else:
+    elif cash_returns is None:
         test = sharpe_diff_test(strategy_returns, benchmark_returns)
+    else:
+        cash = cash_returns.reindex(strategy_returns.index).fillna(0.0)
+        test = sharpe_diff_test(strategy_returns - cash, benchmark_returns - cash.reindex(benchmark_returns.index).fillna(0.0))
+        test = {**test, "diff": sharpe(equity, cash_returns=cash_returns) - sharpe(benchmark, cash_returns=cash_returns)}
     return {"diff": finite_or_none(test["diff"]), "p_value": finite_or_none(test["p_value"])}
 
 
@@ -396,7 +405,7 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
             "cutoff": period_boundary(cutoff, final),
             "range": {"start": body.start.isoformat() if body.start else None,  # G-395: kullanıcının seçtiği aralık
                       "end": body.end.isoformat() if body.end else None},
-            "sharpe_test": sharpe_summary(equity, benchmark, deposit),
+            "sharpe_test": sharpe_summary(equity, benchmark, deposit, risk_free),
             "assumptions": chosen_assumptions.model_dump(),
             "cost_bps": shown_cost(cost_bps),  # kullanılan maliyet (hacme göreyse dönemin ortalaması); (piyasaya göre seçiliyse profilin değeri)
             "notes": notes,

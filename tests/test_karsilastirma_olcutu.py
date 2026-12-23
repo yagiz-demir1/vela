@@ -115,3 +115,23 @@ def test_fx_pair_measured_in_a_third_currency_is_not_constant(make):
     assert response.status_code == 200, response.text
     usd = run(make(), symbol="EURUSD=X", currency="EUR")  # USD parası EUR'ya: EURUSD × 1/EURUSD = 1 → hata kalır
     assert usd.status_code == 400 and "sabit 1" in usd.json()["detail"]
+
+
+def test_sharpe_card_tests_the_sharpes_shown_on_screen():
+    """G-1095: ekrandaki Sharpe faize göre; kart ham getirinin farkını gösteriyordu (TL'de işaret ters çıkıyordu)."""
+    import numpy as np
+    import pandas as pd
+
+    from vela.metrics import sharpe
+    from vela.web.strategy_test_api import sharpe_summary
+
+    days = pd.bdate_range("2020-01-01", periods=600)
+    wave = np.where(np.arange(600) % 2 == 0, 1.0, -1.0)  # ortalaması tam belli, örnekleme gürültüsü yok
+    cash = pd.Series(0.40 / 252, index=days)  # yüksek faiz (TL)
+    strategy = pd.Series(np.cumprod(1 + 0.0017 + 0.006 * wave), index=days)  # sakin, getirisi faize yakın
+    hold = pd.Series(np.cumprod(1 + 0.0026 + 0.02 * wave), index=days)
+    shown = sharpe(strategy, cash_returns=cash) - sharpe(hold, cash_returns=cash)
+    raw = sharpe_summary(strategy, hold)["diff"]
+    got = sharpe_summary(strategy, hold, cash_returns=cash)
+    assert got["diff"] == pytest.approx(shown) and 0 <= got["p_value"] <= 1
+    assert raw > 0 > shown  # ham getiriyle kart "+" derdi, ekrandaki Sharpe'lar tersini söylüyor
