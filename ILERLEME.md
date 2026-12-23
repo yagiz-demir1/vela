@@ -621,3 +621,4 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
 - 2026-12-23 · G-1030 OECD güven serileri testte yasak · Geçmiş değerleri sonradan değişen 8 seri kod, formül ve kural stratejisinde hata verir; bunları kullanan eski adaylar "geleceğe bakıyor" sayılır. Grafikte kalırlar.
 - 2026-12-23 · G-1031 Eski yılların faizi · Boştaki para 1999'dan (TL 2002'den) beri politika faizini kazanır; önceden euroda 2014, dolarda 2008 öncesi 0 sayılıyordu.
 - 2026-12-23 · G-1040 Sayfa animasyonu ve butonlar · Alt sayfalar ve sekmeler ana ekran gibi gelerek açılır; butonlar üzerine gelince kalkar, basınca çöker; seçili butonun üzerine gelince koyulaşma hatası düzeldi.
+- 2026-12-23 · G-1061 Gün ortası fiyatı kapanış sayılmaz · Gün içinde inen mum piyasa kapanınca yeniden istenir; tam kapanış gelmeden sanal portföye yazılmaz, gece paketine girmez.

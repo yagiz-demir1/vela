@@ -49,7 +49,7 @@ import vela.data.fundamentals_pit as fundamentals_pit
 import vela.data.intraday as intraday
 import vela.indicators.builtin  # noqa: F401  (yerleşik göstergeler kayıt sistemine eklenir)
 from vela.data.explorer import explorer_tree
-from vela.data.loader import forget_latest_day
+from vela.data.loader import forget_latest_day, needs_final_close
 from vela.data.quality import clean_prices
 from vela.data.store import read_prices, resample_prices, store_path, update_store
 from vela.data.symbols import get_symbol, load_symbols
@@ -203,7 +203,9 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
 
     def is_fresh(symbol: str) -> bool:
         path = store_path(symbol, "1d", root=store_root)
-        return path.is_file() and time.time() - path.stat().st_mtime < REFRESH_AFTER.total_seconds()
+        if not path.is_file() or time.time() - path.stat().st_mtime >= REFRESH_AFTER.total_seconds():
+            return False
+        return not needs_final_close(symbol)  # G-1061: gün içinde inen mum piyasa kapanınca yenilenir
 
     def is_hourly_fresh(symbol: str) -> bool:
         path = store_path(symbol, "1h", root=store_root)

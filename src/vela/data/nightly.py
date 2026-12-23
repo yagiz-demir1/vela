@@ -22,6 +22,9 @@ Kurallar:
 - Düzeltilmiş fiyatlar her temettü ve bölünmede geriye doğru değişir: son günlerle birlikte önceki
   `OVERLAP_DAYS` gün de indirilir; ortak günlerin kapanışı değişmişse sembolün bütün geçmişi yeniden indirilir.
   Saklanan son gün karşılaştırılmaz (vadeli işlemler gece de işlem görür; o gün kaynakta bitmemiş olabilir).
+- Piyasası henüz kapanmamış gün saklanmaz ve pakete girmez (G-1061): Yahoo gün içinde o anki fiyatı "kapanış" diye
+  verir, akşam satırı boş verirse eldeki yarım mum kalıyordu (22.12: 100 BIST hissesinin 94'ü). Kapanınca sonraki
+  çalışma ekler; o arada program paketten sonraki günleri zaten kaynaktan ister.
 - Hafta sonu tarihli satır cumaya taşınır, cuma zaten varsa atılır (`_weekdays_only`, G-790); saklananlar da.
 - Listeden çıkan sembol dosyadan da çıkar (endeksten çıkan hisseler listede kaldığı için bu sadece silinen satırdır).
 """
@@ -34,11 +37,12 @@ import sys
 from collections import Counter
 from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pandas as pd
 
-from vela.data import old_prices, pack
+from vela.data import market_close, old_prices, pack
 from vela.data.loader import own_days
 from vela.data.atomic import atomic_write_text, atomic_write_with
 from vela.data.quality import clean_prices
@@ -149,6 +153,13 @@ def update_symbol(symbol: str, old: pd.DataFrame, fetch: Fetch, today: pd.Timest
     return combined, "guncel", ""
 
 
+def _closed_days(symbol: str, df: pd.DataFrame, now: datetime) -> pd.DataFrame:
+    """Sondaki bitmemiş günler (piyasası `now` anında kapanmamış) olmadan tablo (G-1061)."""
+    while len(df) and not market_close.is_final(symbol, df.index[-1], now):
+        df = df.iloc[:-1]
+    return df
+
+
 def _has_raw(df: pd.DataFrame) -> bool:
     return RAW_CLOSE in df.columns and bool(df[RAW_CLOSE].notna().any())
 
@@ -205,18 +216,24 @@ def _symbol_summary(df: pd.DataFrame, status: str, note: str, today: pd.Timestam
 
 
 def run(out_dir: str | Path, symbols: Iterable[str], fetch: Fetch | None = None,
-        today: pd.Timestamp | None = None, workers: int = WORKERS) -> dict:
-    """Klasördeki fiyat dosyasını günceller, özeti yazar ve döndürür."""
+        today: pd.Timestamp | None = None, workers: int = WORKERS, now: datetime | None = None) -> dict:
+    """Klasördeki fiyat dosyasını günceller, özeti yazar ve döndürür. `now`: bitmemiş günü ayıran an; `today` elle
+    verilip `now` verilmezse o gün bitmiş sayılır (testler, geçmiş gün için çalıştırma)."""
     out_dir = Path(out_dir)
     fetch = fetch or _default_fetch
-    today = pd.Timestamp(today if today is not None else pd.Timestamp.now(tz="UTC").tz_localize(None)).normalize()
+    if now is None and today is None:
+        now = datetime.now(UTC)
+    if today is None and now is not None:
+        today = pd.Timestamp(now.astimezone(UTC).date())
+    today = pd.Timestamp(today).normalize()
     symbols = list(dict.fromkeys(symbols))
     if not symbols:  # sembol listesi okunamadı: saklanan dosyalara dokunulmaz
         return {"date": today.strftime("%Y-%m-%d"), "counts": {}, "failed": [], "stale": [], "symbols": {}}
     stored = read_prices(out_dir / PRICES_FILE, raw=True)
 
     def one(symbol: str):
-        return symbol, *update_symbol(symbol, stored.get(symbol, empty_prices()), fetch, today)
+        df, status, note = update_symbol(symbol, stored.get(symbol, empty_prices()), fetch, today)
+        return symbol, df if now is None else _closed_days(symbol, df, now), status, note
 
     with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
         results = list(pool.map(one, symbols))
