@@ -163,10 +163,23 @@ def write(pack_dir: str | Path, prices: dict[str, pd.DataFrame], today: pd.Times
     return manifest, written
 
 
-def read_symbol(pack_dir: str | Path, symbol: str) -> pd.DataFrame:
-    """Paketten tek sembol: düzeltilmiş OHLCV + `raw_close` (tarih indeksli); sembol yoksa boş tablo."""
+def price_years(pack_dir: str | Path) -> list[int]:
+    """Pakette fiyat dosyası olan yıllar (sıralı)."""
+    names = [Path(n).stem for n in read_manifest(pack_dir)["files"] if n.startswith("fiyat-")]
+    return sorted(int(name.removeprefix("fiyat-")) for name in names if name.removeprefix("fiyat-").isdigit())
+
+
+def read_symbol(pack_dir: str | Path, symbol: str, since: int | None = None) -> pd.DataFrame:
+    """Paketten tek sembol: düzeltilmiş OHLCV + `raw_close` (tarih indeksli); sembol yoksa boş tablo.
+
+    `since`: sadece bu yıl ve sonrasının dosyaları okunur (G-1081: son günler istenirken 27 yıl dosyasının hepsi
+    okunuyordu). Dönen günler bütün okumanın o yıllarıyla son basamağa kadar aynıdır: düzeltme çarpanı adımların
+    hepsinden bulunur, her gün kendi çarpanıyla çarpılır."""
     pack_dir = Path(pack_dir)
     names = sorted(n for n in read_manifest(pack_dir)["files"] if n.startswith("fiyat-"))
+    if since is not None:
+        names = [n for n in names if not Path(n).stem.removeprefix("fiyat-").isdigit()
+                 or int(Path(n).stem.removeprefix("fiyat-")) >= since]
     parts = []
     for name in names:
         path = pack_dir / name

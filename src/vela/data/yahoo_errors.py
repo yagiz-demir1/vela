@@ -16,6 +16,8 @@ from contextlib import contextmanager
 
 import pandas as pd
 
+from vela.data.turn import out_of_turn
+
 MESSAGES = {
     "network": "Yahoo'ya ulaşılamadı. İnternet bağlantısını kontrol edip yeniden deneyin.",
     "limit": "Yahoo istek sınırı doldu. Birkaç dakika sonra yeniden deneyin.",
@@ -126,6 +128,11 @@ class _Collector(logging.Handler):
 
 def download(ticker: str, **options) -> pd.DataFrame:
     """`yfinance.download`, ama boş cevabın nedeni ağ ya da kaynak hatasıysa `SourceError`. İstek sınırında `gate`."""
+    with out_of_turn():  # G-1081: toplu işte sıra Yahoo beklenirken başkasına geçer (`data/turn.py`)
+        return _download_patiently(ticker, **options)
+
+
+def _download_patiently(ticker: str, **options) -> pd.DataFrame:
     end = deadline()
     while True:
         if gate.remaining() and (end is None or not gate.wait(end)):
