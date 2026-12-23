@@ -660,6 +660,8 @@
     "12 saat (ÖS 02:30)": "12-hour (02:30 PM)",
     "Bu bilgisayarda kayıtlı bütün sembollerin fiyatlarını şimdi yeniden indirir": "Downloads prices again now for every symbol stored on this computer",
     "Şimdi güncelle": "Update now",
+    "Programı kaldır": "Uninstall the program",
+    "Önce sorar: kayıtların kalsın mı, silinsin mi. Windows'un \"Yüklü uygulamalar\" listesinden de kaldırabilirsin.": "It asks first: keep or delete your records. You can also uninstall it from the \"Installed apps\" list in Windows.",
     "Güncellemeleri denetle": "Check for updates",
     "Kapat": "Close",
     "Risk yönetimi": "Risk management",

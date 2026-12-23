@@ -210,6 +210,18 @@ Gemini'ye verilecek işler bu başlığın altına `GOREV_SABLONU.md` biçiminde
 
 **Örnek girdi → çıktı:** `### Language` altında: "Open Settings → Language (in the default Turkish interface: Ayarlar → Dil) and choose Türkçe, English or Deutsch. The choice is saved in this browser and the page reloads. Turkish is the default." gibi 3–6 satır; `### Backtest` başlığından önce, `### Interface (web)` bölümünden sonra yer alır.
 
+## [x] G-1275 · Programı kaldırmanın kolay yolu (Yağız 23.12)
+
+**Amaç:** Program Windows'un "Yüklü uygulamalar" listesinde görünür; oradan ya da Ayarlar → Hakkında → "Programı kaldır" ile kaldırılır. Kayıtlar için sorulur, varsayılan kalmasıdır.
+**Bitme şartı:** `tests/test_kaldirma.py`, `tests/tarayici/test_ayarlar.py`; gerçek Windows denemesi `windows-exe.yml`'de.
+**Dokunulacak dosyalar:** `src/vela/web/masaustu_kaldirma.py`, `src/vela/web/masaustu_kopyalar.py`, `src/vela/web/masaustu.py`, `src/vela/web/static/` (index.html, settings.js, i18n), `.github/workflows/windows-exe.yml`, `araclar/windows_benioku.txt`, testler.
+
+## [x] G-1274 · Güncellemeden sonra tek program kalsın (Yağız 23.12)
+
+**Amaç:** Kurulu program açılınca İndirilenler ve masaüstündeki eski kopyalarını (içeriğinden tanıyarak) Geri Dönüşüm Kutusu'na taşır, kısayollarını kendine bağlar. Daha yeni kopyaya, başka dosyalara ve kullanıcı verisine dokunmaz.
+**Bitme şartı:** `tests/test_tek_kopya.py`; gerçek Windows denemesi `windows-exe.yml`'de.
+**Dokunulacak dosyalar:** `src/vela/web/masaustu_kopyalar.py`, `src/vela/web/masaustu.py`, `.github/workflows/windows-exe.yml`, `araclar/windows_benioku.txt`, testler.
+
 ## [x] G-1270…G-1273 · Program eski sürümde kalmasın, hazır veri gelmiyorsa söylesin (Yağız 23.12)
 
 **Amaç:** Güncellenemeyen program nedenini gösterir ve indirme bağlantısı verir; GitHub API'si cevap vermezse sürüm `surum.json`'dan öğrenilir; eski kopya yeniyi ezmez, yeni program eski kopyanın sayfasını göstermez; eski exe'ler ve geçici klasörler birikmez; ısı haritası ilk veri paketini bekler, erişim yoksa nedenini yazar.

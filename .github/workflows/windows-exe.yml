@@ -29,6 +29,8 @@ on:
       - "tests/test_hesap_windows.py"
       - "src/vela/web/masaustu.py"
       - "src/vela/web/masaustu_guncelle.py"
+      - "src/vela/web/masaustu_kopyalar.py"
+      - "src/vela/web/masaustu_kaldirma.py"
       - "araclar/vela_acilis.png"
       - "requirements.txt"
       - "requirements-exe.txt"
@@ -155,6 +157,45 @@ jobs:
           assert not left.exists() and (open_copy / "surum.json").exists() and (open_copy / "python312.dll").exists()
           running.kill(); running.wait()
           print("Gecici klasor temizligi calisiyor")
+      # G-1274: gerçek programın İndirilenler'deki kopyası tanınır, Geri Dönüşüm Kutusu'na gider, kısayolu kurulu olana döner.
+      - name: Eski kopyalar kaldırılıyor, kısayolları kurulu programa dönüyor
+        timeout-minutes: 5
+        env:
+          PYTHONUTF8: "1" # program kendi günlüğüne UTF-8 yazar; buradaki ekran Türkçe harf basamıyor
+        shell: python
+        run: |
+          import json, os, shutil, subprocess, sys, tempfile
+          from pathlib import Path
+          sys.path.insert(0, "src")
+          from vela.web import masaustu_kopyalar as kopyalar
+          from vela.web.masaustu_kaldirma import _processes, other_copies
+          built_at = json.loads(Path("build/surum.json").read_text(encoding="utf-8"))["built_at"]
+          root = Path(tempfile.mkdtemp())
+          downloads, installed = root / "Downloads", root / "Programs" / "Adiutorius.exe"
+          downloads.mkdir(); installed.parent.mkdir()
+          shutil.copy2("dist/Adiutorius.exe", installed)
+          old, other = downloads / "Adiutorius (1).exe", downloads / "ping.exe"
+          shutil.copy2("dist/Adiutorius.exe", old)
+          shutil.copy2(r"C:\Windows\System32\PING.EXE", other)
+          link = Path(os.environ["APPDATA"]) / "Microsoft/Windows/Start Menu/Programs/kopya-denemesi.lnk"
+          def shell(script):
+              return subprocess.run(["powershell", "-NoProfile", "-Command", script], check=True, capture_output=True, text=True).stdout.strip()
+          shell(f"$l = (New-Object -ComObject WScript.Shell).CreateShortcut('{link}'); $l.TargetPath = '{old}'; $l.Save()")
+          # G-1275: kaldırıcı, adı değişmiş açık kopyayı da görür (dosya programın kendisi, süreç kısa ömürlü)
+          renamed = downloads / "kopya (2).exe"
+          shutil.copy2("dist/Adiutorius.exe", renamed)
+          running = subprocess.Popen([str(renamed), "--test"])
+          seen = other_copies()
+          running.wait(120)
+          renamed.unlink()
+          assert running.pid in seen and os.getpid() in dict(_processes()), seen
+          moved = kopyalar.keep_only_installed(installed, built_at, lambda c: subprocess.run(c, check=True), folders=[downloads])
+          target = shell(f"(New-Object -ComObject WScript.Shell).CreateShortcut('{link}').TargetPath")
+          link.unlink()
+          assert moved == [old] and not old.exists() and other.exists() and installed.exists(), moved
+          assert Path(target).name == "Adiutorius.exe" and "Programs" in target, target
+          assert kopyalar.user_folders()
+          print("Tek kopya calisiyor")
       # G-414: eski adla kurulu programın (Programs\Vela\Vela.exe, veri %LOCALAPPDATA%\Vela) yeni ada geçişi.
       # Eski güncelleyici sürümdeki Vela.exe kopyasını indirip eski yerinde açar; bu da o anın denemesidir.
       - name: Eski adla kurulu program yeni ada geçiyor (Vela → Adiutorius)
@@ -190,6 +231,26 @@ jobs:
             if ($q.ExitCode -ne 0) { throw "Yeni kopya --test başarısız: $($q.ExitCode)" }
           }
           if (Test-Path $eskiKlasor) { Get-ChildItem $eskiKlasor; throw "Eski program klasörü (Programs\Vela) silinmedi" }
+      # G-1275: kurulu program Windows'un listesine yazılmış olmalı; oradaki sessiz kaldırma komutu gerçekten çalıştırılır.
+      - name: Program kaldırılıyor, kayıtlar kalıyor
+        shell: pwsh
+        run: |
+          $anahtar = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Adiutorius"
+          $program = "$env:LOCALAPPDATA\Programs\Adiutorius"
+          $kisayol = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Adiutorius.lnk"
+          $kayit = Get-ItemProperty $anahtar
+          $kayit | Format-List DisplayName, DisplayVersion, UninstallString, QuietUninstallString, EstimatedSize
+          if ($kayit.UninstallString -ne "`"$program\Adiutorius.exe`" --kaldir") { throw "Kaldırma komutu yanlış" }
+          if (-not (Test-Path $kisayol)) { throw "Kısayol yok: deneme bir şey ölçmez" }
+          $p = Start-Process -FilePath "$program\Adiutorius.exe" -ArgumentList '--kaldir','--sessiz' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Kaldırma başarısız: $($p.ExitCode)" }
+          $son = (Get-Date).AddMinutes(2)
+          while ((Test-Path $program) -and (Get-Date) -lt $son) { Start-Sleep -Seconds 1 }
+          if (Test-Path $program) { Get-ChildItem $program; throw "Program klasörü duruyor" }
+          if (Test-Path $anahtar) { throw "Yüklü uygulamalar kaydı duruyor" }
+          if (Test-Path $kisayol) { throw "Kısayol duruyor" }
+          if (-not (Test-Path "$env:LOCALAPPDATA\Adiutorius\veri\gecis_isareti.txt")) { throw "Kayıtlar silinmiş" }
+          "Kaldirma calisiyor"
       - name: Açıklamayı ekle
         run: Copy-Item araclar\windows_benioku.txt dist\BENIOKU.txt
       - name: Geçiş kopyası (eski güncelleyici Vela.exe adlı dosyayı arar)
