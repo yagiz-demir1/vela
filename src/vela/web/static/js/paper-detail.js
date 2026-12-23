@@ -14,7 +14,7 @@ let request = 0; // geç gelen eski cevap yeni seçimin üstüne yazmasın
 const box = () => $('takip-ayrinti');
 
 /** Tablodaki "Ayrıntı" düğmeleri hangi takibin açık olduğunu gösterir. */
-export function markOpenDetail() {
+function markOpenDetail() {
   for (const button of document.querySelectorAll('#acik-takipler [data-ayrinti]')) {
     const open = button.dataset.ayrinti === String(openId);
     button.setAttribute('aria-expanded', String(open));
@@ -22,7 +22,7 @@ export function markOpenDetail() {
   }
 }
 
-export function closePaperDetail() {
+function closePaperDetail() {
   openId = null;
   request += 1;
   box().replaceChildren();
