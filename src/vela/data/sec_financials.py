@@ -14,7 +14,7 @@ kayıtları (`fundamentals_pit` biçiminde) kurulur:
 - Çeyrek akımları: 3 aylık rakam varsa o; yoksa yıl başından birikimli iki rakamın farkı (6 ay − 3 ay; Ç4 = yıl −
   9 ay). Nakit akış tablosu çoğunlukla birikimlidir.
 - FAVÖK = esas faaliyet kârı + amortisman (SEC'te FAVÖK kalemi yok). Borç = uzun vadeli (kısa ve uzun kısmı) + kısa
-  vadeli borçlanma + ticari senet; hiçbiri yoksa boş.
+  vadeli borçlanma + ticari senet + kiralama yükümlülükleri (G-1072); kiralama dışında hiçbiri yoksa boş.
 - Sadece ABD şirketleri (us-gaap); yabancı şirketlerin IFRS raporları kullanılmaz.
 
 SEC kuralı: istekte iletişim bilgisi (`VELA_SEC_KULLANICI`, ortamda ya da `anahtarlar.env`'de) ve saniyede sınırlı
@@ -31,6 +31,7 @@ from typing import Any, Callable
 
 from vela.data import sec_edgar
 from vela.data.financial_items import ITEMS as DETAIL_ITEMS
+from vela.data.fundamentals import OPERATING_LEASE_ROW
 
 COMPANYFACTS_URL = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json"
 MAX_BYTES = 80_000_000
@@ -70,15 +71,32 @@ INSTANT_TAGS = {
 }
 # Finansal borç = uzun vadeli borç (ilk dolu grup) + kısa vadeli borçlanma. Şirketler farklı etiketler kullanır
 # (11.12 gerçek veri: KO "LongTermDebtNoncurrent" yerine "...AndCapitalLeaseObligations"). Kiralama yükümlülüğü
-# (ASC 842) dahil değil; Yahoo'nun "Total Debt"ü kiralamayı da katar, bu yüzden SEC rakamı daha düşük olabilir.
+# aşağıda ayrıca eklenir.
 LONG_DEBT_GROUPS = [
     ["LongTermDebt"],
     ["LongTermDebtNoncurrent", "LongTermDebtCurrent"],
     ["LongTermDebtAndCapitalLeaseObligations", "LongTermDebtAndCapitalLeaseObligationsCurrent"],
     ["LongTermDebtNoncurrent"],
 ]
+DEBT_WITH_FINANCE_LEASE = LONG_DEBT_GROUPS[2]  # finansal kiralama zaten içinde
 SHORT_DEBT_TAGS = ["ShortTermBorrowings", "CommercialPaper"]
-DEBT_TAGS = sorted({tag for group in LONG_DEBT_GROUPS for tag in group} | set(SHORT_DEBT_TAGS))
+# Kiralama yükümlülükleri (G-1072): UFRS'de (Avrupa, BIST) ve Yahoo'nun "Total Debt"ünde borcun içindedir; ABD'de de
+# katılmazsa borç/özkaynak ülkeler arasında karşılaştırılamaz. Finansal kiralama 2019'dan önce "Capital Lease" adıyla;
+# faaliyet kiralaması bilançoya 2019'da (ASC 842) girdi.
+# Her satır: [toplam], [uzun vadeli, kısa vadeli].
+FINANCE_LEASE_GROUPS = [
+    ["FinanceLeaseLiability"],
+    ["FinanceLeaseLiabilityNoncurrent", "FinanceLeaseLiabilityCurrent"],
+    ["CapitalLeaseObligations"],
+    ["CapitalLeaseObligationsNoncurrent", "CapitalLeaseObligationsCurrent"],
+]
+OPERATING_LEASE_GROUPS = [
+    ["OperatingLeaseLiability"],
+    ["OperatingLeaseLiabilityNoncurrent", "OperatingLeaseLiabilityCurrent"],
+]
+LEASE_CARRY_DAYS = 380  # kiralamayı sadece yıllık raporda veren şirkette çeyrekler son bilinen rakamı kullanır
+DEBT_TAGS = sorted({tag for groups in (LONG_DEBT_GROUPS, FINANCE_LEASE_GROUPS, OPERATING_LEASE_GROUPS)
+                    for group in groups for tag in group} | set(SHORT_DEBT_TAGS))
 # Toplam yükümlülük etiketi ("Liabilities") çoğu şirkette yok: pasif toplamı − özkaynak (azınlık payı dahil) ile bulunur.
 LIABILITY_FALLBACK = ("LiabilitiesAndStockholdersEquity",
                       ["StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest", "StockholdersEquity"])
@@ -88,8 +106,8 @@ COVER_DAYS = 120  # kapak sayfasındaki pay sayısı dönem sonundan en çok bu 
 
 BASIS = "sec_basvuru"
 # Kayıt kurma kuralı değişince artar: eski kuralla yazılmış SEC kayıtları yeniden indirilir (2: G-943, 3: G-946,
-# 4: G-947, 5: G-949). BIST etkilenmez.
-RECORDS_VERSION = 5
+# 4: G-947, 5: G-949, 6: G-1072). BIST etkilenmez.
+RECORDS_VERSION = 6
 
 SMALL_MINORITY = 0.01  # azınlık payı özkaynağın en çok bu kadarıysa toplam kâr ana ortaklığın kârı sayılır (G-949)
 
@@ -187,16 +205,42 @@ def _first(*items: Item | None) -> Item | None:
     return min((item for item in items if item), key=lambda item: item[1], default=None)
 
 
-def _debt(end: date, parts: dict[str, dict[date, Item]]) -> Item | None:
-    """Uzun vadeli borç (ilk verilen etiket grubu; aynı günse sıradaki ilk) + o gün bilinen kısa vadeli borçlanma;
-    hiçbiri yoksa None."""
+def _lease(groups: list[list[str]], end: date, known: date, parts: dict[str, dict[date, Item]]) -> float:
+    """`known` günü bilinen kiralama yükümlülüğü: `end` dönemindeki rakam, yoksa en çok `LEASE_CARRY_DAYS` önceki son
+    rakam (yoksa borç her yıllık raporda artıp sonraki çeyrekte düşerdi). Parçalardan biri o dönemde yoksa o da öyle."""
+    def last(tag: str) -> tuple[date, float] | None:
+        days = [day for day, item in parts[tag].items()
+                if timedelta(0) <= end - day <= timedelta(days=LEASE_CARRY_DAYS) and item[1] <= known]
+        return (max(days), parts[tag][max(days)][0]) if days else None
+
+    best: tuple[date, float] | None = None
+    for group in groups:
+        found = [item for item in map(last, group) if item]
+        if found and (best is None or max(day for day, _ in found) > best[0]):
+            best = max(day for day, _ in found), sum(value for _, value in found)
+    return best[1] if best else 0.0
+
+
+def _debt(end: date, parts: dict[str, dict[date, Item]]) -> tuple[Item | None, Item | None]:
+    """(borç, içindeki faaliyet kiralaması). Borç: uzun vadeli borç (ilk verilen etiket grubu; aynı günse sıradaki ilk)
+    + o gün bilinen kısa vadeli borçlanma ve kiralama yükümlülükleri; kiralama dışında hiçbiri yoksa (None, None):
+    şirketin borcu başka bir etikette olabilir."""
     def found(tags: list[str]) -> list[Item]:
         return [parts[tag][end] for tag in tags if end in parts[tag]]
+
     groups = [items for items in map(found, LONG_DEBT_GROUPS) if items]
     items, short = min(groups, key=lambda group: max(day for _, day in group), default=[]), found(SHORT_DEBT_TAGS)
+    # Seçilen uzun vadeli borç, finansal kiralamayı içeren etiketle aynı tutardaysa kiralama zaten içindedir.
+    with_lease = found(DEBT_WITH_FINANCE_LEASE)
+    inside = bool(items and with_lease) and sum(v for v, _ in items) == sum(v for v, _ in with_lease)
     known = max((day for _, day in items), default=min((day for _, day in short), default=None))
     items = items + [item for item in short if item[1] <= known]
-    return (sum(value for value, _ in items), max(day for _, day in items)) if items else None
+    if not items:
+        return None, None
+    known = max(day for _, day in items)
+    finance = 0.0 if inside else _lease(FINANCE_LEASE_GROUPS, end, known, parts)
+    operating = _lease(OPERATING_LEASE_GROUPS, end, known, parts)
+    return (sum(value for value, _ in items) + finance + operating, known), (operating, known) if operating else None
 
 
 def _less_minority(own: Item | None, total: Item | None, minority: Item | None, has_minority: bool) -> Item | None:
@@ -262,7 +306,7 @@ def records(company: dict) -> list[dict]:
             items["operating_cash_flow"] = flow["operating_cash_flow"]
             items["capex"] = _combine(lambda a: -a, flow["capex"])  # Yahoo gibi eksi (nakit çıkışı)
             items["free_cash_flow"] = _combine(lambda a, b: a - b, flow["operating_cash_flow"], flow["capex"])
-            items["total_debt"] = _debt(end, debt_parts)
+            items["total_debt"], items["operating_lease"] = _debt(end, debt_parts)
             items["total_liabilities"] = _first(items["total_liabilities"], _combine(
                 lambda a, b: a - b, liability_total.get(end), equity_all.get(end)))
             # kapak sayfası: dönem sonundan sonraki ilk sayım
@@ -359,7 +403,8 @@ TABLE_ROWS = {
     "total_assets": ("balance", "Total Assets"),
     "total_liabilities": ("balance", "Total Liabilities Net Minority Interest"),
     "equity": ("balance", "Stockholders Equity"), "cash": ("balance", "Cash And Cash Equivalents"),
-    "total_debt": ("balance", "Total Debt"), "shares": ("balance", "Ordinary Shares Number"),
+    "total_debt": ("balance", "Total Debt"), "operating_lease": ("balance", OPERATING_LEASE_ROW),
+    "shares": ("balance", "Ordinary Shares Number"),
     "current_assets": ("balance", "Current Assets"), "current_liabilities": ("balance", "Current Liabilities"),
     "operating_cash_flow": ("cashflow", "Operating Cash Flow"), "capex": ("cashflow", "Capital Expenditure"),
     "free_cash_flow": ("cashflow", "Free Cash Flow"),
