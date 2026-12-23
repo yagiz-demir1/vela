@@ -4734,6 +4734,9 @@
     "Deneme kayıtları {} MB yer tutuyor (sıkıştırma öncesi yedek: {} MB). Hiçbir şey kendiliğinden silinmez.": "Die Versuchseinträge belegen {1} MB (Sicherung von vor der Komprimierung: {2} MB). Nichts wird automatisch gelöscht.",
     "Al-tut kayıtlı kapanışlarla hesaplanır (listedekiyle aynı). Bugünkü veriyle {} çıkar: kaynak fiyatları sonradan düzeltmiş (temettü, bölünme ya da gün içi kaydedilmiş kapanış).": "Kaufen & Halten wird aus den aufgezeichneten Schlusskursen berechnet (wie in der Liste). Mit den heutigen Daten ergibt sich {1}: Die Quelle hat Kurse nachträglich korrigiert (Dividende, Split oder ein untertags aufgezeichneter Schlusskurs).",
     "Veri {} gününde başlıyor; eski yılları da test etmek için Başlangıç'a o günü yaz.": "Die Daten beginnen am {1}; um auch die älteren Jahre zu testen, trage diesen Tag unter Beginn ein.",
-    "{}: Test varsayılan olarak 01.01.1995'te başladı; önceki fiyatlar sadece göstergeleri ısıttı.": "{1}: Der Test begann standardmäßig am 01.01.1995; frühere Kurse haben nur die Indikatoren aufgewärmt."
+    "{}: Test varsayılan olarak 01.01.1995'te başladı; önceki fiyatlar sadece göstergeleri ısıttı.": "{1}: Der Test begann standardmäßig am 01.01.1995; frühere Kurse haben nur die Indikatoren aufgewärmt.",
+    "Son {} yılın %{}'i bundan düşük ya da eşit. Enflasyon muhasebesi öncesi dönem sayılmaz ({} sonrası).": "{2} % der letzten {1} Jahre lagen auf oder unter diesem Wert. Der Zeitraum vor der Inflationsbilanzierung wird nicht berücksichtigt (nach {3}).",
+    "Geçmiş yetersiz ({} yıl). Enflasyon muhasebesi öncesi dönem sayılmaz ({} sonrası).": "Zu wenig Historie ({1} Jahre). Der Zeitraum vor der Inflationsbilanzierung wird nicht berücksichtigt (nach {2}).",
+    "Enflasyon muhasebesi yapan BIST şirketlerinde \"Geçmişi\" yalnız {} sonrasıyla karşılaştırır (yaklaşık 2,5 yıl); öncesi nominal olduğu için sayılmaz.": "Bei BIST-Unternehmen mit Inflationsbilanzierung vergleicht „Historie“ nur mit dem Zeitraum nach {1} (etwa 2,5 Jahre); frühere Werte sind nominal und werden nicht berücksichtigt."
   }
 }

@@ -1049,6 +1049,21 @@ def mentions(*texts: str | None) -> bool:
     return any(text and _NAME.search(text) for text in texts)
 
 
+COMPARABLE_FROM = "fin_karsilastirma_basi"  # tablo `attrs` anahtarı: oran geçmişi bu günden itibaren karşılaştırılabilir
+
+
+def comparable_from(records: list[dict]) -> str | None:
+    """Enflasyon muhasebesi yapan BIST şirketinde oran geçmişinin karşılaştırılabilir olduğu ilk gün (G-1202).
+
+    Enflasyon muhasebesiyle özkaynak ve FAVÖK basamak yaptı (TCELL özkaynağı 2022 sonu 25,5 → 109 mr; PD/DD 2008–2024
+    1,0–3,9, sonrası 0,5–1,2): bugünkü oran eski nominal dönemle karşılaştırılınca hemen her hisse "tarihinin en
+    ucuzu" çıkar. İlk tutarlı bilanço, kendi ayının parasıyla gelen ilk ara dönemdir (`FIRST_INTERIM`'den sonraki yıl):
+    onun açıklandığı gün döner. Enflasyon muhasebesi yapmayan şirkette (banka, ABD) None."""
+    first = f"{money_month.FIRST_INTERIM + 1}-01-01"
+    days = [r["available"] for r in records if r.get("money") and r["end"] >= first]
+    return min(days) if days else None
+
+
 def _with_ratios(daily: pd.DataFrame, ratios: pd.DataFrame) -> pd.DataFrame:
     """`daily`'nin kopyası + oran sütunları (`COLUMNS`), tek seferde (G-1084: sütunları tek tek eklemek 25 yıllık
     günlük tabloda sembol başına 4,7 ms sürüyordu; böyle 0,6 ms). Verilen tablo değişmez. Tabloda oran sütunu zaten
@@ -1079,6 +1094,8 @@ def attach(symbol: str, daily: pd.DataFrame, is_stock: bool, cache_dir: str | Pa
     scale = price_scale(symbol, data.get("currency"), currency)
     if records and not daily.empty:
         daily = _with_ratios(daily, on_bars(records, daily, scale, current_rows(data)))
+        if since := comparable_from(records):
+            daily.attrs[COMPARABLE_FROM] = since
     if not ask:
         return daily, None
     if not records or daily.empty or all(daily[c].isna().all() for c in COLUMNS if c in daily.columns):
