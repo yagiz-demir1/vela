@@ -18,13 +18,15 @@ import { formatPrice, percent, tone, withPercent } from './format.js';
 import { openSavedInCrossTest } from './cross-test.js';
 
 const HEADER = '# Keşif listesi: ';
+const FORMER = '# Keşifteki eski üyeler: '; // G-1032: çapraz testte sayılmaz, takibe girmez
 const TRACK_LIST_KEY = 'vela.takip.liste'; // "Takip listesi" seçimi ('' = keşif listesi)
 
 /** Kodun başına keşif satırı (zaten varsa kod olduğu gibi). */
 export function withDiscovery(code, session) {
   if (code.startsWith(HEADER) || !session?.universe?.length) return code;
   const name = (session.universe_name ?? '–').replaceAll('|', '/').replaceAll('\n', ' ').trim() || '–';
-  return `${HEADER}${name} | ${session.universe.join(', ')}\n${code}`;
+  const former = session.former?.length ? `${FORMER}${session.former.join(', ')}\n` : '';
+  return `${HEADER}${name} | ${session.universe.join(', ')}\n${former}${code}`;
 }
 
 let openInWorkshop = () => {};

@@ -39,7 +39,9 @@ def test_param_search_fills_ranges_runs_and_opens_the_report(app):
     app.page.fill('tr[data-param="hizli"] input[data-alan="start"]', "1")
     app.page.fill('tr[data-param="hizli"] input[data-alan="stop"]', "201")  # 201 değer (G-906: sınır 200)
     app.page.fill('tr[data-param="hizli"] input[data-alan="step"]', "1")
-    assert "en çok 200 değer" in app.page.inner_text("#parametre-sayi") and app.page.is_disabled("#parametre-baslat")
+    app._wait("() => document.getElementById('parametre-sayi').textContent.includes('en çok 200 değer')", None, 10_000,
+              "Değer sınırı uyarısı gelmedi")  # sınır sunucudan ayrı istekle gelir
+    assert app.page.is_disabled("#parametre-baslat")
     # 2 × 2 = 4 kombinasyon
     for name, start, stop, step in (("hizli", "10", "20", "10"), ("yavas", "50", "100", "50")):
         app.page.fill(f'tr[data-param="{name}"] input[data-alan="start"]', start)

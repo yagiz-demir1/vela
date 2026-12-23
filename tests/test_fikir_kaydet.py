@@ -28,6 +28,15 @@ def test_save_with_name_and_discovery_is_listed_with_its_symbols():
     assert loaded["discovery"] == ["THYAO.IS", "ASELS.IS"] and loaded["name"] == "Ortalama fikri"
 
 
+def test_former_members_are_kept_apart_from_the_discovery_list():
+    """G-1032: eski üyeler çapraz testte görülmüş sayılır; kâğıt işlem takibi bugünkü üyelerle kalır."""
+    code = "# Keşif listesi: DAX40 | SAP.DE\n# Keşifteki eski üyeler: LHA.DE, TKA.DE\n" + CODE
+    save_strategy(code, name="Eski üyeli")
+    item = list_strategies()[0]
+    assert item["discovery"] == ["SAP.DE"] and item["discovery_former"] == ["LHA.DE", "TKA.DE"]
+    assert load_strategy("eski-uyeli")["discovery_former"] == ["LHA.DE", "TKA.DE"]
+
+
 def test_strategy_without_header_has_no_discovery():
     save_strategy(CODE)
     item = list_strategies()[0]

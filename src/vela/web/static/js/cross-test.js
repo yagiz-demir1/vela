@@ -107,8 +107,8 @@ async function loadStrategies() {
     for (const item of saved) {
       const value = `kayit:${item.file}`;
       // G-771: Strateji fikirlerinden kaydedilenin keşif listesi kodun başındaki satırdan (sunucu okur).
-      page.sources.set(value, { label: item.name ?? item.file, file: item.file, discovery: item.discovery ?? [],
-        discoveryName: item.discovery_name });
+      page.sources.set(value, { label: item.name ?? item.file, file: item.file, discoveryName: item.discovery_name,
+        discovery: [...(item.discovery ?? []), ...(item.discovery_former ?? [])] });
       group.append(option(value, item.name ?? item.file));
     }
     groups.push(group);
@@ -141,7 +141,7 @@ function candidateSource(candidate, session) {
   return {
     label: candidate.name ?? `Aday ${candidate.id}`,
     code: candidate.code,
-    discovery: session.universe ?? [],
+    discovery: [...(session.universe ?? []), ...(session.former ?? [])], // G-1032: eski üyeler de görüldü
     discoveryName: session.universe_name,
   };
 }
