@@ -58,7 +58,7 @@ URLS = {
     "wikipedia_dax": "https://de.wikipedia.org/api/rest_v1/page/html/DAX",
     "nasdaq_ndx": "https://api.nasdaq.com/api/quote/list-type/nasdaq100",
     "stockanalysis_ndx": "https://stockanalysis.com/list/nasdaq-100-stocks/",
-    "wikipedia_ndx": "https://en.wikipedia.org/wiki/Nasdaq-100",
+    "wikipedia_ndx": "https://en.wikipedia.org/wiki/List_of_NASDAQ-100_companies",
     "nasdaq_ozet": "https://api.nasdaq.com/api/quote/{symbol}/summary?assetclass=stocks",
     # 07.12.2026: BIST 100, S&P 100, MDAX, FTSE 100, Nikkei 225
     "mynet_bist100": "https://finans.mynet.com/borsa/endeks/xu100-bist-100/endekshisseleri/",
@@ -234,7 +234,7 @@ def parse_wikipedia_sp100(text: str) -> list[Member]:
 
 
 def parse_wikipedia_ndx(text: str) -> list[Member]:
-    """Wikipedia (en) NASDAQ-100 bileşen tablosu: Ticker | Company | ICB Industry | ICB Subsector."""
+    """Wikipedia (en) NASDAQ-100 bileşen tablosu (ayrı liste sayfasında): Ticker | Company | ISIN | …"""
     header, rows = _table_with(text, ("Ticker", "Company"))
     s, n = header.index("Ticker"), header.index("Company")
     return [Member(row[s], row[n]) for row in rows if len(row) > max(s, n)]

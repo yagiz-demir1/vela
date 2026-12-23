@@ -634,11 +634,11 @@ def test_entry_to_bist30_also_protects_the_bist100_tag():
 
 
 def wikipedia_ndx(change: dict[str, str] | None = None) -> str:
-    """Wikipedia'nın NASDAQ-100 tablosu (30.11.2026'daki başlıklarla), Nasdaq sayfasındaki üyelerle."""
+    """Wikipedia'nın NASDAQ-100 tablosu (23.12.2026'daki başlıklarla), Nasdaq sayfasındaki üyelerle."""
     cells = "".join(f"<tr><td>{(change or {}).get(m.code, m.code)}</td><td>{m.code} Inc.</td><td>Technology</td>"
                     "<td>Software</td></tr>" for m in eg.parse_nasdaq(page("nasdaq_ndx.json")))
     return ("<table><tr><th>Date</th><th>Added</th><th>Removed</th></tr><tr><td>1</td><td>ZZZ</td><td>QQQ</td></tr></table>"
-            "<table><tr><th>Ticker</th><th>Company</th><th>ICB Industry[14]</th><th>ICB Subsector[14]</th></tr>"
+            "<table><tr><th>Ticker</th><th>Company</th><th>ICB Industry[2]</th><th>ICB Subsector[2]</th></tr>"
             f"{cells}</table>")
 
 
