@@ -100,3 +100,15 @@ def test_short_histories_do_not_shrink_the_count():
     effective, rho = effective_count(excess)
     assert rho is not None and effective == pytest.approx(30 / (1 + 29 * max(rho, 0.0)))
     assert effective > 10  # eskiden uzun geçmişli 3 sütuna inerdi
+
+
+def test_equal_rows_are_neither_wins_nor_losses():
+    """G-1160: strateji al-tut'la aynıysa hüküm "geride" olamaz; eşitlikler yarı yarıya sayılır."""
+    same = summarize(rows_from([(0.5, 0.5)] * 40), independent_excess(40) * 0)
+    assert same["beat"] == 0 and same["tied"] == 40 and same["verdict"] == "karisik"
+    # Yuvarlama artığı (1e-15) yenme değildir
+    noise = summarize(rows_from([(0.5 + 1e-15, 0.5)] * 40), independent_excess(40))
+    assert noise["beat"] == 0 and noise["tied"] == 40 and noise["verdict"] == "karisik"
+    # Eşitlikler gerçek farkı gizlemez, ama kanıt da sayılmaz
+    mixed = summarize(rows_from([(0.5, 0.5)] * 5 + [(0.2, 0.6)] * 35), independent_excess(40))
+    assert mixed["tied"] == 5 and mixed["verdict"] == "geride"

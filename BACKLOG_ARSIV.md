@@ -6762,6 +6762,21 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Örnek girdi → çıktı:** `g.tuketici_guveni_de() > 100` → "tuketici_guveni_de strateji testinde kullanılamaz: …".
 
+## [x] G-1160: Toplu ve çapraz testte al-tut da sadece üyelik günlerinde ölçülsün
+
+**Hedef:** Endeks listesinde strateji ile al-tut aynı günleri karşılaştırsın (hata avı 3. tur, bulgu 1).
+
+**Bitme şartı (test):**
+- Her gün alımda kalan strateji DAX 40, BIST 30 gibi listede her satırda al-tut'la aynıdır: fark 0, "yendi" 0, çapraz test "karışık"
+- Endeksten çıktığı gün taban kilitli hisseyi al-tut da ertesi gün satar
+- Kendi listende sonuç değişmez
+
+**Dokunulacak dosyalar:** `src/vela/web/batch_api.py`, `src/vela/validation/cross_symbol.py`, `static/js/cross-test.js`, çeviriler, `tests/test_membership.py`, `tests/test_cross_symbol.py`
+
+**Kapsam dışı:** Portföy özeti (zaten doğru), geçmişe yazılmış toplu test sonuçları.
+
+**Örnek:** 2018'de endekse giren hisse 2000–2018 arasında 100 kat yükseldiyse o yükseliş artık al-tut'a yazılmaz.
+
 ## [x] G-1038: Endeks ve emtiada açığa satışın teminatı da faiz kazansın
 
 **Hedef:** Açığa satan endeks stratejisi, teminatı faizde duran vadeli satış gibi ölçülsün (Yağız 23.12: "vadeli olanlarıda işin içine kat").

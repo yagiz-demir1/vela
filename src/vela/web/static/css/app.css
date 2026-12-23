@@ -1138,9 +1138,10 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
   padding: 14px 16px; color: var(--yazi); background: var(--panel); border: 1px solid var(--kenar-koyu); border-radius: 8px;
   box-shadow: var(--golge-buyuk); font-size: 13px; }
 .rehber h2 { margin: 6px 0 8px; font-size: 15px; font-weight: 600; color: var(--parlak); }
-.rehber p { margin: 0 0 12px; line-height: 1.5; }
+.rehber p { margin: 0 0 12px; line-height: 1.5; max-height: 40vh; overflow-y: auto; }
 .rehber-satir { display: block; margin-bottom: 6px; }
 .rehber.rehber-altta { top: auto; bottom: 40px; }
+.rehber-ust select { min-width: 0; max-width: 60%; }
 .rehber-ust, .rehber-alt { display: flex; align-items: center; gap: 8px; }
 .rehber-vurgu { outline: 2px solid var(--uyari-yazi); outline-offset: 2px; border-radius: 4px; }
 .rapor-cubugu { display: flex; justify-content: flex-end; margin-bottom: 6px; }

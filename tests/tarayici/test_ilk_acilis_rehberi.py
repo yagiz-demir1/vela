@@ -162,3 +162,39 @@ def test_guide_explains_how_relationship_statistics_work(fresh_app):
                  "Zincir kur", "YZ çıkarımı", "yatırım tavsiyesi değildir"):
         assert part in use, part
     assert "nedensellik" not in " ".join(texts.values()).lower().replace("nedensellik değildir", "")
+
+
+def test_every_window_topic_opens_and_highlights_a_visible_target(fresh_app):
+    """G-1140 (Yağız 23.12): "Konu" listesinden her pencerenin anlatımına gidilir; rehber o pencereyi açıp vurgular."""
+    app = fresh_app
+    app.open()
+    app.page.wait_for_selector("#rehber", state="visible")
+    values = app.page.eval_on_selector_all("#rehber-konu option", "(nodes) => nodes.map((n) => n.value)")
+    topics = [value for value in values if value != ""]
+    assert len(topics) >= 28
+    app.page.select_option("#rehber-konu", topics[0])
+    for number in range(1, len(topics) + 1):
+        title = app.page.inner_text("#rehber-baslik")
+        assert step_text(app) == f"{number} / {len(topics)}", title
+        assert app.page.input_value("#rehber-konu") == topics[number - 1]
+        assert app.page.locator(".rehber-vurgu").count() >= 1, title
+        assert app.page.locator(".rehber-vurgu").first.is_visible(), title
+        card = app.page.locator("#rehber").bounding_box()
+        assert card["y"] >= 0 and card["y"] + card["height"] <= app.page.viewport_size["height"], title
+        if number < len(topics):
+            app.page.click("#rehber-ileri")
+    assert app.page.inner_text("#rehber-ileri") == "Bitir"
+    app.page.click("#rehber-ileri")
+    assert app.page.is_hidden("#rehber")
+    assert open_page(app) == ""
+    assert app.problems == []
+
+
+def test_topic_list_returns_to_the_tour(fresh_app):
+    app = fresh_app
+    app.open()
+    app.page.wait_for_selector("#rehber", state="visible")
+    app.page.select_option("#rehber-konu", "0")
+    app.page.select_option("#rehber-konu", "")
+    assert step_text(app) == f"1 / {STEPS}"
+    assert app.problems == []

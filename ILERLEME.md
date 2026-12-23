@@ -634,6 +634,7 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
 - 2026-12-23 · G-1073 Eksik borç · SEC'te uzun vadeli borcu okunamayan dönemde kısa vadeli parça bütün borç sanılıyordu (Chevron 33,5 yerine 0,7 milyar $; S&P 500'de 26 şüpheli şirket). Artık boş kalır, en çok bir yıl önceki tam borç kullanılır (kayıt sürümü 7).
 - 2026-12-23 · G-1072 Borç tanımı · ABD şirketlerinin borcu artık kiralama yükümlülüklerini de içerir (Microsoft 43,2 → 112,2 milyar $; Avrupa ve Yahoo ile aynı tanım). FD/FAVÖK ve Piotroski faaliyet kiralaması olmadan kalır. SEC kayıtları yeniden indirilir (sürüm 6).
 - 2026-12-23 · G-1070 Açığa satış hesabı · Satılan adet hedef değişene kadar sabit; toplam getiri işlem listesiyle ve bağımsız araçlarla aynı (DAX 50/200 kısa, maliyetsiz: −%55,8 → −%45,1). Kayıtlı eski açığa satış sonuçları yeniden hesaplanmadı.
+- 2026-12-23 · G-1160 Listede al-tut · Toplu ve çapraz testte al-tut da sadece hissenin endekste olduğu günlerde ölçülür; DAX 40'ta hep alımda duran stratejinin 57 satırından 43'ü yanlıştı, şimdi 0.
 - 2026-12-23 · G-1038 Açığa satışta faiz · Endeks ve emtiada açığa satışın teminatı ile satış tutarı da faiz kazanır; eskiden yılda 2 × faiz eksik yazılıyordu. Alım ve hisse sonuçları aynı.
 - 2026-12-23 · G-1037 Başlangıç günü · Atölye ve Parametre arama seçilen günden ölçer, önceki veri göstergeleri ısıtır; boşken sonuç aynı.
 - 2026-12-23 · G-1036 Taşan Ayarlar menüsü · "Kendi stratejini yaz"da Ayarlar menüsü ekranın solundan taşıyordu; artık düğmenin sağına açılır, "Varsayımlar" görünür.
@@ -649,6 +650,7 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
 - 2026-12-23 · G-1130 Üye olma · Ayarlar → Hesap'tan üye olunur; veri paketi yalnız onaylı hesaba iner (`uyeler` tablosu, `veri` işlevi). Panel adımları: bulut/KURULUM.md.
 - 2026-12-23 · G-1040 Sayfa animasyonu ve butonlar · Alt sayfalar ve sekmeler ana ekran gibi gelerek açılır; butonlar üzerine gelince kalkar, basınca çöker; seçili butonun üzerine gelince koyulaşma hatası düzeldi.
 - 2026-12-23 · G-1061 Gün ortası fiyatı kapanış sayılmaz · Gün içinde inen mum piyasa kapanınca yeniden istenir; tam kapanış gelmeden sanal portföye yazılmaz, gece paketine girmez.
+- 2026-12-23 · G-1140 Rehberde her pencere · Rehbere "Konu" listesi: 29 başlıkta her sayfa, sekme ve pencere anlatılır; tanıtım turu aynı kaldı. Yeni pencere anlatımsız eklenirse test düşer.
 - 2026-12-23 · G-1110 Isı haritası · Piyasa bakışı → Isı haritası: ülke ve endeks seçilir, hisseler sektörlere ayrılmış kutularda; boy piyasa değeri, renk 1 günden 1 yıla değişim. Hisseye tıklayınca grafiği açılır.
 - 2026-12-23 · G-1080 Yavaş göstergeler · Ağırlıklı ortalama, regresyon kanalı, Fisher, trend çizgisi, Oto Trend ve pozitif uyumsuzluk bütün mumları tek seferde hesaplar (25 yıllık veride 4–38 kat hızlı); sonuçlar eskisiyle aynı, yalnız Oto Trend çizgileri 12. basamaktan sonra oynayabilir.
 - 2026-12-23 · G-1053, G-1054 Haber bölümü · SEC başlık saati 4–5 saat ileri yazılıyordu (UTC, New York sayılıyordu); düzeldi, eski satırlar yeniden okununca düzelir. Tür süzgeci İngilizce/Almancada tam çevrilir.
