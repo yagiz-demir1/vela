@@ -260,6 +260,8 @@ export const deleteGeminiKey = () => sendJson('DELETE', '/api/gemini-anahtari');
 // G-942: Ayarlar → Hesap
 export const fetchAccount = () => getJson('/api/hesap');
 export const login = (eposta, sifre) => sendJson('POST', '/api/hesap/giris', { eposta, sifre });
+export const register = (eposta, sifre) => sendJson('POST', '/api/hesap/kayit', { eposta, sifre });
+export const fetchMembership = () => getJson('/api/hesap/uyelik');
 export const logout = () => sendJson('POST', '/api/hesap/cikis');
 export const syncAccount = (gorulen) => sendJson('POST', '/api/hesap/esitle', { gorulen });
 export const linkAccount = (secim, kimlik, gorulen) => sendJson('POST', '/api/hesap/bagla', { secim, kimlik, gorulen });
@@ -319,6 +321,7 @@ export const tryCustomIndicator = (code, symbol, timeframe) => sendJson('POST', 
 
 // 06.12: piyasa özeti (G-134 hesapları).
 export const fetchExplorer = () => getJson('/api/explorer'); // G-380: sektör gezgini
+export const fetchHeatmap = (symbols) => getJson(`/api/heatmap?${new URLSearchParams({ symbols: symbols.join(',') })}`); // G-1110
 export const fetchMarketGroup = (group) => getJson(`/api/market-summary?${new URLSearchParams({ group })}`);
 export const fetchMarketRates = () => getJson('/api/market-summary/rates');
 // G-136: veri sağlığı (refresh: önce eskimiş verileri indir).

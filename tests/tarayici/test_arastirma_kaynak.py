@@ -138,3 +138,48 @@ def test_settings_menu_fits_the_screen_for_every_source(app):
             app.page.locator("#arastirma-varsayimlar").click(trial=True)  # görünür ve başka bir şeyin altında değil
             app.page.click("#arastirma-ayarlar-dugmesi")
     assert app.problems == []
+
+
+def test_start_day_is_sent_shown_and_optional(app):
+    """G-1037: Ayarlar'daki başlangıç günü teste gider, "Dönem" o günden başlar; boşken gönderilmez ve satır görünmez."""
+    open_research(app)
+    source_button(app, "kendi").click()
+    sent = []
+    app.page.on("request", lambda r: sent.append(r.post_data_json) if r.url.endswith("/api/research/start") else None)
+    status = app.page.locator("#arastirma-durum")
+    for day in ("", "2023-06-01"):
+        app.page.click("#arastirma-ayarlar-dugmesi")
+        app.page.fill("#arastirma-baslangic", day)
+        app.page.click("#arastirma-ayarlar-dugmesi")
+        app.page.click("#arastirma-baslat")
+        app.page.wait_for_function("n => document.querySelectorAll('#aday-tablosu tbody tr[data-aday]').length > 0"
+                                   " && document.getElementById('arastirma-durum').dataset.durum === 'bitti'"
+                                   " && document.getElementById('arastirma-durum').textContent.includes('Başlangıç günü') === n",
+                                   arg=bool(day), timeout=60_000)
+        assert sent[-1].get("start", "") == day
+    assert "01.06.2023 (önceki veri sadece göstergeleri ısıttı)" in status.inner_text()
+    assert "Dönem: 01.06.2023" in status.inner_text()
+    assert app.problems == []
+
+
+def test_late_session_list_does_not_replace_a_just_started_test(app):
+    """Sayfa yüklenirken "Test et"e basılınca geç gelen oturum listesi eski sonucu yeni testin yerine yazmaz."""
+    open_research(app)
+    run_research(app, budget=1)
+    held, started = [], []
+    app.page.route("**/api/research/sessions", lambda route: held.append(route))
+    app.page.route("**/api/research/start", lambda route: started.append(route))
+    open_research(app)
+    source_button(app, "kendi").click()
+    while not held:
+        app.page.wait_for_timeout(50)
+    app.page.click("#arastirma-baslat")
+    while not started:
+        app.page.wait_for_timeout(50)
+    with app.page.expect_response("**/api/research/sessions"):
+        held[0].continue_()
+    app.page.wait_for_timeout(500)
+    assert app.page.get_attribute("#arastirma-durum", "data-durum") == "calisiyor"
+    started[0].continue_()
+    app.page.wait_for_function("() => document.getElementById('arastirma-durum').dataset.durum === 'bitti'", timeout=60_000)
+    assert "kendi stratejin" in app.page.inner_text("#arastirma-durum").lower()

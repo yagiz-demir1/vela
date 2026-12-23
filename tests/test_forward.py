@@ -184,25 +184,24 @@ def test_no_lookahead(tmp_path):
 
 
 def test_forward_run_main(tmp_path, monkeypatch):
-    """CLI arayüzünün (main) çalıştığını doğrular."""
+    """CLI arayüzünün (main) çalıştığını doğrular. Gün verilmezse eksik günler yazılır (G-1069), verilirse o gün."""
     journal_path = tmp_path / "cli_journal.csv"
-    today = pd.Timestamp.now().strftime("%Y-%m-%d")
 
     import vela.forward.journal as journal_mod
 
     calls = []
 
     def mock_record(asof, journal_path, **kwargs):
-        assert asof == today
         calls.append(asof)
         Path(journal_path).write_text("dummy")
         return 42
 
     monkeypatch.setattr(journal_mod, "record_signals", mock_record)
+    monkeypatch.setattr(journal_mod, "record_pending", lambda path, **kwargs: mock_record("eksikler", path))
 
-    ret = forward_run_main(["--journal", str(journal_path)])
-    assert ret == 0
-    assert calls == [today]  # sahte fonksiyon gerçekten çağrıldı (internete çıkılmadı)
+    assert forward_run_main(["--journal", str(journal_path)]) == 0
+    assert forward_run_main(["--asof", "2026-12-18", "--journal", str(journal_path)]) == 0
+    assert calls == ["eksikler", "2026-12-18"]  # sahte fonksiyonlar gerçekten çağrıldı (internete çıkılmadı)
 
 
 

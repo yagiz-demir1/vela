@@ -222,6 +222,22 @@ def _older_than(path: Path, delta: timedelta, now: datetime) -> bool:
     return not path.is_file() or now - datetime.fromtimestamp(path.stat().st_mtime) >= delta
 
 
+_PREPARED: dict[str, tuple[tuple[int, int], dict[str, Any]]] = {}  # dosya → (zaman ve boyut, semboller)
+
+
+def _prepared_symbols(path: Path) -> dict[str, Any]:
+    """Dosyadaki kayıtlar; dosya değişmedikçe bellekten (G-1110: endeksin her hissesinde 4 MB yeniden okunmasın)."""
+    try:
+        stat = path.stat()
+    except OSError:
+        return {}
+    stamp = (stat.st_mtime_ns, stat.st_size)
+    hit = _PREPARED.get(str(path))
+    if hit is None or hit[0] != stamp:
+        hit = _PREPARED[str(path)] = (stamp, read(path)["symbols"])
+    return hit[1]
+
+
 def prepared(symbol: str, cache_dir: str | Path, *, get: Callable[[str, str], bytes] | None = None,
              secret: str | None = None, now: datetime | None = None) -> dict[str, Any] | None:
     """Gece hazırlanmış kayıt (fundamentals_pit.load biçiminde) ya da None (dosya/anahtar/sembol yok)."""
@@ -242,7 +258,7 @@ def prepared(symbol: str, cache_dir: str | Path, *, get: Callable[[str, str], by
                         atomic_write_text(path, json.dumps(data, ensure_ascii=False))
                 except Exception:  # noqa: BLE001 (ağ/biçim hatası: eski dosya ya da eski yol)
                     pass
-        item = read(path)["symbols"].get(symbol)
+        item = _prepared_symbols(path).get(symbol)
     return item if isinstance(item, dict) and item.get("records") else None
 
 

@@ -31,8 +31,10 @@ from vela.results.db import count_trials, log_trial
 from vela.strategies import sandbox
 from vela.strategies.sandbox import check_code, run_strategy_code_many
 from vela.ui.saved_strategies import MAX_CODE
-from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, limited_positions, portfolio_cost)
-from vela.web.portfolio_measure import lag_for_execution, measured_frame, period_cash, period_inflation, summary_metrics
+from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, limited_positions, portfolio_cost,
+                                  short_interest_notes)
+from vela.web.portfolio_measure import (lag_for_execution, measured_frame, period_cash, period_inflation,
+                                        short_interest_symbols, summary_metrics)
 from vela.web.real_returns import real_return
 from vela.web.universe import load_development, lookahead_found, survivorship_text, universe
 from vela.web.risk_settings import RiskSettings, limit_drawdown, risk_notes, risk_summary, sized_positions
@@ -202,9 +204,12 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
                                                                        read_daily)
         notes += cash_notes
         sharpe_base = risk_free if risk_free is not None else cash_returns
+        futures = short_interest_symbols(closes.columns)
+        for positions in sleeve_positions:
+            notes += [text for text in short_interest_notes(positions, body.assumptions) if text not in notes]
 
         def run(weights: pd.DataFrame) -> pd.DataFrame:
-            return run_portfolio(closes, weights, cost_bps=costs, cash_returns=cash_returns)
+            return run_portfolio(closes, weights, cost_bps=costs, cash_returns=cash_returns, short_interest=futures)
 
         # 5) Her kol tek başına (bütün sermaye) ve hesap (paylarla birlikte).
         weights, benchmarks, sleeves_out, returns = {}, {}, [], {}
@@ -215,7 +220,8 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
             member = targets[index]["member"]
             weights[index] = sleeve_weights(members_only(closes[own], member, clipped).reindex(columns=closes.columns), clipped)
             benchmarks[index] = equal_weight(members_only(closes[own], member).reindex(columns=closes.columns))
-            alone = run_portfolio(closes[own], weights[index][own], cost_bps=costs, cash_returns=cash_returns)
+            alone = run_portfolio(closes[own], weights[index][own], cost_bps=costs, cash_returns=cash_returns,
+                                  short_interest=futures)
             bench = run(benchmarks[index])
             returns[index] = alone["returns"] - (cash_returns if cash_returns is not None else 0.0)
             sleeves_out.append({
