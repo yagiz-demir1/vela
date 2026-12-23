@@ -167,7 +167,8 @@ def test_locked_exit_day_delays_buy_and_hold_too(client, monkeypatch):
     """Çıkış günü taban kilitliyse strateji ertesi gün satar; al-tut da öyle (yoksa fark strateji başarısı sayılır)."""
     prices = frame("BINHO.IS")
     day = INDEX.get_loc(pd.Timestamp("2020-01-02"))
-    prices.iloc[day:, :4] *= 0.9 * prices["close"].iloc[day - 1] / prices["close"].iloc[day]
+    # G-1102: 02.01.2020'de günlük sınır %20 idi (13.03.2020'ye kadar): taban −%20
+    prices.iloc[day:, :4] *= 0.8 * prices["close"].iloc[day - 1] / prices["close"].iloc[day]
     prices.iloc[day, :4] = prices["close"].iloc[day]  # bütün gün tabanda
     original = frame
     monkeypatch.setitem(globals(), "frame", lambda ticker: prices if ticker == "BINHO.IS" else original(ticker))
@@ -236,7 +237,7 @@ def test_stock_that_cannot_be_sold_on_the_exit_day_stays_until_it_is_sold():
     from vela.web.assumptions import Assumptions
     from vela.web.portfolio_measure import evaluate_universe
 
-    days = pd.bdate_range("2020-01-01", periods=8)
+    days = pd.bdate_range("2021-01-01", periods=8)  # G-1102: günlük sınırın %10 olduğu yıllar
 
     def bars(close):
         close = np.asarray(close, dtype=float)
