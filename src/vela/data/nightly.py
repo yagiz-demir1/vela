@@ -39,6 +39,7 @@ from pathlib import Path
 import pandas as pd
 
 from vela.data import old_prices, pack
+from vela.data.loader import own_days
 from vela.data.atomic import atomic_write_text, atomic_write_with
 from vela.data.loader import own_days
 from vela.data.quality import clean_prices
