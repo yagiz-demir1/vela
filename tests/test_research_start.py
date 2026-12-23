@@ -65,6 +65,7 @@ def test_without_a_start_day_nothing_changes(client):
     assert plain["session"]["start_date"] is None
     result = plain["candidates"][0]["result"]
     assert result["first_date"] == "1987-12-30" and "warm_from" not in result
+    assert "warm_from" not in store.brief_candidates(client.db, plain["session"]["id"])[0]["result"]
     # verinin ilk gününü seçmek de aynı sonucu verir
     same = run(client, start="1987-12-30")["candidates"][0]["result"]
     assert same.pop("warm_from") == "1987-12-30"
@@ -104,6 +105,8 @@ def test_templates_tried_from_another_day_can_be_tried_again(client):
 def test_param_search_and_final_test_use_the_same_history(client):
     data = run(client, source="parametre", code=MA, ranges={"n": {"start": 10, "stop": 20, "step": 10}}, start="2005-01-03")
     assert {c["result"]["first_date"] for c in data["candidates"]} == {"2005-01-03"}
+    brief = store.brief_candidates(client.db, data["session"]["id"])  # çok adaylı oturumun kısa cevabı
+    assert {c["result"]["warm_from"] for c in brief} == {"1987-12-30"}
     answer = client.post(f"/api/research/candidates/{data['candidates'][0]['id']}/final", headers=OWN)
     assert answer.status_code == 200 and answer.json()["first_date"] == "2024-01-01"
     assert client.seen[-1] == "1987-12-30"  # göstergeler geliştirmedekiyle aynı geçmişten
