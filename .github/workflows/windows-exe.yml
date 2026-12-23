@@ -160,6 +160,8 @@ jobs:
       # G-1274: gerçek programın İndirilenler'deki kopyası tanınır, Geri Dönüşüm Kutusu'na gider, kısayolu kurulu olana döner.
       - name: Eski kopyalar kaldırılıyor, kısayolları kurulu programa dönüyor
         timeout-minutes: 5
+        env:
+          PYTHONUTF8: "1" # program kendi günlüğüne UTF-8 yazar; buradaki ekran Türkçe harf basamıyor
         shell: python
         run: |
           import json, os, shutil, subprocess, sys, tempfile
