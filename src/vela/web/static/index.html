@@ -1300,7 +1300,7 @@
     <!-- G-942 (22.12): isteğe bağlı hesap; ayarlar, listeler ve çizimler bununla eşitlenir (G-981). -->
     <section class="ayar-icerik" data-bolum="hesap" data-baslik="Hesap" hidden>
       <div id="hesap-giris-alani">
-        <p class="soluk-not">Hesap isteğe bağlıdır; program hesapsız da aynı şekilde çalışır. Giriş yapınca ayarların, izleme listelerin, çizimlerin ve alarmların bilgisayarların arasında eşitlenir. Stratejiler ve kendi göstergelerin şimdilik eşitlenmez. Veri paketi ve haber arşivi de onaylı hesapla iner.</p>
+        <p class="soluk-not">Hesap isteğe bağlıdır; program hesapsız da aynı şekilde çalışır. Giriş yapınca ayarların, izleme listelerin, çizimlerin, alarmların ve kendi göstergelerin bilgisayarların arasında eşitlenir. Stratejilerin şimdilik eşitlenmez. Veri paketi ve haber arşivi de onaylı hesapla iner.</p>
         <p id="hesap-uyelik-notu" class="soluk-not" hidden>Şifre en az 8 karakter olsun. Sakla: unutulursa e-postayla yenilenemez. E-posta adresin ve eşitlenen verilerin Frankfurt'taki sunucuda durur; hesabını sildiğinde onlar da silinir.</p>
         <div class="ayar-guncelleme">
           <input id="hesap-eposta" type="email" autocomplete="off" spellcheck="false" class="anahtar-kutusu" placeholder="E-posta" aria-label="E-posta">
@@ -1313,15 +1313,15 @@
       </div>
       <div id="hesap-acik-alani" hidden>
         <p class="soluk-not">Giriş yapılan hesap: <strong id="hesap-kim" translate="no"></strong></p>
-        <p id="hesap-onay" class="nd-uyari" hidden><span>Hesabın onay bekliyor. Ayarların, listelerin, çizimlerin ve alarmların şimdiden eşitlenir; veri paketi ve haber arşivi onaydan sonra iner. Onay için bu kodu programı sana veren kişiye gönder:</span> <strong id="hesap-kod" translate="no"></strong></p>
+        <p id="hesap-onay" class="nd-uyari" hidden><span>Hesabın onay bekliyor. Ayarların, listelerin, çizimlerin, alarmların ve göstergelerin şimdiden eşitlenir; veri paketi ve haber arşivi onaydan sonra iner. Onay için bu kodu programı sana veren kişiye gönder:</span> <strong id="hesap-kod" translate="no"></strong></p>
         <div id="hesap-soru" hidden>
           <p class="nd-uyari">Hem bu bilgisayarda hem hesabında kayıtlı veri var. Hangisi kalsın? İki seçenekte de önce bu bilgisayardaki verinin yedeği alınır.</p>
           <p id="hesap-soru-baska" class="nd-uyari" hidden>Bu bilgisayardaki veri başka bir hesaba bağlıydı. Sana ait değilse "Hesaptakini al"ı seç.</p>
           <p id="hesap-soru-burada" class="soluk-not"></p>
           <p id="hesap-soru-hesapta" class="soluk-not"></p>
           <div class="ayar-dugmeler">
-            <button type="button" id="hesap-birlestir" class="dugme" title="İkisi de kalır; aynı ayar, liste, çizim ya da alarm iki yerde de varsa hesaptaki geçerli olur">İkisini birleştir</button>
-            <button type="button" id="hesap-hesaptaki" class="dugme" title="Bu bilgisayardaki ayarların, listelerin, çizimlerin ve alarmların yerine hesaptakiler gelir">Hesaptakini al</button>
+            <button type="button" id="hesap-birlestir" class="dugme" title="İkisi de kalır; aynı ayar, liste, çizim ya da alarm iki yerde de varsa hesaptaki geçerli olur; farklı gösterge kodu sana sorulur">İkisini birleştir</button>
+            <button type="button" id="hesap-hesaptaki" class="dugme" title="Bu bilgisayardaki ayarların, listelerin, çizimlerin, alarmların ve göstergelerin yerine hesaptakiler gelir; göstergeler tek tek onayını bekler">Hesaptakini al</button>
           </div>
         </div>
         <div class="ayar-guncelleme">
@@ -1329,12 +1329,16 @@
           <span id="hesap-esitleme" class="soluk-not" role="status"></span>
         </div>
         <ul id="hesap-sorunlar" class="soluk-not" hidden></ul>
+        <div id="hesap-gelen" hidden>
+          <p class="nd-uyari">Başka bilgisayarından kod geldi. Sen eklemeden çalışmaz; tanımadığın kodu ekleme.</p>
+          <ul id="hesap-gelen-liste"></ul>
+        </div>
         <div class="ayar-dugmeler">
           <button type="button" id="hesap-cikis" class="dugme">Çıkış yap</button>
           <button type="button" id="hesap-sil" class="dugme">Hesabımı sil…</button>
         </div>
         <div id="hesap-sil-onay" class="ayar-guncelleme" hidden>
-          <p class="nd-uyari">Hesabın ve buluttaki bütün verin kalıcı olarak silinir; geri alınamaz. Bu bilgisayardaki ayarların, listelerin, çizimlerin ve alarmların kalır.</p>
+          <p class="nd-uyari">Hesabın ve buluttaki bütün verin kalıcı olarak silinir; geri alınamaz. Bu bilgisayardaki ayarların, listelerin, çizimlerin, alarmların ve göstergelerin kalır.</p>
           <input id="hesap-sil-sifre" type="password" autocomplete="off" class="anahtar-kutusu" placeholder="Onay için şifren" aria-label="Onay için şifren">
           <div class="ayar-dugmeler">
             <button type="button" id="hesap-sil-evet" class="dugme tehlikeli">Evet, hesabımı sil</button>
@@ -1661,6 +1665,11 @@
   <span>Başka bilgisayarda değişen ayarların geldi. Görmek için sayfayı yenile.</span>
   <button type="button" id="esitleme-yenile" class="dugme birincil">Yenile</button>
   <button type="button" id="esitleme-kapat" class="dugme">Sonra</button>
+</div>
+
+<div id="gelen-kod-bildirimi" class="esitleme-bildirimi" role="status" hidden>
+  <span>Başka bilgisayarından gösterge geldi. Ayarlar → Hesap bölümünden ekleyebilirsin.</span>
+  <button type="button" id="gelen-kod-kapat" class="dugme">Tamam</button>
 </div>
 
 <footer class="atif"><span id="surum" class="surum"></span>Grafikler: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a>, Copyright © TradingView, Inc. · Veriler: Yahoo Finance (gecikmeli, kişisel kullanım)<button type="button" id="arama-gostergesi" class="arama-gostergesi" title="Parametre arama sayfasını aç" hidden></button></footer>

@@ -172,3 +172,29 @@ def test_arrived_alarm_appears_in_the_open_tab(app, cloud):
     app.page.evaluate("() => document.dispatchEvent(new Event('visibilitychange'))")
     app.page.wait_for_function("() => document.getElementById('alarm-tablosu').innerText.includes('ofisten')")
     assert app.problems == []
+
+
+KANAL = '@gosterge(ad="Kanal", panel="fiyat")\ndef kanal(f, g, p):\n    return f.close.rolling(10).mean()\n'
+
+
+def test_incoming_indicator_is_shown_and_runs_only_after_it_is_added(app, cloud):
+    open_account(app)
+    sign_in(app)
+    wait_synced(app)
+    remote(cloud, "ayar", "vela.gostergeler", '[{"name": "ozel:kanal", "params": {}}]')
+    remote(cloud, "gosterge", "kanal", {"kod": KANAL})
+    sync_again(app)
+    app.page.wait_for_selector("#gelen-kod-bildirimi", state="visible")
+    app.page.keyboard.press("Escape")
+    app.page.click("#esitleme-yenile")  # grafik seçimi geldi, kodu henüz yok
+    app.wait_until_ready()
+    assert app.page.evaluate("async () => (await (await fetch('/api/custom-indicators')).json()).length") == 0
+    app.page.click("#ayarlar")
+    open_section(app, "hesap")
+    app.page.click("#hesap-gelen button:has-text('Göster')")
+    app.page.wait_for_selector("#hesap-gelen .gelen-kod")
+    assert "rolling(10)" in app.page.inner_text("#hesap-gelen .gelen-kod")
+    app.page.click("#hesap-gelen button:has-text('Ekle')")
+    app.page.wait_for_selector("#hesap-gelen", state="hidden")
+    app.page.wait_for_function("() => document.getElementById('gosterge-listesi').innerText.includes('Kanal')")
+    assert app.page.is_hidden("#gelen-kod-bildirimi") and app.problems == []

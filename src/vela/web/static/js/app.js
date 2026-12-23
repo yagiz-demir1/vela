@@ -23,7 +23,7 @@ import { resolveSymbol } from './lists.js';
 import { fetchCandles, fetchSymbols, fetchVersion } from './api.js';
 import { state } from './state.js';
 import { $, span, setStatus } from './dom.js';
-import { setupIndicatorPanel, renderIndicatorLegend, updateIndicators } from './indicator-panel.js';
+import { setupIndicatorPanel, renderIndicatorLegend, updateIndicators, reloadIndicatorDefs } from './indicator-panel.js';
 import { setupFinancialControls, loadFinancials } from './financials-view.js';
 import { setupListPanel, followSymbol, reloadUserLists, renderSymbolList } from './list-panel.js';
 import { setupStrategyPanel } from './strategy.js';
@@ -116,6 +116,7 @@ const drawings = setupDrawings({
 function showArrived(items) {
   if (items.some(([kind]) => kind === 'liste')) reloadUserLists();
   if (items.some(([kind]) => kind === 'alarm')) reloadAlarms();
+  if (items.some(([kind]) => kind === 'gosterge')) reloadIndicatorDefs();
   items.filter(([kind]) => kind === 'cizim').forEach(([, key]) => drawings.reload(key));
   const settings = items.filter(([kind]) => kind === 'ayar').map(([, key]) => key);
   if (settings.length) {
