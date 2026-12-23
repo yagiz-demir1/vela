@@ -38,7 +38,7 @@ import numpy as np
 import pandas as pd
 
 from vela.data.rates import currency_of
-from vela.data import fundamentals, money_month, share_counts
+from vela.data import fundamentals, money_month, share_counts, statement_scale
 from vela.data.atomic import atomic_write_text
 from vela.data.filenames import safe_stem
 
@@ -373,20 +373,23 @@ _load_locks_guard = threading.Lock()
 
 
 def load(symbol: str, cache_dir: str | Path | None = None, source: Callable | None = None,
-         max_age_days: float = MAX_AGE_DAYS, refresh: bool = True) -> dict[str, Any]:
+         max_age_days: float = MAX_AGE_DAYS, refresh: bool = True, as_published: bool = False) -> dict[str, Any]:
     """Sembolün nokta-zamanlı dönem kayıtları: {"symbol", "records", "source", "updated"}.
+
+    Kayıtlar yanlış ölçekli dönemleri onarılmış gelir (G-1090). `as_published=True` kaynağın yazdığı sayıları verir:
+    gece işi veri paketine bunu yazar, yoksa onarım kalıcı olur ve kural değişince geri alınamaz.
 
     `refresh=False` sadece önbelleği okur (ağ yok; yoksa boş kayıt). `source(symbol, first) -> (tablolar, açıklama
     günleri)` testlerde sahte kaynak içindir. Kaynak hata verirse önbellekteki kayıt (varsa) döner.
     """
     cache_dir = Path(cache_dir) if cache_dir is not None else Path(".cache/finansallar")
     if not refresh:
-        return _listed_class(symbol, _load(symbol, cache_dir, source, max_age_days, refresh))
+        return _listed_class(symbol, _load(symbol, cache_dir, source, max_age_days, refresh), as_published)
     # G-923: aynı şirket için aynı anda gelen iki istek kaydı birlikte yenileyip eski dönemleri silmesin.
     with _load_locks_guard:
         lock = _load_locks.setdefault(str(cache_dir / safe_stem(symbol)), threading.Lock())
     with lock:
-        return _listed_class(symbol, _load(symbol, cache_dir, source, max_age_days, refresh))
+        return _listed_class(symbol, _load(symbol, cache_dir, source, max_age_days, refresh), as_published)
 
 
 def on_hand(symbol: str, cache_dir: str | Path | None = None, source: Callable | None = None) -> dict[str, Any]:
@@ -404,9 +407,12 @@ def _night_record(symbol: str, cache_dir: Path) -> dict[str, Any] | None:
     return pack_sync.financials(symbol, "abd" if _is_us(symbol) else "diger")
 
 
-def _listed_class(symbol: str, data: dict[str, Any]) -> dict[str, Any]:
-    """G-1062: pay sayısı başka sınıfın payıyla gelen hissede (BRK-B) çevrilmiş kayıtlar; diskteki kayıt değişmez."""
+def _listed_class(symbol: str, data: dict[str, Any], as_published: bool = False) -> dict[str, Any]:
+    """G-1062: pay sayısı başka sınıfın payıyla gelen hissede (BRK-B) çevrilmiş kayıtlar; G-1090: yanlış ölçekli ve
+    kuruluş bilançosu dönemleri onarılmış kayıtlar. Diskteki kayıt değişmez."""
     records = share_counts.in_listed_class(symbol, data["records"])
+    if not as_published:
+        records = statement_scale.repair(records)
     return data if records is data["records"] else {**data, "records": records}
 
 

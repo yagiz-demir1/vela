@@ -185,7 +185,8 @@ def run(path: str | Path, symbols: Iterable[str], *, source: Source | None = Non
                     errors.append(exc)
                     raise
             try:
-                result = fundamentals_pit.load(symbol, cache_dir=work, source=watched, max_age_days=0)
+                result = fundamentals_pit.load(symbol, cache_dir=work, source=watched, max_age_days=0,
+                                               as_published=True)  # paket kaynağın sayısını taşır (G-1090)
             except Exception as exc:  # noqa: BLE001 (kaynak hatası, eski kayıt yok)
                 errors.append(exc)
             if errors:  # eski kayıt (varsa) olduğu gibi kalır
