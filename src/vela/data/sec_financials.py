@@ -111,8 +111,8 @@ COVER_DAYS = 120  # kapak sayfasındaki pay sayısı dönem sonundan en çok bu 
 
 BASIS = "sec_basvuru"
 # Kayıt kurma kuralı değişince artar: eski kuralla yazılmış SEC kayıtları yeniden indirilir (2: G-943, 3: G-946,
-# 4: G-947, 5: G-949, 6: G-1072, 7: G-1073, 8: G-1094). BIST etkilenmez.
-RECORDS_VERSION = 8
+# 4: G-947, 5: G-949, 6: G-1072, 7: G-1073, 8: G-1094, 9: G-1201). BIST etkilenmez.
+RECORDS_VERSION = 9
 
 SMALL_MINORITY = 0.01  # azınlık payı özkaynağın en çok bu kadarıysa toplam kâr ana ortaklığın kârı sayılır (G-949)
 
@@ -291,6 +291,10 @@ def records(company: dict) -> list[dict]:
     `late`: dönemden sonra bilinen kalemler → bilindikleri gün (G-943). `unsplit`: azınlık payı ayrılamadığı için boş
     bırakılan kalemler → azınlık payı dahil toplam (G-947). `debt_unknown`: borcun sadece kısa vadeli kısmı bulundu (G-1073)."""
     flows = {key: _facts(company, tags) for key, tags in FLOW_TAGS.items()}
+    # G-1201: yatırım harcaması etiketi ödemeyi artı sayıyla verir; bazı şirketler eksi yazmış (23.12 paketi: 69 şirket,
+    # 175 kayıt; WMB 2007, CCI 2019, INTU 2009–2025). İşaret, birikimli rakamlardan fark alınmadan önce düzeltilir.
+    flows["capex"] = {tag: [(end, start, abs(value), filed) for end, start, value, filed in facts]
+                      for tag, facts in flows["capex"].items()}
     instants = {key: _instants(_facts(company, tags, "shares" if key == "shares" else "money"), tags)
                 for key, tags in INSTANT_TAGS.items()}
     debt_parts = {tag: _instants(_facts(company, [tag]), [tag]) for tag in DEBT_TAGS}
@@ -300,6 +304,16 @@ def records(company: dict) -> list[dict]:
                     _facts_dei(company)), key=lambda row: row[0])
     by_kind = {kind: {key: _merge_tags(flows[key], FLOW_TAGS[key], pick) for key in FLOW_TAGS}
                for kind, pick in (("Q", _quarterly), ("A", _annual))}
+    # Yıllık rapor harcamayı çeyrekliklerden dar tanımlarsa (INTU: 10-K'da yazılım ayrı satır) yıl − 9 ay eksi çıkar.
+    # Ödeme eksi olamaz: son çeyrek, ilk 9 ayın çeyrek ortalaması sayılır (9 ay = yıl − fark). Boş bırakılsaydı son 12 ayın
+    # serbest nakit akışı her yıl 9 ay hesaplanamazdı. Yıllık rakam yoksa çeyrek boş kalır.
+    for end, (value, filed) in list(by_kind["Q"]["capex"].items()):
+        if value < 0:
+            year = by_kind["A"]["capex"].get(end)
+            if year is None:
+                del by_kind["Q"]["capex"][end]
+            else:
+                by_kind["Q"]["capex"][end] = ((year[0] - value) / 3, filed)
     # Azınlık payı olan dönem sonları: sıfır olmayan azınlık kârı ya da bakiyesi, ana ortaklıktan farklı toplam kâr
     minority_ends = {end for end, item in instants["equity_minority"].items() if item[0]}
     for series in by_kind.values():
