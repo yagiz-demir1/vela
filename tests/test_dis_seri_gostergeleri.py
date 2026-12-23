@@ -108,3 +108,16 @@ def test_api_lists_and_computes_external_series(dirs, tmp_path):
     assert body.status_code == 200, body.text
     values = [point["value"] for point in body.json()["series"][0]["points"]]
     assert values[0] == 40.0 and values[-1] == 45.0
+
+
+def test_rate_indicators_know_the_old_decisions_but_the_aligned_table_keeps_its_real_rates(tmp_path, monkeypatch):
+    """G-1033: `faiz_eur` ve `reel_eur` ilk yıllarda boş kalıp stratejiyi sessizce susturmaz; nedensellik tablosu değişmez."""
+    (tmp_path / "faiz" / "gecmis").mkdir(parents=True)
+    (tmp_path / "faiz" / "EUR.csv").write_text("date,annual_pct\n2014-06-11,-0.10\n", encoding="utf-8")
+    (tmp_path / "faiz" / "gecmis" / "EUR.csv").write_text("date,annual_pct\n1998-12-09,3.00\n1999-01-01,2.00\n", encoding="utf-8")
+    monkeypatch.setenv("VELA_FAIZ_DIR", str(tmp_path / "faiz"))
+    days = pd.DatetimeIndex(["1998-12-08", "1998-12-09", "2005-01-03", "2014-06-11"])
+    prices = pd.DataFrame({c: 1.0 for c in ("open", "high", "low", "close", "volume")}, index=days)
+    values = registry.compute("faiz_eur", prices).iloc[:, 0]
+    assert pd.isna(values.iloc[0]) and values.tolist()[1:] == [3.0, 2.0, -0.1]  # karardan önceki gün bilinmez
+    assert external.on_bars("faiz:EUR", days).isna().tolist() == [True, True, True, False]

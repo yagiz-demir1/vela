@@ -36,6 +36,7 @@ export const EXAMPLE_CODE = `# Örnek: hızlı ortalama yavaş ortalamanın üst
 # f: fiyatlar (f.close, f.open, f.high, f.low, f.volume; f.raw_close: düzeltilmemiş kapanış, seviye kuralları için)
 # g: göstergeler (g.sma(20), g.ema(50) …)
 # Haftalık/aylık: g.haftalik.sma(20), f.aylik.close … (en son biten haftanın/ayın değeri)
+#   Değer her güne yazılır: .shift(5) 5 hafta değil 5 gün geri gider; haftalık ortalama için g.haftalik.sma(20) yaz.
 # p: parametreler (aşağıdaki sözlükten: p.hizli, p.yavas)
 # Fonksiyon (giriş, çıkış) döndürür: ikisi de her gün için True ya da False.
 
