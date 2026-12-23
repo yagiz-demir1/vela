@@ -15,6 +15,7 @@ beklemeleri birlikte geçirir (`data/turn.py`).
    indirmesi (`web/app.py` `prefetch_daily`).
 """
 
+import json
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -27,7 +28,7 @@ from fastapi.testclient import TestClient
 import vela.web.app as web_app
 import vela.web.universe as universe_module
 from tests.test_degerleme import BASE, OWN, fundamentals, prices
-from vela.data import fundamentals_pit, store, turn
+from vela.data import finansal_gece, fundamentals_pit, store, turn
 from vela.data.turn import acquire_patiently, in_turn, out_of_turn, taking_turns
 from vela.scan import valuation
 from vela.web import factor_api, scan_api
@@ -377,6 +378,39 @@ def test_a_company_another_request_is_loading_does_not_stop_the_other_workers(tm
 
     assert run_threads(other_request, listing) == []
     assert sorted(read_while_waiting) == ["S1.IS", "S2.IS", "S3.IS"]
+
+
+def test_prepared_financials_are_downloaded_without_holding_the_turn(tmp_path):
+    """BIST'in gece hazırlanan finansal dosyası 12 saatte bir yeniden indirilir (GitHub, 60 sn'ye kadar): bu istek ve
+    onu bekleyen öbür işçilerin kilidi sırayı tutmaz (kod incelemesi bulgusu: bütün işçiler o süre dururdu)."""
+    record = {"symbol": "THYAO.IS", "records": [{"end": "2025-09-30"}], "source": "İş Yatırım"}
+    order, seen = threading.Lock(), {}
+    inside, release = threading.Event(), threading.Event()
+
+    def get(url, secret):
+        seen["turn_free_during_request"] = not order.locked()
+        inside.set()
+        assert release.wait(WAIT)
+        return json.dumps({"updated": "2026-12-23T03:00:00", "symbols": {"THYAO.IS": record}}).encode()
+
+    def first():
+        with in_turn(order):
+            seen["first"] = finansal_gece.prepared("THYAO.IS", tmp_path, get=get, secret="deneme")
+            seen["turn_back"] = order.locked()
+
+    def second():  # ilki istekteyken aynı dosyayı isteyen başka bir işçi
+        assert inside.wait(WAIT)
+        with in_turn(order):
+            seen["second_started"] = True
+            release.set()  # sıra bizde: kilit sırayı tutarak beklenseydi ilki sırayı geri alamazdı (1 sn kayıp)
+            started = time.monotonic()
+            seen["second"] = finansal_gece.prepared("THYAO.IS", tmp_path, get=get, secret="deneme")
+            seen["second_seconds"] = time.monotonic() - started
+
+    assert run_threads(first, second) == []
+    assert seen["turn_free_during_request"] and seen["turn_back"] and seen["second_started"]
+    assert seen["first"] == seen["second"] == record
+    assert seen["second_seconds"] < turn.RETURN_SECONDS / 2  # ilki sırayı beklemeden geri aldı
 
 
 # ---------- 3. Değerleme taraması ve ön indirme (uygulama üzerinden) ----------

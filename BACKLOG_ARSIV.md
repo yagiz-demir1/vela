@@ -7165,9 +7165,10 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 - Kilitlenme yok: sıra geri alınamazsa iş parçacığı sırasız sürer; kilit sırası ters düşen iki iş parçacığı da biter.
 - `load_development` (8 işçi, 16 sembol) ve `load_current` (8 işçi): aynı anda hesap yapan en çok 1; okunan veri, atlananlar ve sıra tek işçiyle aynı; kaydı olmayan şirketlerin finansal kaynağı işçilerce birlikte beklenir.
 - Aynı şirketin kaydını başka bir istek kaynaktan yenilerken öbür üç şirket beklemeden okunur.
+- BIST'in gece hazırlanan finansal dosyası indirilirken sıra tutulmaz; indirmeyi bekleyen ikinci işçi 0,5 sn'den kısa sürede cevabını alır.
 - Değerleme taraması: aynı anda hesap yapan en çok 1, cevap tek işçili taramayla aynı; dört işçi finansal kaynağı birlikte bekler.
 - Günün ilk taraması: eskimiş semboller aynı anda indirilir (1'den çok, en çok `PREFETCH_WORKERS`), inen veri aynı anda en çok 1 iş parçacığında işlenir; başka isteğin indirdiği sembol öbürlerini bekletmez ve iki kez inmez.
 
-**Dokunulacak dosyalar:** `src/vela/data/turn.py`, `src/vela/data/fundamentals_pit.py` (`load`, `_load`: kaynak ve kilit beklemesi), `src/vela/data/loader.py` (verilen kaynak beklemesi), `src/vela/web/universe.py`, `src/vela/web/factor_api.py`, `src/vela/web/scan_api.py`, `src/vela/web/app.py` (`read_or_download`, `prefetch_daily`), `tests/test_hiz_g1082.py`
+**Dokunulacak dosyalar:** `src/vela/data/turn.py`, `src/vela/data/fundamentals_pit.py` (`load`, `_load`: kaynak ve kilit beklemesi), `src/vela/data/loader.py` (verilen kaynak beklemesi), `src/vela/data/finansal_gece.py` (`prepared`: hazır dosyanın indirilmesi), `src/vela/web/universe.py`, `src/vela/web/factor_api.py`, `src/vela/web/scan_api.py`, `src/vela/web/app.py` (`read_or_download`, `prefetch_daily`), `tests/test_hiz_g1082.py`
 
 **Kapsam dışı:** Havuzları kaldırmak ya da işçi sayılarını değiştirmek (ağ beklemesi için gerekli); 69 puanın geçmiş hesabı (ayrı görev); nedensellik kodundaki havuzlar; gece işleri ve haber toplama havuzları (ağ ağırlıklı).
