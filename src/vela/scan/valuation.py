@@ -18,6 +18,7 @@ import pandas as pd
 from vela.metrics import finite_or_none
 
 RATIOS = ("fk", "pddd", "fd_favok")
+COMPARABLE_FROM = "fin_karsilastirma_basi"  # `fundamentals_pit.COMPARABLE_FROM` ile aynı (döngüsel içe aktarma olmasın)
 WINDOW = 2520  # 10 yıl
 MIN_HISTORY = 250  # 1 yıl
 CHEAP_PERCENTILE, EXPENSIVE_PERCENTILE = 25.0, 75.0
@@ -54,12 +55,18 @@ def current(frame: pd.DataFrame, name: str) -> dict:
     if column not in frame.columns or frame.empty:
         return {"value": None, "percentile": None, "years": 0.0}
     values = frame[column].astype(float)
+    since = frame.attrs.get(COMPARABLE_FROM)  # G-1202: enflasyon muhasebesi öncesi dönem karşılaştırmaya girmez
+    if since:
+        days = pd.DatetimeIndex(values.index)
+        values = values[(days.tz_localize(None) if days.tz else days) >= pd.Timestamp(since)]
+        if values.empty:
+            return {"value": None, "percentile": None, "years": 0.0, "since": since}
     value = finite_or_none(values.iloc[-1])
     if value is not None and value <= 0:
         value = None
     percentile = finite_or_none(history_percentile(values).iloc[-1]) if value is not None else None
     valid = int((values.iloc[-WINDOW:] > 0).sum())
-    return {"value": value, "percentile": percentile, "years": round(valid / 252, 1)}
+    return {"value": value, "percentile": percentile, "years": round(valid / 252, 1), "since": since or None}
 
 
 def median(values: list[float]) -> float | None:

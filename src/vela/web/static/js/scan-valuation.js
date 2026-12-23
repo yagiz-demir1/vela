@@ -3,7 +3,7 @@
 
 import { fetchValuation } from './api.js';
 import { $, element } from './dom.js';
-import { decimal } from './format.js';
+import { decimal, isoDay } from './format.js';
 import { locale } from './i18n.js';
 
 const RATIOS = ['fk', 'pddd', 'fd_favok'];
@@ -50,6 +50,8 @@ function ratioCells(item) {
     const pct = Math.round(item.percentile);
     history.textContent = `%${pct}`;
     history.title = `Son ${oneDigit.format(item.years)} yılın %${pct}'i bundan düşük ya da eşit`;
+    // G-1202: enflasyon muhasebesi yapan BIST şirketinde eski nominal dönem karşılaştırılmaz
+    if (item.since) history.title += `. Enflasyon muhasebesi öncesi dönem sayılmaz (${isoDay(item.since)} sonrası).`;
   }
   const sector = element('td', signal(item.relative, rules.cheap_relative, rules.expensive_relative));
   if (item.relative === null) {

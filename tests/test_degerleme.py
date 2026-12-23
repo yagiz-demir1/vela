@@ -175,3 +175,21 @@ def test_total_download_is_limited(client, monkeypatch):
     monkeypatch.setattr(valuation, "MAX_TOTAL", 3)
     data = client.post("/api/scan/valuation", json={"symbols": ["GARAN.IS"]}, headers=OWN).json()
     assert data["rows"][0]["ratios"]["fk"]["sector_n"] == 2  # 1 seçilen + 2 benzer
+
+
+def test_inflation_accounting_firm_is_compared_only_with_its_restated_history():
+    """G-1202: BIST'te enflasyon muhasebesiyle PD/DD basamak yaptı (TCELL 1,0–3,9 → 0,5–1,2). Eski nominal dönemle
+    karşılaştırınca her hisse "tarihinin en ucuzu" (%0) çıkıyordu; karşılaştırma ilk tutarlı bilançodan başlar."""
+    days = pd.bdate_range("2015-01-01", periods=2900)
+    values = np.where(days < pd.Timestamp("2024-07-02"), 3.0, np.linspace(0.6, 1.2, len(days)))  # sonrası yükseliyor
+    frame = pd.DataFrame({"fin_pddd": values}, index=days)
+    assert valuation.current(frame, "pddd")["percentile"] < 30  # eski dönemle: ucuz görünür
+    frame.attrs[valuation.COMPARABLE_FROM] = "2024-07-02"
+    got = valuation.current(frame, "pddd")
+    assert got["percentile"] == 100 and got["since"] == "2024-07-02" and got["years"] < 3
+    assert valuation.COMPARABLE_FROM == pit.COMPARABLE_FROM
+    records = [{"end": "2023-06-30", "available": "2023-08-30", "money": {"balance": "2023-06"}},
+               {"end": "2024-03-31", "available": "2024-07-02", "money": {"balance": "2024-03"}},
+               {"end": "2024-06-30", "available": "2024-09-30", "money": {"balance": "2024-06"}}]
+    assert pit.comparable_from(records) == "2024-07-02"
+    assert pit.comparable_from([{"end": "2024-03-31", "available": "2024-07-02"}]) is None  # banka: enflasyon muhasebesi yok
