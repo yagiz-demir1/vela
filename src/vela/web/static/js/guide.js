@@ -3,7 +3,9 @@
 // sayfayı açar (`page`); rehber kapanınca grafiğe dönülür. `target` bir öğe ya da öğe listesi döndürür.
 // Bir kez görünür (bilgisayarda `veri/rehber.json`, G-275; tarayıcıda ayrıca localStorage "vela.rehber"); her adımda "Geç" ya da Escape ile kapanır; Ayarlar → Rehber yeniden açar.
 // Kart sayfayı kilitlemez: kullanıcı vurgulanan öğeyi kart açıkken deneyebilir.
+// G-1140 (Yağız 23.12): "Konu" listesi tanıtım turundan ayrı olarak her pencerenin anlatımına gider (guide-topics.js).
 import { $, element } from './dom.js';
+import { TOPIC_GROUPS, TOPICS } from './guide-topics.js';
 import { currentPage, showPage } from './pages.js';
 
 const KEY = 'vela.rehber';
@@ -15,6 +17,7 @@ const STEPS = [
       'Adiutorius bir strateji araştırma aracıdır: fikrini geçmiş veride, işlem maliyetleri dahil test eder ve al-tut ile '
         + 'karşılaştırır. İşlem yapmaz, aracı kuruma bağlanmaz. Sonuçlar geçmişi ölçer; yatırım tavsiyesi değildir.',
       'Bu rehber bir fikri baştan sona test etmeyi adım adım gösterir. Çerçeveli öğeyi rehber açıkken deneyebilirsin.',
+      'Her pencerenin anlatımı için yukarıdaki "Konu" listesini kullan.',
     ],
   },
   {
@@ -141,6 +144,7 @@ const STEPS = [
   },
 ];
 
+let list = STEPS; // tanıtım turu (STEPS) ya da pencere anlatımları (TOPICS)
 let index = 0;
 let movedPage = false; // rehber sayfa değiştirdiyse kapanınca açıldığı sayfaya döner
 let startPage = null;
@@ -162,7 +166,7 @@ function place(targets) {
 }
 
 function render() {
-  const step = STEPS[index];
+  const step = list[index];
   const page = step.page ?? null;
   if (currentPage() !== page) {
     showPage(page);
@@ -172,12 +176,13 @@ function render() {
   clearHighlight();
   const targets = [step.target?.()].flat().filter(Boolean);
   for (const node of targets) node.classList.add('rehber-vurgu');
-  $('rehber-adim').textContent = `${index + 1} / ${STEPS.length}`;
+  $('rehber-adim').textContent = `${index + 1} / ${list.length}`;
+  $('rehber-konu').value = list === TOPICS ? String(index) : '';
   $('rehber-baslik').textContent = step.title;
   // Her satır ayrı öğe: çeviri (i18n.js) satır satır çalışır, numaralı adımlar alt alta durur.
   $('rehber-metin').replaceChildren(...step.text.map((line) => element('span', 'rehber-satir', line)));
   $('rehber-geri').disabled = index === 0;
-  $('rehber-ileri').textContent = index === STEPS.length - 1 ? 'Bitir' : 'İleri ›';
+  $('rehber-ileri').textContent = index === list.length - 1 ? 'Bitir' : 'İleri ›';
   place(targets);
 }
 
@@ -202,12 +207,37 @@ function close() {
 
 /** Rehberi ilk adımdan açar (ilk açılışta ve Ayarlar → Rehber'de). */
 export function openGuide() {
+  list = STEPS;
   index = 0;
   movedPage = false;
   startPage = currentPage();
   $('rehber').hidden = false;
   render();
   $('rehber-ileri').focus();
+}
+
+/** "Konu" listesi: tanıtım turu ve grup grup bütün pencereler. */
+function fillTopics() {
+  const select = $('rehber-konu');
+  const tour = element('option', '', 'Tanıtım turu');
+  tour.value = '';
+  select.replaceChildren(tour);
+  for (const name of TOPIC_GROUPS) {
+    const group = element('optgroup');
+    group.label = name;
+    TOPICS.forEach((topic, number) => {
+      if (topic.group !== name) return;
+      const option = element('option', '', topic.title);
+      option.value = String(number);
+      group.append(option);
+    });
+    select.append(group);
+  }
+  select.addEventListener('change', () => {
+    list = select.value === '' ? STEPS : TOPICS;
+    index = Number(select.value);
+    render();
+  });
 }
 
 function seenLocally() {
@@ -229,8 +259,9 @@ async function seen() {
 }
 
 export function setupGuide() {
+  fillTopics();
   $('rehber-ileri').addEventListener('click', () => {
-    if (index === STEPS.length - 1) close();
+    if (index === list.length - 1) close();
     else { index += 1; render(); }
   });
   $('rehber-geri').addEventListener('click', () => {
