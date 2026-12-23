@@ -115,7 +115,7 @@ def sign_in(client, email=AYSE, password=PASSWORD, address="203.0.113.5"):
 
 def mark(client) -> str:
     """Sayfanın açılışta öğrendiği kutu işareti (`kalici.js`)."""
-    return client.get(SETTINGS).headers["X-Vela-Kutu"]
+    return client.get(SETTINGS).headers["X-Site-Kutu"]
 
 
 # --- 1: oturumsuz istek ----------------------------------------------------------------------------------------------
@@ -126,7 +126,7 @@ def test_without_a_session_nothing_reaches_a_box(browser, boxes):
     assert browser.get("/static/js/app.js").status_code == 303
     for method in ("GET", "PUT", "POST", "DELETE"):
         answer = browser.request(method, SETTINGS, headers={"Origin": SITE})
-        assert (answer.status_code, answer.headers["X-Vela-Kapi"]) == (401, "giris")
+        assert (answer.status_code, answer.headers["X-Site-Kapi"]) == (401, "giris")
     assert browser.post("/", headers={"Origin": SITE}).status_code == 401
     assert boxes.requests == []
 
@@ -268,10 +268,10 @@ def test_cookies_set_by_one_box_reach_nobody(gate, boxes):
     first, second = (TestClient(gate, base_url=SITE, follow_redirects=False) for _ in range(2))
     sign_in(first, AYSE)
     sign_in(second, BORA)
-    boxes.headers = {"Set-Cookie": f"{session.COOKIE}=x; Path=/; Secure", "Clear-Site-Data": '"cookies"', "X-Vela-Kapi": "giris",
+    boxes.headers = {"Set-Cookie": f"{session.COOKIE}=x; Path=/; Secure", "Clear-Site-Data": '"cookies"', "X-Site-Kapi": "giris",
                      "Service-Worker-Allowed": "/", "Cache-Control": "public, max-age=999"}
     answer = first.get(SETTINGS)
-    assert not {"set-cookie", "clear-site-data", "x-vela-kapi", "service-worker-allowed"} & set(answer.headers)
+    assert not {"set-cookie", "clear-site-data", "x-site-kapi", "service-worker-allowed"} & set(answer.headers)
     assert answer.headers["cache-control"] == "no-store"  # .csv gibi adresleri Cloudflare saklayıp başkasına verirdi
     assert first.get("/static/js/app.js").headers["cache-control"] == "private, no-cache"
     second.get(SETTINGS)
@@ -283,9 +283,9 @@ def test_cookies_set_by_one_box_reach_nobody(gate, boxes):
 def test_identity_headers_are_dropped_and_the_host_is_the_site(browser, boxes):
     sign_in(browser)
     removed = ["Authorization", "Cookie", "X-Forwarded-For", "X-Forwarded-Host", "X-Forwarded-Proto", "Forwarded", "X-Real-IP",
-               "CF-Connecting-IP", "Cf-Access-Jwt-Assertion", "Remote-User", "X-Vela-Kisi", "X-Vela-Kutu"]
-    sent = {"X-Vela-Kutu": mark(browser), "Origin": SITE, "X-Vela-Dil": "de", "Content-Type": "application/json"}
-    fake = {name: "sahte" for name in removed if name not in ("X-Vela-Kutu", "Cookie")}
+               "CF-Connecting-IP", "Cf-Access-Jwt-Assertion", "Remote-User", "X-Vela-Kisi", "X-Site-Kutu"]
+    sent = {"X-Site-Kutu": mark(browser), "Origin": SITE, "X-Vela-Dil": "de", "Content-Type": "application/json"}
+    fake = {name: "sahte" for name in removed if name not in ("X-Site-Kutu", "Cookie")}
     answer = browser.put(f"{SETTINGS}?a=%C3%A7&b=1%2F2", content=b'{"ayarlar": {}}', headers={**fake, **sent})
     assert answer.status_code == 200
     _, request, body = boxes.requests[-1]
@@ -526,11 +526,11 @@ def test_page_of_one_person_cannot_act_in_another_persons_box(browser, boxes):
     assert old != new
     boxes.requests.clear()
     for method in ("PUT", "POST", "DELETE", "GET"):
-        answer = browser.request(method, SETTINGS, headers={"Origin": SITE, "X-Vela-Kutu": old})
-        assert (answer.status_code, answer.headers["X-Vela-Kapi"]) == (409, "yenile")
+        answer = browser.request(method, SETTINGS, headers={"Origin": SITE, "X-Site-Kutu": old})
+        assert (answer.status_code, answer.headers["X-Site-Kapi"]) == (409, "yenile")
     assert browser.put(SETTINGS, headers={"Origin": SITE}).status_code == 409  # işaretsiz değişiklik de geçmez
     assert boxes.requests == []
-    assert browser.put(SETTINGS, headers={"Origin": SITE, "X-Vela-Kutu": new}).status_code == 200
+    assert browser.put(SETTINGS, headers={"Origin": SITE, "X-Site-Kutu": new}).status_code == 200
 
 
 # --- Kurulum dosyası --------------------------------------------------------------------------------------------------------

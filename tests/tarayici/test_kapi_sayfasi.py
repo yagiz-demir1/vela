@@ -84,7 +84,7 @@ def test_login_use_and_logout(site):
     with page.expect_response(lambda answer: "/api/arayuz-ayarlari" in answer.url and answer.request.method == "PUT") as saved:
         page.evaluate("() => localStorage.setItem('vela.tema', 'acik')")
     assert saved.value.status == 200
-    assert saved.value.request.header_value("x-vela-kutu")
+    assert saved.value.request.header_value("x-site-kutu")
     page.click("#ayarlar")
     page.wait_for_selector("#ayarlar-penceresi[open]")
     open_section(site, "hesap")

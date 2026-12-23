@@ -22,8 +22,8 @@
     const language = store.getItem('vela.dil'); // G-215: English seçiliyse her istek dili bildirir (i18n.js)
     if (language && language !== 'tr') request.setRequestHeader('X-Vela-Dil', language);
     request.send();
-    if (request.getResponseHeader('X-Vela-Kapi') === 'giris') { location.replace('/kapi/giris'); return; }
-    gate = request.getResponseHeader('X-Vela-Kutu');
+    if (request.getResponseHeader('X-Site-Kapi') === 'giris') { location.replace('/kapi/giris'); return; }
+    gate = request.getResponseHeader('X-Site-Kutu');
     if (request.status === 200) ({ ayarlar: saved, kutu: box = null } = JSON.parse(request.responseText));
   } catch { /* sunucuya ulaşılamadı: sadece tarayıcı saklaması */ }
 
@@ -36,9 +36,9 @@
       const request = input instanceof Request ? input : null;
       if (new window.URL(request ? request.url : String(input), location.href).origin !== location.origin) return send(input, init);
       const headers = new Headers(init.headers || (request ? request.headers : undefined));
-      if (gate) headers.set('X-Vela-Kutu', gate);
+      if (gate) headers.set('X-Site-Kutu', gate);
       const response = await send(input, { ...init, headers });
-      const order = response.headers.get('X-Vela-Kapi');
+      const order = response.headers.get('X-Site-Kapi');
       if (order === 'giris') location.replace('/kapi/giris');
       if (order === 'yenile') location.reload();
       return response;

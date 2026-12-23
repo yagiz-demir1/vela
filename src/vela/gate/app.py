@@ -29,7 +29,7 @@ from vela.sync.account import Account, AccountError, WrongPassword, site_allowed
 log = logging.getLogger("vela.kapi")
 
 BOX_URL = "http://kutu-{kisi}:8000"  # `bulut/site/docker-compose.ornek.yml`deki kutu adı; KISI hesabın kimliğidir
-MARK, ORDER = "X-Vela-Kutu", "X-Vela-Kapi"  # sayfanın kutu işareti; kapının sayfaya emri: "giris" ya da "yenile"
+MARK, ORDER = "X-Site-Kutu", "X-Site-Kapi"  # sayfanın kutu işareti; kapının sayfaya emri: "giris" ya da "yenile"
 FORWARDED = {b"accept", b"accept-encoding", b"accept-language", b"content-encoding", b"content-length", b"content-type",
              b"if-modified-since", b"if-none-match", b"origin", b"range", b"referer", b"transfer-encoding", b"user-agent",
              b"x-vela-dil"}
