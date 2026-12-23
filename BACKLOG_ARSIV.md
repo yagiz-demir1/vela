@@ -6669,6 +6669,21 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Kapsam dışı:** Ayarları birlikte kullanan portföy; sıralamayı ya da kararı değiştirmek.
 
+## [x] G-996: DAX'ın eski üyeleri ve Linde'nin yanlış fiyatı (Yağız 23.12)
+
+**Hedef:** DAX testlerinde Wirecard, Covestro ve eski Metro eksikti (fiyat sembolü bilinmiyordu); `LIN.DE`'nin 2018-10-29'dan önceki Yahoo verisi başka şirketin bozuk serisi ve testlere bir günde %93 sahte kazanç koyuyordu.
+
+**Bitme şartı (test):** `tests/test_dax_eski_uyeler.py`
+- Kodun başka şirkete ait ya da donuk ilk günleri indirmede, eski önbellekte ve gece dosyasında atılır; öteki semboller değişmez
+- Wirecard, Covestro, eski Metro, KarstadtQuelle ve Linde plc üye oldukları günlerde sayılır ve fiyat sembolleri katalogdadır
+- 2018-10-31'den beri fiyatı olmayan DAX üyesi yoktur
+
+**Dokunulacak dosyalar:** `src/vela/data/loader.py`, `src/vela/data/nightly.py`, `src/vela/data/rates.py`, `src/vela/engine/market_rules.py`, `.github/kontrol/bilinen_sorunlar.csv`, `veri/semboller.csv`, `veri/endeks_degisiklikleri.csv`, `veri/semboller_kaynak.md`, testler
+
+**Kapsam dışı:** 2012 öncesinin öteki eksik üyeleri (ücretsiz kaynakta yok); Alman bilançoları (ayrı görev).
+
+**Örnek girdi → çıktı:** DAX üyeleri eşit ağırlık 2010–2026: yılda %8,6 → %7,8 (Wirecard'ın batışı dahil, sahte Linde kazancı hariç).
+
 ## [x] G-1012: En iyi 5 işlem olmadan getiri (Yağız 23.12)
 
 **Hedef:** Sonucun birkaç işleme dayanıp dayanmadığı tek testte ve aday raporunda görünsün.
