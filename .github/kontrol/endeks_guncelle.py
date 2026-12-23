@@ -215,7 +215,8 @@ def _table_with(text: str, headers: tuple[str, ...]) -> tuple[list[str], list[li
     for table in parser.tables:
         if table and all(h in table[0] for h in headers):
             return table[0], table[1:]
-    raise SourceError(f"Tablo bulunamadı (başlıklar: {', '.join(headers)}).")
+    seen = "; ".join(" | ".join(cell[:25] for cell in table[0][:5]) for table in parser.tables[:12] if table)
+    raise SourceError(f"Tablo bulunamadı (başlıklar: {', '.join(headers)}). Sayfadaki tablolar: {seen or 'yok'}.")
 
 
 def parse_wikipedia_dax(text: str) -> list[Member]:
