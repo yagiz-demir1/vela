@@ -6862,9 +6862,11 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 - Dört gösterge de testte işlem üretir; değerler grafiktekiyle aynıdır
 - Endeksin ve sektör hisselerinin test bitişinden sonraki mumları strateji sürecine verilmez
 - Endeks okunamazsa ya da sektörde 3'ten az hisse varsa test açık bir hata verir
+- Haftalık ve aylık değer sektörün ve endeksin aynı dilimdeki mumlarıyla hesaplanır; 25 yıllık veri bellek sınırına sığar
+- Takip kaydı endeksin ve sektörün o günkü kapanışı gelmeden yazılmaz
 - Dördü de kural kurucuda seçilebilir
 
-**Dokunulacak dosyalar:** `src/vela/indicators/{companions,relative,sector}.py`, `src/vela/strategies/sandbox.py`, `src/vela/web/{strategy_test,alarms,batch,portfolio,status,research,paper}_api.py`, `src/vela/web/static/js/{indicators,strategy-builder}.js`, testler
+**Dokunulacak dosyalar:** `src/vela/indicators/{companions,relative,sector,timeframe}.py`, `src/vela/strategies/sandbox.py`, `src/vela/web/{strategy_test,alarms,batch,portfolio,status,research,paper}_api.py`, `src/vela/web/static/js/{indicators,strategy-builder}.js`, testler
 
 **Kapsam dışı:** Hisse seçimi (faktör) formülü; göstergelerin hesabı.
 

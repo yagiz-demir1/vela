@@ -114,3 +114,52 @@ def test_rule_builder_offers_them():
     names = companions.INDEX_INDICATORS + companions.SECTOR_INDICATORS
     assert not [name for name in names if f"'{name}'" in hidden]
     assert all(registry.get(name) for name in names)
+
+
+@pytest.mark.parametrize("call", ["g.haftalik.sektor_rsi_fark(5)", "g.aylik.sektor_getiri_fark(3)", "g.haftalik.endeks_fark(0, 5)"])
+def test_weekly_and_monthly_compare_the_same_timeframe(call):
+    """Diğerleri hissenin aynısı: fark hep 0 olmalı (günlük kapanışla haftalık karşılaştırılırsa olmaz)."""
+    probe = f'@strateji(ad="x")\ndef x(f, g, p):\n    r = {call}\n    return r.abs() > 1e-6, r.abs() < -1\n'
+    result = run_strategy_code(probe, candles(SYMBOL), symbol=SYMBOL, read_daily=lambda ticker: candles(SYMBOL))
+    assert (result["positions"] == 0).all()
+    varied = run_strategy_code(probe, candles(SYMBOL), symbol=SYMBOL, read_daily=candles)
+    assert (varied["positions"] != 0).any() and varied["lookahead"] == []
+
+
+def test_long_history_fits_in_memory():
+    index = pd.bdate_range("2000-01-03", periods=6800, name="date")
+
+    def long(ticker):
+        close = 100 * np.exp(np.cumsum(np.random.default_rng(sum(map(ord, ticker))).normal(0.0002, 0.015, len(index))))
+        return pd.DataFrame({"open": close, "high": close, "low": close, "close": close, "volume": 1e6}, index=index)
+
+    result = run_strategy_code(code(CALLS["sektor_rsi_fark"]), long("AAPL"), symbol="AAPL", read_daily=long, timeout=30)
+    assert (result["positions"] != 0).any()
+
+
+def test_companions_are_read_without_fundamentals():
+    from vela.data import fundamentals_pit
+
+    seen = []
+    def read(ticker):
+        seen.append(fundamentals_pit.wanted())
+        return candles(ticker)
+
+    def job():
+        fundamentals_pit.want("fk()")
+        return companions.collect(code(CALLS["sektor_rsi_fark"]), [SYMBOL], INDEX[-1], read)
+
+    assert set(fundamentals_pit.run_with(False, job)) == set(PEERS)
+    assert seen and not any(seen)
+
+
+@pytest.mark.parametrize("name", ["goreli_guc", "sektor_rsi_fark"])
+def test_a_recorded_day_waits_for_the_companions(name):
+    def late(ticker):
+        return candles(ticker).iloc[:-1]
+
+    frames = {f"{SYMBOL}|son": candles(SYMBOL)}
+    assert run_strategy_code_many(code(CALLS[name]), frames, read_daily=late)["positions"]
+    with pytest.raises(ValueError, match="henüz gelmedi"):
+        run_strategy_code_many(code(CALLS[name]), frames, read_daily=late, fresh=True)
+    assert run_strategy_code_many(code(CALLS[name]), frames, read_daily=candles, fresh=True)["positions"]

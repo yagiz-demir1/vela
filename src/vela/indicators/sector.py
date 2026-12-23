@@ -111,13 +111,16 @@ def sector_gap(prices: pd.DataFrame, measure: str, window: int) -> pd.Series:
         return empty
     timeframe = prices.attrs.get("timeframe", "1d")
     index = _naive(prices.index)
-    columns = []
+    columns, late = [], 0
     for ticker in others:
         values = _peer_measure(ticker, timeframe, measure, int(window))
         if values is not None:
             columns.append(_aligned(values, index))
+            late += values.index[-1] < index[-1]
     if len(columns) < MIN_PEERS:  # sektör yeterli ama mumlar okunamadı: sessizce "sağlayan yok" denmez (G-601 gibi)
         raise ValueError(f"Sektördeki hisselerin verisi okunamadı ({len(columns)}/{len(others)})")
+    if getattr(relative._LOADER.get(), "fresh", False) and 2 * late > len(columns):  # tek hisse durdurulmuş olabilir
+        raise ValueError(f"Sektördeki hisselerin çoğunun {index[-1]:%d.%m.%Y} kapanışı henüz gelmedi.")
     stacked = np.vstack(columns)
     counts = np.isfinite(stacked).sum(axis=0)
     middle = np.full(len(index), np.nan)

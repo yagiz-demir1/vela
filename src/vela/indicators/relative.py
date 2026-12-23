@@ -113,6 +113,8 @@ def aligned_index_close(prices: pd.DataFrame, code: int = 0, strict: bool = Fals
         bench_index = bench_index.tz_localize(None) if bench_index.tz is not None else bench_index
     known = pd.Series(bench_close.to_numpy(), index=bench_index)
     known = known[~known.index.duplicated(keep="last")]
+    if getattr(loader, "fresh", False) and same_zone and (known.empty or known.index[-1] < stock_index[-1]):
+        raise ValueError(f"{ticker} için {stock_index[-1]:%d.%m.%Y} kapanışı henüz gelmedi.")
     # Her mumda en son bilinen endeks değeri; endeks verisi FILL_LIMIT mumdan eskiyse boş (indirme yarım kalmışsa).
     together = known.reindex(known.index.union(stock_index))
     last_seen = pd.Series(np.where(together.notna(), np.arange(len(together)), np.nan), index=together.index).ffill()
