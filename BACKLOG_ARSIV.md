@@ -6762,6 +6762,34 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Örnek girdi → çıktı:** `g.tuketici_guveni_de() > 100` → "tuketici_guveni_de strateji testinde kullanılamaz: …".
 
+## [x] G-1038: Endeks ve emtiada açığa satışın teminatı da faiz kazansın
+
+**Hedef:** Açığa satan endeks stratejisi, teminatı faizde duran vadeli satış gibi ölçülsün (Yağız 23.12: "vadeli olanlarıda işin içine kat").
+
+**Bitme şartı (test):**
+- Kısa pozisyon, adedi sabit ve her gün hesaplaşan bağımsız vadeli hesabıyla yılda 0,2 puandan az ayrışır
+- Alım pozisyonları, hisse ve faizsiz hesap bit bit aynıdır
+- Tek test, toplu test, strateji karması ve atölye aynı sonucu verir; hep açıkta durmanın şans testinde avantajı ~0'dır
+
+**Dokunulacak dosyalar:** `src/vela/engine/{backtest,portfolio}.py`, `src/vela/metrics/trades.py`, `src/vela/research/evaluate.py`, `src/vela/data/symbols.py`, `src/vela/web/{assumptions,portfolio_measure,strategy_test_api,batch_api,portfolio_api}.py`, `src/vela/ui/logic.py`, çeviriler, `tests/test_short_interest.py`
+
+**Kapsam dışı:** Hissenin satış tutarı faizi ve ödünç maliyeti, döviz, fiyat endeksine temettü eklemek, sanal portföy.
+
+**Örnek:** Fiyat hiç oynamaz, faiz %4: −1'de duran DAX yılda ~%8 kazanır (eskiden %0).
+
+## [x] G-1037: Atölyede isteğe bağlı başlangıç günü
+
+**Hedef:** Testler seçilen günden (ör. 1995) ölçülebilsin (Yağız 23.12: "internetin oldugu zamandan itibaren testleri gerçekleştir").
+
+**Bitme şartı (test):**
+- Al-tut, şans testi kaydı, kayan pencere ve eğri o günden başlar; gösterge önceki veriyle hazırdır
+- Gün oturumda saklanır, "Dönem" ve "Başlangıç günü" satırında görünür; final gününden sonrası reddedilir
+- Boşken sonuçlar aynıdır
+
+**Dokunulacak dosyalar:** `src/vela/research/{session,store}.py`, `src/vela/web/research_api.py`, `static/index.html`, `static/js/{research,param-search}.js`, çeviriler, `tests/test_research_start.py`, `tests/tarayici/test_arastirma_kaynak.py`
+
+**Kapsam dışı:** Çapraz test ve toplu test; bitiş günü.
+
 ## [x] G-1036: "Kendi stratejini yaz"da Ayarlar menüsü ekrandan taşmaz
 
 **Hedef:** Geriye dönük test sayfasında hangi kaynak seçili olursa olsun Ayarlar menüsü bütünüyle ekranda açılır; "Varsayımlar" düğmesine ulaşılır.
@@ -6942,6 +6970,20 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Kapsam dışı:** BIST kalemleri; puanın ağırlıkları.
 
+## [x] G-1130: Programda üye olma, veri paketi onayla (Yağız 23.12)
+
+**Hedef:** Arkadaşlar programdan kendileri üye olsun; gizli veri paketi yalnız onaylanan hesaba insin.
+
+**Bitme şartı (test):**
+- Ayarlar → Hesap'ta üye olunur ve giriş yapılmış olur; hatalar (kayıtlı e-posta, kısa şifre, kapalı kayıt) nedeniyle yazılır
+- Onaysız hesap `veri` işlevinden hiçbir dosya alamaz; onay okunamazsa da alamaz; depoya istek gitmez
+- Kimse kendini onaylayamaz ve başkasının üyeliğini göremez; tablodan önceki hesaplar onaylı kalır, dosya yeniden çalışınca kimse onaylanmaz
+- Onay bekleyen kodunu görür; onaylanınca paket beklemeden iner
+
+**Dokunulacak dosyalar:** `bulut/{002_uyeler.sql,veri.ts,KURULUM.md}`, `src/vela/sync/account.py`, `src/vela/web/account_api.py`, `src/vela/web/static/{index.html,js/account.js,js/api.js}`, çeviriler, testler
+
+**Kapsam dışı:** E-postayla şifre yenileme, Google ile giriş, yönetici ekranı.
+
 ## [x] G-1070: Açığa satışta satılan adet sabit kalsın (Yağız 23.12)
 
 **Hedef:** Açığa satan testin toplam getirisi kendi işlem listesiyle ve bağımsız araçlarla aynı olsun.
@@ -6980,3 +7022,17 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Dokunulacak dosyalar:** `src/vela/indicators/extra.py`, `src/vela/indicators/topluluk_yaklasik.py`, `tests/test_hiz_g1080.py`
 
 **Kapsam dışı:** Formülde aynı göstergenin tekrar hesaplanması; öteki göstergeler (her biri mum başına iş yapmıyor ya da süresi 40 ms'nin altında).
+
+## [x] G-1053: SEC başlık saatleri doğru olsun, eski kayıtlar dahil (Yağız 23.12)
+
+**Hedef:** SEC bildiriminin zamanı kaynağın verdiği UTC zamanıdır (New York saati sayılmaz); yanlış yazılmış satır yeniden okununca düzelir, bu bilgisayara da arşivden gelir.
+
+**Bitme şartı (test):** `tests/test_sec_edgar.py`, `tests/test_news.py`, `tests/test_news_sync.py`.
+
+**Kapsam dışı:** başka kaynakların satırları; `vela-veri` iş akışı.
+
+## [x] G-1054: Tür süzgeci İngilizce ve Almancada tam çevrilsin (Yağız 23.12)
+
+**Hedef:** Haber arşivi tür listesinde parantezli adlar ("Elendi (spor, …)") yarım kalmaz.
+
+**Bitme şartı (test):** `tests/tarayici/test_basliklar.py::test_archive_type_list_is_fully_translated_in_english`.

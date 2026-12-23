@@ -6,7 +6,7 @@ Motor `run_portfolio` (ağırlık t kapanışında belirlenir, t+1 getirisine uy
 G-121: `cash_returns` verilirse boşta kalan pay faiz kazanır; Sharpe `risk_free`'ye (yoksa `cash_returns`'e) göre ölçülür.
 """
 
-from typing import Callable
+from typing import Callable, Collection
 
 import numpy as np
 import pandas as pd
@@ -164,7 +164,8 @@ def _period_return(equity: pd.Series, dates: pd.DatetimeIndex) -> float:
 def evaluate_candidate(
     frames: dict[str, pd.DataFrame], positions: dict[str, pd.Series], cost_bps: "float | dict[str, float]",
     cash_returns: pd.Series | None = None, risk_free: pd.Series | None = None,
-    steps: "dict[str, pd.DataFrame] | None" = None, member: Member | None = None
+    steps: "dict[str, pd.DataFrame] | None" = None, member: Member | None = None,
+    short_interest: Collection[str] = ()
 ) -> dict:
     """Adayın evrendeki sonucu (JSON'a hazır).
 
@@ -178,6 +179,7 @@ def evaluate_candidate(
     getiriyi taşır (`free_return`).
     `member` (G-1032): endeks listesinde üyelik; ağırlık ve al-tut her gün sadece o günün üyelerine dağıtılır. `positions`
     üyeliğe göre kesilmiş olmalıdır: üye değilken görülen pozisyon, kilitli günde satılamamış sayılır (`members_only`).
+    `short_interest` (G-1038): açığa satışta teminatı ve satış tutarı da faiz kazanan semboller (`run_portfolio`).
     """
     closes = align_closes({symbol: frames[symbol] for symbol in frames})
     traded = closes if steps is None else align_closes(steps)
@@ -186,9 +188,10 @@ def evaluate_candidate(
 
     def strategy_run(cost, held: pd.DataFrame = weights) -> pd.DataFrame:
         if steps is None:
-            return run_portfolio(closes, held, cost_bps=cost, cash_returns=cash_returns)
+            return run_portfolio(closes, held, cost_bps=cost, cash_returns=cash_returns, short_interest=short_interest)
         return daily_result(run_portfolio(traded, held, cost_bps=cost,
-                                          cash_returns=spread_cash(cash_returns, traded.index)))
+                                          cash_returns=spread_cash(cash_returns, traded.index),
+                                          short_interest=short_interest))
 
     sr_base = risk_free if risk_free is not None else cash_returns
     strategy = strategy_run(cost_bps)
@@ -243,7 +246,8 @@ def evaluate_candidate(
 
     without_best = best_trades_report(traded, weights, lambda held: {
         key: finite_or_none(value) for key, value in equity_metrics(strategy_run(cost_bps, held)["equity"]).items()},
-        cost_rate=cost_rates(cost_bps, traded), cash=cash_returns if steps is None else spread_cash(cash_returns, traded.index))
+        cost_rate=cost_rates(cost_bps, traded), cash=cash_returns if steps is None else spread_cash(cash_returns, traded.index),
+        short_interest=short_interest)
 
     return {
         "metrics": metrics,

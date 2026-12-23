@@ -13,12 +13,13 @@ import numpy as np
 import pandas as pd
 
 from vela.data.cash import cash_series
+from vela.data.symbols import earns_short_interest
 from vela.engine.portfolio import align_closes
 from vela.metrics import equity_metrics, finite_or_none
 from vela.research.evaluate import NO_INTEREST_NOTE, Member, evaluate_candidate
 from vela.web.assumptions import (Assumptions, allowed_positions, cost_free_note, cost_note, half_day_steps,
                                   limited_positions, measure_currency, measure_per_unit, measured, portfolio_cost,
-                                  symbol_currency, timing_notes, usd_window)
+                                  short_interest_notes, symbol_currency, timing_notes, usd_window)
 from vela.web.real_returns import inflation_between, real_return
 
 ALT_KEYS = ("metrics", "benchmark", "stats", "windows", "cost")  # karşılaştırma hesabından saklananlar (eğriler hariç)
@@ -70,6 +71,10 @@ def portfolio_cash(measured_frames: dict[str, pd.DataFrame], assumptions: Assump
         notes.append(f"Portföy özeti: semboller farklı para birimlerinde; nakit faizi {majority} üzerinden hesaplandı.")
     return cash_returns, risk_free, notes
 
+
+def short_interest_symbols(symbols) -> set[str]:
+    """Açığa satışta teminatı ve satış tutarı da faiz kazanan semboller (G-1038; `run_portfolio`)."""
+    return {symbol for symbol in symbols if earns_short_interest(symbol)}
 
 
 def measured_frame(frame: pd.DataFrame, symbol: str, assumptions: Assumptions,
@@ -173,8 +178,11 @@ def evaluate_universe(frames: dict[str, pd.DataFrame], positions: dict[str, pd.S
 
     cash_returns, risk_free, cash_notes = portfolio_cash(measured_frames, assumptions, read_daily)
     notes += cash_notes
+    if cash_returns is not None:
+        notes += short_interest_notes(portfolio_positions, assumptions)
+    futures = short_interest_symbols(measured_frames)
     result = evaluate_candidate(measured_frames, portfolio_positions, cost_bps, cash_returns=cash_returns,
-                                risk_free=risk_free, steps=steps, member=member)
+                                risk_free=risk_free, steps=steps, member=member, short_interest=futures)
     if steps is not None:
         free, paid = result["cost"]["free_return"], result["metrics"]["total_return"]
         if free is not None and paid is not None:
@@ -193,7 +201,7 @@ def evaluate_universe(frames: dict[str, pd.DataFrame], positions: dict[str, pd.S
         other = assumptions.model_copy(update={"cash": "none" if assumptions.cash == "rate" else "rate"})
         other_cash, other_risk_free, _ = portfolio_cash(measured_frames, other, read_daily)
         alt = evaluate_candidate(measured_frames, portfolio_positions, cost_bps, cash_returns=other_cash,
-                                 risk_free=other_risk_free, steps=steps, member=member)
+                                 risk_free=other_risk_free, steps=steps, member=member, short_interest=futures)
         for key in ("metrics", "benchmark"):
             alt[key]["real_total_return"] = real_return(alt[key].get("total_return"), inflation)
         result["alt"] = {"cash": other.cash, **{key: alt[key] for key in ALT_KEYS}}

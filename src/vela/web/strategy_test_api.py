@@ -38,6 +38,7 @@ from vela.web.assumptions import (
     limited_positions,
     measure_currency,
     measured,
+    short_interest_notes,
     shown_cost,
     timing_notes,
     usd_window,
@@ -172,7 +173,8 @@ def step_result(halves: HalfDays, cost_bps: "float | pd.Series", options: dict,
     if isinstance(cost_bps, pd.Series):  # günün maliyeti açılıştaki işleme de uygulanır
         cost_bps = cost_bps.reindex(index, method="ffill")
     return run_backtest(halves.measured["close"], positions, cost_bps=cost_bps, borrow_bps=options["borrow_bps"],
-                        cash_returns=spread_cash(options.get("cash_returns"), index))
+                        cash_returns=spread_cash(options.get("cash_returns"), index),
+                        short_interest=options.get("short_interest", False))
 
 
 def trade_to_json(row: dict) -> dict:
@@ -322,6 +324,7 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
         traded, trade_positions = (halves.measured["close"], halves.positions) if by_steps else (close, positions)
         # Motorun gerçekten kazandığı fiyat: ertesi gün açılışında gün i'nin pozisyonu i+1'in açılışında başlar.
         filled = next_open_fill(options["open_prices"], close) if options.get("execution") == "next_open" else traded
+        notes += short_interest_notes({body.symbol: trade_positions}, body.assumptions)
         metrics = {**equity_metrics(equity, risk_free), "trades": trade_count(trade_positions),
                    "hit_rate": hit_rate(filled, trade_positions)}
 
@@ -334,7 +337,8 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
         cost_table = cost_bps.reindex(filled.index, method="ffill").to_frame() if isinstance(cost_bps, pd.Series) else cost_bps
         without_best = best_trades_report(
             filled.to_frame("close"), trade_positions.to_frame("close"), measure_trades, cost_rate=cost_table / 10000,
-            cash=spread_cash(options.get("cash_returns"), filled.index), borrow_bps=options["borrow_bps"])
+            cash=spread_cash(options.get("cash_returns"), filled.index), borrow_bps=options["borrow_bps"],
+            short_interest={"close"} if options.get("short_interest") else ())
         if by_steps:
             free = equity_metrics(daily_result(step_result(halves, 0.0, options))["equity"])["total_return"]
             notes.append(cost_free_note(free, metrics["total_return"]))

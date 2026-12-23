@@ -25,6 +25,18 @@ def is_delisted(symbol: str) -> bool:
     return symbol in DELISTED_BIST
 
 
+# Endeks sayılan ama hisse endeksi olmayanlar: VIX (oynaklık ölçüsü, alınıp tutulamaz), dolar endeksi (döviz sepeti).
+NOT_STOCK_INDEX = {"^VIX", "DX-Y.NYB"}
+
+
+def earns_short_interest(symbol: str) -> bool:
+    """G-1038: açığa satışta teminat ve satış tutarı da faiz kazanır mı? Endeks ve emtiada evet: açığa satış vadeliyle
+    yapılır ve faiz vadelinin fiyatının içindedir. Hissede hayır (satış tutarının faizini aracı kurum genelde vermez);
+    dövizde hayır (borç alınan paranın faizi hesapta yok)."""
+    row = _cached(None)[1].get(symbol)
+    return row is not None and row["asset_class"] in ("endeks", "emtia") and symbol not in NOT_STOCK_INDEX
+
+
 def former_bist(table: pd.DataFrame) -> set[str]:
     """BIST'in endekslerden çıkmış hisseleri (G-995): geçmişe dönük test içindir. Hizalanmış tabloya girerlerse ilişki
     istatistiğinin sektör ortalamaları ve deneme sayısı değişir; oraya bilerek ayrıca eklenmeleri gerekir."""

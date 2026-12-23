@@ -491,6 +491,7 @@
           <label class="alan-etiketi">Deneme sayısı <input id="arastirma-butce" class="kucuk-kontrol sayi" type="number" min="1" max="100" step="1" value="40" aria-label="Deneme sayısı"></label>
           <label class="alan-etiketi" title="Yapay zekadan tek seferde istenen aday sayısı (5–10). Büyük sayı daha az istek ve daha az maliyet demektir; ama hatalı aday oranı artabilir. Toplam deneme sayısı değişmez.">Aday / istek <input id="arastirma-istek-basina" class="kucuk-kontrol sayi" type="number" min="5" max="10" step="1" value="10" aria-label="Her model isteğinde kaç aday"></label>
           <label class="alan-etiketi">Maliyet <input id="arastirma-maliyet" class="kucuk-kontrol sayi" type="number" min="0" max="500" step="1" value="10" aria-label="İşlem maliyeti (baz puan)"> bps</label>
+          <label class="alan-etiketi" title="Al-tut, şans testi, kayan pencere ve maliyet bu günden ölçülür; önceki veri sadece göstergeleri ısıtır. Boşsa verinin ilk gününden başlar.">Başlangıç günü <input id="arastirma-baslangic" class="kucuk-kontrol" type="date" aria-label="Testin başlangıç günü"></label>
           <span class="alan-etiketi"><button type="button" id="arastirma-varsayimlar" class="dugme" data-varsayim-ac title="Strateji panelindeki test varsayımlarıyla aynı seçim">⚙ Varsayımlar</button> <span id="arastirma-varsayim-ozeti" data-varsayim-ozeti></span></span>
         </div>
       </div>
@@ -590,6 +591,7 @@
         <span id="parametre-secilenler" class="secilen-semboller" aria-label="Seçilen semboller"></span>
       </span>
       <label class="alan-etiketi">Maliyet <input id="parametre-maliyet" class="kucuk-kontrol sayi" type="number" min="0" max="500" step="1" value="10" aria-label="İşlem maliyeti (baz puan)"> bps</label>
+      <label class="alan-etiketi" title="Al-tut, şans testi, kayan pencere ve maliyet bu günden ölçülür; önceki veri sadece göstergeleri ısıtır. Boşsa verinin ilk gününden başlar.">Başlangıç günü <input id="parametre-baslangic" class="kucuk-kontrol" type="date" aria-label="Testin başlangıç günü"></label>
       <span class="alan-etiketi"><button type="button" id="parametre-varsayimlar" class="dugme" data-varsayim-ac title="Strateji panelindeki test varsayımlarıyla aynı seçim">⚙ Varsayımlar</button> <span data-varsayim-ozeti></span></span>
     </div>
     <span id="parametre-endeks-notu" class="soluk-not" hidden></span>
@@ -1297,15 +1299,20 @@
     <!-- G-942 (22.12): isteğe bağlı hesap; ayarlar, listeler ve çizimler bununla eşitlenir (G-981). -->
     <section class="ayar-icerik" data-bolum="hesap" data-baslik="Hesap" hidden>
       <div id="hesap-giris-alani">
-        <p class="soluk-not">Hesap isteğe bağlıdır; program hesapsız da aynı şekilde çalışır. Giriş yapınca ayarların, izleme listelerin ve çizimlerin bilgisayarların arasında eşitlenir. Alarmlar, stratejiler ve kendi göstergelerin şimdilik eşitlenmez. Veri paketi ve haber arşivi de giriş yapınca iner.</p>
+        <p class="soluk-not">Hesap isteğe bağlıdır; program hesapsız da aynı şekilde çalışır. Giriş yapınca ayarların, izleme listelerin ve çizimlerin bilgisayarların arasında eşitlenir. Alarmlar, stratejiler ve kendi göstergelerin şimdilik eşitlenmez. Veri paketi ve haber arşivi de onaylı hesapla iner.</p>
+        <p id="hesap-uyelik-notu" class="soluk-not" hidden>Şifre en az 8 karakter olsun. Sakla: unutulursa e-postayla yenilenemez. E-posta adresin ve eşitlenen verilerin Frankfurt'taki sunucuda durur; hesabını sildiğinde onlar da silinir.</p>
         <div class="ayar-guncelleme">
           <input id="hesap-eposta" type="email" autocomplete="off" spellcheck="false" class="anahtar-kutusu" placeholder="E-posta" aria-label="E-posta">
           <input id="hesap-sifre" type="password" autocomplete="off" class="anahtar-kutusu" placeholder="Şifre" aria-label="Hesap şifresi">
+          <input id="hesap-sifre-tekrar" type="password" autocomplete="off" class="anahtar-kutusu" placeholder="Şifre (yeniden)" aria-label="Hesap şifresi, yeniden" hidden>
           <button type="button" id="hesap-giris" class="dugme">Giriş yap</button>
+          <button type="button" id="hesap-kaydol" class="dugme" hidden>Hesap aç</button>
+          <button type="button" id="hesap-uye-ol" class="dugme">Üye ol</button>
         </div>
       </div>
       <div id="hesap-acik-alani" hidden>
         <p class="soluk-not">Giriş yapılan hesap: <strong id="hesap-kim" translate="no"></strong></p>
+        <p id="hesap-onay" class="nd-uyari" hidden><span>Hesabın onay bekliyor. Ayarların, listelerin ve çizimlerin şimdiden eşitlenir; veri paketi ve haber arşivi onaydan sonra iner. Onay için bu kodu programı sana veren kişiye gönder:</span> <strong id="hesap-kod" translate="no"></strong></p>
         <div id="hesap-soru" hidden>
           <p class="nd-uyari">Hem bu bilgisayarda hem hesabında kayıtlı veri var. Hangisi kalsın? İki seçenekte de önce bu bilgisayardaki verinin yedeği alınır.</p>
           <p id="hesap-soru-baska" class="nd-uyari" hidden>Bu bilgisayardaki veri başka bir hesaba bağlıydı. Sana ait değilse "Hesaptakini al"ı seç.</p>
@@ -1376,6 +1383,7 @@
       <p id="ayarlar-veri-durum" class="soluk-not"></p>
       <p id="ayarlar-paket-durum" class="soluk-not" title="Gece hazırlanan fiyat paketi (giriş ister). Paketteki semboller Yahoo'ya gitmeden açılır; Yahoo sadece paketten sonraki günler ve paketsiz semboller için kullanılır."></p>
       <p id="ayarlar-paket-uyari" class="nd-uyari" hidden>Veri paketi kapalı. Açmak için giriş yap (Ayarlar → Hesap). Şu an fiyatlar Yahoo'dan, finansallar canlı kaynaklardan gelir. Testlerin sonucu veri paketini kullanan bilgisayarlardakinden farklı çıkabilir.</p>
+      <p id="ayarlar-paket-onay" class="nd-uyari" hidden>Veri paketi hesabın onaylanınca iner. O zamana kadar fiyatlar Yahoo'dan, finansallar canlı kaynaklardan gelir; testlerin sonucu veri paketini kullanan bilgisayarlardakinden farklı çıkabilir.</p>
       <p id="ayarlar-paket-hesap" class="soluk-not" hidden>Veri paketi ve haber arşivi hesabınla iner.</p>
       <div class="ayar-guncelleme">
         <button type="button" id="ayarlar-veri-guncelle" class="dugme" title="Bu bilgisayarda kayıtlı bütün sembollerin fiyatlarını şimdi yeniden indirir">Şimdi güncelle</button>
@@ -1553,7 +1561,7 @@
         </select>
       </label>
     </fieldset>
-    <p class="pencere-not">Gerçek emir gönderilmez; bunlar testin hesap varsayımlarıdır. Sinyal kapanışta oluşur; "ertesi gün açılışı" işlemi bir sonraki günün açılış fiyatından sayar. Ödünç maliyeti sadece açığa satışta düşülür. Başka para birimi (TL, USD, EUR) seçilince sonuç her gün o günün kuruyla çevrilir; sinyaller yine yerel fiyattan hesaplanır. Karşılaştırma (sadece tek testte): al-tut, sembolün piyasasının endeksi (ölçüm parasına çevrilir) ya da ölçüm parasının politika faizi. Nakit faizi: pozisyonda olmayan para o para biriminin politika faizini kazanır ve Sharpe bu faizin üstündeki getiriyle ölçülür. Piyasaya göre maliyet her alım ve satımda: BIST hissesi 20, ABD 5, Almanya ve Japonya 10, Londra 35 (damga vergisi dahil), emtia ve endeks 5 bps. "Piyasa + hacim" seçilince az işlem gören hissede kayma artar: her gün önceki 60 günün oynaklığı ve dolar hacminden tahmin edilir (ör. günde 1 milyon $ işlem gören hissede ~40 bps, en çok 300). BIST hisselerinde açığa satış bireysel yatırımcıya fiilen kapalı sayılır; kısa pozisyon nakitte bekler. Tavan/taban: BIST hissesinde fiyat günün ±%10 sınırında kilitliyse o gün alım (tavanda) ya da satım (tabanda) yapılamaz, işlem ertesi güne kalır.</p>
+    <p class="pencere-not">Gerçek emir gönderilmez; bunlar testin hesap varsayımlarıdır. Sinyal kapanışta oluşur; "ertesi gün açılışı" işlemi bir sonraki günün açılış fiyatından sayar. Ödünç maliyeti sadece açığa satışta düşülür. Nakit faizi açıkken endeks ve emtiada açığa satış vadeliyle yapılmış sayılır: teminat ve satış tutarı da faiz kazanır. Başka para birimi (TL, USD, EUR) seçilince sonuç her gün o günün kuruyla çevrilir; sinyaller yine yerel fiyattan hesaplanır. Karşılaştırma (sadece tek testte): al-tut, sembolün piyasasının endeksi (ölçüm parasına çevrilir) ya da ölçüm parasının politika faizi. Nakit faizi: pozisyonda olmayan para o para biriminin politika faizini kazanır ve Sharpe bu faizin üstündeki getiriyle ölçülür. Piyasaya göre maliyet her alım ve satımda: BIST hissesi 20, ABD 5, Almanya ve Japonya 10, Londra 35 (damga vergisi dahil), emtia ve endeks 5 bps. "Piyasa + hacim" seçilince az işlem gören hissede kayma artar: her gün önceki 60 günün oynaklığı ve dolar hacminden tahmin edilir (ör. günde 1 milyon $ işlem gören hissede ~40 bps, en çok 300). BIST hisselerinde açığa satış bireysel yatırımcıya fiilen kapalı sayılır; kısa pozisyon nakitte bekler. Tavan/taban: BIST hissesinde fiyat günün ±%10 sınırında kilitliyse o gün alım (tavanda) ya da satım (tabanda) yapılamaz, işlem ertesi güne kalır.</p>
     <p id="varsayim-hata" class="pencere-hata" role="alert"></p>
     <div class="pencere-dugmeleri">
       <span class="bosluk"></span>

@@ -55,7 +55,7 @@ def test_extra_runs_are_limited_and_only_for_rare_signals():
         return original(*args)
     rare.func = counted
     lookahead_dates(rare, prices(0))
-    assert calls[0] <= 41  # tam veri + 20 sabit + giriş ve çıkış için en çok 10'ar
+    assert calls[0] <= 51  # tam veri + 20 sabit + giriş ve çıkış için en çok 10'ar + pozisyon değişimi için en çok 10 (G-1091)
 
 
 @pytest.mark.parametrize("line", [
@@ -100,3 +100,69 @@ def test_extra_runs_do_not_grow_with_the_number_of_outputs():
         return original(*args)
     indicator.func = counted
     assert indicator_lookahead(indicator, prices(0)) == [] and calls[0] <= 41
+
+
+# ---------- G-1091: sık sinyalin içine gizlenmiş seyrek bakış ----------
+
+HIDDEN = [
+    "t = g.sma(20) > g.sma(100); k = f.close.shift(-1) < f.close * 0.97; return t & ~k, ~t | k",
+    "t = g.sma(20) > g.sma(100); k = ~(f.close.shift(-1) < f.close * 0.97); return t & k, ~(t & k)",
+]
+FREQUENT_HONEST = [
+    "t = g.sma(20) > g.sma(100); return t, ~t",
+    "r = g.rsi(14); return r < 30, r > 55",
+    "hi = f.high.rolling(55).max().shift(1); lo = f.low.rolling(20).min().shift(1); return f.close > hi, f.close < lo",
+    "m = g.sma(20); s = f.close.rolling(20).std(); return (f.close < m - 2 * s) & (f.volume > 0), f.close > m",
+]
+
+
+@pytest.mark.parametrize("seed", range(8))
+@pytest.mark.parametrize("body", HIDDEN)
+def test_rare_peek_hidden_in_a_frequent_signal_is_found(seed, body):
+    """Giriş ve çıkış durumları sık (günlerin dörtte birinden çok), bakılan günler seyrek (%1–3): eşit aralıklı 20
+    kesimin hiçbirine denk gelmeyebilir. Pozisyonun değiştiği, ardından büyük hareket gelen günlerde de kesilir."""
+    assert lookahead_dates(strategy(body), prices(seed))
+
+
+@pytest.mark.parametrize("body", FREQUENT_HONEST)
+def test_frequent_honest_signal_is_not_accused(body):
+    for seed in range(4):
+        assert lookahead_dates(strategy(body), prices(seed)) == []
+
+
+def test_extra_runs_stay_limited_with_position_changes():
+    hidden = strategy(HIDDEN[0])
+    calls, original = [0], hidden.func
+
+    def counted(*args):
+        calls[0] += 1
+        return original(*args)
+    hidden.func = counted
+    lookahead_dates(hidden, prices(0))
+    assert calls[0] <= 61  # tam veri + 20 sabit + değişim için 10 + kodda ileri kaydırma olduğu için en çok 30
+
+
+@pytest.mark.parametrize("seed", range(8))
+@pytest.mark.parametrize("body", [
+    # pozisyonu değiştirmeyen bakış: yarın %3 yükselecekse çıkma
+    "t = g.sma(20) > g.sma(100); k = f.close.shift(-1) > f.close * 1.03; return t, ~t & ~k",
+    # uzağa bakış: 60 gün sonra %10 düşecekse çık
+    "t = g.sma(20) > g.sma(100); k = f.close.shift(-60) < f.close * 0.90; return t & ~k, ~t | k",
+])
+def test_peek_that_keeps_the_position_or_looks_far_is_found(seed, body):
+    assert lookahead_dates(strategy(body), prices(seed))
+
+
+def test_code_without_a_forward_shift_pays_no_extra_runs():
+    from vela.strategies.python_strategy import peek_horizons, suspect_cuts
+
+    assert peek_horizons("x = f.close.shift(1); y = f.close.pct_change(5).rolling(3, center=False).mean()") == []
+    assert peek_horizons("a = f.close.shift(-3); b = f.close.diff(periods=-20); c = f.close.rolling(5, center=True)") == [3, 5]
+    frame = prices(0)
+    assert suspect_cuts("return f.close > f.close.shift(1)", np.zeros(len(frame)), frame, 1500) == []
+
+
+def test_forward_shift_that_is_taken_back_is_not_accused():
+    body = "nxt = f.close.shift(-1).shift(1); t = nxt > g.sma(50); return t, ~t"
+    for seed in range(3):
+        assert lookahead_dates(strategy(body), prices(seed)) == []
