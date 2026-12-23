@@ -311,7 +311,7 @@ Yağız 23.12: "bist 30 nasdaq 100 de ülkeye göre haritalı gösterelim, Tradi
 - **Kimlik:** `id` her bilgisayarda 1'den başladığı için çakışır; eşitlemede `uid` kullanılır. Eski alarmın `uid`'si tanımından hesaplanır: aynı yedekten iki bilgisayara gelen alarm iki kez görünmez.
 - **Eşitlenen:** tanım, not, tekrar, açık/kapalı, kurulma zamanı. Son kontrol günü ve tetiklenmeler her bilgisayarda ayrıdır (her kontrolde değişir, sürekli eşitleme isterdi). Yeni gelen ya da başka yerde yeniden açılan alarm geçmiş günler için çalmaz.
 - **Silme:** tek seferlik alarmın çalınca kendiliğinden kapanması düzenleme sayılmaz; başka bilgisayardaki silme geçerlidir.
-- **Bilinen sınır:** strateji alarmı stratejinin dosya adını taşır, kodunu taşımaz. İki bilgisayarda aynı adlı farklı kod varsa alarmlar farklı günlerde çalabilir; stratejiler eşitlenince (3/3) kalkar.
+- **Bilinen sınır:** strateji alarmı stratejinin dosya adını taşır, kodunu taşımaz. Kod stratejiyle birlikte gelir (3/3); gelen kod eklenmediyse ya da "Alma" denildiyse alarm buradaki kodla çalışır ya da stratejinin burada olmadığını yazar.
 - **Durum dosyası:** `esitleme.json`'un kopyası yanında tutulur (`esitleme.yedek.json`). Asıl dosya bozulursa hesap bağı ve sürümler kopyadan okunur; gönderilmemiş değişiklik hesaptakine yenilmez. Dosya hiç yoksa kopyaya bakılmaz: silmek hâlâ sıfırlamaktır.
 
 ## 23.12: SEC zamanı UTC'dir; yeniden okunan SEC satırının yayın zamanı düzeltilir (G-1053)
@@ -319,6 +319,15 @@ Yağız 23.12: "bist 30 nasdaq 100 de ülkeye göre haritalı gösterelim, Tradi
 - **Kanıt:** kayıttaki 575 SEC satırının 11'i, ilk görüldüğü andan sonraki bir zamanı taşıyordu; ham saatler UTC kabul edilince kapanış sonrasına (21:00) ve açılış öncesine (11–13) yığılıyor.
 - **Kural:** `news.RETIMED` (yalnız `sec_edgar`) dışında "eski satır değişmez" kuralı aynen. Başlık ve ilk görülme hiç değişmez.
 - **Eski satırlar:** 22.01.2027'ye kadar her okuma 22.11'e döner (`REPAIR_FROM`), böylece 30 günü dolan satırlar da zamanlanmış ilk başarılı okumada düzelir; elle iş akışı gerekmez, yeni istek atılmaz (aynı şirket listesi).
+
+## 23.12: Başka bilgisayardan gelen kod, kullanıcı eklemeden dosyaya yazılmaz (G-982)
+
+- **Kapsam:** kendi göstergeler ve kayıtlı stratejiler. Eski formül kartları (`.json`), sanal takip kayıtları ve kaydedilmemiş kod taslağı eşitlenmez.
+- **Neden:** bu kod bilgisayarda çalışır. Hesabı ele geçiren biri kod gönderebilirse her bilgisayarda çalıştırmış olurdu. Kum havuzu ikinci engeldir, tek engel değildir.
+- **Kural:** yeni ya da değişmiş kod `esitleme.json`'daki bekleyenler listesinde durur; Ayarlar → Hesap'ta Göster / Ekle / Alma. "Hep kabul et" seçeneği yok (arkadaş denemesinden sonra bakılır). Silme ve kaybolan dosyanın aynı kodla geri gelmesi sorulmaz; ezilen ve silinen kod `esitleme_cakisma.jsonl`'a yazılır.
+- **Gönderilmeyen kod:** elle kopyalanmış, adsız ya da izin verilmeyen kod gönderilmez, Hesap ekranında nedeniyle yazar ve "Hesaptakini al" onu silmez.
+- **Alma:** buradaki kod kalır, o sürüm bir daha sorulmaz, hesaptaki silinmez. Buradaki kod da değişmişse gönderilir ve öbür bilgisayar sorar.
+- **Grafik seçimi:** kodu henüz burada olmayan gösterge seçimden düşmez (seçim eşitlenir; düşseydi öbür bilgisayarın grafiğinden de kalkardı).
 
 ## 2026-12-23 · Yanlış ölçekli bilanço dönemleri okurken onarılır (G-1090)
 - Karar: `data/statement_scale.py` kayıtları her okumada onarır (diskteki kayıt değişmez): toplam varlık ya da ciro komşu dönemlerin yüzde birinden küçükse ve bin/milyonla çarpılınca komşularına oturuyorsa dönem çarpılır; oturmuyorsa kuruluş bilançosu sayılıp bilanço kalemleri boşaltılır.
@@ -356,3 +365,26 @@ Yağız 23.12: testleri birleştir, gereksizleri sil, aynı işlemin sonucunu te
 - **Neden:** Vergi kişiye ve ülkeye göre değişir; ana metrikler, şans testi ve kayıtlı eski sonuçlar herkes için aynı ve birbiriyle karşılaştırılabilir kalmalı. Vergi asıl olarak al-tut ile farkı değiştirir (al-tut vergiyi sona erteler), bu yüzden ikisi yan yana yazılır ve dönem sonunda ikisi de satılmış sayılır.
 - **Kural:** Almanya'daki banka kesintisi: kazanç satışta vergilenir, yıl içinde zarar mahsup edilir (fazla kesilen geri gelir), yıl zararı sonraki yıllara taşınır; nakit faizi tam vergilenir. Fon gideri yalnız alım pozisyonunda, takvim gününe göre.
 - **Sınır:** Yıllık vergisiz tutar (hesap büyüklüğü yok) ve biriktiren fonların ön vergisi (Vorabpauschale) yok; pozisyondayken boşta kalan payın faizi satışa kadar ertelenmiş sayılır; sonuç başka para biriminde ölçülüyorsa nakitteyken oluşan kur farkı faiz gibi vergilenir. Açılışla işlem yapan stratejide her satış ayrı görülür (yarım günlük adımlar); "ertesi gün açılışı"nda satış, işlemin yapıldığı güne yazılır. Toplu test, portföy ve araştırma oturumu G-1101'de.
+
+## 23.12: BIST tavan/taban eşiği tarihe göre; 2015 öncesi eski yaklaşım kalır (G-1102)
+
+- **Sorun:** Kural her yıl için %9,5 eşiğini kullanıyordu. Günlük sınır 30.11.2015'te (tek seans, BISTECH) %20 oldu, 13.03.2020'de (duyuru 2020/20) %10'a indi. Aradaki yıllarda %10'luk hareketler yanlışlıkla kilit sayılıyordu (hata kötümser yönde).
+- **Karar:** `market_rules.LIMIT_CHANGES`: 30.11.2015'ten itibaren eşik %19, 13.03.2020'den itibaren %9,5. Eşik işlemin yapıldığı güne göre seçilir.
+- **2015 öncesi:** Sınır seans başına %10'du ve baz fiyat önceki seansın ağırlıklı ortalamasıydı; günlük veriden kilit tam bilinemez (ikinci seansta kilitlenen hisse günlükte ~%10 görünebilir). Eski yaklaşım (%9,5 ve günün ucunda kapanış) bırakıldı; gün içi veri olmadan daha iyisi ölçülemez.
+- **Etki (gerçek veri, 82 hisse, 2015–2020):** kilitli sayılan gün 136 → 87; 20/10 kırılım +0,15, sert yükseliş takibi +0,14 puan/yıl; 80 hissenin 7'sinde 1 puandan fazla. Kayıtlı eski sonuçlar yeniden hesaplanmaz.
+- **Sınır:** Eşik yalnız tarihe bağlıdır; o yıllarda daha dar marjla işlem görmüş olabilecek pazarlar (ör. Yakın İzleme) ayrı tutulmaz. Verimizde (82 hisse, 2015–2020) artık kilit sayılmayan 49 günün hareketi %9,5–%18,8 arasına dağılıyor, %10'da yığılma yok: bu hisselerde %10 sınırı izine rastlanmadı.
+- Yeni bir sınır değişikliği olursa tabloya bir satır eklenir.
+
+## 2026-12-23 · ABD net kârı adi pay sahiplerine düşen kâr etiketinden de okunur (G-1094)
+
+- **Karar:** `NetIncomeLoss` (ve azınlık payı ayrılabilen `ProfitLoss`) yoksa ya da daha geç verildiyse net kâr `NetIncomeLossAvailableToCommonStockholdersBasic` etiketinden alınır. `RECORDS_VERSION` 8: SEC kayıtları bir kez yeniden indirilir.
+- **Neden:** 23.12'de SEC verisine bakıldı: TGT 2013–2017, TMO 2014–2023, EW 2010–2021, PAYX 2017–2023 gelir tablosunda yalnız bu etiketi vermiş. 73 şirkette 594 çeyrekte F/K, marj ve ROE boştu; şirketler o günlerde faktör testinden ve taramadan düşüyordu.
+- **Sınır:** bu tutar imtiyazlı pay temettüsü düşülmüş kârdır; imtiyazlı payı olan şirkette (PCG) net kârdan yaklaşık %1 küçüktür. WAT 2010–2013 ve HPQ 2008 hâlâ boş (başka etiket).
+
+
+## 2026-12-23 · Sonuç geçmişinde zayıf atölye denemeleri gizlenir, eski eğriler sıkıştırılır (G-1200)
+
+- **Karar:** Atölye denemesi listede "umut veren" sayılır: Sharpe'ı al-tut'unkinden yüksek, en az 3 işlemi var ve geleceğe bakmıyor (`store.promising`). Gerisi "zayıf"tır ve "Zayıfları göster" işaretlenmedikçe listelenmez. Hiçbir kayıt silinmez; işlem listeleri de durur.
+- **Neden:** 23.12'de Yağız'ın veritabanında 1.083 sonuçlu deneme vardı; hepsi listelenince işe yarayanlar kayboluyor. Şans testinin kararı bütün denemelerle birlikte hesaplandığı için liste açılışında kullanılamayacak kadar pahalı; bu kural tek satırdan okunur.
+- **Sıkıştırma:** G-906'dan önceki adayların eğrileri sonucun içinde sıkıştırılmamış duruyordu (aday başına ~150 KB). `store.compress_old` açılışta arka planda bugünkü biçime geçirir: önce veritabanı kopyası (`sonuclar.sqlite.yedek-g1200`), her aday geri açılıp eskisiyle birebir karşılaştırılır, farklıysa olduğu gibi kalır; yarıda kesilirse sonraki açılışta sürer.
+- **Uyarı:** Kayıt dosyası 500 MB'ı geçince Sonuç geçmişi yalnız uyarır.

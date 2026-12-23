@@ -34,7 +34,23 @@ class SyncService:
         kind = "soru" if self._question else "hata" if self._error else "tamam" if self._last else "bekliyor"
         return {"durum": kind, "son": self._last, "hata": self._error, "soru": self._question,
                 "cakisan": [[kind, records.label(kind, key)] for kind, key in self._conflicts],
-                "reddedilen": [[kind, records.label(kind, key), why] for kind, key, why in self._rejected]}
+                "reddedilen": [[kind, records.label(kind, key), why] for kind, key, why in self._rejected],
+                "onay": [{"tur": item.kind, "anahtar": item.key, "surum": item.version, "ad": item.name,
+                          "degisti": item.current is not None} for item in self._incoming()]}
+
+    def _incoming(self) -> list[records.Incoming]:
+        """Onay bekleyen kodlar; başka hesabın bıraktıkları gösterilmez."""
+        return records.incoming() if self.engine.linked() else []
+
+    def code(self, kind: str, key: str) -> dict | None:
+        """Onay bekleyen kod: gelen ve buradaki metin; artık beklemiyorsa None."""
+        for item in self._incoming():
+            if (item.kind, item.key) == (kind, key):
+                return {"surum": item.version, "kod": item.code, "simdiki": item.current}
+        return None
+
+    def decide(self, kind: str, key: str, version: int, accept: bool, seen: int | None = None) -> dict:
+        return self._run(seen, lambda _, result: self.engine.decide(kind, key, version, accept, result))
 
     def sync(self, seen: int | None = None) -> dict:
         """Bir tur. `seen`: pencerenin gördüğü son `sira`; dönen `gelen` ondan sonra buluttan gelenlerdir."""

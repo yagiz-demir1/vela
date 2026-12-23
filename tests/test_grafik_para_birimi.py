@@ -135,3 +135,10 @@ def test_drawings_are_kept_per_currency(tmp_path):
     assert client.get("/api/drawings?symbol=THYAO.IS").json()["drawings"] == []  # TL çizimleri ayrı
     assert client.get("/api/drawings?symbol=THYAO.IS&currency=XYZ").status_code == 400
     assert client.get("/api/drawings?symbol=THYAO.IS&currency=TRY").json()["drawings"] == []  # kendi parası = TL
+
+
+def test_bond_yield_is_not_converted():
+    """G-1096: ^TNX yüzde cinsinden getiridir; kurla çarpılmaz."""
+    with pytest.raises(ValueError, match="Tahvil"):
+        chart_currency.check_target({"symbol": "^TNX", "currency": "USD", "asset_class": "tahvil"}, "TRY")
+    chart_currency.check_target({"symbol": "AAPL", "currency": "USD", "asset_class": "hisse"}, "TRY")

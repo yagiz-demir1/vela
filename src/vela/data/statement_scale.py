@@ -122,6 +122,20 @@ def _repair_flows(values: dict, new: dict, sound: dict, end: str, no_balance: bo
             new[REVENUE] = raw * unit if unit else None
 
 
+def _lone_equity(values: dict, sound: dict, end: str) -> bool:
+    """Özkaynak iki yanındaki dönemlerin yüzde birinden küçük mü (iki yan birbirini tutuyorsa)? Bilançonun geri kalanı
+    yerindeyse ayrıca varlık − borç de bunu söylemeli (VST 2018-03-31: özkaynak 4 milyon, varlık − borç 6 milyar dolar);
+    sıfıra gerçekten yaklaşan özkaynak (geri alım yapan şirket) böyle ayrılır."""
+    level = _level(sound[EQUITY], end)
+    if level is None or abs(values[EQUITY]) >= SMALL * abs(level):
+        return False
+    assets, debts = values.get(ASSETS), values.get(LIABILITIES)
+    if assets and debts:
+        return abs(assets - debts) > abs(level) / AGREE
+    # Varlığı olmayan kayıt ancak borcu da küçükse kabuktur; borcu yerindeyse özkaynak gerçekten küçülmüş olabilir.
+    return not assets and (not debts or abs(debts) < SMALL * abs(level))
+
+
 def repair(records: list[dict]) -> list[dict]:
     """Ölçeği onarılmış kayıtlar. Değişmeyen kayıt aynı nesnedir; hiçbiri değişmediyse liste de aynıdır."""
     fixed: dict[int, dict] = {}
@@ -147,6 +161,13 @@ def repair(records: list[dict]) -> list[dict]:
                             if key in values and values[key] is not None and abs(values[key]) <= limit})
             elif not values.get(ASSETS) and (equity := values.get(EQUITY)) and abs(equity) < min(TOKEN_EQUITY, floor[EQUITY]):
                 new.update({key: None for key in (EQUITY, "cash") if values.get(key) == equity})  # yalnız özkaynağı olan kabuk
+            if new.get(EQUITY) is not None and new[EQUITY] == values[EQUITY] and _lone_equity(new, near, end):
+                # G-1099: yalnız özkaynağı yanlış dönem. Varlığı da olmayan kabuk kayıtta (MDT 2015-01-23: yeni kurulan
+                # Medtronic plc) toplam borç ve sıfır ciro da o kabuğundur.
+                shell = not new.get(ASSETS)  # hiç yok ya da kuruluş bilançosu diye az önce boşaltıldı
+                new.update({key: None for key in ((EQUITY, LIABILITIES) if shell else (EQUITY,)) if key in new})
+                if shell and values.get(REVENUE) == 0:
+                    new[REVENUE] = None
             _repair_flows(values, new, near, end, no_balance=not values.get(ASSETS))
             if new != values:
                 fixed[id(record)] = {**record, "values": new}

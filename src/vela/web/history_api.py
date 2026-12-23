@@ -1,6 +1,7 @@
 """Sonuç geçmişi API'si (G-117). `create_app` bu yolları bağlar; kayıt ve hesap `vela.results.history`'de (G-113).
 
-- `GET /api/history?kind=&strategy=&target=&limit=`: kayıtlar, en yeni önce (kod hariç).
+- `GET /api/history?kind=&strategy=&target=&limit=`: kayıtlar, en yeni önce (kod hariç). Atölye denemeleri de
+  (`kind` "atolye" ya da "parametre", kimlik "atolye-<aday>", `session_id`, `candidate_id`) listeye katılır (G-1190).
 - `GET /api/history/{id}`: tek kayıt, kodu dahil.
 - `DELETE /api/history/{id}`: siler; sadece kendi sayfamızdan.
 - `POST /api/history/compare` `{"ids": [...]}`: seçilen kayıtlar yan yana, deflated Sharpe ile.
@@ -9,15 +10,23 @@
 Kayıt başarısız olursa test sonucu yine döner (geçmiş yardımcı bir özelliktir; testi bozmamalı).
 """
 
+import logging
+import sqlite3
+import threading
+from pathlib import Path
 from typing import Callable, Literal
 
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
+from vela.research import store as research_store
 from vela.results import history
 
 MAX_COMPARE = 20
+log = logging.getLogger(__name__)
+OWN_KINDS = ("tek", "toplu", "tarama")
+WORKSHOP_KINDS = ("atolye", "parametre")  # G-1190: araştırma tablolarından okunan satırlar
 # real_total_return (G-122): enflasyondan arındırılmış getiri; hesaplanamadıysa kayıtta None.
 METRIC_KEYS = ("total_return", "sharpe", "max_drawdown", "trades", "real_total_return")
 BENCHMARK_KEYS = ("total_return", "sharpe", "max_drawdown", "real_total_return")
@@ -47,11 +56,47 @@ def remember(results_db: str, *, kind: str, strategy: str, target: str, period: 
         return None
 
 
+def _compress_quietly(results_db: str) -> None:
+    from vela.web import backup
+
+    try:
+        with backup.exclusive():  # yedekle/geri yükle ile aynı anda veritabanına yazılmaz
+            done = research_store.compress_old(results_db)
+        if any(done.values()):
+            log.info("G-1200 eğri sıkıştırma: %s", done)
+    except (sqlite3.Error, OSError) as exc:  # disk dolu, kilitli dosya: kayıtlar eski biçimde okunmaya devam eder
+        log.warning("G-1200 eğri sıkıştırma yapılamadı: %s", exc)
+
+
 def register_history_routes(app: FastAPI, *, results_db: str, check_own_page: Callable[[Request], None]) -> None:
+    # G-1200: eski adayların eğrileri arka planda sıkıştırılır (kayıpsız, yedekli; yarıda kalırsa sonraki açılışta sürer).
+    threading.Thread(target=_compress_quietly, args=(str(results_db),), daemon=True).start()
+
     @app.get("/api/history")
-    def history_list(kind: Literal["tek", "toplu", "tarama"] | None = None, strategy: str | None = None,
-                     target: str | None = None, limit: int = Query(default=200, ge=1, le=1000)) -> list[dict]:
-        return history.list_results(results_db, kind=kind, strategy=strategy, target=target, limit=limit)
+    def history_list(kind: Literal["tek", "toplu", "tarama", "atolye", "parametre"] | None = None,
+                     strategy: str | None = None, target: str | None = None,
+                     limit: int = Query(default=2000, ge=1, le=20000)) -> list[dict]:
+        """`history` tablosu ile atölye denemeleri (G-1190) tek listede, en yeni önce; `limit` birleşik listeyi keser.
+        Atölye satırlarının kimliği "atolye-<aday>": karşılaştırmaya ve silmeye girmez, raporu atölyede açılır."""
+        own = [] if kind in WORKSHOP_KINDS else history.list_results(
+            results_db, kind=kind, strategy=strategy, target=target, limit=limit)
+        try:
+            found = [] if kind in OWN_KINDS else research_store.history_rows(str(results_db), limit=limit)
+        except Exception:  # kilitli ya da bozuk araştırma tablosu testlerin kendi listesini düşürmesin
+            found = []
+        workshop = [row for row in found
+                    if (kind is None or row["kind"] == kind) and (strategy is None or row["strategy"] == strategy)
+                    and (target is None or row["target"] == target)]
+        return sorted(own + workshop, key=lambda row: row["created_at"], reverse=True)
+
+    @app.get("/api/history/storage")
+    def history_storage() -> dict:
+        """G-1200: kayıt dosyasının boyutu; `warn`: `WARN_BYTES`'ı geçti (yalnız uyarı, hiçbir şey silinmez)."""
+        path = Path(results_db)
+        size = path.stat().st_size if path.is_file() else 0
+        copies = sum(copy.stat().st_size for copy in research_store.backup_files(str(results_db)))
+        return {"bytes": size + copies, "backup_bytes": copies, "limit": research_store.WARN_BYTES,
+                "warn": size + copies > research_store.WARN_BYTES}
 
     @app.post("/api/history/compare")
     def history_compare(body: Compare) -> list[dict]:

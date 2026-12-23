@@ -239,6 +239,7 @@ export const postStrategyStatus = (code, universe) => sendJson('POST', '/api/str
 
 // G-117: sonuç geçmişi ve karşılaştırma.
 export const fetchHistory = () => getJson('/api/history');
+export const fetchHistoryStorage = () => getJson('/api/history/storage');
 export const fetchHistoryItem = (id) => getJson(`/api/history/${id}`);
 export const deleteHistoryItem = (id) => sendJson('DELETE', `/api/history/${id}`);
 export const compareHistory = (ids) => sendJson('POST', '/api/history/compare', { ids });
@@ -265,6 +266,8 @@ export const fetchMembership = () => getJson('/api/hesap/uyelik');
 export const logout = () => sendJson('POST', '/api/hesap/cikis');
 export const syncAccount = (gorulen) => sendJson('POST', '/api/hesap/esitle', { gorulen });
 export const linkAccount = (secim, kimlik, gorulen) => sendJson('POST', '/api/hesap/bagla', { secim, kimlik, gorulen });
+export const fetchIncomingCode = (tur, anahtar) => getJson(`/api/hesap/gelen?${new URLSearchParams({ tur, anahtar })}`);
+export const decideCode = (karar, gorulen) => sendJson('POST', '/api/hesap/gelen', { ...karar, gorulen });
 export const deleteAccount = (sifre) => sendJson('POST', '/api/hesap/sil', { sifre });
 // G-185: Ayarlar → Hata kaydı
 export const fetchErrorLog = () => getJson('/api/hatalar?limit=1');

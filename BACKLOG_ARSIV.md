@@ -7061,6 +7061,22 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Kapsam dışı:** Kendi göstergeler (2/3) ve stratejiler (3/3): gelen kod çalışmadan önce onay ister.
 
+## [x] G-982 (2/3): Kendi göstergeler hesapla eşitlenir (Yağız 20.12 hesap planı, 6. adım)
+
+**Hedef:** Girişli hesapta kendi göstergeler bütün bilgisayarlara gider. Gelen kod kullanıcı görüp eklemeden çalışmaz.
+
+**Bitme şartı (test):** `tests/test_gosterge_esitleme.py`, `tests/tarayici/test_hesap_esitleme.py::test_incoming_indicator_is_shown_and_runs_only_after_it_is_added`
+
+**Kapsam dışı:** Stratejiler (3/3); "hep kabul et" seçeneği.
+
+## [x] G-982 (3/3): Stratejiler hesapla eşitlenir (Yağız 20.12 hesap planı, 6. adım)
+
+**Hedef:** Girişli hesapta kayıtlı stratejiler bütün bilgisayarlara gider. Gelen kod kullanıcı görüp eklemeden kaydedilmez ve çalışmaz.
+
+**Bitme şartı (test):** `tests/test_strateji_esitleme.py`, `tests/tarayici/test_hesap_esitleme.py::test_incoming_strategy_appears_in_the_saved_list_after_it_is_added`
+
+**Kapsam dışı:** Eski formül kartları, sanal takip kayıtları, kaydedilmemiş kod taslağı.
+
 ## [x] G-1053: SEC başlık saatleri doğru olsun, eski kayıtlar dahil (Yağız 23.12)
 
 **Hedef:** SEC bildiriminin zamanı kaynağın verdiği UTC zamanıdır (New York saati sayılmaz); yanlış yazılmış satır yeniden okununca düzelir, bu bilgisayara da arşivden gelir.
@@ -7132,3 +7148,17 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Dokunulacak dosyalar:** `src/vela/engine/tax.py`, `src/vela/web/tax_settings.py`, `src/vela/web/strategy_test_api.py`, `src/vela/web/static/js/assumptions.js`, `src/vela/web/static/js/strategy.js`, `src/vela/web/static/index.html`, `src/vela/web/static/i18n/*.json`, testler
 
 **Kapsam dışı:** Toplu test, portföy, faktör testi, karşılaştırma ve araştırma oturumu (G-1101); ülkeye göre hazır oranlar; yıllık vergisiz tutar ve Vorabpauschale.
+
+## [x] G-1102: BIST tavan/taban sınırı tarihe göre (23.12)
+
+**Hedef:** Tavan/taban kuralı her günü o gün geçerli sınıra göre değerlendirir: günlük sınırın %20 olduğu yıllarda %10'luk hareket kilit sayılmaz.
+
+**Bitme şartı (test):**
+- 30.11.2015 – 12.03.2020 arasında günün ucunda kapanan %10'luk hareket kilit değildir; 13.03.2020'den itibaren kilittir (`tests/test_price_limits.py`)
+- Aynı yıllarda %20'lik hareket kilittir, %18,5'lik değildir
+- 27.11.2015 ve öncesinde eski yaklaşım (%9,5) aynen kalır
+- "Ertesi gün" işlemlerinde işlemin yapıldığı günün sınırı geçerlidir (12.03.2020 sinyali, 13.03.2020 işlemi)
+
+**Dokunulacak dosyalar:** `src/vela/engine/market_rules.py`, `src/vela/web/assumptions.py` (açıklama metni), `src/vela/web/static/index.html` ve `i18n/*.json` (açıklama metni), `tests/test_price_limits.py`, `tests/test_membership.py` (iki testin tarihi/oranı)
+
+**Kapsam dışı:** 2015 öncesi seans kuralını gün içi veriyle modellemek; devre kesici; BIST dışı piyasalar; kayıtlı eski sonuçları yeniden hesaplamak.

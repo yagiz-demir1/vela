@@ -22,11 +22,12 @@ import { TIMEFRAMES, timeframeByCode, isIntraday } from './timeframes.js';
 import { resolveSymbol } from './lists.js';
 import { fetchCandles, fetchSymbols, fetchVersion } from './api.js';
 import { state } from './state.js';
-import { $, span, setStatus } from './dom.js';
-import { setupIndicatorPanel, renderIndicatorLegend, updateIndicators } from './indicator-panel.js';
+import { $, span, setStatus, setLoading } from './dom.js';
+import { setupIndicatorPanel, renderIndicatorLegend, updateIndicators, reloadIndicatorDefs } from './indicator-panel.js';
 import { setupFinancialControls, loadFinancials } from './financials-view.js';
 import { setupListPanel, followSymbol, reloadUserLists, renderSymbolList } from './list-panel.js';
-import { setupStrategyPanel } from './strategy.js';
+import { setupStrategyPanel, loadSaved as loadSavedStrategies } from './strategy.js';
+import { loadSavedList, loadTrackings } from './research-saved.js';
 import { setupDrawings } from './drawings.js';
 import { startAccountSync } from './account.js';
 import { setupChartMaximize } from './chart-maximize.js';
@@ -50,7 +51,7 @@ import { setupCausalPage } from './causal.js';
 import { setupCalendarPage } from './calendar.js';
 import { setupNewsPage } from './news.js';
 import { setupNewsArchivePage } from './news-archive.js';
-import { setupCustomIndicatorEditor } from './custom-indicators.js';
+import { setupCustomIndicatorEditor, refreshEditor } from './custom-indicators.js';
 import { setupSettings, versionText } from './settings.js';
 import { setupGuide } from './guide.js';
 import { setupErrorReporting } from './error-report.js';
@@ -116,6 +117,18 @@ const drawings = setupDrawings({
 function showArrived(items) {
   if (items.some(([kind]) => kind === 'liste')) reloadUserLists();
   if (items.some(([kind]) => kind === 'alarm')) reloadAlarms();
+  const codes = items.filter(([kind]) => kind === 'gosterge').map(([, key]) => key);
+  if (codes.length) {
+    reloadIndicatorDefs({ synced: true });
+    refreshEditor(codes);
+  }
+  if (items.some(([kind]) => kind === 'strateji')) {
+    loadSavedStrategies();
+    if ($('kayitli-fikirler').offsetParent) { // kapalı sayfa açılırken kendisi okur
+      loadSavedList();
+      loadTrackings(); // G-1150: değişen ya da silinen stratejinin takibinde uyarı görünsün
+    }
+  }
   items.filter(([kind]) => kind === 'cizim').forEach(([, key]) => drawings.reload(key));
   const settings = items.filter(([kind]) => kind === 'ayar').map(([, key]) => key);
   if (settings.length) {
@@ -228,7 +241,7 @@ async function loadChart() {
   state.currency = requestCurrency(chartSettings, info); // G-340: '' = sembolün kendi parası
   candleSeries.applyOptions({ priceFormat: priceFormat() });
   chart.applyOptions({ timeScale: { timeVisible: isIntraday(state.timeframe) } });
-  setStatus('Yükleniyor…');
+  setLoading();
   renderLegend(undefined);
   try {
     const data = await fetchCandles(state.symbol, state.timeframe, state.currency);
@@ -482,7 +495,7 @@ async function start() {
     }
     writeHash('push'); // G-106: sayfa açmak ve kapatmak geçmişe yazılır (geri tuşu önceki sayfaya döner)
   });
-  setStatus('Yükleniyor…'); 
+  setLoading(); 
 
   try {
     const symbols = await fetchSymbols().catch(() => []);

@@ -27,6 +27,7 @@
   --golge: 0 8px 24px rgba(0, 0, 0, 0.52);
   --golge-dugme: 0 3px 10px rgba(0, 0, 0, 0.45);
   --golge-buyuk: 0 12px 40px rgba(0, 0, 0, 0.62);
+  --cizgi: var(--parlak); /* G-1180: menü çizgisi, satır şeridi, yüklenme simgesi; Ayarlar → Tema → Çizgi rengi */
   --ozet-1: #338ced; --ozet-2: #e76624; --ozet-3: #00a888; --ozet-4: #d28e05; --ozet-5: #e24d8b; --ozet-6: #0aac23; --ozet-diger: #6b6b6b; /* haber arşivi özet grafiği (18.12) */
 }
 :root[data-tema="acik"] {
@@ -55,8 +56,15 @@
   --golge: 0 8px 22px rgba(15, 23, 42, 0.14);
   --golge-dugme: 0 3px 10px rgba(15, 23, 42, 0.14);
   --golge-buyuk: 0 12px 36px rgba(15, 23, 42, 0.18);
+  --cizgi: var(--parlak);
   --ozet-1: #257de0; --ozet-2: #f47230; --ozet-3: #00b894; --ozet-4: #f2a600; --ozet-5: #ee7fac; --ozet-6: #008a17; --ozet-diger: #a8a8a8;
 }
+/* G-1180: seçilen çizgi rengi iki temada da aynı; "beyaz" temanın en belirgin rengidir (açık temada siyah). */
+:root[data-cizgi="mavi"] { --cizgi: #2962ff; }
+:root[data-cizgi="yesil"] { --cizgi: #26a69a; }
+:root[data-cizgi="turuncu"] { --cizgi: #ff9800; }
+:root[data-cizgi="mor"] { --cizgi: #9c27b0; }
+:root[data-cizgi="sari"] { --cizgi: #e0a800; }
 
 * { box-sizing: border-box; }
 /* Kaydırma çubukları koyu temada (07.12): tutamaç gri, zemin saydam; değer kalıtılır, her sayfada aynı. */
@@ -969,6 +977,8 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .liste-baslik .sira-isareti { position: absolute; right: calc(100% + 1px); top: 0.3em; font-size: 8px; line-height: 1; } /* yazı kaymaz */
 /* G-890: satır sürüklenirken bırakılacak yer çizgiyle görünür (kutu gölgesi: satırlar kaymaz) */
 .sembol-listesi li.suruklenen { opacity: 0.45; }
+/* G-1180: üzerine gelinen satırın solunda ince şerit (sürükleme çizgisi bundan sonra gelir, onu ezer). */
+.sembol-listesi li:hover > button:first-child, tbody tr:hover > :first-child { box-shadow: inset 3px 0 0 var(--cizgi); }
 .sembol-listesi li.birak-ust > button:first-child { box-shadow: inset 0 2px 0 var(--vurgu); }
 .sembol-listesi li.birak-alt > button:first-child { box-shadow: inset 0 -2px 0 var(--vurgu); }
 /* G-911: Windows'ta kaydırma çubuğu yer kaplar. Liste ve başlık aynı boşluğu ayırır: kaydırma olsa da olmasa da
@@ -982,6 +992,12 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .ust > .dugme[id^="sayfa-"]:active { transform: scale(0.96); }
 .ust > .dugme[id^="sayfa-"]:focus-visible { outline: 2px solid var(--vurgu); outline-offset: -2px; border-radius: 4px; }
 .ust > .dugme[id^="sayfa-"][aria-pressed="true"] { color: var(--parlak); background: transparent; border-bottom-color: var(--vurgu); }
+/* G-1180: üst menüde çizgi ortadan iki yana açılır, imleç gidince ortaya kapanır; açık sayfada kalır. */
+.ust .sekme, .ust > .dugme[id^="sayfa-"] { position: relative; }
+.ust .sekme:hover, .ust > .dugme[id^="sayfa-"]:hover { border-bottom-color: transparent; }
+.ust .sekme.secili, .ust > .dugme[id^="sayfa-"][aria-pressed="true"] { border-bottom-color: var(--cizgi); }
+.ust .sekme::after, .ust > .dugme[id^="sayfa-"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -2px; height: 2px; background: var(--cizgi); transform: scaleX(0); transition: transform 220ms ease; }
+.ust .sekme:hover::after, .ust .sekme.secili::after, .ust > .dugme[id^="sayfa-"]:hover::after, .ust > .dugme[id^="sayfa-"][aria-pressed="true"]::after { transform: scaleX(1); }
 @media (max-width: 1480px) { /* G-930: "Tarama sistemleri" eklenince dar pencerede ikinci satıra taşmasın */
   .ust { column-gap: 6px; }
   .ust .arama { flex-basis: 130px; }
@@ -1285,6 +1301,20 @@ body.panel-buyuk .alt-panel { flex: 1 1 0; max-height: none; }
 .kart:hover { border-color: var(--kenar-koyu); }
 .gezgin-satir { transition: background-color 120ms ease, color 120ms ease; }
 
+/* G-1180: beklerken dönen simge (sayfa durum satırları ve grafik). */
+@keyframes adiDon { to { transform: rotate(360deg); } }
+[data-durum="calisiyor"]::before, .durum.yukleniyor::before { content: ""; display: inline-block; flex: none; width: 12px; height: 12px; margin-right: 8px; vertical-align: -2px; border: 2px solid var(--kenar-koyu); border-top-color: var(--cizgi); border-radius: 50%; animation: adiDon 800ms linear infinite; }
+
+.durum-satiri[data-durum="calisiyor"]::before { align-self: center; margin-right: -10px; } /* satırın 18px aralığı simgeyi uzağa atmasın */
+
+/* G-1180: üye olma / giriş formu programın diğer alanları gibi; kutular ve düğmeler aynı genişlikte. */
+.hesap-bilgi, #hesap-uyelik-notu { margin: 0 0 12px; padding-left: 18px; }
+.hesap-bilgi li, #hesap-uyelik-notu li { margin-bottom: 3px; }
+.hesap-formu { align-items: stretch; gap: 8px; max-width: 360px; }
+.hesap-formu .anahtar-kutusu { padding: 7px 10px; font-family: inherit; color: var(--yazi); background: var(--kontrol); border: 1px solid var(--kenar); border-radius: 6px; }
+.hesap-formu .anahtar-kutusu:focus { outline: none; border-color: var(--kenar-koyu); }
+.hesap-formu .anahtar-kutusu:focus-visible { outline: 2px solid var(--vurgu); outline-offset: 1px; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation: none !important;
@@ -1295,5 +1325,9 @@ body.panel-buyuk .alt-panel { flex: 1 1 0; max-height: none; }
 /* G-981: başka bilgisayardan ayar geldi */
 .esitleme-bildirimi { position: fixed; bottom: 40px; left: 50%; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 10px; max-width: 92vw; padding: 8px 12px; border: 1px solid var(--kenar-koyu); border-radius: 6px; background: var(--kontrol); color: var(--yazi); font-size: 13px; }
 .esitleme-bildirimi[hidden] { display: none; }
+#gelen-kod-bildirimi { bottom: 96px; } /* ayar bildirimiyle üst üste binmesin */
 #hesap-sorunlar { margin: 0; padding-left: 18px; }
+#hesap-gelen-liste { margin: 0; padding: 0; list-style: none; }
+#hesap-gelen-liste li { padding: 8px 0; border-top: 1px solid var(--kenar); }
+.gelen-kod { max-height: 240px; margin: 4px 0 8px; padding: 8px; overflow: auto; border: 1px solid var(--kenar); border-radius: 4px; font-size: 12px; white-space: pre; }
 #hesap-soru .ayar-dugmeler, #hesap-soru + .ayar-guncelleme { margin-top: 8px; }

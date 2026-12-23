@@ -111,11 +111,17 @@ function removeIndicator(id) {
   updateIndicators();
 }
 
+// G-982: grafiğe eklenmiş ama kodu bu bilgisayarda olmayan (onay bekleyen) kendi göstergeleri. Seçim bilgisayarlar arasında
+// eşitlendiği için kayıttan düşmezler; kod eklenince çizilirler.
+let absent = [];
+
+const selectionOf = (i) => ({
+  name: i.name, params: i.params, ...(i.style ? { style: i.style } : {}), ...(i.source ? { source: i.source } : {}),
+});
+
 function saveIndicators() {
-  const data = state.indicators.map((i) => ({
-    name: i.name, params: i.params, ...(i.style ? { style: i.style } : {}), ...(i.source ? { source: i.source } : {}),
-  }));
-  localStorage.setItem('vela.gostergeler', JSON.stringify(data));
+  const data = state.indicators.map(selectionOf);
+  localStorage.setItem('vela.gostergeler', JSON.stringify([...data, ...absent]));
 }
 
 export async function updateIndicators() {
@@ -333,8 +339,9 @@ function renderIndicatorMenu() {
   menu.replaceChildren(write, search, ...sections, empty);
 }
 
-/** Gösterge tanımlarını yeniden okur (kendi göstergesi kaydedilince ya da silinince, 06.12). */
-export async function reloadIndicatorDefs() {
+/** Gösterge tanımlarını yeniden okur (kendi göstergesi kaydedilince ya da silinince, 06.12).
+ * `synced`: değişiklik hesaptan geldi; kodu kalkan gösterge grafikten iner ama seçimde kalır (onay bekliyor olabilir). */
+export async function reloadIndicatorDefs({ synced = false } = {}) {
   const list = await fetchIndicators().catch(() => null);
   if (!Array.isArray(list)) return;
   state.indicatorDefs = new Map(list.map((d) => [d.name, d]));
@@ -343,11 +350,17 @@ export async function reloadIndicatorDefs() {
     const def = state.indicatorDefs.get(ind.name);
     if (def) {
       ind.def = def;
+      ind.params = validateParams(def, ind.params).params || defaultParams(def);
       ind.data = null; // kod değişmiş olabilir
+    } else if (synced) {
+      ind.series.forEach((s) => { try { chart.removeSeries(s); } catch (e) {} });
+      state.indicators = state.indicators.filter((other) => other !== ind);
+      absent.push(selectionOf(ind));
     } else {
       removeIndicator(ind.id); // silindi
     }
   }
+  addSaved(absent.splice(0));
   renderIndicatorMenu();
   await updateIndicators();
 }
@@ -466,33 +479,38 @@ function setupIndicatorSettings() {
 
 // --- Başlangıç ------------------------------------------------------------------
 
-function restoreIndicators() {
-  const saved = localStorage.getItem('vela.gostergeler');
-  if (saved) {
-    try {
-      const savedList = JSON.parse(saved);
-      if (Array.isArray(savedList)) {
-        let panelCount = 0;
-        for (const item of savedList) {
-          const def = state.indicatorDefs.get(item.name);
-          if (def) {
-            if (def.display === 'panel') {
-              if (panelCount >= 3) continue;
-              panelCount++;
-            }
-            // Kayıtlı parametre geçersizse (ör. eski sürümden) varsayılana dönülür.
-            const params = validateParams(def, item.params || {}).params || defaultParams(def);
-            state.indicators.push({
-              id: Math.random().toString(36).slice(2), name: item.name,
-              params, style: item.style && typeof item.style === 'object' ? item.style : undefined,
-              source: ['1w', '1mo'].includes(item.source) && !def.custom ? item.source : undefined,
-              def, data: null, series: [],
-            });
-          }
-        }
+/** Kayıtlı seçimi grafiğe ekler; en çok üç alt panel. */
+function addSaved(items) {
+  let panelCount = state.indicators.filter((ind) => ind.def?.display === 'panel').length;
+  for (const item of items) {
+    const def = state.indicatorDefs.get(item?.name);
+    if (!def) {
+      if (String(item?.name).startsWith('ozel:')) absent.push(item);
+      continue;
+    }
+    if (def.display === 'panel') {
+      if (panelCount >= 3) {
+        if (def.custom) absent.push(item);
+        continue;
       }
-    } catch (e) {}
+      panelCount++;
+    }
+    // Kayıtlı parametre geçersizse (ör. eski sürümden) varsayılana dönülür.
+    const params = validateParams(def, item.params || {}).params || defaultParams(def);
+    state.indicators.push({
+      id: Math.random().toString(36).slice(2), name: item.name,
+      params, style: item.style && typeof item.style === 'object' ? item.style : undefined,
+      source: ['1w', '1mo'].includes(item.source) && !def.custom ? item.source : undefined,
+      def, data: null, series: [],
+    });
   }
+}
+
+function restoreIndicators() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('vela.gostergeler') ?? 'null');
+    if (Array.isArray(saved)) addSaved(saved);
+  } catch (e) {}
 }
 
 /** Gösterge tanımlarını yükler, menüyü ve ayar penceresini kurar, tarayıcıda saklı seçimi geri getirir. */

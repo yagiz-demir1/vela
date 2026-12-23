@@ -243,7 +243,8 @@ export const TOPICS = [
     title: 'Sonuç geçmişi',
     covers: ['sayfa:gecmis'],
     text: [
-      'Her test kendiliğinden kaydedilir.',
+      'Her test ve Strateji atölyesinin her denemesi kendiliğinden kaydedilir.',
+      'Atölye satırına basınca o denemenin raporu açılır.',
       'İki ya da daha çok satırı işaretleyip "Karşılaştır"a basınca yan yana görünür.',
     ],
     target: () => $('sayfa-gecmis'),
@@ -348,7 +349,7 @@ export const TOPICS = [
     title: 'Ayarlar: görünüm ve açılış',
     covers: ['pencere:ayarlar-penceresi', 'ayar:tema', 'ayar:dil', 'ayar:saat', 'ayar:acilis'],
     text: [
-      'Sağ üstteki dişli. Tema (koyu, açık, sistem), Dil (Türkçe, English, Deutsch), Saat (dilim ve biçim).',
+      'Sağ üstteki dişli. Tema (koyu, açık, sistem) ve çizgi rengi (menü çizgisi, satır şeridi, yüklenme simgesi), Dil (Türkçe, English, Deutsch), Saat (dilim ve biçim).',
       'Açılış ekranı: son kaldığın yer ya da seçtiğin sabit ekran.',
     ],
     target: () => $('ayarlar'),
@@ -360,7 +361,7 @@ export const TOPICS = [
     text: [
       'Ayarlar → Hesap. Hesap isteğe bağlıdır; program hesapsız da çalışır.',
       '"Üye ol": e-posta ve en az 8 karakterlik şifreyi iki kez yazıp "Hesap aç"a bas. Unutulan şifre e-postayla yenilenemez.',
-      'Ayarlar, listeler, çizimler ve alarmlar hemen eşitlenir. Veri paketi ve haber arşivi onaydan sonra iner: onay kodunu programı verene gönder.',
+      'Ayarlar, listeler, çizimler, alarmlar, göstergeler ve stratejiler hemen eşitlenir; başka bilgisayardan gelen kod sen ekleyince çalışır. Veri paketi ve haber arşivi onaydan sonra iner: onay kodunu programı verene gönder.',
     ],
     target: () => $('ayarlar'),
   },

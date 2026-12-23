@@ -2,7 +2,9 @@
 // G-1130: üye olma; yeni hesap onaylanana kadar kodu ve nedeni görünür.
 // G-981, G-982: ayarlar, listeler, çizimler ve alarmlar hesapla eşitlenir. Turu bu sayfa ister; sunucuda arka plan işi yoktur.
 import { $ } from './dom.js';
-import { deleteAccount, fetchAccount, fetchMembership, linkAccount, login, logout, register, syncAccount } from './api.js';
+import {
+  decideCode, deleteAccount, fetchAccount, fetchIncomingCode, fetchMembership, linkAccount, login, logout, register, syncAccount,
+} from './api.js';
 import { formatMoment } from './clock.js';
 
 const PERIOD = 30_000;
@@ -42,10 +44,11 @@ let seen = null; // sunucunun `sira`sı: bu pencerenin işlediği son gelen kay�
 let syncing = null;
 let arrived = () => {};
 
-const KINDS = { ayar: 'Ayar', liste: 'Liste', cizim: 'Çizimler', alarm: 'Alarm' };
-const REASONS = { kayitlar_deger: 'çok büyük (en çok 128 KB)', kayitlar_toplam: 'hesabın 2 MB sınırı doldu' };
+const KINDS = { ayar: 'Ayar', liste: 'Liste', cizim: 'Çizimler', alarm: 'Alarm', gosterge: 'Gösterge', strateji: 'Strateji' };
+const REASONS = { kayitlar_deger: 'çok büyük (en çok 128 KB)', kayitlar_toplam: 'hesabın 2 MB sınırı doldu',
+  kod: 'kodda izin verilmeyen bir işlem var ya da adı okunamıyor' };
 const named = (kind, key) => `${KINDS[kind] ?? kind}: ${key}`;
-const counts = (group) => `${group.ayar ?? 0} ayar, ${group.liste ?? 0} liste, ${group.cizim ?? 0} sembolde çizim, ${group.alarm ?? 0} alarm`;
+const counts = (group) => `${group.ayar ?? 0} ayar, ${group.liste ?? 0} liste, ${group.cizim ?? 0} sembolde çizim, ${group.alarm ?? 0} alarm, ${group.gosterge ?? 0} gösterge, ${group.strateji ?? 0} strateji`;
 
 let question = null;
 
@@ -73,6 +76,90 @@ function showSync(state) {
     item.textContent = problem;
     return item;
   }));
+  showIncoming(state.onay ?? []);
+}
+
+// --- Başka bilgisayardan gelen kod (G-982): eklenmeden çalışmaz ---
+
+let shownCode = ''; // listedeki kodlar değişmediyse yeniden çizilmez: açık kod metni kapanmasın
+let announced = new Set(); // bildirimi bir kez gösterilenler
+
+const CODE_KINDS = { gosterge: ['yeni gösterge', 'değişmiş gösterge'], strateji: ['yeni strateji', 'değişmiş strateji'] };
+
+const codeId = (item) => `${item.tur}/${item.anahtar}/${item.surum}`;
+
+function button(text, title, action) {
+  const made = document.createElement('button');
+  made.type = 'button';
+  made.className = 'dugme';
+  made.textContent = text;
+  if (title) made.title = title;
+  made.addEventListener('click', action);
+  return made;
+}
+
+function codeText(title, code) {
+  const box = document.createElement('div');
+  const head = document.createElement('p');
+  head.className = 'soluk-not';
+  head.textContent = title;
+  const text = document.createElement('pre');
+  text.className = 'gelen-kod';
+  text.translate = false;
+  text.textContent = code;
+  box.append(head, text);
+  return box;
+}
+
+function incomingRow(item) {
+  const row = document.createElement('li');
+  const name = document.createElement('strong');
+  name.translate = false;
+  name.textContent = `${item.ad} (${item.anahtar}.py)`; // dosya adı da: koddaki ad başka bir dosyanınki olabilir
+  const kind = document.createElement('span');
+  kind.className = 'soluk-not';
+  kind.textContent = CODE_KINDS[item.tur][item.degisti ? 1 : 0];
+  const buttons = document.createElement('div');
+  buttons.className = 'ayar-dugmeler';
+  const body = document.createElement('div');
+  body.hidden = true;
+  const toggle = button('Göster', '', async () => {
+    if (body.hidden) {
+      try {
+        const { kod, simdiki } = await fetchIncomingCode(item.tur, item.anahtar);
+        body.replaceChildren(codeText('Gelen kod', kod), ...(simdiki === null ? [] : [codeText('Bu bilgisayardaki kod', simdiki)]));
+      } catch (error) {
+        say(error.message);
+        return;
+      }
+    }
+    body.hidden = !body.hidden;
+    toggle.textContent = body.hidden ? 'Göster' : 'Gizle';
+  });
+  const decide = async (ekle) => {
+    if (buttons.dataset.mesgul) return;
+    buttons.dataset.mesgul = '1';
+    await syncing;
+    await syncWith((last) => decideCode({ tur: item.tur, anahtar: item.anahtar, surum: item.surum, ekle }, last));
+    delete buttons.dataset.mesgul;
+  };
+  buttons.append(toggle,
+    button('Ekle', item.degisti ? 'Buradakinin yerine geçer; eskisi esitleme_cakisma.jsonl dosyasında saklanır' : '', () => decide(true)),
+    button('Alma', 'Bu bilgisayara eklenmez, hesabından silinmez', () => decide(false)));
+  row.append(name, ' ', kind, buttons, body);
+  return row;
+}
+
+function showIncoming(items) {
+  $('hesap-gelen').hidden = !items.length;
+  const ids = items.map(codeId);
+  if (!items.length) $('gelen-kod-bildirimi').hidden = true;
+  else if (ids.some((id) => !announced.has(id))) $('gelen-kod-bildirimi').hidden = false;
+  announced = new Set(ids);
+  const now = JSON.stringify(items);
+  if (now === shownCode) return;
+  shownCode = now;
+  $('hesap-gelen-liste').replaceChildren(...items.map(incomingRow));
 }
 
 function syncWith(request) {
@@ -201,6 +288,7 @@ export function openAccountSection() {
 }
 
 export function setupAccount() {
+  $('gelen-kod-kapat').addEventListener('click', () => { $('gelen-kod-bildirimi').hidden = true; });
   $('hesap-esitle').addEventListener('click', () => { $('hesap-esitleme').textContent = 'Eşitleniyor…'; syncNow(); checkApproval(); });
   $('hesap-birlestir').addEventListener('click', () => answer('birlestir'));
   $('hesap-hesaptaki').addEventListener('click', () => answer('hesaptaki'));

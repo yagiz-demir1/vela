@@ -355,10 +355,22 @@ def _old_sec(symbol: str, item: dict[str, Any] | None) -> bool:
             and (item or {}).get("sec_version", 1) != sec_financials.RECORDS_VERSION)
 
 
+SHARE_RULE = 1  # sigorta biçimine pay sayısı kalemi eklendi (G-1174)
+
+
+def _no_shares(symbol: str, item: dict[str, Any] | None) -> bool:
+    """BIST'te uzun geçmişli kayıtta hiç pay sayısı yok mu (G-1174). Sigorta biçiminde pay sayısı kalemi sonradan eklendi;
+    böyle kayıt eksik sayılır ki eski yıllar da pay sayısıyla baştan insin (22.12 dosyasında yalnız ANHYT, ANSGR, TURSG)."""
+    if not symbol.upper().endswith(".IS") or not _has_long(symbol, item) or (item or {}).get("share_rule") == SHARE_RULE:
+        return False  # bu kuralla bir kez baştan indi: kaynakta gerçekten yoksa her gece yeniden denenmez
+    return not any((record.get("values") or {}).get("shares") for record in (item or {}).get("records", []))
+
+
 def complete(symbol: str, item: dict[str, Any] | None) -> bool:
     """Uzun geçmiş alındı mı. Yahoo kaydı, uzun kaynak yokken "full" yazılmış olsa da o kaynak açılınca (SEC iletişim
     bilgisi sonradan eklendi, G-942) eksik sayılır; kaynakta şirketin tablosu yoksa (`no_long`) sayılmaz."""
     return (bool(item and item.get("full")) and item.get("rows", 1) == ROWS_VERSION and not _old_sec(symbol, item)
+            and not _no_shares(symbol, item)
             and (_has_long(symbol, item) or bool(item.get("no_long")) or not _long_capable(symbol)))
 
 
@@ -454,6 +466,20 @@ def _one_currency(symbol: str, records: list[dict]) -> list[dict]:
     return records
 
 
+STUB_NEEDS = ("net_income", "equity", "total_assets")
+
+
+def _without_stubs(records: list[dict]) -> list[dict]:
+    """Yahoo'nun yalnız ciroyla (kâr ve bilanço olmadan) verdiği yarım dönem kaydı olmadan (G-1094). ROST 2026-10-31:
+    tek dolu kalem ciroydu; en yeni çeyrek olduğu için son 4 çeyreğin kârı, F/K ve marj bir ay boş kaldı. Yarım kayıt
+    atılınca önceki tam çeyrek geçerli kalır; SEC'in tam kaydı gelince yerini alır. Yalnız SEC kaydı olan şirkette."""
+    if not any(r.get("basis") == "sec_basvuru" for r in records):
+        return records  # tek kaynağı Yahoo olan şirkette (Japonya) yarım kaydın cirosu da kaybedilmez
+    kept = [r for r in records if r.get("basis") not in share_counts.YAHOO_BASES
+            or any(r["values"].get(key) is not None for key in STUB_NEEDS)]
+    return records if len(kept) == len(records) else kept
+
+
 def _listed_class(symbol: str, data: dict[str, Any], as_published: bool = False) -> dict[str, Any]:
     """G-1062: pay sayısı başka sınıfın payıyla gelen hissede (BRK-B) çevrilmiş kayıtlar; G-1090: yanlış ölçekli ve
     kuruluş bilançosu dönemleri onarılmış kayıtlar. Diskteki kayıt değişmez."""
@@ -461,7 +487,7 @@ def _listed_class(symbol: str, data: dict[str, Any], as_published: bool = False)
         return data
     # Para birimi onarımdan sonra karşılaştırılır: 1000 kat küçük yazılmış SEC bilançosu Yahoo'yu yabancı göstermesin.
     records = statement_scale.repair(share_counts.in_listed_class(symbol, _one_scope(symbol, data["records"])))
-    records = _one_currency(symbol, records)
+    records = _without_stubs(_one_currency(symbol, records))
     return data if records is data["records"] else {**data, "records": records}
 
 
@@ -531,6 +557,7 @@ def _load(symbol: str, cache_dir: Path, source: Callable | None, max_age_days: f
               "updated": datetime.now().isoformat(timespec="seconds"), "full": full or long_done,
               "rows": cached.get("rows", 1) if waiting else ROWS_VERSION, "rows_waiting": waiting,
               "long": is_long or had_long, "no_long": no_long,
+              "share_rule": SHARE_RULE if full else (cached or {}).get("share_rule"),
               "sec_version": raw.get("sec_version", 1) if is_long else (cached or {}).get("sec_version", 1),
               "currency": {"price": info.get("currency"), "financial": info.get("financialCurrency")}}
     cache_dir.mkdir(parents=True, exist_ok=True)
