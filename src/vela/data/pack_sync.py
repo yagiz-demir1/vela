@@ -33,6 +33,7 @@ from pathlib import Path
 import pandas as pd
 
 from vela.data import old_prices, pack, private_repo
+from vela.data.quality import without_stray_closes
 from vela.data.atomic import atomic_write_text, atomic_write_with
 from vela.data.history import DEFAULT_START, lacks_early_years
 from vela.data.symbols import is_delisted
@@ -284,7 +285,9 @@ def pack_first(fetch: Callable[[str, str, str], pd.DataFrame], pack_dir: str | P
             part = part[part.index < final]  # kur ölçeklenmez: fark günün kapanmamış olmasından; düzeltilmiş günler kalır
             final -= pd.Timedelta(days=1)
         elif final in tail.index:
-            old, new = float(data.at[final, "close"]), float(tail.at[final, "close"])
+            # G-1067: paketin son günü başıboş kapanışsa pakette düzeltilmiştir; kaynağınki de aynı kuralla okunur.
+            seam = without_stray_closes(ticker, pd.concat([data[data.index < final].iloc[-2:], tail.loc[[final]]]))
+            old, new = float(data.at[final, "close"]), float(seam.at[final, "close"])
             if abs(new - old) > SEAM_RTOL * abs(old):
                 fresh = fetch(ticker, start, end)  # paketten sonra düzeltme değişmiş: hepsi kaynaktan
                 if fresh is None or fresh.empty or not spliced_version(ticker, pack_dir):

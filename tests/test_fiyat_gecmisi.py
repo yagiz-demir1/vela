@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from vela.data import nightly, old_prices
+from vela.data import loader, nightly, old_prices, pack, pack_sync
 from vela.data.loader import FIRST_DAY, STEP_RETURNS, own_days
 from vela.data.quality import clean_prices, fix_stray_close
 
@@ -31,9 +31,9 @@ def broken(close, at, factor):
 @pytest.mark.parametrize("factor", [4.7, 1 / 1.8, 1.06])
 def test_missing_or_double_adjustment_is_removed(true_close, factor):
     fixed = old_prices.fix_close(broken(true_close, 200, factor), table(true_close))
-    np.testing.assert_allclose(fixed["close"], true_close, rtol=1e-9)
-    np.testing.assert_allclose(fixed["high"], true_close * 1.01, rtol=1e-9)
-    np.testing.assert_allclose(fixed["volume"], 1000.0, rtol=1e-9)  # fiyat × hacim korunur
+    np.testing.assert_allclose(fixed["close"], true_close, rtol=2e-6)  # katsayı altı basamağa yuvarlı
+    np.testing.assert_allclose(fixed["high"], true_close * 1.01, rtol=2e-6)
+    np.testing.assert_allclose(fixed["volume"], 1000.0, rtol=2e-6)  # fiyat × hacim korunur
 
 
 def test_events_close_to_each_other_are_corrected_on_their_own_days(true_close):
@@ -59,20 +59,33 @@ def test_noise_and_the_last_days_are_left_alone(true_close):
 def test_pack_prices_use_it_and_the_version_changes_only_with_the_correction(true_close):
     good, bad = table(true_close), broken(true_close, 200, 3.0)
     used, done = old_prices.apply({"FENER.IS": bad}, {"FENER.IS": good})
-    np.testing.assert_allclose(used["FENER.IS"]["close"], true_close, rtol=1e-9)
+    np.testing.assert_allclose(used["FENER.IS"]["close"], true_close, rtol=2e-6)
     dividend = bad.assign(**{c: bad[c] * 0.97 for c in ("open", "high", "low", "close")})
     assert old_prices.apply({"FENER.IS": dividend}, {"FENER.IS": good})[1] == done
     assert old_prices.apply({"FENER.IS": broken(true_close, 230, 3.0)}, {"FENER.IS": good})[1] != done
 
 
-def test_stock_with_an_unprocessed_split_is_asked_again_first():
+def test_stock_with_an_unprocessed_split_is_asked_again_until_it_can_be_corrected():
     close = np.full(400, 50.0)
-    close[395:] = 20.0
-    prices = {"A.IS": table(np.full(400, 50.0)), "B.IS": table(close)}
-    old = {s: table(np.full(394, 50.0), DAYS[:394]) for s in prices}
-    checked = {s: DAYS[393] for s in prices}
-    today = DAYS[-1] + pd.Timedelta(days=old_prices.URGENT_DAYS)
-    assert old_prices._due(old, checked, prices, today) == ["B.IS"]
+    close[380:] = 20.0  # Yahoo'da işlenmemiş bölünme
+    prices = {"A.IS": table(np.full(400, 50.0)), "B.IS": table(close), "C.IS": table(close)}
+
+    def due(stored_days, asked):
+        old = {s: table(np.full(stored_days, 50.0), DAYS[:stored_days]) for s in prices}
+        old["B.IS"] = table(np.full(stored_days, 20.0), DAYS[:stored_days]).assign(raw_close=close[:stored_days])
+        old["C.IS"] = table(close[:stored_days], DAYS[:stored_days])  # ikinci kaynakta da aynı hareket: gerçek
+        today = DAYS[asked] + pd.Timedelta(days=old_prices.URGENT_DAYS + 1)
+        return old_prices._due(old, {s: DAYS[asked] for s in prices}, prices, today)
+
+    assert due(381, 380) == ["B.IS"]  # bölünme günü sorulmuş olsa da
+    assert due(387, 386) == ["B.IS"]  # düzeltmeye yetecek gün birikene kadar
+    assert due(392, 391) == []
+
+
+def test_new_dividend_does_not_change_the_corrected_volume(true_close):
+    bad, good = broken(true_close, 200, 2.5), table(true_close)
+    later = bad.assign(**{c: bad[c] * 0.97 for c in ("open", "high", "low", "close")})
+    pd.testing.assert_series_equal(old_prices.fix_close(bad, good)["volume"], old_prices.fix_close(later, good)["volume"])
 
 
 def test_known_wrong_days_get_their_return_and_old_companies_are_cut():
@@ -82,7 +95,9 @@ def test_known_wrong_days_get_their_return_and_old_companies_are_cut():
     assert once["close"].pct_change()["2016-07-05"] == pytest.approx(0.9932 - 1)
     assert once["close"].iloc[-1] == 67.6 and once["raw_close"].iloc[0] == 42.0
     pd.testing.assert_frame_equal(own_days("DHR", once), once)
-    assert own_days("AAPL", once) is once
+    assert own_days("AAPL", once) is once and once["volume"].eq(1000.0).all()  # ayrılma: hacim aynı kalır
+    split = own_days("DB1.DE", table(np.where(np.arange(400) < 200, 100.0, 50.6), pd.bdate_range("2006-09-04", periods=400)))
+    assert split["close"].iloc[0] == pytest.approx(50.0) and split["volume"].iloc[0] == pytest.approx(2000.0)
     part = table(close, days).loc["2016-07-05":]
     assert own_days("DHR", part) is part  # önceki gün yoksa bir şey yapılmaz
     assert own_days("9201.T", table(np.ones(400))).index[0] == pd.Timestamp("2012-09-19")
@@ -106,8 +121,27 @@ def test_close_far_outside_the_range_is_pulled_to_its_edge():
     assert fixed["close"]["2026-12-21"] == fixed["raw_close"]["2026-12-21"] == fixed["high"]["2026-12-21"] == 4000.0
     assert any("aralığının" in note for note in notes)
     assert clean_prices(psh().iloc[:3])[0]["close"].iloc[-1] == 4000.0  # ertesi gün henüz yokken
-    used = nightly._with_old_prices("yok", {"PSH.L": psh(), "^X": psh()})[0]
-    assert used["PSH.L"]["close"]["2026-12-21"] == 4000.0 and used["^X"]["close"]["2026-12-21"] == 6113.47
+    small = psh()
+    small.loc["2026-12-21", ["close", "raw_close"]] = 4000.0 * 1.03  # %3 dışarıda: hissede hata, endekste olabilir
+    used = nightly._with_old_prices("yok", {"PSH.L": small, "XU100.IS": small, "^GDAXI": small, "YOK": psh()})[0]
+    assert [used[s]["close"]["2026-12-21"] for s in used] == [4000.0, 4120.0, 4120.0, 4000.0]
+
+
+def test_app_reads_the_corrected_close_and_keeps_using_the_pack(tmp_path):
+    """Paketin son günü düzeltilmiş kapanışsa kaynak bütün geçmiş için yeniden sorulmaz; önbellekteki eski gün de düzelir."""
+    calls = []
+
+    def yahoo(ticker, start, end):
+        calls.append(start)
+        df = psh()
+        return df[(df.index >= start) & (df.index < end)]
+
+    packed = fix_stray_close(psh().iloc[:3])[0]
+    pack.write(tmp_path, {"PSH.L": packed}, pd.Timestamp("2026-12-21"), {})
+    got = pack_sync.pack_first(yahoo, tmp_path)("PSH.L", "2026-12-01", "2026-12-23")
+    assert got["close"].tolist() == [3904.0, 3946.0, 4000.0, 3976.0] and calls == ["2026-12-21"]
+    read = loader.load_prices("PSH.L", "2026-12-01", "2026-12-23", source=yahoo, cache_dir=str(tmp_path / "onbellek"))
+    assert read["close"]["2026-12-21"] == 4000.0
 
 
 def test_real_close_is_kept_when_the_range_is_the_wrong_one():

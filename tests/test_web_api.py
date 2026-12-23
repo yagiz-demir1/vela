@@ -323,6 +323,7 @@ def test_old_store_data_is_refreshed(tmp_path, monkeypatch):
 
     longer = pd.concat([fake_prices(), fake_prices().iloc[[-1]].set_axis([pd.Timestamp("2024-01-15")])])
     longer.iloc[-1, longer.columns.get_loc("close")] = 120.0
+    longer.iloc[-1, longer.columns.get_loc("high")] = 121.0  # geçerli mum: aralık dışı kapanış düzeltilir (G-1067)
     source = CountingSource(fake_prices())
     store = tmp_path / "depo"
     client = TestClient(create_app(source=source, store_root=store))

@@ -93,6 +93,7 @@ MAX_SPREAD = 0.05  # ortak günlerde oranın %10–%90 aralığı bundan genişs
 ROUNDING = 0.5001e-4  # düzeltilmiş kapanış dört basamağa yuvarlı
 RAW_STEP = 0.015  # ham kapanış oranı bu kadar değişince yeni parça başlar
 RAW_WINDOW, RAW_MIN_DAYS = 21, 10  # oranın ortalanmış medyanı; daha kısa parça sonraki parçaya katılır
+JUMP_DAYS = 45  # bu kadar takvim günü geriye bakılır
 LIMIT_MOVE = 0.13  # BIST'in günlük sınırı %10: bundan büyük hareket büyük olasılıkla işlenmemiş bir bölünmedir
 BIG_STEP = 0.08  # düzeltilmiş kapanışta bundan büyük basamak ancak günün hareketini küçültüyorsa kaldırılır
 RAW_TOLERANCE = 0.02  # parçanın oranı 1'e bu kadar yakınsa ham kapanış doğru sayılır
@@ -240,7 +241,7 @@ def _close_level(df: pd.DataFrame, old: pd.DataFrame) -> pd.Series | None:
         before = ratio.index[starts[i] - 1]
         move, other = (abs(math.log(t.at[day, "close"] / t.at[before, "close"])) for t in (df, old))
         if abs(step - 1) <= BIG_STEP or other < move:
-            level /= step
+            level = float(f"{level / step:.6g}")  # yuvarlı: yeni temettüde son basamaklar oynamaz, paketin eski yılları değişmez
         result.iloc[starts[i - 1]:starts[i]] = level
     return None if (result == 1.0).all() else result
 
@@ -411,6 +412,19 @@ def download_rates(today: pd.Timestamp, get_text: Callable[[str], str] = _get_te
     return result
 
 
+def _unjudged_jump(df: pd.DataFrame, old: pd.DataFrame, today: pd.Timestamp) -> bool:
+    """G-1067: Yahoo'da son `JUMP_DAYS` günde sınırdan büyük hareket var, ikinci kaynakta aynı hareket yok ve saklanan
+    geçmiş onu düzeltecek kadar gün (`RAW_MIN_DAYS`) taşımıyor: büyük olasılıkla işlenmemiş bir bölünme."""
+    move = df["close"].where(df["close"] > 0).pct_change(fill_method=None)
+    move = move[move.index >= today - pd.Timedelta(days=JUMP_DAYS)]
+    seen = old["close"].where(old["close"] > 0).pct_change(fill_method=None)
+    for day in move.index[move.abs() > LIMIT_MOVE]:
+        same = day in seen.index and abs(float(seen[day]) - float(move[day])) < RAW_TOLERANCE
+        if not same and int((old.index >= day).sum()) < RAW_MIN_DAYS:
+            return True
+    return False
+
+
 def _due(history: dict[str, pd.DataFrame], checked: dict[str, pd.Timestamp], prices: dict[str, pd.DataFrame],
          today: pd.Timestamp) -> list[str]:
     """Yenilenecek hisseler: önce son günlerinin ham kapanışı hâlâ yanlış olanlar, sonra en uzun süredir sorulmayanlar."""
@@ -421,10 +435,7 @@ def _due(history: dict[str, pd.DataFrame], checked: dict[str, pd.Timestamp], pri
         age = (today - checked[symbol]).days
         ask = age > URGENT_DAYS and symbol in prices
         level = _raw_level(prices[symbol], old) if ask else None
-        urgent = level is not None and level.iloc[-1] != 1.0
-        if ask and not urgent:  # G-1067: kaynağa sorulduktan sonra Yahoo'da işlenmemiş görünen bölünme
-            recent = prices[symbol]["close"][prices[symbol].index >= checked[symbol] - pd.Timedelta(days=1)]
-            urgent = bool((recent.pct_change(fill_method=None).abs() > LIMIT_MOVE).any())
+        urgent = (level is not None and level.iloc[-1] != 1.0) or (ask and _unjudged_jump(prices[symbol], old, today))
         if urgent or age > REFRESH_DAYS:
             due.append((not urgent, checked[symbol], symbol))
     return [symbol for *_, symbol in sorted(due)[:REFRESH_LIMIT]]

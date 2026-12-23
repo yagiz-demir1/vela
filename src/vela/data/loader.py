@@ -13,6 +13,7 @@ import pandas as pd
 from vela.data import market_close, pack_sync, yahoo_errors
 from vela.data.atomic import atomic_write_text
 from vela.data.filenames import safe_stem
+from vela.data.quality import without_stray_closes
 
 
 REQUIRED_COLUMNS = ["open", "high", "low", "close", "volume"]
@@ -108,6 +109,12 @@ STEP_RETURNS: dict[str, dict[str, float]] = {
     "FRE.DE": {"2001-03-14": 0.9950, "2001-03-15": 0.9950, "2001-06-11": 1.0320}, "UTDI.DE": {"2001-09-25": 0.9927}}
 
 
+# `STEP_RETURNS` günlerinden bölünme ya da birim değişikliği olanlar: önceki hacim de çevrilir (fiyat × hacim korunur).
+# Kanıt: o günden sonra hacim yaklaşık aynı katla değişiyor. Ayrılma ve bedelli günlerinde hacim aynı kalır.
+VOLUME_TOO = {"PCT.L": {"2009-01-02", "2011-04-29", "2011-05-03", "2013-01-02"}, "DB1.DE": {"2007-06-11"},
+              "AIXA.DE": {"2000-06-14"}, "FRE.DE": {"2001-06-11"}}
+
+
 def own_days(ticker: str, df: pd.DataFrame) -> pd.DataFrame:
     """Tablonun `FIRST_DAY`'den önceki günleri atılmış, `STEP_RETURNS` günleri düzeltilmiş hâli; öteki sembollerde tablo
     aynen döner. İki kez uygulamak bir şey değiştirmez."""
@@ -125,6 +132,9 @@ def own_days(ticker: str, df: pd.DataFrame) -> pd.DataFrame:
             df = df.copy()
             df[prices] = df[prices].astype(float)
             df.loc[df.index < pd.Timestamp(day), prices] *= factor
+            if day in VOLUME_TOO.get(ticker, ()):
+                df["volume"] = df["volume"].astype(float)
+                df.loc[df.index < pd.Timestamp(day), "volume"] /= factor
     return df
 
 
@@ -464,4 +474,5 @@ def load_prices(
     inferred = pd.infer_freq(df.index) if len(df) >= 3 else None
     if inferred is not None:
         df.index.freq = inferred
-    return _mark(df, unfinished)
+    # G-1067: aralığın çok dışındaki kapanış okurken düzelir; önbellek kaynağın verdiği gibi kalır (ölçek karşılaştırması).
+    return _mark(without_stray_closes(ticker, df), unfinished)

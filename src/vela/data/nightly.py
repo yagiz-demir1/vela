@@ -46,7 +46,7 @@ from vela.data import market_close, old_prices, pack
 from vela.data.loader import own_days
 from vela.data.atomic import atomic_write_text, atomic_write_with
 from vela.data.history import DEFAULT_START as START, history_start, lacks_early_years
-from vela.data.quality import clean_prices, fix_stray_close
+from vela.data.quality import clean_prices, without_stray_closes
 from vela.data.symbols import former_bist, is_delisted
 
 COLUMNS = ["open", "high", "low", "close", "volume"]
@@ -264,15 +264,11 @@ def run(out_dir: str | Path, symbols: Iterable[str], fetch: Fetch | None = None,
     return summary
 
 
-STOCK_STRAY_LIMIT = 0.02  # hissede kapanış müzayedesi aralığın bu kadar dışına çıkmaz; endeks ve vadelide çıkabilir
-
-
 def _with_old_prices(out_dir: str | Path, prices: dict[str, pd.DataFrame]
                      ) -> tuple[dict[str, pd.DataFrame], dict[str, str], str]:
     """(ikinci kaynakla düzeltilmiş fiyatlar, düzeltilen sembol → sürüm, hata). Dosya bozuksa Yahoo fiyatıyla sürer;
-    hata özette görünür ve iş akışını kırmızı yapar. Hisselerde başıboş kapanışlar da düzelir (G-1067)."""
-    prices = {s: df if df.empty or s.startswith("^") or "=" in s else fix_stray_close(df, STOCK_STRAY_LIMIT)[0]
-              for s, df in prices.items()}
+    hata özette görünür ve iş akışını kırmızı yapar. Başıboş kapanışlar da düzelir (G-1067)."""
+    prices = {symbol: without_stray_closes(symbol, df) for symbol, df in prices.items()}
     try:
         return *old_prices.apply(prices, old_prices.read(Path(out_dir) / old_prices.HISTORY_FILE)), ""
     except Exception as error:
