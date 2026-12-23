@@ -161,3 +161,11 @@ def test_status_for_the_app_holds_troubled_feeds_and_gaps(tmp_path):
     scan_health.note_gap(tmp_path, T0, T0 + pd.Timedelta(days=1), window=48)
     status = scan_health.status(tmp_path)
     assert [row["code"] for row in status["feeds"]] == ["iki"] and len(status["gaps"]) == 2
+
+
+def test_a_refused_batch_job_is_written_in_the_run_log(tmp_path):
+    """G-1050: yeni başlıklar batch işiyle gittiği için reddedilen gönderim günlükte "tamam" görünmemeli."""
+    scan_health.log_run(tmp_path, {"time": "2026-12-12T16:00:00Z", "new": 12, "waiting": 12, "failed": {},
+                                   "batch": {"error": "QuotaExhausted: kota doldu"}})
+    frame = pd.read_csv(tmp_path / scan_health.RUN_FILE, dtype=str, keep_default_na=False)
+    assert frame.loc[0, "status"] == "bekliyor" and "kota" in frame.loc[0, "error"]

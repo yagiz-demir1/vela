@@ -3367,6 +3367,8 @@
     "Sınıflanmış haber başlıklarının arşivi: en yeni üstte, olay türü ve bölgesiyle": "Archiv klassifizierter Schlagzeilen: neueste oben, mit Ereignistyp und Region",
     "Veri paketini şimdi eşitle (arşiv gizli depoda 4 saatte bir büyür; sadece değişen dosyalar iner)": "Datenpaket jetzt synchronisieren (das Archiv wächst alle 4 Stunden im privaten Repository; nur geänderte Dateien werden geladen)",
     "Sınıflanmadı": "Nicht klassifiziert",
+    "Elendi (spor, magazin vb.)": "Aussortiert (Sport, Klatsch usw.)",
+    "Bekliyor (henüz sınıflanmadı)": "Wartet (noch nicht klassifiziert)",
     "Belirsiz (iki cevap uyuşmadı)": "Unklar (zwei Antworten wichen ab)",
     "Diğer (listede yok)": "Sonstiges (nicht in der Liste)",
     "Avrupa": "Europa",
