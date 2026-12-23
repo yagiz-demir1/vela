@@ -129,3 +129,18 @@ def test_without_best_trades_subtracts_entry_and_exit_cost():
     weights = pd.DataFrame({"A": [1, 0, 1, 0, 0.0]}, index=index)
     left, total = without_best_trades(closes, weights, 5, cost_rate=0.001)  # ilk işlem: +%0,05 − 2 × %0,10
     assert total == 2 and left["A"].tolist() == [1, 0, 0, 0, 0]
+
+
+def test_hit_rate_does_not_count_a_flat_trade_as_a_win():  # G-1092
+    import numpy as np
+    import pandas as pd
+
+    from vela.metrics.trades import hit_rate
+
+    # 1. işlem: +%10 sonra aynı fiyata dönüş (çarpım 1'e çok yakın ama tam 1 olmayabilir); 2. işlem kazanç; 3. zarar
+    close = pd.Series([100.0, 110.0, 100.0, 100.0, 103.0, 103.0, 90.0, 90.0])
+    positions = pd.Series([1.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0])
+    assert hit_rate(close, positions) == 1 / 3
+    flat = pd.Series([11.479999999999997, 12.179999999999996, 11.479999999999997, 11.479999999999997])
+    held = pd.Series([1.0, 1.0, 0.0, 0.0])  # aynı fiyattan girip çıkan işlem: çarpım 1 + 2e-16
+    assert hit_rate(flat, held) == 0.0
