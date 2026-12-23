@@ -29,23 +29,6 @@ def test_load_watchlists_initially_only_builtin(temp_watchlist_file):
     assert 500 <= len(wl["SP500"]) <= 510
 
 
-def test_save_and_load_watchlist(temp_watchlist_file, monkeypatch):
-    # load_symbols'u taklit et
-    def mock_load():
-        return pd.DataFrame({"symbol": ["THYAO.IS", "GARAN.IS"]})
-    monkeypatch.setattr("vela.ui.watchlists.load_symbols", mock_load)
-
-    watchlists.save_watchlist("Bankalar", ["GARAN.IS"])
-    wl = watchlists.load_watchlists()
-    assert "Bankalar" in wl
-    assert wl["Bankalar"] == ["GARAN.IS"]
-
-    # Tekrar kaydetme (güncelleme)
-    watchlists.save_watchlist("Bankalar", ["GARAN.IS", "THYAO.IS"])
-    wl = watchlists.load_watchlists()
-    assert wl["Bankalar"] == ["GARAN.IS", "THYAO.IS"]
-
-
 def test_save_watchlist_validation(temp_watchlist_file, monkeypatch):
     def mock_load():
         return pd.DataFrame({"symbol": ["THYAO.IS"]})

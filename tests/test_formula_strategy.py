@@ -19,26 +19,6 @@ def _make_frame(close_values, start="2024-01-01"):
     return pd.DataFrame({"open": s, "high": s, "low": s, "close": s, "volume": 1000.0})
 
 
-def test_formula_six_day_example_hand_calculated():
-    """Elle hesaplanmış 6 günlük örnekle uzun ve kısa yönlü pozisyonları test eder."""
-    prices = _make_frame([10, 12, 11, 13, 9, 14])
-    # giriş: kapanış > 11.5 (gün 1, 3, 5); çıkış: kapanış < 10 (gün 4)
-    func = registry.get("formul").func
-    long_res = func(prices, giris="close > 11.5", cikis="close < 10", yon="uzun")
-    assert long_res.tolist() == [0, 1, 1, 1, 0, 1]
-
-    short_res = func(prices, giris="close > 11.5", cikis="close < 10", yon="kisa")
-    assert short_res.tolist() == [0, -1, -1, -1, 0, -1]
-
-
-def test_formula_entry_takes_priority_over_exit():
-    """Giriş ve çıkış aynı gün True olduğunda girişin öncelikli olduğunu test eder."""
-    prices = _make_frame([10, 12, 11, 13])
-    func = registry.get("formul").func
-    res = func(prices, giris="close > 0", cikis="close > 0")
-    assert res.tolist() == [1, 1, 1, 1]
-
-
 @pytest.mark.parametrize(
     "bad_params",
     [

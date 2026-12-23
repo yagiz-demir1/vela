@@ -35,7 +35,7 @@ from vela.web.real_returns import inflation_between, real_return
 from vela.web.universe import Universe, load_development, lookahead_found, member_notes, universe
 from vela.web.risk_settings import RiskSettings, limit_drawdown, risk_notes, risk_summary, sized_positions, stored_assumptions
 import vela.data.fundamentals_pit as fundamentals_pit
-from vela.validation.cross_symbol import summarize as cross_summary
+from vela.validation.cross_symbol import beats, summarize as cross_summary
 
 MAX_SYMBOLS = 900  # en büyük hazır liste: S&P 500 ve fiyatı olan eski üyeleri (G-361, 11.12)
 SUMMARY_KEYS = ("total_return", "sharpe", "max_drawdown")
@@ -56,22 +56,28 @@ class StrategyBatch(BaseModel):
 
 def symbol_row(symbol: str, close: pd.Series, positions: pd.Series, cost_bps: float, options: dict | None = None,
                risk_free: pd.Series | None = None, inflation: float | None = None,
-               excess: dict[str, pd.Series] | None = None) -> dict:
+               excess: dict[str, pd.Series] | None = None, hold: pd.Series | None = None) -> dict:
     """Bir sembolün satırı: strateji ve al-tut metrikleri (tek sembol testiyle aynı hesap).
 
     close ölçüm para birimindedir; options `run_backtest`'in varsayım seçenekleridir (G-111; nakit faizi dahil).
     risk_free verilirse Sharpe faize göre ölçülür; inflation (dönem enflasyonu) verilirse reel getiriler dolar (G-122).
     excess verilirse sembolün günlük fazla getirisi (strateji − al-tut) oraya yazılır (G-540 çapraz test).
+    hold verilirse al-tut o pozisyonlarla ölçülür (G-1160: endeks listesinde sadece üyelik günleri 1); yoksa hep 1.
     """
     options = options or {}
     positions = positions.loc[close.index]
     strategy_equity = run_backtest(close, positions, cost_bps=cost_bps, **options)["equity"]
-    bench_equity = run_buy_and_hold(close, cost_bps=cost_bps, **options)["equity"]
+    if hold is None:
+        bench_equity = run_buy_and_hold(close, cost_bps=cost_bps, **options)["equity"]
+    else:
+        bench_equity = run_backtest(close, hold.loc[close.index], cost_bps=cost_bps, **options)["equity"]
     if excess is not None:
         excess[symbol] = (strategy_equity.pct_change().fillna(0.0) - bench_equity.pct_change()).iloc[1:]
     strategy = equity_metrics(strategy_equity, risk_free)
     benchmark = equity_metrics(bench_equity, risk_free)
     sharpe, bench_sharpe = finite_or_none(strategy["sharpe"]), finite_or_none(benchmark["sharpe"])
+    if hold is not None and not hold.loc[close.index].iloc[:-1].any():  # dönemde hiç üye değildi: ikisi de sadece nakit
+        sharpe = bench_sharpe = None
     total, bench_total = finite_or_none(strategy["total_return"]), finite_or_none(benchmark["total_return"])
     return {
         "symbol": symbol,
@@ -84,7 +90,7 @@ def symbol_row(symbol: str, close: pd.Series, positions: pd.Series, cost_bps: fl
         "trades": int(trade_count(positions)),
         "bench_total_return": bench_total,
         "bench_sharpe": bench_sharpe,
-        "beat": sharpe is not None and bench_sharpe is not None and sharpe > bench_sharpe,
+        "beat": beats(sharpe, bench_sharpe),
     }
 
 
@@ -103,11 +109,14 @@ class _Measured:
 
 def measure_symbols(body: StrategyBatch, development: dict[str, pd.DataFrame], positions: dict[str, pd.Series],
                     raw_positions: dict[str, pd.Series], errors: dict[str, str],
-                    read_daily: Callable[[str], pd.DataFrame], excess: dict | None) -> _Measured:
+                    read_daily: Callable[[str], pd.DataFrame], excess: dict | None,
+                    member: Member | None = None) -> _Measured:
     """G-111: her sembol kendi ölçüm serisiyle (USD çevrimi, açılış fiyatı); sembol satırları ve portföy özetinin girdisi.
 
     `positions` portföy özetinin pozisyonlarıyla, `raw_positions` risk kuralsız (ama piyasa kurallı) pozisyonlarla,
     `development` USD ölçümünde kısalan dönemle güncellenir. Ölçülemeyen sembol `errors`'a yazılır ve çıkarılır.
+    `member` (endeks listesinde): satırın al-tut'u da sadece üyelik günlerinde alımdadır ve stratejiyle aynı
+    kurallarla girer çıkar (tavan/taban, maliyet, boştaki paranın faizi; G-1160).
     """
     out = _Measured()
     inflations: dict[tuple, tuple] = {}  # (para birimi, ilk gün, son gün) → (bilgi, not): dosya bir kez okunur
@@ -128,7 +137,11 @@ def measure_symbols(body: StrategyBatch, development: dict[str, pd.DataFrame], p
             series, limit_note = limited_positions(series, development[symbol], symbol, body.assumptions)
             out.costs[symbol] = effective_cost(symbol, body.cost_bps, body.assumptions, development[symbol],
                                                read_daily)  # G-310: yerel, kırpılmamış geçmiş
-            row = symbol_row(symbol, close, series, out.costs[symbol], options, risk_free, None, excess)
+            hold = None
+            if member is not None:
+                inside = member(symbol, development[symbol].index).astype(float)
+                hold = limited_positions(inside, development[symbol], symbol, body.assumptions)[0]
+            row = symbol_row(symbol, close, series, out.costs[symbol], options, risk_free, None, excess, hold)
         except ValueError as exc:  # sembolün verisi ölçülemiyor (ör. sıfır/negatif fiyat): diğerleri sürer
             errors[symbol] = str(exc)
             del positions[symbol]
@@ -167,6 +180,8 @@ def row_notes(body: StrategyBatch, done: _Measured, members: Universe, developme
         notes.append(f"{body.assumptions.currency} ölçümü {len(done.late_fx)} sembolde kurun başladığı günden başladı "
                      f"({fx_names}; en geç {latest}); önceki günler çevrilemez.")
     found, survivorship = member_notes(members, [row["symbol"] for row in done.rows], development)
+    if members.member is not None:
+        notes.append("Endeks listesinde al-tut da sadece hissenin endekste olduğu günlerde ölçülür.")
     notes += found
     if done.blocked:
         notes.append(f"BIST hisselerinde açığa satış bireysel yatırımcıya kapalı sayıldı: {len(done.blocked)} sembolde "
@@ -286,7 +301,7 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
 
         errors = dict(result.get("errors") or {})
         excess: dict[str, pd.Series] | None = {} if body.cross else None  # G-540
-        done = measure_symbols(body, development, positions, raw_positions, errors, read_daily, excess)
+        done = measure_symbols(body, development, positions, raw_positions, errors, read_daily, excess, members.member)
         rows = done.rows
         if not rows:
             raise HTTPException(400, "Hiçbir sembol test edilemedi: " + "; ".join(errors.values()))
