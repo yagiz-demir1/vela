@@ -119,10 +119,16 @@ def quoted(path: Path) -> str:
     return "'" + str(path).replace("'", "''") + "'"
 
 
+def targets(paths: Iterable[Path]) -> str:
+    """PowerShell dizisi. Kısayol aynı dosyayı başka yazımla gösterebilir (RUNNER~1 kısa adı, taşınmış klasör): ikisi de."""
+    return "@(" + ", ".join(quoted(name) for name in dict.fromkeys(
+        form for path in paths for form in (path, path.resolve()))) + ")"
+
+
 def shortcuts_command(copies: Iterable[Path], installed: Path) -> list[str]:
     """Taşınacak kopyaları gösteren kısayolları (masaüstü, Başlat, görev çubuğu) kurulu programa bağlayan komut."""
     script = (
-        f"$old = @({', '.join(quoted(path) for path in copies)}); $new = {quoted(installed)}; "
+        f"$old = {targets(copies)}; $new = {quoted(installed)}; "
         "$s = New-Object -ComObject WScript.Shell; "
         f"foreach ($d in {SHORTCUT_FOLDERS}) {{ "
         "Get-ChildItem -LiteralPath $d -Filter *.lnk -ErrorAction SilentlyContinue | ForEach-Object { "

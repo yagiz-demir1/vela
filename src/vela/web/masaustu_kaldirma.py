@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Callable, Iterable
 
 from vela.web import masaustu_guncelle as mg
-from vela.web.masaustu_kopyalar import SHORTCUT_FOLDERS, is_our_program, quoted
+from vela.web.masaustu_kopyalar import SHORTCUT_FOLDERS, is_our_program, quoted, targets
 
 ARGUMENT = "--kaldir"
 SILENT = "--sessiz"
@@ -154,10 +154,10 @@ def remove_data(data: Path, wait: Callable[[float], None] = time.sleep, tries: i
 
 def shortcuts_command(target: Path) -> list[str]:
     """Kurulu programı gösteren kısayolları silen komut (adına değil gösterdiği dosyaya bakar)."""
-    script = (f"$old = {quoted(target)}; $s = New-Object -ComObject WScript.Shell; "
+    script = (f"$old = {targets([target])}; $s = New-Object -ComObject WScript.Shell; "
               f"foreach ($d in {SHORTCUT_FOLDERS}) {{ "
               "Get-ChildItem -LiteralPath $d -Filter *.lnk -ErrorAction SilentlyContinue | "
-              "Where-Object { $s.CreateShortcut($_.FullName).TargetPath -eq $old } | Remove-Item -Force }")
+              "Where-Object { $old -contains $s.CreateShortcut($_.FullName).TargetPath } | Remove-Item -Force }")
     return ["powershell", "-NoProfile", "-Command", script]
 
 

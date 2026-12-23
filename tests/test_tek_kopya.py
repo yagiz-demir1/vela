@@ -91,3 +91,10 @@ def test_quotes_in_a_folder_name_cannot_break_the_command(tmp_path):
 def test_real_windows_step_tries_the_recycle_bin():
     workflow = (Path(__file__).parents[1] / ".github" / "workflows" / "windows-exe.yml").read_text(encoding="utf-8")
     assert "keep_only_installed(" in workflow and '"src/vela/web/masaustu_kopyalar.py"' in workflow
+
+
+def test_shortcuts_are_matched_by_both_spellings_of_a_path(tmp_path):
+    (tmp_path / "Uzun klasör").mkdir()
+    (tmp_path / "UZUN~1").symlink_to(tmp_path / "Uzun klasör")
+    listed = copies.targets([tmp_path / "UZUN~1" / "Adiutorius.exe"])
+    assert "UZUN~1" in listed and str(tmp_path / "Uzun klasör" / "Adiutorius.exe") in listed
