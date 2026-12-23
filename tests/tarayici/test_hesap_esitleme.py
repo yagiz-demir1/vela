@@ -145,7 +145,7 @@ def test_unsaved_drawing_survives_a_remote_change(app, cloud):
 
 
 def test_signed_in_person_is_not_asked_for_a_data_key(app, cloud, monkeypatch, tmp_path):
-    """G-983: giriş yapınca Ayarlar → Veri anahtar istemez; çıkınca kutu geri gelir."""
+    """G-983: giriş yapınca Ayarlar → Veri paketin hesapla indiğini yazar."""
     monkeypatch.delenv("VELA_VERI_ANAHTARI", raising=False)
     monkeypatch.setenv("VELA_ANAHTAR_DOSYASI", str(tmp_path / "anahtarlar.env"))
     cloud.private = {"releases/tags/veri-paketi": b"[]"}
@@ -154,5 +154,5 @@ def test_signed_in_person_is_not_asked_for_a_data_key(app, cloud, monkeypatch, t
     wait_synced(app)
     app.page.click("#ayarlar-geri")
     open_section(app, "veri")
-    app.page.wait_for_selector("#ayarlar-anahtar-hesap", state="visible")
-    assert app.page.is_hidden("#ayarlar-veri-anahtari") and app.page.is_hidden("#ayarlar-anahtar-uyari")
+    app.page.wait_for_selector("#ayarlar-paket-hesap", state="visible")
+    assert app.page.is_hidden("#ayarlar-paket-uyari")

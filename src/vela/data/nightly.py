@@ -39,6 +39,7 @@ from pathlib import Path
 import pandas as pd
 
 from vela.data import old_prices, pack
+from vela.data.loader import own_days
 from vela.data.atomic import atomic_write_text, atomic_write_with
 from vela.data.quality import clean_prices
 
@@ -118,7 +119,7 @@ def update_symbol(symbol: str, old: pd.DataFrame, fetch: Fetch, today: pd.Timest
 
     def full(status: str, note: str):
         try:
-            fresh = _normalize(fetch(symbol, START, end))
+            fresh = own_days(symbol, _normalize(fetch(symbol, START, end)))
         except Exception as error:  # kaynak hatası tek sembolü durdurur, geceyi değil
             return old, "hata", f"indirilemedi: {error}"
         if fresh.empty:
@@ -128,12 +129,12 @@ def update_symbol(symbol: str, old: pd.DataFrame, fetch: Fetch, today: pd.Timest
                                  f"{old.index.min():%Y-%m-%d}); eski geçmiş korundu")
         return fresh, status, note
 
-    old = _weekdays_only(old)  # 13.12 öncesi saklanan hafta sonu satırları da temizlenir
+    old = own_days(symbol, _weekdays_only(old))  # 13.12 öncesi saklanan hafta sonu satırları da temizlenir
     if old.empty:
         return full("yeni", "")
     since = (old.index.max() - pd.Timedelta(days=OVERLAP_DAYS)).strftime("%Y-%m-%d")
     try:
-        fresh = _normalize(fetch(symbol, since, end))
+        fresh = own_days(symbol, _normalize(fetch(symbol, since, end)))
     except Exception as error:
         return old, "hata", f"indirilemedi: {error}"
     if fresh.empty:

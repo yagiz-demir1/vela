@@ -1,7 +1,7 @@
 """Teknik temel puanlama (G-931, Yağız 22.12): her hisseye 69 üzerinden puan: 46 temel, 23 teknik.
 
-- Temel (46): ucuzluk 23 (F/K, PD/DD, FD/FAVÖK; düşük olan iyi) + kalite 23 (Piotroski ve net kâr marjı yüksek,
-  borç / özkaynak düşük olan iyi).
+- Temel (46): ucuzluk 23 (F/K, PD/DD, FD/FAVÖK; düşük olan iyi) + kalite 23 (Piotroski, net kâr marjı ve brüt
+  kâr / toplam varlık yüksek, borç / özkaynak düşük olan iyi).
 - Teknik (23): momentum, yani son 12 ayın getirisi, son ay hariç (12-1).
 - Ağırlıklar sabittir; geçmiş getiriye bakılarak ayarlanmaz (geçmişe uydurma olmasın).
 
@@ -13,6 +13,7 @@ Zarar eden şirketin F/K'sı, FAVÖK'ü eksi olanın FD/FAVÖK'ü hesaplanamaz: 
 eden şirket kalan ölçüleriyle olduğundan ucuz görünürdü. Verisi hiç olmayan ölçü ortalamaya girmez.
 Özkaynağı eksi şirketin PD/DD'si ve borç / özkaynağı da boştur ve ortalamaya girmez: bu durum zarardan olduğu gibi hisse
 geri alımından da doğar (ör. McDonald's), pahalılık ya da ucuzluk göstermez.
+Finans şirketlerinde (`FINANCIAL_SECTORS`) ve sağlık hizmetlerinde (`HEALTH_SERVICES`) brüt kâr / varlık kullanılmaz (G-1013).
 """
 
 from __future__ import annotations
@@ -23,11 +24,19 @@ import pandas as pd
 GROUP_POINTS = 23
 METRICS = {  # ölçü → (grup, düşük olan iyi mi)
     "fk": ("ucuzluk", True), "pddd": ("ucuzluk", True), "fd_favok": ("ucuzluk", True),
-    "piotroski": ("kalite", False), "net_marj": ("kalite", False), "borc_ozk": ("kalite", True),
+    "piotroski": ("kalite", False), "net_marj": ("kalite", False), "brut_varlik": ("kalite", False),
+    "borc_ozk": ("kalite", True),
     "momentum": ("teknik", False),
 }
 MIN_METRICS = {"ucuzluk": 2, "kalite": 1, "teknik": 1}  # bankalarda FD/FAVÖK, çoğu zaman Piotroski yok
 LOSS_MARGIN = {"fk": "net_marj", "fd_favok": "favok_marj"}  # oran boşken bu marj eksiyse neden zarardır
+# Varlıklarının çoğu müşteri parası: brüt kâr / varlık verimlilik göstermez (22.12 verisi: LSEG %1, CME %3).
+FINANCIAL_SECTORS = {"Banka", "Sigorta", "Finansal hizmetler", "Borsa ve finansal hizmetler", "Aracı kurum",
+                     "Yatırım ortaklığı", "Finansal teknoloji"}
+# Hastane, sağlık sigortası, laboratuvar: çoğu tazminat ve personel giderini satış maliyetine yazmaz, brüt kâr olduğundan
+# çok yüksek görünür (22.12 verisi: UNH brüt marj %88, faaliyet marjı %5).
+HEALTH_SERVICES = "Sağlık hizmetleri"
+NO_GROSS_SECTORS = FINANCIAL_SECTORS | {HEALTH_SERVICES}
 MIN_PEERS = 5
 MARKET_VALUE = ("fk", "pddd", "fd_favok")  # piyasa değerinden hesaplananlar
 LOWEST_PDDD = 0.05  # bunun altı gerçek olamaz: pay sayısı başka hisse sınıfının (gerçek veri: BRK-B PD/DD 0,001)
@@ -72,6 +81,7 @@ def score_table(values: pd.DataFrame, sectors: pd.Series, apart: pd.Series | Non
     values = values.astype(float)
     wrong_size = values["pddd"] < LOWEST_PDDD  # piyasa değeri yanlış: ondan hesaplanan üç oran da kullanılmaz
     values.loc[wrong_size, list(MARKET_VALUE)] = np.nan
+    values.loc[sectors.isin(NO_GROSS_SECTORS), "brut_varlik"] = np.nan
     places, inside = {}, {}
     for name, (group, lower_better) in METRICS.items():
         column = values[name]
