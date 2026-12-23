@@ -494,7 +494,7 @@ def _flow_window(known: list[dict]) -> tuple[dict | None, str | None, dict | Non
 
 def _newest_value(newest_first: list[dict], key: str) -> float | None:
     """Kalemi taşıyan en yeni dönemdeki değer. Azınlık payı ayrılamadığı için boş bırakılmış döneme (`unsplit`, G-947)
-    gelinirse None: yıllar önceki rakam bugünküymüş gibi kullanılmaz."""
+    gelinirse None: yıllar önceki rakam bugünküymüş gibi kullanılmaz. Doğruluğu belirsiz son pay sayısı da öyle (G-1062)."""
     for record in newest_first:
         if (value := record["values"].get(key)) is not None:
             return value
@@ -562,6 +562,9 @@ def piotroski(flows: dict, balance: dict, before: dict, debt_unknown: bool = Fal
         # İki yılda da borç kalemi yok (11.12 gerçek veri: AAPL 2012, NVDA 2012 borçsuz): borç sıfır sayılır; borç
         # oranı düşmediği için o ölçüt puan almaz.
         balance["total_debt"] = prev_balance["total_debt"] = 0.0
+    for side in (balance, prev_balance):  # G-1062: piyasa değerine yetmeyen sayı yıllar arası karşılaştırmaya yeter
+        if side.get("shares") is None:
+            side["shares"] = side.get(share_counts.LEVEL)
     need = [flows.get(k) for k in ("net_income", "operating_cash_flow", "revenue", "gross_profit")]
     need += [balance.get(k) for k in ("total_assets", "total_debt", "current_assets", "current_liabilities", "shares")]
     need += [prev_flows.get(k) for k in ("net_income", "revenue", "gross_profit")]

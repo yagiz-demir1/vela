@@ -166,7 +166,7 @@ def test_split_level_waits_with_a_late_share_count():
 
 
 def test_split_level_is_not_converted_to_another_months_money():
-    row = share_counts.repair_for(records([1e8] * 8, basis="yasal_sure"), prices("2024-07-15", 2.0))[0]
+    row = share_counts.repair_for(records([1e8] * 6 + [2e8] * 2, basis="yasal_sure"), prices("2024-07-15", 2.0))[0]
     converted = pit._in_money(row, "2024-12", "2024-12")
     assert converted[share_counts.LEVEL] == row["values"][share_counts.LEVEL] == pytest.approx(2e8)
 
@@ -183,9 +183,65 @@ def test_berkshire_a_equivalents_become_b_shares_once(tmp_path):
     assert share_counts.in_listed_class("AAPL", rows) is rows
 
 
-def test_prices_before_first_bar_and_broken_rows_are_ignored():
+def test_period_before_the_first_bar_is_repaired_and_broken_rows_are_ignored():
     table = prices()
     table.iloc[5, table.columns.get_loc("raw_close")] = np.nan
-    old = records([1e5], ends=["2015-12-31"]) + records([1e8] * 8)
-    assert share_counts.repair_for(old, table) is old
-    assert not math.isnan(pit.on_bars(old, table)["fin_pddd"].iloc[-1])
+    old = records([1.01e5], ends=["2015-12-31"]) + records([1e8] * 8)
+    assert counts(share_counts.repair_for(old, table)) == pytest.approx([1.01e8] + [1e8] * 8)
+
+
+# ---------- Kod incelemesinde bulunan durumlar ----------
+
+@pytest.mark.parametrize("ratio", [1.25, 1.5, 2.0, 25.0])
+def test_long_restated_history_is_undone_for_small_ratios_too(ratio):
+    ends = [d.date().isoformat() for d in pd.date_range("2017-03-31", "2024-12-31", freq="QE")]
+    index = pd.bdate_range("2017-01-02", "2025-06-30")
+    close = pd.Series(10.0, index=index)
+    table = pd.DataFrame({"close": close, "raw_close": close.where(index >= "2024-10-01", 10.0 * ratio)})
+    rows = records([ratio * 1e8] * len(ends), basis="aciklama", ends=ends)
+    assert counts(share_counts.repair_for(rows, table))[:-1] == pytest.approx([1e8] * (len(ends) - 1))
+
+
+def test_unclear_yahoo_counts_still_give_a_piotroski_score():
+    table = prices("2025-03-03", 15.0)
+    assert piotroski([1.5e9] * 8, table, basis="aciklama") == piotroski([1.5e9] * 8, prices())
+    assert piotroski([1.5e9] * 7 + [1.6e9], table, basis="aciklama") == piotroski([1.5e9] * 8, prices()) - 1
+
+
+def test_sudden_rise_in_the_newest_period_empties_ratios_instead_of_using_the_old_count():
+    table, rise = prices(), [1e8] * 7 + [7e8]
+    ratio = pit.on_bars(records(rise), table)["fin_pddd"]
+    assert ratio.loc["2025-02-03"] == pytest.approx(0.5) and math.isnan(ratio.iloc[-1])
+    assert counts(share_counts.repair_for(records([*rise, 7e8], ends=[*ENDS, "2025-03-31"]), table)) == [*rise, 7e8]
+    fall = pit.on_bars(records([1.8e9] * 7 + [1.4e8]), table)["fin_pddd"]  # Renesas: paylar bölünmeden 12 kat azalmaz
+    assert fall.iloc[-1] == pytest.approx(9.0)
+
+
+def test_sixty_fold_rise_is_not_a_unit_error():
+    shares = [1.1e7] * 4 + [6e8] * 4
+    rows = records(shares)
+    assert share_counts.repair_for(rows, prices()) is rows
+
+
+def test_large_bist_dividend_does_not_hide_a_share_issue():
+    table = prices("2024-10-01", 1.2)
+    issued = piotroski([1e8] * 7 + [1.15e8], table, basis="yasal_sure")
+    assert issued == piotroski([1e8] * 8, table, basis="yasal_sure") - 1
+
+
+def test_single_broken_raw_price_is_not_a_split():
+    table = prices()
+    table.iloc[-20, table.columns.get_loc("raw_close")] = 20.0
+    rows = records([1e8] * 8, basis="aciklama")
+    assert share_counts.repair_for(rows, table) is rows
+
+
+def test_share_issue_is_seen_when_last_year_ended_before_the_first_bar():
+    shares, basis = [5e8] * 4 + [6e8] * 4, "aciklama"
+    full = prices("2024-10-01", 5.0)
+    assert piotroski(shares, full.loc["2024-02-01":], basis=basis) == piotroski(shares, full, basis=basis)
+
+
+def test_spin_off_that_halves_the_price_does_not_halve_a_long_history():
+    table = prices("2024-10-01", 1.97)  # Dell / VMware: kat 2'ye yakın ama pay sayısı değişmedi
+    assert counts(share_counts.repair_for(records([7.6e8] * 8), table)) == [7.6e8] * 8
