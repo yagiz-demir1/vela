@@ -217,3 +217,15 @@ def test_register_functions_stay_short(name, limit):
     tree = ast.parse((WEB / name).read_text(encoding="utf-8"))
     longest = max(node.end_lineno - node.lineno + 1 for node in tree.body if isinstance(node, ast.FunctionDef))
     assert longest < limit
+
+
+# ---------- 23.12: aynı adlı iki test dosyası bütün testleri birlikte çalıştırmayı düşürür ----------
+
+
+def test_test_file_names_are_unique():
+    """Test klasörlerinde `__init__.py` yok: pytest aynı adlı ikinci dosyayı toplayamaz ve hiçbir test çalışmaz.
+
+    Önerilerde görünmez (tarayıcı testleri ayrı makinede çalışır); günlük endeks iş akışı hepsini birlikte çalıştırır.
+    """
+    names = Counter(path.name for path in (ROOT / "tests").rglob("test_*.py"))
+    assert [name for name, count in names.items() if count > 1] == []

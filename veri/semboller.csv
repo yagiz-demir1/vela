@@ -199,7 +199,7 @@ WDI.HM,Wirecard (battı),dax,XETRA,EUR,hisse,Finansal hizmetler,,Europe/Berlin
 1COV.HM,Covestro,dax,XETRA,EUR,hisse,Kimya,,Europe/Berlin
 CEC.DE,Ceconomy (eski Metro AG),dax,XETRA,EUR,hisse,Perakende,,Europe/Berlin
 ARO.HM,Arcandor (eski KarstadtQuelle),dax,XETRA,EUR,hisse,Perakende,,Europe/Berlin
-BFSA.DE,Befesa,dax,XETRA,EUR,hisse,Diğer,MDAX,Europe/Berlin
+BFSA.DE,Befesa,dax,XETRA,EUR,hisse,Metal sanayi,MDAX,Europe/Berlin
 AAPL,Apple,nasdaq,NASDAQ,USD,hisse,Teknoloji donanım,NASDAQ100;SP100;SP500,America/New_York
 MSFT,Microsoft,nasdaq,NASDAQ,USD,hisse,Yazılım,NASDAQ100;SP100;SP500,America/New_York
 NVDA,NVIDIA,nasdaq,NASDAQ,USD,hisse,Yarı iletken,NASDAQ100;SP100;SP500,America/New_York
@@ -293,14 +293,11 @@ ALAB,Astera Labs,nasdaq,NASDAQ,USD,hisse,Yarı iletken,NASDAQ100,America/New_Yor
 WDAY,Workday,nasdaq,NASDAQ,USD,hisse,Yazılım,NASDAQ100;SP500,America/New_York
 GEHC,GE HealthCare,nasdaq,NASDAQ,USD,hisse,Tıbbi cihaz,NASDAQ100;SP500,America/New_York
 RKLB,Rocket Lab,nasdaq,NASDAQ,USD,hisse,Havacılık ve uzay,NASDAQ100,America/New_York
-ODFL,Old Dominion Freight Line,nasdaq,NASDAQ,USD,hisse,Ulaştırma,NASDAQ100;SP500,America/New_York
-MCHP,Microchip Technology,nasdaq,NASDAQ,USD,hisse,Yarı iletken,NASDAQ100;SP500,America/New_York
-DXCM,DexCom,nasdaq,NASDAQ,USD,hisse,Tıbbi cihaz,NASDAQ100;SP500,America/New_York
 CPRT,Copart,nasdaq,NASDAQ,USD,hisse,Otomotiv hizmetleri,NASDAQ100;SP500,America/New_York
 NBIS,Nebius Group,nasdaq,NASDAQ,USD,hisse,Bulut altyapısı,NASDAQ100,America/New_York
 AXON,Axon Enterprise,nasdaq,NASDAQ,USD,hisse,Savunma ve güvenlik,NASDAQ100;SP500,America/New_York
-CRWV,CoreWeave,nasdaq,NASDAQ,USD,hisse,Bulut altyapısı,NASDAQ100,America/New_York
-ALNY,Alnylam Pharmaceuticals,nasdaq,NASDAQ,USD,hisse,Biyoteknoloji,NASDAQ100,America/New_York
+CRWV,CoreWeave,nasdaq,NASDAQ,USD,hisse,Bulut altyapısı,,America/New_York
+ALNY,Alnylam Pharmaceuticals,nasdaq,NASDAQ,USD,hisse,Biyoteknoloji,,America/New_York
 AAL,American Airlines Group,nasdaq,NASDAQ,USD,hisse,Sanayi,,America/New_York
 BHF,Brighthouse Financial,nasdaq,NASDAQ,USD,hisse,Finansal hizmetler,,America/New_York
 CAR,Avis Budget Group,nasdaq,NASDAQ,USD,hisse,Sanayi,,America/New_York
@@ -333,6 +330,11 @@ WEN,Wendy's Company (The),nasdaq,NASDAQ,USD,hisse,Tüketim,,America/New_York
 XRAY,DENTSPLY SIRONA,nasdaq,NASDAQ,USD,hisse,Sağlık,,America/New_York
 XRX,Xerox Holdings,nasdaq,NASDAQ,USD,hisse,Sanayi,,America/New_York
 ZION,Zions Bancorporation N.A.,nasdaq,NASDAQ,USD,hisse,Finansal hizmetler,,America/New_York
+ANT,Anthropic,nasdaq,NASDAQ,USD,hisse,Yazılım,NASDAQ100,America/New_York
+MDLN,Medline,nasdaq,NASDAQ,USD,hisse,Tıbbi cihaz,NASDAQ100,America/New_York
+GM,General Motors,nasdaq,NASDAQ,USD,hisse,Otomotiv,NASDAQ100;SP100;SP500,America/New_York
+HLT,Hilton Worldwide,nasdaq,NASDAQ,USD,hisse,Turizm,NASDAQ100;SP500,America/New_York
+KMB,Kimberly-Clark,nasdaq,NASDAQ,USD,hisse,Tüketim,NASDAQ100;SP500,America/New_York
 XU100.IS,BIST 100 endeksi,endeksler,BIST,TRY,endeks,,,Europe/Istanbul
 XU030.IS,BIST 30 endeksi,endeksler,BIST,TRY,endeks,,,Europe/Istanbul
 ^GDAXI,DAX endeksi,endeksler,XETRA,EUR,endeks,,,Europe/Berlin
@@ -403,7 +405,6 @@ FDX,FedEx,nyse,NYSE,USD,hisse,Lojistik,SP100;SP500,America/New_York
 GD,General Dynamics,nyse,NYSE,USD,hisse,Savunma,SP100;SP500,America/New_York
 GE,GE Aerospace,nyse,NYSE,USD,hisse,Havacılık ve uzay,SP100;SP500,America/New_York
 GEV,GE Vernova,nyse,NYSE,USD,hisse,Enerji ekipmanı,SP100;SP500,America/New_York
-GM,General Motors,nyse,NYSE,USD,hisse,Otomotiv,SP100;SP500,America/New_York
 GS,Goldman Sachs,nyse,NYSE,USD,hisse,Banka,SP100;SP500,America/New_York
 HD,Home Depot,nyse,NYSE,USD,hisse,Perakende,SP100;SP500,America/New_York
 IBM,IBM,nyse,NYSE,USD,hisse,Bilişim hizmetleri,SP100;SP500,America/New_York
@@ -598,7 +599,6 @@ DOC,Healthpeak Properties,nyse,NYSE,USD,hisse,Gayrimenkul,SP500,America/New_York
 HSIC,Henry Schein,nyse,NYSE,USD,hisse,Tıbbi cihaz,SP500,America/New_York
 HSY,Hershey Company (The),nyse,NYSE,USD,hisse,Gıda,SP500,America/New_York
 HPE,Hewlett Packard Enterprise,nyse,NYSE,USD,hisse,Yazılım,SP500,America/New_York
-HLT,Hilton Worldwide,nyse,NYSE,USD,hisse,Turizm,SP500,America/New_York
 HRL,Hormel Foods,nyse,NYSE,USD,hisse,Temel tüketim,SP500,America/New_York
 HST,Host Hotels & Resorts,nyse,NYSE,USD,hisse,Gayrimenkul,SP500,America/New_York
 HWM,Howmet Aerospace,nyse,NYSE,USD,hisse,Sanayi,SP500,America/New_York
@@ -628,7 +628,6 @@ J,Jacobs Solutions,nyse,NYSE,USD,hisse,Sanayi,SP500,America/New_York
 JCI,Johnson Controls,nyse,NYSE,USD,hisse,Sanayi,SP500,America/New_York
 KEY,KeyCorp,nyse,NYSE,USD,hisse,Finansal hizmetler,SP500,America/New_York
 KEYS,Keysight Technologies,nyse,NYSE,USD,hisse,Sanayi,SP500,America/New_York
-KMB,Kimberly-Clark,nyse,NYSE,USD,hisse,Tüketim,SP500,America/New_York
 KIM,Kimco Realty,nyse,NYSE,USD,hisse,Gayrimenkul,SP500,America/New_York
 KMI,Kinder Morgan,nyse,NYSE,USD,hisse,Enerji,SP500,America/New_York
 KKR,KKR & Co.,nyse,NYSE,USD,hisse,Finansal hizmetler,SP500,America/New_York
@@ -884,7 +883,10 @@ WHR,Whirlpool,nyse,NYSE,USD,hisse,Tüketim,,America/New_York
 WOR,Worthington Enterprises,nyse,NYSE,USD,hisse,Sanayi,,America/New_York
 WU,Western Union Company (The),nyse,NYSE,USD,hisse,Finansal hizmetler,,America/New_York
 LNG,Cheniere Energy,nyse,NYSE,USD,hisse,Enerji,SP500,America/New_York
-ROIV,Roivant Sciences,nyse,NYSE,USD,hisse,Sağlık,SP500,America/New_York
+ROIV,Roivant Sciences,nyse,NYSE,USD,hisse,Biyoteknoloji,SP500,America/New_York
+ODFL,Old Dominion Freight Line,nyse,NYSE,USD,hisse,Ulaştırma,SP500,America/New_York
+MCHP,Microchip Technology,nyse,NYSE,USD,hisse,Yarı iletken,SP500,America/New_York
+DXCM,DexCom,nyse,NYSE,USD,hisse,Tıbbi cihaz,SP500,America/New_York
 III.L,3i,ftse,LSE,GBP,hisse,Finansal hizmetler,FTSE100,Europe/London
 ABDN.L,Aberdeen Group,ftse,LSE,GBP,hisse,Finansal hizmetler,FTSE100,Europe/London
 ADM.L,Admiral Group,ftse,LSE,GBP,hisse,Sigorta,FTSE100,Europe/London
