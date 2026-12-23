@@ -14,11 +14,13 @@ def run_backtest(
     open_prices: pd.Series | None = None,
     execution: str = "close",
     borrow_bps: float = 0.0,
+    short_interest: bool = False,
 ) -> pd.DataFrame:
     """Tek varlık için komisyon, spread ve nakit getirili günlük backtest hesaplar.
 
     Pozisyonlar -1 (açığa satış) ile 1 (tam alım) arasında olabilir. Pozisyonun kullanılmayan
-    kısmı (1 - |p|) nakit kabul edilir ve varsa cash_returns oranında getiri kazanır.
+    kısmı (1 - |p|) nakit kabul edilir ve varsa cash_returns oranında getiri kazanır. `short_interest` ise (endeks ve
+    emtia: açığa satış vadeliyle yapılır) teminat ve satış tutarı da faiz kazanır: nakit 1 - p, yani -1'de iki kat (G-1038).
     Açığa satışta satılan adet hedef değişene kadar sabittir (G-1070, `engine/shorting.py`): -1'de tutulan pozisyonun
     getirisi işlem listesindekiyle aynıdır, kapanışında o günkü gerçek büyüklüğü kadar maliyet ödenir. Zarar sermayeyi
     bitirirse sermaye 0'da kalır.
@@ -83,7 +85,8 @@ def run_backtest(
             before_all, held_all = carried_weights(close_v, pos_v)
             before, held, after = before_all[1:], held_all[:-1], held_all[1:]
             growth = price_factors(held, price_ret)
-            idle = 0.0 if cash_returns is None else (1.0 - np.abs(pos_v[:-1])) * cash_returns.to_numpy(dtype=float)[1:]
+            idle = 0.0 if cash_returns is None else (
+                1.0 - (held if short_interest else np.abs(pos_v[:-1]))) * cash_returns.to_numpy(dtype=float)[1:]
             factors[1::2] = np.where(growth > 0, growth + idle, 0.0)
         elif cash_returns is None:
             factors[1::2] = 1.0 + pos_v[:-1] * price_ret
@@ -137,7 +140,8 @@ def run_backtest(
                 overnight = price_factors(after[:-1:2], ov_ret)
                 cost = np.maximum(1.0 - day_rate * np.abs(held - before[1::2]), 0.0)
                 growth = price_factors(held, id_ret)
-                intraday = np.where(growth > 0, growth + (1.0 - np.abs(prev_pos[1:])) * nakit_v[1:], 0.0)
+                idle = 1.0 - (held if short_interest else np.abs(prev_pos[1:]))
+                intraday = np.where(growth > 0, growth + idle * nakit_v[1:], 0.0)
 
             day_factors[1:] = overnight * cost * intraday
             if borrow_bps > 0:  # gün içi taşınan pozisyon s_{i-1}

@@ -33,6 +33,7 @@ from pathlib import Path
 import pandas as pd
 
 from vela.data import old_prices, pack, private_repo
+from vela.data.quality import without_stray_closes
 from vela.data.atomic import atomic_write_text, atomic_write_with
 from vela.data.history import DEFAULT_START, lacks_early_years
 from vela.data.symbols import is_delisted
@@ -284,14 +285,16 @@ def pack_first(fetch: Callable[[str, str, str], pd.DataFrame], pack_dir: str | P
             part = part[part.index < final]  # kur ölçeklenmez: fark günün kapanmamış olmasından; düzeltilmiş günler kalır
             final -= pd.Timedelta(days=1)
         elif final in tail.index:
-            old, new = float(data.at[final, "close"]), float(tail.at[final, "close"])
+            # G-1067: paketin son günü başıboş kapanışsa pakette düzeltilmiştir; kaynağınki de aynı kuralla okunur.
+            seam = without_stray_closes(ticker, pd.concat([data[data.index < final].iloc[-2:], tail.loc[[final]]]))
+            old, new = float(data.at[final, "close"]), float(seam.at[final, "close"])
             if abs(new - old) > SEAM_RTOL * abs(old):
                 fresh = fetch(ticker, start, end)  # paketten sonra düzeltme değişmiş: hepsi kaynaktan
                 if fresh is None or fresh.empty or not spliced_version(ticker, pack_dir):
                     return fresh
                 # G-990: Yahoo'nun eski günleri ve ham kapanışı paketteki düzeltilmiş hâliyle, yeni ölçekte kalır.
                 fresh = _normalize(fresh)
-                joined = old_prices.splice(old_prices.fix_raw(fresh, data), data)
+                joined = old_prices.splice(old_prices.fix_close(old_prices.fix_raw(fresh, data), data), data)
                 return joined[joined.index >= first]
         newer = tail[(tail.index > final) & (tail.index >= first) & (tail.index < last)]
         return pd.concat([part, newer]) if not newer.empty else part
@@ -327,8 +330,23 @@ def financials(symbol: str, market: str, pack_dir: str | Path | None = None) -> 
     return item if isinstance(item, dict) and item.get("records") else None
 
 
+def waiting(pack_dir: str | Path | None = None) -> bool:
+    """Hesap onay bekliyor (G-1130): giriş var ama son deneme bu yüzden geri çevrildi."""
+    from vela.data import news_sync
+
+    return news_sync.token() == private_repo.ACCOUNT and read_state(pack_dir).get("error") == private_repo.NOT_APPROVED
+
+
+def why_missing() -> str:
+    """İnmemiş veri dosyasının nedeni: "giris" (giriş yapılmadı), "onay" (hesap onay bekliyor), "inmedi"."""
+    from vela.data import news_sync
+
+    return "giris" if not news_sync.token() else "onay" if waiting() else "inmedi"
+
+
 def status(pack_dir: str | Path | None = None) -> dict:
-    """Ayarlar → Veri için: paket tarihi, sembol sayısı, boyut, son denetim, hata, erişim var mı ve nereden (ortam, dosya, hesap)."""
+    """Ayarlar → Veri için: paket tarihi, sembol sayısı, boyut, son denetim, hata, erişim var mı ve nereden (ortam, dosya, hesap);
+    `onay`: hesap onay bekliyor, erişim yok."""
     from vela.data import news_sync
 
     pack_dir = Path(pack_dir or default_dir())
@@ -340,7 +358,8 @@ def status(pack_dir: str | Path | None = None) -> dict:
         place = "hesap"
     elif os.environ.get(news_sync.TOKEN_NAME):
         place = "ortam"
+    unapproved = waiting(pack_dir)
     return {"tarih": manifest.get("date"), "sembol": manifest.get("symbols"),
             "bayt": sum(entry.get("bytes", 0) for entry in manifest["files"].values()),
-            "denetim": state.get("checked"), "hata": state.get("error", ""), "anahtar": bool(secret),
-            "anahtar_yeri": place}
+            "denetim": state.get("checked"), "hata": state.get("error", ""), "anahtar": bool(secret) and not unapproved,
+            "anahtar_yeri": place, "onay": unapproved}

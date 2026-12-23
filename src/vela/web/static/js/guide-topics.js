@@ -206,6 +206,18 @@ export const TOPICS = [
   },
   {
     group: 'Piyasa bakışı',
+    title: 'Isı haritası',
+    covers: ['sayfa:isi-haritasi'],
+    text: [
+      'Ülke ve endeks seç: her hisse bir kutudur. Kutunun boyu piyasa değeri, rengi seçtiğin dönemdeki değişimdir.',
+      'Kesik çizgili kutunun piyasa değeri bilinmiyor. Veri son günlük kapanışa göredir (gecikmeli).',
+      'Hisseye tıklayınca grafiği açılır, sektör adına tıklayınca o sektör büyür.',
+    ],
+    target: () => $('sayfa-isi-haritasi'),
+    page: 'isi-haritasi',
+  },
+  {
+    group: 'Piyasa bakışı',
     title: 'Sektör gezgini',
     covers: ['sayfa:gezgin'],
     text: [
@@ -245,6 +257,18 @@ export const TOPICS = [
       'Aday üç yerden gelir: kendi kodun, 13 kalıbın parametre çeşitleri ya da yapay zekâ.',
       'Her aday aynı ölçümle test edilir: al-tut\'a fark, kayan pencere ve şans olasılığı.',
       'Sanal portföy: kaydedilen strateji gerçek para olmadan bugünden ileriye izlenir.',
+    ],
+    target: () => $('sayfa-arastirma'),
+    page: 'arastirma',
+  },
+  {
+    group: 'Strateji atölyesi',
+    title: 'Sanal takip ayrıntısı',
+    covers: [],
+    text: [
+      'Geriye dönük test sayfasında "Sanal portföyde takip" tablosunda bir takibin "Ayrıntı" düğmesine bas.',
+      'O gün kaydedilen sinyallerin sonucu, aynı kodun bugünkü veriyle aynı günlerdeki testiyle yan yana gelir.',
+      'Uyuşmayan gün varsa strateji geleceğe bakıyor ya da veri sonradan düzeltilmiş olabilir: test sonucuna güvenme.',
     ],
     target: () => $('sayfa-arastirma'),
     page: 'arastirma',
@@ -314,7 +338,7 @@ export const TOPICS = [
     text: [
       'Dünya ve Türkiye kaynaklarından başlıklar; her biri bir kez sınıflanır: olay türü, bölge, önemli mi.',
       'Süzgeçlerle daralt; "En az 3 kuruluş" aynı olayı birkaç kaynağın yazdığını gösterir.',
-      'Arşiv giriş yapılınca gizli depodan iner.',
+      'Arşiv onaylı hesapla gizli depodan iner.',
     ],
     target: () => $('sayfa-haber-arsivi'),
     page: 'haber-arsivi',
@@ -331,11 +355,21 @@ export const TOPICS = [
   },
   {
     group: 'Ayarlar',
-    title: 'Ayarlar: hesap, veri ve yedek',
-    covers: ['ayar:hesap', 'ayar:veri', 'ayar:yedek'],
+    title: 'Üye olma ve hesap',
+    covers: ['ayar:hesap'],
     text: [
-      'Hesap isteğe bağlıdır: ayarları, listeleri ve çizimleri bilgisayarlar arasında eşitler.',
-      'Veri: "Şimdi güncelle" kayıtlı fiyatları yeniden indirir; giriş yapılınca gece paketi kullanılır.',
+      'Ayarlar → Hesap. Hesap isteğe bağlıdır; program hesapsız da çalışır.',
+      '"Üye ol": e-posta ve en az 8 karakterlik şifreyi iki kez yazıp "Hesap aç"a bas. Unutulan şifre e-postayla yenilenemez.',
+      'Ayarlar, listeler ve çizimler hemen eşitlenir. Veri paketi ve haber arşivi onaydan sonra iner: onay kodunu programı verene gönder.',
+    ],
+    target: () => $('ayarlar'),
+  },
+  {
+    group: 'Ayarlar',
+    title: 'Ayarlar: veri ve yedek',
+    covers: ['ayar:veri', 'ayar:yedek'],
+    text: [
+      'Veri: "Şimdi güncelle" kayıtlı fiyatları yeniden indirir; onaylı hesapla gece paketi kullanılır.',
       'Yedekleme: stratejiler, listeler, çizimler ve ayarlar tek dosyaya yazılır; anahtarlar yedeğe girmez.',
     ],
     target: () => $('ayarlar'),

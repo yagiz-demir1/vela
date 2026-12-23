@@ -14,6 +14,8 @@ class FakeSupabase:
     def __init__(self, database=None):
         self.database = database  # `gecici_postgres.Database`: tablo istekleri orada, gerçek kurallarla çalışır
         self.users = {"ayse@example.com": {"id": "u-ayse", "password": "gizli-sifre"}}
+        self.waiting: set[str] = set()  # onay bekleyen kimlikler (G-1130)
+        self.confirm_email = False  # panelde "Confirm email" açık: hesap açılır, oturum verilmez
         self.refresh: dict[str, str] = {}  # geçerli yenileme jetonu → e-posta
         self.access: dict[str, str] = {}
         self.calls: list[tuple[str, dict]] = []
@@ -74,6 +76,13 @@ class FakeSupabase:
             if not user or user["password"] != body["password"]:
                 return 400, {"code": 400, "error_code": "invalid_credentials", "msg": "Invalid login credentials"}
             return 200, self._tokens(body["email"])
+        if path == "/auth/v1/signup":
+            if body["email"] in self.users:
+                return 422, {"code": 422, "error_code": "user_already_exists", "msg": "User already registered"}
+            user = {"id": f"{len(self.users):08x}-0000-4000-8000-00000000000a", "password": body["password"]}
+            self.users[body["email"]] = user
+            self.waiting.add(user["id"])
+            return 200, {"id": user["id"], "email": body["email"]} if self.confirm_email else self._tokens(body["email"])
         if path == "/auth/v1/token?grant_type=refresh_token":
             email = self.refresh.pop(body["refresh_token"], None)
             if email is None:
@@ -85,7 +94,11 @@ class FakeSupabase:
             self.refresh = {token: owner for token, owner in self.refresh.items() if owner != email}
             return 204, None
         if path == "/functions/v1/veri":
+            if self.users[email]["id"] in self.waiting:
+                return 403, {"code": "onay_yok"}
             return self.private_error or self._private(body["yol"])
+        if path == "/rest/v1/uyeler?select=onayli":
+            return 200, [{"onayli": self.users[email]["id"] not in self.waiting}]
         if self.database and path.startswith("/rest/v1/kayitlar?"):
             query = dict(parse_qsl(path.partition("?")[2]))
             return 200, self._select(self.users[email]["id"], query)

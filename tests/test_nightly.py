@@ -392,7 +392,7 @@ def test_prepare_reports_blanked_bad_closes(tmp_path):
 
     data = Path(__file__).resolve().parents[1] / "veri"
     spiky = bars("2026-11-02", "2026-12-08")
-    spiky.loc["2026-11-10", "close"] = spiky.loc["2026-11-10", "close"] * 6
+    spiky.loc["2026-11-10", ["open", "high", "low", "close"]] *= 6  # bütün mum: aralık dışı kapanışı G-1067 düzeltir
     out = tmp_path / "gece"
     summary = nightly.prepare(out, ["AAA"], fetch=FakeSource({"AAA": spiky}), today=TODAY,
                               rates_dir=data / "faiz", macro_dir=data / "makro")

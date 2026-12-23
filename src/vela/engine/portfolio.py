@@ -1,5 +1,7 @@
 """Çok varlıklı portföy backtest motoru ve ağırlık hesaplama fonksiyonları (G-059, G-121)."""
 
+from typing import Collection
+
 import numpy as np
 import pandas as pd
 
@@ -46,7 +48,7 @@ def cost_rates(cost_bps: "float | dict", closes: pd.DataFrame):
 
 def run_portfolio(
     closes: pd.DataFrame, weights: pd.DataFrame, cost_bps: "float | dict[str, float]" = 0.0,
-    cash_returns: pd.Series | None = None
+    cash_returns: pd.Series | None = None, short_interest: Collection[str] = ()
 ) -> pd.DataFrame:
     """Çok varlıklı portföy için getiri ve sermaye eğrisi hesaplar.
 
@@ -55,6 +57,8 @@ def run_portfolio(
     (piyasaya göre maliyet, 07.12); sözlükte olmayan varlığın maliyeti 0 sayılmaz, hata verir. Sözlük değeri günlük
     seri de olabilir (hacme göre kayma, G-310): tarihle eşlenir, seri başlamadan önceki günlerde ilk değer kullanılır.
     Pozisyonun kullanılmayan kısmı (1 - Σ|w|) nakit kabul edilir ve varsa cash_returns oranında getiri kazanır (G-121).
+    `short_interest`: açığa satışı vadeliyle yapılan varlıklar (endeks, emtia). Onlarda teminat ve satış tutarı da faiz
+    kazanır: boştaki pay 1 - Σ|w| yerine 1 - Σw sayılır, -1'de günlük faizin iki katı (G-1038).
     Ağırlıklar her gün hedefte tutulur (günlük yeniden dengeleme). Tabloda tek varlık varsa açığa satış
     `run_backtest` gibi ölçülür: satılan adet hedef değişene kadar sabittir (G-1070).
     """
@@ -117,7 +121,10 @@ def run_portfolio(
     if n > 1:
         if cash_returns is not None:
             cash_v = cash_returns.to_numpy(dtype=float)
-            idle_v = 1.0 - np.sum(np.abs(w_v[:-1]), axis=1)
+            used = np.abs(w_v[:-1])
+            futures = closes.columns.isin(list(short_interest))
+            used[:, futures] = new_w[:-1][:, futures]
+            idle_v = 1.0 - np.sum(used, axis=1)
             factors[1::2] = 1.0 + port_returns + idle_v * cash_v[1:]
         else:
             factors[1::2] = 1.0 + port_returns

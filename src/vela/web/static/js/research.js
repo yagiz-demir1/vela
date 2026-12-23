@@ -46,12 +46,14 @@ const capital = (text) => text.charAt(0).toLocaleUpperCase('tr-TR') + text.slice
 
 async function openPage() {
   page.inputError = null;
+  const token = page.refreshToken;
   await Promise.all([loadKeys(), loadUniverses(), loadSavedList(), loadTrackLists(), loadTrackings(), loadOwnCodeList()]);
   if (page.sessionId === null) {
     const sessions = await fetchResearchSessions().catch(() => []);
     // Bu arada yeni araştırma başlatıldıysa (page.sessionId doldu) eski oturuma dönülmez.
-    if (page.sessionId === null && sessions.length > 0) page.sessionId = sessions[0].id;
+    if (page.sessionId === null && token === page.refreshToken && sessions.length > 0) page.sessionId = sessions[0].id;
   }
+  if (token !== page.refreshToken) return; // sayfa yüklenirken test başlatıldı: eski oturum üstüne yazılmaz
   if (page.sessionId !== null) await refresh();
   else renderStatus(null);
 }
@@ -260,6 +262,7 @@ function renderStatus(data) {
   const { session } = data;
   const items = [statusItem('Durum', `${STATUS_NAMES[session.status] ?? session.status} · ${data.evaluated} / ${session.budget} deneme`)];
   items.push(statusItem('Evren', session.universe_name));
+  if (session.start_date) items.push(statusItem('Başlangıç günü', `${isoDay(session.start_date)} (önceki veri sadece göstergeleri ısıttı)`)); // G-1037
   if (data.period) {
     items.push(statusItem('Dönem', `${isoDay(data.period.start)} – ${isoDay(data.period.end)} geliştirme `
       + `(${isoDay(data.period.cutoff)} ve sonrası final, kilitli)`));
@@ -677,6 +680,7 @@ async function start() {
       // G-903: yalnız yapay zeka kaynağının ayarı; öbürlerinde alan gizlidir ve gönderilmez.
       ...(currentSource === 'gemini' && { per_request: Number.isFinite(perRequest) ? Math.min(10, Math.max(5, perRequest)) : 10 }),
       cost_bps: Number.isFinite(cost) && cost >= 0 ? cost : 10,
+      ...($('arastirma-baslangic').value && { start: $('arastirma-baslangic').value }), // G-1037
       assumptions: getAssumptions(), // G-123: strateji paneliyle aynı varsayımlar ("⚙")
     });
     page.sessionId = sessionId;
