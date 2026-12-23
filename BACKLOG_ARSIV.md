@@ -7076,3 +7076,17 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Dokunulacak dosyalar:** `src/vela/causal/trials.py` (sadece `save_split`'in yazma satırı), `tests/test_causal_trials.py`, `tests/tarayici/test_nedensellik.py`
 
 **Kapsam dışı:** Nedensellik hesabı; diğer dosyaların yazımı (`causal/loop.py` kota dosyası da doğrudan yazıyor).
+
+## [x] G-1102: BIST tavan/taban sınırı tarihe göre (23.12)
+
+**Hedef:** Tavan/taban kuralı her günü o gün geçerli sınıra göre değerlendirir: günlük sınırın %20 olduğu yıllarda %10'luk hareket kilit sayılmaz.
+
+**Bitme şartı (test):**
+- 30.11.2015 – 12.03.2020 arasında günün ucunda kapanan %10'luk hareket kilit değildir; 13.03.2020'den itibaren kilittir (`tests/test_price_limits.py`)
+- Aynı yıllarda %20'lik hareket kilittir, %18,5'lik değildir
+- 27.11.2015 ve öncesinde eski yaklaşım (%9,5) aynen kalır
+- "Ertesi gün" işlemlerinde işlemin yapıldığı günün sınırı geçerlidir (12.03.2020 sinyali, 13.03.2020 işlemi)
+
+**Dokunulacak dosyalar:** `src/vela/engine/market_rules.py`, `src/vela/web/assumptions.py` (açıklama metni), `src/vela/web/static/index.html` ve `i18n/*.json` (açıklama metni), `tests/test_price_limits.py`, `tests/test_membership.py` (iki testin tarihi/oranı)
+
+**Kapsam dışı:** 2015 öncesi seans kuralını gün içi veriyle modellemek; devre kesici; BIST dışı piyasalar; kayıtlı eski sonuçları yeniden hesaplamak.

@@ -92,7 +92,7 @@ def describe_for_model(assumptions: Assumptions, cost_bps: float) -> str:
     if assumptions.shorts == "market":
         lines.append("- Açığa satış: BIST hisselerinde yapılamaz (kısa pozisyon nakitte bekler).")
     if assumptions.limits == "market":
-        lines.append("- Tavan/taban: BIST hisselerinde fiyat günün sınırında (±%10) kilitliyse o gün alım (tavanda) ya da "
+        lines.append("- Tavan/taban: BIST hisselerinde fiyat günün sınırında (bugün ±%10; 30.11.2015–12.03.2020 arası ±%20) kilitliyse o gün alım (tavanda) ya da "
                      "satım (tabanda) yapılamaz; işlem ertesi güne kalır.")
     if assumptions.borrow_bps:
         lines.append("- Açığa satışın ödünç maliyeti portföy hesabına girmez.")
