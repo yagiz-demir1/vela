@@ -88,7 +88,8 @@ def test_strategy_is_sent_to_parameter_search_and_the_result_is_linked(app):
     app.open_workshop("gecmis")  # ayrıntı açık kalır ve yeni testi gösterir
     child = app.page.locator(f"{DETAIL} .gecmis-bagli li", has_text="Parametre arama")
     child.wait_for()
-    assert "Ölçülmedi" not in exam(app, "Komşu ayarlar").inner_text()
+    assert "parametre aramaya gönder" not in exam(app, "Komşu ayarlar").inner_text()
+    assert app.page.evaluate("() => localStorage.getItem('vela.parametre.semboller')") in (None, "[]")  # saklanan seçim aynı
     child.locator("button").click()
     app.page.wait_for_selector(f"{DETAIL} .gecmis-kaynak")
     assert "Gönderilen kesişim" in app.page.inner_text(f"{DETAIL} .gecmis-kaynak")

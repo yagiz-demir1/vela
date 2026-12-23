@@ -3920,7 +3920,10 @@
     "Test o sonucun varsayımlarıyla yapılır; ⚙ seçimin değişmez:": "The test uses that result's assumptions; your ⚙ selection stays as it is:",
     "O sonucun sembolleri burada seçilemedi: test edilecek sembolleri kendin seç.": "That result's symbols could not be selected here: choose the symbols to test yourself.",
     "Seçilen başlangıç günü çapraz testte uygulanmaz.": "The chosen start day is not applied in the cross test.",
-    "Strateji zaten kazandırmamış: bu sınav anlamlı değil.": "The strategy made no gain anyway: this exam is not meaningful."
+    "Strateji zaten kazandırmamış: bu sınav anlamlı değil.": "The strategy made no gain anyway: this exam is not meaningful.",
+    "karşılaştırma seçimi": "comparison choice",
+    "vergi ve fon gideri": "tax and fund cost",
+    "final sınırı": "final boundary"
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -4881,6 +4884,11 @@
     "{} sınavı geçti, {} sınavdan kaldı, {} sınav ölçülmedi.": "Passed {1} exams, failed {2}, {3} not measured.",
     "Risk kuralları bu sayfada uygulanmaz: {}": "Risk rules are not applied on this page: {1}",
     "{} kayıt. Karşılaştırmak için en az iki kutu işaretle.": "{1} records. Tick at least two boxes to compare.",
-    "{} kayıt ({} atölye denemesinden {} zayıf gizli). Karşılaştırmak için en az iki kutu işaretle.": "{1} records ({3} weak of {2} workshop trials hidden). Tick at least two boxes to compare."
+    "{} kayıt ({} atölye denemesinden {} zayıf gizli). Karşılaştırmak için en az iki kutu işaretle.": "{1} records ({3} weak of {2} workshop trials hidden). Tick at least two boxes to compare.",
+    "Arama başka bir ayarı en iyi buldu ({}): bu ayarın komşuları ölçülmedi.": "The search found another setting best ({1}): this setting's neighbours were not measured.",
+    "Al-tut ölçülmedi, karşılaştırma başka ({}): Sharpe {}, karşılaştırma {}": "Buy & hold was not measured, the comparison is different ({1}): Sharpe {2}, comparison {3}",
+    "Kalın çizgi strateji, gri çizgi karşılaştırma: {}": "The thick line is the strategy, the grey line is the comparison: {1}",
+    "Taşınmayan ayarlar: {}": "Settings not carried over: {1}",
+    "O sonucun dönemi {} – {}. Bitiş günü taşınmaz: gönderilen test geliştirme döneminin sonuna kadar sürer.": "That result covers {1} – {2}. The end day is not carried over: the sent test runs to the end of the development period."
   }
 }

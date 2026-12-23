@@ -3920,7 +3920,10 @@
     "Test o sonucun varsayımlarıyla yapılır; ⚙ seçimin değişmez:": "Der Test nutzt die Annahmen jenes Ergebnisses; deine ⚙-Auswahl bleibt unverändert:",
     "O sonucun sembolleri burada seçilemedi: test edilecek sembolleri kendin seç.": "Die Symbole jenes Ergebnisses konnten hier nicht gewählt werden: Wähle die Testsymbole selbst.",
     "Seçilen başlangıç günü çapraz testte uygulanmaz.": "Der gewählte Starttag wird im Kreuztest nicht angewendet.",
-    "Strateji zaten kazandırmamış: bu sınav anlamlı değil.": "Die Strategie hat ohnehin keinen Gewinn gemacht: Diese Prüfung ist nicht aussagekräftig."
+    "Strateji zaten kazandırmamış: bu sınav anlamlı değil.": "Die Strategie hat ohnehin keinen Gewinn gemacht: Diese Prüfung ist nicht aussagekräftig.",
+    "karşılaştırma seçimi": "Vergleichsauswahl",
+    "vergi ve fon gideri": "Steuer und Fondskosten",
+    "final sınırı": "Finalgrenze"
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -4881,6 +4884,11 @@
     "{} sınavı geçti, {} sınavdan kaldı, {} sınav ölçülmedi.": "{1} Prüfungen bestanden, {2} nicht bestanden, {3} nicht gemessen.",
     "Risk kuralları bu sayfada uygulanmaz: {}": "Risikoregeln werden auf dieser Seite nicht angewendet: {1}",
     "{} kayıt. Karşılaştırmak için en az iki kutu işaretle.": "{1} Einträge. Kreuze zum Vergleichen mindestens zwei Kästchen an.",
-    "{} kayıt ({} atölye denemesinden {} zayıf gizli). Karşılaştırmak için en az iki kutu işaretle.": "{1} Einträge ({3} schwache von {2} Werkstatt-Versuchen ausgeblendet). Kreuze zum Vergleichen mindestens zwei Kästchen an."
+    "{} kayıt ({} atölye denemesinden {} zayıf gizli). Karşılaştırmak için en az iki kutu işaretle.": "{1} Einträge ({3} schwache von {2} Werkstatt-Versuchen ausgeblendet). Kreuze zum Vergleichen mindestens zwei Kästchen an.",
+    "Arama başka bir ayarı en iyi buldu ({}): bu ayarın komşuları ölçülmedi.": "Die Suche fand eine andere Einstellung am besten ({1}): Die Nachbarn dieser Einstellung wurden nicht gemessen.",
+    "Al-tut ölçülmedi, karşılaştırma başka ({}): Sharpe {}, karşılaştırma {}": "Buy & Hold wurde nicht gemessen, der Vergleich ist ein anderer ({1}): Sharpe {2}, Vergleich {3}",
+    "Kalın çizgi strateji, gri çizgi karşılaştırma: {}": "Die dicke Linie ist die Strategie, die graue Linie der Vergleich: {1}",
+    "Taşınmayan ayarlar: {}": "Nicht übernommene Einstellungen: {1}",
+    "O sonucun dönemi {} – {}. Bitiş günü taşınmaz: gönderilen test geliştirme döneminin sonuna kadar sürer.": "Jenes Ergebnis umfasst {1} – {2}. Der Endtag wird nicht übernommen: Der geschickte Test läuft bis zum Ende der Entwicklungsperiode."
   }
 }

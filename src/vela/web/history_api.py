@@ -30,7 +30,8 @@ from vela.web.universe import universe
 MAX_COMPARE = 20
 log = logging.getLogger(__name__)
 OWN_KINDS = ("tek", "toplu", "tarama", "capraz")
-ORIGIN_PATTERN = r"^(atolye-|arama-)?\d{1,18}$"  # G-1262: kaydın sayfadaki anahtarı (`history-lists.js` recordKey)
+# G-1262: gönderildiği sonuç: "12", "atolye-7" ya da "arama-3.45" (arama oturumu ve gönderilen ayarın adayı; `originOf`)
+ORIGIN_PATTERN = r"^(\d{1,18}|atolye-\d{1,18}|arama-\d{1,18}\.\d{1,18})$"
 WORKSHOP_KINDS = ("atolye", "parametre")  # G-1190: araştırma tablolarından okunan satırlar
 # real_total_return (G-122): enflasyondan arındırılmış getiri; hesaplanamadıysa kayıtta None.
 METRIC_KEYS = ("total_return", "sharpe", "max_drawdown", "trades", "real_total_return")
@@ -76,12 +77,38 @@ def code_as_tested(record: dict) -> str | None:
 def seen_symbols(record: dict) -> list[str]:
     """G-1263: stratejinin uydurulmuş olabileceği semboller (listede eski üyeler dahil); çapraz test onları saymaz.
     Çapraz testin kendi listesi bunlara girmez: orada ayar aranmadı, aynı test yinelenebilsin."""
-    earlier = (record["detail"] or {}).get("discovery") or []
+    detail = record["detail"] or {}
+    earlier = detail.get("discovery") or []
     if record["kind"] in ("tek", "tarama"):
         return [record["target"]]
-    if record["kind"] == "capraz" or record["target"] not in load_watchlists():  # ya da liste sonradan silinmiş
+    if record["kind"] == "capraz":
+        return earlier
+    if detail.get("rows"):  # liste sonradan değişmiş ya da silinmiş olabilir: testteki semboller geçerli
+        return list(dict.fromkeys([*earlier, *(row["symbol"] for row in detail["rows"])]))
+    if not load_watchlists().get(record["target"]):
         return earlier
     return list(dict.fromkeys([*earlier, *universe(record["target"]).symbols]))
+
+
+def seen_along(results_db: str, origin: str | None) -> set[str]:
+    """G-1264: gönderilen testin kaynak zincirindeki bütün sonuçların sembolleri. Silinmiş kayıtta zincir biter."""
+    seen, visited = set(), set()
+    while origin and origin not in visited:
+        visited.add(origin)
+        kind, _, number = origin.partition("-")
+        try:
+            if not number:
+                record = {**history.get_result(results_db, int(kind)), "detail": history.result_detail(results_db, int(kind))}
+                seen.update(seen_symbols(record))
+            else:
+                session_id = (int(number.partition(".")[0]) if kind == "arama"
+                              else research_store.get_candidate(results_db, int(number))["session_id"])
+                record = research_store.get_session(results_db, session_id)
+                seen.update(record["universe"], record["former"] or [])
+        except KeyError:
+            break
+        origin = record["origin"]
+    return seen
 
 
 def _compress_quietly(results_db: str) -> None:

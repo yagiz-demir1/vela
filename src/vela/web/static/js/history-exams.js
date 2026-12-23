@@ -67,10 +67,14 @@ function bestTradesExam({ withoutBest, metrics, benchmark }) {
 }
 
 /** `map`: parametre aramasının `param_map`'i (bu sonucun kendisi ya da ondan gönderilen arama); yoksa null. */
-export function neighbourExam(map) {
+export function neighbourExam(map, params = null) {
   const name = 'Komşu ayarlar';
   if (!map) return exam(name, 'yok', 'Henüz ölçülmedi: parametre aramaya gönder.');
   if (isMissing(map.score)) return exam(name, 'yok', 'Sağlamlık ölçülemedi: en iyinin komşusu yok (bir parametreye en az 2 değer ver).');
+  const best = map.best?.params ?? {};
+  if (params && Object.entries(best).some(([key, value]) => params[key] !== value)) {
+    return exam(name, 'yok', `Arama başka bir ayarı en iyi buldu (${Object.entries(best).map(([key, value]) => `${key} = ${value}`).join(', ')}): bu ayarın komşuları ölçülmedi.`);
+  }
   const status = map.label === 'orta' ? 'orta' : verdict(map.label === 'sağlam');
   return exam(name, status, `Sağlamlık ${map.score}/100 (${map.label}): 70 ve üstü sağlam, 40 altı kırılgan`);
 }
@@ -101,11 +105,14 @@ export function exams(view) {
   const trades = metrics.trades ?? 0;
   const measured = !isMissing(metrics.sharpe) && !isMissing(benchmark.sharpe);
   return [
-    exam("Riske göre al-tut'u geçme", measured ? verdict(metrics.sharpe > benchmark.sharpe) : 'yok',
-      `Sharpe ${decimal(metrics.sharpe)}, al-tut ${decimal(benchmark.sharpe)}`),
+    view.benchmarkLabel // karşılaştırma al-tut değilse bu sınav ölçülmemiştir
+      ? exam("Riske göre al-tut'u geçme", 'yok', `Al-tut ölçülmedi, karşılaştırma başka (${view.benchmarkLabel}): `
+        + `Sharpe ${decimal(metrics.sharpe)}, karşılaştırma ${decimal(benchmark.sharpe)}`)
+      : exam("Riske göre al-tut'u geçme", measured ? verdict(metrics.sharpe > benchmark.sharpe) : 'yok',
+        `Sharpe ${decimal(metrics.sharpe)}, al-tut ${decimal(benchmark.sharpe)}`),
     exam('İşlem sayısı', verdict(trades >= MIN_TRADES), `${trades} işlem (en az ${MIN_TRADES} gerekir)`),
     lookaheadExam(view), luckExam(view), windowsExam(view), costExam(view), bestTradesExam(view),
-    neighbourExam(view.neighbour), ...crossExams(view.crosses), finalExam(view),
+    neighbourExam(view.neighbour, view.params), ...crossExams(view.crosses), finalExam(view),
   ];
 }
 

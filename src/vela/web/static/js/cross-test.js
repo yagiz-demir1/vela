@@ -11,7 +11,7 @@ import { bindPageButton, showPage } from './pages.js';
 import { getAssumptions } from './assumptions.js';
 import { getRisk } from './risk.js';
 import { VERDICTS } from './cross-verdicts.js';
-import { recordKey } from './history-lists.js';
+import { originOf } from './history-lists.js';
 import { sentFields, showSent } from './sent-test.js';
 
 const LISTS_KEY = 'vela.capraz.listeler'; // seçili listeler (JSON dizi metni; kalici.js dosyaya da yazar)
@@ -146,8 +146,8 @@ async function loadStrategies() {
 function candidateSource(candidate, session) {
   return {
     label: candidateLabel(candidate),
-    origin: recordKey(session.source === 'parametre' ? { kind: 'parametre', session_id: session.id }
-      : { kind: 'atolye', id: `atolye-${candidate.id}` }), // G-1264: çapraz test hangi sonuçtan yapıldı
+    origin: originOf({ kind: session.source === 'parametre' ? 'parametre' : 'atolye', id: `atolye-${candidate.id}`,
+      session_id: session.id, candidate_id: candidate.id }), // G-1264: çapraz test hangi sonuçtan yapıldı
     code: candidate.code,
     discovery: [...(session.universe ?? []), ...(session.former ?? [])], // G-1032: eski üyeler de görüldü
     discoveryName: session.universe_name,
@@ -185,6 +185,7 @@ async function run() {
   if (page.running) return;
   const source = page.sources.get($('capraz-strateji').value);
   const lists = chosenLists();
+  const sent = source === page.sent ? source : null; // test sürerken değişmesin
   if (!source) return setBoxStatus('capraz-durum', 'Önce bir strateji seç.', 'uyari');
   if (!lists.length) return setBoxStatus('capraz-durum', 'En az bir liste seç.', 'uyari');
   let code;
@@ -205,11 +206,11 @@ async function run() {
       try {
         const data = await postCrossBatch({
           code, universe: list, cost_bps: Number.isFinite(cost) && cost >= 0 ? cost : 10,
-          assumptions: getAssumptions(), risk: source === page.sent ? source.risk ?? {} : getRisk(), cross: true,
+          assumptions: getAssumptions(), risk: sent ? sent.risk ?? {} : getRisk(), cross: true,
           discovery: source.discovery ?? [], ...(source.origin && { origin: source.origin }),
-          ...(source === page.sent && sentFields(source)),
+          ...sentFields(sent),
         });
-        page.results.push({ list, data, discovery: new Set(source.discovery ?? []) });
+        page.results.push({ list, data, discovery: new Set(data.discovery) });
       } catch (error) {
         page.results.push({ list, error: error.message });
       }
@@ -322,6 +323,7 @@ function render() {
 
 /** Strateji fikirleri'ndeki "Başka sembollerde test et": adayı seçili getirip bu sayfayı açar. */
 export function openCrossTest(candidate, session) {
+  page.sent = null; // bu sayfaya artık atölyenin adayı seçili gelir
   page.pending = candidateSource(candidate, session);
   showPage('capraz');
 }

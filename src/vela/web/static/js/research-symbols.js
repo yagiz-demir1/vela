@@ -55,9 +55,10 @@ export function createSymbolPicker(prefix, onChange = () => {}) {
   const node = (name) => $(`${prefix}-${name}`);
   const universeKey = `vela.${prefix}.evren`;
   const pickedKey = `vela.${prefix}.semboller`; // JSON dizi
-  const state = { picked: [], names: new Map(), loaded: false };
+  const state = { picked: [], names: new Map(), loaded: false, borrowed: false }; // borrowed: gönderilen sonucun seçimi
 
   function save() {
+    if (state.borrowed) return; // G-1263: kullanıcının saklanan seçimi değişmez
     try {
       localStorage.setItem(universeKey, node('evren').value);
       localStorage.setItem(pickedKey, JSON.stringify(state.picked));
@@ -226,9 +227,11 @@ export function createSymbolPicker(prefix, onChange = () => {}) {
       select.value = OWN_PICK;
       state.picked = [...symbols];
     } else return false;
+    state.borrowed = true;
     showPicker();
     renderPicked();
     return () => {
+      state.borrowed = false;
       select.value = before.value;
       state.picked = before.picked;
       showPicker();

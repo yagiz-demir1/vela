@@ -50,4 +50,11 @@ test('neighbourExam: orta sağlamlık ne geçer ne kalır sayılmaz; komşusuz a
   assert.equal(neighbourExam({ score: 55, label: 'orta' }).status, 'orta');
   assert.equal(neighbourExam({ score: null, label: null }).status, 'yok');
   assert.equal(neighbourExam(null).status, 'yok');
+  const other = { score: 85, label: 'sağlam', best: { params: { n: 10 } } };
+  assert.equal(neighbourExam(other, { n: 10, m: 3 }).status, 'gecti');
+  assert.equal(neighbourExam(other, { n: 35, m: 3 }).status, 'yok'); // aramanın en iyisi bu sonucun ayarı değil
+});
+
+test("exams: endekse ya da mevduata karşı yapılan testte al-tut sınavı ölçülmemiş sayılır", () => {
+  assert.equal(status({ ...strong, benchmarkLabel: 'Mevduat' })["Riske göre al-tut'u geçme"], 'yok');
 });

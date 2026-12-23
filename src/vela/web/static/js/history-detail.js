@@ -4,18 +4,17 @@ import { fetchHistoryItem, fetchResearch, fetchResearchCandidate } from './api.j
 import { candidateLabel, sendToCrossTest } from './cross-test.js';
 import { element } from './dom.js';
 import { equityChart } from './equity-chart.js';
-import { decimal, percent, tone } from './format.js';
+import { decimal, isoDay, percent, tone } from './format.js';
 import { examSummary, exams } from './history-exams.js';
-import { recordKey } from './history-lists.js';
+import { originOf, originRow, recordKey } from './history-lists.js';
 import { renderAverage, renderParamMap } from './param-map.js';
 import { sendToParamSearch } from './param-search.js';
 import { openResearchCandidate, sendToBacktest } from './research.js';
 import { metricsSection, reportSections, section, table } from './research-report.js';
 
 const MARKS = { gecti: ['✓', 'Geçti'], kaldi: ['✗', 'Kaldı'], orta: ['!', 'Sınırda'], yok: ['–', 'Ölçülmedi'] };
-const MAX_ANCESTORS = 10;
 const isWorkshop = (item) => item.kind === 'atolye' || item.kind === 'parametre';
-export const childrenOf = (item, rows) => rows.filter((row) => row.origin === recordKey(item));
+export const childrenOf = (item, rows) => rows.filter((row) => originRow(row.origin) === recordKey(item));
 
 // --- Okuma ------------------------------------------------------------------------
 
@@ -36,32 +35,25 @@ async function workshopSource(item) {
 async function ownSource(item) {
   const record = await fetchHistoryItem(item.id);
   const single = item.kind === 'tek' || item.kind === 'tarama';
+  const final = item.period === 'final'; // o dönem gönderilen testte açılmaz: başlangıcı da taşınmaz
   return {
     record, code: record.code_used, label: item.strategy, assumptions: item.assumptions, risk: item.assumptions?.risk,
     cost: item.cost_bps, symbols: single ? [item.target] : [], universe: item.target, seen: record.seen_symbols,
+    start: final ? '' : item.start,
+    period: `O sonucun dönemi ${isoDay(item.start)} – ${isoDay(item.end)}. Bitiş günü taşınmaz: gönderilen test geliştirme döneminin sonuna kadar sürer.`,
   };
 }
 
 const readSource = (item) => (isWorkshop(item) ? workshopSource(item) : ownSource(item));
 
-/** Stratejinin geldiği sonuçların sembolleri de "görülmüş" sayılır: çapraz test onları kanıt diye saymasın. */
-async function seenSymbols(item, source, rows) {
-  const seen = new Set(source.seen);
-  let current = item;
-  for (let step = 0; step < MAX_ANCESTORS && current?.origin; step += 1) {
-    const key = current.origin;
-    current = rows.find((row) => recordKey(row) === key);
-    if (current) for (const symbol of (await readSource(current)).seen) seen.add(symbol);
-  }
-  return [...seen];
-}
-
 async function examView(item, source, rows) {
   const children = childrenOf(item, rows);
   const search = children.find((row) => row.kind === 'parametre'); // en yeni önce
   const map = source.data?.param_map ?? (search ? (await fetchResearch(search.session_id).catch(() => null))?.param_map : null);
-  const crosses = [...(item.cross ? [item] : []), ...children.filter((row) => row.cross)];
-  const shared = { metrics: item.metrics, benchmark: item.benchmark, neighbour: map ?? null, crosses, period: item.period };
+  // Aramanın başka ayarından yapılan çapraz test bu satırdaki ayarın sınavı değildir.
+  const crosses = [...(item.cross ? [item] : []), ...children.filter((row) => row.cross && row.origin === originOf(item))];
+  const shared = { metrics: item.metrics, benchmark: item.benchmark, neighbour: map ?? null, crosses, period: item.period,
+    params: source.candidate?.result.params ?? item.params, benchmarkLabel: item.assumptions?.benchmark_label };
   if (source.candidate) {
     const { result, decision, chance_p: chance, smoothed, final } = source.candidate;
     return { ...shared, workshop: true, metrics: result.metrics, benchmark: result.benchmark, lookahead: result.lookahead,
@@ -100,10 +92,10 @@ function examSection(view) {
 }
 
 /** Grafik kutusu ekrana girince çizilir (`draw`): gizli kutunun genişliği yoktur. */
-function chartSection(curves) {
+function chartSection(curves, versus) {
   if (!curves) return [section('Sermaye eğrisi', element('p', 'soluk-not', 'Bu kayıt eğriler saklanmadan önce yapıldı: eğriyi görmek için testi yeniden yap.')), null];
   const box = element('div', 'aday-grafigi');
-  const node = section('Sermaye eğrisi', element('p', 'soluk-not', 'Kalın çizgi strateji, gri çizgi al-tut.'), box);
+  const node = section('Sermaye eğrisi', element('p', 'soluk-not', versus ? `Kalın çizgi strateji, gri çizgi karşılaştırma: ${versus}` : 'Kalın çizgi strateji, gri çizgi al-tut.'), box);
   return [node, () => equityChart(box, curves)];
 }
 
@@ -138,28 +130,20 @@ function childSection(item, rows, { describe, open }) {
 function originLine(item, rows, { describe, open }) {
   if (!item.origin) return [];
   const line = element('p', 'gecmis-kaynak', 'Şu sonuçtan gönderildi: ');
-  const parent = rows.find((row) => recordKey(row) === item.origin);
-  if (parent) line.append(...describe(parent), button('Aç', 'kaynak-ac', () => open(item.origin)));
+  const parent = rows.find((row) => recordKey(row) === originRow(item.origin));
+  if (parent) line.append(...describe(parent), button('Aç', 'kaynak-ac', () => open(originRow(item.origin))));
   else line.append(element('span', '', 'silinmiş kayıt'));
   return [line];
 }
 
-function sendButtons(item, source, rows, setNote) {
+function sendButtons(item, source, setNote) {
   const sent = {
-    origin: recordKey(item), label: source.label, code: source.code, assumptions: source.assumptions, risk: source.risk,
-    cost: source.cost, start: source.start, symbols: source.symbols, universe: source.universe,
+    origin: originOf(item), label: source.label, code: source.code, assumptions: source.assumptions, risk: source.risk,
+    cost: source.cost, start: source.start, symbols: source.symbols, universe: source.universe, period: source.period,
   };
-  const cross = button('Çapraz teste gönder', 'gonder-capraz', async () => {
-    cross.disabled = true;
-    try {
-      const discovery = await seenSymbols(item, source, rows);
-      if (!sendToCrossTest({ ...sent, discovery, discoveryName: item.target })) {
-        setNote('Çapraz test şu an çalışıyor: bitince yeniden gönder.');
-      }
-    } catch (error) {
-      setNote(error.message);
-    } finally {
-      cross.disabled = false;
+  const cross = button('Çapraz teste gönder', 'gonder-capraz', () => {
+    if (!sendToCrossTest({ ...sent, discovery: source.seen, discoveryName: item.target })) {
+      setNote('Çapraz test şu an çalışıyor: bitince yeniden gönder.');
     }
   }, 'Aynı strateji başka listelerin sembollerinde de çalışıyor mu?');
   const buttons = [
@@ -180,13 +164,13 @@ export async function historyDetail(item, rows, tools) {
   const note = element('p', 'soluk-not', source.code ? '' : 'Bu kayıtta kod saklanmamış: başka teste gönderilemez.');
   note.setAttribute('role', 'status');
   const actions = element('div', 'detay-dugmeleri');
-  actions.append(...sendButtons(item, source, rows, (text) => { note.textContent = text; }));
+  actions.append(...sendButtons(item, source, (text) => { note.textContent = text; }));
   if (source.candidate) {
     actions.append(button('Raporu atölyede aç', 'atolyede-ac', () => openResearchCandidate(item.session_id, item.candidate_id),
       'Kaydet, final dönemi ve öteki adaylar orada'));
   }
   const { candidate, record, data } = source;
-  const [chart, draw] = chartSection(candidate ? candidate.result.curves : record.detail?.curves);
+  const [chart, draw] = chartSection(candidate ? candidate.result.curves : record.detail?.curves, item.assumptions?.benchmark_label);
   const parts = [examSection(view), chart];
   if (candidate) {
     const average = element('div', 'param-harita');
@@ -195,7 +179,8 @@ export async function historyDetail(item, rows, tools) {
     renderParamMap(map, data.param_map);
     parts.push(...[average, map].filter((box) => !box.hidden), ...reportSections(candidate, 'gecmis-raporu'));
   } else {
-    parts.push(metricsSection({ result: { metrics: item.metrics, benchmark: item.benchmark, without_best: record.detail?.without_best } }));
+    parts.push(metricsSection({ result: { metrics: item.metrics, benchmark: item.benchmark, without_best: record.detail?.without_best } },
+      item.assumptions?.benchmark_label ? 'Karşılaştırma' : 'Al-tut'));
     if (record.detail?.rows) parts.push(symbolSection(record.detail.rows));
   }
   const notes = (candidate ? [...(candidate.result.missing ?? []), ...(candidate.result.notes ?? [])] : record.detail?.notes) ?? [];

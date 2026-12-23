@@ -243,3 +243,28 @@ def test_workshop_session_remembers_its_source(client, tmp_path):
     store.add_candidate(db, session, "Y", "kod", result={
         "metrics": {"total_return": 0.1, "sharpe": 0.5, "trades": 7}, "benchmark": {"total_return": 0.1, "sharpe": 0.4}})
     assert client.get("/api/history").json()[0]["origin"] == "atolye-7"
+
+
+def test_batch_record_opens_after_its_list_changed_and_keeps_the_tested_symbols(client):
+    watchlists.save_watchlist("İkili", ["GARAN.IS", "AKBNK.IS"])
+    batch = client.post("/api/strategy/batch", headers=OWN, json={"code": MA, "universe": "İkili"}).json()
+    watchlists.change_watchlist("İkili", [], ["GARAN.IS", "AKBNK.IS"])
+    full = client.get(f"/api/history/{batch['history_id']}")
+    assert full.status_code == 200 and set(full.json()["seen_symbols"]) == {"GARAN.IS", "AKBNK.IS"}
+
+
+def test_cross_test_does_not_count_symbols_of_any_earlier_result(client, tmp_path):
+    """G-1264: tek test → arama → çapraz test: ilk testin sembolü de keşif sayılır; bozuk zincir testi durdurmaz."""
+    from vela.research import store
+
+    db = str(tmp_path / "sonuc.sqlite")
+    watchlists.save_watchlist("İkili", ["GARAN.IS", "AKBNK.IS"])
+    first = str(single(client)["history_id"])
+    search = store.create_session(db, "", ["THYAO.IS"], "THYAO.IS", 1, 10.0, source="parametre", origin=first)
+    number = store.add_candidate(db, search, "MA", MA)
+    answer = client.post("/api/strategy/batch", headers=OWN, json={
+        "code": MA, "universe": "İkili", "cross": True, "origin": f"arama-{search}.{number}"}).json()
+    assert answer["discovery"] == ["GARAN.IS", "THYAO.IS"] and answer["cross"]["discovery"]["tested"] == 1
+    missing = client.post("/api/strategy/batch", headers=OWN, json={
+        "code": MA, "universe": "İkili", "cross": True, "origin": "atolye-999"})
+    assert missing.status_code == 200 and missing.json()["discovery"] == []

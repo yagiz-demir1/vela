@@ -101,9 +101,9 @@ function differenceCell(value, kind) {
 }
 
 /** Strateji, al-tut ve fark sütunları; final dönem açıldıysa onun strateji ve al-tut sütunları da. */
-export function metricsSection(candidate) {
+export function metricsSection(candidate, benchmarkName = 'Al-tut') {
   const { result, final } = candidate;
-  const headers = ['Ölçü', 'Strateji', 'Al-tut', 'Fark'];
+  const headers = ['Ölçü', 'Strateji', benchmarkName, 'Fark'];
   if (final) headers.push('Final: strateji', 'Final: al-tut');
   const rows = [];
   for (const [label, key, kind] of METRIC_ROWS) {
