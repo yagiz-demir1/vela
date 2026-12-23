@@ -1,5 +1,6 @@
 """Alman şirketlerinin uzun mali geçmişi (G-997): sayfa okuma, iki kaynağın denetimi, pay sayısı, gece işi."""
 
+import math
 from datetime import date, datetime
 
 import pandas as pd
@@ -140,9 +141,34 @@ def test_new_version_rebuilds_added_years(monkeypatch):
     assert by_year(again)["2019"]["values"]["revenue"] == 1111e6
 
 
-def test_changed_page_is_an_error():
+@pytest.mark.parametrize("empty", ["kennzahlen", "bilanz"])
+def test_one_unreadable_page_is_an_error(empty):
     with pytest.raises(ValueError, match="tablo"):
-        extended(get=lambda url: "<html></html>")
+        extended(get=lambda url: "<html></html>" if empty in url else fake_get(url))
+
+
+def test_company_without_comparable_years_is_not_marked():
+    with pytest.raises(ValueError, match="karşılaştıracak"):
+        german.extend("SAP.DE", {"records": [yahoo(2025)]}, get=None)
+
+
+def test_nearly_empty_first_yahoo_year_is_filled():
+    sparse = {**yahoo(2022), "values": {**dict.fromkeys(pit.ROWS), "retained_earnings": 7e6}}
+    item = {**ITEM, "records": [sparse, *ITEM["records"]]}
+    done = german.extend("SAP.DE", item, get=fake_get, market=lambda s: (closes(), SPLITS), wait=lambda s: None)
+    assert by_year(done)["2022"]["values"]["revenue"] == 1400e6
+    assert by_year(done)["2022"]["values"]["retained_earnings"] == 7e6
+    assert "2021" in by_year(done)
+
+
+def test_unknown_debt_is_not_counted_as_no_debt():
+    flows = {"net_income": 2.0, "operating_cash_flow": 3.0, "revenue": 10.0, "gross_profit": 5.0}
+    balance = {"total_assets": 20.0, "current_assets": 6.0, "current_liabilities": 3.0, "shares": 1.0}
+    before = {"flows": flows, "balance": balance}
+    assert pit.piotroski(flows, balance, before) > 0 and math.isnan(pit.piotroski(flows, balance, before, True))
+    records = extended()["records"]
+    assert pit.state_at(records, date(2021, 6, 1))["debt_unknown"]
+    assert not pit.state_at(ITEM["records"], date(2026, 6, 1))["debt_unknown"]
 
 
 def test_linde_is_left_out():
@@ -154,7 +180,7 @@ def nightly(path, calls, extend, now):
     def source(symbol, first):
         calls.append(symbol)
         columns = [pd.Timestamp(f"{y}-12-31") for y in (2025, 2024, 2023)]
-        income = pd.DataFrame([[1700e6, 1600e6, 1500e6]], columns=columns, index=["Total Revenue"])
+        income = pd.DataFrame([[1700e6, 1600e6, 1500e6], [50e6] * 3], columns=columns, index=["Total Revenue", "Net Income"])
         return {"income_annual": income, "source": "Yahoo"}, []
     return gece.run(path, ["SAP.DE", "SHEL.L"], source=source, now=now, expected_source=None, extend=extend)
 

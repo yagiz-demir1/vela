@@ -10,8 +10,9 @@ bekleyerek okur; yeni yıllar Yahoo'dan birikir. Program bu sayfalara gitmez.
   kârının tanımı farklı) o şirkette hiç alınmaz.
 - Pay sayısı iki yoldan hesaplanır (`checked_shares`): sayfadaki sayı (bugünkü bölünmelere göre; geri çevrilir) ve
   sayfadaki piyasa değeri / dönem sonu ham kapanış. İkisi `SHARE_GAP`'ten çok ayrılırsa o yıl ve öncesi boş kalır:
-  Lufthansa'da sayfanın sayısı bedelli artırım yüzünden 2021 öncesinde gerçeğin iki katıdır. Boş yıllarda F/K, PD/DD ve
-  FD/FAVÖK hesaplanmaz; kârlılık ve büyüme oranları etkilenmez.
+  Lufthansa'da sayfanın sayısı bedelli artırım yüzünden 2021 öncesinde gerçeğin iki katıdır. Boş yıllarda F/K ve PD/DD
+  hesaplanmaz; kârlılık ve büyüme oranları etkilenmez.
+- Borç kalemi sayfada yoktur (`debt_unknown`): eski yıllarda FD/FAVÖK, borç/özkaynak ve Piotroski boştur.
 - Çeyrekler alınmaz: üçüncü çeyrekler bazı yıllarda dokuz aylık toplamdır.
 - Açıklanma günü bilinmez: dönem sonundan 120 gün sonrası sayılır (`fundamentals_pit.GUESS_DAYS`).
 
@@ -252,12 +253,17 @@ def checked_shares(history: dict[str, dict[str, float]], raw_close: pd.Series,
     return result
 
 
+def _full_annuals(records: list[dict]) -> list[dict]:
+    """Net kârı olan yıllar. Yahoo'nun en eski yılında bazen tek kalem vardır (Fraport 2021: sadece birikmiş kâr);
+    öyle yılın boş kalemlerini sayfa doldurur."""
+    return sorted((r for r in records if r["kind"] == "A" and r["values"].get("net_income") is not None),
+                  key=lambda r: r["end"])
+
+
 def older_records(history: dict[str, dict[str, float]], records: list[dict],
                   shares: dict[str, float]) -> list[dict]:
-    """`records`'un ilk yılından önceki yılların kayıtları (`fundamentals_pit` biçiminde)."""
-    annuals = sorted((r for r in records if r["kind"] == "A"), key=lambda r: r["end"])
-    if not annuals:
-        return []
+    """`records`'un ilk dolu yılından önceki yılların kayıtları (`fundamentals_pit` biçiminde)."""
+    annuals = _full_annuals(records)
     items = agreeing_items(history, annuals)
     result = []
     for end in sorted(end for end in history if end[:7] < annuals[0]["end"][:7]):
@@ -266,7 +272,7 @@ def older_records(history: dict[str, dict[str, float]], records: list[dict],
         if any(value is not None for key, value in values.items() if key != "shares"):
             available = date.fromisoformat(end) + timedelta(days=fundamentals_pit.GUESS_DAYS["A"])
             result.append({"end": end, "kind": "A", "available": available.isoformat(), "basis": "tahmini",
-                           "values": values, KEY: VERSION})
+                           "values": values, "debt_unknown": True, KEY: VERSION})
     return result
 
 
@@ -279,13 +285,16 @@ def extend(symbol: str, item: dict[str, Any], get: Fetch = _get, market: Callabl
     """Kayda eski yılları ekler (şirket başına bir kez). Listede olmayan sembolün kaydı aynen döner."""
     if not missing(symbol, item):
         return item
+    records = [r for r in item["records"] if KEY not in r]  # eski sürümün eklediği yıllar yeniden kurulur
+    if len(_full_annuals(records)) < MIN_COMMON:  # denetlenemez: işaretlenmez, sonra yeniden denenir
+        raise ValueError(f"Yahoo'da karşılaştıracak {MIN_COMMON} yıl yok")
     history: dict[str, dict[str, float]] = {}
     for part in PARTS:
         wait(PAUSE)
-        for end, values in parse(get(SITE.format(page=PAGES[symbol], part=part))).items():
+        found = parse(get(SITE.format(page=PAGES[symbol], part=part)))
+        if not found:
+            raise ValueError(f"{part}: sayfada yıllık tablo bulunamadı")
+        for end, values in found.items():
             history.setdefault(end, {}).update(values)
-    if not history:
-        raise ValueError("sayfada yıllık tablo bulunamadı")
-    records = [r for r in item["records"] if KEY not in r]  # eski sürümün eklediği yıllar yeniden kurulur
     older = older_records(history, records, checked_shares(history, *market(symbol)))
     return {**item, "records": fundamentals_pit.merge_records(records, older), KEY: VERSION}

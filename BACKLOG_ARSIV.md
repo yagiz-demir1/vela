@@ -6641,7 +6641,7 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 - Pay sayısı iki yoldan hesaplanır; ayrıldıkları yıldan öncesi boş kalır
 - Gece işi her şirketi bir kez okur; hata Yahoo'nun kaydını bozmaz ve sonraki gece yeniden denenir
 
-**Dokunulacak dosyalar:** `src/vela/data/german_history.py`, `src/vela/data/finansal_gece.py`, `tests/test_alman_gecmisi.py`
+**Dokunulacak dosyalar:** `src/vela/data/german_history.py`, `src/vela/data/finansal_gece.py`, `src/vela/data/fundamentals_pit.py`, `tests/test_alman_gecmisi.py`
 
 **Kapsam dışı:** Çeyrekler, Linde (2018 öncesi Praxair), Almanya dışındaki şirketler, programdan ariva.de'ye istek.
 
