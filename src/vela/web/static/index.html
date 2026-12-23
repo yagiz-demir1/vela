@@ -1300,7 +1300,7 @@
     <!-- G-942 (22.12): isteğe bağlı hesap; ayarlar, listeler ve çizimler bununla eşitlenir (G-981). -->
     <section class="ayar-icerik" data-bolum="hesap" data-baslik="Hesap" hidden>
       <div id="hesap-giris-alani">
-        <p class="soluk-not">Hesap isteğe bağlıdır; program hesapsız da aynı şekilde çalışır. Giriş yapınca ayarların, izleme listelerin ve çizimlerin bilgisayarların arasında eşitlenir. Alarmlar, stratejiler ve kendi göstergelerin şimdilik eşitlenmez. Veri paketi ve haber arşivi de onaylı hesapla iner.</p>
+        <p class="soluk-not">Hesap isteğe bağlıdır; program hesapsız da aynı şekilde çalışır. Giriş yapınca ayarların, izleme listelerin, çizimlerin ve alarmların bilgisayarların arasında eşitlenir. Stratejiler ve kendi göstergelerin şimdilik eşitlenmez. Veri paketi ve haber arşivi de onaylı hesapla iner.</p>
         <p id="hesap-uyelik-notu" class="soluk-not" hidden>Şifre en az 8 karakter olsun. Sakla: unutulursa e-postayla yenilenemez. E-posta adresin ve eşitlenen verilerin Frankfurt'taki sunucuda durur; hesabını sildiğinde onlar da silinir.</p>
         <div class="ayar-guncelleme">
           <input id="hesap-eposta" type="email" autocomplete="off" spellcheck="false" class="anahtar-kutusu" placeholder="E-posta" aria-label="E-posta">
@@ -1313,15 +1313,15 @@
       </div>
       <div id="hesap-acik-alani" hidden>
         <p class="soluk-not">Giriş yapılan hesap: <strong id="hesap-kim" translate="no"></strong></p>
-        <p id="hesap-onay" class="nd-uyari" hidden><span>Hesabın onay bekliyor. Ayarların, listelerin ve çizimlerin şimdiden eşitlenir; veri paketi ve haber arşivi onaydan sonra iner. Onay için bu kodu programı sana veren kişiye gönder:</span> <strong id="hesap-kod" translate="no"></strong></p>
+        <p id="hesap-onay" class="nd-uyari" hidden><span>Hesabın onay bekliyor. Ayarların, listelerin, çizimlerin ve alarmların şimdiden eşitlenir; veri paketi ve haber arşivi onaydan sonra iner. Onay için bu kodu programı sana veren kişiye gönder:</span> <strong id="hesap-kod" translate="no"></strong></p>
         <div id="hesap-soru" hidden>
           <p class="nd-uyari">Hem bu bilgisayarda hem hesabında kayıtlı veri var. Hangisi kalsın? İki seçenekte de önce bu bilgisayardaki verinin yedeği alınır.</p>
           <p id="hesap-soru-baska" class="nd-uyari" hidden>Bu bilgisayardaki veri başka bir hesaba bağlıydı. Sana ait değilse "Hesaptakini al"ı seç.</p>
           <p id="hesap-soru-burada" class="soluk-not"></p>
           <p id="hesap-soru-hesapta" class="soluk-not"></p>
           <div class="ayar-dugmeler">
-            <button type="button" id="hesap-birlestir" class="dugme" title="İkisi de kalır; aynı ayar, liste ya da çizim iki yerde de varsa hesaptaki geçerli olur">İkisini birleştir</button>
-            <button type="button" id="hesap-hesaptaki" class="dugme" title="Bu bilgisayardaki ayarların, listelerin ve çizimlerin yerine hesaptakiler gelir">Hesaptakini al</button>
+            <button type="button" id="hesap-birlestir" class="dugme" title="İkisi de kalır; aynı ayar, liste, çizim ya da alarm iki yerde de varsa hesaptaki geçerli olur">İkisini birleştir</button>
+            <button type="button" id="hesap-hesaptaki" class="dugme" title="Bu bilgisayardaki ayarların, listelerin, çizimlerin ve alarmların yerine hesaptakiler gelir">Hesaptakini al</button>
           </div>
         </div>
         <div class="ayar-guncelleme">
@@ -1334,7 +1334,7 @@
           <button type="button" id="hesap-sil" class="dugme">Hesabımı sil…</button>
         </div>
         <div id="hesap-sil-onay" class="ayar-guncelleme" hidden>
-          <p class="nd-uyari">Hesabın ve buluttaki bütün verin kalıcı olarak silinir; geri alınamaz. Bu bilgisayardaki ayarların, listelerin ve çizimlerin kalır.</p>
+          <p class="nd-uyari">Hesabın ve buluttaki bütün verin kalıcı olarak silinir; geri alınamaz. Bu bilgisayardaki ayarların, listelerin, çizimlerin ve alarmların kalır.</p>
           <input id="hesap-sil-sifre" type="password" autocomplete="off" class="anahtar-kutusu" placeholder="Onay için şifren" aria-label="Onay için şifren">
           <div class="ayar-dugmeler">
             <button type="button" id="hesap-sil-evet" class="dugme tehlikeli">Evet, hesabımı sil</button>
@@ -1561,8 +1561,18 @@
           <option value="none">Yok say</option>
         </select>
       </label>
+      <label class="ayar-satiri genis">Kazanç vergisi (%)
+        <input id="varsayim-vergi" type="number" min="0" max="60" step="any" value="0">
+      </label>
+      <label class="ayar-satiri genis">Vergiden muaf pay (%)
+        <input id="varsayim-muaf" type="number" min="0" max="100" step="any" value="0">
+      </label>
+      <label class="ayar-satiri genis">Fon gideri (yıllık, %)
+        <input id="varsayim-fon" type="number" min="0" max="5" step="any" value="0">
+      </label>
     </fieldset>
     <p class="pencere-not">Gerçek emir gönderilmez; bunlar testin hesap varsayımlarıdır. Sinyal kapanışta oluşur; "ertesi gün açılışı" işlemi bir sonraki günün açılış fiyatından sayar. Ödünç maliyeti sadece açığa satışta düşülür. Nakit faizi açıkken endeks ve emtiada açığa satış vadeliyle yapılmış sayılır: teminat ve satış tutarı da faiz kazanır. Başka para birimi (TL, USD, EUR) seçilince sonuç her gün o günün kuruyla çevrilir; sinyaller yine yerel fiyattan hesaplanır. Karşılaştırma (sadece tek testte): al-tut, sembolün piyasasının endeksi (ölçüm parasına çevrilir) ya da ölçüm parasının politika faizi. Nakit faizi: pozisyonda olmayan para o para biriminin politika faizini kazanır ve Sharpe bu faizin üstündeki getiriyle ölçülür. Piyasaya göre maliyet her alım ve satımda: BIST hissesi 20, ABD 5, Almanya ve Japonya 10, Londra 35 (damga vergisi dahil), emtia ve endeks 5 bps. "Piyasa + hacim" seçilince az işlem gören hissede kayma artar: her gün önceki 60 günün oynaklığı ve dolar hacminden tahmin edilir (ör. günde 1 milyon $ işlem gören hissede ~40 bps, en çok 300). BIST hisselerinde açığa satış bireysel yatırımcıya fiilen kapalı sayılır; kısa pozisyon nakitte bekler. Tavan/taban: BIST hissesinde fiyat günün sınırında (bugün ±%10; 30.11.2015–12.03.2020 arası ±%20) kilitliyse o gün alım (tavanda) ya da satım (tabanda) yapılamaz, işlem ertesi güne kalır.</p>
+    <p class="pencere-not">Vergi ve fon gideri 0 iken kapalıdır. Şimdilik yalnız tek strateji testinde hesaplanır ve ana sonucu değiştirmez: vergi ve gider sonrası getiri sonucun notlarında yazar. Almanya için: vergi 26,375; hisse fonunda muaf pay 30.</p>
     <p id="varsayim-hata" class="pencere-hata" role="alert"></p>
     <div class="pencere-dugmeleri">
       <span class="bosluk"></span>

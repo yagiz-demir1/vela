@@ -224,20 +224,29 @@ def sync_in_background(pack_dir: str | Path | None = None) -> None:
     thread.start()
 
 
-def stored(symbol: str, pack_dir: str | Path | None = None) -> pd.DataFrame:
-    """Paketteki sembol (düzeltilmiş OHLCV + raw_close); paket ya da sembol yoksa boş. Aynı paket sürümü bellekte."""
+def stored(symbol: str, pack_dir: str | Path | None = None, since: int | None = None) -> pd.DataFrame:
+    """Paketteki sembol (düzeltilmiş OHLCV + raw_close); paket ya da sembol yoksa boş. Aynı paket sürümü bellekte.
+
+    `since`: sadece bu yıl ve sonrası (G-1081, `pack.read_symbol`); bütün geçmiş bellekteyse ondan kesilir."""
     pack_dir = Path(pack_dir or default_dir())
     try:
         stamp = (pack_dir / pack.MANIFEST).stat().st_mtime_ns
     except OSError:
         return pd.DataFrame()
-    key = (str(pack_dir), stamp, symbol)
+    whole = (str(pack_dir), stamp, symbol)
+    if since is not None:
+        years = pack.price_years(pack_dir)
+        since = since if years and since > years[0] else None  # paketin ilk yılı ya da öncesi: bütün geçmiş
+    key = whole if since is None else (*whole, since)
     with _MEMO_LOCK:
         if key in _MEMO:
             _MEMO.move_to_end(key)
             return _MEMO[key].copy()
+        if whole in _MEMO:
+            df = _MEMO[whole]
+            return df[df.index >= pd.Timestamp(year=since, month=1, day=1)].copy()
     try:
-        df = pack.read_symbol(pack_dir, symbol)
+        df = pack.read_symbol(pack_dir, symbol, since=since)
     except Exception:  # noqa: BLE001 (yarım ya da bozuk dosya: eski yol)
         return pd.DataFrame()
     with _MEMO_LOCK:
@@ -260,10 +269,20 @@ def pack_first(fetch: Callable[[str, str, str], pd.DataFrame], pack_dir: str | P
         from vela.data.loader import _normalize
 
         sync_in_background(pack_dir)
-        data = stored(ticker, pack_dir)
+        first, last = pd.Timestamp(start), pd.Timestamp(end)
+        # G-1081: son günler istenirken ("Şimdi güncelle", günlük yenileme) paketin 27 yılı değil, isteğin başladığı
+        # yıl ve sonrası okunur. Aşağıdaki kullanımlar (aralık, son gün, dikiş için son iki gün) en az üç günü olan
+        # böyle bir parçayla aynı sonucu verir. Üç gün yoksa (yılın ilk günleri) önceki yıl da, yine yoksa (işlemi
+        # durmuş ya da yeni girmiş sembol) bütün geçmiş okunur; 2000 öncesi istek ve yeniden ölçekleme (aşağıda) de
+        # bütün geçmişi ister.
+        recent = first >= pd.Timestamp(DEFAULT_START)
+        data = stored(ticker, pack_dir, since=first.year) if recent else stored(ticker, pack_dir)
+        if recent and len(data) < 3:
+            data = stored(ticker, pack_dir, since=first.year - 1)
+        if recent and len(data) < 3:
+            recent, data = False, stored(ticker, pack_dir)
         if data.empty:
             return fetch(ticker, start, end)
-        first, last = pd.Timestamp(start), pd.Timestamp(end)
         if first < pd.Timestamp(DEFAULT_START) and lacks_early_years(ticker, data.index[0]):
             # G-1033: paket henüz eski yılları taşımıyor. Hata yutulmaz: yutulsaydı önbellek o yılları "indirildi" sayardı.
             head = _normalize(fetch(ticker, start, data.index[0].strftime("%Y-%m-%d")))
@@ -294,6 +313,7 @@ def pack_first(fetch: Callable[[str, str, str], pd.DataFrame], pack_dir: str | P
                     return fresh
                 # G-990: Yahoo'nun eski günleri ve ham kapanışı paketteki düzeltilmiş hâliyle, yeni ölçekte kalır.
                 fresh = _normalize(fresh)
+                data = stored(ticker, pack_dir) if recent else data  # birleştirme paketin bütün geçmişini ister
                 joined = old_prices.splice(old_prices.fix_close(old_prices.fix_raw(fresh, data), data), data)
                 return joined[joined.index >= first]
         newer = tail[(tail.index > final) & (tail.index >= first) & (tail.index < last)]

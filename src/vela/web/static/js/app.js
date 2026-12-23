@@ -37,7 +37,7 @@ import { setupRegimes } from './regime.js';
 import { setupResearchPage } from './research.js';
 import { setupScannerPage } from './scanner.js';
 import { setupHistoryPage } from './history.js';
-import { setupAlarmsPage } from './alarms.js';
+import { setupAlarmsPage, reloadAlarms } from './alarms.js';
 import { setupMarketPage } from './market.js';
 import { setupHealthPage } from './health.js';
 import { setupExplorerPage } from './explorer.js';
@@ -115,6 +115,7 @@ const drawings = setupDrawings({
 // yenilenmeli, buna kullanıcı karar verir (yarım kalan işi kaybolmasın).
 function showArrived(items) {
   if (items.some(([kind]) => kind === 'liste')) reloadUserLists();
+  if (items.some(([kind]) => kind === 'alarm')) reloadAlarms();
   items.filter(([kind]) => kind === 'cizim').forEach(([, key]) => drawings.reload(key));
   const settings = items.filter(([kind]) => kind === 'ayar').map(([, key]) => key);
   if (settings.length) {
