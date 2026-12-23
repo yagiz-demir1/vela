@@ -210,9 +210,9 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
             clipped = {symbol: series.loc[start:end] for symbol, series in positions.items()}
             own = [symbol for symbol in closes.columns if symbol in positions]
             # G-1032: pay da al-tut da kolun o günkü üyelerine dağıtılır
-            open_to = members_only(closes[own], targets[index]["member"]).reindex(columns=closes.columns)
-            weights[index] = sleeve_weights(open_to, clipped)
-            benchmarks[index] = equal_weight(open_to)
+            member = targets[index]["member"]
+            weights[index] = sleeve_weights(members_only(closes[own], member, clipped).reindex(columns=closes.columns), clipped)
+            benchmarks[index] = equal_weight(members_only(closes[own], member).reindex(columns=closes.columns))
             alone = run(weights[index])
             bench = run(benchmarks[index])
             returns[index] = alone["returns"] - (cash_returns if cash_returns is not None else 0.0)

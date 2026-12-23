@@ -151,7 +151,8 @@ def test_weights_and_benchmark_follow_the_members_of_the_day():
               "GIREN": pd.DataFrame({"close": 100 * 2.0 ** np.arange(9)}, index=days),   # girmeden önce çok yükseldi
               "BATAN": pd.DataFrame({"close": [100.0, 90, 80]}, index=days[:3])}          # fiyatı bitti, sonra çıktı
     inside = {"A": np.ones(9, bool), "GIREN": days >= days[6], "BATAN": days < days[4]}
-    positions = {name: pd.Series(1.0, index=frame.index) for name, frame in frames.items()}
+    positions = {name: pd.Series(inside[name][:len(frame)].astype(float), index=frame.index)
+                 for name, frame in frames.items()}
     result = evaluate_candidate(frames, positions, 0.0, member=lambda name, dates: pd.Series(
         inside[name][days.get_indexer(dates)], index=dates))
     a, b = (frames[name]["close"].reindex(days).ffill().pct_change().fillna(0) for name in ("A", "BATAN"))
@@ -159,6 +160,31 @@ def test_weights_and_benchmark_follow_the_members_of_the_day():
     expected = pd.concat([(a + b)[1:5] / 2, a[5:7], (a + giren)[7:] / 2])
     assert result["benchmark"]["total_return"] == pytest.approx((1 + expected).prod() - 1)
     assert result["metrics"]["total_return"] == pytest.approx(result["benchmark"]["total_return"])
+    rows = {row["symbol"]: row for row in result["details"]["symbols"]}  # sembol satırı da sadece üyelik günlerini sayar
+    assert rows["GIREN"]["buy_hold"] == pytest.approx(rows["GIREN"]["strategy"]) == pytest.approx(3.0)
+    assert rows["GIREN"]["exposure"] == 1.0
+
+
+def test_stock_that_cannot_be_sold_on_the_exit_day_stays_until_it_is_sold():
+    """Tabanda kilitli günde endeksten çıkan hissenin zararı hesaptan silinmez (G-169 kuralı üyelikle de geçerli)."""
+    from vela.web.assumptions import Assumptions
+    from vela.web.portfolio_measure import evaluate_universe
+
+    days = pd.bdate_range("2020-01-01", periods=8)
+
+    def bars(close):
+        close = np.asarray(close, dtype=float)
+        return pd.DataFrame({"open": close * 1.02, "high": close * 1.03, "low": close, "close": close, "volume": 1e6},
+                            index=days)
+
+    frames = {"THYAO.IS": bars([100.0] * 8), "GARAN.IS": bars([100, 100, 100, 90, 81, 81, 81, 81])}  # 4. ve 5. gün taban
+    inside = {"THYAO.IS": np.ones(8, bool), "GARAN.IS": days < days[3]}  # ilk taban günü endeksten çıktı
+    result = evaluate_universe(
+        frames, {name: pd.Series(1.0, index=days) for name in frames}, 0.0,
+        Assumptions(limits="market"), lambda symbol: frames[symbol],
+        member=lambda name, dates: pd.Series(inside[name][days.get_indexer(dates)], index=dates))
+    assert result["metrics"]["total_return"] == pytest.approx(0.95 * 0.95 - 1)  # %10 düşüşlerin ikisinde de yarı pay
+    assert result["benchmark"]["total_return"] == pytest.approx(0.95 - 1)
 
 
 class OneIdea:
@@ -200,6 +226,9 @@ def test_research_on_an_index_list_uses_the_members_of_the_day(client):
 
 def test_universe_list_tells_which_lists_have_membership_history(client):
     since = {row["name"]: row["history_since"] for row in client.get("/api/research/universes").json()}
+    counts = {row["name"]: (row["count"], row["tested"]) for row in client.get("/api/research/universes").json()}
+    assert counts["BIST30"][1] == counts["BIST30"][0] + 1  # süre tahmini eski üyeyi de sayar
+    assert counts["Emtia"][0] == counts["Emtia"][1]
     assert since["DAX40"] == "2000-01-01" and since["SP500"] == "1996-01-02" and since["Emtia"] is None
 
 

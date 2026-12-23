@@ -26,12 +26,31 @@ COST_MULTIPLIER = 2
 Member = Callable[[str, pd.DatetimeIndex], pd.Series]
 
 
-def members_only(closes: pd.DataFrame, member: Member | None) -> pd.DataFrame:
-    """Ağırlıkların dağıtılacağı fiyatlar: üye olmadığı günlerde sembol yok sayılır (ne payda ne al-tut'ta)."""
+def members_only(closes: pd.DataFrame, member: Member | None,
+                 positions: dict[str, pd.Series] | None = None) -> pd.DataFrame:
+    """Ağırlıkların dağıtılacağı fiyatlar: üye olmadığı günlerde sembol yok sayılır (ne payda ne al-tut'ta).
+
+    `positions` (üyeliğe göre kesilmiş, sonra tavan/taban ve gecikme uygulanmış): endeksten çıktığı gün satılamayan
+    sembol satılana kadar sayılır; yoksa kilitli günde satılmış gibi görünürdü. Al-tut'ta verilmez."""
     if member is None:
         return closes
-    return closes.where(pd.DataFrame({symbol: np.asarray(member(symbol, closes.index), dtype=bool)
-                                      for symbol in closes.columns}, index=closes.index))
+    counted = {}
+    for symbol in closes.columns:
+        inside = np.asarray(member(symbol, closes.index), dtype=bool)
+        held = (positions or {}).get(symbol)
+        if held is not None and len(held):  # fiyatı biten sembolün son pozisyonu ileri taşınmaz
+            waiting = held.reindex(closes.index).ffill().fillna(0.0).to_numpy() != 0
+            inside = inside | (waiting & (closes.index <= held.index[-1]))
+        counted[symbol] = inside
+    return closes.where(pd.DataFrame(counted, index=closes.index))
+
+
+def buy_hold_return(close: pd.Series, inside: np.ndarray | None = None) -> float | None:
+    """Tek sembolde al-tut getirisi; `inside` (üyelik günleri) verilirse sadece üye olduğu günlerin getirisi (G-1032)."""
+    if inside is None:
+        return finite_or_none(float(close.iloc[-1] / close.iloc[0] - 1.0))
+    before = pd.Series(inside, index=close.index).shift(1, fill_value=False)
+    return finite_or_none(float((1.0 + close.pct_change().fillna(0.0).where(before, 0.0)).prod() - 1.0))
 
 
 def portfolio_weights(closes: pd.DataFrame, positions: dict[str, pd.Series]) -> pd.DataFrame:
@@ -81,9 +100,9 @@ def drawdown_episode(equity: pd.Series) -> dict | None:
             "days": int(equity.index.get_loc(trough) - equity.index.get_loc(peak))}
 
 
-def symbol_breakdown(closes: pd.DataFrame, positions: dict[str, pd.Series]) -> list[dict]:
+def symbol_breakdown(closes: pd.DataFrame, positions: dict[str, pd.Series], member: Member | None = None) -> list[dict]:
     """Sembol başına sonuç (tek başına, maliyet ve nakit faizi hariç): strateji ve al-tut getirisi, işlem, isabet, piyasada
-    kalma oranı ve pozisyonlu gün sayısı."""
+    kalma oranı ve pozisyonlu gün sayısı. `member`: al-tut ve kalma oranı sembolün endekste olduğu günlerde ölçülür."""
     rows = []
     for symbol in closes.columns:
         close = closes[symbol].dropna()
@@ -93,18 +112,20 @@ def symbol_breakdown(closes: pd.DataFrame, positions: dict[str, pd.Series]) -> l
         held = held.reindex(close.index).ffill().fillna(0.0)
         trades = trade_count(held)
         daily = held.shift(1).fillna(0.0) * close.pct_change().fillna(0.0)
+        inside = None if member is None else np.asarray(member(symbol, close.index), dtype=bool)
+        open_days = len(close) if inside is None else int((inside | (held != 0).to_numpy()).sum())
         rows.append({"symbol": symbol, "trades": trades,
                      "win_rate": finite_or_none(hit_rate(close, held)) if trades else None,
                      "strategy": finite_or_none(float((1.0 + daily).prod() - 1.0)),
-                     "buy_hold": finite_or_none(float(close.iloc[-1] / close.iloc[0] - 1.0)),
-                     "exposure": float((held != 0).mean()), "days_held": int((held != 0).sum())})
+                     "buy_hold": buy_hold_return(close, inside),
+                     "exposure": float((held != 0).sum() / open_days) if open_days else 0.0, "days_held": int((held != 0).sum())})
     return rows
 
 
 def report_details(closes: pd.DataFrame, weights: pd.DataFrame, positions: dict[str, pd.Series],
-                   strategy: pd.Series, benchmark: pd.Series) -> dict:
+                   strategy: pd.Series, benchmark: pd.Series, member: Member | None = None) -> dict:
     """Raporun ayrıntıları (G-770): yıllara göre getiri, en büyük düşüş, piyasada kalma, kazanan işlem oranı, semboller."""
-    symbols = symbol_breakdown(closes, positions)
+    symbols = symbol_breakdown(closes, positions, member)
     trades = sum(row["trades"] for row in symbols)
     wins = sum(row["win_rate"] * row["trades"] for row in symbols if row["win_rate"] is not None)
     return {
@@ -117,13 +138,14 @@ def report_details(closes: pd.DataFrame, weights: pd.DataFrame, positions: dict[
     }
 
 
-def daily_details(details: dict, closes: pd.DataFrame) -> dict:
+def daily_details(details: dict, closes: pd.DataFrame, member: Member | None = None) -> dict:
     """G-970: yarım günlük adımlarda çıkan ayrıntılar güne çevrilir; al-tut ilk kapanıştan sayılır."""
     symbols = []
     for row in details["symbols"]:
         close = closes[row["symbol"]].dropna()
         symbols.append({**row, "days_held": row["days_held"] / 2,
-                        "buy_hold": finite_or_none(float(close.iloc[-1] / close.iloc[0] - 1.0))})
+                        "buy_hold": buy_hold_return(close, None if member is None else np.asarray(
+                            member(row["symbol"], close.index), dtype=bool))})
     hold = details["avg_hold_days"]
     return {**details, "symbols": symbols, "avg_hold_days": hold / 2 if hold is not None else None}
 
@@ -150,11 +172,12 @@ def evaluate_candidate(
     `steps` (G-970): günü iki adıma bölünmüş fiyatlar (`sessions.half_days`); verilirse `positions` bu adımlardadır,
     strateji adımlarda ölçülür ve günlüğe indirilir, al-tut günlük kapanışlarda kalır. `cost` ayrıca maliyetsiz
     getiriyi taşır (`free_return`).
-    `member` (G-1032): endeks listesinde üyelik; ağırlık ve al-tut her gün sadece o günün üyelerine dağıtılır.
+    `member` (G-1032): endeks listesinde üyelik; ağırlık ve al-tut her gün sadece o günün üyelerine dağıtılır. `positions`
+    üyeliğe göre kesilmiş olmalıdır: üye değilken görülen pozisyon, kilitli günde satılamamış sayılır (`members_only`).
     """
     closes = align_closes({symbol: frames[symbol] for symbol in frames})
     traded = closes if steps is None else align_closes(steps)
-    weights = portfolio_weights(members_only(traded, member), positions)
+    weights = portfolio_weights(members_only(traded, member, positions), positions)
     held = equal_weight(members_only(closes, member))  # al-tut
 
     def strategy_run(cost, held: pd.DataFrame = weights) -> pd.DataFrame:
@@ -204,11 +227,11 @@ def evaluate_candidate(
     cost = {"cost_bps": shown, "double_cost_bps": shown_double,
             "excess": finite_or_none(metrics["total_return"] - bench["total_return"]),
             "excess_at_double": finite_or_none(strategy_double - benchmark_double)}
-    details = report_details(traded, weights, positions, strategy["equity"], benchmark["equity"])
+    details = report_details(traded, weights, positions, strategy["equity"], benchmark["equity"], member)
     if steps is not None:
         free = {symbol: 0.0 for symbol in closes.columns}
         cost["free_return"] = finite_or_none(equity_metrics(strategy_run(free)["equity"])["total_return"])
-        details = daily_details(details, closes)
+        details = daily_details(details, closes, member)
 
     curves = {"equity": weekly_points(strategy["equity"]), "benchmark_equity": weekly_points(benchmark["equity"])}
     if cash_returns is not None:  # ilk günün faizi motorda sayılmaz (işlem o günün kapanışında başlar)

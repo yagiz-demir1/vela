@@ -167,7 +167,7 @@ export function createSymbolPicker(prefix, onChange = () => {}) {
     for (const universe of universes) {
       const option = element('option', '', `${universe.name} (${universe.count})`);
       option.value = universe.name;
-      option.dataset.sayi = String(universe.count);
+      option.dataset.sayi = String(universe.tested ?? universe.count); // G-1032: eski üyeler de teste girer
       if (universe.stocks) option.dataset.hisse = '1';
       if (universe.history_since) option.dataset.gecmis = universe.history_since;
       lists.append(option);

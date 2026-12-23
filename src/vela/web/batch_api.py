@@ -213,7 +213,7 @@ def portfolio_summary(body: StrategyBatch, done: _Measured, positions: dict[str,
         def portfolio_equity(weights: pd.DataFrame) -> pd.Series:
             return run_portfolio(closes, weights, cost_bps=costs, cash_returns=cash_returns)["equity"]
 
-        weights = portfolio_weights(members_only(closes, member), portfolio_positions)
+        weights = portfolio_weights(members_only(closes, member, portfolio_positions), portfolio_positions)
         _, _, halted = limit_drawdown(weights, portfolio_equity, body.risk)
         if halted is not None:
             portfolio_positions = {symbol: series.where(series.index < halted, 0.0)

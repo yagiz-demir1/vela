@@ -30,7 +30,8 @@ from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
 import vela.ui.watchlists as watchlists
-from vela.data.membership import HISTORY_START
+from vela.data import yahoo_errors
+from vela.data.membership import HISTORY_START, load_events
 from vela.data.symbols import load_symbols
 from vela.engine.sessions import TIMINGS
 from vela.research import param_grid, store
@@ -46,7 +47,7 @@ from vela.strategies.sandbox import run_strategy_code_many
 from vela.ui.saved_strategies import MAX_CODE
 from vela.web.assumptions import Assumptions, describe_for_model, usd_window
 from vela.web.portfolio_measure import evaluate_universe, portfolio_cash
-from vela.web.universe import final_boundary, member_notes, session_universe, universe
+from vela.web.universe import LIMIT_WAIT_SECONDS, final_boundary, member_notes, session_universe, universe
 
 ABANDONED_AFTER = timedelta(minutes=15)  # G-906: bu süredir ilerlemeyen ve burada çalışmayan oturum yarım kalmıştır
 MAX_PICKED = 50  # G-570: elle seçilen en fazla sembol
@@ -119,7 +120,8 @@ class ResearchStart(BaseModel):
 
 def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame], results_db: str,
                              check_own_page: Callable[[Request], None], proposer_factory=None,
-                             runner: Callable | None = None) -> None:
+                             runner: Callable | None = None,
+                             prefetch: Callable[[list[str]], None] = lambda symbols: None) -> None:
     """Araştırma yollarını uygulamaya ekler.
 
     read_daily(sembol): grafiğin gördüğü günlük mumlar (saat dilimsiz tarih indeksi); hata → istisna.
@@ -153,6 +155,8 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
 
     def load_frames(symbols: list[str], session_id: int | None = None) -> tuple[dict, list[str]]:
         frames, failed = {}, []
+        with yahoo_errors.patient(LIMIT_WAIT_SECONDS):  # G-1032: sınıra takılan eski üyeler sessizce düşmesin
+            prefetch(list(symbols))
         for number, symbol in enumerate(symbols, 1):
             if session_id is not None:
                 store.update_session(results_db, session_id, "calisiyor", f"Veri yükleniyor ({number}/{len(symbols)})")
@@ -264,13 +268,14 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
         table = load_symbols()
         names = dict(zip(table["symbol"], table["name"]))
         stock = set(table.loc[table["asset_class"] == "hisse", "symbol"])
-        result = []
-        for name, symbols in watchlists.load_watchlists().items():
+        result, lists, events = [], watchlists.load_watchlists(), load_events()
+        for name, symbols in lists.items():
             index = LIST_INDEX.get(name) if LIST_INDEX.get(name) in names else None
             result.append({"name": name, "count": len(symbols), "index": index,
                            "index_name": names.get(index) if index else None,
                            "stocks": bool(symbols) and all(s in stock for s in symbols),
-                           "history_since": HISTORY_START.get(name)})  # G-1032: o günkü üyelerle ölçülebilen liste
+                           "history_since": HISTORY_START.get(name),  # G-1032: o günkü üyelerle ölçülebilen liste
+                           "tested": len(universe(name, lists, events).symbols) if symbols else 0})  # eski üyelerle
         return result
 
     @app.post("/api/research/params")
