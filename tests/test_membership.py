@@ -207,7 +207,8 @@ def research_on(client, name):
     raise AssertionError("Araştırma bitmedi")
 
 
-def test_research_on_an_index_list_uses_the_members_of_the_day(client):
+def test_research_on_an_index_list_uses_the_members_of_the_day(client, monkeypatch):
+    monkeypatch.delitem(membership.HISTORY_START, "BIST30")  # geçmişi olmayan liste gibi: uyarı da beklenir (G-995)
     data = research_on(client, "BIST30")
     session, result = data["session"], data["candidates"][0]["result"]
     assert session["former"] == ["BINHO.IS"] and "BINHO.IS" not in session["universe"]  # keşif listesi bugünkü üyeler
