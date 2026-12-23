@@ -6601,6 +6601,22 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Kapsam dışı:** İleri test karnesi (`/api/karne`, `/api/forward`), ilişki istatistiği yolları.
 
+## [x] G-995: BIST 30 ve BIST 100'ün geçmiş üyeleri (Yağız 22.12)
+
+**Hedef:** BIST testleri bugünkü üyelerle yapılıyordu; endeksten düşen ve kapanan şirketler yoktu. Eşit ağırlıkta bugünkü liste, o günkü üyelere göre yılda ~7 puan fazla gösteriyordu.
+
+**Bitme şartı (test):** `tests/test_membership.py`, `tests/test_old_prices.py`, `tests/test_kap.py`, `tests/test_finansal_gece.py`
+- 2000-04'ten beri her ayın başında BIST 30'da 30, BIST 100'de 100 üye vardır; bilinen değişiklikler (Enerjisa, MLP Sağlık) KAP'taki gününde olur
+- Eski üyelerin hepsi katalogdadır (İttifak Holding hariç: fiyatı yok); borsadan çıkmış 42 hisse Yahoo'ya, KAP'a ve bilanço kaynağına sorulmaz, fiyatı İş Yatırım geçmişinden gelir
+- 2017-07-01'den önce başlayan test, üyeliğin tahmin olduğunu söyler
+- Eski üyeler ilişki istatistiğinin hizalanmış tablosuna girmez
+
+**Dokunulacak dosyalar:** `veri/endeks_degisiklikleri.csv`, `veri/semboller.csv`, `veri/semboller_kaynak.md`, `src/vela/data/membership.py`, `src/vela/data/symbols.py`, `src/vela/data/old_prices.py`, `src/vela/data/nightly.py`, `src/vela/data/pack_sync.py`, `src/vela/data/kap.py`, `src/vela/data/finansal_gece.py`, `src/vela/web/universe.py`, `src/vela/web/static/i18n/*.json`, `.github/kontrol/sembol_kontrol.py`, testler, `src/vela/causal/sectors.py` (davranış aynı kalsın diye)
+
+**Kapsam dışı:** İlişki istatistiği; MDAX, NASDAQ-100, FTSE ve Nikkei'nin geçmişi; eski üyelerin bilançolarının gece hazırlanması (program istenince indirir).
+
+**Örnek girdi → çıktı:** BIST 100 eşit ağırlık 2006–2026: bugünkü üyeler yılda %29,8 → o günkü üyeler %22,3 (XU100 %17,1, temettüsüz).
+
 ## [x] G-1002: Finansal oranların dönem özetleri bellekte (6. sadeleştirme ve hız turu, 3. parça)
 
 **Hedef:** Puanlama, faktör testi ve toplu test, hisse başına dönem özetlerini her istekte baştan hesaplamaz; sonuç değişmez.

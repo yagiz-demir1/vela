@@ -60,12 +60,12 @@ def test_former_members_are_those_whose_last_change_is_exit(tmp_path):
 
 def test_note_mentions_bias_before_recording_start(tmp_path):
     path = write_events(tmp_path / "e.csv", [])
-    note = membership.survivorship_note("BIST30", pd.Timestamp("2015-01-01"), path=path)
+    note = membership.survivorship_note("MDAX", pd.Timestamp("2015-01-01"), path=path)
     assert "hayatta kalma" in note and membership.RECORDING_START in note
     # G-360: uyarı ölçülen sapmayı söyler (S&P 500, 2006–2025: bugünkü üyeler yılda ~5–7 puan fazla gösterdi)
     assert "S&P 500" in note and "5–7 puan" in note and "Sharpe" in note
     assert membership.survivorship_note("Benim listem", pd.Timestamp("2015-01-01"), path=path) is None
-    assert membership.survivorship_note("BIST30", pd.Timestamp(membership.RECORDING_START), path=path) is None
+    assert membership.survivorship_note("MDAX", pd.Timestamp(membership.RECORDING_START), path=path) is None
 
 
 def test_repository_file_exists_and_is_valid():
@@ -123,10 +123,9 @@ def test_batch_uses_point_in_time_members(client):
     # GARAN 2018'den önce pozisyonsuz
     close = frame("GARAN.IS")["close"]
     assert rows["GARAN.IS"]["total_return"] == pytest.approx(close.iloc[-1] / close.loc["2018-01-02"] - 1, rel=1e-9)
-    assert any("hayatta kalma" in note for note in result["notes"])
     assert any("eski üye" in note for note in result["notes"])
-    # G-360: sayfa uyarıyı belirgin kutuda göstersin diye ayrıca döner
-    assert "hayatta kalma" in result["survivorship"] and result["survivorship"] in result["notes"]
+    # G-360: sayfa uyarıyı belirgin kutuda göstersin diye ayrıca döner; G-995: 2017 öncesi üyelik tahmindir
+    assert "tahmin" in result["survivorship"] and result["survivorship"] in result["notes"]
 
 
 def test_user_list_has_no_membership_rule(client, tmp_path, monkeypatch):
@@ -208,7 +207,8 @@ def research_on(client, name):
     raise AssertionError("Araştırma bitmedi")
 
 
-def test_research_on_an_index_list_uses_the_members_of_the_day(client):
+def test_research_on_an_index_list_uses_the_members_of_the_day(client, monkeypatch):
+    monkeypatch.delitem(membership.HISTORY_START, "BIST30")  # geçmişi olmayan liste gibi: uyarı da beklenir (G-995)
     data = research_on(client, "BIST30")
     session, result = data["session"], data["candidates"][0]["result"]
     assert session["former"] == ["BINHO.IS"] and "BINHO.IS" not in session["universe"]  # keşif listesi bugünkü üyeler
@@ -268,7 +268,7 @@ def test_lists_with_loaded_history_need_no_bias_note_after_history_start(tmp_pat
     assert membership.survivorship_note("DAX40", pd.Timestamp("2005-01-03"), path=path) is None
     note = membership.survivorship_note("DAX40", pd.Timestamp("1995-01-02"), path=path)
     assert "2000-01-01" in note and "hayatta kalma" in note  # geçmişten önce başlayan test yine uyarılır
-    assert "2026-12-07" in membership.survivorship_note("BIST30", pd.Timestamp("2005-01-03"), path=path)
+    assert "2026-12-07" in membership.survivorship_note("MDAX", pd.Timestamp("2005-01-03"), path=path)
 
 
 def test_former_members_since_and_missing_note(tmp_path):
@@ -282,7 +282,7 @@ def test_former_members_since_and_missing_note(tmp_path):
     note = membership.missing_former_note("SP500", ["GONE2"])
     assert "1 eski üyenin fiyatı bulunamadı (GONE2)" in note and "iyimser" in note
     assert membership.missing_former_note("SP500", []) is None
-    assert membership.missing_former_note("BIST30", ["X.IS"]) is None  # geçmişi yüklenmemiş liste: ilk not yeter
+    assert membership.missing_former_note("MDAX", ["X.DE"]) is None  # geçmişi yüklenmemiş liste: ilk not yeter
 
 
 def _counts(index: str, days: list[str], events, catalog) -> dict[str, int]:
@@ -338,3 +338,69 @@ def test_renamed_company_is_a_member_under_its_new_code():
     dates = pd.DatetimeIndex(["2015-01-02", "2023-01-03"])
     assert membership.member_mask("SP500", "META", dates, current=True, events=events).tolist() == [True, True]
     assert "FB" not in membership.former_members("SP500", events=events)
+
+
+# --- G-995: BIST 30 ve BIST 100'ün geçmiş üyeleri ------------------------------------------------------------
+
+
+@pytest.mark.parametrize("index, size", [("BIST30", 30), ("BIST100", 100)])
+def test_bist_history_always_has_the_full_number_of_members(index, size):
+    from vela.data.symbols import load_symbols
+
+    days = [str(day.date()) for day in pd.date_range("2000-01-01", "2026-12-10", freq="MS")] + ["2026-12-10"]
+    counts = _counts(index, days, membership.load_events(), load_symbols())
+    assert set(counts.values()) == {size}, {day: n for day, n in counts.items() if n != size}
+
+
+@pytest.mark.parametrize("index, symbol, day, member", [
+    ("BIST100", "ENJSA.IS", "2018-02-13", False),  # KAP 658736: Enerjisa 14.02.2018'de girdi, CarrefourSA çıktı
+    ("BIST100", "ENJSA.IS", "2018-02-14", True),
+    ("BIST100", "CRFSA.IS", "2018-02-13", True),
+    ("BIST100", "CRFSA.IS", "2018-02-14", False),
+    ("BIST30", "SKBNK.IS", "2018-02-13", True),
+    ("BIST30", "SKBNK.IS", "2018-02-14", False),
+    ("BIST30", "ECILC.IS", "2018-02-19", False),  # KAP 659515: MLP Sağlık girdi
+    ("BIST100", "ASYAB.IS", "2010-06-01", True),  # Bank Asya: üyeyken değeri düştü, sonra kapandı
+    ("BIST100", "ASYAB.IS", "2026-06-01", False),
+])
+def test_bist_history_has_known_changes(index, symbol, day, member):
+    from vela.data.symbols import load_symbols
+
+    row = load_symbols().set_index("symbol").loc[symbol]
+    assert membership.member_mask(index, symbol, [day], current=index in list(row["indices"])).tolist() == [member]
+
+
+def test_former_bist_members_have_a_price_source():
+    from vela.data.symbols import DELISTED_BIST, load_symbols
+
+    known = set(load_symbols()["symbol"])
+    events = membership.load_events()
+    missing = {s for i in ("BIST30", "BIST100") for s in membership.former_members(i, events=events)} - known
+    assert missing == {"ITTFH.IS"}  # İttifak Holding: hiçbir ücretsiz kaynakta fiyatı yok
+    assert DELISTED_BIST <= known
+    traded = {s for i in ("BIST30", "BIST100") for s in membership.former_members(i, events=events)}
+    assert DELISTED_BIST <= traded  # hiçbiri bugün üye değil
+
+
+def test_note_says_that_early_bist_membership_is_an_estimate(tmp_path):
+    path = write_events(tmp_path / "e.csv", [])
+    for index in ("BIST30", "BIST100"):
+        assert membership.survivorship_note(index, pd.Timestamp("2005-01-03"), path=path) is None
+        assert "2000-01-01" in membership.survivorship_note(index, pd.Timestamp("1999-12-30"), path=path)
+        note = membership.estimate_note(index, pd.Timestamp("2017-06-30", tz="Europe/Istanbul"))
+        assert "tahmin" in note and "2017-07-01" in note
+        assert membership.estimate_note(index, pd.Timestamp("2017-07-01")) is None
+    assert membership.estimate_note("DAX40", pd.Timestamp("2001-01-02")) is None
+    assert "tahmin" in membership.estimate_note("BIST100", pd.Timestamp("2000-01-04"))  # fiyatların ilk günü
+    assert membership.estimate_note("BIST100", pd.Timestamp("1999-12-30")) is None  # öncesini öteki not söyler
+
+
+def test_survivorship_text_joins_estimate_and_missing_members(tmp_path):
+    from vela.web.universe import survivorship_text
+
+    events = membership.load_events(write_events(tmp_path / "e.csv", ["2019-07-01,BIST100,ITTFH.IS,cikis"]))
+    text = survivorship_text("BIST100", pd.Timestamp("2010-01-04"), events, tested=set(), current=set())
+    assert "tahmin" in text and "1 eski üyenin fiyatı bulunamadı (ITTFH.IS)" in text
+    text = survivorship_text("BIST100", pd.Timestamp("2018-01-02"), events, tested=set(), current=set())
+    assert "tahmin" not in text and "ITTFH.IS" in text
+    assert survivorship_text("BIST100", pd.Timestamp("2020-01-02"), events, tested=set(), current=set()) is None

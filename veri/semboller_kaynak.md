@@ -73,7 +73,12 @@ GitHub'ın sunucusundan okundu. Adlar ve sektörler sonra elle düzeltildi.
   (`loader.FIRST_DAY`). 2013'ten beri fiyatı olmayan tek gerçek üye eski Linde AG'dir (2018-10-31'e kadar); 2012 ve
   öncesinde MAN, Postbank, Hypo Real Estate, Altana, Schering, Epcos, HypoVereinsbank, Degussa, Dresdner Bank,
   Mannesmann, VIAG ve Veba eksik.
-- Hayatta kalma yanılgısının ölçümü: `KARARLAR.md` (2026-12-11).
+- BIST 30 ve BIST 100'ün geçmişi (G-995, 23.12.2026): 2017-07-01'den beri Borsa İstanbul'un KAP duyuruları; 2000-04 ile
+  2017-06 arası tahmin (yöntem ve isabet: `KARARLAR.md`). Eski üyelerin satırları etiketsizdir; ad ve sektör KAP'tan,
+  borsadan çıkmış 42 hissede (`symbols.DELISTED_BIST`) elle yazıldı. Kod değişiklikleri yeni kodla tutulur (KOZAL → TRALT,
+  KOZAA → TRMET, IPEKE → TRENJ, YAZIC → AGHOL, GUSGR → TURSG, KERVT → BESLR, DGKLB → DGNMO, EFORC → EFOR). İttifak
+  Holding'in (`ITTFH.IS`) fiyatı bulunamadı.
+- Hayatta kalma yanılgısının ölçümü: `KARARLAR.md` (2026-12-11; BIST: 2026-12-23).
 
 ## Endeksler, emtialar, dövizler
 
@@ -111,8 +116,8 @@ varsa `altyapi/endeks-…` dalında öneri açar (kendiliğinden birleştirilmez
   değişmez. Tutmazsa dosyalar değişmez, iş akışı kırmızı olur.
 - Sektör eşleme tablosunda olmayan sektör "Diğer" yazılır; öneride belirtilir, incelemede düzeltilir. Eşleme kaba
   olabilir (29.11 denemesi: BIST 29/30, DAX 35/40, NASDAQ 56/101 elle yazılanla aynı); incelemede bakılır.
-- BIST 30'dan çıkan pay listeden silinmez, BIST 100 etiketiyle kalır; BIST 100'den de çıkarsa satırı silinir.
-  Diğer listelerden çıkan hissenin başka etiketi yoksa satırı silinir (ör. NASDAQ-100'den çıkıp S&P 100'de kalan kalır).
+- BIST 30'dan çıkan pay listeden silinmez, BIST 100 etiketiyle kalır; BIST 100'den de çıkarsa satırı
+  etiketsiz kalır (07.12'den beri; geçmiş testlerde üye olduğu günlerde kullanılır). Diğer listelerde de böyledir.
 - Yeni bir liste ilk kez doldurulurken "üçte bir" kuralı uygulanmaz (liste henüz kurulu değildir).
 
 Aşağıdaki bölümü betik yazar; elle değiştirilmez.

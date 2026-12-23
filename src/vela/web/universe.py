@@ -168,12 +168,14 @@ def load_development(read: Callable[[str], pd.DataFrame], symbols: list[str],
 
 def survivorship_text(index: str, since: pd.Timestamp, events: pd.DataFrame | None, tested, current: set[str]) -> str | None:
     """Endeks listesinin hayatta kalma notu: üyelik geçmişi `since`'ten başlamıyorsa onu söyler; başlıyorsa fiyatı
-    bulunamayan (teste giremeyen) eski üyeleri sayar (G-362). İkisi de yoksa None."""
+    bulunamayan (teste giremeyen) eski üyeleri sayar (G-362); üyeliğin bir kısmı tahminse onu da söyler (G-995).
+    Hiçbiri yoksa None."""
     text = membership.survivorship_note(index, since)
     if text is None:
         missing = [symbol for symbol in membership.former_members(index, events=events, since=since)
                    if symbol not in tested and symbol not in current]
-        text = membership.missing_former_note(index, missing)
+        notes = [membership.estimate_note(index, since), membership.missing_former_note(index, missing)]
+        text = " ".join(note for note in notes if note) or None
     return text
 
 

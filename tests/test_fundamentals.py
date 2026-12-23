@@ -894,3 +894,14 @@ def test_isyatirim_cache_from_old_version_is_refreshed(tmp_path, monkeypatch):
     path.write_text(json.dumps(old), encoding="utf-8")
     fundamentals.get_financials("THYAO.IS", cache_dir=tmp_path)
     assert len(calls) == 2
+
+
+def test_former_index_members_are_not_peers():
+    """G-995: endeksten çıkmış BIST hisseleri geçmişe dönük test içindir; bugünkü hisselerin sektörüne karışmaz."""
+    from vela.data.symbols import DELISTED_BIST, former_bist, load_symbols
+
+    former = former_bist(load_symbols())
+    assert DELISTED_BIST < former
+    for symbol in ("CIMSA.IS", "AKBNK.IS", "BIMAS.IS"):  # çimento, banka, perakende: eski üyesi olan sektörler
+        peers = fundamentals.peer_symbols(symbol, limit=100)
+        assert peers and not former & set(peers)

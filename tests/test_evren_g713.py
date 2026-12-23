@@ -93,9 +93,9 @@ def test_survivorship_text_counts_former_members_without_prices(monkeypatch):
     monkeypatch.setattr(membership, "former_members", lambda index, events, since: ["ESKI1", "ESKI2", "BUGUN"])
     monkeypatch.setattr(membership, "missing_former_note", lambda index, missing: f"{index}: {missing}")
     since = pd.Timestamp("2015-01-01")
-    assert universe_module.survivorship_text("BIST30", since, None, {"ESKI1": 1}, {"BUGUN"}) == "BIST30: ['ESKI2']"
+    assert universe_module.survivorship_text("MDAX", since, None, {"ESKI1": 1}, {"BUGUN"}) == "MDAX: ['ESKI2']"
     monkeypatch.setattr(membership, "survivorship_note", lambda index, since: "geçmiş eksik")
-    assert universe_module.survivorship_text("BIST30", since, None, {}, set()) == "geçmiş eksik"
+    assert universe_module.survivorship_text("MDAX", since, None, {}, set()) == "geçmiş eksik"
 
 
 @pytest.mark.parametrize("looked, found", [(None, False), ({}, False), ({"A": [], "B": []}, False),

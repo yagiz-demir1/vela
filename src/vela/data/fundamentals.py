@@ -21,7 +21,7 @@ from typing import Any, Callable
 
 import pandas as pd
 
-from vela.data.symbols import get_symbol, load_symbols
+from vela.data.symbols import former_bist, get_symbol, load_symbols
 from vela.data.atomic import atomic_write_text
 from vela.data.filenames import safe_stem
 from vela.data.financial_items import ITEMS as DETAIL_ITEMS
@@ -886,7 +886,7 @@ def peer_symbols(symbol: str, limit: int = PEER_LIMIT, symbols_path: str | Path 
     market = MARKET_OF_GROUP.get(row["group"], row["group"])
     markets = table["group"].map(lambda g: MARKET_OF_GROUP.get(g, g))
     same = table[(markets == market) & (table["sector"] == row["sector"]) & (table["asset_class"] == "hisse")
-                 & (table["symbol"] != symbol)]
+                 & (table["symbol"] != symbol) & ~table["symbol"].isin(former_bist(table))]
     return same["symbol"].head(limit).tolist()
 
 

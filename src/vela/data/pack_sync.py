@@ -35,6 +35,7 @@ import pandas as pd
 from vela.data import old_prices, pack, private_repo
 from vela.data.atomic import atomic_write_text, atomic_write_with
 from vela.data.history import DEFAULT_START, lacks_early_years
+from vela.data.symbols import is_delisted
 
 RELEASE_URL = "https://api.github.com/repos/yagiz-demir1/vela-veri/releases/tags/veri-paketi"
 CHECK_HOURS = 12
@@ -271,7 +272,7 @@ def pack_first(fetch: Callable[[str, str, str], pd.DataFrame], pack_dir: str | P
             data = pd.concat([head[head.index < data.index[0]], data])
         part = data[(data.index >= first) & (data.index < last)]
         final = data.index[-1]
-        if last <= final + pd.Timedelta(days=1):
+        if last <= final + pd.Timedelta(days=1) or is_delisted(ticker):
             return part
         try:
             tail = _normalize(fetch(ticker, final.strftime("%Y-%m-%d"), end))
