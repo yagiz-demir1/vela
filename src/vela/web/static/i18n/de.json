@@ -1,5 +1,7 @@
 {
   "exact": {
+    "Veri 1987'den başlar; Ekim 1993'e kadar sadece kapanış fiyatı var.": "Die Daten beginnen 1987; bis Oktober 1993 gibt es nur Schlusskurse.",
+    "Veri 1985'ten başlar; 2000'e kadar açılış fiyatı güvenilir değil.": "Die Daten beginnen 1985; Eröffnungskurse sind bis 2000 nicht verlässlich.",
     "En iyi 5 işlem olmadan getiri": "Rendite ohne die 5 besten Trades",
     "En iyi ayar": "Beste Einstellung",
     "Bütün ayarların ortalaması": "Durchschnitt aller Einstellungen",

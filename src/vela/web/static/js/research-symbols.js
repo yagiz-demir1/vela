@@ -21,6 +21,11 @@ const ASSET_TYPE = '__tur__:'; // G-806: varlık türü sepeti (ör. `__tur__:va
 const STOCK_NOTE = 'Liste bugünkü üyelerden oluşur: geçmişte endekste olmayıp sonradan yükselip giren şirketler '
   + '(ör. NVDA) baştan sepette sayılır. Fikirler de al-tut da bu yüzden iyimser çıkar; tarafsız karşılaştırma için '
   + 'varlık türünü ya da endeksin kendisini seç.';
+// G-1033: 2000 öncesi verisi olan endeksler (`vela.data.history`)
+const EARLY_NOTES = {
+  '^GDAXI': "Veri 1987'den başlar; Ekim 1993'e kadar sadece kapanış fiyatı var.",
+  '^NDX': "Veri 1985'ten başlar; 2000'e kadar açılış fiyatı güvenilir değil.",
+};
 const PERFORMANCE_INDEXES = new Set(['^GDAXI', '^MDAXI']); // temettü dahil hesaplanan endeksler
 const ASSET_NOTES = {
   endeksler: 'Sepet sabittir (sonradan yükseleni seçme yanılgısı yok); her endeks eşit ağırlıklı, al-tut aynı '
@@ -142,7 +147,8 @@ export function createSymbolPicker(prefix, onChange = () => {}) {
       text = STOCK_NOTE;
     }
     note.hidden = !text;
-    note.textContent = text;
+    const early = select.value.startsWith(ON_INDEX) ? EARLY_NOTES[option.dataset.endeks] : null;
+    note.replaceChildren(text, ...(early ? [' ', element('span', '', early)] : []));
   }
 
   /** Evren kutusunu doldurur (bir kez) ve kayıtlı seçimi geri yükler. */

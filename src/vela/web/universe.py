@@ -20,9 +20,11 @@ from fastapi import HTTPException
 import vela.ui.watchlists as watchlists
 from vela.data import yahoo_errors
 from vela.data import membership
+from vela.data.history import shared_history
 from vela.data.symbols import get_symbol
 from vela.research.evaluate import Member
 from vela.validation.holdout import holdout_start
+from vela.web.assumptions import native_currency
 
 
 FINAL_YEARS = 2
@@ -131,7 +133,8 @@ class Development:
 
 
 def load_development(read: Callable[[str], pd.DataFrame], symbols: list[str],
-                     prefetch: Callable[[list[str]], None], empty_message: str, workers: int = 1) -> Development:
+                     prefetch: Callable[[list[str]], None], empty_message: str, workers: int = 1,
+                     currency: str = "local") -> Development:
     """Sembolleri okur (eskimişler önce aynı anda indirilir) ve geliştirme dönemine kırpar. Hiçbiri okunamazsa 502."""
     with yahoo_errors.patient(LIMIT_WAIT_SECONDS):  # G-915: sınıra takılan semboller testten düşmesin
         prefetch(list(symbols))
@@ -150,6 +153,7 @@ def load_development(read: Callable[[str], pd.DataFrame], symbols: list[str],
             frames[symbol] = frame
     if not frames:
         raise HTTPException(502, empty_message)
+    frames = shared_history(frames, native_currency(frames, currency))  # G-1033
     boundary = final_boundary(frames)
     development, late = {}, {}
     for symbol, frame in frames.items():

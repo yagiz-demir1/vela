@@ -188,5 +188,6 @@ def test_repository_history_files_end_before_the_main_files_start():
         main, long = load_rates(currency, _REPO_RATES_DIR), load_history(currency, _REPO_RATES_DIR)
         old = long[long.index < main.index[0]]
         assert len(old) >= 30 and long.index.is_monotonic_increasing and long.index.is_unique
-        assert old.index[0] >= pd.Timestamp("1999-01-01")
+        assert old.index[0] >= pd.Timestamp({"TRY": "1999-01-01"}.get(currency, "1985-09-01"))  # G-1033: 2000 öncesi endeksler
+        assert (old.index >= "1999-01-01").sum() >= 30
         assert long[main.index].equals(main)

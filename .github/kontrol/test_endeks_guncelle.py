@@ -15,7 +15,7 @@ import endeks_guncelle as eg
 
 HERE = Path(__file__).resolve().parent
 PAGES = HERE / "ornek_sayfalar"
-REPO = HERE.parents[1]
+LISTS = PAGES / "veri"  # sayfalarla aynı günün listeleri: gerçek liste değişince testler düşmesin (G-1060)
 TODAY = "2026-12-21"
 
 
@@ -63,10 +63,10 @@ class FakeWeb:
 
 @pytest.fixture
 def repo(tmp_path):
-    """Gerçek `semboller.csv` ve `semboller_kaynak.md`'nin kopyası."""
+    """Kaydedilmiş sayfalarla aynı günün `veri/` listelerinin kopyası (gerçek listeler değişebilir)."""
     (tmp_path / "veri").mkdir()
     for name in ("semboller.csv", "semboller_kaynak.md", "endeks_degisiklikleri.csv"):
-        shutil.copy(REPO / "veri" / name, tmp_path / "veri" / name)
+        shutil.copy(LISTS / name, tmp_path / "veri" / name)
     return tmp_path
 
 
@@ -228,7 +228,7 @@ def test_dax_sector_from_wikipedia_and_unknown_sector_is_diger(repo):
     other = repo.parent / "ikinci"
     (other / "veri").mkdir(parents=True)
     for name in ("semboller.csv", "semboller_kaynak.md"):
-        shutil.copy(REPO / "veri" / name, other / "veri" / name)
+        shutil.copy(LISTS / name, other / "veri" / name)
     assert eg.update(other, FakeWeb(pages), TODAY).ok
     assert rows(other)["NEU.DE"]["sector"] == "İnşaat"  # Wikipedia'daki "Bau"
 
