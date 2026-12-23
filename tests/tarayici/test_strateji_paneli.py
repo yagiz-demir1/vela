@@ -588,3 +588,7 @@ def test_tax_and_fund_cost_are_off_by_default_and_reported_when_set(app):
     app.page.fill("#varsayim-vergi", "80")  # sınırın dışı: pencere kapanmaz
     app.page.click("#varsayim-tamam")
     assert "Vergi oranı" in app.page.inner_text("#varsayim-hata")
+    app.page.fill("#varsayim-vergi", "")
+    app.page.locator("#varsayim-vergi").press_sequentially("1e")  # okunamayan yazı 0 sayılıp vergi sessizce kapanmaz
+    app.page.click("#varsayim-tamam")
+    assert app.page.is_visible("#varsayim-penceresi") and "Vergi oranı" in app.page.inner_text("#varsayim-hata")

@@ -349,7 +349,12 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
         if deposit:  # risksiz getirinin kendi faizine göre Sharpe'ı 0 (ham hâli neredeyse sıfır oynaklıkla 15–20 çıkar)
             bench["sharpe"] = 0.0
         # G-1100: vergi ve fon gideri sonrası getiri ana sonucun yanına yazılır (kapalıysa None).
-        net = after_costs(body.tax, equity, positions, benchmark, benchmark_invested=not deposit)
+        at_open = not by_steps and options.get("execution") == "next_open"
+        if by_steps:  # her adım ayrı: aynı gün alınıp satılan pozisyonun kazancı o gün gerçekleşir; ilk kapanıştan başlar
+            tax_curve = step_result(halves, cost_bps, options)["equity"].iloc[1:], halves.positions.iloc[1:]
+        else:  # "ertesi gün açılışı"nda gün i'nin pozisyonu i+1'in açılışında başlar
+            tax_curve = equity, positions.shift(1, fill_value=0.0) if at_open else positions
+        net = after_costs(body.tax, *tax_curve, benchmark, benchmark_invested=not deposit, opens=at_open)
         if net:
             notes.append(tax_note(net, metrics["annual_return"], bench["annual_return"]))
         trades = (day_trades(trade_list(halves.local, halves.positions), prices.index) if by_steps

@@ -12,7 +12,8 @@ vergi ve gider düşülmüş bir eğri hesaplar. Kurallar Almanya'daki banka kes
 - `fund_rate`: yıllık fon gideri; sadece alım pozisyonunun büyüklüğü kadar, takvim gününe göre düşülür.
 
 Basitleştirmeler: yıllık vergisiz tutar (Sparer-Pauschbetrag) ve biriktiren fonların yıllık ön vergisi
-(Vorabpauschale) yok; pozisyondayken boşta kalan payın faizi de satışa kadar ertelenmiş sayılır.
+(Vorabpauschale) yok; pozisyondayken boşta kalan payın faizi de satışa kadar ertelenmiş sayılır; sonuç başka para
+biriminde ölçülüyorsa nakitteyken oluşan kur farkı faiz gibi vergilenir.
 """
 
 import numpy as np
@@ -20,11 +21,13 @@ import pandas as pd
 
 
 def net_of_tax(equity: pd.Series, positions: pd.Series, tax_rate: float = 0.0, taxable_share: float = 1.0,
-               fund_rate: float = 0.0) -> dict:
+               fund_rate: float = 0.0, opens: bool = False) -> dict:
     """Döner: `equity` (vergi ve gider düşülmüş eğri; elde tutulan kazancın vergisi ödenmemiş), `final` (son gün her
-    şey satılsa kalan sermaye) ve `tax` (son satış dahil ödenen toplam vergi). Başlangıç sermayesi 1'dir (motorun eğrisi).
+    şey satılsa kalan sermaye) ve `tax` (son satış dahil ödenen toplam vergi); ikisi de `equity`nin birimiyle, ilk gün
+    başlangıçtır.
 
-    `positions[i]`: gün i'nin kapanışından sonra taşınan pozisyon (−1 … 1); `equity` ile aynı günler.
+    `positions[i]`: gün i'nin kapanışından sonra taşınan pozisyon (−1 … 1); `equity` ile aynı günler. `opens`: pozisyon
+    günün açılışında değişti ("ertesi gün açılışı"): giriş gününün gün içi getirisi de pozisyon kazancıdır.
     """
     values = equity.to_numpy(dtype=float)
     held = positions.reindex(equity.index).to_numpy(dtype=float)
@@ -32,7 +35,7 @@ def net_of_tax(equity: pd.Series, positions: pd.Series, tax_rate: float = 0.0, t
     nights = np.diff(equity.index.to_numpy().astype("datetime64[D]")).astype(float)
     out = values.copy()
     capital = values[0]
-    open_gain = values[0] - 1.0  # açık pozisyonun satılmamış kazancı; eğri 1'den başlar, ilk gün farkı giriş maliyeti
+    open_gain = 0.0  # açık pozisyonun henüz satılmamış kazancı
     position_gain = interest = 0.0  # yılın gerçekleşen pozisyon kazancı ve faizi
     carried_loss = paid = total_tax = 0.0  # önceki yıllardan taşınan zarar; bu yıl kesilen; bütün dönem
 
@@ -48,10 +51,11 @@ def net_of_tax(equity: pd.Series, positions: pd.Series, tax_rate: float = 0.0, t
         growth = values[i] / values[i - 1] if values[i - 1] > 0 else 1.0  # sermaye bittiyse 0'da kalır
         gain = capital * (growth * (1.0 - fee) - 1.0)
         capital += gain
-        if before == 0:
+        if before == 0 and not (opens and held[i] != 0):
             interest += gain
         else:
             open_gain += gain
+        if before != 0:
             kept = held[i] / before  # ≤ 0: kapandı ya da yön değiştirdi; < 1: küçüldü
             sold = open_gain if kept <= 0 else open_gain * (1.0 - kept) if kept < 1 else 0.0
             position_gain += sold

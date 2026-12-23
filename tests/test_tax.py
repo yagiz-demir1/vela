@@ -94,3 +94,18 @@ def test_zero_rates_change_nothing():
     net = net_of_tax(equity, positions)
     pd.testing.assert_series_equal(net["equity"], equity)
     assert net["final"] == equity.iloc[-1] and net["tax"] == 0.0
+
+
+def test_entry_day_gain_counts_as_position_gain_when_the_position_opens_at_the_open():
+    # "Ertesi gün açılışı": pozisyon 10. günün açılışında başlar, o günün 0,1 kazancı pozisyon kazancıdır
+    # (muaf pay uygulanır: vergi 0,25 × 0,7 × 0,1 = 0,0175). Kapanışta işlemde aynı gün nakit getirisidir (0,025).
+    equity, positions = series({10: 1.1}, 1.0), series({10: 1.0, 20: 0.0}, 0.0)
+    assert net_of_tax(equity, positions, tax_rate=0.25, taxable_share=0.7, opens=True)["final"] == pytest.approx(1.0825)
+    assert net_of_tax(equity, positions, tax_rate=0.25, taxable_share=0.7)["final"] == pytest.approx(1.075)
+
+
+def test_results_are_in_the_units_of_the_curve():
+    # Eğri 2'den başlarsa (ör. ilk günü geçmiş bir dilim) kazanç ve vergi de o birimle: 2 → 4, vergi 0,5.
+    equity, positions = series({10: 4.0}, 2.0), series({20: 0.0}, 1.0)
+    net = net_of_tax(equity, positions, tax_rate=0.25)
+    assert net["final"] == pytest.approx(3.5) and net["tax"] == pytest.approx(0.5)

@@ -24,22 +24,26 @@ class TaxSettings(BaseModel):
         return self.tax_pct > 0 or self.fund_cost_pct > 0
 
 
-def _net(equity: pd.Series, positions: pd.Series, settings: TaxSettings) -> dict:
+def _net(equity: pd.Series, positions: pd.Series, settings: TaxSettings, opens: bool, days: int) -> dict:
     net = net_of_tax(equity, positions, tax_rate=settings.tax_pct / 100, taxable_share=1 - settings.exempt_pct / 100,
-                     fund_rate=settings.fund_cost_pct / 100)
-    closing = pd.Series(1.0, index=equity.index)  # yıllık getiri ana sonuçla aynı gün sayısıyla ölçülür
+                     fund_rate=settings.fund_cost_pct / 100, opens=opens)
+    start = float(equity.iloc[0])  # ana sonuç gibi ilk günün sermayesine göre
+    closing = pd.Series(start, index=range(days))  # yıllık getiri ana sonuçla aynı gün sayısıyla ölçülür
     closing.iloc[-1] = net["final"]
-    return {"total_return": net["final"] - 1, "annual_return": annual_return(closing), "tax": net["tax"]}
+    return {"total_return": net["final"] / start - 1, "annual_return": annual_return(closing), "tax": net["tax"] / start}
 
 
 def after_costs(settings: TaxSettings, equity: pd.Series, positions: pd.Series, benchmark: pd.Series,
-                benchmark_invested: bool) -> dict | None:
-    """Yanıttaki `after_costs`; kapalıysa None. `positions`: gün i'den sonra taşınan pozisyon. Karşılaştırma
-    `benchmark_invested` ise hep tam alımdır (al-tut, endeks), değilse nakittir (mevduat: faiz tam vergilenir)."""
+                benchmark_invested: bool, opens: bool = False) -> dict | None:
+    """Yanıttaki `after_costs`; kapalıysa None. `equity` ve `positions`: stratejinin eğrisi ve her noktadan sonra taşınan
+    pozisyon (günlük, ya da açılışla işlem yapan stratejide yarım günlük adımlar: her satış ayrı görülsün). `opens`:
+    pozisyon günün açılışında değişti (`net_of_tax`). Karşılaştırma `benchmark_invested` ise hep tam alımdır (al-tut,
+    endeks), değilse nakittir (mevduat: faiz tam vergilenir)."""
     if not settings.active:
         return None
-    own = _net(equity, positions, settings)
-    other = _net(benchmark, pd.Series(1.0 if benchmark_invested else 0.0, index=benchmark.index), settings)
+    own = _net(equity, positions, settings, opens, len(benchmark))
+    held = pd.Series(1.0 if benchmark_invested else 0.0, index=benchmark.index)
+    other = _net(benchmark, held, settings, False, len(benchmark))
     return {"settings": settings.model_dump(), **{key: finite_or_none(value) for key, value in own.items()},
             "benchmark_total_return": finite_or_none(other["total_return"]),
             "benchmark_annual_return": finite_or_none(other["annual_return"])}

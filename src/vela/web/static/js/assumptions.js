@@ -143,7 +143,8 @@ function apply() {
   const tax = {};
   for (const [key, [id, max, name]] of Object.entries(TAX_FIELDS)) {
     tax[key] = Number($(id).value.trim() === '' ? 0 : $(id).value);
-    if (!Number.isFinite(tax[key]) || tax[key] < 0 || tax[key] > max) {
+    // Sayı kutusu okuyamadığı yazıyı (ör. İngilizce tarayıcıda "26,375") boş verir: 0 sayılıp vergi sessizce kapanmasın.
+    if ($(id).validity.badInput || !Number.isFinite(tax[key]) || tax[key] < 0 || tax[key] > max) {
       $('varsayim-hata').textContent = `${name} 0 ile ${max} arasında olmalı.`;
       return;
     }
