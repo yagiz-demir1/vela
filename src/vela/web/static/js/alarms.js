@@ -137,10 +137,15 @@ function prefill() {
 /** G-1194: alarm sekmesi açıkken grafikte başka sembole geçilince form da o sembole geçer (seviye: yeni son kapanış).
  * Eskiden form ilk sembolde kalıyor, alarm yanlış sembole kurulabiliyordu. Elle yazılmış sembol değişmez. */
 export function followChartSymbol() {
-  if (!tabOpen() || state.symbol === prefilled) return;
-  if ($('alarm-sembol').value.trim().toUpperCase() !== (prefilled ?? '')) return;
-  $('alarm-seviye').value = '';
-  prefill();
+  if (prefilled === null || $('alarm-sembol').value.trim().toUpperCase() !== prefilled) return;
+  if (state.symbol !== prefilled) { // sembol değişti: mumlar gelmeden (ya da hiç gelmese de) form eski sembolde kalmaz
+    $('alarm-sembol').value = state.symbol;
+    prefilled = state.symbol;
+    $('alarm-seviye').value = '';
+    return;
+  }
+  const last = state.bars.at(-1); // yeni sembolün mumları geldi: seviye son kapanış
+  if (last && !$('alarm-seviye').value) $('alarm-seviye').value = last.close.toFixed(state.decimals ?? 2);
 }
 
 function notify(count) {

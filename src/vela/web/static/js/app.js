@@ -241,6 +241,7 @@ async function loadChart() {
   state.currency = requestCurrency(chartSettings, info); // G-340: '' = sembolün kendi parası
   candleSeries.applyOptions({ priceFormat: priceFormat() });
   chart.applyOptions({ timeScale: { timeVisible: isIntraday(state.timeframe) } });
+  followChartSymbol(); // G-1194: açık alarm formu yeni sembole geçer
   setStatus('Yükleniyor…');
   renderLegend(undefined);
   try {
@@ -248,12 +249,12 @@ async function loadChart() {
     if (request !== state.request) return;
     state.warning = data.warning;
     state.bars = data.candles || [];
-    followChartSymbol();
     if (state.currency) { // G-340: çevrilen fiyat küçük olabilir (ör. 2 TL'lik hisse ≈ 0,05 $): daha çok ondalık
       const last = Math.abs(state.bars.at(-1)?.close ?? 100);
       state.decimals = Math.max(state.decimals, last >= 100 ? 2 : last >= 1 ? 3 : last >= 0.01 ? 4 : 6);
       candleSeries.applyOptions({ priceFormat: priceFormat() });
     }
+    followChartSymbol(); // seviye: yeni sembolün son kapanışı
     state.indexByTime = new Map(state.bars.map((bar, i) => [bar.time, i]));
     candleSeries.setData(seriesData(chartSettings, state.bars));
     drawings.setBars(drawingKey(), state.bars);

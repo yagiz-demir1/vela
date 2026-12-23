@@ -85,7 +85,8 @@ QUARTER_YEARS = 3  # çeyreklikte 3 yıl × 4 çeyrek (ilk çeyreklerin farkı i
 ISYATIRIM_TIMEOUT = 20
 ISYATIRIM_WORKERS = 8
 ISYATIRIM_PAUSE = 600  # sn
-ISYATIRIM_VERSION = 5  # İş Yatırım rakamlarının hesabı değişince artar: ekrandaki eski kayıt yenilenir (5: G-1174)
+FOREIGN_RATIO = 3.0  # Yahoo PD/DD ile TL tablodaki PD/DD arasında bu kattan büyük fark: oran başka parayla (G-1191)
+ISYATIRIM_VERSION = 6  # İş Yatırım rakamlarının hesabı değişince artar: ekrandaki eski kayıt yenilenir (6: G-1191)
 _isyatirim_down_until = 0.0  # time.monotonic() değeri; bu ana kadar İş Yatırım atlanır
 # G-375 (11.12 inceleme): site ~8 eş zamanlı istekten sonra cevap vermeyi kesiyor. Bütün program için aynı anda en çok
 # `ISYATIRIM_SLOTS` istek (karşılaştırma ve arka plan yenilemeleri dahil); arka planda aynı anda en çok
@@ -472,7 +473,9 @@ def _bist_source(symbol: str) -> dict[str, Any]:
     info = pool.submit(_yahoo_info, symbol)
     try:
         raw = isyatirim_tables(symbol.removesuffix(".IS"))
-        raw["info"] = {**info.result(), "financialCurrency": "TRY"}
+        yahoo = info.result()
+        # `reportedCurrency` (G-1191): şirketin kendi rapor parası (THYAO dolar, PGSUS avro); Yahoo'nun hazır oranları onunla
+        raw["info"] = {**yahoo, "financialCurrency": "TRY", "reportedCurrency": yahoo.get("financialCurrency")}
         return raw
     except (ValueError, LookupError, OSError) as exc:  # zaman aşımı (TimeoutError) ve HTTP hataları dahil
         isyatirim_failed(exc)
@@ -857,8 +860,15 @@ def _build(symbol: str, info_dict: dict, raw: dict[str, Any], period: str, full_
     if raw.get("source") == "İş Yatırım":
         # G-1191: Yahoo'nun hazır oranı şirketin kendi rapor parasıyla (THYAO dolar, PGSUS avro) TL fiyatı böler:
         # THYAO PD/DD 20,27, PGSUS F/K 495,59 çıkıyordu. Tablolar TL olduğundan oranlar onlardan hesaplanır.
-        stats["pe"] = None
-        stats["pb"] = _positive_ratio(stats["market_cap"], balances.get("equity"))
+        # TL raporlayan şirkette Yahoo'nun oranı doğrudur ve kalır. Rapor parası bilinmiyorsa Yahoo'nun PD/DD'si
+        # tablodakinden `FOREIGN_RATIO` kat uzaksa dövizli sayılır. Dönem dayanağı yoksa son dolu özkaynak kullanılır.
+        equity = balances.get("equity") or next((v for v in reversed(rows.get("equity") or []) if v), None)
+        own = _positive_ratio(stats["market_cap"], equity)
+        reported = info.get("reportedCurrency")
+        far = bool(own and stats["pb"] and not 1 / FOREIGN_RATIO < stats["pb"] / own < FOREIGN_RATIO)
+        if reported not in (None, "TRY") or (reported is None and far):
+            stats["pe"] = None
+            stats["pb"] = own
     if stats["pe"] is None:
         stats["pe"] = _positive_ratio(stats["market_cap"], flows.get("net_income"))
     growing = {key: rows[key] if not deflate else
