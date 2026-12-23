@@ -587,6 +587,7 @@ function showComparison(result) {
   $('strateji-rejimler').hidden = true;
   $('strateji-oynakliklar').hidden = true;
   $('strateji-monte-carlo').hidden = true;
+  $('strateji-katmanlar').hidden = true;
   showTab('sonuc');
   renderEquityChart();
   showFinalLooks(); // G-912: finalde karşılaştırılan her strateji bir bakış

@@ -17,6 +17,7 @@ from pydantic import BaseModel
 
 import vela.data.fundamentals_pit as fundamentals_pit
 from vela.engine.backtest import run_backtest
+from vela.engine.layers import active_days
 from vela.engine.sessions import TIMINGS, daily_result, day_trades, held_days, spread_cash
 from vela.indicators.coverage import late_notes
 from vela.metrics import equity_metrics, finite_or_none, hit_rate, sharpe, trade_count
@@ -423,6 +424,8 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
         # G-122: reel getiri metriklerde de durur (geçmişe yazılır); hesaplanamadıysa None.
         clean_metrics["real_total_return"] = real["total_return"] if real else None
         clean_benchmark["real_total_return"] = real["benchmark_total_return"] if real else None
+        # Katmanlı stratejide pozisyon sadece spot ve vadelidir; opsiyonun tutulduğu gün de piyasada sayılır.
+        in_market = positions if book is None else pd.Series(active_days(account.legs).astype(float), index=positions.index)
         stored = stored_assumptions(body.assumptions, body.risk)
         if net:
             stored["tax"] = net["settings"]
@@ -466,11 +469,11 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
             "layers": book.report() if layered else None,  # G-1220: katman başına katkı, maliyet, prim, teminat çağrıları
             "risk": risk_summary(body.risk, risk_info, halted, without),
             # 07.12: piyasa rejimine göre sonuç (yükseliş / düşüş / yatay; yerel kapanışlardan, geleceğe bakmadan).
-            "regimes": strategy_regimes(prices_all["close"], equity, benchmark, positions),
+            "regimes": strategy_regimes(prices_all["close"], equity, benchmark, in_market),
             # G-137: Monte Carlo (işlem sırası karıştırma ve yeniden örnekleme; sabit tohum).
             # G-970: yarım günlük adımlarda, art arda günlerin işlemleri ayrı sayılsın.
             "monte_carlo": (monte_carlo(step_result(halves, cost_bps, options)["equity"], halves.positions) if by_steps
-                            else monte_carlo(equity, positions)),
+                            else monte_carlo(equity, in_market)),
         }
 
     return strategy_test

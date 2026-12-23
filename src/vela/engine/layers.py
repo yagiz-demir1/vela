@@ -14,12 +14,13 @@ Hesap kuralları (bir sembol, sermaye 1'den başlar, karar ve işlem günün kap
   `gecis_bps` (yazılmazsa iki işlem maliyeti: eskisini kapat, yenisini aç).
 - Teminat çağrısı günlük kapanışta bakılır (uzlaşma fiyatı gibi): sermaye sürdürme teminatının altına inerse vadeliler
   ve açık satılmış opsiyonlar başlangıç teminatına sığacak kadar küçültülür. Sermaye biterse hesap 0'da kalır.
+- Hedeflerin istediği toplam teminat sermayeyi aşamaz (`prepared_legs` hata verir).
 - Opsiyon: prim `engine/options.py`'den; vadesi `vade` güne en yakın aylık vadedir (ayın üçüncü cuması). Vade dolunca
   nakit uzlaşır ve koşul sürüyorsa aynı gün yenisi alınır; koşul bitince kalan opsiyon o günün primiyle kapatılır.
   `makas`: her alım satımda primin yüzdesi kadar maliyet.
 """
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, fields, replace
 from typing import NamedTuple
 
 import numpy as np
@@ -29,7 +30,9 @@ from vela.engine.options import intrinsic, option_price, strike_vol
 
 SPOT, FUTURES, OPTION = "spot", "vadeli", "opsiyon"
 MAINTENANCE = 1.1  # başlangıç teminatı / sürdürme teminatı
-SHORT_OPTION_MARGIN = (0.15, 0.10)  # açık satılmış opsiyon: prim + max(%15 · fiyat − zararda olan kısım, %10 · fiyat)
+# Açık satılmış opsiyon: max(%15 · fiyat − kullanıma uzaklık, %10 · fiyat). Borsanın istediği prim eklenmez: sermaye zaten
+# opsiyonun bugünkü primi borç düşülerek hesaplanır.
+SHORT_OPTION_MARGIN = (0.15, 0.10)
 MIN_TERM, MAX_TERM = 20, 100  # opsiyon vadesi (gün): oynaklık endeksi 30 günlüktür, uzak vadede tahmin bozulur
 MAX_LEGS = 6
 CALLS = {"alim": True, "call": True, "satim": False, "put": False}
@@ -50,6 +53,12 @@ class Leg:
     term: int = 30
     spread: float = 0.03
     vol: object = None  # yıllık yüzde; None: sembolün oynaklık endeksi
+
+
+def leg_settings(leg: Leg) -> list:
+    """Katmanın gün gün değişmeyen ayarları (tür, teminat, kullanım, vade ...): son fiyattan seçilirse geleceğe bakıyordur."""
+    settings = [getattr(leg, item.name) for item in fields(leg) if item.name not in ("target", "vol")]
+    return ["" if value is None else value for value in settings]
 
 
 def _between(name: str, value, low: float, high: float) -> float:
@@ -127,7 +136,19 @@ def prepared_legs(result, index: pd.DatetimeIndex) -> list[Leg]:
         ready.append(replace(leg, target=target, vol=None if leg.vol is None else _daily(leg.vol, index, "oynaklik")))
     if sum((leg.target for leg in ready if leg.kind == SPOT), pd.Series(0.0, index=index)).max() > 1 + 1e-9:
         raise ValueError("spot katmanlarının toplamı 1'i geçemez.")
+    if (_target_margin(ready, index) > 1 + 1e-9).any():
+        raise ValueError("Katmanların istediği toplam teminat sermayeyi aşıyor: kaldıraçları ya da satılan opsiyon adedini düşür.")
     return ready
+
+
+def _target_margin(legs: list[Leg], index: pd.DatetimeIndex) -> pd.Series:
+    """Hedeflerin istediği başlangıç teminatı (sermayenin katı): vadeliler ve karşılıksız satılan opsiyonlar birlikte."""
+    zero = pd.Series(0.0, index=index)
+    futures = sum((leg.target.abs() * leg.margin for leg in legs if leg.kind == FUTURES), zero)
+    sold = {call: sum(((-leg.target).clip(lower=0) for leg in legs if leg.kind == OPTION and leg.call == call), zero)
+            for call in (True, False)}
+    naked = (sold[True] - net_exposure(legs, index).clip(lower=0)).clip(lower=0) + sold[False]
+    return futures + SHORT_OPTION_MARGIN[0] * naked
 
 
 def net_exposure(legs: list[Leg], index: pd.DatetimeIndex) -> pd.Series:
@@ -144,7 +165,7 @@ def roll_days(index: pd.DatetimeIndex, months: int) -> np.ndarray:
     if days.tz is not None:
         days = days.tz_localize(None)
     for month in pd.period_range(days[0], days[-1], freq="M"):
-        if month.month % months:
+        if (12 * month.year + month.month) % months:
             continue
         first = month.start_time
         due = first + pd.Timedelta(days=(4 - first.dayofweek) % 7 + 7)
@@ -300,6 +321,15 @@ def run_layers(close: pd.Series, legs: list[Leg], cost_bps: "float | pd.Series" 
                 pos.payoff += pos.units * pos.price / capital
                 trades.append((at, pos.since, i))
                 pos.units, moved = 0.0, True
+            if pos.units and want != targets[at][i - 1]:  # adet değişti: fark o günün primiyle alınır ya da satılır
+                change = want * capital / now - pos.units
+                spent[at] += leg.spread * cost_multiple * abs(change) * pos.price
+                cash -= change * pos.price
+                if change * pos.units > 0:
+                    pos.premium += change * pos.price / capital
+                else:
+                    pos.payoff -= change * pos.price / capital
+                pos.units, moved = pos.units + change, True
             if want and not pos.units:
                 if vols[at][i] != vols[at][i]:
                     waiting += 1
@@ -360,11 +390,11 @@ def run_layers(close: pd.Series, legs: list[Leg], cost_bps: "float | pd.Series" 
 
 
 def _margin(legs: list[Leg], held: list[_Held], now: float) -> tuple[float, float]:
-    """(başlangıç, sürdürme) teminatı. Spot ya da alış vadelisiyle karşılanan alım opsiyonu satışı teminat istemez."""
+    """(başlangıç, sürdürme) teminatı. Net alış pozisyonuyla (spot + vadeliler) karşılanan alım opsiyonu satışı teminat istemez."""
     futures = [(leg, pos.units) for leg, pos in zip(legs, held) if leg.kind == FUTURES and pos.units]
     needed = sum(leg.margin * abs(units) for leg, units in futures) * now
     floor = needed / MAINTENANCE
-    cover = sum(pos.units for leg, pos in zip(legs, held) if leg.kind == SPOT) + sum(max(units, 0.0) for _, units in futures)
+    cover = max(sum(pos.units for leg, pos in zip(legs, held) if leg.kind != OPTION), 0.0)
     for leg, pos in zip(legs, held):
         if leg.kind != OPTION or pos.units >= 0:
             continue
@@ -373,7 +403,7 @@ def _margin(legs: list[Leg], held: list[_Held], now: float) -> tuple[float, floa
             covered = min(short, cover)
             short, cover = short - covered, cover - covered
         out = max(pos.strike - now, 0.0) if leg.call else max(now - pos.strike, 0.0)
-        amount = short * (pos.price + max(SHORT_OPTION_MARGIN[0] * now - out, SHORT_OPTION_MARGIN[1] * now))
+        amount = short * max(SHORT_OPTION_MARGIN[0] * now - out, SHORT_OPTION_MARGIN[1] * now)
         needed += amount
         floor += amount
     return needed, floor
@@ -411,9 +441,16 @@ def lagged_legs(legs: list[Leg]) -> list[Leg]:
     return [replace(leg, target=leg.target.shift(1, fill_value=0.0)) for leg in legs]
 
 
-def layer_report(run: LayerRun, legs: list[Leg]) -> list[dict]:
-    """Katman başına tek satır: yıllık katkı, maliyet, prim (ödenen +, alınan −) ve geri gelen; hepsi sermayeye oran."""
-    years = max(len(run.equity) - 1, 1) / TRADING_DAYS
+def active_days(legs: list[Leg]) -> np.ndarray:
+    """En az bir katmanın hedefi olan günler."""
+    return np.logical_or.reduce([leg.target.to_numpy() != 0 for leg in legs])
+
+
+def layer_report(run: LayerRun, legs: list[Leg], counted: np.ndarray | None = None) -> list[dict]:
+    """Katman başına tek satır: yıllık katkı, maliyet, prim (ödenen +, alınan −) ve geri gelen; hepsi sermayeye oran.
+    `counted`: sembolün sayıldığı günler (listenin üyesi ya da pozisyonda); yıllık değerler o günlere bölünür."""
+    counted = np.ones(len(run.equity), dtype=bool) if counted is None else counted
+    years = max(int(counted.sum()) - 1, 1) / TRADING_DAYS
     gains = trade_gains(run)
     rows = []
     for at, leg in enumerate(legs):
@@ -429,5 +466,5 @@ def layer_report(run: LayerRun, legs: list[Leg]) -> list[dict]:
             row.update(call=leg.call, strike=leg.strike, term=leg.term, premium=stats["premium"] / years,
                        payoff=stats["payoff"] / years)
         rows.append(row)
-    rows.append({"kind": "faiz", "contribution": float(run.contributions[:, -1].sum() / years)})
+    rows.append({"kind": "faiz", "contribution": float(run.contributions[counted, -1].sum() / years)})
     return rows

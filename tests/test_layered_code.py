@@ -84,3 +84,14 @@ def test_ordinary_strategies_carry_no_layers():
     code = variant("return f.close > g.sma(20), f.close < g.sma(20)")
     assert run_strategy_code(code, noisy(100), layers=True)["legs"] is None
     assert run_strategy_code_many(code, {"A": noisy(100)}, layers=True)["legs"] is None
+
+
+@pytest.mark.parametrize("line", [
+    'return [spot(1.0), opsiyon("satim" if f.close.iloc[-1] < f.close.iloc[0] * 1.5 else "alim")]',
+    'return vadeli(1.0, teminat=10 if f.close.iloc[-1] < f.close.iloc[0] * 1.5 else 20)'])
+def test_layer_settings_chosen_from_the_last_price_are_caught(line):
+    """Hedefler her gün aynı kalsa da opsiyonun türü ya da teminat son fiyattan seçiliyorsa geleceğe bakıyor."""
+    prices = noisy(400)
+    for column in ("open", "high", "low", "close"):
+        prices[column] = 100 * np.linspace(1, 2, 400)  # başta %50'nin altında, sonda üstünde
+    assert lookahead_dates(compile_strategy(variant(line)), prices)

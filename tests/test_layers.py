@@ -5,8 +5,8 @@ import pandas as pd
 import pytest
 
 from vela.engine.backtest import run_backtest
-from vela.engine.layers import (cut_legs, konum, lagged_legs, layer_report, opsiyon, prepared_legs, roll_days, run_layers, spot,
-                                third_fridays, trade_days, trade_gains, vadeli)
+from vela.engine.layers import (cut_legs, konum, lagged_legs, layer_report, masked_legs, opsiyon, prepared_legs, roll_days,
+                                run_layers, spot, third_fridays, trade_days, trade_gains, vadeli)
 from vela.engine.options import option_price
 from vela.research.layered import Account, LayeredBook
 
@@ -99,6 +99,16 @@ def test_roll_days_and_cost():
     assert own.stats["legs"][0]["rolls"] == 4
 
 
+def test_roll_interval_does_not_depend_on_the_calendar():
+    """`gecis_ay` 12'yi bölmese de aralık aynı kalır (5 ayda bir: mayıs, ekim, mart ...)."""
+    index = pd.bdate_range("2015-01-01", "2019-12-31")
+    for months in (1, 3, 5, 7, 12):
+        found = index[roll_days(index, months)]
+        gaps = {12 * (b.year - a.year) + b.month - a.month for a, b in zip(found, found[1:])}
+        assert gaps == {months}
+    assert set(index[roll_days(index, 3)].month) == {3, 6, 9, 12}
+
+
 def test_roll_day_moves_past_a_holiday():
     index = days(80).drop(pd.Timestamp("2020-03-13"))
     assert [day.date().isoformat() for day in index[roll_days(index, 3)]] == ["2020-03-16"]
@@ -160,6 +170,32 @@ def test_covered_call_needs_no_margin_but_a_naked_one_does():
     assert naked.stats["margin_calls"] and naked.equity.iloc[-1] < covered.equity.iloc[-1]
 
 
+def test_call_sold_against_a_hedged_position_is_naked():
+    """Spot vadeliyle kapatılmışsa satılan alım opsiyonunu karşılayan bir şey yoktur."""
+    call = opsiyon("alim", 105, 30, adet=-1, oynaklik=20)
+    close = series([100, 130, 160, 181.0])  # sermaye 0,24; karşılıksız satışa %15 · 1,81 = 0,27 teminat gerekir
+    assert run(close, [spot(1.0), vadeli(-1.0, teminat=1), call]).stats["margin_calls"]
+    assert not run(close, [spot(1.0), call]).stats["margin_calls"]
+
+
+def test_premium_of_a_sold_option_is_not_counted_twice_in_the_margin():
+    """Sermaye satılan opsiyonun borcu düşülmüş hâlidir; teminat primi bir daha istemez. %25 düşüşte 2 satım opsiyonu:
+    sermaye ~0,5, gereken 2 · %10 · 75 = 0,15."""
+    assert run(series([100, 90, 80, 75.0]), opsiyon("satim", 100, adet=-2, oynaklik=20)).stats["margin_calls"] == []
+
+
+def test_option_size_follows_its_target():
+    close = series([100.0] * 6)
+    want = series([1.0, 1, 1, 2, 2, 1])
+    result = run(close, opsiyon("satim", 95, 90, adet=want, oynaklik=30))
+    one = run(close, opsiyon("satim", 95, 90, oynaklik=30))
+    daily = result.contributions[:, 0] - one.contributions[:, 0]
+    assert daily[1:3] == pytest.approx([0, 0]) and daily[3] < 0  # ikinci opsiyonun alış satış farkı
+    assert result.contributions[4, 0] == pytest.approx(2 * one.contributions[4, 0], rel=0.05)
+    assert result.stats["legs"][0]["premium"] == pytest.approx(2 * one.stats["legs"][0]["premium"], rel=0.05)
+    assert len(result.trades) == 1
+
+
 def test_double_cost_multiplies_every_cost():
     close = noisy()
     legs = prepared_legs([spot(1.0), vadeli(-0.5), opsiyon("satim", 95, oynaklik=20)], close.index)
@@ -206,7 +242,8 @@ def test_cut_and_lag():
     (lambda: vadeli(1, teminat=0), "teminat"), (lambda: opsiyon("put2"), "opsiyon türü"), (lambda: opsiyon("satim", vade=365), "vade"),
     (lambda: opsiyon("satim", kullanim=0.95), "kullanim"), (lambda: [spot(0.1)] * 7, "En çok"),
     (lambda: [spot(1.0), 3], "Katman listesinde"), (lambda: spot(np.inf), "sonsuz"),
-    (lambda: spot(pd.Series([1.0])), "tarihleri")])
+    (lambda: spot(pd.Series([1.0])), "tarihleri"), (lambda: [vadeli(6), vadeli(6)], "teminat sermayeyi aşıyor"),
+    (lambda: opsiyon("satim", adet=-8), "teminat sermayeyi aşıyor")])
 def test_wrong_layers_explain_themselves(make, text):
     with pytest.raises(ValueError, match=text):
         prepared_legs(make(), days(4))
@@ -231,3 +268,17 @@ def test_symbols_are_separate_accounts_with_equal_shares():
     assert LayeredBook(accounts).portfolio(inside)["returns"].tolist() == pytest.approx([0, 0.05, -0.05])
     inside.loc[inside.index[1:], "B"] = False  # B listeden çıktı: çıktığı günden sonraki getirisi sayılmaz
     assert LayeredBook(accounts).portfolio(inside)["returns"].tolist() == pytest.approx([0, 0.05, 0.10])
+
+
+def test_member_days_are_the_denominator_of_exposure_and_yearly_numbers():
+    """Endekste 2 yılın yarısında olan sembol: piyasada kalma %100, yıllık katkı üyelik yıllarına bölünür."""
+    index = pd.bdate_range("2020-01-01", periods=504)
+    close = pd.Series(np.linspace(100, 200, 504), index=index)
+    inside = pd.DataFrame({"X": np.arange(504) < 252}, index=index)
+    leg = spot(1.0)
+    legs = masked_legs(prepared_legs(leg, index), inside["X"].to_numpy())
+    book = LayeredBook({"X": Account(close, legs)})
+    row = book.details(close.to_frame("X"), lambda *_: 0.0, inside)["symbols"][0]
+    assert row["exposure"] == 1.0 and row["days_held"] == 252
+    whole, member = (book.report(days)["rows"][0]["contribution"] for days in (None, inside))
+    assert member == pytest.approx(2 * whole, rel=0.01)

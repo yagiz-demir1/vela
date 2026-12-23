@@ -147,3 +147,12 @@ def test_parameter_search_over_the_hedge_size(client):
     found = {c["code_params"]["pay"]: c["result"]["metrics"]["total_return"] for c in data["candidates"]}
     assert len(found) == 3 and len(set(found.values())) == 3
 
+
+
+def test_option_only_strategy_counts_as_in_the_market(client):
+    """Spot ve vadeli yokken de rejim tablosu ve Monte Carlo opsiyonun tutulduğu günleri görür."""
+    code = ('@strateji(ad="Put", parametreler={})\ndef k(f, g, p):\n'
+            '    return opsiyon("satim", kullanim=95, vade=30, kosul=f.close < g.sma(50), oynaklik=20.0)\n')
+    body = single(client, code).json()
+    assert body["monte_carlo"]["trades"] > 5
+    assert max(row["in_market"] for row in body["regimes"]["rows"]) > 0.2

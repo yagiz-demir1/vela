@@ -246,7 +246,7 @@ def evaluate_candidate(
     else:
         details = {"yearly": yearly_returns(strategy["equity"], benchmark["equity"]), "drawdown": drawdown_episode(strategy["equity"]),
                    **book.details(closes, lambda symbol, close: buy_hold_return(
-                       close, None if member is None else np.asarray(member(symbol, close.index), dtype=bool)))}
+                       close, None if member is None else np.asarray(member(symbol, close.index), dtype=bool)), counted)}
     if steps is not None:
         free = {symbol: 0.0 for symbol in closes.columns}
         cost["free_return"] = finite_or_none(equity_metrics(strategy_run(free)["equity"])["total_return"])
@@ -262,7 +262,7 @@ def evaluate_candidate(
         short_interest=short_interest)
 
     return {
-        **({} if book is None else {"layers": book.report()}),
+        **({} if book is None else {"layers": book.report(counted)}),
         "metrics": metrics,
         "without_best": without_best,
         "benchmark": bench,

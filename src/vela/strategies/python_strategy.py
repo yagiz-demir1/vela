@@ -12,7 +12,7 @@ from typing import Any, Callable, Dict, List, NamedTuple, Optional, Tuple
 import numpy as np
 import pandas as pd
 
-from vela.engine.layers import CODE_NAMES, OPTION, Leg, is_layered, net_exposure, prepared_legs
+from vela.engine.layers import CODE_NAMES, OPTION, Leg, is_layered, leg_settings, net_exposure, prepared_legs
 from vela.engine.sessions import OPEN_DECISION, TIMINGS, usable_opens
 from vela.indicators import registry as indicator_registry
 from vela.indicators.timeframe import higher_indicator, higher_prices
@@ -66,6 +66,7 @@ class PythonStrategy:
             raise ValueError('Katman (spot, vadeli, opsiyon) döndüren strateji kapanışta işlem yapar; zaman="..." yazma.')
         legs = prepared_legs(result, prices.index)
         checked = [leg.target for leg in legs] + [leg.vol for leg in legs if leg.vol is not None]
+        checked += [pd.Series([value] * len(prices), index=prices.index) for leg in legs for value in leg_settings(leg)]
         states = [leg.target.to_numpy() != 0 for leg in legs]
         return Outcome(net_exposure(legs, prices.index), legs, checked, states)
 

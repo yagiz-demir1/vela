@@ -10,7 +10,7 @@ from typing import Callable
 import numpy as np
 import pandas as pd
 
-from vela.engine.layers import SPOT, LayerRun, Leg, layer_report, run_layers, trade_days, trade_gains
+from vela.engine.layers import SPOT, LayerRun, Leg, active_days, layer_report, run_layers, trade_days, trade_gains
 from vela.metrics import equity_metrics, finite_or_none
 from vela.metrics.trades import BEST_TRADES, ZERO_RETURN
 
@@ -111,28 +111,36 @@ class LayeredBook:
                     gains[1:, at] -= (leg.target.to_numpy()[:-1] * account.cash_returns.to_numpy()[1:])
         return gains
 
-    def details(self, closes: pd.DataFrame, buy_hold: Callable[[str, pd.Series], float | None]) -> dict:
+    def _counted(self, symbol: str, inside: pd.DataFrame | None) -> np.ndarray:
+        """Sembolün sayıldığı günler: `inside` (listenin üyesi) ya da pozisyonda; `inside` yoksa bütün günler."""
+        held = active_days(self.accounts[symbol].legs)
+        if inside is None:
+            return np.ones(len(held), dtype=bool)
+        return held | inside[symbol].reindex(self.accounts[symbol].close.index).eq(True).to_numpy()
+
+    def details(self, closes: pd.DataFrame, buy_hold: Callable[[str, pd.Series], float | None],
+                inside: pd.DataFrame | None = None) -> dict:
         """`report_details`in işlem ve sembol alanları. Sembol satırında getiri sembolün kendi hesabıdır (faiz ve maliyet
-        dahil); piyasada kalma: en az bir katmanın hedefi olan günler."""
+        dahil); piyasada kalma: en az bir katmanın hedefi olan günler, sembolün sayıldığı günlere oranla."""
         rows, lengths, active = [], [], {}
         for symbol, run in self.symbol_runs().items():
             gains = trade_gains(run)
             won = int((gains > ZERO_RETURN).sum())
-            held = np.logical_or.reduce([leg.target.to_numpy() != 0 for leg in self.accounts[symbol].legs])
+            held = active_days(self.accounts[symbol].legs)
             active[symbol] = pd.Series(held, index=run.returns.index)
             lengths += [end - start for _, start, end in run.trades]
             rows.append({"symbol": symbol, "trades": len(gains), "win_rate": won / len(gains) if len(gains) else None,
                          "strategy": finite_or_none(float(run.equity.iloc[-1] - 1.0)),
                          "buy_hold": buy_hold(symbol, closes[symbol].dropna()),
-                         "exposure": float(held.mean()), "days_held": int(held.sum())})
+                         "exposure": float(held.sum() / max(self._counted(symbol, inside).sum(), 1)), "days_held": int(held.sum())})
         return {"exposure": float(pd.DataFrame(active).reindex(closes.index).eq(True).any(axis=1).mean()),
                 "win_rate": self.win_rate(),
                 "avg_hold_days": float(np.mean(lengths)) if lengths else None, "symbols": rows}
 
-    def report(self) -> dict:
+    def report(self, inside: pd.DataFrame | None = None) -> dict:
         """`layers` alanı: katman satırları (sembollerin ortalaması), teminat çağrıları, en yüksek kaldıraç, opsiyonsuz günler."""
         runs = self.symbol_runs()
-        tables = [layer_report(run, self.accounts[symbol].legs) for symbol, run in runs.items()]
+        tables = [layer_report(run, self.accounts[symbol].legs, self._counted(symbol, inside)) for symbol, run in runs.items()]
         rows = tables[0] if len({tuple(row["kind"] for row in table) for table in tables}) == 1 else []
         rows = [{key: _mean([table[at].get(key) for table in tables]) for key in row} for at, row in enumerate(rows)]
         calls = sorted((day, symbol) for symbol, run in runs.items() for day in run.stats["margin_calls"])
