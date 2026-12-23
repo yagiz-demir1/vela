@@ -509,7 +509,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     register_account_routes(app, check_own_page=check_own_page, results_db=results_db)  # G-942: Ayarlar → Hesap
     register_ui_settings_routes(app, check_own_page=check_own_page)  # G-276: vela.* ayarları dosyada da
     register_alarm_routes(app, read_daily=read_daily, check_own_page=check_own_page,  # 06.12: alarmlar
-                          prefetch=prefetch_daily)
+                          prefetch=prefetch_daily, today=lambda: today())
     register_custom_indicator_routes(app, check_own_page=check_own_page, read_candles=read_clean_candles,
                                      valid_timeframes=VALID_TIMEFRAMES)  # 06.12: kendi göstergeleri
     register_status_routes(app, read_daily=read_daily, check_own_page=check_own_page,  # G-130: bugünkü durum
