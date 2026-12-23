@@ -34,7 +34,7 @@ class AlarmSpec(BaseModel):
     strategy: str | None = Field(default=None, max_length=120)
     note: str = Field(default="", max_length=200)
     repeat: Literal["her_sefer", "bir_kez"] = "her_sefer"
-    created: date | None = None  # alarm bu günden SONRAKİ kapanışlara bakar; verilmezse bugün
+    created: date | None = None  # alarm bu günden SONRAKİ kapanışlara bakar; verilmezse kesinleşmiş son kapanıştan sonrakilere
 
 
 class Active(BaseModel):
@@ -73,8 +73,14 @@ def register_alarm_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                 raise HTTPException(404, f"Kayıtlı strateji bulunamadı: {body.strategy}") from None
             spec["strategy_name"] = saved["name"]
         created = pd.Timestamp(body.created).to_pydatetime() if body.created else None
+        last_close = None
+        if created is None:  # G-1203: o an kesinleşmiş son kapanıştan sonrasına bakar; bugünün kapanışı da izlenir
+            try:
+                last_close = finished_daily(body.symbol).index[-1].date().isoformat()
+            except Exception:  # veri okunamadıysa eski kural: kuruluş gününden sonrası
+                last_close = None
         try:
-            alarm = alarms.add_alarm(spec, now=created)
+            alarm = alarms.add_alarm(spec, now=created, last_close=last_close)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
         return _with_text(alarm)

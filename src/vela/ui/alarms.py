@@ -133,8 +133,9 @@ def _checked(spec: dict[str, Any]) -> dict[str, Any]:
 
 
 @_locked
-def add_alarm(spec: dict[str, Any], user: str = USER, now: datetime | None = None) -> dict[str, Any]:
-    """Yeni bir alarm tanımlar ve kaydeder."""
+def add_alarm(spec: dict[str, Any], user: str = USER, now: datetime | None = None,
+              last_close: str | None = None) -> dict[str, Any]:
+    """Yeni bir alarm tanımlar ve kaydeder. `last_close`: kurulurken kesinleşmiş son kapanış günü (G-1203)."""
     definition = _checked(spec)
     data = _read_store(change=True)
     alarm_id = int(data["next_id"])
@@ -146,7 +147,7 @@ def add_alarm(spec: dict[str, Any], user: str = USER, now: datetime | None = Non
         **definition,
         "active": True,
         "created_at": (now or datetime.now()).isoformat(timespec="seconds"),
-        "last_checked": None,
+        "last_checked": last_close,
     }
     data["alarms"].append(alarm)
     _write_store(data)
@@ -162,12 +163,15 @@ def list_alarms(user: str = USER) -> list[dict[str, Any]]:
 
 
 @_locked
-def set_active(alarm_id: int, active: bool) -> dict[str, Any]:
-    """Alarmın aktiflik durumunu günceller."""
+def set_active(alarm_id: int, active: bool, today: date | None = None) -> dict[str, Any]:
+    """Alarmın aktiflik durumunu günceller. Yeniden açılan alarm kapalıyken geçen günler için çalmaz (G-1203)."""
     data = _read_store(change=True)
     target = None
     for alarm in data.get("alarms", []):
         if alarm["id"] == alarm_id:
+            if active and not alarm.get("active"):
+                yesterday = ((today or date.today()) - timedelta(days=1)).isoformat()
+                alarm["last_checked"] = max(alarm.get("last_checked") or "", yesterday)
             alarm["active"] = bool(active)
             target = alarm
             break
@@ -222,11 +226,8 @@ def trigger_dates(
     last_checked = alarm.get("last_checked")
 
     def is_eligible(day_str: str) -> bool:
-        if day_str <= created_day:
-            return False
-        if last_checked and day_str <= last_checked:
-            return False
-        return True
+        # G-1203: son kontrol günü biliniyorsa o belirler; gün içinde kurulan alarm o günün kapanışını da izler.
+        return day_str > (last_checked or created_day)
 
     dates = [
         ts.strftime("%Y-%m-%d") if hasattr(ts, "strftime") else str(ts)[:10]
@@ -264,10 +265,12 @@ def trigger_dates(
 
 
 def new_dates(alarm: dict[str, Any], dates: list[str]) -> list[str]:
-    """Bu alarmın olayı zaten yazılmış günler çıkar (G-1066: eski sürüm bugünü gün ortasında yazmış olabilir)."""
+    """Yazılacak günler: bu alarmın olayı zaten yazılmış günler çıkar (G-1066: eski sürüm bugünü gün ortasında yazmış olabilir)."""
     text = describe(alarm)
     written = {e["date"] for e in _read_store().get("events", []) if (e["alarm_id"], e["text"]) == (alarm["id"], text)}
-    return [day for day in dates if day not in written]
+    fresh = [day for day in dates if day not in written]
+    # G-1203: "bir kez" alarmı, program günlerce açılmadıysa birikmiş kesişmelerden yalnız ilkini yazar.
+    return fresh[:1] if alarm.get("repeat") == "bir_kez" else fresh
 
 
 @_locked
