@@ -6,7 +6,7 @@ yeniden indirir; iş sürerken yeni iş başlamaz. `is.bekleme`: Yahoo istek sı
 
 G-1081 (hız): iş sürerken durum sorgusu depo dosyalarına `STATUS_SECONDS`'ta bir bakar; dosyası o an başka programda
 olan sembol işin sonunda bir kez daha denenir (`BUSY_FILE`). İşçiler Yahoo'yu birlikte bekler, hesabı sırayla yapar
-(`web/app.py` `force_download`, `yahoo_errors.in_turn`).
+(`web/app.py` `force_download`, `data/turn.py`).
 """
 
 from __future__ import annotations
@@ -31,6 +31,7 @@ STATUS_SECONDS = 5  # iş sürerken depo dosyalarına en çok bu sıklıkta bak�
 # Yazma kendi içinde kısa süre bekler (`atomic.replace_patiently`); yine olmadıysa sembol işin sonunda bir kez daha denenir.
 BUSY_FILE = re.compile(r"\[WinError (5|32|33)\]|\[Errno 13\]")
 BUSY_RETRY_SECONDS = 2.0
+BUSY_RETRY_LIMIT = 100  # daha çok sembol aynı hatayı verdiyse yeniden denenmez (Yahoo'ya boşuna bir tur daha gidilmez)
 
 
 def register_data_refresh_routes(app: FastAPI, *, store_root, refresh_one: Callable[[str], str | None],
@@ -89,6 +90,8 @@ def register_data_refresh_routes(app: FastAPI, *, store_root, refresh_one: Calla
                     list(pool.map(one, symbols))
             with guard:
                 busy = [symbol for symbol in symbols if BUSY_FILE.search(job["hatalar"].get(symbol) or "")]
+            if len(busy) > BUSY_RETRY_LIMIT:  # bu kadarı kısa süre tutulan dosya değil (ör. yazılamayan klasör)
+                busy = []
             if busy:
                 time.sleep(BUSY_RETRY_SECONDS)
             for symbol in busy:  # dosyası başka programda olanlar: bir kez daha, sırayla

@@ -15,6 +15,7 @@ from vela.data import market_close, pack_sync, yahoo_errors
 from vela.data.atomic import atomic_write_text
 from vela.data.filenames import safe_stem
 from vela.data.quality import without_stray_closes
+from vela.data.turn import out_of_turn
 
 
 REQUIRED_COLUMNS = ["open", "high", "low", "close", "volume"]
@@ -72,7 +73,8 @@ def _fetch_yfinance(ticker: str, start: str, end: str) -> pd.DataFrame:
     splits = None
     if pd.Timestamp(end) <= pd.Timestamp.now().normalize():
         try:
-            splits = yf.Ticker(ticker).splits
+            with out_of_turn():  # G-1081: bu da bir Yahoo isteği; toplu işte hesap sırası beklerken bırakılır
+                splits = yf.Ticker(ticker).splits
         except Exception:  # bölünme geçmişi alınamadı: ham kapanış bilinmiyor
             out = from_yahoo(df)
             if RAW_CLOSE in out.columns:

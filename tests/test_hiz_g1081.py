@@ -14,7 +14,7 @@ Değişiklikler ve her birinin eski hâli (bu dosyada `reference_*`: G-1081 önc
 5. Windows'ta başka bir programın tuttuğu dosya ("dosya kullanımda") kısa aralıklarla yeniden denenir; yine olmazsa o
    sembol işin sonunda bir kez daha güncellenir.
 6. Önbellek dosyası Arrow okuyucusuyla okunur (`loader._parse_cache_csv`); tablo pandas'ın okuduğuyla bit bit aynıdır.
-7. Dört işçi Yahoo'yu birlikte bekler ama hesabı sırayla yapar (`yahoo_errors.in_turn`): aynı anda hesap yapan iş
+7. Dört işçi Yahoo'yu birlikte bekler ama hesabı sırayla yapar (`data/turn.py`): aynı anda hesap yapan iş
    parçacıkları birbirini bekletiyordu (sembol başına 88 ms'lik iş 231 ms sürüyordu).
 
 Hız süreyle değil yapılan işle ölçülür (okunan dosya, biçimlenen satır, Python çağrısı): makineye ve yüke göre değişmez.
@@ -36,8 +36,10 @@ from fastapi.testclient import TestClient
 from tests.test_hiz_g670 import daily_frame, python_calls
 from vela.data import atomic, loader, old_prices, pack, pack_sync, store, yahoo_errors
 from vela.data.history import DEFAULT_START, lacks_early_years
+from vela.data.loader import _fetch_yfinance as real_fetch  # testlerde kapatılmadan önceki gerçek işlev
 from vela.data.quality import without_stray_closes
 from vela.data.symbols import is_delisted, load_symbols
+from vela.data.turn import in_turn
 from vela.web import data_refresh_api
 from vela.web.app import create_app
 
@@ -830,6 +832,54 @@ def test_a_real_permission_error_is_not_waited_for(tmp_path, monkeypatch):
     assert waits == []
 
 
+def denied_error() -> PermissionError:
+    """Windows'ta "erişim engellendi" (WinError 5): hedef başka programda açıkken de, salt okunurken de bu hata gelir."""
+    error = PermissionError(13, "Access is denied")
+    error.winerror = 5
+    return error
+
+
+def test_access_denied_is_waited_for_when_the_target_can_be_written(tmp_path, monkeypatch):
+    path = tmp_path / "AAA.json"
+    atomic.atomic_write_text(path, "eski")
+    waits = flaky_replace(monkeypatch, failures=2, error=denied_error)
+    atomic.atomic_write_text(path, "yeni")
+    assert waits == list(atomic.BUSY_WAITS[:2]) and path.read_text(encoding="utf-8") == "yeni"
+
+
+def test_access_denied_on_a_read_only_target_is_not_waited_for(tmp_path, monkeypatch):
+    """Salt okunur hedefte beklemek hiçbir şeyi çözmez: her yazma 1,55 sn bekleyip hata vermesin."""
+    path = tmp_path / "AAA.json"
+    atomic.atomic_write_text(path, "eski")
+    path.chmod(0o444)
+    waits = flaky_replace(monkeypatch, failures=1000, error=denied_error)
+    with pytest.raises(PermissionError):
+        atomic.atomic_write_text(path, "yeni")
+    path.chmod(0o644)
+    assert waits == [] and path.read_text(encoding="utf-8") == "eski"
+    assert not list(tmp_path.glob("*.tmp"))
+
+
+def test_access_denied_without_a_target_is_not_waited_for(tmp_path, monkeypatch):
+    waits = flaky_replace(monkeypatch, failures=1000, error=denied_error)
+    with pytest.raises(PermissionError):
+        atomic.atomic_write_text(tmp_path / "AAA.json", "yeni")
+    assert waits == []
+
+
+def test_waiting_for_a_busy_file_lets_the_other_workers_compute(tmp_path, monkeypatch):
+    """Meşgul dosya beklenirken hesap sırası bırakılır: yoksa tek bir dosya dört işçiyi birden bekletirdi."""
+    path = tmp_path / "AAA.json"
+    atomic.atomic_write_text(path, "eski")
+    turn, held = threading.Lock(), []
+    flaky_replace(monkeypatch, failures=3)
+    monkeypatch.setattr(atomic.time, "sleep", lambda seconds: held.append(turn.locked()))
+    with in_turn(turn):
+        atomic.atomic_write_text(path, "yeni")
+        assert turn.locked()  # bekleme bitince sıra geri alınır
+    assert held == [False] * 3 and path.read_text(encoding="utf-8") == "yeni"
+
+
 def test_refresh_tries_symbols_with_a_busy_file_once_more_at_the_end(tmp_path, monkeypatch):
     root = tmp_path / "depo"
     busy, broken, fine = stored_symbols(root)
@@ -860,6 +910,22 @@ def test_a_file_that_stays_busy_is_reported(tmp_path, monkeypatch):
     client.post("/api/veri-guncelleme")
     assert wait_until_done(client)["is"]["hatalar"] == {symbols[0]: message}
     assert calls == symbols * 2  # bir kez daha denendi, üçüncü kez değil
+
+
+@pytest.mark.parametrize("count, tries", [(3, 2), (4, 1)])
+def test_refresh_does_not_ask_again_when_very_many_symbols_fail_the_same_way(tmp_path, monkeypatch, count, tries):
+    """Sınırdan çok sembol aynı izin hatasını veriyorsa bu kısa süre tutulan dosya değildir (ör. yazılamayan klasör):
+    hepsi için Yahoo'ya bir kez daha gidilmez. Sınıra kadar olanlar yeniden denenir."""
+    root = tmp_path / "depo"
+    symbols = stored_symbols(root, count)
+    monkeypatch.setattr(data_refresh_api, "BUSY_RETRY_SECONDS", 0)
+    monkeypatch.setattr(data_refresh_api, "BUSY_RETRY_LIMIT", 3)
+    calls: list[str] = []
+    message = "[Errno 13] Permission denied: 'x.csv'"
+    client = refresh_client(root, lambda symbol: (calls.append(symbol), message)[1])
+    client.post("/api/veri-guncelleme")
+    assert wait_until_done(client)["is"]["hatalar"] == dict.fromkeys(symbols, message)
+    assert sorted(calls) == sorted(symbols * tries)
 
 
 # ---------- 6. Kayıt dosyası tek seferde yazılır ----------
@@ -919,7 +985,7 @@ def test_threads_wait_for_yahoo_together_but_compute_one_at_a_time(monkeypatch):
 
     def one(number: int) -> None:
         try:
-            with yahoo_errors.in_turn(turn):
+            with in_turn(turn):
                 busy.work()
                 yahoo_errors.download(f"S{number}", start="2026-12-01", end="2026-12-02")
                 busy.work()
@@ -943,11 +1009,37 @@ def test_turn_is_held_again_after_a_failed_yahoo_request(monkeypatch):
         raise yahoo_errors.SourceError("network")
 
     monkeypatch.setattr(yahoo_errors, "_download", fail)
-    with yahoo_errors.in_turn(turn):
+    with in_turn(turn):
         with pytest.raises(yahoo_errors.SourceError):
             yahoo_errors.download("AAA", start="2026-12-01", end="2026-12-02")
         assert turn.locked()
     assert not turn.locked()
+
+
+def test_split_history_request_does_not_hold_the_turn(monkeypatch):
+    """Geçmişte biten istekte bölünme geçmişi ayrı bir Yahoo isteğidir (`loader._fetch_yfinance`): o da sıra
+    bırakılarak beklenir, yoksa cevap gelene kadar öbür işçiler hesap yapamazdı."""
+    import yfinance
+
+    frame = adjusted_history(1, start="2026-06-01")
+    turn, held = threading.Lock(), []
+
+    class Ticker:
+        def __init__(self, ticker):
+            self.ticker = ticker
+
+        @property
+        def splits(self):
+            held.append(turn.locked())
+            return pd.Series(dtype=float)
+
+    monkeypatch.setattr(yfinance, "Ticker", Ticker)
+    monkeypatch.setattr(yahoo_errors, "_download",
+                        lambda ticker, start=None, end=None, **options: yahoo_table(frame, start, end))
+    with in_turn(turn):
+        table = real_fetch("AAA", "2026-06-01", "2026-07-01")
+        assert turn.locked()
+    assert held == [False] and len(table) > 15
 
 
 def test_refresh_job_waits_for_yahoo_together_and_processes_one_symbol_at_a_time(tmp_path, monkeypatch):

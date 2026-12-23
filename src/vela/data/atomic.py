@@ -7,28 +7,48 @@ kullanıcının verisini yazan her yer bunu kullanır (08.12: aynı on satır do
 from __future__ import annotations
 
 import os
+import stat
 import tempfile
 import time
 from pathlib import Path
 
+from vela.data.turn import out_of_turn
+
 # Windows'ta hedef dosyayı başka bir program (virüs tarayıcı, yedekleme, klasörü okuyan başka bir süreç) açık tutarken
 # yerine yazılamaz: "dosya kullanımda" (32, 33) ya da "erişim engellendi" (5). Tutma çoğunlukla çok kısadır.
 BUSY_WAITS = (0.05, 0.1, 0.2, 0.4, 0.8)  # saniye; toplam 1,55
-BUSY_WINERRORS = (5, 32, 33)
+BUSY_WINERRORS = (32, 33)
+ACCESS_DENIED = 5  # hedef başka programda açıkken de gelir, salt okunurken de
+
+
+def _held_elsewhere(error: PermissionError, path: str | os.PathLike) -> bool:
+    """Hata, hedefi başka bir programın tutmasından mı? "Erişim engellendi" yalnız hedef varsa ve salt okunur değilse
+    öyle sayılır: salt okunur ya da olmayan hedefte beklemek çözmez (geçici dosya aynı klasöre yazılabildi)."""
+    code = getattr(error, "winerror", None)
+    if code in BUSY_WINERRORS:
+        return True
+    if code != ACCESS_DENIED:
+        return False
+    try:
+        return bool(os.stat(path).st_mode & stat.S_IWRITE)
+    except OSError:
+        return False
 
 
 def replace_patiently(temp: str | os.PathLike, path: str | os.PathLike) -> None:
     """`os.replace(temp, path)`; hedef dosya Windows'ta başka bir programca tutuluyorsa kısa aralıklarla yeniden dener
     (G-1081: 23.12.2026'da "Şimdi güncelle" 27 sembolde bu yüzden hata verdi). Süre dolunca hata aynen yükselir. Başka
-    hatalar (gerçek izin sorunu, öteki işletim sistemleri) beklenmez."""
+    hatalar (gerçek izin sorunu, öteki işletim sistemleri) beklenmez. Toplu işte beklerken hesap sırası bırakılır
+    (`data/turn.py`): tutulan tek dosya öbür işçileri durdurmaz."""
     for wait in (*BUSY_WAITS, None):
         try:
             os.replace(temp, path)
             return
         except PermissionError as error:
-            if wait is None or getattr(error, "winerror", None) not in BUSY_WINERRORS:
+            if wait is None or not _held_elsewhere(error, path):
                 raise
-            time.sleep(wait)
+            with out_of_turn():
+                time.sleep(wait)
 
 
 def atomic_write_text(path: str | os.PathLike, text: str, *, newline: str | None = None) -> None:

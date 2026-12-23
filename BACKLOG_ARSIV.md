@@ -7087,11 +7087,11 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 - Önbellek okuma: Arrow okuyucusunun tablosu pandas'ınkiyle bit bit aynıdır (18 düz dosya, 30.000'den çok rastgele sayı, 33 bozuk ya da yabancı dosya; hata da aynı); 7.000 satırda 400'den az Python çağrısı.
 - Haftalık/aylık mum: 20 veri türünde eski sonuçla son basamağa kadar aynı; takvim dönemi kurma sayısı 2 → 0.
 - Durum sorgusu: iş sürerken 20 sorguda depo dosyalarına en çok 2 kez bakılır; iş bitince yeniden bakılır.
-- "Dosya kullanımda": yerine koyma 0,05–0,8 sn aralıklarla 5 kez yeniden denenir (toplam 1,55 sn), sonra hata verir ve eski dosya kalır; gerçek izin hatası beklenmez; iş sonunda dosyası meşgul semboller bir kez daha denenir, başka hatalar denenmez.
+- "Dosya kullanımda": yerine koyma 0,05–0,8 sn aralıklarla 5 kez yeniden denenir (toplam 1,55 sn), sonra hata verir ve eski dosya kalır; gerçek izin hatası, salt okunur ya da olmayan hedef beklenmez; beklerken hesap sırası bırakılır. İş sonunda dosyası meşgul semboller bir kez daha denenir, başka hatalar denenmez; 100'den çok sembol aynı hatayı verdiyse hiçbiri denenmez.
 - Kayıt dosyası (`.json`) tek seferde yerine konur: yazma yarıda kalırsa eski kayıt durur.
-- Dört işçi Yahoo'yu aynı anda bekler; hesap ve dosya yazma aynı anda en çok bir sembolde yapılır.
+- Dört işçi Yahoo'yu aynı anda bekler; hesap ve dosya yazma aynı anda en çok bir sembolde yapılır; bölünme geçmişi isteği de sıra bırakılarak beklenir.
 - Baştan sona: paket ve sahte Yahoo ile dört güncellemede önbellek dosyaları bayt bayt, depo dosyalarının tabloları ve işaretleri eski yolla aynıdır.
 
-**Dokunulacak dosyalar:** `src/vela/data/loader.py`, `src/vela/data/pack.py`, `src/vela/data/pack_sync.py`, `src/vela/data/store.py`, `src/vela/data/atomic.py`, `src/vela/data/yahoo_errors.py`, `src/vela/web/data_refresh_api.py`, `src/vela/web/app.py` (`force_download`), `tests/test_hiz_g1081.py`, `tests/test_loader_cache.py` (okuma sayacı yeni okuyucuya bağlandı)
+**Dokunulacak dosyalar:** `src/vela/data/loader.py`, `src/vela/data/pack.py`, `src/vela/data/pack_sync.py`, `src/vela/data/store.py`, `src/vela/data/atomic.py`, `src/vela/data/yahoo_errors.py`, `src/vela/data/turn.py` (yeni), `src/vela/web/data_refresh_api.py`, `src/vela/web/app.py` (`force_download`), `tests/test_hiz_g1081.py`, `tests/test_loader_cache.py` (okuma sayacı yeni okuyucuya bağlandı)
 
 **Kapsam dışı:** Yahoo'ya toplu sorma (sonucun tek tek sormakla aynı olduğu ancak gerçek Yahoo ile gösterilebilir; ayrı görev); depo dosyalarının (Parquet) yazımı; işçi sayısı (4 kalır: Yahoo istek sınırı).
