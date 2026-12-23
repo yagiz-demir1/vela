@@ -975,7 +975,8 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 
 /* Üst çubuktaki sayfa düğmeleri (08.12, Yağız): Grafik / Finansallar sekmeleri gibi görünür, yeri değişmez */
 .ust > .dugme[id^="sayfa-"] { padding: 6px 10px; color: var(--soluk); background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; transition: color 140ms ease; }
-.ust > .dugme[id^="sayfa-"]:hover { color: var(--parlak); background: transparent; border-bottom-color: var(--kenar-koyu); transform: none; box-shadow: none; }
+.ust > .dugme[id^="sayfa-"]:hover { color: var(--parlak); background: transparent; border-bottom-color: var(--kenar-koyu); transform: none; box-shadow: none; filter: none; }
+.ust > .dugme[id^="sayfa-"]:active { transform: scale(0.96); }
 .ust > .dugme[id^="sayfa-"]:focus-visible { outline: 2px solid var(--vurgu); outline-offset: -2px; border-radius: 4px; }
 .ust > .dugme[id^="sayfa-"][aria-pressed="true"] { color: var(--parlak); background: transparent; border-bottom-color: var(--vurgu); }
 @media (max-width: 1480px) { /* G-930: "Tarama sistemleri" eklenince dar pencerede ikinci satıra taşmasın */

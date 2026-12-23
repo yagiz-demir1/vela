@@ -80,3 +80,18 @@ def test_selected_button_stays_selected_under_the_pointer(app):
     hover = look_after_transition(app, "#sayfa-tarayici")
     assert hover[:2] == rest[:2]  # zemin ve yazı rengi aynı kalır
     assert app.problems == []
+
+
+def test_top_bar_page_button_sinks_when_pressed_and_selected_one_does_not_dim(app):
+    app.open()
+    button = "#sayfa-piyasa-bakisi"
+    app.page.hover(button)
+    hover = look_after_transition(app, button)
+    app.page.mouse.down()
+    pressed = look_after_transition(app, button)
+    app.page.mouse.up()
+    assert pressed[3] != hover[3]
+    app.page.hover(button)  # sayfa açık: düğme seçili
+    app.page.wait_for_timeout(400)
+    assert app.page.eval_on_selector(button, "el => getComputedStyle(el).filter") == "none"
+    assert app.problems == []
