@@ -261,3 +261,19 @@ def test_session_record_keeps_the_model_cost_totals(tmp_path, frames):
     usage = get_session(db, session)["usage"]
     assert usage["requests"] == 2 and usage["usd"] == pytest.approx(0.002)
     assert get_session(db, new_session(db))["usage"] is None  # Gemini'siz ya da eski oturum
+
+
+def test_result_without_the_best_five_trades(frames):
+    """G-1012: en iyi 5 işlem nakitte geçseydi; motor ve maliyet aynı, sonuç asıl getiriden yüksek olamaz."""
+    result = evaluate_candidate(frames, positions_of(MA, frames), cost_bps=10)
+    part = result["without_best"]
+    assert part["count"] == 5 and part["trades"] == result["metrics"]["trades"] > 5
+    assert part["total_return"] < result["metrics"]["total_return"]
+    assert part["annual_return"] < result["metrics"]["annual_return"]
+
+
+def test_result_without_best_trades_is_empty_when_there_are_too_few_trades(frames):
+    result = evaluate_candidate(frames, positions_of(ALWAYS, frames), cost_bps=10)
+    assert result["metrics"]["trades"] <= 5
+    assert result["without_best"] == {"count": 5, "trades": result["metrics"]["trades"], "total_return": None,
+                                      "annual_return": None}

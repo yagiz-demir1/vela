@@ -390,6 +390,9 @@ def test_param_search_answer_has_robustness_map_and_marks_few_trade_combos(tmp_p
     assert data["param_map"]["heatmaps"][0]["x"] == "n" and data["param_map"]["heatmaps"][0]["x_values"] == [10, 20, 30]
     best = max(working, key=lambda c: c["result"]["metrics"]["sharpe"])
     assert data["param_map"]["best"]["params"] == {"n": best["code_params"]["n"]}
+    average = data["param_average"]  # G-1011
+    assert average["count"] == len(working) and average["best"]["params"] == {"n": best["code_params"]["n"]}
+    assert average["average"]["sharpe"] < average["best"]["sharpe"]
 
 
 # --- G-906: yüksek sınırlar, süre tahmini ve süren arama ---------------------------------------------------------------
@@ -470,6 +473,7 @@ def test_big_search_answer_is_light_and_the_full_candidate_is_read_alone(tmp_pat
             assert small[key] == whole[key], key
         alone = real.get(f"/api/research/candidates/{small['id']}").json()
         assert alone["result"] == whole["result"]
+    assert light["param_average"] == full["param_average"] is not None
     assert light["param_map"] == full["param_map"] and light["trials"] == full["trials"]
     assert real.get("/api/research/candidates/999").status_code == 404
 

@@ -560,11 +560,12 @@
       <span class="kucuk-baslik">Sanal portföyde takip</span>
       <div class="tablo-cercevesi">
         <table id="acik-takipler" class="veri-tablosu">
-          <thead><tr><th>Strateji</th><th>Liste</th><th>Başladı</th><th title="Kaydedilen işlem günü">Gün</th><th title="Stratejinin sanal getirisi (maliyet düşülmüş)">Getiri</th><th>Al-tut</th><th>Fark</th><th></th></tr></thead>
+          <thead><tr><th>Strateji</th><th>Liste</th><th>Başladı</th><th title="Kaydedilen işlem günü">Gün</th><th title="Stratejinin sanal getirisi (maliyet düşülmüş)">Getiri</th><th>Al-tut</th><th>Fark</th><th title="Kaydın şimdiki uzunluğu / sonucun kanıt sayılması için gereken süre">Süre / gereken</th><th></th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
       <p class="soluk-not">Takipteki strateji her gün kapanıştan sonra o güne kadarki veriyle kaydedilir (program açıkken). 1–3 aylık sonuç kanıt değildir; kötü sonuç erken bir uyarıdır.</p>
+      <div id="takip-kanit"></div>
     </div>
     <aside id="aday-detay" class="aday-detay" aria-label="Seçili aday">
       <p class="soluk-not">Bir aday seçince kodu, sermaye eğrisi ve denetimleri burada görünür.</p>
@@ -608,6 +609,7 @@
     <div id="parametre-durum" class="durum-satiri" role="status" data-durum="bos"></div>
   </div>
   <div class="aday-kolonu">
+    <div id="parametre-ortalama" class="param-harita" hidden></div>
     <div id="parametre-harita" class="param-harita" hidden></div>
     <span class="kucuk-baslik">Sonuçlar (en iyi Sharpe üstte; 3'ten az işlemli kombinasyonlar en iyi sayılmaz)</span>
     <div class="tablo-cercevesi">

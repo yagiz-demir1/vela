@@ -648,6 +648,7 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 /* G-138: parametre sağlamlık haritası (renk: en iyinin Sharpe'ını koruma oranı); G-844'ten beri Parametre aramada */
 .param-harita { flex: none; margin-bottom: 12px; overflow-x: auto; }
 .param-harita[hidden] { display: none; }
+.param-harita .veri-tablosu { width: auto; }
 .harita-baslik { display: flex; align-items: center; gap: 10px; color: var(--ikincil); font-size: 12px; margin-bottom: 6px; }
 .harita-tablosu { border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
 .harita-tablosu th { color: var(--soluk); font-weight: normal; padding: 3px 6px; text-align: right; }

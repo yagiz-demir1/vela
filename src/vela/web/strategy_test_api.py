@@ -19,6 +19,7 @@ import vela.data.fundamentals_pit as fundamentals_pit
 from vela.engine.backtest import run_backtest
 from vela.engine.sessions import TIMINGS, daily_result, day_trades, held_days, spread_cash
 from vela.metrics import equity_metrics, finite_or_none, hit_rate, trade_count
+from vela.metrics.trades import best_trades_report
 from vela.results import history as results_history
 from vela.results.db import count_trials, log_trial
 from vela.strategies.sandbox import run_strategy_code
@@ -162,12 +163,15 @@ def single_deflated_sharpe(results_db, history_id: int | None) -> dict:
     return {"deflated_sharpe": finite_or_none(row["deflated_sharpe"]), "dsr_trials": row["n_trials"]}
 
 
-def step_result(halves: HalfDays, cost_bps: "float | pd.Series", options: dict) -> pd.DataFrame:
-    """G-970: yarım günlük adımlarda (açılış, kapanış) motor sonucu; `options`: `measured` seçenekleri."""
+def step_result(halves: HalfDays, cost_bps: "float | pd.Series", options: dict,
+                positions: pd.Series | None = None) -> pd.DataFrame:
+    """G-970: yarım günlük adımlarda (açılış, kapanış) motor sonucu; `options`: `measured` seçenekleri. `positions`:
+    adımların pozisyonları (verilmezse stratejininkiler)."""
+    positions = halves.positions if positions is None else positions
     index = halves.positions.index
     if isinstance(cost_bps, pd.Series):  # günün maliyeti açılıştaki işleme de uygulanır
         cost_bps = cost_bps.reindex(index, method="ffill")
-    return run_backtest(halves.measured["close"], halves.positions, cost_bps=cost_bps, borrow_bps=options["borrow_bps"],
+    return run_backtest(halves.measured["close"], positions, cost_bps=cost_bps, borrow_bps=options["borrow_bps"],
                         cash_returns=spread_cash(options.get("cash_returns"), index))
 
 
@@ -318,6 +322,19 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
         traded, trade_positions = (halves.measured["close"], halves.positions) if by_steps else (close, positions)
         metrics = {**equity_metrics(equity, risk_free), "trades": trade_count(trade_positions),
                    "hit_rate": hit_rate(traded, trade_positions)}
+
+        def measure_trades(held: pd.DataFrame) -> dict[str, float]:
+            """G-1012: aynı motor, işlemlerin bir kısmı nakde çevrilmiş pozisyonlarla."""
+            left = held["close"]
+            return equity_metrics(daily_result(step_result(halves, cost_bps, options, left))["equity"] if by_steps
+                                  else backtest_equity(left))
+
+        # Sıralama motorun gerçekten kazandığı fiyatla: ertesi gün açılışında gün i'nin pozisyonu i+1'in açılışında başlar.
+        filled = (options["open_prices"].shift(-1).fillna(close) if options.get("execution") == "next_open" else traded)
+        cost_table = cost_bps.reindex(filled.index, method="ffill").to_frame() if isinstance(cost_bps, pd.Series) else cost_bps
+        without_best = best_trades_report(
+            filled.to_frame("close"), trade_positions.to_frame("close"), measure_trades, cost_rate=cost_table / 10000,
+            cash=spread_cash(options.get("cash_returns"), filled.index), borrow_bps=options["borrow_bps"])
         if by_steps:
             free = equity_metrics(daily_result(step_result(halves, 0.0, options))["equity"])["total_return"]
             notes.append(cost_free_note(free, metrics["total_return"]))
@@ -364,6 +381,7 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
             "warning": warning,
             "metrics": clean_metrics,
             "benchmark": clean_benchmark,
+            "without_best": without_best,  # G-1012: en iyi 5 işlem olmasaydı getiri
             "benchmark_label": benchmark_label,  # G-341: "Al-tut", endeksin adı ya da "Mevduat (politika faizi)"
             "equity": series_to_points(equity),
             "benchmark_equity": series_to_points(benchmark),
