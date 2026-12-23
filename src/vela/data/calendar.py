@@ -138,6 +138,11 @@ def merge(old: list[dict], new: list[dict], *, refreshed: set[str], today: str) 
         combined = dict(row)
         if previous:
             for field in ("actual", "previous", "forecast"):
+                if field == "previous" and row["date"] > today:
+                    continue  # G-1196: gelecekteki olayın "önceki"si her çalışmada yeniden yazılır (arada karar çıkmış olabilir)
+                held = field == "actual" and previous.get("actual") == previous.get("previous")
+                if held and row.get("actual") and row["actual"] != previous["actual"]:
+                    continue  # "sabit" yazılmış karar seride sonradan değişmiş göründü: gecikmeli yürürlük, yenisi geçerli
                 if previous.get(field):
                     combined[field] = previous[field]
         merged[row_id_] = combined

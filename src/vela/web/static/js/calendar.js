@@ -6,7 +6,7 @@ import { fetchCalendar } from './api.js';
 import { $, element, setBoxStatus, messageRow } from './dom.js';
 import { bindPageButton, showPage } from './pages.js';
 import { formatMoment } from './clock.js';
-import { locale } from './i18n.js';
+import { locale, t } from './i18n.js';
 import { withPercent } from './format.js';
 
 const MONTHS = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
@@ -93,11 +93,13 @@ function eventRow(row, { past, next }) {
   link.title = `Resmi kaynak: ${row.source}`;
   title.append(link);
   let actualText = valueText(row.actual, row.unit);
-  if (past && !actualText) actualText = 'bekleniyor';
+  if (past && !actualText) actualText = 'veri bekleniyor';
   const actual = element('td', `deger ${direction(row.actual, row.previous)}`, actualText);
+  if (past && !row.actual) actual.title = 'Olay geçti; değer resmi veri serisinde henüz yayımlanmadı. Faiz kararlarında seri birkaç gün gecikebilir.';
   if (!row.actual) actual.classList.add('soluk-not');
   // Gün ve saat seçili dilin biçiminde yazılır; sözlükten geçmez ("Sat" = cumartesi, "Sat" = sat değil).
   const dayCell = element('td', 'gun', day);
+  if (next) dayCell.dataset.etiket = t('sıradaki'); // G-1196: etiket seçili dilde (CSS içeriği çevrilmiyordu)
   const clockCell = element('td', 'saat', clock);
   dayCell.translate = false;
   clockCell.translate = false;

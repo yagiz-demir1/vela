@@ -103,3 +103,10 @@ test('quoteChangeText: listedeki günlük değişim; tahvil getirisinde puan far
   assert.strictEqual(quoteChangeText(3.6, -0.1, 'tahvil'), '-0,40');
   assert.strictEqual(quoteChangeText(4.4, null, 'tahvil'), '');
 });
+
+test('G-1196: politika faizi sekizlik adımı yuvarlamaz', async () => {
+  const { rateText } = await import('../../src/vela/web/static/js/format.js');
+  assert.strictEqual(rateText(4.125), '4,125');
+  assert.strictEqual(rateText(3.875), '3,875');
+  assert.strictEqual(rateText(36), '36,00');
+});
