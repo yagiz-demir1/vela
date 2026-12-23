@@ -53,6 +53,19 @@ kalanı G-960. İlişki istatistiği ekranının defteri 25.12 Cuma'dan önce el
 
 **Kapsam dışı:** Toplu test ve tarayıcıda göreli güç.
 
+## [ ] G-1034: Yumuşatılmamış güven anketi (G-1030'un devamı)
+
+**Hedef:** Almanya için Avrupa Komisyonu'nun aylık tüketici ve sanayi güveni (süzgeçsiz anket) o gün bilinen değeriyle okunur; strateji testinde ve İlişki istatistiğinde OECD serisinin yerine kullanılır.
+
+**Bitme şartı (test):**
+- Yeni seri yayın gününden önce değer vermez; aylık değişimlerinin gecikme-1 özilişkisi .3'ün altındadır (OECD serisinde .70–.92)
+- Strateji kodu yeni seriyi kullanabilir, OECD serisini kullanamaz
+- `causal/context.py` geçmişe bakarken OECD güven serilerini kullanmaz
+
+**Dokunulacak dosyalar:** `src/vela/data/external.py`, `src/vela/indicators/external_series.py`, `src/vela/causal/context.py`, `veri/makro/`, testler
+
+**Kapsam dışı:** ABD, Birleşik Krallık ve Türkiye anketleri.
+
 ## Gece veri hazırlama (2026-12-08, Yağız onayı: "1. ve 2. adımları atalım"; GitHub'da, veri gizli)
 
 Nedenselliğin (Faz 3–4) ön şartı: her iş günü gece veriler toplanır ve "o gün bilinen" değerlerle hizalanır.
