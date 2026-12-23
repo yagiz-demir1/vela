@@ -20,6 +20,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 RECORDING_START = "2026-12-07"
@@ -63,20 +64,44 @@ def load_events(path: str | Path | None = None) -> pd.DataFrame:
     return events.sort_values("date", kind="stable").reset_index(drop=True)
 
 
+Records = tuple[np.ndarray, np.ndarray]  # sembolün kayıtları, tablo sırasıyla: (günler, giriş mi)
+
+
+def records_of(events: pd.DataFrame, index: str) -> dict[str, Records]:
+    """Endeksin kayıtları sembol sembol (G-1086): bütün listenin maskeleri istenirken tablo bir kez süzülür
+    (`member_mask(..., records=...)`)."""
+    own = np.flatnonzero((events["index"] == index).to_numpy())
+    symbols = events["symbol"].iloc[own].to_numpy()
+    days, entered = events["date"].to_numpy()[own], (events["change"] == "giris").to_numpy()[own]
+    rows: dict[str, list[int]] = {}
+    for row, symbol in enumerate(symbols.tolist()):
+        rows.setdefault(symbol, []).append(row)
+    return {symbol: (days[at], entered[at]) for symbol, at in rows.items()}
+
+
 def member_mask(index: str, symbol: str, dates, current: bool, path: str | Path | None = None,
-                events: pd.DataFrame | None = None) -> pd.Series:
-    """Her gün için sembol o gün endeksin üyesi miydi? `current`: bugün üye mi (kaydı yoksa geçmişe uygulanır)."""
+                events: pd.DataFrame | None = None, records: dict[str, Records] | None = None) -> pd.Series:
+    """Her gün için sembol o gün endeksin üyesi miydi? `current`: bugün üye mi (kaydı yoksa geçmişe uygulanır).
+    İlk kayıttan önce o kaydın tersi geçerlidir; kayıtlar tablo sırasıyla uygulanır (sonraki öncekini ezer).
+
+    G-1086: kayıtlar düz bir doğru/yanlış dizisine uygulanır (önce her kayıt günlük seriye tablo işlemiyle
+    yazılıyordu); `records` (`records_of(events, index)`) verilirse tablo bu sembol için yeniden süzülmez.
+    Sonuç aynıdır (`tests/test_hiz_g1086.py`)."""
     dates = pd.DatetimeIndex(dates)
-    events = load_events(path) if events is None else events
-    own = events[(events["index"] == index) & (events["symbol"] == symbol)]
-    if own.empty:
+    if records is None:
+        events = load_events(path) if events is None else events
+        own = np.flatnonzero((events["index"] == index).to_numpy() & (events["symbol"] == symbol).to_numpy())
+        found = (events["date"].to_numpy()[own], (events["change"] == "giris").to_numpy()[own]) if len(own) else None
+    else:
+        found = records.get(symbol)
+    if found is None:
         return pd.Series(bool(current), index=dates)
-    state = own["change"].iloc[0] == "cikis"  # ilk kayıttan önce: kaydın tersi
-    mask = pd.Series(state, index=dates)
-    naive = dates.tz_localize(None) if dates.tz is not None else dates
-    for day, change in zip(own["date"], own["change"]):
-        mask[naive >= day] = change == "giris"
-    return mask
+    days, entered = found
+    naive = (dates.tz_localize(None) if dates.tz is not None else dates).to_numpy()
+    mask = np.full(len(dates), not entered[0])
+    for day, state in zip(days, entered.tolist()):
+        mask[naive >= day] = state
+    return pd.Series(mask, index=dates)
 
 
 def former_members(index: str, path: str | Path | None = None, events: pd.DataFrame | None = None,

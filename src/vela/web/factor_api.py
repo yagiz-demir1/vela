@@ -368,8 +368,9 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
         alive = pd.DataFrame({s: (days >= f.index[0]) & (trade_days <= f.index[-1])
                               for s, f in measured_frames.items()}, index=days)[closes.columns]
         if index:
+            records = membership.records_of(events, index)  # tablo bir kez süzülür (G-1086)
             members = pd.DataFrame({s: membership.member_mask(index, s, days, current=s in current,
-                                                              events=events).to_numpy() for s in closes.columns},
+                                                              records=records).to_numpy() for s in closes.columns},
                                    index=days)
         else:
             members = pd.DataFrame(True, index=days, columns=closes.columns)
