@@ -870,7 +870,7 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .takvim-tablosu td.deger.yukari { color: var(--yukari); }
 .takvim-tablosu td.deger.asagi { color: var(--asagi); }
 .takvim-tablosu tr.siradaki td { background: var(--secili-satir); }
-.takvim-tablosu tr.siradaki td.gun::after { content: " · sıradaki"; color: var(--vurgu); font-size: 11px; }
+.takvim-tablosu tr.siradaki td.gun::after { content: " · " attr(data-etiket); color: var(--vurgu); font-size: 11px; }
 #takvim-daha { align-self: flex-start; }
 .takvim-tablosu th, .takvim-tablosu td { text-align: left; }
 .takvim-tablosu th:nth-child(n+6), .takvim-tablosu td.deger { text-align: right; }

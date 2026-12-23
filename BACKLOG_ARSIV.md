@@ -7180,3 +7180,17 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Dokunulacak dosyalar:** `src/vela/data/turn.py`, `src/vela/data/fundamentals_pit.py` (`load`, `_load`: kaynak ve kilit beklemesi), `src/vela/data/loader.py` (verilen kaynak beklemesi), `src/vela/data/finansal_gece.py` (`prepared`: hazır dosyanın indirilmesi), `src/vela/web/universe.py`, `src/vela/web/factor_api.py`, `src/vela/web/scan_api.py`, `src/vela/web/app.py` (`read_or_download`, `prefetch_daily`), `tests/test_hiz_g1082.py`
 
 **Kapsam dışı:** Havuzları kaldırmak ya da işçi sayılarını değiştirmek (ağ beklemesi için gerekli); 69 puanın geçmiş hesabı (ayrı görev); nedensellik kodundaki havuzlar; gece işleri ve haber toplama havuzları (ağ ağırlıklı).
+
+## [x] G-1083: 69 puanın geçmişi bütün günler için tek seferde hesaplansın (7. hız turu, 4. parça)
+
+**Hedef:** Puan geçmiş testi (Faktör testi → 69 puan) aynı sonucu çok daha kısa sürede versin: her dengeleme günü için ayrı günlük puan tablosu kurmak yerine bütün günler tek tabloda puanlanır. Ölçüm (BIST30, 167 dengeleme günü, 90 hisse, sıcak istek): istek 14,6 → 2,3 sn; içindeki puan hesabı 13,2 sn → 0,06 sn.
+
+**Bitme şartı (test):** `tests/test_hiz_g1083.py`
+- Geçmiş puanlar (toplam, temel, teknik) eski yolla son basamağa kadar aynı: 60 rastgele liste (eksik veri, eşit değerler, zarar edenler, olanaksız PD/DD, kimsenin üye olmadığı günler, bilinmeyen / finans / sağlık sektörleri, ayrı tutulan bankalar), 3 uzun ve geniş liste, 17 sınır durumu; gün ve sembol sırası verildiği gibi kalır.
+- Günlük tablo (`score_table`, bugünkü puan sıralaması) eski günlük tabloyla son basamağa kadar aynı (30 rastgele listenin her günü); girdilerini değiştirmez, satır sırasını korur; boş liste boş tablo verir.
+- Yapılan iş: geçmiş hesabında günlük tablo hiç kurulmaz (önce gün başına 1); gün sayısı 8 katına çıkınca Python işi artmaz (1,2 katın altında) ve 20 günde eski yolun 1/20'sinden azdır.
+- Uygulama üzerinden: puan geçmiş testinin üç parçasının (toplam, temel, teknik) cevabı eski yolla aynı.
+
+**Dokunulacak dosyalar:** `src/vela/engine/score.py`, `tests/test_hiz_g1083.py`, `BACKLOG_ARSIV.md`, `ILERLEME.md`, `KARARLAR.md`.
+
+**Kapsam dışı:** Puanlama kuralı ve ağırlıklar (sonuç değişmez); ölçülerin hazırlanması (`measures_on`) ve liste okuma (G-1082); nedensellik kodu.
