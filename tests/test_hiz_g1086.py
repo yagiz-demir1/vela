@@ -10,10 +10,13 @@ karşılaştırmasıyla süzülüyor (0,45 ms), sonra sembolün her kaydı için
 1. Maske eski yolla aynı (değerler, tip, gün indeksi): depodaki kayıtlarla dört endeksin bütün sembolleri; günlük /
    aylık / saat dilimli / sırasız / tekrarlı / boş gün listeleri; kaydı olmayan sembol (bugünkü durum).
 2. Kayıtlar dosya sırasıyla uygulanır: sırasız verilen kayıt tablosunda ve aynı günün iki kaydında eski yolla aynı.
-3. Günlük maskeye tablo işlemiyle yazılmaz (0 yazma; önce kayıt sayısı kadar).
+3. Günlük maskeye tablo işlemiyle yazılmaz (0 yazma; önce kayıt sayısı kadar); günler düz dizi olarak karşılaştırılır
+   (0 pandas karşılaştırması; önce kayıt sayısı kadar).
 4. Liste yolu (`records_of` + `member_mask(..., records=...)`): kayıt tablosu liste başına bir kez süzülür (önce sembol başına);
    maskeler 1 ve 2'deki bütün durumlarda eski yolla aynı.
 5. Uygulama üzerinden: endeks listesinde toplu test ve faktör testi cevapları eski yolla aynı.
+6. Dosyadan okunan tabloda oluşmayan kayıtlar (tanımsız değişiklik türü, metin ya da nesne tipli gün, birimi farklı
+   ve çok uzak yıllar, boş gün) iki yolda da eski yolla aynı maskeyi ya da aynı tür hatayı verir.
 
 Eski yol bu dosyada referans olarak durur (`reference_member_mask`: G-1086 öncesi `member_mask`).
 """
@@ -229,6 +232,33 @@ def test_daily_mask_is_not_written_record_by_record():
     assert new == 0 and old == records  # önce: her kayıt için bir yazma
 
 
+def day_comparisons(run) -> int:
+    """`run` çalışırken günler kaç kez pandas ile (`DatetimeIndex >= gün`) karşılaştırıldı."""
+    calls = []
+    real = pd.DatetimeIndex.__ge__
+
+    def counting(self, other):
+        calls.append(len(self))
+        return real(self, other)
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(pd.DatetimeIndex, "__ge__", counting)
+        run()
+    return len(calls)
+
+
+def test_days_are_compared_as_plain_arrays():
+    symbols, current = symbols_of("BIST30")
+    records = int((EVENTS["index"] == "BIST30").sum())
+    listed = records_of(EVENTS, "BIST30")
+    new = day_comparisons(lambda: [member_mask("BIST30", s, DAILY, current=s in current, events=EVENTS) for s in symbols])
+    by_list = day_comparisons(lambda: [member_mask("BIST30", s, DAILY, current=s in current, records=listed)
+                                       for s in symbols])
+    old = day_comparisons(lambda: [reference_member_mask("BIST30", s, DAILY, current=s in current, events=EVENTS)
+                                   for s in symbols])
+    assert new == by_list == 0 and old == records
+
+
 # ---------- 4. Liste yolu ----------
 
 def list_mask(events: pd.DataFrame, index: str, symbol: str, dates, current: bool) -> pd.Series:
@@ -327,7 +357,7 @@ def test_record_table_is_filtered_once_per_list_not_once_per_symbol():
     new = table_filters(whole_list)
     old = table_filters(lambda: [reference_member_mask("SP500", s, DAILY[::20], current=s in current, events=EVENTS)
                                  for s in symbols])
-    assert new == 2 and old == 2 * len(symbols)  # endeks ve değişiklik sütunu: önce her sembol için yeniden
+    assert new == 3 and old == 2 * len(symbols)  # endeks, giriş ve çıkış: liste başına bir kez; önce her sembol için
 
 
 # ---------- 5. Uygulama üzerinden ----------
@@ -387,3 +417,65 @@ def test_factor_answer_on_an_index_list_is_the_same_as_with_the_old_path(make, t
     use_old_path(monkeypatch)
     old = answer()
     assert "BIST30" in new["survivorship"] and new == old
+
+
+# ---------- 6. Dosyadan okunan tabloda oluşmayan kayıtlar ----------
+
+def odd_tables() -> dict[str, tuple[pd.DataFrame, pd.DatetimeIndex]]:
+    """`load_events` bunları üretmez (türleri denetler, günleri çevirir); `events=` ile elle verilen tablo üretebilir."""
+    dates = pd.bdate_range("2019-12-02", "2022-06-30")
+    plain = [("2020-03-02", "X", "A", "cikis"), ("2021-03-01", "X", "A", "giris"), ("2021-09-01", "X", "A", "cikis")]
+    in_unit = {unit: events_table(plain).astype({"date": f"datetime64[{unit}]"}) for unit in ("s", "ns")}
+    far = pd.DatetimeIndex(np.array(["1500-01-01", "2020-06-01", "2021-06-01", "2400-01-01"], dtype="M8[s]"))
+    as_objects = events_table(plain).astype({"date": object})
+    as_calendar_days = events_table(plain).astype({"date": object})
+    as_calendar_days["date"] = [day.date() for day in as_calendar_days["date"]]
+    without_day = events_table(plain)
+    without_day.loc[1, "date"] = pd.NaT
+
+    def changes(*kinds: str) -> pd.DataFrame:
+        return events_table([(day, "X", "A", kind) for (day, _, _, _), kind in zip(plain, kinds)])
+
+    return {
+        "ilk kayit buyuk harfli": (changes("Cikis", "giris", "cikis"), dates),
+        "ilk kayit bos tur": (changes("", "cikis", "giris"), dates),
+        "ilk kayit tanimsiz tek kayit": (changes("baska"), dates),
+        "sonraki kayit tanimsiz tur": (changes("giris", "baska", "giris"), dates),
+        "gunler metin": (pd.DataFrame(plain, columns=membership.COLUMNS, dtype=str), dates),
+        "gunler nesne tipli": (as_objects, dates),
+        "gunler takvim gunu nesnesi": (as_calendar_days, dates),
+        "kayit gunu bos": (without_day, dates),
+        "nanosaniye kayit ve saniye birimli uzak yillar": (in_unit["ns"], far),
+        "nanosaniye kayit ve saat dilimli uzak yillar": (in_unit["ns"], far.tz_localize("UTC")),
+        "nanosaniye kayit ve saniye birimli gunler": (in_unit["ns"], dates.as_unit("s")),
+        "saniye kayit ve nanosaniye gunler": (in_unit["s"], dates.as_unit("ns")),
+        # ilk kayıt doğrudan karşılaştırılır, ikincisinin günü nanosaniyeye sığmaz: yarıda kalan hesap baştan yapılır
+        "saniye kayit, sonraki kayit cok uzak yilda": (
+            events_table([("2020-03-02", "X", "A", "cikis"), ("2021-03-01", "X", "A", "giris")]).astype(
+                {"date": "datetime64[s]"}).assign(date=lambda t: t["date"].where(t.index == 0, pd.Timestamp("2400-01-01"))),
+            dates.as_unit("ns")),
+    }
+
+
+def mask_outcome(run):
+    try:
+        return "sonuc", run()
+    except Exception as error:  # noqa: BLE001 (eski yol hangi tür hatayı verdiyse yeni yol da onu vermeli)
+        return "hata", type(error)
+
+
+@pytest.mark.parametrize("name", list(odd_tables()))
+def test_odd_record_tables_give_the_same_mask_or_the_same_kind_of_error_as_before(name):
+    events, dates = odd_tables()[name]
+    for symbol in ("A", "B"):
+        for current in (True, False):
+            old = mask_outcome(lambda: reference_member_mask("X", symbol, dates, current=current, events=events))
+            single = mask_outcome(lambda: member_mask("X", symbol, dates, current=current, events=events))
+            listed = mask_outcome(lambda: member_mask("X", symbol, dates, current=current,
+                                                      records=records_of(events, "X")))
+            for new in (single, listed):
+                assert new[0] == old[0], (new, old)
+                if old[0] == "hata":
+                    assert new[1] is old[1]
+                else:
+                    assert_same(new[1], old[1])

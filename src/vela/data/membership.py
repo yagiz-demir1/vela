@@ -64,25 +64,31 @@ def load_events(path: str | Path | None = None) -> pd.DataFrame:
     return events.sort_values("date", kind="stable").reset_index(drop=True)
 
 
-Records = tuple[np.ndarray, np.ndarray]  # sembolün kayıtları, tablo sırasıyla: (günler, giriş mi)
+Records = tuple[np.ndarray, list[bool], bool]  # sembolün kayıtları, tablo sırasıyla: günler, giriş mi; ilki çıkış mı
 
 
 def records_of(events: pd.DataFrame, index: str) -> dict[str, Records]:
     """Endeksin kayıtları sembol sembol (G-1086): bütün listenin maskeleri istenirken tablo bir kez süzülür
     (`member_mask(..., records=...)`)."""
     own = np.flatnonzero((events["index"] == index).to_numpy())
-    symbols = events["symbol"].iloc[own].to_numpy()
-    days, entered = events["date"].to_numpy()[own], (events["change"] == "giris").to_numpy()[own]
+    symbols, days = events["symbol"].iloc[own].tolist(), events["date"].to_numpy()[own]
+    entered, left = ((events["change"] == change).to_numpy()[own] for change in ("giris", "cikis"))
     rows: dict[str, list[int]] = {}
-    for row, symbol in enumerate(symbols.tolist()):
+    for row, symbol in enumerate(symbols):
         rows.setdefault(symbol, []).append(row)
-    return {symbol: (days[at], entered[at]) for symbol, at in rows.items()}
+    return {symbol: (days[at], entered[at].tolist(), bool(left[at[0]])) for symbol, at in rows.items()}
+
+
+def _apply(mask: np.ndarray, dates, days, entered: list[bool]) -> None:
+    for day, state in zip(days, entered):
+        mask[dates >= day] = state
 
 
 def member_mask(index: str, symbol: str, dates, current: bool, path: str | Path | None = None,
                 events: pd.DataFrame | None = None, records: dict[str, Records] | None = None) -> pd.Series:
     """Her gün için sembol o gün endeksin üyesi miydi? `current`: bugün üye mi (kaydı yoksa geçmişe uygulanır).
-    İlk kayıttan önce o kaydın tersi geçerlidir; kayıtlar tablo sırasıyla uygulanır (sonraki öncekini ezer).
+    İlk kayıt çıkışsa ondan önce üyedir, değilse üye değildir; kayıtlar tablo sırasıyla uygulanır (sonraki
+    öncekini ezer).
 
     G-1086: kayıtlar düz bir doğru/yanlış dizisine uygulanır (önce her kayıt günlük seriye tablo işlemiyle
     yazılıyordu); `records` (`records_of(events, index)`) verilirse tablo bu sembol için yeniden süzülmez.
@@ -91,16 +97,24 @@ def member_mask(index: str, symbol: str, dates, current: bool, path: str | Path 
     if records is None:
         events = load_events(path) if events is None else events
         own = np.flatnonzero((events["index"] == index).to_numpy() & (events["symbol"] == symbol).to_numpy())
-        found = (events["date"].to_numpy()[own], (events["change"] == "giris").to_numpy()[own]) if len(own) else None
+        found = None if not len(own) else (
+            events["date"].to_numpy()[own], (events["change"] == "giris").to_numpy()[own].tolist(),
+            bool(events["change"].iloc[own[0]] == "cikis"))
     else:
         found = records.get(symbol)
     if found is None:
         return pd.Series(bool(current), index=dates)
-    days, entered = found
-    naive = (dates.tz_localize(None) if dates.tz is not None else dates).to_numpy()
-    mask = np.full(len(dates), not entered[0])
-    for day, state in zip(days, entered.tolist()):
-        mask[naive >= day] = state
+    days, entered, before = found
+    naive = dates.tz_localize(None) if dates.tz is not None else dates
+    mask = np.full(len(dates), before)
+    direct = days.dtype.kind == "M"  # iki taraf da tarih dizisi: doğrudan karşılaştırılır
+    if direct:
+        try:
+            _apply(mask, naive.to_numpy(), days, entered)
+        except OverflowError:  # birimleri farklı ve yıllar çok uzak: çeviri taşar
+            direct = False
+    if not direct:  # eski yol, günleri pandas karşılaştırır (metin günler de); kayıtlar baştan, aynı sırayla yazılır
+        _apply(mask, naive, pd.Series(days), entered)
     return pd.Series(mask, index=dates)
 
 
