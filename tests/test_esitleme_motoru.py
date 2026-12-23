@@ -297,7 +297,7 @@ def test_question_is_asked_only_when_both_sides_have_own_work(pair, tmp_path):
         empty.login()
         assert empty.engine.choice_needed() is None
     with fresh_with_own_data(tmp_path).active() as full:
-        assert full.engine.choice_needed() == {"buradaki": {"ayar": 1, "liste": 1, "cizim": 0},
+        assert full.engine.choice_needed() == {"buradaki": {"ayar": 1, "liste": 1, "cizim": 0, "alarm": 0},
                                                "hesaptaki": {"ayar": 1, "liste": 1, "cizim": 1}, "baska_hesap": False}
 
 
@@ -365,8 +365,8 @@ def test_settings_alone_are_not_sent_to_another_account_without_asking(cloud, tm
         one.login()
         one.link()
         one.login(MEHMET)
-        assert one.engine.choice_needed() == {"buradaki": {"ayar": 1, "liste": 0, "cizim": 0}, "hesaptaki": {},
-                                              "baska_hesap": True}
+        assert one.engine.choice_needed() == {"buradaki": {"ayar": 1, "liste": 0, "cizim": 0, "alarm": 0},
+                                              "hesaptaki": {}, "baska_hesap": True}
 
 
 def test_other_account_on_the_same_computer_is_asked_and_kept_apart(pair, server):  # noqa: F811
