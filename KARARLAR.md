@@ -368,6 +368,7 @@ Gözlemler:
 - Borsadan çıkmış hisselerin halka açık değeri İş Yatırım'da boştur; toplam değer ve hacimden tahmin edildi (gizlenen değerlerde korelasyon ~0,92). Neden: boş bırakılınca Bank Asya, Petrol Ofisi, TEB gibi hisseler tahmine hiç giremiyor ve düzeltilmek istenen yanılgı geri geliyordu.
 - Ölçülen yanılgı (eşit ağırlık, temettülü, bugünkü − o günkü üyeler, yılda): BIST 100 2001–2026 7 puan, 2006–2026 7,5 puan, 2021–2026 15 puan; BIST 30 2006–2026 9 puan.
 - Eski üyeler ilişki istatistiğinin tablosuna bilerek girmez: sektör ortalamalarını ve deneme sayısını değiştirirdi. Sektör eşiği de tabloda olmayan eski üyeyi saymaz (`causal/sectors.py`); yoksa tek hisseli Cam ve Spor sektörleri oluşurdu.
+- Eski üyeler bugünkü hisselerin sektör karşılaştırmasına da girmez (`fundamentals.peer_symbols`): taramanın sektör farkı ve ucuzluk tablosu değişmez.
 
 ## 22.12: FRED kapalıyken faizin yedeği (G-992)
 

@@ -120,12 +120,11 @@ def bist_stocks(table, stored: Iterable[str] = ()) -> list[str]:
 
     G-995: endeksten çıkmış ~190 hisse eklenmez. İş Yatırım'ın servisi yavaştır; hepsi gece işini (özel depoda sınırlı
     dakika) birkaç katına çıkarırdı. Program onların tablosunu istenince kendisi indirir."""
-    from vela.data.symbols import is_delisted
+    from vela.data.symbols import former_bist, is_delisted
 
-    stored = set(stored)
+    skipped = former_bist(table) - set(stored)
     rows = table[(table["asset_class"] == "hisse") & table["symbol"].str.upper().str.endswith(".IS")]
-    return [symbol for symbol, tags in zip(rows["symbol"], rows["indices"])
-            if not is_delisted(symbol) and (len(tags) or symbol in stored)]
+    return [symbol for symbol in rows["symbol"] if symbol not in skipped and not is_delisted(symbol)]
 
 
 def read(path: str | Path) -> dict[str, Any]:

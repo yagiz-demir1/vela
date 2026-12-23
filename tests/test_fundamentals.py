@@ -896,9 +896,12 @@ def test_isyatirim_cache_from_old_version_is_refreshed(tmp_path, monkeypatch):
     assert len(calls) == 2
 
 
-def test_delisted_companies_are_not_peers():
-    from vela.data.symbols import DELISTED_BIST
+def test_former_index_members_are_not_peers():
+    """G-995: endeksten çıkmış BIST hisseleri geçmişe dönük test içindir; bugünkü hisselerin sektörüne karışmaz."""
+    from vela.data.symbols import DELISTED_BIST, former_bist, load_symbols
 
-    for symbol in ("CIMSA.IS", "AKBNK.IS", "BIMAS.IS"):  # çimento, banka, perakende: G-995'in kapanmış şirketleri var
-        peers = fundamentals.peer_symbols(symbol)
-        assert peers and not DELISTED_BIST & set(peers)
+    former = former_bist(load_symbols())
+    assert DELISTED_BIST < former
+    for symbol in ("CIMSA.IS", "AKBNK.IS", "BIMAS.IS"):  # çimento, banka, perakende: eski üyesi olan sektörler
+        peers = fundamentals.peer_symbols(symbol, limit=100)
+        assert peers and not former & set(peers)
