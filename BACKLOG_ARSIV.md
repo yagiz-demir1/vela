@@ -6643,3 +6643,15 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Kapsam dışı:** Banka ve sigorta biçimleri; BIST 100 dışındaki katılım bankaları.
 
 **Örnek girdi → çıktı:** ALBRK 2025 yıllık: hata → net kâr 15,0 milyar TL, özkaynak 28,7 milyar TL.
+
+## [x] G-1010: Sayfalar ana ekran gibi gelsin, butonlar tepki versin
+
+**Hedef:** Alt sayfalar ana ekrandaki gelme animasyonuyla açılır; butonlar üzerine gelince ve basınca görünür tepki verir (Yağız 23.12).
+
+**Bitme şartı (test):**
+- Açılan sayfanın parçaları `adiPanelAc`, alt başlık `adiBarAc`, sekme içeriği `adiGorunurAc` animasyonuyla gelir; hareket azaltma ayarında hiçbiri oynamaz.
+- Buton üzerine gelince kalkar ve gölgelenir, basınca çöker; seçili buton üzerine gelince rengini korur.
+
+**Dokunulacak dosyalar:** `src/vela/web/static/css/app.css`, `tests/tarayici/test_gecisler.py`
+
+**Kapsam dışı:** Yerleşim, buton adları, grafik ve çizimler.
