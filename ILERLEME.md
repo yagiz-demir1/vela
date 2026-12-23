@@ -634,6 +634,7 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
 - 2026-12-23 · G-1072 Borç tanımı · ABD şirketlerinin borcu artık kiralama yükümlülüklerini de içerir (Microsoft 43,2 → 112,2 milyar $; Avrupa ve Yahoo ile aynı tanım). FD/FAVÖK ve Piotroski faaliyet kiralaması olmadan kalır. SEC kayıtları yeniden indirilir (sürüm 6).
 - 2026-12-23 · G-1070 Açığa satış hesabı · Satılan adet hedef değişene kadar sabit; toplam getiri işlem listesiyle ve bağımsız araçlarla aynı (DAX 50/200 kısa, maliyetsiz: −%55,8 → −%45,1). Kayıtlı eski açığa satış sonuçları yeniden hesaplanmadı.
 - 2026-12-23 · G-1038 Açığa satışta faiz · Endeks ve emtiada açığa satışın teminatı ile satış tutarı da faiz kazanır; eskiden yılda 2 × faiz eksik yazılıyordu. Alım ve hisse sonuçları aynı.
+- 2026-12-23 · G-1161 Eski endeks yılları · S&P 500, FTSE 100 ve Nikkei 1985'ten başlar; göstergenin okuduğu seri testten geç başlıyorsa sonuçta "Eksik veri" uyarısı çıkar.
 - 2026-12-23 · G-1037 Başlangıç günü · Atölye ve Parametre arama seçilen günden ölçer, önceki veri göstergeleri ısıtır; boşken sonuç aynı.
 - 2026-12-23 · G-1036 Taşan Ayarlar menüsü · "Kendi stratejini yaz"da Ayarlar menüsü ekranın solundan taşıyordu; artık düğmenin sağına açılır, "Varsayımlar" görünür.
 - 2026-12-23 · G-1035 Eski DAX dosyası · Yeni sürüm kurulunca 2000'den başlayan kayıt 6 saat "taze" sayılıyordu; artık hemen 1987'ye uzar, indirilemezse grafikte ve testte yazar.

@@ -6777,6 +6777,21 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Örnek:** Fiyat hiç oynamaz, faiz %4: −1'de duran DAX yılda ~%8 kazanır (eskiden %0).
 
+## [x] G-1161: Karşılaştırma endekslerinin 2000 öncesi yılları ve "Eksik veri" uyarısı
+
+**Hedef:** S&P 500'e göre göreli güç kullanan strateji 1995'ten koşulunca 2000'e kadar sessizce nakitte kalmasın.
+
+**Bitme şartı (test):**
+- ^GSPC, ^FTSE ve ^N225 1985-10-01'den gelir; o yıllarda dolar, sterlin ve yen nakdinin faizi de vardır
+- Göstergenin okuduğu endeks ya da makro seri testten 30 günden geç başlıyorsa tek test, toplu test, karma, karşılaştırma, çapraz test, atölye ve Parametre arama "Eksik veri" uyarısı gösterir
+- Başlangıç günü serinin ilk gününden sonraysa uyarı çıkmaz; nedensellik tablosu değişmez
+
+**Dokunulacak dosyalar:** `src/vela/data/{history,rates_fetch}.py`, `src/vela/indicators/{coverage,relative,external_series}.py`, `src/vela/strategies/sandbox.py`, `src/vela/research/{session,store}.py`, `src/vela/web/{strategy_test,batch,portfolio,research}_api.py`, sayfa dosyaları, çeviriler, `veri/faiz/gecmis/{GBP,JPY}.csv`, `tests/test_late_series.py`
+
+**Kapsam dışı:** BIST 100'ün 2000 öncesi (Yahoo'da 1997, TL faizi 2002'den), finansal oranların geç başlaması, temettülü endeksler.
+
+**Örnek:** Test 02.01.1995'te, işsizlik verisi 2005'te başlıyorsa: "Eksik veri: İşsizlik oranı – Türkiye … gününde başlıyor".
+
 ## [x] G-1037: Atölyede isteğe bağlı başlangıç günü
 
 **Hedef:** Testler seçilen günden (ör. 1995) ölçülebilsin (Yağız 23.12: "internetin oldugu zamandan itibaren testleri gerçekleştir").

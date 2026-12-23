@@ -265,6 +265,13 @@ Yağız 23.12 kartta "Üçünü de düzelt".
 - **Değişmeyenler:** Hissede satış tutarının faizini aracı kurum bireysel müşteriye genelde vermez, ayrıca ödünç maliyeti vardır. Dövizde borç alınan paranın faizi hesapta yok. İkisi de eski hesapta kalır.
 - Kayıtlı eski sonuçlar yeniden hesaplanmaz: eski endeks açığa satışları olduğundan kötü görünür, karşılaştırmak için yeniden test edilir. Şans testini kolaylaştırmazlar.
 
+## 23.12: Karşılaştırma endeksleri 1985'ten; geç başlayan seri uyarıdır, hata değil (G-1161)
+
+- S&P 500, FTSE 100 ve Nikkei 225, NASDAQ-100 ile aynı günden (1985-10-01) başlar. Yahoo'da daha eskisi var ama dolar faizi Eylül 1985'ten beri; ortak gün sepet testlerini de eşit tutar.
+- 23.12 ölçümü: 1985-1999 yıl sonu kapanışları bilinen değerlerle aynı, eksik ya da tekrarlı gün yok (Nikkei'de 1985 ve 1986'nın son günü hariç). S&P 500 açılışı çoğu yıl bir önceki kapanıştır: açılışla işlem yapan kural o çeyreklerde çalışmaz.
+- BIST 100 2000'de kalır: Yahoo'da Temmuz 1997'de başlıyor, TL politika faizi 2002'den.
+- Geç başlayan yardımcı seri testi durdurmaz, "Eksik veri" uyarısı verir: strateji o seriyi sadece ek süzgeç olarak kullanıyor olabilir.
+
 ## 23.12: Atölyede başlangıç günü ölçümü kırpar, veriyi değil (G-1037)
 
 - Kod bütün geçmişte çalışır, fiyatlar ve pozisyonlar sonra seçilen günden kesilir (final testiyle aynı yol): 200 günlük ortalama ilk gün hazırdır.
