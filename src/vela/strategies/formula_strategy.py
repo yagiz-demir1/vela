@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 
 from vela.indicators import formula
+from vela.indicators.external_series import refuse_smoothed
 from vela.strategies.registry import StrategyDef, register
 
 
@@ -25,6 +26,8 @@ def formula_positions(
     if not isinstance(giris, str) or not isinstance(cikis, str):
         raise ValueError("giris ve cikis formülleri metin (str) olmalıdır.")
 
+    refuse_smoothed(giris)
+    refuse_smoothed(cikis)
     fn = formula.evaluate
 
     try:

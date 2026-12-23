@@ -167,7 +167,7 @@ def test_repo_rate_files_are_valid(currency, low, high):
 
 
 def test_history_file_extends_rates_only_when_asked(tmp_path):
-    """G-743: `gecmis/<PARA>.csv` eski kararları taşır; nakit faizi (`load_rates`) bunları görmez."""
+    """G-743: `gecmis/<PARA>.csv` eski kararları taşır; `load_rates` bunları görmez."""
     from vela.data.rates import load_history
     (tmp_path / "TRY.csv").write_text("date,annual_pct\n2014-07-18,8.25\n2015-01-21,7.75\n", encoding="utf-8")
     assert load_history("TRY", tmp_path).equals(load_rates("TRY", tmp_path))  # geçmiş dosyası yok

@@ -143,6 +143,12 @@ def test_two_param_search_shows_heatmap_with_best_and_robust_middle(app):
     assert app.page.locator("#parametre-harita td[data-saglam]").count() <= 1
     text = app.page.inner_text("#parametre-harita")
     assert "Sağlamlık haritası (Sharpe)" in text and "Çerçeve: en iyi" in text and "Sağlamlık" in text
+    # G-1011: en iyi ayar, bütün ayarların ortalaması ve al-tut yan yana
+    rows = app.page.locator("#parametre-ortalama tbody tr")
+    assert [rows.nth(i).locator("td").first.inner_text() for i in range(3)] == ["En iyi ayar", "Bütün ayarların ortalaması", "Al-tut"]
+    first_sharpe = app.page.locator("#parametre-sonuclar tbody tr[data-aday]").nth(0).locator("td").nth(2).inner_text()
+    assert rows.nth(0).locator("td").nth(1).inner_text() == first_sharpe
+    assert " / 9" in app.page.inner_text("#parametre-ortalama")
     # En iyi hücre tablonun en üstündeki kombinasyon
     best = app.page.locator("#parametre-harita td[data-en-iyi]")
     top = app.page.locator("#parametre-sonuclar tbody tr[data-aday]").nth(0).locator("td").all_inner_texts()
@@ -166,6 +172,7 @@ def test_no_trade_combos_are_marked_and_never_ranked_best(app):
     assert app.page.locator("#parametre-sonuclar tbody tr[data-islem-yok]").count() == 3
     assert app.page.locator('#parametre-harita td.islem-yok').count() == 3
     assert "işlem yok" in app.page.inner_text("#parametre-harita")
+    assert "Ortalamaya girmeyen ayar: 3" in app.page.inner_text("#parametre-ortalama")
     assert app.problems == []
 
 

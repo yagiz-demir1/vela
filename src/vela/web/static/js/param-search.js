@@ -4,6 +4,7 @@
 // olarak (`source: "parametre"`, G-829) seçilen sembollerde test edilir. Sonuçlar parametre sütunlarıyla, Sharpe'a
 // göre sıralı; "Raporu aç" adayı Strateji fikirlerinde açar (rapor, kaydet, final, çapraz test orada).
 // G-844: grafik altındaki Tarama sekmesi kaldırıldı; sağlamlık haritası ve sağlam bölge burada (param-map.js).
+// G-1011: haritanın üstünde en iyi ayar, bütün ayarların ortalaması ve al-tut yan yana.
 
 import {
   fetchSavedStrategies, fetchSavedStrategy, fetchResearchSessions, fetchResearch, startResearch, stopResearch,
@@ -16,7 +17,7 @@ import { bindPageButton, onPageChange, showPage } from './pages.js';
 import { getAssumptions } from './assumptions.js';
 import { createSymbolPicker } from './research-symbols.js';
 import { openResearchCandidate } from './research.js';
-import { renderParamMap } from './param-map.js';
+import { renderAverage, renderParamMap } from './param-map.js';
 import { onProgress, watchSearch, durationText } from './param-progress.js';
 
 // G-906: sınırlar ve süre payları sunucudan okunur (`param_grid`); okunamazsa sınırı sunucu uygular, tahmin gösterilmez.
@@ -379,6 +380,7 @@ function render() {
   const columns = names.length + fixed.length;
   $('parametre-sonuclar').querySelector('tbody').replaceChildren(...(rows.length ? rows
     : [messageRow(running ? 'Kombinasyonlar test ediliyor…' : 'Sonuç yok.', columns)]));
+  renderAverage($('parametre-ortalama'), page.data.param_average);
   renderParamMap($('parametre-harita'), page.data.param_map);
 }
 

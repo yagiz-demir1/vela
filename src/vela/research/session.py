@@ -10,6 +10,7 @@ from typing import Callable, Protocol
 
 import pandas as pd
 
+from vela.indicators.external_series import refuse_smoothed, smoothed_series_in
 from vela.research import store
 from vela.research.chance import OldCash, chances
 from vela.research.evaluate import evaluate_candidate
@@ -140,12 +141,13 @@ def run_session(db_path: str, session_id: int, proposer: Proposer, frames: dict[
 
 
 def decide(result: dict | None, error: str | None, chance: float | None, running: bool = False,
-           waiting: bool = False) -> str:
+           waiting: bool = False, smoothed: bool = False) -> str:
     """Adayın kararı (DECISIONS). `chance`: şans testinin p-değeri (ölçülecek fark yoksa None); `running`: oturum sürüyor;
-    `waiting`: eski adayın faiz ya da kur verisi şu an alınamadı, sonraki açılışta yeniden denenir."""
+    `waiting`: eski adayın faiz ya da kur verisi şu an alınamadı, sonraki açılışta yeniden denenir;
+    `smoothed`: kod, geçmiş değerleri sonradan değişen bir seri kullanıyor (G-1030, eski adaylar)."""
     if error or result is None:
         return "hata"
-    if result["lookahead"]:
+    if result["lookahead"] or smoothed:
         return "geleceğe bakıyor"
     if running:
         return "ölçülüyor"
@@ -170,8 +172,10 @@ def session_summary(db_path: str, session_id: int, old_cash: OldCash | None = No
     for candidate in (store.brief_candidates if light else store.list_candidates)(db_path, session_id):
         result = candidate["result"]
         chance = measured.get(candidate["id"], {"p": None, "edge": None})
-        decision = decide(result, candidate["error"], chance["p"], running, candidate["id"] in waiting)
-        candidates.append({**candidate, "chance_p": chance["p"], "edge": chance["edge"], "decision": decision})
+        smoothed = smoothed_series_in(candidate["code"])
+        decision = decide(result, candidate["error"], chance["p"], running, candidate["id"] in waiting, bool(smoothed))
+        candidates.append({**candidate, "chance_p": chance["p"], "edge": chance["edge"], "decision": decision,
+                           "smoothed": smoothed})
     return {"session": session, "candidates": candidates, "trials": store.trial_count(db_path),
             "evaluated": sum(1 for c in candidates if c["result"])}
 
@@ -188,6 +192,7 @@ def final_test(db_path: str, candidate_id: int, frames: dict[str, pd.DataFrame],
         raise ValueError("Final dönemi bu aday için zaten açıldı; her aday için bir kez açılır.")
     if candidate["result"] is None:
         raise ValueError("Hatalı aday final testine gönderilemez.")
+    refuse_smoothed(candidate["code"])
     boundary = pd.Timestamp(cutoff)
     run = runner(candidate["code"], frames)
     final_frames = {s: df[df.index >= boundary] for s, df in frames.items() if (df.index >= boundary).any()}

@@ -272,3 +272,38 @@ def test_fixed_line_follows_forward_table_when_a_ticker_stops_early(tmp_path):
     (expected,) = forward_api.summarize(path)["strategies"]
     assert line["strat_return"] == pytest.approx(expected["strat_return"])
     assert line["bench_return"] == pytest.approx(expected["bench_return"])
+
+
+# --- G-1010: sonucun kanıt sayılması için gereken süre ------------------------------------------------------------------
+
+
+def test_needed_time_matches_the_hand_calculated_power():
+    # Tek satır, %95 güven, %80 güç: ((1,960 + 0,842) / 1)² = 7,85 yıl; 6 ayda Φ(√0,5 − 1,960) = %10,5
+    part = scorecard.evidence(1)
+    assert part["needed_years"] == pytest.approx(7.849, abs=0.01)
+    assert part["chance_6m"] == pytest.approx(0.105, abs=0.001)
+    assert part["family"] == 1 and part["year_days"] == 252
+
+
+def test_needed_time_grows_with_the_number_of_lines_judged_together():
+    years = [scorecard.evidence(n)["needed_years"] for n in (1, 2, 5, 20)]
+    assert years == sorted(years) and years[2] == pytest.approx(11.68, abs=0.02)
+    assert scorecard.evidence(5)["chance_6m"] < scorecard.evidence(1)["chance_6m"]
+    assert scorecard.evidence(0) == scorecard.evidence(1)
+
+
+def test_needed_time_agrees_with_the_verdict_on_simulated_records():
+    """Bilgi oranı 1 olan strateji: hüküm 6 ayda ~%10, gereken sürede ~%80 olasılıkla "iyi" çıkar."""
+    rng = np.random.default_rng(7)
+    part = scorecard.evidence(1)
+    for days, expected in ((126, part["chance_6m"]), (round(part["needed_years"] * 252), 0.8)):
+        excess = rng.normal(1 / 252, 1 / np.sqrt(252), (2000, days))
+        se = excess.std(axis=1, ddof=1) / np.sqrt(days)
+        good = [scorecard.judge({"days": days, "excess_mean": m, "excess_se": s}, 1)["verdict"] == "iyi"
+                for m, s in zip(excess.mean(axis=1), se)]
+        assert np.mean(good) == pytest.approx(expected, abs=0.03)
+
+
+def test_scorecard_answer_carries_the_needed_time(tmp_path):
+    body = scorecard.scorecard([], pd.DataFrame(), tmp_path / "yok.csv")
+    assert body["evidence"] == scorecard.evidence(body["family"])

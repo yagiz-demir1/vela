@@ -1,5 +1,14 @@
 {
   "exact": {
+    "En iyi 5 işlem olmadan getiri": "Rendite ohne die 5 besten Trades",
+    "En iyi ayar": "Beste Einstellung",
+    "Bütün ayarların ortalaması": "Durchschnitt aller Einstellungen",
+    "En iyi ayar ve ortalama": "Beste Einstellung und Durchschnitt",
+    "Gelecek için beklentiyi en iyi ayara değil ortalamaya göre kur: geçmişin en iyi ayarı sonraki yılın en iyisini neredeyse hiç göstermiyor (22.12 ölçümü, 5 piyasa: sıra ilişkisi 0,08).": "Richte deine Erwartung am Durchschnitt aus, nicht an der besten Einstellung: Die beste Einstellung der Vergangenheit sagt fast nichts über die beste des nächsten Jahres aus (Messung vom 22.12., 5 Märkte: Rangkorrelation 0,08).",
+    "Bazı ayarlar her sembolde çalışmadı: al-tut'ları farklı sembollerden, tablodaki al-tut ayarların çoğununki.": "Einige Einstellungen liefen nicht auf jedem Symbol: Ihr Buy & Hold umfasst andere Symbole; die Tabelle zeigt das der meisten Einstellungen.",
+    "Süre / gereken": "Dauer / nötig",
+    "Kaydın şimdiki uzunluğu / sonucun kanıt sayılması için gereken süre": "Bisherige Länge der Aufzeichnung / nötige Dauer, bis das Ergebnis als Beleg zählt",
+    "\"İyi strateji\": al-tut'a yıllık farkı, bu farkın yıllık oynaklığı kadar olan. Daha zayıf bir stratejide süre daha da uzundur.": "„Gute Strategie“: Ihr jährlicher Unterschied zu Buy & Hold ist so groß wie die jährliche Volatilität dieses Unterschieds. Eine schwächere Strategie braucht noch länger.",
     "Yapay zekayla strateji üretmek ve bazı İlişki istatistiği soruları Google'ın Gemini modelini kullanır ve senin anahtarını ister. Anahtarsız da çalışanlar: grafik, tarayıcı, \"Kendi stratejini yaz\" ve \"Kalıplarla backtest\".": "Strategien mit KI und einige Fragen der Zusammenhangsstatistik nutzen Googles Gemini-Modell und brauchen deinen eigenen Schlüssel. Ohne Schlüssel funktionieren: Chart, Screener, \"Eigene Strategie schreiben\" und \"Backtest mit Mustern\".",
     "1. Google AI Studio'yu aç ve Google hesabınla gir:": "1. Öffne Google AI Studio und melde dich mit deinem Google-Konto an:",
     "2. \"Create API key\" düğmesiyle anahtar oluştur (ücretsiz kota yeter) ve kopyala.": "2. Erstelle mit \"Create API key\" einen Schlüssel (das kostenlose Kontingent reicht) und kopiere ihn.",
@@ -3625,6 +3634,15 @@
     }
   },
   "patterns": {
+    "Sadece {} işlem var: sonuç birkaç işleme dayanıyor, şanstan ayırt edilemez.": "Nur {1} Trades: Das Ergebnis beruht auf wenigen Trades und ist nicht vom Zufall zu unterscheiden.",
+    "En iyi 5 işlem olmasaydı toplam getiri {} olurdu (asıl sonuç {}, işlem sayısı {}).": "Ohne die 5 besten Trades läge die Gesamtrendite bei {1} (tatsächlich {2}, Anzahl der Trades {3}).",
+    "En iyi 5 işlem olmasaydı toplam getiri {} olurdu (asıl sonuç {}, işlem sayısı {}). Kazancın tamamı bu 5 işlemden geliyor.": "Ohne die 5 besten Trades läge die Gesamtrendite bei {1} (tatsächlich {2}, Anzahl der Trades {3}). Der gesamte Gewinn stammt aus diesen 5 Trades.",
+    "En iyi 5 işlem olmasaydı toplam getiri {} olurdu (asıl sonuç {}, işlem sayısı {}). Karşılaştırmayı ({}) geçmesi bu 5 işleme bağlı.": "Ohne die 5 besten Trades läge die Gesamtrendite bei {1} (tatsächlich {2}, Anzahl der Trades {3}). Dass der Vergleichswert ({4}) übertroffen wird, hängt an diesen 5 Trades.",
+    "Al-tut'tan çok kazandıran ayar: {} / {}": "Einstellungen mit mehr Gewinn als Buy & Hold: {1} / {2}",
+    "Ortalamaya girmeyen ayar: {} (hata ya da 3'ten az işlem)": "Nicht im Durchschnitt enthaltene Einstellungen: {1} (Fehler oder weniger als 3 Trades)",
+    "{n} / {n} yıl": "{1} / {2} Jahre",
+    "Kanıt için gereken süre yaklaşık {} yıl: al-tut'u gerçekten geçen iyi bir strateji bile bu sürede {}, 6 ayda ise sadece {} olasılıkla kanıtlanır.": "Für einen Beleg sind etwa {1} Jahre nötig: Selbst eine gute Strategie, die Buy & Hold wirklich schlägt, wird in dieser Zeit mit einer Wahrscheinlichkeit von {2} bestätigt, in 6 Monaten nur mit {3}.",
+    "{} takip denendiği için (durdurulanlar dahil) süre uzadı: çok takipten birinin şansla iyi çıkması daha kolaydır.": "Die Dauer ist länger, weil {1} Beobachtungen versucht wurden (auch gestoppte): Bei vielen sieht eher eine zufällig gut aus.",
     "Son eşitleme: {}": "Letzter Abgleich: {1}",
     "Bu bilgisayarda: {n} ayar, {n} liste, {n} sembolde çizim": "Auf diesem Computer: {1} Einstellungen, {2} Listen, Zeichnungen bei {3} Symbolen",
     "Hesabında: {n} ayar, {n} liste, {n} sembolde çizim": "In deinem Konto: {1} Einstellungen, {2} Listen, Zeichnungen bei {3} Symbolen",
@@ -4445,6 +4463,8 @@
     "{}: tavan/taban kuralı: {} işlem kilitli açılışta ya da kapanışta yapılamadı; bir sonraki fırsata kaldı.": "{1}: Kurslimit-Regel: {2} Geschäfte waren bei gesperrter Eröffnung oder gesperrtem Schluss nicht möglich; sie wurden auf die nächste Gelegenheit verschoben.",
     "Karar açılışta veriliyor: o günün {} değeri henüz bilinmez. Bir önceki günün değeri için {} yaz.": "Die Entscheidung fällt zur Eröffnung: der Wert {1} dieses Tages ist noch nicht bekannt. Für den Vortageswert {2} schreiben.",
     "Açılış fiyatı eksik ya da kopya olan günlerde işlem yapılmadı: {} sembol; en çok {} (günlerin yüzde {} kadarı).": "Kein Handel an Tagen mit fehlendem oder kopiertem Eröffnungskurs: {1} Symbole; am meisten bei {2} ({3} Prozent der Tage).",
-    "Bu strateji açılış fiyatıyla işlem yapıyor (zaman=\"{}\"); bu bölüm yalnız kapanışta işlem yapan stratejileri çalıştırır. Geriye dönük test → Kendi stratejini yaz, Parametre arama ya da grafiğin altındaki tek sembol testinde dene.": "Diese Strategie handelt zum Eröffnungskurs (zaman=\"{1}\"); dieser Bereich führt nur Strategien aus, die zum Schluss handeln. Versuche es unter Backtest → Eigene Strategie schreiben, Parametersuche oder im Einzelsymbol-Test unter dem Chart."
+    "Bu strateji açılış fiyatıyla işlem yapıyor (zaman=\"{}\"); bu bölüm yalnız kapanışta işlem yapan stratejileri çalıştırır. Geriye dönük test → Kendi stratejini yaz, Parametre arama ya da grafiğin altındaki tek sembol testinde dene.": "Diese Strategie handelt zum Eröffnungskurs (zaman=\"{1}\"); dieser Bereich führt nur Strategien aus, die zum Schluss handeln. Versuche es unter Backtest → Eigene Strategie schreiben, Parametersuche oder im Einzelsymbol-Test unter dem Chart.",
+    "{} strateji testinde kullanılamaz: OECD bu güven serisinin geçmiş değerlerini sonradan değiştiriyor, yani test o gün bilinmeyen veriyi görür. Grafikte kullanılabilir.": "{1} kann nicht in einem Strategietest verwendet werden: Die OECD ändert die früheren Werte dieser Vertrauensreihe nachträglich, der Test sähe also Daten, die an dem Tag noch nicht bekannt waren. Im Chart ist sie weiter nutzbar.",
+    "Geleceğe bakıyor: {} serisinin geçmiş değerleri sonradan değişiyor. Bu sonuç gerçekte elde edilemez.": "Lookahead: Frühere Werte der Reihe {1} ändern sich nachträglich. Dieses Ergebnis ist in der Realität nicht erreichbar."
   }
 }

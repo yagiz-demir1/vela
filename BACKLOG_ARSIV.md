@@ -6601,6 +6601,22 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Kapsam dışı:** İleri test karnesi (`/api/karne`, `/api/forward`), ilişki istatistiği yolları.
 
+## [x] G-995: BIST 30 ve BIST 100'ün geçmiş üyeleri (Yağız 22.12)
+
+**Hedef:** BIST testleri bugünkü üyelerle yapılıyordu; endeksten düşen ve kapanan şirketler yoktu. Eşit ağırlıkta bugünkü liste, o günkü üyelere göre yılda ~7 puan fazla gösteriyordu.
+
+**Bitme şartı (test):** `tests/test_membership.py`, `tests/test_old_prices.py`, `tests/test_kap.py`, `tests/test_finansal_gece.py`
+- 2000-04'ten beri her ayın başında BIST 30'da 30, BIST 100'de 100 üye vardır; bilinen değişiklikler (Enerjisa, MLP Sağlık) KAP'taki gününde olur
+- Eski üyelerin hepsi katalogdadır (İttifak Holding hariç: fiyatı yok); borsadan çıkmış 42 hisse Yahoo'ya, KAP'a ve bilanço kaynağına sorulmaz, fiyatı İş Yatırım geçmişinden gelir
+- 2017-07-01'den önce başlayan test, üyeliğin tahmin olduğunu söyler
+- Eski üyeler ilişki istatistiğinin hizalanmış tablosuna girmez
+
+**Dokunulacak dosyalar:** `veri/endeks_degisiklikleri.csv`, `veri/semboller.csv`, `veri/semboller_kaynak.md`, `src/vela/data/membership.py`, `src/vela/data/symbols.py`, `src/vela/data/old_prices.py`, `src/vela/data/nightly.py`, `src/vela/data/pack_sync.py`, `src/vela/data/kap.py`, `src/vela/data/finansal_gece.py`, `src/vela/web/universe.py`, `src/vela/web/static/i18n/*.json`, `.github/kontrol/sembol_kontrol.py`, testler
+
+**Kapsam dışı:** İlişki istatistiği; MDAX, NASDAQ-100, FTSE ve Nikkei'nin geçmişi; eski üyelerin bilançolarının gece hazırlanması (program istenince indirir).
+
+**Örnek girdi → çıktı:** BIST 100 eşit ağırlık 2006–2026: bugünkü üyeler yılda %29,8 → o günkü üyeler %22,3 (XU100 %17,1, temettüsüz).
+
 ## [x] G-1002: Finansal oranların dönem özetleri bellekte (6. sadeleştirme ve hız turu, 3. parça)
 
 **Hedef:** Puanlama, faktör testi ve toplu test, hisse başına dönem özetlerini her istekte baştan hesaplamaz; sonuç değişmez.
@@ -6644,6 +6660,31 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Örnek girdi → çıktı:** ALBRK 2025 yıllık: hata → net kâr 15,0 milyar TL, özkaynak 28,7 milyar TL.
 
+## [x] G-1010: Takibin yanında kanıt için gereken süre (Yağız 23.12)
+
+**Hedef:** Kullanıcı sanal portföydeki kısa sonucun ne zaman kanıt sayılacağını görsün.
+
+**Bitme şartı (test):**
+- Süre ve 6 aylık olasılık elle hesapla aynı (7,85 yıl, %10,5); birlikte izlenen takip arttıkça uzar
+- Yapay kayıtta karnenin hükmü bu olasılıklarla "iyi" çıkar
+- `/api/paper` ve `/api/karne` süreyi verir; takip tablosunda "Süre / gereken" sütunu ve açıklaması var
+
+**Dokunulacak dosyalar:** `src/vela/forward/scorecard.py`, `src/vela/web/paper_api.py`, `src/vela/web/static/js/research-saved.js`, `src/vela/web/static/index.html`, çeviriler, testler
+
+**Kapsam dışı:** Karne ekranını geri getirmek; hüküm kuralını değiştirmek.
+
+## [x] G-1011: Parametre aramada bütün ayarların ortalaması (Yağız 23.12)
+
+**Hedef:** En iyi ayarın yanında bütün ayarların ortalaması ve al-tut görünsün.
+
+**Bitme şartı (test):**
+- Ortalama, en iyi ve al-tut'u geçen ayar sayısı elle hesapla aynı; hatalı ve 3'ten az işlemli ayar girmez
+- Çok adaylı (kısaltılmış) oturumda da aynı sonuç gelir; sayfada üç satırlık tablo görünür
+
+**Dokunulacak dosyalar:** `src/vela/research/param_map.py`, `src/vela/web/research_api.py`, `src/vela/web/static/js/param-map.js`, `src/vela/web/static/js/param-search.js`, çeviriler, testler
+
+**Kapsam dışı:** Ayarları birlikte kullanan portföy; sıralamayı ya da kararı değiştirmek.
+
 ## [x] G-996: DAX'ın eski üyeleri ve Linde'nin yanlış fiyatı (Yağız 23.12)
 
 **Hedef:** DAX testlerinde Wirecard, Covestro ve eski Metro eksikti (fiyat sembolü bilinmiyordu); `LIN.DE`'nin 2018-10-29'dan önceki Yahoo verisi başka şirketin bozuk serisi ve testlere bir günde %93 sahte kazanç koyuyordu.
@@ -6659,18 +6700,50 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Örnek girdi → çıktı:** DAX üyeleri eşit ağırlık 2010–2026: yılda %8,6 → %7,8 (Wirecard'ın batışı dahil, sahte Linde kazancı hariç).
 
-## [x] G-995: BIST 30 ve BIST 100'ün geçmiş üyeleri (Yağız 22.12)
+## [x] G-1012: En iyi 5 işlem olmadan getiri (Yağız 23.12)
 
-**Hedef:** BIST testleri bugünkü üyelerle yapılıyordu; endeksten düşen ve kapanan şirketler yoktu. Eşit ağırlıkta bugünkü liste, o günkü üyelere göre yılda ~7 puan fazla gösteriyordu.
+**Hedef:** Sonucun birkaç işleme dayanıp dayanmadığı tek testte ve aday raporunda görünsün.
 
-**Bitme şartı (test):** `tests/test_membership.py`, `tests/test_old_prices.py`, `tests/test_kap.py`, `tests/test_finansal_gece.py`
-- 2000-04'ten beri her ayın başında BIST 30'da 30, BIST 100'de 100 üye vardır; bilinen değişiklikler (Enerjisa, MLP Sağlık) KAP'taki gününde olur
-- Eski üyelerin hepsi katalogdadır (İttifak Holding hariç: fiyatı yok); borsadan çıkmış 42 hisse Yahoo'ya, KAP'a ve bilanço kaynağına sorulmaz, fiyatı İş Yatırım geçmişinden gelir
-- 2017-07-01'den önce başlayan test, üyeliğin tahmin olduğunu söyler
-- Eski üyeler ilişki istatistiğinin hizalanmış tablosuna girmez
+**Bitme şartı (test):**
+- En çok kazandıran işlemler elle hesapla aynı seçilir; zarar eden işlem çıkarılmaz; açığa satış ve eksik fiyat çalışır
+- Tek testin sayısı, o günler nakde çevrilip motor yeniden çalıştırılınca aynı çıkar; gün içi stratejide de
+- 5 ve daha az işlemde sayı yerine uyarı
 
-**Dokunulacak dosyalar:** `veri/endeks_degisiklikleri.csv`, `veri/semboller.csv`, `veri/semboller_kaynak.md`, `src/vela/data/membership.py`, `src/vela/data/symbols.py`, `src/vela/data/old_prices.py`, `src/vela/data/nightly.py`, `src/vela/data/pack_sync.py`, `src/vela/data/kap.py`, `src/vela/data/finansal_gece.py`, `src/vela/web/universe.py`, `src/vela/web/static/i18n/*.json`, `.github/kontrol/sembol_kontrol.py`, testler
+**Dokunulacak dosyalar:** `src/vela/metrics/trades.py`, `src/vela/research/evaluate.py`, `src/vela/web/strategy_test_api.py`, `src/vela/web/static/js/best-trades.js`, `src/vela/web/static/js/strategy.js`, `src/vela/web/static/js/research-report.js`, çeviriler, testler
 
-**Kapsam dışı:** İlişki istatistiği; MDAX, NASDAQ-100, FTSE ve Nikkei'nin geçmişi; eski üyelerin bilançolarının gece hazırlanması (program istenince indirir).
+**Kapsam dışı:** Portföy, toplu test ve faktör testi ekranları.
 
-**Örnek girdi → çıktı:** BIST 100 eşit ağırlık 2006–2026: bugünkü üyeler yılda %29,8 → o günkü üyeler %22,3 (XU100 %17,1, temettüsüz).
+### Atölyenin ölçümü ve eski veri (Yağız 23.12, kart: "Ölçümü düzelt, eski veriyi ekle")
+
+## [x] G-1030: OECD güven serileri strateji testinde kullanılamaz
+
+**Hedef:** Geçmiş değerleri sonradan değişen 8 güven serisi (`is_guveni_*`, `tuketici_guveni_*`) hiçbir strateji testinde kullanılamaz; bunları kullanmış eski adaylar geçersiz görünür.
+
+**Bitme şartı (test):**
+- Bu serilerden birini kullanan kod, formül ve kural stratejisi nedenini söyleyen hata verir; grafik ve grafik formülü çalışmayı sürdürür
+- Kayıtlı eski adayın kararı "geleceğe bakıyor" olur, final dönemi sunucuda da açılmaz, ayrıntıda nedeni yazar
+- Alarm ve süren takipler (bugünün sinyali) çalışmayı sürdürür; bu serilerle yeni takip başlamaz
+- Parametre arama haritası geçersiz adayları saymaz
+- Yapay zekânın gösterge listesinde ve kural kurucuda bu seriler yok
+
+**Dokunulacak dosyalar:** `src/vela/indicators/external_series.py`, `src/vela/strategies/sandbox.py`, `src/vela/strategies/formula_strategy.py`, `src/vela/strategies/rules.py`, `src/vela/research/gemini.py`, `src/vela/research/session.py`, `src/vela/research/param_map.py`, `src/vela/web/alarms_api.py`, `src/vela/web/paper_api.py`, `src/vela/web/static/js/indicators.js`, `src/vela/web/static/js/research.js`, `src/vela/web/static/i18n/en.json`, `src/vela/web/static/i18n/de.json`, testler
+
+**Kapsam dışı:** İlişki istatistiği (`src/vela/causal/`); yerine geçecek veri (G-1034).
+
+**Örnek girdi → çıktı:** `g.tuketici_guveni_de() > 100` → "tuketici_guveni_de strateji testinde kullanılamaz: …".
+
+## [x] G-1031: 2014 (euro), 2008 (dolar) ve 2014 (TL) öncesindeki faiz boştaki paraya sayılır
+
+**Hedef:** Geçmişe dönük testte boştaki para, `veri/faiz/gecmis/` dosyalarındaki eski kararların faizini de kazanır (euro ve dolar 1999'dan, TL 2002'den).
+
+**Bitme şartı (test):**
+- Euro ve dolarla 2000'de başlayan testte "faiz verisi … tarihinde başlıyor" notu çıkmaz; 2001'de nakit euroda %3'ten, dolarda %1,5'ten fazla kazandırır
+- Ana dosyanın başladığı günden sonraki getiri değişmez
+- Önceden hesaplanmış adayın şans testi, eğrisindeki eski nakit hesabıyla yapılır
+- "Mevduat" karşılaştırması da eski yılları kapsar
+
+**Dokunulacak dosyalar:** `src/vela/data/cash.py`, `src/vela/data/rates.py`, `src/vela/ui/logic.py`, `src/vela/web/benchmarks.py`, `src/vela/web/portfolio_measure.py`, `src/vela/web/research_api.py`, `veri/faiz/README.md`, testler
+
+**Kapsam dışı:** Faiz göstergeleri (`faiz_eur` …) ve reel faiz; kayıtlı eski sonuçları yeniden hesaplamak.
+
+**Örnek girdi → çıktı:** DAX'ta 215 hazır kalıp: yıllık getiri ortanca +0,46 puan; NASDAQ-100'de +0,64 puan.

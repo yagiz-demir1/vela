@@ -9,6 +9,7 @@ komşu olarak 0 sayılır. Neden: işlem yokken nakit faiz kazanınca (ya da tek
 çıkabiliyor (Yağız'ın ekranında 0 işlemle 8,28). Saf hesap: veri indirmez, kod çalıştırmaz.
 """
 
+from statistics import fmean
 from typing import Any
 
 from vela.validation.robustness import robustness_map
@@ -18,7 +19,9 @@ MIN_TRADES = 3  # bütün sembollerdeki toplam işlem; altı "işlem yok / çok 
 
 def _trades(candidate: dict) -> int | None:
     result = candidate.get("result")
-    return None if result is None else result["metrics"].get("trades")
+    if result is None or candidate.get("smoothed"):  # G-1030: geçersiz sonuç haritaya da ortalamaya da girmez
+        return None
+    return result["metrics"].get("trades")
 
 
 def mark_few_trades(candidates: list[dict]) -> None:
@@ -26,6 +29,40 @@ def mark_few_trades(candidates: list[dict]) -> None:
     for candidate in candidates:
         trades = _trades(candidate)
         candidate["few_trades"] = trades is not None and trades < MIN_TRADES
+
+
+def average_settings(candidates: list[dict]) -> dict[str, Any] | None:
+    """Bütün ayarların ortalaması, en iyi ayar ve al-tut yan yana (G-1011).
+
+    Neden: 22.12 ölçümünde (98 ayar, 5 piyasa) geçmişin sıralaması ertesi yılınkini neredeyse hiç öngörmedi (sıra
+    ilişkisi 0,08). En iyi ayarın ortalamayı aşan kısmı büyük ölçüde seçimden gelir. Ortalama tek tek ayarların
+    ölçülerinin ortalamasıdır; ayarları birlikte kullanan bir portföyün sonucu değildir.
+
+    `count`: ortalamaya giren ayar; `skipped`: hata veren, ölçülemeyen ya da `MIN_TRADES`'ten az işlemli ayar; `beat`:
+    kendi al-tut'undan çok kazandıran ayar sayısı. Ayar bazı sembollerde hata verirse al-tut'u da kalan sembollerdir;
+    o zaman ayarların çoğunun al-tut'u gösterilir ve `mixed` True olur. Ortalamaya giren ayar 2'den azsa None.
+    """
+    rows = []
+    for candidate in candidates:
+        metrics = (candidate.get("result") or {}).get("metrics", {})
+        if (_trades(candidate) or 0) >= MIN_TRADES and None not in (metrics.get("sharpe"), metrics.get("total_return")):
+            rows.append(candidate)
+    if len(rows) < 2:
+        return None
+
+    def measures(source: dict) -> dict:
+        return {key: source.get(key) for key in ("sharpe", "total_return")}
+
+    values = [measures(row["result"]["metrics"]) for row in rows]
+    best = max(rows, key=lambda row: row["result"]["metrics"]["sharpe"])
+    holds = [measures(row["result"]["benchmark"]) for row in rows]
+    benchmark = max(holds, key=holds.count)
+    pairs = [(value["total_return"], hold["total_return"]) for value, hold in zip(values, holds)]
+    return {"count": len(rows), "skipped": len(candidates) - len(rows),
+            "best": {"params": best["code_params"], **measures(best["result"]["metrics"])},
+            "average": {key: fmean(value[key] for value in values) for key in ("sharpe", "total_return")},
+            "beat": sum(hold is not None and value > hold for value, hold in pairs),
+            "benchmark": benchmark, "mixed": any(hold != benchmark for hold in holds)}
 
 
 def param_map(candidates: list[dict]) -> dict[str, Any] | None:

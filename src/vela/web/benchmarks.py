@@ -14,7 +14,7 @@ from typing import Callable
 import pandas as pd
 
 from vela.data.cash import cash_series
-from vela.data.rates import load_rates
+from vela.data.rates import load_history
 from vela.data.symbols import get_symbol
 from vela.engine.backtest import run_buy_and_hold
 from vela.web.assumptions import Assumptions, measure_currency, measure_per_unit, symbol_currency
@@ -41,7 +41,7 @@ def benchmark_equity(close: pd.Series, symbol: str, assumptions: Assumptions, ki
         return hold, HOLD_LABEL, None
     currency = measure_currency(symbol, assumptions)
     if kind == "cash":
-        rates = load_rates(currency)
+        rates = load_history(currency)
         if rates.empty or close.index[0] < rates.index[0]:
             return hold, HOLD_LABEL, (f"Karşılaştırma al-tut kaldı: {currency} faiz verisi bu dönemi kapsamıyor.")
         returns = cash_series(close.index, currency, currency)["risk_free"]
