@@ -2,8 +2,8 @@
 // Çıkış: sadece masaüstü uygulamasında (Vela.exe penceresi, pywebview) görünür; tarayıcıda program kapatılamaz.
 import { $ } from './dom.js';
 import {
-  checkForUpdate, clearErrorLog, createBackup, deleteDataKey, deleteGeminiKey, fetchBackups, fetchDataRefresh, fetchErrorLog, fetchErrorText, fetchGeminiKey, fetchSearchBudget, fetchVersion, saveSearchLimit,
-  openBackupFolder, openErrorFolder, restoreBackup, saveDataKey, saveGeminiKey, saveProblemReport, startDataRefresh, uploadBackup,
+  checkForUpdate, clearErrorLog, createBackup, deleteGeminiKey, fetchBackups, fetchDataRefresh, fetchErrorLog, fetchErrorText, fetchGeminiKey, fetchSearchBudget, fetchVersion, saveSearchLimit,
+  openBackupFolder, openErrorFolder, restoreBackup, saveGeminiKey, saveProblemReport, startDataRefresh, uploadBackup,
 } from './api.js';
 import { ZONES, clockSettings, formatMoment, setClockSettings } from './clock.js';
 import { THEMES, setTheme, themeChoice } from './theme.js';
@@ -54,7 +54,7 @@ let dataTimer = null;
 // G-621: veri paketinin durumu (tarih, sembol, boyut; anahtar yoksa ya da indirilemediyse nedeni).
 function packText(info) {
   if (!info) return '';
-  if (!info.tarih) return info.anahtar ? `Veri paketi henüz inmedi${info.hata ? `: ${info.hata}` : ''}` : 'Veri paketi kapalı: giriş ve anahtar yok';
+  if (!info.tarih) return info.anahtar ? `Veri paketi henüz inmedi${info.hata ? `: ${info.hata}` : ''}` : 'Veri paketi kapalı: giriş yapılmadı';
   const size = (info.bayt / 1e6).toFixed(0);
   const text = `Veri paketi: ${info.tarih} · ${info.sembol} sembol · ${size} MB`;
   return info.hata ? `${text} · ${info.hata}` : text;
@@ -65,7 +65,7 @@ function showDataState(state) {
     ? `Son güncelleme: ${moment(state.son_guncelleme)} · ${state.sembol_sayisi} sembol kayıtlı`
     : 'Henüz kayıtlı fiyat verisi yok.';
   $('ayarlar-paket-durum').textContent = packText(state.paket);
-  showKeyState(state.paket);
+  showDataAccess(state.paket);
   const job = state.is;
   const errors = Object.keys(job.hatalar || {});
   const errorText = errors.length ? `, ${errors.length} hata (${errors.slice(0, 5).join(', ')}${errors.length > 5 ? '…' : ''})` : '';
@@ -78,38 +78,10 @@ function showDataState(state) {
   if (job.calisiyor && $('ayarlar-penceresi').open) dataTimer = setTimeout(refreshDataState, 1000);
 }
 
-// G-880: anahtar yoksa uyarı; ortamdan gelen anahtar buradan silinemez.
-function showKeyState(info) {
-  const has = Boolean(info?.anahtar);
-  const account = info?.anahtar_yeri === 'hesap'; // G-983: giriş yapan anahtar girmez
-  $('ayarlar-anahtar-satiri').hidden = account;
-  $('ayarlar-anahtar-hesap').hidden = !account;
-  $('ayarlar-anahtar-uyari').hidden = !info || has;
-  $('ayarlar-anahtar-sil').hidden = info?.anahtar_yeri !== 'dosya';
-  $('ayarlar-veri-anahtari').placeholder = has ? 'Anahtar kayıtlı (değiştirmek için yenisini yapıştır)' : 'github_pat_…';
-}
-
-function setupDataKey() {
-  const status = $('ayarlar-anahtar-durum');
-  const busy = (on) => { $('ayarlar-anahtar-kaydet').disabled = on; $('ayarlar-anahtar-sil').disabled = on; };
-  $('ayarlar-anahtar-kaydet').addEventListener('click', () => {
-    const value = $('ayarlar-veri-anahtari').value.trim();
-    if (!value) { status.textContent = 'Önce anahtarı yapıştır.'; return; }
-    busy(true);
-    status.textContent = 'Anahtar denetleniyor…';
-    saveDataKey(value).then((state) => {
-      $('ayarlar-veri-anahtari').value = '';
-      status.textContent = 'Anahtar kaydedildi; veri paketi iniyor.';
-      showDataState(state);
-    }).catch((error) => { status.textContent = `Kaydedilemedi: ${error.message}`; })
-      .finally(() => busy(false));
-  });
-  $('ayarlar-anahtar-sil').addEventListener('click', () => {
-    busy(true);
-    deleteDataKey().then((state) => { status.textContent = 'Anahtar silindi.'; showDataState(state); })
-      .catch((error) => { status.textContent = `Silinemedi: ${error.message}`; })
-      .finally(() => busy(false));
-  });
+// G-983: veri paketi hesapla iner; giriş yoksa (ve eskiden kaydedilmiş anahtar da yoksa) uyarı.
+function showDataAccess(info) {
+  $('ayarlar-paket-hesap').hidden = info?.anahtar_yeri !== 'hesap';
+  $('ayarlar-paket-uyari').hidden = !info || Boolean(info.anahtar);
 }
 
 // G-920: Gemini anahtarı. Araştırma sayfası açıksa 'vela:gemini-anahtari' olayıyla kilidini yeniler.
@@ -448,7 +420,6 @@ export function setupSettings() {
   setupErrorLog();
   setupBackup();
   setupSearchBudget();
-  setupDataKey();
   setupGeminiKey();
   setupAccount(); // G-942
   $('ayarlar').addEventListener('click', () => openSettings());

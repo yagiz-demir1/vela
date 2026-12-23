@@ -21,7 +21,6 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import re
 import threading
 import urllib.error
 import urllib.parse
@@ -79,31 +78,9 @@ def default_get(url: str, secret: str, accept: str) -> bytes:
     except urllib.error.HTTPError as error:
         from vela.data import news_sync
 
-        if not private_repo.account_instead(error, secret == news_sync.saved_key()):
+        if secret != news_sync.saved_key():
             raise
-        return private_repo.get(url, timeout=120)
-
-
-KEY_SHAPE = re.compile(r"(github_pat_[A-Za-z0-9_]{20,255}|ghp_[A-Za-z0-9]{30,255})")
-
-
-def check_key(secret: str) -> str:
-    """G-880: anahtarı biçim ve GitHub'a sorarak denetler (veri paketi sürümünü okuyabiliyor mu).
-
-    Dönen değer temizlenmiş anahtardır; geçmezse Türkçe nedenle `ValueError`.
-    """
-    secret = (secret or "").strip()
-    if not KEY_SHAPE.fullmatch(secret):
-        raise ValueError("Bu bir GitHub anahtarı gibi görünmüyor (github_pat_ ile başlamalı).")
-    try:
-        default_get(RELEASE_URL, secret, "application/vnd.github+json")
-    except urllib.error.HTTPError as error:
-        if error.code == 401:
-            raise ValueError("Anahtar geçersiz ya da süresi dolmuş.") from None
-        raise ValueError("Anahtar gizli veri deposunu okuyamıyor (izin: vela-veri, Contents: Read-only).") from None
-    except (OSError, ValueError):
-        raise ValueError("GitHub'a ulaşılamadı; internet bağlantısını denetleyip yeniden dene.") from None
-    return secret
+        return private_repo.after_key_error(error, url, secret, timeout=120, missing_means_refused=url == RELEASE_URL)
 
 
 def read_state(pack_dir: str | Path | None = None) -> dict:
@@ -145,7 +122,7 @@ def sync(pack_dir: str | Path | None = None, *, get: Get | None = None, secret: 
             remote = json.loads(get(assets[pack.MANIFEST], secret, "application/octet-stream"))
             remote["files"]
         except Exception as error:  # noqa: BLE001 (ağ ya da biçim: eski paket kalır, sonra yeniden denenir)
-            state["error"] = f"{type(error).__name__}: {error}"
+            state["error"] = str(error) if isinstance(error, private_repo.Unavailable) else f"{type(error).__name__}: {error}"
             atomic_write_text(pack_dir / STATE_FILE, json.dumps(state), newline="")
             return state
         failed, downloaded = [], 0
@@ -194,6 +171,35 @@ def _sync_manifest(pack_dir: Path, manifest_name: str, remote: dict, assets: dic
     for name in set(local) - set(kept):
         (pack_dir / name).unlink(missing_ok=True)
     return kept, downloaded
+
+
+def sync_only(manifest_name: str, pack_dir: str | Path | None = None, *, get: Get | None = None,
+              secret: str | None = None) -> dict:
+    """Sürümden tek bir içerik listesini ve dosyalarını eşitler (G-1051: haber sayfası). Fiyat ve mali tablo dosyalarına
+    ve paketin son bakış zamanına dokunmaz. Döner: {"error", "downloaded"}."""
+    from vela.data import news_sync
+
+    pack_dir = Path(pack_dir or default_dir())
+    secret = secret or news_sync.token()
+    if not secret:
+        return {"error": "anahtar yok", "downloaded": 0}
+    get = get or default_get
+    with _SYNC_LOCK:
+        failed: list[str] = []
+        try:
+            release = json.loads(get(RELEASE_URL, secret, "application/vnd.github+json"))
+            assets = {item["name"]: item["url"] for item in release.get("assets", [])}
+            remote = json.loads(get(assets[manifest_name], secret, "application/octet-stream"))
+            remote["files"]
+        except Exception as error:  # noqa: BLE001 (ağ ya da biçim: eski dosyalar kalır)
+            return {"error": f"{type(error).__name__}: {error}", "downloaded": 0}
+        pack_dir.mkdir(parents=True, exist_ok=True)
+        before = pack.read_manifest(pack_dir, manifest_name)
+        _, downloaded = _sync_manifest(pack_dir, manifest_name, remote, assets, get, secret, failed)
+        if failed:  # eksik iniş güncel sayılmasın: eski tarih kalır, kendiliğinden eşitleme yeniden dener
+            manifest = {**pack.read_manifest(pack_dir, manifest_name), "updated": before.get("updated")}
+            atomic_write_text(pack_dir / manifest_name, json.dumps(manifest, ensure_ascii=False, indent=1), newline="")
+        return {"error": "; ".join(failed[:3]), "downloaded": downloaded}
 
 
 def sync_in_background(pack_dir: str | Path | None = None) -> None:

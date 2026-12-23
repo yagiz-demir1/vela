@@ -208,6 +208,10 @@ def test_sector_mapping_tables():
     assert eg.sector_nasdaq("Industrials", "Aerospace") == "Havacılık ve uzay"
     assert eg.sector_nasdaq("Technology", "Semiconductors") == "Yarı iletken"
     assert eg.sector_nasdaq("Health Care", "Something New") == "Sağlık"  # sektörden
+    # G-1013: hastane ve bakım tıbbi cihazcılarla karışmaz (puanda brüt kâr / varlık kullanılmaz)
+    assert eg.sector_nasdaq("Health Care", "Hospital/Nursing Management") == "Sağlık hizmetleri"
+    assert eg.sector_nasdaq("Health Care", "Medical/Nursing Services") == "Sağlık hizmetleri"
+    assert eg.sector_nasdaq("Health Care", "Medical/Dental Instruments") == "Tıbbi cihaz"
     assert eg.sector_nasdaq("Unknown", "Unknown") is None
 
 

@@ -114,7 +114,7 @@ def test_archive_sends_only_web_links(client):
 def test_archive_missing_says_why(client, monkeypatch):
     data = client.get("/api/news/archive").json()
     assert data["rows"] == [] and data["total"] == 0
-    assert data["missing"] == "anahtar"  # anahtar yok: paket hiç inemez
+    assert data["missing"] == "giris"  # giriş yok: paket hiç inemez
     monkeypatch.setenv("VELA_VERI_ANAHTARI", "deneme")
     assert client.get("/api/news/archive").json()["missing"] == "inmedi"
 
@@ -166,7 +166,7 @@ def test_marks_show_important_events_of_the_symbols_market(client):
 
 
 def test_marks_without_archive_are_empty(client):
-    assert client.get("/api/news/archive/marks", params={"symbol": "THYAO.IS"}).json() == {"days": [], "missing": "anahtar"}
+    assert client.get("/api/news/archive/marks", params={"symbol": "THYAO.IS"}).json() == {"days": [], "missing": "giris"}
 
 
 def test_summary_counts_important_events_by_type_per_day_and_week(client):
@@ -274,3 +274,53 @@ def test_rows_carry_the_organisation_count_and_wide_keeps_events_written_by_enou
     assert client.get("/api/news/archive", params={"important": "1"}).json()["total"] == 3  # model süzgeci ayrı
     for language in ("en", "de"):  # sayfanın sonradan yazdığı süzgeç etiketi iki sözlükte de
         assert "En az {n} kuruluş" in json.loads((STATIC / "i18n" / f"{language}.json").read_text(encoding="utf-8"))["patterns"]
+
+
+# ---------- G-1052: türü boş satırın nedeni ayrı görünür ----------
+
+
+def test_filtered_and_waiting_headlines_have_their_own_labels(client):
+    from vela.causal import prefilter
+
+    filtered = archive_row("2026-12-18T08:00:00Z", "", "", "", "Cup final tonight", important="0")
+    waiting = archive_row("2026-12-18T09:00:00Z", "", "", "", "Fresh headline", important="0")
+    skipped = archive_row("2026-12-18T10:00:00Z", "", "", "", "Model skipped this one", important="0")
+    filtered.update(model=prefilter.MARK, prompt_version=headline_log.PROMPT_VERSION)
+    waiting.update(model="", prompt_version=headline_log.WAITING)
+    write_archive([filtered, waiting, skipped])
+    data = client.get("/api/news/archive").json()
+    assert {row["title"]: row["type_title"] for row in data["rows"]} == {
+        "Cup final tonight": "Elendi (spor, magazin vb.)", "Fresh headline": "Bekliyor (henüz sınıflanmadı)",
+        "Model skipped this one": "Sınıflanmadı"}
+    assert {item["code"]: item["n"] for item in data["types"]} == {"elendi": 1, "bekliyor": 1, "sinifsiz": 1}
+    assert client.get("/api/news/archive?type=bekliyor").json()["total"] == 1
+
+
+# ---------- G-1051: eskiyen arşiv sayfa açılınca kendiliğinden eşitlenir (sadece haber dosyaları) ----------
+
+
+def _auto(client):
+    return client.post("/api/news/archive/refresh?auto=1", headers=OWN).json()
+
+
+def test_auto_refresh_syncs_only_an_old_news_archive_and_not_the_price_pack(client, monkeypatch):
+    calls, full = [], []
+    news_api._AUTO_TRIED.clear()
+    monkeypatch.setenv("VELA_VERI_ANAHTARI", "deneme")
+    monkeypatch.setattr(news_api.pack_sync, "sync", lambda **kwargs: full.append(kwargs) or {"error": ""})
+    monkeypatch.setattr(news_api.pack_sync, "sync_only",
+                        lambda name, folder: calls.append(name) or {"error": "", "downloaded": 0})
+    assert _auto(client) == {"error": "", "updated": False} and calls == []  # arşiv hiç inmemiş: ilk indirme paketin işi
+    headline_archive.add(pack_sync.default_dir(), pd.DataFrame(ROWS))
+    assert _auto(client)["updated"] is False and calls == []  # yeni inmiş arşiv
+    path = pack_sync.default_dir() / headline_archive.MANIFEST
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    path.write_text(json.dumps({**manifest, "updated": "2026-01-01T00:00:00Z"}), encoding="utf-8")
+    _auto(client)
+    assert calls == [headline_archive.MANIFEST] and full == []
+    _auto(client)
+    assert len(calls) == 1  # yarım saat içinde yeniden denenmez
+    news_api._AUTO_TRIED.clear()
+    monkeypatch.delenv("VELA_VERI_ANAHTARI")
+    _auto(client)
+    assert len(calls) == 1  # anahtar ve giriş yok

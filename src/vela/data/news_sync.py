@@ -37,6 +37,7 @@ from vela.data.atomic import atomic_write_text
 ARCHIVE_URL = "https://api.github.com/repos/yagiz-demir1/vela-veri/contents/haberler.csv?ref=kayit/haberler"
 TOKEN_NAME = "VELA_VERI_ANAHTARI"
 COMPANY_SOURCES = ("kap", "nsm")
+STALE_HOURS = 4  # G-1051: Başlıklar sayfası açılınca bundan eski liste kendiliğinden güncellenir
 COOLDOWN_MINUTES = 30
 STATE_FILE = "haber-durum.json"
 MAX_BYTES = 50_000_000
@@ -58,7 +59,10 @@ def saved_key() -> str | None:
 
 def token() -> str | None:
     """Gizli depoyu okuma yolu: kayıtlı anahtar; yoksa giriş yapılmışsa `private_repo.ACCOUNT`; ikisi de yoksa None."""
-    return saved_key() or (private_repo.ACCOUNT if private_repo.signed_in() else None)
+    key = saved_key()
+    if key and not private_repo.refused(key):
+        return key
+    return private_repo.ACCOUNT if private_repo.signed_in() else None
 
 
 def default_get(url: str, secret: str) -> bytes:
@@ -72,9 +76,9 @@ def default_get(url: str, secret: str) -> bytes:
             with urllib.request.urlopen(request, timeout=60) as response:
                 data = response.read(MAX_BYTES + 1)
         except urllib.error.HTTPError as error:
-            if not private_repo.account_instead(error, secret == saved_key()):
+            if secret != saved_key():
                 raise
-            data = private_repo.get(url, timeout=60, limit=MAX_BYTES + 1)
+            data = private_repo.after_key_error(error, url, secret, timeout=60, limit=MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
         raise ValueError("arşiv çok büyük")
     return data
@@ -148,25 +152,37 @@ def _refresh(path: Path, *, fetch, get, secret, now) -> dict:
                 news.save(rows, path)
             archive = {"status": "indirildi", "new": added}
         except Exception as error:  # noqa: BLE001 — ağ, 401/404, bozuk dosya: doğrudan okuma yine çalışır
-            archive = {"status": "hata", "new": 0, "error": f"{type(error).__name__}: {error}"[:300]}
+            reason = str(error) if isinstance(error, private_repo.Unavailable) else f"{type(error).__name__}: {error}"
+            archive = {"status": "hata", "new": 0, "error": reason[:300]}
 
     state = _state(path)
+    state.setdefault("read_utc", str(state.get("company_read_utc") or ""))  # G-1051: listenin yaşı
     last = _moment(str(state.get("company_read_utc") or ""))
     clock = _moment(now)  # saat geri alındıysa (kayıt gelecekte) beklenmez
     due = last is None or clock is None or last > clock or clock - last >= timedelta(minutes=COOLDOWN_MINUTES)
     codes = news.default_sources() + (list(COMPANY_SOURCES) if due else [])
     summary = news.run(path, fetch=fetch, now=now, sources=codes)
+    if archive["status"] == "indirildi" or len(summary["failed"]) < summary["sources"]:  # hiçbiri okunmadıysa eski kalır
+        state["read_utc"] = now
     if due:
         state["company_read_utc"] = now
-        atomic_write_text(path.parent / STATE_FILE, json.dumps(state), newline="")
         failed = [code for code in COMPANY_SOURCES if code in summary["failed"]]  # deneme yine sayılır (KAP engeli)
         summary["company"] = {"status": "hata", "failed": failed} if failed else {"status": "okundu"}
     else:
         next_time = (last + timedelta(minutes=COOLDOWN_MINUTES)).strftime(STAMP)
         summary["company"] = {"status": "bekliyor", "next": next_time}
+    atomic_write_text(path.parent / STATE_FILE, json.dumps(state), newline="")
     summary["archive"] = archive
     summary["new"] += archive["new"]
     return summary
+
+
+def stale(path: str | Path, *, now: str | None = None) -> bool:
+    """G-1051: liste `STALE_HOURS`'tan önce mi güncellendi? Hiç güncellenmemiş liste eski sayılmaz (düğme beklenir)."""
+    state = _state(Path(path))
+    last = _moment(str(state.get("read_utc", state.get("company_read_utc")) or ""))
+    clock = _moment(now or datetime.now(UTC).strftime(STAMP))
+    return last is not None and clock is not None and clock - last >= timedelta(hours=STALE_HOURS)
 
 
 def note(summary: dict) -> str:
@@ -176,7 +192,7 @@ def note(summary: dict) -> str:
     if archive["status"] == "indirildi":
         parts.append(f"gizli arşivden {archive['new']}")
     elif archive["status"] == "anahtar yok":
-        parts.append(f"gizli arşiv okunmadı: anahtar yok (Ayarlar → Veri)")
+        parts.append("gizli arşiv okunmadı: giriş yapılmadı (Ayarlar → Hesap)")
     else:
         parts.append(f"gizli arşiv okunamadı: {archive.get('error', '')}")
     if company["status"] == "okundu":

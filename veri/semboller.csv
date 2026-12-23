@@ -77,7 +77,7 @@ KCAER.IS,Kocaer Çelik,bist,BIST,TRY,hisse,Demir çelik,BIST100,Europe/Istanbul
 KORDS.IS,Kordsa,bist,BIST,TRY,hisse,Tekstil,BIST100,Europe/Istanbul
 LMKDC.IS,Limak Doğu Anadolu Çimento,bist,BIST,TRY,hisse,Çimento,BIST100,Europe/Istanbul
 MAVI.IS,Mavi Giyim,bist,BIST,TRY,hisse,Giyim,BIST100,Europe/Istanbul
-MPARK.IS,MLP Sağlık,bist,BIST,TRY,hisse,Sağlık,BIST100,Europe/Istanbul
+MPARK.IS,MLP Sağlık,bist,BIST,TRY,hisse,Sağlık hizmetleri,BIST100,Europe/Istanbul
 OBAMS.IS,Oba Makarna,bist,BIST,TRY,hisse,Gıda,BIST100,Europe/Istanbul
 ODAS.IS,Odaş Elektrik,bist,BIST,TRY,hisse,Enerji,BIST100,Europe/Istanbul
 OTKAR.IS,Otokar,bist,BIST,TRY,hisse,Otomotiv,BIST100,Europe/Istanbul
@@ -118,8 +118,8 @@ DBK.DE,Deutsche Bank,dax,XETRA,EUR,hisse,Banka,DAX40,Europe/Berlin
 DB1.DE,Deutsche Börse,dax,XETRA,EUR,hisse,Borsa ve finansal hizmetler,DAX40,Europe/Berlin
 DHL.DE,DHL Group,dax,XETRA,EUR,hisse,Lojistik,DAX40,Europe/Berlin
 EOAN.DE,E.ON,dax,XETRA,EUR,hisse,Elektrik ve gaz dağıtımı,DAX40,Europe/Berlin
-FME.DE,Fresenius Medical Care,dax,XETRA,EUR,hisse,Sağlık,DAX40,Europe/Berlin
-FRE.DE,Fresenius,dax,XETRA,EUR,hisse,Sağlık,DAX40,Europe/Berlin
+FME.DE,Fresenius Medical Care,dax,XETRA,EUR,hisse,Sağlık hizmetleri,DAX40,Europe/Berlin
+FRE.DE,Fresenius,dax,XETRA,EUR,hisse,Sağlık hizmetleri,DAX40,Europe/Berlin
 G1A.DE,GEA Group,dax,XETRA,EUR,hisse,Makine,DAX40,Europe/Berlin
 HNR1.DE,Hannover Rück,dax,XETRA,EUR,hisse,Sigorta,DAX40,Europe/Berlin
 HEI.DE,Heidelberg Materials,dax,XETRA,EUR,hisse,İnşaat malzemeleri,DAX40,Europe/Berlin
@@ -195,6 +195,10 @@ LIN.DE,Linde plc R,dax,XETRA,EUR,hisse,Diğer,,Europe/Berlin
 MLP.DE,MLP SE I,dax,XETRA,EUR,hisse,Finansal hizmetler,,Europe/Berlin
 PSM.DE,ProSiebenSat.1 Media SE N,dax,XETRA,EUR,hisse,İletişim hizmetleri,,Europe/Berlin
 VOW.DE,VOLKSWAGEN AG I,dax,XETRA,EUR,hisse,Tüketim,,Europe/Berlin
+WDI.HM,Wirecard (battı),dax,XETRA,EUR,hisse,Finansal hizmetler,,Europe/Berlin
+1COV.HM,Covestro,dax,XETRA,EUR,hisse,Kimya,,Europe/Berlin
+CEC.DE,Ceconomy (eski Metro AG),dax,XETRA,EUR,hisse,Perakende,,Europe/Berlin
+ARO.HM,Arcandor (eski KarstadtQuelle),dax,XETRA,EUR,hisse,Perakende,,Europe/Berlin
 AAPL,Apple,nasdaq,NASDAQ,USD,hisse,Teknoloji donanım,NASDAQ100;SP100;SP500,America/New_York
 MSFT,Microsoft,nasdaq,NASDAQ,USD,hisse,Yazılım,NASDAQ100;SP100;SP500,America/New_York
 NVDA,NVIDIA,nasdaq,NASDAQ,USD,hisse,Yarı iletken,NASDAQ100;SP100;SP500,America/New_York
@@ -386,7 +390,7 @@ CAT,Caterpillar,nyse,NYSE,USD,hisse,Makine,SP100;SP500,America/New_York
 COF,Capital One,nyse,NYSE,USD,hisse,Finansal hizmetler,SP100;SP500,America/New_York
 COP,ConocoPhillips,nyse,NYSE,USD,hisse,Enerji,SP100;SP500,America/New_York
 CRM,Salesforce,nyse,NYSE,USD,hisse,Yazılım,SP100;SP500,America/New_York
-CVS,CVS Health,nyse,NYSE,USD,hisse,Sağlık,SP100;SP500,America/New_York
+CVS,CVS Health,nyse,NYSE,USD,hisse,Sağlık hizmetleri,SP100;SP500,America/New_York
 CVX,Chevron,nyse,NYSE,USD,hisse,Enerji,SP100;SP500,America/New_York
 DE,Deere,nyse,NYSE,USD,hisse,Makine,SP100;SP500,America/New_York
 DELL,Dell Technologies,nyse,NYSE,USD,hisse,Teknoloji donanım,SP100;SP500,America/New_York
@@ -427,7 +431,7 @@ SO,Southern Company,nyse,NYSE,USD,hisse,Elektrik hizmetleri,SP100;SP500,America/
 T,AT&T,nyse,NYSE,USD,hisse,Telekomünikasyon,SP100;SP500,America/New_York
 TMO,Thermo Fisher Scientific,nyse,NYSE,USD,hisse,Laboratuvar ekipmanı,SP100;SP500,America/New_York
 UBER,Uber,nyse,NYSE,USD,hisse,İnternet,SP100;SP500,America/New_York
-UNH,UnitedHealth Group,nyse,NYSE,USD,hisse,Sağlık,SP100;SP500,America/New_York
+UNH,UnitedHealth Group,nyse,NYSE,USD,hisse,Sağlık hizmetleri,SP100;SP500,America/New_York
 UNP,Union Pacific,nyse,NYSE,USD,hisse,Ulaştırma,SP100;SP500,America/New_York
 UPS,United Parcel Service,nyse,NYSE,USD,hisse,Lojistik,SP100;SP500,America/New_York
 USB,U.S. Bancorp,nyse,NYSE,USD,hisse,Banka,SP100;SP500,America/New_York
@@ -487,10 +491,10 @@ CARR,Carrier Global,nyse,NYSE,USD,hisse,Sanayi,SP500,America/New_York
 CVNA,Carvana,nyse,NYSE,USD,hisse,Perakende,SP500,America/New_York
 CASY,Casey's,nyse,NYSE,USD,hisse,Perakende,SP500,America/New_York
 CBOE,Cboe Global Markets,nyse,NYSE,USD,hisse,Finansal hizmetler,SP500,America/New_York
-CBRE,CBRE Group,nyse,NYSE,USD,hisse,Finansal hizmetler,SP500,America/New_York
+CBRE,CBRE Group,nyse,NYSE,USD,hisse,Gayrimenkul,SP500,America/New_York
 CDW,CDW,nyse,NYSE,USD,hisse,E-ticaret,SP500,America/New_York
 COR,Cencora,nyse,NYSE,USD,hisse,İlaç,SP500,America/New_York
-CNC,Centene,nyse,NYSE,USD,hisse,Tıbbi cihaz,SP500,America/New_York
+CNC,Centene,nyse,NYSE,USD,hisse,Sağlık hizmetleri,SP500,America/New_York
 CNP,CenterPoint Energy,nyse,NYSE,USD,hisse,Elektrik hizmetleri,SP500,America/New_York
 CF,CF Industries,nyse,NYSE,USD,hisse,Kimya,SP500,America/New_York
 CRL,Charles River Laboratories,nyse,NYSE,USD,hisse,Biyoteknoloji,SP500,America/New_York
@@ -499,7 +503,7 @@ CMG,Chipotle Mexican Grill,nyse,NYSE,USD,hisse,Restoran,SP500,America/New_York
 CB,Chubb,nyse,NYSE,USD,hisse,Finansal hizmetler,SP500,America/New_York
 CHD,Church & Dwight,nyse,NYSE,USD,hisse,Tüketim,SP500,America/New_York
 CIEN,Ciena,nyse,NYSE,USD,hisse,Telekomünikasyon,SP500,America/New_York
-CI,Cigna,nyse,NYSE,USD,hisse,Tıbbi cihaz,SP500,America/New_York
+CI,Cigna,nyse,NYSE,USD,hisse,Sağlık hizmetleri,SP500,America/New_York
 CINF,Cincinnati Financial,nyse,NYSE,USD,hisse,Finansal hizmetler,SP500,America/New_York
 CFG,Citizens Financial Group,nyse,NYSE,USD,hisse,Finansal hizmetler,SP500,America/New_York
 CLX,Clorox,nyse,NYSE,USD,hisse,Kimya,SP500,America/New_York
@@ -515,12 +519,12 @@ STZ,Constellation Brands,nyse,NYSE,USD,hisse,İçecek,SP500,America/New_York
 COO,Cooper Companies (The),nyse,NYSE,USD,hisse,Sağlık,SP500,America/New_York
 GLW,Corning,nyse,NYSE,USD,hisse,Telekomünikasyon,SP500,America/New_York
 CPAY,Corpay,nyse,NYSE,USD,hisse,İş hizmetleri,SP500,America/New_York
-CSGP,CoStar Group,nyse,NYSE,USD,hisse,Finansal hizmetler,SP500,America/New_York
+CSGP,CoStar Group,nyse,NYSE,USD,hisse,Gayrimenkul,SP500,America/New_York
 CRH,CRH,nyse,NYSE,USD,hisse,Sanayi,SP500,America/New_York
 CCI,Crown Castle,nyse,NYSE,USD,hisse,Gayrimenkul,SP500,America/New_York
 CMI,Cummins,nyse,NYSE,USD,hisse,Sanayi,SP500,America/New_York
 DRI,Darden Restaurants,nyse,NYSE,USD,hisse,Restoran,SP500,America/New_York
-DVA,DaVita,nyse,NYSE,USD,hisse,Biyoteknoloji,SP500,America/New_York
+DVA,DaVita,nyse,NYSE,USD,hisse,Sağlık hizmetleri,SP500,America/New_York
 DECK,Deckers Brands,nyse,NYSE,USD,hisse,Tüketim,SP500,America/New_York
 DAL,Delta Air Lines,nyse,NYSE,USD,hisse,Tüketim,SP500,America/New_York
 DVN,Devon Energy,nyse,NYSE,USD,hisse,Enerji,SP500,America/New_York
@@ -540,12 +544,12 @@ ECHO,EchoStar,nyse,NYSE,USD,hisse,Telekomünikasyon,SP500,America/New_York
 ECL,Ecolab,nyse,NYSE,USD,hisse,Tüketim,SP500,America/New_York
 EIX,Edison International,nyse,NYSE,USD,hisse,Elektrik hizmetleri,SP500,America/New_York
 EW,Edwards Lifesciences,nyse,NYSE,USD,hisse,Sağlık,SP500,America/New_York
-ELV,Elevance Health,nyse,NYSE,USD,hisse,Tıbbi cihaz,SP500,America/New_York
+ELV,Elevance Health,nyse,NYSE,USD,hisse,Sağlık hizmetleri,SP500,America/New_York
 EME,Emcor,nyse,NYSE,USD,hisse,Sanayi,SP500,America/New_York
 ETR,Entergy,nyse,NYSE,USD,hisse,Elektrik hizmetleri,SP500,America/New_York
 EOG,EOG Resources,nyse,NYSE,USD,hisse,Enerji,SP500,America/New_York
 EQT,EQT,nyse,NYSE,USD,hisse,Enerji,SP500,America/New_York
-EFX,Equifax,nyse,NYSE,USD,hisse,Finansal hizmetler,SP500,America/New_York
+EFX,Equifax,nyse,NYSE,USD,hisse,İş hizmetleri,SP500,America/New_York
 EQIX,Equinix,nyse,NYSE,USD,hisse,Gayrimenkul,SP500,America/New_York
 ERIE,Erie Indemnity,nyse,NYSE,USD,hisse,Finansal hizmetler,SP500,America/New_York
 ESS,Essex Property Trust,nyse,NYSE,USD,hisse,Gayrimenkul,SP500,America/New_York
@@ -588,7 +592,7 @@ GDDY,GoDaddy,nyse,NYSE,USD,hisse,Yazılım,SP500,America/New_York
 HAL,Halliburton,nyse,NYSE,USD,hisse,Enerji,SP500,America/New_York
 HIG,Hartford (The),nyse,NYSE,USD,hisse,Finansal hizmetler,SP500,America/New_York
 HAS,Hasbro,nyse,NYSE,USD,hisse,Tüketim,SP500,America/New_York
-HCA,HCA Healthcare,nyse,NYSE,USD,hisse,Sağlık,SP500,America/New_York
+HCA,HCA Healthcare,nyse,NYSE,USD,hisse,Sağlık hizmetleri,SP500,America/New_York
 DOC,Healthpeak Properties,nyse,NYSE,USD,hisse,Gayrimenkul,SP500,America/New_York
 HSIC,Henry Schein,nyse,NYSE,USD,hisse,Tıbbi cihaz,SP500,America/New_York
 HSY,Hershey Company (The),nyse,NYSE,USD,hisse,Gıda,SP500,America/New_York
@@ -599,7 +603,7 @@ HST,Host Hotels & Resorts,nyse,NYSE,USD,hisse,Gayrimenkul,SP500,America/New_York
 HWM,Howmet Aerospace,nyse,NYSE,USD,hisse,Sanayi,SP500,America/New_York
 HPQ,HP,nyse,NYSE,USD,hisse,Teknoloji donanım,SP500,America/New_York
 HUBB,Hubbell Incorporated,nyse,NYSE,USD,hisse,Teknoloji,SP500,America/New_York
-HUM,Humana,nyse,NYSE,USD,hisse,Tıbbi cihaz,SP500,America/New_York
+HUM,Humana,nyse,NYSE,USD,hisse,Sağlık hizmetleri,SP500,America/New_York
 HBAN,Huntington Bancshares,nyse,NYSE,USD,hisse,Finansal hizmetler,SP500,America/New_York
 HII,Huntington Ingalls Industries,nyse,NYSE,USD,hisse,Ulaştırma,SP500,America/New_York
 IEX,IDEX,nyse,NYSE,USD,hisse,Sanayi,SP500,America/New_York
@@ -613,7 +617,7 @@ ICE,Intercontinental Exchange,nyse,NYSE,USD,hisse,Finansal hizmetler,SP500,Ameri
 IFF,International Flavors & Fragrances,nyse,NYSE,USD,hisse,Kimya,SP500,America/New_York
 IP,International Paper,nyse,NYSE,USD,hisse,Hammadde,SP500,America/New_York
 IVZ,Invesco,nyse,NYSE,USD,hisse,Finansal hizmetler,SP500,America/New_York
-INVH,Invitation Homes,nyse,NYSE,USD,hisse,Finansal hizmetler,SP500,America/New_York
+INVH,Invitation Homes,nyse,NYSE,USD,hisse,Gayrimenkul,SP500,America/New_York
 IQV,IQVIA,nyse,NYSE,USD,hisse,Biyoteknoloji,SP500,America/New_York
 IRM,Iron Mountain,nyse,NYSE,USD,hisse,Gayrimenkul,SP500,America/New_York
 JBHT,J.B. Hunt,nyse,NYSE,USD,hisse,Ulaştırma,SP500,America/New_York
@@ -630,7 +634,7 @@ KKR,KKR & Co.,nyse,NYSE,USD,hisse,Finansal hizmetler,SP500,America/New_York
 KHC,Kraft Heinz,nyse,NYSE,USD,hisse,Gıda,SP500,America/New_York
 KR,Kroger,nyse,NYSE,USD,hisse,Gıda,SP500,America/New_York
 LHX,L3Harris,nyse,NYSE,USD,hisse,Sanayi,SP500,America/New_York
-LH,Labcorp,nyse,NYSE,USD,hisse,Tıbbi cihaz,SP500,America/New_York
+LH,Labcorp,nyse,NYSE,USD,hisse,Sağlık hizmetleri,SP500,America/New_York
 LVS,Las Vegas Sands,nyse,NYSE,USD,hisse,Turizm,SP500,America/New_York
 LDOS,Leidos,nyse,NYSE,USD,hisse,Yazılım,SP500,America/New_York
 LEN,Lennar,nyse,NYSE,USD,hisse,Tüketim,SP500,America/New_York
@@ -694,7 +698,7 @@ PSA,Public Storage,nyse,NYSE,USD,hisse,Gayrimenkul,SP500,America/New_York
 PHM,PulteGroup,nyse,NYSE,USD,hisse,Tüketim,SP500,America/New_York
 Q,Qnity Electronics,nyse,NYSE,USD,hisse,Yarı iletken,SP500,America/New_York
 PWR,Quanta Services,nyse,NYSE,USD,hisse,Sanayi,SP500,America/New_York
-DGX,Quest Diagnostics,nyse,NYSE,USD,hisse,Tıbbi cihaz,SP500,America/New_York
+DGX,Quest Diagnostics,nyse,NYSE,USD,hisse,Sağlık hizmetleri,SP500,America/New_York
 RL,Ralph Lauren,nyse,NYSE,USD,hisse,Giyim,SP500,America/New_York
 RJF,Raymond James Financial,nyse,NYSE,USD,hisse,Finansal hizmetler,SP500,America/New_York
 RDDT,Reddit,nyse,NYSE,USD,hisse,Yazılım,SP500,America/New_York
@@ -754,7 +758,7 @@ UDR,UDR,nyse,NYSE,USD,hisse,Gayrimenkul,SP500,America/New_York
 ULTA,Ulta Beauty,nyse,NYSE,USD,hisse,Perakende,SP500,America/New_York
 UAL,United Airlines Holdings,nyse,NYSE,USD,hisse,Tüketim,SP500,America/New_York
 URI,United Rentals,nyse,NYSE,USD,hisse,İş hizmetleri,SP500,America/New_York
-UHS,Universal Health Services,nyse,NYSE,USD,hisse,Sağlık,SP500,America/New_York
+UHS,Universal Health Services,nyse,NYSE,USD,hisse,Sağlık hizmetleri,SP500,America/New_York
 VLO,Valero Energy,nyse,NYSE,USD,hisse,Enerji,SP500,America/New_York
 VEEV,Veeva Systems,nyse,NYSE,USD,hisse,Yazılım,SP500,America/New_York
 VTR,Ventas,nyse,NYSE,USD,hisse,Gayrimenkul,SP500,America/New_York
@@ -812,7 +816,7 @@ CTVA,Corteva,nyse,NYSE,USD,hisse,Hammadde,,America/New_York
 DDS,Dillard's,nyse,NYSE,USD,hisse,Tüketim,,America/New_York
 DLX,Deluxe,nyse,NYSE,USD,hisse,Sanayi,,America/New_York
 DXC,DXC Technology Company,nyse,NYSE,USD,hisse,Teknoloji,,America/New_York
-EHC,Encompass Health,nyse,NYSE,USD,hisse,Sağlık,,America/New_York
+EHC,Encompass Health,nyse,NYSE,USD,hisse,Sağlık hizmetleri,,America/New_York
 EMN,Eastman Chemical Company,nyse,NYSE,USD,hisse,Hammadde,,America/New_York
 EPAM,EPAM Systems,nyse,NYSE,USD,hisse,Teknoloji,,America/New_York
 ETSY,Etsy,nyse,NYSE,USD,hisse,Tüketim,,America/New_York
@@ -841,7 +845,7 @@ M,Macy's,nyse,NYSE,USD,hisse,Tüketim,,America/New_York
 MAC,Macerich Company (The),nyse,NYSE,USD,hisse,Gayrimenkul,,America/New_York
 MBI,MBIA,nyse,NYSE,USD,hisse,Finansal hizmetler,,America/New_York
 MHK,Mohawk Industries,nyse,NYSE,USD,hisse,Tüketim,,America/New_York
-MOH,Molina Healthcare,nyse,NYSE,USD,hisse,Sağlık,,America/New_York
+MOH,Molina Healthcare,nyse,NYSE,USD,hisse,Sağlık hizmetleri,,America/New_York
 MTG,MGIC Investment,nyse,NYSE,USD,hisse,Finansal hizmetler,,America/New_York
 MTW,"Manitowoc Company, Inc. (The)",nyse,NYSE,USD,hisse,Sanayi,,America/New_York
 MUR,Murphy Oil,nyse,NYSE,USD,hisse,Enerji,,America/New_York
@@ -866,7 +870,7 @@ TAP,Molson Coors Beverage Company,nyse,NYSE,USD,hisse,Temel tüketim,,America/Ne
 TDC,Teradata,nyse,NYSE,USD,hisse,Teknoloji,,America/New_York
 TEX,Terex,nyse,NYSE,USD,hisse,Sanayi,,America/New_York
 TFX,Teleflex Incorporated,nyse,NYSE,USD,hisse,Sağlık,,America/New_York
-THC,Tenet Healthcare,nyse,NYSE,USD,hisse,Sağlık,,America/New_York
+THC,Tenet Healthcare,nyse,NYSE,USD,hisse,Sağlık hizmetleri,,America/New_York
 TKR,Timken Company (The),nyse,NYSE,USD,hisse,Sanayi,,America/New_York
 UA,Under Armour,nyse,NYSE,USD,hisse,Tüketim,,America/New_York
 UAA,Under Armour,nyse,NYSE,USD,hisse,Tüketim,,America/New_York

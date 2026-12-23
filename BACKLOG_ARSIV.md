@@ -6657,6 +6657,19 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Kapsam dışı:** Karne ekranını geri getirmek; hüküm kuralını değiştirmek.
 
+## [x] G-1013: Kalite puanına brüt kâr / toplam varlık (Yağız 23.12)
+
+**Hedef:** 69 puanın kalite grubuna dördüncü ölçü olarak brüt kâr / toplam varlık girsin.
+
+**Bitme şartı (test):**
+- Oran elle hesapla aynı; brüt kâr yoksa ya da satıştan büyükse boş
+- Ölçü kalitenin dörtte biridir; brüt kârı olmayan şirket ceza almaz; finans ve sağlık hizmetleri şirketinde kullanılmaz ve nedeni yazılır
+- Puan tablosunda yüzde olarak görünür; İngilizce sayfada Türkçe metin kalmaz
+
+**Dokunulacak dosyalar:** `src/vela/data/fundamentals_pit.py`, `src/vela/engine/score.py`, `src/vela/indicators/timeframe.py`, `src/vela/web/score_api.py`, `veri/semboller.csv`, `src/vela/web/static/js/factor-score.js`, `src/vela/web/static/js/indicator-panel.js`, `src/vela/web/static/index.html`, çeviriler, testler
+
+**Kapsam dışı:** Grup ağırlıkları; geçmiş puan testini tekrarlamak; SEC brüt kâr hesabını düzeltmek.
+
 ## [x] G-1011: Parametre aramada bütün ayarların ortalaması (Yağız 23.12)
 
 **Hedef:** En iyi ayarın yanında bütün ayarların ortalaması ve al-tut görünsün.
@@ -6668,6 +6681,21 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Dokunulacak dosyalar:** `src/vela/research/param_map.py`, `src/vela/web/research_api.py`, `src/vela/web/static/js/param-map.js`, `src/vela/web/static/js/param-search.js`, çeviriler, testler
 
 **Kapsam dışı:** Ayarları birlikte kullanan portföy; sıralamayı ya da kararı değiştirmek.
+
+## [x] G-996: DAX'ın eski üyeleri ve Linde'nin yanlış fiyatı (Yağız 23.12)
+
+**Hedef:** DAX testlerinde Wirecard, Covestro ve eski Metro eksikti (fiyat sembolü bilinmiyordu); `LIN.DE`'nin 2018-10-29'dan önceki Yahoo verisi başka şirketin bozuk serisi ve testlere bir günde %93 sahte kazanç koyuyordu.
+
+**Bitme şartı (test):** `tests/test_dax_eski_uyeler.py`
+- Kodun başka şirkete ait ya da donuk ilk günleri indirmede, eski önbellekte ve gece dosyasında atılır; öteki semboller değişmez
+- Wirecard, Covestro, eski Metro, KarstadtQuelle ve Linde plc üye oldukları günlerde sayılır ve fiyat sembolleri katalogdadır
+- 2018-10-31'den beri fiyatı olmayan DAX üyesi yoktur
+
+**Dokunulacak dosyalar:** `src/vela/data/loader.py`, `src/vela/data/nightly.py`, `src/vela/data/rates.py`, `src/vela/engine/market_rules.py`, `.github/kontrol/bilinen_sorunlar.csv`, `veri/semboller.csv`, `veri/endeks_degisiklikleri.csv`, `veri/semboller_kaynak.md`, testler
+
+**Kapsam dışı:** 2012 öncesinin öteki eksik üyeleri (ücretsiz kaynakta yok); Alman bilançoları (ayrı görev).
+
+**Örnek girdi → çıktı:** DAX üyeleri eşit ağırlık 2010–2026: yılda %8,6 → %7,8 (Wirecard'ın batışı dahil, sahte Linde kazancı hariç).
 
 ## [x] G-1012: En iyi 5 işlem olmadan getiri (Yağız 23.12)
 
@@ -6716,3 +6744,52 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Kapsam dışı:** Faiz göstergeleri (`faiz_eur` …) ve reel faiz; kayıtlı eski sonuçları yeniden hesaplamak.
 
 **Örnek girdi → çıktı:** DAX'ta 215 hazır kalıp: yıllık getiri ortanca +0,46 puan; NASDAQ-100'de +0,64 puan.
+
+## [x] G-1050: Yeni başlıklar da batch işiyle sınıflansın (Yağız 23.12)
+
+**Hedef:** Tarama canlı istek yanıtı beklediği için kırmızı bitmesin; yeni başlıklar bekleyen satırlarla aynı yoldan, yarı fiyatla sınıflansın.
+
+**Bitme şartı (test):**
+- `--bekleyen batch` taramasında yeni başlıklar canlı istek olmadan aynı taramanın batch işine girer; sonraki tarama cevabı toplar
+- Ön filtrenin elediği başlık işe girmez; gönderim reddedilirse ya da iş listesi bozuksa başlıklar bekler, kaybolmaz
+- `--yeni canli` eski canlı yola döndürür
+
+**Dokunulacak dosyalar:** `src/vela/causal/headline_log.py`, `src/vela/causal/scan_health.py`, testler
+
+**Kapsam dışı:** `vela-veri` iş akışı; batch işinin boyutu; model ve istem.
+
+## [x] G-1051: Haber sayfaları eskiyse kendiliğinden güncellensin (Yağız 23.12)
+
+**Hedef:** Başlıklar ve Haber arşivi düğmeye basmadan güncel olsun.
+
+**Bitme şartı (test):**
+- 4 saatten eski başlık listesi sayfa açılınca güncellenir; hiç güncellenmemiş liste güncellenmez
+- 4 saatten eski arşivde sayfa açılınca sadece haber dosyaları iner; fiyat paketi ve onun denetim zamanı değişmez
+- Güncel arşivde ya da anahtar ve giriş yokken indirme denenmez
+
+**Dokunulacak dosyalar:** `src/vela/web/news_api.py`, `src/vela/data/news_sync.py`, `src/vela/data/pack_sync.py`, `src/vela/web/static/js/{api,news,news-archive}.js`, testler
+
+**Kapsam dışı:** "Arşivi güncelle" düğmesinin davranışı; fiyat paketinin eşitleme sıklığı.
+
+## [x] G-1052: "Sınıflanmadı" yerine "Elendi" ve "Bekliyor" ayrı görünsün (Yağız 23.12)
+
+**Hedef:** Arşivde bilerek elenen satır, henüz sınıflanmamış satırdan ayırt edilsin.
+
+**Bitme şartı (test):**
+- Ön filtrenin elediği satır "Elendi", bekleyen satır "Bekliyor" etiketiyle döner; diğer türsüz satır "Sınıflanmadı" kalır
+
+**Dokunulacak dosyalar:** `src/vela/web/news_api.py`, çeviriler, testler
+
+**Kapsam dışı:** Arşiv dosyalarının biçimi.
+
+## [x] G-1040: Sayfalar ana ekran gibi gelsin, butonlar tepki versin
+
+**Hedef:** Alt sayfalar ana ekrandaki gelme animasyonuyla açılır; butonlar üzerine gelince ve basınca görünür tepki verir (Yağız 23.12).
+
+**Bitme şartı (test):**
+- Açılan sayfanın parçaları `adiPanelAc`, alt başlık `adiBarAc`, sekme içeriği `adiGorunurAc` animasyonuyla gelir; hareket azaltma ayarında hiçbiri oynamaz.
+- Buton üzerine gelince kalkar ve gölgelenir, basınca çöker; seçili buton üzerine gelince rengini korur.
+
+**Dokunulacak dosyalar:** `src/vela/web/static/css/app.css`, `tests/tarayici/test_gecisler.py`
+
+**Kapsam dışı:** Yerleşim, buton adları, grafik ve çizimler.

@@ -253,13 +253,10 @@ export function fetchVersion() {
 export const checkForUpdate = () => getJson('/api/guncelleme'); // 10.12: Ayarlar → Hakkında
 export const fetchDataRefresh = () => getJson('/api/veri-guncelleme'); // 10.12: Ayarlar → Veri
 export const startDataRefresh = () => sendJson('POST', '/api/veri-guncelleme');
-// G-880: veri anahtarı (denetlenir, anahtarlar.env'e yazılır; cevapta anahtar dönmez)
-export const saveDataKey = (anahtar) => sendJson('POST', '/api/veri-anahtari', { anahtar });
 // G-920: Ayarlar → Yapay zeka
 export const fetchGeminiKey = () => getJson('/api/gemini-anahtari');
 export const saveGeminiKey = (anahtar) => sendJson('POST', '/api/gemini-anahtari', { anahtar });
 export const deleteGeminiKey = () => sendJson('DELETE', '/api/gemini-anahtari');
-export const deleteDataKey = () => sendJson('DELETE', '/api/veri-anahtari');
 // G-942: Ayarlar → Hesap
 export const fetchAccount = () => getJson('/api/hesap');
 export const login = (eposta, sifre) => sendJson('POST', '/api/hesap/giris', { eposta, sifre });
@@ -370,5 +367,7 @@ export const refreshNews = () => sendJson('POST', '/api/news/refresh');
 export const fetchNewsArchive = (params = {}) => getJson(`/api/news/archive?${new URLSearchParams(
   Object.entries(params).filter(([, value]) => value !== '' && value !== undefined && value !== null && value !== false))}`);
 export const refreshNewsArchive = () => sendJson('POST', '/api/news/archive/refresh');
+// G-1051: sayfa açılınca; eski arşivde sadece haber dosyaları eşitlenir
+export const autoRefreshNewsArchive = () => sendJson('POST', '/api/news/archive/refresh?auto=1');
 export const fetchArchiveMarks = (symbol) => getJson(`/api/news/archive/marks?${new URLSearchParams({ symbol })}`);
 export const fetchArchiveSummary = (period) => getJson(`/api/news/archive/summary?${new URLSearchParams({ period })}`);

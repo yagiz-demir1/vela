@@ -67,7 +67,8 @@ Kurallar:
   batch'e ne canlı isteğe ikinci kez gider. Cevaplar canlı yoldaki kurallarla yazılır. Gönderim reddedilirse canlı
   istek gönderilmez, satırlar bekler. Batch'te `BATCH_TRIES` kez cevapsız kalan satırı canlı yol sorar. Bilinen sınır:
   bir işin istekleri birbirinin açtığı olayları göremez (istemdeki olay listesi gönderim anındakidir); aynı olay,
-  model aynı anahtarı yazarsa birleşir, yazmazsa ayrı kalır. Yeni başlıklar canlı yolda kalır (etkilenmez).
+  model aynı anahtarı yazarsa birleşir, yazmazsa ayrı kalır. Yeni başlıklar da aynı yoldan gider (G-1050, `defer`;
+  `--yeni canli` ya da `--bekleyen canli` eski canlı yola döndürür).
 - Ön filtre (G-816, Yağız 18.12; `prefilter`, `update(skip=...)`): açıkça ilgisiz başlık (spor, magazin, hava durumu,
   yaşam tarzı, kültür-sanat) modele gitmez; genel kayda türsüz, önemsiz ve `model` = `prefilter.MARK` ("elendi
   (filtre)") ile yazılır (silinmez). Bekleyen ve eski sürüm satırlar da yeniden sorulmadan önce süzülür. Kurallar tek
@@ -120,6 +121,7 @@ BATCH_FILE = "haber-batch.json"  # G-821: gönderilmiş, cevabı beklenen batch 
 BATCH_REQUESTS = 50  # bir batch işindeki en çok istek: süresi dolan işin cevabı olmaz, kayıp bununla sınırlı kalsın
 BATCH_JOBS = 4  # bir taramada gönderilen en çok iş (4 × 50 istek × 100 başlık = 20.000 satır)
 BATCH_TRIES = 2  # satır batch'te bu kadar kez cevapsız kalırsa canlı yol sorar (o yol kesilen grubu ikiye bölebilir)
+NEW_ROWS = "\x00yeni"  # G-1050: bu taramada ertelenen satırların `_reclassify` içindeki yer tutucu dosya adı
 LEGACY_UNDATED = ("1", "2")  # bu istem sürümlerinde tarihsiz kaynakların ilk listesi tarama günüyle kayda girmişti
 BASELINE_HOURS = 2  # o sürümlerde kaynağın ilk görülmesinden bu kadar saat içindeki tarihsiz satır "ilk liste" sayılır
 SEEN_DAYS = 4
@@ -820,7 +822,8 @@ def _reclassify(general: dict[str, pd.DataFrame], ask: Callable[..., str], catal
 def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fetch | None = None, today=None,
            feeds: tuple[news.Source, ...] | None = None, model: Callable[[], str] | str = "",
            unavailable: tuple[type[BaseException], ...] = (), window: float | None = None,
-           batch=None, used: list | None = None, skip: Callable[[str, str], str] | None = None) -> dict:
+           batch=None, used: list | None = None, skip: Callable[[str, str], str] | None = None,
+           defer: bool = False) -> dict:
     """Akışları okur, yeni başlıkları `BATCH`'lik çağrılarla sınıflar; hepsini genel kayda, önemlileri önemli kayda ekler.
     Dönen özet: {time, scanned, new, stored (genel kayda yazılan), added (önemli), unlabelled (modelin satır dönmediği),
     unsure (G-818: yeni başlıklardan iki cevabı uyuşmayıp `events.UNSURE` yazılan), rejected, split (kesilen cevap
@@ -844,7 +847,9 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
 
     `skip` (G-816; `prefilter.category`): başlık ve bağlantıdan konu adı ya da "" döner. Konu dönen başlık modele
     gitmez; genel kayda türsüz ve `prefilter.MARK` işaretiyle yazılır (özette `filtered`; `stored` içindedir,
-    `unlabelled` içinde değildir). Model kullanılamıyorken de yazılır: modele ihtiyacı yoktur."""
+    `unlabelled` içinde değildir). Model kullanılamıyorken de yazılır: modele ihtiyacı yoktur.
+    `defer` (G-1050, `batch` ile): yeni başlıklar canlı sorulmaz; bekleyen olarak yazılır ve aynı taramada batch işine
+    girer (özette `waiting`; model hatası değildir, iş kırmızı olmaz)."""
     folder = Path(folder)
     moment = pd.Timestamp(today if today is not None else situation.now()).tz_localize(None).floor("s")
     stamp = moment.strftime(situation.STAMP)
@@ -895,6 +900,10 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
     asked = [row for row, gone in zip(fresh, out, strict=True) if not gone]
     screened = parse("[]", [{**row, "n": number} for number, row in enumerate(
         (row for row, gone in zip(fresh, out, strict=True) if gone), start=1)], set())[0]
+    deferred = defer and batch is not None
+    if deferred:  # G-1050: hepsi beklemeye yazılır; aşağıda batch işine girer
+        waiting = parse("[]", [{**row, "n": number} for number, row in enumerate(asked, start=1)], set())[0]
+        asked = []
     for start in range(0, len(asked), BATCH):  # model hatası yükselir: hiçbir dosya yazılmadan çıkılır
         try:
             got, dropped, halved = _classify(ask, asked[start:start + BATCH], catalog, codes, moment, open_events)
@@ -921,9 +930,14 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
                         columns=list(ALL_COLUMNS))
     added = stored[stored["important"] == "1"][list(COLUMNS)]
     backlog = _Backlog(folder, batch, used, unavailable) if batch is not None else None
-    changed, touched, redone = _reclassify(general, ask, catalog, codes, moment, name, open_events,  # hata yükseltmez
+    # G-1050: ertelenen yeni satırlar bu taramanın işine girsin diye eski satırlarla birlikte verilir
+    pool = {**general, NEW_ROWS: held} if deferred and len(held) else general
+    changed, touched, redone = _reclassify(pool, ask, catalog, codes, moment, name, open_events,  # hata yükseltmez
                                            whole=len(files) <= len(general), unavailable=unavailable,
                                            halted=bool(model_error), backlog=backlog, skip=skip)
+    changed.pop(NEW_ROWS, None)  # yeni satırlar aşağıda `held` ile eklenir
+    if pool is not general:
+        redone["stale"] -= len(held)  # `stale`: önceden bekleyen ya da eski sürüm satır
     model_error = model_error or redone.pop("model_error", "")
     filtered = len(screened) + redone.pop("filtered", 0)
     if first and len(log):  # önemli kaydın eski satırları genel kayıtta da bulunsun
@@ -1082,6 +1096,9 @@ def main(argv: list[str] | None = None) -> int:
                         f"bekler (verilmezse flex'te {MODEL_MINUTES}, standartta sınırsız)")
     parser.add_argument("--bekleyen", choices=("canli", "batch"), default="canli", help="bekleyen ve eski sürüm "
                         "başlıkların yolu (G-821): batch = Batch API işiyle (yarı fiyat; cevabı sonraki taramalar toplar)")
+    parser.add_argument("--yeni", choices=("canli", "batch"), default="batch", help="`--bekleyen batch` iken yeni "
+                        "başlıkların yolu (G-1050): batch = aynı batch işiyle (cevabı sonraki taramalar toplar), canli = "
+                        "canlı istek")
     parser.add_argument("--filtre-olc", action="store_true", help="sadece ölç (G-816): ön filtrenin genel kayıtta "
                         "eleyeceği satır payını ve modelin önemli dediklerinden eleyeceği payı yazar (model yok, dosya yazılmaz)")
     parser.add_argument("--onem-olc", action="store_true", help="sadece ölç (G-819): olayı en az N kuruluşun yazması "
@@ -1128,7 +1145,8 @@ def main(argv: list[str] | None = None) -> int:
         from vela.research import batch as batch_api, gemini
 
         backlog = {"batch": batch_api.Client(load_keys()["free"], gemini.DEFAULT_PAID_MODEL,
-                                             output_tokens=OUTPUT_TOKENS, thinking=THINKING), "used": used}
+                                             output_tokens=OUTPUT_TOKENS, thinking=THINKING), "used": used,
+                   "defer": args.yeni == "batch"}
     skip, filter_error = prefilter.category, ""
     try:
         prefilter.load()

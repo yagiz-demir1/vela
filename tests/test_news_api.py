@@ -104,8 +104,16 @@ def test_list_and_archive_refresh_say_when_the_data_key_is_missing(client, monke
     monkeypatch.setenv("VELA_ANAHTAR_DOSYASI", str(tmp_path / "anahtarlar.env"))
     own = {"Origin": BASE}
     assert client.get("/api/news").json()["archive_key"] is False
-    assert "Ayarlar → Veri" in client.post("/api/news/archive/refresh", headers=own).json()["error"]
+    assert "Ayarlar → Hesap" in client.post("/api/news/archive/refresh", headers=own).json()["error"]
     monkeypatch.setenv(news_sync.TOKEN_NAME, "deneme")
     monkeypatch.setattr(pack_sync, "sync", lambda **_: {"error": ""})
     assert client.get("/api/news").json()["archive_key"] is True
     assert client.post("/api/news/archive/refresh", headers=own).json()["error"] == ""
+
+
+def test_list_says_when_it_is_stale(client):
+    """G-1051."""
+    folder = Path(os.environ["VELA_NEDENSELLIK_DIR"])
+    assert client.get("/api/news").json()["stale"] is False  # hiç güncellenmemiş: düğme beklenir
+    (folder / "haber-durum.json").write_text('{"read_utc": "2026-01-01T00:00:00Z"}', encoding="utf-8")
+    assert client.get("/api/news").json()["stale"] is True

@@ -14,12 +14,14 @@ from pydantic import BaseModel, Field
 
 import vela.data.fundamentals_pit as fundamentals_pit
 from vela.data.symbols import load_symbols
-from vela.engine.score import COLUMNS, GROUP_POINTS, LOSS_MARGIN, METRICS, MIN_PEERS, momentum_12_1, score_table
+from vela.engine.score import (COLUMNS, FINANCIAL_SECTORS, GROUP_POINTS, HEALTH_SERVICES, LOSS_MARGIN, METRICS, MIN_PEERS,
+                               NO_GROSS_SECTORS, momentum_12_1, score_table)
 from vela.metrics import finite_or_none
 from vela.web.factor_api import MAX_SYMBOLS, bank_groups, data_notes, data_summary, load_current
 from vela.web.universe import universe
 
 SHORT = {"fk": "F/K", "pddd": "PD/DD", "fd_favok": "FD/FAVÖK", "piotroski": "Piotroski", "net_marj": "Net marj",
+         "brut_varlik": "Brüt kâr/varlık",
          "borc_ozk": "Borç/özk.", "momentum": "12-1 ay getiri"}  # tabloda yer az: kısa adlar
 REASONS = {"ucuzluk": "ucuzluk ölçülerinden en az ikisi yok", "kalite": "kalite ölçülerinin hiçbiri yok",
            "teknik": "bir yıllık fiyat geçmişi yok"}
@@ -27,6 +29,10 @@ REASONS = {"ucuzluk": "ucuzluk ölçülerinden en az ikisi yok", "kalite": "kali
 
 BANK_NOTE = ("Bankalar enflasyon muhasebesi yapmadığı için temel ölçülerde diğer BIST hisseleriyle değil kendi "
              "aralarında karşılaştırıldı.")
+FINANCIAL_NOTE = ("Banka, sigorta ve diğer finans şirketlerinde Brüt kâr/varlık kullanılmadı: varlıklarının çoğu müşteri "
+                  "parasıdır. Kalite puanları kalan ölçülerden hesaplandı.")
+HEALTH_NOTE = ("Hastane, sağlık sigortası ve laboratuvar şirketlerinde Brüt kâr/varlık kullanılmadı: çoğu personel ve tazminat "
+               "giderini satış maliyetine yazmaz, brüt kâr olduğundan yüksek görünür.")
 
 
 class ScoreRequest(BaseModel):
@@ -58,6 +64,8 @@ def register_score_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         catalog = load_symbols().set_index("symbol")
         values = pd.DataFrame({s: _measures(f) for s, f in frames.items()}).T.reindex(columns=COLUMNS)
         sectors = catalog["sector"].reindex(values.index)
+        unfit = sectors.isin(NO_GROSS_SECTORS)
+        values.loc[unfit, "brut_varlik"] = np.nan  # tabloda da boş görünsün
         groups = bank_groups(values.index)
         scores = score_table(values, sectors, values.index.to_series().isin(groups) if groups else None)
         for symbol, row in scores[scores["toplam"].isna()].iterrows():
@@ -78,14 +86,20 @@ def register_score_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         closes = pd.DataFrame({s: [f["close"].iloc[-1]] for s, f in frames.items()}, index=[newest], dtype=float)
         data = data_summary(warnings, frames.keys(), closes, scores[["toplam"]].T.set_axis([newest]))
         notes = [BANK_NOTE] if groups else []
+        scored = sectors[scores.index]
+        if scored.isin(FINANCIAL_SECTORS).any():
+            notes.append(FINANCIAL_NOTE)
+        if (scored == HEALTH_SERVICES).any():
+            notes.append(HEALTH_NOTE)
         currencies = sorted(set(catalog["currency"].reindex(scores.index).dropna()))
         if len(currencies) > 1:
             notes.append(f"Listede farklı para birimleri var ({', '.join(currencies)}): 12 aylık getiriler kendi parasında "
                          "ölçüldü, enflasyonu yüksek ülkenin hissesi teknik puanda öne geçebilir.")
         for key in METRICS:  # ölçü listenin yarısından çoğunda yoksa puan kalanlara dayanır
-            empty = int(values.loc[scores.index, key].isna().sum())
-            if key not in LOSS_MARGIN and empty > len(scores) / 2:
-                notes.append(f"{SHORT[key]}: puanlanan {len(scores)} hissenin {empty} tanesinde veri yok; grubun puanı "
+            wanted = [s for s in scores.index if key != "brut_varlik" or not unfit[s]]
+            empty = int(values.loc[wanted, key].isna().sum())
+            if key not in LOSS_MARGIN and empty > len(wanted) / 2:
+                notes.append(f"{SHORT[key]}: puanlanan {len(wanted)} hissenin {empty} tanesinde veri yok; grubun puanı "
                              "kalan ölçülerden hesaplandı.")
         return {"universe": body.universe, "day": newest.date().isoformat(), "rows": rows,
                 "max": {"toplam": 3 * GROUP_POINTS, "temel": 2 * GROUP_POINTS, "teknik": GROUP_POINTS},

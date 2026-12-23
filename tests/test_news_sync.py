@@ -126,7 +126,7 @@ def test_token_comes_from_env_or_key_file(offline, tmp_path, monkeypatch):
 def test_note_is_plain_turkish(offline, tmp_path):
     summary = news_sync.refresh(tmp_path / "h.csv", fetch=rss, get=None, secret=None, now=NOW)
     note = news_sync.note(summary)
-    assert "yeni başlık" in note and "anahtar" in note and "KAP" in note
+    assert "yeni başlık" in note and "giriş yapılmadı" in note and "KAP" in note
 
 
 def test_failed_company_read_is_not_reported_as_read(offline, tmp_path, monkeypatch):
@@ -146,3 +146,34 @@ def test_odd_state_file_and_clock_moved_back(offline, tmp_path):
     (tmp_path / news_sync.STATE_FILE).write_text('{"company_read_utc": "2026-12-12T03:00:00Z"}', encoding="utf-8")
     assert news_sync.refresh(path, fetch=rss, get=None, secret=None, now=NOW)["company"]["status"] == "okundu"
     assert offline["kap"] == 2
+
+
+def test_list_refreshed_long_ago_is_stale_and_a_never_refreshed_one_is_not(offline, tmp_path):
+    """G-1051: Başlıklar sayfası açılınca eskiyen liste kendiliğinden güncellenir; hiç güncellenmemiş liste
+    düğmeyi bekler."""
+    path = tmp_path / "haberler.csv"
+    at = lambda stamp: news_sync.stale(path, now=stamp)  # noqa: E731
+    assert at("2026-12-11T12:00:00Z") is False
+    news_sync.refresh(path, fetch=rss, get=None, secret=None, now=NOW)  # NOW = 2026-12-11T03:00:00Z
+    assert at("2026-12-11T06:00:00Z") is False and at("2026-12-11T07:00:00Z") is True
+    news_sync.refresh(path, fetch=rss, get=None, secret=None, now="2026-12-11T03:10:00Z")  # KAP beklemede de sayılır
+    assert at("2026-12-11T07:05:00Z") is False and at("2026-12-11T07:10:00Z") is True
+    (tmp_path / news_sync.STATE_FILE).write_text('{"company_read_utc": "2026-12-11T01:00:00Z"}', encoding="utf-8")
+    assert at("2026-12-11T06:00:00Z") is True  # eski biçimli durum dosyası
+
+
+def test_a_refresh_that_reads_no_source_leaves_the_list_stale(offline, tmp_path, monkeypatch):
+    """G-1051: bağlantı yokken yapılan güncelleme listeyi taze saymaz; sayfa yeniden açılınca yine denenir."""
+
+    def down(*args):
+        raise OSError("bağlantı yok")
+
+    monkeypatch.setattr(kap, "default_post", down)
+    monkeypatch.setattr(nsm, "default_post", down)
+    path = tmp_path / "haberler.csv"
+    news_sync.refresh(path, fetch=rss, get=None, secret=None, now=NOW)
+    news_sync.refresh(path, fetch=down, get=None, secret=None, now="2026-12-11T09:00:00Z")
+    assert news_sync.stale(path, now="2026-12-11T09:05:00Z") is True
+    (tmp_path / news_sync.STATE_FILE).write_text('{"company_read_utc": "2026-12-11T01:00:00Z"}', encoding="utf-8")
+    news_sync.refresh(path, fetch=down, get=None, secret=None, now="2026-12-11T09:00:00Z")  # eski biçimli durum dosyası
+    assert news_sync.stale(path, now="2026-12-11T09:05:00Z") is True

@@ -7,7 +7,8 @@ Başlık arşivi bu bilgisayarda: `veri/nedensellik/haberler.csv` (`VELA_NEDENSE
 - `GET /api/news?symbol=&kind=&source=&q=&limit=`: en yeni üstte. `symbol` sadece o şirketin bildirimleri (başlığın
   ilk kelimesi şirket kodu: KAP "THYAO …", SEC "AAPL 8-K: …", NSM "AZN.L …"). `q` başlıkta arar (Türkçe harf ve
   büyük/küçük harf farkı yok). `total` süzgeçten geçen satır sayısı (limit'ten önce).
-  `archive_key` (G-914): veri anahtarı var mı; yoksa saatlik gizli arşiv listeye eklenmez, sayfa bunu yazar.
+  `archive_key` (G-914): gizli arşive erişim (giriş ya da kayıtlı anahtar) var mı; yoksa saatlik gizli arşiv listeye eklenmez, sayfa bunu yazar.
+  `stale` (G-1051): liste 4 saatten önce güncellenmiş; sayfa açılınca kendiliğinden güncellenir.
 - `POST /api/news/refresh`: gizli arşiv (anahtar varsa) + resmi akışlar + KAP/NSM (30 dakikada bir), `news_sync`.
 
 Haberler → Haber arşivi (G-784, Yağız 18.12: "haber kısmına arşiv ekleyelim ve kodu olan haberlerin içi açılmasın
@@ -16,13 +17,14 @@ gizli depoda 4 saatte bir büyür, `pack_sync` indirir).
 
 - `GET /api/news/archive?q=&type=&region=&source=&important=&since=&until=&limit=&offset=`: en yeni üstte (yayın zamanı,
   yoksa görülme zamanı). Her başlık kendi satırıdır: aynı olayın (`event`) başlıkları gruplanmaz, özet gönderilmez
-  (satırın "içi" açılmaz). `missing`: arşiv yoksa nedeni ("anahtar": veri anahtarı yok, "inmedi": henüz inmedi).
+  (satırın "içi" açılmaz). `missing`: arşiv yoksa nedeni ("giris": giriş yapılmadı, "inmedi": henüz inmedi).
   `status` (G-803): içerik listesindeki tarama durumu (G-802, `scan_health.status`): `feeds` sorunlu kaynaklar, `gaps`
   kaydın eksik olduğu dönemler; anahtar yoksa ya da bozuksa ikisi de boş liste (tanınmayan alan geçmez).
   G-826: her satırda `orgs` (olayı yazan farklı kuruluş sayısı, G-819; olay kimliği yoksa ya da sütundan önce
   yazılmış dosyada 0). `wide=1` sadece olayı en az `wide_orgs` (`headline_log.IMPORTANT_ORGS`) kuruluşun yazdığı
   başlıkları döner; `important=1` ile birlikte ikisini de sağlayanları. Modelin "önemli" süzgeci ayrı kalır.
-- `POST /api/news/archive/refresh`: veri paketini hemen eşitler (sadece değişen dosyalar iner).
+- `POST /api/news/archive/refresh`: veri paketini hemen eşitler (sadece değişen dosyalar iner). `auto=1` (G-1051,
+  sayfa açılınca): arşiv 4 saatten eskiyse sadece haber dosyaları eşitlenir.
 - `GET /api/news/archive/marks?symbol=` (Yağız 18.12, grafikte önemli olay işaretleri, varsayılan kapalı): gün başına
   önemli başlıklar; sembolün piyasasına göre başka ülkenin iç haberi atılır (`symbol_regions`). Aynı olay tek satır.
 - `GET /api/news/archive/summary?period=day|week` (Yağız 18.12): önemli başlık sayıları, dönem × olay türü.
@@ -31,6 +33,7 @@ gizli depoda 4 saatte bir büyür, `pack_sync` indirir).
 from __future__ import annotations
 
 import threading
+from datetime import UTC, datetime, timedelta
 from functools import partial
 from pathlib import Path
 from typing import Callable
@@ -38,7 +41,7 @@ from typing import Callable
 import pandas as pd
 from fastapi import FastAPI, Query, Request
 
-from vela.causal import events, headline_archive, headline_log, workspace
+from vela.causal import events, headline_archive, headline_log, prefilter, workspace
 from vela.data import news, news_sync, pack_sync
 
 MAX_LIMIT = 2000
@@ -63,10 +66,17 @@ def matches_symbol(source: str, title: str, symbol: str) -> bool:
 
 
 ARCHIVE_LIMIT = 500
-NO_KEY = "giriş yapılmadı (Ayarlar → Hesap), veri anahtarı da yok (Ayarlar → Veri)."
+NOT_SIGNED_IN = "giriş yapılmadı (Ayarlar → Hesap)."
 OTHER_TITLE = "Diğer (listede yok)"
 UNLABELLED = "sinifsiz"  # türü boş satır (model etiketlemedi ya da sınıflama bekliyor): süzgeçte seçilebilsin diye kod
 UNLABELLED_TITLE = "Sınıflanmadı"
+FILTERED = "elendi"  # G-1052: ön filtrenin elediği (modele gitmeyen) satır
+FILTERED_TITLE = "Elendi (spor, magazin vb.)"
+PENDING = "bekliyor"  # G-1052: henüz sınıflanmamış satır
+PENDING_TITLE = "Bekliyor (henüz sınıflanmadı)"
+AUTO_AGE = timedelta(hours=4)  # G-1051: tarama 4 saatte bir; bundan eski arşiv sayfa açılınca eşitlenir
+AUTO_RETRY = timedelta(minutes=30)
+_AUTO_TRIED: dict[str, datetime] = {}  # klasör → son kendiliğinden deneme
 UNSURE_TITLE = "Belirsiz (iki cevap uyuşmadı)"  # G-818: nadir türde modelin iki cevabı farklı çıkan satır
 _ARCHIVE_MEMO: dict[str, tuple[str, pd.DataFrame]] = {}  # klasör → (içerik listesinin özetleri, tablo)
 _ARCHIVE_LOCK = threading.Lock()
@@ -74,7 +84,8 @@ _ARCHIVE_LOCK = threading.Lock()
 
 def type_titles() -> dict[str, str]:
     titles = {row["type"]: row["title"] for row in events.news_catalog()}
-    return {**titles, events.OTHER: OTHER_TITLE, events.UNSURE: UNSURE_TITLE, UNLABELLED: UNLABELLED_TITLE}
+    return {**titles, events.OTHER: OTHER_TITLE, events.UNSURE: UNSURE_TITLE, UNLABELLED: UNLABELLED_TITLE,
+            FILTERED: FILTERED_TITLE, PENDING: PENDING_TITLE}
 
 
 def archive_table(folder: Path) -> pd.DataFrame | None:
@@ -89,7 +100,10 @@ def archive_table(folder: Path) -> pd.DataFrame | None:
         if memo and memo[0] == stamp:
             return memo[1]
         frame = headline_archive.read(folder)
-        frame = frame.assign(type=frame["type"].where(frame["type"] != "", UNLABELLED))
+        empty = frame["type"] == ""
+        kinds = frame["type"].mask(empty, UNLABELLED)
+        kinds = kinds.mask(empty & (frame["model"] == prefilter.MARK), FILTERED)
+        frame = frame.assign(type=kinds.mask(empty & (frame["prompt_version"] == headline_log.WAITING), PENDING))
         frame = frame.assign(time=frame["published_utc"].where(frame["published_utc"] != "", frame["seen_utc"]))
         frame = frame.assign(folded=[fold(title) for title in frame["title"]],
                              orgs_n=pd.to_numeric(frame[headline_archive.BREADTH], errors="coerce").fillna(0).astype(int))
@@ -127,7 +141,7 @@ def symbol_regions(symbol: str) -> set[str] | None:
 def archive_marks(folder: Path, symbol: str) -> dict:
     frame = archive_table(folder)
     if frame is None:
-        return {"days": [], "missing": "anahtar" if not news_sync.token() else "inmedi"}
+        return {"days": [], "missing": "giris" if not news_sync.token() else "inmedi"}
     part = frame[(frame["important"] == "1") & (frame["date"] != "")]
     regions = symbol_regions(symbol) if symbol else None
     if regions is not None:
@@ -148,7 +162,7 @@ def archive_summary(folder: Path, period: str = "day") -> dict:
     frame = archive_table(folder)
     empty = {"periods": [], "series": [], "totals": [], "period": period}
     if frame is None:
-        return {**empty, "missing": "anahtar" if not news_sync.token() else "inmedi"}
+        return {**empty, "missing": "giris" if not news_sync.token() else "inmedi"}
     part = frame[(frame["important"] == "1") & (frame["date"] != "")]
     days = pd.to_datetime(part["date"], errors="coerce")
     part, days = part[days.notna().to_numpy()], days[days.notna()]
@@ -168,6 +182,24 @@ def archive_summary(folder: Path, period: str = "day") -> dict:
                        "counts": table[list(rest)].sum(axis=1).astype(int).tolist()})
     return {"periods": table.index.tolist(), "series": series, "totals": table.sum(axis=1).astype(int).tolist(),
             "period": period, "missing": None}
+
+
+def auto_archive_refresh(folder: Path) -> dict:
+    """G-1051: inmiş arşiv `AUTO_AGE`'den eskiyse sadece haber dosyaları eşitlenir (`pack_sync.sync_only`). Hiç inmemiş
+    arşiv paketin ilk indirmesini bekler; hata sayfaya yazılmaz (düğme yazar). Döner: {"error", "updated"}."""
+    before = headline_archive.read_manifest(folder)
+    now = datetime.now(UTC)
+    try:
+        stamp = datetime.fromisoformat(str(before.get("updated") or "").replace("Z", "+00:00"))
+    except ValueError:
+        stamp = None
+    tried = _AUTO_TRIED.get(str(folder))
+    if (not before["files"] or not news_sync.token() or (stamp and now - stamp < AUTO_AGE)
+            or (tried and now - tried < AUTO_RETRY)):
+        return {"error": "", "updated": False}
+    _AUTO_TRIED[str(folder)] = now
+    result = pack_sync.sync_only(headline_archive.MANIFEST, folder)
+    return {"error": "", "updated": result["downloaded"] > 0}
 
 
 def _counts(column: pd.Series, titles: dict[str, str]) -> list[dict]:
@@ -218,7 +250,7 @@ def archive_list(folder: Path, *, q: str = "", kind: str = "", region: str = "",
     frame = archive_table(folder)
     if frame is None:
         return {"rows": [], "total": 0, "types": [], "regions": [], "sources": [], "first": None, "last": None,
-                "wide_orgs": headline_log.IMPORTANT_ORGS, "status": scan_status(folder), "missing": "anahtar" if not news_sync.token() else "inmedi"}
+                "wide_orgs": headline_log.IMPORTANT_ORGS, "status": scan_status(folder), "missing": "giris" if not news_sync.token() else "inmedi"}
     types = type_titles()
     part = frame
     if kind:
@@ -274,7 +306,7 @@ def register_news_routes(app: FastAPI, *, check_own_page: Callable[[Request], No
         return {"rows": rows[:limit], "total": len(rows), "kinds": news.KINDS,
                 "sources": [{"code": code, "title": item.title, "kind": item.kind}
                             for code, item in news.SOURCES.items()],
-                "archive_key": bool(news_sync.token())}
+                "archive_key": bool(news_sync.token()), "stale": news_sync.stale(headlines_path())}
 
     @app.post("/api/news/refresh")
     def news_refresh_route(request: Request) -> dict:
@@ -296,11 +328,13 @@ def register_news_routes(app: FastAPI, *, check_own_page: Callable[[Request], No
                             important=important, wide=wide, since=since, until=until, limit=limit, offset=offset)
 
     @app.post("/api/news/archive/refresh")
-    def news_archive_refresh(request: Request) -> dict:
+    def news_archive_refresh(request: Request, auto: bool = False) -> dict:
         check_own_page(request)
+        if auto:
+            return auto_archive_refresh(pack_sync.default_dir())
         state = pack_sync.sync(force=True)
         error = state.get("error") or ""
-        return {"error": NO_KEY if error and not news_sync.token() else error}
+        return {"error": NOT_SIGNED_IN if error and not news_sync.token() else error}
 
     @app.get("/api/news/archive/marks")
     def news_archive_marks(symbol: str = "") -> dict:

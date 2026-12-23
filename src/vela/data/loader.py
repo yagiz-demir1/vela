@@ -74,6 +74,18 @@ def _fetch_yfinance(ticker: str, start: str, end: str) -> pd.DataFrame:
     return from_yahoo(df, splits)
 
 
+# Yahoo'da kodun ilk günleri başka şirketin ya da donuk fiyatı olan semboller (G-996, 22.12.2026'da 96 Alman hissesi
+# tarandı) → doğru verinin ilk günü. LIN.DE: öncesi Praxair'in bozuk serisi (2007'de günde %790 oynar, 2018-10-29'da
+# 75,96 → 146,85); eski Linde AG'nin fiyatı Yahoo'da yok. RRTL.DE: Frankfurt'a gelmeden önce 67,15'te donuk, sonra 54,00.
+FIRST_DAY = {"LIN.DE": pd.Timestamp("2018-10-29"), "RRTL.DE": pd.Timestamp("2013-04-30")}
+
+
+def own_days(ticker: str, df: pd.DataFrame) -> pd.DataFrame:
+    """Tablonun `FIRST_DAY`'den önceki günleri atılmış hâli; öteki sembollerde tablo aynen döner."""
+    first = FIRST_DAY.get(ticker)
+    if first is None or df.empty or df.index[0] >= first:
+        return df
+    return df[df.index >= first]
 
 
 def _normalize(raw: pd.DataFrame | None) -> pd.DataFrame:
@@ -203,13 +215,17 @@ def load_prices(
         # Klasör verilmezse VELA_CACHE_DIR (testler geçici klasöre ayarlar), yoksa .cache/prices.
         cache_dir = os.environ.get("VELA_CACHE_DIR", ".cache/prices")
     # G-621: gerçek kaynakta önce gece hazırlanan veri paketi; paketten sonraki günler ve paketsiz sembol Yahoo'dan.
-    fetch = source if source is not None else pack_sync.pack_first(_fetch_yfinance)
+    read = source if source is not None else pack_sync.pack_first(_fetch_yfinance)
+
+    def fetch(symbol: str, first: str, last: str) -> pd.DataFrame:
+        return own_days(symbol, _normalize(read(symbol, first, last)))
+
     req_start, req_end = pd.Timestamp(start), pd.Timestamp(end)
     stem = safe_stem(ticker)  # Windows: CON.DE gibi ayrılmış adlar (filenames.py)
     cache_path = Path(cache_dir) / f"{stem}.csv"
     meta_path = Path(cache_dir) / f"{stem}.json"
 
-    cached = _read_cache_csv(cache_path) if cache_path.exists() else _normalize(None)
+    cached = own_days(ticker, _read_cache_csv(cache_path)) if cache_path.exists() else _normalize(None)
     coverage = _read_coverage(meta_path, cached)
     if not cached["close"].notna().any():  # eksi fiyat (Nisan 2020 petrol) gerçek veridir, boş sayılmaz
         coverage = None  # G-909: boş önbellek "bu aralık indirildi" demek değildir (eski sürüm ağ hatasında yazıyordu)
@@ -222,7 +238,7 @@ def load_prices(
         # indirilir. İndirilemezse (ağ yok) istek önbellekteyse eski veri döner, yazılmaz; sonraki çağrı yeniden dener.
         span_start, span_end = min(req_start, coverage[0]), max(req_end, coverage[1])
         try:
-            fresh = _normalize(fetch(ticker, span_start.strftime("%Y-%m-%d"), span_end.strftime("%Y-%m-%d")))
+            fresh = fetch(ticker, span_start.strftime("%Y-%m-%d"), span_end.strftime("%Y-%m-%d"))
         except Exception:
             if coverage[0] <= req_start and req_end <= coverage[1]:
                 old = cached.loc[(cached.index >= req_start) & (cached.index < req_end)].copy()
@@ -244,7 +260,7 @@ def load_prices(
     parts = [cached]
     rescaled = False
     if coverage is None:
-        parts.append(_normalize(fetch(ticker, start, end)))
+        parts.append(fetch(ticker, start, end))
         new_start, new_end = req_start, req_end
     else:
         cov_start, cov_end = coverage
@@ -252,20 +268,20 @@ def load_prices(
         if req_start < cov_start:
             # Önbellekteki ilk geçerli gün de indirilir (bitiş hariç olduğu için +1 gün): ölçek kontrolü.
             head_end = valid[0] + pd.Timedelta(days=1) if len(valid) else cov_start
-            head = _normalize(fetch(ticker, start, head_end.strftime("%Y-%m-%d")))
+            head = fetch(ticker, start, head_end.strftime("%Y-%m-%d"))
             rescaled = len(valid) > 0 and not head.empty and not _same_scale(cached, head, valid[0])
             parts.insert(0, head)
         if req_end > cov_end and not rescaled:
             # Önbellekteki son geçerli günden başlanır: o gün ölçek kontrolü için tekrar indirilir.
             tail_start = valid[-1] if len(valid) else cov_end
-            tail = _normalize(fetch(ticker, tail_start.strftime("%Y-%m-%d"), end))
+            tail = fetch(ticker, tail_start.strftime("%Y-%m-%d"), end)
             rescaled = len(valid) > 0 and not tail.empty and not _same_scale(cached, tail, valid[-1])
             parts.append(tail)
         new_start, new_end = min(req_start, cov_start), max(req_end, cov_end)
 
     if rescaled:
         # Geçmiş yeniden ölçeklenmiş: eski önbellek atılır, bütün aralık tek seferde (tek ölçekte) indirilir.
-        parts = [_normalize(fetch(ticker, new_start.strftime("%Y-%m-%d"), new_end.strftime("%Y-%m-%d")))]
+        parts = [fetch(ticker, new_start.strftime("%Y-%m-%d"), new_end.strftime("%Y-%m-%d"))]
 
     non_empty = [p for p in parts if not p.empty]
     merged = pd.concat(non_empty) if non_empty else _normalize(None)
