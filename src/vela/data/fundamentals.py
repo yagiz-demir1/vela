@@ -85,7 +85,7 @@ QUARTER_YEARS = 3  # çeyreklikte 3 yıl × 4 çeyrek (ilk çeyreklerin farkı i
 ISYATIRIM_TIMEOUT = 20
 ISYATIRIM_WORKERS = 8
 ISYATIRIM_PAUSE = 600  # sn
-ISYATIRIM_VERSION = 4  # İş Yatırım rakamlarının hesabı değişince artar: ekrandaki eski kayıt yenilenir (4: G-953)
+ISYATIRIM_VERSION = 5  # İş Yatırım rakamlarının hesabı değişince artar: ekrandaki eski kayıt yenilenir (5: G-1174)
 _isyatirim_down_until = 0.0  # time.monotonic() değeri; bu ana kadar İş Yatırım atlanır
 # G-375 (11.12 inceleme): site ~8 eş zamanlı istekten sonra cevap vermeyi kesiyor. Bütün program için aynı anda en çok
 # `ISYATIRIM_SLOTS` istek (karşılaştırma ve arka plan yenilemeleri dahil); arka planda aynı anda en çok
@@ -162,6 +162,9 @@ ISYATIRIM_ITEMS: dict[str, dict[str, Any]] = {
         "equity": ["2O"],
         "cash": ["1A"],
         "total_debt": ["2A", "2J"],  # finansal borçlar
+        # G-1174: nominal sermaye (İş Yatırım, TURSG 2026/9: 20 milyar TL). Yoktu; ANHYT, ANSGR ve TURSG'nin piyasa değeri,
+        # F/K'sı ve ısı haritası kutusu boş kalıyordu.
+        "shares": ["2MEB"],
     },
 }
 # Akım kalemleri: İş Yatırım çeyrek verisi yıl başından birikimlidir; çeyreklikte bir önceki çeyrekle farkı alınır.
@@ -209,7 +212,7 @@ def _isyatirim_detail(style: str, values: dict[tuple[int, int], dict[str, float]
 INFLATION_START = 2024  # İş Yatırım'ın büyüttüğü ilk yıl (22.12.2026 ölçümü: 2022 ve 2023 yıllıkları olduğu gibi)
 MIN_SCALE, MAX_SCALE = 1.01, 3.0
 SCALE_TOLERANCE = 0.03  # katsayının iki ölçüsü arasında izin verilen fark (KORDS 2025: %0,8)
-UNSCALED_CODES = {"2OA"}  # ödenmiş sermaye büyütülmeden gelir (pay sayısı)
+UNSCALED_CODES = {"2OA", "2MEB"}  # ödenmiş sermaye büyütülmeden gelir (pay sayısı)
 MONEY_KINDS = ("money", "per_share")  # para ayına göre çevrilen kalem türleri (pay sayısı ve oran çevrilmez)
 
 

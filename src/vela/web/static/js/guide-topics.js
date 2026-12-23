@@ -243,7 +243,8 @@ export const TOPICS = [
     title: 'Sonuç geçmişi',
     covers: ['sayfa:gecmis'],
     text: [
-      'Her test kendiliğinden kaydedilir.',
+      'Her test ve Strateji atölyesinin her denemesi kendiliğinden kaydedilir.',
+      'Atölye satırına basınca o denemenin raporu açılır.',
       'İki ya da daha çok satırı işaretleyip "Karşılaştır"a basınca yan yana görünür.',
     ],
     target: () => $('sayfa-gecmis'),

@@ -218,6 +218,18 @@ def test_participation_bank_has_its_own_codes(tmp_path):
     assert "Mevduat" not in detail.index
 
 
+def test_insurer_share_count_comes_from_nominal_capital():
+    """G-1174: sigorta biçiminde ödenmiş sermaye "2MEB" kodunda (TURSG 2025 yıllığı ve 2026 9 ay, TL)."""
+    year = {"1Z": 170.0e9, "1A": 16.0e9, "2I": 116.0e9, "2MDZ": 1.8e9, "2MEB": 10.0e9, "2O": 51.6e9, "3A": 80.0e9, "3K": 9.0e9,
+            "3Z": 19.4e9}
+    nine = {"1Z": 182.7e9, "2MEB": 20.0e9, "2O": 55.8e9, "3A": 70.0e9, "3K": 6.0e9, "3Z": 8.0e9}
+    fetch = isyatirim_fake({"XI_29": {}, "UFRS_K": {}, "UFRS": {(2025, 12): year, (2026, 9): nine}})
+    raw = fundamentals.isyatirim_tables("TURSG", fetch=fetch, today=TODAY)
+    assert raw["balance_annual"].iloc[:, -1]["Ordinary Shares Number"] == 10.0e9
+    assert raw["balance_quarterly"].loc["Ordinary Shares Number"].iloc[-1] == 20.0e9
+    assert raw["income_annual"].iloc[:, -1]["Basic EPS"] == pytest.approx(1.94)
+
+
 def test_isyatirim_unknown_company():
     with pytest.raises(LookupError):
         fundamentals.isyatirim_tables("YOKBOYLE", fetch=isyatirim_fake({}), today=TODAY)

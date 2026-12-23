@@ -302,3 +302,27 @@ def test_combined_opportunity_preset_adds_one_chip_with_four_numbers(app):
     assert "fk_yuzdelik() < 25" in formula and "sektor_rsi_fark(14) < -10" in formula
     chip.locator('input[data-param="3"]').fill("15")
     assert "sektor_rsi_fark(14) < -15" in app.page.input_value("#tarama-kosulu")
+
+
+def test_result_columns_sort_on_header_click(app):
+    """G-1173: başlığa tıklayınca sütuna göre sıralanır; ikinci tıklama yönü çevirir."""
+    open_scanner(app)
+    run_scan(app, "close > 0")
+
+    def column(index):
+        return app.page.eval_on_selector_all(f"#tarama-sonuclari tbody tr td:nth-child({index})", "cells => cells.map(c => c.textContent)")
+
+    app.page.click("#tarama-sonuclari thead th:nth-child(1)")
+    symbols = column(1)
+    assert symbols == sorted(symbols) and len(symbols) == 9
+    app.page.click("#tarama-sonuclari thead th:nth-child(1)")
+    assert column(1) == symbols[::-1]
+    assert app.page.get_attribute("#tarama-sonuclari thead th:nth-child(1)", "aria-sort") == "descending"
+    app.page.click("#tarama-sonuclari thead th:nth-child(6)")  # RSI: önce büyükten küçüğe
+
+    def number(text):
+        return float(text.replace(".", "").replace(",", "."))
+
+    rsi = [number(text) for text in column(6) if text != "–"]
+    assert rsi == sorted(rsi, reverse=True) and len(rsi) >= 2
+    assert app.problems == []
