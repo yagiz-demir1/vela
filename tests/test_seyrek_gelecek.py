@@ -139,4 +139,30 @@ def test_extra_runs_stay_limited_with_position_changes():
         return original(*args)
     hidden.func = counted
     lookahead_dates(hidden, prices(0))
-    assert calls[0] <= 31  # tam veri + 20 sabit + pozisyon değişimi için en çok 10
+    assert calls[0] <= 61  # tam veri + 20 sabit + değişim için 10 + kodda ileri kaydırma olduğu için en çok 30
+
+
+@pytest.mark.parametrize("seed", range(8))
+@pytest.mark.parametrize("body", [
+    # pozisyonu değiştirmeyen bakış: yarın %3 yükselecekse çıkma
+    "t = g.sma(20) > g.sma(100); k = f.close.shift(-1) > f.close * 1.03; return t, ~t & ~k",
+    # uzağa bakış: 60 gün sonra %10 düşecekse çık
+    "t = g.sma(20) > g.sma(100); k = f.close.shift(-60) < f.close * 0.90; return t & ~k, ~t | k",
+])
+def test_peek_that_keeps_the_position_or_looks_far_is_found(seed, body):
+    assert lookahead_dates(strategy(body), prices(seed))
+
+
+def test_code_without_a_forward_shift_pays_no_extra_runs():
+    from vela.strategies.python_strategy import peek_horizons, suspect_cuts
+
+    assert peek_horizons("x = f.close.shift(1); y = f.close.pct_change(5).rolling(3, center=False).mean()") == []
+    assert peek_horizons("a = f.close.shift(-3); b = f.close.diff(periods=-20); c = f.close.rolling(5, center=True)") == [3, 5]
+    frame = prices(0)
+    assert suspect_cuts("return f.close > f.close.shift(1)", np.zeros(len(frame)), frame, 1500) == []
+
+
+def test_forward_shift_that_is_taken_back_is_not_accused():
+    body = "nxt = f.close.shift(-1).shift(1); t = nxt > g.sma(50); return t, ~t"
+    for seed in range(3):
+        assert lookahead_dates(strategy(body), prices(seed)) == []
