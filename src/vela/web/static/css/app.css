@@ -1081,7 +1081,7 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .ayar-guncelleme .soluk-not { margin: 0; max-width: 360px; }
 /* G-880: veri anahtarı kutusu */
 .anahtar-kutusu { width: 100%; max-width: 360px; box-sizing: border-box; font-family: monospace; }
-#ayarlar-anahtar-uyari { margin: 0 0 8px; max-width: 380px; }
+#ayarlar-paket-uyari { margin: 0 0 8px; max-width: 380px; }
 
 /* Ayarlar penceresi satır satır (10.12, Yağız): satır → bölüm, "‹" ile listeye dönüş. */
 .ayarlar-penceresi { width: min(440px, 92vw); }

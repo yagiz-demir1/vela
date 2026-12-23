@@ -7,7 +7,7 @@ Başlık arşivi bu bilgisayarda: `veri/nedensellik/haberler.csv` (`VELA_NEDENSE
 - `GET /api/news?symbol=&kind=&source=&q=&limit=`: en yeni üstte. `symbol` sadece o şirketin bildirimleri (başlığın
   ilk kelimesi şirket kodu: KAP "THYAO …", SEC "AAPL 8-K: …", NSM "AZN.L …"). `q` başlıkta arar (Türkçe harf ve
   büyük/küçük harf farkı yok). `total` süzgeçten geçen satır sayısı (limit'ten önce).
-  `archive_key` (G-914): veri anahtarı var mı; yoksa saatlik gizli arşiv listeye eklenmez, sayfa bunu yazar.
+  `archive_key` (G-914): gizli arşive erişim (giriş ya da kayıtlı anahtar) var mı; yoksa saatlik gizli arşiv listeye eklenmez, sayfa bunu yazar.
 - `POST /api/news/refresh`: gizli arşiv (anahtar varsa) + resmi akışlar + KAP/NSM (30 dakikada bir), `news_sync`.
 
 Haberler → Haber arşivi (G-784, Yağız 18.12: "haber kısmına arşiv ekleyelim ve kodu olan haberlerin içi açılmasın
@@ -16,7 +16,7 @@ gizli depoda 4 saatte bir büyür, `pack_sync` indirir).
 
 - `GET /api/news/archive?q=&type=&region=&source=&important=&since=&until=&limit=&offset=`: en yeni üstte (yayın zamanı,
   yoksa görülme zamanı). Her başlık kendi satırıdır: aynı olayın (`event`) başlıkları gruplanmaz, özet gönderilmez
-  (satırın "içi" açılmaz). `missing`: arşiv yoksa nedeni ("anahtar": veri anahtarı yok, "inmedi": henüz inmedi).
+  (satırın "içi" açılmaz). `missing`: arşiv yoksa nedeni ("giris": giriş yapılmadı, "inmedi": henüz inmedi).
   `status` (G-803): içerik listesindeki tarama durumu (G-802, `scan_health.status`): `feeds` sorunlu kaynaklar, `gaps`
   kaydın eksik olduğu dönemler; anahtar yoksa ya da bozuksa ikisi de boş liste (tanınmayan alan geçmez).
   G-826: her satırda `orgs` (olayı yazan farklı kuruluş sayısı, G-819; olay kimliği yoksa ya da sütundan önce
@@ -63,7 +63,7 @@ def matches_symbol(source: str, title: str, symbol: str) -> bool:
 
 
 ARCHIVE_LIMIT = 500
-NO_KEY = "giriş yapılmadı (Ayarlar → Hesap), veri anahtarı da yok (Ayarlar → Veri)."
+NOT_SIGNED_IN = "giriş yapılmadı (Ayarlar → Hesap)."
 OTHER_TITLE = "Diğer (listede yok)"
 UNLABELLED = "sinifsiz"  # türü boş satır (model etiketlemedi ya da sınıflama bekliyor): süzgeçte seçilebilsin diye kod
 UNLABELLED_TITLE = "Sınıflanmadı"
@@ -127,7 +127,7 @@ def symbol_regions(symbol: str) -> set[str] | None:
 def archive_marks(folder: Path, symbol: str) -> dict:
     frame = archive_table(folder)
     if frame is None:
-        return {"days": [], "missing": "anahtar" if not news_sync.token() else "inmedi"}
+        return {"days": [], "missing": "giris" if not news_sync.token() else "inmedi"}
     part = frame[(frame["important"] == "1") & (frame["date"] != "")]
     regions = symbol_regions(symbol) if symbol else None
     if regions is not None:
@@ -148,7 +148,7 @@ def archive_summary(folder: Path, period: str = "day") -> dict:
     frame = archive_table(folder)
     empty = {"periods": [], "series": [], "totals": [], "period": period}
     if frame is None:
-        return {**empty, "missing": "anahtar" if not news_sync.token() else "inmedi"}
+        return {**empty, "missing": "giris" if not news_sync.token() else "inmedi"}
     part = frame[(frame["important"] == "1") & (frame["date"] != "")]
     days = pd.to_datetime(part["date"], errors="coerce")
     part, days = part[days.notna().to_numpy()], days[days.notna()]
@@ -218,7 +218,7 @@ def archive_list(folder: Path, *, q: str = "", kind: str = "", region: str = "",
     frame = archive_table(folder)
     if frame is None:
         return {"rows": [], "total": 0, "types": [], "regions": [], "sources": [], "first": None, "last": None,
-                "wide_orgs": headline_log.IMPORTANT_ORGS, "status": scan_status(folder), "missing": "anahtar" if not news_sync.token() else "inmedi"}
+                "wide_orgs": headline_log.IMPORTANT_ORGS, "status": scan_status(folder), "missing": "giris" if not news_sync.token() else "inmedi"}
     types = type_titles()
     part = frame
     if kind:
@@ -300,7 +300,7 @@ def register_news_routes(app: FastAPI, *, check_own_page: Callable[[Request], No
         check_own_page(request)
         state = pack_sync.sync(force=True)
         error = state.get("error") or ""
-        return {"error": NO_KEY if error and not news_sync.token() else error}
+        return {"error": NOT_SIGNED_IN if error and not news_sync.token() else error}
 
     @app.get("/api/news/archive/marks")
     def news_archive_marks(symbol: str = "") -> dict:

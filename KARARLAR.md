@@ -385,6 +385,11 @@ Gözlemler:
 - Birlikte gidenler: `sweep_report`, `walk_forward_report` (eğitimde seç, sonraki yılda ölç), `run_strategy_code_grid`, `deflated_sharpe`. Gerekirse git geçmişinde: 2a7f411.
 - İleri test karnesinin ekranı 12.12'de bilerek kalktı (G-540, Yağız: "Arayüzden kaldır, veriyi sakla"). Kağıt işlem kayıtları birikmeye devam ediyor ve HEDEF.md en az 3–6 ay sonra ölçülmesini istiyor; hesabı bu yüzden duruyor.
 
+## 22.12: Ayarlar'dan veri anahtarı girme bölümü kalktı (G-984)
+
+- Yağız: "veri anahtarı sekmesini kaldıralım". Veri paketi, haber arşivi ve BIST finansalları hesapla iner (G-983); uyarılar girişe yönlendirir.
+- Daha önce kaydedilmiş `VELA_VERI_ANAHTARI` okunmaya devam eder (geçmiyorsa giriş istenir). Neden: güncelleme kimsenin verisini kesmesin; gece işleri de ortam değişkenini kullanır.
+
 ## 22.12: Hatalı kur günü, ECB'nin üç günlük aralığından %5 uzaklıkla ayrılır (G-993)
 
 - Tek günün ECB kuruyla değil, önceki–aynı–sonraki günün aralığıyla karşılaştırılır. Neden: ECB kuru 14:15'te, Yahoo kapanışı gece belirlenir; arada olan gerçek hareket ertesi ECB gününde görünür.
