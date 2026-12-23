@@ -3772,7 +3772,13 @@
     "Konu": "Topic",
     "Tanıtım turu": "Introductory tour",
     "Rehberde gösterilecek pencere": "Window to show in the guide",
-    "Her pencerenin anlatımı için yukarıdaki \"Konu\" listesini kullan.": "For an explanation of every window use the \"Topic\" list above."
+    "Her pencerenin anlatımı için yukarıdaki \"Konu\" listesini kullan.": "For an explanation of every window use the \"Topic\" list above.",
+    "vergi": "tax",
+    "fon gideri": "fund cost",
+    "Kazanç vergisi (%)": "Capital gains tax (%)",
+    "Vergiden muaf pay (%)": "Tax-exempt share (%)",
+    "Fon gideri (yıllık, %)": "Fund cost (annual, %)",
+    "Vergi ve fon gideri 0 iken kapalıdır. Şimdilik yalnız tek strateji testinde hesaplanır ve ana sonucu değiştirmez: vergi ve gider sonrası getiri sonucun notlarında yazar. Almanya için: vergi 26,375; hisse fonunda muaf pay 30.": "Tax and fund cost are off at 0. For now they are computed only in the single strategy test and do not change the main result: the return after tax and costs appears in the notes of the result. For Germany: tax 26.375; exempt share for equity funds 30."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -4673,6 +4679,12 @@
     "{} serisi {} gününde başlıyor, test {} gününde. Aradaki günlerde ona bağlı sinyal oluşmaz, strateji nakitte kalabilir. Başlangıç gününü daha geç seçip yeniden test et.": "{1} starts on {2}, the test on {3}. On the days in between, signals that depend on it do not occur and the strategy may stay in cash. Choose a later start day and test again.",
     "{} serisi için bu dönemde veri yok; ona bağlı sinyal oluşmaz, strateji nakitte kalabilir.": "no data for {1} in this period; signals that depend on it do not occur and the strategy may stay in cash.",
     "{}: {} sembolde strateji al-tut'la aynı sonucu verdi; şans hesabında yarım sayıldı.": "{1}: in {2} symbols the strategy gave the same result as buy & hold; they count as half in the luck calculation.",
-    "Tabloların her birinde ilk {} satır gösterilir.": "Each table shows the first {1} rows."
+    "Tabloların her birinde ilk {} satır gösterilir.": "Each table shows the first {1} rows.",
+    "vergi %{}": "tax {1}%",
+    "fon gideri %{}": "fund cost {1}%",
+    "Vergi oranı 0 ile {} arasında olmalı.": "The tax rate must be between 0 and {1}.",
+    "Muaf pay 0 ile {} arasında olmalı.": "The exempt share must be between 0 and {1}.",
+    "Fon gideri 0 ile {} arasında olmalı.": "The fund cost must be between 0 and {1}.",
+    "Vergi ve fon gideri sonrası (vergi %{}, muaf pay %{}, fon gideri yılda %{}): strateji yılda %{} (öncesi %{}), karşılaştırma yılda %{} (öncesi %{}). Dönem sonunda her şey satılmış sayıldı; ödenen vergi başlangıç sermayesinin %{} kadarı. Ana sonuç, grafik ve şans testi vergisiz ve gidersizdir.": "After tax and fund cost (tax {1}%, exempt share {2}%, fund cost {3}% a year): strategy {4}% a year (before {5}%), benchmark {6}% a year (before {7}%). Everything was treated as sold at the end of the period; tax paid equals {8}% of the starting capital. The main result, the chart and the luck test are before tax and fund cost."
   }
 }
