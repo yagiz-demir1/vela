@@ -3,7 +3,7 @@
 import os
 from vela.data.loader import load_prices
 from vela.data.cleaning import clean_prices
-from vela.data.rates import currency_of, load_rates, daily_cash_returns
+from vela.data.rates import currency_of, load_history, daily_cash_returns
 from vela.data.fx import to_usd
 from vela.strategies import STRATEGIES
 from vela.strategies.registry import get as get_strategy
@@ -101,7 +101,7 @@ def run_selected(
     else:
         cash_curr = asset_curr
 
-    rates = load_rates(cash_curr)
+    rates = load_history(cash_curr)
     rates_found = not rates.empty
     cash_returns = None
     if cash:

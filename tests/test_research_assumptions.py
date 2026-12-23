@@ -16,6 +16,7 @@ from vela.research.session import DECISIONS, session_summary
 from vela.results.db import count_trials
 from vela.strategies.python_strategy import compile_strategy, lookahead_dates
 from vela.ui import watchlists
+from vela.validation.luck import annual_edge
 from vela.web.app import create_app
 
 BASE = "http://127.0.0.1:8000"
@@ -256,3 +257,18 @@ def test_old_candidates_are_measured_when_the_exchange_rate_starts_midweek(tmp_p
     again = {c["name"]: c for c in client.get(f"/api/research/{data['session']['id']}").json()["candidates"]}["Ortalama üstü"]
     assert again["decision"] == fresh["decision"]
     assert again["edge"] == pytest.approx(fresh["edge"], abs=0.005)
+
+
+def test_old_candidates_keep_the_interest_they_were_computed_with(client):
+    """G-1031: eski kararlar (`gecmis/`) gelmeden önce hesaplanan adayın şans testi, eğrisindeki nakit hesabıyla yapılır."""
+    folder = Path(os.environ["VELA_FAIZ_DIR"])
+    (folder / "TRY.csv").write_text("date,annual_pct\n2020-01-01,40\n", encoding="utf-8")
+    session = research(client, assumptions=REALISTIC)["session"]["id"]
+    before = [annual_edge(timing) for _, timing in store.timings(client.app.db)]
+    (folder / "gecmis").mkdir()
+    (folder / "gecmis" / "TRY.csv").write_text("date,annual_pct\n2010-01-01,40\n", encoding="utf-8")
+    with sqlite3.connect(client.app.db) as conn:
+        conn.execute("UPDATE research_candidates SET timing = NULL")
+    client.get(f"/api/research/{session}")
+    after = [annual_edge(timing) for _, timing in store.timings(client.app.db)]
+    assert before and after == pytest.approx(before, abs=0.002)
