@@ -70,6 +70,7 @@ ITEMS = {
     "Fremdkapital in Mio.": "total_liabilities",
     "Eigenkapital in Mio.": "equity",
 }
+LOST_REVENUE = 20  # hem önce hem sonra bu kadar kat büyük cirosu olan yılın cirosu yanlış satırdan okunmuştur
 MONTHS = {name: number for number, name in enumerate(
     ("Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November",
      "Dezember"), start=1)}
@@ -79,7 +80,7 @@ PAGES_FILE = Path(__file__).resolve().parents[3] / "veri" / "ariva_sayfalari.csv
 
 class Page(NamedTuple):
     name: str
-    first_year: int  # daha eski yıllar alınmaz: şirket o zaman başka para biriminde raporluyordu; 0: sınır yok
+    first_year: int  # daha eski yıllar alınmaz (başka para birimi, başka şirket ya da bozuk ölçek); 0: sınır yok
 
 
 @cache
@@ -188,6 +189,16 @@ def joined(history: dict[str, dict[str, float]], found: dict[str, dict[str, floa
     return result
 
 
+def without_lost_revenue(history: dict[str, dict[str, float]]) -> dict[str, dict[str, float]]:
+    """Sayfa bazı yıllarda cironun yerine küçük bir alt kalemi yazar (MLP 2009–2010: 598 milyondan 8 milyona): o ciro boş kalır."""
+    years = sorted(end for end, values in history.items() if values.get("revenue"))
+    amounts = [abs(history[end]["revenue"]) for end in years]
+    lost = {end for i, end in enumerate(years) if 0 < i < len(years) - 1
+            and LOST_REVENUE * amounts[i] < min(max(amounts[:i]), max(amounts[i + 1:]))}
+    return {end: {key: value for key, value in values.items() if key != "revenue" or end not in lost}
+            for end, values in history.items()}
+
+
 def _full_annuals(records: list[dict]) -> list[dict]:
     """Net kârı olan yıllar. Yahoo'nun en eski yılında bazen tek kalem vardır (Fraport 2021: sadece birikmiş kâr);
     öyle yılın boş kalemlerini sayfa doldurur."""
@@ -231,7 +242,7 @@ def extend(symbol: str, item: dict[str, Any], get: Fetch = _get, market: Callabl
         if not found:
             raise ValueError(f"{part}: sayfada yıllık tablo bulunamadı")
         history = joined(history, found)
-    history = {end: values for end, values in history.items() if int(end[:4]) >= page.first_year}
+    history = without_lost_revenue({end: values for end, values in history.items() if int(end[:4]) >= page.first_year})
     scale = fundamentals_pit.price_scale(symbol, item.get("currency"), get_symbol(symbol)["currency"])
     shares: dict[str, float] = {}
     if scale is not None:  # rapor ve borsa para birimi farklıysa fiyat oranları zaten hesaplanmaz

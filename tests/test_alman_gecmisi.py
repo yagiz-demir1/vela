@@ -218,6 +218,21 @@ def test_reports_in_another_currency_have_a_first_year():
     assert "DGE.L" not in ariva.pages()  # Yahoo'dan önceki bütün yılları sterlin
 
 
+def test_years_of_another_company_or_scale_are_cut():
+    """P911.DE'nin 2018 öncesi Porsche SE'nin sayıları; DHL 1997–1998 bin kat küçük."""
+    assert (ariva.pages()["P911.DE"].first_year, ariva.pages()["DHL.DE"].first_year) == (2018, 1999)
+
+
+def test_revenue_read_from_a_sub_item_is_left_empty():
+    """MLP 2009–2010. Büyüyen şirketin küçük ilk yılları ise kalır."""
+    def kept(*amounts):
+        history = {f"{2007 + i}-12-31": {"revenue": amount * 1e6, "equity": 1.0} for i, amount in enumerate(amounts)}
+        return [values.get("revenue", 0) / 1e6 for values in ariva.without_lost_revenue(history).values()]
+
+    assert kept(630, 598, 8, 6, 535) == [630, 598, 0, 0, 535]
+    assert kept(1, 5, 40, 900) == [1, 5, 40, 900]
+
+
 def test_every_page_belongs_to_a_listed_stock_and_is_used_once():
     from vela.data.symbols import load_symbols
 
