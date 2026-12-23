@@ -123,3 +123,13 @@ def test_alarm_set_after_the_close_does_not_ring_for_that_day(desk, spec):
     state.update(last=105.0, open=False)
     add(created=None, **spec)
     assert check() == 0 and alarms.list_events() == []
+
+
+def test_alarm_set_on_stale_data_does_not_ring_for_days_before_it_existed(desk, monkeypatch):
+    """Veri eskiyse (son kapanış bugünden önceki iş günü değilse) alarm eskisi gibi kuruluş gününden sonrasına bakar."""
+    state, add, check = desk
+    state.update(last=105.0, open=False)
+    monkeypatch.setattr(webapp, "today", lambda: date(2026, 12, 21))  # veri 18.12'de kalmış gibi: araya iş günü girer
+    monkeypatch.setattr("vela.web.alarms_api._finished", lambda prices: prices[prices.index <= "2026-12-17"])
+    add(created=None, kind="fiyat", op="ustune", level=100)
+    assert "watch_after" not in alarms.list_alarms()[0]

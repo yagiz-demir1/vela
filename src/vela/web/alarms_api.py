@@ -14,6 +14,7 @@ Değiştiren istekler sadece kendi sayfamızdan (`check_own_page`). Alarmlar
 from datetime import date
 from typing import Callable, Literal
 
+import numpy as np
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -53,7 +54,8 @@ def _finished(prices: pd.DataFrame) -> pd.DataFrame:
 
 def register_alarm_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame],
                           prefetch: Callable[[list[str]], None] = lambda symbols: None,
-                          check_own_page: Callable[[Request], None]) -> None:
+                          check_own_page: Callable[[Request], None],
+                          today: Callable[[], date] = date.today) -> None:
     def finished_daily(symbol: str) -> pd.DataFrame:
         return _finished(read_daily(symbol))
 
@@ -73,14 +75,18 @@ def register_alarm_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                 raise HTTPException(404, f"Kayıtlı strateji bulunamadı: {body.strategy}") from None
             spec["strategy_name"] = saved["name"]
         created = pd.Timestamp(body.created).to_pydatetime() if body.created else None
-        last_close = None
-        if created is None:  # G-1203: o an kesinleşmiş son kapanıştan sonrasına bakar; bugünün kapanışı da izlenir
+
+        def watch_after() -> str | None:
+            """Bugünden önceki son iş günü kesinleşmiş son kapanışsa o gün (G-1203); veri eskiyse ya da bugün
+            kapandıysa None: alarm eskisi gibi kuruluş gününden sonrasına bakar."""
             try:
-                last_close = finished_daily(body.symbol).index[-1].date().isoformat()
-            except Exception:  # veri okunamadıysa eski kural: kuruluş gününden sonrası
-                last_close = None
+                last = finished_daily(body.symbol).index[-1].date()
+            except Exception:  # veri okunamadı
+                return None
+            return last.isoformat() if last < today() and np.busday_count(last, today()) == 1 else None
+
         try:
-            alarm = alarms.add_alarm(spec, now=created, last_close=last_close)
+            alarm = alarms.add_alarm(spec, now=created, watch_after=None if created else watch_after)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
         return _with_text(alarm)

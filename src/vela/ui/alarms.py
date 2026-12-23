@@ -16,7 +16,7 @@ import os
 import threading
 import uuid
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import pandas as pd
 
@@ -134,9 +134,14 @@ def _checked(spec: dict[str, Any]) -> dict[str, Any]:
 
 @_locked
 def add_alarm(spec: dict[str, Any], user: str = USER, now: datetime | None = None,
-              last_close: str | None = None) -> dict[str, Any]:
-    """Yeni bir alarm tanımlar ve kaydeder. `last_close`: kurulurken kesinleşmiş son kapanış günü (G-1203)."""
+              watch_after: Callable[[], str | None] | None = None) -> dict[str, Any]:
+    """Yeni bir alarm tanımlar ve kaydeder.
+
+    `watch_after` (G-1203): kurulurken kesinleşmiş son kapanış gününü verir; alarm o günden sonraki kapanışlara,
+    yani gün içinde kurulduysa o günün kapanışına da bakar. Yoksa kuruluş gününden sonrakilere bakar.
+    """
     definition = _checked(spec)
+    start = watch_after() if watch_after else None
     data = _read_store(change=True)
     alarm_id = int(data["next_id"])
     data["next_id"] = alarm_id + 1
@@ -147,7 +152,8 @@ def add_alarm(spec: dict[str, Any], user: str = USER, now: datetime | None = Non
         **definition,
         "active": True,
         "created_at": (now or datetime.now()).isoformat(timespec="seconds"),
-        "last_checked": last_close,
+        "last_checked": None,
+        **({"watch_after": start} if start else {}),
     }
     data["alarms"].append(alarm)
     _write_store(data)
@@ -226,8 +232,8 @@ def trigger_dates(
     last_checked = alarm.get("last_checked")
 
     def is_eligible(day_str: str) -> bool:
-        # G-1203: son kontrol günü biliniyorsa o belirler; gün içinde kurulan alarm o günün kapanışını da izler.
-        return day_str > (last_checked or created_day)
+        # G-1203: gün içinde kurulan alarm o günün kapanışını da izler (`watch_after` kuruluş gününden öncedir).
+        return day_str > max(last_checked or "", alarm.get("watch_after") or created_day)
 
     dates = [
         ts.strftime("%Y-%m-%d") if hasattr(ts, "strftime") else str(ts)[:10]
