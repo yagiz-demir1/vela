@@ -7051,3 +7051,28 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Hedef:** Haber arşivi tür listesinde parantezli adlar ("Elendi (spor, …)") yarım kalmaz.
 
 **Bitme şartı (test):** `tests/tarayici/test_basliklar.py::test_archive_type_list_is_fully_translated_in_english`.
+
+## [x] G-1120: Testleri elden geçir: aynı işi iki kez yapan testler birleşsin, gereksizler silinsin (Yağız 23.12)
+
+**Hedef:** Aynı çağrının sonucu tek testte, bütün beklentileriyle ölçülür; başka testin zayıf ikizi olan ve bitmiş geçişi bekleyen testler kalkar (Yağız 23.12: "aynı işlemin sonucuyla ölç, gereksiz bulduklarını sil").
+
+**Bitme şartı (test):**
+- Tarayıcı dışı testlerin kapsadığı satır sayısı düşmez (ölçüm: 31.186 → 31.185; eksilen tek satır zamanlamaya bağlı bir yarış dalı)
+- Küçük listeye geçen toplu testler, toplu test koduna konan beş ayrı hatayı (tavan/taban satırda ve özette, satır ve portföy maliyeti, açığa satış kısıtı) yakalar
+- Bütün testler geçer; koruma testleri değişmedi
+
+**Dokunulacak dosyalar:** `tests/**` (30 dosya), `BACKLOG_ARSIV.md`, `ILERLEME.md`, `KARARLAR.md`
+
+**Kapsam dışı:** `src/**`; istatistik testlerinin deneme sayıları; tarayıcı testlerinin birleştirilmesi; süreç yaşam döngüsü testleri (`test_sandbox.py`).
+
+## [x] G-1121: Ayrım tarihi ayarı yarım dosya bırakmasın; sayfa testi iki kez kaydetmesin (23.12)
+
+**Hedef:** İlişki istatistiğindeki bulma/doğrulama ayrımı kaydedilirken dosyayı okuyan boş ya da yarım içerik görmez; ana daldaki ara sıra düşen sayfa testi sağlamdır.
+
+**Bitme şartı (test):**
+- Yeni ayar eskisinin yerine konmadan hemen önce eski ayar eksiksiz okunur; geçici dosya kalmaz (`tests/test_causal_trials.py`)
+- Sayfa testi tarih başına tek kayıt isteği gönderir ve cevabı bekler
+
+**Dokunulacak dosyalar:** `src/vela/causal/trials.py` (sadece `save_split`'in yazma satırı), `tests/test_causal_trials.py`, `tests/tarayici/test_nedensellik.py`
+
+**Kapsam dışı:** Nedensellik hesabı; diğer dosyaların yazımı (`causal/loop.py` kota dosyası da doğrudan yazıyor).

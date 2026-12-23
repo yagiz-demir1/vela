@@ -45,6 +45,7 @@ import pandas as pd
 
 from vela import config
 from vela.causal import chain
+from vela.data.atomic import atomic_write_text
 
 START = "2000-01-01"
 DEFAULT_SPLIT = config.HOLDOUT_START  # G-740: stratejilerin final sınırıyla aynı gün
@@ -103,6 +104,10 @@ def default_split() -> str:
     return os.environ.get("VELA_NEDENSELLIK_AYRIM") or DEFAULT_SPLIT
 
 
+# Windows'ta okunmakta olan dosyanın yerine yenisi konamaz (PermissionError): okuma ve yazma sıraya girer.
+_SETTINGS_LOCK = threading.Lock()
+
+
 def _settings_path(folder) -> Path:
     return Path(folder if folder is not None else (os.environ.get("VELA_NEDENSELLIK_DIR") or DEFAULT_DIR)) / SETTINGS
 
@@ -110,7 +115,9 @@ def _settings_path(folder) -> Path:
 def split_date(folder=None) -> str:
     """Kayıt klasöründeki ayardan ayrım tarihi; dosya yoksa ya da bozuksa `default_split()`."""
     try:
-        return _valid_split(json.loads(_settings_path(folder).read_text(encoding="utf-8"))["ayrim"])
+        with _SETTINGS_LOCK:
+            text = _settings_path(folder).read_text(encoding="utf-8")
+        return _valid_split(json.loads(text)["ayrim"])
     except (OSError, ValueError, KeyError, TypeError):
         return default_split()
 
@@ -119,11 +126,12 @@ def save_split(value: str | None, folder=None, *, today: str | None = None) -> s
     """Ayrımı kaydeder (boş: ayarı siler, varsayılana döner). Geçersiz tarih → ValueError. Döner: geçerli ayrım."""
     path = _settings_path(folder)
     if value in (None, ""):
-        path.unlink(missing_ok=True)
+        with _SETTINGS_LOCK:
+            path.unlink(missing_ok=True)
         return default_split()
     text = _valid_split(value, today)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"ayrim": text}), encoding="utf-8")
+    with _SETTINGS_LOCK:
+        atomic_write_text(path, json.dumps({"ayrim": text}))  # okuyan boş ya da yarım dosya görmez (G-1121)
     return text
 
 
