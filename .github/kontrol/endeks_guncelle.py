@@ -8,7 +8,7 @@ S&P 100 ve S&P 500'de tek kaynak var). İki kaynak da okunabiliyorsa farkları �
 Yedek kaynak eski listeyi verebilir (21.12.2026: NASDAQ-100'ün yıllık değişikliği böyle görülmedi). Bu yüzden (G-1210):
 - Yedek kullanıldıysa birinci kaynak, bütün listeler okunduktan sonra bir kez daha denenir.
 - Yedek, son `RECENT_DAYS` günde kaydedilmiş bir girişi ya da çıkışı geri almak isterse o şirket olduğu gibi kalır.
-- Sadece yedekle okunan liste "doğrulanamadı" sayılır; üst üste `UNVERIFIED_LIMIT` gün olursa iş akışı kırmızı olur.
+- Birinci kaynak okunamadıysa ve iki bağımsız yedek aynı listeyi vermiyorsa liste "doğrulanamadı" sayılır; üst üste `UNVERIFIED_LIMIT` gün olursa iş akışı kırmızı olur.
 
 - Giren şirket: satır eklenir (Türkçe sektör eşleme tablosuyla; bulunamazsa "Diğer" ve öneride belirtilir) ya da
   var olan satıra endeks etiketi eklenir.
@@ -58,6 +58,7 @@ URLS = {
     "wikipedia_dax": "https://de.wikipedia.org/api/rest_v1/page/html/DAX",
     "nasdaq_ndx": "https://api.nasdaq.com/api/quote/list-type/nasdaq100",
     "stockanalysis_ndx": "https://stockanalysis.com/list/nasdaq-100-stocks/",
+    "wikipedia_ndx": "https://en.wikipedia.org/api/rest_v1/page/html/Nasdaq-100",
     "nasdaq_ozet": "https://api.nasdaq.com/api/quote/{symbol}/summary?assetclass=stocks",
     # 07.12.2026: BIST 100, S&P 100, MDAX, FTSE 100, Nikkei 225
     "mynet_bist100": "https://finans.mynet.com/borsa/endeks/xu100-bist-100/endekshisseleri/",
@@ -231,6 +232,13 @@ def parse_wikipedia_sp100(text: str) -> list[Member]:
     return [Member(row[s], row[n], row[k] or None) for row in rows if len(row) > max(s, n, k)]
 
 
+def parse_wikipedia_ndx(text: str) -> list[Member]:
+    """Wikipedia (en) NASDAQ-100 bileşen tablosu: Ticker | Company | ICB Industry | ICB Subsector."""
+    header, rows = _table_with(text, ("Ticker", "Company"))
+    s, n = header.index("Ticker"), header.index("Company")
+    return [Member(row[s], row[n]) for row in rows if len(row) > max(s, n)]
+
+
 def parse_wikipedia_sp500(text: str) -> list[Member]:
     """Wikipedia (en) S&P 500 bileşen tablosu: Symbol | Security | GICS Sector | …"""
     header, rows = _table_with(text, ("Symbol", "Security", "GICS Sector"))
@@ -395,7 +403,8 @@ INDEXES = {
     "NASDAQ100": IndexSpec(
         "NASDAQ100", "NASDAQ-100", (100, 110), r"[A-Z]{1,5}(\.[A-Z])?",
         (Source("Nasdaq", "nasdaq_ndx", parse_nasdaq),
-         Source("stockanalysis.com", "stockanalysis_ndx", parse_stockanalysis)),
+         Source("stockanalysis.com", "stockanalysis_ndx", parse_stockanalysis),
+         Source("Wikipedia (en)", "wikipedia_ndx", parse_wikipedia_ndx)),
         {"group": "nasdaq", "exchange": "NASDAQ", "currency": "USD", "asset_class": "hisse",
          "indices": "NASDAQ100", "timezone": "America/New_York"}, ""),
     # NASDAQ-100'den sonra okunur: iki listede de olan şirket tek satırda iki etiket taşır. Yeni satır NYSE
@@ -450,6 +459,7 @@ class Reading:
     source: str
     notes: list[str] = field(default_factory=list)
     fallback: bool = False  # birinci kaynak okunamadı, liste yedekten geldi
+    verified: bool = True  # birinci kaynaktan geldi ya da iki bağımsız yedek aynı listeyi verdi
 
 
 def read_index(tag: str, fetch: Callable[[str], str]) -> Reading:
@@ -473,7 +483,9 @@ def read_index(tag: str, fetch: Callable[[str], str]) -> Reading:
             only_theirs = ", ".join(sorted(theirs - ours)) or "–"
             notes.append(f"{spec.label}: ikinci kaynak ({other_label}) farklı. Sadece {label} listesinde: {only_ours}; "
                          f"sadece {other_label} listesinde: {only_theirs}. Biri gecikmiş olabilir.")
-    return Reading(members, label, notes, fallback=label != spec.sources[0].label)
+    fallback = label != spec.sources[0].label
+    agreed = any({m.code for m in other} == {m.code for m in members} for _, other in good[1:])
+    return Reading(members, label, notes, fallback=fallback, verified=not fallback or agreed)
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -930,7 +942,7 @@ class Result:
     error: str = ""
     sources: dict[str, str] = field(default_factory=dict)
     notes: list[str] = field(default_factory=list)
-    unverified: list[str] = field(default_factory=list)  # yalnız yedek kaynakla okunan listeler (G-1210)
+    unverified: list[str] = field(default_factory=list)  # doğrulanamayan listeler (G-1210)
 
 
 def _read_rows(path: Path) -> list[dict]:
@@ -1156,7 +1168,7 @@ def update(root: Path, fetch: Callable[[str], str], today: str) -> Result:
             except SourceError:
                 continue  # yedek de bu kez cevap vermedi: ilk okuma geçerli
             readings[tag] = again if not again.fallback else readings[tag]
-        unverified = [tag for tag, reading in readings.items() if reading.fallback]
+        unverified = [tag for tag, reading in readings.items() if not reading.verified]
         old_events = events_path.read_text(encoding="utf-8") if events_path.is_file() else ""
         changes = [apply_changes(rows, tag, reading, fetch,
                                  recent_events(old_events, tag, today) if reading.fallback else None)
@@ -1217,7 +1229,7 @@ def main(argv: list[str] | None = None, fetch: Callable[[str], str] = fetch_url)
         print(f"Dikkat: {note}")
     args.cikti.mkdir(parents=True, exist_ok=True)
     if result.unverified:
-        print("Doğrulanamadı (yalnız yedek kaynak okundu): "
+        print("Doğrulanamadı (birinci kaynak okunamadı, iki yedek de aynı listeyi vermedi): "
               + ", ".join(INDEXES[tag].label for tag in result.unverified))
     overdue = record_unverified(args.durum, result.unverified, args.tarih) if args.durum else []
     warning = args.cikti / "dogrulanamadi.txt"

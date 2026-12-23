@@ -631,3 +631,25 @@ def test_entry_to_bist30_also_protects_the_bist100_tag():
     text = eg.EVENT_HEADER + "2026-12-10,BIST30,YENI.IS,giris\n2026-12-10,BIST30,ESKI.IS,cikis\n"
     assert eg.recent_events(text, "BIST100", TODAY) == {"YENI.IS": "giris"}
     assert eg.recent_events(text, "BIST30", TODAY) == {"YENI.IS": "giris", "ESKI.IS": "cikis"}
+
+
+def wikipedia_ndx(change: dict[str, str] | None = None) -> str:
+    """Wikipedia'nın NASDAQ-100 tablosu (30.11.2026'daki başlıklarla), Nasdaq sayfasındaki üyelerle."""
+    cells = "".join(f"<tr><td>{(change or {}).get(m.code, m.code)}</td><td>{m.code} Inc.</td><td>Technology</td>"
+                    "<td>Software</td></tr>" for m in eg.parse_nasdaq(page("nasdaq_ndx.json")))
+    return ("<table><tr><th>Date</th><th>Added</th><th>Removed</th></tr><tr><td>1</td><td>ZZZ</td><td>QQQ</td></tr></table>"
+            "<table><tr><th>Ticker</th><th>Company</th><th>ICB Industry[14]</th><th>ICB Subsector[14]</th></tr>"
+            f"{cells}</table>")
+
+
+def test_two_agreeing_other_sources_verify_the_list(repo):
+    """Nasdaq 18.12.2026'dan beri iş akışına cevap vermiyor: iki bağımsız kaynak aynıysa liste doğrulanmış sayılır."""
+    pages = without_nasdaq()
+    pages[eg.URLS["wikipedia_ndx"]] = wikipedia_ndx()
+    result = eg.update(repo, FakeWeb(pages), TODAY)
+    assert result.ok and not result.changed and result.unverified == []
+
+    pages[eg.URLS["wikipedia_ndx"]] = wikipedia_ndx({"WDC": "ZETA"})
+    result = eg.update(repo, FakeWeb(pages), TODAY)
+    assert result.unverified == ["NASDAQ100"] and not result.changed
+    assert any("ZETA" in note and "WDC" in note for note in result.notes)
