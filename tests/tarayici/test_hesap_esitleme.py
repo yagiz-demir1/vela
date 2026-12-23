@@ -25,10 +25,10 @@ def cloud(postgres, monkeypatch):  # noqa: F811
     fake.close()
 
 
-def remote(cloud, kind, key, value, version=0):
+def remote(cloud, kind, key, value, version=0, deleted=False):
     """Başka bir bilgisayarın gönderdiği kayıt."""
     [answer] = cloud.handle("/rest/v1/rpc/kayitlari_yaz", {"kayitlar": [
-        {"tur": kind, "anahtar": key, "deger": value, "silindi": False, "surum": version}]},
+        {"tur": kind, "anahtar": key, "deger": value, "silindi": deleted, "surum": version}]},
         {"apikey": KEY, "Authorization": f"Bearer {next(iter(cloud.access))}"})[1]
     assert answer["sonuc"] == "yazildi", answer
 
@@ -230,3 +230,7 @@ def test_chart_selection_and_open_editor_follow_the_incoming_code(app, cloud):
     saved = "() => localStorage.getItem('vela.gostergeler')"
     app.page.wait_for_function("() => document.getElementById('gosterge-listesi').innerText.includes('Kanal')")
     assert "ozel:kanal" in app.page.evaluate(saved) and app.problems == []
+    remote(cloud, "gosterge", "kanal", None, version=version_of(cloud, "kanal"), deleted=True)
+    sync_again(app)
+    app.page.wait_for_function("() => !document.getElementById('gosterge-listesi').innerText.includes('Kanal')")
+    assert "ozel:kanal" in app.page.evaluate(saved)
