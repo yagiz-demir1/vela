@@ -121,17 +121,26 @@ def get_tracking(tracking_id: int) -> dict[str, Any]:
 
 def set_active(tracking_id: int, active: bool, now: datetime | None = None) -> dict[str, Any]:
     """Durdurulan takip yeni gün kaydetmez; yeniden başlatılınca aradaki günler de kaydedilmez (durdurulmuştu);
-    aradaki fiyat hareketi getiriye yazılmaz (`paper_series`, G-1092)."""
+    aradaki fiyat hareketi getiriye yazılmaz (`paper_series`, G-1092).
+    Yeniden başlatma anları `resumes` listesinde tutulur."""
     data = _read_store()
     for tracking in data["takipler"]:
         if tracking["id"] == tracking_id:
             tracking["active"] = bool(active)
             tracking["stopped_at"] = None if active else _now(now).isoformat(timespec="seconds")
             if active:
+                earlier = resume_times(tracking)  # eski kayıtta yalnız son yeniden başlatma bilinir
                 tracking["resumed_at"] = _now(now).isoformat(timespec="seconds")
+                tracking["resumes"] = [*earlier, tracking["resumed_at"]]
             _write_store(data)
             return tracking
     raise KeyError(tracking_id)
+
+
+def resume_times(tracking: dict[str, Any]) -> list[str]:
+    """Takibin yeniden başlatıldığı anlar (eski kayıtta yalnız sonuncusu bilinir)."""
+    known = tracking.get("resumes")
+    return list(known) if known is not None else [t for t in [tracking.get("resumed_at")] if t]
 
 
 def delete_tracking(tracking_id: int) -> None:
@@ -294,15 +303,15 @@ def _chain(positions: np.ndarray, returns: np.ndarray, cost: float) -> float:
     return float(np.prod(daily_growth(positions, returns, cost)) - 1.0)
 
 
-def paper_series(rows: pd.DataFrame, count_gaps: bool = True) -> tuple[np.ndarray, np.ndarray]:
+def paper_series(rows: pd.DataFrame, resumes: list[str] | tuple = ()) -> tuple[np.ndarray, np.ndarray]:
     """Bir sembolün günlük satırlarından (tarih sırası) pozisyonlar ve günlük fiyat getirileri.
 
     Getirinin tabanı: satırdaki önceki kapanış önceki kayıtlı günle aynı günse onun (aynı indirmeden, temettü ve
     bölünme ölçeği tutarlı), değilse önceki kaydın kapanışı (`journal.forward_equity` ile aynı kural).
 
-    `count_gaps=False` (sanal portföy, G-1092): arada kayıtsız işlem günü kalan satırın getirisi 0 sayılır. Kaçırılan
-    günler sonradan zaten yazılır; boşluk yalnız takip durdurulup yeniden başlatılınca kalır ve o arada pozisyon
-    taşınmamıştır (eskiden aradaki bütün hareket eski pozisyona yazılıyordu).
+    `resumes` (sanal portföy, G-1092): takibin yeniden başlatıldığı anlar (`resume_times`). Durdurulmuş arayı kapatan
+    satırın (önceki kayıttan sonra, kendi gününde ya da öncesinde bir yeniden başlatma var ve arada kayıtsız gün
+    kalmış) getirisi 0 sayılır: o arada pozisyon taşınmamıştır. Eskiden aradaki bütün hareket eski pozisyona yazılıyordu.
     """
     closes = rows["close"].to_numpy(dtype=float)
     positions = rows["position"].to_numpy(dtype=float)
@@ -310,13 +319,22 @@ def paper_series(rows: pd.DataFrame, count_gaps: bool = True) -> tuple[np.ndarra
     if len(rows) > 1:
         base = closes[:-1].copy()
         prev_close = pd.to_numeric(rows["prev_close"], errors="coerce").to_numpy(dtype=float)[1:]
-        prev_date = rows["prev_date"].fillna("").astype(str).to_numpy()[1:]
-        follows = prev_date == rows["date"].to_numpy()[:-1]
+        follows = rows["prev_date"].fillna("").astype(str).to_numpy()[1:] == rows["date"].to_numpy()[:-1]
         base = np.where(follows & np.isfinite(prev_close) & (prev_close > 0), prev_close, base)
         returns[1:] = closes[1:] / base - 1.0
-        if not count_gaps:
-            returns[1:][~follows & (prev_date != "")] = 0.0
+        returns[1:][resumed_rows(rows, resumes)[1:]] = 0.0
     return positions, returns
+
+
+def resumed_rows(rows: pd.DataFrame, resumes: list[str] | tuple) -> np.ndarray:
+    """Gün başına: bu satır durdurulmuş bir arayı mı kapatıyor (bkz. `paper_series`)."""
+    out = np.zeros(len(rows), dtype=bool)
+    if len(rows) > 1 and len(resumes):
+        dates = rows["date"].astype(str).to_numpy()
+        follows = rows["prev_date"].fillna("").astype(str).to_numpy()[1:] == dates[:-1]
+        days = [datetime.fromisoformat(moment).astimezone(UTC).date().isoformat() for moment in resumes]
+        out[1:] = ~follows & np.array([any(before < day <= own for day in days) for before, own in zip(dates[:-1], dates[1:])])
+    return out
 
 
 def trades(rows: pd.DataFrame) -> list[dict[str, Any]]:
@@ -346,7 +364,7 @@ def summary(tracking: dict[str, Any], rows: pd.DataFrame | None = None) -> dict[
                 "in_position": 0, "trades": 0, "late_days": 0}
     returns, bench, in_position = [], [], 0
     for symbol, group in rows.groupby("symbol", sort=False):
-        positions, price_returns = paper_series(group, count_gaps=False)
+        positions, price_returns = paper_series(group, resume_times(tracking))
         returns.append(_chain(positions, price_returns, trade_cost_bps(symbol) / 10_000))
         bench.append(_chain(np.ones(len(positions)), price_returns, 0.0))  # G-807: aynı günlerde al-tut
         in_position += int(positions[-1] != 0)
@@ -384,7 +402,7 @@ def compare(tracking: dict[str, Any], read_daily: Callable[[str], pd.DataFrame],
     result["errors"].update({k: str(v) for k, v in (run.get("errors") or {}).items()})
     paper_compared, backtest_all, bench_all = [], [], []
     for symbol, group in groups.items():
-        positions, price_returns = paper_series(group, count_gaps=False)
+        positions, price_returns = paper_series(group, resume_times(tracking))
         cost = trade_cost_bps(symbol) / 10_000
         paper = _chain(positions, price_returns, cost)
         detail = {"symbol": symbol, "name": display_name(symbol), "days": len(group), "position": float(positions[-1]),
@@ -401,9 +419,10 @@ def compare(tracking: dict[str, Any], read_daily: Callable[[str], pd.DataFrame],
                 close_values = closes.to_numpy(dtype=float)
                 bt_returns = np.zeros(len(close_values))
                 bt_returns[1:] = close_values[1:] / close_values[:-1] - 1.0
+                bt_returns[resumed_rows(group, resume_times(tracking))] = 0.0  # durdurulmuş ara üçünde de sayılmaz
                 bt_values = bt_positions.to_numpy(dtype=float)
                 detail["backtest_return"] = _chain(bt_values, bt_returns, cost)
-                detail["bench_return"] = float(close_values[-1] / close_values[0] - 1.0)
+                detail["bench_return"] = float(np.prod(1.0 + bt_returns) - 1.0)
                 differ = np.abs(bt_values - positions) > 1e-9
                 detail["mismatch_days"] = int(differ.sum())
                 for day, paper_pos, bt_pos in zip(group["date"].to_numpy()[differ], positions[differ],

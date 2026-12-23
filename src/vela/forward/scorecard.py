@@ -143,11 +143,11 @@ def judge(line: dict[str, Any], family: int) -> dict[str, Any]:
 # --- kaynaklar --------------------------------------------------------------------------------------------------
 
 
-def _paper_daily(rows: pd.DataFrame) -> pd.DataFrame:
+def _paper_daily(rows: pd.DataFrame, resumes: list[str] | tuple = ()) -> pd.DataFrame:
     """Kağıt günlüğünden uzun biçim: maliyet backtestle aynı (değişen pozisyon kadar)."""
     parts = []
     for symbol, group in rows.groupby("symbol", sort=False):
-        positions, returns = paper.paper_series(group, count_gaps=False)
+        positions, returns = paper.paper_series(group, resumes)
         previous = np.concatenate([[0.0], positions[:-1]])
         cost = trade_cost_bps(symbol) / 10_000
         strat = paper.daily_growth(positions, returns, cost) - 1
@@ -161,7 +161,7 @@ def paper_lines(trackings: list[dict[str, Any]], journal: pd.DataFrame) -> list[
     lines = []
     for tracking in trackings:
         rows = journal[journal["takip"] == tracking["id"]] if not journal.empty else journal
-        line = line_stats(_paper_daily(rows)) if not rows.empty else _empty_line()
+        line = line_stats(_paper_daily(rows, paper.resume_times(tracking))) if not rows.empty else _empty_line()
         lines.append({"kind": "kagit", "id": tracking["id"], "name": tracking["name"], "source": tracking["source"],
                       "active": bool(tracking.get("active")), **line})
     return lines
