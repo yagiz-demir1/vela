@@ -21,6 +21,10 @@ from vela.ui.workshop import COLUMNS
 from vela.web.assumptions import TOTAL_RETURN_INDEXES, Assumptions, symbol_currency
 
 LATE_DAYS = 30  # oynaklık verisi testten bu kadar geç başlıyorsa uyarılır
+OWN_VOL_NOTE = ("Kodda verilen oynaklık varlığın gerçekleşen oynaklığı sayıldı ve 1,15 ile çarpıldı (piyasa opsiyonu bundan pahalı "
+                "fiyatlar), kullanım fiyatı farkı eklendi; koda ayrıca çarpan yazma. S&P 500 ve NASDAQ-100'de g.hv(30) ile gerçek "
+                "opsiyon endekslerinden fark yılda en çok yaklaşık 1,3 puan. Hissede gerçek opsiyon fiyatıyla karşılaştırılmadı; "
+                "hata daha büyük olabilir.")
 
 
 def layered_assumptions(assumptions: Assumptions) -> tuple[Assumptions, list[str]]:
@@ -77,12 +81,21 @@ def layer_notes(accounts: dict[str, Account], report: dict, assumptions: Assumpt
 
 
 def _option_notes(accounts: dict[str, Account], report: dict) -> list[str]:
-    names = sorted({name for symbol, account in accounts.items() if account.index_vol is not None
-                    for name in [source_name(symbol)] if name})
+    indexed = [symbol for symbol, account in accounts.items() if account.index_vol is not None]
+    own = any(leg.kind == OPTION and leg.vol is not None for account in accounts.values() for leg in account.legs)
+    names = sorted({name for symbol in indexed for name in [source_name(symbol)] if name})
     source = (f"{', '.join(names)} (oynaklık endeksi) ile faizden" if names else "kodda verilen oynaklık ile faizden")
-    notes = [f"Tahmini prim: ücretsiz geçmiş opsiyon fiyatı yok; prim {source} hesaplandı.",
-             "Prim tahmini S&P 500'ün gerçek opsiyon endeksleriyle karşılaştırıldı: uzun dönemde fark yılda en çok yaklaşık 1 puan, "
-             "tek ayda genelde 0,5–0,8 puan, sert düşüşte 2 puan ve üstü. Vade haftasının şansı sonucu yılda 1–3 puan oynatabilir."]
+    notes = [f"Tahmini prim: ücretsiz geçmiş opsiyon fiyatı yok; prim {source} hesaplandı."]
+    if own:  # G-1280
+        notes.append(OWN_VOL_NOTE)
+    if set(indexed) - {"^GDAXI"}:
+        notes.append("Prim tahmini S&P 500 ve NASDAQ-100'ün gerçek opsiyon endeksleriyle karşılaştırıldı: uzun dönemde fark yılda "
+                     "en çok yaklaşık 1 puan, tek ayda genelde 0,5–0,8 puan, sert düşüşte 2 puan ve üstü.")
+    if "^GDAXI" in indexed:  # G-1282
+        notes.append("Prim DAX'ta gerçek opsiyon fiyatıyla karşılaştırılmadı (ücretsiz veri yok). Oynaklık tahmini yerine gerçek "
+                     "VDAX endeksi konunca sonuç 2005–2024'te yılda en çok 0,6 puan değişti; 2005 öncesi denetlenemedi, "
+                     "2000–2004'te satım opsiyonu olasılıkla olduğundan ucuz.")
+    notes.append("Vade haftasının şansı opsiyonlu sonucu yılda 1–3 puan oynatabilir.")
     if any(leg.kind == OPTION and leg.term > 45 for account in accounts.values() for leg in account.legs):
         notes.append("45 günden uzun vadeli opsiyonda prim tahmini daha zayıftır (oynaklık endeksleri 30 günlüktür).")
     late = {}
@@ -131,7 +144,7 @@ def _futures_notes(accounts: dict[str, Account]) -> list[str]:
 
 def layered_trades(account: Account, run: LayerRun) -> pd.DataFrame:
     """Tek testin işlem listesi: `trade_list` sütunları ve `katman`. Fiyatlar dayanak varlığın kapanışıdır; `getiri`
-    işlemin sermayeye katkısıdır (prim, kaldıraç ve maliyet dahil), varlığın fiyat değişimi değil."""
+    işlemin kazandırdığı paranın girişteki sermayeye oranıdır (prim, kaldıraç ve maliyet dahil), varlığın fiyat değişimi değil."""
     close, last = account.close, len(account.close) - 1
     rows = []
     for (at, start, end), gain in zip(run.trades, trade_gains(run)):

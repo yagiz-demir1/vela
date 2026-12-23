@@ -3,8 +3,10 @@
 - S&P 500: ^VIX. NASDAQ-100: ^VXN (Yahoo'da 23.01.2001'den). Aynı günün kapanışı: prim o günün fiyatıyla hesaplanır.
 - DAX: VDAX-NEW Yahoo'da yok. Yerine 0,76 · dünkü VIX + 0,33 · DAX'ın son 20 gündeki oynaklığı kullanılır (dünkü VIX:
   XETRA kapanırken o günün VIX'i belli değildir). 02.2005 – 11.2024'te STOXX'un VDAX dosyasıyla kıyaslandı: ortalama
-  mutlak fark ~2,2 puan, korelasyon 0,93.
-Öteki sembollerde kod oynaklığı kendisi verir: `opsiyon(..., oynaklik=g.hv(30))`.
+  mutlak fark ~2,2 puan, korelasyon 0,93. Aynı dönemde opsiyonlu dört stratejinin yıllık getirisi gerçek VDAX ile en çok
+  0,6 puan farklı (G-1282). 2000–2004 denetlenemedi: DAX o yıllarda VIX'in gösterdiğinden çok oynadı, prim olasılıkla düşük.
+Öteki sembollerde kod gerçekleşen oynaklığı verir: `opsiyon(..., oynaklik=g.hv(30))`; `engine/options.py` endeks
+karşılığına çevirir (G-1280).
 """
 
 from typing import Callable

@@ -494,7 +494,7 @@ function renderMonteCarlo(result) {
   table.replaceChildren(caption, head, body);
 }
 
-// G-1222: katmanlı stratejide işlemin katmanı da yazılır; getiri o zaman sermayeye katkıdır (sunucu öyle verir).
+// G-1222: katmanlı stratejide işlemin katmanı da yazılır; getiri o zaman işlemin kazandırdığı para / girişteki sermayedir (G-1281).
 const LAYER_SIDES = {
   spot: { uzun: 'Spot' },
   vadeli: { uzun: 'Vadeli · uzun', kisa: 'Vadeli · kısa' },

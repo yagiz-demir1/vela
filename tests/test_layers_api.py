@@ -9,6 +9,7 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
+from vela.ui import saved_strategies
 from vela.web.app import create_app
 
 BASE = "http://127.0.0.1:8000"
@@ -114,7 +115,29 @@ def test_risk_rules_are_refused_with_a_reason(client):
 def test_symbol_without_volatility_index_needs_its_own(client):
     assert "oynaklik=" in single(client, symbol="AAPL").json()["detail"]
     own = HEDGED.replace("kosul=riskli)", "kosul=riskli, oynaklik=g.hv(30))")
-    assert single(client, own, symbol="AAPL").status_code == 200
+    answer = single(client, own, symbol="AAPL")
+    assert answer.status_code == 200
+    text = " ".join(answer.json()["notes"])  # G-1280: düzeltme yazar, hisseye S&P 500 karşılaştırması geçerli sayılmaz
+    assert "1,15" in text and "Hissede gerçek opsiyon fiyatıyla karşılaştırılmadı" in text
+    assert "tek ayda" not in text
+
+
+@pytest.mark.parametrize("symbol, compared", [("^GSPC", True), ("^NDX", True), ("^GDAXI", False)])
+def test_premium_note_says_what_was_compared(client, symbol, compared):  # G-1282
+    text = " ".join(single(client, symbol=symbol).json()["notes"])
+    assert ("gerçek opsiyon endeksleriyle karşılaştırıldı" in text) is compared
+    assert ("DAX'ta gerçek opsiyon fiyatıyla karşılaştırılmadı" in text) is not compared
+
+
+def test_monte_carlo_uses_the_layer_trades(client):  # G-1284
+    """Spot her gün tutulurken bloklar opsiyon işlemlerinden kurulur; eskiden "1 işlem var" deyip boş kalıyordu."""
+    code = ('@strateji(ad="Yaka", parametreler={})\ndef k(f, g, p):\n'
+            '    return [spot(1.0), opsiyon("satim", kullanim=95), opsiyon("alim", kullanim=105, adet=-1)]\n')
+    body = single(client, code).json()
+    assert body["monte_carlo"]["bootstrap"] and body["monte_carlo"]["shuffle"]
+    assert 50 < body["monte_carlo"]["trades"] < body["metrics"]["trades"]  # aynı gün yenilenen iki opsiyon tek blok
+    held = single(client, SPOT_LAYER).json()["monte_carlo"], single(client, PLAIN).json()["monte_carlo"]
+    assert held[0]["trades"] == held[1]["trades"]
 
 
 def test_foreign_currency_converts_the_result(client):
@@ -156,3 +179,24 @@ def test_option_only_strategy_counts_as_in_the_market(client):
     body = single(client, code).json()
     assert body["monte_carlo"]["trades"] > 5
     assert max(row["in_market"] for row in body["regimes"]["rows"]) > 0.2
+
+
+@pytest.mark.parametrize("code, reason", [
+    (HEDGED, "katmanlı"),
+    ('@strateji(ad="Gece", zaman="gecelik")\ndef n(f, g, p):\n    return f.close > 0\n', "kapanışta"),
+], ids=["katmanlı", "gecelik"])
+def test_tracking_and_alarm_refuse_what_they_cannot_run(client, tmp_path, monkeypatch, code, reason):  # G-1283
+    """Eskiden ikisi de kabul ediliyor, her kontrolde hata alıp hiç gün yazmıyor ve hiç çalmıyordu."""
+    for name, value in (("VELA_STRATEJI_DIR", "s"), ("VELA_ALARM_DOSYASI", "a.json"), ("VELA_KAGIT_DIR", "k")):
+        monkeypatch.setenv(name, str(tmp_path / value))
+    file = saved_strategies.save_strategy(code)["file"]
+    track = client.post("/api/paper", json={"strategy": file, "symbol": "AAPL"}, headers=OWN)
+    alarm = client.post("/api/alarms", json={"symbol": "AAPL", "kind": "strateji", "strategy": file}, headers=OWN)
+    assert track.status_code == alarm.status_code == 400
+    assert reason in track.json()["detail"] and reason in alarm.json()["detail"]
+
+
+def test_layer_calls_are_found_without_running_the_code():
+    assert saved_strategies.uses_layers(SPOT_LAYER) and not saved_strategies.uses_layers(PLAIN)
+    own = 'def spot(x):\n    return x\n\n' + PLAIN.replace("return icerde, ~icerde", "return spot(icerde), ~icerde")
+    assert not saved_strategies.uses_layers(own)

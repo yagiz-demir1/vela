@@ -180,3 +180,12 @@ def test_reopened_alarm_does_not_ring_for_the_days_it_was_off(store_file):
     close.loc["2026-12-02"] = 105.0
     close.loc["2026-12-22"] = 105.0
     assert alarms.trigger_dates(alarm, pd.DataFrame({"close": close})) == ["2026-12-22"]
+
+
+def test_a_check_on_old_data_does_not_bring_the_off_days_back(store_file):
+    """G-1285: yeniden açılan alarm, veri o gün eskiyse, sonradan gelen kapalı günler için çalıyordu."""
+    a = alarms.add_alarm({"symbol": "AAPL", "kind": "fiyat", "op": "ustune", "level": 100}, now=datetime(2026, 11, 2))
+    alarms.set_active(a["id"], False)
+    alarms.set_active(a["id"], True, today=date(2026, 12, 22))
+    alarms.record_check(a["id"], "2026-12-17", [])
+    assert alarms.list_alarms()[0]["last_checked"] == "2026-12-21"

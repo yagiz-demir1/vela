@@ -1,6 +1,6 @@
 """Alarm sadece kesinleşmiş kapanışa bakar; gün ortası fiyatı kapanış sayılmaz (G-1066)."""
 
-from datetime import date
+from datetime import UTC, date, datetime
 
 import numpy as np
 import pandas as pd
@@ -26,11 +26,15 @@ def desk(tmp_path, monkeypatch):
         close[-1] = state["last"]
         if symbol.startswith("^"):
             close = 1000 + np.arange(len(DAYS)) * 1.0
+        elif "crossed" in state:
+            close = np.where(DAYS >= state["crossed"], 105.0, 95.0)
         df = pd.DataFrame({"open": close, "high": close + 1, "low": close - 1, "close": close, "volume": 1e6}, index=DAYS)
         df.attrs[UNFINISHED] = "2026-12-22" if state["open"] or symbol in state["late"] else ""
         return df
 
     monkeypatch.setattr(webapp, "today", lambda: date(2026, 12, 22))
+    # New York 11:00 ya da kapanıştan sonra 17:00
+    monkeypatch.setattr("vela.web.alarms_api.now", lambda: datetime(2026, 12, 22, 16 if state["open"] else 22, tzinfo=UTC))
     monkeypatch.setattr("vela.data.store.load_prices", prices)
     client = TestClient(webapp.create_app(store_root=tmp_path / "depo", results_db=str(tmp_path / "s.sqlite")),
                         base_url="http://127.0.0.1:8000")
@@ -125,11 +129,41 @@ def test_alarm_set_after_the_close_does_not_ring_for_that_day(desk, spec):
     assert check() == 0 and alarms.list_events() == []
 
 
-def test_alarm_set_on_stale_data_does_not_ring_for_days_before_it_existed(desk, monkeypatch):
-    """Veri eskiyse (son kapanış bugünden önceki iş günü değilse) alarm eskisi gibi kuruluş gününden sonrasına bakar."""
+def test_alarm_set_on_stale_data_does_not_ring_for_days_before_it_existed(desk):
+    """Kurulurken veri eskiyse sonradan gelen eski günler (18.12'deki kesişme) alarm çaldırmaz."""
     state, add, check = desk
-    state.update(last=105.0, open=False)
-    monkeypatch.setattr(webapp, "today", lambda: date(2026, 12, 21))  # veri 18.12'de kalmış gibi: araya iş günü girer
-    monkeypatch.setattr("vela.web.alarms_api._finished", lambda prices: prices[prices.index <= "2026-12-17"])
+    state["crossed"] = "2026-12-18"
     add(created=None, kind="fiyat", op="ustune", level=100)
-    assert "watch_after" not in alarms.list_alarms()[0]
+    state["open"] = False
+    assert check() == 0 and alarms.list_alarms()[0]["last_checked"] == "2026-12-22"
+
+
+@pytest.mark.parametrize("day, symbol, opens, closed", [
+    ("2026-12-28", "SAP.DE", 10, "2026-12-24"),  # 24 ve 25 Aralık tatil
+    ("2027-01-19", "AAPL", 16, "2027-01-18"),  # 18 Ocak tatil
+])
+def test_alarm_set_on_the_first_day_after_a_holiday_rings_on_that_close(tmp_path, monkeypatch, day, symbol, opens, closed):
+    """G-1285: son kapanış ile bugün arasında tatil varken gün içinde kurulan alarm o günün kapanışını kaçırıyordu."""
+    monkeypatch.setenv("VELA_ALARM_DOSYASI", str(tmp_path / "alarmlar.json"))
+    days = pd.bdate_range("2026-11-02", day).difference(pd.DatetimeIndex([closed, "2026-12-25"]))
+    state = {"open": True}
+
+    def prices(ticker, start, end, **kwargs):
+        close = np.append(np.full(len(days) - 1, 95.0), 95.0 if state["open"] else 105.0)
+        df = pd.DataFrame({"open": close, "high": close + 1, "low": close - 1, "close": close, "volume": 1e6}, index=days)
+        df.attrs[UNFINISHED] = day if state["open"] else ""
+        return df
+
+    today = date.fromisoformat(day)
+    monkeypatch.setattr(webapp, "today", lambda: today)
+    monkeypatch.setattr("vela.web.alarms_api.now", lambda: datetime(today.year, today.month, today.day, opens, tzinfo=UTC))
+    monkeypatch.setattr("vela.data.store.load_prices", prices)
+    client = TestClient(webapp.create_app(store_root=tmp_path / "depo", results_db=str(tmp_path / "s.sqlite")),
+                        base_url="http://127.0.0.1:8000")
+    spec = {"symbol": symbol, "kind": "fiyat", "op": "ustune", "level": 100}
+    assert client.post("/api/alarms", json=spec, headers=HEADERS).status_code == 200
+    state["open"] = False
+    for path in (tmp_path / "depo").rglob("*.parquet"):
+        path.unlink()
+    assert client.post("/api/alarms/check", headers=HEADERS).json()["new_events"] == 1
+    assert [event["date"] for event in alarms.list_events()] == [day]
