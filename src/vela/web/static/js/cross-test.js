@@ -6,7 +6,7 @@ import {
   fetchSavedStrategies, fetchSavedStrategy, fetchResearchSessions, fetchResearch, fetchUniverses, postCrossBatch,
 } from './api.js';
 import { percent, decimal, tone } from './format.js';
-import { $, element, setBoxStatus, messageRow } from './dom.js';
+import { $, element, setBoxStatus, messageRow, isMissingData } from './dom.js';
 import { bindPageButton, showPage } from './pages.js';
 import { getAssumptions } from './assumptions.js';
 import { getRisk } from './risk.js';
@@ -248,6 +248,7 @@ function notes() {
       items.push(`${list}: sembollerin günlük farkları ortalama ${decimal(cross.correlation)} korelasyonlu; `
         + `${cross.tested} sembol yaklaşık ${decimal(cross.effective_n)} bağımsız deneme gibi sayıldı.`);
     }
+    for (const text of (data.notes ?? []).filter(isMissingData)) items.push(`${list}: ${text}`);
     if (data.survivorship) items.push(`${list}: ${data.survivorship}`);
   }
   if (page.results.some((result) => result.data)) {

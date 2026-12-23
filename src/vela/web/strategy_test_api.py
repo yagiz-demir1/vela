@@ -18,6 +18,7 @@ from pydantic import BaseModel
 import vela.data.fundamentals_pit as fundamentals_pit
 from vela.engine.backtest import run_backtest
 from vela.engine.sessions import TIMINGS, daily_result, day_trades, held_days, spread_cash
+from vela.indicators.coverage import late_notes
 from vela.metrics import equity_metrics, finite_or_none, hit_rate, trade_count
 from vela.metrics.trades import best_trades_report
 from vela.results import history as results_history
@@ -271,6 +272,7 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
         positions = result["positions"].loc[prices.index]
+        notes += late_notes(result.get("late_series"), prices.index[0])  # G-1161
         if window_note:
             notes.insert(0, window_note)
         if range_note:

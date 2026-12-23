@@ -115,7 +115,8 @@ def test_research_runs_in_background_on_development_data_and_is_summarised(make,
     assert data["session"]["status"] == "bitti" and data["session"]["universe_name"] == "Emtia"
     assert [c["name"] for c in data["candidates"]] == ["Ortalama üstü", "Hep içeride"]
     assert all(c["decision"] in {"zayıf", "final testine hazır", "geleceğe bakıyor"} for c in data["candidates"])
-    assert data["period"] == {"cutoff": "2024-01-01", "start": "2016-01-01", "end": "2023-12-29", "early_missing": False}
+    assert data["period"] == {"cutoff": "2024-01-01", "start": "2016-01-01", "end": "2023-12-29", "early_missing": False,
+                              "missing": []}
     assert client.app.seen["last_date"] < pd.Timestamp("2024-01-01")  # model ve kod final verisini görmedi
     assert data["model"] == "sahte"
     assert count_trials(str(tmp_path / "sonuc.sqlite"), "gelistirme", source="arastirma") == 2

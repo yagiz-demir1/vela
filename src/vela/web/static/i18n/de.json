@@ -3662,7 +3662,10 @@
     "Önceki pozisyon": "Vorherige Position",
     "Yeni pozisyon": "Neue Position",
     "Fiyat": "Preis",
-    "Uyuşmayan / karşılaştırılan; her sembolün her günü ayrı sayılır": "Abweichend / verglichen; jeder Tag jedes Symbols zählt einzeln"
+    "Uyuşmayan / karşılaştırılan; her sembolün her günü ayrı sayılır": "Abweichend / verglichen; jeder Tag jedes Symbols zählt einzeln",
+    "Veri 1985'ten başlar; açılış fiyatı çoğu yıl bir önceki kapanıştır.": "Daten ab 1985; der Eröffnungskurs ist in den meisten Jahren nur der Schlusskurs des Vortags.",
+    "Veri 1985'ten başlar.": "Daten ab 1985.",
+    "Veri 1985'ten başlar; 1988 başlarına kadar sadece kapanış fiyatı var.": "Daten ab 1985; bis Anfang 1988 gibt es nur Schlusskurse."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -4552,6 +4555,10 @@
     "{n} yükselen": "{1} im Plus",
     "{n} düşen": "{1} im Minus",
     "{n} hissenin verisi alınamadı": "keine Daten für {1} Aktien",
-    "Tabloların her birinde ilk {} satır gösterilir.": "Jede Tabelle zeigt die ersten {1} Zeilen."
+    "Tabloların her birinde ilk {} satır gösterilir.": "Jede Tabelle zeigt die ersten {1} Zeilen.",
+    "Eksik veri: {} {} gününde başlıyor, test {} gününde. Aradaki günlerde ona bağlı sinyal oluşmaz, strateji nakitte kalabilir. Başlangıç gününü daha geç seçip yeniden test et.": "Fehlende Daten: {1} beginnt am {2}, der Test am {3}. An den Tagen dazwischen entstehen keine davon abhängigen Signale, die Strategie kann in Cash bleiben. Wähle einen späteren Starttag und teste erneut.",
+    "Eksik veri: {} için bu dönemde veri yok; ona bağlı sinyal oluşmaz, strateji nakitte kalabilir.": "Fehlende Daten: keine Daten für {1} in diesem Zeitraum; davon abhängige Signale entstehen nicht, die Strategie kann in Cash bleiben.",
+    "{} {} gününde başlıyor, test {} gününde. Aradaki günlerde ona bağlı sinyal oluşmaz, strateji nakitte kalabilir. Başlangıç gününü daha geç seçip yeniden test et.": "{1} beginnt am {2}, der Test am {3}. An den Tagen dazwischen entstehen keine davon abhängigen Signale, die Strategie kann in Cash bleiben. Wähle einen späteren Starttag und teste erneut.",
+    "{} için bu dönemde veri yok; ona bağlı sinyal oluşmaz, strateji nakitte kalabilir.": "keine Daten für {1} in diesem Zeitraum; davon abhängige Signale entstehen nicht, die Strategie kann in Cash bleiben."
   }
 }
