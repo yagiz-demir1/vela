@@ -5,6 +5,8 @@ kodunda (`g.reel_usd()`) kullanılır. Parametre almazlar. Her gün o gün bilin
 dahil, enflasyon yayın gününden itibaren (geleceğe bakılmaz). Dosya yoksa değerler boştur (NaN).
 """
 
+import ast
+
 import pandas as pd
 
 from vela.data import external
@@ -26,6 +28,31 @@ INDICATORS = {
 # G-352: makro seriler (grafikte "Makro" grubu); ad `<tür>_<ülke>`, ör. `issizlik_tr()`, `buyume_us()`.
 MACRO_INDICATORS = {f"{kind}_{c}": f"{kind}:{c}" for kind in external.MACRO_KINDS for c in external.COUNTRY_TITLES}
 INDICATORS.update(MACRO_INDICATORS)
+# G-1030: OECD bu güven serilerini iki yönlü süzgeçle yumuşatıp yayımlıyor; bir ayın değerine sonraki aylar da karışır.
+# Yayın gecikmesi bunu düzeltmez, fiyatı kesen geleceğe bakma denetimi de göremez: strateji testinde kullanılamazlar.
+SMOOTHED_SERIES = frozenset(name for name in MACRO_INDICATORS if name.startswith(("is_guveni_", "tuketici_guveni_")))
+
+
+def smoothed_series_in(code: str) -> list[str]:
+    """Strateji kodunda ya da formülde kullanılan `SMOOTHED_SERIES` adları (yorum ve metinler sayılmaz)."""
+    if not any(name in code for name in SMOOTHED_SERIES):
+        return []
+    try:
+        tree = ast.parse(code.strip())
+    except SyntaxError:
+        return []  # bozuk kod zaten çalışmaz; hatasını derleyici söyler
+    used = {node.attr if isinstance(node, ast.Attribute) else node.id
+            for node in ast.walk(tree) if isinstance(node, (ast.Attribute, ast.Name))}
+    return sorted(used & SMOOTHED_SERIES)
+
+
+def refuse_smoothed(code: str) -> None:
+    """Kod ya da formül bu serilerden birini kullanıyorsa ValueError."""
+    if used := smoothed_series_in(code):
+        raise ValueError(f"{', '.join(used)} strateji testinde kullanılamaz: OECD bu güven serisinin geçmiş değerlerini "
+                         "sonradan değiştiriyor, yani test o gün bilinmeyen veriyi görür. Grafikte kullanılabilir.")
+
+
 _TITLES = {item["name"]: item["title"] for item in external.available()}
 
 

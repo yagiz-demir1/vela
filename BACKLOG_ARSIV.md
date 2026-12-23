@@ -6682,6 +6682,25 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Kapsam dışı:** Portföy, toplu test ve faktör testi ekranları.
 
+### Atölyenin ölçümü ve eski veri (Yağız 23.12, kart: "Ölçümü düzelt, eski veriyi ekle")
+
+## [x] G-1030: OECD güven serileri strateji testinde kullanılamaz
+
+**Hedef:** Geçmiş değerleri sonradan değişen 8 güven serisi (`is_guveni_*`, `tuketici_guveni_*`) hiçbir strateji testinde kullanılamaz; bunları kullanmış eski adaylar geçersiz görünür.
+
+**Bitme şartı (test):**
+- Bu serilerden birini kullanan kod, formül ve kural stratejisi nedenini söyleyen hata verir; grafik ve grafik formülü çalışmayı sürdürür
+- Kayıtlı eski adayın kararı "geleceğe bakıyor" olur, final dönemi sunucuda da açılmaz, ayrıntıda nedeni yazar
+- Alarm ve süren takipler (bugünün sinyali) çalışmayı sürdürür; bu serilerle yeni takip başlamaz
+- Parametre arama haritası geçersiz adayları saymaz
+- Yapay zekânın gösterge listesinde ve kural kurucuda bu seriler yok
+
+**Dokunulacak dosyalar:** `src/vela/indicators/external_series.py`, `src/vela/strategies/sandbox.py`, `src/vela/strategies/formula_strategy.py`, `src/vela/strategies/rules.py`, `src/vela/research/gemini.py`, `src/vela/research/session.py`, `src/vela/research/param_map.py`, `src/vela/web/alarms_api.py`, `src/vela/web/paper_api.py`, `src/vela/web/static/js/indicators.js`, `src/vela/web/static/js/research.js`, `src/vela/web/static/i18n/en.json`, `src/vela/web/static/i18n/de.json`, testler
+
+**Kapsam dışı:** İlişki istatistiği (`src/vela/causal/`); yerine geçecek veri (G-1034).
+
+**Örnek girdi → çıktı:** `g.tuketici_guveni_de() > 100` → "tuketici_guveni_de strateji testinde kullanılamaz: …".
+
 ## [x] G-996: DAX'ın eski üyeleri ve Linde'nin yanlış fiyatı (Yağız 23.12)
 
 **Hedef:** DAX testlerinde Wirecard, Covestro ve eski Metro eksikti (fiyat sembolü bilinmiyordu); `LIN.DE`'nin 2018-10-29'dan önceki Yahoo verisi başka şirketin bozuk serisi ve testlere bir günde %93 sahte kazanç koyuyordu.

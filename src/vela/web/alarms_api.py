@@ -90,7 +90,7 @@ def register_alarm_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                     raise ValueError("veri yok")
                 positions = None
                 if code is not None:
-                    positions = run_strategy_code(code, prices)["positions"]
+                    positions = run_strategy_code(code, prices, live=True)["positions"]
                 triggers = alarms.trigger_dates(alarm, prices, positions)
             except Exception as exc:  # bir sembolün hatası ötekileri durdurmaz
                 errors[symbol] = f"{getattr(exc, 'detail', None) or exc}"
