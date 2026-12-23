@@ -68,3 +68,15 @@ def test_dax_members_without_a_price_are_all_from_before_2019():
     known = set(load_symbols()["symbol"])
     missing = [s for s in membership.former_members("DAX40", events=events, since="2018-11-01") if s not in known]
     assert missing == ["VTSC.DE"]  # bir günlük teknik kayıt (Vitesco bölünmesi)
+
+
+@pytest.mark.parametrize("symbol", ["WDI.HM", "1COV.HM", "ARO.HM"])
+def test_small_hamburg_volume_does_not_raise_the_cost(symbol):
+    from vela.engine.market_rules import trade_cost_bps
+    from vela.web.assumptions import liquidity_cost
+
+    days = pd.bdate_range("2018-01-01", periods=200)
+    thin = pd.DataFrame({"close": [100.0, 101.0] * 100, "volume": 500.0}, index=days)
+    fx = pd.DataFrame({"close": 1.1}, index=days)
+    assert liquidity_cost(symbol, thin, "EUR", lambda _: fx) == trade_cost_bps(symbol) == 10.0
+    assert liquidity_cost("SAP.DE", thin, "EUR", lambda _: fx).iloc[-1] > 50  # Xetra hacmi olan hissede model sürer
