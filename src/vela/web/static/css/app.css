@@ -691,6 +691,7 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 #gecmis-tablosu td:first-child { width: 28px; text-align: center; }
 #gecmis-tablosu td.iyi, #karsilastirma-tablosu td.iyi { color: var(--yukari); }
 #gecmis-tablosu td.uyari { color: var(--uyari-yazi); }
+#gecmis .tablo-cercevesi { overflow-x: auto; } /* G-1204: dar pencerede "İşlem" sütunu ve düğmeler kesilmesin */
 #gecmis-tablosu .islem-hucresi { display: flex; gap: 6px; justify-content: flex-end; }
 #gecmis-tablosu .dugme { padding: 3px 9px; font-size: 12px; }
 #gecmis-tablosu .dugme[data-onay="bekliyor"] { color: var(--hata-yazi); background: var(--hata-zemin); border-color: var(--hata-kenar); }

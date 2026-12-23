@@ -103,6 +103,13 @@ def test_missing_earnings_keeps_dividends_and_warns(tmp_path):
     assert "bilanço" in result["warning"].lower()
 
 
+def test_warning_does_not_leak_the_raw_error_text(tmp_path):
+    """G-1204: YKBNK'de kullanıcıya "Cannot infer dst time…" metni sızıyordu."""
+    source = FakeSource(earnings_error="Cannot infer dst time from 2025-11-02 01:00:00, try using the 'ambiguous' argument")
+    warning = ca.get_corporate_actions("THYAO.IS", source=source, cache_dir=tmp_path)["warning"]
+    assert "Cannot infer" not in warning and "bilanço" in warning.lower()
+
+
 def test_values_are_json_safe(tmp_path):
     # Tahmin yoksa (NaN) None olur; sonuç JSON'a çevrilebilir.
     earn = earnings([("2024-05-02 16:00", float("nan"), 1.3, float("nan"))])
