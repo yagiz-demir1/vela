@@ -10,11 +10,12 @@ import multiprocessing
 import os
 import sys
 import threading
-from typing import Any, Dict, Optional
+from typing import Any, Callable, Dict, Optional
 
 import pandas as pd
 
 from vela.engine.sessions import CLOSE_ONLY
+from vela.indicators import companions, relative
 from vela.indicators.external_series import refuse_smoothed
 
 ALLOWED_IMPORTS = ("math", "statistics", "numpy", "pandas")
@@ -132,6 +133,7 @@ def _worker(
     prices: pd.DataFrame,
     params: Optional[Dict[str, Any]],
     memory_mb: Optional[int],
+    closes: Optional[companions.Closes] = None,
 ) -> None:
     """Ayrı süreçte çalışan strateji yürütücüsü."""
     try:
@@ -146,6 +148,7 @@ def _worker(
         user_params = params or {}
         eff_params = {**strat.params, **user_params}
         prices = strat.prepared(prices)
+        relative._LOADER.set(companions.StrictLoader(closes or {}))  # süreç tek kullanımlık: geri almak gerekmez
         pos = strat.positions(prices, **user_params)
         la = lookahead_dates(strat, prices, **user_params)
 
@@ -194,6 +197,27 @@ def _check_timing(msg: dict, timings: tuple) -> None:
                          "da grafiğin altındaki tek sembol testinde dene.")
 
 
+def companion_options(code: str, symbol: str, read_daily: Callable[[str], pd.DataFrame]) -> dict:
+    """`run_strategy_code`'a verilecek ek seçenekler: kod endeks ya da sektör göstergesi kullanmıyorsa boş (G-1071)."""
+    return {"symbol": symbol, "read_daily": read_daily} if companions.uses_companions(code) else {}
+
+
+def _with_companions(code: str, frames: dict, read_daily: Optional[Callable]) -> tuple[dict, companions.Closes]:
+    """G-1071: kod endeks ya da sektör göstergesi kullanıyorsa fiyatlara sembol adı yazılır ve gereken kapanışlar okunur.
+    Anahtar "SEMBOL" ya da "SEMBOL|gün" (kağıt işlem) olabilir."""
+    if not companions.uses_companions(code):
+        return frames, {}
+    named = {}
+    for key, prices in frames.items():
+        named[key] = prices.copy(deep=False)
+        named[key].attrs = {"symbol": key.split("|")[0] if key else None, "timeframe": "1d"}
+    ends = [prices.index[-1] for prices in frames.values() if len(prices)]
+    if read_daily is None or not ends:
+        return named, {}
+    symbols = dict.fromkeys(prices.attrs["symbol"] for prices in named.values())
+    return named, companions.collect(code, symbols, max(ends), read_daily)
+
+
 def run_strategy_code(
     code: str,
     prices: pd.DataFrame,
@@ -202,14 +226,18 @@ def run_strategy_code(
     memory_mb: int = 1024,
     timings: tuple = CLOSE_ONLY,
     live: bool = False,
+    symbol: Optional[str] = None,
+    read_daily: Optional[Callable[[str], pd.DataFrame]] = None,
 ) -> dict[str, Any]:
     """Strateji kodunu ayrı süreçte, zaman ve bellek sınırlarıyla çalıştırır. `timings`: `_check_timing`; `live`: sadece
-    bugünün sinyali okunur, geçmiş ölçülmez (alarm); o zaman testte yasak seriler serbesttir (G-1030)."""
+    bugünün sinyali okunur, geçmiş ölçülmez (alarm); o zaman testte yasak seriler serbesttir (G-1030). `symbol`, `read_daily`:
+    endekse ve sektöre göre göstergeler için (G-1071); verilmezse o göstergeler hata verir."""
     check_code(code)
     if not live:
         refuse_smoothed(code)
 
-    msg = _run_in_subprocess(_worker, (code, prices, params, memory_mb), timeout)
+    prices, closes = _with_companions(code, {symbol: prices}, read_daily)
+    msg = _run_in_subprocess(_worker, (code, prices[symbol], params, memory_mb, closes), timeout)
     if not msg.get("ok"):
         raise ValueError(msg.get("error", "Bilinmeyen strateji hatası"))
 
@@ -500,7 +528,7 @@ def _apply_memory_limit(memory_mb: Optional[int]) -> None:
 
 
 def _worker_many(conn, code: str, frames: dict, params: Optional[Dict[str, Any]], memory_mb: Optional[int],
-                 lookahead_symbols: int) -> None:
+                 lookahead_symbols: int, closes: Optional[companions.Closes] = None) -> None:
     """Ayrı süreçte: kod bir kez derlenir, her sembolde pozisyon hesaplanır (G-097)."""
     try:
         import numpy as np  # noqa: F401
@@ -513,6 +541,7 @@ def _worker_many(conn, code: str, frames: dict, params: Optional[Dict[str, Any]]
         user_params = params or {}
         frames = {symbol: strat.prepared(prices) if len(prices) else prices for symbol, prices in frames.items()}
         positions, errors = {}, {}
+        relative._LOADER.set(companions.StrictLoader(closes or {}))  # süreç tek kullanımlık: geri almak gerekmez
         for symbol, prices in frames.items():
             if len(prices) == 0:
                 errors[symbol] = "Veri yok."
@@ -554,6 +583,7 @@ def run_strategy_code_many(
     memory_mb: int = 2048,
     lookahead_symbols: int = 2,
     timings: tuple = CLOSE_ONLY,
+    read_daily: Optional[Callable[[str], pd.DataFrame]] = None,
 ) -> dict[str, Any]:
     """Strateji kodunu tek alt süreçte bütün sembollerde çalıştırır (G-097, araştırma ajanı).
 
@@ -561,13 +591,15 @@ def run_strategy_code_many(
     semboller), `lookahead` (ilk `lookahead_symbols` sembolde geleceğe bakan günler). Zaman sınırı verilmezse
     10 sn + sembol başına 2 sn. Derleme hatası, izin verilmeyen kod ya da hiçbir sembolde çalışmama → ValueError.
     `lookahead_symbols=0`: geçmiş ölçülmüyor (takip, bugünkü durum); testte yasak seriler o zaman serbesttir (G-1030).
+    `read_daily`: endekse ve sektöre göre göstergeler için (G-1071); verilmezse o göstergeler hata verir.
     """
     check_code(code)
     if lookahead_symbols:
         refuse_smoothed(code)
     if timeout is None:
         timeout = 10.0 + 2.0 * len(frames)
-    msg = _run_in_subprocess(_worker_many, (code, frames, params, memory_mb, lookahead_symbols), timeout)
+    frames, closes = _with_companions(code, frames, read_daily)
+    msg = _run_in_subprocess(_worker_many, (code, frames, params, memory_mb, lookahead_symbols, closes), timeout)
     if not msg.get("ok"):
         raise ValueError(msg.get("error", "Bilinmeyen strateji hatası"))
     _check_timing(msg, timings)

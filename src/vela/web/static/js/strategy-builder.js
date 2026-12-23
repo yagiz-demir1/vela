@@ -162,7 +162,7 @@ async function loadSeries() {
   const indicators = await fetchIndicators();
   const series = [{ value: 'close', label: 'Kapanış', name: 'close', column: null, params: {} }];
   for (const indicator of indicators) {
-    if (CHART_ONLY_INDICATORS.has(indicator.name)) continue; // G-231: strateji testinde değeri yok
+    if (CHART_ONLY_INDICATORS.has(indicator.name)) continue; // G-1030: strateji testinde yasak
     for (const output of indicator.outputs) {
       const many = indicator.outputs.length > 1;
       series.push({

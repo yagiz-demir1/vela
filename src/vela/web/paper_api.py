@@ -64,7 +64,7 @@ def register_paper_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
     now = clock or (lambda: datetime.now(UTC))
     if runner is None:
         def run(code, frames):  # geleceğe bakma denetimi burada gerekmez; karşılaştırma bunu zaten gösterir
-            return run_strategy_code_many(code, frames, lookahead_symbols=0)
+            return run_strategy_code_many(code, frames, lookahead_symbols=0, read_daily=read_daily)
     else:
         def run(code, frames):
             return runner(code, frames)

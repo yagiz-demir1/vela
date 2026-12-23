@@ -40,19 +40,6 @@ kalanı G-960. İlişki istatistiği ekranının defteri 25.12 Cuma'dan önce el
 
 **Kapsam dışı:** İlişki istatistiği (`src/vela/causal/`); getirisi saklanmamış eski denemeleri yeniden çalıştırmak.
 
-## [ ] G-233: Endekse göre göreli güç, 2. parça: strateji testi, formül ve kural kurucu (Yağız 11.12)
-
-**Hedef:** `goreli_guc` strateji testinde (kod, formül, kural kurucu) da değer versin. Şimdi endeks mumları sadece grafik isteğinde okunuyor; strateji kodu ayrı süreçte çalıştığı için değer boş kalıyor, kural kurucuda gizli.
-
-**Bitme şartı (test):**
-- Strateji testi isteği endeksin günlük mumlarını da okur ve strateji sürecine verir; `goreli_guc(0, 20) > 0` formülü sahte veride işlem üretir
-- Kural kurucuda `goreli_guc` seçilebilir (`CHART_ONLY_INDICATORS`'tan çıkar)
-- Geleceğe bakmama testi endeks verisiyle geçer
-
-**Dokunulacak dosyalar:** `src/vela/web/app.py`, `src/vela/strategies/sandbox.py`, `src/vela/indicators/relative.py`, `src/vela/web/static/js/indicators.js`, testler
-
-**Kapsam dışı:** Toplu test ve tarayıcıda göreli güç.
-
 ## [ ] G-1034: Yumuşatılmamış güven anketi (G-1030'un devamı)
 
 **Hedef:** Almanya için Avrupa Komisyonu'nun aylık tüketici ve sanayi güveni (süzgeçsiz anket) o gün bilinen değeriyle okunur; strateji testinde ve İlişki istatistiğinde OECD serisinin yerine kullanılır.

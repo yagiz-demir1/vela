@@ -22,7 +22,7 @@ from vela.metrics import equity_metrics, finite_or_none, hit_rate, trade_count
 from vela.metrics.trades import best_trades_report
 from vela.results import history as results_history
 from vela.results.db import count_trials, log_trial
-from vela.strategies.sandbox import run_strategy_code
+from vela.strategies.sandbox import companion_options, run_strategy_code
 from vela.ui.workshop import trade_list
 from vela.validation.holdout import holdout_start, split_holdout
 from vela.validation.monte_carlo import monte_carlo
@@ -249,7 +249,7 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
             raise HTTPException(400, str(exc)) from None
         try:
             result = run_strategy_code(body.code, development if body.period == "gelistirme" else prices,
-                                       params=body.params, timings=TIMINGS)
+                                       params=body.params, timings=TIMINGS, **companion_options(body.code, body.symbol, read_daily))
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
         timing = result["timing"]  # G-970: açılışta, gün içinde ya da gecelik işlem yapan kod

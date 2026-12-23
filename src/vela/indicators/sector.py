@@ -10,7 +10,7 @@ Sektör: sembol listesindeki aynı pazar (BIST, ABD, …) ve aynı sektör adı,
 değeri olan en az `MIN_PEERS` şirket yoksa o gün boştur (BIST'te birçok sektörde 3'ten az şirket var). Sektörde yeterli
 şirket olduğu hâlde mumları okunamazsa hata verilir (taramada o sembolün satır hatası).
 Diğer hisselerin mumları endekse göre göreli güçteki okuyucudan (`relative.use_loader`) alınır; okuyucu yoksa
-(strateji testi) değerler boştur.
+değerler boştur. Strateji testinde (G-1071) yeterli şirket yoksa da hata verilir.
 
 Geleceğe bakmama: her gün sadece o güne kadarki mumlar kullanılır; diğer hissenin o gün mumu yoksa en çok
 `relative.FILL_LIMIT` mum önceki değeri kullanılır (aynı pazar, aynı saat dilimi).
@@ -105,6 +105,9 @@ def sector_gap(prices: pd.DataFrame, measure: str, window: int) -> pd.Series:
         return empty
     others = peers(symbol)
     if len(others) < MIN_PEERS:
+        if getattr(relative._LOADER.get(), "strict", False):
+            raise ValueError(f"{symbol or 'Bu sembol'} için sektör karşılaştırması yapılamıyor: aynı pazar ve sektörde en az "
+                             f"{MIN_PEERS} başka hisse gerekir ({len(others)} var).")
         return empty
     timeframe = prices.attrs.get("timeframe", "1d")
     index = _naive(prices.index)

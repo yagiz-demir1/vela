@@ -79,12 +79,18 @@ def aligned_index_close(prices: pd.DataFrame, code: int = 0, strict: bool = Fals
     """Her mumda o mumda bilinen endeks kapanışı (yukarıdaki kurallarla); okunamazsa boş seri.
 
     strict (G-601): okuyucu verilmiş ama endeks okunamıyorsa ValueError (taramada o sembolün satır hatası olur;
-    sessizce "hiçbiri sağlamıyor" denmez). Okuyucu hiç yoksa (strateji testi, geleceğe bakma testi) yine boş seri."""
+    sessizce "hiçbiri sağlamıyor" denmez). Okuyucu hiç yoksa yine boş seri. Strateji testinin okuyucusu hep strict'tir
+    (G-1071, `companions.StrictLoader`)."""
     symbol = prices.attrs.get("symbol")
     ticker = index_for(symbol, code)
     loader = _LOADER.get()
     if ticker is None or loader is None or prices.empty:
         return _empty(prices)
+    in_test = getattr(loader, "strict", False)
+    strict = strict or in_test
+    if in_test and ticker == symbol:
+        raise ValueError(f"{INDEXES[int(code)][1] if code else ticker} kendisiyle karşılaştırılıyor, fark hep 0 olur; "
+                         "endeks parametresinden başka bir endeks seç.")
     try:
         bench = loader(ticker, prices.attrs.get("timeframe", "1d"))
     except Exception as exc:  # endeks indirilemedi: gösterge boş kalır, grafik bozulmaz
