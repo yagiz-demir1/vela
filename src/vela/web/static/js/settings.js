@@ -6,7 +6,7 @@ import {
   openBackupFolder, openErrorFolder, restoreBackup, saveGeminiKey, saveProblemReport, startDataRefresh, uploadBackup,
 } from './api.js';
 import { ZONES, clockSettings, formatMoment, setClockSettings } from './clock.js';
-import { THEMES, setTheme, themeChoice } from './theme.js';
+import { THEMES, setTheme, themeChoice, LINE_COLORS, lineColorChoice, setLineColor } from './theme.js';
 import { openAccountSection, refreshAccount, setupAccount } from './account.js';
 import { setupStartScreenSettings } from './start-screen.js';
 import { LANGUAGES, languageChoice, setLanguage } from './i18n.js';
@@ -308,6 +308,10 @@ function setupTheme() {
   select.replaceChildren(...THEMES.map(([code, name]) => new Option(name, code)));
   select.value = themeChoice();
   select.addEventListener('change', () => setTheme(select.value));
+  const line = $('ayarlar-cizgi-rengi');
+  line.replaceChildren(...LINE_COLORS.map(([code, name]) => new Option(name, code)));
+  line.value = lineColorChoice();
+  line.addEventListener('change', () => setLineColor(line.value));
 }
 
 // G-160: dil değişince sayfa yeniden yüklenir (bütün yazılar baştan, seçilen dilde).

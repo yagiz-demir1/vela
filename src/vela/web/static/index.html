@@ -7,7 +7,7 @@
 <link rel="icon" href="/static/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/css/app.css">
 <script src="/static/js/kalici.js"></script>
-<script>/* 10.12: tema ilk çizimden önce (js/theme.js ile aynı anahtar) */ try { const t = localStorage.getItem('vela.tema'); document.documentElement.dataset.tema = t === 'acik' || (t === 'sistem' && matchMedia('(prefers-color-scheme: light)').matches) ? 'acik' : 'koyu'; } catch { document.documentElement.dataset.tema = 'koyu'; }</script>
+<script>/* 10.12: tema ilk çizimden önce (js/theme.js ile aynı anahtar) */ try { const t = localStorage.getItem('vela.tema'); document.documentElement.dataset.tema = t === 'acik' || (t === 'sistem' && matchMedia('(prefers-color-scheme: light)').matches) ? 'acik' : 'koyu'; } catch { document.documentElement.dataset.tema = 'koyu'; } try { document.documentElement.dataset.cizgi = localStorage.getItem('vela.cizgiRengi') || 'beyaz'; } catch { /* beyaz */ }</script>
 <script>/* G-160/G-450: çeviri dili (English, Deutsch) seçiliyse sayfa çevrilene kadar gizli (js/i18n.js gösterir); 'tr' = DEFAULT_LANGUAGE */ try { if ((localStorage.getItem('vela.dil') || 'tr') !== 'tr') { document.documentElement.style.visibility = 'hidden'; setTimeout(() => { document.documentElement.style.visibility = ''; }, 6000); } } catch {}</script>
 <script type="module" src="/static/js/app.js"></script>
 </head>
@@ -1300,14 +1300,23 @@
     <!-- G-942 (22.12): isteğe bağlı hesap; ayarlar, listeler ve çizimler bununla eşitlenir (G-981). -->
     <section class="ayar-icerik" data-bolum="hesap" data-baslik="Hesap" hidden>
       <div id="hesap-giris-alani">
-        <p class="soluk-not">Hesap isteğe bağlıdır; program hesapsız da aynı şekilde çalışır. Giriş yapınca ayarların, izleme listelerin, çizimlerin, alarmların ve kendi göstergelerin bilgisayarların arasında eşitlenir. Stratejilerin şimdilik eşitlenmez. Veri paketi ve haber arşivi de onaylı hesapla iner.</p>
-        <p id="hesap-uyelik-notu" class="soluk-not" hidden>Şifre en az 8 karakter olsun. Sakla: unutulursa e-postayla yenilenemez. E-posta adresin ve eşitlenen verilerin Frankfurt'taki sunucuda durur; hesabını sildiğinde onlar da silinir.</p>
-        <div class="ayar-guncelleme">
+        <ul class="soluk-not hesap-bilgi">
+          <li>Hesap isteğe bağlıdır; program hesapsız da aynı şekilde çalışır.</li>
+          <li>Giriş yapınca ayarların, izleme listelerin, çizimlerin, alarmların ve kendi göstergelerin bilgisayarların arasında eşitlenir.</li>
+          <li>Stratejilerin şimdilik eşitlenmez.</li>
+          <li>Veri paketi ve haber arşivi de onaylı hesapla iner.</li>
+        </ul>
+        <ul id="hesap-uyelik-notu" class="soluk-not" hidden>
+          <li>Şifre en az 8 karakter olsun.</li>
+          <li>Şifreni sakla: unutulursa e-postayla yenilenemez.</li>
+          <li>E-posta adresin ve eşitlenen verilerin Frankfurt'taki sunucuda durur; hesabını sildiğinde onlar da silinir.</li>
+        </ul>
+        <div class="ayar-guncelleme hesap-formu">
           <input id="hesap-eposta" type="email" autocomplete="off" spellcheck="false" class="anahtar-kutusu" placeholder="E-posta" aria-label="E-posta">
           <input id="hesap-sifre" type="password" autocomplete="off" class="anahtar-kutusu" placeholder="Şifre" aria-label="Hesap şifresi">
           <input id="hesap-sifre-tekrar" type="password" autocomplete="off" class="anahtar-kutusu" placeholder="Şifre (yeniden)" aria-label="Hesap şifresi, yeniden" hidden>
-          <button type="button" id="hesap-giris" class="dugme">Giriş yap</button>
-          <button type="button" id="hesap-kaydol" class="dugme" hidden>Hesap aç</button>
+          <button type="button" id="hesap-giris" class="dugme birincil">Giriş yap</button>
+          <button type="button" id="hesap-kaydol" class="dugme birincil" hidden>Hesap aç</button>
           <button type="button" id="hesap-uye-ol" class="dugme">Üye ol</button>
         </div>
       </div>
@@ -1352,6 +1361,9 @@
     <section class="ayar-icerik" data-bolum="tema" data-baslik="Tema" hidden>
       <label class="ayar-satiri genis">Tema
         <select id="ayarlar-tema"></select>
+      </label>
+      <label class="ayar-satiri genis">Çizgi rengi
+        <select id="ayarlar-cizgi-rengi"></select>
       </label>
     </section>
     <section class="ayar-icerik" data-bolum="dil" data-baslik="Dil" hidden>

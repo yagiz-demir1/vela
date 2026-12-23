@@ -1,5 +1,12 @@
 {
   "exact": {
+    "Çizgi rengi": "Line colour",
+    "Şifreni sakla: unutulursa e-postayla yenilenemez.": "Keep your password safe: if forgotten, it cannot be reset by e-mail.",
+    "Hesap isteğe bağlıdır; program hesapsız da aynı şekilde çalışır.": "An account is optional; the program works the same without one.",
+    "Giriş yapınca ayarların, izleme listelerin, çizimlerin, alarmların ve kendi göstergelerin bilgisayarların arasında eşitlenir.": "When you sign in, your settings, watchlists, drawings, alarms and own indicators are synced between your computers.",
+    "Stratejilerin şimdilik eşitlenmez.": "Your strategies are not synced for now.",
+    "Veri paketi ve haber arşivi de onaylı hesapla iner.": "The data pack and news archive also download with an approved account.",
+    "E-posta adresin ve eşitlenen verilerin Frankfurt'taki sunucuda durur; hesabını sildiğinde onlar da silinir.": "Your e-mail address and synced data are kept on a server in Frankfurt; they are deleted when you delete your account.",
     "2000 öncesi fiyatlar henüz indirilemedi, veri 2000'den başlıyor; en erken 10 dakika sonra yeniden denenir.": "Prices before 2000 could not be downloaded yet, data starts in 2000; the next attempt is in 10 minutes at the earliest.",
     "2000 öncesi yıllar bu testte yok: fiyatları indirilmemişti. Bağlantı varken yeniden test et.": "The years before 2000 are missing in this test: their prices had not been downloaded. Test again while connected.",
     "Eksik veri": "Missing data",
@@ -33,7 +40,6 @@
     "Çıkış yapılamadı: oturum dosyası başka bir programda açık. Biraz sonra yeniden dene.": "Could not sign out: the session file is open in another program. Try again shortly.",
     "Sunucudan cevap gelmedi; hesap silinmiş olabilir. Yeniden dene: şifren kabul edilmezse hesap silinmiştir.": "The server did not answer; the account may have been deleted. Try again: if your password is not accepted, the account is deleted.",
     "Hesap": "Account",
-    "Şifre en az 8 karakter olsun. Sakla: unutulursa e-postayla yenilenemez. E-posta adresin ve eşitlenen verilerin Frankfurt'taki sunucuda durur; hesabını sildiğinde onlar da silinir.": "Use at least 8 characters. Keep the password: if you forget it, it cannot be reset by email. Your email address and synced data are stored on a server in Frankfurt; deleting your account deletes them too.",
     "Hesabın onay bekliyor. Ayarların, listelerin, çizimlerin, alarmların ve göstergelerin şimdiden eşitlenir; veri paketi ve haber arşivi onaydan sonra iner. Onay için bu kodu programı sana veren kişiye gönder:": "Your account is waiting for approval. Your settings, lists, drawings, alerts and indicators already sync; the data pack and the news archive download after approval. To get approved, send this code to the person who gave you the program:",
     "Başka bilgisayarından kod geldi. Sen eklemeden çalışmaz; tanımadığın kodu ekleme.": "Code arrived from your other computer. It does not run until you add it; do not add code you do not recognise.",
     "Başka bilgisayarından gösterge geldi. Ayarlar → Hesap bölümünden ekleyebilirsin.": "An indicator arrived from your other computer. You can add it under Settings → Account.",
@@ -3611,7 +3617,6 @@
     "İşlem zamanı koddan: açılışta al, aynı gün kapanışta sat. Açılış ve kapanış fiyatından işlem yapıldığı varsayıldı; gerçekte açılıştaki fiyat farkı daha büyük olabilir.": "Trade timing from the code: buy at the open, sell at the close of the same day. Trades are assumed to fill at the opening and closing prices; in reality the price gap at the open can be larger.",
     "İşlem zamanı koddan: kapanışta al, ertesi gün açılışta sat. Açılış ve kapanış fiyatından işlem yapıldığı varsayıldı; gerçekte açılıştaki fiyat farkı daha büyük olabilir.": "Trade timing from the code: buy at the close, sell at the next day's open. Trades are assumed to fill at the opening and closing prices; in reality the price gap at the open can be larger.",
     "İşlem zamanı koddan: karar ve işlem günün açılışında. Açılış ve kapanış fiyatından işlem yapıldığı varsayıldı; gerçekte açılıştaki fiyat farkı daha büyük olabilir.": "Trade timing from the code: decision and trade at the day's open. Trades are assumed to fill at the opening and closing prices; in reality the price gap at the open can be larger.",
-    "Hesap isteğe bağlıdır; program hesapsız da aynı şekilde çalışır. Giriş yapınca ayarların, izleme listelerin, çizimlerin, alarmların ve kendi göstergelerin bilgisayarların arasında eşitlenir. Stratejilerin şimdilik eşitlenmez. Veri paketi ve haber arşivi de onaylı hesapla iner.": "An account is optional; the program works the same without one. When you sign in, your settings, watchlists, drawings, alerts and your own indicators are synced between your computers. Strategies are not synced yet. The data pack and the news archive also download with an approved account.",
     "Ayarlar → Hesap": "Settings → Account",
     "Veri paketi ve haber arşivi hesabınla iner.": "The data pack and the news archive download with your account.",
     "Bu bilgisayarda kayıtlı veri anahtarı artık geçmiyor: giriş yap (Ayarlar → Hesap).": "The data key saved on this computer no longer works: sign in (Settings → Account).",

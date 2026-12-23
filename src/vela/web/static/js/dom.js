@@ -36,6 +36,7 @@ export function setStatus(text, isError = false, retry = null) {
   const box = $('durum');
   if (!box) return;
   box.textContent = text ?? '';
+  box.classList.remove('yukleniyor');
   if (retry) {
     const button = element('button', 'yeniden-dene', 'Yeniden dene');
     button.type = 'button';
@@ -47,6 +48,12 @@ export function setStatus(text, isError = false, retry = null) {
   const turn = String(Number(box.dataset.sira || 0) + 1);
   box.dataset.sira = turn;
   if (text && !isError) setTimeout(() => { if (box.dataset.sira === turn) box.textContent = ''; }, 4000);
+}
+
+/** Grafik verisi beklenirken: aynı satır, başında dönen simge (G-1180). */
+export function setLoading() {
+  setStatus('Yükleniyor…');
+  $('durum')?.classList.add('yukleniyor');
 }
 
 /**
