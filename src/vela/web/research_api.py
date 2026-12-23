@@ -279,9 +279,11 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
         loaded = min((c["result"]["warm_from"] for c in candidates if (c.get("result") or {}).get("warm_from")), default=first)
         first = max(first, chosen or first)
         first = min((c["result"]["first_date"] for c in candidates if (c.get("result") or {}).get("first_date")), default=first)
+        missing = {note for c in candidates for note in (c.get("result") or {}).get("missing", ())}
         last_dev = max(df[df.index < boundary].index.max() for df in frames.values() if (df.index < boundary).any())
         return {"cutoff": boundary.date().isoformat(), "start": first,
                 "end": last_dev.date().isoformat(),
+                "missing": sorted(missing),  # G-1161: dönemden geç başlayan endeks ya da makro seri
                 # G-1035: ya bir sembolün dosyası eksik ya da ölçüm eski yıllar gelmeden yapılmış
                 "early_missing": early and (chosen or "") < DEFAULT_START and any(lacks_early_years(s, day) for s, df in frames.items()
                                                for day in (df.index.min(), pd.Timestamp(loaded if chosen else first)))}

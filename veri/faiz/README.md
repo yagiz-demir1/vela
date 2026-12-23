@@ -28,7 +28,8 @@ indirir, varsa dokunmaz. Kaynaklar: TRY → BIS `WS_CBPOL` `D.TR`; EUR → FRED 
 
 **1999 öncesi (G-1033):** EUR ve USD geçmiş dosyalarının başındaki satırlar BIS'ten bir kez eklendi: EUR için Almanya'nın
 politika faizi (`D.DE`, 1987-12'den 1998 sonuna; euro yoktu), USD için `D.US` (1985-09'dan; ilk aylarda günlük oynar, hedef
-açıklanmıyordu). Sadece 2000 öncesi fiyatı olan DAX ve NASDAQ-100 testinde kullanılır.
+açıklanmıyordu). Sadece 2000 öncesi fiyatı olan endekslerin testinde kullanılır. GBP (`D.GB`, 1985-09'dan) ve JPY (`D.JP`, 1985-09'dan)
+dosyaları G-1161 ile eklendi (FTSE 100 ve Nikkei 225); ana dosyaları 1999'dan başladığı için geçmişlerinde sadece bu kararlar var.
 
 ## Bilinen sınırlar
 

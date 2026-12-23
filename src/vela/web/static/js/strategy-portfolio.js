@@ -8,7 +8,7 @@ import {
   fetchSavedStrategies, fetchSavedStrategy, fetchStrategyTemplates, fetchUniverses, postStrategyPortfolio,
 } from './api.js';
 import { decimal, isMissing, isoDay, percent, tone } from './format.js';
-import { $, card, element, statRow, setBoxStatus } from './dom.js';
+import { $, card, element, statRow, setBoxStatus, resultNote } from './dom.js';
 import { t } from './i18n.js'; // G-160: grafik (tuval) seri adları
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
 import { getRisk, riskLabel } from './risk.js';
@@ -191,7 +191,7 @@ function renderNotes(result) {
   if (failed.length) notes.push(element('p', 'not', `Verisi yüklenemeyen: ${failed.map(([symbol]) => symbol).join(', ')}`));
   // G-360: hayatta kalma uyarısı (bugünkü üyeler geçmişe uygulandı) belirgin kutuda.
   if (result.survivorship) notes.push(element('p', 'uyari-kutusu hayatta-kalma', result.survivorship));
-  for (const text of result.notes) if (text !== result.survivorship) notes.push(element('p', 'not', text));
+  for (const text of result.notes) if (text !== result.survivorship) notes.push(resultNote(text));
   notes.push(element('p', 'not', `Korelasyon nedensellik değildir. Final dönemi (${isoDay(result.cutoff)} ve sonrası) `
     + `kullanılmadı. Ekrandan yapılan geliştirme denemesi: ${result.trials}.`));
   $('portfoy-notlar').replaceChildren(...notes);

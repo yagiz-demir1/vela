@@ -20,6 +20,7 @@ import numpy as np
 import pandas as pd
 
 from vela.data.symbols import get_symbol
+from vela.indicators import coverage
 
 # Kod → (endeks sembolü, ekranda adı). 0: sembolün kendi piyasasının endeksi.
 INDEXES = {
@@ -121,6 +122,9 @@ def aligned_index_close(prices: pd.DataFrame, code: int = 0, strict: bool = Fals
     position = pd.Series(np.arange(len(together)), index=together.index)
     filled = together.ffill().where(position - last_seen <= FILL_LIMIT)
     aligned = filled.reindex(stock_index)
+    if len(known) and known.index[0] > stock_index[0]:  # G-1161
+        name = next((title for index, title in INDEXES.values() if index == ticker), ticker)
+        coverage.record(name, aligned, known.index[0])
     return pd.Series(aligned.where(aligned > 0).to_numpy(), index=prices.index)
 
 

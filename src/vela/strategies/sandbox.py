@@ -15,7 +15,7 @@ from typing import Any, Callable, Dict, Optional
 import pandas as pd
 
 from vela.engine.sessions import CLOSE_ONLY
-from vela.indicators import companions, relative
+from vela.indicators import companions, coverage, relative
 from vela.indicators.external_series import refuse_smoothed
 
 ALLOWED_IMPORTS = ("math", "statistics", "numpy", "pandas")
@@ -149,7 +149,9 @@ def _worker(
         eff_params = {**strat.params, **user_params}
         prices = strat.prepared(prices)
         relative._LOADER.set(loader or companions.StrictLoader({}))  # süreç tek kullanımlık: geri almak gerekmez
+        late = coverage.start_recording()  # G-1161
         pos = strat.positions(prices, **user_params)
+        late = dict(late)  # geleceğe bakma denetimi kısaltılmış fiyatlarla çalışır, sayılmaz
         la = lookahead_dates(strat, prices, **user_params)
 
         conn.send(
@@ -161,6 +163,7 @@ def _worker(
                 "params": eff_params,
                 "positions": pos,
                 "lookahead": la,
+                "late_series": late,
             }
         )
     except BaseException as exc:
@@ -255,6 +258,7 @@ def run_strategy_code(
         "timing": msg["timing"],
         "positions": msg["positions"],
         "lookahead": msg["lookahead"],
+        "late_series": msg["late_series"],
     }
 
 
@@ -548,6 +552,7 @@ def _worker_many(conn, code: str, frames: dict, params: Optional[Dict[str, Any]]
         frames = {symbol: strat.prepared(prices) if len(prices) else prices for symbol, prices in frames.items()}
         positions, errors = {}, {}
         relative._LOADER.set(loader or companions.StrictLoader({}))  # süreç tek kullanımlık: geri almak gerekmez
+        late = coverage.start_recording()  # G-1161
         for symbol, prices in frames.items():
             if len(prices) == 0:
                 errors[symbol] = "Veri yok."
@@ -563,11 +568,12 @@ def _worker_many(conn, code: str, frames: dict, params: Optional[Dict[str, Any]]
         if not positions:
             first = next(iter(errors.values()), "sembol yok")
             raise ValueError(f"Strateji hiçbir sembolde çalışmadı: {first}")
+        late = dict(late)
         lookahead = {symbol: lookahead_dates(strat, frames[symbol], **user_params)
                      for symbol in list(positions)[:lookahead_symbols]}
         conn.send({"ok": True, "name": strat.name, "direction": strat.direction, "timing": strat.timing,
                    "params": {**strat.params, **user_params}, "positions": positions, "errors": errors,
-                   "lookahead": lookahead})
+                   "lookahead": lookahead, "late_series": late})
     except BaseException as exc:
         message, is_memory = _error_text(exc)
         try:
@@ -611,7 +617,7 @@ def run_strategy_code_many(
     if not msg.get("ok"):
         raise ValueError(msg.get("error", "Bilinmeyen strateji hatası"))
     _check_timing(msg, timings)
-    return {key: msg[key] for key in ("name", "params", "direction", "timing", "positions", "errors", "lookahead")}
+    return {key: msg[key] for key in ("name", "params", "direction", "timing", "positions", "errors", "lookahead", "late_series")}
 
 
 def _worker_indicator(conn, code: str, prices: pd.DataFrame, params: Optional[Dict[str, Any]],

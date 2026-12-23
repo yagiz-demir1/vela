@@ -10,6 +10,7 @@ import ast
 import pandas as pd
 
 from vela.data import external
+from vela.indicators import coverage
 from vela.indicators.registry import IndicatorDef, register
 
 # Gösterge adı → dış seri adı. Adlar formülde geçerli Python adı olmalı (":" olamaz).
@@ -59,6 +60,7 @@ _TITLES = {item["name"]: item["title"] for item in external.available()}
 def _make(name: str, series: str):
     def compute(prices: pd.DataFrame) -> pd.DataFrame:
         values = external.on_bars(series, prices.index, history=True)
+        coverage.record(_TITLES[series], values)  # G-1161: geç başlayan seri testte uyarı olur
         return pd.DataFrame({name: values.to_numpy()}, index=prices.index)
     return compute
 
