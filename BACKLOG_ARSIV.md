@@ -7339,3 +7339,60 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Dokunulacak dosyalar:** `src/vela/data/` (`corporate_actions.py`, `fundamentals.py`, `intraday.py`, `news.py`), `src/vela/web/` (`app.py`, `news_api.py`), `static/js/`, `static/index.html`, `static/i18n/`.
 
 **Kapsam dışı:** Hisse başı kârın bedelsize göre düzeltilmesi; FCA bağlantıları (kullanım şartı ana sayfaya izin veriyor); alarmın yerel saatli `created_at` alanı (kuruluş günü yerel güne göre kullanılıyor).
+
+## [x] G-1280: Kodda verilen oynaklıkla opsiyon primi doğru hesaplansın
+
+**Hedef:** `oynaklik=g.hv(30)` ile hesaplanan prim, oynaklık endeksiyle hesaplanana denk olur.
+
+**Bitme şartı (test):**
+- Kodda verilen oynaklıkla sonuç, oynaklık endeksi 1,15 · o oynaklık olan testle aynıdır (satım, başa baş, alım satışı)
+- Rapor hissede S&P 500 karşılaştırmasını yazmaz; düzeltmeyi ve denetlenmediğini yazar
+
+**Dokunulacak dosyalar:** `src/vela/engine/options.py`, `src/vela/engine/layers.py`, `src/vela/web/layered_measure.py`, `src/vela/web/static/` (açıklama, çeviri), testler
+
+## [x] G-1281: Katmanlı işlemin getirisi kazanılan para olsun
+
+**Hedef:** İşlem satırındaki getiri ve isabet, işlem boyunca kazanılan paranın girişteki sermayeye oranından hesaplanır.
+
+**Bitme şartı (test):**
+- Sürekli tutulan 5 kat vadelide işlem getirisi toplam getiriye eşittir; para kaybedildiyse isabet 0
+
+**Dokunulacak dosyalar:** `src/vela/engine/layers.py`, testler
+
+## [x] G-1282: DAX prim notu denetleneni yazsın
+
+**Hedef:** DAX testinde prim notu gerçek opsiyon fiyatıyla karşılaştırılmadığını söyler.
+
+**Bitme şartı (test):**
+- S&P 500 ve NASDAQ-100'de karşılaştırma notu, DAX'ta "karşılaştırılmadı" notu çıkar
+
+**Dokunulacak dosyalar:** `src/vela/web/layered_measure.py`, `src/vela/data/option_vol.py`, testler
+
+## [x] G-1283: Takip ve alarm çalıştıramayacağı stratejiyi baştan reddetsin
+
+**Hedef:** Katmanlı strateji sanal takibe ve alarma, açılışta işlem yapan strateji alarma eklenirken nedeniyle reddedilir.
+
+**Bitme şartı (test):**
+- `POST /api/paper` ve `POST /api/alarms` 400 ve neden döner
+
+**Dokunulacak dosyalar:** `src/vela/ui/saved_strategies.py`, `src/vela/web/paper_api.py`, `src/vela/web/alarms_api.py`, `src/vela/strategies/sandbox.py`, testler
+
+## [x] G-1284: Katmanlı testte Monte Carlo katman işlemlerini kullansın
+
+**Hedef:** Spot her gün tutulurken de Monte Carlo opsiyon ve vadeli işlemlerinden kurulur.
+
+**Bitme şartı (test):**
+- "Yaka" kodunda Monte Carlo dolu gelir; tek spot katmanında blok sayısı düz stratejiyle aynıdır
+
+**Dokunulacak dosyalar:** `src/vela/validation/monte_carlo.py`, `src/vela/web/strategy_test_api.py`, testler
+
+## [x] G-1285: Tatil sonrası ilk gün kurulan alarm o günün kapanışını izlesin
+
+**Hedef:** Alarm, piyasa o gün kapanmadan kurulduysa araya tatil girse de o günün kapanışına bakar.
+
+**Bitme şartı (test):**
+- 28.12.2026 DAX ve 19.01.2027 ABD örneklerinde alarm çalar
+- Kurulurken veri eskiyse sonradan gelen eski günler çalmaz
+- Eski veriyle yapılan kontrol son kontrol gününü geri çekmez
+
+**Dokunulacak dosyalar:** `src/vela/web/alarms_api.py`, `src/vela/ui/alarms.py`, testler
