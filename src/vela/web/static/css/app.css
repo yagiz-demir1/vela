@@ -440,6 +440,8 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
   white-space: nowrap;
 }
 #arastirma-ayarlar[hidden] { display: none; }
+/* G-1036: istek kutusu gizliyken düğme en soldadır; menü sağa doğru açılır, ekranın solundan taşmaz. */
+.istek-satiri:has(> .istek-alani[hidden]) #arastirma-ayarlar { left: 0; right: auto; }
 #arastirma-ayarlar select, #arastirma-ayarlar input[type="number"] { width: auto; }
 #arastirma-ayarlar .kucuk-kontrol.sayi { width: 56px; }
 /* G-570: test edilecek semboller (liste ya da elle seçilen hisseler) her zaman görünür. */

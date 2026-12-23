@@ -6,6 +6,9 @@ fiyat yoktur (açılış = yüksek = düşük = kapanış); açılışla işlem 
 (`engine.sessions.usable_opens`).
 """
 
+import time
+from collections.abc import Callable
+
 import pandas as pd
 
 DEFAULT_START = "2000-01-01"
@@ -21,6 +24,35 @@ def history_start(symbol: str) -> str:
 def lacks_early_years(symbol: str, first_day: pd.Timestamp) -> bool:
     """Eski yılları olması gereken sembolün verisi daha geç mi başlıyor?"""
     return symbol in EARLY_STARTS and first_day > pd.Timestamp(EARLY_STARTS[symbol]) + pd.Timedelta(days=LATE_DAYS)
+
+
+RETRY_SECONDS = 600  # eski yılları alınamayan endeks en erken bu kadar saniye sonra yeniden denenir (EARLY_MISSING)
+EARLY_MISSING = ("2000 öncesi fiyatlar henüz indirilemedi, veri 2000'den başlıyor; en erken 10 dakika sonra "
+                 "yeniden denenir.")
+
+
+class EarlyYears:
+    """G-1035: 2000 öncesi olması gereken ama olmayan kayıtları (eski sürümden kalan dosya, yarım kalan indirme) bulur.
+    `read(sembol)`: saklanan günlük fiyatlar."""
+
+    def __init__(self, read: Callable[[str], pd.DataFrame]) -> None:
+        self._read = read
+        self._tried: dict[str, float] = {}
+
+    def trying(self, symbol: str) -> None:
+        """Sembol şimdi indiriliyor; `RETRY_SECONDS` dolmadan yeniden istenmez."""
+        self._tried[symbol] = time.monotonic()
+
+    def due(self, symbol: str) -> bool:
+        """Dosya yeni yazılmış olsa bile yeniden indirilmeli mi?"""
+        tried = self._tried.get(symbol)
+        if symbol not in EARLY_STARTS or (tried is not None and time.monotonic() - tried < RETRY_SECONDS):
+            return False
+        try:
+            daily = self._read(symbol)
+        except Exception:  # bozuk ya da kilitli dosya: ön indirmeyi durdurmasın, yeniden indirilsin
+            return True
+        return not daily.empty and lacks_early_years(symbol, daily.index[0])
 
 
 def without_early_years(frames: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:

@@ -7,7 +7,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 import pandas as pd
 
-from vela.strategies.python_strategy import call_arguments
+from vela.strategies.python_strategy import call_arguments, rare_cuts
 
 @dataclass
 class CustomIndicator:
@@ -124,12 +124,24 @@ def compile_indicator(code: str) -> CustomIndicator:
 
     return CustomIndicator(**collected[0])
 
+
+def _unusual_days(output: pd.DataFrame) -> List[np.ndarray]:
+    """Her çıktıda değerin alışılmıştan farklı olduğu günler: işaret gibi çoğu gün aynı (ya da boş) kalan çıktılar için."""
+    found = []
+    for column in output.columns:
+        values = output[column]
+        common = values.mode()
+        found.append((values.notna() & (values != common.iloc[0])).to_numpy() if len(common) else values.notna().to_numpy())
+    return found
+
+
 def lookahead_dates(indicator: CustomIndicator, prices: pd.DataFrame, **params) -> List[pd.Timestamp]:
     """Geleceğe bakma hatasını tespit eder."""
     n = len(prices)
     if n < 2:
         return []
 
+    start = 0
     if n < 5:
         cuts = [n]
     else:
@@ -139,6 +151,8 @@ def lookahead_dates(indicator: CustomIndicator, prices: pd.DataFrame, **params) 
             cuts.append(n)
 
     full_out = indicator.compute(prices, **params)
+    if n >= 5:
+        cuts = sorted({*cuts, *rare_cuts(_unusual_days(full_out), start)})
     diff_days = set()
 
     for cut in cuts:

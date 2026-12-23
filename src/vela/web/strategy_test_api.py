@@ -23,7 +23,7 @@ from vela.metrics.trades import best_trades_report
 from vela.results import history as results_history
 from vela.results.db import count_trials, log_trial
 from vela.strategies.sandbox import companion_options, run_strategy_code
-from vela.ui.workshop import trade_list
+from vela.ui.workshop import next_open_fill, trade_list
 from vela.validation.holdout import holdout_start, split_holdout
 from vela.validation.monte_carlo import monte_carlo
 from vela.validation.sharpe_test import sharpe_diff_test, sharpe_excess_test
@@ -320,8 +320,10 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
         if benchmark_note:
             notes.append(benchmark_note)
         traded, trade_positions = (halves.measured["close"], halves.positions) if by_steps else (close, positions)
+        # Motorun gerçekten kazandığı fiyat: ertesi gün açılışında gün i'nin pozisyonu i+1'in açılışında başlar.
+        filled = next_open_fill(options["open_prices"], close) if options.get("execution") == "next_open" else traded
         metrics = {**equity_metrics(equity, risk_free), "trades": trade_count(trade_positions),
-                   "hit_rate": hit_rate(traded, trade_positions)}
+                   "hit_rate": hit_rate(filled, trade_positions)}
 
         def measure_trades(held: pd.DataFrame) -> dict[str, float]:
             """G-1012: aynı motor, işlemlerin bir kısmı nakde çevrilmiş pozisyonlarla."""
@@ -329,8 +331,6 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
             return equity_metrics(daily_result(step_result(halves, cost_bps, options, left))["equity"] if by_steps
                                   else backtest_equity(left))
 
-        # Sıralama motorun gerçekten kazandığı fiyatla: ertesi gün açılışında gün i'nin pozisyonu i+1'in açılışında başlar.
-        filled = (options["open_prices"].shift(-1).fillna(close) if options.get("execution") == "next_open" else traded)
         cost_table = cost_bps.reindex(filled.index, method="ffill").to_frame() if isinstance(cost_bps, pd.Series) else cost_bps
         without_best = best_trades_report(
             filled.to_frame("close"), trade_positions.to_frame("close"), measure_trades, cost_rate=cost_table / 10000,
@@ -343,7 +343,7 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
         if deposit:  # risksiz getirinin kendi faizine göre Sharpe'ı 0 (ham hâli neredeyse sıfır oynaklıkla 15–20 çıkar)
             bench["sharpe"] = 0.0
         trades = (day_trades(trade_list(halves.local, halves.positions), prices.index) if by_steps
-                  else trade_list(prices, positions))
+                  else trade_list(prices, positions, body.assumptions.execution))
 
         log_trial(results_db, {
             "ticker": body.symbol, "strategy": f"python:{result['name']}", "params": result["params"],
