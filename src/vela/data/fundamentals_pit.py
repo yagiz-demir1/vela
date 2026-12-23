@@ -37,7 +37,7 @@ from typing import Any, Callable
 import numpy as np
 import pandas as pd
 
-from vela.data import fundamentals, money_month
+from vela.data import fundamentals, money_month, share_counts
 from vela.data.atomic import atomic_write_text
 from vela.data.filenames import safe_stem
 
@@ -214,7 +214,7 @@ def _in_money(record: dict, flow: str, balance: str) -> dict[str, float | None]:
              "balance": money_month.factor(months.get("balance") or own, balance)}
 
     def one(key: str, value: float | None) -> float | None:
-        rate = 1.0 if key == "shares" else rates["flow" if key in FLOWS else "balance"]
+        rate = 1.0 if key in ("shares", share_counts.LEVEL) else rates["flow" if key in FLOWS else "balance"]
         return value * rate if value is not None and rate is not None else None
     return {key: one(key, value) for key, value in record["values"].items()}
 
@@ -252,7 +252,17 @@ def known_days(records: list[dict]) -> list[str]:
 
 def _known_values(record: dict, day: date) -> dict[str, float | None]:
     waiting = {key for key, known in (record.get("late") or {}).items() if date.fromisoformat(known) > day}
+    if "shares" in waiting:
+        waiting.add(share_counts.LEVEL)
     return {key: None if key in waiting else value for key, value in record["values"].items()}
+
+
+def _known_record(record: dict, day: date) -> dict:
+    known = {**record, "values": _known_values(record, day)}
+    if record["late"].get("shares", "") > day.isoformat() and record.get("unsplit"):
+        # Henüz açıklanmamış pay sayısının belirsizliği de bilinmez: önceki dönemin sayısı kullanılır (G-1062)
+        known["unsplit"] = {k: v for k, v in record["unsplit"].items() if k not in ("shares", share_counts.LEVEL)}
+    return known
 
 
 def _without_stale(new: list[dict], old: list[dict]) -> list[dict]:
@@ -365,12 +375,18 @@ def load(symbol: str, cache_dir: str | Path | None = None, source: Callable | No
     """
     cache_dir = Path(cache_dir) if cache_dir is not None else Path(".cache/finansallar")
     if not refresh:
-        return _load(symbol, cache_dir, source, max_age_days, refresh)
+        return _listed_class(symbol, _load(symbol, cache_dir, source, max_age_days, refresh))
     # G-923: aynı şirket için aynı anda gelen iki istek kaydı birlikte yenileyip eski dönemleri silmesin.
     with _load_locks_guard:
         lock = _load_locks.setdefault(str(cache_dir / safe_stem(symbol)), threading.Lock())
     with lock:
-        return _load(symbol, cache_dir, source, max_age_days, refresh)
+        return _listed_class(symbol, _load(symbol, cache_dir, source, max_age_days, refresh))
+
+
+def _listed_class(symbol: str, data: dict[str, Any]) -> dict[str, Any]:
+    """G-1062: pay sayısı başka sınıfın payıyla gelen hissede (BRK-B) çevrilmiş kayıtlar; diskteki kayıt değişmez."""
+    records = share_counts.in_listed_class(symbol, data["records"])
+    return data if records is data["records"] else {**data, "records": records}
 
 
 def _load(symbol: str, cache_dir: Path, source: Callable | None, max_age_days: float, refresh: bool) -> dict[str, Any]:
@@ -486,7 +502,7 @@ def _flow_window(known: list[dict]) -> tuple[dict | None, str | None, dict | Non
 
 def _newest_value(newest_first: list[dict], key: str) -> float | None:
     """Kalemi taşıyan en yeni dönemdeki değer. Azınlık payı ayrılamadığı için boş bırakılmış döneme (`unsplit`, G-947)
-    gelinirse None: yıllar önceki rakam bugünküymüş gibi kullanılmaz."""
+    gelinirse None: yıllar önceki rakam bugünküymüş gibi kullanılmaz. Doğruluğu belirsiz son pay sayısı da öyle (G-1062)."""
     for record in newest_first:
         if (value := record["values"].get(key)) is not None:
             return value
@@ -500,7 +516,8 @@ def state_at(records: list[dict], day: date, real_growth: bool = True) -> dict[s
 
     `real_growth`: enflasyon muhasebesi yapmayan BIST şirketinin (THYAO, banka) büyümesi de TÜFE ile arındırılır (G-953);
     akım ve bilanço rakamları açıklandığı gibi kalır. Tablosu lira olmayan şirkette kapatılır."""
-    known = [{**r, "values": _known_values(r, day)} for r in records if date.fromisoformat(r["available"]) <= day]
+    known = [_known_record(r, day) if r.get("late") else r
+             for r in records if date.fromisoformat(r["available"]) <= day]
     if not known:
         return None
     newest = max(r["end"] for r in known)
@@ -514,12 +531,12 @@ def state_at(records: list[dict], day: date, real_growth: bool = True) -> dict[s
     real_flows, _, real_base = _flow_window(in_month) if in_month else (flows, None, growth_base)
     # Bilanço: her kalem, onu taşıyan en yeni dönemden (ör. gelir tablosu bilançodan bir çeyrek yeni olabilir).
     newest_first = sorted(known, key=lambda r: (r["end"], r["kind"] == "Q"), reverse=True)
-    balance = {key: _newest_value(newest_first, key) for key in BALANCES}
+    balance = {key: _newest_value(newest_first, key) for key in (*BALANCES, share_counts.LEVEL)}
     shares_record = next((r for r in newest_first if r["values"].get("shares") is not None), newest_first[0])
     # Bir yıl önceki bilanço (G-372): akım döneminin sonundan 4 çeyrek önce ya da daha eski en yeni değer
     before = [r for r in newest_first
               if flow_end is not None and _quarter_number(r["end"]) <= _quarter_number(flow_end) - 4]
-    balance_before = {key: _newest_value(before, key) for key in BALANCES}
+    balance_before = {key: _newest_value(before, key) for key in (*BALANCES, share_counts.LEVEL)}
     return {
         "flows": flows or {key: None for key in FLOWS}, "flow_end": flow_end,
         "balance": balance, "balance_end": shares_record["end"],
@@ -554,6 +571,9 @@ def piotroski(flows: dict, balance: dict, before: dict, debt_unknown: bool = Fal
         # İki yılda da borç kalemi yok (11.12 gerçek veri: AAPL 2012, NVDA 2012 borçsuz): borç sıfır sayılır; borç
         # oranı düşmediği için o ölçüt puan almaz.
         balance["total_debt"] = prev_balance["total_debt"] = 0.0
+    for side in (balance, prev_balance):  # G-1062: piyasa değerine yetmeyen sayı yıllar arası karşılaştırmaya yeter
+        if side.get("shares") is None:
+            side["shares"] = side.get(share_counts.LEVEL)
     need = [flows.get(k) for k in ("net_income", "operating_cash_flow", "revenue", "gross_profit")]
     need += [balance.get(k) for k in ("total_assets", "total_debt", "current_assets", "current_liabilities", "shares")]
     need += [prev_flows.get(k) for k in ("net_income", "revenue", "gross_profit")]
@@ -573,7 +593,8 @@ def piotroski(flows: dict, balance: dict, before: dict, debt_unknown: bool = Fal
         balance["total_debt"] / ta < prev_balance["total_debt"] / pta,
         balance["current_assets"] / balance["current_liabilities"]
         > prev_balance["current_assets"] / prev_balance["current_liabilities"],
-        balance["shares"] <= prev_balance["shares"],
+        not share_counts.diluted(balance["shares"], prev_balance["shares"], balance.get(share_counts.LEVEL),
+                                 prev_balance.get(share_counts.LEVEL)),
         flows["gross_profit"] / flows["revenue"] > prev_flows["gross_profit"] / prev_flows["revenue"],
         flows["revenue"] / ta > prev_flows["revenue"] / pta,
     ]
@@ -635,6 +656,7 @@ def on_bars(records: list[dict], prices: pd.DataFrame, price_scale: float | None
     out = np.full((len(prices), len(COLUMNS)), np.nan)
     if prices.empty or not records:
         return pd.DataFrame(out, index=prices.index, columns=COLUMNS)
+    records = share_counts.repair_for(records, prices)  # G-1062
     index = pd.DatetimeIndex(prices.index)
     days = (index.tz_convert("UTC").tz_localize(None) if index.tz is not None else index).normalize()
     close = prices["close"].astype(float).to_numpy()
@@ -707,6 +729,7 @@ def inputs_on_last_bar(records: list[dict], prices: pd.DataFrame, price_scale: f
     """G-871: son mumun günü bilinen kalemler (`INPUT_TITLES` adlarıyla); piyasa değeri `on_bars`'taki gibi. Ağa çıkmaz."""
     if prices.empty or not records:
         return {}
+    records = share_counts.repair_for(records, prices)  # G-1062
     index = pd.DatetimeIndex(prices.index)
     days = (index.tz_convert("UTC").tz_localize(None) if index.tz is not None else index).normalize()
     last_day = days[-1].date()

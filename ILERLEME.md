@@ -628,4 +628,5 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
 - 2026-12-23 · G-1050, G-1051, G-1052 Haber bölümü · Yeni başlıklar da batch işiyle sınıflanır (canlı istek zaman aşımı taramayı kırmızı yapmaz), haber sayfaları 4 saatten eskiyse açılınca güncellenir, arşivde "Elendi" ve "Bekliyor" ayrı yazar.
 - 2026-12-23 · G-1031 Eski yılların faizi · Boştaki para 1999'dan (TL 2002'den) beri politika faizini kazanır; önceden euroda 2014, dolarda 2008 öncesi 0 sayılıyordu.
 - 2026-12-23 · G-1060 Endeks üye testleri · FTSE 100 değişti (AMC.L girdi, IGG.L çıktı; #518); denetim testleri artık kaydedilmiş listeyi kullanır, her üye değişikliğinde düşmez.
+- 2026-12-23 · G-1062 Yanlış pay sayıları · Bin/milyon kat yanlış, simgesel ya da bölünmeyi iki kez sayan pay sayıları okunurken onarılır; BRK-B'nin F/K'sı düzeldi, Japon hisselerinin eski F/K'ları 2–25 kat şişik değil.
 - 2026-12-23 · G-1040 Sayfa animasyonu ve butonlar · Alt sayfalar ve sekmeler ana ekran gibi gelerek açılır; butonlar üzerine gelince kalkar, basınca çöker; seçili butonun üzerine gelince koyulaşma hatası düzeldi.
