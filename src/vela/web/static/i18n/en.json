@@ -3664,6 +3664,9 @@
     "Yeni pozisyon": "New position",
     "Fiyat": "Price",
     "Uyuşmayan / karşılaştırılan; her sembolün her günü ayrı sayılır": "Mismatched / compared; each day of each symbol counts separately",
+    "Veri 1985'ten başlar; açılış fiyatı çoğu yıl bir önceki kapanıştır.": "Data starts in 1985; in most years the opening price is just the previous close.",
+    "Veri 1985'ten başlar.": "Data starts in 1985.",
+    "Veri 1985'ten başlar; 1988 başlarına kadar sadece kapanış fiyatı var.": "Data starts in 1985; until early 1988 there are closing prices only.",
     "Grafik ekranı": "Chart screen",
     "Strateji paneli": "Strategy panel",
     "Grafik ve izleme listeleri": "Chart and watchlists",
@@ -4663,6 +4666,12 @@
     "{n} yükselen": "{1} up",
     "{n} düşen": "{1} down",
     "{n} hissenin verisi alınamadı": "no data for {1} stocks",
+    "Eksik veri: {} serisi {} gününde başlıyor, test {} gününde. Aradaki günlerde ona bağlı sinyal oluşmaz, strateji nakitte kalabilir. Başlangıç gününü daha geç seçip yeniden test et.": "Missing data: {1} starts on {2}, the test on {3}. On the days in between, signals that depend on it do not occur and the strategy may stay in cash. Choose a later start day and test again.",
+    "{}: Eksik veri: {} serisi {} gününde başlıyor, test {} gününde. Aradaki günlerde ona bağlı sinyal oluşmaz, strateji nakitte kalabilir. Başlangıç gününü daha geç seçip yeniden test et.": "{1}: Missing data: {2} starts on {3}, the test on {4}. On the days in between, signals that depend on it do not occur and the strategy may stay in cash. Choose a later start day and test again.",
+    "Eksik veri: {} serisi için bu dönemde veri yok; ona bağlı sinyal oluşmaz, strateji nakitte kalabilir.": "Missing data: no data for {1} in this period; signals that depend on it do not occur and the strategy may stay in cash.",
+    "{}: Eksik veri: {} serisi için bu dönemde veri yok; ona bağlı sinyal oluşmaz, strateji nakitte kalabilir.": "{1}: Missing data: no data for {2} in this period; signals that depend on it do not occur and the strategy may stay in cash.",
+    "{} serisi {} gününde başlıyor, test {} gününde. Aradaki günlerde ona bağlı sinyal oluşmaz, strateji nakitte kalabilir. Başlangıç gününü daha geç seçip yeniden test et.": "{1} starts on {2}, the test on {3}. On the days in between, signals that depend on it do not occur and the strategy may stay in cash. Choose a later start day and test again.",
+    "{} serisi için bu dönemde veri yok; ona bağlı sinyal oluşmaz, strateji nakitte kalabilir.": "no data for {1} in this period; signals that depend on it do not occur and the strategy may stay in cash.",
     "{}: {} sembolde strateji al-tut'la aynı sonucu verdi; şans hesabında yarım sayıldı.": "{1}: in {2} symbols the strategy gave the same result as buy & hold; they count as half in the luck calculation.",
     "Tabloların her birinde ilk {} satır gösterilir.": "Each table shows the first {1} rows."
   }

@@ -57,7 +57,8 @@ HISTORY_SOURCES = {"TRY": "BIS WS_CBPOL D.TR", "EUR": "FRED ECBDFR", "USD": "FRE
 HISTORY_SKIP = {"EUR": ("2008-10-08", "2008-10-09")}
 # G-1033: 1999'dan önceki kararlar, 2000 öncesi fiyatı olan endekslerin nakit getirisi için (`data.history`): DAX'ta euro
 # yoktu, boştaki mark Almanya'nın politika faizini kazanır (BIS D.DE, 1998 sonunda biter). (BIS alanı, istenen ilk gün)
-EARLY_AREAS = {"EUR": ("DE", "1987-12-01"), "USD": ("US", "1985-09-01")}
+EARLY_AREAS = {"EUR": ("DE", "1987-12-01"), "USD": ("US", "1985-09-01"),
+               "GBP": ("GB", "1985-09-01"), "JPY": ("JP", "1985-09-01")}  # G-1161: FTSE 100 ve Nikkei 225
 HISTORY_GAP_DAYS = 45  # kaynak ana dosyanın ilk gününe bu kadar yaklaşmıyorsa eksik sayılır (yazılmaz)
 BIS_AREAS = {"TRY": ("TR", "2010-05-20"), "GBP": ("GB", "1999-01-01"), "JPY": ("JP", "1999-01-01")}  # alan, ilk gün
 
@@ -227,10 +228,13 @@ def early_currency(currency: str, folder: Path, fetch: Callable[[str], str]) -> 
     entry = {"currency": currency, "status": "hata", "added": 0, "last_date": None, "notes": [], "message": ""}
     try:
         target = folder / HISTORY_FOLDER / f"{currency}.csv"
-        if not target.is_file():
+        if target.is_file():
+            header, *rows = target.read_text(encoding="utf-8").splitlines()
+        elif currency in HISTORY_SOURCES:
             raise ValueError(f"geçmiş dosyası yok: {target.name}")
-        header, *rows = target.read_text(encoding="utf-8").splitlines()
-        if rows[0] < HISTORY_START:
+        else:  # GBP, JPY: ana dosya zaten 1999'dan başlar, geçmişte sadece bu kararlar durur
+            header, rows = "date,annual_pct", []
+        if rows and rows[0] < HISTORY_START:
             entry.update(status="ayni", message="eski kararlar var, dokunulmadı")
             return entry
         area, start = EARLY_AREAS[currency]
@@ -242,6 +246,7 @@ def early_currency(currency: str, folder: Path, fetch: Callable[[str], str]) -> 
             raise ValueError("akla yatkın olmayan değer")
         points = change_points(daily)
         lines = [f"{row.date},{format_rate(float(row.annual_pct))}" for row in points.itertuples(index=False)]
+        target.parent.mkdir(parents=True, exist_ok=True)
         atomic_write_text(target, "\n".join([header, *lines, *rows]) + "\n")
         entry.update(status="guncellendi", added=len(lines), last_date=points["date"].iloc[-1])
     except Exception as exc:  # bir paranın hatası diğerlerini durdurmaz

@@ -129,11 +129,15 @@ def test_main_prints_a_line_per_currency_and_fails_on_errors(folder, monkeypatch
     monkeypatch.setattr(rates_fetch, "backfill", lambda: real_backfill(fake_fetch(source=old), folder))  # G-743
     real_early, asked = rates_fetch.early, []
     monkeypatch.setattr(rates_fetch, "early", lambda: asked.append(1) or real_early(fake_fetch(source={
-        "DE": bis([("1998-12-31", "3")]), "US": bis([("1998-12-31", "4.75")])}), folder))  # G-1033
+        "DE": bis([("1998-12-31", "3")]), "US": bis([("1998-12-31", "4.75")]),
+        "GB": bis([("1998-12-10", "6.25"), ("1999-01-07", "6")]), "JP": bis([("1998-12-31", "0.25")])}), folder))  # G-1033
     assert rates_fetch.main() == 1
     out = capsys.readouterr().out
     assert "faiz EUR (FRED ECBDFR): ayni" in out and "faiz TRY (BIS WS_CBPOL D.TR): hata" in out
     assert "faiz geçmişi EUR (BIS WS_CBPOL D.DE): guncellendi (1 1999 öncesi karar, sonuncusu 1998-12-31)" in out
+    # G-1161: GBP ve JPY'nin geçmiş dosyası yoktu; yalnız 1999 öncesi kararlarla açılır
+    assert "faiz geçmişi GBP (BIS WS_CBPOL D.GB): guncellendi (1 1999 öncesi karar, sonuncusu 1998-12-10)" in out
+    assert (folder / "gecmis" / "GBP.csv").read_text(encoding="utf-8") == "date,annual_pct\n1998-12-10,6.25\n"
     assert "faiz geçmişi USD (FRED DFEDTAR): guncellendi (4 eski karar, sonuncusu 2025-12-10)" in out
     monkeypatch.setattr(rates_fetch, "update_rates", lambda: real_update(fake_fetch(), folder, today=TODAY))
     assert rates_fetch.main() == 0
