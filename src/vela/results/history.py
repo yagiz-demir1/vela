@@ -2,6 +2,8 @@
 
 Ekrandan ve testlerden yapılan tekil, toplu veya tarama strateji testlerinin sonuçlarını SQLite üzerinde
 saklar, listeler ve deflated Sharpe destekli karşılaştırma tabloları üretir.
+G-1262: `origin` (testin hangi sonuçtan gönderildiği; kaydın anahtarı), `cross` (çapraz test özeti) ve `detail`
+(eğriler, denetimler; sıkıştırılmış, yalnız `result_detail` okur) isteğe bağlıdır; deneme sayısını etkilemez.
 G-120: `daily_stats(risk_free=…)` istatistikleri faizin üstündeki fazla getiriden hesaplar.
 """
 
@@ -10,6 +12,7 @@ from datetime import datetime, timezone
 import json
 from pathlib import Path
 import sqlite3
+import zlib
 
 import numpy as np
 import pandas as pd
@@ -44,6 +47,23 @@ def _init_db(conn: sqlite3.Connection) -> None:
     conn.commit()
 
 
+EXTRA_COLUMNS = (("origin", "TEXT"), ("cross_summary", "TEXT"), ("detail", "BLOB"))  # G-1262
+
+
+def _add_columns(conn: sqlite3.Connection) -> None:
+    """Eski veritabanına sonradan eklenen sütunları ekler; aynı anda başka bağlantı eklediyse hata sayılmaz."""
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(history)")}
+    for name, kind in EXTRA_COLUMNS:
+        if name in columns:
+            continue
+        try:
+            conn.execute(f"ALTER TABLE history ADD COLUMN {name} {kind}")
+            conn.commit()
+        except sqlite3.OperationalError as exc:
+            if "duplicate column name" not in str(exc):
+                raise
+
+
 def record_result(db_path: str, entry: dict) -> int:
     """Bir backtest sonucunu history tablosuna kaydeder ve id döndürür."""
     required_fields = [
@@ -64,7 +84,7 @@ def record_result(db_path: str, entry: dict) -> int:
             raise ValueError(f"Eksik zorunlu alan: {field}")
 
     kind = entry["kind"]
-    if kind not in ("tek", "toplu", "tarama"):
+    if kind not in ("tek", "toplu", "tarama", "capraz"):
         raise ValueError(f"Geçersiz kind: {kind}")
 
     period = entry["period"]
@@ -128,13 +148,15 @@ def record_result(db_path: str, entry: dict) -> int:
     Path(db_path).parent.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(db_path, timeout=30)) as conn:
         _init_db(conn)
+        _add_columns(conn)
+        cross, detail = entry.get("cross"), entry.get("detail")
         cursor = conn.execute(
             """
             INSERT INTO history (
                 created_at, kind, strategy, target, period, cost_bps,
                 assumptions, params, metrics, benchmark, stats,
-                start, end, code
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                start, end, code, origin, cross_summary, detail
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 created_at,
@@ -151,6 +173,9 @@ def record_result(db_path: str, entry: dict) -> int:
                 start,
                 end,
                 code,
+                entry.get("origin"),
+                json.dumps(cross, ensure_ascii=False) if cross is not None else None,
+                zlib.compress(json.dumps(detail, ensure_ascii=False).encode()) if detail is not None else None,
             ),
         )
         conn.commit()
@@ -158,13 +183,18 @@ def record_result(db_path: str, entry: dict) -> int:
 
 
 def _as_dict(row) -> dict:
-    """`history` satırı (SELECT sırası: id … end) → sözlük; JSON sütunları açılır."""
-    return {
+    """`history` satırı (SELECT sırası: id … cross_summary) → sözlük; JSON sütunları açılır."""
+    entry = {
         "id": row[0], "created_at": row[1], "kind": row[2], "strategy": row[3], "target": row[4], "period": row[5],
         "cost_bps": float(row[6]), "assumptions": json.loads(row[7]), "params": json.loads(row[8]),
         "metrics": json.loads(row[9]), "benchmark": json.loads(row[10]),
         "stats": json.loads(row[11]) if row[11] is not None else None, "start": row[12], "end": row[13],
     }
+    if row[14] is not None:  # G-1262: isteğe bağlı alanlar yalnız doluysa döner (kayıt verildiği gibi okunur)
+        entry["origin"] = row[14]
+    if row[15] is not None:
+        entry["cross"] = json.loads(row[15])
+    return entry
 
 
 def list_results(
@@ -183,10 +213,11 @@ def list_results(
         cur = conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='history'")
         if not cur.fetchone():
             return []
+        _add_columns(conn)
 
         sql = """
             SELECT id, created_at, kind, strategy, target, period, cost_bps,
-                   assumptions, params, metrics, benchmark, stats, start, end
+                   assumptions, params, metrics, benchmark, stats, start, end, origin, cross_summary
             FROM history
             WHERE 1=1
         """
@@ -219,10 +250,11 @@ def get_result(db_path: str, id: int) -> dict:
         cur = conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='history'")
         if not cur.fetchone():
             raise KeyError(f"Sonuç bulunamadı: id={id}")
+        _add_columns(conn)
 
         sql = """
             SELECT id, created_at, kind, strategy, target, period, cost_bps,
-                   assumptions, params, metrics, benchmark, stats, start, end, code
+                   assumptions, params, metrics, benchmark, stats, start, end, origin, cross_summary, code
             FROM history
             WHERE id = ?
         """
@@ -230,7 +262,14 @@ def get_result(db_path: str, id: int) -> dict:
         if not row:
             raise KeyError(f"Sonuç bulunamadı: id={id}")
 
-        return {**_as_dict(row), "code": row[14]}
+        return {**_as_dict(row), "code": row[16]}
+
+
+def result_detail(db_path: str, id: int) -> dict | None:
+    """G-1262: kaydın ayrıntısı (eğriler, denetimler); ayrıntı saklanmadan önceki kayıtta None."""
+    with closing(sqlite3.connect(db_path, timeout=30)) as conn:
+        row = conn.execute("SELECT detail FROM history WHERE id = ?", (id,)).fetchone()
+    return json.loads(zlib.decompress(row[0])) if row and row[0] is not None else None
 
 
 def delete_result(db_path: str, id: int) -> None:

@@ -693,6 +693,31 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 #gecmis-tablosu td:first-child { width: 28px; text-align: center; }
 #gecmis-tablosu td.iyi, #karsilastirma-tablosu td.iyi { color: var(--yukari); }
 #gecmis-tablosu td.uyari { color: var(--uyari-yazi); }
+/* G-1262: satırın ayrıntısı; tablo pencereden genişse kutu görünen kısımda kalır */
+#gecmis-tablosu tbody tr.acik { background: var(--kenar); }
+#gecmis-tablosu td.ayrinti-hucresi { width: auto; padding: 0; text-align: left; white-space: normal; cursor: default; }
+#gecmis-tablosu tbody tr.ayrinti-satiri:hover { background: transparent; }
+#gecmis-tablosu tbody tr.ayrinti-satiri:hover > :first-child { box-shadow: none; }
+.gecmis-ayrinti { position: sticky; left: 0; box-sizing: border-box; width: calc(100vw - 48px); max-width: 100%; padding: 12px 14px 18px; display: flex; flex-direction: column; gap: 8px; }
+.gecmis-ayrinti p { margin: 0; }
+.gecmis-ayrinti-bolumleri { columns: 460px 3; column-gap: 28px; }
+.gecmis-ayrinti-bolumleri > :not(.rapor-bolumleri), .gecmis-ayrinti-bolumleri .rapor-bolumu { break-inside: avoid; margin-bottom: 16px; }
+.gecmis-ayrinti .rapor-bolumleri { display: block; }
+.gecmis-ayrinti .rapor-tablo-cercevesi { max-height: 440px; overflow: auto; }
+.gecmis-ayrinti .sinav-tablosu thead th { text-align: left; }
+.gecmis-ayrinti .aday-grafigi { height: 240px; margin-top: 6px; }
+.gecmis-ayrinti .rapor-tablosu td.sinav-nedeni { text-align: left; white-space: normal; }
+.gecmis-ayrinti .rapor-tablosu tr[data-sinav] > :not(.sinav-nedeni) { text-align: left; vertical-align: top; }
+.sinav-gecti { color: var(--yukari); }
+.sinav-kaldi { color: var(--asagi); }
+.sinav-orta { color: var(--uyari-yazi); }
+.sinav-yok { color: var(--soluk); }
+.sinav-ozeti { margin-bottom: 6px; }
+.gecmis-kaynak, .gecmis-bagli li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.gecmis-bagli { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.gonderilen-test { padding: 8px 12px; background: var(--kontrol); border: 1px solid var(--vurgu); border-radius: 6px; font-size: 12px; }
+.gonderilen-test p { margin: 4px 0 0; color: var(--soluk); }
+.gonderilen-baslik { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 /* G-1261: favori listeleri */
 .gecmis-liste-satiri, .gecmis-listeleri { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .gecmis-liste-satiri .dugme { padding: 3px 10px; font-size: 12px; }

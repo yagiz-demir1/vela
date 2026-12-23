@@ -37,6 +37,11 @@ export function sortHistory(rows, sort) {
 /** Parametre araması tek satırdır ve en iyi ayarı değişebilir: aday numarasıyla değil oturumuyla tanınır. */
 export const recordKey = (item) => (item.kind === 'parametre' ? `arama-${item.session_id}` : String(item.id));
 
+/** G-1264: bu sonuçtan gönderilen testin kaynağı. Aramada ayar da yazılır: "en iyi" sonradan değişebilir. */
+export const originOf = (item) => (item.kind === 'parametre' ? `${recordKey(item)}.${item.candidate_id}` : recordKey(item));
+/** Kaynağın listedeki satırının anahtarı. */
+export const originRow = (origin) => origin?.split('.')[0] ?? null;
+
 export function readLists(text) {
   let saved = null;
   try { saved = JSON.parse(text); } catch { /* bozuk kayıt: boş başlanır */ }

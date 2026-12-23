@@ -2,7 +2,8 @@
 
 - `GET /api/history?kind=&strategy=&target=&limit=`: kayıtlar, en yeni önce (kod hariç). Atölye denemeleri de
   (`kind` "atolye" ya da "parametre", kimlik "atolye-<aday>", `session_id`, `candidate_id`) listeye katılır (G-1190).
-- `GET /api/history/{id}`: tek kayıt, kodu dahil.
+- `GET /api/history/{id}`: tek kayıt: kodu, ayrıntısı (`detail`), deflated Sharpe'ı, testteki parametrelerle kodu
+  (`code_used`) ve gördüğü semboller (`seen_symbols`; G-1262, G-1263).
 - `DELETE /api/history/{id}`: siler; sadece kendi sayfamızdan.
 - `POST /api/history/compare` `{"ids": [...]}`: seçilen kayıtlar yan yana, deflated Sharpe ile.
 
@@ -21,11 +22,16 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from vela.research import store as research_store
+from vela.research.param_grid import code_params, with_params
 from vela.results import history
+from vela.ui.watchlists import load_watchlists
+from vela.web.universe import universe
 
 MAX_COMPARE = 20
 log = logging.getLogger(__name__)
-OWN_KINDS = ("tek", "toplu", "tarama")
+OWN_KINDS = ("tek", "toplu", "tarama", "capraz")
+# G-1262: gönderildiği sonuç: "12", "atolye-7" ya da "arama-3.45" (arama oturumu ve gönderilen ayarın adayı; `originOf`)
+ORIGIN_PATTERN = r"^(\d{1,18}|atolye-\d{1,18}|arama-\d{1,18}\.\d{1,18})$"
 WORKSHOP_KINDS = ("atolye", "parametre")  # G-1190: araştırma tablolarından okunan satırlar
 # real_total_return (G-122): enflasyondan arındırılmış getiri; hesaplanamadıysa kayıtta None.
 METRIC_KEYS = ("total_return", "sharpe", "max_drawdown", "trades", "real_total_return")
@@ -38,7 +44,8 @@ class Compare(BaseModel):
 
 def remember(results_db: str, *, kind: str, strategy: str, target: str, period: str, cost_bps: float,
              assumptions: dict, params: dict, metrics: dict, benchmark: dict, start: str, end: str,
-             code: str | None, equity: pd.Series | None = None, risk_free: pd.Series | None = None) -> int | None:
+             code: str | None, equity: pd.Series | None = None, risk_free: pd.Series | None = None,
+             origin: str | None = None, cross: dict | None = None, detail: dict | None = None) -> int | None:
     """Sonucu geçmişe yazar ve kaydın numarasını döndürür; yazılamazsa None (test sonucu yine gösterilir).
 
     `risk_free` verilirse deflated Sharpe'ın istatistikleri faizin üstündeki fazla getiriden hesaplanır (G-120).
@@ -50,10 +57,58 @@ def remember(results_db: str, *, kind: str, strategy: str, target: str, period: 
             "metrics": {key: metrics.get(key) for key in METRIC_KEYS},
             "benchmark": {key: benchmark.get(key) for key in BENCHMARK_KEYS},
             "stats": history.daily_stats(equity, risk_free=risk_free) if equity is not None else None,
-            "start": start, "end": end, "code": code,
+            "start": start, "end": end, "code": code, "origin": origin, "cross": cross, "detail": detail,
         })
     except Exception:  # disk dolu, kilitli dosya vb.: sonuç ekranda kalsın
         return None
+
+
+def code_as_tested(record: dict) -> str | None:
+    """G-1263: kaydın kodu, testte kullanılan parametre değerleriyle (kayıt kodun varsayılanından farklı olabilir)."""
+    code = record["code"]
+    if not code:
+        return code
+    known = code_params(code)
+    changed = {name: value for name, value in record["params"].items()
+               if name in known and isinstance(value, (int, float)) and not isinstance(value, bool) and value != known[name]}
+    return with_params(code, changed) if changed else code
+
+
+def seen_symbols(record: dict) -> list[str]:
+    """G-1263: stratejinin uydurulmuş olabileceği semboller (listede eski üyeler dahil); çapraz test onları saymaz.
+    Çapraz testin kendi listesi bunlara girmez: orada ayar aranmadı, aynı test yinelenebilsin."""
+    detail = record["detail"] or {}
+    earlier = detail.get("discovery") or []
+    if record["kind"] in ("tek", "tarama"):
+        return [record["target"]]
+    if record["kind"] == "capraz":
+        return earlier
+    if detail.get("rows"):  # liste sonradan değişmiş ya da silinmiş olabilir: testteki semboller geçerli
+        return list(dict.fromkeys([*earlier, *(row["symbol"] for row in detail["rows"])]))
+    if not load_watchlists().get(record["target"]):
+        return earlier
+    return list(dict.fromkeys([*earlier, *universe(record["target"]).symbols]))
+
+
+def seen_along(results_db: str, origin: str | None) -> set[str]:
+    """G-1264: gönderilen testin kaynak zincirindeki bütün sonuçların sembolleri. Silinmiş kayıtta zincir biter."""
+    seen, visited = set(), set()
+    while origin and origin not in visited:
+        visited.add(origin)
+        kind, _, number = origin.partition("-")
+        try:
+            if not number:
+                record = {**history.get_result(results_db, int(kind)), "detail": history.result_detail(results_db, int(kind))}
+                seen.update(seen_symbols(record))
+            else:
+                session_id = (int(number.partition(".")[0]) if kind == "arama"
+                              else research_store.get_candidate(results_db, int(number))["session_id"])
+                record = research_store.get_session(results_db, session_id)
+                seen.update(record["universe"], record["former"] or [])
+        except KeyError:
+            break
+        origin = record.get("origin")
+    return seen
 
 
 def _compress_quietly(results_db: str) -> None:
@@ -73,7 +128,7 @@ def register_history_routes(app: FastAPI, *, results_db: str, check_own_page: Ca
     threading.Thread(target=_compress_quietly, args=(str(results_db),), daemon=True).start()
 
     @app.get("/api/history")
-    def history_list(kind: Literal["tek", "toplu", "tarama", "atolye", "parametre"] | None = None,
+    def history_list(kind: Literal["tek", "toplu", "tarama", "capraz", "atolye", "parametre"] | None = None,
                      strategy: str | None = None, target: str | None = None,
                      limit: int = Query(default=20000, ge=1, le=20000)) -> list[dict]:
         """`history` tablosu ile atölye denemeleri (G-1190) tek listede, en yeni önce; `limit` her kaynağa ayrı uygulanır.
@@ -114,9 +169,12 @@ def register_history_routes(app: FastAPI, *, results_db: str, check_own_page: Ca
     @app.get("/api/history/{result_id}")
     def history_get(result_id: int) -> dict:
         try:
-            return history.get_result(results_db, result_id)
+            record = {**history.get_result(results_db, result_id), "detail": history.result_detail(results_db, result_id)}
         except KeyError:
             raise HTTPException(404, f"Kayıt bulunamadı: {result_id}") from None
+        row = history.comparison(results_db, [result_id])[0]
+        return {**record, "deflated_sharpe": row["deflated_sharpe"], "n_trials": row["n_trials"],
+                "code_used": code_as_tested(record), "seen_symbols": seen_symbols(record)}
 
     @app.delete("/api/history/{result_id}")
     def history_delete(request: Request, result_id: int) -> dict:

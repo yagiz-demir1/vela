@@ -1,5 +1,6 @@
 // Sonuç geçmişi sayfası (G-117): her test (tek sembol, toplu, tarama) kendiliğinden kaydedilir.
 // Burada listelenir; seçilenler yan yana (deflated Sharpe ile) karşılaştırılır; kayıt silinir; kodu editöre açılır.
+// G-1262: satıra basınca ayrıntısı altında açılır (history-detail.js).
 
 import { fetchHistory, fetchHistoryItem, fetchHistoryStorage, deleteHistoryItem, compareHistory } from './api.js';
 import { percent, decimal, tone, isoDay } from './format.js';
@@ -9,11 +10,12 @@ import { assumptionsLabel } from './assumptions.js';
 import { riskLabel } from './risk.js';
 import { formatMoment } from './clock.js';
 import { openResearchCandidate } from './research.js';
+import { historyDetail } from './history-detail.js';
 import { nextSort, recordKey, sortHistory } from './history-lists.js';
-import { activeList, forgetRecord, renderFavoriteBar, setupFavorites, starButton } from './history-favorites.js';
+import { activeList, forgetRecord, renderFavoriteBar, setupFavorites, showEverything, starButton } from './history-favorites.js';
 
-const KINDS = { tek: 'Tek sembol', toplu: 'Toplu test', tarama: 'Tarama (en iyi)', atolye: 'Atölye', parametre: 'Parametre arama (en iyi)' };
-/** G-1190: atölye denemesi araştırma tablolarından okunur; karşılaştırmaya ve silmeye girmez, raporu atölyede açılır. */
+const KINDS = { tek: 'Tek sembol', toplu: 'Toplu test', tarama: 'Tarama (en iyi)', capraz: 'Çapraz test', atolye: 'Atölye', parametre: 'Parametre arama (en iyi)' };
+/** G-1190: atölye denemesi araştırma tablolarından okunur; karşılaştırmaya ve silmeye girmez. */
 const fromWorkshop = (item) => item.kind === 'atolye' || item.kind === 'parametre';
 const PERIODS = { gelistirme: 'Geliştirme', final: 'Final' };
 const MAX_COMPARE = 20;
@@ -21,7 +23,7 @@ const DSR_GOOD = 0.95;
 const DATE_TIME = { dateStyle: 'short', timeStyle: 'short' }; // 10.12: Ayarlar → Saat
 
 const COLUMNS = 14;
-const page = { rows: [], selected: new Set(), sort: null };
+const page = { rows: [], selected: new Set(), sort: null, open: null }; // open: { key, row, chart }, ayrıntısı açık satır
 /** G-1200: zayıf atölye denemesi (umut vermeyen) kutu işaretlenmedikçe listelenmez. */
 const hiddenWeak = (item) => fromWorkshop(item) && !item.promising && !$('gecmis-zayiflar').checked;
 
@@ -75,9 +77,71 @@ function actionButton(text, action, onClick) {
   return button;
 }
 
+const chosen = (item) => page.selected.has(item.id);
+
+function selectBox(row, item) {
+  const box = element('input');
+  box.type = 'checkbox';
+  box.checked = chosen(item);
+  box.setAttribute('aria-label', `${item.strategy} kaydını seç`);
+  box.addEventListener('change', () => {
+    if (box.checked) page.selected.add(item.id);
+    else page.selected.delete(item.id);
+    row.classList.toggle('secili', box.checked);
+    updateCompareButton();
+  });
+  return box;
+}
+
+function ownActions(item) {
+  return [
+    actionButton('Kodu aç', 'ac', () => openCode(item.id)),
+    actionButton('Sil', 'sil', async (button) => {
+      if (!confirmFirst(button, 'Emin misin?')) return;
+      try {
+        await deleteHistoryItem(item.id);
+        page.selected.delete(item.id);
+        forgetRecord(item);
+      } catch (error) {
+        setStatus(error.message, 'hata');
+      }
+      load();
+    }),
+  ];
+}
+
+function recordRow(item) {
+  const row = element('tr', 'tiklanir');
+  const key = recordKey(item);
+  row.dataset.kayit = key;
+  const pick = element('td');
+  const actions = element('td', 'islem-hucresi');
+  const toggle = actionButton('Ayrıntı', 'ayrinti', () => toggleDetail(key));
+  toggle.setAttribute('aria-expanded', String(page.open?.key === key));
+  actions.append(toggle);
+  if (fromWorkshop(item)) {
+    row.dataset.aday = String(item.candidate_id);
+    pick.className = item.promising ? 'iyi' : 'soluk-not';
+    pick.textContent = item.promising ? 'Umut veren' : 'Zayıf';
+    actions.append(actionButton('Raporu aç', 'rapor', () => openResearchCandidate(item.session_id, item.candidate_id)));
+  } else {
+    row.dataset.id = String(item.id);
+    row.classList.toggle('secili', chosen(item));
+    pick.addEventListener('click', (event) => event.stopPropagation()); // kutunun çevresine basmak ayrıntı açmaz
+    pick.append(selectBox(row, item));
+    actions.append(...ownActions(item));
+  }
+  row.classList.toggle('acik', page.open?.key === key);
+  row.title = 'Ayrıntısını burada aç ya da kapat';
+  row.addEventListener('click', () => toggleDetail(key));
+  row.append(pick, ...valueCells(item), actions);
+  return row;
+}
+
 function renderRows() {
   const body = $('gecmis-tablosu').querySelector('tbody');
   const shown = visibleRows();
+  if (page.open && !shown.some((item) => recordKey(item) === page.open.key)) closeDetail();
   if (shown.length === 0) {
     let text = 'Listelenecek kayıt yok: bütün denemeler zayıf. Görmek için "Zayıfları göster"i işaretle.';
     if (page.rows.length === 0) text = 'Henüz kayıt yok. Strateji panelinde bir test yapınca burada görünür.';
@@ -85,45 +149,77 @@ function renderRows() {
     body.replaceChildren(messageRow(text, COLUMNS));
     return;
   }
-  body.replaceChildren(...shown.map((item) => {
-    const row = element('tr');
-    row.dataset.kayit = recordKey(item);
-    if (fromWorkshop(item)) return workshopRow(row, item);
-    row.dataset.id = String(item.id);
-    row.classList.toggle('secili', page.selected.has(item.id));
-    const box = element('input');
-    box.type = 'checkbox';
-    box.checked = page.selected.has(item.id);
-    box.setAttribute('aria-label', `${item.strategy} kaydını seç`);
-    const toggle = () => {
-      if (page.selected.has(item.id)) page.selected.delete(item.id);
-      else page.selected.add(item.id);
-      box.checked = page.selected.has(item.id);
-      row.classList.toggle('secili', box.checked);
-      updateCompareButton();
-    };
-    box.addEventListener('click', (event) => { event.stopPropagation(); toggle(); });
-    row.addEventListener('click', toggle); // satırın her yeri seçer
-    const pick = element('td');
-    pick.append(box);
-    const actions = element('td', 'islem-hucresi');
-    actions.append(
-      actionButton('Kodu aç', 'ac', () => openCode(item.id)),
-      actionButton('Sil', 'sil', async (button) => {
-        if (!confirmFirst(button, 'Emin misin?')) return;
-        try {
-          await deleteHistoryItem(item.id);
-          page.selected.delete(item.id);
-          forgetRecord(item);
-        } catch (error) {
-          setStatus(error.message, 'hata');
-        }
-        load();
-      }),
-    );
-    row.append(pick, ...valueCells(item), actions);
-    return row;
-  }));
+  body.replaceChildren(...shown.flatMap((item) => (page.open?.key === recordKey(item)
+    ? [recordRow(item), page.open.row] : [recordRow(item)])));
+}
+
+// --- Satırın ayrıntısı (G-1262) ----------------------------------------------------
+
+function closeDetail() {
+  page.open?.chart?.remove();
+  page.open = null;
+}
+
+function toggleDetail(key) {
+  const same = page.open?.key === key;
+  closeDetail();
+  if (same) renderRows();
+  else openDetail(key);
+}
+
+/** Kaydın kısa adı: tür, strateji ve hedef (bağlı testlerin listesinde). */
+function describe(item) {
+  const name = element('strong', '', item.strategy);
+  const target = element('span', '', item.target);
+  for (const node of [name, target]) node.translate = false;
+  return [element('span', 'soluk-not', KINDS[item.kind] ?? item.kind), name, target,
+    element('span', '', `Sharpe ${decimal(item.metrics.sharpe)}, al-tut ${decimal(item.benchmark.sharpe)}`)];
+}
+
+/** Bağlı kayda geçiş: açık favori listesinde ya da zayıf olduğu için gizliyse önce görünür yapılır. */
+function openLinked(key) {
+  const item = page.rows.find((row) => recordKey(row) === key);
+  if (!item) return;
+  if (!visibleRows().includes(item)) {
+    showEverything();
+    if (hiddenWeak(item)) $('gecmis-zayiflar').checked = true;
+  }
+  closeDetail();
+  refresh();
+  openDetail(key);
+}
+
+async function openDetail(key) {
+  const item = page.rows.find((row) => recordKey(row) === key);
+  if (!item) return;
+  const cell = element('td', 'ayrinti-hucresi');
+  cell.colSpan = COLUMNS;
+  cell.append(element('p', 'soluk-not', 'Yükleniyor…'));
+  const row = element('tr', 'ayrinti-satiri');
+  row.append(cell);
+  const mine = { key, row, chart: null };
+  page.open = mine;
+  renderRows();
+  $('gecmis-tablosu').querySelector(`tr[data-kayit="${key}"]`)?.scrollIntoView({ block: 'nearest' });
+  try {
+    const { node, draw } = await historyDetail(item, page.rows, { describe, open: openLinked });
+    if (page.open !== mine) return; // bu arada başka satır açıldı
+    cell.replaceChildren(node);
+    mine.chart = draw?.() ?? null;
+  } catch (error) {
+    if (page.open === mine) cell.replaceChildren(element('p', 'uyari-kutusu', error.message));
+  }
+}
+
+/** G-1264: başka sonuçtan gönderilen testin adının önünde "↳". */
+function strategyCell(item) {
+  const cell = element('td', 'sol', item.strategy);
+  if (item.origin) {
+    const mark = element('span', 'soluk-not', '↳ ');
+    mark.title = 'Bu listedeki başka bir sonuçtan gönderildi';
+    cell.prepend(mark);
+  }
+  return cell;
 }
 
 function valueCells(item) {
@@ -134,7 +230,7 @@ function valueCells(item) {
     star,
     element('td', '', formatMoment(new Date(item.created_at), DATE_TIME)),
     element('td', '', item.count > 1 ? `${kind} · ${item.count} ayar` : kind),
-    element('td', 'sol', item.strategy),
+    strategyCell(item),
     element('td', 'sol', item.target),
     element('td', item.period === 'final' ? 'uyari' : '', PERIODS[item.period] ?? item.period),
     element('td', tone(item.metrics.total_return), percent(item.metrics.total_return, true)),
@@ -146,18 +242,6 @@ function valueCells(item) {
   ];
 }
 
-function workshopRow(row, item) {
-  const open = () => openResearchCandidate(item.session_id, item.candidate_id);
-  row.dataset.aday = String(item.candidate_id);
-  row.title = 'Raporu Strateji atölyesinde aç';
-  row.addEventListener('click', open);
-  const actions = element('td', 'islem-hucresi');
-  actions.append(actionButton('Raporu aç', 'rapor', open));
-  const mark = element('td', item.promising ? 'iyi' : 'soluk-not', item.promising ? 'Umut veren' : 'Zayıf');
-  row.append(mark, ...valueCells(item), actions);
-  return row;
-}
-
 async function load() {
   try {
     page.rows = await fetchHistory();
@@ -165,7 +249,10 @@ async function load() {
     setStatus(`Geçmiş okunamadı: ${error.message}`, 'hata');
     return;
   }
+  const key = page.open?.key;
+  closeDetail();
   refresh();
+  if (visibleRows().some((item) => recordKey(item) === key)) openDetail(key); // bu arada yapılan testler de görünsün
 }
 
 /** Liste, sıralama ya da kayıtlar değişince: görünmeyen satırın seçimi kalkar (gizli kayıt karşılaştırmaya girmesin). */
@@ -186,7 +273,7 @@ function showStatus() {
   }
   const workshop = page.rows.filter(fromWorkshop).length;
   const hidden = page.rows.filter(hiddenWeak).length;
-  setStatus(page.rows.length ? `${page.rows.length - hidden} kayıt${workshop ? ` (${workshop} atölye denemesinden ${hidden} zayıf gizli)` : ''}. Karşılaştırmak için en az iki satır seç.` : '');
+  setStatus(page.rows.length ? `${page.rows.length - hidden} kayıt${workshop ? ` (${workshop} atölye denemesinden ${hidden} zayıf gizli)` : ''}. Karşılaştırmak için en az iki kutu işaretle.` : '');
 }
 
 function setupSorting() {

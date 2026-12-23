@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-  addList, dropRecord, listError, nextSort, readLists, recordKey, removeList, renameList, sortHistory, toggleRecord,
+  addList, dropRecord, listError, nextSort, originOf, originRow, readLists, recordKey, removeList, renameList, sortHistory, toggleRecord,
 } from '../../src/vela/web/static/js/history-lists.js';
 
 const row = (id, created, total, extra = {}) => ({
@@ -57,4 +57,12 @@ test('listError: boş ve aynı ad kabul edilmez', () => {
   const lists = addList(readLists(null), 'DAX');
   assert.ok(listError(' ', lists) && listError('DAX', lists) && listError('Favoriler', lists));
   assert.equal(listError('NASDAQ', lists), null);
+});
+
+test('originOf: aramadan gönderilen testin kaynağında ayar da durur, satırı aynı kalır (G-1264)', () => {
+  const search = { kind: 'parametre', id: 'atolye-45', session_id: 3, candidate_id: 45 };
+  assert.equal(originOf(search), 'arama-3.45');
+  assert.equal(originRow(originOf(search)), recordKey(search));
+  assert.equal(originRow(originOf({ kind: 'tek', id: 12 })), '12');
+  assert.equal(originRow(null), null);
 });
