@@ -21,6 +21,10 @@ from vela.web.assumptions import Assumptions, measure_currency, measure_per_unit
 
 MARKET_INDEX = {"BIST": "XU100.IS", "NASDAQ": "^GSPC", "NYSE": "^GSPC", "XETRA": "^GDAXI", "LSE": "^FTSE",
                 "TSE": "^N225"}
+# G-805: hazır listenin endeksi (veri kaynağında olanlar). "Endeksin kendisi" seçilince sadece bu sembol test edilir;
+# al-tut da endeksi alıp tutmak olur. S&P 100'ün endeksi (^OEX) sembol listesinde yok.
+LIST_INDEX = {"BIST30": "XU030.IS", "BIST100": "XU100.IS", "DAX40": "^GDAXI", "MDAX": "^MDAXI", "NASDAQ100": "^NDX",
+              "SP500": "^GSPC", "FTSE100": "^FTSE", "N225": "^N225"}
 HOLD_LABEL = "Al-tut"
 CASH_LABEL = "Mevduat (politika faizi)"
 
@@ -31,6 +35,12 @@ def market_index(symbol: str) -> str | None:
         return MARKET_INDEX.get(get_symbol(symbol)["exchange"])
     except KeyError:
         return None
+
+
+def list_index(universe: str, sample: str) -> str | None:
+    """Listenin kendi endeksi (NASDAQ 100 → ^NDX); hazır endeks listesi değilse örnek sembolün piyasasının ana endeksi.
+    G-1170: faktör testi NASDAQ 100'ü ^GSPC ile karşılaştırıyordu."""
+    return LIST_INDEX.get(universe) or market_index(sample)
 
 
 def benchmark_equity(close: pd.Series, symbol: str, assumptions: Assumptions, kind: str, cost_bps: float,

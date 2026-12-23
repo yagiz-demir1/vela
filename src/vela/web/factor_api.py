@@ -48,7 +48,7 @@ from vela.metrics import finite_or_none
 from vela.research.evaluate import weekly_points
 from vela.results.db import count_trials, log_trial
 from vela.web.assumptions import Assumptions, cost_note, measured, portfolio_cost
-from vela.web.benchmarks import market_index
+from vela.web.benchmarks import list_index, market_index
 from vela.web.portfolio_measure import measured_frame, period_cash, period_inflation, portfolio_currencies, summary_metrics
 from vela.web.real_returns import real_return
 from vela.web.universe import load_development, read_frame, survivorship_text, universe
@@ -417,7 +417,7 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
             parts[key] = {"metrics": summary_metrics(result["equity"], sharpe_base),
                           "turnover": float(np.mean(turnover)) / 2 if turnover else 0.0,  # tek yön, dengeleme başına
                           "curve": weekly_points(result["equity"])}
-        bench = _index_curve(window, measured_frames, body.assumptions, read_daily, sharpe_base, notes)
+        bench = _index_curve(window, measured_frames, body.assumptions, read_daily, sharpe_base, notes, body.universe)
         if bench is not None:
             parts["index"] = bench
 
@@ -488,22 +488,31 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
 
 
 def _index_curve(window: pd.DataFrame, measured_frames: dict, assumptions: Assumptions,
-                 read_daily: Callable[[str], pd.DataFrame], sharpe_base, notes: list[str]) -> dict | None:
-    """Listenin piyasasının ana endeksi (al-tut, maliyetsiz), aynı günlerde ve aynı ölçüm parasında; yoksa None."""
+                 read_daily: Callable[[str], pd.DataFrame], sharpe_base, notes: list[str],
+                 universe_name: str = "") -> dict | None:
+    """Listenin endeksi, yoksa piyasasının ana endeksi (al-tut, maliyetsiz), aynı günlerde ve aynı ölçüm parasında."""
     sample = portfolio_currencies(measured_frames, assumptions)[2]
-    symbol = market_index(sample)
-    if symbol is None:
+    # Listenin kendi endeksi okunamaz ya da geç başlarsa piyasanın ana endeksine dönülür (G-1170 öncesindeki kıyas).
+    candidates = list(dict.fromkeys(s for s in (list_index(universe_name, sample), market_index(sample)) if s))
+    close, symbol, failed = None, None, []
+    for symbol in candidates:
+        try:
+            frame = read_daily(symbol)
+            frame = frame[frame.index <= window.index[-1]]
+            series = measured(frame, symbol, assumptions, read_daily).close
+        except Exception as exc:
+            failed.append(f"Endeks ({symbol}) karşılaştırması yapılamadı: {getattr(exc, 'detail', None) or exc}")
+            continue
+        series = series.reindex(series.index.union(window.index)).ffill().reindex(window.index)
+        if series.isna().iloc[0]:
+            failed.append(f"Endeks ({symbol}) verisi test başlangıcını kapsamıyor; karşılaştırılmadı.")
+            continue
+        close = series
+        break
+    notes.extend(failed)
+    if close is None:
         return None
-    try:
-        frame = read_daily(symbol)
-        frame = frame[frame.index <= window.index[-1]]
-        close = measured(frame, symbol, assumptions, read_daily).close
-    except Exception as exc:
-        notes.append(f"Endeks ({symbol}) karşılaştırması yapılamadı: {getattr(exc, 'detail', None) or exc}")
-        return None
-    close = close.reindex(close.index.union(window.index)).ffill().reindex(window.index)
-    if close.isna().iloc[0]:
-        notes.append(f"Endeks ({symbol}) verisi test başlangıcını kapsamıyor; karşılaştırılmadı.")
-        return None
+    if failed:
+        notes.append(f"Karşılaştırma {symbol} ile yapıldı.")
     equity = close / close.iloc[0]
     return {"symbol": symbol, "metrics": summary_metrics(equity, sharpe_base), "curve": weekly_points(equity)}

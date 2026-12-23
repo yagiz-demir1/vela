@@ -9,6 +9,7 @@ Kayıt = (tür, anahtar) → değer:
 | cizim | sembol (`AAPL`, `AAPL@EUR`)    | `cizimler.json`            |
 | alarm | alarmın `uid`si                | `alarmlar.json`            |
 | gosterge | dosya adı (`yumusak-rsi`)   | `gostergeler/<ad>.py`      |
+| strateji | dosya adı (`ortalama-ustu`) | `stratejiler/<ad>.py`      |
 
 Kurallar:
 - Program hep kendi dosyalarını okur ve yazar; onları yazan kod eşitlemeyi bilmez. Değişen kayıt, dosyanın şimdiki hâli
@@ -39,7 +40,7 @@ from typing import Any, Callable
 
 from vela.data.atomic import atomic_write_text
 from vela.data.deletions import deleted_keys, update_deleted
-from vela.ui import alarms, drawings, saved_indicators, watchlists
+from vela.ui import alarms, drawings, saved_indicators, saved_strategies, watchlists
 from vela.web import ui_settings_api as settings
 
 DEFAULT_PATH = Path("veri") / "esitleme.json"
@@ -80,10 +81,12 @@ class RemoteRecord:
 
 @dataclass(frozen=True)
 class Pending:
-    """`changes`: gönderilecekler; `too_large`: sınırı aşanlar; `lost`: silinmeden yok olanlar (buluttan geri istenir)."""
+    """`changes`: gönderilecekler; `too_large`: sınırı aşanlar; `unusable`: başka bilgisayarın
+    kabul etmeyeceği kod; `lost`: silinmeden yok olanlar (buluttan geri istenir)."""
 
     changes: list[Change]
     too_large: list[tuple[str, str]]
+    unusable: list[tuple[str, str]]
     lost: list[tuple[str, str]]
 
 
@@ -98,6 +101,16 @@ class _Store:
     # Programın kendiliğinden yaptığı değişikliği geri alır: yalnız o değiştiyse başka yerdeki silme geçerlidir.
     undo_automatic: Callable[[Any], Any] | None = None
     confirm: Callable[[Any], str] | None = None  # gelen kod onay bekler; işlev onay ekranındaki adı verir
+
+
+def _usable(store: _Store, key: str, value: Any) -> bool:
+    """Kod gönderilebilir mi: elle kopyalanmış, adsız ya da izin verilmeyen kodu öbür bilgisayar sessizce geri çevirirdi."""
+    if store.confirm:
+        try:
+            store.check(key, value)
+        except (ValueError, TypeError):
+            return False
+    return True
 
 
 def _read_json(path: Path) -> dict[str, Any] | None:
@@ -144,6 +157,8 @@ STORES = {
                     undo_automatic=alarms.before_ringing),
     "gosterge": _Store(saved_indicators.LOCK, saved_indicators.check_synced, saved_indicators.read_synced,
                        saved_indicators.store_synced, confirm=lambda value: saved_indicators.read_header(value["kod"])["name"]),
+    "strateji": _Store(saved_strategies.LOCK, saved_strategies.check_synced, saved_strategies.read_synced,
+                       saved_strategies.store_synced, confirm=lambda value: saved_strategies.strategy_name(value["kod"])),
 }
 
 
@@ -237,6 +252,7 @@ def local_counts() -> dict[str, int]:
 
 def clear_local() -> list[tuple[str, str]]:
     """Eşitlenebilir yerel kayıtları kaldırır (yerlerine hesaptakiler gelecek); silme sayılmaz. Önce yedek alınır.
+    Gönderilemeyen kod kalır: hesaptan geri gelemezdi.
     Dosyalardan biri bozuksa ValueError; hiçbiri değişmez. Döner: kaldırılan (tür, anahtar) kayıtları."""
     removed = []
     for store in STORES.values():
@@ -246,11 +262,12 @@ def clear_local() -> list[tuple[str, str]]:
         with store.lock:
             data = store.read()
             if data:
-                removed += [(kind, key) for key in data if store.synced(key)]
+                gone = {key for key, value in data.items() if store.synced(key) and _usable(store, key, value)}
+                removed += [(kind, key) for key in data if key in gone]
                 if store.clear:
                     store.clear()
                 else:
-                    store.write({key: value for key, value in data.items() if not store.synced(key)})
+                    store.write({key: value for key, value in data.items() if key not in gone})
     return removed
 
 
@@ -279,7 +296,7 @@ def _digest(value: Any) -> str:
 
 def pending_changes() -> Pending:
     """Son eşitlemeden beri bu bilgisayarda değişen kayıtlar."""
-    result = Pending([], [], [])
+    result = Pending([], [], [], [])
     with _LOCK:
         state = _read_state()
         waiting = {(row[0], row[1]) for row in state["bekleyen"]}
@@ -299,6 +316,8 @@ def pending_changes() -> Pending:
                     continue
                 if len(record_text(value).encode("utf-8", "surrogatepass")) > MAX_RECORD_BYTES:
                     result.too_large.append((kind, key))
+                elif not _usable(store, key, value):
+                    result.unusable.append((kind, key))
                 else:
                     result.changes.append(Change(kind, key, value, False, version))
             for key, (digest, version) in sorted(known.items()):

@@ -356,10 +356,22 @@ def _old_sec(symbol: str, item: dict[str, Any] | None) -> bool:
             and (item or {}).get("sec_version", 1) != sec_financials.RECORDS_VERSION)
 
 
+SHARE_RULE = 1  # sigorta biçimine pay sayısı kalemi eklendi (G-1174)
+
+
+def _no_shares(symbol: str, item: dict[str, Any] | None) -> bool:
+    """BIST'te uzun geçmişli kayıtta hiç pay sayısı yok mu (G-1174). Sigorta biçiminde pay sayısı kalemi sonradan eklendi;
+    böyle kayıt eksik sayılır ki eski yıllar da pay sayısıyla baştan insin (22.12 dosyasında yalnız ANHYT, ANSGR, TURSG)."""
+    if not symbol.upper().endswith(".IS") or not _has_long(symbol, item) or (item or {}).get("share_rule") == SHARE_RULE:
+        return False  # bu kuralla bir kez baştan indi: kaynakta gerçekten yoksa her gece yeniden denenmez
+    return not any((record.get("values") or {}).get("shares") for record in (item or {}).get("records", []))
+
+
 def complete(symbol: str, item: dict[str, Any] | None) -> bool:
     """Uzun geçmiş alındı mı. Yahoo kaydı, uzun kaynak yokken "full" yazılmış olsa da o kaynak açılınca (SEC iletişim
     bilgisi sonradan eklendi, G-942) eksik sayılır; kaynakta şirketin tablosu yoksa (`no_long`) sayılmaz."""
     return (bool(item and item.get("full")) and item.get("rows", 1) == ROWS_VERSION and not _old_sec(symbol, item)
+            and not _no_shares(symbol, item)
             and (_has_long(symbol, item) or bool(item.get("no_long")) or not _long_capable(symbol)))
 
 
@@ -550,6 +562,7 @@ def _load(symbol: str, cache_dir: Path, source: Callable | None, max_age_days: f
               "updated": datetime.now().isoformat(timespec="seconds"), "full": full or long_done,
               "rows": cached.get("rows", 1) if waiting else ROWS_VERSION, "rows_waiting": waiting,
               "long": is_long or had_long, "no_long": no_long,
+              "share_rule": SHARE_RULE if full else (cached or {}).get("share_rule"),
               "sec_version": raw.get("sec_version", 1) if is_long else (cached or {}).get("sec_version", 1),
               "currency": {"price": info.get("currency"), "financial": info.get("financialCurrency")}}
     cache_dir.mkdir(parents=True, exist_ok=True)

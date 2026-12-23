@@ -385,6 +385,18 @@ def store_synced(records: dict[str, Any]) -> None:
     _write_store(data)
 
 
+def strategies_arrived(files: set[str]) -> None:
+    """Kodu şimdi gelen stratejilerin alarmları, kod burada yokken bakılamayan günler için çalmaz."""
+    with LOCK:
+        data = _read_store(change=True)
+        yesterday = (date.today() - timedelta(days=1)).isoformat()
+        late = [alarm for alarm in data["alarms"] if alarm.get("strategy") in files and (alarm.get("last_checked") or "") < yesterday]
+        for alarm in late:
+            alarm["last_checked"] = yesterday
+        if late:
+            _write_store(data)
+
+
 def clear_synced() -> None:
     """Kullanıcının alarmlarını ve tetiklenmelerini kaldırır: yerlerine başka birinin hesabındakiler gelebilir."""
     data = _read_store(change=True)

@@ -8,10 +8,16 @@ SECOND = ('@strateji(ad="Dip alımı", parametreler={"n": 14})\ndef d(f, g, p):\
 
 
 def clear_history(app):
-    """Sunucu bütün tarayıcı testlerinde ortak: önceki testlerin kayıtları silinir."""
+    """Sunucu bütün tarayıcı testlerinde ortak: önceki testlerin kayıtları silinir. Atölye denemeleri (G-1190)
+    silinemez; başka testlerden kalanlar bu sayfanın listesinden ayıklanır (onların kendi testi aşağıda)."""
+    def without_workshop(route):
+        rows = route.fetch().json()
+        route.fulfill(json=[row for row in rows if row["kind"] not in ("atolye", "parametre")])
+
+    app.page.route("**/api/history", without_workshop)
     app.page.evaluate("""async () => {
       const rows = await (await fetch('/api/history?limit=1000')).json();
-      for (const row of rows) await fetch(`/api/history/${row.id}`, { method: 'DELETE' });
+      for (const row of rows) if (Number.isInteger(row.id)) await fetch(`/api/history/${row.id}`, { method: 'DELETE' });
     }""")
 
 
@@ -85,3 +91,30 @@ def test_open_code_and_delete(app):
     app.page.go_back()  # geri tuşu grafiğe döner (G-106)
     app.page.wait_for_selector("#gecmis", state="hidden")
     assert app.problems == []
+
+
+def test_workshop_trial_is_listed_and_opens_its_report(app):
+    """G-1190: atölye denemesi geçmişte görünür; satıra basınca o adayın raporu Strateji fikirlerinde açılır."""
+    app.open()
+    made = app.page.evaluate("""async () => {
+      const body = { request: '', universe: 'BIST30', budget: 1, cost_bps: 10, source: 'kendi',
+        code: document.getElementById('strateji-kodu').value };
+      const started = await (await fetch('/api/research/start', { method: 'POST',
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
+      for (let i = 0; i < 300; i += 1) {
+        const rows = await (await fetch('/api/history?kind=atolye')).json();
+        const mine = rows.find((row) => row.session_id === started.session_id);
+        if (mine) return mine;
+        await new Promise((done) => setTimeout(done, 200));
+      }
+      return null;
+    }""")
+    assert made, "Atölye denemesi geçmiş listesine gelmedi"
+    app.open_workshop("gecmis")
+    row = f"#gecmis-tablosu tbody tr[data-aday='{made['candidate_id']}']"
+    app.page.wait_for_selector(row)
+    assert "Atölye" in app.page.inner_text(row) and app.page.locator(f"{row} input[type=checkbox]").count() == 0
+    app.page.click(f"{row} button[data-islem=rapor]")
+    app.page.wait_for_selector("#arastirma", state="visible")
+    app._wait("(id) => document.querySelector(`#aday-tablosu tr[data-aday='${id}']`)?.classList.contains('secili')",
+              made["candidate_id"], 15_000, "Adayın raporu açılmadı")

@@ -2,9 +2,10 @@
 
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from vela.data.atomic import atomic_write_text
+from vela.strategies.sandbox import check_code
 
 MAX_CODE = 50_000
 FILE_NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}\Z")  # \Z: sondaki satır sonu da kabul edilmez
@@ -42,10 +43,15 @@ def write_folder(folder: Path, records: dict[str, Any]) -> None:
         (folder / f"{name}.py").unlink(missing_ok=True)
 
 
-def check_record(name: str, value: Any) -> str:
-    """Buluttan gelen kaydın kodu; biçimi yanlışsa ValueError. Kodun içeriğine bakılmaz."""
+def check_record(name: str, value: Any, read_header: Callable[[str], Any]) -> dict[str, Any]:
+    """Buluttan gelen kayıt; biçimi yanlışsa, kod kum havuzunun kurallarına uymuyorsa ya da başlığı okunamıyorsa ValueError."""
     if not FILE_NAME.match(name) or not isinstance(value, dict) or value.keys() != {"kod"} or not isinstance(value["kod"], str):
         raise ValueError(f"Geçersiz kod kaydı: {name!r}")
     if len(value["kod"]) > MAX_CODE:
         raise ValueError(f"Kod en fazla {MAX_CODE} karakter olabilir.")
-    return value["kod"]
+    try:
+        check_code(value["kod"])
+        read_header(value["kod"])
+    except (RecursionError, MemoryError, OverflowError) as exc:  # aşırı iç içe kod: bütün eşitlemeyi durdurmasın
+        raise ValueError(f"Kod okunamadı: {name}") from exc
+    return value
