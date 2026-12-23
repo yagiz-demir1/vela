@@ -1068,7 +1068,7 @@
       <label class="takvim-suzgec"><input type="checkbox" id="haber-arsivi-onemli"> Sadece önemli</label>
       <label class="takvim-suzgec" id="haber-arsivi-genis-etiket" title="Sadece olayını en az bu kadar farklı kuruluşun yazdığı başlıklar (önem kuralı); modelin önemli işaretinden ayrıdır"><input type="checkbox" id="haber-arsivi-genis"> <span>En az 3 kuruluş</span></label>
       <span class="bosluk"></span>
-      <button type="button" id="haber-arsivi-guncelle" class="dugme" title="Veri paketini şimdi eşitle (arşiv gizli depoda 4 saatte bir büyür; sadece değişen dosyalar iner)">Arşivi güncelle</button>
+      <button type="button" id="haber-arsivi-guncelle" class="dugme yalniz-masaustu" title="Veri paketini şimdi eşitle (arşiv gizli depoda 4 saatte bir büyür; sadece değişen dosyalar iner)">Arşivi güncelle</button>
     </div>
     <p class="soluk-not">Dünya ve Türkiye haber sitelerinden ve resmi kurumlardan toplanan başlıklar; her başlık bir kez sınıflanır (olay türü, bölge, önemli mi). En yeni üstte, her başlık kendi satırında; aynı olayın başlıkları şimdilik gruplanmaz ve satırın içi açılmaz. Başlığa tıklayınca kaynağı tarayıcıda açılır.</p>
     <div id="haber-arsivi-saglik" class="uyari-kutusu arsiv-saglik" role="note" hidden>
@@ -1359,7 +1359,8 @@
         <p class="soluk-not">Giriş yapılan hesap: <strong id="hesap-kim" translate="no"></strong></p>
         <p id="hesap-onay" class="nd-uyari" hidden><span>Hesabın onay bekliyor. Ayarların, listelerin, çizimlerin, alarmların, göstergelerin ve stratejilerin şimdiden eşitlenir; veri paketi ve haber arşivi onaydan sonra iner. Onay için bu kodu programı sana veren kişiye gönder:</span> <strong id="hesap-kod" translate="no"></strong></p>
         <div id="hesap-soru" hidden>
-          <p class="nd-uyari">Hem bu bilgisayarda hem hesabında kayıtlı veri var. Hangisi kalsın? İki seçenekte de önce bu bilgisayardaki verinin yedeği alınır.</p>
+          <p class="nd-uyari yalniz-masaustu">Hem bu bilgisayarda hem hesabında kayıtlı veri var. Hangisi kalsın? İki seçenekte de önce bu bilgisayardaki verinin yedeği alınır.</p>
+          <p class="nd-uyari yalniz-site">Hem sitede hem hesabında kayıtlı veri var. Hangisi kalsın? İki seçenekte de önce sitedeki verinin yedeği alınır; yedeği programı yöneten kişi geri yükleyebilir.</p>
           <p id="hesap-soru-baska" class="nd-uyari" hidden>Bu bilgisayardaki veri başka bir hesaba bağlıydı. Sana ait değilse "Hesaptakini al"ı seç.</p>
           <p id="hesap-soru-burada" class="soluk-not"></p>
           <p id="hesap-soru-hesapta" class="soluk-not"></p>

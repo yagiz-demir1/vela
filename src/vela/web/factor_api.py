@@ -37,6 +37,7 @@ from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
 import vela.data.fundamentals_pit as fundamentals_pit
+from vela import site_mode
 from vela.data import membership
 from vela.data.symbols import load_symbols
 from vela.data.turn import taking_turns
@@ -229,7 +230,10 @@ def data_summary(warnings: dict[str, list[str]], symbols, closes: pd.DataFrame, 
 
 def data_notes(data: dict) -> list[str]:
     notes = []
-    if not data["paket"]["anahtar"]:
+    if not data["paket"]["anahtar"] and site_mode.address() is not None:
+        notes.append("Hazır veri paketi sunucuda okunamıyor: fiyatlar ve finansallar canlı kaynaklardan geldi, sonuç "
+                     "paketle yapılandan farklı çıkabilir. Programı yöneten kişiye haber ver.")
+    elif not data["paket"]["anahtar"]:
         notes.append("Bu bilgisayar veri paketine bağlı değil (giriş yapılmadı ya da hesap onay bekliyor): fiyatlar ve "
                      "finansallar canlı kaynaklardan geldi; paketi kullanan bilgisayardaki sonuçtan farklı çıkabilir.")
     if data["yahoo"]:

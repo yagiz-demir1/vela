@@ -44,7 +44,7 @@ from pathlib import Path
 
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 import vela.data.chart_currency as chart_currency
@@ -213,6 +213,12 @@ class CheckedStaticFiles(StaticFiles):
         return response
 
 
+def main_page() -> Response:
+    if site_mode.address() is not None:
+        return HTMLResponse(site_mode.site_page(STATIC_DIR / "index.html"), headers=ALWAYS_CHECK)
+    return FileResponse(STATIC_DIR / "index.html", media_type="text/html", headers=ALWAYS_CHECK)
+
+
 def create_app(source=None, store_root=None, hourly_source=None, financials_source=None,
                results_db=None, research_proposer=None, research_runner=None, forward_fetch=None, paper_clock=None,
                calendar_fetch=None, events_source=None, causal_ask=None, news_fetch=None,
@@ -243,8 +249,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     # G-185: beklenmeyen sunucu ve arayüz hataları bu bilgisayardaki hata kaydına (Ayarlar → Hata kaydı)
     error_log.install_hooks()
     error_log.register_error_log_routes(app, check_own_page=check_own_page)
-    if site_mode.address() is not None:  # yanlış yazılmış ayarda program açılmaz
-        app.add_middleware(site_mode.SiteMiddleware)  # en son eklenen en dıştadır: hata cevapları da içinden geçer
+    site_mode.install(app)  # G-1300; en son eklenen ara katman en dıştadır: hata cevapları da içinden geçer
 
     @app.exception_handler(FileBusy)  # G-1063: kilitli dosyanın üzerine yazılmaz, sayfa nedenini gösterir
     def file_busy(request: Request, error: FileBusy) -> JSONResponse:
@@ -471,7 +476,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
 
     @app.get("/api/surum")
     def version() -> dict:
-        """Kurulu sürüm (06.12): ekranın altında gösterilir. Site kipinde `kip: "web"`: sayfa masaüstü işlerini gizler."""
+        """Kurulu sürüm (06.12): ekranın altında gösterilir. Site kipinde `kip: "web"`."""
         return installed_version()
 
     @app.get("/api/guncelleme")
@@ -609,6 +614,6 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
 
     @app.get("/", include_in_schema=False)
     def index():
-        return FileResponse(STATIC_DIR / "index.html", media_type="text/html", headers=ALWAYS_CHECK)
+        return main_page()
 
     return app

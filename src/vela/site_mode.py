@@ -7,6 +7,7 @@ Ayar varken:
   ile gelir; bu yüzden isteğin şemasına değil, Host adına ve sayfanın kaynağına (Origin) bakılır.
 - Masaüstü işleri kapalıdır (404): yedek, klasör açma, sorun raporu, bütün veriyi elle yenileme.
 - Veri paketi sadece okunur; onu sunucu indirir (`data/pack_sync.py`).
+- Sayfa kipi `<html data-kip="web">`den öğrenir, tarayıcı saklamasının kime ait olduğunu `box_id`den (`js/kalici.js`).
 - Her cevap arama motorlarına kapalıdır.
 
 Ayar her soruda yeniden okunur; yanlış yazılmışsa program açılmaz (masaüstü kipine düşmez).
@@ -15,7 +16,9 @@ Ayar her soruda yeniden okunur; yanlış yazılmışsa program açılmaz (masaü
 from __future__ import annotations
 
 import os
+import uuid
 from dataclasses import dataclass
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from starlette.datastructures import MutableHeaders
@@ -26,6 +29,7 @@ LOCAL_HOSTS = ("127.0.0.1", "localhost")  # sunucuya koymadan denemek için http
 DEFAULT_PORTS = {"https": 443, "http": 80}
 NO_INDEX = "noindex, nofollow"
 ROBOTS = "User-agent: *\nDisallow: /\n"
+BOX_ID_FILE = Path("veri") / "kutu_kimligi.txt"
 # Kapalı adresler: (yöntem ya da None: hepsi, adres). Adresin altındakiler de kapalıdır.
 CLOSED = ((None, "/api/yedek"), (None, "/api/hatalar/klasor"), (None, "/api/hatalar/rapor"),
           ("POST", "/api/veri-guncelleme"))
@@ -68,6 +72,23 @@ def version() -> dict:
     return {"sha": sha[:7] or None, "date": day or None, "source": "site", "kip": "web"}
 
 
+def site_page(path: Path) -> str:
+    """Ana sayfa, kipi yazılmış: masaüstü düğmeleri ilk çizimde de görünmez."""
+    return path.read_text(encoding="utf-8").replace("<html ", '<html data-kip="web" ', 1)
+
+
+def box_id() -> str:
+    """Kutunun değişmeyen kimliği. Bütün kutular aynı adrestedir, yani aynı tarayıcıda aynı saklamayı görür: sayfa kimliğe
+    bakıp önceki kişinin ayarlarını (strateji taslağı dahil) atar, yeni kişinin kutusuna yazmaz."""
+    try:
+        BOX_ID_FILE.parent.mkdir(parents=True, exist_ok=True)
+        with BOX_ID_FILE.open("x", encoding="utf-8") as file:
+            file.write(uuid.uuid4().hex)
+    except FileExistsError:
+        pass
+    return BOX_ID_FILE.read_text(encoding="utf-8")
+
+
 def _closed(method: str, path: str) -> bool:
     return any(only in (None, method) and (path == closed or path.startswith(closed + "/")) for only, closed in CLOSED)
 
@@ -102,3 +123,10 @@ class SiteMiddleware:
             if not started:
                 await PlainTextResponse("Internal Server Error", status_code=500)(scope, receive, send_closed_to_search)
             raise
+
+
+def install(app) -> None:
+    """Site kipi açıksa ara katmanı ekler. Ayar yanlış yazılmışsa ValueError: program açılmaz."""
+    if address() is not None:
+        box_id()  # açılışta yazılır: iki istek aynı anda oluşturmasın
+        app.add_middleware(SiteMiddleware)

@@ -10,7 +10,12 @@ COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY src ./src
-COPY veri ./veri
+# Tek tek: .dockerignore'u okumayan eski Docker kurucusu da geliştirenin kendi kayıtlarını kutuya koyamasın.
+COPY veri/semboller.csv veri/endeks_degisiklikleri.csv ./veri/
+COPY veri/faiz ./veri/faiz
+COPY veri/makro ./veri/makro
+COPY veri/jeopolitik ./veri/jeopolitik
+COPY veri/haber/on_filtre.csv ./veri/haber/
 RUN python -m compileall -q src
 
 # Kök yetkisi yok; numara sabit: sunucuda kişi klasörlerinin sahibi de bu olmalı.

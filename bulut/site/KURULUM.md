@@ -32,4 +32,6 @@ KISI=$KISI docker compose -p kutu-$KISI -f bulut/site/docker-compose.ornek.yml u
 
 - Cloudflare bir isteğin cevabını en çok 125 saniye bekler. 500 hisselik toplu testin ilk çalışması bunu aşabilir (ölçüm:
   145 sn; sonrakiler 22 sn).
+- Docker'ın varsayılan ayarı ~30 ağa yeter (kişi başına bir ağ). Daha çok kişi için `/etc/docker/daemon.json`'da
+  `default-address-pools` genişletilir.
 - Kişinin klasörünün boyutunu Docker sınırlamaz; 5 GB sınırı sunucuda (dosya sistemi kotası) kurulur.

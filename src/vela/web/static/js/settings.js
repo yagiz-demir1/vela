@@ -73,6 +73,7 @@ let dataTimer = null;
 // G-621: veri paketinin durumu (tarih, sembol, boyut; anahtar yoksa ya da indirilemediyse nedeni).
 function packText(info) {
   if (!info) return '';
+  if (!info.tarih && info.anahtar_yeri === 'site') return 'Veri paketi sunucuda okunamıyor; veriler canlı kaynaklardan geliyor. Programı yöneten kişiye haber ver.';
   if (!info.tarih) return info.anahtar ? `Veri paketi henüz inmedi${info.hata ? `: ${info.hata}` : ''}` : 'Veri paketi kapalı: giriş yapılmadı';
   const size = (info.bayt / 1e6).toFixed(0);
   const text = `Veri paketi: ${info.tarih} · ${info.sembol} sembol · ${size} MB`;
@@ -100,7 +101,7 @@ function showDataState(state) {
 // G-983: veri paketi hesapla iner; giriş yoksa (ve eskiden kaydedilmiş anahtar da yoksa) uyarı.
 function showDataAccess(info) {
   $('ayarlar-paket-hesap').hidden = info?.anahtar_yeri !== 'hesap' || info.onay;
-  $('ayarlar-paket-uyari').hidden = !info || info.anahtar || info.onay;
+  $('ayarlar-paket-uyari').hidden = !info || info.anahtar || info.onay || info.anahtar_yeri === 'site';
   $('ayarlar-paket-onay').hidden = !info?.onay;
 }
 

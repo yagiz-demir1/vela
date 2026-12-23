@@ -14,6 +14,7 @@ from vela import site_mode
 from vela.data import pack_sync
 from vela.web import __main__ as start
 from vela.web.app import create_app
+from vela.web.factor_api import data_notes
 
 SITE = "https://u1.velmast.com"
 INSIDE = "http://u1.velmast.com"  # tünel isteği kutuya http ile getirir, Host adı alan adıdır
@@ -25,8 +26,9 @@ def client(tmp_path, base_url=INSIDE, **options) -> TestClient:
 
 
 @pytest.fixture
-def site(monkeypatch):
+def site(monkeypatch, tmp_path):
     monkeypatch.setenv("VELA_WEB_ADRESI", SITE)
+    monkeypatch.chdir(tmp_path)  # kutunun kimliği çalışma klasörüne yazılır
 
 
 @pytest.mark.parametrize("base_url, origin, status", [
@@ -151,6 +153,7 @@ def test_update_check_never_asks_github_on_the_site(tmp_path, site, monkeypatch)
 
 def test_version_tells_the_page_it_is_a_site(tmp_path, monkeypatch):
     assert "kip" not in client(tmp_path).get("/api/surum").json()
+    monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("VELA_WEB_ADRESI", SITE)
     assert client(tmp_path).get("/api/surum").json()["kip"] == "web"
     monkeypatch.setenv("VELA_SURUM", "2f535ea1234 2026-12-23")  # kutu kurulurken yazılır (Dockerfile)
@@ -176,9 +179,43 @@ def test_pack_is_only_read_on_the_site(tmp_path, site, monkeypatch):
 
 def test_page_does_not_ask_for_sign_in_when_the_pack_is_shared(tmp_path, site):
     """Paketi sunucu indirir: hesapla giriş yapmamış kişiye "paket kapalı, giriş yap" denmez."""
-    state = pack_sync.status(tmp_path / "paket")
+    folder = tmp_path / "paket"
+    folder.mkdir()
+    (folder / "icerik.json").write_text(json.dumps({"date": "2026-12-22", "symbols": 3, "files": {}}), encoding="utf-8")
+    state = pack_sync.status(folder)
     assert state["anahtar"] is True and state["anahtar_yeri"] == "site" and state["onay"] is False
-    assert pack_sync.why_missing() == "inmedi"
+    assert pack_sync.why_missing() == "site"
+
+
+def test_unreadable_pack_is_not_hidden_on_the_site(tmp_path, site):
+    """Paket yoksa ya da okunamıyorsa test sonucu bunu söyler; giriş yapmayı önermez."""
+    state = pack_sync.status(tmp_path / "yok")
+    assert state["anahtar"] is False and state["anahtar_yeri"] == "site"
+    data = {"finansal": {}, "yahoo": [], "eksik": [], "paket": {"anahtar": False, "tarih": None}, "imza": {"fiyat": "a", "finansal": "b"}}
+    note = data_notes(data)[0]
+    assert "sunucuda okunamıyor" in note and "giriş" not in note
+
+
+# --- Kutunun kimliği ------------------------------------------------------------------------------------------------
+
+def test_box_id_stays_the_same_and_differs_between_boxes(tmp_path, site, monkeypatch):
+    seen = []
+    for person in ("u1", "u1", "u2"):
+        (tmp_path / person).mkdir(exist_ok=True)
+        monkeypatch.chdir(tmp_path / person)
+        seen.append(client(tmp_path).get(SETTINGS).json()["kutu"])
+    assert seen[0] == seen[1] != seen[2] and len(seen[0]) == 32
+
+
+def test_desktop_page_and_settings_carry_no_site_mark(tmp_path):
+    desktop = client(tmp_path, "http://127.0.0.1:8000")
+    assert "data-kip" not in desktop.get("/").text.split(">")[1] and "kutu" not in desktop.get(SETTINGS).json()
+
+
+def test_first_answer_already_says_it_is_a_site(tmp_path, site):
+    """Ayrı bir isteğe kalsaydı o istek düşünce masaüstü düğmeleri görünürdü."""
+    page = client(tmp_path).get("/")
+    assert '<html data-kip="web" lang="tr">' in page.text and page.headers["cache-control"] == "no-cache"
 
 
 # --- Arama motorları -----------------------------------------------------------------------------------------------

@@ -380,11 +380,12 @@ def waiting(pack_dir: str | Path | None = None) -> bool:
 
 
 def why_missing() -> str:
-    """İnmemiş veri dosyasının nedeni: "giris" (giriş yapılmadı), "onay" (hesap onay bekliyor), "inmedi"."""
+    """İnmemiş veri dosyasının nedeni: "giris" (giriş yapılmadı), "onay" (hesap onay bekliyor), "inmedi",
+    "site" (site kipinde sunucudaki paket eksik)."""
     from vela.data import news_sync
 
     if site_mode.address() is not None:
-        return "inmedi"
+        return "site"
     return "giris" if not news_sync.token() else "onay" if waiting() else "inmedi"
 
 
@@ -402,8 +403,8 @@ def status(pack_dir: str | Path | None = None) -> dict:
         place = "hesap"
     elif os.environ.get(news_sync.TOKEN_NAME):
         place = "ortam"
-    if site_mode.address() is not None:  # ortak paket kutuya bağlıdır, erişim için giriş gerekmez
-        secret, place = "site", "site"
+    if site_mode.address() is not None:  # ortak paket kutuya bağlıdır, okunabiliyorsa erişim vardır, giriş gerekmez
+        secret, place = manifest.get("date"), "site"
     unapproved = waiting(pack_dir)
     return {"tarih": manifest.get("date"), "sembol": manifest.get("symbols"),
             "bayt": sum(entry.get("bytes", 0) for entry in manifest["files"].values()),

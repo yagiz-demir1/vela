@@ -5,7 +5,7 @@ göstergeler, çizim ayarları…) tutar. Vela.exe'nin penceresi gizli moddaydı
 `js/kalici.js` bütün `vela.*` anahtarlarını buraya eşitler, açılışta eksikleri buradan doldurur; yeni bir ayar
 için ayrıca kod gerekmez. Dosya: `veri/arayuz_ayarlari.json` (masaüstünde `%LOCALAPPDATA%\\Vela\\veri`).
 
-- `GET /api/arayuz-ayarlari` → `{"ayarlar": {anahtar: metin}}`; dosya yoksa ya da bozuksa boş.
+- `GET /api/arayuz-ayarlari` → `{"ayarlar": {anahtar: metin}}`; dosya yoksa ya da bozuksa boş. Site kipinde `kutu`: kutunun kimliği.
 - `PUT` (ya da sayfa kapanırken `navigator.sendBeacon` için `POST`) `{"degisen": {anahtar: metin ya da null}}`: sadece
   değişen anahtarları yazar (null: siler). Sayfa bunu kullanır (G-940): eski değerlerle açık kalmış ikinci bir pencere ya
   da eşitlemeyle gelen ayar, başka bir ayar değişince ezilmesin. Dosya yoksa ya da okunamıyorsa hiçbir şey yazılmaz, yanıtta
@@ -22,6 +22,7 @@ from typing import Callable
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 
+from vela import site_mode
 from vela.data.atomic import atomic_write_text
 from vela.data.deletions import update_deleted
 
@@ -81,7 +82,8 @@ def _save_page(body: dict) -> dict:
 def register_ui_settings_routes(app: FastAPI, *, check_own_page: Callable[[Request], None]) -> None:
     @app.get("/api/arayuz-ayarlari")
     def get_settings():
-        return {"ayarlar": read_settings()}
+        answer = {"ayarlar": read_settings()}
+        return answer if site_mode.address() is None else {**answer, "kutu": site_mode.box_id()}
 
     async def save(request: Request):
         check_own_page(request)

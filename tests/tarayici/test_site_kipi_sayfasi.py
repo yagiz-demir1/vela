@@ -17,6 +17,7 @@ DESKTOP_ONLY = {"veri": ["#ayarlar-veri-guncelle"], "hatalar": ["#ayarlar-hata-k
 def site(browser, tmp_path, monkeypatch):
     port = free_port()  # program ayarı açılırken okur: port önce bilinmeli
     monkeypatch.setenv("VELA_WEB_ADRESI", f"http://127.0.0.1:{port}")
+    monkeypatch.chdir(tmp_path)  # kutunun kimliği çalışma klasörüne yazılır
     context = browser.new_context(viewport=PAGE_SIZE, locale="tr-TR")
     context.add_init_script(GUIDE_SEEN_SCRIPT)
     with RunningServer(tmp_path / "site-deposu", port) as server:
@@ -58,6 +59,26 @@ def test_site_page_can_save(site):
     assert saved.value.status == 200
     values = json.loads(Path(os.environ["VELA_ARAYUZ_AYAR_DOSYASI"]).read_text(encoding="utf-8"))
     assert values["vela.tema"] == "acik"
+
+
+def test_settings_left_by_another_person_are_dropped(site):
+    """Bütün kutular aynı adreste: aynı tarayıcıda önce başkası girdiyse onun ayarları bu kişinin kutusuna geçmez."""
+    settings = Path(os.environ["VELA_ARAYUZ_AYAR_DOSYASI"])
+    site.open()
+    site.page.evaluate("""() => {
+        localStorage.setItem('vela.strateji.kod', 'başkasının kodu');
+        localStorage.setItem('vela-kutu', 'baskasinin-kutusu');
+    }""")
+    site.page.wait_for_function("() => localStorage.getItem('vela-gonderilecek') === '[]'")
+    site.page.goto("about:blank")
+    settings.unlink()  # yeni kişinin kutusu boş
+    site.open()
+    assert site.page.evaluate("() => localStorage.getItem('vela.strateji.kod')") != "başkasının kodu"
+    assert not settings.exists() or "başkasının" not in settings.read_text(encoding="utf-8")
+    # Kendi ayarı yenilemede kalır.
+    site.page.evaluate("() => localStorage.setItem('vela.tema', 'acik')")
+    site.open()
+    assert site.page.evaluate("() => localStorage.getItem('vela.tema')") == "acik"
 
 
 def test_desktop_still_shows_everything(app):
