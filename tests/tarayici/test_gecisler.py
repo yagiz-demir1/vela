@@ -1,4 +1,4 @@
-"""G-1010 (Yağız 23.12): sayfalar ana ekran gibi gelme animasyonuyla açılır; butonlar üzerine gelince ve basınca
+"""G-1040 (Yağız 23.12): sayfalar ana ekran gibi gelme animasyonuyla açılır; butonlar üzerine gelince ve basınca
 tepki verir, seçili buton üzerine gelince seçili görünümünü kaybetmez."""
 
 import pytest

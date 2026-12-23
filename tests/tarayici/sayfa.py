@@ -78,7 +78,7 @@ class AppPage:
         self.wait_for_entrance()
 
     def wait_for_entrance(self) -> None:
-        """G-1010: sayfa aşağıdan gelerek açılır; ölçüm yapmadan önce gelme animasyonu bitmiş olmalı."""
+        """G-1040: sayfa aşağıdan gelerek açılır; ölçüm yapmadan önce gelme animasyonu bitmiş olmalı."""
         self.page.evaluate("""() => Promise.all(document.getAnimations()
             .filter((a) => a.animationName?.startsWith('adi')).map((a) => a.finished.catch(() => {})))""")
 

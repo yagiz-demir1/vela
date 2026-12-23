@@ -6644,7 +6644,7 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Örnek girdi → çıktı:** ALBRK 2025 yıllık: hata → net kâr 15,0 milyar TL, özkaynak 28,7 milyar TL.
 
-## [x] G-1010: Sayfalar ana ekran gibi gelsin, butonlar tepki versin
+## [x] G-1040: Sayfalar ana ekran gibi gelsin, butonlar tepki versin
 
 **Hedef:** Alt sayfalar ana ekrandaki gelme animasyonuyla açılır; butonlar üzerine gelince ve basınca görünür tepki verir (Yağız 23.12).
 

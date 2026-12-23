@@ -113,10 +113,10 @@ a:hover { color: var(--parlak); }
   border: 1px solid var(--kenar); border-radius: 6px; cursor: pointer;
   transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 90ms ease, filter 140ms ease, box-shadow 140ms ease;
 }
-/* G-1010: üzerine gelince hafif kalkar, basınca çöker. */
+/* G-1040: üzerine gelince hafif kalkar, basınca çöker. */
 .dugme:not(:disabled):hover { color: var(--parlak); background: var(--kontrol-ust); border-color: var(--kenar-koyu); transform: translateY(-1px); box-shadow: var(--golge-dugme); }
 .dugme:not(:disabled):active { transform: scale(0.96); box-shadow: none; }
-/* G-1010: seçili düğme üzerine gelince seçili kalır (genel hover onu koyulaştırıyordu). */
+/* G-1040: seçili düğme üzerine gelince seçili kalır (genel hover onu koyulaştırıyordu). */
 .dugme[aria-pressed="true"]:not(:disabled):hover { color: var(--vurgu-yazi); background: var(--vurgu); border-color: var(--vurgu); filter: brightness(0.92); }
 /* Bitişik düğme gruplarında tek tek kalkma olmaz. */
 .dugme-grubu .dugme:not(:disabled):hover:not(:active) { transform: none; box-shadow: none; }
@@ -815,7 +815,7 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .alt-baslik[hidden] { display: none; }
 .alt-baslik .kucuk-baslik { margin-right: 6px; }
 .alt-baslik .dugme { white-space: nowrap; padding: 4px 10px; }
-/* G-1010: alt başlıkta yalnız seçili sayfa dolu; ötekiler sade, üzerine gelince zemin belirir. */
+/* G-1040: alt başlıkta yalnız seçili sayfa dolu; ötekiler sade, üzerine gelince zemin belirir. */
 .alt-baslik .dugme[aria-pressed="false"] { color: var(--ikincil); background: transparent; border-color: transparent; }
 .alt-baslik .dugme[aria-pressed="false"]:hover { color: var(--parlak); background: var(--kontrol-ust); }
 
@@ -1244,7 +1244,7 @@ body.panel-buyuk .alt-panel { flex: 1 1 0; max-height: none; }
 .rehber:not([hidden]) {
   animation: adiGorunurAc 170ms ease backwards;
 }
-/* G-1010: sekme içerikleri belirerek, sayfalar ana ekran gibi aşağıdan gelerek açılır (üst kısım önce, gövde ardından). */
+/* G-1040: sekme içerikleri belirerek, sayfalar ana ekran gibi aşağıdan gelerek açılır (üst kısım önce, gövde ardından). */
 .alt-icerik:not([hidden]),
 .ayar-icerik:not([hidden]) {
   animation: adiGorunurAc 170ms ease backwards;
