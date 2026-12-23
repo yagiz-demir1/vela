@@ -256,6 +256,14 @@ Yağız 23.12 kartta "Üçünü de düzelt".
 - **Bedeli:** hiçbir yeni başlık taramanın içinde sınıflanmaz; en yeni başlıkların türü çoğunlukla sonraki taramada (yaklaşık 4 saat) gelir. Batch işi en çok 24 saat sürebilir; nadir tür alan başlık iki ayrı batch işi ister (G-818), yani en az iki tarama (yaklaşık 8 saat). Geri dönüş: `--yeni canli`, ya da `vela-veri` değişkeni `HABER_BEKLEYEN=canli` (bekleyenlerle birlikte bütün yol).
 - **Kendiliğinden güncelleme:** eşik 4 saat (tarama sıklığı). Arşivde sadece haber dosyaları iner, fiyat paketine dokunulmaz; başarısız deneme 30 dakika tekrarlanmaz ve sayfaya hata yazmaz (düğme yazar).
 
+## 23.12: Endeks listesinde satırın al-tut'u da üyelik günlerinde; eşitlik yarım sayılır (G-1160)
+
+- Toplu test satırı ve çapraz test, al-tut'u hissenin bütün geçmişinde ölçüyordu, stratejiyi sadece endekste olduğu günlerde. Hisse
+  endekse çoğu zaman yükseldikten sonra girer; strateji bu yüzden olduğundan kötü görünüyordu.
+- Al-tut artık üyelik günlerinde alımda olan bir stratejidir: aynı maliyet, tavan/taban kuralı ve boştaki paranın faizi.
+- Çapraz testte strateji al-tut'la aynıysa bu yenilgi değildir: şans hesabında yarım sayılır (yoksa 0/54 "geride" çıkardı).
+- Eski toplu ve çapraz test sonuçları yeniden hesaplanmaz; endeks listelerinde tekrar çalıştırılmalı.
+
 ## 23.12: Endeks ve emtiada açığa satışın teminatı ile satış tutarı da faiz kazanır (G-1038)
 
 - **Sorun:** Boştaki pay 1 − |ağırlık| sayılıyordu: −1'de 0. Endeks açığa vadeliyle satılır; vadelinin fiyatı faizi içerir (vadeli getirisi ≈ endeks getirisi − faiz) ve teminat faizde kalır. Yani −1'in getirisi = −(endeks − faiz) + faiz = −endeks + 2 × faiz. Eski hesap yılda 2 × faiz eksikti (euroda 1995–2004'te ~5 puan).
