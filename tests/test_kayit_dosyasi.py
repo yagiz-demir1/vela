@@ -148,3 +148,38 @@ def test_alarm_deleted_during_the_check_does_not_stop_it(client, monkeypatch):
     monkeypatch.setattr(alarms, "trigger_dates", delete_first)
     assert client.post("/api/alarms/check", headers=OWN).status_code == 200
     assert [a["last_checked"] for a in alarms.list_alarms()] == ["2026-12-04"]
+
+
+# ---------- Kod incelemesinde bulunan durumlar ----------
+
+def test_giving_up_repeatedly_does_not_pile_up_copies():
+    path = Path(os.environ["VELA_SILINENLER_DOSYASI"])
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text('{"liste": [', encoding="utf-8")
+    for _ in range(3):
+        deletions.update_deleted("cizim", removed=["AAPL"])
+    assert len(list(path.parent.glob(f"{path.stem}.bozuk-*"))) == 1
+
+
+def test_locked_deletion_list_blocks_only_new_deletions(monkeypatch):
+    monkeypatch.setattr(user_file, "WAIT", 0)
+    deletions.update_deleted("cizim", added=["NVDA"])
+    with monkeypatch.context() as patch:
+        lock(patch, Path(os.environ["VELA_SILINENLER_DOSYASI"]))
+        assert drawings.save_drawings("AAPL", [LINE])
+        with pytest.raises(user_file.FileBusy):
+            drawings.save_drawings("AAPL", [])
+    assert len(drawings.load_drawings("AAPL")) == 1 and deletions.deleted_keys("cizim") == {"NVDA"}
+
+
+def test_odd_entries_in_the_deletion_list_are_skipped():
+    path = Path(os.environ["VELA_SILINENLER_DOSYASI"])
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text('{"cizim": [["AAPL"], "NVDA"]}', encoding="utf-8")
+    deletions.update_deleted("cizim", added=["SAP.DE"])
+    assert deletions.deleted_keys("cizim") == {"NVDA", "SAP.DE"}
+
+
+def test_copies_of_user_files_stay_out_of_the_repository():
+    root = Path(__file__).resolve().parents[1]
+    assert "/veri/*.bozuk-*.json" in (root / ".gitignore").read_text(encoding="utf-8").splitlines()
