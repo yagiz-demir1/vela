@@ -312,6 +312,7 @@ function renderStatus() {
     statusItem('Arama', session.request.replace(/^Parametre arama: /, ''), false),
     statusItem('Evren', session.universe_name, false),
   ];
+  if (session.start_date) items.push(statusItem('Başlangıç günü', `${isoDay(session.start_date)} (önceki veri sadece göstergeleri ısıttı)`));
   if (page.data.period) items.push(statusItem('Dönem', `${isoDay(page.data.period.start)} – ${isoDay(page.data.period.end)}`));
   if (session.message) items.push(element('span', '', session.message));
   const previous = page.previous && !running; // hâlâ süren arama güncel sayılır
@@ -404,6 +405,7 @@ async function start() {
       ranges: chosenRanges(),
       ...target,
       cost_bps: Number.isFinite(cost) && cost >= 0 ? cost : 10,
+      ...($('parametre-baslangic').value && { start: $('parametre-baslangic').value }), // G-1037
       assumptions: getAssumptions(),
     });
     page.sessionId = sessionId;

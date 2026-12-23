@@ -6762,6 +6762,34 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Örnek girdi → çıktı:** `g.tuketici_guveni_de() > 100` → "tuketici_guveni_de strateji testinde kullanılamaz: …".
 
+## [x] G-1038: Endeks ve emtiada açığa satışın teminatı da faiz kazansın
+
+**Hedef:** Açığa satan endeks stratejisi, teminatı faizde duran vadeli satış gibi ölçülsün (Yağız 23.12: "vadeli olanlarıda işin içine kat").
+
+**Bitme şartı (test):**
+- Kısa pozisyon, adedi sabit ve her gün hesaplaşan bağımsız vadeli hesabıyla yılda 0,2 puandan az ayrışır
+- Alım pozisyonları, hisse ve faizsiz hesap bit bit aynıdır
+- Tek test, toplu test, strateji karması ve atölye aynı sonucu verir; hep açıkta durmanın şans testinde avantajı ~0'dır
+
+**Dokunulacak dosyalar:** `src/vela/engine/{backtest,portfolio}.py`, `src/vela/metrics/trades.py`, `src/vela/research/evaluate.py`, `src/vela/data/symbols.py`, `src/vela/web/{assumptions,portfolio_measure,strategy_test_api,batch_api,portfolio_api}.py`, `src/vela/ui/logic.py`, çeviriler, `tests/test_short_interest.py`
+
+**Kapsam dışı:** Hissenin satış tutarı faizi ve ödünç maliyeti, döviz, fiyat endeksine temettü eklemek, sanal portföy.
+
+**Örnek:** Fiyat hiç oynamaz, faiz %4: −1'de duran DAX yılda ~%8 kazanır (eskiden %0).
+
+## [x] G-1037: Atölyede isteğe bağlı başlangıç günü
+
+**Hedef:** Testler seçilen günden (ör. 1995) ölçülebilsin (Yağız 23.12: "internetin oldugu zamandan itibaren testleri gerçekleştir").
+
+**Bitme şartı (test):**
+- Al-tut, şans testi kaydı, kayan pencere ve eğri o günden başlar; gösterge önceki veriyle hazırdır
+- Gün oturumda saklanır, "Dönem" ve "Başlangıç günü" satırında görünür; final gününden sonrası reddedilir
+- Boşken sonuçlar aynıdır
+
+**Dokunulacak dosyalar:** `src/vela/research/{session,store}.py`, `src/vela/web/research_api.py`, `static/index.html`, `static/js/{research,param-search}.js`, çeviriler, `tests/test_research_start.py`, `tests/tarayici/test_arastirma_kaynak.py`
+
+**Kapsam dışı:** Çapraz test ve toplu test; bitiş günü.
+
 ## [x] G-1036: "Kendi stratejini yaz"da Ayarlar menüsü ekrandan taşmaz
 
 **Hedef:** Geriye dönük test sayfasında hangi kaynak seçili olursa olsun Ayarlar menüsü bütünüyle ekranda açılır; "Varsayımlar" düğmesine ulaşılır.

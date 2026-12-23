@@ -27,9 +27,9 @@ from vela.results.db import count_trials, log_trials
 from vela.strategies.sandbox import check_code, run_strategy_code_many
 from vela.ui.saved_strategies import MAX_CODE
 from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, effective_cost,
-                                  limited_positions, measure_currency, measured, portfolio_cost, usd_window)
+                                  limited_positions, measure_currency, measured, portfolio_cost, short_interest_notes, usd_window)
 from vela.web.history_api import remember
-from vela.web.portfolio_measure import lag_for_execution, portfolio_cash, portfolio_currencies
+from vela.web.portfolio_measure import lag_for_execution, portfolio_cash, portfolio_currencies, short_interest_symbols
 from vela.web.real_returns import inflation_between, real_return
 from vela.web.universe import Universe, load_development, lookahead_found, member_notes, universe
 from vela.web.risk_settings import RiskSettings, limit_drawdown, risk_notes, risk_summary, sized_positions, stored_assumptions
@@ -199,11 +199,13 @@ def portfolio_summary(body: StrategyBatch, done: _Measured, positions: dict[str,
         notes.append("Portföy özeti ödünç maliyetini içermez; sembol satırları içerir.")
     cash_returns, risk_free, cash_notes = portfolio_cash(done.frames, body.assumptions, read_daily)
     notes += [text for text in cash_notes if text not in notes]  # faiz verisi notu satırlardan gelmiş olabilir
+    notes += short_interest_notes(portfolio_positions, body.assumptions)
+    futures = short_interest_symbols(done.frames)
     costs = portfolio_cost(done.frames, body.cost_bps, body.assumptions, read_daily, development)  # 07.12
 
     def portfolio_result(chosen: dict[str, pd.Series]) -> dict:
         return evaluate_candidate(done.frames, chosen, costs, cash_returns=cash_returns, risk_free=risk_free,
-                                  member=member)
+                                  member=member, short_interest=futures)
 
     portfolio = portfolio_result(portfolio_positions)
     halted, without = None, None
@@ -212,7 +214,7 @@ def portfolio_summary(body: StrategyBatch, done: _Measured, positions: dict[str,
         closes = align_closes(done.frames)
 
         def portfolio_equity(weights: pd.DataFrame) -> pd.Series:
-            return run_portfolio(closes, weights, cost_bps=costs, cash_returns=cash_returns)["equity"]
+            return run_portfolio(closes, weights, cost_bps=costs, cash_returns=cash_returns, short_interest=futures)["equity"]
 
         weights = portfolio_weights(members_only(closes, member, portfolio_positions), portfolio_positions)
         _, _, halted = limit_drawdown(weights, portfolio_equity, body.risk)
