@@ -1299,15 +1299,20 @@
     <!-- G-942 (22.12): isteğe bağlı hesap; ayarlar, listeler ve çizimler bununla eşitlenir (G-981). -->
     <section class="ayar-icerik" data-bolum="hesap" data-baslik="Hesap" hidden>
       <div id="hesap-giris-alani">
-        <p class="soluk-not">Hesap isteğe bağlıdır; program hesapsız da aynı şekilde çalışır. Giriş yapınca ayarların, izleme listelerin ve çizimlerin bilgisayarların arasında eşitlenir. Alarmlar, stratejiler ve kendi göstergelerin şimdilik eşitlenmez. Veri paketi ve haber arşivi de giriş yapınca iner.</p>
+        <p class="soluk-not">Hesap isteğe bağlıdır; program hesapsız da aynı şekilde çalışır. Giriş yapınca ayarların, izleme listelerin ve çizimlerin bilgisayarların arasında eşitlenir. Alarmlar, stratejiler ve kendi göstergelerin şimdilik eşitlenmez. Veri paketi ve haber arşivi de onaylı hesapla iner.</p>
+        <p id="hesap-uyelik-notu" class="soluk-not" hidden>Şifre en az 8 karakter olsun. Sakla: unutulursa e-postayla yenilenemez. E-posta adresin ve eşitlenen verilerin Frankfurt'taki sunucuda durur; hesabını sildiğinde onlar da silinir.</p>
         <div class="ayar-guncelleme">
           <input id="hesap-eposta" type="email" autocomplete="off" spellcheck="false" class="anahtar-kutusu" placeholder="E-posta" aria-label="E-posta">
           <input id="hesap-sifre" type="password" autocomplete="off" class="anahtar-kutusu" placeholder="Şifre" aria-label="Hesap şifresi">
+          <input id="hesap-sifre-tekrar" type="password" autocomplete="off" class="anahtar-kutusu" placeholder="Şifre (yeniden)" aria-label="Hesap şifresi, yeniden" hidden>
           <button type="button" id="hesap-giris" class="dugme">Giriş yap</button>
+          <button type="button" id="hesap-kaydol" class="dugme" hidden>Hesap aç</button>
+          <button type="button" id="hesap-uye-ol" class="dugme">Üye ol</button>
         </div>
       </div>
       <div id="hesap-acik-alani" hidden>
         <p class="soluk-not">Giriş yapılan hesap: <strong id="hesap-kim" translate="no"></strong></p>
+        <p id="hesap-onay" class="nd-uyari" hidden><span>Hesabın onay bekliyor. Ayarların, listelerin ve çizimlerin şimdiden eşitlenir; veri paketi ve haber arşivi onaydan sonra iner. Onay için bu kodu programı sana veren kişiye gönder:</span> <strong id="hesap-kod" translate="no"></strong></p>
         <div id="hesap-soru" hidden>
           <p class="nd-uyari">Hem bu bilgisayarda hem hesabında kayıtlı veri var. Hangisi kalsın? İki seçenekte de önce bu bilgisayardaki verinin yedeği alınır.</p>
           <p id="hesap-soru-baska" class="nd-uyari" hidden>Bu bilgisayardaki veri başka bir hesaba bağlıydı. Sana ait değilse "Hesaptakini al"ı seç.</p>
@@ -1378,6 +1383,7 @@
       <p id="ayarlar-veri-durum" class="soluk-not"></p>
       <p id="ayarlar-paket-durum" class="soluk-not" title="Gece hazırlanan fiyat paketi (giriş ister). Paketteki semboller Yahoo'ya gitmeden açılır; Yahoo sadece paketten sonraki günler ve paketsiz semboller için kullanılır."></p>
       <p id="ayarlar-paket-uyari" class="nd-uyari" hidden>Veri paketi kapalı. Açmak için giriş yap (Ayarlar → Hesap). Şu an fiyatlar Yahoo'dan, finansallar canlı kaynaklardan gelir. Testlerin sonucu veri paketini kullanan bilgisayarlardakinden farklı çıkabilir.</p>
+      <p id="ayarlar-paket-onay" class="nd-uyari" hidden>Veri paketi hesabın onaylanınca iner. O zamana kadar fiyatlar Yahoo'dan, finansallar canlı kaynaklardan gelir; testlerin sonucu veri paketini kullanan bilgisayarlardakinden farklı çıkabilir.</p>
       <p id="ayarlar-paket-hesap" class="soluk-not" hidden>Veri paketi ve haber arşivi hesabınla iner.</p>
       <div class="ayar-guncelleme">
         <button type="button" id="ayarlar-veri-guncelle" class="dugme" title="Bu bilgisayarda kayıtlı bütün sembollerin fiyatlarını şimdi yeniden indirir">Şimdi güncelle</button>

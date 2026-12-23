@@ -80,8 +80,9 @@ function showDataState(state) {
 
 // G-983: veri paketi hesapla iner; giriş yoksa (ve eskiden kaydedilmiş anahtar da yoksa) uyarı.
 function showDataAccess(info) {
-  $('ayarlar-paket-hesap').hidden = info?.anahtar_yeri !== 'hesap';
-  $('ayarlar-paket-uyari').hidden = !info || Boolean(info.anahtar);
+  $('ayarlar-paket-hesap').hidden = info?.anahtar_yeri !== 'hesap' || info.onay;
+  $('ayarlar-paket-uyari').hidden = !info || info.anahtar || info.onay;
+  $('ayarlar-paket-onay').hidden = !info?.onay;
 }
 
 // G-920: Gemini anahtarı. Araştırma sayfası açıksa 'vela:gemini-anahtari' olayıyla kilidini yeniler.
