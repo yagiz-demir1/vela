@@ -287,8 +287,12 @@ def record_check(alarm_id: int, checked_date: str, triggers: list[str]) -> dict[
         target["active"] = False
 
     desc = describe(target)
+    # G-1092: aynı anda iki kontrol aynı günü birlikte "yeni" görebilir; kilidin içinde bir kez daha bakılır.
+    written = {e["date"] for e in data.get("events", []) if (e["alarm_id"], e["text"]) == (target["id"], desc)}
     new_events = []
-    for t_date in triggers:
+    for t_date in dict.fromkeys(triggers):
+        if t_date in written:
+            continue
         new_events.append(
             {
                 "alarm_id": target["id"],

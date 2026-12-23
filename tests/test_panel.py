@@ -29,12 +29,18 @@ PRICES = {
 }
 
 
-def test_rows_are_business_days_and_closes_are_not_filled(dirs):
+def test_rows_are_business_days_closes_are_not_filled_and_external_series_are_known_values(dirs):
     table = panel.build(PRICES, start="2026-03-02", **dirs)
     assert list(table.index) == list(pd.bdate_range("2026-03-02", "2026-03-05"))
     assert np.isnan(table.loc["2026-03-04", "close:AAA"])
     assert table.loc["2026-03-05", "close:AAA"] == 12.1
     assert table.loc["2026-03-04", "close:BBB"] == 4.0
+
+    # external series are known values
+    assert table.loc["2026-03-03", "faiz:TRY"] == 40.0
+    assert table.loc["2026-03-04", "faiz:TRY"] == 45.0  # karar günü dahil
+    assert table["enflasyon:tufe_tr"].isna().all()  # dosya yok
+    assert {item["name"] for item in external.available()} <= set(table.columns)
 
 
 def test_asof_close_fills_holidays_only_a_few_days(dirs):
@@ -51,14 +57,6 @@ def test_returns_skip_days_without_trading(dirs):
     assert ret.loc["2026-03-03"] == pytest.approx(0.1)
     assert np.isnan(ret.loc["2026-03-04"])
     assert ret.loc["2026-03-05"] == pytest.approx(0.1)  # 3 Mart'tan 5 Mart'a, tatil sıfır getiri sayılmaz
-
-
-def test_external_series_are_known_values(dirs):
-    table = panel.build(PRICES, start="2026-03-02", **dirs)
-    assert table.loc["2026-03-03", "faiz:TRY"] == 40.0
-    assert table.loc["2026-03-04", "faiz:TRY"] == 45.0  # karar günü dahil
-    assert table["enflasyon:tufe_tr"].isna().all()  # dosya yok
-    assert {item["name"] for item in external.available()} <= set(table.columns)
 
 
 def test_boe_and_boj_policy_rates_are_panel_columns(dirs):

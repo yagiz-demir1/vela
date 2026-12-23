@@ -68,7 +68,7 @@ def expected(symbol, code, close=None, open_prices=None, **options):
     return equity_metrics(equity)
 
 
-def test_default_is_the_old_behaviour(make):
+def test_default_is_the_old_behaviour_and_reports_the_return_without_the_best_five_trades(make):
     client = make()
     body = run(client).json()
     assert body["assumptions"] == {"execution": "close", "borrow_bps": 0.0, "currency": "local", "cash": "none",
@@ -76,6 +76,20 @@ def test_default_is_the_old_behaviour(make):
     assert body["metrics"]["total_return"] == pytest.approx(expected("GARAN.IS", MA)["total_return"])
     same = run(client, execution="close", borrow_bps=0, currency="local").json()
     assert same["metrics"] == body["metrics"]
+
+    # G-1012: en iyi 5 işlemin günleri nakitte geçseydi; aynı motor ve maliyetle.
+    part = body["without_best"]
+    assert part["count"] == 5 and part["trades"] == body["metrics"]["trades"] > 5
+    best = sorted(body["trades"], key=lambda trade: -trade["getiri"])[:5]
+    prices = frame("GARAN.IS")
+    positions = compile_strategy(MA).positions(prices).astype(float)
+    for trade in best:
+        end = trade["cikis_tarihi"] or prices.index[-1]
+        days = (prices.index >= trade["giris_tarihi"]) & (prices.index < pd.Timestamp(end))
+        positions[days] = 0.0
+    equity = run_backtest(prices["close"], positions, cost_bps=10)["equity"]
+    assert part["total_return"] == pytest.approx(equity_metrics(equity)["total_return"])
+    assert part["total_return"] < body["metrics"]["total_return"]
 
 
 def test_next_open_uses_the_next_days_open(make):
@@ -203,24 +217,6 @@ def expected_from(prices, code, close):
 
 def first_day(body):
     return pd.Timestamp(body["equity"][0]["time"], unit="s").date().isoformat()
-
-
-def test_single_test_reports_the_return_without_the_best_five_trades(make):
-    """G-1012: en iyi 5 işlemin günleri nakitte geçseydi; aynı motor ve maliyetle."""
-    client = make()
-    body = run(client).json()
-    part = body["without_best"]
-    assert part["count"] == 5 and part["trades"] == body["metrics"]["trades"] > 5
-    best = sorted(body["trades"], key=lambda trade: -trade["getiri"])[:5]
-    prices = frame("GARAN.IS")
-    positions = compile_strategy(MA).positions(prices).astype(float)
-    for trade in best:
-        end = trade["cikis_tarihi"] or prices.index[-1]
-        days = (prices.index >= trade["giris_tarihi"]) & (prices.index < pd.Timestamp(end))
-        positions[days] = 0.0
-    equity = run_backtest(prices["close"], positions, cost_bps=10)["equity"]
-    assert part["total_return"] == pytest.approx(equity_metrics(equity)["total_return"])
-    assert part["total_return"] < body["metrics"]["total_return"]
 
 
 def test_best_trades_are_ranked_by_the_prices_really_traded(make):

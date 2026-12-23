@@ -16,6 +16,7 @@ from vela.engine.backtest import run_backtest
 from vela.engine.market_rules import block_locked_trades, has_price_limits, locked_days, restrict_price_limits
 from vela.metrics import equity_metrics
 from vela.strategies.python_strategy import compile_strategy, lookahead_dates
+from vela.ui import watchlists
 from vela.web.app import create_app
 from vela.web.assumptions import Assumptions, describe_for_model
 
@@ -126,6 +127,8 @@ def source(ticker, start, end):
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     monkeypatch.setenv("VELA_HOLDOUT_START", "2030-01-01")  # bütün veri geliştirme dönemi
+    # Toplu testler hazır BIST30 listesi (45 sembol indirme) yerine dört hisselik listeyle çalışır: ölçülen kural aynı (G-1120).
+    watchlists.save_watchlist("Dörtlü", ["GARAN.IS", "ASELS.IS", "AKBNK.IS", "THYAO.IS"])
 
     def runner(code, frames, params=None, **kwargs):
         strategy = compile_strategy(code)
@@ -172,24 +175,18 @@ def test_single_test_ignores_limits_elsewhere(client):
     assert not any("tavan" in note for note in limited["notes"])
 
 
-def test_batch_applies_limits(client):
-    body = {"code": CHASE, "universe": "BIST30", "cost_bps": 10, "assumptions": {"limits": "market"}}
-    response = client.post("/api/strategy/batch", json=body, headers=OWN)
-    assert response.status_code == 200, response.text
-    result = response.json()
+def test_batch_rows_and_portfolio_summary_apply_limits(client):
+    def batch(**assumptions):
+        body = {"code": CHASE, "universe": "Dörtlü", "cost_bps": 10, "assumptions": assumptions}
+        response = client.post("/api/strategy/batch", json=body, headers=OWN)
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    result = batch(limits="market")
     row = next(row for row in result["rows"] if row["symbol"] == "GARAN.IS")
     assert row["sharpe"] == pytest.approx(expected_sharpe("GARAN.IS", True))
     assert any("Tavan/taban" in note for note in result["notes"])
-
-
-def test_portfolio_summary_applies_limits(client):
-    def total(**assumptions):
-        body = {"code": CHASE, "universe": "BIST30", "cost_bps": 10, "assumptions": assumptions}
-        response = client.post("/api/strategy/batch", json=body, headers=OWN)
-        assert response.status_code == 200, response.text
-        return response.json()["summary"]["portfolio"]["total_return"]
-
-    assert total(limits="market") != pytest.approx(total())
+    assert result["summary"]["portfolio"]["total_return"] != pytest.approx(batch()["summary"]["portfolio"]["total_return"])
 
 
 def test_next_close_and_missing_open():

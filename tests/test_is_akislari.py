@@ -91,17 +91,14 @@ def test_claude_guide_exists_and_matches_the_test_workflow():
     assert "[skip ci]" in skill
 
 
-def test_agents_reads_recent_decisions_in_full_and_old_ones_by_title():
+def test_agents_reads_recent_decisions_backlog_top_task_and_short_progress():
     """08.12 Yağız onayı: KARARLAR.md 108 KB; her çalışmada son kararlar tam, eskilerin başlıkları okunur.
     19.12 Yağız onayı: tam okunan son karar sayısı 15 → 5 (token tasarrufu)."""
     agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
     assert "son 5 kararın tamamını" in agents and "sadece başlıklarını" in agents
 
-
-def test_agents_reads_backlog_top_task_and_short_progress():
-    """19.12 Yağız onayı (token tasarrufu): BACKLOG.md'den sadece ilk açık göreve kadar olan kısım tam, gerisi başlık;
-    ILERLEME.md'nin son 10 satırı."""
-    agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+    # 19.12 Yağız onayı (token tasarrufu): BACKLOG.md'den sadece ilk açık göreve kadar olan kısım tam, gerisi başlık;
+    # ILERLEME.md'nin son 10 satırı.
     assert "işaretlenmemiş ilk görevin sonuna kadar" in agents
     assert "`ILERLEME.md`'nin son 10 satırını" in agents
 

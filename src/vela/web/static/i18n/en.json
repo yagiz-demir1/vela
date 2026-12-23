@@ -3644,7 +3644,25 @@
     "Tarım": "Agriculture",
     "Yapı malzemeleri": "Building materials",
     "bilinmiyor": "unknown",
-    "milyar": "billion"
+    "milyar": "billion",
+    "Gizle": "Hide",
+    "Ayrıntı": "Details",
+    "Canlı kaydı aynı günlerin geçmiş testiyle karşılaştırır": "Compares the live record with the backtest of the same days",
+    "Geçmiş testle karşılaştırılıyor…": "Comparing with the backtest…",
+    "Canlı kayıt": "Live record",
+    "Geçmiş test, aynı günler": "Backtest, same days",
+    "Geçmiş test": "Backtest",
+    "Uyuşmayan günler": "Mismatched days",
+    "Uyuşmayan gün: kayıt anındaki sinyal ile bugünkü veriyle hesaplanan sinyal farklı. Strateji geleceğe bakıyor ya da veri sonradan düzeltilmiş olabilir; geçmiş test sonucuna güvenme.": "Mismatched day: the signal at recording time differs from the signal computed with today's data. The strategy may be looking ahead or the data may have been corrected later; do not trust the backtest result.",
+    "Karşılaştırılan bütün günlerde canlı sinyal geçmiş testle aynı. Bu, testin geleceğe bakmadığını destekler; stratejinin kazandıracağını göstermez.": "The live signal matches the backtest on all compared days. This supports that the test does not look ahead; it does not show that the strategy will make money.",
+    "Karşılaştırılamayan semboller:": "Symbols that could not be compared:",
+    "Canlı pozisyon": "Live position",
+    "Testteki pozisyon": "Position in the test",
+    "Sanal işlemler": "Paper trades",
+    "Önceki pozisyon": "Previous position",
+    "Yeni pozisyon": "New position",
+    "Fiyat": "Price",
+    "Uyuşmayan / karşılaştırılan; her sembolün her günü ayrı sayılır": "Mismatched / compared; each day of each symbol counts separately"
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -4537,6 +4555,7 @@
     "Isı haritası yüklenemedi: {}": "Could not load the heatmap: {1}",
     "{n} yükselen": "{1} up",
     "{n} düşen": "{1} down",
-    "{n} hissenin verisi alınamadı": "no data for {1} stocks"
+    "{n} hissenin verisi alınamadı": "no data for {1} stocks",
+    "Tabloların her birinde ilk {} satır gösterilir.": "Each table shows the first {1} rows."
   }
 }

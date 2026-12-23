@@ -199,7 +199,7 @@ def test_geopolitical_risk_jumps_become_events_with_past_only_threshold():
             assert list(_rows(part, f"jeopolitik:{kind}")["date"]) == list(full[full["date"] <= DAYS[cut - 1]]["date"])
 
 
-def test_catalog_lists_geopolitical_types_and_names_their_proxy():
+def test_catalog_lists_geopolitical_and_approved_news_types_and_names_their_proxy():
     rows = {row["type"]: row for row in events.catalog()}
     assert rows["jeopolitik:risk"]["title"] == "Jeopolitik risk sıçraması"
     assert rows["jeopolitik:tehdit"]["title"] == "Savaş ya da çatışma tehdidi"
@@ -210,6 +210,13 @@ def test_catalog_lists_geopolitical_types_and_names_their_proxy():
     assert events.proxy_note("faiz_artis:TRY") == ""
     # G-428: yaptırımın geçmişi GDELT olay kayıtlarından gelir (o da vekil ölçü).
     assert "GDELT" in events.proxy_note("jeopolitik:yaptirim")
+
+    # catalog has the approved news event types
+    assert len(APPROVED) == 21 and APPROVED <= set(rows)
+    assert all(rows[code]["group"] == code.partition(":")[0] and rows[code]["title"] for code in APPROVED)
+    assert len({row["title"] for row in rows.values()}) == len(rows)  # iki türün başlığı aynı olamaz
+    assert "jeopolitik:secim" not in rows  # seçim ile hükümet değişikliği ayrı türler oldu
+    assert "ticaret" not in rows["jeopolitik:yaptirim"]["title"].lower()  # ticaret kısıtı artık `ticaret:tarife`
 
 
 def _with_gdelt(panel):
@@ -340,15 +347,6 @@ APPROVED = {"siyaset:secim", "siyaset:hukumet", "siyaset:darbe", "siyaset:tutukl
             "siyaset:diplomasi", "jeopolitik:teror", "ticaret:tarife", "ticaret:anlasma", "politika:butce",
             "politika:duzenleme", "politika:merkez_bankasi", "finans:kredi_notu", "finans:temerrut", "finans:banka",
             "enerji:arz", "afet:dogal", "afet:kaza", "afet:salgin", "sirket:iflas", "sirket:halka_arz"}
-
-
-def test_catalog_has_the_approved_news_event_types():
-    rows = {row["type"]: row for row in events.catalog()}
-    assert len(APPROVED) == 21 and APPROVED <= set(rows)
-    assert all(rows[code]["group"] == code.partition(":")[0] and rows[code]["title"] for code in APPROVED)
-    assert len({row["title"] for row in rows.values()}) == len(rows)  # iki türün başlığı aynı olamaz
-    assert "jeopolitik:secim" not in rows  # seçim ile hükümet değişikliği ayrı türler oldu
-    assert "ticaret" not in rows["jeopolitik:yaptirim"]["title"].lower()  # ticaret kısıtı artık `ticaret:tarife`
 
 
 def test_catalog_has_the_cyber_attack_and_expectation_types():
