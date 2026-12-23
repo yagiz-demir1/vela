@@ -88,6 +88,7 @@ def apply_trade_rules(close: pd.Series, positions: pd.Series, distance: pd.Serie
     in_trade, trade_sign, stop_level, scale = False, 0.0, 0.0, 1.0
     stopped_sign = 0.0  # zarar kesle çıkılan yön: aynı yönde yeni sinyale kadar girilmez
     trades, stops, sizes = 0, 0, []
+    entry_at, stop_at = [], []  # sıra numaraları: düşüş sınırı işlemi durdurursa sayım o güne kadar yapılır (G-1097)
     for i, raw in enumerate(raw_v):
         sign = float(np.sign(raw))
         if sign == 0:
@@ -101,6 +102,7 @@ def apply_trade_rules(close: pd.Series, positions: pd.Series, distance: pd.Serie
             if (sign > 0 and close_v[i] <= stop_level) or (sign < 0 and close_v[i] >= stop_level):
                 in_trade, stopped_sign = False, sign
                 stops += 1
+                stop_at.append(i)
                 continue
             out[i] = raw * scale
             continue
@@ -112,9 +114,11 @@ def apply_trade_rules(close: pd.Series, positions: pd.Series, distance: pd.Serie
         stop_level = close_v[i] * (1.0 - sign * d)
         scale = min(1.0, risk_pct / 100.0 / d) if risk_pct is not None else 1.0
         trades += 1
+        entry_at.append(i)
         sizes.append(scale)
         out[i] = raw * scale
-    info = {"trades": trades, "stops": stops, "avg_size": float(np.mean(sizes)) if sizes else None}
+    info = {"trades": trades, "stops": stops, "avg_size": float(np.mean(sizes)) if sizes else None,
+            "entry_days": list(positions.index[entry_at]), "stop_days": list(positions.index[stop_at])}
     return pd.Series(out, index=positions.index, name=positions.name), info
 
 

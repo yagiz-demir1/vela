@@ -80,10 +80,14 @@ def risk_summary(settings: RiskSettings, info: dict | None, halted: pd.Timestamp
     if not settings.active:
         return None
     info = info or {}
+    trades, stops = info.get("trades"), info.get("stops", 0)
+    if halted is not None and "entry_days" in info:  # G-1097: durma gününden sonraki işlemler yapılmadı, sayılmaz
+        trades = sum(day < halted for day in info["entry_days"])
+        stops = sum(day < halted for day in info["stop_days"])
     return {
         "settings": settings.model_dump(),
-        "trades": info.get("trades"),
-        "stops": info.get("stops", 0),
+        "trades": trades,
+        "stops": stops,
         "avg_size": info.get("avg_size"),
         "rebalances": info.get("rebalances"),
         "halted": halted.date().isoformat() if halted is not None else None,
