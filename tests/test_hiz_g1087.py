@@ -14,7 +14,8 @@ puan sıralaması isteğinin 1,08 sn'sinin 0,2 sn'si buydu.
    indeksinde arama), tekrar süzgeci, sıralama, sonsuz değer değiştirme, boş satır atma, hacim sütununu yeniden yazma.
 3. Kirli tabloda her düzeltme eskisi gibi yapılır: aynı günün sonuncusu kalır, sıralanır, sonsuz fiyatlı ve boş
    fiyatlı satır atılır, sonsuz oran boş olur, boş hacim 0 olur.
-4. Uygulama üzerinden: mum ve puan sıralaması cevapları eski yolla aynı.
+4. Uygulama üzerinden: mum ve puan sıralaması cevapları eski yolla aynı; hazır göstergelerin hepsi temizlenmiş tabloda
+   eski yolla aynı çıktıyı verir.
 
 Eski yol bu dosyada referans olarak durur (`reference_clean_candles`: G-1087 öncesi `clean_candles`).
 """
@@ -314,6 +315,36 @@ def test_clean_table_takes_far_fewer_python_calls_than_before():
     new = python_calls(lambda: clean_candles(frame))
     old = python_calls(lambda: reference_clean_candles(frame))
     assert new * 3 < old, (new, old)  # ölçülen: 322 ve 2.008
+
+
+def indicator_outcome(name: str, prices: pd.DataFrame):
+    from vela.indicators import registry
+    try:
+        return registry.compute(name, prices)
+    except Exception as error:  # noqa: BLE001 (hatanın türü karşılaştırılır)
+        return type(error)
+
+
+def test_every_registered_indicator_gives_the_same_output_on_the_cleaned_table():
+    """Temiz, oransız tabloda yeni sonuç bellekte tek parça durur: tablonun bütün sayı dizisi (`to_numpy()`) salt okunur
+    bir görünümdür (eski yolda hacim yazıldığı için kopyaydı; sütun dizileri eskiden de salt okunurdu). Hazır
+    göstergelerin hiçbiri bu diziye yazmaz: hepsinin çıktısı eski yolun tablosundakiyle aynıdır."""
+    import vela.indicators.builtin  # noqa: F401 (hazır göstergeleri kaydeder)
+    from vela.indicators import registry
+    frame = table(700, ratios=False)
+    new, old = clean_candles(frame), reference_clean_candles(frame)
+    assert not new.to_numpy().flags.writeable and not old["close"].to_numpy().flags.writeable
+    names = registry.names()
+    assert len(names) > 100
+    computed = 0
+    for name in names:
+        after, before = indicator_outcome(name, new), indicator_outcome(name, old)
+        if isinstance(before, type):
+            assert after is before, name
+        else:
+            pd.testing.assert_frame_equal(after, before, check_exact=True, obj=name)
+            computed += 1
+    assert computed > 100
 
 
 # ---------- 3. Kirli tabloda düzeltmeler ----------

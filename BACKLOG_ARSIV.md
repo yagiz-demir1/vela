@@ -7288,6 +7288,7 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 - Temiz tabloda altı pahalı adımın hiçbiri çalışmaz (0; önce 6); kirli tabloda yalnız gereken adımlar çalışır; Python işi eski yolun üçte birinden az (ölçüm: altıda biri).
 - Düzeltmeler eskisi gibi: aynı günün sonuncusu kalır ve günler sıralanır; boş ya da sonsuz fiyatlı satır atılır, sonsuz oran boş olur; boş ya da sonsuz hacim 0 olur; sadece mum ve oran sütunları sabit sırada kalır, hacim yoksa hata.
 - Uygulama üzerinden: günlük ve haftalık mum cevapları ile puan sıralaması eski yolla aynı.
+- Hazır göstergelerin hepsi (125) temizlenmiş tabloda eski yolun tablosundakiyle aynı çıktıyı verir (temiz, oransız tabloda sonuç bellekte tek parçadır; tablonun bütün sayı dizisi salt okunur görünümdür, sütun dizileri eskiden de öyleydi).
 
 **Dokunulacak dosyalar:** `src/vela/web/candles.py` (`clean_candles`), `tests/test_hiz_g1087.py`, `BACKLOG_ARSIV.md`, `ILERLEME.md`.
 
