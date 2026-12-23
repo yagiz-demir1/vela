@@ -113,12 +113,17 @@ def pit_source() -> Source:
     return lambda symbol, first: fundamentals_pit._default_source(symbol, first)
 
 
-def bist_stocks(table) -> list[str]:
-    """Sembol listesindeki BIST hisseleri (endeks, emtia ve borsadan çıkmışlar hariç)."""
+def bist_stocks(table, stored: Iterable[str] = ()) -> list[str]:
+    """Sembol listesindeki BIST hisseleri: bugün bir endekste olanlar ve kaydı zaten birikmiş olanlar (`stored`).
+
+    G-995: endeksten çıkmış ~190 hisse eklenmez. İş Yatırım'ın servisi yavaştır; hepsi gece işini (özel depoda sınırlı
+    dakika) birkaç katına çıkarırdı. Program onların tablosunu istenince kendisi indirir."""
     from vela.data.symbols import is_delisted
 
+    stored = set(stored)
     rows = table[(table["asset_class"] == "hisse") & table["symbol"].str.upper().str.endswith(".IS")]
-    return [symbol for symbol in rows["symbol"] if not is_delisted(symbol)]
+    return [symbol for symbol, tags in zip(rows["symbol"], rows["indices"])
+            if not is_delisted(symbol) and (len(tags) or symbol in stored)]
 
 
 def read(path: str | Path) -> dict[str, Any]:
@@ -271,7 +276,7 @@ def main(argv: list[str] | None = None) -> int:
 
     path = Path(args.dir) / market_file(args.piyasa)
     if args.piyasa == "bist":
-        summary = run(path, bist_stocks(load_symbols()), minutes=args.dakika)
+        summary = run(path, bist_stocks(load_symbols(), read(path)["symbols"]), minutes=args.dakika)
     else:
         summary = run(path, market_stocks(load_symbols(), args.piyasa), source=pit_source(), minutes=args.dakika,
                       expected_source=None)

@@ -6671,6 +6671,6 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Dokunulacak dosyalar:** `veri/endeks_degisiklikleri.csv`, `veri/semboller.csv`, `veri/semboller_kaynak.md`, `src/vela/data/membership.py`, `src/vela/data/symbols.py`, `src/vela/data/old_prices.py`, `src/vela/data/nightly.py`, `src/vela/data/pack_sync.py`, `src/vela/data/kap.py`, `src/vela/data/finansal_gece.py`, `src/vela/web/universe.py`, `src/vela/web/static/i18n/*.json`, `.github/kontrol/sembol_kontrol.py`, testler
 
-**Kapsam dışı:** İlişki istatistiği; MDAX, NASDAQ-100, FTSE ve Nikkei'nin geçmişi.
+**Kapsam dışı:** İlişki istatistiği; MDAX, NASDAQ-100, FTSE ve Nikkei'nin geçmişi; eski üyelerin bilançolarının gece hazırlanması (program istenince indirir).
 
 **Örnek girdi → çıktı:** BIST 100 eşit ağırlık 2006–2026: bugünkü üyeler yılda %29,8 → o günkü üyeler %22,3 (XU100 %17,1, temettüsüz).
