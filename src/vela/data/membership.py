@@ -11,6 +11,7 @@ kapanışında kapanır), giriş günü üye sayılır.
 Kayıt `RECORDING_START`'ta başladı; ücretsiz kaynaklarda geçmiş üye listesi yok. Bu yüzden:
 - bir sembolün ilk kaydından önceki günler için o kaydın tersi geçerlidir (ilk kayıt "cikis" ise önceden üyeydi);
 - hiç kaydı olmayan sembolde bugünkü durum bütün geçmişe uygulanır (yanılgı burada kalır ve not edilir).
+S&P 500, DAX ve BIST'in geçmişi ayrıca yüklendi (`HISTORY_START`).
 Ortam değişkeni `VELA_UYELIK_DOSYASI` başka dosya gösterir (testler).
 """
 
@@ -28,7 +29,13 @@ CHANGES = ("giris", "cikis")
 INDEX_TAGS = ("BIST30", "BIST100", "DAX40", "MDAX", "NASDAQ100", "SP100", "SP500", "FTSE100", "N225")
 # G-362 (11.12): geçmişi kaynaktan bir kez yüklenen listeler (dönüştürücü 13.12'de silindi; git geçmişinde): kayıt bu günden başlar.
 # S&P 500: github.com/fja05680/sp500 (1996'dan beri); DAX: Wikipedia (de) değişiklik tablosu (2000'den beri).
-HISTORY_START = {"SP500": "1996-01-02", "DAX40": "2000-01-01"}
+# BIST (G-995): 2017-07-01'den beri Borsa İstanbul'un KAP'taki endeks duyuruları; öncesi tahmindir (`ESTIMATED_UNTIL`).
+HISTORY_START = {"SP500": "1996-01-02", "DAX40": "2000-01-01", "BIST30": "2000-04-01", "BIST100": "2000-04-01"}
+# Bu günden önceki üyelik resmî liste değil tahmindir: her çeyrekte halka açık değer ve işlem hacmi sıralaması, resmî
+# listeden geriye doğru yürütülür. Aynı yöntem 2017–2024'ün resmî listeleriyle BIST 100'de ortalama %89, BIST 30'da
+# %92 örtüştü (KARARLAR.md, 2026-12-23).
+ESTIMATED_UNTIL = {"BIST30": "2017-07-01", "BIST100": "2017-07-01"}
+ESTIMATE_OVERLAP = {"BIST30": 92, "BIST100": 89}
 
 _REPO_FILE = Path(__file__).resolve().parents[3] / "veri" / "endeks_degisiklikleri.csv"
 
@@ -96,6 +103,18 @@ def survivorship_note(index: str, start, path: str | Path | None = None) -> str 
             "(hayatta kalma yanılgısı: endeksten düşen ya da batan şirketler testte yok). Ölçüm: S&P 500'de "
             "2006–2025 testinde bugünkü üyeler, o gün endekste olanlara göre yılda ~5–7 puan fazla getiri ve ~0,2 "
             "fazla Sharpe gösterdi; strateji ile al-tut farkı da ~2 puan saptı. Bu sonuç büyük olasılıkla olduğundan iyi.")
+
+
+def estimate_note(index: str, start) -> str | None:
+    """Test, üyeliğin tahmin olduğu yılları kapsıyorsa bunu söyleyen not (G-995). `HISTORY_START` öncesini
+    `survivorship_note` anlatır."""
+    until = ESTIMATED_UNTIL.get(index)
+    start = pd.Timestamp(start)
+    start = start.tz_localize(None) if start.tzinfo else start
+    if until is None or not pd.Timestamp(HISTORY_START[index]) <= start < pd.Timestamp(until):
+        return None
+    return (f"{index} üyeleri {until}'den beri resmî listeden; öncesi tahmin (şirketin halka açık değeri ve işlem hacmi "
+            f"sıralaması). Aynı tahmin sonraki yılların resmî listeleriyle ortalama %{ESTIMATE_OVERLAP[index]} örtüştü.")
 
 
 def missing_former_note(index: str, missing: list[str]) -> str | None:

@@ -6643,3 +6643,34 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Kapsam dışı:** Banka ve sigorta biçimleri; BIST 100 dışındaki katılım bankaları.
 
 **Örnek girdi → çıktı:** ALBRK 2025 yıllık: hata → net kâr 15,0 milyar TL, özkaynak 28,7 milyar TL.
+
+## [x] G-996: DAX'ın eski üyeleri ve Linde'nin yanlış fiyatı (Yağız 23.12)
+
+**Hedef:** DAX testlerinde Wirecard, Covestro ve eski Metro eksikti (fiyat sembolü bilinmiyordu); `LIN.DE`'nin 2018-10-29'dan önceki Yahoo verisi başka şirketin bozuk serisi ve testlere bir günde %93 sahte kazanç koyuyordu.
+
+**Bitme şartı (test):** `tests/test_dax_eski_uyeler.py`
+- Kodun başka şirkete ait ya da donuk ilk günleri indirmede, eski önbellekte ve gece dosyasında atılır; öteki semboller değişmez
+- Wirecard, Covestro, eski Metro, KarstadtQuelle ve Linde plc üye oldukları günlerde sayılır ve fiyat sembolleri katalogdadır
+- 2018-10-31'den beri fiyatı olmayan DAX üyesi yoktur
+
+**Dokunulacak dosyalar:** `src/vela/data/loader.py`, `src/vela/data/nightly.py`, `src/vela/data/rates.py`, `src/vela/engine/market_rules.py`, `.github/kontrol/bilinen_sorunlar.csv`, `veri/semboller.csv`, `veri/endeks_degisiklikleri.csv`, `veri/semboller_kaynak.md`, testler
+
+**Kapsam dışı:** 2012 öncesinin öteki eksik üyeleri (ücretsiz kaynakta yok); Alman bilançoları (ayrı görev).
+
+**Örnek girdi → çıktı:** DAX üyeleri eşit ağırlık 2010–2026: yılda %8,6 → %7,8 (Wirecard'ın batışı dahil, sahte Linde kazancı hariç).
+
+## [x] G-995: BIST 30 ve BIST 100'ün geçmiş üyeleri (Yağız 22.12)
+
+**Hedef:** BIST testleri bugünkü üyelerle yapılıyordu; endeksten düşen ve kapanan şirketler yoktu. Eşit ağırlıkta bugünkü liste, o günkü üyelere göre yılda ~7 puan fazla gösteriyordu.
+
+**Bitme şartı (test):** `tests/test_membership.py`, `tests/test_old_prices.py`, `tests/test_kap.py`, `tests/test_finansal_gece.py`
+- 2000-04'ten beri her ayın başında BIST 30'da 30, BIST 100'de 100 üye vardır; bilinen değişiklikler (Enerjisa, MLP Sağlık) KAP'taki gününde olur
+- Eski üyelerin hepsi katalogdadır (İttifak Holding hariç: fiyatı yok); borsadan çıkmış 42 hisse Yahoo'ya, KAP'a ve bilanço kaynağına sorulmaz, fiyatı İş Yatırım geçmişinden gelir
+- 2017-07-01'den önce başlayan test, üyeliğin tahmin olduğunu söyler
+- Eski üyeler ilişki istatistiğinin hizalanmış tablosuna girmez
+
+**Dokunulacak dosyalar:** `veri/endeks_degisiklikleri.csv`, `veri/semboller.csv`, `veri/semboller_kaynak.md`, `src/vela/data/membership.py`, `src/vela/data/symbols.py`, `src/vela/data/old_prices.py`, `src/vela/data/nightly.py`, `src/vela/data/pack_sync.py`, `src/vela/data/kap.py`, `src/vela/data/finansal_gece.py`, `src/vela/web/universe.py`, `src/vela/web/static/i18n/*.json`, `.github/kontrol/sembol_kontrol.py`, testler
+
+**Kapsam dışı:** İlişki istatistiği; MDAX, NASDAQ-100, FTSE ve Nikkei'nin geçmişi.
+
+**Örnek girdi → çıktı:** BIST 100 eşit ağırlık 2006–2026: bugünkü üyeler yılda %29,8 → o günkü üyeler %22,3 (XU100 %17,1, temettüsüz).

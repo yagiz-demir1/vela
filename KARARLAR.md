@@ -397,3 +397,11 @@ Gözlemler:
 - İşlev sadece programın indirdiği dosyaları verir; dosya işlevden geçmez (ücretsiz planın trafiği dolmasın).
 - Kayıtlı anahtar varsa önce o kullanılır; GitHub onu kabul etmezse giriş yapılmış hesapla sürer. Ayarlar'daki anahtar kutusu da kalkacak (Yağız, 22.12), ama gerçek girişle veri indiği doğrulandıktan sonra: arada kimse verisiz kalmasın. Kayıtlı anahtar kutu kalkınca da okunur.
 - Hesabı olan herkes gizli fiyat paketini okur: yeni kayıtlar açılmadan önce veri lisansı yeniden değerlendirilmeli.
+
+## 23.12: BIST'in geçmiş üyeleri: 2017 Temmuz'dan beri resmî, öncesi tahmin (G-995)
+
+- Resmî kaynak: Borsa İstanbul'un KAP'taki dönemsel endeks tabloları ve dönem içi değişiklik duyuruları. Bugünkü listeden geriye doğru yürütülünce her tarihte tam 30 ve 100 üye kalıyor.
+- 2017-07-01'den öncesi için ücretsiz resmî liste bulunamadı; üyelik tahmin edilir. Yöntem: çeyrek başından iki ay önceki halka açık değer ve altı aylık işlem hacmi sıralarının kötüsü; listeye ilk 90'a (BIST 30'da 25'e) giren alınır, 110'un (35'in) dışına düşen çıkar. Neden bu yöntem: 2017–2024'ün resmî listeleriyle ortalama %89 (BIST 100) ve %92 (BIST 30) örtüştü.
+- Borsadan çıkmış hisselerin halka açık değeri İş Yatırım'da boştur; toplam değer ve hacimden tahmin edildi (gizlenen değerlerde korelasyon ~0,92). Neden: boş bırakılınca Bank Asya, Petrol Ofisi, TEB gibi hisseler tahmine hiç giremiyor ve düzeltilmek istenen yanılgı geri geliyordu.
+- Ölçülen yanılgı (eşit ağırlık, temettülü, bugünkü − o günkü üyeler, yılda): BIST 100 2001–2026 7 puan, 2006–2026 7,5 puan, 2021–2026 15 puan; BIST 30 2006–2026 9 puan.
+- Eski üyeler ilişki istatistiğinin tablosuna bilerek girmez: sektör ortalamalarını ve deneme sayısını değiştirirdi.

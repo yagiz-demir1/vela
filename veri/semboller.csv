@@ -195,6 +195,10 @@ LIN.DE,Linde plc R,dax,XETRA,EUR,hisse,Diğer,,Europe/Berlin
 MLP.DE,MLP SE I,dax,XETRA,EUR,hisse,Finansal hizmetler,,Europe/Berlin
 PSM.DE,ProSiebenSat.1 Media SE N,dax,XETRA,EUR,hisse,İletişim hizmetleri,,Europe/Berlin
 VOW.DE,VOLKSWAGEN AG I,dax,XETRA,EUR,hisse,Tüketim,,Europe/Berlin
+WDI.HM,Wirecard (battı),dax,XETRA,EUR,hisse,Finansal hizmetler,,Europe/Berlin
+1COV.HM,Covestro,dax,XETRA,EUR,hisse,Kimya,,Europe/Berlin
+CEC.DE,Ceconomy (eski Metro AG),dax,XETRA,EUR,hisse,Perakende,,Europe/Berlin
+ARO.HM,Arcandor (eski KarstadtQuelle),dax,XETRA,EUR,hisse,Perakende,,Europe/Berlin
 AAPL,Apple,nasdaq,NASDAQ,USD,hisse,Teknoloji donanım,NASDAQ100;SP100;SP500,America/New_York
 MSFT,Microsoft,nasdaq,NASDAQ,USD,hisse,Yazılım,NASDAQ100;SP100;SP500,America/New_York
 NVDA,NVIDIA,nasdaq,NASDAQ,USD,hisse,Yarı iletken,NASDAQ100;SP100;SP500,America/New_York
@@ -1203,3 +1207,238 @@ WPP.L,WPP,ftse,LSE,GBP,hisse,Medya,FTSE100,Europe/London
 9503.T,Kansai Electric Power,nikkei,TSE,JPY,hisse,Elektrik hizmetleri,N225,Asia/Tokyo
 9531.T,Tokyo Gas,nikkei,TSE,JPY,hisse,Gaz dağıtımı,N225,Asia/Tokyo
 9532.T,Osaka Gas,nikkei,TSE,JPY,hisse,Gaz dağıtımı,N225,Asia/Tokyo
+ADANA.IS,Adana Çimento (A),bist,BIST,TRY,hisse,Çimento,,Europe/Istanbul
+ADEL.IS,Adel Kalemcilik,bist,BIST,TRY,hisse,Tüketim ürünleri,,Europe/Istanbul
+ADESE.IS,Adese Gayrimenkul,bist,BIST,TRY,hisse,Gayrimenkul,,Europe/Istanbul
+ADNAC.IS,Adana Çimento (C),bist,BIST,TRY,hisse,Çimento,,Europe/Istanbul
+AFMAS.IS,AFM Uluslararası Film (borsadan çıktı),bist,BIST,TRY,hisse,Medya,,Europe/Istanbul
+AFYON.IS,Afyon Çimento,bist,BIST,TRY,hisse,Çimento,,Europe/Istanbul
+AGESA.IS,Agesa Hayat ve Emeklilik,bist,BIST,TRY,hisse,Sigorta,,Europe/Istanbul
+AGROT.IS,Agrotech,bist,BIST,TRY,hisse,Tarım,,Europe/Istanbul
+AGYO.IS,Atakule GYO,bist,BIST,TRY,hisse,Gayrimenkul,,Europe/Istanbul
+AKENR.IS,Akenerji Elektrik Üretim,bist,BIST,TRY,hisse,Enerji,,Europe/Istanbul
+AKFGY.IS,Akfen GYO,bist,BIST,TRY,hisse,Gayrimenkul,,Europe/Istanbul
+AKGRT.IS,Aksigorta,bist,BIST,TRY,hisse,Sigorta,,Europe/Istanbul
+AKMGY.IS,Akmerkez GYO,bist,BIST,TRY,hisse,Gayrimenkul,,Europe/Istanbul
+AKSGY.IS,Akiş GYO,bist,BIST,TRY,hisse,Gayrimenkul,,Europe/Istanbul
+AKSUE.IS,Aksu Enerji,bist,BIST,TRY,hisse,Enerji,,Europe/Istanbul
+AKYHO.IS,Akdeniz Yatırım Holding,bist,BIST,TRY,hisse,Holding,,Europe/Istanbul
+ALCAR.IS,Alarko Carrier,bist,BIST,TRY,hisse,Dayanıklı tüketim,,Europe/Istanbul
+ALCTL.IS,Alcatel Lucent Teletaş,bist,BIST,TRY,hisse,Teknoloji,,Europe/Istanbul
+ALFAS.IS,Alfa Solar Enerji,bist,BIST,TRY,hisse,Enerji,,Europe/Istanbul
+ALGYO.IS,Alarko GYO,bist,BIST,TRY,hisse,Gayrimenkul,,Europe/Istanbul
+ALKA.IS,Alkim Kağıt,bist,BIST,TRY,hisse,Kağıt ve ambalaj,,Europe/Istanbul
+ALKIM.IS,Alkim Alkali Kimya,bist,BIST,TRY,hisse,Kimya,,Europe/Istanbul
+ALNTF.IS,Alternatifbank (borsadan çıktı),bist,BIST,TRY,hisse,Banka,,Europe/Istanbul
+ANACM.IS,Anadolu Cam (borsadan çıktı),bist,BIST,TRY,hisse,Cam,,Europe/Istanbul
+ANELE.IS,Anel Elektrik,bist,BIST,TRY,hisse,Elektrik ekipmanı,,Europe/Istanbul
+ANELT.IS,Anel Telekomünikasyon (borsadan çıktı),bist,BIST,TRY,hisse,Teknoloji,,Europe/Istanbul
+ARASE.IS,Doğu Aras Enerji,bist,BIST,TRY,hisse,Enerji,,Europe/Istanbul
+ARDYZ.IS,ARD Bilişim,bist,BIST,TRY,hisse,Teknoloji,,Europe/Istanbul
+ARSAN.IS,Arsan Holding,bist,BIST,TRY,hisse,Holding,,Europe/Istanbul
+ASGYO.IS,Asce GYO,bist,BIST,TRY,hisse,Gayrimenkul,,Europe/Istanbul
+ASLAN.IS,Aslan Çimento (borsadan çıktı),bist,BIST,TRY,hisse,Çimento,,Europe/Istanbul
+ASUZU.IS,Anadolu Isuzu Otomotiv,bist,BIST,TRY,hisse,Otomotiv,,Europe/Istanbul
+ASYAB.IS,Bank Asya (borsadan çıktı),bist,BIST,TRY,hisse,Banka,,Europe/Istanbul
+ATEKS.IS,Akın Tekstil,bist,BIST,TRY,hisse,Tekstil,,Europe/Istanbul
+AVGYO.IS,Avrasya GYO,bist,BIST,TRY,hisse,Gayrimenkul,,Europe/Istanbul
+AVOD.IS,A.V.O.D. Gıda,bist,BIST,TRY,hisse,Gıda,,Europe/Istanbul
+AVPGY.IS,Avrupakent GYO,bist,BIST,TRY,hisse,Gayrimenkul,,Europe/Istanbul
+AYDEM.IS,Aydem Yenilenebilir Enerji,bist,BIST,TRY,hisse,Enerji,,Europe/Istanbul
+AYEN.IS,Ayen Enerji,bist,BIST,TRY,hisse,Enerji,,Europe/Istanbul
+BAGFS.IS,Bagfaş,bist,BIST,TRY,hisse,Kimya,,Europe/Istanbul
+BAKAB.IS,Bak Ambalaj,bist,BIST,TRY,hisse,Kağıt ve ambalaj,,Europe/Istanbul
+BALSU.IS,Balsu Gıda,bist,BIST,TRY,hisse,Gıda,,Europe/Istanbul
+BANVT.IS,Banvit,bist,BIST,TRY,hisse,Gıda,,Europe/Istanbul
+BASGZ.IS,Başkent Doğalgaz GYO,bist,BIST,TRY,hisse,Gayrimenkul,,Europe/Istanbul
+BESLR.IS,Besler Gıda ve Kimya,bist,BIST,TRY,hisse,Gıda,,Europe/Istanbul
+BFREN.IS,Bosch Fren,bist,BIST,TRY,hisse,Otomotiv parçaları,,Europe/Istanbul
+BIENY.IS,Bien Yapı Ürünleri,bist,BIST,TRY,hisse,Yapı malzemeleri,,Europe/Istanbul
+BIGTK.IS,Big Medya Teknoloji,bist,BIST,TRY,hisse,Medya,,Europe/Istanbul
+BIOEN.IS,Biotrend Çevre ve Enerji,bist,BIST,TRY,hisse,Enerji,,Europe/Istanbul
+BIZIM.IS,Bizim Toptan Satış Mağazaları,bist,BIST,TRY,hisse,Perakende,,Europe/Istanbul
+BJKAS.IS,Beşiktaş,bist,BIST,TRY,hisse,Spor,,Europe/Istanbul
+BLUME.IS,Blume Metal Kimya,bist,BIST,TRY,hisse,Metal sanayi,,Europe/Istanbul
+BOBET.IS,Boğaziçi Beton,bist,BIST,TRY,hisse,Yapı malzemeleri,,Europe/Istanbul
+BOLUC.IS,Bolu Çimento (borsadan çıktı),bist,BIST,TRY,hisse,Çimento,,Europe/Istanbul
+BOSSA.IS,Bossa,bist,BIST,TRY,hisse,Tekstil,,Europe/Istanbul
+BOYNR.IS,Boyner Perakende (borsadan çıktı),bist,BIST,TRY,hisse,Perakende,,Europe/Istanbul
+BRISA.IS,Brisa,bist,BIST,TRY,hisse,Otomotiv parçaları,,Europe/Istanbul
+BRKSN.IS,Berkosan Yalıtım,bist,BIST,TRY,hisse,Kimya,,Europe/Istanbul
+BSHEV.IS,BSH Ev Aletleri (borsadan çıktı),bist,BIST,TRY,hisse,Dayanıklı tüketim,,Europe/Istanbul
+BSOKE.IS,Batısöke Çimento,bist,BIST,TRY,hisse,Çimento,,Europe/Istanbul
+BUCIM.IS,Bursa Çimento,bist,BIST,TRY,hisse,Çimento,,Europe/Istanbul
+CARFA.IS,CarrefourSA (A),bist,BIST,TRY,hisse,Perakende,,Europe/Istanbul
+CEMAS.IS,Çemaş Döküm,bist,BIST,TRY,hisse,Metal sanayi,,Europe/Istanbul
+CEMTS.IS,Çemtaş Çelik Makina,bist,BIST,TRY,hisse,Demir çelik,,Europe/Istanbul
+CLEBI.IS,Çelebi Hava Servisi,bist,BIST,TRY,hisse,Ulaştırma,,Europe/Istanbul
+CRFSA.IS,CarrefourSA,bist,BIST,TRY,hisse,Perakende,,Europe/Istanbul
+DAPGM.IS,DAP Gayrimenkul,bist,BIST,TRY,hisse,İnşaat,,Europe/Istanbul
+DARDL.IS,Dardanel Önentaş Gıda,bist,BIST,TRY,hisse,Gıda,,Europe/Istanbul
+DENIZ.IS,Denizbank (borsadan çıktı),bist,BIST,TRY,hisse,Banka,,Europe/Istanbul
+DENTA.IS,Dentaş Ambalaj (borsadan çıktı),bist,BIST,TRY,hisse,Kağıt ve ambalaj,,Europe/Istanbul
+DESA.IS,Desa Deri,bist,BIST,TRY,hisse,Tekstil,,Europe/Istanbul
+DEVA.IS,Deva Holding,bist,BIST,TRY,hisse,İlaç,,Europe/Istanbul
+DGATE.IS,Datagate Bilgisayar Malzemeleri,bist,BIST,TRY,hisse,Teknoloji,,Europe/Istanbul
+DGGYO.IS,Doğuş GYO,bist,BIST,TRY,hisse,Gayrimenkul,,Europe/Istanbul
+DGNMO.IS,Doğanlar Mobilya,bist,BIST,TRY,hisse,Mobilya,,Europe/Istanbul
+DOCO.IS,DO & CO,bist,BIST,TRY,hisse,Restoran,,Europe/Istanbul
+DOKTA.IS,Döktaş Dökümcülük,bist,BIST,TRY,hisse,Metal sanayi,,Europe/Istanbul
+DSTKF.IS,Destek Finans Faktoring,bist,BIST,TRY,hisse,Finansal hizmetler,,Europe/Istanbul
+DYHOL.IS,Doğan Yayın Holding (borsadan çıktı),bist,BIST,TRY,hisse,Medya,,Europe/Istanbul
+DYOBY.IS,DYO Boya,bist,BIST,TRY,hisse,Kimya,,Europe/Istanbul
+DZGYO.IS,Deniz GYO,bist,BIST,TRY,hisse,Gayrimenkul,,Europe/Istanbul
+ECYAP.IS,Eczacıbaşı Yapı Gereçleri (borsadan çıktı),bist,BIST,TRY,hisse,Yapı malzemeleri,,Europe/Istanbul
+EFOR.IS,Efor Yatırım,bist,BIST,TRY,hisse,Gıda,,Europe/Istanbul
+EGSER.IS,Ege Seramik,bist,BIST,TRY,hisse,Yapı malzemeleri,,Europe/Istanbul
+EGYO.IS,EGS GYO (borsadan çıktı),bist,BIST,TRY,hisse,Gayrimenkul,,Europe/Istanbul
+ERBOS.IS,Erbosan,bist,BIST,TRY,hisse,Metal sanayi,,Europe/Istanbul
+ERSU.IS,Ersu Meyve ve Gıda,bist,BIST,TRY,hisse,Gıda,,Europe/Istanbul
+ESCOM.IS,Escort Teknoloji,bist,BIST,TRY,hisse,Teknoloji,,Europe/Istanbul
+ESEN.IS,Esenboğa Elektrik Üretim,bist,BIST,TRY,hisse,Enerji,,Europe/Istanbul
+EUPWR.IS,Europower Enerji,bist,BIST,TRY,hisse,Elektrik ekipmanı,,Europe/Istanbul
+FENIS.IS,Feniş Alüminyum (borsadan çıktı),bist,BIST,TRY,hisse,Metal sanayi,,Europe/Istanbul
+FLAP.IS,Flap Kongre Toplantı,bist,BIST,TRY,hisse,Turizm,,Europe/Istanbul
+FMIZP.IS,Federal-Mogul İzmit Piston,bist,BIST,TRY,hisse,Otomotiv parçaları,,Europe/Istanbul
+FORTS.IS,Fortis Bank (eski Dışbank),bist,BIST,TRY,hisse,Banka,,Europe/Istanbul
+GARFA.IS,Garanti Faktoring,bist,BIST,TRY,hisse,Finansal hizmetler,,Europe/Istanbul
+GEDIZ.IS,Gediz İplik (borsadan çıktı),bist,BIST,TRY,hisse,Tekstil,,Europe/Istanbul
+GENIL.IS,Gen İlaç,bist,BIST,TRY,hisse,İlaç,,Europe/Istanbul
+GENTS.IS,Gentaş Dekoratif Yüzeyler,bist,BIST,TRY,hisse,Mobilya,,Europe/Istanbul
+GEREL.IS,Gersan Elektrik,bist,BIST,TRY,hisse,Elektrik ekipmanı,,Europe/Istanbul
+GESAN.IS,Girişim Elektrik,bist,BIST,TRY,hisse,Elektrik ekipmanı,,Europe/Istanbul
+GOLTS.IS,Göltaş Göller Bölgesi Çimento,bist,BIST,TRY,hisse,Çimento,,Europe/Istanbul
+GOODY.IS,Goodyear,bist,BIST,TRY,hisse,Otomotiv parçaları,,Europe/Istanbul
+GOZDE.IS,Gözde Girişim Sermayesi,bist,BIST,TRY,hisse,Yatırım ortaklığı,,Europe/Istanbul
+GRTHO.IS,Grainturk Holding,bist,BIST,TRY,hisse,Holding,,Europe/Istanbul
+GRUND.IS,Grundig Elektronik (eski Beko Elektronik),bist,BIST,TRY,hisse,Dayanıklı tüketim,,Europe/Istanbul
+GSDHO.IS,GSD Holding,bist,BIST,TRY,hisse,Holding,,Europe/Istanbul
+GSRAY.IS,Galatasaray Sportif,bist,BIST,TRY,hisse,Spor,,Europe/Istanbul
+HDFGS.IS,Hedef Girişim Sermayesi,bist,BIST,TRY,hisse,Yatırım ortaklığı,,Europe/Istanbul
+HLGYO.IS,Halk GYO,bist,BIST,TRY,hisse,Gayrimenkul,,Europe/Istanbul
+HURGZ.IS,Hürriyet Gazetecilik ve Matbaacılık,bist,BIST,TRY,hisse,Medya,,Europe/Istanbul
+ICBCT.IS,ICBC Turkey Bank,bist,BIST,TRY,hisse,Banka,,Europe/Istanbul
+ICUGS.IS,ICU Girişim Sermayesi,bist,BIST,TRY,hisse,Yatırım ortaklığı,,Europe/Istanbul
+IEYHO.IS,Işıklar Enerji ve Yapı Holding,bist,BIST,TRY,hisse,Holding,,Europe/Istanbul
+IHEVA.IS,İhlas Ev Aletleri,bist,BIST,TRY,hisse,Dayanıklı tüketim,,Europe/Istanbul
+IHGZT.IS,İhlas Gazetecilik,bist,BIST,TRY,hisse,Medya,,Europe/Istanbul
+IHLAS.IS,İhlas Holding,bist,BIST,TRY,hisse,Holding,,Europe/Istanbul
+IHLGM.IS,İhlas Gayrimenkul,bist,BIST,TRY,hisse,Gayrimenkul,,Europe/Istanbul
+IHYAY.IS,İhlas Yayın Holding,bist,BIST,TRY,hisse,Medya,,Europe/Istanbul
+IMASM.IS,İmaş Makina,bist,BIST,TRY,hisse,Makine ve ekipman,,Europe/Istanbul
+INDES.IS,İndeks Bilgisayar,bist,BIST,TRY,hisse,Teknoloji,,Europe/Istanbul
+INTEM.IS,İntema,bist,BIST,TRY,hisse,Toptan ticaret,,Europe/Istanbul
+INVES.IS,Investco Holding,bist,BIST,TRY,hisse,Holding,,Europe/Istanbul
+ISFIN.IS,İş Finansal Kiralama,bist,BIST,TRY,hisse,Finansal hizmetler,,Europe/Istanbul
+ISGYO.IS,İş GYO,bist,BIST,TRY,hisse,Gayrimenkul,,Europe/Istanbul
+ISYAT.IS,İş Yatırım Ortaklığı,bist,BIST,TRY,hisse,Yatırım ortaklığı,,Europe/Istanbul
+IZENR.IS,İzdemir Enerji Elektrik Üretim,bist,BIST,TRY,hisse,Enerji,,Europe/Istanbul
+IZMDC.IS,İzmir Demir Çelik,bist,BIST,TRY,hisse,Demir çelik,,Europe/Istanbul
+JANTS.IS,Jantsa Jant,bist,BIST,TRY,hisse,Otomotiv parçaları,,Europe/Istanbul
+KAREL.IS,Karel Elektronik,bist,BIST,TRY,hisse,Teknoloji,,Europe/Istanbul
+KARTN.IS,Kartonsan Karton,bist,BIST,TRY,hisse,Kağıt ve ambalaj,,Europe/Istanbul
+KAVPA.IS,Kav Danışmanlık Pazarlama (borsadan çıktı),bist,BIST,TRY,hisse,Perakende,,Europe/Istanbul
+KAYSE.IS,Kayseri Şeker,bist,BIST,TRY,hisse,Gıda,,Europe/Istanbul
+KENT.IS,Kent Gıda Maddeleri,bist,BIST,TRY,hisse,Gıda,,Europe/Istanbul
+KGYO.IS,Koray GYO,bist,BIST,TRY,hisse,Gayrimenkul,,Europe/Istanbul
+KIPA.IS,Tesco Kipa (borsadan çıktı),bist,BIST,TRY,hisse,Perakende,,Europe/Istanbul
+KLGYO.IS,Kiler GYO,bist,BIST,TRY,hisse,Gayrimenkul,,Europe/Istanbul
+KLMSN.IS,Klimasan Klima,bist,BIST,TRY,hisse,Dayanıklı tüketim,,Europe/Istanbul
+KLRHO.IS,Kiler Holding,bist,BIST,TRY,hisse,Holding,,Europe/Istanbul
+KLSER.IS,Kaleseramik,bist,BIST,TRY,hisse,Yapı malzemeleri,,Europe/Istanbul
+KMPUR.IS,Kimteks Poliüretan,bist,BIST,TRY,hisse,Kimya,,Europe/Istanbul
+KONTR.IS,Kontrolmatik Teknoloji Enerji,bist,BIST,TRY,hisse,Elektrik ekipmanı,,Europe/Istanbul
+KONYA.IS,Konya Çimento,bist,BIST,TRY,hisse,Çimento,,Europe/Istanbul
+KRONT.IS,Kron Teknoloji,bist,BIST,TRY,hisse,Teknoloji,,Europe/Istanbul
+KRSTL.IS,Kristal Kola ve Meşrubat,bist,BIST,TRY,hisse,İçecek,,Europe/Istanbul
+KRVGD.IS,Kervan Gıda,bist,BIST,TRY,hisse,Gıda,,Europe/Istanbul
+KTLEV.IS,Katılımevim,bist,BIST,TRY,hisse,Finansal hizmetler,,Europe/Istanbul
+KUTPO.IS,Kütahya Porselen,bist,BIST,TRY,hisse,Yapı malzemeleri,,Europe/Istanbul
+KUYAS.IS,Kuyaş Yatırım,bist,BIST,TRY,hisse,İnşaat,,Europe/Istanbul
+KZBGY.IS,Kızılbük GYO,bist,BIST,TRY,hisse,Gayrimenkul,,Europe/Istanbul
+LATEK.IS,Latek Lojistik (borsadan çıktı),bist,BIST,TRY,hisse,Lojistik,,Europe/Istanbul
+LIDER.IS,LDR Turizm,bist,BIST,TRY,hisse,Ulaştırma,,Europe/Istanbul
+LIOYS.IS,Lio Yağ (borsadan çıktı),bist,BIST,TRY,hisse,Gıda,,Europe/Istanbul
+LOGO.IS,Logo Yazılım,bist,BIST,TRY,hisse,Teknoloji,,Europe/Istanbul
+MAALT.IS,Marmaris Altınyunus,bist,BIST,TRY,hisse,Turizm,,Europe/Istanbul
+MAGEN.IS,Margün Enerji Üretim,bist,BIST,TRY,hisse,Enerji,,Europe/Istanbul
+MAKTK.IS,Makina Takım Endüstrisi,bist,BIST,TRY,hisse,Makine ve ekipman,,Europe/Istanbul
+MARTI.IS,Martı Otel,bist,BIST,TRY,hisse,Turizm,,Europe/Istanbul
+MEMSA.IS,Mensa Sınai Yatırımlar (borsadan çıktı),bist,BIST,TRY,hisse,Tekstil,,Europe/Istanbul
+MERKO.IS,Merko Gıda,bist,BIST,TRY,hisse,Gıda,,Europe/Istanbul
+METRO.IS,Metro Ticari ve Mali Yatırımlar Holding,bist,BIST,TRY,hisse,Holding,,Europe/Istanbul
+MIATK.IS,Mia Teknoloji,bist,BIST,TRY,hisse,Teknoloji,,Europe/Istanbul
+MNDRS.IS,Menderes Tekstil,bist,BIST,TRY,hisse,Tekstil,,Europe/Istanbul
+MNDTR.IS,Mondi Turkey,bist,BIST,TRY,hisse,Kağıt ve ambalaj,,Europe/Istanbul
+MRSHL.IS,Marshall Boya ve Vernik,bist,BIST,TRY,hisse,Kimya,,Europe/Istanbul
+MUTLU.IS,Mutlu Akü (borsadan çıktı),bist,BIST,TRY,hisse,Otomotiv parçaları,,Europe/Istanbul
+NETAS.IS,Netaş Telekomünikasyon,bist,BIST,TRY,hisse,Teknoloji,,Europe/Istanbul
+NTHOL.IS,Net Holding,bist,BIST,TRY,hisse,Holding,,Europe/Istanbul
+NTTUR.IS,Net Turizm (borsadan çıktı),bist,BIST,TRY,hisse,Turizm,,Europe/Istanbul
+NUGYO.IS,Nurol GYO,bist,BIST,TRY,hisse,Gayrimenkul,,Europe/Istanbul
+NUHCM.IS,Nuh Çimento,bist,BIST,TRY,hisse,Çimento,,Europe/Istanbul
+ODINE.IS,Odine Solutions Teknoloji,bist,BIST,TRY,hisse,Teknoloji,,Europe/Istanbul
+ORGE.IS,Orge Enerji Elektrik,bist,BIST,TRY,hisse,Elektrik ekipmanı,,Europe/Istanbul
+OYSAC.IS,Oysa Çimento (borsadan çıktı),bist,BIST,TRY,hisse,Çimento,,Europe/Istanbul
+OZGYO.IS,Özderici GYO,bist,BIST,TRY,hisse,Gayrimenkul,,Europe/Istanbul
+OZKGY.IS,Özak GYO,bist,BIST,TRY,hisse,Gayrimenkul,,Europe/Istanbul
+PAPIL.IS,Papilon Savunma Teknoloji,bist,BIST,TRY,hisse,Savunma,,Europe/Istanbul
+PARSN.IS,Parsan Makina Parçaları,bist,BIST,TRY,hisse,Otomotiv parçaları,,Europe/Istanbul
+PASEU.IS,Pasifik Eurasia Lojistik,bist,BIST,TRY,hisse,Ulaştırma,,Europe/Istanbul
+PATEK.IS,Pasifik Teknoloji,bist,BIST,TRY,hisse,Teknoloji,,Europe/Istanbul
+PEKGY.IS,Peker GYO,bist,BIST,TRY,hisse,Gayrimenkul,,Europe/Istanbul
+PENGD.IS,Penguen Gıda,bist,BIST,TRY,hisse,Gıda,,Europe/Istanbul
+PENTA.IS,Penta Teknoloji,bist,BIST,TRY,hisse,Teknoloji,,Europe/Istanbul
+PETUN.IS,Pınar Entegre Et ve Un,bist,BIST,TRY,hisse,Gıda,,Europe/Istanbul
+PKART.IS,Plastikkart,bist,BIST,TRY,hisse,Teknoloji,,Europe/Istanbul
+PNSUT.IS,Pınar Süt,bist,BIST,TRY,hisse,Gıda,,Europe/Istanbul
+POLHO.IS,Polisan Holding,bist,BIST,TRY,hisse,Holding,,Europe/Istanbul
+PRKAB.IS,Türk Prysmian Kablo,bist,BIST,TRY,hisse,Elektrik ekipmanı,,Europe/Istanbul
+PRKME.IS,Park Elektrik Üretim Madencilik,bist,BIST,TRY,hisse,Madencilik,,Europe/Istanbul
+PSGYO.IS,Pasifik GYO,bist,BIST,TRY,hisse,Gayrimenkul,,Europe/Istanbul
+PTOFS.IS,Petrol Ofisi (borsadan çıktı),bist,BIST,TRY,hisse,Enerji,,Europe/Istanbul
+QUAGR.IS,Qua Granite,bist,BIST,TRY,hisse,Yapı malzemeleri,,Europe/Istanbul
+RAKSE.IS,Raks Elektronik (borsadan çıktı),bist,BIST,TRY,hisse,Dayanıklı tüketim,,Europe/Istanbul
+RALYH.IS,RAL Yatırım Holding,bist,BIST,TRY,hisse,Holding,,Europe/Istanbul
+REEDR.IS,Reeder Teknoloji,bist,BIST,TRY,hisse,Teknoloji,,Europe/Istanbul
+RTALB.IS,RTA Laboratuvarları,bist,BIST,TRY,hisse,İlaç,,Europe/Istanbul
+RUZYE.IS,Ruzy Madencilik ve Enerji,bist,BIST,TRY,hisse,Madencilik,,Europe/Istanbul
+RYGYO.IS,Reysaş GYO,bist,BIST,TRY,hisse,Gayrimenkul,,Europe/Istanbul
+SABAH.IS,Sabah Yayıncılık (borsadan çıktı),bist,BIST,TRY,hisse,Medya,,Europe/Istanbul
+SAFGY.IS,Saf GYO (borsadan çıktı),bist,BIST,TRY,hisse,Gayrimenkul,,Europe/Istanbul
+SANKO.IS,Sanko,bist,BIST,TRY,hisse,Toptan ticaret,,Europe/Istanbul
+SARKY.IS,Sarkuysan Elektrolitik Bakır,bist,BIST,TRY,hisse,Metal sanayi,,Europe/Istanbul
+SAYAS.IS,Say Yenilenebilir Enerji,bist,BIST,TRY,hisse,Makine ve ekipman,,Europe/Istanbul
+SDTTR.IS,SDT Uzay ve Savunma,bist,BIST,TRY,hisse,Savunma,,Europe/Istanbul
+SELEC.IS,Selçuk Ecza Deposu,bist,BIST,TRY,hisse,Sağlık,,Europe/Istanbul
+SKBNK.IS,Şekerbank,bist,BIST,TRY,hisse,Banka,,Europe/Istanbul
+SMRTG.IS,Smart Güneş Enerjisi,bist,BIST,TRY,hisse,Enerji,,Europe/Istanbul
+SODA.IS,Soda Sanayii (borsadan çıktı),bist,BIST,TRY,hisse,Kimya,,Europe/Istanbul
+TATEN.IS,Tatlıpınar Enerji Üretim,bist,BIST,TRY,hisse,Enerji,,Europe/Istanbul
+TATGD.IS,Tat Gıda,bist,BIST,TRY,hisse,Gıda,,Europe/Istanbul
+TEBNK.IS,Türk Ekonomi Bankası (borsadan çıktı),bist,BIST,TRY,hisse,Banka,,Europe/Istanbul
+TEHOL.IS,Tera Yatırım Teknoloji Holding,bist,BIST,TRY,hisse,Holding,,Europe/Istanbul
+TEKTU.IS,Tek-Art Turizm,bist,BIST,TRY,hisse,Turizm,,Europe/Istanbul
+TKNSA.IS,Teknosa,bist,BIST,TRY,hisse,Perakende,,Europe/Istanbul
+TMSN.IS,Tümosan Motor ve Traktör,bist,BIST,TRY,hisse,Otomotiv,,Europe/Istanbul
+TNSAS.IS,Tansaş (borsadan çıktı),bist,BIST,TRY,hisse,Perakende,,Europe/Istanbul
+TOPFN.IS,Toprak Finansal Kiralama (borsadan çıktı),bist,BIST,TRY,hisse,Finansal hizmetler,,Europe/Istanbul
+TRCAS.IS,Turcas Holding,bist,BIST,TRY,hisse,Holding,,Europe/Istanbul
+TRILC.IS,Türk İlaç ve Serum,bist,BIST,TRY,hisse,İlaç,,Europe/Istanbul
+TRKCM.IS,Trakya Cam (borsadan çıktı),bist,BIST,TRY,hisse,Cam,,Europe/Istanbul
+TRNSK.IS,Transtürk Holding (borsadan çıktı),bist,BIST,TRY,hisse,Holding,,Europe/Istanbul
+TSPOR.IS,Trabzonspor,bist,BIST,TRY,hisse,Spor,,Europe/Istanbul
+TUREX.IS,Tureks Turizm Taşımacılık,bist,BIST,TRY,hisse,Ulaştırma,,Europe/Istanbul
+ULUUN.IS,Ulusoy Un,bist,BIST,TRY,hisse,Gıda,,Europe/Istanbul
+UNYEC.IS,Ünye Çimento (borsadan çıktı),bist,BIST,TRY,hisse,Çimento,,Europe/Istanbul
+USAS.IS,Usaş (borsadan çıktı),bist,BIST,TRY,hisse,Turizm,,Europe/Istanbul
+VERUS.IS,Verusa Holding,bist,BIST,TRY,hisse,Holding,,Europe/Istanbul
+VESBE.IS,Vestel Beyaz Eşya,bist,BIST,TRY,hisse,Dayanıklı tüketim,,Europe/Istanbul
+VKGYO.IS,Vakıf GYO,bist,BIST,TRY,hisse,Gayrimenkul,,Europe/Istanbul
+VKING.IS,Viking Kağıt ve Selüloz,bist,BIST,TRY,hisse,Kağıt ve ambalaj,,Europe/Istanbul
+YATAS.IS,Yataş Yatak ve Yorgan,bist,BIST,TRY,hisse,Mobilya,,Europe/Istanbul
+YEOTK.IS,YEO Teknoloji,bist,BIST,TRY,hisse,Elektrik ekipmanı,,Europe/Istanbul
+YGYO.IS,Yeşil GYO (borsadan çıktı),bist,BIST,TRY,hisse,Gayrimenkul,,Europe/Istanbul
+YYAPI.IS,Yeşil Yapı Endüstrisi,bist,BIST,TRY,hisse,İnşaat,,Europe/Istanbul
+YYLGD.IS,Yayla Agro Gıda,bist,BIST,TRY,hisse,Gıda,,Europe/Istanbul
+ZRGYO.IS,Ziraat GYO,bist,BIST,TRY,hisse,Gayrimenkul,,Europe/Istanbul

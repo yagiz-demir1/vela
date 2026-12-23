@@ -14,7 +14,11 @@ _REPO_SYMBOLS_FILE = Path(__file__).resolve().parents[3] / "veri" / "semboller.c
 
 # Borsadan çıkmış BIST hisseleri (G-995): satırları katalogda durur (geçmişe dönük testte endeks üyesiydiler), Yahoo'da
 # fiyatları yoktur; geçmişleri İş Yatırım'dan gelir (`old_prices`) ve artık değişmez. Bu kodlar kaynaklara sorulmaz.
-DELISTED_BIST: frozenset[str] = frozenset()
+DELISTED_BIST: frozenset[str] = frozenset(f"{code}.IS" for code in (
+    "ADANA ADNAC AFMAS ALNTF ANACM ANELT ASLAN ASYAB BOLUC BOYNR BSHEV CARFA DENIZ DENTA DYHOL ECYAP EGYO "
+    "FENIS FORTS GEDIZ GRUND KAVPA KIPA LATEK LIOYS MEMSA MUTLU NTTUR OYSAC PTOFS RAKSE SABAH SAFGY SODA "
+    "TEBNK TNSAS TOPFN TRKCM TRNSK UNYEC USAS YGYO "
+).split())
 
 
 def is_delisted(symbol: str) -> bool:
