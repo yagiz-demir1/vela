@@ -501,7 +501,7 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .rapor-bilgileri dd { margin: 0; overflow-wrap: anywhere; }
 .rapor-tablo-cercevesi { overflow-x: auto; }
 .katman-raporu { margin: 8px 0; }
-.katman-tablosu tbody th { white-space: normal; }
+:is(.katman-tablosu, .rapor-olculer) tbody th { white-space: normal; }
 .rapor-tablosu { width: 100%; font-variant-numeric: tabular-nums; }
 .rapor-tablosu th, .rapor-tablosu td { padding: 3px 6px; white-space: nowrap; }
 .rapor-tablosu td { text-align: right; }
