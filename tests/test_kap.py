@@ -55,6 +55,10 @@ def test_bist_tickers_and_bad_answer():
     symbols = pd.DataFrame({"symbol": ["THYAO.IS", "XU100.IS", "AAPL"], "exchange": ["BIST", "BIST", "NASDAQ"],
                             "asset_class": ["hisse", "endeks", "hisse"]})
     assert kap.bist_tickers(symbols) == ["THYAO"]
+    # G-995: endekslerden çıkmış hisse katalogda durur ama haber akışına girmez
+    listed = pd.DataFrame({"symbol": ["THYAO.IS", "ESKI.IS"], "exchange": "BIST", "asset_class": "hisse",
+                           "indices": [["BIST100"], []]})
+    assert kap.bist_tickers(listed) == ["THYAO"]
     try:
         kap.read(lambda url, body: b'{"hata": 1}', tickers=["THYAO"], today=pd.Timestamp("2026-11-28"))
     except ValueError as error:

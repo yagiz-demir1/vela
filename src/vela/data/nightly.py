@@ -47,6 +47,7 @@ from vela.data.loader import own_days
 from vela.data.atomic import atomic_write_text, atomic_write_with
 from vela.data.history import DEFAULT_START as START, history_start, lacks_early_years
 from vela.data.quality import clean_prices
+from vela.data.symbols import former_bist, is_delisted
 
 COLUMNS = ["open", "high", "low", "close", "volume"]
 RAW_CLOSE = "raw_close"  # düzeltilmemiş kapanış (G-620: veri paketi ham fiyatı bundan kurar); kaynak vermezse yok
@@ -236,6 +237,8 @@ def run(out_dir: str | Path, symbols: Iterable[str], fetch: Fetch | None = None,
     stored = read_prices(out_dir / PRICES_FILE, raw=True)
 
     def one(symbol: str):
+        if is_delisted(symbol):  # G-995: Yahoo'da yok; geçmişi aşağıda `old_prices`'tan gelir
+            return symbol, empty_prices(), "kapandi", ""
         df, status, note = update_symbol(symbol, stored.get(symbol, empty_prices()), fetch, today)
         return symbol, df if now is None else _closed_days(symbol, df, now), status, note
 
@@ -252,7 +255,7 @@ def run(out_dir: str | Path, symbols: Iterable[str], fetch: Fetch | None = None,
         "date": today.strftime("%Y-%m-%d"),
         "counts": dict(Counter(info["status"] for info in per_symbol.values())),
         "failed": [s for s, info in per_symbol.items() if info["status"] == "hata"],
-        "stale": [s for s, info in per_symbol.items() if info["stale"]],
+        "stale": [s for s, info in per_symbol.items() if info["stale"] and info["status"] != "kapandi"],
         "symbols": per_symbol,
         "paket": pack_info,
         "eski_fiyat": {"symbols": sorted(spliced), "error": old_error},
@@ -347,8 +350,10 @@ def _write_card(table: pd.DataFrame, out_dir: Path) -> dict:
 
 def prepare(out_dir: str | Path, symbols: Iterable[str], *, fetch: Fetch | None = None,
             today: pd.Timestamp | None = None, calendar_path: str | Path | None = None,
-            rates_dir=None, macro_dir=None) -> dict:
+            rates_dir=None, macro_dir=None, panel_skip: Iterable[str] = ()) -> dict:
     """Bütün gece: fiyatları günceller (`run`), sonra hizalanmış tabloyu (`panel.PANEL_FILE`) yazar.
+
+    `panel_skip`: hizalanmış tabloya girmeyen semboller (tablo ilişki istatistiğinindir; `former_bist`).
 
     Tablo kurulamazsa fiyat dosyası yine de yazılmış olur, eski tablo silinir (fiyatlarla uyuşmayan tablo kalmasın);
     özette `panel.error` hatayı söyler. Verilen takvim dosyası yoksa ya da bütün dış seriler boşsa (faiz ve makro
@@ -369,6 +374,7 @@ def prepare(out_dir: str | Path, symbols: Iterable[str], *, fetch: Fetch | None 
             else:
                 warnings.append(f"takvim dosyası yok ({calendar_path}); olay sütunu yok")
         prices, _, _ = _with_old_prices(out_dir, read_prices(Path(out_dir) / PRICES_FILE))
+        prices = {symbol: df for symbol, df in prices.items() if symbol not in set(panel_skip)}
         table = panel.build(prices, calendar_rows=rows, rates_dir=rates_dir, macro_dir=macro_dir)
         names = [item["name"] for item in external.available()]
         if len(table) and table[names].isna().all().all():
@@ -401,8 +407,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     from vela.data.symbols import load_symbols
 
-    summary = prepare(args.dir, load_symbols()["symbol"].tolist(), calendar_path=args.takvim,
-                      rates_dir=args.faiz, macro_dir=args.makro)
+    listed = load_symbols()
+    summary = prepare(args.dir, listed["symbol"].tolist(), calendar_path=args.takvim,
+                      rates_dir=args.faiz, macro_dir=args.makro, panel_skip=former_bist(listed))
     print(report(summary))
     return exit_code(summary)
 

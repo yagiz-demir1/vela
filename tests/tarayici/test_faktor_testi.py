@@ -38,11 +38,15 @@ def test_factor_test_ranks_a_list_and_shows_best_worst_list_and_index(app):
     summary = app.page.inner_text("#faktor-ozet")
     assert "En iyi N kazandı" in summary and "Şans olasılığı" in summary
     assert "Son dengeleme" in app.page.inner_text("#faktor-secilenler")
-    assert app.page.locator("#faktor-notlar .uyari-kutusu").count() >= 1  # üyelik geçmişi uyarısı
     assert app.page.is_visible("#faktor-grafigi")
     assert "Geliştirme dönemi" in app.page.inner_text("#faktor-baslik")
     notes = app.page.inner_text("#faktor-notlar")  # G-840: hangi veriyle yapıldığı ve imzası görünür
     assert "Finansal veri kaynağı:" in notes and "Veri imzası: fiyat " in notes
+    assert "hayatta kalma" not in notes  # BIST 30: o günkü üyelerle (G-995)
+    app.page.select_option("#faktor-liste", "MDAX")  # üyelik geçmişi olmayan liste
+    run(app)
+    warnings = app.page.locator("#faktor-notlar .uyari-kutusu").all_inner_texts()
+    assert any("hayatta kalma yanılgısı" in text for text in warnings)
     assert app.problems == []
 
 

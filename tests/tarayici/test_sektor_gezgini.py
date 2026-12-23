@@ -1,5 +1,7 @@
 """G-380: Sektör gezgini (Piyasa bakışı → Sektör gezgini). Gerçek sembol listesiyle: ülke → endeks → sektör → şirket."""
 
+from vela.data.symbols import load_symbols
+
 
 def rows(app):
     return app.page.eval_on_selector_all("#gezgin-tablosu tbody tr[data-sembol]", "rs => rs.map(r => r.dataset.sembol)")
@@ -11,8 +13,14 @@ def test_country_index_sector_company_and_open_chart(app):
     app.page.wait_for_selector("#gezgin", state="visible")
     assert app.page.is_hidden("#grafik")
     app.page.wait_for_selector('#gezgin-ulkeler [data-ulke="tr"][aria-selected="true"]')
-    assert app.page.inner_text("#gezgin-ozet") == "Türkiye · 100 şirket"
+    catalog = load_symbols()
+    total = int(((catalog["asset_class"] == "hisse") & (catalog["exchange"] == "BIST")).sum())
+    assert total > 100  # bugünkü 100 üye ve endeksten çıkmış hisseler (G-995; ABD ve Almanya'daki gibi)
+    assert app.page.inner_text("#gezgin-ozet") == f"Türkiye · {total} şirket"
+    assert len(rows(app)) == total
+    app.page.click('#gezgin-endeksler [data-endeks="BIST100"]')
     assert len(rows(app)) == 100
+    app.page.click('#gezgin-endeksler [data-endeks=""]')
 
     # BIST 30, BIST 100'ün alt endeksi: hemen altında, içeride.
     order = app.page.eval_on_selector_all("#gezgin-endeksler [data-endeks]", "rs => rs.map(r => r.dataset.endeks)")

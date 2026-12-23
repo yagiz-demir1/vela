@@ -1,5 +1,7 @@
 """Çapraz test sayfası (G-540, Yağız 12.12): fikir başka listelerde de al-tut'u yeniyor mu?"""
 
+import re
+
 from test_arastirma import open_research, run_research, select_row
 from test_dil import open_in, turkish_leftovers
 
@@ -55,7 +57,8 @@ def test_idea_goes_to_cross_test_and_discovery_symbols_are_not_counted(app):
     rows = app.page.locator("#capraz-ozet tbody tr")
     assert rows.count() == 2
     bist = rows.filter(has_text="BIST30").inner_text()
-    assert "/30" in bist or "/2" in bist  # yenen / sayılan sembol
+    counted = int(re.search(r"\d+/(\d+)", bist).group(1))  # yenen / sayılan sembol
+    assert counted > 30  # bugünkü 30 üye ve veri aralığında endekste olmuş eski üyeler (G-995)
     emtia = rows.filter(has_text="Emtia").inner_text()
     assert "Az sembol" in emtia  # bütün semboller keşif evreni: sayıma girmez
     notes = app.page.inner_text("#capraz-notlar")
