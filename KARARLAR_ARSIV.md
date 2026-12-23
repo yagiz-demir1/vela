@@ -2077,3 +2077,11 @@ Gözlemler:
 - PR'lar "en fazla 4 eş zamanlı iş" sınırına sayılır; açık Claude işinin dosyasına dokunulmaz; birleştirme Claude incelemesi ve Yağız'ın kartıyla.
 - `.gemini/settings.json` `context.fileName` = `["GEMINI.md","AGENTS.md"]` (Gemini CLI resmî ayarı).
 - Doğrulanan sınır: Google AI Plus, Gemini CLI'da desteklenmeyen kademe (Google ile giriş ücretsiz kotayı kullanır); Jules sınırları Ücretsiz 15 / Pro 100 / Ultra 300 görev. Jules `GEMINI.md`'yi okumaz, `AGENTS.md`'yi okur: görev metnine eklenir. AGENTS.md'ye yönlendirme satırı eklemek öneri olarak Yağız'a bırakıldı (ajan AGENTS.md'yi değiştiremez).
+
+## 22.12: Parametre aramada 5.000 kombinasyon: süre tahmini iki paylı, büyük oturumun cevabı kısa (G-906)
+
+- Sınırlar (parametre başına 200 değer, 5.000 kombinasyon) sadece `param_grid.py`'de; sayfa `GET /api/research/param-limits` ile okur.
+- Ölçüm (22.12, 4 çekirdekli Linux, yapay günlük veri 10–26 yıl): kombinasyon başına 1 sembolde 0,49–0,62 sn, 25 sembolde 0,58–0,65 sn, 100 sembolde 0,71–1,0 sn. Her kombinasyonun kodu ayrı süreçte başladığı için süre sembol sayısıyla çarpılmaz: tahmin = kombinasyon × (0,55 + 0,004 × sembol) sn. Görev metnindeki kombinasyon × sembol × ölçüm formülü 25 sembolde ~20 kat fazla gösterirdi.
+- Bu bilgisayarda en az 5 kombinasyonluk bir arama yapıldıysa paylar onun hızına ölçeklenir (Windows'ta süreç başlatma daha yavaş).
+- Aday başına sonuç ~145 kB, %90'ı sermaye eğrisi: 5.000 kombinasyonda her yenileme ~700 MB olurdu. Eğriler ayrı sütunda sıkıştırılır; 200'den çok adaylı oturumun cevabı eğrisiz ve ayrıntısız gelir (~14 MB, ~1,5 sn), seçilen aday tek başına tam okunur.
+- Bilinen sınır: 5.000 kombinasyonluk tek arama sonuç veritabanında ~270 MB yer tutar.
