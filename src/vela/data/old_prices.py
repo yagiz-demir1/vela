@@ -23,6 +23,8 @@ Ham kapanış (`fix_raw`): Yahoo bazı bedelli ve bedelsizleri bölünme olarak 
 0,06 kat). F/K ve piyasa değeri geçmişi ham kapanıştan hesaplanır. İki kaynağın oranı parça parça sabittir: her parçanın
 medyanıyla düzeltilir. Günlük fark (yuvarlama) düzeltilmez.
 
+Borsadan çıkmış hisseler (G-995): `symbols.DELISTED_BIST`'teki hissenin bütün geçmişi buradan gelir, Yahoo'ya sorulmaz.
+
 Kurlar (G-991): Yahoo'da USDTRY ve EURTRY 2005-01-03'te, EURUSD ve GBPUSD 2003-12-01'de başlar; GBPTRY'nin eski günleri
 eski liradır ve 2002–2004'te boştur. O günler Avrupa Merkez Bankası'nın günlük euro kurlarından (kaynak: ECB) çapraz
 hesaplanır; TRY baştan yeni liradır. Değerler ölçeklenmez. ECB kuru öğleden sonra 14:15'te belirlenir, gün sonu değildir.
@@ -53,6 +55,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from vela.data import symbols as catalog
 from vela.data.atomic import atomic_write_with
 
 HISTORY_FILE = "eski-fiyat.parquet"
@@ -254,7 +257,10 @@ def apply(prices: dict[str, pd.DataFrame], history: dict[str, pd.DataFrame]) -> 
     """(birleştirilmiş fiyatlar, değişen semboller → düzeltmenin sürümü); verilen sözlük değişmez."""
     result, done = dict(prices), {}
     for symbol, old in history.items():
-        if symbol in prices:
+        if catalog.is_delisted(symbol):
+            result[symbol] = old
+            done[symbol] = _version(old, old)
+        elif symbol in prices:
             if symbol in RATES:
                 joined = fix_rate(splice(prices[symbol], old, RATES[symbol][2], rescale=False), old)
             else:
@@ -354,7 +360,7 @@ def _due(history: dict[str, pd.DataFrame], checked: dict[str, pd.Timestamp], pri
     """Yenilenecek hisseler: önce son günlerinin ham kapanışı hâlâ yanlış olanlar, sonra en uzun süredir sorulmayanlar."""
     due = []
     for symbol, old in history.items():
-        if symbol in RATES:  # hepsi birlikte yenilenir (`update`)
+        if symbol in RATES or catalog.is_delisted(symbol):  # kurlar birlikte yenilenir (`update`); ötekinin geçmişi değişmez
             continue
         age = (today - checked[symbol]).days
         level = _raw_level(prices[symbol], old) if age > URGENT_DAYS and symbol in prices else None

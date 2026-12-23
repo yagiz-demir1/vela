@@ -114,9 +114,11 @@ def pit_source() -> Source:
 
 
 def bist_stocks(table) -> list[str]:
-    """Sembol listesindeki BIST hisseleri (endeks ve emtia hariç)."""
+    """Sembol listesindeki BIST hisseleri (endeks, emtia ve borsadan çıkmışlar hariç)."""
+    from vela.data.symbols import is_delisted
+
     rows = table[(table["asset_class"] == "hisse") & table["symbol"].str.upper().str.endswith(".IS")]
-    return rows["symbol"].tolist()
+    return [symbol for symbol in rows["symbol"] if not is_delisted(symbol)]
 
 
 def read(path: str | Path) -> dict[str, Any]:

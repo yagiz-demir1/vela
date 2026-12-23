@@ -505,3 +505,57 @@ def test_truncated_rate_series_is_refused_and_asked_again(tmp_path):
     assert "eksik" in result["failed"]["kurlar"] and result["added"] == ["AAA.IS"]
     result = old_prices.update(tmp_path, ["AAA.IS"], TODAY, lambda url: payload(), pause=0, get_text=ecb)
     assert "USDTRY=X" in result["added"]
+
+
+# --- G-995: borsadan çıkmış hisseler -----------------------------------------------------------------------------
+
+def delisted_folder(tmp_path, monkeypatch, fetch):
+    from vela.data import symbols
+
+    monkeypatch.setattr(symbols, "DELISTED_BIST", frozenset({"ESKI.IS"}))
+    old_prices.write(tmp_path / old_prices.HISTORY_FILE, {"ESKI.IS": old_prices.parse(payload())}, {"ESKI.IS": TODAY})
+    return nightly.prepare(tmp_path, ["AAA.IS", "ESKI.IS"], fetch=fetch, today=TODAY, panel_skip={"ESKI.IS"})
+
+
+def test_delisted_stock_comes_only_from_the_second_source(tmp_path, monkeypatch):
+    df, asked = yahoo(), []
+
+    def fetch(symbol, start, end):
+        asked.append(symbol)
+        return df[(df.index >= start) & (df.index < end)]
+
+    summary = delisted_folder(tmp_path, monkeypatch, fetch)
+    assert set(asked) == {"AAA.IS"}  # Yahoo'da yok: sorulmaz, hata sayılmaz
+    assert summary["failed"] == [] and "ESKI.IS" not in summary["stale"]
+    assert summary["symbols"]["ESKI.IS"]["status"] == "kapandi"
+    packed = pack.read_symbol(tmp_path / pack.PACK_DIR, "ESKI.IS")
+    source = old_prices.parse(payload())
+    assert packed["close"].to_numpy() == pytest.approx(source["close"].to_numpy(), rel=1e-6)
+    assert packed.index[-1] == source.index[-1]
+    assert "ESKI.IS" in pack.read_manifest(tmp_path / pack.PACK_DIR)["spliced"]
+    assert "ESKI.IS" not in nightly.read_prices(tmp_path / nightly.PRICES_FILE)
+    assert not any("ESKI.IS" in c for c in pd.read_parquet(tmp_path / "hizali.parquet").columns)
+
+
+def test_app_does_not_ask_yahoo_for_a_delisted_stock(tmp_path, monkeypatch):
+    df = yahoo()
+    delisted_folder(tmp_path, monkeypatch, lambda symbol, start, end: df[(df.index >= start) & (df.index < end)])
+    monkeypatch.setattr(pack_sync, "sync_in_background", lambda pack_dir: None)
+
+    def fetch(ticker, start, end):
+        raise AssertionError("Yahoo'ya soruldu")
+
+    read = pack_sync.pack_first(fetch, tmp_path / pack.PACK_DIR)
+    assert len(read("ESKI.IS", "2000-01-01", "2026-12-23")) == len(old_prices.parse(payload()))
+
+
+def test_delisted_stock_is_not_refreshed_from_the_second_source(tmp_path, monkeypatch):
+    from vela.data import symbols
+
+    monkeypatch.setattr(symbols, "DELISTED_BIST", frozenset({"ESKI.IS"}))
+    old_prices.write(tmp_path / old_prices.HISTORY_FILE, {"ESKI.IS": old_prices.parse(payload())},
+                     {"ESKI.IS": pd.Timestamp("2013-01-01")})
+    asked = []
+    old_prices.update(tmp_path, ["ESKI.IS"], pd.Timestamp("2014-06-28"), lambda url: asked.append(url) or payload(),
+                      pause=0, get_text=no_rates)
+    assert asked == []  # geçmişi değişmez

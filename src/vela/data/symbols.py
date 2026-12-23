@@ -12,6 +12,15 @@ import pandas as pd
 # src/vela/data/symbols.py → depo kökü üç klasör yukarıda.
 _REPO_SYMBOLS_FILE = Path(__file__).resolve().parents[3] / "veri" / "semboller.csv"
 
+# Borsadan çıkmış BIST hisseleri (G-995): satırları katalogda durur (geçmişe dönük testte endeks üyesiydiler), Yahoo'da
+# fiyatları yoktur; geçmişleri İş Yatırım'dan gelir (`old_prices`) ve artık değişmez. Bu kodlar kaynaklara sorulmaz.
+DELISTED_BIST: frozenset[str] = frozenset()
+
+
+def is_delisted(symbol: str) -> bool:
+    return symbol in DELISTED_BIST
+
+
 # Okunan dosya (yol, değişme zamanı, boyut) bellekte tutulur (08.12 optimizasyon): dosya her istekte, taramada her
 # sembol için yeniden okunuyordu (okuma başına ~3,5 ms). Dosya değişince anahtar değişir ve yeniden okunur.
 # Çağıranlar hep kopya alır; bellekteki tablo değiştirilemez.
