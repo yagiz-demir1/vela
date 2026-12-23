@@ -35,6 +35,7 @@ from vela.causal import chain_card
 from vela.causal.step import wilson
 from vela.engine.market_rules import trade_cost_bps
 from vela.forward import paper
+from vela.forward.journal import final_rows
 from vela.metrics import finite_or_none
 
 MIN_DAYS = 63  # ≈ 3 ay iş günü: HEDEF.md Faz 6 "en az 3–6 ay"
@@ -173,7 +174,7 @@ def journal_lines(path: Path) -> list[dict[str, Any]]:
     path = Path(path)
     if not path.is_file() or path.stat().st_size == 0:
         return []
-    journal = pd.read_csv(path, dtype={"params": str, "asof": str, "prev_date": str})
+    journal = final_rows(pd.read_csv(path, dtype={"params": str, "asof": str, "prev_date": str}))
     if journal.empty:
         return []
     for column in ("prev_date", "prev_close"):
@@ -193,12 +194,13 @@ def journal_lines(path: Path) -> list[dict[str, Any]]:
                                        "strat_return": paper.daily_growth(positions, returns, 0.0) - 1}))
         frame = pd.concat(parts, ignore_index=True)
         line = line_stats(frame)
-        # Getiri ve al-tut `/api/forward` ile aynı: günlük ortalama sermaye eğrisinin son günü (son gün kaydı
-        # olmayan varlık dışarıda kalır; ekrandaki iki tablo aynı sayıyı gösterir).
+        # Getiri ve al-tut `/api/forward` ile aynı: günlük ortalama sermaye eğrisinin son günü (son günü henüz
+        # yazılmamış varlık son bilinen değeriyle sayılır; ekrandaki iki tablo aynı sayıyı gösterir).
         frame = frame.sort_values(["symbol", "date"])
         for column, key in (("strat_return", "strat_return"), ("price_return", "bench_return")):
             growth = frame[column].where(frame.groupby("symbol").cumcount() > 0, 0.0) + 1
-            curve = growth.groupby(frame["symbol"]).cumprod().groupby(frame["date"]).mean().sort_index()
+            levels = frame.assign(level=growth.groupby(frame["symbol"]).cumprod())
+            curve = levels.pivot_table(index="date", columns="symbol", values="level").sort_index().ffill().mean(axis=1)
             line[key] = float(curve.iloc[-1] - 1)
         line["excess_return"] = line["strat_return"] - line["bench_return"]
         lines.append({"kind": "sabit", "id": strategy, "name": TITLES.get(strategy, strategy), "source": "GitHub",

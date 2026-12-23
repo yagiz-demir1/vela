@@ -3596,7 +3596,28 @@
     "Sonra": "Later",
     "Hesap değişti.": "The account changed.",
     "Bu bilgisayardaki veri henüz bu hesaba bağlanmadı.": "The data on this computer is not linked to this account yet.",
-    "Eşitleme tamamlanamadı: veri başka bir bilgisayarda sürekli değişiyor.": "Sync could not finish: the data keeps changing on another computer."
+    "Eşitleme tamamlanamadı: veri başka bir bilgisayarda sürekli değişiyor.": "Sync could not finish: the data keeps changing on another computer.",
+    "Isı haritası": "Heatmap",
+    "Bir endeksin hisseleri kutu kutu: boy piyasa değeri, renk seçilen dönemdeki değişim": "The stocks of an index as boxes: size is market cap, color is the change over the chosen period",
+    "Piyasa bakışı: genel bakış (endeksler, döviz, emtia, faizler), ısı haritası, sektör gezgini ve veri sağlığı": "Market view: overview (indices, currencies, commodities, rates), heatmap, sector explorer and data health",
+    "← Bütün sektörler": "← All sectors",
+    "Kutu boyu": "Box size",
+    "Değişim": "Change",
+    "Eşit": "Equal",
+    "Son günlük kapanışa göre (gecikmeli veri). Kutunun boyu piyasa değeri, rengi seçilen dönemdeki değişim; kesik çizgili kutunun piyasa değeri bilinmiyor. Hisseye tıklayınca grafiği açılır, sektör adına tıklayınca o sektör büyür.": "Based on the last daily close (delayed data). Box size is market cap, color is the change over the chosen period; a dashed box has no known market cap. Click a stock to open its chart, click a sector name to enlarge that sector.",
+    "1 gün": "1 day",
+    "1 hafta": "1 week",
+    "Yıl başı": "YTD",
+    "Finans": "Financials",
+    "Elektrik, gaz, su": "Utilities",
+    "Medya ve iletişim": "Media & telecom",
+    "Savunma ve havacılık": "Defense & aerospace",
+    "Kağıt ve ambalaj": "Paper & packaging",
+    "Mobilya": "Furniture",
+    "Tarım": "Agriculture",
+    "Yapı malzemeleri": "Building materials",
+    "bilinmiyor": "unknown",
+    "milyar": "billion"
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -4477,6 +4498,11 @@
     "Geleceğe bakıyor: {} serisinin geçmiş değerleri sonradan değişiyor. Bu sonuç gerçekte elde edilemez.": "Looks ahead: past values of the series {1} change afterwards. This result cannot be achieved in reality.",
     "Fikirler sadece {} üzerinde test edilir (tek sembol); al-tut da endeksi alıp tutmaktır. Endeks getiri endeksidir: temettüler dahil.": "Ideas are tested only on {1} (single symbol); buy & hold means holding the index. It is a total-return index: dividends are included.",
     "Her hisse sadece endekste olduğu günlerde sayılır (üyelik geçmişi {} gününden beri; {} öncesi tahmin). Fiyatı bulunamayan eski üyeler eksiktir; sonuç bu yüzden biraz iyimser kalabilir.": "Each stock counts only on the days it was in the index (membership history since {1}; estimated before {2}). Former members without prices are missing, so the result may still look slightly too good.",
-    "Her hisse sadece endekste olduğu günlerde sayılır (üyelik geçmişi {} gününden beri). Fiyatı bulunamayan eski üyeler eksiktir; sonuç bu yüzden biraz iyimser kalabilir.": "Each stock counts only on the days it was in the index (membership history since {1}). Former members without prices are missing, so the result may still look slightly too good."
+    "Her hisse sadece endekste olduğu günlerde sayılır (üyelik geçmişi {} gününden beri). Fiyatı bulunamayan eski üyeler eksiktir; sonuç bu yüzden biraz iyimser kalabilir.": "Each stock counts only on the days it was in the index (membership history since {1}). Former members without prices are missing, so the result may still look slightly too good.",
+    "Yükleniyor… {} hisse": "Loading… {1} stocks",
+    "Isı haritası yüklenemedi: {}": "Could not load the heatmap: {1}",
+    "{n} yükselen": "{1} up",
+    "{n} düşen": "{1} down",
+    "{n} hissenin verisi alınamadı": "no data for {1} stocks"
   }
 }

@@ -76,9 +76,10 @@ LONG_DEBT_GROUPS = [
     ["LongTermDebt"],
     ["LongTermDebtNoncurrent", "LongTermDebtCurrent"],
     ["LongTermDebtAndCapitalLeaseObligations", "LongTermDebtAndCapitalLeaseObligationsCurrent"],
-    ["LongTermDebtNoncurrent"],
-]
-DEBT_WITH_FINANCE_LEASE = LONG_DEBT_GROUPS[2]  # finansal kiralama zaten içinde
+    ["LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities"],
+]  # her grubun ilk etiketi asıl borçtur (toplam ya da uzun vadeli kısım); o yoksa grup kullanılmaz (G-1073)
+CURRENT_DEBT_TAG = "LongTermDebtCurrent"
+DEBT_WITH_FINANCE_LEASE = LONG_DEBT_GROUPS[2:]  # finansal kiralama zaten içinde
 SHORT_DEBT_TAGS = ["ShortTermBorrowings", "CommercialPaper"]
 # Kiralama yükümlülükleri (G-1072): UFRS'de (Avrupa, BIST) ve Yahoo'nun "Total Debt"ünde borcun içindedir; ABD'de de
 # katılmazsa borç/özkaynak ülkeler arasında karşılaştırılamaz. Finansal kiralama 2019'dan önce "Capital Lease" adıyla;
@@ -106,8 +107,8 @@ COVER_DAYS = 120  # kapak sayfasındaki pay sayısı dönem sonundan en çok bu 
 
 BASIS = "sec_basvuru"
 # Kayıt kurma kuralı değişince artar: eski kuralla yazılmış SEC kayıtları yeniden indirilir (2: G-943, 3: G-946,
-# 4: G-947, 5: G-949, 6: G-1072). BIST etkilenmez.
-RECORDS_VERSION = 6
+# 4: G-947, 5: G-949, 6: G-1072, 7: G-1073). BIST etkilenmez.
+RECORDS_VERSION = 7
 
 SMALL_MINORITY = 0.01  # azınlık payı özkaynağın en çok bu kadarıysa toplam kâr ana ortaklığın kârı sayılır (G-949)
 
@@ -221,26 +222,40 @@ def _lease(groups: list[list[str]], end: date, known: date, parts: dict[str, dic
     return best[1] if best else 0.0
 
 
-def _debt(end: date, parts: dict[str, dict[date, Item]]) -> tuple[Item | None, Item | None]:
-    """(borç, içindeki faaliyet kiralaması). Borç: uzun vadeli borç (ilk verilen etiket grubu; aynı günse sıradaki ilk)
-    + o gün bilinen kısa vadeli borçlanma ve kiralama yükümlülükleri; kiralama dışında hiçbiri yoksa (None, None):
-    şirketin borcu başka bir etikette olabilir."""
+def _debt(end: date, parts: dict[str, dict[date, Item]]) -> tuple[Item | None, Item | None, date | None]:
+    """(borç, içindeki faaliyet kiralaması, eksikse o gün). Borç: uzun vadeli borç (ilk verilen etiket grubu; aynı günse
+    sıradaki ilk) + o gün bilinen kısa vadeli borçlanma ve kiralama yükümlülükleri. Uzun vadeli borç bulunamazsa boş:
+    şirketin borcu başka bir etikette olabilir. Eksik (G-1073): kısa vadeli kısmı var ama uzun vadelisi yok; eskiden o parça
+    bütün borç sanılıyordu (gerçek veri: Chevron 33,5 yerine 0,7 milyar $). Gün, o parçanın ilk verildiği gündür."""
     def found(tags: list[str]) -> list[Item]:
         return [parts[tag][end] for tag in tags if end in parts[tag]]
 
-    groups = [items for items in map(found, LONG_DEBT_GROUPS) if items]
+    def long_debt(group: list[str]) -> list[Item]:
+        if end not in parts[group[0]]:
+            return []
+        main, rest = parts[group[0]][end], found(group[1:])
+        if group is LONG_DEBT_GROUPS[2] and not rest:  # kısa kısmı öteki etiketle verilmiş olabilir
+            rest = found([CURRENT_DEBT_TAG])
+        return [main, *(item for item in rest if item[1] <= main[1])]  # sonradan verilen parça borcu geciktirmez
+
+    groups = [items for items in map(long_debt, LONG_DEBT_GROUPS) if items]
     items, short = min(groups, key=lambda group: max(day for _, day in group), default=[]), found(SHORT_DEBT_TAGS)
-    # Seçilen uzun vadeli borç, finansal kiralamayı içeren etiketle aynı tutardaysa kiralama zaten içindedir.
-    with_lease = found(DEBT_WITH_FINANCE_LEASE)
-    inside = bool(items and with_lease) and sum(v for v, _ in items) == sum(v for v, _ in with_lease)
-    known = max((day for _, day in items), default=min((day for _, day in short), default=None))
-    items = items + [item for item in short if item[1] <= known]
     if not items:
-        return None, None
+        rest = [item for item in short + found([tag for group in LONG_DEBT_GROUPS for tag in group[1:]]) if item[0]]
+        if not rest:  # hiç parça yok ya da hepsi 0
+            return None, None, None
+        known = min(day for _, day in rest)
+        lease = _lease(OPERATING_LEASE_GROUPS, end, known, parts)  # borç Yahoo'dan dolarsa içindeki kiralama bilinsin
+        return None, (lease, known) if lease else None, known
+    # Seçilen uzun vadeli borç, finansal kiralamayı içeren etiketle aynı tutardaysa kiralama zaten içindedir.
+    inside = any(sum(v for v, _ in items) == sum(v for v, _ in with_lease)
+                 for with_lease in map(long_debt, DEBT_WITH_FINANCE_LEASE) if with_lease)
     known = max(day for _, day in items)
+    items = items + [item for item in short if item[1] <= known]
     finance = 0.0 if inside else _lease(FINANCE_LEASE_GROUPS, end, known, parts)
     operating = _lease(OPERATING_LEASE_GROUPS, end, known, parts)
-    return (sum(value for value, _ in items) + finance + operating, known), (operating, known) if operating else None
+    total = sum(value for value, _ in items) + finance + operating
+    return (total, known), (operating, known) if operating else None, None
 
 
 def _less_minority(own: Item | None, total: Item | None, minority: Item | None, has_minority: bool) -> Item | None:
@@ -258,7 +273,7 @@ def _less_minority(own: Item | None, total: Item | None, minority: Item | None, 
 def records(company: dict) -> list[dict]:
     """companyfacts cevabı → dönem kayıtları ({"end", "kind", "available", "basis", "values"[, "late"]}).
     `late`: dönemden sonra bilinen kalemler → bilindikleri gün (G-943). `unsplit`: azınlık payı ayrılamadığı için boş
-    bırakılan kalemler → azınlık payı dahil toplam (G-947)."""
+    bırakılan kalemler → azınlık payı dahil toplam (G-947). `debt_unknown`: borcun sadece kısa vadeli kısmı bulundu (G-1073)."""
     flows = {key: _facts(company, tags) for key, tags in FLOW_TAGS.items()}
     instants = {key: _instants(_facts(company, tags, "shares" if key == "shares" else "money"), tags)
                 for key, tags in INSTANT_TAGS.items()}
@@ -306,7 +321,7 @@ def records(company: dict) -> list[dict]:
             items["operating_cash_flow"] = flow["operating_cash_flow"]
             items["capex"] = _combine(lambda a: -a, flow["capex"])  # Yahoo gibi eksi (nakit çıkışı)
             items["free_cash_flow"] = _combine(lambda a, b: a - b, flow["operating_cash_flow"], flow["capex"])
-            items["total_debt"], items["operating_lease"] = _debt(end, debt_parts)
+            items["total_debt"], items["operating_lease"], partial_debt = _debt(end, debt_parts)
             items["total_liabilities"] = _first(items["total_liabilities"], _combine(
                 lambda a, b: a - b, liability_total.get(end), equity_all.get(end)))
             # kapak sayfası: dönem sonundan sonraki ilk sayım
@@ -318,9 +333,12 @@ def records(company: dict) -> list[dict]:
             record = {"end": end.isoformat(), "kind": kind, "available": _visible_from(known), "basis": BASIS,
                       "values": {key: item[0] if item else None for key, item in items.items()}}
             late = {key: _visible_from(item[1]) for key, item in items.items() if item and item[1] > known}
+            if partial_debt and partial_debt > known:
+                late["debt_unknown"] = _visible_from(partial_debt)
             totals = {"net_income": flow["net_income_all"], "equity": instants["equity_all"].get(end)}
             unsplit = {key: total[0] for key, total in totals.items() if total and items[key] is None}
-            out.append({**record, **({"late": late} if late else {}), **({"unsplit": unsplit} if unsplit else {})})
+            out.append({**record, **({"late": late} if late else {}), **({"unsplit": unsplit} if unsplit else {}),
+                        **({"debt_unknown": True} if partial_debt else {})})
     return out
 
 
