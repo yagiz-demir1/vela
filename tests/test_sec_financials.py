@@ -643,7 +643,7 @@ def test_capital_spending_written_as_a_negative_number_still_reduces_free_cash_f
     assert (values["operating_cash_flow"], values["capex"], values["free_cash_flow"]) == (65, -12, 53)
 
 
-def test_quarter_capex_stays_empty_when_the_annual_report_counts_less_than_nine_months():
+def test_last_quarter_capex_is_the_nine_month_average_when_the_annual_report_counts_less():
     """G-1201: INTU yıllık raporda harcamayı dar tanımlar (74) ama 9 aylık birikim 100: yıl − 9 ay eksi ödeme olur."""
     def flow(tag, nine, year):
         return usd(fact("2016-01-01", "2016-09-30", nine, "2016-11-01"), fact(*YEAR, year, "2017-02-01", "10-K"))
@@ -651,5 +651,6 @@ def test_quarter_capex_stays_empty_when_the_annual_report_counts_less_than_nine_
                                   "NetCashProvidedByUsedInOperatingActivities": flow("o", 60, 90),
                                   "PaymentsToAcquirePropertyPlantAndEquipment": flow("c", 100, 74)}}}
     last = by_end(sec.records(data))["2016-12-31"]["values"]
-    assert last["operating_cash_flow"] == 30 and last["capex"] is None and last["free_cash_flow"] is None
+    assert last["operating_cash_flow"] == 30 and last["capex"] == pytest.approx(-100 / 3)
+    assert last["free_cash_flow"] == pytest.approx(30 - 100 / 3)
     assert by_end(sec.records(data), "A")["2016-12-31"]["values"]["capex"] == -74

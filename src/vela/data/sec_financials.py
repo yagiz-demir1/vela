@@ -304,9 +304,16 @@ def records(company: dict) -> list[dict]:
                     _facts_dei(company)), key=lambda row: row[0])
     by_kind = {kind: {key: _merge_tags(flows[key], FLOW_TAGS[key], pick) for key in FLOW_TAGS}
                for kind, pick in (("Q", _quarterly), ("A", _annual))}
-    # Yıllık rapor harcamayı çeyrekliklerden dar tanımlarsa (INTU: 10-K'da yazılım ayrı satır) yıl − 9 ay eksi çıkar:
-    # ödeme eksi olamaz, o çeyreğin harcaması ve serbest nakit akışı boş kalır.
-    by_kind["Q"]["capex"] = {end: item for end, item in by_kind["Q"]["capex"].items() if item[0] >= 0}
+    # Yıllık rapor harcamayı çeyrekliklerden dar tanımlarsa (INTU: 10-K'da yazılım ayrı satır) yıl − 9 ay eksi çıkar.
+    # Ödeme eksi olamaz: son çeyrek, ilk 9 ayın çeyrek ortalaması sayılır (9 ay = yıl − fark). Boş bırakılsaydı son 12 ayın
+    # serbest nakit akışı her yıl 9 ay hesaplanamazdı. Yıllık rakam yoksa çeyrek boş kalır.
+    for end, (value, filed) in list(by_kind["Q"]["capex"].items()):
+        if value < 0:
+            year = by_kind["A"]["capex"].get(end)
+            if year is None:
+                del by_kind["Q"]["capex"][end]
+            else:
+                by_kind["Q"]["capex"][end] = ((year[0] - value) / 3, filed)
     # Azınlık payı olan dönem sonları: sıfır olmayan azınlık kârı ya da bakiyesi, ana ortaklıktan farklı toplam kâr
     minority_ends = {end for end, item in instants["equity_minority"].items() if item[0]}
     for series in by_kind.values():
