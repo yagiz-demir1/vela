@@ -41,6 +41,7 @@ from vela.data.rates import currency_of
 from vela.data import fundamentals, money_month, share_counts, statement_scale
 from vela.data.atomic import atomic_write_text
 from vela.data.filenames import safe_stem
+from vela.data.turn import acquire_patiently, out_of_turn
 
 # Dönem kalemleri → kaynak tablo satırları (Yahoo adları; İş Yatırım tabloları da bu adlarla gelir).
 ROWS = {
@@ -400,8 +401,11 @@ def load(symbol: str, cache_dir: str | Path | None = None, source: Callable | No
     # G-923: aynı şirket için aynı anda gelen iki istek kaydı birlikte yenileyip eski dönemleri silmesin.
     with _load_locks_guard:
         lock = _load_locks.setdefault(str(cache_dir / safe_stem(symbol)), threading.Lock())
-    with lock:
+    acquire_patiently(lock)  # başka istek aynı kaydı kaynaktan yeniliyor olabilir: toplu okumada sıra tutularak beklenmez
+    try:
         return _listed_class(symbol, _load(symbol, cache_dir, source, max_age_days, refresh), as_published)
+    finally:
+        lock.release()
 
 
 def on_hand(symbol: str, cache_dir: str | Path | None = None, source: Callable | None = None) -> dict[str, Any]:
@@ -528,7 +532,8 @@ def _load(symbol: str, cache_dir: Path, source: Callable | None, max_age_days: f
             atomic_write_text(path, json.dumps(result, ensure_ascii=False))
             return result
     try:
-        raw, earnings = (source or _default_source)(symbol, not long_done)
+        with out_of_turn():  # G-1082: kaynak (ağ) beklenirken toplu okumanın hesap sırası bırakılır
+            raw, earnings = (source or _default_source)(symbol, not long_done)
     except Exception:
         if cached is not None:
             return cached
@@ -608,6 +613,34 @@ def _flow_window(known: list[dict]) -> tuple[dict | None, str | None, dict | Non
     return flows, flow_end, growth_base
 
 
+ESTIMATE_QUARTERS = 4  # yıllık amortisman en çok bu kadar çeyrek sonrasının tahmininde kullanılır
+
+
+def _year_before(day: str) -> str:
+    return f"{int(day[:4]) - 1}{day[4:]}"
+
+
+def _estimated_ebitda(known: list[dict], flows: dict | None, flow_end: str | None) -> float | None:
+    """G-1195: FAVÖK tahmini = son 12 ayın faaliyet kârı + son yıllık rapordaki amortisman (yıllık FAVÖK − faaliyet kârı).
+
+    Bazı ABD şirketleri amortismanı çeyreklik raporda standart etiketle vermez (23.12 SEC verisi: MSFT, CSCO, LMT, AVGO;
+    608 şirketin 43'ü): FAVÖK yalnız yıl sonlarında bilinir, aradaki 9 ay FD/FAVÖK ve FAVÖK marjı boş kalırdı. Amortisman
+    yavaş değişir: çeyreklik verisi olan şirketlerde 18.941 dönemde tahminin sapması ortanca %0,9, %90'ında %6,4'ün altında.
+    Yıllık amortisman da yoksa ya da `ESTIMATE_QUARTERS`'tan eskiyse tahmin yok (boş kalır)."""
+    if not flows or flow_end is None or flows.get("ebitda") is not None or flows.get("operating_income") is None:
+        return None
+    # Yalnız SEC kayıtları: orada FAVÖK = faaliyet kârı + amortisman. Yahoo'nun FAVÖK'ünde faaliyet dışı kalemler de var.
+    if any(r.get("basis") != "sec_basvuru" for r in known if r["end"] <= flow_end and r["end"] > _year_before(flow_end)):
+        return None
+    annuals = sorted((r for r in known if r["kind"] == "A" and r["end"] <= flow_end and r.get("basis") == "sec_basvuru"
+                      and r["values"].get("ebitda") is not None and r["values"].get("operating_income") is not None),
+                     key=lambda r: r["end"])
+    if not annuals or _quarter_number(flow_end) - _quarter_number(annuals[-1]["end"]) > ESTIMATE_QUARTERS:
+        return None
+    depreciation = annuals[-1]["values"]["ebitda"] - annuals[-1]["values"]["operating_income"]
+    return flows["operating_income"] + depreciation if depreciation >= 0 else None
+
+
 def _newest_value(newest_first: list[dict], key: str) -> float | None:
     """Kalemi taşıyan en yeni dönemdeki değer. Azınlık payı ayrılamadığı için boş bırakılmış döneme (`unsplit`, G-947)
     gelinirse None: yıllar önceki rakam bugünküymüş gibi kullanılmaz. Doğruluğu belirsiz son pay sayısı da öyle (G-1062)."""
@@ -667,6 +700,9 @@ def state_at(records: list[dict], day: date, real_growth: bool = True) -> dict[s
     elif real_growth and newest >= REAL_GROWTH_FROM and all(r.get("basis") == "yasal_sure" for r in known):
         in_month = [{**r, "values": _in_money(r, month, month)} for r in known]
     flows, flow_end, growth_base = _flow_window(known)
+    estimate = _estimated_ebitda(known, flows, flow_end)
+    if estimate is not None:
+        flows = {**flows, "ebitda": estimate}
     real_flows, _, real_base = _flow_window(in_month) if in_month else (flows, None, growth_base)
     # Bilanço: her kalem, onu taşıyan en yeni dönemden (ör. gelir tablosu bilançodan bir çeyrek yeni olabilir).
     newest_first = sorted(known, key=lambda r: (r["end"], r["kind"] == "Q"), reverse=True)
@@ -686,6 +722,7 @@ def state_at(records: list[dict], day: date, real_growth: bool = True) -> dict[s
         "growth_of": (real_flows or {}, real_base or {}), "deflated": in_month is not None,
         "before": {"flows": growth_base or {}, "balance": balance_before},
         "debt_unknown": _debt_unreadable(newest_first) or _debt_unreadable(before),
+        "estimated": ("ebitda",) if estimate is not None else (),  # G-1195: tahmini kalemler
     }
 
 
