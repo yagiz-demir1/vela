@@ -42,7 +42,9 @@ def param_map(candidates: list[dict]) -> dict[str, Any] | None:
     for row in rows:
         params = {name: row["code_params"].get(name) for name in names}
         trades = _trades(row)
-        if trades is None:
+        if row.get("smoothed"):  # G-1030: geçersiz sonuç sağlam bölge sayılmaz
+            combos.append({"params": params, "error": "geleceğe bakıyor"})
+        elif trades is None:
             combos.append({"params": params, "error": row.get("error") or "hata"})
         elif trades < MIN_TRADES:
             combos.append({"params": params, "error": "işlem yok"})

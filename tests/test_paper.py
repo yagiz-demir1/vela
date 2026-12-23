@@ -202,6 +202,11 @@ def test_api_list_tracking_and_changed_code_note(client):
 
 def test_api_errors(client):
     assert client.post("/api/paper", json={"strategy": "yok", "symbol": "AAPL"}, headers=OWN).status_code == 404
+    # G-1030: geçmiş değerleri sonradan değişen seriyi kullanan stratejiyle yeni takip başlamaz
+    saved_strategies.save_strategy('@strateji(ad="Güven")\ndef k(f, g, p):\n    x = g.is_guveni_de()\n    return x > 100, x < 100\n')
+    smoothed = next(item["file"] for item in saved_strategies.list_strategies() if item["name"] == "Güven")
+    refused = client.post("/api/paper", json={"strategy": smoothed, "symbol": "AAPL"}, headers=OWN)
+    assert refused.status_code == 400 and "sonradan değiştiriyor" in refused.json()["detail"]
     file = saved_strategies.list_strategies()[0]["file"]
     assert client.post("/api/paper", json={"strategy": file}, headers=OWN).status_code == 400
     assert client.post("/api/paper", json={"strategy": file, "symbol": "YOKBOYLE"}, headers=OWN).status_code == 404

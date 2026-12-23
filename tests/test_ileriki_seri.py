@@ -11,6 +11,7 @@ from vela.indicators import formula
 from vela.indicators.external_series import MACRO_INDICATORS, SMOOTHED_SERIES, smoothed_series_in
 from vela.research import store
 from vela.research.gemini import indicator_guide
+from vela.research.param_map import param_map
 from vela.research.session import final_test, session_summary
 from vela.strategies.formula_strategy import formula_positions
 from vela.strategies.rules import IndicatorSpec, Rule, rule_positions
@@ -91,3 +92,16 @@ def test_model_and_rule_builder_do_not_offer_the_series():
     source = (STATIC / "js" / "indicators.js").read_text(encoding="utf-8")
     hidden = re.search(r"CHART_ONLY_INDICATORS = new Set\(\[(.*?)\]\)", source, re.S).group(1)
     assert SMOOTHED_SERIES <= set(re.findall(r"'(\w+)'", hidden))
+
+
+def test_live_signal_paths_keep_working():
+    """Alarm, takip ve bugünkü durum geçmişi ölçmez: eski takiplerin kaydı kesilmez."""
+    assert len(run_strategy_code(CODE, prices(), live=True)["positions"]) == 300
+    assert run_strategy_code_many(CODE, {"A": prices()}, lookahead_symbols=0)["errors"] == {}
+
+
+def test_parameter_map_ignores_marked_candidates():
+    rows = [{"code_params": {"n": n}, "error": None, "smoothed": ["is_guveni_us"],
+             "result": {"metrics": {"sharpe": 1.0, "trades": 50}, "benchmark": {"sharpe": 0.4}}} for n in (1, 2, 3)]
+    assert param_map(rows) is None
+    assert param_map([{**row, "smoothed": []} for row in rows]) is not None

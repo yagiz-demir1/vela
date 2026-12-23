@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field
 import vela.ui.watchlists as watchlists
 from vela.web.candles import known_symbol
 from vela.forward import paper
+from vela.indicators.external_series import refuse_smoothed
 from vela.strategies.sandbox import run_strategy_code_many
 from vela.ui import saved_strategies
 import vela.data.fundamentals_pit as fundamentals_pit
@@ -84,6 +85,10 @@ def register_paper_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         if saved_strategies.strategy_timing(saved["code"]) != "kapanis":  # G-970: takip kapanış fiyatıyla kaydeder
             raise HTTPException(400, "Takip yalnız kapanışta işlem yapan stratejilerle çalışır; bu strateji açılışta, gün "
                                      "içinde ya da gecelik işlem yapıyor.")
+        try:
+            refuse_smoothed(saved["code"])  # G-1030: eski takip sürer, yenisi başlamaz
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from None
         if body.discovery:
             source, symbols = saved_strategies.discovery_of(saved["code"])
             if not symbols:
