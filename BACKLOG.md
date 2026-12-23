@@ -210,6 +210,12 @@ Gemini'ye verilecek işler bu başlığın altına `GOREV_SABLONU.md` biçiminde
 
 **Örnek girdi → çıktı:** `### Language` altında: "Open Settings → Language (in the default Turkish interface: Ayarlar → Dil) and choose Türkçe, English or Deutsch. The choice is saved in this browser and the page reloads. Turkish is the default." gibi 3–6 satır; `### Backtest` başlığından önce, `### Interface (web)` bölümünden sonra yer alır.
 
+## [x] G-1260, G-1261 · Sonuç geçmişinde sıralama ve favori listeleri (Yağız 23.12)
+
+**Amaç:** Her sütun başlığa basınca sıralanır (ters yön, sonra özgün sıra); kayıtlar kullanıcının adlandırdığı listelere yıldızla eklenir. Kayıtlar ve deneme sayacı değişmez.
+**Bitme şartı:** `tests/tarayici/test_gecmis_listeleri.py`, `tests/js/history-lists.test.mjs`.
+**Dokunulacak dosyalar:** `web/static/index.html`, `css/app.css`, `js/history.js`, `js/history-lists.js`, `js/history-favorites.js`, `js/scan-sort.js`, `js/guide-topics.js`, `i18n/en.json`, `de.json`, `web/history_api.py`, `sync/records.py`, testler.
+
 ## [x] G-1180 · Üst menü çizgisi, satır şeridi, yüklenme simgesi, çizgi rengi, üye olma formu (Yağız 23.12)
 
 **Amaç:** Üst menüde üzerine gelinen düğmenin çizgisi ortadan açılır, ortaya kapanır; liste ve tablo satırında ince şerit; beklerken dönen simge; renk Ayarlar → Tema → Çizgi rengi'nden (varsayılan beyaz); üye olma penceresi okunur ve hizalı.

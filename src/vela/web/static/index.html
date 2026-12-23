@@ -759,6 +759,15 @@
     <p class="soluk-not">Strateji panelindeki her test (tek sembol, toplu test) ve Strateji atölyesinin her denemesi kendiliğinden burada görünür. Toplu testte portföy özeti saklanır. Atölye satırına basınca raporu atölyede açılır; parametre aramasında arama başına en iyi ayar tek satırdır.</p>
     <label class="soluk-not"><input type="checkbox" id="gecmis-zayiflar"> Zayıfları göster</label>
     <p class="soluk-not">Atölye denemelerinden yalnız umut verenler listelenir: al-tut'u riske göre geçen (Sharpe'ı daha yüksek), en az 3 işlemli ve geleceğe bakmayanlar. Gerisi zayıf sayılır ve gizlenir; kayıtları silinmez.</p>
+    <p class="soluk-not">Sütun başlığına basınca liste sıralanır; üçüncü basışta en yeni üstte sırasına döner. Satırdaki yıldızla kaydı favori listelerine ekle.</p>
+    <div class="gecmis-liste-satiri">
+      <div id="gecmis-listeleri" class="gecmis-listeleri" role="group" aria-label="Favori listeleri"></div>
+      <button type="button" id="gecmis-liste-yeni" class="dugme">+ Yeni liste</button>
+      <button type="button" id="gecmis-liste-adlandir" class="dugme" hidden>Yeniden adlandır</button>
+      <button type="button" id="gecmis-liste-sil" class="dugme" hidden>Listeyi sil</button>
+      <input id="gecmis-liste-adi" type="text" maxlength="40" placeholder="Listenin adı, Enter ile kaydet" aria-label="Listenin adı" autocomplete="off" hidden>
+    </div>
+    <div id="gecmis-liste-menusu" class="gecmis-liste-menusu" role="group" aria-label="Favori listeleri" hidden></div>
     <div id="gecmis-yer" class="uyari-kutusu" role="status" hidden></div>
     <div id="gecmis-durum" class="durum-satiri" role="status" data-durum="bos"></div>
   </div>
@@ -766,8 +775,8 @@
     <div id="gecmis-karsilastirma" class="karsilastirma" hidden></div>
     <div class="tablo-cercevesi">
       <table id="gecmis-tablosu" class="veri-tablosu aday-tablosu">
-        <thead><tr><th></th><th>Tarih</th><th>Tür</th><th>Strateji</th><th>Hedef</th><th>Dönem</th><th>Getiri</th><th title="Enflasyondan arındırılmış getiri">Reel</th><th>Al-tut</th><th>Sharpe</th><th>Al-tut Sharpe</th><th>İşlem</th><th></th></tr></thead>
-        <tbody><tr><td class="soluk-not" colspan="13">Yükleniyor…</td></tr></tbody>
+        <thead><tr><th></th><th></th><th data-sirala="tarih">Tarih</th><th data-sirala="tur">Tür</th><th data-sirala="strateji">Strateji</th><th data-sirala="hedef">Hedef</th><th data-sirala="donem">Dönem</th><th data-sirala="getiri">Getiri</th><th data-sirala="reel" title="Enflasyondan arındırılmış getiri">Reel</th><th data-sirala="altut">Al-tut</th><th data-sirala="sharpe">Sharpe</th><th data-sirala="altut-sharpe">Al-tut Sharpe</th><th data-sirala="islem">İşlem</th><th></th></tr></thead>
+        <tbody><tr><td class="soluk-not" colspan="14">Yükleniyor…</td></tr></tbody>
       </table>
     </div>
   </div>
