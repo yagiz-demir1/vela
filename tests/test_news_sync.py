@@ -191,3 +191,6 @@ def test_corrected_sec_time_in_the_archive_reaches_this_computer(offline, tmp_pa
     assert rows[wrong["id"]]["published_utc"] == "2026-12-10T09:00:00Z"
     assert rows[fed["id"]]["published_utc"] == "2026-12-10T08:00:00Z"
     assert summary["archive"] == {"status": "indirildi", "new": 0}
+    # eski kodla yazılmış (ileri) zaman taşıyan arşiv kopyası düzelmiş zamanı geri bozmaz
+    news_sync.refresh(path, fetch=rss, get=lambda url, token: _csv([wrong]).encode(), secret="gizli", now=NOW)
+    assert {row["id"]: row for row in news.load(path)}[wrong["id"]]["published_utc"] == "2026-12-10T09:00:00Z"

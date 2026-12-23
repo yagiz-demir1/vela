@@ -275,8 +275,9 @@ RETIMED = frozenset({"sec_edgar"})  # G-1053: yayın zamanı yeniden okununca d�
 
 
 def retimed(row: dict, published: str) -> dict:
-    """`RETIMED` kaynağın satırı yeni yayın zamanıyla (kopya); zaman boşsa, aynıysa ya da başka kaynaksa satırın kendisi."""
-    if row.get("source") in RETIMED and published and published != row.get("published_utc"):
+    """`RETIMED` kaynağın satırı daha erken yayın zamanıyla (kopya); yoksa satırın kendisi. Sadece geriye çekilir: hata
+    zamanı ileri kaydırıyordu, eski kodla yazılmış bir arşiv kopyası düzelmiş zamanı geri bozmasın."""
+    if row.get("source") in RETIMED and published and published < (row.get("published_utc") or ""):
         return {**row, "published_utc": published}
     return row
 
