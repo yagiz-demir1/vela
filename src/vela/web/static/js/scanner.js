@@ -9,6 +9,7 @@ import { locale } from './i18n.js';
 import { loadScanPresets, setupScanPresets } from './scan-presets.js';
 import { setValuationSymbols, setupValuation } from './scan-valuation.js';
 import { loadScanSectors, setupScanNatural } from './scan-natural.js';
+import { SCAN_COLUMNS, sortScanResults } from './scan-sort.js';
 
 const EXAMPLES = [
   ['200 günlük ortalamanın üstünde', 'close > sma(close, 200)'],
@@ -26,6 +27,8 @@ const dateFormat = new Intl.DateTimeFormat(locale(), { day: '2-digit', month: '2
 
 let openSymbol = () => {};
 let universesLoaded = false;
+let shown = null; // son tarama yanıtı (sütuna göre yeniden sıralamak için)
+let sorted = { key: null, descending: false };
 
 function setStatus(text, kind) {
   setBoxStatus('tarama-durum', text, kind);
@@ -44,7 +47,26 @@ async function loadUniverses() {
   universesLoaded = universes.length > 0;
 }
 
-function renderResults(data) {
+/** Başlığa tıklanınca o sütuna göre sıralar; aynı başlığa ikinci tıklama yönü çevirir (G-1173). */
+function sortBy(key) {
+  if (!shown?.results.length) return;
+  sorted = { key, descending: sorted.key === key ? !sorted.descending : !['symbol', 'name'].includes(key) };
+  const results = sortScanResults(shown.results, key, sorted.descending);
+  renderResults({ ...shown, results }, false);
+  setValuationSymbols(results);
+}
+
+function markSorted() {
+  $('tarama-sonuclari').querySelectorAll('thead th').forEach((head, index) => {
+    const active = SCAN_COLUMNS[index] === sorted.key;
+    if (active) head.setAttribute('aria-sort', sorted.descending ? 'descending' : 'ascending');
+    else head.removeAttribute('aria-sort');
+  });
+}
+
+function renderResults(data, fresh = true) {
+  if (fresh) [shown, sorted] = [data, { key: null, descending: false }];
+  markSorted();
   const body = $('tarama-sonuclari').querySelector('tbody');
   const rows = data.results.map((result) => {
     const row = element('tr');
@@ -123,6 +145,12 @@ function renderExamples() {
 }
 
 export function setupScannerPage({ onOpenSymbol } = {}) {
+  $('tarama-sonuclari').querySelectorAll('thead th').forEach((head, index) => {
+    head.classList.add('siralanir');
+    head.tabIndex = 0;
+    head.addEventListener('click', () => sortBy(SCAN_COLUMNS[index]));
+    head.addEventListener('keydown', (event) => { if (event.key === 'Enter') sortBy(SCAN_COLUMNS[index]); });
+  });
   openSymbol = onOpenSymbol ?? (() => {});
   // G-520: kutucuklar evren listesinden önce gelir (sayfa hazır olduğunda geri yüklenmiş olsun)
   bindPageButton('tarayici', () => loadScanPresets().then(loadUniverses).then(loadScanSectors));
