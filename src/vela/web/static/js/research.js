@@ -428,7 +428,10 @@ function checks(candidate, trials) {
     list.append(check('olumsuz', '✗', `Hata: ${candidate.error}`));
     return list;
   }
-  if (result.lookahead.length > 0) {
+  if (candidate.smoothed?.length > 0) { // G-1030: eski aday
+    list.append(check('olumsuz', '✗', `Geleceğe bakıyor: ${candidate.smoothed.join(', ')} serisinin geçmiş değerleri `
+      + 'sonradan değişiyor. Bu sonuç gerçekte elde edilemez.'));
+  } else if (result.lookahead.length > 0) {
     list.append(check('olumsuz', '✗', `Geleceğe bakıyor: ${result.lookahead.length} günde ileriki veriyi kullanıyor `
       + `(ilk: ${isoDay(result.lookahead[0])}). Bu sonuç gerçekte elde edilemez.`));
   } else {
