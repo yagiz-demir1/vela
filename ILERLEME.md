@@ -630,3 +630,4 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
 - 2026-12-23 · G-1060 Endeks üye testleri · FTSE 100 değişti (AMC.L girdi, IGG.L çıktı; #518); denetim testleri artık kaydedilmiş listeyi kullanır, her üye değişikliğinde düşmez.
 - 2026-12-23 · G-1062 Yanlış pay sayıları · Bin/milyon kat yanlış, simgesel ya da bölünmeyi iki kez sayan pay sayıları okunurken onarılır; BRK-B'nin F/K'sı düzeldi, Japon hisselerinin eski F/K'ları 2–25 kat şişik değil.
 - 2026-12-23 · G-1040 Sayfa animasyonu ve butonlar · Alt sayfalar ve sekmeler ana ekran gibi gelerek açılır; butonlar üzerine gelince kalkar, basınca çöker; seçili butonun üzerine gelince koyulaşma hatası düzeldi.
+- 2026-12-23 · G-1061 Gün ortası fiyatı kapanış sayılmaz · Gün içinde inen mum piyasa kapanınca yeniden istenir; tam kapanış gelmeden sanal portföye yazılmaz, gece paketine girmez.
