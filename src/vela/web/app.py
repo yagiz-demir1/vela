@@ -49,7 +49,7 @@ import vela.data.fundamentals_pit as fundamentals_pit
 import vela.data.intraday as intraday
 import vela.indicators.builtin  # noqa: F401  (yerleşik göstergeler kayıt sistemine eklenir)
 from vela.data.explorer import explorer_tree
-from vela.data.history import DEFAULT_START, EARLY_MISSING, EARLY_STARTS, history_start, lacks_early_years
+from vela.data.history import DEFAULT_START, EARLY_MISSING, EARLY_STARTS, EarlyYears, history_start, lacks_early_years
 from vela.data.loader import forget_latest_day, needs_final_close
 from vela.data.quality import clean_prices
 from vela.data.store import read_prices, resample_prices, store_path, update_store
@@ -114,8 +114,6 @@ DAILY_MEMORY_MAX = 150
 PREFETCH_WORKERS = 6
 # Ön indirmede alınan hata en fazla bu kadar saniye hatırlanır (aynı isteğin döngüsü için; sonra yeniden denenir).
 PREFETCH_ERROR_SECONDS = 60
-# G-1035: 2000 öncesi yılları alınamayan endeks (DAX, NASDAQ-100) en erken bu kadar saniye sonra yeniden denenir.
-EARLY_RETRY_SECONDS = 600
 
 SYMBOL_FIELDS = ("symbol", "name", "group", "exchange", "currency", "asset_class", "sector", "indices")
 
@@ -207,27 +205,14 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     # Nokta-zamanlı finansal kayıtlar Finansallar sekmesinin önbelleğiyle aynı yerde (G-285).
     fundamentals_cache = Path(store_root) / "finansallar" if store_root is not None else None
 
-    early_tried: dict[str, float] = {}  # G-1035: eski yılları olması gereken sembol → son indirme denemesinin anı
-
-    def misses_early_years(symbol: str) -> bool:
-        """Kayıt 2000 öncesini taşımalı ama taşımıyor (eski sürümden kalan dosya ya da yarım kalan indirme)."""
-        if symbol not in EARLY_STARTS:
-            return False
-        try:
-            daily = cleaned_daily(symbol)[0]
-        except Exception:  # bozuk ya da kilitli dosya: ön indirmeyi durdurmasın, yeniden indirilsin
-            return True
-        return not daily.empty and lacks_early_years(symbol, daily.index[0])
+    early_years = EarlyYears(lambda symbol: cleaned_daily(symbol)[0])  # G-1035
 
     def is_fresh(symbol: str) -> bool:
         path = store_path(symbol, "1d", root=store_root)
         if not path.is_file() or time.time() - path.stat().st_mtime >= REFRESH_AFTER.total_seconds():
             return False
-        if needs_final_close(symbol):  # G-1061: gün içinde inen mum piyasa kapanınca yenilenir
-            return False
-        tried = early_tried.get(symbol)
-        waiting = tried is not None and time.monotonic() - tried < EARLY_RETRY_SECONDS
-        return waiting or not misses_early_years(symbol)  # G-1035: yeni yazılmış ama 2000'den başlayan dosya taze değildir
+        # G-1061: gün içinde inen mum piyasa kapanınca yenilenir; G-1035: 2000 öncesi eksik dosya taze değildir
+        return not needs_final_close(symbol) and not early_years.due(symbol)
 
     def is_hourly_fresh(symbol: str) -> bool:
         path = store_path(symbol, "1h", root=store_root)
@@ -245,8 +230,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         if remembered is not None and time.monotonic() - remembered[0] < PREFETCH_ERROR_SECONDS:
             return remembered[1]
         end = (today() + timedelta(days=1)).isoformat()  # [start, end): bugün dahil
-        if symbol in EARLY_STARTS:
-            early_tried[symbol] = time.monotonic()
+        early_years.trying(symbol)
         result = update_store([symbol], history_start(symbol), end, source=source, root=store_root)
         if symbol in result["hatalar"] and symbol in EARLY_STARTS:  # G-1033: eski yıllar alınamadıysa 2000'den (paket yeter)
             result = update_store([symbol], DEFAULT_START, end, source=source, root=store_root)

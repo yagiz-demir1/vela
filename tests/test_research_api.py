@@ -594,7 +594,6 @@ def test_a_fresh_file_without_the_early_years_is_downloaded_again_and_a_failure_
     Eski yıllar alınamazsa ekranda yazar, kaynak her istekte zorlanmaz, sonra yeniden denenir."""
     from vela.data import history
     from vela.data.store import store_path, update_store
-    from vela.web import app as web_app
     closed, asked = [True], []
 
     def flaky(ticker, start, end):
@@ -628,7 +627,7 @@ def test_a_fresh_file_without_the_early_years_is_downloaded_again_and_a_failure_
     assert sum(first < "2000" for first in asked) == 1
     assert not update_store(["^NDX"], "1985-10-01", tomorrow, source=always_open, root=root)["hatalar"]
     assert period("^NDX", "^GDAXI")["early_missing"]  # sepette yalnız DAX eksikken de yazar
-    monkeypatch.setattr(web_app, "EARLY_RETRY_SECONDS", 0)
+    monkeypatch.setattr(history, "RETRY_SECONDS", 0)
     closed[0] = False
     year, warning = candles()
     assert year == 1987 and history.EARLY_MISSING not in warning
