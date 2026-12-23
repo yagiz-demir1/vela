@@ -6657,6 +6657,19 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Kapsam dışı:** Karne ekranını geri getirmek; hüküm kuralını değiştirmek.
 
+## [x] G-1013: Kalite puanına brüt kâr / toplam varlık (Yağız 23.12)
+
+**Hedef:** 69 puanın kalite grubuna dördüncü ölçü olarak brüt kâr / toplam varlık girsin.
+
+**Bitme şartı (test):**
+- Oran elle hesapla aynı; brüt kâr yoksa ya da satıştan büyükse boş
+- Ölçü kalitenin dörtte biridir; brüt kârı olmayan şirket ceza almaz; finans ve sağlık hizmetleri şirketinde kullanılmaz ve nedeni yazılır
+- Puan tablosunda yüzde olarak görünür; İngilizce sayfada Türkçe metin kalmaz
+
+**Dokunulacak dosyalar:** `src/vela/data/fundamentals_pit.py`, `src/vela/engine/score.py`, `src/vela/indicators/timeframe.py`, `src/vela/web/score_api.py`, `veri/semboller.csv`, `src/vela/web/static/js/factor-score.js`, `src/vela/web/static/js/indicator-panel.js`, `src/vela/web/static/index.html`, çeviriler, testler
+
+**Kapsam dışı:** Grup ağırlıkları; geçmiş puan testini tekrarlamak; SEC brüt kâr hesabını düzeltmek.
+
 ## [x] G-1011: Parametre aramada bütün ayarların ortalaması (Yağız 23.12)
 
 **Hedef:** En iyi ayarın yanında bütün ayarların ortalaması ve al-tut görünsün.
@@ -6701,15 +6714,30 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Örnek girdi → çıktı:** `g.tuketici_guveni_de() > 100` → "tuketici_guveni_de strateji testinde kullanılamaz: …".
 
-## [x] G-1013: Kalite puanına brüt kâr / toplam varlık (Yağız 23.12)
+## [x] G-1031: 2014 (euro), 2008 (dolar) ve 2014 (TL) öncesindeki faiz boştaki paraya sayılır
 
-**Hedef:** 69 puanın kalite grubuna dördüncü ölçü olarak brüt kâr / toplam varlık girsin.
+**Hedef:** Geçmişe dönük testte boştaki para, `veri/faiz/gecmis/` dosyalarındaki eski kararların faizini de kazanır (euro ve dolar 1999'dan, TL 2002'den).
 
 **Bitme şartı (test):**
-- Oran elle hesapla aynı; brüt kâr yoksa ya da satıştan büyükse boş
-- Ölçü kalitenin dörtte biridir; brüt kârı olmayan şirket ceza almaz; finans ve sağlık hizmetleri şirketinde kullanılmaz ve nedeni yazılır
-- Puan tablosunda yüzde olarak görünür; İngilizce sayfada Türkçe metin kalmaz
+- Euro ve dolarla 2000'de başlayan testte "faiz verisi … tarihinde başlıyor" notu çıkmaz; 2001'de nakit euroda %3'ten, dolarda %1,5'ten fazla kazandırır
+- Ana dosyanın başladığı günden sonraki getiri değişmez
+- Önceden hesaplanmış adayın şans testi, eğrisindeki eski nakit hesabıyla yapılır
+- "Mevduat" karşılaştırması da eski yılları kapsar
 
-**Dokunulacak dosyalar:** `src/vela/data/fundamentals_pit.py`, `src/vela/engine/score.py`, `src/vela/indicators/timeframe.py`, `src/vela/web/score_api.py`, `veri/semboller.csv`, `src/vela/web/static/js/factor-score.js`, `src/vela/web/static/js/indicator-panel.js`, `src/vela/web/static/index.html`, çeviriler, testler
+**Dokunulacak dosyalar:** `src/vela/data/cash.py`, `src/vela/data/rates.py`, `src/vela/ui/logic.py`, `src/vela/web/benchmarks.py`, `src/vela/web/portfolio_measure.py`, `src/vela/web/research_api.py`, `veri/faiz/README.md`, testler
 
-**Kapsam dışı:** Grup ağırlıkları; geçmiş puan testini tekrarlamak; SEC brüt kâr hesabını düzeltmek.
+**Kapsam dışı:** Faiz göstergeleri (`faiz_eur` …) ve reel faiz; kayıtlı eski sonuçları yeniden hesaplamak.
+
+**Örnek girdi → çıktı:** DAX'ta 215 hazır kalıp: yıllık getiri ortanca +0,46 puan; NASDAQ-100'de +0,64 puan.
+
+## [x] G-1040: Sayfalar ana ekran gibi gelsin, butonlar tepki versin
+
+**Hedef:** Alt sayfalar ana ekrandaki gelme animasyonuyla açılır; butonlar üzerine gelince ve basınca görünür tepki verir (Yağız 23.12).
+
+**Bitme şartı (test):**
+- Açılan sayfanın parçaları `adiPanelAc`, alt başlık `adiBarAc`, sekme içeriği `adiGorunurAc` animasyonuyla gelir; hareket azaltma ayarında hiçbiri oynamaz.
+- Buton üzerine gelince kalkar ve gölgelenir, basınca çöker; seçili buton üzerine gelince rengini korur.
+
+**Dokunulacak dosyalar:** `src/vela/web/static/css/app.css`, `tests/tarayici/test_gecisler.py`
+
+**Kapsam dışı:** Yerleşim, buton adları, grafik ve çizimler.
