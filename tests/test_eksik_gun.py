@@ -239,3 +239,22 @@ def test_blank_day_after_a_new_scale_does_not_repeat_the_full_download(ask):
     yahoo.hide()
     yahoo.close[pd.Timestamp("2026-12-23")] = 130.0
     assert ask(yahoo, "2026-12-24T04:00")[-2:] == ["12-22", "12-23"]
+
+
+def test_rounding_of_the_pack_is_not_a_new_scale(ask):
+    """Son gün Yahoo'da boşken ölçek paketten gelen günle karşılaştırılır; paketin yuvarlaması (≤ 2e-5) fark sayılmaz."""
+    yahoo = Yahoo(weekdays("2026-12-14", "2026-12-22"))
+    ask(yahoo, "2026-12-22T17:30")
+    yahoo.close = {day: value * (1 + 8e-6) for day, value in yahoo.close.items()}
+    yahoo.close[pd.Timestamp("2026-12-23")] = 120.0
+    yahoo.hide("2026-12-22")
+    assert ask(yahoo, "2026-12-23T17:30")[-3:] == ["12-21", "12-22", "12-23"]
+
+
+def test_request_for_older_years_does_not_delay_the_missing_day(ask):
+    yahoo = Yahoo(weekdays("2026-09-01", "2026-12-22"))
+    yahoo.hide("2026-12-22")
+    ask(yahoo, "2026-12-23T04:00")
+    yahoo.hide()
+    assert ask(yahoo, "2026-12-23T09:30", start="2026-09-01")[0] == "09-01"
+    assert ask(yahoo, "2026-12-23T10:30")[-1] == "12-22"

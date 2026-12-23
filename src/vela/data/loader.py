@@ -406,7 +406,7 @@ def _save_cache_csv(cache_path: Path, merged: pd.DataFrame) -> None:
 
 
 _SCALE_RTOL = 1e-6
-HOLE_RTOL = 1e-4  # eksik günün iki yanı: paketin yuvarlaması (≤ 2e-5) fark sayılmaz
+HOLE_RTOL = 1e-4  # son kesin günden eski günlerde (eksik günün iki yanı, boş son gün yerine bakılan gün): paketin yuvarlaması (≤ 2e-5) fark sayılmaz
 
 
 def _valid_days(cached: pd.DataFrame) -> pd.DatetimeIndex:
@@ -425,6 +425,12 @@ def _same_scale(cached: pd.DataFrame, fresh: pd.DataFrame, day: pd.Timestamp, rt
     return math.isclose(old, new, rel_tol=rtol, abs_tol=0.0)
 
 
+def _last_asked(meta_path: Path) -> datetime | None:
+    """Son günlerin kaynağa en son sorulduğu an; kayıt yoksa (G-1061 öncesi biçimde de) None."""
+    fetched = json.loads(meta_path.read_text(encoding="utf-8")).get("fetched") if meta_path.exists() else None
+    return datetime.fromisoformat(fetched) if fetched else None
+
+
 def _missing_last_day(ticker: str, valid: pd.DatetimeIndex, end: pd.Timestamp, meta_path: Path,
                       now: datetime) -> pd.Timestamp | None:
     """İstenen aralıktaki son bitmiş hafta içi gün önbellekte yoksa ve yeniden sorma zamanı geldiyse o gün (G-1197).
@@ -435,8 +441,8 @@ def _missing_last_day(ticker: str, valid: pd.DatetimeIndex, end: pd.Timestamp, m
     """
     if not len(valid) or not meta_path.exists():
         return None
-    fetched = json.loads(meta_path.read_text(encoding="utf-8")).get("fetched")
-    if not fetched or now - datetime.fromisoformat(fetched) < MISSING_RETRY:
+    fetched = _last_asked(meta_path)
+    if fetched is None or now - fetched < MISSING_RETRY:
         return None
     newest = min(pd.Timestamp(now.date()), end - pd.Timedelta(days=1))
     for day in reversed(pd.bdate_range(newest - pd.Timedelta(days=MISSING_DAYS), newest)):
@@ -599,9 +605,11 @@ def load_prices(
 
     parts = [cached]
     rescaled = False
-    asked = pending[1] if pending is not None else now  # son günlerin kaynağa sorulduğu an
+    # Son günlerin kaynağa sorulduğu an: yalnız eski yıllar istenirse eskisi kalır.
+    asked = pending[1] if pending is not None else _last_asked(meta_path) or now
     if coverage is None:
         parts.append(fetch(ticker, start, end))
+        asked = now
         new_start, new_end = req_start, req_end
     else:
         cov_start, cov_end = coverage
@@ -639,7 +647,8 @@ def load_prices(
                     # Önbellekten geride biten parça (kaynak kapalı, paket eski) ölçek değişti saydırmaz (G-1197).
                     common = settled.intersection(tail.index)
                     if tail.index[-1] >= settled[-1]:
-                        rescaled = common.empty or not _same_scale(cached, tail, common[-1])
+                        rtol = _SCALE_RTOL if settled[-1] in common else HOLE_RTOL  # eski gün paketten gelebilir
+                        rescaled = common.empty or not _same_scale(cached, tail, common[-1], rtol)
                     tail = _new_rows(cached, tail, settled)
                 parts.append(tail)
         new_start, new_end = min(req_start, cov_start), max(req_end, coverage[1])
