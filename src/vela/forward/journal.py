@@ -32,7 +32,7 @@ FORWARD_SET = [
 
 def record_signals(
     asof, journal_path="veri/ileri/gunluk.csv", source=None, cache_dir=None, entries=None, errors=None,
-    now=None, load_until=None,
+    now=None, load_until=None, loaded=None,
 ) -> int:
     """Her girdi için asof günündeki sinyali hesaplar ve günlüğe ekler.
 
@@ -46,7 +46,8 @@ def record_signals(
     Bir girdi hata verirse atlanır; errors listesi verilmişse (ticker, strateji, hata metni) eklenir.
 
     G-1069: piyasası `now` anında kapanmamış gün kaydedilmez (kapanış diye gün ortası fiyatı yazılıyordu); sonraki
-    çalışma kaydeder. `load_until`: fiyatların isteneceği son gün (`record_pending` her gün için aynı indirmeyi kullanır).
+    çalışma kaydeder. `load_until`: fiyatların isteneceği son gün; `loaded`: bu çalışmada yüklenmiş fiyatlar (ya da hata),
+    `record_pending` her gün için aynı indirmeyi kullansın diye.
     """
     if entries is None:
         entries = FORWARD_SET
@@ -81,7 +82,7 @@ def record_signals(
         try:
             # Sinyal için asof tarihine kadarki veri yüklenir (end exclusive olduğu için +1 gün)
             end_load = (pd.Timestamp(load_until or asof_ts) + pd.Timedelta(days=1)).strftime("%Y-%m-%d")
-            prices = load_prices(ticker, "2010-01-01", end_load, source=source, cache_dir=cache_dir, now=now)
+            prices = _prices_once(loaded, ticker, end_load, source, cache_dir, now)
 
             # Saat dilimi uyumu (prices.index aware ise asof_ts de aware olmalı)
             curr_asof = asof_ts
@@ -129,6 +130,20 @@ def record_signals(
     return len(new_rows)
 
 
+def _prices_once(loaded, ticker, end, source, cache_dir, now):
+    """Fiyatları yükler; `loaded` verilmişse aynı varlık bu çalışmada bir kez istenir (başarısız istek de yinelenmez)."""
+    if loaded is None:
+        return load_prices(ticker, "2010-01-01", end, source=source, cache_dir=cache_dir, now=now)
+    if ticker not in loaded:
+        try:
+            loaded[ticker] = load_prices(ticker, "2010-01-01", end, source=source, cache_dir=cache_dir, now=now)
+        except Exception as exc:
+            loaded[ticker] = exc
+    if isinstance(loaded[ticker], Exception):
+        raise loaded[ticker]
+    return loaded[ticker]
+
+
 CATCH_UP_DAYS = 7  # iş günü: iş geç başlarsa ya da bir piyasa o an açıksa eksik kalan günler sonraki çalışmada yazılır
 
 
@@ -141,7 +156,12 @@ def record_pending(journal_path="veri/ileri/gunluk.csv", now=None, **options) ->
     now = now or datetime.now(UTC)
     today = pd.Timestamp(now.astimezone(UTC).date())
     days = pd.bdate_range(end=today, periods=CATCH_UP_DAYS)
-    return sum(record_signals(day, journal_path, now=now, load_until=today, **options) for day in days)
+    loaded: dict = {}
+    count = sum(record_signals(day, journal_path, now=now, load_until=today, loaded=loaded, **options) for day in days)
+    errors = options.get("errors")
+    if errors:  # aynı hata her gün için yinelenmesin
+        errors[:] = list(dict.fromkeys(errors))
+    return count
 
 
 def forward_equity(journal_path) -> pd.DataFrame:

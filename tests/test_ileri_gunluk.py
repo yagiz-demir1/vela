@@ -67,3 +67,32 @@ def test_command_without_a_day_fills_the_missing_days(tmp_path, monkeypatch):
     monkeypatch.setattr(journal, "record_signals", lambda asof, path, errors=None: seen.setdefault("asof", asof) and 1)
     assert main(["--journal", "g.csv"]) == 0 and seen == {"path": "g.csv"}
     assert main(["--asof", "2026-12-18", "--journal", "g.csv"]) == 0 and seen["asof"] == "2026-12-18"
+
+
+def test_failing_ticker_is_asked_once_per_run_and_reported_once(tmp_path):
+    calls = []
+
+    def source(ticker, start, end):
+        calls.append(ticker)
+        if ticker == "AAPL":
+            raise ConnectionError("kaynak kapalı")
+        return Live("2026-12-17")(ticker, start, end)
+
+    errors = []
+    journal.record_pending(tmp_path / "g.csv", now=utc("2026-12-18 01:30"), source=source,
+                           cache_dir=str(tmp_path / "c"), entries=ENTRIES, errors=errors)
+    assert calls.count("AAPL") == 1 and len(errors) == 1  # eskiden her gün yeniden: 7 istek, 7 hata satırı
+
+
+def test_summary_keeps_assets_whose_last_day_is_not_written_yet(tmp_path):
+    from vela.web.forward_api import summarize
+
+    record(tmp_path, Live("2026-12-21"), "2026-12-21 23:00")
+    record(tmp_path, Live("2026-12-22", last=110.0), "2026-12-22 16:03")  # yalnız İstanbul'un 22.12'si yazıldı
+    path = tmp_path / "g.csv"
+    frame = pd.read_csv(path)
+    frame["position"] = 1.0
+    frame.to_csv(path, index=False)
+    strategy = summarize(path)["strategies"][0]
+    assert strategy["in_position"] == 2  # New York satırı son günde yok ama pozisyonda
+    assert abs(strategy["curve"][-1]["bench"] - 1.1025) < 1e-9  # (1.155 + 1.05) / 2; eskiden yalnız İstanbul: 1.155

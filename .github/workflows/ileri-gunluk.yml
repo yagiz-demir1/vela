@@ -5,7 +5,7 @@ name: İleri günlük
 
 on:
   schedule:
-    - cron: "17 22 * * 1-5" # hafta içi 22:17 UTC: BIST, DAX ve ABD piyasaları kapanmış olur
+    - cron: "47 22 * * 1-5" # hafta içi 22:47 UTC: BIST, DAX, ABD ve vadeli piyasalar (kışın 22:30 UTC) kesinleşmiş olur
   workflow_dispatch:
     inputs:
       asof:
