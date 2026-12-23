@@ -23,6 +23,11 @@ Ham kapanış (`fix_raw`): Yahoo bazı bedelli ve bedelsizleri bölünme olarak 
 0,06 kat). F/K ve piyasa değeri geçmişi ham kapanıştan hesaplanır. İki kaynağın oranı parça parça sabittir: her parçanın
 medyanıyla düzeltilir. Günlük fark (yuvarlama) düzeltilmez.
 
+Düzeltilmiş kapanış (`fix_close`, G-1067): Yahoo 2012'den sonra da bazı bedelsiz, bedelli ve temettüleri fiyata işlemez
+ya da iki kez işler (100 hissenin 20'sinde bugüne kadarki kat %5'ten çok yanlış; FENER 0,09 kat görünüyordu, doğrusu 4,2).
+İki kaynağın oranındaki kalıcı basamaklar kaldırılır. `BIG_STEP`'ten büyük basamakta o günün hareketi İş Yatırım'da daha
+küçük olmalı; değilse Yahoo'nunki kalır (FENER 11.10.2018 bedellisi). Hacim, fiyat × hacim aynı kalacak şekilde ölçeklenir.
+
 Borsadan çıkmış hisseler (G-995): `symbols.DELISTED_BIST`'teki hissenin bütün geçmişi buradan gelir, Yahoo'ya sorulmaz.
 
 Kurlar (G-991): Yahoo'da USDTRY ve EURTRY 2005-01-03'te, EURUSD ve GBPUSD 2003-12-01'de başlar; GBPTRY'nin eski günleri
@@ -45,6 +50,7 @@ import hashlib
 import http.client
 import io
 import json
+import math
 import sys
 import time
 import urllib.parse
@@ -87,6 +93,8 @@ MAX_SPREAD = 0.05  # ortak günlerde oranın %10–%90 aralığı bundan genişs
 ROUNDING = 0.5001e-4  # düzeltilmiş kapanış dört basamağa yuvarlı
 RAW_STEP = 0.015  # ham kapanış oranı bu kadar değişince yeni parça başlar
 RAW_WINDOW, RAW_MIN_DAYS = 21, 10  # oranın ortalanmış medyanı; daha kısa parça sonraki parçaya katılır
+LIMIT_MOVE = 0.13  # BIST'in günlük sınırı %10: bundan büyük hareket büyük olasılıkla işlenmemiş bir bölünmedir
+BIG_STEP = 0.08  # düzeltilmiş kapanışta bundan büyük basamak ancak günün hareketini küçültüyorsa kaldırılır
 RAW_TOLERANCE = 0.02  # parçanın oranı 1'e bu kadar yakınsa ham kapanış doğru sayılır
 REFRESH_DAYS, REFRESH_LIMIT, URGENT_DAYS = 60, 5, 7
 SHORT_HISTORY_DAYS = 90  # yenileme saklanandan bu kadar geç başlıyorsa cevap eksiktir; saklanan kalır
@@ -165,8 +173,8 @@ def splice(df: pd.DataFrame, old: pd.DataFrame | None, cutover: pd.Timestamp = C
     return joined[list(df.columns)]
 
 
-def raw_ratio(ratio: pd.Series) -> pd.Series:
-    """Günlük oranı parça parça sabit seriye indirir (parçanın medyanı; 1'e yakınsa tam 1)."""
+def _pieces(ratio: pd.Series) -> list[int]:
+    """Günlük oranın kalıcı olarak değiştiği yerler (parçaların ilk sırası)."""
     smooth = ratio.rolling(RAW_WINDOW, center=True, min_periods=1).median().to_numpy()
     starts = [0]
     for i, value in enumerate(smooth):
@@ -177,6 +185,12 @@ def raw_ratio(ratio: pd.Series) -> pd.Series:
                     starts = [0, i]
             else:
                 starts.append(i)
+    return starts
+
+
+def raw_ratio(ratio: pd.Series) -> pd.Series:
+    """Günlük oranı parça parça sabit seriye indirir (parçanın medyanı; 1'e yakınsa tam 1)."""
+    starts = _pieces(ratio)
     result = pd.Series(1.0, index=ratio.index)
     for first, last in zip(starts, [*starts[1:], len(ratio)]):
         level = float(ratio.iloc[first:last].median())
@@ -204,6 +218,41 @@ def fix_raw(df: pd.DataFrame, old: pd.DataFrame | None) -> pd.DataFrame:
     # Kaynakta olmayan gün komşu parçadandır; `old`'un son gününden sonrası düzeltilmez.
     level = level.reindex(df.index).ffill().bfill().where(df.index <= old.index[-1], 1.0)
     return df.assign(raw_close=df["raw_close"] / level)
+
+
+def _close_level(df: pd.DataFrame, old: pd.DataFrame) -> pd.Series | None:
+    """`CUTOVER` sonrası ortak günlerde düzeltilmiş kapanışın, son günlere göre katsayı hatası; hata yoksa None."""
+    ratio = df["close"] / old["close"].where(old["close"] > 0).reindex(df.index)
+    ratio = ratio[(ratio > 0) & (ratio < float("inf")) & (ratio.index >= CUTOVER)]
+    if len(ratio) < MIN_COMMON:
+        return None
+    starts = _pieces(ratio)
+    if len(ratio) - starts[-1] < RAW_MIN_DAYS and len(starts) > 1:
+        starts.pop()  # son günlerdeki fark henüz kalıcı sayılmaz
+    jump = ratio.map(math.log).diff().abs().to_numpy()  # basamak, oranın gerçekten sıçradığı gündedir (yakındaki en büyük)
+    for k in range(1, len(starts)):
+        first, last = max(starts[k - 1] + 1, starts[k] - RAW_MIN_DAYS), starts[k] + RAW_WINDOW // 2 + 1
+        starts[k] = first + int(jump[first:last].argmax())
+    levels = [float(ratio.iloc[first:last].median()) for first, last in zip(starts, [*starts[1:], len(ratio)])]
+    result, level = pd.Series(1.0, index=ratio.index), 1.0
+    for i in range(len(starts) - 1, 0, -1):  # sondan başa: bugünkü ölçek Yahoo'nunki
+        step, day = levels[i] / levels[i - 1], ratio.index[starts[i]]
+        before = ratio.index[starts[i] - 1]
+        move, other = (abs(math.log(t.at[day, "close"] / t.at[before, "close"])) for t in (df, old))
+        if abs(step - 1) <= BIG_STEP or other < move:
+            level /= step
+        result.iloc[starts[i - 1]:starts[i]] = level
+    return None if (result == 1.0).all() else result
+
+
+def fix_close(df: pd.DataFrame, old: pd.DataFrame | None) -> pd.DataFrame:
+    """`df`'nin 2012 sonrası düzeltilmiş fiyatlarındaki eksik ya da fazla düzeltmeleri `old`'a göre onarır (G-1067)."""
+    level = _close_level(df, old) if old is not None and not old.empty and not df.empty else None
+    if level is None:
+        return df
+    level = level.reindex(df.index).bfill().ffill()
+    prices = ["open", "high", "low", "close"]
+    return df.assign(**{c: df[c] / level for c in prices}, volume=df["volume"] * level)
 
 
 def fix_rate(df: pd.DataFrame, old: pd.DataFrame | None) -> pd.DataFrame:
@@ -245,6 +294,13 @@ def _version(before: pd.DataFrame, after: pd.DataFrame, rate: bool = False) -> s
         level = (before["raw_close"] / after["raw_close"].reindex(before.index))[before.index >= CUTOVER].round(2)
         steps = level[level != level.shift()].dropna()
         digest.update(pd.util.hash_pandas_object(steps).to_numpy().tobytes())
+    if not rate and "close" in after:  # G-1067: düzeltilmiş kapanıştaki katsayılar (son güne göre)
+        level = (before["close"] / after["close"].reindex(before.index))[before.index >= CUTOVER].dropna()
+        if len(level):
+            level = (level / level.iloc[-1]).round(3)
+            steps = level[level != level.shift()]
+            if len(steps) > 1:
+                digest.update(pd.util.hash_pandas_object(steps).to_numpy().tobytes())
     if rate:  # sadece en yüksek/en düşüğü düzelen gün ham kapanıştan görülmez
         prices = ["high", "low", "close"]
         now = after[prices].reindex(before.index)
@@ -264,7 +320,7 @@ def apply(prices: dict[str, pd.DataFrame], history: dict[str, pd.DataFrame]) -> 
             if symbol in RATES:
                 joined = fix_rate(splice(prices[symbol], old, RATES[symbol][2], rescale=False), old)
             else:
-                joined = splice(fix_raw(prices[symbol], old), old)
+                joined = splice(fix_close(fix_raw(prices[symbol], old), old), old)
             if joined is not prices[symbol]:
                 result[symbol] = joined
                 done[symbol] = _version(prices[symbol], joined, symbol in RATES)
@@ -363,8 +419,12 @@ def _due(history: dict[str, pd.DataFrame], checked: dict[str, pd.Timestamp], pri
         if symbol in RATES or catalog.is_delisted(symbol):  # kurlar birlikte yenilenir (`update`); ötekinin geçmişi değişmez
             continue
         age = (today - checked[symbol]).days
-        level = _raw_level(prices[symbol], old) if age > URGENT_DAYS and symbol in prices else None
+        ask = age > URGENT_DAYS and symbol in prices
+        level = _raw_level(prices[symbol], old) if ask else None
         urgent = level is not None and level.iloc[-1] != 1.0
+        if ask and not urgent:  # G-1067: kaynağa sorulduktan sonra Yahoo'da işlenmemiş görünen bölünme
+            recent = prices[symbol]["close"][prices[symbol].index >= checked[symbol] - pd.Timedelta(days=1)]
+            urgent = bool((recent.pct_change(fill_method=None).abs() > LIMIT_MOVE).any())
         if urgent or age > REFRESH_DAYS:
             due.append((not urgent, checked[symbol], symbol))
     return [symbol for *_, symbol in sorted(due)[:REFRESH_LIMIT]]

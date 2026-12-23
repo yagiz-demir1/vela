@@ -291,7 +291,7 @@ def pack_first(fetch: Callable[[str, str, str], pd.DataFrame], pack_dir: str | P
                     return fresh
                 # G-990: Yahoo'nun eski günleri ve ham kapanışı paketteki düzeltilmiş hâliyle, yeni ölçekte kalır.
                 fresh = _normalize(fresh)
-                joined = old_prices.splice(old_prices.fix_raw(fresh, data), data)
+                joined = old_prices.splice(old_prices.fix_close(old_prices.fix_raw(fresh, data), data), data)
                 return joined[joined.index >= first]
         newer = tail[(tail.index > final) & (tail.index >= first) & (tail.index < last)]
         return pd.concat([part, newer]) if not newer.empty else part

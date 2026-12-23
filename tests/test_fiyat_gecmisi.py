@@ -1,0 +1,119 @@
+"""Fiyat geçmişindeki yanlış basamaklar ve başıboş kapanışlar (G-1067)."""
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from vela.data import nightly, old_prices
+from vela.data.loader import FIRST_DAY, STEP_RETURNS, own_days
+from vela.data.quality import clean_prices, fix_stray_close
+
+DAYS = pd.bdate_range("2012-01-02", periods=400)
+
+
+def table(close, days=DAYS, volume=1000.0):
+    close = pd.Series(np.asarray(close, dtype=float), index=days)
+    return pd.DataFrame({"open": close, "high": close * 1.01, "low": close * 0.99, "close": close, "volume": volume,
+                         "raw_close": close})
+
+
+@pytest.fixture
+def true_close():
+    return 50 * np.exp(np.cumsum(np.random.default_rng(1).normal(0, 0.015, 400)))
+
+
+def broken(close, at, factor):
+    """Yahoo tablosu: `at`. günden önceki fiyatlar `factor` kat (işlenmemiş bölünme), hacim ham."""
+    scale = np.where(np.arange(400) < at, factor, 1.0)
+    return table(close * scale, volume=1000.0 / scale)
+
+
+@pytest.mark.parametrize("factor", [4.7, 1 / 1.8, 1.06])
+def test_missing_or_double_adjustment_is_removed(true_close, factor):
+    fixed = old_prices.fix_close(broken(true_close, 200, factor), table(true_close))
+    np.testing.assert_allclose(fixed["close"], true_close, rtol=1e-9)
+    np.testing.assert_allclose(fixed["high"], true_close * 1.01, rtol=1e-9)
+    np.testing.assert_allclose(fixed["volume"], 1000.0, rtol=1e-9)  # fiyat × hacim korunur
+
+
+def test_events_close_to_each_other_are_corrected_on_their_own_days(true_close):
+    df = broken(true_close, 200, 2.5)
+    df.loc[df.index[200:206], ["open", "high", "low", "close"]] *= 1.07  # birkaç gün sonra küçük bir ikinci basamak
+    fixed = old_prices.fix_close(df, table(true_close))
+    assert fixed["close"].pct_change().abs().max() < 0.13
+
+
+def test_second_source_does_not_win_when_its_own_move_is_the_larger(true_close):
+    other = table(true_close * np.where(np.arange(400) < 200, 0.7, 1.0))
+    assert old_prices.fix_close(table(true_close), other)["close"].tolist() == pytest.approx(list(true_close))
+
+
+def test_noise_and_the_last_days_are_left_alone(true_close):
+    noisy = table(true_close * (1 + np.random.default_rng(2).normal(0, 0.002, 400)))
+    assert old_prices.fix_close(noisy, table(true_close)) is noisy
+    late = broken(true_close, 397, 2.0)  # üç gün kalıcı sayılmaz
+    assert old_prices.fix_close(late, table(true_close)) is late
+    assert old_prices.fix_close(noisy, None) is noisy
+
+
+def test_pack_prices_use_it_and_the_version_changes_only_with_the_correction(true_close):
+    good, bad = table(true_close), broken(true_close, 200, 3.0)
+    used, done = old_prices.apply({"FENER.IS": bad}, {"FENER.IS": good})
+    np.testing.assert_allclose(used["FENER.IS"]["close"], true_close, rtol=1e-9)
+    dividend = bad.assign(**{c: bad[c] * 0.97 for c in ("open", "high", "low", "close")})
+    assert old_prices.apply({"FENER.IS": dividend}, {"FENER.IS": good})[1] == done
+    assert old_prices.apply({"FENER.IS": broken(true_close, 230, 3.0)}, {"FENER.IS": good})[1] != done
+
+
+def test_stock_with_an_unprocessed_split_is_asked_again_first():
+    close = np.full(400, 50.0)
+    close[395:] = 20.0
+    prices = {"A.IS": table(np.full(400, 50.0)), "B.IS": table(close)}
+    old = {s: table(np.full(394, 50.0), DAYS[:394]) for s in prices}
+    checked = {s: DAYS[393] for s in prices}
+    today = DAYS[-1] + pd.Timedelta(days=old_prices.URGENT_DAYS)
+    assert old_prices._due(old, checked, prices, today) == ["B.IS"]
+
+
+def test_known_wrong_days_get_their_return_and_old_companies_are_cut():
+    days = pd.bdate_range("2016-06-01", "2016-08-31")
+    close = np.where(days < "2016-07-05", 42.0, 67.6)
+    once = own_days("DHR", table(close, days))
+    assert once["close"].pct_change()["2016-07-05"] == pytest.approx(0.9932 - 1)
+    assert once["close"].iloc[-1] == 67.6 and once["raw_close"].iloc[0] == 42.0
+    pd.testing.assert_frame_equal(own_days("DHR", once), once)
+    assert own_days("AAPL", once) is once
+    part = table(close, days).loc["2016-07-05":]
+    assert own_days("DHR", part) is part  # önceki gün yoksa bir şey yapılmaz
+    assert own_days("9201.T", table(np.ones(400))).index[0] == pd.Timestamp("2012-09-19")
+
+
+def test_fixed_days_are_trading_days_after_the_first_day():
+    for symbol, moves in STEP_RETURNS.items():
+        for day, move in moves.items():
+            assert pd.Timestamp(day).weekday() < 5 and 0.95 < move < 1.09
+            assert pd.Timestamp(day) > FIRST_DAY.get(symbol, pd.Timestamp("2000-01-01")), symbol
+
+
+def psh():
+    df = table([3904.0, 3946.0, 6113.47, 3976.0], pd.to_datetime(["2026-12-17", "2026-12-18", "2026-12-21", "2026-12-22"]))
+    df.loc["2026-12-21", ["open", "high", "low"]] = [3990.0, 4000.0, 3940.0]
+    return df
+
+
+def test_close_far_outside_the_range_is_pulled_to_its_edge():
+    fixed, notes = clean_prices(psh())
+    assert fixed["close"]["2026-12-21"] == fixed["raw_close"]["2026-12-21"] == fixed["high"]["2026-12-21"] == 4000.0
+    assert any("aralığının" in note for note in notes)
+    assert clean_prices(psh().iloc[:3])[0]["close"].iloc[-1] == 4000.0  # ertesi gün henüz yokken
+    used = nightly._with_old_prices("yok", {"PSH.L": psh(), "^X": psh()})[0]
+    assert used["PSH.L"]["close"]["2026-12-21"] == 4000.0 and used["^X"]["close"]["2026-12-21"] == 6113.47
+
+
+def test_real_close_is_kept_when_the_range_is_the_wrong_one():
+    df = psh()
+    df.loc["2026-12-22", ["open", "high", "low", "close"]] = 6100.0  # fiyat orada kaldı
+    assert fix_stray_close(df)[1] == []
+    zero = psh()
+    zero.loc["2026-12-21", ["open", "high", "low"]] = 0.0  # aralık yok: yargılanmaz
+    assert fix_stray_close(zero)[1] == []
