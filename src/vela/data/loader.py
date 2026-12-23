@@ -21,7 +21,11 @@ from vela.data.turn import out_of_turn
 REQUIRED_COLUMNS = ["open", "high", "low", "close", "volume"]
 UNFINISHED = "bitmemis_gun"  # tablonun `attrs`ında kapanışı kesinleşmemiş günler (virgülle); depo dosyasında da durur (G-1061)
 UNFINISHED_DAYS = 5  # bu kadar takvim günü sonra sorulduğunda da gelmeyen gün tablodan çıkar (ör. tatile yazılmış yarım mum)
+GAP_DAYS = 30  # önbellekteki son günden geriye bu kadar takvim günü içindeki eksik hafta içi günler yeniden istenir (G-1197)
+SCALE_DAYS = 5  # son kesin gün kaynakta boşsa ölçek için istenen son günler
 UNFINISHED_RETRY = timedelta(hours=1)  # bitmemiş gün en erken bu kadar sonra yeniden istenir (G-1061)
+MISSING_RETRY = timedelta(hours=6)  # son bitmiş hafta içi gün eksikse en erken bu kadar sonra yeniden istenir (G-1197)
+MISSING_DAYS = 7  # son günü bundan eski sembolün işlemi durmuştur, eksik günü yeniden istenmez
 RAW_CLOSE = "raw_close"  # düzeltilmemiş kapanış (11.12); kaynak vermezse boş
 
 
@@ -402,6 +406,7 @@ def _save_cache_csv(cache_path: Path, merged: pd.DataFrame) -> None:
 
 
 _SCALE_RTOL = 1e-6
+HOLE_RTOL = 1e-4  # son kesin günden eski günlerde (eksik günün iki yanı, boş son gün yerine bakılan gün): paketin yuvarlaması (≤ 2e-5) fark sayılmaz
 
 
 def _valid_days(cached: pd.DataFrame) -> pd.DatetimeIndex:
@@ -412,12 +417,69 @@ def _valid_days(cached: pd.DataFrame) -> pd.DatetimeIndex:
     return cached.index[(close > 0).to_numpy()]
 
 
-def _same_scale(cached: pd.DataFrame, fresh: pd.DataFrame, day: pd.Timestamp) -> bool:
-    """Önbellekteki gün ile yeni indirilen aynı gün aynı ölçekte mi (kapanışların göreli farkı ≤ 1e-6)?"""
+def _same_scale(cached: pd.DataFrame, fresh: pd.DataFrame, day: pd.Timestamp, rtol: float = _SCALE_RTOL) -> bool:
+    """Önbellekteki gün ile yeni indirilen aynı gün aynı ölçekte mi (kapanışların göreli farkı ≤ `rtol`)?"""
     if day not in fresh.index:
         return False
     old, new = float(cached.at[day, "close"]), float(fresh.at[day, "close"])
-    return math.isclose(old, new, rel_tol=_SCALE_RTOL, abs_tol=0.0)
+    return math.isclose(old, new, rel_tol=rtol, abs_tol=0.0)
+
+
+def _last_asked(meta_path: Path) -> datetime | None:
+    """Son günlerin kaynağa en son sorulduğu an; kayıt yoksa (G-1061 öncesi biçimde de) None."""
+    fetched = json.loads(meta_path.read_text(encoding="utf-8")).get("fetched") if meta_path.exists() else None
+    return datetime.fromisoformat(fetched) if fetched else None
+
+
+def _missing_last_day(ticker: str, valid: pd.DatetimeIndex, end: pd.Timestamp, meta_path: Path,
+                      now: datetime) -> pd.Timestamp | None:
+    """İstenen aralıktaki son bitmiş hafta içi gün önbellekte yoksa ve yeniden sorma zamanı geldiyse o gün (G-1197).
+
+    Yahoo biten günü sabaha kadar boş verebilir, sabah erken açılan programda da o günün seansı henüz yoktur; aralık
+    "indirildi" sayıldığı için ikisi de ertesi güne kadar gelmiyordu. Tatil ayırt edilemez: `MISSING_RETRY` aralıkla
+    boşuna sorulur.
+    """
+    if not len(valid) or not meta_path.exists():
+        return None
+    fetched = _last_asked(meta_path)
+    if fetched is None or now - fetched < MISSING_RETRY:
+        return None
+    newest = min(pd.Timestamp(now.date()), end - pd.Timedelta(days=1))
+    for day in reversed(pd.bdate_range(newest - pd.Timedelta(days=MISSING_DAYS), newest)):
+        if market_close.is_final(ticker, day, now):
+            if pd.Timestamp(now.date()) - day > pd.Timedelta(days=MISSING_DAYS):
+                return None  # geçmiş bir aralık (ör. tatilde biten): o gün artık gelmez
+            late = valid[-1] < day and day - valid[-1] <= pd.Timedelta(days=MISSING_DAYS)
+            return day if late else None
+    return None
+
+
+def _tail_start(settled: pd.DatetimeIndex) -> pd.Timestamp:
+    """Yeni günler hangi günden başlayarak istenir: son kesin gün; son `GAP_DAYS` günde eksik hafta içi gün varsa
+    ilk eksikten önceki gün (G-1197).
+
+    Yahoo biten günü saatlerce boş verebilir; ertesi gün gelince istek ondan sonra başlar ve boş gün hiç dolmazdı.
+    Tatil de eksik görünür: istek sayısı artmaz, aynı istek birkaç hafta geriden başlar.
+    """
+    last = settled[-1]
+    recent = settled[settled >= last - pd.Timedelta(days=GAP_DAYS)]
+    missing = pd.bdate_range(recent[0], last).difference(recent.normalize())
+    return recent[recent < missing[0]][-1] if len(missing) else last
+
+
+def _new_rows(cached: pd.DataFrame, tail: pd.DataFrame, settled: pd.DatetimeIndex) -> pd.DataFrame:
+    """Yeni parçadan önbelleğe girecek satırlar: son kesin gün ve sonrası, bir de aradaki eksik günler (G-1197).
+
+    Eksik gün, iki yanındaki kesin günler parçada önbellektekiyle aynıysa alınır: eski günler başka ölçekteki gece
+    paketinden gelmiş olabilir. Eldeki eski günler değişmez."""
+    keep = tail.index >= settled[-1]
+    for i, day in enumerate(tail.index):
+        at = settled.searchsorted(day)
+        if keep[i] or at == 0 or settled[at] == day:
+            continue
+        keep[i] = all(near in tail.index and _same_scale(cached, tail, near, HOLE_RTOL)
+                      for near in (settled[at - 1], settled[at]))
+    return tail[keep]
 
 
 def _open_days(ticker: str, data: pd.DataFrame, now: datetime) -> list[pd.Timestamp]:
@@ -526,8 +588,9 @@ def load_prices(
             cached = cached.assign(**{RAW_CLOSE: float("nan")})
 
     pending = _read_unfinished(ticker, cache_dir) if coverage is not None else None
-    # Aralık zaten elde, sadece bitmemiş gün yeniden soruluyor: kaynak kapalıysa eldeki tablo döner.
-    only_retry = pending is not None and coverage[0] <= req_start and req_end <= coverage[1]
+    # Aralık zaten elde, sadece bitmemiş ya da eksik gün yeniden soruluyor: kaynak kapalıysa eldeki tablo döner.
+    late = _missing_last_day(ticker, _valid_days(cached), req_end, meta_path, now) if coverage is not None else None
+    only_retry = (pending is not None or late is not None) and coverage[0] <= req_start and req_end <= coverage[1]
 
     received: list[pd.DataFrame] = []
 
@@ -536,15 +599,17 @@ def load_prices(
             received.append(fetch(ticker, first, last))
             return received[-1]
         except Exception:
-            if pending is not None:
+            if pending is not None or late is not None:
                 _record_attempt(meta_path, now)
             raise
 
     parts = [cached]
     rescaled = False
-    asked = pending[1] if pending is not None else now  # son günlerin kaynağa sorulduğu an
+    # Son günlerin kaynağa sorulduğu an: yalnız eski yıllar istenirse eskisi kalır.
+    asked = pending[1] if pending is not None else _last_asked(meta_path) or now
     if coverage is None:
         parts.append(fetch(ticker, start, end))
+        asked = now
         new_start, new_end = req_start, req_end
     else:
         cov_start, cov_end = coverage
@@ -554,6 +619,8 @@ def load_prices(
             settled = valid[valid < min(pending[0])]
             if _retry_due(ticker, pending, now):
                 cov_end = min(cov_end, *pending[0])
+        if late is not None:
+            cov_end = min(cov_end, late)
         if req_start < cov_start:
             # Önbellekteki ilk geçerli gün de indirilir (bitiş hariç olduğu için +1 gün): ölçek kontrolü.
             head_end = valid[0] + pd.Timedelta(days=1) if len(valid) else cov_start
@@ -561,17 +628,28 @@ def load_prices(
             rescaled = len(valid) > 0 and not head.empty and not _same_scale(cached, head, valid[0])
             parts.insert(0, head)
         if req_end > cov_end and not rescaled:
-            # Önbellekteki son geçerli günden başlanır: o gün ölçek kontrolü için tekrar indirilir.
-            tail_start = settled[-1] if len(settled) else valid[-1] if len(valid) else cov_end
+            # Önbellekteki son geçerli günden (yakında eksik gün varsa ondan öncekinden) başlanır: o gün ölçek kontrolü
+            # için tekrar indirilir.
+            tail_start = _tail_start(settled) if len(settled) else valid[-1] if len(valid) else cov_end
             try:
                 tail = ask(tail_start.strftime("%Y-%m-%d"), end)
+                if len(settled) > 1 and len(tail) and tail.index[-1] > settled[-1] \
+                        and settled.intersection(tail.index).empty:
+                    # G-1197: kaynak son kesin günü şu an boş veriyor; ölçek daha eski bir günle karşılaştırılır.
+                    tail = ask(settled[-SCALE_DAYS:][0].strftime("%Y-%m-%d"), end)
             except Exception:
                 if not only_retry:
                     raise
                 tail = None
             if tail is not None:
                 asked = now
-                rescaled = len(settled) > 0 and not tail.empty and not _same_scale(cached, tail, settled[-1])
+                if len(settled) and len(tail):
+                    # Önbellekten geride biten parça (kaynak kapalı, paket eski) ölçek değişti saydırmaz (G-1197).
+                    common = settled.intersection(tail.index)
+                    if tail.index[-1] >= settled[-1]:
+                        rtol = _SCALE_RTOL if settled[-1] in common else HOLE_RTOL  # eski gün paketten gelebilir
+                        rescaled = common.empty or not _same_scale(cached, tail, common[-1], rtol)
+                    tail = _new_rows(cached, tail, settled)
                 parts.append(tail)
         new_start, new_end = min(req_start, cov_start), max(req_end, coverage[1])
 

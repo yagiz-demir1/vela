@@ -136,3 +136,23 @@ def test_revenue_only_disclosure_does_not_hide_the_last_full_quarter():
     assert state["flows"]["net_income"] == 4 * 0.7e9 and state["flow_end"] == "2026-08-01"
     full = rows[:4] + [row("2026-10-31", "Q", "aciklama", revenue=6.26e9, net_income=0.8e9)]
     assert fundamentals_pit._listed_class("ROST", data("ROST", full))["records"] is full  # kârı olan kayıt kalır
+
+
+def test_free_cash_flow_above_operating_cash_flow_is_left_empty():
+    """G-1201: PDD'nin SEC yıllık kaydındaki boş serbest nakit akışı Yahoo'nun yuan rakamıyla dolmuştu (2023: işletme
+    nakit akışı 13,26 mr, serbest 93,58 mr): F > 1,5 × işletme nakit akışı olamaz, kalem boş bırakılır. Eski paketteki
+    ters işaretli yatırım harcaması da (WMB 2007: 2,237 + 2,868) böyle yakalanır."""
+    def record(end, operating, free, capex=None, basis="sec_basvuru"):
+        return {"end": end, "kind": "A", "available": end, "basis": basis,
+                "values": {"revenue": 100.0, "operating_cash_flow": operating, "free_cash_flow": free, "capex": capex}}
+    data = {"records": [record("2023-12-31", 13.26, 93.58), record("2007-12-31", 2.237, 5.105, 2.868),
+                        record("2024-12-31", 16.7, 15.9, -0.8), record("2022-12-31", -5.0, -6.0, -1.0)]}
+    out = {r["end"]: r["values"] for r in fundamentals_pit._listed_class("WMB", data)["records"]}
+    assert out["2023-12-31"]["free_cash_flow"] is None and out["2023-12-31"]["operating_cash_flow"] == 13.26
+    assert out["2007-12-31"]["capex"] == -2.868 and abs(out["2007-12-31"]["free_cash_flow"] - (2.237 - 2.868)) < 1e-9
+    quarter = {**record("2019-12-31", 0.807, 4.402, 3.595), "kind": "Q"}  # karışık işaretli birikimlerin farkı: bilinmiyor
+    values = fundamentals_pit._listed_class("CCI", {"records": [quarter]})["records"][0]["values"]
+    assert values["capex"] is None and values["free_cash_flow"] is None and values["operating_cash_flow"] == 0.807
+    assert out["2024-12-31"]["free_cash_flow"] == 15.9 and out["2022-12-31"]["free_cash_flow"] == -6.0
+    pdd_values = {r["end"]: r["values"] for r in fundamentals_pit._listed_class("PDD", data)["records"]}
+    assert pdd_values["2024-12-31"]["free_cash_flow"] is None and pdd_values["2022-12-31"]["capex"] is None  # hep Yahoo'dan

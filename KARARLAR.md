@@ -389,6 +389,17 @@ Yağız 23.12: testleri birleştir, gereksizleri sil, aynı işlemin sonucunu te
 - **Ölçüm:** Nasdaq 18.12.2026'dan beri iş akışının her çalışmasında zaman aşımına uğruyor (17.12'ye kadar çalışıyordu); bu yüzden NASDAQ-100'e üçüncü kaynak olarak Wikipedia eklendi.
 - **Bilinen sınır:** Yedek eskiyken gerçek bir değişiklik ilk iki gün görülmeyebilir; üçüncü gün kırmızı olur. Tek kaynağı olan listelerde (MDAX, S&P 100, S&P 500) bu denetim yoktur.
 
+
+## 2026-12-23 · Yahoo'nun geçici boş verdiği gün kendiliğinden dolar (G-1197)
+
+- **Ölçüm:** 13 günün 295 gerçek veri kontrolü ve ham Yahoo cevabı: biten günün kapanışı borsanın yerel gece yarısı civarında boşalabiliyor (satır var, kapanış boş; yfinance satırı atar). BIST, XETRA, Londra hisselerinde 08–11 UTC arasında doluyor; ABD hisselerinde ve endekslerde ertesi seansta da boştu. Her gece olmuyor.
+- **Hata:** boş günden sonraki gün kesinleşince indirme ondan başlıyordu; boş gün Yahoo'da dolsa da bilgisayara hiç gelmiyordu. Sabah borsadan önce açılan sembolün aralığı da "indirildi" sayılıyordu.
+- **Karar A:** önbellekteki son günden geriye 30 gün (`GAP_DAYS`) içinde eksik hafta içi gün varsa indirme ilk eksikten önceki günden başlar. İstek sayısı artmaz. Kaynak son kesin günü boş veriyorsa ölçek daha eski bir günle karşılaştırılır; eskiden bütün geçmiş yeniden iner ve saklı gün silinirdi.
+- **Eldeki günler değişmez:** istek geriden başlasa da parçadan yalnız son kesin gün ve sonrası ile eksik günler alınır (`_new_rows`). Eksik gün, iki yanındaki günler önbellektekiyle aynıysa alınır: eski günler başka ölçekteki gece paketinden gelebilir. Önbellekten geride biten parça (kaynak kapalı, paket eski) ölçek değişti saydırmaz.
+- **Karar B:** son bitmiş hafta içi gün eksikse 6 saat arayla yeniden istenir (`MISSING_RETRY`). Tatil ayırt edilemez: açılan sembol başına günde en çok 3 boş istek. Son günü 7 günden eski sembolde (işlemi durmuş) istenmez.
+- **Seçilmeyen yol:** boş kapanışı Yahoo'nun "son fiyat" alanından doldurmak: açılış ve hacim eksik kalır, kapanışla aynı olduğu ölçülmedi.
+- **Bilinen sınır:** 30 günden eski delik ancak geçmiş baştan inince (temettü, bölünme) dolar. Kaynağın sonradan sildiği kesin gün önbellekte kalır (gece işi de böyle davranır). Paketin son günü Yahoo'da boşken `pack_first` dikişi denetleyemez (eskiden beri böyle): tam o gün temettü varsa temettü kadar sıçrama kalabilir.
+
 ## 2026-12-23 · Sonuç geçmişinde zayıf atölye denemeleri gizlenir, eski eğriler sıkıştırılır (G-1200)
 
 - **Karar:** Atölye denemesi listede "umut veren" sayılır: Sharpe'ı al-tut'unkinden yüksek, en az 3 işlemi var ve geleceğe bakmıyor (`store.promising`). Gerisi "zayıf"tır ve "Zayıfları göster" işaretlenmedikçe listelenmez. Hiçbir kayıt silinmez; işlem listeleri de durur.
