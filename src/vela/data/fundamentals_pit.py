@@ -37,6 +37,7 @@ from typing import Any, Callable
 import numpy as np
 import pandas as pd
 
+from vela.data.rates import currency_of
 from vela.data import fundamentals, money_month, share_counts
 from vela.data.atomic import atomic_write_text
 from vela.data.filenames import safe_stem
@@ -832,7 +833,10 @@ def run_with(need: bool, func: Callable, *args, **kwargs):
 def price_scale(symbol: str, currency: dict | None, catalog_currency: str | None) -> float | None:
     """Fiyat → tablo para birimi çarpanı: aynıysa 1, Londra peni/sterlin 0,01, farklıysa None (oran hesaplanmaz)."""
     currency = currency or {}
-    price = currency.get("price") or ("GBp" if symbol.upper().endswith(".L") else catalog_currency)
+    if catalog_currency is None:  # G-1068: CPG.L, IHG.L dolar, MTLN.L euro; para birimi verilmediyse listeden
+        catalog_currency = currency_of(symbol) if symbol.upper().endswith(".L") else None
+    pence = symbol.upper().endswith(".L") and catalog_currency == "GBP"
+    price = currency.get("price") or ("GBp" if pence else catalog_currency)
     financial = currency.get("financial") or catalog_currency
     if price in PENCE and financial == "GBP":
         return 0.01

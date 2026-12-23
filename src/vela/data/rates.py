@@ -17,14 +17,17 @@ HISTORY_FOLDER = "gecmis"  # G-743: ana dosyanın ilk gününden önceki kararla
 
 # Kodundan para birimi anlaşılmayan endeksler (07.12). Katalogla aynı olmalı (tests/test_symbol_universe.py).
 _INDEX_CURRENCIES = {"^GDAXI": "EUR", "^MDAXI": "EUR", "^STOXX50E": "EUR", "^FTSE": "GBP", "^N225": "JPY"}
+_OWN_CURRENCIES = {"CPG.L": "USD", "IHG.L": "USD", "MTLN.L": "EUR"}  # G-1068: Londra'da sterlin dışı fiyatlananlar
 _SUFFIX_CURRENCIES = {".IS": "TRY", ".DE": "EUR", ".HM": "EUR", ".L": "GBP", ".T": "JPY"}
 
 
 def currency_of(ticker: str) -> str:
-    """Varlık kodundan para birimini bulur: `.IS` → TRY, `.DE` ve `.HM` (Hamburg) → EUR, `.L` → GBP, `.T` → JPY; bilinen endeksler
+    """Varlık kodundan para birimini bulur: `.IS` → TRY, `.DE` ve `.HM` (Hamburg) → EUR, `.L` → GBP (dolar ya da euro ile fiyatlanan üç hisse dışında), `.T` → JPY; bilinen endeksler
     tablodan (ör. `^GDAXI` → EUR, `^N225` → JPY); diğerleri USD."""
     if ticker in _INDEX_CURRENCIES:
         return _INDEX_CURRENCIES[ticker]
+    if ticker in _OWN_CURRENCIES:
+        return _OWN_CURRENCIES[ticker]
     for suffix, currency in _SUFFIX_CURRENCIES.items():
         if ticker.endswith(suffix):
             return currency

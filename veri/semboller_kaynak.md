@@ -47,7 +47,8 @@ GitHub'ın sunucusundan okundu. Adlar ve sektörler sonra elle düzeltildi.
 - Yahoo kodları: Londra `KOD.L` (kaynaktaki `BT.A` → `BT-A.L`, `RR.` → `RR.L`), Tokyo `NNNN.T` (harfli kod da var:
   `285A.T`), ABD'de nokta tire olur (`BRK.B` → `BRK-B`).
 - **Londra fiyatları peni cinsindendir** (1 sterlin = 100 peni; Yahoo "GBp" der). Listede para birimi `GBP` yazar;
-  getiri hesabı bundan etkilenmez (oran aynıdır), ama grafikteki fiyat penidir.
+  getiri hesabı bundan etkilenmez (oran aynıdır), ama grafikteki fiyat penidir. Üç hisse sterlinle fiyatlanmaz ve
+  listede kendi parasıyla yazar: `CPG.L` ve `IHG.L` dolar, `MTLN.L` euro (23.12.2026, G-1068).
 - GBP ve JPY için `veri/faiz/` dosyası henüz yok: "boştaki para faiz kazanır" varsayımında bu hisselerde nakit
   getirisi 0 sayılır ve sonuçta not olarak yazılır.
 - Coca-Cola Europacific Partners iki satırdır: `CCEP` (NASDAQ, USD) ve `CCEP.L` (Londra, peni).
