@@ -311,3 +311,11 @@ Yağız 23.12: testleri birleştir, gereksizleri sil, aynı işlemin sonucunu te
 - **Kendi sayfa denetimi** sitede Host ve Origin'i ayardaki adresle karşılaştırır, isteğin şemasına ve `X-Forwarded-*` başlıklarına bakmaz (kapı http ile iletir). Yanlış yazılmış adreste program açılmaz; ayar yokken dış ad dinlenmez.
 - **Veri paketini** sunucu indirir, kutular salt okunur görür. İndirme 10001 kullanıcısıyla çalışmalı: dosyalar 0600 yazılır, okunamayan paket hatasız Yahoo'ya düşer.
 - **Bilinen sınır:** Cloudflare cevabı en çok 125 sn bekler; 500 hisselik toplu testin ilk çalışması 145 sn sürebilir. Uzun testler ayrı görevde arka plan işine çevrilecek.
+
+## 23.12: Kapı hesap jetonu saklamaz; site iznini jetonsuz sorar (G-1315)
+
+- **Karar:** Kapı şifreyi Supabase'e sorar, kimliği öğrenir ve hesap oturumunu hemen kapatır. Tarayıcıya yalnız imzalı kimlik çerezi (30 gün) verilir. Site izni günde bir `site_izni(kisi)` işleviyle sorulur; işlev jeton istemez, yalnız evet ya da hayır döner.
+- **Neden:** izni kişinin jetonuyla sormak, jetonu 30 gün bellekte (kapı her yenilendiğinde herkes çıkar) ya da çerezde (çalınan çerez hesabı da verir) tutmayı gerektirirdi. İşlevin bedeli: bir hesap kimliğini bilen, o hesabın site izni olup olmadığını öğrenebilir; kimlikler tahmin edilemez.
+- **Kutunun adresi** yalnız çerezdeki kimlikten kurulur (`kutu-<kimlik>`), eşleme tablosu yoktur. Kutuya izinli başlıklar gider; kutunun çerez ve önbellek başlıkları tarayıcıya geçmez, çünkü kutuda kişinin kodu çalışır ve bütün kutular tarayıcıda aynı adrestir.
+- **Eski sekme:** sayfa kutusunun işaretini her istekte yollar; uymayan istek 409 alır. İşaretsiz değiştirme isteği de geçmez.
+- **Bilinen sınır:** şifre değişikliği açık site oturumunu kapatmaz; hesap sunucusuna ulaşılamazsa son olumlu izin en çok 3 gün geçerli kalır.

@@ -210,6 +210,13 @@ Gemini'ye verilecek işler bu başlığın altına `GOREV_SABLONU.md` biçiminde
 
 **Örnek girdi → çıktı:** `### Language` altında: "Open Settings → Language (in the default Turkish interface: Ayarlar → Dil) and choose Türkçe, English or Deutsch. The choice is saved in this browser and the page reloads. Turkish is the default." gibi 3–6 satır; `### Backtest` başlığından önce, `### Interface (web)` bölümünden sonra yer alır.
 
+## [x] G-1315 · Kapı: siteye hesapla giriş ve kişinin kendi kutusuna iletme (Yağız 23.12)
+
+**Amaç:** Tek adrese gelen kişi hesabıyla girer ya da üye olur; site izni varsa yalnız kendi kutusuna ulaşır, yoksa onay kodunu görür. Kapı ayrı servistir (`python -m vela.gate`), Docker'a erişmez.
+**Bitme şartı:** `tests/test_kapi.py`, `tests/tarayici/test_kapi_sayfasi.py`.
+**Dokunulacak dosyalar:** `src/vela/gate/`, `src/vela/sync/account.py`, `web/static/` (index.html, js/kalici.js, i18n), `bulut/site/`, testler.
+**Kapsam dışı:** `site` sütunu ve `site_izni` işlevi, kutu açma görevi, kutunun hesaba kendiliğinden bağlanması, şifre sıfırlama.
+
 ## [x] G-1300 · Site kipi: program bir alan adının arkasında, kişinin kutusunda çalışsın (Yağız 23.12)
 
 **Amaç:** `VELA_WEB_ADRESI` verilince program sitenin adresinden gelen isteği kabul eder, masaüstü işlerini kapatır, veri paketini yalnız okur, arama motorlarına kapalıdır. Ayar yokken davranış değişmez.

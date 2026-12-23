@@ -1,0 +1,39 @@
+# Örnek: sitenin kapısı (G-1315). Sunucuda bir tanedir:
+#
+#   docker network create kapi && docker compose -p kapi -f kapi-compose.ornek.yml up -d
+#
+# Dışarıya port açılmaz: Cloudflare tüneli `kapi` ağından http://kapi:8080 adresine bağlanır. Kapının Docker'a erişimi yoktur.
+services:
+  kapi:
+    image: adiutorius
+    container_name: kapi
+    command: ["python", "-m", "vela.gate", "--adres", "0.0.0.0", "--port", "8080"]
+    restart: unless-stopped
+    init: true
+    environment:
+      VELA_WEB_ADRESI: ${ADRES:-https://app.velmast.com}
+      VELA_KAPI_ANAHTAR_DOSYASI: /run/secrets/kapi_anahtari
+      VELA_KAPI_KLASORU: /kapi
+    user: "10002:10002" # kutulardan (10001) ayrı: kişilerin klasörlerini okuyamaz
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    cpus: 1
+    pids_limit: 128
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/robots.txt', timeout=8)"]
+      interval: 60s
+      timeout: 10s
+      start_period: 30s
+    volumes:
+      - /srv/adiutorius/kapi:/kapi
+      - /srv/adiutorius/gizli/kapi_anahtari:/run/secrets/kapi_anahtari:ro
+    networks: [kapi]
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: "3"}
+
+networks:
+  kapi:
+    external: true

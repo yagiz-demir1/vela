@@ -1,0 +1,243 @@
+"""Kapının kendisi: her isteğin kime ait olduğuna karar verir ve yalnız o kişinin kutusuna iletir.
+
+Kurallar (her birinin testi `tests/test_kapi.py`de):
+- Oturumsuz istek kutuya gitmez: sayfa giriş sayfasına yönlenir, öteki istekler 401 alır.
+- Kutunun adresi yalnız imzalı çerezdeki kimlikten kurulur; istekteki hiçbir ad, başlık ya da yol onu değiştiremez.
+- Kutuya yalnız `FORWARDED` listesindeki başlıklar gider: çerez ve kimlik başlıkları gitmez.
+- Kutunun çerez koyma gibi başlıkları tarayıcıya gitmez: kutuda kişinin yazdığı kod çalışır, bütün kutular aynı adrestedir.
+- Sayfa, açıldığı kutunun işaretini her istekte yollar (`js/kalici.js`). İşaret oturumun kutusuna ait değilse 409.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import time
+from collections import defaultdict
+from pathlib import Path
+from typing import Callable
+from urllib.parse import parse_qsl
+
+import httpx
+from starlette.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
+
+from vela import site_mode
+from vela.gate import pages, session
+from vela.gate.access import AttemptLimit, Permissions, network_of
+from vela.sync.account import Account, AccountError, site_allowed
+
+log = logging.getLogger("vela.kapi")
+
+BOX_URL = "http://kutu-{kisi}:8000"  # `bulut/site/docker-compose.ornek.yml`deki kutu adı; KISI hesabın kimliğidir
+MARK, ORDER = "X-Vela-Kutu", "X-Vela-Kapi"  # sayfanın kutu işareti; kapının sayfaya emri: "giris" ya da "yenile"
+FORWARDED = {b"accept", b"accept-encoding", b"accept-language", b"content-encoding", b"content-length", b"content-type",
+             b"if-modified-since", b"if-none-match", b"origin", b"range", b"referer", b"transfer-encoding", b"user-agent",
+             b"x-vela-dil"}
+NOT_RETURNED = {b"cache-control", b"clear-site-data", b"connection", b"date", b"keep-alive", b"proxy-authenticate",
+                b"server", b"service-worker-allowed", b"set-cookie", b"te", b"trailer", b"transfer-encoding", b"upgrade",
+                b"x-robots-tag", MARK.lower().encode(), ORDER.lower().encode()}
+READ_ONLY = ("GET", "HEAD")
+FORM_LIMIT = 8 * 1024
+PER_PERSON = 24  # bir kişinin aynı anda kutusuna giden isteği; fazlası sırada bekler, başkasını bekletmez
+LOGINS_AT_ONCE = 4
+WAIT = httpx.Timeout(None, connect=5)  # uzun test dakikalar sürer; üst sınırı Cloudflare koyar (125 sn)
+TOO_MANY = "Çok fazla deneme yapıldı. Birkaç dakika sonra yeniden dene."
+
+
+class _ClientLeft(Exception):
+    """Tarayıcı isteği yarıda bıraktı."""
+
+
+class Gate:
+    def __init__(self, site: site_mode.Address, key: bytes, folder: Path, *, box_url: str = BOX_URL,
+                 transport: httpx.AsyncBaseTransport | None = None, clock: Callable[[], float] = time.time):
+        self.site, self.box_url, self.clock = site, box_url, clock
+        self.sessions = session.Sessions(key, folder / "cikis")
+        self.requests = folder / "istek"
+        self.requests.mkdir(parents=True, exist_ok=True)
+        self.permissions = Permissions(site_allowed, clock)
+        self.by_address = AttemptLimit(5, 60, clock)
+        self.by_email = AttemptLimit(10, 900, clock)  # adres değiştiren denemeye karşı; yalnız yanlış şifre sayılır
+        self._logins = asyncio.Semaphore(LOGINS_AT_ONCE)
+        self._slots: defaultdict[str, asyncio.Semaphore] = defaultdict(lambda: asyncio.Semaphore(PER_PERSON))
+        # trust_env: sunucunun vekil ayarı kutu isteklerini dışarı yollamasın.
+        self.boxes = httpx.AsyncClient(transport=transport, timeout=WAIT, follow_redirects=False, trust_env=False,
+                                       limits=httpx.Limits(max_connections=None, max_keepalive_connections=100))
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "lifespan":
+            return await self._lifespan(receive, send)
+        if scope["type"] != "http":  # WebSocket: programda yok
+            return await send({"type": "websocket.close", "code": 1008})
+        answer = await self._decide(scope, receive, send)
+        if answer is not None:
+            answer.headers["X-Robots-Tag"] = site_mode.NO_INDEX
+            answer.headers["Cache-Control"] = "no-store"
+            await answer(scope, receive, send)
+
+    async def _lifespan(self, receive, send) -> None:
+        while (await receive())["type"] != "lifespan.shutdown":
+            await send({"type": "lifespan.startup.complete"})
+        await self.boxes.aclose()
+        await send({"type": "lifespan.shutdown.complete"})
+
+    async def _decide(self, scope, receive, send) -> Response | None:
+        """Kapının kendi cevabı; istek kutuya iletildiyse None."""
+        method, path = scope["method"], scope["path"]
+        if path == "/robots.txt":
+            return PlainTextResponse(site_mode.ROBOTS)
+        headers = dict(scope["headers"])
+        host, origin = (headers[name].decode("latin-1") if name in headers else None for name in (b"host", b"origin"))
+        if not site_mode.is_own_page(self.site, host, None if method in READ_ONLY else origin):
+            return PlainTextResponse("Bu istek sadece sitenin kendi sayfasından kabul edilir.", status_code=403)
+        texts = pages.Texts(headers.get(b"accept-language", b"").decode("latin-1"))
+        current = self.sessions.read(session.cookie_value(scope["headers"]), self.clock())
+        if path == "/kapi" or path.startswith("/kapi/"):
+            return await self._own_page(scope, receive, headers, texts, current)
+        if current is None:
+            return self._to_login(scope)
+        try:
+            if not await self.permissions.allowed(current.user):
+                self.sessions.end(current, self.clock())
+                return self._to_login(scope)
+        except AccountError as error:
+            return self._not_now(scope, texts, str(error))
+        mark = headers.get(MARK.lower().encode(), b"").decode("latin-1")
+        if mark != self.sessions.box_mark(current.user) and (mark or method not in READ_ONLY):
+            return JSONResponse({"detail": "Bu sekme başka bir hesapla açılmış; sayfa yenileniyor."}, 409, {ORDER: "yenile"})
+        async with self._slots[current.user]:
+            return await self._forward(scope, receive, send, texts, current.user)
+
+    # --- Kapının kendi sayfaları -----------------------------------------------------------------------------------
+
+    async def _own_page(self, scope, receive, headers, texts, current) -> Response:
+        method, path = scope["method"], scope["path"]
+        if path == pages.LOGOUT and method == "POST":
+            if current is not None:
+                self.sessions.end(current, self.clock())
+            # Ortak bilgisayarda kalmasın: tarayıcının sakladığı ayarlar ve sayfalar da silinir.
+            return RedirectResponse(pages.LOGIN, 303, {"Set-Cookie": session.delete_cookie(),
+                                                      "Clear-Site-Data": '"cache", "storage"'})
+        page = {pages.LOGIN: pages.login, pages.SIGN_UP: pages.sign_up}.get(path)
+        if page is None or method not in (*READ_ONLY, "POST"):
+            return _html(pages.problem(texts, "Sayfa bulunamadı."), 404)
+        if method != "POST":
+            return RedirectResponse("/", 303) if current else _html(page(texts))
+        form = await _read_form(receive)
+        if form is None:
+            return _html(page(texts, "E-posta ve şifreyi yaz."), 400)
+        email, password = form.get("eposta", "").strip(), form.get("sifre", "")
+        if page is pages.sign_up and password != form.get("sifre2"):
+            return _html(page(texts, "İki şifre aynı değil.", email), 400)
+        address = network_of(headers.get(b"cf-connecting-ip", b"").decode("latin-1") or (scope.get("client") or ("",))[0])
+        if self.by_address.full(address) or self.by_email.full(email.lower()):
+            return _html(page(texts, TOO_MANY, email), 429)
+        self.by_address.add(address)
+        self.by_email.add(email.lower())  # cevap beklenirken gelen denemeler de sayılsın; doğru şifrede geri alınır
+        try:
+            async with self._logins:
+                user = await asyncio.to_thread(_ask_account, page is pages.sign_up, email, password)
+            self.by_email.forget(email.lower())
+            allowed = await self.permissions.ask_now(user)
+        except AccountError as error:
+            return _html(page(texts, str(error), email), 400)
+        if not allowed:
+            return _html(pages.waiting(texts, user[:8].upper()))
+        return RedirectResponse("/", 303, {"Set-Cookie": session.set_cookie(self.sessions.start(user, self.clock()))})
+
+    def _to_login(self, scope) -> Response:
+        gone = {"Set-Cookie": session.delete_cookie()} if session.cookie_value(scope["headers"]) else {}
+        if scope["method"] in READ_ONLY and not _is_api(scope["path"]):
+            return RedirectResponse(pages.LOGIN, 303, gone)
+        return JSONResponse({"detail": "Önce giriş yap."}, 401, {**gone, ORDER: "giris"})
+
+    @staticmethod
+    def _not_now(scope, texts, reason: str) -> Response:
+        return JSONResponse({"detail": reason}, 503) if _is_api(scope["path"]) else _html(pages.problem(texts, reason), 503)
+
+    # --- Kutuya iletme ---------------------------------------------------------------------------------------------
+
+    async def _forward(self, scope, receive, send, texts, user: str) -> Response | None:
+        target = scope["raw_path"] + (b"?" + scope["query_string"] if scope["query_string"] else b"")
+        if not target.startswith(b"/"):
+            return PlainTextResponse("Geçersiz adres.", status_code=400)
+        headers = [(name, value) for name, value in scope["headers"] if name in FORWARDED]
+        has_body = any(name in (b"content-length", b"transfer-encoding") for name, _ in headers)
+        # `Request` elle kurulur: `client.build_request` önceki cevapların çerezlerini de eklerdi.
+        request = httpx.Request(scope["method"], httpx.URL(self.box_url.format(kisi=user)).copy_with(raw_path=target),
+                                headers=[(b"host", self.site.hosts[0].encode()), *headers],
+                                content=_body(receive) if has_body else None)
+        try:
+            answer = await self.boxes.send(request, stream=True)
+        except (httpx.ConnectError, httpx.ConnectTimeout):
+            self._ask_for_box(user)
+            if _is_api(scope["path"]):
+                return JSONResponse({"detail": pages.PREPARING}, 503)
+            return _html(pages.preparing(texts), 503)
+        except _ClientLeft:
+            return Response(status_code=400)
+        except httpx.HTTPError as error:
+            log.warning("Kutu cevap vermedi: %s", type(error).__name__)
+            return self._not_now(scope, texts, "Programdan cevap gelmedi. Biraz sonra yeniden dene.")
+        try:
+            static = scope["path"].startswith("/static/")
+            returned = [(name, value) for name, value in ((name.lower(), value) for name, value in answer.headers.raw)
+                        if name not in NOT_RETURNED]
+            returned += [(b"cache-control", b"private, no-cache" if static else b"no-store"),
+                         (b"x-robots-tag", site_mode.NO_INDEX.encode()),
+                         (MARK.lower().encode(), self.sessions.box_mark(user).encode())]
+            await send({"type": "http.response.start", "status": answer.status_code, "headers": returned})
+            async for part in answer.aiter_raw():
+                await send({"type": "http.response.body", "body": part, "more_body": True})
+            await send({"type": "http.response.body", "body": b""})
+        finally:
+            await answer.aclose()
+        return None
+
+    def _ask_for_box(self, user: str) -> None:
+        """Kutuyu açan görevin okuduğu istek dosyası; adı kişinin kimliğidir. Görev işleyince siler."""
+        try:
+            (self.requests / user).touch(exist_ok=True)
+        except OSError as error:
+            log.error("İstek dosyası yazılamadı: %s", error)
+
+
+def _is_api(path: str) -> bool:
+    return path == "/api" or path.startswith("/api/")
+
+
+def _html(text: str, status: int = 200) -> HTMLResponse:
+    return HTMLResponse(text, status, pages.HEADERS)
+
+
+def _ask_account(new: bool, email: str, password: str) -> str:
+    """Şifreyi hesap sunucusuna sorar; döner: kişinin kimliği. Oturumun jetonları hemen bırakılır."""
+    account = Account(on_disk=False)
+    (account.register if new else account.login)(email, password)
+    user = account.user() or ""
+    account.logout()
+    if not session.USER.fullmatch(user):
+        raise AccountError("Hesap sunucusundan beklenmeyen bir cevap geldi.")
+    return user
+
+
+async def _body(receive):
+    more = True
+    while more:
+        message = await receive()
+        if message["type"] == "http.disconnect":
+            raise _ClientLeft
+        more = message.get("more_body", False)
+        yield message.get("body", b"")
+
+
+async def _read_form(receive) -> dict[str, str] | None:
+    data = b""
+    try:
+        async for part in _body(receive):
+            data += part
+            if len(data) > FORM_LIMIT:
+                return None
+        return dict(parse_qsl(data.decode("ascii"), keep_blank_values=True, max_num_fields=8, errors="strict"))
+    except (_ClientLeft, ValueError):
+        return None

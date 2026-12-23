@@ -95,7 +95,8 @@ def _imports(name: str, path: Path, mods: dict[str, Path]) -> set[str]:
 
 
 def _outside_texts() -> list[str]:
-    paths = [ROOT / "README.md", *ROOT.glob("*.bat"), *(ROOT / "araclar").rglob("*.*"), *(ROOT / ".github").rglob("*.*")]
+    paths = [ROOT / "README.md", *ROOT.glob("*.bat"), *(ROOT / "araclar").rglob("*.*"), *(ROOT / ".github").rglob("*.*"),
+             *(ROOT / "bulut").rglob("*.*")]  # sunucuda çalıştırılan komutlar (G-1315)
     texts = []
     for path in paths:
         if path.is_file() and path.suffix in {".md", ".bat", ".py", ".ps1", ".sh", ".yml", ".yaml", ".txt"}:
@@ -108,6 +109,7 @@ def test_every_module_is_reachable_from_an_entry_point():
     outside = "\n".join(_outside_texts())
     entries = {name for name in mods if re.search(rf"\b{re.escape(name)}\b", outside)}
     entries |= {"vela", "vela.web.masaustu"}  # paket kökleri ve exe giriş dosyası
+    entries |= {f"{name}.__main__" for name in entries}  # `python -m paket`
     seen, stack = set(), [name for name in entries if name in mods]
     while stack:
         name = stack.pop()

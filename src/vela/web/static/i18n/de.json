@@ -1,5 +1,17 @@
 {
   "exact": {
+    "Siteden çık": "Von der Website abmelden",
+    "Hesabın yok mu?": "Noch kein Konto?",
+    "Hesabın var mı?": "Schon ein Konto?",
+    "Hesabın onay bekliyor": "Dein Konto wartet auf Freigabe",
+    "Bu kodu programı sana veren kişiye gönder:": "Schicke diesen Code an die Person, von der du das Programm hast:",
+    "Onay verilince yeniden giriş yap.": "Melde dich nach der Freigabe erneut an.",
+    "Hazırlanıyor": "Wird vorbereitet",
+    "Kutun hazırlanıyor. Bu 1–2 dakika sürebilir; sayfa kendiliğinden yenilenir.": "Dein Bereich wird vorbereitet. Das kann 1–2 Minuten dauern; die Seite lädt sich selbst neu.",
+    "Şu an açılamıyor": "Gerade nicht verfügbar",
+    "Sayfa bulunamadı.": "Seite nicht gefunden.",
+    "Programdan cevap gelmedi. Biraz sonra yeniden dene.": "Das Programm hat nicht geantwortet. Versuche es gleich noch einmal.",
+    "Bu sekme başka bir hesapla açılmış; sayfa yenileniyor.": "Dieser Tab wurde mit einem anderen Konto geöffnet; die Seite wird neu geladen.",
     "Beyaz (açık temada siyah)": "Weiß (im hellen Design schwarz)",
     "Çizgi rengi": "Linienfarbe",
     "Şifreni sakla: unutulursa e-postayla yenilenemez.": "Bewahre dein Passwort auf: Wenn du es vergisst, kann es nicht per E-Mail zurückgesetzt werden.",

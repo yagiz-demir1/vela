@@ -15,14 +15,34 @@
   if (!store) return;
   let saved = null;
   let box = null;
+  let gate = null; // G-1315: sitenin kapısı bu sayfanın kutusunu böyle bildirir; masaüstünde yoktur
   try {
     const request = new XMLHttpRequest();
     request.open('GET', URL, false); // eşzamanlı: tema ve dil ilk çizimden önce okunur (bu bilgisayardaki sunucu)
     const language = store.getItem('vela.dil'); // G-215: English seçiliyse her istek dili bildirir (i18n.js)
     if (language && language !== 'tr') request.setRequestHeader('X-Vela-Dil', language);
     request.send();
+    if (request.getResponseHeader('X-Vela-Kapi') === 'giris') { location.replace('/kapi/giris'); return; }
+    gate = request.getResponseHeader('X-Vela-Kutu');
     if (request.status === 200) ({ ayarlar: saved, kutu: box = null } = JSON.parse(request.responseText));
   } catch { /* sunucuya ulaşılamadı: sadece tarayıcı saklaması */ }
+
+  // G-1315: sayfa, açıldığı kutunun işaretini her istekte yollar. Aynı tarayıcıda sonradan başkası girdiyse kapı bu eski
+  // sekmenin isteğini geri çevirir ve sayfa yenilenir; oturum bittiyse giriş sayfası açılır.
+  if (gate) {
+    const send = window.fetch.bind(window);
+    window.fetch = async (input, init = {}) => {
+      const request = input instanceof Request ? input : null;
+      if (new window.URL(request ? request.url : String(input), location.href).origin !== location.origin) return send(input, init);
+      const headers = new Headers(init.headers || (request ? request.headers : undefined));
+      headers.set('X-Vela-Kutu', gate);
+      const response = await send(input, { ...init, headers });
+      const order = response.headers.get('X-Vela-Kapi');
+      if (order === 'giris') location.replace('/kapi/giris');
+      if (order === 'yenile') location.reload();
+      return response;
+    };
+  }
   if (!saved || typeof saved !== 'object') return;
 
   const proto = Storage.prototype;
@@ -114,6 +134,10 @@
   window.addEventListener('pagehide', () => {
     const keys = unsent() ?? [];
     if (!keys.length) return;
+    if (gate) { // sendBeacon başlık taşıyamaz; `keepalive` sayfa kapanırken de gider
+      fetch(URL, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: body(changes(keys)), keepalive: true }).catch(() => {});
+      return;
+    }
     try {
       navigator.sendBeacon(URL, new Blob([body(changes(keys))], { type: 'application/json' }));
     } catch { /* kapanıyor */ }

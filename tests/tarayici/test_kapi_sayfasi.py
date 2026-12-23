@@ -1,0 +1,122 @@
+"""Sitenin kapısı (G-1315) gerçek tarayıcıda: iki kişi, iki gerçek program, tek adres.
+
+İki program testte aynı ayar dosyalarını paylaşır; isteğin doğru kutuya gittiğini `tests/test_kapi.py` ölçer. Burada sayfanın
+kapıyla birlikte çalıştığı denenir."""
+
+import sys
+import threading
+import time
+from pathlib import Path
+
+import pytest
+import uvicorn
+from sayfa import GUIDE_SEEN_SCRIPT, PAGE_SIZE, AppPage
+from sunucu import RunningServer, free_port
+from test_ayarlar import open_section
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from sahte_supabase import KEY, FakeSupabase  # noqa: E402
+
+from vela import site_mode  # noqa: E402
+from vela.gate.app import Gate  # noqa: E402
+
+IDS = {"ayse@example.com": "aaaaaaaa-0000-4000-8000-000000000001", "bora@example.com": "bbbbbbbb-0000-4000-8000-000000000002"}
+PASSWORD = "gizli-sifre"
+
+
+class BoxUrls:
+    """Sunucudaki `http://kutu-{kisi}:8000` yerine: her kutu bu bilgisayarda ayrı portta."""
+
+    def __init__(self, ports):
+        self.ports = ports
+
+    def format(self, kisi):
+        return f"http://127.0.0.1:{self.ports[kisi]}"
+
+
+@pytest.fixture
+def site(browser, tmp_path, monkeypatch):
+    cloud = FakeSupabase()
+    cloud.users = {email: {"id": user, "password": PASSWORD} for email, user in IDS.items()}
+    cloud.site_users = set(IDS.values())
+    monkeypatch.setenv("VELA_BULUT_ADRESI", cloud.url)
+    monkeypatch.setenv("VELA_BULUT_ANAHTARI", KEY)
+    port = free_port()
+    monkeypatch.setenv("VELA_WEB_ADRESI", f"http://127.0.0.1:{port}")
+    monkeypatch.chdir(tmp_path)
+    boxes = {user: RunningServer(tmp_path / user[:4]) for user in IDS.values()}
+    gate = Gate(site_mode.address(), b"k" * 32, tmp_path / "kapi", box_url=BoxUrls({user: box.port for user, box in boxes.items()}))
+    server = uvicorn.Server(uvicorn.Config(gate, host="127.0.0.1", port=port, log_level="warning", proxy_headers=False))
+    thread = threading.Thread(target=server.run, daemon=True)
+    context = browser.new_context(viewport=PAGE_SIZE, locale="tr-TR")
+    context.add_init_script(GUIDE_SEEN_SCRIPT)
+    first, second = boxes.values()
+    with first, second:
+        thread.start()
+        while not server.started:
+            assert thread.is_alive()
+            time.sleep(0.02)
+        app = AppPage(context.new_page(), f"http://127.0.0.1:{port}/")
+        app.url, app.context = f"http://127.0.0.1:{port}/", context
+        yield app
+        context.close()
+        for box in boxes.values():
+            box.wait_idle()
+        server.should_exit = True
+        thread.join(10)
+    cloud.close()
+
+
+def sign_in(page, url, email):
+    page.goto(url + "kapi/giris")
+    page.fill("input[name=eposta]", email)
+    page.fill("input[name=sifre]", PASSWORD)
+    page.click("button")
+    page.wait_for_selector("html[data-kip='web']")
+
+
+def test_login_use_and_logout(site):
+    page = site.page
+    page.goto(site.url)
+    assert page.url.endswith("/kapi/giris") and page.title() == "Giriş yap"
+    sign_in(page, site.url, "ayse@example.com")
+    site.open()
+    with page.expect_response(lambda answer: "/api/arayuz-ayarlari" in answer.url and answer.request.method == "PUT") as saved:
+        page.evaluate("() => localStorage.setItem('vela.tema', 'acik')")
+    assert saved.value.status == 200
+    assert saved.value.request.header_value("x-vela-kutu")
+    page.click("#ayarlar")
+    page.wait_for_selector("#ayarlar-penceresi[open]")
+    open_section(site, "hesap")
+    # Ayarlar penceresinin kendi formunda değil: bir ayar kutusunda Enter siteden çıkarmaz.
+    assert page.locator("text=Siteden çık").evaluate("(button) => button.form.id") == "siteden-cikis"
+    page.click("text=Siteden çık")
+    page.wait_for_url("**/kapi/giris")
+    page.goto(site.url)
+    assert page.url.endswith("/kapi/giris")
+    assert page.evaluate("() => localStorage.getItem('vela.tema')") is None  # ortak bilgisayarda ayar kalmaz
+    assert site.problems == []
+
+
+def test_old_tab_of_another_person_reloads_instead_of_writing(site):
+    old, url = site.page, site.url
+    sign_in(old, url, "ayse@example.com")
+    site.open()
+    new = site.context.new_page()
+    site.context.clear_cookies()
+    sign_in(new, url, "bora@example.com")
+    new.wait_for_function("() => localStorage.getItem('vela-gonderilecek') === '[]'")
+    with old.expect_navigation():
+        with old.expect_response(lambda answer: answer.status == 409):
+            old.evaluate("() => { fetch('/api/watchlists/Gizli', {method: 'PUT', headers: {'Content-Type': 'application/json'},"
+                         " body: JSON.stringify({symbols: ['GARAN.IS']})}); }")
+    old.wait_for_selector("html[data-kip='web']")
+    assert "Gizli" not in old.evaluate("async () => (await fetch('/api/watchlists')).text()")
+
+
+def test_expired_session_opens_the_login_page(site):
+    sign_in(site.page, site.url, "ayse@example.com")
+    site.open()
+    site.context.clear_cookies()
+    site.page.evaluate("() => { fetch('/api/surum'); }")
+    site.page.wait_for_url("**/kapi/giris")

@@ -1310,6 +1310,8 @@
   <p id="rehber-metin"></p>
   <div class="rehber-alt"><button type="button" id="rehber-geri" class="dugme">‹ Geri</button><span class="bosluk"></span><button type="button" id="rehber-ileri" class="dugme birincil">İleri ›</button></div>
 </section>
+<!-- G-1315: pencerenin kendi formunda olsaydı herhangi bir ayar kutusunda Enter siteden çıkarırdı. -->
+<form id="siteden-cikis" method="post" action="/kapi/cikis" hidden></form>
 <dialog id="ayarlar-penceresi" class="pencere ayarlar-penceresi" aria-labelledby="ayarlar-baslik">
   <form method="dialog">
     <div class="ayar-ust">
@@ -1335,6 +1337,9 @@
 
     <!-- G-942 (22.12): isteğe bağlı hesap; ayarlar, listeler ve çizimler bununla eşitlenir (G-981). -->
     <section class="ayar-icerik" data-bolum="hesap" data-baslik="Hesap" hidden>
+      <div class="ayar-dugmeler yalniz-site">
+        <button type="submit" form="siteden-cikis" class="dugme">Siteden çık</button>
+      </div>
       <div id="hesap-giris-alani">
         <ul class="soluk-not hesap-bilgi">
           <li>Hesap isteğe bağlıdır; program hesapsız da aynı şekilde çalışır.</li>
