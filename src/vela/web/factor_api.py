@@ -229,7 +229,7 @@ def data_summary(warnings: dict[str, list[str]], symbols, closes: pd.DataFrame, 
 def data_notes(data: dict) -> list[str]:
     notes = []
     if not data["paket"]["anahtar"]:
-        notes.append("Bu bilgisayar veri paketine bağlı değil (giriş ve veri anahtarı yok): fiyatlar ve "
+        notes.append("Bu bilgisayar veri paketine bağlı değil (giriş yapılmadı): fiyatlar ve "
                      "finansallar canlı kaynaklardan geldi; paketi kullanan bilgisayardaki sonuçtan farklı çıkabilir.")
     if data["yahoo"]:
         shown = ", ".join(data["yahoo"][:10]) + (" …" if len(data["yahoo"]) > 10 else "")

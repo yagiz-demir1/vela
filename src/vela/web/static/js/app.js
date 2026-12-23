@@ -32,7 +32,7 @@ import { startAccountSync } from './account.js';
 import { setupChartMaximize } from './chart-maximize.js';
 import { setupPanelHeight } from './panel-height.js';
 import { setupEvents } from './events.js';
-import { MARKS_MISSING } from './data-key.js';
+import { MARKS_MISSING } from './sign-in.js';
 import { setupRegimes } from './regime.js';
 import { setupResearchPage } from './research.js';
 import { setupScannerPage } from './scanner.js';

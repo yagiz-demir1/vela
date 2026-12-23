@@ -46,10 +46,11 @@ def portfolio_currencies(measured_frames: dict[str, pd.DataFrame], assumptions: 
 
 
 def portfolio_cash(measured_frames: dict[str, pd.DataFrame], assumptions: Assumptions,
-                   read_daily: Callable[[str], pd.DataFrame]) -> tuple[pd.Series | None, pd.Series | None, list[str]]:
+                   read_daily: Callable[[str], pd.DataFrame], history: bool = True) -> tuple[pd.Series | None, pd.Series | None, list[str]]:
     """Portföyde boştaki nakdin getirisi ve Sharpe'ın ölçüleceği risksiz getiri: (cash_returns, risk_free, notlar).
 
     `cash="none"` ise ikisi de None. Seriler hizalanmış kapanışların (`align_closes`) tarihlerindedir.
+    `history`: `cash_series`'teki gibi.
     """
     if assumptions.cash != "rate":
         return None, None, []
@@ -59,7 +60,7 @@ def portfolio_cash(measured_frames: dict[str, pd.DataFrame], assumptions: Assump
     cash_returns = risk_free = None
     try:
         rate = measure_per_unit(sample, aligned, currency, read_daily) if currency != majority else None
-        cash = cash_series(aligned, majority, currency, usd_per_unit=rate)
+        cash = cash_series(aligned, majority, currency, usd_per_unit=rate, history=history)
         cash_returns, risk_free = cash["idle"], cash["risk_free"]
         notes += cash["notes"]
     except ValueError as exc:

@@ -253,13 +253,10 @@ export function fetchVersion() {
 export const checkForUpdate = () => getJson('/api/guncelleme'); // 10.12: Ayarlar → Hakkında
 export const fetchDataRefresh = () => getJson('/api/veri-guncelleme'); // 10.12: Ayarlar → Veri
 export const startDataRefresh = () => sendJson('POST', '/api/veri-guncelleme');
-// G-880: veri anahtarı (denetlenir, anahtarlar.env'e yazılır; cevapta anahtar dönmez)
-export const saveDataKey = (anahtar) => sendJson('POST', '/api/veri-anahtari', { anahtar });
 // G-920: Ayarlar → Yapay zeka
 export const fetchGeminiKey = () => getJson('/api/gemini-anahtari');
 export const saveGeminiKey = (anahtar) => sendJson('POST', '/api/gemini-anahtari', { anahtar });
 export const deleteGeminiKey = () => sendJson('DELETE', '/api/gemini-anahtari');
-export const deleteDataKey = () => sendJson('DELETE', '/api/veri-anahtari');
 // G-942: Ayarlar → Hesap
 export const fetchAccount = () => getJson('/api/hesap');
 export const login = (eposta, sifre) => sendJson('POST', '/api/hesap/giris', { eposta, sifre });

@@ -126,7 +126,7 @@ def test_token_comes_from_env_or_key_file(offline, tmp_path, monkeypatch):
 def test_note_is_plain_turkish(offline, tmp_path):
     summary = news_sync.refresh(tmp_path / "h.csv", fetch=rss, get=None, secret=None, now=NOW)
     note = news_sync.note(summary)
-    assert "yeni başlık" in note and "anahtar" in note and "KAP" in note
+    assert "yeni başlık" in note and "giriş yapılmadı" in note and "KAP" in note
 
 
 def test_failed_company_read_is_not_reported_as_read(offline, tmp_path, monkeypatch):

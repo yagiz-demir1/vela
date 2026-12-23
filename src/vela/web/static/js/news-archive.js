@@ -11,7 +11,7 @@ import { $, element, setBoxStatus } from './dom.js';
 import { bindPageButton, showPage } from './pages.js';
 import { newsTime } from './news.js';
 import { isoDay } from './format.js';
-import { ARCHIVE_MISSING, dataKeyButton } from './data-key.js';
+import { ARCHIVE_MISSING, signInButton } from './sign-in.js';
 
 const STEP = 500;
 const MAX_ROWS = 2000; // API'nin tek seferde verdiği en çok satır
@@ -233,7 +233,7 @@ async function load({ more = false, keep = false } = {}) {
     page.shown = (more ? page.shown : 0) + data.rows.length; // "Daha eski başlıklar": sonraki sayfa alta eklenir
     if (data.missing) {
       const row = message(ARCHIVE_MISSING[data.missing] ?? data.missing);
-      if (data.missing === 'anahtar') row.firstChild.append(' ', dataKeyButton(() => { load(); loadSummary(); }));
+      if (data.missing === 'giris') row.firstChild.append(' ', signInButton(() => { load(); loadSummary(); }));
       body.replaceChildren(row);
     }
     else if (more) body.append(...data.rows.map(archiveRow));

@@ -17,11 +17,11 @@ HISTORY_FOLDER = "gecmis"  # G-743: ana dosyanın ilk gününden önceki kararla
 
 # Kodundan para birimi anlaşılmayan endeksler (07.12). Katalogla aynı olmalı (tests/test_symbol_universe.py).
 _INDEX_CURRENCIES = {"^GDAXI": "EUR", "^MDAXI": "EUR", "^STOXX50E": "EUR", "^FTSE": "GBP", "^N225": "JPY"}
-_SUFFIX_CURRENCIES = {".IS": "TRY", ".DE": "EUR", ".L": "GBP", ".T": "JPY"}
+_SUFFIX_CURRENCIES = {".IS": "TRY", ".DE": "EUR", ".HM": "EUR", ".L": "GBP", ".T": "JPY"}
 
 
 def currency_of(ticker: str) -> str:
-    """Varlık kodundan para birimini bulur: `.IS` → TRY, `.DE` → EUR, `.L` → GBP, `.T` → JPY; bilinen endeksler
+    """Varlık kodundan para birimini bulur: `.IS` → TRY, `.DE` ve `.HM` (Hamburg) → EUR, `.L` → GBP, `.T` → JPY; bilinen endeksler
     tablodan (ör. `^GDAXI` → EUR, `^N225` → JPY); diğerleri USD."""
     if ticker in _INDEX_CURRENCIES:
         return _INDEX_CURRENCIES[ticker]
@@ -59,10 +59,11 @@ def load_rates(currency: str, rates_dir: str | os.PathLike | None = None) -> pd.
 
 
 def load_history(currency: str, rates_dir: str | os.PathLike | None = None) -> pd.Series:
-    """`load_rates` + `{rates_dir}/gecmis/{currency}.csv`'deki eski kararlar (G-743; sadece nedensellik tablosu).
+    """`load_rates` + `{rates_dir}/gecmis/{currency}.csv`'deki eski kararlar (G-743). Nakit getirisi (G-1031) ve
+    nedensellik tablosu bunu okur; grafik göstergesi ve piyasa özeti `load_rates`'i.
 
-    Geçmiş dosyasının yalnız ana dosyanın ilk gününden önceki satırları alınır: ana dosya hiç değişmez, nakit
-    getirisi (`load_rates`) eski kararları görmez. Geçmiş dosyası ya da ana dosya yoksa `load_rates` ile aynıdır.
+    Geçmiş dosyasının yalnız ana dosyanın ilk gününden önceki satırları alınır: ana dosya hiç değişmez.
+    Geçmiş dosyası ya da ana dosya yoksa `load_rates` ile aynıdır.
     """
     folder = Path(rates_dir) if rates_dir is not None else default_rates_dir()
     rates = _read(folder / f"{currency}.csv")

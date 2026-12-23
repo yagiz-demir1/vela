@@ -46,6 +46,14 @@ def client(cloud, tmp_path, monkeypatch):
     return TestClient(create_app(source=lambda *a: None, store_root=tmp_path / "depo"), base_url="http://127.0.0.1", headers=OWN)
 
 
+class Refusing:
+    def __init__(self, code, headers=None):
+        self.code, self.headers = code, headers
+
+    def open(self, request, timeout=None):
+        raise urllib.error.HTTPError(request.full_url, self.code, "olmaz", self.headers, None)
+
+
 def sign_in(client):
     assert client.post("/api/hesap/giris", json={"eposta": EMAIL, "sifre": PASSWORD}).status_code == 200
 
@@ -89,17 +97,32 @@ def test_own_key_is_still_used_when_there_is_one(client, monkeypatch):
 
 @pytest.mark.parametrize("code", [401, 403, 404])
 def test_dead_saved_key_does_not_block_a_signed_in_person(client, cloud, monkeypatch, code):
-    class Refusing:
-        def open(self, request, timeout=None):
-            raise urllib.error.HTTPError(request.full_url, code, "olmaz", None, None)
-
-    monkeypatch.setattr(pack_sync, "_key_opener", lambda: Refusing())
+    monkeypatch.setattr(pack_sync, "_key_opener", lambda: Refusing(code))
     monkeypatch.setenv(news_sync.TOKEN_NAME, "suresi-dolmus")
-    assert "HTTP Error" in SYNC(force=True)["error"]  # giriş yok: eskisi gibi hata
+    assert SYNC(force=True)["error"].startswith("Bu bilgisayarda kayıtlı veri anahtarı artık geçmiyor")
+    # Geçmeyen anahtar yok sayılır: ekranlar girişe yönlendirir (silme düğmesi artık yok).
+    assert client.get("/api/veri-guncelleme").json()["paket"]["anahtar"] is False
+    assert client.get("/api/news/archive").json()["missing"] == "giris"
     sign_in(client)
     assert SYNC(force=True)["error"] == ""
-    with pytest.raises(ValueError):  # yeni yazılan bozuk anahtar hesap sayesinde geçerli sayılmaz
-        pack_sync.check_key("github_pat_" + "A" * 40)
+    assert client.get("/api/veri-guncelleme").json()["paket"]["anahtar_yeri"] == "hesap"
+
+
+def test_github_request_limit_does_not_retire_the_saved_key(client, monkeypatch):
+    monkeypatch.setattr(pack_sync, "_key_opener", lambda: Refusing(403, {"x-ratelimit-remaining": "0"}))
+    monkeypatch.setenv(news_sync.TOKEN_NAME, "gecerli")
+    assert "HTTP Error 403" in SYNC(force=True)["error"]
+    assert news_sync.token() == "gecerli"
+
+
+def test_headline_update_names_the_dead_key_in_plain_words(client, monkeypatch, tmp_path):
+    def refuse(request, timeout=None):
+        raise urllib.error.HTTPError(request.full_url, 401, "olmaz", None, None)
+
+    monkeypatch.setattr(news_sync.urllib.request, "urlopen", refuse)
+    monkeypatch.setenv(news_sync.TOKEN_NAME, "suresi-dolmus")
+    summary = news_sync.refresh(tmp_path / "basliklar.csv", fetch=lambda *a, **k: b"")
+    assert summary["archive"]["error"].startswith("Bu bilgisayarda kayıtlı veri anahtarı")
 
 
 def test_news_files_come_with_the_account_and_a_missing_one_is_a_404(client, cloud, tmp_path):
@@ -124,7 +147,8 @@ def test_server_side_problem_is_named_and_the_old_pack_stays(client, cloud, answ
     sign_in(client)
     SYNC(force=True)
     cloud.private_error = answer
-    assert text in SYNC(force=True)["error"]
+    error = SYNC(force=True)["error"]
+    assert text in error and "Error" not in error and "Unreachable" not in error
     assert (pack_sync.default_dir() / "fiyat-2026.parquet").is_file()
 
 

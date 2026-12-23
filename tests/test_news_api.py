@@ -104,7 +104,7 @@ def test_list_and_archive_refresh_say_when_the_data_key_is_missing(client, monke
     monkeypatch.setenv("VELA_ANAHTAR_DOSYASI", str(tmp_path / "anahtarlar.env"))
     own = {"Origin": BASE}
     assert client.get("/api/news").json()["archive_key"] is False
-    assert "Ayarlar → Veri" in client.post("/api/news/archive/refresh", headers=own).json()["error"]
+    assert "Ayarlar → Hesap" in client.post("/api/news/archive/refresh", headers=own).json()["error"]
     monkeypatch.setenv(news_sync.TOKEN_NAME, "deneme")
     monkeypatch.setattr(pack_sync, "sync", lambda **_: {"error": ""})
     assert client.get("/api/news").json()["archive_key"] is True

@@ -5,14 +5,16 @@ risksiz getiriyi ölçüm para birimi cinsinden hazırlar.
 """
 
 import pandas as pd
-from vela.data.rates import load_rates, daily_cash_returns
+from vela.data.rates import daily_cash_returns, load_history, load_rates
 
-def cash_series(index, asset_currency, measure_currency=None, usd_per_unit=None, rates_dir=None) -> dict:
+def cash_series(index, asset_currency, measure_currency=None, usd_per_unit=None, rates_dir=None,
+                history=True) -> dict:
     """Nakit ve risksiz getiri serilerini döndürür.
 
     Ölçüm parası varlık parasından farklıysa yerel nakit getirisi kur değişimiyle ölçüm parasına çevrilir.
     `usd_per_unit`: 1 birim varlık parasının ölçüm parası karşılığı (adı eski: ilk hâli sadece USD içindi; G-341'den
     beri TRY ve EUR ölçümü de). Faiz verisi eksikse 'notes' alanına eklenir.
+    `history=False`: `gecmis/` dosyalarındaki eski kararlar sayılmaz (G-1031'den önceki hesap).
     """
     index = pd.DatetimeIndex(index)
     if measure_currency is None:
@@ -35,13 +37,14 @@ def cash_series(index, asset_currency, measure_currency=None, usd_per_unit=None,
             "notes": []
         }
 
+    load = load_history if history else load_rates
     seen_currencies = []
 
     def get_with_note(curr):
         if curr in seen_currencies:
-            return load_rates(curr, rates_dir)
+            return load(curr, rates_dir)
         seen_currencies.append(curr)
-        r = load_rates(curr, rates_dir)
+        r = load(curr, rates_dir)
         if r.empty:
             notes.append(f"{curr} için faiz verisi yok; nakit getirisi 0 sayıldı.")
         elif index[0] < r.index[0]:

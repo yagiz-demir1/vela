@@ -114,7 +114,7 @@ def test_archive_sends_only_web_links(client):
 def test_archive_missing_says_why(client, monkeypatch):
     data = client.get("/api/news/archive").json()
     assert data["rows"] == [] and data["total"] == 0
-    assert data["missing"] == "anahtar"  # anahtar yok: paket hiç inemez
+    assert data["missing"] == "giris"  # giriş yok: paket hiç inemez
     monkeypatch.setenv("VELA_VERI_ANAHTARI", "deneme")
     assert client.get("/api/news/archive").json()["missing"] == "inmedi"
 
@@ -166,7 +166,7 @@ def test_marks_show_important_events_of_the_symbols_market(client):
 
 
 def test_marks_without_archive_are_empty(client):
-    assert client.get("/api/news/archive/marks", params={"symbol": "THYAO.IS"}).json() == {"days": [], "missing": "anahtar"}
+    assert client.get("/api/news/archive/marks", params={"symbol": "THYAO.IS"}).json() == {"days": [], "missing": "giris"}
 
 
 def test_summary_counts_important_events_by_type_per_day_and_week(client):

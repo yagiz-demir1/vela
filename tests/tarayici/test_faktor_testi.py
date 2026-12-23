@@ -192,7 +192,8 @@ def test_score_tab_shows_fundamental_and_technical_points_in_their_own_columns(a
     assert max(basic) <= 46 and max(technical) <= 23
     first = app.page.locator("#puan-tablosu tbody tr").first
     assert first.locator(".girdi").evaluate_all("(items) => items.map((item) => item.dataset.olcu)") == [
-        "fk", "pddd", "fd_favok", "piotroski", "net_marj", "borc_ozk", "momentum"]
+        "fk", "pddd", "fd_favok", "piotroski", "net_marj", "brut_varlik", "borc_ozk", "momentum"]
+    assert "%" in first.locator('[data-olcu="brut_varlik"]').inner_text()
     app.page.select_option("#puan-sira", "teknik")  # yeniden istek atmadan sıralanır
     technical = points(app, "teknik")
     assert technical == sorted(technical, reverse=True)

@@ -9,7 +9,7 @@ import { locale } from './i18n.js';
 
 const LIST_KEY = 'vela.puan.liste';
 const POINTS = ['toplam', 'temel', 'teknik', 'ucuzluk', 'kalite'];
-const PERCENT = new Set(['net_marj', 'momentum']);
+const PERCENT = new Set(['net_marj', 'brut_varlik', 'momentum']);
 const pointFormat = new Intl.NumberFormat(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 let last = null; // son cevap: sıralama değişince yeniden çizilir
