@@ -1,7 +1,6 @@
 """Sanal portföy günlüğü komut satırı arayüzü (G-053)."""
 import argparse
 import sys
-from datetime import date
 
 from vela.forward import journal
 
@@ -10,7 +9,7 @@ def main(argv: list[str] | None = None) -> int:
     """Sinyalleri kaydetmek için komut satırı arayüzü."""
     parser = argparse.ArgumentParser(description="Vela Sanal Portföy Günlüğü")
     parser.add_argument(
-        "--asof", default=date.today().strftime("%Y-%m-%d"), help="Sinyal tarihi (YYYY-AA-GG), varsayılan bugün"
+        "--asof", default="", help="Sinyal tarihi (YYYY-AA-GG); boşsa son günlerin eksik, kapanışı kesinleşmiş kayıtları"
     )
     parser.add_argument("--journal", default="veri/ileri/gunluk.csv", help="Günlük CSV dosyası yolu")
 
@@ -19,7 +18,10 @@ def main(argv: list[str] | None = None) -> int:
     errors: list[tuple[str, str, str]] = []
     try:
         # journal.record_signals modül üzerinden çağrılır (testler bu adı değiştirebilsin).
-        count = journal.record_signals(args.asof, args.journal, errors=errors)
+        if args.asof:
+            count = journal.record_signals(args.asof, args.journal, errors=errors)
+        else:
+            count = journal.record_pending(args.journal, errors=errors)
     except Exception as e:
         print(f"Hata oluştu: {e}", file=sys.stderr)
         return 1
