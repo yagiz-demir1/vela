@@ -851,6 +851,11 @@ def _build(symbol: str, info_dict: dict, raw: dict[str, Any], period: str, full_
     }
     lease = get_row_values(dfs["balance"], OPERATING_LEASE_ROW)
     stats.update(_table_ratios(flows, balances, stats["market_cap"], lease[-1] if lease else None))
+    if raw.get("source") == "İş Yatırım":
+        # G-1191: Yahoo'nun hazır oranı şirketin kendi rapor parasıyla (THYAO dolar, PGSUS avro) TL fiyatı böler:
+        # THYAO PD/DD 20,27, PGSUS F/K 495,59 çıkıyordu. Tablolar TL olduğundan oranlar onlardan hesaplanır.
+        stats["pe"] = None
+        stats["pb"] = _positive_ratio(stats["market_cap"], balances.get("equity"))
     if stats["pe"] is None:
         stats["pe"] = _positive_ratio(stats["market_cap"], flows.get("net_income"))
     growing = {key: rows[key] if not deflate else

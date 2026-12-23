@@ -76,6 +76,18 @@ def test_get_financials_calculated_stats(tmp_path):
     assert stats["roe"] == pytest.approx(0.2)
     assert stats["debt_to_equity"] == pytest.approx(0.4)
 
+def test_bist_ratios_come_from_the_lira_tables_not_from_yahoo(tmp_path):
+    """G-1191: Yahoo THYAO'nun dolar özkaynağını TL fiyata böler (PD/DD 20,27); tablolar TL: 1000 / 50 = 20, 1000 / 10."""
+    info = {"marketCap": 1000.0, "trailingPE": 495.59, "priceToBook": 20.27, "financialCurrency": "TRY"}
+    source = FakeSource(info=info, source="İş Yatırım")
+    stats = fundamentals.get_financials("THYAO.IS", source=source, cache_dir=tmp_path)["stats"]
+    assert stats["pb"] == pytest.approx(20.0) and stats["pe"] == pytest.approx(100.0)
+    loss = FakeSource(info=info, source="İş Yatırım", income_annual=table({"Total Revenue": [100.0], "Net Income": [-4.0]}, YEARS[:1]))
+    assert fundamentals.get_financials("PGSUS.IS", source=loss, cache_dir=tmp_path)["stats"]["pe"] is None  # zarar: F/K boş
+    yahoo = fundamentals.get_financials("AAPL", source=FakeSource(info={**info, "financialCurrency": "USD"}), cache_dir=tmp_path)
+    assert yahoo["stats"]["pb"] == 20.27  # kaynak Yahoo iken hazır oran kalır
+
+
 def test_get_financials_caching_and_expiration(tmp_path):
     source = FakeSource()
     # İlk çağrı
