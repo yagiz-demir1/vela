@@ -46,6 +46,7 @@ function ratioCells(item) {
   if (item.percentile === null) {
     history.textContent = '–';
     history.title = item.value === null ? 'Oran yok' : `Geçmiş yetersiz (${oneDigit.format(item.years)} yıl)`;
+    if (item.value !== null && item.since) history.title += `. Enflasyon muhasebesi öncesi dönem sayılmaz (${isoDay(item.since)} sonrası).`;
   } else {
     const pct = Math.round(item.percentile);
     history.textContent = `%${pct}`;

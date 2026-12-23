@@ -193,3 +193,15 @@ def test_inflation_accounting_firm_is_compared_only_with_its_restated_history():
                {"end": "2024-06-30", "available": "2024-09-30", "money": {"balance": "2024-06"}}]
     assert pit.comparable_from(records) == "2024-07-02"
     assert pit.comparable_from([{"end": "2024-03-31", "available": "2024-07-02"}]) is None  # banka: enflasyon muhasebesi yok
+
+
+def test_scan_percentile_function_uses_the_same_split_as_the_analysis():
+    """G-1202: `pddd_yuzdelik()` de dönemleri ayrı karşılaştırır; tarama ile ucuzluk analizi aynı sayıyı verir."""
+    days = pd.bdate_range("2015-01-01", periods=2900)
+    values = np.where(days < pd.Timestamp("2024-07-02"), 3.0, np.linspace(0.6, 1.2, len(days)))
+    frame = pd.DataFrame({"close": 1.0, "fin_pddd": values}, index=days)
+    frame.attrs[valuation.COMPARABLE_FROM] = "2024-07-02"
+    got = valuation.regime_percentile(frame["fin_pddd"], "2024-07-02")
+    assert got.iloc[-1] == 100 and len(got) == len(frame) and got.index.equals(frame.index)
+    assert got[days < pd.Timestamp("2024-07-02")].iloc[-1] == pytest.approx(50, abs=1)  # eski dönem kendi içinde
+    assert evaluate("pddd_yuzdelik()", frame).iloc[-1] == pytest.approx(valuation.current(frame, "pddd")["percentile"])

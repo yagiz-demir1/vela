@@ -49,6 +49,18 @@ def history_percentile(values: pd.Series, window: int = WINDOW, min_history: int
     return series.rolling(window, min_periods=min_history).rank(pct=True) * 100
 
 
+def regime_percentile(values: pd.Series, since: str | None, window: int = WINDOW,
+                      min_history: int = MIN_HISTORY) -> pd.Series:
+    """`history_percentile`, ama `since` gününden öncesi ve sonrası ayrı ayrı (G-1202): enflasyon muhasebesi yapan BIST
+    şirketinde iki dönemin oranları aynı ölçekte değildir; her gün yalnız kendi dönemiyle karşılaştırılır."""
+    if not since or values.empty:
+        return history_percentile(values, window, min_history)
+    days = pd.DatetimeIndex(values.index)
+    late = (days.tz_localize(None) if days.tz else days) >= pd.Timestamp(since)
+    parts = [history_percentile(values[mask], window, min_history) for mask in (~late, late) if mask.any()]
+    return pd.concat(parts)
+
+
 def current(frame: pd.DataFrame, name: str) -> dict:
     """Son mumdaki oran, geçmiş yüzdeliği ve yüzdeliğin dayandığı yıl sayısı."""
     column = "fin_" + name

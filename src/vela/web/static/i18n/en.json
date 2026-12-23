@@ -4731,6 +4731,8 @@
     "{} · {} ayar": "{1} · {2} settings",
     "{} kayıt ({} atölye denemesinden {} zayıf gizli). Karşılaştırmak için en az iki satır seç.": "{1} records ({3} weak of {2} workshop trials hidden). Select at least two rows to compare.",
     "Deneme kayıtları {} MB yer tutuyor (sıkıştırma öncesi yedek: {} MB). Hiçbir şey kendiliğinden silinmez.": "Trial records take {1} MB (backup from before compression: {2} MB). Nothing is deleted automatically.",
-    "Al-tut kayıtlı kapanışlarla hesaplanır (listedekiyle aynı). Bugünkü veriyle {} çıkar: kaynak fiyatları sonradan düzeltmiş (temettü, bölünme ya da gün içi kaydedilmiş kapanış).": "Buy & hold is calculated from the recorded closes (same as in the list). With today's data it is {1}: the source corrected prices later (dividend, split or a close recorded intraday)."
+    "Al-tut kayıtlı kapanışlarla hesaplanır (listedekiyle aynı). Bugünkü veriyle {} çıkar: kaynak fiyatları sonradan düzeltmiş (temettü, bölünme ya da gün içi kaydedilmiş kapanış).": "Buy & hold is calculated from the recorded closes (same as in the list). With today's data it is {1}: the source corrected prices later (dividend, split or a close recorded intraday).",
+    "Son {} yılın %{}'i bundan düşük ya da eşit. Enflasyon muhasebesi öncesi dönem sayılmaz ({} sonrası).": "{2}% of the last {1} years were at or below this. The period before inflation accounting is not counted (after {3}).",
+    "Geçmiş yetersiz ({} yıl). Enflasyon muhasebesi öncesi dönem sayılmaz ({} sonrası).": "Not enough history ({1} years). The period before inflation accounting is not counted (after {2})."
   }
 }
