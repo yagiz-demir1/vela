@@ -55,7 +55,7 @@ from vela.data.loader import forget_latest_day, needs_final_close
 from vela.data.quality import clean_prices
 from vela.data.store import read_prices, resample_prices, store_path, update_store
 from vela.data.symbols import get_symbol, load_symbols
-from vela.data.turn import in_turn
+from vela.data.turn import acquire_patiently, in_turn, taking_turns
 from vela.data.user_file import FileBusy
 from vela.data import yahoo_errors
 from vela.data.yahoo_errors import failure_text
@@ -250,7 +250,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         gösterilir, yoksa 503.
         """
         lock = symbol_lock(symbol)
-        if not lock.acquire(timeout=LOCK_WAIT_SECONDS):
+        if not acquire_patiently(lock, LOCK_WAIT_SECONDS):  # toplu okumada beklerken hesap sırası bırakılır (G-1082)
             hourly = timeframe in HOURLY_TIMEFRAMES
             if store_path(symbol, "1h" if hourly else "1d", root=store_root).is_file():
                 busy = "Veri şu an başka bir istekte güncelleniyor; son kaydedilen veri gösteriliyor."
@@ -283,7 +283,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
 
         def fetch(symbol: str) -> None:
             lock = symbol_lock(symbol)
-            if not lock.acquire(timeout=LOCK_WAIT_SECONDS):
+            if not acquire_patiently(lock, LOCK_WAIT_SECONDS):
                 return  # başka istek indiriyor; döngü onu bekler
             try:
                 if is_fresh(symbol):
@@ -300,7 +300,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
                 lock.release()
 
         with ThreadPoolExecutor(max_workers=min(PREFETCH_WORKERS, len(stale))) as pool:
-            list(pool.map(fetch, stale))
+            list(pool.map(taking_turns(fetch), stale))  # G-1082: Yahoo birlikte beklenir, inen veri sırayla işlenir
 
     def read_clean_candles(symbol: str, timeframe: str) -> tuple[pd.DataFrame, str | None]:
         """Grafiğin gördüğü mumlar (göstergeler bunlarla hesaplanır, G-078) ve varsa uyarı."""

@@ -41,6 +41,7 @@ from vela.data.rates import currency_of
 from vela.data import fundamentals, money_month, share_counts, statement_scale
 from vela.data.atomic import atomic_write_text
 from vela.data.filenames import safe_stem
+from vela.data.turn import acquire_patiently, out_of_turn
 
 # Dönem kalemleri → kaynak tablo satırları (Yahoo adları; İş Yatırım tabloları da bu adlarla gelir).
 ROWS = {
@@ -388,8 +389,11 @@ def load(symbol: str, cache_dir: str | Path | None = None, source: Callable | No
     # G-923: aynı şirket için aynı anda gelen iki istek kaydı birlikte yenileyip eski dönemleri silmesin.
     with _load_locks_guard:
         lock = _load_locks.setdefault(str(cache_dir / safe_stem(symbol)), threading.Lock())
-    with lock:
+    acquire_patiently(lock)  # başka istek aynı kaydı kaynaktan yeniliyor olabilir: toplu okumada sıra tutularak beklenmez
+    try:
         return _listed_class(symbol, _load(symbol, cache_dir, source, max_age_days, refresh), as_published)
+    finally:
+        lock.release()
 
 
 def on_hand(symbol: str, cache_dir: str | Path | None = None, source: Callable | None = None) -> dict[str, Any]:
@@ -502,7 +506,8 @@ def _load(symbol: str, cache_dir: Path, source: Callable | None, max_age_days: f
             atomic_write_text(path, json.dumps(result, ensure_ascii=False))
             return result
     try:
-        raw, earnings = (source or _default_source)(symbol, not long_done)
+        with out_of_turn():  # G-1082: kaynak (ağ) beklenirken toplu okumanın hesap sırası bırakılır
+            raw, earnings = (source or _default_source)(symbol, not long_done)
     except Exception:
         if cached is not None:
             return cached
