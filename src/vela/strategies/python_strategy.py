@@ -256,22 +256,26 @@ def compile_strategy(code: str) -> PythonStrategy:
     return PythonStrategy(name, func, params, direction, timing)
 
 
-RARE_SHARE, RARE_CUTS = 0.25, 10
+RARE_SHARE, RARE_CUTS, MAX_RARE_CUTS = 0.25, 10, 20
 
 
-def rare_cuts(states: List[np.ndarray]) -> List[int]:
+def rare_cuts(states: List[np.ndarray], start: int) -> List[int]:
     """Seyrek sinyalin olduğu günlerde ek kesimler (G-1064). `states`: gün başına doğru/yanlış diziler.
 
     Eşit aralıklı 20 kesim, günlerin en az dörtte birinde olan bir durumu neredeyse hep yakalar (kaçırma olasılığı
     0,75^20 = %0,3). Daha seyrek olanı (ör. "yarın %3 yükselecekse al") kaçırabilir: o günlerin en çok 10'unda veri
-    kesilip o günün sinyaline yeniden bakılır."""
+    kesilip o günün sinyaline yeniden bakılır. `start`'tan önce kesilmez: kısa veride göstergelerin ısınması ve ham
+    fiyatın başlamamış olması dürüst kodu da farklı gösterir."""
     cuts: set[int] = set()
     for state in states:
-        state = np.asarray(state, dtype=bool)
+        state = np.asarray(state, dtype=bool)[start:]
         days = np.flatnonzero(state if 2 * state.sum() <= len(state) else ~state)
         if len(days) and len(days) < RARE_SHARE * len(state):
-            cuts.update((days[np.unique(np.linspace(0, len(days) - 1, RARE_CUTS, dtype=int))] + 1).tolist())
-    return sorted(cuts)
+            cuts.update((days[np.unique(np.linspace(0, len(days) - 1, RARE_CUTS, dtype=int))] + start + 1).tolist())
+    ordered = sorted(cuts)
+    if len(ordered) > MAX_RARE_CUTS:  # çok çıktılı gösterge: süre sınırına takılmasın
+        ordered = [ordered[i] for i in np.linspace(0, len(ordered) - 1, MAX_RARE_CUTS, dtype=int)]
+    return ordered
 
 
 def lookahead_dates(
@@ -279,7 +283,8 @@ def lookahead_dates(
 ) -> List[pd.Timestamp]:
     """Geleceğe bakma (look-ahead) hatasını tespit eder.
 
-    Sınır: "seyrek koşul ve yarın düşmeyecekse" gibi, kesilen veride sinyali fazladan açan kod seyrekse kaçabilir."""
+    Sınır: "seyrek koşul ve yarın düşmeyecekse" gibi, kesilen veride sinyali fazladan açan kod seyrekse
+    ya da sinyalin hepsi verinin ilk %30'undaysa kaçabilir."""
     n = len(prices)
     automatic, start = cuts is None, 0
     if cuts is None:
@@ -297,7 +302,7 @@ def lookahead_dates(
     full_pos = strategy.positions_from(full_entry, full_exit)
 
     if automatic and n >= 5:
-        cuts = sorted({*cuts, *rare_cuts([full_entry.to_numpy(), full_exit.to_numpy()])})
+        cuts = sorted({*cuts, *rare_cuts([full_entry.to_numpy(), full_exit.to_numpy()], start)})
 
     diff_days = set()
     for cut in cuts:
@@ -321,9 +326,7 @@ def lookahead_dates(
                 diff_days.update(part_prices.index[mismatch])
         except Exception:
             # Kesilmiş veride çalışamayan strateji denetlenemez; geçmek, geleceğe bakanı (ör. f.close.iloc[299])
-            # gizlerdi. Kesimin son günü bulgu sayılır (inceleme, 30.11). İlk %30'daki ek kesimde veri gerçekten
-            # kısa olabilir, orada hata bulgu değildir.
-            if cut >= start:
-                diff_days.add(part_prices.index[-1])
+            # gizlerdi. Kesimin son günü bulgu sayılır (inceleme, 30.11).
+            diff_days.add(part_prices.index[-1])
 
     return sorted(list(diff_days))

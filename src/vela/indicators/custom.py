@@ -132,7 +132,6 @@ def _unusual_days(output: pd.DataFrame) -> List[np.ndarray]:
         values = output[column]
         common = values.mode()
         found.append((values.notna() & (values != common.iloc[0])).to_numpy() if len(common) else values.notna().to_numpy())
-        found.append(values.notna().to_numpy())
     return found
 
 
@@ -153,7 +152,7 @@ def lookahead_dates(indicator: CustomIndicator, prices: pd.DataFrame, **params) 
 
     full_out = indicator.compute(prices, **params)
     if n >= 5:
-        cuts = sorted({*cuts, *rare_cuts(_unusual_days(full_out))})
+        cuts = sorted({*cuts, *rare_cuts(_unusual_days(full_out), start)})
     diff_days = set()
 
     for cut in cuts:
@@ -175,7 +174,6 @@ def lookahead_dates(indicator: CustomIndicator, prices: pd.DataFrame, **params) 
                 mismatch_indices = np.where(mismatch.any(axis=1))[0]
                 diff_days.update(part_prices.index[mismatch_indices])
         except Exception:
-            if cut >= start:  # ilk %30'daki ek kesimde veri gerçekten kısa olabilir
-                diff_days.add(part_prices.index[-1])
+            diff_days.add(part_prices.index[-1])
 
     return sorted(list(diff_days))

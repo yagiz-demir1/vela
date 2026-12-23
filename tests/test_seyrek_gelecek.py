@@ -67,3 +67,36 @@ def test_rare_peek_in_an_indicator_is_found(line):
     honest = compile_indicator(f'@gosterge("x")\ndef s(f, g, p):\n    return {line.replace("shift(-", "shift(")}\n')
     for seed in range(5):
         assert indicator_lookahead(peek, prices(seed)) and indicator_lookahead(honest, prices(seed)) == []
+
+
+# ---------- Kod incelemesinde bulunan dürüst durumlar ----------
+
+def test_raw_close_that_starts_late_is_not_accused():
+    frame = prices(0)
+    frame["raw_close"] = (frame["close"] * 4).where(np.arange(len(frame)) >= 1200)
+    body = "return (f.raw_close > 300) & (f.close > f.close.shift(1) * 1.02), f.raw_close < 250"
+    assert lookahead_dates(strategy(body), frame) == []
+
+
+def test_short_history_guard_is_not_accused():
+    code = ('@gosterge("x")\ndef s(f, g, p):\n    if len(f.close) < 200:\n'
+            '        return pd.Series(0.0, index=f.close.index)\n    return f.close.rolling(200).mean()\n')
+    assert indicator_lookahead(compile_indicator(code), prices(0)) == []
+
+
+def test_weekly_bars_are_not_accused():
+    weekly = prices(0).resample("W-FRI").last().dropna()
+    body = "return f.haftalik.close >= f.haftalik.close.cummax() * 0.999, f.haftalik.close < g.haftalik.sma(20) * 0.9"
+    assert lookahead_dates(strategy(body), weekly) == []
+
+
+def test_extra_runs_do_not_grow_with_the_number_of_outputs():
+    lines = ", ".join(f'"c{i}": (f.close > f.close.shift(1) * {1.015 + i / 1000}).astype(float)' for i in range(8))
+    indicator = compile_indicator(f'@gosterge("x")\ndef s(f, g, p):\n    return {{{lines}}}\n')
+    calls, original = [0], indicator.func
+
+    def counted(*args):
+        calls[0] += 1
+        return original(*args)
+    indicator.func = counted
+    assert indicator_lookahead(indicator, prices(0)) == [] and calls[0] <= 41
