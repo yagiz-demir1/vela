@@ -126,7 +126,7 @@ def record_result(db_path: str, entry: dict) -> int:
         created_at = datetime.now(timezone.utc).isoformat()
 
     Path(db_path).parent.mkdir(parents=True, exist_ok=True)
-    with closing(sqlite3.connect(db_path)) as conn:
+    with closing(sqlite3.connect(db_path, timeout=30)) as conn:
         _init_db(conn)
         cursor = conn.execute(
             """
@@ -179,7 +179,7 @@ def list_results(
     if not path.is_file():
         return []
 
-    with closing(sqlite3.connect(db_path)) as conn:
+    with closing(sqlite3.connect(db_path, timeout=30)) as conn:
         cur = conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='history'")
         if not cur.fetchone():
             return []
@@ -215,7 +215,7 @@ def get_result(db_path: str, id: int) -> dict:
     if not path.is_file():
         raise KeyError(f"Sonuç bulunamadı: id={id}")
 
-    with closing(sqlite3.connect(db_path)) as conn:
+    with closing(sqlite3.connect(db_path, timeout=30)) as conn:
         cur = conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='history'")
         if not cur.fetchone():
             raise KeyError(f"Sonuç bulunamadı: id={id}")
@@ -239,7 +239,7 @@ def delete_result(db_path: str, id: int) -> None:
     if not path.is_file():
         raise KeyError(f"Sonuç bulunamadı: id={id}")
 
-    with closing(sqlite3.connect(db_path)) as conn:
+    with closing(sqlite3.connect(db_path, timeout=30)) as conn:
         cur = conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='history'")
         if not cur.fetchone():
             raise KeyError(f"Sonuç bulunamadı: id={id}")
@@ -301,7 +301,7 @@ def comparison(db_path: str, ids: list[int]) -> list[dict]:
     period_stats = {}
     period_n_trials = {}
 
-    with closing(sqlite3.connect(db_path)) as conn:
+    with closing(sqlite3.connect(db_path, timeout=30)) as conn:
         for p in periods:
             cur = conn.execute("SELECT COUNT(*) FROM history WHERE period = ?", (p,))
             hist_count = cur.fetchone()[0]

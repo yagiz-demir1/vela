@@ -72,6 +72,11 @@ ITEMS: dict[str, tuple[str, str, Path]] = {
 _lock = threading.Lock()  # aynı anda iki yedek/geri yükleme olmasın
 
 
+def exclusive() -> threading.Lock:
+    """Yedekle/geri yükle ile aynı anda çalışmaması gereken bakım işleri bu kilidi alır (G-1200: eğri sıkıştırma)."""
+    return _lock
+
+
 class BackupError(ValueError):
     """Yedek dosyası kullanılamıyor (mesaj kullanıcıya gösterilir)."""
 
