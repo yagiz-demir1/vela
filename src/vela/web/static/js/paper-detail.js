@@ -147,6 +147,10 @@ function renderDetail(detail) {
     mismatchCard(detail),
   );
   parts.push(cards);
+  if (!isMissing(detail.bench_today) && !isMissing(detail.bench_return) && Math.abs(detail.bench_today - detail.bench_return) > 0.0005) {
+    // G-1198: iki al-tut değeri ayrı ayrı gösterilirdi; kart listedekiyle aynı, fark burada açıklanır
+    parts.push(element('p', 'soluk-not', `Al-tut kayıtlı kapanışlarla hesaplanır (listedekiyle aynı). Bugünkü veriyle ${percent(detail.bench_today, true)} çıkar: kaynak fiyatları sonradan düzeltmiş (temettü, bölünme ya da gün içi kaydedilmiş kapanış).`));
+  }
   if (detail.mismatch_days) {
     parts.push(element('p', 'uyari-kutusu', 'Uyuşmayan gün: kayıt anındaki sinyal ile bugünkü veriyle hesaplanan sinyal '
       + 'farklı. Strateji geleceğe bakıyor ya da veri sonradan düzeltilmiş olabilir; geçmiş test sonucuna güvenme.'));

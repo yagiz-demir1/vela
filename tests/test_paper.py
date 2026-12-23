@@ -338,3 +338,20 @@ def test_mixed_currency_list_says_so_even_without_cash_interest():  # G-1092
     assert portfolio_cash(frames, Assumptions(), lambda s: frame(s))[2] == [MIXED_NOTE]
     assert portfolio_cash({"AAPL": frame("AAPL"), "MSFT": frame("MSFT")}, Assumptions(), lambda s: frame(s))[2] == []
     assert portfolio_cash(frames, Assumptions(currency="USD"), lambda s: frame(s))[2] == []
+
+
+def test_detail_and_list_show_the_same_buy_and_hold(monkeypatch):
+    """G-1198: ayrıntı kartı al-tut'u bugünkü veriden, liste kayıtlı kapanışlardan hesaplıyordu: iki ekranda iki değer.
+    İkisi de kayıtlı kapanışları kullanır; bugünkü veriyle hesap ayrı alanda (`bench_today`) durur."""
+    days = pd.to_datetime(["2026-10-30", "2026-11-02", "2026-11-03"])
+    prices = pd.DataFrame({"close": [99.0, 100.0, 102.0]}, index=days)  # veri sonradan düzeltildi: 101 → 102
+    rows = pd.DataFrame({
+        "takip": 1, "symbol": "AAPL", "date": ["2026-11-02", "2026-11-03"], "position": 1.0, "close": [100.0, 101.0],
+        "prev_date": ["2026-10-30", "2026-11-02"], "prev_close": [99.0, 100.0], "recorded_at": "", "late": False})
+    tracking = {"id": 1, "name": "x", "strategy_file": "", "symbols": ["AAPL"], "source": "", "created_at": "",
+                "active": True, "stopped_at": None, "code_hash": "", "code": ""}
+    monkeypatch.setattr(paper, "read_journal", lambda tracking_id=None: rows)
+    got = paper.compare(tracking, lambda s: prices, lambda code, frames: {"positions": {"AAPL": pd.Series(1.0, index=frames["AAPL"].index)}, "errors": {}})
+    listed = paper.summary(tracking, rows)["bench_return"]
+    assert got["bench_return"] == pytest.approx(listed) and got["symbols_detail"][0]["bench_return"] == pytest.approx(listed)
+    assert got["bench_today"] == pytest.approx(102 / 100 - 1) and got["bench_today"] != pytest.approx(listed)

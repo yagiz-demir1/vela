@@ -377,12 +377,12 @@ def compare(tracking: dict[str, Any], read_daily: Callable[[str], pd.DataFrame],
             max_mismatches: int = 200) -> dict[str, Any]:
     """Kağıt kayıtları ile aynı kodun bugünkü veriyle backtesti, aynı günlerde.
 
-    Sembol başına: kağıt getiri, backtest getirisi, al-tut (ilk kayıtlı kapanıştan), uyuşmayan gün sayısı.
+    Sembol başına: kağıt getiri, backtest getirisi, al-tut (kayıtlı kapanışlarla; bugünkü veriyle olanı `bench_today`), uyuşmayan gün sayısı.
     Toplam: sembol ortalaması. Maliyet iki tarafta da aynı (piyasa profili).
     """
     rows = read_journal(tracking["id"])
     result = {**summary(tracking, rows), "symbols_detail": [], "mismatches": [], "trades": trades(rows),
-              "backtest_return": None, "bench_return": None, "paper_return_compared": None, "mismatch_days": 0,
+              "backtest_return": None, "bench_today": None, "paper_return_compared": None, "mismatch_days": 0,
               "errors": {}}
     if rows.empty:
         return result
@@ -406,7 +406,9 @@ def compare(tracking: dict[str, Any], read_daily: Callable[[str], pd.DataFrame],
         cost = trade_cost_bps(symbol) / 10_000
         paper = _chain(positions, price_returns, cost)
         detail = {"symbol": symbol, "name": display_name(symbol), "days": len(group), "position": float(positions[-1]),
-                  "paper_return": paper, "backtest_return": None, "bench_return": None, "mismatch_days": None}
+                  "paper_return": paper, "backtest_return": None, "mismatch_days": None, "bench_today": None,
+                  # G-1198: al-tut listedekiyle aynı hesap (kayıtlı kapanışlar); bugünkü veriyle olan `bench_today`
+                  "bench_return": _chain(np.ones(len(positions)), price_returns, 0.0)}
         bt = run["positions"].get(symbol)
         if symbol in frames and bt is not None and symbol not in result["errors"]:
             bt, _ = restrict_shorts(pd.Series(bt, dtype=float).fillna(0.0), symbol)
@@ -422,7 +424,7 @@ def compare(tracking: dict[str, Any], read_daily: Callable[[str], pd.DataFrame],
                 bt_returns[resumed_rows(group, resume_times(tracking))] = 0.0  # durdurulmuş ara üçünde de sayılmaz
                 bt_values = bt_positions.to_numpy(dtype=float)
                 detail["backtest_return"] = _chain(bt_values, bt_returns, cost)
-                detail["bench_return"] = float(np.prod(1.0 + bt_returns) - 1.0)
+                detail["bench_today"] = float(np.prod(1.0 + bt_returns) - 1.0)
                 differ = np.abs(bt_values - positions) > 1e-9
                 detail["mismatch_days"] = int(differ.sum())
                 for day, paper_pos, bt_pos in zip(group["date"].to_numpy()[differ], positions[differ],
@@ -431,11 +433,11 @@ def compare(tracking: dict[str, Any], read_daily: Callable[[str], pd.DataFrame],
                                                  "backtest": float(bt_pos)})
                 paper_compared.append(paper)
                 backtest_all.append(detail["backtest_return"])
-                bench_all.append(detail["bench_return"])
+                bench_all.append(detail["bench_today"])
         result["symbols_detail"].append(detail)
     if backtest_all:
         result["backtest_return"] = float(np.mean(backtest_all))
-        result["bench_return"] = float(np.mean(bench_all))
+        result["bench_today"] = float(np.mean(bench_all))
         result["paper_return_compared"] = float(np.mean(paper_compared))  # aynı semboller üzerinden
     result["mismatch_days"] = len(result["mismatches"])
     result["mismatches"] = sorted(result["mismatches"], key=lambda m: (m["date"], m["symbol"]),
