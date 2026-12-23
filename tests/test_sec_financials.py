@@ -633,3 +633,24 @@ def test_common_tag_gives_the_day_when_both_tags_agree_and_never_the_amount_when
     differs = annual(NetIncomeLoss=(80, "2018-02-01"), NetIncomeLossAvailableToCommonStockholdersBasic=68)
     values, late = year_values(differs)
     assert values["net_income"] == 80 and late["net_income"] == "2018-02-02"  # imtiyazlı temettü düşülmüş tutar yazılmaz
+
+
+def test_capital_spending_written_as_a_negative_number_still_reduces_free_cash_flow():
+    """G-1201: bazı şirketler yatırım harcaması etiketini eksi yazmış (WMB 2007: −2,868 mr); serbest nakit akışı
+    işletme nakit akışı + harcama çıkıyordu."""
+    values, _ = year_values(annual(NetCashProvidedByUsedInOperatingActivities=65,
+                                   PaymentsToAcquirePropertyPlantAndEquipment=-12))
+    assert (values["operating_cash_flow"], values["capex"], values["free_cash_flow"]) == (65, -12, 53)
+
+
+def test_last_quarter_capex_is_the_nine_month_average_when_the_annual_report_counts_less():
+    """G-1201: INTU yıllık raporda harcamayı dar tanımlar (74) ama 9 aylık birikim 100: yıl − 9 ay eksi ödeme olur."""
+    def flow(tag, nine, year):
+        return usd(fact("2016-01-01", "2016-09-30", nine, "2016-11-01"), fact(*YEAR, year, "2017-02-01", "10-K"))
+    data = {"facts": {"us-gaap": {"Revenues": flow("r", 300, 500), "NetIncomeLoss": flow("n", 40, 70),
+                                  "NetCashProvidedByUsedInOperatingActivities": flow("o", 60, 90),
+                                  "PaymentsToAcquirePropertyPlantAndEquipment": flow("c", 100, 74)}}}
+    last = by_end(sec.records(data))["2016-12-31"]["values"]
+    assert last["operating_cash_flow"] == 30 and last["capex"] == pytest.approx(-100 / 3)
+    assert last["free_cash_flow"] == pytest.approx(30 - 100 / 3)
+    assert by_end(sec.records(data), "A")["2016-12-31"]["values"]["capex"] == -74
