@@ -16,7 +16,10 @@ import threading
 from collections.abc import Callable
 from contextlib import contextmanager
 
-RETURN_SECONDS = 1.0  # bekleme bitince sıranın geri gelmesi en çok bu kadar beklenir
+# Bekleme bitince sıranın geri gelmesi en çok bu kadar beklenir. Olağan kuyruktan uzun olmalı: sekiz işçide sıra
+# yedi hesabın ardından gelir (yüklü makinede saniyeler; 1 sn iken GitHub'daki testte işçi sırasız kalıp aynı anda
+# hesap yaptı). Kısa olması yalnız ters kilit sırasında işe yarar: o zaman kayıp bu kadardır.
+RETURN_SECONDS = 10.0
 
 _turn = threading.local()
 

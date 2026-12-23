@@ -37,6 +37,14 @@ from vela.web.app import create_app
 WAIT = 30  # saniye: bir şey takılırsa test bu kadar sonra düşer (asılı kalmaz)
 
 
+@pytest.fixture(autouse=True)
+def patient_return(monkeypatch):
+    """Sıranın geri alınma süresi testlerde uzun: yüklü makinede olağan kuyruk "geri alınamadı" sayılmasın (o zaman
+    işçi sırasız sürer ve aynı anda hesap sayısı 1'i geçer; 23.12.2026'da GitHub'da 1 sn ile böyle düştü). Geri
+    alınamama davranışını ölçen testler süreyi kendileri kısaltır."""
+    monkeypatch.setattr(turn, "RETURN_SECONDS", 120.0)
+
+
 class Busy:
     """Aynı anda kaç iş parçacığının hesap yaptığını sayar."""
 
@@ -380,9 +388,10 @@ def test_a_company_another_request_is_loading_does_not_stop_the_other_workers(tm
     assert sorted(read_while_waiting) == ["S1.IS", "S2.IS", "S3.IS"]
 
 
-def test_prepared_financials_are_downloaded_without_holding_the_turn(tmp_path):
+def test_prepared_financials_are_downloaded_without_holding_the_turn(tmp_path, monkeypatch):
     """BIST'in gece hazırlanan finansal dosyası 12 saatte bir yeniden indirilir (GitHub, 60 sn'ye kadar): bu istek ve
     onu bekleyen öbür işçilerin kilidi sırayı tutmaz (kod incelemesi bulgusu: bütün işçiler o süre dururdu)."""
+    monkeypatch.setattr(turn, "RETURN_SECONDS", 4.0)
     record = {"symbol": "THYAO.IS", "records": [{"end": "2025-09-30"}], "source": "İş Yatırım"}
     order, seen = threading.Lock(), {}
     inside, release = threading.Event(), threading.Event()
@@ -402,7 +411,7 @@ def test_prepared_financials_are_downloaded_without_holding_the_turn(tmp_path):
         assert inside.wait(WAIT)
         with in_turn(order):
             seen["second_started"] = True
-            release.set()  # sıra bizde: kilit sırayı tutarak beklenseydi ilki sırayı geri alamazdı (1 sn kayıp)
+            release.set()  # sıra bizde: kilit sırayı tutarak beklenseydi ilki sırayı geri alamazdı (4 sn kayıp)
             started = time.monotonic()
             seen["second"] = finansal_gece.prepared("THYAO.IS", tmp_path, get=get, secret="deneme")
             seen["second_seconds"] = time.monotonic() - started
