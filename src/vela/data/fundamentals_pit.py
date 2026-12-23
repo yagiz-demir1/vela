@@ -407,7 +407,7 @@ def _night_record(symbol: str, cache_dir: Path) -> dict[str, Any] | None:
     return pack_sync.financials(symbol, "abd" if _is_us(symbol) else "diger")
 
 
-FOREIGN_RATIO, FOREIGN_NEAR_DAYS = 4.5, 400
+FOREIGN_RATIO, FOREIGN_NEAR_DAYS = 4.5, 800
 # Kaynağın aynı aralıkta iki ayrı şirket kapsamını karıştırdığı dönemler (ilk ve son dönem sonu dahil); okurken atılır.
 # OYAKC (G-1093): 2020'deki birleşmeden sonra İş Yatırım 2018 ve 2019 yıl sonlarını birleşmiş şirketle (varlık 3,9
 # milyar TL, 785 milyon pay) yeniden yazdı, aradaki çeyrekler eski Mardin Çimento (0,35 milyar TL, 110 milyon pay)
@@ -416,18 +416,28 @@ MIXED_SCOPE = {"OYAKC.IS": ("2018-12-31", "2020-03-31")}
 
 
 def _one_scope(symbol: str, records: list[dict]) -> list[dict]:
+    """Karışık aralıktaki dönemler boş kalemlerle kalır: silinseydi oranlar yıllar önceki döneme dönerdi (yeni bilanço,
+    2017'nin kârı). Boş dönem `unsplit` ile işaretlenir, `_newest_value` ondan geriye gitmez."""
     span = MIXED_SCOPE.get(symbol.upper())
-    return [r for r in records if not span[0] <= r["end"] <= span[1]] if span else records
+    if not span:
+        return records
+    return [{**r, "values": dict.fromkeys(r["values"]), "unsplit": {**(r.get("unsplit") or {}), **r["values"]}}
+            if span[0] <= r["end"] <= span[1] else r for r in records]
 
 
-def _one_currency(records: list[dict]) -> list[dict]:
+# Yahoo'nun tabloları başka para biriminde verdiği, SEC'e dolarla bildiren şirketler: Yahoo kaydı hiç kullanılmaz.
+YAHOO_OTHER_MONEY = {"PDD"}
+
+
+def _one_currency(symbol: str, records: list[dict]) -> list[dict]:
     """SEC kayıtlarına başka para birimiyle karışmış Yahoo kayıtları olmadan (G-1093).
 
     PDD gibi yabancı şirket SEC'e yıllık raporunu dolar karşılığıyla verir; SEC'e ulaşılamayan gece Yahoo'dan gelen
     çeyrekler yuan cinsindendi ve aynı kayda "USD" etiketiyle karışmıştı. Yeni karışma `_load`'da önlenir; eski kayıtta
-    para birimi yazmadığı için büyüklükten tanınır: bir Yahoo kaydının toplam varlığı VE özkaynağı, tarihçe en yakın
-    (400 gün içindeki) SEC kaydının 4,5 katından büyükse şirketin bütün Yahoo kayıtları atılır. Hızlı büyüyen ya da
-    birleşen şirkette oran 3 dolayında kalır (NBIS 3,1; VMRK 3,2), yuan/dolar 7'dir."""
+    para birimi yazmadığı için büyüklükten tanınır: bir Yahoo kaydının toplam varlığı VE özkaynağı, 800 gün içindeki
+    SEC kayıtlarının en büyüğünün 4,5 katını geçiyorsa şirketin bütün Yahoo kayıtları atılır. Hızlı büyüyen ya da
+    birleşen şirkette oran 3 dolayında kalır (NBIS 3,1; VMRK 3,2), yuan/dolar 7'dir. En büyüğe bakılır: tek bir SEC
+    dönemi bin kat küçük yazılmışsa (G-1090'ın onaramadığı uç dönem) Yahoo kaydı yabancı görünmez."""
     sec = [r for r in records if r.get("basis") == "sec_basvuru" and r["values"].get("total_assets") and r["values"].get("equity")]
     other = [r for r in records if r.get("basis") in share_counts.YAHOO_BASES]
     if not sec or not other:
@@ -435,14 +445,13 @@ def _one_currency(records: list[dict]) -> list[dict]:
 
     def foreign(record: dict) -> bool:
         values, end = record["values"], date.fromisoformat(record["end"])
-        if not (values.get("total_assets") and values.get("equity")):
-            return False
-        near = min(sec, key=lambda r: abs((date.fromisoformat(r["end"]) - end).days))
-        if abs((date.fromisoformat(near["end"]) - end).days) > FOREIGN_NEAR_DAYS:
-            return False
-        return all(values[key] > FOREIGN_RATIO * near["values"][key] > 0 for key in ("total_assets", "equity"))
+        near = [r["values"] for r in sec if abs((date.fromisoformat(r["end"]) - end).days) <= FOREIGN_NEAR_DAYS]
+        return bool(near) and all((values.get(key) or 0.0) > FOREIGN_RATIO * max(r[key] for r in near) > 0
+                                  for key in ("total_assets", "equity"))
 
-    return [r for r in records if r.get("basis") not in share_counts.YAHOO_BASES] if any(map(foreign, other)) else records
+    if symbol.upper() in YAHOO_OTHER_MONEY or any(map(foreign, other)):
+        return [r for r in records if r.get("basis") not in share_counts.YAHOO_BASES]
+    return records
 
 
 def _listed_class(symbol: str, data: dict[str, Any], as_published: bool = False) -> dict[str, Any]:
@@ -450,7 +459,9 @@ def _listed_class(symbol: str, data: dict[str, Any], as_published: bool = False)
     kuruluş bilançosu dönemleri onarılmış kayıtlar. Diskteki kayıt değişmez."""
     if as_published:
         return data
-    records = statement_scale.repair(share_counts.in_listed_class(symbol, _one_scope(symbol, _one_currency(data["records"]))))
+    # Para birimi onarımdan sonra karşılaştırılır: 1000 kat küçük yazılmış SEC bilançosu Yahoo'yu yabancı göstermesin.
+    records = statement_scale.repair(share_counts.in_listed_class(symbol, _one_scope(symbol, data["records"])))
+    records = _one_currency(symbol, records)
     return data if records is data["records"] else {**data, "records": records}
 
 
@@ -498,10 +509,15 @@ def _load(symbol: str, cache_dir: Path, source: Callable | None, max_age_days: f
         raise
     is_long, no_long = raw.get("source") in LONG_SOURCES, bool(raw.get("no_long"))
     info = raw.get("info") if isinstance(raw.get("info"), dict) else {}
-    kept_money = ((cached or {}).get("currency") or {}).get("financial")
-    if cached is not None and had_long and not is_long and kept_money and info.get("financialCurrency") not in (None, kept_money):
-        # G-1093: uzun kaynağa (SEC) ulaşılamadı ve Yahoo başka para birimiyle veriyor (PDD: yuan); karıştırılmaz.
-        return cached
+    if cached is not None and had_long and not is_long:
+        # G-1093: uzun kaynağa (SEC) ulaşılamadı. Yahoo başka para birimiyle veriyorsa (PDD: yuan) ya da para birimini
+        # söylemiyorsa uzun kaynağın kaydına karıştırılmaz. Kayıttaki para birimi eski bir Yahoo yazımından kalmış
+        # olabilir: SEC kaydı her zaman dolardır.
+        money = info.get("financialCurrency")
+        from_sec = any(r.get("basis") == "sec_basvuru" for r in cached["records"])
+        expected = "USD" if from_sec else (cached.get("currency") or {}).get("financial")
+        if symbol.upper() in YAHOO_OTHER_MONEY or (expected and money != expected):
+            return cached
     full = is_long or no_long or not _long_capable(symbol)
     new = raw["records"] if "records" in raw else records_from_tables(symbol, raw, earnings)
     old = cached["records"] if cached else []

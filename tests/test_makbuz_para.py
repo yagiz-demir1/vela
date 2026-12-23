@@ -1,6 +1,7 @@
 """Makbuzla işlem gören yabancı şirket: pay sayısı ve karışık para birimi (G-1093). Sayılar PDD'nin gerçek kaydından."""
 
 import json
+from datetime import date
 
 import pandas as pd
 
@@ -54,22 +55,22 @@ def test_published_record_is_not_converted(tmp_path):
 
 
 def test_yahoo_in_another_currency_is_not_merged_when_sec_cannot_be_reached(tmp_path):
-    stored = data("PDD", [r for r in pdd() if r["basis"] == "sec_basvuru"])
-    path = tmp_path / "PDD_pit.json"
+    stored = data("TCOM", [r for r in pdd() if r["basis"] == "sec_basvuru"])
+    path = tmp_path / "TCOM_pit.json"
     path.write_text(json.dumps(stored), encoding="utf-8")
 
     def yahoo(symbol, first):
         income = pd.DataFrame({pd.Timestamp("2026-06-30"): [27.2e9, 112.4e9]}, index=["Net Income", "Total Revenue"])
         return {"income_quarterly": income, "source": "Yahoo", "info": {"currency": "USD", "financialCurrency": "CNY"}}, []
 
-    got = fundamentals_pit.load("PDD", cache_dir=tmp_path, source=yahoo, max_age_days=0, as_published=True)
+    got = fundamentals_pit.load("TCOM", cache_dir=tmp_path, source=yahoo, max_age_days=0, as_published=True)
     assert [r["end"] for r in got["records"]] == ["2022-12-31", "2023-12-31", "2024-12-31", "2025-12-31"]
 
     def dollars(symbol, first):
         raw, days = yahoo(symbol, first)
         return {**raw, "info": {"currency": "USD", "financialCurrency": "USD"}}, days
 
-    got = fundamentals_pit.load("PDD", cache_dir=tmp_path, source=dollars, max_age_days=0, as_published=True)
+    got = fundamentals_pit.load("TCOM", cache_dir=tmp_path, source=dollars, max_age_days=0, as_published=True)
     assert got["records"][-1]["end"] == "2026-06-30"  # aynı para birimiyse eskisi gibi eklenir
 
 
@@ -89,5 +90,36 @@ def test_periods_mixing_two_company_scopes_are_left_out():
             row("2020-03-31", "Q", "yasal_sure", revenue=495.2e6, total_assets=309.4e6, shares=109524000.0),
             row("2020-06-30", "Q", "yasal_sure", revenue=598.9e6, total_assets=3508.7e6, shares=1159793441.0)]
     got = fundamentals_pit._listed_class("OYAKC.IS", data("OYAKC.IS", rows))["records"]
-    assert [r["end"] for r in got] == ["2018-09-30", "2020-06-30"]
+    assert [r["end"] for r in got] == [r["end"] for r in rows]  # dönem kalır, kalemleri boştur
+    assert [r["values"]["total_assets"] for r in got] == [347.9e6, None, None, None, None, 3508.7e6]
+    during = fundamentals_pit.state_at(got, date(2019, 6, 1))
+    assert during["balance"]["total_assets"] is None and during["flows"]["revenue"] is None  # 2018-09 2019'da sürmez
+    after = fundamentals_pit.state_at(got, date(2020, 10, 1))
+    assert after["balance"]["total_assets"] == 3508.7e6 and after["flows"]["revenue"] is None  # eski yılın cirosu gelmez
     assert fundamentals_pit._listed_class("AKCNS.IS", data("AKCNS.IS", rows))["records"] is rows
+
+
+def test_known_foreign_reporter_never_uses_yahoo_records(tmp_path):
+    """Bilançosuz (yalnız gelir tablosu) yuan çeyreği büyüklükten tanınmaz; PDD'de Yahoo kaydı hiç okunmaz, yazılmaz."""
+    rows = [r for r in pdd() if r["basis"] == "sec_basvuru"] + [row("2026-06-30", "Q", "aciklama", revenue=112.4e9)]
+    got = fundamentals_pit._listed_class("PDD", data("PDD", rows))["records"]
+    assert all(r["basis"] == "sec_basvuru" for r in got)
+
+    (tmp_path / "PDD_pit.json").write_text(json.dumps(data("PDD", rows[:-1])), encoding="utf-8")
+
+    def no_currency(symbol, first):
+        income = pd.DataFrame({pd.Timestamp("2026-06-30"): [27.2e9, 112.4e9]}, index=["Net Income", "Total Revenue"])
+        return {"income_quarterly": income, "source": "Yahoo", "info": {}}, []
+
+    got = fundamentals_pit.load("PDD", cache_dir=tmp_path, source=no_currency, max_age_days=0, as_published=True)
+    assert len(got["records"]) == 4 and got["currency"]["financial"] == "USD"
+
+
+def test_sec_balance_in_the_wrong_unit_does_not_make_yahoo_look_foreign():
+    """Bin kat küçük yazılmış SEC bilançosu (G-1090) önce onarılır; yanındaki doğru Yahoo çeyreği atılmaz."""
+    rows = [row(f"{y}-12-31", "A", "sec_basvuru", revenue=10e9, total_assets=20e9, equity=8e9, total_liabilities=12e9, shares=1e9)
+            for y in (2021, 2022, 2023)]
+    rows.append(row("2024-12-31", "A", "sec_basvuru", revenue=10e9, total_assets=20e6, equity=8e6, total_liabilities=12e6, shares=1e9))
+    rows.append(row("2025-03-31", "Q", "aciklama", revenue=2.6e9, total_assets=21e9, equity=8.4e9, total_liabilities=12.6e9, shares=1e9))
+    got = fundamentals_pit._listed_class("COST", data("COST", rows))["records"]
+    assert got[-1]["basis"] == "aciklama" and got[-1]["values"]["total_assets"] == 21e9
