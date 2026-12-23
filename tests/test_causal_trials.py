@@ -1,6 +1,7 @@
 """G-142: nedensellik deneme kaydı, Benjamini-Hochberg düzeltmesi, bulma/doğrulama dönemi ve hüküm."""
 
 import json
+import os
 
 import numpy as np
 import pandas as pd
@@ -180,6 +181,23 @@ def test_saved_split_is_read_back_and_bad_values_are_refused(tmp_path, monkeypat
     assert trials.split_date(tmp_path) == trials.DEFAULT_SPLIT  # bozuk dosya varsayılana düşer
     trials.save_split(None, tmp_path, today="2026-12-13")  # boş: varsayılana dön
     assert trials.split_date(tmp_path) == trials.DEFAULT_SPLIT
+
+
+def test_split_setting_is_never_half_written(tmp_path, monkeypatch):
+    """G-1121: ayar yazılırken dosyayı okuyan (başka istek, test) boş ya da yarım dosya görmez: yeni içerik geçici
+    dosyaya yazılır, sonra eskisinin yerine konur. 23.12'de sayfa testi yazma sırasında boş dosya okudu."""
+    monkeypatch.delenv("VELA_NEDENSELLIK_AYRIM", raising=False)
+    trials.save_split("2021-06-01", tmp_path, today="2026-12-13")
+    seen, replace = [], os.replace
+
+    def watched(source, target):
+        seen.append(trials.split_date(tmp_path))  # yenisi yerine konmadan hemen önce: eski ayar eksiksiz okunur
+        return replace(source, target)
+
+    monkeypatch.setattr(os, "replace", watched)
+    trials.save_split("2015-06-01", tmp_path, today="2026-12-13")
+    assert seen == ["2021-06-01"] and trials.split_date(tmp_path) == "2015-06-01"
+    assert not list(tmp_path.glob("*.tmp"))  # geçici dosya kalmaz
 
 
 def test_evaluate_uses_the_split_and_records_it(tmp_path, monkeypatch):

@@ -924,8 +924,10 @@ def test_split_date_is_a_setting_and_results_name_their_own_periods(app):
     assert "Bulma dönemi 2000–2017; doğrulama 2018–" in app.page.inner_text("#nd-ayrim-not")
     assert app.page.is_hidden("#nd-ayrim-uyari") and app.page.is_disabled("#nd-ayrim-varsayilan")
 
-    app.page.fill("#nd-ayrim-tarihi", "2015-06-01")
-    app.page.dispatch_event("#nd-ayrim-tarihi", "change")
+    # `fill` tarih kutusunda "change" olayını kendisi atar. 23.12'ye kadar burada bir de elle "change" atılıyordu: iki
+    # kayıt isteği gidiyor, not ilkinden sonra güncelleniyor ve dosya ikincisi yazılırken okunabiliyordu (G-1121).
+    with app.page.expect_response(lambda r: "/api/causal/settings" in r.url and r.request.method == "PUT"):
+        app.page.fill("#nd-ayrim-tarihi", "2015-06-01")
     app.page.wait_for_function("() => document.querySelector('#nd-ayrim-not').textContent.includes('01.06.2015')")
     saved = json.loads((Path(os.environ["VELA_NEDENSELLIK_DIR"]) / "ayarlar.json").read_text(encoding="utf-8"))
     assert saved == {"ayrim": "2015-06-01"}
@@ -941,7 +943,6 @@ def test_split_date_is_a_setting_and_results_name_their_own_periods(app):
     assert "2000–31.05.2015 (bulma)" in card and "01.06.2015– (doğrulama)" in card and "30'dan az" not in card
 
     app.page.fill("#nd-ayrim-tarihi", "2024-11-29")  # sahte veri 2025 başında biter: doğrulamada olay az
-    app.page.dispatch_event("#nd-ayrim-tarihi", "change")
     app.page.wait_for_selector("#nd-ayrim-uyari", state="visible")
     app.page.click("#nd-test")
     app.page.wait_for_function("() => document.querySelector('#nd-sonuc .nd-kart').textContent.includes('29.11.2024–')")
@@ -953,7 +954,6 @@ def test_split_date_is_a_setting_and_results_name_their_own_periods(app):
     assert "Ayrım" in records and "29.11.2024" in records and "01.06.2015" in records
     assert app.problems == []
     app.page.fill("#nd-ayrim-tarihi", "2004-06-01")  # sınır dışı: reddedilir, kutu kullanılan ayrıma döner
-    app.page.dispatch_event("#nd-ayrim-tarihi", "change")
     app.page.wait_for_function("() => document.querySelector('#nd-ayrim-not').textContent.includes('arasında olmalı')")
     assert app.page.input_value("#nd-ayrim-tarihi") == "2024-11-29"
     app.page.click("#nd-ayrim-varsayilan")

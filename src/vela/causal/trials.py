@@ -45,6 +45,7 @@ import pandas as pd
 
 from vela import config
 from vela.causal import chain
+from vela.data.atomic import atomic_write_text
 
 START = "2000-01-01"
 DEFAULT_SPLIT = config.HOLDOUT_START  # G-740: stratejilerin final sınırıyla aynı gün
@@ -122,8 +123,7 @@ def save_split(value: str | None, folder=None, *, today: str | None = None) -> s
         path.unlink(missing_ok=True)
         return default_split()
     text = _valid_split(value, today)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"ayrim": text}), encoding="utf-8")
+    atomic_write_text(path, json.dumps({"ayrim": text}))  # okuyan hiçbir zaman boş ya da yarım dosya görmez (G-1121)
     return text
 
 

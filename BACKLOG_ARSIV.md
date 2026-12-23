@@ -6993,3 +6993,15 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Dokunulacak dosyalar:** `tests/**` (30 dosya), `BACKLOG_ARSIV.md`, `ILERLEME.md`, `KARARLAR.md`
 
 **Kapsam dışı:** `src/**`; istatistik testlerinin deneme sayıları; tarayıcı testlerinin birleştirilmesi; süreç yaşam döngüsü testleri (`test_sandbox.py`).
+
+## [x] G-1121: Ayrım tarihi ayarı yarım dosya bırakmasın; sayfa testi iki kez kaydetmesin (23.12)
+
+**Hedef:** İlişki istatistiğindeki bulma/doğrulama ayrımı kaydedilirken dosyayı okuyan boş ya da yarım içerik görmez; ana daldaki ara sıra düşen sayfa testi sağlamdır.
+
+**Bitme şartı (test):**
+- Yeni ayar eskisinin yerine konmadan hemen önce eski ayar eksiksiz okunur; geçici dosya kalmaz (`tests/test_causal_trials.py`)
+- Sayfa testi tarih başına tek kayıt isteği gönderir ve cevabı bekler
+
+**Dokunulacak dosyalar:** `src/vela/causal/trials.py` (sadece `save_split`'in yazma satırı), `tests/test_causal_trials.py`, `tests/tarayici/test_nedensellik.py`
+
+**Kapsam dışı:** Nedensellik hesabı; diğer dosyaların yazımı (`causal/loop.py` kota dosyası da doğrudan yazıyor).
