@@ -7195,6 +7195,23 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Kapsam dışı:** Puanlama kuralı ve ağırlıklar (sonuç değişmez); ölçülerin hazırlanması (`measures_on`) ve liste okuma (G-1082); nedensellik kodu.
 
+## [x] G-1162: Testlerin varsayılan başlangıcı 01.01.1995
+
+**Hedef:** Başlangıç günü seçilmeyen test, verisi 1985-1987'den başlayan endekslerde 01.01.1995'ten ölçülsün; eski yıllar sadece göstergeleri ısıtsın, istenirse elle açılsın (Yağız 23.12).
+
+**Bitme şartı (test):** `tests/test_default_start.py`
+- Tek test, karşılaştırma, toplu ve çapraz test, strateji karması ve atölye ^GDAXI'de 1995'in ilk iş gününden başlar; al-tut aynı günden; 200 günlük ortalama ilk günden hazırdır; toplu testin satırı tek testle aynıdır (zarar kes ve oynaklık hedefiyle de).
+- 1987 yazılınca 1987'den başlar; bitiş ya da final sınırı 1995'ten önceyse varsayılan uygulanmaz.
+- Öteki semboller, karışık liste ve kur çevrimli ölçüm değişmez.
+- Günü boş eski oturumun sonucu ve dönemi değişmez; 1995'ten denenmiş sayılmaz; iki dönemin denemeleri aynı şans testinde ölçülür.
+- Ekran: `tests/tarayici/test_strateji_paneli.py` (Test ayarları verinin eski ilk gününü yazar).
+
+**Dokunulacak dosyalar:** `src/vela/data/history.py`, `src/vela/web/` (`universe.py`, `strategy_test_api.py`, `batch_api.py`, `portfolio_api.py`, `research_api.py`), `static/index.html`, `static/js/` (`strategy.js`, `cross-test.js`, `dom.js`), `static/i18n/`, ilgili testler.
+
+**Kapsam dışı:** Şans testinin yöntemi; kayıtlı sonuçları yeniden hesaplamak; toplu ve çapraz teste başlangıç alanı eklemek; nedensellik kodu.
+
+**Örnek:** DAX'ta gün yazmadan yapılan test 02.01.1995'te başlar ve notta bunu yazar; Başlangıç'a 30.12.1987 yazılınca bütün geçmiş ölçülür.
+
 ## [x] G-1084: Finansal oran sütunları mum tablosuna tek seferde eklensin (7. hız turu, 5. parça)
 
 **Hedef:** Liste okuyan istekler (puan sıralaması, faktör testi, değerleme taraması, puan geçmiş testi, toplu test) aynı sonucu daha kısa sürede versin: `fundamentals_pit.attach` 17 oran sütununu tabloya tek tek yazmak yerine tek seferde ekler. Ölçüm (25 yıllık günlük tablo): sembol başına 4,7 → 0,6 ms; 90 hisseli listenin okunması 1,5 → 0,7–0,9 sn; puan sıralaması 1,7 → 1,3 sn, değerleme taraması 1,3 → 1,0 sn.

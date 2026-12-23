@@ -13,19 +13,28 @@ ve TL'nin 2002 öncesi politika faizi yok.
 """
 
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 
 import pandas as pd
 
 DEFAULT_START = "2000-01-01"
 EARLY_STARTS = {"^GDAXI": "1987-12-30", "^NDX": "1985-10-01",  # Yahoo'daki ilk gün
                 "^GSPC": "1985-10-01", "^FTSE": "1985-10-01", "^N225": "1985-10-01"}
+TEST_START = "1995-01-01"  # G-1162: gün seçilmezse testin ilk günü (internetin yayılması); öncesi göstergeleri ısıtır
+DEFAULT_START_NOTE = "Test varsayılan olarak 01.01.1995'te başladı; önceki fiyatlar sadece göstergeleri ısıttı."
 LATE_DAYS = 365  # saklanan veri başlangıçtan bu kadar geç başlıyorsa eski yıllar eksiktir
 
 
 def history_start(symbol: str) -> str:
     """Sembolün indirileceği ilk gün."""
     return EARLY_STARTS.get(symbol, DEFAULT_START)
+
+
+def default_test_start(symbols: Iterable[str], native: bool = True) -> str | None:
+    """Gün seçilmeyen testin ilk günü (G-1162). Bütün semboller eskiden başlamıyorsa ya da ölçüm başka paradaysa veri
+    zaten 2000'den başlar (`shared_history`): None."""
+    symbols = list(symbols)
+    return TEST_START if native and symbols and all(symbol in EARLY_STARTS for symbol in symbols) else None
 
 
 def lacks_early_years(symbol: str, first_day: pd.Timestamp) -> bool:
