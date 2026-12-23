@@ -5,8 +5,11 @@
 """
 
 import json
+import os
+from pathlib import Path
 
 from test_arastirma import RESEARCH_TIMEOUT, open_research, run_research
+from test_strateji_paneli import run_test
 
 SOURCES = {"kendi": "Kendi stratejini yaz", "sablon": "Kalıplarla backtest", "gemini": "Yapay zekayla"}
 
@@ -183,3 +186,28 @@ def test_late_session_list_does_not_replace_a_just_started_test(app):
     started[0].continue_()
     app.page.wait_for_function("() => document.getElementById('arastirma-durum').dataset.durum === 'bitti'", timeout=60_000)
     assert "kendi stratejin" in app.page.inner_text("#arastirma-durum").lower()
+
+
+LATE_CODE = '@strateji(ad="Faiz")\ndef f(f, g, p):\n    r = g.faiz_try()\n    return r > 0, r < 0\n'
+
+
+def test_series_that_starts_late_is_shown_as_missing_data(app):
+    """G-1161: gösterge serisi testten geç başlıyorsa strateji sessizce nakitte kalmış görünmez."""
+    (Path(os.environ["VELA_FAIZ_DIR"]) / "TRY.csv").write_text("date,annual_pct\n2024-01-15,40.0\n", encoding="utf-8")
+    app.open()
+    app.page.fill("#strateji-kodu", LATE_CODE)
+    run_test(app)
+    boxes = app.page.locator("#strateji-notlar .uyari-kutusu").all_inner_texts()
+    assert any("Eksik veri: Politika faizi – Türkiye 15.01.2024 gününde başlıyor" in text for text in boxes), boxes
+
+    open_research(app)
+    source_button(app, "kendi").click()
+    app.page.fill("#arastirma-kodu", LATE_CODE)
+    app.page.click("#arastirma-ayarlar-dugmesi")
+    app.page.select_option("#arastirma-evren", "BIST30")
+    app.page.click("#arastirma-baslat")
+    app._wait("() => ['bitti', 'hata'].includes(document.getElementById('arastirma-durum').dataset.durum)",
+              None, RESEARCH_TIMEOUT, "Kendi kodu bitmedi")
+    status = app.page.inner_text("#arastirma-durum")
+    assert "Eksik veri" in status and "Politika faizi – Türkiye 15.01.2024 gününde başlıyor" in status
+    assert app.problems == []
