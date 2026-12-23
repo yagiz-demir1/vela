@@ -6729,6 +6729,26 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Örnek girdi → çıktı:** `g.tuketici_guveni_de() > 100` → "tuketici_guveni_de strateji testinde kullanılamaz: …".
 
+## [x] G-1033: DAX ve NASDAQ-100 testleri 2000 öncesini de kullanır
+
+**Hedef:** DAX (1987'den) ve NASDAQ-100 (1985'ten) endekslerinin fiyatı ve o yılların faizi programa gelir; atölyede bu endekslerin testi daha uzun geçmişle yapılır.
+
+**Bitme şartı (test):**
+- DAX 1987-12-30'dan, NASDAQ-100 1985-10-01'den indirilir; öteki semboller 2000'den. 2000'den başlayan kayıt bir kez uzar (gece işi, program deposu)
+- Veri paketi eski yılları henüz taşımıyorsa o yıllar Yahoo'dan gelir; Yahoo kapalıysa hata yutulmaz, sonra yeniden denenir
+- Sepette ya da listede bütün semboller eskiden başlamıyorsa test 2000'de başlar
+- 2000'den ölçülmüş hazır kalıplar uzun geçmişle yeniden denenebilir
+- 1999 öncesi faiz: euro için Almanya (BIS D.DE), dolar için BIS D.US; var olan satırlar değişmez
+- `g.faiz_*` ve `g.reel_*` göstergeleri de eski kararları okur (euroda 2014, dolarda 2008 öncesi boştu); nedensellik tablosu değişmez
+- 2000'den ölçülmüş adayın final testi 2000'den başlayan geçmişle yapılır; sayfadaki "Dönem" gerçekten ölçülen dönemdir
+- Örnek kodda not: haftalık ve aylık değerler her güne yazılır, `.shift` gün sayar
+
+**Dokunulacak dosyalar:** `src/vela/data/history.py` (yeni), `src/vela/data/nightly.py`, `src/vela/data/pack_sync.py`, `src/vela/data/rates_fetch.py`, `src/vela/data/external.py`, `src/vela/indicators/external_series.py`, `src/vela/research/store.py`, `src/vela/web/` (`app.py`, `assumptions.py`, `universe.py`, `research_api.py`, `batch_api.py`, `portfolio_api.py`, `factor_api.py`, `static/js/research-symbols.js`, `static/js/strategy.js`), çeviriler, `veri/faiz/`, testler
+
+**Kapsam dışı:** Hizalı tablo (nedensellik) 2000'de başlar; öteki endeksler; DAX'ın 1993 öncesi gün içi fiyatları (kaynakta yok).
+
+**Örnek girdi → çıktı:** DAX endeksi, geliştirme dönemi: önce 2000-01-03 – 2024-11-28, şimdi 1987-12-30 – 2024-11-28.
+
 ## [x] G-1032: Endeks listesinde yapılan araştırma ve al-tut o günün üyeleriyle ölçülür
 
 **Hedef:** Strateji atölyesinde hisse listesi (ör. DAX 40, S&P 500) seçilince her hisse sadece endekste olduğu günlerde pozisyon alır; endeksten çıkmış şirketler de teste girer; al-tut da her gün o günün üyelerine eşit dağıtılır.

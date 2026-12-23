@@ -34,6 +34,7 @@ import pandas as pd
 
 from vela.data import old_prices, pack, private_repo
 from vela.data.atomic import atomic_write_text, atomic_write_with
+from vela.data.history import DEFAULT_START, lacks_early_years
 
 RELEASE_URL = "https://api.github.com/repos/yagiz-demir1/vela-veri/releases/tags/veri-paketi"
 CHECK_HOURS = 12
@@ -261,6 +262,13 @@ def pack_first(fetch: Callable[[str, str, str], pd.DataFrame], pack_dir: str | P
         if data.empty:
             return fetch(ticker, start, end)
         first, last = pd.Timestamp(start), pd.Timestamp(end)
+        if first < pd.Timestamp(DEFAULT_START) and lacks_early_years(ticker, data.index[0]):
+            # G-1033: paket henüz eski yılları taşımıyor. Hata yutulmaz: yutulsaydı önbellek o yılları "indirildi" sayardı.
+            head = _normalize(fetch(ticker, start, data.index[0].strftime("%Y-%m-%d")))
+            if head.empty or lacks_early_years(ticker, pd.DatetimeIndex(head.index).tz_localize(None)[0]):
+                raise ValueError(f"{ticker}: 2000 öncesi fiyatlar eksik geldi")
+            head.index = pd.DatetimeIndex(head.index).tz_localize(None).normalize()
+            data = pd.concat([head[head.index < data.index[0]], data])
         part = data[(data.index >= first) & (data.index < last)]
         final = data.index[-1]
         if last <= final + pd.Timedelta(days=1):

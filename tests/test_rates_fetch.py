@@ -2,11 +2,13 @@
 
 from datetime import date
 from http.client import IncompleteRead
+from pathlib import Path
 
+import pandas as pd
 import pytest
 
 from vela.data import rates_fetch
-from vela.data.rates import load_rates
+from vela.data.rates import load_history, load_rates
 
 TODAY = date(2026, 12, 6)
 
@@ -125,9 +127,13 @@ def test_main_prints_a_line_per_currency_and_fails_on_errors(folder, monkeypatch
     real_backfill = rates_fetch.backfill
     old = dict(OLD, DFEDTAR=OLD["DFEDTAR"] + "2025-12-10,3.75\n")  # bu testte USD dosyası 2025'te başlar
     monkeypatch.setattr(rates_fetch, "backfill", lambda: real_backfill(fake_fetch(source=old), folder))  # G-743
+    real_early, asked = rates_fetch.early, []
+    monkeypatch.setattr(rates_fetch, "early", lambda: asked.append(1) or real_early(fake_fetch(source={
+        "DE": bis([("1998-12-31", "3")]), "US": bis([("1998-12-31", "4.75")])}), folder))  # G-1033
     assert rates_fetch.main() == 1
     out = capsys.readouterr().out
     assert "faiz EUR (FRED ECBDFR): ayni" in out and "faiz TRY (BIS WS_CBPOL D.TR): hata" in out
+    assert "faiz geçmişi EUR (BIS WS_CBPOL D.DE): guncellendi (1 1999 öncesi karar, sonuncusu 1998-12-31)" in out
     assert "faiz geçmişi USD (FRED DFEDTAR): guncellendi (4 eski karar, sonuncusu 2025-12-10)" in out
     monkeypatch.setattr(rates_fetch, "update_rates", lambda: real_update(fake_fetch(), folder, today=TODAY))
     assert rates_fetch.main() == 0
@@ -256,3 +262,26 @@ def test_backup_rebuilds_a_missing_file_from_the_first_day(folder):
     source = without_fred({"US": bis([("2008-12-16", "0.125"), ("2026-12-05", "3.875")])})
     rates_fetch.update_rates(fake_fetch(seen, source), folder, today=TODAY)
     assert any("D.US" in url and "startPeriod=2008-12-16" in url for url in seen)
+
+
+def test_decisions_before_1999_are_added_once_in_front_of_the_history(folder):
+    """G-1033: 2000 öncesi DAX ve NASDAQ-100 testinde boştaki para faiz kazansın; var olan satırlar değişmez."""
+    (folder / "gecmis").mkdir()
+    old = "date,annual_pct\n1999-01-01,2.00\n1999-01-04,2.75\n"
+    for currency in ("EUR", "USD"):
+        (folder / "gecmis" / f"{currency}.csv").write_text(old, encoding="utf-8")
+    source, seen = {"DE": bis([("1987-12-01", "3.25"), ("1987-12-02", "3.25"), ("1998-12-09", "3"), ("1998-12-31", "3")]),
+                    "US": bis([("1985-09-01", "7.8"), ("1990-01-02", "8.25")])}, []  # USD eksik: yazılmaz
+    by = {entry["currency"]: entry for entry in rates_fetch.early(fake_fetch(seen, source), folder)}
+    assert by["EUR"]["status"] == "guncellendi" and by["EUR"]["added"] == 2 and by["USD"]["status"] == "hata"
+    assert (folder / "gecmis" / "EUR.csv").read_text(encoding="utf-8") == (
+        "date,annual_pct\n1987-12-01,3.25\n1998-12-09,3.00\n1999-01-01,2.00\n1999-01-04,2.75\n")
+    assert (folder / "gecmis" / "USD.csv").read_text(encoding="utf-8") == old
+    seen.clear()
+    assert rates_fetch.early_currency("EUR", folder, fake_fetch(seen, source))["status"] == "ayni" and seen == []
+
+
+def test_repository_rates_cover_the_early_index_years():
+    folder = Path(__file__).resolve().parents[1] / "veri" / "faiz"
+    assert load_history("EUR", folder).index[0] <= pd.Timestamp("1987-12-30")
+    assert load_history("USD", folder).index[0] <= pd.Timestamp("1985-10-01")
