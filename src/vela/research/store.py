@@ -38,9 +38,10 @@ CREATE TABLE IF NOT EXISTS research_candidates (
 
 # Sonradan eklenen sütunlar: assumptions (G-123), source (G-809: "gemini"/"sablon"; eski oturumlar Gemini),
 # usage (G-808: model istekleri ve tahmini maliyet, JSON),
-# former (G-1032: endeks listesinin teste giren eski üyeleri, JSON; NULL: üyelik kuralı uygulanmamış oturum).
+# former (G-1032: endeks listesinin teste giren eski üyeleri, JSON; NULL: üyelik kuralı uygulanmamış oturum),
+# start_date (G-1037: seçilen başlangıç günü; NULL: verinin ilk gününden).
 COLUMNS = {"research_sessions": (("assumptions", "TEXT"), ("source", "TEXT DEFAULT 'gemini'"), ("usage", "TEXT"),
-                                 ("former", "TEXT")),
+                                 ("former", "TEXT"), ("start_date", "TEXT")),
            "research_candidates": (("curves", "BLOB"), ("timing", "BLOB"))}  # G-906, G-885
 PACE_SAMPLE = 50  # hız son bu kadar kombinasyondan ölçülür
 MIN_PACE_SAMPLE = 5  # önceki aramanın hızı en az bu kadar kombinasyonla kullanılır
@@ -77,17 +78,17 @@ def _connect(db_path: str) -> sqlite3.Connection:
 
 def create_session(db_path: str, request: str, universe: list[str], universe_name: str, budget: int,
                    cost_bps: float, assumptions: dict | None = None, source: str = "gemini",
-                   former: list[str] | None = None) -> int:
+                   former: list[str] | None = None, start_date: str | None = None) -> int:
     """Yeni oturum (`calisiyor`) ve id'si. `assumptions`: test varsayımları (G-123); None = eski hesap.
     `source`: aday kaynağı (G-809): "gemini" ya da "sablon". `former`: endeks listesinin eski üyeleri
-    (G-1032); `universe` bugünkü üyeler olarak kalır."""
+    (G-1032); `universe` bugünkü üyeler olarak kalır. `start_date`: ölçümün başladığı gün (G-1037)."""
     with closing(_connect(db_path)) as conn:
         cursor = conn.execute(
             "INSERT INTO research_sessions (created_at, request, universe, universe_name, budget, cost_bps, status,"
-            " message, assumptions, source, former) VALUES (?, ?, ?, ?, ?, ?, 'calisiyor', '', ?, ?, ?)",
+            " message, assumptions, source, former, start_date) VALUES (?, ?, ?, ?, ?, ?, 'calisiyor', '', ?, ?, ?, ?)",
             (_now(), request, json.dumps(universe, ensure_ascii=False), universe_name, int(budget), float(cost_bps),
              json.dumps(assumptions) if assumptions is not None else None, source,
-             json.dumps(former) if former is not None else None))
+             json.dumps(former) if former is not None else None, start_date))
         conn.commit()
         return cursor.lastrowid
 
@@ -134,15 +135,18 @@ def list_sessions(db_path: str, limit: int = 20) -> list[dict]:
 
 
 def tried_codes(db_path: str, universe: list[str], source: str, former: list[str] | None = None,
-                since: str | None = None) -> set[str]:
+                since: str | None = None, start_date: str | None = None) -> set[str]:
     """G-809: aynı evrende (aynı semboller) bu kaynaktan önceki oturumlarda denenmiş kodlar. Üyelik kuralı olmadan
-    yapılan deneme (`former` yok) kuralla yapılanın yerine geçmez (G-1032). `since` (G-1033): sonucu bu günden sonra başlayan deneme de sayılmaz (eski yıllar o zaman yoktu)."""
+    yapılan deneme (`former` yok) kuralla yapılanın yerine geçmez (G-1032). `since` (G-1033): verisi bu günden sonra
+    başlayan deneme de sayılmaz (eski yıllar o zaman yoktu). `start_date` (G-1037): sadece aynı başlangıç gününün denemeleri."""
     with closing(_connect(db_path)) as conn:
         rows = conn.execute(
             "SELECT c.code FROM research_candidates c JOIN research_sessions s ON s.id = c.session_id"
             " WHERE s.source = ? AND s.universe = ? AND (s.former IS NULL) = ?"
-            " AND (? IS NULL OR c.result IS NULL OR json_extract(c.result, '$.first_date') <= ?)",
-            (source, json.dumps(universe, ensure_ascii=False), former is None, since, since)).fetchall()
+            " AND s.start_date IS ? AND (? IS NULL OR c.result IS NULL"
+            " OR coalesce(json_extract(c.result, '$.warm_from'), json_extract(c.result, '$.first_date')) <= ?)",
+            (source, json.dumps(universe, ensure_ascii=False), former is None, start_date, since,
+             since)).fetchall()
     return {row["code"] for row in rows}
 
 

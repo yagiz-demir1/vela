@@ -138,3 +138,25 @@ def test_settings_menu_fits_the_screen_for_every_source(app):
             app.page.locator("#arastirma-varsayimlar").click(trial=True)  # görünür ve başka bir şeyin altında değil
             app.page.click("#arastirma-ayarlar-dugmesi")
     assert app.problems == []
+
+
+def test_start_day_is_sent_shown_and_optional(app):
+    """G-1037: Ayarlar'daki başlangıç günü teste gider, "Dönem" o günden başlar; boşken gönderilmez ve satır görünmez."""
+    open_research(app)
+    source_button(app, "kendi").click()
+    sent = []
+    app.page.on("request", lambda r: sent.append(r.post_data_json) if r.url.endswith("/api/research/start") else None)
+    status = app.page.locator("#arastirma-durum")
+    for day in ("", "2023-06-01"):
+        app.page.click("#arastirma-ayarlar-dugmesi")
+        app.page.fill("#arastirma-baslangic", day)
+        app.page.click("#arastirma-ayarlar-dugmesi")
+        app.page.click("#arastirma-baslat")
+        app.page.wait_for_function("n => document.querySelectorAll('#aday-tablosu tbody tr[data-aday]').length > 0"
+                                   " && document.getElementById('arastirma-durum').dataset.durum === 'bitti'"
+                                   " && document.getElementById('arastirma-durum').textContent.includes('Başlangıç günü') === n",
+                                   arg=bool(day), timeout=60_000)
+        assert sent[-1].get("start", "") == day
+    assert "01.06.2023 (önceki veri sadece göstergeleri ısıttı)" in status.inner_text()
+    assert "Dönem: 01.06.2023" in status.inner_text()
+    assert app.problems == []

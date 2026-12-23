@@ -260,6 +260,7 @@ function renderStatus(data) {
   const { session } = data;
   const items = [statusItem('Durum', `${STATUS_NAMES[session.status] ?? session.status} · ${data.evaluated} / ${session.budget} deneme`)];
   items.push(statusItem('Evren', session.universe_name));
+  if (session.start_date) items.push(statusItem('Başlangıç günü', `${isoDay(session.start_date)} (önceki veri sadece göstergeleri ısıttı)`)); // G-1037
   if (data.period) {
     items.push(statusItem('Dönem', `${isoDay(data.period.start)} – ${isoDay(data.period.end)} geliştirme `
       + `(${isoDay(data.period.cutoff)} ve sonrası final, kilitli)`));
@@ -677,6 +678,7 @@ async function start() {
       // G-903: yalnız yapay zeka kaynağının ayarı; öbürlerinde alan gizlidir ve gönderilmez.
       ...(currentSource === 'gemini' && { per_request: Number.isFinite(perRequest) ? Math.min(10, Math.max(5, perRequest)) : 10 }),
       cost_bps: Number.isFinite(cost) && cost >= 0 ? cost : 10,
+      ...($('arastirma-baslangic').value && { start: $('arastirma-baslangic').value }), // G-1037
       assumptions: getAssumptions(), // G-123: strateji paneliyle aynı varsayımlar ("⚙")
     });
     page.sessionId = sessionId;
