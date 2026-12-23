@@ -196,3 +196,9 @@ Gemini'ye verilecek işler bu başlığın altına `GOREV_SABLONU.md` biçiminde
 **Kapsam dışı:** README'nin başka bölümleri, `docs/`, uygulama kodu. README İngilizce yazılıdır; bölüm de İngilizce olur. Doğruluk için `src/vela/web/static/js/i18n.js` başlığındaki açıklama okunur (seçim bu tarayıcıda saklanır, değişince sayfa yeniden yüklenir, Türkçe varsayılandır).
 
 **Örnek girdi → çıktı:** `### Language` altında: "Open Settings → Language (in the default Turkish interface: Ayarlar → Dil) and choose Türkçe, English or Deutsch. The choice is saved in this browser and the page reloads. Turkish is the default." gibi 3–6 satır; `### Backtest` başlığından önce, `### Interface (web)` bölümünden sonra yer alır.
+
+## [x] G-1140 · Rehberde her pencere (Yağız 23.12)
+
+**Amaç:** Her sayfa, sekme ve pencerenin rehberde ne işe yaradığı ve nasıl çalıştığı anlatılır.
+**Bitme şartı:** `tests/test_rehber_kapsam.py`: arayüzdeki her pencerenin anlatımı ve EN/DE çevirisi var.
+**Dokunulacak dosyalar:** `web/static/js/guide.js`, `guide-topics.js`, `index.html`, `app.css`, `i18n/en.json`, `de.json`, testler.
