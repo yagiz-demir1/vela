@@ -48,11 +48,11 @@ function writeChartSettings(settings) {
   try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* saklama kapalı: bu oturumda geçerli */ }
 }
 
-/** Sunucuya gidecek para birimi: sembolün kendi parasıysa ya da döviz kuruysa boş (çevrim yok). */
+/** Sunucuya gidecek para birimi: sembolün kendi parasıysa, döviz kuruysa ya da tahvil getirisiyse (yüzde) boş. */
 export function requestCurrency(settings, info) {
   const wanted = settings.currency;
   if (!wanted || !info) return '';
-  if (info.asset_class === 'doviz' || info.currency === wanted) return '';
+  if (info.asset_class === 'doviz' || info.asset_class === 'tahvil' || info.currency === wanted) return '';
   return wanted;
 }
 

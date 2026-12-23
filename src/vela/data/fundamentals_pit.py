@@ -458,6 +458,20 @@ def _one_currency(symbol: str, records: list[dict]) -> list[dict]:
     return records
 
 
+STUB_NEEDS = ("net_income", "equity", "total_assets")
+
+
+def _without_stubs(records: list[dict]) -> list[dict]:
+    """Yahoo'nun yalnız ciroyla (kâr ve bilanço olmadan) verdiği yarım dönem kaydı olmadan (G-1094). ROST 2026-10-31:
+    tek dolu kalem ciroydu; en yeni çeyrek olduğu için son 4 çeyreğin kârı, F/K ve marj bir ay boş kaldı. Yarım kayıt
+    atılınca önceki tam çeyrek geçerli kalır; SEC'in tam kaydı gelince yerini alır. Yalnız SEC kaydı olan şirkette."""
+    if not any(r.get("basis") == "sec_basvuru" for r in records):
+        return records  # tek kaynağı Yahoo olan şirkette (Japonya) yarım kaydın cirosu da kaybedilmez
+    kept = [r for r in records if r.get("basis") not in share_counts.YAHOO_BASES
+            or any(r["values"].get(key) is not None for key in STUB_NEEDS)]
+    return records if len(kept) == len(records) else kept
+
+
 def _listed_class(symbol: str, data: dict[str, Any], as_published: bool = False) -> dict[str, Any]:
     """G-1062: pay sayısı başka sınıfın payıyla gelen hissede (BRK-B) çevrilmiş kayıtlar; G-1090: yanlış ölçekli ve
     kuruluş bilançosu dönemleri onarılmış kayıtlar. Diskteki kayıt değişmez."""
@@ -465,7 +479,7 @@ def _listed_class(symbol: str, data: dict[str, Any], as_published: bool = False)
         return data
     # Para birimi onarımdan sonra karşılaştırılır: 1000 kat küçük yazılmış SEC bilançosu Yahoo'yu yabancı göstermesin.
     records = statement_scale.repair(share_counts.in_listed_class(symbol, _one_scope(symbol, data["records"])))
-    records = _one_currency(symbol, records)
+    records = _without_stubs(_one_currency(symbol, records))
     return data if records is data["records"] else {**data, "records": records}
 
 

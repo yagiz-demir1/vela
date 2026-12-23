@@ -38,6 +38,8 @@ def check_target(info: dict, target: str) -> None:
         raise ValueError(f"Bilinmeyen para birimi: {target!r}. Geçerli: {', '.join(CHART_CURRENCIES)}")
     if info.get("asset_class") == "doviz":
         raise ValueError("Döviz kurları başka para birimine çevrilmez; Grafik ayarlarında 'Kendi parası'nı seçin.")
+    if info.get("asset_class") == "tahvil":  # G-1096: ^TNX %5,01 getiri kurla çarpılıp "257,86 TRY" görünüyordu
+        raise ValueError("Tahvil getirisi yüzdedir, başka para birimine çevrilmez; Grafik ayarlarında 'Kendi parası'nı seçin.")
     source = info.get("currency")
     if source != "USD" and source not in FX_SYMBOLS:
         raise ValueError(f"{info.get('symbol')}: {source} için kur tanımlı değil.")
