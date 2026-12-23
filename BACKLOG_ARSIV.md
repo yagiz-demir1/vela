@@ -6653,7 +6653,7 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 - Wirecard, Covestro, eski Metro, KarstadtQuelle ve Linde plc üye oldukları günlerde sayılır ve fiyat sembolleri katalogdadır
 - 2018-10-31'den beri fiyatı olmayan DAX üyesi yoktur
 
-**Dokunulacak dosyalar:** `src/vela/data/loader.py`, `src/vela/data/nightly.py`, `veri/semboller.csv`, `veri/endeks_degisiklikleri.csv`, `veri/semboller_kaynak.md`, testler
+**Dokunulacak dosyalar:** `src/vela/data/loader.py`, `src/vela/data/nightly.py`, `src/vela/data/rates.py`, `src/vela/engine/market_rules.py`, `.github/kontrol/bilinen_sorunlar.csv`, `veri/semboller.csv`, `veri/endeks_degisiklikleri.csv`, `veri/semboller_kaynak.md`, testler
 
 **Kapsam dışı:** 2012 öncesinin öteki eksik üyeleri (ücretsiz kaynakta yok); Alman bilançoları (ayrı görev).
 
