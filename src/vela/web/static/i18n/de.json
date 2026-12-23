@@ -3799,6 +3799,15 @@
     "Atölye": "Werkstatt",
     "Parametre arama (en iyi)": "Parametersuche (beste)",
     "Raporu Strateji atölyesinde aç": "Bericht in der Strategie-Werkstatt öffnen",
+    "Sütun başlığına basınca liste sıralanır; üçüncü basışta en yeni üstte sırasına döner. Satırdaki yıldızla kaydı favori listelerine ekle.": "Ein Klick auf die Spaltenüberschrift sortiert; der dritte Klick stellt „Neueste zuerst“ wieder her. Mit dem Stern in der Zeile fügst du den Eintrag deinen Favoritenlisten hinzu.",
+    "Sütun başlığı sıralar; satırdaki yıldız kaydı kendi adlandırdığın favori listelerine ekler.": "Spaltenüberschriften sortieren; der Stern in der Zeile fügt den Eintrag selbst benannten Favoritenlisten hinzu.",
+    "Favori listeleri": "Favoritenlisten",
+    "Favoriler": "Favoriten",
+    "Yeniden adlandır": "Umbenennen",
+    "Listenin adı": "Listenname",
+    "Yeni liste adı, Enter ile ekle": "Neuer Listenname, mit Enter hinzufügen",
+    "Favori listelerine ekle ya da çıkar": "Zu Favoritenlisten hinzufügen oder daraus entfernen",
+    "Bu liste boş. \"Hepsi\"ne geçip bir satırın yıldızına basarak kayıt ekle.": "Diese Liste ist leer. Wechsle zu „Alle“ und klicke auf den Stern in einer Zeile, um einen Eintrag hinzuzufügen.",
     "Zayıfları göster": "Schwache anzeigen",
     "Umut veren": "Vielversprechend",
     "Atölye denemelerinden yalnız umut verenler listelenir: al-tut'u riske göre geçen (Sharpe'ı daha yüksek), en az 3 işlemli ve geleceğe bakmayanlar. Gerisi zayıf sayılır ve gizlenir; kayıtları silinmez.": "Von den Werkstatt-Versuchen werden nur vielversprechende aufgelistet: solche, die Kaufen und Halten risikobereinigt schlagen (höhere Sharpe), mindestens 3 Trades haben und nicht in die Zukunft schauen. Der Rest gilt als schwach und wird ausgeblendet; die Einträge werden nicht gelöscht.",
@@ -3908,6 +3917,7 @@
     }
   },
   "patterns": {
+    "Bu listede {} kayıt var. Listeden çıkarmak kaydı silmez.": "Diese Liste hat {1} Einträge. Entfernen aus der Liste löscht den Eintrag nicht.",
     "Veri uyarısı: {}": "Datenwarnung: {1}",
     "{}: 2000 öncesi fiyatlar henüz indirilemedi, veri 2000'den başlıyor; en erken 10 dakika sonra yeniden denenir.": "{1}: Die Kurse vor 2000 konnten noch nicht geladen werden, die Daten beginnen 2000; der nächste Versuch erfolgt frühestens in 10 Minuten.",
     "Sadece {} işlem var: sonuç birkaç işleme dayanıyor, şanstan ayırt edilemez.": "Nur {1} Trades: Das Ergebnis beruht auf wenigen Trades und ist nicht vom Zufall zu unterscheiden.",

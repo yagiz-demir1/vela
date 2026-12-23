@@ -75,8 +75,9 @@ def register_history_routes(app: FastAPI, *, results_db: str, check_own_page: Ca
     @app.get("/api/history")
     def history_list(kind: Literal["tek", "toplu", "tarama", "atolye", "parametre"] | None = None,
                      strategy: str | None = None, target: str | None = None,
-                     limit: int = Query(default=2000, ge=1, le=20000)) -> list[dict]:
-        """`history` tablosu ile atölye denemeleri (G-1190) tek listede, en yeni önce; `limit` birleşik listeyi keser.
+                     limit: int = Query(default=20000, ge=1, le=20000)) -> list[dict]:
+        """`history` tablosu ile atölye denemeleri (G-1190) tek listede, en yeni önce; `limit` her kaynağa ayrı uygulanır.
+        Sayfa sınırsız ister (G-1260): sıralama ve favori listeleri eski kayıtları da kapsamalı.
         Atölye satırlarının kimliği "atolye-<aday>": karşılaştırmaya ve silmeye girmez, raporu atölyede açılır."""
         own = [] if kind in WORKSHOP_KINDS else history.list_results(
             results_db, kind=kind, strategy=strategy, target=target, limit=limit)

@@ -3799,6 +3799,15 @@
     "Atölye": "Workshop",
     "Parametre arama (en iyi)": "Parameter search (best)",
     "Raporu Strateji atölyesinde aç": "Open the report in the Strategy workshop",
+    "Sütun başlığına basınca liste sıralanır; üçüncü basışta en yeni üstte sırasına döner. Satırdaki yıldızla kaydı favori listelerine ekle.": "Click a column header to sort; a third click goes back to newest first. Use the star in a row to add the record to your favorite lists.",
+    "Sütun başlığı sıralar; satırdaki yıldız kaydı kendi adlandırdığın favori listelerine ekler.": "Column headers sort; the star in a row adds the record to favorite lists you name yourself.",
+    "Favori listeleri": "Favorite lists",
+    "Favoriler": "Favorites",
+    "Yeniden adlandır": "Rename",
+    "Listenin adı": "List name",
+    "Yeni liste adı, Enter ile ekle": "New list name, press Enter to add",
+    "Favori listelerine ekle ya da çıkar": "Add to or remove from favorite lists",
+    "Bu liste boş. \"Hepsi\"ne geçip bir satırın yıldızına basarak kayıt ekle.": "This list is empty. Switch to \"All\" and click the star in a row to add a record.",
     "Zayıfları göster": "Show weak ones",
     "Umut veren": "Promising",
     "Atölye denemelerinden yalnız umut verenler listelenir: al-tut'u riske göre geçen (Sharpe'ı daha yüksek), en az 3 işlemli ve geleceğe bakmayanlar. Gerisi zayıf sayılır ve gizlenir; kayıtları silinmez.": "Only promising workshop trials are listed: those that beat buy & hold for their risk (higher Sharpe), have at least 3 trades and do not look ahead. The rest count as weak and are hidden; their records are not deleted.",
@@ -3908,6 +3917,7 @@
     }
   },
   "patterns": {
+    "Bu listede {} kayıt var. Listeden çıkarmak kaydı silmez.": "This list has {1} records. Removing one from the list does not delete it.",
     "Veri uyarısı: {}": "Data warning: {1}",
     "{}: 2000 öncesi fiyatlar henüz indirilemedi, veri 2000'den başlıyor; en erken 10 dakika sonra yeniden denenir.": "{1}: Prices before 2000 could not be downloaded yet, data starts in 2000; the next attempt is in 10 minutes at the earliest.",
     "Sadece {} işlem var: sonuç birkaç işleme dayanıyor, şanstan ayırt edilemez.": "Only {1} trades: the result rests on a few trades and cannot be told apart from luck.",
