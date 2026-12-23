@@ -430,9 +430,10 @@ def trade_days(run: LayerRun) -> list[tuple[int, int, int]]:
 def trade_gains(run: LayerRun) -> np.ndarray:
     """İşlem başına getiri: işlem boyunca kazanılan paranın, ilk günün başındaki sermayeye oranı (maliyetler dahil).
     Günlük katkıların düz toplamı değildir: kaldıraçlı uzun işlemde o toplamın işareti bile yanlış olabilir (G-1281)."""
-    before = np.concatenate([[1.0], run.equity.to_numpy()[:-1]])
-    money = np.vstack([np.zeros(run.contributions.shape[1]), np.cumsum(run.contributions * before[:, None], axis=0)])
-    return np.array([(money[end + 1, at] - money[first, at]) / before[first] for at, first, end in trade_days(run)])
+    before = np.concatenate([[1.0], run.equity.to_numpy()])  # son öğe: son gün açılan, sayılacak günü olmayan işlem
+    money = np.vstack([np.zeros(run.contributions.shape[1]), np.cumsum(run.contributions * before[:-1, None], axis=0)])
+    return np.array([(money[end + 1, at] - money[first, at]) / before[first] if first <= end else 0.0
+                     for at, first, end in trade_days(run)])
 
 
 def cut_legs(legs: list[Leg], index: pd.DatetimeIndex) -> list[Leg]:

@@ -242,6 +242,17 @@ def test_trade_return_is_the_money_earned_over_the_capital_at_entry():
     assert trade_gains(held) == pytest.approx([held.equity.iloc[-1] - 1])
 
 
+@pytest.mark.parametrize("make", [lambda index: opsiyon("satim", oynaklik=20),
+                                  lambda index: vadeli(pd.Series([1.0] * (len(index) - 1) + [-1.0], index=index))],
+                         ids=["opsiyon yenilenir", "vadeli yön değiştirir"])
+def test_trade_opened_on_the_last_day_has_no_gain_yet(make):
+    """Veri vade gününde (20.03.2020, üçüncü cuma) biterse o gün açılan işlemin sayılacak günü yoktur."""
+    close = noisy(57).set_axis(pd.bdate_range("2020-01-02", "2020-03-20"))
+    result = run(close, make(close.index), 5)
+    assert result.trades[-1][1:] == (56, 56) and result.trades[-2][2] == 56
+    assert trade_gains(result)[-1] == 0 and np.isfinite(trade_gains(result)).all()
+
+
 def test_report_has_one_row_per_layer_and_interest():
     close = noisy()
     legs = prepared_legs([spot(1.0), vadeli(-0.5), opsiyon("satim", 95, oynaklik=20)], close.index)
