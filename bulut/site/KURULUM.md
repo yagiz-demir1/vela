@@ -53,7 +53,7 @@ docker compose -p kapi -f bulut/site/kapi-compose.ornek.yml up -d
 ## Bilinen sınırlar
 
 - Giriş denemesi sınırı adresi `CF-Connecting-IP` başlığından okur; tünelden gelen istekte onu Cloudflare yazar. Kapının ağındaki bir
-  kutu bu başlığı uydurabilir; hesap başına sınır (15 dakikada 10 yanlış deneme) orada da geçerlidir.
+  kutu bu başlığı uydurabilir; hesap başına sınır (15 dakikada 100 yanlış şifre) orada da geçerlidir.
 - Hesap sunucusu bütün girişleri sunucunun tek adresinden görür; kendi deneme sınırı herkes için ortaktır.
 - Cloudflare bir isteğin cevabını en çok 125 saniye bekler. 500 hisselik toplu testin ilk çalışması bunu aşabilir (ölçüm:
   145 sn; sonrakiler 22 sn).

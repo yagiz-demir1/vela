@@ -17,6 +17,7 @@ from vela.sync.account import AccountError
 
 CHECK_EVERY = 24 * 3600
 RETRY_AFTER = 600  # hesap sunucusuna ulaşılamadıysa
+REMEMBER_FAILURE = 5  # bekleyen istekler aynı cevapsız soruyu sırayla yeniden sormasın
 TRUST_WITHOUT_ANSWER = 3 * 24 * 3600
 
 
@@ -30,6 +31,7 @@ class Permissions:
     def __init__(self, ask: Callable[[str], bool], clock: Callable[[], float]):
         self._ask, self._clock = ask, clock  # `ask` bekletir (ağ isteği): ayrı iş parçacığında çalışır
         self._known: dict[str, _Allowed] = {}
+        self._failed: dict[str, tuple[float, str]] = {}  # kişi → yeniden sorma zamanı, hata
         self._locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
 
     async def ask_now(self, user: str) -> bool:
@@ -47,11 +49,15 @@ class Permissions:
         async with self._locks[user]:  # sayfa açılırken gelen onlarca istek tek soru sorar
             if self._fresh(user):
                 return True
+            until, reason = self._failed.get(user, (0.0, ""))
+            if self._clock() < until:
+                raise AccountError(reason)
             try:
                 return await self.ask_now(user)
-            except AccountError:
+            except AccountError as error:
                 known = self._known.get(user)
                 if known is None or self._clock() - known.confirmed >= TRUST_WITHOUT_ANSWER:
+                    self._failed[user] = (self._clock() + REMEMBER_FAILURE, str(error))
                     raise
                 known.next_check = self._clock() + RETRY_AFTER
                 return True
@@ -81,9 +87,6 @@ class AttemptLimit:
             now = self._clock()
             self._times = {name: times for name, times in self._times.items() if times and now - times[-1] < self._seconds}
         self._times.setdefault(key, deque()).append(self._clock())
-
-    def forget(self, key: str) -> None:
-        self._times.pop(key, None)
 
 
 def network_of(address: str) -> str:

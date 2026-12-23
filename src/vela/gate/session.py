@@ -12,10 +12,13 @@ import binascii
 import hashlib
 import hmac
 import json
+import logging
 import re
 import secrets
 from dataclasses import dataclass
 from pathlib import Path
+
+log = logging.getLogger("vela.kapi")
 
 COOKIE = "__Host-vela-oturum"
 DAYS = 30
@@ -38,6 +41,7 @@ class Sessions:
         if len(key) < MIN_KEY_BYTES:
             raise ValueError(f"Kapının çerez anahtarı en az {MIN_KEY_BYTES} bayt olmalı.")
         self._key, self._ended = key, folder
+        self._ended_now: set[str] = set()  # dosya yazılamasa da kapı kapanana kadar biter
         folder.mkdir(parents=True, exist_ok=True)
 
     def _sign(self, purpose: str, text: str) -> str:
@@ -66,12 +70,19 @@ class Sessions:
             return None
         if not USER.fullmatch(user) or not SESSION_ID.fullmatch(session_id):
             return None
-        if not -CLOCK_SKEW <= now - started < SECONDS or (self._ended / session_id).exists():
+        if not -CLOCK_SKEW <= now - started < SECONDS or self._has_ended(session_id):
             return None
         return Session(user, session_id, started)
 
+    def _has_ended(self, session_id: str) -> bool:
+        return session_id in self._ended_now or (self._ended / session_id).exists()
+
     def end(self, session: Session, now: float) -> None:
-        (self._ended / session.id).write_text(str(int(now)), encoding="utf-8")
+        self._ended_now.add(session.id)
+        try:
+            (self._ended / session.id).write_text(str(int(now)), encoding="utf-8")
+        except OSError as error:  # disk dolu: çıkış yine tamamlanır
+            log.error("Biten oturum yazılamadı: %s", type(error).__name__)
         for path in self._ended.iterdir():  # süresi zaten dolmuş çerezlerin kaydı gerekmez
             try:
                 if now - int(path.read_text(encoding="utf-8")) > SECONDS + CLOCK_SKEW:

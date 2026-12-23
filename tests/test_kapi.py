@@ -4,6 +4,7 @@ Hesap sunucusu `sahte_supabase`, kutular bellekteki sahte sunuculardır; gerçek
 `tarayici/test_kapi_sayfasi.py`de.
 """
 
+import asyncio
 import base64
 import json
 import logging
@@ -18,8 +19,8 @@ from starlette.testclient import TestClient
 from vela import site_mode
 from vela.gate import session
 from vela.gate import __main__ as start
-from vela.gate.access import CHECK_EVERY, TRUST_WITHOUT_ANSWER, network_of
-from vela.gate.app import BOX_URL, Gate
+from vela.gate.access import CHECK_EVERY, REMEMBER_FAILURE, TRUST_WITHOUT_ANSWER, network_of
+from vela.gate.app import BOX_URL, PER_PERSON, Gate
 
 REPO = Path(__file__).resolve().parents[1]
 SITE = "https://app.velmast.com"
@@ -330,6 +331,48 @@ def test_box_that_stops_answering_is_not_a_missing_box(browser, boxes, tmp_path)
     assert list((tmp_path / "kapi" / "istek").iterdir()) == []
 
 
+def test_abandoned_requests_free_their_place(gate, boxes, clock):
+    """Kutu cevap vermez, tarayıcı vazgeçer: sonraki istekler sonsuza dek beklemez."""
+    cookie = f"{session.COOKIE}={gate.sessions.start(IDS[AYSE], clock.now)}".encode()
+    scope = {"type": "http", "method": "GET", "path": "/api/x", "raw_path": b"/api/x", "query_string": b"",
+             "headers": [(b"host", b"app.velmast.com"), (b"cookie", cookie)], "client": ("127.0.0.1", 1)}
+    ended = []
+
+    async def stalled(request):
+        try:
+            await asyncio.sleep(60)
+        finally:
+            ended.append(request)
+
+    async def run():
+        gate.boxes = httpx.AsyncClient(transport=httpx.MockTransport(stalled))
+        leave, sent = asyncio.Event(), []
+
+        async def receive():
+            await leave.wait()
+            return {"type": "http.disconnect"}
+
+        async def send(message):
+            sent.append(message)
+
+        waiting = [asyncio.create_task(gate(scope, receive, send)) for _ in range(PER_PERSON + 5)]
+        await asyncio.sleep(0.3)
+        leave.set()
+        await asyncio.wait_for(asyncio.gather(*waiting), 5)
+        assert len(ended) >= PER_PERSON and sent == []
+        assert not gate._slots[IDS[AYSE]].locked()
+
+    asyncio.run(run())
+
+
+def test_gates_own_answers_carry_the_mark_too(browser, boxes):
+    """Açılıştaki ilk istek 503 alsa da sayfa kutusunun işaretini öğrenir."""
+    sign_in(browser)
+    known = mark(browser)
+    boxes.open.clear()
+    assert mark(browser) == known
+
+
 # --- 7: izin ve çıkış --------------------------------------------------------------------------------------------------
 
 def permission_questions(cloud) -> int:
@@ -362,9 +405,12 @@ def test_short_outage_of_the_account_server_does_not_throw_people_out(cloud, bro
     asked = permission_questions(cloud)
     assert browser.get(SETTINGS).status_code == 200 and permission_questions(cloud) == asked  # her istekte sormaz
     clock.now += TRUST_WITHOUT_ANSWER
+    asked = permission_questions(cloud)
     assert browser.get(SETTINGS).status_code == 503
     assert browser.get("/").status_code == 503
+    assert permission_questions(cloud) == asked + 1  # bekleyen istekler aynı soruyu sırayla yeniden sormaz
     cloud.failure = None
+    clock.now += REMEMBER_FAILURE
     assert browser.get(SETTINGS).status_code == 200
 
 
@@ -375,6 +421,7 @@ def test_restarted_gate_keeps_sessions_but_asks_permission_first(cloud, gate, bo
     cloud.failure = 503, {}
     assert restarted.get(SETTINGS, headers={"Cookie": cookie}).status_code == 503 and boxes.requests == []
     cloud.failure = None
+    clock.now += REMEMBER_FAILURE
     assert restarted.get(SETTINGS, headers={"Cookie": cookie}).status_code == 200
 
 
@@ -387,6 +434,18 @@ def test_logout_ends_the_session_everywhere(gate, browser, boxes, clock, tmp_pat
     for client in (browser, restarted):  # çerezin kopyası da geçmez, kapı yeniden başlasa da
         assert client.get(SETTINGS, headers={"Cookie": cookie}).status_code == 401
     assert browser.get(LOGOUT).status_code == 404  # bağlantıyla çıkış yaptırılamaz
+
+
+def test_logout_works_even_when_the_disk_is_full(browser, monkeypatch):
+    cookie = sign_in(browser).headers["set-cookie"].split(";")[0]
+
+    def full(*args, **kwargs):
+        raise OSError("disk dolu")
+
+    monkeypatch.setattr(Path, "write_text", full)
+    answer = post(browser, LOGOUT)
+    assert answer.status_code == 303 and "Max-Age=0" in answer.headers["set-cookie"]
+    assert browser.get(SETTINGS, headers={"Cookie": cookie}).status_code == 401
 
 
 def test_old_logout_records_are_cleaned(gate, clock, tmp_path):
@@ -413,12 +472,32 @@ def test_five_attempts_a_minute_per_address(cloud, browser, clock):
     assert sign_in(browser).status_code == 303
 
 
-def test_changing_addresses_does_not_help_guessing_one_password(browser, clock):
+def test_guessing_one_password_is_limited_but_does_not_lock_the_owner_out(browser, clock):
     for number in range(10):
+        clock.now += 20
+        assert sign_in(browser, AYSE, "yanlis").status_code == 400
+    clock.now += 60
+    assert sign_in(browser, AYSE.upper()).status_code == 429
+    assert sign_in(browser, address="198.51.100.99").status_code == 303  # hesabın sahibi kendi bağlantısından girer
+    for number in range(90):
         assert sign_in(browser, AYSE, "yanlis", address=f"198.51.100.{number}").status_code == 400
-    assert sign_in(browser, AYSE.upper(), address="198.51.100.99").status_code == 429
+    assert sign_in(browser, address="198.51.100.200").status_code == 429  # adres değiştirmek de sınırsız değildir
     clock.now += 900
-    assert sign_in(browser, address="198.51.100.99").status_code == 303
+    assert sign_in(browser).status_code == 303
+
+
+def test_outages_and_sign_ups_do_not_count_as_wrong_passwords(cloud, browser, clock):
+    for failure in ((503, {}), (429, {})):
+        cloud.failure = failure
+        for _ in range(12):
+            clock.now += 20
+            assert sign_in(browser).status_code == 400
+    cloud.failure = None
+    for _ in range(12):
+        clock.now += 20
+        assert post(browser, SIGN_UP, {"eposta": AYSE, "sifre": PASSWORD, "sifre2": PASSWORD}).status_code == 400
+    clock.now += 60
+    assert sign_in(browser).status_code == 303
 
 
 def test_one_ipv6_network_counts_as_one_address():

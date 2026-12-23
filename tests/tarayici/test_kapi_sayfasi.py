@@ -114,6 +114,32 @@ def test_old_tab_of_another_person_reloads_instead_of_writing(site):
     assert "Gizli" not in old.evaluate("async () => (await fetch('/api/watchlists')).text()")
 
 
+def test_old_tab_does_not_leave_its_settings_to_the_next_person(site):
+    """Saklama sekmelerde ortak: eski sekmenin yazdığı değer yeni kişinin gönderilmemiş ayarı sanılmamalı."""
+    old = site.page
+    sign_in(old, site.url, "ayse@example.com")
+    site.open()
+    new = site.context.new_page()
+    new.goto(site.url + "robots.txt")
+    new.evaluate("() => localStorage.setItem('vela-kutu', 'boranin-kutusu')")  # öbür sekmede başkası girdi
+    with old.expect_navigation():
+        old.evaluate("() => { setTimeout(() => localStorage.setItem('vela.strateji.kod', 'eski sekmenin kodu')); }")
+    old.wait_for_selector("html[data-kip='web']")
+    assert old.evaluate("() => localStorage.getItem('vela.strateji.kod')") != "eski sekmenin kodu"
+
+
+def test_page_that_missed_its_mark_recovers_on_the_first_save(site):
+    page = site.page
+    sign_in(page, site.url, "ayse@example.com")
+    failing = [True]
+    page.route("**/api/arayuz-ayarlari", lambda route: route.abort() if failing[0] and route.request.method == "GET"
+               else route.continue_())
+    site.open()
+    failing[0] = False
+    # Sayfa ilk kaydetmede kendisi yenilenir; `wait_for_function` yenilemeyi atlatır.
+    page.wait_for_function("async () => (await fetch('/api/rehber/goruldu', {method: 'POST'})).status === 200")
+
+
 def test_expired_session_opens_the_login_page(site):
     sign_in(site.page, site.url, "ayse@example.com")
     site.open()

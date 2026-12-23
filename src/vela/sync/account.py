@@ -64,6 +64,10 @@ class AccountError(ValueError):
     """Mesaj kullanıcıya gösterilir."""
 
 
+class WrongPassword(AccountError):
+    """Sunucu e-posta ve şifreyi kabul etmedi (bağlantı hatası değil)."""
+
+
 class CloudUnreachable(AccountError):
     """Geçici: internet yok ya da sunucu cevap vermiyor. Oturum durur."""
 
@@ -360,7 +364,8 @@ class Account:
         try:
             return self._read(_request("/auth/v1/token?grant_type=password", {"email": email.strip(), "password": password}))
         except _Refused as error:
-            raise AccountError(LOGIN_ERRORS.get(error.code) or f"Giriş yapılamadı ({error}).") from None
+            kind = WrongPassword if error.code == "invalid_credentials" else AccountError
+            raise kind(LOGIN_ERRORS.get(error.code) or f"Giriş yapılamadı ({error}).") from None
 
     @staticmethod
     def _read(answer: dict) -> _Session:

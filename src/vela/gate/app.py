@@ -24,7 +24,7 @@ from starlette.responses import HTMLResponse, JSONResponse, PlainTextResponse, R
 from vela import site_mode
 from vela.gate import pages, session
 from vela.gate.access import AttemptLimit, Permissions, network_of
-from vela.sync.account import Account, AccountError, site_allowed
+from vela.sync.account import Account, AccountError, WrongPassword, site_allowed
 
 log = logging.getLogger("vela.kapi")
 
@@ -40,12 +40,35 @@ READ_ONLY = ("GET", "HEAD")
 FORM_LIMIT = 8 * 1024
 PER_PERSON = 24  # bir kişinin aynı anda kutusuna giden isteği; fazlası sırada bekler, başkasını bekletmez
 LOGINS_AT_ONCE = 4
-WAIT = httpx.Timeout(None, connect=5)  # uzun test dakikalar sürer; üst sınırı Cloudflare koyar (125 sn)
+WAIT = httpx.Timeout(150, connect=5, pool=None)  # Cloudflare cevabı en çok 125 sn bekler; ondan sonrası boşuna
+IDLE = 2  # kutu boş bağlantıyı 5 sn sonra kapatır: kapanmakta olan bağlantı yeniden kullanılmasın
 TOO_MANY = "Çok fazla deneme yapıldı. Birkaç dakika sonra yeniden dene."
 
 
 class _ClientLeft(Exception):
     """Tarayıcı isteği yarıda bıraktı."""
+
+
+class _Body:
+    """İsteğin gövdesi; okunması bitince tarayıcının ayrılmasını bekler."""
+
+    def __init__(self, receive):
+        self._receive, self.read = receive, asyncio.Event()
+
+    async def parts(self):
+        more = True
+        while more:
+            message = await self._receive()
+            if message["type"] == "http.disconnect":
+                raise _ClientLeft
+            more = message.get("more_body", False)
+            yield message.get("body", b"")
+        self.read.set()
+
+    async def wait_until_left(self) -> None:
+        await self.read.wait()
+        while (await self._receive())["type"] != "http.disconnect":
+            pass
 
 
 class Gate:
@@ -57,12 +80,16 @@ class Gate:
         self.requests.mkdir(parents=True, exist_ok=True)
         self.permissions = Permissions(site_allowed, clock)
         self.by_address = AttemptLimit(5, 60, clock)
-        self.by_email = AttemptLimit(10, 900, clock)  # adres değiştiren denemeye karşı; yalnız yanlış şifre sayılır
+        # Yalnız yanlış şifre sayılır. E-postayı bilen biri kişiyi dışarıda bırakamasın diye dar sınır e-posta ve adres
+        # içindir; bütün adreslerin ortak sınırı geniştir (adres değiştirerek denemeye karşı).
+        self.wrong_here = AttemptLimit(10, 900, clock)
+        self.wrong_anywhere = AttemptLimit(100, 900, clock)
         self._logins = asyncio.Semaphore(LOGINS_AT_ONCE)
         self._slots: defaultdict[str, asyncio.Semaphore] = defaultdict(lambda: asyncio.Semaphore(PER_PERSON))
         # trust_env: sunucunun vekil ayarı kutu isteklerini dışarı yollamasın.
         self.boxes = httpx.AsyncClient(transport=transport, timeout=WAIT, follow_redirects=False, trust_env=False,
-                                       limits=httpx.Limits(max_connections=None, max_keepalive_connections=100))
+                                       limits=httpx.Limits(max_connections=None, max_keepalive_connections=100,
+                                                           keepalive_expiry=IDLE))
 
     async def __call__(self, scope, receive, send):
         if scope["type"] == "lifespan":
@@ -105,8 +132,10 @@ class Gate:
         mark = headers.get(MARK.lower().encode(), b"").decode("latin-1")
         if mark != self.sessions.box_mark(current.user) and (mark or method not in READ_ONLY):
             return JSONResponse({"detail": "Bu sekme başka bir hesapla açılmış; sayfa yenileniyor."}, 409, {ORDER: "yenile"})
-        async with self._slots[current.user]:
-            return await self._forward(scope, receive, send, texts, current.user)
+        answer = await self._while_connected(receive, lambda body: self._forward(scope, body, send, texts, current.user))
+        if answer is not None:
+            answer.headers[MARK] = self.sessions.box_mark(current.user)
+        return answer
 
     # --- Kapının kendi sayfaları -----------------------------------------------------------------------------------
 
@@ -130,15 +159,18 @@ class Gate:
         if page is pages.sign_up and password != form.get("sifre2"):
             return _html(page(texts, "İki şifre aynı değil.", email), 400)
         address = network_of(headers.get(b"cf-connecting-ip", b"").decode("latin-1") or (scope.get("client") or ("",))[0])
-        if self.by_address.full(address) or self.by_email.full(email.lower()):
+        who = email.lower()
+        if self.by_address.full(address) or self.wrong_here.full(f"{who} {address}") or self.wrong_anywhere.full(who):
             return _html(page(texts, TOO_MANY, email), 429)
         self.by_address.add(address)
-        self.by_email.add(email.lower())  # cevap beklenirken gelen denemeler de sayılsın; doğru şifrede geri alınır
         try:
             async with self._logins:
                 user = await asyncio.to_thread(_ask_account, page is pages.sign_up, email, password)
-            self.by_email.forget(email.lower())
             allowed = await self.permissions.ask_now(user)
+        except WrongPassword as error:
+            self.wrong_here.add(f"{who} {address}")
+            self.wrong_anywhere.add(who)
+            return _html(page(texts, str(error), email), 400)
         except AccountError as error:
             return _html(page(texts, str(error), email), 400)
         if not allowed:
@@ -157,7 +189,24 @@ class Gate:
 
     # --- Kutuya iletme ---------------------------------------------------------------------------------------------
 
-    async def _forward(self, scope, receive, send, texts, user: str) -> Response | None:
+    @staticmethod
+    async def _while_connected(receive, work) -> Response | None:
+        """`work(gövde)`yi tarayıcı bağlı kaldıkça sürdürür. Vazgeçilen istek kişinin sırasında yer tutmasın."""
+        body = _Body(receive)
+        working, watching = asyncio.create_task(work(body)), asyncio.create_task(body.wait_until_left())
+        try:
+            await asyncio.wait({working, watching}, return_when=asyncio.FIRST_COMPLETED)
+            return await working if working.done() else None
+        finally:
+            for task in (working, watching):
+                task.cancel()
+            await asyncio.gather(working, watching, return_exceptions=True)
+
+    async def _forward(self, scope, body: _Body, send, texts, user: str) -> Response | None:
+        async with self._slots[user]:
+            return await self._ask_box(scope, body, send, texts, user)
+
+    async def _ask_box(self, scope, body: _Body, send, texts, user: str) -> Response | None:
         target = scope["raw_path"] + (b"?" + scope["query_string"] if scope["query_string"] else b"")
         if not target.startswith(b"/"):
             return PlainTextResponse("Geçersiz adres.", status_code=400)
@@ -166,7 +215,9 @@ class Gate:
         # `Request` elle kurulur: `client.build_request` önceki cevapların çerezlerini de eklerdi.
         request = httpx.Request(scope["method"], httpx.URL(self.box_url.format(kisi=user)).copy_with(raw_path=target),
                                 headers=[(b"host", self.site.hosts[0].encode()), *headers],
-                                content=_body(receive) if has_body else None)
+                                content=body.parts() if has_body else None)
+        if not has_body:
+            body.read.set()
         try:
             answer = await self.boxes.send(request, stream=True)
         except (httpx.ConnectError, httpx.ConnectTimeout):
@@ -221,20 +272,12 @@ def _ask_account(new: bool, email: str, password: str) -> str:
     return user
 
 
-async def _body(receive):
-    more = True
-    while more:
-        message = await receive()
-        if message["type"] == "http.disconnect":
-            raise _ClientLeft
-        more = message.get("more_body", False)
-        yield message.get("body", b"")
 
 
 async def _read_form(receive) -> dict[str, str] | None:
     data = b""
     try:
-        async for part in _body(receive):
+        async for part in _Body(receive).parts():
             data += part
             if len(data) > FORM_LIMIT:
                 return None

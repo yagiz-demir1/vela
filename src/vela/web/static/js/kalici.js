@@ -28,14 +28,15 @@
   } catch { /* sunucuya ulaşılamadı: sadece tarayıcı saklaması */ }
 
   // G-1315: sayfa, açıldığı kutunun işaretini her istekte yollar. Aynı tarayıcıda sonradan başkası girdiyse kapı bu eski
-  // sekmenin isteğini geri çevirir ve sayfa yenilenir; oturum bittiyse giriş sayfası açılır.
-  if (gate) {
+  // sekmenin isteğini geri çevirir ve sayfa yenilenir; oturum bittiyse giriş sayfası açılır. İşaret öğrenilemediyse (ilk
+  // istek düştü) ilk kaydetme de geri çevrilir ve sayfa yenilenip işareti alır.
+  if (document.documentElement.dataset.kip === 'web') {
     const send = window.fetch.bind(window);
     window.fetch = async (input, init = {}) => {
       const request = input instanceof Request ? input : null;
       if (new window.URL(request ? request.url : String(input), location.href).origin !== location.origin) return send(input, init);
       const headers = new Headers(init.headers || (request ? request.headers : undefined));
-      headers.set('X-Vela-Kutu', gate);
+      if (gate) headers.set('X-Vela-Kutu', gate);
       const response = await send(input, { ...init, headers });
       const order = response.headers.get('X-Vela-Kapi');
       if (order === 'giris') location.replace('/kapi/giris');
@@ -75,6 +76,14 @@
     for (const key of Object.keys(snapshot())) removeItem.call(store, key);
     removeItem.call(store, SENT_KEY);
     try { setItem.call(store, BOX_KEY, box); } catch { /* saklama dolu */ }
+  }
+  // Saklama bütün sekmelerde ortaktır. Öbür sekmede başkası girdiyse bu eski sekme yazmaz, yenilenir: yazdığı değer yeni
+  // kişinin gönderilmemiş ayarı sanılırdı.
+  const owner = store.getItem(BOX_KEY);
+  function takenOver() {
+    if (!box || store.getItem(BOX_KEY) === owner) return false;
+    location.reload();
+    return true;
   }
 
   const waiting = Object.keys(saved).length ? unsent() : null; // null: tarayıcıdaki her değer önce gelir
@@ -124,10 +133,12 @@
     return storage === store && String(key).startsWith(PREFIX);
   }
   proto.setItem = function (key, value) {
+    if (touches(this, key) && takenOver()) return;
     setItem.call(this, key, value);
     if (touches(this, key)) { setUnsent([...(unsent() ?? []), String(key)]); send(); }
   };
   proto.removeItem = function (key) {
+    if (touches(this, key) && takenOver()) return;
     removeItem.call(this, key);
     if (touches(this, key)) { setUnsent([...(unsent() ?? []), String(key)]); send(); }
   };
