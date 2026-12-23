@@ -128,3 +128,17 @@ def test_approved_account_and_sign_in_form_show_no_sign_up_parts(app, cloud):
         sign_in(app)
     app.page.wait_for_timeout(100)
     assert app.page.is_hidden("#hesap-onay")
+
+
+def test_waiting_note_does_not_stay_for_another_account(app, cloud):
+    cloud.waiting.add("u-ayse")
+    open_account(app)
+    sign_in(app)
+    app.page.wait_for_selector("#hesap-onay", state="visible")
+    app.page.route("**/api/hesap", lambda route: route.fulfill(json={
+        "acik": True, "eposta": "baska@example.com", "kalici": True, "sona_erdi": False}))  # başka pencerede değişti
+    app.page.route("**/api/hesap/uyelik", lambda route: route.fulfill(json={"onayli": None, "kod": None}))
+    app.page.click("#ayarlar-geri")
+    with app.page.expect_response("**/api/hesap/uyelik"):
+        open_section(app, "hesap")
+    assert app.page.inner_text("#hesap-kim") == "baska@example.com" and app.page.is_hidden("#hesap-onay")

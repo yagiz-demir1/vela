@@ -15,6 +15,7 @@ function askDelete(show) {
   $('hesap-sil-sifre').value = '';
 }
 
+let approvalOf = null; // onay uyarısı hangi hesabın: hesap başka pencerede değişmiş olabilir
 let changes = 0; // geç gelen durum cevabı, bu arada yapılan girişi ya da çıkışı geri almasın
 
 function show(state) {
@@ -25,9 +26,10 @@ function show(state) {
   $('hesap-acik-alani').hidden = !signedIn;
   $('hesap-kim').textContent = state.eposta ?? '';
   $('hesap-gecici').hidden = state.kalici;
+  if (state.eposta !== approvalOf) $('hesap-onay').hidden = true;
+  approvalOf = state.eposta;
   if (!signedIn) {
     askDelete(false);
-    $('hesap-onay').hidden = true;
     showSync({}); // eski hesabın sorusu ve durumu sonraki girişte görünmesin
   }
   signedInNow = signedIn;

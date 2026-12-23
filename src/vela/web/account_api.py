@@ -15,7 +15,7 @@ from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel
 
 from vela.data import pack_sync, private_repo
-from vela.sync.account import DATA_ERRORS, Account, AccountError, CloudUnreachable
+from vela.sync.account import Account, AccountError, CloudUnreachable
 from vela.sync.service import SyncService
 from vela.web.backup import create_backup
 from vela.web.ui_settings_api import read_settings
@@ -68,7 +68,9 @@ def register_account_routes(app: FastAPI, *, check_own_page: Callable[[Request],
     @app.post("/api/hesap/kayit")
     def register(body: Credentials, request: Request) -> dict:
         check_own_page(request)
-        return answer(lambda: account.register(body.eposta, body.sifre))
+        state = answer(lambda: account.register(body.eposta, body.sifre))
+        download()  # onaysız hesabı sunucu geri çevirir: ekranlar nedenini buradan öğrenir
+        return state
 
     @app.get("/api/hesap/uyelik")
     def membership(request: Request) -> dict:
@@ -77,7 +79,7 @@ def register_account_routes(app: FastAPI, *, check_own_page: Callable[[Request],
             member = account.membership()
         except AccountError:
             return {"onayli": None, "kod": None}
-        if member["onayli"] and pack_sync.read_state().get("error") == DATA_ERRORS["onay_yok"]:
+        if member["onayli"] and pack_sync.read_state().get("error"):
             download()  # onay yeni verilmiş: sıradaki denemeyi beklemesin
         return member
 

@@ -169,6 +169,9 @@ def test_new_member_gets_the_pack_only_after_approval(client, cloud, monkeypatch
     assert client.get("/api/hesap/uyelik").json() == {"onayli": None, "kod": None}
     assert client.post("/api/hesap/kayit", json={"eposta": "yeni@example.com", "sifre": "uzun-sifre"}).status_code == 200
     assert "onay bekliyor" in SYNC(force=True)["error"] and cloud.downloads == []
+    pack_info = client.get("/api/veri-guncelleme").json()["paket"]
+    assert pack_info["anahtar"] is False and pack_info["onay"] is True  # testler "pakete bağlı değil" notunu yazar
+    assert client.get("/api/news/archive").json()["missing"] == "onay"
     started = threading.Event()
     monkeypatch.setattr(pack_sync, "sync", lambda **options: started.set())
     member = client.get("/api/hesap/uyelik").json()
@@ -176,5 +179,6 @@ def test_new_member_gets_the_pack_only_after_approval(client, cloud, monkeypatch
     cloud.waiting.clear()
     assert client.get("/api/hesap/uyelik").json()["onayli"] is True and started.wait(5)  # beklemeden iner
     assert SYNC(force=True)["error"] == ""
+    assert client.get("/api/veri-guncelleme").json()["paket"]["onay"] is False
     cloud.failure = 500, {}
     assert client.get("/api/hesap/uyelik").json() == {"onayli": None, "kod": None}

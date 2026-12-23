@@ -276,7 +276,8 @@ def test_signing_up_opens_the_account_and_signs_in(cloud, windows):
 
 
 @pytest.mark.parametrize(("email", "password", "message"), [
-    (EMAIL, "uzun-sifre", "bir hesap var"), ("yeni@example.com", "kisa", "en az 8"), ("", "uzun-sifre", "E-posta ve şifreyi yaz")])
+    (EMAIL, "uzun-sifre", "bir hesap var"), ("yeni@example.com", "kisa", "en az 8"), ("", "uzun-sifre", "E-posta ve şifreyi yaz"),
+    ("yeni@example.com", "ş" * 37, "çok uzun")])
 def test_sign_up_that_cannot_work_is_explained(cloud, email, password, message):
     account = Account()
     with pytest.raises(AccountError, match=message):
@@ -299,3 +300,12 @@ def test_sign_up_waiting_for_the_email_link_does_not_sign_in(cloud):
     with pytest.raises(AccountError, match="onay bağlantısı"):
         account.register("yeni@example.com", "uzun-sifre")
     assert account.status()["eposta"] is None
+
+
+def test_full_waiting_list_is_not_reported_as_a_server_outage(cloud):
+    cloud.failure = 500, {"error_code": "unexpected_failure", "msg": "Database error saving new user"}
+    with pytest.raises(CloudUnreachable, match="sınırı dolmuş"):
+        Account().register("yeni@example.com", "uzun-sifre")
+    cloud.failure = 503, {}
+    with pytest.raises(CloudUnreachable, match="cevap vermiyor"):
+        Account().register("yeni@example.com", "uzun-sifre")

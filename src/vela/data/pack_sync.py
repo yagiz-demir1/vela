@@ -327,8 +327,23 @@ def financials(symbol: str, market: str, pack_dir: str | Path | None = None) -> 
     return item if isinstance(item, dict) and item.get("records") else None
 
 
+def waiting(pack_dir: str | Path | None = None) -> bool:
+    """Hesap onay bekliyor (G-1130): giriş var ama son deneme bu yüzden geri çevrildi."""
+    from vela.data import news_sync
+
+    return news_sync.token() == private_repo.ACCOUNT and read_state(pack_dir).get("error") == private_repo.NOT_APPROVED
+
+
+def why_missing() -> str:
+    """İnmemiş veri dosyasının nedeni: "giris" (giriş yapılmadı), "onay" (hesap onay bekliyor), "inmedi"."""
+    from vela.data import news_sync
+
+    return "giris" if not news_sync.token() else "onay" if waiting() else "inmedi"
+
+
 def status(pack_dir: str | Path | None = None) -> dict:
-    """Ayarlar → Veri için: paket tarihi, sembol sayısı, boyut, son denetim, hata, erişim var mı ve nereden (ortam, dosya, hesap)."""
+    """Ayarlar → Veri için: paket tarihi, sembol sayısı, boyut, son denetim, hata, erişim var mı ve nereden (ortam, dosya, hesap);
+    `onay`: hesap onay bekliyor, erişim yok."""
     from vela.data import news_sync
 
     pack_dir = Path(pack_dir or default_dir())
@@ -340,7 +355,8 @@ def status(pack_dir: str | Path | None = None) -> dict:
         place = "hesap"
     elif os.environ.get(news_sync.TOKEN_NAME):
         place = "ortam"
+    unapproved = waiting(pack_dir)
     return {"tarih": manifest.get("date"), "sembol": manifest.get("symbols"),
             "bayt": sum(entry.get("bytes", 0) for entry in manifest["files"].values()),
-            "denetim": state.get("checked"), "hata": state.get("error", ""), "anahtar": bool(secret),
-            "anahtar_yeri": place}
+            "denetim": state.get("checked"), "hata": state.get("error", ""), "anahtar": bool(secret) and not unapproved,
+            "anahtar_yeri": place, "onay": unapproved}
