@@ -52,6 +52,11 @@ ITEMS = {
     ],
 }
 
+# SEC tablosunda borcun içindeki faaliyet kiralaması (G-1072). ABD muhasebesinde bu kiralar FAVÖK'ten düşülmüştür: FAVÖK'le
+# bölünen net borçtan çıkarılır (yoksa kira iki kez sayılır). UFRS'de kira FAVÖK'te yoktur, borçta kalır.
+OPERATING_LEASE_ROW = "Operating Lease Liability In Debt"
+
+
 def _yfinance_source(symbol: str) -> dict[str, Any]:
     """Varsayılan yfinance veri kaynağı."""
     import yfinance as yf
@@ -529,11 +534,12 @@ def _latest_values(rows: dict[str, list], dates: list, period: str, columns: lis
     return flows, balances, basis
 
 
-def _table_ratios(flows: dict, balances: dict, market_cap: float | None) -> dict[str, float | None]:
+def _table_ratios(flows: dict, balances: dict, market_cap: float | None,
+                  operating_lease: float | None = None) -> dict[str, float | None]:
     revenue, ebitda = flows.get("revenue"), flows.get("ebitda")
     net_income = flows.get("net_income")
     equity, debt, cash = balances.get("equity"), balances.get("total_debt"), balances.get("cash")
-    net_debt = debt - cash if debt is not None and cash is not None else None
+    net_debt = debt - (operating_lease or 0.0) - cash if debt is not None and cash is not None else None
     enterprise = market_cap + net_debt if market_cap is not None and net_debt is not None else None
     return {
         "gross_margin": _ratio(flows.get("gross_profit"), revenue),
@@ -835,7 +841,8 @@ def _build(symbol: str, info_dict: dict, raw: dict[str, Any], period: str, full_
         "pb": _number(info.get("priceToBook")),
         "dividend_yield": _number(info.get("trailingAnnualDividendYield")),
     }
-    stats.update(_table_ratios(flows, balances, stats["market_cap"]))
+    lease = get_row_values(dfs["balance"], OPERATING_LEASE_ROW)
+    stats.update(_table_ratios(flows, balances, stats["market_cap"], lease[-1] if lease else None))
     if stats["pe"] is None:
         stats["pe"] = _positive_ratio(stats["market_cap"], flows.get("net_income"))
     growing = {key: rows[key] if not deflate else

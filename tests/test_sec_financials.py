@@ -421,3 +421,84 @@ def test_blank_equity_does_not_fall_back_to_an_older_period():
     assert pit.state_at([old, *new], day)["balance"]["equity"] is None
     yahoo = [{"end": "2016-12-31", "kind": "A", "available": "2017-02-02", "basis": "tahmini", "values": {"equity": 91}}]
     assert pit.state_at(pit.merge_records([old, *new], yahoo), day)["balance"]["equity"] == 91
+
+
+# ---------- G-1072: kiralama yükümlülükleri borcun içinde ----------
+
+def debt_company(end, year, **balance):
+    start = f"{int(end[:4]) - 1}{end[4:]}"
+    filed = f"{year}-08-01"
+    begin = (pd.Timestamp(start) + pd.Timedelta(days=1)).strftime("%Y-%m-%d")
+    data = {tag: usd(fact(None, end, value, filed, "10-K")) for tag, value in balance.items()}
+    data["Revenues"] = usd(fact(begin, end, 1000, filed, "10-K"))
+    return {"facts": {"us-gaap": data}}
+
+
+def test_microsoft_debt_includes_finance_and_operating_leases():
+    """Gerçek rakamlar (10-K, 30.06.2025, milyon $): borç 43.151, finansal kiralama 46.172, faaliyet kiralaması 22.861."""
+    data = debt_company("2025-06-30", 2025, LongTermDebtNoncurrent=40152, LongTermDebtCurrent=2999, FinanceLeaseLiability=46172,
+                        FinanceLeaseLiabilityNoncurrent=43000, FinanceLeaseLiabilityCurrent=3172, OperatingLeaseLiability=22861,
+                        OperatingLeaseLiabilityNoncurrent=17437, OperatingLeaseLiabilityCurrent=5424)
+    values = by_end(sec.records(data), "A")["2025-06-30"]["values"]
+    assert values["total_debt"] == 112184 and values["operating_lease"] == 22861
+
+
+def test_lease_parts_are_summed_and_never_counted_twice():
+    parts = debt_company("2025-01-31", 2025, LongTermDebtNoncurrent=100, OperatingLeaseLiabilityNoncurrent=30,
+                         OperatingLeaseLiabilityCurrent=5, CapitalLeaseObligationsNoncurrent=8, CapitalLeaseObligationsCurrent=2)
+    values = by_end(sec.records(parts), "A")["2025-01-31"]["values"]
+    assert values["total_debt"] == 145 and values["operating_lease"] == 35
+    inside = debt_company("2025-01-31", 2025, LongTermDebtAndCapitalLeaseObligations=100, FinanceLeaseLiability=10)
+    assert by_end(sec.records(inside), "A")["2025-01-31"]["values"]["total_debt"] == 100  # etiket kiralamayı içeriyor
+    only_lease = debt_company("2025-01-31", 2025, OperatingLeaseLiability=30)
+    values = by_end(sec.records(only_lease), "A")["2025-01-31"]["values"]
+    assert values["total_debt"] is None and values["operating_lease"] is None  # borç başka etikette olabilir
+
+
+def test_lease_filed_later_is_not_seen_early():
+    data = debt_company("2025-06-30", 2025, LongTermDebt=100, OperatingLeaseLiability=30)
+    data["facts"]["us-gaap"]["OperatingLeaseLiability"] = usd(fact(None, "2025-06-30", 30, "2026-08-01", "10-K"))
+    record = by_end(sec.records(data), "A")["2025-06-30"]
+    assert record["values"]["total_debt"] == 100 and "late" not in record
+
+
+def lease_records(with_lease):
+    def record(end, available, debt, lease):
+        values = {"revenue": 1000, "net_income": 100, "ebitda": 200, "gross_profit": 400, "operating_cash_flow": 150,
+                  "equity": 500, "cash": 50, "shares": 1000, "total_assets": 2000, "current_assets": 300,
+                  "current_liabilities": 200, "total_debt": debt, "operating_lease": lease}
+        return {"end": end, "kind": "A", "available": available, "basis": "sec_basvuru", "values": values}
+    return [record("2018-12-31", "2019-02-02", 300, None),
+            record("2019-12-31", "2020-02-02", 290 + (100 if with_lease else 0), 100 if with_lease else None)]
+
+
+def test_ratios_use_the_right_debt():
+    """Borç/özkaynak kiralamayı katar; FD/FAVÖK (kira FAVÖK'ten düşülmüş) ve Piotroski (2019 sıçraması) faaliyet kiralamasız."""
+    index = pd.bdate_range("2019-01-02", "2020-06-30")
+    close = pd.Series(1.0, index=index)
+    prices = pd.DataFrame({"open": close, "high": close, "low": close, "close": close, "volume": 1.0, "raw_close": close})
+    plain, leased = (pit.on_bars(lease_records(flag), prices).iloc[-1] for flag in (False, True))
+    assert plain["fin_borc_ozk"] == pytest.approx(0.58) and leased["fin_borc_ozk"] == pytest.approx(0.78)
+    assert plain["fin_fd_favok"] == leased["fin_fd_favok"] == pytest.approx((1000 + 290 - 50) / 200)
+    assert plain["fin_piotroski"] == leased["fin_piotroski"]
+    shown = {ratio: pit.inputs_on_last_bar(lease_records(True), prices, ratio=ratio) for ratio in ("borc_ozk", "piotroski")}
+    assert shown["borc_ozk"]["toplam_borc"] == 390 and shown["piotroski"]["toplam_borc"] == 290
+    assert shown["borc_ozk"]["net_borc"] == 240
+
+
+def test_merging_with_yahoo_keeps_the_lease_item():
+    ours = lease_records(True)
+    yahoo = [{"end": "2019-12-31", "kind": "A", "available": "2020-02-02", "basis": "yahoo", "values": {"revenue": 1000}}]
+    assert pit.merge_records(ours, yahoo)[-1]["values"]["operating_lease"] == 100
+
+
+def test_financials_tab_uses_the_same_rule():
+    from vela.data import fundamentals
+
+    flows, balances = {"ebitda": 200}, {"equity": 500, "total_debt": 390, "cash": 50}
+    with_lease = fundamentals._table_ratios(flows, balances, 1000, 100)
+    assert with_lease["debt_to_equity"] == pytest.approx(0.78) and with_lease["ev_to_ebitda"] == pytest.approx(6.2)
+    raw = sec.tables("MSFT", get=lambda url: json.dumps(
+        debt_company("2025-06-30", 2025, LongTermDebt=100, OperatingLeaseLiability=30) if "companyfacts" in url
+        else {"0": {"cik_str": 1, "ticker": "MSFT", "title": "x"}}))
+    assert raw["balance_annual"].loc[fundamentals.OPERATING_LEASE_ROW].iloc[-1] == 30

@@ -6870,6 +6870,20 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Kapsam dışı:** Hisse seçimi (faktör) formülü; göstergelerin hesabı.
 
+## [x] G-1072: ABD ve Avrupa borcu aynı tanımla (Yağız 23.12)
+
+**Hedef:** ABD şirketlerinin borcu (SEC), Avrupa ve Yahoo rakamları gibi kiralama yükümlülüklerini de içersin; borç/özkaynak ülkeler arasında karşılaştırılabilsin.
+
+**Bitme şartı (test):**
+- Microsoft'un 30.06.2025 borcu 10-K rakamlarıyla 112.184 milyon $ çıkar (önce 43.151)
+- Finansal kiralamayı zaten içeren etikette iki kez sayılmaz; sadece kiralaması bilinen şirkette borç boş kalır
+- FD/FAVÖK ve Piotroski faaliyet kiralaması olmadan hesaplanır, değişmez
+- Sonradan verilen kiralama rakamı önceden görünmez
+
+**Dokunulacak dosyalar:** `src/vela/data/{sec_financials,fundamentals,fundamentals_pit}.py`, `tests/test_sec_financials.py`
+
+**Kapsam dışı:** BIST kalemleri; puanın ağırlıkları.
+
 ## [x] G-1070: Açığa satışta satılan adet sabit kalsın (Yağız 23.12)
 
 **Hedef:** Açığa satan testin toplam getirisi kendi işlem listesiyle ve bağımsız araçlarla aynı olsun.
