@@ -10,19 +10,17 @@ import { $, element, setBoxStatus, messageRow, isMissingData, isDefaultStart } f
 import { bindPageButton, showPage } from './pages.js';
 import { getAssumptions } from './assumptions.js';
 import { getRisk } from './risk.js';
+import { VERDICTS } from './cross-verdicts.js';
+import { originOf } from './history-lists.js';
+import { sentFields, showSent } from './sent-test.js';
 
 const LISTS_KEY = 'vela.capraz.listeler'; // seçili listeler (JSON dizi metni; kalici.js dosyaya da yazar)
 const DEFAULT_LISTS = ['BIST100', 'SP100', 'Emtia'];
-const VERDICTS = {
-  yayiliyor: ['Genele yayılıyor', 'hazir'],
-  karisik: ['Şanstan ayırt edilemiyor', 'zayif'],
-  geride: ["Çoğunlukla al-tut'un gerisinde", 'ciddi'],
-  az: ['Az sembol (en az 5 gerekir)', ''],
-};
 
 const page = {
   sources: new Map(), // seçenek değeri → { label, code?, file?, discovery }
   pending: null, // Strateji fikirleri'nden gelen aday (sayfa açılınca seçilir)
+  sent: null, // G-1263: Sonuç geçmişinden gönderilen; "Vazgeç"e kadar seçeneklerde kalır
   preselect: null, // G-771: Strateji fikirlerindeki kayıtlı stratejiden gelen seçenek değeri ("kayit:<dosya>")
   running: false,
   results: [], // { list, data?, error? }
@@ -99,11 +97,12 @@ async function loadStrategies() {
   editor.append(editorOption);
   const groups = [editor];
 
-  if (page.pending) {
+  const held = page.pending ?? page.sent;
+  if (held) {
     const pending = element('optgroup');
-    pending.label = 'Geriye dönük testten';
-    page.sources.set('secilen', page.pending);
-    pending.append(option('secilen', page.pending.label));
+    pending.label = held === page.sent ? 'Sonuç geçmişinden' : 'Geriye dönük testten';
+    page.sources.set('secilen', held);
+    pending.append(option('secilen', held.label));
     groups.push(pending);
   }
 
@@ -147,20 +146,31 @@ async function loadStrategies() {
 function candidateSource(candidate, session) {
   return {
     label: candidateLabel(candidate),
+    origin: originOf({ kind: session.source === 'parametre' ? 'parametre' : 'atolye', id: `atolye-${candidate.id}`,
+      session_id: session.id, candidate_id: candidate.id }), // G-1264: çapraz test hangi sonuçtan yapıldı
     code: candidate.code,
     discovery: [...(session.universe ?? []), ...(session.former ?? [])], // G-1032: eski üyeler de görüldü
     discoveryName: session.universe_name,
   };
 }
 
+/** Seçili stratejiye bağlı satırlar: gönderilen sonuç (G-1263) ve keşif listesi. */
 function showDiscovery() {
   const source = page.sources.get($('capraz-strateji').value);
+  showSent('capraz', source && source === page.sent ? source : null, { onCancel: dropSent, riskSupported: true });
   const note = $('capraz-kesif');
   note.hidden = !source?.discovery?.length;
   if (!note.hidden) {
     note.textContent = `Bu fikir ${source.discoveryName ?? '–'} listesinde bulundu (${source.discovery.length} sembol). `
       + 'O semboller sayıma girmez: strateji zaten onlara uydu; sonuçları ayrıca gösterilir.';
   }
+}
+
+function dropSent() {
+  if (page.running) return;
+  page.sent = null;
+  showSent('capraz', null);
+  loadStrategies();
 }
 
 async function codeOf(source) {
@@ -175,6 +185,7 @@ async function run() {
   if (page.running) return;
   const source = page.sources.get($('capraz-strateji').value);
   const lists = chosenLists();
+  const sent = source === page.sent ? source : null; // test sürerken değişmesin
   if (!source) return setBoxStatus('capraz-durum', 'Önce bir strateji seç.', 'uyari');
   if (!lists.length) return setBoxStatus('capraz-durum', 'En az bir liste seç.', 'uyari');
   let code;
@@ -195,9 +206,11 @@ async function run() {
       try {
         const data = await postCrossBatch({
           code, universe: list, cost_bps: Number.isFinite(cost) && cost >= 0 ? cost : 10,
-          assumptions: getAssumptions(), risk: getRisk(), cross: true, discovery: source.discovery ?? [],
+          assumptions: getAssumptions(), risk: sent ? sent.risk ?? {} : getRisk(), cross: true,
+          discovery: source.discovery ?? [], ...(source.origin && { origin: source.origin }),
+          ...sentFields(sent),
         });
-        page.results.push({ list, data, discovery: new Set(source.discovery ?? []) });
+        page.results.push({ list, data, discovery: new Set(data.discovery) });
       } catch (error) {
         page.results.push({ list, error: error.message });
       }
@@ -310,8 +323,17 @@ function render() {
 
 /** Strateji fikirleri'ndeki "Başka sembollerde test et": adayı seçili getirip bu sayfayı açar. */
 export function openCrossTest(candidate, session) {
+  page.sent = null; // bu sayfaya artık atölyenin adayı seçili gelir
   page.pending = candidateSource(candidate, session);
   showPage('capraz');
+}
+
+/** G-1263: Sonuç geçmişinden gönderilen stratejiyi seçili getirir. Test sürüyorsa `false` (seçim araya girmez). */
+export function sendToCrossTest(sent) {
+  if (page.running) return false;
+  page.sent = page.pending = sent;
+  showPage('capraz');
+  return true;
 }
 
 /** G-771: kayıtlı stratejiyi Çapraz test sayfasında seçili açar. */

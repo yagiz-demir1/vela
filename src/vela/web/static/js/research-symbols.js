@@ -55,9 +55,10 @@ export function createSymbolPicker(prefix, onChange = () => {}) {
   const node = (name) => $(`${prefix}-${name}`);
   const universeKey = `vela.${prefix}.evren`;
   const pickedKey = `vela.${prefix}.semboller`; // JSON dizi
-  const state = { picked: [], names: new Map(), loaded: false };
+  const state = { picked: [], names: new Map(), loaded: false, borrowed: false }; // borrowed: gönderilen sonucun seçimi
 
   function save() {
+    if (state.borrowed) return; // G-1263: kullanıcının saklanan seçimi değişmez
     try {
       localStorage.setItem(universeKey, node('evren').value);
       localStorage.setItem(pickedKey, JSON.stringify(state.picked));
@@ -213,6 +214,31 @@ export function createSymbolPicker(prefix, onChange = () => {}) {
     return { universe };
   }
 
+  /** G-1263: gönderilen sonucun sembollerini seçer (saklanan seçime dokunmaz). Dönen işlev önceki seçimi geri koyar;
+   * semboller burada seçilemiyorsa (listesi yok, 50'den çok) `false`. */
+  function choose({ universe, symbols }) {
+    const select = node('evren');
+    const before = { value: select.value, picked: state.picked };
+    const options = [...select.options];
+    const option = options.find((o) => o.value === universe)
+      ?? (symbols.length === 1 && options.find((o) => o.dataset.endeks === symbols[0]));
+    if (option) select.value = option.value;
+    else if (symbols.length && symbols.length <= MAX_PICKED) {
+      select.value = OWN_PICK;
+      state.picked = [...symbols];
+    } else return false;
+    state.borrowed = true;
+    showPicker();
+    renderPicked();
+    return () => {
+      state.borrowed = false;
+      select.value = before.value;
+      state.picked = before.picked;
+      showPicker();
+      renderPicked();
+    };
+  }
+
   /** Test edilecek sembol sayısı (G-906: süre tahmini). */
   function count() {
     const select = node('evren');
@@ -233,7 +259,7 @@ export function createSymbolPicker(prefix, onChange = () => {}) {
     });
   }
 
-  return { load, request, count, setup };
+  return { load, request, count, setup, choose };
 }
 
 // Strateji fikirleri sayfasının seçicisi (G-570).
@@ -241,3 +267,4 @@ const research = createSymbolPicker('arastirma');
 export const loadUniverses = research.load;
 export const universeRequest = research.request;
 export const setupSymbolPicker = research.setup;
+export const chooseUniverse = research.choose;

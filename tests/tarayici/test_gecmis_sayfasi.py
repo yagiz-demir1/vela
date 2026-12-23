@@ -52,7 +52,7 @@ def test_tests_are_recorded_and_can_be_compared(app):
     assert "Dip alımı" in first and "Tek sembol" in first and "Geliştirme" in first  # en yeni üstte
     assert "Ortalama kesişimi" in app.page.locator(ROWS).nth(1).inner_text()
 
-    app.page.locator(ROWS).nth(0).click()  # satıra tıklamak seçer
+    app.page.locator(f"{ROWS} input[type=checkbox]").nth(0).check()  # G-1262: satır ayrıntıyı açar, kutu seçer
     assert app.page.is_disabled("#gecmis-karsilastir")
     app.page.locator(f"{ROWS} input[type=checkbox]").nth(1).check()
     assert app.page.inner_text("#gecmis-karsilastir") == "Karşılaştır (2)"

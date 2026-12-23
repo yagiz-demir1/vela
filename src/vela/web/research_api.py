@@ -50,6 +50,7 @@ from vela.ui.saved_strategies import MAX_CODE
 from vela.validation.holdout import holdout_start
 from vela.web.assumptions import Assumptions, describe_for_model, native_currency, usd_window
 from vela.web.benchmarks import LIST_INDEX
+from vela.web.history_api import ORIGIN_PATTERN
 from vela.web.portfolio_measure import evaluate_universe, portfolio_cash
 from vela.web.universe import LIMIT_WAIT_SECONDS, final_boundary, member_notes, session_universe, universe
 
@@ -115,6 +116,7 @@ class ResearchStart(BaseModel):
     cost_bps: float = Field(default=10.0, ge=0, le=500)
     # G-1037: ölçümün başladığı gün; boşsa verinin ilk günü. Önceki veri sadece göstergeleri ısıtır.
     start: date | None = None
+    origin: str | None = Field(default=None, pattern=ORIGIN_PATTERN)  # G-1262: gönderildiği geçmiş kaydı
     # G-123: ekrandaki testlerle aynı varsayımlar; verilmezse eski hesap (kapanışta işlem, faizsiz).
     assumptions: Assumptions = Field(default_factory=Assumptions)
 
@@ -410,7 +412,7 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
                 raise HTTPException(409, "Bir araştırma zaten çalışıyor; önce durdur ya da bitmesini bekle.")
             session_id = store.create_session(results_db, text, symbols, universe_name, budget, body.cost_bps,
                                               assumptions=body.assumptions.model_dump(), source=body.source, former=former,
-                                              start_date=day)
+                                              start_date=day, origin=body.origin)
             stop = threading.Event()
             per_request = body.per_request if body.source == "gemini" else BATCH  # G-903: yalnız modelin ayarı
             thread = threading.Thread(target=background, args=(session_id, symbols + (former or []), proposer, stop, per_request), daemon=True)

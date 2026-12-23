@@ -169,3 +169,102 @@ def test_workshop_trials_are_listed_with_the_tests(client, tmp_path):
     assert client.get("/api/history").json()[0]["candidate_id"] == flat
     from vela.results import history
     assert len(history.list_results(db)) == 1  # deneme sayısı hesapları (karşılaştırma) aynı kalır
+
+
+def test_single_test_keeps_what_the_detail_view_shows(client):
+    """G-1262: eğriler ve denetimler kayıtla saklanır; liste onları taşımaz, tek kayıt açar."""
+    body = single(client)
+    listed = client.get("/api/history").json()[0]
+    assert "detail" not in listed and "origin" not in listed and "cross" not in listed
+    full = client.get(f"/api/history/{body['history_id']}").json()
+    curves = full["detail"]["curves"]
+    assert len(curves["equity"]) == len(curves["benchmark_equity"]) > 100
+    assert curves["equity"][-1]["value"] == pytest.approx(1 + body["metrics"]["total_return"], rel=1e-6)
+    assert full["detail"]["lookahead"] == body["lookahead"] and full["detail"]["without_best"] == body["without_best"]
+    assert full["code_used"] == MA and full["seen_symbols"] == ["GARAN.IS"]
+
+
+def test_cross_test_is_recorded_once_with_its_verdict_and_source(client, tmp_path):
+    """G-1264: çapraz test liste başına tek kayıttır; hangi sonuçtan geldiği yazılır, deneme sayısı sembol sayısı kalır."""
+    from vela.results.db import count_trials
+
+    watchlists.save_watchlist("İkili", ["GARAN.IS", "AKBNK.IS"])
+    source = str(single(client)["history_id"])
+    db = str(tmp_path / "sonuc.sqlite")
+    before = count_trials(db, "gelistirme", source="ekran")
+    answer = client.post("/api/strategy/batch", headers=OWN, json={
+        "code": MA, "universe": "İkili", "cross": True, "discovery": ["GARAN.IS"], "origin": source})
+    assert answer.status_code == 200, answer.text
+    answer = answer.json()
+    rows = client.get("/api/history").json()
+    assert [row["kind"] for row in rows] == ["capraz", "tek"]
+    assert rows[0]["origin"] == source and rows[0]["cross"]["verdict"] == answer["cross"]["verdict"]
+    assert count_trials(db, "gelistirme", source="ekran") - before == len(answer["rows"])
+    full = client.get(f"/api/history/{rows[0]['id']}").json()
+    assert {row["symbol"] for row in full["detail"]["rows"]} == {row["symbol"] for row in answer["rows"]}
+    assert full["seen_symbols"] == ["GARAN.IS"]  # çapraz testin kendi listesi "görülmüş" sayılmaz: test yinelenebilir
+    bad = client.post("/api/strategy/batch", headers=OWN, json={"code": MA, "universe": "İkili", "origin": "<x>"})
+    assert bad.status_code == 422
+
+
+def test_code_is_returned_with_the_tested_parameters(client, tmp_path):
+    from vela.results import history
+
+    db = str(tmp_path / "sonuc.sqlite")
+    empty = {"total_return": 0.1, "sharpe": 0.2, "max_drawdown": -0.1}
+    number = history.record_result(db, {
+        "kind": "tek", "strategy": "x", "target": "GARAN.IS", "period": "gelistirme", "cost_bps": 10, "assumptions": {},
+        "params": {"n": 35}, "metrics": {**empty, "trades": 3}, "benchmark": empty, "start": "2016-01-01",
+        "end": "2020-01-01", "code": MA})
+    full = client.get(f"/api/history/{number}").json()
+    assert full["code"] == MA and '"n": 35' in full["code_used"].replace("'", '"') and full["detail"] is None
+
+
+def test_database_from_an_older_version_is_still_listed(client, tmp_path):
+    """G-1262: yeni sütunlar eski veritabanına okurken eklenir; eski kayıtlar kaybolmaz."""
+    import sqlite3
+    from contextlib import closing
+
+    single(client)
+    db = str(tmp_path / "sonuc.sqlite")
+    with closing(sqlite3.connect(db)) as conn:
+        for name in ("origin", "cross_summary", "detail"):
+            conn.execute(f"ALTER TABLE history DROP COLUMN {name}")
+        conn.commit()
+    row = client.get("/api/history").json()[0]
+    assert row["strategy"] == "Ortalama üstü" and client.get(f"/api/history/{row['id']}").json()["detail"] is None
+
+
+def test_workshop_session_remembers_its_source(client, tmp_path):
+    from vela.research import store
+
+    db = str(tmp_path / "sonuc.sqlite")
+    session = store.create_session(db, "x", ["GARAN.IS"], "GARAN.IS", 1, 10.0, source="kendi", origin="atolye-7")
+    store.add_candidate(db, session, "Y", "kod", result={
+        "metrics": {"total_return": 0.1, "sharpe": 0.5, "trades": 7}, "benchmark": {"total_return": 0.1, "sharpe": 0.4}})
+    assert client.get("/api/history").json()[0]["origin"] == "atolye-7"
+
+
+def test_batch_record_opens_after_its_list_changed_and_keeps_the_tested_symbols(client):
+    watchlists.save_watchlist("İkili", ["GARAN.IS", "AKBNK.IS"])
+    batch = client.post("/api/strategy/batch", headers=OWN, json={"code": MA, "universe": "İkili"}).json()
+    watchlists.change_watchlist("İkili", [], ["GARAN.IS", "AKBNK.IS"])
+    full = client.get(f"/api/history/{batch['history_id']}")
+    assert full.status_code == 200 and set(full.json()["seen_symbols"]) == {"GARAN.IS", "AKBNK.IS"}
+
+
+def test_cross_test_does_not_count_symbols_of_any_earlier_result(client, tmp_path):
+    """G-1264: tek test → arama → çapraz test: ilk testin sembolü de keşif sayılır; bozuk zincir testi durdurmaz."""
+    from vela.research import store
+
+    db = str(tmp_path / "sonuc.sqlite")
+    watchlists.save_watchlist("İkili", ["GARAN.IS", "AKBNK.IS"])
+    first = str(single(client)["history_id"])
+    search = store.create_session(db, "", ["THYAO.IS"], "THYAO.IS", 1, 10.0, source="parametre", origin=first)
+    number = store.add_candidate(db, search, "MA", MA)
+    answer = client.post("/api/strategy/batch", headers=OWN, json={
+        "code": MA, "universe": "İkili", "cross": True, "origin": f"arama-{search}.{number}"}).json()
+    assert answer["discovery"] == ["GARAN.IS", "THYAO.IS"] and answer["cross"]["discovery"]["tested"] == 1
+    missing = client.post("/api/strategy/batch", headers=OWN, json={
+        "code": MA, "universe": "İkili", "cross": True, "origin": "atolye-999"})
+    assert missing.status_code == 200 and missing.json()["discovery"] == []
