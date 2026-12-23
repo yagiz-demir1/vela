@@ -142,3 +142,30 @@ def test_chosen_period_is_marked_and_focus_does_not_scroll_the_map(app):
     assert pressed(app, "isi-donemler") == "1a" and look(app, "1a") != look(app, "1y")
     app.page.evaluate("() => [...document.querySelectorAll('.isi-kutu')].at(-1).focus()")
     assert app.page.evaluate("() => document.getElementById('isi-kutular').scrollTop") == 0
+
+
+def test_failed_part_does_not_stop_the_rest(app):
+    """İlk parça gelmezse ikinci parça yine istenir; durum satırı "Yükleniyor"da kalmaz, Yenile eksikleri getirir."""
+    app.open()
+    app.open_market("isi-haritasi")
+    wait_loaded(app)
+    asked = []
+
+    def answer(route):
+        asked.append(route.request.url)
+        if len(asked) == 1:
+            route.fulfill(status=500, json={"detail": "deneme hatası"})
+        else:
+            route.continue_()
+
+    app.page.route("**/api/heatmap?*", answer)
+    app.page.click('#isi-ulkeler [data-deger="us"]')
+    wait_loaded(app)
+    app.page.click('#isi-donemler [data-deger="1a"]')
+    text = app.page.inner_text("#isi-ozet")
+    assert len(asked) == 2 and "Yükleniyor" not in text and "hissenin verisi alınamadı" in text
+    assert set(boxes(app)) == members("NASDAQ100")
+    app.page.click("#isi-yenile")
+    wait_loaded(app)
+    assert "1 hissenin verisi alınamadı" in app.page.inner_text("#isi-ozet")
+    app.problems.clear()  # beklenen 500

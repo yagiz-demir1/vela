@@ -94,6 +94,24 @@ def test_two_share_classes_of_one_company_share_its_value():
     assert pairs == {frozenset(pair) for pair in SHARE_CLASSES}
 
 
+def test_receipt_for_several_shares_is_not_counted_several_times():
+    """PDD: bir ABD makbuzu 4 pay; kayıttaki pay sayısı makbuz değil pay sayar (23.12: 509 yerine 127 milyar $)."""
+    day = prices([100.0] * 300)
+    assert heat_row("PDD", day, record(), "USD")["market_value"] == pytest.approx(25e9)
+    assert heat_row("ASML", day, record(), "USD")["market_value"] == pytest.approx(100e9)  # 1 makbuz = 1 pay
+
+
+def test_unknown_market_value_is_asked_again(tmp_path, monkeypatch):
+    """Veri paketi arkada inerken değer boş döner; paket gelince sonraki istek değeri görmeli."""
+    found = [None]
+    monkeypatch.setattr(fundamentals_pit, "on_hand", lambda *a: found[0])
+    client = TestClient(create_app(source=lambda *a: prices([100.0] * 300), store_root=tmp_path / "depo"))
+    ask = lambda: client.get("/api/heatmap", params={"symbols": "GARAN.IS"}).json()[0]["market_value"]  # noqa: E731
+    assert ask() is None
+    found[0] = record()
+    assert ask() == pytest.approx(100e9)
+
+
 def test_api_returns_rows_errors_and_limits(tmp_path):
     downloads = []
 

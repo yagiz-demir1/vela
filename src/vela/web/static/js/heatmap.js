@@ -267,7 +267,7 @@ function render() {
   const missing = shown.filter(({ row }) => row.error).length;
   const parts = [index.name, ...(choice.group ? [choice.group] : []), `${shown.length} hisse`, `${up} yükselen`,
     `${down} düşen`, ...(newest ? [isoDay(newest)] : []), ...(missing ? [`${missing} hissenin verisi alınamadı`] : [])];
-  setBoxStatus('isi-ozet', parts.join(' · '), 'tamam');
+  setBoxStatus('isi-ozet', parts.join(' · '), missing && missing === shown.length ? 'hata' : 'tamam');
 }
 
 /** Seçili endeksin fiyatlarını parça parça ister; seçim değişince eski istek bırakılır. */
@@ -280,7 +280,10 @@ async function load() {
     const symbols = currentIndex().members.map((company) => company.symbol);
     render();
     for (let start = 0; start < symbols.length; start += CHUNK) {
-      const part = await fetchHeatmap(symbols.slice(start, start + CHUNK));
+      const wanted = symbols.slice(start, start + CHUNK);
+      // Gelmeyen parça ötekileri durdurmaz: hisseleri "verisi alınamadı" sayılır, Yenile yeniden ister.
+      const part = await fetchHeatmap(wanted)
+        .catch((error) => wanted.map((symbol) => ({ symbol, error: `Veri alınamadı: ${error.message}` })));
       if (current !== request) return;
       for (const row of part) rows.set(row.symbol, row);
       render();

@@ -23,7 +23,7 @@ def register_heatmap_routes(app: FastAPI, *, store_root, refresh_daily: Callable
                             read_record: Callable[[str], dict | None],
                             prefetch: Callable[[list[str]], None] = lambda symbols: None) -> None:
     """refresh_daily(sembol): depodaki günlük mumları gerekirse yeniler; mumlar depodan temizlenmeden okunur."""
-    cache: dict[str, tuple[float, dict]] = {}  # sembol → (okunduğu an, satır); sadece başarılı satırlar
+    cache: dict[str, tuple[float, dict]] = {}  # sembol → (okunduğu an, satır); sadece piyasa değeri bilinen satırlar
     guard = threading.Lock()
 
     def remembered(symbol: str) -> dict | None:
@@ -40,8 +40,9 @@ def register_heatmap_routes(app: FastAPI, *, store_root, refresh_daily: Callable
             return {"symbol": symbol, "error": f"Bilinmeyen sembol: {symbol}"}
         except Exception as exc:  # indirilemeyen hisse haritayı bozmasın
             return {"symbol": symbol, "error": f"Veri alınamadı: {getattr(exc, 'detail', None) or exc}"}
-        with guard:
-            cache[symbol] = (time.monotonic(), row)
+        if row["market_value"] is not None:  # veri paketi arkada iniyor olabilir: değeri bilinmeyen satır tekrar okunur
+            with guard:
+                cache[symbol] = (time.monotonic(), row)
         return row
 
     @app.get("/api/heatmap")
