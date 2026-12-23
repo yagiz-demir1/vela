@@ -9,20 +9,20 @@ import threading
 import time
 from typing import Callable
 
-import pandas as pd
 from fastapi import FastAPI, HTTPException, Query
 
 from vela.data.heatmap import heat_row
+from vela.data.store import read_prices
 from vela.data.symbols import get_symbol
 
 MAX_SYMBOLS = 60  # büyük endeksi sayfa parça parça ister; ilerleme görünür
 CACHE_SECONDS = 300
 
 
-def register_heatmap_routes(app: FastAPI, *, read_stored: Callable[[str], pd.DataFrame],
+def register_heatmap_routes(app: FastAPI, *, store_root, refresh_daily: Callable[[str], object],
                             read_record: Callable[[str], dict | None],
                             prefetch: Callable[[list[str]], None] = lambda symbols: None) -> None:
-    """read_stored(sembol): depodaki temizlenmemiş günlük mumlar (gerekirse yenilenir)."""
+    """refresh_daily(sembol): depodaki günlük mumları gerekirse yeniler; mumlar depodan temizlenmeden okunur."""
     cache: dict[str, tuple[float, dict]] = {}  # sembol → (okunduğu an, satır); sadece başarılı satırlar
     guard = threading.Lock()
 
@@ -33,7 +33,9 @@ def register_heatmap_routes(app: FastAPI, *, read_stored: Callable[[str], pd.Dat
 
     def fresh(symbol: str) -> dict:
         try:
-            row = heat_row(symbol, read_stored(symbol), read_record(symbol), get_symbol(symbol)["currency"])
+            refresh_daily(symbol)
+            candles = read_prices(symbol, timeframe="1d", root=store_root)
+            row = heat_row(symbol, candles, read_record(symbol), get_symbol(symbol)["currency"])
         except KeyError:
             return {"symbol": symbol, "error": f"Bilinmeyen sembol: {symbol}"}
         except Exception as exc:  # indirilemeyen hisse haritayı bozmasın
