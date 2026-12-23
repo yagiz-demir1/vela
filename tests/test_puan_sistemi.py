@@ -104,10 +104,13 @@ def test_golden_cross_conditions():
     assert len(cross) == 1 and table["k34"].iloc[cross[0]:].all() and not table["k34"].iloc[cross[0] - 1]
 
 
-def test_score_scan_is_in_the_community_group():
+def test_score_scan_is_in_the_community_group_with_default_threshold_18():
     item = next(i for g in presets.catalog() for i in g["items"] if i["id"] == "tt_puan")
     assert item["params"][0]["max"] == 69 and "TEMV" in item["note"]
     assert presets.render("tt_puan", [30]) == "puan_sistemi() >= 30"
+
+    # score scan default threshold is 18
+    assert item["params"][0]["default"] == 18
 
 
 def test_zero_volume_days_give_no_volume_points():
@@ -135,9 +138,3 @@ def test_screener_columns_use_recent_bars_and_a_failing_column_keeps_the_row(tmp
     assert row["puan"] == full  # son 1000 mumla aynı sonuç
     assert row["uzaklik"] == pytest.approx(prices["close"].iloc[-1] / prices["close"].iloc[-200:].mean() - 1)
     assert row["bozuk"] is None
-
-
-def test_score_scan_default_threshold_is_18():
-    # Yağız 12.12: BIST 100 testinde puan günlerin %99'unda ≤ 21 → 25 varsayılanı çoğu gün boş liste veriyordu
-    item = next(i for g in presets.catalog() for i in g["items"] if i["id"] == "tt_puan")
-    assert item["params"][0]["default"] == 18

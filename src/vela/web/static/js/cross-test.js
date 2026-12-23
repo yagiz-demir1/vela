@@ -244,6 +244,9 @@ function notes() {
     if (cross.discovery.tested) {
       items.push(`${list}: fikrin bulunduğu ${cross.discovery.tested} sembol sayılmadı (${cross.discovery.beat} tanesinde al-tut'u yendi).`);
     }
+    if (cross.tied) {
+      items.push(`${list}: ${cross.tied} sembolde strateji al-tut'la aynı sonucu verdi; şans hesabında yarım sayıldı.`);
+    }
     if (cross.correlation !== null && cross.tested >= 2) {
       items.push(`${list}: sembollerin günlük farkları ortalama ${decimal(cross.correlation)} korelasyonlu; `
         + `${cross.tested} sembol yaklaşık ${decimal(cross.effective_n)} bağımsız deneme gibi sayıldı.`);

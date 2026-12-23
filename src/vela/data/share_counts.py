@@ -48,8 +48,17 @@ CLASS_LIMIT = 1e7
 CLASS_FACTOR = {"BRK-B": (("2010-01-21", 30.0), ("9999-12-31", 1500.0))}
 
 
+# ABD'de makbuzla (ADS) işlem gören hissede bir makbuzun taşıdığı pay; kaynaktaki pay sayısı makbuzu değil payı sayar
+# (G-1093: PDD'nin piyasa değeri 4 kat büyük çıkıyordu). Evrendeki öteki makbuzlar (ASML, ARM) bire birdir.
+SHARES_PER_RECEIPT = {"PDD": 4.0}
+
+
 def in_listed_class(symbol: str, records: list[dict]) -> list[dict]:
-    """Pay sayısı başka sınıfın payı cinsinden gelen hissede kayıtları işlem gören sınıfa çevirir."""
+    """Pay sayısı başka sınıfın payı ya da makbuzun altındaki pay cinsinden gelen hissede kayıtları işlem gören
+    kâğıda çevirir. Kaynağın kaydına bir kez uygulanır (`fundamentals_pit.load(as_published=True)` çevirmez)."""
+    per_receipt = SHARES_PER_RECEIPT.get(symbol.upper())
+    if per_receipt:
+        return [_with_shares(r, r["values"]["shares"] / per_receipt) if r["values"].get("shares") else r for r in records]
     factors = CLASS_FACTOR.get(symbol.upper())
     if not factors:
         return records

@@ -38,7 +38,7 @@ import numpy as np
 import pandas as pd
 
 from vela.data.rates import currency_of
-from vela.data import fundamentals, money_month, share_counts
+from vela.data import fundamentals, money_month, share_counts, statement_scale
 from vela.data.atomic import atomic_write_text
 from vela.data.filenames import safe_stem
 
@@ -373,20 +373,23 @@ _load_locks_guard = threading.Lock()
 
 
 def load(symbol: str, cache_dir: str | Path | None = None, source: Callable | None = None,
-         max_age_days: float = MAX_AGE_DAYS, refresh: bool = True) -> dict[str, Any]:
+         max_age_days: float = MAX_AGE_DAYS, refresh: bool = True, as_published: bool = False) -> dict[str, Any]:
     """Sembolün nokta-zamanlı dönem kayıtları: {"symbol", "records", "source", "updated"}.
+
+    Kayıtlar yanlış ölçekli dönemleri onarılmış gelir (G-1090). `as_published=True` kaynağın yazdığı sayıları verir:
+    gece işi veri paketine bunu yazar, yoksa onarım kalıcı olur ve kural değişince geri alınamaz.
 
     `refresh=False` sadece önbelleği okur (ağ yok; yoksa boş kayıt). `source(symbol, first) -> (tablolar, açıklama
     günleri)` testlerde sahte kaynak içindir. Kaynak hata verirse önbellekteki kayıt (varsa) döner.
     """
     cache_dir = Path(cache_dir) if cache_dir is not None else Path(".cache/finansallar")
     if not refresh:
-        return _listed_class(symbol, _load(symbol, cache_dir, source, max_age_days, refresh))
+        return _listed_class(symbol, _load(symbol, cache_dir, source, max_age_days, refresh), as_published)
     # G-923: aynı şirket için aynı anda gelen iki istek kaydı birlikte yenileyip eski dönemleri silmesin.
     with _load_locks_guard:
         lock = _load_locks.setdefault(str(cache_dir / safe_stem(symbol)), threading.Lock())
     with lock:
-        return _listed_class(symbol, _load(symbol, cache_dir, source, max_age_days, refresh))
+        return _listed_class(symbol, _load(symbol, cache_dir, source, max_age_days, refresh), as_published)
 
 
 def on_hand(symbol: str, cache_dir: str | Path | None = None, source: Callable | None = None) -> dict[str, Any]:
@@ -404,9 +407,61 @@ def _night_record(symbol: str, cache_dir: Path) -> dict[str, Any] | None:
     return pack_sync.financials(symbol, "abd" if _is_us(symbol) else "diger")
 
 
-def _listed_class(symbol: str, data: dict[str, Any]) -> dict[str, Any]:
-    """G-1062: pay sayısı başka sınıfın payıyla gelen hissede (BRK-B) çevrilmiş kayıtlar; diskteki kayıt değişmez."""
-    records = share_counts.in_listed_class(symbol, data["records"])
+FOREIGN_RATIO, FOREIGN_NEAR_DAYS = 4.5, 800
+# Kaynağın aynı aralıkta iki ayrı şirket kapsamını karıştırdığı dönemler (ilk ve son dönem sonu dahil); okurken atılır.
+# OYAKC (G-1093): 2020'deki birleşmeden sonra İş Yatırım 2018 ve 2019 yıl sonlarını birleşmiş şirketle (varlık 3,9
+# milyar TL, 785 milyon pay) yeniden yazdı, aradaki çeyrekler eski Mardin Çimento (0,35 milyar TL, 110 milyon pay)
+# kaldı; 2019'un çeyrek ciroları da yarı yarıya karışık. Yeniden yazılan sayılar o gün bilinmiyordu da.
+MIXED_SCOPE = {"OYAKC.IS": ("2018-12-31", "2020-03-31")}
+
+
+def _one_scope(symbol: str, records: list[dict]) -> list[dict]:
+    """Karışık aralıktaki dönemler boş kalemlerle kalır: silinseydi oranlar yıllar önceki döneme dönerdi (yeni bilanço,
+    2017'nin kârı). Boş dönem `unsplit` ile işaretlenir, `_newest_value` ondan geriye gitmez."""
+    span = MIXED_SCOPE.get(symbol.upper())
+    if not span:
+        return records
+    return [{**r, "values": dict.fromkeys(r["values"]), "unsplit": {**(r.get("unsplit") or {}), **r["values"]}}
+            if span[0] <= r["end"] <= span[1] else r for r in records]
+
+
+# Yahoo'nun tabloları başka para biriminde verdiği, SEC'e dolarla bildiren şirketler: Yahoo kaydı hiç kullanılmaz.
+YAHOO_OTHER_MONEY = {"PDD"}
+
+
+def _one_currency(symbol: str, records: list[dict]) -> list[dict]:
+    """SEC kayıtlarına başka para birimiyle karışmış Yahoo kayıtları olmadan (G-1093).
+
+    PDD gibi yabancı şirket SEC'e yıllık raporunu dolar karşılığıyla verir; SEC'e ulaşılamayan gece Yahoo'dan gelen
+    çeyrekler yuan cinsindendi ve aynı kayda "USD" etiketiyle karışmıştı. Yeni karışma `_load`'da önlenir; eski kayıtta
+    para birimi yazmadığı için büyüklükten tanınır: bir Yahoo kaydının toplam varlığı VE özkaynağı, 800 gün içindeki
+    SEC kayıtlarının en büyüğünün 4,5 katını geçiyorsa şirketin bütün Yahoo kayıtları atılır. Hızlı büyüyen ya da
+    birleşen şirkette oran 3 dolayında kalır (NBIS 3,1; VMRK 3,2), yuan/dolar 7'dir. En büyüğe bakılır: tek bir SEC
+    dönemi bin kat küçük yazılmışsa (G-1090'ın onaramadığı uç dönem) Yahoo kaydı yabancı görünmez."""
+    sec = [r for r in records if r.get("basis") == "sec_basvuru" and r["values"].get("total_assets") and r["values"].get("equity")]
+    other = [r for r in records if r.get("basis") in share_counts.YAHOO_BASES]
+    if not sec or not other:
+        return records
+
+    def foreign(record: dict) -> bool:
+        values, end = record["values"], date.fromisoformat(record["end"])
+        near = [r["values"] for r in sec if abs((date.fromisoformat(r["end"]) - end).days) <= FOREIGN_NEAR_DAYS]
+        return bool(near) and all((values.get(key) or 0.0) > FOREIGN_RATIO * max(r[key] for r in near) > 0
+                                  for key in ("total_assets", "equity"))
+
+    if symbol.upper() in YAHOO_OTHER_MONEY or any(map(foreign, other)):
+        return [r for r in records if r.get("basis") not in share_counts.YAHOO_BASES]
+    return records
+
+
+def _listed_class(symbol: str, data: dict[str, Any], as_published: bool = False) -> dict[str, Any]:
+    """G-1062: pay sayısı başka sınıfın payıyla gelen hissede (BRK-B) çevrilmiş kayıtlar; G-1090: yanlış ölçekli ve
+    kuruluş bilançosu dönemleri onarılmış kayıtlar. Diskteki kayıt değişmez."""
+    if as_published:
+        return data
+    # Para birimi onarımdan sonra karşılaştırılır: 1000 kat küçük yazılmış SEC bilançosu Yahoo'yu yabancı göstermesin.
+    records = statement_scale.repair(share_counts.in_listed_class(symbol, _one_scope(symbol, data["records"])))
+    records = _one_currency(symbol, records)
     return data if records is data["records"] else {**data, "records": records}
 
 
@@ -453,6 +508,16 @@ def _load(symbol: str, cache_dir: Path, source: Callable | None, max_age_days: f
             return cached
         raise
     is_long, no_long = raw.get("source") in LONG_SOURCES, bool(raw.get("no_long"))
+    info = raw.get("info") if isinstance(raw.get("info"), dict) else {}
+    if cached is not None and had_long and not is_long:
+        # G-1093: uzun kaynağa (SEC) ulaşılamadı. Yahoo başka para birimiyle veriyorsa (PDD: yuan) ya da para birimini
+        # söylemiyorsa uzun kaynağın kaydına karıştırılmaz. Kayıttaki para birimi eski bir Yahoo yazımından kalmış
+        # olabilir: SEC kaydı her zaman dolardır.
+        money = info.get("financialCurrency")
+        from_sec = any(r.get("basis") == "sec_basvuru" for r in cached["records"])
+        expected = "USD" if from_sec else (cached.get("currency") or {}).get("financial")
+        if symbol.upper() in YAHOO_OTHER_MONEY or (expected and money != expected):
+            return cached
     full = is_long or no_long or not _long_capable(symbol)
     new = raw["records"] if "records" in raw else records_from_tables(symbol, raw, earnings)
     old = cached["records"] if cached else []
@@ -460,7 +525,6 @@ def _load(symbol: str, cache_dir: Path, source: Callable | None, max_age_days: f
     # açıklanma günü yasal süreden geldiği için bu geçmişi değiştirmez.
     new_first = full and _new_first(long_done, had_long, is_long)
     records = merge_records(new, _without_stale(new, old)) if new_first else merge_records(old, new)
-    info = raw.get("info") if isinstance(raw.get("info"), dict) else {}
     # G-950: uzun kaynağa ulaşılamadıysa eski sürümün uzun kayıtları düzelmemiştir; sürüm eski kalır, 1 saat sonra denenir.
     waiting = old_rows and _has_long(symbol, cached) and not is_long
     result = {"symbol": symbol, "records": records, "source": raw.get("source", "Yahoo"),

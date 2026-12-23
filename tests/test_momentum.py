@@ -5,7 +5,7 @@ import pytest
 from vela.strategies.momentum import momentum_positions
 
 
-def test_momentum_returns_series_with_zero_or_one():
+def test_momentum_returns_zero_or_one_and_example_from_task():
     """momentum_positions fonksiyonu sadece 0 veya 1 değerlerini içeren bir Series döndürmelidir."""
     close = pd.Series(range(1, 301))
     positions = momentum_positions(close, lookback=252, skip=21)
@@ -13,6 +13,10 @@ def test_momentum_returns_series_with_zero_or_one():
     assert isinstance(positions, pd.Series)
     assert len(positions) == len(close)
     assert set(positions.unique()).issubset({0, 1})
+
+    # Görevdeki örnek girdi ve çıktı doğrulanmalıdır.
+    assert (positions.iloc[:252] == 0).all()
+    assert (positions.iloc[252:] == 1).all()
 
 
 def test_momentum_initial_days_are_zero():
@@ -68,12 +72,3 @@ def test_momentum_invalid_parameters_raise_value_error():
 
     with pytest.raises(ValueError):
         momentum_positions(close, lookback=0, skip=2)
-
-
-def test_momentum_example_from_task():
-    """Görevdeki örnek girdi ve çıktı doğrulanmalıdır."""
-    close = pd.Series(range(1, 301))
-    positions = momentum_positions(close, lookback=252, skip=21)
-
-    assert (positions.iloc[:252] == 0).all()
-    assert (positions.iloc[252:] == 1).all()

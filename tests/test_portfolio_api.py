@@ -74,7 +74,7 @@ def test_two_strategies_share_one_account(make):
     assert body["period"] == "gelistirme" and body["cutoff"] == "2024-01-01"
 
 
-def test_portfolio_only_sees_the_development_period_and_counts_each_strategy_as_a_trial(make):
+def test_portfolio_only_sees_the_development_period_counts_trials_and_a_sleeve_matches_the_batch_summary(make):
     client, seen, db = make()
     body = post(client, [{"code": MA, "universe": "Bankalar"}, {"code": MA_LONG, "universe": "Bankalar"}]).json()
     assert len(seen["last_dates"]) == 2 and max(seen["last_dates"]) < pd.Timestamp("2024-01-01")
@@ -82,11 +82,7 @@ def test_portfolio_only_sees_the_development_period_and_counts_each_strategy_as_
     assert body["trials"] == count_trials(str(db), "gelistirme", source="ekran") == 2
     assert count_trials(str(db), "final") == 0
 
-
-def test_a_sleeve_alone_matches_the_batch_portfolio_summary(make):
-    """Kolun tek başına sonucu, aynı listede toplu testin portföy özetiyle aynı (aynı hesap)."""
-    client, seen, db = make()
-    body = post(client, [{"code": MA, "universe": "Bankalar"}, {"code": MA_LONG, "universe": "Bankalar"}]).json()
+    # Kolun tek başına sonucu, aynı listede toplu testin portföy özetiyle aynı (aynı hesap).
     batch = client.post("/api/strategy/batch", json={"code": MA, "universe": "Bankalar", "cost_bps": 10},
                         headers=OWN).json()
     sleeve = body["sleeves"][0]["metrics"]
