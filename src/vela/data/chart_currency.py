@@ -15,6 +15,7 @@ Londra hisseleri peni (GBp) ile fiyatlanır: GBP'ye çevirirken 100'e bölünür
 
 from collections.abc import Callable
 
+import numpy as np
 import pandas as pd
 
 # 1 birim paranın USD değeri: (kur sembolü, ters mi). USD/TRY ters çevrilir (1 TL = 1 / kur dolar).
@@ -101,6 +102,11 @@ def _factor_on(factor: pd.Series, days: pd.DatetimeIndex, previous_day: bool) ->
     used = pd.DatetimeIndex(factor.index[pos[valid]])
     stale = int(((lookup[valid] - used) > pd.Timedelta(days=STALE_DAYS)).sum())
     return values, stale
+
+
+def rate_on(factor: pd.Series, index) -> np.ndarray:
+    """Her muma `daily_factor` çarpanı: o güne kadarki son değer; kur başlamadan önce NaN (finansal oranlar, G-1242)."""
+    return _factor_on(factor, _dates(index), previous_day=False)[0].to_numpy()
 
 
 def convert(df: pd.DataFrame, info: dict, target: str, read_fx: Callable[[str], pd.DataFrame], *,

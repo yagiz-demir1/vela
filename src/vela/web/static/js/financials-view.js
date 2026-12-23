@@ -2,7 +2,7 @@
 
 import { formatPrice } from './format.js';
 import { formatAmount, formatRatio, tableUnit, formatInUnit } from './financials.js';
-import { fetchFinancials, fetchFinancialPeers } from './api.js';
+import { fetchEvents, fetchFinancials, fetchFinancialPeers } from './api.js';
 import { barChartSvg, missingNote } from './financial-charts.js';
 import { loadTrends, setupTrends } from './financial-trends-view.js';
 import { state } from './state.js';
@@ -83,6 +83,15 @@ function renderFinancialSummary(data) {
   }));
   $('finansal-dayanak').replaceChildren(...[basisNote(data.stats_basis, data.period), moneyNote(data.money_month, data.real_growth)]
     .filter(Boolean).map((text) => cell('span', text)));
+}
+
+/** Kaynağın temettü verimi yoksa ya da güvenilmezse (Londra, 0) son 12 ayın temettüsünden yazılır (G-1244). */
+async function fillDividendYield(data) {
+  if (data.stats?.dividend_yield != null) return;
+  const events = await fetchEvents(data.symbol).catch(() => null); // olaylar gelmezse kart – kalır
+  if (events?.dividend_yield == null || state.financialData !== data) return;
+  const value = document.querySelector('#finansal-ozet [data-oran="dividend_yield"] .deger');
+  if (value) value.textContent = formatRatio(events.dividend_yield, 'yuzde');
 }
 
 // Tablo düğmesi → API alanı (G-092).
@@ -396,6 +405,7 @@ export async function loadFinancials() {
       box.style.display = 'none';
       state.financialData = data;
       renderFinancialSummary(data);
+      fillDividendYield(data);
       // 08.12: BIST tabloları İş Yatırım'dan (KAP'a gönderilen tablolar), diğerleri Yahoo'dan.
       // G-360: süresi geçmiş kayıt beklemeden gösterilir; yenisi arka planda indirilir (sonraki açılışta görünür).
       $('finansal-kaynak').textContent = !data.source ? ''
