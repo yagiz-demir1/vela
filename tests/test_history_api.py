@@ -175,7 +175,7 @@ def test_single_test_keeps_what_the_detail_view_shows(client):
     """G-1262: eğriler ve denetimler kayıtla saklanır; liste onları taşımaz, tek kayıt açar."""
     body = single(client)
     listed = client.get("/api/history").json()[0]
-    assert "detail" not in listed and listed["origin"] is None and listed["cross"] is None
+    assert "detail" not in listed and "origin" not in listed and "cross" not in listed
     full = client.get(f"/api/history/{body['history_id']}").json()
     curves = full["detail"]["curves"]
     assert len(curves["equity"]) == len(curves["benchmark_equity"]) > 100
@@ -232,7 +232,7 @@ def test_database_from_an_older_version_is_still_listed(client, tmp_path):
             conn.execute(f"ALTER TABLE history DROP COLUMN {name}")
         conn.commit()
     row = client.get("/api/history").json()[0]
-    assert row["origin"] is None and client.get(f"/api/history/{row['id']}").json()["detail"] is None
+    assert row["strategy"] == "Ortalama üstü" and client.get(f"/api/history/{row['id']}").json()["detail"] is None
 
 
 def test_workshop_session_remembers_its_source(client, tmp_path):

@@ -107,7 +107,7 @@ def seen_along(results_db: str, origin: str | None) -> set[str]:
                 seen.update(record["universe"], record["former"] or [])
         except KeyError:
             break
-        origin = record["origin"]
+        origin = record.get("origin")
     return seen
 
 

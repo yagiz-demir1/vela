@@ -184,13 +184,17 @@ def record_result(db_path: str, entry: dict) -> int:
 
 def _as_dict(row) -> dict:
     """`history` satırı (SELECT sırası: id … cross_summary) → sözlük; JSON sütunları açılır."""
-    return {
+    entry = {
         "id": row[0], "created_at": row[1], "kind": row[2], "strategy": row[3], "target": row[4], "period": row[5],
         "cost_bps": float(row[6]), "assumptions": json.loads(row[7]), "params": json.loads(row[8]),
         "metrics": json.loads(row[9]), "benchmark": json.loads(row[10]),
         "stats": json.loads(row[11]) if row[11] is not None else None, "start": row[12], "end": row[13],
-        "origin": row[14], "cross": json.loads(row[15]) if row[15] is not None else None,
     }
+    if row[14] is not None:  # G-1262: isteğe bağlı alanlar yalnız doluysa döner (kayıt verildiği gibi okunur)
+        entry["origin"] = row[14]
+    if row[15] is not None:
+        entry["cross"] = json.loads(row[15])
+    return entry
 
 
 def list_results(
