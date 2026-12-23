@@ -42,8 +42,8 @@ def test_risk_without_stop_is_refused_and_rules_can_be_cleared(app):
     app.page.click("#risk-tamam")
     assert app.page.is_visible("#risk-penceresi")
     assert "zarar kes" in app.page.inner_text("#risk-hata")
-    app.page.click("#risk-temizle")
-    app.page.click("#risk-tamam")
+    app.page.click("#risk-temizle")  # G-1172: kuralları kaldırır ve pencereyi kapatır ("Tamam" gerekmez)
+    assert not app.page.is_visible("#risk-penceresi")
     assert app.page.inner_text("#risk-ayarlari").strip() == "🛡 Risk"
     run_test(app)
     assert "Zarar kesle çıkış" not in app.page.inner_text("#strateji-ozet")
