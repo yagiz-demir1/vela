@@ -1,0 +1,46 @@
+name: Yahoo boşluk ölçümü (geçici)
+on:
+  push:
+    branches: ["claude/olcum-yahoo-bosluk-*"]
+permissions:
+  contents: read
+jobs:
+  ilk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kurulum
+      - run: python -u olcum/bosluk.py 0
+  bir:
+    needs: ilk
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kurulum
+      - run: python -u olcum/bosluk.py 325
+  iki:
+    needs: bir
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kurulum
+      - run: python -u olcum/bosluk.py 325
+  uc:
+    needs: iki
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kurulum
+      - run: python -u olcum/bosluk.py 325
+  dort:
+    needs: uc
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kurulum
+      - run: python -u olcum/bosluk.py 325
