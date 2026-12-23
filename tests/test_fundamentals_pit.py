@@ -286,6 +286,7 @@ def test_extra_ratios_by_hand():
     # TTM net kâr 80, hasılat 480, brüt kâr 240, serbest nakit 20; piyasa değeri 1000; kâr büyümesi %100
     assert row["fin_roa"] == pytest.approx(4.0)
     assert row["fin_brut_marj"] == pytest.approx(50.0)
+    assert row["fin_brut_varlik"] == pytest.approx(12.0)  # G-1013: 240 / 2000
     assert row["fin_fcf_verim"] == pytest.approx(2.0)
     assert row["fin_peg"] == pytest.approx(12.5 / 100)
     assert row["fin_cari_oran"] == pytest.approx(1.5)
@@ -297,8 +298,16 @@ def test_peg_empty_when_earnings_shrink_and_extra_ratios_empty_without_items():
                           ("2024-09-30", 10, 100), ("2024-12-31", 10, 100)])
     row = pit.on_bars(shrinking, daily_prices()).loc[pd.Timestamp("2025-03-03")]
     assert row["fin_fk"] == pytest.approx(25.0)
-    for name in ("peg", "roa", "brut_marj", "fcf_verim", "cari_oran"):
+    for name in ("peg", "roa", "brut_marj", "brut_varlik", "fcf_verim", "cari_oran"):
         assert np.isnan(row[f"fin_{name}"]), name
+
+
+def test_gross_profit_above_sales_is_not_used_against_assets():
+    """G-1013, gerçek veri (SAHOL, IBKR): finans payı büyük şirkette brüt kâr satıştan büyük yazılıyor; ölçü boş kalır."""
+    records = [dict(r, values=dict(r["values"], gross_profit=r["values"]["revenue"] * 1.4, total_assets=2000.0))
+               for r in EIGHT]
+    row = pit.on_bars(records, daily_prices()).loc[pd.Timestamp("2025-03-03")]
+    assert np.isnan(row["fin_brut_varlik"]) and row["fin_roa"] == pytest.approx(4.0)
 
 
 def test_records_read_cashflow_and_current_items():

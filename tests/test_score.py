@@ -6,7 +6,7 @@ import pytest
 
 from vela.engine.score import COLUMNS, METRICS, measures_on, momentum_12_1, score_history, score_table
 
-BASE = {"fk": 10.0, "pddd": 2.0, "fd_favok": 8.0, "piotroski": 5.0, "net_marj": 10.0, "borc_ozk": 1.0,
+BASE = {"fk": 10.0, "pddd": 2.0, "fd_favok": 8.0, "piotroski": 5.0, "net_marj": 10.0, "brut_varlik": 25.0, "borc_ozk": 1.0,
         "momentum": 10.0, "favok_marj": 20.0}
 
 
@@ -140,3 +140,31 @@ def test_past_scores_compare_only_that_days_members_and_match_the_daily_table():
         assert history[part].loc[days[0]].drop("h6").tolist() == pytest.approx(expected[part].drop("h6").tolist())
         assert history[part]["h6"].isna().all() and np.isnan(history[part].loc[days[1], "h0"])
     assert history["toplam"].loc[days[1], "h1"] == 69  # h0 yokken en iyisi h1
+
+
+def test_gross_profit_to_assets_is_one_quarter_of_the_quality_points():
+    """G-1013 (Yağız 23.12): kalite dört ölçünün ortalaması; puan sınırları değişmez."""
+    values = ladder()
+    before = score_table(values, one_sector(values)).loc["h0"]
+    values.loc["h0", "brut_varlik"] = -1.0  # en iyiden en kötüye
+    after = score_table(values, one_sector(values)).loc["h0"]
+    assert before["kalite"] == 23 and after["kalite"] == pytest.approx(23 * 3 / 4)
+    assert after["ucuzluk"] == before["ucuzluk"] and after["teknik"] == before["teknik"]
+
+
+def test_company_without_gross_profit_is_scored_with_its_other_quality_measures():
+    values = ladder()
+    values.loc["h0", "brut_varlik"] = np.nan
+    assert score_table(values, one_sector(values)).loc["h0", "kalite"] == 23  # ceza yok
+
+
+@pytest.mark.parametrize("sector", ["Banka", "Sigorta", "Finansal hizmetler", "Finansal teknoloji",
+                                    "Sağlık hizmetleri"])
+def test_unfit_sectors_are_not_ranked_by_gross_profit_to_assets(sector):
+    """Finans (varlık müşteri parası; LSEG %1) ve sağlık hizmetleri (brüt kâr şişkin; UNH %127): kimsenin puanına girmez."""
+    values = pd.concat([ladder(6), ladder(2).rename(index="f{}".format)])
+    values.loc["fh0", "brut_varlik"], values.loc["fh1", "brut_varlik"] = 0.1, 99.0
+    sectors = pd.Series(["Sanayi"] * 6 + [sector] * 2, index=values.index)
+    empty = values.copy()
+    empty.loc[["fh0", "fh1"], "brut_varlik"] = np.nan
+    pd.testing.assert_frame_equal(score_table(values, sectors), score_table(empty, sectors))

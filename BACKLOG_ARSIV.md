@@ -6657,6 +6657,19 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Kapsam dışı:** Karne ekranını geri getirmek; hüküm kuralını değiştirmek.
 
+## [x] G-1013: Kalite puanına brüt kâr / toplam varlık (Yağız 23.12)
+
+**Hedef:** 69 puanın kalite grubuna dördüncü ölçü olarak brüt kâr / toplam varlık girsin.
+
+**Bitme şartı (test):**
+- Oran elle hesapla aynı; brüt kâr yoksa ya da satıştan büyükse boş
+- Ölçü kalitenin dörtte biridir; brüt kârı olmayan şirket ceza almaz; finans ve sağlık hizmetleri şirketinde kullanılmaz ve nedeni yazılır
+- Puan tablosunda yüzde olarak görünür; İngilizce sayfada Türkçe metin kalmaz
+
+**Dokunulacak dosyalar:** `src/vela/data/fundamentals_pit.py`, `src/vela/engine/score.py`, `src/vela/indicators/timeframe.py`, `src/vela/web/score_api.py`, `veri/semboller.csv`, `src/vela/web/static/js/factor-score.js`, `src/vela/web/static/js/indicator-panel.js`, `src/vela/web/static/index.html`, çeviriler, testler
+
+**Kapsam dışı:** Grup ağırlıkları; geçmiş puan testini tekrarlamak; SEC brüt kâr hesabını düzeltmek.
+
 ## [x] G-1011: Parametre aramada bütün ayarların ortalaması (Yağız 23.12)
 
 **Hedef:** En iyi ayarın yanında bütün ayarların ortalaması ve al-tut görünsün.
