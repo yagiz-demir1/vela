@@ -49,6 +49,7 @@ import vela.data.fundamentals_pit as fundamentals_pit
 import vela.data.intraday as intraday
 import vela.indicators.builtin  # noqa: F401  (yerleşik göstergeler kayıt sistemine eklenir)
 from vela.data.explorer import explorer_tree
+from vela.data.history import DEFAULT_START, EARLY_STARTS, history_start
 from vela.data.loader import forget_latest_day, needs_final_close
 from vela.data.quality import clean_prices
 from vela.data.store import read_prices, resample_prices, store_path, update_store
@@ -99,8 +100,6 @@ from vela.web.version import installed_version
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
-# Depoda olmayan bir sembol istendiğinde bu tarihten bugüne kadarki günlük veri indirilir.
-HISTORY_START = "2000-01-01"
 # Depodaki veri bundan eskiyse istenince yenilenir (önbellek sadece eksik günleri indirir).
 # Not: gün içinde açılan mum, o günün ilk indirmesindeki hâliyle kalır; ertesi günkü yenilemede düzelir.
 REFRESH_AFTER = timedelta(hours=6)
@@ -223,7 +222,9 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         if remembered is not None and time.monotonic() - remembered[0] < PREFETCH_ERROR_SECONDS:
             return remembered[1]
         end = (today() + timedelta(days=1)).isoformat()  # [start, end): bugün dahil
-        result = update_store([symbol], HISTORY_START, end, source=source, root=store_root)
+        result = update_store([symbol], history_start(symbol), end, source=source, root=store_root)
+        if symbol in result["hatalar"] and symbol in EARLY_STARTS:  # G-1033: eski yıllar alınamadıysa 2000'den (paket yeter)
+            result = update_store([symbol], DEFAULT_START, end, source=source, root=store_root)
         return result["hatalar"].get(symbol)
 
     def read_or_download(symbol: str, timeframe: str, read: bool = True) -> tuple[pd.DataFrame | None, str | None]:

@@ -58,7 +58,7 @@ _TITLES = {item["name"]: item["title"] for item in external.available()}
 
 def _make(name: str, series: str):
     def compute(prices: pd.DataFrame) -> pd.DataFrame:
-        values = external.on_bars(series, prices.index)
+        values = external.on_bars(series, prices.index, history=True)
         return pd.DataFrame({name: values.to_numpy()}, index=prices.index)
     return compute
 

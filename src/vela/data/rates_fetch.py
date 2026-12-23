@@ -55,6 +55,9 @@ HISTORY_SOURCES = {"TRY": "BIS WS_CBPOL D.TR", "EUR": "FRED ECBDFR", "USD": "FRE
 # ECB 8 Ekim 2008'de faizi indirdi, 9 Ekim'de faiz koridorunu daralttı: mevduat faizi bir günlüğüne 3,25 → 2,75 → 3,25
 # oldu. İkinci hareket artırım değildi; iki satır da alınmaz (indirim 12 Kasım 2008 satırıyla görünür).
 HISTORY_SKIP = {"EUR": ("2008-10-08", "2008-10-09")}
+# G-1033: 1999'dan önceki kararlar, 2000 öncesi fiyatı olan endekslerin nakit getirisi için (`data.history`): DAX'ta euro
+# yoktu, boştaki mark Almanya'nın politika faizini kazanır (BIS D.DE, 1998 sonunda biter). (BIS alanı, istenen ilk gün)
+EARLY_AREAS = {"EUR": ("DE", "1987-12-01"), "USD": ("US", "1985-09-01")}
 HISTORY_GAP_DAYS = 45  # kaynak ana dosyanın ilk gününe bu kadar yaklaşmıyorsa eksik sayılır (yazılmaz)
 BIS_AREAS = {"TRY": ("TR", "2010-05-20"), "GBP": ("GB", "1999-01-01"), "JPY": ("JP", "1999-01-01")}  # alan, ilk gün
 
@@ -219,6 +222,39 @@ def backfill(fetch: Callable[[str], str] = fetch_text, folder: str | Path | None
     return [backfill_currency(currency, root, fetch) for currency in HISTORY_SOURCES]
 
 
+def early_currency(currency: str, folder: Path, fetch: Callable[[str], str]) -> dict:
+    """`gecmis/<PARA>.csv`'nin başına `HISTORY_START`'tan önceki kararları bir kez ekler; dosyadaki satırlar değişmez."""
+    entry = {"currency": currency, "status": "hata", "added": 0, "last_date": None, "notes": [], "message": ""}
+    try:
+        target = folder / HISTORY_FOLDER / f"{currency}.csv"
+        if not target.is_file():
+            raise ValueError(f"geçmiş dosyası yok: {target.name}")
+        header, *rows = target.read_text(encoding="utf-8").splitlines()
+        if rows[0] < HISTORY_START:
+            entry.update(status="ayni", message="eski kararlar var, dokunulmadı")
+            return entry
+        area, start = EARLY_AREAS[currency]
+        daily = parse_bis(fetch(BIS_URL.format(area=area, start=start))).sort_index()
+        daily = daily[daily.index < pd.Timestamp(HISTORY_START)]
+        if daily.empty or (pd.Timestamp(HISTORY_START) - daily.index.max()).days > HISTORY_GAP_DAYS:
+            raise ValueError(f"kaynak {HISTORY_START} gününe ulaşmıyor")
+        if ((daily < LOW) | (daily > HIGH)).any():
+            raise ValueError("akla yatkın olmayan değer")
+        points = change_points(daily)
+        lines = [f"{row.date},{format_rate(float(row.annual_pct))}" for row in points.itertuples(index=False)]
+        atomic_write_text(target, "\n".join([header, *lines, *rows]) + "\n")
+        entry.update(status="guncellendi", added=len(lines), last_date=points["date"].iloc[-1])
+    except Exception as exc:  # bir paranın hatası diğerlerini durdurmaz
+        entry["message"] = f"{type(exc).__name__}: {exc}"
+    return entry
+
+
+def early(fetch: Callable[[str], str] = fetch_text, folder: str | Path | None = None) -> list[dict]:
+    """1999 öncesi faiz kararları (`EARLY_AREAS`); para başına bir rapor satırı."""
+    root = Path(folder) if folder is not None else default_rates_dir()
+    return [early_currency(currency, root, fetch) for currency in EARLY_AREAS]
+
+
 def update_rates(fetch: Callable[[str], str] = fetch_text, folder: str | Path | None = None,
                  today: date | None = None) -> list[dict]:
     """Faiz dosyalarını (`SOURCES`) günceller; para başına bir rapor satırı."""
@@ -230,6 +266,8 @@ def update_rates(fetch: Callable[[str], str] = fetch_text, folder: str | Path | 
 def main() -> int:
     report = [(SOURCES, entry, "yeni karar, kaynağın son günü") for entry in update_rates()]
     report += [(HISTORY_SOURCES, entry, "eski karar, sonuncusu") for entry in backfill()]
+    report += [({cur: f"BIS WS_CBPOL D.{area}" for cur, (area, _) in EARLY_AREAS.items()}, entry,
+                "1999 öncesi karar, sonuncusu") for entry in early()]
     for sources, entry, word in report:
         if entry["message"]:
             detail = entry["message"]

@@ -228,3 +228,33 @@ def test_a_partly_failed_sync_only_keeps_the_old_stamp_so_it_is_tried_again(tmp_
     assert result["error"] and result["downloaded"] == 0
     assert pack.read_manifest(local, "haber-icerik.json")["updated"] == "x"
     assert (local / "haber.parquet").read_bytes() == b"haber-1"
+
+
+def test_early_years_missing_in_the_pack_come_from_the_source(tmp_path):
+    """G-1033: paket 2000'den başlarken 2000 öncesi kaynaktan gelir; kaynak kapalıysa hata yutulmaz (önbellek o yılları
+    "indirildi" saymasın). Paket eski yılları taşıyınca kaynağa gidilmez."""
+    full = adjusted("1987-12-30", "2026-12-08")
+    pack.write(tmp_path / "yeni", {"^GDAXI": full[full.index >= "2000-01-01"], "AAA": full[full.index >= "2000-01-01"]},
+               pd.Timestamp("2026-12-08"))
+    calls = []
+
+    def source(ticker, start, end):
+        calls.append((ticker, start, end))
+        return full[(full.index >= start) & (full.index < end)]
+
+    def closed(ticker, start, end):
+        raise RuntimeError("kaynak kapalı")
+
+    df = pack_sync.pack_first(source, tmp_path / "yeni")("^GDAXI", "1987-12-30", "2026-12-09")
+    assert calls == [("^GDAXI", "1987-12-30", "2000-01-03")]
+    assert df.index.equals(full.index) and df["close"].to_numpy() == pytest.approx(full["close"].to_numpy(), rel=2e-5)
+    with pytest.raises(RuntimeError):
+        pack_sync.pack_first(closed, tmp_path / "yeni")("^GDAXI", "1987-12-30", "2026-12-09")
+    with pytest.raises(ValueError, match="eksik"):  # kısa cevap da "tamam" sayılmaz
+        pack_sync.pack_first(lambda t, start, end: full[(full.index >= "1996-01-01") & (full.index < end)],
+                             tmp_path / "yeni")("^GDAXI", "1987-12-30", "2026-12-09")
+    since_2000 = pack_sync.pack_first(closed, tmp_path / "yeni")("^GDAXI", "2000-01-01", "2026-12-09")
+    assert since_2000.index[0].year == 2000  # eski yıllar istenmediyse kaynak kapalıyken de paket yeter
+    assert pack_sync.pack_first(closed, tmp_path / "yeni")("AAA", "1987-12-30", "2026-12-09").index[0].year == 2000
+    pack.write(tmp_path / "tam", {"^GDAXI": full}, pd.Timestamp("2026-12-08"))
+    assert len(pack_sync.pack_first(closed, tmp_path / "tam")("^GDAXI", "1987-12-30", "2026-12-09")) == len(full)

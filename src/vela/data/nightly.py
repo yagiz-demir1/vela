@@ -45,11 +45,11 @@ import pandas as pd
 from vela.data import market_close, old_prices, pack
 from vela.data.loader import own_days
 from vela.data.atomic import atomic_write_text, atomic_write_with
+from vela.data.history import DEFAULT_START as START, history_start, lacks_early_years
 from vela.data.quality import clean_prices
 
 COLUMNS = ["open", "high", "low", "close", "volume"]
 RAW_CLOSE = "raw_close"  # düzeltilmemiş kapanış (G-620: veri paketi ham fiyatı bundan kurar); kaynak vermezse yok
-START = "2000-01-01"
 OVERLAP_DAYS = 10
 ADJUST_TOLERANCE = 1e-4  # ortak günlerde kapanış farkı (oran) bundan büyükse geçmiş yeniden ölçeklenmiştir (%0,15'lik temettü de)
 SHORT_HISTORY_DAYS = 365  # tam indirme saklanandan bu kadar geç başlıyorsa kısa dönmüştür; eski geçmiş korunur
@@ -123,7 +123,7 @@ def update_symbol(symbol: str, old: pd.DataFrame, fetch: Fetch, today: pd.Timest
 
     def full(status: str, note: str):
         try:
-            fresh = own_days(symbol, _normalize(fetch(symbol, START, end)))
+            fresh = own_days(symbol, _normalize(fetch(symbol, history_start(symbol), end)))
         except Exception as error:  # kaynak hatası tek sembolü durdurur, geceyi değil
             return old, "hata", f"indirilemedi: {error}"
         if fresh.empty:
@@ -136,6 +136,10 @@ def update_symbol(symbol: str, old: pd.DataFrame, fetch: Fetch, today: pd.Timest
     old = own_days(symbol, _weekdays_only(old))  # 13.12 öncesi saklanan hafta sonu satırları da temizlenir
     if old.empty:
         return full("yeni", "")
+    if lacks_early_years(symbol, old.index.min()):  # G-1033
+        longer, status, note = full("yeniden", "2000 öncesi yıllar eksikti; baştan yeniden indirildi")
+        if status != "hata" and not lacks_early_years(symbol, longer.index.min()):
+            return longer, status, note  # olmadıysa bu gece son günler eklenir, eski yıllar yarın yeniden denenir
     since = (old.index.max() - pd.Timedelta(days=OVERLAP_DAYS)).strftime("%Y-%m-%d")
     try:
         fresh = own_days(symbol, _normalize(fetch(symbol, since, end)))

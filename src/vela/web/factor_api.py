@@ -334,7 +334,8 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
 
         # 2) Veri: fiyatlar ve nokta-zamanlı finansal oranlar, aynı anda; sadece geliştirme dönemi.
         loaded = load_development(lambda symbol: fundamentals_pit.run_with(True, read_daily, symbol), symbols, prefetch,
-                                  "Hiçbir sembolün verisi yüklenemedi.", workers=READ_WORKERS)
+                                  "Hiçbir sembolün verisi yüklenemedi.", workers=READ_WORKERS,
+                                  currency=body.assumptions.currency)
         development, range_note = _cut_to_range(loaded.development, body.start, body.end, loaded.boundary)
 
         # 3) Ölçüm para birimindeki kapanışlar.
