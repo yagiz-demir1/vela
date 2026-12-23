@@ -4719,6 +4719,6 @@
     "Vergi ve fon gideri sonrası (vergi %{}, muaf pay %{}, fon gideri yılda %{}): strateji yılda %{} (öncesi %{}), karşılaştırma yılda %{} (öncesi %{}). Dönem sonunda her şey satılmış sayıldı; ödenen vergi başlangıç sermayesinin %{} kadarı. Ana sonuç, grafik ve şans testi vergisiz ve gidersizdir.": "After tax and fund cost (tax {1}%, exempt share {2}%, fund cost {3}% a year): strategy {4}% a year (before {5}%), benchmark {6}% a year (before {7}%). Everything was treated as sold at the end of the period; tax paid equals {8}% of the starting capital. The main result, the chart and the luck test are before tax and fund cost.",
     "{} · {} ayar": "{1} · {2} settings",
     "{} kayıt ({} atölye denemesinden {} zayıf gizli). Karşılaştırmak için en az iki satır seç.": "{1} records ({3} weak of {2} workshop trials hidden). Select at least two rows to compare.",
-    "Deneme kayıtları {} MB yer tutuyor. Hiçbir şey kendiliğinden silinmez.": "Trial records take {1} MB. Nothing is deleted automatically."
+    "Deneme kayıtları {} MB yer tutuyor (sıkıştırma öncesi yedek: {} MB). Hiçbir şey kendiliğinden silinmez.": "Trial records take {1} MB (backup from before compression: {2} MB). Nothing is deleted automatically."
   }
 }

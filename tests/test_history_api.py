@@ -149,7 +149,7 @@ def test_workshop_trials_are_listed_with_the_tests(client, tmp_path):
     assert (found["candidate_id"], found["strategy"], found["count"], found["target"]) == (best, "MA n=20", 3, "GARAN.IS")
     assert [row["kind"] for row in client.get("/api/history?kind=atolye").json()] == ["atolye"]
     assert [row["kind"] for row in client.get("/api/history?kind=tek").json()] == ["tek"]
-    assert [row["kind"] for row in client.get("/api/history?limit=2").json()] == ["parametre", "atolye"]
+    assert [row["kind"] for row in client.get("/api/history?limit=1").json()] == ["parametre", "atolye", "tek"]  # sınır kaynak başına
     # G-1200: al-tut'u riske göre geçen ve yeterli işlemi olan deneme "umut veren"; geleceğe bakan değil
     assert (found["promising"], trial["promising"]) == (True, True)
     peeking = {**result(0.4, 0.9), "lookahead": ["2020-01-02"]}

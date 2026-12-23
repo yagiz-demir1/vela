@@ -267,12 +267,23 @@ def history_rows(db_path: str, limit: int = 5000) -> list[dict]:
             if score["session_id"] not in best or rank > best[score["session_id"]][0]:
                 best[score["session_id"]] = (rank, score["id"])
         chosen = sorted((picked for _, picked in best.values()), reverse=True)[:limit]
-        found = conn.execute(HISTORY_SELECT + "s.source != 'parametre' ORDER BY c.id DESC LIMIT ?", (limit,)).fetchall()
-        if chosen:
-            marks = ", ".join("?" * len(chosen))
-            found += conn.execute(HISTORY_SELECT + f"c.id IN ({marks})", chosen).fetchall()
+        # Umut verenler zayıfların arkasında kaybolmasın: sınır ikisine ayrı uygulanır (önce hafif okuma, sonra seçilenler).
+        light = conn.execute(
+            "SELECT c.id, json_extract(c.result, '$.metrics.sharpe') AS sharpe,"
+            " json_extract(c.result, '$.metrics.trades') AS trades,"
+            " json_extract(c.result, '$.benchmark.sharpe') AS hold, json_extract(c.result, '$.lookahead') AS lookahead"
+            " FROM research_candidates c JOIN research_sessions s ON s.id = c.session_id"
+            " WHERE c.result IS NOT NULL AND s.source != 'parametre' ORDER BY c.id DESC").fetchall()
+        good = [row["id"] for row in light if promising({"sharpe": row["sharpe"], "trades": row["trades"]},
+                                                          {"sharpe": row["hold"]}, row["lookahead"])]
+        weak = sorted(set(row["id"] for row in light) - set(good), reverse=True)
+        wanted = sorted(chosen + good[:limit] + weak[:limit], reverse=True)
+        found = []
+        for start in range(0, len(wanted), 500):
+            part = wanted[start:start + 500]
+            found += conn.execute(HISTORY_SELECT + f"c.id IN ({', '.join('?' * len(part))})", part).fetchall()
     rows = []
-    for item in sorted(found, key=lambda item: item["id"], reverse=True)[:limit]:
+    for item in sorted(found, key=lambda item: item["id"], reverse=True):
         symbols = json.loads(item["universe"] or "[]")
         search = item["source"] == "parametre"
         rows.append({
@@ -291,50 +302,80 @@ BACKUP_SUFFIX = ".yedek-g1200"  # sıkıştırmadan önceki veritabanı kopyası
 WARN_BYTES = 500 * 1024 * 1024  # kayıt dosyası bunu geçince Sonuç geçmişi uyarır; hiçbir şey kendiliğinden silinmez
 
 
+OLD_CURVES = "curves IS NULL AND result IS NOT NULL AND json_type(result, '$.curves') IS NOT NULL"
+
+
+def backup_files(db_path: str) -> list[Path]:
+    """Sıkıştırmadan önce alınmış veritabanı kopyaları (kullanıcı silebilir; yer hesabına girer)."""
+    path = Path(db_path)
+    return sorted(path.parent.glob(path.name + BACKUP_SUFFIX + "*")) if path.parent.is_dir() else []
+
+
+def _covered(backup: Path, ids: list[int]) -> bool:
+    """Bu kopya, şimdi değişecek adayların eski hâlini tutuyor mu (geri yüklenmiş başka bir veritabanının kopyası değil)."""
+    try:
+        with closing(sqlite3.connect(f"file:{backup}?mode=ro", uri=True)) as conn:
+            have = {row[0] for row in conn.execute(f"SELECT id FROM research_candidates WHERE {OLD_CURVES}")}
+    except sqlite3.Error:
+        return False
+    return set(ids) <= have
+
+
 def compress_old(db_path: str) -> dict:
     """G-1200: G-906'dan önceki adayların sermaye eğrileri sonucun içinde sıkıştırılmamış duruyor (aday başına ~150 KB);
     bugünkü biçime (`curves` sütunu, zlib) geçirilir. Kayıpsız ve güvenli:
 
-    - iş varsa önce veritabanının kopyası alınır (`BACKUP_SUFFIX`; varsa yenisi alınmaz: ilk hâl korunur),
+    - iş varsa önce veritabanının kopyası alınır (`BACKUP_SUFFIX`); değişecek adayların eski hâlini tutan bir kopya
+      zaten varsa yenisi alınmaz (yarıda kalan iş ilk kopyayla sürer), tutmuyorsa (geri yüklenmiş eski veritabanı)
+      numaralı yeni bir kopya alınır,
     - her aday sıkıştırılıp geri açılır ve okunan sonuç eskisiyle birebir karşılaştırılır; farklıysa aday olduğu gibi kalır,
     - her aday ayrı işlemdir: yarıda kesilirse kalanlar sonraki açılışta sürer.
 
-    Döner: `{"moved", "kept", "left"}` (geçen, farklı çıktığı için bırakılan, hâlâ eski biçimdeki aday sayısı)."""
+    Sonunda dosya küçültülür (`VACUUM`, birkaç saniye kilitler; `history` ve bu modülün bağlantıları 30 sn bekler).
+    Döner: `{"moved", "kept", "left"}` (geçen, farklı ya da okunamaz çıktığı için bırakılan, hâlâ eski biçimdeki aday)."""
     if not Path(db_path).is_file():
         return {"moved": 0, "kept": 0, "left": 0}
-    todo = "curves IS NULL AND result IS NOT NULL AND json_type(result, '$.curves') IS NOT NULL"
     with closing(_connect(db_path)) as conn:
-        ids = [row["id"] for row in conn.execute(f"SELECT id FROM research_candidates WHERE {todo} ORDER BY id")]
+        ids = [row["id"] for row in conn.execute(f"SELECT id FROM research_candidates WHERE {OLD_CURVES} ORDER BY id")]
         if not ids:
             return {"moved": 0, "kept": 0, "left": 0}
-        backup = Path(db_path + BACKUP_SUFFIX)
-        if not backup.exists():
-            partial = Path(db_path + BACKUP_SUFFIX + ".yarim")
+        copies = backup_files(db_path)
+        for leftover in [copy for copy in copies if copy.name.endswith(".yarim")]:
+            leftover.unlink()  # önceki açılışta yarım kalan kopya
+        copies = [copy for copy in copies if not copy.name.endswith(".yarim")]
+        if not any(_covered(copy, ids) for copy in copies):
+            backup = Path(db_path + BACKUP_SUFFIX + (f"-{len(copies) + 1}" if copies else ""))
+            partial = Path(str(backup) + ".yarim")
             with closing(sqlite3.connect(partial)) as copy:
                 conn.backup(copy)
             partial.replace(backup)  # yarım kalan kopya yedek sayılmaz
         moved = kept = 0
         for candidate_id in ids:
-            row = conn.execute(f"SELECT result FROM research_candidates WHERE id = ? AND {todo}", (candidate_id,)).fetchone()
+            row = conn.execute(f"SELECT result FROM research_candidates WHERE id = ? AND {OLD_CURVES}",
+                               (candidate_id,)).fetchone()
             if row is None:
                 continue
-            before = json.loads(row["result"])
-            packed = zlib.compress(json.dumps(before["curves"]).encode())
-            slim = json.dumps({key: value for key, value in before.items() if key != "curves"}, ensure_ascii=False)
-            after = {**json.loads(slim), "curves": json.loads(zlib.decompress(packed))}
-            if after != before or json.dumps(after, sort_keys=True) != json.dumps(before, sort_keys=True):
+            try:
+                before = json.loads(row["result"])
+                packed = zlib.compress(json.dumps(before["curves"]).encode())
+                slim = json.dumps({key: value for key, value in before.items() if key != "curves"}, ensure_ascii=False)
+                after = {**json.loads(slim), "curves": json.loads(zlib.decompress(packed))}
+                same = json.dumps(after, sort_keys=True) == json.dumps(before, sort_keys=True)
+            except (ValueError, TypeError, KeyError, zlib.error):
+                same = False
+            if not same:
                 kept += 1
                 continue
-            conn.execute(f"UPDATE research_candidates SET result = ?, curves = ? WHERE id = ? AND {todo}",
+            conn.execute(f"UPDATE research_candidates SET result = ?, curves = ? WHERE id = ? AND {OLD_CURVES}",
                          (slim, packed, candidate_id))
             conn.commit()
             moved += 1
+        left = conn.execute(f"SELECT COUNT(*) FROM research_candidates WHERE {OLD_CURVES}").fetchone()[0]
         if moved:
-            try:
-                conn.execute("VACUUM")  # boşalan yer dosyadan düşer; veritabanı o an kullanılıyorsa sonraya kalır
+            try:  # boşalan yer dosyadan düşer; o an başka bir bağlantı yazıyorsa atlanır (yer yeni kayıtlara kalır)
+                conn.execute("VACUUM")
             except sqlite3.OperationalError:
                 pass
-        left = conn.execute(f"SELECT COUNT(*) FROM research_candidates WHERE {todo}").fetchone()[0]
     return {"moved": moved, "kept": kept, "left": left}
 
 

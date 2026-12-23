@@ -177,7 +177,7 @@ async function showStorage() {
   try {
     const info = await fetchHistoryStorage();
     box.hidden = !info.warn;
-    if (info.warn) box.textContent = `Deneme kayıtları ${Math.round(info.bytes / 1048576)} MB yer tutuyor. Hiçbir şey kendiliğinden silinmez.`;
+    if (info.warn) box.textContent = `Deneme kayıtları ${Math.round(info.bytes / 1048576)} MB yer tutuyor (sıkıştırma öncesi yedek: ${Math.round(info.backup_bytes / 1048576)} MB). Hiçbir şey kendiliğinden silinmez.`;
   } catch {
     box.hidden = true;
   }

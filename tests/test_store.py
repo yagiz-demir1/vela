@@ -196,3 +196,8 @@ def test_old_uncompressed_curves_move_to_the_packed_column_without_loss(tmp_path
     stamp = backup.stat().st_mtime_ns
     assert store.compress_old(db) == {"moved": 0, "kept": 0, "left": 0}  # ikinci çağrı iş yapmaz, yedeği ezmez
     assert backup.stat().st_mtime_ns == stamp
+    with sqlite3.connect(db) as conn:  # geri yüklenmiş eski veritabanı: eski biçimde yeni bir aday, eldeki kopya onu tutmuyor
+        late = conn.execute("INSERT INTO research_candidates (session_id, created_at, name, code, result)"
+                            " VALUES (?, '2026-12-02T00:00:00+00:00', 'geç', 'kod', ?)", (session, _json.dumps(old))).lastrowid
+    assert store.compress_old(db)["moved"] == 1 and store.get_candidate(db, late)["result"] == old
+    assert [copy.name for copy in store.backup_files(db)] == ["sonuc.sqlite.yedek-g1200", "sonuc.sqlite.yedek-g1200-2"]
