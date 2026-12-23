@@ -58,7 +58,7 @@ URLS = {
     "wikipedia_dax": "https://de.wikipedia.org/api/rest_v1/page/html/DAX",
     "nasdaq_ndx": "https://api.nasdaq.com/api/quote/list-type/nasdaq100",
     "stockanalysis_ndx": "https://stockanalysis.com/list/nasdaq-100-stocks/",
-    "wikipedia_ndx": "https://en.wikipedia.org/api/rest_v1/page/html/Nasdaq-100",
+    "wikipedia_ndx": "https://en.wikipedia.org/wiki/Nasdaq-100",
     "nasdaq_ozet": "https://api.nasdaq.com/api/quote/{symbol}/summary?assetclass=stocks",
     # 07.12.2026: BIST 100, S&P 100, MDAX, FTSE 100, Nikkei 225
     "mynet_bist100": "https://finans.mynet.com/borsa/endeks/xu100-bist-100/endekshisseleri/",
@@ -476,6 +476,8 @@ def read_index(tag: str, fetch: Callable[[str], str]) -> Reading:
         raise SourceError(f"{spec.label} okunamadı. " + " | ".join(problems))
     label, members = good[0]
     notes = [f"{p} (bu yüzden {label} kullanıldı)" for p in problems[:1] if label != spec.sources[0].label]
+    if notes:
+        notes += [f"{spec.label}: diğer yedek de okunamadı. {p}" for p in problems[1:]]
     for other_label, other in good[1:]:
         ours, theirs = {m.code for m in members}, {m.code for m in other}
         if ours != theirs:

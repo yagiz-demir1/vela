@@ -653,3 +653,12 @@ def test_two_agreeing_other_sources_verify_the_list(repo):
     result = eg.update(repo, FakeWeb(pages), TODAY)
     assert result.unverified == ["NASDAQ100"] and not result.changed
     assert any("ZETA" in note and "WDC" in note for note in result.notes)
+
+
+def test_note_says_why_the_other_source_could_not_be_read(repo):
+    """Birinci kaynak düşünce ikinci yedeğin hatası da yazılır; yoksa listenin neden doğrulanamadığı görünmez."""
+    pages = without_nasdaq()
+    pages[eg.URLS["wikipedia_ndx"]] = "<html><p>tablo yok</p></html>"
+    result = eg.update(repo, FakeWeb(pages), TODAY)
+    assert result.unverified == ["NASDAQ100"]
+    assert any("Wikipedia (en): Tablo bulunamadı" in note for note in result.notes)
