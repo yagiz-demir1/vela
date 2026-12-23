@@ -748,7 +748,7 @@
     "İstanbul": "Istanbul",
     "Londra": "London",
     "hizli=10,20,30; yavas=50:200:50": "hizli=10,20,30; yavas=50:200:50",
-    "rsi(14) < 30": "rsi(14) < 30",
+    "rsi(close, 14) < 30": "rsi(close, 14) < 30",
     "Hacim": "Volumen",
     "Bu sembol için veri yok.": "Keine Daten für dieses Symbol.",
     "Başlatma hatası:": "Startfehler:",
@@ -1584,7 +1584,7 @@
     "Stratejiler okunamadı": "Strategien konnten nicht gelesen werden",
     "Sembol yaz.": "Gib ein Symbol ein.",
     "Seviye 0'dan büyük bir sayı olmalı.": "Das Niveau muss eine Zahl größer als 0 sein.",
-    "Koşulu yaz (ör. rsi(14) < 30).": "Gib eine Bedingung ein (z. B. rsi(14) < 30).",
+    "Koşulu yaz (ör. rsi(close, 14) < 30).": "Gib eine Bedingung ein (z. B. rsi(close, 14) < 30).",
     "Önce strateji panelinde bir strateji kaydet.": "Speichere zuerst eine Strategie im Strategie-Panel.",
     "Adiutorius alarmı": "Adiutorius-Alarm",
     "Kontrol ediliyor…": "Wird geprüft…",
@@ -3804,7 +3804,10 @@
     "Zayıfları göster": "Schwache anzeigen",
     "Umut veren": "Vielversprechend",
     "Atölye denemelerinden yalnız umut verenler listelenir: al-tut'u riske göre geçen (Sharpe'ı daha yüksek), en az 3 işlemli ve geleceğe bakmayanlar. Gerisi zayıf sayılır ve gizlenir; kayıtları silinmez.": "Von den Werkstatt-Versuchen werden nur vielversprechende aufgelistet: solche, die Kaufen und Halten risikobereinigt schlagen (höhere Sharpe), mindestens 3 Trades haben und nicht in die Zukunft schauen. Der Rest gilt als schwach und wird ausgeblendet; die Einträge werden nicht gelöscht.",
-    "Listelenecek kayıt yok: bütün denemeler zayıf. Görmek için \"Zayıfları göster\"i işaretle.": "Nichts aufzulisten: alle Versuche sind schwach. Hake „Schwache anzeigen“ an, um sie zu sehen."
+    "Listelenecek kayıt yok: bütün denemeler zayıf. Görmek için \"Zayıfları göster\"i işaretle.": "Nichts aufzulisten: alle Versuche sind schwach. Hake „Schwache anzeigen“ an, um sie zu sehen.",
+    "Noktalı çizgi tahminidir: şirket amortismanı yalnız yıllık raporda veriyor; arada FAVÖK, son 12 ayın faaliyet kârına son yıllık amortisman eklenerek hesaplanır. Dolu nokta yıllık rapordaki kesin değerdir.": "Die gepunktete Linie ist eine Schätzung: Das Unternehmen meldet Abschreibungen nur im Jahresbericht; dazwischen ist das EBITDA das Betriebsergebnis der letzten 12 Monate plus die letzte jährliche Abschreibung. Ein gefüllter Punkt ist der genaue Wert aus dem Jahresbericht.",
+    "FAVÖK hesaplanamıyor: şirket amortismanı kaynağa standart kalemle vermiyor (sigorta ve finans şirketlerinde olağan).": "EBITDA kann nicht berechnet werden: Das Unternehmen meldet Abschreibungen nicht unter einem Standardposten (bei Versicherern und Finanzunternehmen üblich).",
+    "Boşluklar kârın bir yıl öncesine göre artmadığı dönemlerdir: büyüme eksiyken PEG hesaplanmaz. Büyüme sıfıra yaklaşınca PEG sıçrar.": "Die Lücken sind Zeiträume, in denen der Gewinn gegenüber dem Vorjahr nicht gestiegen ist: Bei negativem Wachstum wird kein PEG berechnet. Nähert sich das Wachstum null, springt das PEG."
   },
   "scoped": {
     "#ayarlar-tema": {

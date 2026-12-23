@@ -125,11 +125,29 @@ export function linePath(values, y) {
   return path;
 }
 
+/** FAVÖK'e dayanan seriler: bazı günlerde tahmini olabilir (G-1195). */
+export const ESTIMATED_SERIES = new Set(['fd_favok', 'favok_marj']);
+
 /**
- * Panelin SVG'si ve kesilen tepe değeri. `data`: gösterilen aralıktaki diziler; `stats`: longTermStats (oranlarda).
+ * Seriyi kesin ve tahmini kısımlara ayırır (G-1195). `exact`: kesin günler; `guess`: tahmini günler ve çizgi kopmasın
+ * diye iki yanlarındaki kesin günler; `dots`: tahminden (ya da boşluktan) sonra gelen ilk kesin günün dizini
+ * (yıllık raporun değeri: dolu nokta). Hiç tahmini gün yoksa `guess` boş, `dots` yok.
+ */
+export function splitEstimated(values, flags) {
+  const flagged = (i) => Boolean(flags?.[i]) && values[i] !== null;
+  if (!values.some((_, i) => flagged(i))) return { exact: values, guess: null, dots: [] };
+  const exact = values.map((value, i) => (flagged(i) ? null : value));
+  const guess = values.map((value, i) => (flagged(i) || flagged(i - 1) || flagged(i + 1) ? value : null));
+  const dots = [];
+  exact.forEach((value, i) => { if (value !== null && (i === 0 || exact[i - 1] === null)) dots.push(i); });
+  return { exact, guess, dots };
+}
+
+/**
+ * Panelin SVG'si ve kesilen tepe değeri. `estimated`: seri anahtarı → gün gün tahmini mi (yoksa hepsi kesin). `data`: gösterilen aralıktaki diziler; `stats`: longTermStats (oranlarda).
  * PEG ve F/K kâr sıfıra yaklaşınca binlere çıkar: tepe %90'lık değerin 1,5 katında kesilir, `clipped` gerçek tepeyi verir.
  */
-export function panelSvg(panel, dates, data, stats, divisor = 1) {
+export function panelSvg(panel, dates, data, stats, divisor = 1, estimated = {}) {
   const scaled = panel.amount ? data.map((values) => values.map((v) => (v === null ? null : v / divisor))) : data;
   const all = sortedValues(scaled.flat());
   if (!all.length) return null;
@@ -159,7 +177,12 @@ export function panelSvg(panel, dates, data, stats, divisor = 1) {
   }
   scaled.forEach((values, s) => {
     const color = `var(--ozet-${panel.series[s][2]})`;
-    parts.push(`<path class="egilim" data-seri="${panel.series[s][0]}" d="${linePath(values, y)}" style="stroke:${color}"/>`);
+    const { exact, guess, dots } = splitEstimated(values, estimated[panel.series[s][0]]);
+    parts.push(`<path class="egilim" data-seri="${panel.series[s][0]}" d="${linePath(exact, y)}" style="stroke:${color}"/>`);
+    if (guess) {
+      parts.push(`<path class="egilim tahmini" data-seri="${panel.series[s][0]}" d="${linePath(guess, y)}" style="stroke:${color}"/>`);
+      for (const i of dots) parts.push(`<circle class="kesin" cx="${round(xAt(i, values.length))}" cy="${round(y(values[i]))}" r="3" style="fill:${color}"/>`);
+    }
     const end = values.at(-1);
     if (end !== null) parts.push(`<circle class="son" cx="${round(xAt(values.length - 1, values.length))}" cy="${round(y(end))}" r="4" style="fill:${color}"/>`);
   });

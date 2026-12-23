@@ -748,7 +748,7 @@
     "İstanbul": "Istanbul",
     "Londra": "London",
     "hizli=10,20,30; yavas=50:200:50": "hizli=10,20,30; yavas=50:200:50",
-    "rsi(14) < 30": "rsi(14) < 30",
+    "rsi(close, 14) < 30": "rsi(close, 14) < 30",
     "Hacim": "Volume",
     "Bu sembol için veri yok.": "No data for this symbol.",
     "Başlatma hatası:": "Startup error:",
@@ -1584,7 +1584,7 @@
     "Stratejiler okunamadı": "Could not read strategies",
     "Sembol yaz.": "Enter a symbol.",
     "Seviye 0'dan büyük bir sayı olmalı.": "The level must be a number greater than 0.",
-    "Koşulu yaz (ör. rsi(14) < 30).": "Enter a condition (e.g. rsi(14) < 30).",
+    "Koşulu yaz (ör. rsi(close, 14) < 30).": "Enter a condition (e.g. rsi(close, 14) < 30).",
     "Önce strateji panelinde bir strateji kaydet.": "Save a strategy in the strategy panel first.",
     "Adiutorius alarmı": "Adiutorius alert",
     "Kontrol ediliyor…": "Checking…",
@@ -3804,7 +3804,10 @@
     "Zayıfları göster": "Show weak ones",
     "Umut veren": "Promising",
     "Atölye denemelerinden yalnız umut verenler listelenir: al-tut'u riske göre geçen (Sharpe'ı daha yüksek), en az 3 işlemli ve geleceğe bakmayanlar. Gerisi zayıf sayılır ve gizlenir; kayıtları silinmez.": "Only promising workshop trials are listed: those that beat buy & hold for their risk (higher Sharpe), have at least 3 trades and do not look ahead. The rest count as weak and are hidden; their records are not deleted.",
-    "Listelenecek kayıt yok: bütün denemeler zayıf. Görmek için \"Zayıfları göster\"i işaretle.": "Nothing to list: every trial is weak. Tick \"Show weak ones\" to see them."
+    "Listelenecek kayıt yok: bütün denemeler zayıf. Görmek için \"Zayıfları göster\"i işaretle.": "Nothing to list: every trial is weak. Tick \"Show weak ones\" to see them.",
+    "Noktalı çizgi tahminidir: şirket amortismanı yalnız yıllık raporda veriyor; arada FAVÖK, son 12 ayın faaliyet kârına son yıllık amortisman eklenerek hesaplanır. Dolu nokta yıllık rapordaki kesin değerdir.": "The dotted line is an estimate: the company reports depreciation only in its annual report; in between, EBITDA is the last 12 months' operating income plus the latest annual depreciation. A solid dot is the exact figure from the annual report.",
+    "FAVÖK hesaplanamıyor: şirket amortismanı kaynağa standart kalemle vermiyor (sigorta ve finans şirketlerinde olağan).": "EBITDA cannot be calculated: the company does not report depreciation under a standard item (usual for insurers and financial companies).",
+    "Boşluklar kârın bir yıl öncesine göre artmadığı dönemlerdir: büyüme eksiyken PEG hesaplanmaz. Büyüme sıfıra yaklaşınca PEG sıçrar.": "The gaps are periods when profit did not grow year over year: PEG is not calculated while growth is negative. PEG jumps when growth approaches zero."
   },
   "scoped": {
     "#ayarlar-tema": {

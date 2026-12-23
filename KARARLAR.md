@@ -397,6 +397,13 @@ Yağız 23.12: testleri birleştir, gereksizleri sil, aynı işlemin sonucunu te
 - **Sıra bir kilit değildir:** bekleme bitince 10 sn içinde geri alınamazsa iş parçacığı sırasız sürer (`RETURN_SECONDS`). Süre olağan kuyruktan uzun olmalı (sekiz işçide sıra yedi hesabın ardından gelir): ilk hâli 1 sn idi, GitHub'ın yüklü makinesinde işçiler sırasız kalıp aynı anda hesap yaptı (test düştü). Gerekçe: sırayı tutan iş parçacığı, bekleyenin tuttuğu başka bir kilidi bekleyebilir (ör. iki sembolün ortak kur serisi indirilirken); sıra şart olsaydı iki taraf sonsuza kadar beklerdi. Böyle bir durumda olay başına en çok 10 sn kaybedilir, sonuç değişmez; bilinen ortak kilitler (sembol kilidi, finansal kayıt kilidi, hazır dosya kilidi) zaten sıra bırakılarak beklenir. Her havuzun sırası ayrıdır: istekler birbirini beklemez.
 - **Yeni havuz yazarken:** işi `taking_turns` ile ver; içinde ağ ya da uzun kilit beklemesi varsa o noktayı `out_of_turn` / `acquire_patiently` ile işaretle. İşaretlenmeyen bekleme sonucu bozmaz, yalnız o beklemeyi sıraya sokar (yavaşlatır).
 
+## 2026-12-23 · Çeyreklik amortisman yoksa FAVÖK son yıllık amortismanla tahmin edilir (G-1195)
+
+- **Karar:** Son 12 ayın FAVÖK'ü hesaplanamıyor ama faaliyet kârı biliniyorsa FAVÖK = son 12 ayın faaliyet kârı + son yıllık rapordaki amortisman (yıllık FAVÖK − yıllık faaliyet kârı) (`fundamentals_pit._estimated_ebitda`). Yalnız SEC kayıtlarında yapılır (orada FAVÖK = faaliyet kârı + amortisman; Yahoo'nun FAVÖK'ü faaliyet dışı kalemler de içerir). Yıllık rapor en çok 4 çeyrek eski olabilir; yıllık amortisman da yoksa değer boş kalır. Durum `estimated` ile işaretlenir; Finansallar grafiği tahmini günleri noktalı çizer, yıllık kesin değeri dolu nokta yapar.
+- **Neden:** 23.12 SEC verisinde 608 ABD şirketinin 88'inde çeyreklerin %10'undan fazlasında amortisman standart kalemle yok (MSFT, CSCO, LMT); 43'ünde yıllık rapor veriyor. FD/FAVÖK ve FAVÖK marjı yılda 9 ay boş kalıyor, şirket bu oranlarla yapılan tarama ve faktör sıralamalarından düşüyordu.
+- **Ölçüm:** Çeyreklik amortismanı bilinen şirketlerde 18.941 dönemde tahmin ile gerçek FAVÖK farkı: ortanca %0,9, %90'ında %6,4'ün altında, %1'inde %38'in üstünde; ortalama sapma −%0,9.
+- **Bilinen sınır:** Tahmin tarayıcıya, puana ve faktör testine kesin değer gibi girer (ayrı işaret yok). 45 şirkette (çoğu sigorta ve finans) yıllık amortisman da olmadığından oran boş kalır.
+
 ## 23.12: Puanlama kuralı tek yerde, gün anahtarıyla; eski yol testte referans (G-1083)
 
 - **Ölçüm:** puan geçmiş testinde sürenin %90'ı (14,6 sn'nin 13,2 sn'si) her gün ayrı kurulan günlük puan tablosuydu: 167 gün × 8 ölçü × her sektör için ayrı Python çağrısı.

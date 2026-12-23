@@ -38,7 +38,7 @@ import { setupRegimes } from './regime.js';
 import { setupResearchPage } from './research.js';
 import { setupScannerPage } from './scanner.js';
 import { setupHistoryPage } from './history.js';
-import { setupAlarmsPage, reloadAlarms } from './alarms.js';
+import { setupAlarmsPage, reloadAlarms, followChartSymbol } from './alarms.js';
 import { setupMarketPage } from './market.js';
 import { setupHealthPage } from './health.js';
 import { setupExplorerPage } from './explorer.js';
@@ -241,6 +241,7 @@ async function loadChart() {
   state.currency = requestCurrency(chartSettings, info); // G-340: '' = sembolün kendi parası
   candleSeries.applyOptions({ priceFormat: priceFormat() });
   chart.applyOptions({ timeScale: { timeVisible: isIntraday(state.timeframe) } });
+  followChartSymbol(); // G-1194: açık alarm formu yeni sembole geçer
   setLoading();
   renderLegend(undefined);
   try {
@@ -253,6 +254,7 @@ async function loadChart() {
       state.decimals = Math.max(state.decimals, last >= 100 ? 2 : last >= 1 ? 3 : last >= 0.01 ? 4 : 6);
       candleSeries.applyOptions({ priceFormat: priceFormat() });
     }
+    followChartSymbol(); // seviye: yeni sembolün son kapanışı
     state.indexByTime = new Map(state.bars.map((bar, i) => [bar.time, i]));
     candleSeries.setData(seriesData(chartSettings, state.bars));
     drawings.setBars(drawingKey(), state.bars);
