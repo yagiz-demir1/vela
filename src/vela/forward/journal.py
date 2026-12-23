@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from vela.engine.shorting import carried_weights, price_factors
 from vela.data.loader import load_prices
 from vela.data.universe import all_tickers
 from vela.experiments.runner import code_version
@@ -168,10 +169,10 @@ def forward_equity(journal_path) -> pd.DataFrame:
         price_rets = closes[1:] / base - 1.0
 
         # Getiri: önceki kaydın pozisyonu ile bugünkü değişim
-        rets = positions[:-1] * price_rets
+        _, held = carried_weights(np.cumprod(np.insert(1.0 + price_rets, 0, 1.0)), positions)  # G-1070: açığa satış
         bench_rets = price_rets
 
-        strat_eq = np.insert(np.cumprod(1.0 + rets), 0, 1.0)
+        strat_eq = np.insert(np.cumprod(price_factors(held[:-1], price_rets)), 0, 1.0)
         bench_eq = np.insert(np.cumprod(1.0 + bench_rets), 0, 1.0)
 
         res = pd.DataFrame({
