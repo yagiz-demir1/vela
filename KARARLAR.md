@@ -507,3 +507,9 @@ Yağız 23.12 kartta "Üçünü de düzelt".
 - **Neden batch:** 19.12–22.12 arasında 25 taramanın 4'ü yeşildi (14 Flex zaman aşımı, 6 Flex 503, 1 süre bütçesi). Başlık kaybolmadı ama yeni satırların %67'si zaten beklemeye kalıp batch'e gidiyordu (ortanca 5,5 saat gecikme). Canlı istek kalkınca bu hata kaynağı kalkar.
 - **Bedeli:** hiçbir yeni başlık taramanın içinde sınıflanmaz; en yeni başlıkların türü çoğunlukla sonraki taramada (yaklaşık 4 saat) gelir. Batch işi en çok 24 saat sürebilir; nadir tür alan başlık iki ayrı batch işi ister (G-818), yani en az iki tarama (yaklaşık 8 saat). Geri dönüş: `--yeni canli`, ya da `vela-veri` değişkeni `HABER_BEKLEYEN=canli` (bekleyenlerle birlikte bütün yol).
 - **Kendiliğinden güncelleme:** eşik 4 saat (tarama sıklığı). Arşivde sadece haber dosyaları iner, fiyat paketine dokunulmaz; başarısız deneme 30 dakika tekrarlanmaz ve sayfaya hata yazmaz (düğme yazar).
+
+## 2026-12-23 · Yanlış ölçekli bilanço dönemleri okurken onarılır (G-1090)
+- Karar: `data/statement_scale.py` kayıtları her okumada onarır (diskteki kayıt değişmez): toplam varlık ya da ciro komşu dönemlerin yüzde birinden küçükse ve bin/milyonla çarpılınca komşularına oturuyorsa dönem çarpılır; oturmuyorsa kuruluş bilançosu sayılıp bilanço kalemleri boşaltılır.
+- Neden: SEC'te şirketin birim yazım hatası ve birleşmeden önceki kabuk şirketin bilançosu aynı sembolde duruyor; PD/DD, borç oranı ve puanı o dönem için anlamsız yapıyordu.
+- Sınır: tek başına küçük kalan kâr, nakit akışı, nakit ve borç dokunulmaz (gerçekten küçük olabilir; GILD 2018 4. çeyrek kârı 3 milyon dolar). Bütün dönemleri aynı katla yanlış olan şirket görülmez.
+

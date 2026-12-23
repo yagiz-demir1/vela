@@ -38,7 +38,7 @@ import numpy as np
 import pandas as pd
 
 from vela.data.rates import currency_of
-from vela.data import fundamentals, money_month, share_counts
+from vela.data import fundamentals, money_month, share_counts, statement_scale
 from vela.data.atomic import atomic_write_text
 from vela.data.filenames import safe_stem
 
@@ -386,8 +386,9 @@ def load(symbol: str, cache_dir: str | Path | None = None, source: Callable | No
 
 
 def _listed_class(symbol: str, data: dict[str, Any]) -> dict[str, Any]:
-    """G-1062: pay sayısı başka sınıfın payıyla gelen hissede (BRK-B) çevrilmiş kayıtlar; diskteki kayıt değişmez."""
-    records = share_counts.in_listed_class(symbol, data["records"])
+    """G-1062: pay sayısı başka sınıfın payıyla gelen hissede (BRK-B) çevrilmiş kayıtlar; G-1090: yanlış ölçekli ve
+    kuruluş bilançosu dönemleri onarılmış kayıtlar. Diskteki kayıt değişmez."""
+    records = statement_scale.repair(share_counts.in_listed_class(symbol, data["records"]))  # G-1090
     return data if records is data["records"] else {**data, "records": records}
 
 
