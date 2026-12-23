@@ -18,7 +18,7 @@ function cell(tag, text, className = '') {
   return element(tag, className, text);
 }
 
-function table(headers, rows, className = '') {
+export function table(headers, rows, className = '') {
   const node = element('table', `veri-tablosu rapor-tablosu ${className}`.trim());
   const head = element('thead');
   const headRow = element('tr');
@@ -32,7 +32,7 @@ function table(headers, rows, className = '') {
   return frame;
 }
 
-function section(title, ...content) {
+export function section(title, ...content) {
   const node = element('section', 'rapor-bolumu');
   node.append(element('h4', 'rapor-basligi', title), ...content);
   return node;
@@ -101,7 +101,7 @@ function differenceCell(value, kind) {
 }
 
 /** Strateji, al-tut ve fark sütunları; final dönem açıldıysa onun strateji ve al-tut sütunları da. */
-function metricsSection(candidate) {
+export function metricsSection(candidate) {
   const { result, final } = candidate;
   const headers = ['Ölçü', 'Strateji', 'Al-tut', 'Fark'];
   if (final) headers.push('Final: strateji', 'Final: al-tut');
@@ -130,6 +130,7 @@ function metricsSection(candidate) {
       final ? percent(final.without_best?.total_return, true) : null]);
   }
   for (const [label, value, finalValue] of extra) {
+    if (!result.windows && value === '–') continue; // Sonuç geçmişi (G-1262): bu ölçüler o kayıtta yok
     const row = element('tr');
     row.append(cell('th', label), cell('td', value), cell('td', '–'), cell('td', ''));
     if (final) row.append(cell('td', finalValue), cell('td', '–'));
@@ -200,8 +201,8 @@ function symbolsSection(details, layered) {
     table(['Sembol', 'Strateji', 'Al-tut', 'Fark', 'İşlem', 'İsabet', 'Piyasada'], rows, 'rapor-semboller'), note);
 }
 
-/** Seçili adayın rapor bölümleri (hatalı adayda boş liste). */
-export function reportSections(candidate) {
+/** Seçili adayın rapor bölümleri (hatalı adayda boş liste). `id`: rapor kutusunun kimliği. */
+export function reportSections(candidate, id = 'aday-raporu') {
   const result = candidate.result;
   if (!result) return [];
   const parts = [ideaSection(candidate), metricsSection(candidate)];
@@ -213,7 +214,7 @@ export function reportSections(candidate) {
   else parts.push(element('p', 'soluk-not', 'Bu aday raporun ayrıntılı sürümünden önce test edildi: yıllar, sembol '
     + 'kırılımı ve düşüş tarihleri için fikri yeniden test et.'));
   const wrapper = element('div', 'rapor-bolumleri');
-  wrapper.id = 'aday-raporu';
+  wrapper.id = id;
   wrapper.append(...parts);
   return [wrapper];
 }

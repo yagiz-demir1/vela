@@ -30,7 +30,7 @@ from vela.strategies.sandbox import check_code, run_strategy_code_many
 from vela.ui.saved_strategies import MAX_CODE
 from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, effective_cost,
                                   limited_positions, measure_currency, measured, portfolio_cost, short_interest_notes, usd_window)
-from vela.web.history_api import remember
+from vela.web.history_api import ORIGIN_PATTERN, remember
 from vela.web.portfolio_measure import lag_for_execution, portfolio_cash, portfolio_currencies, short_interest_symbols
 from vela.web.real_returns import inflation_between, real_return
 from vela.web.universe import Universe, load_development, lookahead_found, member_notes, universe
@@ -51,7 +51,8 @@ class StrategyBatch(BaseModel):
     assumptions: Assumptions = Assumptions()  # test varsayımları (G-111)
     risk: RiskSettings = RiskSettings()  # zarar kes ve boyut her sembolde; azami düşüş portföy özetinde
     cross: bool = False  # G-540: çapraz test özeti de dönsün (benzerlik düzeltmeli şans hesabı)
-    discovery: list[str] = Field(default_factory=list, max_length=MAX_SYMBOLS)  # G-540: fikrin bulunduğu semboller
+    discovery: list[str] = Field(default_factory=list, max_length=5000)  # G-540: fikrin bulunduğu semboller
+    origin: str | None = Field(default=None, pattern=ORIGIN_PATTERN)  # G-1262: gönderildiği geçmiş kaydı
 
 
 
@@ -340,11 +341,15 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         portfolio_inflation = portfolio_info["inflation"] if portfolio_info else None
         portfolio_metrics["real_total_return"] = real_return(portfolio_metrics["total_return"], portfolio_inflation)
         portfolio_benchmark["real_total_return"] = real_return(portfolio_benchmark["total_return"], portfolio_inflation)
+        # G-540: başka sembollerde al-tut'u yenme oranı; keşif sembolleri sayılmaz, benzerlikle düzeltilmiş şans
+        cross = cross_summary(rows, pd.DataFrame(excess), set(body.discovery)) if excess is not None else None
         history_id = remember(  # G-117: toplu testin portföy özeti geçmişe yazılır
-            results_db, kind="toplu", strategy=result["name"], target=body.universe, period="gelistirme",
+            results_db, kind="capraz" if body.cross else "toplu", strategy=result["name"], target=body.universe, period="gelistirme",
             cost_bps=body.cost_bps, assumptions=stored_assumptions(body.assumptions, body.risk), params=result["params"],
             metrics={**portfolio_metrics, "trades": sum(row["trades"] for row in rows)}, benchmark=portfolio_benchmark,
-            start=start, end=end, code=body.code)
+            start=start, end=end, code=body.code, origin=body.origin, cross=cross,
+            detail={"curves": {key: portfolio["curves"][key] for key in ("equity", "benchmark_equity")}, "lookahead": lookahead_found(result), "discovery": body.discovery,
+                    "without_best": portfolio["without_best"], "notes": notes, "rows": rows})
         return {
             "name": result["name"],
             "params": result["params"],
@@ -378,6 +383,5 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             "data_warnings": loaded.warnings,  # sembol → veri uyarıları (düzeltilen birim kırılması, şüpheli günler …)
             "lookahead": lookahead_found(result),
             "trials": count_trials(results_db, "gelistirme", source="ekran"),
-            # G-540: başka sembollerde al-tut'u yenme oranı; keşif sembolleri sayılmaz, benzerlikle düzeltilmiş şans
-            "cross": cross_summary(rows, pd.DataFrame(excess), set(body.discovery)) if excess is not None else None,
+            "cross": cross,
         }

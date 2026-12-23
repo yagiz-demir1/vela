@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { examSummary, exams, neighbourExam } from '../../src/vela/web/static/js/history-exams.js';
+
+const strong = {
+  workshop: true, metrics: { total_return: 1.2, sharpe: 0.9, trades: 12 }, benchmark: { total_return: 0.5, sharpe: 0.5 },
+  lookahead: [], decision: 'final testine hazır', chance: 0.03, trials: 40,
+  windows: [{ beat: true }, { beat: true }, { beat: false }], cost: { double_cost_bps: 20, excess: 0.7, excess_at_double: 0.6 },
+  withoutBest: { trades: 12, total_return: 0.8 }, neighbour: { score: 82, label: 'sağlam' },
+  crosses: [{ target: 'SP100', cross: { verdict: 'yayiliyor', beat: 70, tested: 100, share: 0.7 } }], final: null,
+};
+const status = (view) => Object.fromEntries(exams(view).map((exam) => [exam.name, exam.status]));
+
+test('exams: güçlü atölye denemesi bütün ölçülen sınavları geçer (G-1262)', () => {
+  const result = status(strong);
+  assert.deepEqual([...new Set(Object.entries(result).filter(([name]) => name !== 'Final dönem').map(([, value]) => value))], ['gecti']);
+  assert.equal(result['Final dönem'], 'yok');
+  assert.deepEqual(examSummary(exams(strong)), { passed: 9, failed: 0, missing: 1 });
+});
+
+test('exams: her sınav kendi ölçüsünden kalır', () => {
+  const weak = {
+    ...strong, metrics: { total_return: 0.4, sharpe: 0.3, trades: 2 }, lookahead: ['2020-01-02'], chance: 0.4,
+    windows: [{ beat: true }, { beat: false }, { beat: false }], cost: { double_cost_bps: 20, excess: 0.1, excess_at_double: -0.1 },
+    withoutBest: { trades: 2, total_return: null }, neighbour: { score: 20, label: 'kırılgan' },
+    crosses: [{ target: 'SP100', cross: { verdict: 'geride', beat: 20, tested: 100, share: 0.2 } }],
+  };
+  assert.deepEqual(examSummary(exams(weak)), { passed: 0, failed: 9, missing: 1 });
+});
+
+test('exams: ölçülmeyen sınav kaldı sayılmaz, nedeni yazılır', () => {
+  const bare = { workshop: false, metrics: { total_return: 0.1, sharpe: 0.5, trades: 9 }, benchmark: { total_return: 0.2, sharpe: 0.4 },
+    lookahead: null, deflated: null, trials: 1, withoutBest: null, neighbour: null, crosses: [] };
+  const list = exams(bare);
+  assert.equal(list.find((exam) => exam.name === 'Şans testi').status, 'yok');
+  assert.equal(list.filter((exam) => exam.status === 'kaldi').length, 0);
+  assert.ok(list.every((exam) => exam.text));
+  assert.equal(status({ ...bare, deflated: 0.96, trials: 8 })['Şans testi'], 'gecti');
+  assert.equal(status({ ...bare, deflated: 0.5, trials: 8 })['Şans testi'], 'kaldi');
+  assert.equal(status({ ...strong, decision: 'ölçülüyor', chance: null })['Şans testi'], 'yok');
+});
+
+test('exams: kazandırmayan strateji "en iyi 5 işlem olmadan" sınavını geçmiş sayılmaz', () => {
+  const losing = { ...strong, metrics: { ...strong.metrics, total_return: -0.16 }, withoutBest: { trades: 32, total_return: -0.43 } };
+  assert.equal(status(losing)['En iyi 5 işlem olmadan'], 'yok');
+});
+
+test('neighbourExam: orta sağlamlık ne geçer ne kalır sayılmaz; komşusuz arama ölçülmedi', () => {
+  assert.equal(neighbourExam({ score: 55, label: 'orta' }).status, 'orta');
+  assert.equal(neighbourExam({ score: null, label: null }).status, 'yok');
+  assert.equal(neighbourExam(null).status, 'yok');
+});

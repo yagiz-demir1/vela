@@ -13,6 +13,11 @@ let changed = () => {}; // setupFavorites verir
 
 export const activeList = () => lists.find((list) => list.name === active) ?? null;
 
+/** Açık listeyi kapatır (bütün kayıtlar); çağıran sayfa kendisi yeniler. */
+export function showEverything() {
+  active = null;
+}
+
 function store(next) {
   lists = next;
   try { localStorage.setItem(KEY, JSON.stringify(lists)); } catch { /* saklama kapalı: listeler bu oturumda geçerli */ }
@@ -92,7 +97,7 @@ export function starButton(item) {
   button.setAttribute('aria-pressed', String(inside));
   button.setAttribute('aria-haspopup', 'true');
   button.addEventListener('click', (event) => {
-    event.stopPropagation(); // satırın kendisi seçilmesin, raporu açılmasın
+    event.stopPropagation(); // satırın ayrıntısı açılmasın
     if (menuKey === key) closeMenu();
     else openMenu(key, button);
   });

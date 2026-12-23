@@ -18,6 +18,7 @@ import { getAssumptions } from './assumptions.js';
 import { createSymbolPicker } from './research-symbols.js';
 import { openResearchCandidate } from './research.js';
 import { renderAverage, renderParamMap } from './param-map.js';
+import { sentFields, showSent } from './sent-test.js';
 import { onProgress, watchSearch, durationText } from './param-progress.js';
 
 // G-906: sınırlar ve süre payları sunucudan okunur (`param_grid`); okunamazsa sınırı sunucu uygular, tahmin gösterilmez.
@@ -27,6 +28,7 @@ const FIRST_ROWS = 500; // tabloda önce en iyi bu kadar satır; gerisi düğmey
 const POLL_MS = 2000;
 const POLL_REST = 10; // büyük aramada sonuçlar, okunup çizilme süresinin bu katı arayla yenilenir (ilerleme her 2 sn)
 const EDITOR = '__editor__';
+const SENT = '__gonderilen__'; // G-1263: Sonuç geçmişinden gönderilen kod
 const CHOICE_KEY = 'vela.parametre.strateji';
 const STATUS_NAMES = { calisiyor: 'çalışıyor', bitti: 'bitti', durduruldu: 'durduruldu', hata: 'hata' };
 const DECISION_CLASSES = {
@@ -39,6 +41,7 @@ const page = {
   code: '', params: {}, sessionId: null, data: null, pollTimer: null, token: 0, getEditorCode: () => '',
   limits: null, combos: 0, allRows: false, // G-906
   progress: null, // G-906: süren aramanın son ilerlemesi (param-progress.js)
+  sent: null, takeSent: false, // G-1263
   previous: false, // G-905: gösterilen sonuç bu sayfada başlatılmadı (formdaki seçimle ilgisi olmayabilir)
 };
 
@@ -208,18 +211,22 @@ function updateCount() {
 
 async function loadStrategies() {
   const select = $('parametre-strateji');
-  const previous = select.value || (() => { try { return localStorage.getItem(CHOICE_KEY); } catch { return null; } })();
+  const previous = (select.value !== SENT || page.sent ? select.value : '') || (() => { try { return localStorage.getItem(CHOICE_KEY); } catch { return null; } })();
   const items = await fetchSavedStrategies().catch(() => []);
   const editor = element('option', '', 'Editördeki kod (grafiğin altındaki strateji paneli)');
   editor.value = EDITOR;
-  select.replaceChildren(editor, ...items.map((item) => {
+  const sent = page.sent ? [element('option', '', page.sent.label)] : [];
+  for (const option of sent) Object.assign(option, { value: SENT, translate: false });
+  select.replaceChildren(editor, ...sent, ...items.map((item) => {
     const option = element('option', '', item.name);
     option.value = item.file;
     option.translate = false;
     return option;
   }));
-  if (previous && [...select.options].some((o) => o.value === previous)) select.value = previous;
+  if (page.sent && page.takeSent) select.value = SENT;
+  else if (previous && [...select.options].some((o) => o.value === previous)) select.value = previous;
   else if (items.length) select.value = items[0].file;
+  page.takeSent = false;
   await chooseStrategy();
 }
 
@@ -228,11 +235,13 @@ let chooseTurn = 0; // 19.12: sayfa açılırken yükleme ile kullanıcının se
 async function chooseStrategy() {
   const turn = ++chooseTurn;
   const value = $('parametre-strateji').value;
-  try { localStorage.setItem(CHOICE_KEY, value); } catch { /* seçim bu oturumda geçerli */ }
+  if (value !== SENT) {
+    try { localStorage.setItem(CHOICE_KEY, value); } catch { /* seçim bu oturumda geçerli */ }
+  }
   let code = '';
   let params = {};
   try {
-    code = value === EDITOR ? page.getEditorCode() : (await fetchSavedStrategy(value)).code;
+    code = value === SENT ? page.sent.code : value === EDITOR ? page.getEditorCode() : (await fetchSavedStrategy(value)).code;
   } catch (error) {
     if (turn === chooseTurn) setStatus(error.message, 'hata');
   }
@@ -249,6 +258,21 @@ async function chooseStrategy() {
   page.code = code;
   page.params = params;
   renderParams();
+}
+
+/** G-1263: gönderilen strateji seçiliyse nereden geldiği görünür; sembolleri, maliyeti ve günü o sonuçtan gelir. */
+const chosenSent = () => ($('parametre-strateji').value === SENT ? page.sent : null);
+const syncSent = () => showSent('parametre', chosenSent(), { onCancel: dropSent, fill: symbols.choose });
+
+function dropSent() {
+  page.sent = null;
+  showSent('parametre', null);
+  loadStrategies();
+}
+
+export function sendToParamSearch(sent) {
+  Object.assign(page, { sent, takeSent: true });
+  showPage('parametre');
 }
 
 // --- Çalıştırma ve sonuçlar --------------------------------------------------------------
@@ -408,6 +432,7 @@ async function start() {
       cost_bps: Number.isFinite(cost) && cost >= 0 ? cost : 10,
       ...($('parametre-baslangic').value && { start: $('parametre-baslangic').value }), // G-1037
       assumptions: getAssumptions(),
+      ...sentFields(chosenSent()),
     });
     page.sessionId = sessionId;
     page.previous = false;
@@ -423,6 +448,7 @@ async function start() {
 
 async function openPage() {
   await Promise.all([symbols.load(), loadStrategies(), fetchParamLimits().then((limits) => { page.limits = limits; }).catch(() => {})]);
+  syncSent();
   updateCount();
   if (page.sessionId === null) {
     const sessions = await fetchResearchSessions().catch(() => []);
@@ -453,7 +479,7 @@ export function setupParamSearchPage({ getEditorCode }) {
   $('parametre-adim-oner').addEventListener('click', suggestSteps);
   $('parametre-hepsi').addEventListener('click', () => { page.allRows = true; render(); });
   $('parametre-geri').addEventListener('click', () => showPage(null));
-  $('parametre-strateji').addEventListener('change', chooseStrategy);
+  $('parametre-strateji').addEventListener('change', () => { syncSent(); chooseStrategy(); });
   $('parametre-baslat').addEventListener('click', start);
   $('parametre-durdur').addEventListener('click', () => {
     if (page.sessionId !== null) stopResearch(page.sessionId).catch((error) => setStatus(error.message, 'hata'));
