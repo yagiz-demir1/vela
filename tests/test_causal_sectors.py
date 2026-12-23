@@ -151,3 +151,20 @@ def test_degenerate_outcome_has_no_analytic_evidence():
     out = pd.Series(1.0, index=panel.index)
     out.attrs["span"] = 1
     assert step.stats(ev, out, permutations=0)["p_value"] == 1.0
+
+
+def test_former_bist_members_do_not_create_sectors():
+    """G-995: tabloda olmayan eski üyeler sayılmaz; "Cam" tek hisseyle sektör olmaz, sektörler eskisi gibi kalır."""
+    from vela.data.symbols import former_bist, load_symbols
+
+    symbols = load_symbols()
+    former = former_bist(symbols)
+    assert len(former) > 200
+    listed = symbols[~symbols["symbol"].isin(former)]
+    days = pd.date_range("2026-01-05", periods=3, freq="B")
+    stocks = listed.loc[listed["asset_class"] == "hisse", "symbol"]
+    panel = pd.DataFrame({f"close:{s}": [1.0, 2.0, 3.0] for s in stocks}, index=days)
+    for size in (2, 3):
+        now = sectors.add_sector_series(panel, symbols, min_members=size)
+        before = sectors.add_sector_series(panel, listed, min_members=size)
+        assert list(now.columns) == list(before.columns)

@@ -21,7 +21,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from vela.data.store import read_prices
-from vela.data.symbols import load_symbols
+from vela.data.symbols import is_delisted, load_symbols
 from vela.web.app import create_app
 
 TIMEFRAMES = ("1d", "1w", "1mo")
@@ -136,6 +136,7 @@ def summary(rows: list[dict], result: dict) -> str:
 
 def main() -> int:
     symbols = load_symbols()
+    symbols = symbols[~symbols["symbol"].map(is_delisted)]  # G-995: borsadan çıkmış hisse Yahoo'da yoktur
     with tempfile.TemporaryDirectory() as tmp:
         os.environ["VELA_CACHE_DIR"] = str(Path(tmp) / "onbellek")
         client = TestClient(create_app(store_root=Path(tmp) / "depo"), raise_server_exceptions=False)

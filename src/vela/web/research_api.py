@@ -32,7 +32,7 @@ from pydantic import BaseModel, Field
 import vela.ui.watchlists as watchlists
 from vela.data import yahoo_errors
 from vela.data.history import DEFAULT_START, EARLY_STARTS, LATE_DAYS, shared_history, without_early_years
-from vela.data.membership import HISTORY_START, load_events
+from vela.data.membership import ESTIMATED_UNTIL, HISTORY_START, load_events
 from vela.data.symbols import load_symbols
 from vela.engine.sessions import TIMINGS
 from vela.research import param_grid, store
@@ -290,6 +290,7 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
                            "index_name": names.get(index) if index else None,
                            "stocks": bool(symbols) and all(s in stock for s in symbols),
                            "history_since": HISTORY_START.get(name),  # G-1032: o günkü üyelerle ölçülebilen liste
+                           "history_estimated_until": ESTIMATED_UNTIL.get(name),  # G-995: öncesi tahmin
                            "tested": len(universe(name, lists, events).symbols) if symbols else 0})  # eski üyelerle
         return result
 
