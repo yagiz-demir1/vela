@@ -48,6 +48,7 @@ from vela.web.candles import clean_candles, known_symbol, series_to_points
 from vela.web.history_api import remember
 from vela.web.real_returns import real_summary
 from vela.web.regime_api import strategy_regimes
+from vela.web.tax_settings import TaxSettings, after_costs, tax_note
 from vela.web.risk_settings import (
     RiskSettings,
     limit_drawdown,
@@ -68,6 +69,7 @@ class StrategyTest(BaseModel):
     period: str = "gelistirme"  # "gelistirme" ya da "final" (G-095)
     assumptions: Assumptions = Assumptions()  # test varsayımları (G-111); verilmezse kapanış, 0, yerel
     risk: RiskSettings = RiskSettings()  # zarar kes, işlem başına risk, azami düşüş; verilmezse kapalı
+    tax: TaxSettings = TaxSettings()  # G-1100: vergi ve yıllık fon gideri; verilmezse kapalı
     # G-341: karşılaştırma "hold" (al-tut; eski davranış), "index" (piyasanın endeksi) ya da "cash" (politika faizi).
     # Varsayımların dışında: sadece tek testte (toplu test, tarama, karma al-tut ile karşılaştırır).
     benchmark: Literal["hold", "index", "cash"] = "hold"
@@ -346,6 +348,10 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
         bench = equity_metrics(benchmark, risk_free)
         if deposit:  # risksiz getirinin kendi faizine göre Sharpe'ı 0 (ham hâli neredeyse sıfır oynaklıkla 15–20 çıkar)
             bench["sharpe"] = 0.0
+        # G-1100: vergi ve fon gideri sonrası getiri ana sonucun yanına yazılır (kapalıysa None).
+        net = after_costs(body.tax, equity, positions, benchmark, benchmark_invested=not deposit)
+        if net:
+            notes.append(tax_note(net, metrics["annual_return"], bench["annual_return"]))
         trades = (day_trades(trade_list(halves.local, halves.positions), prices.index) if by_steps
                   else trade_list(prices, positions, body.assumptions.execution))
 
@@ -368,6 +374,8 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
         clean_metrics["real_total_return"] = real["total_return"] if real else None
         clean_benchmark["real_total_return"] = real["benchmark_total_return"] if real else None
         stored = stored_assumptions(body.assumptions, body.risk)
+        if net:
+            stored["tax"] = net["settings"]
         if benchmark_label != HOLD_LABEL:  # geçmişte neye karşı test edildiği (al-tut eski kayıtlar gibi yazılmaz)
             stored["benchmark_label"] = benchmark_label
         if body.cutoff:  # G-395: kullanıcının seçtiği final sınırı geçmişte görünsün
@@ -404,6 +412,7 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
             # Güvenilirlik denetimi 3 (07.12): karşılaştırma sayfasındaki deflated Sharpe, tek test için.
             **single_deflated_sharpe(results_db, history_id),
             "real": real,
+            "after_costs": net,  # G-1100
             "risk": risk_summary(body.risk, risk_info, halted, without),
             # 07.12: piyasa rejimine göre sonuç (yükseliş / düşüş / yatay; yerel kapanışlardan, geleceğe bakmadan).
             "regimes": strategy_regimes(prices_all["close"], equity, benchmark, positions),

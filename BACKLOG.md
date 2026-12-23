@@ -53,6 +53,19 @@ kalanı G-960. İlişki istatistiği ekranının defteri 25.12 Cuma'dan önce el
 
 **Kapsam dışı:** ABD, Birleşik Krallık ve Türkiye anketleri.
 
+## [ ] G-1101: Vergi ve fon gideri öteki test ekranlarında (G-1100'ün 2. parçası)
+
+**Hedef:** Varsayımlardaki vergi ve fon gideri toplu testte, portföy testinde ve araştırma oturumunun aday tablosunda da "sonrası" getirisini yazar.
+
+**Bitme şartı (test):**
+- Toplu testte her sembol satırında, portföy testinde sonuçta vergi ve gider sonrası yıllık getiri vardır; oranlar 0 iken yanıtlar eskisiyle aynıdır
+- Portföyde her sembolün kazancı ayrı izlenir, zarar ve kazanç aynı yıl içinde mahsup edilir (elle hesaplanan iki sembollü örnek)
+- Araştırma adayının kartında vergi sonrası al-tut farkı yazar; şans testi vergisiz kalır
+
+**Dokunulacak dosyalar:** `src/vela/engine/tax.py`, `src/vela/web/tax_settings.py`, `src/vela/web/batch_api.py`, `src/vela/web/portfolio_api.py`, `src/vela/web/research_api.py`, ilgili `static/js` dosyaları, testler
+
+**Kapsam dışı:** Faktör testi ve strateji karşılaştırması; ülkeye göre hazır oranlar; yıllık vergisiz tutar ve Vorabpauschale.
+
 ## Gece veri hazırlama (2026-12-08, Yağız onayı: "1. ve 2. adımları atalım"; GitHub'da, veri gizli)
 
 Nedenselliğin (Faz 3–4) ön şartı: her iş günü gece veriler toplanır ve "o gün bilinen" değerlerle hizalanır.

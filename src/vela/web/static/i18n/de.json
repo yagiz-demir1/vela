@@ -3662,7 +3662,13 @@
     "Önceki pozisyon": "Vorherige Position",
     "Yeni pozisyon": "Neue Position",
     "Fiyat": "Preis",
-    "Uyuşmayan / karşılaştırılan; her sembolün her günü ayrı sayılır": "Abweichend / verglichen; jeder Tag jedes Symbols zählt einzeln"
+    "Uyuşmayan / karşılaştırılan; her sembolün her günü ayrı sayılır": "Abweichend / verglichen; jeder Tag jedes Symbols zählt einzeln",
+    "vergi": "Steuer",
+    "fon gideri": "Fondskosten",
+    "Kazanç vergisi (%)": "Kapitalertragsteuer (%)",
+    "Vergiden muaf pay (%)": "Steuerfreier Anteil (%)",
+    "Fon gideri (yıllık, %)": "Fondskosten (jährlich, %)",
+    "Vergi ve fon gideri 0 iken kapalıdır. Şimdilik yalnız tek strateji testinde hesaplanır ve ana sonucu değiştirmez: vergi ve gider sonrası getiri sonucun notlarında yazar. Almanya için: vergi 26,375; hisse fonunda muaf pay 30.": "Steuer und Fondskosten sind bei 0 ausgeschaltet. Vorerst werden sie nur im einzelnen Strategietest berechnet und lassen das Hauptergebnis gleich: Die Rendite nach Steuer und Kosten steht in den Hinweisen zum Ergebnis. Deutschland: Steuer 26,375; Teilfreistellung bei Aktienfonds 30."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -4552,6 +4558,12 @@
     "{n} yükselen": "{1} im Plus",
     "{n} düşen": "{1} im Minus",
     "{n} hissenin verisi alınamadı": "keine Daten für {1} Aktien",
-    "Tabloların her birinde ilk {} satır gösterilir.": "Jede Tabelle zeigt die ersten {1} Zeilen."
+    "Tabloların her birinde ilk {} satır gösterilir.": "Jede Tabelle zeigt die ersten {1} Zeilen.",
+    "vergi %{}": "Steuer {1} %",
+    "fon gideri %{}": "Fondskosten {1} %",
+    "Vergi oranı 0 ile {} arasında olmalı.": "Der Steuersatz muss zwischen 0 und {1} liegen.",
+    "Muaf pay 0 ile {} arasında olmalı.": "Der steuerfreie Anteil muss zwischen 0 und {1} liegen.",
+    "Fon gideri 0 ile {} arasında olmalı.": "Die Fondskosten müssen zwischen 0 und {1} liegen.",
+    "Vergi ve fon gideri sonrası (vergi %{}, muaf pay %{}, fon gideri yılda %{}): strateji yılda %{} (öncesi %{}), karşılaştırma yılda %{} (öncesi %{}). Dönem sonunda her şey satılmış sayıldı; ödenen vergi başlangıç sermayesinin %{} kadarı. Ana sonuç, grafik ve şans testi vergisiz ve gidersizdir.": "Nach Steuer und Fondskosten (Steuer {1} %, steuerfreier Anteil {2} %, Fondskosten {3} % pro Jahr): Strategie {4} % pro Jahr (vorher {5} %), Vergleich {6} % pro Jahr (vorher {7} %). Am Ende des Zeitraums gilt alles als verkauft; die gezahlte Steuer entspricht {8} % des Startkapitals. Hauptergebnis, Chart und Zufallstest sind vor Steuer und Fondskosten."
   }
 }

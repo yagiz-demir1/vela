@@ -7061,3 +7061,17 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Dokunulacak dosyalar:** `src/vela/causal/trials.py` (sadece `save_split`'in yazma satırı), `tests/test_causal_trials.py`, `tests/tarayici/test_nedensellik.py`
 
 **Kapsam dışı:** Nedensellik hesabı; diğer dosyaların yazımı (`causal/loop.py` kota dosyası da doğrudan yazıyor).
+
+## [x] G-1100: Vergi ve yıllık fon gideri sonrası getiri (tek strateji testi; varsayılan kapalı) (23.12)
+
+**Hedef:** Tek strateji testinde istenirse sermaye kazancı vergisi ve yıllık fon gideri düşüldükten sonra stratejinin ve karşılaştırmanın getirisi ayrıca yazılır; ana sonuç değişmez.
+
+**Bitme şartı (test):**
+- Oranlar 0 iken ya da `tax` gönderilmeyince yanıt eskisiyle aynıdır, `after_costs` boştur; sayfa `tax` göndermez (`tests/test_tax_api.py`, `tests/tarayici/test_strateji_paneli.py`)
+- Kazanç satılınca vergilenir, satılmayan kazanç yalnız dönem sonu değerinde; muaf pay vergiyi azaltır; zarar sonraki yıla taşınır; aynı yıl sonradan gelen zarar kesilen vergiyi geri getirir; yarım satış kazancın yarısını gerçekleştirir; nakit faizi tam vergilenir; fon gideri yalnız alım pozisyonunda düşülür (her biri ayrı test, `tests/test_tax.py`)
+- Açıkken ana metrikler aynı kalır; `after_costs` motorun bağımsız hesabıyla aynıdır, not yazılır, oranlar geçmiş kaydında durur; sınır dışı oran 422
+- Varsayımlar penceresinde üç kutu; seçim hatırlanır, sınır dışı değer pencereyi kapatmaz
+
+**Dokunulacak dosyalar:** `src/vela/engine/tax.py`, `src/vela/web/tax_settings.py`, `src/vela/web/strategy_test_api.py`, `src/vela/web/static/js/assumptions.js`, `src/vela/web/static/js/strategy.js`, `src/vela/web/static/index.html`, `src/vela/web/static/i18n/*.json`, testler
+
+**Kapsam dışı:** Toplu test, portföy, faktör testi, karşılaştırma ve araştırma oturumu (G-1101); ülkeye göre hazır oranlar; yıllık vergisiz tutar ve Vorabpauschale.

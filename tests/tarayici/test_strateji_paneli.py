@@ -550,3 +550,41 @@ def test_best_trades_note_says_what_the_result_depends_on(app):
     assert notes[3]["text"] == ("En iyi 5 işlem olmasaydı toplam getiri +%40,0 olurdu (asıl sonuç +%50,0, işlem sayısı "
                                 "40).")
     assert app.problems == []
+
+
+# --- G-1100: vergi ve yıllık fon gideri (varsayılan kapalı) ---------------------------------------
+
+def test_tax_and_fund_cost_are_off_by_default_and_reported_when_set(app):
+    app.open()
+    bodies = []
+    app.page.on("request", lambda request: bodies.append(request.post_data_json)
+                if request.method == "POST" and "/api/strategy/test" in request.url else None)
+    run_single(app)
+    assert "tax" not in bodies[-1]  # varsayılan: kapalı
+    assert "Vergi" not in app.page.inner_text("#strateji-notlar")
+
+    app.reveal("#varsayimlar")
+    app.page.click("#varsayimlar")
+    app.page.wait_for_selector("#varsayim-penceresi", state="visible")
+    assert app.page.input_value("#varsayim-vergi") == "0"
+    app.page.fill("#varsayim-vergi", "26.375")
+    app.page.fill("#varsayim-muaf", "30")
+    app.page.fill("#varsayim-fon", "0.2")
+    app.page.click("#varsayim-tamam")
+    app.page.wait_for_selector("#varsayim-penceresi", state="hidden")
+    assert "vergi" in app.page.inner_text("#varsayimlar")
+
+    run_single(app)
+    assert bodies[-1]["tax"] == {"tax_pct": 26.375, "exempt_pct": 30, "fund_cost_pct": 0.2}
+    assert "tax_pct" not in bodies[-1]["assumptions"]  # öteki ekranların varsayımları değişmez
+    assert "Vergi" in app.page.inner_text("#strateji-notlar")
+    assert "vergi %26,375" in app.page.inner_text("#strateji-ozet .baslik")
+
+    app.page.reload()  # seçim hatırlanır
+    app.open()
+    app.reveal("#varsayimlar")
+    app.page.click("#varsayimlar")
+    assert app.page.input_value("#varsayim-vergi") == "26.375"
+    app.page.fill("#varsayim-vergi", "80")  # sınırın dışı: pencere kapanmaz
+    app.page.click("#varsayim-tamam")
+    assert "Vergi oranı" in app.page.inner_text("#varsayim-hata")
