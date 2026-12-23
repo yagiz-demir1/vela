@@ -213,79 +213,29 @@ def test_pack_on_another_scale_does_not_leave_a_jump(packed):
     assert frame.index[-1] == pd.Timestamp("2026-12-23") and set(frame["close"]) == {100.0}
 
 
-def test_jump_is_noticed_even_if_only_the_older_days_differ(ask, tmp_path):
-    """Yeni parçanın son günü önbellekle aynı, eski günleri başka ölçekte: parça olduğu gibi yazılmaz."""
-    days = [d for d in weekdays("2026-11-02", "2026-12-22") if d != pd.Timestamp("2026-11-26")]
-    yahoo = Yahoo(days)
-    yahoo.close = dict.fromkeys(yahoo.close, 100.0)
+def test_missing_day_from_another_scale_is_left_out(packed):
+    """Eksik gün pakette var ama paket başka ölçekte: o gün alınmaz (sıçrama olurdu), sonraki indirmeyi bekler."""
+    yahoo, run = packed
+    yahoo.close[pd.Timestamp("2026-12-23")] = 100.0
+    table = pack_sync.stored(INDEX)
+    table.loc[pd.Timestamp("2026-11-26")] = 103.0
+    pack_sync.stored = lambda *args, **kwargs: table.sort_index()  # `packed` sonunda eski hâline döner
+    before = len(yahoo.calls)
+    frame = run()
+    assert frame.index[-1] == pd.Timestamp("2026-12-23") and set(frame["close"]) == {100.0}
+    assert pd.Timestamp("2026-11-26") not in frame.index and len(yahoo.calls) - before <= 2
+
+
+def test_blank_day_after_a_new_scale_does_not_repeat_the_full_download(ask):
+    """Temettü gecesi: geçmiş yeni ölçekte, son gün boş, yeni gün yok. Her açılışta bütün geçmiş inmez."""
+    yahoo = Yahoo([d for d in weekdays("2026-11-02", "2026-12-22") if d != pd.Timestamp("2026-11-26")])
     ask(yahoo, "2026-12-22T17:30")
-    yahoo.close[pd.Timestamp("2026-12-23")] = 100.0
-    calls = []
-
-    def mixed(ticker, start, end):
-        calls.append(start)
-        frame = yahoo(ticker, start, end)
-        if len(calls) == 1:
-            frame.loc[:"2026-12-18", ["open", "high", "low", "close"]] *= 1.03
-        return frame
-
-    frame = load_prices(INDEX, "2026-10-01", "2026-12-24", source=mixed, cache_dir=str(tmp_path),
-                        now=datetime(2026, 12, 23, 17, 30, tzinfo=UTC))
-    assert len(calls) == 2 and set(frame["close"]) == {100.0}
-
-
-def test_discarded_download_is_not_recorded_as_done(packed, tmp_path):
-    """Geride kalan indirme atılınca kapsanan aralık da genişlemez: eski yıllar sonraki çağrıda istenir."""
-    yahoo, run = packed
-    yahoo.close = dict.fromkeys([*weekdays("2026-08-03", "2026-10-30"), *yahoo.close], 100.0)
-    yahoo.down = True
-    source = pack_sync.pack_first(yahoo, tmp_path / "paket")
-
-    def early(hour):
-        return load_prices(INDEX, "2026-08-01", "2026-12-23", source=source, cache_dir=str(tmp_path),
-                           now=datetime(2026, 12, 23, hour, tzinfo=UTC))
-
-    assert early(17).index[0] == pd.Timestamp("2026-11-02")
-    yahoo.down = False
-    source = yahoo
-    assert early(18).index[0] == pd.Timestamp("2026-08-03")
-
-
-def test_intraday_price_stays_unfinished_when_the_download_is_discarded(tmp_path):
-    yahoo = Yahoo(weekdays("2026-12-01", "2026-12-22"))
-    yahoo.close = dict.fromkeys(yahoo.close, 100.0)
-    yahoo.close[pd.Timestamp("2026-12-22")] = 90.0
-
-    def at(hour, source):
-        return load_prices(INDEX, "2026-11-01", "2026-12-23", source=source, cache_dir=str(tmp_path),
-                           now=datetime(2026, 12, 22, hour, tzinfo=UTC))
-
-    assert at(10, yahoo)["close"].iloc[-1] == 90.0  # seans içi
-    yahoo.close = {day: value / 2 for day, value in yahoo.close.items()}
-    yahoo.close[pd.Timestamp("2026-12-22")] = 48.0
-    calls = []
-
-    def short_full(ticker, start, end):  # kapanış geldi, ama baştan indirme 18.12'de kaldı
-        calls.append(start)
-        return yahoo(ticker, start, end if len(calls) == 1 else "2026-12-19")
-
-    at(17, short_full)
-    assert len(calls) == 2
-    assert at(19, yahoo)["close"].iloc[-1] == 48.0
-
-
-def test_failed_scale_check_of_the_pack_is_an_error_not_a_short_table(packed):
-    yahoo, run = packed
-    yahoo.close[pd.Timestamp("2026-12-23")] = 100.0
-    yahoo.hide("2026-12-18")
-    calls = []
-
-    def limited(ticker, start, end):
-        calls.append(start)
-        if len(calls) == 2:
-            raise OSError("istek sınırı")
-        return yahoo(ticker, start, end)
-
-    with pytest.raises(OSError):
-        pack_sync.pack_first(limited)(INDEX, "2026-11-01", "2026-12-24")
-    assert len(calls) == 2
+    yahoo.close = {day: value * 0.99 for day, value in yahoo.close.items()}
+    yahoo.hide("2026-12-22")
+    before = len(yahoo.calls)
+    for hour in (4, 5, 6, 7):
+        assert ask(yahoo, f"2026-12-23T0{hour}:00")[-1] == "12-22"  # eldeki tablo kalır
+    assert len(yahoo.calls) - before == 1
+    yahoo.hide()
+    yahoo.close[pd.Timestamp("2026-12-23")] = 130.0
+    assert ask(yahoo, "2026-12-24T04:00")[-2:] == ["12-22", "12-23"]

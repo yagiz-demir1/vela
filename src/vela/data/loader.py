@@ -406,6 +406,7 @@ def _save_cache_csv(cache_path: Path, merged: pd.DataFrame) -> None:
 
 
 _SCALE_RTOL = 1e-6
+HOLE_RTOL = 1e-4  # eksik günün iki yanı: paketin yuvarlaması (≤ 2e-5) fark sayılmaz
 
 
 def _valid_days(cached: pd.DataFrame) -> pd.DatetimeIndex:
@@ -416,12 +417,12 @@ def _valid_days(cached: pd.DataFrame) -> pd.DatetimeIndex:
     return cached.index[(close > 0).to_numpy()]
 
 
-def _same_scale(cached: pd.DataFrame, fresh: pd.DataFrame, day: pd.Timestamp) -> bool:
-    """Önbellekteki gün ile yeni indirilen aynı gün aynı ölçekte mi (kapanışların göreli farkı ≤ 1e-6)?"""
+def _same_scale(cached: pd.DataFrame, fresh: pd.DataFrame, day: pd.Timestamp, rtol: float = _SCALE_RTOL) -> bool:
+    """Önbellekteki gün ile yeni indirilen aynı gün aynı ölçekte mi (kapanışların göreli farkı ≤ `rtol`)?"""
     if day not in fresh.index:
         return False
     old, new = float(cached.at[day, "close"]), float(fresh.at[day, "close"])
-    return math.isclose(old, new, rel_tol=_SCALE_RTOL, abs_tol=0.0)
+    return math.isclose(old, new, rel_tol=rtol, abs_tol=0.0)
 
 
 def _missing_last_day(ticker: str, valid: pd.DatetimeIndex, end: pd.Timestamp, meta_path: Path,
@@ -460,12 +461,19 @@ def _tail_start(settled: pd.DatetimeIndex) -> pd.Timestamp:
     return recent[recent < missing[0]][-1] if len(missing) else last
 
 
-def _tail_fits(cached: pd.DataFrame, tail: pd.DataFrame, settled: pd.DatetimeIndex) -> bool:
-    """Yeni parça önbellekle aynı ölçekte mi: ortak kesin günlerin ilki de sonuncusu da aynı olmalı.
+def _new_rows(cached: pd.DataFrame, tail: pd.DataFrame, settled: pd.DatetimeIndex) -> pd.DataFrame:
+    """Yeni parçadan önbelleğe girecek satırlar: son kesin gün ve sonrası, bir de aradaki eksik günler (G-1197).
 
-    Tek gün yetmez: parçanın eski günleri paketten (eski ölçek), yenileri Yahoo'dan gelebilir."""
-    common = settled.intersection(tail.index)
-    return len(common) > 0 and _same_scale(cached, tail, common[0]) and _same_scale(cached, tail, common[-1])
+    Eksik gün, iki yanındaki kesin günler parçada önbellektekiyle aynıysa alınır: eski günler başka ölçekteki gece
+    paketinden gelmiş olabilir. Eldeki eski günler değişmez."""
+    keep = tail.index >= settled[-1]
+    for i, day in enumerate(tail.index):
+        at = settled.searchsorted(day)
+        if keep[i] or at == 0 or settled[at] == day:
+            continue
+        keep[i] = all(near in tail.index and _same_scale(cached, tail, near, HOLE_RTOL)
+                      for near in (settled[at - 1], settled[at]))
+    return tail[keep]
 
 
 def _open_days(ticker: str, data: pd.DataFrame, now: datetime) -> list[pd.Timestamp]:
@@ -617,7 +625,8 @@ def load_prices(
             tail_start = _tail_start(settled) if len(settled) else valid[-1] if len(valid) else cov_end
             try:
                 tail = ask(tail_start.strftime("%Y-%m-%d"), end)
-                if len(settled) > 1 and not tail.empty and settled.intersection(tail.index).empty:
+                if len(settled) > 1 and len(tail) and tail.index[-1] > settled[-1] \
+                        and settled.intersection(tail.index).empty:
                     # G-1197: kaynak son kesin günü şu an boş veriyor; ölçek daha eski bir günle karşılaştırılır.
                     tail = ask(settled[-SCALE_DAYS:][0].strftime("%Y-%m-%d"), end)
             except Exception:
@@ -626,7 +635,12 @@ def load_prices(
                 tail = None
             if tail is not None:
                 asked = now
-                rescaled = len(settled) > 0 and not tail.empty and not _tail_fits(cached, tail, settled)
+                if len(settled) and len(tail):
+                    # Önbellekten geride biten parça (kaynak kapalı, paket eski) ölçek değişti saydırmaz (G-1197).
+                    common = settled.intersection(tail.index)
+                    if tail.index[-1] >= settled[-1]:
+                        rescaled = common.empty or not _same_scale(cached, tail, common[-1])
+                    tail = _new_rows(cached, tail, settled)
                 parts.append(tail)
         new_start, new_end = min(req_start, cov_start), max(req_end, coverage[1])
 
@@ -639,14 +653,6 @@ def load_prices(
             if not only_retry:
                 raise
             parts, rescaled = [cached], False
-        else:
-            days = _valid_days(parts[0])
-            if len(days) and len(settled) and days[-1] < settled[-1]:
-                # G-1197: kaynak kapalıyken paket önbellekten geride olabilir; yeni günleri silmez, eldeki tablo kalır.
-                # Kapsanan aralık ve bitmemiş gün de eskisi gibi kalır: sonraki çağrı yeniden ister.
-                parts, rescaled = [cached], False
-                if meta_path.exists():
-                    _record_attempt(meta_path, now)
 
     non_empty = [p for p in parts if not p.empty]
     merged = pd.concat(non_empty) if non_empty else _normalize(None)
