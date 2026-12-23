@@ -1,9 +1,10 @@
 {
   "exact": {
+    "Beyaz (açık temada siyah)": "White (black on light theme)",
     "Çizgi rengi": "Line colour",
     "Şifreni sakla: unutulursa e-postayla yenilenemez.": "Keep your password safe: if forgotten, it cannot be reset by e-mail.",
     "Hesap isteğe bağlıdır; program hesapsız da aynı şekilde çalışır.": "An account is optional; the program works the same without one.",
-    "Giriş yapınca ayarların, izleme listelerin, çizimlerin, alarmların ve kendi göstergelerin bilgisayarların arasında eşitlenir.": "When you sign in, your settings, watchlists, drawings, alarms and own indicators are synced between your computers.",
+    "Giriş yapınca ayarların, izleme listelerin, çizimlerin, alarmların ve kendi göstergelerin bilgisayarların arasında eşitlenir.": "When you sign in, your settings, watchlists, drawings, alerts and own indicators are synced between your computers.",
     "Stratejilerin şimdilik eşitlenmez.": "Your strategies are not synced for now.",
     "Veri paketi ve haber arşivi de onaylı hesapla iner.": "The data pack and news archive also download with an approved account.",
     "E-posta adresin ve eşitlenen verilerin Frankfurt'taki sunucuda durur; hesabını sildiğinde onlar da silinir.": "Your e-mail address and synced data are kept on a server in Frankfurt; they are deleted when you delete your account.",
@@ -3772,7 +3773,7 @@
     "Süzgeçlerle daralt; \"En az 3 kuruluş\" aynı olayı birkaç kaynağın yazdığını gösterir.": "Narrow with the filters; \"At least 3 outlets\" means several sources reported the same event.",
     "Arşiv onaylı hesapla gizli depodan iner.": "The archive is downloaded from the private store with an approved account.",
     "Ayarlar: görünüm ve açılış": "Settings: look and startup",
-    "Sağ üstteki dişli. Tema (koyu, açık, sistem), Dil (Türkçe, English, Deutsch), Saat (dilim ve biçim).": "The gear at the top right. Theme (dark, light, system), Language (Turkish, English, German), Time (zone and format).",
+    "Sağ üstteki dişli. Tema (koyu, açık, sistem) ve çizgi rengi (menü çizgisi, satır şeridi, yüklenme simgesi), Dil (Türkçe, English, Deutsch), Saat (dilim ve biçim).": "Gear at the top right. Theme (dark, light, system) and line colour (menu line, row stripe, loading spinner), Language (Turkish, English, German), Clock (time zone and format).",
     "Açılış ekranı: son kaldığın yer ya da seçtiğin sabit ekran.": "Start screen: where you left off, or a fixed screen you choose.",
     "Üye olma ve hesap": "Sign-up and account",
     "Ayarlar → Hesap. Hesap isteğe bağlıdır; program hesapsız da çalışır.": "Settings → Account. The account is optional; the program works without one.",

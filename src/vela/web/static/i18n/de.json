@@ -1,5 +1,6 @@
 {
   "exact": {
+    "Beyaz (açık temada siyah)": "Weiß (im hellen Design schwarz)",
     "Çizgi rengi": "Linienfarbe",
     "Şifreni sakla: unutulursa e-postayla yenilenemez.": "Bewahre dein Passwort auf: Wenn du es vergisst, kann es nicht per E-Mail zurückgesetzt werden.",
     "Hesap isteğe bağlıdır; program hesapsız da aynı şekilde çalışır.": "Ein Konto ist freiwillig; das Programm funktioniert ohne Konto genauso.",
@@ -3772,7 +3773,7 @@
     "Süzgeçlerle daralt; \"En az 3 kuruluş\" aynı olayı birkaç kaynağın yazdığını gösterir.": "Mit Filtern eingrenzen; „Mindestens 3 Medien“ heißt, mehrere Quellen berichteten dasselbe Ereignis.",
     "Arşiv onaylı hesapla gizli depodan iner.": "Das Archiv wird mit freigeschaltetem Konto aus dem privaten Speicher geladen.",
     "Ayarlar: görünüm ve açılış": "Einstellungen: Darstellung und Start",
-    "Sağ üstteki dişli. Tema (koyu, açık, sistem), Dil (Türkçe, English, Deutsch), Saat (dilim ve biçim).": "Das Zahnrad oben rechts. Design (dunkel, hell, System), Sprache (Türkisch, Englisch, Deutsch), Zeit (Zone und Format).",
+    "Sağ üstteki dişli. Tema (koyu, açık, sistem) ve çizgi rengi (menü çizgisi, satır şeridi, yüklenme simgesi), Dil (Türkçe, English, Deutsch), Saat (dilim ve biçim).": "Zahnrad oben rechts. Design (dunkel, hell, System) und Linienfarbe (Menülinie, Zeilenstreifen, Ladesymbol), Sprache (Türkisch, Englisch, Deutsch), Uhr (Zeitzone und Format).",
     "Açılış ekranı: son kaldığın yer ya da seçtiğin sabit ekran.": "Startansicht: wo du aufgehört hast oder eine feste Ansicht.",
     "Üye olma ve hesap": "Registrierung und Konto",
     "Ayarlar → Hesap. Hesap isteğe bağlıdır; program hesapsız da çalışır.": "Einstellungen → Konto. Das Konto ist freiwillig; das Programm läuft auch ohne.",

@@ -6,7 +6,7 @@ const KEY = 'vela.tema';
 export const THEMES = [['koyu', 'Koyu'], ['acik', 'Açık'], ['sistem', 'Sistemle aynı']];
 // G-1180 (Yağız 23.12): üst menü çizgisi, satır şeridi ve yüklenme simgesinin rengi (CSS `--cizgi`).
 const LINE_KEY = 'vela.cizgiRengi';
-export const LINE_COLORS = [['beyaz', 'Beyaz'], ['mavi', 'Mavi'], ['yesil', 'Yeşil'], ['turuncu', 'Turuncu'], ['mor', 'Mor'], ['sari', 'Sarı']];
+export const LINE_COLORS = [['beyaz', 'Beyaz (açık temada siyah)'], ['mavi', 'Mavi'], ['yesil', 'Yeşil'], ['turuncu', 'Turuncu'], ['mor', 'Mor'], ['sari', 'Sarı']];
 const knownLine = (value) => (LINE_COLORS.some(([code]) => code === value) ? value : 'beyaz');
 
 export function lineColorChoice() {

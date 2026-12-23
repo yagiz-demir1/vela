@@ -32,7 +32,7 @@ export function card(label, value, className = '') {
 
 /** Grafiğin altındaki durum satırı (#durum). Hata olmayan mesaj 4 saniye sonra kendiliğinden silinir.
  *  `retry` verilirse mesajın altında "Yeniden dene" düğmesi çıkar (G-909). */
-export function setStatus(text, isError = false, retry = null) {
+export function setStatus(text, isError = false, retry = null, keep = false) {
   const box = $('durum');
   if (!box) return;
   box.textContent = text ?? '';
@@ -47,12 +47,12 @@ export function setStatus(text, isError = false, retry = null) {
   // G-160: İngilizcede metin çevrildiği için yazı değil sıra numarası karşılaştırılır.
   const turn = String(Number(box.dataset.sira || 0) + 1);
   box.dataset.sira = turn;
-  if (text && !isError) setTimeout(() => { if (box.dataset.sira === turn) box.textContent = ''; }, 4000);
+  if (text && !isError && !keep) setTimeout(() => { if (box.dataset.sira === turn) box.textContent = ''; }, 4000);
 }
 
 /** Grafik verisi beklenirken: aynı satır, başında dönen simge (G-1180). */
 export function setLoading() {
-  setStatus('Yükleniyor…');
+  setStatus('Yükleniyor…', false, null, true); // cevap gelene kadar kalır
   $('durum')?.classList.add('yukleniyor');
 }
 

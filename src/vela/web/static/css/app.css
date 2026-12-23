@@ -1305,6 +1305,8 @@ body.panel-buyuk .alt-panel { flex: 1 1 0; max-height: none; }
 @keyframes adiDon { to { transform: rotate(360deg); } }
 [data-durum="calisiyor"]::before, .durum.yukleniyor::before { content: ""; display: inline-block; flex: none; width: 12px; height: 12px; margin-right: 8px; vertical-align: -2px; border: 2px solid var(--kenar-koyu); border-top-color: var(--cizgi); border-radius: 50%; animation: adiDon 800ms linear infinite; }
 
+.durum-satiri[data-durum="calisiyor"]::before { align-self: center; margin-right: -10px; } /* satırın 18px aralığı simgeyi uzağa atmasın */
+
 /* G-1180: üye olma / giriş formu programın diğer alanları gibi; kutular ve düğmeler aynı genişlikte. */
 .hesap-bilgi, #hesap-uyelik-notu { margin: 0 0 12px; padding-left: 18px; }
 .hesap-bilgi li, #hesap-uyelik-notu li { margin-bottom: 3px; }

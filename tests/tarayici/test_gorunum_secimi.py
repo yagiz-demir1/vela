@@ -126,3 +126,17 @@ def test_sign_up_form_looks_like_the_rest_of_the_program(app, cloud):  # noqa: F
     assert "birincil" in app.page.get_attribute("#hesap-kaydol", "class")
     assert app.page.locator("#hesap-uyelik-notu li").count() >= 3
     assert app.problems == []
+
+
+def test_chart_spinner_stays_while_the_data_is_still_loading(app):
+    app.open()
+    waiting = []
+    app.page.route("**/api/candles**", lambda route: waiting.append(route))
+    app.page.click("#sembol-listesi li:nth-child(2) > button:first-child")
+    app.page.wait_for_selector("#durum.yukleniyor")
+    app.page.wait_for_timeout(4500)  # bilgi iletisi 4 sn sonra silinir; yükleniyor silinmemeli
+    assert app.page.is_visible("#durum.yukleniyor")
+    for route in waiting:
+        route.continue_()
+    app.page.wait_for_selector("#durum.yukleniyor", state="detached")
+    assert app.problems == []

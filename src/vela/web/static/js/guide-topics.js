@@ -348,7 +348,7 @@ export const TOPICS = [
     title: 'Ayarlar: görünüm ve açılış',
     covers: ['pencere:ayarlar-penceresi', 'ayar:tema', 'ayar:dil', 'ayar:saat', 'ayar:acilis'],
     text: [
-      'Sağ üstteki dişli. Tema (koyu, açık, sistem), Dil (Türkçe, English, Deutsch), Saat (dilim ve biçim).',
+      'Sağ üstteki dişli. Tema (koyu, açık, sistem) ve çizgi rengi (menü çizgisi, satır şeridi, yüklenme simgesi), Dil (Türkçe, English, Deutsch), Saat (dilim ve biçim).',
       'Açılış ekranı: son kaldığın yer ya da seçtiğin sabit ekran.',
     ],
     target: () => $('ayarlar'),
