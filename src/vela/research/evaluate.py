@@ -47,7 +47,7 @@ def yearly_returns(strategy: pd.Series, benchmark: pd.Series) -> list[dict]:
     rows = []
     previous = (float(strategy.iloc[0]), float(benchmark.iloc[0]))
     for year, ends in pd.DataFrame({"s": strategy, "b": benchmark}).groupby(strategy.index.year).last().iterrows():
-        rows.append({"year": int(year), "strategy": finite_or_none(ends["s"] / previous[0] - 1),
+        rows.append({"year": int(year), "strategy": finite_or_none(ends["s"] / previous[0] - 1) if previous[0] else None,
                      "benchmark": finite_or_none(ends["b"] / previous[1] - 1)})
         previous = (float(ends["s"]), float(ends["b"]))
     return rows
@@ -120,6 +120,8 @@ def _period_return(equity: pd.Series, dates: pd.DatetimeIndex) -> float:
     """Test penceresinin getirisi: pencereden önceki son değerden pencerenin son değerine."""
     position = equity.index.get_indexer([dates[0]])[0]
     start = equity.iloc[position - 1] if position > 0 else equity.iloc[0]
+    if start == 0:  # sermaye daha önce bitti (açığa satış): kazanç da kayıp da yok
+        return 0.0
     return float(equity.loc[dates[-1]] / start - 1)
 
 

@@ -67,7 +67,7 @@ def symbol_row(symbol: str, close: pd.Series, positions: pd.Series, cost_bps: fl
     strategy_equity = run_backtest(close, positions, cost_bps=cost_bps, **options)["equity"]
     bench_equity = run_buy_and_hold(close, cost_bps=cost_bps, **options)["equity"]
     if excess is not None:
-        excess[symbol] = (strategy_equity.pct_change() - bench_equity.pct_change()).iloc[1:]
+        excess[symbol] = (strategy_equity.pct_change().fillna(0.0) - bench_equity.pct_change()).iloc[1:]
     strategy = equity_metrics(strategy_equity, risk_free)
     benchmark = equity_metrics(bench_equity, risk_free)
     sharpe, bench_sharpe = finite_or_none(strategy["sharpe"]), finite_or_none(benchmark["sharpe"])

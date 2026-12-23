@@ -65,7 +65,7 @@ def hit_rate(close: pd.Series, positions: pd.Series) -> float:
     c = close.to_numpy(dtype=float)
     factors = np.ones(len(p))
     if (p < 0).any():
-        factors[:-1] = price_factors(carried_weights(c, p)[1][:-1], c[1:] / c[:-1] - 1.0)
+        factors[:-1] = price_factors(carried_weights(c, p, stop_at_zero=False)[1][:-1], c[1:] / c[:-1] - 1.0)
     else:
         factors[:-1] = 1.0 + p[:-1] * (c[1:] / c[:-1] - 1.0)
 

@@ -93,6 +93,8 @@ def run_backtest(
         if borrow_bps > 0:  # 0'da çarpan eklenmez: sonuç eskisiyle bit bit aynı kalır
             factors[1::2] *= 1.0 - np.maximum(-held, 0.0) * borrow_rate * calendar_days
         factors[2::2] = 1.0 - rest_rate * np.abs(after - before)
+        if (pos_v < 0).any():  # sermayesi bitmek üzere olan açık pozisyonda maliyet sermayeyi aşabilir
+            factors = np.maximum(factors, 0.0)
         equity_values = np.cumprod(factors)[0::2]
     
     elif execution == "next_open":
@@ -133,13 +135,13 @@ def run_backtest(
                 before, after = carried_weights(points, targets)
                 held = after[1::2]
                 overnight = price_factors(after[:-1:2], ov_ret)
-                cost = 1.0 - day_rate * np.abs(held - before[1::2])
+                cost = np.maximum(1.0 - day_rate * np.abs(held - before[1::2]), 0.0)
                 growth = price_factors(held, id_ret)
                 intraday = np.where(growth > 0, growth + (1.0 - np.abs(prev_pos[1:])) * nakit_v[1:], 0.0)
 
             day_factors[1:] = overnight * cost * intraday
             if borrow_bps > 0:  # gün içi taşınan pozisyon s_{i-1}
-                day_factors[1:] *= 1.0 - np.maximum(-held, 0.0) * borrow_rate * calendar_days
+                day_factors[1:] *= np.maximum(1.0 - np.maximum(-held, 0.0) * borrow_rate * calendar_days, 0.0)
             
         equity_values = np.cumprod(day_factors)
     

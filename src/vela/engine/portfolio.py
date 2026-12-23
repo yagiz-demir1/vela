@@ -123,7 +123,7 @@ def run_portfolio(
             factors[1::2] = 1.0 + port_returns
         if fixed_short:  # zarar sermayeyi bitirdiyse faiz geri getirmez
             factors[1::2][port_returns <= -1.0] = 0.0
-        factors[2::2] = 1.0 - costs[1:]
+        factors[2::2] = np.maximum(1.0 - costs[1:], 0.0) if fixed_short else 1.0 - costs[1:]
 
     equity_values = np.cumprod(factors)[0::2]
     equity = pd.Series(equity_values, index=closes.index)

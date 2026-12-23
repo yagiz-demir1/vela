@@ -6792,7 +6792,7 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 - Maliyetsiz toplam getiri işlem listesinin çarpımına eşittir; tek sembollü portföy, sanal portföy ve kazanan işlem oranı aynı kuralı kullanır
 - Zarar sermayeyi aşarsa sermaye 0'da kalır; sadece alım yapan testler bit bit aynıdır
 
-**Dokunulacak dosyalar:** `src/vela/engine/{shorting,backtest,portfolio}.py`, `src/vela/metrics/trades.py`, `src/vela/research/evaluate.py`, `src/vela/forward/{paper,journal}.py`, testler
+**Dokunulacak dosyalar:** `src/vela/engine/{shorting,backtest,portfolio}.py`, `src/vela/metrics/trades.py`, `src/vela/research/evaluate.py`, `src/vela/forward/{paper,journal,scorecard}.py`, `src/vela/web/{strategy_test,batch,portfolio}_api.py`, testler
 
 **Kapsam dışı:** Çok sembollü portföyün günlük dengelemesi; 0 ile 1 arasındaki alım pozisyonları.
 

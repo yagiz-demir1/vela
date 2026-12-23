@@ -11,11 +11,12 @@ Alım pozisyonları burada değişmez: 1 zaten sabit adettir, 0 ile 1 arası esk
 import numpy as np
 
 
-def carried_weights(prices: np.ndarray, targets: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+def carried_weights(prices: np.ndarray, targets: np.ndarray, stop_at_zero: bool = True) -> tuple[np.ndarray, np.ndarray]:
     """Fiyat noktalarındaki gerçek oranlar: (işlemden önce, işlemden sonra). İkisi de sermayeye orandır.
 
     `targets[i]`: i. noktada istenen pozisyon. Sonraki, i'den i+1'e taşınır; ikisinin farkı i'de yapılan işlemdir.
-    Zarar sermayeyi bitirirse o noktadan sonra pozisyon 0'dır.
+    Zarar sermayeyi bitirirse o noktadan sonra pozisyon 0'dır (`stop_at_zero=False`: her işlem tek başına ölçülür,
+    sonraki işlemler sürer).
     Örnek: fiyat 100 → 80, hedef -1: sermaye 1,2 olur, oran -0,8 / 1,2 = -0,667.
     """
     prices = np.asarray(prices, dtype=float)
@@ -34,7 +35,7 @@ def carried_weights(prices: np.ndarray, targets: np.ndarray) -> tuple[np.ndarray
     after, _ = drift(targets, prices[start], prices)
     before = np.zeros(len(targets))
     before[1:], broke = drift(targets[:-1], prices[start[:-1]], prices[1:])
-    if broke.any():
+    if stop_at_zero and broke.any():
         ruin = int(np.argmax(broke)) + 1
         before[ruin:] = 0.0
         after[ruin:] = 0.0
