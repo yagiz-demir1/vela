@@ -195,6 +195,10 @@ LIN.DE,Linde plc R,dax,XETRA,EUR,hisse,Diğer,,Europe/Berlin
 MLP.DE,MLP SE I,dax,XETRA,EUR,hisse,Finansal hizmetler,,Europe/Berlin
 PSM.DE,ProSiebenSat.1 Media SE N,dax,XETRA,EUR,hisse,İletişim hizmetleri,,Europe/Berlin
 VOW.DE,VOLKSWAGEN AG I,dax,XETRA,EUR,hisse,Tüketim,,Europe/Berlin
+WDI.HM,Wirecard (battı),dax,XETRA,EUR,hisse,Finansal hizmetler,,Europe/Berlin
+1COV.HM,Covestro,dax,XETRA,EUR,hisse,Kimya,,Europe/Berlin
+CEC.DE,Ceconomy (eski Metro AG),dax,XETRA,EUR,hisse,Perakende,,Europe/Berlin
+ARO.HM,Arcandor (eski KarstadtQuelle),dax,XETRA,EUR,hisse,Perakende,,Europe/Berlin
 AAPL,Apple,nasdaq,NASDAQ,USD,hisse,Teknoloji donanım,NASDAQ100;SP100;SP500,America/New_York
 MSFT,Microsoft,nasdaq,NASDAQ,USD,hisse,Yazılım,NASDAQ100;SP100;SP500,America/New_York
 NVDA,NVIDIA,nasdaq,NASDAQ,USD,hisse,Yarı iletken,NASDAQ100;SP100;SP500,America/New_York

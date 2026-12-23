@@ -67,6 +67,12 @@ GitHub'ın sunucusundan okundu. Adlar ve sektörler sonra elle düzeltildi.
   etiketsiz satırdır; hiçbir listede görünmez, toplu testte sadece üye olduğu günlerde pozisyon alır. Sektörü
   Yahoo'dan. Kodu bugün başka şirkete ait 9 eski üye (ör. GENZ, CCU, EP; `REUSED_CODES`) elle çıkarıldı. Fiyatı
   bulunamayan ~570 eski üyenin kaydı dosyada kalır; toplu test sayısını not eder.
+- DAX'ın eski üyeleri (G-996, 23.12.2026): Xetra'dan çıkmış Wirecard (`WDI.HM`), Covestro (`1COV.HM`) ve
+  KarstadtQuelle'nin (`ARO.HM`) fiyatı Yahoo'da Hamburg borsasından gelir (hacmi Xetra'nınkinden çok küçüktür); eski
+  Metro AG bugünkü Ceconomy'dir (`CEC.DE`). `LIN.DE` 2018-10-29'dan beri Linde plc'dir, öncesi atılır
+  (`loader.FIRST_DAY`). 2013'ten beri fiyatı olmayan tek gerçek üye eski Linde AG'dir (2018-10-31'e kadar); 2012 ve
+  öncesinde MAN, Postbank, Hypo Real Estate, Altana, Schering, Epcos, HypoVereinsbank, Degussa, Dresdner Bank,
+  Mannesmann, VIAG ve Veba eksik.
 - Hayatta kalma yanılgısının ölçümü: `KARARLAR.md` (2026-12-11).
 
 ## Endeksler, emtialar, dövizler
