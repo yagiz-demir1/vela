@@ -6855,6 +6855,37 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Kapsam dışı:** Arşiv dosyalarının biçimi.
 
+## [x] G-233: Endekse göre göreli güç, 2. parça: strateji testi, formül ve kural kurucu (Yağız 11.12)
+
+**Hedef:** `goreli_guc` strateji testinde (kod, formül, kural kurucu) da değer versin. Şimdi endeks mumları sadece grafik isteğinde okunuyor; strateji kodu ayrı süreçte çalıştığı için değer boş kalıyor, kural kurucuda gizli.
+
+**Bitme şartı (test):**
+- Strateji testi isteği endeksin günlük mumlarını da okur ve strateji sürecine verir; `goreli_guc(0, 20) > 0` formülü sahte veride işlem üretir
+- Kural kurucuda `goreli_guc` seçilebilir (`CHART_ONLY_INDICATORS`'tan çıkar)
+- Geleceğe bakmama testi endeks verisiyle geçer
+
+**Dokunulacak dosyalar:** `src/vela/web/app.py`, `src/vela/strategies/sandbox.py`, `src/vela/indicators/relative.py`, `src/vela/web/static/js/indicators.js`, testler
+
+**Kapsam dışı:** Toplu test ve tarayıcıda göreli güç.
+
+(23.12: G-1071 ile yapıldı.)
+
+## [x] G-1071: Endeks ve sektör göstergeleri strateji testinde boş kalmasın (Yağız 23.12)
+
+**Hedef:** `goreli_guc`, `endeks_fark`, `sektor_rsi_fark` ve `sektor_getiri_fark` kendi kod testinde grafikteki değerin aynısını versin; veri yoksa sessizce boş kalmak yerine nedenini yazsın.
+
+**Bitme şartı (test):**
+- Dört gösterge de testte işlem üretir; değerler grafiktekiyle aynıdır
+- Endeksin ve sektör hisselerinin test bitişinden sonraki mumları strateji sürecine verilmez
+- Endeks okunamazsa ya da sektörde 3'ten az hisse varsa test açık bir hata verir
+- Haftalık ve aylık değer sektörün ve endeksin aynı dilimdeki mumlarıyla hesaplanır; 25 yıllık veri bellek sınırına sığar
+- Takip kaydı endeksin ve sektörün o günkü kapanışı gelmeden yazılmaz
+- Dördü de kural kurucuda seçilebilir
+
+**Dokunulacak dosyalar:** `src/vela/indicators/{companions,relative,sector,timeframe}.py`, `src/vela/strategies/sandbox.py`, `src/vela/web/{strategy_test,alarms,batch,portfolio,status,research,paper}_api.py`, `src/vela/web/static/js/{indicators,strategy-builder}.js`, testler
+
+**Kapsam dışı:** Hisse seçimi (faktör) formülü; göstergelerin hesabı.
+
 ## [x] G-1070: Açığa satışta satılan adet sabit kalsın (Yağız 23.12)
 
 **Hedef:** Açığa satan testin toplam getirisi kendi işlem listesiyle ve bağımsız araçlarla aynı olsun.

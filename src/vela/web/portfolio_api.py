@@ -13,6 +13,7 @@ varsayımlar), kolların günlük getiri korelasyonu ve birbirine çok benzeyen 
 - Geçmiş sayfasına yazılmaz (geçmiş tek strateji kayıtları tutar).
 """
 
+from functools import partial
 from typing import Callable
 
 import numpy as np
@@ -85,7 +86,7 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
                               prefetch: Callable[[list[str]], None] = lambda symbols: None,
                               check_own_page: Callable[[Request], None], runner: Callable | None = None) -> None:
     """Portföy testi yolunu ekler. read_daily(sembol): günlük mumlar; runner: kodu sembollerde çalıştıran fonksiyon."""
-    run_code = runner or run_strategy_code_many
+    run_code = runner or partial(run_strategy_code_many, read_daily=read_daily)
     warm = runner is None  # gerçek çalıştırıcı: her kol ayrı süreçte; kalan kolların süreçleri önceden açılır (G-246)
 
     @app.post("/api/strategy/portfolio")

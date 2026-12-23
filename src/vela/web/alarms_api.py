@@ -18,7 +18,7 @@ from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from vela.web.candles import known_symbol
-from vela.strategies.sandbox import run_strategy_code
+from vela.strategies.sandbox import companion_options, run_strategy_code
 from vela.ui import alarms, saved_strategies
 import vela.data.fundamentals_pit as fundamentals_pit
 
@@ -90,12 +90,16 @@ def register_alarm_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                     raise ValueError("veri yok")
                 positions = None
                 if code is not None:
-                    positions = run_strategy_code(code, prices, live=True)["positions"]
+                    positions = run_strategy_code(code, prices, live=True,
+                                                  **companion_options(code, symbol, read_daily))["positions"]
                 triggers = alarms.trigger_dates(alarm, prices, positions)
             except Exception as exc:  # bir sembolün hatası ötekileri durdurmaz
                 errors[symbol] = f"{getattr(exc, 'detail', None) or exc}"
                 continue
-            alarms.record_check(alarm["id"], prices.index[-1].date().isoformat(), triggers)
+            try:
+                alarms.record_check(alarm["id"], prices.index[-1].date().isoformat(), triggers)
+            except KeyError:  # kontrol sürerken silinmiş alarm
+                continue
             new_events += len(triggers)
         return {"checked": len(active) - len(errors), "new_events": new_events, "errors": errors,
                 "unseen": alarms.unseen_count()}
