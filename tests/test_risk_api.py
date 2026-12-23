@@ -97,4 +97,6 @@ def test_risk_box_counts_only_trades_before_the_halt():
     assert (whole["trades"], whole["stops"]) == (3, 3)
     halted = risk_summary(settings, info, days[5])  # ikinci işlem sürerken durdu
     assert (halted["trades"], halted["stops"]) == (2, 1)
+    sized = {**info, "entry_sizes": [1.0, 1.0, 0.2], "avg_size": 2.2 / 3}
+    assert risk_summary(settings, sized, days[5])["avg_size"] == 1.0  # durmadan sonraki küçük işlem ortalamaya girmez
     assert np.isfinite(info["avg_size"])

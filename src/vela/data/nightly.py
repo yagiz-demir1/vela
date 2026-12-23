@@ -136,9 +136,12 @@ def update_symbol(symbol: str, old: pd.DataFrame, fetch: Fetch, today: pd.Timest
             return old, "hata", (f"tam indirme kısa döndü ({fresh.index.min():%Y-%m-%d} başlıyor, saklanan "
                                  f"{old.index.min():%Y-%m-%d}); eski geçmiş korundu")
         # G-1094: kaynağın baştan indirmede vermediği saklı son günler korunur (^GDAXI ve ^NDX 22.12'yi böyle
-        # kaybetti). Düzeltme katsayısı geçmiş günlere uygulanır; kaynağın son gününden sonraki saklı günler etkilenmez.
+        # kaybetti). Yalnız saklı günler yeni geçmişle aynı ölçekteyse: kaynağın son gününde iki kapanış aynı olmalı
+        # (temettü ya da bölünme o günden sonraysa saklı günler eski ölçektedir) ve ham kapanışları eksik olmamalı.
         tail = old[old.index > fresh.index.max()] if not old.empty else old
-        if len(tail) and len(tail) <= KEPT_TAIL_DAYS:
+        last = fresh.index.max()
+        same_scale = last in old.index and abs(fresh.loc[last, "close"] / old.loc[last, "close"] - 1) <= ADJUST_TOLERANCE
+        if 0 < len(tail) <= KEPT_TAIL_DAYS and same_scale and (not _has_raw(fresh) or _has_raw(tail)):
             fresh = pd.concat([fresh, tail]).sort_index()
         return fresh, status, note
 

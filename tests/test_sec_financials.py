@@ -624,3 +624,12 @@ def test_common_stockholders_tag_fills_a_year_whose_minority_share_is_unknown():
             "NetIncomeLossAvailableToCommonStockholdersBasic": usd(fact(*YEAR, 68, "2017-02-01", "10-K"))}
     record = by_end(sec.records({"facts": {"us-gaap": gaap}}), "A")["2016-12-31"]
     assert record["values"]["net_income"] == 68 and "net_income" not in (record.get("unsplit") or {})
+
+
+def test_common_tag_gives_the_day_when_both_tags_agree_and_never_the_amount_when_they_differ():
+    same = annual(NetIncomeLoss=(70, "2018-02-01"), NetIncomeLossAvailableToCommonStockholdersBasic=70)
+    values, late = year_values(same)
+    assert values["net_income"] == 70 and "net_income" not in late  # ilk 10-K gününden beri biliniyor
+    differs = annual(NetIncomeLoss=(80, "2018-02-01"), NetIncomeLossAvailableToCommonStockholdersBasic=68)
+    values, late = year_values(differs)
+    assert values["net_income"] == 80 and late["net_income"] == "2018-02-02"  # imtiyazlı temettü düşülmüş tutar yazılmaz

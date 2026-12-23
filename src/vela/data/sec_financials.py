@@ -274,6 +274,18 @@ def _less_minority(own: Item | None, total: Item | None, minority: Item | None, 
     return parent
 
 
+COMMON_SAME = 0.005  # iki etiket bu kadar yakınsa aynı tutardır (imtiyazlı pay temettüsü yok)
+
+
+def _own_or_common(own: Item | None, common: Item | None) -> Item | None:
+    """Net kâr: kendi etiketi; yoksa adi pay sahiplerine düşen kâr (G-1094). İkisi de varsa ve aynı tutarsa önce
+    bilinen gün geçerlidir; farklıysa (imtiyazlı pay temettüsü) kendi etiketi, kendi gününde."""
+    if own is None or common is None:
+        return own or common
+    same = abs(own[0] - common[0]) <= COMMON_SAME * abs(own[0])
+    return (own[0], min(own[1], common[1])) if same else own
+
+
 def records(company: dict) -> list[dict]:
     """companyfacts cevabı → dönem kayıtları ({"end", "kind", "available", "basis", "values"[, "late"]}).
     `late`: dönemden sonra bilinen kalemler → bilindikleri gün (G-943). `unsplit`: azınlık payı ayrılamadığı için boş
@@ -312,7 +324,7 @@ def records(company: dict) -> list[dict]:
             items: dict[str, Item | None] = {"revenue": flow["revenue"], "net_income": _less_minority(
                 flow["net_income"], flow["net_income_all"], flow["net_income_minority"],
                 end in minority_ends - small)}
-            items["net_income"] = _first(items["net_income"], flow["net_income_common"])
+            items["net_income"] = _own_or_common(items["net_income"], flow["net_income_common"])
             dna = flow["dna"] or _combine(lambda a, b: a + b, flow["depreciation"], flow["amortization"])
             items["ebitda"] = _combine(lambda a, b: a + b, flow["operating_income"], dna)
             for key in ("equity", "cash", "total_assets", "current_assets", "current_liabilities",

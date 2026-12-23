@@ -216,3 +216,10 @@ def test_equity_really_falling_towards_zero_is_kept():
             _quarter("2018-03-31", 15.0e9, 3.0e7, 14.97e9), _quarter("2018-06-30", 15.0e9, 4.0e9, 11.0e9),
             _quarter("2018-09-30", 15.0e9, 5.0e9, 10.0e9)]
     assert statement_scale.repair(rows) is rows
+
+
+def test_small_equity_without_assets_is_kept_when_liabilities_are_real():
+    rows = [_quarter("2017-09-30", 15.0e9, 6.0e9, 9.0e9), _quarter("2017-12-31", 15.0e9, 5.0e9, 10.0e9),
+            _quarter("2018-03-31", None, 3.0e7, 14.97e9), _quarter("2018-06-30", 15.0e9, 4.0e9, 11.0e9),
+            _quarter("2018-09-30", 15.0e9, 5.0e9, 10.0e9)]
+    assert statement_scale.repair(rows) is rows

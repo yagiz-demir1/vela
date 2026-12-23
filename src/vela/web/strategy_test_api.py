@@ -86,6 +86,9 @@ PERIOD_NAMES = {"gelistirme": "geliştirme", "final": "final"}
 FINAL_LOOK_LIMIT = 10
 
 
+NOISE = 1e-9  # günlük getiride bundan küçük fark hesap gürültüsüdür
+
+
 def sharpe_summary(equity: pd.Series, benchmark: pd.Series, deposit: bool = False,
                    cash_returns: pd.Series | None = None) -> dict | None:
     """Strateji ve karşılaştırma günlük getirilerinin Sharpe farkı testi (G-061); 30 günden kısa veride None.
@@ -109,6 +112,9 @@ def sharpe_summary(equity: pd.Series, benchmark: pd.Series, deposit: bool = Fals
         cash = cash_returns.reindex(strategy_returns.index).fillna(0.0)
         test = sharpe_diff_test(strategy_returns - cash, benchmark_returns - cash.reindex(benchmark_returns.index).fillna(0.0))
         test = {**test, "diff": sharpe(equity, cash_returns=cash_returns) - sharpe(benchmark, cash_returns=cash_returns)}
+        # Hiç pozisyona girmeyen strateji nakit eğrisinin kendisidir: fazla getirisi yuvarlama gürültüsüdür, sınanamaz.
+        if min((strategy_returns - cash).abs().max(), strategy_returns.std(), benchmark_returns.std()) < NOISE:
+            test["p_value"] = float("nan")
     return {"diff": finite_or_none(test["diff"]), "p_value": finite_or_none(test["p_value"])}
 
 

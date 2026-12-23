@@ -132,7 +132,8 @@ def _lone_equity(values: dict, sound: dict, end: str) -> bool:
     assets, debts = values.get(ASSETS), values.get(LIABILITIES)
     if assets and debts:
         return abs(assets - debts) > abs(level) / AGREE
-    return not assets
+    # Varlığı olmayan kayıt ancak borcu da küçükse kabuktur; borcu yerindeyse özkaynak gerçekten küçülmüş olabilir.
+    return not assets and (not debts or abs(debts) < SMALL * abs(level))
 
 
 def repair(records: list[dict]) -> list[dict]:

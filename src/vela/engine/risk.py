@@ -118,7 +118,7 @@ def apply_trade_rules(close: pd.Series, positions: pd.Series, distance: pd.Serie
         sizes.append(scale)
         out[i] = raw * scale
     info = {"trades": trades, "stops": stops, "avg_size": float(np.mean(sizes)) if sizes else None,
-            "entry_days": list(positions.index[entry_at]), "stop_days": list(positions.index[stop_at])}
+            "entry_days": list(positions.index[entry_at]), "stop_days": list(positions.index[stop_at]), "entry_sizes": sizes}
     return pd.Series(out, index=positions.index, name=positions.name), info
 
 

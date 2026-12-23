@@ -430,18 +430,26 @@ def test_full_download_keeps_stored_last_days_the_source_did_not_return():
     """G-1094: ^GDAXI ve ^NDX baştan indirilirken kaynak son günü vermedi, saklı gün de silindi (pakette 21.12'de bitti)."""
     old = bars("2026-01-01", "2026-12-07")
     rescaled = bars("2026-01-01", "2026-12-04")
-    rescaled[["open", "high", "low", "close"]] *= 0.5
+    rescaled.loc[:"2026-11-30", ["open", "high", "low", "close"]] *= 0.98  # 01.12'de temettü: önceki günler düzeltildi
     df, status, _ = nightly.update_symbol("AAA", old, FakeSource({"AAA": rescaled}), TODAY)
     assert status == "yeniden" and df.index.max() == pd.Timestamp("2026-12-07")
     assert df.loc["2026-12-07", "close"] == old.loc["2026-12-07", "close"]  # saklı gün olduğu gibi
-    assert df.loc["2026-12-04", "close"] == rescaled.loc["2026-12-04", "close"]
+    assert df.loc["2026-11-30", "close"] == rescaled.loc["2026-11-30", "close"]
     assert df.index.is_unique and df.index.is_monotonic_increasing
 
 
-def test_full_download_does_not_keep_a_long_stored_tail():
-    """Kaynağın sildiği uzun dönem (5 günden fazla) geri eklenmez."""
+def test_full_download_drops_stored_days_left_in_the_old_scale():
+    """Bölünme saklı son günden sonraysa kaynağın bütün geçmişi yeni ölçektedir; eski ölçekli gün sahte sıçrama olurdu."""
     old = bars("2026-01-01", "2026-12-07")
-    rescaled = bars("2026-01-01", "2026-11-27")
+    rescaled = bars("2026-01-01", "2026-12-04")
     rescaled[["open", "high", "low", "close"]] *= 0.5
-    df, _, _ = nightly.update_symbol("AAA", old, FakeSource({"AAA": rescaled}), TODAY)
-    assert df.index.max() == pd.Timestamp("2026-11-27")
+    df, status, _ = nightly.update_symbol("AAA", old, FakeSource({"AAA": rescaled}), TODAY)
+    assert status == "yeniden" and df.index.max() == pd.Timestamp("2026-12-04")
+
+
+def test_full_download_for_missing_raw_close_does_not_keep_days_without_it():
+    old = bars("2026-01-01", "2026-12-07")
+    fresh = bars("2026-01-01", "2026-12-04")
+    fresh[nightly.RAW_CLOSE] = fresh["close"]
+    df, status, _ = nightly.update_symbol("AAA", old, FakeSource({"AAA": fresh}), TODAY)
+    assert status == "yeniden" and df[nightly.RAW_CLOSE].notna().all()

@@ -135,3 +135,5 @@ def test_sharpe_card_tests_the_sharpes_shown_on_screen():
     got = sharpe_summary(strategy, hold, cash_returns=cash)
     assert got["diff"] == pytest.approx(shown) and 0 <= got["p_value"] <= 1
     assert raw > 0 > shown  # ham getiriyle kart "+" derdi, ekrandaki Sharpe'lar tersini söylüyor
+    idle = pd.Series(np.cumprod(1 + cash.to_numpy()), index=days)  # hiç pozisyona girmedi: nakit eğrisi
+    assert sharpe_summary(idle, hold, cash_returns=cash)["p_value"] is None
