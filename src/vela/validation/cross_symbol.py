@@ -23,6 +23,15 @@ MIN_OVERLAP = 60  # iki sembolün korelasyonu için en az ortak gün
 ALPHA = 0.05
 
 
+def beats(sharpe: float | None, bench_sharpe: float | None) -> bool:
+    """Strateji al-tut'u yendi mi (Sharpe ölçüsüyle); yuvarlama artığı kadar fark eşitliktir (G-1160)."""
+    return sharpe is not None and bench_sharpe is not None and sharpe > bench_sharpe and not _tied(sharpe, bench_sharpe)
+
+
+def _tied(sharpe: float, bench_sharpe: float) -> bool:
+    return math.isclose(sharpe, bench_sharpe, rel_tol=1e-9, abs_tol=1e-9)
+
+
 def binomial_tail(k: int, n: int, upper: bool = True) -> float:
     """p = 0,5 ile n denemede en az k (upper) ya da en çok k başarı olasılığı."""
     if n <= 0:
@@ -68,12 +77,14 @@ def summarize(rows: list[dict], excess: pd.DataFrame | None = None, discovery: s
     discovery: fikrin bulunduğu semboller (sayıma girmez).
     Hüküm: `az` (5'ten az sembol), `yayiliyor` (yarıdan fazlasında yeniyor ve şansla açıklanamıyor), `geride`
     (yarıdan azında yeniyor ve şansla açıklanamıyor), `karisik` (şanstan ayırt edilemiyor).
+    Eşitlik (`tied`; strateji o sembolde al-tut'la aynı) ne yenme ne yenilmedir: şans hesabında yarım sayılır (G-1160).
     """
     usable = [row for row in rows if row.get("sharpe") is not None and row.get("bench_sharpe") is not None]
     found = [row for row in usable if row["symbol"] in discovery]
     tested = [row for row in usable if row["symbol"] not in discovery]
     n = len(tested)
-    beat = sum(1 for row in tested if row["sharpe"] > row["bench_sharpe"])
+    beat = sum(1 for row in tested if beats(row["sharpe"], row["bench_sharpe"]))
+    tied = sum(1 for row in tested if _tied(row["sharpe"], row["bench_sharpe"]))
     with_return = [row for row in tested if row.get("total_return") is not None
                    and row.get("bench_total_return") is not None]
     beat_return = sum(1 for row in with_return if row["total_return"] > row["bench_total_return"])
@@ -86,15 +97,16 @@ def summarize(rows: list[dict], excess: pd.DataFrame | None = None, discovery: s
     else:
         effective, rho = float(n), None
     share = beat / n if n else None
-    upper = share is None or share >= 0.5
-    plain = binomial_tail(beat, n, upper) if n else None
-    chance = approximate_tail(share * effective, effective, upper) if n else None
+    middle = (beat + tied / 2) / n if n else None  # eşitlikler yarı yarıya
+    upper = middle is None or middle >= 0.5
+    plain = binomial_tail(beat + (tied // 2 if upper else (tied + 1) // 2), n, upper) if n else None
+    chance = approximate_tail(middle * effective, effective, upper) if n else None
 
     if n < MIN_SYMBOLS:
         verdict = "az"
-    elif chance is not None and chance < ALPHA and share > 0.5:
+    elif chance is not None and chance < ALPHA and middle > 0.5:
         verdict = "yayiliyor"
-    elif chance is not None and chance < ALPHA and share < 0.5:
+    elif chance is not None and chance < ALPHA and middle < 0.5:
         verdict = "geride"
     else:
         verdict = "karisik"
@@ -102,6 +114,7 @@ def summarize(rows: list[dict], excess: pd.DataFrame | None = None, discovery: s
         "tested": n,
         "skipped": len(rows) - len(usable),
         "beat": beat,
+        "tied": tied,
         "beat_return": beat_return,
         "tested_return": len(with_return),
         "share": share,
@@ -112,5 +125,5 @@ def summarize(rows: list[dict], excess: pd.DataFrame | None = None, discovery: s
         "chance_plain": plain,
         "chance": chance,
         "verdict": verdict,
-        "discovery": {"tested": len(found), "beat": sum(1 for row in found if row["sharpe"] > row["bench_sharpe"])},
+        "discovery": {"tested": len(found), "beat": sum(1 for row in found if beats(row["sharpe"], row["bench_sharpe"]))},
     }

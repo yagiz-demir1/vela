@@ -3622,7 +3622,8 @@
     "Tarım": "Landwirtschaft",
     "Yapı malzemeleri": "Baustoffe",
     "bilinmiyor": "unbekannt",
-    "milyar": "Mrd."
+    "milyar": "Mrd.",
+    "Endeks listesinde al-tut da sadece hissenin endekste olduğu günlerde ölçülür.": "Bei einer Indexliste wird Buy & Hold ebenfalls nur an den Tagen gemessen, an denen die Aktie im Index war."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -4511,6 +4512,7 @@
     "Isı haritası yüklenemedi: {}": "Heatmap konnte nicht geladen werden: {1}",
     "{n} yükselen": "{1} im Plus",
     "{n} düşen": "{1} im Minus",
-    "{n} hissenin verisi alınamadı": "keine Daten für {1} Aktien"
+    "{n} hissenin verisi alınamadı": "keine Daten für {1} Aktien",
+    "{}: {} sembolde strateji al-tut'la aynı sonucu verdi; şans hesabında yarım sayıldı.": "{1}: Bei {2} Symbolen lieferte die Strategie dasselbe Ergebnis wie Buy & Hold; in der Zufallsrechnung zählen sie halb."
   }
 }

@@ -139,6 +139,57 @@ def test_user_list_has_no_membership_rule(client, tmp_path, monkeypatch):
     assert result.get("survivorship") is None
 
 
+# --- G-1160: toplu testin ve çapraz testin al-tut'u da sadece üyelik günlerinde ---------------------------------
+
+
+@pytest.mark.parametrize("assumptions", [{}, {"cash": "none"}, {"execution": "next_open"},
+                                         {"limits": "market", "costs": "market"}])
+def test_always_long_strategy_equals_buy_and_hold_on_an_index_list(client, assumptions):
+    """Her gün alımda kalan strateji al-tut'un kendisidir: endekse sonradan giren ya da çıkan sembolde de."""
+    response = client.post("/api/strategy/batch", json={
+        "code": ALWAYS, "universe": "BIST30", "cost_bps": 10, "cross": True, "assumptions": assumptions}, headers=OWN)
+    assert response.status_code == 200, response.text
+    result = response.json()
+    rows = {row["symbol"]: row for row in result["rows"]}
+    assert {"GARAN.IS", "BINHO.IS"} <= set(rows)
+    for row in rows.values():
+        assert row["bench_total_return"] == pytest.approx(row["total_return"], rel=1e-9), row["symbol"]
+        assert row["bench_real_total_return"] == (row["real_total_return"] if row["real_total_return"] is None
+                                                  else pytest.approx(row["real_total_return"], rel=1e-9))
+    assert result["summary"]["beat"] == 0
+    # Fark yoksa çapraz test "geride" demez: eşitlik ne yenme ne yenilmedir
+    assert result["cross"]["verdict"] == "karisik" and result["cross"]["tied"] == result["cross"]["tested"]
+    assert result["cross"]["median_excess_return"] == pytest.approx(0, abs=1e-9)
+    assert any("al-tut da sadece" in note for note in result["notes"])
+
+
+def test_locked_exit_day_delays_buy_and_hold_too(client, monkeypatch):
+    """Çıkış günü taban kilitliyse strateji ertesi gün satar; al-tut da öyle (yoksa fark strateji başarısı sayılır)."""
+    prices = frame("BINHO.IS")
+    day = INDEX.get_loc(pd.Timestamp("2020-01-02"))
+    prices.iloc[day:, :4] *= 0.9 * prices["close"].iloc[day - 1] / prices["close"].iloc[day]
+    prices.iloc[day, :4] = prices["close"].iloc[day]  # bütün gün tabanda
+    original = frame
+    monkeypatch.setitem(globals(), "frame", lambda ticker: prices if ticker == "BINHO.IS" else original(ticker))
+    result = client.post("/api/strategy/batch", json={
+        "code": ALWAYS, "universe": "BIST30", "cost_bps": 0,
+        "assumptions": {"limits": "market", "cash": "none"}}, headers=OWN).json()
+    row = {r["symbol"]: r for r in result["rows"]}["BINHO.IS"]
+    sold_next_day = prices["close"].iloc[day + 1] / prices["close"].iloc[0] - 1
+    assert row["total_return"] == pytest.approx(sold_next_day, rel=1e-9)
+    assert row["bench_total_return"] == pytest.approx(sold_next_day, rel=1e-9)
+
+
+def test_buy_and_hold_of_a_user_list_covers_the_whole_period(client, tmp_path, monkeypatch):
+    monkeypatch.setenv("VELA_IZLEME_DOSYASI", str(tmp_path / "liste.json"))
+    client.put("/api/watchlists/Benim", json={"symbols": ["GARAN.IS"]}, headers=OWN)
+    result = client.post("/api/strategy/batch", json={"code": ALWAYS, "universe": "Benim", "cost_bps": 0},
+                         headers=OWN).json()
+    close = frame("GARAN.IS")["close"]
+    assert result["rows"][0]["bench_total_return"] == pytest.approx(close.iloc[-1] / close.iloc[0] - 1, rel=1e-9)
+    assert not any("al-tut da sadece" in note for note in result["notes"])
+
+
 # --- G-1032: araştırma oturumu ve al-tut da o günün üyeleriyle ----------------------------------------------------
 
 
