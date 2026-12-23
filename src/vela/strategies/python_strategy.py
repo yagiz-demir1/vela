@@ -256,11 +256,32 @@ def compile_strategy(code: str) -> PythonStrategy:
     return PythonStrategy(name, func, params, direction, timing)
 
 
+RARE_SHARE, RARE_CUTS = 0.25, 10
+
+
+def rare_cuts(states: List[np.ndarray]) -> List[int]:
+    """Seyrek sinyalin olduğu günlerde ek kesimler (G-1064). `states`: gün başına doğru/yanlış diziler.
+
+    Eşit aralıklı 20 kesim, günlerin en az dörtte birinde olan bir durumu neredeyse hep yakalar (kaçırma olasılığı
+    0,75^20 = %0,3). Daha seyrek olanı (ör. "yarın %3 yükselecekse al") kaçırabilir: o günlerin en çok 10'unda veri
+    kesilip o günün sinyaline yeniden bakılır."""
+    cuts: set[int] = set()
+    for state in states:
+        state = np.asarray(state, dtype=bool)
+        days = np.flatnonzero(state if 2 * state.sum() <= len(state) else ~state)
+        if len(days) and len(days) < RARE_SHARE * len(state):
+            cuts.update((days[np.unique(np.linspace(0, len(days) - 1, RARE_CUTS, dtype=int))] + 1).tolist())
+    return sorted(cuts)
+
+
 def lookahead_dates(
     strategy: PythonStrategy, prices: pd.DataFrame, cuts: Optional[List[int]] = None, **params
 ) -> List[pd.Timestamp]:
-    """Geleceğe bakma (look-ahead) hatasını tespit eder."""
+    """Geleceğe bakma (look-ahead) hatasını tespit eder.
+
+    Sınır: "seyrek koşul ve yarın düşmeyecekse" gibi, kesilen veride sinyali fazladan açan kod seyrekse kaçabilir."""
     n = len(prices)
+    automatic, start = cuts is None, 0
     if cuts is None:
         if n < 5:
             cuts = [n]
@@ -274,6 +295,9 @@ def lookahead_dates(
     # Strateji tam veride ve her kesimde bir kez çalışır (G-245); pozisyon sinyallerden türetilir.
     full_entry, full_exit = strategy.signals(prices, **params)
     full_pos = strategy.positions_from(full_entry, full_exit)
+
+    if automatic and n >= 5:
+        cuts = sorted({*cuts, *rare_cuts([full_entry.to_numpy(), full_exit.to_numpy()])})
 
     diff_days = set()
     for cut in cuts:
@@ -297,7 +321,9 @@ def lookahead_dates(
                 diff_days.update(part_prices.index[mismatch])
         except Exception:
             # Kesilmiş veride çalışamayan strateji denetlenemez; geçmek, geleceğe bakanı (ör. f.close.iloc[299])
-            # gizlerdi. Kesimin son günü bulgu sayılır (inceleme, 30.11).
-            diff_days.add(part_prices.index[-1])
+            # gizlerdi. Kesimin son günü bulgu sayılır (inceleme, 30.11). İlk %30'daki ek kesimde veri gerçekten
+            # kısa olabilir, orada hata bulgu değildir.
+            if cut >= start:
+                diff_days.add(part_prices.index[-1])
 
     return sorted(list(diff_days))

@@ -623,6 +623,7 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
 - 2026-12-23 · G-1030 OECD güven serileri testte yasak · Geçmiş değerleri sonradan değişen 8 seri kod, formül ve kural stratejisinde hata verir; bunları kullanan eski adaylar "geleceğe bakıyor" sayılır. Grafikte kalırlar.
 - 2026-12-23 · G-1070 Açığa satış hesabı · Satılan adet hedef değişene kadar sabit; toplam getiri işlem listesiyle ve bağımsız araçlarla aynı (DAX 50/200 kısa, maliyetsiz: −%55,8 → −%45,1). Kayıtlı eski açığa satış sonuçları yeniden hesaplanmadı.
 - 2026-12-23 · G-1033 2000 öncesi DAX ve NASDAQ-100 · DAX 1987'den, NASDAQ-100 1985'ten test edilir; o yılların faizi de eklendi (BIS). Karışık sepetler 2000'de başlar. DAX'ta Ekim 1993'e kadar sadece kapanış var.
+- 2026-12-23 · G-1064 Geleceğe bakma denetimi · Seyrek sinyalde veri, sinyalin olduğu günlerde de kesilir; "yarın %3 yükselecekse al" 12 sembolün 4'ünde kaçıyordu, artık hepsinde yakalanır.
 - 2026-12-23 · G-1032 O günkü üyeler · Atölyede DAX 40 ve S&P 500 listeleri o günün üyeleriyle ölçülür; al-tut da (araştırma, toplu test, karma). Eski oturumların hesabı değişmez.
 - 2026-12-23 · G-1050, G-1051, G-1052 Haber bölümü · Yeni başlıklar da batch işiyle sınıflanır (canlı istek zaman aşımı taramayı kırmızı yapmaz), haber sayfaları 4 saatten eskiyse açılınca güncellenir, arşivde "Elendi" ve "Bekliyor" ayrı yazar.
 - 2026-12-23 · G-1031 Eski yılların faizi · Boştaki para 1999'dan (TL 2002'den) beri politika faizini kazanır; önceden euroda 2014, dolarda 2008 öncesi 0 sayılıyordu.
