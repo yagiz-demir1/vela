@@ -3645,6 +3645,7 @@
     "Yapı malzemeleri": "Baustoffe",
     "bilinmiyor": "unbekannt",
     "milyar": "Mrd.",
+    "Endeks listesinde al-tut da sadece hissenin endekste olduğu günlerde ölçülür.": "Bei einer Indexliste wird Buy & Hold ebenfalls nur an den Tagen gemessen, an denen die Aktie im Index war.",
     "Gizle": "Ausblenden",
     "Ayrıntı": "Details",
     "Canlı kaydı aynı günlerin geçmiş testiyle karşılaştırır": "Vergleicht die Live-Aufzeichnung mit dem Backtest derselben Tage",
@@ -4552,6 +4553,7 @@
     "{n} yükselen": "{1} im Plus",
     "{n} düşen": "{1} im Minus",
     "{n} hissenin verisi alınamadı": "keine Daten für {1} Aktien",
+    "{}: {} sembolde strateji al-tut'la aynı sonucu verdi; şans hesabında yarım sayıldı.": "{1}: Bei {2} Symbolen lieferte die Strategie dasselbe Ergebnis wie Buy & Hold; in der Zufallsrechnung zählen sie halb.",
     "Tabloların her birinde ilk {} satır gösterilir.": "Jede Tabelle zeigt die ersten {1} Zeilen."
   }
 }

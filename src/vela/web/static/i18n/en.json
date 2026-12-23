@@ -3645,6 +3645,7 @@
     "Yapı malzemeleri": "Building materials",
     "bilinmiyor": "unknown",
     "milyar": "billion",
+    "Endeks listesinde al-tut da sadece hissenin endekste olduğu günlerde ölçülür.": "For an index list, buy & hold is also measured only on the days the stock was in the index.",
     "Gizle": "Hide",
     "Ayrıntı": "Details",
     "Canlı kaydı aynı günlerin geçmiş testiyle karşılaştırır": "Compares the live record with the backtest of the same days",
@@ -4552,6 +4553,7 @@
     "{n} yükselen": "{1} up",
     "{n} düşen": "{1} down",
     "{n} hissenin verisi alınamadı": "no data for {1} stocks",
+    "{}: {} sembolde strateji al-tut'la aynı sonucu verdi; şans hesabında yarım sayıldı.": "{1}: in {2} symbols the strategy gave the same result as buy & hold; they count as half in the luck calculation.",
     "Tabloların her birinde ilk {} satır gösterilir.": "Each table shows the first {1} rows."
   }
 }

@@ -97,8 +97,12 @@ def test_two_share_classes_of_one_company_share_its_value():
 def test_receipt_for_several_shares_is_not_counted_several_times():
     """PDD: bir ABD makbuzu 4 pay; kayıttaki pay sayısı makbuz değil pay sayar (23.12: 509 yerine 127 milyar $)."""
     day = prices([100.0] * 300)
-    assert heat_row("PDD", day, record(), "USD")["market_value"] == pytest.approx(25e9)
-    assert heat_row("ASML", day, record(), "USD")["market_value"] == pytest.approx(100e9)  # 1 makbuz = 1 pay
+
+    def read(symbol):  # G-1093: çeviri artık kaydı okurken yapılır (oranlar ve puan da aynı sayıyı görsün)
+        return fundamentals_pit._listed_class(symbol, record())
+
+    assert heat_row("PDD", day, read("PDD"), "USD")["market_value"] == pytest.approx(25e9)
+    assert heat_row("ASML", day, read("ASML"), "USD")["market_value"] == pytest.approx(100e9)  # 1 makbuz = 1 pay
 
 
 def test_unknown_market_value_is_asked_again(tmp_path, monkeypatch):
