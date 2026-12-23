@@ -3,6 +3,7 @@
 import pytest
 from gecici_postgres import A, postgres  # noqa: F401 (postgres: fixture)
 from sahte_supabase import KEY, FakeSupabase
+from test_alarmlar_sayfasi import open_alarms
 from test_ayarlar import open_section
 from test_hesap_bolumu import EMAIL, PASSWORD, open_account, sign_in, wait_status
 
@@ -156,3 +157,18 @@ def test_signed_in_person_is_not_asked_for_a_data_key(app, cloud, monkeypatch, t
     open_section(app, "veri")
     app.page.wait_for_selector("#ayarlar-paket-hesap", state="visible")
     assert app.page.is_hidden("#ayarlar-paket-uyari")
+
+
+def test_arrived_alarm_appears_in_the_open_tab(app, cloud):
+    open_account(app)
+    sign_in(app)
+    wait_synced(app)
+    app.page.keyboard.press("Escape")
+    open_alarms(app)
+    assert "Henüz alarm yok" in app.page.inner_text("#alarm-tablosu")
+    remote(cloud, "alarm", "uzaktan", {
+        "symbol": "AAPL", "kind": "fiyat", "op": "ustune", "level": 123.5, "note": "ofisten", "repeat": "her_sefer",
+        "active": True, "created_at": "2026-12-01T10:00:00"})
+    app.page.evaluate("() => document.dispatchEvent(new Event('visibilitychange'))")
+    app.page.wait_for_function("() => document.getElementById('alarm-tablosu').innerText.includes('ofisten')")
+    assert app.problems == []

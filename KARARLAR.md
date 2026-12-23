@@ -273,6 +273,13 @@ Yağız 23.12 kartta "Üçünü de düzelt".
 - **Değişmeyenler:** Hissede satış tutarının faizini aracı kurum bireysel müşteriye genelde vermez, ayrıca ödünç maliyeti vardır. Dövizde borç alınan paranın faizi hesapta yok. İkisi de eski hesapta kalır.
 - Kayıtlı eski sonuçlar yeniden hesaplanmaz: eski endeks açığa satışları olduğundan kötü görünür, karşılaştırmak için yeniden test edilir. Şans testini kolaylaştırmazlar.
 
+## 23.12: Karşılaştırma endeksleri 1985'ten; geç başlayan seri uyarıdır, hata değil (G-1161)
+
+- S&P 500, FTSE 100 ve Nikkei 225, NASDAQ-100 ile aynı günden (1985-10-01) başlar. Yahoo'da daha eskisi var ama dolar faizi Eylül 1985'ten beri; ortak gün sepet testlerini de eşit tutar.
+- 23.12 ölçümü: 1985-1999 yıl sonu kapanışları bilinen değerlerle aynı, eksik ya da tekrarlı gün yok (Nikkei'de 1985 ve 1986'nın son günü hariç). S&P 500 açılışı çoğu yıl bir önceki kapanıştır: açılışla işlem yapan kural o çeyreklerde çalışmaz.
+- BIST 100 2000'de kalır: Yahoo'da Temmuz 1997'de başlıyor, TL politika faizi 2002'den.
+- Geç başlayan yardımcı seri testi durdurmaz, "Eksik veri" uyarısı verir: strateji o seriyi sadece ek süzgeç olarak kullanıyor olabilir.
+
 ## 23.12: Atölyede başlangıç günü ölçümü kırpar, veriyi değil (G-1037)
 
 - Kod bütün geçmişte çalışır, fiyatlar ve pozisyonlar sonra seçilen günden kesilir (final testiyle aynı yol): 200 günlük ortalama ilk gün hazırdır.
@@ -298,6 +305,14 @@ Yağız 23.12: "bist 30 nasdaq 100 de ülkeye göre haritalı gösterelim, Tradi
 - Hızlandırılan göstergelerin yedisi eski hesapla son basamağa kadar aynı (aynı toplama sırası: `np.vecdot`, satır satır bitişik tablo). Oto Trend'de mum başına `np.polyfit` yerine kapalı regresyon formülü kullanılır; çizgiler son basamaklarda ayrılabilir (372.000 mumda ölçülen en büyük göreli fark 3e-14).
 - Kırılım bir karşılaştırma olduğu için son basamak sonucu değiştirebilir: kapanış çizgiye göreli 1e-9'dan yakınsa o mum eski yöntemle hesaplanır. Böylece işaretler (ve onlara bağlı strateji sonuçları) değişmez.
 - Bütün tabloyu `np.polyfit`'e topluca vermek denendi ve bırakıldı: bir mumun son basamağı tablodaki sonraki mumlara bağlı çıkıyor, geleceğe bakmama testi bunu yakalıyor.
+
+## 23.12: Alarmın eşitlenen kimliği `uid`; son kontrol ve tetiklenmeler eşitlenmez (G-982)
+
+- **Kimlik:** `id` her bilgisayarda 1'den başladığı için çakışır; eşitlemede `uid` kullanılır. Eski alarmın `uid`'si tanımından hesaplanır: aynı yedekten iki bilgisayara gelen alarm iki kez görünmez.
+- **Eşitlenen:** tanım, not, tekrar, açık/kapalı, kurulma zamanı. Son kontrol günü ve tetiklenmeler her bilgisayarda ayrıdır (her kontrolde değişir, sürekli eşitleme isterdi). Yeni gelen ya da başka yerde yeniden açılan alarm geçmiş günler için çalmaz.
+- **Silme:** tek seferlik alarmın çalınca kendiliğinden kapanması düzenleme sayılmaz; başka bilgisayardaki silme geçerlidir.
+- **Bilinen sınır:** strateji alarmı stratejinin dosya adını taşır, kodunu taşımaz. İki bilgisayarda aynı adlı farklı kod varsa alarmlar farklı günlerde çalabilir; stratejiler eşitlenince (3/3) kalkar.
+- **Durum dosyası:** `esitleme.json`'un kopyası yanında tutulur (`esitleme.yedek.json`). Asıl dosya bozulursa hesap bağı ve sürümler kopyadan okunur; gönderilmemiş değişiklik hesaptakine yenilmez. Dosya hiç yoksa kopyaya bakılmaz: silmek hâlâ sıfırlamaktır.
 
 ## 23.12: SEC zamanı UTC'dir; yeniden okunan SEC satırının yayın zamanı düzeltilir (G-1053)
 
@@ -326,6 +341,14 @@ Yağız 23.12: testleri birleştir, gereksizleri sil, aynı işlemin sonucunu te
 - **Karar:** `share_counts.SHARES_PER_RECEIPT` (PDD: 4) pay sayısını okurken makbuz sayısına çevirir; gece işi (`as_published=True`) kaynağın sayısını yazar, böylece hiçbir yerde iki kez bölünmez. SEC kaydı olan şirkete Yahoo başka finansal para birimiyle veriyorsa eklenmez; eskiden karışmış kayıt büyüklükten tanınır (toplam varlık ve özkaynak 800 gün içindeki en büyük SEC kaydının 4,5 katından büyük) ve şirketin bütün Yahoo kayıtları okunmaz. OYAKC'nin 2018-12…2020-03 dönemleri (`MIXED_SCOPE`) boş kalemlerle okunur (silinseydi oranlar 2017 yılına dönerdi). PDD'de (`YAHOO_OTHER_MONEY`) Yahoo kaydı hiç kullanılmaz.
 - **Neden:** PDD'nin piyasa değeri 4 kat, özkaynağı 7 kat büyük görünüyordu; düzeltme yalnız ısı haritasındaydı, oranlar ve puan yanlış sayıyı görüyordu. Kayıtta dönem başına para birimi yok; eşik 3 olsaydı hızlı büyüyen NBIS (3,1) ve birleşen VMRK (3,2) de atılırdı.
 - **Sınır:** PDD'de yalnız yıllık dönemler kalır (SEC'te çeyrek yok). Yeni bir 1:N makbuz evrene girerse tabloya elle eklenir. Kur 4,5'ten küçük olan para biriminde (ör. İsviçre frangı) eski karışma büyüklükten tanınmaz; yenisi `_load`'da önlenir.
+
+## 23.12: "Şimdi güncelle"de hesap sırayla, Yahoo beklemesi birlikte; dosyaların değişmeyen kısmı yazılmaz (G-1081)
+
+- **Ölçüm:** Yağız'ın bilgisayarında 1.204 sembol 10 dk 6 sn (503 ms/sembol). Bulutta Yahoo'nun 0,25 sn'lik cevabı taklit edilince ana dal 454–503 ms/sembol verdi (aynı sayı). Bunun 340 ms'si bizim işlememizdi: paketin 27 yıl dosyasını okuma 125, önbellek CSV'sini baştan yazma 77, haftalık/aylık mum 51, depo yazma 30, önbellek okuma 28.
+- **Yapılan iş azaltıldı, sonuç aynı:** paketten isteğin yılı okunur (dikiş karşılaştırmasına üç gün yetmezse önceki yıl, o da yetmezse hepsi); önbellek CSV'sinde yalnız değişen son satırlar yerinde yazılır (son ortak satır yeniden biçimlenip dosyadakiyle bayt bayt karşılaştırılır; tutmazsa, 400'den çok satır değiştiyse ya da sütun, tür, saat değiştiyse dosya baştan yazılır); haftalık/aylık dönemler günlerden doğrudan bulunur (toplamalar pandas'ın aynı gruplama işlevleri); önbellek Arrow ile okunur (düz dosya değilse pandas). Her birinin eski hâli `tests/test_hiz_g1081.py`'de referans olarak durur.
+- **Hesap sıraya sokuldu:** dört iş parçacığı aynı anda pandas işi yapınca birbirini bekletiyor (yorumlayıcı kilidi): tek başına 88 ms süren iş 231 ms sürüyordu. "Şimdi güncelle" işçisi hesabı bir kilitle sırayla yapar, kilidi yalnız Yahoo beklenirken bırakır (`data/turn.py`); bölünme geçmişi isteği ve meşgul dosya beklemesi de sırayı bırakır. 4 işçiyle 91–96 ms/sembol. İşçi sayısı 4 kaldı: 8 işçi 67 ms veriyor ama Yahoo'ya eşzamanlı isteği ikiye katlar.
+- **Yapılmayan:** depo dosyası değişmediyse yazmayı atlamak (okuyup karşılaştırmak yeni gün geldiğinde kayıp; kazanç en çok 9 ms ve dosya zamanına bağlı tazelik kuralı değişirdi). Yahoo'ya toplu sorma: ayrı görev, gerçek Yahoo ile doğrulanmadan yapılmaz.
+- **Windows:** hedef dosyayı başka program tutuyorsa yerine koyma 1,55 sn'ye kadar yeniden denenir (`atomic.replace_patiently`); yine olmazsa sembol işin sonunda bir kez daha güncellenir. "Erişim engellendi" (5) hem tutulan hem salt okunur hedefte gelir: yalnız hedef varsa ve salt okunur değilse beklenir. Diğer işletim sistemlerinde ve gerçek izin hatasında beklenmez. İşin sonunda 100'den çok sembol aynı hatayı verdiyse (ör. yazılamayan klasör) hiçbiri yeniden denenmez: Yahoo'ya boşuna ikinci tur yapılmaz (kod incelemesi bulgusu).
 
 ## 23.12: Vergi ve fon gideri ana sonucu değiştirmez, yanına yazılır (G-1100)
 

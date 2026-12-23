@@ -14,6 +14,15 @@ export function span(className, text) {
   return element('span', className, text);
 }
 
+/** Test sonucunun notu; "Eksik veri:" ile başlayan not uyarı kutusunda görünür (G-1161). */
+export function resultNote(text) {
+  return element('p', isMissingData(text) ? 'uyari-kutusu' : 'not', text);
+}
+
+export function isMissingData(text) {
+  return text.startsWith('Eksik veri:');
+}
+
 /** Özet kartı: küçük etiket ve büyük değer (strateji testi, toplu test). */
 export function card(label, value, className = '') {
   const node = element('div', 'kart');

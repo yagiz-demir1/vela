@@ -6792,6 +6792,21 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Örnek:** Fiyat hiç oynamaz, faiz %4: −1'de duran DAX yılda ~%8 kazanır (eskiden %0).
 
+## [x] G-1161: Karşılaştırma endekslerinin 2000 öncesi yılları ve "Eksik veri" uyarısı
+
+**Hedef:** S&P 500'e göre göreli güç kullanan strateji 1995'ten koşulunca 2000'e kadar sessizce nakitte kalmasın.
+
+**Bitme şartı (test):**
+- ^GSPC, ^FTSE ve ^N225 1985-10-01'den gelir; o yıllarda dolar, sterlin ve yen nakdinin faizi de vardır
+- Göstergenin okuduğu endeks ya da makro seri testten 30 günden geç başlıyorsa tek test, toplu test, karma, karşılaştırma, çapraz test, atölye ve Parametre arama "Eksik veri" uyarısı gösterir
+- Başlangıç günü serinin ilk gününden sonraysa uyarı çıkmaz; nedensellik tablosu değişmez
+
+**Dokunulacak dosyalar:** `src/vela/data/{history,rates_fetch}.py`, `src/vela/indicators/{coverage,relative,external_series}.py`, `src/vela/strategies/sandbox.py`, `src/vela/research/{session,store}.py`, `src/vela/web/{strategy_test,batch,portfolio,research}_api.py`, sayfa dosyaları, çeviriler, `veri/faiz/gecmis/{GBP,JPY}.csv`, `tests/test_late_series.py`
+
+**Kapsam dışı:** BIST 100'ün 2000 öncesi (Yahoo'da 1997, TL faizi 2002'den), finansal oranların geç başlaması, temettülü endeksler.
+
+**Örnek:** Test 02.01.1995'te, işsizlik verisi 2005'te başlıyorsa: "Eksik veri: İşsizlik oranı – Türkiye serisi … gününde başlıyor".
+
 ## [x] G-1037: Atölyede isteğe bağlı başlangıç günü
 
 **Hedef:** Testler seçilen günden (ör. 1995) ölçülebilsin (Yağız 23.12: "internetin oldugu zamandan itibaren testleri gerçekleştir").
@@ -7038,6 +7053,14 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Kapsam dışı:** Formülde aynı göstergenin tekrar hesaplanması; öteki göstergeler (her biri mum başına iş yapmıyor ya da süresi 40 ms'nin altında).
 
+## [x] G-982 (1/3): Alarmlar hesapla eşitlenir (Yağız 20.12 hesap planı, 6. adım)
+
+**Hedef:** Girişli hesapta alarmların kurulması, silinmesi ve açılıp kapanması bütün bilgisayarlara gider. Yeni bilgisayar geçmiş günler için çalmaz. Eşitleme durum dosyası bozulunca gönderilmemiş değişiklik kaybolmaz.
+
+**Bitme şartı (test):** `tests/test_alarm_esitleme.py`, `tests/tarayici/test_hesap_esitleme.py::test_arrived_alarm_appears_in_the_open_tab`
+
+**Kapsam dışı:** Kendi göstergeler (2/3) ve stratejiler (3/3): gelen kod çalışmadan önce onay ister.
+
 ## [x] G-1053: SEC başlık saatleri doğru olsun, eski kayıtlar dahil (Yağız 23.12)
 
 **Hedef:** SEC bildiriminin zamanı kaynağın verdiği UTC zamanıdır (New York saati sayılmaz); yanlış yazılmış satır yeniden okununca düzelir, bu bilgisayara da arşivden gelir.
@@ -7076,6 +7099,25 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Dokunulacak dosyalar:** `src/vela/causal/trials.py` (sadece `save_split`'in yazma satırı), `tests/test_causal_trials.py`, `tests/tarayici/test_nedensellik.py`
 
 **Kapsam dışı:** Nedensellik hesabı; diğer dosyaların yazımı (`causal/loop.py` kota dosyası da doğrudan yazıyor).
+
+## [x] G-1081: "Şimdi güncelle" sembol başına 27 yılı yeniden okuyup yazmasın (7. hız turu, 2. parça)
+
+**Hedef:** Ayarlar → Veri → "Şimdi güncelle" aynı dosyaları yaklaşık 5 kat kısa sürede üretsin (Yağız 23.12: "böyle bi yavaşlık olamaz"; bilgisayarında 1.204 sembol 10 dk 6 sn, sembol başına 0,40 sn bizim işlememiz).
+
+**Bitme şartı (test):** `tests/test_hiz_g1081.py`
+- Paket: son günler istenirken sembolün yalnız o yılın dosyası (pakette o yıldan üç gün yoksa önceki yıl da) ve düzeltme dosyası okunur (önce 27 yıl dosyası); `pack_first` 16 durumda bütün paketi okuyan eski kodla aynı tabloyu verir ve kaynağa aynı istekleri yapar.
+- Önbellek yazma: 18 durumda dosya baştan yazılmış hâliyle bayt bayt aynıdır; yeni günde en çok 8 satır biçimlenir (önce 7.000), değişiklik yoksa dosyaya dokunulmaz; sekiz adımlık güncelleme sırasında dönen tablo, dosya ve kayıt eski yolla aynıdır.
+- Önbellek okuma: Arrow okuyucusunun tablosu pandas'ınkiyle bit bit aynıdır (18 düz dosya, 30.000'den çok rastgele sayı, 33 bozuk ya da yabancı dosya; hata da aynı); 7.000 satırda 400'den az Python çağrısı.
+- Haftalık/aylık mum: 20 veri türünde eski sonuçla son basamağa kadar aynı; takvim dönemi kurma sayısı 2 → 0.
+- Durum sorgusu: iş sürerken 20 sorguda depo dosyalarına en çok 2 kez bakılır; iş bitince yeniden bakılır.
+- "Dosya kullanımda": yerine koyma 0,05–0,8 sn aralıklarla 5 kez yeniden denenir (toplam 1,55 sn), sonra hata verir ve eski dosya kalır; gerçek izin hatası, salt okunur ya da olmayan hedef beklenmez; beklerken hesap sırası bırakılır. İş sonunda dosyası meşgul semboller bir kez daha denenir, başka hatalar denenmez; 100'den çok sembol aynı hatayı verdiyse hiçbiri denenmez.
+- Kayıt dosyası (`.json`) tek seferde yerine konur: yazma yarıda kalırsa eski kayıt durur.
+- Dört işçi Yahoo'yu aynı anda bekler; hesap ve dosya yazma aynı anda en çok bir sembolde yapılır; bölünme geçmişi isteği de sıra bırakılarak beklenir.
+- Baştan sona: paket ve sahte Yahoo ile dört güncellemede önbellek dosyaları bayt bayt, depo dosyalarının tabloları ve işaretleri eski yolla aynıdır.
+
+**Dokunulacak dosyalar:** `src/vela/data/loader.py`, `src/vela/data/pack.py`, `src/vela/data/pack_sync.py`, `src/vela/data/store.py`, `src/vela/data/atomic.py`, `src/vela/data/yahoo_errors.py`, `src/vela/data/turn.py` (yeni), `src/vela/web/data_refresh_api.py`, `src/vela/web/app.py` (`force_download`), `tests/test_hiz_g1081.py`, `tests/test_loader_cache.py` (okuma sayacı yeni okuyucuya bağlandı)
+
+**Kapsam dışı:** Yahoo'ya toplu sorma (sonucun tek tek sormakla aynı olduğu ancak gerçek Yahoo ile gösterilebilir; ayrı görev); depo dosyalarının (Parquet) yazımı; işçi sayısı (4 kalır: Yahoo istek sınırı).
 
 ## [x] G-1100: Vergi ve yıllık fon gideri sonrası getiri (tek strateji testi; varsayılan kapalı) (23.12)
 
