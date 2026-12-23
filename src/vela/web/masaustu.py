@@ -44,7 +44,8 @@ import webbrowser
 from pathlib import Path
 from typing import Callable, Iterable, MutableMapping
 
-from vela.web.version import bundle_root
+from vela.web import version as version_module
+from vela.web.version import bundle_root, installed_version
 
 APP_NAME = "Adiutorius"
 # Eski adlı veri klasörleri (12.12'ye kadar Vela, 06.12'ye kadar StratejiLab): içerikleri yenisine taşınır.
@@ -199,6 +200,41 @@ def is_ours(port: int) -> bool:
             return response.status == 200 and isinstance(json.loads(response.read()), list)
     except Exception:
         return False
+
+
+def can_join(port: int, own: dict | None, older: list[int]) -> bool:
+    """Bu portta bağlanılacak bir kopya var mı? Daha eski kopyaya bağlanılmaz, portu `older`e yazılır (G-1271):
+    güncellenen program açık kalmış eski kopyanın sayfasını gösteriyordu. `own`: bu programın sürümü."""
+    if not is_ours(port):
+        return False
+    try:
+        with _LOCAL.open(f"http://{HOST}:{port}/api/surum", timeout=1) as response:
+            if own is not None and serves_older(json.loads(response.read()), own):
+                older.append(port)
+                return False
+    except Exception:  # sürüm okunamadı: eski davranış
+        pass
+    return True
+
+
+def wait_for_older(ports: list[int], status: Callable[[str], None], gone: Callable[[int], bool] | None = None,
+                   wait: Callable[[float], None] = time.sleep, seconds: int = 120) -> None:
+    """Eski sürüm açıkken ikinci sunucu aynı verilere yazmasın: kapatılması istenir ve beklenir. Penceresi olmayan,
+    kapanmayan kopya programı sonsuza dek durdurmasın diye `seconds` sonra yine açılır."""
+    gone = gone or server_gone
+    for _ in range(seconds):
+        ports = [port for port in ports if not gone(port)]
+        if not ports:
+            return
+        status("Adiutorius'un eski sürümü hâlâ açık. Onu kapatın; yeni sürüm kendiliğinden açılacak…")
+        wait(1.0)
+
+
+def serves_older(running: dict, own: dict) -> bool:
+    """Açık kopya bu programdan eski mi? Derlenme anını bildirmeyen programlar G-1271'den eskidir."""
+    if own.get("source") != "exe" or running.get("source") != "exe" or running.get("sha") == own.get("sha"):
+        return False
+    return not running.get("built_at") or running["built_at"] < (own.get("built_at") or "")
 
 
 def choose_port(ports: Iterable[int], is_free: Callable[[int], bool] = is_free,
@@ -379,10 +415,12 @@ def main(argv: list[str] | None = None) -> int:
     data = data_dir()
     bundle = bundle_root()  # paketlenmiş programın dosyaları; kaynak koddan çalışırken None
     prepare_environment(data, bundle)
-    port, running = choose_port(PORTS)
+    own = installed_version() if bundle is not None else None
+    older: list[int] = []
+    port, running = choose_port(PORTS, is_ours=lambda candidate: can_join(candidate, own, older))
     url = f"http://{HOST}:{port}/"
     if not args.test and (args.pencere or (bundle is not None and sys.platform == "win32")):
-        return run_app(data, bundle, url, port, running)
+        return run_app(data, bundle, url, port, running, older)
     if running and not args.test:
         print(f"Adiutorius zaten açık: {url}")
         open_window(url)
@@ -429,11 +467,12 @@ def fetch_json(url: str) -> dict:
         return json.loads(response.read())
 
 
-def download(url: str, dest: Path) -> None:
+def download(url: str, dest: Path, progress: Callable[[int], None]) -> None:
     request = urllib.request.Request(url, headers={"User-Agent": "Vela"})
     with urllib.request.urlopen(request, timeout=60) as response, open(dest, "wb") as out:
         while chunk := response.read(1 << 20):
             out.write(chunk)
+            progress(out.tell())
 
 
 def _hidden(command: list[str], **kwargs) -> subprocess.Popen:  # siyah pencere açmadan
@@ -479,7 +518,7 @@ def show_message(text: str) -> None:
 
 
 def get_ready(data: Path, bundle: Path | None, exe: Path, url: str, port: int, running: bool, state: dict,
-              status: Callable[[str], None], update: bool) -> str:
+              status: Callable[[str], None], update: bool, older: Iterable[int] = ()) -> str:
     """Açılış adımları: güncelleme → veri taşıma → sunucu. Döner: "hazir", "yeniden" (yeni sürüm açıldı, bu kopya
     kapanmalı) ya da "hata" (nedeni `status`e yazıldı)."""
     from vela.web import masaustu_guncelle as mg
@@ -490,8 +529,9 @@ def get_ready(data: Path, bundle: Path | None, exe: Path, url: str, port: int, r
         if release:
             status(f"Yeni sürüm indiriliyor ({release['tag']})…")
             try:
-                mg.apply_update(exe, release, download)
+                mg.apply_update(exe, release, mg.with_percent(download, release["size"], release["tag"], status))
             except Exception as error:
+                version_module.save_update_problem(release["tag"], str(error))
                 status(f"Güncelleme yapılamadı ({error}); bu sürümle açılıyor…")
             else:
                 status("Yeni sürüm açılıyor…")
@@ -501,6 +541,7 @@ def get_ready(data: Path, bundle: Path | None, exe: Path, url: str, port: int, r
     if copied:
         status(f"Eski kurulumdan {len(copied)} dosya taşındı.")
     if not running and not own_server_alive(state):
+        wait_for_older(list(older), status)
         status("Başlatılıyor…")
         start_server(port, state)
         errors: list[str] = []
@@ -541,7 +582,7 @@ def run_in_browser(reason: str, data: Path, url: str, running: bool, state: dict
     return 0
 
 
-def run_app(data: Path, bundle: Path | None, url: str, port: int, running: bool) -> int:
+def run_app(data: Path, bundle: Path | None, url: str, port: int, running: bool, older: Iterable[int] = ()) -> int:
     """Uygulama penceresi: açılış ekranı → güncelleme → veri taşıma → sunucu → Vela. Pencere kapanınca biter."""
     from vela.web import masaustu_guncelle as mg
 
@@ -553,11 +594,18 @@ def run_app(data: Path, bundle: Path | None, url: str, port: int, running: bool)
     if bundle is not None and sys.platform == "win32" and not window_test:
         mg.cleanup_old(exe)
         target = mg.install_target(os.environ)
+        built_at = mg.bundle_built_at(bundle)
+        mg.remember_installed(exe, target, built_at)
+        newer = mg.newer_installed(target, built_at)
+        if not running:
+            threading.Thread(target=mg.remove_left_folders, args=(bundle,), daemon=True).start()
         try:
-            installed = mg.install_self(exe, target)
+            installed = newer or mg.install_self(exe, target)
         except OSError as error:  # ör. kurulu kopya şu an açık: buradan çalışmaya devam
             print(f"Kurulum yapılamadı: {error}")
             installed = False
+        if newer:
+            print("Kurulu program bu dosyadan yeni; o açılıyor.")
         if installed:
             try:
                 _hidden(mg.shortcut_command(target)).wait(60)
@@ -576,7 +624,7 @@ def run_app(data: Path, bundle: Path | None, url: str, port: int, running: bool)
         update = False
         if bundle is not None and not window_test:
             update = True
-        return get_ready(data, bundle, exe, url, port, running, state, status, update)
+        return get_ready(data, bundle, exe, url, port, running, state, status, update, older)
 
     if os.environ.get("VELA_PENCERE_TEST") == "tarayici":  # GitHub denemesi: WebView2 yokmuş gibi (G-913)
         code = run_in_browser("deneme", data, url, running, state, ready, message=lambda text: print(text),

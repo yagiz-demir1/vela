@@ -14,6 +14,27 @@ import sys
 from pathlib import Path
 
 
+# Kurulamayan yeni sürüm ve nedeni (G-1270), veri klasöründe. Dosyadadır: pencere, açık olan başka kopyanın sunucusunu
+# kullanıyor olabilir.
+UPDATE_PROBLEM_FILE = Path("guncelleme_sorunu.json")
+
+
+def save_update_problem(tag: str, reason: str) -> None:
+    try:
+        UPDATE_PROBLEM_FILE.write_text(json.dumps({"surum": tag, "neden": reason}), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def update_problem(tag: str) -> str | None:
+    """Bu sürüm bu bilgisayarda kurulamadıysa nedeni."""
+    try:
+        saved = json.loads(UPDATE_PROBLEM_FILE.read_text(encoding="utf-8"))
+        return str(saved["neden"]) if saved["surum"] == tag else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
 def bundle_root() -> Path | None:
     """Paketlenmiş programın dosyaları (PyInstaller açar); kaynak koddan çalışırken None."""
     base = getattr(sys, "_MEIPASS", None)
@@ -25,12 +46,13 @@ def install_root() -> Path:
 
 
 def installed_version(root: Path | None = None) -> dict:
-    """{"sha": kısa sha|None, "date": "YYYY-AA-GG"|None, "source": "exe"|"git"|None}."""
+    """{"sha": kısa sha|None, "date": "YYYY-AA-GG"|None, "source": "exe"|"git"|None}; programda "built_at" de var."""
     bundle = bundle_root()
     if bundle is not None:
         try:
             data = json.loads((bundle / "surum.json").read_text(encoding="utf-8"))
-            return {"sha": str(data["sha"])[:7], "date": data.get("date") or None, "source": "exe"}
+            built = {"built_at": data["built_at"]} if data.get("built_at") else {}
+            return {"sha": str(data["sha"])[:7], "date": data.get("date") or None, "source": "exe", **built}
         except (OSError, ValueError, KeyError):
             return {"sha": None, "date": None, "source": "exe"}
     root = root or install_root()
@@ -53,7 +75,7 @@ def _fetch_json(url: str) -> dict:
 
 
 def update_status(fetch_json=_fetch_json) -> dict:
-    """Ayarlar → "Güncellemeleri denetle" (10.12). {"durum": "yeni", "surum": etiket} | "guncel" | "ulasilamadi" |
+    """Ayarlar → "Güncellemeleri denetle" (10.12). {"durum": "yeni", "surum": etiket, varsa "neden"} | "guncel" | "ulasilamadi" |
     "kaynak" (Vela.exe değil: kaynak koddan çalışıyor, Git ile güncellenir; GitHub'a sorulmaz).
     Yeni sürüm burada indirilmez: Vela.exe açılışta kendini günceller (`masaustu.run_app`)."""
     bundle = bundle_root()
@@ -62,8 +84,11 @@ def update_status(fetch_json=_fetch_json) -> dict:
     from vela.web import masaustu_guncelle as mg
 
     try:
-        release = fetch_json(mg.RELEASES_URL)
+        release = mg.latest_release(fetch_json)
     except Exception:
         return {"durum": "ulasilamadi"}
     found = mg.check_for_update(mg.bundle_version(bundle), lambda url: release, mg.bundle_built_at(bundle))
-    return {"durum": "yeni", "surum": found["tag"]} if found else {"durum": "guncel"}
+    if not found:
+        return {"durum": "guncel"}
+    reason = update_problem(found["tag"])
+    return {"durum": "yeni", "surum": found["tag"], **({"neden": reason} if reason else {})}

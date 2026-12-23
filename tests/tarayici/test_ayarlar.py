@@ -111,14 +111,16 @@ def test_about_shows_version_and_checks_for_updates(app):
     assert app.problems == []
 
 
-def test_data_section_shows_last_update_and_refreshes_now(app):
+def test_data_section_shows_last_update_and_refreshes_now(app, server):
+    # Önceki testler (ısı haritası, tarama) yüzlerce sembol yazmış olabilir: hepsini yenilemek 30 sn'ye sığmaz (23.12).
+    server.forget_daily_prices()
     app.open()  # grafik açılınca THYAO.IS depoya yazılır
     app.page.wait_for_load_state("networkidle")  # listenin fiyatları da depoya yazılsın: sayı okunurken artmasın
     app.page.click("#ayarlar")
     open_section(app, "veri")
     app.page.wait_for_function("() => document.getElementById('ayarlar-veri-durum').innerText.includes('Son güncelleme')")
     count = int(re.search(r"(\d+) sembol kayıtlı", app.page.inner_text("#ayarlar-veri-durum")).group(1))
-    assert count >= 1  # sunucu testler arasında ortak: başka testlerin sembolleri de olabilir
+    assert count >= 1  # grafik ve liste
     app.page.click("#ayarlar-veri-guncelle")
     app.page.wait_for_function("() => document.getElementById('ayarlar-veri-is').innerText.includes('Bitti')",
                                timeout=30_000)
@@ -306,4 +308,27 @@ def test_problem_report_is_saved_with_one_click(app):
     open_section(app, "hatalar")
     app.page.click("#ayarlar-hata-rapor")
     app.page.wait_for_function("() => document.getElementById('ayarlar-hata-durum').innerText.includes('sorun-raporu.txt')")
+    assert app.problems == []
+
+
+def test_waiting_update_is_shown_without_asking(app):
+    """G-1270: yeni sürüm kurulamadıysa program bunu açılışta kendisi söyler; güncelse susar."""
+    answer = {"durum": "yeni", "surum": "v2026.12.24", "neden": "Erişim engellendi"}
+    app.page.route("**/api/guncelleme", lambda route: route.fulfill(json=answer))
+    app.open()
+    app.page.wait_for_selector("#surum-bandi", state="visible")
+    text = app.page.inner_text("#surum-bandi")
+    assert "Erişim engellendi" in text
+    assert app.page.get_attribute("#surum-bandi a", "href").endswith("/releases/latest/download/Adiutorius.exe")
+    app.page.click("#surum-bandi button")
+    assert app.page.is_hidden("#surum-bandi")
+    answer.pop("neden")
+    app.page.reload()
+    app.page.wait_for_selector("#surum-bandi", state="visible")
+    assert "yeniden aç" in app.page.inner_text("#surum-bandi") and app.page.is_hidden("#surum-bandi a")
+    answer.update(durum="guncel")
+    with app.page.expect_response("**/api/guncelleme"):
+        app.page.reload()
+    app.wait_until_ready()
+    assert app.page.is_hidden("#surum-bandi")
     assert app.problems == []

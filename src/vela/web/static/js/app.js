@@ -52,7 +52,7 @@ import { setupCalendarPage } from './calendar.js';
 import { setupNewsPage } from './news.js';
 import { setupNewsArchivePage } from './news-archive.js';
 import { setupCustomIndicatorEditor, refreshEditor } from './custom-indicators.js';
-import { setupSettings, versionText } from './settings.js';
+import { setupSettings, setupWaitingUpdate, versionText } from './settings.js';
 import { setupGuide } from './guide.js';
 import { setupErrorReporting } from './error-report.js';
 import { onPageChange, currentPage, showPage, bindWorkshopButton, bindGroupButton } from './pages.js';
@@ -542,3 +542,4 @@ start();
 // Kurulu sürüm (06.12): ekranın altında.
 fetchVersion().then((info) => { $('surum').textContent = versionText(info) + ' · '; })
   .catch(() => { $('surum').textContent = ''; });
+setupWaitingUpdate();

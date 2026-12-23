@@ -145,6 +145,8 @@ a:hover { color: var(--parlak); }
 }
 .menu button:hover { background: var(--kontrol); color: var(--parlak); }
 
+.surum-bandi { display: flex; align-items: center; gap: 12px; padding: 6px 16px; color: var(--uyari-yazi); background: var(--panel); border-bottom: 1px solid var(--kenar); }
+.surum-bandi[hidden] { display: none; }
 .govde { display: flex; flex: 1; min-height: 0; }
 .araclar { flex: 0 0 52px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; border-right: 1px solid var(--kenar); }
 .arac { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: var(--ikincil); background: transparent; border: 0; border-radius: 6px; }
@@ -1210,6 +1212,7 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .isi-secimler { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; }
 .isi-secim { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .isi-secim .alt-sekme { white-space: nowrap; }
+.isi-erisim { margin: 8px 16px 0; }
 .isi-kutular { position: relative; flex: 1; min-height: 260px; margin: 8px 14px 0; overflow: clip; } /* clip: odaklanan kutu haritayı kaydırmasın */
 .isi-grup { position: absolute; overflow: hidden; background: var(--panel); }
 .isi-grup-adi { position: absolute; inset: 0 0 auto; height: 18px; padding: 0 5px; font: inherit; font-size: 11px; line-height: 18px; text-align: left; color: var(--yazi); background: transparent; border: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }

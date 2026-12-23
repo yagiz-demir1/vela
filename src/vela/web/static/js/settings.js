@@ -24,6 +24,25 @@ const UPDATE_TEXT = {
   yeni: (answer) => `Yeni sürüm var (${answer.surum}). Adiutorius'u kapatıp yeniden açınca kendiliğinden kurulur.`,
 };
 
+// G-1270: kurulmamış yeni sürüm sorulmadan görünür. Program açılışta kendini günceller; buraya düşen ya kurulamamıştır
+// (`neden`) ya da program açıkken çıkmıştır. Kapatılınca sayfa yenilenene kadar geri gelmez.
+const UPDATE_EVERY = 6 * 3600 * 1000;
+function showWaitingUpdate() {
+  checkForUpdate().then((answer) => {
+    if (answer.durum !== 'yeni') return;
+    $('surum-bandi-metin').textContent = answer.neden
+      ? `Yeni sürüm kurulamadı: ${answer.neden}. Programı kapat, yeni sürümü indirip aç.` : UPDATE_TEXT.yeni(answer);
+    $('surum-bandi-indir').hidden = !answer.neden;
+    $('surum-bandi').hidden = false;
+  }).catch(() => {}); // internet yok: Ayarlar → Hakkında'daki düğme söyler
+}
+
+export function setupWaitingUpdate() {
+  const timer = setInterval(showWaitingUpdate, UPDATE_EVERY);
+  $('surum-bandi-kapat').addEventListener('click', () => { clearInterval(timer); $('surum-bandi').hidden = true; });
+  showWaitingUpdate();
+}
+
 function exitAvailable() {
   return typeof window.pywebview?.api?.cikis === 'function';
 }

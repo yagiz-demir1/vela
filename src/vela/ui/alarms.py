@@ -291,7 +291,8 @@ def record_check(alarm_id: int, checked_date: str, triggers: list[str]) -> dict[
     if target is None:
         raise KeyError(f"Alarm bulunamadı: {alarm_id}")
 
-    target["last_checked" ] = checked_date
+    # G-1285: veri eskiyse yeniden açılan alarmın kapalı geçen günleri yeniden bakılacak sayılmasın.
+    target["last_checked"] = max(target.get("last_checked") or "", checked_date)
     if target.get("repeat") == "bir_kez" and len(triggers) > 0:
         target["active"] = False
 
