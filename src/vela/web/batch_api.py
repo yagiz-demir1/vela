@@ -23,7 +23,7 @@ from vela.engine.backtest import run_backtest, run_buy_and_hold
 from vela.metrics import equity_metrics, finite_or_none, trade_count
 from vela.engine.portfolio import align_closes, run_portfolio
 from vela.data.history import DEFAULT_START_NOTE
-from vela.indicators.coverage import late_notes
+from vela.indicators.coverage import flat_notes, late_notes
 from vela.research.evaluate import Member, evaluate_candidate, members_only, portfolio_weights
 from vela.results.db import count_trials, log_trials
 from vela.strategies.sandbox import check_code, run_strategy_code_many
@@ -304,6 +304,7 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                 if info["avg_size"] is not None:
                     risk_info["sizes"] += [info["avg_size"]] * (info["trades"] or 0)
 
+        history = development
         development = measured_days  # risk kuralları yukarıda bütün geçmişi gördü (oynaklık ısınsın)
         errors = dict(result.get("errors") or {})
         excess: dict[str, pd.Series] | None = {} if body.cross else None  # G-540
@@ -313,7 +314,8 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             raise HTTPException(400, "Hiçbir sembol test edilemedi: " + "; ".join(errors.values()))
         extra_notes, survivorship = row_notes(body, done, members, development)
         first_day = min(frame.index[0] for frame in done.frames.values())
-        notes = late_notes(result.get("late_series"), first_day) + done.notes + extra_notes  # G-1161
+        flat = flat_notes({row["symbol"]: history[row["symbol"]] for row in rows}, first_day)  # G-1240
+        notes = late_notes(result.get("late_series"), first_day) + flat + done.notes + extra_notes  # G-1161
         if loaded.start is not None:
             notes.insert(0, DEFAULT_START_NOTE)
         rows.sort(key=lambda row: (row["sharpe"] is None, -(row["sharpe"] or 0.0), row["symbol"]))

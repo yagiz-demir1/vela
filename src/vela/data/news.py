@@ -210,11 +210,18 @@ def _html_entities(data: bytes) -> bytes:
     return re.sub(rb"&([A-Za-z][A-Za-z0-9]*);", replace, data)
 
 
+# TCMB akışı ay ve gün adını Türkçe yazıyor (gün adı okunurken atlanır): yalnız "Mar" ve "May" İngilizceyle aynı olduğu için okunuyordu (G-1244).
+TURKISH_DATES = {"Oca": "Jan", "Şub": "Feb", "Mar": "Mar", "Nis": "Apr", "May": "May", "Haz": "Jun", "Tem": "Jul", "Ağu": "Aug", "Eyl": "Sep",
+                 "Eki": "Oct", "Kas": "Nov", "Ara": "Dec"}
+TURKISH_MONTH = re.compile(r"(?<=\d )(" + "|".join(TURKISH_DATES) + r")\w*(?= \d)")
+
+
 def _utc(value: str) -> str:
     """RFC 822 (RSS 2.0) ya da ISO 8601 (Atom, RSS 1.0) → `YYYY-AA-GGTSS:DD:SSZ`; okunamazsa boş."""
     value = value.strip()
     if not value:
         return ""
+    value = TURKISH_MONTH.sub(lambda found: TURKISH_DATES[found[1]], value)
     try:
         moment = parsedate_to_datetime(value)
     except (TypeError, ValueError, IndexError):
@@ -274,9 +281,14 @@ def row_id(source: str, url: str) -> str:
 RETIMED = frozenset({"sec_edgar"})  # G-1053: yayın zamanı yeniden okununca düzeltilen kaynaklar (kaynağın kendi kaydı)
 
 
+LATE_TIMED = frozenset({"tcmb_ppk", "tcmb_basin"})  # G-1244: yayın zamanı eskiden okunamadığı için boş kalan satırlar doldurulur
+
+
 def retimed(row: dict, published: str) -> dict:
     """`RETIMED` kaynağın satırı daha erken yayın zamanıyla (kopya); yoksa satırın kendisi. Sadece geriye çekilir: hata
-    zamanı ileri kaydırıyordu, eski kodla yazılmış bir arşiv kopyası düzelmiş zamanı geri bozmasın."""
+    zamanı ileri kaydırıyordu, eski kodla yazılmış bir arşiv kopyası düzelmiş zamanı geri bozmasın. `LATE_TIMED` kaynağın boş zamanı doldurulur."""
+    if row.get("source") in LATE_TIMED and published and not row.get("published_utc"):
+        return {**row, "published_utc": published}
     if row.get("source") in RETIMED and published and published < (row.get("published_utc") or ""):
         return {**row, "published_utc": published}
     return row

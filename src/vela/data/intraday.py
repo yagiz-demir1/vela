@@ -1,9 +1,10 @@
 """Saatlik veri indirme, saklama ve mum üretme modülü (G-076)."""
 
+import numpy as np
 import pandas as pd
 from vela.data import yahoo_errors
 from vela.data.symbols import get_symbol
-from vela.data.store import write_prices, read_prices
+from vela.data.store import read_prices, store_path, write_prices
 
 def load_hourly(symbol, source=None) -> pd.DataFrame:
     """yfinance üzerinden veya verilen kaynaktan saatlik veriyi indirir ve normalize eder.
@@ -132,6 +133,53 @@ def update_hourly_store(symbols: list[str], source=None, root=None) -> dict:
             
     return {"yazilan": written, "hatalar": errors}
 
-def read_hourly(symbol: str, timeframe: str = "1h", root=None) -> pd.DataFrame:
-    """Depodan saatlik veriyi okur."""
-    return read_prices(symbol, timeframe=timeframe, root=root)
+def read_hourly(symbol: str, timeframe: str = "1h", root=None, read_daily=None) -> pd.DataFrame:
+    """Depodan saatlik veriyi okur. `read_daily(sembol)` → (temiz günlük tablo, notlar) verilirse ve depoda günlük veri
+    varsa mumlar günlüklerle aynı düzeltmededir (`like_daily`)."""
+    hourly = read_prices(symbol, timeframe=timeframe, root=root)
+    if read_daily is None or not store_path(symbol, "1d", root=root).is_file():
+        return hourly
+    return like_daily(hourly, read_daily(symbol)[0], get_symbol(symbol))
+
+
+DIVIDEND_STEP = 5e-4  # düzeltme oranı (düzeltilmiş / ham kapanış) günden güne bu kadar değişirse arada temettü ya da bölünme var
+LAST_STEP = 0.02      # son temettüden sonraki fark bundan küçükse yalnız kapanış seansı farkıdır: bugünkü fiyat değişmez
+WICK = 0.02           # günlük aralığın bu kadar dışına taşan saatlik fiyat hatalı sayılır
+
+
+def _daily_scale(own_close: pd.Series, daily: pd.DataFrame) -> pd.Series:
+    """Gün → günlük fiyat / saatlik fiyat. İki temettü arasında sabittir: o aralıktaki günlerin ortancası alınır."""
+    ratio = daily["close"].reindex(own_close.index) / own_close
+    step = pd.Series(0, index=daily.index)
+    if "raw_close" in daily:
+        step = ((daily["close"] / daily["raw_close"]).pct_change(fill_method=None).abs() > DIVIDEND_STEP).cumsum()
+    part = step.reindex(own_close.index, method="ffill").fillna(0)
+    scale = ratio.groupby(part).transform("median")
+    last = part == part.iloc[-1]
+    if not abs(scale.iloc[-1] - 1.0) >= LAST_STEP:
+        scale[last] = 1.0
+    return scale.fillna(1.0)
+
+
+def like_daily(hourly: pd.DataFrame, daily: pd.DataFrame, info: dict) -> pd.DataFrame:
+    """Saatlik mumlar günlüklerle aynı düzeltmede ve hatalı fitiller günün aralığına çekilmiş (G-1244).
+
+    Yahoo saatlikte temettü düzeltmesi yapmıyor: 7203.T 2024 başında günlükten %8 yukarıdaydı, günlük grafikte çizilen
+    çizgi saatlikte yanlış yerde duruyordu. Fitil: BARC.L 17.12.2026'da 293,4 (günün düşüğü 386,4). Son gün kırpılmaz
+    (günlük mum gün içinde eski olabilir). Döviz ve emtiada gün sınırları farklı olduğundan dokunulmaz."""
+    if hourly.empty or daily.empty or info.get("asset_class") not in ("hisse", "endeks"):
+        return hourly
+    index = pd.DatetimeIndex(daily.index)
+    daily = daily.set_axis((index.tz_localize(None) if index.tz is not None else index).normalize())
+    daily = daily[~daily.index.duplicated(keep="last")].sort_index()
+    days = hourly.index.tz_convert(info["timezone"]).tz_localize(None).normalize()
+    own_close = hourly["close"].groupby(days).last()
+    scale = _daily_scale(own_close, daily).reindex(days).to_numpy()
+    prices = ["open", "high", "low", "close"]
+    values = hourly[prices].to_numpy(float) * scale[:, None]
+    known = daily[(daily["high"] > daily["low"]) & (daily.index < daily.index[-1])].reindex(days)
+    low, high = (known[name].to_numpy(float)[:, None] for name in ("low", "high"))
+    values = np.where(values < low * (1 - WICK), low, np.where(values > high * (1 + WICK), high, values))
+    result = hourly.copy()
+    result[prices] = values
+    return result

@@ -16,19 +16,23 @@ RATIOS = ("fk", "peg", "pddd", "fd_favok", "brut_marj", "favok_marj", "net_marj"
 TOTALS = ("revenue", "net_income", "free_cash_flow")  # son 4 çeyreğin toplamı (yoksa son yıl)
 NO_DATA = "Bu şirket için oran geçmişi yok: kaynakta dönem ya da fiyat bulunamadı."
 
+NO_RATE = "Fiyat ve tablo para birimi farklı, kur yok: F/K, PEG, PD/DD ve FD/FAVÖK hesaplanmadı."
+CONVERTED = "Tablo para birimi fiyatınkinden farklı: F/K, PEG, PD/DD ve FD/FAVÖK'te piyasa değeri her günün kuruyla çevrildi."
+
 
 def _plain(values: np.ndarray) -> list[float | None]:
     """5 anlamlı basamak yeter (cevap küçülür); NaN ve sonsuz → None."""
     return [float(f"{value:.5g}") if np.isfinite(value) else None for value in values]
 
 
-def build(symbol: str, daily: pd.DataFrame, data: dict[str, Any], catalog_currency: str | None) -> dict[str, Any]:
-    """`data`: `fundamentals_pit.load` cevabı. Döner: tarihler ve aynı uzunlukta diziler; hiç değer yoksa
+def build(symbol: str, daily: pd.DataFrame, data: dict[str, Any], catalog_currency: str | None,
+          read_fx: pit.ReadFx | None = None) -> dict[str, Any]:
+    """`data`: `fundamentals_pit.load` cevabı; `read_fx`: kur mumları (tablosu başka para biriminde olan şirket). Döner: tarihler ve aynı uzunlukta diziler; hiç değer yoksa
     `available: False`."""
     records = data.get("records") or []
     if not records or daily.empty:
         return {"available": False, "message": NO_DATA}
-    scale = pit.price_scale(symbol, data.get("currency"), catalog_currency)
+    scale = pit.money_scale(symbol, data.get("currency"), catalog_currency, daily, read_fx)
     ratios = pit.on_bars(records, daily, scale, pit.current_rows(data))
     index = pd.DatetimeIndex(daily.index)
     days = (index.tz_convert("UTC").tz_localize(None) if index.tz is not None else index).normalize()
@@ -52,7 +56,7 @@ def build(symbol: str, daily: pd.DataFrame, data: dict[str, Any], catalog_curren
         "available": True,
         "source": data.get("source"),
         "currency": (data.get("currency") or {}).get("financial") or catalog_currency,
-        "note": None if scale is not None else "Fiyat ve tablo para birimi farklı: F/K, PEG, PD/DD ve FD/FAVÖK hesaplanmadı.",
+        "note": NO_RATE if scale is None else CONVERTED if isinstance(scale, np.ndarray) else None,
         "dates": list(days[first:].strftime("%Y-%m-%d")),
         "series": {name: _plain(values[first:]) for name, values in columns.items()},
         # FD/FAVÖK ve FAVÖK marjının tahmini olduğu günler (noktalı çizilir); kesin değer yıllık rapordan

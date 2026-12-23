@@ -297,7 +297,7 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
             last = frame.index[-1]
             value = frame[column].iloc[-1] if column in frame else np.nan
             if not np.isfinite(value):
-                missing[symbol] = "Bu oran bugün yok (finansal veri yok ya da zarar/negatif)."
+                missing[symbol] = fundamentals_pit.why_missing(symbol, frame, body.factor)
                 continue
             rows.append({"symbol": symbol, "value": float(value), "day": _day(last),
                          "close": finite_or_none(frame["close"].iloc[-1]),

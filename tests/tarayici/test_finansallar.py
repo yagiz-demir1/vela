@@ -85,6 +85,7 @@ def test_financial_summary_cards_and_period_buttons(app):
 
     app.page.wait_for_selector("#finansal-ozet .kart")
     kartlar = app.page.locator("#finansal-ozet .kart")
+    app.page.wait_for_function("document.querySelector('[data-oran=\"dividend_yield\"] .deger').textContent !== '–'")
     # G-203: 4 grupta 15 kart. FAVÖK sahte veride yok: FAVÖK'e dayanan oranlar "–".
     beklenen_gruplar = ["Değerleme", "Kârlılık", "Büyüme", "Borçluluk"]
     assert app.page.locator("#finansal-ozet .oran-grubu h3").all_inner_texts() == beklenen_gruplar
@@ -94,7 +95,7 @@ def test_financial_summary_cards_and_period_buttons(app):
         ("PD/DD", "0,82"),
         ("FD/FAVÖK", "–"),
         ("Serbest nakit verimi", "%19,8"),  # 80 / 404
-        ("Temettü verimi", "–"),
+        ("Temettü verimi", "%4,0"),  # G-1244: kaynakta yok; olaylardan son 12 ayın temettüsü 2,00 / son kapanış 50
         ("Brüt kâr marjı", "%26,1"),  # 180 / 690
         ("FAVÖK marjı", "–"),
         ("Esas faaliyet marjı", "%15,9"),  # 110 / 690

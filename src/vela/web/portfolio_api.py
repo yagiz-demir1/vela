@@ -26,7 +26,7 @@ from vela.engine.multi_strategy import (HIGH_CORRELATION, combine_weights, norma
                                         similar_pairs, sleeve_weights)
 from vela.engine.portfolio import align_closes, equal_weight, run_portfolio
 from vela.data.history import DEFAULT_START_NOTE
-from vela.indicators.coverage import late_notes
+from vela.indicators.coverage import flat_notes, late_notes
 from vela.metrics import finite_or_none, trade_count
 from vela.research.evaluate import members_only, weekly_points
 from vela.results.db import count_trials, log_trial
@@ -206,7 +206,8 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
         if len(set(starts)) > 1 and start == max(starts):
             notes.append(f"Dönem bütün stratejilerin verisi olan {start.date().isoformat()} tarihinde başladı.")
 
-        notes[:0] = dict.fromkeys(note for late in late_series for note in late_notes(late, start))
+        notes[:0] = dict.fromkeys([note for late in late_series for note in late_notes(late, start)]
+                                  + flat_notes({s: frame.loc[:end] for s, frame in measured_frames.items()}, start))
         costs = portfolio_cost(measured_frames, body.cost_bps, body.assumptions, read_daily, development)
         cash_returns, risk_free, cash_notes, cash_frames = period_cash(measured_frames, closes.index, body.assumptions,
                                                                        read_daily)

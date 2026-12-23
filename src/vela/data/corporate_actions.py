@@ -83,6 +83,16 @@ def _price_events(hist: pd.DataFrame | None) -> list[dict[str, Any]]:
     return events
 
 
+def _dividend_yield(hist: pd.DataFrame | None, events: list[dict[str, Any]]) -> float | None:
+    """Son 365 günün temettüsü / son kapanış (G-1244): ikisi aynı birimde (Londra'da peni). Şüpheli tutar varsa None."""
+    close = pd.to_numeric(hist["Close"], errors="coerce").dropna() if hist is not None and "Close" in hist else None
+    if close is None or close.empty or close.iloc[-1] <= 0:
+        return None
+    first = _day(close.index[-1] - pd.Timedelta(days=365))
+    paid = [event for event in events if event["type"] == "temettu" and event["date"] > first]
+    return None if any(event.get("suspect") for event in paid) else float(sum(e["amount"] for e in paid) / close.iloc[-1])
+
+
 def _earnings_events(earn: pd.DataFrame | None, today: date) -> tuple[list[dict[str, Any]], str | None]:
     """Geçmiş bilanço tarihleri ve gelecekteki en yakın tarih."""
     if earn is None or earn.empty:
@@ -114,7 +124,7 @@ def get_corporate_actions(
 ) -> dict[str, Any]:
     """Sembolün temettü, bölünme ve bilanço olayları (tarihe göre sıralı).
 
-    Döner: {symbol, available, currency, events: [{date, type, ...}], next_earnings, warning}.
+    Döner: {symbol, available, currency, events: [{date, type, ...}], next_earnings, warning, dividend_yield (son 12 ay)}.
     type: "temettu" (amount, yield_pct), "bolunme" (ratio, text), "bilanco" (eps_estimate, eps_actual, surprise_pct).
     Hisse olmayan varlıklarda kaynak çağrılmaz, `available` False döner.
     """
@@ -135,7 +145,9 @@ def get_corporate_actions(
     raw = (source or _yfinance_source)(symbol)
     day = pd.Timestamp(today).date() if today is not None else date.today()
     earnings, next_earnings = _earnings_events(raw.get("earnings"), day)
-    events = _price_events(raw.get("history")) + earnings
+    price_events = _price_events(raw.get("history"))
+    dividend_yield = _dividend_yield(raw.get("history"), price_events)
+    events = price_events + earnings
     order = {"bilanco": 0, "temettu": 1, "bolunme": 2}
     events.sort(key=lambda e: (e["date"], order[e["type"]]))
     warning = None
@@ -143,7 +155,8 @@ def get_corporate_actions(
         warning = f"Bilanço tarihleri alınamadı ({raw['earnings_error']})."
     if raw.get("currency"):
         base["currency"] = raw["currency"]
-    result = {**base, "available": True, "events": events, "next_earnings": next_earnings, "warning": warning}
+    result = {**base, "available": True, "events": events, "next_earnings": next_earnings, "warning": warning,
+              "dividend_yield": dividend_yield}
 
     cache_path.parent.mkdir(parents=True, exist_ok=True)
     cache_path.write_text(json.dumps(result, ensure_ascii=False, allow_nan=False), encoding="utf-8")

@@ -21,7 +21,7 @@ from typing import Any, Callable
 
 import pandas as pd
 
-from vela.data.symbols import former_bist, get_symbol, load_symbols
+from vela.data.symbols import former_bist, get_symbol, is_financial, load_symbols
 from vela.data.atomic import atomic_write_text
 from vela.data.filenames import safe_stem
 from vela.data.financial_items import ITEMS as DETAIL_ITEMS
@@ -33,7 +33,7 @@ ITEMS = {
     "income": [
         ("revenue", "Hasılat", "Total Revenue"),
         ("gross_profit", "Brüt kâr", "Gross Profit"),
-        ("ebitda", "FAVÖK", "EBITDA"),
+        ("ebitda", "FAVÖK", ["EBITDA", "Normalized EBITDA"]),
         ("operating_income", "Esas faaliyet kârı", "Operating Income"),
         ("net_income", "Net kâr", "Net Income"),
         ("eps", "Hisse başı kâr", ["Diluted EPS", "Basic EPS"]),
@@ -85,8 +85,9 @@ QUARTER_YEARS = 3  # çeyreklikte 3 yıl × 4 çeyrek (ilk çeyreklerin farkı i
 ISYATIRIM_TIMEOUT = 20
 ISYATIRIM_WORKERS = 8
 ISYATIRIM_PAUSE = 600  # sn
+CARD_VERSION = 1  # özet oranların hesabı değişince artar: ekrandaki eski kayıt yenilenir (1: G-1242, G-1243)
 FOREIGN_RATIO = 3.0  # Yahoo PD/DD ile TL tablodaki PD/DD arasında bu kattan büyük fark: oran başka parayla (G-1191)
-ISYATIRIM_VERSION = 6  # İş Yatırım rakamlarının hesabı değişince artar: ekrandaki eski kayıt yenilenir (6: G-1191)
+ISYATIRIM_VERSION = 7  # İş Yatırım rakamlarının hesabı değişince artar: ekrandaki eski kayıt yenilenir (7: G-1241)
 _isyatirim_down_until = 0.0  # time.monotonic() değeri; bu ana kadar İş Yatırım atlanır
 # G-375 (11.12 inceleme): site ~8 eş zamanlı istekten sonra cevap vermeyi kesiyor. Bütün program için aynı anda en çok
 # `ISYATIRIM_SLOTS` istek (karşılaştırma ve arka plan yenilemeleri dahil); arka planda aynı anda en çok
@@ -126,7 +127,9 @@ ISYATIRIM_ITEMS: dict[str, dict[str, Any]] = {
         "total_debt": ["2AA", "2AAG", "2BA", "2BB"],  # kısa ve uzun vadeli finansal borçlar
         "operating_cash_flow": ["4C"],
         "capex": ["4CAI"],
-        "free_cash_flow": ["4CB"],
+        # G-1241: İş Yatırım'ın kendi "Serbest Nakit Akım" satırı (4CB) bütün yatırım faaliyetini sayar (vadeli mevduat,
+        # finansal yatırım): THYAO 2025'te 41 yerine 109 milyar TL. Öteki kaynaklarla aynı tanım: işletme nakdi + harcama.
+        "free_cash_flow": lambda v: None if v.get("4C") is None else v["4C"] + v.get("4CAI", 0.0),
         "shares": ["2OA"],  # ödenmiş sermaye (TL); BIST'te pay başına nominal 1 TL → pay sayısı
         "current_assets": ["1A"],  # dönen varlıklar (G-371, ekranda yok; cari oran için)
         "current_liabilities": ["2A"],  # kısa vadeli yükümlülükler
@@ -171,8 +174,8 @@ ISYATIRIM_ITEMS: dict[str, dict[str, Any]] = {
 # Akım kalemleri: İş Yatırım çeyrek verisi yıl başından birikimlidir; çeyreklikte bir önceki çeyrekle farkı alınır.
 FLOW_KEYS = {"revenue", "gross_profit", "ebitda", "operating_income", "net_income", "operating_cash_flow", "capex",
              "free_cash_flow"}
-YAHOO_NAMES = {key: (yahoo if isinstance(yahoo, str) else yahoo[-1])
-               for items in ITEMS.values() for key, _, yahoo in items}  # eps → "Basic EPS"
+YAHOO_NAMES = {**{key: (yahoo if isinstance(yahoo, str) else yahoo[0])
+                  for items in ITEMS.values() for key, _, yahoo in items}, "eps": "Basic EPS"}
 TABLE_OF = {key: table for table, items in ITEMS.items() for key, _, _ in items}
 SHARES_ROW = "Ordinary Shares Number"  # Yahoo bilançosundaki pay sayısı satırı
 # Ekranda gösterilmeyen, sadece nokta-zamanlı oranlar için yazılan bilanço satırları (İş Yatırım anahtarı → Yahoo adı)
@@ -509,6 +512,33 @@ def _positive_ratio(a: float | None, b: float | None) -> float | None:
     return a / b if a is not None and b is not None and b > 0 else None
 
 
+def _dividend_yield(symbol: str, info: dict[str, Any]) -> float | None:
+    """Yahoo'nun temettü verimi; güvenilmediği yerde None ve sayfa `/api/events`'teki verimi yazar (G-1244).
+
+    Londra'da sterlin temettü peni fiyata bölünüyor (100 kat küçük); ALV, BIMAS, FROTO, GARAN temettü öderken 0 geliyor."""
+    value = _number(info.get("trailingAnnualDividendYield"))
+    return None if symbol.upper().endswith(".L") else value or None
+
+
+def _in_table_money(market_cap: float | None, info: dict[str, Any], table: str | None,
+                    read_fx: Callable[[str], pd.DataFrame] | None) -> float | None:
+    """Piyasa değeri tablonun para biriminde, son kurla (G-1242). SHEL.L'de sterlin piyasa değeri dolar nakit akışına
+    bölünüyor, verim %8 yerine %11 çıkıyordu. Yahoo'nun piyasa değeri Londra'da peni değil sterlindir. Kur yoksa None."""
+    from vela.data import chart_currency
+
+    price = info.get("currency")
+    price = "GBP" if price in ("GBp", "GBX", "GBx") else price
+    if market_cap is None or not price or not table or price == table:
+        return market_cap
+    if read_fx is None or any(c != "USD" and c not in chart_currency.FX_SYMBOLS for c in (price, table)):
+        return None
+    try:
+        rate = chart_currency.daily_factor({"currency": price}, table, read_fx)
+    except ValueError:
+        return None
+    return market_cap * float(rate.iloc[-1]) if rate is not None and len(rate) else None
+
+
 def _change(new: float | None, old: float | None) -> float | None:
     """Yüzde değişim; eski değer sıfır ya da eksiyse (zarardan çıkış) anlamsız: boş."""
     return new / old - 1 if new is not None and old is not None and old > 0 else None
@@ -602,6 +632,8 @@ def _cache_state(path: Path, symbol: str, max_age_days: float) -> tuple[dict | N
         return None, False
     if not isinstance(cached, dict) or any(field not in cached for field in ("source", "growth")):
         return None, False
+    if cached.get("card_version") != CARD_VERSION:
+        return cached, False  # G-1242: oranlar karışık para birimiyle hesaplanmış olabilir
     if symbol.upper().endswith(".IS") and cached.get("source") == "Yahoo":
         max_age_days = min(max_age_days, 1)
     if cached.get("source") == "İş Yatırım" and cached.get("isyatirim_version") != ISYATIRIM_VERSION:
@@ -620,9 +652,11 @@ def get_financials(
     symbols_path: str | Path | None = None,
     stale_ok: bool = False,
     full_history: bool = False,
+    read_fx: Callable[[str], pd.DataFrame] | None = None,
 ) -> dict[str, Any]:
     """Hissenin finansal tablolarını ve özet oranlarını döndürür.
 
+    `read_fx`: kur mumları; tablosu fiyatından başka para biriminde olan şirkette piyasa değeri çevrilir.
     `full_history`: kaynaktaki bütün dönemler (G-287; ABD'de SEC ile 2009'dan beri). Varsayılan görünüm son 5 yıl /
     8 çeyrek.
 
@@ -652,7 +686,7 @@ def get_financials(
     if cached is not None and "detail" not in cached:
         # G-900: ayrıntı ilk açılışta görünsün diye beklenir; kaynağa ulaşılamazsa kayıtlı özet gösterilir.
         try:
-            return _download(symbol, info_dict, source, cache_dir, period, max_age_days, full_history)
+            return _download(symbol, info_dict, source, cache_dir, period, max_age_days, full_history, read_fx)
         except Exception:
             if stale_ok:
                 return {**cached, "stale": True}
@@ -670,7 +704,7 @@ def get_financials(
                         # Sırada beklerken başka istek (ör. öbür dönem, ön plan) yenilediyse tekrar indirilmez.
                         if cache_path.is_file() and cache_path.stat().st_mtime != queued:
                             return
-                        _download(symbol, info_dict, source, cache_dir, period, 0, full_history)
+                        _download(symbol, info_dict, source, cache_dir, period, 0, full_history, read_fx)
                 except Exception:  # eski kayıt gösterilmeye devam eder; sonraki açılışta yeniden denenir
                     pass
                 finally:
@@ -678,7 +712,7 @@ def get_financials(
                         _refreshing.discard(key)
             threading.Thread(target=refresh, name=f"finansal-{symbol}", daemon=True).start()
         return {**cached, "stale": True}
-    return _download(symbol, info_dict, source, cache_dir, period, max_age_days, full_history)
+    return _download(symbol, info_dict, source, cache_dir, period, max_age_days, full_history, read_fx)
 
 
 def _cache_name(symbol: str, period: str, full_history: bool = False) -> str:
@@ -711,7 +745,8 @@ def _default_fetch(symbol: str) -> Callable[[str], dict[str, Any]]:
 
 
 def _download(symbol: str, info_dict: dict, source: Callable | None, cache_dir: Path, period: str,
-              max_age_days: float, full_history: bool = False) -> dict[str, Any]:
+              max_age_days: float, full_history: bool = False,
+              read_fx: Callable[[str], pd.DataFrame] | None = None) -> dict[str, Any]:
     """Kaynaktan bir kez okur, iki dönemin sonucunu yazar. Aynı şirketi bekleyen ikinci istek önbellekten alır."""
     with _fetch_locks_guard:
         lock = _fetch_locks.setdefault(str(cache_dir.resolve() / safe_stem(symbol)), threading.Lock())
@@ -725,7 +760,7 @@ def _download(symbol: str, info_dict: dict, source: Callable | None, cache_dir: 
             raw = {**raw, "info": {}}
         # Varsayılan görünüm iki dönemi yazar; "Tüm geçmiş" istenince aynı indirmeden bütün dönemli kayıtlar da yazılır.
         views = (False, True) if full_history else (False,)
-        results = {(name, full): _build(symbol, info_dict, raw, name, full)
+        results = {(name, full): _build(symbol, info_dict, raw, name, full, read_fx)
                    for name in ("annual", "quarterly") for full in views}
         cache_dir.mkdir(parents=True, exist_ok=True)
         for (name, full), result in results.items():
@@ -733,7 +768,8 @@ def _download(symbol: str, info_dict: dict, source: Callable | None, cache_dir: 
         return results[(period, full_history)]
 
 
-def _build(symbol: str, info_dict: dict, raw: dict[str, Any], period: str, full_history: bool = False) -> dict[str, Any]:
+def _build(symbol: str, info_dict: dict, raw: dict[str, Any], period: str, full_history: bool = False,
+           read_fx: Callable[[str], pd.DataFrame] | None = None) -> dict[str, Any]:
     """Kaynağın tablolarından bir dönemin (yıllık/çeyreklik) sonucunu kurar."""
     def get_df(key: str) -> pd.DataFrame:
         df = raw.get(f"{key}_{period}")
@@ -765,15 +801,12 @@ def _build(symbol: str, info_dict: dict, raw: dict[str, Any], period: str, full_
     def get_row_values(df: pd.DataFrame, yahoo_key: str | list[str]) -> list[float | None]:
         if df.empty:
             return [None] * len(all_dates)
-        keys = [yahoo_key] if isinstance(yahoo_key, str) else yahoo_key
-        row = None
-        for k in keys:
-            if k in df.index:
-                row = df.loc[k]
-                break
-        
-        if row is None:
+        keys = [k for k in ([yahoo_key] if isinstance(yahoo_key, str) else yahoo_key) if k in df.index]
+        if not keys:
             return [None] * len(all_dates)
+        row = df.loc[keys[0]]
+        for k in keys[1:]:  # dönem dönem: ilk satırın boş kaldığı dönemde sıradaki (G-1244: Yahoo'da FAVÖK hep "–" idi)
+            row = pd.to_numeric(row, errors="coerce").combine_first(pd.to_numeric(df.loc[k], errors="coerce"))
 
         res = []
         for d in all_dates:
@@ -815,6 +848,7 @@ def _build(symbol: str, info_dict: dict, raw: dict[str, Any], period: str, full_
         "source": raw.get("source", "Yahoo"),
         "sec_version": _sec_version() if raw.get("source") == "SEC" else None,
         "isyatirim_version": ISYATIRIM_VERSION if raw.get("source") == "İş Yatırım" else None,
+        "card_version": CARD_VERSION,
         "period": period,
         "columns": columns,
         "income": [],
@@ -853,10 +887,13 @@ def _build(symbol: str, info_dict: dict, raw: dict[str, Any], period: str, full_
         "market_cap": _number(info.get("marketCap")),
         "pe": _number(info.get("trailingPE")),
         "pb": _number(info.get("priceToBook")),
-        "dividend_yield": _number(info.get("trailingAnnualDividendYield")),
+        "dividend_yield": _dividend_yield(symbol, info),
     }
     lease = get_row_values(dfs["balance"], OPERATING_LEASE_ROW)
-    stats.update(_table_ratios(flows, balances, stats["market_cap"], lease[-1] if lease else None))
+    value = _in_table_money(stats["market_cap"], info, result["currency"], read_fx)
+    stats.update(_table_ratios(flows, balances, value, lease[-1] if lease else None))
+    if is_financial(symbol):
+        stats["fcf_yield"] = None  # G-1243: nakit akışı müşteri parasını içerir
     if raw.get("source") == "İş Yatırım":
         # G-1191: Yahoo'nun hazır oranı şirketin kendi rapor parasıyla (THYAO dolar, PGSUS avro) TL fiyatı böler:
         # THYAO PD/DD 20,27, PGSUS F/K 495,59 çıkıyordu. Tablolar TL olduğundan oranlar onlardan hesaplanır.
@@ -870,7 +907,7 @@ def _build(symbol: str, info_dict: dict, raw: dict[str, Any], period: str, full_
             stats["pe"] = None
             stats["pb"] = own
     if stats["pe"] is None:
-        stats["pe"] = _positive_ratio(stats["market_cap"], flows.get("net_income"))
+        stats["pe"] = _positive_ratio(value, flows.get("net_income"))
     growing = {key: rows[key] if not deflate else
                [money_month.convert(value, end[:7], ends[-1][:7]) for value, end in zip(rows[key], ends, strict=True)]
                for key in GROWTH_KEYS}
@@ -929,6 +966,7 @@ def compare_financials(
     cache_dir: str | Path | None = None,
     symbols_path: str | Path | None = None,
     stale_ok: bool = False,
+    read_fx: Callable[[str], pd.DataFrame] | None = None,
 ) -> dict[str, Any]:
     """Şirketi aynı pazar ve sektördeki hisselerle (ve elle eklenenlerle) aynı oranlarda karşılaştırır.
 
@@ -952,7 +990,7 @@ def compare_financials(
             return {"symbol": item, "error": "Hisse değil"}
         try:
             data = get_financials(item, period=period, source=source, cache_dir=cache_dir, symbols_path=symbols_path,
-                                  stale_ok=stale_ok)
+                                  stale_ok=stale_ok, read_fx=read_fx)
         except Exception as exc:  # bir şirket okunamazsa diğerleri yine gösterilir
             return {"symbol": item, "error": str(exc) or type(exc).__name__}
         return {"symbol": item, "name": row["name"], "currency": data.get("currency"), "selected": item == symbol,

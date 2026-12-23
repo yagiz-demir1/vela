@@ -36,6 +36,7 @@ import mimetypes
 import os
 import threading
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -142,6 +143,16 @@ def _catalog_currency(symbol: str) -> str | None:
         return get_symbol(symbol).get("currency")
     except KeyError:
         return None
+
+
+def _fx_reader(read_or_download: Callable[[str, str], tuple]) -> Callable[[str], pd.DataFrame]:
+    """Kur mumlarını okuyan işlev (G-1242): grafik ve finansal oranlar aynı kuru kullanır; indirilemezse ValueError."""
+    def read_fx(fx_symbol: str) -> pd.DataFrame:
+        try:
+            return clean_candles(read_or_download(fx_symbol, "1d")[0])
+        except HTTPException as exc:
+            raise ValueError(f"{fx_symbol} okunamadı: {exc.detail}") from exc
+    return read_fx
 
 
 def check_own_page(request: Request) -> None:
@@ -255,7 +266,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             if store_path(symbol, "1h" if hourly else "1d", root=store_root).is_file():
                 busy = "Veri şu an başka bir istekte güncelleniyor; son kaydedilen veri gösteriliyor."
                 if hourly:
-                    return intraday.read_hourly(symbol, timeframe, root=store_root), busy
+                    return intraday.read_hourly(symbol, timeframe, store_root, cleaned_daily), busy
                 return checked_daily(symbol, timeframe, busy) if read else (None, busy)
             raise HTTPException(503, f"{symbol} verisi şu an başka bir istekte indiriliyor; biraz sonra tekrar deneyin.")
         try:
@@ -321,9 +332,6 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
 
-        def read_fx(fx_symbol: str) -> pd.DataFrame:
-            return clean_candles(read_or_download(fx_symbol, "1d")[0])
-
         try:
             if timeframe in DAILY_TIMEFRAMES and timeframe != "1d":
                 daily, warning = read_or_download(symbol, "1d")
@@ -353,7 +361,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
                     if not store_path(symbol, "1h", root=store_root).is_file():
                         raise HTTPException(502, f"{symbol} için saatlik veri alınamadı: {error}")
                     warning = f"Veri güncellenemedi, son kaydedilen veri gösteriliyor ({error})"
-            return intraday.read_hourly(symbol, timeframe, root=store_root), warning
+            return intraday.read_hourly(symbol, timeframe, store_root, cleaned_daily), warning
         else:
             if not is_fresh(symbol):
                 error = download(symbol)
@@ -390,6 +398,8 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
                     daily_memory.pop(next(iter(daily_memory)))
         return daily, notes
 
+    read_fx = _fx_reader(read_or_download)
+
     def with_fundamentals(symbol: str, daily: pd.DataFrame) -> tuple[pd.DataFrame, str | None]:
         """Hisselerde nokta-zamanlı finansal oranlar (G-285, `fin_*` sütunları). İstekte fk() gibi bir ad geçtiyse
         (`fundamentals_pit.want`) veri indirilir ve kapsam notu döner; geçmediyse sadece önbellek eklenir."""
@@ -398,7 +408,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         except KeyError:
             info = {}
         return fundamentals_pit.attach(symbol, daily, info.get("asset_class") == "hisse", cache_dir=fundamentals_cache,
-                                       source=fundamentals_pit_source, currency=info.get("currency"))
+                                       source=fundamentals_pit_source, currency=info.get("currency"), read_fx=read_fx)
 
     def checked_daily(symbol: str, timeframe: str, warning: str | None) -> tuple[pd.DataFrame, str | None]:
         """Günlük veri temizlenir (`data.quality`); haftalık ve aylık mumlar temizlenmiş günlükten üretilir.
@@ -456,7 +466,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
                               with_fundamentals=with_fundamentals, check_own_page=check_own_page)
     register_company_routes(app, store_root=store_root, financials_source=financials_source,
                             events_source=events_source, pit_source=fundamentals_pit_source,
-                            read_daily=lambda symbol: read_or_download(symbol, "1d")[0])
+                            read_daily=lambda symbol: read_or_download(symbol, "1d")[0], read_fx=read_fx)
     register_chart_data_routes(app, check_own_page=check_own_page)  # izleme listeleri ve çizimler
 
     def read_daily(symbol: str) -> pd.DataFrame:
@@ -489,7 +499,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
                            prefetch=prefetch_daily,
                            last_period=lambda symbol, day: fundamentals_pit.last_period(symbol, day, fundamentals_cache),
                            ratio_inputs=lambda symbol, frame, ratio: fundamentals_pit.ratio_inputs(  # G-871
-                               symbol, frame, ratio, fundamentals_cache, _catalog_currency(symbol)))  # G-390: finansal orana göre sıralanan hisse portföyü
+                               symbol, frame, ratio, fundamentals_cache, _catalog_currency(symbol), read_fx))  # G-390: finansal orana göre sıralanan hisse portföyü
     register_score_routes(app, read_daily=read_daily, check_own_page=check_own_page,
                           prefetch=prefetch_daily)  # G-931: teknik temel puanlama
     register_history_routes(app, results_db=results_db, check_own_page=check_own_page)
