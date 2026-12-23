@@ -96,9 +96,15 @@ def test_strategy_is_sent_to_parameter_search_and_the_result_is_linked(app):
     assert app.page.locator(f"{DETAIL} .param-harita").count() >= 1
 
     app.open_workshop("parametre")
+    held = []
+    app.page.route("**/api/strategies", lambda route: held.append(route))  # liste geç gelir
     app.page.click("#parametre-gonderilen button[data-islem=vazgec]")
     app.page.wait_for_selector("#parametre-gonderilen", state="hidden")
     assert app.page.locator('#parametre-strateji option[value="__gonderilen__"]').count() == 0
+    for route in held:
+        route.continue_()
+    app.page.unroute("**/api/strategies")
+    app.page.wait_for_function("() => document.getElementById('parametre-strateji').value !== ''")  # saklanan seçim döner
     assert app.problems == []
 
 
