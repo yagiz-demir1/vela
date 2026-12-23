@@ -3,6 +3,8 @@
 import numpy as np
 import pandas as pd
 
+from vela.engine.shorting import carried_weights, price_factors
+
 
 def align_closes(frames: dict[str, pd.DataFrame]) -> pd.DataFrame:
     """Varlık bazlı fiyat tablolarından kapanışları birleştirir ve tatilleri doldurur.
@@ -53,6 +55,8 @@ def run_portfolio(
     (piyasaya göre maliyet, 07.12); sözlükte olmayan varlığın maliyeti 0 sayılmaz, hata verir. Sözlük değeri günlük
     seri de olabilir (hacme göre kayma, G-310): tarihle eşlenir, seri başlamadan önceki günlerde ilk değer kullanılır.
     Pozisyonun kullanılmayan kısmı (1 - Σ|w|) nakit kabul edilir ve varsa cash_returns oranında getiri kazanır (G-121).
+    Ağırlıklar her gün hedefte tutulur (günlük yeniden dengeleme). Tabloda tek varlık varsa açığa satış
+    `run_backtest` gibi ölçülür: satılan adet hedef değişene kadar sabittir (G-1070).
     """
     if not closes.index.equals(weights.index) or not closes.columns.equals(weights.columns):
         raise ValueError("closes ve weights indeks ve sütunları aynı olmalıdır.")
@@ -89,15 +93,22 @@ def run_portfolio(
     # Günlük varlık getirileri (NaN olan başlangıç günleri 0 getiri verir)
     price_returns = np.nan_to_num(c_v[1:] / c_v[:-1] - 1.0)
     # Portföy getirisi: dünkü ağırlıklar * bugünkü varlık getirileri
-    port_returns = np.sum(w_v[:-1] * price_returns, axis=1)
+    fixed_short = w_v.shape[1] == 1 and (w_v < 0).any()
+    prev_w = np.vstack([np.zeros(w_v.shape[1]), w_v[:-1]])
+    new_w = w_v
+    if fixed_short:
+        before, held = carried_weights(c_v[:, 0], w_v[:, 0])
+        prev_w, new_w = before[:, None], held[:, None]
+        port_returns = price_factors(held[:-1], price_returns[:, 0]) - 1.0
+    else:
+        port_returns = np.sum(w_v[:-1] * price_returns, axis=1)
 
     # Ağırlık değişim maliyetleri
     # 0. gün maliyeti: nakitten (0) ilk ağırlıklara geçiş
-    prev_w = np.vstack([np.zeros(w_v.shape[1]), w_v[:-1]])
     if np.ndim(cost_rate):  # varlık başına maliyet
-        costs = np.sum(cost_rate * np.abs(w_v - prev_w), axis=1)
+        costs = np.sum(cost_rate * np.abs(new_w - prev_w), axis=1)
     else:  # tek oran: eski hesap (sonuç bit bit aynı)
-        costs = cost_rate * np.sum(np.abs(w_v - prev_w), axis=1)
+        costs = cost_rate * np.sum(np.abs(new_w - prev_w), axis=1)
 
     # Sermaye hesaplama (backtest.py logic: faktörlerin kümülatif çarpımı)
     # 1.0'dan başlar. Her gün: (1 - Ci) maliyeti ve (1 + Ri) getirisi.
@@ -110,6 +121,8 @@ def run_portfolio(
             factors[1::2] = 1.0 + port_returns + idle_v * cash_v[1:]
         else:
             factors[1::2] = 1.0 + port_returns
+        if fixed_short:  # zarar sermayeyi bitirdiyse faiz geri getirmez
+            factors[1::2][port_returns <= -1.0] = 0.0
         factors[2::2] = 1.0 - costs[1:]
 
     equity_values = np.cumprod(factors)[0::2]

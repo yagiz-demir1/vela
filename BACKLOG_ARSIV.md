@@ -6782,6 +6782,20 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Kapsam dışı:** Arşiv dosyalarının biçimi.
 
+## [x] G-1070: Açığa satışta satılan adet sabit kalsın (Yağız 23.12)
+
+**Hedef:** Açığa satan testin toplam getirisi kendi işlem listesiyle ve bağımsız araçlarla aynı olsun.
+
+**Bitme şartı (test):**
+- Hedef pozisyon değişmedikçe adet değişmez, işlem ve maliyet oluşmaz; çıkışta gerçek büyüklük kadar maliyet ödenir
+- Motor (kapanış ve ertesi açılış) nakit ve adet tutan bağımsız hesapla aynı sermayeyi verir
+- Maliyetsiz toplam getiri işlem listesinin çarpımına eşittir; tek sembollü portföy, sanal portföy ve kazanan işlem oranı aynı kuralı kullanır
+- Zarar sermayeyi aşarsa sermaye 0'da kalır; sadece alım yapan testler bit bit aynıdır
+
+**Dokunulacak dosyalar:** `src/vela/engine/{shorting,backtest,portfolio}.py`, `src/vela/metrics/trades.py`, `src/vela/research/evaluate.py`, `src/vela/forward/{paper,journal}.py`, testler
+
+**Kapsam dışı:** Çok sembollü portföyün günlük dengelemesi; 0 ile 1 arasındaki alım pozisyonları.
+
 ## [x] G-1040: Sayfalar ana ekran gibi gelsin, butonlar tepki versin
 
 **Hedef:** Alt sayfalar ana ekrandaki gelme animasyonuyla açılır; butonlar üzerine gelince ve basınca görünür tepki verir (Yağız 23.12).

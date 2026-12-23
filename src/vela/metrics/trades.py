@@ -5,6 +5,8 @@ from typing import Callable
 import numpy as np
 import pandas as pd
 
+from vela.engine.shorting import carried_weights, price_factors
+
 
 BEST_TRADES = 5
 
@@ -44,6 +46,7 @@ def hit_rate(close: pd.Series, positions: pd.Series) -> float:
     """Kârlı işlemlerin toplam işlem sayısına oranını hesaplar.
 
     Her işlem dizisi için günlük getiriler bileşik olarak hesaplanır: Π(1 + pozisyon * getiri) - 1.
+    Açığa satışta adet sabittir (G-1070): sonuç işlem listesindeki getiriyle aynıdır.
     i. gündeki pozisyon i+1. gündeki fiyat hareketini kazanır; son günün pozisyonunun getirisi yoktur,
     bu yüzden son gün başlayan işlem getirisi 0 olan (kârsız) bir işlem sayılır (trade_count ile aynı
     işlemler sayılır). Açığa satış işlemleri (negatif pozisyon) fiyat düşerken kâr yazar.
@@ -61,7 +64,10 @@ def hit_rate(close: pd.Series, positions: pd.Series) -> float:
     p = positions.to_numpy(dtype=float)
     c = close.to_numpy(dtype=float)
     factors = np.ones(len(p))
-    factors[:-1] = 1.0 + p[:-1] * (c[1:] / c[:-1] - 1.0)
+    if (p < 0).any():
+        factors[:-1] = price_factors(carried_weights(c, p)[1][:-1], c[1:] / c[:-1] - 1.0)
+    else:
+        factors[:-1] = 1.0 + p[:-1] * (c[1:] / c[:-1] - 1.0)
 
     active = signs != 0
     trade_ids = np.cumsum(starts)[active]
@@ -73,23 +79,29 @@ def hit_rate(close: pd.Series, positions: pd.Series) -> float:
 
 def _net_gains(prices: np.ndarray, held: np.ndarray, days: pd.DatetimeIndex, cost_rate, cash: pd.Series | None,
                borrow_bps: float) -> np.ndarray:
-    """Gün × varlık: o günkü ağırlığın ertesi güne kadarki log katkısı; maliyet, ödünç ve kaçırılan nakit faizi düşülmüş."""
+    """Gün × varlık: o günkü ağırlığın ertesi güne kadarki log katkısı; maliyet, ödünç ve kaçırılan nakit faizi düşülmüş.
+
+    Tek varlıkta açığa satış motordaki gibi sabit adetle ölçülür (G-1070)."""
     size = np.abs(held)
     signs = np.sign(held)
     before = np.vstack([np.zeros((1, held.shape[1])), held[:-1]])
     kept = np.sign(before) == signs  # aynı işlem sürüyor: sadece büyüklük değişiminin maliyeti
+    carried = held
+    if held.shape[1] == 1 and (held < 0).any():
+        before_one, carried_one = carried_weights(prices[:, 0], held[:, 0])
+        before, carried = before_one[:, None], carried_one[:, None]
     rate = np.broadcast_to(np.asarray(cost_rate, dtype=float), held.shape)
-    cost = rate * np.where(kept, np.abs(held - before), size)
+    cost = rate * np.where(kept, np.abs(carried - before), size)
     closing = signs[1:] != signs[:-1]
-    cost[:-1] += np.where(closing, rate[1:] * size[:-1], 0.0)  # çıkış maliyeti işlemin son gününe yazılır
-    daily = held[:-1] * np.nan_to_num(prices[1:] / prices[:-1] - 1.0)
+    cost[:-1] += np.where(closing, rate[1:] * np.abs(before[1:]), 0.0)  # çıkış maliyeti işlemin son gününe yazılır
+    daily = carried[:-1] * np.nan_to_num(prices[1:] / prices[:-1] - 1.0)
     if cash is not None:
         daily = daily - size[:-1] * cash.to_numpy(dtype=float)[1:, None]
     if borrow_bps > 0:
         nights = np.diff(days.to_numpy().astype("datetime64[D]")).astype(float)
-        daily = daily - np.maximum(-held[:-1], 0.0) * borrow_bps / 10000.0 / 365.0 * nights[:, None]
+        daily = daily - np.maximum(-carried[:-1], 0.0) * borrow_bps / 10000.0 / 365.0 * nights[:, None]
     gains = -cost
-    gains[:-1] += np.log1p(daily)
+    gains[:-1] += np.log1p(np.maximum(daily, -1.0 + 1e-12))  # sermayeyi bitiren gün: log tanımsız kalmasın
     return gains
 
 

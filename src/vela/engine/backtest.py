@@ -3,6 +3,8 @@
 import numpy as np
 import pandas as pd
 
+from vela.engine.shorting import carried_weights, price_factors
+
 
 def run_backtest(
     close: pd.Series,
@@ -17,6 +19,9 @@ def run_backtest(
 
     Pozisyonlar -1 (açığa satış) ile 1 (tam alım) arasında olabilir. Pozisyonun kullanılmayan
     kısmı (1 - |p|) nakit kabul edilir ve varsa cash_returns oranında getiri kazanır.
+    Açığa satışta satılan adet hedef değişene kadar sabittir (G-1070, `engine/shorting.py`): -1'de tutulan pozisyonun
+    getirisi işlem listesindekiyle aynıdır, kapanışında o günkü gerçek büyüklüğü kadar maliyet ödenir. Zarar sermayeyi
+    bitirirse sermaye 0'da kalır.
     Maliyet = cost_bps / 10000 * |pozisyon_degisimi|. cost_bps tek sayı ya da günlük seri olabilir (hacme göre
     kayma, G-310): seri tarihle eşlenir; gün i'deki işlem (kapanışta ya da açılışta) gün i'nin değerini öder.
     Ödünç maliyeti (G-057): gün i'de taşınan açık pozisyon p < 0 ise sermaye ayrıca
@@ -73,14 +78,21 @@ def run_backtest(
         rest_rate = cost_rate[1:] if np.ndim(cost_rate) else cost_rate
         factors[0] = 1.0 - first_rate * abs(pos_v[0])  # 0. gün: nakitten ilk pozisyona geçiş maliyeti
         price_ret = close_v[1:] / close_v[:-1] - 1.0
-        if cash_returns is None:
+        before, held, after = pos_v[:-1], pos_v[:-1], pos_v[1:]
+        if (pos_v < 0).any():
+            before_all, held_all = carried_weights(close_v, pos_v)
+            before, held, after = before_all[1:], held_all[:-1], held_all[1:]
+            growth = price_factors(held, price_ret)
+            idle = 0.0 if cash_returns is None else (1.0 - np.abs(pos_v[:-1])) * cash_returns.to_numpy(dtype=float)[1:]
+            factors[1::2] = np.where(growth > 0, growth + idle, 0.0)
+        elif cash_returns is None:
             factors[1::2] = 1.0 + pos_v[:-1] * price_ret
         else:
             cash_v = cash_returns.to_numpy(dtype=float)[1:]
             factors[1::2] = 1.0 + pos_v[:-1] * price_ret + (1.0 - np.abs(pos_v[:-1])) * cash_v
         if borrow_bps > 0:  # 0'da çarpan eklenmez: sonuç eskisiyle bit bit aynı kalır
-            factors[1::2] *= 1.0 - np.maximum(-pos_v[:-1], 0.0) * borrow_rate * calendar_days
-        factors[2::2] = 1.0 - rest_rate * np.abs(pos_v[1:] - pos_v[:-1])
+            factors[1::2] *= 1.0 - np.maximum(-held, 0.0) * borrow_rate * calendar_days
+        factors[2::2] = 1.0 - rest_rate * np.abs(after - before)
         equity_values = np.cumprod(factors)[0::2]
     
     elif execution == "next_open":
@@ -114,10 +126,20 @@ def run_backtest(
             day_rate = cost_rate[1:] if np.ndim(cost_rate) else cost_rate  # açılıştaki işlem o günün değeri
             cost = 1.0 - day_rate * np.abs(prev_pos[1:] - pprev_pos[1:])
             intraday = 1.0 + prev_pos[1:] * id_ret + (1.0 - np.abs(prev_pos[1:])) * nakit_v[1:]
-            
+            held = prev_pos[1:]
+            if (pos_v < 0).any():  # fiyat noktaları: c0, o1, c1, o2, c2 …; işlem sadece açılışta
+                points = np.concatenate((close_v[:1], np.column_stack((open_v[1:], close_v[1:])).ravel()))
+                targets = np.concatenate(([0.0], np.repeat(prev_pos[1:], 2)))
+                before, after = carried_weights(points, targets)
+                held = after[1::2]
+                overnight = price_factors(after[:-1:2], ov_ret)
+                cost = 1.0 - day_rate * np.abs(held - before[1::2])
+                growth = price_factors(held, id_ret)
+                intraday = np.where(growth > 0, growth + (1.0 - np.abs(prev_pos[1:])) * nakit_v[1:], 0.0)
+
             day_factors[1:] = overnight * cost * intraday
             if borrow_bps > 0:  # gün içi taşınan pozisyon s_{i-1}
-                day_factors[1:] *= 1.0 - np.maximum(-prev_pos[1:], 0.0) * borrow_rate * calendar_days
+                day_factors[1:] *= 1.0 - np.maximum(-held, 0.0) * borrow_rate * calendar_days
             
         equity_values = np.cumprod(day_factors)
     

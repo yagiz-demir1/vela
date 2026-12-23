@@ -32,6 +32,7 @@ import pandas as pd
 
 from vela.data.symbols import display_name, get_symbol
 from vela.engine.market_rules import restrict_shorts, trade_cost_bps
+from vela.engine.shorting import carried_weights
 from vela.data.atomic import atomic_write_text
 
 DEFAULT_DIR = Path("veri") / "kagit"
@@ -300,14 +301,15 @@ def record_tracking(tracking: dict[str, Any], read_daily: Callable[[str], pd.Dat
 
 
 def _chain(positions: np.ndarray, returns: np.ndarray, cost: float) -> float:
-    """Pozisyonlar günlerin kapanışında alınır: i. günün getirisi (i-1). günün pozisyonuyla; maliyet değişim kadar."""
+    """Pozisyonlar günlerin kapanışında alınır: i. günün getirisi (i-1). günün pozisyonuyla; maliyet değişim kadar.
+
+    Açığa satışta adet motordaki gibi sabittir (G-1070)."""
+    before, held = carried_weights(np.cumprod(1.0 + returns), positions)
     equity = 1.0
-    previous = 0.0
-    for i, position in enumerate(positions):
+    for i in range(len(positions)):
         if i > 0:
-            equity *= 1.0 + previous * returns[i]
-        equity *= 1.0 - cost * abs(position - previous)
-        previous = position
+            equity *= max(1.0 + held[i - 1] * returns[i], 0.0)
+        equity *= 1.0 - cost * abs(held[i] - before[i])
     return equity - 1.0
 
 

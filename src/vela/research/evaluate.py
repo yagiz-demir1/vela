@@ -11,6 +11,7 @@ import pandas as pd
 
 from vela.engine.sessions import daily_result, spread_cash
 from vela.engine.portfolio import align_closes, cost_rates, equal_weight, run_portfolio
+from vela.engine.shorting import carried_weights, price_factors
 from vela.metrics import equity_metrics, finite_or_none, hit_rate, trade_count
 from vela.metrics.trades import best_trades_report
 from vela.validation.walkforward import walk_forward_splits
@@ -78,10 +79,11 @@ def symbol_breakdown(closes: pd.DataFrame, positions: dict[str, pd.Series]) -> l
         held = positions.get(symbol, pd.Series(0.0, index=close.index))
         held = held.reindex(close.index).ffill().fillna(0.0)
         trades = trade_count(held)
-        daily = held.shift(1).fillna(0.0) * close.pct_change().fillna(0.0)
+        _, carried = carried_weights(close.to_numpy(dtype=float), held.to_numpy(dtype=float))  # G-1070: açığa satış
+        growth = price_factors(carried[:-1], close.pct_change().to_numpy()[1:])
         rows.append({"symbol": symbol, "trades": trades,
                      "win_rate": finite_or_none(hit_rate(close, held)) if trades else None,
-                     "strategy": finite_or_none(float((1.0 + daily).prod() - 1.0)),
+                     "strategy": finite_or_none(float(growth.prod() - 1.0)),
                      "buy_hold": finite_or_none(float(close.iloc[-1] / close.iloc[0] - 1.0)),
                      "exposure": float((held != 0).mean()), "days_held": int((held != 0).sum())})
     return rows
