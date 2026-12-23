@@ -92,6 +92,9 @@ class _Store:
     synced: Callable[[str], bool] = lambda key: True
     unpack: Callable[[dict[str, Any]], dict[str, Any]] = lambda data: data  # dosyanın içeriği → {anahtar: değer}
     save: Callable[[dict[str, Any]], None] | None = None  # {anahtar: değer} → dosya; None: olduğu gibi yazılır
+    clear: Callable[[], None] | None = None  # eşitlenen kayıtları kaldırır; None: kalanlar `write` ile yazılır
+    # Programın kendiliğinden yaptığı değişikliği geri alır: yalnız o değiştiyse başka yerdeki silme geçerlidir.
+    undo_automatic: Callable[[Any], Any] | None = None
 
     def read(self) -> dict[str, Any] | None:
         """Dosyanın kayıtları; dosya yoksa None. Bozuk ya da okunamayan dosya → ValueError."""
@@ -131,7 +134,7 @@ STORES = {
     "liste": _Store(watchlists.lists_path, watchlists.LOCK, _check_watchlist),
     "cizim": _Store(drawings.drawings_path, drawings.LOCK, lambda key, value: drawings.validate_drawings(value)),
     "alarm": _Store(alarms.alarms_path, alarms.LOCK, alarms.check_synced, unpack=alarms.synced_records,
-                    save=alarms.store_synced),
+                    save=alarms.store_synced, clear=alarms.clear_synced, undo_automatic=alarms.before_ringing),
 }
 
 
@@ -235,7 +238,10 @@ def clear_local() -> list[tuple[str, str]]:
             data = store.read()
             if data:
                 removed += [(kind, key) for key in data if store.synced(key)]
-                store.write({key: value for key, value in data.items() if not store.synced(key)})
+                if store.clear:
+                    store.clear()
+                else:
+                    store.write({key: value for key, value in data.items() if not store.synced(key)})
     return removed
 
 
@@ -363,6 +369,8 @@ def _apply_kind(kind: str, group: list[RemoteRecord], known: dict[str, list], ap
             known[key] = [digest, record.version]
             if local == digest:
                 continue
+            if record.deleted and key in data and store.undo_automatic and _digest(store.undo_automatic(data[key])) == old_digest:
+                local = old_digest
             if local != old_digest and not lost:
                 losers.append({"zaman": datetime.now(UTC).isoformat(timespec="seconds"), "tur": kind, "anahtar": key,
                                "kaybeden": "bulut" if keep_local else "bilgisayar", "surum": record.version,

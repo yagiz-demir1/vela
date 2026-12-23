@@ -370,10 +370,25 @@ def store_synced(records: dict[str, Any]) -> None:
     # Yeni gelen alarm kurulduğu günden beri olanları yeniden çalmasın: bu bilgisayar bugünün kapanışından başlar.
     yesterday = (date.today() - timedelta(days=1)).isoformat()
     for uid, value in records.items():
-        if uid in here:
-            here[uid].update(value)
+        if alarm := here.get(uid):
+            if value["active"] and not alarm.get("active"):  # kapalıyken bakılmayan günler için çalmasın
+                alarm["last_checked"] = max(alarm.get("last_checked") or "", yesterday)
+            alarm.update(value)
             continue
         kept.append({"id": int(data["next_id"]), "uid": uid, "user": USER, **value, "last_checked": yesterday})
         data["next_id"] = int(data["next_id"]) + 1
     data["alarms"] = kept
     _write_store(data)
+
+
+def clear_synced() -> None:
+    """Kullanıcının alarmlarını ve tetiklenmelerini kaldırır: yerlerine başka birinin hesabındakiler gelebilir."""
+    data = _read_store(change=True)
+    for name in ("alarms", "events"):
+        data[name] = [item for item in data[name] if item.get("user") != USER]
+    _write_store(data)
+
+
+def before_ringing(value: dict[str, Any]) -> dict[str, Any]:
+    """Alarmın çalıp kendiliğinden kapanmadan önceki hâli."""
+    return {**value, "active": True}

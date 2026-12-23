@@ -108,6 +108,45 @@ def test_one_time_alarm_that_rang_is_closed_everywhere(pair):
         assert by_symbol("MSFT")["active"] is False
 
 
+def test_alarm_turned_on_again_elsewhere_does_not_ring_for_the_days_it_was_off(pair):
+    one, two = pair
+    with two.active():
+        alarms.record_check(by_symbol("MSFT")["id"], "2026-12-09", [])
+    for active in (False, True):
+        with one.active():
+            alarms.set_active(by_symbol("MSFT")["id"], active)
+            one.sync()
+        with two.active():
+            two.sync()
+    with two.active():
+        alarm = by_symbol("MSFT")
+        assert alarm["active"] is True and alarm["last_checked"] == max("2026-12-09", YESTERDAY)
+
+
+def test_deleted_alarm_stays_deleted_even_if_it_rang_elsewhere_first(pair):
+    """Tek seferlik alarm öbür bilgisayarda çalıp kendiliğinden kapandı: bu bir düzenleme değildir, silmeyi yenmez."""
+    one, two = pair
+    with one.active():
+        alarms.delete_alarm(by_symbol("MSFT")["id"])
+        one.sync()
+    with two.active():
+        alarms.record_check(by_symbol("MSFT")["id"], "2026-12-22", ["2026-12-22"])
+        assert two.sync().cakisan == [] and len(alarms.list_alarms()) == 2
+    with one.active():
+        one.sync()
+        assert len(alarms.list_alarms()) == 2
+
+
+def test_taking_the_account_hides_what_rang_for_the_previous_person(pair, tmp_path):
+    three = Computer(tmp_path / "uc")
+    with three.active():
+        alarms.add_alarm({**PRICE, "symbol": "BMW.DE"})
+        alarms.record_check(1, "2026-12-22", ["2026-12-22"])
+        three.login()
+        three.link("hesaptaki")
+        assert alarms.list_events() == [] and alarms.unseen_count() == 0 and len(alarms.list_alarms()) == 3
+
+
 def test_alarms_added_on_both_computers_keep_separate_numbers(pair):
     one, two = pair
     for computer, symbol in ((one, "SAP.DE"), (two, "BMW.DE"), (one, None), (two, None)):
