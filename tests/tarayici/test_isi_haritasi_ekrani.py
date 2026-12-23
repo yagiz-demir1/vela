@@ -13,7 +13,8 @@ def members(index):
 
 
 def wait_loaded(app):
-    app.page.wait_for_function("() => document.getElementById('isi-ozet').dataset.durum === 'tamam'")
+    # 100 hissenin ilk indirilmesi yavaş makinede 10 saniyeyi aşar
+    app.page.wait_for_function("() => document.getElementById('isi-ozet').dataset.durum === 'tamam'", timeout=60_000)
 
 
 def look(app, value):
