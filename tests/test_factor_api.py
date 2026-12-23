@@ -24,6 +24,7 @@ NET = {"GARAN.IS": 40.0, "AKBNK.IS": 30.0, "ISCTR.IS": 20.0, "YKBNK.IS": 10.0}  
 QUARTERS = pd.date_range("2018-03-31", "2023-12-31", freq="QE")
 ENDS: dict[str, str] = {}  # sembol → verinin bittiği gün (borsadan çıkış; testler doldurur)
 LOSS_FROM: dict[str, str] = {}  # sembol → bu çeyrekten itibaren zarar (testler doldurur)
+GROSS: dict[str, float] = {}  # sembol → çeyrek brüt kârı (varlık 2000)
 
 
 def prices(ticker, start, end):
@@ -41,6 +42,8 @@ def fundamentals(symbol, first):
     income = pd.DataFrame([[400.0] * len(QUARTERS), net], index=["Total Revenue", "Net Income"], columns=QUARTERS)
     balance = pd.DataFrame([[1000.0] * len(QUARTERS), [100.0] * len(QUARTERS)],
                            index=["Stockholders Equity", "Ordinary Shares Number"], columns=QUARTERS)
+    if symbol in GROSS:
+        income.loc["Gross Profit"], balance.loc["Total Assets"] = GROSS[symbol], 2000.0
     return {"income_quarterly": income, "balance_quarterly": balance, "source": "Sahte"}, []
 
 
@@ -346,6 +349,18 @@ def test_score_shows_fundamental_and_technical_parts_that_add_up_to_the_total(ma
     assert body["day"] == "2025-12-31" and len(body["veri"]["imza"]["finansal"]) == 8
     assert count_trials(db, "gelistirme", source="ekran") == 0  # test değil: deneme sayılmaz
     assert any(note.startswith("Piotroski: puanlanan 6 hissenin 6 tanesinde veri yok") for note in body["notes"])
+
+
+def test_score_shows_gross_profit_to_assets_but_not_for_financial_companies(make, monkeypatch):
+    """G-1013: brüt kâr / varlık kalite ölçüsüdür; bankada kullanılmaz, tabloda boş görünür ve nedeni yazılır."""
+    monkeypatch.setitem(globals(), "GROSS", {"GARAN.IS": 90.0, "THYAO.IS": 60.0})
+    client, _ = make({"Altılı": [*SYMBOLS, "THYAO.IS", "BIMAS.IS"]})
+    body = score(client).json()
+    shown = {row["symbol"]: {item["key"]: item for item in row["measures"]}["brut_varlik"] for row in body["rows"]}
+    assert shown["THYAO.IS"]["value"] == pytest.approx(4 * 60 / 2000 * 100) and shown["THYAO.IS"]["group"] == "kalite"
+    assert shown["GARAN.IS"]["value"] is None and shown["BIMAS.IS"]["value"] is None
+    assert any("finans şirketlerinde Brüt kâr/varlık kullanılmadı" in note for note in body["notes"])
+    assert not any(note.startswith("Brüt kâr/varlık: puanlanan") for note in body["notes"])
 
 
 def test_score_lists_unscored_stocks_with_the_reason_and_needs_five_stocks(make):

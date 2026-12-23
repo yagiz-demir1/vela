@@ -6681,3 +6681,16 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Dokunulacak dosyalar:** `src/vela/metrics/trades.py`, `src/vela/research/evaluate.py`, `src/vela/web/strategy_test_api.py`, `src/vela/web/static/js/best-trades.js`, `src/vela/web/static/js/strategy.js`, `src/vela/web/static/js/research-report.js`, çeviriler, testler
 
 **Kapsam dışı:** Portföy, toplu test ve faktör testi ekranları.
+
+## [x] G-1013: Kalite puanına brüt kâr / toplam varlık (Yağız 23.12)
+
+**Hedef:** 69 puanın kalite grubuna dördüncü ölçü olarak brüt kâr / toplam varlık girsin.
+
+**Bitme şartı (test):**
+- Oran elle hesapla aynı; brüt kâr yoksa ya da satıştan büyükse boş
+- Ölçü kalitenin dörtte biridir; brüt kârı olmayan şirket ceza almaz; finans şirketinde kullanılmaz ve nedeni yazılır
+- Puan tablosunda yüzde olarak görünür; İngilizce sayfada Türkçe metin kalmaz
+
+**Dokunulacak dosyalar:** `src/vela/data/fundamentals_pit.py`, `src/vela/engine/score.py`, `src/vela/web/score_api.py`, `src/vela/web/static/js/factor-score.js`, `src/vela/web/static/js/indicator-panel.js`, `src/vela/web/static/index.html`, çeviriler, testler
+
+**Kapsam dışı:** Grup ağırlıkları; geçmiş puan testini tekrarlamak; SEC brüt kâr hesabını düzeltmek.
