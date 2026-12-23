@@ -73,6 +73,13 @@ async function loadLists() {
   }));
 }
 
+/** Adayın listedeki adı: parametre aramasının 20 adayı aynı adı taşır, ayarı yanında görünür (G-1171). */
+export function candidateLabel(candidate) {
+  const name = candidate.name ?? `Aday ${candidate.id}`;
+  const params = Object.entries(candidate.result?.params ?? {});
+  return params.length ? `${name} (${params.map(([key, value]) => `${key} = ${value}`).join(', ')})` : name;
+}
+
 function option(value, label) {
   const node = element('option', '', label);
   node.value = value;
@@ -125,7 +132,7 @@ async function loadStrategies() {
       for (const candidate of candidates) {
         const value = `aday:${candidate.id}`;
         page.sources.set(value, candidateSource(candidate, data.session));
-        group.append(option(value, candidate.name ?? `Aday ${candidate.id}`));
+        group.append(option(value, candidateLabel(candidate)));
       }
       groups.push(group);
     }
@@ -139,7 +146,7 @@ async function loadStrategies() {
 
 function candidateSource(candidate, session) {
   return {
-    label: candidate.name ?? `Aday ${candidate.id}`,
+    label: candidateLabel(candidate),
     code: candidate.code,
     discovery: [...(session.universe ?? []), ...(session.former ?? [])], // G-1032: eski üyeler de görüldü
     discoveryName: session.universe_name,

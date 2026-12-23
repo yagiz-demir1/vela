@@ -34,7 +34,7 @@ def test_factor_test_ranks_a_list_and_shows_best_worst_list_and_index(app):
     assert body["universe"] == "BIST30" and body["factor"] == "roe" and body["n"] == 5 and body["every"] == "ay"
     rows = app.page.locator("#faktor-tablosu tbody tr")
     assert rows.count() == 4  # en iyi, en kötü, eşit ağırlıklı liste, endeks
-    assert "En iyi 5" in rows.nth(0).inner_text() and "XU100.IS" in rows.nth(3).inner_text()
+    assert "En iyi 5" in rows.nth(0).inner_text() and "XU030.IS" in rows.nth(3).inner_text()  # G-1170: listenin kendi endeksi
     summary = app.page.inner_text("#faktor-ozet")
     assert "En iyi N kazandı" in summary and "Şans olasılığı" in summary
     assert "Son dengeleme" in app.page.inner_text("#faktor-secilenler")
