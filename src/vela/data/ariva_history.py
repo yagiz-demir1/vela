@@ -1,6 +1,6 @@
-"""Alman şirketlerinin uzun yıllık mali geçmişi (G-997, Yağız 23.12: "DAX'a odaklanalım").
+"""Alman, İngiliz ve Japon şirketlerinin uzun yıllık mali geçmişi (G-997, Yağız 23.12: "DAX'a odaklanalım"; G-998).
 
-Yahoo sadece son 4–5 yılı verir; DAX'ta F/K, PD/DD, ROE gibi kurallar bu yüzden ancak son yıllarda denenebiliyordu.
+Yahoo sadece son 4–5 yılı verir; F/K, PD/DD, ROE gibi kurallar bu yüzden ancak son yıllarda denenebiliyordu.
 Kaynak: ariva.de'nin açık "Bilanz/GuV" ve "Kennzahlen" sayfaları (veri sağlayıcısı Leeway); yıllık rakamlar şirkete göre
 1996–2005'ten başlar. Gece işi (`finansal_gece --piyasa diger`) her şirketi bir kez, istekler arası `PAUSE` sn
 bekleyerek okur; yeni yıllar Yahoo'dan birikir. Program bu sayfalara gitmez.
@@ -13,6 +13,9 @@ bekleyerek okur; yeni yıllar Yahoo'dan birikir. Program bu sayfalara gitmez.
   Lufthansa'da sayfanın sayısı bedelli artırım yüzünden 2021 öncesinde gerçeğin iki katıdır. Boş yıllarda F/K ve PD/DD
   hesaplanmaz; kârlılık ve büyüme oranları etkilenmez.
 - Borç kalemi sayfada yoktur (`debt_unknown`): eski yıllarda FD/FAVÖK, borç/özkaynak ve Piotroski boştur.
+- Raporu borsa fiyatından başka para biriminde olan şirkette (ör. Shell: dolar, peni) pay sayısı alınmaz: program orada
+  F/K ve PD/DD'yi zaten hesaplamaz. Sayfa, rapor para biriminin değiştiği yılı işaretlemez (bütün rakamlarda "GBX" yazar);
+  o şirketlerde ancak listedeki `first_year`dan sonrası alınır.
 - Çeyrekler alınmaz: üçüncü çeyrekler bazı yıllarda dokuz aylık toplamdır.
 - Açıklanma günü bilinmez: dönem sonundan 120 gün sonrası sayılır (`fundamentals_pit.GUESS_DAYS`).
 
@@ -23,6 +26,7 @@ değeri o kadar düşük çıkar; sayfanın piyasa değeri aynı fiyattan hesapl
 
 from __future__ import annotations
 
+import csv
 import html
 import re
 import time
@@ -30,13 +34,16 @@ import urllib.request
 from calendar import monthrange
 from collections.abc import Callable, Iterable
 from datetime import date, timedelta
-from typing import Any
+from functools import cache
+from pathlib import Path
+from typing import Any, NamedTuple
 
 import pandas as pd
 
 from vela.data import fundamentals_pit
+from vela.data.symbols import get_symbol
 
-VERSION = 1  # okuma kuralı değişince artırılır: şirketler yeniden okunur
+VERSION = 2  # okuma kuralı değişince artırılır: şirketler yeniden okunur
 KEY = "alman_gecmisi"  # şirketin kaydında: okunan sürüm; dönem kaydında: bu modülün eklediği yıl
 SITE = "https://www.ariva.de/aktien/{page}/{part}"
 PARTS = ("kennzahlen/fundamentale-kennzahlen", "unternehmen/bilanz-guv")
@@ -67,103 +74,20 @@ MONTHS = {name: number for number, name in enumerate(
     ("Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November",
      "Dezember"), start=1)}
 
-# Sembol → sayfa adı. Linde plc yok: 2018'den önceki yıllar Praxair'indir, fiyat geçmişi de o tarihte başlar.
-# RTL ve Ströer'in sayfası bulunamadı.
-PAGES = {
-    "8TRA.DE": "traton-se-aktie",
-    "ADS.DE": "adidas-aktie",
-    "AG1.DE": "auto1-group-se-aktie",
-    "AIR.DE": "airbus-group-aktie",
-    "AIXA.DE": "aixtron-se-aktie",
-    "ALV.DE": "allianz-se-aktie",
-    "AMV0.DE": "aumovio-se-aktie",
-    "AT1.DE": "aroundtown-sa-aktie",
-    "BAS.DE": "basf-se-aktie",
-    "BAYN.DE": "bayer-ag-aktie",
-    "BC8.DE": "bechtle-ag-aktie",
-    "BEI.DE": "beiersdorf-ag-aktie",
-    "BMW.DE": "bmw-ag-st-aktie",
-    "BNR.DE": "brenntag-se-aktie",
-    "CBK.DE": "commerzbank-ag-aktie",
-    "CON.DE": "continental-aktie",
-    "DB1.DE": "deutsche-boerse-ag-aktie",
-    "DBK.DE": "deutsche-bank-aktie",
-    "DEZ.DE": "deutz-ag-aktie",
-    "DHER.DE": "delivery-hero-se-aktie",
-    "DHL.DE": "dhl-ag-aktie",
-    "DTE.DE": "deutsche-telekom-ag-aktie",
-    "DTG.DE": "daimler-truck-holding-ag-aktie",
-    "DWNI.DE": "deutsche-wohnen-se-aktie",
-    "DWS.DE": "dws-group-gmbh-co-kgaa-aktie",
-    "ELG.DE": "elmos-semiconductor-se-aktie",
-    "ENR.DE": "siemens-energy-ag-aktie",
-    "EOAN.DE": "e-on-se-aktie",
-    "EVD.DE": "cts-eventim-kgaa-aktie",
-    "EVK.DE": "evonik-industries-ag-aktie",
-    "FME.DE": "fresenius-medical-care-ag-aktie",
-    "FNTN.DE": "freenet-ag-aktie",
-    "FPE3.DE": "fuchs-se-vz-aktie",
-    "FRA.DE": "fraport-ag-aktie",
-    "FRE.DE": "fresenius-se-co-kgaa-aktie",
-    "FTK.DE": "flatexdegiro-se-aktie",
-    "G1A.DE": "gea-group-ag-aktie",
-    "G24.DE": "scout24-se-aktie",
-    "GBF.DE": "bilfinger-se-aktie",
-    "HAG.DE": "hensoldt-ag-aktie",
-    "HEI.DE": "heidelberg-materials-ag-aktie",
-    "HEN3.DE": "henkel-ag-co-kgaa-vz-aktie",
-    "HFG.DE": "hellofresh-se-aktie",
-    "HLE.DE": "hella-gmbh-co-kgaa-aktie",
-    "HNR1.DE": "hannover-rueck-se-aktie",
-    "HOT.DE": "hochtief-ag-aktie",
-    "IFX.DE": "infineon-ag-aktie",
-    "IOS.DE": "ionos-group-se-aktie",
-    "JEN.DE": "jenoptik-ag-aktie",
-    "KBX.DE": "knorr-bremse-ag-aktie",
-    "KGX.DE": "kion-group-ag-aktie",
-    "KRN.DE": "krones-ag-aktie",
-    "LEG.DE": "leg-immobilien-se-aktie",
-    "LHA.DE": "lufthansa-ag-aktie",
-    "LXS.DE": "lanxess-ag-aktie",
-    "MBG.DE": "mercedes-benz-group-ag-aktie",
-    "MLP.DE": "mlp-se-aktie",
-    "MRK.DE": "merck-kgaa-aktie",
-    "MTX.DE": "mtu-aero-engines-ag-aktie",
-    "MUV2.DE": "muenchner-rueckversicherungs-ag-aktie",
-    "NDA.DE": "aurubis-ag-aktie",
-    "NDX1.DE": "nordex-se-aktie",
-    "NEM.DE": "nemetschek-se-aktie",
-    "P911.DE": "porsche-ag-vz-aktie",
-    "PAH3.DE": "porsche-automobil-holding-se-vz-aktie",
-    "PSM.DE": "prosiebensat-1-media-se-aktie",
-    "PUM.DE": "puma-se-aktie",
-    "QIA.DE": "qiagen-nv-aktie",
-    "R3NK.DE": "renk-group-ag-aktie",
-    "RAA.DE": "rational-ag-aktie",
-    "RHM.DE": "rheinmetall-aktie",
-    "RWE.DE": "rwe-ag-aktie",
-    "SAP.DE": "sap-se-aktie",
-    "SDF.DE": "k-s-ag-aktie",
-    "SHA0.DE": "schaeffler-ag-aktie",
-    "SHL.DE": "siemens-healthineers-aktie",
-    "SIE.DE": "siemens-aktie",
-    "SMHN.DE": "suss-microtec-se-aktie",
-    "SRT3.DE": "sartorius-ag-vz-aktie",
-    "SY1.DE": "symrise-ag-aktie",
-    "SZG.DE": "salzgitter-ag-aktie",
-    "TEG.DE": "tag-immobilien-ag-aktie",
-    "TKA.DE": "thyssenkrupp-ag-aktie",
-    "TKMS.DE": "tkms-ag-co-kgaa-aktie",
-    "TLX.DE": "talanx-se-aktie",
-    "TUI1.DE": "tui-ag-aktie",
-    "UTDI.DE": "united-internet-ag-aktie",
-    "VNA.DE": "vonovia-se-aktie",
-    "VOW.DE": "volkswagen-ag-st-aktie",
-    "VOW3.DE": "volkswagen-ag-vz-aktie",
-    "WAF.DE": "siltronic-ag-aktie",
-    "WCH.DE": "wacker-chemie-ag-aktie",
-    "ZAL.DE": "zalando-se-aktie",
-}
+PAGES_FILE = Path(__file__).resolve().parents[3] / "veri" / "ariva_sayfalari.csv"
+
+
+class Page(NamedTuple):
+    name: str
+    first_year: int  # daha eski yıllar alınmaz: şirket o zaman başka para biriminde raporluyordu; 0: sınır yok
+
+
+@cache
+def pages() -> dict[str, Page]:
+    """Sembol → sayfa (sadece gece işi kullanır; dosya programın paketinde yoktur)."""
+    with PAGES_FILE.open(encoding="utf-8", newline="") as file:
+        return {row["symbol"]: Page(row["page"], int(row["first_year"] or 0)) for row in csv.DictReader(file)}
+
 
 Fetch = Callable[[str], str]
 
@@ -196,7 +120,7 @@ def _rows(page: str) -> Iterable[list[str]]:
 
 
 def _millions(text: str) -> float | None:
-    found = re.fullmatch(r"(-?\d[\d.]*(?:,\d+)?)\s*[^\d\s%]?", text)
+    found = re.fullmatch(r"(-?\d[\d.]*(?:,\d+)?)\s*[^\d\s%]{0,3}", text)  # birim: "€", "¥", "GBX"
     return float(found[1].replace(".", "").replace(",", ".")) * 1e6 if found else None
 
 
@@ -253,6 +177,17 @@ def checked_shares(history: dict[str, dict[str, float]], raw_close: pd.Series,
     return result
 
 
+def joined(history: dict[str, dict[str, float]], found: dict[str, dict[str, float]]) -> dict[str, dict[str, float]]:
+    """İki sayfanın kalemleri yıla göre birleşir. Mali yılı değişmiş şirkette "Bilanz" sayfası ilk yılın ayını, "Kennzahlen"
+    (`history`) bugünküyü yazar; bugünkü geçerlidir. Değişiklikten önceki yıllar böylece geç bilinmiş sayılır; ay geriye
+    gittiyse (ör. Aralık → Haziran) erken bilinmiş olurdu: o şirketin eski yılları listede `first_year` ile kesilir."""
+    ends = {end[:4]: end for end in history}
+    result = {end: dict(values) for end, values in history.items()}
+    for end, values in found.items():
+        result.setdefault(ends.get(end[:4], end), {}).update(values)
+    return result
+
+
 def _full_annuals(records: list[dict]) -> list[dict]:
     """Net kârı olan yıllar. Yahoo'nun en eski yılında bazen tek kalem vardır (Fraport 2021: sadece birikmiş kâr);
     öyle yılın boş kalemlerini sayfa doldurur."""
@@ -277,7 +212,7 @@ def older_records(history: dict[str, dict[str, float]], records: list[dict],
 
 
 def missing(symbol: str, item: dict[str, Any]) -> bool:
-    return symbol in PAGES and item.get(KEY) != VERSION
+    return symbol in pages() and item.get(KEY) != VERSION
 
 
 def extend(symbol: str, item: dict[str, Any], get: Fetch = _get, market: Callable[[str], tuple] = _market,
@@ -288,13 +223,19 @@ def extend(symbol: str, item: dict[str, Any], get: Fetch = _get, market: Callabl
     records = [r for r in item["records"] if KEY not in r]  # eski sürümün eklediği yıllar yeniden kurulur
     if len(_full_annuals(records)) < MIN_COMMON:  # denetlenemez: işaretlenmez, sonra yeniden denenir
         raise ValueError(f"Yahoo'da karşılaştıracak {MIN_COMMON} yıl yok")
+    page = pages()[symbol]
     history: dict[str, dict[str, float]] = {}
     for part in PARTS:
         wait(PAUSE)
-        found = parse(get(SITE.format(page=PAGES[symbol], part=part)))
+        found = parse(get(SITE.format(page=page.name, part=part)))
         if not found:
             raise ValueError(f"{part}: sayfada yıllık tablo bulunamadı")
-        for end, values in found.items():
-            history.setdefault(end, {}).update(values)
-    older = older_records(history, records, checked_shares(history, *market(symbol)))
+        history = joined(history, found)
+    history = {end: values for end, values in history.items() if int(end[:4]) >= page.first_year}
+    scale = fundamentals_pit.price_scale(symbol, item.get("currency"), get_symbol(symbol)["currency"])
+    shares: dict[str, float] = {}
+    if scale is not None:  # rapor ve borsa para birimi farklıysa fiyat oranları zaten hesaplanmaz
+        closes, splits = market(symbol)
+        shares = checked_shares(history, closes * scale, splits)
+    older = older_records(history, records, shares)
     return {**item, "records": fundamentals_pit.merge_records(records, older), KEY: VERSION}

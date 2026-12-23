@@ -20,7 +20,7 @@ G-622 (Yağız 12.12, veri paketi 3. parça): aynı iş `--piyasa abd` (NYSE/NAS
 (`fundamentals_pit._default_source`). Çıktı `finansal-<piyasa>.json.gz` + içerik listesi `finansal-<piyasa>-icerik.json`
 (sha256); iş akışı ikisini `veri-paketi` sürümüne yükler, program fiyat paketiyle birlikte indirir (`pack_sync`).
 
-G-997: `diger` işinde Alman şirketlerine Yahoo'dan önceki yıllar bir kez eklenir (`german_history`).
+G-997: `diger` işinde Alman şirketlerine Yahoo'dan önceki yıllar bir kez eklenir (`ariva_history`).
 
 Program (G-374, `prepared`): BIST hissesinde önce bu dosyaya bakar. Salt okunur anahtar (`VELA_VERI_ANAHTARI`,
 haber arşiviyle aynı) varsa dosya en çok `PREPARED_HOURS` saatte bir indirilir (hata olursa `RETRY_MINUTES` dakika
@@ -46,7 +46,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from vela.data import fundamentals, fundamentals_pit, german_history
+from vela.data import fundamentals, fundamentals_pit, ariva_history
 from vela.data.atomic import atomic_write_text, atomic_write_with
 from vela.data.filenames import safe_stem
 
@@ -167,7 +167,7 @@ def run(path: str | Path, symbols: Iterable[str], *, source: Source | None = Non
     symbols = list(dict.fromkeys(symbols))
     data = read(path)
     stored = {s: v for s, v in data["symbols"].items() if s in symbols}  # listeden çıkan sembol dosyadan da çıkar
-    due = _order(symbols, stored, now, german_history.missing) if extend else _order(symbols, stored, now)
+    due = _order(symbols, stored, now, ariva_history.missing) if extend else _order(symbols, stored, now)
     stop_at = clock() + minutes * 60
     done, failed, short = [], [], []
     with tempfile.TemporaryDirectory() as work:
@@ -198,8 +198,8 @@ def run(path: str | Path, symbols: Iterable[str], *, source: Source | None = Non
             # testler 18.12.2026'dan beri "yeni güncellenmiş" sanıp sembolü atlıyordu (G-800).
             result = {**result, "updated": now.isoformat(timespec="seconds")}
             if extend:
-                if german_history.KEY in stored.get(symbol, {}):  # `load` kaydı baştan kurar, işaret taşınır
-                    result[german_history.KEY] = stored[symbol][german_history.KEY]
+                if ariva_history.KEY in stored.get(symbol, {}):  # `load` kaydı baştan kurar, işaret taşınır
+                    result[ariva_history.KEY] = stored[symbol][ariva_history.KEY]
                 try:
                     result = extend(symbol, result)
                 except Exception as exc:  # noqa: BLE001 (ikinci kaynağın hatası Yahoo'nun kaydını düşürmez)
@@ -294,7 +294,7 @@ def main(argv: list[str] | None = None) -> int:
         summary = run(path, bist_stocks(load_symbols(), read(path)["symbols"]), minutes=args.dakika)
     else:
         summary = run(path, market_stocks(load_symbols(), args.piyasa), source=pit_source(), minutes=args.dakika,
-                      expected_source=None, extend=german_history.extend if args.piyasa == "diger" else None)
+                      expected_source=None, extend=ariva_history.extend if args.piyasa == "diger" else None)
         write_manifest(path, args.piyasa, datetime.now())
     print(report(summary, read(path), args.piyasa))
     return exit_code(summary)
