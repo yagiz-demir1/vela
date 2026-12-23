@@ -21,6 +21,8 @@ from vela.data.turn import out_of_turn
 REQUIRED_COLUMNS = ["open", "high", "low", "close", "volume"]
 UNFINISHED = "bitmemis_gun"  # tablonun `attrs`ında kapanışı kesinleşmemiş günler (virgülle); depo dosyasında da durur (G-1061)
 UNFINISHED_DAYS = 5  # bu kadar takvim günü sonra sorulduğunda da gelmeyen gün tablodan çıkar (ör. tatile yazılmış yarım mum)
+GAP_DAYS = 30  # önbellekteki son günden geriye bu kadar takvim günü içindeki eksik hafta içi günler yeniden istenir (G-1197)
+SCALE_DAYS = 5  # son kesin gün kaynakta boşsa ölçek için istenen son günler
 UNFINISHED_RETRY = timedelta(hours=1)  # bitmemiş gün en erken bu kadar sonra yeniden istenir (G-1061)
 RAW_CLOSE = "raw_close"  # düzeltilmemiş kapanış (11.12); kaynak vermezse boş
 
@@ -420,6 +422,25 @@ def _same_scale(cached: pd.DataFrame, fresh: pd.DataFrame, day: pd.Timestamp) ->
     return math.isclose(old, new, rel_tol=_SCALE_RTOL, abs_tol=0.0)
 
 
+def _tail_start(settled: pd.DatetimeIndex) -> pd.Timestamp:
+    """Yeni günler hangi günden başlayarak istenir: son kesin gün; son `GAP_DAYS` günde eksik hafta içi gün varsa
+    ilk eksikten önceki gün (G-1197).
+
+    Yahoo biten günü saatlerce boş verebilir; ertesi gün gelince istek ondan sonra başlar ve boş gün hiç dolmazdı.
+    Tatil de eksik görünür: istek sayısı artmaz, aynı istek birkaç hafta geriden başlar.
+    """
+    last = settled[-1]
+    recent = settled[settled >= last - pd.Timedelta(days=GAP_DAYS)]
+    missing = pd.bdate_range(recent[0], last).difference(recent.normalize())
+    return recent[recent < missing[0]][-1] if len(missing) else last
+
+
+def _common_day(settled: pd.DatetimeIndex, fresh: pd.DataFrame) -> pd.Timestamp | None:
+    """Ölçek karşılaştırmasının günü: önbellekte ve yeni parçada bulunan son kesin gün."""
+    common = settled.intersection(fresh.index)
+    return common[-1] if len(common) else None
+
+
 def _open_days(ticker: str, data: pd.DataFrame, now: datetime) -> list[pd.Timestamp]:
     """Yeni inen tablonun son geçerli günü `now` anında bitmemişse o gün."""
     valid = _valid_days(data)
@@ -561,17 +582,23 @@ def load_prices(
             rescaled = len(valid) > 0 and not head.empty and not _same_scale(cached, head, valid[0])
             parts.insert(0, head)
         if req_end > cov_end and not rescaled:
-            # Önbellekteki son geçerli günden başlanır: o gün ölçek kontrolü için tekrar indirilir.
-            tail_start = settled[-1] if len(settled) else valid[-1] if len(valid) else cov_end
+            # Önbellekteki son geçerli günden (yakında eksik gün varsa ondan öncekinden) başlanır: o gün ölçek kontrolü
+            # için tekrar indirilir.
+            tail_start = _tail_start(settled) if len(settled) else valid[-1] if len(valid) else cov_end
             try:
                 tail = ask(tail_start.strftime("%Y-%m-%d"), end)
+                if len(settled) > 1 and not tail.empty and _common_day(settled, tail) is None:
+                    # G-1197: kaynak son kesin günü şu an boş veriyor; ölçek daha eski bir günle karşılaştırılır.
+                    tail = ask(settled[-SCALE_DAYS:][0].strftime("%Y-%m-%d"), end)
             except Exception:
                 if not only_retry:
                     raise
                 tail = None
             if tail is not None:
                 asked = now
-                rescaled = len(settled) > 0 and not tail.empty and not _same_scale(cached, tail, settled[-1])
+                if len(settled) and not tail.empty:
+                    day = _common_day(settled, tail)
+                    rescaled = day is None or not _same_scale(cached, tail, day)
                 parts.append(tail)
         new_start, new_end = min(req_start, cov_start), max(req_end, coverage[1])
 
