@@ -22,7 +22,7 @@ import pandas as pd
 from fastapi import FastAPI, Query
 
 from vela.data.symbols import display_name
-from vela.forward.journal import forward_equity
+from vela.forward.journal import final_rows, forward_equity
 from vela.metrics import finite_or_none
 from vela.data.atomic import atomic_write_text
 
@@ -61,7 +61,8 @@ def summarize(path: Path) -> dict:
     empty = {"available": False, "first": None, "last": None, "days": 0, "strategies": [], "rows": []}
     if not path.is_file() or path.stat().st_size == 0:
         return empty
-    journal = pd.read_csv(path, dtype={"params": str})
+    written = pd.read_csv(path, dtype={"params": str})
+    journal = final_rows(written)
     if journal.empty:
         return empty
     equity = forward_equity(path)
@@ -81,12 +82,15 @@ def summarize(path: Path) -> dict:
             "strat_return": finite_or_none(last_equity.at[key, "strat_equity"] - 1),
             "bench_return": finite_or_none(last_equity.at[key, "bench_equity"] - 1),
         })
-    last_day = journal["asof"].max()
     strategies = []
     for strategy, group in equity.groupby("strategy", sort=False):
-        curve = group.groupby("asof")[["strat_equity", "bench_equity"]].mean().sort_index()
+        # Son gün her varlık için yazılmamış olabilir (piyasası o an açık olan sonraki çalışmada yazılır, G-1069):
+        # eksik varlık son bilinen değeriyle sayılır, yoksa eğrinin son noktası başka bir sepetin ortalaması olurdu.
+        wide = {name: group.pivot_table(index="asof", columns=keys, values=name).sort_index().ffill()
+                for name in ("strat_equity", "bench_equity")}
+        curve = pd.DataFrame({name: table.mean(axis=1) for name, table in wide.items()})
         own = [row for row in rows if row["strategy"] == strategy]
-        current = [row for row in own if row["asof"] == str(last_day)[:10]]
+        current = own  # her varlığın kendi son kaydı
         strategies.append({
             "strategy": strategy, "title": TITLES.get(strategy, strategy), "count": len(own),
             "in_position": sum(1 for row in current if row["position"]),
@@ -97,6 +101,7 @@ def summarize(path: Path) -> dict:
         })
     days = sorted(journal["asof"].astype(str).str[:10].unique())
     return {"available": True, "first": days[0], "last": days[-1], "days": len(days),
+            "early": len(written) - len(journal),  # kapanıştan önce yazıldığı için sayılmayan satır
             "strategies": strategies, "rows": rows}
 
 
