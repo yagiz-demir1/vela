@@ -271,16 +271,28 @@ def row_id(source: str, url: str) -> str:
     return hashlib.sha1(f"{source}|{url}".encode("utf-8")).hexdigest()[:16]
 
 
+RETIMED = frozenset({"sec_edgar"})  # G-1053: yayın zamanı yeniden okununca düzeltilen kaynaklar (kaynağın kendi kaydı)
+
+
+def retimed(row: dict, published: str) -> dict:
+    """`RETIMED` kaynağın satırı yeni yayın zamanıyla (kopya); zaman boşsa, aynıysa ya da başka kaynaksa satırın kendisi."""
+    if row.get("source") in RETIMED and published and published != row.get("published_utc"):
+        return {**row, "published_utc": published}
+    return row
+
+
 def merge(old: list[dict], new: Iterable[dict], *, now: str) -> list[dict]:
-    """Eski satırlar aynen; daha önce görülmemiş (kaynak, bağlantı) çiftleri sona eklenir. Satırda `key` varsa
-    bağlantı yerine o kullanılır (bütün satırları aynı bağlantıya giden kaynak)."""
+    """Eski satırlar aynen (tek istisna: `RETIMED` kaynağın düzelen yayın zamanı); daha önce görülmemiş (kaynak,
+    bağlantı) çiftleri sona eklenir. Satırda `key` varsa bağlantı yerine o kullanılır (bütün satırları aynı bağlantıya
+    giden kaynak)."""
     rows = list(old)
-    seen = {row["id"] for row in rows}
+    seen = {row["id"]: index for index, row in enumerate(rows)}
     for item in new:
         key = row_id(item["source"], item.get("key") or item["url"])
         if key in seen:
+            rows[seen[key]] = retimed(rows[seen[key]], item.get("published_utc", ""))
             continue
-        seen.add(key)
+        seen[key] = len(rows)
         rows.append({"id": key, "source": item["source"], "title": item["title"], "url": item["url"],
                      "published_utc": item.get("published_utc", ""), "first_seen_utc": now})
     return rows
@@ -338,7 +350,7 @@ def run(path: str | Path, *, fetch: Fetch | None = None, now: str | None = None,
             continue
         found.extend({"source": code, **item} for item in items)
     rows = merge(old, found, now=now)
-    if len(rows) != len(old) or not Path(path).is_file():
+    if rows != old or not Path(path).is_file():
         save(rows, path)
     return {"time": now, "new": len(rows) - len(old), "total": len(rows), "items": counts, "failed": failed,
             "sources": len(codes), "health": source_health(rows, now=now, sources=codes)}

@@ -6953,3 +6953,17 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Dokunulacak dosyalar:** `src/vela/web/static/css/app.css`, `tests/tarayici/test_gecisler.py`
 
 **Kapsam dışı:** Yerleşim, buton adları, grafik ve çizimler.
+
+## [x] G-1053: SEC başlık saatleri doğru olsun, eski kayıtlar dahil (Yağız 23.12)
+
+**Hedef:** SEC bildiriminin zamanı kaynağın verdiği UTC zamanıdır (New York saati sayılmaz); yanlış yazılmış satır yeniden okununca düzelir, bu bilgisayara da arşivden gelir.
+
+**Bitme şartı (test):** `tests/test_sec_edgar.py`, `tests/test_news.py`, `tests/test_news_sync.py`.
+
+**Kapsam dışı:** başka kaynakların satırları; `vela-veri` iş akışı.
+
+## [x] G-1054: Tür süzgeci İngilizce ve Almancada tam çevrilsin (Yağız 23.12)
+
+**Hedef:** Haber arşivi tür listesinde parantezli adlar ("Elendi (spor, …)") yarım kalmaz.
+
+**Bitme şartı (test):** `tests/tarayici/test_basliklar.py::test_archive_type_list_is_fully_translated_in_english`.

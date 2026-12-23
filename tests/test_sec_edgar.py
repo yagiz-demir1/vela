@@ -48,8 +48,8 @@ def test_reads_recent_material_filings_of_followed_companies():
     assert titles == ["AAPL 8-K: Faaliyet sonuçları (2.02); Mali tablolar ve ekler (9.01)",
                       "AAPL 10-Q: Çeyrek raporu", "ASML 6-K: Yabancı şirket duyurusu"]
     assert items[0]["url"] == "https://www.sec.gov/Archives/edgar/data/320193/000032019326000101/aapl-8k.htm"
-    # SEC'in kabul zamanı New York saatidir (sondaki Z'ye rağmen): 16:30 EST = 21:30 UTC
-    assert items[0]["published_utc"] == "2026-11-28T21:30:05Z"
+    # G-1053: SEC'in kabul zamanı gerçekten UTC'dir (sondaki "Z"): New York saati sayılınca başlık 4–5 saat ileri kayıyordu
+    assert items[0]["published_utc"] == "2026-11-28T16:30:05Z"
     assert set(items[0]) == {"title", "url", "published_utc"}  # metin yok
     assert sum(url == sec_edgar.TICKERS_URL for url in calls) == 1  # şirket listesi bir kez
     assert not any("YOKBOYLE" in url for url in calls)  # SEC'te karşılığı olmayan sembol sorulmaz

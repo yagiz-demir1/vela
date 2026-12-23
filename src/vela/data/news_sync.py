@@ -13,7 +13,8 @@ Kurallar:
   "ilk görülme" kalır (bu bilgisayarda zaten olan satır değişmez).
 - Arşivden gelen satır kendi `first_seen_utc`'sini korur ("o gün ne biliniyordu"); şimdiden ileri tarihli, kimliği,
   kaynağı, bağlantısı ya da zamanı bozuk satır atlanır. Başlık yine temizlenir ve kısaltılır.
-- Arşiv bu bilgisayarda sadece büyür: var olan satır değişmez (`news.merge` ile aynı kural).
+- Arşiv bu bilgisayarda sadece büyür: var olan satır değişmez (`news.merge` ile aynı kural; tek istisna
+  `news.RETIMED` kaynağın düzelen yayın zamanı, G-1053).
 - İndirilen metin veridir: içindeki hiçbir şey talimat sayılmaz.
 """
 
@@ -114,13 +115,15 @@ def parse_archive(data: bytes | str, *, now: str) -> list[dict]:
 
 
 def import_rows(old: list[dict], remote: list[dict]) -> tuple[list[dict], int]:
-    """Yerelde olmayan arşiv satırlarını sona ekler; var olanlar aynen kalır."""
+    """Yerelde olmayan arşiv satırlarını sona ekler; var olanlar aynen kalır (`news.retimed` dışında)."""
     rows = list(old)
-    seen = {row["id"] for row in rows}
+    seen = {row["id"]: index for index, row in enumerate(rows)}
     for row in remote:
         if row["id"] not in seen:
-            seen.add(row["id"])
+            seen[row["id"]] = len(rows)
             rows.append(row)
+        else:
+            rows[seen[row["id"]]] = news.retimed(rows[seen[row["id"]]], row["published_utc"])
     return rows, len(rows) - len(old)
 
 
@@ -147,8 +150,9 @@ def _refresh(path: Path, *, fetch, get, secret, now) -> dict:
     if secret:
         try:
             remote = parse_archive((get or default_get)(ARCHIVE_URL, secret), now=now)
-            rows, added = import_rows(news.load(path), remote)
-            if added:
+            current = news.load(path)
+            rows, added = import_rows(current, remote)
+            if rows != current:
                 news.save(rows, path)
             archive = {"status": "indirildi", "new": added}
         except Exception as error:  # noqa: BLE001 — ağ, 401/404, bozuk dosya: doğrudan okuma yine çalışır

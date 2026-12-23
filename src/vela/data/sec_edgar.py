@@ -7,8 +7,8 @@ Haber arşivine (`data/news.py`) `sec_edgar` kaynağı olarak girer (tür: `sirk
   sembol → CIK eşlenir; karşılığı olmayan sembol sorulmaz.
 - SEC kuralları: istekte ad ve iletişim e-postası olan User-Agent (`VELA_SEC_KULLANICI` ortam değişkeni; yoksa istek
   atılmaz) ve saniyede en çok 10 istek (burada 5).
-- Zaman: SEC'in `acceptanceDateTime` alanı sonunda "Z" olsa da New York saatidir (kapanıştan sonra verilen bildirimler
-  18:00 civarında görünür). New York saati sayılır: yanlışsa zaman ileri kayar, geriye değil (geleceğe bakmaz).
+- Zaman: SEC'in `acceptanceDateTime` alanı UTC'dir (sonundaki "Z"). G-1053'e kadar New York saati sayılıyordu ve
+  başlıklar 4–5 saat ileride görünüyordu; eski satırlar yeniden okununca düzelir (`news.RETIMED`).
 - Sadece son `LOOKBACK_DAYS` gün alınır (arşiv zaten tekrarı atar). Şirketlerin yarısı ya da fazlası okunamazsa hata.
 """
 
@@ -90,13 +90,13 @@ def us_tickers(symbols: pd.DataFrame) -> list[str]:
 
 
 def accepted_utc(value: str) -> str:
-    """'2026-11-28T16:30:05.000Z' (New York saati) → '2026-11-28T21:30:05Z'; okunamazsa boş."""
+    """'2026-11-28T16:30:05.000Z' (UTC) → '2026-11-28T16:30:05Z'; okunamazsa boş."""
     try:
-        clock = pd.Timestamp(str(value).rstrip("Z")).tz_localize(None)
-        moment = clock.tz_localize("America/New_York", ambiguous=True, nonexistent="shift_forward")
+        moment = pd.Timestamp(str(value))
+        moment = moment.tz_localize("UTC") if moment.tzinfo is None else moment.tz_convert("UTC")
+        return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
     except (ValueError, TypeError):
         return ""
-    return moment.tz_convert("UTC").strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def title(ticker: str, form: str, items: str) -> str:
