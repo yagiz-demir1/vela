@@ -436,8 +436,7 @@ def _apply_kind(kind: str, group: list[RemoteRecord], known: dict[str, list], ap
             digest = None if record.deleted else _digest(value)
             local = _digest(data[key]) if key in data else None
             if store.confirm and local != digest:
-                deleted_here = old_digest is not None and local is None and not lost
-                if digest not in (None, old_digest) and not deleted_here:
+                if digest not in (None, old_digest):  # buradaki silinmiş olsa da sorulur: gelen kod görülmeden gitmesin
                     if accepted != (kind, key):
                         waiting.append(record)
                         continue

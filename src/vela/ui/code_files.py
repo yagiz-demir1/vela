@@ -7,18 +7,25 @@ from typing import Any
 from vela.data.atomic import atomic_write_text
 
 MAX_CODE = 50_000
-FILE_NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
+FILE_NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}\Z")  # \Z: sondaki satır sonu da kabul edilmez
 
 
 def read_folder(folder: Path) -> dict[str, Any] | None:
-    """Klasördeki kodlar; klasör yoksa None. Okunamayan dosya varsa ValueError (silinmiş sanılmasın)."""
+    """Klasördeki kodlar; klasör yoksa None. Kilitli dosya varsa ValueError (silinmiş sanılmasın).
+    UTF-8 olmayan dosyayı program da açamaz: atlanır, öbürlerinin eşitlenmesini durdurmaz."""
     if not folder.is_dir():
         return None
-    try:
-        return {path.stem: {"kod": path.read_text(encoding="utf-8")}
-                for path in sorted(folder.glob("*.py")) if FILE_NAME.match(path.stem)}
-    except (OSError, UnicodeDecodeError) as exc:
-        raise ValueError(f"Klasördeki bir dosya okunamadı: {folder.name}") from exc
+    records = {}
+    for path in sorted(folder.glob("*.py")):
+        if not FILE_NAME.match(path.stem):
+            continue
+        try:
+            records[path.stem] = {"kod": path.read_text(encoding="utf-8")}
+        except UnicodeDecodeError:
+            continue
+        except OSError as exc:
+            raise ValueError(f"Dosya okunamadı: {path.name}") from exc
+    return records
 
 
 def write_folder(folder: Path, records: dict[str, Any]) -> None:
@@ -27,7 +34,10 @@ def write_folder(folder: Path, records: dict[str, Any]) -> None:
     for name, value in records.items():
         if before.get(name) != value:
             folder.mkdir(parents=True, exist_ok=True)
-            atomic_write_text(folder / f"{name}.py", value["kod"], newline="")
+            path = folder / f"{name}.py"
+            if name not in before and path.exists():  # okunamayan dosya: üzerine yazılmaz, yanında saklanır
+                path.replace(path.with_suffix(".py.bozuk"))
+            atomic_write_text(path, value["kod"], newline="")
     for name in before.keys() - records.keys():
         (folder / f"{name}.py").unlink(missing_ok=True)
 

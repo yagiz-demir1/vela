@@ -50,7 +50,7 @@ import { setupCausalPage } from './causal.js';
 import { setupCalendarPage } from './calendar.js';
 import { setupNewsPage } from './news.js';
 import { setupNewsArchivePage } from './news-archive.js';
-import { setupCustomIndicatorEditor } from './custom-indicators.js';
+import { setupCustomIndicatorEditor, refreshEditor } from './custom-indicators.js';
 import { setupSettings, versionText } from './settings.js';
 import { setupGuide } from './guide.js';
 import { setupErrorReporting } from './error-report.js';
@@ -116,7 +116,11 @@ const drawings = setupDrawings({
 function showArrived(items) {
   if (items.some(([kind]) => kind === 'liste')) reloadUserLists();
   if (items.some(([kind]) => kind === 'alarm')) reloadAlarms();
-  if (items.some(([kind]) => kind === 'gosterge')) reloadIndicatorDefs();
+  const codes = items.filter(([kind]) => kind === 'gosterge').map(([, key]) => key);
+  if (codes.length) {
+    reloadIndicatorDefs({ synced: true });
+    refreshEditor(codes);
+  }
   items.filter(([kind]) => kind === 'cizim').forEach(([, key]) => drawings.reload(key));
   const settings = items.filter(([kind]) => kind === 'ayar').map(([, key]) => key);
   if (settings.length) {

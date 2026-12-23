@@ -8,6 +8,7 @@ from test_ayarlar import open_section
 from test_hesap_bolumu import EMAIL, PASSWORD, open_account, sign_in, wait_status
 
 from vela.ui.drawings import load_drawings
+from vela.ui.saved_indicators import save_indicator
 from vela.ui.watchlists import load_watchlists, save_watchlist
 
 LINE = {"id": "uzak", "type": "yatay", "color": "#2962ff", "points": [{"time": 1700000000, "price": 10.0}]}
@@ -30,6 +31,10 @@ def remote(cloud, kind, key, value, version=0):
         {"tur": kind, "anahtar": key, "deger": value, "silindi": False, "surum": version}]},
         {"apikey": KEY, "Authorization": f"Bearer {next(iter(cloud.access))}"})[1]
     assert answer["sonuc"] == "yazildi", answer
+
+
+def version_of(cloud, key):
+    return int(cloud.database.admin(f"select surum from public.kayitlar where anahtar = '{key}';").split()[-1])
 
 
 def wait_synced(app):
@@ -198,3 +203,30 @@ def test_incoming_indicator_is_shown_and_runs_only_after_it_is_added(app, cloud)
     app.page.wait_for_selector("#hesap-gelen", state="hidden")
     app.page.wait_for_function("() => document.getElementById('gosterge-listesi').innerText.includes('Kanal')")
     assert app.page.is_hidden("#gelen-kod-bildirimi") and app.problems == []
+
+
+def test_chart_selection_and_open_editor_follow_the_incoming_code(app, cloud):
+    """Kodu kalkan gösterge seçimden düşmez; yeni sürüm gelince eski parametre ve editördeki eski metin kalmaz."""
+    old = KANAL.replace('panel="fiyat"', 'panel="fiyat", parametreler={"n": 10}').replace("10)", "p.n)")
+    new = old.replace('"n"', '"uzunluk"').replace("p.n", "p.uzunluk")
+    save_indicator(old)
+    open_account(app)
+    app.page.keyboard.press("Escape")
+    app.page.click("#gostergeler")
+    app.page.click("#gosterge-menusu button[data-gosterge='ozel:kanal']")
+    app.page.click("#gostergeler")
+    app.page.click("#gosterge-yaz")
+    app.page.select_option("#gosterge-editor-kayitli", "kanal")
+    app.page.wait_for_function("() => document.getElementById('gosterge-kodu').value.includes('p.n)')")
+    app.page.click("#gosterge-editor-kapat")
+    app.page.click("#ayarlar")
+    open_section(app, "hesap")
+    sign_in(app)
+    wait_synced(app)
+    remote(cloud, "gosterge", "kanal", {"kod": new}, version=version_of(cloud, "kanal"))
+    sync_again(app)
+    app.page.click("#hesap-gelen button:has-text('Ekle')")
+    app.page.wait_for_function("() => document.getElementById('gosterge-kodu').value.includes('p.uzunluk')")
+    saved = "() => localStorage.getItem('vela.gostergeler')"
+    app.page.wait_for_function("() => document.getElementById('gosterge-listesi').innerText.includes('Kanal')")
+    assert "ozel:kanal" in app.page.evaluate(saved) and app.problems == []

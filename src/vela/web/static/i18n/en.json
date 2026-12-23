@@ -40,6 +40,7 @@
     "yeni gösterge": "new indicator",
     "değişmiş gösterge": "changed indicator",
     "Bu kod artık onay beklemiyor.": "This code is no longer waiting for approval.",
+    "Bu gösterge başka bilgisayarda değişti. Kaydedersen onun yerine buradaki kod geçer.": "This indicator changed on another computer. If you save, the code here replaces it.",
     "Gelen kod": "Incoming code",
     "Bu bilgisayardaki kod": "Code on this computer",
     "Buradakinin yerine geçer; eskisi esitleme_cakisma.jsonl dosyasında saklanır": "Replaces the one here; the old one is kept in the file esitleme_cakisma.jsonl",

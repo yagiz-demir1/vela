@@ -40,6 +40,7 @@
     "yeni gösterge": "neuer Indikator",
     "değişmiş gösterge": "geänderter Indikator",
     "Bu kod artık onay beklemiyor.": "Dieser Code wartet nicht mehr auf Freigabe.",
+    "Bu gösterge başka bilgisayarda değişti. Kaydedersen onun yerine buradaki kod geçer.": "Dieser Indikator wurde auf einem anderen Computer geändert. Wenn du speicherst, ersetzt ihn der Code hier.",
     "Gelen kod": "Angekommener Code",
     "Bu bilgisayardaki kod": "Code auf diesem Computer",
     "Buradakinin yerine geçer; eskisi esitleme_cakisma.jsonl dosyasında saklanır": "Ersetzt den hiesigen; der alte bleibt in der Datei esitleme_cakisma.jsonl",

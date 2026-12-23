@@ -115,10 +115,12 @@ function removeIndicator(id) {
 // eşitlendiği için kayıttan düşmezler; kod eklenince çizilirler.
 let absent = [];
 
+const selectionOf = (i) => ({
+  name: i.name, params: i.params, ...(i.style ? { style: i.style } : {}), ...(i.source ? { source: i.source } : {}),
+});
+
 function saveIndicators() {
-  const data = state.indicators.map((i) => ({
-    name: i.name, params: i.params, ...(i.style ? { style: i.style } : {}), ...(i.source ? { source: i.source } : {}),
-  }));
+  const data = state.indicators.map(selectionOf);
   localStorage.setItem('vela.gostergeler', JSON.stringify([...data, ...absent]));
 }
 
@@ -337,8 +339,9 @@ function renderIndicatorMenu() {
   menu.replaceChildren(write, search, ...sections, empty);
 }
 
-/** Gösterge tanımlarını yeniden okur (kendi göstergesi kaydedilince ya da silinince, 06.12). */
-export async function reloadIndicatorDefs() {
+/** Gösterge tanımlarını yeniden okur (kendi göstergesi kaydedilince ya da silinince, 06.12).
+ * `synced`: değişiklik hesaptan geldi; kodu kalkan gösterge grafikten iner ama seçimde kalır (onay bekliyor olabilir). */
+export async function reloadIndicatorDefs({ synced = false } = {}) {
   const list = await fetchIndicators().catch(() => null);
   if (!Array.isArray(list)) return;
   state.indicatorDefs = new Map(list.map((d) => [d.name, d]));
@@ -347,7 +350,12 @@ export async function reloadIndicatorDefs() {
     const def = state.indicatorDefs.get(ind.name);
     if (def) {
       ind.def = def;
+      ind.params = validateParams(def, ind.params).params || defaultParams(def);
       ind.data = null; // kod değişmiş olabilir
+    } else if (synced) {
+      ind.series.forEach((s) => { try { chart.removeSeries(s); } catch (e) {} });
+      state.indicators = state.indicators.filter((other) => other !== ind);
+      absent.push(selectionOf(ind));
     } else {
       removeIndicator(ind.id); // silindi
     }
@@ -481,7 +489,10 @@ function addSaved(items) {
       continue;
     }
     if (def.display === 'panel') {
-      if (panelCount >= 3) continue;
+      if (panelCount >= 3) {
+        if (def.custom) absent.push(item);
+        continue;
+      }
       panelCount++;
     }
     // Kayıtlı parametre geçersizse (ör. eski sürümden) varsayılana dönülür.

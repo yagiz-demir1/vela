@@ -158,7 +158,9 @@ def test_decision_about_an_older_version_does_nothing(pair):
 
 
 @pytest.mark.parametrize("key, value", [
-    ("../kacak", {"kod": code()}), ("kanal", {"kod": "import os\n" + code()}), ("kanal", {"kod": "x = 1"}),
+    ("../kacak", {"kod": code()}), ("kanal\n", {"kod": code()}), ("kanal", {"kod": "x" + ".a" * 20_000}),
+    ("kanal", {"kod": "-" * 49_000 + "1"}), ("kanal", {"kod": f'@gosterge(ad="K", seviyeler=[{"9" * 401}])\ndef k(f, g, p): return f'}),
+    ("kanal", {"kod": "import os\n" + code()}), ("kanal", {"kod": "x = 1"}),
     ("kanal", {"kod": code() + "#" * saved.MAX_CODE}), ("kanal", {"kod": 5}), ("kanal", code()), ("kanal", {"kod": code(), "b": 1})])
 def test_unacceptable_code_is_neither_written_nor_offered(key, value):
     result = apply_remote([RemoteRecord("gosterge", key, value, False, 1)])
@@ -166,11 +168,33 @@ def test_unacceptable_code_is_neither_written_nor_offered(key, value):
     assert decide("gosterge", key, 1, True) == [] and here() == {}
 
 
-def test_unreadable_file_does_not_delete_the_others():
+def test_file_in_another_encoding_does_not_stop_the_others_and_is_not_overwritten():
     saved.save_indicator(code())
-    (saved._folder() / "bozuk.py").write_bytes(b"\xff\xfe\x00")
-    assert [change.kind for change in pending_changes().changes] == []
-    assert (saved._folder() / "kanal.py").exists()
+    bad = saved._folder() / "eski.py"
+    bad.write_bytes("# ığş".encode("cp1254"))
+    assert [change.key for change in pending_changes().changes] == ["kanal"]
+    assert records.local_counts()["gosterge"] == 1
+    apply_remote([RemoteRecord("gosterge", "eski", {"kod": code(2, "Eski")}, False, 1)])
+    decide("gosterge", "eski", 1, True)
+    assert here()["eski"] == code(2, "Eski") and bad.with_suffix(".py.bozuk").read_bytes() == "# ığş".encode("cp1254")
+
+
+def test_code_deleted_here_while_a_newer_one_waits_can_still_be_added(pair):
+    one, two = pair
+    with two.active():
+        answer(two, True)
+    with one.active():
+        saved.save_indicator(code(2), overwrite=True)
+        one.sync()
+    with two.active():
+        two.sync()
+        saved.delete_indicator("kanal")
+        two.sync()
+        answer(two, True)
+        assert here() == {"kanal": code(2)}
+    with one.active():
+        one.sync()
+        assert here() == {"kanal": code(2)}
 
 
 def test_other_files_in_the_folder_are_left_alone():
