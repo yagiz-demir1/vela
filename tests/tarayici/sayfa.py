@@ -64,6 +64,7 @@ class AppPage:
             self.page.click("#sayfa-atolye")
         if self.page.get_attribute(f"#sayfa-{name}", "aria-pressed") != "true":
             self.page.click(f"#sayfa-{name}")
+        self.wait_for_entrance()
 
     def open_market(self, name: str) -> None:
         """Piyasa bakışının ('piyasa', 'gezgin', 'veri-sagligi') ya da Tarama sistemlerinin (G-930: 'tarayici',
@@ -74,6 +75,12 @@ class AppPage:
             self.page.click(group)
         if self.page.get_attribute(f"#sayfa-{name}", "aria-pressed") != "true":
             self.page.click(f"#sayfa-{name}")
+        self.wait_for_entrance()
+
+    def wait_for_entrance(self) -> None:
+        """G-1010: sayfa aşağıdan gelerek açılır; ölçüm yapmadan önce gelme animasyonu bitmiş olmalı."""
+        self.page.evaluate("""() => Promise.all(document.getAnimations()
+            .filter((a) => a.animationName?.startsWith('adi')).map((a) => a.finished.catch(() => {})))""")
 
     # 10.12 (Yağız): strateji çubuğu sadeleşti; test ayarları "⚙ Test ayarları ▾" menüsünde.
     MENU_BUTTONS = {"test-ayar-menusu": "#test-ayarlari"}
