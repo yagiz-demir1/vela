@@ -63,7 +63,7 @@ ROWS = {
 }
 FLOWS = ("revenue", "net_income", "ebitda", "gross_profit", "free_cash_flow", "operating_income", "operating_cash_flow")
 BALANCES = ("equity", "total_debt", "cash", "shares", "total_assets", "current_assets", "current_liabilities",
-            "total_liabilities", "retained_earnings", share_counts.LEVEL)
+            "total_liabilities", "retained_earnings")
 # Kalem listesi değişince sürüm artar: eski önbellek yeni kalemler için baştan (uzun geçmişle) indirilir.
 # 4 (G-950): THYAO gibi şirketlerin yanlış büyütülmüş yıllıkları düzeltildi; eski kayıtlar yeniden indirilir.
 # 5 (G-951): çeyrekler aynı ayın parasıyla çıkarılır, kayda rakamların para ayı (`money`) yazılır.
@@ -255,6 +255,14 @@ def _known_values(record: dict, day: date) -> dict[str, float | None]:
     if "shares" in waiting:
         waiting.add(share_counts.LEVEL)
     return {key: None if key in waiting else value for key, value in record["values"].items()}
+
+
+def _known_record(record: dict, day: date) -> dict:
+    known = {**record, "values": _known_values(record, day)}
+    if record["late"].get("shares", "") > day.isoformat() and record.get("unsplit"):
+        # Henüz açıklanmamış pay sayısının belirsizliği de bilinmez: önceki dönemin sayısı kullanılır (G-1062)
+        known["unsplit"] = {k: v for k, v in record["unsplit"].items() if k not in ("shares", share_counts.LEVEL)}
+    return known
 
 
 def _without_stale(new: list[dict], old: list[dict]) -> list[dict]:
@@ -508,7 +516,8 @@ def state_at(records: list[dict], day: date, real_growth: bool = True) -> dict[s
 
     `real_growth`: enflasyon muhasebesi yapmayan BIST şirketinin (THYAO, banka) büyümesi de TÜFE ile arındırılır (G-953);
     akım ve bilanço rakamları açıklandığı gibi kalır. Tablosu lira olmayan şirkette kapatılır."""
-    known = [{**r, "values": _known_values(r, day)} for r in records if date.fromisoformat(r["available"]) <= day]
+    known = [_known_record(r, day) if r.get("late") else r
+             for r in records if date.fromisoformat(r["available"]) <= day]
     if not known:
         return None
     newest = max(r["end"] for r in known)
@@ -522,12 +531,12 @@ def state_at(records: list[dict], day: date, real_growth: bool = True) -> dict[s
     real_flows, _, real_base = _flow_window(in_month) if in_month else (flows, None, growth_base)
     # Bilanço: her kalem, onu taşıyan en yeni dönemden (ör. gelir tablosu bilançodan bir çeyrek yeni olabilir).
     newest_first = sorted(known, key=lambda r: (r["end"], r["kind"] == "Q"), reverse=True)
-    balance = {key: _newest_value(newest_first, key) for key in BALANCES}
+    balance = {key: _newest_value(newest_first, key) for key in (*BALANCES, share_counts.LEVEL)}
     shares_record = next((r for r in newest_first if r["values"].get("shares") is not None), newest_first[0])
     # Bir yıl önceki bilanço (G-372): akım döneminin sonundan 4 çeyrek önce ya da daha eski en yeni değer
     before = [r for r in newest_first
               if flow_end is not None and _quarter_number(r["end"]) <= _quarter_number(flow_end) - 4]
-    balance_before = {key: _newest_value(before, key) for key in BALANCES}
+    balance_before = {key: _newest_value(before, key) for key in (*BALANCES, share_counts.LEVEL)}
     return {
         "flows": flows or {key: None for key in FLOWS}, "flow_end": flow_end,
         "balance": balance, "balance_end": shares_record["end"],

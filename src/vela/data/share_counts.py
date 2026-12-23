@@ -28,7 +28,7 @@ RECORD_PENALTY = 0.02  # değiştirilen her kayıt: kararsız kalınca kaynağı
 # Bölünmüş sayıyla yazılmış döneme geçmenin ve orada kalan her kaydın bedeli. SEC ve BIST en çok birkaç dönem erken
 # yazar; uzun süren fark bölünme değil şirket bölünmesidir (Dell 2021: fiyat yarıya indi, pay sayısı aynı kaldı). Yahoo
 # bütün geçmişi yeniler, uzun geçmiş onarımı pahalı yapmamalı.
-SPLIT_PENALTY, RESTATED_SPLIT_PENALTY = (0.10, 0.05), (0.02, 0.0001)
+SPLIT_PENALTY, RESTATED_SPLIT_PENALTY = (0.12, 0.05), (0.02, 0.0001)
 MIN_STEP = 1.15  # ham/düzeltilmiş fiyat oranındaki daha küçük basamak temettüdür
 RATIO_TOLERANCE = 0.03
 NEARBY = 5  # basamağın her yanında bakılan dönem
@@ -145,6 +145,18 @@ def _choose(options: list[list[tuple[float, float, int, float]]], blanks: list[f
 def multipliers(shares: list[float], later: list[np.ndarray], restated: bool = False) -> list[float | None]:
     """Dönem sırasındaki her pay sayısı için çarpan; None: sayı kullanılamaz. `later`: kaydın dönem sonundan sonraki
     bölünmelerin birikimli katları. `restated`: kaynak eski dönemleri de bölünmüş sayıyla yeniler (Yahoo)."""
+    if max(shares) < 2 * min(shares) and not any(len(splits) for splits in later):
+        return [1.0] * len(shares)  # en sık durum: birbirini tutan sayılar, bölünme yok
+    found = _search(shares, later, restated, ODD_PENALTY)
+    if not any(unit == 0.0 for _, unit in found if unit is not None):
+        # Hiçbir kayıt kendi biriminde kalmadı: sayılar birbirini tutuyor demektir, payı gerçekten az olan şirket
+        found = _search(shares, later, restated, 0.0)
+    return [factor for factor, _ in found]
+
+
+def _search(shares: list[float], later: list[np.ndarray], restated: bool,
+            odd: float) -> list[tuple[float | None, float | None]]:
+    """`multipliers`'ın araması: her kayda (çarpan, birim); boşaltılan kayıtta ikisi de None."""
     enter_split, stay_split = RESTATED_SPLIT_PENALTY if restated else SPLIT_PENALTY
     factors, options, blanks = [], [], []
     for count, splits in zip(shares, later):
@@ -155,11 +167,11 @@ def multipliers(shares: list[float], later: list[np.ndarray], restated: bool = F
                    # bölünme sondan sayılır: aynı bölünme her kayıtta aynı numarayı alır
                    *((1 / float(split), 0.0, len(splits) - i, stay_split) for i, split in enumerate(splits))]
         blanks.append(ODD_PENALTY if placeholder else BLANK_PENALTY)
-        factors.append([choice[0] for choice in choices])
+        factors.append([choice[:2] for choice in choices])
         options.append([(round(level + math.log10(factor), 6), unit, split,
-                         penalty + (0.0 if placeholder or PLAUSIBLE[0] <= count * factor <= PLAUSIBLE[1] else ODD_PENALTY))
+                         penalty + (0.0 if placeholder or PLAUSIBLE[0] <= count * factor <= PLAUSIBLE[1] else odd))
                         for factor, unit, split, penalty in choices])
-    return [None if pick is None else choice[pick]
+    return [(None, None) if pick is None else choice[pick]
             for choice, pick in zip(factors, _choose(options, blanks, enter_split))]
 
 

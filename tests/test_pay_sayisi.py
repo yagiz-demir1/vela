@@ -245,3 +245,19 @@ def test_share_issue_is_seen_when_last_year_ended_before_the_first_bar():
 def test_spin_off_that_halves_the_price_does_not_halve_a_long_history():
     table = prices("2024-10-01", 1.97)  # Dell / VMware: kat 2'ye yakın ama pay sayısı değişmedi
     assert counts(share_counts.repair_for(records([7.6e8] * 8), table)) == [7.6e8] * 8
+
+
+@pytest.mark.parametrize("count", [1.34e5, 2.3e12])
+def test_company_with_really_few_or_many_shares_is_left_alone(count):
+    shares = [count * (1 - i / 100) for i in range(8)]
+    rows = records(shares)
+    assert share_counts.repair_for(rows, prices()) is rows
+    split = share_counts.repair_for(records([count] * 7 + [count * 5]), prices("2024-10-01", 5.0))
+    assert counts(split) == [count] * 7 + [count * 5]
+
+
+def test_unsure_count_does_not_empty_ratios_before_it_is_published():
+    rows = records([1e8] * 7 + [7e8])
+    rows[-1]["late"] = {"shares": "2025-05-01"}
+    ratio = pit.on_bars(rows, prices())["fin_pddd"]
+    assert ratio.loc["2025-04-30"] == pytest.approx(0.5) and math.isnan(ratio.loc["2025-05-01"])
