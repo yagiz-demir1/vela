@@ -1843,3 +1843,86 @@ def test_scheduled_archive_carries_the_organisation_count_and_the_log_keeps_only
     rows = headline_archive.read(tmp_path / "arsiv").set_index("title")
     assert rows.loc["Fed faizi artırdı", "orgs"] == rows.loc["Fed raises rates", "orgs"] == "2"  # AA iki akışla tek kuruluş
     assert rows.loc["Sıradan haber", "orgs"] == "0" and rows.loc["Sıradan haber", "important"] == "0"
+
+
+# ---------- G-1050 (Yağız 23.12): yeni başlıklar da Batch API ile (Flex cevap vermiyor, taramalar kırmızı bitiyordu) ----------
+
+
+def test_deferred_new_headlines_go_to_the_batch_job_of_the_same_scan_without_a_live_request(tmp_path):
+    from test_causal_wiki_log import Jobs
+
+    options, jobs, live = _backlog(tmp_path), Jobs(), Model()
+    summary = headline_log.update(tmp_path, live, today=_later(4), batch=jobs, defer=True, **options)
+    assert live.prompts == [] and "model_error" not in summary
+    assert summary["new"] == 1 and summary["waiting"] == 1 and summary["stored"] == 0 and summary["stale"] == 4
+    assert summary["batch"]["sent"] == 5 and summary["batch"]["jobs"] == 1
+    (requests,) = jobs.sent.values()
+    assert "Yepyeni haber" in requests[0][1]
+    rows = _all(tmp_path)
+    assert len(rows) == 5 and set(rows["prompt_version"]) == {headline_log.WAITING}
+    jobs.finish("batches/is-1", model=Model())
+    done = headline_log.update(tmp_path, live, today=_later(8), batch=jobs, defer=True, **options)
+    assert done["batch"]["collected"] == 5 and done["waiting"] == 0 and done["stale"] == 0 and live.prompts == []
+    rows = _all(tmp_path)
+    assert len(rows) == 5 and set(rows["prompt_version"]) == {headline_log.PROMPT_VERSION}
+    assert sorted(headline_log.load(tmp_path / headline_log.FILE)["type"]) == ["faiz_artis:USD", "sert_dusus:BZ=F"]
+
+
+def test_deferred_first_scan_sends_every_headline_and_filtered_ones_are_not_sent(tmp_path):
+    from test_causal_wiki_log import Jobs
+
+    jobs, live = Jobs(), Model()
+    pages = lambda url: _feed(("Fed faizi artırdı", "https://bir.example/fed", "2026-12-12 14:00"),  # noqa: E731
+                              ("Celebrity wedding photos", "https://bir.example/magazin", "2026-12-12 14:05"))
+    summary = headline_log.update(tmp_path, live, fetch=pages, today=NOW, feeds=FEEDS[:1], batch=jobs, defer=True,
+                                  skip=_magazine)
+    assert live.prompts == [] and summary["filtered"] == 1 and summary["waiting"] == 1 and summary["batch"]["sent"] == 1
+    (requests,) = jobs.sent.values()
+    assert "Fed faizi" in requests[0][1] and "Celebrity" not in requests[0][1]
+    rows = _all(tmp_path).set_index("title")
+    assert rows.loc["Celebrity wedding photos", "model"] == headline_log.prefilter.MARK
+    assert rows.loc["Fed faizi artırdı", "prompt_version"] == headline_log.WAITING
+
+
+def test_deferred_headlines_are_kept_when_the_batch_job_is_refused_or_the_job_list_is_broken(tmp_path):
+    from test_causal_wiki_log import Jobs
+    from vela.research.gemini import QuotaExhausted
+
+    live = Model()
+    options = {"fetch": _fetch, "feeds": FEEDS, "defer": True, "unavailable": (QuotaExhausted,)}
+    refused = Jobs(refuse=QuotaExhausted("sıra dolu"))
+    summary = headline_log.update(tmp_path, live, today=NOW, batch=refused, **options)
+    assert "sıra dolu" in summary["batch"]["error"] and summary["waiting"] == 4 and live.prompts == []
+    assert len(_all(tmp_path)) == 4
+    jobs = Jobs()
+    again = headline_log.update(tmp_path, live, today=_later(4), batch=jobs, **options)
+    assert again["batch"]["sent"] == 4 and again["new"] == 0 and again["stale"] == 4
+    broken = tmp_path / "bozuk"
+    broken.mkdir()
+    (broken / headline_log.BATCH_FILE).write_text("{bozuk", encoding="utf-8")
+    summary = headline_log.update(broken, live, today=NOW, batch=Jobs(), **options)
+    assert "okunamıyor" in summary["batch"]["error"] and len(_all(broken)) == 4 and live.prompts == []
+
+
+def test_main_defers_new_headlines_with_batch_unless_told_to_ask_them_live(tmp_path, monkeypatch):
+    from vela.research import gemini
+
+    class Proposer:
+        model, last, tokens = gemini.DEFAULT_PAID_MODEL, {}, {}
+
+        def __init__(self, keys, **options):
+            pass
+
+        def ask(self, prompt, schema=None):
+            return "[]"
+
+    given = []
+    monkeypatch.setattr("vela.research.gemini.GeminiProposer", Proposer)
+    monkeypatch.setattr("vela.research.keys.load_keys", lambda *a, **k: {"free": "anahtar", "paid": ""})
+    monkeypatch.setattr(headline_log, "update", lambda folder, ask, **options: given.append(options) or {
+        "time": "2026-12-23T08:00:00Z"})
+    base = ["--klasor", str(tmp_path)]
+    assert headline_log.main([*base, "--bekleyen", "batch"]) == 0
+    assert headline_log.main([*base, "--bekleyen", "batch", "--yeni", "canli"]) == 0
+    assert headline_log.main(base) == 0
+    assert [bool(options.get("defer")) for options in given] == [True, False, False]
