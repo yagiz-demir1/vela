@@ -226,29 +226,29 @@ boj_faiz:2026-12-18,boj_faiz,JP,faiz,BoJ faiz kararı,2026-12-18,,,,,1.25,%,Bank
 ea_tufe:2026-12,ea_tufe,EA,enflasyon,Euro bölgesi öncü enflasyon (yıllık),2027-01-06,10:00,2026-12,,,3.7,%,Eurostat,https://ec.europa.eu/eurostat/web/main/news/release-calendar
 uk_tufe:2026-12,uk_tufe,GB,enflasyon,Birleşik Krallık TÜFE (yıllık),2027-01-20,07:00,2026-12,,,3.6,%,ONS,https://www.ons.gov.uk/releasecalendar
 tcmb_faiz:2027-01-21,tcmb_faiz,TR,faiz,TCMB faiz kararı (PPK),2027-01-21,11:00,,,,36,%,TCMB,https://www.tcmb.gov.tr/wps/wcm/connect/tr/tcmb+tr/main+menu/duyurular/takvim
-jp_tufe:2026-12,jp_tufe,JP,enflasyon,Japonya TÜFE (yıllık),2027-01-21,23:30,2026-12,,,2.3,%,Japonya İstatistik Bürosu,https://www.stat.go.jp/english/data/cpi/1582.htm
+jp_tufe:2026-12,jp_tufe,JP,enflasyon,Japonya TÜFE (yıllık),2027-01-21,23:30,2026-12,,,2.5,%,Japonya İstatistik Bürosu,https://www.stat.go.jp/english/data/cpi/1582.htm
 boj_faiz:2027-01-22,boj_faiz,JP,faiz,BoJ faiz kararı,2027-01-22,,,,,1.25,%,Bank of Japan,https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm
-fed_faiz:2027-01-27,fed_faiz,US,faiz,Fed faiz kararı,2027-01-27,19:00,,,,3.875,%,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+fed_faiz:2027-01-27,fed_faiz,US,faiz,Fed faiz kararı,2027-01-27,19:00,,,,4.125,%,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
 ea_tufe:2027-01,ea_tufe,EA,enflasyon,Euro bölgesi öncü enflasyon (yıllık),2027-02-02,10:00,2027-01,,,3.7,%,Eurostat,https://ec.europa.eu/eurostat/web/main/news/release-calendar
 boe_faiz:2027-02-04,boe_faiz,GB,faiz,BoE faiz kararı,2027-02-04,12:00,,,,4,%,Bank of England,https://www.bankofengland.co.uk/monetary-policy/upcoming-mpc-dates
 ecb_faiz:2027-02-04,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2027-02-04,13:15,,,,2.5,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
-jp_tufe:2027-01,jp_tufe,JP,enflasyon,Japonya TÜFE (yıllık),2027-02-18,23:30,2027-01,,,2.3,%,Japonya İstatistik Bürosu,https://www.stat.go.jp/english/data/cpi/1582.htm
+jp_tufe:2027-01,jp_tufe,JP,enflasyon,Japonya TÜFE (yıllık),2027-02-18,23:30,2027-01,,,2.5,%,Japonya İstatistik Bürosu,https://www.stat.go.jp/english/data/cpi/1582.htm
 ea_tufe:2027-02,ea_tufe,EA,enflasyon,Euro bölgesi öncü enflasyon (yıllık),2027-03-02,10:00,2027-02,,,3.7,%,Eurostat,https://ec.europa.eu/eurostat/web/main/news/release-calendar
-fed_faiz:2027-03-17,fed_faiz,US,faiz,Fed faiz kararı,2027-03-17,18:00,,,,3.875,%,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+fed_faiz:2027-03-17,fed_faiz,US,faiz,Fed faiz kararı,2027-03-17,18:00,,,,4.125,%,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
 tcmb_faiz:2027-03-18,tcmb_faiz,TR,faiz,TCMB faiz kararı (PPK),2027-03-18,11:00,,,,36,%,TCMB,https://www.tcmb.gov.tr/wps/wcm/connect/tr/tcmb+tr/main+menu/duyurular/takvim
 boe_faiz:2027-03-18,boe_faiz,GB,faiz,BoE faiz kararı,2027-03-18,12:00,,,,4,%,Bank of England,https://www.bankofengland.co.uk/monetary-policy/upcoming-mpc-dates
 ecb_faiz:2027-03-18,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2027-03-18,13:15,,,,2.5,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
-jp_tufe:2027-02,jp_tufe,JP,enflasyon,Japonya TÜFE (yıllık),2027-03-18,23:30,2027-02,,,2.3,%,Japonya İstatistik Bürosu,https://www.stat.go.jp/english/data/cpi/1582.htm
+jp_tufe:2027-02,jp_tufe,JP,enflasyon,Japonya TÜFE (yıllık),2027-03-18,23:30,2027-02,,,2.5,%,Japonya İstatistik Bürosu,https://www.stat.go.jp/english/data/cpi/1582.htm
 boj_faiz:2027-03-18,boj_faiz,JP,faiz,BoJ faiz kararı,2027-03-18,,,,,1.25,%,Bank of Japan,https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm
 ea_tufe:2027-03,ea_tufe,EA,enflasyon,Euro bölgesi öncü enflasyon (yıllık),2027-04-01,09:00,2027-03,,,3.7,%,Eurostat,https://ec.europa.eu/eurostat/web/main/news/release-calendar
 tcmb_faiz:2027-04-22,tcmb_faiz,TR,faiz,TCMB faiz kararı (PPK),2027-04-22,11:00,,,,36,%,TCMB,https://www.tcmb.gov.tr/wps/wcm/connect/tr/tcmb+tr/main+menu/duyurular/takvim
-fed_faiz:2027-04-28,fed_faiz,US,faiz,Fed faiz kararı,2027-04-28,18:00,,,,3.875,%,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+fed_faiz:2027-04-28,fed_faiz,US,faiz,Fed faiz kararı,2027-04-28,18:00,,,,4.125,%,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
 boj_faiz:2027-04-28,boj_faiz,JP,faiz,BoJ faiz kararı,2027-04-28,,,,,1.25,%,Bank of Japan,https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm
 boe_faiz:2027-04-29,boe_faiz,GB,faiz,BoE faiz kararı,2027-04-29,11:00,,,,4,%,Bank of England,https://www.bankofengland.co.uk/monetary-policy/upcoming-mpc-dates
 ecb_faiz:2027-04-29,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2027-04-29,12:15,,,,2.5,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
 ea_tufe:2027-04,ea_tufe,EA,enflasyon,Euro bölgesi öncü enflasyon (yıllık),2027-05-03,09:00,2027-04,,,3.7,%,Eurostat,https://ec.europa.eu/eurostat/web/main/news/release-calendar
 ea_tufe:2027-05,ea_tufe,EA,enflasyon,Euro bölgesi öncü enflasyon (yıllık),2027-06-01,09:00,2027-05,,,3.7,%,Eurostat,https://ec.europa.eu/eurostat/web/main/news/release-calendar
-fed_faiz:2027-06-09,fed_faiz,US,faiz,Fed faiz kararı,2027-06-09,18:00,,,,3.875,%,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+fed_faiz:2027-06-09,fed_faiz,US,faiz,Fed faiz kararı,2027-06-09,18:00,,,,4.125,%,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
 tcmb_faiz:2027-06-10,tcmb_faiz,TR,faiz,TCMB faiz kararı (PPK),2027-06-10,11:00,,,,36,%,TCMB,https://www.tcmb.gov.tr/wps/wcm/connect/tr/tcmb+tr/main+menu/duyurular/takvim
 ecb_faiz:2027-06-10,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2027-06-10,12:15,,,,2.5,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
 boj_faiz:2027-06-11,boj_faiz,JP,faiz,BoJ faiz kararı,2027-06-11,,,,,1.25,%,Bank of Japan,https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm
@@ -257,23 +257,23 @@ ea_tufe:2027-06,ea_tufe,EA,enflasyon,Euro bölgesi öncü enflasyon (yıllık),2
 tcmb_faiz:2027-07-22,tcmb_faiz,TR,faiz,TCMB faiz kararı (PPK),2027-07-22,11:00,,,,36,%,TCMB,https://www.tcmb.gov.tr/wps/wcm/connect/tr/tcmb+tr/main+menu/duyurular/takvim
 ecb_faiz:2027-07-22,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2027-07-22,12:15,,,,2.5,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
 boj_faiz:2027-07-22,boj_faiz,JP,faiz,BoJ faiz kararı,2027-07-22,,,,,1.25,%,Bank of Japan,https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm
-fed_faiz:2027-07-28,fed_faiz,US,faiz,Fed faiz kararı,2027-07-28,18:00,,,,3.875,%,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+fed_faiz:2027-07-28,fed_faiz,US,faiz,Fed faiz kararı,2027-07-28,18:00,,,,4.125,%,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
 boe_faiz:2027-07-29,boe_faiz,GB,faiz,BoE faiz kararı,2027-07-29,11:00,,,,4,%,Bank of England,https://www.bankofengland.co.uk/monetary-policy/upcoming-mpc-dates
 ea_tufe:2027-07,ea_tufe,EA,enflasyon,Euro bölgesi öncü enflasyon (yıllık),2027-08-03,09:00,2027-07,,,3.7,%,Eurostat,https://ec.europa.eu/eurostat/web/main/news/release-calendar
 ea_tufe:2027-08,ea_tufe,EA,enflasyon,Euro bölgesi öncü enflasyon (yıllık),2027-09-01,09:00,2027-08,,,3.7,%,Eurostat,https://ec.europa.eu/eurostat/web/main/news/release-calendar
 ecb_faiz:2027-09-09,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2027-09-09,12:15,,,,2.5,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
-fed_faiz:2027-09-15,fed_faiz,US,faiz,Fed faiz kararı,2027-09-15,18:00,,,,3.875,%,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+fed_faiz:2027-09-15,fed_faiz,US,faiz,Fed faiz kararı,2027-09-15,18:00,,,,4.125,%,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
 boe_faiz:2027-09-16,boe_faiz,GB,faiz,BoE faiz kararı,2027-09-16,11:00,,,,4,%,Bank of England,https://www.bankofengland.co.uk/monetary-policy/upcoming-mpc-dates
 tcmb_faiz:2027-09-16,tcmb_faiz,TR,faiz,TCMB faiz kararı (PPK),2027-09-16,11:00,,,,36,%,TCMB,https://www.tcmb.gov.tr/wps/wcm/connect/tr/tcmb+tr/main+menu/duyurular/takvim
 boj_faiz:2027-09-22,boj_faiz,JP,faiz,BoJ faiz kararı,2027-09-22,,,,,1.25,%,Bank of Japan,https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm
 ea_tufe:2027-09,ea_tufe,EA,enflasyon,Euro bölgesi öncü enflasyon (yıllık),2027-10-01,09:00,2027-09,,,3.7,%,Eurostat,https://ec.europa.eu/eurostat/web/main/news/release-calendar
 tcmb_faiz:2027-10-21,tcmb_faiz,TR,faiz,TCMB faiz kararı (PPK),2027-10-21,11:00,,,,36,%,TCMB,https://www.tcmb.gov.tr/wps/wcm/connect/tr/tcmb+tr/main+menu/duyurular/takvim
-fed_faiz:2027-10-27,fed_faiz,US,faiz,Fed faiz kararı,2027-10-27,18:00,,,,3.875,%,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+fed_faiz:2027-10-27,fed_faiz,US,faiz,Fed faiz kararı,2027-10-27,18:00,,,,4.125,%,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
 ecb_faiz:2027-10-28,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2027-10-28,12:15,,,,2.5,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
 boj_faiz:2027-10-29,boj_faiz,JP,faiz,BoJ faiz kararı,2027-10-29,,,,,1.25,%,Bank of Japan,https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm
 ea_tufe:2027-10,ea_tufe,EA,enflasyon,Euro bölgesi öncü enflasyon (yıllık),2027-11-04,10:00,2027-10,,,3.7,%,Eurostat,https://ec.europa.eu/eurostat/web/main/news/release-calendar
 boe_faiz:2027-11-04,boe_faiz,GB,faiz,BoE faiz kararı,2027-11-04,12:00,,,,4,%,Bank of England,https://www.bankofengland.co.uk/monetary-policy/upcoming-mpc-dates
-fed_faiz:2027-11-17,fed_faiz,US,faiz,Fed faiz kararı,2027-11-17,19:00,,,,3.875,%,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+fed_faiz:2027-11-17,fed_faiz,US,faiz,Fed faiz kararı,2027-11-17,19:00,,,,4.125,%,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
 ea_tufe:2027-11,ea_tufe,EA,enflasyon,Euro bölgesi öncü enflasyon (yıllık),2027-12-01,10:00,2027-11,,,3.7,%,Eurostat,https://ec.europa.eu/eurostat/web/main/news/release-calendar
 tcmb_faiz:2027-12-16,tcmb_faiz,TR,faiz,TCMB faiz kararı (PPK),2027-12-16,11:00,,,,36,%,TCMB,https://www.tcmb.gov.tr/wps/wcm/connect/tr/tcmb+tr/main+menu/duyurular/takvim
 boe_faiz:2027-12-16,boe_faiz,GB,faiz,BoE faiz kararı,2027-12-16,12:00,,,,4,%,Bank of England,https://www.bankofengland.co.uk/monetary-policy/upcoming-mpc-dates
