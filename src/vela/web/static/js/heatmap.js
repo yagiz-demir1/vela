@@ -153,7 +153,7 @@ function showTip(event, { company, row }) {
   const lines = [`${company.symbol} · ${t(company.sector)}`];
   if (row.error) lines.push(t(row.error));
   else {
-    const value = row.market_value ? `${decimal(row.market_value / 1e9)} ${t('milyar')} ${row.currency}` : t('bilinmiyor');
+    const value = row.market_value ? `${decimal(row.market_value / 1e9)} ${t('milyar')} ${row.value_currency}` : t('bilinmiyor');
     lines.push(`${t('Son')}: ${decimal(row.last)} (${isoDay(row.last_date)})`, `${t('Piyasa değeri')}: ${value}`,
       PERIODS.map(([key, label]) => `${t(label)} ${percent(row[key], true)}`).join(' · '));
   }

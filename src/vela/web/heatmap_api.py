@@ -9,20 +9,37 @@ import threading
 import time
 from typing import Callable
 
+import pandas as pd
 from fastapi import FastAPI, HTTPException, Query
 
 from vela.data.heatmap import heat_row
 from vela.data.store import read_prices
 from vela.data.symbols import get_symbol
+from vela.web.assumptions import measure_per_unit
 
 MAX_SYMBOLS = 60  # büyük endeksi sayfa parça parça ister; ilerleme görünür
 CACHE_SECONDS = 300
+LONDON = "GBP"  # Londra'da dolar/euro ile fiyatlanan hisselerin (CPG, IHG, MTLN) kutusu da sterlinle ölçülür
+
+
+def in_index_currency(row: dict, read_daily: Callable[[str], pd.DataFrame]) -> dict:
+    """Piyasa değeri endeksteki ötekilerle aynı parada (son günün kuru); kur yoksa değer bilinmiyor sayılır."""
+    row["value_currency"] = row["currency"]
+    if not row["symbol"].endswith(".L") or row["currency"] == LONDON or row["market_value"] is None:
+        return row
+    try:
+        rate = measure_per_unit(row["symbol"], pd.DatetimeIndex([row["last_date"]]), LONDON, read_daily)
+        value = row["market_value"] * float(rate.iloc[-1])
+    except ValueError:
+        value = None
+    return {**row, "market_value": value, "value_currency": LONDON}
 
 
 def register_heatmap_routes(app: FastAPI, *, store_root, refresh_daily: Callable[[str], object],
+                            read_daily: Callable[[str], pd.DataFrame],
                             read_record: Callable[[str], dict | None],
                             prefetch: Callable[[list[str]], None] = lambda symbols: None) -> None:
-    """refresh_daily(sembol): depodaki günlük mumları gerekirse yeniler; mumlar depodan temizlenmeden okunur."""
+    """refresh_daily(sembol): depodaki günlük mumları gerekirse yeniler; mumlar depodan temizlenmeden okunur. read_daily: kur için."""
     cache: dict[str, tuple[float, dict]] = {}  # sembol → (okunduğu an, satır); sadece piyasa değeri bilinen satırlar
     guard = threading.Lock()
 
@@ -35,7 +52,8 @@ def register_heatmap_routes(app: FastAPI, *, store_root, refresh_daily: Callable
         try:
             refresh_daily(symbol)
             candles = read_prices(symbol, timeframe="1d", root=store_root)
-            row = heat_row(symbol, candles, read_record(symbol), get_symbol(symbol)["currency"])
+            row = in_index_currency(heat_row(symbol, candles, read_record(symbol), get_symbol(symbol)["currency"]),
+                                    read_daily)
         except KeyError:
             return {"symbol": symbol, "error": f"Bilinmeyen sembol: {symbol}"}
         except Exception as exc:  # indirilemeyen hisse haritayı bozmasın

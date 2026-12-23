@@ -494,7 +494,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     register_history_routes(app, results_db=results_db, check_own_page=check_own_page)
     register_quote_routes(app, read_daily=read_daily, prefetch=prefetch_daily)
     register_market_routes(app, read_daily=read_daily, prefetch=prefetch_daily)  # 06.12: piyasa özeti
-    register_heatmap_routes(app, store_root=store_root, prefetch=prefetch_daily,  # G-1110: ısı haritası
+    register_heatmap_routes(app, store_root=store_root, read_daily=read_daily, prefetch=prefetch_daily,  # G-1110: ısı haritası
                             refresh_daily=lambda symbol: read_or_download(symbol, "1d", read=False),
                             read_record=lambda symbol: fundamentals_pit.on_hand(symbol, fundamentals_cache,
                                                                                 fundamentals_pit_source))

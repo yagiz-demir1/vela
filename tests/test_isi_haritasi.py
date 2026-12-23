@@ -112,6 +112,23 @@ def test_unknown_market_value_is_asked_again(tmp_path, monkeypatch):
     assert ask() == pytest.approx(100e9)
 
 
+@pytest.mark.parametrize("pound, expected", [(1.25, 80e9), (None, None)])
+def test_london_dollar_stock_is_sized_in_pounds(tmp_path, monkeypatch, pound, expected):
+    """CPG.L dolarla fiyatlanır, haritadaki komşuları sterlinle: 100 milyar $ ÷ 1,25 = 80 milyar £. Kur yoksa bilinmiyor."""
+    def source(ticker, *a):
+        if ticker != "GBPUSD=X":
+            return prices([100.0] * 300)
+        if pound is None:
+            raise ConnectionError("ağ yok")
+        return prices([pound] * 300)
+
+    monkeypatch.setattr(fundamentals_pit, "on_hand", lambda *a: record())
+    client = TestClient(create_app(source=source, store_root=tmp_path / "depo"))
+    row = client.get("/api/heatmap", params={"symbols": "CPG.L"}).json()[0]
+    assert (row["currency"], row["value_currency"], row["last"]) == ("USD", "GBP", 100.0)
+    assert row["market_value"] == (expected and pytest.approx(expected))
+
+
 def test_api_returns_rows_errors_and_limits(tmp_path):
     downloads = []
 
