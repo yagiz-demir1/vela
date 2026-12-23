@@ -112,3 +112,19 @@ test('wheelRange: yakınlaşınca aralık daralır, imlecin günü içinde kalı
   // Çeyreklik panelde imleç ortak aralığın dışındaysa aralık geçmişe kaymaz, kendi içinde daralır.
   assert.deepStrictEqual(wheelRange(800, 900, 500, 0.5, 1000), [800, 850]);
 });
+
+test('G-1195: tahmini FAVÖK noktalı çizgi, yıllık kesin değer dolu nokta', async () => {
+  const { splitEstimated } = await import('../../src/vela/web/static/js/financial-trends.js');
+  const values = [null, 20, 20, 21, 22, 23, 19, 19, 18];
+  const flags = [false, false, false, true, true, true, false, false, true];
+  const { exact, guess, dots } = splitEstimated(values, flags);
+  assert.deepStrictEqual(exact, [null, 20, 20, null, null, null, 19, 19, null]);
+  assert.deepStrictEqual(guess, [null, null, 20, 21, 22, 23, 19, 19, 18]); // iki yandaki kesin günle birleşir
+  assert.deepStrictEqual(dots, [1, 6]);
+  assert.deepStrictEqual(splitEstimated(values, values.map(() => false)), { exact: values, guess: null, dots: [] });
+  const dates = days('2026-01-01', values.length);
+  const drawn = panelSvg(panel('fd_favok'), dates, [values], null, 1, { fd_favok: flags }).svg;
+  assert.strictEqual((drawn.match(/class="egilim tahmini"/g) ?? []).length, 1);
+  assert.strictEqual((drawn.match(/class="kesin"/g) ?? []).length, 2);
+  assert.ok(!panelSvg(panel('fd_favok'), dates, [values], null).svg.includes('tahmini')); // bayrak yoksa eskisi gibi
+});
