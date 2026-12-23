@@ -642,3 +642,4 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
 - 2026-12-23 · G-1040 Sayfa animasyonu ve butonlar · Alt sayfalar ve sekmeler ana ekran gibi gelerek açılır; butonlar üzerine gelince kalkar, basınca çöker; seçili butonun üzerine gelince koyulaşma hatası düzeldi.
 - 2026-12-23 · G-1061 Gün ortası fiyatı kapanış sayılmaz · Gün içinde inen mum piyasa kapanınca yeniden istenir; tam kapanış gelmeden sanal portföye yazılmaz, gece paketine girmez.
 - 2026-12-23 · G-1110 Isı haritası · Piyasa bakışı → Isı haritası: ülke ve endeks seçilir, hisseler sektörlere ayrılmış kutularda; boy piyasa değeri, renk 1 günden 1 yıla değişim. Hisseye tıklayınca grafiği açılır.
+- 2026-12-23 · G-1080 Yavaş göstergeler · Ağırlıklı ortalama, regresyon kanalı, Fisher, trend çizgisi, Oto Trend ve pozitif uyumsuzluk bütün mumları tek seferde hesaplar (25 yıllık veride 4–38 kat hızlı); sonuçlar eskisiyle aynı, yalnız Oto Trend çizgileri 12. basamaktan sonra oynayabilir.
