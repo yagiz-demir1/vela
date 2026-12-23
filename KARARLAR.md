@@ -413,3 +413,11 @@ Yağız 23.12: testleri birleştir, gereksizleri sil, aynı işlemin sonucunu te
 - **Neden:** 23.12 SEC verisinde 608 ABD şirketinin 88'inde çeyreklerin %10'undan fazlasında amortisman standart kalemle yok (MSFT, CSCO, LMT); 43'ünde yıllık rapor veriyor. FD/FAVÖK ve FAVÖK marjı yılda 9 ay boş kalıyor, şirket bu oranlarla yapılan tarama ve faktör sıralamalarından düşüyordu.
 - **Ölçüm:** Çeyreklik amortismanı bilinen şirketlerde 18.941 dönemde tahmin ile gerçek FAVÖK farkı: ortanca %0,9, %90'ında %6,4'ün altında, %1'inde %38'in üstünde; ortalama sapma −%0,9.
 - **Bilinen sınır:** Tahmin tarayıcıya, puana ve faktör testine kesin değer gibi girer (ayrı işaret yok). 45 şirkette (çoğu sigorta ve finans) yıllık amortisman da olmadığından oran boş kalır.
+
+## 23.12: Puanlama kuralı tek yerde, gün anahtarıyla; eski yol testte referans (G-1083)
+
+- **Ölçüm:** puan geçmiş testinde sürenin %90'ı (14,6 sn'nin 13,2 sn'si) her gün ayrı kurulan günlük puan tablosuydu: 167 gün × 8 ölçü × her sektör için ayrı Python çağrısı.
+- **Karar:** kural `score._score_rows` içinde tek kez yazılır; satırlar (gün, hisse), sıralama ve sayım "gün", "gün + sektör" ve "gün + ayrı tutulan" anahtarlarıyla tek seferde yapılır. `score_table` (bugünkü sıralama) aynı işlevi tek günle çağırır: kuralın iki kopyası yok, biri değişip öbürü unutulamaz.
+- **Sonuç aynı:** eski kodun kopyası `tests/test_hiz_g1083.py` içinde referanstır (`reference_score_table`, `reference_score_history`); yeni yol onunla son basamağa kadar karşılaştırılır. Puanlama kuralı bilerek değiştirilirse referans da aynı kurala göre güncellenir.
+- **Seçilmeyen yol:** günlük tabloyu olduğu gibi bırakıp geçmiş için ikinci bir kopya yazmak: bugünkü sıralamanın kodu hiç değişmezdi ama kural iki yerde dururdu.
+- **Kalan süre:** isteğin kalan 2,3 sn'si liste okuma (1,5 sn) ve ölçülerin hazırlanması (0,4 sn); bu görevde dokunulmadı.

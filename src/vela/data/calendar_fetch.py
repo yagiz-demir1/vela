@@ -84,6 +84,9 @@ DECISION_TIMES = {
 # Karar en geç bu kadar gün içinde günlük faiz serisinde görülür: ECB kararı ertesi haftanın çarşamba günü, BoJ kararı
 # birkaç iş günü sonra yürürlüğe girer (BIS serisinde 18.09.2026 kararı 24.09'da görünüyor).
 EFFECT_DAYS = 10
+# G-1196: bu bankaların kararı aynı gün ya da ertesi iş günü yürürlükte (hafta sonu payıyla 4 gün): sabit bırakılan
+# karar 10 gün "bekleniyor" görünmesin.
+QUICK_EFFECT_DAYS = {"fed_faiz": 4, "boe_faiz": 4, "tcmb_faiz": 4}
 BIS_AREAS = {"fed_faiz": "US", "ecb_faiz": "XM", "boe_faiz": "GB", "boj_faiz": "JP", "tcmb_faiz": "TR"}
 MIN_MEETINGS_PER_YEAR = 4  # akıl kontrolü: bir yılda bundan az toplantı okunursa sayfa biçimi değişmiş sayılır
 
@@ -501,7 +504,7 @@ def meeting_rows(event: str, dates: list[str], rates: dict[str, float] | None, t
             continue
         actual = previous = ""
         if rates and day <= today:
-            actual, previous = rate_after(rates, day)
+            actual, previous = rate_after(rates, day, QUICK_EFFECT_DAYS.get(event, EFFECT_DAYS))
         elif rates:  # önümüzdeki toplantı: "önceki" bugünkü faizdir
             previous = _number(rates[max(rates)], 3)
         rows.append(calendar.make_row(event, day, time_utc=to_utc(day, clock, zone) if clock else "",

@@ -2,7 +2,7 @@
 // Hesaplar sunucuda (vela.data.market_summary, G-134). Her grup ayrı istenir: biri gecikirse ötekiler beklemez.
 
 import { fetchMarketGroup, fetchMarketRates } from './api.js';
-import { changeText, decimal, tone, isoDay, formatPrice, withPercent } from './format.js';
+import { changeText, decimal, tone, isoDay, formatPrice, withPercent, rateText } from './format.js';
 import { $, element, setBoxStatus } from './dom.js';
 import { bindPageButton, showPage } from './pages.js';
 
@@ -95,9 +95,9 @@ function rateCard(item) {
     card.append(element('div', 'ayrinti', item.error ?? 'Veri yok.'));
     return card;
   }
-  card.append(element('div', 'oran', withPercent(decimal(item.rate))));
+  card.append(element('div', 'oran', withPercent(rateText(item.rate))));
   let detail = `${isoDay(item.since)} tarihinden beri`;
-  if (item.change) detail += ` · önceki ${withPercent(decimal(item.previous))} (${decimal(item.change, true)} puan)`;
+  if (item.change) detail += ` · önceki ${withPercent(rateText(item.previous))} (${decimal(item.change, true)} puan)`;
   card.append(element('div', 'ayrinti', detail));
   return card;
 }
