@@ -3,6 +3,7 @@
 Windows'ta da çalışır (`Windows programı` iş akışı bu dosyayı orada koşar). `raw_run` kodun metin denetimini atlar:
 çalışma anı korumasının tek başına da yettiğini ölçer."""
 
+import os
 import subprocess
 import sys
 from types import SimpleNamespace
@@ -129,7 +130,8 @@ for number, attempt in enumerate(tries):
 assert open(rate).read()
 print("tamam")
 """
-    done = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, encoding="utf-8")
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)}  # Windows iş akışında paket kurulu değil
+    done = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, encoding="utf-8", env=env)
     assert done.stdout.strip() == "tamam", done.stderr
 
 
