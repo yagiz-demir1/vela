@@ -1,6 +1,6 @@
 """İşlem sayısı, isabet oranı (G-017, G-044) ve en iyi işlemler çıkarılınca kalan pozisyonlar (G-1012)."""
 
-from typing import Callable
+from typing import Callable, Collection
 
 import numpy as np
 import pandas as pd
@@ -78,10 +78,11 @@ def hit_rate(close: pd.Series, positions: pd.Series) -> float:
 
 
 def _net_gains(prices: np.ndarray, held: np.ndarray, days: pd.DatetimeIndex, cost_rate, cash: pd.Series | None,
-               borrow_bps: float) -> np.ndarray:
+               borrow_bps: float, futures: np.ndarray) -> np.ndarray:
     """Gün × varlık: o günkü ağırlığın ertesi güne kadarki log katkısı; maliyet, ödünç ve kaçırılan nakit faizi düşülmüş.
 
-    Tek varlıkta açığa satış motordaki gibi sabit adetle ölçülür (G-1070)."""
+    Tek varlıkta açığa satış motordaki gibi sabit adetle ölçülür (G-1070). `futures`: açığa satışta faiz kaçırılmayan,
+    ayrıca kazanılan varlıklar (G-1038)."""
     size = np.abs(held)
     signs = np.sign(held)
     before = np.vstack([np.zeros((1, held.shape[1])), held[:-1]])
@@ -96,7 +97,7 @@ def _net_gains(prices: np.ndarray, held: np.ndarray, days: pd.DatetimeIndex, cos
     cost[:-1] += np.where(closing, rate[1:] * np.abs(before[1:]), 0.0)  # çıkış maliyeti işlemin son gününe yazılır
     daily = carried[:-1] * np.nan_to_num(prices[1:] / prices[:-1] - 1.0)
     if cash is not None:
-        daily = daily - size[:-1] * cash.to_numpy(dtype=float)[1:, None]
+        daily = daily - np.where(futures, carried, size)[:-1] * cash.to_numpy(dtype=float)[1:, None]
     if borrow_bps > 0:
         nights = np.diff(days.to_numpy().astype("datetime64[D]")).astype(float)
         daily = daily - np.maximum(-carried[:-1], 0.0) * borrow_bps / 10000.0 / 365.0 * nights[:, None]
@@ -106,20 +107,22 @@ def _net_gains(prices: np.ndarray, held: np.ndarray, days: pd.DatetimeIndex, cos
 
 
 def without_best_trades(closes: pd.DataFrame, weights: pd.DataFrame, count: int, cost_rate=0.0,
-                        cash: pd.Series | None = None, borrow_bps: float = 0.0) -> tuple[pd.DataFrame, int]:
+                        cash: pd.Series | None = None, borrow_bps: float = 0.0,
+                        short_interest: Collection[str] = ()) -> tuple[pd.DataFrame, int]:
     """En çok kazandıran `count` işlemin günleri nakde çevrilmiş ağırlıklar ve toplam işlem sayısı (G-1012).
 
     İşlem `trade_count`'taki gibidir (varlık başına aynı işaretli kesintisiz ağırlıklar). Kazancı, portföye bileşik
     katkısıdır: Σ log(1 + ağırlık · ertesi günün getirisi) − giriş ve çıkış maliyeti − o günlerde kaçırılan nakit faizi
     ve ödünç maliyeti. Nakitten az kazandıran işlem çıkarılmaz; böylece kalan sonuç asıl sonuçtan iyi olamaz.
-    `cost_rate`: oran (kesir), varlık başına ya da gün × varlık dizi. Ertesi gün açılışında işlem yapılıyorsa `closes`
+    `short_interest`: motordaki gibi (`run_portfolio`). `cost_rate`: oran (kesir), varlık başına ya da gün × varlık dizi. Ertesi gün açılışında işlem yapılıyorsa `closes`
     yerine pozisyonun gerçekten işlem gördüğü fiyatlar verilir.
     """
     held = weights.to_numpy(dtype=float)
     prices = closes.to_numpy(dtype=float)
     days, assets = held.shape
     gains = np.zeros((days + 1, assets))  # son satır boş: varlıklar art arda dizilince işlemler birbirine karışmaz
-    gains[:-1] = _net_gains(prices, held, closes.index, cost_rate, cash, borrow_bps)
+    gains[:-1] = _net_gains(prices, held, closes.index, cost_rate, cash, borrow_bps,
+                            closes.columns.isin(list(short_interest)))
     signs = np.vstack([np.sign(held), np.zeros((1, assets))]).ravel(order="F")
     changes = np.flatnonzero(np.diff(signs, prepend=0.0))  # işaretin değiştiği günler: işlemin ilk günü ya da sonrası
     starts = np.flatnonzero(signs[changes] != 0)

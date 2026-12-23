@@ -11,6 +11,7 @@ import { $, element, setBoxStatus } from './dom.js';
 import { bindPageButton, showPage } from './pages.js';
 import { newsTime } from './news.js';
 import { isoDay } from './format.js';
+import { t } from './i18n.js';
 import { ARCHIVE_MISSING, signInButton } from './sign-in.js';
 
 const STEP = 500;
@@ -190,7 +191,8 @@ function archiveRow(row) {
 function fillFilters(data) {
   if (page.filled || data.missing) return;
   page.filled = true;
-  const named = (items) => items.map((item) => new Option(`${item.title} (${item.n})`, item.code));
+  // G-1054: ad sayıdan önce çevrilir; "{} ({})" kalıbı parantezli adı ("Elendi (spor, …)") yanlış yerden bölüyor
+  const named = (items) => items.map((item) => new Option(`${t(item.title)} (${item.n})`, item.code));
   setOptions('haber-arsivi-tur', named(data.types));
   setOptions('haber-arsivi-bolge', named(data.regions));
   setOptions('haber-arsivi-kaynak', data.sources.map((source) => new Option(source, source)));

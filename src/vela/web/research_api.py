@@ -22,7 +22,7 @@ Döngü sadece geliştirme verisini görür (sabit final sınırı; yoksa evreni
 
 import threading
 from functools import partial
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Callable, Literal
 
 import pandas as pd
@@ -34,7 +34,7 @@ from vela.data import yahoo_errors
 from vela.data.history import (DEFAULT_START, EARLY_STARTS, LATE_DAYS, lacks_early_years, shared_history,
                                without_early_years)
 from vela.data.membership import ESTIMATED_UNTIL, HISTORY_START, load_events
-from vela.data.symbols import load_symbols
+from vela.data.symbols import NOT_STOCK_INDEX, load_symbols
 from vela.engine.sessions import TIMINGS
 from vela.research import param_grid, store
 from vela.research.gemini import GeminiProposer, QuotaExhausted
@@ -47,6 +47,7 @@ from vela.research.session import BATCH, final_test, run_session, session_summar
 from vela.research.evaluate import evaluate_candidate, weekly_points
 from vela.strategies.sandbox import run_strategy_code_many
 from vela.ui.saved_strategies import MAX_CODE
+from vela.validation.holdout import holdout_start
 from vela.web.assumptions import Assumptions, describe_for_model, native_currency, usd_window
 from vela.web.portfolio_measure import evaluate_universe, portfolio_cash
 from vela.web.universe import LIMIT_WAIT_SECONDS, final_boundary, member_notes, session_universe, universe
@@ -61,7 +62,6 @@ LIST_INDEX = {"BIST30": "XU030.IS", "BIST100": "XU100.IS", "DAX40": "^GDAXI", "M
 # şirketler (ör. NVDA) baştan sepette olur; bu sepetler sabittir, o yanılgı yoktur. Her biri (anahtar, ad, seçici).
 # Endeks sepetine girmeyenler: VIX (oynaklık ölçüsü, alınıp tutulamaz), dolar endeksi (döviz sepeti), endeks
 # vadelileri (aynı endeksin kopyası; Vadeliler sepetinde).
-NOT_STOCK_INDEX = {"^VIX", "DX-Y.NYB"}
 ASSET_TYPES = (
     ("endeksler", "Endeksler", lambda row: row.asset_class == "endeks" and not row.symbol.endswith("=F")
      and row.symbol not in NOT_STOCK_INDEX),
@@ -116,6 +116,8 @@ class ResearchStart(BaseModel):
     budget: int = Field(default=40, ge=1, le=100)
     per_request: int = Field(default=BATCH, ge=5, le=10)  # G-811: bir model isteğinde istenen aday sayısı
     cost_bps: float = Field(default=10.0, ge=0, le=500)
+    # G-1037: ölçümün başladığı gün; boşsa verinin ilk günü. Önceki veri sadece göstergeleri ısıtır.
+    start: date | None = None
     # G-123: ekrandaki testlerle aynı varsayımlar; verilmezse eski hesap (kapanışta işlem, faizsiz).
     assumptions: Assumptions = Field(default_factory=Assumptions)
 
@@ -232,6 +234,10 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
             note = f"Yüklenemeyen semboller: {', '.join(failed)}. " if failed else ""
             store.update_session(results_db, session_id, "calisiyor", f"{note}Adaylar isteniyor…")
             session = store.get_session(results_db, session_id)
+            day = session["start_date"]
+            if day and not any((df.index >= day).any() for df in development.values()):
+                store.update_session(results_db, session_id, "hata", f"Başlangıç gününden ({day}) sonra geliştirme döneminde fiyat yok.")
+                return
             run_session(results_db, session_id, proposer, development, stop=stop, runner=runner_for(session), batch=batch,
                         evaluator=evaluator_for(session))
         except Exception as exc:  # beklenmeyen hata da oturumda görünsün
@@ -269,13 +275,16 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
             frames = without_early_years(frames)  # G-1033: test de 2000'de başladı
         boundary = final_boundary(frames)
         first = min(df.index.min() for df in frames.values()).date().isoformat()
+        chosen = session["start_date"]  # G-1037; eski yıllar eksik miydi sorusunun cevabı ısınma verisinin ilk günündedir
+        loaded = min((c["result"]["warm_from"] for c in candidates if (c.get("result") or {}).get("warm_from")), default=first)
+        first = max(first, chosen or first)
         first = min((c["result"]["first_date"] for c in candidates if (c.get("result") or {}).get("first_date")), default=first)
         last_dev = max(df[df.index < boundary].index.max() for df in frames.values() if (df.index < boundary).any())
         return {"cutoff": boundary.date().isoformat(), "start": first,
                 "end": last_dev.date().isoformat(),
                 # G-1035: ya bir sembolün dosyası eksik ya da ölçüm eski yıllar gelmeden yapılmış
-                "early_missing": early and any(lacks_early_years(s, day) for s, df in frames.items()
-                                               for day in (df.index.min(), pd.Timestamp(first)))}
+                "early_missing": early and (chosen or "") < DEFAULT_START and any(lacks_early_years(s, day) for s, df in frames.items()
+                                               for day in (df.index.min(), pd.Timestamp(loaded if chosen else first)))}
 
     @app.get("/api/research/keys")
     def research_keys() -> dict:
@@ -359,6 +368,9 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
             budget = len(codes)
         if not text:
             raise HTTPException(400, "Araştırma isteği boş olamaz.")
+        cutoff, day = holdout_start(), body.start.isoformat() if body.start else None
+        if day and cutoff and day >= cutoff:
+            raise HTTPException(400, f"Başlangıç günü final döneminden ({cutoff}) önce olmalı.")
         former = None  # endeks listesinin eski üyeleri (G-1032); listede olmayan seçimlerde yok
         if body.asset_type:
             basket = next((b for b in asset_type_baskets() if b["key"] == body.asset_type), None)
@@ -383,7 +395,7 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
                 proposer = OwnCodeProposer(codes)
             elif body.source == "sablon":
                 proposer = TemplateProposer(store.tried_codes(results_db, symbols, "sablon", former,
-                                                              tested_from(symbols, body.assumptions)))
+                                                              tested_from(symbols, body.assumptions), day))
             else:
                 proposer = factory(load_keys())
         except QuotaExhausted as exc:
@@ -394,7 +406,8 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
             if active["session"] is not None:
                 raise HTTPException(409, "Bir araştırma zaten çalışıyor; önce durdur ya da bitmesini bekle.")
             session_id = store.create_session(results_db, text, symbols, universe_name, budget, body.cost_bps,
-                                              assumptions=body.assumptions.model_dump(), source=body.source, former=former)
+                                              assumptions=body.assumptions.model_dump(), source=body.source, former=former,
+                                              start_date=day)
             stop = threading.Event()
             per_request = body.per_request if body.source == "gemini" else BATCH  # G-903: yalnız modelin ayarı
             thread = threading.Thread(target=background, args=(session_id, symbols + (former or []), proposer, stop, per_request), daemon=True)
@@ -450,7 +463,8 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
         if candidate["final"] is not None:
             raise HTTPException(400, "Final dönemi bu aday için zaten açıldı; her aday için bir kez açılır.")
         frames, _ = load_frames(session_universe(session).symbols, session_currency(session))
-        if (candidate["result"] or {}).get("first_date", "") >= DEFAULT_START:  # G-1033: aday 2000'den ölçülmüştü; final
+        result = candidate["result"] or {}
+        if result.get("warm_from", result.get("first_date", "")) >= DEFAULT_START:  # G-1033: aday 2000'den ölçülmüştü; final
             frames = without_early_years(frames)  # aynı geçmişle hesaplanır (bütün geçmişe bakan gösterge değişmesin)
         if not frames:
             raise HTTPException(502, "Evrendeki sembollerin verisi yüklenemedi.")
