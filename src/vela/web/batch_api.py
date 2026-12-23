@@ -75,6 +75,8 @@ def symbol_row(symbol: str, close: pd.Series, positions: pd.Series, cost_bps: fl
     strategy = equity_metrics(strategy_equity, risk_free)
     benchmark = equity_metrics(bench_equity, risk_free)
     sharpe, bench_sharpe = finite_or_none(strategy["sharpe"]), finite_or_none(benchmark["sharpe"])
+    if hold is not None and not hold.loc[close.index].iloc[:-1].any():  # dönemde hiç üye değildi: ikisi de sadece nakit
+        sharpe = bench_sharpe = None
     total, bench_total = finite_or_none(strategy["total_return"]), finite_or_none(benchmark["total_return"])
     return {
         "symbol": symbol,

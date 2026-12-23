@@ -180,6 +180,22 @@ def test_locked_exit_day_delays_buy_and_hold_too(client, monkeypatch):
     assert row["bench_total_return"] == pytest.approx(sold_next_day, rel=1e-9)
 
 
+def test_symbol_that_was_never_a_member_in_the_period_is_not_counted(client, tmp_path, monkeypatch):
+    """Dönemde hiç üye olmayan hissede strateji de al-tut da sadece nakittir: çapraz testte eşitlik sayılmaz."""
+    events = write_events(tmp_path / "yeni.csv", ["2024-06-03,BIST30,GARAN.IS,giris"])  # fiyatlar 2023'te bitiyor
+    monkeypatch.setenv("VELA_UYELIK_DOSYASI", str(events))
+    rates = tmp_path / "faizler"
+    rates.mkdir()
+    (rates / "TRY.csv").write_text("date,annual_pct\n2015-01-01,8\n2018-09-14,24\n2021-01-01,17\n", encoding="utf-8")
+    monkeypatch.setenv("VELA_FAIZ_DIR", str(rates))
+    for cash in ("rate", "none"):
+        result = client.post("/api/strategy/batch", json={
+            "code": ALWAYS, "universe": "BIST30", "cross": True, "assumptions": {"cash": cash}}, headers=OWN).json()
+        row = {r["symbol"]: r for r in result["rows"]}["GARAN.IS"]
+        assert row["sharpe"] is None and row["bench_sharpe"] is None and row["beat"] is False
+        assert result["cross"]["skipped"] == 1 and result["cross"]["tested"] == len(result["rows"]) - 1
+
+
 def test_buy_and_hold_of_a_user_list_covers_the_whole_period(client, tmp_path, monkeypatch):
     monkeypatch.setenv("VELA_IZLEME_DOSYASI", str(tmp_path / "liste.json"))
     client.put("/api/watchlists/Benim", json={"symbols": ["GARAN.IS"]}, headers=OWN)
