@@ -34,9 +34,12 @@ def build(symbol: str, daily: pd.DataFrame, data: dict[str, Any], catalog_curren
     days = (index.tz_convert("UTC").tz_localize(None) if index.tz is not None else index).normalize()
     columns = {name: ratios[pit.COLUMN_PREFIX + name].to_numpy(dtype=float) for name in RATIOS}
     columns |= {name: np.full(len(days), np.nan) for name in TOTALS}
+    estimated = np.zeros(len(days), dtype=bool)  # G-1195: o gün FAVÖK tahmini mi (yıllık amortismanla)
     for known in pit.known_days(records):
-        flows = pit.state_at(records, date.fromisoformat(known))["flows"]
+        state = pit.state_at(records, date.fromisoformat(known))
+        flows = state["flows"]
         start = days.searchsorted(pd.Timestamp(known))
+        estimated[start:] = "ebitda" in state["estimated"]
         for name in TOTALS:
             columns[name][start:] = np.nan if flows.get(name) is None else flows[name]
     filled = np.flatnonzero(np.any([np.isfinite(values) for values in columns.values()], axis=0))
@@ -50,4 +53,6 @@ def build(symbol: str, daily: pd.DataFrame, data: dict[str, Any], catalog_curren
         "note": None if scale is not None else "Fiyat ve tablo para birimi farklı: F/K, PEG, PD/DD ve FD/FAVÖK hesaplanmadı.",
         "dates": list(days[first:].strftime("%Y-%m-%d")),
         "series": {name: _plain(values[first:]) for name, values in columns.items()},
+        # FD/FAVÖK ve FAVÖK marjının tahmini olduğu günler (noktalı çizilir); kesin değer yıllık rapordan
+        "estimated": {"favok": [bool(flag) for flag in estimated[first:]]},
     }

@@ -608,6 +608,26 @@ def _flow_window(known: list[dict]) -> tuple[dict | None, str | None, dict | Non
     return flows, flow_end, growth_base
 
 
+ESTIMATE_QUARTERS = 4  # yıllık amortisman en çok bu kadar çeyrek sonrasının tahmininde kullanılır
+
+
+def _estimated_ebitda(known: list[dict], flows: dict | None, flow_end: str | None) -> float | None:
+    """G-1195: FAVÖK tahmini = son 12 ayın faaliyet kârı + son yıllık rapordaki amortisman (yıllık FAVÖK − faaliyet kârı).
+
+    Bazı ABD şirketleri amortismanı çeyreklik raporda standart etiketle vermez (23.12 SEC verisi: MSFT, CSCO, LMT, AVGO;
+    608 şirketin 43'ü): FAVÖK yalnız yıl sonlarında bilinir, aradaki 9 ay FD/FAVÖK ve FAVÖK marjı boş kalırdı. Amortisman
+    yavaş değişir: çeyreklik verisi olan şirketlerde 18.941 dönemde tahminin sapması ortanca %0,9, %90'ında %6,4'ün altında.
+    Yıllık amortisman da yoksa ya da `ESTIMATE_QUARTERS`'tan eskiyse tahmin yok (boş kalır)."""
+    if not flows or flow_end is None or flows.get("ebitda") is not None or flows.get("operating_income") is None:
+        return None
+    annuals = sorted((r for r in known if r["kind"] == "A" and r["end"] <= flow_end
+                      and r["values"].get("ebitda") is not None and r["values"].get("operating_income") is not None),
+                     key=lambda r: r["end"])
+    if not annuals or _quarter_number(flow_end) - _quarter_number(annuals[-1]["end"]) > ESTIMATE_QUARTERS:
+        return None
+    return flows["operating_income"] + annuals[-1]["values"]["ebitda"] - annuals[-1]["values"]["operating_income"]
+
+
 def _newest_value(newest_first: list[dict], key: str) -> float | None:
     """Kalemi taşıyan en yeni dönemdeki değer. Azınlık payı ayrılamadığı için boş bırakılmış döneme (`unsplit`, G-947)
     gelinirse None: yıllar önceki rakam bugünküymüş gibi kullanılmaz. Doğruluğu belirsiz son pay sayısı da öyle (G-1062)."""
@@ -667,6 +687,9 @@ def state_at(records: list[dict], day: date, real_growth: bool = True) -> dict[s
     elif real_growth and newest >= REAL_GROWTH_FROM and all(r.get("basis") == "yasal_sure" for r in known):
         in_month = [{**r, "values": _in_money(r, month, month)} for r in known]
     flows, flow_end, growth_base = _flow_window(known)
+    estimate = _estimated_ebitda(known, flows, flow_end)
+    if estimate is not None:
+        flows = {**flows, "ebitda": estimate}
     real_flows, _, real_base = _flow_window(in_month) if in_month else (flows, None, growth_base)
     # Bilanço: her kalem, onu taşıyan en yeni dönemden (ör. gelir tablosu bilançodan bir çeyrek yeni olabilir).
     newest_first = sorted(known, key=lambda r: (r["end"], r["kind"] == "Q"), reverse=True)
@@ -686,6 +709,7 @@ def state_at(records: list[dict], day: date, real_growth: bool = True) -> dict[s
         "growth_of": (real_flows or {}, real_base or {}), "deflated": in_month is not None,
         "before": {"flows": growth_base or {}, "balance": balance_before},
         "debt_unknown": _debt_unreadable(newest_first) or _debt_unreadable(before),
+        "estimated": ("ebitda",) if estimate is not None else (),  # G-1195: tahmini kalemler
     }
 
 

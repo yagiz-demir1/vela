@@ -440,3 +440,23 @@ def test_bist_record_without_any_share_count_is_not_complete():
     assert pit.complete("TURSG.IS", {**item, "share_rule": pit.SHARE_RULE})  # bir kez denendi: döngüye girmez
     record["values"]["shares"] = 10.0e9
     assert pit.complete("TURSG.IS", item)
+
+
+def test_ebitda_is_estimated_from_annual_depreciation_between_annual_reports():
+    """G-1195: çeyreklik amortisman yoksa FAVÖK = son 12 ay faaliyet kârı + son yıllık amortisman; işaretli."""
+    def record(end, kind, operating, ebitda=None, available=None):
+        values = {"revenue": operating * 4, "net_income": operating / 2, "operating_income": operating, "ebitda": ebitda}
+        return {"end": end, "kind": kind, "available": available or end, "basis": "kaynak", "values": values}
+
+    records = [record("2024-12-31", "A", 400.0, 520.0, "2025-02-01")]  # yıllık amortisman 120
+    records += [record(end, "Q", 100.0 + 10 * i) for i, end in enumerate(("2024-03-31", "2024-06-30", "2024-09-30", "2024-12-31"))]
+    records += [record("2025-03-31", "Q", 150.0, None, "2025-05-01")]
+    exact = pit.state_at(records, date(2025, 3, 1))
+    assert exact["flows"]["ebitda"] == 520.0 and exact["estimated"] == ()  # yıl sonu: rapordaki kesin değer
+    later = pit.state_at(records, date(2025, 6, 1))
+    assert later["flows"]["ebitda"] == pytest.approx(110.0 + 120.0 + 130.0 + 150.0 + 120.0)
+    assert later["estimated"] == ("ebitda",)
+    no_annual = [r for r in records if r["kind"] == "Q"]  # yıllık amortisman da yok: tahmin yok, boş kalır
+    assert pit.state_at(no_annual, date(2025, 6, 1))["flows"]["ebitda"] is None
+    old = [record("2022-12-31", "A", 400.0, 520.0, "2023-02-01"), *no_annual]  # çok eski yıllık kullanılmaz
+    assert pit.state_at(old, date(2025, 6, 1))["flows"]["ebitda"] is None

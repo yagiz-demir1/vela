@@ -4,7 +4,7 @@
 import { fetchFinancialHistory } from './api.js';
 import { $, span } from './dom.js';
 import { tableUnit } from './financials.js';
-import { DEFAULT_RANGE, MIN_POINTS, PANELS, RANGES, WIDTH, formatDay, formatNumber, formatPanelValue, indexAt, longTermStats,
+import { DEFAULT_RANGE, ESTIMATED_SERIES, MIN_POINTS, PANELS, RANGES, WIDTH, formatDay, formatNumber, formatPanelValue, indexAt, longTermStats,
   panelSvg, visibleRange, wheelRange, xAt } from './financial-trends.js';
 import { withPercent } from './format.js';
 import { state } from './state.js';
@@ -66,12 +66,31 @@ function summary(panel, data, stats, divisor, clipped) {
   return box;
 }
 
+/** Grafiğin altındaki açıklama (G-1195): tahmini kısım, hesaplanamayan FAVÖK ya da PEG'deki boşluk. */
+function panelReason(panel, data, estimated) {
+  const uses = panel.series.map(([key]) => key).filter((key) => ESTIMATED_SERIES.has(key));
+  if (uses.length) {
+    const guessed = uses.some((key) => estimated[key]?.some((flag, i) => flag && data[panel.series.findIndex(([k]) => k === key)][i] !== null));
+    if (guessed) {
+      return 'Noktalı çizgi tahminidir: şirket amortismanı yalnız yıllık raporda veriyor; arada FAVÖK, son 12 ayın faaliyet kârına son yıllık amortisman eklenerek hesaplanır. Dolu nokta yıllık rapordaki kesin değerdir.';
+    }
+    const empty = uses.every((key) => data[panel.series.findIndex(([k]) => k === key)].every((value) => value === null));
+    if (empty) return 'FAVÖK hesaplanamıyor: şirket amortismanı kaynağa standart kalemle vermiyor (sigorta ve finans şirketlerinde olağan).';
+  }
+  if (panel.key === 'peg' && data[0].some((value) => value === null) && data[0].some((value) => value !== null)) {
+    return 'Boşluklar kârın bir yıl öncesine göre artmadığı dönemlerdir: büyüme eksiyken PEG hesaplanmaz. Büyüme sıfıra yaklaşınca PEG sıçrar.';
+  }
+  return null;
+}
+
 function panelCard(panel, unit) {
   const { dates, series } = view.history;
   const [from, to] = visibleRange(dates, view.range, view.zoom, panel);
   const data = panel.series.map(([key]) => series[key].slice(from, to + 1));
   const stats = panel.single ? longTermStats(dates, series[panel.key], data[0].at(-1)) : null;
-  const drawn = panelSvg(panel, dates.slice(from, to + 1), data, stats, unit.divisor);
+  const flags = view.history.estimated?.favok?.slice(from, to + 1);
+  const estimated = Object.fromEntries(panel.series.filter(([key]) => ESTIMATED_SERIES.has(key)).map(([key]) => [key, flags]));
+  const drawn = panelSvg(panel, dates.slice(from, to + 1), data, stats, unit.divisor, estimated);
   const card = document.createElement('figure');
   card.className = 'grafik-karti';
   card.dataset.panel = panel.key;
@@ -92,6 +111,8 @@ function panelCard(panel, unit) {
     plot.append(span('soluk-not', 'Bu aralıkta değer yok.'));
   }
   card.append(plot);
+  const reason = panelReason(panel, data, estimated);
+  if (reason) card.append(span('soluk-not egilim-neden', reason));
   return card;
 }
 
