@@ -55,6 +55,7 @@ from vela.data.loader import forget_latest_day, needs_final_close
 from vela.data.quality import clean_prices
 from vela.data.store import read_prices, resample_prices, store_path, update_store
 from vela.data.symbols import get_symbol, load_symbols
+from vela.data.turn import in_turn
 from vela.data.user_file import FileBusy
 from vela.data import yahoo_errors
 from vela.data.yahoo_errors import failure_text
@@ -524,14 +525,17 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     register_health_routes(app, store_root=store_root, clock=lambda: today(),  # G-136: veri sağlığı
                            prefetch=prefetch_daily, refresh_one=refresh_daily_error)
 
+    refresh_turn = threading.Lock()
+
     def force_download(symbol: str) -> str | None:
         """Ayarlar → Veri → Şimdi güncelle (10.12): taze olsa da indirir; aynı sembolün başka indirmesini bekler."""
         lock = symbol_lock(symbol)
         if not lock.acquire(timeout=LOCK_WAIT_SECONDS):
             return "Başka bir istek bu sembolü indiriyor; atlandı."
         try:
-            forget_latest_day(symbol)  # yoksa aynı gün önbellek yeterli sayılır, kaynağa gidilmez
-            return download(symbol)
+            with in_turn(refresh_turn):  # G-1081: hesap sırayla, Yahoo beklemesi birlikte
+                forget_latest_day(symbol)  # yoksa aynı gün önbellek yeterli sayılır, kaynağa gidilmez
+                return download(symbol)
         finally:
             lock.release()
 

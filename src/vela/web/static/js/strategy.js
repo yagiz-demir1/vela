@@ -18,9 +18,9 @@ import { setupPortfolioTab, showPortfolioTab } from './strategy-portfolio.js';
 import { setupFactorTab } from './strategy-factor.js';
 import { isMissing, percent, decimal, tone, isoDay } from './format.js';
 import { strategyLabel } from './compare-table.js';
-import { $, element, card, statRow, confirmFirst, setBoxStatus } from './dom.js';
+import { $, element, card, statRow, confirmFirst, setBoxStatus, resultNote } from './dom.js';
 import { t, locale } from './i18n.js'; // G-160: grafik (tuval) seri adları sayfa çevirisine girmez
-import { setupAssumptions, getAssumptions, getBenchmark, assumptionsLabel } from './assumptions.js';
+import { setupAssumptions, getAssumptions, getBenchmark, getTax, assumptionsLabel } from './assumptions.js';
 import { setupRisk, getRisk, riskLabel, riskRow } from './risk.js';
 import { formatMoment } from './clock.js';
 import { chartTheme, themedChart } from './theme.js';
@@ -262,7 +262,7 @@ function renderSummary(result, request) {
   const last = result.equity.at(-1)?.time;
   const range = first !== undefined ? ` ${day(first)} – ${day(last)}` : '';
   const header = `${result.name} · ${request.symbol} · ${PERIOD_NAMES[result.period]} dönemi${range} · ${result.cost_bps ?? request.cost_bps} bps · `
-    + `${assumptionsLabel(result.assumptions)} · günlük` // G-111: sonucun hangi varsayımla hesaplandığı
+    + `${assumptionsLabel({ ...result.assumptions, tax: result.after_costs?.settings })} · günlük` // G-111: sonucun hangi varsayımla hesaplandığı
     + (result.risk ? ` · ${riskLabel(result.risk.settings)}` : '');
   summary.append(element('div', 'baslik', header));
 
@@ -298,7 +298,7 @@ function note(text, className = 'not') {
 function renderNotes(result) {
   const notes = $('strateji-notlar');
   notes.replaceChildren();
-  for (const text of result.notes ?? []) notes.append(note(text)); // G-111: varsayım notları (USD çevrimi, eksik açılış)
+  for (const text of result.notes ?? []) notes.append(resultNote(text)); // G-111: varsayım notları (USD çevrimi, eksik açılış)
   if (result.real) {
     notes.append(note(`Reel getiri: sonuç ${result.real.title} ile enflasyondan arındırıldı (her gün, o gün yayımlanmış `
       + `son değerle; veri ${isoDay(result.real.last_period)} dönemine kadar).`));
@@ -607,6 +607,7 @@ async function runTest() {
     risk: getRisk(),
   };
   // G-395: kullanıcının seçtiği tarih aralığı (boşsa dönemin tamamı)
+  if (getTax()) request.tax = getTax(); // G-1100: vergi ve fon gideri (kapalıysa gönderilmez)
   if ($('test-baslangic').value) request.start = $('test-baslangic').value;
   if ($('test-bitis').value) request.end = $('test-bitis').value;
   if ($('test-siniri').value) request.cutoff = $('test-siniri').value; // Yağız 11.12: final sınırı da seçilebilir

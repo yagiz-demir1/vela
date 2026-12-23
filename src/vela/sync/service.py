@@ -10,6 +10,7 @@ import threading
 from datetime import UTC, datetime
 from typing import Callable
 
+from vela.sync import records
 from vela.sync.account import Account, AccountError
 from vela.sync.engine import Engine, Result
 
@@ -32,7 +33,8 @@ class SyncService:
             return {"durum": "kapali"}
         kind = "soru" if self._question else "hata" if self._error else "tamam" if self._last else "bekliyor"
         return {"durum": kind, "son": self._last, "hata": self._error, "soru": self._question,
-                "cakisan": [list(item) for item in self._conflicts], "reddedilen": [list(item) for item in self._rejected]}
+                "cakisan": [[kind, records.label(kind, key)] for kind, key in self._conflicts],
+                "reddedilen": [[kind, records.label(kind, key), why] for kind, key, why in self._rejected]}
 
     def sync(self, seen: int | None = None) -> dict:
         """Bir tur. `seen`: pencerenin gördüğü son `sira`; dönen `gelen` ondan sonra buluttan gelenlerdir."""

@@ -1,9 +1,15 @@
 """Günlük fiyat geçmişinin başlangıcı (G-1033).
 
-Semboller 2000'den indirilir. DAX ve NASDAQ-100 endeksleri daha eskiden başlar: Yahoo'da gerçek günlük kapanışları var ve
+Semboller 2000'den indirilir. DAX, NASDAQ-100, S&P 500, FTSE 100 ve Nikkei 225 daha eskiden başlar: Yahoo'da gerçek günlük kapanışları var ve
 şans testinin gücü uzun geçmişle artar (200 denemede yaklaşık %25 → %47; ölçüm 23.12.2026). DAX'ın ilk yıllarında gün içi
 fiyat yoktur (açılış = yüksek = düşük = kapanış); açılışla işlem yapan strateji o çeyreklerde işlem yapmaz
 (`engine.sessions.usable_opens`).
+
+S&P 500, FTSE 100 ve Nikkei 225 (G-1161): göreli güç gibi göstergeler bunları okur; 2000'de başlarlarsa 1995'ten koşulan
+strateji 5 yıl boyunca sessizce nakitte kalır. 23.12.2026 ölçümü: 1985-1999 yıl sonu kapanışları bilinen değerlerle aynı
+(Nikkei 1985 ve 1986'nın son günü eksik), yılda 244-254 gün, fiyatsız ya da tekrarlı gün yok. Hepsi NASDAQ-100 ile aynı
+günden başlar: ABD'nin faiz kararları da Eylül 1985'ten beri var. BIST 100 2000'de kalır: Yahoo'da Temmuz 1997'de başlıyor
+ve TL'nin 2002 öncesi politika faizi yok.
 """
 
 import time
@@ -12,7 +18,8 @@ from collections.abc import Callable
 import pandas as pd
 
 DEFAULT_START = "2000-01-01"
-EARLY_STARTS = {"^GDAXI": "1987-12-30", "^NDX": "1985-10-01"}  # Yahoo'daki ilk gün
+EARLY_STARTS = {"^GDAXI": "1987-12-30", "^NDX": "1985-10-01",  # Yahoo'daki ilk gün
+                "^GSPC": "1985-10-01", "^FTSE": "1985-10-01", "^N225": "1985-10-01"}
 LATE_DAYS = 365  # saklanan veri başlangıçtan bu kadar geç başlıyorsa eski yıllar eksiktir
 
 

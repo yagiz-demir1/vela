@@ -4,7 +4,7 @@
 
 import { fetchUniverses, postStrategyBatch } from './api.js';
 import { percent, decimal, tone, isoDay } from './format.js';
-import { $, element, card, statRow, setBoxStatus, fillUniverses } from './dom.js';
+import { $, element, card, statRow, setBoxStatus, fillUniverses, resultNote } from './dom.js';
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
 import { getRisk, riskLabel, riskRow } from './risk.js';
 
@@ -70,7 +70,7 @@ function renderNotes(result) {
   }
   // G-360: hayatta kalma uyarısı (bugünkü üyeler geçmişe uygulandı) belirgin kutuda.
   if (result.survivorship) notes.push(element('p', 'uyari-kutusu hayatta-kalma', result.survivorship));
-  for (const text of result.notes ?? []) if (text !== result.survivorship) notes.push(element('p', 'not', text)); // G-111: varsayım notları
+  for (const text of result.notes ?? []) if (text !== result.survivorship) notes.push(resultNote(text)); // G-111: varsayım notları
   if (result.real) {
     notes.push(element('p', 'not', `Reel getiri: ${result.real.title} ile enflasyondan arındırıldı `
       + `(veri ${isoDay(result.real.last_period)} dönemine kadar).`));

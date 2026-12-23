@@ -156,16 +156,30 @@ def restrict_shorts(positions: pd.Series, symbol: str) -> tuple[pd.Series, str |
 
 
 # --- Tavan/taban (fiyat marjı) kuralı (G-169, Yağız 11.12) ---------------------------------------------------------
-# BIST hisselerinde günlük fiyat değişimi ±%10 ile sınırlıdır. Kapanış tavandaysa o kapanıştan alım emri çoğu zaman
+# BIST hisselerinde günlük fiyat değişimi sınırlıdır (bugün ±%10; geçmişi aşağıda). Kapanış tavandaysa o kapanıştan alım emri çoğu zaman
 # dolmaz (satıcı yok), tabandaysa satış dolmaz. Motor bunu bilmezse momentum stratejileri iyi görünür. Gerçek veride
 # (BIST 100, 2000–2026) ölçüm: 20 günlük kırılım stratejisinde yıllık getiri ortalama −0,7 puan, sert yükselişi
 # izleyen stratejide −1,9 puan değişti (en kötü sembolde −25); 50/200 ortalama kesişiminde etkisi yok.
 # Veri düzeltilmiş fiyat olduğu için sınır tam %10 değil: %9,5 ve üstü değişim ve kapanışın günün en yükseğinde (tavan)
 # ya da en düşüğünde (taban) olması "kilitli" sayılır. "next_open"da işlem ertesi günün açılışında olduğu için o
 # açılışın tavanda (açılış = en yüksek) ya da tabanda (açılış = en düşük) olmasına bakılır.
+# Sınır tarihe göre değişti (G-1102; Borsa İstanbul duyuruları "Tek seans dönemi" 30.11.2015 ve 2020/20):
+# - 27.11.2015'e kadar seans başına ±%10, baz fiyat önceki seansın ağırlıklı ortalaması: günlük veriden tam bilinemez;
+#   eski yaklaşım (%9,5 ve günün ucunda kapanış) kalır.
+# - 30.11.2015 – 12.03.2020: günlük ±%20, baz önceki kapanış: %10'luk hareket kilit değildir; eşik %19.
+# - 13.03.2020'den beri günlük ±%10: eşik %9,5.
 
 PRICE_LIMIT_MARKETS = {("BIST", "hisse")}
 LIMIT_MOVE = 0.095
+LIMIT_CHANGES = ((pd.Timestamp("2015-11-30"), 0.19), (pd.Timestamp("2020-03-13"), LIMIT_MOVE))  # (ilk gün, eşik)
+
+
+def limit_moves(index: pd.DatetimeIndex) -> pd.Series:
+    """Her işlem günü için "kilitli" sayılan en küçük günlük değişim (o gün geçerli sınıra göre)."""
+    moves = pd.Series(LIMIT_MOVE, index=index)
+    for first_day, move in LIMIT_CHANGES:
+        moves[index >= first_day] = move
+    return moves
 
 
 def has_price_limits(symbol: str) -> bool:
@@ -195,8 +209,9 @@ def locked_days(prices: pd.DataFrame, execution: str = "close") -> tuple[pd.Seri
     move = price / prev_close - 1.0
     at_top = (price - top).abs() <= 1e-9 * price.abs().clip(lower=1.0)
     at_bottom = (price - bottom).abs() <= 1e-9 * price.abs().clip(lower=1.0)
-    up = ((move >= LIMIT_MOVE) & at_top).fillna(False)
-    down = ((move <= -LIMIT_MOVE) & at_bottom).fillna(False)
+    limit = limit_moves(prices.index)  # işlemin yapıldığı günün sınırı (aşağıda sinyal gününe kaydırılır)
+    up = ((move >= limit) & at_top).fillna(False)
+    down = ((move <= -limit) & at_bottom).fillna(False)
     if execution in ("next_open", "next_close"):
         up = up.shift(-1, fill_value=False)
         down = down.shift(-1, fill_value=False)
