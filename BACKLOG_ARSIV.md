@@ -6762,6 +6762,34 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Örnek girdi → çıktı:** `g.tuketici_guveni_de() > 100` → "tuketici_guveni_de strateji testinde kullanılamaz: …".
 
+## [x] G-1036: "Kendi stratejini yaz"da Ayarlar menüsü ekrandan taşmaz
+
+**Hedef:** Geriye dönük test sayfasında hangi kaynak seçili olursa olsun Ayarlar menüsü bütünüyle ekranda açılır; "Varsayımlar" düğmesine ulaşılır.
+
+**Bitme şartı (test):**
+- 1024 ve 1400 piksel genişlikte üç kaynakta da menü ekranın içinde kalır ve "Varsayımlar" tıklanabilir
+
+**Dokunulacak dosyalar:** `src/vela/web/static/css/app.css`, `tests/tarayici/test_arastirma_kaynak.py`
+
+**Kapsam dışı:** Menünün içeriği ve öteki sayfalar.
+
+**Örnek girdi → çıktı:** 1024 piksel, "Kendi stratejini yaz": menünün sol kenarı önce −524, şimdi 0'ın sağında.
+
+## [x] G-1035: Eski sürümden kalan DAX dosyası testi sessizce 2000'den başlatmaz
+
+**Hedef:** 2000 öncesi verisi olan endeksin (DAX, NASDAQ-100) kayıtlı dosyası o yılları taşımıyorsa, yeni yazılmış olsa bile hemen tazelenir; tazelenemezse ekranda söylenir.
+
+**Bitme şartı (test):**
+- 2000'den başlayan taze dosya ilk açılışta 1987'ye uzar; uzamış dosya 6 saat yeniden indirilmez
+- Eski yıllar indirilemezse grafikte ve testlerde veri uyarısı çıkar; atölyede oturumun durumunda "Eksik veri" satırı görünür
+- Kaynak en çok 10 dakikada bir yeniden denenir
+
+**Dokunulacak dosyalar:** `src/vela/web/app.py`, `src/vela/data/history.py`, `src/vela/web/research_api.py`, `src/vela/web/static/js/research.js`, çeviriler, `tests/test_research_api.py`
+
+**Kapsam dışı:** Tazelik süresi (6 saat) ve öteki semboller.
+
+**Örnek girdi → çıktı:** 1 saat önce eski sürümle yazılmış ^GDAXI dosyası: önce 2000-01-03'ten, şimdi 1987-12-30'dan.
+
 ## [x] G-1033: DAX ve NASDAQ-100 testleri 2000 öncesini de kullanır
 
 **Hedef:** DAX (1987'den) ve NASDAQ-100 (1985'ten) endekslerinin fiyatı ve o yılların faizi programa gelir; atölyede bu endekslerin testi daha uzun geçmişle yapılır.

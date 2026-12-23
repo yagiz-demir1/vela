@@ -115,7 +115,7 @@ def test_research_runs_in_background_on_development_data_and_is_summarised(make,
     assert data["session"]["status"] == "bitti" and data["session"]["universe_name"] == "Emtia"
     assert [c["name"] for c in data["candidates"]] == ["Ortalama üstü", "Hep içeride"]
     assert all(c["decision"] in {"zayıf", "final testine hazır", "geleceğe bakıyor"} for c in data["candidates"])
-    assert data["period"] == {"cutoff": "2024-01-01", "start": "2016-01-01", "end": "2023-12-29"}
+    assert data["period"] == {"cutoff": "2024-01-01", "start": "2016-01-01", "end": "2023-12-29", "early_missing": False}
     assert client.app.seen["last_date"] < pd.Timestamp("2024-01-01")  # model ve kod final verisini görmedi
     assert data["model"] == "sahte"
     assert count_trials(str(tmp_path / "sonuc.sqlite"), "gelistirme", source="arastirma") == 2
@@ -587,3 +587,54 @@ def test_index_opens_from_2000_when_the_early_years_cannot_be_downloaded(tmp_pat
     client = TestClient(create_app(source=source_without_early, store_root=tmp_path / "d", results_db=tmp_path / "s.sqlite"),
                         base_url=BASE)
     assert client.get("/api/candles", params={"symbol": "^GDAXI"}).status_code == 200
+
+
+def test_a_fresh_file_without_the_early_years_is_downloaded_again_and_a_failure_is_shown(tmp_path, monkeypatch):
+    """G-1035: eski sürümün az önce yazdığı, 2000'den başlayan DAX dosyası 6 saat "taze" sayılıp testi sessizce kısaltmaz.
+    Eski yıllar alınamazsa ekranda yazar, kaynak her istekte zorlanmaz, sonra yeniden denenir."""
+    from vela.data import history
+    from vela.data.store import store_path, update_store
+    closed, asked = [True], []
+
+    def flaky(ticker, start, end):
+        asked.append(start)
+        if closed[0] and start < "2000":
+            raise RuntimeError("Yahoo kapalı")
+        return always_open(ticker, start, end)
+
+    def always_open(ticker, start, end):
+        index = pd.bdate_range(start, pd.Timestamp(end) - pd.Timedelta(days=1), name="date")
+        close = 100 + pd.Series(index.dayofyear, index=index) / 50
+        return pd.DataFrame({"open": close, "high": close, "low": close, "close": close, "volume": 0.0}, index=index)
+
+    root, db = tmp_path / "d", str(tmp_path / "s.sqlite")
+    tomorrow = (pd.Timestamp.today() + pd.Timedelta(days=1)).strftime("%Y-%m-%d")
+    assert not update_store(["^GDAXI"], "2000-01-01", tomorrow, source=flaky, root=root)["hatalar"]
+    client = TestClient(create_app(source=flaky, store_root=root, results_db=db, research_runner=in_process), base_url=BASE)
+
+    def candles():
+        data = client.get("/api/candles", params={"symbol": "^GDAXI"}).json()
+        return pd.Timestamp(data["candles"][0]["time"], unit="s").year, data["warning"] or ""
+
+    def period(*symbols):
+        body = {"universe": "", "symbols": symbols or ["^GDAXI"], "source": "kendi", "code": ALWAYS, "budget": 1}
+        return wait_done(client, start(client, **body).json()["session_id"])["period"]
+
+    year, warning = candles()
+    assert year == 2000 and history.EARLY_MISSING in warning
+    old = period()
+    assert old["early_missing"] and old["start"].startswith("2000")
+    assert sum(first < "2000" for first in asked) == 1
+    assert not update_store(["^NDX"], "1985-10-01", tomorrow, source=always_open, root=root)["hatalar"]
+    assert period("^NDX", "^GDAXI")["early_missing"]  # sepette yalnız DAX eksikken de yazar
+    monkeypatch.setattr(history, "RETRY_SECONDS", 0)
+    closed[0] = False
+    year, warning = candles()
+    assert year == 1987 and history.EARLY_MISSING not in warning
+    new = period()
+    assert new["start"] == "1987-12-30" and not new["early_missing"]
+    count = len(asked)
+    candles()
+    assert len(asked) == count  # eksiksiz dosya yine 6 saat taze
+    store_path("^GDAXI", root=root).write_bytes(b"bozuk")
+    assert candles()[0] == 1987  # okunamayan dosya yeniden indirilir

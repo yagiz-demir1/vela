@@ -624,6 +624,8 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
 - 2026-12-23 · G-1065 İşlem listesi · "Ertesi gün açılışı" seçiliyken listedeki tarih ve fiyat, kazanan işlem oranı da motorun işlem yaptığı açılıştan gelir (önce sinyal gününün kapanışıydı).
 - 2026-12-23 · G-1071, G-233 Endeks ve sektör göstergeleri testte · `goreli_guc`, `endeks_fark`, `sektor_rsi_fark`, `sektor_getiri_fark` strateji testinde sessizce 0 işlem veriyordu; artık grafikteki değeri verir, veri yoksa nedenini yazar. AAPL, SAP, THYAO'da giriş günleri bağımsız hesapla aynı.
 - 2026-12-23 · G-1070 Açığa satış hesabı · Satılan adet hedef değişene kadar sabit; toplam getiri işlem listesiyle ve bağımsız araçlarla aynı (DAX 50/200 kısa, maliyetsiz: −%55,8 → −%45,1). Kayıtlı eski açığa satış sonuçları yeniden hesaplanmadı.
+- 2026-12-23 · G-1036 Taşan Ayarlar menüsü · "Kendi stratejini yaz"da Ayarlar menüsü ekranın solundan taşıyordu; artık düğmenin sağına açılır, "Varsayımlar" görünür.
+- 2026-12-23 · G-1035 Eski DAX dosyası · Yeni sürüm kurulunca 2000'den başlayan kayıt 6 saat "taze" sayılıyordu; artık hemen 1987'ye uzar, indirilemezse grafikte ve testte yazar.
 - 2026-12-23 · G-1033 2000 öncesi DAX ve NASDAQ-100 · DAX 1987'den, NASDAQ-100 1985'ten test edilir; o yılların faizi de eklendi (BIS). Karışık sepetler 2000'de başlar. DAX'ta Ekim 1993'e kadar sadece kapanış var.
 - 2026-12-23 · G-1064 Geleceğe bakma denetimi · Seyrek sinyalde veri, sinyalin olduğu günlerde de kesilir; "yarın %3 yükselecekse al" 12 sembolün 4'ünde kaçıyordu, artık hepsinde yakalanır.
 - 2026-12-23 · G-1032 O günkü üyeler · Atölyede DAX 40 ve S&P 500 listeleri o günün üyeleriyle ölçülür; al-tut da (araştırma, toplu test, karma). Eski oturumların hesabı değişmez.
