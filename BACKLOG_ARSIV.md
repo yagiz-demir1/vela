@@ -6914,6 +6914,20 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Kapsam dışı:** Hisse seçimi (faktör) formülü; göstergelerin hesabı.
 
+## [x] G-1073: Uzun vadeli borcu okunamayan ABD şirketi borçsuz görünmesin (Yağız 23.12)
+
+**Hedef:** SEC'te sadece kısa vadeli borç etiketi bulunan dönemde o parça bütün borç sanılmasın (Chevron 33,5 yerine 0,7 milyar $).
+
+**Bitme şartı (test):**
+- Uzun vadeli kısmı bulunmayan dönemde borç boş kalır ve dönem `debt_unknown` işaretlenir; hiç borç etiketi olmayan şirket borçsuz sayılmaya devam eder
+- Borcu boş SEC döneminde en çok 380 gün önceki tam borç kullanılır, daha eskisi kullanılmaz
+- Kısa ve uzun kısmı ayrı etiket ailelerinde olan borç toplanır
+- Eski kuralın yazdığı eksik borç yenilemede ya da eski gece paketinden geri gelmez
+
+**Dokunulacak dosyalar:** `src/vela/data/{sec_financials,fundamentals_pit}.py`, `tests/test_sec_financials.py`
+
+**Kapsam dışı:** Eksik uzun vadeli borcu başka kaynaktan tamamlamak.
+
 ## [x] G-1072: ABD ve Avrupa borcu aynı tanımla (Yağız 23.12)
 
 **Hedef:** ABD şirketlerinin borcu (SEC), Avrupa ve Yahoo rakamları gibi kiralama yükümlülüklerini de içersin; borç/özkaynak ülkeler arasında karşılaştırılabilsin.

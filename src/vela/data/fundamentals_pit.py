@@ -233,6 +233,8 @@ def merge_records(old: list[dict], new: list[dict]) -> list[dict]:
         else:
             kept = merged[key]
             values = record["values"]
+            if kept.get("debt_unknown") and record.get("basis") == "sec_basvuru":  # G-1073: eski kural kısa kısmı yazmıştı
+                values = {**values, "total_debt": None}
             if kept.get("money") or record.get("money"):
                 own, months = kept["end"][:7], kept.get("money") or {}
                 values = _in_money(record, months.get("flow") or own, months.get("balance") or own)
@@ -261,6 +263,8 @@ def _known_values(record: dict, day: date) -> dict[str, float | None]:
 
 def _known_record(record: dict, day: date) -> dict:
     known = {**record, "values": _known_values(record, day)}
+    if record["late"].get("debt_unknown", "") > day.isoformat():  # borcun kısa parçası henüz açıklanmadı (G-1073)
+        known["debt_unknown"] = False
     if record["late"].get("shares", "") > day.isoformat() and record.get("unsplit"):
         # Henüz açıklanmamış pay sayısının belirsizliği de bilinmez: önceki dönemin sayısı kullanılır (G-1062)
         known["unsplit"] = {k: v for k, v in record["unsplit"].items() if k not in ("shares", share_counts.LEVEL)}
@@ -524,14 +528,35 @@ def _newest_value(newest_first: list[dict], key: str) -> float | None:
     return None
 
 
+DEBT_CARRY = timedelta(days=380)
+
+
+def _debt_values(newest_first: list[dict]) -> dict[str, float | None]:
+    """Borcu taşıyan en yeni dönemin kalemleri. SEC kaydında en yeni dönemden en çok `DEBT_CARRY` öncesi (G-1073): borcunu
+    ödeyen ya da borcu artık okunamayan şirkette yıllar önceki borç bugünkü sayılmaz."""
+    for record in newest_first:
+        if record["values"].get("total_debt") is not None:
+            old = record.get("basis") == "sec_basvuru" and _days_before(newest_first, record) > DEBT_CARRY
+            return {} if old else record["values"]
+    return {}
+
+
+def _days_before(newest_first: list[dict], record: dict) -> timedelta:
+    return date.fromisoformat(newest_first[0]["end"]) - date.fromisoformat(record["end"])
+
+
+def _debt_unreadable(newest_first: list[dict]) -> bool:
+    """Son bir yılın dönemlerinden birinde borç kalemi okunamamış mı (`debt_unknown`): borç sıfır sayılmaz."""
+    flagged = [r for r in newest_first if r.get("debt_unknown")]
+    return bool(flagged) and _days_before(newest_first, flagged[0]) <= DEBT_CARRY
+
+
 def _financial_debt(newest_first: list[dict]) -> float | None:
     """Borç − içindeki faaliyet kiralaması (ikisi aynı dönemden). FD/FAVÖK'te kullanılır: ABD muhasebesinde kira FAVÖK'ten
     düşülmüştür, borca da katılırsa iki kez sayılır. Piotroski'de de: kiralama bilançoya 2019'da girdi, borç artmış
     görünürdü. Kalemi olmayan kaynakta borcun kendisi."""
-    for record in newest_first:
-        if (debt := record["values"].get("total_debt")) is not None:
-            return debt - (record["values"].get("operating_lease") or 0.0)
-    return None
+    values = _debt_values(newest_first)
+    return values["total_debt"] - (values.get("operating_lease") or 0.0) if values else None
 
 
 def state_at(records: list[dict], day: date, real_growth: bool = True) -> dict[str, Any] | None:
@@ -555,13 +580,13 @@ def state_at(records: list[dict], day: date, real_growth: bool = True) -> dict[s
     # Bilanço: her kalem, onu taşıyan en yeni dönemden (ör. gelir tablosu bilançodan bir çeyrek yeni olabilir).
     newest_first = sorted(known, key=lambda r: (r["end"], r["kind"] == "Q"), reverse=True)
     balance = {key: _newest_value(newest_first, key) for key in (*BALANCES, share_counts.LEVEL)}
-    balance["financial_debt"] = _financial_debt(newest_first)
+    balance["total_debt"], balance["financial_debt"] = _debt_values(newest_first).get("total_debt"), _financial_debt(newest_first)
     shares_record = next((r for r in newest_first if r["values"].get("shares") is not None), newest_first[0])
     # Bir yıl önceki bilanço (G-372): akım döneminin sonundan 4 çeyrek önce ya da daha eski en yeni değer
     before = [r for r in newest_first
               if flow_end is not None and _quarter_number(r["end"]) <= _quarter_number(flow_end) - 4]
     balance_before = {key: _newest_value(before, key) for key in (*BALANCES, share_counts.LEVEL)}
-    balance_before["financial_debt"] = _financial_debt(before)
+    balance_before["total_debt"], balance_before["financial_debt"] = _debt_values(before).get("total_debt"), _financial_debt(before)
     return {
         "flows": flows or {key: None for key in FLOWS}, "flow_end": flow_end,
         "balance": balance, "balance_end": shares_record["end"],
@@ -569,7 +594,7 @@ def state_at(records: list[dict], day: date, real_growth: bool = True) -> dict[s
         # Büyümenin iki yanı: arındırılmışsa ikisi de son dönemin parasıyla, değilse açıklanan rakamlar
         "growth_of": (real_flows or {}, real_base or {}), "deflated": in_month is not None,
         "before": {"flows": growth_base or {}, "balance": balance_before},
-        "debt_unknown": any(r.get("debt_unknown") for r in known),
+        "debt_unknown": _debt_unreadable(newest_first) or _debt_unreadable(before),
     }
 
 
