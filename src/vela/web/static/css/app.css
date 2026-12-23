@@ -500,6 +500,8 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .rapor-bilgileri dt { color: var(--soluk); }
 .rapor-bilgileri dd { margin: 0; overflow-wrap: anywhere; }
 .rapor-tablo-cercevesi { overflow-x: auto; }
+.katman-raporu { margin: 8px 0; }
+:is(.katman-tablosu, .rapor-olculer) tbody th { white-space: normal; }
 .rapor-tablosu { width: 100%; font-variant-numeric: tabular-nums; }
 .rapor-tablosu th, .rapor-tablosu td { padding: 3px 6px; white-space: nowrap; }
 .rapor-tablosu td { text-align: right; }
@@ -691,6 +693,7 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 #gecmis-tablosu td:first-child { width: 28px; text-align: center; }
 #gecmis-tablosu td.iyi, #karsilastirma-tablosu td.iyi { color: var(--yukari); }
 #gecmis-tablosu td.uyari { color: var(--uyari-yazi); }
+#gecmis .tablo-cercevesi { overflow-x: auto; } /* G-1204: dar pencerede "İşlem" sütunu ve düğmeler kesilmesin */
 #gecmis-tablosu .islem-hucresi { display: flex; gap: 6px; justify-content: flex-end; }
 #gecmis-tablosu .dugme { padding: 3px 9px; font-size: 12px; }
 #gecmis-tablosu .dugme[data-onay="bekliyor"] { color: var(--hata-yazi); background: var(--hata-zemin); border-color: var(--hata-kenar); }

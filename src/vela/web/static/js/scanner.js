@@ -117,6 +117,8 @@ async function run() {
     const where = data.sector ? `${data.universe} · ${data.sector}` : data.universe;
     setStatus(`${where}: koşulu son mumda sağlayan ${data.count} / ${data.total} sembol${note}`, 'tamam');
   } catch (error) {
+    $('tarama-sonuclari').querySelector('tbody').replaceChildren(); // eski taramanın satırları hata satırının altında kalmasın (G-1204)
+    setValuationSymbols([]);
     setStatus(error.message, 'hata');
   } finally {
     button.disabled = false;

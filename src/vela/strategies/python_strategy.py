@@ -7,14 +7,25 @@ pozisyon hesaplar ve geleceğe bakma denetimi yapar.
 import ast
 from dataclasses import dataclass, field
 from types import SimpleNamespace
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, NamedTuple, Optional, Tuple
 
 import numpy as np
 import pandas as pd
 
+from vela.engine.layers import CODE_NAMES, OPTION, Leg, is_layered, leg_settings, net_exposure, prepared_legs
 from vela.engine.sessions import OPEN_DECISION, TIMINGS, usable_opens
 from vela.indicators import registry as indicator_registry
 from vela.indicators.timeframe import higher_indicator, higher_prices
+
+
+class Outcome(NamedTuple):
+    """Stratejinin bir fiyat tablosundaki sonucu. `legs`: katmanlı stratejinin katmanları (G-1220), yoksa None; o zaman
+    `positions` spot ve vadelilerin toplam hedefidir. `checked`: geleceğe bakma denetiminin karşılaştırdığı seriler,
+    `states`: seyrek durumların arandığı doğru/yanlış diziler."""
+    positions: pd.Series
+    legs: Optional[List[Leg]]
+    checked: List[pd.Series]
+    states: List[np.ndarray]
 
 
 @dataclass
@@ -33,17 +44,41 @@ class PythonStrategy:
         veride süzgeç başka karar verebileceği için çalıştırmadan ve geleceğe bakma denetiminden önce bir kez uygulanır."""
         return prices if self.timing == "kapanis" else prices.assign(open=usable_opens(prices))
 
-    def signals(self, prices: pd.DataFrame, **params) -> Tuple[pd.Series, pd.Series]:
-        """Giriş ve çıkış sinyallerini (mantıksal seri) hesaplar."""
+    def _call(self, prices: pd.DataFrame, params: Dict[str, Any]):
+        """Kullanıcı fonksiyonunun döndürdüğü değer."""
         p_obj, f, g = call_arguments(self.params, params, prices)
         if self.timing in OPEN_DECISION:
             f, g = OpenF(prices), OpenG(prices)
 
         try:
-            result = self.func(f, g, p_obj)
+            return self.func(f, g, p_obj)
         except Exception as exc:
             raise ValueError(f"Strateji çalışırken hata: {exc}")
 
+    def outcome(self, prices: pd.DataFrame, **params) -> Outcome:
+        """Stratejiyi bir kez çalıştırır: pozisyonlar ve varsa katmanlar."""
+        result = self._call(prices, params)
+        if not is_layered(result):
+            entry, exit = self._checked_signals(result, prices)
+            positions = self.positions_from(entry, exit)
+            return Outcome(positions, None, [entry, exit, positions], [entry.to_numpy(), exit.to_numpy()])
+        if self.timing != "kapanis":
+            raise ValueError('Katman (spot, vadeli, opsiyon) döndüren strateji kapanışta işlem yapar; zaman="..." yazma.')
+        legs = prepared_legs(result, prices.index)
+        checked = [leg.target for leg in legs] + [leg.vol for leg in legs if leg.vol is not None]
+        checked += [pd.Series([value] * len(prices), index=prices.index) for leg in legs for value in leg_settings(leg)]
+        states = [leg.target.to_numpy() != 0 for leg in legs]
+        return Outcome(net_exposure(legs, prices.index), legs, checked, states)
+
+    def signals(self, prices: pd.DataFrame, **params) -> Tuple[pd.Series, pd.Series]:
+        """Giriş ve çıkış sinyallerini (mantıksal seri) hesaplar."""
+        result = self._call(prices, params)
+        if is_layered(result):
+            raise ValueError("Strateji katman döndürüyor; giriş ve çıkış sinyali yok.")
+        return self._checked_signals(result, prices)
+
+    def _checked_signals(self, result, prices: pd.DataFrame) -> Tuple[pd.Series, pd.Series]:
+        """Dönen (giriş, çıkış) değerlerinin tür ve uzunluk denetimi."""
         if self.timing in ("gun_ici", "gecelik"):  # tek koşul: çıkış zamanı zaten belli
             if not isinstance(result, pd.Series) or result.dtype != bool:
                 example = "f.dun.close > g.dun.sma(50)" if self.timing == "gun_ici" else "f.close > g.sma(50)"
@@ -68,8 +103,8 @@ class PythonStrategy:
         return entry, exit
 
     def positions(self, prices: pd.DataFrame, **params) -> pd.Series:
-        """Strateji sinyallerini pozisyon serisine (1, -1, 0) çevirir."""
-        return self.positions_from(*self.signals(prices, **params))
+        """Strateji sinyallerini pozisyon serisine (1, -1, 0) çevirir; katmanlı stratejide spot ve vadelilerin toplamı."""
+        return self.outcome(prices, **params).positions
 
     def positions_from(self, entry: pd.Series, exit: pd.Series) -> pd.Series:
         """Hesaplanmış giriş/çıkış sinyallerinden pozisyon serisi (strateji yeniden çalıştırılmaz)."""
@@ -236,7 +271,7 @@ def compile_strategy(code: str) -> PythonStrategy:
 
     from vela.strategies.sandbox import safe_globals  # G-907: kısıtlı yerleşikler
 
-    env = safe_globals(strateji=strateji, pd=pd, np=np)
+    env = safe_globals(strateji=strateji, pd=pd, np=np, **CODE_NAMES)
 
     try:
         exec(code, env)
@@ -361,6 +396,13 @@ def suspect_cuts(code: str, held: np.ndarray, prices: pd.DataFrame, start: int) 
     return ordered
 
 
+def _differs(part: pd.Series, full: pd.Series) -> np.ndarray:
+    """Kesilmiş verideki değer tam veridekinden farklı mı; ondalıklı hedeflerde yuvarlama farkı sayılmaz."""
+    if part.dtype == float and full.dtype == float:
+        return ~np.isclose(part.to_numpy(), full.to_numpy(), rtol=1e-9, atol=1e-12, equal_nan=True)
+    return (part != full).to_numpy()
+
+
 def lookahead_dates(
     strategy: PythonStrategy, prices: pd.DataFrame, cuts: Optional[List[int]] = None, **params
 ) -> List[pd.Timestamp]:
@@ -381,13 +423,13 @@ def lookahead_dates(
                 cuts.append(n)
 
     # Strateji tam veride ve her kesimde bir kez çalışır (G-245); pozisyon sinyallerden türetilir.
-    full_entry, full_exit = strategy.signals(prices, **params)
-    full_pos = strategy.positions_from(full_entry, full_exit)
+    full = strategy.outcome(prices, **params)
 
     if automatic and n >= 5:
-        held = full_pos.to_numpy()
-        cuts = sorted({*cuts, *rare_cuts([full_entry.to_numpy(), full_exit.to_numpy()], start),
-                       *change_cuts(held, prices, start)})
+        # Katmanlı stratejide opsiyonun adedi de pozisyondur: değişim günleri bütün hedeflerin toplamından
+        held = (full.positions if full.legs is None else sum(leg.target * (1.0 if leg.kind != OPTION else 0.37)
+                                                             for leg in full.legs)).to_numpy()
+        cuts = sorted({*cuts, *rare_cuts(full.states, start), *change_cuts(held, prices, start)})
         # Kodda ileri kaydırma varsa ve buraya kadarki kesimler bir şey bulmadıysa daha sık bakılır (ikinci tur)
         later = [cut for cut in suspect_cuts(strategy.code, held, prices, start) if cut not in cuts]
     else:
@@ -402,21 +444,12 @@ def lookahead_dates(
         if cut == 0: continue
         part_prices = prices.iloc[:cut]
         try:
-            part_entry, part_exit = strategy.signals(part_prices, **params)
-            part_pos = strategy.positions_from(part_entry, part_exit)
-
-            # Sinyaller ve pozisyonlar karşılaştırılır
-            if not part_entry.equals(full_entry.iloc[:cut]):
-                mismatch = part_entry != full_entry.iloc[:cut]
-                diff_days.update(part_prices.index[mismatch])
-
-            if not part_exit.equals(full_exit.iloc[:cut]):
-                mismatch = part_exit != full_exit.iloc[:cut]
-                diff_days.update(part_prices.index[mismatch])
-
-            if not part_pos.equals(full_pos.iloc[:cut]):
-                mismatch = part_pos != full_pos.iloc[:cut]
-                diff_days.update(part_prices.index[mismatch])
+            part = strategy.outcome(part_prices, **params)
+            if len(part.checked) != len(full.checked):
+                raise ValueError("Katman sayısı veriye göre değişiyor.")
+            # Sinyaller, pozisyonlar ve katman hedefleri karşılaştırılır
+            for part_series, full_series in zip(part.checked, full.checked):
+                diff_days.update(part_prices.index[_differs(part_series, full_series.iloc[:cut])])
         except Exception:
             # Kesilmiş veride çalışamayan strateji denetlenemez; geçmek, geleceğe bakanı (ör. f.close.iloc[299])
             # gizlerdi. Kesimin son günü bulgu sayılır (inceleme, 30.11).

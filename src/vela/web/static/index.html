@@ -326,6 +326,7 @@
           <table id="strateji-metrikler" class="veri-tablosu">
             <tbody><tr><td class="soluk-not">Henüz test yapılmadı.</td></tr></tbody>
           </table>
+          <div id="strateji-katmanlar" class="katman-raporu" hidden></div>
           <table id="strateji-rejimler" class="veri-tablosu rejim-tablosu" aria-label="Piyasa rejimine göre sonuç" hidden></table>
           <table id="strateji-oynakliklar" class="veri-tablosu rejim-tablosu" aria-label="Oynaklığa göre sonuç" hidden></table>
           <table id="strateji-monte-carlo" class="veri-tablosu rejim-tablosu" aria-label="Monte Carlo sonucu" hidden></table>
@@ -528,6 +529,18 @@
           <li><code>zaman="acilis"</code> <span>açılışta karar verir ve o açılışta işlem yapar; giriş ve çıkış koşulu döndürür.</span></li>
           <li><span>Karar açılışta verilince bugünden sadece açılış fiyatı (f.open) bilinir; önceki gün için f.dun.close, g.dun.sma(20) yazılır.</span></li>
           <li><span>Sık al-sat pahalıdır: her gün işlem yılda yaklaşık 250 alım ve 250 satım demektir.</span></li>
+        </ul>
+      </details>
+      <details class="arastirma-zaman-notu" id="arastirma-katman-notu">
+        <summary>Katmanlar: kaldıraç, vadeli, opsiyon ve korunma</summary>
+        <ul class="soluk-not">
+          <li><span>Giriş ve çıkış yerine katman listesi döndür; hepsi aynı hesapta birlikte ölçülür:</span> <code>return [spot(1.0), vadeli(-0.5 * riskli)]</code></li>
+          <li><code>spot(oran)</code> <span>varlığın kendisi; oran sermayenin payı (0 ile 1 arası).</span></li>
+          <li><code>vadeli(kaldirac, teminat=10, gecis_ay=3, gecis_bps=None, denge=0)</code> <span>2 iki kat alış, -0.5 yarısı kadar açığa satış. teminat: yüzde. gecis_ay: kaç ayda bir yeni vadeye geçilir, gecis_bps: geçişin maliyeti (boşsa iki işlem maliyeti). denge: kaç günde bir hedef kaldıraca dönülür (0: hedef değişince).</span></li>
+          <li><code>opsiyon("satim", kullanim=95, vade=30, adet=1, kosul=riskli, makas=3)</code> <span>satim: düşüşe karşı (put), alim: yükselişe (call). kullanim: fiyatın yüzdesi. adet -1: opsiyon satma. kosul doğruyken tutulur, vade dolunca yenilenir. makas: alış satış farkı, primin yüzdesi.</span></li>
+          <li><code>konum(giris, cikis)</code> <span>giriş ve çıkış koşulunu katmanda kullanılacak 1/0 serisine çevirir.</span></li>
+          <li><span>Opsiyon primi tahminidir: S&amp;P 500, NASDAQ-100 ve DAX'ta oynaklık endeksinden, öteki sembollerde kodda verdiğin oynaklıktan hesaplanır:</span> <code>oynaklik=g.hv(30)</code></li>
+          <li><span>Teminat her gün kapanışta denetlenir; yetmezse pozisyon küçültülür ve raporda "teminat çağrısı" yazar. Sermaye biterse hesap 0'da kalır.</span></li>
         </ul>
       </details>
       <textarea id="arastirma-kodu" class="kod-alani arastirma-kodu" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Kendi strateji kodun"></textarea>

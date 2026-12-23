@@ -7,6 +7,7 @@
 import { percent, decimal, isoDay, tone } from './format.js';
 import { $, element } from './dom.js';
 import { BEST_TRADES_LABEL, bestTradesNote } from './best-trades.js';
+import { layerReport } from './layer-report.js';
 
 const BIG_CLASS = 'rapor-buyuk';
 const DIRECTIONS = { uzun: 'Uzun', kisa: 'Kısa' };
@@ -71,7 +72,7 @@ function ideaSection(candidate) {
     dd.translate = translate;
     facts.append(element('dt', '', label), dd);
   };
-  if (result?.direction) add('Yön', DIRECTIONS[result.direction] ?? result.direction);
+  if (result?.direction && !result.layers) add('Yön', DIRECTIONS[result.direction] ?? result.direction);
   const params = Object.entries(result?.params ?? {});
   add('Parametreler', params.length ? params.map(([key, value]) => `${key} = ${value}`).join(', ') : '–', false);
   if (result?.first_date) add('Geliştirme dönemi', `${isoDay(result.first_date)} – ${isoDay(result.last_date)}`);
@@ -179,7 +180,7 @@ function windowsSection(result) {
     table(['Test yılı', 'Strateji', 'Al-tut', 'Daha iyi'], rows, 'rapor-pencereler'));
 }
 
-function symbolsSection(details) {
+function symbolsSection(details, layered) {
   const gap = (item) => (item.strategy ?? 0) - (item.buy_hold ?? 0);
   const sorted = [...details.symbols].sort((a, b) => gap(b) - gap(a)); // al-tut'u en çok geçen üstte
   const rows = sorted.map((item) => {
@@ -192,7 +193,8 @@ function symbolsSection(details) {
     return row;
   });
   const beaten = details.symbols.filter((s) => s.strategy !== null && s.buy_hold !== null && s.strategy > s.buy_hold).length;
-  const note = element('p', 'soluk-not', 'Her sembol tek başına; işlem maliyeti ve nakit faizi hariç. '
+  const note = element('p', 'soluk-not', (layered ? 'Her sembol kendi hesabında; işlem maliyeti ve nakit faizi dahil. '
+    : 'Her sembol tek başına; işlem maliyeti ve nakit faizi hariç. ')
     + `Al-tut'tan iyi sembol: ${beaten} / ${details.symbols.length}`);
   return section('Sembollere göre',
     table(['Sembol', 'Strateji', 'Al-tut', 'Fark', 'İşlem', 'İsabet', 'Piyasada'], rows, 'rapor-semboller'), note);
@@ -203,10 +205,11 @@ export function reportSections(candidate) {
   const result = candidate.result;
   if (!result) return [];
   const parts = [ideaSection(candidate), metricsSection(candidate)];
+  if (result.layers) parts.push(section('Katmanlar', ...layerReport(result.layers))); // G-1222
   const details = result.details;
   if (details) parts.push(drawdownSection(details), yearlySection(details));
   parts.push(windowsSection(result));
-  if (details) parts.push(symbolsSection(details));
+  if (details) parts.push(symbolsSection(details, Boolean(result.layers)));
   else parts.push(element('p', 'soluk-not', 'Bu aday raporun ayrıntılı sürümünden önce test edildi: yıllar, sembol '
     + 'kırılımı ve düşüş tarihleri için fikri yeniden test et.'));
   const wrapper = element('div', 'rapor-bolumleri');

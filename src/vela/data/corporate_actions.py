@@ -152,7 +152,7 @@ def get_corporate_actions(
     events.sort(key=lambda e: (e["date"], order[e["type"]]))
     warning = None
     if raw.get("earnings_error"):
-        warning = f"Bilanço tarihleri alınamadı ({raw['earnings_error']})."
+        warning = "Bilanço tarihleri kaynaktan alınamadı."  # ham hata metni kullanıcıya gösterilmez (G-1204)
     if raw.get("currency"):
         base["currency"] = raw["currency"]
     result = {**base, "available": True, "events": events, "next_earnings": next_earnings, "warning": warning,

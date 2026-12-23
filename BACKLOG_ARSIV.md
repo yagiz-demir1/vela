@@ -7149,6 +7149,41 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Kapsam dışı:** Toplu test, portföy, faktör testi, karşılaştırma ve araştırma oturumu (G-1101); ülkeye göre hazır oranlar; yıllık vergisiz tutar ve Vorabpauschale.
 
+## [x] G-1220: Kodla kaldıraç, vadeli, teminat ve vade geçişi (23.12)
+
+**Hedef:** Kendi stratejini yaz kutusunda kod `spot` ve `vadeli` katmanları döndürebilsin; kaldıraç, teminat çağrısı ve vade geçişi maliyeti aynı hesapta ölçülsün.
+
+**Bitme şartı (test):** `tests/test_layers.py`, `tests/test_layered_code.py`, `tests/test_layers_api.py`
+- Tam spot ve -1 vadeli, `run_backtest` ile aynı sonucu verir; katkıların toplamı getiridir; eski stratejilerin cevabı değişmez
+- Teminat yetmeyince pozisyon küçülür ve raporda yazar; sermaye bitince hesap 0'da kalır; geleceğe bakan katman yakalanır
+- Kendi kod, Parametre arama ve tek test ölçer; öteki ekranlar açık hata verir
+
+**Dokunulacak dosyalar:** `src/vela/engine/layers.py`, `src/vela/research/layered.py`, `src/vela/research/evaluate.py`, `src/vela/research/session.py`, `src/vela/strategies/python_strategy.py`, `src/vela/strategies/sandbox.py`, `src/vela/web/layered_measure.py`, `src/vela/web/portfolio_measure.py`, `src/vela/web/research_api.py`, `src/vela/web/strategy_test_api.py`, testler
+
+**Kapsam dışı:** Hazır kalıplar, toplu ve çapraz test, sanal takip, gün içi teminat çağrısı.
+
+## [x] G-1221: Kodla opsiyon, tahmini primle (23.12)
+
+**Hedef:** `opsiyon` katmanı oynaklık endeksi ve faizden hesaplanan tahmini primle ölçülsün; ekranda tahmin olduğu ve hatası yazsın.
+
+**Bitme şartı (test):** `tests/test_options.py`, `tests/test_layers.py`, `tests/test_layers_api.py`
+- Prim alım satım paritesini sağlar, vade sonunda içsel değere iner; DAX dünkü VIX'i kullanır; oynaklık yoksa opsiyon alınmaz ve uyarı yazar
+
+**Dokunulacak dosyalar:** `src/vela/engine/options.py`, `src/vela/data/option_vol.py`, testler
+
+**Kapsam dışı:** Gerçek opsiyon fiyatı satın almak.
+
+## [x] G-1222: Katman raporu, örnek kodlar ve rehber (23.12)
+
+**Hedef:** Sonuçta her katmanın yılda ne kattığı, maliyeti ve teminat çağrıları görünsün; altı örnek kod ve rehber başlığı öğretsin.
+
+**Bitme şartı (test):** `tests/test_own_code_examples.py`, `tests/tarayici/test_arastirma_kaynak.py`
+- Her örnek kod çalışır ve geleceğe bakmaz; katman tablosu atölyede ve tek testte çizilir, katmansız kodda görünmez
+
+**Dokunulacak dosyalar:** `src/vela/web/static/` (`js/layer-report.js`, `js/own-code-examples.js`, `js/research.js`, `js/research-report.js`, `js/strategy.js`, `js/guide-topics.js`, `css/app.css`, `index.html`, `i18n/`), testler
+
+**Kapsam dışı:** Hazır kalıplara vadeli ya da opsiyon eklemek.
+
 ## [x] G-1102: BIST tavan/taban sınırı tarihe göre (23.12)
 
 **Hedef:** Tavan/taban kuralı her günü o gün geçerli sınıra göre değerlendirir: günlük sınırın %20 olduğu yıllarda %10'luk hareket kilit sayılmaz.
