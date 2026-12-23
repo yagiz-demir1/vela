@@ -27,6 +27,7 @@ UNITS = (1e3, 1e6)
 SMALL = 0.01  # komşuların yüzde birinden küçük: ölçek hatası ya da yer tutucu adayı
 FIT = (0.6, 1 / 0.6)  # çarpılınca komşuların ortalamasına bu kadar yakın düşmeli
 LOOSE = 3.0  # özkaynak ve toplam borç çarpılınca komşularına en çok bu kadar uzak olabilir
+START = 1e-3  # ilk dönem sonrakilerin bu kadarından küçükse birleşme öncesi kabuk şirkettir
 AGREE = 5.0  # iki komşu birbirinden en çok bu kadar ayrı olabilir
 TINY = 1e-5  # şirketin ortanca değerinin bu kadarından küçük tutar komşusu ne olursa olsun şüphelidir
 WITHIN = 3.0  # küçük birimle yazılmış kalem, çapanın ham değerinin en çok bu katıdır
@@ -87,7 +88,8 @@ def _balance_unit(values: dict, sound: dict, end: str) -> float | None:
     unit = _unit(assets, _level(sound[ASSETS], end))
     if unit == 1.0:  # iki yanlı komşu yok ya da değer yerinde; uçtaki dönem yalnız simgeselse boşaltılır
         edge = _level(sound[ASSETS], end, both=False)
-        return None if edge and assets < edge * SMALL and _token(values) else 1.0
+        first = not _sides(sound[ASSETS], end)[0]  # serinin başı: bin kat küçük başlayıp bir dönemde büyüyen kabuktur
+        return None if edge and assets < edge * SMALL and (_token(values) or (first and assets < edge * START)) else 1.0
     if unit is None:
         return None
     seen = 0

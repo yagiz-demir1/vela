@@ -48,6 +48,12 @@ def test_founding_balance_sheets_are_emptied_but_real_flows_stay():  # SW, FTI, 
         assert row["revenue"] == 2.9e9 and row["net_income"] == 1.0e8
 
 
+def test_first_period_of_a_shell_before_the_merger_is_emptied():  # LIN 2017: 9,2 milyon; sonraki yıl 93 milyar
+    shell = dict(revenue=1.0e9, gross_profit=3.7e8, total_assets=921442.4, equity=-193184.5, total_liabilities=1114626.9, cash=8486.2)
+    got = values(statement_scale.repair(company(**{"2010-03-31": shell})), "2010-03-31")
+    assert got["total_assets"] is None and got["equity"] is None and got["revenue"] == 1.0e9
+
+
 def test_shell_that_happens_to_fit_after_scaling_is_not_scaled():  # SW 30.06.2024: 26.762 dolar, tamamı nakit
     shell = dict(revenue=1.0e9, total_assets=7000.0, cash=7000.0, equity=3000.0, total_liabilities=4000.0)
     assert values(statement_scale.repair(company(**{"2010-12-31": shell})), "2010-12-31")["total_assets"] is None
