@@ -17,7 +17,7 @@ gizli depoda 4 saatte bir büyür, `pack_sync` indirir).
 
 - `GET /api/news/archive?q=&type=&region=&source=&important=&since=&until=&limit=&offset=`: en yeni üstte (yayın zamanı,
   yoksa görülme zamanı). Her başlık kendi satırıdır: aynı olayın (`event`) başlıkları gruplanmaz, özet gönderilmez
-  (satırın "içi" açılmaz). `missing`: arşiv yoksa nedeni ("giris": giriş yapılmadı, "inmedi": henüz inmedi).
+  (satırın "içi" açılmaz). `missing`: arşiv yoksa nedeni (`pack_sync.why_missing`).
   `status` (G-803): içerik listesindeki tarama durumu (G-802, `scan_health.status`): `feeds` sorunlu kaynaklar, `gaps`
   kaydın eksik olduğu dönemler; anahtar yoksa ya da bozuksa ikisi de boş liste (tanınmayan alan geçmez).
   G-826: her satırda `orgs` (olayı yazan farklı kuruluş sayısı, G-819; olay kimliği yoksa ya da sütundan önce
@@ -141,7 +141,7 @@ def symbol_regions(symbol: str) -> set[str] | None:
 def archive_marks(folder: Path, symbol: str) -> dict:
     frame = archive_table(folder)
     if frame is None:
-        return {"days": [], "missing": "giris" if not news_sync.token() else "inmedi"}
+        return {"days": [], "missing": pack_sync.why_missing()}
     part = frame[(frame["important"] == "1") & (frame["date"] != "")]
     regions = symbol_regions(symbol) if symbol else None
     if regions is not None:
@@ -162,7 +162,7 @@ def archive_summary(folder: Path, period: str = "day") -> dict:
     frame = archive_table(folder)
     empty = {"periods": [], "series": [], "totals": [], "period": period}
     if frame is None:
-        return {**empty, "missing": "giris" if not news_sync.token() else "inmedi"}
+        return {**empty, "missing": pack_sync.why_missing()}
     part = frame[(frame["important"] == "1") & (frame["date"] != "")]
     days = pd.to_datetime(part["date"], errors="coerce")
     part, days = part[days.notna().to_numpy()], days[days.notna()]
@@ -250,7 +250,7 @@ def archive_list(folder: Path, *, q: str = "", kind: str = "", region: str = "",
     frame = archive_table(folder)
     if frame is None:
         return {"rows": [], "total": 0, "types": [], "regions": [], "sources": [], "first": None, "last": None,
-                "wide_orgs": headline_log.IMPORTANT_ORGS, "status": scan_status(folder), "missing": "giris" if not news_sync.token() else "inmedi"}
+                "wide_orgs": headline_log.IMPORTANT_ORGS, "status": scan_status(folder), "missing": pack_sync.why_missing()}
     types = type_titles()
     part = frame
     if kind:

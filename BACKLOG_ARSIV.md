@@ -6985,6 +6985,20 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Kapsam dışı:** BIST kalemleri; puanın ağırlıkları.
 
+## [x] G-1130: Programda üye olma, veri paketi onayla (Yağız 23.12)
+
+**Hedef:** Arkadaşlar programdan kendileri üye olsun; gizli veri paketi yalnız onaylanan hesaba insin.
+
+**Bitme şartı (test):**
+- Ayarlar → Hesap'ta üye olunur ve giriş yapılmış olur; hatalar (kayıtlı e-posta, kısa şifre, kapalı kayıt) nedeniyle yazılır
+- Onaysız hesap `veri` işlevinden hiçbir dosya alamaz; onay okunamazsa da alamaz; depoya istek gitmez
+- Kimse kendini onaylayamaz ve başkasının üyeliğini göremez; tablodan önceki hesaplar onaylı kalır, dosya yeniden çalışınca kimse onaylanmaz
+- Onay bekleyen kodunu görür; onaylanınca paket beklemeden iner
+
+**Dokunulacak dosyalar:** `bulut/{002_uyeler.sql,veri.ts,KURULUM.md}`, `src/vela/sync/account.py`, `src/vela/web/account_api.py`, `src/vela/web/static/{index.html,js/account.js,js/api.js}`, çeviriler, testler
+
+**Kapsam dışı:** E-postayla şifre yenileme, Google ile giriş, yönetici ekranı.
+
 ## [x] G-1070: Açığa satışta satılan adet sabit kalsın (Yağız 23.12)
 
 **Hedef:** Açığa satan testin toplam getirisi kendi işlem listesiyle ve bağımsız araçlarla aynı olsun.
@@ -7023,3 +7037,17 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Dokunulacak dosyalar:** `src/vela/indicators/extra.py`, `src/vela/indicators/topluluk_yaklasik.py`, `tests/test_hiz_g1080.py`
 
 **Kapsam dışı:** Formülde aynı göstergenin tekrar hesaplanması; öteki göstergeler (her biri mum başına iş yapmıyor ya da süresi 40 ms'nin altında).
+
+## [x] G-1053: SEC başlık saatleri doğru olsun, eski kayıtlar dahil (Yağız 23.12)
+
+**Hedef:** SEC bildiriminin zamanı kaynağın verdiği UTC zamanıdır (New York saati sayılmaz); yanlış yazılmış satır yeniden okununca düzelir, bu bilgisayara da arşivden gelir.
+
+**Bitme şartı (test):** `tests/test_sec_edgar.py`, `tests/test_news.py`, `tests/test_news_sync.py`.
+
+**Kapsam dışı:** başka kaynakların satırları; `vela-veri` iş akışı.
+
+## [x] G-1054: Tür süzgeci İngilizce ve Almancada tam çevrilsin (Yağız 23.12)
+
+**Hedef:** Haber arşivi tür listesinde parantezli adlar ("Elendi (spor, …)") yarım kalmaz.
+
+**Bitme şartı (test):** `tests/tarayici/test_basliklar.py::test_archive_type_list_is_fully_translated_in_english`.

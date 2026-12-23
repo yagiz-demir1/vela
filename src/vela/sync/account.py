@@ -1,4 +1,4 @@
-"""Hesap: buluta (Supabase) giriş, çıkış, oturum yenileme ve hesap silme (G-942). Kurulum: `bulut/KURULUM.md`.
+"""Hesap: buluta (Supabase) üye olma (G-1130), giriş, çıkış, oturum yenileme ve hesap silme (G-942). Kurulum: `bulut/KURULUM.md`.
 
 - Hesap isteğe bağlıdır; `PROJECT_URL` ve `PUBLISHABLE_KEY` boşken bölüm hiç görünmez ve hiçbir istek gitmez.
 - Şifre saklanmaz, kaydedilmez. Kalan tek şey yenileme jetonudur: `veri/oturum.json` (`VELA_OTURUM_DOSYASI`), Windows'un
@@ -26,6 +26,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from vela.data.atomic import atomic_write_text
+from vela.data.private_repo import NOT_APPROVED
 
 # İkisi de gizli değildir: kişileri veritabanındaki erişim kuralları ayırır (bulut/001_kayitlar.sql).
 PROJECT_URL = "https://catramipwpalaucyyfjl.supabase.co"
@@ -39,6 +40,18 @@ DATA_ERRORS = {  # bulut/veri.ts'nin cevapları (G-983)
     "anahtar_yok": "Veri paketi hesapla henüz açılmamış (kurulum: bulut/KURULUM.md).",
     "anahtar_gecersiz": "Sunucudaki veri anahtarının süresi dolmuş ya da izni yok; programı yöneten kişi yenilemeli.",
     "NOT_FOUND": "Veri paketi hesapla henüz açılmamış (kurulum: bulut/KURULUM.md).",
+    "onay_yok": NOT_APPROVED,
+}
+MIN_PASSWORD, MAX_PASSWORD_BYTES = 8, 72  # üst sınır sunucunun
+SIGNUP_ERRORS = {
+    "user_already_exists": "Bu e-postayla bir hesap var. Giriş yap.",
+    "email_exists": "Bu e-postayla bir hesap var. Giriş yap.",
+    "weak_password": "Bu şifre çok zayıf. Daha uzun bir şifre seç.",
+    "email_address_invalid": "Bu e-posta adresi geçerli değil.",
+    "validation_failed": "Bu e-posta adresi geçerli değil.",
+    "signup_disabled": "Yeni üyelik şu an kapalı.",
+    "email_provider_disabled": "Yeni üyelik şu an kapalı.",
+    "email_address_not_authorized": "Yeni üyelik şu an kapalı.",  # posta onayı açık kalmış: ücretsiz sunucu yollamaz
 }
 LOGIN_ERRORS = {
     "invalid_credentials": "E-posta ya da şifre yanlış.",
@@ -53,6 +66,8 @@ class AccountError(ValueError):
 
 class CloudUnreachable(AccountError):
     """Geçici: internet yok ya da sunucu cevap vermiyor. Oturum durur."""
+
+    status = 0  # sunucu cevap verdiyse HTTP kodu
 
 
 class _Refused(Exception):
@@ -150,7 +165,9 @@ def _request(path: str, body: dict | None, token: str = "") -> Any:
             if error.code == 429:
                 raise AccountError("Çok fazla deneme yapıldı. Birkaç dakika sonra yeniden dene.") from None
             if not 400 <= error.code < 500:
-                raise CloudUnreachable("Hesap sunucusu şu an cevap vermiyor. Biraz sonra yeniden dene.") from None
+                failure = CloudUnreachable("Hesap sunucusu şu an cevap vermiyor. Biraz sonra yeniden dene.")
+                failure.status = error.code
+                raise failure from None
             try:
                 details = json.loads(error.read())
                 code = str(details.get("error_code") or details.get("code") or "")
@@ -183,6 +200,40 @@ class Account:
             self._load()
             self._keep(self._password_login(email, password))
             self._ended = False
+
+    def register(self, email: str, password: str) -> None:
+        """Yeni hesap açar ve giriş yapar. Hesap onaysız başlar: eşitleme çalışır, veri paketi onaydan sonra iner."""
+        self._need_cloud()
+        if not email.strip() or not password:
+            raise AccountError("E-posta ve şifreyi yaz.")
+        if len(password) < MIN_PASSWORD:
+            raise AccountError(f"Şifre en az {MIN_PASSWORD} karakter olsun.")
+        if len(password.encode("utf-8", "replace")) > MAX_PASSWORD_BYTES:
+            raise AccountError("Bu şifre çok uzun. Daha kısa bir şifre seç.")
+        with self._lock:
+            self._load()
+            try:
+                answer = _request("/auth/v1/signup", {"email": email.strip(), "password": password})
+            except _Refused as error:
+                raise AccountError(SIGNUP_ERRORS.get(error.code) or f"Hesap açılamadı ({error}).") from None
+            except CloudUnreachable as error:
+                if error.status != 500:
+                    raise
+                raise CloudUnreachable("Hesap açılamadı. Onay bekleyen hesap sınırı dolmuş olabilir: programı sana veren "
+                                       "kişiye haber ver.") from None  # bulut/002_uyeler.sql
+            if isinstance(answer, dict) and answer.get("id") and "access_token" not in answer:
+                raise AccountError("E-postana bir onay bağlantısı gönderildi. Onayladıktan sonra giriş yap.")
+            self._keep(self._read(answer))
+            self._ended = False
+
+    def membership(self) -> dict:
+        """`onayli`: veri paketi bu hesaba açık mı ; `kod`: onay verenin panelde göreceği kod."""
+        user = self.user()
+        if user is None:
+            raise AccountError("Önce giriş yap.")
+        rows = self.call(user, "/rest/v1/uyeler?select=onayli")
+        approved = isinstance(rows, list) and bool(rows) and rows[0].get("onayli") is True
+        return {"onayli": approved, "kod": user[:8].upper()}
 
     def logout(self) -> None:
         """Bu bilgisayardaki oturumu kapatır; sunucuya ulaşılamasa da yerelde biter."""

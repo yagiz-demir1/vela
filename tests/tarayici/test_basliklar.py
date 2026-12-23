@@ -361,3 +361,24 @@ def test_auto_synced_news_archive_keeps_the_filter_and_the_loaded_rows(app, monk
     assert app.page.input_value("#haber-arsivi-tur") == "siyaset:secim"
     assert app.page.locator('#haber-arsivi-tur option[value="siyaset:hukumet"]').count() == 1
     assert app.problems == []
+
+
+def test_archive_type_list_is_fully_translated_in_english(app):
+    """G-1054: adı parantezli tür ("Elendi (spor, …)") sayısıyla birlikte süzgeç listesinde de tam çevrilir."""
+    from vela.causal import headline_log, prefilter
+
+    filtered = archive_item("2026-12-15", "", "tr", "Football result", important="0")
+    filtered.update(model=prefilter.MARK, prompt_version=headline_log.PROMPT_VERSION)
+    pending = archive_item("2026-12-16", "", "tr", "Not read yet", important="0")
+    pending.update(prompt_version=headline_log.WAITING)
+    write_news_archive([filtered, pending])
+    app.page.add_init_script("try { localStorage.setItem('vela.dil', 'en'); } catch (e) {}")
+    app.page.goto(app.base_url)
+    app.page.click("#sayfa-haberler")
+    app.page.click("#sayfa-haber-arsivi")
+    app.page.wait_for_function(
+        "() => document.querySelectorAll('#haber-arsivi-tablosu tbody tr[data-tur]').length === 2")
+    options = app.page.locator("#haber-arsivi-tur option").all_inner_texts()
+    assert "Filtered out (sport, gossip etc.) (1)" in options
+    assert "Waiting (not classified yet) (1)" in options
+    assert app.problems == []

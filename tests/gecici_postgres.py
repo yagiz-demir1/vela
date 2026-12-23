@@ -1,4 +1,4 @@
-"""Bulut tablosu testleri için geçici, gerçek bir Postgres (G-941): `bulut/001_kayitlar.sql` orada çalıştırılır.
+"""Bulut tablosu testleri için geçici, gerçek bir Postgres (G-941): `bulut/*.sql` orada sırayla çalıştırılır.
 
 Supabase'in kendi parçaları (roller, `auth.users`, `auth.uid()`, yeni tabloya herkese yetki veren eski varsayılan)
 `SUPABASE` metninde taklit edilir. Postgres kurulu değilse testler atlanır; GitHub'da atlanamaz.
@@ -15,11 +15,12 @@ from pathlib import Path
 import pytest
 
 SQL = Path(__file__).parents[1] / "bulut" / "001_kayitlar.sql"
+MEMBERS_SQL = SQL.with_name("002_uyeler.sql")
 A, B = "aaaaaaaa-0000-4000-8000-000000000001", "bbbbbbbb-0000-4000-8000-000000000002"
 SUPABASE = """
 create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
 create schema auth; grant usage on schema auth to anon, authenticated, service_role;
-create table auth.users (id uuid primary key);
+create table auth.users (id uuid primary key, email text);
 create function auth.uid() returns uuid language sql stable as
   $$ select (nullif(current_setting('request.jwt.claims', true), '')::json ->> 'sub')::uuid $$;
 grant usage on schema public to anon, authenticated, service_role;
@@ -94,7 +95,7 @@ def _start():
     try:
         database = Database([str(binaries / "psql"), "-h", str(folder), "-U", "postgres", "-qAtX",
                              "-v", "ON_ERROR_STOP=1"])
-        text = SQL.read_text(encoding="utf-8")
+        text = SQL.read_text(encoding="utf-8") + MEMBERS_SQL.read_text(encoding="utf-8")
         database.admin("set client_min_messages = warning;" + SUPABASE + text + text)  # iki kez: yeniden çalıştırılabilir
         yield database
     finally:
