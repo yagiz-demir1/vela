@@ -271,3 +271,70 @@ def test_api_list_tells_how_long_a_record_must_be(client):
     client.post("/api/paper/check", headers=OWN)
     client.post(f"/api/paper/{first['id']}/active", json={"active": False}, headers=OWN)
     assert client.get("/api/paper").json()["evidence"] == evidence(2)
+
+
+def test_gap_of_a_stopped_tracking_is_not_counted():  # G-1092
+    rows = pd.DataFrame({
+        "symbol": "AAA", "date": ["2026-11-02", "2026-11-03", "2026-12-01", "2026-12-02"], "position": 1.0,
+        "close": [100.0, 101.0, 150.0, 153.0], "prev_date": ["2026-10-30", "2026-11-02", "2026-11-30", "2026-12-01"],
+        "prev_close": [99.0, 100.0, 149.0, 150.0]})
+    resumes = ["2026-12-01T09:00:00+00:00"]
+    assert np.allclose(paper.paper_series(rows, resumes)[1], [0.0, 0.01, 0.0, 0.02])  # 4 hafta durdu: +%48 yazılmaz
+    # Durdurulmamış takipte kaynağın atladığı gün: pozisyon taşındı, hareket sayılır (GitHub günlüğü de böyle)
+    assert np.allclose(paper.paper_series(rows)[1], [0.0, 0.01, 150 / 101 - 1, 0.02])
+    assert np.allclose(paper.paper_series(rows, ["2026-10-01T09:00:00+00:00"])[1], [0.0, 0.01, 150 / 101 - 1, 0.02])
+    tracking = {"id": 1, "name": "x", "strategy_file": "", "symbols": ["AAA"], "source": "", "created_at": "",
+                "active": True, "stopped_at": None, "code_hash": "", "resumed_at": resumes[0], "code": ""}
+    full = rows.assign(takip=1, recorded_at="", late=False)
+    assert abs(paper.summary(tracking, full)["bench_return"] - (1.01 * 1.02 - 1)) < 1e-12
+
+
+def test_stop_and_restart_keep_every_restart_time():
+    tracking = track(created="2026-11-01 12:00")
+    for stop, start in (("2026-11-05 10:00", "2026-11-10 10:00"), ("2026-11-20 10:00", "2026-12-01 10:00")):
+        paper.set_active(tracking["id"], False, now=utc(stop))
+        tracking = paper.set_active(tracking["id"], True, now=utc(start))
+    assert [moment[:10] for moment in paper.resume_times(tracking)] == ["2026-11-10", "2026-12-01"]
+    old = {"resumed_at": "2026-10-05T10:00:00+00:00"}  # eski sürümün kaydı: liste yok
+    assert paper.resume_times(old) == ["2026-10-05T10:00:00+00:00"]
+
+
+def test_detail_compares_paper_backtest_and_buy_and_hold_over_the_same_days(monkeypatch):
+    days = pd.to_datetime(["2026-10-30", "2026-11-02", "2026-11-03", "2026-11-30", "2026-12-01", "2026-12-02"])
+    prices = pd.DataFrame({"close": [99.0, 100.0, 101.0, 149.0, 150.0, 153.0]}, index=days)
+    rows = pd.DataFrame({
+        "takip": 1, "symbol": "AAPL", "date": ["2026-11-02", "2026-11-03", "2026-12-01", "2026-12-02"], "position": 1.0,
+        "close": [100.0, 101.0, 150.0, 153.0], "prev_date": ["2026-10-30", "2026-11-02", "2026-11-30", "2026-12-01"],
+        "prev_close": [99.0, 100.0, 149.0, 150.0], "recorded_at": "", "late": False})
+    tracking = {"id": 1, "name": "x", "strategy_file": "", "symbols": ["AAPL"], "source": "", "created_at": "",
+                "active": True, "stopped_at": None, "code_hash": "", "resumed_at": "2026-12-01T09:00:00+00:00", "code": ""}
+    monkeypatch.setattr(paper, "read_journal", lambda tracking_id=None: rows)
+    got = paper.compare(tracking, lambda s: prices, lambda code, frames: {"positions": {"AAPL": pd.Series(1.0, index=frames["AAPL"].index)}, "errors": {}})
+    detail = got["symbols_detail"][0]
+    assert abs(detail["bench_return"] - (1.01 * 1.02 - 1)) < 1e-12 and detail["mismatch_days"] == 0
+    assert abs(detail["backtest_return"] - detail["paper_return"]) < 1e-12  # aynı pozisyon, aynı günler: aynı getiri
+
+
+def test_two_checks_at_once_write_each_day_once():  # G-1092
+    tracking = track(created="2026-12-01 12:00")
+    held = {}
+
+    def slow_runner(code, frames):  # ikinci kontrol, birincisi yazmadan önce günlüğü okumuş olur
+        if not held:
+            held["first"] = True
+            paper.record_tracking(tracking, lambda s: frame(s), runner, now=utc("2026-12-07 21:10"))
+        return runner(code, frames)
+
+    outer = paper.record_tracking(tracking, lambda s: frame(s), slow_runner, now=utc("2026-12-07 21:10"))
+    journal = paper.read_journal(tracking["id"])
+    assert outer["recorded"] == 0 and len(journal) == 4 and not journal.duplicated(["takip", "symbol", "date"]).any()
+
+
+def test_mixed_currency_list_says_so_even_without_cash_interest():  # G-1092
+    from vela.web.assumptions import Assumptions
+    from vela.web.portfolio_measure import MIXED_NOTE, portfolio_cash
+
+    frames = {"AAPL": frame("AAPL"), "THYAO.IS": frame("THYAO.IS")}
+    assert portfolio_cash(frames, Assumptions(), lambda s: frame(s))[2] == [MIXED_NOTE]
+    assert portfolio_cash({"AAPL": frame("AAPL"), "MSFT": frame("MSFT")}, Assumptions(), lambda s: frame(s))[2] == []
+    assert portfolio_cash(frames, Assumptions(currency="USD"), lambda s: frame(s))[2] == []

@@ -92,3 +92,14 @@ def test_strategy_waits_for_the_close_of_the_index_it_reads(desk, tmp_path, monk
     assert check() == 0 and alarms.list_alarms()[0]["last_checked"] is None  # hata: gün kontrol edilmiş sayılmaz
     state["late"] = ()
     assert check() == 1
+
+
+def test_two_checks_at_once_write_the_event_once(desk):  # G-1092
+    state, add, check = desk
+    add(**SPECS[0])
+    alarm = alarms.list_alarms()[0]
+    first = alarms.new_dates(alarm, ["2026-12-22"])
+    second = alarms.new_dates(alarm, ["2026-12-22"])  # ikisi de günü yeni görür
+    alarms.record_check(alarm["id"], "2026-12-22", first)
+    alarms.record_check(alarm["id"], "2026-12-22", second)
+    assert len(alarms.list_events()) == 1
