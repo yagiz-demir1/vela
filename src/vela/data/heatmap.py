@@ -53,10 +53,6 @@ SECTOR_GROUPS = {sector: group for group, sectors in _GROUPS.items() for sector 
 SHARE_CLASSES = (("GOOGL", "GOOG"), ("FOXA", "FOX"), ("NWSA", "NWS"))
 _CLASS_COUNT = {symbol: len(pair) for pair in SHARE_CLASSES for symbol in pair}
 
-# ABD'de makbuzla işlem gören hissede bir makbuzun taşıdığı pay; kaynaktaki pay sayısı makbuzu değil payı sayar.
-# Endekslerdeki öteki makbuzlar (ASML, ARM) bire birdir.
-SHARES_PER_RECEIPT = {"PDD": 4}
-
 RANGE_TOLERANCE = 0.01  # kapanış günün aralığını bu kadar aşabilir (kapanış seansı, yuvarlama)
 
 
@@ -96,7 +92,7 @@ def heat_row(symbol: str, stored: pd.DataFrame, record: dict[str, Any] | None, c
         raise ValueError("Veri yok.")
     value = market_value(record, prices, currency)
     row = {"symbol": symbol, "currency": currency, **period_changes(prices["close"]),
-           "market_value": value / SHARES_PER_RECEIPT.get(symbol, 1) if value else None,
+           "market_value": value,
            "classes": _CLASS_COUNT.get(symbol, 1)}
     days = prices["close"].dropna().index
     if len(days) > 1 and bad[bad].index.max() > days[-2]:
