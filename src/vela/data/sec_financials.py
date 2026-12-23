@@ -222,24 +222,31 @@ def _lease(groups: list[list[str]], end: date, known: date, parts: dict[str, dic
     return best[1] if best else 0.0
 
 
-def _debt(end: date, parts: dict[str, dict[date, Item]]) -> tuple[Item | None, Item | None, bool]:
-    """(borç, içindeki faaliyet kiralaması, eksik mi). Borç: uzun vadeli borç (ilk verilen etiket grubu; aynı günse
+def _debt(end: date, parts: dict[str, dict[date, Item]]) -> tuple[Item | None, Item | None, date | None]:
+    """(borç, içindeki faaliyet kiralaması, eksikse o gün). Borç: uzun vadeli borç (ilk verilen etiket grubu; aynı günse
     sıradaki ilk) + o gün bilinen kısa vadeli borçlanma ve kiralama yükümlülükleri. Uzun vadeli borç bulunamazsa boş:
-    şirketin borcu başka bir etikette olabilir. `eksik mi` (G-1073): kısa vadeli kısmı var ama uzun vadelisi yok; eskiden
-    o parça bütün borç sanılıyordu (gerçek veri: Chevron 33,5 yerine 0,7 milyar $)."""
+    şirketin borcu başka bir etikette olabilir. Eksik (G-1073): kısa vadeli kısmı var ama uzun vadelisi yok; eskiden o parça
+    bütün borç sanılıyordu (gerçek veri: Chevron 33,5 yerine 0,7 milyar $). Gün, o parçanın ilk verildiği gündür."""
     def found(tags: list[str]) -> list[Item]:
         return [parts[tag][end] for tag in tags if end in parts[tag]]
 
     def long_debt(group: list[str]) -> list[Item]:
-        items = found(group) if end in parts[group[0]] else []
-        if items and group is LONG_DEBT_GROUPS[2] and len(items) == 1:  # kısa kısmı öteki etiketle verilmiş olabilir
-            items += found([CURRENT_DEBT_TAG])
-        return items
+        if end not in parts[group[0]]:
+            return []
+        main, rest = parts[group[0]][end], found(group[1:])
+        if group is LONG_DEBT_GROUPS[2] and not rest:  # kısa kısmı öteki etiketle verilmiş olabilir
+            rest = found([CURRENT_DEBT_TAG])
+        return [main, *(item for item in rest if item[1] <= main[1])]  # sonradan verilen parça borcu geciktirmez
 
     groups = [items for items in map(long_debt, LONG_DEBT_GROUPS) if items]
     items, short = min(groups, key=lambda group: max(day for _, day in group), default=[]), found(SHORT_DEBT_TAGS)
     if not items:
-        return None, None, bool(short or found([tag for group in LONG_DEBT_GROUPS for tag in group]))
+        rest = [item for item in short + found([tag for group in LONG_DEBT_GROUPS for tag in group[1:]]) if item[0]]
+        if not rest:  # hiç parça yok ya da hepsi 0
+            return None, None, None
+        known = min(day for _, day in rest)
+        lease = _lease(OPERATING_LEASE_GROUPS, end, known, parts)  # borç Yahoo'dan dolarsa içindeki kiralama bilinsin
+        return None, (lease, known) if lease else None, known
     # Seçilen uzun vadeli borç, finansal kiralamayı içeren etiketle aynı tutardaysa kiralama zaten içindedir.
     inside = any(sum(v for v, _ in items) == sum(v for v, _ in with_lease)
                  for with_lease in map(long_debt, DEBT_WITH_FINANCE_LEASE) if with_lease)
@@ -248,7 +255,7 @@ def _debt(end: date, parts: dict[str, dict[date, Item]]) -> tuple[Item | None, I
     finance = 0.0 if inside else _lease(FINANCE_LEASE_GROUPS, end, known, parts)
     operating = _lease(OPERATING_LEASE_GROUPS, end, known, parts)
     total = sum(value for value, _ in items) + finance + operating
-    return (total, known), (operating, known) if operating else None, False
+    return (total, known), (operating, known) if operating else None, None
 
 
 def _less_minority(own: Item | None, total: Item | None, minority: Item | None, has_minority: bool) -> Item | None:
@@ -326,6 +333,8 @@ def records(company: dict) -> list[dict]:
             record = {"end": end.isoformat(), "kind": kind, "available": _visible_from(known), "basis": BASIS,
                       "values": {key: item[0] if item else None for key, item in items.items()}}
             late = {key: _visible_from(item[1]) for key, item in items.items() if item and item[1] > known}
+            if partial_debt and partial_debt > known:
+                late["debt_unknown"] = _visible_from(partial_debt)
             totals = {"net_income": flow["net_income_all"], "equity": instants["equity_all"].get(end)}
             unsplit = {key: total[0] for key, total in totals.items() if total and items[key] is None}
             out.append({**record, **({"late": late} if late else {}), **({"unsplit": unsplit} if unsplit else {}),

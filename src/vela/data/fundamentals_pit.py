@@ -233,6 +233,8 @@ def merge_records(old: list[dict], new: list[dict]) -> list[dict]:
         else:
             kept = merged[key]
             values = record["values"]
+            if kept.get("debt_unknown") and record.get("basis") == "sec_basvuru":  # G-1073: eski kural kısa kısmı yazmıştı
+                values = {**values, "total_debt": None}
             if kept.get("money") or record.get("money"):
                 own, months = kept["end"][:7], kept.get("money") or {}
                 values = _in_money(record, months.get("flow") or own, months.get("balance") or own)
@@ -261,6 +263,8 @@ def _known_values(record: dict, day: date) -> dict[str, float | None]:
 
 def _known_record(record: dict, day: date) -> dict:
     known = {**record, "values": _known_values(record, day)}
+    if record["late"].get("debt_unknown", "") > day.isoformat():  # borcun kısa parçası henüz açıklanmadı (G-1073)
+        known["debt_unknown"] = False
     if record["late"].get("shares", "") > day.isoformat() and record.get("unsplit"):
         # Henüz açıklanmamış pay sayısının belirsizliği de bilinmez: önceki dönemin sayısı kullanılır (G-1062)
         known["unsplit"] = {k: v for k, v in record["unsplit"].items() if k not in ("shares", share_counts.LEVEL)}
@@ -271,7 +275,6 @@ def _without_stale(new: list[dict], old: list[dict]) -> list[dict]:
     """SEC geçmişi baştan kurulunca eski kuralın ürettiği, artık olmayan SEC dönemleri atılır (G-943); ana ortaklık
     rakamı yerine yazılmış azınlık payı dahil toplam da boşaltılır (`unsplit`, G-947)."""
     kept = {(_quarter_number(r["end"]), r["kind"]): r.get("unsplit") or {} for r in new}
-    partial = {(_quarter_number(r["end"]), r["kind"]) for r in new if r.get("debt_unknown")}
     out = []
     for record in old:
         if record.get("basis") == "sec_basvuru":
@@ -280,8 +283,6 @@ def _without_stale(new: list[dict], old: list[dict]) -> list[dict]:
                 continue
             record = {**record, "values": {key: None if key in totals and value == totals[key] else value
                                            for key, value in record["values"].items()}}
-            if (_quarter_number(record["end"]), record["kind"]) in partial:  # G-1073: eski kural kısa kısmı yazmıştı
-                record["values"].update(total_debt=None, operating_lease=None)
         out.append(record)
     return out
 
@@ -520,16 +521,23 @@ DEBT_CARRY = timedelta(days=380)
 
 
 def _debt_values(newest_first: list[dict]) -> dict[str, float | None]:
-    """Borcu taşıyan en yeni dönemin kalemleri. Daha yeni bir dönemde borç eksik okunduysa (`debt_unknown`, G-1073) en çok
-    `DEBT_CARRY` önceki borç kullanılır; daha eskisi bugünkü borç sayılmaz."""
-    unknown_from = None
+    """Borcu taşıyan en yeni dönemin kalemleri. SEC kaydında en yeni dönemden en çok `DEBT_CARRY` öncesi (G-1073): borcunu
+    ödeyen ya da borcu artık okunamayan şirkette yıllar önceki borç bugünkü sayılmaz."""
     for record in newest_first:
-        end = date.fromisoformat(record["end"])
         if record["values"].get("total_debt") is not None:
-            return {} if unknown_from and unknown_from - end > DEBT_CARRY else record["values"]
-        if record.get("debt_unknown") and unknown_from is None:
-            unknown_from = end
+            old = record.get("basis") == "sec_basvuru" and _days_before(newest_first, record) > DEBT_CARRY
+            return {} if old else record["values"]
     return {}
+
+
+def _days_before(newest_first: list[dict], record: dict) -> timedelta:
+    return date.fromisoformat(newest_first[0]["end"]) - date.fromisoformat(record["end"])
+
+
+def _debt_unreadable(newest_first: list[dict]) -> bool:
+    """Son bir yılın dönemlerinden birinde borç kalemi okunamamış mı (`debt_unknown`): borç sıfır sayılmaz."""
+    flagged = [r for r in newest_first if r.get("debt_unknown")]
+    return bool(flagged) and _days_before(newest_first, flagged[0]) <= DEBT_CARRY
 
 
 def _financial_debt(newest_first: list[dict]) -> float | None:
@@ -575,7 +583,7 @@ def state_at(records: list[dict], day: date, real_growth: bool = True) -> dict[s
         # Büyümenin iki yanı: arındırılmışsa ikisi de son dönemin parasıyla, değilse açıklanan rakamlar
         "growth_of": (real_flows or {}, real_base or {}), "deflated": in_month is not None,
         "before": {"flows": growth_base or {}, "balance": balance_before},
-        "debt_unknown": any(r.get("debt_unknown") for r in known),
+        "debt_unknown": _debt_unreadable(newest_first) or _debt_unreadable(before),
     }
 
 

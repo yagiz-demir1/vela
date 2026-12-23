@@ -6920,9 +6920,9 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Bitme şartı (test):**
 - Uzun vadeli kısmı bulunmayan dönemde borç boş kalır ve dönem `debt_unknown` işaretlenir; hiç borç etiketi olmayan şirket borçsuz sayılmaya devam eder
-- Boş dönemde en çok 380 gün önceki tam borç kullanılır, daha eskisi kullanılmaz
+- Borcu boş SEC döneminde en çok 380 gün önceki tam borç kullanılır, daha eskisi kullanılmaz
 - Kısa ve uzun kısmı ayrı etiket ailelerinde olan borç toplanır
-- Yenilemede eski kuralın yazdığı eksik borç silinir
+- Eski kuralın yazdığı eksik borç yenilemede ya da eski gece paketinden geri gelmez
 
 **Dokunulacak dosyalar:** `src/vela/data/{sec_financials,fundamentals_pit}.py`, `tests/test_sec_financials.py`
 

@@ -538,11 +538,26 @@ def test_financials_tab_uses_the_same_rule(monkeypatch):
 
 def test_short_part_alone_is_not_the_debt():
     for tags in ({"ShortTermBorrowings": 731}, {"CommercialPaper": 5}, {"LongTermDebtCurrent": 23},
-                 {"LongTermDebtAndCapitalLeaseObligationsCurrent": 23}, {"ShortTermBorrowings": 0}):
+                 {"LongTermDebtAndCapitalLeaseObligationsCurrent": 23}):
         record = by_end(sec.records(debt_company("2025-09-30", 2025, OperatingLeaseLiability=30, **tags)), "A")["2025-09-30"]
-        assert record["values"]["total_debt"] is None and record["values"]["operating_lease"] is None and record["debt_unknown"]
-    nothing = by_end(sec.records(debt_company("2025-09-30", 2025)), "A")["2025-09-30"]
-    assert nothing["values"]["total_debt"] is None and "debt_unknown" not in nothing  # hiç borç etiketi yok: borçsuz sayılır
+        assert record["values"]["total_debt"] is None and record["debt_unknown"]
+        assert record["values"]["operating_lease"] == 30  # borç Yahoo'dan dolarsa içindeki kiralama bilinir
+    for tags in ({}, {"ShortTermBorrowings": 0}):  # borç etiketi yok ya da 0: Piotroski borçsuz sayar
+        nothing = by_end(sec.records(debt_company("2025-09-30", 2025, **tags)), "A")["2025-09-30"]
+        assert nothing["values"]["total_debt"] is None and "debt_unknown" not in nothing
+
+
+def test_parts_filed_later_neither_delay_nor_reveal():
+    data = debt_company("2024-06-30", 2024, LongTermDebtNoncurrent=1000)
+    late = usd(fact(None, "2024-06-30", 23, "2025-08-01", "10-K"))
+    data["facts"]["us-gaap"]["LongTermDebtCurrent"] = late
+    record = by_end(sec.records(data), "A")["2024-06-30"]
+    assert record["values"]["total_debt"] == 1000 and "late" not in record
+    only = debt_company("2024-06-30", 2024)
+    only["facts"]["us-gaap"]["ShortTermBorrowings"] = late
+    records = sec.records(only)
+    flag = lambda day: pit.state_at(records, pd.Timestamp(day).date())["debt_unknown"]  # noqa: E731
+    assert not flag("2025-07-01") and flag("2025-08-02")
 
 
 def test_long_debt_in_one_tag_family_and_current_part_in_the_other():
@@ -564,9 +579,24 @@ def test_partial_debt_uses_the_last_full_debt_for_a_year():
     assert recent["total_debt"] == 50 and recent["financial_debt"] == 45
     old = pit.state_at([debt_record("2024-12-31", 50.0), debt_record("2026-09-30", None, True)], day)["balance"]
     assert old["total_debt"] is None and old["financial_debt"] is None
+    gap = [debt_record("2025-03-31", 50.0), debt_record("2025-12-31", None, True), debt_record("2026-09-30", None)]
+    assert pit.state_at(gap, day)["balance"]["total_debt"] is None  # yaş en yeni dönemden sayılır
+
+
+def test_an_old_unreadable_period_does_not_mark_later_years():
+    rows = [debt_record("2011-03-31", None, True), debt_record("2025-09-30", None), debt_record("2026-09-30", None)]
+    assert not pit.state_at(rows, pd.Timestamp("2026-10-15").date())["debt_unknown"]
+    assert pit.state_at(rows[:1], pd.Timestamp("2011-05-01").date())["debt_unknown"]
 
 
 def test_old_partial_debt_is_removed_on_refresh():
     new, old = [debt_record("2026-09-30", None, True)], [debt_record("2026-09-30", 0.7)]
     assert pit.merge_records(new, pit._without_stale(new, old))[0]["values"]["total_debt"] is None
-    assert old[0]["values"]["total_debt"] == 0.7
+    ready = [debt_record("2026-09-30", 0.7)]  # eski kuralla kurulmuş gece paketi yeni kaydı bozmaz
+    assert pit.merge_records([debt_record("2026-09-30", None, True)], ready)[0]["values"]["total_debt"] is None
+    yahoo = {**debt_record("2026-09-30", 100.0), "basis": "yahoo"}
+    yahoo["values"]["operating_lease"] = None
+    ours = debt_record("2026-09-30", None, True)
+    ours["values"]["operating_lease"] = 30.0
+    merged = pit.merge_records([ours], [yahoo])
+    assert merged[0]["values"]["total_debt"] == 100 and pit._financial_debt(merged) == 70
