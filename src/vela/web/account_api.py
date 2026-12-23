@@ -2,6 +2,8 @@
 
 - `GET /api/hesap` → `{acik, eposta, kalici, sona_erdi}`; `acik` false ise bölüm görünmez.
 - `POST /api/hesap/giris` `{eposta, sifre}` · `POST /api/hesap/cikis` · `POST /api/hesap/sil` `{sifre}`: yeni durumu döner.
+- `POST /api/hesap/kayit` `{eposta, sifre}` (G-1130): üye olur ve giriş yapar. `GET /api/hesap/uyelik` → `{onayli, kod}`; giriş yoksa ya da
+  sunucuya ulaşılamıyorsa ikisi de null.
 - `POST /api/hesap/esitle` `{gorulen}` · `POST /api/hesap/bagla` `{secim, kimlik, gorulen}` (G-981): bir eşitleme turu / ilk bağlama
   sorusunun cevabı; `vela.sync.service` durumunu döner.
 """
@@ -13,7 +15,7 @@ from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel
 
 from vela.data import pack_sync, private_repo
-from vela.sync.account import Account, AccountError, CloudUnreachable
+from vela.sync.account import DATA_ERRORS, Account, AccountError, CloudUnreachable
 from vela.sync.service import SyncService
 from vela.web.backup import create_backup
 from vela.web.ui_settings_api import read_settings
@@ -47,6 +49,10 @@ def register_account_routes(app: FastAPI, *, check_own_page: Callable[[Request],
             raise HTTPException(400, str(error)) from None
         return account.status()
 
+    def download() -> None:
+        # G-983: önceki başarısız denemenin bekleme süresi dolmadan da iner.
+        threading.Thread(target=pack_sync.sync, kwargs={"force": True}, daemon=True).start()
+
     @app.get("/api/hesap")
     def get_account(request: Request) -> dict:
         check_own_page(request)  # e-posta başka siteye okunmasın
@@ -56,9 +62,24 @@ def register_account_routes(app: FastAPI, *, check_own_page: Callable[[Request],
     def login(body: Credentials, request: Request) -> dict:
         check_own_page(request)
         state = answer(lambda: account.login(body.eposta, body.sifre))
-        # G-983: önceki başarısız denemenin bekleme süresi dolmadan da iner (anahtar kaydetmek gibi).
-        threading.Thread(target=pack_sync.sync, kwargs={"force": True}, daemon=True).start()
+        download()
         return state
+
+    @app.post("/api/hesap/kayit")
+    def register(body: Credentials, request: Request) -> dict:
+        check_own_page(request)
+        return answer(lambda: account.register(body.eposta, body.sifre))
+
+    @app.get("/api/hesap/uyelik")
+    def membership(request: Request) -> dict:
+        check_own_page(request)
+        try:
+            member = account.membership()
+        except AccountError:
+            return {"onayli": None, "kod": None}
+        if member["onayli"] and pack_sync.read_state().get("error") == DATA_ERRORS["onay_yok"]:
+            download()  # onay yeni verilmiş: sıradaki denemeyi beklemesin
+        return member
 
     @app.post("/api/hesap/cikis")
     def logout(request: Request) -> dict:

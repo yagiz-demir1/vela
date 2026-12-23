@@ -162,10 +162,11 @@ def test_deleting_the_account_needs_the_password(cloud, windows):
 def test_page_never_receives_tokens_and_other_sites_are_refused(cloud, tmp_path):
     client = TestClient(create_app(results_db=tmp_path / "s.sqlite"), base_url="http://127.0.0.1")
     body = {"eposta": EMAIL, "sifre": PASSWORD}
-    for path in ("giris", "cikis", "sil"):
+    for path in ("giris", "kayit", "cikis", "sil"):
         assert client.post(f"/api/hesap/{path}", json=body, headers={"origin": "https://kotu.example"}).status_code == 403
     foreign = TestClient(create_app(results_db=tmp_path / "s.sqlite"), base_url="http://kotu.example")
     assert foreign.get("/api/hesap").status_code == 403  # e-posta da okunamaz
+    assert foreign.get("/api/hesap/uyelik").status_code == 403
     assert cloud.calls == []
     answers = [client.post("/api/hesap/giris", json=body, headers=OWN), client.get("/api/hesap")]
     for answer in answers:
@@ -262,3 +263,39 @@ def test_program_carries_only_the_public_project_values():
     assert re.search(r'^PROJECT_URL = "https://[a-z]{20}\.supabase\.co"$', text, re.M)
     assert re.search(r'^PUBLISHABLE_KEY = "sb_publishable_[\w-]+"$', text, re.M)
     assert "sb_secret_" not in text
+
+
+def test_signing_up_opens_the_account_and_signs_in(cloud, windows):
+    account = Account()
+    account.register(" yeni@example.com ", "uzun-sifre")
+    assert account.status()["eposta"] == "yeni@example.com" and Account().status()["eposta"] == "yeni@example.com"
+    member = account.membership()
+    assert member == {"onayli": False, "kod": account.user()[:8].upper()}
+    cloud.waiting.clear()
+    assert account.membership()["onayli"] is True
+
+
+@pytest.mark.parametrize(("email", "password", "message"), [
+    (EMAIL, "uzun-sifre", "bir hesap var"), ("yeni@example.com", "kisa", "en az 8"), ("", "uzun-sifre", "E-posta ve şifreyi yaz")])
+def test_sign_up_that_cannot_work_is_explained(cloud, email, password, message):
+    account = Account()
+    with pytest.raises(AccountError, match=message):
+        account.register(email, password)
+    assert account.status()["eposta"] is None and len(cloud.users) == 1
+
+
+@pytest.mark.parametrize(("code", "message"), [
+    ("signup_disabled", "kapalı"), ("email_address_not_authorized", "kapalı"), ("weak_password", "zayıf"),
+    ("bilinmeyen", "Hesap açılamadı")])
+def test_refused_sign_up_says_why(cloud, code, message):
+    cloud.failure = 422, {"error_code": code}
+    with pytest.raises(AccountError, match=message):
+        Account().register("yeni@example.com", "uzun-sifre")
+
+
+def test_sign_up_waiting_for_the_email_link_does_not_sign_in(cloud):
+    cloud.confirm_email = True
+    account = Account()
+    with pytest.raises(AccountError, match="onay bağlantısı"):
+        account.register("yeni@example.com", "uzun-sifre")
+    assert account.status()["eposta"] is None

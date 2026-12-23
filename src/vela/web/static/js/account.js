@@ -1,7 +1,8 @@
 // Ayarlar → Hesap (G-942): giriş, çıkış, hesabı silme. Bulut adresi olmayan sürümde satır hiç görünmez.
+// G-1130: üye olma; yeni hesap onaylanana kadar kodu ve nedeni görünür.
 // G-981: ayarlar, listeler ve çizimler hesapla eşitlenir. Turu bu sayfa ister; sunucuda arka plan işi yoktur.
 import { $ } from './dom.js';
-import { deleteAccount, fetchAccount, linkAccount, login, logout, syncAccount } from './api.js';
+import { deleteAccount, fetchAccount, fetchMembership, linkAccount, login, logout, register, syncAccount } from './api.js';
 import { formatMoment } from './clock.js';
 
 const PERIOD = 30_000;
@@ -26,6 +27,7 @@ function show(state) {
   $('hesap-gecici').hidden = state.kalici;
   if (!signedIn) {
     askDelete(false);
+    $('hesap-onay').hidden = true;
     showSync({}); // eski hesabın sorusu ve durumu sonraki girişte görünmesin
   }
   signedInNow = signedIn;
@@ -134,12 +136,45 @@ async function run(button, busyText, action, doneText) {
   }
 }
 
+/** Hesap onay bekliyor mu? Okunamazsa ekrandaki kalır. */
+function checkApproval() {
+  if (!signedInNow) return undefined;
+  const before = changes;
+  return fetchMembership().then(({ onayli, kod }) => {
+    if (before !== changes || onayli === null) return;
+    $('hesap-kod').textContent = kod;
+    $('hesap-onay').hidden = onayli;
+  }).catch(() => {});
+}
+
+/** Giriş alanı iki iş görür: giriş yapmak ya da üye olmak. */
+function askRegister(on) {
+  $('hesap-uyelik-notu').hidden = !on;
+  $('hesap-sifre-tekrar').hidden = !on;
+  $('hesap-kaydol').hidden = !on;
+  $('hesap-giris').hidden = on;
+  $('hesap-uye-ol').textContent = on ? 'Zaten hesabım var' : 'Üye ol';
+  $('hesap-sifre-tekrar').value = '';
+}
+
+const registering = () => !$('hesap-kaydol').hidden;
+
+function signUp() {
+  return run($('hesap-kaydol'), 'Hesap açılıyor…', async () => {
+    if ($('hesap-sifre').value !== $('hesap-sifre-tekrar').value) throw new Error('İki şifre aynı değil.');
+    const state = await register($('hesap-eposta').value, $('hesap-sifre').value);
+    $('hesap-sifre').value = '';
+    askRegister(false);
+    return state;
+  }, 'Hesabın açıldı.').then(checkApproval).then(() => syncing).then(syncNow);
+}
+
 function signIn() {
   return run($('hesap-giris'), 'Giriş yapılıyor…', async () => {
     const state = await login($('hesap-eposta').value, $('hesap-sifre').value);
     $('hesap-sifre').value = '';
     return state;
-  }, 'Giriş yapıldı.').then(() => syncing).then(syncNow); // çıkıştan önce başlamış tur eski hesabındır
+  }, 'Giriş yapıldı.').then(checkApproval).then(() => syncing).then(syncNow); // çıkıştan önce başlamış tur eski hesabındır
 }
 
 const remove = () => run($('hesap-sil-evet'), 'Hesap siliniyor…', () => deleteAccount($('hesap-sil-sifre').value),
@@ -159,16 +194,20 @@ export function openAccountSection() {
   say('');
   askDelete(false);
   $('hesap-sifre').value = '';
-  return refreshAccount();
+  askRegister(false);
+  return refreshAccount().then(checkApproval);
 }
 
 export function setupAccount() {
-  $('hesap-esitle').addEventListener('click', () => { $('hesap-esitleme').textContent = 'Eşitleniyor…'; syncNow(); });
+  $('hesap-esitle').addEventListener('click', () => { $('hesap-esitleme').textContent = 'Eşitleniyor…'; syncNow(); checkApproval(); });
   $('hesap-birlestir').addEventListener('click', () => answer('birlestir'));
   $('hesap-hesaptaki').addEventListener('click', () => answer('hesaptaki'));
   $('hesap-giris').addEventListener('click', signIn);
   onEnter('hesap-eposta', () => $('hesap-sifre').focus());
-  onEnter('hesap-sifre', signIn);
+  onEnter('hesap-sifre', () => (registering() ? $('hesap-sifre-tekrar').focus() : signIn()));
+  onEnter('hesap-sifre-tekrar', signUp);
+  $('hesap-kaydol').addEventListener('click', signUp);
+  $('hesap-uye-ol').addEventListener('click', () => { say(''); askRegister(!registering()); $('hesap-eposta').focus(); });
   $('hesap-cikis').addEventListener('click', () => {
     run($('hesap-cikis'), 'Çıkış yapılıyor…', logout, 'Çıkış yapıldı. Bu bilgisayardaki ayarların duruyor.');
   });

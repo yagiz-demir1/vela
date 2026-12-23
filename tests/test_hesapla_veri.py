@@ -163,3 +163,18 @@ def test_link_to_an_unencrypted_address_is_refused():
             private_repo.get(pack_sync.RELEASE_URL, timeout=1)
     finally:
         private_repo.use_account(None)
+
+
+def test_new_member_gets_the_pack_only_after_approval(client, cloud, monkeypatch):
+    assert client.get("/api/hesap/uyelik").json() == {"onayli": None, "kod": None}
+    assert client.post("/api/hesap/kayit", json={"eposta": "yeni@example.com", "sifre": "uzun-sifre"}).status_code == 200
+    assert "onay bekliyor" in SYNC(force=True)["error"] and cloud.downloads == []
+    started = threading.Event()
+    monkeypatch.setattr(pack_sync, "sync", lambda **options: started.set())
+    member = client.get("/api/hesap/uyelik").json()
+    assert member["onayli"] is False and len(member["kod"]) == 8 and not started.is_set()
+    cloud.waiting.clear()
+    assert client.get("/api/hesap/uyelik").json()["onayli"] is True and started.wait(5)  # beklemeden iner
+    assert SYNC(force=True)["error"] == ""
+    cloud.failure = 500, {}
+    assert client.get("/api/hesap/uyelik").json() == {"onayli": None, "kod": None}
