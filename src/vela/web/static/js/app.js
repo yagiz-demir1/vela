@@ -540,6 +540,8 @@ async function start() {
 start();
 
 // Kurulu sürüm (06.12): ekranın altında.
-fetchVersion().then((info) => { $('surum').textContent = versionText(info) + ' · '; })
-  .catch(() => { $('surum').textContent = ''; });
+fetchVersion().then((info) => {
+  if (info.kip === 'web') document.documentElement.dataset.kip = 'web'; // G-1300: site; masaüstü işleri gizlenir (app.css)
+  $('surum').textContent = versionText(info) + ' · ';
+}).catch(() => { $('surum').textContent = ''; });
 setupWaitingUpdate();

@@ -51,6 +51,7 @@ import vela.data.chart_currency as chart_currency
 import vela.data.fundamentals_pit as fundamentals_pit
 import vela.data.intraday as intraday
 import vela.indicators.builtin  # noqa: F401  (yerleşik göstergeler kayıt sistemine eklenir)
+from vela import site_mode
 from vela.data.explorer import explorer_tree
 from vela.data.history import DEFAULT_START, EARLY_MISSING, EARLY_STARTS, EarlyYears, history_start, lacks_early_years
 from vela.data.loader import forget_latest_day, needs_final_close
@@ -123,7 +124,8 @@ PREFETCH_ERROR_SECONDS = 60
 
 SYMBOL_FIELDS = ("symbol", "name", "group", "exchange", "currency", "asset_class", "sector", "indices")
 
-# Kod çalıştıran istekleri kabul eden adlar (sadece bu bilgisayar; KARARLAR 29.11). Sunucuya geçince burası değişir.
+# Kod çalıştıran istekleri kabul eden adlar (sadece bu bilgisayar; KARARLAR 29.11). Site kipinde bunların yerine
+# sadece sitenin adresi geçer (`vela.site_mode`).
 OWN_HOSTS = ("127.0.0.1", "localhost")
 # Deneme kaydı (aşırı uyum koruması, G-039): ekrandan yapılan her strateji testi bir deneme.
 DEFAULT_RESULTS_DB = "results/sonuclar.sqlite"
@@ -181,7 +183,13 @@ def check_own_page(request: Request) -> None:
       kabul edilmez.
     - Origin varsa aynı bilgisayar ve aynı port (http) olmalı; "null" ya da başka site reddedilir. Origin
       yoksa (komut satırı) kabul edilir: tarayıcılar POST isteğinde Origin'i her zaman gönderir.
+    - Site kipinde (G-1300) bilgisayarın adları değil, sadece sitenin adresi kabul edilir.
     """
+    site = site_mode.address()
+    if site is not None:
+        if not site_mode.is_own_page(site, request.headers.get("host"), request.headers.get("origin")):
+            raise HTTPException(403, "Bu istek sadece sitenin kendi sayfasından kabul edilir.")
+        return
     host, port = request.url.hostname, request.url.port
     if host not in OWN_HOSTS:
         raise HTTPException(403, "Bu istek sadece bu bilgisayardaki sayfadan kabul edilir.")
@@ -235,6 +243,8 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     # G-185: beklenmeyen sunucu ve arayüz hataları bu bilgisayardaki hata kaydına (Ayarlar → Hata kaydı)
     error_log.install_hooks()
     error_log.register_error_log_routes(app, check_own_page=check_own_page)
+    if site_mode.address() is not None:  # yanlış yazılmış ayarda program açılmaz
+        app.add_middleware(site_mode.SiteMiddleware)  # en son eklenen en dıştadır: hata cevapları da içinden geçer
 
     @app.exception_handler(FileBusy)  # G-1063: kilitli dosyanın üzerine yazılmaz, sayfa nedenini gösterir
     def file_busy(request: Request, error: FileBusy) -> JSONResponse:
@@ -461,12 +471,12 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
 
     @app.get("/api/surum")
     def version() -> dict:
-        """Kurulu sürüm (06.12): ekranın altında gösterilir."""
+        """Kurulu sürüm (06.12): ekranın altında gösterilir. Site kipinde `kip: "web"`: sayfa masaüstü işlerini gizler."""
         return installed_version()
 
     @app.get("/api/guncelleme")
     def update_check() -> dict:
-        """Ayarlar → Hakkında (10.12): GitHub'da yeni Vela.exe sürümü var mı."""
+        """Ayarlar → Hakkında (10.12): GitHub'da yeni Vela.exe sürümü var mı. Site sunucuda güncellenir."""
         return version_module.update_status()
 
     @app.get("/api/symbols")

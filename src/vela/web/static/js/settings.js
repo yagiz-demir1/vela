@@ -248,9 +248,12 @@ function confirmRestore(show) {
   $('ayarlar-yedek-geri').hidden = show;
 }
 
+const onSite = () => document.documentElement.dataset.kip === 'web'; // G-1300: orada yedek kapalı
+
 let backupRequest = 0; // sadece en son isteğin cevabı listeyi yazar (önceki yavaş cevap yeni listeyi ezmesin)
 
 async function refreshBackups(select = null) {
+  if (onSite()) return;
   const request = ++backupRequest;
   try {
     const answer = await fetchBackups();
