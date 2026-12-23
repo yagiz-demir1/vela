@@ -4,6 +4,7 @@ Kullanıcının yazdığı Python kodunu bir strateji nesnesine dönüştürür,
 pozisyon hesaplar ve geleceğe bakma denetimi yapar.
 """
 
+import ast
 from dataclasses import dataclass, field
 from types import SimpleNamespace
 from typing import Any, Callable, Dict, List, Optional, Tuple
@@ -25,6 +26,7 @@ class PythonStrategy:
     params: Dict[str, Any] = field(default_factory=dict)
     direction: str = "uzun"
     timing: str = "kapanis"  # işlem zamanı (G-970): `vela.engine.sessions.TIMINGS`
+    code: str = ""  # kaynak metin: geleceğe bakma denetimi ileri kaydırmaları burada arar (G-1091)
 
     def prepared(self, prices: pd.DataFrame) -> pd.DataFrame:
         """Stratejinin göreceği fiyatlar: açılışla işlem yapan stratejide güvenilmez açılışlar boş (G-970). Kesilmiş
@@ -253,7 +255,7 @@ def compile_strategy(code: str) -> PythonStrategy:
         raise ValueError(f'yon "uzun" ya da "kisa" olmalı, "{direction}" yazılmış.')
     if timing not in TIMINGS:
         raise ValueError(f'zaman şunlardan biri olmalı: {", ".join(TIMINGS)}; "{timing}" yazılmış.')
-    return PythonStrategy(name, func, params, direction, timing)
+    return PythonStrategy(name, func, params, direction, timing, code)
 
 
 RARE_SHARE, RARE_CUTS, MAX_RARE_CUTS = 0.25, 10, 20
@@ -275,6 +277,87 @@ def rare_cuts(states: List[np.ndarray], start: int) -> List[int]:
     ordered = sorted(cuts)
     if len(ordered) > MAX_RARE_CUTS:  # çok çıktılı gösterge: süre sınırına takılmasın
         ordered = [ordered[i] for i in np.linspace(0, len(ordered) - 1, MAX_RARE_CUTS, dtype=int)]
+    return ordered
+
+
+CHANGE_CUTS, CHANGE_HORIZONS = 5, (1, 5)
+
+
+def change_cuts(held: np.ndarray, prices: pd.DataFrame, start: int) -> List[int]:
+    """Pozisyonun değiştiği günlerden, ardından en büyük fiyat hareketi gelenlerde ek kesimler (G-1091).
+
+    Sık bir sinyalin içine gizlenmiş seyrek bakış ("trend varken, yarın %3 düşecekse çık") giriş ve çıkış durumlarını
+    sık bırakır, `rare_cuts` görmez. Geleceğe bakan kod en çok, sonrasında büyük hareket olan günde pozisyon değiştirir:
+    değişim günleri ertesi günün ve sonraki 5 günün mutlak getirisine göre sıralanır, her birinden en büyük 5'inde
+    veri kesilip o günün sinyaline yeniden bakılır. Dürüst kodda bu kesimler fark göstermez."""
+    if "close" not in prices.columns:
+        return []
+    changed = np.flatnonzero(held[1:] != held[:-1]) + 1
+    changed = changed[changed >= start]
+    close = prices["close"].to_numpy(dtype=float)
+    cuts: set[int] = set()
+    for horizon in CHANGE_HORIZONS:
+        days = changed[changed + horizon < len(close)]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            move = np.nan_to_num(np.abs(close[days + horizon] / close[days] - 1), nan=0.0, posinf=0.0)
+        cuts.update((days[np.argsort(-move, kind="stable")[:CHANGE_CUTS]] + 1).tolist())
+    return sorted(cuts)
+
+
+FORWARD_CALLS = ("shift", "pct_change", "diff")
+SUSPECT_CUTS, MAX_SUSPECT_CUTS, MAX_HORIZONS = 10, 30, 2
+
+
+def peek_horizons(code: str) -> List[int]:
+    """Kodda açıkça ileri kaydırma var mı: `shift(-N)`, `pct_change(-N)`, `diff(-N)` için N, `center=True` için 5.
+    Kanıt değildir (kaydırma sonra geri alınmış olabilir); yalnız denetimin nereye daha sık bakacağını seçer."""
+    try:
+        tree = ast.parse(code)
+    except (SyntaxError, ValueError):
+        return []
+    found: set[int] = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        if any(k.arg == "center" and isinstance(k.value, ast.Constant) and k.value.value is True for k in node.keywords):
+            found.add(5)
+        if isinstance(node.func, ast.Attribute) and node.func.attr in FORWARD_CALLS:
+            for value in [*node.args[:1], *(k.value for k in node.keywords if k.arg == "periods")]:
+                if (isinstance(value, ast.UnaryOp) and isinstance(value.op, ast.USub)
+                        and isinstance(value.operand, ast.Constant) and isinstance(value.operand.value, (int, float))):
+                    found.add(max(int(value.operand.value), 1))
+    return sorted(found)[:MAX_HORIZONS]
+
+
+def suspect_cuts(code: str, held: np.ndarray, prices: pd.DataFrame, start: int) -> List[int]:
+    """Kodda ileri kaydırma varsa daha sık bakılır (G-1091): pozisyonu değiştirmeyen bakış ("yarın %3 yükselecekse
+    çıkma") değişim günlerinde görünmez. Kaydırmanın her uzaklığı için, ardından en büyük yükseliş ve en büyük düşüş
+    gelen 10'ar günde (pozisyon değişsin değişmesin) ve değişim günlerinden eşit aralıklı 10'unda veri kesilir. Kaydırması olmayan kod
+    ek çalıştırma ödemez."""
+    horizons = peek_horizons(code)
+    if not horizons or "close" not in prices.columns:
+        return []
+    close = prices["close"].to_numpy(dtype=float)
+    cuts: set[int] = set()
+    for horizon in horizons:
+        days = np.arange(start, max(len(close) - horizon, start))
+        with np.errstate(divide="ignore", invalid="ignore"):
+            move = np.nan_to_num(close[days + horizon] / close[days] - 1, nan=0.0, posinf=0.0, neginf=0.0)
+        for signed in (move, -move):  # en büyük yükselişler ve düşüşler ayrı ayrı; aynı olayın komşu günleri bir kez
+            picked: List[int] = []
+            for at in np.argsort(-signed, kind="stable"):
+                if len(picked) == SUSPECT_CUTS or signed[at] <= 0:
+                    break
+                if all(abs(int(days[at]) - other) > horizon for other in picked):
+                    picked.append(int(days[at]))
+            cuts.update(day + 1 for day in picked)
+    changed = np.flatnonzero(held[1:] != held[:-1]) + 1
+    changed = changed[changed >= start]
+    if len(changed):
+        cuts.update((changed[np.unique(np.linspace(0, len(changed) - 1, SUSPECT_CUTS, dtype=int))] + 1).tolist())
+    ordered = sorted(cuts)
+    if len(ordered) > MAX_SUSPECT_CUTS:
+        ordered = [ordered[i] for i in np.linspace(0, len(ordered) - 1, MAX_SUSPECT_CUTS, dtype=int)]
     return ordered
 
 
@@ -302,10 +385,20 @@ def lookahead_dates(
     full_pos = strategy.positions_from(full_entry, full_exit)
 
     if automatic and n >= 5:
-        cuts = sorted({*cuts, *rare_cuts([full_entry.to_numpy(), full_exit.to_numpy()], start)})
+        held = full_pos.to_numpy()
+        cuts = sorted({*cuts, *rare_cuts([full_entry.to_numpy(), full_exit.to_numpy()], start),
+                       *change_cuts(held, prices, start)})
+        # Kodda ileri kaydırma varsa ve buraya kadarki kesimler bir şey bulmadıysa daha sık bakılır (ikinci tur)
+        later = [cut for cut in suspect_cuts(strategy.code, held, prices, start) if cut not in cuts]
+    else:
+        later = []
 
     diff_days = set()
-    for cut in cuts:
+    for cut in [*cuts, None, *later]:
+        if cut is None:
+            if diff_days:
+                break
+            continue
         if cut == 0: continue
         part_prices = prices.iloc[:cut]
         try:
