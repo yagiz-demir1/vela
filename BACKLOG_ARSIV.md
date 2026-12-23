@@ -6729,6 +6729,26 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Örnek girdi → çıktı:** `g.tuketici_guveni_de() > 100` → "tuketici_guveni_de strateji testinde kullanılamaz: …".
 
+## [x] G-1032: Endeks listesinde yapılan araştırma ve al-tut o günün üyeleriyle ölçülür
+
+**Hedef:** Strateji atölyesinde hisse listesi (ör. DAX 40, S&P 500) seçilince her hisse sadece endekste olduğu günlerde pozisyon alır; endeksten çıkmış şirketler de teste girer; al-tut da her gün o günün üyelerine eşit dağıtılır.
+
+**Bitme şartı (test):**
+- Endekse sonradan giren hissenin girişten önceki yükselişi ne stratejiye ne al-tut'a yazılır; fiyatı biten eski üye payda tutmaz
+- Araştırma oturumu eski üyeleri ayrı saklar; keşif listesi bugünkü üyeler olarak kalır; toplu testle aynı sayı çıkar
+- Bu kuraldan önceki oturumların hesabı (final testi dahil) değişmez; hazır kalıplar yeni kuralla yeniden denenebilir
+- Toplu test ve strateji karmasının al-tut'u da o günün üyeleriyle
+- Seçim kutusunun altında üyelik geçmişi olan listede (DAX 40, S&P 500) doğru açıklama; DAX ve MDAX endeksinde "temettüler dahil"
+- Tabanda kilitli günde endeksten çıkan hisse satılana kadar hesapta kalır; raporun sembol satırları da üyelik günlerini ölçer
+- Keşifte denenen eski üyeler çapraz testte sayılmaz (kayıtlı stratejide ayrı satır), kâğıt işlem takibine girmez
+- Süre tahmini eski üyeleri sayar; araştırma sembolleri birlikte ve sınırda bekleyerek indirir
+
+**Dokunulacak dosyalar:** `src/vela/research/evaluate.py`, `src/vela/research/store.py`, `src/vela/web/universe.py`, `src/vela/web/research_api.py`, `src/vela/web/portfolio_measure.py`, `src/vela/web/batch_api.py`, `src/vela/web/portfolio_api.py`, `src/vela/web/app.py`, `src/vela/ui/saved_strategies.py`, `src/vela/web/static/js/` (`research-symbols`, `research-saved`, `research-report`, `cross-test`), çeviriler, testler
+
+**Kapsam dışı:** Üyelik geçmişi olmayan listeler (G-995); fiyatı bulunamayan eski üyeler.
+
+**Örnek girdi → çıktı:** Eşit ağırlık, 2000–2024, maliyetsiz: DAX 40 yılda %11,2 → %5,7; S&P 500 %18,0 → %12,3.
+
 ## [x] G-1031: 2014 (euro), 2008 (dolar) ve 2014 (TL) öncesindeki faiz boştaki paraya sayılır
 
 **Hedef:** Geçmişe dönük testte boştaki para, `veri/faiz/gecmis/` dosyalarındaki eski kararların faizini de kazanır (euro ve dolar 1999'dan, TL 2002'den).

@@ -47,7 +47,8 @@ function signedCell(value) {
 export function ideaText(code) {
   for (const raw of (code ?? '').split('\n')) {
     const line = raw.trim();
-    if (!line || line.startsWith('#!') || line.startsWith('# -*-') || line.startsWith('# Keşif listesi:')) continue;
+    if (!line || line.startsWith('#!') || line.startsWith('# -*-') || line.startsWith('# Keşif listesi:')
+      || line.startsWith('# Keşifteki eski üyeler:')) continue;
     return line.startsWith('#') ? line.replace(/^#+\s*/, '') : '';
   }
   return '';
