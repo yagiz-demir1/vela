@@ -22,6 +22,7 @@ from vela.data.symbols import display_name
 from vela.engine.backtest import run_backtest, run_buy_and_hold
 from vela.metrics import equity_metrics, finite_or_none, trade_count
 from vela.engine.portfolio import align_closes, run_portfolio
+from vela.data.history import DEFAULT_START_NOTE
 from vela.indicators.coverage import late_notes
 from vela.research.evaluate import Member, evaluate_candidate, members_only, portfolio_weights
 from vela.results.db import count_trials, log_trials
@@ -288,6 +289,10 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         if members.member is not None:
             for symbol, series in list(positions.items()):
                 positions[symbol] = series.where(members.member(symbol, series.index).to_numpy(), 0.0)
+        measured_days = development
+        if loaded.start is not None:  # G-1162: kod eski yılları gördü (ısındı), ölçüm 1995'ten başlar
+            measured_days = {s: df[df.index >= loaded.start] for s, df in development.items() if df.index[-1] >= loaded.start}
+            positions = {s: series.loc[measured_days[s].index] for s, series in positions.items() if s in measured_days}
         # Risk kuralları: zarar kes ve işlem başına risk her sembolde kendi yerel mumlarıyla (engine/risk.py).
         raw_positions = dict(positions)
         risk_info = {"trades": 0, "stops": 0, "sizes": []}
@@ -299,6 +304,7 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                 if info["avg_size"] is not None:
                     risk_info["sizes"] += [info["avg_size"]] * (info["trades"] or 0)
 
+        development = measured_days  # risk kuralları yukarıda bütün geçmişi gördü (oynaklık ısınsın)
         errors = dict(result.get("errors") or {})
         excess: dict[str, pd.Series] | None = {} if body.cross else None  # G-540
         done = measure_symbols(body, development, positions, raw_positions, errors, read_daily, excess, members.member)
@@ -308,6 +314,8 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         extra_notes, survivorship = row_notes(body, done, members, development)
         first_day = min(frame.index[0] for frame in done.frames.values())
         notes = late_notes(result.get("late_series"), first_day) + done.notes + extra_notes  # G-1161
+        if loaded.start is not None:
+            notes.insert(0, DEFAULT_START_NOTE)
         rows.sort(key=lambda row: (row["sharpe"] is None, -(row["sharpe"] or 0.0), row["symbol"]))
         log_trials(results_db, [{  # her sembol bir deneme; tek işlemde yazılır (08.12)
             "ticker": row["symbol"], "strategy": f"python:{result['name']}", "params": result["params"],

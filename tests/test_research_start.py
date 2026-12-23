@@ -61,15 +61,27 @@ def test_measurement_starts_on_the_chosen_day_and_indicators_are_warm(client):
 
 
 def test_without_a_start_day_nothing_changes(client):
-    plain = run(client)
+    plain = run(client, symbols=["GC=F"])  # eski yılı olmayan sembolde varsayılan gün yok (G-1162)
     assert plain["session"]["start_date"] is None
     result = plain["candidates"][0]["result"]
-    assert result["first_date"] == "1987-12-30" and "warm_from" not in result
+    first = result["first_date"]
+    assert first.startswith("2000-01") and "warm_from" not in result
     assert "warm_from" not in store.brief_candidates(client.db, plain["session"]["id"])[0]["result"]
     # verinin ilk gününü seçmek de aynı sonucu verir
-    same = run(client, start="1987-12-30")["candidates"][0]["result"]
-    assert same.pop("warm_from") == "1987-12-30"
+    same = run(client, symbols=["GC=F"], start=first)["candidates"][0]["result"]
+    assert same.pop("warm_from") == first
     assert same == result
+
+
+def test_early_index_without_a_start_day_is_the_same_as_choosing_1995(client):
+    plain = run(client)
+    assert plain["session"]["start_date"] == "1995-01-01" and client.seen[-1] == "1987-12-30"
+    result = plain["candidates"][0]["result"]
+    assert result["first_date"] == "1995-01-02" and result["warm_from"] == "1987-12-30"
+    assert run(client, start="1995-01-01")["candidates"][0]["result"] == result
+    # verinin ilk gününü seçmek bütün yılları ölçer
+    whole = run(client, start="1987-12-30")["candidates"][0]["result"]
+    assert whole["first_date"] == "1987-12-30"
 
 
 def test_start_day_must_be_before_the_final_period(client):

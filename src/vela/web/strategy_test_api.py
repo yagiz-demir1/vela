@@ -16,6 +16,7 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel
 
 import vela.data.fundamentals_pit as fundamentals_pit
+from vela.data.history import DEFAULT_START_NOTE, default_test_start
 from vela.engine.backtest import run_backtest
 from vela.engine.sessions import TIMINGS, daily_result, day_trades, held_days, spread_cash
 from vela.indicators.coverage import late_notes
@@ -39,6 +40,7 @@ from vela.web.assumptions import (
     limited_positions,
     measure_currency,
     measured,
+    native_currency,
     short_interest_notes,
     shown_cost,
     timing_notes,
@@ -157,6 +159,14 @@ def chosen_range(period_prices: pd.DataFrame, period: str, cutoff: str | None, f
     return selected, note
 
 
+def default_first_day(prices: pd.DataFrame, symbol: str, assumptions: Assumptions, end: date | None = None) -> date | None:
+    """G-1162: gün seçilmeyen geliştirme testinin ilk günü. Veri zaten sonra başlıyorsa ya da test ondan önce bitiyorsa None."""
+    first = default_test_start([symbol], native_currency([symbol], assumptions.currency))
+    if first is None or not prices.index[0] < pd.Timestamp(first) <= min(prices.index[-1], pd.Timestamp(end or prices.index[-1])):
+        return None
+    return date.fromisoformat(first)
+
+
 def moved_boundary_note(chosen: date | None, default: str | None, period: str) -> str | None:
     """G-395: sınır varsayılandan sonraya alınıp geliştirmede test edilirse saklanan veri kullanılmış olur: uyarı."""
     if chosen is None or default is None or period != "gelistirme":
@@ -224,13 +234,16 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
         prices.index = prices.index.tz_localize(None)
         cutoff = holdout_start()
         development, final = split_holdout(prices, years=2, cutoff=cutoff)
+        first_day = prices.index[0].date().isoformat()
+        if not development.empty and (day := default_first_day(development, symbol, Assumptions())):  # G-1162
+            development = development[development.index >= pd.Timestamp(day)]
 
         def span(part: pd.DataFrame) -> dict | None:
             return ({"start": part.index[0].date().isoformat(), "end": part.index[-1].date().isoformat()}
                     if not part.empty else None)
 
         return {"symbol": symbol, "development": span(development), "final": span(final),
-                "cutoff": period_boundary(cutoff, final)}
+                "cutoff": period_boundary(cutoff, final), "first_day": first_day}
 
     @app.get("/api/strategy/final-looks")
     def final_looks() -> dict:
@@ -263,8 +276,11 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
         period_prices = development if body.period == "gelistirme" else final
         if period_prices.empty:
             raise HTTPException(400, f"{body.symbol} için {PERIOD_NAMES[body.period]} döneminde veri yok.")
+        default_day = None
+        if body.start is None and body.period == "gelistirme":
+            default_day = default_first_day(period_prices, body.symbol, body.assumptions, body.end)
         try:  # G-395: seçilen aralık; strateji yine dönemin bütün geçmişini görür (göstergeler ısınsın)
-            period_prices, range_note = chosen_range(period_prices, body.period, cutoff, final, body.start, body.end)
+            period_prices, range_note = chosen_range(period_prices, body.period, cutoff, final, body.start or default_day, body.end)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
         try:
@@ -294,6 +310,8 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
             notes.insert(0, window_note)
         if range_note:
             notes.insert(0, range_note)
+        if default_day:
+            notes.insert(0, DEFAULT_START_NOTE)
         default_final = default_cutoff or (body.cutoff and period_boundary(None, split_holdout(prices_all, years=2)[1]))
         boundary_note = moved_boundary_note(body.cutoff, default_final, body.period)
         if boundary_note:

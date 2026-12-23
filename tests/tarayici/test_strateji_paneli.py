@@ -122,6 +122,27 @@ def test_date_range_setting_shows_defaults_and_limits_the_test(app):
     assert app.problems == []
 
 
+def test_settings_say_when_older_years_are_left_out(app):
+    """G-1162: 1987'den başlayan endekste varsayılan 1995'tir; ayar eski ilk günü de yazar ve seçtirir."""
+    span = {"start": "1995-01-02", "end": "2024-11-28"}
+    app.page.route("**/api/strategy/periods?*", lambda route: route.fulfill(json={
+        "symbol": "THYAO.IS", "development": span, "final": None, "cutoff": "2024-11-29", "first_day": "1987-12-30"}))
+    app.open()
+    app.reveal("#test-baslangic")
+    older = app.page.locator("#test-araligi-eski")
+    older.wait_for(state="visible")
+    assert "Veri 30.12.1987 gününde başlıyor" in older.inner_text()
+    assert "geliştirme 02.01.1995 – 28.11.2024" in app.page.inner_text("#test-araligi-varsayilan")
+    assert app.page.get_attribute("#test-baslangic", "min") == "1987-12-30"
+    app.page.unroute("**/api/strategy/periods?*")
+    app.open()  # verisi 1995'ten sonra başlayan sembolde satır yok
+    app.reveal("#test-baslangic")
+    app._wait("() => document.getElementById('test-araligi-varsayilan').textContent.includes('Varsayılan (THYAO.IS)')",
+              None, 20_000, "Varsayılan dönem notu gelmedi")
+    assert not older.is_visible()
+    assert app.problems == []
+
+
 def test_tab_inserts_spaces_and_code_is_kept_after_reload(app):
     app.open()
     app.page.click("#strateji-kodu")
