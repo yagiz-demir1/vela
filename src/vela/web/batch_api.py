@@ -11,6 +11,7 @@ sembollerinde çalıştırır; sembol başına sonucu al-tut'la yan yana döndü
 
 import statistics
 from dataclasses import dataclass, field
+from functools import partial
 from typing import Callable
 
 import pandas as pd
@@ -236,7 +237,7 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                           prefetch: Callable[[list[str]], None] = lambda symbols: None,
                           check_own_page: Callable[[Request], None], runner: Callable | None = None) -> None:
     """Toplu test yolunu ekler. read_daily(sembol): günlük mumlar; runner: kodu evrende çalıştıran fonksiyon."""
-    run_code = runner or run_strategy_code_many
+    run_code = runner or partial(run_strategy_code_many, read_daily=read_daily)
 
     @app.post("/api/strategy/batch")
     def strategy_batch(request: Request, body: StrategyBatch) -> dict:  # async değil: test sunucuyu bekletmesin

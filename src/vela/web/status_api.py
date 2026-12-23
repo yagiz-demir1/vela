@@ -6,6 +6,7 @@ deneme sayılmaz ve geçmişe yazılmaz. Sinyaller günün kapanışına göredi
 ertesi gün açılışında işlem demektir.
 """
 
+from functools import partial
 from typing import Callable
 
 import pandas as pd
@@ -34,7 +35,7 @@ class StrategyStatus(BaseModel):
 def register_status_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame],
                            prefetch: Callable[[list[str]], None] = lambda symbols: None,
                            check_own_page: Callable[[Request], None], runner: Callable | None = None) -> None:
-    run_code = runner or run_strategy_code_many
+    run_code = runner or partial(run_strategy_code_many, read_daily=read_daily)
 
     @app.post("/api/strategy/status")
     def strategy_status(request: Request, body: StrategyStatus) -> dict:  # async değil: hesap sunucuyu bekletmesin

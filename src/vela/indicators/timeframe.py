@@ -112,5 +112,6 @@ def higher_indicator(prices: pd.DataFrame, timeframe: str, name: str, **params) 
     if _own_or_error(prices, timeframe):
         return registry.compute(name, prices, **params)
     bars = higher_bars(prices, timeframe)
+    bars.attrs = {**prices.attrs, "timeframe": timeframe}  # endeks/sektör mumları da bu dilimde okunur (G-1071)
     result = registry.compute(name, bars, **params)
     return align(result, prices.index)

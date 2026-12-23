@@ -11,6 +11,7 @@ Kayıt bu bilgisayarda kalır (`veri/kagit/`, .gitignore'da). Değiştiren istek
 """
 
 from datetime import UTC, datetime
+from functools import partial
 from typing import Callable
 
 import pandas as pd
@@ -63,11 +64,13 @@ def register_paper_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
     """`runner`: strateji çalıştırıcısı (testlerde sahte); `clock`: şimdiki an (testlerde sabit)."""
     now = clock or (lambda: datetime.now(UTC))
     if runner is None:
-        def run(code, frames):  # geleceğe bakma denetimi burada gerekmez; karşılaştırma bunu zaten gösterir
-            return run_strategy_code_many(code, frames, lookahead_symbols=0)
+        # geleceğe bakma denetimi burada gerekmez; karşılaştırma bunu zaten gösterir
+        run = partial(run_strategy_code_many, lookahead_symbols=0, read_daily=read_daily)
+        record = partial(run, fresh=True)  # G-1071: yazılan gün değişmez; endeksin o günü gelmediyse sonra yazılır
     else:
         def run(code, frames):
             return runner(code, frames)
+        record = run
 
     @app.get("/api/paper")
     def paper_list() -> dict:
@@ -126,7 +129,7 @@ def register_paper_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             try:
                 # G-285: fk() gibi oran varsa finansal veri; bayrak sadece bu takibin bağlamında
                 result = fundamentals_pit.run_with(fundamentals_pit.mentions(tracking.get("code")),
-                                                   paper.record_tracking, tracking, read_daily, run, now=now())
+                                                   paper.record_tracking, tracking, read_daily, record, now=now())
             except Exception as exc:  # bir takibin hatası ötekileri durdurmaz
                 errors[str(tracking["id"])] = {"*": f"{getattr(exc, 'detail', None) or exc}"}
                 continue
