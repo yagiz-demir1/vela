@@ -25,6 +25,7 @@ import vela.ui.watchlists as watchlists
 from vela.engine.multi_strategy import (HIGH_CORRELATION, combine_weights, normalize_allocation, return_correlation,
                                         similar_pairs, sleeve_weights)
 from vela.engine.portfolio import align_closes, equal_weight, run_portfolio
+from vela.indicators.coverage import late_notes
 from vela.metrics import finite_or_none, trade_count
 from vela.research.evaluate import members_only, weekly_points
 from vela.results.db import count_trials, log_trial
@@ -141,6 +142,7 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
         measured_frames: dict[str, pd.DataFrame] = {}
         per_symbol = body.assumptions.model_copy(update={"cash": "none"})  # faiz portföy düzeyinde hesaplanır
         lookahead = False
+        late_series: list[dict] = []  # G-1161
         blocked = set()
         locked = set()  # tavan/taban yüzünden işlemi ertesi güne kalan semboller (G-169)
         for number, (sleeve, target) in enumerate(zip(body.sleeves, targets), start=1):
@@ -157,6 +159,7 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
             for symbol, text in (result.get("errors") or {}).items():
                 errors[f"{number}. {symbol}"] = text
             lookahead = lookahead or lookahead_found(result)
+            late_series.append(result.get("late_series") or {})
             positions = {}
             for symbol, series in result["positions"].items():
                 if target["member"]:
@@ -199,6 +202,7 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
         if len(set(starts)) > 1:
             notes.append(f"Dönem bütün stratejilerin verisi olan {start.date().isoformat()} tarihinde başladı.")
 
+        notes[:0] = dict.fromkeys(note for late in late_series for note in late_notes(late, start))
         costs = portfolio_cost(measured_frames, body.cost_bps, body.assumptions, read_daily, development)
         cash_returns, risk_free, cash_notes, cash_frames = period_cash(measured_frames, closes.index, body.assumptions,
                                                                        read_daily)
