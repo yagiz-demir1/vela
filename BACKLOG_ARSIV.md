@@ -6700,3 +6700,19 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Kapsam dışı:** İlişki istatistiği (`src/vela/causal/`); yerine geçecek veri (G-1034).
 
 **Örnek girdi → çıktı:** `g.tuketici_guveni_de() > 100` → "tuketici_guveni_de strateji testinde kullanılamaz: …".
+
+## [x] G-1031: 2014 (euro), 2008 (dolar) ve 2014 (TL) öncesindeki faiz boştaki paraya sayılır
+
+**Hedef:** Geçmişe dönük testte boştaki para, `veri/faiz/gecmis/` dosyalarındaki eski kararların faizini de kazanır (euro ve dolar 1999'dan, TL 2002'den).
+
+**Bitme şartı (test):**
+- Euro ve dolarla 2000'de başlayan testte "faiz verisi … tarihinde başlıyor" notu çıkmaz; 2001'de nakit euroda %3'ten, dolarda %1,5'ten fazla kazandırır
+- Ana dosyanın başladığı günden sonraki getiri değişmez
+- Önceden hesaplanmış adayın şans testi, eğrisindeki eski nakit hesabıyla yapılır
+- "Mevduat" karşılaştırması da eski yılları kapsar
+
+**Dokunulacak dosyalar:** `src/vela/data/cash.py`, `src/vela/data/rates.py`, `src/vela/ui/logic.py`, `src/vela/web/benchmarks.py`, `src/vela/web/portfolio_measure.py`, `src/vela/web/research_api.py`, `veri/faiz/README.md`, testler
+
+**Kapsam dışı:** Faiz göstergeleri (`faiz_eur` …) ve reel faiz; kayıtlı eski sonuçları yeniden hesaplamak.
+
+**Örnek girdi → çıktı:** DAX'ta 215 hazır kalıp: yıllık getiri ortanca +0,46 puan; NASDAQ-100'de +0,64 puan.

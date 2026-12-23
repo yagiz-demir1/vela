@@ -207,7 +207,8 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
                     frames[symbol] = usd_window(pd.DataFrame({"close": 1.0}, index=days), symbol, assumptions, read_daily)[0]
                 except ValueError:
                     continue
-            cash, _, notes = portfolio_cash(frames, assumptions, read_daily)
+            # O adayların eğrisi eski kararlar (G-1031) yokken çizildi: aynı faiz çıkarılır
+            cash, _, notes = portfolio_cash(frames, assumptions, read_daily, history=False)
         except Exception as exc:  # kur indirilemedi: sayfa yine açılsın, adaylar sonraki açılışta ölçülür
             raise ValueError(str(exc)) from None
         if cash is None:
