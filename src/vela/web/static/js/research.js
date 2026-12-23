@@ -12,7 +12,7 @@ import { $, element, messageRow } from './dom.js';
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
 import { chartTheme, cssVar, themedChart } from './theme.js';
 import { locale } from './i18n.js';
-import { OWN_CODE_EXAMPLES } from './own-code-examples.js';
+import { EXAMPLE_GROUPS, OWN_CODE_EXAMPLES } from './own-code-examples.js';
 import { openCrossTest } from './cross-test.js';
 import { openSettings } from './settings.js';
 import { loadUniverses, setupSymbolPicker, universeRequest } from './research-symbols.js';
@@ -135,10 +135,16 @@ function setupOwnCode() {
     setOwnCode(box.value);
   });
   const examples = $('arastirma-kod-ornek'); // G-970
-  examples.append(...OWN_CODE_EXAMPLES.map(({ name }, index) => {
-    const option = element('option', '', name);
-    option.value = String(index);
-    return option;
+  examples.append(...EXAMPLE_GROUPS.map((label, group) => {
+    const node = element('optgroup');
+    node.label = label;
+    OWN_CODE_EXAMPLES.forEach((example, index) => {
+      if (example.group !== group) return;
+      const option = element('option', '', example.name);
+      option.value = String(index);
+      node.append(option);
+    });
+    return node;
   }));
   examples.addEventListener('change', () => {
     if (examples.value) setOwnCode(OWN_CODE_EXAMPLES[Number(examples.value)].code);

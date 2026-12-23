@@ -14,12 +14,15 @@ import pandas as pd
 
 from vela.data.cash import cash_series
 from vela.data.symbols import earns_short_interest
+from vela.engine.layers import Leg
 from vela.engine.portfolio import align_closes
 from vela.metrics import equity_metrics, finite_or_none
 from vela.research.evaluate import NO_INTEREST_NOTE, Member, evaluate_candidate
-from vela.web.assumptions import (Assumptions, allowed_positions, cost_free_note, cost_note, half_day_steps,
+from vela.research.layered import Account, LayeredBook
+from vela.web.assumptions import (Assumptions, allowed_positions, cost_free_note, cost_note, effective_cost, half_day_steps,
                                   limited_positions, measure_currency, measure_per_unit, measured, portfolio_cost,
                                   short_interest_notes, symbol_currency, timing_notes, usd_window)
+from vela.web.layered_measure import account_for, layer_notes, layered_assumptions
 from vela.web.real_returns import inflation_between, real_return
 
 ALT_KEYS = ("metrics", "benchmark", "stats", "windows", "cost")  # karşılaştırma hesabından saklananlar (eğriler hariç)
@@ -114,7 +117,8 @@ def period_inflation(index: pd.DatetimeIndex, frames: dict[str, pd.DataFrame], a
 def evaluate_universe(frames: dict[str, pd.DataFrame], positions: dict[str, pd.Series], cost_bps: float,
                       assumptions: Assumptions, read_daily: Callable[[str], pd.DataFrame],
                       compare_cash: bool = False, timing: str = "kapanis",
-                      history: dict[str, pd.DataFrame] | None = None, member: Member | None = None) -> dict:
+                      history: dict[str, pd.DataFrame] | None = None, member: Member | None = None,
+                      legs: dict[str, list[Leg]] | None = None) -> dict:
     """Adayın evrendeki sonucu, verilen varsayımlarla (`evaluate_candidate` çıktısı + ek alanlar).
 
     Ek alanlar: `assumptions`, `notes`, `conversion_errors` (USD'ye çevrilemeyen semboller; hesaba girmez),
@@ -123,13 +127,18 @@ def evaluate_universe(frames: dict[str, pd.DataFrame], positions: dict[str, pd.S
     Ölçülebilen sembol kalmazsa ValueError. `timing` (G-970): açılışla işlem yapan stratejinin zamanı; `positions` o zaman
     sinyal pozisyonlarıdır, adımlara burada çevrilir ve varsayımlardaki işlem zamanı kullanılmaz. `history`: `frames` final dönemine
     kesilmişse kesilmemiş mumlar (açılışların güvenilirliği bütün çeyrekten anlaşılır). `member` (G-1032): endeks
-    listesinde üyelik; sembol üye olmadığı günlerde pozisyon almaz, al-tut'ta da sayılmaz.
+    listesinde üyelik; sembol üye olmadığı günlerde pozisyon almaz, al-tut'ta da sayılmaz. `legs` (G-1220): katmanlı
+    stratejinin katmanları; sonuçta `layers` (katman raporu) olur, `alt` olmaz (`vela.web.layered_measure`).
     """
     notes: list[str] = []
+    if legs is not None:
+        assumptions, notes = layered_assumptions(assumptions)
+        compare_cash = False
     steps: dict[str, pd.DataFrame] | None = None if timing == "kapanis" else {}
     skipped: dict[str, float] = {}
     errors: dict[str, str] = {}
     measured_frames, kept = {}, {}
+    accounts: dict[str, Account] = {}
     blocked = 0  # açığa satışı kapalı piyasada kısa pozisyonu 0'a çekilen semboller (07.12)
     locked = 0  # tavan/taban yüzünden işlemi ertesi güne kalan semboller (G-169)
     late = 0  # USD ölçümünde dönemi kurun başladığı güne kısalan semboller
@@ -141,12 +150,27 @@ def evaluate_universe(frames: dict[str, pd.DataFrame], positions: dict[str, pd.S
         except ValueError as exc:
             errors[symbol] = str(exc)
             continue
+        if legs is not None:
+            if symbol not in legs:
+                errors[symbol] = "Strateji bu sembolde katman döndürmedi."
+                continue
+            try:
+                inside = None if member is None else np.asarray(member(symbol, frame.index), dtype=bool)
+                local = (history or frames)[symbol]
+                accounts[symbol] = account_for(symbol, frame, legs[symbol], effective_cost(symbol, cost_bps, assumptions, local, read_daily),
+                                               assumptions, read_daily, measure.close, local, inside)
+            except ValueError as exc:
+                errors[symbol] = str(exc)
+                continue
         if window_note:
             late += 1
         measured_frames[symbol] = frame.assign(close=measure.close)
         series = series.loc[frame.index]
         if member is not None:
             series = series.where(np.asarray(member(symbol, series.index), dtype=bool), 0.0)
+        if legs is not None:
+            kept[symbol] = series
+            continue
         kept[symbol], short_note = allowed_positions(series, symbol, assumptions)
         if short_note:
             blocked += 1
@@ -174,23 +198,28 @@ def evaluate_universe(frames: dict[str, pd.DataFrame], positions: dict[str, pd.S
     if late:
         notes.append(f"{assumptions.currency} ölçümü {late} sembolde kurun başladığı günden başladı; önceki günler "
                      "çevrilemez.")
-    if steps is None:
+    if legs is not None:
+        portfolio_positions, lag_notes = kept, []  # gecikme hesapların katmanlarında
+    elif steps is None:
         portfolio_positions, lag_notes = lag_for_execution(kept, assumptions)
     else:
         portfolio_positions, lag_notes = kept, timing_notes(timing, assumptions, skipped)
     notes += lag_notes
     if assumptions.currency != "local":
         notes.append(f"Sonuçlar {assumptions.currency} bazında; sinyaller yerel fiyattan hesaplandı.")
-    if assumptions.borrow_bps:
+    if assumptions.borrow_bps and legs is None:
         notes.append("Portföy özeti ödünç maliyetini içermez.")
 
     cash_returns, risk_free, cash_notes = portfolio_cash(measured_frames, assumptions, read_daily)
     notes += cash_notes
-    if cash_returns is not None:
+    if cash_returns is not None and legs is None:
         notes += short_interest_notes(portfolio_positions, assumptions)
     futures = short_interest_symbols(measured_frames)
     result = evaluate_candidate(measured_frames, portfolio_positions, cost_bps, cash_returns=cash_returns,
-                                risk_free=risk_free, steps=steps, member=member, short_interest=futures)
+                                risk_free=risk_free, steps=steps, member=member, short_interest=futures,
+                                book=None if legs is None else LayeredBook(accounts, cash_returns))
+    if legs is not None:
+        notes += layer_notes(accounts, result["layers"], assumptions)
     if steps is not None:
         free, paid = result["cost"]["free_return"], result["metrics"]["total_return"]
         if free is not None and paid is not None:

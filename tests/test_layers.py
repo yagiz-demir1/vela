@@ -1,0 +1,233 @@
+"""G-1220, G-1221: katman motoru (spot, vadeli, opsiyon) elle hesaplanmış örneklerle ve tek pozisyonlu motorla karşılaştırarak."""
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from vela.engine.backtest import run_backtest
+from vela.engine.layers import (cut_legs, konum, lagged_legs, layer_report, opsiyon, prepared_legs, roll_days, run_layers, spot,
+                                third_fridays, trade_days, trade_gains, vadeli)
+from vela.engine.options import option_price
+from vela.research.layered import Account, LayeredBook
+
+
+def days(count, start="2020-01-01"):
+    return pd.bdate_range(start, periods=count)
+
+
+def series(values, start="2020-01-01"):
+    return pd.Series(np.asarray(values, dtype=float), index=days(len(values), start))
+
+
+def noisy(count=1500, seed=3):
+    rng = np.random.default_rng(seed)
+    return series(100 * np.exp(np.cumsum(rng.normal(0.0003, 0.012, count))), "2010-01-01")
+
+
+def run(close, legs, *args, **options):
+    return run_layers(close, prepared_legs(legs, close.index), *args, **options)
+
+
+# --- tek pozisyonlu motorla aynı sonuç ---
+
+@pytest.mark.parametrize("leg,side", [(spot, 1), (lambda target: vadeli(target, gecis_bps=0), 1),
+                                      (lambda target: vadeli(target, teminat=1, gecis_bps=0), -1)],
+                         ids=["spot", "vadeli alış", "vadeli açığa satış"])
+def test_single_layer_equals_the_existing_engine(leg, side):
+    """Faizli, maliyetli: tam pozisyon spotta da vadelide de eski motorun sonucunu verir."""
+    close = noisy()
+    held = (close > close.rolling(50).mean()).astype(float) * side
+    cash = pd.Series(0.0001 if side > 0 else 0.0, index=close.index)
+    old = run_backtest(close, held, cost_bps=5, cash_returns=cash, short_interest=True)
+    new = run(close, leg(held), 5, cash)
+    assert new.stats["margin_calls"] == []
+    assert np.allclose(new.equity, old["equity"], rtol=1e-10)
+
+
+def test_contributions_add_up_to_the_daily_return():
+    close = noisy()
+    risky = close < close.rolling(50).mean()
+    result = run(close, [spot(0.9), vadeli(-0.5 * risky), opsiyon("satim", 95, 30, kosul=risky, oynaklik=20)], 5,
+                 pd.Series(0.0001, index=close.index), pd.Series(2.5, index=close.index))
+    assert len(result.trades) > 20
+    assert np.allclose(result.contributions.sum(axis=1)[1:], result.returns.to_numpy()[1:], atol=1e-12)
+
+
+# --- vadeli ---
+
+def test_leverage_doubles_the_move_and_pays_interest():
+    """İki kat alış: +%10 günde 2·%10 − 2·faiz + (tamamı nakitte duran sermayenin) faizi."""
+    result = run(series([100, 110]), vadeli(2), 0, series([0, 0.001]))
+    assert result.returns.iloc[1] == pytest.approx(2 * (0.10 - 0.001) + 0.001)
+
+
+def test_units_stay_fixed_until_the_target_changes_or_the_rebalance_day():
+    close = series([100, 110, 121])
+    fixed = run(close, vadeli(2)).returns
+    daily = run(close, vadeli(2, denge=1)).returns
+    assert fixed.iloc[2] == pytest.approx(2 * 11 / 100 / 1.2)  # kaldıraç kazançla 1,83'e indi
+    assert daily.iloc[2] == pytest.approx(0.2)
+
+
+def test_margin_call_cuts_the_position_and_is_reported():
+    """10 kat, %10 teminat: %2 düşüşte sermaye 0,80, gereken sürdürme teminatı 0,98·10·%10/1,1 = 0,89 → küçültülür."""
+    result = run(series([100, 98, 98, 107.8]), vadeli(10))
+    assert result.stats["margin_calls"] == ["2020-01-02"]
+    assert result.equity.iloc[1] == pytest.approx(0.8)
+    # küçülen pozisyon tam teminatına sığar: 0,8 sermaye → 8 birimlik pozisyon (yine 10 kat); %10 çıkış +0,8
+    assert result.equity.iloc[3] == pytest.approx(1.6)
+    assert result.stats["peak_leverage"] == pytest.approx(10.0)
+
+
+def test_capital_can_be_wiped_out_but_not_below_zero():
+    result = run(series([100, 85, 100, 120]), vadeli(10))
+    assert result.equity.tolist() == [1.0, 0.0, 0.0, 0.0]
+    assert result.stats["ruined"] == "2020-01-02"
+    assert result.returns.tolist() == [0.0, -1.0, 0.0, 0.0]
+
+
+def test_roll_days_and_cost():
+    """Vade ayları 3, 6, 9, 12; geçiş üçüncü cumadan bir hafta önce. 2020: 13 Mart, 12 Haziran, 11 Eylül, 11 Aralık."""
+    index = days(262)
+    rolled = index[roll_days(index, 3)]
+    assert [day.date().isoformat() for day in rolled] == ["2020-03-13", "2020-06-12", "2020-09-11", "2020-12-11"]
+    assert roll_days(index, 1).sum() == 12
+    flat = pd.Series(100.0, index=index)
+    assert run(flat, vadeli(2, gecis_bps=10)).equity.iloc[-1] == pytest.approx((1 - 0.002) ** 4, rel=1e-4)
+    own = run(flat, vadeli(1), 5)  # yazılmazsa iki işlem maliyeti; ayrıca açılış
+    assert own.equity.iloc[-1] == pytest.approx(1 - 0.0005 - 4 * 0.001, rel=1e-4)
+    assert own.stats["legs"][0]["rolls"] == 4
+
+
+def test_roll_day_moves_past_a_holiday():
+    index = days(80).drop(pd.Timestamp("2020-03-13"))
+    assert [day.date().isoformat() for day in index[roll_days(index, 3)]] == ["2020-03-16"]
+
+
+# --- opsiyon ---
+
+def test_third_fridays():
+    found = third_fridays(*(pd.Timestamp(day).to_datetime64().astype("datetime64[D]").astype(int) for day in ("2020-01-01", "2020-05-01")))
+    assert [str(np.datetime64(int(day), "D")) for day in found] == ["2020-01-17", "2020-02-21", "2020-03-20", "2020-04-17", "2020-05-15"]
+
+
+def test_put_is_bought_settled_and_renewed():
+    """1 Ocak 2020: 30 güne en yakın vade 17 Ocak (16 gün) ile 21 Şubat (51 gün) arasından 17 Ocak. Fiyat vadede 80."""
+    index = days(20)
+    close = pd.Series(np.where(index < "2020-01-17", 100.0, 80.0), index=index)
+    result = run(close, opsiyon("satim", kullanim=95, vade=30, makas=0, oynaklik=20))
+    premium = option_price(False, 100, 95, 16, 0.20, 0.0) / 100
+    at = index.get_loc(pd.Timestamp("2020-01-17"))
+    assert result.equity.iloc[0] == pytest.approx(1.0)  # prim ödendi, opsiyon eldedir
+    assert result.equity.iloc[at] == pytest.approx(1 - premium + 0.15)
+    assert [trade[1:] for trade in result.trades] == [(0, at), (at, len(index) - 1)]
+    row = result.stats["legs"][0]
+    assert row["payoff"] == pytest.approx(0.15 / result.equity.iloc[at - 1])
+
+
+def test_option_closes_when_the_condition_ends_and_spread_is_paid():
+    close = series([100.0] * 6)
+    want = series([1, 1, 1, 0, 0, 0]) > 0
+    free = run(close, opsiyon("satim", 100, 30, kosul=want, makas=0, oynaklik=20))
+    paid = run(close, opsiyon("satim", 100, 30, kosul=want, makas=10, oynaklik=20))
+    bought = option_price(False, 100, 100, 16, 0.2, 0) / 100
+    sold = option_price(False, 100, 100, 11, 0.2, 0) / 100  # 6 Ocak pazartesi
+    assert free.equity.iloc[-1] == pytest.approx(1 - bought + sold)
+    assert paid.equity.iloc[-1] == pytest.approx(1 - bought + sold - 0.1 * (bought + sold), rel=1e-3)
+    assert free.trades == [(0, 0, 3)]
+
+
+def test_put_limits_the_loss_of_a_full_position():
+    index = days(12)
+    crash = pd.Series(np.where(index < "2020-01-10", 100.0, 50.0), index=index)
+    hedged = run(crash, [spot(1.0), opsiyon("satim", 95, 30, makas=0, oynaklik=20)])
+    assert run(crash, spot(1.0)).equity.iloc[-1] == pytest.approx(0.5)
+    assert hedged.equity.iloc[-1] == pytest.approx(0.95, abs=0.01)
+
+
+def test_no_option_without_volatility_data():
+    close = series([100.0] * 6)
+    vol = series([np.nan, np.nan, 20, 20, 20, 20])
+    result = run(close, opsiyon("satim", 95), index_vol=vol)
+    assert result.stats["waiting"] == 2 and result.trades == [(0, 2, 5)]
+
+
+def test_covered_call_needs_no_margin_but_a_naked_one_does():
+    close = series([100, 130, 160, 200.0])
+    covered = run(close, [spot(1.0), opsiyon("alim", 105, 30, adet=-1, oynaklik=20)])
+    naked = run(close, opsiyon("alim", 105, 30, adet=-1, oynaklik=20))
+    assert covered.stats["margin_calls"] == [] and covered.equity.iloc[-1] > 1
+    assert naked.stats["margin_calls"] and naked.equity.iloc[-1] < covered.equity.iloc[-1]
+
+
+def test_double_cost_multiplies_every_cost():
+    close = noisy()
+    legs = prepared_legs([spot(1.0), vadeli(-0.5), opsiyon("satim", 95, oynaklik=20)], close.index)
+    once, twice = (run_layers(close, legs, 5, cost_multiple=multiple).stats["legs"] for multiple in (1.0, 2.0))
+    assert [b["cost"] / a["cost"] for a, b in zip(once, twice)] == pytest.approx([2, 2, 2], rel=0.05)
+
+
+# --- rapor ve yardımcılar ---
+
+def test_renewal_day_is_counted_once():
+    close = noisy()
+    result = run(close, opsiyon("satim", 95, oynaklik=20), 0)
+    assert len(result.trades) > 50
+    covered = [day for _, first, end in trade_days(result) for day in range(first, end + 1)]
+    assert len(covered) == len(set(covered)) == len(close)
+    assert trade_gains(result).sum() == pytest.approx(result.contributions[:, 0].sum())
+
+
+def test_report_has_one_row_per_layer_and_interest():
+    close = noisy()
+    legs = prepared_legs([spot(1.0), vadeli(-0.5), opsiyon("satim", 95, oynaklik=20)], close.index)
+    result = run_layers(close, legs, 5, pd.Series(0.0001, index=close.index))
+    rows = layer_report(result, legs)
+    assert [row["kind"] for row in rows] == ["spot", "vadeli", "opsiyon", "faiz"]
+    years = (len(close) - 1) / 252
+    assert sum(row["contribution"] for row in rows) * years == pytest.approx(result.contributions.sum())
+    assert rows[1]["short"] and rows[1]["rolls"] > 20 and rows[2]["premium"] > rows[2]["payoff"] >= 0
+
+
+def test_konum_holds_between_entry_and_exit():
+    entry, exit = series([0, 1, 0, 0, 0, 1]) > 0, series([0, 0, 0, 1, 0, 1]) > 0
+    assert konum(entry, exit).tolist() == [0, 1, 1, 0, 0, 1]
+
+
+def test_cut_and_lag():
+    close = series([1, 2, 3, 4])
+    legs = prepared_legs(vadeli(close / 2), close.index)
+    assert cut_legs(legs, close.index[2:])[0].target.tolist() == [1.5, 2.0]
+    assert lagged_legs(legs)[0].target.tolist() == [0, 0.5, 1.0, 1.5]
+
+
+@pytest.mark.parametrize("make,text", [
+    (lambda: spot(1.5), "spot oranı"), (lambda: [spot(0.6), spot(0.6)], "toplamı"), (lambda: vadeli(11), "Kaldıraç 11"),
+    (lambda: vadeli(1, teminat=0), "teminat"), (lambda: opsiyon("put2"), "opsiyon türü"), (lambda: opsiyon("satim", vade=365), "vade"),
+    (lambda: opsiyon("satim", kullanim=0.95), "kullanim"), (lambda: [spot(0.1)] * 7, "En çok"),
+    (lambda: [spot(1.0), 3], "Katman listesinde"), (lambda: spot(np.inf), "sonsuz"),
+    (lambda: spot(pd.Series([1.0])), "tarihleri")])
+def test_wrong_layers_explain_themselves(make, text):
+    with pytest.raises(ValueError, match=text):
+        prepared_legs(make(), days(4))
+
+
+def test_best_trades_leave_the_permanent_position_alone():
+    """Hep elde tutulan spot "en iyi işlem" sayılmaz; çıkarılan 5 opsiyon işlemi sonucu düşürür."""
+    close = noisy()
+    legs = prepared_legs([spot(1.0), opsiyon("satim", 95, oynaklik=20)], close.index)
+    book = LayeredBook({"X": Account(close, legs, 5)})
+    every_day = pd.DataFrame({"X": True}, index=close.index)
+    total = book.portfolio(every_day)["equity"].iloc[-1] - 1
+    report = book.without_best(every_day)
+    assert report["trades"] == book.trade_count() - 1
+    assert -0.9 * abs(total) < report["total_return"] < total
+
+
+def test_symbols_are_separate_accounts_with_equal_shares():
+    first, second = series([100, 110, 121]), series([100, 100, 80])
+    accounts = {name: Account(close, prepared_legs(spot(1.0), close.index)) for name, close in (("A", first), ("B", second))}
+    inside = pd.DataFrame({"A": [True, True, True], "B": [True, True, True]}, index=first.index)
+    assert LayeredBook(accounts).portfolio(inside)["returns"].tolist() == pytest.approx([0, 0.05, -0.05])
+    inside.loc[inside.index[1:], "B"] = False  # B listeden çıktı: çıktığı günden sonraki getirisi sayılmaz
+    assert LayeredBook(accounts).portfolio(inside)["returns"].tolist() == pytest.approx([0, 0.05, 0.10])

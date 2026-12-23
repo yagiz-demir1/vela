@@ -113,7 +113,7 @@ def test_ready_example_fills_the_box_and_runs_intraday(app):
     open_research(app)
     source_button(app, "kendi").click()
     box = app.page.locator("#arastirma-kod-ornek")
-    assert box.locator("option").count() == 7
+    assert box.locator("option").count() == 13
     box.select_option(label="Açılış boşluğu: dünden düşük açılırsa al, kapanışta sat")
     assert 'zaman="gun_ici"' in app.page.input_value("#arastirma-kodu") and box.input_value() == ""
     app.page.click(".arastirma-zaman-notu summary")
@@ -124,6 +124,34 @@ def test_ready_example_fills_the_box_and_runs_intraday(app):
               None, RESEARCH_TIMEOUT, "Test bitmedi")
     assert app.page.get_attribute("#arastirma-durum", "data-durum") == "bitti", app.page.inner_text("#arastirma-durum")
     assert "İşlem zamanı koddan" in app.page.inner_text("#aday-detay"), app.page.inner_text("#aday-detay")
+    assert app.problems == []
+
+
+def test_layered_example_shows_the_layer_report_here_and_in_the_single_test(app):
+    """G-1222: vadeliyle korunma örneği atölyede ve grafiğin altındaki tek testte çalışır; raporda katman tablosu vardır."""
+    open_research(app)
+    source_button(app, "kendi").click()
+    app.page.locator("#arastirma-kod-ornek").select_option(label="Korunma, vadeli: riskli dönemde yarısını kapat")
+    code = app.page.input_value("#arastirma-kodu").replace('"trend": 200', '"trend": 20')
+    app.page.fill("#arastirma-kodu", code)
+    app.page.click("#arastirma-katman-notu summary")
+    assert "teminat=10" in app.page.inner_text("#arastirma-katman-notu")
+    app.page.select_option("#arastirma-evren", "Emtia")
+    app.page.click("#arastirma-baslat")
+    app._wait("() => ['bitti', 'hata', 'durduruldu'].includes(document.getElementById('arastirma-durum').dataset.durum)",
+              None, RESEARCH_TIMEOUT, "Test bitmedi")
+    assert app.page.get_attribute("#arastirma-durum", "data-durum") == "bitti", app.page.inner_text("#arastirma-durum")
+    report = app.page.inner_text("#aday-raporu")
+    assert "Vadeli açığa satış, en çok 0,50 kat" in report and "Boştaki paranın faizi" in report, report
+
+    app.page.click("#arastirma-geri")
+    app.page.fill("#strateji-kodu", code)
+    run_test(app)
+    assert "Vadeli açığa satış" in app.page.locator("#strateji-katmanlar").text_content()
+    assert "Vadeli · kısa" in app.page.locator("#islem-tablosu").text_content()
+    app.page.fill("#strateji-kodu", '@strateji(ad="Düz")\ndef k(f, g, p):\n    return f.close > g.sma(20), f.close < g.sma(20)\n')
+    run_test(app)
+    assert app.page.locator("#strateji-katmanlar").text_content() == ""
     assert app.problems == []
 
 

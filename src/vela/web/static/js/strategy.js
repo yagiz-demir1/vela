@@ -24,6 +24,7 @@ import { setupAssumptions, getAssumptions, getBenchmark, getTax, assumptionsLabe
 import { setupRisk, getRisk, riskLabel, riskRow } from './risk.js';
 import { formatMoment } from './clock.js';
 import { chartTheme, themedChart } from './theme.js';
+import { layerReport } from './layer-report.js';
 import { downloadText, reportFileName, reportMarkdown, tableParts } from './report-export.js';
 
 const CODE_KEY = 'vela.strateji.kod';
@@ -489,9 +490,17 @@ function renderMonteCarlo(result) {
   table.replaceChildren(caption, head, body);
 }
 
+// G-1222: katmanlı stratejide işlemin katmanı da yazılır; getiri o zaman sermayeye katkıdır (sunucu öyle verir).
+const LAYER_SIDES = {
+  spot: { uzun: 'Spot' },
+  vadeli: { uzun: 'Vadeli · uzun', kisa: 'Vadeli · kısa' },
+  'alım opsiyonu': { uzun: 'Alım opsiyonu · alınan', kisa: 'Alım opsiyonu · satılan' },
+  'satım opsiyonu': { uzun: 'Satım opsiyonu · alınan', kisa: 'Satım opsiyonu · satılan' },
+};
+
 const TRADE_COLUMNS = [
   ['#', (trade, number) => String(number)],
-  ['Yön', (trade) => (trade.yon === 'kisa' ? 'Kısa' : 'Uzun')],
+  ['Yön', (trade) => (trade.katman ? LAYER_SIDES[trade.katman][trade.yon] : trade.yon === 'kisa' ? 'Kısa' : 'Uzun')],
   ['Giriş', (trade) => isoDay(trade.giris_tarihi)],
   ['Giriş fiyatı', (trade) => price(trade.giris_fiyati)],
   ['Çıkış', (trade) => (trade.cikis_tarihi ? isoDay(trade.cikis_tarihi) : 'açık')],
@@ -620,6 +629,8 @@ async function runTest() {
     renderSummary(result, request);
     renderNotes(result);
     renderMetricsTable(result);
+    $('strateji-katmanlar').replaceChildren(...layerReport(result.layers)); // G-1222
+    $('strateji-katmanlar').hidden = !result.layers;
     renderRegimes(result);
     renderMonteCarlo(result);
     renderTrades(result);

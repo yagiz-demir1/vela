@@ -49,8 +49,11 @@ def candidate_brief(candidate: dict) -> dict:
 
 
 def _measure(evaluator: Callable, frames: dict, run: dict, positions: dict, cost_bps, history: dict) -> dict:
-    """Adayın hesabı; açılışla işlem yapan stratejide (G-970) işlem zamanı ve kesilmemiş mumlar (`history`) da verilir."""
+    """Adayın hesabı; açılışla işlem yapan stratejide (G-970) işlem zamanı, katmanlı stratejide (G-1220) katmanlar ve
+    ikisinde de kesilmemiş mumlar (`history`) verilir."""
     timing = run.get("timing", "kapanis")
+    if run.get("legs"):
+        return evaluator(frames, positions, cost_bps, legs=run["legs"], history=history)
     if timing == "kapanis":
         return evaluator(frames, positions, cost_bps)
     return {**evaluator(frames, positions, cost_bps, timing=timing, history=history), "timing": timing}
