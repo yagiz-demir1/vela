@@ -1,0 +1,177 @@
+"""G-1310: strateji ve gösterge kodu dosya okuyamaz, yazamaz, süreçten kaçamaz; dürüst kod çalışmaya devam eder.
+
+Windows'ta da çalışır (`Windows programı` iş akışı bu dosyayı orada koşar). `raw_run` kodun metin denetimini atlar:
+çalışma anı korumasının tek başına da yettiğini ölçer."""
+
+import subprocess
+import sys
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from vela.strategies import guard, sandbox
+
+RETURN = "\n    return f.close > 0, f.close < 0"
+
+
+def wrap(body: str, top: str = "") -> str:
+    return f"{top}\n@strateji(ad='t', parametreler={{'n': 2}})\ndef s(f, g, p):\n    {body}{RETURN}"
+
+
+@pytest.fixture
+def prices():
+    index = pd.bdate_range("2023-01-02", periods=60, name="date")
+    close = 100.0 + np.arange(60)
+    return pd.DataFrame({"open": close, "high": close + 1, "low": close - 1, "close": close, "volume": 1e6}, index=index)
+
+
+def raw_run(code: str, prices: pd.DataFrame) -> dict:
+    return sandbox._run_in_subprocess(sandbox._worker, (code, prices, None, 1024, None), 60)
+
+
+# --- Kodun metni ------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("line", [
+    'x = f.close.to_frame().query("close > 1")', "x = f.close.to_frame().style", "x = int.mro()", "x = q.gi_frame",
+    "x = q.tb_frame", "x = q.f_globals", "x = q.f_builtins", "x = q.f_back", "x = f.close.to_numpy().ctypes",
+    'x = "{0.__doc__}".format(f)', 'x = "{0:{1.__doc__}}".format(1, f)', 'x = "{0[__doc__]}".format(f)',
+    "x = str.format", "x = p.kalip.format(f)", 'x = "{a}".format_map({})',
+])
+def test_check_code_rejects_text_evaluation_and_frames(line):
+    with pytest.raises(ValueError, match="İzin verilmeyen ad"):
+        sandbox.check_code(wrap(line))
+
+
+@pytest.mark.parametrize("body", [
+    "match f:\n        case Exception(args=a): pass",
+    "match f:\n        case __x: pass",
+    "match f:\n        case {'a': 1, **__x}: pass",
+    "class A:\n        def __getattr__(self, name): return 1",
+    "class A:\n        def __reduce__(self): return 1",
+    "import math as __x",
+    "x = dict(__x=1)",
+])
+def test_check_code_rejects_hidden_names_given_as_text(body):
+    with pytest.raises(ValueError, match="İzin verilmeyen"):
+        sandbox.check_code(wrap(body))
+
+
+@pytest.mark.parametrize("body", [
+    'x = f"{p.n:.2f}"', 'x = "{:.2f} {p.n}".format(1.0, p=p)', "x = f.close.agg('mean')", "x = p.test",
+    "class A:\n        def __init__(self): self.x = 1\n        def __len__(self): return 1",
+    "match p.n:\n        case 2: pass\n        case _: pass",
+])
+def test_check_code_still_allows_ordinary_python(body):
+    sandbox.check_code(wrap(body))
+
+
+# --- Çalışma anı: metin denetimi atlansa bile -------------------------------------------------------------------
+
+@pytest.mark.parametrize("template", [
+    "f.close.to_frame('a').query('@pd.read_csv(\"{path}\").a > 0')",
+    "f.close.agg('to_' + 'csv', 0, '{path}')",
+    "f.close.to_frame().apply('to_' + 'csv', 0, None, path_or_buf='{path}')",
+    "f.close.groupby(f.close > 1).apply('to_' + 'csv')",
+    "f.close.resample('ME').agg('__cl' + 'ass__')",
+    "f.close.agg(['mean', 'to_' + 'csv'])",
+    "pd.show_versions(as_json='{path}')",
+    "pd.set_option('plotting.backend', 'x')",
+    "f.close.plot(backend='x')",
+    "pd.core", "pd.errors.ctypes", "np.test", "np.ndarray((1,), dtype='O', buffer=bytes(8))",
+])
+def test_runtime_refuses_even_without_the_text_check(template, prices, tmp_path):
+    path = tmp_path / "gizli.csv"
+    path.write_text("a\n1\n", encoding="utf-8")
+    msg = raw_run(wrap("x = " + template.replace("{path}", path.as_posix())), prices)
+    assert not msg["ok"]
+    assert any(text in msg["error"] for text in ("İzin verilmeyen ad", "has no attribute", "np.array")), msg["error"]
+    assert path.read_text(encoding="utf-8") == "a\n1\n"
+
+
+@pytest.mark.parametrize("call", ["to_csv('{path}')", "to_pickle('{path}')", "to_string('{path}')"])
+def test_process_cannot_write_files(call, prices, tmp_path):
+    path = tmp_path / "yeni.csv"
+    msg = raw_run(wrap("f.close." + call.replace("{path}", path.as_posix())), prices)
+    assert not msg["ok"] and guard.REFUSED in msg["error"]
+    assert not path.exists()
+
+
+def test_armed_process_refuses_files_network_and_programs(tmp_path):
+    """Kilitlenen süreçte gerçek Python çağrıları da reddedilir; `trusted` içinde okuma serbesttir, bitince yine kapanır."""
+    secret = tmp_path / "gizli.txt"
+    secret.write_text("x", encoding="utf-8")
+    script = f"""
+import os, socket, subprocess, sys
+from vela.strategies import guard
+guard.protect_process()
+path = {str(secret)!r}
+tries = [lambda: open(path), lambda: open(path, "w"), lambda: os.open(path, os.O_RDONLY), lambda: os.listdir({str(tmp_path)!r}),
+         lambda: os.remove(path), lambda: os.rename(path, path + "2"), lambda: os.system("echo x"),
+         lambda: subprocess.run([sys.executable, "-c", "1"]), lambda: socket.create_connection(("127.0.0.1", 9)),
+         lambda: open(os.__file__, "a")]
+for number, attempt in enumerate(tries):
+    try:
+        attempt()
+    except PermissionError as exc:
+        assert str(exc) == guard.REFUSED, (number, exc)
+    else:
+        raise SystemExit(f"{{number}} reddedilmedi")
+with guard.trusted():
+    assert open(path).read() == "x"
+try:
+    open(path)
+except PermissionError:
+    print("tamam")
+"""
+    done = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, encoding="utf-8")
+    assert done.stdout.strip() == "tamam", done.stderr
+
+
+# --- Dürüst kod -------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("body, top", [
+    ("x = f.close.rolling(5).agg(['mean', 'std'])['mean']", ""),
+    ("x = f.close.groupby(f.close.index.year).transform('mean')", ""),
+    ("x = f.close.groupby(f.close.index.month).agg('max')", ""),
+    ("x = f.close.resample('W').last().reindex(f.close.index).ffill()", ""),
+    ("x = f.close.to_frame('a').pivot_table(index='a', aggfunc='size')", ""),
+    ("x = f.close.to_frame('a').agg({'a': 'mean'})", ""),
+    ("x = f.close.tz_localize('Europe/Istanbul').tz_convert('America/New_York')", ""),
+    ("x = np.random.default_rng(1).normal(size=3) @ np.linalg.inv(np.eye(3))", ""),
+    ("x = isinstance(f.close.to_numpy(), np.ndarray) and not isinstance(1, np.ndarray)\n    assert x", ""),
+    ("x = BDay(2), sqrt(4), mean([1, 2]), o.MonthEnd(1), default_rng(1)",
+     "from pandas.tseries.offsets import BDay\nfrom math import sqrt\nfrom statistics import mean\n"
+     "import pandas.tseries.offsets as o\nfrom numpy.random import default_rng"),
+    ("x = pd.api.types.is_numeric_dtype(f.close), pd.offsets.BMonthEnd(1)", ""),
+])
+def test_ordinary_pandas_and_numpy_code_still_runs(body, top, prices):
+    sandbox.run_strategy_code(wrap(body, top), prices, timeout=60)
+
+
+def test_indicators_still_read_program_data(prices, monkeypatch):
+    """Faiz gibi göstergeler veriyi alt süreçte dosyadan okur."""
+    monkeypatch.delenv("VELA_FAIZ_DIR")  # depodaki gerçek faiz dosyaları
+    code = "@gosterge(ad='t')\ndef s(f, g, p):\n    return g.faiz_usd()"
+    assert sandbox.run_indicator_code(code, prices, timeout=60)["values"].iloc[:, 0].notna().any()
+
+
+def test_indicator_code_is_guarded_too(prices, tmp_path):
+    path = tmp_path / "yeni.csv"
+    code = f"@gosterge(ad='t')\ndef s(f, g, p):\n    f.close.agg('to_' + 'csv', 0, {path.as_posix()!r})\n    return f.close"
+    with pytest.raises(ValueError, match="İzin verilmeyen ad: to_csv"):
+        sandbox.run_indicator_code(code, prices, timeout=60)
+    assert not path.exists()
+
+
+@pytest.mark.parametrize("params", ["{'__a__': 1}", "{'a b': 1}", "{'n': {'x': 1}}", "{'n': len}"])
+def test_parameters_must_be_plain_names_and_values(params, prices):
+    code = f"@strateji(ad='t', parametreler={params})\ndef s(f, g, p):\n    pass{RETURN}"
+    with pytest.raises(ValueError, match="parametre"):
+        sandbox.run_strategy_code(code, prices, timeout=60)
+
+
+def test_indicator_arguments_must_be_plain_values(prices):
+    code = "class A:\n    def __lt__(self, other): return False\n    def __gt__(self, other): return False\n" + wrap("x = g.sma(A())")
+    with pytest.raises(ValueError, match="sayı ya da metin"):
+        sandbox.run_strategy_code(code, prices, timeout=60)

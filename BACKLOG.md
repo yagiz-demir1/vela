@@ -210,6 +210,12 @@ Gemini'ye verilecek işler bu başlığın altına `GOREV_SABLONU.md` biçiminde
 
 **Örnek girdi → çıktı:** `### Language` altında: "Open Settings → Language (in the default Turkish interface: Ayarlar → Dil) and choose Türkçe, English or Deutsch. The choice is saved in this browser and the page reloads. Turkish is the default." gibi 3–6 satır; `### Backtest` başlığından önce, `### Interface (web)` bölümünden sonra yer alır.
 
+## [x] G-1310 · Strateji kodu dosyaya erişemez (güvenlik, 23.12)
+
+**Amaç:** Atölyeye yazılan ya da başkasından alınan strateji ve gösterge kodu bilgisayardaki dosyaları okuyamaz, yazamaz; ağa ve programlara erişemez. Hazır örnekler ve kayıtlı stratejiler çalışmaya devam eder.
+**Bitme şartı:** `tests/test_sandbox_guard.py` (Windows'ta da koşar), `Adiutorius.exe --test` bir strateji çalıştırır.
+**Dokunulacak dosyalar:** `strategies/guard.py`, `strategies/sandbox.py`, `strategies/python_strategy.py`, `indicators/custom.py`, `web/masaustu.py`, `.github/workflows/windows-exe.yml`, testler.
+
 ## [x] G-1270…G-1273 · Program eski sürümde kalmasın, hazır veri gelmiyorsa söylesin (Yağız 23.12)
 
 **Amaç:** Güncellenemeyen program nedenini gösterir ve indirme bağlantısı verir; GitHub API'si cevap vermezse sürüm `surum.json`'dan öğrenilir; eski kopya yeniyi ezmez, yeni program eski kopyanın sayfasını göstermez; eski exe'ler ve geçici klasörler birikmez; ısı haritası ilk veri paketini bekler, erişim yoksa nedenini yazar.

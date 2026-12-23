@@ -347,13 +347,15 @@ def self_test(url: str, live_symbol: str | None = None) -> bool:
         return False
     has_chart = 'id="grafik"' in page
     parquet = parquet_works()
+    strategy = strategy_works()
     print(f"TEST: sayfa {'var' if has_chart else 'YOK'}, js+css var, {len(symbols)} sembol, {len(rates)} faiz serisi, "
-          f"Parquet {'var' if parquet else 'YOK'}")
+          f"Parquet {'var' if parquet else 'YOK'}, strateji kodu {'çalışıyor' if strategy else 'ÇALIŞMIYOR'}")
     if live_symbol:
         print(f"TEST: {live_symbol} için {candles} günlük mum")
     # Faiz serileri pakette olmalı (06.12): yoksa nakit faizi ve piyasa özeti boş kalır.
     # Parquet (11.12, G-181): exe'ye pyarrow'un sadece bir kısmı girer; eksik parça burada yakalanır.
-    return (has_chart and parquet and len(symbols) >= 100 and len(rates) >= 3
+    # Strateji kodu (G-1310): alt sürecin dosya kilidi exe'nin kendi modüllerini yüklemesini engellememeli.
+    return (has_chart and parquet and strategy and len(symbols) >= 100 and len(rates) >= 3
             and (not live_symbol or candles >= 100))
 
 
@@ -371,6 +373,30 @@ def parquet_works() -> bool:
             return pd.read_parquet(path).equals(frame)
     except Exception as error:  # eksik DLL ya da modül
         print(f"TEST: Parquet çalışmıyor: {error}")
+        return False
+
+
+STRATEGY_TRIAL = """@strateji(ad="Deneme")
+def deneme(f, g, p):
+    hafta = f.close.resample("W-FRI").last().reindex(f.close.index).ffill()
+    f.close.tz_localize("Europe/Istanbul").tz_convert("America/New_York")
+    return (f.close > hafta.shift(5)) & (g.faiz_usd() > -5), f.close < g.sma(5)
+"""
+
+
+def strategy_works() -> bool:
+    """Strateji kodu ayrı süreçte çalışıyor; sonradan yüklenen modüller, saat dilimi ve faiz dosyaları okunuyor mu?"""
+    import pandas as pd
+
+    from vela.strategies.sandbox import run_strategy_code
+
+    try:
+        index = pd.bdate_range("2024-01-01", periods=60, name="date")
+        close = pd.Series(range(100, 160), index=index, dtype=float)
+        prices = pd.DataFrame({"open": close, "high": close + 1, "low": close - 1, "close": close, "volume": 1e6})
+        return bool(run_strategy_code(STRATEGY_TRIAL, prices, timeout=120)["positions"].any())
+    except Exception as error:
+        print(f"TEST: strateji kodu çalışmıyor: {error}")
         return False
 
 

@@ -16,6 +16,7 @@ from vela.engine.layers import CODE_NAMES, OPTION, Leg, is_layered, leg_settings
 from vela.engine.sessions import OPEN_DECISION, TIMINGS, usable_opens
 from vela.indicators import registry as indicator_registry
 from vela.indicators.timeframe import higher_indicator, higher_prices
+from vela.strategies.guard import check_params, check_plain_arguments, facade, trusted
 
 
 class Outcome(NamedTuple):
@@ -244,10 +245,12 @@ class ProxyG:
                 if i < len(p_specs):
                     final_kwargs[p_specs[i]] = val
 
-            if self._timeframe:
-                res = higher_indicator(self._prices, self._timeframe, name, **final_kwargs)
-            else:
-                res = indicator_registry.compute(name, self._prices, **final_kwargs)
+            check_plain_arguments(name, final_kwargs.values())
+            with trusted():  # gösterge program verisini okuyabilir; kullanıcı kodu okuyamaz (G-1310)
+                if self._timeframe:
+                    res = higher_indicator(self._prices, self._timeframe, name, **final_kwargs)
+                else:
+                    res = indicator_registry.compute(name, self._prices, **final_kwargs)
             if self._lag:
                 res = res.shift(self._lag)
             # Tek çıktılı gösterge seri, çok çıktılı tablo döndürür
@@ -265,13 +268,13 @@ def compile_strategy(code: str) -> PythonStrategy:
     def strateji(ad: str, parametreler: Optional[Dict] = None, yon: str = "uzun",
                  zaman: str = "kapanis"):
         def decorator(f):
-            collected.append((ad, f, parametreler or {}, yon, zaman))
+            collected.append((ad, f, check_params(parametreler or {}), yon, zaman))
             return f
         return decorator
 
     from vela.strategies.sandbox import safe_globals  # G-907: kısıtlı yerleşikler
 
-    env = safe_globals(strateji=strateji, pd=pd, np=np, **CODE_NAMES)
+    env = safe_globals(strateji=strateji, pd=facade("pandas"), np=facade("numpy"), **CODE_NAMES)
 
     try:
         exec(code, env)

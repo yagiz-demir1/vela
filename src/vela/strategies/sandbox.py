@@ -8,6 +8,7 @@ import ast
 import atexit
 import multiprocessing
 import os
+import string
 import sys
 import threading
 from typing import Any, Callable, Dict, Optional
@@ -17,6 +18,7 @@ import pandas as pd
 from vela.engine.sessions import CLOSE_ONLY
 from vela.indicators import companions, coverage, relative
 from vela.indicators.external_series import refuse_smoothed
+from vela.strategies import guard
 
 ALLOWED_IMPORTS = ("math", "statistics", "numpy", "pandas")
 FORBIDDEN_NAMES = ("__import__", "eval", "exec", "open", "compile", "importlib")
@@ -32,6 +34,16 @@ FORBIDDEN_ATTRIBUTES = frozenset((
     "load", "loads", "save", "savez", "savez_compressed", "savetxt", "loadtxt", "genfromtxt", "fromfile", "tofile",
     "fromregex", "memmap", "open_memmap", "dump", "dumps", "DataSource", "HDFStore", "ExcelWriter", "ExcelFile",
     "ctypeslib", "f2py", "io", "lib", "testing", "os", "sys", "compat", "util", "_config", "builtins",
+    # G-1310: metin olarak ifade çalıştıran, çalışan kodun çerçevesine ya da belleğe açılan nitelikler
+    "query", "style", "mro", "ctypes", "format_map", "with_traceback",
+    "gi_frame", "gi_code", "gi_yieldfrom", "cr_frame", "cr_code", "cr_await", "cr_origin", "ag_frame", "ag_code",
+    "ag_await", "tb_frame", "tb_next", "f_back", "f_builtins", "f_code", "f_globals", "f_locals", "f_trace",
+))
+# Kodun tanımlayabileceği özel yöntemler (G-1310): ötekiler numpy'nin ve Python'un iç davranışını değiştirir.
+ALLOWED_SPECIAL_METHODS = frozenset(f"__{name}__" for name in (
+    "init", "post_init", "call", "len", "iter", "next", "getitem", "contains", "repr", "str", "bool", "hash", "eq", "ne",
+    "lt", "le", "gt", "ge", "add", "radd", "sub", "rsub", "mul", "rmul", "truediv", "rtruediv", "neg", "abs", "and", "or",
+    "invert", "enter", "exit",
 ))
 ALLOWED_TO = frozenset(("to_numpy", "to_list", "to_frame", "to_dict", "to_series", "to_datetime", "to_numeric",
                         "to_timedelta", "to_period", "to_timestamp", "to_pydatetime", "to_offset", "to_flat_index"))
@@ -61,6 +73,8 @@ def _check_import(module: str, names=()) -> None:
     bad = next((part for part in (*parts[1:], *names) if part != "*" and _forbidden_import_part(part)), None)
     if bad is not None or "*" in names:
         raise ImportError(f"İzin verilmeyen içe aktarma: {module}.{bad or '*'}")
+    if len(parts) > 1 and module not in guard.ALLOWED_SUBMODULES:
+        raise ImportError(f"İzin verilmeyen içe aktarma: {module}")
 
 
 def safe_import(name, globals=None, locals=None, fromlist=(), level=0):
@@ -68,7 +82,7 @@ def safe_import(name, globals=None, locals=None, fromlist=(), level=0):
     if level != 0:
         raise ImportError("İzin verilmeyen içe aktarma: bağıl içe aktarma")
     _check_import(name, tuple(fromlist or ()))
-    return __import__(name, globals, locals, fromlist, level)
+    return guard.facade(name if fromlist else name.split(".")[0])  # kod gerçek modülü görmez (G-1310)
 
 
 _SAFE_BUILTIN_NAMES = (
@@ -86,13 +100,40 @@ _SAFE_BUILTIN_NAMES = (
 def safe_globals(**names) -> dict:
     """Strateji ve gösterge kodunun `exec` ortamı (G-907): kısıtlı yerleşikler + verilen adlar.
 
-    AST denetimi (`check_code`) asıl korumadır; bu, denetim atlatılsa bile `open`, `eval`, `getattr` gibi
+    AST denetimi (`check_code`) ilk korumadır (ikincisi: `vela.strategies.guard`); bu, denetim atlatılsa bile `open`, `eval`, `getattr` gibi
     yerleşiklerin ve izinsiz `import`un çalışma anında da olmamasını sağlar."""
     import builtins
 
     safe = {name: getattr(builtins, name) for name in _SAFE_BUILTIN_NAMES}
     safe["__import__"] = safe_import
     return {"__builtins__": safe, "__name__": "strateji", **names}
+
+
+def _check_identifiers(node: ast.AST) -> None:
+    """Metin olarak duran adlar (tanım, takma ad, desen, anahtar kelime): `__` ile başlayan ad bunlarla da verilemez
+    (G-1310). Yöntem tanımında ALLOWED_SPECIAL_METHODS serbesttir."""
+    names = [getattr(node, field, None) for field in ("name", "asname", "rest", "arg")]
+    if isinstance(node, (ast.Global, ast.Nonlocal)):
+        names += node.names
+    for name in names:
+        if isinstance(name, str) and name.startswith("__"):
+            if not (isinstance(node, ast.FunctionDef) and name in ALLOWED_SPECIAL_METHODS):
+                raise ValueError(f"İzin verilmeyen ad: {name}")
+
+
+def _check_template(template: str) -> None:
+    """`"...{p.n}...".format(...)` kalıbı nitelik okuyabilir: oradaki adlar da denetlenir (G-1310)."""
+    try:
+        fields = list(string.Formatter().parse(template))
+    except ValueError:
+        return  # bozuk kalıp çalışınca da hata verir
+    for _, name, spec, _ in fields:
+        parts = (name or "").replace("[", ".").replace("]", "").split(".")
+        bad = next((part for part in parts[1:] if _forbidden_attribute(part)), None)
+        if bad is not None:
+            raise ValueError(f"İzin verilmeyen ad: {bad}")
+        if spec:
+            _check_template(spec)
 
 
 def check_code(code: str) -> None:
@@ -103,6 +144,9 @@ def check_code(code: str) -> None:
         raise ValueError(f"Sözdizimi hatası: satır {exc.lineno}") from exc
 
     for node in ast.walk(tree):
+        _check_identifiers(node)
+        if isinstance(node, ast.MatchClass):  # sınıf deseni niteliği adıyla, metin olarak okur
+            raise ValueError("İzin verilmeyen desen: case Sınıf(...); yerine isinstance kullan.")
         if isinstance(node, ast.Import):
             for alias in node.names:
                 try:
@@ -123,6 +167,10 @@ def check_code(code: str) -> None:
                 raise ValueError(f"İzin verilmeyen ad: {node.id}")
         elif isinstance(node, ast.Attribute):
             # f.open açılış fiyatıdır (G-085): nitelik olarak serbest; dosya açan open(...) çağrısı yukarıda yasak.
+            if node.attr == "format":
+                if not (isinstance(node.value, ast.Constant) and isinstance(node.value.value, str)):
+                    raise ValueError('İzin verilmeyen ad: format; metni f"..." ile yaz.')
+                _check_template(node.value.value)
             if _forbidden_attribute(node.attr):
                 raise ValueError(f"İzin verilmeyen ad: {node.attr}")
 
@@ -144,6 +192,7 @@ def _worker(
 
         _apply_memory_limit(memory_mb)
 
+        guard.protect_process()
         strat = compile_strategy(code)
         user_params = params or {}
         eff_params = {**strat.params, **user_params}
@@ -557,6 +606,7 @@ def _worker_many(conn, code: str, frames: dict, params: Optional[Dict[str, Any]]
         from vela.strategies.python_strategy import compile_strategy, lookahead_dates
 
         _apply_memory_limit(memory_mb)
+        guard.protect_process()
         strat = compile_strategy(code)
         user_params = params or {}
         frames = {symbol: strat.prepared(prices) if len(prices) else prices for symbol, prices in frames.items()}
@@ -643,6 +693,7 @@ def _worker_indicator(conn, code: str, prices: pd.DataFrame, params: Optional[Di
         from vela.indicators.custom import compile_indicator, lookahead_dates
 
         _apply_memory_limit(memory_mb)
+        guard.protect_process()
         indicator = compile_indicator(code)
         user_params = params or {}
         values = indicator.compute(prices, **user_params)
