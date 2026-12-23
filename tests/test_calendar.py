@@ -59,3 +59,15 @@ def test_csv_round_trip_and_rejects_wrong_format(tmp_path):
     assert calendar.load(tmp_path / "yok.csv") == []
     with pytest.raises(ValueError, match="eksik sütun"):
         calendar.parse_csv("<html>404</html>\n")
+
+
+def test_upcoming_previous_follows_the_last_decision():
+    """G-1196: Fed 09.12'de 4,125 açıkladı; 27.01 satırındaki "önceki" eski 3,875'te kalmamalı."""
+    old = [row("fed_faiz", "2026-12-09", previous="3.875"), row("fed_faiz", "2027-01-27", previous="3.875")]
+    new = [row("fed_faiz", "2026-12-09", actual="4.125", previous="3.875"), row("fed_faiz", "2027-01-27", previous="4.125")]
+    merged = {r["id"]: r for r in calendar.merge(old, new, refreshed={"fed_faiz"}, today="2026-12-23")}
+    assert merged["fed_faiz:2027-01-27"]["previous"] == "4.125"  # gelecekteki satırda eski "önceki" korunmaz
+    assert merged["fed_faiz:2026-12-09"]["previous"] == "3.875"
+    stale = [row("fed_faiz", "2026-12-09", actual="4.125", previous="3.875"), row("fed_faiz", "2027-01-27", previous="3.875")]
+    filled = {r["id"]: r for r in calendar.fill_previous(stale, today="2026-12-23")}
+    assert filled["fed_faiz:2027-01-27"]["previous"] == "4.125"  # dolu olsa da son açıklanan değer yazılır

@@ -100,6 +100,11 @@ export function decimal(value, signed = false) {
   return signed && value > 0 ? `+${text}` : text;
 }
 
+/** Politika faizi: 4,125 gibi sekizlik adımlar yuvarlanmaz (G-1196: "%4,13" yazıyordu); en az 2, en çok 3 ondalık. */
+export function rateText(value) {
+  return Number(value).toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 3 });
+}
+
 /** Dönem değişimi: oran ise "+%1,2"; puan ise (tahvil getirisi) "+0,12". Eksik değer "–". */
 export function changeText(value, unit = 'oran') {
   return unit === 'puan' ? decimal(value, true) : percent(value, true);

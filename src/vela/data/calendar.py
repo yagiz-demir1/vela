@@ -138,6 +138,8 @@ def merge(old: list[dict], new: list[dict], *, refreshed: set[str], today: str) 
         combined = dict(row)
         if previous:
             for field in ("actual", "previous", "forecast"):
+                if field == "previous" and row["date"] > today:
+                    continue  # G-1196: gelecekteki olayın "önceki"si her çalışmada yeniden yazılır (arada karar çıkmış olabilir)
                 if previous.get(field):
                     combined[field] = previous[field]
         merged[row_id_] = combined
@@ -145,12 +147,12 @@ def merge(old: list[dict], new: list[dict], *, refreshed: set[str], today: str) 
 
 
 def fill_previous(rows: list[dict], today: str) -> list[dict]:
-    """Önümüzdeki olaylarda "önceki" boşsa aynı olayın açıklanmış son değeri yazılır (piyasanın gördüğü önceki)."""
+    """Önümüzdeki olaylarda "önceki" aynı olayın açıklanmış son değeridir (piyasanın gördüğü önceki)."""
     last: dict[str, str] = {}
     out = []
     for row in sorted(rows, key=_sort_key):
         row = dict(row)
-        if row["date"] > today and not row["previous"] and row["event"] in last:
+        if row["date"] > today and row["event"] in last:  # dolu olsa da: son açıklanan değer geçerlidir (G-1196)
             row["previous"] = last[row["event"]]
         if row["actual"]:
             last[row["event"]] = row["actual"]

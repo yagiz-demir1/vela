@@ -3804,7 +3804,10 @@
     "Zayıfları göster": "Schwache anzeigen",
     "Umut veren": "Vielversprechend",
     "Atölye denemelerinden yalnız umut verenler listelenir: al-tut'u riske göre geçen (Sharpe'ı daha yüksek), en az 3 işlemli ve geleceğe bakmayanlar. Gerisi zayıf sayılır ve gizlenir; kayıtları silinmez.": "Von den Werkstatt-Versuchen werden nur vielversprechende aufgelistet: solche, die Kaufen und Halten risikobereinigt schlagen (höhere Sharpe), mindestens 3 Trades haben und nicht in die Zukunft schauen. Der Rest gilt als schwach und wird ausgeblendet; die Einträge werden nicht gelöscht.",
-    "Listelenecek kayıt yok: bütün denemeler zayıf. Görmek için \"Zayıfları göster\"i işaretle.": "Nichts aufzulisten: alle Versuche sind schwach. Hake „Schwache anzeigen“ an, um sie zu sehen."
+    "Listelenecek kayıt yok: bütün denemeler zayıf. Görmek için \"Zayıfları göster\"i işaretle.": "Nichts aufzulisten: alle Versuche sind schwach. Hake „Schwache anzeigen“ an, um sie zu sehen.",
+    "sıradaki": "als Nächstes",
+    "veri bekleniyor": "Daten ausstehend",
+    "Olay geçti; değer resmi veri serisinde henüz yayımlanmadı. Faiz kararlarında seri birkaç gün gecikebilir.": "Das Ereignis ist vorbei; der Wert steht noch nicht in der offiziellen Datenreihe. Bei Zinsentscheiden kann die Reihe einige Tage nachhinken."
   },
   "scoped": {
     "#ayarlar-tema": {
