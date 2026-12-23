@@ -5,6 +5,8 @@ name: Endeks listeleri (günlük)
 # Fark varsa altyapi/endeks-<tarih> dalında öneri açılır; kendiliğinden birleştirilmez.
 # Kaynak okunamaz ya da akıl kontrolünden geçmezse (ör. BIST 30 = 30, NASDAQ-100 = 100–110, Nikkei 225 = 225)
 # dosyalar değişmez ve iş akışı kırmızı olur.
+# Bir liste üç gün üst üste yalnız yedek kaynaktan okunabilirse iş akışı en sonda kırmızı olur (G-1210): yedek eski
+# listeyi verebilir. Gün sayacı iş önbelleğinde durur, depoya yazılmaz.
 # Betik değişen önerilerde canlı kaynaklarla denenir; o zaman öneri açılmaz, sadece sonuç gösterilir.
 
 on:
@@ -54,16 +56,30 @@ jobs:
             echo "Açık bir endeks önerisi var; önce o incelenmeli. Bu çalışmada yeni öneri açılmaz." >> "$GITHUB_STEP_SUMMARY"
           fi
 
+      - name: Doğrulanamayan günlerin sayacı
+        uses: actions/cache/restore@v4
+        with:
+          path: /tmp/endeks-durum
+          key: endeks-durum-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: endeks-durum-
+
       - name: Listeleri kaynaklardan oku
         id: guncelle
         run: |
           set +e
-          python -u .github/kontrol/endeks_guncelle.py --cikti /tmp/endeks > /tmp/endeks.log 2>&1
+          python -u .github/kontrol/endeks_guncelle.py --cikti /tmp/endeks --durum /tmp/endeks-durum/dogrulama.json > /tmp/endeks.log 2>&1
           kod=$?
           cat /tmp/endeks.log
           { echo "### Endeks kontrolü"; echo '```'; cat /tmp/endeks.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           if [ -f /tmp/endeks/baslik.txt ]; then echo "degisti=true" >> "$GITHUB_OUTPUT"; else echo "degisti=false" >> "$GITHUB_OUTPUT"; fi
           exit $kod
+
+      - name: Sayacı sakla
+        if: env.ONERI == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: /tmp/endeks-durum
+          key: endeks-durum-${{ github.run_id }}-${{ github.run_attempt }}
 
       # Yeni bir endeks eklenirken aday kaynaklar burada denenir (betik varsa; yoksa adım atlanır).
       - name: Kaynak teşhisi
@@ -131,3 +147,12 @@ jobs:
           gh workflow run sembol-kontrol.yml --ref "$dal" \
             || echo "Sembol kontrolü başlatılamadı; öneri sayfasından elle başlatılabilir." >> "$GITHUB_STEP_SUMMARY"
           echo "Öneri açıldı: $baslik" >> "$GITHUB_STEP_SUMMARY"
+
+      # En sonda: başka listelerin önerisi yine açılmış olur.
+      - name: Birinci kaynak günlerdir okunamıyor mu?
+        if: env.ONERI == 'true'
+        run: |
+          if [ -f /tmp/endeks/dogrulanamadi.txt ]; then
+            cat /tmp/endeks/dogrulanamadi.txt | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi

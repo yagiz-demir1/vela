@@ -5,6 +5,11 @@ S&P 100, FTSE 100, Nikkei 225 07.12.2026; S&P 500 11.12.2026).
 Her liste için önce birinci kaynak okunur; okunamaz ya da akıl kontrolünden geçmezse ikinci kaynak (MDAX,
 S&P 100 ve S&P 500'de tek kaynak var). İki kaynak da okunabiliyorsa farkları öneride yazılır (biri gecikmiş olabilir).
 
+Yedek kaynak eski listeyi verebilir (21.12.2026: NASDAQ-100'ün yıllık değişikliği böyle görülmedi). Bu yüzden (G-1210):
+- Yedek kullanıldıysa birinci kaynak, bütün listeler okunduktan sonra bir kez daha denenir.
+- Yedek, son `RECENT_DAYS` günde kaydedilmiş bir girişi ya da çıkışı geri almak isterse o şirket olduğu gibi kalır.
+- Sadece yedekle okunan liste "doğrulanamadı" sayılır; üst üste `UNVERIFIED_LIMIT` gün olursa iş akışı kırmızı olur.
+
 - Giren şirket: satır eklenir (Türkçe sektör eşleme tablosuyla; bulunamazsa "Diğer" ve öneride belirtilir) ya da
   var olan satıra endeks etiketi eklenir.
 - Çıkan şirket: etiketi silinir; başka etiketi kalmayan hisse satırı silinir. (BIST 30'dan çıkan pay BIST 100
@@ -36,7 +41,7 @@ import unicodedata
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Callable
@@ -444,6 +449,7 @@ class Reading:
     members: list[Member]
     source: str
     notes: list[str] = field(default_factory=list)
+    fallback: bool = False  # birinci kaynak okunamadı, liste yedekten geldi
 
 
 def read_index(tag: str, fetch: Callable[[str], str]) -> Reading:
@@ -467,7 +473,7 @@ def read_index(tag: str, fetch: Callable[[str], str]) -> Reading:
             only_theirs = ", ".join(sorted(theirs - ours)) or "–"
             notes.append(f"{spec.label}: ikinci kaynak ({other_label}) farklı. Sadece {label} listesinde: {only_ours}; "
                          f"sadece {other_label} listesinde: {only_theirs}. Biri gecikmiş olabilir.")
-    return Reading(members, label, notes)
+    return Reading(members, label, notes, fallback=label != spec.sources[0].label)
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -924,6 +930,7 @@ class Result:
     error: str = ""
     sources: dict[str, str] = field(default_factory=dict)
     notes: list[str] = field(default_factory=list)
+    unverified: list[str] = field(default_factory=list)  # yalnız yedek kaynakla okunan listeler (G-1210)
 
 
 def _read_rows(path: Path) -> list[dict]:
@@ -981,13 +988,53 @@ def _find_sector(tag: str, member: Member, fetch: Callable[[str], str], cache: d
     return sector or SECTOR_TABLES.get(tag, {}).get(member.sector_hint or "")
 
 
-def apply_changes(rows: list[dict], tag: str, reading: Reading, fetch: Callable[[str], str]) -> Change:
+RECENT_DAYS = 30  # yedek kaynağın listesi en çok bu kadar gecikmiş sayılır
+
+
+def recent_events(text: str, tag: str, today: str) -> dict[str, str]:
+    """Listenin son `RECENT_DAYS` günde kaydedilmiş değişiklikleri: sembol → son değişiklik ("giris" / "cikis")."""
+    since = (date.fromisoformat(today) - timedelta(days=RECENT_DAYS)).isoformat()
+    lines = sorted((r for r in csv.DictReader(io.StringIO(text)) if r["index"] == tag and r["date"] >= since),
+                   key=lambda r: r["date"])
+    return {r["symbol"]: r["change"] for r in lines}
+
+
+def regroup_us(rows: list[dict]) -> list[str]:
+    """ABD hisselerini üyeliğe göre doğru gruba taşır; taşınan sembolleri döndürür.
+
+    Katalogda NASDAQ grubu yalnız NASDAQ-100 üyeleridir, diğer S&P üyeleri NYSE grubundadır. Etiketi kalmayan eski
+    üyeye dokunulmaz.
+    """
+    moved = []
+    for row in [r for r in rows if r["group"] in ("nasdaq", "nyse") and r["asset_class"] == "hisse" and _tags(r)]:
+        spec = INDEXES["NASDAQ100" if "NASDAQ100" in _tags(row) else "SP500"]
+        if row["group"] == spec.row["group"]:
+            continue
+        rows.remove(row)
+        row["group"], row["exchange"] = spec.row["group"], spec.row["exchange"]
+        last = max((i for i, r in enumerate(rows) if r["group"] == row["group"]), default=len(rows) - 1)
+        rows.insert(last + 1, row)
+        moved.append(row["symbol"])
+    return moved
+
+
+def apply_changes(rows: list[dict], tag: str, reading: Reading, fetch: Callable[[str], str],
+                  recent: dict[str, str] | None = None) -> Change:
+    """Listeyi satırlara işler. `recent` (`recent_events`): yedek kaynağın geri alamayacağı yeni değişiklikler."""
     spec = INDEXES[tag]
     change = Change(tag, reading.source)
     wanted = {spec.symbol(m.code): m for m in reading.members}
     current = {row["symbol"] for row in rows if tag in _tags(row)}
     entering = [s for s in wanted if s not in current]  # kaynaktaki sırayla
     leaving = [row["symbol"] for row in rows if row["symbol"] in current - set(wanted)]
+    if recent:
+        held = ([s for s in entering if recent.get(s) == "cikis"], [s for s in leaving if recent.get(s) == "giris"])
+        entering = [s for s in entering if s not in held[0]]
+        leaving = [s for s in leaving if s not in held[1]]
+        if any(held):
+            what = ", ".join([f"{s} (çıkmıştı)" for s in held[0]] + [f"{s} (girmişti)" for s in held[1]])
+            reading.notes.append(f"{spec.label}: {reading.source} son {RECENT_DAYS} günün kayıtlı değişikliklerini "
+                                 f"içermiyor; liste eski sayıldı, şunlara dokunulmadı: {what}.")
     # İlk doldurmada (liste katalogda henüz yokken) hepsi "giren" olur; koruma
     # yalnız yerleşmiş listelerde anlamlıdır.
     established = len(current) >= spec.count[0] * 2 / 3
@@ -1100,22 +1147,49 @@ def update(root: Path, fetch: Callable[[str], str], today: str) -> Result:
     try:
         rows = _read_rows(csv_path)
         readings = {tag: read_index(tag, fetch) for tag in INDEXES}
-        changes = [apply_changes(rows, tag, reading, fetch) for tag, reading in readings.items()]
+        for tag in [t for t, reading in readings.items() if reading.fallback]:
+            readings[tag] = read_index(tag, fetch)  # arada dakikalar geçti: geçici zaman aşımı düzelmiş olabilir
+        unverified = [tag for tag, reading in readings.items() if reading.fallback]
+        old_events = events_path.read_text(encoding="utf-8") if events_path.is_file() else ""
+        changes = [apply_changes(rows, tag, reading, fetch,
+                                 recent_events(old_events, tag, today) if reading.fallback else None)
+                   for tag, reading in readings.items()]
         note = note_path.read_text(encoding="utf-8")
         sources = {tag: reading.source for tag, reading in readings.items()}
         notes = [note for reading in readings.values() for note in reading.notes]
         if not any(c.any for c in changes):
-            return Result(True, False, sources=sources, notes=notes)
+            return Result(True, False, sources=sources, notes=notes, unverified=unverified)
+        moved = regroup_us(rows)
+        if moved:
+            notes.append(f"NASDAQ-100 üyeliği değiştiği için grubuna taşındı (NASDAQ / NYSE): "
+                         f"{', '.join(f'`{s}`' for s in moved)}.")
         new_note = update_note(note, rows, changes, today)
-        new_events = events_text(events_path.read_text(encoding="utf-8") if events_path.is_file() else "",
-                                 changes, today)
+        new_events = events_text(old_events, changes, today)
     except SourceError as error:
         return Result(False, error=str(error))
     _write_rows(csv_path, rows)
     note_path.write_text(new_note, encoding="utf-8")
     events_path.write_text(new_events, encoding="utf-8", newline="\n")
     title, body = proposal(changes, notes, sources)
-    return Result(True, True, title, body, sources=sources, notes=notes)
+    return Result(True, True, title, body, sources=sources, notes=notes, unverified=unverified)
+
+
+UNVERIFIED_LIMIT = 3  # liste bu kadar gün üst üste yalnız yedekle okunursa iş akışı kırmızı olur
+
+
+def record_unverified(path: Path, tags: list[str], today: str) -> list[str]:
+    """Doğrulanamayan günleri `path`'e yazar (liste → günler); sınıra ulaşan listeleri döndürür.
+
+    Dosya iş akışının önbelleğindedir, depoya yazılmaz. Birinci kaynak okununca listenin kaydı silinir.
+    """
+    try:
+        old = json.loads(path.read_text(encoding="utf-8"))
+        days = {tag: sorted({*old.get(tag, []), today}) for tag in tags}
+    except (OSError, ValueError, AttributeError, TypeError):  # dosya yok ya da bozuk: baştan sayılır
+        days = {tag: [today] for tag in tags}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(days), encoding="utf-8")
+    return [tag for tag in tags if len(days[tag]) >= UNVERIFIED_LIMIT]
 
 
 def main(argv: list[str] | None = None, fetch: Callable[[str], str] = fetch_url) -> int:
@@ -1123,6 +1197,7 @@ def main(argv: list[str] | None = None, fetch: Callable[[str], str] = fetch_url)
     parser.add_argument("--kok", type=Path, default=Path(__file__).resolve().parents[2], help="depo kökü")
     parser.add_argument("--cikti", type=Path, default=Path(".endeks"), help="öneri başlığı ve açıklaması")
     parser.add_argument("--tarih", default=datetime.now(UTC).date().isoformat())
+    parser.add_argument("--durum", type=Path, help="doğrulanamayan günlerin sayacı (JSON); verilmezse sayılmaz")
     args = parser.parse_args(argv)
 
     result = update(args.kok, fetch, args.tarih)
@@ -1133,10 +1208,19 @@ def main(argv: list[str] | None = None, fetch: Callable[[str], str] = fetch_url)
         print(f"{INDEXES[tag].label}: {label}")
     for note in result.notes:
         print(f"Dikkat: {note}")
+    args.cikti.mkdir(parents=True, exist_ok=True)
+    if result.unverified:
+        print("Doğrulanamadı (yalnız yedek kaynak okundu): "
+              + ", ".join(INDEXES[tag].label for tag in result.unverified))
+    overdue = record_unverified(args.durum, result.unverified, args.tarih) if args.durum else []
+    warning = args.cikti / "dogrulanamadi.txt"
+    warning.unlink(missing_ok=True)
+    if overdue:
+        warning.write_text(f"{', '.join(INDEXES[tag].label for tag in overdue)}: birinci kaynak en az "
+                           f"{UNVERIFIED_LIMIT} gündür okunamıyor; liste elle kontrol edilmeli.\n", encoding="utf-8")
     if not result.changed:
         print("Değişiklik yok.")
         return 0
-    args.cikti.mkdir(parents=True, exist_ok=True)
     (args.cikti / "baslik.txt").write_text(result.title + "\n", encoding="utf-8")
     (args.cikti / "aciklama.md").write_text(result.body, encoding="utf-8")
     print(result.title)
