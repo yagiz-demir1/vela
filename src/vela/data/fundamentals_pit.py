@@ -832,7 +832,8 @@ def run_with(need: bool, func: Callable, *args, **kwargs):
 def price_scale(symbol: str, currency: dict | None, catalog_currency: str | None) -> float | None:
     """Fiyat → tablo para birimi çarpanı: aynıysa 1, Londra peni/sterlin 0,01, farklıysa None (oran hesaplanmaz)."""
     currency = currency or {}
-    price = currency.get("price") or ("GBp" if symbol.upper().endswith(".L") else catalog_currency)
+    pence = symbol.upper().endswith(".L") and catalog_currency in (None, "GBP")  # G-1068: CPG.L, IHG.L dolar, MTLN.L euro
+    price = currency.get("price") or ("GBp" if pence else catalog_currency)
     financial = currency.get("financial") or catalog_currency
     if price in PENCE and financial == "GBP":
         return 0.01
