@@ -407,6 +407,19 @@ Gözlemler:
 - Kayıtlı anahtar varsa önce o kullanılır; GitHub onu kabul etmezse giriş yapılmış hesapla sürer. Ayarlar'daki anahtar kutusu da kalkacak (Yağız, 22.12), ama gerçek girişle veri indiği doğrulandıktan sonra: arada kimse verisiz kalmasın. Kayıtlı anahtar kutu kalkınca da okunur.
 - Hesabı olan herkes gizli fiyat paketini okur: yeni kayıtlar açılmadan önce veri lisansı yeniden değerlendirilmeli.
 
+## 23.12: Kalite puanına brüt kâr / toplam varlık girdi, ağırlıklar ve üst sınır aynı (G-1013)
+
+Yağız 23.12 ("1. olsun"): ölçülen kazanç anlamsız olduğu halde ölçünün eklenmesini istedi. Ölçüm (S&P 500, 2012–2024, geliştirme dönemi): eski üç ölçüye eklemek yılda +0,22 puan (t 0,43), yani şanstan ayırt edilemez. Kaynak: Novy-Marx (2013).
+
+- **Karar:** kalite (23) dört ölçünün ortalaması oldu: Piotroski, net kâr marjı, brüt kâr / varlık, borç / özkaynak. Grup ağırlıkları değişmedi. Bütün listelerde aynı kural geçerlidir; BIST, DAX, FTSE ve Nikkei'de geçmiş testi yapılmadı.
+- **Finans şirketleri:** banka, sigorta, aracı kurum, borsa, finansal teknoloji ve diğer finans şirketlerinde kullanılmaz (kaynak çalışma da finansı dışarıda bırakır). Varlıklarının çoğu müşteri parasıdır (LSEG %1, CME %3). Kalitesi kalan ölçülerden hesaplanır. Katalogda finans yazan dört şirketin sektörü düzeltildi: CBRE, CSGP, INVH gayrimenkul, EFX iş hizmetleri.
+- **Üst zaman dilimi:** `g.haftalik` ve `g.aylik` sadece ilk dokuz oranı taşıyordu; ROA, brüt marj, PEG, Piotroski gibi yedi oran hep boş geliyordu. Artık hepsi taşınır.
+- **Brüt kârı olmayan şirket** cezalandırılmaz, ölçü ortalamaya girmez. Brüt kâr satıştan büyükse (SAHOL, IBKR) ölçü boş kalır.
+- **Puan değişimi (22.12 verisi, sektör düzeltmeleri dahil):** ortalama mutlak değişim BIST 100'de 1,2, S&P 500'de 1,7, FTSE 100'de 1,2, Nikkei 225'te 1,9 puan (69 üzerinden). En iyi 20 hissenin BIST 100'de 17'si, S&P 500'de 18'i aynı kaldı. En çok değişen: EFX +10,7, IRM +9,1, COST −8,7, ELV −8,0.
+- **Sağlık hizmetleri:** hastane, sağlık sigortası ve laboratuvarda da kullanılmaz. Çoğu tazminat ve personel giderini satış maliyetine yazmaz (UNH: brüt marj %88, faaliyet marjı %5; UHS, ELV, CVS, EHC, THC benzer). Rakamdan ayıran bir eşik bulunamadı: Datadog, Expedia, Rentokil gibi şirketlerde aynı marj farkı gerçek. Bu yüzden kural sektöre bağlandı ve katalogda "Sağlık", "Tıbbi cihaz" ya da "Biyoteknoloji" yazan 17 şirket yeni "Sağlık hizmetleri" sektörüne alındı; F/K gibi ölçülerde de artık kendi benzerleriyle karşılaştırılırlar. Brüt kârı doğru görünenler de (CI, LH, FME.DE) bu ölçüyü kaybeder. Endeks güncellemesi yeni hastane ve bakım şirketini bu sektörle ekler; Nasdaq sağlık sigortasını ayrı yazmayabilir, yeni giren sigortacının sektörü elle denetlenmeli.
+- **Bilinen eksik:** sağlık dışında da maliyetin bir kısmını satış maliyetine yazmayan şirketler olabilir (şüpheli: RRC, CAR, SVT.L). Bunlar ayrılmadı.
+- G-948'deki geçmiş testi eski üç ölçülü kaliteyle yapıldı; yeni puanla tekrarlanmadı (her tekrar yeni bir denemedir).
+
 ## 23.12: Sonucun yanında güvenilirliği de yazar: gereken süre, ayarların ortalaması, en iyi 5 işlem (G-1010, G-1011, G-1012)
 
 Yağız 23.12 ("1. ve 2. olsun ve geliştirmeler"): 22.12 kaynak araştırmasının hesabı değiştirmeyen üç önerisi. Hiçbiri kararı ("final testine hazır" gibi) değiştirmez, sadece bilgi verir.

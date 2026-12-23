@@ -86,6 +86,7 @@ RATIOS = {
     # G-371
     "roa": ("Aktif kârlılığı (ROA)", "%"),
     "brut_marj": ("Brüt kâr marjı", "%"),
+    "brut_varlik": ("Brüt kâr / toplam varlık", "%"),  # G-1013
     "fcf_verim": ("Serbest nakit akışı verimi", "%"),
     "peg": ("PEG (F/K / kâr büyümesi)", "kat"),
     "cari_oran": ("Cari oran (dönen varlık / kısa vadeli borç)", "kat"),
@@ -109,6 +110,7 @@ RATIO_INPUTS = {
     "favok_marj": ("favok", "satis"), "roe": ("net_kar", "ozkaynak"), "borc_ozk": ("toplam_borc", "ozkaynak"),
     "satis_buyume": ("satis", "onceki_satis"), "kar_buyume": ("net_kar", "onceki_net_kar"),
     "roa": ("net_kar", "toplam_varlik"), "brut_marj": ("brut_kar", "satis"), "fcf_verim": ("serbest_nakit", "piyasa_degeri"),
+    "brut_varlik": ("brut_kar", "toplam_varlik"),
     "peg": ("piyasa_degeri", "net_kar", "kar_buyume"), "cari_oran": ("donen_varlik", "kisa_borc"),
     "piotroski": ("net_kar", "faaliyet_nakit", "toplam_varlik", "toplam_borc", "donen_varlik", "kisa_borc", "brut_kar",
                   "satis"),
@@ -533,6 +535,14 @@ def _positive(a, b):
     return a / b if a is not None and b is not None and b > 0 else math.nan
 
 
+def gross_to_assets(gross, revenue, assets) -> float:
+    """Brüt kâr / toplam varlık (%). Brüt kâr satıştan büyükse boş (G-1013): SAHOL ve IBKR'de finans gelirleri brüt kâra
+    girip satışa girmiyor, oran şirketi olduğundan verimli gösterirdi."""
+    if gross is None or (revenue is not None and gross > revenue):
+        return math.nan
+    return _positive(gross, assets) * 100
+
+
 def piotroski(flows: dict, balance: dict, before: dict, debt_unknown: bool = False) -> float:
     """Piotroski F (0–9): kârlılık 4, borçluluk/likidite 3, verimlilik 2 ölçüt; her biri 1 puan. Bir yıl önceki
     dönemle karşılaştırılır. Kalemlerden biri eksikse (banka, sigorta, kısa geçmiş) boş. Uzun vadeli borç yerine toplam
@@ -668,6 +678,7 @@ def on_bars(records: list[dict], prices: pd.DataFrame, price_scale: float | None
             "kar_buyume": state["growth"]["net_income"] if state["growth"]["net_income"] is not None else np.nan,
             "roa": _positive(ni, balance.get("total_assets")) * 100 if ni is not None else np.nan,
             "brut_marj": _positive(gross, revenue) * 100 if gross is not None else np.nan,
+            "brut_varlik": gross_to_assets(gross, revenue, balance.get("total_assets")),
             "fcf_verim": fcf / mcap * 100 if fcf is not None else np.nan,
             "peg": (mcap / ni / growth if ni and ni > 0 and growth is not None and growth > 0
                     else np.nan),
