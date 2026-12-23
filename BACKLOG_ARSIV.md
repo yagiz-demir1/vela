@@ -7194,3 +7194,33 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Dokunulacak dosyalar:** `src/vela/engine/score.py`, `tests/test_hiz_g1083.py`, `BACKLOG_ARSIV.md`, `ILERLEME.md`, `KARARLAR.md`.
 
 **Kapsam dışı:** Puanlama kuralı ve ağırlıklar (sonuç değişmez); ölçülerin hazırlanması (`measures_on`) ve liste okuma (G-1082); nedensellik kodu.
+
+## [x] G-1084: Finansal oran sütunları mum tablosuna tek seferde eklensin (7. hız turu, 5. parça)
+
+**Hedef:** Liste okuyan istekler (puan sıralaması, faktör testi, değerleme taraması, puan geçmiş testi, toplu test) aynı sonucu daha kısa sürede versin: `fundamentals_pit.attach` 17 oran sütununu tabloya tek tek yazmak yerine tek seferde ekler. Ölçüm (25 yıllık günlük tablo): sembol başına 4,7 → 0,6 ms; 90 hisseli listenin okunması 1,5 → 0,7–0,9 sn; puan sıralaması 1,7 → 1,3 sn, değerleme taraması 1,3 → 1,0 sn.
+
+**Bitme şartı (test):** `tests/test_hiz_g1084.py`
+- Sonuç eski yolla (tablonun kopyası + sütun sütun yazma) son basamağa kadar aynı: değerler, sütun sırası, indeks, tipler, tablo notları (`attrs`); 9 tablo türünde (notlu / notsuz, farklı sütun sırası, tam sayı hacim, tekrarlı gün, sırasız, kısa, ham kapanışsız, saat dilimli). Verilen tablo değişmez.
+- Sonuç verilen tablodan bağımsızdır: birine yazmak öbürünü, notlar dahil, değiştirmez.
+- Yapılan iş: oran sütunları tabloya tek tek yazılmaz (0 yazma; önce 17).
+- Tabloda oran sütunu zaten varsa eski yoldaki gibi yerinde güncellenir; hisse olmayan, kaydı olmayan sembolde ve boş tabloda tablo olduğu gibi döner.
+- Uygulama üzerinden: puan sıralamasının cevabı eski yolla aynı.
+
+**Dokunulacak dosyalar:** `src/vela/data/fundamentals_pit.py` (`attach`, `_with_ratios`), `tests/test_hiz_g1084.py`, `BACKLOG_ARSIV.md`, `ILERLEME.md`.
+
+**Kapsam dışı:** Oranların hesabı (`on_bars`), mum temizliği (`clean_candles`), nedensellik kodu.
+
+## [x] G-1085: Tavan/taban kuralı sayı dizileriyle hesaplansın, günler yalnız engel varsa yürünsün (7. hız turu, 6. parça)
+
+**Hedef:** BIST hisselerinde strateji testi, toplu test, çapraz test ve portföy aynı sonucu daha kısa sürede versin. Ölçüm (BIST30 listesi, 90 hisse, 25 yıl, sıcak toplu test 3,3 sn): kilitli günler her hisse için dört kez, çağrı başına 3,2 ms'de hesaplanıyordu (toplam 0,8 sn); ardından hiçbir işlem kilitli güne denk gelmese de bütün günler Python döngüsüyle yürünüyordu. Yeni: çağrı başına 0,25–0,45 ms; günler yalnız ilk engelden sonra yürünür.
+
+**Bitme şartı (test):** `tests/test_hiz_g1085.py`
+- Kilitli günler (`locked_days`) eski yolla aynı: dört işlem yöntemi × 12 rastgele fiyat tablosu (±%9,5 / %10 / %19 / %20 günleri, 2015 ve 2020 sınır değişikliklerinin iki yanı, sıfır ve boş açılış, boş kapanış) ve 11 sınır durumu (boş, tek gün, tam sayı fiyat, sıfır kapanış, açılışı ve en düşüğü sıfır gün, her gün tavan / taban …).
+- Yapılan iş: kilitli gün hesabında Python işi eski yolun beşte birinden az (ölçüm: onda biri).
+- Gerçekleşen pozisyonlar ve engellenen gün sayısı (`block_locked_trades`) eski gün gün yürüyüşle aynı: 40 rastgele durum (boş hedefler dahil) ve gün aralığı farklı 5 durum; sonuç verilen pozisyonlarla bellek paylaşmaz.
+- Hiç kilitli gün yoksa ya da hiçbir alım / satım kilitli güne denk gelmiyorsa günler yürünmez (0 yürüyüş; önce her çağrıda bütün günler); engel varsa yürüyüş ilk engel gününden başlar.
+- `restrict_price_limits` sonucu ve notu eski hesapla aynı (dört yöntem × 8 durum); sınırı olmayan piyasada pozisyonlar olduğu gibi döner.
+
+**Dokunulacak dosyalar:** `src/vela/engine/market_rules.py` (`locked_days`, `block_locked_trades`, `_walk_days`, `limit_moves`), `tests/test_hiz_g1085.py`, `BACKLOG_ARSIV.md`, `ILERLEME.md`.
+
+**Kapsam dışı:** Kuralın kendisi (eşikler, tarihler, kilit tanımı değişmez); seans kuralları (`engine/sessions.py`); kilitli günlerin hisse başına bir kez hesaplanıp saklanması (gerek kalmadı).

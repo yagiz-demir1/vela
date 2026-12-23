@@ -20,6 +20,7 @@ sonradan değişse de ilk görülen hali tutulur (o gün bilinen buydu).
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import math
@@ -1063,6 +1064,20 @@ def comparable_from(records: list[dict]) -> str | None:
     return min(days) if days else None
 
 
+def _with_ratios(daily: pd.DataFrame, ratios: pd.DataFrame) -> pd.DataFrame:
+    """`daily`'nin kopyası + oran sütunları (`COLUMNS`), tek seferde (G-1084: sütunları tek tek eklemek 25 yıllık
+    günlük tabloda sembol başına 4,7 ms sürüyordu; böyle 0,6 ms). Verilen tablo değişmez. Tabloda oran sütunu zaten
+    varsa (uygulamada olmaz) eski yolla yerinde güncellenir."""
+    if daily.columns.isin(COLUMNS).any():
+        daily = daily.copy()
+        for column in COLUMNS:
+            daily[column] = ratios[column].to_numpy()
+        return daily
+    out = pd.concat([daily, pd.DataFrame(ratios[COLUMNS].to_numpy(), index=daily.index, columns=COLUMNS)], axis=1)
+    out.attrs = copy.deepcopy(daily.attrs)  # `copy()` gibi: notlar (ör. veri uyarıları) yeni tabloya kopyalanır
+    return out
+
+
 def attach(symbol: str, daily: pd.DataFrame, is_stock: bool, cache_dir: str | Path | None = None,
            source: Callable | None = None, currency: str | None = None) -> tuple[pd.DataFrame, str | None]:
     """Günlük tabloya `fin_*` sütunları ve (istenmişse) kapsam notu. Hisse değilse ya da kayıt yoksa sütun eklenmez."""
@@ -1078,10 +1093,7 @@ def attach(symbol: str, daily: pd.DataFrame, is_stock: bool, cache_dir: str | Pa
     records = data.get("records") or []
     scale = price_scale(symbol, data.get("currency"), currency)
     if records and not daily.empty:
-        daily = daily.copy()
-        ratios = on_bars(records, daily, scale, current_rows(data))
-        for column in COLUMNS:
-            daily[column] = ratios[column].to_numpy()
+        daily = _with_ratios(daily, on_bars(records, daily, scale, current_rows(data)))
         if since := comparable_from(records):
             daily.attrs[COMPARABLE_FROM] = since
     if not ask:
