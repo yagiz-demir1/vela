@@ -119,3 +119,35 @@ def test_final_period_tests_are_recorded_as_final(client):
     body = single(client, period="final")
     row = client.get("/api/history").json()[0]
     assert row["id"] == body["history_id"] and row["period"] == "final" and row["start"] >= "2024-01-01"
+
+
+def test_workshop_trials_are_listed_with_the_tests(client, tmp_path):
+    """G-1190: atölye denemeleri `history` tablosuna yazılmaz; liste onları da gösterir (eskiler dahil), kopyalamadan."""
+    from vela.research import store
+
+    db = str(tmp_path / "sonuc.sqlite")
+
+    def result(total, sharpe):
+        return {"metrics": {"total_return": total, "sharpe": sharpe, "trades": 7},
+                "benchmark": {"total_return": 0.1, "sharpe": 0.5}, "first_date": "2016-01-04", "last_date": "2023-12-29"}
+
+    single(client)
+    idea = store.create_session(db, "trend", ["^NDX"], "NASDAQ100", 5, 10.0, assumptions={"cash": "faiz"}, source="sablon")
+    first = store.add_candidate(db, idea, "Dört vadeli ivme", "kod", result=result(0.4, 0.75))
+    store.add_candidate(db, idea, "Bozuk", "kod", error="hata")  # sonuçsuz aday listeye girmez
+    search = store.create_session(db, "", ["GARAN.IS"], "", 3, 10.0, source="parametre")
+    store.add_candidate(db, search, "MA n=10", "kod", result=result(0.2, 0.3))
+    best = store.add_candidate(db, search, "MA n=20", "kod", result=result(0.5, 0.9))
+    store.add_candidate(db, search, "MA n=30", "kod", result=result(0.1, 0.1))
+
+    rows = client.get("/api/history").json()
+    assert [row["kind"] for row in rows] == ["parametre", "atolye", "tek"]  # en yeni önce
+    found, trial = rows[0], rows[1]
+    assert (trial["id"], trial["strategy"], trial["target"]) == (f"atolye-{first}", "Dört vadeli ivme", "NASDAQ100")
+    assert (trial["session_id"], trial["candidate_id"]) == (idea, first)
+    assert trial["metrics"]["sharpe"] == 0.75 and trial["start"] == "2016-01-04"
+    assert (found["candidate_id"], found["strategy"], found["count"], found["target"]) == (best, "MA n=20", 3, "GARAN.IS")
+    assert [row["kind"] for row in client.get("/api/history?kind=atolye").json()] == ["atolye"]
+    assert [row["kind"] for row in client.get("/api/history?kind=tek").json()] == ["tek"]
+    from vela.results import history
+    assert len(history.list_results(db)) == 1  # deneme sayısı hesapları (karşılaştırma) aynı kalır
