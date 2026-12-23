@@ -17,6 +17,7 @@ import vela.ui.watchlists as watchlists
 from vela.data.symbols import load_symbols
 from vela.data.fundamentals import peer_symbols
 from vela.data.store import read_prices
+from vela.data.turn import taking_turns
 from vela.indicators import relative
 from vela.indicators import sector as sector_peers  # G-630 (run_scan'in `sector` parametresiyle karışmasın)
 from vela.scan import natural, presets, scan, valuation
@@ -202,7 +203,7 @@ def register_scan_routes(app: FastAPI, *, refresh_daily: Callable[[str], None], 
                 return getattr(exc, "detail", None) or str(exc) or type(exc).__name__
 
         with ThreadPoolExecutor(max_workers=4) as pool:
-            found = dict(zip(everyone, pool.map(summary, everyone)))
+            found = dict(zip(everyone, pool.map(taking_turns(summary), everyone)))  # G-1082: hesap sırayla
         # Son mumu en yenisinden STALE_DAYS günden eski şirket (borsadan çıkmış, güncellenemedi) bugünkü oranla sayılmaz.
         lasts = [pd.Timestamp(item["last"]).tz_localize(None) for item in found.values()
                  if isinstance(item, dict) and item["last"] is not None]

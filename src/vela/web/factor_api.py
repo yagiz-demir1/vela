@@ -39,6 +39,7 @@ from pydantic import BaseModel, Field
 import vela.data.fundamentals_pit as fundamentals_pit
 from vela.data import membership
 from vela.data.symbols import load_symbols
+from vela.data.turn import taking_turns
 from vela.engine.factor import (binomial_chance, equal_targets, ranked, rebalance_days, run_rebalanced, selections,
                                 yearly_edge)
 from vela.engine.portfolio import align_closes
@@ -54,7 +55,7 @@ from vela.web.universe import load_development, read_frame, survivorship_text, u
 
 MAX_SYMBOLS = 700  # S&P 500 ve eski üyeleri sığsın
 MAX_N = 100  # S&P 500'ün beşte biri
-READ_WORKERS = 8  # finansal tablolar sembol başına ayrı istek: aynı anda okunur
+READ_WORKERS = 8  # finansal tablolar sembol başına ayrı istek: aynı anda beklenir (hesap sırayla, `data/turn.py`)
 LOWER_IS_BETTER = {"fk", "pddd", "fd_favok", "borc_ozk"}  # ucuzluk ve borç: küçük olan iyi sayılır
 LOSS_EMPTY = {"fk", "fd_favok"}  # zarar (ya da negatif FAVÖK) varken oran yok
 FEW_PERIODS = 24
@@ -252,8 +253,8 @@ def load_current(symbols: list[str], read_daily: Callable[[str], pd.DataFrame], 
     Okunamayan ve son verisi `STALE_DAYS` günden eski hisse veriye girmez. Hiçbiri okunamazsa 502."""
     prefetch(symbols)
     with ThreadPoolExecutor(max_workers=READ_WORKERS) as pool:
-        results = list(pool.map(lambda s: read_frame(
-            lambda symbol: fundamentals_pit.run_with(True, read_daily, symbol), s), symbols))
+        results = list(pool.map(taking_turns(lambda s: read_frame(  # G-1082: hesap sırayla, kaynak beklemesi birlikte
+            lambda symbol: fundamentals_pit.run_with(True, read_daily, symbol), s)), symbols))
     frames = {s: f for s, (f, reason) in zip(symbols, results) if not reason}
     missing = {s: reason for s, (f, reason) in zip(symbols, results) if reason}
     if not frames:

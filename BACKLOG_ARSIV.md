@@ -7162,3 +7162,21 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Dokunulacak dosyalar:** `src/vela/engine/market_rules.py`, `src/vela/web/assumptions.py` (açıklama metni), `src/vela/web/static/index.html` ve `i18n/*.json` (açıklama metni), `tests/test_price_limits.py`, `tests/test_membership.py` (iki testin tarihi/oranı)
 
 **Kapsam dışı:** 2015 öncesi seans kuralını gün içi veriyle modellemek; devre kesici; BIST dışı piyasalar; kayıtlı eski sonuçları yeniden hesaplamak.
+
+## [x] G-1082: Hisseleri toplu okuyan havuzlar hesabı sırayla yapsın (7. hız turu, 3. parça)
+
+**Hedef:** Puan sıralaması, faktör testi, bugünkü faktör sıralaması, değerleme taraması ve günün ilk taraması aynı sonucu yaklaşık yarı sürede versin: iş parçacıkları aynı anda en çok bir sembolün hesabını yapar, ağ beklemelerini birlikte geçirir.
+
+**Bitme şartı (test):** `tests/test_hiz_g1082.py`
+- Sıra (`data/turn.py`): havuza verilen 24 iş aynı anda en çok 1 iş parçacığında hesap yapar (sırasız havuzda 1'den çok), sonuçlar ve sıraları aynıdır; hata veren iş sırayı bırakır; ayrı işlerin sırası ayrıdır.
+- Bekleme: sıra içindeki dört işçi aynı bekleme noktasına birlikte varır; boş kilit için sıra bırakılmaz (sıra 1 kez alınır), dolu kilit beklenirken bırakılır, süre dolunca geri alınır.
+- Kilitlenme yok: sıra geri alınamazsa iş parçacığı sırasız sürer; kilit sırası ters düşen iki iş parçacığı da biter.
+- `load_development` (8 işçi, 16 sembol) ve `load_current` (8 işçi): aynı anda hesap yapan en çok 1; okunan veri, atlananlar ve sıra tek işçiyle aynı; kaydı olmayan şirketlerin finansal kaynağı işçilerce birlikte beklenir.
+- Aynı şirketin kaydını başka bir istek kaynaktan yenilerken öbür üç şirket beklemeden okunur.
+- BIST'in gece hazırlanan finansal dosyası indirilirken sıra tutulmaz; indirmeyi bekleyen ikinci işçi 0,5 sn'den kısa sürede cevabını alır.
+- Değerleme taraması: aynı anda hesap yapan en çok 1, cevap tek işçili taramayla aynı; dört işçi finansal kaynağı birlikte bekler.
+- Günün ilk taraması: eskimiş semboller aynı anda indirilir (1'den çok, en çok `PREFETCH_WORKERS`), inen veri aynı anda en çok 1 iş parçacığında işlenir; başka isteğin indirdiği sembol öbürlerini bekletmez ve iki kez inmez.
+
+**Dokunulacak dosyalar:** `src/vela/data/turn.py`, `src/vela/data/fundamentals_pit.py` (`load`, `_load`: kaynak ve kilit beklemesi), `src/vela/data/loader.py` (verilen kaynak beklemesi), `src/vela/data/finansal_gece.py` (`prepared`: hazır dosyanın indirilmesi), `src/vela/web/universe.py`, `src/vela/web/factor_api.py`, `src/vela/web/scan_api.py`, `src/vela/web/app.py` (`read_or_download`, `prefetch_daily`), `tests/test_hiz_g1082.py`
+
+**Kapsam dışı:** Havuzları kaldırmak ya da işçi sayılarını değiştirmek (ağ beklemesi için gerekli); 69 puanın geçmiş hesabı (ayrı görev); nedensellik kodundaki havuzlar; gece işleri ve haber toplama havuzları (ağ ağırlıklı).
