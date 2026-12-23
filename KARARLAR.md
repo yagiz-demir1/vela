@@ -493,3 +493,12 @@ Yağız 23.12 kartta "Üçünü de düzelt".
 - **Neden batch:** 19.12–22.12 arasında 25 taramanın 4'ü yeşildi (14 Flex zaman aşımı, 6 Flex 503, 1 süre bütçesi). Başlık kaybolmadı ama yeni satırların %67'si zaten beklemeye kalıp batch'e gidiyordu (ortanca 5,5 saat gecikme). Canlı istek kalkınca bu hata kaynağı kalkar.
 - **Bedeli:** hiçbir yeni başlık taramanın içinde sınıflanmaz; en yeni başlıkların türü çoğunlukla sonraki taramada (yaklaşık 4 saat) gelir. Batch işi en çok 24 saat sürebilir; nadir tür alan başlık iki ayrı batch işi ister (G-818), yani en az iki tarama (yaklaşık 8 saat). Geri dönüş: `--yeni canli`, ya da `vela-veri` değişkeni `HABER_BEKLEYEN=canli` (bekleyenlerle birlikte bütün yol).
 - **Kendiliğinden güncelleme:** eşik 4 saat (tarama sıklığı). Arşivde sadece haber dosyaları iner, fiyat paketine dokunulmaz; başarısız deneme 30 dakika tekrarlanmaz ve sayfaya hata yazmaz (düğme yazar).
+
+## 23.12: Isı haritası elimizdeki veriden çizilir, eksik değer uydurulmaz (G-1110)
+
+Yağız 23.12: "bist 30 nasdaq 100 de ülkeye göre haritalı gösterelim, TradingView'da olduğu gibi"; "Piyasa bakışına eklensin üste sekme olarak".
+
+- **Şirket başına bilanço indirilmez:** pay sayısı veri paketinden ve gece kaydından gelir. Neden: S&P 500 için yüzlerce ayrı istek dakikalar sürerdi. **Bedeli:** kaydı olmayan hissenin piyasa değeri bilinmez (23.12'de 1.033 üyenin 10'u); kesik çizgili kutu endeksin ortanca boyunu alır, değer uydurulmaz.
+- **Günün aralığı dışındaki kapanış atılır:** 21.12.2026'da 7 Londra hissesinin kapanışı günün en yüksek/en düşüğünün dışındaydı (PSH sahte -%35). %1'den fazla dışarıdaki gün atılır; son iki güne denk gelirse 1 günlük değişim boş kalır. Fiyat verisinin kendisi düzeltilmedi.
+- **İki pay sınıfı:** GOOGL/GOOG, FOXA/FOX, NWSA/NWS'de her sınıf şirketin bütün değerini taşır; kutular ikiye bölünür, yoksa şirket iki kat görünürdü.
+- **14 geniş sektör:** katalogdaki 100'den çok ince sektör haritada okunmaz; sektör adına tıklayınca ince sektörler açılır.

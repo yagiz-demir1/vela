@@ -52,7 +52,7 @@ def test_scan_systems_group_sits_right_of_market_view_with_scanner_and_factor_te
     assert top.index("sayfa-tarama-sistemleri") == top.index("sayfa-piyasa-bakisi") + 1
     names = "bs => bs.map(b => b.textContent)"
     assert app.page.eval_on_selector_all("#tarama-sekmeleri button", names) == ["Tarayıcı", "Faktör testleri"]
-    assert app.page.eval_on_selector_all("#piyasa-sekmeleri button", names) == ["Genel bakış", "Sektör gezgini",
+    assert app.page.eval_on_selector_all("#piyasa-sekmeleri button", names) == ["Genel bakış", "Isı haritası", "Sektör gezgini",
                                                                                 "Veri sağlığı"]
     assert app.problems == []
 

@@ -7,7 +7,7 @@
 //   yerine Strateji fikirleri'nin sağında çapraz test. G-830 (19.12): ikisinin arasında parametre arama.
 // - Haberler (Yağız, 07.12): ekonomik takvim; 11.12: başlıklar (resmi duyurular, şirket bildirimleri); G-784 (18.12):
 //   haber arşivi.
-// - Piyasa bakışı (Yağız, 08.12): genel bakış (piyasa özeti), sektör gezgini (G-380) ve veri sağlığı (G-136).
+// - Piyasa bakışı (Yağız, 08.12): genel bakış (piyasa özeti), ısı haritası (G-1110), sektör gezgini (G-380) ve veri sağlığı (G-136).
 // - Tarama sistemleri (G-930, Yağız 22.12): Piyasa bakışının sağında; tarayıcı ve faktör testleri.
 const GROUPS = {
   atolye: { button: 'sayfa-atolye', nav: 'atolye-sekmeleri', first: 'gecmis', key: 'vela.atolye.sayfa' },
@@ -27,6 +27,7 @@ const PAGES = {
   basliklar: { section: 'basliklar', button: 'sayfa-basliklar', group: 'haberler' }, // 11.12: haber başlıkları
   'haber-arsivi': { section: 'haber-arsivi', button: 'sayfa-haber-arsivi', group: 'haberler' }, // G-784: haber arşivi
   gezgin: { section: 'gezgin', button: 'sayfa-gezgin', group: 'piyasa' }, // G-380: sektör gezgini
+  'isi-haritasi': { section: 'isi-haritasi', button: 'sayfa-isi-haritasi', group: 'piyasa' }, // G-1110: ısı haritası
   'veri-sagligi': { section: 'veri-sagligi', button: 'sayfa-veri-sagligi', group: 'piyasa' }, // G-136: veri sağlığı
   nedensellik: { section: 'nedensellik', button: 'sayfa-nedensellik', group: 'atolye' }, // G-146: nedensellik
 };

@@ -3593,7 +3593,28 @@
     "Sonra": "Später",
     "Hesap değişti.": "Das Konto hat gewechselt.",
     "Bu bilgisayardaki veri henüz bu hesaba bağlanmadı.": "Die Daten auf diesem Computer sind noch nicht mit diesem Konto verbunden.",
-    "Eşitleme tamamlanamadı: veri başka bir bilgisayarda sürekli değişiyor.": "Der Abgleich wurde nicht fertig: Die Daten ändern sich ständig auf einem anderen Computer."
+    "Eşitleme tamamlanamadı: veri başka bir bilgisayarda sürekli değişiyor.": "Der Abgleich wurde nicht fertig: Die Daten ändern sich ständig auf einem anderen Computer.",
+    "Isı haritası": "Heatmap",
+    "Bir endeksin hisseleri kutu kutu: boy piyasa değeri, renk seçilen dönemdeki değişim": "Die Aktien eines Index als Kacheln: Größe ist die Marktkapitalisierung, Farbe die Veränderung im gewählten Zeitraum",
+    "Piyasa bakışı: genel bakış (endeksler, döviz, emtia, faizler), ısı haritası, sektör gezgini ve veri sağlığı": "Marktüberblick: Übersicht (Indizes, Währungen, Rohstoffe, Zinsen), Heatmap, Sektor-Explorer und Datenqualität",
+    "← Bütün sektörler": "← Alle Sektoren",
+    "Kutu boyu": "Kachelgröße",
+    "Değişim": "Veränderung",
+    "Eşit": "Gleich",
+    "Son günlük kapanışa göre (gecikmeli veri). Kutunun boyu piyasa değeri, rengi seçilen dönemdeki değişim; kesik çizgili kutunun piyasa değeri bilinmiyor. Hisseye tıklayınca grafiği açılır, sektör adına tıklayınca o sektör büyür.": "Nach dem letzten Tagesschluss (verzögerte Daten). Die Kachelgröße ist die Marktkapitalisierung, die Farbe die Veränderung im gewählten Zeitraum; bei gestrichelten Kacheln ist die Marktkapitalisierung unbekannt. Klick auf eine Aktie öffnet ihren Chart, Klick auf einen Sektornamen vergrößert den Sektor.",
+    "1 gün": "1 Tag",
+    "1 hafta": "1 Woche",
+    "Yıl başı": "Jahresbeginn",
+    "Finans": "Finanzen",
+    "Elektrik, gaz, su": "Versorger",
+    "Medya ve iletişim": "Medien & Telekom",
+    "Savunma ve havacılık": "Rüstung & Luftfahrt",
+    "Kağıt ve ambalaj": "Papier & Verpackung",
+    "Mobilya": "Möbel",
+    "Tarım": "Landwirtschaft",
+    "Yapı malzemeleri": "Baustoffe",
+    "bilinmiyor": "unbekannt",
+    "milyar": "Mrd."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -4472,6 +4493,11 @@
     "Geleceğe bakıyor: {} serisinin geçmiş değerleri sonradan değişiyor. Bu sonuç gerçekte elde edilemez.": "Lookahead: Frühere Werte der Reihe {1} ändern sich nachträglich. Dieses Ergebnis ist in der Realität nicht erreichbar.",
     "Fikirler sadece {} üzerinde test edilir (tek sembol); al-tut da endeksi alıp tutmaktır. Endeks getiri endeksidir: temettüler dahil.": "Ideen werden nur mit {1} getestet (ein Symbol); Buy & Hold heißt, den Index zu halten. Es ist ein Performance-Index: Dividenden sind enthalten.",
     "Her hisse sadece endekste olduğu günlerde sayılır (üyelik geçmişi {} gününden beri; {} öncesi tahmin). Fiyatı bulunamayan eski üyeler eksiktir; sonuç bu yüzden biraz iyimser kalabilir.": "Jede Aktie zählt nur an den Tagen, an denen sie im Index war (Mitgliederhistorie seit {1}; vor dem {2} geschätzt). Frühere Mitglieder ohne Kurse fehlen; das Ergebnis kann daher etwas zu gut aussehen.",
-    "Her hisse sadece endekste olduğu günlerde sayılır (üyelik geçmişi {} gününden beri). Fiyatı bulunamayan eski üyeler eksiktir; sonuç bu yüzden biraz iyimser kalabilir.": "Jede Aktie zählt nur an den Tagen, an denen sie im Index war (Mitgliederhistorie seit {1}). Frühere Mitglieder ohne Kurse fehlen; das Ergebnis kann daher etwas zu gut aussehen."
+    "Her hisse sadece endekste olduğu günlerde sayılır (üyelik geçmişi {} gününden beri). Fiyatı bulunamayan eski üyeler eksiktir; sonuç bu yüzden biraz iyimser kalabilir.": "Jede Aktie zählt nur an den Tagen, an denen sie im Index war (Mitgliederhistorie seit {1}). Frühere Mitglieder ohne Kurse fehlen; das Ergebnis kann daher etwas zu gut aussehen.",
+    "Yükleniyor… {} hisse": "Lädt… {1} Aktien",
+    "Isı haritası yüklenemedi: {}": "Heatmap konnte nicht geladen werden: {1}",
+    "{n} yükselen": "{1} im Plus",
+    "{n} düşen": "{1} im Minus",
+    "{n} hissenin verisi alınamadı": "keine Daten für {1} Aktien"
   }
 }

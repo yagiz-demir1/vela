@@ -8,6 +8,7 @@ Yeni arayüz (tarayıcıda çalışan sayfa, `static/`) veriyi buradan JSON olar
 - `GET /api/financials`, `/api/financials/peers`, `/api/events`: finansal tablolar, sektör karşılaştırması, grafikteki
   temettü/bölünme/bilanço işaretleri (`company_api.py`).
 - `GET /api/explorer`: sektör gezgini; ülkeler, endeksler, sektörler ve şirketler (G-380).
+- `GET /api/heatmap`: ısı haritası; hisselerin dönem değişimi ve piyasa değeri (G-1110).
 - `/api/watchlists...`, `/api/drawings`: izleme listeleri ve grafikteki çizimler (`chart_data_api.py`).
 - `/api/research/...`: yapay zeka araştırması (G-099, `research_api.py`).
 - `GET /api/scan`: formül koşuluyla evren taraması (G-101, `scan_api.py`).
@@ -84,6 +85,7 @@ from vela.web.guide_api import register_guide_routes
 from vela.web.health_api import register_health_routes
 from vela.web.history_api import register_history_routes
 from vela.web.indicator_api import register_indicator_routes
+from vela.web.heatmap_api import register_heatmap_routes
 from vela.web.market_api import register_market_routes
 from vela.web.news_api import register_news_routes
 from vela.web.paper_api import register_paper_routes
@@ -486,6 +488,15 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     register_history_routes(app, results_db=results_db, check_own_page=check_own_page)
     register_quote_routes(app, read_daily=read_daily, prefetch=prefetch_daily)
     register_market_routes(app, read_daily=read_daily, prefetch=prefetch_daily)  # 06.12: piyasa özeti
+
+    def read_stored(symbol: str) -> pd.DataFrame:
+        """Depodaki günlük mumlar, temizlenmeden (gerekirse yenilenir)."""
+        read_or_download(symbol, "1d", read=False)
+        return read_prices(symbol, timeframe="1d", root=store_root)
+
+    register_heatmap_routes(app, read_stored=read_stored, prefetch=prefetch_daily,  # G-1110: ısı haritası
+                            read_record=lambda symbol: fundamentals_pit.on_hand(symbol, fundamentals_cache,
+                                                                                fundamentals_pit_source))
     register_forward_routes(app, fetch=forward_fetch)  # 06.12: ileri test günlüğü
     register_paper_routes(app, read_daily=read_daily, check_own_page=check_own_page,  # 07.12: kağıt işlem
                           runner=research_runner, clock=paper_clock)
