@@ -121,6 +121,7 @@ Aşağıdaki bölümü betik yazar; elle değiştirilmez.
 Güncel sayılar: BIST 30 = 30 pay, BIST 100 = 100 pay, DAX 40 = 40 pay, MDAX = 50 pay, NASDAQ-100 = 101 menkul kıymet, S&P 100 = 101 menkul kıymet, S&P 500 = 503 menkul kıymet, FTSE 100 = 100 pay, Nikkei 225 = 225 pay.
 
 Otomatik değişiklikler (en yenisi üstte):
+- 2026-12-21 · FTSE 100: +AMC.L, −IGG.L (kaynak: Wikipedia (en))
 - 2026-12-11 · S&P 500: ilk doldurma: 351 yeni satır, 152 satıra etiket (kaynak: Wikipedia (en))
 - 2026-12-07 · BIST 100: ilk doldurma: 70 yeni pay (30 pay zaten listedeydi) (kaynak: KAP)
 - 2026-12-07 · MDAX: ilk doldurma: 50 pay (kaynak: onvista)

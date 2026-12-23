@@ -37,8 +37,10 @@ CREATE TABLE IF NOT EXISTS research_candidates (
 
 
 # Sonradan eklenen sütunlar: assumptions (G-123), source (G-809: "gemini"/"sablon"; eski oturumlar Gemini),
-# usage (G-808: model istekleri ve tahmini maliyet, JSON).
-COLUMNS = {"research_sessions": (("assumptions", "TEXT"), ("source", "TEXT DEFAULT 'gemini'"), ("usage", "TEXT")),
+# usage (G-808: model istekleri ve tahmini maliyet, JSON),
+# former (G-1032: endeks listesinin teste giren eski üyeleri, JSON; NULL: üyelik kuralı uygulanmamış oturum).
+COLUMNS = {"research_sessions": (("assumptions", "TEXT"), ("source", "TEXT DEFAULT 'gemini'"), ("usage", "TEXT"),
+                                 ("former", "TEXT")),
            "research_candidates": (("curves", "BLOB"), ("timing", "BLOB"))}  # G-906, G-885
 PACE_SAMPLE = 50  # hız son bu kadar kombinasyondan ölçülür
 MIN_PACE_SAMPLE = 5  # önceki aramanın hızı en az bu kadar kombinasyonla kullanılır
@@ -74,15 +76,18 @@ def _connect(db_path: str) -> sqlite3.Connection:
 
 
 def create_session(db_path: str, request: str, universe: list[str], universe_name: str, budget: int,
-                   cost_bps: float, assumptions: dict | None = None, source: str = "gemini") -> int:
+                   cost_bps: float, assumptions: dict | None = None, source: str = "gemini",
+                   former: list[str] | None = None) -> int:
     """Yeni oturum (`calisiyor`) ve id'si. `assumptions`: test varsayımları (G-123); None = eski hesap.
-    `source`: aday kaynağı (G-809): "gemini" ya da "sablon"."""
+    `source`: aday kaynağı (G-809): "gemini" ya da "sablon". `former`: endeks listesinin eski üyeleri
+    (G-1032); `universe` bugünkü üyeler olarak kalır."""
     with closing(_connect(db_path)) as conn:
         cursor = conn.execute(
             "INSERT INTO research_sessions (created_at, request, universe, universe_name, budget, cost_bps, status,"
-            " message, assumptions, source) VALUES (?, ?, ?, ?, ?, ?, 'calisiyor', '', ?, ?)",
+            " message, assumptions, source, former) VALUES (?, ?, ?, ?, ?, ?, 'calisiyor', '', ?, ?, ?)",
             (_now(), request, json.dumps(universe, ensure_ascii=False), universe_name, int(budget), float(cost_bps),
-             json.dumps(assumptions) if assumptions is not None else None, source))
+             json.dumps(assumptions) if assumptions is not None else None, source,
+             json.dumps(former) if former is not None else None))
         conn.commit()
         return cursor.lastrowid
 
@@ -107,6 +112,7 @@ def _session_row(row: sqlite3.Row) -> dict:
     data = dict(row)
     data["usage"] = json.loads(data["usage"]) if data.get("usage") else None
     data["universe"] = json.loads(data["universe"] or "[]")
+    data["former"] = json.loads(data["former"]) if data.get("former") else None
     data["assumptions"] = json.loads(data["assumptions"]) if data.get("assumptions") else None
     return data
 
@@ -127,12 +133,14 @@ def list_sessions(db_path: str, limit: int = 20) -> list[dict]:
     return [_session_row(row) for row in rows]
 
 
-def tried_codes(db_path: str, universe: list[str], source: str) -> set[str]:
-    """G-809: aynı evrende (aynı semboller) bu kaynaktan önceki oturumlarda denenmiş kodlar."""
+def tried_codes(db_path: str, universe: list[str], source: str, former: list[str] | None = None) -> set[str]:
+    """G-809: aynı evrende (aynı semboller) bu kaynaktan önceki oturumlarda denenmiş kodlar. Üyelik kuralı olmadan
+    yapılan deneme (`former` yok) kuralla yapılanın yerine geçmez (G-1032)."""
     with closing(_connect(db_path)) as conn:
         rows = conn.execute(
             "SELECT c.code FROM research_candidates c JOIN research_sessions s ON s.id = c.session_id"
-            " WHERE s.source = ? AND s.universe = ?", (source, json.dumps(universe, ensure_ascii=False))).fetchall()
+            " WHERE s.source = ? AND s.universe = ? AND (s.former IS NULL) = ?",
+            (source, json.dumps(universe, ensure_ascii=False), former is None)).fetchall()
     return {row["code"] for row in rows}
 
 
@@ -264,11 +272,11 @@ def _pace(conn: sqlite3.Connection, session_id: int) -> tuple[int, float | None]
 def last_pace(db_path: str, source: str) -> dict | None:
     """Bu bilgisayarda `source` kaynağının son yeterli oturumunun hızı: `{seconds, symbols}`; yoksa None."""
     with closing(_connect(db_path)) as conn:
-        for row in conn.execute("SELECT id, universe FROM research_sessions WHERE source = ? ORDER BY id DESC LIMIT 20",
+        for row in conn.execute("SELECT id, universe, former FROM research_sessions WHERE source = ? ORDER BY id DESC LIMIT 20",
                                 (source,)).fetchall():
             done, pace = _pace(conn, row["id"])
             if done >= MIN_PACE_SAMPLE and pace:
-                return {"seconds": pace, "symbols": len(json.loads(row["universe"] or "[]"))}
+                return {"seconds": pace, "symbols": len(json.loads(row["universe"] or "[]")) + len(json.loads(row["former"] or "[]"))}
     return None
 
 

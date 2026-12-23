@@ -5,12 +5,14 @@
 // G-806 (Yağız 18.12): "Varlık türüne göre" grubu: endeksler, emtialar, vadeliler sabit sepet olarak test edilir.
 // G-830: aynı seçici Parametre arama sekmesinde de kullanılır (`createSymbolPicker(önek)`: kimlikler `<önek>-evren`…,
 // saklama `vela.<önek>.evren` ve `vela.<önek>.semboller`).
-// Hisse listesi seçiliyken bugünkü üyelerin geçmişe taşındığı (sonuç iyimser) yazılır.
+// Hisse listesi seçiliyken bugünkü üyelerin geçmişe taşındığı (sonuç iyimser) yazılır; üyelik geçmişi olan listede
+// (G-1032: S&P 500, DAX 40) hisselerin sadece endekste oldukları günlerde sayıldığı yazılır.
 // G-827 (Yağız 19.12 "hisseler, vadelilerin kendisini seçebilelim"): kendi seçimindeki sembol listesi varlık türüne
 // göre gruplu (Hisseler, Vadeliler, Endeksler, Emtialar, Döviz, Diğer); `=F` ile biten her sembol vadelidir.
 
 import { fetchAssetTypes, fetchSymbols, fetchUniverses } from './api.js';
 import { $, element } from './dom.js';
+import { isoDay } from './format.js';
 import { searchable } from './select-search.js';
 
 export const OWN_PICK = '__secim__';
@@ -19,6 +21,7 @@ const ASSET_TYPE = '__tur__:'; // G-806: varlık türü sepeti (ör. `__tur__:va
 const STOCK_NOTE = 'Liste bugünkü üyelerden oluşur: geçmişte endekste olmayıp sonradan yükselip giren şirketler '
   + '(ör. NVDA) baştan sepette sayılır. Fikirler de al-tut da bu yüzden iyimser çıkar; tarafsız karşılaştırma için '
   + 'varlık türünü ya da endeksin kendisini seç.';
+const PERFORMANCE_INDEXES = new Set(['^GDAXI', '^MDAXI']); // temettü dahil hesaplanan endeksler
 const ASSET_NOTES = {
   endeksler: 'Sepet sabittir (sonradan yükseleni seçme yanılgısı yok); her endeks eşit ağırlıklı, al-tut aynı '
     + 'sepeti alıp tutmaktır. Fiyat endeksleridir: temettüler dahil değil; her endeks kendi para biriminde.',
@@ -124,9 +127,13 @@ export function createSymbolPicker(prefix, onChange = () => {}) {
     let text = '';
     if (select.value.startsWith(ON_INDEX)) {
       text = `Fikirler sadece ${option.dataset.endeks} üzerinde test edilir (tek sembol); al-tut da `
-        + 'endeksi alıp tutmaktır. Endeks fiyat endeksidir: temettüler dahil değil.';
+        + `endeksi alıp tutmaktır. ${PERFORMANCE_INDEXES.has(option.dataset.endeks)
+          ? 'Endeks getiri endeksidir: temettüler dahil.' : 'Endeks fiyat endeksidir: temettüler dahil değil.'}`;
     } else if (select.value.startsWith(ASSET_TYPE)) {
       text = ASSET_NOTES[select.value.slice(ASSET_TYPE.length)] ?? '';
+    } else if (option?.dataset.gecmis) {
+      text = `Her hisse sadece endekste olduğu günlerde sayılır (üyelik geçmişi ${isoDay(option.dataset.gecmis)} gününden beri). `
+        + 'Fiyatı bulunamayan eski üyeler eksiktir; sonuç bu yüzden biraz iyimser kalabilir.';
     } else if (option?.dataset.hisse === '1') {
       text = STOCK_NOTE;
     }
@@ -160,8 +167,9 @@ export function createSymbolPicker(prefix, onChange = () => {}) {
     for (const universe of universes) {
       const option = element('option', '', `${universe.name} (${universe.count})`);
       option.value = universe.name;
-      option.dataset.sayi = String(universe.count);
+      option.dataset.sayi = String(universe.tested ?? universe.count); // G-1032: eski üyeler de teste girer
       if (universe.stocks) option.dataset.hisse = '1';
+      if (universe.history_since) option.dataset.gecmis = universe.history_since;
       lists.append(option);
       if (universe.index) {
         const whole = element('option', '', `${universe.index_name} (${universe.index})`);

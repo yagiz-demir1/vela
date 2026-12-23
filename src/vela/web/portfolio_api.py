@@ -21,12 +21,11 @@ from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field, model_validator
 
 import vela.ui.watchlists as watchlists
-from vela.data import membership
 from vela.engine.multi_strategy import (HIGH_CORRELATION, combine_weights, normalize_allocation, return_correlation,
                                         similar_pairs, sleeve_weights)
 from vela.engine.portfolio import align_closes, equal_weight, run_portfolio
 from vela.metrics import finite_or_none, trade_count
-from vela.research.evaluate import weekly_points
+from vela.research.evaluate import members_only, weekly_points
 from vela.results.db import count_trials, log_trial
 from vela.strategies import sandbox
 from vela.strategies.sandbox import check_code, run_strategy_code_many
@@ -116,11 +115,12 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
         targets: list[dict] = []
         for sleeve in body.sleeves:
             if sleeve.symbol is not None:
-                targets.append({"symbols": [sleeve.symbol], "current": {sleeve.symbol}, "index": None})
+                targets.append({"symbols": [sleeve.symbol], "current": {sleeve.symbol}, "index": None, "member": None})
                 continue
             members = universe(sleeve.universe, lists, events)  # üyelik değişiklikleri bir kez okunur
             events = members.events if members.index else events
-            targets.append({"symbols": members.symbols, "current": members.current, "index": members.index})
+            targets.append({"symbols": members.symbols, "current": members.current, "index": members.index,
+                            "member": members.member})
         unique = list(dict.fromkeys(symbol for target in targets for symbol in target["symbols"]))
         if len(unique) > MAX_SYMBOLS:
             raise HTTPException(400, f"Karma testi en fazla {MAX_SYMBOLS} farklı sembolle yapılır ({len(unique)}).")
@@ -155,10 +155,8 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
             lookahead = lookahead or lookahead_found(result)
             positions = {}
             for symbol, series in result["positions"].items():
-                if target["index"]:
-                    mask = membership.member_mask(target["index"], symbol, series.index,
-                                                  current=symbol in target["current"], events=events)
-                    series = series.where(mask.to_numpy(), 0.0)
+                if target["member"]:
+                    series = series.where(target["member"](symbol, series.index).to_numpy(), 0.0)
                 if body.risk.active:
                     series, _ = sized_positions(own[symbol], series, body.risk)
                 try:
@@ -210,9 +208,11 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
         weights, benchmarks, sleeves_out, returns = {}, {}, [], {}
         for index, positions in enumerate(sleeve_positions):
             clipped = {symbol: series.loc[start:end] for symbol, series in positions.items()}
-            weights[index] = sleeve_weights(closes, clipped)
             own = [symbol for symbol in closes.columns if symbol in positions]
-            benchmarks[index] = equal_weight(closes[own]).reindex(columns=closes.columns, fill_value=0.0)
+            # G-1032: pay da al-tut da kolun o günkü üyelerine dağıtılır
+            member = targets[index]["member"]
+            weights[index] = sleeve_weights(members_only(closes[own], member, clipped).reindex(columns=closes.columns), clipped)
+            benchmarks[index] = equal_weight(members_only(closes[own], member).reindex(columns=closes.columns))
             alone = run_portfolio(closes[own], weights[index][own], cost_bps=costs, cash_returns=cash_returns)
             bench = run(benchmarks[index])
             returns[index] = alone["returns"] - (cash_returns if cash_returns is not None else 0.0)

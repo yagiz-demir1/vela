@@ -379,6 +379,15 @@ Gözlemler:
 - Kur ölçeklenmez. Neden: hissedeki gibi düzeltme çarpanı yok; iki kaynağın farkı (ortanca %0,2–0,7) saat farkıdır.
 - Sınır: ECB kuru 14:15'te belirlenir. Şubat 2001 gibi günlerde gün sonu kurundan %20'ye kadar ayrılabilir.
 
+## 23.12: Alman şirketlerinin eski yılları ariva.de'den, denetlenerek (G-997)
+
+- Yahoo 4–5 yıl verir. Denenenler: stockanalysis (5 yıl), finanzen.net ve boerse.de (7 yıl), filings.xbrl.org (Alman şirketi yok), onvista (otomatik okumayı yasaklıyor). ariva.de 1996–2005'ten beri verir, robots.txt bu sayfalara izin verir. Alt notunda verinin başka site ya da yazılımda kullanımı için başvuru istenir: veri kişisel kullanım için gizli pakette durur; topluluğa açmadan önce lisans gözden geçirilmeli.
+- 2022–2025'te Yahoo ile fark %1'in altında olan payı: satış %94, net kâr %92, özkaynak %96, toplam varlık %81; FAVÖK %21, faaliyet kârı %12 (tanımları farklı). Bu yüzden kalemler topluca değil, şirket şirket kabul edilir: ortak yılların en az %60'ı %2 içinde tutmalı. BMW'nin özkaynağı, Deutsche Telekom ve Rheinmetall'in net kârı 2022–2023'te azınlık payını içerdiği için dışarıda kaldı.
+- Bilinen 20 şirketin 2001–2012 satış ve kârlarıyla karşılaştırma: 82 rakamın 68'i %3 içinde. Kalanların çoğu sonradan düzeltilmiş rakamdır (satılan bölüm çıkarılmış): eski yıllarda hafif bir geleceği bilme payı vardır, giderilemedi.
+- Pay sayısı en tehlikeli kalemdir: sayfa bugünkü bölünmelere göre yazar, ham kapanışla çarpılınca piyasa değeri katlarca yanlış çıkardı. İki bağımsız yol %15'ten çok ayrılırsa boş bırakılır. Lufthansa, TUI, Vonovia, Qiagen'de eski yıllarda F/K ve PD/DD yok; ROE ve büyüme var.
+- Sayfada borç kalemi yok. Piotroski puanı iki yılda da borç yoksa borcu sıfır sayar; bu yıllarda saymaz, boş bırakır (borçlu şirkete yanlış puan verirdi).
+- Çeyrekler alınmadı: SAP'nin 2023–2025 üçüncü çeyrekleri dokuz aylık toplam yazılmış.
+
 ## 22.12: Eski parametre taramasının sunucu kodu silindi, ileri test karnesi kaldı (G-1001)
 
 - 19.12'de (G-844) `/api/strategy/sweep` testler onu kullandığı için bırakılmıştı. Ekrandan çağrılmayan yolu sınamak programı korumaz; pazar kuralı, nakit faizi ve maliyet tek, toplu ve portföy testlerinde ayrıca denetleniyor.
@@ -442,6 +451,12 @@ Yağız 23.12 ("1. ve 2. olsun ve geliştirmeler"): 22.12 kaynak araştırmasın
 - **Yenisi:** hedef pozisyon değişmedikçe adet değişmez. Zarar büyürse pozisyon sermayeden büyük olabilir; sermaye biterse test 0'da kalır (teminat çağrısı modellenmez).
 - **Değişmeyen:** çok sembollü portföy ağırlıkları her gün dengelemeye devam eder (portföyün tanımı); 0–1 arası alım pozisyonları da eskisi gibidir. Nakit faizi ve ödünç maliyeti pozisyonun oranını değiştirmez (küçük yaklaşım).
 - Kayıtlı eski sonuçlar yeniden hesaplanmaz: açığa satan eski ve yeni test yan yana konursa fark bundan olabilir. Sanal portföyün getirisi günlükten hesaplandığı için yeni kurala geçer.
+
+## 23.12: Endeks listesinde pay da al-tut da o günün üyelerine dağıtılır (G-1032)
+
+- Araştırma oturumları bugünkü üyelerle ölçülüyordu; toplu test ve strateji karması eski üyeleri alıyor ama al-tut'u ve payları bütün sembollere dağıtıyordu. Hisse endekse girmeden önce yükseldiyse bu al-tut'a yazılıyordu. Ölçüm (2000–2024, eşit ağırlık): DAX 40 %11,2 → %5,7, S&P 500 %18,0 → %12,3; ayrı yazılmış bir hesapla aynı.
+- Eski üyeler oturumda ayrı sütunda (`former`) durur. Neden: "Bugün ne diyor?" ve takip, oturumun listesini kullanır; endeksten çıkmış hisseyle işlem yapılmamalı. Sütunu boş olan eski oturum eski hesapla kalır: final testi geliştirme dönemiyle aynı hesaptır.
+- Endeksten çıktığı gün satılamayan (tavan/taban) hisse satılana kadar payda sayılır; üyelik satışı zorlasaydı kilitli günde satılmış gibi olurdu.
 
 ## 23.12: Yeni başlıklar da batch işiyle sınıflanır; haber sayfaları kendiliğinden güncellenir (G-1050, G-1051, G-1052)
 

@@ -500,3 +500,19 @@ def test_step_suggestion_endpoint(tmp_path):
     assert answer.json() == {"steps": {"n": 5}}
     bad = real.post("/api/research/param-steps", json={"ranges": {"n": {"start": 10, "stop": 1, "step": 1}}})
     assert bad.status_code == 400 and "Başlangıç" in bad.json()["detail"]
+
+
+def test_symbols_are_fetched_together_and_patiently_before_the_search(tmp_path):
+    """G-1032: listenin sonundaki eski üyeler Yahoo sınırında sessizce düşmesin (toplu testteki gibi)."""
+    from fastapi import FastAPI
+    from vela.data import yahoo_errors
+    from vela.web.research_api import register_research_routes
+
+    app, asked = FastAPI(), []
+    register_research_routes(app, read_daily=lambda symbol: source(symbol, None, None), results_db=str(tmp_path / "s.sqlite"),
+                             check_own_page=lambda request: None, proposer_factory=lambda keys: Proposer(([ALWAYS],)),
+                             runner=in_process, prefetch=lambda symbols: asked.append((symbols, yahoo_errors.deadline())))
+    client = TestClient(app, base_url=BASE)
+    data = wait_done(client, start(client, budget=1).json()["session_id"])
+    symbols, deadline = asked[0]
+    assert symbols == data["session"]["universe"] and deadline is not None

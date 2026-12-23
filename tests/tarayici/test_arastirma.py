@@ -375,6 +375,11 @@ def test_research_by_asset_type_and_stock_list_warning(app):
     values = [group.nth(i).get_attribute("value") for i in range(group.count())]
     assert values == ["__tur__:endeksler", "__tur__:emtialar", "__tur__:vadeliler"]
     assert "NVDA" in app.page.inner_text("#arastirma-endeks-notu")  # varsayılan BIST30 hisseleri: uyarı görünür
+    app.page.select_option("#arastirma-evren", "DAX40")  # G-1032: üyelik geçmişi olan liste
+    note = app.page.inner_text("#arastirma-endeks-notu")
+    assert "sadece endekste olduğu günlerde" in note and "2000" in note
+    app.page.select_option("#arastirma-evren", "__endeks__:DAX40")
+    assert "temettüler dahil." in app.page.inner_text("#arastirma-endeks-notu")  # DAX getiri endeksidir
     app.page.select_option("#arastirma-evren", "Emtia")
     assert not app.page.is_visible("#arastirma-endeks-notu")
     app.page.select_option("#arastirma-evren", "__tur__:vadeliler")
@@ -565,6 +570,9 @@ def test_settings_menu_opens_as_dropdown_overlay_and_sends_values(app):
     assert payload["budget"] == 5
     assert payload["cost_bps"] == 25
     assert payload["assumptions"]["cash"] == "none"
+    # sıradaki test yeni araştırma başlatabilsin (sunucu ortak; aynı anda tek oturum çalışır)
+    app._wait("() => ['bitti', 'hata', 'durduruldu'].includes(document.getElementById('arastirma-durum').dataset.durum)",
+              None, RESEARCH_TIMEOUT, "Araştırma bitmedi")
     assert app.problems == []
 
 
