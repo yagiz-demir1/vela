@@ -97,7 +97,27 @@ function cells(...items) {
   return row;
 }
 
-const position = (value) => element('td', 'sayi', formatPrice(value, 2));
+const position = (value, decimals = 2) => element('td', 'sayi', formatPrice(value, decimals));
+
+/** Küçük fiyatlar (döviz, kripto) iki basamakta kaybolur: 1,0853 → 4, 0,00001234 → 8 basamak. */
+export function tradePriceDecimals(price) {
+  const size = Math.abs(price);
+  if (size >= 10) return 2;
+  return size >= 0.1 ? 4 : 8;
+}
+
+/** İki pozisyon iki basamakta aynı yazılıyorsa farkı gösterecek kadar basamak. */
+export function positionDecimals(first, second) {
+  let decimals = 2;
+  while (decimals < 9 && first.toFixed(decimals) === second.toFixed(decimals)) decimals += 1;
+  return decimals;
+}
+
+function mismatchRow(item) {
+  const decimals = positionDecimals(item.paper, item.backtest);
+  return cells(element('td', '', isoDay(item.date)), untranslated('', item.symbol), position(item.paper, decimals),
+    position(item.backtest, decimals));
+}
 
 function tradeRow(item) {
   const day = element('td', '', isoDay(item.date));
@@ -107,7 +127,7 @@ function tradeRow(item) {
     day.append(' ', late);
   }
   return cells(day, untranslated('', item.symbol), position(item.from), position(item.to),
-    element('td', 'sayi', formatPrice(item.price)));
+    element('td', 'sayi', formatPrice(item.price, tradePriceDecimals(item.price))));
 }
 
 function renderDetail(detail) {
@@ -150,8 +170,7 @@ function renderDetail(detail) {
       element('td', 'sayi', isMissing(item.mismatch_days) ? '–' : String(item.mismatch_days)))), ''));
   if (detail.mismatch_days) {
     parts.push(element('span', 'kucuk-baslik', 'Uyuşmayan günler'));
-    parts.push(table(['Tarih', 'Sembol', 'Canlı pozisyon', 'Testteki pozisyon'], detail.mismatches.map((item) => cells(
-      element('td', '', isoDay(item.date)), untranslated('', item.symbol), position(item.paper), position(item.backtest))), ''));
+    parts.push(table(['Tarih', 'Sembol', 'Canlı pozisyon', 'Testteki pozisyon'], detail.mismatches.map(mismatchRow), ''));
   }
   parts.push(element('span', 'kucuk-baslik', 'Sanal işlemler'));
   parts.push(table(['Tarih', 'Sembol', 'Önceki pozisyon', 'Yeni pozisyon', 'Fiyat'], detail.trades.map(tradeRow),
