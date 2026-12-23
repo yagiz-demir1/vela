@@ -907,7 +907,7 @@ BRBY.L,Burberry Group,ftse,LSE,GBP,hisse,Tüketim ürünleri,FTSE100,Europe/Lond
 CNA.L,Centrica,ftse,LSE,GBP,hisse,Enerji,FTSE100,Europe/London
 CCEP.L,Coca-Cola Europacific Partners (Londra),ftse,LSE,GBP,hisse,İçecek,FTSE100,Europe/London
 CCH.L,Coca-Cola HBC,ftse,LSE,GBP,hisse,İçecek,FTSE100,Europe/London
-CPG.L,Compass Group,ftse,LSE,GBP,hisse,Tüketici hizmetleri,FTSE100,Europe/London
+CPG.L,Compass Group,ftse,LSE,USD,hisse,Tüketici hizmetleri,FTSE100,Europe/London
 CCC.L,Computacenter,ftse,LSE,GBP,hisse,Bilişim hizmetleri,FTSE100,Europe/London
 CTEC.L,Convatec,ftse,LSE,GBP,hisse,Tıbbi cihaz,FTSE100,Europe/London
 CRDA.L,Croda International,ftse,LSE,GBP,hisse,Kimya,FTSE100,Europe/London
@@ -929,7 +929,7 @@ HWDN.L,Howdens Joinery,ftse,LSE,GBP,hisse,Perakende,FTSE100,Europe/London
 HSBA.L,HSBC,ftse,LSE,GBP,hisse,Banka,FTSE100,Europe/London
 ICG.L,ICG,ftse,LSE,GBP,hisse,Finansal hizmetler,FTSE100,Europe/London
 IGG.L,IG Group,ftse,LSE,GBP,hisse,Finansal hizmetler,,Europe/London
-IHG.L,IHG Hotels & Resorts,ftse,LSE,GBP,hisse,Turizm,FTSE100,Europe/London
+IHG.L,IHG Hotels & Resorts,ftse,LSE,USD,hisse,Turizm,FTSE100,Europe/London
 IMI.L,IMI,ftse,LSE,GBP,hisse,Makine,FTSE100,Europe/London
 IMB.L,Imperial Brands,ftse,LSE,GBP,hisse,Tütün,FTSE100,Europe/London
 INF.L,Informa,ftse,LSE,GBP,hisse,Medya,FTSE100,Europe/London
@@ -948,7 +948,7 @@ LSEG.L,London Stock Exchange Group,ftse,LSE,GBP,hisse,Borsa ve finansal hizmetle
 MNG.L,M&G,ftse,LSE,GBP,hisse,Finansal hizmetler,FTSE100,Europe/London
 MKS.L,Marks & Spencer,ftse,LSE,GBP,hisse,Perakende,FTSE100,Europe/London
 MRO.L,Melrose Industries,ftse,LSE,GBP,hisse,Havacılık ve savunma,FTSE100,Europe/London
-MTLN.L,Metlen Energy & Metals,ftse,LSE,GBP,hisse,Enerji ve metal,FTSE100,Europe/London
+MTLN.L,Metlen Energy & Metals,ftse,LSE,EUR,hisse,Enerji ve metal,FTSE100,Europe/London
 NG.L,National Grid,ftse,LSE,GBP,hisse,Elektrik ve gaz dağıtımı,FTSE100,Europe/London
 NWG.L,NatWest Group,ftse,LSE,GBP,hisse,Banka,FTSE100,Europe/London
 NXT.L,Next,ftse,LSE,GBP,hisse,Perakende,FTSE100,Europe/London
