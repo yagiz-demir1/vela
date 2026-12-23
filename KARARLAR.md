@@ -457,6 +457,13 @@ Yağız 23.12 ("1. ve 2. olsun ve geliştirmeler"): 22.12 kaynak araştırmasın
 - Kayıtlı adaylar yeniden hesaplanmaz: şans testi nakit faizini beceri saymadığı için p-değeri neredeyse değişmez (ölçüldü). Eski ve yeni oturumun yıllık getirisi yan yana konurken yarım puana kadar fark bundandır.
 - Eski adayın şans testi o günkü nakit hesabıyla yapılır (`history=False`): eğride olmayan faiz çıkarılsaydı aday yanlışlıkla kötü ölçülürdü.
 
+## 23.12: Finansal borç kiralamayı içerir, FD/FAVÖK ve Piotroski faaliyet kiralaması olmadan (G-1072)
+
+- **Neden içerir:** UFRS'de (Avrupa) ve Yahoo'nun borç rakamında kiralama borçtur; SEC kaydında yoktu. Aynı puanda Microsoft'un borç/özkaynağı 0,13, Yahoo tanımıyla 0,33'tü.
+- **FD/FAVÖK neden ayrı:** ABD muhasebesinde faaliyet kirası FAVÖK'ten düşülür. Borca da katılırsa kira iki kez sayılır, ABD şirketleri pahalı görünür.
+- **Piotroski neden ayrı:** faaliyet kiralaması ABD bilançosuna 2019'da girdi; borç bir yılda artmış görünürdü.
+- Sadece kiralaması bilinen şirkette borç boş kalır: asıl borç başka bir etikette olabilir. Borç/özkaynakta 2019'da ABD'de bir basamak vardır (Avrupa'da da, UFRS 16).
+
 ## 23.12: Açığa satışta satılan adet sabittir (G-1070)
 
 - **Eskisi:** motor açık pozisyonu her gün sermayenin %100'üne maliyetsiz geri ayarlıyordu. Sonuç, programın kendi işlem listesiyle ve backtesting.py/vectorbt ile tutmuyordu; çoğu sembolde zarar olduğundan büyük görünüyordu.

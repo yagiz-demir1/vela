@@ -37,6 +37,7 @@ from typing import Any, Callable
 import numpy as np
 import pandas as pd
 
+from vela.data.rates import currency_of
 from vela.data import fundamentals, money_month, share_counts
 from vela.data.atomic import atomic_write_text
 from vela.data.filenames import safe_stem
@@ -64,6 +65,7 @@ ROWS = {
 FLOWS = ("revenue", "net_income", "ebitda", "gross_profit", "free_cash_flow", "operating_income", "operating_cash_flow")
 BALANCES = ("equity", "total_debt", "cash", "shares", "total_assets", "current_assets", "current_liabilities",
             "total_liabilities", "retained_earnings")
+# SEC kayıtlarında ayrıca `operating_lease`: `total_debt`in içindeki faaliyet kiralaması (G-1072, `_financial_debt`).
 # Kalem listesi değişince sürüm artar: eski önbellek yeni kalemler için baştan (uzun geçmişle) indirilir.
 # 4 (G-950): THYAO gibi şirketlerin yanlış büyütülmüş yıllıkları düzeltildi; eski kayıtlar yeniden indirilir.
 # 5 (G-951): çeyrekler aynı ayın parasıyla çıkarılır, kayda rakamların para ayı (`money`) yazılır.
@@ -236,7 +238,7 @@ def merge_records(old: list[dict], new: list[dict]) -> list[dict]:
                 values = _in_money(record, months.get("flow") or own, months.get("balance") or own)
             filled = {k for k, v in values.items() if v is not None and kept["values"].get(k) is None}
             kept["values"] = {k: (kept["values"].get(k) if kept["values"].get(k) is not None else v)
-                              for k, v in values.items()}
+                              for k, v in {**kept["values"], **values}.items()}
             if unsplit := kept.get("unsplit"):
                 kept["unsplit"] = {k: v for k, v in unsplit.items() if k not in filled}
             days = {k: (record.get("late") or {}).get(k, record["available"]) for k in filled}  # G-943
@@ -522,6 +524,16 @@ def _newest_value(newest_first: list[dict], key: str) -> float | None:
     return None
 
 
+def _financial_debt(newest_first: list[dict]) -> float | None:
+    """Borç − içindeki faaliyet kiralaması (ikisi aynı dönemden). FD/FAVÖK'te kullanılır: ABD muhasebesinde kira FAVÖK'ten
+    düşülmüştür, borca da katılırsa iki kez sayılır. Piotroski'de de: kiralama bilançoya 2019'da girdi, borç artmış
+    görünürdü. Kalemi olmayan kaynakta borcun kendisi."""
+    for record in newest_first:
+        if (debt := record["values"].get("total_debt")) is not None:
+            return debt - (record["values"].get("operating_lease") or 0.0)
+    return None
+
+
 def state_at(records: list[dict], day: date, real_growth: bool = True) -> dict[str, Any] | None:
     """`day` günü bilinen (açıklanma günü ≤ day) dönemlerden akım (TTM), bilanço ve büyüme değerleri.
 
@@ -543,11 +555,13 @@ def state_at(records: list[dict], day: date, real_growth: bool = True) -> dict[s
     # Bilanço: her kalem, onu taşıyan en yeni dönemden (ör. gelir tablosu bilançodan bir çeyrek yeni olabilir).
     newest_first = sorted(known, key=lambda r: (r["end"], r["kind"] == "Q"), reverse=True)
     balance = {key: _newest_value(newest_first, key) for key in (*BALANCES, share_counts.LEVEL)}
+    balance["financial_debt"] = _financial_debt(newest_first)
     shares_record = next((r for r in newest_first if r["values"].get("shares") is not None), newest_first[0])
     # Bir yıl önceki bilanço (G-372): akım döneminin sonundan 4 çeyrek önce ya da daha eski en yeni değer
     before = [r for r in newest_first
               if flow_end is not None and _quarter_number(r["end"]) <= _quarter_number(flow_end) - 4]
     balance_before = {key: _newest_value(before, key) for key in (*BALANCES, share_counts.LEVEL)}
+    balance_before["financial_debt"] = _financial_debt(before)
     return {
         "flows": flows or {key: None for key in FLOWS}, "flow_end": flow_end,
         "balance": balance, "balance_end": shares_record["end"],
@@ -574,21 +588,21 @@ def gross_to_assets(gross, revenue, assets) -> float:
 def piotroski(flows: dict, balance: dict, before: dict, debt_unknown: bool = False) -> float:
     """Piotroski F (0–9): kârlılık 4, borçluluk/likidite 3, verimlilik 2 ölçüt; her biri 1 puan. Bir yıl önceki
     dönemle karşılaştırılır. Kalemlerden biri eksikse (banka, sigorta, kısa geçmiş) boş. Uzun vadeli borç yerine toplam
-    finansal borç / varlık kullanılır (iki kaynakta da aynı kalem). `debt_unknown`: borç kalemi kaynakta hiç yok
+    finansal borç / varlık kullanılır (faaliyet kiralaması hariç, `_financial_debt`). `debt_unknown`: borç kalemi kaynakta hiç yok
     (G-997); borç sıfır sayılmaz, puan boş kalır."""
     prev_flows, prev_balance = before.get("flows") or {}, dict(before.get("balance") or {})
     balance = dict(balance)
-    if balance.get("total_debt") is None and prev_balance.get("total_debt") is None and not debt_unknown:
+    if balance.get("financial_debt") is None and prev_balance.get("financial_debt") is None and not debt_unknown:
         # İki yılda da borç kalemi yok (11.12 gerçek veri: AAPL 2012, NVDA 2012 borçsuz): borç sıfır sayılır; borç
         # oranı düşmediği için o ölçüt puan almaz.
-        balance["total_debt"] = prev_balance["total_debt"] = 0.0
+        balance["financial_debt"] = prev_balance["financial_debt"] = 0.0
     for side in (balance, prev_balance):  # G-1062: piyasa değerine yetmeyen sayı yıllar arası karşılaştırmaya yeter
         if side.get("shares") is None:
             side["shares"] = side.get(share_counts.LEVEL)
     need = [flows.get(k) for k in ("net_income", "operating_cash_flow", "revenue", "gross_profit")]
-    need += [balance.get(k) for k in ("total_assets", "total_debt", "current_assets", "current_liabilities", "shares")]
+    need += [balance.get(k) for k in ("total_assets", "financial_debt", "current_assets", "current_liabilities", "shares")]
     need += [prev_flows.get(k) for k in ("net_income", "revenue", "gross_profit")]
-    need += [prev_balance.get(k) for k in ("total_assets", "total_debt", "current_assets", "current_liabilities",
+    need += [prev_balance.get(k) for k in ("total_assets", "financial_debt", "current_assets", "current_liabilities",
                                            "shares")]
     if any(v is None for v in need) or min(balance["total_assets"], prev_balance["total_assets"],
                                            balance["current_liabilities"], prev_balance["current_liabilities"],
@@ -601,7 +615,7 @@ def piotroski(flows: dict, balance: dict, before: dict, debt_unknown: bool = Fal
         flows["operating_cash_flow"] > 0,
         roa > proa,
         flows["operating_cash_flow"] > flows["net_income"],
-        balance["total_debt"] / ta < prev_balance["total_debt"] / pta,
+        balance["financial_debt"] / ta < prev_balance["financial_debt"] / pta,
         balance["current_assets"] / balance["current_liabilities"]
         > prev_balance["current_assets"] / prev_balance["current_liabilities"],
         not share_counts.diluted(balance["shares"], prev_balance["shares"], balance.get(share_counts.LEVEL),
@@ -698,7 +712,7 @@ def on_bars(records: list[dict], prices: pd.DataFrame, price_scale: float | None
         ni, revenue, ebitda = flows.get("net_income"), flows.get("revenue"), flows.get("ebitda")
         gross, fcf, growth = flows.get("gross_profit"), flows.get("free_cash_flow"), state["growth"]["net_income"]
         equity, debt, cash = balance.get("equity"), balance.get("total_debt"), balance.get("cash")
-        net_debt = (debt or 0.0) - (cash or 0.0) if debt is not None else math.nan
+        net_debt = balance["financial_debt"] - (cash or 0.0) if debt is not None else math.nan
         values = {
             "fk": mcap / ni if ni and ni > 0 else np.nan,
             "pddd": mcap / equity if equity and equity > 0 else np.nan,
@@ -758,11 +772,12 @@ def inputs_on_last_bar(records: list[dict], prices: pd.DataFrame, price_scale: f
         anchor = np.flatnonzero(days.to_numpy().astype("datetime64[D]") <= np.datetime64(state["balance_end"]))
         if len(anchor) and not math.isnan(raw[anchor[-1]]) and close[anchor[-1]] > 0:
             mcap = float(raw[anchor[-1]] * shares * close[-1] / close[anchor[-1]])
-    debt, cash = balance.get("total_debt"), balance.get("cash")
+    debt, plain_debt, cash = balance.get("total_debt"), balance["financial_debt"], balance.get("cash")
     return {
         "piyasa_degeri": mcap, "net_kar": shown.get("net_income"), "ozkaynak": balance.get("equity"),
-        "net_borc": (debt or 0.0) - (cash or 0.0) if debt is not None else None, "favok": flows.get("ebitda"),
-        "satis": shown.get("revenue"), "toplam_borc": debt, "onceki_satis": before.get("revenue"),
+        "net_borc": plain_debt - (cash or 0.0) if plain_debt is not None else None, "favok": flows.get("ebitda"),
+        "satis": shown.get("revenue"), "toplam_borc": plain_debt if ratio == "piotroski" else debt,
+        "onceki_satis": before.get("revenue"),
         "onceki_net_kar": before.get("net_income"), "toplam_varlik": balance.get("total_assets"),
         "brut_kar": flows.get("gross_profit"), "serbest_nakit": flows.get("free_cash_flow"),
         "kar_buyume": state["growth"]["net_income"], "donen_varlik": balance.get("current_assets"),
@@ -829,7 +844,10 @@ def run_with(need: bool, func: Callable, *args, **kwargs):
 def price_scale(symbol: str, currency: dict | None, catalog_currency: str | None) -> float | None:
     """Fiyat → tablo para birimi çarpanı: aynıysa 1, Londra peni/sterlin 0,01, farklıysa None (oran hesaplanmaz)."""
     currency = currency or {}
-    price = currency.get("price") or ("GBp" if symbol.upper().endswith(".L") else catalog_currency)
+    if catalog_currency is None:  # G-1068: CPG.L, IHG.L dolar, MTLN.L euro; para birimi verilmediyse listeden
+        catalog_currency = currency_of(symbol) if symbol.upper().endswith(".L") else None
+    pence = symbol.upper().endswith(".L") and catalog_currency == "GBP"
+    price = currency.get("price") or ("GBp" if pence else catalog_currency)
     financial = currency.get("financial") or catalog_currency
     if price in PENCE and financial == "GBP":
         return 0.01

@@ -261,6 +261,13 @@ def trigger_dates(
     return sorted(list(dict.fromkeys(triggered)))
 
 
+def new_dates(alarm: dict[str, Any], dates: list[str]) -> list[str]:
+    """Bu alarmın olayı zaten yazılmış günler çıkar (G-1066: eski sürüm bugünü gün ortasında yazmış olabilir)."""
+    text = describe(alarm)
+    written = {e["date"] for e in _read_store().get("events", []) if (e["alarm_id"], e["text"]) == (alarm["id"], text)}
+    return [day for day in dates if day not in written]
+
+
 @_locked
 def record_check(alarm_id: int, checked_date: str, triggers: list[str]) -> dict[str, Any]:
     """Alarm kontrolünü işler, varsa olayları ekler ve alarmı günceller."""
