@@ -43,6 +43,10 @@ FLOW_TAGS = {
     # G-946 yedekleri: ana etiketi olmayan ya da onu ancak sonraki yılın karşılaştırmasında veren şirketler için
     "net_income_all": ["ProfitLoss"],  # azınlık payı dahil
     "net_income_minority": ["NetIncomeLossAttributableToNoncontrollingInterest"],
+    # G-1094: gelir tablosunda NetIncomeLoss vermeyen şirketler (TGT 2013–2017, TMO 2014–2023, EW, PAYX, BKNG; 73
+    # şirkette 594 çeyrek). Ana ortaklığın kârından imtiyazlı pay temettüsü düşülmüş tutardır; kendi etiketi aynı gün
+    # ya da daha önce verildiyse o kullanılır.
+    "net_income_common": ["NetIncomeLossAvailableToCommonStockholdersBasic"],
     "operating_income": ["OperatingIncomeLoss"],
     "dna": ["DepreciationDepletionAndAmortization", "DepreciationAndAmortization",
             "DepreciationAmortizationAndAccretionNet"],
@@ -107,8 +111,8 @@ COVER_DAYS = 120  # kapak sayfasındaki pay sayısı dönem sonundan en çok bu 
 
 BASIS = "sec_basvuru"
 # Kayıt kurma kuralı değişince artar: eski kuralla yazılmış SEC kayıtları yeniden indirilir (2: G-943, 3: G-946,
-# 4: G-947, 5: G-949, 6: G-1072, 7: G-1073). BIST etkilenmez.
-RECORDS_VERSION = 7
+# 4: G-947, 5: G-949, 6: G-1072, 7: G-1073, 8: G-1094). BIST etkilenmez.
+RECORDS_VERSION = 8
 
 SMALL_MINORITY = 0.01  # azınlık payı özkaynağın en çok bu kadarıysa toplam kâr ana ortaklığın kârı sayılır (G-949)
 
@@ -270,6 +274,18 @@ def _less_minority(own: Item | None, total: Item | None, minority: Item | None, 
     return parent
 
 
+COMMON_SAME = 0.005  # iki etiket bu kadar yakınsa aynı tutardır (imtiyazlı pay temettüsü yok)
+
+
+def _own_or_common(own: Item | None, common: Item | None) -> Item | None:
+    """Net kâr: kendi etiketi; yoksa adi pay sahiplerine düşen kâr (G-1094). İkisi de varsa ve aynı tutarsa önce
+    bilinen gün geçerlidir; farklıysa (imtiyazlı pay temettüsü) kendi etiketi, kendi gününde."""
+    if own is None or common is None:
+        return own or common
+    same = abs(own[0] - common[0]) <= COMMON_SAME * abs(own[0])
+    return (own[0], min(own[1], common[1])) if same else own
+
+
 def records(company: dict) -> list[dict]:
     """companyfacts cevabı → dönem kayıtları ({"end", "kind", "available", "basis", "values"[, "late"]}).
     `late`: dönemden sonra bilinen kalemler → bilindikleri gün (G-943). `unsplit`: azınlık payı ayrılamadığı için boş
@@ -301,12 +317,14 @@ def records(company: dict) -> list[dict]:
                 small.discard(end)
     out = []
     for kind, series in by_kind.items():
-        ends = sorted(set(series["revenue"]) | set(series["net_income"]) | set(series["net_income_all"]))
+        ends = sorted(set(series["revenue"]) | set(series["net_income"]) | set(series["net_income_all"])
+                      | set(series["net_income_common"]))
         for end in ends:
             flow = {key: series[key].get(end) for key in FLOW_TAGS}
             items: dict[str, Item | None] = {"revenue": flow["revenue"], "net_income": _less_minority(
                 flow["net_income"], flow["net_income_all"], flow["net_income_minority"],
                 end in minority_ends - small)}
+            items["net_income"] = _own_or_common(items["net_income"], flow["net_income_common"])
             dna = flow["dna"] or _combine(lambda a, b: a + b, flow["depreciation"], flow["amortization"])
             items["ebitda"] = _combine(lambda a, b: a + b, flow["operating_income"], dna)
             for key in ("equity", "cash", "total_assets", "current_assets", "current_liabilities",

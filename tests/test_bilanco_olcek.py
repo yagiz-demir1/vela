@@ -183,3 +183,43 @@ def test_quarters_in_millions_and_the_last_quarter_derived_from_them():  # LUV 2
     got = statement_scale.repair(years + quarters)
     assert values(got, "2011-06-30")["revenue"] == 4.0e9 and values(got, "2011-06-30")["total_assets"] == 1.8e10
     assert values(got, "2011-12-31")["revenue"] == 4.0e9 and values(got, "2011-12-31")["net_income"] == 1.0e8
+
+
+# ---------- G-1099: yalnız özkaynağı yanlış dönemler (4. tur yeniden kontrolü) ----------
+
+def _quarter(end, assets, equity, debts, revenue=1e9):
+    return {"end": end, "kind": "Q", "available": end, "basis": "sec_basvuru",
+            "values": {"total_assets": assets, "equity": equity, "total_liabilities": debts, "revenue": revenue}}
+
+
+def test_equity_alone_in_the_wrong_unit_is_emptied():
+    """VST 2018-03-31: özkaynak 4 milyon dolar yazılmış, varlık − borç 6 milyar dolar."""
+    rows = [_quarter("2017-09-30", 15.0e9, 6.9e9, 8.1e9), _quarter("2017-12-31", 14.6e9, 6.3e9, 8.3e9),
+            _quarter("2018-03-31", 14.8e9, 4.0e6, 8.7e9), _quarter("2018-06-30", 26.5e9, 8.4e9, 18.1e9),
+            _quarter("2018-09-30", 25.9e9, 8.4e9, 17.5e9)]
+    got = statement_scale.repair(rows)[2]["values"]
+    assert got["equity"] is None and got["total_assets"] == 14.8e9 and got["total_liabilities"] == 8.7e9
+
+
+def test_shell_record_between_two_real_quarters_is_emptied():
+    """MDT 2015-01-23: yeni kurulan Medtronic plc'nin kabuk bilançosu (özkaynak −37 milyon, ciro 0)."""
+    rows = [_quarter("2014-04-25", 37.9e9, 19.4e9, 18.5e9, 4.6e9), _quarter("2014-07-25", 38.0e9, 19.6e9, 18.4e9, 4.3e9),
+            _quarter("2015-01-23", None, -36954000.0, 37000000.0, 0.0), _quarter("2015-04-24", 106.7e9, 53.2e9, 53.5e9, 7.3e9),
+            _quarter("2015-07-31", 104.6e9, 52.8e9, 51.8e9, 7.3e9)]
+    got = statement_scale.repair(rows)[2]["values"]
+    assert (got["equity"], got["total_liabilities"], got["revenue"]) == (None, None, None)
+
+
+def test_equity_really_falling_towards_zero_is_kept():
+    """Geri alım yapan şirket: özkaynak küçülür ama varlık − borç de aynı şeyi söyler."""
+    rows = [_quarter("2017-09-30", 15.0e9, 6.0e9, 9.0e9), _quarter("2017-12-31", 15.0e9, 5.0e9, 10.0e9),
+            _quarter("2018-03-31", 15.0e9, 3.0e7, 14.97e9), _quarter("2018-06-30", 15.0e9, 4.0e9, 11.0e9),
+            _quarter("2018-09-30", 15.0e9, 5.0e9, 10.0e9)]
+    assert statement_scale.repair(rows) is rows
+
+
+def test_small_equity_without_assets_is_kept_when_liabilities_are_real():
+    rows = [_quarter("2017-09-30", 15.0e9, 6.0e9, 9.0e9), _quarter("2017-12-31", 15.0e9, 5.0e9, 10.0e9),
+            _quarter("2018-03-31", None, 3.0e7, 14.97e9), _quarter("2018-06-30", 15.0e9, 4.0e9, 11.0e9),
+            _quarter("2018-09-30", 15.0e9, 5.0e9, 10.0e9)]
+    assert statement_scale.repair(rows) is rows

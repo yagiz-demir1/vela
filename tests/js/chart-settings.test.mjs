@@ -56,6 +56,11 @@ test('requestCurrency: kendi parası ve döviz kuru çevrilmez', () => {
   assert.equal(requestCurrency({ currency: 'TRY' }, { currency: 'USD', asset_class: 'hisse' }), 'TRY');
 });
 
+test('requestCurrency: tahvil getirisi (yüzde) çevrilmez (G-1096)', () => {
+  assert.equal(requestCurrency({ currency: 'TRY' }, { symbol: '^TNX', currency: 'USD', asset_class: 'tahvil' }), '');
+});
+
+
 test('withChartColors: boş renk temanınkini korur, seçilen renk üstüne yazar', () => {
   const theme = { layout: { background: { type: 'solid', color: '#000' }, textColor: '#aaa' },
     grid: { vertLines: { color: '#111' }, horzLines: { color: '#111' } } };
