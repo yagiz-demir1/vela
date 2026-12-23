@@ -1302,8 +1302,7 @@
       <div id="hesap-giris-alani">
         <ul class="soluk-not hesap-bilgi">
           <li>Hesap isteğe bağlıdır; program hesapsız da aynı şekilde çalışır.</li>
-          <li>Giriş yapınca ayarların, izleme listelerin, çizimlerin, alarmların ve kendi göstergelerin bilgisayarların arasında eşitlenir.</li>
-          <li>Stratejilerin şimdilik eşitlenmez.</li>
+          <li>Giriş yapınca ayarların, izleme listelerin, çizimlerin, alarmların, kendi göstergelerin ve stratejilerin bilgisayarların arasında eşitlenir.</li>
           <li>Veri paketi ve haber arşivi de onaylı hesapla iner.</li>
         </ul>
         <ul id="hesap-uyelik-notu" class="soluk-not" hidden>
@@ -1322,15 +1321,15 @@
       </div>
       <div id="hesap-acik-alani" hidden>
         <p class="soluk-not">Giriş yapılan hesap: <strong id="hesap-kim" translate="no"></strong></p>
-        <p id="hesap-onay" class="nd-uyari" hidden><span>Hesabın onay bekliyor. Ayarların, listelerin, çizimlerin, alarmların ve göstergelerin şimdiden eşitlenir; veri paketi ve haber arşivi onaydan sonra iner. Onay için bu kodu programı sana veren kişiye gönder:</span> <strong id="hesap-kod" translate="no"></strong></p>
+        <p id="hesap-onay" class="nd-uyari" hidden><span>Hesabın onay bekliyor. Ayarların, listelerin, çizimlerin, alarmların, göstergelerin ve stratejilerin şimdiden eşitlenir; veri paketi ve haber arşivi onaydan sonra iner. Onay için bu kodu programı sana veren kişiye gönder:</span> <strong id="hesap-kod" translate="no"></strong></p>
         <div id="hesap-soru" hidden>
           <p class="nd-uyari">Hem bu bilgisayarda hem hesabında kayıtlı veri var. Hangisi kalsın? İki seçenekte de önce bu bilgisayardaki verinin yedeği alınır.</p>
           <p id="hesap-soru-baska" class="nd-uyari" hidden>Bu bilgisayardaki veri başka bir hesaba bağlıydı. Sana ait değilse "Hesaptakini al"ı seç.</p>
           <p id="hesap-soru-burada" class="soluk-not"></p>
           <p id="hesap-soru-hesapta" class="soluk-not"></p>
           <div class="ayar-dugmeler">
-            <button type="button" id="hesap-birlestir" class="dugme" title="İkisi de kalır; aynı ayar, liste, çizim ya da alarm iki yerde de varsa hesaptaki geçerli olur; farklı gösterge kodu sana sorulur">İkisini birleştir</button>
-            <button type="button" id="hesap-hesaptaki" class="dugme" title="Bu bilgisayardaki ayarların, listelerin, çizimlerin, alarmların ve göstergelerin yerine hesaptakiler gelir; göstergeler tek tek onayını bekler">Hesaptakini al</button>
+            <button type="button" id="hesap-birlestir" class="dugme" title="İkisi de kalır; aynı ayar, liste, çizim ya da alarm iki yerde de varsa hesaptaki geçerli olur; farklı gösterge ve strateji kodu sana sorulur">İkisini birleştir</button>
+            <button type="button" id="hesap-hesaptaki" class="dugme" title="Bu bilgisayardaki ayarların, listelerin, çizimlerin, alarmların, göstergelerin ve stratejilerin yerine hesaptakiler gelir; göstergeler ve stratejiler tek tek onayını bekler">Hesaptakini al</button>
           </div>
         </div>
         <div class="ayar-guncelleme">
@@ -1347,7 +1346,7 @@
           <button type="button" id="hesap-sil" class="dugme">Hesabımı sil…</button>
         </div>
         <div id="hesap-sil-onay" class="ayar-guncelleme" hidden>
-          <p class="nd-uyari">Hesabın ve buluttaki bütün verin kalıcı olarak silinir; geri alınamaz. Bu bilgisayardaki ayarların, listelerin, çizimlerin, alarmların ve göstergelerin kalır.</p>
+          <p class="nd-uyari">Hesabın ve buluttaki bütün verin kalıcı olarak silinir; geri alınamaz. Bu bilgisayardaki ayarların, listelerin, çizimlerin, alarmların, göstergelerin ve stratejilerin kalır.</p>
           <input id="hesap-sil-sifre" type="password" autocomplete="off" class="anahtar-kutusu" placeholder="Onay için şifren" aria-label="Onay için şifren">
           <div class="ayar-dugmeler">
             <button type="button" id="hesap-sil-evet" class="dugme tehlikeli">Evet, hesabımı sil</button>
@@ -1690,7 +1689,7 @@
 </div>
 
 <div id="gelen-kod-bildirimi" class="esitleme-bildirimi" role="status" hidden>
-  <span>Başka bilgisayarından gösterge geldi. Ayarlar → Hesap bölümünden ekleyebilirsin.</span>
+  <span>Başka bilgisayarından gösterge ya da strateji geldi. Ayarlar → Hesap bölümünden ekleyebilirsin.</span>
   <button type="button" id="gelen-kod-kapat" class="dugme">Tamam</button>
 </div>
 
