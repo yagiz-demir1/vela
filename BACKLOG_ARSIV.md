@@ -6762,6 +6762,19 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Örnek girdi → çıktı:** `g.tuketici_guveni_de() > 100` → "tuketici_guveni_de strateji testinde kullanılamaz: …".
 
+## [x] G-1036: "Kendi stratejini yaz"da Ayarlar menüsü ekrandan taşmaz
+
+**Hedef:** Geriye dönük test sayfasında hangi kaynak seçili olursa olsun Ayarlar menüsü bütünüyle ekranda açılır; "Varsayımlar" düğmesine ulaşılır.
+
+**Bitme şartı (test):**
+- 1024 ve 1400 piksel genişlikte üç kaynakta da menü ekranın içinde kalır ve "Varsayımlar" tıklanabilir
+
+**Dokunulacak dosyalar:** `src/vela/web/static/css/app.css`, `tests/tarayici/test_arastirma_kaynak.py`
+
+**Kapsam dışı:** Menünün içeriği ve öteki sayfalar.
+
+**Örnek girdi → çıktı:** 1024 piksel, "Kendi stratejini yaz": menünün sol kenarı önce −524, şimdi 0'ın sağında.
+
 ## [x] G-1035: Eski sürümden kalan DAX dosyası testi sessizce 2000'den başlatmaz
 
 **Hedef:** 2000 öncesi verisi olan endeksin (DAX, NASDAQ-100) kayıtlı dosyası o yılları taşımıyorsa, yeni yazılmış olsa bile hemen tazelenir; tazelenemezse ekranda söylenir.
