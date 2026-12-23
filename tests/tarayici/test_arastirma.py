@@ -196,6 +196,26 @@ def add_failed_candidate(route):
     route.fulfill(response=response, json=data)
 
 
+def mark_first_as_smoothed(route):
+    """G-1030: engelden önce eklenmiş, OECD güven serisi kullanan aday (yenisi testte hata verir)."""
+    response = route.fetch()
+    data = response.json()
+    if isinstance(data, dict) and data.get("candidates"):
+        data["candidates"][0].update(name="eski_guven", smoothed=["tuketici_guveni_de"], decision="geleceğe bakıyor")
+    route.fulfill(response=response, json=data)
+
+
+def test_old_candidate_with_a_smoothed_series_says_why_it_is_invalid(app):
+    app.page.route(re.compile(r"/api/research/\d+$"), mark_first_as_smoothed)
+    open_research(app)
+    run_research(app)
+    select_row(app, "eski_guven")
+    detail = app.page.inner_text("#aday-detay")
+    assert "tuketici_guveni_de serisinin geçmiş değerleri sonradan değişiyor" in detail
+    assert "Geleceğe bakma testi geçti" not in detail
+    assert app.page.is_disabled("#final-test-et")
+
+
 def table_order(app):
     return app.page.evaluate("""() => [...document.querySelectorAll('#aday-tablosu tbody tr')].map((row) =>
         row.dataset.aday ? `${row.dataset.aday}:${row.cells[1].innerText}` : `+${row.dataset.karsilastirma}`)""")
