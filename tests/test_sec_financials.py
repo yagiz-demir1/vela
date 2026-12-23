@@ -450,9 +450,37 @@ def test_lease_parts_are_summed_and_never_counted_twice():
     assert values["total_debt"] == 145 and values["operating_lease"] == 35
     inside = debt_company("2025-01-31", 2025, LongTermDebtAndCapitalLeaseObligations=100, FinanceLeaseLiability=10)
     assert by_end(sec.records(inside), "A")["2025-01-31"]["values"]["total_debt"] == 100  # etiket kiralamayı içeriyor
+    same = debt_company("2025-01-31", 2025, LongTermDebt=100, LongTermDebtAndCapitalLeaseObligations=100, FinanceLeaseLiability=10)
+    assert by_end(sec.records(same), "A")["2025-01-31"]["values"]["total_debt"] == 100
     only_lease = debt_company("2025-01-31", 2025, OperatingLeaseLiability=30)
     values = by_end(sec.records(only_lease), "A")["2025-01-31"]["values"]
     assert values["total_debt"] is None and values["operating_lease"] is None  # borç başka etikette olabilir
+
+
+def test_yearly_lease_is_carried_into_the_quarters():
+    """Kiralamayı (ya da kısa vadeli parçasını) sadece yıllık raporda veren şirkette borç her çeyrek inip çıkmaz."""
+    data = company()
+    gaap = data["facts"]["us-gaap"]
+    gaap["LongTermDebt"] = usd(*(fact(None, end, 100, filed) for end, filed in
+                                 (("2022-12-31", "2023-02-01"), ("2023-03-31", "2023-05-01"), ("2023-06-30", "2023-08-01"))))
+    gaap["FinanceLeaseLiability"] = usd(fact(None, "2022-12-31", 30, "2023-02-01", "10-K"))
+    gaap["OperatingLeaseLiabilityCurrent"] = usd(fact(None, "2022-12-31", 5, "2023-02-01", "10-K"))
+    gaap["OperatingLeaseLiabilityNoncurrent"] = usd(fact(None, "2022-12-31", 20, "2023-02-01", "10-K"),
+                                                    fact(None, "2023-06-30", 25, "2023-08-01"))
+    values = {end: row["values"] for end, row in by_end(sec.records(data)).items()}
+    short = {end: item[0] for end, item in sec._instants(sec._facts(data, sec.SHORT_DEBT_TAGS), sec.SHORT_DEBT_TAGS).items()}
+    q1, q2 = pd.Timestamp("2023-03-31").date(), pd.Timestamp("2023-06-30").date()
+    assert values["2023-03-31"]["total_debt"] == 155 + short.get(q1, 0) and values["2023-03-31"]["operating_lease"] == 25
+    assert values["2023-06-30"]["total_debt"] == 160 + short.get(q2, 0) and values["2023-06-30"]["operating_lease"] == 30
+
+
+def test_financials_tab_drops_the_old_definition_from_the_cache(tmp_path):
+    from vela.data import fundamentals
+
+    path = tmp_path / "MSFT_annual.json"
+    for version, fresh in ((sec.RECORDS_VERSION, True), (sec.RECORDS_VERSION - 1, False), (None, False)):
+        path.write_text(json.dumps({"source": "SEC", "growth": {}, "detail": {}, "sec_version": version}), encoding="utf-8")
+        assert fundamentals._cache_state(path, "MSFT", 7)[1] is fresh
 
 
 def test_lease_filed_later_is_not_seen_early():
@@ -492,8 +520,10 @@ def test_merging_with_yahoo_keeps_the_lease_item():
     assert pit.merge_records(ours, yahoo)[-1]["values"]["operating_lease"] == 100
 
 
-def test_financials_tab_uses_the_same_rule():
+def test_financials_tab_uses_the_same_rule(monkeypatch):
     from vela.data import fundamentals
+
+    monkeypatch.setattr(sec, "_CIK", {})
 
     flows, balances = {"ebitda": 200}, {"equity": 500, "total_debt": 390, "cash": 50}
     with_lease = fundamentals._table_ratios(flows, balances, 1000, 100)

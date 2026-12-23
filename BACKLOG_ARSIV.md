@@ -6878,9 +6878,9 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 - Microsoft'un 30.06.2025 borcu 10-K rakamlarıyla 112.184 milyon $ çıkar (önce 43.151)
 - Finansal kiralamayı zaten içeren etikette iki kez sayılmaz; sadece kiralaması bilinen şirkette borç boş kalır
 - FD/FAVÖK ve Piotroski faaliyet kiralaması olmadan hesaplanır, değişmez
-- Sonradan verilen kiralama rakamı önceden görünmez
+- Sonradan verilen kiralama rakamı önceden görünmez; sadece yıllık raporda verilen rakam çeyreklere taşınır
 
-**Dokunulacak dosyalar:** `src/vela/data/{sec_financials,fundamentals,fundamentals_pit}.py`, `tests/test_sec_financials.py`
+**Dokunulacak dosyalar:** `src/vela/data/{sec_financials,fundamentals,fundamentals_pit}.py`, `src/vela/web/static/js/financials-view.js`, çeviriler, `tests/test_sec_financials.py`
 
 **Kapsam dışı:** BIST kalemleri; puanın ağırlıkları.
 

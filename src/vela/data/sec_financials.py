@@ -83,6 +83,7 @@ SHORT_DEBT_TAGS = ["ShortTermBorrowings", "CommercialPaper"]
 # Kiralama yükümlülükleri (G-1072): UFRS'de (Avrupa, BIST) ve Yahoo'nun "Total Debt"ünde borcun içindedir; ABD'de de
 # katılmazsa borç/özkaynak ülkeler arasında karşılaştırılamaz. Finansal kiralama 2019'dan önce "Capital Lease" adıyla;
 # faaliyet kiralaması bilançoya 2019'da (ASC 842) girdi.
+# Her satır: [toplam], [uzun vadeli, kısa vadeli].
 FINANCE_LEASE_GROUPS = [
     ["FinanceLeaseLiability"],
     ["FinanceLeaseLiabilityNoncurrent", "FinanceLeaseLiabilityCurrent"],
@@ -93,6 +94,7 @@ OPERATING_LEASE_GROUPS = [
     ["OperatingLeaseLiability"],
     ["OperatingLeaseLiabilityNoncurrent", "OperatingLeaseLiabilityCurrent"],
 ]
+LEASE_CARRY_DAYS = 380  # kiralamayı sadece yıllık raporda veren şirkette çeyrekler son bilinen rakamı kullanır
 DEBT_TAGS = sorted({tag for groups in (LONG_DEBT_GROUPS, FINANCE_LEASE_GROUPS, OPERATING_LEASE_GROUPS)
                     for group in groups for tag in group} | set(SHORT_DEBT_TAGS))
 # Toplam yükümlülük etiketi ("Liabilities") çoğu şirkette yok: pasif toplamı − özkaynak (azınlık payı dahil) ile bulunur.
@@ -203,6 +205,22 @@ def _first(*items: Item | None) -> Item | None:
     return min((item for item in items if item), key=lambda item: item[1], default=None)
 
 
+def _lease(groups: list[list[str]], end: date, known: date, parts: dict[str, dict[date, Item]]) -> float:
+    """`known` günü bilinen kiralama yükümlülüğü: `end` dönemindeki rakam, yoksa en çok `LEASE_CARRY_DAYS` önceki son
+    rakam (yoksa borç her yıllık raporda artıp sonraki çeyrekte düşerdi). Parçalardan biri o dönemde yoksa o da öyle."""
+    def last(tag: str) -> tuple[date, float] | None:
+        days = [day for day, item in parts[tag].items()
+                if timedelta(0) <= end - day <= timedelta(days=LEASE_CARRY_DAYS) and item[1] <= known]
+        return (max(days), parts[tag][max(days)][0]) if days else None
+
+    best: tuple[date, float] | None = None
+    for group in groups:
+        found = [item for item in map(last, group) if item]
+        if found and (best is None or max(day for day, _ in found) > best[0]):
+            best = max(day for day, _ in found), sum(value for _, value in found)
+    return best[1] if best else 0.0
+
+
 def _debt(end: date, parts: dict[str, dict[date, Item]]) -> tuple[Item | None, Item | None]:
     """(borç, içindeki faaliyet kiralaması). Borç: uzun vadeli borç (ilk verilen etiket grubu; aynı günse sıradaki ilk)
     + o gün bilinen kısa vadeli borçlanma ve kiralama yükümlülükleri; kiralama dışında hiçbiri yoksa (None, None):
@@ -210,20 +228,19 @@ def _debt(end: date, parts: dict[str, dict[date, Item]]) -> tuple[Item | None, I
     def found(tags: list[str]) -> list[Item]:
         return [parts[tag][end] for tag in tags if end in parts[tag]]
 
-    def pick(groups: list[list[str]]) -> tuple[list[str], list[Item]]:
-        filled = [(group, items) for group in groups if (items := found(group))]
-        return min(filled, key=lambda pair: max(day for _, day in pair[1]), default=([], []))
-    (long_group, items), short = pick(LONG_DEBT_GROUPS), found(SHORT_DEBT_TAGS)
+    groups = [items for items in map(found, LONG_DEBT_GROUPS) if items]
+    items, short = min(groups, key=lambda group: max(day for _, day in group), default=[]), found(SHORT_DEBT_TAGS)
+    # Seçilen uzun vadeli borç, finansal kiralamayı içeren etiketle aynı tutardaysa kiralama zaten içindedir.
+    with_lease = found(DEBT_WITH_FINANCE_LEASE)
+    inside = bool(items and with_lease) and sum(v for v, _ in items) == sum(v for v, _ in with_lease)
     known = max((day for _, day in items), default=min((day for _, day in short), default=None))
     items = items + [item for item in short if item[1] <= known]
     if not items:
         return None, None
     known = max(day for _, day in items)
-    finance = [] if long_group is DEBT_WITH_FINANCE_LEASE else pick(FINANCE_LEASE_GROUPS)[1]
-    operating = [item for item in pick(OPERATING_LEASE_GROUPS)[1] if item[1] <= known]
-    items = items + [item for item in finance if item[1] <= known] + operating
-    lease = (sum(value for value, _ in operating), known) if operating else None
-    return (sum(value for value, _ in items), known), lease
+    finance = 0.0 if inside else _lease(FINANCE_LEASE_GROUPS, end, known, parts)
+    operating = _lease(OPERATING_LEASE_GROUPS, end, known, parts)
+    return (sum(value for value, _ in items) + finance + operating, known), (operating, known) if operating else None
 
 
 def _less_minority(own: Item | None, total: Item | None, minority: Item | None, has_minority: bool) -> Item | None:
