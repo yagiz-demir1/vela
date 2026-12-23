@@ -27,6 +27,7 @@ import re
 import threading
 from pathlib import Path
 from vela.data.atomic import atomic_write_text
+from vela.data.user_file import read_to_change, read_to_show
 from vela.data.deletions import update_deleted
 
 DEFAULT_PATH = Path("veri") / "cizimler.json"
@@ -52,14 +53,7 @@ def drawings_path() -> Path:
 
 
 def _read_all() -> dict[str, list[dict]]:
-    path = drawings_path()
-    if not path.exists():
-        return {}
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return {}
-    return data if isinstance(data, dict) else {}
+    return read_to_show(drawings_path()) or {}
 
 
 def _write_all(data: dict[str, list[dict]]) -> None:
@@ -159,7 +153,7 @@ def save_drawings(symbol: str, drawings: list) -> list[dict]:
     """
     clean = validate_drawings(drawings)
     with LOCK:
-        _store(symbol, clean)
+        _store(read_to_change(drawings_path()) or {}, symbol, clean)
     return clean
 
 
@@ -172,18 +166,18 @@ def change_drawings(symbol: str, changed: list, removed: list) -> list[dict]:
     new = {drawing["id"]: drawing for drawing in validate_drawings(changed)}
     gone = set(removed) - new.keys()
     with LOCK:
-        stored = _read_all().get(symbol)
+        data = read_to_change(drawings_path()) or {}
+        stored = data.get(symbol)
         old = [item for item in (stored if isinstance(stored, list) else [])
                if isinstance(item, dict) and item.get("id") not in gone]
         merged = [new.pop(item.get("id"), item) for item in old] + list(new.values())
         if len(merged) > MAX_DRAWINGS:
             raise ValueError(f"Bir sembolde en fazla {MAX_DRAWINGS} çizim olabilir.")
-        _store(symbol, merged)
+        _store(data, symbol, merged)
     return merged
 
 
-def _store(symbol: str, drawings: list[dict]) -> None:
-    data = _read_all()
+def _store(data: dict[str, list[dict]], symbol: str, drawings: list[dict]) -> None:
     if drawings:
         data[symbol] = drawings
         update_deleted("cizim", removed=[symbol])
