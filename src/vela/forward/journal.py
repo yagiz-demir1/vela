@@ -8,7 +8,8 @@ import numpy as np
 import pandas as pd
 
 from vela.engine.shorting import carried_weights, price_factors
-from vela.data.loader import load_prices
+from vela.data import market_close
+from vela.data.loader import load_prices, unfinished_days
 from vela.data.universe import all_tickers
 from vela.experiments.runner import code_version
 from vela.ui.params import build_strategy
@@ -31,7 +32,8 @@ FORWARD_SET = [
 
 
 def record_signals(
-    asof, journal_path="veri/ileri/gunluk.csv", source=None, cache_dir=None, entries=None, errors=None
+    asof, journal_path="veri/ileri/gunluk.csv", source=None, cache_dir=None, entries=None, errors=None,
+    now=None, load_until=None, loaded=None,
 ) -> int:
     """Her girdi için asof günündeki sinyali hesaplar ve günlüğe ekler.
 
@@ -43,6 +45,10 @@ def record_signals(
     düzeltilmiş fiyatlar temettü ve bölünmede geriye doğru yeniden ölçeklendiği için ardışık iki günün
     getirisi aynı indirmedeki iki kapanıştan hesaplanmalıdır (bkz. forward_equity).
     Bir girdi hata verirse atlanır; errors listesi verilmişse (ticker, strateji, hata metni) eklenir.
+
+    G-1069: piyasası `now` anında kapanmamış gün kaydedilmez (kapanış diye gün ortası fiyatı yazılıyordu); sonraki
+    çalışma kaydeder. `load_until`: fiyatların isteneceği son gün; `loaded`: bu çalışmada yüklenmiş fiyatlar (ya da hata),
+    `record_pending` her gün için aynı indirmeyi kullansın diye.
     """
     if entries is None:
         entries = FORWARD_SET
@@ -76,15 +82,15 @@ def record_signals(
 
         try:
             # Sinyal için asof tarihine kadarki veri yüklenir (end exclusive olduğu için +1 gün)
-            end_load = (asof_ts + pd.Timedelta(days=1)).strftime("%Y-%m-%d")
-            prices = load_prices(ticker, "2010-01-01", end_load, source=source, cache_dir=cache_dir)
+            end_load = (pd.Timestamp(load_until or asof_ts) + pd.Timedelta(days=1)).strftime("%Y-%m-%d")
+            prices = _prices_once(loaded, ticker, end_load, source, cache_dir, now)
 
             # Saat dilimi uyumu (prices.index aware ise asof_ts de aware olmalı)
             curr_asof = asof_ts
             if prices.index.tz is not None and curr_asof.tz is None:
                 curr_asof = curr_asof.tz_localize(prices.index.tz)
 
-            if curr_asof not in prices.index:
+            if curr_asof not in prices.index or asof_ts in unfinished_days(prices):
                 continue
 
             close_price = float(prices.at[curr_asof, "close"])
@@ -125,6 +131,54 @@ def record_signals(
     return len(new_rows)
 
 
+def _prices_once(loaded, ticker, end, source, cache_dir, now):
+    """Fiyatları yükler; `loaded` verilmişse aynı varlık bu çalışmada bir kez istenir (başarısız istek de yinelenmez)."""
+    if loaded is None:
+        return load_prices(ticker, "2010-01-01", end, source=source, cache_dir=cache_dir, now=now)
+    if ticker not in loaded:
+        try:
+            loaded[ticker] = load_prices(ticker, "2010-01-01", end, source=source, cache_dir=cache_dir, now=now)
+        except Exception as exc:
+            loaded[ticker] = exc
+    if isinstance(loaded[ticker], Exception):
+        raise loaded[ticker]
+    return loaded[ticker]
+
+
+CATCH_UP_DAYS = 7  # iş günü: iş geç başlarsa ya da bir piyasa o an açıksa eksik kalan günler sonraki çalışmada yazılır
+
+
+def record_pending(journal_path="veri/ileri/gunluk.csv", now=None, **options) -> int:
+    """Son `CATCH_UP_DAYS` iş gününün günlükte olmayan, kapanışı kesinleşmiş sinyallerini kaydeder (G-1069).
+
+    İş akışı çalıştığı anın UTC gününü kaydediyordu; GitHub işi gece yarısından sonra başlatınca henüz verisi olmayan
+    yeni günü arıyor ve hiçbir satır yazmıyordu. Geç yazılan günün sinyali yine sadece o güne kadarki fiyatlardan
+    hesaplanır; satırın `recorded_at` değeri gerçek kayıt anını gösterir."""
+    now = now or datetime.now(UTC)
+    today = pd.Timestamp(now.astimezone(UTC).date())
+    days = pd.bdate_range(end=today, periods=CATCH_UP_DAYS)
+    loaded: dict = {}
+    count = sum(record_signals(day, journal_path, now=now, load_until=today, loaded=loaded, **options) for day in days)
+    errors = options.get("errors")
+    if errors:  # aynı hata her gün için yinelenmesin
+        errors[:] = list(dict.fromkeys(errors))
+    return count
+
+
+def final_rows(journal: pd.DataFrame) -> pd.DataFrame:
+    """Kapanış kesinleşmeden yazılmış satırları hesaptan çıkarır (G-1069); dosyadaki satırlar silinmez.
+
+    Eski iş akışı gün içinde başladığında kapanış diye gün ortası fiyatı yazıyordu (850 satırın 570'i). Satırın
+    `recorded_at` anında o günün piyasası kapanmamışsa satır sayılmaz. `recorded_at` yoksa satır olduğu gibi kalır."""
+    if journal.empty or "recorded_at" not in journal.columns:
+        return journal
+    moments = pd.to_datetime(journal["recorded_at"], utc=True, errors="coerce")
+    days = journal["asof"].astype(str).str[:10]
+    early = [pd.notna(moment) and not market_close.is_final(ticker, day, moment.to_pydatetime())
+             for ticker, day, moment in zip(journal["ticker"], days, moments)]
+    return journal[~pd.Series(early, index=journal.index)]
+
+
 def forward_equity(journal_path) -> pd.DataFrame:
     """Günlükteki ardışık kayıtlardan gerçekleşen getirileri ve sermaye eğrisini hesaplar.
 
@@ -134,7 +188,7 @@ def forward_equity(journal_path) -> pd.DataFrame:
     if not jp.exists() or jp.stat().st_size == 0:
         return pd.DataFrame(columns=["asof", "ticker", "strategy", "params", "strat_equity", "bench_equity"])
 
-    df = pd.read_csv(journal_path, parse_dates=["asof"])
+    df = final_rows(pd.read_csv(journal_path, parse_dates=["asof"]))
     if df.empty:
         return pd.DataFrame(columns=["asof", "ticker", "strategy", "params", "strat_equity", "bench_equity"])
 
