@@ -20,7 +20,7 @@ from typing import Any
 from vela.strategies.sandbox import check_code
 from vela.data.atomic import atomic_write_text
 from vela.data.deletions import update_deleted
-from vela.ui import code_files
+from vela.ui import alarms, code_files
 from vela.ui.code_files import FILE_NAME as _FILE, MAX_CODE
 
 DEFAULT_DIR = Path("veri") / "stratejiler"
@@ -202,7 +202,10 @@ def read_synced() -> dict[str, Any] | None:
 
 
 def store_synced(records: dict[str, Any]) -> None:
-    code_files.write_folder(_folder(), records)
+    folder = _folder()
+    if arrived := records.keys() - (code_files.read_folder(folder) or {}).keys():
+        alarms.strategies_arrived(arrived)  # önce: alarm dosyası kilitliyse strateji de yazılmaz, onay beklemeye devam eder
+    code_files.write_folder(folder, records)
 
 
 def check_synced(file: str, value: Any) -> dict[str, Any]:

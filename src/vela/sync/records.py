@@ -81,10 +81,12 @@ class RemoteRecord:
 
 @dataclass(frozen=True)
 class Pending:
-    """`changes`: gönderilecekler; `too_large`: sınırı aşanlar; `lost`: silinmeden yok olanlar (buluttan geri istenir)."""
+    """`changes`: gönderilecekler; `too_large`: sınırı aşanlar; `unusable`: başka bilgisayarın
+    kabul etmeyeceği kod; `lost`: silinmeden yok olanlar (buluttan geri istenir)."""
 
     changes: list[Change]
     too_large: list[tuple[str, str]]
+    unusable: list[tuple[str, str]]
     lost: list[tuple[str, str]]
 
 
@@ -99,6 +101,16 @@ class _Store:
     # Programın kendiliğinden yaptığı değişikliği geri alır: yalnız o değiştiyse başka yerdeki silme geçerlidir.
     undo_automatic: Callable[[Any], Any] | None = None
     confirm: Callable[[Any], str] | None = None  # gelen kod onay bekler; işlev onay ekranındaki adı verir
+
+
+def _usable(store: _Store, key: str, value: Any) -> bool:
+    """Kod gönderilebilir mi: elle kopyalanmış, adsız ya da izin verilmeyen kodu öbür bilgisayar sessizce geri çevirirdi."""
+    if store.confirm:
+        try:
+            store.check(key, value)
+        except (ValueError, TypeError):
+            return False
+    return True
 
 
 def _read_json(path: Path) -> dict[str, Any] | None:
@@ -240,6 +252,7 @@ def local_counts() -> dict[str, int]:
 
 def clear_local() -> list[tuple[str, str]]:
     """Eşitlenebilir yerel kayıtları kaldırır (yerlerine hesaptakiler gelecek); silme sayılmaz. Önce yedek alınır.
+    Gönderilemeyen kod kalır: hesaptan geri gelemezdi.
     Dosyalardan biri bozuksa ValueError; hiçbiri değişmez. Döner: kaldırılan (tür, anahtar) kayıtları."""
     removed = []
     for store in STORES.values():
@@ -249,11 +262,12 @@ def clear_local() -> list[tuple[str, str]]:
         with store.lock:
             data = store.read()
             if data:
-                removed += [(kind, key) for key in data if store.synced(key)]
+                gone = {key for key, value in data.items() if store.synced(key) and _usable(store, key, value)}
+                removed += [(kind, key) for key in data if key in gone]
                 if store.clear:
                     store.clear()
                 else:
-                    store.write({key: value for key, value in data.items() if not store.synced(key)})
+                    store.write({key: value for key, value in data.items() if key not in gone})
     return removed
 
 
@@ -282,7 +296,7 @@ def _digest(value: Any) -> str:
 
 def pending_changes() -> Pending:
     """Son eşitlemeden beri bu bilgisayarda değişen kayıtlar."""
-    result = Pending([], [], [])
+    result = Pending([], [], [], [])
     with _LOCK:
         state = _read_state()
         waiting = {(row[0], row[1]) for row in state["bekleyen"]}
@@ -302,6 +316,8 @@ def pending_changes() -> Pending:
                     continue
                 if len(record_text(value).encode("utf-8", "surrogatepass")) > MAX_RECORD_BYTES:
                     result.too_large.append((kind, key))
+                elif not _usable(store, key, value):
+                    result.unusable.append((kind, key))
                 else:
                     result.changes.append(Change(kind, key, value, False, version))
             for key, (digest, version) in sorted(known.items()):

@@ -163,6 +163,7 @@ class Engine:
         """Bekleyen değişiklikleri gönderir. False: bulut bu arada değişmiş, önce yeniden alınmalı."""
         pending = records.pending_changes()
         result.reddedilen = [(kind, key, "kayitlar_deger") for kind, key in pending.too_large]
+        result.reddedilen += [(kind, key, "kod") for kind, key in pending.unusable]
         waiting = []
         for change in pending.changes:
             text = records.record_text(change.value)

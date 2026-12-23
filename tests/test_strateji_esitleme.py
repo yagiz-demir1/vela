@@ -1,5 +1,7 @@
 """Kayıtlı stratejilerin eşitlenmesi (G-982): gelen kod onay bekler; alarm ve takip onaysız kodu çalıştırmaz."""
 
+from datetime import date, timedelta
+
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
@@ -7,7 +9,7 @@ from gecici_postgres import server  # noqa: F401 (fixture)
 from test_esitleme_motoru import Computer, cloud  # noqa: F401 (cloud: fixture)
 
 from vela.sync.engine import Result
-from vela.sync.records import RemoteRecord, apply_remote, incoming, pending_changes
+from vela.sync.records import RemoteRecord, apply_remote, clear_local, incoming, pending_changes
 from vela.ui import alarms
 from vela.ui import saved_strategies as saved
 from vela.web.app import create_app
@@ -89,3 +91,27 @@ def test_formula_cards_are_not_synced_and_not_touched():
 def test_unacceptable_strategy_is_neither_written_nor_offered(text):
     apply_remote([RemoteRecord("strateji", "kirilim", {"kod": text}, False, 1)])
     assert codes() == {} and incoming() == []
+
+
+def test_alarm_does_not_ring_for_the_days_its_strategy_was_missing():
+    alarm = alarms.add_alarm({"symbol": "SAP.DE", "kind": "strateji", "strategy": "kirilim", "strategy_name": "Kırılım"})
+    alarms.record_check(alarm["id"], "2026-01-05", [])
+    saved.store_synced({"kirilim": {"kod": code()}})
+    assert alarms.list_alarms()[0]["last_checked"] == (date.today() - timedelta(days=1)).isoformat()
+
+
+def test_changed_code_keeps_the_days_the_alarm_has_not_checked_yet():
+    saved.save_strategy(code())
+    alarm = alarms.add_alarm({"symbol": "SAP.DE", "kind": "strateji", "strategy": "kirilim", "strategy_name": "Kırılım"})
+    alarms.record_check(alarm["id"], "2026-01-05", [])
+    saved.store_synced({"kirilim": {"kod": code(2)}})
+    assert alarms.list_alarms()[0]["last_checked"] == "2026-01-05"
+
+
+def test_code_other_computers_would_refuse_is_reported_and_kept():
+    saved.save_strategy(code())
+    (saved._folder() / "eski.py").write_text("def k(f, g, p):\n    return 1\n", encoding="utf-8")
+    pending = pending_changes()
+    assert [change.key for change in pending.changes] == ["kirilim"] and pending.unusable == [("strateji", "eski")]
+    assert clear_local() == [("strateji", "kirilim")]
+    assert list(codes()) == ["eski"]
