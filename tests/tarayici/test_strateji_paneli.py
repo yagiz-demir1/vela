@@ -44,6 +44,8 @@ def test_example_strategy_runs_and_shows_summary_results_and_trades(app):
     table = app.page.inner_text("#strateji-metrikler")
     for text in ("Strateji", "Al-tut", "Yıllık getiri", "Yıllık oynaklık", "İsabet oranı"):
         assert text in table
+    assert "En iyi 5 işlem olmadan getiri" in table  # G-1012
+    assert "işlem var: sonuç birkaç" in notes or "En iyi 5 işlem olmasaydı" in notes
     app.page.wait_for_selector("#sermaye-grafigi canvas")
 
     # 10.12 (Yağız): İşlemler ayrı sekme değil, Sonuç sekmesinin içinde
@@ -528,3 +530,23 @@ def test_late_final_look_answer_does_not_overwrite_the_newer_count(app):
         old.fulfill(json={"count": 3, "limit": 10})
     app.page.wait_for_timeout(200)
     assert "şimdiye kadar 12 kez" in app.page.inner_text("#final-bakis")
+
+
+def test_best_trades_note_says_what_the_result_depends_on(app):
+    """G-1012: az işlem, kazancın tamamı 5 işlemden, karşılaştırmayı geçmek 5 işleme bağlı, dayanıklı sonuç."""
+    app.open()
+    notes = app.page.evaluate("""async () => {
+        const { bestTradesNote } = await import('/static/js/best-trades.js');
+        const part = (total, trades = 40) => ({ count: 5, trades, total_return: total, annual_return: null });
+        return [bestTradesNote(part(null, 3), 0.5, 0.2), bestTradesNote(part(-0.1), 0.5, 0.2),
+                bestTradesNote(part(0.1), 0.5, 0.2), bestTradesNote(part(0.4), 0.5, 0.2),
+                bestTradesNote(part(null, 0), 0, 0.2), bestTradesNote(undefined, 0.5, 0.2)];
+    }""")
+    assert notes[4:] == [None, None]
+    assert [note["warning"] for note in notes[:4]] == [True, True, True, False]
+    assert "Sadece 3 işlem var" in notes[0]["text"]
+    assert "Kazancın tamamı bu 5 işlemden geliyor" in notes[1]["text"]
+    assert "Karşılaştırmayı (+%20,0) geçmesi bu 5 işleme bağlı" in notes[2]["text"]
+    assert notes[3]["text"] == ("En iyi 5 işlem olmasaydı toplam getiri +%40,0 olurdu (asıl sonuç +%50,0, işlem sayısı "
+                                "40).")
+    assert app.problems == []

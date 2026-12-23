@@ -397,3 +397,11 @@ Gözlemler:
 - İşlev sadece programın indirdiği dosyaları verir; dosya işlevden geçmez (ücretsiz planın trafiği dolmasın).
 - Kayıtlı anahtar varsa önce o kullanılır; GitHub onu kabul etmezse giriş yapılmış hesapla sürer. Ayarlar'daki anahtar kutusu da kalkacak (Yağız, 22.12), ama gerçek girişle veri indiği doğrulandıktan sonra: arada kimse verisiz kalmasın. Kayıtlı anahtar kutu kalkınca da okunur.
 - Hesabı olan herkes gizli fiyat paketini okur: yeni kayıtlar açılmadan önce veri lisansı yeniden değerlendirilmeli.
+
+## 23.12: Sonucun yanında güvenilirliği de yazar: gereken süre, ayarların ortalaması, en iyi 5 işlem (G-1010, G-1011, G-1012)
+
+Yağız 23.12 ("1. ve 2. olsun ve geliştirmeler"): 22.12 kaynak araştırmasının hesabı değiştirmeyen üç önerisi. Hiçbiri kararı ("final testine hazır" gibi) değiştirmez, sadece bilgi verir.
+
+- **Gereken süre:** "iyi strateji" bilgi oranı 1 olandır (al-tut'a yıllık farkı, farkın oynaklığı kadar); süre, karnenin kendi güven aralığıyla %80 olasılıkla "iyi" çıkacağı uzunluktur: (1,96 + 0,84)² = 7,8 yıl. Birlikte izlenen açık takip arttıkça karnedeki gibi (Bonferroni) uzar. Takibin o ana kadarki farkından süre hesaplanmadı: kısa kayıtta o fark gürültüdür. İleri test karnesi ekranı 12.12'de kaldırıldığı için sayı "Sanal portföyde takip" tablosundadır; `/api/karne` da taşır.
+- **Ortalama:** ayarların tek tek ölçülerinin ortalamasıdır, ayarları birlikte kullanan portföy değildir (onun Sharpe'ı daha yüksek çıkar ve beklenti olarak okunursa yanıltır). 3'ten az işlemli ve hatalı ayar girmez.
+- **En iyi 5 işlem:** portföye bileşik katkısı en yüksek 5 kârlı işlemin günleri nakde çevrilip aynı motor, maliyet ve faizle yeniden ölçülür. 5 ve daha az işlemde sayı yerine uyarı yazılır. Her strateji en iyi işlemleri çıkınca düşer: tek başına eleme ölçütü değildir, sadece kazancın kaç işleme dayandığını gösterir.

@@ -12,6 +12,7 @@ import pandas as pd
 from vela.engine.sessions import daily_result, spread_cash
 from vela.engine.portfolio import align_closes, equal_weight, run_portfolio
 from vela.metrics import equity_metrics, finite_or_none, hit_rate, trade_count
+from vela.metrics.trades import best_trades_report
 from vela.validation.walkforward import walk_forward_splits
 
 TRAIN_YEARS = 3
@@ -130,7 +131,8 @@ def evaluate_candidate(
     Döner: `metrics` (beş sermaye metriği ve `trades`), `benchmark`, `stats` (al-tut'a göre fazla günlük
     getirinin Sharpe'ı, çarpıklığı, basıklığı, gün sayısı), `windows` (3/1 yıl kayan pencerenin test yılları),
     `cost` (iki kat maliyette fark), `curves` (haftalık sermaye eğrileri; `cash_equity`:
-    boştaki paranınki, faiz varsa, G-885), `details` (G-770, `report_details`).
+    boştaki paranınki, faiz varsa, G-885), `details` (G-770, `report_details`), `without_best` (G-1012: en iyi 5 işlem
+    olmasaydı getiri).
     `steps` (G-970): günü iki adıma bölünmüş fiyatlar (`sessions.half_days`); verilirse `positions` bu adımlardadır,
     strateji adımlarda ölçülür ve günlüğe indirilir, al-tut günlük kapanışlarda kalır. `cost` ayrıca maliyetsiz
     getiriyi taşır (`free_return`).
@@ -139,10 +141,10 @@ def evaluate_candidate(
     traded = closes if steps is None else align_closes(steps)
     weights = portfolio_weights(traded, positions)
 
-    def strategy_run(cost) -> pd.DataFrame:
+    def strategy_run(cost, held: pd.DataFrame = weights) -> pd.DataFrame:
         if steps is None:
-            return run_portfolio(closes, weights, cost_bps=cost, cash_returns=cash_returns)
-        return daily_result(run_portfolio(traded, weights, cost_bps=cost,
+            return run_portfolio(closes, held, cost_bps=cost, cash_returns=cash_returns)
+        return daily_result(run_portfolio(traded, held, cost_bps=cost,
                                           cash_returns=spread_cash(cash_returns, traded.index)))
 
     sr_base = risk_free if risk_free is not None else cash_returns
@@ -196,8 +198,12 @@ def evaluate_candidate(
     if cash_returns is not None:  # ilk günün faizi motorda sayılmaz (işlem o günün kapanışında başlar)
         curves["cash_equity"] = weekly_points((1.0 + cash_returns).cumprod() / (1.0 + cash_returns.iloc[0]))
 
+    without_best = best_trades_report(traded, weights, lambda held: {
+        key: finite_or_none(value) for key, value in equity_metrics(strategy_run(cost_bps, held)["equity"]).items()})
+
     return {
         "metrics": metrics,
+        "without_best": without_best,
         "benchmark": bench,
         "stats": stats,
         "windows": windows,

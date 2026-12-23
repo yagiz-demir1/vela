@@ -3,7 +3,7 @@
 import numpy as np
 import pandas as pd
 import pytest
-from vela.metrics.trades import trade_count, hit_rate
+from vela.metrics.trades import trade_count, hit_rate, without_best_trades
 
 
 def test_trade_count_hand_calculated():
@@ -69,3 +69,35 @@ def test_hit_rate_all_profit():
     # 1. Giris 100, Cikis 110 (Kar)
     # 2. Giris 100, Cikis 110 (Kar)
     assert hit_rate(close, positions) == 1.0
+
+# --- G-1012: en iyi 5 işlem çıkarılınca ---------------------------------------------------------------------------------
+
+
+def test_without_best_trades_removes_only_the_most_profitable_spans():
+    # A: işlemler 1. (+%10), 2. (−%50), 3. (+%20). B: açığa satış, fiyat %50 düşer (+%50 × 0,5 ağırlık = +%25).
+    closes = pd.DataFrame({"A": [100, 110, 110, 55, 55, 66.0], "B": [100, 100, 50, 50, 50, 50.0]})
+    weights = pd.DataFrame({"A": [0.5, 0, 0.5, 0, 0.5, 0], "B": [0, -0.5, 0, 0, 0, 0.0]})
+    left, total = without_best_trades(closes, weights, 2)
+    assert total == 4
+    # Katkılar: A +0,05, −0,25, +0,10; B +0,25 → en iyi ikisi B'ninki ve A'nın üçüncüsü
+    assert left["A"].tolist() == [0.5, 0, 0.5, 0, 0, 0]
+    assert left["B"].tolist() == [0, 0, 0, 0, 0, 0]
+    assert weights["B"].tolist() == [0, -0.5, 0, 0, 0, 0]  # girdi değişmez
+
+
+def test_without_best_trades_keeps_losing_trades_and_follows_the_trade_definition():
+    # Büyüklük değişimi (0,5 → 1) aynı işlemdir, yön değişimi yeni işlemdir (trade_count ile aynı).
+    closes = pd.DataFrame({"A": [100, 110, 121, 133.1, 133.1]})
+    weights = pd.DataFrame({"A": [0.5, 1, -1, 0, 0.0]})
+    left, total = without_best_trades(closes, weights, 5)
+    assert total == trade_count(weights["A"]) == 2
+    assert left["A"].tolist() == [0, 0, -1, 0, 0]  # kaybettiren işlem "en iyi" sayılıp silinmez
+
+
+def test_without_best_trades_handles_missing_prices_and_no_trades():
+    closes = pd.DataFrame({"A": [np.nan, np.nan, 100, 120.0], "B": [10, 10, 10, 10.0]})
+    weights = pd.DataFrame({"A": [0, 0, 1, 0.0], "B": [0, 0, 0, 0.0]})
+    left, total = without_best_trades(closes, weights, 5)
+    assert total == 1 and (left == 0).all().all()
+    left, total = without_best_trades(closes, weights * 0, 5)
+    assert total == 0 and (left == 0).all().all()

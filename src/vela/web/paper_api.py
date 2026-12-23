@@ -1,6 +1,7 @@
 """Kağıt işlem API'si (07.12; kayıt ve hesap `vela.forward.paper`).
 
-- `GET /api/paper`: takipler ve günlükten özetleri (veri okumaz).
+- `GET /api/paper`: takipler ve günlükten özetleri (veri okumaz); `evidence`: sonucun kanıt sayılması için gereken
+  süre, açık takip sayısına göre (G-1010).
 - `POST /api/paper` `{"strategy": dosya, "symbol"?: str, "universe"?: liste adı, "discovery"?: bool}`: takip başlar
   (kod kopyalanır). `discovery`: kodun başındaki keşif listesiyle (G-807). Aynı strateji aynı listede açık takipteyse 409.
 - `POST /api/paper/check`: açık takiplerin kesinleşmiş yeni günleri kaydedilir. Ekran açılışta ve saatte bir çağırır.
@@ -19,6 +20,7 @@ from pydantic import BaseModel, Field
 import vela.ui.watchlists as watchlists
 from vela.web.candles import known_symbol
 from vela.forward import paper
+from vela.forward.scorecard import evidence
 from vela.strategies.sandbox import run_strategy_code_many
 from vela.ui import saved_strategies
 import vela.data.fundamentals_pit as fundamentals_pit
@@ -72,7 +74,8 @@ def register_paper_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             items = [_with_code_note(paper.summary(t)) for t in paper.list_trackings()]
         except ValueError as exc:  # bozuk takip dosyası
             raise HTTPException(500, f"Kağıt işlem kaydı okunamadı: {exc}") from None
-        return {"trackings": items, "notes": NOTES}
+        active = sum(1 for item in items if item["active"])
+        return {"trackings": items, "notes": NOTES, "evidence": evidence(active)}
 
     @app.post("/api/paper")
     def paper_add(request: Request, body: PaperSpec) -> dict:

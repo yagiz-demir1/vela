@@ -79,6 +79,9 @@ def test_single_test_matches_hand_computed_returns(client):
     assert first["giris_tarihi"] == first["cikis_tarihi"] and first["gun"] == 0
     assert first["giris_fiyati"] == pytest.approx(prices["open"][entry].iloc[0])
     assert len(data["equity"]) == len(data["benchmark_equity"]) == len(prices)
+    left = np.sort(growth)[:-5].prod() - 1  # G-1012: en kazançlı 5 gün nakitte
+    assert data["without_best"]["trades"] == data["metrics"]["trades"]
+    assert data["without_best"]["total_return"] == pytest.approx(left)
 
 
 def test_consecutive_days_are_separate_trades_in_monte_carlo(client):

@@ -15,6 +15,8 @@ Strateji satırının hesabı:
 - Günler bağımsız sayılır (günlük getirilerde kayda değer otokorelasyon yok varsayımı); yıllık değer günlük × 252.
 - İsabet: pozisyonda geçen günlerde (önceki günün pozisyonu ≠ 0) kazandıran gün oranı, Wilson aralığıyla (çok
   sembolde örnek sayısı pozisyonlu gün sayısı: aynı günün hareketleri bağımsız değil).
+- Gereken süre (G-1010, `evidence`): 3–6 ay beceriyi kanıtlamaz; iyi bir stratejinin %80 olasılıkla "iyi" çıkması
+  yaklaşık 8 yıl ister, satır arttıkça uzar.
 - Bilinen sınırlar: ilk günün giriş maliyeti toplam getiride var, günlük fark serisinde yok (ilk günün piyasa getirisi
   yok); kağıt takibi durdurulup açılırsa aradaki birkaç günlük hareket tek gün sayılır.
 """
@@ -39,6 +41,8 @@ MIN_DAYS = 63  # ≈ 3 ay iş günü: HEDEF.md Faz 6 "en az 3–6 ay"
 GOAL_DAYS = 126  # ≈ 6 ay
 ALPHA = 0.05
 YEAR = 252
+GOOD_RATIO = 1.0  # G-1010: "iyi strateji" = al-tut'a yıllık farkı, farkın yıllık oynaklığı kadar (bilgi oranı 1)
+POWER = 0.8  # gereken süre: iyi stratejinin bu olasılıkla "iyi" hükmü aldığı kayıt uzunluğu
 CHAIN_STATUSES = ("tutuyor", "zayif", "tutmuyor", "bekliyor", "hata")
 # Zincir karnesinin sonucu → karnedeki sütun ("erken": kayıttan sonra 30 olay birikmedi)
 CHAIN_COLUMN = {"tutuyor": "tutuyor", "zayif": "zayif", "tutmuyor": "tutmuyor", "erken": "bekliyor", "hata": "hata"}
@@ -96,9 +100,27 @@ def line_stats(daily: pd.DataFrame) -> dict[str, Any]:
     return result
 
 
+def _z(family: int) -> float:
+    """Aynı anda `family` satır değerlendirilirken güven aralığının genişliği (Bonferroni)."""
+    return NormalDist().inv_cdf(1 - ALPHA / (2 * max(1, family)))
+
+
+def evidence(family: int) -> dict[str, Any]:
+    """Sonucun kanıt sayılması için gereken süre (G-1010); `family`: birlikte değerlendirilen satır sayısı.
+
+    Günlük farkın ortalaması, `judge`'ın aralığıyla: bilgi oranı r olan stratejinin t yılda "iyi" çıkma olasılığı
+    Φ(r·√t − z). `needed_years`: bu olasılığın `POWER` olduğu süre; `chance_6m`: 6 ayda olasılık.
+    """
+    z = _z(family)
+    normal = NormalDist()
+    return {"good_ratio": GOOD_RATIO, "power": POWER, "family": max(1, family), "year_days": YEAR,
+            "needed_years": ((z + normal.inv_cdf(POWER)) / GOOD_RATIO) ** 2,
+            "chance_6m": normal.cdf(GOOD_RATIO * math.sqrt(GOAL_DAYS / YEAR) - z)}
+
+
 def judge(line: dict[str, Any], family: int) -> dict[str, Any]:
     """Satıra hüküm ve yıllık fark aralığı ekler. `family`: aynı anda hüküm alan satır sayısı (Bonferroni)."""
-    z = NormalDist().inv_cdf(1 - ALPHA / (2 * max(1, family)))
+    z = _z(family)
     mean, se = line.get("excess_mean"), line.get("excess_se")
     low = high = None
     if mean is not None and se is not None:
@@ -191,7 +213,8 @@ def scorecard(trackings: list[dict[str, Any]], paper_journal: pd.DataFrame, jour
     judged = [judge(line, family) for line in lines]
     clean = [{key: finite_or_none(value) if isinstance(value, float) else value for key, value in line.items()}
              for line in judged]
-    return {"lines": clean, "family": family, "min_days": MIN_DAYS, "goal_days": GOAL_DAYS, "notes": NOTES}
+    return {"lines": clean, "family": family, "min_days": MIN_DAYS, "goal_days": GOAL_DAYS, "notes": NOTES,
+            "evidence": evidence(family)}
 
 
 def chain_summary(rows: list[dict[str, Any]], alpha: float = ALPHA) -> dict[str, Any]:

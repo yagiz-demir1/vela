@@ -1,7 +1,9 @@
 """G-844 (Yağız 19.12 "o zaman grafik kısmındakini kaldıralım"): grafik altındaki Tarama sekmesinin sağlamlık haritası
 Parametre arama sonuçlarına taşındı; işlemi olmayan (ya da çok az olan) kombinasyon en iyi sayılmaz."""
 
-from vela.research.param_map import MIN_TRADES, mark_few_trades, param_map
+import pytest
+
+from vela.research.param_map import MIN_TRADES, average_settings, mark_few_trades, param_map
 
 
 def candidate(hizli, yavas, sharpe, trades=10, error=None):
@@ -53,3 +55,34 @@ def test_map_is_none_without_moving_params_or_working_combos():
     assert param_map([candidate(10, 50, 1.0)]) is None
     assert param_map([candidate(10, 50, 1.0, trades=0), candidate(20, 50, 1.0, trades=0)]) is None
     assert param_map([]) is None
+
+
+# --- G-1011: bütün ayarların ortalaması en iyi ayarın yanında ---------------------------------------------------------------
+
+
+def measured(value, sharpe, total, trades=10, benchmark=0.5):
+    return {"code_params": {"n": value}, "error": None,
+            "result": {"metrics": {"sharpe": sharpe, "total_return": total, "trades": trades},
+                       "benchmark": {"sharpe": 0.4, "total_return": benchmark}}}
+
+
+def test_average_of_all_settings_next_to_the_best():
+    result = average_settings([measured(10, 0.9, 1.0), measured(20, 0.3, 0.2), measured(30, 0.6, 0.6)])
+    assert result["count"] == 3 and result["skipped"] == 0
+    assert result["best"] == {"params": {"n": 10}, "sharpe": 0.9, "total_return": 1.0}
+    assert result["average"]["sharpe"] == pytest.approx(0.6) and result["average"]["total_return"] == pytest.approx(0.6)
+    assert result["beat"] == 2  # al-tut'u (0,5) geçen ayar
+    assert result["benchmark"] == {"sharpe": 0.4, "total_return": 0.5}
+
+
+def test_average_leaves_out_few_trade_and_broken_settings():
+    rows = [measured(10, 0.9, 1.0), measured(20, 0.3, 0.2), measured(30, 8.28, 0.3, trades=0),
+            {"code_params": {"n": 40}, "result": None, "error": "Hata"}, measured(50, None, None)]
+    result = average_settings(rows)
+    assert result["count"] == 2 and result["skipped"] == 3
+    assert result["best"]["params"] == {"n": 10} and result["average"]["sharpe"] == pytest.approx(0.6)
+
+
+def test_average_needs_at_least_two_working_settings():
+    assert average_settings([measured(10, 0.9, 1.0)]) is None
+    assert average_settings([]) is None

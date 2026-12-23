@@ -1,7 +1,12 @@
-"""İşlem sayısı ve isabet oranı metrikleri (G-017, G-044)."""
+"""İşlem sayısı, isabet oranı (G-017, G-044) ve en iyi işlemler çıkarılınca kalan pozisyonlar (G-1012)."""
+
+from typing import Callable
 
 import numpy as np
 import pandas as pd
+
+
+BEST_TRADES = 5
 
 
 def _signs(positions: pd.Series) -> np.ndarray:
@@ -64,3 +69,42 @@ def hit_rate(close: pd.Series, positions: pd.Series) -> float:
     # Her işlemin çarpanları sırayla çarpılır (np.multiply.reduceat soldan sağa çarpar).
     trade_returns = np.multiply.reduceat(factors[active], segment_starts) - 1.0
     return float(np.count_nonzero(trade_returns > 0) / len(trade_returns))
+
+
+def without_best_trades(closes: pd.DataFrame, weights: pd.DataFrame, count: int) -> tuple[pd.DataFrame, int]:
+    """En çok kazandıran `count` işlemin günleri nakde çevrilmiş ağırlıklar ve toplam işlem sayısı (G-1012).
+
+    İşlem `trade_count`'taki gibidir (varlık başına aynı işaretli kesintisiz ağırlıklar). Kazancı, portföye bileşik
+    katkısıdır: Σ log(1 + ağırlık · ertesi günün getirisi); maliyet ve nakit faizi sıralamaya girmez. Zarar eden işlem
+    çıkarılmaz.
+    """
+    held = weights.to_numpy(dtype=float)
+    prices = closes.to_numpy(dtype=float)
+    days, assets = held.shape
+    gains = np.zeros((days + 1, assets))  # son satır boş: varlıklar art arda dizilince işlemler birbirine karışmaz
+    gains[:-2] = np.log1p(held[:-1] * np.nan_to_num(prices[1:] / prices[:-1] - 1.0))
+    signs = np.vstack([np.sign(held), np.zeros((1, assets))]).ravel(order="F")
+    changes = np.flatnonzero(np.diff(signs, prepend=0.0))  # işaretin değiştiği günler: işlemin ilk günü ya da sonrası
+    starts = np.flatnonzero(signs[changes] != 0)
+    total = np.concatenate(([0.0], np.cumsum(gains.ravel(order="F"))))
+    first, end = changes[starts], changes[starts + 1]  # her işlemin bitişi vardır: son satırda işaret 0
+    gain = total[end] - total[first]
+    left = held.copy()
+    for trade in np.argsort(-gain, kind="stable")[:count]:
+        if gain[trade] > 0:
+            asset, day = divmod(int(first[trade]), days + 1)
+            left[day:day + int(end[trade] - first[trade]), asset] = 0.0
+    return pd.DataFrame(left, index=weights.index, columns=weights.columns), len(starts)
+
+
+def best_trades_report(closes: pd.DataFrame, weights: pd.DataFrame,
+                       measure: Callable[[pd.DataFrame], dict[str, float]]) -> dict:
+    """En iyi `BEST_TRADES` işlem olmasaydı getiri: `{count, trades, total_return, annual_return}`.
+
+    `measure(ağırlıklar)`: aynı motor, maliyet ve faizle sermaye ölçüleri. İşlem sayısı `BEST_TRADES`'i aşmıyorsa
+    getiriler None: geriye strateji kalmaz.
+    """
+    left, trades = without_best_trades(closes, weights, BEST_TRADES)
+    metrics = measure(left) if trades > BEST_TRADES else {}
+    return {"count": BEST_TRADES, "trades": trades, "total_return": metrics.get("total_return"),
+            "annual_return": metrics.get("annual_return")}

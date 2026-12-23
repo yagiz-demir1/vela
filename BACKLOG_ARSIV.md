@@ -6643,3 +6643,41 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Kapsam dışı:** Banka ve sigorta biçimleri; BIST 100 dışındaki katılım bankaları.
 
 **Örnek girdi → çıktı:** ALBRK 2025 yıllık: hata → net kâr 15,0 milyar TL, özkaynak 28,7 milyar TL.
+
+## [x] G-1010: Takibin yanında kanıt için gereken süre (Yağız 23.12)
+
+**Hedef:** Kullanıcı sanal portföydeki kısa sonucun ne zaman kanıt sayılacağını görsün.
+
+**Bitme şartı (test):**
+- Süre ve 6 aylık olasılık elle hesapla aynı (7,85 yıl, %10,5); birlikte izlenen takip arttıkça uzar
+- Yapay kayıtta karnenin hükmü bu olasılıklarla "iyi" çıkar
+- `/api/paper` ve `/api/karne` süreyi verir; takip tablosunda "Süre / gereken" sütunu ve açıklaması var
+
+**Dokunulacak dosyalar:** `src/vela/forward/scorecard.py`, `src/vela/web/paper_api.py`, `src/vela/web/static/js/research-saved.js`, `src/vela/web/static/index.html`, çeviriler, testler
+
+**Kapsam dışı:** Karne ekranını geri getirmek; hüküm kuralını değiştirmek.
+
+## [x] G-1011: Parametre aramada bütün ayarların ortalaması (Yağız 23.12)
+
+**Hedef:** En iyi ayarın yanında bütün ayarların ortalaması ve al-tut görünsün.
+
+**Bitme şartı (test):**
+- Ortalama, en iyi ve al-tut'u geçen ayar sayısı elle hesapla aynı; hatalı ve 3'ten az işlemli ayar girmez
+- Çok adaylı (kısaltılmış) oturumda da aynı sonuç gelir; sayfada üç satırlık tablo görünür
+
+**Dokunulacak dosyalar:** `src/vela/research/param_map.py`, `src/vela/web/research_api.py`, `src/vela/web/static/js/param-map.js`, `src/vela/web/static/js/param-search.js`, çeviriler, testler
+
+**Kapsam dışı:** Ayarları birlikte kullanan portföy; sıralamayı ya da kararı değiştirmek.
+
+## [x] G-1012: En iyi 5 işlem olmadan getiri (Yağız 23.12)
+
+**Hedef:** Sonucun birkaç işleme dayanıp dayanmadığı tek testte ve aday raporunda görünsün.
+
+**Bitme şartı (test):**
+- En çok kazandıran işlemler elle hesapla aynı seçilir; zarar eden işlem çıkarılmaz; açığa satış ve eksik fiyat çalışır
+- Tek testin sayısı, o günler nakde çevrilip motor yeniden çalıştırılınca aynı çıkar; gün içi stratejide de
+- 5 ve daha az işlemde sayı yerine uyarı
+
+**Dokunulacak dosyalar:** `src/vela/metrics/trades.py`, `src/vela/research/evaluate.py`, `src/vela/web/strategy_test_api.py`, `src/vela/web/static/js/best-trades.js`, `src/vela/web/static/js/strategy.js`, `src/vela/web/static/js/research-report.js`, çeviriler, testler
+
+**Kapsam dışı:** Portföy, toplu test ve faktör testi ekranları.

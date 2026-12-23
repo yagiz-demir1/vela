@@ -9,6 +9,7 @@ komşu olarak 0 sayılır. Neden: işlem yokken nakit faiz kazanınca (ya da tek
 çıkabiliyor (Yağız'ın ekranında 0 işlemle 8,28). Saf hesap: veri indirmez, kod çalıştırmaz.
 """
 
+from statistics import fmean
 from typing import Any
 
 from vela.validation.robustness import robustness_map
@@ -26,6 +27,38 @@ def mark_few_trades(candidates: list[dict]) -> None:
     for candidate in candidates:
         trades = _trades(candidate)
         candidate["few_trades"] = trades is not None and trades < MIN_TRADES
+
+
+def average_settings(candidates: list[dict]) -> dict[str, Any] | None:
+    """Bütün ayarların ortalaması, en iyi ayar ve al-tut yan yana (G-1011).
+
+    Neden: 22.12 ölçümünde (98 ayar, 5 piyasa) geçmişin sıralaması ertesi yılınkini neredeyse hiç öngörmedi (sıra
+    ilişkisi 0,08). En iyi ayarın ortalamayı aşan kısmı büyük ölçüde seçimden gelir. Ortalama tek tek ayarların
+    ölçülerinin ortalamasıdır; ayarları birlikte kullanan bir portföyün sonucu değildir.
+
+    `count`: ortalamaya giren ayar; `skipped`: hata veren, ölçülemeyen ya da `MIN_TRADES`'ten az işlemli ayar; `beat`:
+    al-tut'tan çok kazandıran ayar sayısı. Ortalamaya giren ayar 2'den azsa None.
+    """
+    rows = []
+    for candidate in candidates:
+        metrics = (candidate.get("result") or {}).get("metrics", {})
+        if (_trades(candidate) or 0) >= MIN_TRADES and None not in (metrics.get("sharpe"), metrics.get("total_return")):
+            rows.append(candidate)
+    if len(rows) < 2:
+        return None
+
+    def measures(source: dict) -> dict:
+        return {key: source.get(key) for key in ("sharpe", "total_return")}
+
+    values = [measures(row["result"]["metrics"]) for row in rows]
+    best = max(rows, key=lambda row: row["result"]["metrics"]["sharpe"])
+    benchmark = measures(rows[0]["result"]["benchmark"])  # al-tut ayara bağlı değildir
+    hold = benchmark["total_return"]
+    return {"count": len(rows), "skipped": len(candidates) - len(rows),
+            "best": {"params": best["code_params"], **measures(best["result"]["metrics"])},
+            "average": {key: fmean(value[key] for value in values) for key in ("sharpe", "total_return")},
+            "beat": None if hold is None else sum(value["total_return"] > hold for value in values),
+            "benchmark": benchmark}
 
 
 def param_map(candidates: list[dict]) -> dict[str, Any] | None:

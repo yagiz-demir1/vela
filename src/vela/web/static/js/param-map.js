@@ -3,7 +3,7 @@
 // için Sharpe tablosu, en iyi kombinasyon (çerçeve), sağlam bölgenin ortası (◆) ve skor. 3'ten az işlemli kombinasyon
 // en iyi sayılmaz; hücresinde "işlem yok" yazar.
 
-import { decimal } from './format.js';
+import { decimal, percent } from './format.js';
 import { element } from './dom.js';
 
 /** Hücrenin seviyesi; en iyinin Sharpe'ını koruma oranı, skorla aynı eşikler (0,7 / 0,4). */
@@ -96,4 +96,34 @@ export function renderParamMap(box, robust) {
   }
   box.replaceChildren(title, holder, legend, ...notes);
   box.hidden = false;
+}
+
+/** G-1011: en iyi ayar, bütün ayarların ortalaması ve al-tut yan yana; ölçülen ayar 2'den azsa kutu gizli. */
+export function renderAverage(box, summary) {
+  box.hidden = !summary;
+  if (!summary) {
+    box.replaceChildren();
+    return;
+  }
+  const table = element('table', 'veri-tablosu');
+  const head = element('thead');
+  const headRow = element('tr');
+  headRow.append(...['', 'Sharpe', 'Toplam getiri'].map((text) => element('th', '', text)));
+  head.append(headRow);
+  const body = element('tbody');
+  for (const [label, row] of [['En iyi ayar', summary.best], ['Bütün ayarların ortalaması', summary.average], ['Al-tut', summary.benchmark]]) {
+    const tr = element('tr');
+    tr.append(element('td', '', label), element('td', '', decimal(row.sharpe)), element('td', '', percent(row.total_return, true)));
+    body.append(tr);
+  }
+  table.append(head, body);
+  const lines = [element('p', 'harita-aciklama', 'Gelecek için beklentiyi en iyi ayara değil ortalamaya göre kur: geçmişin en iyi '
+    + 'ayarı sonraki yılın en iyisini neredeyse hiç göstermiyor (22.12 ölçümü, 5 piyasa: sıra ilişkisi 0,08).')];
+  if (summary.beat !== null) {
+    lines.push(element('p', 'harita-aciklama', `Al-tut'tan çok kazandıran ayar: ${summary.beat} / ${summary.count}`));
+  }
+  if (summary.skipped) {
+    lines.push(element('p', 'harita-aciklama', `Ortalamaya girmeyen ayar: ${summary.skipped} (hata ya da 3'ten az işlem)`));
+  }
+  box.replaceChildren(element('div', 'harita-baslik', 'En iyi ayar ve ortalama'), table, ...lines);
 }
