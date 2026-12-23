@@ -181,6 +181,7 @@ function render() {
   $('rehber-baslik').textContent = step.title;
   // Her satır ayrı öğe: çeviri (i18n.js) satır satır çalışır, numaralı adımlar alt alta durur.
   $('rehber-metin').replaceChildren(...step.text.map((line) => element('span', 'rehber-satir', line)));
+  $('rehber-metin').scrollTop = 0; // uzun metin kaydırılmışsa yeni kart baştan okunur
   $('rehber-geri').disabled = index === 0;
   $('rehber-ileri').textContent = index === list.length - 1 ? 'Bitir' : 'İleri ›';
   place(targets);
