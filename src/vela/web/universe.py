@@ -22,6 +22,7 @@ from vela.data import yahoo_errors
 from vela.data import membership
 from vela.data.history import shared_history
 from vela.data.symbols import get_symbol
+from vela.data.turn import taking_turns
 from vela.research.evaluate import Member
 from vela.validation.holdout import holdout_start
 from vela.web.assumptions import native_currency
@@ -140,7 +141,8 @@ def load_development(read: Callable[[str], pd.DataFrame], symbols: list[str],
         prefetch(list(symbols))
     if workers > 1:
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            results = list(pool.map(lambda symbol: read_frame(read, symbol), symbols))
+            # G-1082: işçiler hesabı sırayla yapar (aynı anda pandas işi birbirini bekletir), kaynağı birlikte bekler
+            results = list(pool.map(taking_turns(lambda symbol: read_frame(read, symbol)), symbols))
     else:
         results = [read_frame(read, symbol) for symbol in symbols]
     frames, failed, warnings = {}, {}, {}

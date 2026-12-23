@@ -49,6 +49,7 @@ from typing import Any
 from vela.data import fundamentals, fundamentals_pit, german_history
 from vela.data.atomic import atomic_write_text, atomic_write_with
 from vela.data.filenames import safe_stem
+from vela.data.turn import acquire_patiently, out_of_turn
 
 FILE = "bist-finansallar.json"
 MARKETS = ("bist", "abd", "diger")
@@ -246,7 +247,9 @@ def prepared(symbol: str, cache_dir: str | Path, *, get: Callable[[str, str], by
 
     cache_dir, now = Path(cache_dir), now or datetime.now()
     path, attempt = cache_dir / FILE, cache_dir / ATTEMPT_FILE
-    with _LOCK:
+    # G-1082: toplu okumada indirme (ağ) ve onu bekleyen kilit hesap sırasını tutmaz; yoksa bütün işçiler dururdu.
+    acquire_patiently(_LOCK)
+    try:
         if _older_than(path, timedelta(hours=PREPARED_HOURS), now) and \
                 _older_than(attempt, timedelta(minutes=RETRY_MINUTES), now):
             secret = secret or news_sync.token()
@@ -254,12 +257,16 @@ def prepared(symbol: str, cache_dir: str | Path, *, get: Callable[[str, str], by
                 cache_dir.mkdir(parents=True, exist_ok=True)
                 attempt.write_text(now.isoformat(timespec="seconds"), encoding="utf-8")
                 try:
-                    data = json.loads((get or news_sync.default_get)(PREPARED_URL, secret))
+                    with out_of_turn():
+                        raw = (get or news_sync.default_get)(PREPARED_URL, secret)
+                    data = json.loads(raw)
                     if isinstance(data.get("symbols"), dict):
                         atomic_write_text(path, json.dumps(data, ensure_ascii=False))
                 except Exception:  # noqa: BLE001 (ağ/biçim hatası: eski dosya ya da eski yol)
                     pass
         item = _prepared_symbols(path).get(symbol)
+    finally:
+        _LOCK.release()
     return item if isinstance(item, dict) and item.get("records") else None
 
 
