@@ -100,6 +100,17 @@ function render(data) {
     body.append(tr);
   }
   $('tarama-degerleme').hidden = false;
+  // G-1202: kısa karşılaştırma dönemi ekranda da yazar (ipucuna bakmadan görülsün)
+  const since = data.rows.flatMap((row) => Object.values(row.ratios)).map((item) => item.since).find(Boolean);
+  let period = $('tarama-degerleme').querySelector('.degerleme-donem');
+  if (!period) {
+    period = element('p', 'soluk-not degerleme-donem');
+    $('tarama-degerleme').append(period);
+  }
+  period.hidden = !since;
+  period.textContent = since
+    ? `Enflasyon muhasebesi yapan BIST şirketlerinde "Geçmişi" yalnız ${isoDay(since)} sonrasıyla karşılaştırır (yaklaşık 2,5 yıl); öncesi nominal olduğu için sayılmaz.`
+    : '';
   const failed = Object.keys(data.errors ?? {});
   const counts = data.rows.reduce((acc, row) => ({ ...acc, [row.verdict.key]: (acc[row.verdict.key] ?? 0) + 1 }), {});
   const note = failed.length ? ` · analiz edilemeyen: ${failed.join(', ')}` : '';
