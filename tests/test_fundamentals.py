@@ -88,7 +88,7 @@ def test_bist_ratios_come_from_the_lira_tables_not_from_yahoo(tmp_path):
     yahoo = fundamentals.get_financials("AAPL", source=FakeSource(info={**info, "financialCurrency": "USD"}), cache_dir=tmp_path)
     assert yahoo["stats"]["pb"] == 20.27  # kaynak Yahoo iken hazır oran kalır
     unknown = FakeSource(info={**info, "reportedCurrency": None, "priceToBook": 900.0}, source="İş Yatırım")
-    assert fundamentals.get_financials("X.IS", source=unknown, cache_dir=tmp_path)["stats"]["pb"] == pytest.approx(20.0)
+    assert fundamentals.get_financials("ASELS.IS", source=unknown, cache_dir=tmp_path)["stats"]["pb"] == pytest.approx(20.0)
     lira = FakeSource(info={**info, "reportedCurrency": "TRY"}, source="İş Yatırım")  # TL raporlayan: Yahoo'nun oranı doğru
     assert fundamentals.get_financials("GARAN.IS", source=lira, cache_dir=tmp_path)["stats"]["pb"] == 20.27
 
