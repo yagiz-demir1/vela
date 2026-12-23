@@ -16,7 +16,7 @@ def yumusak_rsi(f, g, p):
     return g.rsi(p.n).rolling(p.yumusatma).mean()
 `;
 
-const editor = { file: null };
+const editor = { file: null, code: '' }; // code: dosyadan okunan hâli
 
 function setStatus(text, kind) {
   setBoxStatus('gosterge-editor-durum', text, kind);
@@ -49,6 +49,7 @@ async function openSaved(file) {
   try {
     const item = await fetchCustomIndicator(file);
     $('gosterge-kodu').value = item.code;
+    editor.code = $('gosterge-kodu').value;
     showFile(file);
     setStatus('');
   } catch (error) {
@@ -94,6 +95,7 @@ async function save(button) {
       saved = await saveCustomIndicator(code, true);
     }
     showFile(saved.file);
+    editor.code = $('gosterge-kodu').value;
     await fillSaved(saved.file);
     await reloadIndicatorDefs();
     await addIndicator(`ozel:${saved.file}`);
@@ -113,6 +115,18 @@ async function remove(button) {
     setStatus('Silindi.', 'tamam');
   } catch (error) {
     setStatus(error.message, 'hata');
+  }
+}
+
+/** G-982: hesaptan gelen `files` değişti; editörde açık olan eski kod yenisinin üstüne yazılmasın. */
+export async function refreshEditor(files) {
+  await fillSaved(editor.file ?? '');
+  if (!files.includes(editor.file)) return;
+  if ($('gosterge-kodu').value === editor.code) {
+    const { file } = editor;
+    await openSaved([...$('gosterge-editor-kayitli').options].some((option) => option.value === file) ? file : '');
+  } else {
+    setStatus('Bu gösterge başka bilgisayarda değişti. Kaydedersen onun yerine buradaki kod geçer.', 'hata');
   }
 }
 

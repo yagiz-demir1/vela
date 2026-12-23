@@ -6,6 +6,8 @@
   sunucuya ulaşılamıyorsa ikisi de null.
 - `POST /api/hesap/esitle` `{gorulen}` · `POST /api/hesap/bagla` `{secim, kimlik, gorulen}` (G-981): bir eşitleme turu / ilk bağlama
   sorusunun cevabı; `vela.sync.service` durumunu döner.
+- `GET /api/hesap/gelen?tur=&anahtar=` → `{surum, kod, simdiki}` · `POST /api/hesap/gelen` `{tur, anahtar, surum, ekle, gorulen}` (G-982):
+  başka bilgisayardan gelen kod; `ekle` false ise geri çevrilir. Kod eklenmeden çalışmaz.
 """
 
 import threading
@@ -33,6 +35,13 @@ class SyncRequest(BaseModel):
 class LinkRequest(SyncRequest):
     secim: Literal["birlestir", "hesaptaki"]
     kimlik: str
+
+
+class CodeDecision(SyncRequest):
+    tur: str
+    anahtar: str
+    surum: int
+    ekle: bool
 
 
 def register_account_routes(app: FastAPI, *, check_own_page: Callable[[Request], None], results_db: str) -> None:
@@ -102,3 +111,16 @@ def register_account_routes(app: FastAPI, *, check_own_page: Callable[[Request],
     def link(body: LinkRequest, request: Request) -> dict:
         check_own_page(request)
         return service.link(body.secim, body.kimlik, body.gorulen)
+
+    @app.get("/api/hesap/gelen")
+    def incoming_code(tur: str, anahtar: str, request: Request) -> dict:
+        check_own_page(request)
+        found = service.code(tur, anahtar)
+        if found is None:
+            raise HTTPException(404, "Bu kod artık onay beklemiyor.")
+        return found
+
+    @app.post("/api/hesap/gelen")
+    def decide_code(body: CodeDecision, request: Request) -> dict:
+        check_own_page(request)
+        return service.decide(body.tur, body.anahtar, body.surum, body.ekle, body.gorulen)

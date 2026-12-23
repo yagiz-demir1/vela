@@ -7061,6 +7061,14 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Kapsam dışı:** Kendi göstergeler (2/3) ve stratejiler (3/3): gelen kod çalışmadan önce onay ister.
 
+## [x] G-982 (2/3): Kendi göstergeler hesapla eşitlenir (Yağız 20.12 hesap planı, 6. adım)
+
+**Hedef:** Girişli hesapta kendi göstergeler bütün bilgisayarlara gider. Gelen kod kullanıcı görüp eklemeden çalışmaz.
+
+**Bitme şartı (test):** `tests/test_gosterge_esitleme.py`, `tests/tarayici/test_hesap_esitleme.py::test_incoming_indicator_is_shown_and_runs_only_after_it_is_added`
+
+**Kapsam dışı:** Stratejiler (3/3); "hep kabul et" seçeneği.
+
 ## [x] G-1053: SEC başlık saatleri doğru olsun, eski kayıtlar dahil (Yağız 23.12)
 
 **Hedef:** SEC bildiriminin zamanı kaynağın verdiği UTC zamanıdır (New York saati sayılmaz); yanlış yazılmış satır yeniden okununca düzelir, bu bilgisayara da arşivden gelir.
