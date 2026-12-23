@@ -13,6 +13,7 @@ import pandas as pd
 from vela.data import market_close, pack_sync, yahoo_errors
 from vela.data.atomic import atomic_write_text
 from vela.data.filenames import safe_stem
+from vela.data.quality import without_stray_closes
 
 
 REQUIRED_COLUMNS = ["open", "high", "low", "close", "volume"]
@@ -79,18 +80,62 @@ def _fetch_yfinance(ticker: str, start: str, end: str) -> pd.DataFrame:
     return from_yahoo(df, splits)
 
 
-# Yahoo'da kodun ilk günleri başka şirketin ya da donuk fiyatı olan semboller (G-996, 22.12.2026'da 96 Alman hissesi
-# tarandı) → doğru verinin ilk günü. LIN.DE: öncesi Praxair'in bozuk serisi (2007'de günde %790 oynar, 2018-10-29'da
-# 75,96 → 146,85); eski Linde AG'nin fiyatı Yahoo'da yok. RRTL.DE: Frankfurt'a gelmeden önce 67,15'te donuk, sonra 54,00.
-FIRST_DAY = {"LIN.DE": pd.Timestamp("2018-10-29"), "RRTL.DE": pd.Timestamp("2013-04-30")}
+# Yahoo'da kodun ilk günleri başka şirketin, başka para biriminin ya da donuk fiyatı olan semboller → doğru verinin ilk
+# günü. G-996: LIN.DE öncesi Praxair'in bozuk serisi (2007'de günde %790 oynar); eski Linde AG'nin fiyatı Yahoo'da yok.
+# RRTL.DE Frankfurt'a gelmeden önce 67,15'te donuk. G-1067 (23.12.2026, bütün katalog): Japon hisselerinde bugünkü şirket
+# borsaya girmeden önceki eski seri (9201.T bir günde 1.915 kat); ABD'de ana listelemeden önce günlerin %60–95'i donuk.
+FIRST_DAY = {symbol: pd.Timestamp(day) for symbol, day in {
+    "LIN.DE": "2018-10-29", "RRTL.DE": "2013-04-30", "BC8.DE": "2000-03-30",
+    "9201.T": "2012-09-19", "8766.T": "2005-09-29", "3436.T": "2005-11-17", "7832.T": "2005-09-29",
+    "2269.T": "2009-04-01", "8309.T": "2001-01-04", "3382.T": "2005-09-01", "4188.T": "2005-10-03",
+    "BGEO.L": "2012-02-28", "BTRW.L": "2002-03-07", "SHEL.L": "2005-07-20", "EDV.L": "2021-06-14",
+    "FER": "2024-05-09", "FERG": "2021-03-08", "AMCR": "2019-06-11", "SW": "2024-07-08"}.items()}
+
+# G-1067: Yahoo'nun ayrılma, birleştirme ya da para birimi değişikliğini yanlış işlediği günler → o günün gerçek getirisi
+# (kapanış / önceki kapanış). Önceki fiyatlar buna göre ölçeklenir. Dağıtılan hissenin değeri bilinmeyen günlerde (DHR, JCI,
+# NC, XRX, EXPE, ITT, VTR, SVT.L, SMIN.L, UTDI.DE, BGEO.L, CPG.L, III.L) o günün endeks getirisi yazılır: hata %30–60'tan
+# birkaç puana iner, ama o tek gün gerçek ölçüm değildir. Ötekiler ham kapanıştan ya da
+# kesin birim/bölünme katından (DB1.DE 11.06.2007'de 1'e 2: Yahoo −%49 gösterir).
+STEP_RETURNS: dict[str, dict[str, float]] = {
+    "DHR": {"2016-07-05": 0.9932}, "JCI": {"2007-07-02": 1.0107}, "NC": {"2017-10-02": 1.0039},
+    "XRX": {"2017-01-03": 1.0085}, "EXPE": {"2011-12-21": 1.0019}, "ITT": {"2011-11-01": 0.9721},
+    "VTR": {"2015-08-18": 0.9974}, "SSP": {"2025-12-08": 1.0391},
+    "SVT.L": {"2006-10-09": 1.0049}, "SMIN.L": {"2007-06-18": 0.9957}, "CPG.L": {"2003-07-22": 1.0088},
+    "BGEO.L": {"2018-05-29": 0.9874},
+    "IHG.L": {"2005-06-27": 1.0029, "2005-06-28": 1.0115, "2016-05-05": 0.9978, "2016-05-09": 1.0067, "2016-05-10": 1.0167},
+    "PCT.L": {"2009-01-02": 1.0420, "2011-04-29": 1.0000, "2011-05-03": 1.0102, "2013-01-02": 1.0297},
+    "III.L": {"2009-01-02": 1.0288, "2009-05-28": 0.9935}, "DPLM.L": {"2000-04-18": 1.0840},
+    "DB1.DE": {"2001-06-01": 0.9895, "2007-06-11": 1.0120}, "AIXA.DE": {"2000-06-14": 1.0260},
+    "FRE.DE": {"2001-03-14": 0.9950, "2001-03-15": 0.9950, "2001-06-11": 1.0320}, "UTDI.DE": {"2001-09-25": 0.9927}}
+
+
+# `STEP_RETURNS` günlerinden bölünme ya da birim değişikliği olanlar: önceki hacim de çevrilir (fiyat × hacim korunur).
+# Kanıt: o günden sonra hacim yaklaşık aynı katla değişiyor. Ayrılma ve bedelli günlerinde hacim aynı kalır.
+VOLUME_TOO = {"PCT.L": {"2009-01-02", "2011-04-29", "2011-05-03", "2013-01-02"}, "DB1.DE": {"2007-06-11"},
+              "AIXA.DE": {"2000-06-14"}, "FRE.DE": {"2001-06-11"}}
 
 
 def own_days(ticker: str, df: pd.DataFrame) -> pd.DataFrame:
-    """Tablonun `FIRST_DAY`'den önceki günleri atılmış hâli; öteki sembollerde tablo aynen döner."""
+    """Tablonun `FIRST_DAY`'den önceki günleri atılmış, `STEP_RETURNS` günleri düzeltilmiş hâli; öteki sembollerde tablo
+    aynen döner. İki kez uygulamak bir şey değiştirmez."""
     first = FIRST_DAY.get(ticker)
-    if first is None or df.empty or df.index[0] >= first:
-        return df
-    return df[df.index >= first]
+    if first is not None and not df.empty and df.index[0] < first:
+        df = df[df.index >= first]
+    for day, move in STEP_RETURNS.get(ticker, {}).items():
+        close = df["close"].dropna()
+        at = close.index.searchsorted(pd.Timestamp(day))
+        if at == 0 or at == len(close) or close.index[at] != pd.Timestamp(day):
+            continue
+        factor = float(close.iloc[at]) / move / float(close.iloc[at - 1])
+        if abs(factor - 1) > 1e-3:
+            prices = ["open", "high", "low", "close"]
+            df = df.copy()
+            df[prices] = df[prices].astype(float)
+            df.loc[df.index < pd.Timestamp(day), prices] *= factor
+            if day in VOLUME_TOO.get(ticker, ()):
+                df["volume"] = df["volume"].astype(float)
+                df.loc[df.index < pd.Timestamp(day), "volume"] /= factor
+    return df
 
 
 def _normalize(raw: pd.DataFrame | None) -> pd.DataFrame:
@@ -429,4 +474,5 @@ def load_prices(
     inferred = pd.infer_freq(df.index) if len(df) >= 3 else None
     if inferred is not None:
         df.index.freq = inferred
-    return _mark(df, unfinished)
+    # G-1067: aralığın çok dışındaki kapanış okurken düzelir; önbellek kaynağın verdiği gibi kalır (ölçek karşılaştırması).
+    return _mark(without_stray_closes(ticker, df), unfinished)
