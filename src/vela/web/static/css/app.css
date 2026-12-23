@@ -25,6 +25,7 @@
   --kaydirma: #3d3d3d; --kaydirma-ust: #555555;
   --kontrol-ust: #242424;
   --golge: 0 8px 24px rgba(0, 0, 0, 0.52);
+  --golge-dugme: 0 3px 10px rgba(0, 0, 0, 0.45);
   --golge-buyuk: 0 12px 40px rgba(0, 0, 0, 0.62);
   --ozet-1: #338ced; --ozet-2: #e76624; --ozet-3: #00a888; --ozet-4: #d28e05; --ozet-5: #e24d8b; --ozet-6: #0aac23; --ozet-diger: #6b6b6b; /* haber arşivi özet grafiği (18.12) */
 }
@@ -52,6 +53,7 @@
   --kaydirma: #c4c4ca; --kaydirma-ust: #a2a2aa;
   --kontrol-ust: #e1e1e6;
   --golge: 0 8px 22px rgba(15, 23, 42, 0.14);
+  --golge-dugme: 0 3px 10px rgba(15, 23, 42, 0.14);
   --golge-buyuk: 0 12px 36px rgba(15, 23, 42, 0.18);
   --ozet-1: #257de0; --ozet-2: #f47230; --ozet-3: #00b894; --ozet-4: #f2a600; --ozet-5: #ee7fac; --ozet-6: #008a17; --ozet-diger: #a8a8a8;
 }
@@ -92,7 +94,7 @@ a:hover { color: var(--parlak); }
 }
 .sekmeler { display: flex; gap: 2px; }
 .sekme { padding: 6px 10px; color: var(--soluk); text-decoration: none; border-bottom: 2px solid transparent; transition: color 140ms ease, border-color 180ms ease; }
-.sekme:hover { color: var(--yazi); }
+.sekme:hover { color: var(--yazi); border-bottom-color: var(--kenar-koyu); }
 .sekme:focus-visible { outline: 2px solid var(--vurgu); outline-offset: -2px; border-radius: 4px; }
 .sekme.secili { color: var(--parlak); border-bottom-color: var(--vurgu); }
 .dugme-grubu { display: flex; gap: 2px; padding: 2px; background: var(--kontrol); border: 1px solid var(--kenar); border-radius: 6px; }
@@ -109,12 +111,17 @@ a:hover { color: var(--parlak); }
 .dugme {
   padding: 6px 11px; color: var(--yazi); background: var(--kontrol);
   border: 1px solid var(--kenar); border-radius: 6px; cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 90ms ease, filter 140ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 90ms ease, filter 140ms ease, box-shadow 140ms ease;
 }
-.dugme:not(:disabled):hover { color: var(--parlak); background: var(--kontrol-ust); border-color: var(--kenar-koyu); }
-.dugme:not(:disabled):active { transform: scale(0.97); }
+/* G-1040: üzerine gelince hafif kalkar, basınca çöker. */
+.dugme:not(:disabled):hover { color: var(--parlak); background: var(--kontrol-ust); border-color: var(--kenar-koyu); transform: translateY(-1px); box-shadow: var(--golge-dugme); }
+.dugme:not(:disabled):active { transform: scale(0.96); box-shadow: none; }
+/* G-1040: seçili düğme üzerine gelince seçili kalır (genel hover onu koyulaştırıyordu). */
+.dugme[aria-pressed="true"]:not(:disabled):hover { color: var(--vurgu-yazi); background: var(--vurgu); border-color: var(--vurgu); filter: brightness(0.92); }
+/* Bitişik düğme gruplarında tek tek kalkma olmaz. */
+.dugme-grubu .dugme:not(:disabled):hover:not(:active) { transform: none; box-shadow: none; }
 .dugme:focus-visible { outline: 2px solid var(--vurgu); outline-offset: 2px; }
-.dugme:disabled { opacity: 0.4; }
+.dugme:disabled { opacity: 0.4; cursor: default; }
 .bosluk { flex: 1; }
 
 .menulu-dugme { position: relative; }
@@ -232,6 +239,8 @@ a:hover { color: var(--parlak); }
 .alt-sekmeler { display: flex; align-items: center; gap: 4px; padding: 4px 10px; border-bottom: 1px solid var(--kenar); }
 .alt-sekme { padding: 7px 10px; color: var(--soluk); background: transparent; border: 0; border-bottom: 2px solid transparent; }
 .alt-sekme.secili { color: var(--parlak); border-bottom-color: var(--vurgu); font-weight: 600; }
+.alt-sekme { transition: color 140ms ease, border-color 180ms ease; }
+.alt-sekme:not(.secili, [aria-pressed="true"], :disabled):hover { color: var(--yazi); border-bottom-color: var(--kenar-koyu); cursor: pointer; }
 
 .izleme { flex: 0 1 270px; min-width: 230px; display: flex; flex-direction: column; border-left: 1px solid var(--kenar); background: var(--panel); }
 .liste-secimi { display: flex; flex-wrap: wrap; gap: 4px; padding: 10px 12px; }
@@ -807,6 +816,9 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .alt-baslik[hidden] { display: none; }
 .alt-baslik .kucuk-baslik { margin-right: 6px; }
 .alt-baslik .dugme { white-space: nowrap; padding: 4px 10px; }
+/* G-1040: alt başlıkta yalnız seçili sayfa dolu; ötekiler sade, üzerine gelince zemin belirir. */
+.alt-baslik .dugme[aria-pressed="false"] { color: var(--ikincil); background: transparent; border-color: transparent; }
+.alt-baslik .dugme[aria-pressed="false"]:hover { color: var(--parlak); background: var(--kontrol-ust); }
 
 /* Temettü, bilanço ve bölünme işaretleri (07.12, events.js) */
 .olay-katmani { position: absolute; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; }
@@ -964,7 +976,8 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 
 /* Üst çubuktaki sayfa düğmeleri (08.12, Yağız): Grafik / Finansallar sekmeleri gibi görünür, yeri değişmez */
 .ust > .dugme[id^="sayfa-"] { padding: 6px 10px; color: var(--soluk); background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; transition: color 140ms ease; }
-.ust > .dugme[id^="sayfa-"]:hover { color: var(--parlak); background: transparent; }
+.ust > .dugme[id^="sayfa-"]:hover { color: var(--parlak); background: transparent; border-bottom-color: var(--kenar-koyu); transform: none; box-shadow: none; filter: none; }
+.ust > .dugme[id^="sayfa-"]:active { transform: scale(0.96); }
 .ust > .dugme[id^="sayfa-"]:focus-visible { outline: 2px solid var(--vurgu); outline-offset: -2px; border-radius: 4px; }
 .ust > .dugme[id^="sayfa-"][aria-pressed="true"] { color: var(--parlak); background: transparent; border-bottom-color: var(--vurgu); }
 @media (max-width: 1480px) { /* G-930: "Tarama sistemleri" eklenince dar pencerede ikinci satıra taşmasın */
@@ -1232,6 +1245,14 @@ body.panel-buyuk .alt-panel { flex: 1 1 0; max-height: none; }
 .rehber:not([hidden]) {
   animation: adiGorunurAc 170ms ease backwards;
 }
+/* G-1040: sekme içerikleri belirerek, sayfalar ana ekran gibi aşağıdan gelerek açılır (üst kısım önce, gövde ardından). */
+.alt-icerik:not([hidden]),
+.ayar-icerik:not([hidden]) {
+  animation: adiGorunurAc 170ms ease backwards;
+}
+.alt-baslik:not([hidden]) { animation: adiBarAc 220ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+:is(.arastirma, .finansallar):not([hidden]) > * { animation: adiPanelAc 260ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+:is(.arastirma, .finansallar):not([hidden]) > :nth-child(n+2) { animation-delay: 60ms; }
 .kart { transition: border-color 150ms ease, background-color 150ms ease; }
 .kart:hover { border-color: var(--kenar-koyu); }
 .gezgin-satir { transition: background-color 120ms ease, color 120ms ease; }

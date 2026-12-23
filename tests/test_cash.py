@@ -69,3 +69,36 @@ def test_empty_index():
     res = cash_series(pd.DatetimeIndex([]), "TRY")
     assert len(res["idle"]) == 0
     assert res["notes"] == []
+
+
+def with_history(rates_dir):
+    (rates_dir / "gecmis").mkdir()
+    (rates_dir / "gecmis" / "TRY.csv").write_text("date,annual_pct\n2023-06-01,40.0\n", encoding="utf-8")
+    return rates_dir
+
+
+def test_older_decisions_earn_interest_too(rates_dir):
+    """G-1031: `gecmis/` dosyasındaki eski kararlar boştaki paraya faiz kazandırır; ana dosyanın günleri değişmez."""
+    before = cash_series(INDEX, "TRY", rates_dir=rates_dir)
+    res = cash_series(INDEX, "TRY", rates_dir=with_history(rates_dir))
+    assert res["notes"] == []
+    assert res["idle"].iloc[1] == pytest.approx(1.40 ** (1 / 365) - 1)
+    pd.testing.assert_series_equal(res["idle"].iloc[2:], before["idle"].iloc[2:])
+
+
+def test_old_calculation_can_be_repeated(rates_dir):
+    """Eski adayın şans testi o günkü nakit hesabıyla yapılır (`history=False`)."""
+    before = cash_series(INDEX, "TRY", rates_dir=rates_dir)
+    again = cash_series(INDEX, "TRY", rates_dir=with_history(rates_dir), history=False)
+    pd.testing.assert_series_equal(again["idle"], before["idle"])
+    assert again["notes"] == before["notes"]
+
+
+def test_repository_rates_cover_dax_and_nasdaq_tests_from_2000():
+    """2014 (euro) ve 2008 (dolar) öncesinde faiz 0 sayılıyordu: 2001'de euro %3 ve dolar %1,5'in üstünde kazandırır."""
+    from vela.data.rates import _REPO_RATES_DIR
+    days = pd.bdate_range("2000-01-03", "2002-01-02")
+    for currency, low in (("EUR", .03), ("USD", .015)):
+        res = cash_series(days, currency, rates_dir=_REPO_RATES_DIR)
+        assert res["notes"] == []
+        assert (1 + res["idle"]["2001"]).prod() - 1 > low
