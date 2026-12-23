@@ -481,7 +481,11 @@ def load_prices(
     read = source if source is not None else pack_sync.pack_first(_fetch_yfinance)
 
     def fetch(symbol: str, first: str, last: str) -> pd.DataFrame:
-        return own_days(symbol, _normalize(read(symbol, first, last)))
+        if source is None:  # Yahoo beklenirken hesap sırasını `yahoo_errors.download` bırakır (paket okuması hesaptır)
+            return own_days(symbol, _normalize(read(symbol, first, last)))
+        with out_of_turn():  # G-1082: verilen kaynak (testler, betikler) baştan sona beklemedir
+            raw = read(symbol, first, last)
+        return own_days(symbol, _normalize(raw))
 
     req_start, req_end = pd.Timestamp(start), pd.Timestamp(end)
     stem = safe_stem(ticker)  # Windows: CON.DE gibi ayrılmış adlar (filenames.py)
