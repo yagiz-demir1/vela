@@ -3795,7 +3795,11 @@
     "Atölye satırına basınca o denemenin raporu açılır.": "Ein Klick auf eine Werkstatt-Zeile öffnet den Bericht dieses Versuchs.",
     "Atölye": "Werkstatt",
     "Parametre arama (en iyi)": "Parametersuche (beste)",
-    "Raporu Strateji atölyesinde aç": "Bericht in der Strategie-Werkstatt öffnen"
+    "Raporu Strateji atölyesinde aç": "Bericht in der Strategie-Werkstatt öffnen",
+    "Zayıfları göster": "Schwache anzeigen",
+    "Umut veren": "Vielversprechend",
+    "Atölye denemelerinden yalnız umut verenler listelenir: al-tut'u riske göre geçen (Sharpe'ı daha yüksek), en az 3 işlemli ve geleceğe bakmayanlar. Gerisi zayıf sayılır ve gizlenir; kayıtları silinmez.": "Von den Werkstatt-Versuchen werden nur vielversprechende aufgelistet: solche, die Kaufen und Halten risikobereinigt schlagen (höhere Sharpe), mindestens 3 Trades haben und nicht in die Zukunft schauen. Der Rest gilt als schwach und wird ausgeblendet; die Einträge werden nicht gelöscht.",
+    "Listelenecek kayıt yok: bütün denemeler zayıf. Görmek için \"Zayıfları göster\"i işaretle.": "Nichts aufzulisten: alle Versuche sind schwach. Hake „Schwache anzeigen“ an, um sie zu sehen."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -4714,6 +4718,7 @@
     "Fon gideri 0 ile {} arasında olmalı.": "Die Fondskosten müssen zwischen 0 und {1} liegen.",
     "Vergi ve fon gideri sonrası (vergi %{}, muaf pay %{}, fon gideri yılda %{}): strateji yılda %{} (öncesi %{}), karşılaştırma yılda %{} (öncesi %{}). Dönem sonunda her şey satılmış sayıldı; ödenen vergi başlangıç sermayesinin %{} kadarı. Ana sonuç, grafik ve şans testi vergisiz ve gidersizdir.": "Nach Steuer und Fondskosten (Steuer {1} %, steuerfreier Anteil {2} %, Fondskosten {3} % pro Jahr): Strategie {4} % pro Jahr (vorher {5} %), Vergleich {6} % pro Jahr (vorher {7} %). Am Ende des Zeitraums gilt alles als verkauft; die gezahlte Steuer entspricht {8} % des Startkapitals. Hauptergebnis, Chart und Zufallstest sind vor Steuer und Fondskosten.",
     "{} · {} ayar": "{1} · {2} Einstellungen",
-    "{} kayıt ({} atölye denemesi). Karşılaştırmak için en az iki satır seç.": "{1} Einträge ({2} Werkstatt-Versuche). Wähle mindestens zwei Zeilen zum Vergleichen."
+    "{} kayıt ({} atölye denemesinden {} zayıf gizli). Karşılaştırmak için en az iki satır seç.": "{1} Einträge ({3} schwache von {2} Werkstatt-Versuchen ausgeblendet). Wähle mindestens zwei Zeilen zum Vergleichen.",
+    "Deneme kayıtları {} MB yer tutuyor. Hiçbir şey kendiliğinden silinmez.": "Die Versuchseinträge belegen {1} MB. Nichts wird automatisch gelöscht."
   }
 }

@@ -239,6 +239,7 @@ export const postStrategyStatus = (code, universe) => sendJson('POST', '/api/str
 
 // G-117: sonuç geçmişi ve karşılaştırma.
 export const fetchHistory = () => getJson('/api/history');
+export const fetchHistoryStorage = () => getJson('/api/history/storage');
 export const fetchHistoryItem = (id) => getJson(`/api/history/${id}`);
 export const deleteHistoryItem = (id) => sendJson('DELETE', `/api/history/${id}`);
 export const compareHistory = (ids) => sendJson('POST', '/api/history/compare', { ids });

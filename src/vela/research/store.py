@@ -228,10 +228,20 @@ def brief_candidates(db_path: str, session_id: int) -> list[dict]:
     return candidates
 
 
+def promising(metrics: dict, benchmark: dict, lookahead: str | None = None) -> bool:
+    """G-1200: "umut veren" deneme: al-tut'u riske göre geçer (Sharpe'ı daha yüksek), en az `MIN_BEST_TRADES` işlemi var
+    ve geleceğe bakmıyor. Gerisi listede "zayıf" sayılır ve varsayılan olarak gizlenir (kayıt silinmez). Şans testinin
+    kararı değildir: o bütün denemelerle birlikte atölyede hesaplanır."""
+    ours, hold = metrics.get("sharpe"), benchmark.get("sharpe")
+    peeks = bool(json.loads(lookahead)) if lookahead else False
+    return (ours is not None and hold is not None and ours > hold
+            and (metrics.get("trades") or 0) >= MIN_BEST_TRADES and not peeks)
+
+
 HISTORY_SELECT = (
     "SELECT c.id, c.session_id, c.created_at, c.name, json_extract(c.result, '$.metrics') AS metrics,"
     " json_extract(c.result, '$.benchmark') AS benchmark, json_extract(c.result, '$.first_date') AS first_date,"
-    " json_extract(c.result, '$.last_date') AS last_date, s.source, s.universe, s.universe_name, s.cost_bps,"
+    " json_extract(c.result, '$.last_date') AS last_date, json_extract(c.result, '$.lookahead') AS lookahead, s.source, s.universe, s.universe_name, s.cost_bps,"
     " s.assumptions FROM research_candidates c JOIN research_sessions s ON s.id = c.session_id"
     " WHERE c.result IS NOT NULL AND ")
 MIN_BEST_TRADES = 3  # `param_map.MIN_TRADES` ile aynı: daha az işlemli ayar "en iyi" seçilmez (başkası varsa)
@@ -273,7 +283,59 @@ def history_rows(db_path: str, limit: int = 5000) -> list[dict]:
             "metrics": json.loads(item["metrics"] or "{}"), "benchmark": json.loads(item["benchmark"] or "{}"),
             "stats": None, "start": item["first_date"], "end": item["last_date"], "session_id": item["session_id"],
             "candidate_id": item["id"], "count": counts[item["session_id"]] if search else 1})
+        rows[-1]["promising"] = promising(rows[-1]["metrics"], rows[-1]["benchmark"], item["lookahead"])
     return rows
+
+
+BACKUP_SUFFIX = ".yedek-g1200"  # sıkıştırmadan önceki veritabanı kopyası (aynı klasörde)
+WARN_BYTES = 500 * 1024 * 1024  # kayıt dosyası bunu geçince Sonuç geçmişi uyarır; hiçbir şey kendiliğinden silinmez
+
+
+def compress_old(db_path: str) -> dict:
+    """G-1200: G-906'dan önceki adayların sermaye eğrileri sonucun içinde sıkıştırılmamış duruyor (aday başına ~150 KB);
+    bugünkü biçime (`curves` sütunu, zlib) geçirilir. Kayıpsız ve güvenli:
+
+    - iş varsa önce veritabanının kopyası alınır (`BACKUP_SUFFIX`; varsa yenisi alınmaz: ilk hâl korunur),
+    - her aday sıkıştırılıp geri açılır ve okunan sonuç eskisiyle birebir karşılaştırılır; farklıysa aday olduğu gibi kalır,
+    - her aday ayrı işlemdir: yarıda kesilirse kalanlar sonraki açılışta sürer.
+
+    Döner: `{"moved", "kept", "left"}` (geçen, farklı çıktığı için bırakılan, hâlâ eski biçimdeki aday sayısı)."""
+    if not Path(db_path).is_file():
+        return {"moved": 0, "kept": 0, "left": 0}
+    todo = "curves IS NULL AND result IS NOT NULL AND json_type(result, '$.curves') IS NOT NULL"
+    with closing(_connect(db_path)) as conn:
+        ids = [row["id"] for row in conn.execute(f"SELECT id FROM research_candidates WHERE {todo} ORDER BY id")]
+        if not ids:
+            return {"moved": 0, "kept": 0, "left": 0}
+        backup = Path(db_path + BACKUP_SUFFIX)
+        if not backup.exists():
+            partial = Path(db_path + BACKUP_SUFFIX + ".yarim")
+            with closing(sqlite3.connect(partial)) as copy:
+                conn.backup(copy)
+            partial.replace(backup)  # yarım kalan kopya yedek sayılmaz
+        moved = kept = 0
+        for candidate_id in ids:
+            row = conn.execute(f"SELECT result FROM research_candidates WHERE id = ? AND {todo}", (candidate_id,)).fetchone()
+            if row is None:
+                continue
+            before = json.loads(row["result"])
+            packed = zlib.compress(json.dumps(before["curves"]).encode())
+            slim = json.dumps({key: value for key, value in before.items() if key != "curves"}, ensure_ascii=False)
+            after = {**json.loads(slim), "curves": json.loads(zlib.decompress(packed))}
+            if after != before or json.dumps(after, sort_keys=True) != json.dumps(before, sort_keys=True):
+                kept += 1
+                continue
+            conn.execute(f"UPDATE research_candidates SET result = ?, curves = ? WHERE id = ? AND {todo}",
+                         (slim, packed, candidate_id))
+            conn.commit()
+            moved += 1
+        if moved:
+            try:
+                conn.execute("VACUUM")  # boşalan yer dosyadan düşer; veritabanı o an kullanılıyorsa sonraya kalır
+            except sqlite3.OperationalError:
+                pass
+        left = conn.execute(f"SELECT COUNT(*) FROM research_candidates WHERE {todo}").fetchone()[0]
+    return {"moved": moved, "kept": kept, "left": left}
 
 
 def trial_count(db_path: str) -> int:

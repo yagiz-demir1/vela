@@ -642,6 +642,7 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
 - 2026-12-23 · G-1036 Taşan Ayarlar menüsü · "Kendi stratejini yaz"da Ayarlar menüsü ekranın solundan taşıyordu; artık düğmenin sağına açılır, "Varsayımlar" görünür.
 - 2026-12-23 · G-1190 Sonuç geçmişinde atölye denemeleri · Strateji atölyesinin denemeleri (eskiler dahil) Sonuç geçmişinde görünür; satıra basınca raporu açılır. Parametre aramasında arama başına en iyi ayar tek satır. Kayıt kopyalanmaz, okurken birleştirilir.
 - 2026-12-23 · G-1035 Eski DAX dosyası · Yeni sürüm kurulunca 2000'den başlayan kayıt 6 saat "taze" sayılıyordu; artık hemen 1987'ye uzar, indirilemezse grafikte ve testte yazar.
+- 2026-12-23 · G-1200 Deneme kayıtları · Eski atölye denemelerinin eğrileri kayıpsız sıkıştırılır (önce yedek, birebir karşılaştırma); Sonuç geçmişinde zayıf denemeler "Zayıfları göster" arkasında, umut verenler işaretli; kayıtlar 500 MB'ı geçince uyarı. Hiçbir şey silinmez.
 - 2026-12-23 · G-1033 2000 öncesi DAX ve NASDAQ-100 · DAX 1987'den, NASDAQ-100 1985'ten test edilir; o yılların faizi de eklendi (BIS). Karışık sepetler 2000'de başlar. DAX'ta Ekim 1993'e kadar sadece kapanış var.
 - 2026-12-23 · G-1064 Geleceğe bakma denetimi · Seyrek sinyalde veri, sinyalin olduğu günlerde de kesilir; "yarın %3 yükselecekse al" 12 sembolün 4'ünde kaçıyordu, artık hepsinde yakalanır.
 - 2026-12-23 · G-1032 O günkü üyeler · Atölyede DAX 40 ve S&P 500 listeleri o günün üyeleriyle ölçülür; al-tut da (araştırma, toplu test, karma). Eski oturumların hesabı değişmez.

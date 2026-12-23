@@ -150,6 +150,15 @@ def test_workshop_trials_are_listed_with_the_tests(client, tmp_path):
     assert [row["kind"] for row in client.get("/api/history?kind=atolye").json()] == ["atolye"]
     assert [row["kind"] for row in client.get("/api/history?kind=tek").json()] == ["tek"]
     assert [row["kind"] for row in client.get("/api/history?limit=2").json()] == ["parametre", "atolye"]
+    # G-1200: al-tut'u riske göre geçen ve yeterli işlemi olan deneme "umut veren"; geleceğe bakan değil
+    assert (found["promising"], trial["promising"]) == (True, True)
+    peeking = {**result(0.4, 0.9), "lookahead": ["2020-01-02"]}
+    store.add_candidate(db, idea, "Geleceğe bakan", "kod", result=peeking)
+    store.add_candidate(db, idea, "Al-tut altı", "kod", result=result(0.4, 0.2))
+    flags = {row["strategy"]: row["promising"] for row in client.get("/api/history?kind=atolye").json()}
+    assert flags == {"Dört vadeli ivme": True, "Geleceğe bakan": False, "Al-tut altı": False}
+    storage = client.get("/api/history/storage").json()
+    assert storage["bytes"] > 0 and storage["warn"] is False and storage["limit"] == 500 * 1024 * 1024
     # tek işlemle şanslı ayar "en iyi" seçilmez; Sharpe'ı 0 olan ayar da eksik sayılmaz
     lucky = store.create_session(db, "", ["GARAN.IS"], "", 3, 10.0, source="parametre")
     few = result(0.9, 2.1)

@@ -3795,7 +3795,11 @@
     "Atölye satırına basınca o denemenin raporu açılır.": "Clicking a workshop row opens that trial's report.",
     "Atölye": "Workshop",
     "Parametre arama (en iyi)": "Parameter search (best)",
-    "Raporu Strateji atölyesinde aç": "Open the report in the Strategy workshop"
+    "Raporu Strateji atölyesinde aç": "Open the report in the Strategy workshop",
+    "Zayıfları göster": "Show weak ones",
+    "Umut veren": "Promising",
+    "Atölye denemelerinden yalnız umut verenler listelenir: al-tut'u riske göre geçen (Sharpe'ı daha yüksek), en az 3 işlemli ve geleceğe bakmayanlar. Gerisi zayıf sayılır ve gizlenir; kayıtları silinmez.": "Only promising workshop trials are listed: those that beat buy & hold for their risk (higher Sharpe), have at least 3 trades and do not look ahead. The rest count as weak and are hidden; their records are not deleted.",
+    "Listelenecek kayıt yok: bütün denemeler zayıf. Görmek için \"Zayıfları göster\"i işaretle.": "Nothing to list: every trial is weak. Tick \"Show weak ones\" to see them."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -4714,6 +4718,7 @@
     "Fon gideri 0 ile {} arasında olmalı.": "The fund cost must be between 0 and {1}.",
     "Vergi ve fon gideri sonrası (vergi %{}, muaf pay %{}, fon gideri yılda %{}): strateji yılda %{} (öncesi %{}), karşılaştırma yılda %{} (öncesi %{}). Dönem sonunda her şey satılmış sayıldı; ödenen vergi başlangıç sermayesinin %{} kadarı. Ana sonuç, grafik ve şans testi vergisiz ve gidersizdir.": "After tax and fund cost (tax {1}%, exempt share {2}%, fund cost {3}% a year): strategy {4}% a year (before {5}%), benchmark {6}% a year (before {7}%). Everything was treated as sold at the end of the period; tax paid equals {8}% of the starting capital. The main result, the chart and the luck test are before tax and fund cost.",
     "{} · {} ayar": "{1} · {2} settings",
-    "{} kayıt ({} atölye denemesi). Karşılaştırmak için en az iki satır seç.": "{1} records ({2} workshop trials). Select at least two rows to compare."
+    "{} kayıt ({} atölye denemesinden {} zayıf gizli). Karşılaştırmak için en az iki satır seç.": "{1} records ({3} weak of {2} workshop trials hidden). Select at least two rows to compare.",
+    "Deneme kayıtları {} MB yer tutuyor. Hiçbir şey kendiliğinden silinmez.": "Trial records take {1} MB. Nothing is deleted automatically."
   }
 }

@@ -161,3 +161,38 @@ def test_unnamed_index_is_written_as_date(tmp_path):
         back = read_prices(symbol, root=tmp_path)
         assert back.index.name == "date"
         assert len(back) == 5
+
+
+def test_old_uncompressed_curves_move_to_the_packed_column_without_loss(tmp_path):
+    """G-1200: eski adayın eğrileri sıkıştırılır; okunan sonuç birebir aynı kalır, önce yedek alınır, yarıda kalan sürer."""
+    import json as _json
+    import sqlite3
+
+    from vela.research import store
+
+    db = str(tmp_path / "sonuc.sqlite")
+    session = store.create_session(db, "x", ["A"], "", 1, 10.0)
+    curves = {"equity": [{"time": 1_600_000_000 + 604800 * i, "value": 1 + i / 7} for i in range(400)],
+              "benchmark_equity": [{"time": 1_600_000_000 + 604800 * i, "value": 1 + i / 9} for i in range(400)],
+              "cash_equity": [{"time": 1_600_000_000, "value": 1.0}]}
+    old = {"metrics": {"sharpe": 0.1 + 0.2, "total_return": 1e-17, "trades": 4}, "benchmark": {"sharpe": None},
+           "notes": ["ğüşiöç"], "curves": curves}
+    ids = []
+    with sqlite3.connect(db) as conn:  # G-906'dan önceki biçim: eğriler sonucun içinde, `curves` sütunu boş
+        for name in ("bir", "iki"):
+            ids.append(conn.execute("INSERT INTO research_candidates (session_id, created_at, name, code, result)"
+                                    " VALUES (?, '2026-12-01T00:00:00+00:00', ?, 'kod', ?)",
+                                    (session, name, _json.dumps(old))).lastrowid)
+    new = store.add_candidate(db, session, "yeni", "kod", result={**old, "curves": dict(curves)})
+    before = {i: store.get_candidate(db, i) for i in (*ids, new)}
+    size = (tmp_path / "sonuc.sqlite").stat().st_size
+
+    assert store.compress_old(db) == {"moved": 2, "kept": 0, "left": 0}
+    assert {i: store.get_candidate(db, i) for i in (*ids, new)} == before
+    assert (tmp_path / "sonuc.sqlite").stat().st_size < size
+    backup = tmp_path / ("sonuc.sqlite" + store.BACKUP_SUFFIX)
+    with sqlite3.connect(backup) as conn:  # yedek ilk hâli tutar
+        assert _json.loads(conn.execute("SELECT result FROM research_candidates WHERE id = ?", (ids[0],)).fetchone()[0]) == old
+    stamp = backup.stat().st_mtime_ns
+    assert store.compress_old(db) == {"moved": 0, "kept": 0, "left": 0}  # ikinci çağrı iş yapmaz, yedeği ezmez
+    assert backup.stat().st_mtime_ns == stamp
