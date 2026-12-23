@@ -598,3 +598,29 @@ def test_old_partial_debt_is_removed_on_refresh():
     ours["values"]["operating_lease"] = 30.0
     merged = pit.merge_records([ours], [yahoo])
     assert merged[0]["values"]["total_debt"] == 100 and pit._financial_debt(merged) == 70
+
+
+# ---------- G-1094: net kârı yalnız "adi pay sahiplerine düşen" etiketiyle veren şirketler ----------
+
+def test_net_income_is_read_from_the_common_stockholders_tag():
+    """TGT 2013–2017, TMO 2014–2023, EW, PAYX: gelir tablosunda NetIncomeLoss yok (SEC verisi, 23.12)."""
+    gaap = {"Revenues": usd(fact(*YEAR, 500, "2017-02-01", "10-K")),
+            "NetIncomeLossAvailableToCommonStockholdersBasic": usd(fact(*YEAR, 68, "2017-02-01", "10-K"))}
+    values, late = year_values({"facts": {"us-gaap": gaap}})
+    assert values["net_income"] == 68 and not late
+
+
+def test_own_net_income_tag_wins_when_filed_the_same_day():
+    values, _ = year_values(annual(NetIncomeLossAvailableToCommonStockholdersBasic=66))  # imtiyazlı temettü düşülmüş
+    assert values["net_income"] == 70
+
+
+def test_common_stockholders_tag_fills_a_year_whose_minority_share_is_unknown():
+    """PCG: toplam kâr var, azınlık payı ayrılamıyor; adi pay sahiplerine düşen kâr zaten ana ortaklığındır."""
+    gaap = {"Revenues": usd(fact(*YEAR, 500, "2017-02-01", "10-K")),
+            "ProfitLoss": usd(fact(*YEAR, 80, "2017-02-01", "10-K")),
+            "MinorityInterest": usd(fact(None, YEAR[1], 40, "2017-02-01", "10-K")),
+            "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest": usd(fact(None, YEAR[1], 400, "2017-02-01", "10-K")),
+            "NetIncomeLossAvailableToCommonStockholdersBasic": usd(fact(*YEAR, 68, "2017-02-01", "10-K"))}
+    record = by_end(sec.records({"facts": {"us-gaap": gaap}}), "A")["2016-12-31"]
+    assert record["values"]["net_income"] == 68 and "net_income" not in (record.get("unsplit") or {})
