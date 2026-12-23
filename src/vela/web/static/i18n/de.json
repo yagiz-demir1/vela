@@ -3601,7 +3601,28 @@
     "Testin başlangıç günü": "Starttag des Tests",
     "Al-tut, şans testi, kayan pencere ve maliyet bu günden ölçülür; önceki veri sadece göstergeleri ısıtır. Boşsa verinin ilk gününden başlar.": "Buy & Hold, Zufallstest, rollierende Fenster und Kosten werden ab diesem Tag gemessen; frühere Daten dienen nur zum Einschwingen der Indikatoren. Ist das Feld leer, beginnt der Test am ersten Tag der Daten.",
     "Endeks ve emtiada açığa satış vadeliyle yapılmış sayıldı: teminat ve satış tutarı da faiz kazandı.": "Leerverkäufe von Indizes und Rohstoffen gelten als mit Futures ausgeführt: Auch Sicherheiten und Verkaufserlös wurden verzinst.",
-    "Fiyat endeksinde temettü hesapta yok: açığa satış yılda yaklaşık temettü oranı kadar olduğundan iyi görünür.": "Ein Kursindex enthält keine Dividenden: Leerverkäufe sehen pro Jahr etwa um die Dividendenrendite besser aus, als sie sind."
+    "Fiyat endeksinde temettü hesapta yok: açığa satış yılda yaklaşık temettü oranı kadar olduğundan iyi görünür.": "Ein Kursindex enthält keine Dividenden: Leerverkäufe sehen pro Jahr etwa um die Dividendenrendite besser aus, als sie sind.",
+    "Isı haritası": "Heatmap",
+    "Bir endeksin hisseleri kutu kutu: boy piyasa değeri, renk seçilen dönemdeki değişim": "Die Aktien eines Index als Kacheln: Größe ist die Marktkapitalisierung, Farbe die Veränderung im gewählten Zeitraum",
+    "Piyasa bakışı: genel bakış (endeksler, döviz, emtia, faizler), ısı haritası, sektör gezgini ve veri sağlığı": "Marktüberblick: Übersicht (Indizes, Währungen, Rohstoffe, Zinsen), Heatmap, Sektor-Explorer und Datenqualität",
+    "← Bütün sektörler": "← Alle Sektoren",
+    "Kutu boyu": "Kachelgröße",
+    "Değişim": "Veränderung",
+    "Eşit": "Gleich",
+    "Son günlük kapanışa göre (gecikmeli veri). Kutunun boyu piyasa değeri, rengi seçilen dönemdeki değişim; kesik çizgili kutunun piyasa değeri bilinmiyor. Hisseye tıklayınca grafiği açılır, sektör adına tıklayınca o sektör büyür.": "Nach dem letzten Tagesschluss (verzögerte Daten). Die Kachelgröße ist die Marktkapitalisierung, die Farbe die Veränderung im gewählten Zeitraum; bei gestrichelten Kacheln ist die Marktkapitalisierung unbekannt. Klick auf eine Aktie öffnet ihren Chart, Klick auf einen Sektornamen vergrößert den Sektor.",
+    "1 gün": "1 Tag",
+    "1 hafta": "1 Woche",
+    "Yıl başı": "Jahresbeginn",
+    "Finans": "Finanzen",
+    "Elektrik, gaz, su": "Versorger",
+    "Medya ve iletişim": "Medien & Telekom",
+    "Savunma ve havacılık": "Rüstung & Luftfahrt",
+    "Kağıt ve ambalaj": "Papier & Verpackung",
+    "Mobilya": "Möbel",
+    "Tarım": "Landwirtschaft",
+    "Yapı malzemeleri": "Baustoffe",
+    "bilinmiyor": "unbekannt",
+    "milyar": "Mrd."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -4485,6 +4506,11 @@
     "Her hisse sadece endekste olduğu günlerde sayılır (üyelik geçmişi {} gününden beri). Fiyatı bulunamayan eski üyeler eksiktir; sonuç bu yüzden biraz iyimser kalabilir.": "Jede Aktie zählt nur an den Tagen, an denen sie im Index war (Mitgliederhistorie seit {1}). Frühere Mitglieder ohne Kurse fehlen; das Ergebnis kann daher etwas zu gut aussehen.",
     "{} (önceki veri sadece göstergeleri ısıttı)": "{1} (frühere Daten nur zum Einschwingen der Indikatoren)",
     "Başlangıç günü final döneminden ({}) önce olmalı.": "Der Starttag muss vor der finalen Phase ({1}) liegen.",
-    "Başlangıç gününden ({}) sonra geliştirme döneminde fiyat yok.": "Nach dem Starttag ({1}) gibt es in der Entwicklungsphase keine Kurse."
+    "Başlangıç gününden ({}) sonra geliştirme döneminde fiyat yok.": "Nach dem Starttag ({1}) gibt es in der Entwicklungsphase keine Kurse.",
+    "Yükleniyor… {} hisse": "Lädt… {1} Aktien",
+    "Isı haritası yüklenemedi: {}": "Heatmap konnte nicht geladen werden: {1}",
+    "{n} yükselen": "{1} im Plus",
+    "{n} düşen": "{1} im Minus",
+    "{n} hissenin verisi alınamadı": "keine Daten für {1} Aktien"
   }
 }

@@ -31,7 +31,7 @@
     <button type="button" id="gostergeler" class="dugme">ƒx Göstergeler</button>
     <div id="gosterge-menusu" class="menu"></div>
   </div>
-  <button type="button" id="sayfa-piyasa-bakisi" class="dugme" aria-pressed="false" title="Piyasa bakışı: genel bakış (endeksler, döviz, emtia, faizler), sektör gezgini ve veri sağlığı">Piyasa bakışı</button>
+  <button type="button" id="sayfa-piyasa-bakisi" class="dugme" aria-pressed="false" title="Piyasa bakışı: genel bakış (endeksler, döviz, emtia, faizler), ısı haritası, sektör gezgini ve veri sağlığı">Piyasa bakışı</button>
   <button type="button" id="sayfa-tarama-sistemleri" class="dugme" aria-pressed="false" title="Tarama sistemleri: tarayıcı ve faktör testleri">Tarama sistemleri</button>
   <button type="button" id="sayfa-atolye" class="dugme" aria-pressed="false" title="Strateji atölyesi: sonuç geçmişi, geriye dönük test, parametre arama, çapraz test, ilişki istatistiği">Strateji atölyesi</button>
   <button type="button" id="sayfa-haberler" class="dugme" aria-pressed="false" title="Haberler: ekonomik takvim (faiz kararları, enflasyon, istihdam)">Haberler</button>
@@ -43,6 +43,7 @@
 <nav id="piyasa-sekmeleri" class="alt-baslik" aria-label="Piyasa bakışı" hidden>
   <span class="kucuk-baslik">Piyasa bakışı</span>
   <button type="button" id="sayfa-piyasa" class="dugme" aria-pressed="false" title="Endeksler, döviz, emtia ve faizler tek ekranda">Genel bakış</button>
+  <button type="button" id="sayfa-isi-haritasi" class="dugme" aria-pressed="false" title="Bir endeksin hisseleri kutu kutu: boy piyasa değeri, renk seçilen dönemdeki değişim">Isı haritası</button>
   <button type="button" id="sayfa-gezgin" class="dugme" aria-pressed="false" title="Ülke seç, endeksleri ve sektörleri gör, sektördeki şirketleri listele">Sektör gezgini</button>
   <button type="button" id="sayfa-veri-sagligi" class="dugme" aria-pressed="false" title="Bir listedeki sembollerin verisinde eksik gün, eski veri, sıfır fiyat gibi sessiz hataları göster">Veri sağlığı</button>
 </nav>
@@ -767,6 +768,32 @@
     <div id="piyasa-durum" class="durum-satiri" role="status" data-durum="bos"></div>
   </div>
   <div id="piyasa-gruplari" class="aday-kolonu"></div>
+</section>
+
+<section id="isi-haritasi" class="arastirma" aria-label="Isı haritası" hidden>
+  <div class="arastirma-ust">
+    <div class="arastirma-baslik-satiri">
+      <button type="button" id="isi-geri" class="dugme">← Grafik</button>
+      <span class="kucuk-baslik">Isı haritası</span>
+      <button type="button" id="isi-sektor-geri" class="dugme" hidden>← Bütün sektörler</button>
+      <span id="isi-ozet" class="durum-satiri" role="status"></span>
+      <span class="bosluk"></span>
+      <button type="button" id="isi-yenile" class="dugme">Yenile</button>
+    </div>
+    <div class="isi-secimler">
+      <div class="isi-secim"><span class="kucuk-baslik">Ülke</span><div id="isi-ulkeler" class="sekme-seridi" role="group" aria-label="Ülke"></div></div>
+      <div class="isi-secim"><span class="kucuk-baslik">Endeks</span><div id="isi-endeksler" class="sekme-seridi" role="group" aria-label="Endeks"></div></div>
+      <span class="bosluk"></span>
+      <div class="isi-secim"><span class="kucuk-baslik">Değişim</span><div id="isi-donemler" class="sekme-seridi" role="group" aria-label="Değişim"></div></div>
+      <div class="isi-secim"><span class="kucuk-baslik">Kutu boyu</span><div id="isi-boylar" class="sekme-seridi" role="group" aria-label="Kutu boyu"></div></div>
+    </div>
+  </div>
+  <div id="isi-kutular" class="isi-kutular" translate="no"></div>
+  <div class="isi-alt">
+    <div id="isi-olcek" class="isi-olcek" aria-hidden="true"></div>
+    <p class="soluk-not">Son günlük kapanışa göre (gecikmeli veri). Kutunun boyu piyasa değeri, rengi seçilen dönemdeki değişim; kesik çizgili kutunun piyasa değeri bilinmiyor. Hisseye tıklayınca grafiği açılır, sektör adına tıklayınca o sektör büyür.</p>
+  </div>
+  <div id="isi-ipucu" class="isi-ipucu" translate="no" hidden></div>
 </section>
 
 <section id="gezgin" class="arastirma" aria-label="Sektör gezgini" hidden>

@@ -3601,7 +3601,28 @@
     "Testin başlangıç günü": "Start day of the test",
     "Al-tut, şans testi, kayan pencere ve maliyet bu günden ölçülür; önceki veri sadece göstergeleri ısıtır. Boşsa verinin ilk gününden başlar.": "Buy & hold, the luck test, the rolling windows and costs are measured from this day; earlier data only warms up the indicators. If empty, the test starts on the first day of the data.",
     "Endeks ve emtiada açığa satış vadeliyle yapılmış sayıldı: teminat ve satış tutarı da faiz kazandı.": "Short selling of indices and commodities was treated as done with futures: the collateral and the sale proceeds earned interest too.",
-    "Fiyat endeksinde temettü hesapta yok: açığa satış yılda yaklaşık temettü oranı kadar olduğundan iyi görünür.": "A price index leaves out dividends: per year, short selling looks better than it is by roughly the dividend yield."
+    "Fiyat endeksinde temettü hesapta yok: açığa satış yılda yaklaşık temettü oranı kadar olduğundan iyi görünür.": "A price index leaves out dividends: per year, short selling looks better than it is by roughly the dividend yield.",
+    "Isı haritası": "Heatmap",
+    "Bir endeksin hisseleri kutu kutu: boy piyasa değeri, renk seçilen dönemdeki değişim": "The stocks of an index as boxes: size is market cap, color is the change over the chosen period",
+    "Piyasa bakışı: genel bakış (endeksler, döviz, emtia, faizler), ısı haritası, sektör gezgini ve veri sağlığı": "Market view: overview (indices, currencies, commodities, rates), heatmap, sector explorer and data health",
+    "← Bütün sektörler": "← All sectors",
+    "Kutu boyu": "Box size",
+    "Değişim": "Change",
+    "Eşit": "Equal",
+    "Son günlük kapanışa göre (gecikmeli veri). Kutunun boyu piyasa değeri, rengi seçilen dönemdeki değişim; kesik çizgili kutunun piyasa değeri bilinmiyor. Hisseye tıklayınca grafiği açılır, sektör adına tıklayınca o sektör büyür.": "Based on the last daily close (delayed data). Box size is market cap, color is the change over the chosen period; a dashed box has no known market cap. Click a stock to open its chart, click a sector name to enlarge that sector.",
+    "1 gün": "1 day",
+    "1 hafta": "1 week",
+    "Yıl başı": "YTD",
+    "Finans": "Financials",
+    "Elektrik, gaz, su": "Utilities",
+    "Medya ve iletişim": "Media & telecom",
+    "Savunma ve havacılık": "Defense & aerospace",
+    "Kağıt ve ambalaj": "Paper & packaging",
+    "Mobilya": "Furniture",
+    "Tarım": "Agriculture",
+    "Yapı malzemeleri": "Building materials",
+    "bilinmiyor": "unknown",
+    "milyar": "billion"
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -4485,6 +4506,11 @@
     "Her hisse sadece endekste olduğu günlerde sayılır (üyelik geçmişi {} gününden beri). Fiyatı bulunamayan eski üyeler eksiktir; sonuç bu yüzden biraz iyimser kalabilir.": "Each stock counts only on the days it was in the index (membership history since {1}). Former members without prices are missing, so the result may still look slightly too good.",
     "{} (önceki veri sadece göstergeleri ısıttı)": "{1} (earlier data only warmed up the indicators)",
     "Başlangıç günü final döneminden ({}) önce olmalı.": "The start day must be before the final period ({1}).",
-    "Başlangıç gününden ({}) sonra geliştirme döneminde fiyat yok.": "There are no prices in the development period after the start day ({1})."
+    "Başlangıç gününden ({}) sonra geliştirme döneminde fiyat yok.": "There are no prices in the development period after the start day ({1}).",
+    "Yükleniyor… {} hisse": "Loading… {1} stocks",
+    "Isı haritası yüklenemedi: {}": "Could not load the heatmap: {1}",
+    "{n} yükselen": "{1} up",
+    "{n} düşen": "{1} down",
+    "{n} hissenin verisi alınamadı": "no data for {1} stocks"
   }
 }
