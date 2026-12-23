@@ -55,12 +55,13 @@ class Universe:
         if self.index is None:
             return None
         known: dict[tuple, pd.Series] = {}
+        records = membership.records_of(self.events, self.index)  # tablo liste başına bir kez süzülür (G-1086)
 
         def member(symbol: str, dates: pd.DatetimeIndex) -> pd.Series:
             key = (symbol, dates.asi8.tobytes())
             if key not in known:
                 known[key] = membership.member_mask(self.index, symbol, dates, current=symbol in self.current,
-                                                    events=self.events)
+                                                    records=records)
             return known[key]
 
         return member

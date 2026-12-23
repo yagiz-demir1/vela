@@ -7429,3 +7429,18 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 - Eski veriyle yapılan kontrol son kontrol gününü geri çekmez
 
 **Dokunulacak dosyalar:** `src/vela/web/alarms_api.py`, `src/vela/ui/alarms.py`, testler
+
+## [x] G-1086: Toplu strateji testinde üyelik maskesi, getiri ölçüleri ve sembol sorgusu hızlansın (7. hız turu, 9. parça)
+
+**Hedef:** Toplu strateji testi (`/api/strategy/batch`) ve aynı işlevleri kullanan öteki testler aynı sonucu daha kısa sürede versin. Ölçüm (BIST30 listesi, eski üyelerle 90 hisse, sıcak, 2,3–3,0 sn): (1) üyelik maskesi her hisse için bütün kayıt tablosunu süzüyor ve her kaydı günlük seriye tablo işlemiyle yazıyordu (BIST30 139 ms, S&P 500 1,4 sn); (2) `equity_metrics` günlük getiriyi ve standart sapmayı iki kez hesaplıyor, nakit getirisini etiketle hizalıyordu (çağrı başına 1,0 ms; hisse başına iki çağrı); (3) `get_symbol` ve kardeşleri her çağrıda sembol dosyasının durumunu 8 kez soruyordu (istek başına 1.774 çağrı, çağrı başına 26 µs).
+
+**Bitme şartı (test):**
+- `tests/test_hiz_g1086.py` (üyelik, 77 test): maske eski yolla aynı (dört endeksin bütün sembolleri, 12 gün listesi, kaydı olmayan sembol, sırasız ve aynı günlü kayıtlar, 120 rastgele tablo; tekil yol ve liste yolu); dosyadan okunan tabloda oluşmayan 13 kayıt tablosu (tanımsız değişiklik türü, metin ya da nesne tipli gün, birimi farklı ve çok uzak yıllar) eski yolla aynı maskeyi ya da aynı tür hatayı verir; günlük maskeye tablo işlemiyle yazılmaz ve günler pandas ile karşılaştırılmaz (0; önce kayıt sayısı kadar); kayıt tablosu liste başına bir kez süzülür (3 karşılaştırma; önce sembol başına 2); endeks listesinde toplu test ve faktör testi cevabı eski yolla aynı.
+- `tests/test_hiz_g1086_olculer.py` (ölçüler, 357 test): beş ölçü eski yolla bit bit aynı (240 rastgele eğri; nakitsiz, aynı günlü ve eşit günlü nakitle); 51 olağan dışı girdi (kısa, sabit, boş değerli, sıfıra inen, eksi, sonsuz, taşan oran, tam sayı ve nesne tipli eğri, tekrarlı ve sırasız günler, günleri farklı / eksik / boş değerli nakit, seri olmayan girdi) aynı sonucu ya da aynı hatayı ve aynı uyarıları verir; temiz eğride pandas adımı çalışmaz (önce en az 12); girdiler değişmez; toplu test cevabı eski yolla aynı.
+- `tests/test_hiz_g1086_sembol.py` (sembol dosyası, 31 test): cevaplar eski yolla aynı (varsayılan dosya, ortam değişkeni, metin ve yol nesnesi, göreli yol, kısayol); dosya yoksa aynı hata; güncellenen liste bir sonraki çağrıda görünür (yeniden yazma, yerine koyma, yalnız zamanın ya da yalnız boyutun değişmesi, kısayolun başka dosyaya çevrilmesi, çalışma klasörünün ve ortam değişkeninin değişmesi); çağrı başına tek dosya durumu sorgusu (önce en az 2); değişmeyen dosya yeniden okunmaz.
+
+**Dokunulacak dosyalar:** `src/vela/data/membership.py` (`records_of`, `member_mask`), `src/vela/web/universe.py`, `src/vela/web/factor_api.py` (üyelik satırı), `src/vela/metrics/__init__.py` (`equity_metrics`, `_clean_curve_metrics`), `src/vela/data/symbols.py` (`_file_state`, `_cached`), üç test dosyası, `BACKLOG_ARSIV.md`, `ILERLEME.md`.
+
+**Kapsam dışı:** Ölçülerin tanımı (252 gün, Sharpe'ın paydası, n − 1); üyelik kuralı; sembol dosyasının biçimi; `run_backtest` ve tavan/taban kuralı (G-1085); portföy özeti; nedensellik kodu.
+
+**Not:** Sembol dosyasının bellek anahtarı artık yolun gerçek adı yerine tam yol ve dosya kimliğidir (cihaz ve dosya numarası). Dosya kimliği vermeyen disklerde kısayol aynı boyutlu ve aynı değişme zamanlı başka bir dosyaya çevrilirse fark edilmez; uygulama kısayol kullanmaz. Ölçülerin kısa yolu pandas'ın toplam / sayı ve (ortalama − değer)² / (n − 1) hesabını izler: pandas sürümü bunu değiştirirse bit bit eşitlik testleri düşer ve kısa yol ona göre düzeltilir.

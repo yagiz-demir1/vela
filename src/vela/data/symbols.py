@@ -5,6 +5,7 @@ borsalarını, para birimlerini ve dahil oldukları endeksleri yönetir.
 """
 
 import os
+import stat
 import threading
 from pathlib import Path
 import pandas as pd
@@ -77,14 +78,33 @@ def _copy_row(row: dict) -> dict:
     return {**row, "indices": list(row["indices"])}
 
 
+def _file_state(path: str | Path | None) -> tuple[str | Path, os.stat_result]:
+    """Okunacak dosya ve durumu. Dosya yerindeyse durumu tek sorguyla alınır (G-1086): önce yerinde mi diye iki kez
+    bakılıyor, durumu ayrıca soruluyor, yolun gerçek adı da çözülüyordu; bu her sembol sorgusunda yapılır.
+    Dosya yerinde değilse eski yol çalışır (çalışma klasöründeki dosya ya da aynı hata)."""
+    name = os.environ.get("VELA_SEMBOL_DOSYASI") if path is None else path
+    if name is None:
+        name = _REPO_SYMBOLS_FILE
+    if isinstance(name, (str, os.PathLike)):
+        try:
+            state = os.stat(name)
+            if stat.S_ISREG(state.st_mode):
+                return name, state
+        except (OSError, ValueError):
+            pass
+    name = _resolve_path(path)
+    return name, name.stat()
+
+
 def _cached(path: str | Path | None) -> tuple[pd.DataFrame, dict[str, dict]]:
-    resolved = _resolve_path(path)
-    stat = resolved.stat()
-    key = (str(resolved.resolve()), stat.st_mtime_ns, stat.st_size)
+    resolved, state = _file_state(path)
+    # Anahtar: tam yol (göreli yolda çalışma klasörü değişirse değişir), dosyanın kimliği (kısayol aynı boyut ve
+    # zamanlı başka dosyaya çevrilirse değişir; kimlik vermeyen disklerde 0'dır), değişme zamanı ve boyut.
+    key = (os.path.abspath(resolved), state.st_dev, state.st_ino, state.st_mtime_ns, state.st_size)
     with _CACHE_LOCK:
         hit = _CACHE.get(key)
     if hit is None:
-        df = _read_symbols(resolved)
+        df = _read_symbols(Path(resolved))
         hit = (df, {row["symbol"]: row for row in df.to_dict("records")})
         with _CACHE_LOCK:
             _CACHE.clear()  # sadece son okunan dosya tutulur
