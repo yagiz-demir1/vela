@@ -288,24 +288,3 @@ def test_a_day_the_source_skips_does_not_hold_back_the_next_day(read):
 
 def test_index_futures_close_with_the_other_cme_contracts():
     assert market_close.close_time("ES=F", TODAY) == market_close.close_time("GC=F", TODAY)
-
-
-def test_finished_day_the_source_left_empty_is_asked_again(read):
-    """G-1197: Yahoo dünün kapanışını sabah boş verirse (23.12: ^GDAXI, ABD hisseleri) gün atlanmış kalmaz;
-    "bitmemiş" sayılır, bir saat sonra yeniden istenir ve gelince işaret kalkar."""
-    source = Live(last=None)
-
-    def empty_then_full(symbol, start, end):
-        frame = source(symbol, start, end)
-        if source.last is None:
-            loader.EMPTY_CLOSES[symbol] = {TODAY}  # `_fetch_yfinance` kapanışı boş satırı böyle bildirir
-        return frame
-
-    morning = utc("2026-12-23 07:00")  # 22.12 çoktan bitti, kaynak boş veriyor
-    first = load_prices("THYAO.IS", "2026-11-02", "2026-12-24", source=empty_then_full, now=morning)
-    assert TODAY not in first.index and marked() == ["2026-12-22"]
-    load_prices("THYAO.IS", "2026-11-02", "2026-12-24", source=empty_then_full, now=utc("2026-12-23 07:20"))
-    assert len(source.calls) == 1  # bir saat dolmadan yeniden sorulmaz
-    source.last = 95.0
-    later = load_prices("THYAO.IS", "2026-11-02", "2026-12-24", source=empty_then_full, now=utc("2026-12-23 08:30"))
-    assert later.loc[TODAY, "close"] == 95.0 and marked() == []

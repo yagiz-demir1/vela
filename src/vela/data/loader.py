@@ -61,22 +61,6 @@ def from_yahoo(raw: pd.DataFrame, splits: pd.Series | None = None) -> pd.DataFra
     return out[close.notna().to_numpy()]  # kapanışı boş satır (yarım canlı satır): fiyat yok, depoya yazılmaz
 
 
-# G-1197: kaynağın son indirmede kapanışını boş verdiği günler (sembol → günler). Yahoo bazı sabahlar önceki günün
-# satırını boş veriyor (23.12.2026: ^GDAXI, ^NDX ve 642 ABD hissesinde 22.12); satır atılır, `load_prices` günü yeniden ister.
-EMPTY_CLOSES: dict[str, set[pd.Timestamp]] = {}
-
-
-def _note_empty_closes(ticker: str, raw: pd.DataFrame) -> None:
-    close = raw["Close"] if "Close" in getattr(raw, "columns", ()) else None
-    if isinstance(close, pd.DataFrame):
-        close = close.iloc[:, 0]
-    if close is None or close.empty:
-        EMPTY_CLOSES.pop(ticker, None)
-        return
-    days = pd.DatetimeIndex(close.index[close.isna().to_numpy()])
-    EMPTY_CLOSES[ticker] = set((days.tz_localize(None) if days.tz else days).normalize())
-
-
 def _fetch_yfinance(ticker: str, start: str, end: str) -> pd.DataFrame:
     """yfinance'tan günlük fiyat: bölünme ve temettü düzeltilmiş OHLCV ile düzeltilmemiş kapanış (`from_yahoo`).
 
@@ -86,7 +70,6 @@ def _fetch_yfinance(ticker: str, start: str, end: str) -> pd.DataFrame:
     import yfinance as yf
 
     df = yahoo_errors.download(ticker, start=start, end=end, auto_adjust=False, actions=True)
-    _note_empty_closes(ticker, df)
     splits = None
     if pd.Timestamp(end) <= pd.Timestamp.now().normalize():
         try:
@@ -443,14 +426,6 @@ def _open_days(ticker: str, data: pd.DataFrame, now: datetime) -> list[pd.Timest
     return [valid[-1]] if len(valid) and not market_close.is_final(ticker, valid[-1], now) else []
 
 
-def _empty_finished_days(ticker: str, merged: pd.DataFrame, now: datetime) -> set[pd.Timestamp]:
-    """Kaynağın kapanışını boş verdiği, oysa bitmiş ve tabloda olmayan yakın günler (G-1197): yeniden istenir."""
-    valid = _valid_days(merged)
-    return {day for day in EMPTY_CLOSES.pop(ticker, set())
-            if day not in valid and market_close.is_final(ticker, day, now)
-            and now - day.tz_localize("UTC") <= timedelta(days=UNFINISHED_DAYS)}
-
-
 def forget_latest_day(ticker: str, cache_dir: str | None = None) -> bool:
     """Önbelleğin kapsadığı aralığı son geçerli güne kısaltır: sonraki `load_prices` o günü ve sonrasını yeniden
     indirir (Ayarlar → "Şimdi güncelle", 10.12; aynı gün içinde önbellek aralığı kapsadığı için kaynak çağrılmıyordu).
@@ -627,8 +602,7 @@ def load_prices(
             old = [day for day in waiting if now - day.tz_localize("UTC") > timedelta(days=UNFINISHED_DAYS)]
             dropped = [day for day in waiting if day in old or (newest is not None and newest > day)]
             merged = merged[~merged.index.isin(dropped)]
-            unfinished = sorted({day for day in waiting if day not in old} | set(_open_days(ticker, merged, asked))
-                                | _empty_finished_days(ticker, merged, now))
+            unfinished = sorted({day for day in waiting if day not in old} | set(_open_days(ticker, merged, asked)))
         _save_cache_csv(cache_path, merged)
         _write_meta(meta_path, new_start, new_end,
                     spliced if coverage is None or rescaled else _read_spliced(meta_path), asked, unfinished)

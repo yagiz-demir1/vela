@@ -400,7 +400,7 @@ def compare(tracking: dict[str, Any], read_daily: Callable[[str], pd.DataFrame],
         frames[symbol] = prices.loc[:pd.Timestamp(group["date"].max())]
     run = runner(tracking["code"], frames) if frames else {"positions": {}, "errors": {}}
     result["errors"].update({k: str(v) for k, v in (run.get("errors") or {}).items()})
-    paper_compared, backtest_all, bench_all = [], [], []
+    paper_compared, backtest_all, bench_all, bench_recorded = [], [], [], []
     for symbol, group in groups.items():
         positions, price_returns = paper_series(group, resume_times(tracking))
         cost = trade_cost_bps(symbol) / 10_000
@@ -434,10 +434,12 @@ def compare(tracking: dict[str, Any], read_daily: Callable[[str], pd.DataFrame],
                 paper_compared.append(paper)
                 backtest_all.append(detail["backtest_return"])
                 bench_all.append(detail["bench_today"])
+                bench_recorded.append(detail["bench_return"])
         result["symbols_detail"].append(detail)
     if backtest_all:
         result["backtest_return"] = float(np.mean(backtest_all))
         result["bench_today"] = float(np.mean(bench_all))
+        result["bench_return"] = float(np.mean(bench_recorded))  # kartlar aynı semboller üzerinden
         result["paper_return_compared"] = float(np.mean(paper_compared))  # aynı semboller üzerinden
     result["mismatch_days"] = len(result["mismatches"])
     result["mismatches"] = sorted(result["mismatches"], key=lambda m: (m["date"], m["symbol"]),

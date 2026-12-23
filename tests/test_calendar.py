@@ -68,6 +68,7 @@ def test_upcoming_previous_follows_the_last_decision():
     merged = {r["id"]: r for r in calendar.merge(old, new, refreshed={"fed_faiz"}, today="2026-12-23")}
     assert merged["fed_faiz:2027-01-27"]["previous"] == "4.125"  # gelecekteki satırda eski "önceki" korunmaz
     assert merged["fed_faiz:2026-12-09"]["previous"] == "3.875"
-    stale = [row("fed_faiz", "2026-12-09", actual="4.125", previous="3.875"), row("fed_faiz", "2027-01-27", previous="3.875")]
-    filled = {r["id"]: r for r in calendar.fill_previous(stale, today="2026-12-23")}
-    assert filled["fed_faiz:2027-01-27"]["previous"] == "4.125"  # dolu olsa da son açıklanan değer yazılır
+    # "sabit" yazılmış karar seride sonradan değişmiş görünürse (gecikmeli yürürlük) yeni değer alınır
+    held = [row("tcmb_faiz", "2026-12-10", actual="36", previous="36")]
+    late = [row("tcmb_faiz", "2026-12-10", actual="34.5", previous="36")]
+    assert calendar.merge(held, late, refreshed={"tcmb_faiz"}, today="2026-12-23")[0]["actual"] == "34.5"
