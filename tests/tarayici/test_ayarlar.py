@@ -111,14 +111,16 @@ def test_about_shows_version_and_checks_for_updates(app):
     assert app.problems == []
 
 
-def test_data_section_shows_last_update_and_refreshes_now(app):
+def test_data_section_shows_last_update_and_refreshes_now(app, server):
+    # Önceki testler (ısı haritası, tarama) yüzlerce sembol yazmış olabilir: hepsini yenilemek 30 sn'ye sığmaz (23.12).
+    server.forget_daily_prices()
     app.open()  # grafik açılınca THYAO.IS depoya yazılır
     app.page.wait_for_load_state("networkidle")  # listenin fiyatları da depoya yazılsın: sayı okunurken artmasın
     app.page.click("#ayarlar")
     open_section(app, "veri")
     app.page.wait_for_function("() => document.getElementById('ayarlar-veri-durum').innerText.includes('Son güncelleme')")
     count = int(re.search(r"(\d+) sembol kayıtlı", app.page.inner_text("#ayarlar-veri-durum")).group(1))
-    assert count >= 1  # sunucu testler arasında ortak: başka testlerin sembolleri de olabilir
+    assert count >= 1  # grafik ve liste
     app.page.click("#ayarlar-veri-guncelle")
     app.page.wait_for_function("() => document.getElementById('ayarlar-veri-is').innerText.includes('Bitti')",
                                timeout=30_000)
