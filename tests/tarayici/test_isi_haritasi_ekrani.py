@@ -170,3 +170,42 @@ def test_failed_part_does_not_stop_the_rest(app):
     wait_loaded(app)
     assert "1 hissenin verisi alınamadı" in app.page.inner_text("#isi-ozet")
     app.problems.clear()  # beklenen 500
+
+
+def test_missing_data_access_is_explained_on_the_map(app):
+    """G-1273: hazır veri gelmiyorsa harita nedenini söyler (giriş yok / onay bekliyor); erişim varsa susar."""
+    access = {"anahtar": False, "onay": False}
+    app.page.route("**/api/veri-guncelleme", lambda route: route.fulfill(json={
+        "sembol_sayisi": 0, "son_guncelleme": None, "is": {"calisiyor": False}, "paket": access}))
+    app.open()
+    app.open_market("isi-haritasi")
+    wait_loaded(app)
+    app.page.wait_for_selector("#isi-erisim", state="visible")
+    assert "giriş yap" in app.page.inner_text("#isi-erisim")
+    app.page.click("#isi-erisim button")
+    app.page.wait_for_selector("#hesap-eposta", state="visible")
+    access.update(onay=True)
+    app.page.keyboard.press("Escape")  # pencere kapanınca harita yeniden okunur
+    app.page.wait_for_function("() => document.getElementById('isi-erisim').innerText.includes('onay')")
+    assert app.page.locator("#isi-erisim button").count() == 0
+    access.update(anahtar=True, onay=False)
+    app.page.click("#isi-yenile")
+    app.page.wait_for_selector("#isi-erisim", state="hidden")
+    assert app.problems == []
+
+
+def test_map_waits_while_the_ready_data_downloads(app):
+    """G-1273: ilk paket inerken hisseler istenmez; bitince harita kendiliğinden dolar."""
+    pack = {"anahtar": True, "onay": False, "ilk_inis": 45_000_000}
+    asked = []
+    app.page.route("**/api/veri-guncelleme", lambda route: route.fulfill(json={
+        "sembol_sayisi": 0, "son_guncelleme": None, "is": {"calisiyor": False}, "paket": pack}))
+    app.page.on("request", lambda request: asked.append(request.url) if "/api/heatmap" in request.url else None)
+    app.open()
+    app.open_market("isi-haritasi")
+    app.page.wait_for_function("() => document.getElementById('isi-ozet').innerText.includes('45 MB')")
+    assert asked == []
+    pack.update(ilk_inis=None)
+    wait_loaded(app)
+    assert asked and app.page.is_hidden("#isi-erisim")
+    assert app.problems == []

@@ -224,6 +224,20 @@ def sync_in_background(pack_dir: str | Path | None = None) -> None:
     thread.start()
 
 
+def first_sync_bytes(pack_dir: str | Path | None = None) -> int | None:
+    """Paket bu bilgisayara ilk kez iniyorsa şimdiye kadar inen bayt, yoksa None (G-1273; bütünü ~110 MB).
+
+    Sayfa bunu bekler: yüzlerce hisse isteyen ekran beklemezse hepsi tek tek Yahoo'dan iner, istek sınırına takılır.
+    Fiyat listesi mali tablolardan önce yazılır; bu yüzden bitiş `checked` ile anlaşılır."""
+    pack_dir = Path(pack_dir or default_dir())
+    if not _SYNC_LOCK.locked() or read_state(pack_dir).get("checked"):
+        return None
+    try:
+        return sum(path.stat().st_size for path in pack_dir.iterdir())
+    except OSError:
+        return 0
+
+
 def stored(symbol: str, pack_dir: str | Path | None = None, since: int | None = None) -> pd.DataFrame:
     """Paketteki sembol (düzeltilmiş OHLCV + raw_close); paket ya da sembol yoksa boş. Aynı paket sürümü bellekte.
 
@@ -366,7 +380,7 @@ def why_missing() -> str:
 
 def status(pack_dir: str | Path | None = None) -> dict:
     """Ayarlar → Veri için: paket tarihi, sembol sayısı, boyut, son denetim, hata, erişim var mı ve nereden (ortam, dosya, hesap);
-    `onay`: hesap onay bekliyor, erişim yok."""
+    `onay`: hesap onay bekliyor, erişim yok; `ilk_inis`: paket ilk kez iniyorsa inen bayt."""
     from vela.data import news_sync
 
     pack_dir = Path(pack_dir or default_dir())
@@ -382,4 +396,4 @@ def status(pack_dir: str | Path | None = None) -> dict:
     return {"tarih": manifest.get("date"), "sembol": manifest.get("symbols"),
             "bayt": sum(entry.get("bytes", 0) for entry in manifest["files"].values()),
             "denetim": state.get("checked"), "hata": state.get("error", ""), "anahtar": bool(secret) and not unapproved,
-            "anahtar_yeri": place, "onay": unapproved}
+            "anahtar_yeri": place, "onay": unapproved, "ilk_inis": first_sync_bytes(pack_dir)}

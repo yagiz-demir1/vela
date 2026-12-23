@@ -354,6 +354,7 @@ class RunningServer:
     """Uygulamayı arka planda (ayrı iş parçacığında) boş bir portta çalıştırır."""
 
     def __init__(self, store_root):
+        self.store_root = Path(store_root)
         self.port = free_port()
         # Ekrandan yapılan strateji testleri geçici veritabanına yazılır (G-095), depodaki results/ dosyasına değil.
         app = create_app(source=fake_source, store_root=store_root, hourly_source=fake_hourly_source,
@@ -381,6 +382,11 @@ class RunningServer:
                 raise RuntimeError("Sahte veriyle web sunucusu başlamadı.")
             time.sleep(0.05)
         return self
+
+    def forget_daily_prices(self) -> None:
+        """Önceki testlerin depoya yazdığı günlük fiyatları siler (sunucu bütün testlerde aynı)."""
+        for path in (self.store_root / "1d").glob("*.parquet"):
+            path.unlink(missing_ok=True)
 
     def wait_idle(self, quiet: float = 0.05, timeout: float = 5.0) -> None:
         """Süren istek kalmayana ve `quiet` saniye yeni istek gelmeyene kadar bekler (en çok `timeout`).

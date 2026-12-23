@@ -210,6 +210,12 @@ Gemini'ye verilecek işler bu başlığın altına `GOREV_SABLONU.md` biçiminde
 
 **Örnek girdi → çıktı:** `### Language` altında: "Open Settings → Language (in the default Turkish interface: Ayarlar → Dil) and choose Türkçe, English or Deutsch. The choice is saved in this browser and the page reloads. Turkish is the default." gibi 3–6 satır; `### Backtest` başlığından önce, `### Interface (web)` bölümünden sonra yer alır.
 
+## [x] G-1270…G-1273 · Program eski sürümde kalmasın, hazır veri gelmiyorsa söylesin (Yağız 23.12)
+
+**Amaç:** Güncellenemeyen program nedenini gösterir ve indirme bağlantısı verir; GitHub API'si cevap vermezse sürüm `surum.json`'dan öğrenilir; eski kopya yeniyi ezmez, yeni program eski kopyanın sayfasını göstermez; eski exe'ler ve geçici klasörler birikmez; ısı haritası ilk veri paketini bekler, erişim yoksa nedenini yazar.
+**Bitme şartı:** `tests/test_guncelleme_guvenilir.py`, `tests/tarayici/test_ayarlar.py`, `tests/tarayici/test_isi_haritasi_ekrani.py`.
+**Dokunulacak dosyalar:** `src/vela/web/masaustu.py`, `src/vela/web/masaustu_guncelle.py`, `src/vela/web/version.py`, `src/vela/web/app.py`, `src/vela/data/pack_sync.py`, `src/vela/web/static/` (index.html, app.css, app.js, settings.js, heatmap.js, i18n), `.github/workflows/windows-exe.yml`, testler.
+
 ## [x] G-1262, G-1263, G-1264 · Sonuç geçmişinde ayrıntı ve başka teste gönderme (Yağız 23.12)
 
 **Amaç:** Satıra basınca ayrıntı sekmeden çıkmadan açılır (eğri, ölçüler, geçtiği ve kaldığı sınavlar, nedeni). Aynı strateji kendi varsayımlarıyla Geriye dönük test, Parametre arama ve Çapraz teste gönderilir; o testler kaynağıyla kaydedilir. Çapraz test kendi türüyle, hükmüyle yazılır; deneme sayacı değişmez.

@@ -4,8 +4,12 @@
   Çalışan exe silinemez ama adı değişebilir: eski dosya `Adiutorius.eski.exe` olur, yenisi asıl adı alır,
   program yeniden başlar; eski dosya bir sonraki açılışta silinir. İndirme eksikse ya da içeriğinin özeti (SHA-256)
   GitHub'ın yazdığıyla aynı değilse hiçbir şey değişmez (G-917). Özet bozuk indirmeyi yakalar, imza değildir.
+- Denetim (G-1270): GitHub'ın API'si cevap vermezse (aynı ağdan saatte 60 istek sınırı) sürümün yanındaki `surum.json`
+  okunur; onda sınır yoktur. Kurulamayan sürümün nedeni programda görünür (`version.update_status`).
 - Kurulum: exe ilk kez başka bir yerden (ör. İndirilenler) açılırsa kendini
   `%LOCALAPPDATA%\\Programs\\Adiutorius`'a kopyalar, masaüstüne ve Başlat menüsüne "Adiutorius" kısayolu ekler.
+  Kurulu program daha yeniyse üzerine yazılmaz, o açılır (G-1271; `kurulu_surum.json`).
+- Birikme (G-1272): eski ve yarım inen exe'ler ile zorla kapatılmış kopyaların geçici klasörleri açılışta silinir.
 - Vela'dan geçiş (12.12, G-414): kurulu eski `Programs\\Vela\\Vela.exe` sürümdeki `Vela.exe` kopyasını indirir.
   O kopya eski yerden açılınca yukarıdaki kurulumla yeni yere geçer, `Vela` kısayolunu siler; eski program klasörü
   yeni yerden ilk açılışta kaldırılır (`remove_old_install`).
@@ -19,16 +23,22 @@ import hashlib
 import json
 import re
 import shutil
+import time
 from datetime import datetime
 from pathlib import Path
 from typing import Callable, Iterable, MutableMapping
 
 RELEASES_URL = "https://api.github.com/repos/yagiz-demir1/vela/releases/latest"
+DOWNLOADS_URL = "https://github.com/yagiz-demir1/vela/releases"
+VERSION_URL = DOWNLOADS_URL + "/latest/download/surum.json"  # windows-exe.yml her sürüme koyar: {tag, built_at, size, sha256}
 APP_NAME = "Adiutorius"
 EXE_NAME = APP_NAME + ".exe"
 OLD_APP_NAME = "Vela"  # 12.12'ye kadarki ad (G-414)
 OLD_SUFFIX = ".eski.exe"
 NEW_SUFFIX = ".yeni.exe"
+INSTALLED_NOTE = "kurulu_surum.json"  # kurulu programın derlenme anı ve boyutu (kurulu program her açılışta yazar)
+LEFT_PREFIX = "adiutorius-silinecek-"  # silinmeye başlanan geçici klasör; yarıda kalırsa sonraki açılış bununla tanır
+LEFT_AFTER_SECONDS = 24 * 3600  # bundan yeni geçici klasör, o an açılan ya da kapanan bir kopyanın olabilir
 MIGRATED_MARK = ".eski_kurulumdan_tasindi"
 SOURCE_POINTER = "kaynak_klasoru.txt"  # eski kaynak kurulumun başlatıcısı kendi klasörünü buraya yazardı (G-672'de silindi)
 # Kaynak kurulumdan taşınan kullanıcı verisi (dosya ya da klasör, kurulum köküne göre).
@@ -66,6 +76,22 @@ def _moment(text: str | None) -> datetime | None:
         return None
 
 
+def latest_release(fetch_json: Callable[[str], dict]) -> dict:
+    """GitHub'daki son sürüm (API biçiminde). API cevap vermezse `surum.json`'dan kurulur; o da okunamazsa hata."""
+    try:
+        release = fetch_json(RELEASES_URL)
+        release["tag_name"]
+        return release
+    except Exception:
+        note = fetch_json(VERSION_URL)
+        tag = str(note["tag"])
+        if not re.fullmatch(r"v[\w.-]+", tag):
+            raise ValueError("sürüm notu bozuk") from None
+        return {"tag_name": tag, "published_at": note["built_at"], "assets": [
+            {"name": EXE_NAME, "browser_download_url": f"{DOWNLOADS_URL}/download/{tag}/{EXE_NAME}",
+             "size": int(note["size"]), "digest": f"sha256:{note['sha256']}"}]}
+
+
 def check_for_update(current: str | None, fetch_json: Callable[[str], dict],
                      built_at: str | None = None) -> dict | None:
     """Yeni sürüm varsa {"tag", "url", "size", varsa "sha256"}; güncelse, sürüm bilinmiyorsa ya da GitHub'a ulaşılamazsa None.
@@ -77,7 +103,7 @@ def check_for_update(current: str | None, fetch_json: Callable[[str], dict],
     if not current:
         return None
     try:
-        release = fetch_json(RELEASES_URL)
+        release = latest_release(fetch_json)
         tag = str(release["tag_name"])
         asset = next((a for a in release.get("assets", []) if a.get("name") == EXE_NAME), None)
         published = _moment(release.get("published_at"))
@@ -98,6 +124,20 @@ def _sha256(path: Path) -> str:
         return hashlib.file_digest(file, "sha256").hexdigest()
 
 
+def with_percent(download: Callable[[str, Path, Callable[[int], None]], None], size: int, tag: str,
+                 say: Callable[[str], None]) -> Callable[[str, Path], None]:
+    """İndirmeyi yüzdesiyle anlatır: 65 MB yavaş bağlantıda dakikalar sürer, pencere takıldı sanılıp kapatılmasın."""
+    last = [-1]
+
+    def progress(done: int) -> None:
+        percent = min(100, done * 100 // max(size, 1))
+        if percent != last[0]:
+            last[0] = percent
+            say(f"Yeni sürüm indiriliyor: %{percent} ({tag}). Pencereyi kapatmayın…")
+
+    return lambda url, dest: download(url, dest, progress)
+
+
 def apply_update(exe: Path, release: dict, download: Callable[[str, Path], None]) -> Path:
     """Yeni exe'yi indirir ve çalışan exe'nin yerine koyar. İndirme eksik ya da bozuksa ValueError ve hiçbir şey değişmez."""
     new = exe.with_name(exe.stem + NEW_SUFFIX)
@@ -111,7 +151,10 @@ def apply_update(exe: Path, release: dict, download: Callable[[str, Path], None]
     except BaseException:
         new.unlink(missing_ok=True)
         raise
-    old.unlink(missing_ok=True)
+    try:
+        old.unlink(missing_ok=True)
+    except OSError:  # önceki sürüm hâlâ açık: onun dosyası kalır, bu kopya başka ad alır (`cleanup_old` ikisini de siler)
+        old = exe.with_name(f"{exe.stem}.{time.time_ns()}{OLD_SUFFIX}")
     exe.rename(old)  # Windows'ta çalışan dosyanın adı değişebilir
     try:
         new.rename(exe)
@@ -122,11 +165,37 @@ def apply_update(exe: Path, release: dict, download: Callable[[str, Path], None]
 
 
 def cleanup_old(exe: Path) -> None:
-    """Önceki güncellemeden kalan eski exe'yi siler (hâlâ açıksa sonra)."""
-    try:
-        exe.with_name(exe.stem + OLD_SUFFIX).unlink(missing_ok=True)
-    except OSError:
-        pass
+    """Önceki güncellemelerden kalan eski ve yarım inmiş exe'leri siler (hâlâ açık olanı sonra)."""
+    for path in [*exe.parent.glob(f"{exe.stem}*{OLD_SUFFIX}"), exe.with_name(exe.stem + NEW_SUFFIX)]:
+        try:
+            path.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+
+def remove_left_folders(bundle: Path | None) -> int:
+    """Zorla kapatılan kopyaların geçici klasörlerini (`%TEMP%\\_MEI…`, her biri ~140 MB) siler; döner: kaç klasör.
+
+    Program normal kapanınca klasörünü kendi siler. Başka programların klasörüne ve son bir günde açılana dokunulmaz.
+    Açık bir kopyanın Python kitaplığı silinemez: önce o denenir, silinmezse klasör olduğu gibi kalır."""
+    if bundle is None:
+        return 0
+    removed = 0
+    for folder in bundle.parent.glob(LEFT_PREFIX + "*"):
+        shutil.rmtree(folder, ignore_errors=True)
+    for folder in bundle.parent.glob("_MEI*"):
+        try:
+            if (folder == bundle or time.time() - folder.stat().st_mtime < LEFT_AFTER_SECONDS
+                    or not (folder / "surum.json").is_file() or not (folder / "vela" / "web" / "static").is_dir()):
+                continue
+            for library in folder.glob("python3[0-9]*.dll"):
+                library.unlink()
+            left = folder.rename(folder.with_name(LEFT_PREFIX + folder.name))
+        except OSError:
+            continue
+        shutil.rmtree(left, ignore_errors=True)
+        removed += 1
+    return removed
 
 
 def install_target(env: MutableMapping[str, str]) -> Path:
@@ -157,6 +226,26 @@ def remove_old_install(env: MutableMapping[str, str], current: Path) -> bool:
     except OSError:  # eski kopya hâlâ açık: sonraki açılışta
         return False
     return True
+
+
+def remember_installed(exe: Path, target: Path, built_at: str | None) -> None:
+    """Kurulu yerden çalışan program derlenme anını yanına yazar (`newer_installed` okur)."""
+    try:
+        if built_at and exe.resolve() == target.resolve():
+            note = {"built_at": built_at, "size": exe.stat().st_size}
+            (target.parent / INSTALLED_NOTE).write_text(json.dumps(note), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def newer_installed(target: Path, built_at: str | None) -> bool:
+    """Kurulu program bu kopyadan yeni mi? İndirilenler'de kalmış eski dosya açılınca kurulu yeni sürüm ezilmesin."""
+    try:
+        note = json.loads((target.parent / INSTALLED_NOTE).read_text(encoding="utf-8"))
+        installed, own = _moment(note["built_at"]), _moment(built_at)
+        return bool(installed and own and installed > own and target.stat().st_size == note["size"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
 
 
 def install_self(exe: Path, target: Path) -> bool:
