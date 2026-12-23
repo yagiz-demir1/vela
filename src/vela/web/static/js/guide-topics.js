@@ -244,8 +244,8 @@ export const TOPICS = [
     covers: ['sayfa:gecmis'],
     text: [
       'Her test ve Strateji atölyesinin her denemesi kendiliğinden kaydedilir.',
-      'Atölye satırına basınca o denemenin raporu açılır.',
-      'İki ya da daha çok satırı işaretleyip "Karşılaştır"a basınca yan yana görünür.',
+      'Satıra basınca eğrisi, geçtiği ve kaldığı sınavlar altında açılır; oradan başka teste gönderilir.',
+      'İki ya da daha çok kutuyu işaretleyip "Karşılaştır"a basınca yan yana görünür.',
       'Sütun başlığı sıralar; satırdaki yıldız kaydı kendi adlandırdığın favori listelerine ekler.',
     ],
     target: () => $('sayfa-gecmis'),

@@ -519,6 +519,7 @@
       </span>
       <span id="arastirma-endeks-notu" class="soluk-not" hidden></span>
     </div>
+    <div id="arastirma-gonderilen" class="gonderilen-test" role="note" hidden></div>
     <div id="arastirma-kod-satiri" class="arastirma-kod-satiri" hidden>
       <div class="arastirma-kod-araclari">
         <select id="arastirma-kod-yukle" class="kucuk-kontrol" aria-label="Kayıtlı stratejiden yükle"></select>
@@ -615,6 +616,7 @@
       <span class="alan-etiketi"><button type="button" id="parametre-varsayimlar" class="dugme" data-varsayim-ac title="Strateji panelindeki test varsayımlarıyla aynı seçim">⚙ Varsayımlar</button> <span data-varsayim-ozeti></span></span>
     </div>
     <span id="parametre-endeks-notu" class="soluk-not" hidden></span>
+    <div id="parametre-gonderilen" class="gonderilen-test" role="note" hidden></div>
     <div class="tablo-cercevesi parametre-aralik-cercevesi">
       <table id="parametre-araliklar" class="veri-tablosu">
         <thead><tr><th title="İşaretli parametreler aralıkta denenir; işaretsizler koddaki değerinde kalır">Dene</th><th>Parametre</th><th>Koddaki değer</th><th>Başlangıç</th><th>Bitiş</th><th>Adım</th><th>Değer sayısı</th></tr></thead>
@@ -658,6 +660,7 @@
       <span class="alan-etiketi"><button type="button" id="capraz-varsayimlar" class="dugme" data-varsayim-ac title="Strateji panelindeki test varsayımlarıyla aynı seçim">⚙ Varsayımlar</button> <span data-varsayim-ozeti></span></span>
       <button type="button" id="capraz-baslat" class="dugme birincil">▶ Çapraz test et</button>
     </div>
+    <div id="capraz-gonderilen" class="gonderilen-test" role="note" hidden></div>
     <div class="capraz-listeler">
       <span class="alan-etiketi">Listeler:</span>
       <div id="capraz-listeler" class="capraz-liste-secimi" role="group" aria-label="Test edilecek listeler"></div>
@@ -761,7 +764,8 @@
       <span class="bosluk"></span>
       <button type="button" id="gecmis-karsilastir" class="dugme birincil" disabled>Karşılaştır</button>
     </div>
-    <p class="soluk-not">Strateji panelindeki her test (tek sembol, toplu test) ve Strateji atölyesinin her denemesi kendiliğinden burada görünür. Toplu testte portföy özeti saklanır. Atölye satırına basınca raporu atölyede açılır; parametre aramasında arama başına en iyi ayar tek satırdır.</p>
+    <p class="soluk-not">Strateji panelindeki her test (tek sembol, toplu test) ve Strateji atölyesinin her denemesi kendiliğinden burada görünür. Toplu testte portföy özeti saklanır; parametre aramasında arama başına en iyi ayar tek satırdır.</p>
+    <p class="soluk-not">Satıra basınca ayrıntısı altında açılır: eğri, ölçüler, geçtiği ve kaldığı sınavlar. Oradan aynı stratejiyi çapraz teste, parametre aramaya ya da yeniden geriye dönük teste gönder; sonuçları da bu listeye, kaynağıyla (↳) yazılır.</p>
     <label class="soluk-not"><input type="checkbox" id="gecmis-zayiflar"> Zayıfları göster</label>
     <p class="soluk-not">Atölye denemelerinden yalnız umut verenler listelenir: al-tut'u riske göre geçen (Sharpe'ı daha yüksek), en az 3 işlemli ve geleceğe bakmayanlar. Gerisi zayıf sayılır ve gizlenir; kayıtları silinmez.</p>
     <p class="soluk-not">Sütun başlığına basınca liste sıralanır; üçüncü basışta en yeni üstte sırasına döner. Satırdaki yıldızla kaydı favori listelerine ekle.</p>

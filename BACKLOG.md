@@ -216,6 +216,12 @@ Gemini'ye verilecek işler bu başlığın altına `GOREV_SABLONU.md` biçiminde
 **Bitme şartı:** `tests/test_guncelleme_guvenilir.py`, `tests/tarayici/test_ayarlar.py`, `tests/tarayici/test_isi_haritasi_ekrani.py`.
 **Dokunulacak dosyalar:** `src/vela/web/masaustu.py`, `src/vela/web/masaustu_guncelle.py`, `src/vela/web/version.py`, `src/vela/web/app.py`, `src/vela/data/pack_sync.py`, `src/vela/web/static/` (index.html, app.css, app.js, settings.js, heatmap.js, i18n), `.github/workflows/windows-exe.yml`, testler.
 
+## [x] G-1262, G-1263, G-1264 · Sonuç geçmişinde ayrıntı ve başka teste gönderme (Yağız 23.12)
+
+**Amaç:** Satıra basınca ayrıntı sekmeden çıkmadan açılır (eğri, ölçüler, geçtiği ve kaldığı sınavlar, nedeni). Aynı strateji kendi varsayımlarıyla Geriye dönük test, Parametre arama ve Çapraz teste gönderilir; o testler kaynağıyla kaydedilir. Çapraz test kendi türüyle, hükmüyle yazılır; deneme sayacı değişmez.
+**Bitme şartı:** `tests/tarayici/test_gecmis_ayrintisi.py`, `tests/js/history-exams.test.mjs`, `tests/test_history_api.py`.
+**Dokunulacak dosyalar:** `results/history.py`, `research/store.py`, `web/history_api.py`, `web/batch_api.py`, `web/research_api.py`, `web/strategy_test_api.py`, `web/static/index.html`, `css/app.css`, `js/history*.js`, `js/sent-test.js`, `js/equity-chart.js`, `js/cross-verdicts.js`, `js/cross-test.js`, `js/param-search.js`, `js/research*.js`, `js/guide-topics.js`, `i18n/en.json`, `de.json`, testler.
+
 ## [x] G-1260, G-1261 · Sonuç geçmişinde sıralama ve favori listeleri (Yağız 23.12)
 
 **Amaç:** Her sütun başlığa basınca sıralanır (ters yön, sonra özgün sıra); kayıtlar kullanıcının adlandırdığı listelere yıldızla eklenir. Kayıtlar ve deneme sayacı değişmez.

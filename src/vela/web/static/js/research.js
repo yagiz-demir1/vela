@@ -1,7 +1,6 @@
 // Strateji fikirleri sayfası (G-099; G-412'ye kadar adı "Yapay zeka araştırması"): istek, ayarlar, durum, aday tablosu ve seçili adayın ayrıntısı.
 // Hesaplar sunucuda (G-097, G-098); bu modül sadece gösterir. Çalışan araştırma birkaç saniyede bir yenilenir.
 
-import { createChart, LineSeries } from '../vendor/lightweight-charts.standalone.production.mjs';
 import {
   fetchResearchKeys, fetchResearchSessions, fetchResearch, fetchResearchCandidate, startResearch, stopResearch, runFinalTest,
   fetchSavedStrategies, fetchSavedStrategy,
@@ -10,12 +9,12 @@ import { bindPageButton, onPageChange, showPage } from './pages.js';
 import { percent, decimal, isoDay } from './format.js';
 import { $, element, messageRow } from './dom.js';
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
-import { chartTheme, cssVar, themedChart } from './theme.js';
-import { locale } from './i18n.js';
+import { equityChart } from './equity-chart.js';
 import { EXAMPLE_GROUPS, OWN_CODE_EXAMPLES } from './own-code-examples.js';
 import { openCrossTest } from './cross-test.js';
+import { sentFields, showSent } from './sent-test.js';
 import { openSettings } from './settings.js';
-import { loadUniverses, setupSymbolPicker, universeRequest } from './research-symbols.js';
+import { chooseUniverse, loadUniverses, setupSymbolPicker, universeRequest } from './research-symbols.js';
 import { maximizeButton, reportSections, setReportBig, setupReportKeys } from './research-report.js';
 import { loadSavedList, loadTrackings, loadTrackLists, saveRow, setupSavedList } from './research-saved.js';
 
@@ -31,10 +30,11 @@ const DECISION_CLASSES = {
 };
 
 const page = {
-  sessionId: null, data: null, selected: null, pollTimer: null, chart: null, strategySeries: null,
+  sessionId: null, data: null, selected: null, pollTimer: null, chart: null,
   inputError: null,
+  sent: null, // G-1263: Sonuç geçmişinden gönderilen strateji
   full: null, // G-906: kısa cevaplı oturumda seçili adayın tam hali
-  benchmarkSeries: null, confirmTimer: null, keys: null, refreshToken: 0,
+  confirmTimer: null, keys: null, refreshToken: 0,
   sort: null, // 12.12: { column, direction: 1 artan | -1 azalan }; null ise adaylar geliş sırasında
 };
 
@@ -48,6 +48,7 @@ async function openPage() {
   page.inputError = null;
   const token = page.refreshToken;
   await Promise.all([loadKeys(), loadUniverses(), loadSavedList(), loadTrackLists(), loadTrackings(), loadOwnCodeList()]);
+  if (page.sent) showSent('arastirma', page.sent, { onCancel: dropSent, fill: fillSent });
   if (page.sessionId === null) {
     const sessions = await fetchResearchSessions().catch(() => []);
     // Bu arada yeni araştırma başlatıldıysa (page.sessionId doldu) eski oturuma dönülmez.
@@ -124,15 +125,40 @@ function setOwnCode(code) {
   try { localStorage.setItem(OWN_CODE_KEY, code); } catch { /* kod bu oturumda geçerli */ }
 }
 
+/** G-1263: gönderilen kodu ve sembolleri yerleştirir; dönen işlev kullanıcının kendi kodunu ve seçimlerini geri koyar.
+ * Gönderilen kod saklanmaz: uygulama kapanırsa kutuya kullanıcının kendi kodu döner. */
+function fillSent(sent) {
+  const box = $('arastirma-kodu');
+  const before = { code: box.value, source: currentSource };
+  const restoreSymbols = chooseUniverse(sent);
+  applySource('kendi');
+  box.value = sent.code;
+  return () => {
+    if (restoreSymbols) restoreSymbols();
+    box.value = before.code;
+    applySource(before.source);
+  };
+}
+
+function dropSent() {
+  page.sent = null;
+  showSent('arastirma', null);
+}
+
+export function sendToBacktest(sent) {
+  page.sent = sent;
+  showPage('arastirma');
+}
+
 function setupOwnCode() {
   const box = $('arastirma-kodu');
   try { box.value = localStorage.getItem(OWN_CODE_KEY) ?? OWN_CODE_EXAMPLE; } catch { box.value = OWN_CODE_EXAMPLE; }
-  box.addEventListener('input', () => setOwnCode(box.value));
+  box.addEventListener('input', () => { if (!page.sent) setOwnCode(box.value); });
   box.addEventListener('keydown', (event) => { // Tab girinti yazar (odak kutudan çıkmaz)
     if (event.key !== 'Tab' || event.shiftKey) return;
     event.preventDefault();
     box.setRangeText('    ', box.selectionStart, box.selectionEnd, 'end');
-    setOwnCode(box.value);
+    if (!page.sent) setOwnCode(box.value);
   });
   const examples = $('arastirma-kod-ornek'); // G-970
   examples.append(...EXAMPLE_GROUPS.map((label, group) => {
@@ -147,6 +173,7 @@ function setupOwnCode() {
     return node;
   }));
   examples.addEventListener('change', () => {
+    if (examples.value) dropSent();
     if (examples.value) setOwnCode(OWN_CODE_EXAMPLES[Number(examples.value)].code);
     examples.value = '';
   });
@@ -154,13 +181,15 @@ function setupOwnCode() {
   load.addEventListener('change', async () => {
     if (!load.value) return;
     try {
-      setOwnCode((await fetchSavedStrategy(load.value)).code);
+      const { code } = await fetchSavedStrategy(load.value);
+      dropSent(); // başka kod seçildi: gönderilen strateji bırakılır
+      setOwnCode(code);
     } catch (error) {
       renderError(error.message);
     }
     load.value = '';
   });
-  $('arastirma-kod-editorden').addEventListener('click', () => setOwnCode($('strateji-kodu')?.value ?? ''));
+  $('arastirma-kod-editorden').addEventListener('click', () => { dropSent(); setOwnCode($('strateji-kodu')?.value ?? ''); });
 }
 
 function setupSource() {
@@ -191,6 +220,7 @@ function setupSource() {
   for (const button of sourceButtons()) {
     button.addEventListener('click', () => {
       if (button.disabled) return;
+      if (button.dataset.kaynak !== 'kendi') dropSent();
       applySource(button.dataset.kaynak, true);
       if (currentSource === 'kendi') loadOwnCodeList(); // bu arada kaydedilen stratejiler de görünsün
     });
@@ -505,33 +535,8 @@ function checks(candidate, trials) {
 }
 
 function renderChart(container, result) {
-  if (page.chart) {
-    page.chart.remove();
-    page.chart = null;
-    page.strategySeries = null;
-  }
-  if (!result) return;
-  const theme = () => {  // 10.12: renkler temadan
-    const base = chartTheme();
-    // 12.12: strateji çizgisi temanın en belirgin rengi; tema değişince o da yeniden boyanır (açıkta beyaz kalıyordu).
-    page.strategySeries?.applyOptions({ color: cssVar('--parlak') });
-    return { layout: { ...base.layout, textColor: cssVar('--soluk') }, grid: { horzLines: base.grid.horzLines } };
-  };
-  page.chart = themedChart(createChart(container, {
-    autoSize: true,
-    layout: { ...theme().layout, attributionLogo: false },
-    grid: { vertLines: { visible: false }, horzLines: theme().grid.horzLines },
-    rightPriceScale: { borderVisible: false },
-    timeScale: { borderVisible: false },
-    localization: { locale: locale(), priceFormatter: (value) => decimal(value) },
-    handleScroll: false,
-    handleScale: false,
-  }), theme);
-  page.benchmarkSeries = page.chart.addSeries(LineSeries, { color: '#8f8f8f', lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
-  page.strategySeries = page.chart.addSeries(LineSeries, { color: cssVar('--parlak'), lineWidth: 2, priceLineVisible: false, lastValueVisible: false });
-  page.benchmarkSeries.setData(result.curves.benchmark_equity);
-  page.strategySeries.setData(result.curves.equity);
-  page.chart.timeScale().fitContent();
+  page.chart?.remove();
+  page.chart = result ? equityChart(container, result.curves) : null;
 }
 
 /** Rapor büyüyüp küçülünce sermaye eğrisi yeni genişliğe sığdırılır (G-770). */
@@ -548,11 +553,7 @@ function resetConfirm(button) {
 function renderDetail(candidate, trials) {
   const detail = $('aday-detay');
   if (!candidate) {
-    if (page.chart) {
-      page.chart.remove();
-      page.chart = null;
-      page.strategySeries = null;
-    }
+    renderChart(null, null);
     detail.replaceChildren(element('p', 'soluk-not', 'Bir aday seçince kodu, sermaye eğrisi ve denetimleri burada görünür.'));
     setReportBig(false); // küçültme düğmesi yok: büyük görünüm kalmasın
     return;
@@ -692,6 +693,7 @@ async function start() {
       cost_bps: Number.isFinite(cost) && cost >= 0 ? cost : 10,
       ...($('arastirma-baslangic').value && { start: $('arastirma-baslangic').value }), // G-1037
       assumptions: getAssumptions(), // G-123: strateji paneliyle aynı varsayımlar ("⚙")
+      ...sentFields(page.sent),
     });
     page.sessionId = sessionId;
     page.selected = null;
