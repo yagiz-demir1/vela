@@ -1,5 +1,8 @@
 {
   "exact": {
+    "2000 öncesi fiyatlar henüz indirilemedi, veri 2000'den başlıyor; en erken 10 dakika sonra yeniden denenir.": "Die Kurse vor 2000 konnten noch nicht geladen werden, die Daten beginnen 2000; der nächste Versuch erfolgt frühestens in 10 Minuten.",
+    "2000 öncesi yıllar bu testte yok: fiyatları indirilmemişti. Bağlantı varken yeniden test et.": "Die Jahre vor 2000 fehlen in diesem Test: Ihre Kurse waren nicht geladen. Teste mit Internetverbindung erneut.",
+    "Eksik veri": "Fehlende Daten",
     "Veri 1987'den başlar; Ekim 1993'e kadar sadece kapanış fiyatı var.": "Die Daten beginnen 1987; bis Oktober 1993 gibt es nur Schlusskurse.",
     "Veri 1985'ten başlar; 2000'e kadar açılış fiyatı güvenilir değil.": "Die Daten beginnen 1985; Eröffnungskurse sind bis 2000 nicht verlässlich.",
     "En iyi 5 işlem olmadan getiri": "Rendite ohne die 5 besten Trades",
@@ -3638,6 +3641,8 @@
     }
   },
   "patterns": {
+    "Veri uyarısı: {}": "Datenwarnung: {1}",
+    "{}: 2000 öncesi fiyatlar henüz indirilemedi, veri 2000'den başlıyor; en erken 10 dakika sonra yeniden denenir.": "{1}: Die Kurse vor 2000 konnten noch nicht geladen werden, die Daten beginnen 2000; der nächste Versuch erfolgt frühestens in 10 Minuten.",
     "Sadece {} işlem var: sonuç birkaç işleme dayanıyor, şanstan ayırt edilemez.": "Nur {1} Trades: Das Ergebnis beruht auf wenigen Trades und ist nicht vom Zufall zu unterscheiden.",
     "En iyi 5 işlem olmasaydı toplam getiri {} olurdu (asıl sonuç {}, işlem sayısı {}).": "Ohne die 5 besten Trades läge die Gesamtrendite bei {1} (tatsächlich {2}, Anzahl der Trades {3}).",
     "En iyi 5 işlem olmasaydı toplam getiri {} olurdu (asıl sonuç {}, işlem sayısı {}). Kazancın tamamı bu 5 işlemden geliyor.": "Ohne die 5 besten Trades läge die Gesamtrendite bei {1} (tatsächlich {2}, Anzahl der Trades {3}). Der gesamte Gewinn stammt aus diesen 5 Trades.",
@@ -3716,8 +3721,8 @@
     "En çok {} şirket eklenebilir.": "Du kannst höchstens {1} Unternehmen hinzufügen.",
     "Karşılaştırma alınamadı: {}": "Vergleich konnte nicht abgerufen werden: {1}",
     "Bütün dönemler {}.{} parasıyla (TÜFE ile çevrildi); büyüme enflasyondan arındırılmıştır.": "Alle Perioden in Kaufkraft von {1}.{2} (mit dem türkischen Verbraucherpreisindex umgerechnet); das Wachstum ist inflationsbereinigt.",
-    "Oranlar {} yılı verisinden; büyüme bir önceki yıla göre. Piyasa değeri, F/K ve PD/DD kaynağın güncel değeridir; FD = piyasa değeri + borç − nakit.": "Kennzahlen stammen aus {1}-Daten; das Wachstum bezieht sich auf das Vorjahr. Marktkapitalisierung, KGV und KBV sind aktuelle Werte der Quelle; EV = Marktkapitalisierung + Schulden − Cash.",
-    "Oranlar son 4 çeyreğin toplamından ({} – {}), bilanço kalemleri son çeyrekten; büyüme son çeyreğin geçen yılın aynı çeyreğine göre değişimi. Piyasa değeri, F/K ve PD/DD kaynağın güncel değeridir; FD = piyasa değeri + borç − nakit.": "Kennzahlen nutzen die Summe der letzten 4 Quartale ({1} – {2}), Bilanzposten das letzte Quartal; Wachstum ist das letzte Quartal ggü. dem Vorjahresquartal. Marktkapitalisierung, KGV und KBV sind aktuelle Werte der Quelle; EV = Marktkapitalisierung + Schulden − Cash.",
+    "Oranlar {} yılı verisinden; büyüme bir önceki yıla göre. Piyasa değeri, F/K ve PD/DD kaynağın güncel değeridir; FD = piyasa değeri + borç − nakit (SEC verisinde faaliyet kiralaması hariç).": "Kennzahlen stammen aus {1}-Daten; das Wachstum bezieht sich auf das Vorjahr. Marktkapitalisierung, KGV und KBV sind aktuelle Werte der Quelle; EV = Marktkapitalisierung + Schulden − Cash (bei SEC-Daten ohne Operating-Leasing).",
+    "Oranlar son 4 çeyreğin toplamından ({} – {}), bilanço kalemleri son çeyrekten; büyüme son çeyreğin geçen yılın aynı çeyreğine göre değişimi. Piyasa değeri, F/K ve PD/DD kaynağın güncel değeridir; FD = piyasa değeri + borç − nakit (SEC verisinde faaliyet kiralaması hariç).": "Kennzahlen nutzen die Summe der letzten 4 Quartale ({1} – {2}), Bilanzposten das letzte Quartal; Wachstum ist das letzte Quartal ggü. dem Vorjahresquartal. Marktkapitalisierung, KGV und KBV sind aktuelle Werte der Quelle; EV = Marktkapitalisierung + Schulden − Cash (bei SEC-Daten ohne Operating-Leasing).",
     "Yeni sürüm var ({}). Adiutorius'u kapatıp yeniden açınca kendiliğinden kurulur.": "Eine neue Version ist verfügbar ({1}). Sie installiert sich, wenn du Adiutorius schließt und wieder öffnest.",
     "Son güncelleme: {} · {} sembol kayıtlı": "Letzte Aktualisierung: {1} · {2} Symbole gespeichert",
     "Yahoo istek sınırı doldu; {n} saniye sonra kendiliğinden sürecek ({}).": "Yahoo-Anfragelimit erreicht; wird in {1} Sekunden automatisch fortgesetzt ({2}).",

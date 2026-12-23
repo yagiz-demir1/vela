@@ -31,7 +31,8 @@ from pydantic import BaseModel, Field
 
 import vela.ui.watchlists as watchlists
 from vela.data import yahoo_errors
-from vela.data.history import DEFAULT_START, EARLY_STARTS, LATE_DAYS, shared_history, without_early_years
+from vela.data.history import (DEFAULT_START, EARLY_STARTS, LATE_DAYS, lacks_early_years, shared_history,
+                               without_early_years)
 from vela.data.membership import ESTIMATED_UNTIL, HISTORY_START, load_events
 from vela.data.symbols import load_symbols
 from vela.engine.sessions import TIMINGS
@@ -263,14 +264,18 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
         frames = {s: df for s, df in frames.items() if not df.empty}
         if not frames:
             return None
-        if not all(s in EARLY_STARTS for s in session["universe"]) or not native_currency(frames, session_currency(session)):
+        early = all(s in EARLY_STARTS for s in session["universe"]) and native_currency(frames, session_currency(session))
+        if not early:
             frames = without_early_years(frames)  # G-1033: test de 2000'de başladı
         boundary = final_boundary(frames)
         first = min(df.index.min() for df in frames.values()).date().isoformat()
         first = min((c["result"]["first_date"] for c in candidates if (c.get("result") or {}).get("first_date")), default=first)
         last_dev = max(df[df.index < boundary].index.max() for df in frames.values() if (df.index < boundary).any())
         return {"cutoff": boundary.date().isoformat(), "start": first,
-                "end": last_dev.date().isoformat()}
+                "end": last_dev.date().isoformat(),
+                # G-1035: ya bir sembolün dosyası eksik ya da ölçüm eski yıllar gelmeden yapılmış
+                "early_missing": early and any(lacks_early_years(s, day) for s, df in frames.items()
+                                               for day in (df.index.min(), pd.Timestamp(first)))}
 
     @app.get("/api/research/keys")
     def research_keys() -> dict:

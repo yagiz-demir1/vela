@@ -52,6 +52,11 @@ ITEMS = {
     ],
 }
 
+# SEC tablosunda borcun içindeki faaliyet kiralaması (G-1072). ABD muhasebesinde bu kiralar FAVÖK'ten düşülmüştür: FAVÖK'le
+# bölünen net borçtan çıkarılır (yoksa kira iki kez sayılır). UFRS'de kira FAVÖK'te yoktur, borçta kalır.
+OPERATING_LEASE_ROW = "Operating Lease Liability In Debt"
+
+
 def _yfinance_source(symbol: str) -> dict[str, Any]:
     """Varsayılan yfinance veri kaynağı."""
     import yfinance as yf
@@ -529,11 +534,12 @@ def _latest_values(rows: dict[str, list], dates: list, period: str, columns: lis
     return flows, balances, basis
 
 
-def _table_ratios(flows: dict, balances: dict, market_cap: float | None) -> dict[str, float | None]:
+def _table_ratios(flows: dict, balances: dict, market_cap: float | None,
+                  operating_lease: float | None = None) -> dict[str, float | None]:
     revenue, ebitda = flows.get("revenue"), flows.get("ebitda")
     net_income = flows.get("net_income")
     equity, debt, cash = balances.get("equity"), balances.get("total_debt"), balances.get("cash")
-    net_debt = debt - cash if debt is not None and cash is not None else None
+    net_debt = debt - (operating_lease or 0.0) - cash if debt is not None and cash is not None else None
     enterprise = market_cap + net_debt if market_cap is not None and net_debt is not None else None
     return {
         "gross_margin": _ratio(flows.get("gross_profit"), revenue),
@@ -572,6 +578,11 @@ _fetch_locks_guard = threading.Lock()
 _refreshing: set[str] = set()  # arka planda yenilenen şirketler (iki dönem tek indirmede yazılır)
 
 
+def _sec_version() -> int:
+    from vela.data import sec_financials  # o modül buradan içe aktarır
+    return sec_financials.RECORDS_VERSION
+
+
 def _cache_state(path: Path, symbol: str, max_age_days: float) -> tuple[dict | None, bool]:
     """(kayıt, taze mi). Biçimi eski kayıt yok sayılır: 08.12 öncesi kayıtlarda kaynak yok (BIST için eski Yahoo
     tablosu), G-203 öncesi kayıtlarda büyüme yok. G-900 öncesi kayıtta ayrıntı yok: taze sayılmaz ama özeti geçerlidir. İş Yatırım'a ulaşılamadığında Yahoo'dan gelen BIST kaydı 1 gün
@@ -589,6 +600,8 @@ def _cache_state(path: Path, symbol: str, max_age_days: float) -> tuple[dict | N
         max_age_days = min(max_age_days, 1)
     if cached.get("source") == "İş Yatırım" and cached.get("isyatirim_version") != ISYATIRIM_VERSION:
         return cached, False  # G-950: yanlış büyütülmüş yıllık olabilir; süresi dolmadan yenilenir
+    if cached.get("source") == "SEC" and cached.get("sec_version") != _sec_version():
+        return cached, False  # G-1072: borç eski tanımla
     return cached, "detail" in cached and datetime.now() - mtime < timedelta(days=max_age_days)
 
 
@@ -794,6 +807,7 @@ def _build(symbol: str, info_dict: dict, raw: dict[str, Any], period: str, full_
         "real_growth": deflate,  # rakamlar nominal, büyüme enflasyondan arındırılmış
         "currency": raw.get("info", {}).get("financialCurrency", info_dict["currency"]),
         "source": raw.get("source", "Yahoo"),
+        "sec_version": _sec_version() if raw.get("source") == "SEC" else None,
         "isyatirim_version": ISYATIRIM_VERSION if raw.get("source") == "İş Yatırım" else None,
         "period": period,
         "columns": columns,
@@ -835,7 +849,8 @@ def _build(symbol: str, info_dict: dict, raw: dict[str, Any], period: str, full_
         "pb": _number(info.get("priceToBook")),
         "dividend_yield": _number(info.get("trailingAnnualDividendYield")),
     }
-    stats.update(_table_ratios(flows, balances, stats["market_cap"]))
+    lease = get_row_values(dfs["balance"], OPERATING_LEASE_ROW)
+    stats.update(_table_ratios(flows, balances, stats["market_cap"], lease[-1] if lease else None))
     if stats["pe"] is None:
         stats["pe"] = _positive_ratio(stats["market_cap"], flows.get("net_income"))
     growing = {key: rows[key] if not deflate else

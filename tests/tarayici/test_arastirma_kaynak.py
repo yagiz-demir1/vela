@@ -122,3 +122,19 @@ def test_ready_example_fills_the_box_and_runs_intraday(app):
     assert app.page.get_attribute("#arastirma-durum", "data-durum") == "bitti", app.page.inner_text("#arastirma-durum")
     assert "İşlem zamanı koddan" in app.page.inner_text("#aday-detay"), app.page.inner_text("#aday-detay")
     assert app.problems == []
+
+
+def test_settings_menu_fits_the_screen_for_every_source(app):
+    """G-1036: "Kendi stratejini yaz"da istek kutusu gizlenince Ayarlar düğmesi sola kayar; sağa yaslı menü ekranın
+    solundan taşıyor, "Varsayımlar" düğmesi görünmüyordu."""
+    open_research(app)
+    for width in (1024, 1400):
+        app.page.set_viewport_size({"width": width, "height": 800})
+        for source in SOURCES:
+            source_button(app, source).click()
+            app.page.click("#arastirma-ayarlar-dugmesi")
+            menu = app.page.locator("#arastirma-ayarlar").bounding_box()
+            assert menu["x"] >= 0 and menu["x"] + menu["width"] <= width, (width, source, menu)
+            app.page.locator("#arastirma-varsayimlar").click(trial=True)  # görünür ve başka bir şeyin altında değil
+            app.page.click("#arastirma-ayarlar-dugmesi")
+    assert app.problems == []

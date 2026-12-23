@@ -1,5 +1,8 @@
 {
   "exact": {
+    "2000 öncesi fiyatlar henüz indirilemedi, veri 2000'den başlıyor; en erken 10 dakika sonra yeniden denenir.": "Prices before 2000 could not be downloaded yet, data starts in 2000; the next attempt is in 10 minutes at the earliest.",
+    "2000 öncesi yıllar bu testte yok: fiyatları indirilmemişti. Bağlantı varken yeniden test et.": "The years before 2000 are missing in this test: their prices had not been downloaded. Test again while connected.",
+    "Eksik veri": "Missing data",
     "Veri 1987'den başlar; Ekim 1993'e kadar sadece kapanış fiyatı var.": "Data starts in 1987; until October 1993 only closing prices exist.",
     "Veri 1985'ten başlar; 2000'e kadar açılış fiyatı güvenilir değil.": "Data starts in 1985; opening prices are not reliable until 2000.",
     "En iyi 5 işlem olmadan getiri": "Return without the best 5 trades",
@@ -3638,6 +3641,8 @@
     }
   },
   "patterns": {
+    "Veri uyarısı: {}": "Data warning: {1}",
+    "{}: 2000 öncesi fiyatlar henüz indirilemedi, veri 2000'den başlıyor; en erken 10 dakika sonra yeniden denenir.": "{1}: Prices before 2000 could not be downloaded yet, data starts in 2000; the next attempt is in 10 minutes at the earliest.",
     "Sadece {} işlem var: sonuç birkaç işleme dayanıyor, şanstan ayırt edilemez.": "Only {1} trades: the result rests on a few trades and cannot be told apart from luck.",
     "En iyi 5 işlem olmasaydı toplam getiri {} olurdu (asıl sonuç {}, işlem sayısı {}).": "Without the best 5 trades the total return would be {1} (actual result {2}, number of trades {3}).",
     "En iyi 5 işlem olmasaydı toplam getiri {} olurdu (asıl sonuç {}, işlem sayısı {}). Kazancın tamamı bu 5 işlemden geliyor.": "Without the best 5 trades the total return would be {1} (actual result {2}, number of trades {3}). The whole gain comes from these 5 trades.",
@@ -3716,8 +3721,8 @@
     "En çok {} şirket eklenebilir.": "You can add at most {1} companies.",
     "Karşılaştırma alınamadı: {}": "Could not get the comparison: {1}",
     "Bütün dönemler {}.{} parasıyla (TÜFE ile çevrildi); büyüme enflasyondan arındırılmıştır.": "All periods in {1}.{2} money (converted with Turkish CPI); growth is adjusted for inflation.",
-    "Oranlar {} yılı verisinden; büyüme bir önceki yıla göre. Piyasa değeri, F/K ve PD/DD kaynağın güncel değeridir; FD = piyasa değeri + borç − nakit.": "Ratios are from {1} data; growth is versus the previous year. Market cap, P/E and P/B are the source's current values; EV = market cap + debt − cash.",
-    "Oranlar son 4 çeyreğin toplamından ({} – {}), bilanço kalemleri son çeyrekten; büyüme son çeyreğin geçen yılın aynı çeyreğine göre değişimi. Piyasa değeri, F/K ve PD/DD kaynağın güncel değeridir; FD = piyasa değeri + borç − nakit.": "Ratios use the sum of the last 4 quarters ({1} – {2}), balance sheet items the last quarter; growth is the last quarter versus the same quarter a year earlier. Market cap, P/E and P/B are the source's current values; EV = market cap + debt − cash.",
+    "Oranlar {} yılı verisinden; büyüme bir önceki yıla göre. Piyasa değeri, F/K ve PD/DD kaynağın güncel değeridir; FD = piyasa değeri + borç − nakit (SEC verisinde faaliyet kiralaması hariç).": "Ratios are from {1} data; growth is versus the previous year. Market cap, P/E and P/B are the source's current values; EV = market cap + debt − cash (operating leases excluded in SEC data).",
+    "Oranlar son 4 çeyreğin toplamından ({} – {}), bilanço kalemleri son çeyrekten; büyüme son çeyreğin geçen yılın aynı çeyreğine göre değişimi. Piyasa değeri, F/K ve PD/DD kaynağın güncel değeridir; FD = piyasa değeri + borç − nakit (SEC verisinde faaliyet kiralaması hariç).": "Ratios use the sum of the last 4 quarters ({1} – {2}), balance sheet items the last quarter; growth is the last quarter versus the same quarter a year earlier. Market cap, P/E and P/B are the source's current values; EV = market cap + debt − cash (operating leases excluded in SEC data).",
     "Yeni sürüm var ({}). Adiutorius'u kapatıp yeniden açınca kendiliğinden kurulur.": "A new version is available ({1}). It installs itself when you close and reopen Adiutorius.",
     "Son güncelleme: {} · {} sembol kayıtlı": "Last update: {1} · {2} symbols stored",
     "Yahoo istek sınırı doldu; {n} saniye sonra kendiliğinden sürecek ({}).": "Yahoo request limit reached; continues by itself in {1} seconds ({2}).",
