@@ -2,11 +2,12 @@
 // boy piyasa değeri (ya da eşit), renk seçilen dönemdeki değişim. Üyeler ve sektörler `/api/explorer`'dan, fiyatlar
 // `/api/heatmap`'ten 60'ar hisse gelir; her parça gelince harita yeniden çizilir. Seçim `vela.isi-haritasi`'nda saklanır.
 
-import { fetchExplorer, fetchHeatmap } from './api.js';
+import { fetchDataRefresh, fetchExplorer, fetchHeatmap } from './api.js';
 import { $, element, setBoxStatus } from './dom.js';
 import { decimal, isMissing, isoDay, percent } from './format.js';
 import { t } from './i18n.js';
 import { bindPageButton, currentPage, showPage } from './pages.js';
+import { signInButton } from './sign-in.js';
 
 const KEY = 'vela.isi-haritasi';
 const CHUNK = 60; // sunucunun bir istekteki sınırı
@@ -270,9 +271,26 @@ function render() {
   setBoxStatus('isi-ozet', parts.join(' · '), missing && missing === shown.length ? 'hata' : 'tamam');
 }
 
+// G-1273: hazır veri gelmiyorsa piyasa değerleri boş, fiyatlar eksik kalır; harita nedenini söyler.
+const NO_ACCESS = {
+  giris: 'Haritanın çoğu eksik kalabilir: hazır fiyatların ve piyasa değerlerinin inmesi için giriş yap (Ayarlar → Hesap).',
+  onay: 'Haritanın çoğu eksik kalabilir: hazır fiyatlar ve piyasa değerleri hesabın onaylanınca iner (kod: Ayarlar → Hesap).',
+};
+
+function showAccess() {
+  fetchDataRefresh().then(({ paket }) => {
+    const reason = paket?.onay ? 'onay' : paket && !paket.anahtar ? 'giris' : null;
+    const note = $('isi-erisim');
+    note.hidden = !reason;
+    note.replaceChildren(...(reason ? [element('span', '', NO_ACCESS[reason])] : []),
+      ...(reason === 'giris' ? [' ', signInButton(load)] : []));
+  }).catch(() => {}); // durum okunamadı: harita yine çizilir
+}
+
 /** Seçili endeksin fiyatlarını parça parça ister; seçim değişince eski istek bırakılır. */
 async function load() {
   const current = ++request;
+  showAccess();
   try {
     tree ??= await fetchExplorer();
     if (current !== request) return;

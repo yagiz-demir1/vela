@@ -15,6 +15,11 @@
 <noscript>
   <p translate="no">Adiutorius needs JavaScript to be enabled in the browser.</p>
 </noscript>
+<div id="surum-bandi" class="surum-bandi" role="status" hidden>
+  <span id="surum-bandi-metin"></span>
+  <a id="surum-bandi-indir" href="https://github.com/yagiz-demir1/vela/releases/latest/download/Adiutorius.exe" target="_blank" rel="noopener">Yeni sürümü indir</a>
+  <button type="button" id="surum-bandi-kapat" class="dugme">Kapat</button>
+</div>
 <header class="ust">
   <strong class="marka"><img src="/static/logo.svg" width="22" height="22" alt="">Adiutorius</strong>
   <label class="arama">
@@ -815,6 +820,7 @@
       <div class="isi-secim"><span class="kucuk-baslik">Kutu boyu</span><div id="isi-boylar" class="sekme-seridi" role="group" aria-label="Kutu boyu"></div></div>
     </div>
   </div>
+  <p id="isi-erisim" class="nd-uyari isi-erisim" role="status" hidden></p>
   <div id="isi-kutular" class="isi-kutular" translate="no"></div>
   <div class="isi-alt">
     <div id="isi-olcek" class="isi-olcek" aria-hidden="true"></div>

@@ -307,3 +307,26 @@ def test_problem_report_is_saved_with_one_click(app):
     app.page.click("#ayarlar-hata-rapor")
     app.page.wait_for_function("() => document.getElementById('ayarlar-hata-durum').innerText.includes('sorun-raporu.txt')")
     assert app.problems == []
+
+
+def test_waiting_update_is_shown_without_asking(app):
+    """G-1270: yeni sürüm kurulamadıysa program bunu açılışta kendisi söyler; güncelse susar."""
+    answer = {"durum": "yeni", "surum": "v2026.12.24", "neden": "Erişim engellendi"}
+    app.page.route("**/api/guncelleme", lambda route: route.fulfill(json=answer))
+    app.open()
+    app.page.wait_for_selector("#surum-bandi", state="visible")
+    text = app.page.inner_text("#surum-bandi")
+    assert "Erişim engellendi" in text
+    assert app.page.get_attribute("#surum-bandi a", "href").endswith("/releases/latest/download/Adiutorius.exe")
+    app.page.click("#surum-bandi button")
+    assert app.page.is_hidden("#surum-bandi")
+    answer.pop("neden")
+    app.page.reload()
+    app.page.wait_for_selector("#surum-bandi", state="visible")
+    assert "yeniden aç" in app.page.inner_text("#surum-bandi") and app.page.is_hidden("#surum-bandi a")
+    answer.update(durum="guncel")
+    with app.page.expect_response("**/api/guncelleme"):
+        app.page.reload()
+    app.wait_until_ready()
+    assert app.page.is_hidden("#surum-bandi")
+    assert app.problems == []

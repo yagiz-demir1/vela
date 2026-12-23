@@ -162,6 +162,19 @@ def check_own_page(request: Request) -> None:
             raise HTTPException(403, "Kod çalıştıran istek sadece kendi sayfamızdan kabul edilir.")
 
 
+ALWAYS_CHECK = {"Cache-Control": "no-cache"}
+
+
+class CheckedStaticFiles(StaticFiles):
+    """Sayfa dosyaları her açılışta sunucuya sorulur (değişmediyse 304). Başlık olmayınca pencere eski sürümün
+    dosyalarını bir süre kendi önbelleğinden gösterebiliyordu (G-1271)."""
+
+    def file_response(self, *args, **kwargs):
+        response = super().file_response(*args, **kwargs)
+        response.headers.update(ALWAYS_CHECK)
+        return response
+
+
 def create_app(source=None, store_root=None, hourly_source=None, financials_source=None,
                results_db=None, research_proposer=None, research_runner=None, forward_fetch=None, paper_clock=None,
                calendar_fetch=None, events_source=None, causal_ask=None, news_fetch=None,
@@ -553,10 +566,10 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     register_news_routes(app, check_own_page=check_own_page, news_fetch=news_fetch, news_refresh=news_refresh)
 
     if STATIC_DIR.is_dir():
-        app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+        app.mount("/static", CheckedStaticFiles(directory=STATIC_DIR), name="static")
 
     @app.get("/", include_in_schema=False)
     def index():
-        return FileResponse(STATIC_DIR / "index.html", media_type="text/html")
+        return FileResponse(STATIC_DIR / "index.html", media_type="text/html", headers=ALWAYS_CHECK)
 
     return app

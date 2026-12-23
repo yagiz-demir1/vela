@@ -22,6 +22,7 @@ import hashlib
 import json
 import os
 import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -222,6 +223,23 @@ def sync_in_background(pack_dir: str | Path | None = None) -> None:
         thread = threading.Thread(target=sync, args=(pack_dir,), daemon=True, name="veri-paketi")
         _BACKGROUND[key] = thread
     thread.start()
+
+
+def wait_first(pack_dir: str | Path | None = None, timeout: float = 90) -> None:
+    """Paket bu bilgisayara hiç inmemişse ve erişim varsa ilk inişi bekler (G-1273; ~110 MB, en çok `timeout` saniye).
+
+    Yüzlerce hisse isteyen ekran beklemezse hepsi tek tek Yahoo'dan iner ve istek sınırına takılır."""
+    pack_dir = Path(pack_dir or default_dir())
+    if (pack_dir / pack.MANIFEST).is_file():
+        return
+    sync_in_background(pack_dir)
+    end = time.monotonic() + timeout
+    with _MEMO_LOCK:
+        thread = _BACKGROUND.get(str(pack_dir.resolve()))
+    if thread is not None:
+        thread.join(timeout)
+    if _SYNC_LOCK.acquire(timeout=max(0, end - time.monotonic())):  # girişin başlattığı eşitleme de olabilir
+        _SYNC_LOCK.release()
 
 
 def stored(symbol: str, pack_dir: str | Path | None = None, since: int | None = None) -> pd.DataFrame:
