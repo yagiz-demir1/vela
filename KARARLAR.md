@@ -521,3 +521,8 @@ Yağız 23.12 kartta "Üçünü de düzelt".
 
 - Kod bütün geçmişte çalışır, fiyatlar ve pozisyonlar sonra seçilen günden kesilir (final testiyle aynı yol): 200 günlük ortalama ilk gün hazırdır.
 - Hazır kalıpların "denendi" kaydı başlangıç gününe göre ayrıdır; şans testinde ise bütün denemeler sayılmaya devam eder. Aynı kuralı farklı başlangıç günleriyle denemek de denemedir.
+
+## 2026-12-23 · İleri günlükte kapanıştan önce yazılmış satırlar sayılmaz, silinmez (G-1069)
+- Karar: `recorded_at` anında o günün piyasası kapanmamışsa satır okurken hesaptan çıkarılır (`journal.final_rows`); `kayit/ileri` dalındaki dosya değişmez. Gün verilmeyen çalışma son 7 iş gününün eksik, kesinleşmiş günlerini yazar.
+- Neden: 850 satırın 570'i gün ortası fiyatıyla yazılmıştı (sinyal ve kapanış yanlış). Silmek geri alınamaz; okurken ayıklamak geri alınabilir (Yağız'ın 23.12 talimatı: önerilen seçenek, veri kalsın).
+- Sınır: çıkarılan günlerin arası tek adım sayılır; o aralıkta strateji son geçerli pozisyonunu taşımış kabul edilir.
