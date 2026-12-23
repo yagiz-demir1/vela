@@ -4,7 +4,7 @@ tepki verir, seçili buton üzerine gelince seçili görünümünü kaybetmez.""
 import pytest
 
 PAGES = [
-    ("atolye", "arastirma"), ("atolye", "capraz"), ("market", "piyasa"), ("market", "gezgin"),
+    ("atolye", "arastirma"), ("atolye", "capraz"), ("market", "piyasa"), ("market", "gezgin"), ("market", "isi-haritasi"),
     ("tarama", "tarayici"), ("haberler", "takvim"),
 ]
 ANIMATION = "el => getComputedStyle(el).animationName"

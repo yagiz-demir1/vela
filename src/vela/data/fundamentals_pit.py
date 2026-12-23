@@ -385,6 +385,21 @@ def load(symbol: str, cache_dir: str | Path | None = None, source: Callable | No
         return _listed_class(symbol, _load(symbol, cache_dir, source, max_age_days, refresh))
 
 
+def on_hand(symbol: str, cache_dir: str | Path | None = None, source: Callable | None = None) -> dict[str, Any]:
+    """Şirket başına ağa çıkmadan eldeki kayıt (G-1110): gece hazırlanan, yoksa önbellekteki."""
+    if source is not None:
+        return load(symbol, cache_dir=cache_dir, source=source)
+    ready = _night_record(symbol, Path(cache_dir) if cache_dir is not None else Path(".cache/finansallar"))
+    return _listed_class(symbol, ready) if ready is not None else load(symbol, cache_dir=cache_dir, refresh=False)
+
+
+def _night_record(symbol: str, cache_dir: Path) -> dict[str, Any] | None:
+    from vela.data import finansal_gece, pack_sync
+    if symbol.upper().endswith(".IS"):
+        return finansal_gece.prepared(symbol, cache_dir)
+    return pack_sync.financials(symbol, "abd" if _is_us(symbol) else "diger")
+
+
 def _listed_class(symbol: str, data: dict[str, Any]) -> dict[str, Any]:
     """G-1062: pay sayısı başka sınıfın payıyla gelen hissede (BRK-B) çevrilmiş kayıtlar; diskteki kayıt değişmez."""
     records = share_counts.in_listed_class(symbol, data["records"])
@@ -411,11 +426,7 @@ def _load(symbol: str, cache_dir: Path, source: Callable | None, max_age_days: f
     long_done, had_long = complete(symbol, cached), _has_long(symbol, cached)
     is_bist = symbol.upper().endswith(".IS")
     if source is None:  # G-374 / G-622: gece hazırlanmış kayıt varsa kaynağa (İş Yatırım, SEC, Yahoo) gidilmez
-        from vela.data import finansal_gece, pack_sync
-        if is_bist:
-            ready = finansal_gece.prepared(symbol, cache_dir)
-        else:
-            ready = pack_sync.financials(symbol, "abd" if _is_us(symbol) else "diger")
+        ready = _night_record(symbol, cache_dir)
         if ready is not None:
             old = cached["records"] if cached else []
             ready_long = _has_long(symbol, ready)
