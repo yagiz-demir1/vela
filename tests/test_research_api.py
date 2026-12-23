@@ -516,3 +516,74 @@ def test_symbols_are_fetched_together_and_patiently_before_the_search(tmp_path):
     data = wait_done(client, start(client, budget=1).json()["session_id"])
     symbols, deadline = asked[0]
     assert symbols == data["session"]["universe"] and deadline is not None
+
+
+def test_index_research_uses_the_years_before_2000_only_when_every_symbol_has_them(tmp_path):
+    """G-1033: DAX tek başına 1987'den ölçülür; 2000'den ölçülmüş kalıplar yeniden denenebilir. Sepette ortak yıl 2000."""
+    from vela.research import store
+    asked = []
+
+    def early(ticker, start, end):
+        asked.append((ticker, start))
+        index = pd.bdate_range(start, "2025-12-31", name="date")
+        close = 100 + 10 * np.sin(np.arange(len(index)) / 40) + np.arange(len(index)) / 50
+        return pd.DataFrame({"open": close, "high": close, "low": close, "close": close, "volume": 0.0}, index=index)
+
+    db = str(tmp_path / "s.sqlite")
+    client = TestClient(create_app(source=early, store_root=tmp_path / "d", results_db=db, research_runner=in_process),
+                        base_url=BASE)
+
+    def first_day(**body):
+        data = wait_done(client, start(client, budget=1, **body).json()["session_id"])
+        assert data["session"]["status"] == "bitti", data["session"]["message"]
+        assert data["period"]["start"] == data["candidates"][0]["result"]["first_date"]  # sayfadaki "Dönem"
+        return data["candidates"][0]
+
+    done = first_day(universe="DAX40", on_index=True, source="sablon", request="")
+    assert done["result"]["first_date"] == "1987-12-30" and ("^GDAXI", "1987-12-30") in asked
+    pair = first_day(universe="", symbols=["^GDAXI", "GC=F"], source="kendi", code=ALWAYS)
+    assert pair["result"]["first_date"] == "2000-01-03" and ("GC=F", "2000-01-01") in asked
+    both = {"universe": "", "symbols": ["^GDAXI", "^NDX"], "source": "kendi", "code": ALWAYS}
+    assert first_day(**both)["result"]["first_date"] == "1985-10-01"
+    converted = first_day(**both, assumptions={"currency": "USD"})  # kur 2000'de başlar: NASDAQ-100 tek başına kalmasın
+    assert converted["result"]["first_date"] >= "2000-01-01"
+    assert store.brief_candidates(db, done["session_id"])[0]["result"]["first_date"] == "1987-12-30"
+    assert store.tried_codes(db, ["^GDAXI"], "sablon", None, "1988-12-29") == {done["code"]}
+    assert store.tried_codes(db, ["^GDAXI"], "sablon", None, "1987-01-01") == set()  # daha eski yıllar gelseydi yeniden
+
+
+def test_final_test_of_an_older_index_candidate_keeps_its_own_history(tmp_path, monkeypatch):
+    """G-1033: 2000'den ölçülmüş adayın final testi de 2000'den başlayan geçmişle hesaplanır."""
+    from vela.research import store
+    monkeypatch.setenv("VELA_HOLDOUT_START", "2024-01-01")
+    seen = []
+
+    def runner(code, frames, **kwargs):
+        seen.append(min(df.index[0] for df in frames.values()).year)
+        return in_process(code, frames)
+
+    def early(ticker, start, end):
+        index = pd.bdate_range(start, "2025-12-31", name="date")
+        close = 100 + np.arange(len(index)) / 50
+        return pd.DataFrame({"open": close, "high": close, "low": close, "close": close, "volume": 0.0}, index=index)
+
+    db = str(tmp_path / "s.sqlite")
+    client = TestClient(create_app(source=early, store_root=tmp_path / "d", results_db=db, research_runner=runner),
+                        base_url=BASE)
+    for first, year in (("2000-01-03", 2000), ("1987-12-30", 1987)):
+        session = store.create_session(db, "x", ["^GDAXI"], "DAX40 endeksi (^GDAXI)", 1, 0.0, assumptions={}, source="kendi")
+        candidate = store.add_candidate(db, session, "Hep içeride", ALWAYS, result={"first_date": first, "metrics": {}})
+        store.update_session(db, session, "bitti", "")
+        assert client.post(f"/api/research/candidates/{candidate}/final", headers=OWN).status_code == 200
+        assert seen[-1] == year
+
+
+def test_index_opens_from_2000_when_the_early_years_cannot_be_downloaded(tmp_path):
+    def source_without_early(ticker, start, end):
+        if start < "2000":
+            raise RuntimeError("Yahoo kapalı")
+        return source(ticker, start, end)
+
+    client = TestClient(create_app(source=source_without_early, store_root=tmp_path / "d", results_db=tmp_path / "s.sqlite"),
+                        base_url=BASE)
+    assert client.get("/api/candles", params={"symbol": "^GDAXI"}).status_code == 200

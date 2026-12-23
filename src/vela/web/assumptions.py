@@ -302,6 +302,11 @@ def usd_window(prices: pd.DataFrame, symbol: str, assumptions: Assumptions,
     return trimmed, note
 
 
+def native_currency(symbols, currency: str) -> bool:
+    """Bütün semboller kendi parasında mı ölçülüyor (kur çevrimi yok)?"""
+    return currency == "local" or all(symbol_currency(symbol) == currency for symbol in symbols)
+
+
 def measure_currency(symbol: str, assumptions: Assumptions) -> str:
     """Sonucun ölçüldüğü para birimi: seçilen para (USD, TRY, EUR) ya da "local"de varlığın parası."""
     return symbol_currency(symbol) if assumptions.currency == "local" else assumptions.currency
