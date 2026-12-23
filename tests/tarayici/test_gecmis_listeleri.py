@@ -138,3 +138,17 @@ def test_deleted_record_leaves_lists_and_hidden_selection_is_dropped(history):
     app.page.wait_for_function("() => document.getElementById('gecmis-tablosu').innerText.includes('Bu liste boş')")
     assert "15" not in app.page.evaluate("() => localStorage.getItem('vela.gecmis.listeler')")
     assert app.problems == []
+
+
+def test_pending_delete_confirmation_does_not_carry_over_to_another_list(history):
+    app = history
+    star(app, "Çift tepe").click()
+    new_list(app, "Birinci")
+    new_list(app, "İkinci")
+    app.page.keyboard.press("Escape")
+    app.page.click('#gecmis-listeleri button[data-liste="Birinci"]')
+    app.page.click("#gecmis-liste-sil")
+    app.page.click('#gecmis-listeleri button[data-liste="İkinci"]')
+    app.page.click("#gecmis-liste-sil")
+    assert app.page.inner_text("#gecmis-liste-sil") == "Emin misin?"
+    assert app.page.locator('#gecmis-listeleri button[data-liste="İkinci"]').count() == 1

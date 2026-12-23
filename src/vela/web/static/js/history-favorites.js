@@ -48,7 +48,7 @@ export function renderFavoriteBar(rows, allCount) {
   const custom = Boolean(active);
   $('gecmis-liste-adlandir').hidden = !custom;
   $('gecmis-liste-sil').hidden = !custom;
-  if (!custom && $('gecmis-liste-sil').dataset.onay) confirmFirst($('gecmis-liste-sil')); // bekleyen onay iptal
+  if ($('gecmis-liste-sil').dataset.onay) confirmFirst($('gecmis-liste-sil')); // bekleyen onay başka listeye geçmesin
 }
 
 function closeNameBox() {
