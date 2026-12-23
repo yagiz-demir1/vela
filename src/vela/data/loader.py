@@ -643,7 +643,10 @@ def load_prices(
             days = _valid_days(parts[0])
             if len(days) and len(settled) and days[-1] < settled[-1]:
                 # G-1197: kaynak kapalıyken paket önbellekten geride olabilir; yeni günleri silmez, eldeki tablo kalır.
-                parts, rescaled = [cached, cached.iloc[:0]], False
+                # Kapsanan aralık ve bitmemiş gün de eskisi gibi kalır: sonraki çağrı yeniden ister.
+                parts, rescaled = [cached], False
+                if meta_path.exists():
+                    _record_attempt(meta_path, now)
 
     non_empty = [p for p in parts if not p.empty]
     merged = pd.concat(non_empty) if non_empty else _normalize(None)

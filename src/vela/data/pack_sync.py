@@ -304,10 +304,8 @@ def pack_first(fetch: Callable[[str, str, str], pd.DataFrame], pack_dir: str | P
         seam_day = final
         if not tail.empty and final not in tail.index and ticker not in old_prices.RATES:
             # G-1197: Yahoo paketin son gününü şu an boş veriyor; ölçek, ikisinde de bulunan daha eski bir günle denetlenir.
-            try:
-                earlier = _normalize(fetch(ticker, data.index[-SEAM_DAYS:][0].strftime("%Y-%m-%d"), end))
-            except Exception:  # noqa: BLE001
-                return part
+            # Hata yutulmaz: yutulsaydı önbellek paketten sonraki günleri "indirildi" sayardı.
+            earlier = _normalize(fetch(ticker, data.index[-SEAM_DAYS:][0].strftime("%Y-%m-%d"), end))
             earlier.index = pd.DatetimeIndex(earlier.index).tz_localize(None).normalize()
             common = data.index.intersection(earlier.index)
             if len(common):

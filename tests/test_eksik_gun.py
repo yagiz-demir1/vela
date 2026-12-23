@@ -232,3 +232,60 @@ def test_jump_is_noticed_even_if_only_the_older_days_differ(ask, tmp_path):
     frame = load_prices(INDEX, "2026-10-01", "2026-12-24", source=mixed, cache_dir=str(tmp_path),
                         now=datetime(2026, 12, 23, 17, 30, tzinfo=UTC))
     assert len(calls) == 2 and set(frame["close"]) == {100.0}
+
+
+def test_discarded_download_is_not_recorded_as_done(packed, tmp_path):
+    """Geride kalan indirme atılınca kapsanan aralık da genişlemez: eski yıllar sonraki çağrıda istenir."""
+    yahoo, run = packed
+    yahoo.close = dict.fromkeys([*weekdays("2026-08-03", "2026-10-30"), *yahoo.close], 100.0)
+    yahoo.down = True
+    source = pack_sync.pack_first(yahoo, tmp_path / "paket")
+
+    def early(hour):
+        return load_prices(INDEX, "2026-08-01", "2026-12-23", source=source, cache_dir=str(tmp_path),
+                           now=datetime(2026, 12, 23, hour, tzinfo=UTC))
+
+    assert early(17).index[0] == pd.Timestamp("2026-11-02")
+    yahoo.down = False
+    source = yahoo
+    assert early(18).index[0] == pd.Timestamp("2026-08-03")
+
+
+def test_intraday_price_stays_unfinished_when_the_download_is_discarded(tmp_path):
+    yahoo = Yahoo(weekdays("2026-12-01", "2026-12-22"))
+    yahoo.close = dict.fromkeys(yahoo.close, 100.0)
+    yahoo.close[pd.Timestamp("2026-12-22")] = 90.0
+
+    def at(hour, source):
+        return load_prices(INDEX, "2026-11-01", "2026-12-23", source=source, cache_dir=str(tmp_path),
+                           now=datetime(2026, 12, 22, hour, tzinfo=UTC))
+
+    assert at(10, yahoo)["close"].iloc[-1] == 90.0  # seans içi
+    yahoo.close = {day: value / 2 for day, value in yahoo.close.items()}
+    yahoo.close[pd.Timestamp("2026-12-22")] = 48.0
+    calls = []
+
+    def short_full(ticker, start, end):  # kapanış geldi, ama baştan indirme 18.12'de kaldı
+        calls.append(start)
+        return yahoo(ticker, start, end if len(calls) == 1 else "2026-12-19")
+
+    at(17, short_full)
+    assert len(calls) == 2
+    assert at(19, yahoo)["close"].iloc[-1] == 48.0
+
+
+def test_failed_scale_check_of_the_pack_is_an_error_not_a_short_table(packed):
+    yahoo, run = packed
+    yahoo.close[pd.Timestamp("2026-12-23")] = 100.0
+    yahoo.hide("2026-12-18")
+    calls = []
+
+    def limited(ticker, start, end):
+        calls.append(start)
+        if len(calls) == 2:
+            raise OSError("istek sınırı")
+        return yahoo(ticker, start, end)
+
+    with pytest.raises(OSError):
+        pack_sync.pack_first(limited)(INDEX, "2026-11-01", "2026-12-24")
+    assert len(calls) == 2
