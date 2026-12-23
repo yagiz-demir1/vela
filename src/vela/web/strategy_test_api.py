@@ -18,10 +18,12 @@ from pydantic import BaseModel
 import vela.data.fundamentals_pit as fundamentals_pit
 from vela.data.history import DEFAULT_START_NOTE, default_test_start
 from vela.engine.backtest import run_backtest
+from vela.engine.layers import active_days
 from vela.engine.sessions import TIMINGS, daily_result, day_trades, held_days, spread_cash
 from vela.indicators.coverage import late_notes
 from vela.metrics import equity_metrics, finite_or_none, hit_rate, sharpe, trade_count
 from vela.metrics.trades import best_trades_report
+from vela.research.layered import LayeredBook
 from vela.results import history as results_history
 from vela.results.db import count_trials, log_trial
 from vela.strategies.sandbox import companion_options, run_strategy_code
@@ -49,6 +51,7 @@ from vela.web.assumptions import (
 from vela.web.benchmarks import CASH_LABEL, HOLD_LABEL, benchmark_equity
 from vela.web.candles import clean_candles, known_symbol, series_to_points
 from vela.web.history_api import remember
+from vela.web.layered_measure import account_for, layer_notes, layered_assumptions, layered_trades
 from vela.web.real_returns import real_summary
 from vela.web.regime_api import strategy_regimes
 from vela.web.tax_settings import TaxSettings, after_costs, tax_note
@@ -285,16 +288,24 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
             raise HTTPException(400, str(exc)) from None
         try:
             result = run_strategy_code(body.code, development if body.period == "gelistirme" else prices,
-                                       params=body.params, timings=TIMINGS, **companion_options(body.code, body.symbol, read_daily))
+                                       params=body.params, timings=TIMINGS, layers=True, **companion_options(body.code, body.symbol, read_daily))
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
         timing = result["timing"]  # G-970: açılışta, gün içinde ya da gecelik işlem yapan kod
         by_steps = timing != "kapanis"
+        layered = result.get("legs") is not None  # G-1220: spot, vadeli ve opsiyon katmanları
         chosen_assumptions = body.assumptions
+        if by_steps and body.risk.active:
+            raise HTTPException(400, "Risk kuralları (zarar kes, boyut, azami düşüş) açılışta, gün içinde ya da gecelik "
+                                     "işlem yapan stratejide kullanılamaz; Risk penceresinden kapatıp yeniden dene.")
+        if layered and body.risk.active:
+            raise HTTPException(400, "Risk kuralları (zarar kes, boyut, azami düşüş) katmanlı stratejide (vadeli, opsiyon) "
+                                     "kullanılamaz; Risk penceresinden kapatıp yeniden dene.")
+        layered_notes: list[str] = []
+        if layered:
+            chosen_assumptions, layered_notes = layered_assumptions(body.assumptions)
+            body.assumptions = chosen_assumptions.model_copy(update={"execution": "close"})  # gecikme katmanların içinde
         if by_steps:
-            if body.risk.active:
-                raise HTTPException(400, "Risk kuralları (zarar kes, boyut, azami düşüş) açılışta, gün içinde ya da gecelik "
-                                         "işlem yapan stratejide kullanılamaz; Risk penceresinden kapatıp yeniden dene.")
             body.assumptions = body.assumptions.model_copy(update={"execution": "close"})  # işlem zamanı koddan
 
         prices = period_prices
@@ -318,7 +329,8 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
             notes.insert(0, boundary_note)
         # 07.12: piyasaya göre koşullar (seçiliyse): BIST hissesinde açığa satış yok, maliyet piyasanın profili.
         # Açığa satış kısıtı risk kurallarından önce: önce izin verilen yön, sonra boyut.
-        positions, short_note = allowed_positions(positions, body.symbol, body.assumptions)
+        # Katmanlı stratejide açığa satış vadeliyle yapılır, kısıt uygulanmaz.
+        positions, short_note = (positions, None) if layered else allowed_positions(positions, body.symbol, body.assumptions)
         # G-310: hacme göre kayma bütün yerel geçmişten (dönemin ilk günleri de geçmişi görsün; her gün sadece öncesi)
         cost_bps = effective_cost(body.symbol, body.cost_bps, body.assumptions,
                                   development if body.period == "gelistirme" else prices_all, read_daily)
@@ -340,8 +352,18 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
             raw_positions = limited_positions(raw_positions, local_prices, body.symbol, body.assumptions)[0]
         if limit_note:
             notes.append(limit_note)
+        book = None
+        if layered:
+            try:
+                account = account_for(body.symbol, prices, result["legs"], cost_bps, chosen_assumptions, read_daily, close, local_prices)
+            except ValueError as exc:
+                raise HTTPException(400, str(exc)) from None
+            book = LayeredBook({body.symbol: account}, options["cash_returns"])
+            every_day = pd.DataFrame({body.symbol: True}, index=prices.index)
 
         def backtest_equity(series: pd.Series) -> pd.Series:
+            if book is not None:
+                return book.portfolio(every_day)["equity"]
             if by_steps:
                 return daily_result(step_result(halves, cost_bps, options))["equity"]
             # G-122: nakit faizi seçiliyse boştaki para faiz kazanır (options) ve Sharpe faize göre ölçülür.
@@ -361,9 +383,13 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
         traded, trade_positions = (halves.measured["close"], halves.positions) if by_steps else (close, positions)
         # Motorun gerçekten kazandığı fiyat: ertesi gün açılışında gün i'nin pozisyonu i+1'in açılışında başlar.
         filled = next_open_fill(options["open_prices"], close) if options.get("execution") == "next_open" else traded
-        notes += short_interest_notes({body.symbol: trade_positions}, body.assumptions)
-        metrics = {**equity_metrics(equity, risk_free), "trades": trade_count(trade_positions),
-                   "hit_rate": hit_rate(filled, trade_positions)}
+        if book is None:
+            notes += short_interest_notes({body.symbol: trade_positions}, body.assumptions)
+            counted = {"trades": trade_count(trade_positions), "hit_rate": hit_rate(filled, trade_positions)}
+        else:
+            counted = {"trades": book.trade_count(), "hit_rate": book.win_rate()}
+            notes += layered_notes + layer_notes(book.accounts, book.report(), chosen_assumptions)
+        metrics = {**equity_metrics(equity, risk_free), **counted}
 
         def measure_trades(held: pd.DataFrame) -> dict[str, float]:
             """G-1012: aynı motor, işlemlerin bir kısmı nakde çevrilmiş pozisyonlarla."""
@@ -372,7 +398,7 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
                                   else backtest_equity(left))
 
         cost_table = cost_bps.reindex(filled.index, method="ffill").to_frame() if isinstance(cost_bps, pd.Series) else cost_bps
-        without_best = best_trades_report(
+        without_best = book.without_best(every_day) if book is not None else best_trades_report(
             filled.to_frame("close"), trade_positions.to_frame("close"), measure_trades, cost_rate=cost_table / 10000,
             cash=spread_cash(options.get("cash_returns"), filled.index), borrow_bps=options["borrow_bps"],
             short_interest={"close"} if options.get("short_interest") else ())
@@ -389,10 +415,13 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
             tax_curve = step_result(halves, cost_bps, options)["equity"].iloc[1:], halves.positions.iloc[1:]
         else:  # "ertesi gün açılışı"nda gün i'nin pozisyonu i+1'in açılışında başlar
             tax_curve = equity, positions.shift(1, fill_value=0.0) if at_open else positions
-        net = after_costs(body.tax, *tax_curve, benchmark, benchmark_invested=not deposit, opens=at_open)
+        if layered and body.tax.active:
+            notes.append("Vergi ve fon gideri katmanlı stratejide hesaplanmadı: vadeli ve opsiyon kazancı ayrı vergilenir.")
+        net = None if layered else after_costs(body.tax, *tax_curve, benchmark, benchmark_invested=not deposit, opens=at_open)
         if net:
             notes.append(tax_note(net, metrics["annual_return"], bench["annual_return"]))
         trades = (day_trades(trade_list(halves.local, halves.positions), prices.index) if by_steps
+                  else layered_trades(account, book.symbol_runs()[body.symbol]) if layered
                   else trade_list(prices, positions, body.assumptions.execution))
 
         log_trial(results_db, {
@@ -413,6 +442,8 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
         # G-122: reel getiri metriklerde de durur (geçmişe yazılır); hesaplanamadıysa None.
         clean_metrics["real_total_return"] = real["total_return"] if real else None
         clean_benchmark["real_total_return"] = real["benchmark_total_return"] if real else None
+        # Katmanlı stratejide pozisyon sadece spot ve vadelidir; opsiyonun tutulduğu gün de piyasada sayılır.
+        in_market = positions if book is None else pd.Series(active_days(account.legs).astype(float), index=positions.index)
         stored = stored_assumptions(body.assumptions, body.risk)
         if net:
             stored["tax"] = net["settings"]
@@ -453,13 +484,14 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
             **single_deflated_sharpe(results_db, history_id),
             "real": real,
             "after_costs": net,  # G-1100
+            "layers": book.report() if layered else None,  # G-1220: katman başına katkı, maliyet, prim, teminat çağrıları
             "risk": risk_summary(body.risk, risk_info, halted, without),
             # 07.12: piyasa rejimine göre sonuç (yükseliş / düşüş / yatay; yerel kapanışlardan, geleceğe bakmadan).
-            "regimes": strategy_regimes(prices_all["close"], equity, benchmark, positions),
+            "regimes": strategy_regimes(prices_all["close"], equity, benchmark, in_market),
             # G-137: Monte Carlo (işlem sırası karıştırma ve yeniden örnekleme; sabit tohum).
             # G-970: yarım günlük adımlarda, art arda günlerin işlemleri ayrı sayılsın.
             "monte_carlo": (monte_carlo(step_result(halves, cost_bps, options)["equity"], halves.positions) if by_steps
-                            else monte_carlo(equity, positions)),
+                            else monte_carlo(equity, in_market)),
         }
 
     return strategy_test

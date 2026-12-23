@@ -407,6 +407,14 @@ Yağız 23.12: testleri birleştir, gereksizleri sil, aynı işlemin sonucunu te
 - **Sıkıştırma:** G-906'dan önceki adayların eğrileri sonucun içinde sıkıştırılmamış duruyordu (aday başına ~150 KB). `store.compress_old` açılışta arka planda bugünkü biçime geçirir: önce veritabanı kopyası (`sonuclar.sqlite.yedek-g1200`), her aday geri açılıp eskisiyle birebir karşılaştırılır, farklıysa olduğu gibi kalır; yarıda kesilirse sonraki açılışta sürer.
 - **Uyarı:** Kayıt dosyası 500 MB'ı geçince Sonuç geçmişi yalnız uyarır.
 
+## 2026-12-23 · Kaldıraç, vadeli ve opsiyon yalnız kodda, katman listesi olarak (G-1220, G-1221, G-1222)
+
+- **Karar:** Kod `[spot(..), vadeli(..), opsiyon(..)]` döndürür; hepsi tek hesapta günlük izlenir (`engine/layers.py`). Hazır kalıplara girmez (Yağız 23.12: aylara bölünmüş tablolar istemiyor). Eski stratejilerin yolu ve sonucu değişmedi.
+- **Vadeli:** ayrı vade fiyatı yok; günlük kazanç fiyat değişimi eksi faizdir. Üç ayda bir geçiş maliyeti ve günlük kapanışta teminat denetimi vardır; gün içi çağrı görülmez.
+- **Opsiyon primi tahmindir:** Black-Scholes, oynaklık endeksi (VIX, VXN; DAX'ta 0,76 · dünkü VIX + 0,33 · 20 günlük oynaklık) ve kullanım fiyatına göre düzeltme. Ücretsiz geçmiş opsiyon fiyatı yok. Günlük motor gerçek endekslerle: PPUT 7,48 / 7,42, BXY 9,43 / 9,55, BXM 6,73 / 5,72, BXN 7,94 / 8,19 (yıllık yüzde); 90 günlük opsiyonlu CLL 8,46 / 6,83, bu yüzden 45 günden uzun vadede uyarı yazar.
+- **Boştaki para bu stratejilerde hep faiz kazanır:** vadelinin fiyatında faiz vardır; faizsiz ölçüm kaldıracı bedava gösterirdi.
+- **Bilinen sınır:** hangi haftanın vadesinin seçildiği sonucu yılda 1–3 puan oynatabilir. Risk penceresi, vergi, çapraz test ve sanal takip katmanlı stratejide kullanılamaz.
+
 ## 23.12: Toplu okuma havuzları kalır, hesap sıraya girer; sıra hiçbir şeyi kilitlemez (G-1082)
 
 - **Ölçüm:** sekiz iş parçacığı aynı anda pandas işi yapınca tek sıradan yavaş (yorumlayıcı kilidi): BIST100 puan sıralaması havuzla 3,7 sn, tek sırayla 1,8 sn. Havuz yine de gerekli: kaydı olmayan şirketin finansalları ve eskimiş sembolün fiyatı ağdan gelir, sembol başına ayrı istek.

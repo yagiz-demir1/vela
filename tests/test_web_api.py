@@ -592,7 +592,7 @@ def all_data_in_development_period(monkeypatch):
     monkeypatch.setenv("VELA_HOLDOUT_START", "2030-01-01")
 
 
-def in_process(code, prices, params=None, timeout=10.0, memory_mb=1024, timings=None):
+def in_process(code, prices, params=None, timeout=10.0, memory_mb=1024, timings=None, layers=False):
     """Testlerde hızlı olsun diye stratejiyi aynı süreçte çalıştırır (ayrı süreç G-093'ün testlerinde)."""
     strategy = compile_strategy(code)
     params = params or {}
@@ -745,7 +745,7 @@ def period_app(tmp_path, monkeypatch):
     """Final sınırı 2024-04-01; stratejiye verilen fiyat tabloları `seen`'e yazılır."""
     seen = []
 
-    def recording(code, prices, params=None, timeout=10.0, memory_mb=1024, timings=None):
+    def recording(code, prices, params=None, timeout=10.0, memory_mb=1024, timings=None, layers=False):
         seen.append(prices)
         return in_process(code, prices, params)
 
