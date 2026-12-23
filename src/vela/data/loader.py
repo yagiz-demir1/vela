@@ -15,6 +15,8 @@ from vela.data.filenames import safe_stem
 
 
 REQUIRED_COLUMNS = ["open", "high", "low", "close", "volume"]
+UNFINISHED = "bitmemis_gun"  # tablonun `attrs`ında kapanışı kesinleşmemiş gün; depo dosyasında da durur (G-1061)
+UNFINISHED_DAYS = 5  # kaynak bir günü bu kadar takvim günü vermezse o gün yok sayılır (ör. tatile yazılmış yarım mum)
 UNFINISHED_RETRY = timedelta(hours=1)  # bitmemiş gün en erken bu kadar sonra yeniden istenir (G-1061)
 RAW_CLOSE = "raw_close"  # düzeltilmemiş kapanış (11.12); kaynak vermezse boş
 
@@ -132,18 +134,33 @@ def _write_meta(meta_path: Path, start: pd.Timestamp, end: pd.Timestamp, spliced
     meta_path.write_text(json.dumps(meta), encoding="utf-8")
 
 
-def _read_unfinished(meta_path: Path) -> tuple[pd.Timestamp, datetime] | None:
-    """(gün içinde inmiş ve henüz kesinleşmemiş gün, son indirme anı); böyle gün yoksa None (G-1061)."""
+def _record_attempt(meta_path: Path, now: datetime) -> None:
+    """Kaynağa soruldu ama cevap gelmedi: sonraki deneme `UNFINISHED_RETRY` sonra."""
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    meta["fetched"] = now.isoformat(timespec="seconds")
+    meta_path.write_text(json.dumps(meta), encoding="utf-8")
+
+
+def _read_unfinished(ticker: str, cache_dir: str | Path, now: datetime) -> tuple[pd.Timestamp, datetime] | None:
+    """(kapanışı kesinleşmemiş gün, kaynağa son sorulan an); böyle gün yoksa None (G-1061).
+
+    G-1061 öncesi kayıtta indirme anı yoktur: dosyanın değişme zamanı kullanılır (son gün o anda açık mıydı)."""
+    stem = safe_stem(ticker)
+    meta_path = Path(cache_dir) / f"{stem}.json"
     if not meta_path.exists():
         return None
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
-    if not meta.get("unfinished"):
+    if "fetched" in meta:
+        found = (pd.Timestamp(meta["unfinished"]), datetime.fromisoformat(meta["fetched"])) if meta.get("unfinished") else None
+    else:
+        fetched, cache_path = datetime.fromtimestamp(meta_path.stat().st_mtime, UTC), Path(cache_dir) / f"{stem}.csv"
+        if now - fetched > timedelta(days=UNFINISHED_DAYS) or not cache_path.exists():
+            return None
+        day = _last_unfinished(ticker, _read_cache_csv(cache_path), fetched)
+        found = (day, fetched) if day is not None else None
+    if found is None or now - found[0].tz_localize("UTC") > timedelta(days=UNFINISHED_DAYS):
         return None
-    return pd.Timestamp(meta["unfinished"]), datetime.fromisoformat(meta["fetched"])
-
-
-def _meta_path(ticker: str, cache_dir: str | None) -> Path:
-    return Path(cache_dir or os.environ.get("VELA_CACHE_DIR", ".cache/prices")) / f"{safe_stem(ticker)}.json"
+    return found
 
 
 def _retry_due(ticker: str, unfinished: tuple[pd.Timestamp, datetime], now: datetime) -> bool:
@@ -155,16 +172,10 @@ def _retry_due(ticker: str, unfinished: tuple[pd.Timestamp, datetime], now: date
     return now - fetched >= UNFINISHED_RETRY
 
 
-def unfinished_day(ticker: str, cache_dir: str | None = None) -> pd.Timestamp | None:
-    """Önbellekte kapanışı kesinleşmemiş gün: mum gün içinde indi ve sonra tam hâli gelmedi. Yoksa None."""
-    found = _read_unfinished(_meta_path(ticker, cache_dir))
-    return found[0] if found else None
-
-
 def needs_final_close(ticker: str, now: datetime | None = None, cache_dir: str | None = None) -> bool:
     """Bitmemiş gün artık bitti ve yeniden istenmeli mi (web: dosya taze görünse de indirilir)?"""
-    found = _read_unfinished(_meta_path(ticker, cache_dir))
     now = now or datetime.now(UTC)
+    found = _read_unfinished(ticker, cache_dir or os.environ.get("VELA_CACHE_DIR", ".cache/prices"), now)
     return found is not None and market_close.is_final(ticker, found[0], now) and _retry_due(ticker, found, now)
 
 
@@ -311,9 +322,24 @@ def load_prices(
         elif RAW_CLOSE not in cached.columns:
             cached = cached.assign(**{RAW_CLOSE: float("nan")})
 
-    pending = _read_unfinished(meta_path) if coverage is not None else None
+    pending = _read_unfinished(ticker, cache_dir, now) if coverage is not None else None
+    # Aralık zaten elde, sadece bitmemiş gün yeniden soruluyor: kaynak kapalıysa eldeki tablo döner.
+    only_retry = pending is not None and coverage[0] <= req_start and req_end <= coverage[1]
+
+    received: list[pd.DataFrame] = []
+
+    def ask(first: str, last: str) -> pd.DataFrame:
+        try:
+            received.append(fetch(ticker, first, last))
+            return received[-1]
+        except Exception:
+            if pending is not None:
+                _record_attempt(meta_path, now)
+            raise
+
     parts = [cached]
     rescaled = False
+    asked = pending[1] if pending is not None else now  # son günlerin kaynağa sorulduğu an
     if coverage is None:
         parts.append(fetch(ticker, start, end))
         new_start, new_end = req_start, req_end
@@ -328,22 +354,35 @@ def load_prices(
         if req_start < cov_start:
             # Önbellekteki ilk geçerli gün de indirilir (bitiş hariç olduğu için +1 gün): ölçek kontrolü.
             head_end = valid[0] + pd.Timedelta(days=1) if len(valid) else cov_start
-            head = fetch(ticker, start, head_end.strftime("%Y-%m-%d"))
+            head = ask(start, head_end.strftime("%Y-%m-%d"))
             rescaled = len(valid) > 0 and not head.empty and not _same_scale(cached, head, valid[0])
             parts.insert(0, head)
         if req_end > cov_end and not rescaled:
             # Önbellekteki son geçerli günden başlanır: o gün ölçek kontrolü için tekrar indirilir.
             tail_start = settled[-1] if len(settled) else valid[-1] if len(valid) else cov_end
-            tail = fetch(ticker, tail_start.strftime("%Y-%m-%d"), end)
-            rescaled = len(settled) > 0 and not tail.empty and not _same_scale(cached, tail, settled[-1])
-            if pending is not None and len(tail) and tail.index[-1] > pending[0]:
-                parts = [part[part.index != pending[0]] if part is cached else part for part in parts]
-            parts.append(tail)
+            try:
+                tail = ask(tail_start.strftime("%Y-%m-%d"), end)
+            except Exception:
+                if not only_retry:
+                    raise
+                tail = None
+            if tail is not None:
+                asked = now
+                rescaled = len(settled) > 0 and not tail.empty and not _same_scale(cached, tail, settled[-1])
+                if pending is not None and len(tail) and tail.index[-1] > pending[0]:
+                    # Kaynak sonraki günü verdi: gün içi fiyatı tabloda kalmaz (tam hâli geldiyse `tail`dedir).
+                    parts = [part[part.index != pending[0]] if part is cached else part for part in parts]
+                parts.append(tail)
         new_start, new_end = min(req_start, cov_start), max(req_end, coverage[1])
 
     if rescaled:
         # Geçmiş yeniden ölçeklenmiş: eski önbellek atılır, bütün aralık tek seferde (tek ölçekte) indirilir.
-        parts = [fetch(ticker, new_start.strftime("%Y-%m-%d"), new_end.strftime("%Y-%m-%d"))]
+        try:
+            parts = [ask(new_start.strftime("%Y-%m-%d"), new_end.strftime("%Y-%m-%d"))]
+        except Exception:
+            if not only_retry:
+                raise
+            parts, rescaled = [cached], False
 
     non_empty = [p for p in parts if not p.empty]
     merged = pd.concat(non_empty) if non_empty else _normalize(None)
@@ -352,15 +391,14 @@ def load_prices(
     if merged.empty:  # G-909: boş sonuç önbelleğe yazılmaz; sonraki çağrı bütün aralığı yeniden ister
         raise ValueError(f"{ticker} için veri boş döndü veya bulunamadı.")
     Path(cache_dir).mkdir(parents=True, exist_ok=True)
+    unfinished = pending[0] if pending is not None else None
     if len(parts) > 1 or rescaled or coverage is None or not meta_path.exists():
         merged.to_csv(cache_path)
-        fresh_parts = parts if coverage is None or rescaled else [part for part in parts if part is not cached]
-        if pending is not None and pending[0] in merged.index and not any(pending[0] in p.index for p in fresh_parts):
-            unfinished = pending[0]  # kaynak o günü yine vermedi: eldeki gün içi fiyatı kapanış sayılmaz
-        else:
+        # Kaynak bitmemiş günü yine vermediyse gün işaretli kalır (satırı olsun olmasın) ve yeniden istenir.
+        if pending is None or any(pending[0] in part.index for part in received):
             unfinished = _last_unfinished(ticker, merged, now)
         _write_meta(meta_path, new_start, new_end,
-                    spliced if coverage is None or rescaled else _read_spliced(meta_path), now, unfinished)
+                    spliced if coverage is None or rescaled else _read_spliced(meta_path), asked, unfinished)
 
     # Bitiş günü hariç (yfinance ile aynı): sonuç önbelleğin geçmişine bağlı olmasın, hep aynı olsun.
     df = merged.loc[(merged.index >= req_start) & (merged.index < req_end)].copy()
@@ -371,4 +409,6 @@ def load_prices(
     inferred = pd.infer_freq(df.index) if len(df) >= 3 else None
     if inferred is not None:
         df.index.freq = inferred
+    if unfinished is not None and unfinished < req_end:
+        df.attrs[UNFINISHED] = unfinished.strftime("%Y-%m-%d")
     return df

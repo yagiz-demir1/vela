@@ -28,6 +28,7 @@ MARKET_CLOSE = {
     "DJI": ("America/New_York", "16:00"),
     "RUSSELL": ("America/New_York", "16:00"),
     "CBOE": ("America/New_York", "16:15"),
+    "CME": ("America/New_York", "17:00"),
     "COMEX": ("America/New_York", "17:00"),
     "NYMEX": ("America/New_York", "17:00"),
     "CBOT": ("America/New_York", "17:00"),

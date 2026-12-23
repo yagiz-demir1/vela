@@ -29,7 +29,7 @@ from typing import Any, Callable
 import numpy as np
 import pandas as pd
 
-from vela.data.loader import unfinished_day
+from vela.data.loader import UNFINISHED
 from vela.data.market_close import BUFFER, FALLBACK_CLOSE, MARKET_CLOSE, close_time  # noqa: F401 (saatleri causal/sharp.py de buradan okur)
 from vela.data.symbols import display_name, get_symbol
 from vela.engine.market_rules import restrict_shorts, trade_cost_bps
@@ -223,7 +223,8 @@ def record_tracking(tracking: dict[str, Any], read_daily: Callable[[str], pd.Dat
         if prices is None or prices.empty:
             errors[symbol] = "Veri yüklenemedi."
             continue
-        waiting = unfinished_day(symbol)  # G-1061: gün içinde inmiş, kapanıştan sonra yenilenememiş mum kapanış değildir
+        # G-1061: gün içinde inmiş ve kapanıştan sonra yenilenememiş mum kapanış değildir; o gün ve sonrası bekler.
+        waiting = pd.Timestamp(prices.attrs[UNFINISHED]) if prices.attrs.get(UNFINISHED) else None
         for day in pending_days(tracking, symbol, prices.index, last.get(symbol), now):
             if waiting is not None and day >= waiting:
                 break
