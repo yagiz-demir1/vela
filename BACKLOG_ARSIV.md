@@ -7053,6 +7053,14 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Kapsam dışı:** Formülde aynı göstergenin tekrar hesaplanması; öteki göstergeler (her biri mum başına iş yapmıyor ya da süresi 40 ms'nin altında).
 
+## [x] G-982 (1/3): Alarmlar hesapla eşitlenir (Yağız 20.12 hesap planı, 6. adım)
+
+**Hedef:** Girişli hesapta alarmların kurulması, silinmesi ve açılıp kapanması bütün bilgisayarlara gider. Yeni bilgisayar geçmiş günler için çalmaz. Eşitleme durum dosyası bozulunca gönderilmemiş değişiklik kaybolmaz.
+
+**Bitme şartı (test):** `tests/test_alarm_esitleme.py`, `tests/tarayici/test_hesap_esitleme.py::test_arrived_alarm_appears_in_the_open_tab`
+
+**Kapsam dışı:** Kendi göstergeler (2/3) ve stratejiler (3/3): gelen kod çalışmadan önce onay ister.
+
 ## [x] G-1053: SEC başlık saatleri doğru olsun, eski kayıtlar dahil (Yağız 23.12)
 
 **Hedef:** SEC bildiriminin zamanı kaynağın verdiği UTC zamanıdır (New York saati sayılmaz); yanlış yazılmış satır yeniden okununca düzelir, bu bilgisayara da arşivden gelir.

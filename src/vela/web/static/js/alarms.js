@@ -165,6 +165,11 @@ function tabOpen() {
   return !tab.hidden && tab.offsetParent !== null;
 }
 
+/** G-982: hesaptan alarm geldi ya da silindi; açık sekme yenilenir. */
+export function reloadAlarms() {
+  if (tabOpen()) loadPage().catch((error) => setStatus(error.message, 'hata'));
+}
+
 async function openTab() {
   // Büyütülmüş grafikte strateji paneli gizli: alarm paneli görünsün diye büyütme kapanır.
   if (document.body.classList.contains('grafik-buyuk')) $('grafik-buyut').click();
