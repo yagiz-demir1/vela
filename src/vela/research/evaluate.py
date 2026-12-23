@@ -13,6 +13,7 @@ import pandas as pd
 
 from vela.engine.sessions import daily_result, spread_cash
 from vela.engine.portfolio import align_closes, cost_rates, equal_weight, run_portfolio
+from vela.engine.shorting import carried_weights, price_factors
 from vela.metrics import equity_metrics, finite_or_none, hit_rate, trade_count
 from vela.metrics.trades import best_trades_report
 from vela.validation.walkforward import walk_forward_splits
@@ -79,7 +80,7 @@ def yearly_returns(strategy: pd.Series, benchmark: pd.Series) -> list[dict]:
     rows = []
     previous = (float(strategy.iloc[0]), float(benchmark.iloc[0]))
     for year, ends in pd.DataFrame({"s": strategy, "b": benchmark}).groupby(strategy.index.year).last().iterrows():
-        rows.append({"year": int(year), "strategy": finite_or_none(ends["s"] / previous[0] - 1),
+        rows.append({"year": int(year), "strategy": finite_or_none(ends["s"] / previous[0] - 1) if previous[0] else None,
                      "benchmark": finite_or_none(ends["b"] / previous[1] - 1)})
         previous = (float(ends["s"]), float(ends["b"]))
     return rows
@@ -111,12 +112,13 @@ def symbol_breakdown(closes: pd.DataFrame, positions: dict[str, pd.Series], memb
         held = positions.get(symbol, pd.Series(0.0, index=close.index))
         held = held.reindex(close.index).ffill().fillna(0.0)
         trades = trade_count(held)
-        daily = held.shift(1).fillna(0.0) * close.pct_change().fillna(0.0)
+        _, carried = carried_weights(close.to_numpy(dtype=float), held.to_numpy(dtype=float))  # G-1070: açığa satış
+        growth = price_factors(carried[:-1], close.pct_change().to_numpy()[1:])
         inside = None if member is None else np.asarray(member(symbol, close.index), dtype=bool)
         open_days = len(close) if inside is None else int((inside | (held != 0).to_numpy()).sum())
         rows.append({"symbol": symbol, "trades": trades,
                      "win_rate": finite_or_none(hit_rate(close, held)) if trades else None,
-                     "strategy": finite_or_none(float((1.0 + daily).prod() - 1.0)),
+                     "strategy": finite_or_none(float(growth.prod() - 1.0)),
                      "buy_hold": buy_hold_return(close, inside),
                      "exposure": float((held != 0).sum() / open_days) if open_days else 0.0, "days_held": int((held != 0).sum())})
     return rows
@@ -154,6 +156,8 @@ def _period_return(equity: pd.Series, dates: pd.DatetimeIndex) -> float:
     """Test penceresinin getirisi: pencereden önceki son değerden pencerenin son değerine."""
     position = equity.index.get_indexer([dates[0]])[0]
     start = equity.iloc[position - 1] if position > 0 else equity.iloc[0]
+    if start == 0:  # sermaye daha önce bitti (açığa satış): kazanç da kayıp da yok
+        return 0.0
     return float(equity.loc[dates[-1]] / start - 1)
 
 

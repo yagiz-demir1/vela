@@ -91,7 +91,7 @@ def sharpe_summary(equity: pd.Series, benchmark: pd.Series, deposit: bool = Fals
     `deposit`: karşılaştırma mevduat faizi. Onun Sharpe'ı tanım gereği 0'dır (kendi faizine göre); test stratejinin
     faizin üstündeki getirisinin Sharpe'ının 0'dan farkıdır (ham faiz serisinin Sharpe'ı 15–20 çıkar, inceleme 11.12).
     """
-    strategy_returns = equity.pct_change().dropna()
+    strategy_returns = equity.pct_change().iloc[1:].fillna(0.0)  # sermaye bittiyse (0 / 0) getiri 0
     benchmark_returns = benchmark.pct_change().dropna()
     if len(strategy_returns) < 30:
         return None

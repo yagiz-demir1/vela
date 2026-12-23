@@ -1,6 +1,7 @@
 """Hızlandırılmış (vektörel) hesapların eski döngülü hâllerle aynı sonucu verdiğini doğrular (2026-11-29).
 
-Aşağıdaki `_ref_*` fonksiyonları, hızlandırmadan önceki kodun birebir kopyasıdır. Yeni kod her rastgele
+Aşağıdaki `_ref_*` fonksiyonları, hızlandırmadan önceki kodun birebir kopyasıdır (G-1070: açığa satışta sabit adet
+kuralı `_ref_run_backtest`'e de eklendi). Yeni kod her rastgele
 girdide bunlarla aynı sonucu vermeli: backtest, işlem sayısı, durum koruyan pozisyonlar ve göstergeler
 bit bit aynı; isabet oranı aynı (kârlı/kârsız sınıflaması değişmez).
 """
@@ -27,10 +28,19 @@ def _ref_run_backtest(close, positions, cost_bps=0.0):
     cost_rate = cost_bps / 10000.0
     current_equity *= (1.0 - cost_rate * abs(positions.iloc[0]))
     equity_values[0] = current_equity
+    entry = close.iloc[0]
     for i in range(1, n):
         price_ret = (close.iloc[i] / close.iloc[i - 1]) - 1.0
-        current_equity *= (1.0 + positions.iloc[i - 1] * price_ret)
-        pos_change = abs(positions.iloc[i] - positions.iloc[i - 1])
+        target = positions.iloc[i - 1]
+        held, closing = target, target
+        if target < 0:  # G-1070: satılan adet sabit; oran girişten bugüne fiyatla değişir
+            before, now = close.iloc[i - 1] / entry, close.iloc[i] / entry
+            held = target * before / (1.0 + target * (before - 1.0))
+            closing = target * now / (1.0 + target * (now - 1.0))
+        current_equity *= (1.0 + held * price_ret)
+        pos_change = abs(positions.iloc[i] - closing) if positions.iloc[i] != target else 0.0
+        if positions.iloc[i] != target:
+            entry = close.iloc[i]
         current_equity *= (1.0 - cost_rate * pos_change)
         equity_values[i] = current_equity
     equity = pd.Series(equity_values, index=close.index)
