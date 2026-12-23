@@ -15,6 +15,7 @@ from typing import Any, Dict, Optional
 import pandas as pd
 
 from vela.engine.sessions import CLOSE_ONLY
+from vela.indicators.external_series import refuse_smoothed
 
 ALLOWED_IMPORTS = ("math", "statistics", "numpy", "pandas")
 FORBIDDEN_NAMES = ("__import__", "eval", "exec", "open", "compile", "importlib")
@@ -200,9 +201,13 @@ def run_strategy_code(
     timeout: float = 10.0,
     memory_mb: int = 1024,
     timings: tuple = CLOSE_ONLY,
+    live: bool = False,
 ) -> dict[str, Any]:
-    """Strateji kodunu ayrı süreçte, zaman ve bellek sınırlarıyla çalıştırır. `timings`: `_check_timing`."""
+    """Strateji kodunu ayrı süreçte, zaman ve bellek sınırlarıyla çalıştırır. `timings`: `_check_timing`; `live`: sadece
+    bugünün sinyali okunur, geçmiş ölçülmez (alarm); o zaman testte yasak seriler serbesttir (G-1030)."""
     check_code(code)
+    if not live:
+        refuse_smoothed(code)
 
     msg = _run_in_subprocess(_worker, (code, prices, params, memory_mb), timeout)
     if not msg.get("ok"):
@@ -555,8 +560,11 @@ def run_strategy_code_many(
     Döner: `name`, `params`, `direction`, `positions` ({sembol: seri}), `errors` ({sembol: mesaj}, çalışmayan
     semboller), `lookahead` (ilk `lookahead_symbols` sembolde geleceğe bakan günler). Zaman sınırı verilmezse
     10 sn + sembol başına 2 sn. Derleme hatası, izin verilmeyen kod ya da hiçbir sembolde çalışmama → ValueError.
+    `lookahead_symbols=0`: geçmiş ölçülmüyor (takip, bugünkü durum); testte yasak seriler o zaman serbesttir (G-1030).
     """
     check_code(code)
+    if lookahead_symbols:
+        refuse_smoothed(code)
     if timeout is None:
         timeout = 10.0 + 2.0 * len(frames)
     msg = _run_in_subprocess(_worker_many, (code, frames, params, memory_mb, lookahead_symbols), timeout)

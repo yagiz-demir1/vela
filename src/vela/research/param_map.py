@@ -19,7 +19,9 @@ MIN_TRADES = 3  # bütün sembollerdeki toplam işlem; altı "işlem yok / çok 
 
 def _trades(candidate: dict) -> int | None:
     result = candidate.get("result")
-    return None if result is None else result["metrics"].get("trades")
+    if result is None or candidate.get("smoothed"):  # G-1030: geçersiz sonuç haritaya da ortalamaya da girmez
+        return None
+    return result["metrics"].get("trades")
 
 
 def mark_few_trades(candidates: list[dict]) -> None:

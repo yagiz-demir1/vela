@@ -19,6 +19,7 @@ import vela.indicators.builtin  # noqa: F401  (göstergeler kayıt sistemine ekl
 from vela.research import cost
 from vela.data.fundamentals_pit import RATIOS
 from vela.indicators import registry
+from vela.indicators.external_series import SMOOTHED_SERIES
 from vela.strategies.sandbox import ALLOWED_IMPORTS, FORBIDDEN_NAMES
 
 API_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
@@ -99,7 +100,8 @@ def indicator_guide() -> str:
     """Kayıtlı göstergelerin kısa tarifi: çağrı biçimi, varsayılanlar ve çıktılar."""
     lines = []
     for name in registry.names():
-        if name in RATIOS:  # finansal oranlar (G-285) araştırmada henüz indirilmiyor: model önermesin
+        # Finansal oranlar (G-285) araştırmada henüz indirilmiyor, yumuşatılmış seriler testte kullanılamaz (G-1030)
+        if name in RATIOS or name in SMOOTHED_SERIES:
             continue
         definition = registry.get(name)
         params = ", ".join(f"{key}={spec.get('default')}" for key, spec in definition.param_specs.items())
