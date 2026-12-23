@@ -374,10 +374,13 @@ def test_research_by_asset_type_and_stock_list_warning(app):
     group = app.page.locator('#arastirma-evren optgroup[data-grup="tur"] option')
     values = [group.nth(i).get_attribute("value") for i in range(group.count())]
     assert values == ["__tur__:endeksler", "__tur__:emtialar", "__tur__:vadeliler"]
-    assert "NVDA" in app.page.inner_text("#arastirma-endeks-notu")  # varsayılan BIST30 hisseleri: uyarı görünür
+    note = app.page.inner_text("#arastirma-endeks-notu")  # varsayılan BIST30: geçmişi var, 2017 öncesi tahmin (G-995)
+    assert "sadece endekste olduğu günlerde" in note and "01.07.2017 öncesi tahmin" in note
+    app.page.select_option("#arastirma-evren", "FTSE100")  # üyelik geçmişi olmayan liste: uyarı görünür
+    assert "NVDA" in app.page.inner_text("#arastirma-endeks-notu")
     app.page.select_option("#arastirma-evren", "DAX40")  # G-1032: üyelik geçmişi olan liste
     note = app.page.inner_text("#arastirma-endeks-notu")
-    assert "sadece endekste olduğu günlerde" in note and "2000" in note
+    assert "sadece endekste olduğu günlerde" in note and "2000" in note and "tahmin" not in note
     app.page.select_option("#arastirma-evren", "__endeks__:DAX40")
     assert "temettüler dahil." in app.page.inner_text("#arastirma-endeks-notu")  # DAX getiri endeksidir
     app.page.select_option("#arastirma-evren", "Emtia")

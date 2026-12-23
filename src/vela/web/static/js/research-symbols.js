@@ -134,6 +134,10 @@ export function createSymbolPicker(prefix, onChange = () => {}) {
     } else if (option?.dataset.gecmis) {
       text = `Her hisse sadece endekste olduğu günlerde sayılır (üyelik geçmişi ${isoDay(option.dataset.gecmis)} gününden beri). `
         + 'Fiyatı bulunamayan eski üyeler eksiktir; sonuç bu yüzden biraz iyimser kalabilir.';
+      if (option.dataset.tahmin) { // G-995: BIST'in eski üyelikleri resmî liste değil
+        text = `Her hisse sadece endekste olduğu günlerde sayılır (üyelik geçmişi ${isoDay(option.dataset.gecmis)} gününden beri; `
+          + `${isoDay(option.dataset.tahmin)} öncesi tahmin). Fiyatı bulunamayan eski üyeler eksiktir; sonuç bu yüzden biraz iyimser kalabilir.`;
+      }
     } else if (option?.dataset.hisse === '1') {
       text = STOCK_NOTE;
     }
@@ -170,6 +174,7 @@ export function createSymbolPicker(prefix, onChange = () => {}) {
       option.dataset.sayi = String(universe.tested ?? universe.count); // G-1032: eski üyeler de teste girer
       if (universe.stocks) option.dataset.hisse = '1';
       if (universe.history_since) option.dataset.gecmis = universe.history_since;
+      if (universe.history_estimated_until) option.dataset.tahmin = universe.history_estimated_until;
       lists.append(option);
       if (universe.index) {
         const whole = element('option', '', `${universe.index_name} (${universe.index})`);
