@@ -149,5 +149,14 @@ def test_workshop_trials_are_listed_with_the_tests(client, tmp_path):
     assert (found["candidate_id"], found["strategy"], found["count"], found["target"]) == (best, "MA n=20", 3, "GARAN.IS")
     assert [row["kind"] for row in client.get("/api/history?kind=atolye").json()] == ["atolye"]
     assert [row["kind"] for row in client.get("/api/history?kind=tek").json()] == ["tek"]
+    assert [row["kind"] for row in client.get("/api/history?limit=2").json()] == ["parametre", "atolye"]
+    # tek işlemle şanslı ayar "en iyi" seçilmez; Sharpe'ı 0 olan ayar da eksik sayılmaz
+    lucky = store.create_session(db, "", ["GARAN.IS"], "", 3, 10.0, source="parametre")
+    few = result(0.9, 2.1)
+    few["metrics"]["trades"] = 1
+    store.add_candidate(db, lucky, "MA n=5", "kod", result=few)
+    store.add_candidate(db, lucky, "MA n=6", "kod", result=result(-0.1, -0.4))
+    flat = store.add_candidate(db, lucky, "MA n=7", "kod", result=result(0.0, 0.0))
+    assert client.get("/api/history").json()[0]["candidate_id"] == flat
     from vela.results import history
     assert len(history.list_results(db)) == 1  # deneme sayısı hesapları (karşılaştırma) aynı kalır

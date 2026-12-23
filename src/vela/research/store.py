@@ -228,40 +228,51 @@ def brief_candidates(db_path: str, session_id: int) -> list[dict]:
     return candidates
 
 
-def history_rows(db_path: str) -> list[dict]:
+HISTORY_SELECT = (
+    "SELECT c.id, c.session_id, c.created_at, c.name, json_extract(c.result, '$.metrics') AS metrics,"
+    " json_extract(c.result, '$.benchmark') AS benchmark, json_extract(c.result, '$.first_date') AS first_date,"
+    " json_extract(c.result, '$.last_date') AS last_date, s.source, s.universe, s.universe_name, s.cost_bps,"
+    " s.assumptions FROM research_candidates c JOIN research_sessions s ON s.id = c.session_id"
+    " WHERE c.result IS NOT NULL AND ")
+MIN_BEST_TRADES = 3  # `param_map.MIN_TRADES` ile aynı: daha az işlemli ayar "en iyi" seçilmez (başkası varsa)
+
+
+def history_rows(db_path: str, limit: int = 5000) -> list[dict]:
     """G-1190: atölye denemeleri Sonuç geçmişi satırı biçiminde (en yeni önce); kopyalanmaz, okurken kurulur.
-    Parametre aramasında oturum başına tek satır: Sharpe'ı en yüksek ayar (`count`: denenen ayar sayısı)."""
+    Parametre aramasında oturum başına tek satır: yeterli işlemi olanlardan Sharpe'ı en yüksek ayar (`count`: sonuç
+    veren ayar sayısı). Aramanın bütün ayarlarının sonucu açılmaz; sıralama için sadece Sharpe ve işlem sayısı okunur."""
     if not Path(db_path).is_file():
         return []
     with closing(_connect(db_path)) as conn:
-        found = conn.execute(
-            "SELECT c.id, c.session_id, c.created_at, c.name, json_extract(c.result, '$.metrics') AS metrics,"
-            " json_extract(c.result, '$.benchmark') AS benchmark, json_extract(c.result, '$.first_date') AS first_date,"
-            " json_extract(c.result, '$.last_date') AS last_date, s.source, s.universe, s.universe_name, s.cost_bps,"
-            " s.assumptions FROM research_candidates c JOIN research_sessions s ON s.id = c.session_id"
-            " WHERE c.result IS NOT NULL ORDER BY c.id DESC").fetchall()
-    rows, searches = [], {}
-    for item in found:
-        metrics, benchmark = json.loads(item["metrics"] or "{}"), json.loads(item["benchmark"] or "{}")
+        scores = conn.execute(
+            "SELECT c.id, c.session_id, json_extract(c.result, '$.metrics.sharpe') AS sharpe,"
+            " json_extract(c.result, '$.metrics.trades') AS trades FROM research_candidates c"
+            " JOIN research_sessions s ON s.id = c.session_id WHERE c.result IS NOT NULL AND s.source = 'parametre'"
+            " ORDER BY c.id").fetchall()
+        best, counts = {}, {}
+        for score in scores:
+            rank = ((score["trades"] or 0) >= MIN_BEST_TRADES,
+                    float("-inf") if score["sharpe"] is None else score["sharpe"])
+            counts[score["session_id"]] = counts.get(score["session_id"], 0) + 1
+            if score["session_id"] not in best or rank > best[score["session_id"]][0]:
+                best[score["session_id"]] = (rank, score["id"])
+        chosen = sorted((picked for _, picked in best.values()), reverse=True)[:limit]
+        found = conn.execute(HISTORY_SELECT + "s.source != 'parametre' ORDER BY c.id DESC LIMIT ?", (limit,)).fetchall()
+        if chosen:
+            marks = ", ".join("?" * len(chosen))
+            found += conn.execute(HISTORY_SELECT + f"c.id IN ({marks})", chosen).fetchall()
+    rows = []
+    for item in sorted(found, key=lambda item: item["id"], reverse=True)[:limit]:
         symbols = json.loads(item["universe"] or "[]")
         search = item["source"] == "parametre"
-        row = {"id": f"atolye-{item['id']}", "created_at": item["created_at"], "kind": "parametre" if search else "atolye",
-               "strategy": item["name"] or "Adsız", "target": item["universe_name"] or ", ".join(symbols[:3]) or "–",
-               "period": "gelistirme", "cost_bps": float(item["cost_bps"] or 0.0),
-               "assumptions": json.loads(item["assumptions"]) if item["assumptions"] else {}, "params": {},
-               "metrics": metrics, "benchmark": benchmark, "stats": None, "start": item["first_date"],
-               "end": item["last_date"], "session_id": item["session_id"], "candidate_id": item["id"], "count": 1}
-        if not search:
-            rows.append(row)
-            continue
-        best = searches.get(item["session_id"])
-        if best is None:
-            searches[item["session_id"]] = row
-            rows.append(row)
-            continue
-        best["count"] += 1
-        if (metrics.get("sharpe") or float("-inf")) > (best["metrics"].get("sharpe") or float("-inf")):
-            best.update({key: row[key] for key in ("id", "strategy", "metrics", "benchmark", "candidate_id")})
+        rows.append({
+            "id": f"atolye-{item['id']}", "created_at": item["created_at"], "kind": "parametre" if search else "atolye",
+            "strategy": item["name"] or "Adsız", "target": item["universe_name"] or ", ".join(symbols[:3]) or "–",
+            "period": "gelistirme", "cost_bps": float(item["cost_bps"] or 0.0),
+            "assumptions": json.loads(item["assumptions"]) if item["assumptions"] else {}, "params": {},
+            "metrics": json.loads(item["metrics"] or "{}"), "benchmark": json.loads(item["benchmark"] or "{}"),
+            "stats": None, "start": item["first_date"], "end": item["last_date"], "session_id": item["session_id"],
+            "candidate_id": item["id"], "count": counts[item["session_id"]] if search else 1})
     return rows
 
 

@@ -17,7 +17,7 @@ def clear_history(app):
     app.page.route("**/api/history", without_workshop)
     app.page.evaluate("""async () => {
       const rows = await (await fetch('/api/history?limit=1000')).json();
-      for (const row of rows) await fetch(`/api/history/${row.id}`, { method: 'DELETE' });
+      for (const row of rows) if (Number.isInteger(row.id)) await fetch(`/api/history/${row.id}`, { method: 'DELETE' });
     }""")
 
 

@@ -20,6 +20,7 @@ from vela.research import store as research_store
 from vela.results import history
 
 MAX_COMPARE = 20
+OWN_KINDS = ("tek", "toplu", "tarama")
 WORKSHOP_KINDS = ("atolye", "parametre")  # G-1190: araştırma tablolarından okunan satırlar
 # real_total_return (G-122): enflasyondan arındırılmış getiri; hesaplanamadıysa kayıtta None.
 METRIC_KEYS = ("total_return", "sharpe", "max_drawdown", "trades", "real_total_return")
@@ -54,16 +55,19 @@ def register_history_routes(app: FastAPI, *, results_db: str, check_own_page: Ca
     @app.get("/api/history")
     def history_list(kind: Literal["tek", "toplu", "tarama", "atolye", "parametre"] | None = None,
                      strategy: str | None = None, target: str | None = None,
-                     limit: int = Query(default=200, ge=1, le=1000),
-                     workshop_limit: int = Query(default=5000, ge=0, le=20000)) -> list[dict]:
-        """`history` tablosu ile atölye denemeleri (G-1190) tek listede, en yeni önce. Atölye satırlarının kimliği
-        "atolye-<aday>": karşılaştırmaya ve silmeye girmez, raporu atölyede açılır."""
+                     limit: int = Query(default=2000, ge=1, le=20000)) -> list[dict]:
+        """`history` tablosu ile atölye denemeleri (G-1190) tek listede, en yeni önce; `limit` birleşik listeyi keser.
+        Atölye satırlarının kimliği "atolye-<aday>": karşılaştırmaya ve silmeye girmez, raporu atölyede açılır."""
         own = [] if kind in WORKSHOP_KINDS else history.list_results(
             results_db, kind=kind, strategy=strategy, target=target, limit=limit)
-        workshop = [row for row in research_store.history_rows(str(results_db))
+        try:
+            found = [] if kind in OWN_KINDS else research_store.history_rows(str(results_db), limit=limit)
+        except Exception:  # kilitli ya da bozuk araştırma tablosu testlerin kendi listesini düşürmesin
+            found = []
+        workshop = [row for row in found
                     if (kind is None or row["kind"] == kind) and (strategy is None or row["strategy"] == strategy)
-                    and (target is None or row["target"] == target)][:workshop_limit]
-        return sorted(own + workshop, key=lambda row: row["created_at"], reverse=True)
+                    and (target is None or row["target"] == target)]
+        return sorted(own + workshop, key=lambda row: row["created_at"], reverse=True)[:limit]
 
     @app.post("/api/history/compare")
     def history_compare(body: Compare) -> list[dict]:
