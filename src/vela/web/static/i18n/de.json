@@ -3641,6 +3641,8 @@
     }
   },
   "patterns": {
+    "Veri uyarısı: {}": "Datenwarnung: {1}",
+    "{}: 2000 öncesi fiyatlar henüz indirilemedi, veri 2000'den başlıyor; en erken 10 dakika sonra yeniden denenir.": "{1}: Die Kurse vor 2000 konnten noch nicht geladen werden, die Daten beginnen 2000; der nächste Versuch erfolgt frühestens in 10 Minuten.",
     "Sadece {} işlem var: sonuç birkaç işleme dayanıyor, şanstan ayırt edilemez.": "Nur {1} Trades: Das Ergebnis beruht auf wenigen Trades und ist nicht vom Zufall zu unterscheiden.",
     "En iyi 5 işlem olmasaydı toplam getiri {} olurdu (asıl sonuç {}, işlem sayısı {}).": "Ohne die 5 besten Trades läge die Gesamtrendite bei {1} (tatsächlich {2}, Anzahl der Trades {3}).",
     "En iyi 5 işlem olmasaydı toplam getiri {} olurdu (asıl sonuç {}, işlem sayısı {}). Kazancın tamamı bu 5 işlemden geliyor.": "Ohne die 5 besten Trades läge die Gesamtrendite bei {1} (tatsächlich {2}, Anzahl der Trades {3}). Der gesamte Gewinn stammt aus diesen 5 Trades.",

@@ -96,7 +96,10 @@ def register_alarm_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             except Exception as exc:  # bir sembolün hatası ötekileri durdurmaz
                 errors[symbol] = f"{getattr(exc, 'detail', None) or exc}"
                 continue
-            alarms.record_check(alarm["id"], prices.index[-1].date().isoformat(), triggers)
+            try:
+                alarms.record_check(alarm["id"], prices.index[-1].date().isoformat(), triggers)
+            except KeyError:  # kontrol sürerken silinmiş alarm
+                continue
             new_events += len(triggers)
         return {"checked": len(active) - len(errors), "new_events": new_events, "errors": errors,
                 "unseen": alarms.unseen_count()}

@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Callable
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 
 from vela.data.atomic import atomic_write_text
 from vela.data.deletions import update_deleted
@@ -91,6 +92,7 @@ def register_ui_settings_routes(app: FastAPI, *, check_own_page: Callable[[Reque
             body = json.loads(raw or b"{}")
         except ValueError as exc:
             raise HTTPException(400, "Arayüz ayarları okunamadı.") from exc
-        return _save_page(body if isinstance(body, dict) else {})
+        # Kilitli dosyayı beklemek sunucudaki öteki istekleri durdurmasın
+        return await run_in_threadpool(_save_page, body if isinstance(body, dict) else {})
 
     app.add_api_route("/api/arayuz-ayarlari", save, methods=["PUT", "POST"])
