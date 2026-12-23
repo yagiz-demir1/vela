@@ -21,6 +21,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from vela.data.symbols import FINANCIAL_SECTORS
+
 GROUP_POINTS = 23
 METRICS = {  # ölçü → (grup, düşük olan iyi mi)
     "fk": ("ucuzluk", True), "pddd": ("ucuzluk", True), "fd_favok": ("ucuzluk", True),
@@ -30,9 +32,7 @@ METRICS = {  # ölçü → (grup, düşük olan iyi mi)
 }
 MIN_METRICS = {"ucuzluk": 2, "kalite": 1, "teknik": 1}  # bankalarda FD/FAVÖK, çoğu zaman Piotroski yok
 LOSS_MARGIN = {"fk": "net_marj", "fd_favok": "favok_marj"}  # oran boşken bu marj eksiyse neden zarardır
-# Varlıklarının çoğu müşteri parası: brüt kâr / varlık verimlilik göstermez (22.12 verisi: LSEG %1, CME %3).
-FINANCIAL_SECTORS = {"Banka", "Sigorta", "Finansal hizmetler", "Borsa ve finansal hizmetler", "Aracı kurum",
-                     "Yatırım ortaklığı", "Finansal teknoloji"}
+# `FINANCIAL_SECTORS`: varlıklarının çoğu müşteri parası, brüt kâr / varlık verimlilik göstermez (22.12 verisi: LSEG %1, CME %3).
 # Hastane, sağlık sigortası, laboratuvar: çoğu tazminat ve personel giderini satış maliyetine yazmaz, brüt kâr olduğundan
 # çok yüksek görünür (22.12 verisi: UNH brüt marj %88, faaliyet marjı %5).
 HEALTH_SERVICES = "Sağlık hizmetleri"

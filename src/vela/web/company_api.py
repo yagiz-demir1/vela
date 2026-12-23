@@ -14,7 +14,7 @@ from vela.web.candles import known_symbol
 
 
 def register_company_routes(app: FastAPI, *, store_root, read_daily, financials_source=None, events_source=None,
-                            pit_source=None) -> None:
+                            pit_source=None, read_fx=None) -> None:
     @app.get("/api/financials")
     def financials(  # async değil: indirme sunucunun diğer isteklerini bekletmesin
         symbol: str = Query(...),
@@ -36,6 +36,7 @@ def register_company_routes(app: FastAPI, *, store_root, read_daily, financials_
                 cache_dir=cache_dir,
                 stale_ok=True,  # G-360: eski kayıt beklemeden gösterilir, arka planda yenilenir
                 full_history=tum,
+                read_fx=read_fx,
             )
         except Exception as exc:
             raise HTTPException(502, f"{symbol} için finansal tablolar alınamadı: {exc}") from exc
@@ -49,7 +50,7 @@ def register_company_routes(app: FastAPI, *, store_root, read_daily, financials_
         cache_dir = Path(store_root) / "finansallar" if store_root is not None else None
         try:
             data = fundamentals_pit.load(symbol, cache_dir=cache_dir, source=pit_source)
-            result = ratio_history.build(symbol, read_daily(symbol), data, info.get("currency"))
+            result = ratio_history.build(symbol, read_daily(symbol), data, info.get("currency"), read_fx)
         except HTTPException:
             raise
         except Exception as exc:
@@ -70,7 +71,7 @@ def register_company_routes(app: FastAPI, *, store_root, read_daily, financials_
         extras = [item.strip().upper() for item in extra.split(",") if item.strip()]
         try:
             return compare_financials(symbol, period=period, extra=extras, source=financials_source,
-                                      cache_dir=cache_dir, stale_ok=True)
+                                      cache_dir=cache_dir, stale_ok=True, read_fx=read_fx)
         except Exception as exc:
             raise HTTPException(502, f"{symbol} için finansal tablolar alınamadı: {exc}") from exc
 

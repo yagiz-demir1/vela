@@ -4,162 +4,6 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 
 Eski kararlar `KARARLAR_ARSIV.md`'de (eskiden yeniye). Her çalışmada okunmaz; gerekince Grep ile ara. Koddaki "KARARLAR <tarih>" atıfları da orada olabilir.
 
-## 22.12: Teknik temel puan 46 temel + 23 teknik; ağırlık sabit, sıra sektör içinde (G-931)
-
-- **Karar:** 69 puanın 46'sı temel (ucuzluk 23, kalite 23), 23'ü teknik (12-1 momentum). Yağız dağılımı Claude'a bıraktı. Üç grup eşit ağırlıklı; ağırlıklar geçmiş getiriye göre ayarlanmaz.
-- **Neden:** Ağırlığı geçmişe göre seçmek yeni bir deneme alanı açar ve geçmişe uydurur. RSI, MACD gibi göstergeler eklenmedi: 69 teknik koşulluk eski puan BIST 100 testinde (12.12) al-tutun gerisinde kaldı.
-- **Kurallar:** Ölçü, sektörde en az 5 hisse varsa sektör içinde, yoksa bütün listede sıralanır. Zarar eden şirketin F/K'sı (ve eksi FAVÖK'te FD/FAVÖK) en kötü sayılır; verisi olmayan ölçü ortalamaya girmez (özkaynağı eksi şirketin PD/DD ve borç/özkaynağı dahil: geri alımdan da doğar). Ucuzlukta en az 2 ölçü yoksa hisse puanlanmaz.
-- **Sınır:** Puan bugünkü sıradır, test değildir; geçmişte işe yarayıp yaramadığı ölçülmedi.
-
-## 22.12: Hesap ve eşitleme: Supabase (Frankfurt), önce yerel dosya, kayıt kayıt eşitleme (G-940)
-
-- Yağız 22.12 kartla Supabase'i seçti (ücretsiz plan, AB'de veri, Postgres olduğu için taşınabilir). HEDEF.md'deki "ücretli servis yok" sürer; kendi sunucu betaya kadar yok.
-- Program hep yerel dosyadan okur. Değişiklik kuyruğu tutulmaz: dosyanın şimdiki hâli son eşitlenen özetle karşılaştırılır. Neden: dosyaları yazan kodun eşitlemeyi bilmesi gerekmez, çökme ve internet kesintisinde değişiklik kaybolmaz.
-- Çakışmada bu bilgisayardaki değer kalır ve buluta son yazan olur; kayıt burada hiç eşitlenmediyse buluttaki geçerlidir. Kaybeden değer `veri/esitleme_cakisma.jsonl`'da saklanır.
-- Silme açıkça bildirilir (`veri/silinenler.json`); bildirilmeden yok olan kayıt buluttan silinmez, geri istenir. Neden: kaybolan tek bir dosya bütün bilgisayarlardaki veriyi silebilirdi.
-- Sıradaki şart (5. adım): açık grafik ve liste, eşitlemeyle gelen kaydı kaydetmeden önce yeniden okumalı; yoksa sayfadaki eski liste yeni çizimi ezer. Motor bu olmadan açılmaz.
-- Uygulanamayan kayıt (yeni sürümün türü) atılmaz, bekletilir.
-- Eşitlenmeyenler: son kalınan ekran, panel yüksekliği, rehber, kod taslakları. Fiyat, test sonucu ve API anahtarı hiçbir zaman gitmez.
-
-## 22.12: Araştırma adaylarında karar Romano-Wolf şans testiyle, aynı piyasa riskindeki al-tut'a göre verilir (G-885)
-
-- Yağız 22.12 "iyi olana geçelim". Eski kapı: deflated Sharpe ≥ 0,95 ve kayan pencerelerin yarısında al-tut'tan iyi. Yeni kapı: şans testi p ≤ 0,05. Kayan pencere ve al-tut'a para farkı ekranda bilgi olarak kalır.
-- Neden: 398 kurallı stratejiyle (30 ABD hissesi, 2007–2024) yapılan denemede eski kapı, gömülen gerçek avantajı (yıllık kalan Sharpe 1) hiç bulamadı. İki neden: deflated Sharpe çok katı; ham fark, nakitte duran stratejiyi hep hissede duran al-tut'la kıyaslıyor. Beta ve nakit faizi çıkarılıp Romano-Wolf uygulanınca bulma ~%90.
-- Standart hata her örneklemde yeniden hesaplanır (studentized): sabit hatayla avantajsız veride yanlış geçirme %6,3, yeniden hesapla %4,8 (1.000 yapay dünya).
-- Zayıf avantaj hâlâ zor bulunur: 60 deneme, ~10 yıl, oynaklık %10 iken yılda %5 avantaj ~%12, %10 ~%47, %15 ~%83 olasılıkla geçer. "Zayıf" kararı "avantaj yok" demek değildir.
-- Beta bütün dönemden tek sayıdır; piyasa riskini zamanla değiştirip bundan kazanan strateji becerisi kadar ödüllendirilir, beta değişimi ayrıca ayrıştırılmaz.
-- Karar bütün adaylara bağlı olduğu için arama sürerken verilmez. Yeni adaylar eklendikçe eski adayın olasılığı da değişir.
-- Karar sadece asıl hesapla verilir; faizli/faizsiz karşılaştırma satırının ayrı kararı kalktı. Motor açığa satışta nakde faiz vermediği için faiz açıkken açığa satan strateji daha düşük ölçülür. (23.12, G-1038: endeks ve emtiada düzeltildi; hissede sürer.)
-- Aile şimdilik araştırma adaylarıdır; öteki test ekranları getiri serisi saklamıyor (G-960).
-
-## 22.12: Bulut tablosunda kurallar veritabanında durur (G-941)
-
-- Erişim, sürüm ve boyut kuralları programda değil SQL'dedir (`bulut/001_kayitlar.sql`). Neden: programdaki anahtar herkesçe görülebilir; programı atlayan istek de aynı kurallara takılmalı.
-- Yazan, gördüğü son sürümü de gönderir; bulutta daha yenisi varsa yazılmaz. Neden: iki bilgisayardan geç kalan, yeni değeri sessizce ezerdi.
-- Buluttaki sürüm, programın gördüğünden eskiyse yazma 'sifirlandi' döner (hesap yeniden açılmış ya da veritabanı yedekten dönmüş). 5. adımda program `veri/esitleme.json`'u hesap kimliğine bağlar ve hem hesap değişince hem bu yanıtta sıfırlar; yoksa kayıt sonsuza dek beklerdi.
-- Çalıştırılmış SQL dosyası değiştirilmez, `002_…sql` eklenir.
-- 5. adım için: programın kullandığı metin biçimi (`records._text`) gönderilir, yoksa boyut ölçüsü tutmaz; Postgres'in okuyamadığı karakter (`\u0000`) taşıyan kayıt 'reddedildi' döner ve kullanıcıya adıyla gösterilir.
-
-## 22.12: Oturum sadece Windows'ta ve şifreli saklanır (G-942)
-
-- Saklanan tek şey yenileme jetonudur; Windows'un kullanıcıya bağlı şifrelemesiyle (DPAPI) yazılır, yeni kütüphane gerekmez. Mac/Linux'ta (sadece kaynaktan çalışır) dosyaya yazılmaz, her açılışta giriş gerekir. Neden: düz metin jeton, dosyayı okuyan herkese hesabı açar.
-- Sunucuya ulaşılamaması çıkış sayılmaz; oturum sadece sunucu jetonu açıkça reddederse biter.
-- Hesap silmek şifreyi yeniden ister.
-
-## 22.12: Büyütülmüş BIST yıllığı şirket listesiyle değil, dönem başı nakitle bulunur (G-950)
-
-- İş Yatırım son yılların 12 aylık rakamlarını TÜFE ile bugüne taşıyor, ara dönemleri taşımıyor. Dolar/avro bilançolu şirkette bu, yılı ve 4. çeyreği bozuyordu.
-- Elle şirket listesi yerine kural: dönem başı nakit 3, 6 ve 9 ayda aynıysa şirket enflasyon muhasebesi kullanmıyor. Neden: şirket para birimini değiştirince ya da listeye yeni hisse girince kural kendiliğinden doğru kalır.
-- Karar her yıl için ayrı verilir; katsayının iki ölçüsü (sonraki raporun nakdi, yıl içi dönem başı) %3'ten fazla ayrışırsa rakama dokunulmaz.
-- Katsayı TÜFE dosyasından değil iki raporun nakdinden alınır. Neden: hangi ayın endeksinin kullanıldığını bilmeye gerek kalmaz.
-- Ölçüm (22.12, 100 hisse): 9 şirket (BRSAN, BRYAT, ENKAI, EREGL, ISDMR, KORDS, PGSUS, TAVHL, THYAO); THYAO 2025 ve 2024 satışı şirketin açıkladığıyla aynı çıktı.
-
-## 22.12: Eşitlemenin kuralları (G-980)
-
-- Sayfa çizimin ve listenin tamamını değil, sadece değişikliği kaydeder. Neden: sayfa açıkken başka bilgisayardan gelen çizim ya da sembol, sayfa onu bilmediği için silinirdi.
-- Aynı kayıt iki yerde değiştiyse son eşitlenen kazanır; kaybeden değer `records.conflicts_path()` dosyasında durur. Alan alan birleştirme yok: kayıtlar küçük, karmaşıklığa değmez.
-- Eşitleme durumu hesap kimliğine bağlıdır. Hesap değişince hiçbir şey kendiliğinden gitmez; önce ne yapılacağı sorulur, yedek alınır. Neden: bir kişinin verisi başkasının hesabına karışmasın.
-- Buluttaki veri geriye dönmüşse (`sifirlandi` ya da son alınan sürüm artık yoksa) baştan birleştirilir, çakışmada bu bilgisayardaki kalır. Sınır: başka bilgisayarlar bulutu eski sürüm numarasının ötesine taşıdıktan sonra bağlanan bilgisayar bunu fark edemez; veritabanı yedekten döndürülürse bütün bilgisayarlar yeniden bağlanmalı.
-
-## 22.12: Eşitlemeyi açık sayfa ister (G-981)
-
-- Sunucuda arka plan işi yok; sayfa açılışta, 30 saniyede bir, öne gelince ve arkaya geçince bir tur ister. Neden: kapanışta temizlenecek iş parçacığı olmaz, değişiklik zaten dosyada durduğu için kapanışta gitmeyen sonraki açılışta gider.
-- Gelen liste ve çizim hemen görünür; gelen ayar için sayfa kendiliğinden yenilenmez, "Yenile" önerilir. Neden: ayarlar açılışta okunur, kendiliğinden yenileme yarım kalan işi siler.
-- Publishable anahtar koddadır; gizli değildir, kişileri SQL'deki kurallar ayırır. Secret anahtar ve veritabanı şifresi hiçbir yere yazılmaz (test denetler).
-
-## 22.12: BIST rakamları tek paraya hesap anında çevrilir (G-951)
-
-- Kayıtta rakam kaynaktan geldiği parayla durur, yanına para ayı (`money`) yazılır; çevirme `state_at` ve `_build` içinde yapılır. Neden: ilk görülen kayıt değişmez, sonraki yılın başka parayla gelen raporuyla karışmaz.
-- Hedef para, o gün bilinen en yeni dönemin kendi ayıdır. Neden: son dönem açıklandığı gibi kalır, geçmiş test o günkü rakamı görür.
-- Enflasyon muhasebesi yapan şirketin büyümesi artık enflasyondan arındırılmıştır; banka ve dolar bilançolu şirketinki nominaldir. İkisi aynı listede doğrudan karşılaştırılamaz (G-952).
-- Finansallar sekmesinde eski sütunlar şirketin o gün açıkladığı rakamdan farklıdır (son dönemin parasıyla); sayfada not yazar.
-- Katsayı TÜFE serisinden alınır (ölçümde İş Yatırım'ın katsayısıyla aynı). Seri yoksa çevrilmesi gereken kalem boş kalır.
-- 2022 yıllığı ilk çevrilmiş dönemdir; 2022 ilk 9 ay nominaldir ve her çeyrek kendi ayından çevrilir (yaklaşık).
-
-## 22.12: Gün içi ve gecelik işlem günü iki adıma bölerek ölçülür; kopya açılışta işlem yapılmaz (G-970)
-
-- İşlem zamanı varsayımlarda değil strateji kodundadır (`zaman=`). Neden: aynı kod başka zamanla başka stratejidir; hazır kalıplar ve yapay zeka adayları değişmez.
-- Yeni motor yok: her gün açılış ve kapanış adımına bölünür, `run_backtest` ve `run_portfolio` bu adımlarda çalışır. Sonuç günlüğe indirilir; al-tut, kayan pencere ve deflated Sharpe eskisi gibi hesaplanır.
-- Açılışta karar veren kod `f.close`, `f.high`, `g.sma` yazınca hata alır, `f.dun.close` yazması istenir. Neden: geleceğe bakma denetimi örnek günlere bakar; erişimi kapatmak kesindir.
-- Bir çeyrekte açılışların %40'ından fazlası o günün ya da dünkü kapanışın aynısıysa o çeyrekte işlem yapılmaz. Ölçüm: BIST hisselerinde 2000–2005 ve 2010–2013'te günlerin %60–96'sı kopya, 2015'ten sonra çoğunlukla sağlam; ^FTSE'de %95'i dünkü kapanış. Süzülmezse "düşük açılışta al" kuralı o günün kapanışını önceden bilir.
-- Saatli strateji ("açılıştan 1 saat sonra") eklenmedi: Yahoo saatlik veriyi 730 gün verir, tamamı final sınırından (29.11.2024) sonradır; geliştirme döneminde hiç veri yok.
-- Toplu test, çapraz test, takip, durum ve alarm bu stratejileri reddeder: pozisyonu kapanış pozisyonu sanıp sessizce yanlış sonuç verirlerdi.
-
-## 22.12: BIST bankaları listeden çıkarılmaz, ayrı sıralanıp yüzdelikle birleştirilir (G-952)
-
-- Neden: bankalar enflasyon muhasebesi yapmaz, diğer BIST şirketlerinin çoğu yapar; F/K, PD/DD ve büyüme aynı ölçü değildir. Bankaları çıkarmak listenin bir kısmını test dışı bırakırdı.
-- Yer = (sıra − 0,5) / gruptaki hisse; her grup en iyi ve en kötü listede kabaca payı kadar bulunur.
-- Sadece BIST ve sadece karışık listede geçerli; bütün finansal oranlara uygulanır.
-- Dolar/avro bilançolu 9 şirket (THYAO…) diğer hisselerle kalır. Büyümeleri nominaldir ve büyüme sıralamasında yukarıda çıkabilirler (açık konu).
-
-## 22.12: 2012 öncesi BIST hisse fiyatı İş Yatırım'dan (G-990)
-
-- Kesim 2012-01-01. Neden: iki kaynağın oranı 2012'de on binde bir içinde sabit, 2010–2011'de hâlâ %1'den çok oynuyor; öncesinde Yahoo'da sıfır ve eksi fiyat var.
-- Yahoo tablosu gece dosyasında değişmeden durur, birleştirme okurken yapılır. Neden: "geçmiş değişti mi" karşılaştırması Yahoo ile Yahoo arasında kalmalı.
-- Ham kapanış günlük değil parça parça (sermaye olayları arası) düzeltilir. Neden: kaynakların yuvarlaması farklı; günlük düzeltme her güne ayrı çarpan yazar, veri paketi büyürdü.
-- İş Yatırım'dan inen geçmiş her gece yeniden istenmez (60 günde bir, gecede en çok 5 hisse); sadece ölçeği ilk 60 ortak günden her gece yeniden bulunur. Neden: site yavaş (hisse başına 1–5 dakika) ve eski günler değişmez.
-- Açılış fiyatı uydurulmaz, boş kalır; `clean_prices` önceki kapanışı kullanır. Sınır: 2012 öncesinde açılıştan işlem yapan BIST testi gerçek açılışı görmez.
-
-## 23.12: BIST'in geçmiş üyeleri: 2017 Temmuz'dan beri resmî, öncesi tahmin (G-995)
-
-- Resmî kaynak: Borsa İstanbul'un KAP'taki dönemsel endeks tabloları ve dönem içi değişiklik duyuruları. Bugünkü listeden geriye doğru yürütülünce her tarihte tam 30 ve 100 üye kalıyor.
-- 2017-07-01'den öncesi için ücretsiz resmî liste bulunamadı; üyelik tahmin edilir. Yöntem: çeyrek başından iki ay önceki halka açık değer ve altı aylık işlem hacmi sıralarının kötüsü; listeye ilk 90'a (BIST 30'da 25'e) giren alınır, 110'un (35'in) dışına düşen çıkar. Neden bu yöntem: 2017–2024'ün resmî listeleriyle ortalama %88 (BIST 100) ve %92 (BIST 30) örtüştü.
-- Borsadan çıkmış hisselerin halka açık değeri İş Yatırım'da boştur; toplam değer ve hacimden tahmin edildi (gizlenen değerlerde korelasyon ~0,92). Neden: boş bırakılınca Bank Asya, Petrol Ofisi, TEB gibi hisseler tahmine hiç giremiyor ve düzeltilmek istenen yanılgı geri geliyordu.
-- Ölçülen yanılgı (eşit ağırlık, temettülü, bugünkü − o günkü üyeler, yılda): BIST 100 2001–2026 7 puan, 2006–2026 7,5 puan, 2021–2026 15 puan; BIST 30 2006–2026 9 puan.
-- Eski üyeler ilişki istatistiğinin tablosuna bilerek girmez: sektör ortalamalarını ve deneme sayısını değiştirirdi. Sektör eşiği de tabloda olmayan eski üyeyi saymaz (`causal/sectors.py`); yoksa tek hisseli Cam ve Spor sektörleri oluşurdu.
-- Eski üyeler bugünkü hisselerin sektör karşılaştırmasına da girmez (`fundamentals.peer_symbols`): taramanın sektör farkı ve ucuzluk tablosu değişmez.
-
-## 22.12: FRED kapalıyken faizin yedeği (G-992)
-
-- EUR için ECB mevduat faizi, USD için BIS `D.US`. BIS'in EUR serisi (`D.XM`) kullanılmaz. Neden: 2024'ten önce mevduat faizini değil ana yeniden finansman faizini verir; seri ortasında tanım değişirdi.
-- Yedek sadece FRED hata verince okunur. Neden: 22.12 ölçümünde değerler aynı çıktı, ama tek kaynak kalması kaynak farkını önler.
-
-## 22.12: BIST'te büyüme her şirkette reel, rakamlar açıklandığı gibi (G-953)
-
-- Neden: enflasyon muhasebesi yapan şirketin büyümesi zaten reeldi; yapmayanınki (THYAO, bankalar, sigortalar) nominal olduğu için sıralamada enflasyon kadar yukarıda çıkıyordu. PEG de aynı büyümeyi kullanır.
-- Her çeyrek kendi ayından son dönemin ayına TÜFE ile çevrilir, büyüme bu toplamlardan bulunur; F/K gibi oranlar nominal rakamla kalır.
-- 2022 yılından itibaren geçerli: enflasyon muhasebeli ilk yıl. Kayıt sürümü değişmez, hesap okurken yapılır.
-- Sigorta ölçümü (22.12): SEDDK sigortalarda enflasyon muhasebesini uygulatmıyor. TURSG 2025 net kârı 19,5, ANSGR 2026 9 ay konsolide 11,6, ANHYT 2026/3. çeyrek 2,3 milyar TL açıklandı; kayıttaki rakamlar aynı.
-
-## 22.12: 2005 öncesi kurlar ECB'nin günlük kurundan (G-991)
-
-- ECB'nin euro kurları kullanılır, BIST fiyatlarıyla aynı dosya ve aynı birleştirme yoluyla. Neden: TRY'yi 1999'dan beri yeni lira cinsinden verir, anahtarsızdır, kaynak belirtilerek kullanılabilir.
-- Kur ölçeklenmez. Neden: hissedeki gibi düzeltme çarpanı yok; iki kaynağın farkı (ortanca %0,2–0,7) saat farkıdır.
-- Sınır: ECB kuru 14:15'te belirlenir. Şubat 2001 gibi günlerde gün sonu kurundan %20'ye kadar ayrılabilir.
-
-## 23.12: Alman şirketlerinin eski yılları ariva.de'den, denetlenerek (G-997)
-
-- Yahoo 4–5 yıl verir. Denenenler: stockanalysis (5 yıl), finanzen.net ve boerse.de (7 yıl), filings.xbrl.org (Alman şirketi yok), onvista (otomatik okumayı yasaklıyor). ariva.de 1996–2005'ten beri verir, robots.txt bu sayfalara izin verir. Alt notunda verinin başka site ya da yazılımda kullanımı için başvuru istenir: veri kişisel kullanım için gizli pakette durur; topluluğa açmadan önce lisans gözden geçirilmeli.
-- 2022–2025'te Yahoo ile fark %1'in altında olan payı: satış %94, net kâr %92, özkaynak %96, toplam varlık %81; FAVÖK %21, faaliyet kârı %12 (tanımları farklı). Bu yüzden kalemler topluca değil, şirket şirket kabul edilir: ortak yılların en az %60'ı %2 içinde tutmalı. BMW'nin özkaynağı, Deutsche Telekom ve Rheinmetall'in net kârı 2022–2023'te azınlık payını içerdiği için dışarıda kaldı.
-- Bilinen 20 şirketin 2001–2012 satış ve kârlarıyla karşılaştırma: 82 rakamın 68'i %3 içinde. Kalanların çoğu sonradan düzeltilmiş rakamdır (satılan bölüm çıkarılmış): eski yıllarda hafif bir geleceği bilme payı vardır, giderilemedi.
-- Pay sayısı en tehlikeli kalemdir: sayfa bugünkü bölünmelere göre yazar, ham kapanışla çarpılınca piyasa değeri katlarca yanlış çıkardı. İki bağımsız yol %15'ten çok ayrılırsa boş bırakılır. Lufthansa, TUI, Vonovia, Qiagen'de eski yıllarda F/K ve PD/DD yok; ROE ve büyüme var.
-- Sayfada borç kalemi yok. Piotroski puanı iki yılda da borç yoksa borcu sıfır sayar; bu yıllarda saymaz, boş bırakır (borçlu şirkete yanlış puan verirdi).
-- Çeyrekler alınmadı: SAP'nin 2023–2025 üçüncü çeyrekleri dokuz aylık toplam yazılmış.
-
-## 22.12: Eski parametre taramasının sunucu kodu silindi, ileri test karnesi kaldı (G-1001)
-
-- 19.12'de (G-844) `/api/strategy/sweep` testler onu kullandığı için bırakılmıştı. Ekrandan çağrılmayan yolu sınamak programı korumaz; pazar kuralı, nakit faizi ve maliyet tek, toplu ve portföy testlerinde ayrıca denetleniyor.
-- Birlikte gidenler: `sweep_report`, `walk_forward_report` (eğitimde seç, sonraki yılda ölç), `run_strategy_code_grid`, `deflated_sharpe`. Gerekirse git geçmişinde: 2a7f411.
-- İleri test karnesinin ekranı 12.12'de bilerek kalktı (G-540, Yağız: "Arayüzden kaldır, veriyi sakla"). Kağıt işlem kayıtları birikmeye devam ediyor ve HEDEF.md en az 3–6 ay sonra ölçülmesini istiyor; hesabı bu yüzden duruyor.
-
-## 22.12: Ayarlar'dan veri anahtarı girme bölümü kalktı (G-984)
-
-- Yağız: "veri anahtarı sekmesini kaldıralım". Veri paketi, haber arşivi ve BIST finansalları hesapla iner (G-983); uyarılar girişe yönlendirir.
-- Daha önce kaydedilmiş `VELA_VERI_ANAHTARI` okunmaya devam eder (geçmiyorsa giriş istenir). Neden: güncelleme kimsenin verisini kesmesin; gece işleri de ortam değişkenini kullanır.
-
-## 22.12: Hatalı kur günü, ECB'nin üç günlük aralığından %5 uzaklıkla ayrılır (G-993)
-
-- Tek günün ECB kuruyla değil, önceki–aynı–sonraki günün aralığıyla karşılaştırılır. Neden: ECB kuru 14:15'te, Yahoo kapanışı gece belirlenir; arada olan gerçek hareket ertesi ECB gününde görünür.
-- Eşik %5. Neden: 10 kurun 2000–2026 ölçümünde gerçek kriz günleri en çok %4,7, hatalı günler en az %5,4 uzakta. %2–3'lük birkaç şüpheli gün bilerek bırakıldı.
-- ECB kurları artık haftada bir baştan iner (tek istek), çünkü yeni günler de denetlenir.
-
-## 22.12: Giriş yapan kişi veri paketini anahtarsız alır; depo anahtarı bulutta kalır (G-983)
-
-- Yağız: "bu olunca veri anahtarı girmeye gerek kalmasın". Anahtar programa ya da kişiye gönderilmez: Supabase işlevi (`bulut/veri.ts`) girişi denetler ve süreli indirme bağlantısı verir. Neden: anahtarı alan kişi hesabı kapatılsa da okumayı sürdürürdü.
-- İşlev sadece programın indirdiği dosyaları verir; dosya işlevden geçmez (ücretsiz planın trafiği dolmasın).
-- Kayıtlı anahtar varsa önce o kullanılır; GitHub onu kabul etmezse giriş yapılmış hesapla sürer. Ayarlar'daki anahtar kutusu da kalkacak (Yağız, 22.12), ama gerçek girişle veri indiği doğrulandıktan sonra: arada kimse verisiz kalmasın. Kayıtlı anahtar kutu kalkınca da okunur.
-- Hesabı olan herkes gizli fiyat paketini okur: yeni kayıtlar açılmadan önce veri lisansı yeniden değerlendirilmeli.
-
 ## 23.12: Kalite puanına brüt kâr / toplam varlık girdi, ağırlıklar ve üst sınır aynı (G-1013)
 
 Yağız 23.12 ("1. olsun"): ölçülen kazanç anlamsız olduğu halde ölçünün eklenmesini istedi. Ölçüm (S&P 500, 2012–2024, geliştirme dönemi): eski üç ölçüye eklemek yılda +0,22 puan (t 0,43), yani şanstan ayırt edilemez. Kaynak: Novy-Marx (2013).
@@ -444,6 +288,13 @@ Yağız 23.12: testleri birleştir, gereksizleri sil, aynı işlemin sonucunu te
 - **Nerede:** atölye ve parametre arama (gün oturuma yazılır, ekranda "Başlangıç günü" satırı), tek test, karşılaştırma, toplu ve çapraz test, strateji karması (sonuçta not). Öteki semboller ve kur çevrimli ölçüm zaten 2000'den başladığı için değişmez. Faktör testi finansal oran ister, endekslerde çalışmaz.
 - **Elle değiştirme:** atölye ve parametre aramada "Başlangıç günü", tek testte "Başlangıç". Daha eski bir gün yazılınca o günden ölçülür. Bitiş ya da final sınırı 1995'ten önceye alınırsa varsayılan uygulanmaz.
 - **Kayıtlı sonuçlar** değişmez: eski oturumun günü boş kalır. Şans testinin yöntemi de değişmez: her deneme kendi haftalarıyla, ortak takvimde ölçülür. Aynı kod 1987'den ve 1995'ten denenirse iki deneme sayılır; birlikte örneklendikleri için çıta az yükselir. Hazır şablonlar bu endekslerde 1995'ten bir kez daha denenir.
+
+## 23.12: Oranlarda tek nakit tanımı, günün kuru, finans şirketinde nakit verimi yok (G-1240…G-1243)
+
+- **Serbest nakit akışı** her kaynakta işletme nakdi + yatırım harcamasıdır. İş Yatırım'ın hazır satırı (4CB) bütün yatırım faaliyetini sayar: THYAO 2025'te 41 yerine 109 milyar TL.
+- **Kur:** piyasa değeri her gün o güne kadarki son kurla tablonun parasına çevrilir. Tablonun kalemleri çevrilmez: F/K ve PD/DD oran olduğu için aynı sonucu verir, ama kalem çevirmek dönem ortalama kuru isterdi.
+- **Finans şirketinde fcf_verim boştur:** nakit akışı müşteri parasını içerir (LGEN %27, HNR1 %19 ile sıralamanın başındaydı). KCHOL, SAHOL, GSDHO, DOHOL, BRK-B, 6178.T, 4755.T ve 8267.T banka ya da sigorta konsolide ettiği için elle eklendi. Bedeli: CME, SPGI, PYPL, DB1, LSEG de bu oranda sıralanmaz.
+- **Düz mumlar** silinmez, uyarı verilir: kapanışla çalışan stratejilerde o yıllar geçerlidir.
 
 ## 2026-12-23 · Kodda verilen oynaklık gerçekleşen oynaklık sayılır, 1,15 ile endekse çevrilir (G-1280)
 

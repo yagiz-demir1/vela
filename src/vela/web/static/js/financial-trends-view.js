@@ -191,7 +191,7 @@ function render() {
   renderRangeButtons();
   const { series, currency } = view.history;
   const amounts = PANELS.find((panel) => panel.amount).series.map(([key]) => ({ key, values: series[key] }));
-  const unit = tableUnit(amounts, currency);
+  const unit = tableUnit(amounts, currency, 1e9); // trilyonda net kâr "0,1" görünüyordu (G-1244)
   $('egilim-grafikler').replaceChildren(...PANELS.map((panel) => panelCard(panel, unit)));
 }
 
