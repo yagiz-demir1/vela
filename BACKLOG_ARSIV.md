@@ -6630,6 +6630,23 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Örnek girdi → çıktı:** 2008-12-08 EURUSD kapanışı 1,4918 → 1,2854.
 
+## [x] G-997: Alman şirketlerinin uzun mali geçmişi
+
+**Hedef:** DAX şirketlerinde F/K, PD/DD, ROE, büyüme gibi kurallar son 4 yılda değil, yaklaşık 2000'den beri denenebilsin (Yağız 22.12: "veri çekebileceğimiz başka yerler", 23.12: "DAX'a odaklanalım").
+
+**Bitme şartı (test):**
+- ariva.de sayfasından yıllık kalemler okunur; çeyrekler, boş ve sıfır hücreler alınmaz; "1997/1998" mali yılı 1998'de biter
+- Yahoo'nun yılları değişmez, sadece öncesi eklenir; açıklanma günü dönem sonu + 120 gün
+- İki kaynağın ortak yıllarında tutmayan kalem o şirkette hiç alınmaz
+- Pay sayısı iki yoldan hesaplanır; ayrıldıkları yıldan öncesi boş kalır
+- Gece işi her şirketi bir kez okur; hata Yahoo'nun kaydını bozmaz ve sonraki gece yeniden denenir
+
+**Dokunulacak dosyalar:** `src/vela/data/german_history.py`, `src/vela/data/finansal_gece.py`, `src/vela/data/fundamentals_pit.py`, `tests/test_alman_gecmisi.py`
+
+**Kapsam dışı:** Çeyrekler, Linde (2018 öncesi Praxair), Almanya dışındaki şirketler, programdan ariva.de'ye istek.
+
+**Örnek girdi → çıktı:** SAP.DE → ilk yıl 2022 yerine 1996; Haziran 2010 F/K'sı 25.
+
 ## [x] G-994: Albaraka'nın (ALBRK) bilançosu okunsun (Yağız 22.12)
 
 **Hedef:** BIST 100'de İş Yatırım tablosu okunamayan tek şirket Albaraka'ydı ("tablo biçimi tanınmadı"): katılım bankalarının kalem kodları mevduat bankalarından farklı. Tablolar, oranlar ve ayrıntılı kalemler onun için de gelsin.
