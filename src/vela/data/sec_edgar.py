@@ -9,7 +9,7 @@ Haber arşivine (`data/news.py`) `sec_edgar` kaynağı olarak girer (tür: `sirk
   atılmaz) ve saniyede en çok 10 istek (burada 5).
 - Zaman: SEC'in `acceptanceDateTime` alanı UTC'dir (sonundaki "Z"). G-1053'e kadar New York saati sayılıyordu ve
   başlıklar 4–5 saat ileride görünüyordu; eski satırlar yeniden okununca düzelir (`news.RETIMED`).
-- Sadece son `LOOKBACK_DAYS` gün alınır (arşiv zaten tekrarı atar). Şirketlerin yarısı ya da fazlası okunamazsa hata.
+- Sadece son `LOOKBACK_DAYS` gün (geçici olarak `REPAIR_FROM`'dan beri) alınır (arşiv zaten tekrarı atar). Şirketlerin yarısı ya da fazlası okunamazsa hata.
 """
 
 from __future__ import annotations
@@ -28,6 +28,9 @@ ARCHIVE_URL = "https://www.sec.gov/Archives/edgar/data/{cik}/{accession}/{docume
 ENV_AGENT = "VELA_SEC_KULLANICI"
 PER_SECOND = 5
 LOOKBACK_DAYS = 30
+# G-1053: yanlış saatle yazılan satırların hepsi (arşivin SEC'i ilk okuduğu 22.12'den 30 gün geriye) yeniden okunup
+# düzelsin diye `REPAIR_UNTIL` gününe kadar en az bu tarihe dönülür. Aynı bildirim ikinci kez satır olmaz.
+REPAIR_FROM, REPAIR_UNTIL = pd.Timestamp("2026-11-22"), pd.Timestamp("2027-01-22")
 US_EXCHANGES = ("NYSE", "NASDAQ")
 
 FORMS = {
@@ -128,7 +131,10 @@ def read(fetch: Fetch, *, tickers: list[str] | None = None, today: pd.Timestamp 
         from vela.data.symbols import load_symbols
 
         tickers = us_tickers(load_symbols())
-    since = (pd.Timestamp.now() if today is None else pd.Timestamp(today)).normalize() - pd.Timedelta(days=LOOKBACK_DAYS)
+    day = (pd.Timestamp.now() if today is None else pd.Timestamp(today)).normalize()
+    since = day - pd.Timedelta(days=LOOKBACK_DAYS)
+    if day < REPAIR_UNTIL:
+        since = min(since, REPAIR_FROM)
     mapping = {str(row["ticker"]).upper(): int(row["cik_str"]) for row in json.loads(fetch(TICKERS_URL)).values()}
     known = [(t, mapping[t.upper()]) for t in tickers if t.upper() in mapping]
     found, failed = [], []

@@ -505,4 +505,4 @@ Yağız 23.12 kartta "Üçünü de düzelt".
 
 - **Kanıt:** kayıttaki 575 SEC satırının 11'i, ilk görüldüğü andan sonraki bir zamanı taşıyordu; ham saatler UTC kabul edilince kapanış sonrasına (21:00) ve açılış öncesine (11–13) yığılıyor.
 - **Kural:** `news.RETIMED` (yalnız `sec_edgar`) dışında "eski satır değişmez" kuralı aynen. Başlık ve ilk görülme hiç değişmez.
-- **Sınır:** yalnız son 30 günde yeniden okunan bildirimler düzelir; arşiv SEC'i 22.12'den beri okuduğu için pratikte hepsi bu aralıkta (30 günü dolan birkaç en eski satır kalabilir).
+- **Eski satırlar:** 22.01.2027'ye kadar her okuma 22.11'e döner (`REPAIR_FROM`), böylece 30 günü dolan satırlar da zamanlanmış ilk başarılı okumada düzelir; elle iş akışı gerekmez, yeni istek atılmaz (aynı şirket listesi).

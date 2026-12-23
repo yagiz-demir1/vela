@@ -108,3 +108,13 @@ def test_company_filings_are_candidates_only_for_that_companys_own_moves():
     assert [h["id"] for h in sharp.candidate_headlines(rows, start, end, column="close:AAPL")] == ["a", "b"]
     assert [h["id"] for h in sharp.candidate_headlines(rows, start, end, column="close:^GSPC")] == ["b"]
     assert [h["id"] for h in sharp.candidate_headlines(rows, start, end)] == ["a", "b"]  # sütun verilmezse süzme yok
+
+
+def test_wrongly_timed_rows_older_than_the_lookback_are_read_again_for_a_while():
+    """G-1053: 30 günü dolan eski satırlar da düzelsin diye, belirli bir tarihe kadar ilk okunan bildirimlere dönülür."""
+    def days(today):
+        items = sec_edgar.read(_fetch([]), tickers=["AAPL"], today=pd.Timestamp(today))
+        return [item["published_utc"][:10] for item in items]
+
+    assert days("2027-01-10") == ["2026-11-28"]  # 30 günden eski ama ilk okumadan (22.11 sonrası): yeniden okunur
+    assert days("2027-01-23") == []  # süre bitti: yine sadece son 30 gün
