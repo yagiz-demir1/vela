@@ -42,6 +42,9 @@ def trade_count(positions: pd.Series) -> int:
     return int(np.count_nonzero(_trade_starts(_signs(positions))))
 
 
+ZERO_RETURN = 1e-12
+
+
 def hit_rate(close: pd.Series, positions: pd.Series) -> float:
     """Kârlı işlemlerin toplam işlem sayısına oranını hesaplar.
 
@@ -74,7 +77,8 @@ def hit_rate(close: pd.Series, positions: pd.Series) -> float:
     segment_starts = np.concatenate(([0], np.flatnonzero(np.diff(trade_ids)) + 1))
     # Her işlemin çarpanları sırayla çarpılır (np.multiply.reduceat soldan sağa çarpar).
     trade_returns = np.multiply.reduceat(factors[active], segment_starts) - 1.0
-    return float(np.count_nonzero(trade_returns > 0) / len(trade_returns))
+    # Getirisi tam 0 olan işlem kazanç değildir; çarpım 1'e 1e-16 yakın çıkabildiği için eşik (G-1092)
+    return float(np.count_nonzero(trade_returns > ZERO_RETURN) / len(trade_returns))
 
 
 def _net_gains(prices: np.ndarray, held: np.ndarray, days: pd.DatetimeIndex, cost_rate, cash: pd.Series | None,

@@ -147,7 +147,7 @@ def _paper_daily(rows: pd.DataFrame) -> pd.DataFrame:
     """Kağıt günlüğünden uzun biçim: maliyet backtestle aynı (değişen pozisyon kadar)."""
     parts = []
     for symbol, group in rows.groupby("symbol", sort=False):
-        positions, returns = paper.paper_series(group)
+        positions, returns = paper.paper_series(group, count_gaps=False)
         previous = np.concatenate([[0.0], positions[:-1]])
         cost = trade_cost_bps(symbol) / 10_000
         strat = paper.daily_growth(positions, returns, cost) - 1

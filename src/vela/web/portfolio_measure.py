@@ -39,6 +39,10 @@ def lag_for_execution(positions: dict[str, pd.Series], assumptions: Assumptions)
     return lagged, ["Portföy özeti: işlemler ertesi günün kapanışında varsayıldı (portföy hesabında açılış fiyatı yok)."]
 
 
+MIXED_NOTE = ("Portföy özeti: semboller farklı para birimlerinde ve her biri kendi parasıyla ölçüldü; toplam getiri "
+              "para birimlerini karıştırır. Tek ölçü için para birimini USD, EUR ya da TRY seç.")
+
+
 def portfolio_currencies(measured_frames: dict[str, pd.DataFrame], assumptions: Assumptions) -> tuple[str, str, str]:
     """(çoğunluk para birimi, ölçüm para birimi, çoğunluk para biriminden örnek sembol)."""
     majority = Counter(symbol_currency(symbol) for symbol in measured_frames).most_common(1)[0][0]
@@ -53,8 +57,10 @@ def portfolio_cash(measured_frames: dict[str, pd.DataFrame], assumptions: Assump
     `cash="none"` ise ikisi de None. Seriler hizalanmış kapanışların (`align_closes`) tarihlerindedir.
     `history`: `cash_series`'teki gibi.
     """
+    mixed = len({symbol_currency(symbol) for symbol in measured_frames}) > 1
     if assumptions.cash != "rate":
-        return None, None, []
+        # G-1092: faiz kapalıyken de söylenir; yerel para ölçümünde özet dolar ve lira getirisini uyarısız ortalıyordu.
+        return None, None, [MIXED_NOTE] if mixed and assumptions.currency == "local" else []
     notes: list[str] = []
     aligned = align_closes(measured_frames).index
     majority, currency, sample = portfolio_currencies(measured_frames, assumptions)
@@ -66,8 +72,10 @@ def portfolio_cash(measured_frames: dict[str, pd.DataFrame], assumptions: Assump
         notes += cash["notes"]
     except ValueError as exc:
         notes.append(f"{NO_INTEREST_NOTE}: {exc}")
-    if len({symbol_currency(symbol) for symbol in measured_frames}) > 1:
+    if mixed:
         notes.append(f"Portföy özeti: semboller farklı para birimlerinde; nakit faizi {majority} üzerinden hesaplandı.")
+        if assumptions.currency == "local":
+            notes.append(MIXED_NOTE)
     return cash_returns, risk_free, notes
 
 

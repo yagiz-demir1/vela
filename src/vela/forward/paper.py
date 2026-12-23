@@ -22,6 +22,7 @@ import csv
 import hashlib
 import json
 import os
+import threading
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable
@@ -119,7 +120,8 @@ def get_tracking(tracking_id: int) -> dict[str, Any]:
 
 
 def set_active(tracking_id: int, active: bool, now: datetime | None = None) -> dict[str, Any]:
-    """Durdurulan takip yeni gün kaydetmez; yeniden başlatılınca aradaki günler de kaydedilmez (durdurulmuştu)."""
+    """Durdurulan takip yeni gün kaydetmez; yeniden başlatılınca aradaki günler de kaydedilmez (durdurulmuştu);
+    aradaki fiyat hareketi getiriye yazılmaz (`paper_series`, G-1092)."""
     data = _read_store()
     for tracking in data["takipler"]:
         if tracking["id"] == tracking_id:
@@ -140,10 +142,11 @@ def delete_tracking(tracking_id: int) -> None:
         raise KeyError(tracking_id)
     data["takipler"] = kept
     _write_store(data)
-    journal = read_journal()
-    if not journal.empty:
-        journal = journal[journal["takip"] != tracking_id]
-        atomic_write_text(_journal_path(), journal.to_csv(index=False, columns=COLUMNS), newline="")
+    with _journal_lock:  # araya giren kontrolün yeni satırları silinmesin
+        journal = read_journal()
+        if not journal.empty:
+            journal = journal[journal["takip"] != tracking_id]
+            atomic_write_text(_journal_path(), journal.to_csv(index=False, columns=COLUMNS), newline="")
 
 
 # --- günlük ---------------------------------------------------------------------------------------------------
@@ -161,7 +164,20 @@ def read_journal(tracking_id: int | None = None) -> pd.DataFrame:
     return journal.sort_values(["takip", "symbol", "date"]).reset_index(drop=True)
 
 
-def _append_rows(rows: list[dict[str, Any]]) -> None:
+_journal_lock = threading.RLock()  # günlüğü okuyup yazan işler sırayla (G-1092: aynı anda iki kontrol çift satır yazıyordu)
+
+
+def _append_rows(rows: list[dict[str, Any]]) -> int:
+    """Günlükte olmayan (takip, sembol, gün) satırlarını ekler; var olan ikinci kez yazılmaz. Döner: eklenen satır."""
+    with _journal_lock:
+        journal = read_journal()
+        written = set(zip(journal["takip"].astype(int), journal["symbol"], journal["date"]))
+        rows = [row for row in rows if (int(row["takip"]), row["symbol"], row["date"]) not in written]
+        _write_new_rows(rows)
+        return len(rows)
+
+
+def _write_new_rows(rows: list[dict[str, Any]]) -> None:
     if not rows:
         return
     path = _journal_path()
@@ -259,8 +275,7 @@ def record_tracking(tracking: dict[str, Any], read_daily: Callable[[str], pd.Dat
             "prev_close": float(prices.at[earlier[-1], "close"]) if len(earlier) else "",
             "recorded_at": recorded_at, "late": now - close_time(symbol, day) > LATE_AFTER,
         })
-    _append_rows(rows)
-    return {"recorded": len(rows), "errors": errors, "jobs": len(frames), "remaining": remaining}
+    return {"recorded": _append_rows(rows), "errors": errors, "jobs": len(frames), "remaining": remaining}
 
 
 # --- hesap ----------------------------------------------------------------------------------------------------
@@ -279,11 +294,15 @@ def _chain(positions: np.ndarray, returns: np.ndarray, cost: float) -> float:
     return float(np.prod(daily_growth(positions, returns, cost)) - 1.0)
 
 
-def paper_series(rows: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
+def paper_series(rows: pd.DataFrame, count_gaps: bool = True) -> tuple[np.ndarray, np.ndarray]:
     """Bir sembolün günlük satırlarından (tarih sırası) pozisyonlar ve günlük fiyat getirileri.
 
     Getirinin tabanı: satırdaki önceki kapanış önceki kayıtlı günle aynı günse onun (aynı indirmeden, temettü ve
     bölünme ölçeği tutarlı), değilse önceki kaydın kapanışı (`journal.forward_equity` ile aynı kural).
+
+    `count_gaps=False` (sanal portföy, G-1092): arada kayıtsız işlem günü kalan satırın getirisi 0 sayılır. Kaçırılan
+    günler sonradan zaten yazılır; boşluk yalnız takip durdurulup yeniden başlatılınca kalır ve o arada pozisyon
+    taşınmamıştır (eskiden aradaki bütün hareket eski pozisyona yazılıyordu).
     """
     closes = rows["close"].to_numpy(dtype=float)
     positions = rows["position"].to_numpy(dtype=float)
@@ -291,10 +310,12 @@ def paper_series(rows: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
     if len(rows) > 1:
         base = closes[:-1].copy()
         prev_close = pd.to_numeric(rows["prev_close"], errors="coerce").to_numpy(dtype=float)[1:]
-        same_day = (rows["prev_date"].to_numpy()[1:] == rows["date"].to_numpy()[:-1]) & np.isfinite(prev_close) \
-            & (prev_close > 0)
-        base = np.where(same_day, prev_close, base)
+        prev_date = rows["prev_date"].fillna("").astype(str).to_numpy()[1:]
+        follows = prev_date == rows["date"].to_numpy()[:-1]
+        base = np.where(follows & np.isfinite(prev_close) & (prev_close > 0), prev_close, base)
         returns[1:] = closes[1:] / base - 1.0
+        if not count_gaps:
+            returns[1:][~follows & (prev_date != "")] = 0.0
     return positions, returns
 
 
@@ -325,7 +346,7 @@ def summary(tracking: dict[str, Any], rows: pd.DataFrame | None = None) -> dict[
                 "in_position": 0, "trades": 0, "late_days": 0}
     returns, bench, in_position = [], [], 0
     for symbol, group in rows.groupby("symbol", sort=False):
-        positions, price_returns = paper_series(group)
+        positions, price_returns = paper_series(group, count_gaps=False)
         returns.append(_chain(positions, price_returns, trade_cost_bps(symbol) / 10_000))
         bench.append(_chain(np.ones(len(positions)), price_returns, 0.0))  # G-807: aynı günlerde al-tut
         in_position += int(positions[-1] != 0)
@@ -363,7 +384,7 @@ def compare(tracking: dict[str, Any], read_daily: Callable[[str], pd.DataFrame],
     result["errors"].update({k: str(v) for k, v in (run.get("errors") or {}).items()})
     paper_compared, backtest_all, bench_all = [], [], []
     for symbol, group in groups.items():
-        positions, price_returns = paper_series(group)
+        positions, price_returns = paper_series(group, count_gaps=False)
         cost = trade_cost_bps(symbol) / 10_000
         paper = _chain(positions, price_returns, cost)
         detail = {"symbol": symbol, "name": display_name(symbol), "days": len(group), "position": float(positions[-1]),
