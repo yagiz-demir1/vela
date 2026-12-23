@@ -37,7 +37,7 @@ from typing import Any, Callable
 import numpy as np
 import pandas as pd
 
-from vela.data import fundamentals, money_month
+from vela.data import fundamentals, money_month, share_counts
 from vela.data.atomic import atomic_write_text
 from vela.data.filenames import safe_stem
 
@@ -63,7 +63,7 @@ ROWS = {
 }
 FLOWS = ("revenue", "net_income", "ebitda", "gross_profit", "free_cash_flow", "operating_income", "operating_cash_flow")
 BALANCES = ("equity", "total_debt", "cash", "shares", "total_assets", "current_assets", "current_liabilities",
-            "total_liabilities", "retained_earnings")
+            "total_liabilities", "retained_earnings", share_counts.LEVEL)
 # Kalem listesi değişince sürüm artar: eski önbellek yeni kalemler için baştan (uzun geçmişle) indirilir.
 # 4 (G-950): THYAO gibi şirketlerin yanlış büyütülmüş yıllıkları düzeltildi; eski kayıtlar yeniden indirilir.
 # 5 (G-951): çeyrekler aynı ayın parasıyla çıkarılır, kayda rakamların para ayı (`money`) yazılır.
@@ -214,7 +214,7 @@ def _in_money(record: dict, flow: str, balance: str) -> dict[str, float | None]:
              "balance": money_month.factor(months.get("balance") or own, balance)}
 
     def one(key: str, value: float | None) -> float | None:
-        rate = 1.0 if key == "shares" else rates["flow" if key in FLOWS else "balance"]
+        rate = 1.0 if key in ("shares", share_counts.LEVEL) else rates["flow" if key in FLOWS else "balance"]
         return value * rate if value is not None and rate is not None else None
     return {key: one(key, value) for key, value in record["values"].items()}
 
@@ -252,6 +252,8 @@ def known_days(records: list[dict]) -> list[str]:
 
 def _known_values(record: dict, day: date) -> dict[str, float | None]:
     waiting = {key for key, known in (record.get("late") or {}).items() if date.fromisoformat(known) > day}
+    if "shares" in waiting:
+        waiting.add(share_counts.LEVEL)
     return {key: None if key in waiting else value for key, value in record["values"].items()}
 
 
@@ -365,12 +367,18 @@ def load(symbol: str, cache_dir: str | Path | None = None, source: Callable | No
     """
     cache_dir = Path(cache_dir) if cache_dir is not None else Path(".cache/finansallar")
     if not refresh:
-        return _load(symbol, cache_dir, source, max_age_days, refresh)
+        return _listed_class(symbol, _load(symbol, cache_dir, source, max_age_days, refresh))
     # G-923: aynı şirket için aynı anda gelen iki istek kaydı birlikte yenileyip eski dönemleri silmesin.
     with _load_locks_guard:
         lock = _load_locks.setdefault(str(cache_dir / safe_stem(symbol)), threading.Lock())
     with lock:
-        return _load(symbol, cache_dir, source, max_age_days, refresh)
+        return _listed_class(symbol, _load(symbol, cache_dir, source, max_age_days, refresh))
+
+
+def _listed_class(symbol: str, data: dict[str, Any]) -> dict[str, Any]:
+    """G-1062: pay sayısı başka sınıfın payıyla gelen hissede (BRK-B) çevrilmiş kayıtlar; diskteki kayıt değişmez."""
+    records = share_counts.in_listed_class(symbol, data["records"])
+    return data if records is data["records"] else {**data, "records": records}
 
 
 def _load(symbol: str, cache_dir: Path, source: Callable | None, max_age_days: float, refresh: bool) -> dict[str, Any]:
@@ -573,7 +581,8 @@ def piotroski(flows: dict, balance: dict, before: dict, debt_unknown: bool = Fal
         balance["total_debt"] / ta < prev_balance["total_debt"] / pta,
         balance["current_assets"] / balance["current_liabilities"]
         > prev_balance["current_assets"] / prev_balance["current_liabilities"],
-        balance["shares"] <= prev_balance["shares"],
+        not share_counts.diluted(balance["shares"], prev_balance["shares"], balance.get(share_counts.LEVEL),
+                                 prev_balance.get(share_counts.LEVEL)),
         flows["gross_profit"] / flows["revenue"] > prev_flows["gross_profit"] / prev_flows["revenue"],
         flows["revenue"] / ta > prev_flows["revenue"] / pta,
     ]
@@ -635,6 +644,7 @@ def on_bars(records: list[dict], prices: pd.DataFrame, price_scale: float | None
     out = np.full((len(prices), len(COLUMNS)), np.nan)
     if prices.empty or not records:
         return pd.DataFrame(out, index=prices.index, columns=COLUMNS)
+    records = share_counts.repair_for(records, prices)  # G-1062
     index = pd.DatetimeIndex(prices.index)
     days = (index.tz_convert("UTC").tz_localize(None) if index.tz is not None else index).normalize()
     close = prices["close"].astype(float).to_numpy()
@@ -707,6 +717,7 @@ def inputs_on_last_bar(records: list[dict], prices: pd.DataFrame, price_scale: f
     """G-871: son mumun günü bilinen kalemler (`INPUT_TITLES` adlarıyla); piyasa değeri `on_bars`'taki gibi. Ağa çıkmaz."""
     if prices.empty or not records:
         return {}
+    records = share_counts.repair_for(records, prices)  # G-1062
     index = pd.DatetimeIndex(prices.index)
     days = (index.tz_convert("UTC").tz_localize(None) if index.tz is not None else index).normalize()
     last_day = days[-1].date()
