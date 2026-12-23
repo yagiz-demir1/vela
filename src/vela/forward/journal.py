@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 
 from vela.engine.shorting import carried_weights, price_factors
+from vela.data import market_close
 from vela.data.loader import load_prices, unfinished_days
 from vela.data.universe import all_tickers
 from vela.experiments.runner import code_version
@@ -164,6 +165,20 @@ def record_pending(journal_path="veri/ileri/gunluk.csv", now=None, **options) ->
     return count
 
 
+def final_rows(journal: pd.DataFrame) -> pd.DataFrame:
+    """Kapanış kesinleşmeden yazılmış satırları hesaptan çıkarır (G-1069); dosyadaki satırlar silinmez.
+
+    Eski iş akışı gün içinde başladığında kapanış diye gün ortası fiyatı yazıyordu (850 satırın 570'i). Satırın
+    `recorded_at` anında o günün piyasası kapanmamışsa satır sayılmaz. `recorded_at` yoksa satır olduğu gibi kalır."""
+    if journal.empty or "recorded_at" not in journal.columns:
+        return journal
+    moments = pd.to_datetime(journal["recorded_at"], utc=True, errors="coerce")
+    days = journal["asof"].astype(str).str[:10]
+    early = [pd.notna(moment) and not market_close.is_final(ticker, day, moment.to_pydatetime())
+             for ticker, day, moment in zip(journal["ticker"], days, moments)]
+    return journal[~pd.Series(early, index=journal.index)]
+
+
 def forward_equity(journal_path) -> pd.DataFrame:
     """Günlükteki ardışık kayıtlardan gerçekleşen getirileri ve sermaye eğrisini hesaplar.
 
@@ -173,7 +188,7 @@ def forward_equity(journal_path) -> pd.DataFrame:
     if not jp.exists() or jp.stat().st_size == 0:
         return pd.DataFrame(columns=["asof", "ticker", "strategy", "params", "strat_equity", "bench_equity"])
 
-    df = pd.read_csv(journal_path, parse_dates=["asof"])
+    df = final_rows(pd.read_csv(journal_path, parse_dates=["asof"]))
     if df.empty:
         return pd.DataFrame(columns=["asof", "ticker", "strategy", "params", "strat_equity", "bench_equity"])
 

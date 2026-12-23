@@ -22,7 +22,7 @@ import pandas as pd
 from fastapi import FastAPI, Query
 
 from vela.data.symbols import display_name
-from vela.forward.journal import forward_equity
+from vela.forward.journal import final_rows, forward_equity
 from vela.metrics import finite_or_none
 from vela.data.atomic import atomic_write_text
 
@@ -61,7 +61,8 @@ def summarize(path: Path) -> dict:
     empty = {"available": False, "first": None, "last": None, "days": 0, "strategies": [], "rows": []}
     if not path.is_file() or path.stat().st_size == 0:
         return empty
-    journal = pd.read_csv(path, dtype={"params": str})
+    written = pd.read_csv(path, dtype={"params": str})
+    journal = final_rows(written)
     if journal.empty:
         return empty
     equity = forward_equity(path)
@@ -100,6 +101,7 @@ def summarize(path: Path) -> dict:
         })
     days = sorted(journal["asof"].astype(str).str[:10].unique())
     return {"available": True, "first": days[0], "last": days[-1], "days": len(days),
+            "early": len(written) - len(journal),  # kapanıştan önce yazıldığı için sayılmayan satır
             "strategies": strategies, "rows": rows}
 
 

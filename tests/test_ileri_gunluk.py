@@ -96,3 +96,23 @@ def test_summary_keeps_assets_whose_last_day_is_not_written_yet(tmp_path):
     strategy = summarize(path)["strategies"][0]
     assert strategy["in_position"] == 2  # New York satırı son günde yok ama pozisyonda
     assert abs(strategy["curve"][-1]["bench"] - 1.1025) < 1e-9  # (1.155 + 1.05) / 2; eskiden yalnız İstanbul: 1.155
+
+
+def test_rows_written_before_the_close_are_left_out_of_the_result_but_stay_in_the_file(tmp_path):
+    from vela.forward import scorecard
+    from vela.web.forward_api import summarize
+
+    path = tmp_path / "g.csv"
+    row = {"ticker": "AAPL", "strategy": "ma_crossover", "params": "{}", "position": 1.0, "prev_date": "", "prev_close": ""}
+    pd.DataFrame([
+        {**row, "asof": "2026-12-01", "close": 100.0, "recorded_at": "2026-12-01T22:17:00+00:00"},
+        {**row, "asof": "2026-12-02", "close": 150.0, "recorded_at": "2026-12-02T15:10:00+00:00"},  # New York açıkken
+        {**row, "asof": "2026-12-03", "close": 110.0, "recorded_at": "2026-12-03T22:17:00+00:00"},
+    ]).to_csv(path, index=False)
+    summary = summarize(path)
+    assert summary["days"] == 2 and summary["early"] == 1
+    assert [point["date"] for point in summary["strategies"][0]["curve"]] == ["2026-12-01", "2026-12-03"]
+    assert abs(summary["strategies"][0]["bench_return"] - 0.10) < 1e-9  # 100 -> 110; gün ortası 150 sayılmaz
+    (line,) = scorecard.journal_lines(path)
+    assert abs(line["bench_return"] - 0.10) < 1e-9
+    assert len(pd.read_csv(path)) == 3  # dosyadan satır silinmez
