@@ -5,10 +5,10 @@ ve bunlar metinde görünmez. Burada üç ek katman var:
 
 - `facade`: kodun gördüğü `pd`, `np`, `math`, `statistics` gerçek modül değil, sadece izinli adları taşıyan kopyadır.
 - `harden_pandas`: metin olarak ifade çalıştıran pandas işlevleri kapanır, adla çağrılan yöntemler ad denetiminden geçer.
-- `arm`: kullanıcı kodunun süreci dosya, ağ ve işletim sistemi isteklerini reddeder. Göstergelerin kendi veri okuması
-  `trusted` içinde yapılır.
+- `arm`: kullanıcı kodunun süreci dosya, ağ ve işletim sistemi isteklerini reddeder. Göstergelerin okuduğu, programla gelen
+  herkese açık veri (faiz, makro seriler, sembol listesi) salt okunur açıktır.
 
-`harden_pandas` ve `arm` geri alınamaz: sadece tek kullanımlık alt süreçte çağrılır. Bunlar işletim sistemi düzeyinde
+Sonuç ana sürece düz veri olarak döner (`vela.strategies.transfer`). `prepare` ve `arm` geri alınamaz: sadece tek kullanımlık alt süreçte çağrılır. Bunlar işletim sistemi düzeyinde
 yalıtım değildir; yabancı kullanıcılara açık bir sunucuda her kullanıcı ayrıca kendi kutusunda çalışmalıdır.
 """
 
@@ -17,7 +17,6 @@ import importlib
 import os
 import sys
 import types
-from contextlib import contextmanager
 from typing import Callable
 
 import numpy as np
@@ -29,9 +28,8 @@ ALLOWED_SUBMODULES = frozenset((
     "numpy.random", "numpy.linalg", "numpy.fft", "numpy.ma", "numpy.strings", "numpy.emath",
     "numpy.exceptions", "numpy.dtypes", "numpy.typing", "numpy.polynomial", "numpy.polynomial.polynomial", "numpy.polynomial.chebyshev",
     "numpy.polynomial.legendre", "numpy.polynomial.laguerre", "numpy.polynomial.hermite", "numpy.polynomial.hermite_e",
-    "pandas.api", "pandas.api.types", "pandas.api.indexers", "pandas.api.extensions", "pandas.api.typing",
-    "pandas.arrays", "pandas.errors", "pandas.tseries", "pandas.tseries.offsets", "pandas.tseries.frequencies",
-    "pandas.tseries.holiday", "pandas.offsets",
+    "pandas.api", "pandas.api.types", "pandas.api.indexers", "pandas.arrays", "pandas.errors", "pandas.tseries",
+    "pandas.tseries.offsets", "pandas.offsets",
 ))
 # Modülün hesapla ilgisi olmayan, dosyaya ya da ayarlara dokunan adları (bir parametre adı da olabildikleri için
 # `check_code` bunları yasaklamaz)
@@ -45,7 +43,8 @@ def _plain(value) -> bool:
 
 
 def check_params(params: dict, label: str = "parametreler") -> dict:
-    """Kodun verdiği varsayılan parametreler: adları düz ad, değerleri sayı, metin ya da bunların listesi olmalı."""
+    """Kodun verdiği varsayılan parametreler: adları düz ad, değerleri sayı, metin ya da bunların listesi olmalı. Kopyası döner: kod
+    sözlüğü sonradan değiştirse de denetlenmiş değerler kalır."""
     if type(params) is not dict:
         raise ValueError(f"{label} bir sözlük olmalıdır.")
     for name, value in params.items():
@@ -53,13 +52,7 @@ def check_params(params: dict, label: str = "parametreler") -> dict:
             raise ValueError(f"Geçersiz parametre adı: {name}")
         if not (_plain(value) or (type(value) in (list, tuple) and all(map(_plain, value)))):
             raise ValueError(f"'{name}' parametresi sayı ya da metin olmalıdır.")
-    return params
-
-
-def check_plain_arguments(name: str, values) -> None:
-    """Göstergeye verilen değerler düz sayı ya da metin olmalı: gösterge `trusted` içinde hesaplanır."""
-    if not all(map(_plain, values)):
-        raise ValueError(f"g.{name}: değerler sayı ya da metin olmalıdır.")
+    return {name: type(value)(value) if type(value) in (list, tuple) else value for name, value in params.items()}
 
 
 # --- İzinli adlar -----------------------------------------------------------------------------------------------
@@ -142,6 +135,9 @@ def _checking(original: Callable, position: int) -> Callable:
     return call
 
 
+# pyarrow dosyayı kendi C++ koduyla açar: `arm` bunları göremez
+_ARROW_FILES = {"pandas.io.parquet": ("read_parquet", "to_parquet"), "pandas.io.orc": ("read_orc", "to_orc"),
+                "pandas.io.feather_format": ("read_feather", "to_feather"), "pandas.io.iceberg": ("read_iceberg", "to_iceberg")}
 _CLOSED_METHODS = ("query", "eval", "style", "plot", "hist", "boxplot")
 
 
@@ -157,6 +153,12 @@ def harden_pandas() -> None:
         for name in _CLOSED_METHODS:
             if hasattr(owner, name):
                 setattr(owner, name, property(_refuse(name)) if name in ("style", "plot") else _refuse(name))
+    for module_name, names in _ARROW_FILES.items():
+        module = importlib.import_module(module_name)
+        for name in names:
+            for owner in (module, pd, pd.DataFrame):
+                if hasattr(owner, name):
+                    setattr(owner, name, _refuse(name))
     computation.eval = pd.eval = _refuse("eval")
 
     Apply._apply_str = _checking(Apply._apply_str, 2)  # (self, obj, func, ...)
@@ -164,6 +166,7 @@ def harden_pandas() -> None:
     for owner in (SeriesGroupBy, DataFrameGroupBy):
         owner.aggregate = owner.agg = _checking(owner.aggregate, 1)
         owner.apply = _checking(owner.apply, 1)
+        owner.filter = _checking(owner.filter, 1)
 
 
 # --- Dosya, ağ, işletim sistemi ---------------------------------------------------------------------------------
@@ -176,19 +179,6 @@ _LISTING_EVENTS = ("os.listdir", "os.scandir")
 _CODE_SUFFIXES = (".py", ".pyc", ".so", ".pyd", ".dll")
 _WRITE_FLAGS = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC | os.O_APPEND
 
-_trusted_depth = 0
-
-
-@contextmanager
-def trusted():
-    """Programın kendi kodu (göstergelerin veri okuması): içeride dosya okumak serbesttir. Kullanıcı kodu burada çalışmamalı."""
-    global _trusted_depth
-    _trusted_depth += 1
-    try:
-        yield
-    finally:
-        _trusted_depth -= 1
-
 
 def _folder(path: str) -> str:
     return os.path.join(os.path.normcase(os.path.abspath(path)), "")
@@ -199,10 +189,12 @@ def _is_inside(path: str, folders: tuple) -> bool:
 
 
 def arm() -> None:
-    """Bu süreçte bundan sonra `trusted` dışında dosya, ağ ve işletim sistemi isteklerini reddeder (geri alınamaz).
-    Serbest kalanlar: pandas'ın gerektikçe yüklediği Python modülleri ve saat dilimi dosyaları, sadece okuma."""
+    """Bu süreçte bundan sonra dosya, ağ ve işletim sistemi isteklerini reddeder (geri alınamaz). Serbest kalanlar,
+    sadece okuma: gerektikçe yüklenen Python modülleri, saat dilimi dosyaları ve göstergelerin okuduğu program verisi."""
     import importlib.util
     import zoneinfo
+
+    from vela.data import macro, rates, symbols
 
     sys.dont_write_bytecode = True
     code_folders = tuple(_folder(entry or os.getcwd()) for entry in {*sys.path, os.path.dirname(os.__file__)})
@@ -211,6 +203,11 @@ def arm() -> None:
     if tzdata is not None and tzdata.origin:
         zones.append(os.path.dirname(tzdata.origin))
     zone_folders = tuple(map(_folder, zones))
+    data_folders = (_folder(rates.default_rates_dir()), _folder(macro.default_macro_dir()))
+    try:
+        symbol_file = os.path.normcase(os.path.abspath(symbols._resolve_path(None)))
+    except FileNotFoundError:
+        symbol_file = None
     # Vela.exe modüllerini kendi dosyasının içinden yükler
     program = os.path.normcase(os.path.abspath(sys.executable)) if getattr(sys, "frozen", False) else None
 
@@ -220,19 +217,19 @@ def arm() -> None:
         if not isinstance(path, str):
             return False
         path = os.path.normcase(os.path.abspath(path))
+        if path == symbol_file or (path.endswith(".csv") and _is_inside(path, data_folders)):
+            return True
         if path == program or _folder(path) in code_folders or _is_inside(path, zone_folders):  # ikincisi: base_library.zip
             return True
         return path.endswith(_CODE_SUFFIXES) and _is_inside(path, code_folders)
 
     def hook(event: str, args: tuple) -> None:
         if event == "open":
-            if _trusted_depth:
-                return
             path, mode, flags = args
             writes = (isinstance(mode, str) and any(c in mode for c in "wax+")) or (flags or 0) & _WRITE_FLAGS
             if writes or not may_read(path):
                 raise PermissionError(REFUSED)
-        elif event.startswith(_DENIED_EVENTS) and not _trusted_depth:
+        elif event.startswith(_DENIED_EVENTS):
             if event == "os.add_dll_directory":  # Windows: gerektikçe yüklenen paketlerin kitaplıkları
                 return
             if event in _LISTING_EVENTS and isinstance(args[0], str):  # modül arayıcı klasörleri listeler
@@ -244,7 +241,10 @@ def arm() -> None:
     sys.addaudithook(hook)
 
 
-def protect_process() -> None:
-    """Alt süreçte, kullanıcı kodu derlenmeden hemen önce: pandas kapatılır, sonra süreç kilitlenir."""
+@functools.lru_cache(maxsize=None)
+def prepare() -> None:
+    """Alt süreçte bir kez, bellek sınırından önce: kodun göreceği modüller yüklenir, pandas'ın metin çalıştıran işlevleri
+    kapanır."""
+    for name in ("pandas", "numpy", "math", "statistics"):
+        facade(name)
     harden_pandas()
-    arm()

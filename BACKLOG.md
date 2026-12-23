@@ -214,7 +214,7 @@ Gemini'ye verilecek işler bu başlığın altına `GOREV_SABLONU.md` biçiminde
 
 **Amaç:** Atölyeye yazılan ya da başkasından alınan strateji ve gösterge kodu bilgisayardaki dosyaları okuyamaz, yazamaz; ağa ve programlara erişemez. Hazır örnekler ve kayıtlı stratejiler çalışmaya devam eder.
 **Bitme şartı:** `tests/test_sandbox_guard.py` (Windows'ta da koşar), `Adiutorius.exe --test` bir strateji çalıştırır.
-**Dokunulacak dosyalar:** `strategies/guard.py`, `strategies/sandbox.py`, `strategies/python_strategy.py`, `indicators/custom.py`, `web/masaustu.py`, `.github/workflows/windows-exe.yml`, testler.
+**Dokunulacak dosyalar:** `strategies/guard.py`, `strategies/transfer.py`, `strategies/sandbox.py`, `strategies/python_strategy.py`, `indicators/custom.py`, `web/masaustu.py`, `.github/workflows/windows-exe.yml`, testler.
 
 ## [x] G-1270…G-1273 · Program eski sürümde kalmasın, hazır veri gelmiyorsa söylesin (Yağız 23.12)
 

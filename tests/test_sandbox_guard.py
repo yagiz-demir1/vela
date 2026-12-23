@@ -5,12 +5,14 @@ Windows'ta da çalışır (`Windows programı` iş akışı bu dosyayı orada ko
 
 import subprocess
 import sys
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from vela.strategies import guard, sandbox
+from vela.engine.layers import Leg, leg_settings
+from vela.strategies import guard, sandbox, transfer
 
 RETURN = "\n    return f.close > 0, f.close < 0"
 
@@ -75,6 +77,9 @@ def test_check_code_still_allows_ordinary_python(body):
     "f.close.groupby(f.close > 1).apply('to_' + 'csv')",
     "f.close.resample('ME').agg('__cl' + 'ass__')",
     "f.close.agg(['mean', 'to_' + 'csv'])",
+    "f.close.groupby(f.close > 1).filter('to_' + 'csv')",
+    "f.close.to_frame('a').assign(b=1).to_parquet('{path}2', partition_cols=['b'])",
+    "pd.api.extensions", "pd.api.typing", "pd.tseries.holiday",
     "pd.show_versions(as_json='{path}')",
     "pd.set_option('plotting.backend', 'x')",
     "f.close.plot(backend='x')",
@@ -97,19 +102,23 @@ def test_process_cannot_write_files(call, prices, tmp_path):
     assert not path.exists()
 
 
-def test_armed_process_refuses_files_network_and_programs(tmp_path):
-    """Kilitlenen süreçte gerçek Python çağrıları da reddedilir; `trusted` içinde okuma serbesttir, bitince yine kapanır."""
+def test_armed_process_refuses_files_network_and_programs(tmp_path, monkeypatch):
+    """Kilitlenen süreçte gerçek Python çağrıları da reddedilir; göstergelerin program verisi sadece okunabilir."""
+    monkeypatch.delenv("VELA_FAIZ_DIR")  # depodaki gerçek faiz dosyaları
     secret = tmp_path / "gizli.txt"
     secret.write_text("x", encoding="utf-8")
     script = f"""
 import os, socket, subprocess, sys
 from vela.strategies import guard
-guard.protect_process()
+from vela.data import macro, rates
+guard.prepare()
+guard.arm()
+rate = str(rates.default_rates_dir() / 'USD.csv')
 path = {str(secret)!r}
 tries = [lambda: open(path), lambda: open(path, "w"), lambda: os.open(path, os.O_RDONLY), lambda: os.listdir({str(tmp_path)!r}),
          lambda: os.remove(path), lambda: os.rename(path, path + "2"), lambda: os.system("echo x"),
          lambda: subprocess.run([sys.executable, "-c", "1"]), lambda: socket.create_connection(("127.0.0.1", 9)),
-         lambda: open(os.__file__, "a")]
+         lambda: open(os.__file__, "a"), lambda: open(rate, "a")]
 for number, attempt in enumerate(tries):
     try:
         attempt()
@@ -117,12 +126,8 @@ for number, attempt in enumerate(tries):
         assert str(exc) == guard.REFUSED, (number, exc)
     else:
         raise SystemExit(f"{{number}} reddedilmedi")
-with guard.trusted():
-    assert open(path).read() == "x"
-try:
-    open(path)
-except PermissionError:
-    print("tamam")
+assert open(rate).read()
+print("tamam")
 """
     done = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, encoding="utf-8")
     assert done.stdout.strip() == "tamam", done.stderr
@@ -171,7 +176,58 @@ def test_parameters_must_be_plain_names_and_values(params, prices):
         sandbox.run_strategy_code(code, prices, timeout=60)
 
 
-def test_indicator_arguments_must_be_plain_values(prices):
-    code = "class A:\n    def __lt__(self, other): return False\n    def __gt__(self, other): return False\n" + wrap("x = g.sma(A())")
-    with pytest.raises(ValueError, match="sayı ya da metin"):
-        sandbox.run_strategy_code(code, prices, timeout=60)
+def test_parameters_changed_after_the_decorator_are_not_used(prices):
+    code = f"P = {{'n': 2}}\n@strateji(ad='t', parametreler=P)\ndef s(f, g, p):\n    pass{RETURN}\nP['x'] = np.random.default_rng(1)"
+    assert sandbox.run_strategy_code(code, prices, timeout=60)["params"] == {"n": 2}
+
+
+# --- Sonucun ana sürece dönüşü ----------------------------------------------------------------------------------
+
+def _sends(conn, value):
+    conn.send(value)
+
+
+@pytest.mark.parametrize("value", [
+    {"ok": True, "x": pd.Series([1.0])}, {"ok": True, "x": np.float64(1)}, {"ok": True, "x": len}, ["ok"],
+])
+def test_parent_accepts_only_plain_data(value):
+    with pytest.raises(ValueError, match="beklenmeyen veri"):
+        sandbox._run_in_subprocess(_sends, (value,), 60)
+
+
+def test_parent_accepts_plain_data():
+    value = {"ok": True, "x": [1, 2.5, "a", None, (True, b"x")]}
+    assert sandbox._run_in_subprocess(_sends, (value,), 60) == value
+
+
+def test_packed_values_come_back_unchanged(prices):
+    legs = [Leg("spot", prices["close"], rebalance=5), Leg("opsiyon", prices["close"], vol=prices["high"], call=True)]
+    back = transfer.unpack_legs(transfer.pack_legs(legs), prices.index)
+    for leg, other in zip(legs, back, strict=True):
+        pd.testing.assert_series_equal(other.target, leg.target, check_names=False)
+        assert leg_settings(other) == leg_settings(leg)
+    pd.testing.assert_series_equal(back[1].vol, prices["high"], check_names=False)
+    assert back[0].vol is None
+    days = list(prices.index[[3, 7]])
+    assert transfer.unpack_days(transfer.pack_days(days, prices.index), prices.index) == days
+    pd.testing.assert_frame_equal(transfer.unpack_frame(transfer.pack_frame(prices), prices.index), prices)
+
+
+@pytest.mark.parametrize("packed", [("|O", bytes(480)), ("<f8", b"123"), ("<f8", bytes(8)), 5, None])
+def test_wrong_series_from_the_child_is_refused(packed, prices):
+    with pytest.raises(ValueError, match="beklenmeyen veri"):
+        transfer.unpack_series(packed, prices.index)
+
+
+@pytest.mark.parametrize("worker, args", [
+    (sandbox._worker, ("x = 1", None, None, 1024, None)), (sandbox._worker_many, ("x = 1", {}, None, 1024, 0, None)),
+    (sandbox._worker_indicator, ("x = 1", None, None, 1024, False)),
+])
+def test_modules_are_loaded_before_the_memory_limit_and_the_lock(worker, args, monkeypatch):
+    """Bellek sınırından sonra yüklenen modül yer bulamazsa geçerli strateji "bellek sınırı aşıldı" derdi."""
+    order = []
+    monkeypatch.setattr(guard, "prepare", lambda: order.append("hazırlık"))
+    monkeypatch.setattr(sandbox, "_apply_memory_limit", lambda memory_mb: order.append("sınır"))
+    monkeypatch.setattr(guard, "arm", lambda: order.append("kilit"))
+    worker(SimpleNamespace(send=lambda value: order.append(value["ok"]), close=lambda: None), *args)
+    assert order == ["hazırlık", "sınır", "kilit", False]

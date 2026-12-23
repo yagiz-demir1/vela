@@ -18,7 +18,7 @@ import pandas as pd
 from vela.engine.sessions import CLOSE_ONLY
 from vela.indicators import companions, coverage, relative
 from vela.indicators.external_series import refuse_smoothed
-from vela.strategies import guard
+from vela.strategies import guard, transfer
 
 ALLOWED_IMPORTS = ("math", "statistics", "numpy", "pandas")
 FORBIDDEN_NAMES = ("__import__", "eval", "exec", "open", "compile", "importlib")
@@ -190,9 +190,9 @@ def _worker(
         import vela.indicators.builtin  # noqa: F401
         from vela.strategies.python_strategy import compile_strategy, lookahead_dates
 
+        guard.prepare()
         _apply_memory_limit(memory_mb)
-
-        guard.protect_process()
+        guard.arm()
         strat = compile_strategy(code)
         user_params = params or {}
         eff_params = {**strat.params, **user_params}
@@ -206,13 +206,13 @@ def _worker(
         conn.send(
             {
                 "ok": True,
-                "name": strat.name,
+                "name": str(strat.name),
                 "direction": strat.direction,
                 "timing": strat.timing,
-                "params": eff_params,
-                "positions": outcome.positions,
-                "legs": outcome.legs,
-                "lookahead": la,
+                "params": {name: transfer.plain(value) for name, value in eff_params.items()},
+                "positions": transfer.pack_series(outcome.positions),
+                "legs": transfer.pack_legs(outcome.legs),
+                "lookahead": transfer.pack_days(la, prices.index),
                 "late_series": late,
             }
         )
@@ -309,14 +309,15 @@ def run_strategy_code(
         raise ValueError(msg.get("error", "Bilinmeyen strateji hatası"))
 
     _check_timing(msg, timings, layers)
+    index = prices[symbol].index
     return {
         "name": msg["name"],
         "params": msg["params"],
         "direction": msg["direction"],
         "timing": msg["timing"],
-        "positions": msg["positions"],
-        "legs": msg["legs"],
-        "lookahead": msg["lookahead"],
+        "positions": transfer.unpack_series(msg["positions"], index),
+        "legs": transfer.unpack_legs(msg["legs"], index),
+        "lookahead": transfer.unpack_days(msg["lookahead"], index),
         "late_series": msg["late_series"],
     }
 
@@ -352,6 +353,8 @@ def _preload() -> None:
     import vela.indicators.builtin  # noqa: F401
     import vela.indicators.custom  # noqa: F401
     import vela.strategies.python_strategy  # noqa: F401
+
+    guard.prepare()
 
 
 def _standby_main(conn) -> None:
@@ -505,7 +508,7 @@ def _run_in_subprocess(target, args: tuple, timeout: float) -> dict:
     try:
         if parent_conn.poll(timeout):
             try:
-                msg = parent_conn.recv()
+                msg = transfer.receive(parent_conn)
             except EOFError:
                 msg = None
         else:
@@ -605,8 +608,9 @@ def _worker_many(conn, code: str, frames: dict, params: Optional[Dict[str, Any]]
         import vela.indicators.builtin  # noqa: F401
         from vela.strategies.python_strategy import compile_strategy, lookahead_dates
 
+        guard.prepare()
         _apply_memory_limit(memory_mb)
-        guard.protect_process()
+        guard.arm()
         strat = compile_strategy(code)
         user_params = params or {}
         frames = {symbol: strat.prepared(prices) if len(prices) else prices for symbol, prices in frames.items()}
@@ -619,9 +623,9 @@ def _worker_many(conn, code: str, frames: dict, params: Optional[Dict[str, Any]]
                 continue
             try:
                 outcome = strat.outcome(prices, **user_params)
-                positions[symbol] = outcome.positions
+                positions[symbol] = transfer.pack_series(outcome.positions)
                 if outcome.legs is not None:
-                    legs[symbol] = outcome.legs
+                    legs[symbol] = transfer.pack_legs(outcome.legs)
             except MemoryError:
                 raise
             except Exception as exc:  # stratejinin o semboldeki hatası; diğer semboller sürer
@@ -632,10 +636,10 @@ def _worker_many(conn, code: str, frames: dict, params: Optional[Dict[str, Any]]
             first = next(iter(errors.values()), "sembol yok")
             raise ValueError(f"Strateji hiçbir sembolde çalışmadı: {first}")
         late = dict(late)
-        lookahead = {symbol: lookahead_dates(strat, frames[symbol], **user_params)
+        lookahead = {symbol: transfer.pack_days(lookahead_dates(strat, frames[symbol], **user_params), frames[symbol].index)
                      for symbol in list(positions)[:lookahead_symbols]}
-        conn.send({"ok": True, "name": strat.name, "direction": strat.direction, "timing": strat.timing,
-                   "params": {**strat.params, **user_params}, "positions": positions, "legs": legs or None, "errors": errors,
+        conn.send({"ok": True, "name": str(strat.name), "direction": strat.direction, "timing": strat.timing,
+                   "params": {name: transfer.plain(value) for name, value in {**strat.params, **user_params}.items()}, "positions": positions, "legs": legs or None, "errors": errors,
                    "lookahead": lookahead, "late_series": late})
     except BaseException as exc:
         message, is_memory = _error_text(exc)
@@ -682,7 +686,14 @@ def run_strategy_code_many(
     if not msg.get("ok"):
         raise ValueError(msg.get("error", "Bilinmeyen strateji hatası"))
     _check_timing(msg, timings, layers)
-    return {key: msg[key] for key in ("name", "params", "direction", "timing", "positions", "legs", "errors", "lookahead", "late_series")}
+    result = {key: msg[key] for key in ("name", "params", "direction", "timing", "errors", "late_series")}
+    result["positions"] = {symbol: transfer.unpack_series(packed, frames[symbol].index)
+                           for symbol, packed in msg["positions"].items()}
+    result["legs"] = msg["legs"] and {symbol: transfer.unpack_legs(packed, frames[symbol].index)
+                                      for symbol, packed in msg["legs"].items()}
+    result["lookahead"] = {symbol: transfer.unpack_days(packed, frames[symbol].index)
+                           for symbol, packed in msg["lookahead"].items()}
+    return result
 
 
 def _worker_indicator(conn, code: str, prices: pd.DataFrame, params: Optional[Dict[str, Any]],
@@ -692,15 +703,17 @@ def _worker_indicator(conn, code: str, prices: pd.DataFrame, params: Optional[Di
         import vela.indicators.builtin  # noqa: F401
         from vela.indicators.custom import compile_indicator, lookahead_dates
 
+        guard.prepare()
         _apply_memory_limit(memory_mb)
-        guard.protect_process()
+        guard.arm()
         indicator = compile_indicator(code)
         user_params = params or {}
         values = indicator.compute(prices, **user_params)
         lookahead = lookahead_dates(indicator, prices, **user_params) if check_lookahead else []
-        conn.send({"ok": True, "name": indicator.name, "panel": indicator.panel, "levels": list(indicator.levels),
-                   "params": {**indicator.params, **user_params}, "param_specs": indicator.param_specs(),
-                   "values": values, "lookahead": lookahead})
+        conn.send({"ok": True, "name": str(indicator.name), "panel": indicator.panel, "levels": list(indicator.levels),
+                   "params": {name: transfer.plain(value) for name, value in {**indicator.params, **user_params}.items()},
+                   "param_specs": indicator.param_specs(),
+                   "values": transfer.pack_frame(values), "lookahead": transfer.pack_days(lookahead, prices.index)})
     except BaseException as exc:
         message, is_memory = _error_text(exc)
         try:
@@ -732,7 +745,9 @@ def run_indicator_code(
     msg = _run_in_subprocess(_worker_indicator, (code, prices, params, memory_mb, check_lookahead), timeout)
     if not msg.get("ok"):
         raise ValueError(msg.get("error", "Bilinmeyen gösterge hatası"))
-    return {key: msg[key] for key in ("name", "panel", "levels", "params", "param_specs", "values", "lookahead")}
+    result = {key: msg[key] for key in ("name", "panel", "levels", "params", "param_specs")}
+    return {**result, "values": transfer.unpack_frame(msg["values"], prices.index),
+            "lookahead": transfer.unpack_days(msg["lookahead"], prices.index)}
 
 
 # Hazır sürecin çalıştırabileceği işler (adla gönderilir; süreç kendi modülünden bulur).

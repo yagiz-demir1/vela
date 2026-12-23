@@ -24,6 +24,7 @@ on:
   pull_request:
     paths:
       - "src/vela/strategies/sandbox.py" # G-908: bellek sınırı sadece Windows'ta denenebilir
+      - "src/vela/strategies/transfer.py"
       - "src/vela/strategies/guard.py" # G-1310: süreç kilidi Windows'ta ve exe'de de denenir
       - "tests/test_sandbox_memory.py"
       - "tests/test_sandbox_guard.py"
