@@ -386,7 +386,7 @@ a:hover { color: var(--parlak); }
 
 /* Yapay zeka araştırması sayfası (G-099) */
 /* Araştırma ya da tarayıcı sayfası açıkken ana ekran ve grafik kontrolleri gizlenir (G-099, G-101). */
-body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"], [data-sayfa="gecmis"], [data-sayfa="piyasa"], [data-sayfa="capraz"], [data-sayfa="parametre"], [data-sayfa="takvim"], [data-sayfa="basliklar"], [data-sayfa="haber-arsivi"], [data-sayfa="veri-sagligi"], [data-sayfa="gezgin"], [data-sayfa="nedensellik"]) :is(.govde, .arama, .sekmeler, #zaman-dilimleri, .menulu-dugme) { display: none; }
+body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"], [data-sayfa="gecmis"], [data-sayfa="piyasa"], [data-sayfa="capraz"], [data-sayfa="parametre"], [data-sayfa="takvim"], [data-sayfa="basliklar"], [data-sayfa="haber-arsivi"], [data-sayfa="veri-sagligi"], [data-sayfa="gezgin"], [data-sayfa="isi-haritasi"], [data-sayfa="nedensellik"]) :is(.govde, .arama, .sekmeler, #zaman-dilimleri, .menulu-dugme) { display: none; }
 .arastirma { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .arastirma[hidden] { display: none; }
 .arastirma-ust { padding: 12px 16px; border-bottom: 1px solid var(--kenar); display: flex; flex-direction: column; gap: 8px; }
@@ -1144,6 +1144,25 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .rehber-ust, .rehber-alt { display: flex; align-items: center; gap: 8px; }
 .rehber-vurgu { outline: 2px solid var(--uyari-yazi); outline-offset: 2px; border-radius: 4px; }
 .rapor-cubugu { display: flex; justify-content: flex-end; margin-bottom: 6px; }
+
+/* Isı haritası (G-1110). Kutu renkleri heatmap.js'te (dönemin sınırına göre); yazı iki temada da beyaz. */
+.isi-secimler { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; }
+.isi-secim { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.isi-secim .alt-sekme { white-space: nowrap; }
+.isi-kutular { position: relative; flex: 1; min-height: 260px; margin: 8px 14px 0; overflow: clip; } /* clip: odaklanan kutu haritayı kaydırmasın */
+.isi-grup { position: absolute; overflow: hidden; background: var(--panel); }
+.isi-grup-adi { position: absolute; inset: 0 0 auto; height: 18px; padding: 0 5px; font: inherit; font-size: 11px; line-height: 18px; text-align: left; color: var(--yazi); background: transparent; border: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.isi-grup-adi:hover { color: var(--parlak); background: var(--kontrol-ust); }
+.isi-kutu { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0; overflow: hidden; font: inherit; line-height: 1.15; color: #fff; border: 1px solid var(--zemin); border-radius: 0; cursor: pointer; }
+.isi-kutu:is(:hover, :focus-visible) { outline: 2px solid var(--parlak); outline-offset: -2px; z-index: 1; }
+.isi-kutu.bilinmiyor { border: 1px dashed var(--soluk); }
+.isi-kutu > * { max-width: 100%; padding: 0 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.isi-kutu b { font-weight: 600; }
+.isi-alt { display: flex; align-items: center; gap: 12px; padding: 8px 16px; }
+.isi-olcek { display: flex; flex: none; }
+.isi-olcek span { width: 46px; padding: 2px 0; font-size: 11px; text-align: center; color: #fff; }
+.isi-ipucu { position: fixed; z-index: 20; max-width: 300px; padding: 8px 10px; font-size: 12px; line-height: 1.5; pointer-events: none; background: var(--kontrol); border: 1px solid var(--kenar-koyu); border-radius: 6px; box-shadow: var(--golge); }
+.isi-ipucu[hidden] { display: none; }
 
 /* Sektör gezgini (G-380): ülke | endeksler + sektörler | şirketler */
 .gezgin-govde { flex: 1; min-height: 0; display: grid; grid-template-columns: 180px 300px minmax(0, 1fr); }

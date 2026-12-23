@@ -320,6 +320,7 @@ export const tryCustomIndicator = (code, symbol, timeframe) => sendJson('POST', 
 
 // 06.12: piyasa özeti (G-134 hesapları).
 export const fetchExplorer = () => getJson('/api/explorer'); // G-380: sektör gezgini
+export const fetchHeatmap = (symbols) => getJson(`/api/heatmap?${new URLSearchParams({ symbols: symbols.join(',') })}`); // G-1110
 export const fetchMarketGroup = (group) => getJson(`/api/market-summary?${new URLSearchParams({ group })}`);
 export const fetchMarketRates = () => getJson('/api/market-summary/rates');
 // G-136: veri sağlığı (refresh: önce eskimiş verileri indir).
