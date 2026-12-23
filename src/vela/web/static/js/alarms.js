@@ -16,6 +16,8 @@ const REPEAT = { her_sefer: 'Her seferinde', bir_kez: 'Bir kez' };
 
 function setStatus(text, kind) {
   setBoxStatus('alarm-durum', text, kind);
+  // G-1193: hata panelin görünmeyen alt kısmına yazılıyordu; "Alarm kur" hiçbir şey yapmamış gibi görünüyordu.
+  if (kind === 'hata' && text) $('alarm-durum').scrollIntoView?.({ block: 'nearest' });
 }
 
 function showBadge(unseen) {
@@ -115,7 +117,7 @@ function readForm() {
     Object.assign(spec, { op: $('alarm-yon').value, level });
   } else if (kind === 'kosul') {
     spec.formula = $('alarm-formul').value.trim();
-    if (!spec.formula) throw new Error('Koşulu yaz (ör. rsi(14) < 30).');
+    if (!spec.formula) throw new Error('Koşulu yaz (ör. rsi(close, 14) < 30).');
   } else {
     spec.strategy = $('alarm-strateji').value;
     if (!spec.strategy) throw new Error('Önce strateji panelinde bir strateji kaydet.');
@@ -123,10 +125,22 @@ function readForm() {
   return spec;
 }
 
+let prefilled = null; // forma grafikten yazılan sembol: kullanıcı elle başkasını yazdıysa dokunulmaz
+
 function prefill() {
   $('alarm-sembol').value = state.symbol;
+  prefilled = state.symbol;
   const last = state.bars.at(-1);
   if (last && !$('alarm-seviye').value) $('alarm-seviye').value = last.close.toFixed(state.decimals ?? 2);
+}
+
+/** G-1194: alarm sekmesi açıkken grafikte başka sembole geçilince form da o sembole geçer (seviye: yeni son kapanış).
+ * Eskiden form ilk sembolde kalıyor, alarm yanlış sembole kurulabiliyordu. Elle yazılmış sembol değişmez. */
+export function followChartSymbol() {
+  if (!tabOpen() || state.symbol === prefilled) return;
+  if ($('alarm-sembol').value.trim().toUpperCase() !== (prefilled ?? '')) return;
+  $('alarm-seviye').value = '';
+  prefill();
 }
 
 function notify(count) {
