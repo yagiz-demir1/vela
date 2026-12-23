@@ -133,3 +133,22 @@ def test_alarm_button_opens_panel_and_leaves_maximized_chart(app):
     app.page.click("#sekme-kod")  # başka sekmeye geçince düğme basılı görünmez
     assert app.page.get_attribute("#sekme-alarm", "aria-pressed") == "false"
     assert app.problems == []
+
+
+def test_form_example_works_and_symbol_follows_the_chart(app):
+    """G-1193, G-1194: kutunun kendi örneği geçerli bir formül; açık formdaki sembol grafikle birlikte değişir."""
+    app.open()
+    open_alarms(app)
+    example = app.page.get_attribute("#alarm-formul", "placeholder")
+    checked = app.page.evaluate("""async (formula) => (await fetch('/api/alarms', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ symbol: 'THYAO.IS', kind: 'kosul', formula }) })).status""", example)
+    assert checked == 200, example
+    app.page.evaluate("""async () => { const list = await (await fetch('/api/alarms')).json();
+      for (const alarm of list.alarms) await fetch(`/api/alarms/${alarm.id}`, { method: 'DELETE' }); }""")
+    app.page.evaluate("() => { location.hash = '#GARAN.IS/1d'; }")
+    app.page.wait_for_function("() => document.getElementById('alarm-sembol').value === 'GARAN.IS'")
+    app.page.fill("#alarm-sembol", "AKBNK.IS")  # elle yazılan sembol grafiği izlemez
+    app.page.evaluate("() => { location.hash = '#THYAO.IS/1d'; }")
+    app.page.wait_for_timeout(800)
+    assert app.page.input_value("#alarm-sembol") == "AKBNK.IS"
