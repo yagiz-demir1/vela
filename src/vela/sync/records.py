@@ -7,6 +7,7 @@ Kayıt = (tür, anahtar) → değer:
 | ayar  | `vela.tema` gibi arayüz ayarı  | `arayuz_ayarlari.json`     |
 | liste | izleme listesinin adı          | `izleme_listeleri.json`    |
 | cizim | sembol (`AAPL`, `AAPL@EUR`)    | `cizimler.json`            |
+| alarm | alarmın `uid`si                | `alarmlar.json`            |
 
 Kurallar:
 - Program hep kendi dosyalarını okur ve yazar; onları yazan kod eşitlemeyi bilmez. Değişen kayıt, dosyanın şimdiki hâli
@@ -35,7 +36,7 @@ from typing import Any, Callable
 
 from vela.data.atomic import atomic_write_text
 from vela.data.deletions import deleted_keys, update_deleted
-from vela.ui import drawings, watchlists
+from vela.ui import alarms, drawings, watchlists
 from vela.web import ui_settings_api as settings
 
 DEFAULT_PATH = Path("veri") / "esitleme.json"
@@ -89,6 +90,26 @@ class _Store:
     lock: AbstractContextManager
     check: Callable[[str, Any], Any]  # gelen değeri denetler, tek biçime getirir; hatalıysa ValueError
     synced: Callable[[str], bool] = lambda key: True
+    unpack: Callable[[dict[str, Any]], dict[str, Any]] = lambda data: data  # dosyanın içeriği → {anahtar: değer}
+    save: Callable[[dict[str, Any]], None] | None = None  # {anahtar: değer} → dosya; None: olduğu gibi yazılır
+
+    def read(self) -> dict[str, Any] | None:
+        """Dosyanın kayıtları; dosya yoksa None. Bozuk ya da okunamayan dosya → ValueError."""
+        try:
+            data = json.loads(self.path().read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return None
+        except OSError as exc:
+            raise ValueError(f"Dosya okunamadı: {self.path().name}") from exc
+        if not isinstance(data, dict):
+            raise ValueError(f"Dosya bozuk: {self.path().name}")
+        return self.unpack(data)
+
+    def write(self, data: dict[str, Any]) -> None:
+        if self.save:
+            self.save(data)
+        else:
+            _write_json(self.path(), data, indent=1)
 
 
 def _check_setting(key: str, value: Any) -> str:
@@ -109,11 +130,29 @@ STORES = {
     "ayar": _Store(settings.settings_path, settings.LOCK, _check_setting, lambda key: key not in LOCAL_SETTINGS),
     "liste": _Store(watchlists.lists_path, watchlists.LOCK, _check_watchlist),
     "cizim": _Store(drawings.drawings_path, drawings.LOCK, lambda key, value: drawings.validate_drawings(value)),
+    "alarm": _Store(alarms.alarms_path, alarms.LOCK, alarms.check_synced, unpack=alarms.synced_records,
+                    save=alarms.store_synced),
 }
+
+
+def label(kind: str, key: str) -> str:
+    """Kaydın ekranda görünen adı: alarmda kimlik yerine açıklaması."""
+    if kind != "alarm":
+        return key
+    with alarms.LOCK:
+        try:
+            alarm = (STORES[kind].read() or {}).get(key)
+        except ValueError:
+            alarm = None
+    return alarms.describe(alarm) if alarm else key
 
 
 def _state_path() -> Path:
     return Path(os.environ.get("VELA_ESITLEME_DOSYASI") or DEFAULT_PATH)
+
+
+def _state_copy_path() -> Path:
+    return _state_path().with_name("esitleme.yedek.json")
 
 
 def conflicts_path() -> Path:
@@ -123,14 +162,16 @@ def conflicts_path() -> Path:
 def _read_state() -> dict[str, Any]:
     """{"kayitlar": {tür: {anahtar: [özet ya da null (silindi), sürüm]}}, "bekleyen": [uygulanamayan kayıtlar],
     "kullanici": bu bilgisayardaki verinin bağlı olduğu hesap ya da null, "son": buluttan alınan son sürüm}"""
-    try:
-        state = json.loads(_state_path().read_text(encoding="utf-8"))
-        return {"kayitlar": dict(state["kayitlar"]), "bekleyen": list(state["bekleyen"]),
-                "kullanici": state.get("kullanici"), "son": int(state.get("son") or 0)}
-    except FileNotFoundError:
-        return {"kayitlar": {}, "bekleyen": [], "kullanici": None, "son": 0}
-    except (ValueError, KeyError, TypeError):
-        return {"kayitlar": {}, "bekleyen": [], "kullanici": None, "son": 0}
+    for path in (_state_path(), _state_copy_path()):  # kopya: asıl dosya bozulursa hesap bağı ve sürümler kaybolmasın
+        try:
+            state = json.loads(path.read_text(encoding="utf-8"))
+            return {"kayitlar": dict(state["kayitlar"]), "bekleyen": list(state["bekleyen"]),
+                    "kullanici": state.get("kullanici"), "son": int(state.get("son") or 0)}
+        except FileNotFoundError:
+            break
+        except (ValueError, KeyError, TypeError):
+            continue
+    return {"kayitlar": {}, "bekleyen": [], "kullanici": None, "son": 0}
 
 
 def linked_user() -> str | None:
@@ -155,7 +196,7 @@ def restart_sync() -> None:
         for kind, known in state["kayitlar"].items():
             store = STORES.get(kind)
             try:
-                here = (_read_file(store) or {}).keys() | deleted_keys(kind) if store else set()
+                here = (store.read() or {}).keys() | deleted_keys(kind) if store else set()
             except ValueError:
                 here = known.keys()
             kept[kind] = {key: ["", 0] for key in known if key in here}
@@ -178,7 +219,7 @@ def local_counts() -> dict[str, int]:
     counts = {}
     for kind, store in STORES.items():
         with store.lock:
-            counts[kind] = sum(1 for key in (_read_file(store) or {}) if store.synced(key))
+            counts[kind] = sum(1 for key in (store.read() or {}) if store.synced(key))
     return counts
 
 
@@ -188,13 +229,13 @@ def clear_local() -> list[tuple[str, str]]:
     removed = []
     for store in STORES.values():
         with store.lock:
-            _read_file(store)
+            store.read()
     for kind, store in STORES.items():
         with store.lock:
-            data = _read_file(store)
+            data = store.read()
             if data:
                 removed += [(kind, key) for key in data if store.synced(key)]
-                _write_json(store.path(), {key: value for key, value in data.items() if not store.synced(key)}, indent=1)
+                store.write({key: value for key, value in data.items() if not store.synced(key)})
     return removed
 
 
@@ -208,7 +249,8 @@ def _write_json(path: Path, value: Any, **options) -> None:
 
 
 def _write_state(state: dict[str, Any]) -> None:
-    _write_json(_state_path(), state, sort_keys=True)
+    for path in (_state_path(), _state_copy_path()):
+        _write_json(path, state, sort_keys=True)
 
 
 def record_text(value: Any) -> str:
@@ -220,19 +262,6 @@ def _digest(value: Any) -> str:
     return hashlib.sha256(record_text(value).encode("utf-8", "surrogatepass")).hexdigest()
 
 
-def _read_file(store: _Store) -> dict[str, Any] | None:
-    """Dosyanın kayıtları; dosya yoksa None. Bozuk ya da okunamayan dosya → ValueError."""
-    try:
-        data = json.loads(store.path().read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return None
-    except OSError as exc:
-        raise ValueError(f"Dosya okunamadı: {store.path().name}") from exc
-    if not isinstance(data, dict):
-        raise ValueError(f"Dosya bozuk: {store.path().name}")
-    return data
-
-
 def pending_changes() -> Pending:
     """Son eşitlemeden beri bu bilgisayarda değişen kayıtlar."""
     result = Pending([], [], [])
@@ -242,7 +271,7 @@ def pending_changes() -> Pending:
         for kind, store in STORES.items():
             with store.lock:  # Windows'ta okunan dosyanın yerine yenisi konamaz
                 try:
-                    data = _read_file(store) or {}
+                    data = store.read() or {}
                 except ValueError:
                     continue  # bozuk dosya: kullanıcı ya da yedek düzeltene kadar dokunulmaz
                 deleted = deleted_keys(kind)
@@ -310,7 +339,7 @@ def _apply_kind(kind: str, group: list[RemoteRecord], known: dict[str, list], ap
     store = STORES[kind]
     with store.lock:
         try:
-            data = _read_file(store) or {}
+            data = store.read() or {}
         except ValueError:
             waiting += group
             return
@@ -348,7 +377,7 @@ def _apply_kind(kind: str, group: list[RemoteRecord], known: dict[str, list], ap
         _log_conflicts(losers)  # dosyadan önce: ezilen değer önce saklanır
         conflicts += losers
         if written:
-            _write_json(store.path(), data, indent=1)
+            store.write(data)
             update_deleted(kind, removed=written)
             applied += [(kind, key) for key in written]
 

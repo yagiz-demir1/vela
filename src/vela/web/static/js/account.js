@@ -1,6 +1,6 @@
 // Ayarlar → Hesap (G-942): giriş, çıkış, hesabı silme. Bulut adresi olmayan sürümde satır hiç görünmez.
 // G-1130: üye olma; yeni hesap onaylanana kadar kodu ve nedeni görünür.
-// G-981: ayarlar, listeler ve çizimler hesapla eşitlenir. Turu bu sayfa ister; sunucuda arka plan işi yoktur.
+// G-981, G-982: ayarlar, listeler, çizimler ve alarmlar hesapla eşitlenir. Turu bu sayfa ister; sunucuda arka plan işi yoktur.
 import { $ } from './dom.js';
 import { deleteAccount, fetchAccount, fetchMembership, linkAccount, login, logout, register, syncAccount } from './api.js';
 import { formatMoment } from './clock.js';
@@ -42,10 +42,10 @@ let seen = null; // sunucunun `sira`sı: bu pencerenin işlediği son gelen kay�
 let syncing = null;
 let arrived = () => {};
 
-const KINDS = { ayar: 'Ayar', liste: 'Liste', cizim: 'Çizimler' };
+const KINDS = { ayar: 'Ayar', liste: 'Liste', cizim: 'Çizimler', alarm: 'Alarm' };
 const REASONS = { kayitlar_deger: 'çok büyük (en çok 128 KB)', kayitlar_toplam: 'hesabın 2 MB sınırı doldu' };
 const named = (kind, key) => `${KINDS[kind] ?? kind}: ${key}`;
-const counts = (group) => `${group.ayar ?? 0} ayar, ${group.liste ?? 0} liste, ${group.cizim ?? 0} sembolde çizim`;
+const counts = (group) => `${group.ayar ?? 0} ayar, ${group.liste ?? 0} liste, ${group.cizim ?? 0} sembolde çizim, ${group.alarm ?? 0} alarm`;
 
 let question = null;
 

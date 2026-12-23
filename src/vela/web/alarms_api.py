@@ -7,8 +7,8 @@
   Ekran sayfa açıkken birkaç dakikada bir çağırır. Veri gün sonu (Yahoo, gecikmeli): alarm kapanışa göredir;
   piyasa kapanmadan o günün fiyatına bakılmaz (G-1066).
 - `GET /api/alarms/events`, `POST /api/alarms/events/seen`.
-Değiştiren istekler sadece kendi sayfamızdan (`check_own_page`). Alarmlar bu bilgisayarda kalır
-(`veri/alarmlar.json`; depo herkese açık olduğu için .gitignore'da).
+Değiştiren istekler sadece kendi sayfamızdan (`check_own_page`). Alarmlar
+`veri/alarmlar.json`da durur (depo herkese açık olduğu için .gitignore'da); girişli hesapla eşitlenir (G-982).
 """
 
 from datetime import date
@@ -90,7 +90,10 @@ def register_alarm_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         for alarm in active:
             symbol = alarm["symbol"]
             try:
-                code = saved_strategies.load_strategy(alarm["strategy"])["code"] if alarm["kind"] == "strateji" else None
+                try:
+                    code = saved_strategies.load_strategy(alarm["strategy"])["code"] if alarm["kind"] == "strateji" else None
+                except (KeyError, FileNotFoundError):  # silinmiş ya da başka bilgisayarda kayıtlı (G-982)
+                    raise ValueError(f"strateji bu bilgisayarda yok: {alarm.get('strategy_name') or alarm['strategy']}") from None
                 # G-285: koşulda ya da stratejide fk() gibi oran varsa bu alarmın sembolü için finansal veri iner
                 # (bayrak sadece bu okumanın bağlamında; fiyat alarmları indirme yapmaz).
                 need = fundamentals_pit.mentions(alarm.get("formula"), code)
