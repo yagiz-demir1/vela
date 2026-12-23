@@ -25,7 +25,7 @@ WRITE = "/rest/v1/rpc/kayitlari_yaz"
 PAGE = 200  # bir istekte alınan kayıt
 BATCH_RECORDS, BATCH_BYTES = 200, 1_000_000  # bir istekte gönderilen
 ROUNDS = 4  # göndermeye çalışırken bulut değişirse yeniden alınıp gönderilir
-OWNED = ("liste", "cizim", "alarm", "gosterge")  # kullanıcının kendi emeği; ayarlar her kurulumda kendiliğinden oluşur, tek başına sayılmaz
+OWNED = ("liste", "cizim", "alarm", "gosterge", "strateji")  # kullanıcının kendi emeği; ayarlar her kurulumda kendiliğinden oluşur, tek başına sayılmaz
 
 
 @dataclass

@@ -146,10 +146,4 @@ def store_synced(records: dict[str, Any]) -> None:
 
 def check_synced(file: str, value: Any) -> dict[str, Any]:
     """Buluttan gelen gösterge (`{"kod": …}`); izin verilmeyen kod ya da okunamayan başlık → ValueError."""
-    code = code_files.check_record(file, value)
-    try:
-        check_code(code)
-        read_header(code)
-    except (RecursionError, MemoryError, OverflowError) as exc:  # aşırı iç içe kod: bütün eşitlemeyi durdurmasın
-        raise ValueError(f"Kod okunamadı: {file}") from exc
-    return value
+    return code_files.check_record(file, value, read_header)

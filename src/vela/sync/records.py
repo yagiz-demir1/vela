@@ -9,6 +9,7 @@ Kayıt = (tür, anahtar) → değer:
 | cizim | sembol (`AAPL`, `AAPL@EUR`)    | `cizimler.json`            |
 | alarm | alarmın `uid`si                | `alarmlar.json`            |
 | gosterge | dosya adı (`yumusak-rsi`)   | `gostergeler/<ad>.py`      |
+| strateji | dosya adı (`ortalama-ustu`) | `stratejiler/<ad>.py`      |
 
 Kurallar:
 - Program hep kendi dosyalarını okur ve yazar; onları yazan kod eşitlemeyi bilmez. Değişen kayıt, dosyanın şimdiki hâli
@@ -39,7 +40,7 @@ from typing import Any, Callable
 
 from vela.data.atomic import atomic_write_text
 from vela.data.deletions import deleted_keys, update_deleted
-from vela.ui import alarms, drawings, saved_indicators, watchlists
+from vela.ui import alarms, drawings, saved_indicators, saved_strategies, watchlists
 from vela.web import ui_settings_api as settings
 
 DEFAULT_PATH = Path("veri") / "esitleme.json"
@@ -144,6 +145,8 @@ STORES = {
                     undo_automatic=alarms.before_ringing),
     "gosterge": _Store(saved_indicators.LOCK, saved_indicators.check_synced, saved_indicators.read_synced,
                        saved_indicators.store_synced, confirm=lambda value: saved_indicators.read_header(value["kod"])["name"]),
+    "strateji": _Store(saved_strategies.LOCK, saved_strategies.check_synced, saved_strategies.read_synced,
+                       saved_strategies.store_synced, confirm=lambda value: saved_strategies.strategy_name(value["kod"])),
 }
 
 

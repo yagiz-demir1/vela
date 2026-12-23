@@ -234,3 +234,15 @@ def test_chart_selection_and_open_editor_follow_the_incoming_code(app, cloud):
     sync_again(app)
     app.page.wait_for_function("() => !document.getElementById('gosterge-listesi').innerText.includes('Kanal')")
     assert "ozel:kanal" in app.page.evaluate(saved)
+
+
+def test_incoming_strategy_appears_in_the_saved_list_after_it_is_added(app, cloud):
+    open_account(app)
+    sign_in(app)
+    wait_synced(app)
+    remote(cloud, "strateji", "kirilim", {"kod": '@strateji(ad="Kırılım")\ndef k(f, g, p):\n    return f.close > 1, f.close < 1\n'})
+    sync_again(app)
+    assert "yeni strateji" in app.page.inner_text("#hesap-gelen")
+    app.page.click("#hesap-gelen button:has-text('Ekle')")
+    app.page.wait_for_selector("#kayitli-tablosu tr[data-dosya='kirilim']", state="attached")
+    assert app.problems == []

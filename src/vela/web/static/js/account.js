@@ -44,10 +44,10 @@ let seen = null; // sunucunun `sira`sı: bu pencerenin işlediği son gelen kay�
 let syncing = null;
 let arrived = () => {};
 
-const KINDS = { ayar: 'Ayar', liste: 'Liste', cizim: 'Çizimler', alarm: 'Alarm', gosterge: 'Gösterge' };
+const KINDS = { ayar: 'Ayar', liste: 'Liste', cizim: 'Çizimler', alarm: 'Alarm', gosterge: 'Gösterge', strateji: 'Strateji' };
 const REASONS = { kayitlar_deger: 'çok büyük (en çok 128 KB)', kayitlar_toplam: 'hesabın 2 MB sınırı doldu' };
 const named = (kind, key) => `${KINDS[kind] ?? kind}: ${key}`;
-const counts = (group) => `${group.ayar ?? 0} ayar, ${group.liste ?? 0} liste, ${group.cizim ?? 0} sembolde çizim, ${group.alarm ?? 0} alarm, ${group.gosterge ?? 0} gösterge`;
+const counts = (group) => `${group.ayar ?? 0} ayar, ${group.liste ?? 0} liste, ${group.cizim ?? 0} sembolde çizim, ${group.alarm ?? 0} alarm, ${group.gosterge ?? 0} gösterge, ${group.strateji ?? 0} strateji`;
 
 let question = null;
 
@@ -83,6 +83,8 @@ function showSync(state) {
 let shownCode = ''; // listedeki kodlar değişmediyse yeniden çizilmez: açık kod metni kapanmasın
 let announced = new Set(); // bildirimi bir kez gösterilenler
 
+const CODE_KINDS = { gosterge: ['yeni gösterge', 'değişmiş gösterge'], strateji: ['yeni strateji', 'değişmiş strateji'] };
+
 const codeId = (item) => `${item.tur}/${item.anahtar}/${item.surum}`;
 
 function button(text, title, action) {
@@ -115,7 +117,7 @@ function incomingRow(item) {
   name.textContent = item.ad;
   const kind = document.createElement('span');
   kind.className = 'soluk-not';
-  kind.textContent = item.degisti ? 'değişmiş gösterge' : 'yeni gösterge';
+  kind.textContent = CODE_KINDS[item.tur][item.degisti ? 1 : 0];
   const buttons = document.createElement('div');
   buttons.className = 'ayar-dugmeler';
   const body = document.createElement('div');
