@@ -570,6 +570,9 @@ def test_settings_menu_opens_as_dropdown_overlay_and_sends_values(app):
     assert payload["budget"] == 5
     assert payload["cost_bps"] == 25
     assert payload["assumptions"]["cash"] == "none"
+    # sıradaki test yeni araştırma başlatabilsin (sunucu ortak; aynı anda tek oturum çalışır)
+    app._wait("() => ['bitti', 'hata', 'durduruldu'].includes(document.getElementById('arastirma-durum').dataset.durum)",
+              None, RESEARCH_TIMEOUT, "Araştırma bitmedi")
     assert app.problems == []
 
 
