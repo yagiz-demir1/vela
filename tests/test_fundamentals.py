@@ -894,3 +894,11 @@ def test_isyatirim_cache_from_old_version_is_refreshed(tmp_path, monkeypatch):
     path.write_text(json.dumps(old), encoding="utf-8")
     fundamentals.get_financials("THYAO.IS", cache_dir=tmp_path)
     assert len(calls) == 2
+
+
+def test_delisted_companies_are_not_peers():
+    from vela.data.symbols import DELISTED_BIST
+
+    for symbol in ("CIMSA.IS", "AKBNK.IS", "BIMAS.IS"):  # çimento, banka, perakende: G-995'in kapanmış şirketleri var
+        peers = fundamentals.peer_symbols(symbol)
+        assert peers and not DELISTED_BIST & set(peers)

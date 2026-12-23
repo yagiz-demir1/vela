@@ -25,6 +25,15 @@ def is_delisted(symbol: str) -> bool:
     return symbol in DELISTED_BIST
 
 
+def former_bist(table: pd.DataFrame) -> set[str]:
+    """BIST'in endekslerden çıkmış hisseleri (G-995): geçmişe dönük test içindir. Hizalanmış tabloya girerlerse ilişki
+    istatistiğinin sektör ortalamaları ve deneme sayısı değişir; oraya bilerek ayrıca eklenmeleri gerekir."""
+    if "indices" not in table:  # etiketsiz küçük tablo (testler)
+        return set()
+    stocks = table[(table["asset_class"] == "hisse") & table["symbol"].str.endswith(".IS")]
+    return set(stocks.loc[stocks["indices"].map(len) == 0, "symbol"])
+
+
 # Okunan dosya (yol, değişme zamanı, boyut) bellekte tutulur (08.12 optimizasyon): dosya her istekte, taramada her
 # sembol için yeniden okunuyordu (okuma başına ~3,5 ms). Dosya değişince anahtar değişir ve yeniden okunur.
 # Çağıranlar hep kopya alır; bellekteki tablo değiştirilemez.

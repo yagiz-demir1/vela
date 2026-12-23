@@ -227,7 +227,7 @@ def test_renamed_company_is_a_member_under_its_new_code():
 def test_bist_history_always_has_the_full_number_of_members(index, size):
     from vela.data.symbols import load_symbols
 
-    days = [str(day.date()) for day in pd.date_range("2000-04-03", "2026-12-10", freq="MS")] + ["2026-12-10"]
+    days = [str(day.date()) for day in pd.date_range("2000-01-01", "2026-12-10", freq="MS")] + ["2026-12-10"]
     counts = _counts(index, days, membership.load_events(), load_symbols())
     assert set(counts.values()) == {size}, {day: n for day, n in counts.items() if n != size}
 
@@ -266,12 +266,13 @@ def test_note_says_that_early_bist_membership_is_an_estimate(tmp_path):
     path = write_events(tmp_path / "e.csv", [])
     for index in ("BIST30", "BIST100"):
         assert membership.survivorship_note(index, pd.Timestamp("2005-01-03"), path=path) is None
-        assert "2000-04-01" in membership.survivorship_note(index, pd.Timestamp("2000-01-03"), path=path)
+        assert "2000-01-01" in membership.survivorship_note(index, pd.Timestamp("1999-12-30"), path=path)
         note = membership.estimate_note(index, pd.Timestamp("2017-06-30", tz="Europe/Istanbul"))
         assert "tahmin" in note and "2017-07-01" in note
         assert membership.estimate_note(index, pd.Timestamp("2017-07-01")) is None
     assert membership.estimate_note("DAX40", pd.Timestamp("2001-01-02")) is None
-    assert membership.estimate_note("BIST100", pd.Timestamp("2000-01-03")) is None  # öncesini öteki not söyler
+    assert "tahmin" in membership.estimate_note("BIST100", pd.Timestamp("2000-01-04"))  # fiyatların ilk günü
+    assert membership.estimate_note("BIST100", pd.Timestamp("1999-12-30")) is None  # öncesini öteki not söyler
 
 
 def test_survivorship_text_joins_estimate_and_missing_members(tmp_path):

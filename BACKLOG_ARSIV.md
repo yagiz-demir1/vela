@@ -6611,7 +6611,7 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 - 2017-07-01'den önce başlayan test, üyeliğin tahmin olduğunu söyler
 - Eski üyeler ilişki istatistiğinin hizalanmış tablosuna girmez
 
-**Dokunulacak dosyalar:** `veri/endeks_degisiklikleri.csv`, `veri/semboller.csv`, `veri/semboller_kaynak.md`, `src/vela/data/membership.py`, `src/vela/data/symbols.py`, `src/vela/data/old_prices.py`, `src/vela/data/nightly.py`, `src/vela/data/pack_sync.py`, `src/vela/data/kap.py`, `src/vela/data/finansal_gece.py`, `src/vela/web/universe.py`, `src/vela/web/static/i18n/*.json`, `.github/kontrol/sembol_kontrol.py`, testler
+**Dokunulacak dosyalar:** `veri/endeks_degisiklikleri.csv`, `veri/semboller.csv`, `veri/semboller_kaynak.md`, `src/vela/data/membership.py`, `src/vela/data/symbols.py`, `src/vela/data/old_prices.py`, `src/vela/data/nightly.py`, `src/vela/data/pack_sync.py`, `src/vela/data/kap.py`, `src/vela/data/finansal_gece.py`, `src/vela/web/universe.py`, `src/vela/web/static/i18n/*.json`, `.github/kontrol/sembol_kontrol.py`, testler, `src/vela/causal/sectors.py` (davranış aynı kalsın diye)
 
 **Kapsam dışı:** İlişki istatistiği; MDAX, NASDAQ-100, FTSE ve Nikkei'nin geçmişi; eski üyelerin bilançolarının gece hazırlanması (program istenince indirir).
 

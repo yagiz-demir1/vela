@@ -43,7 +43,7 @@ from vela.data.loader import own_days
 from vela.data.atomic import atomic_write_text, atomic_write_with
 from vela.data.loader import own_days
 from vela.data.quality import clean_prices
-from vela.data.symbols import is_delisted
+from vela.data.symbols import former_bist, is_delisted
 
 COLUMNS = ["open", "high", "low", "close", "volume"]
 RAW_CLOSE = "raw_close"  # düzeltilmemiş kapanış (G-620: veri paketi ham fiyatı bundan kurar); kaynak vermezse yok
@@ -376,13 +376,6 @@ def prepare(out_dir: str | Path, symbols: Iterable[str], *, fetch: Fetch | None 
                             "warning": "; ".join(warnings)}
     atomic_write_text(Path(out_dir) / SUMMARY_FILE, json.dumps(summary, ensure_ascii=False, indent=1), newline="")
     return summary
-
-
-def former_bist(table: pd.DataFrame) -> set[str]:
-    """BIST'in endekslerden çıkmış hisseleri (G-995): geçmişe dönük test içindir. Hizalanmış tabloya girerlerse ilişki
-    istatistiğinin sektör ortalamaları ve deneme sayısı değişir; oraya bilerek ayrıca eklenmeleri gerekir."""
-    stocks = table[(table["asset_class"] == "hisse") & table["symbol"].str.endswith(".IS")]
-    return set(stocks.loc[stocks["indices"].map(len) == 0, "symbol"])
 
 
 def main(argv: list[str] | None = None) -> int:
