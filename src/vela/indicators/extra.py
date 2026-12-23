@@ -21,12 +21,33 @@ def _check_window(window: int, least: int = 1) -> None:
         raise ValueError(f"window değeri {least}'den küçük olamaz.")
 
 
+def _full_windows(values: np.ndarray, window: int) -> np.ndarray:
+    """Her kayan pencere için: içinde boş ya da sonsuz değer yok mu? (pandas'ın kayan penceresi ikisini de boş sayar)"""
+    if not isinstance(window, (int, np.integer)):  # pandas'ın kayan penceresinin verdiği ret (G-1080 öncesiyle aynı)
+        raise ValueError("window must be an integer 0 or greater")
+    bad = np.concatenate(([0], np.cumsum(~np.isfinite(values))))
+    return bad[window:] == bad[:-window]
+
+
+def _rolling_dot(series: pd.Series, window: int, weights: np.ndarray) -> pd.Series:
+    """Her pencerenin ağırlıklarla çarpımlarının toplamı; bütün pencereler tek seferde (G-1080; eskiden pencere başına
+    bir Python çağrısı). `np.vecdot` her pencereyi `np.dot` ile aynı sırayla toplar: sonuç son basamağa kadar aynıdır
+    (`@` ve `einsum` aynı değildir)."""
+    values = series.to_numpy(dtype=float)
+    full = _full_windows(values, window)
+    out = np.full(len(values), np.nan)
+    if len(values) >= window:
+        with np.errstate(invalid="ignore", over="ignore"):
+            dots = np.vecdot(np.lib.stride_tricks.sliding_window_view(values, window), weights)
+        out[window - 1:] = np.where(full, dots, np.nan)
+    return pd.Series(out, index=series.index, name=series.name)
+
+
 def wma(series: pd.Series, window: int = 20) -> pd.Series:
     """Ağırlıklı hareketli ortalama: en yeni fiyatın ağırlığı window, en eskinin 1."""
     _check_window(window)
     weights = np.arange(1, window + 1, dtype=float)
-    total = weights.sum()
-    return series.rolling(window).apply(lambda values: float(np.dot(values, weights) / total), raw=True)
+    return _rolling_dot(series, window, weights) / weights.sum()
 
 
 def hma(series: pd.Series, window: int = 20) -> pd.Series:
@@ -343,22 +364,27 @@ def chandelier(high: pd.Series, low: pd.Series, close: pd.Series, window: int = 
 
 
 def _linreg_end(series: pd.Series, window: int, spread: bool = True) -> tuple[pd.Series, pd.Series | None]:
-    """Son window mumdan geçen en küçük kareler doğrusunun son mumdaki değeri ve (spread ise) artıkların std'si."""
+    """Son window mumdan geçen en küçük kareler doğrusunun son mumdaki değeri ve (spread ise) artıkların std'si.
+
+    Bütün pencereler tek tabloda hesaplanır (G-1080; eskiden pencere başına iki Python çağrısı). Tablo satır satır
+    bitişik bellekte durur: numpy her satırı tek pencereyle aynı sırayla toplar, sonuç son basamağa kadar aynıdır.
+    """
     x = np.arange(window, dtype=float)
     x_mean = x.mean()
     x_var = ((x - x_mean) ** 2).sum()
-
-    def end(values):
-        slope = np.dot(x - x_mean, values - values.mean()) / x_var
-        return values.mean() + slope * (x[-1] - x_mean)
-
-    def resid_std(values):
-        slope = np.dot(x - x_mean, values - values.mean()) / x_var
-        fitted = values.mean() + slope * (x - x_mean)
-        return float(np.sqrt(np.mean((values - fitted) ** 2)))
-
-    rolling = series.rolling(window)
-    return rolling.apply(end, raw=True), (rolling.apply(resid_std, raw=True) if spread else None)
+    values = series.to_numpy(dtype=float)
+    full = _full_windows(values, window)
+    end, std = np.full(len(values), np.nan), np.full(len(values), np.nan)
+    if full.any():
+        rows = np.ascontiguousarray(np.lib.stride_tricks.sliding_window_view(values, window)[full])
+        mean = rows.mean(axis=1)
+        slope = np.vecdot(x - x_mean, rows - mean[:, None]) / x_var
+        end[window - 1:][full] = mean + slope * (x[-1] - x_mean)
+        if spread:
+            fitted = mean[:, None] + slope[:, None] * (x - x_mean)
+            std[window - 1:][full] = np.sqrt(np.mean((rows - fitted) ** 2, axis=1))
+    return (pd.Series(end, index=series.index, name=series.name),
+            pd.Series(std, index=series.index, name=series.name) if spread else None)
 
 
 def linreg(close: pd.Series, window: int = 50, mult: float = 2.0) -> pd.DataFrame:
@@ -579,21 +605,23 @@ def fisher(high: pd.Series, low: pd.Series, window: int = 9) -> pd.DataFrame:
     """
     _check_window(window)
     median = (high + low) / 2
-    highest = median.rolling(window).max().to_numpy(dtype=float)
-    lowest = median.rolling(window).min().to_numpy(dtype=float)
-    values = median.to_numpy(dtype=float)
-    out = np.full(len(values), np.nan)
+    # Döngü düz Python sayılarıyla döner (G-1080): mum başına numpy çağrısı yok, işlemler ve sıraları aynı.
+    highest = median.rolling(window).max().to_numpy(dtype=float).tolist()
+    lowest = median.rolling(window).min().to_numpy(dtype=float).tolist()
+    values = median.to_numpy(dtype=float).tolist()
+    out = [math.nan] * len(values)
     level = fish = 0.0
-    for i in range(len(values)):
-        if np.isnan(highest[i]) or np.isnan(values[i]):
+    for i, value in enumerate(values):
+        top = highest[i]
+        if top != top or value != value:  # boş (NaN) kendine eşit değildir
             level = fish = 0.0  # boşluktan sonra baştan başlar
             continue
-        spread = highest[i] - lowest[i]
-        position = (values[i] - lowest[i]) / spread if spread > 0 else 0.5
+        spread = top - lowest[i]
+        position = (value - lowest[i]) / spread if spread > 0 else 0.5
         level = min(max(0.66 * (position - 0.5) + 0.67 * level, -0.999), 0.999)
         fish = 0.5 * math.log((1 + level) / (1 - level)) + 0.5 * fish
         out[i] = fish
-    line = pd.Series(out, index=high.index)
+    line = pd.Series(out, index=high.index, dtype=float)
     return pd.DataFrame({"fisher": line, "trigger": line.shift(1)}, index=high.index)
 
 
@@ -643,7 +671,7 @@ def alma(close: pd.Series, window: int = 9, offset: float = 0.85, sigma: float =
     center, width = offset * (window - 1), window / sigma
     weights = np.exp(-((np.arange(window) - center) ** 2) / (2 * width * width))
     weights /= weights.sum()
-    return close.rolling(window).apply(lambda values: float(np.dot(values, weights)), raw=True)
+    return _rolling_dot(close, window, weights)
 
 
 def zlema(close: pd.Series, window: int = 20) -> pd.Series:
