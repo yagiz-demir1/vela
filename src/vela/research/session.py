@@ -10,6 +10,7 @@ from typing import Callable, Protocol
 
 import pandas as pd
 
+from vela.indicators.coverage import late_notes
 from vela.indicators.external_series import refuse_smoothed, smoothed_series_in
 from vela.research import store
 from vela.research.chance import OldCash, chances
@@ -74,6 +75,8 @@ def _evaluate_code(code: str, frames: dict, cost_bps: float, runner: Callable,
         result["warm_from"] = min(df.index[0] for df in frames.values()).date().isoformat()
     lookahead = sorted({pd.Timestamp(day).date().isoformat() for days in run["lookahead"].values() for day in days})
     # conversion_errors (G-123): ölçüm para birimine çevrilemeyen semboller; kodun hata verdikleriyle birlikte gösterilir.
+    if missing := late_notes(run.get("late_series"), result["first_date"]):  # G-1161
+        result["missing"] = missing
     result.update({"params": run["params"], "direction": run["direction"], "lookahead": lookahead,
                    "symbol_errors": {**run["errors"], **result.pop("conversion_errors", {})}})
     return run["name"], result

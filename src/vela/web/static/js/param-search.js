@@ -314,6 +314,7 @@ function renderStatus() {
   ];
   if (session.start_date) items.push(statusItem('Başlangıç günü', `${isoDay(session.start_date)} (önceki veri sadece göstergeleri ısıttı)`));
   if (page.data.period) items.push(statusItem('Dönem', `${isoDay(page.data.period.start)} – ${isoDay(page.data.period.end)}`));
+  for (const text of page.data.period?.missing ?? []) items.push(statusItem('Eksik veri', text.replace(/^Eksik veri: /, ''))); // G-1161
   if (session.message) items.push(element('span', '', session.message));
   const previous = page.previous && !running; // hâlâ süren arama güncel sayılır
   if (previous) items.unshift(element('span', 'onceki-arama', 'Önceki arama'));

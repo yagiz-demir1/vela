@@ -270,6 +270,9 @@ function renderStatus(data) {
       items.push(statusItem('Eksik veri', '2000 öncesi yıllar bu testte yok: fiyatları indirilmemişti. Bağlantı varken yeniden test et.'));
     }
   }
+  for (const text of data.period?.missing ?? []) { // G-1161
+    items.push(statusItem('Eksik veri', text.replace(/^Eksik veri: /, '')));
+  }
   items.push(statusItem('Yöntem', 'Romano-Wolf şans testi, geleceğe bakma testi, kayan pencere 3/1 yıl'));
   // G-123: oturumun test varsayımları; kayıtlı değilse eski hesap (kapanışta işlem, faizsiz).
   items.push(statusItem('Varsayımlar', session.assumptions
@@ -478,6 +481,7 @@ function checks(candidate, trials) {
       + `(asıl hesapta ${percent(result.metrics.total_return, true)}), Sharpe ${decimal(alt.metrics.sharpe)} `
       + `(asıl ${decimal(result.metrics.sharpe)}); karar asıl hesapla verilir`));
   }
+  for (const text of result.missing ?? []) list.append(check('olumsuz', '!', text)); // G-1161
   for (const text of result.notes ?? []) list.append(check('bilgi', 'i', text));
   if (candidate.final) {
     const final = candidate.final;

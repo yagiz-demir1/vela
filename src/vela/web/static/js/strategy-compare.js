@@ -9,7 +9,7 @@ import {
   fetchSavedStrategies, fetchSavedStrategy, fetchStrategyTemplates, postStrategyBatch, postStrategyCompare,
 } from './api.js';
 import { decimal, isoDay, percent, tone } from './format.js';
-import { $, card, element, setBoxStatus } from './dom.js';
+import { $, card, element, setBoxStatus, resultNote } from './dom.js';
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
 import { getRisk, riskLabel } from './risk.js';
 import { comparisonTable } from './compare-table.js';
@@ -177,7 +177,7 @@ function renderSingle(result) {
   notes.replaceChildren(
     element('p', 'not', 'Sonuç: stratejinin Sharpe\'ı al-tut\'unkinden büyükse "Geçti", değilse "Elendi". Geçmek '
       + 'tek başına yeterli değil: p değeri 0,05\'ten büyükse fark şanstan ayırt edilemiyor.'),
-    ...result.notes.map((text) => element('p', 'not', text)),
+    ...result.notes.map(resultNote),
     element('p', 'uyari-kutusu', `Bu dönemde ekrandan ${result.trials} deneme yapıldı. Ne kadar çok strateji denenirse `
       + 'en iyi görünenin şans olma ihtimali o kadar artar.'),
   );

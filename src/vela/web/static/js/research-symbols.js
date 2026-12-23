@@ -25,6 +25,9 @@ const STOCK_NOTE = 'Liste bugünkü üyelerden oluşur: geçmişte endekste olma
 const EARLY_NOTES = {
   '^GDAXI': "Veri 1987'den başlar; Ekim 1993'e kadar sadece kapanış fiyatı var.",
   '^NDX': "Veri 1985'ten başlar; 2000'e kadar açılış fiyatı güvenilir değil.",
+  '^GSPC': "Veri 1985'ten başlar; açılış fiyatı çoğu yıl bir önceki kapanıştır.",
+  '^FTSE': "Veri 1985'ten başlar.",
+  '^N225': "Veri 1985'ten başlar; 1988 başlarına kadar sadece kapanış fiyatı var.",
 };
 const PERFORMANCE_INDEXES = new Set(['^GDAXI', '^MDAXI']); // temettü dahil hesaplanan endeksler
 const ASSET_NOTES = {
