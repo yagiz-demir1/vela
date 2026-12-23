@@ -137,3 +137,12 @@ def test_sharpe_card_tests_the_sharpes_shown_on_screen():
     assert raw > 0 > shown  # ham getiriyle kart "+" derdi, ekrandaki Sharpe'lar tersini söylüyor
     idle = pd.Series(np.cumprod(1 + cash.to_numpy()), index=days)  # hiç pozisyona girmedi: nakit eğrisi
     assert sharpe_summary(idle, hold, cash_returns=cash)["p_value"] is None
+
+
+def test_factor_test_compares_a_list_with_its_own_index():
+    """G-1170: NASDAQ 100 faktör testi ^GSPC ile değil ^NDX ile karşılaştırılır."""
+    from vela.web.benchmarks import list_index
+
+    assert list_index("NASDAQ100", "AAPL") == "^NDX"
+    assert list_index("SP500", "AAPL") == "^GSPC"
+    assert list_index("Kendi listem", "THYAO.IS") == "XU100.IS"  # hazır endeks listesi değil: piyasasının endeksi

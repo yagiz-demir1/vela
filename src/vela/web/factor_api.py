@@ -47,7 +47,7 @@ from vela.metrics import finite_or_none
 from vela.research.evaluate import weekly_points
 from vela.results.db import count_trials, log_trial
 from vela.web.assumptions import Assumptions, cost_note, measured, portfolio_cost
-from vela.web.benchmarks import market_index
+from vela.web.benchmarks import list_index
 from vela.web.portfolio_measure import measured_frame, period_cash, period_inflation, portfolio_currencies, summary_metrics
 from vela.web.real_returns import real_return
 from vela.web.universe import load_development, read_frame, survivorship_text, universe
@@ -416,7 +416,7 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
             parts[key] = {"metrics": summary_metrics(result["equity"], sharpe_base),
                           "turnover": float(np.mean(turnover)) / 2 if turnover else 0.0,  # tek yön, dengeleme başına
                           "curve": weekly_points(result["equity"])}
-        bench = _index_curve(window, measured_frames, body.assumptions, read_daily, sharpe_base, notes)
+        bench = _index_curve(window, measured_frames, body.assumptions, read_daily, sharpe_base, notes, body.universe)
         if bench is not None:
             parts["index"] = bench
 
@@ -487,10 +487,11 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
 
 
 def _index_curve(window: pd.DataFrame, measured_frames: dict, assumptions: Assumptions,
-                 read_daily: Callable[[str], pd.DataFrame], sharpe_base, notes: list[str]) -> dict | None:
-    """Listenin piyasasının ana endeksi (al-tut, maliyetsiz), aynı günlerde ve aynı ölçüm parasında; yoksa None."""
+                 read_daily: Callable[[str], pd.DataFrame], sharpe_base, notes: list[str],
+                 universe_name: str = "") -> dict | None:
+    """Listenin endeksi, yoksa piyasasının ana endeksi (al-tut, maliyetsiz), aynı günlerde ve aynı ölçüm parasında."""
     sample = portfolio_currencies(measured_frames, assumptions)[2]
-    symbol = market_index(sample)
+    symbol = list_index(universe_name, sample)
     if symbol is None:
         return None
     try:
