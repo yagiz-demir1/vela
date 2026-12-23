@@ -6970,6 +6970,20 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Kapsam dışı:** BIST kalemleri; puanın ağırlıkları.
 
+## [x] G-1130: Programda üye olma, veri paketi onayla (Yağız 23.12)
+
+**Hedef:** Arkadaşlar programdan kendileri üye olsun; gizli veri paketi yalnız onaylanan hesaba insin.
+
+**Bitme şartı (test):**
+- Ayarlar → Hesap'ta üye olunur ve giriş yapılmış olur; hatalar (kayıtlı e-posta, kısa şifre, kapalı kayıt) nedeniyle yazılır
+- Onaysız hesap `veri` işlevinden hiçbir dosya alamaz; onay okunamazsa da alamaz; depoya istek gitmez
+- Kimse kendini onaylayamaz ve başkasının üyeliğini göremez; tablodan önceki hesaplar onaylı kalır, dosya yeniden çalışınca kimse onaylanmaz
+- Onay bekleyen kodunu görür; onaylanınca paket beklemeden iner
+
+**Dokunulacak dosyalar:** `bulut/{002_uyeler.sql,veri.ts,KURULUM.md}`, `src/vela/sync/account.py`, `src/vela/web/account_api.py`, `src/vela/web/static/{index.html,js/account.js,js/api.js}`, çeviriler, testler
+
+**Kapsam dışı:** E-postayla şifre yenileme, Google ile giriş, yönetici ekranı.
+
 ## [x] G-1070: Açığa satışta satılan adet sabit kalsın (Yağız 23.12)
 
 **Hedef:** Açığa satan testin toplam getirisi kendi işlem listesiyle ve bağımsız araçlarla aynı olsun.

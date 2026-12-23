@@ -16,6 +16,7 @@ import { $, element, confirmFirst, messageRow } from './dom.js';
 import { locale } from './i18n.js';
 import { formatPrice, percent, tone, withPercent } from './format.js';
 import { openSavedInCrossTest } from './cross-test.js';
+import { keepPaperDetail, togglePaperDetail } from './paper-detail.js';
 
 const HEADER = '# Keşif listesi: ';
 const FORMER = '# Keşifteki eski üyeler: '; // G-1032: çapraz testte sayılmaz, takibe girmez
@@ -101,6 +102,7 @@ export async function loadSavedList() {
           listStatus(error.message);
         }
         loadSavedList();
+        loadTrackings(); // G-1150: silinen stratejinin takibinde uyarı görünsün
       }),
     );
     row.append(name, list, element('td', '', savedDay(item.updated_at)), actions);
@@ -169,6 +171,12 @@ function trackingRow(item, evidence) {
   row.dataset.takip = String(item.id);
   const name = element('td', '', item.name);
   name.translate = false;
+  if (item.code_note) { // G-1150: kayıtlı strateji sonradan değişti ya da silindi; takip eski kodla sürer
+    name.replaceChildren(element('span', '', item.name));
+    name.translate = true;
+    name.firstChild.translate = false;
+    name.append(element('p', 'takip-uyarisi', item.code_note));
+  }
   const list = element('td', '', item.source);
   list.translate = false;
   const started = element('td', '', savedDay(item.created_at));
@@ -185,7 +193,14 @@ function trackingRow(item, evidence) {
     loadTrackings();
   });
   const actions = element('td', 'kayit-dugmeleri');
-  actions.append(stop);
+  const detail = smallButton('Ayrıntı', async () => {
+    const recorded = await togglePaperDetail(item.id);
+    if (recorded !== null && recorded !== item.days) loadTrackings(); // arka planda yeni gün yazılmış: tablo da yenilensin
+  });
+  detail.dataset.ayrinti = String(item.id);
+  detail.title = 'Canlı kaydı aynı günlerin geçmiş testiyle karşılaştırır';
+  detail.setAttribute('aria-controls', 'takip-ayrinti');
+  actions.append(detail, stop);
   row.append(name, list, started, days, returnCell(item.paper_return), returnCell(item.bench_return),
     returnCell(gap), neededCell(item, evidence), actions);
   return row;
@@ -208,6 +223,7 @@ export async function loadTrackings() {
   body.replaceChildren(...(items.length ? items.map((item) => trackingRow(item, evidence))
     : [messageRow('Açık takip yok. Kayıtlı bir stratejide "Takibe al"a bas.', 9)]));
   renderEvidence(items.length ? evidence : null);
+  keepPaperDetail(items.map((item) => item.id));
 }
 
 /** Seçili adayın ad kutusu ve "Kaydet" düğmesi; aynı ad varsa ikinci basış üstüne yazar. */
@@ -236,6 +252,7 @@ export function saveRow(candidate, session) {
       const result = await saveStrategy(withDiscovery(candidate.code, session), overwrite, input.value);
       show(`Kaydedildi: ${result.name}`);
       loadSavedList();
+      loadTrackings();
     } catch (error) {
       if (error.status === 409) {
         draft.confirmFor = input.value.trim();

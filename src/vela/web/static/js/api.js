@@ -260,6 +260,8 @@ export const deleteGeminiKey = () => sendJson('DELETE', '/api/gemini-anahtari');
 // G-942: Ayarlar → Hesap
 export const fetchAccount = () => getJson('/api/hesap');
 export const login = (eposta, sifre) => sendJson('POST', '/api/hesap/giris', { eposta, sifre });
+export const register = (eposta, sifre) => sendJson('POST', '/api/hesap/kayit', { eposta, sifre });
+export const fetchMembership = () => getJson('/api/hesap/uyelik');
 export const logout = () => sendJson('POST', '/api/hesap/cikis');
 export const syncAccount = (gorulen) => sendJson('POST', '/api/hesap/esitle', { gorulen });
 export const linkAccount = (secim, kimlik, gorulen) => sendJson('POST', '/api/hesap/bagla', { secim, kimlik, gorulen });
@@ -304,6 +306,7 @@ export const markAlarmEventsSeen = () => sendJson('POST', '/api/alarms/events/se
 
 // 07.12: kağıt işlem kaydı (kendi stratejilerin gerçek zamanlı sinyali; paper_api.py).
 export const fetchPaper = () => getJson('/api/paper');
+export const fetchPaperDetail = (id) => getJson(`/api/paper/${id}`); // G-1150: canlı kayıt ve geçmiş test
 export const checkPaper = () => sendJson('POST', '/api/paper/check');
 // G-807: Kayıtlı stratejiler → "Takibe al" ve açık takiplerde "Durdur".
 export const startPaper = (body) => sendJson('POST', '/api/paper', body);
