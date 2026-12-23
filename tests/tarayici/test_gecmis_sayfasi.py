@@ -112,7 +112,15 @@ def test_workshop_trial_is_listed_and_opens_its_report(app):
     assert made, "Atölye denemesi geçmiş listesine gelmedi"
     app.open_workshop("gecmis")
     row = f"#gecmis-tablosu tbody tr[data-aday='{made['candidate_id']}']"
+    app.page.wait_for_function("() => !document.getElementById('gecmis-tablosu').innerText.includes('Yükleniyor')")
+    weak = app.page.locator("#gecmis-tablosu tbody tr[data-aday]", has_text="Zayıf").count()
+    assert weak == 0 and not app.page.is_checked("#gecmis-zayiflar")  # G-1200: zayıflar varsayılan olarak gizli
+    if not made["promising"]:
+        assert app.page.locator(row).count() == 0
+    app.page.check("#gecmis-zayiflar")
     app.page.wait_for_selector(row)
+    assert ("Umut veren" if made["promising"] else "Zayıf") in app.page.inner_text(row)
+    assert app.page.is_hidden("#gecmis-yer")  # kayıt dosyası 500 MB'ın altında: uyarı yok
     assert "Atölye" in app.page.inner_text(row) and app.page.locator(f"{row} input[type=checkbox]").count() == 0
     app.page.click(f"{row} button[data-islem=rapor]")
     app.page.wait_for_selector("#arastirma", state="visible")

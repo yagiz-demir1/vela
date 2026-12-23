@@ -1,7 +1,7 @@
 // Sonuç geçmişi sayfası (G-117): her test (tek sembol, toplu, tarama) kendiliğinden kaydedilir.
 // Burada listelenir; seçilenler yan yana (deflated Sharpe ile) karşılaştırılır; kayıt silinir; kodu editöre açılır.
 
-import { fetchHistory, fetchHistoryItem, deleteHistoryItem, compareHistory } from './api.js';
+import { fetchHistory, fetchHistoryItem, fetchHistoryStorage, deleteHistoryItem, compareHistory } from './api.js';
 import { percent, decimal, tone, isoDay } from './format.js';
 import { $, element, confirmFirst, setBoxStatus } from './dom.js';
 import { bindPageButton, showPage } from './pages.js';
@@ -19,6 +19,8 @@ const DSR_GOOD = 0.95;
 const DATE_TIME = { dateStyle: 'short', timeStyle: 'short' }; // 10.12: Ayarlar → Saat
 
 const page = { rows: [], selected: new Set() };
+/** G-1200: zayıf atölye denemesi (umut vermeyen) kutu işaretlenmedikçe listelenmez. */
+const hiddenWeak = (item) => fromWorkshop(item) && !item.promising && !$('gecmis-zayiflar').checked;
 
 function setStatus(text, kind) {
   setBoxStatus('gecmis-durum', text, kind);
@@ -65,6 +67,15 @@ function actionButton(text, action, onClick) {
 
 function renderRows() {
   const body = $('gecmis-tablosu').querySelector('tbody');
+  const shown = page.rows.filter((item) => !hiddenWeak(item));
+  if (shown.length === 0 && page.rows.length > 0) {
+    const cell = element('td', 'soluk-not', 'Listelenecek kayıt yok: bütün denemeler zayıf. Görmek için "Zayıfları göster"i işaretle.');
+    cell.colSpan = 13;
+    const row = element('tr');
+    row.append(cell);
+    body.replaceChildren(row);
+    return;
+  }
   if (page.rows.length === 0) {
     const cell = element('td', 'soluk-not', 'Henüz kayıt yok. Strateji panelinde bir test yapınca burada görünür.');
     cell.colSpan = 13;
@@ -73,7 +84,7 @@ function renderRows() {
     body.replaceChildren(row);
     return;
   }
-  body.replaceChildren(...page.rows.map((item) => {
+  body.replaceChildren(...shown.map((item) => {
     const row = element('tr');
     if (fromWorkshop(item)) return workshopRow(row, item);
     row.dataset.id = String(item.id);
@@ -136,7 +147,8 @@ function workshopRow(row, item) {
   row.addEventListener('click', open);
   const actions = element('td', 'islem-hucresi');
   actions.append(actionButton('Raporu aç', 'rapor', open));
-  row.append(element('td'), ...valueCells(item), actions);
+  const mark = element('td', item.promising ? 'iyi' : 'soluk-not', item.promising ? 'Umut veren' : 'Zayıf');
+  row.append(mark, ...valueCells(item), actions);
   return row;
 }
 
@@ -149,10 +161,26 @@ async function load() {
   }
   const ids = new Set(page.rows.map((item) => item.id));
   for (const id of [...page.selected]) if (!ids.has(id)) page.selected.delete(id);
-  const workshop = page.rows.filter(fromWorkshop).length;
-  setStatus(page.rows.length ? `${page.rows.length} kayıt${workshop ? ` (${workshop} atölye denemesi)` : ''}. Karşılaştırmak için en az iki satır seç.` : '');
+  showStatus();
   renderRows();
   updateCompareButton();
+}
+
+function showStatus() {
+  const workshop = page.rows.filter(fromWorkshop).length;
+  const hidden = page.rows.filter(hiddenWeak).length;
+  setStatus(page.rows.length ? `${page.rows.length - hidden} kayıt${workshop ? ` (${workshop} atölye denemesinden ${hidden} zayıf gizli)` : ''}. Karşılaştırmak için en az iki satır seç.` : '');
+}
+
+async function showStorage() {
+  const box = $('gecmis-yer');
+  try {
+    const info = await fetchHistoryStorage();
+    box.hidden = !info.warn;
+    if (info.warn) box.textContent = `Deneme kayıtları ${Math.round(info.bytes / 1048576)} MB yer tutuyor (sıkıştırma öncesi yedek: ${Math.round(info.backup_bytes / 1048576)} MB). Hiçbir şey kendiliğinden silinmez.`;
+  } catch {
+    box.hidden = true;
+  }
 }
 
 function renderComparison(rows) {
@@ -223,7 +251,8 @@ async function compare() {
 }
 
 export function setupHistoryPage() {
-  bindPageButton('gecmis', load); // sayfa her açıldığında liste yenilenir (geri/ileri tuşuyla da)
+  bindPageButton('gecmis', () => { showStorage(); return load(); });
+  $('gecmis-zayiflar').addEventListener('change', () => { showStatus(); renderRows(); }); // sayfa her açıldığında liste yenilenir (geri/ileri tuşuyla da)
   $('gecmis-geri').addEventListener('click', () => showPage(null));
   $('gecmis-karsilastir').addEventListener('click', compare);
 }
