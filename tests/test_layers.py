@@ -7,7 +7,7 @@ import pytest
 from vela.engine.backtest import run_backtest
 from vela.engine.layers import (cut_legs, konum, lagged_legs, layer_report, masked_legs, opsiyon, prepared_legs, roll_days,
                                 run_layers, spot, third_fridays, trade_days, trade_gains, vadeli)
-from vela.engine.options import option_price
+from vela.engine.options import REALIZED_TO_INDEX, option_price, strike_vol
 from vela.research.layered import Account, LayeredBook
 
 
@@ -126,7 +126,7 @@ def test_put_is_bought_settled_and_renewed():
     index = days(20)
     close = pd.Series(np.where(index < "2020-01-17", 100.0, 80.0), index=index)
     result = run(close, opsiyon("satim", kullanim=95, vade=30, makas=0, oynaklik=20))
-    premium = option_price(False, 100, 95, 16, 0.20, 0.0) / 100
+    premium = option_price(False, 100, 95, 16, strike_vol(REALIZED_TO_INDEX * 0.20, 100, 95, 16), 0.0) / 100
     at = index.get_loc(pd.Timestamp("2020-01-17"))
     assert result.equity.iloc[0] == pytest.approx(1.0)  # prim ödendi, opsiyon eldedir
     assert result.equity.iloc[at] == pytest.approx(1 - premium + 0.15)
@@ -140,8 +140,9 @@ def test_option_closes_when_the_condition_ends_and_spread_is_paid():
     want = series([1, 1, 1, 0, 0, 0]) > 0
     free = run(close, opsiyon("satim", 100, 30, kosul=want, makas=0, oynaklik=20))
     paid = run(close, opsiyon("satim", 100, 30, kosul=want, makas=10, oynaklik=20))
-    bought = option_price(False, 100, 100, 16, 0.2, 0) / 100
-    sold = option_price(False, 100, 100, 11, 0.2, 0) / 100  # 6 Ocak pazartesi
+    vol = strike_vol(REALIZED_TO_INDEX * 0.2, 100, 100, 16)  # başa başta vade değiştirmez
+    bought = option_price(False, 100, 100, 16, vol, 0) / 100
+    sold = option_price(False, 100, 100, 11, vol, 0) / 100  # 6 Ocak pazartesi
     assert free.equity.iloc[-1] == pytest.approx(1 - bought + sold)
     assert paid.equity.iloc[-1] == pytest.approx(1 - bought + sold - 0.1 * (bought + sold), rel=1e-3)
     assert free.trades == [(0, 0, 3)]
@@ -153,6 +154,20 @@ def test_put_limits_the_loss_of_a_full_position():
     hedged = run(crash, [spot(1.0), opsiyon("satim", 95, 30, makas=0, oynaklik=20)])
     assert run(crash, spot(1.0)).equity.iloc[-1] == pytest.approx(0.5)
     assert hedged.equity.iloc[-1] == pytest.approx(0.95, abs=0.01)
+
+
+@pytest.mark.parametrize("option", [dict(tur="satim", kullanim=95), dict(tur="satim", kullanim=100),
+                                    dict(tur="alim", kullanim=105, adet=-1)], ids=["put 95", "put 100", "call satışı"])
+def test_volatility_given_in_the_code_is_priced_like_the_index(option):
+    """G-1280: kodda verilen gerçekleşen oynaklık da oynaklık endeksinin düzeltmesinden geçer. Eskiden ham kullanılıyordu:
+    satım opsiyonu ucuz, satılan alım opsiyonu pahalı çıkıyordu."""
+    close = noisy()
+    own = 100 * np.log(close).diff().rolling(30).std() * np.sqrt(252)
+    given = run(close, [spot(1.0), opsiyon(**option, oynaklik=own)])
+    index = run(close, [spot(1.0), opsiyon(**option)], index_vol=REALIZED_TO_INDEX * own)
+    assert np.allclose(given.equity, index.equity, rtol=1e-12)
+    raw = option_price(False, 100, 95, 30, 0.2, 0.02)
+    assert option_price(False, 100, 95, 30, strike_vol(REALIZED_TO_INDEX * 0.2, 100, 95, 30), 0.02) > 1.4 * raw
 
 
 def test_no_option_without_volatility_data():
@@ -211,7 +226,31 @@ def test_renewal_day_is_counted_once():
     assert len(result.trades) > 50
     covered = [day for _, first, end in trade_days(result) for day in range(first, end + 1)]
     assert len(covered) == len(set(covered)) == len(close)
-    assert trade_gains(result).sum() == pytest.approx(result.contributions[:, 0].sum())
+    before = np.concatenate([[1.0], result.equity.to_numpy()[:-1]])
+    entry = [before[first] for _, first, _ in trade_days(result)]
+    assert (trade_gains(result) * entry).sum() == pytest.approx((result.contributions[:, 0] * before).sum())
+
+
+def test_trade_return_is_the_money_earned_over_the_capital_at_entry():
+    """G-1281: günlük katkıların düz toplamı bileşik getiri değildir; çok kaldıraçlı uzun işlemde işareti bile değişirdi."""
+    close = series(100 * np.cumprod(1 + np.tile([0.10, -0.09], 200)))
+    result = run(close, vadeli(5.0, denge=1), 0)
+    assert result.contributions[:, 0].sum() > 0.5 and result.equity.iloc[-1] < 0.5  # toplam artı, para eksi
+    assert trade_gains(result) == pytest.approx([result.equity.iloc[-1] - 1])
+    assert layer_report(result, prepared_legs(vadeli(5.0, denge=1), close.index))[0]["win_rate"] == 0
+    held = run(close, spot(1.0), 0)
+    assert trade_gains(held) == pytest.approx([held.equity.iloc[-1] - 1])
+
+
+@pytest.mark.parametrize("make", [lambda index: opsiyon("satim", oynaklik=20),
+                                  lambda index: vadeli(pd.Series([1.0] * (len(index) - 1) + [-1.0], index=index))],
+                         ids=["opsiyon yenilenir", "vadeli yön değiştirir"])
+def test_trade_opened_on_the_last_day_has_no_gain_yet(make):
+    """Veri vade gününde (20.03.2020, üçüncü cuma) biterse o gün açılan işlemin sayılacak günü yoktur."""
+    close = noisy(57).set_axis(pd.bdate_range("2020-01-02", "2020-03-20"))
+    result = run(close, make(close.index), 5)
+    assert result.trades[-1][1:] == (56, 56) and result.trades[-2][2] == 56
+    assert trade_gains(result)[-1] == 0 and np.isfinite(trade_gains(result)).all()
 
 
 def test_report_has_one_row_per_layer_and_interest():

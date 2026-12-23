@@ -192,13 +192,16 @@ def _worker(
             pass
 
 
+LAYERS_REFUSED = ("Bu strateji katmanlı (spot, vadeli, opsiyon); bu bölüm onu ölçemez. Geriye dönük test → Kendi stratejini "
+                  "yaz, Parametre arama ya da grafiğin altındaki tek sembol testinde dene.")
+
+
 def _check_timing(msg: dict, timings: tuple, layers: bool) -> None:
     """G-970: pozisyonu kapanış pozisyonu sanan bölümler (toplu test, takip, alarm…) açılışla işlem yapan stratejiyi
     çalıştırmaz: sonuç sessizce yanlış çıkardı. Bu zamanları ölçebilen çağıran `timings` ile izin verir. Katmanlı
     strateji (vadeli, opsiyon; G-1220) için aynı izin `layers`'tır."""
     if msg["legs"] is not None and not layers:
-        raise ValueError("Bu strateji katmanlı (spot, vadeli, opsiyon); bu bölüm onu ölçemez. Geriye dönük test → Kendi "
-                         "stratejini yaz, Parametre arama ya da grafiğin altındaki tek sembol testinde dene.")
+        raise ValueError(LAYERS_REFUSED)
     if msg["timing"] not in timings:
         raise ValueError(f'Bu strateji açılış fiyatıyla işlem yapıyor (zaman="{msg["timing"]}"); bu bölüm yalnız kapanışta '
                          "işlem yapan stratejileri çalıştırır. Geriye dönük test → Kendi stratejini yaz, Parametre arama ya "

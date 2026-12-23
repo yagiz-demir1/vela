@@ -446,6 +446,8 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
         clean_benchmark["real_total_return"] = real["benchmark_total_return"] if real else None
         # Katmanlı stratejide pozisyon sadece spot ve vadelidir; opsiyonun tutulduğu gün de piyasada sayılır.
         in_market = positions if book is None else pd.Series(active_days(account.legs).astype(float), index=positions.index)
+        # G-1284: Monte Carlo blokları katman işlemlerinden; aynı gün başlayanlar (yenilenen iki opsiyon) tek bloktur.
+        layer_starts = None if book is None else sorted({start for _, start, _ in book.symbol_runs()[body.symbol].trades})
         stored = stored_assumptions(body.assumptions, body.risk)
         if net:
             stored["tax"] = net["settings"]
@@ -496,7 +498,7 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
             # G-137: Monte Carlo (işlem sırası karıştırma ve yeniden örnekleme; sabit tohum).
             # G-970: yarım günlük adımlarda, art arda günlerin işlemleri ayrı sayılsın.
             "monte_carlo": (monte_carlo(step_result(halves, cost_bps, options)["equity"], halves.positions) if by_steps
-                            else monte_carlo(equity, in_market)),
+                            else monte_carlo(equity, in_market, starts=layer_starts)),
         }
 
     return strategy_test

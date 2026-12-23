@@ -26,7 +26,7 @@ from typing import NamedTuple
 import numpy as np
 import pandas as pd
 
-from vela.engine.options import intrinsic, option_price, strike_vol
+from vela.engine.options import REALIZED_TO_INDEX, intrinsic, option_price, strike_vol
 
 SPOT, FUTURES, OPTION = "spot", "vadeli", "opsiyon"
 MAINTENANCE = 1.1  # başlangıç teminatı / sürdürme teminatı
@@ -52,7 +52,7 @@ class Leg:
     strike: float = 0.95
     term: int = 30
     spread: float = 0.03
-    vol: object = None  # yıllık yüzde; None: sembolün oynaklık endeksi
+    vol: object = None  # gerçekleşen oynaklık, yıllık yüzde; None: sembolün oynaklık endeksi
 
 
 def leg_settings(leg: Leg) -> list:
@@ -82,7 +82,8 @@ def vadeli(kaldirac, teminat: float = 10, gecis_ay: int = 3, gecis_bps: float | 
 
 def opsiyon(tur: str, kullanim: float = 95, vade: int = 30, adet=1.0, kosul=True, makas: float = 3, oynaklik=None) -> Leg:
     """Opsiyon: `tur` "satim" (put) ya da "alim" (call); `kullanim` alındığı günkü fiyatın yüzdesi; `adet` 1: sermayenin
-    tamamı kadar varlık için bir opsiyon, eksi: opsiyon satma. `kosul` doğruyken tutulur, vade dolunca yenilenir."""
+    tamamı kadar varlık için bir opsiyon, eksi: opsiyon satma. `kosul` doğruyken tutulur, vade dolunca yenilenir.
+    `oynaklik`: varlığın gerçekleşen oynaklığı (`g.hv(30)`); piyasa primi ve kullanım fiyatı farkı burada eklenir."""
     if tur not in CALLS:
         raise ValueError('opsiyon türü "satim" ya da "alim" olmalı.')
     return Leg(OPTION, adet * kosul, call=CALLS[tur], strike=_between("kullanim", kullanim, 50, 200) / 100,
@@ -207,6 +208,14 @@ class _Held:
     rolls: int = 0
 
 
+def _index_vol(leg: Leg, index_vol: pd.Series | None, n: int) -> list[float]:
+    """Opsiyon katmanının günlük oynaklığı, oynaklık endeksi ölçüsünde (kesir). Kodda verilen gerçekleşen oynaklık endeks
+    karşılığına çevrilir (G-1280): iki yolda da aynı kullanım fiyatı düzeltmesi (`strike_vol`) uygulanır."""
+    if leg.vol is not None:
+        return (leg.vol.to_numpy(dtype=float) * REALIZED_TO_INDEX / 100).tolist()
+    return [float("nan")] * n if index_vol is None else (index_vol.to_numpy(dtype=float) / 100).tolist()
+
+
 def run_layers(close: pd.Series, legs: list[Leg], cost_bps: "float | pd.Series" = 0.0, cash_returns: pd.Series | None = None,
                rate: pd.Series | None = None, index_vol: pd.Series | None = None, dividend: float = 0.0,
                cost_multiple: float = 1.0) -> LayerRun:
@@ -223,8 +232,7 @@ def run_layers(close: pd.Series, legs: list[Leg], cost_bps: "float | pd.Series" 
     costs = (np.broadcast_to(np.asarray(cost_bps, dtype=float), n) * cost_multiple / 10000).tolist()
     days = index.to_numpy().astype("datetime64[D]").astype(float).tolist()
     targets = [leg.target.to_numpy(dtype=float).tolist() for leg in legs]
-    vols = [None if leg.kind != OPTION else ((index_vol if leg.vol is None else leg.vol).to_numpy(dtype=float) / 100).tolist()
-            if (index_vol is not None or leg.vol is not None) else [float("nan")] * n for leg in legs]
+    vols = [_index_vol(leg, index_vol, n) if leg.kind == OPTION else None for leg in legs]
     rolling = [roll_days(index, leg.roll_months) if leg.kind == FUTURES else None for leg in legs]
     held = [_Held() for _ in legs]
     shares = np.zeros((n, len(legs) + 1))
@@ -248,8 +256,7 @@ def run_layers(close: pd.Series, legs: list[Leg], cost_bps: "float | pd.Series" 
         vol, left = vols[at][i], now.expiry - days[i]
         if vol != vol:  # oynaklık verisi o gün yok: son bilinen
             vol = next((v for v in reversed(vols[at][:i]) if v == v), 0.2)
-        used = vol if leg.vol is not None else strike_vol(vol, price[i], now.strike, left)
-        return option_price(leg.call, price[i], now.strike, left, used, annual[i], dividend)
+        return option_price(leg.call, price[i], now.strike, left, strike_vol(vol, price[i], now.strike, left), annual[i], dividend)
 
     for i in range(n):
         now = price[i]
@@ -421,9 +428,12 @@ def trade_days(run: LayerRun) -> list[tuple[int, int, int]]:
 
 
 def trade_gains(run: LayerRun) -> np.ndarray:
-    """İşlem başına getiriye toplam katkı (maliyetler dahil)."""
-    totals = np.vstack([np.zeros(run.contributions.shape[1]), np.cumsum(run.contributions, axis=0)])
-    return np.array([totals[end + 1, at] - totals[first, at] for at, first, end in trade_days(run)])
+    """İşlem başına getiri: işlem boyunca kazanılan paranın, ilk günün başındaki sermayeye oranı (maliyetler dahil).
+    Günlük katkıların düz toplamı değildir: kaldıraçlı uzun işlemde o toplamın işareti bile yanlış olabilir (G-1281)."""
+    before = np.concatenate([[1.0], run.equity.to_numpy()])  # son öğe: son gün açılan, sayılacak günü olmayan işlem
+    money = np.vstack([np.zeros(run.contributions.shape[1]), np.cumsum(run.contributions * before[:-1, None], axis=0)])
+    return np.array([(money[end + 1, at] - money[first, at]) / before[first] if first <= end else 0.0
+                     for at, first, end in trade_days(run)])
 
 
 def cut_legs(legs: list[Leg], index: pd.DatetimeIndex) -> list[Leg]:

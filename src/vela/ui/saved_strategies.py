@@ -17,12 +17,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from vela.engine.layers import FUTURES, OPTION, SPOT
 from vela.strategies.sandbox import check_code
 from vela.data.atomic import atomic_write_text
 from vela.data.deletions import update_deleted
 from vela.ui import alarms, code_files
 from vela.ui.code_files import FILE_NAME as _FILE, MAX_CODE
 
+LAYER_CALLS = {SPOT, FUTURES, OPTION}  # katman kuran işlevler, stratejide yazıldığı adla
 DEFAULT_DIR = Path("veri") / "stratejiler"
 LOCK = threading.Lock()  # kaydetme, silme ve eşitleme sırayla
 _DISCOVERY = re.compile(r"# Keşif listesi: (?P<name>.+?) \| (?P<symbols>[^\n]+)")  # sadece ilk satır (`re.match`)
@@ -71,6 +73,15 @@ def strategy_timing(code: str) -> str:
             if keyword.arg == "zaman" and isinstance(keyword.value, ast.Constant):
                 return str(keyword.value.value)
     return "kapanis"
+
+
+def uses_layers(code: str) -> bool:
+    """Kod katman kuruyor mu: `spot(...)`, `vadeli(...)` ya da `opsiyon(...)` çağrısı var mı (G-1220; kod çalıştırılmaz)?
+    Aynı adla kendi işlevini tanımlayan kod sayılmaz."""
+    nodes = list(ast.walk(ast.parse(code)))
+    own = {node.name for node in nodes if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))}
+    return any(isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in LAYER_CALLS - own
+               for node in nodes)
 
 
 def discovery_of(code: str) -> tuple[str | None, list[str]]:

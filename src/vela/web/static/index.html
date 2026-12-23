@@ -540,7 +540,7 @@
           <li><code>vadeli(kaldirac, teminat=10, gecis_ay=3, gecis_bps=None, denge=0)</code> <span>2 iki kat alış, -0.5 yarısı kadar açığa satış. teminat: yüzde. gecis_ay: kaç ayda bir yeni vadeye geçilir, gecis_bps: geçişin maliyeti (boşsa iki işlem maliyeti). denge: kaç günde bir hedef kaldıraca dönülür (0: hedef değişince).</span></li>
           <li><code>opsiyon("satim", kullanim=95, vade=30, adet=1, kosul=riskli, makas=3)</code> <span>satim: düşüşe karşı (put), alim: yükselişe (call). kullanim: fiyatın yüzdesi. adet -1: opsiyon satma. kosul doğruyken tutulur, vade dolunca yenilenir. makas: alış satış farkı, primin yüzdesi.</span></li>
           <li><code>konum(giris, cikis)</code> <span>giriş ve çıkış koşulunu katmanda kullanılacak 1/0 serisine çevirir.</span></li>
-          <li><span>Opsiyon primi tahminidir: S&amp;P 500, NASDAQ-100 ve DAX'ta oynaklık endeksinden, öteki sembollerde kodda verdiğin oynaklıktan hesaplanır:</span> <code>oynaklik=g.hv(30)</code></li>
+          <li><span>Opsiyon primi tahminidir: S&amp;P 500, NASDAQ-100 ve DAX'ta oynaklık endeksinden, öteki sembollerde kodda verdiğin oynaklıktan hesaplanır:</span> <code>oynaklik=g.hv(30)</code> <span>Bu, varlığın kendi oynaklığıdır; piyasanın eklediği primi program kendisi ekler, çarpan yazma.</span></li>
           <li><span>Teminat her gün kapanışta denetlenir; yetmezse pozisyon küçültülür ve raporda "teminat çağrısı" yazar. Sermaye biterse hesap 0'da kalır.</span></li>
         </ul>
       </details>

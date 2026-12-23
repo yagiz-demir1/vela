@@ -11,17 +11,17 @@ Değiştiren istekler sadece kendi sayfamızdan (`check_own_page`). Alarmlar
 `veri/alarmlar.json`da durur (depo herkese açık olduğu için .gitignore'da); girişli hesapla eşitlenir (G-982).
 """
 
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from typing import Callable, Literal
 
-import numpy as np
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from vela.data import market_close
 from vela.data.loader import unfinished_days
 from vela.web.candles import known_symbol
-from vela.strategies.sandbox import companion_options, run_strategy_code
+from vela.strategies.sandbox import LAYERS_REFUSED, companion_options, run_strategy_code
 from vela.ui import alarms, saved_strategies
 import vela.data.fundamentals_pit as fundamentals_pit
 
@@ -40,6 +40,10 @@ class AlarmSpec(BaseModel):
 
 class Active(BaseModel):
     active: bool
+
+
+def now() -> datetime:
+    return datetime.now(UTC)
 
 
 def _with_text(alarm: dict) -> dict:
@@ -73,17 +77,21 @@ def register_alarm_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                 saved = saved_strategies.load_strategy(body.strategy or "")
             except (KeyError, OSError, ValueError):
                 raise HTTPException(404, f"Kayıtlı strateji bulunamadı: {body.strategy}") from None
+            # G-1283: bu stratejileri alarm kontrolü çalıştıramaz; alarm kurulsa hiç çalmazdı.
+            if saved_strategies.strategy_timing(saved["code"]) != "kapanis":
+                raise HTTPException(400, "Alarm yalnız kapanışta işlem yapan stratejilerle çalışır; bu strateji açılışta, gün "
+                                         "içinde ya da gecelik işlem yapıyor.")
+            if saved_strategies.uses_layers(saved["code"]):
+                raise HTTPException(400, LAYERS_REFUSED)
             spec["strategy_name"] = saved["name"]
         created = pd.Timestamp(body.created).to_pydatetime() if body.created else None
 
         def watch_after() -> str | None:
-            """Bugünden önceki son iş günü kesinleşmiş son kapanışsa o gün (G-1203); veri eskiyse ya da bugün
-            kapandıysa None: alarm eskisi gibi kuruluş gününden sonrasına bakar."""
-            try:
-                last = finished_daily(body.symbol).index[-1].date()
-            except Exception:  # veri okunamadı
-                return None
-            return last.isoformat() if last < today() and np.busday_count(last, today()) == 1 else None
+            """Piyasa bugün henüz kapanmadıysa dün (G-1203): alarm bugünün kapanışını da izler. Kapandıysa None: kuruluş
+            gününden sonrasına bakar. Saate göre karar verilir; veriye göre verilseydi tatil sonrası ilk gün ile eski
+            veri ayırt edilemezdi (G-1285)."""
+            day = today()
+            return None if market_close.is_final(body.symbol, day, now()) else (day - timedelta(days=1)).isoformat()
 
         try:
             alarm = alarms.add_alarm(spec, now=created, watch_after=None if created else watch_after)

@@ -16,6 +16,8 @@ Tohum sabittir: aynı girdi her çalıştırmada aynı sonucu verir.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 import numpy as np
 import pandas as pd
 
@@ -77,8 +79,11 @@ def _simulate(start: np.ndarray, blocks: list[np.ndarray], orders: np.ndarray) -
 
 
 def monte_carlo(equity: pd.Series, positions: pd.Series, n_sims: int = 1000, seed: int = 0,
-                min_trades: int = MIN_TRADES) -> dict:
+                min_trades: int = MIN_TRADES, starts: Sequence[int] | None = None) -> dict:
     """Sermaye eğrisi ve pozisyonlardan Monte Carlo özeti.
+
+    `starts`: işlemlerin başladığı günlerin sıra numaraları (artan, tekrarsız); verilmezse pozisyonlardan bulunur.
+    Katmanlı stratejide (G-1284) gerekir: spot hep elde tutulunca pozisyondan tek işlem görünür.
 
     Dönen sözlük: `trades`, `simulations`, `actual` (gerçek toplam getiri ve en büyük düşüş), `shuffle`
     (karıştırılmış sıraların düşüş yüzdelikleri, düşüşü gerçekten derin olanların payı `worse_share`), `bootstrap`
@@ -88,7 +93,7 @@ def monte_carlo(equity: pd.Series, positions: pd.Series, n_sims: int = 1000, see
     if not equity.index.equals(positions.index):
         raise ValueError("equity ve positions aynı tarihlere sahip olmalıdır.")
     values = equity.to_numpy(dtype=float)
-    starts = trade_start_indices(positions)
+    starts = trade_start_indices(positions) if starts is None else starts
     if len(values) and not (np.isfinite(values).all() and (values > 0).all()):
         return {"trades": int(len(starts)), "simulations": int(n_sims), "actual": None, "shuffle": None,
                 "bootstrap": None, "lucky": None, "method": METHOD.format(n=n_sims),
