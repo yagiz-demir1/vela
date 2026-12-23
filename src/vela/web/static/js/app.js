@@ -22,7 +22,7 @@ import { TIMEFRAMES, timeframeByCode, isIntraday } from './timeframes.js';
 import { resolveSymbol } from './lists.js';
 import { fetchCandles, fetchSymbols, fetchVersion } from './api.js';
 import { state } from './state.js';
-import { $, span, setStatus } from './dom.js';
+import { $, span, setStatus, setLoading } from './dom.js';
 import { setupIndicatorPanel, renderIndicatorLegend, updateIndicators, reloadIndicatorDefs } from './indicator-panel.js';
 import { setupFinancialControls, loadFinancials } from './financials-view.js';
 import { setupListPanel, followSymbol, reloadUserLists, renderSymbolList } from './list-panel.js';
@@ -242,7 +242,7 @@ async function loadChart() {
   candleSeries.applyOptions({ priceFormat: priceFormat() });
   chart.applyOptions({ timeScale: { timeVisible: isIntraday(state.timeframe) } });
   followChartSymbol(); // G-1194: açık alarm formu yeni sembole geçer
-  setStatus('Yükleniyor…');
+  setLoading();
   renderLegend(undefined);
   try {
     const data = await fetchCandles(state.symbol, state.timeframe, state.currency);
@@ -497,7 +497,7 @@ async function start() {
     }
     writeHash('push'); // G-106: sayfa açmak ve kapatmak geçmişe yazılır (geri tuşu önceki sayfaya döner)
   });
-  setStatus('Yükleniyor…'); 
+  setLoading(); 
 
   try {
     const symbols = await fetchSymbols().catch(() => []);
