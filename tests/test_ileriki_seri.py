@@ -11,7 +11,7 @@ from vela.indicators import formula
 from vela.indicators.external_series import MACRO_INDICATORS, SMOOTHED_SERIES, smoothed_series_in
 from vela.research import store
 from vela.research.gemini import indicator_guide
-from vela.research.param_map import param_map
+from vela.research.param_map import average_settings, param_map
 from vela.research.session import final_test, session_summary
 from vela.strategies.formula_strategy import formula_positions
 from vela.strategies.rules import IndicatorSpec, Rule, rule_positions
@@ -102,6 +102,8 @@ def test_live_signal_paths_keep_working():
 
 def test_parameter_map_ignores_marked_candidates():
     rows = [{"code_params": {"n": n}, "error": None, "smoothed": ["is_guveni_us"],
-             "result": {"metrics": {"sharpe": 1.0, "trades": 50}, "benchmark": {"sharpe": 0.4}}} for n in (1, 2, 3)]
-    assert param_map(rows) is None
-    assert param_map([{**row, "smoothed": []} for row in rows]) is not None
+             "result": {"metrics": {"sharpe": 1.0, "total_return": 1.0, "trades": 50},
+                        "benchmark": {"sharpe": 0.4, "total_return": 0.5}}} for n in (1, 2, 3)]
+    valid = [{**row, "smoothed": []} for row in rows]
+    assert param_map(rows) is None and average_settings(rows) is None
+    assert param_map(valid) is not None and average_settings(valid)["count"] == 3

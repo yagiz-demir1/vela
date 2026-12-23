@@ -303,7 +303,7 @@ def test_detailed_report_and_maximize(app):
     run_research(app)
     select_row(app, "Ortalama üstü")
     report = app.page.inner_text("#aday-raporu")
-    for text in ("Fikir ve kurallar", "Özet ölçüler", "Yıllık getiri", "En büyük düşüş", "Kazanan işlem oranı",
+    for text in ("Fikir ve kurallar", "Özet ölçüler", "Yıllık getiri", "En büyük düşüş", "Kazanan işlem oranı", "En iyi 5 işlem olmadan getiri",
                  "Piyasada kalma", "Yıllara göre getiri", "Sembollere göre", "n = 50"):
         assert text in report, text
     assert app.page.locator("#aday-raporu .rapor-yillar tbody tr").count() >= 2

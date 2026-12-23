@@ -14,7 +14,7 @@ import {
 } from './api.js';
 import { $, element, confirmFirst, messageRow } from './dom.js';
 import { locale } from './i18n.js';
-import { percent, tone } from './format.js';
+import { formatPrice, percent, tone, withPercent } from './format.js';
 import { openSavedInCrossTest } from './cross-test.js';
 
 const HEADER = '# Keşif listesi: ';
@@ -144,7 +144,25 @@ function returnCell(value) {
   return element('td', `sayi ${missing ? '' : tone(value)}`, missing ? '–' : percent(value, true));
 }
 
-function trackingRow(item) {
+/** G-1010: kaydın uzunluğu / kanıt için gereken süre (yıl). */
+function neededCell(item, evidence) {
+  return element('td', 'sayi', `${formatPrice(item.days / evidence.year_days, 1)} / ${formatPrice(evidence.needed_years, 1)} yıl`);
+}
+
+const wholePercent = (share) => withPercent(formatPrice(100 * share, 0));
+
+/** G-1010: tablonun altında gereken sürenin açıklaması; açık takip yoksa boş. */
+function renderEvidence(evidence) {
+  const lines = evidence ? [`Kanıt için gereken süre yaklaşık ${formatPrice(evidence.needed_years, 1)} yıl: al-tut'u gerçekten geçen iyi `
+    + `bir strateji bile bu sürede ${wholePercent(evidence.power)}, 6 ayda ise sadece ${wholePercent(evidence.chance_6m)} olasılıkla kanıtlanır.`,
+  '"İyi strateji": al-tut\'a yıllık farkı, bu farkın yıllık oynaklığı kadar olan. Daha zayıf bir stratejide süre daha da uzundur.'] : [];
+  if (evidence?.family > 1) {
+    lines.push(`${evidence.family} takip denendiği için (durdurulanlar dahil) süre uzadı: çok takipten birinin şansla iyi çıkması daha kolaydır.`);
+  }
+  $('takip-kanit').replaceChildren(...lines.map((text) => element('p', 'soluk-not', text)));
+}
+
+function trackingRow(item, evidence) {
   const row = element('tr');
   row.dataset.takip = String(item.id);
   const name = element('td', '', item.name);
@@ -167,7 +185,7 @@ function trackingRow(item) {
   const actions = element('td', 'kayit-dugmeleri');
   actions.append(stop);
   row.append(name, list, started, days, returnCell(item.paper_return), returnCell(item.bench_return),
-    returnCell(gap), actions);
+    returnCell(gap), neededCell(item, evidence), actions);
   return row;
 }
 
@@ -175,14 +193,19 @@ function trackingRow(item) {
 export async function loadTrackings() {
   const body = $('acik-takipler').querySelector('tbody');
   let items;
+  let evidence;
   try {
-    items = (await fetchPaper()).trackings.filter((item) => item.active);
+    const answer = await fetchPaper();
+    items = answer.trackings.filter((item) => item.active);
+    ({ evidence } = answer);
   } catch (error) {
-    body.replaceChildren(messageRow(error.message, 8));
+    renderEvidence(null);
+    body.replaceChildren(messageRow(error.message, 9));
     return;
   }
-  body.replaceChildren(...(items.length ? items.map(trackingRow)
-    : [messageRow('Açık takip yok. Kayıtlı bir stratejide "Takibe al"a bas.', 8)]));
+  body.replaceChildren(...(items.length ? items.map((item) => trackingRow(item, evidence))
+    : [messageRow('Açık takip yok. Kayıtlı bir stratejide "Takibe al"a bas.', 9)]));
+  renderEvidence(items.length ? evidence : null);
 }
 
 /** Seçili adayın ad kutusu ve "Kaydet" düğmesi; aynı ad varsa ikinci basış üstüne yazar. */

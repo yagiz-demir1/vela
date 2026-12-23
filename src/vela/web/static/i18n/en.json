@@ -1,5 +1,14 @@
 {
   "exact": {
+    "En iyi 5 işlem olmadan getiri": "Return without the best 5 trades",
+    "En iyi ayar": "Best setting",
+    "Bütün ayarların ortalaması": "Average of all settings",
+    "En iyi ayar ve ortalama": "Best setting and average",
+    "Gelecek için beklentiyi en iyi ayara değil ortalamaya göre kur: geçmişin en iyi ayarı sonraki yılın en iyisini neredeyse hiç göstermiyor (22.12 ölçümü, 5 piyasa: sıra ilişkisi 0,08).": "Base your expectations on the average, not on the best setting: the best setting of the past says almost nothing about the best one of the next year (measured on 22 Dec, 5 markets: rank correlation 0.08).",
+    "Bazı ayarlar her sembolde çalışmadı: al-tut'ları farklı sembollerden, tablodaki al-tut ayarların çoğununki.": "Some settings did not run on every symbol: their buy & hold covers different symbols; the table shows the one most settings share.",
+    "Süre / gereken": "Time / needed",
+    "Kaydın şimdiki uzunluğu / sonucun kanıt sayılması için gereken süre": "Current length of the record / time needed before the result counts as evidence",
+    "\"İyi strateji\": al-tut'a yıllık farkı, bu farkın yıllık oynaklığı kadar olan. Daha zayıf bir stratejide süre daha da uzundur.": "\"Good strategy\": its yearly difference to buy & hold is as large as the yearly volatility of that difference. A weaker strategy needs even longer.",
     "Yapay zekayla strateji üretmek ve bazı İlişki istatistiği soruları Google'ın Gemini modelini kullanır ve senin anahtarını ister. Anahtarsız da çalışanlar: grafik, tarayıcı, \"Kendi stratejini yaz\" ve \"Kalıplarla backtest\".": "Creating strategies with AI and some Relationship statistics questions use Google's Gemini model and need your own key. These also work without a key: chart, screener, \"Write your own strategy\" and \"Backtest with patterns\".",
     "1. Google AI Studio'yu aç ve Google hesabınla gir:": "1. Open Google AI Studio and sign in with your Google account:",
     "2. \"Create API key\" düğmesiyle anahtar oluştur (ücretsiz kota yeter) ve kopyala.": "2. Create a key with the \"Create API key\" button (the free quota is enough) and copy it.",
@@ -3625,6 +3634,15 @@
     }
   },
   "patterns": {
+    "Sadece {} işlem var: sonuç birkaç işleme dayanıyor, şanstan ayırt edilemez.": "Only {1} trades: the result rests on a few trades and cannot be told apart from luck.",
+    "En iyi 5 işlem olmasaydı toplam getiri {} olurdu (asıl sonuç {}, işlem sayısı {}).": "Without the best 5 trades the total return would be {1} (actual result {2}, number of trades {3}).",
+    "En iyi 5 işlem olmasaydı toplam getiri {} olurdu (asıl sonuç {}, işlem sayısı {}). Kazancın tamamı bu 5 işlemden geliyor.": "Without the best 5 trades the total return would be {1} (actual result {2}, number of trades {3}). The whole gain comes from these 5 trades.",
+    "En iyi 5 işlem olmasaydı toplam getiri {} olurdu (asıl sonuç {}, işlem sayısı {}). Karşılaştırmayı ({}) geçmesi bu 5 işleme bağlı.": "Without the best 5 trades the total return would be {1} (actual result {2}, number of trades {3}). Beating the benchmark ({4}) depends on these 5 trades.",
+    "Al-tut'tan çok kazandıran ayar: {} / {}": "Settings that earned more than buy & hold: {1} / {2}",
+    "Ortalamaya girmeyen ayar: {} (hata ya da 3'ten az işlem)": "Settings left out of the average: {1} (error or fewer than 3 trades)",
+    "{n} / {n} yıl": "{1} / {2} years",
+    "Kanıt için gereken süre yaklaşık {} yıl: al-tut'u gerçekten geçen iyi bir strateji bile bu sürede {}, 6 ayda ise sadece {} olasılıkla kanıtlanır.": "About {1} years are needed for evidence: even a good strategy that really beats buy & hold is confirmed with a probability of {2} in that time, and only {3} within 6 months.",
+    "{} takip denendiği için (durdurulanlar dahil) süre uzadı: çok takipten birinin şansla iyi çıkması daha kolaydır.": "The time is longer because {1} trackings were tried (including stopped ones): with many of them, one looking good by luck is more likely.",
     "Son eşitleme: {}": "Last sync: {1}",
     "Bu bilgisayarda: {n} ayar, {n} liste, {n} sembolde çizim": "On this computer: {1} settings, {2} lists, drawings on {3} symbols",
     "Hesabında: {n} ayar, {n} liste, {n} sembolde çizim": "In your account: {1} settings, {2} lists, drawings on {3} symbols",

@@ -6,6 +6,7 @@
 
 import { percent, decimal, isoDay, tone } from './format.js';
 import { $, element } from './dom.js';
+import { BEST_TRADES_LABEL, bestTradesNote } from './best-trades.js';
 
 const BIG_CLASS = 'rapor-buyuk';
 const DIRECTIONS = { uzun: 'Uzun', kisa: 'Kısa' };
@@ -122,13 +123,19 @@ function metricsSection(candidate) {
     ['Ortalama pozisyon süresi (gün)', decimal(details?.avg_hold_days), final ? decimal(final.details?.avg_hold_days) : null],
     ['Piyasada kalma', percent(details?.exposure), final ? percent(final.details?.exposure) : null],
   ];
+  if (result.without_best) { // G-1012; önceden test edilen adaylarda yok
+    extra.push([BEST_TRADES_LABEL, percent(result.without_best.total_return, true),
+      final ? percent(final.without_best?.total_return, true) : null]);
+  }
   for (const [label, value, finalValue] of extra) {
     const row = element('tr');
     row.append(cell('th', label), cell('td', value), cell('td', '–'), cell('td', ''));
     if (final) row.append(cell('td', finalValue), cell('td', '–'));
     rows.push(row);
   }
-  return section('Özet ölçüler', table(headers, rows, 'rapor-olculer'));
+  const best = bestTradesNote(result.without_best, result.metrics.total_return, result.benchmark.total_return);
+  return section('Özet ölçüler', table(headers, rows, 'rapor-olculer'),
+    ...(best ? [element('p', best.warning ? 'uyari-kutusu' : 'soluk-not', best.text)] : []));
 }
 
 function drawdownSection(details) {
