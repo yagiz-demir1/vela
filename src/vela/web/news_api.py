@@ -284,7 +284,8 @@ def _row(raw: dict) -> dict:
     known = news.SOURCES.get(code)
     return {"id": raw.get("id", ""), "source": code, "source_title": known.title if known else code,
             "kind": news.kind_of(code), "title": raw.get("title", ""), "url": raw.get("url", ""),
-            "time": raw.get("published_utc") or raw.get("first_seen_utc") or ""}
+            "time": raw.get("published_utc") or raw.get("first_seen_utc") or "",
+            "time_is_first_seen": not raw.get("published_utc")}  # G-1244: kaynak saat vermedi, ilk okuma anı
 
 
 def register_news_routes(app: FastAPI, *, check_own_page: Callable[[Request], None],

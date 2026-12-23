@@ -7276,3 +7276,99 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Dokunulacak dosyalar:** `src/vela/engine/market_rules.py` (`locked_days`, `block_locked_trades`, `_walk_days`, `limit_moves`), `tests/test_hiz_g1085.py`, `BACKLOG_ARSIV.md`, `ILERLEME.md`.
 
 **Kapsam dışı:** Kuralın kendisi (eşikler, tarihler, kilit tanımı değişmez); seans kuralları (`engine/sessions.py`); kilitli günlerin hisse başına bir kez hesaplanıp saklanması (gerek kalmadı).
+
+## [x] G-1240: Düz mumlu eski yıllarda uyarı
+
+**Hedef:** ^GDAXI 1988–1993 ve ^N225 1985–1988 mumlarında dört fiyat aynı (kaynakta yalnız kapanış var). Test bu günleri ya da ondan önceki bir yıllık ısınmada kullanırsa sonuç sayfası uyarsın.
+
+**Bitme şartı (test):** `tests/test_eski_mum_faktor.py` (G-1240 bölümü)
+- En az 60 günlük kesintisiz düz dizi ölçüm döneminde ya da önceki bir yılda varsa "Eksik veri:" uyarısı çıkar; kısa diziler (tavan serisi, az işlem) uyarı vermez.
+- Tek test, toplu test, strateji karması ve atölye uyarır; varsayılan başlangıçta (1995) uyarı yok.
+
+**Dokunulacak dosyalar:** `src/vela/indicators/coverage.py`, `src/vela/research/session.py`, `src/vela/web/` (`strategy_test_api.py`, `batch_api.py`, `portfolio_api.py`), `static/i18n/`.
+
+**Kapsam dışı:** Eski mumları silmek ya da uydurmak; kayıtlı sonuçları yeniden hesaplamak.
+
+## [x] G-1241: BIST'te serbest nakit akışı tek tanımla
+
+**Hedef:** İş Yatırım tablosunda serbest nakit akışı = işletme nakdi + yatırım harcaması (öteki kaynaklar gibi). İş Yatırım'ın kendi satırı (4CB) vadeli mevduatı ve finansal yatırımı da sayıyordu.
+
+**Bitme şartı (test):** `tests/test_eski_mum_faktor.py` (G-1241 bölümü)
+- THYAO 2025 örneği 4C + 4CAI verir; harcama satırı yoksa 4C.
+- Eski tanımla yazılmış BIST kaydı eksik sayılır (gece işi bir kez baştan indirir); yeni kayıt sayılmaz.
+
+**Dokunulacak dosyalar:** `src/vela/data/fundamentals.py`, `src/vela/data/fundamentals_pit.py`.
+
+**Kapsam dışı:** vela-veri işini elle çalıştırmak.
+
+## [x] G-1242: Tablosu başka para biriminde olan şirkette piyasa değeri günün kuruyla çevrilsin
+
+**Hedef:** SHEL, AZN, HSBA, QIA gibi şirketler F/K, PD/DD, FD/FAVÖK ve fcf_verim sıralamasına girsin; giremeyenin gerçek nedeni yazılsın.
+
+**Bitme şartı (test):** `tests/test_eski_mum_faktor.py` (G-1242 bölümü)
+- Her mum o güne kadarki son kurla çevrilir; sonraki günlerin kuru değişince oran değişmez; kur yoksa oran boştur.
+- Aynı para biriminde kur okunmaz; oran geçmişi, girdiler ve tablo aynı değeri verir; eksik nedeni doğrudur.
+- Finansallar kartı piyasa değerini nakit akışıyla aynı para biriminde böler.
+
+**Dokunulacak dosyalar:** `src/vela/data/` (`fundamentals_pit.py`, `fundamentals.py`, `chart_currency.py`, `ratio_history.py`), `src/vela/web/` (`app.py`, `company_api.py`, `factor_api.py`), `static/i18n/`.
+
+**Kapsam dışı:** Uygulamada kuru olmayan para birimleri (BGEO: lari).
+
+## [x] G-1243: Finans şirketlerinde fcf_verim boş; geciken nakit akışı
+
+**Hedef:** Banka, sigorta, varlık yönetimi ve bunları konsolide eden holdinglerde fcf_verim hesaplanmasın. Son çeyreğin nakit akışı henüz gelmemiş şirkette (ADS, IFX, G24) bilinen en yeni yıl kullanılsın.
+
+**Bitme şartı (test):** `tests/test_eski_mum_faktor.py` (G-1243 bölümü)
+- Finans şirketinde oran boş, öteki oranlar durur; nedeni yazılır; kart da boştur.
+- Nakit akışı en çok 3 çeyrek geriden alınır ve yalnız açıklanmış dönemlerden.
+
+**Dokunulacak dosyalar:** `src/vela/data/` (`symbols.py`, `fundamentals_pit.py`, `fundamentals.py`), `src/vela/engine/score.py`.
+
+**Kapsam dışı:** Bankalar için ayrı bir nakit ölçüsü.
+
+## [x] G-1244: Arayüz avı 3. turun küçükleri
+
+**Hedef:** Temettü verimi, saatlik mumlar, TCMB tarihleri ve birimler doğru görünsün.
+
+**Bitme şartı (test):** `tests/test_eski_mum_faktor.py` (G-1244 bölümü), `tests/tarayici/test_finansallar.py`
+- Kaynağın temettü verimi güvenilmezse (Londra, 0) son 12 ayın temettüsü / son kapanış yazılır.
+- Saatlik mumlar günlüklerle aynı temettü düzeltmesindedir; günün aralığının %2'den fazla dışına taşan fitil kırpılır.
+- TCMB akışında Türkçe ay adları okunur, boş kalmış tarih doldurulur; saati bilinmeyen başlık "≈" ile gösterilir.
+- Yahoo'da FAVÖK satırı yoksa normalleştirilmiş FAVÖK kullanılır.
+
+**Dokunulacak dosyalar:** `src/vela/data/` (`corporate_actions.py`, `fundamentals.py`, `intraday.py`, `news.py`), `src/vela/web/` (`app.py`, `news_api.py`), `static/js/`, `static/index.html`, `static/i18n/`.
+
+**Kapsam dışı:** Hisse başı kârın bedelsize göre düzeltilmesi; FCA bağlantıları (kullanım şartı ana sayfaya izin veriyor); alarmın yerel saatli `created_at` alanı (kuruluş günü yerel güne göre kullanılıyor).
+
+## [x] G-1087: Mum temizliği temiz tabloda boşuna kopya çıkarmasın (7. hız turu, 7. parça)
+
+**Hedef:** Liste okuyan istekler (puan sıralaması, faktör testi, puan geçmiş testi) ve her grafik / gösterge isteği aynı mumları daha kısa sürede alsın. Ölçüm (BIST30 listesi, 90 hisse, 25 yıl): `clean_candles` her sembolde tabloyu etiketle seçiyor, sonra tekrar süzgeci, sıralama, sonsuz değer değiştirme, boş satır atma ve hacim yazma adımlarının hepsini koşulsuz çalıştırıyordu (çağrı başına 2,6 ms); depodaki tablo ise neredeyse her zaman zaten temiz. Her adım sadece gerekince çalışır, sütunlar konumla seçilir: 0,6 ms.
+
+**Bitme şartı (test):** `tests/test_hiz_g1087.py`
+- Sonuç eski koşulsuz yolla son basamağa kadar aynı (değerler, sütun sırası, tipler, indeksin saat dilimi / birimi / adı / sıklığı, tablo notları): 29 tablo türü (temiz, oransız, sütun sırası farklı, tam sayı / küçük ondalık / nesne tipli, saat dilimli, metin indeksli, tekrarlı, sırasız, sıralı ama tekrarlı, boş ve sonsuz fiyat / oran / hacim, tek satır, boş tablo …) ve 80 rastgele kirli tablo; verilen tablo değişmez.
+- Sonuç verilen tablodan ve aynı tablonun öbür temizliğinden bağımsız (birine yazmak ötekini değiştirmez).
+- Uygulamada oluşmayan 12 tablo (aynı adlı iki sütun, iki katlı sütun adları, eksik fiyat / hacim, metin fiyat, tarih olmayan indeks …) eski yolla aynı sonucu ya da aynı tür hatayı verir.
+- Temiz tabloda altı pahalı adımın hiçbiri çalışmaz (0; önce 6); kirli tabloda yalnız gereken adımlar çalışır; Python işi eski yolun üçte birinden az (ölçüm: altıda biri).
+- Düzeltmeler eskisi gibi: aynı günün sonuncusu kalır ve günler sıralanır; boş ya da sonsuz fiyatlı satır atılır, sonsuz oran boş olur; boş ya da sonsuz hacim 0 olur; sadece mum ve oran sütunları sabit sırada kalır, hacim yoksa hata.
+- Uygulama üzerinden: günlük ve haftalık mum cevapları ile puan sıralaması eski yolla aynı.
+- Hazır göstergelerin hepsi (125) temizlenmiş tabloda eski yolun tablosundakiyle aynı çıktıyı verir (temiz, oransız tabloda sonuç bellekte tek parçadır; tablonun bütün sayı dizisi salt okunur görünümdür, sütun dizileri eskiden de öyleydi).
+
+**Dokunulacak dosyalar:** `src/vela/web/candles.py` (`clean_candles`), `tests/test_hiz_g1087.py`, `BACKLOG_ARSIV.md`, `ILERLEME.md`.
+
+**Kapsam dışı:** Temizlik kuralının kendisi (hangi satırın atıldığı, hangi değerin dolduğu değişmez); depodaki dosyanın temizliği (`data.quality`); temizlenmiş tablonun istekler arasında saklanması; mumların JSON'a çevrilmesi.
+
+## [x] G-1088: Puan geçmiş testinde hissenin ölçüleri günlere tek seferde hizalansın (7. hız turu, 8. parça)
+
+**Hedef:** Puan geçmiş testi (`puan_toplam`, `puan_temel`, `puan_teknik`) aynı sonucu daha kısa sürede versin. Ölçüm (BIST30 listesi, 90 hisse, 167 sıralama günü): `measures_on` her hisse için dokuz ölçü sütununu günlere ayrı ayrı hizalıyor, momentumu bütün günler için hesaplıyordu (hisse başına 2,5 ms; isteğin 1,8 sn'sinin 0,28 sn'si). Günler tabloya bir kez hizalanır, ölçüler o satırlardan okunur: 0,8 ms.
+
+**Bitme şartı (test):** `tests/test_hiz_g1088.py`
+- Sonuç eski yolla son basamağa kadar aynı (değerler, sütunlar ve sırası, tipler, gün indeksi): 21 durum (dolu / eksik / hiç oran sütunu, arada ve sonda boş kapanış, kısa geçmiş, tam bir yıllık geçmiş, tek satır, boş tablo, boş gün listesi, tablodan önceki ve sonraki günler, her gün, tam sayı ve nesne tipli oran …) ve 60 rastgele tablo; verilen tablo değişmez; başka ön ekle de aynı.
+- Sonuç tabloyla bellek paylaşmaz.
+- Günlere hizalama hisse başına en çok iki kez yapılır (önce ölçü sayısı + 2).
+- Sonraki günlere bakılmaz: bir günden sonraki fiyat ve oranlar değişince o güne kadarki satırlar değişmez; işlem olmayan gün son işlem gününün değerini alır, tablodan önceki günler boştur.
+- Uygulamada oluşmayan 10 tablo (sırasız, tekrarlı günlü, kapanışsız, metin oranlı, saat dilimli günler …) eski yolla aynı sonucu ya da aynı tür hatayı verir.
+- Uygulama üzerinden: üç puanın geçmiş testi cevabı eski yolla aynı.
+
+**Dokunulacak dosyalar:** `src/vela/engine/score.py` (`measures_on`, `_rows_on`), `tests/test_hiz_g1088.py`, `BACKLOG_ARSIV.md`, `ILERLEME.md`.
+
+**Kapsam dışı:** Puan kuralı ve ölçülerin tanımı (momentum 12-1, ağırlıklar değişmez); `score_history` (G-1083); liste okuma (G-1084, G-1087); ölçülerin istekler arasında saklanması.

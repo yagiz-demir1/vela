@@ -20,7 +20,7 @@ from vela.data.history import DEFAULT_START_NOTE, default_test_start
 from vela.engine.backtest import run_backtest
 from vela.engine.layers import active_days
 from vela.engine.sessions import TIMINGS, daily_result, day_trades, held_days, spread_cash
-from vela.indicators.coverage import late_notes
+from vela.indicators.coverage import flat_notes, late_notes
 from vela.metrics import equity_metrics, finite_or_none, hit_rate, sharpe, trade_count
 from vela.metrics.trades import best_trades_report
 from vela.research.layered import LayeredBook
@@ -318,6 +318,7 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
             raise HTTPException(400, str(exc)) from None
         positions = result["positions"].loc[prices.index]
         notes += late_notes(result.get("late_series"), prices.index[0])  # G-1161
+        notes += flat_notes({body.symbol: prices_all.loc[:prices.index[-1]]}, prices.index[0])  # G-1240
         if window_note:
             notes.insert(0, window_note)
         if range_note:
