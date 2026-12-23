@@ -4,7 +4,8 @@
 - `POST /api/alarms`: yeni alarm (`fiyat`: op + level; `kosul`: formula; `strateji`: kayıtlı strateji dosyası).
 - `POST /api/alarms/{id}/active` `{"active": bool}`, `DELETE /api/alarms/{id}`.
 - `POST /api/alarms/check`: açık alarmların sembollerinin günlük verisi okunur, yeni tetiklenen günler olay olur.
-  Ekran sayfa açıkken birkaç dakikada bir çağırır. Veri gün sonu (Yahoo, gecikmeli): alarm kapanışa göredir.
+  Ekran sayfa açıkken birkaç dakikada bir çağırır. Veri gün sonu (Yahoo, gecikmeli): alarm kapanışa göredir;
+  piyasa kapanmadan o günün fiyatına bakılmaz (G-1066).
 - `GET /api/alarms/events`, `POST /api/alarms/events/seen`.
 Değiştiren istekler sadece kendi sayfamızdan (`check_own_page`). Alarmlar bu bilgisayarda kalır
 (`veri/alarmlar.json`; depo herkese açık olduğu için .gitignore'da).
@@ -17,6 +18,7 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from vela.data.loader import unfinished_days
 from vela.web.candles import known_symbol
 from vela.strategies.sandbox import companion_options, run_strategy_code
 from vela.ui import alarms, saved_strategies
@@ -41,6 +43,12 @@ class Active(BaseModel):
 
 def _with_text(alarm: dict) -> dict:
     return {**alarm, "text": alarms.describe(alarm)}
+
+
+def _finished(prices: pd.DataFrame) -> pd.DataFrame:
+    """Kapanışı kesinleşmiş günler (G-1066): gün ortası fiyatı alarm çaldırmaz, o gün kontrol edilmiş de sayılmaz."""
+    waiting = unfinished_days(prices)
+    return prices[prices.index < min(waiting)] if waiting else prices
 
 
 def register_alarm_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame],
@@ -85,7 +93,7 @@ def register_alarm_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                 need = fundamentals_pit.mentions(alarm.get("formula"), code)
                 if (symbol, need) not in frames:
                     frames[(symbol, need)] = fundamentals_pit.run_with(need, read_daily, symbol)
-                prices = frames[(symbol, need)]
+                prices = _finished(frames[(symbol, need)])
                 if prices.empty:
                     raise ValueError("veri yok")
                 positions = None
