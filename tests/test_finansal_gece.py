@@ -100,13 +100,21 @@ def test_time_limit_stops_and_new_symbols_go_first(tmp_path):
     assert len(summary["done"]) == 1 and len(summary["left"]) == 2
 
 
-def test_symbol_removed_from_list_leaves_file_and_only_bist_stocks_are_taken(tmp_path):
+def test_symbol_removed_from_list_leaves_file_and_only_bist_stocks_are_taken(tmp_path, monkeypatch):
     path, calls = tmp_path / gece.FILE, []
     gece.run(path, ["THYAO.IS", "ASELS.IS"], source=fake_source(calls), now=NOW)
     gece.run(path, ["THYAO.IS"], source=fake_source(calls), now=NOW)
     assert list(gece.read(path)["symbols"]) == ["THYAO.IS"]
-    table = pd.DataFrame({"symbol": ["THYAO.IS", "XU100.IS", "AAPL"], "asset_class": ["hisse", "endeks", "hisse"]})
+    table = pd.DataFrame({"symbol": ["THYAO.IS", "XU100.IS", "AAPL"], "asset_class": ["hisse", "endeks", "hisse"],
+                          "indices": [["BIST100"], [], ["SP500"]]})
     assert gece.bist_stocks(table) == ["THYAO.IS"]
+    former = table.assign(indices=[[], [], []])
+    assert gece.bist_stocks(former) == []  # G-995: endeksten çıkmış hisse gece işini uzatmaz
+    assert gece.bist_stocks(former, stored=["THYAO.IS"]) == ["THYAO.IS"]  # birikmiş kaydı silinmez, yenilenir
+    from vela.data import symbols
+
+    monkeypatch.setattr(symbols, "DELISTED_BIST", frozenset({"THYAO.IS"}))
+    assert gece.bist_stocks(table, stored=["THYAO.IS"]) == []  # G-995: borsadan çıkmış hissenin yeni bilançosu yok
 
 
 def test_broken_file_reads_as_empty(tmp_path):

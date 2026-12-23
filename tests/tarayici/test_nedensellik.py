@@ -973,7 +973,7 @@ def test_both_directions_search_shows_rate_hikes_and_cuts_separately(app):
     app.page.evaluate("() => { const s = document.querySelector('#nd-ara-neden'); s.value = 'faiz:TRY'; s.dispatchEvent(new Event('change')); }")
     app.page.select_option("#nd-ara-yon", "both")
     app.page.click("#nd-ara")
-    app.page.wait_for_selector("#nd-ara-sonuc h4 >> nth=1")
+    app.page.wait_for_selector("#nd-ara-sonuc h4 >> nth=1", timeout=60_000)  # iki yönün gerçek hesabı; yüklü makinede > 10 sn
     headings = app.page.eval_on_selector_all("#nd-ara-sonuc h4", "(nodes) => nodes.map((n) => n.textContent)")
     assert headings == ["artırım", "indirim"]
     assert app.page.locator("#nd-ara-sonuc table").count() == 2

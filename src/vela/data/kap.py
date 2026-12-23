@@ -45,8 +45,10 @@ def default_post(url: str, body: dict) -> bytes:
 
 
 def bist_tickers(symbols: pd.DataFrame) -> list[str]:
-    """İzlenen BIST hisseleri, ".IS" olmadan (KAP kodu)."""
+    """İzlenen BIST hisseleri, ".IS" olmadan (KAP kodu). Endekslerden çıkmış hisseler (G-995) haber akışına girmez."""
     rows = symbols[(symbols["exchange"] == "BIST") & (symbols["asset_class"] == "hisse")]
+    if "indices" in rows:
+        rows = rows[rows["indices"].map(len) > 0]
     return [s[:-3] if s.endswith(".IS") else s for s in dict.fromkeys(rows["symbol"])]
 
 

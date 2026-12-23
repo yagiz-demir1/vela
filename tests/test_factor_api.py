@@ -121,14 +121,15 @@ def test_lower_is_better_flips_the_selection(make):
 
 def test_index_list_uses_point_in_time_membership(make, tmp_path, monkeypatch):
     events = tmp_path / "uyelik.csv"
-    events.write_text("date,index,symbol,change\n2021-06-01,BIST30,GARAN.IS,cikis\n", encoding="utf-8")
+    events.write_text("date,index,symbol,change\n2021-06-01,BIST30,GARAN.IS,cikis\n"
+                      "2021-06-01,BIST30,YOKTU.IS,cikis\n", encoding="utf-8")  # fiyatı olmayan eski üye
     monkeypatch.setenv("VELA_UYELIK_DOSYASI", str(events))
     client, _ = make({"BIST30": ["AKBNK.IS", "ISCTR.IS", "YKBNK.IS"]})
     body = post(client, universe="BIST30").json()
     assert body["symbols"] == 4  # eski üye GARAN.IS de sıralamaya girer (üye olduğu günlerde)
     assert body["latest"]["best"] == ["AKBNK.IS"]  # GARAN 2021'de çıktı: sonra seçilmez
     assert body["history"][0]["best"] == ["GARAN.IS"]
-    assert body["survivorship"] and "BIST30" in body["survivorship"]
+    assert "BIST30" in body["survivorship"] and "YOKTU.IS" in body["survivorship"]
 
 
 def test_errors_unknown_ratio_empty_list_and_not_enough_data(make):

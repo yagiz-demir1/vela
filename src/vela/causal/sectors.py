@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import pandas as pd
 
+from vela.data.symbols import former_bist
+
 PREFIX = "close:sektor:"
 MIN_MEMBERS = 2
 
@@ -43,10 +45,13 @@ def sector_returns(panel: pd.DataFrame, members: list[str]) -> pd.Series:
 
 def add_sector_series(panel: pd.DataFrame, symbols: pd.DataFrame, min_members: int = MIN_MEMBERS) -> pd.DataFrame:
     """Tabloya sektör sütunlarını ekler (kopya döner); mevcut sütunlar aynen kalır."""
-    groups = sector_members(symbols, min_members)
-    added = {}
     if panel.empty:
         return panel.copy()
+    # Endeksten çıkmış BIST hisseleri katalogda durur ama tabloya bilerek konmaz (G-995, `symbols.former_bist`);
+    # sayılırlarsa tek hisseli sektörler eşiği geçerdi.
+    absent = former_bist(symbols) - {c.removeprefix("close:") for c in panel.columns}
+    groups = sector_members(symbols[~symbols["symbol"].isin(absent)], min_members)
+    added = {}
     for name, members in groups.items():
         rets = sector_returns(panel, members)
         level = 100 * (1 + rets.fillna(0)).cumprod()
