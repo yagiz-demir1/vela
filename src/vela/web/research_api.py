@@ -37,7 +37,7 @@ from vela.research.gemini import GeminiProposer, QuotaExhausted
 from vela.research.keys import key_file, load_keys
 from vela.research.own_code import OwnCodeProposer, checked_code
 from vela.research.param_grid import ParamGridProposer, code_params, describe, grid_codes, oner_adim
-from vela.research.param_map import mark_few_trades, param_map
+from vela.research.param_map import average_settings, mark_few_trades, param_map
 from vela.research.template_scan import TemplateProposer
 from vela.research.session import BATCH, final_test, run_session, session_summary
 from vela.research.evaluate import evaluate_candidate, weekly_points
@@ -399,6 +399,7 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
                 candidate["code_params"] = code_params(candidate["code"])
             mark_few_trades(summary["candidates"])  # G-844: işlemsiz kombinasyon en iyi sayılmaz
             summary["param_map"] = param_map(summary["candidates"])  # G-844: sağlamlık haritası (eski Tarama sekmesi)
+            summary["param_average"] = average_settings(summary["candidates"])  # G-1011
         return summary
 
     @app.post("/api/research/{session_id}/stop")

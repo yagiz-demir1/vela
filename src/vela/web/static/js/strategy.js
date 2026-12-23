@@ -4,6 +4,7 @@
 // G-103: Kaydet ve "Kayıtlı stratejilerim" sekmesi (aç, sil).
 // G-108: "Toplu test" sekmesi ayrı modülde (strategy-batch.js); buradan sadece bağlanır.
 
+import { BEST_TRADES_LABEL, bestTradesNote } from './best-trades.js';
 import { createChart, LineSeries } from '../vendor/lightweight-charts.standalone.production.mjs';
 import {
   postStrategyTest, fetchStrategyPeriods, fetchSavedStrategies, fetchSavedStrategy, saveStrategy, deleteSavedStrategy,
@@ -334,6 +335,9 @@ function renderNotes(result) {
     notes.append(note('Deflated Sharpe hesaplanmadı: geçmişte bu dönemde en az iki kayıtlı test gerekir.'));
   }
 
+  const best = bestTradesNote(result.without_best, result.metrics.total_return, result.benchmark.total_return); // G-1012
+  if (best) notes.append(note(best.text, best.warning ? 'uyari-kutusu' : 'not'));
+
   // 07.12: piyasa rejimine göre tek satırlık özet (ayrıntı Sonuç sekmesindeki tabloda).
   const regimeParts = (result.regimes?.rows ?? []).filter((row) => row.days > 0)
     .map((row) => `${row.name.toLocaleLowerCase('tr-TR')} ${percent(row.strategy_return, true)} (al-tut ${percent(row.benchmark_return, true)})`);
@@ -384,6 +388,10 @@ function renderMetricsTable(result) {
     row.append(element('td', '', label), element('td', '', format(result.metrics[key])), element('td', '', benchmark));
     body.append(row);
   }
+  const row = element('tr'); // G-1012
+  row.append(element('td', '', BEST_TRADES_LABEL), element('td', '', percent(result.without_best?.total_return, true)),
+    element('td', '', '–'));
+  body.append(row);
   table.replaceChildren(head, body);
 }
 

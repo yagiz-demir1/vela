@@ -244,3 +244,22 @@ def test_summary_has_buy_and_hold_return_for_the_same_days():
     expected = CLOSE[INDEX.get_loc(days[-1])] / CLOSE[INDEX.get_loc(days[0])] - 1.0
     assert item["bench_return"] == pytest.approx(expected)
     assert paper.summary(track(symbols=("SPY",)))["bench_return"] is None  # kayıt yokken
+
+
+def test_api_list_tells_how_long_a_record_must_be(client):
+    """G-1010: gereken süre, birlikte izlenen açık takiplerin sayısına göre."""
+    from vela.forward.scorecard import evidence
+
+    assert client.get("/api/paper").json()["evidence"] == evidence(1)
+    file = saved_strategies.list_strategies()[0]["file"]
+    first = client.post("/api/paper", json={"strategy": file, "symbol": "AAPL"}, headers=OWN).json()
+    client.post("/api/paper", json={"strategy": file, "symbol": "MSFT"}, headers=OWN)
+    assert client.get("/api/paper").json()["evidence"] == evidence(2)
+    client.post(f"/api/paper/{first['id']}/active", json={"active": False}, headers=OWN)
+    assert client.get("/api/paper").json()["evidence"] == evidence(1)
+    # Günü kaydedilmiş takip durdurulsa da denenmiş sayılır: kötüleri durdurmak kalanı kanıta yaklaştırmaz
+    client.post(f"/api/paper/{first['id']}/active", json={"active": True}, headers=OWN)
+    client.clock["now"] = utc("2026-12-01 23:00")
+    client.post("/api/paper/check", headers=OWN)
+    client.post(f"/api/paper/{first['id']}/active", json={"active": False}, headers=OWN)
+    assert client.get("/api/paper").json()["evidence"] == evidence(2)
