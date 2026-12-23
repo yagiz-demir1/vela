@@ -613,3 +613,21 @@ def test_workflow_keeps_the_counter_and_turns_red_last():
     text = (HERE.parent / "workflows" / "endeks-guncelle.yml").read_text(encoding="utf-8")
     assert "actions/cache/restore@" in text and "actions/cache/save@" in text and "--durum" in text
     assert text.index("name: Öneri aç") < text.index("dogrulanamadi.txt")  # kırmızı, öneriyi engellemez
+
+
+def test_failed_second_attempt_keeps_the_first_reading(repo):
+    class Limited(FakeWeb):
+        def __call__(self, url):
+            if url == eg.URLS["stockanalysis_ndx"] and url in self.asked:
+                raise OSError("429")
+            return super().__call__(url)
+
+    result = eg.update(repo, Limited(without_nasdaq()), TODAY)
+    assert result.ok and result.sources["NASDAQ100"] == "stockanalysis.com" and result.unverified == ["NASDAQ100"]
+
+
+def test_entry_to_bist30_also_protects_the_bist100_tag():
+    """BIST 30'a giren pay BIST 100 etiketini de alır, ama yalnız BIST 30 girişi yazılır."""
+    text = eg.EVENT_HEADER + "2026-12-10,BIST30,YENI.IS,giris\n2026-12-10,BIST30,ESKI.IS,cikis\n"
+    assert eg.recent_events(text, "BIST100", TODAY) == {"YENI.IS": "giris"}
+    assert eg.recent_events(text, "BIST30", TODAY) == {"YENI.IS": "giris", "ESKI.IS": "cikis"}

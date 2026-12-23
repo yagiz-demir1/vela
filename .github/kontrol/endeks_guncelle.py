@@ -994,7 +994,10 @@ RECENT_DAYS = 30  # yedek kaynağın listesi en çok bu kadar gecikmiş sayılı
 def recent_events(text: str, tag: str, today: str) -> dict[str, str]:
     """Listenin son `RECENT_DAYS` günde kaydedilmiş değişiklikleri: sembol → son değişiklik ("giris" / "cikis")."""
     since = (date.fromisoformat(today) - timedelta(days=RECENT_DAYS)).isoformat()
-    lines = sorted((r for r in csv.DictReader(io.StringIO(text)) if r["index"] == tag and r["date"] >= since),
+    # BIST 30'a giren pay BIST 100 etiketini de alır; kayıtta yalnız BIST 30 girişi vardır.
+    wider = {t for t, spec in INDEXES.items() if t != tag and tag in spec.row["indices"].split(";")}
+    lines = sorted((r for r in csv.DictReader(io.StringIO(text)) if r["date"] >= since
+                    and (r["index"] == tag or r["index"] in wider and r["change"] == "giris")),
                    key=lambda r: r["date"])
     return {r["symbol"]: r["change"] for r in lines}
 
@@ -1148,7 +1151,11 @@ def update(root: Path, fetch: Callable[[str], str], today: str) -> Result:
         rows = _read_rows(csv_path)
         readings = {tag: read_index(tag, fetch) for tag in INDEXES}
         for tag in [t for t, reading in readings.items() if reading.fallback]:
-            readings[tag] = read_index(tag, fetch)  # arada dakikalar geçti: geçici zaman aşımı düzelmiş olabilir
+            try:  # arada dakikalar geçti: geçici zaman aşımı düzelmiş olabilir
+                again = read_index(tag, fetch)
+            except SourceError:
+                continue  # yedek de bu kez cevap vermedi: ilk okuma geçerli
+            readings[tag] = again if not again.fallback else readings[tag]
         unverified = [tag for tag, reading in readings.items() if reading.fallback]
         old_events = events_path.read_text(encoding="utf-8") if events_path.is_file() else ""
         changes = [apply_changes(rows, tag, reading, fetch,
