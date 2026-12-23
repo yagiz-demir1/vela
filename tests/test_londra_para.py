@@ -24,7 +24,7 @@ def fx(symbol):
 def test_price_currency_is_the_one_the_stock_trades_in(symbol, currency):
     assert get_symbol(symbol)["currency"] == symbol_currency(symbol) == currency_of(symbol) == currency
     assert chart_currency.price_scale(get_symbol(symbol)) == 1.0
-    assert price_scale(symbol, None, currency) == 1.0  # bilanço da aynı para biriminde: oranlar hesaplanır
+    assert price_scale(symbol, None, currency) == price_scale(symbol, {"financial": currency}, None) == 1.0  # bilanço da aynı para biriminde: oranlar hesaplanır
 
 
 def test_chart_shows_the_dollar_price_as_it_is():
