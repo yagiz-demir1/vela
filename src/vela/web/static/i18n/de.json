@@ -3645,6 +3645,24 @@
     "Yapı malzemeleri": "Baustoffe",
     "bilinmiyor": "unbekannt",
     "milyar": "Mrd.",
+    "Gizle": "Ausblenden",
+    "Ayrıntı": "Details",
+    "Canlı kaydı aynı günlerin geçmiş testiyle karşılaştırır": "Vergleicht die Live-Aufzeichnung mit dem Backtest derselben Tage",
+    "Geçmiş testle karşılaştırılıyor…": "Vergleich mit dem Backtest…",
+    "Canlı kayıt": "Live-Aufzeichnung",
+    "Geçmiş test, aynı günler": "Backtest, gleiche Tage",
+    "Geçmiş test": "Backtest",
+    "Uyuşmayan günler": "Abweichende Tage",
+    "Uyuşmayan gün: kayıt anındaki sinyal ile bugünkü veriyle hesaplanan sinyal farklı. Strateji geleceğe bakıyor ya da veri sonradan düzeltilmiş olabilir; geçmiş test sonucuna güvenme.": "Abweichender Tag: Das Signal bei der Aufzeichnung unterscheidet sich von dem mit heutigen Daten berechneten Signal. Die Strategie blickt möglicherweise in die Zukunft oder die Daten wurden nachträglich korrigiert; dem Backtest-Ergebnis nicht vertrauen.",
+    "Karşılaştırılan bütün günlerde canlı sinyal geçmiş testle aynı. Bu, testin geleceğe bakmadığını destekler; stratejinin kazandıracağını göstermez.": "An allen verglichenen Tagen stimmt das Live-Signal mit dem Backtest überein. Das spricht dafür, dass der Test nicht in die Zukunft blickt; es zeigt nicht, dass die Strategie Gewinn bringt.",
+    "Karşılaştırılamayan semboller:": "Nicht vergleichbare Symbole:",
+    "Canlı pozisyon": "Live-Position",
+    "Testteki pozisyon": "Position im Test",
+    "Sanal işlemler": "Virtuelle Trades",
+    "Önceki pozisyon": "Vorherige Position",
+    "Yeni pozisyon": "Neue Position",
+    "Fiyat": "Preis",
+    "Uyuşmayan / karşılaştırılan; her sembolün her günü ayrı sayılır": "Abweichend / verglichen; jeder Tag jedes Symbols zählt einzeln",
     "Grafik ekranı": "Chart-Ansicht",
     "Strateji paneli": "Strategie-Bereich",
     "Grafik ve izleme listeleri": "Chart und Beobachtungslisten",
@@ -4639,6 +4657,7 @@
     "Isı haritası yüklenemedi: {}": "Heatmap konnte nicht geladen werden: {1}",
     "{n} yükselen": "{1} im Plus",
     "{n} düşen": "{1} im Minus",
-    "{n} hissenin verisi alınamadı": "keine Daten für {1} Aktien"
+    "{n} hissenin verisi alınamadı": "keine Daten für {1} Aktien",
+    "Tabloların her birinde ilk {} satır gösterilir.": "Jede Tabelle zeigt die ersten {1} Zeilen."
   }
 }
