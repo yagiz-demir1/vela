@@ -2,7 +2,7 @@
 
 `GET /api/heatmap?symbols=A,B,C`: her hissenin son kapanışı, dönem değişimleri (1g, 1h, 1a, 3a, ybb, 1y) ve piyasa değeri.
 Fiyat grafiğin deposundan (gecikmeli günlük; eskiyse indirilir). Pay sayısı gece hazırlanmış ya da önbellekteki kayıttan:
-harita için şirket başına finansal tablo indirilmez. Veri paketi ilk kez iniyorsa beklenir (`pack_sync.wait_first`). Verisi alınamayan hisse `error` ile döner; diğerleri etkilenmez.
+harita için şirket başına finansal tablo indirilmez. Verisi alınamayan hisse `error` ile döner; diğerleri etkilenmez.
 """
 
 import threading
@@ -12,7 +12,6 @@ from typing import Callable
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query
 
-from vela.data import pack_sync
 from vela.data.heatmap import heat_row
 from vela.data.store import read_prices
 from vela.data.symbols import get_symbol
@@ -71,6 +70,5 @@ def register_heatmap_routes(app: FastAPI, *, store_root, refresh_daily: Callable
             raise HTTPException(422, "En az bir sembol gerekli.")
         if len(wanted) > MAX_SYMBOLS:
             raise HTTPException(422, f"Bir istekte en fazla {MAX_SYMBOLS} sembol sorulabilir.")
-        pack_sync.wait_first()  # G-1273: hazır veri iniyorsa hisseler tek tek Yahoo'dan istenmez
         prefetch([symbol for symbol in wanted if remembered(symbol) is None])
         return [remembered(symbol) or fresh(symbol) for symbol in wanted]

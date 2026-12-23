@@ -37,6 +37,7 @@ OLD_APP_NAME = "Vela"  # 12.12'ye kadarki ad (G-414)
 OLD_SUFFIX = ".eski.exe"
 NEW_SUFFIX = ".yeni.exe"
 INSTALLED_NOTE = "kurulu_surum.json"  # kurulu programın derlenme anı ve boyutu (kurulu program her açılışta yazar)
+LEFT_PREFIX = "adiutorius-silinecek-"  # silinmeye başlanan geçici klasör; yarıda kalırsa sonraki açılış bununla tanır
 LEFT_AFTER_SECONDS = 24 * 3600  # bundan yeni geçici klasör, o an açılan ya da kapanan bir kopyanın olabilir
 MIGRATED_MARK = ".eski_kurulumdan_tasindi"
 SOURCE_POINTER = "kaynak_klasoru.txt"  # eski kaynak kurulumun başlatıcısı kendi klasörünü buraya yazardı (G-672'de silindi)
@@ -180,6 +181,8 @@ def remove_left_folders(bundle: Path | None) -> int:
     if bundle is None:
         return 0
     removed = 0
+    for folder in bundle.parent.glob(LEFT_PREFIX + "*"):
+        shutil.rmtree(folder, ignore_errors=True)
     for folder in bundle.parent.glob("_MEI*"):
         try:
             if (folder == bundle or time.time() - folder.stat().st_mtime < LEFT_AFTER_SECONDS
@@ -187,10 +190,11 @@ def remove_left_folders(bundle: Path | None) -> int:
                 continue
             for library in folder.glob("python3[0-9]*.dll"):
                 library.unlink()
+            left = folder.rename(folder.with_name(LEFT_PREFIX + folder.name))
         except OSError:
             continue
-        shutil.rmtree(folder, ignore_errors=True)
-        removed += not folder.exists()
+        shutil.rmtree(left, ignore_errors=True)
+        removed += 1
     return removed
 
 

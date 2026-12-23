@@ -277,26 +277,37 @@ const NO_ACCESS = {
   onay: 'Haritanın çoğu eksik kalabilir: hazır fiyatlar ve piyasa değerleri hesabın onaylanınca iner (kod: Ayarlar → Hesap).',
 };
 
-function showAccess() {
-  fetchDataRefresh().then(({ paket }) => {
-    const reason = paket?.onay ? 'onay' : paket && !paket.anahtar ? 'giris' : null;
-    const note = $('isi-erisim');
-    note.hidden = !reason;
-    note.replaceChildren(...(reason ? [element('span', '', NO_ACCESS[reason])] : []),
-      ...(reason === 'giris' ? [' ', signInButton(load)] : []));
-  }).catch(() => {}); // durum okunamadı: harita yine çizilir
+function showAccess(pack) {
+  const reason = pack?.onay ? 'onay' : pack && !pack.anahtar ? 'giris' : null;
+  const note = $('isi-erisim');
+  note.hidden = !reason;
+  note.replaceChildren(...(reason ? [element('span', '', NO_ACCESS[reason])] : []),
+    ...(reason === 'giris' ? [' ', signInButton(load)] : []));
+}
+
+/** Hazır veri ilk kez iniyorsa bitene kadar bekler: beklenmezse her hisse tek tek Yahoo'dan istenirdi. */
+async function dataReady(current) {
+  while (current === request && currentPage() === 'isi-haritasi') {
+    const pack = await fetchDataRefresh().then((state) => state.paket).catch(() => null); // okunamadı: harita yine çizilir
+    if (current !== request) return false;
+    showAccess(pack);
+    if (typeof pack?.ilk_inis !== 'number') return true;
+    setBoxStatus('isi-ozet', `Hazır veri ilk kez iniyor: ${Math.round(pack.ilk_inis / 1e6)} MB indi. Bitince harita kendiliğinden dolar.`, 'calisiyor');
+    await new Promise((resolve) => { setTimeout(resolve, 2000); });
+  }
+  return false;
 }
 
 /** Seçili endeksin fiyatlarını parça parça ister; seçim değişince eski istek bırakılır. */
 async function load() {
   const current = ++request;
-  showAccess();
   try {
     tree ??= await fetchExplorer();
     if (current !== request) return;
     rows = new Map();
     const symbols = currentIndex().members.map((company) => company.symbol);
     render();
+    if (!await dataReady(current)) return;
     for (let start = 0; start < symbols.length; start += CHUNK) {
       const wanted = symbols.slice(start, start + CHUNK);
       // Gelmeyen parça ötekileri durdurmaz: hisseleri "verisi alınamadı" sayılır, Yenile yeniden ister.

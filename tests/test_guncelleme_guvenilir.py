@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from vela.data import news_sync, pack, pack_sync
+from vela.data import pack, pack_sync
 from vela.web import masaustu, version
 from vela.web import masaustu_guncelle as mg
 from vela.web.app import create_app
@@ -65,7 +65,7 @@ def packaged(tmp_path, monkeypatch):
     (bundle / "surum.json").write_text(json.dumps({"sha": "1111111", "tag": "v1", "date": "2026-12-20",
                                                    "built_at": "2026-12-20T09:00:00+00:00"}), encoding="utf-8")
     monkeypatch.setattr(version, "bundle_root", lambda: bundle)
-    monkeypatch.setattr(version, "update_problem", None)
+    monkeypatch.chdir(tmp_path)  # program veri klasöründe çalışır (`prepare_environment`)
     return bundle
 
 
@@ -82,6 +82,10 @@ def test_failed_update_is_explained_in_the_program(tmp_path, monkeypatch, packag
     assert result == "hazir" and exe.read_bytes() == b"eski"
     answer = version.update_status(only_note)
     assert answer["durum"] == "yeni" and "Erişim engellendi" in answer["neden"]
+    # Daha yeni bir sürüm çıktıysa eski neden gösterilmez: o henüz denenmedi.
+    newer = version.update_status(lambda url: {**NOTE, "tag": "v2026.12.25-3333333", "tag_name": None} if url == mg.VERSION_URL
+                                  else only_note(url))
+    assert newer == {"durum": "yeni", "surum": "v2026.12.25-3333333"}
 
 
 def test_download_shows_how_far_it_is(tmp_path):
@@ -130,6 +134,35 @@ def test_new_program_does_not_show_the_page_of_an_older_running_copy():
     assert masaustu.serves_older({}, own) is False  # cevap okunamadı: eski davranış
 
 
+def test_older_running_copy_is_not_joined(tmp_path, monkeypatch):
+    app = create_app(store_root=tmp_path / "depo")
+    port = next(p for p in range(8500, 8600) if masaustu.is_free(p))
+    import uvicorn
+
+    server = uvicorn.Server(uvicorn.Config(app, host=masaustu.HOST, port=port, log_level="warning"))
+    thread = threading.Thread(target=server.run, daemon=True)
+    monkeypatch.setattr("vela.web.app.installed_version", lambda: {"sha": "1111111", "date": None, "source": "exe"})
+    thread.start()
+    assert masaustu.wait_until_up(f"http://{masaustu.HOST}:{port}/api/symbols", timeout=30)
+    older: list[int] = []
+    own = {"sha": "2222222", "built_at": "2026-12-23T09:00:00+00:00", "source": "exe"}
+    assert masaustu.can_join(port, own, older) is False and older == [port]
+    assert masaustu.can_join(port, None, older) is True  # kaynak koddan çalışan eskisi gibi bağlanır
+    server.should_exit = True
+    thread.join(15)
+    assert masaustu.can_join(port, own, []) is False
+
+
+def test_new_program_waits_until_the_older_copy_is_closed():
+    said, answers = [], iter([False, False, True])
+    masaustu.wait_for_older([8000], said.append, gone=lambda port: next(answers), wait=lambda seconds: None)
+    assert len(said) == 2 and "eski sürümü hâlâ açık" in said[0]
+    said.clear()
+    masaustu.wait_for_older([8000], said.append, gone=lambda port: False, wait=lambda seconds: None, seconds=5)
+    assert len(said) == 5  # kapanmayan kopya programı sonsuza dek durdurmaz
+    masaustu.wait_for_older([], pytest.fail)
+
+
 def test_version_answer_tells_when_it_was_built(tmp_path, packaged):
     answer = TestClient(create_app(store_root=tmp_path / "depo")).get("/api/surum").json()
     assert answer["built_at"] == "2026-12-20T09:00:00+00:00"
@@ -171,11 +204,14 @@ def test_folders_left_by_killed_copies_are_removed(tmp_path, monkeypatch):
     fresh = unpacked(tmp_path, "_MEI3", 0)  # şu an kapanan ya da açılan kopya olabilir
     foreign = unpacked(tmp_path, "_MEI4", 3, ours=False)  # başka bir programın klasörü
     running = unpacked(tmp_path, "_MEI5", 3)
+    half = tmp_path / (mg.LEFT_PREFIX + "_MEI6")  # silme yarıda kalmış: işaret dosyaları gitmiş
+    half.mkdir()
+    (half / "kalan.bin").write_bytes(b"x")
     real = Path.unlink
     monkeypatch.setattr(Path, "unlink", lambda self, missing_ok=False: (_ for _ in ()).throw(PermissionError("açık"))
                         if self.parent == running else real(self, missing_ok))
     assert mg.remove_left_folders(current) == 1
-    assert not left.exists()
+    assert not left.exists() and not half.exists() and not list(tmp_path.glob(mg.LEFT_PREFIX + '*'))
     assert all(root.is_dir() and (root / "python312.dll").is_file() for root in (current, fresh, foreign, running))
     assert mg.remove_left_folders(None) == 0
 
@@ -195,38 +231,14 @@ def test_page_files_are_always_checked_for_a_newer_version(tmp_path):
 # --- G-1273: ilk paket inerken yüzlerce hisse Yahoo'dan istenmez
 
 
-def test_first_pack_is_waited_for_once(tmp_path, monkeypatch):
-    monkeypatch.setattr(news_sync, "token", lambda: "anahtar")
-    started = threading.Event()
-
-    def slow_sync(folder):
-        started.set()
-        time.sleep(0.3)
-        Path(folder).mkdir(parents=True, exist_ok=True)
-        (Path(folder) / pack.MANIFEST).write_text('{"files": {}}', encoding="utf-8")
-    monkeypatch.setattr(pack_sync, "sync", slow_sync)
-    pack_sync.wait_first(tmp_path / "paket", timeout=10)
-    assert started.is_set() and (tmp_path / "paket" / pack.MANIFEST).is_file()
-    started.clear()
-    pack_sync.wait_first(tmp_path / "paket", timeout=10)  # paket var: beklenmez, yeniden inmez
-    assert not started.is_set()
-
-
-def test_without_access_nothing_is_waited_for(tmp_path, monkeypatch):
-    monkeypatch.setattr(news_sync, "token", lambda: None)
-    monkeypatch.setattr(pack_sync, "sync", lambda folder: pytest.fail("erişim yok"))
-    begin = time.monotonic()
-    pack_sync.wait_first(tmp_path / "paket", timeout=10)
-    assert time.monotonic() - begin < 1
-
-
-def test_heatmap_waits_for_the_first_pack(tmp_path, monkeypatch):
-    asked = []
-    monkeypatch.setattr(pack_sync, "wait_first", lambda *a, **k: asked.append("paket"))
-
-    def source(ticker, *a):
-        asked.append(ticker)
-        raise ConnectionError("ağ yok")
-    client = TestClient(create_app(source=source, store_root=tmp_path / "depo"))
-    client.get("/api/heatmap", params={"symbols": "GARAN.IS"})
-    assert asked[:2] == ["paket", "GARAN.IS"]
+def test_first_download_is_reported_until_everything_is_in(tmp_path, monkeypatch):
+    """Fiyat listesi mali tablolardan önce yazılır: liste var diye iniş bitmiş sayılmaz (piyasa değeri boş kalırdı)."""
+    folder = tmp_path / "paket"
+    folder.mkdir()
+    (folder / pack.MANIFEST).write_bytes(b"x" * 10)
+    assert pack_sync.first_sync_bytes(folder) is None  # inen bir şey yok
+    with pack_sync._SYNC_LOCK:
+        assert pack_sync.first_sync_bytes(folder) == 10
+        assert pack_sync.first_sync_bytes(tmp_path / "yok") == 0
+        (folder / pack_sync.STATE_FILE).write_text('{"checked": "2026-12-23T10:00:00"}', encoding="utf-8")
+        assert pack_sync.first_sync_bytes(folder) is None  # sonraki günlük eşitlemeler ekranı bekletmez

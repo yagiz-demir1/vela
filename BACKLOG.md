@@ -214,7 +214,7 @@ Gemini'ye verilecek işler bu başlığın altına `GOREV_SABLONU.md` biçiminde
 
 **Amaç:** Güncellenemeyen program nedenini gösterir ve indirme bağlantısı verir; GitHub API'si cevap vermezse sürüm `surum.json`'dan öğrenilir; eski kopya yeniyi ezmez, yeni program eski kopyanın sayfasını göstermez; eski exe'ler ve geçici klasörler birikmez; ısı haritası ilk veri paketini bekler, erişim yoksa nedenini yazar.
 **Bitme şartı:** `tests/test_guncelleme_guvenilir.py`, `tests/tarayici/test_ayarlar.py`, `tests/tarayici/test_isi_haritasi_ekrani.py`.
-**Dokunulacak dosyalar:** `src/vela/web/masaustu.py`, `src/vela/web/masaustu_guncelle.py`, `src/vela/web/version.py`, `src/vela/web/app.py`, `src/vela/web/heatmap_api.py`, `src/vela/data/pack_sync.py`, `src/vela/web/static/` (index.html, app.css, app.js, settings.js, heatmap.js, i18n), `.github/workflows/windows-exe.yml`, testler.
+**Dokunulacak dosyalar:** `src/vela/web/masaustu.py`, `src/vela/web/masaustu_guncelle.py`, `src/vela/web/version.py`, `src/vela/web/app.py`, `src/vela/data/pack_sync.py`, `src/vela/web/static/` (index.html, app.css, app.js, settings.js, heatmap.js, i18n), `.github/workflows/windows-exe.yml`, testler.
 
 ## [x] G-1260, G-1261 · Sonuç geçmişinde sıralama ve favori listeleri (Yağız 23.12)
 

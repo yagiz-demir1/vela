@@ -14,8 +14,25 @@ import sys
 from pathlib import Path
 
 
-# Bu açılışta kurulamayan yeni sürümün nedeni (`masaustu.get_ready` yazar); sayfa bunu gösterir (G-1270).
-update_problem: str | None = None
+# Kurulamayan yeni sürüm ve nedeni (G-1270), veri klasöründe. Dosyadadır: pencere, açık olan başka kopyanın sunucusunu
+# kullanıyor olabilir.
+UPDATE_PROBLEM_FILE = Path("guncelleme_sorunu.json")
+
+
+def save_update_problem(tag: str, reason: str) -> None:
+    try:
+        UPDATE_PROBLEM_FILE.write_text(json.dumps({"surum": tag, "neden": reason}), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def update_problem(tag: str) -> str | None:
+    """Bu sürüm bu bilgisayarda kurulamadıysa nedeni."""
+    try:
+        saved = json.loads(UPDATE_PROBLEM_FILE.read_text(encoding="utf-8"))
+        return str(saved["neden"]) if saved["surum"] == tag else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
 
 
 def bundle_root() -> Path | None:
@@ -73,4 +90,5 @@ def update_status(fetch_json=_fetch_json) -> dict:
     found = mg.check_for_update(mg.bundle_version(bundle), lambda url: release, mg.bundle_built_at(bundle))
     if not found:
         return {"durum": "guncel"}
-    return {"durum": "yeni", "surum": found["tag"], **({"neden": update_problem} if update_problem else {})}
+    reason = update_problem(found["tag"])
+    return {"durum": "yeni", "surum": found["tag"], **({"neden": reason} if reason else {})}

@@ -193,21 +193,41 @@ def is_free(port: int) -> bool:
     return True
 
 
-def is_ours(port: int, own: dict | None = None) -> bool:
-    """Bu portta Vela mı çalışıyor? (sembol listesi JSON liste döndürüyorsa)
-
-    `own` (bu programın sürümü) verilirse daha eski bir kopya sayılmaz (G-1271): güncellenen program açık kalmış
-    eski kopyanın sunucusuna bağlanıp eski sayfayı göstermesin; kendi sunucusunu başka portta açar."""
+def is_ours(port: int) -> bool:
+    """Bu portta Vela mı çalışıyor? (sembol listesi JSON liste döndürüyorsa)"""
     try:
         with _LOCAL.open(f"http://{HOST}:{port}/api/symbols", timeout=1) as response:
-            if response.status != 200 or not isinstance(json.loads(response.read()), list):
-                return False
-        if own is None:
-            return True
-        with _LOCAL.open(f"http://{HOST}:{port}/api/surum", timeout=1) as response:
-            return not serves_older(json.loads(response.read()), own)
+            return response.status == 200 and isinstance(json.loads(response.read()), list)
     except Exception:
         return False
+
+
+def can_join(port: int, own: dict | None, older: list[int]) -> bool:
+    """Bu portta bağlanılacak bir kopya var mı? Daha eski kopyaya bağlanılmaz, portu `older`e yazılır (G-1271):
+    güncellenen program açık kalmış eski kopyanın sayfasını gösteriyordu. `own`: bu programın sürümü."""
+    if not is_ours(port):
+        return False
+    try:
+        with _LOCAL.open(f"http://{HOST}:{port}/api/surum", timeout=1) as response:
+            if own is not None and serves_older(json.loads(response.read()), own):
+                older.append(port)
+                return False
+    except Exception:  # sürüm okunamadı: eski davranış
+        pass
+    return True
+
+
+def wait_for_older(ports: list[int], status: Callable[[str], None], gone: Callable[[int], bool] | None = None,
+                   wait: Callable[[float], None] = time.sleep, seconds: int = 120) -> None:
+    """Eski sürüm açıkken ikinci sunucu aynı verilere yazmasın: kapatılması istenir ve beklenir. Penceresi olmayan,
+    kapanmayan kopya programı sonsuza dek durdurmasın diye `seconds` sonra yine açılır."""
+    gone = gone or server_gone
+    for _ in range(seconds):
+        ports = [port for port in ports if not gone(port)]
+        if not ports:
+            return
+        status("Adiutorius'un eski sürümü hâlâ açık. Onu kapatın; yeni sürüm kendiliğinden açılacak…")
+        wait(1.0)
 
 
 def serves_older(running: dict, own: dict) -> bool:
@@ -396,10 +416,11 @@ def main(argv: list[str] | None = None) -> int:
     bundle = bundle_root()  # paketlenmiş programın dosyaları; kaynak koddan çalışırken None
     prepare_environment(data, bundle)
     own = installed_version() if bundle is not None else None
-    port, running = choose_port(PORTS, is_ours=lambda candidate: is_ours(candidate, own))
+    older: list[int] = []
+    port, running = choose_port(PORTS, is_ours=lambda candidate: can_join(candidate, own, older))
     url = f"http://{HOST}:{port}/"
     if not args.test and (args.pencere or (bundle is not None and sys.platform == "win32")):
-        return run_app(data, bundle, url, port, running)
+        return run_app(data, bundle, url, port, running, older)
     if running and not args.test:
         print(f"Adiutorius zaten açık: {url}")
         open_window(url)
@@ -497,7 +518,7 @@ def show_message(text: str) -> None:
 
 
 def get_ready(data: Path, bundle: Path | None, exe: Path, url: str, port: int, running: bool, state: dict,
-              status: Callable[[str], None], update: bool) -> str:
+              status: Callable[[str], None], update: bool, older: Iterable[int] = ()) -> str:
     """Açılış adımları: güncelleme → veri taşıma → sunucu. Döner: "hazir", "yeniden" (yeni sürüm açıldı, bu kopya
     kapanmalı) ya da "hata" (nedeni `status`e yazıldı)."""
     from vela.web import masaustu_guncelle as mg
@@ -510,7 +531,7 @@ def get_ready(data: Path, bundle: Path | None, exe: Path, url: str, port: int, r
             try:
                 mg.apply_update(exe, release, mg.with_percent(download, release["size"], release["tag"], status))
             except Exception as error:
-                version_module.update_problem = str(error)
+                version_module.save_update_problem(release["tag"], str(error))
                 status(f"Güncelleme yapılamadı ({error}); bu sürümle açılıyor…")
             else:
                 status("Yeni sürüm açılıyor…")
@@ -520,6 +541,7 @@ def get_ready(data: Path, bundle: Path | None, exe: Path, url: str, port: int, r
     if copied:
         status(f"Eski kurulumdan {len(copied)} dosya taşındı.")
     if not running and not own_server_alive(state):
+        wait_for_older(list(older), status)
         status("Başlatılıyor…")
         start_server(port, state)
         errors: list[str] = []
@@ -560,7 +582,7 @@ def run_in_browser(reason: str, data: Path, url: str, running: bool, state: dict
     return 0
 
 
-def run_app(data: Path, bundle: Path | None, url: str, port: int, running: bool) -> int:
+def run_app(data: Path, bundle: Path | None, url: str, port: int, running: bool, older: Iterable[int] = ()) -> int:
     """Uygulama penceresi: açılış ekranı → güncelleme → veri taşıma → sunucu → Vela. Pencere kapanınca biter."""
     from vela.web import masaustu_guncelle as mg
 
@@ -602,7 +624,7 @@ def run_app(data: Path, bundle: Path | None, url: str, port: int, running: bool)
         update = False
         if bundle is not None and not window_test:
             update = True
-        return get_ready(data, bundle, exe, url, port, running, state, status, update)
+        return get_ready(data, bundle, exe, url, port, running, state, status, update, older)
 
     if os.environ.get("VELA_PENCERE_TEST") == "tarayici":  # GitHub denemesi: WebView2 yokmuş gibi (G-913)
         code = run_in_browser("deneme", data, url, running, state, ready, message=lambda text: print(text),
