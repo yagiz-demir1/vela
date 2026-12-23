@@ -263,6 +263,9 @@ function renderStatus(data) {
   if (data.period) {
     items.push(statusItem('Dönem', `${isoDay(data.period.start)} – ${isoDay(data.period.end)} geliştirme `
       + `(${isoDay(data.period.cutoff)} ve sonrası final, kilitli)`));
+    if (data.period.early_missing) {  // G-1035: DAX/NASDAQ-100 testi sessizce 2000'den başlamış görünmesin
+      items.push(statusItem('Eksik veri', '2000 öncesi yıllar bu testte yok: fiyatları indirilmemişti. Bağlantı varken yeniden test et.'));
+    }
   }
   items.push(statusItem('Yöntem', 'Romano-Wolf şans testi, geleceğe bakma testi, kayan pencere 3/1 yıl'));
   // G-123: oturumun test varsayımları; kayıtlı değilse eski hesap (kapanışta işlem, faizsiz).

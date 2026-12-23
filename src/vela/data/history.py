@@ -23,6 +23,10 @@ def lacks_early_years(symbol: str, first_day: pd.Timestamp) -> bool:
     return symbol in EARLY_STARTS and first_day > pd.Timestamp(EARLY_STARTS[symbol]) + pd.Timedelta(days=LATE_DAYS)
 
 
+EARLY_MISSING = ("2000 öncesi fiyatlar henüz indirilemedi, veri 2000'den başlıyor; en erken 10 dakika sonra "
+                 "yeniden denenir.")
+
+
 def without_early_years(frames: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
     """2000 öncesi atılmış fiyatlar (öteki semboller zaten 2000'den başlar)."""
     return {symbol: frame[frame.index >= pd.Timestamp(DEFAULT_START)] if symbol in EARLY_STARTS else frame

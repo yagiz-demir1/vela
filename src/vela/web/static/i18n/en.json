@@ -1,5 +1,8 @@
 {
   "exact": {
+    "2000 öncesi fiyatlar henüz indirilemedi, veri 2000'den başlıyor; en erken 10 dakika sonra yeniden denenir.": "Prices before 2000 could not be downloaded yet, data starts in 2000; the next attempt is in 10 minutes at the earliest.",
+    "2000 öncesi yıllar bu testte yok: fiyatları indirilmemişti. Bağlantı varken yeniden test et.": "The years before 2000 are missing in this test: their prices had not been downloaded. Test again while connected.",
+    "Eksik veri": "Missing data",
     "Veri 1987'den başlar; Ekim 1993'e kadar sadece kapanış fiyatı var.": "Data starts in 1987; until October 1993 only closing prices exist.",
     "Veri 1985'ten başlar; 2000'e kadar açılış fiyatı güvenilir değil.": "Data starts in 1985; opening prices are not reliable until 2000.",
     "En iyi 5 işlem olmadan getiri": "Return without the best 5 trades",
