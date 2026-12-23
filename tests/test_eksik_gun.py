@@ -104,3 +104,61 @@ def test_new_scale_is_still_noticed_when_the_last_day_is_blank(ask, tmp_path):
     moment = datetime(2026, 12, 23, 17, 30, tzinfo=UTC)
     frame = load_prices(INDEX, "2026-10-01", "2026-12-24", source=yahoo, cache_dir=str(tmp_path), now=moment)
     assert frame["close"].max() < 56  # eski ölçekte gün kalmadı
+
+
+# --- B: son bitmiş gün eksikse aynı gün yeniden istenir ----------------------------------------------------------
+
+
+def test_missing_last_day_is_asked_again_after_six_hours(ask):
+    yahoo = Yahoo(weekdays("2026-12-14", "2026-12-22"))
+    yahoo.hide("2026-12-22")
+    assert ask(yahoo, "2026-12-23T04:00")[-1] == "12-21"  # gece: 22.12 boş
+    yahoo.hide()
+    assert ask(yahoo, "2026-12-23T09:30")[-1] == "12-21" and len(yahoo.calls) == 1  # 6 saat dolmadı
+    assert ask(yahoo, "2026-12-23T10:30")[-1] == "12-22" and len(yahoo.calls) == 2
+    assert ask(yahoo, "2026-12-23T15:00")[-1] == "12-22" and len(yahoo.calls) == 2  # tam: bir daha sorulmaz
+
+
+def test_todays_session_arrives_after_an_early_opening(ask):
+    yahoo = Yahoo(weekdays("2026-12-14", "2026-12-22"))
+    assert ask(yahoo, "2026-12-23T05:00")[-1] == "12-22"
+    yahoo.close[pd.Timestamp("2026-12-23")] = 120.0
+    assert ask(yahoo, "2026-12-23T17:00")[-1] == "12-23"  # 23.12 bitti; aralık "indirildi" sayılsa da istenir
+
+
+def test_holiday_costs_at_most_three_extra_requests_a_day(ask):
+    yahoo = Yahoo(weekdays("2026-12-14", "2026-12-22"))  # 23.12 tatil
+    ask(yahoo, "2026-12-24T00:00")
+    first = len(yahoo.calls)
+    for hour in range(24):  # program bütün gün açık, her saat ister
+        ask(yahoo, f"2026-12-24T{hour:02}:30")
+    assert len(yahoo.calls) - first <= 3
+
+
+def test_weekend_and_stopped_symbol_are_not_asked_again(ask):
+    yahoo = Yahoo(weekdays("2026-12-07", "2026-12-18"))
+    ask(yahoo, "2026-12-19T00:00")
+    ask(yahoo, "2026-12-19T12:00")  # cumartesi: son hafta içi gün elde
+    assert len(yahoo.calls) == 1
+    ask(yahoo, "2026-12-30T01:00")  # 12 gündür yeni gün yok: işlemi durmuş
+    calls = len(yahoo.calls)
+    ask(yahoo, "2026-12-30T12:00")
+    assert len(yahoo.calls) == calls
+
+
+def test_stored_table_is_returned_when_the_repeat_fails(ask):
+    yahoo = Yahoo(weekdays("2026-12-14", "2026-12-22"))
+    yahoo.hide("2026-12-22")
+    ask(yahoo, "2026-12-23T04:00")
+    yahoo.down = True
+    assert ask(yahoo, "2026-12-23T11:00")[-1] == "12-21"
+    calls = len(yahoo.calls)
+    assert ask(yahoo, "2026-12-23T12:00")[-1] == "12-21" and len(yahoo.calls) == calls  # 6 saat beklenir
+
+
+def test_past_range_is_never_asked_again(tmp_path):
+    yahoo = Yahoo(weekdays("2026-12-07", "2026-12-16"))
+    for hour in (1, 12):
+        load_prices(INDEX, "2026-12-01", "2026-12-17", source=yahoo, cache_dir=str(tmp_path),
+                    now=datetime(2026, 12, 23, hour, tzinfo=UTC))
+    assert len(yahoo.calls) == 1

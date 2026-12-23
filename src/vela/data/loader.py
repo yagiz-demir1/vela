@@ -24,6 +24,8 @@ UNFINISHED_DAYS = 5  # bu kadar takvim günü sonra sorulduğunda da gelmeyen g�
 GAP_DAYS = 30  # önbellekteki son günden geriye bu kadar takvim günü içindeki eksik hafta içi günler yeniden istenir (G-1197)
 SCALE_DAYS = 5  # son kesin gün kaynakta boşsa ölçek için istenen son günler
 UNFINISHED_RETRY = timedelta(hours=1)  # bitmemiş gün en erken bu kadar sonra yeniden istenir (G-1061)
+MISSING_RETRY = timedelta(hours=6)  # son bitmiş hafta içi gün eksikse en erken bu kadar sonra yeniden istenir (G-1197)
+MISSING_DAYS = 7  # son günü bundan eski sembolün işlemi durmuştur, eksik günü yeniden istenmez
 RAW_CLOSE = "raw_close"  # düzeltilmemiş kapanış (11.12); kaynak vermezse boş
 
 
@@ -422,6 +424,27 @@ def _same_scale(cached: pd.DataFrame, fresh: pd.DataFrame, day: pd.Timestamp) ->
     return math.isclose(old, new, rel_tol=_SCALE_RTOL, abs_tol=0.0)
 
 
+def _missing_last_day(ticker: str, valid: pd.DatetimeIndex, end: pd.Timestamp, meta_path: Path,
+                      now: datetime) -> pd.Timestamp | None:
+    """İstenen aralıktaki son bitmiş hafta içi gün önbellekte yoksa ve yeniden sorma zamanı geldiyse o gün (G-1197).
+
+    Yahoo biten günü sabaha kadar boş verebilir, sabah erken açılan programda da o günün seansı henüz yoktur; aralık
+    "indirildi" sayıldığı için ikisi de ertesi güne kadar gelmiyordu. Tatil ayırt edilemez: `MISSING_RETRY` aralıkla
+    boşuna sorulur.
+    """
+    if not len(valid) or not meta_path.exists():
+        return None
+    fetched = json.loads(meta_path.read_text(encoding="utf-8")).get("fetched")
+    if not fetched or now - datetime.fromisoformat(fetched) < MISSING_RETRY:
+        return None
+    newest = min(pd.Timestamp(now.date()), end - pd.Timedelta(days=1))
+    for day in reversed(pd.bdate_range(newest - pd.Timedelta(days=MISSING_DAYS), newest)):
+        if market_close.is_final(ticker, day, now):
+            late = valid[-1] < day and day - valid[-1] <= pd.Timedelta(days=MISSING_DAYS)
+            return day if late else None
+    return None
+
+
 def _tail_start(settled: pd.DatetimeIndex) -> pd.Timestamp:
     """Yeni günler hangi günden başlayarak istenir: son kesin gün; son `GAP_DAYS` günde eksik hafta içi gün varsa
     ilk eksikten önceki gün (G-1197).
@@ -547,8 +570,9 @@ def load_prices(
             cached = cached.assign(**{RAW_CLOSE: float("nan")})
 
     pending = _read_unfinished(ticker, cache_dir) if coverage is not None else None
-    # Aralık zaten elde, sadece bitmemiş gün yeniden soruluyor: kaynak kapalıysa eldeki tablo döner.
-    only_retry = pending is not None and coverage[0] <= req_start and req_end <= coverage[1]
+    # Aralık zaten elde, sadece bitmemiş ya da eksik gün yeniden soruluyor: kaynak kapalıysa eldeki tablo döner.
+    late = _missing_last_day(ticker, _valid_days(cached), req_end, meta_path, now) if coverage is not None else None
+    only_retry = (pending is not None or late is not None) and coverage[0] <= req_start and req_end <= coverage[1]
 
     received: list[pd.DataFrame] = []
 
@@ -557,7 +581,7 @@ def load_prices(
             received.append(fetch(ticker, first, last))
             return received[-1]
         except Exception:
-            if pending is not None:
+            if pending is not None or late is not None:
                 _record_attempt(meta_path, now)
             raise
 
@@ -575,6 +599,8 @@ def load_prices(
             settled = valid[valid < min(pending[0])]
             if _retry_due(ticker, pending, now):
                 cov_end = min(cov_end, *pending[0])
+        if late is not None:
+            cov_end = min(cov_end, late)
         if req_start < cov_start:
             # Önbellekteki ilk geçerli gün de indirilir (bitiş hariç olduğu için +1 gün): ölçek kontrolü.
             head_end = valid[0] + pd.Timedelta(days=1) if len(valid) else cov_start
