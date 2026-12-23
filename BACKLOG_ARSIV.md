@@ -6688,9 +6688,9 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Bitme şartı (test):**
 - Oran elle hesapla aynı; brüt kâr yoksa ya da satıştan büyükse boş
-- Ölçü kalitenin dörtte biridir; brüt kârı olmayan şirket ceza almaz; finans şirketinde kullanılmaz ve nedeni yazılır
+- Ölçü kalitenin dörtte biridir; brüt kârı olmayan şirket ceza almaz; finans ve sağlık hizmetleri şirketinde kullanılmaz ve nedeni yazılır
 - Puan tablosunda yüzde olarak görünür; İngilizce sayfada Türkçe metin kalmaz
 
-**Dokunulacak dosyalar:** `src/vela/data/fundamentals_pit.py`, `src/vela/engine/score.py`, `src/vela/web/score_api.py`, `src/vela/web/static/js/factor-score.js`, `src/vela/web/static/js/indicator-panel.js`, `src/vela/web/static/index.html`, çeviriler, testler
+**Dokunulacak dosyalar:** `src/vela/data/fundamentals_pit.py`, `src/vela/engine/score.py`, `src/vela/indicators/timeframe.py`, `src/vela/web/score_api.py`, `veri/semboller.csv`, `src/vela/web/static/js/factor-score.js`, `src/vela/web/static/js/indicator-panel.js`, `src/vela/web/static/index.html`, çeviriler, testler
 
 **Kapsam dışı:** Grup ağırlıkları; geçmiş puan testini tekrarlamak; SEC brüt kâr hesabını düzeltmek.

@@ -13,7 +13,7 @@ Zarar eden şirketin F/K'sı, FAVÖK'ü eksi olanın FD/FAVÖK'ü hesaplanamaz: 
 eden şirket kalan ölçüleriyle olduğundan ucuz görünürdü. Verisi hiç olmayan ölçü ortalamaya girmez.
 Özkaynağı eksi şirketin PD/DD'si ve borç / özkaynağı da boştur ve ortalamaya girmez: bu durum zarardan olduğu gibi hisse
 geri alımından da doğar (ör. McDonald's), pahalılık ya da ucuzluk göstermez.
-Banka, sigorta ve diğer finans şirketlerinde (`FINANCIAL_SECTORS`) brüt kâr / varlık kullanılmaz (G-1013).
+Finans şirketlerinde (`FINANCIAL_SECTORS`) ve sağlık hizmetlerinde (`HEALTH_SERVICES`) brüt kâr / varlık kullanılmaz (G-1013).
 """
 
 from __future__ import annotations
@@ -33,6 +33,10 @@ LOSS_MARGIN = {"fk": "net_marj", "fd_favok": "favok_marj"}  # oran boşken bu ma
 # Varlıklarının çoğu müşteri parası: brüt kâr / varlık verimlilik göstermez (22.12 verisi: LSEG %1, CME %3).
 FINANCIAL_SECTORS = {"Banka", "Sigorta", "Finansal hizmetler", "Borsa ve finansal hizmetler", "Aracı kurum",
                      "Yatırım ortaklığı", "Finansal teknoloji"}
+# Hastane, sağlık sigortası, laboratuvar: çoğu tazminat ve personel giderini satış maliyetine yazmaz, brüt kâr olduğundan
+# çok yüksek görünür (22.12 verisi: UNH brüt marj %88, faaliyet marjı %5).
+HEALTH_SERVICES = "Sağlık hizmetleri"
+NO_GROSS_SECTORS = FINANCIAL_SECTORS | {HEALTH_SERVICES}
 MIN_PEERS = 5
 MARKET_VALUE = ("fk", "pddd", "fd_favok")  # piyasa değerinden hesaplananlar
 LOWEST_PDDD = 0.05  # bunun altı gerçek olamaz: pay sayısı başka hisse sınıfının (gerçek veri: BRK-B PD/DD 0,001)
@@ -77,7 +81,7 @@ def score_table(values: pd.DataFrame, sectors: pd.Series, apart: pd.Series | Non
     values = values.astype(float)
     wrong_size = values["pddd"] < LOWEST_PDDD  # piyasa değeri yanlış: ondan hesaplanan üç oran da kullanılmaz
     values.loc[wrong_size, list(MARKET_VALUE)] = np.nan
-    values.loc[sectors.isin(FINANCIAL_SECTORS), "brut_varlik"] = np.nan
+    values.loc[sectors.isin(NO_GROSS_SECTORS), "brut_varlik"] = np.nan
     places, inside = {}, {}
     for name, (group, lower_better) in METRICS.items():
         column = values[name]

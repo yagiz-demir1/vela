@@ -158,9 +158,10 @@ def test_company_without_gross_profit_is_scored_with_its_other_quality_measures(
     assert score_table(values, one_sector(values)).loc["h0", "kalite"] == 23  # ceza yok
 
 
-@pytest.mark.parametrize("sector", ["Banka", "Sigorta", "Finansal hizmetler", "Finansal teknoloji"])
-def test_financial_companies_are_not_ranked_by_gross_profit_to_assets(sector):
-    """Varlıklarının çoğu müşteri parası (gerçek veri: LSEG %1, CME %3): kendi puanlarına da ötekilerinkine de girmez."""
+@pytest.mark.parametrize("sector", ["Banka", "Sigorta", "Finansal hizmetler", "Finansal teknoloji",
+                                    "Sağlık hizmetleri"])
+def test_unfit_sectors_are_not_ranked_by_gross_profit_to_assets(sector):
+    """Finans (varlık müşteri parası; LSEG %1) ve sağlık hizmetleri (brüt kâr şişkin; UNH %127): kimsenin puanına girmez."""
     values = pd.concat([ladder(6), ladder(2).rename(index="f{}".format)])
     values.loc["fh0", "brut_varlik"], values.loc["fh1", "brut_varlik"] = 0.1, 99.0
     sectors = pd.Series(["Sanayi"] * 6 + [sector] * 2, index=values.index)
