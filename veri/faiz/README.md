@@ -20,9 +20,9 @@ ya da akla yatkın olmayan değer verirse o dosya yazılmaz.
 
 ## Eski kararlar (`gecmis/`, G-743)
 
-`gecmis/<PARA>.csv` aynı biçimdedir ve ana dosyanın ilk gününden **önceki** kararları taşır (1999'dan beri). Sadece
-nedensellik tablosunun `faiz:<PARA>` sütunları okur (olay sayısı yetsin diye); nakit getirisi, grafik göstergesi ve
-reel faiz ana dosyadan okur, backtest sonuçları değişmez. `python -m vela.data.rates_fetch` dosya yoksa bir kez
+`gecmis/<PARA>.csv` aynı biçimdedir ve ana dosyanın ilk gününden **önceki** kararları taşır (1999'dan beri). Nedensellik
+tablosunun `faiz:<PARA>` sütunları ve nakit getirisi okur (G-1031, 23.12.2026: önceden euro 2014'ten, dolar 2008'den, TL
+2014'ten önce 0 sayılıyordu); grafik göstergesi ve reel faiz ana dosyadan okur. `python -m vela.data.rates_fetch` dosya yoksa bir kez
 indirir, varsa dokunmaz. Kaynaklar: TRY → BIS `WS_CBPOL` `D.TR`; EUR → FRED `ECBDFR`; USD → FRED `DFEDTAR`
 (2008'den önceki tek hedef). GBP ve JPY ana dosyaları zaten 1999'dan başlar.
 
