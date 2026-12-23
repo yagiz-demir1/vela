@@ -123,7 +123,7 @@ def liquidity_cost(symbol: str, prices: pd.DataFrame, currency: str,
             return trade_cost_bps(symbol)
         fx = 1.0 / fx if inverse else fx
         rate = fx.reindex(fx.index.union(prices.index)).ffill().reindex(prices.index)  # o güne kadarki son kur
-        if symbol.upper().endswith(".L"):  # Yahoo Londra hisselerini peni (GBp) ile verir: hacim 100 kat büyük çıkmasın
+        if currency == "GBP" and symbol.upper().endswith(".L"):  # Yahoo sterlinli Londra hisselerini peni (GBp) ile verir
             rate = rate / 100.0
     slip = liquidity_slippage(prices["close"], prices["volume"], rate, float(profile["slippage"]))
     return slip + float(profile["commission"]) + float(profile.get("tax", 0.0))

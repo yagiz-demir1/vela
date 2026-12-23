@@ -130,6 +130,9 @@ NEW_LISTS = {  # etiket: (en az, en çok, kod eki, para, saat dilimi, borsalar)
 }
 
 
+PRICED_IN = {"CPG.L": "USD", "IHG.L": "USD", "MTLN.L": "EUR"}  # G-1068: Londra'da sterlinle fiyatlanmayan üç hisse
+
+
 def test_new_index_lists_counts_and_conventions():
     df = load_symbols().set_index("symbol")
     for tag, (low, high, suffix, currency, timezone, exchanges) in NEW_LISTS.items():
@@ -138,7 +141,8 @@ def test_new_index_lists_counts_and_conventions():
         for symbol in members:
             row = df.loc[symbol]
             assert symbol.endswith(suffix) and row["asset_class"] == "hisse", symbol
-            assert (row["currency"], row["timezone"]) == (currency, timezone) and row["exchange"] in exchanges, symbol
+            assert (row["currency"], row["timezone"]) == (PRICED_IN.get(symbol, currency), timezone), symbol
+            assert row["exchange"] in exchanges, symbol
             assert row["sector"] not in ("", "Diğer"), symbol
     assert set(select_symbols(index="BIST30")) <= set(select_symbols(index="BIST100"))
     assert not set(select_symbols(index="MDAX")) & set(select_symbols(index="DAX40"))
