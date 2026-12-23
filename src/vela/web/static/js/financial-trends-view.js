@@ -67,7 +67,7 @@ function summary(panel, data, stats, divisor, clipped) {
 }
 
 /** Grafiğin altındaki açıklama (G-1195): tahmini kısım, hesaplanamayan FAVÖK ya da PEG'deki boşluk. */
-function panelReason(panel, data, estimated) {
+function panelReason(panel, data, estimated, missing) {
   const uses = panel.series.map(([key]) => key).filter((key) => ESTIMATED_SERIES.has(key));
   if (uses.length) {
     const guessed = uses.some((key) => estimated[key]?.some((flag, i) => flag && data[panel.series.findIndex(([k]) => k === key)][i] !== null));
@@ -75,7 +75,7 @@ function panelReason(panel, data, estimated) {
       return 'Noktalı çizgi tahminidir: şirket amortismanı yalnız yıllık raporda veriyor; arada FAVÖK, son 12 ayın faaliyet kârına son yıllık amortisman eklenerek hesaplanır. Dolu nokta yıllık rapordaki kesin değerdir.';
     }
     const empty = uses.every((key) => data[panel.series.findIndex(([k]) => k === key)].every((value) => value === null));
-    if (empty) return 'FAVÖK hesaplanamıyor: şirket amortismanı kaynağa standart kalemle vermiyor (sigorta ve finans şirketlerinde olağan).';
+    if (empty && missing?.length && missing.every(Boolean)) return 'FAVÖK hesaplanamıyor: şirket amortismanı kaynağa standart kalemle vermiyor (sigorta ve finans şirketlerinde olağan).';
   }
   if (panel.key === 'peg' && data[0].some((value) => value === null) && data[0].some((value) => value !== null)) {
     return 'Boşluklar kârın bir yıl öncesine göre artmadığı dönemlerdir: büyüme eksiyken PEG hesaplanmaz. Büyüme sıfıra yaklaşınca PEG sıçrar.';
@@ -111,7 +111,7 @@ function panelCard(panel, unit) {
     plot.append(span('soluk-not', 'Bu aralıkta değer yok.'));
   }
   card.append(plot);
-  const reason = panelReason(panel, data, estimated);
+  const reason = panelReason(panel, data, estimated, view.history.missing?.favok?.slice(from, to + 1));
   if (reason) card.append(span('soluk-not egilim-neden', reason));
   return card;
 }

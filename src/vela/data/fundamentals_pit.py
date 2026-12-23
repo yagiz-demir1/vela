@@ -611,6 +611,10 @@ def _flow_window(known: list[dict]) -> tuple[dict | None, str | None, dict | Non
 ESTIMATE_QUARTERS = 4  # yıllık amortisman en çok bu kadar çeyrek sonrasının tahmininde kullanılır
 
 
+def _year_before(day: str) -> str:
+    return f"{int(day[:4]) - 1}{day[4:]}"
+
+
 def _estimated_ebitda(known: list[dict], flows: dict | None, flow_end: str | None) -> float | None:
     """G-1195: FAVÖK tahmini = son 12 ayın faaliyet kârı + son yıllık rapordaki amortisman (yıllık FAVÖK − faaliyet kârı).
 
@@ -620,12 +624,16 @@ def _estimated_ebitda(known: list[dict], flows: dict | None, flow_end: str | Non
     Yıllık amortisman da yoksa ya da `ESTIMATE_QUARTERS`'tan eskiyse tahmin yok (boş kalır)."""
     if not flows or flow_end is None or flows.get("ebitda") is not None or flows.get("operating_income") is None:
         return None
-    annuals = sorted((r for r in known if r["kind"] == "A" and r["end"] <= flow_end
+    # Yalnız SEC kayıtları: orada FAVÖK = faaliyet kârı + amortisman. Yahoo'nun FAVÖK'ünde faaliyet dışı kalemler de var.
+    if any(r.get("basis") != "sec_basvuru" for r in known if r["end"] <= flow_end and r["end"] > _year_before(flow_end)):
+        return None
+    annuals = sorted((r for r in known if r["kind"] == "A" and r["end"] <= flow_end and r.get("basis") == "sec_basvuru"
                       and r["values"].get("ebitda") is not None and r["values"].get("operating_income") is not None),
                      key=lambda r: r["end"])
     if not annuals or _quarter_number(flow_end) - _quarter_number(annuals[-1]["end"]) > ESTIMATE_QUARTERS:
         return None
-    return flows["operating_income"] + annuals[-1]["values"]["ebitda"] - annuals[-1]["values"]["operating_income"]
+    depreciation = annuals[-1]["values"]["ebitda"] - annuals[-1]["values"]["operating_income"]
+    return flows["operating_income"] + depreciation if depreciation >= 0 else None
 
 
 def _newest_value(newest_first: list[dict], key: str) -> float | None:
