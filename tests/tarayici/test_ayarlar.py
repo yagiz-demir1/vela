@@ -332,3 +332,18 @@ def test_waiting_update_is_shown_without_asking(app):
     app.wait_until_ready()
     assert app.page.is_hidden("#surum-bandi")
     assert app.problems == []
+
+
+def test_uninstall_button_is_only_in_the_installed_program(app):
+    """G-1275: tarayıcıda düğme yok; kurulu programda kaldırıcıyı açar."""
+    app.open()
+    app.page.click("#ayarlar")
+    open_section(app, "hakkinda")
+    assert app.page.is_hidden("#ayarlar-kaldir")
+    app.page.evaluate("""() => {
+      window.pywebview = { api: { cikis() {}, kaldir() { window.kaldirildi = (window.kaldirildi ?? 0) + 1; } } };
+      window.dispatchEvent(new Event('pywebviewready'));
+    }""")
+    app.page.click("#ayarlar-kaldir")
+    assert app.page.evaluate("window.kaldirildi") == 1
+    assert app.problems == []

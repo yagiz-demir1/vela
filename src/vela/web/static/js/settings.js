@@ -49,6 +49,7 @@ function exitAvailable() {
 
 function showExit() {
   $('ayarlar-cikis').hidden = !exitAvailable();
+  $('ayarlar-kaldirma').hidden = typeof window.pywebview?.api?.kaldir !== 'function'; // G-1275: sadece kurulu programda
 }
 
 async function runUpdateCheck() {
@@ -457,5 +458,6 @@ export function setupSettings() {
   $('ayarlar-cikis').addEventListener('click', () => {
     if (exitAvailable()) window.pywebview.api.cikis();
   });
+  $('ayarlar-kaldir').addEventListener('click', () => window.pywebview.api.kaldir());
   $('ayarlar-guncelleme').addEventListener('click', runUpdateCheck);
 }
