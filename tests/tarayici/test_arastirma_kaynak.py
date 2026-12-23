@@ -160,3 +160,26 @@ def test_start_day_is_sent_shown_and_optional(app):
     assert "01.06.2023 (önceki veri sadece göstergeleri ısıttı)" in status.inner_text()
     assert "Dönem: 01.06.2023" in status.inner_text()
     assert app.problems == []
+
+
+def test_late_session_list_does_not_replace_a_just_started_test(app):
+    """Sayfa yüklenirken "Test et"e basılınca geç gelen oturum listesi eski sonucu yeni testin yerine yazmaz."""
+    open_research(app)
+    run_research(app, budget=1)
+    held, started = [], []
+    app.page.route("**/api/research/sessions", lambda route: held.append(route))
+    app.page.route("**/api/research/start", lambda route: started.append(route))
+    open_research(app)
+    source_button(app, "kendi").click()
+    while not held:
+        app.page.wait_for_timeout(50)
+    app.page.click("#arastirma-baslat")
+    while not started:
+        app.page.wait_for_timeout(50)
+    with app.page.expect_response("**/api/research/sessions"):
+        held[0].continue_()
+    app.page.wait_for_timeout(500)
+    assert app.page.get_attribute("#arastirma-durum", "data-durum") == "calisiyor"
+    started[0].continue_()
+    app.page.wait_for_function("() => document.getElementById('arastirma-durum').dataset.durum === 'bitti'", timeout=60_000)
+    assert "kendi stratejin" in app.page.inner_text("#arastirma-durum").lower()

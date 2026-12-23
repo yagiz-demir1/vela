@@ -46,12 +46,14 @@ const capital = (text) => text.charAt(0).toLocaleUpperCase('tr-TR') + text.slice
 
 async function openPage() {
   page.inputError = null;
+  const token = page.refreshToken;
   await Promise.all([loadKeys(), loadUniverses(), loadSavedList(), loadTrackLists(), loadTrackings(), loadOwnCodeList()]);
   if (page.sessionId === null) {
     const sessions = await fetchResearchSessions().catch(() => []);
     // Bu arada yeni araştırma başlatıldıysa (page.sessionId doldu) eski oturuma dönülmez.
-    if (page.sessionId === null && sessions.length > 0) page.sessionId = sessions[0].id;
+    if (page.sessionId === null && token === page.refreshToken && sessions.length > 0) page.sessionId = sessions[0].id;
   }
+  if (token !== page.refreshToken) return; // sayfa yüklenirken test başlatıldı: eski oturum üstüne yazılmaz
   if (page.sessionId !== null) await refresh();
   else renderStatus(null);
 }
