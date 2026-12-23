@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 import pandas as pd
 import pytest
 
+from vela.data import pack_sync
 from vela.data.loader import load_prices
 
 INDEX = "XU100.IS"
@@ -162,3 +163,64 @@ def test_past_range_is_never_asked_again(tmp_path):
         load_prices(INDEX, "2026-12-01", "2026-12-17", source=yahoo, cache_dir=str(tmp_path),
                     now=datetime(2026, 12, 23, hour, tzinfo=UTC))
     assert len(yahoo.calls) == 1
+
+
+# --- Gece paketi önbellekten geride ve başka ölçekteyken ---------------------------------------------------------
+
+
+@pytest.fixture
+def packed(monkeypatch, tmp_path):
+    """Paket 18.12'de biter; önbellekte 22.12'ye kadar 100'lük kapanışlar var, 26.11 (tatil) eksik."""
+    days = [d for d in weekdays("2026-11-02", "2026-12-22") if d != pd.Timestamp("2026-11-26")]
+    yahoo = Yahoo(days)
+    yahoo.close = dict.fromkeys(yahoo.close, 100.0)
+    load_prices(INDEX, "2026-10-01", "2026-12-23", source=yahoo, cache_dir=str(tmp_path),
+                now=datetime(2026, 12, 22, 17, 30, tzinfo=UTC))
+    stored = Yahoo([d for d in days if d <= pd.Timestamp("2026-12-18")])
+    stored.close = dict.fromkeys(stored.close, 103.0)  # paket temettüden önceki ölçekte
+    table = stored(INDEX, "2026-01-01", "2027-01-01")
+    table["raw_close"] = table["close"]
+    monkeypatch.setattr(pack_sync, "stored", lambda *args, **kwargs: table.copy())
+    monkeypatch.setattr(pack_sync, "sync_in_background", lambda *args: None)
+
+    def run():
+        return load_prices(INDEX, "2026-10-01", "2026-12-24", source=pack_sync.pack_first(yahoo, tmp_path / "paket"),
+                           cache_dir=str(tmp_path), now=datetime(2026, 12, 23, 17, 30, tzinfo=UTC))
+
+    return yahoo, run
+
+
+def test_older_pack_does_not_replace_newer_days_when_yahoo_is_down(packed):
+    yahoo, run = packed
+    yahoo.down = True
+    frame = run()
+    assert frame.index[-1] == pd.Timestamp("2026-12-22") and set(frame["close"]) == {100.0}
+
+
+def test_pack_on_another_scale_does_not_leave_a_jump(packed):
+    yahoo, run = packed
+    yahoo.close[pd.Timestamp("2026-12-23")] = 100.0
+    yahoo.hide("2026-12-18")  # paketin son günü Yahoo'da boş: dikiş o günle denetlenemez
+    frame = run()
+    assert frame.index[-1] == pd.Timestamp("2026-12-23") and set(frame["close"]) == {100.0}
+
+
+def test_jump_is_noticed_even_if_only_the_older_days_differ(ask, tmp_path):
+    """Yeni parçanın son günü önbellekle aynı, eski günleri başka ölçekte: parça olduğu gibi yazılmaz."""
+    days = [d for d in weekdays("2026-11-02", "2026-12-22") if d != pd.Timestamp("2026-11-26")]
+    yahoo = Yahoo(days)
+    yahoo.close = dict.fromkeys(yahoo.close, 100.0)
+    ask(yahoo, "2026-12-22T17:30")
+    yahoo.close[pd.Timestamp("2026-12-23")] = 100.0
+    calls = []
+
+    def mixed(ticker, start, end):
+        calls.append(start)
+        frame = yahoo(ticker, start, end)
+        if len(calls) == 1:
+            frame.loc[:"2026-12-18", ["open", "high", "low", "close"]] *= 1.03
+        return frame
+
+    frame = load_prices(INDEX, "2026-10-01", "2026-12-24", source=mixed, cache_dir=str(tmp_path),
+                        now=datetime(2026, 12, 23, 17, 30, tzinfo=UTC))
+    assert len(calls) == 2 and set(frame["close"]) == {100.0}

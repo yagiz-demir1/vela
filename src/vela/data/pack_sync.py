@@ -42,6 +42,7 @@ RELEASE_URL = "https://api.github.com/repos/yagiz-demir1/vela-veri/releases/tags
 CHECK_HOURS = 12
 RETRY_MINUTES = 60
 SEAM_RTOL = 1e-4  # paket ile kaynağın aynı gün kapanışı; paketin geri kurma hatası ≤ 2e-5
+SEAM_DAYS = 5  # paketin son günü kaynakta boşsa ölçek için istenen son paket günleri (G-1197)
 STATE_FILE = "durum.json"
 MEMO_SIZE = 64
 
@@ -300,13 +301,24 @@ def pack_first(fetch: Callable[[str, str, str], pd.DataFrame], pack_dir: str | P
             return part
         tail.index = pd.DatetimeIndex(tail.index).tz_localize(None) if pd.DatetimeIndex(tail.index).tz else tail.index
         tail.index = pd.DatetimeIndex(tail.index).normalize()
+        seam_day = final
+        if not tail.empty and final not in tail.index and ticker not in old_prices.RATES:
+            # G-1197: Yahoo paketin son gününü şu an boş veriyor; ölçek, ikisinde de bulunan daha eski bir günle denetlenir.
+            try:
+                earlier = _normalize(fetch(ticker, data.index[-SEAM_DAYS:][0].strftime("%Y-%m-%d"), end))
+            except Exception:  # noqa: BLE001
+                return part
+            earlier.index = pd.DatetimeIndex(earlier.index).tz_localize(None).normalize()
+            common = data.index.intersection(earlier.index)
+            if len(common):
+                tail, seam_day = earlier, common[-1]
         if final in tail.index and ticker in old_prices.RATES:
             part = part[part.index < final]  # kur ölçeklenmez: fark günün kapanmamış olmasından; düzeltilmiş günler kalır
             final -= pd.Timedelta(days=1)
-        elif final in tail.index:
+        elif seam_day in tail.index:
             # G-1067: paketin son günü başıboş kapanışsa pakette düzeltilmiştir; kaynağınki de aynı kuralla okunur.
-            seam = without_stray_closes(ticker, pd.concat([data[data.index < final].iloc[-2:], tail.loc[[final]]]))
-            old, new = float(data.at[final, "close"]), float(seam.at[final, "close"])
+            seam = without_stray_closes(ticker, pd.concat([data[data.index < seam_day].iloc[-2:], tail.loc[[seam_day]]]))
+            old, new = float(data.at[seam_day, "close"]), float(seam.at[seam_day, "close"])
             if abs(new - old) > SEAM_RTOL * abs(old):
                 fresh = fetch(ticker, start, end)  # paketten sonra düzeltme değişmiş: hepsi kaynaktan
                 if fresh is None or fresh.empty or not spliced_version(ticker, pack_dir):
