@@ -8,6 +8,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from vela.data import market_close, pack_sync, yahoo_errors
@@ -238,6 +239,51 @@ def needs_final_close(ticker: str, now: datetime | None = None, cache_dir: str |
         and _retry_due(ticker, found, now)
 
 
+_INT64_LIMIT = 9.2e18
+
+
+def _parse_plain_csv(cache_path: Path) -> pd.DataFrame | None:
+    """Programın kendi yazdığı düz önbellek dosyası (gün indeksi, sayı sütunları) Arrow okuyucusuyla; değilse None."""
+    import pyarrow as pa
+    from pyarrow import csv
+
+    table = csv.read_csv(cache_path, read_options=csv.ReadOptions(use_threads=False))
+    names = table.column_names
+    days = table.column(0) if names else None
+    if len(names) < 2 or len(set(names)) != len(names) or table.num_rows == 0 or days.null_count \
+            or not pa.types.is_date32(days.type):
+        return None
+    columns = {}
+    for name in names[1:]:
+        column = table.column(name)
+        if pa.types.is_null(column.type):  # hep boş sütun
+            columns[name] = np.full(table.num_rows, np.nan)
+        elif pa.types.is_float64(column.type) or pa.types.is_int64(column.type):
+            values = column.to_numpy()  # boş hücre → NaN (tam sayı sütunu o zaman ondalıklı olur: pandas gibi)
+            if values.dtype == np.dtype("float64") and np.any(np.isfinite(values) & (np.abs(values) >= _INT64_LIMIT)):
+                return None  # int64'e sığmayan tam sayı yazısını pandas başka türle okur; ayırt edilemez
+            columns[name] = values
+        else:
+            return None
+    index = pd.DatetimeIndex(days.to_numpy().astype("datetime64[us]"), name=names[0] or None)
+    return pd.DataFrame(columns, index=index)
+
+
+def _parse_cache_csv(cache_path: Path) -> pd.DataFrame:
+    """`pd.read_csv(cache_path, index_col=0, parse_dates=True, float_precision="round_trip")` ile aynı tablo.
+
+    G-1081: düz dosyada Arrow okuyucusu kullanılır (25 yıllık dosyada 20 → 5 ms). İkisi de ondalık yazıyı en yakın
+    sayıya çevirir: değerler bit bit aynıdır (`tests/test_hiz_g1081.py`). Arrow'un başka türlü okuduğu ya da okuyamadığı
+    her dosyada (saatli gün, metin sütunu, yarım satır…) pandas okur; hata da onunki olur."""
+    try:
+        frame = _parse_plain_csv(cache_path)
+    except Exception:  # noqa: BLE001 (Arrow okuyamadı: pandas dener)
+        frame = None
+    if frame is None:
+        frame = pd.read_csv(cache_path, index_col=0, parse_dates=True, float_precision="round_trip")
+    return frame
+
+
 _CSV_MEMO: dict[tuple, pd.DataFrame] = {}
 _CSV_MEMO_MAX = 64
 _CSV_MEMO_LOCK = threading.Lock()  # web sunucusu sembolleri aynı anda indirir (08.12)
@@ -255,12 +301,102 @@ def _read_cache_csv(cache_path: Path) -> pd.DataFrame:
     with _CSV_MEMO_LOCK:
         frame = _CSV_MEMO.get(key)
     if frame is None:
-        frame = pd.read_csv(cache_path, index_col=0, parse_dates=True, float_precision="round_trip")
+        frame = _parse_cache_csv(cache_path)
         with _CSV_MEMO_LOCK:
             while len(_CSV_MEMO) >= _CSV_MEMO_MAX:
                 _CSV_MEMO.pop(next(iter(_CSV_MEMO)))
             _CSV_MEMO[key] = frame
     return frame.copy()
+
+
+TAIL_ROWS = 400  # önbellek dosyasının sonunda bundan çok satır değiştiyse dosya baştan yazılır
+_TAIL_WINDOW = 256 * 1024  # sondaki satırlar dosyanın son bu kadar baytında aranır
+
+
+def _forget_cache_csv(cache_path: Path) -> None:
+    """Dosyanın bellekteki okuma kaydını siler: yazıldıktan sonra boyutu ve (kaba saatli diskte) zamanı aynı kalabilir."""
+    path = str(cache_path.resolve())
+    with _CSV_MEMO_LOCK:
+        for key in [key for key in _CSV_MEMO if key[0] == path]:
+            del _CSV_MEMO[key]
+
+
+def _plain(frame: pd.DataFrame) -> bool:
+    """Tablo satır satır, öteki satırlardan bağımsız biçimlenir mi: sayı sütunları ve saati olmayan gün indeksi.
+    (Saatli tek bir gün bütün indeksin yazılışını değiştirir; metin sütununda satır sonu olabilir.)"""
+    index = frame.index
+    return (isinstance(index, pd.DatetimeIndex) and index.tz is None and len(frame.columns) > 0 and frame.columns.is_unique
+            and all(dtype in (np.dtype("float64"), np.dtype("int64")) for dtype in frame.dtypes)
+            and bool((index == index.normalize()).all()))
+
+
+def _same_rows(old: pd.DataFrame, new: pd.DataFrame) -> int:
+    """Baştan kaç satır iki tabloda da aynı yazılır (aynı gün, aynı değerler; 0.0 ile -0.0 ayrı sayılır)."""
+    count = min(len(old), len(new))
+    same = old.index[:count].to_numpy() == new.index[:count].to_numpy()
+    for column in old.columns:
+        a, b = old[column].to_numpy()[:count], new[column].to_numpy()[:count]
+        if a.dtype == np.dtype("float64"):
+            same &= (a.view("int64") == b.view("int64")) | (np.isnan(a) & np.isnan(b))
+        else:
+            same &= a == b
+    return count if same.all() else int(np.argmin(same))
+
+
+def _rewrite_tail(cache_path: Path, merged: pd.DataFrame) -> bool:
+    """Önbellek dosyasının sadece değişen son satırlarını yazar; yapamadıysa (dosya baştan yazılmalı) False.
+
+    Dosyadaki tablo ile `merged` baştan `keep` satır aynıysa dosyanın o kısmı zaten `merged.to_csv`'nin yazacağı
+    baytlardır; kalan satırlar aynı biçimleyiciyle yazılıp dosyanın sonuna konur. Biçimin tuttuğu, dosyadaki son ortak
+    satırın yeniden biçimlenmiş hâliyle bayt bayt karşılaştırılmasıyla denetlenir (başka satır sonu, başka sürüm)."""
+    if not cache_path.exists():
+        return False
+    old = _read_cache_csv(cache_path)
+    if not (_plain(old) and _plain(merged)) or list(old.columns) != list(merged.columns) \
+            or list(old.dtypes) != list(merged.dtypes) or old.index.name != merged.index.name:
+        return False  # başlık ya da sütunların yazılışı değişiyor
+    keep = _same_rows(old, merged)
+    if keep == len(old) == len(merged):
+        return True  # dosya zaten bu tablo
+    dropped = len(old) - keep
+    if keep == 0 or dropped > TAIL_ROWS or len(merged) - keep > TAIL_ROWS:
+        return False
+    with open(cache_path, "r+b") as handle:
+        size = handle.seek(0, os.SEEK_END)
+        start = max(0, size - _TAIL_WINDOW)
+        handle.seek(start)
+        block = handle.read()
+        # Sondan sayılan satır sonları: 1. dosyanın sonu, (dropped + 1). son ortak satırın sonu, (dropped + 2). o satırın başı.
+        ends, at = [], len(block)
+        for _ in range(dropped + 2):
+            at = block.rfind(b"\n", 0, at)
+            if at < 0:
+                return False
+            ends.append(at)
+        if ends[0] != len(block) - 1:
+            return False  # dosya satır sonuyla bitmiyor (yarım yazılmış)
+        anchor = block[ends[dropped + 1] + 1:ends[dropped] + 1]
+        if anchor != merged.iloc[keep - 1:keep].to_csv(header=False).encode("utf-8"):
+            return False
+        handle.seek(start + ends[dropped] + 1)
+        if keep < len(merged):
+            handle.write(merged.iloc[keep:].to_csv(header=False).encode("utf-8"))
+        handle.truncate()
+    return True
+
+
+def _save_cache_csv(cache_path: Path, merged: pd.DataFrame) -> None:
+    """Önbellek dosyasını `merged.to_csv(cache_path)` ile bayt bayt aynı hâle getirir.
+
+    G-1081: her güncellemede 27 yıllık dosya baştan yazılıyordu (sembol başına 60–80 ms). Çoğu güncellemede sadece son
+    birkaç gün değişir: o zaman yalnız o satırlar yazılır (`_rewrite_tail`), hiçbir şey değişmediyse dosyaya dokunulmaz."""
+    try:
+        done = _rewrite_tail(cache_path, merged)
+    except (OSError, ValueError, TypeError):  # okunamayan ya da beklenmeyen biçimli dosya: baştan yazılır
+        done = False
+    if not done:
+        merged.to_csv(cache_path)
+    _forget_cache_csv(cache_path)
 
 
 _SCALE_RTOL = 1e-6
@@ -304,7 +440,7 @@ def forget_latest_day(ticker: str, cache_dir: str | None = None) -> bool:
         return True
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
     meta["end"] = min(pd.Timestamp(meta["end"]), valid[-1]).strftime("%Y-%m-%d")
-    meta_path.write_text(json.dumps(meta), encoding="utf-8")
+    atomic_write_text(meta_path, json.dumps(meta), newline="")  # G-1081: yarım yazılmış kayıt okunmasın
     return True
 
 
@@ -461,7 +597,7 @@ def load_prices(
             dropped = [day for day in waiting if day in old or (newest is not None and newest > day)]
             merged = merged[~merged.index.isin(dropped)]
             unfinished = sorted({day for day in waiting if day not in old} | set(_open_days(ticker, merged, asked)))
-        merged.to_csv(cache_path)
+        _save_cache_csv(cache_path, merged)
         _write_meta(meta_path, new_start, new_end,
                     spliced if coverage is None or rescaled else _read_spliced(meta_path), asked, unfinished)
 

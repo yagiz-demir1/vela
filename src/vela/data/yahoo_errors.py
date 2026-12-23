@@ -124,8 +124,44 @@ class _Collector(logging.Handler):
             self.lines.append(record.getMessage())
 
 
+_turn = threading.local()
+
+
+@contextmanager
+def in_turn(lock: threading.Lock):
+    """Toplu işte bu iş parçacığının hesabını sıraya sokar (G-1081): `lock` hesap yaparken tutulur, Yahoo beklenirken
+    (`download`: cevap ya da istek sınırı) bırakılır.
+
+    Ölçüm (23.12.2026): dört iş parçacığı aynı anda pandas işi yapınca birbirini bekletiyor; sembol başına 88 ms'lik
+    iş 231 ms sürüyordu. Beklemeler yine birlikte geçer, hesap tek tek yapılır."""
+    lock.acquire()
+    _turn.lock = lock
+    try:
+        yield
+    finally:
+        _turn.lock = None
+        lock.release()
+
+
+@contextmanager
+def _out_of_turn():
+    lock = getattr(_turn, "lock", None)
+    if lock is not None:
+        lock.release()
+    try:
+        yield
+    finally:
+        if lock is not None:
+            lock.acquire()
+
+
 def download(ticker: str, **options) -> pd.DataFrame:
     """`yfinance.download`, ama boş cevabın nedeni ağ ya da kaynak hatasıysa `SourceError`. İstek sınırında `gate`."""
+    with _out_of_turn():
+        return _download_patiently(ticker, **options)
+
+
+def _download_patiently(ticker: str, **options) -> pd.DataFrame:
     end = deadline()
     while True:
         if gate.remaining() and (end is None or not gate.wait(end)):

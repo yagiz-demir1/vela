@@ -8,7 +8,27 @@ from __future__ import annotations
 
 import os
 import tempfile
+import time
 from pathlib import Path
+
+# Windows'ta hedef dosyayı başka bir program (virüs tarayıcı, yedekleme, klasörü okuyan başka bir süreç) açık tutarken
+# yerine yazılamaz: "dosya kullanımda" (32, 33) ya da "erişim engellendi" (5). Tutma çoğunlukla çok kısadır.
+BUSY_WAITS = (0.05, 0.1, 0.2, 0.4, 0.8)  # saniye; toplam 1,55
+BUSY_WINERRORS = (5, 32, 33)
+
+
+def replace_patiently(temp: str | os.PathLike, path: str | os.PathLike) -> None:
+    """`os.replace(temp, path)`; hedef dosya Windows'ta başka bir programca tutuluyorsa kısa aralıklarla yeniden dener
+    (G-1081: 23.12.2026'da "Şimdi güncelle" 27 sembolde bu yüzden hata verdi). Süre dolunca hata aynen yükselir. Başka
+    hatalar (gerçek izin sorunu, öteki işletim sistemleri) beklenmez."""
+    for wait in (*BUSY_WAITS, None):
+        try:
+            os.replace(temp, path)
+            return
+        except PermissionError as error:
+            if wait is None or getattr(error, "winerror", None) not in BUSY_WINERRORS:
+                raise
+            time.sleep(wait)
 
 
 def atomic_write_text(path: str | os.PathLike, text: str, *, newline: str | None = None) -> None:
@@ -23,7 +43,7 @@ def atomic_write_text(path: str | os.PathLike, text: str, *, newline: str | None
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline=newline) as handle:
             handle.write(text)
-        os.replace(temp, path)
+        replace_patiently(temp, path)
     except BaseException:
         Path(temp).unlink(missing_ok=True)
         raise
@@ -40,7 +60,7 @@ def atomic_write_with(path: str | os.PathLike, write) -> None:
     os.close(fd)
     try:
         write(Path(temp))
-        os.replace(temp, path)
+        replace_patiently(temp, path)
     except BaseException:
         Path(temp).unlink(missing_ok=True)
         raise
