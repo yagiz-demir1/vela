@@ -49,7 +49,7 @@ def test_saved_strategy_goes_to_paper_tracking_and_stops(app):
     assert "Takibe alındı" in app.page.inner_text("#kayitli-durum")
     assert "0,0 / 7,8 yıl" in summary  # G-1010: kanıt için gereken süre
     evidence = app.page.inner_text("#takip-kanit")
-    assert "yaklaşık 7,8 yıl" in evidence and "6 ayda ise sadece %11" in evidence and "birlikte" not in evidence
+    assert "yaklaşık 7,8 yıl" in evidence and "6 ayda ise sadece %11" in evidence and "takip denendiği" not in evidence
 
     row.locator("button", has_text="Takibe al").click()  # aynı liste ikinci kez alınmaz
     app._wait("() => document.getElementById('kayitli-durum').innerText.includes('zaten takipte')", None, 5_000,

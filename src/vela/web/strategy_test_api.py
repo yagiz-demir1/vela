@@ -329,7 +329,12 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
             return equity_metrics(daily_result(step_result(halves, cost_bps, options, left))["equity"] if by_steps
                                   else backtest_equity(left))
 
-        without_best = best_trades_report(traded.to_frame("close"), trade_positions.to_frame("close"), measure_trades)
+        # Sıralama motorun gerçekten kazandığı fiyatla: ertesi gün açılışında gün i'nin pozisyonu i+1'in açılışında başlar.
+        filled = (options["open_prices"].shift(-1).fillna(close) if options.get("execution") == "next_open" else traded)
+        cost_table = cost_bps.reindex(filled.index, method="ffill").to_frame() if isinstance(cost_bps, pd.Series) else cost_bps
+        without_best = best_trades_report(
+            filled.to_frame("close"), trade_positions.to_frame("close"), measure_trades, cost_rate=cost_table / 10000,
+            cash=spread_cash(options.get("cash_returns"), filled.index), borrow_bps=options["borrow_bps"])
         if by_steps:
             free = equity_metrics(daily_result(step_result(halves, 0.0, options))["equity"])["total_return"]
             notes.append(cost_free_note(free, metrics["total_return"]))

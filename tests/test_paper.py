@@ -257,3 +257,9 @@ def test_api_list_tells_how_long_a_record_must_be(client):
     assert client.get("/api/paper").json()["evidence"] == evidence(2)
     client.post(f"/api/paper/{first['id']}/active", json={"active": False}, headers=OWN)
     assert client.get("/api/paper").json()["evidence"] == evidence(1)
+    # Günü kaydedilmiş takip durdurulsa da denenmiş sayılır: kötüleri durdurmak kalanı kanıta yaklaştırmaz
+    client.post(f"/api/paper/{first['id']}/active", json={"active": True}, headers=OWN)
+    client.clock["now"] = utc("2026-12-01 23:00")
+    client.post("/api/paper/check", headers=OWN)
+    client.post(f"/api/paper/{first['id']}/active", json={"active": False}, headers=OWN)
+    assert client.get("/api/paper").json()["evidence"] == evidence(2)

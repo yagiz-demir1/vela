@@ -157,7 +157,7 @@ function renderEvidence(evidence) {
     + `bir strateji bile bu sürede ${wholePercent(evidence.power)}, 6 ayda ise sadece ${wholePercent(evidence.chance_6m)} olasılıkla kanıtlanır.`,
   '"İyi strateji": al-tut\'a yıllık farkı, bu farkın yıllık oynaklığı kadar olan. Daha zayıf bir stratejide süre daha da uzundur.'] : [];
   if (evidence?.family > 1) {
-    lines.push(`${evidence.family} takip birlikte izlendiği için süre uzadı: çok takipten birinin şansla iyi çıkması daha kolaydır.`);
+    lines.push(`${evidence.family} takip denendiği için (durdurulanlar dahil) süre uzadı: çok takipten birinin şansla iyi çıkması daha kolaydır.`);
   }
   $('takip-kanit').replaceChildren(...lines.map((text) => element('p', 'soluk-not', text)));
 }

@@ -1,7 +1,7 @@
 """Kağıt işlem API'si (07.12; kayıt ve hesap `vela.forward.paper`).
 
 - `GET /api/paper`: takipler ve günlükten özetleri (veri okumaz); `evidence`: sonucun kanıt sayılması için gereken
-  süre, açık takip sayısına göre (G-1010).
+  süre; açık takipler ve günü kaydedilmiş durdurulanlar sayılır (G-1010).
 - `POST /api/paper` `{"strategy": dosya, "symbol"?: str, "universe"?: liste adı, "discovery"?: bool}`: takip başlar
   (kod kopyalanır). `discovery`: kodun başındaki keşif listesiyle (G-807). Aynı strateji aynı listede açık takipteyse 409.
 - `POST /api/paper/check`: açık takiplerin kesinleşmiş yeni günleri kaydedilir. Ekran açılışta ve saatte bir çağırır.
@@ -74,8 +74,9 @@ def register_paper_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             items = [_with_code_note(paper.summary(t)) for t in paper.list_trackings()]
         except ValueError as exc:  # bozuk takip dosyası
             raise HTTPException(500, f"Kağıt işlem kaydı okunamadı: {exc}") from None
-        active = sum(1 for item in items if item["active"])
-        return {"trackings": items, "notes": NOTES, "evidence": evidence(active)}
+        # Durdurulan takip de denenmiştir: sayılmazsa kötüleri durdurmak kalanın süresini kısaltırdı.
+        tried = sum(1 for item in items if item["active"] or item["days"])
+        return {"trackings": items, "notes": NOTES, "evidence": evidence(tried)}
 
     @app.post("/api/paper")
     def paper_add(request: Request, body: PaperSpec) -> dict:

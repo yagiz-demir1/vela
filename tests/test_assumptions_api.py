@@ -221,3 +221,19 @@ def test_single_test_reports_the_return_without_the_best_five_trades(make):
     equity = run_backtest(prices["close"], positions, cost_bps=10)["equity"]
     assert part["total_return"] == pytest.approx(equity_metrics(equity)["total_return"])
     assert part["total_return"] < body["metrics"]["total_return"]
+
+
+def test_best_trades_are_ranked_by_the_prices_really_traded(make):
+    """Ertesi gün açılışında işlem: sinyalden sonraki gece boşluğu kazanılmaz; sıralama açılıştan açılışa olmalı."""
+    body = run(make(), execution="next_open").json()
+    prices = frame("GARAN.IS")
+    positions = compile_strategy(MA).positions(prices).astype(float)
+    held = positions.copy()
+    opens = prices["open"].shift(-1).fillna(prices["close"])
+    starts = np.flatnonzero((held > 0) & (held.shift(1).fillna(0) == 0))
+    ends = [next((j for j in range(i, len(held)) if held.iloc[j] == 0), len(held) - 1) for i in starts]
+    gains = sorted(((opens.iloc[e] / opens.iloc[s], s, e) for s, e in zip(starts, ends)), reverse=True)[:5]
+    for _, start, end in gains:
+        held.iloc[start:end] = 0.0
+    equity = run_backtest(prices["close"], held, cost_bps=10, execution="next_open", open_prices=prices["open"])["equity"]
+    assert body["without_best"]["total_return"] == pytest.approx(equity_metrics(equity)["total_return"])

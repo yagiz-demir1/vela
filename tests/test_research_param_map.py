@@ -86,3 +86,12 @@ def test_average_leaves_out_few_trade_and_broken_settings():
 def test_average_needs_at_least_two_working_settings():
     assert average_settings([measured(10, 0.9, 1.0)]) is None
     assert average_settings([]) is None
+
+
+def test_average_compares_each_setting_with_its_own_benchmark():
+    """Bir sembolde hata veren ayarın al-tut'u farklıdır; sonuç ayarların sırasına bağlı olmamalı."""
+    rows = [measured(10, 0.9, 1.0, benchmark=2.0), measured(20, 0.3, 0.6), measured(30, 0.6, 0.7)]
+    result = average_settings(rows)
+    assert result["beat"] == 2 and result["benchmark"]["total_return"] == 0.5 and result["mixed"] is True
+    assert average_settings(rows[::-1])["beat"] == 2
+    assert average_settings(rows[1:])["mixed"] is False

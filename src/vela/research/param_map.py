@@ -37,7 +37,8 @@ def average_settings(candidates: list[dict]) -> dict[str, Any] | None:
     ölçülerinin ortalamasıdır; ayarları birlikte kullanan bir portföyün sonucu değildir.
 
     `count`: ortalamaya giren ayar; `skipped`: hata veren, ölçülemeyen ya da `MIN_TRADES`'ten az işlemli ayar; `beat`:
-    al-tut'tan çok kazandıran ayar sayısı. Ortalamaya giren ayar 2'den azsa None.
+    kendi al-tut'undan çok kazandıran ayar sayısı. Ayar bazı sembollerde hata verirse al-tut'u da kalan sembollerdir;
+    o zaman ayarların çoğunun al-tut'u gösterilir ve `mixed` True olur. Ortalamaya giren ayar 2'den azsa None.
     """
     rows = []
     for candidate in candidates:
@@ -52,13 +53,14 @@ def average_settings(candidates: list[dict]) -> dict[str, Any] | None:
 
     values = [measures(row["result"]["metrics"]) for row in rows]
     best = max(rows, key=lambda row: row["result"]["metrics"]["sharpe"])
-    benchmark = measures(rows[0]["result"]["benchmark"])  # al-tut ayara bağlı değildir
-    hold = benchmark["total_return"]
+    holds = [measures(row["result"]["benchmark"]) for row in rows]
+    benchmark = max(holds, key=holds.count)
+    pairs = [(value["total_return"], hold["total_return"]) for value, hold in zip(values, holds)]
     return {"count": len(rows), "skipped": len(candidates) - len(rows),
             "best": {"params": best["code_params"], **measures(best["result"]["metrics"])},
             "average": {key: fmean(value[key] for value in values) for key in ("sharpe", "total_return")},
-            "beat": None if hold is None else sum(value["total_return"] > hold for value in values),
-            "benchmark": benchmark}
+            "beat": sum(hold is not None and value > hold for value, hold in pairs),
+            "benchmark": benchmark, "mixed": any(hold != benchmark for hold in holds)}
 
 
 def param_map(candidates: list[dict]) -> dict[str, Any] | None:

@@ -119,8 +119,9 @@ export function renderAverage(box, summary) {
   table.append(head, body);
   const lines = [element('p', 'harita-aciklama', 'Gelecek için beklentiyi en iyi ayara değil ortalamaya göre kur: geçmişin en iyi '
     + 'ayarı sonraki yılın en iyisini neredeyse hiç göstermiyor (22.12 ölçümü, 5 piyasa: sıra ilişkisi 0,08).')];
-  if (summary.beat !== null) {
-    lines.push(element('p', 'harita-aciklama', `Al-tut'tan çok kazandıran ayar: ${summary.beat} / ${summary.count}`));
+  lines.push(element('p', 'harita-aciklama', `Al-tut'tan çok kazandıran ayar: ${summary.beat} / ${summary.count}`));
+  if (summary.mixed) {
+    lines.push(element('p', 'harita-aciklama', "Bazı ayarlar her sembolde çalışmadı: al-tut'ları farklı sembollerden, tablodaki al-tut ayarların çoğununki."));
   }
   if (summary.skipped) {
     lines.push(element('p', 'harita-aciklama', `Ortalamaya girmeyen ayar: ${summary.skipped} (hata ya da 3'ten az işlem)`));

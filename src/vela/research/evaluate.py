@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 
 from vela.engine.sessions import daily_result, spread_cash
-from vela.engine.portfolio import align_closes, equal_weight, run_portfolio
+from vela.engine.portfolio import align_closes, cost_rates, equal_weight, run_portfolio
 from vela.metrics import equity_metrics, finite_or_none, hit_rate, trade_count
 from vela.metrics.trades import best_trades_report
 from vela.validation.walkforward import walk_forward_splits
@@ -199,7 +199,8 @@ def evaluate_candidate(
         curves["cash_equity"] = weekly_points((1.0 + cash_returns).cumprod() / (1.0 + cash_returns.iloc[0]))
 
     without_best = best_trades_report(traded, weights, lambda held: {
-        key: finite_or_none(value) for key, value in equity_metrics(strategy_run(cost_bps, held)["equity"]).items()})
+        key: finite_or_none(value) for key, value in equity_metrics(strategy_run(cost_bps, held)["equity"]).items()},
+        cost_rate=cost_rates(cost_bps, traded), cash=cash_returns if steps is None else spread_cash(cash_returns, traded.index))
 
     return {
         "metrics": metrics,
