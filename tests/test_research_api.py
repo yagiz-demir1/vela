@@ -201,11 +201,15 @@ def test_unknown_or_missing_picked_symbol_is_rejected(make):
 # --- G-805: listenin endeksinin kendisinde test (Yağız 18.12: "endeks için denediğimiz ayrı bi yer olsun seçenek olsun") ---
 
 
-def test_universes_name_their_index_when_it_exists(make):
+def test_universes_name_their_index_and_say_which_lists_are_stocks(make):
     universes = {u["name"]: u for u in make().get("/api/research/universes").json()}
     assert universes["NASDAQ100"]["index"] == "^NDX" and universes["BIST30"]["index"] == "XU030.IS"
     assert universes["SP500"]["index"] == "^GSPC" and "NASDAQ" in universes["NASDAQ100"]["index_name"]
     assert universes["Emtia"]["index"] is None
+
+    # universes say which lists are stocks
+    assert universes["NASDAQ100"]["stocks"] is True and universes["SP100"]["stocks"] is True
+    assert universes["Emtia"]["stocks"] is False
 
 
 def test_research_on_the_index_itself_tests_only_the_index(make):
@@ -237,12 +241,6 @@ def test_asset_types_are_fixed_baskets_without_stocks(make):
     assert {"GC=F", "CL=F"} <= set(commodities)
     assert {"ES=F", "NQ=F", "GC=F", "CL=F"} <= set(futures) and all(s.endswith("=F") for s in futures)
     assert all(t["count"] == len(t["symbols"]) and t["name"] for t in types.values())
-
-
-def test_universes_say_which_lists_are_stocks(make):
-    universes = {u["name"]: u for u in make().get("/api/research/universes").json()}
-    assert universes["NASDAQ100"]["stocks"] is True and universes["SP100"]["stocks"] is True
-    assert universes["Emtia"]["stocks"] is False
 
 
 def test_research_on_an_asset_type_tests_the_whole_basket(make):

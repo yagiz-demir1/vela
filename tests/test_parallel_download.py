@@ -53,38 +53,32 @@ def make_client(tmp_path, source):
     return TestClient(create_app(source=source, store_root=tmp_path / "depo"), base_url="http://127.0.0.1:8000")
 
 
-def test_scan_downloads_stale_symbols_in_parallel_and_gives_the_same_result(tmp_path):
+def test_scan_downloads_stale_symbols_in_parallel_once_and_gives_the_same_result(tmp_path):
+    # Tek tarama, bütün beklentiler aynı sonuç üzerinde ölçülür (G-1120).
     parallel = CountingSource()
-    data = make_client(tmp_path / "a", parallel).get(
-        "/api/scan", params={"condition": "close > 0", "universe": "Emtia"}).json()
+    first = make_client(tmp_path / "a", parallel)
+    data = first.get("/api/scan", params={"condition": "close > 0", "universe": "Emtia"}).json()
     assert parallel.max_running > 1  # aynı anda birden çok indirme
     assert parallel.max_running <= web_app.PREFETCH_WORKERS
+    assert set(data["errors"]) == {FAILING} and "sahte kaynak hatası" in data["errors"][FAILING]
+    assert parallel.calls[FAILING] == 1  # ön indirmede hata verdi; tarama döngüsü bir daha denemez
+    assert all(count == 1 for count in parallel.calls.values())
+    scanned = dict(parallel.calls)
 
     # Aynı tarama, sembol sembol (önceden indirilmiş depo) aynı sonucu verir.
     sequential = CountingSource(delay=0)
     client = make_client(tmp_path / "b", sequential)
-    for symbol in parallel.calls:
+    for symbol in scanned:
         client.get("/api/candles", params={"symbol": symbol})
     again = client.get("/api/scan", params={"condition": "close > 0", "universe": "Emtia"}).json()
     assert data == again
-    assert set(data["errors"]) == {FAILING}
 
+    first.get("/api/candles", params={"symbol": FAILING})
+    assert parallel.calls[FAILING] == 2  # hata hatırlanmaz; kullanıcı tekrar denerse yeniden indirilir
 
-def test_failing_symbol_is_tried_once_per_request(tmp_path):
-    source = CountingSource()
-    data = make_client(tmp_path, source).get(
-        "/api/scan", params={"condition": "close > 0", "universe": "Emtia"}).json()
-    assert FAILING in data["errors"] and "sahte kaynak hatası" in data["errors"][FAILING]
-    assert source.calls[FAILING] == 1  # ön indirmede hata verdi; tarama döngüsü bir daha denemez
-    assert all(count == 1 for count in source.calls.values())
-
-
-def test_a_later_request_tries_the_failing_symbol_again(tmp_path):
-    source = CountingSource()
-    client = make_client(tmp_path, source)
-    client.get("/api/scan", params={"condition": "close > 0", "universe": "Emtia"})
-    client.get("/api/candles", params={"symbol": FAILING})
-    assert source.calls[FAILING] == 2  # hata hatırlanmaz; kullanıcı tekrar denerse yeniden indirilir
+    first.get("/api/market-summary", params={"group": "emtia"})
+    ok = {symbol for symbol in scanned if symbol != FAILING}
+    assert all(parallel.calls[symbol] == scanned[symbol] for symbol in ok)  # 6 saatlik tazelik kuralı aynı
 
 
 def test_market_summary_and_quotes_download_in_parallel(tmp_path):
@@ -101,16 +95,6 @@ def test_market_summary_and_quotes_download_in_parallel(tmp_path):
     assert source2.max_running > 1
     assert [row["symbol"] for row in rows] == ["THYAO.IS", "ASELS.IS", "GARAN.IS", "AKBNK.IS"]  # sıra korunur
     assert all(row["close"] is not None for row in rows)
-
-
-def test_fresh_symbols_are_not_downloaded_again(tmp_path):
-    source = CountingSource()
-    client = make_client(tmp_path, source)
-    client.get("/api/scan", params={"condition": "close > 0", "universe": "Emtia"})
-    before = dict(source.calls)
-    client.get("/api/market-summary", params={"group": "emtia"})
-    ok = {symbol for symbol in before if symbol != FAILING}
-    assert all(source.calls[symbol] == before[symbol] for symbol in ok)  # 6 saatlik tazelik kuralı aynı
 
 
 @pytest.mark.parametrize("path", ["batch", "portfolio"])

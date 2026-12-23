@@ -58,7 +58,7 @@ def post(client, **body):
     return client.post("/api/strategy/batch", json={"code": MA, "universe": "Bankalar", **body}, headers=OWN)
 
 
-def test_batch_reports_every_symbol_against_buy_and_hold(make):
+def test_batch_reports_every_symbol_against_buy_and_hold_and_matches_the_single_symbol_test(make):
     client, seen, db = make()
     response = post(client, cost_bps=10)
     assert response.status_code == 200, response.text
@@ -81,6 +81,17 @@ def test_batch_reports_every_symbol_against_buy_and_hold(make):
                                                                       "real_total_return"}
     assert body["errors"] == {} and body["failed"] == [] and body["lookahead"] is False
 
+    # Aynı kod, aynı sembol, aynı dönem: toplu testteki satır tek sembol testiyle aynı sonucu verir.
+    row = next(r for r in rows if r["symbol"] == "GARAN.IS")
+    single = client.post("/api/strategy/test", headers=OWN, json={
+        "symbol": "GARAN.IS", "timeframe": "1d", "code": MA, "cost_bps": 10, "period": "gelistirme"})
+    assert single.status_code == 200, single.text
+    single = single.json()
+    assert row["total_return"] == pytest.approx(single["metrics"]["total_return"])
+    assert row["sharpe"] == pytest.approx(single["metrics"]["sharpe"])
+    assert row["trades"] == single["metrics"]["trades"]
+    assert row["bench_total_return"] == pytest.approx(single["benchmark"]["total_return"])
+
 
 def test_batch_only_sees_the_development_period_and_counts_trials(make):
     client, seen, db = make()
@@ -90,20 +101,6 @@ def test_batch_only_sees_the_development_period_and_counts_trials(make):
     assert body["trials"] == count_trials(str(db), "gelistirme", source="ekran") == 3  # her sembol bir deneme
     assert post(client).json()["trials"] == 6
     assert count_trials(str(db), "final") == 0
-
-
-def test_batch_matches_the_single_symbol_test(make):
-    """Aynı kod, aynı sembol, aynı dönem: toplu testteki satır tek sembol testiyle aynı sonucu verir."""
-    client, seen, db = make()
-    row = next(r for r in post(client, cost_bps=10).json()["rows"] if r["symbol"] == "GARAN.IS")
-    single = client.post("/api/strategy/test", headers=OWN, json={
-        "symbol": "GARAN.IS", "timeframe": "1d", "code": MA, "cost_bps": 10, "period": "gelistirme"})
-    assert single.status_code == 200, single.text
-    single = single.json()
-    assert row["total_return"] == pytest.approx(single["metrics"]["total_return"])
-    assert row["sharpe"] == pytest.approx(single["metrics"]["sharpe"])
-    assert row["trades"] == single["metrics"]["trades"]
-    assert row["bench_total_return"] == pytest.approx(single["benchmark"]["total_return"])
 
 
 def test_one_failing_symbol_does_not_hide_the_others(make):
