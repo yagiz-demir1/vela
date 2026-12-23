@@ -445,6 +445,13 @@ Yağız 23.12 ("1. ve 2. olsun ve geliştirmeler"): 22.12 kaynak araştırmasın
 - Kayıtlı adaylar yeniden hesaplanmaz: şans testi nakit faizini beceri saymadığı için p-değeri neredeyse değişmez (ölçüldü). Eski ve yeni oturumun yıllık getirisi yan yana konurken yarım puana kadar fark bundandır.
 - Eski adayın şans testi o günkü nakit hesabıyla yapılır (`history=False`): eğride olmayan faiz çıkarılsaydı aday yanlışlıkla kötü ölçülürdü.
 
+## 23.12: Açığa satışta satılan adet sabittir (G-1070)
+
+- **Eskisi:** motor açık pozisyonu her gün sermayenin %100'üne maliyetsiz geri ayarlıyordu. Sonuç, programın kendi işlem listesiyle ve backtesting.py/vectorbt ile tutmuyordu; çoğu sembolde zarar olduğundan büyük görünüyordu.
+- **Yenisi:** hedef pozisyon değişmedikçe adet değişmez. Zarar büyürse pozisyon sermayeden büyük olabilir; sermaye biterse test 0'da kalır (teminat çağrısı modellenmez).
+- **Değişmeyen:** çok sembollü portföy ağırlıkları her gün dengelemeye devam eder (portföyün tanımı); 0–1 arası alım pozisyonları da eskisi gibidir. Nakit faizi ve ödünç maliyeti pozisyonun oranını değiştirmez (küçük yaklaşım).
+- Kayıtlı eski sonuçlar yeniden hesaplanmaz: açığa satan eski ve yeni test yan yana konursa fark bundan olabilir. Sanal portföyün getirisi günlükten hesaplandığı için yeni kurala geçer.
+
 ## 23.12: 2000 öncesi yalnız DAX ve NASDAQ-100'de, yalnız bütün semboller eskiyse (G-1033)
 
 - Neden: şans testinin gücü. Gerçek bir üstünlük (kalan Sharpe 0,5) 200 deneme içinde 2000'den başlayan geçmişle yaklaşık %25, 1985/1987'den başlayanla %47 olasılıkla kanıtlanıyor (23.12 ölçümü).

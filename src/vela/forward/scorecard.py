@@ -149,7 +149,7 @@ def _paper_daily(rows: pd.DataFrame) -> pd.DataFrame:
         positions, returns = paper.paper_series(group)
         previous = np.concatenate([[0.0], positions[:-1]])
         cost = trade_cost_bps(symbol) / 10_000
-        strat = (1 + previous * returns) * (1 - cost * np.abs(positions - previous)) - 1
+        strat = paper.daily_growth(positions, returns, cost) - 1
         parts.append(pd.DataFrame({"symbol": symbol, "date": group["date"].to_numpy(), "prev_position": previous,
                                    "price_return": returns, "strat_return": strat}))
     return pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(
@@ -190,7 +190,7 @@ def journal_lines(path: Path) -> list[dict[str, Any]]:
             previous = np.concatenate([[0.0], positions[:-1]])
             parts.append(pd.DataFrame({"symbol": f"{ticker}|{_params}", "date": rows["date"].to_numpy(),
                                        "prev_position": previous, "price_return": returns,
-                                       "strat_return": previous * returns}))
+                                       "strat_return": paper.daily_growth(positions, returns, 0.0) - 1}))
         frame = pd.concat(parts, ignore_index=True)
         line = line_stats(frame)
         # Getiri ve al-tut `/api/forward` ile aynı: günlük ortalama sermaye eğrisinin son günü (son gün kaydı

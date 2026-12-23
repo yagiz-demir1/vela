@@ -32,6 +32,7 @@ import pandas as pd
 
 from vela.data.symbols import display_name, get_symbol
 from vela.engine.market_rules import restrict_shorts, trade_cost_bps
+from vela.engine.shorting import carried_weights, price_factors
 from vela.data.atomic import atomic_write_text
 
 DEFAULT_DIR = Path("veri") / "kagit"
@@ -299,16 +300,17 @@ def record_tracking(tracking: dict[str, Any], read_daily: Callable[[str], pd.Dat
 # --- hesap ----------------------------------------------------------------------------------------------------
 
 
+def daily_growth(positions: np.ndarray, returns: np.ndarray, cost: float) -> np.ndarray:
+    """Gün gün sermaye çarpanı. Pozisyonlar günlerin kapanışında alınır: i. günün getirisi (i-1). günün pozisyonuyla;
+    maliyet değişim kadar. Açığa satışta adet motordaki gibi sabittir (G-1070)."""
+    before, held = carried_weights(np.cumprod(1.0 + returns), positions)
+    growth = price_factors(np.concatenate(([0.0], held[:-1])), returns)
+    return growth * np.maximum(1.0 - cost * np.abs(held - before), 0.0)
+
+
 def _chain(positions: np.ndarray, returns: np.ndarray, cost: float) -> float:
-    """Pozisyonlar günlerin kapanışında alınır: i. günün getirisi (i-1). günün pozisyonuyla; maliyet değişim kadar."""
-    equity = 1.0
-    previous = 0.0
-    for i, position in enumerate(positions):
-        if i > 0:
-            equity *= 1.0 + previous * returns[i]
-        equity *= 1.0 - cost * abs(position - previous)
-        previous = position
-    return equity - 1.0
+    """Kağıt getiri: `daily_growth` çarpanlarının bileşiği."""
+    return float(np.prod(daily_growth(positions, returns, cost)) - 1.0)
 
 
 def paper_series(rows: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:

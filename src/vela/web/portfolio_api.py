@@ -214,7 +214,7 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
             member = targets[index]["member"]
             weights[index] = sleeve_weights(members_only(closes[own], member, clipped).reindex(columns=closes.columns), clipped)
             benchmarks[index] = equal_weight(members_only(closes[own], member).reindex(columns=closes.columns))
-            alone = run(weights[index])
+            alone = run_portfolio(closes[own], weights[index][own], cost_bps=costs, cash_returns=cash_returns)
             bench = run(benchmarks[index])
             returns[index] = alone["returns"] - (cash_returns if cash_returns is not None else 0.0)
             sleeves_out.append({

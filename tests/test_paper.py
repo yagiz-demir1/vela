@@ -130,7 +130,7 @@ def test_bist_stock_has_no_short_position_and_costs_are_charged():
     rows = paper.read_journal(usa["id"])
     assert set(rows["position"]) == {-1.0}
     positions, returns = paper.paper_series(rows)
-    gross = np.prod(1 - returns[1:]) - 1
+    gross = 1 - np.prod(1 + returns[1:])  # G-1070: satılan adet sabit
     assert paper.summary(usa)["paper_return"] < gross  # giriş maliyeti düşüldü
 
 
