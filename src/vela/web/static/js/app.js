@@ -26,7 +26,8 @@ import { $, span, setStatus } from './dom.js';
 import { setupIndicatorPanel, renderIndicatorLegend, updateIndicators, reloadIndicatorDefs } from './indicator-panel.js';
 import { setupFinancialControls, loadFinancials } from './financials-view.js';
 import { setupListPanel, followSymbol, reloadUserLists, renderSymbolList } from './list-panel.js';
-import { setupStrategyPanel } from './strategy.js';
+import { setupStrategyPanel, loadSaved as loadSavedStrategies } from './strategy.js';
+import { loadSavedList, loadTrackings } from './research-saved.js';
 import { setupDrawings } from './drawings.js';
 import { startAccountSync } from './account.js';
 import { setupChartMaximize } from './chart-maximize.js';
@@ -120,6 +121,13 @@ function showArrived(items) {
   if (codes.length) {
     reloadIndicatorDefs({ synced: true });
     refreshEditor(codes);
+  }
+  if (items.some(([kind]) => kind === 'strateji')) {
+    loadSavedStrategies();
+    if ($('kayitli-fikirler').offsetParent) { // kapalı sayfa açılırken kendisi okur
+      loadSavedList();
+      loadTrackings(); // G-1150: değişen ya da silinen stratejinin takibinde uyarı görünsün
+    }
   }
   items.filter(([kind]) => kind === 'cizim').forEach(([, key]) => drawings.reload(key));
   const settings = items.filter(([kind]) => kind === 'ayar').map(([, key]) => key);
