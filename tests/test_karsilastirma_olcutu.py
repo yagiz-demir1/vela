@@ -6,6 +6,7 @@ Ağa çıkılmaz: sahte fiyatlar `test_assumptions_api.frame`'den (USDTRY=X yük
 import os
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -146,3 +147,23 @@ def test_factor_test_compares_a_list_with_its_own_index():
     assert list_index("NASDAQ100", "AAPL") == "^NDX"
     assert list_index("SP500", "AAPL") == "^GSPC"
     assert list_index("Kendi listem", "THYAO.IS") == "XU100.IS"  # hazır endeks listesi değil: piyasasının endeksi
+
+
+def test_factor_test_falls_back_to_the_market_index():
+    """G-1170: listenin kendi endeksi (XU030.IS) okunamazsa eski kıyas (XU100.IS) kalır, satır boş kalmaz."""
+    from vela.web import factor_api
+    from vela.web.strategy_test_api import Assumptions
+
+    days = pd.bdate_range("2024-01-01", periods=30)
+    prices = pd.DataFrame({name: np.linspace(10, 13, 30) for name in ("open", "high", "low", "close")}, index=days)
+    prices["volume"] = 1.0
+
+    def read_daily(symbol):
+        if symbol == "XU030.IS":
+            raise LookupError("veri yok")
+        return prices
+
+    notes: list[str] = []
+    got = factor_api._index_curve(prices, {"THYAO.IS": prices}, Assumptions(), read_daily, None, notes, "BIST30")
+    assert got["symbol"] == "XU100.IS"
+    assert any("XU030.IS" in note for note in notes) and notes[-1] == "Karşılaştırma XU100.IS ile yapıldı."

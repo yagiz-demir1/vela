@@ -85,7 +85,7 @@ QUARTER_YEARS = 3  # çeyreklikte 3 yıl × 4 çeyrek (ilk çeyreklerin farkı i
 ISYATIRIM_TIMEOUT = 20
 ISYATIRIM_WORKERS = 8
 ISYATIRIM_PAUSE = 600  # sn
-ISYATIRIM_VERSION = 4  # İş Yatırım rakamlarının hesabı değişince artar: ekrandaki eski kayıt yenilenir (4: G-953)
+ISYATIRIM_VERSION = 5  # İş Yatırım rakamlarının hesabı değişince artar: ekrandaki eski kayıt yenilenir (5: G-1174)
 _isyatirim_down_until = 0.0  # time.monotonic() değeri; bu ana kadar İş Yatırım atlanır
 # G-375 (11.12 inceleme): site ~8 eş zamanlı istekten sonra cevap vermeyi kesiyor. Bütün program için aynı anda en çok
 # `ISYATIRIM_SLOTS` istek (karşılaştırma ve arka plan yenilemeleri dahil); arka planda aynı anda en çok

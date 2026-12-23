@@ -430,3 +430,13 @@ def test_old_version_stays_marked_until_the_long_source_answers(tmp_path):
     fixed = pit.load("THYAO.IS", cache_dir=tmp_path, source=source)
     assert calls == [True, True] and fixed["rows"] == pit.ROWS_VERSION
     assert fixed["records"][0]["values"]["revenue"] == 955.0
+
+
+def test_bist_record_without_any_share_count_is_not_complete():
+    """G-1174: sigorta şirketinin eski kaydında pay sayısı yok; eksik sayılır ki uzun geçmiş pay sayısıyla baştan insin."""
+    record = {"end": "2025-12-31", "kind": "A", "values": {"equity": 5.0}}
+    item = {"full": True, "rows": pit.ROWS_VERSION, "long": True, "records": [record]}
+    assert not pit.complete("TURSG.IS", item)
+    assert pit.complete("TURSG.IS", {**item, "share_rule": pit.SHARE_RULE})  # bir kez denendi: döngüye girmez
+    record["values"]["shares"] = 10.0e9
+    assert pit.complete("TURSG.IS", item)

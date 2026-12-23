@@ -52,8 +52,7 @@ function sortBy(key) {
   if (!shown?.results.length) return;
   sorted = { key, descending: sorted.key === key ? !sorted.descending : !['symbol', 'name'].includes(key) };
   const results = sortScanResults(shown.results, key, sorted.descending);
-  renderResults({ ...shown, results }, false);
-  setValuationSymbols(results);
+  renderResults({ ...shown, results }, false);  // ucuzluk analizi aynı sembollerle sürer: sıralama onu sıfırlamaz
 }
 
 function markSorted() {
