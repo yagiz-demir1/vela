@@ -2671,8 +2671,6 @@
     "Test başlangıç tarihi": "Startdatum des Tests",
     "Test bitiş tarihi": "Enddatum des Tests",
     "Tarihleri temizle": "Daten löschen",
-    "Tarihleri sil: seçili dönemin tamamı test edilir": "Daten löschen: Der gesamte gewählte Zeitraum wird getestet",
-    "Boş bırakılırsa seçili dönemin tamamı test edilir.": "Bleibt es leer, wird der gesamte gewählte Zeitraum getestet.",
     "tarih aralığı": "Datumsbereich",
     "Başlangıç tarihi bitiş tarihinden sonra olamaz.": "Das Startdatum darf nicht nach dem Enddatum liegen.",
     "Seçilen tarih aralığında veri yok.": "Keine Daten im gewählten Datumsbereich.",
@@ -3639,7 +3637,7 @@
     "Eşitleme tamamlanamadı: veri başka bir bilgisayarda sürekli değişiyor.": "Der Abgleich wurde nicht fertig: Die Daten ändern sich ständig auf einem anderen Computer.",
     "Başlangıç günü": "Starttag",
     "Testin başlangıç günü": "Starttag des Tests",
-    "Al-tut, şans testi, kayan pencere ve maliyet bu günden ölçülür; önceki veri sadece göstergeleri ısıtır. Boşsa verinin ilk gününden başlar.": "Buy & Hold, Zufallstest, rollierende Fenster und Kosten werden ab diesem Tag gemessen; frühere Daten dienen nur zum Einschwingen der Indikatoren. Ist das Feld leer, beginnt der Test am ersten Tag der Daten.",
+    "Al-tut, şans testi, kayan pencere ve maliyet bu günden ölçülür; önceki veri sadece göstergeleri ısıtır. Boşsa test 01.01.1995'te başlar; veri daha geç başlıyorsa verinin ilk gününde.": "Buy & Hold, Zufallstest, rollierende Fenster und Kosten werden ab diesem Tag gemessen; frühere Daten dienen nur zum Einschwingen der Indikatoren. Bleibt es leer, beginnt der Test am 01.01.1995 oder am ersten Tag der Daten, falls dieser später liegt.",
     "Endeks ve emtiada açığa satış vadeliyle yapılmış sayıldı: teminat ve satış tutarı da faiz kazandı.": "Leerverkäufe von Indizes und Rohstoffen gelten als mit Futures ausgeführt: Auch Sicherheiten und Verkaufserlös wurden verzinst.",
     "Fiyat endeksinde temettü hesapta yok: açığa satış yılda yaklaşık temettü oranı kadar olduğundan iyi görünür.": "Ein Kursindex enthält keine Dividenden: Leerverkäufe sehen pro Jahr etwa um die Dividendenrendite besser aus, als sie sind.",
     "Isı haritası": "Heatmap",
@@ -3810,7 +3808,10 @@
     "Boşluklar kârın bir yıl öncesine göre artmadığı dönemlerdir: büyüme eksiyken PEG hesaplanmaz. Büyüme sıfıra yaklaşınca PEG sıçrar.": "Die Lücken sind Zeiträume, in denen der Gewinn gegenüber dem Vorjahr nicht gestiegen ist: Bei negativem Wachstum wird kein PEG berechnet. Nähert sich das Wachstum null, springt das PEG.",
     "sıradaki": "als Nächstes",
     "veri bekleniyor": "Daten ausstehend",
-    "Olay geçti; değer resmi veri serisinde henüz yayımlanmadı. Faiz kararlarında seri birkaç gün gecikebilir.": "Das Ereignis ist vorbei; der Wert steht noch nicht in der offiziellen Datenreihe. Bei Zinsentscheiden kann die Reihe einige Tage nachhinken."
+    "Olay geçti; değer resmi veri serisinde henüz yayımlanmadı. Faiz kararlarında seri birkaç gün gecikebilir.": "Das Ereignis ist vorbei; der Wert steht noch nicht in der offiziellen Datenreihe. Bei Zinsentscheiden kann die Reihe einige Tage nachhinken.",
+    "Tarihleri sil: varsayılan dönem test edilir": "Daten löschen: der Standardzeitraum wird getestet",
+    "Boş bırakılırsa seçili dönemin tamamı test edilir; 1995 öncesi sadece göstergeleri ısıtır.": "Bleibt es leer, wird der gesamte gewählte Zeitraum getestet; die Jahre vor 1995 wärmen nur die Indikatoren auf.",
+    "Test varsayılan olarak 01.01.1995'te başladı; önceki fiyatlar sadece göstergeleri ısıttı.": "Der Test begann standardmäßig am 01.01.1995; frühere Kurse haben nur die Indikatoren aufgewärmt."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -4511,7 +4512,7 @@
     "{n} geçiş, {} saniye. Hükümler: {}": "{1} Durchgänge, {2} Sekunden. Urteile: {3}",
     "Geçiş {} ({}): {} aday tarandı…": "Durchgang {1} ({2}): {3} Kandidaten werden geprüft…",
     "Derin arama tamamlanamadı: {}": "Die Tiefensuche konnte nicht abgeschlossen werden: {1}",
-    "Varsayılan ({}): geliştirme {} – {}; final (ayrılmış) {} – {}. Tarihler boş bırakılırsa seçili dönemin tamamı test edilir.": "Standard ({1}): Entwicklung {2} – {3}; final (zurückgehalten) {4} – {5}. Bleiben die Daten leer, wird der gesamte gewählte Zeitraum getestet.",
+    "Varsayılan ({}): geliştirme {} – {}; final (ayrılmış) {} – {}. Boş bırakılan tarih bu varsayılanı kullanır.": "Standard ({1}): Entwicklung {2} – {3}; final (zurückgehalten) {4} – {5}. Ein leeres Datum verwendet diesen Standard.",
     "Bitiş tarihi ayrılmış dönemin içindeydi; test {} öncesinde bitti. Sonrası için dönemi Final seç.": "Das Enddatum lag im zurückgehaltenen Zeitraum; der Test endete vor {1}. Für spätere Daten wähle den Zeitraum Final.",
     "Başlangıç tarihi ayrılmış dönemden önceydi; test {} gününden başladı.": "Das Startdatum lag vor dem zurückgehaltenen Zeitraum; der Test begann am {1}.",
     "Final sınırı varsayılandan ({}) sonraya alındı: geliştirme dönemi saklanan verinin {} öncesine kadarki kısmını içeriyor. Bu veriye göre ayar yapmak aşırı uyum riskini artırır; sonucu ileride tutacak diye okuma.": "Die Final-Grenze wurde später als der Standard ({1}) gesetzt: Der Entwicklungszeitraum enthält die zurückgehaltenen Daten bis {2}. Abstimmen auf diesen Daten erhöht das Overfitting-Risiko; lies das Ergebnis nicht als wahrscheinlich haltbar.",
@@ -4731,6 +4732,8 @@
     "{} · {} ayar": "{1} · {2} Einstellungen",
     "{} kayıt ({} atölye denemesinden {} zayıf gizli). Karşılaştırmak için en az iki satır seç.": "{1} Einträge ({3} schwache von {2} Werkstatt-Versuchen ausgeblendet). Wähle mindestens zwei Zeilen zum Vergleichen.",
     "Deneme kayıtları {} MB yer tutuyor (sıkıştırma öncesi yedek: {} MB). Hiçbir şey kendiliğinden silinmez.": "Die Versuchseinträge belegen {1} MB (Sicherung von vor der Komprimierung: {2} MB). Nichts wird automatisch gelöscht.",
-    "Al-tut kayıtlı kapanışlarla hesaplanır (listedekiyle aynı). Bugünkü veriyle {} çıkar: kaynak fiyatları sonradan düzeltmiş (temettü, bölünme ya da gün içi kaydedilmiş kapanış).": "Kaufen & Halten wird aus den aufgezeichneten Schlusskursen berechnet (wie in der Liste). Mit den heutigen Daten ergibt sich {1}: Die Quelle hat Kurse nachträglich korrigiert (Dividende, Split oder ein untertags aufgezeichneter Schlusskurs)."
+    "Al-tut kayıtlı kapanışlarla hesaplanır (listedekiyle aynı). Bugünkü veriyle {} çıkar: kaynak fiyatları sonradan düzeltmiş (temettü, bölünme ya da gün içi kaydedilmiş kapanış).": "Kaufen & Halten wird aus den aufgezeichneten Schlusskursen berechnet (wie in der Liste). Mit den heutigen Daten ergibt sich {1}: Die Quelle hat Kurse nachträglich korrigiert (Dividende, Split oder ein untertags aufgezeichneter Schlusskurs).",
+    "Veri {} gününde başlıyor; eski yılları da test etmek için Başlangıç'a o günü yaz.": "Die Daten beginnen am {1}; um auch die älteren Jahre zu testen, trage diesen Tag unter Beginn ein.",
+    "{}: Test varsayılan olarak 01.01.1995'te başladı; önceki fiyatlar sadece göstergeleri ısıttı.": "{1}: Der Test begann standardmäßig am 01.01.1995; frühere Kurse haben nur die Indikatoren aufgewärmt."
   }
 }

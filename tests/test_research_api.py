@@ -518,7 +518,8 @@ def test_symbols_are_fetched_together_and_patiently_before_the_search(tmp_path):
 
 
 def test_index_research_uses_the_years_before_2000_only_when_every_symbol_has_them(tmp_path):
-    """G-1033: DAX tek başına 1987'den ölçülür; 2000'den ölçülmüş kalıplar yeniden denenebilir. Sepette ortak yıl 2000."""
+    """G-1033: DAX tek başına eski yıllarıyla okunur (1987; G-1162: ölçüm varsayılan 1995'ten); 2000'den ölçülmüş kalıplar
+    yeniden denenebilir. Sepette ortak yıl 2000."""
     from vela.research import store
     asked = []
 
@@ -539,16 +540,17 @@ def test_index_research_uses_the_years_before_2000_only_when_every_symbol_has_th
         return data["candidates"][0]
 
     done = first_day(universe="DAX40", on_index=True, source="sablon", request="")
-    assert done["result"]["first_date"] == "1987-12-30" and ("^GDAXI", "1987-12-30") in asked
+    assert done["result"]["warm_from"] == "1987-12-30" and ("^GDAXI", "1987-12-30") in asked
+    assert done["result"]["first_date"] == "1995-01-02"
     pair = first_day(universe="", symbols=["^GDAXI", "GC=F"], source="kendi", code=ALWAYS)
     assert pair["result"]["first_date"] == "2000-01-03" and ("GC=F", "2000-01-01") in asked
     both = {"universe": "", "symbols": ["^GDAXI", "^NDX"], "source": "kendi", "code": ALWAYS}
-    assert first_day(**both)["result"]["first_date"] == "1985-10-01"
+    assert first_day(**both, start="1985-10-01")["result"]["first_date"] == "1985-10-01"
     converted = first_day(**both, assumptions={"currency": "USD"})  # kur 2000'de başlar: NASDAQ-100 tek başına kalmasın
     assert converted["result"]["first_date"] >= "2000-01-01"
-    assert store.brief_candidates(db, done["session_id"])[0]["result"]["first_date"] == "1987-12-30"
-    assert store.tried_codes(db, ["^GDAXI"], "sablon", None, "1988-12-29") == {done["code"]}
-    assert store.tried_codes(db, ["^GDAXI"], "sablon", None, "1987-01-01") == set()  # daha eski yıllar gelseydi yeniden
+    assert store.brief_candidates(db, done["session_id"])[0]["result"]["first_date"] == "1995-01-02"
+    assert store.tried_codes(db, ["^GDAXI"], "sablon", None, "1988-12-29", "1995-01-01") == {done["code"]}
+    assert store.tried_codes(db, ["^GDAXI"], "sablon", None, "1987-01-01", "1995-01-01") == set()  # daha eski yıllar gelseydi yeniden
 
 
 def test_final_test_of_an_older_index_candidate_keeps_its_own_history(tmp_path, monkeypatch):
@@ -615,8 +617,8 @@ def test_a_fresh_file_without_the_early_years_is_downloaded_again_and_a_failure_
         data = client.get("/api/candles", params={"symbol": "^GDAXI"}).json()
         return pd.Timestamp(data["candles"][0]["time"], unit="s").year, data["warning"] or ""
 
-    def period(*symbols):
-        body = {"universe": "", "symbols": symbols or ["^GDAXI"], "source": "kendi", "code": ALWAYS, "budget": 1}
+    def period(*symbols, **extra):
+        body = {**extra, "universe": "", "symbols": symbols or ["^GDAXI"], "source": "kendi", "code": ALWAYS, "budget": 1}
         return wait_done(client, start(client, **body).json()["session_id"])["period"]
 
     year, warning = candles()
@@ -630,8 +632,9 @@ def test_a_fresh_file_without_the_early_years_is_downloaded_again_and_a_failure_
     closed[0] = False
     year, warning = candles()
     assert year == 1987 and history.EARLY_MISSING not in warning
-    new = period()
+    new = period(start="1987-01-01")
     assert new["start"] == "1987-12-30" and not new["early_missing"]
+    assert not period()["early_missing"]  # G-1162: varsayılan 1995'ten, uyarı yine yok
     count = len(asked)
     candles()
     assert len(asked) == count  # eksiksiz dosya yine 6 saat taze

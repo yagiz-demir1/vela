@@ -7194,3 +7194,20 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Dokunulacak dosyalar:** `src/vela/engine/score.py`, `tests/test_hiz_g1083.py`, `BACKLOG_ARSIV.md`, `ILERLEME.md`, `KARARLAR.md`.
 
 **Kapsam dışı:** Puanlama kuralı ve ağırlıklar (sonuç değişmez); ölçülerin hazırlanması (`measures_on`) ve liste okuma (G-1082); nedensellik kodu.
+
+## [x] G-1162: Testlerin varsayılan başlangıcı 01.01.1995
+
+**Hedef:** Başlangıç günü seçilmeyen test, verisi 1985-1987'den başlayan endekslerde 01.01.1995'ten ölçülsün; eski yıllar sadece göstergeleri ısıtsın, istenirse elle açılsın (Yağız 23.12).
+
+**Bitme şartı (test):** `tests/test_default_start.py`
+- Tek test, karşılaştırma, toplu ve çapraz test, strateji karması ve atölye ^GDAXI'de 1995'in ilk iş gününden başlar; al-tut aynı günden; 200 günlük ortalama ilk günden hazırdır; toplu testin satırı tek testle aynıdır (zarar kes ve oynaklık hedefiyle de).
+- 1987 yazılınca 1987'den başlar; bitiş ya da final sınırı 1995'ten önceyse varsayılan uygulanmaz.
+- Öteki semboller, karışık liste ve kur çevrimli ölçüm değişmez.
+- Günü boş eski oturumun sonucu ve dönemi değişmez; 1995'ten denenmiş sayılmaz; iki dönemin denemeleri aynı şans testinde ölçülür.
+- Ekran: `tests/tarayici/test_strateji_paneli.py` (Test ayarları verinin eski ilk gününü yazar).
+
+**Dokunulacak dosyalar:** `src/vela/data/history.py`, `src/vela/web/` (`universe.py`, `strategy_test_api.py`, `batch_api.py`, `portfolio_api.py`, `research_api.py`), `static/index.html`, `static/js/` (`strategy.js`, `cross-test.js`, `dom.js`), `static/i18n/`, ilgili testler.
+
+**Kapsam dışı:** Şans testinin yöntemi; kayıtlı sonuçları yeniden hesaplamak; toplu ve çapraz teste başlangıç alanı eklemek; nedensellik kodu.
+
+**Örnek:** DAX'ta gün yazmadan yapılan test 02.01.1995'te başlar ve notta bunu yazar; Başlangıç'a 30.12.1987 yazılınca bütün geçmiş ölçülür.

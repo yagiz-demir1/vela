@@ -31,7 +31,7 @@ from pydantic import BaseModel, Field
 
 import vela.ui.watchlists as watchlists
 from vela.data import yahoo_errors
-from vela.data.history import (DEFAULT_START, EARLY_STARTS, LATE_DAYS, lacks_early_years, shared_history,
+from vela.data.history import (DEFAULT_START, EARLY_STARTS, LATE_DAYS, default_test_start, lacks_early_years, shared_history,
                                without_early_years)
 from vela.data.membership import ESTIMATED_UNTIL, HISTORY_START, load_events
 from vela.data.symbols import NOT_STOCK_INDEX, load_symbols
@@ -387,6 +387,9 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
             members = universe(body.universe)
             symbols, universe_name = [s for s in members.symbols if s not in members.former], body.universe
             former = members.former if members.index else None
+        if day is None:  # G-1162: oturuma yazılır; günü boş eski oturumlar verinin ilk gününden kalır
+            day = default_test_start(symbols + (former or []), native_currency(symbols, body.assumptions.currency))
+            day = None if cutoff and day and day >= cutoff else day
         try:
             if body.source == "parametre":
                 proposer = ParamGridProposer(codes)

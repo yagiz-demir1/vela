@@ -2671,8 +2671,6 @@
     "Test başlangıç tarihi": "Test start date",
     "Test bitiş tarihi": "Test end date",
     "Tarihleri temizle": "Clear dates",
-    "Tarihleri sil: seçili dönemin tamamı test edilir": "Clear the dates: the whole selected period is tested",
-    "Boş bırakılırsa seçili dönemin tamamı test edilir.": "If left empty, the whole selected period is tested.",
     "tarih aralığı": "date range",
     "Başlangıç tarihi bitiş tarihinden sonra olamaz.": "The start date cannot be after the end date.",
     "Seçilen tarih aralığında veri yok.": "No data in the selected date range.",
@@ -3639,7 +3637,7 @@
     "Eşitleme tamamlanamadı: veri başka bir bilgisayarda sürekli değişiyor.": "Sync could not finish: the data keeps changing on another computer.",
     "Başlangıç günü": "Start day",
     "Testin başlangıç günü": "Start day of the test",
-    "Al-tut, şans testi, kayan pencere ve maliyet bu günden ölçülür; önceki veri sadece göstergeleri ısıtır. Boşsa verinin ilk gününden başlar.": "Buy & hold, the luck test, the rolling windows and costs are measured from this day; earlier data only warms up the indicators. If empty, the test starts on the first day of the data.",
+    "Al-tut, şans testi, kayan pencere ve maliyet bu günden ölçülür; önceki veri sadece göstergeleri ısıtır. Boşsa test 01.01.1995'te başlar; veri daha geç başlıyorsa verinin ilk gününde.": "Buy & hold, the luck test, the rolling windows and costs are measured from this day; earlier data only warms up the indicators. If empty, the test starts on 01.01.1995, or on the first day of the data if that is later.",
     "Endeks ve emtiada açığa satış vadeliyle yapılmış sayıldı: teminat ve satış tutarı da faiz kazandı.": "Short selling of indices and commodities was treated as done with futures: the collateral and the sale proceeds earned interest too.",
     "Fiyat endeksinde temettü hesapta yok: açığa satış yılda yaklaşık temettü oranı kadar olduğundan iyi görünür.": "A price index leaves out dividends: per year, short selling looks better than it is by roughly the dividend yield.",
     "Isı haritası": "Heatmap",
@@ -3810,7 +3808,10 @@
     "Boşluklar kârın bir yıl öncesine göre artmadığı dönemlerdir: büyüme eksiyken PEG hesaplanmaz. Büyüme sıfıra yaklaşınca PEG sıçrar.": "The gaps are periods when profit did not grow year over year: PEG is not calculated while growth is negative. PEG jumps when growth approaches zero.",
     "sıradaki": "next",
     "veri bekleniyor": "awaiting data",
-    "Olay geçti; değer resmi veri serisinde henüz yayımlanmadı. Faiz kararlarında seri birkaç gün gecikebilir.": "The event has passed; the value is not yet in the official data series. For rate decisions the series can lag a few days."
+    "Olay geçti; değer resmi veri serisinde henüz yayımlanmadı. Faiz kararlarında seri birkaç gün gecikebilir.": "The event has passed; the value is not yet in the official data series. For rate decisions the series can lag a few days.",
+    "Tarihleri sil: varsayılan dönem test edilir": "Clear the dates: the default period is tested",
+    "Boş bırakılırsa seçili dönemin tamamı test edilir; 1995 öncesi sadece göstergeleri ısıtır.": "If left empty, the whole selected period is tested; years before 1995 only warm up the indicators.",
+    "Test varsayılan olarak 01.01.1995'te başladı; önceki fiyatlar sadece göstergeleri ısıttı.": "By default the test started on 01.01.1995; earlier prices only warmed up the indicators."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -4511,7 +4512,7 @@
     "{n} geçiş, {} saniye. Hükümler: {}": "{1} passes, {2} seconds. Verdicts: {3}",
     "Geçiş {} ({}): {} aday tarandı…": "Pass {1} ({2}): {3} candidates screened…",
     "Derin arama tamamlanamadı: {}": "Deep search could not finish: {1}",
-    "Varsayılan ({}): geliştirme {} – {}; final (ayrılmış) {} – {}. Tarihler boş bırakılırsa seçili dönemin tamamı test edilir.": "Default ({1}): development {2} – {3}; final (held-out) {4} – {5}. If the dates are left empty, the whole selected period is tested.",
+    "Varsayılan ({}): geliştirme {} – {}; final (ayrılmış) {} – {}. Boş bırakılan tarih bu varsayılanı kullanır.": "Default ({1}): development {2} – {3}; final (held-out) {4} – {5}. A date left empty uses this default.",
     "Bitiş tarihi ayrılmış dönemin içindeydi; test {} öncesinde bitti. Sonrası için dönemi Final seç.": "The end date was inside the held-out period; the test ended before {1}. For later dates, choose the Final period.",
     "Başlangıç tarihi ayrılmış dönemden önceydi; test {} gününden başladı.": "The start date was before the held-out period; the test started on {1}.",
     "Final sınırı varsayılandan ({}) sonraya alındı: geliştirme dönemi saklanan verinin {} öncesine kadarki kısmını içeriyor. Bu veriye göre ayar yapmak aşırı uyum riskini artırır; sonucu ileride tutacak diye okuma.": "The final boundary was moved later than the default ({1}): the development period includes the held-out data up to {2}. Tuning on this data raises the risk of overfitting; don't read the result as likely to hold up.",
@@ -4731,6 +4732,8 @@
     "{} · {} ayar": "{1} · {2} settings",
     "{} kayıt ({} atölye denemesinden {} zayıf gizli). Karşılaştırmak için en az iki satır seç.": "{1} records ({3} weak of {2} workshop trials hidden). Select at least two rows to compare.",
     "Deneme kayıtları {} MB yer tutuyor (sıkıştırma öncesi yedek: {} MB). Hiçbir şey kendiliğinden silinmez.": "Trial records take {1} MB (backup from before compression: {2} MB). Nothing is deleted automatically.",
-    "Al-tut kayıtlı kapanışlarla hesaplanır (listedekiyle aynı). Bugünkü veriyle {} çıkar: kaynak fiyatları sonradan düzeltmiş (temettü, bölünme ya da gün içi kaydedilmiş kapanış).": "Buy & hold is calculated from the recorded closes (same as in the list). With today's data it is {1}: the source corrected prices later (dividend, split or a close recorded intraday)."
+    "Al-tut kayıtlı kapanışlarla hesaplanır (listedekiyle aynı). Bugünkü veriyle {} çıkar: kaynak fiyatları sonradan düzeltmiş (temettü, bölünme ya da gün içi kaydedilmiş kapanış).": "Buy & hold is calculated from the recorded closes (same as in the list). With today's data it is {1}: the source corrected prices later (dividend, split or a close recorded intraday).",
+    "Veri {} gününde başlıyor; eski yılları da test etmek için Başlangıç'a o günü yaz.": "The data starts on {1}; to test the older years as well, enter that day under Start.",
+    "{}: Test varsayılan olarak 01.01.1995'te başladı; önceki fiyatlar sadece göstergeleri ısıttı.": "{1}: By default the test started on 01.01.1995; earlier prices only warmed up the indicators."
   }
 }
