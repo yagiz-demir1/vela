@@ -81,7 +81,7 @@ export function formatRatio(value, kind) {
  * Tablo satırları için ortak birim ve bölen belirler.
  * 'eps' satırı hesaplamaya katılmaz.
  */
-export function tableUnit(rows, currency) {
+export function tableUnit(rows, currency, largest = Infinity) {
   let maxAbs = 0;
   for (const row of rows) {
     if (row.key === 'eps') continue;
@@ -95,7 +95,7 @@ export function tableUnit(rows, currency) {
 
   const symbol = CURRENCY_SYMBOLS[currency] || currency;
   
-  if (maxAbs >= 1e12) return { label: `trilyon ${symbol}`, divisor: 1e12 };
+  if (maxAbs >= 1e12 && largest >= 1e12) return { label: `trilyon ${symbol}`, divisor: 1e12 };
   if (maxAbs >= 1e9) return { label: `milyar ${symbol}`, divisor: 1e9 };
   if (maxAbs >= 1e6) return { label: `milyon ${symbol}`, divisor: 1e6 };
   if (maxAbs >= 1e3) return { label: `bin ${symbol}`, divisor: 1e3 };

@@ -22,7 +22,8 @@ def candles(ticker, first=None):
     index = pd.bdate_range(first or FIRST.get(ticker, "1987-12-30"), "2006-12-29", name="date")
     steps = np.random.default_rng(sum(map(ord, ticker))).normal(0.0002, 0.012, len(index))
     close = 100 * np.exp(np.cumsum(steps))
-    return pd.DataFrame({"open": close, "high": close, "low": close, "close": close, "volume": 0.0}, index=index)
+    return pd.DataFrame({"open": close, "high": close * 1.004, "low": close * 0.996, "close": close, "volume": 0.0},
+                        index=index)  # aralıklı mum: düz mum ayrıca uyarı verir (G-1240)
 
 
 @pytest.fixture

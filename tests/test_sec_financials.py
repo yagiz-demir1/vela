@@ -477,7 +477,8 @@ def test_financials_tab_drops_the_old_definition_from_the_cache(tmp_path):
 
     path = tmp_path / "MSFT_annual.json"
     for version, fresh in ((sec.RECORDS_VERSION, True), (sec.RECORDS_VERSION - 1, False), (None, False)):
-        path.write_text(json.dumps({"source": "SEC", "growth": {}, "detail": {}, "sec_version": version}), encoding="utf-8")
+        path.write_text(json.dumps({"source": "SEC", "growth": {}, "detail": {}, "sec_version": version,
+                                    "card_version": fundamentals.CARD_VERSION}), encoding="utf-8")
         assert fundamentals._cache_state(path, "MSFT", 7)[1] is fresh
 
 

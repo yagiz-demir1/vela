@@ -21,6 +21,20 @@ DELISTED_BIST: frozenset[str] = frozenset(f"{code}.IS" for code in (
 ).split())
 
 
+# Finans şirketleri (sembol listesindeki sektör adı): varlıklarının ve nakit akışlarının çoğu müşteri parası.
+FINANCIAL_SECTORS = frozenset({"Banka", "Sigorta", "Finansal hizmetler", "Borsa ve finansal hizmetler", "Aracı kurum",
+                               "Yatırım ortaklığı", "Finansal teknoloji"})
+# Bankasını ya da sigorta şirketini kendi tablosuna katan holdingler (G-1243): Yapı Kredi, Akbank, GSD Yatırım Bankası,
+# Hepiyi Sigorta ve D Yatırım Bankası, GEICO; Japan Post Bank ve Insurance, Rakuten Bank, Aeon Bank.
+FINANCIAL_HOLDINGS = frozenset({"KCHOL.IS", "SAHOL.IS", "GSDHO.IS", "DOHOL.IS", "BRK-B", "6178.T", "4755.T", "8267.T"})
+
+
+def is_financial(symbol: str, path: "str | Path | None" = None) -> bool:
+    """Nakit akışı müşteri parasıyla karışan şirket mi (G-1243)? Bilinmeyen sembolde hayır."""
+    row = _cached(path)[1].get(symbol)
+    return symbol in FINANCIAL_HOLDINGS or (row is not None and row.get("sector") in FINANCIAL_SECTORS)
+
+
 def is_delisted(symbol: str) -> bool:
     return symbol in DELISTED_BIST
 

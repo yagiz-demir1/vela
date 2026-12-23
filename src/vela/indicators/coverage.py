@@ -5,11 +5,19 @@ S&P 500 verisi 2000'de başladığı için ilk 5 yıl hiç işlem yapmamıştı.
 strateji süreci bunu sonuçla döndürür (`late_series`), ölçen sayfa `late_notes` ile uyarır.
 """
 
+from collections.abc import Mapping
 from contextvars import ContextVar
 
+import numpy as np
 import pandas as pd
 
 LATE_DAYS = 30  # tatil ve başka piyasanın bir gün gecikmesi uyarı değildir
+FLAT_RUN = 60  # art arda bu kadar düz mum "kaynakta yalnız kapanış var" demektir (tavan/taban serisi ve az işlem değil)
+WARM_UP = pd.Timedelta(days=365)  # göstergelerin ısındığı süre: ölçümden önceki düz mumlar da değeri bozar
+FLAT_TEXT = ("mumları {first:%d.%m.%Y} ile {last:%d.%m.%Y} arasında düz: kaynakta yalnız kapanış var. Yüksek ve düşük fiyat "
+             "kullanan göstergeler (ATR, stokastik, Donchian, Supertrend) ve zarar kes orada güvenilmez; ertesi gün "
+             "açılışındaki işlem o günün kapanışından dolar. Güvenilir sonuç için başlangıç gününü {safe:%d.%m.%Y} ya da "
+             "sonrası seçip yeniden test et.")
 PREFIX = "Eksik veri:"  # sayfalar bu notu uyarı kutusunda gösterir
 _LATE: ContextVar[dict[str, str | None] | None] = ContextVar("vela_late_series", default=None)
 
@@ -45,3 +53,31 @@ def late_notes(late: dict[str, str | None] | None, start: pd.Timestamp | str) ->
                          "Aradaki günlerde ona bağlı sinyal oluşmaz, strateji nakitte kalabilir. Başlangıç gününü daha "
                          "geç seçip yeniden test et.")
     return notes
+
+
+def _flat_span(frame: pd.DataFrame, start: pd.Timestamp) -> tuple[pd.Timestamp, pd.Timestamp] | None:
+    """`start`tan bir yıl öncesinden sona kadarki en az `FLAT_RUN` günlük düz mum dizilerinin ilk ve son günü.
+
+    Dizinin tamamına bakılır, yoksa pencereye son 3 haftası giren uzun bir dizi kaçardı."""
+    if not {"open", "high", "low", "close"} <= set(frame.columns) or len(frame) < FLAT_RUN:
+        return None
+    prices = frame[["open", "high", "low", "close"]].to_numpy(float)
+    flat = (prices == prices[:, 3:]).all(axis=1)
+    edges = np.flatnonzero(np.diff(np.concatenate(([False], flat, [False])).astype(np.int8)))
+    runs = [(frame.index[a], frame.index[b - 1]) for a, b in zip(edges[::2], edges[1::2], strict=True)
+            if b - a >= FLAT_RUN and frame.index[b - 1] >= start - WARM_UP]
+    return (runs[0][0], runs[-1][1]) if runs else None
+
+
+def flat_notes(frames: Mapping[str, pd.DataFrame], start: pd.Timestamp | str) -> list[str]:
+    """`start` gününde başlayan ölçümde ya da ondan önceki bir yılda dört fiyatı aynı olan mumlar için uyarı (G-1240).
+
+    ^GDAXI 1988–1993 ve ^N225 1985–1988 Yahoo'da böyle: ATR 0'a iner, stokastik ve kanallar kapanıştan hesaplanır.
+    `frames`: ölçüm başlangıcından öncesi kesilmemiş mumlar. Göstergeler kapanıştan hesaplanıyorsa sonuç etkilenmez."""
+    first, spans = pd.Timestamp(start), {}
+    for symbol, frame in frames.items():
+        if span := _flat_span(frame, first):
+            spans.setdefault(span, []).append(symbol)
+    return [f"{PREFIX} {', '.join(symbols)} " + FLAT_TEXT.format(first=span[0], last=span[1], safe=span[1] + WARM_UP
+                                                                + pd.Timedelta(days=1))
+            for span, symbols in sorted(spans.items())]

@@ -578,7 +578,8 @@ nakit|s:ProceedsFromMaturitiesPrepaymentsAndCallsOfAvailableForSaleSecurities|Va
 nakit|y:Interest Received Cfi|Alınan faiz (yatırım)
 nakit|y:Net Other Investing Changes;s:PaymentsForProceedsFromOtherInvestingActivities;i:4CAJ|Diğer yatırım faaliyetlerinden nakit
 nakit|y:Cash From Discontinued Investing Activities|Durdurulan yatırım faaliyetlerinden nakit
-nakit|y:Free Cash Flow;i:4CB|Serbest nakit akışı
+nakit|y:Free Cash Flow|Serbest nakit akışı
+nakit|i:4CB|Serbest nakit akımı (İş Yatırım tanımı: bütün yatırım faaliyeti)
 nakit|y:Financing Cash Flow;s:NetCashProvidedByUsedInFinancingActivities;i:4CBE|Finansman faaliyetlerinden nakit
 nakit|y:Cash Flow From Continuing Financing Activities|Sürdürülen finansman faaliyetlerinden nakit
 nakit|y:Net Issuance Payments Of Debt;i:4CBA|Finansal borçlardaki değişim
