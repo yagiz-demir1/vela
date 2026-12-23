@@ -501,3 +501,115 @@ def test_sp500_list_is_read_from_wikipedia_and_tags_are_ordered(repo):
     sp = {row["symbol"] for row in rows(repo).values() if "SP500" in row["indices"].split(";")}
     assert sp == {eg.INDEXES["SP500"].symbol(m.code) for m in members}
     assert "BRK-B" in sp
+
+
+# --- G-1210: birinci kaynak okunamayınca yedeğin eski listesi ----------------------------------------------------
+# 21.12.2026: Nasdaq zaman aşımına uğradı, stockanalysis yıllık değişiklikten önceki listeyi verdi; bot beş giriş ve
+# beş çıkışı görmedi ve hata vermedi.
+
+
+def without_nasdaq() -> dict[str, str]:
+    pages = saved_pages()
+    del pages[eg.URLS["nasdaq_ndx"]]
+    return pages
+
+
+def retag(root: Path, symbol: str, old: str, new: str) -> None:
+    path = root / "veri" / "semboller.csv"
+    lines = path.read_text(encoding="utf-8").splitlines()
+    index = next(i for i, line in enumerate(lines) if line.startswith(f"{symbol},"))
+    assert f",{old}," in lines[index]
+    lines[index] = lines[index].replace(f",{old},", f",{new},")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def add_events(root: Path, *lines: str) -> None:
+    with open(root / "veri" / "endeks_degisiklikleri.csv", "a", encoding="utf-8") as f:
+        f.write("".join(line + "\n" for line in lines))
+
+
+def test_primary_source_is_tried_again_after_the_other_lists(repo):
+    class Slow(FakeWeb):
+        def __call__(self, url):
+            if url == eg.URLS["nasdaq_ndx"] and self.asked.count(url) == 0:
+                self.asked.append(url)
+                raise OSError("The read operation timed out")
+            return super().__call__(url)
+
+    web = Slow(saved_pages())
+    result = eg.update(repo, web, TODAY)
+    assert result.ok and result.sources["NASDAQ100"] == "Nasdaq" and result.unverified == []
+    assert web.asked.count(eg.URLS["nasdaq_ndx"]) == 2
+
+
+def test_fallback_without_change_is_reported_as_unverified(repo):
+    result = eg.update(repo, FakeWeb(without_nasdaq()), TODAY)
+    assert result.ok and not result.changed
+    assert result.unverified == ["NASDAQ100"]
+    assert eg.update(repo, FakeWeb(saved_pages()), TODAY).unverified == []
+
+
+def test_old_fallback_list_does_not_undo_a_recent_change(repo):
+    # Katalog değişiklikten sonraki hâlde: WDC çıktı, ALGN girdi. Yedek hâlâ eski listeyi veriyor.
+    retag(repo, "WDC", "NASDAQ100;SP500", "SP500")
+    retag(repo, "ALGN", "SP500", "NASDAQ100;SP500")
+    add_events(repo, "2026-12-01,NASDAQ100,ALGN,giris", "2026-12-01,NASDAQ100,WDC,cikis")
+    before = snapshot(repo)
+    result = eg.update(repo, FakeWeb(without_nasdaq()), TODAY)
+    assert result.ok and not result.changed and snapshot(repo) == before
+    note = next(n for n in result.notes if "ALGN" in n)
+    assert "WDC" in note and "stockanalysis.com" in note
+
+    # Birinci kaynak aynı şeyi söylerse geri dönüş gerçektir.
+    result = eg.update(repo, FakeWeb(saved_pages()), TODAY)
+    assert result.changed and "+WDC" in result.title and "−ALGN" in result.title
+
+
+def test_old_recorded_change_does_not_block_the_fallback(repo):
+    retag(repo, "WDC", "NASDAQ100;SP500", "SP500")
+    add_events(repo, "2026-11-20,NASDAQ100,WDC,cikis")  # 31 gün önce
+    result = eg.update(repo, FakeWeb(without_nasdaq()), TODAY)
+    assert result.changed and "+WDC" in result.title
+
+
+def test_us_rows_follow_nasdaq100_membership(repo):
+    """Katalogda NASDAQ grubu yalnız NASDAQ-100 üyeleridir (`tests/test_symbols.py`); grup üyelikle taşınır."""
+    pages = saved_pages()
+    pages[eg.URLS["nasdaq_ndx"]] = nasdaq_with("WDC", "GM", "General Motors Company Common Stock")
+    result = eg.update(repo, FakeWeb(pages), TODAY)
+    after = rows(repo)
+    assert (after["GM"]["group"], after["GM"]["exchange"]) == ("nasdaq", "NASDAQ")
+    assert (after["WDC"]["group"], after["WDC"]["exchange"]) == ("nyse", "NYSE")
+    assert "`GM`" in result.body and "grubuna taşındı" in result.body
+    assert {s for s, r in after.items() if r["group"] == "nasdaq" and r["asset_class"] == "hisse" and r["indices"]} == {
+        s for s, r in after.items() if "NASDAQ100" in r["indices"].split(";")}
+
+
+def test_third_unverified_day_in_a_row_is_flagged(repo):
+    out_dir, state = repo / "cikti", repo / "durum" / "dogrulama.json"
+
+    def run(day, pages):
+        args = ["--kok", str(repo), "--cikti", str(out_dir), "--tarih", day, "--durum", str(state)]
+        assert eg.main(args, fetch=FakeWeb(pages)) == 0
+        return (out_dir / "dogrulanamadi.txt").exists()
+
+    assert not run("2026-12-17", without_nasdaq())
+    assert not run("2026-12-18", without_nasdaq())
+    assert not run("2026-12-18", without_nasdaq())  # aynı gün ikinci çalışma sayılmaz
+    assert run("2026-12-21", without_nasdaq())
+    assert "NASDAQ-100" in (out_dir / "dogrulanamadi.txt").read_text(encoding="utf-8")
+    assert not run("2026-12-22", saved_pages())  # birinci kaynak okununca sayaç sıfırlanır
+    assert not run("2026-12-23", without_nasdaq())
+
+
+def test_broken_state_file_starts_from_zero(repo):
+    state = repo / "dogrulama.json"
+    state.write_text("bozuk", encoding="utf-8")
+    assert eg.record_unverified(state, ["NASDAQ100"], TODAY) == []
+    assert json.loads(state.read_text(encoding="utf-8")) == {"NASDAQ100": [TODAY]}
+
+
+def test_workflow_keeps_the_counter_and_turns_red_last():
+    text = (HERE.parent / "workflows" / "endeks-guncelle.yml").read_text(encoding="utf-8")
+    assert "actions/cache/restore@" in text and "actions/cache/save@" in text and "--durum" in text
+    assert text.index("name: Öneri aç") < text.index("dogrulanamadi.txt")  # kırmızı, öneriyi engellemez
