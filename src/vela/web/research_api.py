@@ -31,6 +31,7 @@ from pydantic import BaseModel, Field
 
 import vela.ui.watchlists as watchlists
 from vela.data import yahoo_errors
+from vela.data.history import DEFAULT_START, EARLY_STARTS, LATE_DAYS, shared_history, without_early_years
 from vela.data.membership import HISTORY_START, load_events
 from vela.data.symbols import load_symbols
 from vela.engine.sessions import TIMINGS
@@ -45,7 +46,7 @@ from vela.research.session import BATCH, final_test, run_session, session_summar
 from vela.research.evaluate import evaluate_candidate, weekly_points
 from vela.strategies.sandbox import run_strategy_code_many
 from vela.ui.saved_strategies import MAX_CODE
-from vela.web.assumptions import Assumptions, describe_for_model, usd_window
+from vela.web.assumptions import Assumptions, describe_for_model, native_currency, usd_window
 from vela.web.portfolio_measure import evaluate_universe, portfolio_cash
 from vela.web.universe import LIMIT_WAIT_SECONDS, final_boundary, member_notes, session_universe, universe
 
@@ -153,7 +154,15 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
         name = ", ".join(unique[:3]) + (f" +{len(unique) - 3}" if len(unique) > 3 else "")
         return unique, name
 
-    def load_frames(symbols: list[str], session_id: int | None = None) -> tuple[dict, list[str]]:
+    def tested_from(symbols: list[str], assumptions: Assumptions) -> str | None:
+        """G-1033: 2000 öncesi de ölçülecekse en geç başlaması gereken gün; o yıllar eklenmeden önceki deneme sayılmaz.
+        Başka para biriminde ölçüm kurun ilk gününden (2000) başladığı için eski deneme aynıdır."""
+        if not all(symbol in EARLY_STARTS for symbol in symbols) or not native_currency(symbols, assumptions.currency):
+            return None
+        first = min(pd.Timestamp(EARLY_STARTS[symbol]) for symbol in symbols)
+        return (first + pd.Timedelta(days=LATE_DAYS)).date().isoformat()
+
+    def load_frames(symbols: list[str], currency: str = "local", session_id: int | None = None) -> tuple[dict, list[str]]:
         frames, failed = {}, []
         with yahoo_errors.patient(LIMIT_WAIT_SECONDS):  # G-1032: sınıra takılan eski üyeler sessizce düşmesin
             prefetch(list(symbols))
@@ -169,7 +178,7 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
                 failed.append(symbol)
             else:
                 frames[symbol] = frame
-        return frames, failed
+        return shared_history(frames, native_currency(frames, currency)), failed
 
     def evaluator_for(session: dict) -> Callable:
         """Oturumun varsayımlarıyla aday hesabı; her aday ayrıca öteki nakit varsayımıyla da ölçülür (karşılaştırma).
@@ -213,7 +222,7 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
 
     def background(session_id: int, symbols: list[str], proposer, stop: threading.Event, batch: int) -> None:
         try:
-            frames, failed = load_frames(symbols, session_id)
+            frames, failed = load_frames(symbols, session_currency(store.get_session(results_db, session_id)), session_id)
             if not frames:
                 store.update_session(results_db, session_id, "hata", "Evrendeki hiçbir sembolün verisi yüklenemedi.")
                 return
@@ -243,7 +252,10 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
             store.update_session(results_db, session_id, "durduruldu",
                                  "Uygulama kapandığı için yarım kaldı; o ana kadarki sonuçlar duruyor.")
 
-    def period_info(session: dict) -> dict | None:
+    def session_currency(session: dict) -> str:
+        return (session.get("assumptions") or {}).get("currency", "local")
+
+    def period_info(session: dict, candidates: list[dict]) -> dict | None:
         try:
             frames = {s: read_daily(s) for s in session["universe"][:3]}
         except Exception:
@@ -251,10 +263,13 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
         frames = {s: df for s, df in frames.items() if not df.empty}
         if not frames:
             return None
+        if not all(s in EARLY_STARTS for s in session["universe"]) or not native_currency(frames, session_currency(session)):
+            frames = without_early_years(frames)  # G-1033: test de 2000'de başladı
         boundary = final_boundary(frames)
-        first = min(df.index.min() for df in frames.values())
+        first = min(df.index.min() for df in frames.values()).date().isoformat()
+        first = min((c["result"]["first_date"] for c in candidates if (c.get("result") or {}).get("first_date")), default=first)
         last_dev = max(df[df.index < boundary].index.max() for df in frames.values() if (df.index < boundary).any())
-        return {"cutoff": boundary.date().isoformat(), "start": first.date().isoformat(),
+        return {"cutoff": boundary.date().isoformat(), "start": first,
                 "end": last_dev.date().isoformat()}
 
     @app.get("/api/research/keys")
@@ -361,7 +376,8 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
             elif body.source == "kendi":
                 proposer = OwnCodeProposer(codes)
             elif body.source == "sablon":
-                proposer = TemplateProposer(store.tried_codes(results_db, symbols, "sablon", former))
+                proposer = TemplateProposer(store.tried_codes(results_db, symbols, "sablon", former,
+                                                              tested_from(symbols, body.assumptions)))
             else:
                 proposer = factory(load_keys())
         except QuotaExhausted as exc:
@@ -395,7 +411,7 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
         proposer = proposers.get(session_id)
         summary["model"] = getattr(proposer, "model", None)
         summary["usage"] = getattr(proposer, "usage", None)
-        summary["period"] = period_info(summary["session"])
+        summary["period"] = period_info(summary["session"], summary["candidates"])
         if summary["session"].get("source") == "parametre":  # G-830: her kombinasyonun değerleri (hatalı olanın da)
             for candidate in summary["candidates"]:
                 candidate["code_params"] = code_params(candidate["code"])
@@ -427,7 +443,9 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
             raise HTTPException(404, str(exc)) from None
         if candidate["final"] is not None:
             raise HTTPException(400, "Final dönemi bu aday için zaten açıldı; her aday için bir kez açılır.")
-        frames, _ = load_frames(session_universe(session).symbols)
+        frames, _ = load_frames(session_universe(session).symbols, session_currency(session))
+        if (candidate["result"] or {}).get("first_date", "") >= DEFAULT_START:  # G-1033: aday 2000'den ölçülmüştü; final
+            frames = without_early_years(frames)  # aynı geçmişle hesaplanır (bütün geçmişe bakan gösterge değişmesin)
         if not frames:
             raise HTTPException(502, "Evrendeki sembollerin verisi yüklenemedi.")
         boundary = final_boundary(frames).date().isoformat()

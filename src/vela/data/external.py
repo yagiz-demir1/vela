@@ -70,7 +70,7 @@ def _rate(currency: str, index: pd.DatetimeIndex, rates_dir, history: bool = Fal
 def policy_rate(currency: str, index, rates_dir: str | os.PathLike | None = None, history: bool = False) -> pd.Series:
     """`veri/faiz/<PARA>.csv`'deki politika faizinin her gündeki (karar günü dahil o gün geçerli) değeri; adı
     `faiz:<PARA>`. Dosya yoksa ya da ilk satırdan önceki günlerde boş (NaN). `history`: eski kararlar da
-    (`veri/faiz/gecmis`, G-743) eklenir; sadece hizalı tablo böyle okur."""
+    (`veri/faiz/gecmis`, G-743) eklenir."""
     index = pd.DatetimeIndex(index)
     return pd.Series(_rate(currency, index, rates_dir, history), index=index, name=f"faiz:{currency}",
                      dtype="float64")
@@ -112,16 +112,17 @@ def _inflation(series: str, index: pd.DatetimeIndex, macro_dir) -> np.ndarray:
 
 
 def on_bars(name: str, index, rates_dir: str | os.PathLike | None = None,
-            macro_dir: str | os.PathLike | None = None) -> pd.Series:
-    """`name` serisinin verilen her gündeki (o gün bilinen) değeri; `index` ile aynı sırada, float64."""
+            macro_dir: str | os.PathLike | None = None, history: bool = False) -> pd.Series:
+    """`name` serisinin verilen her gündeki (o gün bilinen) değeri; `index` ile aynı sırada, float64. `history` (G-1033):
+    faiz ve reel faiz eski kararları da okur (gösterge ve strateji); hizalı tablonun reel sütunları ana dosyayla kalır."""
     index = pd.DatetimeIndex(index)
     kind, _, key = name.partition(":")
     if kind == "faiz" and key in RATE_TITLES:
-        values = _rate(key, index, rates_dir)
+        values = _rate(key, index, rates_dir, history)
     elif kind == "enflasyon" and key in INFLATION_TITLES:
         values = _inflation(key, index, macro_dir)
     elif kind == "reel" and key in REAL_INFLATION:
-        rate = _rate(key, index, rates_dir)
+        rate = _rate(key, index, rates_dir, history)
         inflation = _inflation(REAL_INFLATION[key], index, macro_dir)
         values = ((1 + rate / 100) / (1 + inflation / 100) - 1) * 100
     elif kind in MACRO_KINDS and key in COUNTRY_TITLES:

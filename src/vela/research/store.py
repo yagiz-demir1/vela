@@ -133,14 +133,16 @@ def list_sessions(db_path: str, limit: int = 20) -> list[dict]:
     return [_session_row(row) for row in rows]
 
 
-def tried_codes(db_path: str, universe: list[str], source: str, former: list[str] | None = None) -> set[str]:
+def tried_codes(db_path: str, universe: list[str], source: str, former: list[str] | None = None,
+                since: str | None = None) -> set[str]:
     """G-809: aynı evrende (aynı semboller) bu kaynaktan önceki oturumlarda denenmiş kodlar. Üyelik kuralı olmadan
-    yapılan deneme (`former` yok) kuralla yapılanın yerine geçmez (G-1032)."""
+    yapılan deneme (`former` yok) kuralla yapılanın yerine geçmez (G-1032). `since` (G-1033): sonucu bu günden sonra başlayan deneme de sayılmaz (eski yıllar o zaman yoktu)."""
     with closing(_connect(db_path)) as conn:
         rows = conn.execute(
             "SELECT c.code FROM research_candidates c JOIN research_sessions s ON s.id = c.session_id"
-            " WHERE s.source = ? AND s.universe = ? AND (s.former IS NULL) = ?",
-            (source, json.dumps(universe, ensure_ascii=False), former is None)).fetchall()
+            " WHERE s.source = ? AND s.universe = ? AND (s.former IS NULL) = ?"
+            " AND (? IS NULL OR c.result IS NULL OR json_extract(c.result, '$.first_date') <= ?)",
+            (source, json.dumps(universe, ensure_ascii=False), former is None, since, since)).fetchall()
     return {row["code"] for row in rows}
 
 
@@ -196,7 +198,7 @@ def brief_candidates(db_path: str, session_id: int) -> list[dict]:
     columns = ", ".join(f"json_extract(result, '$.{key}') AS {key}" for key in keys)
     with closing(_connect(db_path)) as conn:
         rows = conn.execute(f"SELECT id, session_id, created_at, name, code, error, final, final_at,"
-                            f" result IS NOT NULL AS has_result, {columns}"
+                            f" result IS NOT NULL AS has_result, json_extract(result, '$.first_date') AS first_date, {columns}"
                             f" FROM research_candidates WHERE session_id = ? ORDER BY id", (session_id,)).fetchall()
 
     def beats(part: dict) -> dict:
@@ -211,7 +213,7 @@ def brief_candidates(db_path: str, session_id: int) -> list[dict]:
             result = beats({key: json.loads(row[key]) for key in keys if row[key] is not None})
             if result.get("alt"):
                 result["alt"] = beats(result["alt"])
-            result["partial"] = True
+            result.update(partial=True, first_date=row["first_date"])  # G-1033: sayfadaki dönemin başı
         candidates.append({**data, "result": result})
     return candidates
 
