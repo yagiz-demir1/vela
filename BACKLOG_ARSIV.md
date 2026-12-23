@@ -7134,3 +7134,31 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Dokunulacak dosyalar:** `src/vela/data/loader.py`, `src/vela/data/pack.py`, `src/vela/data/pack_sync.py`, `src/vela/data/store.py`, `src/vela/data/atomic.py`, `src/vela/data/yahoo_errors.py`, `src/vela/data/turn.py` (yeni), `src/vela/web/data_refresh_api.py`, `src/vela/web/app.py` (`force_download`), `tests/test_hiz_g1081.py`, `tests/test_loader_cache.py` (okuma sayacı yeni okuyucuya bağlandı)
 
 **Kapsam dışı:** Yahoo'ya toplu sorma (sonucun tek tek sormakla aynı olduğu ancak gerçek Yahoo ile gösterilebilir; ayrı görev); depo dosyalarının (Parquet) yazımı; işçi sayısı (4 kalır: Yahoo istek sınırı).
+
+## [x] G-1100: Vergi ve yıllık fon gideri sonrası getiri (tek strateji testi; varsayılan kapalı) (23.12)
+
+**Hedef:** Tek strateji testinde istenirse sermaye kazancı vergisi ve yıllık fon gideri düşüldükten sonra stratejinin ve karşılaştırmanın getirisi ayrıca yazılır; ana sonuç değişmez.
+
+**Bitme şartı (test):**
+- Oranlar 0 iken ya da `tax` gönderilmeyince yanıt eskisiyle aynıdır, `after_costs` boştur; sayfa `tax` göndermez (`tests/test_tax_api.py`, `tests/tarayici/test_strateji_paneli.py`)
+- Kazanç satılınca vergilenir, satılmayan kazanç yalnız dönem sonu değerinde; muaf pay vergiyi azaltır; zarar sonraki yıla taşınır; aynı yıl sonradan gelen zarar kesilen vergiyi geri getirir; yarım satış kazancın yarısını gerçekleştirir; nakit faizi tam vergilenir; fon gideri yalnız alım pozisyonunda düşülür (her biri ayrı test, `tests/test_tax.py`)
+- Açıkken ana metrikler aynı kalır; `after_costs` motorun bağımsız hesabıyla aynıdır, not yazılır, oranlar geçmiş kaydında durur; sınır dışı oran 422
+- Varsayımlar penceresinde üç kutu; seçim hatırlanır, sınır dışı değer pencereyi kapatmaz
+
+**Dokunulacak dosyalar:** `src/vela/engine/tax.py`, `src/vela/web/tax_settings.py`, `src/vela/web/strategy_test_api.py`, `src/vela/web/static/js/assumptions.js`, `src/vela/web/static/js/strategy.js`, `src/vela/web/static/index.html`, `src/vela/web/static/i18n/*.json`, testler
+
+**Kapsam dışı:** Toplu test, portföy, faktör testi, karşılaştırma ve araştırma oturumu (G-1101); ülkeye göre hazır oranlar; yıllık vergisiz tutar ve Vorabpauschale.
+
+## [x] G-1102: BIST tavan/taban sınırı tarihe göre (23.12)
+
+**Hedef:** Tavan/taban kuralı her günü o gün geçerli sınıra göre değerlendirir: günlük sınırın %20 olduğu yıllarda %10'luk hareket kilit sayılmaz.
+
+**Bitme şartı (test):**
+- 30.11.2015 – 12.03.2020 arasında günün ucunda kapanan %10'luk hareket kilit değildir; 13.03.2020'den itibaren kilittir (`tests/test_price_limits.py`)
+- Aynı yıllarda %20'lik hareket kilittir, %18,5'lik değildir
+- 27.11.2015 ve öncesinde eski yaklaşım (%9,5) aynen kalır
+- "Ertesi gün" işlemlerinde işlemin yapıldığı günün sınırı geçerlidir (12.03.2020 sinyali, 13.03.2020 işlemi)
+
+**Dokunulacak dosyalar:** `src/vela/engine/market_rules.py`, `src/vela/web/assumptions.py` (açıklama metni), `src/vela/web/static/index.html` ve `i18n/*.json` (açıklama metni), `tests/test_price_limits.py`, `tests/test_membership.py` (iki testin tarihi/oranı)
+
+**Kapsam dışı:** 2015 öncesi seans kuralını gün içi veriyle modellemek; devre kesici; BIST dışı piyasalar; kayıtlı eski sonuçları yeniden hesaplamak.
