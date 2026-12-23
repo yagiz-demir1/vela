@@ -8,7 +8,7 @@ strateji, seçtiği sembol ya da listede, bu bilgisayarda izlenir.
 - **Günlük** (`veri/kagit/gunluk.csv`): her (takip, sembol, gün) için o gün kapanışındaki pozisyon ve kapanış. Sadece
   sona eklenir. Bir günün sinyali sadece o güne kadarki veriyle hesaplanır (veri o günde kesilir).
 - **Kesinleşmiş mum:** gün içinde Yahoo'nun günlük mumu yarımdır. Bir gün ancak piyasanın kapanışından `BUFFER`
-  sonra kaydedilir (`MARKET_CLOSE`). Takipten önce kapanmış günler kaydedilmez: sinyal o kapanışta bilinemezdi.
+  sonra kaydedilir (`data/market_close.py`); mum gün içinde inip sonra yenilenemediyse gün bekler (G-1061). Takipten önce kapanmış günler kaydedilmez: sinyal o kapanışta bilinemezdi.
 - **Geç kayıt:** uygulama kapalı kaldıysa kaçan günler sonradan, yine o güne kadarki veriyle kaydedilir ama
   kapanıştan `LATE_AFTER` sonra yazılan satır "geç" işaretlenir (o anda bu sinyalle işlem yapılamazdı).
 - **İşlem:** pozisyonun değiştiği gün, o günün kapanışından (programın varsayılan işlem fiyatı). Hesap ve sabit
@@ -25,11 +25,12 @@ import os
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable
-from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
 
+from vela.data.loader import unfinished_days
+from vela.data.market_close import BUFFER, FALLBACK_CLOSE, MARKET_CLOSE, close_time  # noqa: F401 (saatleri causal/sharp.py de buradan okur)
 from vela.data.symbols import display_name, get_symbol
 from vela.engine.market_rules import restrict_shorts, trade_cost_bps
 from vela.engine.shorting import carried_weights, price_factors
@@ -38,31 +39,8 @@ from vela.data.atomic import atomic_write_text
 DEFAULT_DIR = Path("veri") / "kagit"
 MAX_SYMBOLS = 100
 MAX_JOBS = 400  # bir kontrolde en çok bu kadar (sembol, gün) hesaplanır; kalan sonraki kontrolde
-BUFFER = timedelta(minutes=30)  # kapanıştan sonra Yahoo'nun günlük mumu kesinleşsin
 LATE_AFTER = timedelta(hours=24)
 COLUMNS = ["takip", "symbol", "date", "position", "close", "prev_date", "prev_close", "recorded_at", "late"]
-
-# Borsa → (saat dilimi, kapanış saati). Vadeli emtia ve ICE: CME günlük oturum sonu 17:00 New York.
-# Döviz: Yahoo'nun günlük mumu Londra gününü kapsar; gün bitmeden kesin sayılmaz.
-MARKET_CLOSE = {
-    "BIST": ("Europe/Istanbul", "18:10"),
-    "XETRA": ("Europe/Berlin", "17:35"),
-    "STOXX": ("Europe/Berlin", "17:30"),
-    "LSE": ("Europe/London", "16:35"),
-    "TSE": ("Asia/Tokyo", "15:30"),
-    "NASDAQ": ("America/New_York", "16:00"),
-    "NYSE": ("America/New_York", "16:00"),
-    "SNP": ("America/New_York", "16:00"),
-    "DJI": ("America/New_York", "16:00"),
-    "RUSSELL": ("America/New_York", "16:00"),
-    "CBOE": ("America/New_York", "16:15"),
-    "COMEX": ("America/New_York", "17:00"),
-    "NYMEX": ("America/New_York", "17:00"),
-    "CBOT": ("America/New_York", "17:00"),
-    "ICE": ("America/New_York", "17:00"),
-    "FX": ("Europe/London", "23:59"),
-}
-FALLBACK_CLOSE = ("UTC", "23:59")
 
 
 def _folder() -> Path:
@@ -79,22 +57,6 @@ def _journal_path() -> Path:
 
 def _now(now: datetime | None) -> datetime:
     return (now or datetime.now(UTC)).astimezone(UTC)
-
-
-# --- kapanış saati -------------------------------------------------------------------------------------------
-
-
-def close_time(symbol: str, day) -> datetime:
-    """Sembolün piyasasının `day` günündeki kapanış anı (UTC)."""
-    try:
-        exchange = str(get_symbol(symbol)["exchange"])
-    except KeyError:
-        exchange = ""
-    zone, hour = MARKET_CLOSE.get(exchange, FALLBACK_CLOSE)
-    hh, mm = (int(part) for part in hour.split(":"))
-    day = pd.Timestamp(day)
-    local = datetime(day.year, day.month, day.day, hh, mm, tzinfo=ZoneInfo(zone))
-    return local.astimezone(UTC)
 
 
 # --- takipler -------------------------------------------------------------------------------------------------
@@ -262,7 +224,11 @@ def record_tracking(tracking: dict[str, Any], read_daily: Callable[[str], pd.Dat
         if prices is None or prices.empty:
             errors[symbol] = "Veri yüklenemedi."
             continue
+        # G-1061: gün içinde inmiş ve kapanıştan sonra yenilenememiş mum kapanış değildir; o gün bekler.
+        waiting = unfinished_days(prices)
         for day in pending_days(tracking, symbol, prices.index, last.get(symbol), now):
+            if day in waiting:
+                break
             if len(frames) >= budget:
                 remaining += 1
                 continue

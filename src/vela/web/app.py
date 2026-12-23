@@ -41,7 +41,7 @@ from pathlib import Path
 
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 import vela.data.chart_currency as chart_currency
@@ -50,10 +50,11 @@ import vela.data.intraday as intraday
 import vela.indicators.builtin  # noqa: F401  (yerleşik göstergeler kayıt sistemine eklenir)
 from vela.data.explorer import explorer_tree
 from vela.data.history import DEFAULT_START, EARLY_STARTS, history_start
-from vela.data.loader import forget_latest_day
+from vela.data.loader import forget_latest_day, needs_final_close
 from vela.data.quality import clean_prices
 from vela.data.store import read_prices, resample_prices, store_path, update_store
 from vela.data.symbols import get_symbol, load_symbols
+from vela.data.user_file import FileBusy
 from vela.data import yahoo_errors
 from vela.data.yahoo_errors import failure_text
 from vela.web import error_log
@@ -189,6 +190,10 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     error_log.install_hooks()
     error_log.register_error_log_routes(app, check_own_page=check_own_page)
 
+    @app.exception_handler(FileBusy)  # G-1063: kilitli dosyanın üzerine yazılmaz, sayfa nedenini gösterir
+    def file_busy(request: Request, error: FileBusy) -> JSONResponse:
+        return JSONResponse({"detail": str(error)}, status_code=503)
+
     # Aynı sembol için aynı anda gelen istekler (ör. iki tıklama) birlikte indirmesin: sembol başına kilit.
     locks: dict[str, threading.Lock] = {}
     locks_guard = threading.Lock()
@@ -202,7 +207,9 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
 
     def is_fresh(symbol: str) -> bool:
         path = store_path(symbol, "1d", root=store_root)
-        return path.is_file() and time.time() - path.stat().st_mtime < REFRESH_AFTER.total_seconds()
+        if not path.is_file() or time.time() - path.stat().st_mtime >= REFRESH_AFTER.total_seconds():
+            return False
+        return not needs_final_close(symbol)  # G-1061: gün içinde inen mum piyasa kapanınca yenilenir
 
     def is_hourly_fresh(symbol: str) -> bool:
         path = store_path(symbol, "1h", root=store_root)

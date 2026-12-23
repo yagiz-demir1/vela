@@ -5,8 +5,10 @@ saklanır (`VELA_ALARM_DOSYASI` ortam değişkeni ile özelleştirilebilir).
 """
 
 from datetime import datetime
+import functools
 import json
 import os
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -14,25 +16,28 @@ import pandas as pd
 
 from vela.indicators.formula import evaluate, parse_formula
 from vela.data.atomic import atomic_write_text
+from vela.data.user_file import read_to_change, read_to_show
 
 DEFAULT_PATH = Path("veri") / "alarmlar.json"
+LOCK = threading.Lock()
 
 
 def _path() -> Path:
     return Path(os.environ.get("VELA_ALARM_DOSYASI") or DEFAULT_PATH)
 
 
-def _read_store() -> dict[str, Any]:
-    """Alarm dosyasını okur; dosya yoksa veya bozuksa varsayılan yapıyı döner."""
-    path = _path()
-    if not path.is_file():
-        return {"next_id": 1, "alarms": [], "events": []}
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return {"next_id": 1, "alarms": [], "events": []}
-    if not isinstance(data, dict):
-        return {"next_id": 1, "alarms": [], "events": []}
+def _locked(change):
+    """Dosyayı değiştiren işler sırayla: aynı anda iki istek birbirinin kaydını silmesin (oku-değiştir-yaz)."""
+    @functools.wraps(change)
+    def run(*args, **kwargs):
+        with LOCK:
+            return change(*args, **kwargs)
+    return run
+
+
+def _read_store(change: bool = False) -> dict[str, Any]:
+    """Alarm dosyası; dosya yoksa ya da okunamıyorsa boş yapı. `change`: üzerine yazılacak, okunamıyorsa `FileBusy`."""
+    data = (read_to_change if change else read_to_show)(_path()) or {}
     data.setdefault("next_id", 1)
     data.setdefault("alarms", [])
     data.setdefault("events", [])
@@ -45,6 +50,7 @@ def _write_store(data: dict[str, Any]) -> None:
     atomic_write_text(path, json.dumps(data, ensure_ascii=False, indent=2))
 
 
+@_locked
 def add_alarm(spec: dict[str, Any], user: str = "ben", now: datetime | None = None) -> dict[str, Any]:
     """Yeni bir alarm tanımlar ve kaydeder."""
     symbol = spec.get("symbol")
@@ -70,7 +76,7 @@ def add_alarm(spec: dict[str, Any], user: str = "ben", now: datetime | None = No
     else:
         created_at_str = now.isoformat(timespec="seconds")
 
-    data = _read_store()
+    data = _read_store(change=True)
     alarm_id = int(data["next_id"])
     data["next_id"] = alarm_id + 1
 
@@ -154,9 +160,10 @@ def list_alarms(user: str = "ben") -> list[dict[str, Any]]:
     return user_alarms
 
 
+@_locked
 def set_active(alarm_id: int, active: bool) -> dict[str, Any]:
     """Alarmın aktiflik durumunu günceller."""
-    data = _read_store()
+    data = _read_store(change=True)
     target = None
     for alarm in data.get("alarms", []):
         if alarm["id"] == alarm_id:
@@ -169,9 +176,10 @@ def set_active(alarm_id: int, active: bool) -> dict[str, Any]:
     return target
 
 
+@_locked
 def delete_alarm(alarm_id: int) -> None:
     """Alarmı siler; alarm yoksa KeyError verir."""
-    data = _read_store()
+    data = _read_store(change=True)
     alarms_list = data.get("alarms", [])
     initial_len = len(alarms_list)
     data["alarms"] = [a for a in alarms_list if a["id"] != alarm_id]
@@ -253,9 +261,10 @@ def trigger_dates(
     return sorted(list(dict.fromkeys(triggered)))
 
 
+@_locked
 def record_check(alarm_id: int, checked_date: str, triggers: list[str]) -> dict[str, Any]:
     """Alarm kontrolünü işler, varsa olayları ekler ve alarmı günceller."""
-    data = _read_store()
+    data = _read_store(change=True)
     target = None
     for alarm in data.get("alarms", []):
         if alarm["id"] == alarm_id:
@@ -304,9 +313,10 @@ def unseen_count(user: str = "ben") -> int:
     return sum(1 for e in data.get("events", []) if e.get("user") == user and not e.get("seen", False))
 
 
+@_locked
 def mark_events_seen(user: str = "ben") -> None:
     """Kullanıcıya ait tüm olayları görüldü olarak işaretler."""
-    data = _read_store()
+    data = _read_store(change=True)
     changed = False
     for event in data.get("events", []):
         if event.get("user") == user and not event.get("seen", False):
