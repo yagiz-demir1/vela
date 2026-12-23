@@ -123,3 +123,16 @@ def test_sec_balance_in_the_wrong_unit_does_not_make_yahoo_look_foreign():
     rows.append(row("2025-03-31", "Q", "aciklama", revenue=2.6e9, total_assets=21e9, equity=8.4e9, total_liabilities=12.6e9, shares=1e9))
     got = fundamentals_pit._listed_class("COST", data("COST", rows))["records"]
     assert got[-1]["basis"] == "aciklama" and got[-1]["values"]["total_assets"] == 21e9
+
+
+def test_revenue_only_disclosure_does_not_hide_the_last_full_quarter():
+    """ROST 2026-10-31 (G-1094): Yahoo yalnız ciroyu verdi; son 4 çeyreğin kârı bu yüzden boş kalmamalı."""
+    rows = [row(end, "Q", "sec_basvuru", revenue=6.0e9, net_income=0.7e9, total_assets=15e9, equity=6e9, shares=3.2e8)
+            for end in ("2025-11-01", "2026-01-31", "2026-05-02", "2026-08-01")]
+    rows.append({**row("2026-10-31", "Q", "aciklama", revenue=6.26e9, net_income=None, total_assets=None, equity=None), "available": "2026-11-20"})
+    got = fundamentals_pit._listed_class("ROST", data("ROST", rows))["records"]
+    assert [r["end"] for r in got][-1] == "2026-08-01"
+    state = fundamentals_pit.state_at(got, date(2026, 12, 22))
+    assert state["flows"]["net_income"] == 4 * 0.7e9 and state["flow_end"] == "2026-08-01"
+    full = rows[:4] + [row("2026-10-31", "Q", "aciklama", revenue=6.26e9, net_income=0.8e9)]
+    assert fundamentals_pit._listed_class("ROST", data("ROST", full))["records"] is full  # kârı olan kayıt kalır
