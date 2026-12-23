@@ -399,3 +399,28 @@ def test_prepare_reports_blanked_bad_closes(tmp_path):
     assert summary["panel"]["blanked"] == {"AAA": 1}
     assert np.isnan(panel.read(out / panel.PANEL_FILE).loc["2026-11-10", "close:AAA"])
     assert "Hatalı kapanış (tabloda boş): 1 gün" in nightly.report(summary)
+
+
+def test_indexes_with_early_history_start_before_2000_and_old_stores_are_extended_once():
+    """G-1033: DAX ve NASDAQ-100 1987/1985'ten; öteki semboller 2000'den. 2000'den başlayan eski dosya bir kez uzar."""
+    full = bars("1987-12-30", "2026-12-08")
+    source = FakeSource({"^GDAXI": full, "AAA": full})
+    df, status, _ = nightly.update_symbol("^GDAXI", full[full.index >= "2000-01-01"], source, TODAY)
+    assert status == "yeniden" and df.index[0] == pd.Timestamp("1987-12-30")
+    assert nightly.update_symbol("^GDAXI", df, source, TODAY)[1] == "guncel"
+    assert nightly.update_symbol("AAA", nightly.empty_prices(), source, TODAY)[0].index[0] >= pd.Timestamp("2000-01-01")
+
+
+def test_new_days_still_arrive_when_the_early_years_cannot_be_downloaded():
+    """G-1033: eski yıllar gelmezse ya da kısa gelirse o gecenin yeni günü yine eklenir."""
+    full = bars("2000-01-03", "2026-12-08")
+    old = full[full.index <= "2026-12-04"]
+
+    def broken(symbol, start, end):
+        if start < "2000":
+            raise RuntimeError("zaman aşımı")
+        return full[(full.index >= start) & (full.index < end)]
+
+    for source in (broken, FakeSource({"^GDAXI": full})):
+        df, status, _ = nightly.update_symbol("^GDAXI", old, source, TODAY)
+        assert status == "guncel" and df.index[-1] == pd.Timestamp("2026-12-08")

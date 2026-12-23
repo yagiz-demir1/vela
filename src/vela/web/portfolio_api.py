@@ -126,7 +126,8 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
             raise HTTPException(400, f"Karma testi en fazla {MAX_SYMBOLS} farklı sembolle yapılır ({len(unique)}).")
 
         # 2) Veri: her sembol bir kez okunur; sadece geliştirme dönemi.
-        loaded = load_development(read_daily, unique, prefetch, "Hiçbir sembolün verisi yüklenemedi.")
+        loaded = load_development(read_daily, unique, prefetch, "Hiçbir sembolün verisi yüklenemedi.",
+                                  currency=body.assumptions.currency)
         development = loaded.development
 
         # 3) Her kolun pozisyonları (kod kendi sembollerinde çalışır), üyelik, risk kuralları, açığa satış kısıtı.

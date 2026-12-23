@@ -252,7 +252,8 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         if listed > MAX_SYMBOLS:
             raise HTTPException(400, f"Toplu test en fazla {MAX_SYMBOLS} sembolle yapılır ({body.universe}: {listed}).")
         loaded = load_development(read_daily, members.symbols, prefetch,
-                                  f"{body.universe} listesindeki hiçbir sembolün verisi yüklenemedi.")
+                                  f"{body.universe} listesindeki hiçbir sembolün verisi yüklenemedi.",
+                                  currency=body.assumptions.currency)
         failed_reasons = {**loaded.failed, **loaded.late}  # sembol → neden (indirilemedi, final döneminde başlıyor)
         development = loaded.development
         if not development:
