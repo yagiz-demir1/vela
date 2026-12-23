@@ -532,3 +532,41 @@ def test_financials_tab_uses_the_same_rule(monkeypatch):
         debt_company("2025-06-30", 2025, LongTermDebt=100, OperatingLeaseLiability=30) if "companyfacts" in url
         else {"0": {"cik_str": 1, "ticker": "MSFT", "title": "x"}}))
     assert raw["balance_annual"].loc[fundamentals.OPERATING_LEASE_ROW].iloc[-1] == 30
+
+
+# ---------- G-1073: uzun vadeli kısmı okunamayan borç bütün borç sanılmaz ----------
+
+def test_short_part_alone_is_not_the_debt():
+    for tags in ({"ShortTermBorrowings": 731}, {"CommercialPaper": 5}, {"LongTermDebtCurrent": 23},
+                 {"LongTermDebtAndCapitalLeaseObligationsCurrent": 23}, {"ShortTermBorrowings": 0}):
+        record = by_end(sec.records(debt_company("2025-09-30", 2025, OperatingLeaseLiability=30, **tags)), "A")["2025-09-30"]
+        assert record["values"]["total_debt"] is None and record["values"]["operating_lease"] is None and record["debt_unknown"]
+    nothing = by_end(sec.records(debt_company("2025-09-30", 2025)), "A")["2025-09-30"]
+    assert nothing["values"]["total_debt"] is None and "debt_unknown" not in nothing  # hiç borç etiketi yok: borçsuz sayılır
+
+
+def test_long_debt_in_one_tag_family_and_current_part_in_the_other():
+    values = lambda **tags: by_end(sec.records(debt_company("2025-09-30", 2025, **tags)), "A")["2025-09-30"]["values"]  # noqa: E731
+    assert values(LongTermDebtCurrent=23, LongTermDebtAndCapitalLeaseObligations=1000, FinanceLeaseLiability=9)["total_debt"] == 1023
+    assert values(LongTermDebtNoncurrent=1000)["total_debt"] == 1000
+    whole = "LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities"
+    assert values(**{whole: 1000, "LongTermDebtCurrent": 23, "FinanceLeaseLiability": 9})["total_debt"] == 1000
+
+
+def debt_record(end, debt, unknown=False):
+    return {"end": end, "kind": "Q", "available": end, "basis": "sec_basvuru", **({"debt_unknown": True} if unknown else {}),
+            "values": {"revenue": 1.0, "equity": 100.0, "total_debt": debt, "operating_lease": 5.0 if debt else None}}
+
+
+def test_partial_debt_uses_the_last_full_debt_for_a_year():
+    day = pd.Timestamp("2026-10-15").date()
+    recent = pit.state_at([debt_record("2025-12-31", 50.0), debt_record("2026-09-30", None, True)], day)["balance"]
+    assert recent["total_debt"] == 50 and recent["financial_debt"] == 45
+    old = pit.state_at([debt_record("2024-12-31", 50.0), debt_record("2026-09-30", None, True)], day)["balance"]
+    assert old["total_debt"] is None and old["financial_debt"] is None
+
+
+def test_old_partial_debt_is_removed_on_refresh():
+    new, old = [debt_record("2026-09-30", None, True)], [debt_record("2026-09-30", 0.7)]
+    assert pit.merge_records(new, pit._without_stale(new, old))[0]["values"]["total_debt"] is None
+    assert old[0]["values"]["total_debt"] == 0.7

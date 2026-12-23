@@ -271,6 +271,7 @@ def _without_stale(new: list[dict], old: list[dict]) -> list[dict]:
     """SEC geçmişi baştan kurulunca eski kuralın ürettiği, artık olmayan SEC dönemleri atılır (G-943); ana ortaklık
     rakamı yerine yazılmış azınlık payı dahil toplam da boşaltılır (`unsplit`, G-947)."""
     kept = {(_quarter_number(r["end"]), r["kind"]): r.get("unsplit") or {} for r in new}
+    partial = {(_quarter_number(r["end"]), r["kind"]) for r in new if r.get("debt_unknown")}
     out = []
     for record in old:
         if record.get("basis") == "sec_basvuru":
@@ -279,6 +280,8 @@ def _without_stale(new: list[dict], old: list[dict]) -> list[dict]:
                 continue
             record = {**record, "values": {key: None if key in totals and value == totals[key] else value
                                            for key, value in record["values"].items()}}
+            if (_quarter_number(record["end"]), record["kind"]) in partial:  # G-1073: eski kural kısa kısmı yazmıştı
+                record["values"].update(total_debt=None, operating_lease=None)
         out.append(record)
     return out
 
@@ -513,14 +516,28 @@ def _newest_value(newest_first: list[dict], key: str) -> float | None:
     return None
 
 
+DEBT_CARRY = timedelta(days=380)
+
+
+def _debt_values(newest_first: list[dict]) -> dict[str, float | None]:
+    """Borcu taşıyan en yeni dönemin kalemleri. Daha yeni bir dönemde borç eksik okunduysa (`debt_unknown`, G-1073) en çok
+    `DEBT_CARRY` önceki borç kullanılır; daha eskisi bugünkü borç sayılmaz."""
+    unknown_from = None
+    for record in newest_first:
+        end = date.fromisoformat(record["end"])
+        if record["values"].get("total_debt") is not None:
+            return {} if unknown_from and unknown_from - end > DEBT_CARRY else record["values"]
+        if record.get("debt_unknown") and unknown_from is None:
+            unknown_from = end
+    return {}
+
+
 def _financial_debt(newest_first: list[dict]) -> float | None:
     """Borç − içindeki faaliyet kiralaması (ikisi aynı dönemden). FD/FAVÖK'te kullanılır: ABD muhasebesinde kira FAVÖK'ten
     düşülmüştür, borca da katılırsa iki kez sayılır. Piotroski'de de: kiralama bilançoya 2019'da girdi, borç artmış
     görünürdü. Kalemi olmayan kaynakta borcun kendisi."""
-    for record in newest_first:
-        if (debt := record["values"].get("total_debt")) is not None:
-            return debt - (record["values"].get("operating_lease") or 0.0)
-    return None
+    values = _debt_values(newest_first)
+    return values["total_debt"] - (values.get("operating_lease") or 0.0) if values else None
 
 
 def state_at(records: list[dict], day: date, real_growth: bool = True) -> dict[str, Any] | None:
@@ -544,13 +561,13 @@ def state_at(records: list[dict], day: date, real_growth: bool = True) -> dict[s
     # Bilanço: her kalem, onu taşıyan en yeni dönemden (ör. gelir tablosu bilançodan bir çeyrek yeni olabilir).
     newest_first = sorted(known, key=lambda r: (r["end"], r["kind"] == "Q"), reverse=True)
     balance = {key: _newest_value(newest_first, key) for key in (*BALANCES, share_counts.LEVEL)}
-    balance["financial_debt"] = _financial_debt(newest_first)
+    balance["total_debt"], balance["financial_debt"] = _debt_values(newest_first).get("total_debt"), _financial_debt(newest_first)
     shares_record = next((r for r in newest_first if r["values"].get("shares") is not None), newest_first[0])
     # Bir yıl önceki bilanço (G-372): akım döneminin sonundan 4 çeyrek önce ya da daha eski en yeni değer
     before = [r for r in newest_first
               if flow_end is not None and _quarter_number(r["end"]) <= _quarter_number(flow_end) - 4]
     balance_before = {key: _newest_value(before, key) for key in (*BALANCES, share_counts.LEVEL)}
-    balance_before["financial_debt"] = _financial_debt(before)
+    balance_before["total_debt"], balance_before["financial_debt"] = _debt_values(before).get("total_debt"), _financial_debt(before)
     return {
         "flows": flows or {key: None for key in FLOWS}, "flow_end": flow_end,
         "balance": balance, "balance_end": shares_record["end"],
