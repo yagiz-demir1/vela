@@ -405,3 +405,11 @@ Yağız 23.12 ("1. ve 2. olsun ve geliştirmeler"): 22.12 kaynak araştırmasın
 - **Gereken süre:** "iyi strateji" bilgi oranı 1 olandır (al-tut'a yıllık farkı, farkın oynaklığı kadar); süre, karnenin kendi güven aralığıyla %80 olasılıkla "iyi" çıkacağı uzunluktur: (1,96 + 0,84)² = 7,8 yıl. Denenen takip arttıkça (Bonferroni) uzar; durdurulan takip de sayılır, yoksa kötüleri durdurmak kalanı kanıta yaklaştırırdı. GitHub'daki beş sabit strateji ekranda olmadığı için burada sayılmaz (karnede sayılır). Takibin o ana kadarki farkından süre hesaplanmadı: kısa kayıtta o fark gürültüdür. İleri test karnesi ekranı 12.12'de kaldırıldığı için sayı "Sanal portföyde takip" tablosundadır; `/api/karne` da taşır.
 - **Ortalama:** ayarların tek tek ölçülerinin ortalamasıdır, ayarları birlikte kullanan portföy değildir (onun Sharpe'ı daha yüksek çıkar ve beklenti olarak okunursa yanıltır). 3'ten az işlemli ve hatalı ayar girmez. Her ayar kendi al-tut'uyla karşılaştırılır: bir sembolde hata veren ayarın al-tut'u da o sembolsüzdür.
 - **En iyi 5 işlem:** portföye net bileşik katkısı (maliyet, ödünç ve kaçırılan faiz düşülmüş) en yüksek 5 işlemin günleri nakde çevrilip aynı motor, maliyet ve faizle yeniden ölçülür. 5 ve daha az işlemde sayı yerine uyarı yazılır. Her strateji en iyi işlemleri çıkınca düşer: tek başına eleme ölçütü değildir, sadece kazancın kaç işleme dayandığını gösterir.
+
+## 23.12: Yeni başlıklar da batch işiyle sınıflanır; haber sayfaları kendiliğinden güncellenir (G-1050, G-1051, G-1052)
+
+Yağız 23.12 kartta "Üçünü de düzelt".
+
+- **Neden batch:** 19.12–22.12 arasında 25 taramanın 4'ü yeşildi (14 Flex zaman aşımı, 6 Flex 503, 1 süre bütçesi). Başlık kaybolmadı ama yeni satırların %67'si zaten beklemeye kalıp batch'e gidiyordu (ortanca 5,5 saat gecikme). Canlı istek kalkınca bu hata kaynağı kalkar.
+- **Bedeli:** hiçbir yeni başlık taramanın içinde sınıflanmaz; en yeni başlıkların türü sonraki taramada (yaklaşık 4 saat) gelir. Geri dönüş: `--yeni canli`, ya da `vela-veri` değişkeni `HABER_BEKLEYEN=canli` (bekleyenlerle birlikte bütün yol).
+- **Kendiliğinden güncelleme:** eşik 4 saat (tarama sıklığı). Arşivde sadece haber dosyaları iner, fiyat paketine dokunulmaz; başarısız deneme 30 dakika tekrarlanmaz ve sayfaya hata yazmaz (düğme yazar).

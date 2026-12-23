@@ -37,6 +37,7 @@ from vela.data.atomic import atomic_write_text
 ARCHIVE_URL = "https://api.github.com/repos/yagiz-demir1/vela-veri/contents/haberler.csv?ref=kayit/haberler"
 TOKEN_NAME = "VELA_VERI_ANAHTARI"
 COMPANY_SOURCES = ("kap", "nsm")
+STALE_HOURS = 4  # G-1051: Başlıklar sayfası açılınca bundan eski liste kendiliğinden güncellenir
 COOLDOWN_MINUTES = 30
 STATE_FILE = "haber-durum.json"
 MAX_BYTES = 50_000_000
@@ -151,6 +152,7 @@ def _refresh(path: Path, *, fetch, get, secret, now) -> dict:
             archive = {"status": "hata", "new": 0, "error": f"{type(error).__name__}: {error}"[:300]}
 
     state = _state(path)
+    state["read_utc"] = now  # G-1051: listenin yaşı
     last = _moment(str(state.get("company_read_utc") or ""))
     clock = _moment(now)  # saat geri alındıysa (kayıt gelecekte) beklenmez
     due = last is None or clock is None or last > clock or clock - last >= timedelta(minutes=COOLDOWN_MINUTES)
@@ -158,15 +160,23 @@ def _refresh(path: Path, *, fetch, get, secret, now) -> dict:
     summary = news.run(path, fetch=fetch, now=now, sources=codes)
     if due:
         state["company_read_utc"] = now
-        atomic_write_text(path.parent / STATE_FILE, json.dumps(state), newline="")
         failed = [code for code in COMPANY_SOURCES if code in summary["failed"]]  # deneme yine sayılır (KAP engeli)
         summary["company"] = {"status": "hata", "failed": failed} if failed else {"status": "okundu"}
     else:
         next_time = (last + timedelta(minutes=COOLDOWN_MINUTES)).strftime(STAMP)
         summary["company"] = {"status": "bekliyor", "next": next_time}
+    atomic_write_text(path.parent / STATE_FILE, json.dumps(state), newline="")
     summary["archive"] = archive
     summary["new"] += archive["new"]
     return summary
+
+
+def stale(path: str | Path, *, now: str | None = None) -> bool:
+    """G-1051: liste `STALE_HOURS`'tan önce mi güncellendi? Hiç güncellenmemiş liste eski sayılmaz (düğme beklenir)."""
+    state = _state(Path(path))
+    last = _moment(str(state.get("read_utc") or state.get("company_read_utc") or ""))
+    clock = _moment(now or datetime.now(UTC).strftime(STAMP))
+    return last is not None and clock is not None and clock - last >= timedelta(hours=STALE_HOURS)
 
 
 def note(summary: dict) -> str:

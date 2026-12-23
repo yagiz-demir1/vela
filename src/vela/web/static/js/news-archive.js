@@ -6,7 +6,7 @@
 // G-803: arşivin içerik listesindeki tarama durumu (sorunlu kaynaklar, kaydın eksik olduğu dönemler) üstte uyarı
 // kutusu olur; sorun yoksa görünmez.
 
-import { fetchArchiveSummary, fetchNewsArchive, refreshNewsArchive } from './api.js';
+import { autoRefreshNewsArchive, fetchArchiveSummary, fetchNewsArchive, refreshNewsArchive } from './api.js';
 import { $, element, setBoxStatus } from './dom.js';
 import { bindPageButton, showPage } from './pages.js';
 import { newsTime } from './news.js';
@@ -254,8 +254,15 @@ async function refresh() {
   }
 }
 
+// G-1051: eskiyen arşiv sayfa açılınca eşitlenir; yeni dosya geldiyse liste yeniden okunur (süzgeçler kalır).
+async function autoRefresh() {
+  try {
+    if ((await autoRefreshNewsArchive()).updated) await Promise.all([load(), loadSummary()]);
+  } catch { /* kendiliğinden deneme sessizdir; "Arşivi güncelle" hatayı yazar */ }
+}
+
 export function setupNewsArchivePage() {
-  bindPageButton('haber-arsivi', () => { load(); loadSummary(); });
+  bindPageButton('haber-arsivi', () => { load(); loadSummary(); autoRefresh(); });
   for (const button of document.querySelectorAll('[data-ozet-donem]')) {
     button.addEventListener('click', () => setPeriod(button.dataset.ozetDonem));
   }

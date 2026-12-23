@@ -196,6 +196,31 @@ def _sync_manifest(pack_dir: Path, manifest_name: str, remote: dict, assets: dic
     return kept, downloaded
 
 
+def sync_only(manifest_name: str, pack_dir: str | Path | None = None, *, get: Get | None = None,
+              secret: str | None = None) -> dict:
+    """Sürümden tek bir içerik listesini ve dosyalarını eşitler (G-1051: haber sayfası). Fiyat ve mali tablo dosyalarına
+    ve paketin son bakış zamanına dokunmaz. Döner: {"error", "downloaded"}."""
+    from vela.data import news_sync
+
+    pack_dir = Path(pack_dir or default_dir())
+    secret = secret or news_sync.token()
+    if not secret:
+        return {"error": "anahtar yok", "downloaded": 0}
+    get = get or default_get
+    with _SYNC_LOCK:
+        failed: list[str] = []
+        try:
+            release = json.loads(get(RELEASE_URL, secret, "application/vnd.github+json"))
+            assets = {item["name"]: item["url"] for item in release.get("assets", [])}
+            remote = json.loads(get(assets[manifest_name], secret, "application/octet-stream"))
+            remote["files"]
+        except Exception as error:  # noqa: BLE001 (ağ ya da biçim: eski dosyalar kalır)
+            return {"error": f"{type(error).__name__}: {error}", "downloaded": 0}
+        pack_dir.mkdir(parents=True, exist_ok=True)
+        _, downloaded = _sync_manifest(pack_dir, manifest_name, remote, assets, get, secret, failed)
+        return {"error": "; ".join(failed[:3]), "downloaded": downloaded}
+
+
 def sync_in_background(pack_dir: str | Path | None = None) -> None:
     """Zamanı geldiyse `sync`'i arka planda başlatır (bekletmez; aynı klasör için tek iş)."""
     from vela.data import news_sync

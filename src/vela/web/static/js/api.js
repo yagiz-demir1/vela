@@ -370,5 +370,7 @@ export const refreshNews = () => sendJson('POST', '/api/news/refresh');
 export const fetchNewsArchive = (params = {}) => getJson(`/api/news/archive?${new URLSearchParams(
   Object.entries(params).filter(([, value]) => value !== '' && value !== undefined && value !== null && value !== false))}`);
 export const refreshNewsArchive = () => sendJson('POST', '/api/news/archive/refresh');
+// G-1051: sayfa açılınca; eski arşivde sadece haber dosyaları eşitlenir
+export const autoRefreshNewsArchive = () => sendJson('POST', '/api/news/archive/refresh?auto=1');
 export const fetchArchiveMarks = (symbol) => getJson(`/api/news/archive/marks?${new URLSearchParams({ symbol })}`);
 export const fetchArchiveSummary = (period) => getJson(`/api/news/archive/summary?${new URLSearchParams({ period })}`);

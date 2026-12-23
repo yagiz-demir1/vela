@@ -1,5 +1,6 @@
 """Veri paketini indirme ve fiyatı önce paketten okuma (G-621, `vela.data.pack_sync`)."""
 
+import hashlib
 import json
 import urllib.request
 from datetime import datetime, timedelta
@@ -190,3 +191,25 @@ def test_status_reports_date_size_and_token(tmp_path, remote, monkeypatch):
     info = pack_sync.status(local)
     assert info["tarih"] == "2026-12-08" and info["sembol"] == 1 and info["anahtar"] is True
     assert info["bayt"] > 0 and info["hata"] == "" and info["denetim"] == NOW.isoformat(timespec="seconds")
+
+
+def test_sync_only_downloads_one_manifest_and_leaves_prices_and_the_check_time_alone(tmp_path, remote):
+    """G-1051: haber sayfası sadece haber dosyalarını indirir; fiyat paketi (süren bir aramanın verisi) değişmez."""
+    (remote.root / "haber.parquet").write_bytes(b"haber-1")
+    (remote.root / "haber-icerik.json").write_text(json.dumps(
+        {"updated": "x", "files": {"haber.parquet": {"sha256": hashlib.sha256(b"haber-1").hexdigest(), "bytes": 7}}}))
+    local = tmp_path / "paket"
+    pack_sync.sync(local, get=remote, secret="anahtar", now=NOW)
+    state = pack_sync.read_state(local)
+    remote.publish({"AAA": adjusted("2025-06-02", "2026-12-09")}, "2026-12-09")
+    (remote.root / "haber.parquet").write_bytes(b"haber-22")
+    (remote.root / "haber-icerik.json").write_text(json.dumps(
+        {"updated": "y", "files": {"haber.parquet": {"sha256": hashlib.sha256(b"haber-22").hexdigest(), "bytes": 8}}}))
+    remote.calls.clear()
+    result = pack_sync.sync_only("haber-icerik.json", local, get=remote, secret="anahtar")
+    assert result == {"error": "", "downloaded": 8}
+    assert sorted(remote.calls) == sorted([pack_sync.RELEASE_URL, "asset://haber-icerik.json", "asset://haber.parquet"])
+    assert (local / "haber.parquet").read_bytes() == b"haber-22" and pack_sync.read_state(local) == state
+    assert pack.read_symbol(local, "AAA").index[-1] == pd.Timestamp("2026-12-08")
+    assert pack_sync.sync_only("yok-icerik.json", local, get=remote, secret="anahtar")["error"]
+    assert pack_sync.sync_only("haber-icerik.json", local, get=remote, secret=None)["error"] == "anahtar yok"

@@ -6681,3 +6681,40 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Dokunulacak dosyalar:** `src/vela/metrics/trades.py`, `src/vela/research/evaluate.py`, `src/vela/web/strategy_test_api.py`, `src/vela/web/static/js/best-trades.js`, `src/vela/web/static/js/strategy.js`, `src/vela/web/static/js/research-report.js`, çeviriler, testler
 
 **Kapsam dışı:** Portföy, toplu test ve faktör testi ekranları.
+
+## [x] G-1050: Yeni başlıklar da batch işiyle sınıflansın (Yağız 23.12)
+
+**Hedef:** Tarama canlı istek yanıtı beklediği için kırmızı bitmesin; yeni başlıklar bekleyen satırlarla aynı yoldan, yarı fiyatla sınıflansın.
+
+**Bitme şartı (test):**
+- `--bekleyen batch` taramasında yeni başlıklar canlı istek olmadan aynı taramanın batch işine girer; sonraki tarama cevabı toplar
+- Ön filtrenin elediği başlık işe girmez; gönderim reddedilirse ya da iş listesi bozuksa başlıklar bekler, kaybolmaz
+- `--yeni canli` eski canlı yola döndürür
+
+**Dokunulacak dosyalar:** `src/vela/causal/headline_log.py`, testler
+
+**Kapsam dışı:** `vela-veri` iş akışı; batch işinin boyutu; model ve istem.
+
+## [x] G-1051: Haber sayfaları eskiyse kendiliğinden güncellensin (Yağız 23.12)
+
+**Hedef:** Başlıklar ve Haber arşivi düğmeye basmadan güncel olsun.
+
+**Bitme şartı (test):**
+- 4 saatten eski başlık listesi sayfa açılınca güncellenir; hiç güncellenmemiş liste güncellenmez
+- 4 saatten eski arşivde sayfa açılınca sadece haber dosyaları iner; fiyat paketi ve onun denetim zamanı değişmez
+- Güncel arşivde ya da anahtar ve giriş yokken indirme denenmez
+
+**Dokunulacak dosyalar:** `src/vela/web/news_api.py`, `src/vela/data/news_sync.py`, `src/vela/data/pack_sync.py`, `src/vela/web/static/js/{api,news,news-archive}.js`, testler
+
+**Kapsam dışı:** "Arşivi güncelle" düğmesinin davranışı; fiyat paketinin eşitleme sıklığı.
+
+## [x] G-1052: "Sınıflanmadı" yerine "Elendi" ve "Bekliyor" ayrı görünsün (Yağız 23.12)
+
+**Hedef:** Arşivde bilerek elenen satır, henüz sınıflanmamış satırdan ayırt edilsin.
+
+**Bitme şartı (test):**
+- Ön filtrenin elediği satır "Elendi", bekleyen satır "Bekliyor" etiketiyle döner; diğer türsüz satır "Sınıflanmadı" kalır
+
+**Dokunulacak dosyalar:** `src/vela/web/news_api.py`, çeviriler, testler
+
+**Kapsam dışı:** Arşiv dosyalarının biçimi.

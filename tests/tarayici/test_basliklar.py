@@ -276,3 +276,43 @@ def test_news_archive_summary_chart_counts_important_events(app):
     app.page.wait_for_function(
         "() => [...document.querySelectorAll('#haber-arsivi-grafik rect[data-donem]')].map(r => r.dataset.donem).join() === '2026-12-14,2026-12-21'")
     assert app.problems == []
+
+
+def test_stale_headline_list_is_updated_when_the_page_opens(app):
+    """G-1051: en son 4 saatten önce güncellenen liste, sayfa açılınca düğmeye basmadan güncellenir."""
+    write_archive()
+    (Path(os.environ["VELA_NEDENSELLIK_DIR"]) / "haber-durum.json").write_text(
+        '{"read_utc": "2026-01-01T00:00:00Z"}', encoding="utf-8")
+    app.open("#THYAO.IS")
+    app.page.click("#sayfa-haberler")
+    app.page.click("#sayfa-basliklar")
+    app.page.wait_for_function("() => document.getElementById('basliklar-durum').innerText.includes('yeni başlık')")
+    assert app.problems == []
+
+
+def test_stale_news_archive_is_synced_when_the_page_opens(app, monkeypatch):
+    """G-1051: eski arşivde sayfa açılınca sadece haber dosyaları eşitlenir ve liste yeniden okunur."""
+    import json
+
+    from vela.causal import headline_archive
+    from vela.data import pack_sync
+    from vela.web import news_api
+
+    write_news_archive([archive_item("2026-12-14", "siyaset:secim", "tr", "Old headline")])
+    path = pack_sync.default_dir() / headline_archive.MANIFEST
+    path.write_text(json.dumps({**json.loads(path.read_text(encoding="utf-8")), "updated": "2026-01-01T00:00:00Z"}),
+                    encoding="utf-8")
+
+    def synced(name, folder):
+        write_news_archive([archive_item("2026-12-15", "siyaset:secim", "tr", "Synced headline")])
+        return {"error": "", "downloaded": 1}
+
+    news_api._AUTO_TRIED.clear()
+    monkeypatch.setenv("VELA_VERI_ANAHTARI", "deneme")
+    monkeypatch.setattr(news_api.pack_sync, "sync_only", synced)
+    app.open("#THYAO.IS")
+    app.page.click("#sayfa-haberler")
+    app.page.click("#sayfa-haber-arsivi")
+    app.page.wait_for_function(
+        "() => document.getElementById('haber-arsivi-tablosu').innerText.includes('Synced headline')")
+    assert app.problems == []
