@@ -22,9 +22,9 @@ def utc(text: str) -> datetime:
     return datetime.fromisoformat(text).replace(tzinfo=UTC)
 
 
-def marked() -> str | None:
-    """Önbellek kaydındaki bitmemiş gün."""
-    return json.loads(CACHE["dir"].joinpath("THYAO.IS.json").read_text(encoding="utf-8")).get("unfinished")
+def marked() -> list[str]:
+    """Önbellek kaydındaki bitmemiş günler."""
+    return json.loads(CACHE["dir"].joinpath("THYAO.IS.json").read_text(encoding="utf-8"))["unfinished"]
 
 
 CACHE: dict = {}
@@ -67,10 +67,10 @@ def read(monkeypatch, tmp_path):
 def test_midday_price_is_replaced_after_the_close(read):
     source = Live(105.0)
     assert read(source, "2026-12-22 11:00")["close"][TODAY] == 105.0
-    assert marked() == "2026-12-22"
+    assert marked() == ["2026-12-22"]
     source.last = 95.0
     assert read(source, "2026-12-22 15:45")["close"][TODAY] == 95.0  # İstanbul 18:45
-    assert marked() is None
+    assert marked() == []
     assert len(source.calls) == 2 and source.calls[1] == ("2026-12-21", END)  # geçmiş yeniden indirilmedi
 
 
@@ -95,7 +95,7 @@ def test_empty_row_after_the_close_keeps_the_day_unfinished(read):
     read(source, "2026-12-22 11:00")
     source.last = None
     assert read(source, "2026-12-22 15:45")["close"][TODAY] == 105.0  # ekranda kalır, kapanış sayılmaz
-    assert marked() == "2026-12-22"
+    assert marked() == ["2026-12-22"]
     assert not loader.needs_final_close("THYAO.IS", utc("2026-12-22 16:00"))  # hemen yeniden sorulmaz
     assert loader.needs_final_close("THYAO.IS", utc("2026-12-22 16:50"))
     source.last = 95.0
@@ -174,10 +174,10 @@ def test_missing_day_is_asked_again_until_the_source_gives_it(read):
     read(source, "2026-12-22 11:00")
     source.last, source.until = None, "2026-12-23"
     assert TODAY not in read(source, "2026-12-23 16:00", end="2026-12-24").index
-    assert marked() == "2026-12-22"
+    assert marked() == ["2026-12-22"]
     source.last = 95.0
     assert read(source, "2026-12-24 09:00", end="2026-12-25")["close"][TODAY] == 95.0
-    assert marked() is None
+    assert marked() == []
 
 
 def test_missing_day_is_given_up_after_a_few_days(read):
@@ -185,7 +185,7 @@ def test_missing_day_is_given_up_after_a_few_days(read):
     read(source, "2026-12-22 11:00")
     source.last, source.until = None, "2026-12-23"
     table = read(source, "2026-12-28 16:00", end="2026-12-29")
-    assert TODAY not in table.index and loader.UNFINISHED not in table.attrs and marked() is None
+    assert TODAY not in table.index and loader.UNFINISHED not in table.attrs and marked() == []
 
 
 def test_rescaled_history_does_not_lose_the_open_day(read):
@@ -193,7 +193,7 @@ def test_rescaled_history_does_not_lose_the_open_day(read):
     read(source, "2026-12-22 11:00")
     source.last, source.scale = None, 0.98
     assert read(source, "2026-12-22 16:00")["close"].iloc[-1] == 98.0
-    assert marked() == "2026-12-22"
+    assert marked() == ["2026-12-22"]
     source.last = 95.0
     assert read(source, "2026-12-22 20:00")["close"][TODAY] == 95.0
 
@@ -213,7 +213,7 @@ def test_mark_travels_with_the_stored_prices(read, tmp_path, monkeypatch):
     """Depo dosyası yazılamazsa önbellek yenilense de portföy depodaki gün içi fiyatını kaydetmez."""
     store.write_prices("THYAO.IS", read(Live(105.0), "2026-12-22 11:00"), root=tmp_path)
     read(Live(95.0), "2026-12-22 16:00")
-    assert marked() is None
+    assert marked() == []
     paper.add_tracking(strategy_file="s", name="S", code="x", symbols=["THYAO.IS"], source="THYAO.IS",
                        now=utc("2026-12-22 06:00"))
     moment = {"now": "2026-12-22 17:00"}
@@ -223,6 +223,67 @@ def test_mark_travels_with_the_stored_prices(read, tmp_path, monkeypatch):
     store.write_prices("THYAO.IS", read(Live(95.0), "2026-12-22 17:30"), root=tmp_path)
     assert client.post("/api/paper/check").json()["recorded"] == 1
     assert [float(value) for value in paper.read_journal()["close"]] == [95.0]
+
+
+def old_format(meta, at: str) -> None:
+    meta.write_text(json.dumps({"start": "2026-11-02", "end": END}), encoding="utf-8")
+    os.utime(meta, (utc(at).timestamp(),) * 2)
+
+
+def test_old_record_survives_a_failed_retry_and_the_update_button(read):
+    source, meta = Live(105.0), CACHE["dir"] / "THYAO.IS.json"
+    read(source, "2026-12-22 11:00")
+    old_format(meta, "2026-12-22 11:00")
+    source.down = True
+    assert read(source, "2026-12-22 16:00").attrs[loader.UNFINISHED] == "2026-12-22"
+    source.down, source.last = False, None
+    old_format(meta, "2026-12-22 11:00")
+    assert loader.forget_latest_day("THYAO.IS")  # Ayarlar → Şimdi güncelle
+    assert read(source, "2026-12-22 16:00").attrs[loader.UNFINISHED] == "2026-12-22"
+    source.last = 95.0
+    assert read(source, "2026-12-22 23:00")["close"][TODAY] == 95.0
+
+
+def test_store_file_from_the_previous_version_uses_the_file_time(tmp_path):
+    prices = Live(105.0)("THYAO.IS", "2026-11-02", END)
+    store.write_prices("THYAO.IS", prices, root=tmp_path)
+    path = store.store_path("THYAO.IS", root=tmp_path)
+    prices.to_parquet(path)  # işaretsiz: eski sürüm
+    for at, days in (("2026-12-22 11:00", {TODAY}), ("2026-12-22 16:00", set())):
+        os.utime(path, (utc(at).timestamp(),) * 2)
+        assert loader.unfinished_days(store.read_prices("THYAO.IS", root=tmp_path)) == days
+
+
+def test_midday_price_is_not_accepted_after_a_long_break(read):
+    source = Live(105.0)
+    read(source, "2026-12-22 11:00")
+    source.last = 95.0
+    assert read(source, "2026-12-30 09:00")["close"][TODAY] == 95.0
+
+
+def test_broken_record_does_not_fail_the_request(read):
+    read(Live(105.0), "2026-12-22 11:00")
+    (CACHE["dir"] / "THYAO.IS.json").write_text("", encoding="utf-8")
+    assert loader.needs_final_close("THYAO.IS", utc("2026-12-22 16:00")) is False
+
+
+def test_a_day_the_source_skips_does_not_hold_back_the_next_day(read):
+    """22.12 hiç gelmiyor, 23.12 öğlen iniyor: 23.12 de kapanmadan yazılmaz, kapanınca beklemeden yazılır."""
+    tracking = paper.add_tracking(strategy_file="s", name="S", code="x", symbols=["THYAO.IS"], source="THYAO.IS",
+                                  now=utc("2026-12-22 06:00"))
+    source = Live(105.0)
+    read(source, "2026-12-22 11:00")
+    source.last, source.until = None, "2026-12-23"
+    midday = read(source, "2026-12-23 11:00", end="2026-12-24")
+    assert marked() == ["2026-12-22", "2026-12-23"] and TODAY not in midday.index
+
+    def check(table, now):
+        return paper.record_tracking(tracking, lambda symbol: table, run_flat, now=utc(now))["recorded"]
+
+    assert check(midday, "2026-12-23 16:00") == 0
+    evening = read(source, "2026-12-23 16:00", end="2026-12-24")
+    assert check(evening, "2026-12-23 16:00") == 1
+    assert list(paper.read_journal()["date"].astype(str)) == ["2026-12-23"]
 
 
 def test_index_futures_close_with_the_other_cme_contracts():

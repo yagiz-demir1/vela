@@ -3,11 +3,13 @@
 import os
 import tempfile
 import urllib.parse
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pandas as pd
 
-from vela.data.loader import load_prices
+from vela.data import market_close
+from vela.data.loader import UNFINISHED, load_prices
 from vela.data.filenames import safe_stem
 
 
@@ -66,6 +68,7 @@ def write_prices(symbol: str, df: pd.DataFrame, timeframe: str = "1d", root: str
     # İndeks adı her zaman "date": adı boş olan indeks Parquet'e "__index_level_0__" diye yazılır
     # (Claude, G-063 incelemesi).
     out_df.index.name = "date"
+    out_df.attrs.setdefault(UNFINISHED, "")  # G-1061: işaretsiz dosya eski sürümdendir (`read_prices`)
 
     # Atomik yazma işlemi
     fd, temp_path_str = tempfile.mkstemp(dir=str(tf_dir), suffix=".tmp")
@@ -90,6 +93,11 @@ def read_prices(symbol: str, start: str | None = None, end: str | None = None, t
         raise FileNotFoundError(f"Veri dosyası bulunamadı: {path}")
 
     df = pd.read_parquet(path)
+    if timeframe == "1d" and UNFINISHED not in df.attrs and len(df):
+        # G-1061 öncesi dosya: son gün, dosya yazılırken bitmemişse kapanışı gün içi fiyatıdır.
+        written = datetime.fromtimestamp(path.stat().st_mtime, UTC)
+        day = pd.Timestamp(df.index[-1])
+        df.attrs[UNFINISHED] = "" if market_close.is_final(symbol, day, written) else f"{day:%Y-%m-%d}"
     if start:
         df = df[df.index >= pd.Timestamp(start)]
     if end:
