@@ -5,7 +5,7 @@ import { fetchNews, refreshNews } from './api.js';
 import { $, element, setBoxStatus } from './dom.js';
 import { bindPageButton, showPage } from './pages.js';
 import { formatMoment } from './clock.js';
-import { openDataKey } from './data-key.js';
+import { openSignIn } from './sign-in.js';
 
 const LIMIT = 500;
 const KIND_NAMES = { resmi: 'Resmi', sirket: 'Şirket', sosyal: 'Sosyal' };
@@ -55,7 +55,7 @@ async function load() {
     const data = await fetchNews(params);
     if (mine !== page.request) return;
     fillFilters(data);
-    $('basliklar-anahtar').hidden = data.archive_key !== false; // G-914
+    $('basliklar-giris').hidden = data.archive_key !== false; // G-914
     const body = $('basliklar-tablosu').querySelector('tbody');
     if (data.rows.length) {
       body.replaceChildren(...data.rows.map(newsRow));
@@ -95,7 +95,7 @@ export function setupNewsPage({ getSymbol }) {
   bindPageButton('basliklar', () => load());
   $('basliklar-geri').addEventListener('click', () => showPage(null));
   $('basliklar-guncelle').addEventListener('click', refresh);
-  $('basliklar-anahtar-gir').addEventListener('click', () => openDataKey(() => load()));
+  $('basliklar-giris-gir').addEventListener('click', () => openSignIn(() => load()));
   let timer = null;
   $('basliklar-ara').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(load, 250); });
   $('basliklar-ara').addEventListener('keydown', (event) => event.stopPropagation()); // harfler grafik kısayoluna gitmesin

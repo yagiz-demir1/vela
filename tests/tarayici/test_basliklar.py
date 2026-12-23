@@ -200,7 +200,7 @@ def test_news_archive_page_says_why_when_missing(app):
     app.page.click("#sayfa-haberler")
     app.page.click("#sayfa-haber-arsivi")
     app.page.wait_for_function(
-        "() => document.getElementById('haber-arsivi-tablosu').innerText.includes('veri anahtarı')")
+        "() => document.getElementById('haber-arsivi-tablosu').innerText.includes('giriş yap')")
     assert not app.page.is_visible("#haber-arsivi-saglik")
     assert app.problems == []
 

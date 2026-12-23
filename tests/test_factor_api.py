@@ -193,7 +193,7 @@ def test_result_names_the_data_sources_and_signs_the_data_so_two_computers_can_c
     assert len(data["imza"]["fiyat"]) == 8 and len(data["imza"]["finansal"]) == 8
     assert second["veri"]["imza"] == data["imza"]  # aynı veri → aynı imza
     assert any(data["imza"]["fiyat"] in note and data["imza"]["finansal"] in note for note in first["notes"])
-    assert not any("veri anahtarı yok" in note for note in first["notes"])
+    assert not any("veri paketine bağlı değil" in note for note in first["notes"])
 
 
 def test_signature_changes_with_the_prices_but_not_the_financial_part(make, monkeypatch, tmp_path):
@@ -224,7 +224,7 @@ def test_missing_data_key_and_short_yahoo_financials_are_warned(make, monkeypatc
     assert data["finansal"] == {"İş Yatırım": 3, "Yahoo": 1} and data["yahoo"] == ["YKBNK.IS"]
     assert data["paket"]["anahtar"] is False
     notes = " ".join(result["notes"])
-    assert "veri anahtarı yok" in notes and "YKBNK.IS" in notes and "Yahoo" in notes
+    assert "veri paketine bağlı değil" in notes and "YKBNK.IS" in notes and "Yahoo" in notes
 # --- G-841 (Yağız 19.12: "faktör testinde tarihi nereden değiştireceğiz … değiştirilebilir yapalım") --------------
 
 def test_chosen_start_and_end_limit_the_test(make):
