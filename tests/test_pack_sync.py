@@ -213,3 +213,18 @@ def test_sync_only_downloads_one_manifest_and_leaves_prices_and_the_check_time_a
     assert pack.read_symbol(local, "AAA").index[-1] == pd.Timestamp("2026-12-08")
     assert pack_sync.sync_only("yok-icerik.json", local, get=remote, secret="anahtar")["error"]
     assert pack_sync.sync_only("haber-icerik.json", local, get=remote, secret=None)["error"] == "anahtar yok"
+
+
+def test_a_partly_failed_sync_only_keeps_the_old_stamp_so_it_is_tried_again(tmp_path, remote):
+    """G-1051: bir dosya inemezse içerik listesi eski tarihinde kalır; kendiliğinden eşitleme yeniden dener."""
+    (remote.root / "haber.parquet").write_bytes(b"haber-1")
+    (remote.root / "haber-icerik.json").write_text(json.dumps(
+        {"updated": "x", "files": {"haber.parquet": {"sha256": hashlib.sha256(b"haber-1").hexdigest(), "bytes": 7}}}))
+    local = tmp_path / "paket"
+    pack_sync.sync(local, get=remote, secret="anahtar", now=NOW)
+    (remote.root / "haber-icerik.json").write_text(json.dumps(
+        {"updated": "y", "files": {"haber.parquet": {"sha256": hashlib.sha256(b"haber-22").hexdigest(), "bytes": 8}}}))
+    result = pack_sync.sync_only("haber-icerik.json", local, get=remote, secret="anahtar")  # dosya hâlâ eski: tutmaz
+    assert result["error"] and result["downloaded"] == 0
+    assert pack.read_manifest(local, "haber-icerik.json")["updated"] == "x"
+    assert (local / "haber.parquet").read_bytes() == b"haber-1"

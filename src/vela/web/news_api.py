@@ -198,8 +198,8 @@ def auto_archive_refresh(folder: Path) -> dict:
             or (tried and now - tried < AUTO_RETRY)):
         return {"error": "", "updated": False}
     _AUTO_TRIED[str(folder)] = now
-    pack_sync.sync_only(headline_archive.MANIFEST, folder)
-    return {"error": "", "updated": headline_archive.read_manifest(folder).get("updated") != before.get("updated")}
+    result = pack_sync.sync_only(headline_archive.MANIFEST, folder)
+    return {"error": "", "updated": result["downloaded"] > 0}
 
 
 def _counts(column: pd.Series, titles: dict[str, str]) -> list[dict]:

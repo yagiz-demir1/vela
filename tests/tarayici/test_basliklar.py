@@ -316,3 +316,48 @@ def test_stale_news_archive_is_synced_when_the_page_opens(app, monkeypatch):
     app.page.wait_for_function(
         "() => document.getElementById('haber-arsivi-tablosu').innerText.includes('Synced headline')")
     assert app.problems == []
+
+
+def test_auto_synced_news_archive_keeps_the_filter_and_the_loaded_rows(app, monkeypatch):
+    """G-1051: kendiliğinden eşitleme bitince seçili süzgeç ve alta eklenen sayfalar kalır, süzgeç listesi yenilenir."""
+    import json
+    import threading
+
+    from vela.causal import headline_archive
+    from vela.data import pack_sync
+    from vela.web import news_api
+
+    write_news_archive([archive_item("2026-12-14", "siyaset:secim", "tr", f"Old headline {n}") for n in range(600)])
+    path = pack_sync.default_dir() / headline_archive.MANIFEST
+    path.write_text(json.dumps({**json.loads(path.read_text(encoding="utf-8")), "updated": "2026-01-01T00:00:00Z"}),
+                    encoding="utf-8")
+    release = threading.Event()
+
+    def synced(name, folder):
+        release.wait(30)
+        write_news_archive([archive_item("2026-12-15", "siyaset:secim", "tr", "Synced headline"),
+                            archive_item("2026-12-15", "siyaset:hukumet", "tr", "New kind headline")])
+        return {"error": "", "downloaded": 1}
+
+    news_api._AUTO_TRIED.clear()
+    monkeypatch.setenv("VELA_VERI_ANAHTARI", "deneme")
+    monkeypatch.setattr(news_api.pack_sync, "sync_only", synced)
+    try:
+        app.open("#THYAO.IS")
+        app.page.click("#sayfa-haberler")
+        app.page.click("#sayfa-haber-arsivi")
+        rows = "() => document.querySelectorAll('#haber-arsivi-tablosu tbody tr').length"
+        app.page.wait_for_function(f"({rows})() === 500")
+        app.page.select_option("#haber-arsivi-tur", "siyaset:secim")
+        app.page.wait_for_function("() => document.getElementById('haber-arsivi-sayilar').innerText.includes('600')")
+        app.page.click("#haber-arsivi-daha")
+        app.page.wait_for_function(f"({rows})() === 600")
+    finally:
+        release.set()
+    app.page.wait_for_function(
+        "() => document.getElementById('haber-arsivi-tablosu').innerText.includes('Synced headline')")
+    assert app.page.evaluate(rows) == 600  # yeni gelen en üstte; gösterilen satır sayısı aynı kalır
+    assert "601" in app.page.inner_text("#haber-arsivi-sayilar")
+    assert app.page.input_value("#haber-arsivi-tur") == "siyaset:secim"
+    assert app.page.locator('#haber-arsivi-tur option[value="siyaset:hukumet"]').count() == 1
+    assert app.problems == []

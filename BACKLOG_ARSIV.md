@@ -6691,7 +6691,7 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 - Ön filtrenin elediği başlık işe girmez; gönderim reddedilirse ya da iş listesi bozuksa başlıklar bekler, kaybolmaz
 - `--yeni canli` eski canlı yola döndürür
 
-**Dokunulacak dosyalar:** `src/vela/causal/headline_log.py`, testler
+**Dokunulacak dosyalar:** `src/vela/causal/headline_log.py`, `src/vela/causal/scan_health.py`, testler
 
 **Kapsam dışı:** `vela-veri` iş akışı; batch işinin boyutu; model ve istem.
 

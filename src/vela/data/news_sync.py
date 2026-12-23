@@ -152,12 +152,14 @@ def _refresh(path: Path, *, fetch, get, secret, now) -> dict:
             archive = {"status": "hata", "new": 0, "error": f"{type(error).__name__}: {error}"[:300]}
 
     state = _state(path)
-    state["read_utc"] = now  # G-1051: listenin yaşı
+    state.setdefault("read_utc", str(state.get("company_read_utc") or ""))  # G-1051: listenin yaşı
     last = _moment(str(state.get("company_read_utc") or ""))
     clock = _moment(now)  # saat geri alındıysa (kayıt gelecekte) beklenmez
     due = last is None or clock is None or last > clock or clock - last >= timedelta(minutes=COOLDOWN_MINUTES)
     codes = news.default_sources() + (list(COMPANY_SOURCES) if due else [])
     summary = news.run(path, fetch=fetch, now=now, sources=codes)
+    if archive["status"] == "indirildi" or len(summary["failed"]) < summary["sources"]:  # hiçbiri okunmadıysa eski kalır
+        state["read_utc"] = now
     if due:
         state["company_read_utc"] = now
         failed = [code for code in COMPANY_SOURCES if code in summary["failed"]]  # deneme yine sayılır (KAP engeli)
@@ -174,7 +176,7 @@ def _refresh(path: Path, *, fetch, get, secret, now) -> dict:
 def stale(path: str | Path, *, now: str | None = None) -> bool:
     """G-1051: liste `STALE_HOURS`'tan önce mi güncellendi? Hiç güncellenmemiş liste eski sayılmaz (düğme beklenir)."""
     state = _state(Path(path))
-    last = _moment(str(state.get("read_utc") or state.get("company_read_utc") or ""))
+    last = _moment(str(state.get("read_utc", state.get("company_read_utc")) or ""))
     clock = _moment(now or datetime.now(UTC).strftime(STAMP))
     return last is not None and clock is not None and clock - last >= timedelta(hours=STALE_HOURS)
 

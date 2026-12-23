@@ -160,3 +160,20 @@ def test_list_refreshed_long_ago_is_stale_and_a_never_refreshed_one_is_not(offli
     assert at("2026-12-11T07:05:00Z") is False and at("2026-12-11T07:10:00Z") is True
     (tmp_path / news_sync.STATE_FILE).write_text('{"company_read_utc": "2026-12-11T01:00:00Z"}', encoding="utf-8")
     assert at("2026-12-11T06:00:00Z") is True  # eski biçimli durum dosyası
+
+
+def test_a_refresh_that_reads_no_source_leaves_the_list_stale(offline, tmp_path, monkeypatch):
+    """G-1051: bağlantı yokken yapılan güncelleme listeyi taze saymaz; sayfa yeniden açılınca yine denenir."""
+
+    def down(*args):
+        raise OSError("bağlantı yok")
+
+    monkeypatch.setattr(kap, "default_post", down)
+    monkeypatch.setattr(nsm, "default_post", down)
+    path = tmp_path / "haberler.csv"
+    news_sync.refresh(path, fetch=rss, get=None, secret=None, now=NOW)
+    news_sync.refresh(path, fetch=down, get=None, secret=None, now="2026-12-11T09:00:00Z")
+    assert news_sync.stale(path, now="2026-12-11T09:05:00Z") is True
+    (tmp_path / news_sync.STATE_FILE).write_text('{"company_read_utc": "2026-12-11T01:00:00Z"}', encoding="utf-8")
+    news_sync.refresh(path, fetch=down, get=None, secret=None, now="2026-12-11T09:00:00Z")  # eski biçimli durum dosyası
+    assert news_sync.stale(path, now="2026-12-11T09:05:00Z") is True

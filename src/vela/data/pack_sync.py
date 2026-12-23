@@ -217,7 +217,11 @@ def sync_only(manifest_name: str, pack_dir: str | Path | None = None, *, get: Ge
         except Exception as error:  # noqa: BLE001 (ağ ya da biçim: eski dosyalar kalır)
             return {"error": f"{type(error).__name__}: {error}", "downloaded": 0}
         pack_dir.mkdir(parents=True, exist_ok=True)
+        before = pack.read_manifest(pack_dir, manifest_name)
         _, downloaded = _sync_manifest(pack_dir, manifest_name, remote, assets, get, secret, failed)
+        if failed:  # eksik iniş güncel sayılmasın: eski tarih kalır, kendiliğinden eşitleme yeniden dener
+            manifest = {**pack.read_manifest(pack_dir, manifest_name), "updated": before.get("updated")}
+            atomic_write_text(pack_dir / manifest_name, json.dumps(manifest, ensure_ascii=False, indent=1), newline="")
         return {"error": "; ".join(failed[:3]), "downloaded": downloaded}
 
 
