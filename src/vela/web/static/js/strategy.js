@@ -712,7 +712,7 @@ async function openSaved(file) {
   }
 }
 
-async function loadSaved() {
+export async function loadSaved() {
   const body = $('kayitli-tablosu').querySelector('tbody');
   let strategies;
   try {

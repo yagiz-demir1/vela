@@ -8,8 +8,11 @@ import { bindPageButton, showPage } from './pages.js';
 import { assumptionsLabel } from './assumptions.js';
 import { riskLabel } from './risk.js';
 import { formatMoment } from './clock.js';
+import { openResearchCandidate } from './research.js';
 
-const KINDS = { tek: 'Tek sembol', toplu: 'Toplu test', tarama: 'Tarama (en iyi)' };
+const KINDS = { tek: 'Tek sembol', toplu: 'Toplu test', tarama: 'Tarama (en iyi)', atolye: 'Atölye', parametre: 'Parametre arama (en iyi)' };
+/** G-1190: atölye denemesi araştırma tablolarından okunur; karşılaştırmaya ve silmeye girmez, raporu atölyede açılır. */
+const fromWorkshop = (item) => item.kind === 'atolye' || item.kind === 'parametre';
 const PERIODS = { gelistirme: 'Geliştirme', final: 'Final' };
 const MAX_COMPARE = 20;
 const DSR_GOOD = 0.95;
@@ -72,6 +75,7 @@ function renderRows() {
   }
   body.replaceChildren(...page.rows.map((item) => {
     const row = element('tr');
+    if (fromWorkshop(item)) return workshopRow(row, item);
     row.dataset.id = String(item.id);
     row.classList.toggle('secili', page.selected.has(item.id));
     const box = element('input');
@@ -103,23 +107,37 @@ function renderRows() {
         load();
       }),
     );
-    row.append(
-      pick,
-      element('td', '', formatMoment(new Date(item.created_at), DATE_TIME)),
-      element('td', '', KINDS[item.kind] ?? item.kind),
-      element('td', 'sol', item.strategy),
-      element('td', 'sol', item.target),
-      element('td', item.period === 'final' ? 'uyari' : '', PERIODS[item.period] ?? item.period),
-      element('td', tone(item.metrics.total_return), percent(item.metrics.total_return, true)),
-      element('td', tone(item.metrics.real_total_return), percent(item.metrics.real_total_return, true)), // eski kayıtta yok: "–"
-      element('td', tone(item.benchmark.total_return), percent(item.benchmark.total_return, true)),
-      element('td', item.metrics.sharpe > item.benchmark.sharpe ? 'iyi' : '', decimal(item.metrics.sharpe)),
-      element('td', '', decimal(item.benchmark.sharpe)),
-      element('td', '', String(item.metrics.trades ?? '–')),
-      actions,
-    );
+    row.append(pick, ...valueCells(item), actions);
     return row;
   }));
+}
+
+function valueCells(item) {
+  const kind = KINDS[item.kind] ?? item.kind;
+  return [
+    element('td', '', formatMoment(new Date(item.created_at), DATE_TIME)),
+    element('td', '', item.count > 1 ? `${kind} · ${item.count} ayar` : kind),
+    element('td', 'sol', item.strategy),
+    element('td', 'sol', item.target),
+    element('td', item.period === 'final' ? 'uyari' : '', PERIODS[item.period] ?? item.period),
+    element('td', tone(item.metrics.total_return), percent(item.metrics.total_return, true)),
+    element('td', tone(item.metrics.real_total_return), percent(item.metrics.real_total_return, true)), // eski kayıtta yok: "–"
+    element('td', tone(item.benchmark.total_return), percent(item.benchmark.total_return, true)),
+    element('td', item.metrics.sharpe > item.benchmark.sharpe ? 'iyi' : '', decimal(item.metrics.sharpe)),
+    element('td', '', decimal(item.benchmark.sharpe)),
+    element('td', '', String(item.metrics.trades ?? '–')),
+  ];
+}
+
+function workshopRow(row, item) {
+  const open = () => openResearchCandidate(item.session_id, item.candidate_id);
+  row.dataset.aday = String(item.candidate_id);
+  row.title = 'Raporu Strateji atölyesinde aç';
+  row.addEventListener('click', open);
+  const actions = element('td', 'islem-hucresi');
+  actions.append(actionButton('Raporu aç', 'rapor', open));
+  row.append(element('td'), ...valueCells(item), actions);
+  return row;
 }
 
 async function load() {
@@ -131,7 +149,8 @@ async function load() {
   }
   const ids = new Set(page.rows.map((item) => item.id));
   for (const id of [...page.selected]) if (!ids.has(id)) page.selected.delete(id);
-  setStatus(page.rows.length ? `${page.rows.length} kayıt. Karşılaştırmak için en az iki satır seç.` : '');
+  const workshop = page.rows.filter(fromWorkshop).length;
+  setStatus(page.rows.length ? `${page.rows.length} kayıt${workshop ? ` (${workshop} atölye denemesi)` : ''}. Karşılaştırmak için en az iki satır seç.` : '');
   renderRows();
   updateCompareButton();
 }

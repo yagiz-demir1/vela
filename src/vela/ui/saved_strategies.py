@@ -12,15 +12,19 @@ ad verilirse dekoratördeki ad değişir.
 import ast
 import os
 import re
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
 from vela.strategies.sandbox import check_code
 from vela.data.atomic import atomic_write_text
+from vela.data.deletions import update_deleted
+from vela.ui import alarms, code_files
+from vela.ui.code_files import FILE_NAME as _FILE, MAX_CODE
 
 DEFAULT_DIR = Path("veri") / "stratejiler"
-MAX_CODE = 50_000
-_FILE = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
+LOCK = threading.Lock()  # kaydetme, silme ve eşitleme sırayla
 _DISCOVERY = re.compile(r"# Keşif listesi: (?P<name>.+?) \| (?P<symbols>[^\n]+)")  # sadece ilk satır (`re.match`)
 _FORMER = re.compile(r"# Keşif listesi: [^\n]+\n# Keşifteki eski üyeler: (?P<symbols>[^\n]+)")
 _TURKISH = str.maketrans({"ç": "c", "ğ": "g", "ı": "i", "ö": "o", "ş": "s", "ü": "u",
@@ -133,9 +137,11 @@ def save_strategy(code: str, overwrite: bool = False, name: str | None = None) -
     folder = _folder()
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"{file}.py"
-    if path.exists() and not overwrite:
-        raise FileExistsError(f"Bu adla kayıtlı bir strateji var: {name}")
-    atomic_write_text(path, code, newline="")
+    with LOCK:
+        if path.exists() and not overwrite:
+            raise FileExistsError(f"Bu adla kayıtlı bir strateji var: {name}")
+        update_deleted("strateji", removed=[file])
+        atomic_write_text(path, code, newline="")
     return {"file": file, "name": name}
 
 
@@ -181,4 +187,27 @@ def load_strategy(file: str) -> dict:
 
 def delete_strategy(file: str) -> None:
     """Dosyayı siler; geçersiz ya da olmayan dosya → KeyError."""
-    _path(file).unlink()
+    with LOCK:
+        path = _path(file)
+        update_deleted("strateji", added=[file])  # önce: silme yarıda kalırsa dosya durur, işaret sonraki eşitlemede kalkar
+        path.unlink()
+
+
+# --- Hesapla eşitleme (G-982): çağıran LOCK'u tutar. Gelen kod kullanıcı eklemeden bu klasöre yazılmaz. ---
+# Eski formül kartları (.json) eşitlenmez.
+
+
+def read_synced() -> dict[str, Any] | None:
+    return code_files.read_folder(_folder())
+
+
+def store_synced(records: dict[str, Any]) -> None:
+    folder = _folder()
+    if arrived := records.keys() - (code_files.read_folder(folder) or {}).keys():
+        alarms.strategies_arrived(arrived)  # önce: alarm dosyası kilitliyse strateji de yazılmaz, onay beklemeye devam eder
+    code_files.write_folder(folder, records)
+
+
+def check_synced(file: str, value: Any) -> dict[str, Any]:
+    """Buluttan gelen strateji (`{"kod": …}`); izin verilmeyen ya da adsız kod → ValueError."""
+    return code_files.check_record(file, value, strategy_name)

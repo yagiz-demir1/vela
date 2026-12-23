@@ -132,5 +132,6 @@ export function setupRisk() {
     $('risk-yuzde').value = ''; $('risk-zarar-turu').value = 'none'; $('risk-zarar-deger').value = ''; $('risk-dusus').value = '';
     $('risk-oynaklik').value = '';
     syncStopField();
+    apply(); // G-1172: yalnız alanları boşaltıp bırakmaz; "Tamam"a basılmasa kurallar kalıyordu
   });
 }

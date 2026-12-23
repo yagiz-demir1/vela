@@ -243,7 +243,8 @@ export const TOPICS = [
     title: 'Sonuç geçmişi',
     covers: ['sayfa:gecmis'],
     text: [
-      'Her test kendiliğinden kaydedilir.',
+      'Her test ve Strateji atölyesinin her denemesi kendiliğinden kaydedilir.',
+      'Atölye satırına basınca o denemenin raporu açılır.',
       'İki ya da daha çok satırı işaretleyip "Karşılaştır"a basınca yan yana görünür.',
     ],
     target: () => $('sayfa-gecmis'),
@@ -360,7 +361,7 @@ export const TOPICS = [
     text: [
       'Ayarlar → Hesap. Hesap isteğe bağlıdır; program hesapsız da çalışır.',
       '"Üye ol": e-posta ve en az 8 karakterlik şifreyi iki kez yazıp "Hesap aç"a bas. Unutulan şifre e-postayla yenilenemez.',
-      'Ayarlar, listeler, çizimler, alarmlar ve göstergeler hemen eşitlenir; başka bilgisayardan gelen gösterge kodu sen ekleyince çalışır. Veri paketi ve haber arşivi onaydan sonra iner: onay kodunu programı verene gönder.',
+      'Ayarlar, listeler, çizimler, alarmlar, göstergeler ve stratejiler hemen eşitlenir; başka bilgisayardan gelen kod sen ekleyince çalışır. Veri paketi ve haber arşivi onaydan sonra iner: onay kodunu programı verene gönder.',
     ],
     target: () => $('ayarlar'),
   },
