@@ -91,9 +91,10 @@ def register_score_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             notes.append(f"Listede farklı para birimleri var ({', '.join(currencies)}): 12 aylık getiriler kendi parasında "
                          "ölçüldü, enflasyonu yüksek ülkenin hissesi teknik puanda öne geçebilir.")
         for key in METRICS:  # ölçü listenin yarısından çoğunda yoksa puan kalanlara dayanır
-            empty = int((values[key].isna() & ~(financial & (key == "brut_varlik")))[scores.index].sum())
-            if key not in LOSS_MARGIN and empty > len(scores) / 2:
-                notes.append(f"{SHORT[key]}: puanlanan {len(scores)} hissenin {empty} tanesinde veri yok; grubun puanı "
+            wanted = [s for s in scores.index if key != "brut_varlik" or not financial[s]]
+            empty = int(values.loc[wanted, key].isna().sum())
+            if key not in LOSS_MARGIN and empty > len(wanted) / 2:
+                notes.append(f"{SHORT[key]}: puanlanan {len(wanted)} hissenin {empty} tanesinde veri yok; grubun puanı "
                              "kalan ölçülerden hesaplandı.")
         return {"universe": body.universe, "day": newest.date().isoformat(), "rows": rows,
                 "max": {"toplam": 3 * GROUP_POINTS, "temel": 2 * GROUP_POINTS, "teknik": GROUP_POINTS},

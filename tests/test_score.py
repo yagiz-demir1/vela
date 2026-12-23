@@ -158,7 +158,7 @@ def test_company_without_gross_profit_is_scored_with_its_other_quality_measures(
     assert score_table(values, one_sector(values)).loc["h0", "kalite"] == 23  # ceza yok
 
 
-@pytest.mark.parametrize("sector", ["Banka", "Sigorta", "Finansal hizmetler"])
+@pytest.mark.parametrize("sector", ["Banka", "Sigorta", "Finansal hizmetler", "Finansal teknoloji"])
 def test_financial_companies_are_not_ranked_by_gross_profit_to_assets(sector):
     """Varlıklarının çoğu müşteri parası (gerçek veri: LSEG %1, CME %3): kendi puanlarına da ötekilerinkine de girmez."""
     values = pd.concat([ladder(6), ladder(2).rename(index="f{}".format)])

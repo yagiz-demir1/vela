@@ -354,13 +354,15 @@ def test_score_shows_fundamental_and_technical_parts_that_add_up_to_the_total(ma
 def test_score_shows_gross_profit_to_assets_but_not_for_financial_companies(make, monkeypatch):
     """G-1013: brüt kâr / varlık kalite ölçüsüdür; bankada kullanılmaz, tabloda boş görünür ve nedeni yazılır."""
     monkeypatch.setitem(globals(), "GROSS", {"GARAN.IS": 90.0, "THYAO.IS": 60.0})
-    client, _ = make({"Altılı": [*SYMBOLS, "THYAO.IS", "BIMAS.IS"]})
+    client, _ = make({"Altılı": [*SYMBOLS, "THYAO.IS", "BIMAS.IS"], "Eksik": [*SYMBOLS, "BIMAS.IS", "TUPRS.IS"]})
     body = score(client).json()
     shown = {row["symbol"]: {item["key"]: item for item in row["measures"]}["brut_varlik"] for row in body["rows"]}
     assert shown["THYAO.IS"]["value"] == pytest.approx(4 * 60 / 2000 * 100) and shown["THYAO.IS"]["group"] == "kalite"
     assert shown["GARAN.IS"]["value"] is None and shown["BIMAS.IS"]["value"] is None
     assert any("finans şirketlerinde Brüt kâr/varlık kullanılmadı" in note for note in body["notes"])
     assert not any(note.startswith("Brüt kâr/varlık: puanlanan") for note in body["notes"])
+    notes = score(client, "Eksik").json()["notes"]  # sayım finans dışındaki hisselerde yapılır
+    assert any(note.startswith("Brüt kâr/varlık: puanlanan 2 hissenin 2 tanesinde veri yok") for note in notes)
 
 
 def test_score_lists_unscored_stocks_with_the_reason_and_needs_five_stocks(make):

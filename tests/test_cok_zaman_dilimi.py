@@ -10,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import vela.indicators.builtin  # noqa: F401  (gösterge kaydını doldurur)
+from vela.data.fundamentals_pit import RATIOS
 from vela.indicators import registry
 from vela.indicators.timeframe import higher_bars, higher_indicator, higher_prices, is_higher
 from vela.strategies import rule_code
@@ -35,6 +36,16 @@ def three_weeks():
 
 
 # --- Motor -------------------------------------------------------------------------------------------
+
+def test_every_financial_ratio_is_carried_to_weekly_and_monthly_bars():
+    """G-1013: liste elle yazılıydı; sonradan eklenen oranlar (ROA, Piotroski …) haftalıkta hep boştu."""
+    prices = daily(60)
+    for name in RATIOS:
+        prices[f"fin_{name}"] = np.arange(60.0)
+    for timeframe in ("1w", "1mo"):
+        bars = higher_bars(prices, timeframe)
+        assert all(bars[f"fin_{name}"].iloc[-1] == 59 for name in RATIOS), timeframe
+
 
 def test_weekly_close_is_known_only_from_the_next_week():
     prices = three_weeks()

@@ -487,7 +487,7 @@ CARR,Carrier Global,nyse,NYSE,USD,hisse,Sanayi,SP500,America/New_York
 CVNA,Carvana,nyse,NYSE,USD,hisse,Perakende,SP500,America/New_York
 CASY,Casey's,nyse,NYSE,USD,hisse,Perakende,SP500,America/New_York
 CBOE,Cboe Global Markets,nyse,NYSE,USD,hisse,Finansal hizmetler,SP500,America/New_York
-CBRE,CBRE Group,nyse,NYSE,USD,hisse,Finansal hizmetler,SP500,America/New_York
+CBRE,CBRE Group,nyse,NYSE,USD,hisse,Gayrimenkul,SP500,America/New_York
 CDW,CDW,nyse,NYSE,USD,hisse,E-ticaret,SP500,America/New_York
 COR,Cencora,nyse,NYSE,USD,hisse,İlaç,SP500,America/New_York
 CNC,Centene,nyse,NYSE,USD,hisse,Tıbbi cihaz,SP500,America/New_York
@@ -515,7 +515,7 @@ STZ,Constellation Brands,nyse,NYSE,USD,hisse,İçecek,SP500,America/New_York
 COO,Cooper Companies (The),nyse,NYSE,USD,hisse,Sağlık,SP500,America/New_York
 GLW,Corning,nyse,NYSE,USD,hisse,Telekomünikasyon,SP500,America/New_York
 CPAY,Corpay,nyse,NYSE,USD,hisse,İş hizmetleri,SP500,America/New_York
-CSGP,CoStar Group,nyse,NYSE,USD,hisse,Finansal hizmetler,SP500,America/New_York
+CSGP,CoStar Group,nyse,NYSE,USD,hisse,Gayrimenkul,SP500,America/New_York
 CRH,CRH,nyse,NYSE,USD,hisse,Sanayi,SP500,America/New_York
 CCI,Crown Castle,nyse,NYSE,USD,hisse,Gayrimenkul,SP500,America/New_York
 CMI,Cummins,nyse,NYSE,USD,hisse,Sanayi,SP500,America/New_York
@@ -545,7 +545,7 @@ EME,Emcor,nyse,NYSE,USD,hisse,Sanayi,SP500,America/New_York
 ETR,Entergy,nyse,NYSE,USD,hisse,Elektrik hizmetleri,SP500,America/New_York
 EOG,EOG Resources,nyse,NYSE,USD,hisse,Enerji,SP500,America/New_York
 EQT,EQT,nyse,NYSE,USD,hisse,Enerji,SP500,America/New_York
-EFX,Equifax,nyse,NYSE,USD,hisse,Finansal hizmetler,SP500,America/New_York
+EFX,Equifax,nyse,NYSE,USD,hisse,İş hizmetleri,SP500,America/New_York
 EQIX,Equinix,nyse,NYSE,USD,hisse,Gayrimenkul,SP500,America/New_York
 ERIE,Erie Indemnity,nyse,NYSE,USD,hisse,Finansal hizmetler,SP500,America/New_York
 ESS,Essex Property Trust,nyse,NYSE,USD,hisse,Gayrimenkul,SP500,America/New_York
@@ -613,7 +613,7 @@ ICE,Intercontinental Exchange,nyse,NYSE,USD,hisse,Finansal hizmetler,SP500,Ameri
 IFF,International Flavors & Fragrances,nyse,NYSE,USD,hisse,Kimya,SP500,America/New_York
 IP,International Paper,nyse,NYSE,USD,hisse,Hammadde,SP500,America/New_York
 IVZ,Invesco,nyse,NYSE,USD,hisse,Finansal hizmetler,SP500,America/New_York
-INVH,Invitation Homes,nyse,NYSE,USD,hisse,Finansal hizmetler,SP500,America/New_York
+INVH,Invitation Homes,nyse,NYSE,USD,hisse,Gayrimenkul,SP500,America/New_York
 IQV,IQVIA,nyse,NYSE,USD,hisse,Biyoteknoloji,SP500,America/New_York
 IRM,Iron Mountain,nyse,NYSE,USD,hisse,Gayrimenkul,SP500,America/New_York
 JBHT,J.B. Hunt,nyse,NYSE,USD,hisse,Ulaştırma,SP500,America/New_York

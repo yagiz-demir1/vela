@@ -32,7 +32,7 @@ MIN_METRICS = {"ucuzluk": 2, "kalite": 1, "teknik": 1}  # bankalarda FD/FAVÖK, 
 LOSS_MARGIN = {"fk": "net_marj", "fd_favok": "favok_marj"}  # oran boşken bu marj eksiyse neden zarardır
 # Varlıklarının çoğu müşteri parası: brüt kâr / varlık verimlilik göstermez (22.12 verisi: LSEG %1, CME %3).
 FINANCIAL_SECTORS = {"Banka", "Sigorta", "Finansal hizmetler", "Borsa ve finansal hizmetler", "Aracı kurum",
-                     "Yatırım ortaklığı"}
+                     "Yatırım ortaklığı", "Finansal teknoloji"}
 MIN_PEERS = 5
 MARKET_VALUE = ("fk", "pddd", "fd_favok")  # piyasa değerinden hesaplananlar
 LOWEST_PDDD = 0.05  # bunun altı gerçek olamaz: pay sayısı başka hisse sınıfının (gerçek veri: BRK-B PD/DD 0,001)
