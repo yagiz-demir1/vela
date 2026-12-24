@@ -9,12 +9,13 @@ import base64
 import json
 import logging
 import re
+from ipaddress import ip_network
 from pathlib import Path
 
 import httpx
 import pytest
 from sahte_supabase import KEY, FakeSupabase
-from starlette.testclient import TestClient
+from starlette.testclient import TestClient as PlainClient
 
 from vela import site_mode
 from vela.gate import session
@@ -31,6 +32,17 @@ PASSWORD = "gizli-sifre"
 SECRET = b"k" * 32
 SETTINGS = "/api/arayuz-ayarlari"
 LOGIN, SIGN_UP, LOGOUT = "/kapi/giris", "/kapi/uye-ol", "/kapi/cikis"
+
+TUNNEL = "172.30.0.2"
+
+
+class TestClient(PlainClient):
+    """Tünelden gelen bağlantı."""
+
+    __test__ = False
+
+    def __init__(self, app, **options):
+        super().__init__(app, **{"client": (TUNNEL, 50000), **options})
 
 
 class Clock:
@@ -96,7 +108,7 @@ def gate(cloud, boxes, clock, tmp_path, monkeypatch):
 
 
 def new_gate(boxes, clock, tmp_path, key=SECRET) -> Gate:
-    return Gate(site_mode.address(), key, tmp_path / "kapi", transport=httpx.MockTransport(boxes.answer), clock=clock)
+    return Gate(site_mode.address(), key, tmp_path / "kapi", tunnel=ip_network(TUNNEL), transport=httpx.MockTransport(boxes.answer), clock=clock)
 
 
 @pytest.fixture
@@ -500,6 +512,18 @@ def test_outages_and_sign_ups_do_not_count_as_wrong_passwords(cloud, browser, cl
     assert sign_in(browser).status_code == 303
 
 
+def test_code_in_a_box_cannot_reach_the_gate(cloud, gate, browser, boxes):
+    """Kutu kapıyla aynı ağdadır: uydurma adreslerle deneme yapıp başkasının girişini kilitleyemez."""
+    inside = TestClient(gate, base_url=SITE, client=("172.31.5.2", 40000), follow_redirects=False)
+    for number in range(120):
+        assert sign_in(inside, AYSE, "yanlis", address=f"198.51.100.{number}").status_code == 403
+    cookie = sign_in(browser).headers["set-cookie"].split(";")[0]
+    assert inside.get(SETTINGS, headers={"Cookie": cookie, "X-Forwarded-For": TUNNEL}).status_code == 403
+    assert boxes.requests == [] and len([path for path, _ in cloud.calls if "password" in path]) == 1
+    health = TestClient(gate, base_url="http://127.0.0.1:8080", client=("127.0.0.1", 1))
+    assert health.get("/robots.txt").status_code == 200
+
+
 def test_one_ipv6_network_counts_as_one_address():
     assert network_of("2001:db8:1:2::1") == network_of("2001:db8:1:2:ffff::9") != network_of("2001:db8:1:3::1")
     assert network_of("203.0.113.5") == "203.0.113.5" and network_of("uydurma") == network_of("")
@@ -537,7 +561,8 @@ def test_page_of_one_person_cannot_act_in_another_persons_box(browser, boxes):
 
 def test_the_gate_box_has_no_docker_no_port_and_no_access_to_people():
     text = (REPO / "bulut" / "site" / "kapi-compose.ornek.yml").read_text(encoding="utf-8")
-    for line in ('user: "10002:10002"', "read_only: true", "cap_drop: [ALL]", "no-new-privileges:true", "mem_limit: 512m"):
+    for line in ('user: "10002:10002"', "read_only: true", "cap_drop: [ALL]", "no-new-privileges:true", "mem_limit: 512m",
+                 f"VELA_KAPI_TUNEL: {TUNNEL} "):
         assert line in text, line
     assert "ports:" not in text and "docker.sock" not in text
     volumes = re.findall(r"^      - (/srv/\S+)$", text, re.M)
@@ -584,7 +609,8 @@ def test_oversized_or_broken_forms_are_refused(cloud, browser):
 def test_gate_does_not_start_with_missing_or_weak_settings(cloud, monkeypatch, tmp_path):
     key = tmp_path / "anahtar"
     key.write_bytes(SECRET)
-    good = {"VELA_WEB_ADRESI": SITE, "VELA_KAPI_ANAHTAR_DOSYASI": str(key), "VELA_KAPI_KLASORU": str(tmp_path / "kapi")}
+    good = {"VELA_WEB_ADRESI": SITE, "VELA_KAPI_ANAHTAR_DOSYASI": str(key), "VELA_KAPI_KLASORU": str(tmp_path / "kapi"),
+            "VELA_KAPI_TUNEL": TUNNEL}
     for name, value in good.items():
         monkeypatch.setenv(name, value)
     assert start.build().box_url == "http://kutu-{kisi}:8000"
@@ -592,7 +618,7 @@ def test_gate_does_not_start_with_missing_or_weak_settings(cloud, monkeypatch, t
     weak.write_bytes(b"kisa")
     for name, value in (("VELA_WEB_ADRESI", ""), ("VELA_KAPI_ANAHTAR_DOSYASI", ""), ("VELA_KAPI_ANAHTAR_DOSYASI", str(weak)),
                         ("VELA_KAPI_ANAHTAR_DOSYASI", str(tmp_path / "yok")), ("VELA_KAPI_KLASORU", ""),
-                        ("VELA_KAPI_KUTU", "http://kutu:8000"), ("VELA_BULUT_ADRESI", "http://acik.example")):
+                        ("VELA_KAPI_KUTU", "http://kutu:8000"), ("VELA_KAPI_TUNEL", ""), ("VELA_KAPI_TUNEL", "tunel"), ("VELA_BULUT_ADRESI", "http://acik.example")):
         with monkeypatch.context() as change:
             change.setenv(name, value)
             with pytest.raises(ValueError):

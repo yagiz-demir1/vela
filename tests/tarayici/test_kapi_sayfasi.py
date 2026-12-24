@@ -6,6 +6,7 @@ kapıyla birlikte çalıştığı denenir."""
 import sys
 import threading
 import time
+from ipaddress import ip_network
 from pathlib import Path
 
 import pytest
@@ -45,7 +46,7 @@ def site(browser, tmp_path, monkeypatch):
     monkeypatch.setenv("VELA_WEB_ADRESI", f"http://127.0.0.1:{port}")
     monkeypatch.chdir(tmp_path)
     boxes = {user: RunningServer(tmp_path / user[:4]) for user in IDS.values()}
-    gate = Gate(site_mode.address(), b"k" * 32, tmp_path / "kapi", box_url=BoxUrls({user: box.port for user, box in boxes.items()}))
+    gate = Gate(site_mode.address(), b"k" * 32, tmp_path / "kapi", tunnel=ip_network("172.30.0.2"), box_url=BoxUrls({user: box.port for user, box in boxes.items()}))
     server = uvicorn.Server(uvicorn.Config(gate, host="127.0.0.1", port=port, log_level="warning", proxy_headers=False))
     thread = threading.Thread(target=server.run, daemon=True)
     context = browser.new_context(viewport=PAGE_SIZE, locale="tr-TR")
