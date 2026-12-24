@@ -81,8 +81,13 @@ def trust(chain, monkeypatch):
     monkeypatch.setenv("SSL_CERT_DIR", str(chain / "yok"))
     monkeypatch.setenv("no_proxy", "localhost")
     monkeypatch.setattr(tls, "HOSTS", frozenset({"localhost"}))
+    def found(url):
+        if url not in files:
+            raise urllib.error.URLError("yok")
+        return files[url]
+
     files, asked = {URL: (chain / "ara.pem").read_bytes()}, []
-    monkeypatch.setattr(tls, "_download", lambda url: asked.append(url) or files[url])
+    monkeypatch.setattr(tls, "_download", lambda url: asked.append(url) or found(url))
     return files, asked
 
 
@@ -92,6 +97,14 @@ def test_server_without_its_intermediate_certificate_is_read(serve, trust):
         urllib.request.urlopen(address, timeout=5)
     assert news.default_fetch(address) == b"<rss/>"
     assert trust[1] == [URL]
+
+
+def test_an_unreachable_root_address_does_not_discard_the_found_intermediate(chain, serve, trust, monkeypatch):
+    """Ara sertifikanın kendi adresi (kök) inmese de zincir tamamdır."""
+    address, first = serve("sunucu"), tls.issuer_url
+    monkeypatch.setattr(tls, "issuer_url", lambda der: first(der) or "http://ca.example/yok.cer")
+    assert news.default_fetch(address) == b"<rss/>"
+    assert trust[1] == [URL, "http://ca.example/yok.cer"]
 
 
 def test_a_self_signed_root_offered_by_the_server_is_never_trusted(chain, serve, trust):

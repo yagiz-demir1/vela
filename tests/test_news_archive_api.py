@@ -327,3 +327,11 @@ def test_auto_refresh_syncs_only_an_old_news_archive_and_not_the_price_pack(clie
     monkeypatch.delenv("VELA_VERI_ANAHTARI")
     _auto(client)
     assert len(calls) == 1  # anahtar ve giriş yok
+
+
+def test_day_only_headline_is_listed_at_the_moment_it_was_first_seen(client):
+    """G-1386: ECB'nin saatsiz satırı gece yarısı değil görüldüğü an listelenir; gün süzgeci de onu kullanır."""
+    write_archive([archive_row("2026-12-21T12:34:52Z", "2026-12-21T00:00:00Z", "diger", "avrupa", "Lane speech",
+                               source="ECB basın duyuruları")])
+    got = client.get("/api/news/archive", params={"since": "2026-12-21T05:00:00Z"}).json()
+    assert [row["time"] for row in got["rows"]] == ["2026-12-21T12:34:52Z"]

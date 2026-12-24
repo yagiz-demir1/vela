@@ -118,9 +118,10 @@ DAY_ONLY = frozenset({"ecb"})  # G-1386: bazı satırlarında saat yok, sadece g
 
 
 def published(row: dict) -> str:
-    """Satırın yayın zamanı; yoksa ya da kaynak sadece günü verdiyse "" (o zaman ilk görülme anı kullanılır)."""
+    """Satırın yayın zamanı; yoksa ya da kaynak sadece günü verdiyse "" (o zaman ilk görülme anı kullanılır).
+    `source` kaynağın kodu ya da (haber olay kaydındaki gibi) adıdır."""
     value = row.get("published_utc") or ""
-    return "" if row.get("source") in DAY_ONLY and value.endswith("T00:00:00Z") else value
+    return "" if row.get("source") in (*DAY_ONLY, *(SOURCES[code].title for code in DAY_ONLY)) and value.endswith("T00:00:00Z") else value
 
 
 def default_sources() -> list[str]:

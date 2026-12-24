@@ -71,7 +71,10 @@ def completed_context(host: str, port: int = 443, *, context: ssl.SSLContext | N
     found = 0
     for _ in range(MAX_STEPS):
         url = issuer_url(der)
-        next_der = intermediate(_download(url)) if url else None
+        try:
+            next_der = intermediate(_download(url)) if url else None
+        except (OSError, ValueError):  # üst halka inmedi: o ana kadar bulunanlar yetebilir
+            next_der = None
         if next_der is None:
             break
         context.load_verify_locations(cadata=next_der)

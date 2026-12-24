@@ -101,7 +101,9 @@ def archive_table(folder: Path) -> pd.DataFrame | None:
         kinds = frame["type"].mask(empty, UNLABELLED)
         kinds = kinds.mask(empty & (frame["model"] == prefilter.MARK), FILTERED)
         frame = frame.assign(type=kinds.mask(empty & (frame["prompt_version"] == headline_log.WAITING), PENDING))
-        frame = frame.assign(time=frame["published_utc"].where(frame["published_utc"] != "", frame["seen_utc"]))
+        told = [news.published({"source": source, "published_utc": at}) or seen for source, at, seen in
+                zip(frame["source"], frame["published_utc"], frame["seen_utc"], strict=True)]  # G-1386
+        frame = frame.assign(time=told)
         frame = frame.assign(folded=[fold(title) for title in frame["title"]],
                              orgs_n=pd.to_numeric(frame[headline_archive.BREADTH], errors="coerce").fillna(0).astype(int))
         frame = frame.sort_values(["time", "seen_utc"], ascending=False, kind="stable").reset_index(drop=True)
