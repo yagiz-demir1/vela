@@ -14,7 +14,7 @@ import { setupBatchTest, showBatchTab } from './strategy-batch.js';
 import { setupStrategyBuilder } from './strategy-builder.js';
 import { setupStatusTab, showStatusTab } from './strategy-status.js';
 import { setupStrategyCompare } from './strategy-compare.js';
-import { setupPortfolioTab, showPortfolioTab } from './strategy-portfolio.js';
+import { setupPortfolioTab } from './strategy-portfolio.js';
 import { setupFactorTab } from './strategy-factor.js';
 import { isMissing, percent, decimal, tone, isoDay } from './format.js';
 import { strategyLabel } from './compare-table.js';
@@ -131,7 +131,6 @@ function setupEditor() {
 const TABS = {
   kod: 'alt-kod', sonuc: 'alt-sonuc', kayitli: 'alt-kayitli', toplu: 'alt-toplu',
   bugun: 'alt-bugun', // G-130: bugünkü durum
-  portfoy: 'alt-portfoy', // 07.12: portföy testi ve korelasyon
   alarm: 'alt-alarm', // 10.12: bu panelde; 19.12 (G-852) açan düğme sol araç çubuğunda (açılış işi alarms.js'te)
 };
 
@@ -140,7 +139,7 @@ const TABS = {
 const TAB_SETTINGS = {
   kod: ['donem', 'maliyet', 'varsayim', 'karsilastir'], sonuc: ['donem', 'maliyet', 'varsayim', 'karsilastir'],
   toplu: ['maliyet', 'varsayim'],
-  kayitli: [], bugun: [], alarm: [], portfoy: ['maliyet', 'varsayim'],
+  kayitli: [], bugun: [], alarm: [],
 };
 
 function showTabSettings(name) {
@@ -271,7 +270,6 @@ function showTab(name) {
   if (name === 'kayitli') loadSaved();
   if (name === 'toplu') showBatchTab();
   if (name === 'bugun') showStatusTab();
-  if (name === 'portfoy') showPortfolioTab();
 }
 
 function setupTabs() {
@@ -855,6 +853,6 @@ export function setupStrategyPanel({ getSymbol, onOpenSymbol }) {
     getCode: () => $('strateji-kodu').value, getCost: costBps, onOpenSymbol, getSymbol,
     getPeriod: () => $('strateji-donem').value, showComparison,
   });
-  setupPortfolioTab({ getCode: () => $('strateji-kodu').value, getCost: costBps, getSymbol }); // 07.12
+  setupPortfolioTab({ getCode: () => $('strateji-kodu').value, getSymbol }); // 07.12; G-1430: atölye sayfası
   setupFactorTab({ getCost: costBps }); // G-390
 }
