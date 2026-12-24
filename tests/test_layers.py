@@ -321,3 +321,44 @@ def test_member_days_are_the_denominator_of_exposure_and_yearly_numbers():
     assert row["exposure"] == 1.0 and row["days_held"] == 252
     whole, member = (book.report(days)["rows"][0]["contribution"] for days in (None, inside))
     assert member == pytest.approx(2 * whole, rel=0.01)
+
+
+@pytest.mark.parametrize("vol", [0.2, "seri", 0, -20])
+def test_volatility_written_as_a_fraction_is_refused(vol):  # G-1367
+    index = days(60)
+    value = pd.Series(np.linspace(0.1, 0.4, 60), index=index) if vol == "seri" else vol
+    with pytest.raises(ValueError, match="oynaklik yüzde olarak yazılmalı"):
+        prepared_legs(opsiyon("satim", oynaklik=value), index)
+
+
+def test_volatility_in_percent_with_a_warm_up_is_accepted():  # G-1367
+    index = days(60)
+    value = pd.Series(np.linspace(1.5, 25, 60), index=index).where(np.arange(60) > 10)
+    assert prepared_legs(opsiyon("satim", oynaklik=value), index)[0].vol.notna().sum() == 49
+    assert prepared_legs(opsiyon("satim", oynaklik=value * np.nan), index)  # ısınma dönemden uzun: opsiyon alınmaz
+
+
+@pytest.mark.parametrize("make", [lambda: vadeli(float("nan")), lambda: spot(np.nan), lambda: opsiyon("satim", adet=np.nan),
+                                  lambda: opsiyon("satim", oynaklik=np.nan)])
+def test_empty_number_is_refused(make):  # G-1367
+    with pytest.raises(ValueError, match="boş"):
+        prepared_legs(make(), days(4))
+
+
+def test_one_spike_does_not_hide_a_fraction():  # G-1367
+    value = pd.Series(0.6, index=days(60))
+    value.iloc[30] = 2.1
+    with pytest.raises(ValueError, match="oynaklik yüzde olarak yazılmalı"):
+        prepared_legs(opsiyon("satim", oynaklik=value), value.index)
+
+
+def test_calm_first_years_are_not_a_lookahead_finding():  # G-1367
+    """Birim denetimi kesilmiş veride çalışırsa sakin başlayan sembolde her opsiyonlu kod "geleceğe bakıyor" çıkardı."""
+    from vela.strategies.python_strategy import compile_strategy, lookahead_dates
+
+    rng = np.random.default_rng(1)
+    moves = np.r_[rng.normal(0, 0.0004, 1000), rng.normal(0, 0.006, 1500)]
+    close = pd.Series(100 * np.exp(np.cumsum(moves)), index=pd.bdate_range("2010-01-01", periods=2500))
+    prices = pd.DataFrame({"open": close, "high": close, "low": close, "close": close, "volume": 1.0})
+    code = '@strateji(ad="Koruma")\ndef k(f, g, p):\n    return [spot(1.0), opsiyon("satim", oynaklik=g.hv(30))]\n'
+    assert lookahead_dates(compile_strategy(code), prices) == []

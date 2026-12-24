@@ -85,7 +85,7 @@ export function listNameError(name, lists) {
   if (!clean) return 'Listenin adı boş olamaz.';
   if (clean.length > MAX_NAME) return `Listenin adı en fazla ${MAX_NAME} karakter olabilir.`;
   if (clean.includes('/')) return 'Listenin adında "/" olamaz.';
-  if (lists.some((list) => list.user && list.name === clean)) return `Bu adla bir liste var: ${clean}`;
+  if (lists.some((list) => list.user && normalize(list.name) === normalize(clean))) return `Bu adla bir liste var: ${clean}`;
   return null;
 }
 

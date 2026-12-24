@@ -32,7 +32,7 @@ BACKUPS = Path("veri") / "yedekler"
 _UNINSTALL_LIST = r"Software\Microsoft\Windows\CurrentVersion\Uninstall" + "\\"
 UNINSTALL_KEY = _UNINSTALL_LIST + mg.APP_NAME
 # MessageBoxW: düğmeler, simge, öne getirme ve cevaplar
-_YES_NO_CANCEL, _YES_NO, _RETRY_CANCEL, _SECOND_BUTTON = 0x3, 0x4, 0x5, 0x100
+_YES_NO_CANCEL, _YES_NO, _RETRY_CANCEL, _SECOND_BUTTON, _THIRD_BUTTON = 0x3, 0x4, 0x5, 0x100, 0x200
 _INFO, _WARNING, _FRONT = 0x40, 0x30, 0x10000 | 0x40000
 _CANCEL, _RETRY, _YES, _NO = 2, 4, 6, 7
 
@@ -75,7 +75,7 @@ def ask(box: Box, folders: list[Path]) -> str | None:
                    "Kayıtların da silinsin mi? (test sonuçları, ayarlar, listeler, inen veri, anahtarlar)\n\n"
                    "Hayır: yalnız program kaldırılır; yeniden kurarsan kayıtların yerinde olur.\n"
                    "Evet: kayıtlar da silinir ve geri gelmez.\n"
-                   "İptal: hiçbir şey değişmez."), _YES_NO_CANCEL | _SECOND_BUTTON | _WARNING)
+                   "İptal: hiçbir şey değişmez."), _YES_NO_CANCEL | _THIRD_BUTTON | _WARNING)  # Enter: vazgeç (G-1371)
     if answer == _NO:
         return "kalsin"
     if answer != _YES:
