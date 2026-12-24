@@ -22,7 +22,10 @@ from vela.data.symbols import display_name
 from vela.engine.backtest import run_backtest, run_buy_and_hold
 from vela.metrics import equity_metrics, finite_or_none, trade_count
 from vela.engine.mixed_cash import with_slots
+from vela.engine.orders import Orders, add_summaries
 from vela.engine.portfolio import align_closes, equal_weight, run_portfolio
+from vela.engine.risk import halt_on_drawdown
+from vela.engine.sessions import daily_result, spread_cash
 from vela.data.history import DEFAULT_START_NOTE
 from vela.indicators.coverage import flat_notes, late_notes
 from vela.research.evaluate import Member, evaluate_candidate, members_only, portfolio_weights
@@ -32,10 +35,12 @@ from vela.ui.saved_strategies import MAX_CODE
 from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, effective_cost,
                                   limited_positions, measure_currency, measured, portfolio_cost, short_interest_notes, usd_window)
 from vela.web.history_api import ORIGIN_PATTERN, remember, seen_along
+from vela.web.order_measure import (IN_CODE_AND_WINDOW, NO_ORDERS, OrderSteps, order_notes, order_steps, step_result,
+                                    used_orders)
 from vela.web.portfolio_measure import lag_for_execution, portfolio_cash, portfolio_currencies, short_interest_symbols
 from vela.web.real_returns import inflation_between, real_return
 from vela.web.universe import Universe, load_development, lookahead_found, member_notes, universe
-from vela.web.risk_settings import RiskSettings, limit_drawdown, risk_notes, risk_summary, sized_positions, stored_assumptions
+from vela.web.risk_settings import RiskSettings, risk_notes, risk_summary, sized_positions, stored_assumptions
 import vela.data.fundamentals_pit as fundamentals_pit
 from vela.validation.cross_symbol import beats, summarize as cross_summary
 
@@ -59,17 +64,23 @@ class StrategyBatch(BaseModel):
 
 def symbol_row(symbol: str, close: pd.Series, positions: pd.Series, cost_bps: float, options: dict | None = None,
                risk_free: pd.Series | None = None, inflation: float | None = None,
-               excess: dict[str, pd.Series] | None = None, hold: pd.Series | None = None) -> dict:
+               excess: dict[str, pd.Series] | None = None, hold: pd.Series | None = None,
+               stepped: OrderSteps | None = None) -> dict:
     """Bir sembolün satırı: strateji ve al-tut metrikleri (tek sembol testiyle aynı hesap).
 
     close ölçüm para birimindedir; options `run_backtest`'in varsayım seçenekleridir (G-111; nakit faizi dahil).
     risk_free verilirse Sharpe faize göre ölçülür; inflation (dönem enflasyonu) verilirse reel getiriler dolar (G-122).
     excess verilirse sembolün günlük fazla getirisi (strateji − al-tut) oraya yazılır (G-540 çapraz test).
     hold verilirse al-tut o pozisyonlarla ölçülür (G-1160: endeks listesinde sadece üyelik günleri 1); yoksa hep 1.
+    stepped (G-1412): gün içi emirli stratejinin adımları; verilirse strateji onlardan ölçülür.
     """
     options = options or {}
     positions = positions.loc[close.index]
-    strategy_equity = run_backtest(close, positions, cost_bps=cost_bps, **options)["equity"]
+    if stepped is None:
+        strategy_equity = run_backtest(close, positions, cost_bps=cost_bps, **options)["equity"]
+    else:
+        positions = stepped.positions
+        strategy_equity = daily_result(step_result(stepped, cost_bps, options))["equity"]
     if hold is None:
         bench_equity = run_buy_and_hold(close, cost_bps=cost_bps, **options)["equity"]
     else:
@@ -108,18 +119,36 @@ class _Measured:
     blocked: list[str] = field(default_factory=list)  # açığa satışı kapalı piyasada kısa pozisyonu 0'a çekilenler
     locked: list[str] = field(default_factory=list)  # tavan/taban yüzünden işlemi ertesi güne kalanlar (G-169)
     late_fx: list[tuple[str, pd.Timestamp]] = field(default_factory=list)  # USD ölçümünde dönemi kısalanlar
+    stepped: dict[str, OrderSteps] = field(default_factory=dict)  # G-1412: gün içi emirlerin adımları
+    plain_stepped: dict[str, OrderSteps] = field(default_factory=dict)  # koddaki emirler, Risk penceresi olmadan
+
+
+@dataclass
+class _Ordered:
+    """G-1412: her sembolün gün içi emirleri (koddan ya da Risk penceresinden) ve kesilmemiş mumları."""
+    orders: dict[str, Orders]
+    fresh: dict[str, pd.Series]
+    history: dict[str, pd.DataFrame]
+    in_code: bool
+
+    def steps(self, body: StrategyBatch, window: pd.DataFrame, close: pd.Series, signal: pd.Series, symbol: str,
+              risk: RiskSettings) -> OrderSteps:
+        if symbol not in self.orders:
+            raise ValueError(NO_ORDERS)
+        return order_steps(window, close, signal.loc[window.index], symbol, self.orders[symbol], self.fresh.get(symbol),
+                           "kapanis", body.assumptions, self.history[symbol], risk)
 
 
 def measure_symbols(body: StrategyBatch, development: dict[str, pd.DataFrame], positions: dict[str, pd.Series],
                     raw_positions: dict[str, pd.Series], errors: dict[str, str],
                     read_daily: Callable[[str], pd.DataFrame], excess: dict | None,
-                    member: Member | None = None) -> _Measured:
+                    member: Member | None = None, ordered: _Ordered | None = None) -> _Measured:
     """G-111: her sembol kendi ölçüm serisiyle (USD çevrimi, açılış fiyatı); sembol satırları ve portföy özetinin girdisi.
 
     `positions` portföy özetinin pozisyonlarıyla, `raw_positions` risk kuralsız (ama piyasa kurallı) pozisyonlarla,
     `development` USD ölçümünde kısalan dönemle güncellenir. Ölçülemeyen sembol `errors`'a yazılır ve çıkarılır.
     `member` (endeks listesinde): satırın al-tut'u da sadece üyelik günlerinde alımdadır ve stratejiyle aynı
-    kurallarla girer çıkar (tavan/taban, maliyet, boştaki paranın faizi; G-1160).
+    kurallarla girer çıkar (tavan/taban, maliyet, boştaki paranın faizi; G-1160). `ordered` (G-1412): gün içi emirler.
     """
     out = _Measured()
     inflations: dict[tuple, tuple] = {}  # (para birimi, ilk gün, son gün) → (bilgi, not): dosya bir kez okunur
@@ -137,14 +166,22 @@ def measure_symbols(body: StrategyBatch, development: dict[str, pd.DataFrame], p
                                                portfolio=True)[0]
             raw_positions[symbol] = limited_positions(raw_positions[symbol], development[symbol], symbol,
                                                       body.assumptions, portfolio=True)[0]
-            series, limit_note = limited_positions(series, development[symbol], symbol, body.assumptions)
+            stepped = plain_stepped = None
+            if ordered is None:
+                series, limit_note = limited_positions(series, development[symbol], symbol, body.assumptions)
+            else:
+                stepped = ordered.steps(body, window, close, series, symbol, body.risk)
+                limit_note = stepped.run.postponed > 0
+                if ordered.in_code and body.risk.active:
+                    plain_stepped = ordered.steps(body, window, close, series, symbol, RiskSettings())
             out.costs[symbol] = effective_cost(symbol, body.cost_bps, body.assumptions, development[symbol],
                                                read_daily)  # G-310: yerel, kırpılmamış geçmiş
             hold = None
             if member is not None:
                 inside = member(symbol, development[symbol].index).astype(float)
                 hold = limited_positions(inside, development[symbol], symbol, body.assumptions)[0]
-            row = symbol_row(symbol, close, series, out.costs[symbol], options, risk_free, None, excess, hold)
+            row = symbol_row(symbol, close, series, out.costs[symbol], options, risk_free, None, excess, hold,
+                             stepped)
         except ValueError as exc:  # sembolün verisi ölçülemiyor (ör. sıfır/negatif fiyat): diğerleri sürer
             errors[symbol] = str(exc)
             del positions[symbol]
@@ -159,6 +196,10 @@ def measure_symbols(body: StrategyBatch, development: dict[str, pd.DataFrame], p
             row["real_total_return"] = real_return(row["total_return"], info["inflation"])
             row["bench_real_total_return"] = real_return(row["bench_total_return"], info["inflation"])
         out.rows.append(row)
+        if stepped is not None:
+            out.stepped[symbol] = stepped
+        if plain_stepped is not None:
+            out.plain_stepped[symbol] = plain_stepped
         positions[symbol] = summary_series  # portföy özeti de kısıtlı pozisyonlarla
         if short_note:
             out.blocked.append(symbol)
@@ -210,8 +251,12 @@ def portfolio_summary(body: StrategyBatch, done: _Measured, positions: dict[str,
     sınırsız sonuç). Kapanış fiyatıyla; ertesi gün açılışı seçiliyse pozisyonlar bir gün geciktirilir; boştaki para
     faiz kazanır, Sharpe ölçüm parasının faizine göre. `member` (G-1032): endeks listesinde pay da al-tut da sadece o
     günün üyelerine dağıtılır. Notlar `notes`'a eklenir."""
-    portfolio_positions, lag_notes = lag_for_execution(positions, body.assumptions)
-    notes += lag_notes
+    stepped = done.stepped  # G-1412: gün içi emirler; işlemler kendi fiyatlarında dolar, gecikme gerekmez
+    if stepped:
+        portfolio_positions = {symbol: item.positions for symbol, item in stepped.items()}
+    else:
+        portfolio_positions, lag_notes = lag_for_execution(positions, body.assumptions)
+        notes += lag_notes
     if body.assumptions.currency != "local":
         notes.append(f"Sonuçlar {body.assumptions.currency} bazında; sinyaller yerel fiyattan hesaplandı.")
     if body.assumptions.borrow_bps:
@@ -222,30 +267,41 @@ def portfolio_summary(body: StrategyBatch, done: _Measured, positions: dict[str,
     futures = short_interest_symbols(done.frames)
     costs = portfolio_cost(done.frames, body.cost_bps, body.assumptions, read_daily, development)  # 07.12
 
-    def portfolio_result(chosen: dict[str, pd.Series]) -> dict:
+    def portfolio_result(chosen: dict[str, pd.Series], stepped: dict[str, OrderSteps] | None = None) -> dict:
+        ordered = {} if not stepped else {"steps": {symbol: item.measured for symbol, item in stepped.items()},
+                                          "daily": {symbol: item.daily for symbol, item in stepped.items()}}
         return evaluate_candidate(done.frames, chosen, costs, cash_returns=cash_returns, risk_free=risk_free,
-                                  member=member, short_interest=futures)
+                                  member=member, short_interest=futures, **ordered)
 
-    portfolio = portfolio_result(portfolio_positions)
+    portfolio = portfolio_result(portfolio_positions, stepped)
     halted, without = None, None
     if body.risk.active:
         # Azami düşüş sınırı portföyün sermayesine bakar: aşıldığı günden sonra bütün semboller nakitte.
-        closes = align_closes(done.frames)
+        closes = align_closes({symbol: item.measured for symbol, item in stepped.items()} if stepped else done.frames)
 
-        idle_cash = with_slots(cash_returns, equal_weight(members_only(closes, member, portfolio_positions)))
+        idle_cash = with_slots(spread_cash(cash_returns, closes.index) if stepped else cash_returns, equal_weight(members_only(closes, member, portfolio_positions)))
 
         def portfolio_equity(weights: pd.DataFrame) -> pd.Series:
-            return run_portfolio(closes, weights, cost_bps=costs, cash_returns=idle_cash, short_interest=futures)["equity"]
+            result = run_portfolio(closes, weights, cost_bps=costs, cash_returns=idle_cash, short_interest=futures)
+            return (daily_result(result) if stepped else result)["equity"]
 
         weights = portfolio_weights(members_only(closes, member, portfolio_positions), portfolio_positions)
-        _, _, halted = limit_drawdown(weights, portfolio_equity, body.risk)
-        if halted is not None:
+        halted = halt_on_drawdown(weights, portfolio_equity(weights), body.risk.max_drawdown_pct)[1]
+        if halted is not None and stepped:
+            stepped = {symbol: item.halted(halted) for symbol, item in stepped.items()}
+            portfolio_positions = {symbol: item.positions for symbol, item in stepped.items()}
+            portfolio = portfolio_result(portfolio_positions, stepped)
+        elif halted is not None:
             portfolio_positions = {symbol: series.where(series.index < halted, 0.0)
                                    for symbol, series in portfolio_positions.items()}
             portfolio = portfolio_result(portfolio_positions)
-        plain_positions, _ = lag_for_execution({symbol: raw_positions[symbol] for symbol in portfolio_positions},
-                                               body.assumptions)
-        plain = portfolio_result(plain_positions)["metrics"]
+        if done.plain_stepped:  # koddaki emirler kalır, sadece penceredeki kurallar çıkarılır
+            plain = portfolio_result({symbol: item.positions for symbol, item in done.plain_stepped.items()},
+                                     done.plain_stepped)["metrics"]
+        else:
+            plain_positions, _ = lag_for_execution({symbol: raw_positions[symbol] for symbol in portfolio_positions},
+                                                   body.assumptions)
+            plain = portfolio_result(plain_positions)["metrics"]
         without = {key: finite_or_none(plain[key]) for key in SUMMARY_KEYS}
         notes += risk_notes(body.risk, None, None)
         if body.risk.max_drawdown_pct is not None:
@@ -260,7 +316,7 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                           prefetch: Callable[[list[str]], None] = lambda symbols: None,
                           check_own_page: Callable[[Request], None], runner: Callable | None = None) -> None:
     """Toplu test yolunu ekler. read_daily(sembol): günlük mumlar; runner: kodu evrende çalıştıran fonksiyon."""
-    run_code = runner or partial(run_strategy_code_many, read_daily=read_daily)
+    run_code = runner or partial(run_strategy_code_many, read_daily=read_daily, orders=True)
 
     @app.post("/api/strategy/batch")
     def strategy_batch(request: Request, body: StrategyBatch) -> dict:  # async değil: test sunucuyu bekletmesin
@@ -298,9 +354,17 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             measured_days = {s: df[df.index >= loaded.start] for s, df in development.items() if df.index[-1] >= loaded.start}
             positions = {s: series.loc[measured_days[s].index] for s, series in positions.items() if s in measured_days}
         # Risk kuralları: zarar kes ve işlem başına risk her sembolde kendi yerel mumlarıyla (engine/risk.py).
+        ordered = None  # G-1412: koddaki emir(...) ya da Risk penceresindeki gün içi emirler
+        if result.get("orders"):
+            if body.risk.has_exits:
+                raise HTTPException(400, IN_CODE_AND_WINDOW)
+            ordered = _Ordered(result["orders"], result["fresh"], development, in_code=True)
+        elif body.risk.intraday:
+            ordered = _Ordered({symbol: body.risk.orders(development[symbol]) for symbol in positions},
+                               result.get("fresh") or {}, development, in_code=False)
         raw_positions = dict(positions)
         risk_info = {"trades": 0, "stops": 0, "sizes": []}
-        if body.risk.active:
+        if body.risk.active and ordered is None:
             for symbol, series in list(positions.items()):
                 positions[symbol], info = sized_positions(development[symbol], series, body.risk)
                 risk_info["trades"] += info["trades"] or 0
@@ -312,7 +376,13 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         development = measured_days  # risk kuralları yukarıda bütün geçmişi gördü (oynaklık ısınsın)
         errors = dict(result.get("errors") or {})
         excess: dict[str, pd.Series] | None = {} if body.cross else None  # G-540
-        done = measure_symbols(body, development, positions, raw_positions, errors, read_daily, excess, members.member)
+        done = measure_symbols(body, development, positions, raw_positions, errors, read_daily, excess, members.member,
+                               ordered)
+        for item in done.stepped.values():
+            info = item.run.risk_info()
+            risk_info["trades"] += info["trades"]
+            risk_info["stops"] += info["stops"]
+            risk_info["sizes"] += info["entry_sizes"]
         rows = done.rows
         if not rows:
             raise HTTPException(400, "Hiçbir sembol test edilemedi: " + "; ".join(errors.values()))
@@ -320,6 +390,11 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         first_day = min(frame.index[0] for frame in done.frames.values())
         flat = flat_notes({row["symbol"]: history[row["symbol"]] for row in rows}, first_day)  # G-1240
         notes = late_notes(result.get("late_series"), first_day) + flat + done.notes + extra_notes  # G-1161
+        order_summary = None
+        if done.stepped:
+            order_summary = add_summaries([item.run.summary() for item in done.stepped.values()])
+            notes += order_notes(order_summary, set().union(*(used_orders(ordered.orders[symbol]) for symbol in done.stepped)),
+                                 symbols=len(rows), bad_opens=max(item.skipped for item in done.stepped.values()))
         if loaded.start is not None:
             notes.insert(0, DEFAULT_START_NOTE)
         rows.sort(key=lambda row: (row["sharpe"] is None, -(row["sharpe"] or 0.0), row["symbol"]))
@@ -384,6 +459,7 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             "risk": risk_summary(body.risk, {"trades": risk_info["trades"], "stops": risk_info["stops"],
                                              "avg_size": statistics.mean(risk_info["sizes"]) if risk_info["sizes"] else None},
                                  halted, without),
+            "orders": order_summary,  # G-1412: gün içi emirlerin bütün sembollerdeki sayıları; emir yoksa None
             "failed": list(failed_reasons),
             "failed_reasons": failed_reasons,
             "data_warnings": loaded.warnings,  # sembol → veri uyarıları (düzeltilen birim kırılması, şüpheli günler …)

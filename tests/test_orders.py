@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 from vela.engine.backtest import run_backtest
-from vela.engine.orders import (DAY_END, SIGNAL, STOP, TAKE, TRAIL, emir, halted_run, held_by_day, prepared_orders,
+from vela.engine.orders import (DAY_END, HALT, SIGNAL, STOP, TAKE, TRAIL, emir, halted_run, held_by_day, prepared_orders,
                                 run_orders)
 from vela.engine.sessions import daily_result, spread_cash
 from vela.ui.workshop import trade_list
@@ -212,7 +212,8 @@ def test_daily_positions_and_halt():
     held = held_by_day(result.positions)
     assert held.index.equals(prices.index) and held.tolist() == [1, 0, 0, 0]
     long = run(prices, [1, 1, 1, 1], stop=50)
-    assert halted_run(long, prices.index[2]).tolist() == [1, 1, 0, 0]
+    stopped = halted_run(long, prices.index[2])
+    assert stopped.positions.tolist() == [1, 1, 0, 0] and stopped.reasons == [HALT]
 
 
 @pytest.mark.parametrize("orders, message", [

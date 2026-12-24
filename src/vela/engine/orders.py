@@ -123,6 +123,12 @@ class OrderRun:
                 "trails": self.count(TRAIL), "placed": self.placed, "filled": self.filled, "unclear": self.unclear,
                 "gaps": self.gaps}
 
+    def risk_info(self) -> dict:
+        """`risk.apply_trade_rules`'un bilgisi biçiminde: risk özetinin işlem, zarar kes ve boyut satırları."""
+        stops = [day for day, reason in zip(self.exit_days, self.reasons) if reason in (STOP, TRAIL)]
+        return {"trades": len(self.sizes), "stops": len(stops), "avg_size": float(np.mean(self.sizes)) if self.sizes else None,
+                "entry_days": self.entry_days, "stop_days": stops, "entry_sizes": self.sizes}
+
 
 def add_summaries(rows: list[dict]) -> dict:
     """Sembollerin sayıları toplanır."""
@@ -341,6 +347,13 @@ def held_by_day(positions: pd.Series) -> pd.Series:
     return night.where(night != 0, later)
 
 
-def halted_run(run: OrderRun, day: pd.Timestamp) -> pd.Series:
-    """Azami düşüş sınırı `day` kapanışında aşıldı: o kapanıştan sonra pozisyon yok."""
-    return run.positions.where(run.positions.index < day.normalize() + CLOSE_STEP, 0.0)
+def halted_run(run: OrderRun, day: pd.Timestamp) -> OrderRun:
+    """Azami düşüş sınırı `day` kapanışında aşıldı: o kapanıştan sonra pozisyon yok, sonraki işlemler yapılmadı."""
+    positions = run.positions.where(run.positions.index < day.normalize() + CLOSE_STEP, 0.0)
+    signs = np.sign(positions.to_numpy())
+    kept = int(np.count_nonzero((signs != 0) & (signs != np.concatenate([[0.0], signs[:-1]]))))
+    reasons, exits = run.reasons[:kept], run.exit_days[:kept]
+    if kept and (exits[-1] is None or exits[-1] > day):
+        reasons[-1], exits[-1] = HALT, day
+    return replace(run, positions=positions, reasons=reasons, exit_days=exits, entries=run.entries[:kept],
+                   entry_days=run.entry_days[:kept], sizes=run.sizes[:kept], filled=sum(run.entries[:kept]))

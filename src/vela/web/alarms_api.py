@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field
 from vela.data import market_close
 from vela.data.loader import unfinished_days
 from vela.web.candles import known_symbol
-from vela.strategies.sandbox import LAYERS_REFUSED, companion_options, run_strategy_code
+from vela.strategies.sandbox import LAYERS_REFUSED, ORDERS_REFUSED, companion_options, run_strategy_code
 from vela.ui import alarms, saved_strategies
 import vela.data.fundamentals_pit as fundamentals_pit
 
@@ -83,6 +83,8 @@ def register_alarm_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                                          "içinde ya da gecelik işlem yapıyor.")
             if saved_strategies.uses_layers(saved["code"]):
                 raise HTTPException(400, LAYERS_REFUSED)
+            if saved_strategies.uses_orders(saved["code"]):
+                raise HTTPException(400, ORDERS_REFUSED)
             spec["strategy_name"] = saved["name"]
         created = pd.Timestamp(body.created).to_pydatetime() if body.created else None
 

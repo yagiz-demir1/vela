@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 
 from vela.engine.layers import CODE_NAMES, OPTION, Leg, is_layered, leg_settings, net_exposure, prepared_legs
+from vela.engine.orders import DECISION_OF, Orders, distances, emir, prepared_orders
 from vela.engine.sessions import OPEN_DECISION, TIMINGS, usable_opens
 from vela.indicators import registry as indicator_registry
 from vela.indicators.timeframe import higher_indicator, higher_prices
@@ -27,6 +28,8 @@ class Outcome(NamedTuple):
     legs: Optional[List[Leg]]
     checked: List[pd.Series]
     states: List[np.ndarray]
+    orders: Optional[Orders] = None  # gün içi emirler (G-1411), uzaklıkları günlük seri
+    fresh: Optional[pd.Series] = None  # giriş koşulunun yeniden oluştuğu günler: emirle çıkıldıktan sonra yeni sinyal
 
 
 _WHOLE_NEEDED = "gün sayısı gibi tam sayı isteyen yere kesirli sayı verildi (ör. 20.5); değeri ya da arama adımını tam sayı yap."
@@ -73,9 +76,12 @@ class PythonStrategy:
     def _outcome(self, prices: pd.DataFrame, params: Dict[str, Any], check_units: bool = True) -> Outcome:
         result = self._call(prices, params)
         if not is_layered(result):
+            result, orders = self._split_orders(result, prices, check_units)
             entry, exit = self._checked_signals(result, prices)
             positions = self.positions_from(entry, exit)
-            return Outcome(positions, None, [entry, exit, positions], [entry.to_numpy(), exit.to_numpy()])
+            fresh = entry & ~entry.shift(1, fill_value=False)
+            reach = [] if orders is None else list(distances(orders).values())
+            return Outcome(positions, None, [entry, exit, positions, *reach], [entry.to_numpy(), exit.to_numpy()], orders, fresh)
         if self.timing != "kapanis":
             raise ValueError('Katman (spot, vadeli, opsiyon) döndüren strateji kapanışta işlem yapar; zaman="..." yazma.')
         legs = prepared_legs(result, prices.index, check_units)
@@ -84,12 +90,33 @@ class PythonStrategy:
         states = [leg.target.to_numpy() != 0 for leg in legs]
         return Outcome(net_exposure(legs, prices.index), legs, checked, states)
 
+    def _split_orders(self, result, prices: pd.DataFrame, check_units: bool):
+        """Dönen değerin sonundaki `emir(...)` ayrılır: (sinyaller, emirler ya da None). Emir varsa çıkış koşulu None
+        yazılabilir: sadece emirle çıkılır."""
+        if isinstance(result, Orders):
+            raise ValueError("emir(...) tek başına dönemez: return giriş, çıkış, emir(...) yaz.")
+        if not isinstance(result, (tuple, list)) or not any(isinstance(item, Orders) for item in result):
+            return result, None
+        if self.timing not in ("kapanis", *DECISION_OF):
+            raise ValueError(f'emir(...) zaman="{self.timing}" stratejisinde kullanılamaz: pozisyon gün içinde taşınmaz.')
+        *signals, orders = result
+        if not isinstance(orders, Orders) or any(isinstance(item, Orders) for item in signals):
+            raise ValueError("emir(...) bir kez ve en sonda yazılır: return giriş, çıkış, emir(...).")
+        orders = prepared_orders(orders, prices.index, check_units)
+        if self.timing == "gun_ici":
+            return (signals[0] if len(signals) == 1 else tuple(signals)), orders
+        if len(signals) == 2 and signals[1] is None:
+            if not set(distances(orders)) - {"limit"}:
+                raise ValueError("Çıkış None yazıldıysa emir(...) içinde stop, kar_al ya da takip olmalı.")
+            signals[1] = pd.Series(False, index=prices.index)
+        return tuple(signals), orders
+
     def signals(self, prices: pd.DataFrame, **params) -> Tuple[pd.Series, pd.Series]:
         """Giriş ve çıkış sinyallerini (mantıksal seri) hesaplar."""
         result = self._call(prices, params)
         if is_layered(result):
             raise ValueError("Strateji katman döndürüyor; giriş ve çıkış sinyali yok.")
-        return self._checked_signals(result, prices)
+        return self._checked_signals(self._split_orders(result, prices, True)[0], prices)
 
     def _checked_signals(self, result, prices: pd.DataFrame) -> Tuple[pd.Series, pd.Series]:
         """Dönen (giriş, çıkış) değerlerinin tür ve uzunluk denetimi."""
@@ -285,7 +312,7 @@ def compile_strategy(code: str) -> PythonStrategy:
 
     from vela.strategies.sandbox import safe_globals  # G-907: kısıtlı yerleşikler
 
-    env = safe_globals(strateji=strateji, pd=facade("pandas"), np=facade("numpy"), **CODE_NAMES)
+    env = safe_globals(strateji=strateji, pd=facade("pandas"), np=facade("numpy"), emir=emir, **CODE_NAMES)
 
     try:
         exec(code, env)

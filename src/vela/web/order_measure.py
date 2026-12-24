@@ -1,0 +1,124 @@
+"""Gün içi emirlerin (G-1410) test ekranlarında ölçümü: strateji kodundaki `emir(...)` ya da Risk penceresindeki seçim.
+
+Hesap `vela.engine.orders` içinde. Burada testin varsayımlarına (işlem zamanı, tavan/taban, ölçüm parası) bağlanır ve
+kuralların ekranda görünen notları yazılır.
+"""
+
+from dataclasses import dataclass, replace
+
+import pandas as pd
+
+from vela.engine.backtest import run_backtest
+from vela.engine.orders import DECISION_OF, OrderRun, Orders, distances, halted_run, held_by_day, orders_on, run_orders
+from vela.engine.risk import vol_scale
+from vela.engine.sessions import day_trades, spread_cash
+from vela.ui.workshop import trade_list
+from vela.web.assumptions import Assumptions, HalfDays
+from vela.web.risk_settings import RiskSettings
+
+IN_CODE_AND_WINDOW = ("Kodda emir(...) var; Risk penceresindeki zarar kes, kâr al, takip eden stop ve limit onunla birlikte "
+                      "kullanılamaz. Birini kaldırıp yeniden dene.")
+NO_OVERNIGHT = "Gün içi emirler gecelik stratejide kullanılamaz: pozisyon gün içinde taşınmaz."
+NO_ORDERS = "Strateji bu sembolde emir döndürmedi."
+
+
+@dataclass(frozen=True)
+class OrderSteps:
+    """Bir sembolün emirli sonucu: adım fiyatları ölçüm parasında (`measured`) ve yerel (`local`), pozisyonlar."""
+    run: OrderRun
+    measured: pd.DataFrame
+    best: OrderRun | None  # sırası bilinmeyen günler lehte sayılsaydı (öyle gün yoksa None)
+    rate: pd.Series  # günlük çevrim oranı
+
+    @property
+    def local(self) -> pd.DataFrame:
+        return self.run.steps
+
+    @property
+    def positions(self) -> pd.Series:
+        return self.run.positions
+
+    @property
+    def skipped(self) -> float:
+        return self.run.bad_opens
+
+    @property
+    def daily(self) -> pd.Series:
+        return held_by_day(self.positions)
+
+    def halted(self, day: pd.Timestamp) -> "OrderSteps":
+        return replace(self, run=halted_run(self.run, day), best=None)
+
+    def best_steps(self) -> "OrderSteps":
+        return replace(self, run=self.best, measured=_converted(self.best, self.rate), best=None)
+
+    def trades(self, days: pd.DatetimeIndex) -> pd.DataFrame:
+        """İşlem listesi, çıkış nedeni (`neden`) ve limitli giriş (`giris_turu`) ile."""
+        table = day_trades(trade_list(self.local, self.positions), days)
+        return table.assign(neden=[reason or "" for reason in self.run.reasons],
+                            giris_turu=["limit" if by_limit else "" for by_limit in self.run.entries])
+
+
+def _converted(run: OrderRun, rate: pd.Series) -> pd.DataFrame:
+    return run.steps.mul(rate.reindex(run.steps.index.normalize()).to_numpy(dtype=float), axis=0)
+
+
+def order_steps(prices: pd.DataFrame, close: pd.Series, signal: pd.Series, symbol: str, orders: Orders,
+                fresh: pd.Series | None, timing: str, assumptions: Assumptions, history: pd.DataFrame,
+                risk: RiskSettings | None = None) -> OrderSteps:
+    """`prices`: dönemin yerel mumları, `close`: ölçülen kapanış, `history`: kesilmemiş yerel mumlar. İşlem zamanı koddan
+    gelmiyorsa varsayımlardaki seçim geçerlidir. Gün içi fiyatlar o günün kuruyla çevrilir."""
+    risk = risk or RiskSettings()
+    decide = DECISION_OF.get(timing) or ("next_open" if assumptions.execution == "next_open" else "close")
+    options = {"fresh": fresh, "risk_pct": risk.risk_pct, "history": history,
+               "limits_of": symbol if assumptions.limits == "market" else None,
+               "vol": None if risk.vol_target_pct is None else vol_scale(history["close"], risk.vol_target_pct, risk.vol_window or 20)}
+    orders = orders_on(orders, prices.index)
+    run = run_orders(prices, signal, orders, decide, **options)
+    best = run_orders(prices, signal, orders, decide, best_case=True, **options) if run.unclear else None
+    rate = close / prices["close"].astype(float)
+    return OrderSteps(run, _converted(run, rate), best, rate)
+
+
+def _percent(value: float) -> str:
+    return f"%{100 * value:.1f}" if abs(value) < 10 else f"%{100 * value:.0f}"
+
+
+def order_notes(summary: dict, used: set[str], returns: tuple[float, float] | None = None, symbols: int = 1,
+                bad_opens: float = 0.0) -> list[str]:
+    """Sonucun altındaki notlar. `used`: kullanılan emirler; `returns`: (sonuç, sırası bilinmeyen günler lehte olsaydı)."""
+    notes = ["Emirler gün içinde gerçekleşti sayıldı: fiyat stop seviyesinin ötesinde açılırsa çıkış açılış fiyatındandır, "
+             "kayıp seçilenden büyük olabilir. Emirle çıkıldıktan sonra yeni giriş sinyali beklenir."]
+    if used & {"take"}:
+        notes.append("Günlük veride gün içi sıra yoktur: aynı gün hem stop hem kâr al seviyesi görüldüyse stop önce çalıştı "
+                     "sayılır (kötü olan).")
+    if summary["unclear"]:
+        text = f"Sırası bilinmeyen {summary['unclear']} gün var"
+        notes.append(f"{text}; hepsi lehte olsaydı toplam getiri {_percent(returns[0])} yerine {_percent(returns[1])} olurdu."
+                     if returns else f"{text}; hepsi aleyhte sayıldı.")
+    if used & {"limit"}:
+        notes.append(f"Limitli giriş: {summary['placed']} emrin {summary['filled']} tanesi doldu; dolmayan emirde işlem yapılmadı.")
+    if summary["gaps"]:
+        notes.append(f"{summary['gaps']} işlemde fiyat stop seviyesinin ötesinde açıldı.")
+    if bad_opens > 0.01:
+        notes.append(f"Açılış fiyatı günlerin yüzde {100 * bad_opens:.0f} kadarında eksik ya da kopya"
+                     + (" (en kötü sembolde)" if symbols > 1 else "")
+                     + "; o günlerde boşluk görülemez, stop daha kötü olan fiyattan (seviye ya da kapanış) doldu sayıldı.")
+    return notes
+
+
+def used_orders(orders: Orders) -> set[str]:
+    return set(distances(orders))
+
+
+def step_result(halves: HalfDays | OrderSteps, cost_bps: "float | pd.Series", options: dict,
+                positions: pd.Series | None = None) -> pd.DataFrame:
+    """G-970: yarım günlük adımlarda (açılış, kapanış) motor sonucu; `options`: `measured` seçenekleri. `positions`:
+    adımların pozisyonları (verilmezse stratejininkiler)."""
+    positions = halves.positions if positions is None else positions
+    index = halves.positions.index
+    if isinstance(cost_bps, pd.Series):  # günün maliyeti açılıştaki işleme de uygulanır
+        cost_bps = cost_bps.reindex(index, method="ffill")
+    return run_backtest(halves.measured["close"], positions, cost_bps=cost_bps, borrow_bps=options["borrow_bps"],
+                        cash_returns=spread_cash(options.get("cash_returns"), index),
+                        short_interest=options.get("short_interest", False))

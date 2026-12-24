@@ -104,6 +104,9 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
 
     def portfolio_test(request: Request, body: PortfolioTest) -> dict:
         check_own_page(request)
+        if body.risk.intraday:
+            raise HTTPException(400, "Karma testinde gün içinde gerçekleşen emirler henüz ölçülmüyor. Risk penceresinde zarar kesi "
+                                     "\"kapanışta\" yap; kâr al, takip eden stop ve limitli girişi boşalt.")
         for number, sleeve in enumerate(body.sleeves, start=1):
             try:
                 check_code(sleeve.code)

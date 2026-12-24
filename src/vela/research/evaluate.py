@@ -164,6 +164,22 @@ def daily_details(details: dict, closes: pd.DataFrame, member: Member | None = N
     return {**details, "symbols": symbols, "avg_hold_days": hold / 2 if hold is not None else None}
 
 
+def order_details(details: dict, closes: pd.DataFrame, daily: dict[str, pd.Series], member: Member | None = None) -> dict:
+    """G-1411: emirli stratejide adımların arası eşit değildir; süreler günlük pozisyondan (`daily`) sayılır."""
+    symbols, any_day = [], pd.Series(False, index=closes.index)
+    for row in details["symbols"]:
+        close = closes[row["symbol"]].dropna()
+        held = daily[row["symbol"]].reindex(close.index).ffill().fillna(0.0) != 0
+        inside = None if member is None else np.asarray(member(row["symbol"], close.index), dtype=bool)
+        open_days = len(close) if inside is None else int((inside | held.to_numpy()).sum())
+        any_day |= held.reindex(closes.index, fill_value=False)
+        symbols.append({**row, "days_held": int(held.sum()), "exposure": float(held.sum() / open_days) if open_days else 0.0,
+                        "buy_hold": buy_hold_return(close, inside)})
+    trades = sum(row["trades"] for row in symbols)
+    return {**details, "symbols": symbols, "exposure": float(any_day.mean()),
+            "avg_hold_days": sum(row["days_held"] for row in symbols) / trades if trades else None}
+
+
 def _period_return(equity: pd.Series, dates: pd.DatetimeIndex) -> float:
     """Test penceresinin getirisi: pencereden önceki son değerden pencerenin son değerine."""
     position = equity.index.get_indexer([dates[0]])[0]
@@ -177,7 +193,8 @@ def evaluate_candidate(
     frames: dict[str, pd.DataFrame], positions: dict[str, pd.Series], cost_bps: "float | dict[str, float]",
     cash_returns: pd.Series | None = None, risk_free: pd.Series | None = None,
     steps: "dict[str, pd.DataFrame] | None" = None, member: Member | None = None,
-    short_interest: Collection[str] = (), book: LayeredBook | None = None
+    short_interest: Collection[str] = (), book: LayeredBook | None = None,
+    daily: dict[str, pd.Series] | None = None
 ) -> dict:
     """Adayın evrendeki sonucu (JSON'a hazır).
 
@@ -192,6 +209,7 @@ def evaluate_candidate(
     `member` (G-1032): endeks listesinde üyelik; ağırlık ve al-tut her gün sadece o günün üyelerine dağıtılır. `positions`
     üyeliğe göre kesilmiş olmalıdır: üye değilken görülen pozisyon, kilitli günde satılamamış sayılır (`members_only`).
     `short_interest` (G-1038): açığa satışta teminatı ve satış tutarı da faiz kazanan semboller (`run_portfolio`).
+    `daily` (G-1411): adımlar gün içi emirlerden geliyorsa sembol başına günlük pozisyon (süreler ondan sayılır).
     `book` (G-1220): katmanlı stratejinin hesapları; stratejinin getirisi, işlemleri ve ayrıntıları ondan okunur, sonuca
     `layers` (katman raporu) eklenir. `positions` o zaman spot ve vadelilerin toplam hedefidir.
     """
@@ -266,7 +284,7 @@ def evaluate_candidate(
     if steps is not None:
         free = {symbol: 0.0 for symbol in closes.columns}
         cost["free_return"] = finite_or_none(equity_metrics(strategy_run(free)["equity"])["total_return"])
-        details = daily_details(details, closes, member)
+        details = daily_details(details, closes, member) if daily is None else order_details(details, closes, daily, member)
 
     curves = {"equity": weekly_points(strategy["equity"]), "benchmark_equity": weekly_points(benchmark["equity"])}
     if cash_returns is not None:  # ilk günün faizi motorda sayılmaz (işlem o günün kapanışında başlar)
