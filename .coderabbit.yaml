@@ -1,8 +1,0 @@
-# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
-# Başka bir önerinin üstüne açılan öneriler de incelensin (varsayılan: yalnız ana dala açılanlar).
-language: tr-TR
-reviews:
-  auto_review:
-    enabled: true
-    base_branches:
-      - ".*"
