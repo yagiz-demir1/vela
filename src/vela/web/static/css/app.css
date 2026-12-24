@@ -635,7 +635,7 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .gorunum-satiri select { width: 100%; padding: 5px 7px; color: var(--yazi); background: var(--kontrol); border: 1px solid var(--kenar); border-radius: 4px; font: inherit; }
 .gorunum-satiri input[type="color"] { width: 100%; height: 28px; padding: 2px; background: var(--kontrol); border: 1px solid var(--kenar); border-radius: 4px; cursor: pointer; }
 .renk-kurali { grid-template-columns: 1fr 176px 40px 40px; margin-bottom: 6px; color: var(--soluk); font-size: 12px; }
-#gosterge-ayar-kaynak, #gosterge-ayar-fiyat, #gosterge-ayar-seviyeler { grid-column: 2 / 4; }
+#gosterge-ayar-kaynak, #gosterge-ayar-fiyat, #gosterge-ayar-seviyeler, #gosterge-ayarlari input[type="date"] { grid-column: 2 / 4; }
 .ayar-satiri input[type="checkbox"] { justify-self: start; }
 .gosterge-kaydet { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; font-size: 13px; }
 #gosterge-ayarlari .pencere-dugmeleri { position: sticky; bottom: -16px; padding: 8px 0; background: var(--panel); }

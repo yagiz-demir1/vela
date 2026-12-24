@@ -292,7 +292,8 @@ def _with_companions(code: str, frames: dict, read_daily: Optional[Callable],
     if read_daily is None or not ends:
         return named, None
     symbols = dict.fromkeys(prices.attrs["symbol"] for prices in named.values())
-    return named, companions.StrictLoader(companions.collect(code, symbols, max(ends), read_daily), fresh)
+    return named, companions.StrictLoader(companions.collect(code, symbols, max(ends), read_daily), fresh,
+                                          companions.collect_breadth(code, max(ends)))
 
 
 def run_strategy_code(

@@ -84,14 +84,22 @@ def aligned_index_close(prices: pd.DataFrame, code: int = 0, strict: bool = Fals
     (G-1071, `companions.StrictLoader`)."""
     symbol = prices.attrs.get("symbol")
     ticker = index_for(symbol, code)
-    loader = _LOADER.get()
-    if ticker is None or loader is None or prices.empty:
+    if ticker is None:
         return _empty(prices)
-    in_test = getattr(loader, "strict", False)
-    strict = strict or in_test
-    if in_test and ticker == symbol:
+    if getattr(_LOADER.get(), "strict", False) and ticker == symbol and not prices.empty:
         raise ValueError(f"{INDEXES[int(code)][1] if code else ticker} kendisiyle karşılaştırılıyor, fark hep 0 olur; "
                          "endeks parametresinden başka bir endeks seç.")
+    name = next((title for index, title in INDEXES.values() if index == ticker), ticker)
+    aligned = aligned_close(prices, ticker, name, strict)
+    return aligned.where(aligned > 0)
+
+
+def aligned_close(prices: pd.DataFrame, ticker: str, name: str, strict: bool = False) -> pd.Series:
+    """Her mumda o mumda bilinen `ticker` kapanışı; okunamazsa boş seri (strict: ValueError, yukarıdaki kural)."""
+    loader = _LOADER.get()
+    if loader is None or prices.empty:
+        return _empty(prices)
+    strict = strict or getattr(loader, "strict", False)
     try:
         bench = loader(ticker, prices.attrs.get("timeframe", "1d"))
     except Exception as exc:  # endeks indirilemedi: gösterge boş kalır, grafik bozulmaz
@@ -102,30 +110,41 @@ def aligned_index_close(prices: pd.DataFrame, code: int = 0, strict: bool = Fals
         if strict:
             raise ValueError(f"Endeks verisi okunamadı: {ticker}")
         return _empty(prices)
-    bench_close = bench["close"].astype(float).dropna().sort_index()
-    bench_close = bench_close[~bench_close.index.duplicated(keep="last")]
+    known = bench["close"].astype(float).dropna().sort_index()
+    known = known[~known.index.duplicated(keep="last")]
+    together = same_zone(prices.attrs.get("symbol"), ticker)
+    if not together:
+        known = known.shift(1).dropna()  # başka piyasa: aynı günün kapanışı henüz bilinmiyor
+    return on_bars(prices, known, name, last_day=ticker if together and getattr(loader, "fresh", False) else None)
+
+
+def same_zone(symbol: str | None, ticker: str) -> bool:
+    """İkisi aynı saat diliminde mi işlem görüyor (aynı günün kapanışı kullanılabilir)?"""
     zone = _info(symbol).get("timezone") if symbol else None
-    same_zone = zone is not None and zone == _info(ticker).get("timezone")
-    if not same_zone:
-        bench_close = bench_close.shift(1).dropna()  # başka piyasa: aynı günün kapanışı henüz bilinmiyor
-    stock_index, bench_index = pd.DatetimeIndex(prices.index), pd.DatetimeIndex(bench_close.index)
+    return zone is not None and zone == _info(ticker).get("timezone")
+
+
+def on_bars(prices: pd.DataFrame, known: pd.Series, name: str, last_day: str | None = None) -> pd.Series:
+    """Tarihli değerleri mumlara yazar: her mum en son bilinen değeri alır, FILL_LIMIT mumdan eskiyse boştur.
+
+    `last_day`: verilirse fiyatın son günü `known`'da da olmalıdır, yoksa bu adla ValueError (takip kaydı)."""
+    stock_index, bench_index = pd.DatetimeIndex(prices.index), pd.DatetimeIndex(known.index)
     if (stock_index.tz is None) != (bench_index.tz is None):  # biri saat dilimli, biri değil: ikisini de yerel tarih yap
         stock_index = stock_index.tz_localize(None) if stock_index.tz is not None else stock_index
         bench_index = bench_index.tz_localize(None) if bench_index.tz is not None else bench_index
-    known = pd.Series(bench_close.to_numpy(), index=bench_index)
+    known = pd.Series(known.to_numpy(), index=bench_index)
     known = known[~known.index.duplicated(keep="last")]
-    if getattr(loader, "fresh", False) and same_zone and (known.empty or known.index[-1] < stock_index[-1]):
-        raise ValueError(f"{ticker} için {stock_index[-1]:%d.%m.%Y} kapanışı henüz gelmedi.")
-    # Her mumda en son bilinen endeks değeri; endeks verisi FILL_LIMIT mumdan eskiyse boş (indirme yarım kalmışsa).
+    if last_day is not None and (known.empty or known.index[-1] < stock_index[-1]):
+        raise ValueError(f"{last_day} için {stock_index[-1]:%d.%m.%Y} kapanışı henüz gelmedi.")
+    # Her mumda en son bilinen değer; veri FILL_LIMIT mumdan eskiyse boş (indirme yarım kalmışsa).
     together = known.reindex(known.index.union(stock_index))
     last_seen = pd.Series(np.where(together.notna(), np.arange(len(together)), np.nan), index=together.index).ffill()
     position = pd.Series(np.arange(len(together)), index=together.index)
     filled = together.ffill().where(position - last_seen <= FILL_LIMIT)
     aligned = filled.reindex(stock_index)
     if len(known) and known.index[0] > stock_index[0]:  # G-1161
-        name = next((title for index, title in INDEXES.values() if index == ticker), ticker)
         coverage.record(name, aligned, known.index[0])
-    return pd.Series(aligned.where(aligned > 0).to_numpy(), index=prices.index)
+    return pd.Series(aligned.to_numpy(), index=prices.index)
 
 
 def relative_strength(prices: pd.DataFrame, code: int = 0, window: int = 50) -> pd.Series:
@@ -147,3 +166,25 @@ def return_gap(prices: pd.DataFrame, code: int = 0, window: int = 50) -> pd.Seri
     bench = aligned_index_close(prices, code, strict=True)
     close = prices["close"].astype(float)
     return 100 * (close / close.shift(window) - 1) - 100 * (bench / bench.shift(window) - 1)
+
+
+def _returns(prices: pd.DataFrame, code: int, window: int) -> tuple[pd.Series, pd.Series]:
+    if window < 2:
+        raise ValueError("window değeri 2'den küçük olamaz.")
+    bench = aligned_index_close(prices, code, strict=True)
+    return prices["close"].astype(float).pct_change(fill_method=None), bench.pct_change(fill_method=None)
+
+
+def beta(prices: pd.DataFrame, code: int = 0, window: int = 120) -> pd.Series:
+    """G-1502: son `window` mumda endeks %1 oynayınca hisse ortalama yüzde kaç oynadı (kovaryans / endeksin varyansı)."""
+    own, bench = _returns(prices, code, window)
+    spread = bench.where(own.notna()).rolling(window).var()
+    return own.rolling(window).cov(bench) / spread.where(spread > 1e-14)
+
+
+def correlation(prices: pd.DataFrame, code: int = 0, window: int = 60) -> pd.Series:
+    """G-1502: hissenin ve endeksin günlük (mumluk) getirilerinin korelasyonu, −1…1."""
+    own, bench = _returns(prices, code, window)
+    both = own.notna() & bench.notna()
+    flat = (own.where(both).rolling(window).var() <= 1e-14) | (bench.where(both).rolling(window).var() <= 1e-14)
+    return own.rolling(window).corr(bench).where(~flat).clip(-1, 1)

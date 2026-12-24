@@ -376,6 +376,30 @@ def stored(symbol: str, pack_dir: str | Path | None = None, since: int | None = 
     return pd.DataFrame()
 
 
+def version(pack_dir: str | Path | None = None) -> tuple[str, int] | None:
+    """Diskteki paketin kimliği (klasör, değişme anı); paket yoksa None."""
+    pack_dir = Path(pack_dir or default_dir())
+    stamp = _stamp(pack_dir)
+    return None if stamp is None else (str(pack_dir), stamp)
+
+
+def closes(symbols, pack_dir: str | Path | None = None) -> pd.DataFrame | None:
+    """Birçok sembolün düzeltilmiş kapanışları (`pack.read_closes`); paket yoksa, eksikse ya da bozuksa None. Okurken paket
+    değiştiyse yeniden okunur (`stored` gibi)."""
+    pack_dir = Path(pack_dir or default_dir())
+    for _ in range(3):
+        stamp = _stamp(pack_dir)
+        if stamp is None:
+            return None
+        try:
+            table = pack.read_closes(pack_dir, symbols) if pack.is_whole(pack_dir) else None
+        except Exception:  # noqa: BLE001 (yarım ya da bozuk dosya)
+            table = None
+        if _stamp(pack_dir) == stamp:
+            return table
+    return None
+
+
 def verified(pack_dir: str | Path | None = None) -> bool:
     """Eldeki fiyat paketi bütün olarak indi ve denetlendi mi (G-1390)?"""
     return bool(read_state(pack_dir).get("verified"))

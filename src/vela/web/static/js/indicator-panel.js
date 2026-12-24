@@ -8,7 +8,7 @@ import { formatPrice } from './format.js';
 import { fetchIndicators, fetchIndicatorData } from './api.js';
 import {
   alignToBars, indicatorLabel, paneLayout, defaultParams, validateParams, paramLabel, outputLabel,
-  sourceSuffix, LINE_WIDTHS, STEP_INDICATORS,
+  sourceSuffix, LINE_WIDTHS, STEP_INDICATORS, BREADTH_INDICATORS, dateInputValue, isDateParam, startParams,
 } from './indicators.js';
 import {
   LINE_STYLES, MAX_PANELS, PRICE_SOURCES, bandFill, cleanExtras, coloredPoints, colorModes, compactLook, fillPair,
@@ -112,7 +112,8 @@ export async function addIndicator(name, params = null) {
   const def = state.indicatorDefs.get(name);
   if (!def) return;
   const preset = params ? null : readPreset(name); // G-1438: kendi varsayılanı
-  const currentParams = params || validateParams(def, preset?.params).params || defaultParams(def);
+  const currentParams = params || validateParams(def, preset?.params).params
+    || startParams(def, state.bars.at(-1)?.time);
   const extras = cleanExtras(def, preset);
 
   if (state.indicators.some((i) => sameIndicator(i, name, currentParams, extras.source, extras.priceSource))) return;
@@ -128,6 +129,8 @@ export async function addIndicator(name, params = null) {
   state.indicators.push(ind);
   saveIndicators();
   await updateIndicators();
+  // G-1501: günü seçilen gösterge eklenince takvim hemen açılır.
+  if (!params && !preset && Object.values(def.params || {}).some(isDateParam)) openIndicatorSettings(ind);
 }
 
 function removeIndicator(id) {
@@ -227,6 +230,7 @@ export async function updateIndicators() {
         if (run !== updateRun) return;
         // Kendi göstergelerinde (06.12) çıktı adları ancak kod çalışınca bilinir: cevaptan alınır.
         if (Array.isArray(result.outputs)) ind.def.outputs = result.outputs;
+        if (result.note) setStatus(`${ind.def.title}: ${result.note}`); // G-1500: geçmiş üyeler bilinmiyor
         ind.data = alignToBars(result.series, state.bars.map((bar) => bar.time));
         ind.symbol = state.symbol;
         ind.timeframe = state.timeframe;
@@ -237,7 +241,7 @@ export async function updateIndicators() {
     } catch (error) {
       if (run !== updateRun) return;
       console.error(`Gösterge hatası (${ind.name}):`, error);
-      setStatus(ind.def.custom ? `${ind.def.title}: ${error.message}` : `${ind.def.title} verisi alınamadı.`, true);
+      setStatus(ind.def.custom || BREADTH_INDICATORS.has(ind.name) ? `${ind.def.title}: ${error.message}` : `${ind.def.title} verisi alınamadı.`, true);
     }
     renderIndicatorLegend(state.bars.length - 1);
   }
@@ -291,7 +295,10 @@ const GROUPS = [
   ['Momentum', ['rsi', 'stoch_rsi', 'macd', 'stochastic', 'williams_r', 'cci', 'roc', 'momentum', 'awesome', 'zscore',
     'ppo', 'trix', 'ultimate', 'coppock', 'fisher', 'elder', 'crsi', 'goreli_guc', 'sektor_rsi_fark', 'sektor_getiri_fark', // G-630
     'rvi', 'macd_dema', 'stc', 'tsi', 'kst', 'cmo', 'wavetrend', 'verimlilik']],
-  ['Hacim', ['obv', 'mfi', 'cmf', 'vwap', 'ad', 'chaikin_osc', 'force', 'goreli_hacim', 'eom', 'pvt', 'klinger']],
+  // G-1500, G-1502: tek sembolün fiyatında olmayan bilgi
+  ['Piyasanın geneli', ['genislik', 'yukselen_dusen', 'mcclellan', 'yeni_zirve_dip', 'endeks_beta', 'endeks_korelasyon',
+    'vix', 'getiri_egrisi']],
+  ['Hacim', ['obv', 'mfi', 'cmf', 'vwap', 'vwap_gun', 'vwap_zirve_dip', 'ad', 'chaikin_osc', 'force', 'goreli_hacim', 'eom', 'pvt', 'klinger']],
   ['Oynaklık ve kanallar', ['bollinger', 'keltner', 'donchian', 'atr', 'stddev', 'bollinger_b', 'bollinger_width',
     'squeeze', 'hv', 'ulcer', 'atr_yuzde', 'yang_zhang', 'mass', 'dusus']],
   ['Destek ve direnç', ['pivot', 'fraktal']],
@@ -559,8 +566,13 @@ function fillIndicatorSettings(def, params, extras = {}) {
   paramTitle.textContent = 'Parametreler';
   paramBox.replaceChildren(paramTitle, ...sourceRow(def, extras.source), ...priceSourceRow(def, extras.priceSource), ...specs.map(([key, spec]) => {
     const input = document.createElement('input');
-    input.type = 'number';
     input.dataset.param = key;
+    if (isDateParam(spec)) {
+      input.type = 'date';
+      input.value = dateInputValue(params?.[key]);
+      return settingsRow('Başlangıç günü', input);
+    }
+    input.type = 'number';
     if (spec.min !== undefined) input.min = String(spec.min);
     if (spec.max !== undefined) input.max = String(spec.max);
     input.step = spec.step !== undefined ? String(spec.step) : 'any';

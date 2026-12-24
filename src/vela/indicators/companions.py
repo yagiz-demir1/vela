@@ -1,9 +1,11 @@
-"""Strateji testinde başka sembolün mumlarını okuyan göstergeler (G-233, G-1071): endeks ve sektör.
+"""Strateji testinde başka sembolün mumlarını okuyan göstergeler (G-233, G-1071): endeks, sektör, genişlik.
 
 `goreli_guc`, `endeks_fark` endeksin; `sektor_rsi_fark`, `sektor_getiri_fark` aynı sektördeki hisselerin kapanışlarını
 okur. Strateji kodu ayrı süreçte, ağa ve depoya kapalı çalışır; bu yüzden gereken kapanışlar önceden burada toplanır ve
 sürece verilir. Süreçte okuyucu `strict`'tir: veri yoksa gösterge boş kalmaz, açık hata verir (eskiden test sessizce
 0 işlem gösteriyordu).
+
+Genişlik göstergeleri (G-1500) endeksin bütün üyelerini fiyat paketinden okur; onlar da burada toplanır.
 
 Kapanışlar testin son gününde kesilir: strateji final dönemini buradan da göremez.
 """
@@ -14,13 +16,17 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pandas as pd
 
-from vela.data import yahoo_errors
-from vela.indicators import relative, sector
+from vela.data import breadth, yahoo_errors
+from vela.indicators import genislik, relative, sector
 from vela.indicators.timeframe import PERIOD_RULES, higher_bars
 
-INDEX_INDICATORS = ("goreli_guc", "endeks_fark")
+INDEX_INDICATORS = ("goreli_guc", "endeks_fark", "endeks_beta", "endeks_korelasyon")
+MARKET_SERIES = {"vix": ("^VIX",), "getiri_egrisi": ("^TNX", "^IRX")}  # G-1502: gösterge → okuduğu semboller
+BREADTH_INDICATORS = ("genislik", "yukselen_dusen", "mcclellan", "yeni_zirve_dip")  # G-1500: endeksin bütün üyeleri
 SECTOR_INDICATORS = ("sektor_rsi_fark", "sektor_getiri_fark")
 _INDEX = re.compile(rf"\b(?:{'|'.join(INDEX_INDICATORS)})\b")
+_MARKET = {name: re.compile(rf"\b{name}\b") for name in MARKET_SERIES}
+_BREADTH = re.compile(rf"\b(?:{'|'.join(BREADTH_INDICATORS)})\b")
 _SECTOR = re.compile(rf"\b(?:{'|'.join(SECTOR_INDICATORS)})\b")
 
 Closes = dict[str, pd.DataFrame]
@@ -29,7 +35,7 @@ READ_WORKERS = 6
 
 def uses_companions(code: str) -> bool:
     """Kod başka sembolün mumlarını okuyan bir gösterge kullanıyor mu?"""
-    return bool(_INDEX.search(code) or _SECTOR.search(code))
+    return any(pattern.search(code) for pattern in (_INDEX, _SECTOR, _BREADTH, *_MARKET.values()))
 
 
 def collect(code: str, symbols: Iterable[str], end: pd.Timestamp, read_daily: Callable[[str], pd.DataFrame]) -> Closes:
@@ -40,6 +46,9 @@ def collect(code: str, symbols: Iterable[str], end: pd.Timestamp, read_daily: Ca
     wanted: list[str] = []
     if _INDEX.search(code):  # endeks kodu bir parametre olabilir: hepsi verilir
         wanted += [ticker for ticker, _ in relative.INDEXES.values() if ticker]
+    for name, tickers in MARKET_SERIES.items():
+        if _MARKET[name].search(code):
+            wanted += tickers
     if _SECTOR.search(code):
         wanted += [peer for symbol in symbols for peer in sector.peers(symbol)]
     wanted = list(dict.fromkeys(wanted))
@@ -64,14 +73,23 @@ def collect(code: str, symbols: Iterable[str], end: pd.Timestamp, read_daily: Ca
     return closes
 
 
+def collect_breadth(code: str, end: pd.Timestamp) -> dict[str, breadth.Members]:
+    """Kod genişlik göstergesi kullanıyorsa üyelik geçmişi bilinen endekslerin üyeleri, `end` gününe kadar (G-1500)."""
+    if not _BREADTH.search(code):
+        return {}
+    found = {index: breadth.members(index) for index in genislik.TAGS.values() if breadth.has_history(index)}
+    return {index: item.until(end) for index, item in found.items() if item is not None}
+
+
 class StrictLoader:
     """Toplanan kapanışların okuyucusu; `strict`: göstergeler veri yokken boş değer yerine hata verir. `fresh`: aynı
     piyasanın son günü de gelmiş olmalı (takip: yazılan pozisyon sonradan değişmez)."""
 
     strict = True
 
-    def __init__(self, closes: Closes, fresh: bool = False):
+    def __init__(self, closes: Closes, fresh: bool = False, members: dict[str, breadth.Members] | None = None):
         self.closes = closes
+        self.members = members or {}
         self.fresh = fresh
 
     def __call__(self, symbol: str, timeframe: str) -> pd.DataFrame:

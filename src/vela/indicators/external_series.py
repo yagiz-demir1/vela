@@ -11,7 +11,7 @@ import pandas as pd
 
 from vela.data import external
 from vela.indicators import coverage
-from vela.indicators.companions import INDEX_INDICATORS, SECTOR_INDICATORS
+from vela.indicators.companions import BREADTH_INDICATORS, INDEX_INDICATORS, MARKET_SERIES, SECTOR_INDICATORS
 from vela.indicators.registry import IndicatorDef, register
 
 # Gösterge adı → dış seri adı. Adlar formülde geçerli Python adı olmalı (":" olamaz).
@@ -54,9 +54,9 @@ def smoothed_series_in(code: str) -> list[str]:
 
 
 def external_names_in(code: str) -> list[str]:
-    """Kodda kullanılan, günde bir değeri olan dış göstergeler: faiz, makro, endeks ve sektör (G-1472). Günün değeri günün
+    """Kodda kullanılan, günde bir değeri olan dış göstergeler: faiz, makro, endeks, sektör ve genişlik (G-1472). Günün değeri günün
     ilk saatinde henüz bilinmez; saatlik testte kullanılsalar geleceğe bakılırdı."""
-    return _names_in(code, frozenset((*INDICATORS, *INDEX_INDICATORS, *SECTOR_INDICATORS)))
+    return _names_in(code, frozenset((*INDICATORS, *INDEX_INDICATORS, *SECTOR_INDICATORS, *BREADTH_INDICATORS, *MARKET_SERIES)))
 
 
 def refuse_smoothed(code: str) -> None:

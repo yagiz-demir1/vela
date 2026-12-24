@@ -210,6 +210,14 @@ Gemini'ye verilecek işler bu başlığın altına `GOREV_SABLONU.md` biçiminde
 
 **Örnek girdi → çıktı:** `### Language` altında: "Open Settings → Language (in the default Turkish interface: Ayarlar → Dil) and choose Türkçe, English or Deutsch. The choice is saved in this browser and the page reloads. Turkish is the default." gibi 3–6 satır; `### Backtest` başlığından önce, `### Interface (web)` bölümünden sonra yer alır.
 
+## [x] G-1500…G-1502 · Piyasa genişliği ve yeni bilgi veren göstergeler (Yağız 24.12)
+
+**Hedef:** Grafikte, formülde ve strateji kodunda 10 yeni gösterge: piyasa genişliği (ortalama üstündeki hisseler, yükselen–düşen çizgisi, McClellan, yeni zirve − yeni dip), seçilen günden ve son zirve/dipten VWAP, endekse göre beta ve korelasyon, VIX, ABD getiri eğrisi.
+
+**Bitme şartı (test):** `tests/test_piyasa_gostergeleri.py`, `tests/js/indicators.test.mjs`, `tests/tarayici/test_gostergeler.py`, `tests/test_no_lookahead.py`.
+
+**Kapsam dışı:** NASDAQ-100, FTSE 100 ve Nikkei 225'in geçmiş üyeleri; bugünün genişliğini gün içinde hesaplamak; VWAP'ı bilanço gününden kendiliğinden başlatmak (BIST'te gerçek açıklanma günü elimizde yok).
+
 ## [x] G-1472 · Saatlik strateji testinin en küçük hâli (Yağız 24.12)
 
 **Hedef:** Grafiğin altındaki "Kendi stratejini yaz" testinde mum boyu seçilir: Günlük (varsayılan) ya da Saatlik (sadece kripto, sadece geliştirme dönemi).

@@ -430,3 +430,12 @@ Yağız grafik ekranından kaldırılmasını istedi; aynı işi yapan başka ek
 - **Günlük değerli göstergeler (faiz, makro, endeks, sektör) reddedilir:** günün değeri günün ilk saatinde bilinmez, geleceğe bakma denetimi de bunu göremez.
 - **Saklanan dönem kapalı:** 29.11.2024 sonrası saatlikte hiç açılmaz, final başlangıcı ileri alınamaz.
 - **Doğrulama:** günde bir karar veren strateji sahte veride (uzun, kısa, faizli, ödünçlü) ve gerçek BTC ile XRP verisinde günlük motorla aynı sermaye eğrisini verdi.
+
+## 2026-12-24 · Piyasa genişliği o günkü üyelerle, paketten (G-1500…G-1502)
+
+- **Seçim ölçüsü:** sadece fiyatın başka bir formülü olmayan göstergeler eklendi; ötekiler deneme sayısını ve şansa bağlı sonucu artırır.
+- **Veri:** üyelerin kapanışları gece paketinden topluca okunur, tek tek indirilmez. Bedeli: genişlik bir gün geriden gelir, paketi olmayan bilgisayarda çalışmaz (nedeni yazar).
+- **Üyelik:** her gün o gün endekste olanlar. NASDAQ-100, FTSE 100 ve Nikkei 225'in geçmiş üyeleri bilinmiyor: grafikte uyarıyla açılır, strateji testinde reddedilir.
+- **En az %60 kapsam:** günün üyelerinin %60'ının fiyatı yoksa değer boştur. S&P 500'de bu yüzden Eylül 2007'de başlar (eski üyelerin yarısının fiyatı yok); BIST ve DAX 2000'de.
+- **Saat:** başka piyasanın sembolü bir önceki günün değerini görür. VIX ve tahvil Chicago saatinde olduğundan ABD hisselerinde de bir gün gecikmelidir.
+- **Denetim (gerçek paket):** 200 günlük ortalamanın üstündeki S&P 500 hisseleri 09.03.2009'da %1, 23.03.2020'de %3, 15.04.2021'de %96, 30.09.2022'de %12.
