@@ -5253,6 +5253,10 @@
     "zarar kes çalıştı {}": "stop loss hit {1}",
     "kâr al çalıştı {}": "take profit hit {1}",
     "takip eden stop çalıştı {}": "trailing stop hit {1}",
-    "kapanışta çıkış {}": "exit at the close {1}"
+    "kapanışta çıkış {}": "exit at the close {1}",
+    "{}: {} stratejisinin sinyali değişti": "{1}: the signal of strategy {2} changed",
+    "{}: {} doğru oldu": "{1}: {2} became true",
+    "{} kapanışı {} üstüne çıktı": "{1} closed above {2}",
+    "{} kapanışı {} altına indi": "{1} closed below {2}"
   }
 }
