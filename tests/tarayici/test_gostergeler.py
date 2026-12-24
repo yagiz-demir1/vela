@@ -1,5 +1,7 @@
 """G-081: Göstergeler menüsü ve grafikte göstergeler tarayıcı testleri."""
 
+import pandas as pd
+
 
 def test_indicator_menu_interactions(app):
     app.open()
@@ -203,7 +205,7 @@ def test_menu_starts_with_custom_button_and_search_filters(app):
     app.page.fill("#gosterge-ara", "süper")  # Türkçe harf, büyük-küçük fark etmez
     assert menu_names(app) == ["supertrend"]
     app.page.fill("#gosterge-ara", "hacim")  # grup adı da aranır
-    assert set(menu_names(app)) == {"obv", "mfi", "cmf", "vwma", "vwap", "ad", "chaikin_osc", "force",
+    assert set(menu_names(app)) == {"obv", "mfi", "cmf", "vwma", "vwap", "vwap_gun", "vwap_zirve_dip", "ad", "chaikin_osc", "force",
                                     "goreli_hacim", "eom", "pvt", "klinger",  # G-1440
                                     "ekosistem", "puan_sistemi"}  # G-200, G-230; G-601/G-603: puanların hacim parçası
     app.page.fill("#gosterge-ara", "ortalama")
@@ -333,7 +335,7 @@ def test_relative_strength_opens_as_sub_panel(app):
     app.page.click("#gostergeler")
     app.page.wait_for_selector("#gosterge-menusu", state="visible")
     app.page.fill("#gosterge-ara", "endekse")
-    assert menu_names(app) == ["goreli_guc", "endeks_fark"]  # G-601: endekse göre getiri farkı da
+    assert menu_names(app) == ["goreli_guc", "endeks_beta", "endeks_fark"]  # G-601: getiri farkı, G-1502: beta
     app.page.click('button[data-gosterge="goreli_guc"]')
     app.page.wait_for_function("() => document.getElementById('grafik').dataset.bolmeSayisi === '2'")
     app.page.wait_for_function("() => document.getElementById('gosterge-listesi').innerText.includes('göreli güç')")
@@ -501,3 +503,26 @@ def test_fourth_indicator_pack_is_in_the_menu_and_draws(app):
         "() => [...document.querySelectorAll('#gosterge-listesi .degerler')].length === 6"
         " && [...document.querySelectorAll('#gosterge-listesi .degerler')].every((el) => /\\d/.test(el.innerText))")
     assert app.problems == []
+
+
+def test_vwap_from_a_day_opens_its_calendar_and_breadth_explains_a_missing_pack(app):
+    """G-1501: gösterge eklenince takvim açılır, seçilen gün etikette yazar. G-1500: paket yoksa nedeni yazılır."""
+    app.open()
+    app.page.click("#gostergeler")
+    app.page.wait_for_selector("#gosterge-menusu", state="visible")
+    assert {"genislik", "yukselen_dusen", "mcclellan", "yeni_zirve_dip", "vwap_gun", "vwap_zirve_dip", "endeks_beta",
+            "endeks_korelasyon", "vix", "getiri_egrisi"} <= set(menu_names(app))
+    app.page.click('button[data-gosterge="vwap_gun"]')
+    day = app.page.wait_for_selector('#gosterge-ayarlari[open] input[data-param="baslangic"]')
+    assert day.get_attribute("type") == "date" and day.input_value()
+    last = app.page.evaluate("async () => (await import('./static/js/state.js')).state.bars.at(-20).time")
+    chosen = pd.Timestamp(last, unit="s")
+    day.fill(f"{chosen:%Y-%m-%d}")
+    app.page.click('#gosterge-ayar-formu button[type="submit"]')
+    app.page.wait_for_function(
+        "(text) => document.getElementById('gosterge-listesi').innerText.toLowerCase().includes(text)", arg=f"{chosen:%d.%m.%Y}")
+    app.page.mouse.move(2, 2)  # fare grafikteyse o mumun değeri (seçilen günden önce boş) yazar
+    app.page.wait_for_function("() => /\\d/.test(document.querySelector('#gosterge-listesi .degerler').innerText)")
+    pick(app, "genislik")
+    app.page.wait_for_function("() => document.getElementById('durum').textContent.includes('paket bu bilgisayarda yok')")
+    assert [text for text in app.problems if "400" not in text and "Gösterge hatası (genislik)" not in text] == []

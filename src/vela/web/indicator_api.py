@@ -13,7 +13,8 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException, Query, Request
 
 import vela.data.fundamentals_pit as fundamentals_pit
-from vela.indicators import registry, relative
+from vela.indicators import genislik, registry, relative
+from vela.indicators.companions import BREADTH_INDICATORS, INDEX_INDICATORS, MARKET_SERIES, SECTOR_INDICATORS
 from vela.indicators.timeframe import TIMEFRAME_NAMES, higher_indicator, is_higher
 from vela.web.candles import (
     HOURLY_TIMEFRAMES,
@@ -24,7 +25,6 @@ from vela.web.candles import (
 )
 from vela.web.custom_indicators_api import custom_definitions, custom_indicator_response
 
-SECTOR_INDICATORS = ("sektor_rsi_fark", "sektor_getiri_fark")  # G-630: diğer hisselerin mumlarını okur
 # Göstergenin parametresi olmayan sorgu adları.
 FIXED_QUERY = ("symbol", "timeframe", "name", "source_timeframe", "currency", "price_source")
 CASTS = {"int": int, "float": float}
@@ -110,7 +110,7 @@ def register_indicator_routes(app: FastAPI, *, read_in_currency: Callable, read_
         price_source = request.query_params.get("price_source") or None  # G-1437
 
         # 11.12 (G-231), G-601: endeks mumları sadece grafiğin diliminde
-        if source_timeframe and name in ("goreli_guc", "endeks_fark", *SECTOR_INDICATORS):
+        if source_timeframe and name in (*INDEX_INDICATORS, *SECTOR_INDICATORS, *BREADTH_INDICATORS, *MARKET_SERIES):
             raise HTTPException(400, "Bu göstergede başka zaman dilimi henüz seçilemiyor.")
 
         # Verinin yüklenmesi ve hesaplama
@@ -153,5 +153,6 @@ def register_indicator_routes(app: FastAPI, *, read_in_currency: Callable, read_
             "source_timeframe": source_timeframe,
             "price_source": price_source,
             "series": series,
-            "warning": warning
+            "warning": warning,
+            "note": genislik.note(symbol, params.get("endeks", 0)) if name in BREADTH_INDICATORS else None,
         }

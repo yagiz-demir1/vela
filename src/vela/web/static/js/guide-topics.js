@@ -49,6 +49,7 @@ export const TOPICS = [
     covers: ['pencere:gosterge-ayarlari', 'pencere:gosterge-editoru'],
     text: [
       '"Göstergeler" menüsünden gösterge eklersin; faiz ve enflasyon serileri de buradadır.',
+      'Piyasanın geneli: endeks hisselerinin yüzde kaçı yükselişte, VIX ve getiri eğrisi. Genişlik bir gün geriden gelir.',
       'Göstergenin ayar penceresinde uzunluk ve çizgi biçimi değişir.',
       '"Kendi göstergen": Python fonksiyonu yazarsın; "Dene" ile denetlenir, kod ayrı süreçte sınırlı izinle çalışır.',
     ],

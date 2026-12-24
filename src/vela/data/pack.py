@@ -211,3 +211,24 @@ def read_symbol(pack_dir: str | Path, symbol: str, since: int | None = None) -> 
     out[RAW_CLOSE] = raw["close"].astype("float64").to_numpy()
     out.index.name = None
     return out
+
+
+def read_closes(pack_dir: str | Path, symbols) -> pd.DataFrame:
+    """Birçok sembolün düzeltilmiş kapanışı tek tabloda (gün × sembol; işlem yoksa boş), G-1500. Yıl dosyaları bir kez okunur:
+    600 hissede ~1 sn (sembol sembol okumak dakikalar sürer). Değerler `read_symbol`'ünkiyle aynıdır."""
+    pack_dir, wanted = Path(pack_dir), sorted(set(symbols))
+    parts = []
+    for year in price_years(pack_dir):
+        table = pd.read_parquet(pack_dir / year_file(year), columns=["symbol", "date", "close"])
+        parts.append(table[table["symbol"].isin(wanted)])
+    if not parts:
+        return pd.DataFrame(index=pd.DatetimeIndex([]))
+    wide = pd.concat(parts, ignore_index=True).pivot(index="date", columns="symbol", values="close").astype("float64")
+    wide.index, wide.columns.name = pd.DatetimeIndex(wide.index).as_unit("ns"), None
+    wide.index.name = None
+    steps = pd.read_parquet(pack_dir / FACTORS_FILE)
+    days = wide.index.to_numpy()
+    for symbol, own in steps[steps["symbol"].isin(wide.columns)].sort_values("date").groupby("symbol"):
+        at = pd.DatetimeIndex(own["date"]).as_unit("ns").to_numpy().searchsorted(days, side="right") - 1
+        wide[symbol] = wide[symbol].to_numpy() * own["factor"].to_numpy()[at.clip(min=0)]
+    return wide
