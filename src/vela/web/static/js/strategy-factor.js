@@ -205,7 +205,7 @@ function renderNotes(result) {
   if (failed.length) notes.push(element('p', 'not', `Verisi yüklenemeyen: ${failed.join(', ')}`));
   notes.push(...result.notes.map((text) => element('p', 'not', text)));
   notes.push(element('p', 'not', `Final dönemi (${isoDay(result.cutoff)} ve sonrası) kullanılmadı. `
-    + `Ekrandan yapılan geliştirme denemesi: ${result.trials}.`));
+    + `Ekrandan yapılan geliştirme denemesi: ${result.trials ?? '?'}.`));
   $('faktor-notlar').replaceChildren(...notes);
 }
 

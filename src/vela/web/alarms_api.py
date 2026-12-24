@@ -120,18 +120,20 @@ def register_alarm_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                 if (symbol, need) not in frames:
                     frames[(symbol, need)] = fundamentals_pit.run_with(need, read_daily, symbol)
                 prices = _finished(frames[(symbol, need)])
+                # G-1394: bölünme bugünse bütün geçmiş şimdiden yeni ölçekte; bu, bugünün bitmemiş satırından anlaşılır
+                level = alarms.current_level(alarm, frames[(symbol, need)]) if alarm["kind"] == "fiyat" else None
                 if prices.empty:
                     raise ValueError("veri yok")
                 positions = None
                 if code is not None:
                     positions = run_strategy_code(code, prices, live=True,
                                                   **companion_options(code, symbol, finished_daily))["positions"]
-                triggers = alarms.new_dates(alarm, alarms.trigger_dates(alarm, prices, positions))
+                triggers = alarms.new_dates(alarm, alarms.trigger_dates(alarm, prices, positions, level), level)
             except Exception as exc:  # bir sembolün hatası ötekileri durdurmaz
                 errors[symbol] = f"{getattr(exc, 'detail', None) or exc}"
                 continue
             try:
-                alarms.record_check(alarm["id"], prices.index[-1].date().isoformat(), triggers)
+                alarms.record_check(alarm["id"], prices.index[-1].date().isoformat(), triggers, level)
             except KeyError:  # kontrol sürerken silinmiş alarm
                 continue
             new_events += len(triggers)

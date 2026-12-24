@@ -48,7 +48,7 @@ from vela.engine.portfolio import align_closes, equal_weight
 from vela.engine.score import measures_on, score_history
 from vela.metrics import finite_or_none
 from vela.research.evaluate import weekly_points
-from vela.results.db import count_trials, log_trial
+from vela.results.db import log_screen_trials, screen_trials
 from vela.web.assumptions import Assumptions, cost_note, measured, portfolio_cost
 from vela.web.benchmarks import list_index, market_index
 from vela.web.portfolio_measure import measured_frame, period_cash, period_inflation, portfolio_currencies, summary_metrics
@@ -471,9 +471,10 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
         notes += data_notes(data)
 
         first_day, last_day = _day(window.index[0]), _day(window.index[-1])
-        log_trial(results_db, {"ticker": body.universe, "strategy": f"faktor:{body.factor}",
-                               "params": {"yon": direction, "n": body.n, "siklik": body.every},
-                               "start": first_day, "end": last_day, "period": "gelistirme", "source": "ekran"})
+        notes += log_screen_trials(results_db, [{
+            "ticker": body.universe, "strategy": f"faktor:{body.factor}",
+            "params": {"yon": direction, "n": body.n, "siklik": body.every},
+            "start": first_day, "end": last_day, "period": "gelistirme", "source": "ekran"}])
         last = picks.index[-1]
         latest_names = sorted(set(picks.at[last, "best"]) | set(picks.at[last, "worst"]))
         history = [{"day": _day(day), "best": row["best"], "worst": row["worst"], "eligible": int(row["eligible"])}
@@ -491,7 +492,7 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
             "range": {"start": body.start and body.start.isoformat(), "end": body.end and body.end.isoformat()},
             "cost_bps": body.cost_bps, "assumptions": body.assumptions.model_dump(),
             "notes": notes, "errors": errors, "failed": loaded.failed, "veri": data,
-            "trials": count_trials(results_db, "gelistirme", source="ekran"),
+            "trials": screen_trials(results_db, "gelistirme"),
         }
 
 
