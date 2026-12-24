@@ -109,6 +109,7 @@ export function tradePriceDecimals(price) {
 /** İki pozisyon iki basamakta aynı yazılıyorsa farkı gösterecek kadar basamak. */
 export function positionDecimals(first, second) {
   let decimals = 2;
+  if (first === second) return decimals; // G-1451: kapanış pozisyonu aynı, gün içi emir farklı
   while (decimals < 9 && first.toFixed(decimals) === second.toFixed(decimals)) decimals += 1;
   return decimals;
 }
@@ -116,8 +117,13 @@ export function positionDecimals(first, second) {
 function mismatchRow(item) {
   const decimals = positionDecimals(item.paper, item.backtest);
   return cells(element('td', '', isoDay(item.date)), untranslated('', item.symbol), position(item.paper, decimals),
-    position(item.backtest, decimals));
+    position(item.backtest, decimals), ...(item.withFills ? [fillsCell(item.paper_fills), fillsCell(item.backtest_fills)] : []));
 }
+
+// G-1451: gün içi emirler (sunucudaki `engine/orders.py` nedenleri)
+const FILL_NAMES = { limit: 'Limitli giriş', 'zarar kes': 'Zarar kes', 'kâr al': 'Kâr al', 'takip eden stop': 'Takip eden stop' };
+
+const fillsCell = (names) => element('td', '', (names ?? []).map((name) => FILL_NAMES[name] ?? name).join(' · ') || '–');
 
 function tradeRow(item) {
   const day = element('td', '', isoDay(item.date));
@@ -127,7 +133,8 @@ function tradeRow(item) {
     day.append(' ', late);
   }
   return cells(day, untranslated('', item.symbol), position(item.from), position(item.to),
-    element('td', 'sayi', formatPrice(item.price, tradePriceDecimals(item.price))));
+    element('td', 'sayi', formatPrice(item.price, tradePriceDecimals(item.price))),
+    ...(item.withReason ? [element('td', '', FILL_NAMES[item.reason] ?? 'Kapanışta')] : []));
 }
 
 function renderDetail(detail) {
@@ -174,10 +181,15 @@ function renderDetail(detail) {
       element('td', 'sayi', isMissing(item.mismatch_days) ? '–' : String(item.mismatch_days)))), ''));
   if (detail.mismatch_days) {
     parts.push(element('span', 'kucuk-baslik', 'Uyuşmayan günler'));
-    parts.push(table(['Tarih', 'Sembol', 'Canlı pozisyon', 'Testteki pozisyon'], detail.mismatches.map(mismatchRow), ''));
+    const withFills = Boolean(detail.order_note);
+    parts.push(table(['Tarih', 'Sembol', 'Canlı pozisyon', 'Testteki pozisyon', ...(withFills ? ['Canlı gün içi emir', 'Testteki gün içi emir'] : [])],
+      detail.mismatches.map((item) => mismatchRow({ ...item, withFills })), ''));
   }
   parts.push(element('span', 'kucuk-baslik', 'Sanal işlemler'));
-  parts.push(table(['Tarih', 'Sembol', 'Önceki pozisyon', 'Yeni pozisyon', 'Fiyat'], detail.trades.map(tradeRow),
+  const withReason = Boolean(detail.order_note); // emirli stratejide işlemin gün içinde mi kapanışta mı olduğu yazar
+  if (withReason) parts.push(element('p', 'soluk-not', detail.order_note));
+  parts.push(table(['Tarih', 'Sembol', 'Önceki pozisyon', 'Yeni pozisyon', 'Fiyat', ...(withReason ? ['İşlem nedeni'] : [])],
+    detail.trades.map((item) => tradeRow({ ...item, withReason })),
     'Henüz işlem yok (pozisyon değişmedi).'));
   if (Math.max(detail.trades.length, detail.mismatch_days, detail.symbols_detail.length) > MAX_ROWS) {
     parts.push(element('p', 'soluk-not', `Tabloların her birinde ilk ${MAX_ROWS} satır gösterilir.`));

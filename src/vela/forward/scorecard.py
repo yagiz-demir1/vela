@@ -89,7 +89,8 @@ def line_stats(daily: pd.DataFrame) -> dict[str, Any]:
     result["excess_mean"] = float(excess.mean())
     result["excess_se"] = float(excess.std(ddof=1) / math.sqrt(n)) if n > 1 else None
     held = moves[moves["prev_position"] != 0]
-    hits = int((held["prev_position"] * held["price_return"] > 0).sum())
+    gain = held["gain"] if "gain" in held else held["prev_position"] * held["price_return"]
+    hits = int((gain > 0).sum())
     result.update({"hit_days": len(held), "hits": hits})
     if len(held):
         # Aynı gün sembollerin hareketi birbirine bağlı (piyasa birlikte oynar): aralık sembol × gün sayısıyla değil,
@@ -150,9 +151,12 @@ def _paper_daily(rows: pd.DataFrame, resumes: list[str] | tuple = ()) -> pd.Data
         positions, returns = paper.paper_series(group, resumes)
         previous = np.concatenate([[0.0], positions[:-1]])
         cost = trade_cost_bps(symbol) / 10_000
-        strat = paper.daily_growth(positions, returns, cost) - 1
+        strat = paper.row_growth(group, resumes, cost) - 1
+        # G-1451: gün içi emirle çıkılan günde kazanç, çıkış fiyatına kadar olandır (maliyetsiz); günün gerisi pozisyonun değildi
+        inside = np.array([bool(fills) for fills in paper.row_fills(group)])
+        gain = np.where(inside, paper.row_growth(group, resumes, 0.0) - 1, previous * returns)
         parts.append(pd.DataFrame({"symbol": symbol, "date": group["date"].to_numpy(), "prev_position": previous,
-                                   "price_return": returns, "strat_return": strat}))
+                                   "price_return": returns, "strat_return": strat, "gain": gain}))
     return pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(
         columns=["symbol", "date", "prev_position", "price_return", "strat_return"])
 

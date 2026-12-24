@@ -20,6 +20,7 @@ from typing import Any, Callable
 
 import pandas as pd
 
+from vela.engine.orders import SIGNAL, OrderRun, Orders, run_orders
 from vela.indicators.formula import evaluate, parse_formula
 from vela.data.atomic import atomic_write_text
 from vela.data.deletions import update_deleted
@@ -221,8 +222,59 @@ def current_level(alarm: dict[str, Any], prices: pd.DataFrame) -> float:
     return level * float(steps[(steps >= SPLIT_STEP) | (steps <= 1 / SPLIT_STEP)].prod())
 
 
-def describe(alarm: dict[str, Any], level_now: float | None = None) -> str:
-    """Alarm için okunaklı açıklama metni üretir. `level_now`: bölünme sonrası düzey (`current_level`), farklıysa yazılır."""
+def _price(value: float) -> str:
+    """Metindeki fiyat, Türkçe yazımla: 1.234,50; küçük fiyatlarda dört ya da sekiz basamak."""
+    decimals = 2 if value >= 10 else 4 if value >= 0.1 else 8
+    return f"{value:,.{decimals}f}".translate(str.maketrans(",.", ".,"))
+
+
+def _side(side: float) -> str:
+    return "alım" if side > 0 else "açığa satış"
+
+
+def _levels(levels: dict[str, float], orders: Orders, day: pd.Timestamp, prefix: str = "") -> list[str]:
+    texts = [f"{prefix}{name} {_price(levels[key])}" for key, name in (("stop", "zarar kes"), ("take", "kâr al")) if key in levels]
+    if "trail" in levels:  # seviye her gün yükselir: uzaklık yazılır
+        texts.append(f"{prefix}takip eden stop %{orders.trail.at[day]:.4g}".replace(".", ","))
+    return texts
+
+
+def order_events(run: OrderRun, orders: Orders) -> dict[str, str]:
+    """Emirli stratejide haber verilecek günler (G-1452): gün → o gün olanlar (" · " ile ayrılmış parçalar).
+
+    Limit emri konduğu günün kapanışında haber verilir (ertesi günden bekleyecek emir ancak o zaman verilebilir), girişte
+    kurulacak seviyeler yazılır. Gün içinde çalışan emir günlük veriyle ancak o günün kapanışından sonra öğrenilir."""
+    events: dict[pd.Timestamp, list[tuple[int, list[str]]]] = {}
+
+    def add(day: pd.Timestamp, order: int, texts: list[str]) -> None:
+        events.setdefault(day, []).append((order, texts))
+
+    for day, event, side, price, levels in run.limit_log:
+        if event == "placed":
+            add(day, 3, [f"limitli {_side(side)} emri {_price(price)}", f"{orders.limit_days} işlem günü bekler",
+                         *_levels(levels, orders, day, "dolarsa ")])
+        else:
+            add(day, 2, ["bekleyen limitli emir iptal"])
+    trades = zip(run.entry_days, run.entries, run.sides, run.entry_prices, run.levels, run.decided, run.exit_days,
+                 run.exit_prices, run.reasons)
+    for day, by_limit, side, price, levels, decided, left, exit_price, reason in trades:
+        entered = f"limitli {_side(side)} doldu" if by_limit else f"kapanışta {_side(side)}"
+        add(day, 0 if by_limit else 2, [f"{entered} {_price(price)}", *_levels(levels, orders, decided)])
+        if left is not None:
+            add(left, 1, [f"{'kapanışta çıkış' if reason == SIGNAL else f'{reason} çalıştı'} {_price(exit_price)}"])
+    return {day.strftime("%Y-%m-%d"): " · ".join(text for _, texts in sorted(items, key=lambda item: item[0]) for text in texts)
+            for day, items in events.items()}
+
+
+def strategy_events(prices: pd.DataFrame, positions: pd.Series, orders: Orders, fresh: pd.Series | None, symbol: str) -> dict[str, str]:
+    """Emirli stratejinin `order_events`'i. Emirler geçmiş testteki gibi verinin başından yürütülür; tavan/taban kilitli
+    günde emir çalışmaz."""
+    return order_events(run_orders(prices, positions, orders, fresh=fresh, limits_of=symbol), orders)
+
+
+def describe(alarm: dict[str, Any], level_now: float | None = None, event: str | None = None) -> str:
+    """Alarm için okunaklı açıklama metni üretir. `level_now`: bölünme sonrası düzey (`current_level`), farklıysa yazılır.
+    `event`: emirli stratejide o gün ne olduğu (`order_events`)."""
     kind = alarm.get("kind")
     symbol = alarm.get("symbol", "")
     if kind == "fiyat":
@@ -241,7 +293,7 @@ def describe(alarm: dict[str, Any], level_now: float | None = None) -> str:
         return f"{symbol}: {formula} doğru oldu"
     if kind == "strateji":
         strategy = alarm.get("strategy_name") or alarm.get("strategy", "")
-        return f"{symbol}: {strategy} stratejisinin sinyali değişti"
+        return f"{symbol}: {strategy} stratejisi · {event}" if event else f"{symbol}: {strategy} stratejisinin sinyali değişti"
     return f"{symbol} alarmı"
 
 
@@ -250,9 +302,10 @@ def trigger_dates(
     prices: pd.DataFrame,
     positions: pd.Series | None = None,
     level_now: float | None = None,
+    events: dict[str, str] | None = None,
 ) -> list[str]:
     """Alarmın tetiklendiği günleri (YYYY-AA-GG, artan sırada) döndürür. `level_now`: `current_level`; verilmezse
-    `prices`tan bulunur."""
+    `prices`tan bulunur. `events`: emirli stratejinin olay günleri (`order_events`); verilirse pozisyona bakılmaz."""
     created_day = alarm["created_at"][:10]
     last_checked = alarm.get("last_checked")
 
@@ -266,7 +319,9 @@ def trigger_dates(
     ]
 
     kind = alarm.get("kind")
-    if kind == "fiyat":
+    if events is not None:
+        mask = [day in events for day in dates]
+    elif kind == "fiyat":
         op = alarm["op"]
         level = current_level(alarm, prices) if level_now is None else level_now
         close = prices["close"]
@@ -295,17 +350,18 @@ def trigger_dates(
     return sorted(list(dict.fromkeys(triggered)))
 
 
-def new_dates(alarm: dict[str, Any], dates: list[str], level_now: float | None = None) -> list[str]:
+def new_dates(alarm: dict[str, Any], dates: list[str], level_now: float | None = None,
+              events: dict[str, str] | None = None) -> list[str]:
     """Yazılacak günler: bu alarmın olayı zaten yazılmış günler çıkar (G-1066: eski sürüm bugünü gün ortasında yazmış olabilir)."""
-    text = describe(alarm, level_now)
-    written = {e["date"] for e in _read_store().get("events", []) if (e["alarm_id"], e["text"]) == (alarm["id"], text)}
-    fresh = [day for day in dates if day not in written]
+    written = {(e["date"], e["text"]) for e in _read_store().get("events", []) if e["alarm_id"] == alarm["id"]}
+    fresh = [day for day in dates if (day, describe(alarm, level_now, (events or {}).get(day))) not in written]
     # G-1203: "bir kez" alarmı, program günlerce açılmadıysa birikmiş kesişmelerden yalnız ilkini yazar.
     return fresh[:1] if alarm.get("repeat") == "bir_kez" else fresh
 
 
 @_locked
-def record_check(alarm_id: int, checked_date: str, triggers: list[str], level_now: float | None = None) -> dict[str, Any]:
+def record_check(alarm_id: int, checked_date: str, triggers: list[str], level_now: float | None = None,
+                 events: dict[str, str] | None = None) -> dict[str, Any]:
     """Alarm kontrolünü işler, varsa olayları ekler ve alarmı günceller."""
     data = _read_store(change=True)
     target = None
@@ -321,12 +377,12 @@ def record_check(alarm_id: int, checked_date: str, triggers: list[str], level_no
     if target.get("repeat") == "bir_kez" and len(triggers) > 0:
         target["active"] = False
 
-    desc = describe(target, level_now)
     # G-1092: aynı anda iki kontrol aynı günü birlikte "yeni" görebilir; kilidin içinde bir kez daha bakılır.
-    written = {e["date"] for e in data.get("events", []) if (e["alarm_id"], e["text"]) == (target["id"], desc)}
+    written = {(e["date"], e["text"]) for e in data.get("events", []) if e["alarm_id"] == target["id"]}
     new_events = []
     for t_date in dict.fromkeys(triggers):
-        if t_date in written:
+        desc = describe(target, level_now, (events or {}).get(t_date))
+        if (t_date, desc) in written:
             continue
         new_events.append(
             {

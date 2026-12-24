@@ -6,6 +6,8 @@ Metinler kodda Türkçe kalır; `js/i18n.js` sayfadaki yazıları `static/i18n/e
 
 import re
 
+from vela.ui import saved_strategies
+
 LANGUAGE_KEY = "vela.dil"
 TURKISH_LETTERS = "çğıöşüÇĞİÖŞÜ"
 
@@ -595,4 +597,31 @@ def test_english_headlines_source_names_are_translated(app):
     cells = app.page.eval_on_selector_all("#basliklar-tablosu tbody td.soluk-not", "es => es.map(e => e.textContent)")
     assert [cell for cell in cells if any(c in TURKISH_LETTERS for c in cell)] == []
     assert turkish_leftovers(app) == []
+    assert app.problems == []
+
+
+def test_english_and_german_order_alarm_events_show_no_turkish_text(app):
+    """G-1452: emirli stratejinin alarm olayı (seviyeler, dolan emir) sunucudan Türkçe gelir, sayfada çevrilir."""
+    saved = saved_strategies.save_strategy(
+        '@strateji(ad="Order demo")\ndef d(f, g, p):\n    ust = f.close > g.sma(5)\n'
+        '    return ust, ~ust, emir(stop=2, kar_al=3, takip=2.5, limit=1, limit_gun=3)\n')["file"]
+    open_in(app, "en")
+    status = app.page.evaluate("""async (strategy) => (await fetch('/api/alarms', {method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({symbol: 'AAPL', kind: 'strateji', strategy, created: '2026-06-01'})})).status""", saved)
+    assert status == 200
+    app.page.click("#sekme-alarm")
+    app.page.click("#alarm-kontrol")
+    app.page.wait_for_function("() => document.getElementById('alarm-olaylari').innerText.includes('limit buy filled')")
+    text = app.page.inner_text("#alarm-olaylari")
+    limit_only = "AAPL: Order demo stratejisi · limitli alım emri 99,00 · 5 işlem günü bekler"  # süreyle biten metin
+    app.page.evaluate("(text) => { document.getElementById('durum').textContent = text; }", limit_only)
+    app.page.wait_for_function("() => document.getElementById('durum').textContent === "
+                               "'AAPL: Order demo strategy · limit buy order 99.00 · valid for 5 trading days'", timeout=5_000)
+    assert "AAPL: Order demo strategy" in text and "if filled, trailing stop 2.5%" in text and "valid for 3 trading days" in text
+    assert turkish_leftovers(app) == []
+    open_in(app, "de")
+    app.page.click("#sekme-alarm")
+    app.page.wait_for_function("() => document.getElementById('alarm-olaylari').innerText.includes('Limit-Kauf ausgeführt')")
+    assert not re.search("[çğışÇĞİŞ]|limitli|kapanışta|dolarsa", app.page.inner_text("#alarm-olaylari"))
     assert app.problems == []

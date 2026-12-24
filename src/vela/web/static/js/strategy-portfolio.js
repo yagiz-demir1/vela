@@ -11,7 +11,7 @@ import { decimal, isMissing, isoDay, percent, tone } from './format.js';
 import { $, card, element, statRow, setBoxStatus, resultNote } from './dom.js';
 import { t } from './i18n.js'; // G-160: grafik (tuval) seri adları
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
-import { getRisk, riskLabel } from './risk.js';
+import { getRisk, riskLabel, ordersRow } from './risk.js';
 import { profitFactorText } from './trade-measures.js';
 import { chartTheme, themedChart } from './theme.js';
 import { bindPageButton, showPage } from './pages.js';
@@ -163,6 +163,7 @@ function renderSummary(result) {
     card('En kötü strateji düşüşü', percent(diversification.worst_drawdown, true), tone(diversification.worst_drawdown)),
   ];
   $('portfoy-ozet').replaceChildren(...items);
+  if (result.orders) $('portfoy-ozet').append(ordersRow(result.orders)); // G-1450: emirli stratejilerin toplamı
   if (!isMissing(portfolio.real_total_return)) {
     $('portfoy-ozet').append(statRow([
       ['Reel karma', percent(portfolio.real_total_return, true), tone(portfolio.real_total_return)],

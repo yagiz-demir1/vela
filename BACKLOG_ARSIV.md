@@ -7509,3 +7509,14 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 - G-1412 `tests/test_orders_api.py`, `tests/tarayici/test_risk_paneli.py`, `tests/test_ceviri.py`: Risk penceresindeki seçim koddaki emirle aynı sonucu verir; toplu ve çapraz testte çalışır; emir seçilmeyen test değişmez.
 
 **Kapsam dışı:** Strateji karmasında emirler, saatlik veri, hazır kalıplar ve yapay zeka adayları, iki kademeli çıkış.
+
+## [x] G-1450…G-1452: Gün içi emirler strateji karmasında, sanal portföyde ve alarmlarda (Yağız 24.12)
+
+**Hedef:** `emir(...)` (zarar kes, kâr al, takip eden stop, limitli giriş) üç bölümde de çalışır; aynı strateji her yerde aynı sonucu verir.
+
+**Bitme şartı (test):**
+- G-1450 `tests/test_orders_portfolio.py`, `tests/tarayici/test_portfoy_testi.py`: karmadaki emirli kol tek testteki sonucu verir; Risk penceresindeki emirler karmada da çalışır; emirsiz karma değişmez.
+- G-1451 `tests/test_orders_live.py`, `tests/tarayici/test_kagit_islem.py`: gün gün yazılan kayıt aynı günden başlayan geçmiş testle aynı; dolan emir fiyatı ve nedeniyle listelenir; eski kayıt dosyası satırları değişmeden yeni sütunu alır.
+- G-1452 `tests/test_orders_live.py`, `tests/tarayici/test_dil.py`: alarm girişte ve limit emri konurken seviyeleri, gün içinde çalışan emri kapanıştan sonra bir kez haber verir; metin İngilizce ve Almancada çevrilir.
+
+**Kapsam dışı:** Canlı (gün içi) uyarı, aracı kuruma emir, Risk penceresindeki emirleri stratejiyle kaydetmek.

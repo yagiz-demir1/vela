@@ -12,6 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from vela.engine.orders import emir, prepared_orders
+from vela.strategies.sandbox import run_strategy_code
 from vela.ui import saved_strategies, watchlists
 from vela.web.app import create_app
 from vela.web.assumptions import Assumptions
@@ -189,18 +190,22 @@ def test_drawdown_limit_stops_the_portfolio_and_keeps_code_orders_in_the_compari
     assert alone["risk"]["without"]["total_return"] == pytest.approx(result_of(client)["metrics"]["total_return"])
 
 
-def test_other_sections_refuse_orders_with_a_reason(client):
+def test_mix_paper_and_alarm_accept_orders_and_the_rest_still_refuse(client):
+    """G-1450…1452: karma, sanal portföy ve alarm artık emirleri çalıştırıyor (önceden üçü de reddediyordu); bunu açıkça
+    istemeyen bölüm hâlâ sessizce yanlış ölçmek yerine nedeniyle reddeder. Risk penceresindeki emirler de karmada geçerli."""
     saved = saved_strategies.save_strategy(STOPPED)["file"]
-    paper = client.post("/api/paper", headers=OWN, json={"strategy": saved, "symbols": ["AAPL"]})
+    paper = client.post("/api/paper", headers=OWN, json={"strategy": saved, "symbol": "AAPL"})
     alarm = client.post("/api/alarms", headers=OWN, json={"kind": "strateji", "symbol": "AAPL", "strategy": saved})
     mix = client.post("/api/strategy/portfolio", headers=OWN, json={
         "sleeves": [{"code": STOPPED, "symbol": "AAPL", "weight": 50}, {"code": PLAIN, "symbol": "MSFT", "weight": 50}]})
-    for answer in (paper, alarm, mix):
-        assert answer.status_code == 400 and "gün içi emir" in answer.json()["detail"], answer.text
     window = client.post("/api/strategy/portfolio", headers=OWN, json={
         "sleeves": [{"code": PLAIN, "symbol": "AAPL", "weight": 50}, {"code": PLAIN, "symbol": "MSFT", "weight": 50}],
         "risk": {"take_pct": 5}})
-    assert window.status_code == 400 and "Karma testinde" in window.json()["detail"]
+    for answer in (paper, alarm, mix, window):
+        assert answer.status_code == 200, answer.text
+    assert mix.json()["orders"]["trades"] > 0 and window.json()["orders"]["takes"] > 0
+    with pytest.raises(ValueError, match="gün içi emir"):
+        run_strategy_code(STOPPED, frame("AAPL"))
 
 
 @pytest.mark.parametrize("ending, message", [
