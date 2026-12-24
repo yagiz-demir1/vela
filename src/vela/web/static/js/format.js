@@ -54,7 +54,8 @@ export function formatChange(prevClose, close, decimals = 2) {
 }
 
 /** Yüzde işareti dilin yerinde: "12,3" → "%12,3" (Türkçe), "12.3" → "12.3%" (İngilizce), "12,3 %" (Almanca). */
-export function withPercent(text) {
+export function withPercent(value) {
+  const text = String(value); // sayı da verilebilir (ör. ortalama boyut)
   if (locale() === 'tr-TR') return text.startsWith('-') ? `-%${text.slice(1)}` : `%${text}`; // G-1499: hep "-%5,0"
   return locale() === 'de-DE' ? `${text} %` : `${text}%`;
 }

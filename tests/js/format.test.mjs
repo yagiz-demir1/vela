@@ -120,6 +120,8 @@ test('G-1472: isoDay saatli tarihte saati korur', async () => {
 
 test('eksi yüzde tek biçimde, yuvarlanınca sıfır olan değer işaretsiz (G-1499)', () => {
   assert.equal(withPercent(formatPrice(-11.8, 1)), '-%11,8');
+  assert.equal(withPercent(42), '%42');
+  assert.equal(withPercent(-6), '-%6');
   assert.equal(percent(-0.0001), '%0,0');
   assert.equal(decimal(-0.001), '0,00');
   assert.equal(formatPrice(-0.2, 0), '0');
