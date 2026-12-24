@@ -231,6 +231,24 @@ Gemini'ye verilecek işler bu başlığın altına `GOREV_SABLONU.md` biçiminde
 **Dokunulacak dosyalar:** `src/vela/site_mode.py`, `web/app.py`, `web/__main__.py`, `web/version.py`, `data/pack_sync.py`, `web/static/` (index.html, app.css, app.js, settings.js, guide.js, guide-topics.js, i18n), `bulut/site/`, testler.
 **Kapsam dışı:** giriş kapısı, yedeği indirme, hesap oturumunun kalıcılığı, uzun testlerin arka plan işine çevrilmesi.
 
+## [x] G-1310 · Strateji kodu dosyaya erişemez (güvenlik, 23.12)
+
+**Amaç:** Atölyeye yazılan ya da başkasından alınan strateji ve gösterge kodu bilgisayardaki dosyaları okuyamaz, yazamaz; ağa ve programlara erişemez. Hazır örnekler ve kayıtlı stratejiler çalışmaya devam eder.
+**Bitme şartı:** `tests/test_sandbox_guard.py` (Windows'ta da koşar), `Adiutorius.exe --test` bir strateji çalıştırır.
+**Dokunulacak dosyalar:** `strategies/guard.py`, `strategies/transfer.py`, `strategies/sandbox.py`, `strategies/python_strategy.py`, `indicators/custom.py`, `web/masaustu.py`, `.github/workflows/windows-exe.yml`, testler.
+
+## [x] G-1275 · Programı kaldırmanın kolay yolu (Yağız 23.12)
+
+**Amaç:** Program Windows'un "Yüklü uygulamalar" listesinde görünür; oradan ya da Ayarlar → Hakkında → "Programı kaldır" ile kaldırılır. Kayıtlar için sorulur, varsayılan kalmasıdır.
+**Bitme şartı:** `tests/test_kaldirma.py`, `tests/tarayici/test_ayarlar.py`; gerçek Windows denemesi `windows-exe.yml`'de.
+**Dokunulacak dosyalar:** `src/vela/web/masaustu_kaldirma.py`, `src/vela/web/masaustu_kopyalar.py`, `src/vela/web/masaustu.py`, `src/vela/web/static/` (index.html, settings.js, i18n), `.github/workflows/windows-exe.yml`, `araclar/windows_benioku.txt`, testler.
+
+## [x] G-1274 · Güncellemeden sonra tek program kalsın (Yağız 23.12)
+
+**Amaç:** Kurulu program açılınca İndirilenler ve masaüstündeki eski kopyalarını (içeriğinden tanıyarak) Geri Dönüşüm Kutusu'na taşır, kısayollarını kendine bağlar. Daha yeni kopyaya, başka dosyalara ve kullanıcı verisine dokunmaz.
+**Bitme şartı:** `tests/test_tek_kopya.py`; gerçek Windows denemesi `windows-exe.yml`'de.
+**Dokunulacak dosyalar:** `src/vela/web/masaustu_kopyalar.py`, `src/vela/web/masaustu.py`, `.github/workflows/windows-exe.yml`, `araclar/windows_benioku.txt`, testler.
+
 ## [x] G-1270…G-1273 · Program eski sürümde kalmasın, hazır veri gelmiyorsa söylesin (Yağız 23.12)
 
 **Amaç:** Güncellenemeyen program nedenini gösterir ve indirme bağlantısı verir; GitHub API'si cevap vermezse sürüm `surum.json`'dan öğrenilir; eski kopya yeniyi ezmez, yeni program eski kopyanın sayfasını göstermez; eski exe'ler ve geçici klasörler birikmez; ısı haritası ilk veri paketini bekler, erişim yoksa nedenini yazar.

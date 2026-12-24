@@ -11,7 +11,9 @@ Açmak
    (Program imzalı değil; bu uyarı imzasız her programda çıkar.)
    Bazı antivirüs programları da imzasız yeni dosyayı yanlışlıkla engelleyebilir.
 3. İlk açılışta program kendini %LOCALAPPDATA%\Programs\Adiutorius klasörüne kurar ve masaüstüne
-   ve Başlat menüsüne "Adiutorius" kısayolunu ekler. Sonra hep bu kısayolla açın; indirdiğiniz dosyayı silebilirsiniz.
+   ve Başlat menüsüne "Adiutorius" kısayolunu ekler. Sonra hep bu kısayolla açın.
+   Kurulu program, İndirilenler ve masaüstündeki (ve oradaki klasörlerin içindeki) kendi eski kopyalarını Geri Dönüşüm
+   Kutusu'na taşır ve onları gösteren kısayolları kendine bağlar. Başka dosyalara ve verilerinize dokunmaz.
 4. Açılırken Adiutorius logosu görünür, sonra Adiutorius kendi penceresinde açılır (siyah pencere yok).
 5. Fiyatlar ilk kez açılan her sembolde Yahoo'dan indirilir: internet gerekir.
 
@@ -26,6 +28,11 @@ yeni ada taşınır; veriler kaybolmaz.
 Kapatmak
 --------
 Adiutorius penceresini kapatın; program da kapanır.
+
+Kaldırmak
+---------
+Windows Ayarlar -> Uygulamalar -> Yüklü uygulamalar -> Adiutorius -> Kaldır; ya da programda Ayarlar -> Hakkında ->
+"Programı kaldır". Kayıtlarınızın kalıp kalmayacağını sorar; seçmezseniz kalır. Belgeler'deki yedekler silinmez.
 
 Veriler
 -------

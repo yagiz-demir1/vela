@@ -8,6 +8,7 @@ import ast
 import atexit
 import multiprocessing
 import os
+import string
 import sys
 import threading
 from typing import Any, Callable, Dict, Optional
@@ -17,6 +18,7 @@ import pandas as pd
 from vela.engine.sessions import CLOSE_ONLY
 from vela.indicators import companions, coverage, relative
 from vela.indicators.external_series import refuse_smoothed
+from vela.strategies import guard, transfer
 
 ALLOWED_IMPORTS = ("math", "statistics", "numpy", "pandas")
 FORBIDDEN_NAMES = ("__import__", "eval", "exec", "open", "compile", "importlib")
@@ -32,6 +34,16 @@ FORBIDDEN_ATTRIBUTES = frozenset((
     "load", "loads", "save", "savez", "savez_compressed", "savetxt", "loadtxt", "genfromtxt", "fromfile", "tofile",
     "fromregex", "memmap", "open_memmap", "dump", "dumps", "DataSource", "HDFStore", "ExcelWriter", "ExcelFile",
     "ctypeslib", "f2py", "io", "lib", "testing", "os", "sys", "compat", "util", "_config", "builtins",
+    # G-1310: metin olarak ifade çalıştıran, çalışan kodun çerçevesine ya da belleğe açılan nitelikler
+    "query", "style", "mro", "ctypes", "format_map", "with_traceback",
+    "gi_frame", "gi_code", "gi_yieldfrom", "cr_frame", "cr_code", "cr_await", "cr_origin", "ag_frame", "ag_code",
+    "ag_await", "tb_frame", "tb_next", "f_back", "f_builtins", "f_code", "f_globals", "f_locals", "f_trace",
+))
+# Kodun tanımlayabileceği özel yöntemler (G-1310): ötekiler numpy'nin ve Python'un iç davranışını değiştirir.
+ALLOWED_SPECIAL_METHODS = frozenset(f"__{name}__" for name in (
+    "init", "post_init", "call", "len", "iter", "next", "getitem", "contains", "repr", "str", "bool", "hash", "eq", "ne",
+    "lt", "le", "gt", "ge", "add", "radd", "sub", "rsub", "mul", "rmul", "truediv", "rtruediv", "neg", "abs", "and", "or",
+    "invert", "enter", "exit",
 ))
 ALLOWED_TO = frozenset(("to_numpy", "to_list", "to_frame", "to_dict", "to_series", "to_datetime", "to_numeric",
                         "to_timedelta", "to_period", "to_timestamp", "to_pydatetime", "to_offset", "to_flat_index"))
@@ -61,6 +73,8 @@ def _check_import(module: str, names=()) -> None:
     bad = next((part for part in (*parts[1:], *names) if part != "*" and _forbidden_import_part(part)), None)
     if bad is not None or "*" in names:
         raise ImportError(f"İzin verilmeyen içe aktarma: {module}.{bad or '*'}")
+    if len(parts) > 1 and module not in guard.ALLOWED_SUBMODULES:
+        raise ImportError(f"İzin verilmeyen içe aktarma: {module}")
 
 
 def safe_import(name, globals=None, locals=None, fromlist=(), level=0):
@@ -68,7 +82,7 @@ def safe_import(name, globals=None, locals=None, fromlist=(), level=0):
     if level != 0:
         raise ImportError("İzin verilmeyen içe aktarma: bağıl içe aktarma")
     _check_import(name, tuple(fromlist or ()))
-    return __import__(name, globals, locals, fromlist, level)
+    return guard.facade(name if fromlist else name.split(".")[0])  # kod gerçek modülü görmez (G-1310)
 
 
 _SAFE_BUILTIN_NAMES = (
@@ -86,13 +100,40 @@ _SAFE_BUILTIN_NAMES = (
 def safe_globals(**names) -> dict:
     """Strateji ve gösterge kodunun `exec` ortamı (G-907): kısıtlı yerleşikler + verilen adlar.
 
-    AST denetimi (`check_code`) asıl korumadır; bu, denetim atlatılsa bile `open`, `eval`, `getattr` gibi
+    AST denetimi (`check_code`) ilk korumadır (ikincisi: `vela.strategies.guard`); bu, denetim atlatılsa bile `open`, `eval`, `getattr` gibi
     yerleşiklerin ve izinsiz `import`un çalışma anında da olmamasını sağlar."""
     import builtins
 
     safe = {name: getattr(builtins, name) for name in _SAFE_BUILTIN_NAMES}
     safe["__import__"] = safe_import
     return {"__builtins__": safe, "__name__": "strateji", **names}
+
+
+def _check_identifiers(node: ast.AST) -> None:
+    """Metin olarak duran adlar (tanım, takma ad, desen, anahtar kelime): `__` ile başlayan ad bunlarla da verilemez
+    (G-1310). Yöntem tanımında ALLOWED_SPECIAL_METHODS serbesttir."""
+    names = [getattr(node, field, None) for field in ("name", "asname", "rest", "arg")]
+    if isinstance(node, (ast.Global, ast.Nonlocal)):
+        names += node.names
+    for name in names:
+        if isinstance(name, str) and name.startswith("__"):
+            if not (isinstance(node, ast.FunctionDef) and name in ALLOWED_SPECIAL_METHODS):
+                raise ValueError(f"İzin verilmeyen ad: {name}")
+
+
+def _check_template(template: str) -> None:
+    """`"...{p.n}...".format(...)` kalıbı nitelik okuyabilir: oradaki adlar da denetlenir (G-1310)."""
+    try:
+        fields = list(string.Formatter().parse(template))
+    except ValueError:
+        return  # bozuk kalıp çalışınca da hata verir
+    for _, name, spec, _ in fields:
+        parts = (name or "").replace("[", ".").replace("]", "").split(".")
+        bad = next((part for part in parts[1:] if _forbidden_attribute(part)), None)
+        if bad is not None:
+            raise ValueError(f"İzin verilmeyen ad: {bad}")
+        if spec:
+            _check_template(spec)
 
 
 def check_code(code: str) -> None:
@@ -103,6 +144,9 @@ def check_code(code: str) -> None:
         raise ValueError(f"Sözdizimi hatası: satır {exc.lineno}") from exc
 
     for node in ast.walk(tree):
+        _check_identifiers(node)
+        if isinstance(node, ast.MatchClass):  # sınıf deseni niteliği adıyla, metin olarak okur
+            raise ValueError("İzin verilmeyen desen: case Sınıf(...); yerine isinstance kullan.")
         if isinstance(node, ast.Import):
             for alias in node.names:
                 try:
@@ -123,6 +167,10 @@ def check_code(code: str) -> None:
                 raise ValueError(f"İzin verilmeyen ad: {node.id}")
         elif isinstance(node, ast.Attribute):
             # f.open açılış fiyatıdır (G-085): nitelik olarak serbest; dosya açan open(...) çağrısı yukarıda yasak.
+            if node.attr == "format":
+                if not (isinstance(node.value, ast.Constant) and isinstance(node.value.value, str)):
+                    raise ValueError('İzin verilmeyen ad: format; metni f"..." ile yaz.')
+                _check_template(node.value.value)
             if _forbidden_attribute(node.attr):
                 raise ValueError(f"İzin verilmeyen ad: {node.attr}")
 
@@ -142,8 +190,9 @@ def _worker(
         import vela.indicators.builtin  # noqa: F401
         from vela.strategies.python_strategy import compile_strategy, lookahead_dates
 
+        guard.prepare()
         _apply_memory_limit(memory_mb)
-
+        guard.arm()
         strat = compile_strategy(code)
         user_params = params or {}
         eff_params = {**strat.params, **user_params}
@@ -157,13 +206,13 @@ def _worker(
         conn.send(
             {
                 "ok": True,
-                "name": strat.name,
+                "name": str(strat.name),
                 "direction": strat.direction,
                 "timing": strat.timing,
-                "params": eff_params,
-                "positions": outcome.positions,
-                "legs": outcome.legs,
-                "lookahead": la,
+                "params": {name: transfer.plain(value) for name, value in eff_params.items()},
+                "positions": transfer.pack_series(outcome.positions),
+                "legs": transfer.pack_legs(outcome.legs),
+                "lookahead": transfer.pack_days(la, prices.index),
                 "late_series": late,
             }
         )
@@ -260,14 +309,15 @@ def run_strategy_code(
         raise ValueError(msg.get("error", "Bilinmeyen strateji hatası"))
 
     _check_timing(msg, timings, layers)
+    index = prices[symbol].index
     return {
         "name": msg["name"],
         "params": msg["params"],
         "direction": msg["direction"],
         "timing": msg["timing"],
-        "positions": msg["positions"],
-        "legs": msg["legs"],
-        "lookahead": msg["lookahead"],
+        "positions": transfer.unpack_series(msg["positions"], index),
+        "legs": transfer.unpack_legs(msg["legs"], index),
+        "lookahead": transfer.unpack_days(msg["lookahead"], index),
         "late_series": msg["late_series"],
     }
 
@@ -303,6 +353,8 @@ def _preload() -> None:
     import vela.indicators.builtin  # noqa: F401
     import vela.indicators.custom  # noqa: F401
     import vela.strategies.python_strategy  # noqa: F401
+
+    guard.prepare()
 
 
 def _standby_main(conn) -> None:
@@ -456,7 +508,7 @@ def _run_in_subprocess(target, args: tuple, timeout: float) -> dict:
     try:
         if parent_conn.poll(timeout):
             try:
-                msg = parent_conn.recv()
+                msg = transfer.receive(parent_conn)
             except EOFError:
                 msg = None
         else:
@@ -556,7 +608,9 @@ def _worker_many(conn, code: str, frames: dict, params: Optional[Dict[str, Any]]
         import vela.indicators.builtin  # noqa: F401
         from vela.strategies.python_strategy import compile_strategy, lookahead_dates
 
+        guard.prepare()
         _apply_memory_limit(memory_mb)
+        guard.arm()
         strat = compile_strategy(code)
         user_params = params or {}
         frames = {symbol: strat.prepared(prices) if len(prices) else prices for symbol, prices in frames.items()}
@@ -569,9 +623,9 @@ def _worker_many(conn, code: str, frames: dict, params: Optional[Dict[str, Any]]
                 continue
             try:
                 outcome = strat.outcome(prices, **user_params)
-                positions[symbol] = outcome.positions
+                positions[symbol] = transfer.pack_series(outcome.positions)
                 if outcome.legs is not None:
-                    legs[symbol] = outcome.legs
+                    legs[symbol] = transfer.pack_legs(outcome.legs)
             except MemoryError:
                 raise
             except Exception as exc:  # stratejinin o semboldeki hatası; diğer semboller sürer
@@ -582,10 +636,10 @@ def _worker_many(conn, code: str, frames: dict, params: Optional[Dict[str, Any]]
             first = next(iter(errors.values()), "sembol yok")
             raise ValueError(f"Strateji hiçbir sembolde çalışmadı: {first}")
         late = dict(late)
-        lookahead = {symbol: lookahead_dates(strat, frames[symbol], **user_params)
+        lookahead = {symbol: transfer.pack_days(lookahead_dates(strat, frames[symbol], **user_params), frames[symbol].index)
                      for symbol in list(positions)[:lookahead_symbols]}
-        conn.send({"ok": True, "name": strat.name, "direction": strat.direction, "timing": strat.timing,
-                   "params": {**strat.params, **user_params}, "positions": positions, "legs": legs or None, "errors": errors,
+        conn.send({"ok": True, "name": str(strat.name), "direction": strat.direction, "timing": strat.timing,
+                   "params": {name: transfer.plain(value) for name, value in {**strat.params, **user_params}.items()}, "positions": positions, "legs": legs or None, "errors": errors,
                    "lookahead": lookahead, "late_series": late})
     except BaseException as exc:
         message, is_memory = _error_text(exc)
@@ -632,7 +686,14 @@ def run_strategy_code_many(
     if not msg.get("ok"):
         raise ValueError(msg.get("error", "Bilinmeyen strateji hatası"))
     _check_timing(msg, timings, layers)
-    return {key: msg[key] for key in ("name", "params", "direction", "timing", "positions", "legs", "errors", "lookahead", "late_series")}
+    result = {key: msg[key] for key in ("name", "params", "direction", "timing", "errors", "late_series")}
+    result["positions"] = {symbol: transfer.unpack_series(packed, frames[symbol].index)
+                           for symbol, packed in msg["positions"].items()}
+    result["legs"] = msg["legs"] and {symbol: transfer.unpack_legs(packed, frames[symbol].index)
+                                      for symbol, packed in msg["legs"].items()}
+    result["lookahead"] = {symbol: transfer.unpack_days(packed, frames[symbol].index)
+                           for symbol, packed in msg["lookahead"].items()}
+    return result
 
 
 def _worker_indicator(conn, code: str, prices: pd.DataFrame, params: Optional[Dict[str, Any]],
@@ -642,14 +703,17 @@ def _worker_indicator(conn, code: str, prices: pd.DataFrame, params: Optional[Di
         import vela.indicators.builtin  # noqa: F401
         from vela.indicators.custom import compile_indicator, lookahead_dates
 
+        guard.prepare()
         _apply_memory_limit(memory_mb)
+        guard.arm()
         indicator = compile_indicator(code)
         user_params = params or {}
         values = indicator.compute(prices, **user_params)
         lookahead = lookahead_dates(indicator, prices, **user_params) if check_lookahead else []
-        conn.send({"ok": True, "name": indicator.name, "panel": indicator.panel, "levels": list(indicator.levels),
-                   "params": {**indicator.params, **user_params}, "param_specs": indicator.param_specs(),
-                   "values": values, "lookahead": lookahead})
+        conn.send({"ok": True, "name": str(indicator.name), "panel": indicator.panel, "levels": list(indicator.levels),
+                   "params": {name: transfer.plain(value) for name, value in {**indicator.params, **user_params}.items()},
+                   "param_specs": indicator.param_specs(),
+                   "values": transfer.pack_frame(values), "lookahead": transfer.pack_days(lookahead, prices.index)})
     except BaseException as exc:
         message, is_memory = _error_text(exc)
         try:
@@ -681,7 +745,9 @@ def run_indicator_code(
     msg = _run_in_subprocess(_worker_indicator, (code, prices, params, memory_mb, check_lookahead), timeout)
     if not msg.get("ok"):
         raise ValueError(msg.get("error", "Bilinmeyen gösterge hatası"))
-    return {key: msg[key] for key in ("name", "panel", "levels", "params", "param_specs", "values", "lookahead")}
+    result = {key: msg[key] for key in ("name", "panel", "levels", "params", "param_specs")}
+    return {**result, "values": transfer.unpack_frame(msg["values"], prices.index),
+            "lookahead": transfer.unpack_days(msg["lookahead"], prices.index)}
 
 
 # Hazır sürecin çalıştırabileceği işler (adla gönderilir; süreç kendi modülünden bulur).

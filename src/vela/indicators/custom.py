@@ -7,6 +7,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 import pandas as pd
 
+from vela.strategies.guard import check_params, facade
 from vela.strategies.python_strategy import call_arguments, rare_cuts
 
 @dataclass
@@ -99,7 +100,7 @@ def compile_indicator(code: str) -> CustomIndicator:
             collected.append({
                 "name": ad,
                 "func": f,
-                "params": parametreler or {},
+                "params": check_params(parametreler or {}),
                 "panel": panel,
                 "levels": tuple(float(s) for s in (seviyeler or []))
             })
@@ -108,7 +109,7 @@ def compile_indicator(code: str) -> CustomIndicator:
 
     from vela.strategies.sandbox import safe_globals  # G-907: kısıtlı yerleşikler
 
-    env = safe_globals(gosterge=gosterge, pd=pd, np=np)
+    env = safe_globals(gosterge=gosterge, pd=facade("pandas"), np=facade("numpy"))
 
     try:
         exec(code, env)
