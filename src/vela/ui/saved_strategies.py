@@ -25,6 +25,7 @@ from vela.ui import alarms, code_files
 from vela.ui.code_files import FILE_NAME as _FILE, MAX_CODE
 
 LAYER_CALLS = {SPOT, FUTURES, OPTION}  # katman kuran işlevler, stratejide yazıldığı adla
+ORDER_CALLS = {"emir"}  # gün içi emir (G-1410)
 DEFAULT_DIR = Path("veri") / "stratejiler"
 LOCK = threading.Lock()  # kaydetme, silme ve eşitleme sırayla
 _DISCOVERY = re.compile(r"# Keşif listesi: (?P<name>.+?) \| (?P<symbols>[^\n]+)")  # sadece ilk satır (`re.match`)
@@ -76,11 +77,20 @@ def strategy_timing(code: str) -> str:
 
 
 def uses_layers(code: str) -> bool:
-    """Kod katman kuruyor mu: `spot(...)`, `vadeli(...)` ya da `opsiyon(...)` çağrısı var mı (G-1220; kod çalıştırılmaz)?
-    Aynı adla kendi işlevini tanımlayan kod sayılmaz."""
+    """Kod katman kuruyor mu: `spot(...)`, `vadeli(...)` ya da `opsiyon(...)` çağrısı var mı (G-1220; kod çalıştırılmaz)?"""
+    return _calls(code, LAYER_CALLS)
+
+
+def uses_orders(code: str) -> bool:
+    """Kod gün içi emir kuruyor mu: `emir(...)` çağrısı var mı (G-1412; kod çalıştırılmaz)?"""
+    return _calls(code, ORDER_CALLS)
+
+
+def _calls(code: str, names: set[str]) -> bool:
+    """Kodda bu adlardan birinin çağrısı var mı? Aynı adla kendi işlevini tanımlayan kod sayılmaz."""
     nodes = list(ast.walk(ast.parse(code)))
     own = {node.name for node in nodes if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))}
-    return any(isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in LAYER_CALLS - own
+    return any(isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in names - own
                for node in nodes)
 
 

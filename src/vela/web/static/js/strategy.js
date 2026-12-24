@@ -21,12 +21,12 @@ import { strategyLabel } from './compare-table.js';
 import { $, element, card, statRow, confirmFirst, setBoxStatus, resultNote } from './dom.js';
 import { t, locale, languageChoice } from './i18n.js'; // G-160: grafik (tuval) seri adları sayfa çevirisine girmez
 import { setupAssumptions, getAssumptions, getBenchmark, getTax, assumptionsLabel } from './assumptions.js';
-import { setupRisk, getRisk, riskLabel, riskRow } from './risk.js';
+import { setupRisk, getRisk, riskLabel, riskRow, ordersRow } from './risk.js';
 import { formatMoment } from './clock.js';
 import { chartTheme, themedChart } from './theme.js';
 import { layerReport } from './layer-report.js';
 import { downloadText, reportFileName, reportMarkdown, tableParts } from './report-export.js';
-import { tradesCsv } from './trade-export.js';
+import { exitReason, tradesCsv } from './trade-export.js';
 import { PROFIT_FACTOR_HINT, SORTINO_HINT, profitFactorText } from './trade-measures.js';
 
 const CODE_KEY = 'vela.strateji.kod';
@@ -315,6 +315,7 @@ function renderSummary(result, request) {
     ]));
   }
   if (result.risk) cards.append(riskRow(result.risk));
+  if (result.orders) cards.append(ordersRow(result.orders)); // G-1410
   summary.append(cards);
 }
 
@@ -533,7 +534,7 @@ const sideText = (trade) => (trade.katman ? LAYER_SIDES[trade.katman][trade.yon]
 const TRADE_COLUMNS = [
   ['#', (trade, number) => String(number)],
   ['Yön', sideText],
-  ['Giriş', (trade) => isoDay(trade.giris_tarihi)],
+  ['Giriş', (trade) => `${isoDay(trade.giris_tarihi)}${trade.giris_turu === 'limit' ? ' · limit' : ''}`],
   ['Giriş fiyatı', (trade) => price(trade.giris_fiyati)],
   ['Çıkış', (trade) => (trade.cikis_tarihi ? isoDay(trade.cikis_tarihi) : 'açık')],
   ['Çıkış fiyatı', (trade) => price(trade.cikis_fiyati)],
@@ -543,12 +544,15 @@ const TRADE_COLUMNS = [
   ['En iyi', (trade) => percent(trade.en_iyi, true), 'İşlem sürerken görülen en büyük kazanç, giriş fiyatına göre (MFE)'],
   ['Gün', (trade) => whole(trade.gun)],
 ];
+// G-1410: gün içi emir varsa işlemin neden kapandığı (`engine/orders.py`).
+const REASON_COLUMN = ['Çıkış nedeni', (trade) => exitReason(trade) || '–'];
 
 function renderTrades(result) {
   const table = $('islem-tablosu');
+  const columns = result.orders ? [...TRADE_COLUMNS, REASON_COLUMN] : TRADE_COLUMNS;
   const head = element('thead');
   const headRow = element('tr');
-  for (const [label, , hint] of TRADE_COLUMNS) {
+  for (const [label, , hint] of columns) {
     const cell = element('th', '', label);
     if (hint) cell.title = hint;
     headRow.append(cell);
@@ -558,14 +562,14 @@ function renderTrades(result) {
   if (result.trades.length === 0) {
     const row = element('tr');
     const cell = element('td', 'soluk-not', 'Bu dönemde işlem yok.');
-    cell.colSpan = TRADE_COLUMNS.length;
+    cell.colSpan = columns.length;
     row.append(cell);
     body.append(row);
   }
   // En yeni işlem üstte (TradingView'deki gibi); numara açılış sırasıdır.
   result.trades.map((trade, index) => [trade, index + 1]).reverse().forEach(([trade, number]) => {
     const row = element('tr');
-    for (const [label, value] of TRADE_COLUMNS) {
+    for (const [label, value] of columns) {
       const cell = element('td', label === 'Getiri' ? tone(trade.getiri) : '', value(trade, number));
       row.append(cell);
     }

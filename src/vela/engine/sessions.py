@@ -15,6 +15,8 @@ Açılış fiyatı güvenilmezse işlem yapılmaz (`usable_opens`). Gerçek veri
 kuralı kapanışı önceden bilmiş olur ve sonuç sahte çıkar. FTSE 100 endeksinde açılışların %95'i dünkü kapanışın kopyası.
 """
 
+from dataclasses import replace
+
 import numpy as np
 import pandas as pd
 
@@ -139,12 +141,17 @@ def daily_result(steps: pd.DataFrame) -> pd.DataFrame:
 
 
 def spread_cash(cash_returns, index: pd.DatetimeIndex):
-    """Günlük nakit faizi geceye yazılır (açılış adımı): gece boşta duran para faizin tamamını kazanır, gün içi 0."""
+    """Günlük nakit faizi geceye yazılır (günün ilk adımı): gece boşta duran para faizin tamamını kazanır, gün içi 0."""
     if cash_returns is None:
         return None
+    days = index.normalize()
+    later = days.duplicated()
     if isinstance(cash_returns, MixedCash):
-        return cash_returns.on(index)
-    return cash_returns.reindex(index).fillna(0.0)
+        table = cash_returns.on(days).table.set_axis(index)
+        table[later] = 0.0
+        return replace(cash_returns, table=table)
+    daily = cash_returns.reindex(days).fillna(0.0).to_numpy(dtype=float)
+    return pd.Series(np.where(later, 0.0, daily), index=index, name=cash_returns.name)
 
 
 def day_trades(trades: pd.DataFrame, days: pd.DatetimeIndex) -> pd.DataFrame:

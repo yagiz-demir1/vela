@@ -45,6 +45,8 @@ import vela.data.fundamentals_pit as fundamentals_pit
 
 MAX_SLEEVES = 8
 MAX_SYMBOLS = 900  # bütün kollardaki farklı sembol sayısı (toplu testle aynı sınır)
+NO_INTRADAY = ("Karma testinde gün içinde gerçekleşen emirler henüz ölçülmüyor. Risk penceresinde zarar kesi "
+               "\"günlük kapanışta\" yap; kâr al, takip eden stop ve limitli girişi boşalt.")
 
 
 class Sleeve(BaseModel):
@@ -103,6 +105,7 @@ def sleeve_targets(sleeves: list[Sleeve]) -> tuple[list[dict], pd.DataFrame | No
     return targets, events
 
 
+
 def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame], results_db: str,
                               prefetch: Callable[[list[str]], None] = lambda symbols: None,
                               check_own_page: Callable[[Request], None], runner: Callable | None = None) -> None:
@@ -120,6 +123,8 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
 
     def portfolio_test(request: Request, body: PortfolioTest) -> dict:
         check_own_page(request)
+        if body.risk.intraday:
+            raise HTTPException(400, NO_INTRADAY)
         for number, sleeve in enumerate(body.sleeves, start=1):
             try:
                 check_code(sleeve.code)

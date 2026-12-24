@@ -378,3 +378,14 @@ Yağız grafik ekranından kaldırılmasını istedi; aynı işi yapan başka ek
 - **Fiyat kaynağı** (açılış, (Y + D + K) / 3 …) yalnız kapanışa bakan göstergelerde ve yalnız grafikte seçilir. Strateji kodunda aynı ad kapanışla hesaplanır: grafikte kaynağı değiştirilen gösterge testteki değerle aynı olmaz.
 - **Alligator ve fraktal** yaygın çizimde geleceğe kaydırılır ya da geriye yazılır; burada bilindikleri mumdan itibaren değer alırlar (fraktal 2 mum geç görünür).
 - **Doğrulama:** 11 göstergenin formülü pandas-ta ve TA-Lib ile, STC, WaveTrend ve Yang-Zhang düz yazılmış hesapla karşılaştırıldı; kalanlar elle bulunan örnekle testte.
+
+## 2026-12-24 · Gün içi emirler günlük mumla, bilinmeyen yerde kötü olan sayılarak ölçülür (G-1410…G-1412)
+
+- **Yöntem:** emrin çalıştığı gün adımlara bölünür (açılış, limit, gün içi çıkış, kapanış) ve aynı motor çalışır (`engine/orders.py`; G-970'in yolu). Emir çalışmayan günde tek adım vardır, sonuç eski motorla aynıdır.
+- **Dolum:** stop fiyat değince, kâr al ve limit fiyat seviyeyi geçince dolar. Fiyat stopun ötesinde açılırsa açılıştan çıkılır; limit ve kâr al daha iyi açılışı alır.
+- **Aynı gün iki seviye:** sıra günlük veride yoktur; stop önce sayılır, gün sayısı ve tersi olsaydı getiri sonuçta yazar. Gerçek veride (20 günlük / 50 günlük ortalama, stop %1–5, 60 test) 4.128 işlemde 54 gün.
+- **Eksik ya da kopya açılış:** boşluk görülemez; stop seviye ile kapanışın kötüsünden dolar. Ölçüm (102 sembol, %5 stop, 15.217 çıkış): gerçek dolum seviyeden ortalama 0,24 puan kötü, bu kural 0,81 puan kötü. Yani böyle günlerde kayıp yarım puan fazla görünür; notta yazar. Seçilmeyen yol: hep seviyeden (0,24 puan iyimser).
+- **Takip eden stop:** dünkü zirveden izlenir. Bugünkü yeni zirve yalnız kapanış stopun altında kaldıysa sayılır (o zaman sıra kesindir).
+- **Yeniden giriş:** emirle çıkılınca giriş koşulu yeniden oluşana kadar beklenir; yoksa stop aynı gün geri alınır ve anlamsızlaşırdı.
+- **Kilitli kapanış ve durdurma:** azami düşüş sınırı aşıldığında kapanış tavan/taban kilitliyse satış ilk kilitsiz kapanışa kalır. Ertelenen çıkış yapıldığı adımda aynı fiyattan geri alınmaz.
+- **Eski davranış kalır:** Risk penceresinde zarar kes, seçilmedikçe eskisi gibi günlük kapanışta denetlenir; kayıtlı sonuçlar değişmez.

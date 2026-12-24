@@ -140,10 +140,10 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
     uses_gemini = proposer_factory is None
     factory = proposer_factory or (lambda keys: GeminiProposer(keys))
     run_code = runner or partial(run_strategy_code_many, read_daily=read_daily)
-    # G-970, G-1220: kullanıcının kendi kodu açılışta, gün içinde ya da gecelik işlem yapabilir, vadeli ve opsiyon
-    # katmanları döndürebilir; hazır kalıplar ve yapay zeka
-    # adayları eskisi gibi yalnız kapanışta.
-    run_own_code = runner or partial(run_strategy_code_many, timings=TIMINGS, read_daily=read_daily, layers=True)
+    # G-970, G-1220, G-1411: kullanıcının kendi kodu açılışta, gün içinde ya da gecelik işlem yapabilir, vadeli ve
+    # opsiyon katmanları ya da gün içi emirler döndürebilir; hazır kalıplar ve yapay zeka adayları eskisi gibi yalnız
+    # kapanışta.
+    run_own_code = runner or partial(run_strategy_code_many, timings=TIMINGS, read_daily=read_daily, layers=True, orders=True)
 
     def runner_for(session: dict) -> Callable:
         return run_own_code if session.get("source") in ("kendi", "parametre") else run_code

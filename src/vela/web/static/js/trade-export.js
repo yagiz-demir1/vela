@@ -15,6 +15,12 @@ const COLUMNS = [
   ['En iyi nokta (%)', number('en_iyi', 100)],
   ['Gün', number('gun')],
 ];
+// G-1410: gün içi emir varsa işlemin neden kapandığı (`engine/orders.py`)
+const EXIT_REASONS = {
+  sinyal: 'Sinyal', 'zarar kes': 'Zarar kes', 'kâr al': 'Kâr al', 'takip eden stop': 'Takip eden stop',
+  'gün sonu': 'Gün sonu', 'düşüş sınırı': 'Düşüş sınırı',
+};
+export const exitReason = (trade) => EXIT_REASONS[trade.neden] ?? '';
 
 /** `side(trade)`: yönün yazısı; `translate`: metni sayfanın diline çeviren işlev; `language`: "tr", "en" ya da "de". */
 export function tradesCsv(trades, side, translate, language) {
@@ -24,7 +30,9 @@ export function tradesCsv(trades, side, translate, language) {
     const text = typeof value === 'number' && !english ? String(value).replace('.', ',') : String(value);
     return /[",;\n]/.test(text) && typeof value !== 'number' ? `"${text.replace(/"/g, '""')}"` : text;
   };
-  const rows = [['#', translate('Yön'), ...COLUMNS.map(([label]) => translate(label))],
-    ...trades.map((trade, index) => [index + 1, translate(side(trade)), ...COLUMNS.map(([, value]) => value(trade))])];
+  const columns = trades.some((trade) => 'neden' in trade)
+    ? [...COLUMNS, ['Çıkış nedeni', (trade) => translate(exitReason(trade))]] : COLUMNS;
+  const rows = [['#', translate('Yön'), ...columns.map(([label]) => translate(label))],
+    ...trades.map((trade, index) => [index + 1, translate(side(trade)), ...columns.map(([, value]) => value(trade))])];
   return `\ufeff${rows.map((row) => row.map(cell).join(separator)).join('\r\n')}\r\n`; // BOM: Excel Türkçe harfleri tanısın
 }

@@ -95,7 +95,7 @@ export const TOPICS = [
     text: [
       'Dönem: Geliştirme (ayar yapılan veri) ve Final (saklanan veri; en sonda bir kez bak).',
       'Varsayımlar: işlem zamanı, ödünç maliyeti, para birimi ve nakit faizi. Maliyet her alım ve satımdan düşülür.',
-      'Risk: zarar kes, pozisyon boyutu ve azami düşüş sınırı.',
+      'Risk: zarar kes, kâr al, takip eden stop, limitli giriş, pozisyon boyutu ve azami düşüş sınırı.',
     ],
     target: () => $('test-ayarlari'),
     before: () => openTab('sekme-kod'),

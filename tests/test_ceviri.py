@@ -371,3 +371,20 @@ def test_errors_of_the_users_code_are_fully_translated():  # G-1407
              "BIST'te açığa satış yasağı hissenin kendisi içindir; vadeliyle açığa satış serbest sayıldı.",
              "Her sembol tek başına; işlem maliyeti hariç, nakit faizi dahil. Al-tut'tan iyi sembol: 3 / 7"]
     assert _untranslated(texts) == []
+
+
+def test_notes_and_errors_of_intraday_orders_are_fully_translated():  # G-1412
+    from vela.engine.orders import emir, prepared_orders
+    from vela.web.order_measure import IN_CODE_AND_WINDOW, NO_ORDERS, NO_OVERNIGHT, order_notes
+
+    def error(make):
+        with pytest.raises(ValueError) as caught:
+            prepared_orders(make(), pd.bdate_range("2020-01-01", periods=5))
+        return str(caught.value)
+
+    summary = {"trades": 9, "stops": 3, "takes": 2, "trails": 1, "placed": 12, "filled": 7, "unclear": 4, "gaps": 2}
+    texts = [*order_notes(summary, {"stop", "take", "limit"}, (0.123, -0.05), 1, 0.4), *order_notes(summary, {"take"}, None, 5, 0.4),
+             IN_CODE_AND_WINDOW, NO_ORDERS, NO_OVERNIGHT, error(emir), error(lambda: emir(stop=0.05)), error(lambda: emir(stop=0)),
+             error(lambda: emir(takip=200)), error(lambda: emir(limit="x")), error(lambda: emir(limit=1, limit_gun=0)),
+             error(lambda: emir(stop=pd.Series([5.0])))]
+    assert _untranslated(texts) == []

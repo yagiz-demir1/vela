@@ -25,6 +25,12 @@ test('tradesCsv: İngilizcede virgül ve ondalık nokta; ayraç içeren metin t�
   assert.equal(lines[1], '1,"a, ""b""",2024-01-02,1234.5,2024-01-05,1300,5.30579,5.1,-2,8,3');
 });
 
+test('tradesCsv: gün içi emirli testte çıkış nedeni sütunu', () => {
+  const lines = tradesCsv([{ ...TRADES[0], neden: 'zarar kes' }, { ...TRADES[1], neden: '' }], side, same, 'tr').split('\r\n');
+  assert.ok(lines[0].endsWith(';Gün;Çıkış nedeni'));
+  assert.ok(lines[1].endsWith(';3;Zarar kes') && lines[2].endsWith(';0;'));
+});
+
 test('dosya adı işlem listesini söyler', () => {
   assert.equal(reportFileName('Kış yarısı', '^GDAXI', '2026-12-24', 'islemler', 'csv'), 'vela-islemler-kis-yarisi-GDAXI-2026-12-24.csv');
 });

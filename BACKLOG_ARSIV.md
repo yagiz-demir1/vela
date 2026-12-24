@@ -7498,3 +7498,14 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Bitme şartı (test):** `tests/tarayici/test_portfoy_testi.py`: grafik altında sekme yok, atölyede "Strateji karması" sayfası var; maliyet, varsayım ve risk sayfadan seçilir.
 
 **Kapsam dışı:** Karma testinin hesabı (`portfolio_api.py`).
+
+## [x] G-1410…G-1412: Gün içinde gerçekleşen stop, kâr al ve limit emir (Yağız 24.12)
+
+**Hedef:** Zarar kes, kâr al, takip eden stop ve limitli giriş gün içindeki fiyatla ölçülür; strateji kodunda `emir(...)` ile ve Risk penceresinde.
+
+**Bitme şartı (test):**
+- G-1410 `tests/test_orders.py`: dolum fiyatları (seviye, boşluk, aynı gün iki seviye, limit, takip eden stop, tavan/taban, güvenilmez açılış) elle hesaplanan değerlere eşit; emir hiç çalışmazsa sonuç eski motorla aynı.
+- G-1411 `tests/test_orders_api.py`, `tests/test_own_code_examples.py`: `emir(...)` tek testte, atölyede, parametre aramada ve finalde aynı sonucu verir; kâğıt takip, alarm ve strateji karması nedenini söyleyerek reddeder.
+- G-1412 `tests/test_orders_api.py`, `tests/tarayici/test_risk_paneli.py`, `tests/test_ceviri.py`: Risk penceresindeki seçim koddaki emirle aynı sonucu verir; toplu ve çapraz testte çalışır; emir seçilmeyen test değişmez.
+
+**Kapsam dışı:** Strateji karmasında emirler, saatlik veri, hazır kalıplar ve yapay zeka adayları, iki kademeli çıkış.

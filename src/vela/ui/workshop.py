@@ -71,7 +71,8 @@ def add_excursions(trades: pd.DataFrame, prices: pd.DataFrame, positions: pd.Ser
     taşındığı günlerin en düşüğü ve en yükseği ile çıkış fiyatına bakılır: kapanışta girilen gün sayılmaz, açılışta
     çıkılan gün sayılmaz. Eksik ya da 0 en düşük / en yüksek atlanır.
     `execution`: `trade_list`'e verilen değer; "steps": `trades` yarım günlük adımlardandır (`sessions.half_days`,
-    00:00 açılış, 12:00 kapanış), `prices` günlük kalır.
+    00:00 açılış, 12:00 kapanış) ya da emirlerin adımlarından (`engine.orders`), `prices` günlük kalır; gün içinde girilen
+    ve çıkılan gün burada sayılmaz (`web.order_measure` bilinen kısmını ekler).
     """
     entry_open = np.full(len(trades), execution == "next_open")
     exit_open = entry_open.copy()
@@ -80,7 +81,7 @@ def add_excursions(trades: pd.DataFrame, prices: pd.DataFrame, positions: pd.Ser
         entry_open[-1] = not (sign[-1] != 0 and (len(sign) == 1 or sign[-1] != sign[-2]))
     entry, leave = pd.to_datetime(trades["giris_tarihi"]), pd.to_datetime(trades["cikis_tarihi"])
     if execution == "steps":
-        entry_open, exit_open = (entry.dt.hour == 0).to_numpy(), (leave.dt.hour == 0).to_numpy()
+        entry_open, exit_open = (entry.dt.hour == 0).to_numpy(), (leave.dt.hour < 12).to_numpy()
     closed = leave.notna().to_numpy()
     first = prices.index.get_indexer(entry.dt.normalize()) + ~entry_open
     last = np.where(closed, prices.index.get_indexer(leave.dt.normalize()) - exit_open, len(prices) - 1)

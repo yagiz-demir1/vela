@@ -113,7 +113,7 @@ def test_ready_example_fills_the_box_and_runs_intraday(app):
     open_research(app)
     source_button(app, "kendi").click()
     box = app.page.locator("#arastirma-kod-ornek")
-    assert box.locator("option").count() == 13
+    assert box.locator("option").count() == 17
     box.select_option(label="Açılış boşluğu: dünden düşük açılırsa al, kapanışta sat")
     assert 'zaman="gun_ici"' in app.page.input_value("#arastirma-kodu") and box.input_value() == ""
     app.page.click(".arastirma-zaman-notu summary")
