@@ -12,6 +12,7 @@ import { $, card, element, statRow, setBoxStatus, resultNote } from './dom.js';
 import { t } from './i18n.js'; // G-160: grafik (tuval) seri adları
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
 import { getRisk, riskLabel } from './risk.js';
+import { profitFactorText } from './trade-measures.js';
 import { chartTheme, themedChart } from './theme.js';
 import { bindPageButton, showPage } from './pages.js';
 
@@ -154,6 +155,8 @@ function renderSummary(result) {
   const items = [
     card('Karma getirisi', percent(portfolio.total_return, true), tone(portfolio.total_return)),
     card('Karma Sharpe', decimal(portfolio.sharpe)),
+    card('Karma Sortino', decimal(portfolio.sortino)), // G-1460
+    card('Karma kâr faktörü', profitFactorText(portfolio.profit_factor, portfolio.hit_rate)),
     card('Karma düşüşü', percent(portfolio.max_drawdown, true), tone(portfolio.max_drawdown)),
     card('Al-tut (aynı listeler)', percent(benchmark.total_return, true), tone(benchmark.total_return)),
     card('Ort. strateji Sharpe', decimal(diversification.average_sharpe)),
@@ -205,6 +208,7 @@ function renderTable(result) {
     const dot = element('span', 'portfoy-renk');
     dot.style.background = SLEEVE_COLORS[index % SLEEVE_COLORS.length];
     name.append(dot, document.createTextNode(sleeve.name));
+    name.title = sleeve.name; // dar pencerede kısalır
     const metrics = sleeve.metrics;
     tr.append(
       name,
@@ -213,6 +217,8 @@ function renderTable(result) {
       element('td', tone(metrics.total_return), percent(metrics.total_return, true)),
       element('td', tone(sleeve.benchmark.total_return), percent(sleeve.benchmark.total_return, true)),
       element('td', '', decimal(metrics.sharpe)),
+      element('td', '', decimal(metrics.sortino)),
+      element('td', '', profitFactorText(metrics.profit_factor, metrics.hit_rate)),
       element('td', '', percent(metrics.max_drawdown, true)),
       element('td', '', String(metrics.trades)),
     );
@@ -224,6 +230,8 @@ function renderTable(result) {
     element('td', tone(result.portfolio.total_return), percent(result.portfolio.total_return, true)),
     element('td', tone(result.benchmark.total_return), percent(result.benchmark.total_return, true)),
     element('td', '', decimal(result.portfolio.sharpe)),
+    element('td', '', decimal(result.portfolio.sortino)),
+    element('td', '', profitFactorText(result.portfolio.profit_factor, result.portfolio.hit_rate)),
     element('td', '', percent(result.portfolio.max_drawdown, true)),
     element('td', '', String(result.portfolio.trades)),
   );

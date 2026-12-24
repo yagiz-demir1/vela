@@ -32,7 +32,7 @@ test('tradesCsv: gün içi emirli testte çıkış nedeni sütunu', () => {
 });
 
 test('dosya adı işlem listesini söyler', () => {
-  assert.equal(reportFileName('Kış yarısı', '^GDAXI', '2026-12-24', 'islemler', 'csv'), 'vela-islemler-kis-yarisi-GDAXI-2026-12-24.csv');
+  assert.equal(reportFileName('Kış yarısı', '^GDAXI', '2026-12-24', 'islemler', 'csv'), 'velmast-islemler-kis-yarisi-GDAXI-2026-12-24.csv');
 });
 
 test('profitFactorText: zarar eden işlem yoksa yazıyla, işlem yoksa –', () => {

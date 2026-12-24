@@ -35,7 +35,7 @@ ORIGIN_PATTERN = r"^(\d{1,18}|atolye-\d{1,18}|arama-\d{1,18}\.\d{1,18})$"
 WORKSHOP_KINDS = ("atolye", "parametre")  # G-1190: araştırma tablolarından okunan satırlar
 # real_total_return (G-122): enflasyondan arındırılmış getiri; hesaplanamadıysa kayıtta None.
 METRIC_KEYS = ("total_return", "sharpe", "max_drawdown", "trades", "real_total_return")
-EXTRA_KEYS = ("sortino", "profit_factor", "hit_rate")  # G-1420: sadece hesaplayan testin kaydına yazılır
+EXTRA_KEYS = ("sortino", "profit_factor", "hit_rate", "avg_worst", "avg_best")  # G-1420, G-1460: sadece hesaplayan testin kaydına yazılır
 BENCHMARK_KEYS = ("total_return", "sharpe", "max_drawdown", "real_total_return")
 
 
@@ -163,6 +163,8 @@ def register_history_routes(app: FastAPI, *, results_db: str, check_own_page: Ca
                 record = history.get_result(results_db, row["id"])
                 row["real_total_return"] = record["metrics"].get("real_total_return")
                 row["bench_real_total_return"] = record["benchmark"].get("real_total_return")
+                row.update({key: record["metrics"].get(key) for key in EXTRA_KEYS})  # G-1460
+                row["bench_sortino"] = record["benchmark"].get("sortino")
             return rows
         except KeyError:
             raise HTTPException(404, "Seçilen kayıtlardan biri artık yok; listeyi yenile.") from None

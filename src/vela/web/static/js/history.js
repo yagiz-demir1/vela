@@ -10,6 +10,7 @@ import { assumptionsLabel } from './assumptions.js';
 import { riskLabel } from './risk.js';
 import { formatMoment } from './clock.js';
 import { openResearchCandidate } from './research.js';
+import { WORST_BEST_LABEL, profitFactorText, worstBestText } from './trade-measures.js';
 import { historyDetail } from './history-detail.js';
 import { nextSort, recordKey, sortHistory } from './history-lists.js';
 import { activeList, forgetRecord, renderFavoriteBar, setupFavorites, showEverything, starButton } from './history-favorites.js';
@@ -312,7 +313,7 @@ function renderComparison(rows) {
   const head = element('tr');
   for (const title of ['Strateji', 'Hedef', 'Parametreler', 'Varsayımlar', 'Dönem', 'Getiri', 'Al-tut', 'Fark', 'Reel',
     'Al-tut reel', 'Sharpe',
-    'Al-tut Sharpe', 'Deflated Sharpe', 'Düşüş', 'İşlem']) head.append(element('th', '', title));
+    'Al-tut Sharpe', 'Deflated Sharpe', 'Sortino', 'Al-tut Sortino', 'Kâr faktörü', 'Düşüş', WORST_BEST_LABEL, 'İşlem']) head.append(element('th', '', title));
   const thead = element('thead');
   thead.append(head);
   const tbody = element('tbody');
@@ -335,9 +336,14 @@ function renderComparison(rows) {
       element('td', row.beat ? 'iyi' : '', decimal(row.sharpe)),
       element('td', '', decimal(row.bench_sharpe)),
       element('td', dsr === null ? '' : (dsr >= DSR_GOOD ? 'iyi' : ''), decimal(dsr)),
+      element('td', '', decimal(row.sortino)), // G-1460; eski kayıtta "–"
+      element('td', '', decimal(row.bench_sortino)),
+      element('td', '', profitFactorText(row.profit_factor, row.hit_rate)),
       element('td', row.max_drawdown < 0 ? 'asagi' : '', percent(row.max_drawdown)),
+      element('td', '', worstBestText(row)),
       element('td', '', String(row.trades ?? '–')),
     );
+    tr.cells[0].title = tr.cells[0].textContent; // dar pencerede kısalır
     tbody.append(tr);
   }
   table.append(thead, tbody);

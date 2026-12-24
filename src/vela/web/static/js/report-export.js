@@ -35,12 +35,12 @@ export function reportMarkdown({ title, header, cards = [], notes = [], tables =
   return out.join('\n');
 }
 
-/** Dosya adı: vela-rapor-<strateji>-<sembol>-<gün>.md (Türkçe harfler sadeleşir, işaretler tire olur). */
+/** Dosya adı: velmast-rapor-<strateji>-<sembol>-<gün>.md (Türkçe harfler sadeleşir, işaretler tire olur). */
 export function reportFileName(name, symbol, day, kind = 'rapor', extension = 'md') {
   const slug = String(name || '').toLocaleLowerCase('tr').replace(/[çğıöşüâîû]/g, (ch) => FOLD[ch] ?? ch)
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'strateji';
   const safeSymbol = String(symbol || '').replace(/[^A-Za-z0-9.=-]+/g, '') || 'sembol';
-  return `vela-${kind}-${slug}-${safeSymbol}-${day}.${extension}`;
+  return `velmast-${kind}-${slug}-${safeSymbol}-${day}.${extension}`;
 }
 
 /** Ekrandaki tablo → {head, rows} (thead ve tbody'deki görünen metin). */

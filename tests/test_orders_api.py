@@ -163,6 +163,8 @@ def test_batch_rows_equal_single_tests(client, pair):
         alone = result_of(client, symbol=symbol)
         assert rows[symbol]["total_return"] == pytest.approx(alone["metrics"]["total_return"])
         assert rows[symbol]["trades"] == alone["metrics"]["trades"]
+        for key in ("sortino", "profit_factor", "hit_rate", "avg_worst", "avg_best"):  # G-1460
+            assert rows[symbol][key] == pytest.approx(alone["metrics"][key]), key
     assert data["orders"]["stops"] > 0 and any("Emirler gün içinde" in note for note in data["notes"])
     window = batch(client, PLAIN, risk={"stop_pct": 5, "take_pct": 8, "stop_fill": "intraday"})
     assert window["rows"] == data["rows"] and window["summary"] == data["summary"]
