@@ -162,6 +162,7 @@ function renderSingle(result) {
       const className = index === 2 ? tone(row.tone) : '';
       tr.append(element('td', className, text));
     });
+    if (!row.title) tr.cells[0].title = row.cells[0]; // dar pencerede kısalan ad ve parametreler
     body.append(tr);
   }
   table.replaceChildren(caption, head, body);

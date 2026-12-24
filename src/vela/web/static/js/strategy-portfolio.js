@@ -208,6 +208,7 @@ function renderTable(result) {
     const dot = element('span', 'portfoy-renk');
     dot.style.background = SLEEVE_COLORS[index % SLEEVE_COLORS.length];
     name.append(dot, document.createTextNode(sleeve.name));
+    name.title = sleeve.name; // dar pencerede kısalır
     const metrics = sleeve.metrics;
     tr.append(
       name,

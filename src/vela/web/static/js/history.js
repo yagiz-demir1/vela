@@ -343,6 +343,7 @@ function renderComparison(rows) {
       element('td', '', worstBestText(row)),
       element('td', '', String(row.trades ?? '–')),
     );
+    tr.cells[0].title = tr.cells[0].textContent; // dar pencerede kısalır
     tbody.append(tr);
   }
   table.append(thead, tbody);

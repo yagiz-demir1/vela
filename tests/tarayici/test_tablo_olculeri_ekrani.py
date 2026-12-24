@@ -47,6 +47,19 @@ def test_batch_row_shows_the_numbers_of_the_single_test(app, monkeypatch):
     assert "MAE" in app.page.get_attribute("#toplu-tablosu th[data-olcu=en-kotu-iyi]", "title")
     app.page.set_viewport_size(NARROW)
     assert check_scrolling(app, "#toplu-tablosu") > 0
+    covered = app.page.evaluate("""() => {
+        const table = document.querySelector('#toplu-tablosu');
+        let frame = table.parentElement;
+        while (!['auto', 'scroll'].includes(getComputedStyle(frame).overflowY)) frame = frame.parentElement;
+        frame.scrollTop = 45;
+        const head = table.tHead.rows[0].cells[0];
+        const box = head.getBoundingClientRect();
+        const found = [2, box.height - 2].map((y) => document.elementFromPoint(box.left + 12, box.top + y));
+        const answer = { moved: frame.scrollTop, onTop: found.every((node) => node === head) };
+        frame.scrollTop = 0;
+        return answer;
+    }""")
+    assert covered["moved"] > 0 and covered["onTop"]  # başlığın üstüne satır binmez
     row.click()
     app.wait_for_legend(symbol + " · ")
     run_test(app)
@@ -78,6 +91,9 @@ def test_comparison_in_a_narrow_window_scrolls_to_the_last_column(app):
     assert "–" not in [cells[label] for label in LABELS]
     app.page.set_viewport_size(NARROW)
     assert check_scrolling(app, "#strateji-metrikler") > 0
+    names = app.page.eval_on_selector_all("#strateji-metrikler tr.karsilastirma-strateji td:first-child",
+                                          "cells => cells.map(c => [c.title, c.textContent])")
+    assert names and all(title == text for title, text in names)  # kısalan ad ve parametreler ipucunda tam
     assert app.problems == []
 
 
