@@ -10,6 +10,7 @@ from vela.metrics.basic import (
     annual_return,
     annual_volatility,
     sharpe,
+    sortino,
     max_drawdown,
 )
 from vela.metrics.trades import trade_count, hit_rate
@@ -96,6 +97,7 @@ __all__ = [
     "annual_return",
     "annual_volatility",
     "sharpe",
+    "sortino",
     "max_drawdown",
     "trade_count",
     "hit_rate",

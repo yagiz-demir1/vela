@@ -437,11 +437,27 @@ def trade_days(run: LayerRun) -> list[tuple[int, int, int]]:
     return days
 
 
+def _money(run: LayerRun) -> tuple[np.ndarray, np.ndarray]:
+    """Her günün başındaki sermaye ve katmanların o güne kadar kazandırdığı para (ikisinde de bir satır fazla)."""
+    before = np.concatenate([[1.0], run.equity.to_numpy()])  # son öğe: son gün açılan, sayılacak günü olmayan işlem
+    return before, np.vstack([np.zeros(run.contributions.shape[1]), np.cumsum(run.contributions * before[:-1, None], axis=0)])
+
+
+def trade_extremes(run: LayerRun) -> list[tuple[float, float]]:
+    """İşlem başına (en kötü ≤ 0, en iyi ≥ 0): işlem sürerken `trade_gains` ölçüsündeki getirinin kapanışlardaki ucu (G-1420).
+    Opsiyonun gün içi fiyatı bilinmediğinden gün içi uçlar görülmez."""
+    before, money = _money(run)
+    ranges = []
+    for at, first, end in trade_days(run):
+        path = (money[first + 1:end + 2, at] - money[first, at]) / before[first] if first <= end else np.zeros(1)
+        ranges.append((float(min(path.min(), 0.0)), float(max(path.max(), 0.0))))
+    return ranges
+
+
 def trade_gains(run: LayerRun) -> np.ndarray:
     """İşlem başına getiri: işlem boyunca kazanılan paranın, ilk günün başındaki sermayeye oranı (maliyetler dahil).
     Günlük katkıların düz toplamı değildir: kaldıraçlı uzun işlemde o toplamın işareti bile yanlış olabilir (G-1281)."""
-    before = np.concatenate([[1.0], run.equity.to_numpy()])  # son öğe: son gün açılan, sayılacak günü olmayan işlem
-    money = np.vstack([np.zeros(run.contributions.shape[1]), np.cumsum(run.contributions * before[:-1, None], axis=0)])
+    before, money = _money(run)
     return np.array([(money[end + 1, at] - money[first, at]) / before[first] if first <= end else 0.0
                      for at, first, end in trade_days(run)])
 

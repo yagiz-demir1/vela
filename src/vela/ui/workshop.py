@@ -1,4 +1,4 @@
-"""Atölye (Workshop) fonksiyonları: işlem listesi (G-070)."""
+"""Atölye (Workshop) fonksiyonları: işlem listesi (G-070) ve işlem içindeki en kötü / en iyi nokta (G-1420)."""
 
 import numpy as np
 import pandas as pd
@@ -62,3 +62,43 @@ def trade_list(prices: pd.DataFrame, positions: pd.Series, execution: str = "clo
         "getiri": np.where(long, ratio - 1.0, 1.0 - ratio),
         "gun": sold - bought,
     }, columns=COLUMNS)
+
+
+def add_excursions(trades: pd.DataFrame, prices: pd.DataFrame, positions: pd.Series, execution: str = "close") -> pd.DataFrame:
+    """İşlem listesine işlem içindeki en kötü ve en iyi noktayı ekler (G-1420; MAE / MFE): `en_kotu` (≤ 0), `en_iyi` (≥ 0).
+
+    İkisi de giriş fiyatına oranla, işlemin yönünde ve maliyetsiz getiridir (`getiri` gibi). Pozisyonun bütün gün
+    taşındığı günlerin en düşüğü ve en yükseği ile çıkış fiyatına bakılır: kapanışta girilen gün sayılmaz, açılışta
+    çıkılan gün sayılmaz. Eksik ya da 0 en düşük / en yüksek atlanır.
+    `execution`: `trade_list`'e verilen değer; "steps": `trades` yarım günlük adımlardandır (`sessions.half_days`,
+    00:00 açılış, 12:00 kapanış), `prices` günlük kalır.
+    """
+    entry_open = np.full(len(trades), execution == "next_open")
+    exit_open = entry_open.copy()
+    if execution == "next_open" and len(trades):  # son günün sinyali henüz işlem görmedi: sayılacak günü yok
+        sign = np.sign(positions.to_numpy(dtype=float))
+        entry_open[-1] = not (sign[-1] != 0 and (len(sign) == 1 or sign[-1] != sign[-2]))
+    entry, leave = pd.to_datetime(trades["giris_tarihi"]), pd.to_datetime(trades["cikis_tarihi"])
+    if execution == "steps":
+        entry_open, exit_open = (entry.dt.hour == 0).to_numpy(), (leave.dt.hour == 0).to_numpy()
+    closed = leave.notna().to_numpy()
+    first = prices.index.get_indexer(entry.dt.normalize()) + ~entry_open
+    last = np.where(closed, prices.index.get_indexer(leave.dt.normalize()) - exit_open, len(prices) - 1)
+    low, high = (prices[key].where(prices[key] > 0).to_numpy(dtype=float) for key in ("low", "high"))
+    price = trades["giris_fiyati"].to_numpy(dtype=float)
+    end = np.where(closed, trades["cikis_fiyati"].to_numpy(dtype=float), price)
+    lowest = np.fmin(np.fmin(price, end), _between(np.fmin, low, first, last))
+    highest = np.fmax(np.fmax(price, end), _between(np.fmax, high, first, last))
+    long = trades["yon"].to_numpy() == "uzun"
+    down, up = lowest / price - 1.0, highest / price - 1.0
+    return trades.assign(en_kotu=np.where(long, down, -up) + 0.0, en_iyi=np.where(long, up, -down) + 0.0)
+
+
+def _between(pick: np.ufunc, values: np.ndarray, first: np.ndarray, last: np.ndarray) -> np.ndarray:
+    """Her işlemin `first`…`last` günlerindeki (iki uç dahil) en küçük / en büyük değer; günü olmayan işlemde NaN."""
+    out = np.full(len(first), np.nan)
+    inside = first <= last
+    if inside.any():
+        edges = np.column_stack([first[inside], last[inside] + 1]).ravel()
+        out[inside] = pick.reduceat(np.append(values, np.nan), edges)[::2]
+    return out

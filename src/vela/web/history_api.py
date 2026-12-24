@@ -35,6 +35,7 @@ ORIGIN_PATTERN = r"^(\d{1,18}|atolye-\d{1,18}|arama-\d{1,18}\.\d{1,18})$"
 WORKSHOP_KINDS = ("atolye", "parametre")  # G-1190: araştırma tablolarından okunan satırlar
 # real_total_return (G-122): enflasyondan arındırılmış getiri; hesaplanamadıysa kayıtta None.
 METRIC_KEYS = ("total_return", "sharpe", "max_drawdown", "trades", "real_total_return")
+EXTRA_KEYS = ("sortino", "profit_factor")  # G-1420: sadece hesaplayan testin kaydına yazılır
 BENCHMARK_KEYS = ("total_return", "sharpe", "max_drawdown", "real_total_return")
 
 
@@ -54,8 +55,8 @@ def remember(results_db: str, *, kind: str, strategy: str, target: str, period: 
         return history.record_result(results_db, {
             "kind": kind, "strategy": strategy, "target": target, "period": period, "cost_bps": float(cost_bps),
             "assumptions": assumptions, "params": params,
-            "metrics": {key: metrics.get(key) for key in METRIC_KEYS},
-            "benchmark": {key: benchmark.get(key) for key in BENCHMARK_KEYS},
+            "metrics": {key: metrics.get(key) for key in (*METRIC_KEYS, *(key for key in EXTRA_KEYS if key in metrics))},
+            "benchmark": {key: benchmark.get(key) for key in (*BENCHMARK_KEYS, *(key for key in EXTRA_KEYS if key in benchmark))},
             "stats": history.daily_stats(equity, risk_free=risk_free) if equity is not None else None,
             "start": start, "end": end, "code": code, "origin": origin, "cross": cross, "detail": detail,
         })
