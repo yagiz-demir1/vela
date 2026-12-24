@@ -210,6 +210,14 @@ Gemini'ye verilecek işler bu başlığın altına `GOREV_SABLONU.md` biçiminde
 
 **Örnek girdi → çıktı:** `### Language` altında: "Open Settings → Language (in the default Turkish interface: Ayarlar → Dil) and choose Türkçe, English or Deutsch. The choice is saved in this browser and the page reloads. Turkish is the default." gibi 3–6 satır; `### Backtest` başlığından önce, `### Interface (web)` bölümünden sonra yer alır.
 
+## [x] G-1474 · FRED yerine resmî kaynaklar (24.12)
+
+**Hedef:** ABD enflasyonu BLS'ten, euro politika faizi ECB'den, ABD politika faizi New York Fed'den gelir; FRED'in şartları içeriği saklamayı yasaklıyor.
+
+**Bitme şartı (test):** `tests/test_macro_update.py`, `tests/test_rates_fetch.py` (FRED'e hiç gidilmez).
+
+**Kapsam dışı:** Ekonomik takvim (`calendar_fetch.py`) ABD TÜFE ve istihdam için hâlâ FRED'i okur: BLS'in takvim sayfası betiklere 403 veriyor.
+
 ## [x] G-1490…G-1494 · Kullanım denemesindeki dört önemli hata ve üç küçüğü (Yağız 24.12)
 
 **Hedef:** Sembol ya da zaman dilimi değişince grafik son mumda kalır (G-1490), çizimler haftalık ve aylıkta kendi tarihinde durur (G-1491), uzun sermaye eğrisi bütünüyle görünür (G-1492), kaynak boş dönünce Finansallar kartı silinmez (G-1493), mıknatıs yalnız muma yakın basışı çeker, B/T işaretleri fiyat bölmesinde kalır, uyarılar kendiliğinden kapanır (G-1494).
