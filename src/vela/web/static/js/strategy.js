@@ -21,7 +21,7 @@ import { strategyLabel } from './compare-table.js';
 import { $, element, card, statRow, confirmFirst, setBoxStatus, resultNote } from './dom.js';
 import { t, locale, languageChoice } from './i18n.js'; // G-160: grafik (tuval) seri adları sayfa çevirisine girmez
 import { setupAssumptions, getAssumptions, getBenchmark, getTax, assumptionsLabel } from './assumptions.js';
-import { setupRisk, getRisk, riskLabel, riskRow } from './risk.js';
+import { setupRisk, getRisk, riskLabel, riskRow, ordersRow } from './risk.js';
 import { formatMoment } from './clock.js';
 import { chartTheme, themedChart } from './theme.js';
 import { layerReport } from './layer-report.js';
@@ -315,6 +315,7 @@ function renderSummary(result, request) {
     ]));
   }
   if (result.risk) cards.append(riskRow(result.risk));
+  if (result.orders) cards.append(ordersRow(result.orders)); // G-1410
   summary.append(cards);
 }
 
@@ -528,32 +529,39 @@ const LAYER_SIDES = {
 const TRADE_COLUMNS = [
   ['#', (trade, number) => String(number)],
   ['Yön', (trade) => (trade.katman ? LAYER_SIDES[trade.katman][trade.yon] : trade.yon === 'kisa' ? 'Kısa' : 'Uzun')],
-  ['Giriş', (trade) => isoDay(trade.giris_tarihi)],
+  ['Giriş', (trade) => `${isoDay(trade.giris_tarihi)}${trade.giris_turu === 'limit' ? ' · limit' : ''}`],
   ['Giriş fiyatı', (trade) => price(trade.giris_fiyati)],
   ['Çıkış', (trade) => (trade.cikis_tarihi ? isoDay(trade.cikis_tarihi) : 'açık')],
   ['Çıkış fiyatı', (trade) => price(trade.cikis_fiyati)],
   ['Getiri', (trade) => percent(trade.getiri, true)],
   ['Gün', (trade) => whole(trade.gun)],
 ];
+// G-1410: gün içi emir varsa işlemin neden kapandığı (`engine/orders.py`).
+const EXIT_REASONS = {
+  sinyal: 'Sinyal', 'zarar kes': 'Zarar kes', 'kâr al': 'Kâr al', 'takip eden stop': 'Takip eden stop',
+  'gün sonu': 'Gün sonu', 'düşüş sınırı': 'Düşüş sınırı',
+};
+const REASON_COLUMN = ['Çıkış nedeni', (trade) => EXIT_REASONS[trade.neden] ?? '–'];
 
 function renderTrades(result) {
   const table = $('islem-tablosu');
+  const columns = result.orders ? [...TRADE_COLUMNS, REASON_COLUMN] : TRADE_COLUMNS;
   const head = element('thead');
   const headRow = element('tr');
-  for (const [label] of TRADE_COLUMNS) headRow.append(element('th', '', label));
+  for (const [label] of columns) headRow.append(element('th', '', label));
   head.append(headRow);
   const body = element('tbody');
   if (result.trades.length === 0) {
     const row = element('tr');
     const cell = element('td', 'soluk-not', 'Bu dönemde işlem yok.');
-    cell.colSpan = TRADE_COLUMNS.length;
+    cell.colSpan = columns.length;
     row.append(cell);
     body.append(row);
   }
   // En yeni işlem üstte (TradingView'deki gibi); numara açılış sırasıdır.
   result.trades.map((trade, index) => [trade, index + 1]).reverse().forEach(([trade, number]) => {
     const row = element('tr');
-    for (const [label, value] of TRADE_COLUMNS) {
+    for (const [label, value] of columns) {
       const cell = element('td', label === 'Getiri' ? tone(trade.getiri) : '', value(trade, number));
       row.append(cell);
     }

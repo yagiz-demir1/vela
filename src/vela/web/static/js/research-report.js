@@ -9,6 +9,7 @@ import { $, element } from './dom.js';
 import { BEST_TRADES_LABEL, bestTradesNote } from './best-trades.js';
 import { layerReport } from './layer-report.js';
 import { localCode } from './code-notes.js';
+import { ordersRow } from './risk.js';
 
 const BIG_CLASS = 'rapor-buyuk';
 const DIRECTIONS = { uzun: 'Uzun', kisa: 'Kısa' };
@@ -139,6 +140,7 @@ export function metricsSection(candidate, benchmarkName = 'Al-tut') {
   }
   const best = bestTradesNote(result.without_best, result.metrics.total_return, result.benchmark.total_return);
   return section('Özet ölçüler', table(headers, rows, 'rapor-olculer'),
+    ...(result.orders ? [ordersRow(result.orders)] : []), // G-1411: gün içi emirler
     ...(best ? [element('p', best.warning ? 'uyari-kutusu' : 'soluk-not', best.text)] : []));
 }
 

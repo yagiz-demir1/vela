@@ -6,7 +6,7 @@ import { fetchUniverses, postStrategyBatch } from './api.js';
 import { percent, decimal, tone, isoDay } from './format.js';
 import { $, element, card, statRow, setBoxStatus, fillUniverses, resultNote } from './dom.js';
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
-import { getRisk, riskLabel, riskRow } from './risk.js';
+import { getRisk, riskLabel, riskRow, ordersRow } from './risk.js';
 
 const UNIVERSE_KEY = 'vela.toplu.evren';
 const DEFAULT_UNIVERSE = 'BIST30';
@@ -57,6 +57,7 @@ function renderSummary(result, costBps) {
     ]));
   }
   if (result.risk) $('toplu-ozet').append(riskRow(result.risk)); // kurallarsız değerler portföy özetidir
+  if (result.orders) $('toplu-ozet').append(ordersRow(result.orders)); // bütün sembollerin toplamı (G-1412)
 }
 
 function renderNotes(result) {

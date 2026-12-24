@@ -280,7 +280,7 @@
               <input id="strateji-maliyet" class="kucuk-kontrol sayi" type="number" min="0" max="500" step="1" value="10" aria-label="İşlem maliyeti (baz puan)"> bps
             </label>
             <button type="button" id="varsayimlar" class="dugme" title="Test varsayımları: işlem zamanı, ödünç maliyeti, ölçüm para birimi, nakit faizi">Varsayımlar</button>
-            <button type="button" id="risk-ayarlari" class="dugme" title="Risk yönetimi: zarar kes, pozisyon boyutu (işlem başına risk, oynaklık hedefi), azami düşüş sınırı">🛡 Risk</button>
+            <button type="button" id="risk-ayarlari" class="dugme" title="Risk yönetimi: zarar kes, kâr al, limitli giriş, pozisyon boyutu (işlem başına risk, oynaklık hedefi), azami düşüş sınırı">🛡 Risk</button>
           </div>
         </div>
         <button type="button" id="strateji-kaydet" class="dugme" title="Kodu stratejinin adıyla kaydet">Kaydet</button>
@@ -548,6 +548,17 @@
           <li><code>konum(giris, cikis)</code> <span>giriş ve çıkış koşulunu katmanda kullanılacak 1/0 serisine çevirir.</span></li>
           <li><span>Opsiyon primi tahminidir: S&amp;P 500, NASDAQ-100 ve DAX'ta oynaklık endeksinden, öteki sembollerde kodda verdiğin oynaklıktan hesaplanır:</span> <code>oynaklik=g.hv(30)</code> <span>Bu, varlığın kendi oynaklığıdır; piyasanın eklediği primi program kendisi ekler, çarpan yazma.</span></li>
           <li><span>Teminat her gün kapanışta denetlenir; yetmezse pozisyon küçültülür ve raporda "teminat çağrısı" yazar. Sermaye biterse hesap 0'da kalır.</span></li>
+        </ul>
+      </details>
+      <details class="arastirma-zaman-notu" id="arastirma-emir-notu">
+        <summary>Gün içi emirler: zarar kes, kâr al, takip eden stop ve limitli giriş</summary>
+        <ul class="soluk-not">
+          <li><span>Giriş ve çıkıştan sonra emirleri de döndür; fiyat gün içinde seviyeye gelince gerçekleşir:</span> <code>return giris, cikis, emir(stop=5, kar_al=10)</code></li>
+          <li><code>emir(stop=5, kar_al=10, takip=8, limit=1, limit_gun=5)</code> <span>hepsi yüzde; istediğini yaz. stop ve kar_al giriş fiyatından, takip işlemdeki en iyi fiyattan ölçülür. limit: sinyal günü kapanışının bu kadar altından alınır, emir limit_gun işlem günü bekler.</span></li>
+          <li><span>Uzaklık her gün değişebilir. 2 ATR uzaklıkta stop:</span> <code>emir(stop=200 * g.atr(14) / f.close)</code></li>
+          <li><span>Sadece emirle çıkmak için çıkış yerine None yaz:</span> <code>return giris, None, emir(stop=5, kar_al=10)</code></li>
+          <li><span>Fiyat stopun ötesinde açılırsa açılış fiyatından çıkılır. Aynı gün hem stop hem kâr al görülürse stop önce sayılır; raporda kaç gün böyle olduğu yazar.</span></li>
+          <li><span>Emirle çıkıldıktan sonra giriş koşulu yeniden oluşana kadar beklenir.</span></li>
         </ul>
       </details>
       <textarea id="arastirma-kodu" class="kod-alani arastirma-kodu" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Kendi strateji kodun"></textarea>
@@ -1546,6 +1557,24 @@
       <label class="ayar-satiri genis">Zarar kes mesafesi
         <input id="risk-zarar-deger" type="number" min="0" step="0.5" placeholder="ör. 2">
       </label>
+      <label class="ayar-satiri genis">Zarar kesin zamanı
+        <select id="risk-zarar-zamani">
+          <option value="close">Günlük kapanışta</option>
+          <option value="intraday">Gün içinde, fiyat değince</option>
+        </select>
+      </label>
+      <label class="ayar-satiri genis">Kâr al (gün içinde, %)
+        <input id="risk-kar" type="number" min="0.1" max="1000" step="0.5" placeholder="boş: kapalı">
+      </label>
+      <label class="ayar-satiri genis">Takip eden stop (gün içinde, %)
+        <input id="risk-takip" type="number" min="0.1" max="99" step="0.5" placeholder="boş: kapalı">
+      </label>
+      <label class="ayar-satiri genis">Limitli giriş (sinyal kapanışından %)
+        <input id="risk-limit" type="number" min="0.1" max="50" step="0.1" placeholder="boş: hemen girilir">
+      </label>
+      <label class="ayar-satiri genis">Limitli emrin süresi (işlem günü)
+        <input id="risk-limit-gun" type="number" min="1" max="60" step="1" placeholder="boş: 5">
+      </label>
       <label class="ayar-satiri genis">İşlem başına risk (sermayenin %'si)
         <input id="risk-yuzde" type="number" min="0" max="100" step="0.25" placeholder="boş: tam pozisyon">
       </label>
@@ -1556,7 +1585,8 @@
         <input id="risk-dusus" type="number" min="0" max="99" step="1" placeholder="boş: sınır yok">
       </label>
     </fieldset>
-    <p class="pencere-not">Zarar kes: işleme girilen fiyattan bu kadar ters gidince çıkılır; strateji yeni sinyal verene kadar yeniden girilmez. Kontrol günlük kapanışla yapılır. İşlem başına risk: pozisyon, zarar keste kayıp sermayenin bu yüzdesi olacak şekilde küçültülür (ör. risk %1, zarar kes %4 → pozisyonun %25'i). Oynaklık hedefi: pozisyon, son 20 günün yıllık oynaklığına göre küçültülür (ör. hedef %15, hisse %30 → pozisyonun %50'si); boyut 10 puandan fazla değişince güncellenir. İkisi birlikte seçilirse küçük boyut kullanılır. Azami düşüş: sermaye zirvesinden bu kadar düşünce bütün işlemler durur. Toplu testte ve strateji karmasında zarar kes ve boyut her sembolde, düşüş sınırı portföyde uygulanır.</p>
+    <p class="pencere-not">Zarar kes: işleme girilen fiyattan bu kadar ters gidince çıkılır; strateji yeni sinyal verene kadar yeniden girilmez. Kontrol günlük kapanışla ya da seçersen gün içinde yapılır. İşlem başına risk: pozisyon, zarar keste kayıp sermayenin bu yüzdesi olacak şekilde küçültülür (ör. risk %1, zarar kes %4 → pozisyonun %25'i). Oynaklık hedefi: pozisyon, son 20 günün yıllık oynaklığına göre küçültülür (ör. hedef %15, hisse %30 → pozisyonun %50'si); boyut 10 puandan fazla değişince güncellenir. İkisi birlikte seçilirse küçük boyut kullanılır. Azami düşüş: sermaye zirvesinden bu kadar düşünce bütün işlemler durur. Toplu testte ve strateji karmasında zarar kes ve boyut her sembolde, düşüş sınırı portföyde uygulanır.</p>
+    <p class="pencere-not">Gün içi emirler günün en yüksek ve en düşük fiyatıyla ölçülür. Fiyat stopun ötesinde açılırsa açılış fiyatından çıkılır. Aynı gün hem stop hem kâr al seviyesi görülürse sıra bilinmez; stop önce çalıştı sayılır ve sonuçta kaç gün böyle olduğu yazar. Takip eden stop, işlemdeki en iyi fiyattan ölçülür. Limitli giriş, sinyal günü kapanışının bu kadar altına emir bırakır (açığa satışta üstüne); dolmazsa işlem yapılmaz. Bunlardan biri seçilince zarar kes de gün içinde çalışır. Strateji karmasında gün içi emirler kullanılamaz.</p>
     <p id="risk-hata" class="pencere-hata" role="alert"></p>
     <div class="pencere-dugmeleri">
       <button type="button" id="risk-temizle" class="dugme">Kuralları kaldır</button>
