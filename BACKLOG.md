@@ -210,6 +210,14 @@ Gemini'ye verilecek işler bu başlığın altına `GOREV_SABLONU.md` biçiminde
 
 **Örnek girdi → çıktı:** `### Language` altında: "Open Settings → Language (in the default Turkish interface: Ayarlar → Dil) and choose Türkçe, English or Deutsch. The choice is saved in this browser and the page reloads. Turkish is the default." gibi 3–6 satır; `### Backtest` başlığından önce, `### Interface (web)` bölümünden sonra yer alır.
 
+## [x] G-1471 · Kripto çiftleri (Yağız 24.12)
+
+**Hedef:** BTC, ETH, BNB, LTC ve XRP (USDT karşılığı) günlük ve 1/2/4 saatlik mumlarla grafikte ve strateji testinde açılır; ayrı "Kripto" listesindedir, varsayılan sekmelerde yoktur.
+
+**Bitme şartı (test):** `tests/test_kripto.py`, `tests/js/lists.test.mjs`.
+
+**Kapsam dışı:** Gece paketi (şart yasaklıyor), canlı fiyat, vadeli kripto ve fonlama gideri, araştırmada hazır kripto sepeti.
+
 ## [x] G-1470 · Her gün açık piyasada yıl 365 gün (Yağız 24.12)
 
 **Hedef:** Kripto gibi hafta sonu da işlem gören piyasada yıllık getiri, oynaklık, Sharpe ve Sortino doğru yıla bölünür; öteki piyasaların sonucu değişmez.

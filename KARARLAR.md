@@ -412,3 +412,12 @@ Yağız grafik ekranından kaldırılmasını istedi; aynı işi yapan başka ek
 - **Kural:** eğride takvim günü başına adım 0,95 ve üstüyse yıl 365. Hafta içi piyasada bu oran en çok 0,73'tür (60 günden kısa pencerede 0,82), orada 252 kalır. Arada kalan eğride (hisse geçmişine sonradan kripto katılmış portföy) yıldaki gerçek adım sayısı kullanılır.
 - **Neden sembolden değil:** kripto ile hissenin karıştığı portföyde eğri her gün ilerler, 365 orada da doğrudur; sembole bakan kural böyle portföyde yanlış olurdu ve her çağrıya ayrıca taşınması gerekirdi.
 - **Eski sonuçlar:** gerçek veride 1.449 sembolün ve hepsinin birleşik takviminin 5–5.000 günlük bütün denenen pencerelerinde sayı 252; hesap bit bit aynı.
+
+## 2026-12-24 · Kripto Binance arşivinden, her kurulumda ayrı indirilir (G-1471)
+
+- **Kaynak:** `data.binance.vision` (hesapsız, saatlik veri Ağustos 2017'den). Şartı kişisel teste izin verir, dağıtmayı yasaklar: veri pakete, sunucu kopyasına ya da depoya konmaz. Kraken ve Coinbase şartları betikle indirmeyi ya da yeniden dağıtımı kapattığı için seçilmedi.
+- **Çiftler:** BTC, ETH, BNB, LTC, XRP. Ölçüt sonradan yükselmiş olmak değil, dolar karşılığının Mayıs 2018'de Binance'te olması. Yine de hayatta kalanlardır; sonuç kriptonun geneline taşınamaz.
+- **Karşılaştırma (Yahoo, 28.11.2024'e kadar, 2.401–2.661 gün):** kapanış farkının ortancası %0,11–0,16; yıllık ortalama fark 2017'de %1,3–3,9, 2024'te %0,06–0,08. Dönem sonu getirileri %4 ve altında ayrışıyor. Eksik gün ve bozuk mum yok. En büyük fark 23.12.2017'de %9–12: borsalar o gün gerçekten farklı fiyattaydı ya da ikisinden biri hatalıydı, ayırt edilemedi.
+- **Para birimi:** fiyat USDT, listede USD yazar.
+- **Açılış fiyatı:** kapanmayan piyasada açılışın dünkü kapanışla aynı olması gerçektir. Kopya süzgeci kriptoda bunu saymaz; yoksa günlerin %35–61'inin açılışı atılıyordu.
+- **Maliyet:** 12 baz puan (Binance'in indirimsiz %0,1 komisyonu + 2 kayma). Açığa satışta fonlama ve ödünç gideri ölçülmez, genel ödünç varsayımı geçer.
