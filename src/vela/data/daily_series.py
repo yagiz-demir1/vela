@@ -40,13 +40,16 @@ OIL_BOUNDS = (-50.0, 500.0)  # WTI 20.04.2020'de −36,98 $ idi
 
 def _series(rows: list[tuple[str, str]], source: str) -> pd.Series:
     """(gün, değer) metinlerinden sıralı seri; sayı olmayan satırlar (tatil: boş, "ND") atlanır."""
-    frame = pd.DataFrame(rows, columns=["date", "value"])
-    frame["value"] = pd.to_numeric(frame["value"], errors="coerce")
-    frame = frame.dropna(subset=["value"])
-    if frame.empty:
+    known = []
+    for day, text in rows:
+        try:
+            known.append((day, float(text)))  # pd.to_numeric son haneyi kaydırabilir
+        except (TypeError, ValueError):
+            continue
+    if not known:
         raise ValueError(f"{source} çıktısında değer yok ya da biçimi beklenenden farklı")
-    values = pd.Series(frame["value"].to_numpy(dtype=float), index=pd.to_datetime(frame["date"], format="%Y-%m-%d"))
-    values = values.sort_index()
+    values = pd.Series([value for _, value in known], index=pd.to_datetime([day for day, _ in known], format="%Y-%m-%d"))
+    values = values[values.notna()].sort_index()
     if values.index.has_duplicates:
         raise ValueError(f"{source} çıktısında aynı gün iki kez var")
     return values
@@ -123,7 +126,7 @@ def load(name: str, macro_dir: str | os.PathLike | None = None) -> pd.Series:
 @lru_cache(maxsize=16)
 def _read(path: Path, version: tuple[int, int]) -> pd.Series:
     try:
-        frame = pd.read_csv(path)
+        frame = pd.read_csv(path, float_precision="round_trip")  # varsayılan okuma son haneyi kaydırabilir
         values = pd.Series(frame["value"].to_numpy(dtype=float), index=pd.to_datetime(frame["date"], format="%Y-%m-%d"))
     except (KeyError, ValueError) as exc:
         raise ValueError(f"{path.name} okunamadı: {exc}") from exc

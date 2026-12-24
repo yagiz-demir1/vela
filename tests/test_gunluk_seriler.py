@@ -81,6 +81,16 @@ def macro_dir(tmp_path, monkeypatch):
     return tmp_path
 
 
+def test_saved_values_are_read_back_exactly(tmp_path):
+    """Son hanesi kayan okuma, değişmeyen dosyayı her hafta "guncellendi" gösterir (öneri 679'da görüldü)."""
+    rows = [(f"{day:%Y-%m-%d}", f"{float(value)!r}") for day, value in
+            zip(pd.bdate_range("2004-09-06", periods=3000), np.random.default_rng(1).uniform(-1, 5, 3000))]
+    values = daily_series.parse_ecb("KEY,TIME_PERIOD,OBS_VALUE\n" + "".join(f"YC.SR_2Y,{d},{v}\n" for d, v in rows), "SR_2Y")
+    daily_series.save("getiri_eur_2", values, tmp_path)
+    assert [repr(v) for v in values.tolist()] == [v for _, v in rows]
+    assert daily_series.load("getiri_eur_2", tmp_path).tolist() == values.tolist()
+
+
 def test_value_is_known_the_next_day_and_never_stale(macro_dir):
     days = pd.DatetimeIndex(["2002-02-15", "2002-02-18", "2002-02-19", "2002-03-20", "2002-03-21", "2006-02-09", "2006-02-10"])
     values = external.on_bars("getiri:usd_30", days)
