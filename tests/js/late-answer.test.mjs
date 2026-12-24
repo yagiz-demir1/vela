@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { postStrategyBatch } from '../../src/vela/web/static/js/api.js';
 import { clockText, finalAnswer } from '../../src/vela/web/static/js/late-answer.js';
 
-const pending = () => new Response('{}', { status: 202, headers: { 'X-Vela-Bekleyen': 'k1' } });
-const ready = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'X-Vela-Hazir': 'k1' } });
+const pending = () => new Response('{}', { status: 202, headers: { 'X-Site-Bekleyen': 'k1' } });
+const ready = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'X-Site-Hazir': 'k1' } });
 
 /** Sırayla bu cevapları veren sahte sunucu; istenen adresleri döndürür. */
 async function withAnswers(answers, run) {

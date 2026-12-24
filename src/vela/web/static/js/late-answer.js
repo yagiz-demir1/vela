@@ -4,8 +4,8 @@
 
 import { $ } from './dom.js';
 
-const PENDING = 'X-Vela-Bekleyen';
-const READY = 'X-Vela-Hazir';
+const PENDING = 'X-Site-Bekleyen';
+const READY = 'X-Site-Hazir';
 const RETRY_MS = 2000;
 const POLL_MS = 40000; // sunucu 25 saniyede cevap verir; bundan uzun süren soru yolda kalmıştır
 const GIVE_UP_MS = 180000; // bu kadar süre sunucudan hiç haber yoksa vazgeçilir

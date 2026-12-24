@@ -19,7 +19,7 @@ from starlette.responses import JSONResponse, PlainTextResponse
 WAIT = 25.0  # saniye; Cloudflare'in sınırından ve bazı ağların 60 saniyesinden kısa
 KEEP = 600.0  # teslim edilen cevap bu kadar saklanır: yolda kaybolursa sayfa yeniden ister
 KEEP_UNSEEN = 12 * 3600.0  # hiç alınmamış cevap: sayfanın bilgisayarı uykuda olabilir
-PENDING, READY = "X-Vela-Bekleyen", "X-Vela-Hazir"
+PENDING, READY = "X-Site-Bekleyen", "X-Site-Hazir"
 PATH = "/api/bekleyen/"
 GONE = ("Bu işlemin sonucu artık sunucuda yok (program yeniden başlamış olabilir). Test bittiyse kaydı Sonuç geçmişi'ndedir; "
         "yoksa yeniden başlatın.")
