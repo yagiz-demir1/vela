@@ -11,6 +11,7 @@ from vela.metrics import annual_return, annual_volatility, equity_metrics, sharp
 from vela.metrics.regime import UP, regime_breakdown
 from vela.metrics.year import days_per_year
 from vela.validation.sharpe_test import sharpe_diff_test
+from vela.web.tax_settings import TaxSettings, after_costs
 
 
 def curve(index, seed=1):
@@ -96,3 +97,11 @@ def test_regime_and_layer_reports_use_the_same_year(days, year):
     result = run_layers(equity * 100, legs, 5, None)
     contribution = layer_report(result, legs)[0]["contribution"]
     assert contribution == pytest.approx(result.contributions[:, 0].sum() / ((len(days) - 1) / year))
+
+
+@pytest.mark.parametrize("days", [EVERY_DAY, WEEKDAYS])
+def test_after_tax_return_uses_the_same_year_as_the_main_result(days):
+    equity, held = curve(days), pd.Series(1.0, index=days)
+    result = after_costs(TaxSettings(tax_pct=1e-9), equity, held, equity, True)
+    assert result["annual_return"] == pytest.approx(annual_return(equity))
+    assert result["benchmark_annual_return"] == pytest.approx(annual_return(equity))

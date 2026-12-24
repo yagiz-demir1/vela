@@ -24,11 +24,11 @@ class TaxSettings(BaseModel):
         return self.tax_pct > 0 or self.fund_cost_pct > 0
 
 
-def _net(equity: pd.Series, positions: pd.Series, settings: TaxSettings, opens: bool, days: int) -> dict:
+def _net(equity: pd.Series, positions: pd.Series, settings: TaxSettings, opens: bool, days: pd.Index) -> dict:
     net = net_of_tax(equity, positions, tax_rate=settings.tax_pct / 100, taxable_share=1 - settings.exempt_pct / 100,
                      fund_rate=settings.fund_cost_pct / 100, opens=opens)
     start = float(equity.iloc[0])  # ana sonuç gibi ilk günün sermayesine göre
-    closing = pd.Series(start, index=range(days))  # yıllık getiri ana sonuçla aynı gün sayısıyla ölçülür
+    closing = pd.Series(start, index=days)  # yıllık getiri ana sonuçla aynı günlerle ölçülür (yıl 252 ya da 365: G-1470)
     closing.iloc[-1] = net["final"]
     return {"total_return": net["final"] / start - 1, "annual_return": annual_return(closing), "tax": net["tax"] / start}
 
@@ -41,9 +41,9 @@ def after_costs(settings: TaxSettings, equity: pd.Series, positions: pd.Series, 
     endeks), değilse nakittir (mevduat: faiz tam vergilenir)."""
     if not settings.active:
         return None
-    own = _net(equity, positions, settings, opens, len(benchmark))
+    own = _net(equity, positions, settings, opens, benchmark.index)
     held = pd.Series(1.0 if benchmark_invested else 0.0, index=benchmark.index)
-    other = _net(benchmark, held, settings, False, len(benchmark))
+    other = _net(benchmark, held, settings, False, benchmark.index)
     return {"settings": settings.model_dump(), **{key: finite_or_none(value) for key, value in own.items()},
             "benchmark_total_return": finite_or_none(other["total_return"]),
             "benchmark_annual_return": finite_or_none(other["annual_return"])}
