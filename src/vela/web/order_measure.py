@@ -123,7 +123,7 @@ def order_notes(summary: dict, used: set[str], returns: tuple[float, float] | No
     if bad_opens > 0.01:
         notes.append(f"Açılış fiyatı günlerin yüzde {100 * bad_opens:.0f} kadarında eksik ya da kopya"
                      + (" (en kötü sembolde)" if symbols > 1 else "")
-                     + "; o günlerde boşluk görülemez, stop daha kötü olan fiyattan (seviye ya da kapanış) doldu sayıldı.")
+                     + "; o günlerde boşluk görülemez, stop daha kötü olan fiyattan (seviye ya da kapanış) doldu sayıldı; kayıp böyle bir stopta ortalama yarım puan fazla görünür.")
     return notes
 
 

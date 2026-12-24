@@ -7490,3 +7490,14 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 - G-1374 `tests/test_formula.py`, `tests/js/lists.test.mjs`: "2–2 argüman" yerine "2 argüman"; büyük-küçük harfi farklı liste adı yeni ad sayılmaz.
 
 **Kapsam dışı:** Finansallar karşılaştırma kutusunun rengi (G-1360…G-1364), hazır kodların açıklamaları (G-1359), takvim verisi, sonuç geçmişi tablosunun genişliği.
+
+## [x] G-1410…G-1412: Gün içinde gerçekleşen stop, kâr al ve limit emir (Yağız 24.12)
+
+**Hedef:** Zarar kes, kâr al, takip eden stop ve limitli giriş gün içindeki fiyatla ölçülür; strateji kodunda `emir(...)` ile ve Risk penceresinde.
+
+**Bitme şartı (test):**
+- G-1410 `tests/test_orders.py`: dolum fiyatları (seviye, boşluk, aynı gün iki seviye, limit, takip eden stop, tavan/taban, güvenilmez açılış) elle hesaplanan değerlere eşit; emir hiç çalışmazsa sonuç eski motorla aynı.
+- G-1411 `tests/test_orders_api.py`, `tests/test_own_code_examples.py`: `emir(...)` tek testte, atölyede, parametre aramada ve finalde aynı sonucu verir; kâğıt takip, alarm ve strateji karması nedenini söyleyerek reddeder.
+- G-1412 `tests/test_orders_api.py`, `tests/tarayici/test_risk_paneli.py`, `tests/test_ceviri.py`: Risk penceresindeki seçim koddaki emirle aynı sonucu verir; toplu ve çapraz testte çalışır; emir seçilmeyen test değişmez.
+
+**Kapsam dışı:** Strateji karmasında emirler, saatlik veri, hazır kalıplar ve yapay zeka adayları, iki kademeli çıkış.
