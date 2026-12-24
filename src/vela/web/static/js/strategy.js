@@ -19,7 +19,7 @@ import { setupFactorTab } from './strategy-factor.js';
 import { isMissing, percent, decimal, tone, isoDay } from './format.js';
 import { strategyLabel } from './compare-table.js';
 import { $, element, card, statRow, confirmFirst, setBoxStatus, resultNote } from './dom.js';
-import { t, locale } from './i18n.js'; // G-160: grafik (tuval) seri adları sayfa çevirisine girmez
+import { t, locale, languageChoice } from './i18n.js'; // G-160: grafik (tuval) seri adları sayfa çevirisine girmez
 import { setupAssumptions, getAssumptions, getBenchmark, getTax, assumptionsLabel } from './assumptions.js';
 import { setupRisk, getRisk, riskLabel, riskRow } from './risk.js';
 import { formatMoment } from './clock.js';
@@ -33,7 +33,9 @@ const STRATEGY_COLOR = '#2962ff';
 const BENCHMARK_COLOR = '#8f8f8f';
 const PERIOD_NAMES = { gelistirme: 'Geliştirme', final: 'Final' };
 
-export const EXAMPLE_CODE = `# Örnek: hızlı ortalama yavaş ortalamanın üstüne çıkınca al, altına inince sat.
+// G-1358: ilk açılışta editörde görünen örnek; yorumları sayfanın dilinde, kod her dilde aynı.
+const EXAMPLE_NOTES = {
+  tr: `# Örnek: hızlı ortalama yavaş ortalamanın üstüne çıkınca al, altına inince sat.
 # f: fiyatlar (f.close, f.open, f.high, f.low, f.volume; f.raw_close: düzeltilmemiş kapanış, seviye kuralları için)
 # g: göstergeler (g.sma(20), g.ema(50) …)
 # Haftalık/aylık: g.haftalik.sma(20), f.aylik.close … (en son biten haftanın/ayın değeri)
@@ -41,7 +43,27 @@ export const EXAMPLE_CODE = `# Örnek: hızlı ortalama yavaş ortalamanın üst
 # p: parametreler (aşağıdaki sözlükten: p.hizli, p.yavas)
 # Fonksiyon (giriş, çıkış) döndürür: ikisi de her gün için True ya da False.
 
-@strateji(ad="Ortalama kesişimi", parametreler={"hizli": 20, "yavas": 50})
+`,
+  en: `# Example: buy when the fast average crosses above the slow one, sell when it drops below.
+# f: prices (f.close, f.open, f.high, f.low, f.volume; f.raw_close: unadjusted close, for price-level rules)
+# g: indicators (g.sma(20), g.ema(50) …)
+# Weekly/monthly: g.haftalik.sma(20), f.aylik.close … (value of the last finished week/month)
+#   The value is written to every day: .shift(5) goes back 5 days, not 5 weeks; for a weekly average write g.haftalik.sma(20).
+# p: parameters (from the dictionary below: p.hizli = fast, p.yavas = slow)
+# The function returns (entry, exit): both are True or False for every day.
+
+`,
+  de: `# Beispiel: kaufen, wenn der schnelle Durchschnitt den langsamen nach oben kreuzt, verkaufen, wenn er darunter fällt.
+# f: Kurse (f.close, f.open, f.high, f.low, f.volume; f.raw_close: unbereinigter Schlusskurs, für Regeln mit Kursmarken)
+# g: Indikatoren (g.sma(20), g.ema(50) …)
+# Wöchentlich/monatlich: g.haftalik.sma(20), f.aylik.close … (Wert der letzten abgeschlossenen Woche/des Monats)
+#   Der Wert steht an jedem Tag: .shift(5) geht 5 Tage zurück, nicht 5 Wochen; für einen Wochenschnitt g.haftalik.sma(20).
+# p: Parameter (aus dem Wörterbuch unten: p.hizli = schnell, p.yavas = langsam)
+# Die Funktion gibt (Einstieg, Ausstieg) zurück: beide sind für jeden Tag True oder False.
+
+`,
+};
+export const EXAMPLE_CODE = `${EXAMPLE_NOTES[languageChoice()]}@strateji(ad="Ortalama kesişimi", parametreler={"hizli": 20, "yavas": 50})
 def kesisim(f, g, p):
     hizli = g.sma(p.hizli)
     yavas = g.sma(p.yavas)

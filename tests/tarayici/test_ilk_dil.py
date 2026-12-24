@@ -54,3 +54,9 @@ def test_ready_strategy_names_are_shown_in_english_even_in_data_cells(brand_new)
     brand_new.page.wait_for_function("document.querySelector('#dil-denemesi span').textContent !== 'RSI dönüşü'")
     shown = brand_new.page.eval_on_selector_all("#dil-denemesi span", "els => els.map(e => e.textContent)")
     assert shown == ["RSI reversal", "Bollinger breakout (n=20)", "Akçansa (delisted)", "Benim Kaydet"]
+
+
+def test_first_screen_example_code_has_english_comments(brand_new):
+    open_with(brand_new, None)
+    code = brand_new.page.input_value("#strateji-kodu")
+    assert code.startswith("# Example:") and '@strateji(ad="Ortalama kesişimi"' in code
