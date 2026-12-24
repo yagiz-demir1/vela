@@ -35,7 +35,8 @@ export function card(label, value, className = '') {
   return node;
 }
 
-/** Grafiğin altındaki durum satırı (#durum). Hata olmayan mesaj 4 saniye sonra kendiliğinden silinir.
+/** Grafiğin altındaki durum satırı (#durum). Mesaj 4 saniye, hata 8 saniye sonra kendiliğinden silinir;
+ *  `retry` ya da `keep` verilmişse kalır (G-1494).
  *  `retry` verilirse mesajın altında "Yeniden dene" düğmesi çıkar (G-909). */
 export function setStatus(text, isError = false, retry = null, keep = false) {
   const box = $('durum');
@@ -52,7 +53,17 @@ export function setStatus(text, isError = false, retry = null, keep = false) {
   // G-160: İngilizcede metin çevrildiği için yazı değil sıra numarası karşılaştırılır.
   const turn = String(Number(box.dataset.sira || 0) + 1);
   box.dataset.sira = turn;
-  if (text && !isError && !keep) setTimeout(() => { if (box.dataset.sira === turn) box.textContent = ''; }, 4000);
+  if (text && !retry && !keep) setTimeout(() => { if (box.dataset.sira === turn) box.textContent = ''; }, isError ? 8000 : 4000);
+}
+
+/** Fiyat bölmesinin yüksekliği değişince (alt bölme eklenince, ayraç sürüklenince) `callback` çağrılır (G-1494). */
+export function onPricePaneResize(chart, callback) {
+  const observer = new ResizeObserver(callback);
+  const attach = () => { // bölmenin öğesi grafiğin ilk çiziminden sonra oluşur
+    const pane = chart.panes()[0]?.getHTMLElement();
+    if (pane) observer.observe(pane); else requestAnimationFrame(attach);
+  };
+  attach();
 }
 
 /** Grafik verisi beklenirken: aynı satır, başında dönen simge (G-1180). */

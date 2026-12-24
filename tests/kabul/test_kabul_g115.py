@@ -95,18 +95,3 @@ def test_save_series_roundtrip_and_validation(folder):
     pd.testing.assert_frame_equal(macro.load_series("cpi_us"), frame)  # hatalı kayıt eski dosyayı bozmaz
     with pytest.raises(ValueError, match="ad"):
         macro.save_series("Kötü Ad!", frame)
-
-
-def test_parse_fred_csv_skips_missing_values_and_adds_publication_lag():
-    text = "observation_date,CPIAUCSL\n2024-01-01,308.417\n2024-02-01,.\n2024-03-01,312.332\n"
-    frame = macro.parse_fred_csv(text, lag_days=45)
-    assert frame["period"].tolist() == list(pd.to_datetime(["2024-01-01", "2024-03-01"]))
-    assert frame["value"].tolist() == [308.417, 312.332]
-    assert frame["published"].tolist() == list(pd.to_datetime(["2024-02-15", "2024-04-15"]))  # dönem + 45 gün
-    assert list(frame.columns) == ["period", "value", "published"]
-    with pytest.raises(ValueError, match="FRED"):
-        macro.parse_fred_csv("<html>hata</html>", lag_days=45)
-    with pytest.raises(ValueError, match="lag_days"):
-        macro.parse_fred_csv(text, lag_days=-1)
-
-

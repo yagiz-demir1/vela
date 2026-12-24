@@ -13,7 +13,7 @@ import { t } from './i18n.js'; // G-160: grafik (tuval) seri adları
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
 import { getRisk, riskLabel, ordersRow } from './risk.js';
 import { profitFactorText } from './trade-measures.js';
-import { chartTheme, themedChart } from './theme.js';
+import { chartTheme, fitCurve, themedChart } from './theme.js';
 import { bindPageButton, showPage } from './pages.js';
 
 const ROWS_KEY = 'vela.portfoy.kollar';
@@ -288,7 +288,7 @@ function renderChart(result) {
     .setData(result.curves.benchmark);
   state.chart.addSeries(LineSeries, { color: PORTFOLIO_COLOR, lineWidth: 2, title: t('Karma') })
     .setData(result.curves.portfolio);
-  state.chart.timeScale().fitContent();
+  fitCurve(state.chart);
 }
 
 function costBps() { // boş ya da geçersiz kutu 0 maliyet sayılmaz: paneldeki gibi 10

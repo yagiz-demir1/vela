@@ -251,3 +251,14 @@ test('hitTest: Fibonacci türleri çizgilerinden, hacim profili alanından tutul
   assert.deepStrictEqual(hitTest(empty, 51, 51, 6), { id: 'e', part: 0 });
   assert.strictEqual(hitTest(empty, 150, 150, 6), null);
 });
+
+// --- G-1491 --------------------------------------------------------------------------------------
+import { logicalToX } from '../../src/vela/web/static/js/drawing-geometry.js';
+
+test('logicalToX: kesirli sıra iki mumun arasına düşer (kütüphane kesirli sayıda 0 döndürür)', () => {
+  const scale = { logicalToCoordinate: (index) => (Number.isInteger(index) ? 100 + index * 8 : 0) };
+  assert.strictEqual(logicalToX(scale, 5), 140);
+  assert.strictEqual(logicalToX(scale, 5.25), 142);
+  assert.strictEqual(logicalToX(scale, -1.5), 88);
+  assert.strictEqual(logicalToX({ logicalToCoordinate: () => null }, 5.5), null);
+});

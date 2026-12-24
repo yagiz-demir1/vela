@@ -209,6 +209,16 @@ function drawIndicator(ind, paneIndex) {
 
 let updateRun = 0; // yeni bir çizim başlayınca eskisi, beklediği cevap gelse de çizmez (ör. veri inerken gizlenen gösterge)
 
+/** Eski mumların göstergelerini grafikten kaldırır; verileri yeni mumlarla yeniden istenir (G-1490). */
+export function clearIndicators() {
+  updateRun += 1; // süren çizim eski mumlara aittir
+  for (const ind of state.indicators) {
+    ind.series.forEach((s) => { try { chart.removeSeries(s); } catch (e) {} });
+    ind.series = [];
+    ind.data = null;
+  }
+}
+
 export async function updateIndicators() {
   const run = ++updateRun;
   const { layout, totalPanes } = paneLayout(state.indicators);
@@ -223,8 +233,7 @@ export async function updateIndicators() {
     const paneIndex = layout.get(ind.id) || 0;
 
     try {
-      if (!ind.data || ind.symbol !== state.symbol || ind.timeframe !== state.timeframe
-          || ind.currency !== state.currency) {
+      if (!ind.data) { // sembol, zaman dilimi ya da para birimi değişince clearIndicators boşaltır
         const result = await fetchIndicatorData(ind.name, state.symbol, state.timeframe, ind.params, ind.source,
           state.currency, ind.priceSource);
         if (run !== updateRun) return;
@@ -232,9 +241,6 @@ export async function updateIndicators() {
         if (Array.isArray(result.outputs)) ind.def.outputs = result.outputs;
         if (result.note) setStatus(`${ind.def.title}: ${result.note}`); // G-1500: geçmiş üyeler bilinmiyor
         ind.data = alignToBars(result.series, state.bars.map((bar) => bar.time));
-        ind.symbol = state.symbol;
-        ind.timeframe = state.timeframe;
-        ind.currency = state.currency;
       }
 
       drawIndicator(ind, paneIndex);

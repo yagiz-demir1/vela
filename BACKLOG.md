@@ -218,6 +218,22 @@ Gemini'ye verilecek işler bu başlığın altına `GOREV_SABLONU.md` biçiminde
 
 **Kapsam dışı:** NASDAQ-100, FTSE 100 ve Nikkei 225'in geçmiş üyeleri; bugünün genişliğini gün içinde hesaplamak; VWAP'ı bilanço gününden kendiliğinden başlatmak (BIST'te gerçek açıklanma günü elimizde yok).
 
+## [x] G-1474 · FRED yerine resmî kaynaklar (24.12)
+
+**Hedef:** ABD enflasyonu BLS'ten, euro politika faizi ECB'den, ABD politika faizi New York Fed'den gelir; FRED'in şartları içeriği saklamayı yasaklıyor.
+
+**Bitme şartı (test):** `tests/test_macro_update.py`, `tests/test_rates_fetch.py` (FRED'e hiç gidilmez).
+
+**Kapsam dışı:** Ekonomik takvim (`calendar_fetch.py`) ABD TÜFE ve istihdam için hâlâ FRED'i okur: BLS'in takvim sayfası betiklere 403 veriyor.
+
+## [x] G-1490…G-1494 · Kullanım denemesindeki dört önemli hata ve üç küçüğü (Yağız 24.12)
+
+**Hedef:** Sembol ya da zaman dilimi değişince grafik son mumda kalır (G-1490), çizimler haftalık ve aylıkta kendi tarihinde durur (G-1491), uzun sermaye eğrisi bütünüyle görünür (G-1492), kaynak boş dönünce Finansallar kartı silinmez (G-1493), mıknatıs yalnız muma yakın basışı çeker, B/T işaretleri fiyat bölmesinde kalır, uyarılar kendiliğinden kapanır (G-1494).
+
+**Bitme şartı (test):** `tests/tarayici/test_kullanim_bulgulari.py`, `tests/test_fundamentals.py`, `tests/js/drawings.test.mjs`.
+
+**Kapsam dışı:** Dar ekran ve telefon görünümü (G-1480…1489), denemedeki öteki küçük bulgular (sonraki öneri).
+
 ## [x] G-1473 · Tahvil getirileri ve petrol (Yağız 24.12)
 
 **Hedef:** ABD ve Euro bölgesi 2, 10, 30 yıllık tahvil getirisi ile WTI ve Brent spot fiyatı grafikte, formülde ve strateji kodunda gösterge olarak kullanılır (`getiri_eur_10()`, `petrol_brent()`).
