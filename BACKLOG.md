@@ -285,3 +285,11 @@ Gemini'ye verilecek işler bu başlığın altına `GOREV_SABLONU.md` biçiminde
 **Bitme şartı (test):** `tests/test_varsayilan_dil.py`, `tests/tarayici/test_ilk_dil.py`
 
 **Kapsam dışı:** Giriş kapısı sayfası (#655), velmast.com, hazır kodların içindeki Türkçe yorumlar.
+
+## [x] G-1359: Hazır kodların yorumları sayfanın dilinde
+
+**Hedef:** İngilizce ve Almanca arayüzde hazır kodların yorum satırları o dilde görünür.
+
+**Bitme şartı (test):** `tests/test_kod_yorumlari.py`
+
+**Kapsam dışı:** Kod içindeki adlar ve değişkenler, kayıtlı kodlar.
