@@ -210,6 +210,13 @@ Gemini'ye verilecek işler bu başlığın altına `GOREV_SABLONU.md` biçiminde
 
 **Örnek girdi → çıktı:** `### Language` altında: "Open Settings → Language (in the default Turkish interface: Ayarlar → Dil) and choose Türkçe, English or Deutsch. The choice is saved in this browser and the page reloads. Turkish is the default." gibi 3–6 satır; `### Backtest` başlığından önce, `### Interface (web)` bölümünden sonra yer alır.
 
+## [x] G-1345 · Sitede uzun süren test yarıda kesilmesin (Yağız 24.12)
+
+**Amaç:** Sitenin önündeki Cloudflare 125 saniyede cevap gelmeyen isteği keser. 25 saniyede bitmeyen iş kutuda arka planda sürer; sayfa geçen süreyi gösterir ve sonucu sonradan alır. Masaüstü değişmez.
+**Bitme şartı:** `tests/test_gec_cevap.py`, `tests/js/late-answer.test.mjs`, `tests/tarayici/test_uzun_is.py`.
+**Dokunulacak dosyalar:** `src/vela/web/late_answer.py`, `src/vela/site_mode.py`, `web/static/` (index.html, app.css, js/late-answer.js, js/api.js, i18n), `bulut/site/KURULUM.md`, testler.
+**Kapsam dışı:** yüzde olarak ilerleme, işi iptal etme, sayfa kapatılınca sonucu geri getirme (test kaydı Sonuç geçmişi'ne yine yazılır).
+
 ## [x] G-1300 · Site kipi: program bir alan adının arkasında, kişinin kutusunda çalışsın (Yağız 23.12)
 
 **Amaç:** `VELA_WEB_ADRESI` verilince program sitenin adresinden gelen isteği kabul eder, masaüstü işlerini kapatır, veri paketini yalnız okur, arama motorlarına kapalıdır. Ayar yokken davranış değişmez.

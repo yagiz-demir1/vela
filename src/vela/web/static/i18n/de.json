@@ -3953,7 +3953,10 @@
     "Strateji zaten kazandırmamış: bu sınav anlamlı değil.": "Die Strategie hat ohnehin keinen Gewinn gemacht: Diese Prüfung ist nicht aussagekräftig.",
     "karşılaştırma seçimi": "Vergleichsauswahl",
     "vergi ve fon gideri": "Steuer und Fondskosten",
-    "final sınırı": "Finalgrenze"
+    "final sınırı": "Finalgrenze",
+    "Uzun işlem sürüyor": "Langer Vorgang läuft",
+    "Uzun süren işlem sunucuda sürüyor; bitince sonucu bu sayfada görünür": "Eine lange Berechnung läuft auf dem Server; das Ergebnis erscheint auf dieser Seite, sobald sie fertig ist",
+    "Bu işlemin sonucu artık sunucuda yok (program yeniden başlamış olabilir). Test bittiyse kaydı Sonuç geçmişi'ndedir; yoksa yeniden başlatın.": "Das Ergebnis dieser Berechnung ist nicht mehr auf dem Server (das Programm wurde möglicherweise neu gestartet). Wenn der Test fertig wurde, steht er im Ergebnisverlauf; sonst bitte neu starten."
   },
   "scoped": {
     "#ayarlar-tema": {

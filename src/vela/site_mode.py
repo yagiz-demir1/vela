@@ -9,6 +9,7 @@ Ayar varken:
 - Veri paketi sadece okunur; onu sunucu indirir (`data/pack_sync.py`).
 - Sayfa kipi `<html data-kip="web">`den öğrenir, tarayıcı saklamasının kime ait olduğunu `box_id`den (`js/kalici.js`).
 - Her cevap arama motorlarına kapalıdır.
+- Uzun süren isteğin cevabı sonradan verilir (`web/late_answer.py`).
 
 Ayar her soruda yeniden okunur; yanlış yazılmışsa program açılmaz (masaüstü kipine düşmez).
 """
@@ -26,6 +27,7 @@ from starlette.datastructures import MutableHeaders
 from starlette.responses import JSONResponse, PlainTextResponse
 
 from vela.data.atomic import atomic_write_text
+from vela.web.late_answer import LateAnswer
 
 SETTING = "VELA_WEB_ADRESI"
 LOCAL_HOSTS = ("127.0.0.1", "localhost")  # sunucuya koymadan denemek için http ile de olur
@@ -132,4 +134,5 @@ def install(app) -> None:
     """Site kipi açıksa ara katmanı ekler. Ayar yanlış yazılmışsa ValueError: program açılmaz."""
     if address() is not None:
         box_id()  # açılışta yazılır: iki istek aynı anda oluşturmasın
+        app.add_middleware(LateAnswer)  # G-1345: uzun iş tünelin süre sınırına takılmaz
         app.add_middleware(SiteMiddleware)
