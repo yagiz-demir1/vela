@@ -84,6 +84,11 @@ body {
   font: 13px/1.4 Inter, system-ui, sans-serif;
 }
 button { font: inherit; }
+/* G-1360: kendi stili olmayan düğme ve kutu da temayı kullanır (tarayıcının gri varsayılanı kalmaz). `:where` ağırlık
+   eklemez: sınıfların kuralları bunu ezer. */
+:where(button, input:not([type="checkbox"], [type="radio"], [type="color"], [type="range"], [type="file"]), select, textarea) {
+  color: var(--yazi); background: var(--kontrol); border: 1px solid var(--kenar); border-radius: 6px;
+}
 a { color: var(--baglanti); }
 a:hover { color: var(--parlak); }
 
@@ -208,6 +213,7 @@ a:hover { color: var(--parlak); }
 /* G-204: benzer şirketlerle karşılaştırma */
 .finansal-karsilastirma { margin-bottom: 28px; padding: 14px 16px; border: 1px solid var(--kenar); border-radius: 8px; }
 .finansal-karsilastirma[hidden] { display: none; }
+.karsilastirma-kontroller input { padding: 5px 10px; font: inherit; }
 .finansal-karsilastirma header { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
 .karsilastirma-kontroller { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
 .karsilastirma-kontroller input { width: 180px; }
@@ -1146,7 +1152,9 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .ayar-guncelleme { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-bottom: 10px; }
 .ayar-guncelleme .soluk-not { margin: 0; max-width: 360px; }
 /* G-880: veri anahtarı kutusu */
-.anahtar-kutusu { width: 100%; max-width: 360px; box-sizing: border-box; font-family: monospace; }
+.anahtar-kutusu { width: 100%; max-width: 360px; box-sizing: border-box; padding: 6px 10px; font-family: monospace; }
+#hesap-sil-sifre { font-family: inherit; }
+#basliklar-ara, #haber-arsivi-ara { padding: 5px 10px; font: inherit; }
 #ayarlar-paket-uyari { margin: 0 0 8px; max-width: 380px; }
 
 /* Ayarlar penceresi satır satır (10.12): satır → bölüm, "‹" ile listeye dönüş. */
