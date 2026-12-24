@@ -31,6 +31,8 @@ SOURCE = {
     "GB": bis([("1999-01-04", "6.25"), ("1999-01-07", "6"), ("1999-01-08", "NaN"), ("2026-11-05", "3.75"),
                ("2026-12-04", "3.75")]),  # G-426
     "JP": bis([("1999-01-04", "0.25"), ("2016-02-16", "-0.1"), ("2024-03-21", "0.1"), ("2026-12-04", "0.75")]),
+    **{area: bis([("1999-01-04", "3"), ("2026-12-04", "2")])
+       for area in ("CH", "HK", "KR", "IN", "CN", "CA", "AU", "BR")},  # G-1512
 }
 
 
@@ -69,7 +71,7 @@ def test_only_new_decisions_are_appended_and_old_lines_keep_their_text(folder):
     bis_url = next(url for url in seen if "stats.bis.org" in url)
     assert "startPeriod=2025-10-23" in bis_url  # son dosya tarihinden bir yıl önce: son günün değeri de gelir
     again = rates_fetch.update_rates(fake_fetch(), folder, today=TODAY)
-    assert [entry["status"] for entry in again] == ["ayni"] * 5  # EUR, USD, TRY ve (G-426) GBP, JPY
+    assert [entry["status"] for entry in again] == ["ayni"] * len(rates_fetch.SOURCES)
 
 
 def test_a_source_that_disagrees_on_the_last_file_day_is_reported(folder):

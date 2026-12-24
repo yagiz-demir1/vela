@@ -430,3 +430,14 @@ Yağız grafik ekranından kaldırılmasını istedi; aynı işi yapan başka ek
 - **Günlük değerli göstergeler (faiz, makro, endeks, sektör) reddedilir:** günün değeri günün ilk saatinde bilinmez, geleceğe bakma denetimi de bunu göremez.
 - **Saklanan dönem kapalı:** 29.11.2024 sonrası saatlikte hiç açılmaz, final başlangıcı ileri alınamaz.
 - **Doğrulama:** günde bir karar veren strateji sahte veride (uzun, kısa, faizli, ödünçlü) ve gerçek BTC ile XRP verisinde günlük motorla aynı sermaye eğrisini verdi.
+
+## 2026-12-24 · Yeni endeksler sepete ve ilişki tablosuna girmez (G-1510…G-1512)
+
+- **Kapsam:** Yahoo'daki 19 endeks, hepsi 2000'den (SDAX 2013, STOXX 600 2004, Nifty 2007). Hisse listeleri yok, hisse seçme testi yapılamaz. Yahoo'nun dağıtım yasağı bunlarda da geçerli.
+- **Ölçüm (24.12, Yahoo):** çift gün ve uzun boşluk yok. Eksik günlerin çoğu yerel tatil; Nifty ve Sensex'te 2008–2025 arasında tek tek birkaç işlem günü gerçekten eksik. Büyük sıçramalardan 2026'dakiler o ülkenin ABD'de işlem gören fonuyla aynı yönde (SOX, Kore, Brezilya).
+- **Açılış fiyatı:** FTSE MIB'de Temmuz 2003'e kadar yalnız kapanış var. SOX'ta 2004'e, IBEX'te 2001'e kadar ve ASX 200'de çoğu yıl açılış dünkü kapanışın kopyası; bilinen kopya süzgeci o çeyreklerde açılışla işlemi durdurur.
+- **"Endeksler" sepeti 12 endeks kalır:** eski denemelerle karşılaştırılabilsin; yenilerin çoğu eskilerin benzeri (NASDAQ Composite, STOXX 600, Sensex). Yeniler elle seçilir. İlişki istatistiğinin tablosuna da girmezler: her seri deneme sayısını artırır.
+- **Kurlar:** HKD 2003, BRL 2006, TWD Ağustos 2016'dan önce kullanılmaz (aylarca boşluk; TWD günaşırı %3–4 oynuyor, iki gün 30 yerine 1,80 ve 3,67). Çevrilen test o gün başlar ve yazar. KRW 2013'e kadar yılda birkaç gün %3 dolayında sapar; düzeltilmedi.
+- **Politika faizi:** CHF, HKD, KRW, INR, CNY, CAD, AUD, BRL BIS'ten. Tayvan için kaynak eklenmedi. Dosyası olmayan parada nakit faizi 0 sayılır ve sonuçta yazar.
+- **Performans endeksleri:** SDAX, TecDAX ve Bovespa temettüyü içerir, ötekiler içermez.
+- **Yan etki:** tablosunu bu paralarla açıklayan şirketlerin (ör. yuan) finansal oranları artık kurla çevrilip gösterilir, önce boştu.

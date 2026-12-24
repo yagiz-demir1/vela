@@ -20,7 +20,11 @@ import pandas as pd
 
 # 1 birim paranın USD değeri: (kur sembolü, ters mi). USD/TRY ters çevrilir (1 TL = 1 / kur dolar).
 FX_SYMBOLS = {"TRY": ("USDTRY=X", True), "EUR": ("EURUSD=X", False), "GBP": ("GBPUSD=X", False),
-              "JPY": ("JPY=X", True)}
+              "JPY": ("JPY=X", True),  # JPY=X: USD/JPY
+              "CHF": ("USDCHF=X", True), "CAD": ("USDCAD=X", True), "CNY": ("USDCNY=X", True),  # G-894
+              # G-1510: yeni ülke endekslerinin paraları (ilk güvenilir gün: `data.history.RELIABLE_STARTS`)
+              "AUD": ("AUDUSD=X", False), "HKD": ("HKD=X", True), "KRW": ("KRW=X", True), "TWD": ("TWD=X", True),
+              "INR": ("INR=X", True), "BRL": ("BRL=X", True)}
 CHART_CURRENCIES = ("TRY", "USD", "EUR")
 # Kur bu kadar takvim gününden eskiyse "eksik" sayılır (hafta sonu ve kısa tatiller sayılmaz).
 STALE_DAYS = 4

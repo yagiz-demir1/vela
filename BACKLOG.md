@@ -210,6 +210,12 @@ Gemini'ye verilecek işler bu başlığın altına `GOREV_SABLONU.md` biçiminde
 
 **Örnek girdi → çıktı:** `### Language` altında: "Open Settings → Language (in the default Turkish interface: Ayarlar → Dil) and choose Türkçe, English or Deutsch. The choice is saved in this browser and the page reloads. Turkish is the default." gibi 3–6 satır; `### Backtest` başlığından önce, `### Interface (web)` bölümünden sonra yer alır.
 
+## [x] G-1510, G-1511, G-1512 · Yeni ülke ve sektör endeksleri (Yağız 24.12)
+
+**Amaç:** TecDAX, SDAX, CAC 40, SMI, SOX ve 14 endeks daha listede, grafikte ve testlerde; paraları dolara, TL'ye ve euroya çevrilir, boştaki para o ülkenin politika faizini kazanır. Eksik olan (Tayvan faizi, bozuk kur yılları) sonuçta yazar.
+**Bitme şartı:** `tests/test_yeni_endeksler.py`.
+**Dokunulacak dosyalar:** `veri/semboller.csv`, `veri/semboller_kaynak.md`, `veri/faiz/`, `src/vela/data/` (symbols, rates, rates_fetch, history, chart_currency, market_close, nightly), `src/vela/web/assumptions.py`, `src/vela/web/research_api.py`, `js/research-symbols.js`, `i18n/en.json`, `de.json`, testler.
+
 ## [x] G-1472 · Saatlik strateji testinin en küçük hâli (Yağız 24.12)
 
 **Hedef:** Grafiğin altındaki "Kendi stratejini yaz" testinde mum boyu seçilir: Günlük (varsayılan) ya da Saatlik (sadece kripto, sadece geliştirme dönemi).

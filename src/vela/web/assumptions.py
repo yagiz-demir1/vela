@@ -25,16 +25,12 @@ import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field
 
 from vela.data.cash import cash_series
+from vela.data.chart_currency import FX_SYMBOLS
 from vela.data.rates import currency_of
 from vela.data.symbols import earns_short_interest, get_symbol
 from vela.engine.sessions import TIMING_TEXTS, half_days, usable_opens
 from vela.engine.market_rules import (cost_profile, describe_cost, liquidity_slippage, restrict_price_limits,
                                      restrict_shorts, trade_cost_bps, uses_liquidity)
-
-# 1 birim yerel paranın USD değeri: (kur sembolü, ters mi). USD/TRY ters çevrilir (1 TL = 1 / kur dolar).
-FX_SYMBOLS = {"TRY": ("USDTRY=X", True), "EUR": ("EURUSD=X", False), "GBP": ("GBPUSD=X", False),
-              "JPY": ("JPY=X", True),  # JPY=X: USD/JPY
-              "CHF": ("USDCHF=X", True), "CAD": ("USDCAD=X", True), "CNY": ("USDCNY=X", True)}  # G-894
 
 
 class Assumptions(BaseModel):
@@ -355,7 +351,7 @@ def measured(prices: pd.DataFrame, symbol: str, assumptions: Assumptions,
     return Measure(close, options, risk_free, notes)
 
 
-TOTAL_RETURN_INDEXES = {"^GDAXI", "^MDAXI"}  # temettüyü içeren endeksler; öbürleri sadece fiyat
+TOTAL_RETURN_INDEXES = {"^GDAXI", "^MDAXI", "^SDAXI", "^TECDAX", "^BVSP"}  # temettüyü içeren endeksler; öbürleri sadece fiyat
 
 
 def short_interest_notes(positions: dict[str, pd.Series], assumptions: Assumptions) -> list[str]:

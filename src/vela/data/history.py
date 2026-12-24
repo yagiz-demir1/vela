@@ -20,6 +20,10 @@ import pandas as pd
 DEFAULT_START = "2000-01-01"
 EARLY_STARTS = {"^GDAXI": "1987-12-30", "^NDX": "1985-10-01",  # Yahoo'daki ilk gün
                 "^GSPC": "1985-10-01", "^FTSE": "1985-10-01", "^N225": "1985-10-01"}
+# G-1511: Yahoo'nun daha eski günleri bozuk olan kurlar; ilk güvenilir gün (ölçüm 24.12.2026). HKD ve BRL'de 2006'ya
+# kadar 7–19 aylık boşluk var (son bilinen kur aylarca taşınırdı); TWD Ağustos 2016'ya kadar günaşırı %3–4 oynuyor ve iki
+# gün 30 yerine 1,80 ve 3,67 yazıyor. Çevrilen test bu günde başlar ve sonuçta yazar (`web.assumptions.usd_window`).
+RELIABLE_STARTS = {"HKD=X": "2003-12-01", "BRL=X": "2006-08-18", "TWD=X": "2016-08-02"}
 TEST_START = "1995-01-01"  # G-1162: gün seçilmezse testin ilk günü (internetin yayılması); öncesi göstergeleri ısıtır
 DEFAULT_START_NOTE = "Test varsayılan olarak 01.01.1995'te başladı; önceki fiyatlar sadece göstergeleri ısıttı."
 LATE_DAYS = 365  # saklanan veri başlangıçtan bu kadar geç başlıyorsa eski yıllar eksiktir
@@ -27,7 +31,7 @@ LATE_DAYS = 365  # saklanan veri başlangıçtan bu kadar geç başlıyorsa eski
 
 def history_start(symbol: str) -> str:
     """Sembolün indirileceği ilk gün."""
-    return EARLY_STARTS.get(symbol, DEFAULT_START)
+    return EARLY_STARTS.get(symbol) or RELIABLE_STARTS.get(symbol, DEFAULT_START)
 
 
 def default_test_start(symbols: Iterable[str], native: bool = True) -> str | None:

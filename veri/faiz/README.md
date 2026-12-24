@@ -17,6 +17,7 @@ ya da akla yatkın olmayan değer verirse o dosya yazılmaz.
 | `USD.csv` | Fed politika faizi hedef aralığının orta noktası (üst sınır − 0,125); yürürlük tarihi toplantının ertesi günü | federalreserve.gov → FOMC açıklamaları ve uygulama notları |
 | `GBP.csv` | Bank of England Bank Rate (G-426; dosyanın tamamı BIS'ten, elle girilen satır yok) | BIS `WS_CBPOL` `D.GB` (kaynağı: bankofengland.co.uk → Bank Rate) |
 | `JPY.csv` | Bank of Japan politika faizi (G-426; dosyanın tamamı BIS'ten) | BIS `WS_CBPOL` `D.JP` (kaynağı: boj.or.jp) |
+| `CHF`, `HKD`, `KRW`, `INR`, `CNY`, `CAD`, `AUD`, `BRL` | O ülkenin politika faizi (G-1512; yeni ülke endeksleri). Dosya yoksa BIS'ten 1999'dan kurulur. Tayvan yok | BIS `WS_CBPOL` `D.CH`, `D.HK`, `D.KR`, `D.IN`, `D.CN`, `D.CA`, `D.AU`, `D.BR` |
 
 ## Eski kararlar (`gecmis/`, G-743)
 
