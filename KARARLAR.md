@@ -430,3 +430,13 @@ Yağız grafik ekranından kaldırılmasını istedi; aynı işi yapan başka ek
 - **Günlük değerli göstergeler (faiz, makro, endeks, sektör) reddedilir:** günün değeri günün ilk saatinde bilinmez, geleceğe bakma denetimi de bunu göremez.
 - **Saklanan dönem kapalı:** 29.11.2024 sonrası saatlikte hiç açılmaz, final başlangıcı ileri alınamaz.
 - **Doğrulama:** günde bir karar veren strateji sahte veride (uzun, kısa, faizli, ödünçlü) ve gerçek BTC ile XRP verisinde günlük motorla aynı sermaye eğrisini verdi.
+
+## 2026-12-24 · Günlük resmî seriler: tahvil getirileri ve petrol (G-1473)
+
+- **Kaynak:** ECB (euro eğrisi), ABD Merkez Bankası Kurulu H.15, EIA. Üçü de anahtarsız ve yeniden dağıtımı serbest. FRED seçilmedi: şartları içeriği saklamayı ve yazılım geliştirmede kullanmayı yasaklıyor. Eski `cpi_us` ile USD faizi hâlâ FRED'den geliyor; ayrı iş.
+- **Sembol değil gösterge:** euro getirileri 2014–2022 arasında eksiye indi, fiyat kodu 0 ve altını reddediyor.
+- **Bilinme günü:** günün değeri ertesi günden itibaren görülür. Petrolde EIA dosyayı haftada bir yeniler ama fiyat piyasada her gün görülür; ölçüt fiyatın oluştuğu gündür, dosyanın günü değil.
+- **Eski değer:** 30 günden eskisi taşınmaz; kaynak durursa gösterge boşalır.
+- **Kaynaktaki boşluklar:** EIA petrolde 1994–2005 arasında birçok günü boş bırakıyor (WTI 2003'te 122 iş günü); o günlerde son bilinen fiyat görünür. ABD 30 yıllık tahvili Şubat 2002 ile Şubat 2006 arasında satılmadı; Fed dosyasındaki o dönem değerleri hesaplanmıştır.
+- **İki eğri aynı ölçü değildir:** ECB sıfır kuponlu ve sürekli bileşik, ABD kuponlu tahvil getirisidir. 10 yıllıkta fark küçüktür, ama "ABD eksi euro" farkı bu yüzden tam değildir.
+- **Nedensellik tablosuna girmez:** `available()` değişmedi.

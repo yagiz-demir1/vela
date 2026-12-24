@@ -3,6 +3,8 @@ name: Makro veri ve faizler
 # Enflasyon ve makro seriler (işsizlik, GSYH, güven; G-352) FRED ve OECD'den indirilir (python -m vela.data.macro_update, G-118) ve veri/makro/ altına yazılır.
 # Politika faizleri FRED ve BIS'ten indirilir (python -m vela.data.rates_fetch, G-128); veri/faiz/ dosyalarına sadece
 # son tarihten sonraki kararlar eklenir.
+# Tahvil getirileri ve petrol (günlük; G-1473) ECB, Fed H.15 ve EIA'dan indirilir (python -m vela.data.daily_series) ve
+# veri/makro/gunluk/ altına yazılır.
 # Jeopolitik risk endeksi (GPR, günlük; G-427) matteoiacoviello.com'dan indirilir (python -m vela.data.gpr) ve
 # veri/jeopolitik/gpr.csv'ye yazılır (kaynak her pazartesi güncellenir).
 # Çatışma olayları (UCDP, günlük can kaybı; G-797) ucdp.uu.se'den indirilir (python -m vela.data.ucdp) ve
@@ -23,6 +25,7 @@ on:
     paths:
       - "src/vela/data/macro_update.py"
       - "src/vela/data/macro.py"
+      - "src/vela/data/daily_series.py"
       - "veri/makro/seriler.csv"
       - "src/vela/data/rates_fetch.py"
       - "src/vela/data/rates_update.py"
@@ -70,6 +73,9 @@ jobs:
           python -u -m vela.data.rates_fetch >> /tmp/makro.log 2>&1
           kod_faiz=$?
           if [ "$kod" = "0" ]; then kod=$kod_faiz; fi
+          python -u -m vela.data.daily_series >> /tmp/makro.log 2>&1
+          kod_gunluk=$?
+          if [ "$kod" = "0" ]; then kod=$kod_gunluk; fi
           python -u -m vela.data.gpr >> /tmp/makro.log 2>&1
           kod_gpr=$?
           if [ "$kod" = "0" ]; then kod=$kod_gpr; fi
@@ -79,7 +85,7 @@ jobs:
           cat /tmp/makro.log
           # Yeni kurulan veri dosyası (ör. yeni eklenen para birimi ya da seri) günlüğe tam yazılır: öneride gözden
           # geçirilebilsin.
-          for f in $(git status --porcelain --untracked-files=all veri/faiz veri/jeopolitik | awk '$1 == "??" {print $2}'); do
+          for f in $(git status --porcelain --untracked-files=all veri/faiz veri/jeopolitik veri/makro/gunluk | awk '$1 == "??" {print $2}'); do
             echo "=== YENİ DOSYA $f"; cat "$f"; echo "=== SON $f"
           done
           {
@@ -97,7 +103,7 @@ jobs:
               [ "$(basename "$f")" = "seriler.csv" ] && continue
               echo "$f ($(($(wc -l < "$f") - 1)) satır)"; tail -n 3 "$f"
             done
-            for f in veri/faiz/*.csv veri/jeopolitik/*.csv; do
+            for f in veri/makro/gunluk/*.csv veri/faiz/*.csv veri/jeopolitik/*.csv; do
               [ -f "$f" ] || continue
               echo "$f ($(($(wc -l < "$f") - 1)) satır)"; tail -n 3 "$f"
             done
