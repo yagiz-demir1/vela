@@ -81,7 +81,13 @@ RATES = {  # kur → (bölünen, bölen, Yahoo'nun güvenilir ilk günü; `START
     "AUDUSD=X": ("USD", "AUD", pd.Timestamp("2006-06-01")),
     "JPY=X": ("JPY", "USD", START),
     "USDCNY=X": ("CNY", "USD", START),
+    # G-1511: sadece hatalı günler düzeltilir. ECB'de Tayvan doları yok.
+    "HKD=X": ("HKD", "USD", START),
+    "KRW=X": ("KRW", "USD", START),
+    "INR=X": ("INR", "USD", START),
+    "BRL=X": ("BRL", "USD", START),
 }
+OPTIONAL_CODES = {"HKD", "KRW", "INR", "BRL"}  # ECB'de 2000'den geç başlayabilir; serisi eksikse sadece kendi kuru düşer
 RATE_LIMIT, WICK_LIMIT = 0.05, 0.20  # kapanışın ve gün içi uçların ECB aralığından en çok uzaklığı
 RATE_MAX_WRONG = 0.05  # hatalı gün seyrektir (ölçümde kur başına en çok 5 gün)
 RATE_REFRESH_DAYS, RATE_MAX_AGE_DAYS = 7, 10  # yenileme aralığı; ECB'nin son günü bundan eskiyse cevap eksiktir
@@ -385,7 +391,8 @@ def _get_text(url: str) -> str:
 
 
 def download_rates(today: pd.Timestamp, get_text: Callable[[str], str] = _get_text) -> dict[str, pd.DataFrame]:
-    """`RATES`'teki kurların `START`'tan bugüne günleri: ECB'nin euro kurlarından, tek istekte; açılış boş, hacim 0."""
+    """`RATES`'teki kurların `START`'tan bugüne günleri: ECB'nin euro kurlarından, tek istekte; açılış boş, hacim 0.
+    `OPTIONAL_CODES`'tan serisi eksik olan sonuçta yoktur; ötekilerden biri eksikse ValueError."""
     codes = sorted({code for top, bottom, _ in RATES.values() for code in (top, bottom) if code})
     text = get_text(RATES_URL.format(codes="+".join(codes), start=START.strftime("%Y-%m-%d")))
     frame = pd.read_csv(io.StringIO(text), dtype=str)
@@ -393,17 +400,24 @@ def download_rates(today: pd.Timestamp, get_text: Callable[[str], str] = _get_te
         raise ValueError("ECB çıktısında beklenen sütunlar yok")
     values = pd.to_numeric(frame["OBS_VALUE"], errors="coerce")
     days = pd.to_datetime(frame["TIME_PERIOD"])
-    expected = 0.95 * len(pd.bdate_range(START, today))  # ECB yılda birkaç tatil günü kur yayımlamaz
     per_euro = {}
     for code in codes:
         mine = (frame["CURRENCY"] == code) & (values > 0) & (days >= START)
         series = pd.Series(values[mine].to_numpy(), index=pd.DatetimeIndex(days[mine])).sort_index()
-        if (len(series) < expected or series.index[0] > pd.Timestamp("2000-01-20")  # CNY 13 Ocak'ta başlar
+        optional = code in OPTIONAL_CODES
+        first = series.index[0] if optional and len(series) else START
+        expected = 0.95 * len(pd.bdate_range(first, today))  # ECB yılda birkaç tatil günü kur yayımlamaz
+        if (series.empty or len(series) < expected
+                or (not optional and series.index[0] > pd.Timestamp("2000-01-20"))  # CNY 13 Ocak'ta başlar
                 or series.index[-1] < today - pd.Timedelta(days=RATE_MAX_AGE_DAYS)):
+            if optional:
+                continue
             raise ValueError(f"ECB {code} serisi eksik ({len(series)} gün)")  # saklanan kurlar korunur
         per_euro[code] = series
     result = {}
     for symbol, (top, bottom, _) in RATES.items():
+        if top not in per_euro:
+            continue
         close = per_euro[top] if bottom is None else (per_euro[top] / per_euro[bottom]).dropna()
         close = close[close.index >= START].sort_index()
         table = pd.DataFrame({name: close for name in COLUMNS}).assign(open=float("nan"), volume=0.0)
@@ -474,7 +488,8 @@ def update(out_dir: str | Path, symbols: Iterable[str], today: pd.Timestamp, get
         results = list(pool.map(one, wanted))
     added = {symbol: table for symbol, table, note in results if not note}
     failed = {symbol: note for symbol, _, note in results if note}
-    if any(s not in checked or (today - checked[s]).days > RATE_REFRESH_DAYS for s in RATES):
+    if any(s not in checked or (today - checked[s]).days > RATE_REFRESH_DAYS for s in RATES
+           if RATES[s][0] not in OPTIONAL_CODES):  # eksik kalan ek kur her gece yeniden istetmez
         try:
             added |= download_rates(today, get_text)
         except (OSError, http.client.HTTPException, ValueError) as error:

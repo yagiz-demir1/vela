@@ -162,7 +162,8 @@ def test_overnight_trade_sees_no_intraday_range(post):
     assert (row["en_kotu"], row["en_iyi"]) == pytest.approx((0, 96 / 95 - 1))
 
 
-def test_layered_trade_is_measured_in_money(post):
+def test_layered_trade_is_measured_in_money(post, tmp_path, monkeypatch):
+    zero_rates(tmp_path / "faiz", monkeypatch)
     body, _ = post("", "vadeli(2.0 * ((d >= 0) & (d < 2)))", "")
     row = body["trades"][0]  # kapanışlar 100 → 105 → 95, iki kat kaldıraç; gün içi uçlar (50, 150) görülmez
     assert row["en_iyi"] == pytest.approx(0.10, abs=0.005) and row["en_kotu"] == pytest.approx(-0.10, abs=0.01)
@@ -202,9 +203,18 @@ def long_frame(ticker, start, end):
                          "volume": 10 ** rng.uniform(1, 6, 400)}, index=days)
 
 
+def zero_rates(folder, monkeypatch):
+    """Vadeli faiz dosyası olmadan ölçülmez (G-1512); burada faiz %0'dır."""
+    folder.mkdir()
+    for currency in ("USD", "EUR"):
+        (folder / f"{currency}.csv").write_text("date,annual_pct\n2000-01-01,0\n", encoding="utf-8")
+    monkeypatch.setenv("VELA_FAIZ_DIR", str(folder))
+
+
 @pytest.fixture
 def long_post(tmp_path, monkeypatch):
     monkeypatch.setenv("VELA_HOLDOUT_START", "2030-01-01")
+    zero_rates(tmp_path / "faiz", monkeypatch)
     app = create_app(source=long_frame, store_root=tmp_path / "depo", results_db=tmp_path / "s.sqlite")
     client = TestClient(app, base_url="http://127.0.0.1:8000")
 

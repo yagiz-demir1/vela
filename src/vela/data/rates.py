@@ -16,7 +16,11 @@ HISTORY_FOLDER = "gecmis"  # G-743: ana dosyanın ilk gününden önceki kararla
 
 
 # Kodundan para birimi anlaşılmayan endeksler (07.12). Katalogla aynı olmalı (tests/test_symbol_universe.py).
-_INDEX_CURRENCIES = {"^GDAXI": "EUR", "^MDAXI": "EUR", "^STOXX50E": "EUR", "^FTSE": "GBP", "^N225": "JPY"}
+_INDEX_CURRENCIES = {"^GDAXI": "EUR", "^MDAXI": "EUR", "^STOXX50E": "EUR", "^FTSE": "GBP", "^N225": "JPY",
+                     # G-1510: yeni ülke endeksleri (^SOX ve ^IXIC dolar: aşağıdaki genel kural)
+                     "^TECDAX": "EUR", "^SDAXI": "EUR", "^FCHI": "EUR", "^AEX": "EUR", "^IBEX": "EUR", "^STOXX": "EUR",
+                     "FTSEMIB.MI": "EUR", "^SSMI": "CHF", "^HSI": "HKD", "^KS11": "KRW", "^TWII": "TWD", "^NSEI": "INR",
+                     "^BSESN": "INR", "000001.SS": "CNY", "^GSPTSE": "CAD", "^AXJO": "AUD", "^BVSP": "BRL"}
 _OWN_CURRENCIES = {"CPG.L": "USD", "IHG.L": "USD", "MTLN.L": "EUR"}  # G-1068: Londra'da sterlin dışı fiyatlananlar
 _SUFFIX_CURRENCIES = {".IS": "TRY", ".DE": "EUR", ".HM": "EUR", ".L": "GBP", ".T": "JPY"}
 

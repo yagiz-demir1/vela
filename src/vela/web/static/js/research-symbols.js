@@ -29,7 +29,7 @@ const EARLY_NOTES = {
   '^FTSE': "Veri 1985'ten başlar.",
   '^N225': "Veri 1985'ten başlar; 1988 başlarına kadar sadece kapanış fiyatı var.",
 };
-const PERFORMANCE_INDEXES = new Set(['^GDAXI', '^MDAXI']); // temettü dahil hesaplanan endeksler
+const PERFORMANCE_INDEXES = new Set(['^GDAXI', '^MDAXI', '^SDAXI', '^TECDAX', '^BVSP']); // temettü dahil hesaplanan endeksler
 const ASSET_NOTES = {
   endeksler: 'Sepet sabittir (sonradan yükseleni seçme yanılgısı yok); her endeks eşit ağırlıklı, al-tut aynı '
     + 'sepeti alıp tutmaktır. Fiyat endeksleridir: temettüler dahil değil; her endeks kendi para biriminde.',
