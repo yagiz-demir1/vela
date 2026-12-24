@@ -507,8 +507,8 @@ def main(argv: list[str] | None = None) -> int:
         threading.Thread(target=lambda: wait_until_up(url + "api/symbols") and open_window(url),
                          daemon=True).start()
     print(msg("Velmast çalışıyor"))
-    print(f"  Adres: {url}")
-    print(f"  Veriler: {data}")
+    print("  " + msg("Adres: {}", url))
+    print("  " + msg("Veriler: {}", data))
     print("  " + msg("Kapatmak için bu pencereyi kapatın."))
     server.run()
     return 0

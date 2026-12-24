@@ -72,7 +72,7 @@ export const readyNames = new Set([
   'Oynaklık hedefi', 'Vadeliyle korunma', 'Opsiyonla korunma', 'Yaka', 'Korumalı trend',
 ]); // çevirileri sözlükte (`exact`)
 const SUFFIX = /^(.+?)( \((?:[^()]|\([^()]*\))*\))?$/s;
-const COMPANY_NOTE = /^ \((borsadan çıktı|imtiyazlı|battı|eski [^()]+)\)$/;
+const COMPANY_NOTE = /^ \((borsadan çıktı|imtiyazlı|battı|eski (?:Beko Elektronik|Dışbank|KarstadtQuelle|Metro AG))\)$/;
 
 export function readyText(text) {
   const match = SUFFIX.exec(normalize(text));

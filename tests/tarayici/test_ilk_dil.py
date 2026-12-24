@@ -60,3 +60,14 @@ def test_first_screen_example_code_has_english_comments(brand_new):
     open_with(brand_new, None)
     code = brand_new.page.input_value("#strateji-kodu")
     assert code.startswith("# Example:") and '@strateji(ad="Ortalama kesişimi"' in code
+
+
+def test_new_user_stays_english_when_settings_could_not_be_read_at_first(brand_new):
+    brand_new.page.route("**/api/arayuz-ayarlari", lambda route: route.fulfill(status=500, body="x"))
+    brand_new.page.goto(brand_new.base_url)
+    brand_new.page.wait_for_function("localStorage.getItem('vela-yeni') === '1'")
+    brand_new.page.evaluate("() => localStorage.setItem('vela.rehber', 'goruldu')")
+    brand_new.page.unroute("**/api/arayuz-ayarlari")
+    brand_new.page.reload()
+    brand_new.page.wait_for_function("localStorage.getItem('vela.dil') !== null")
+    assert brand_new.page.evaluate(ANSWER) == ["en", "en"]

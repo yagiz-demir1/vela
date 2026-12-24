@@ -53,6 +53,8 @@ TEXTS: dict[str, tuple[str, str]] = {
         "dafür WebView2:\n{}\n\nVelmast läuft, solange dieses Feld offen ist. Zum Schließen OK drücken."),
     "Velmast zaten açık: {}": ("Velmast is already open: {}", "Velmast ist bereits offen: {}"),
     "Velmast çalışıyor": ("Velmast is running", "Velmast läuft"),
+    "Adres: {}": ("Address: {}", "Adresse: {}"),
+    "Veriler: {}": ("Data: {}", "Daten: {}"),
     "Kapatmak için bu pencereyi kapatın.": (
         "Close this window to stop it.", "Zum Beenden dieses Fenster schließen."),
     "{} kaldırma": ("Uninstall {}", "{} deinstallieren"),
