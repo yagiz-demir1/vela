@@ -1,4 +1,4 @@
-// Grafik ayarları (G-340, Yağız 11.12): sol araç çubuğundaki düğme bir panel açar.
+// Grafik ayarları (G-340, 11.12): sol araç çubuğundaki düğme bir panel açar.
 // - Para birimi: kendi parası, TL, USD ya da EUR. Sunucu her mumu kendi gününün kuruyla çevirir (bütün geçmiş).
 // - Grafik türü: mum, içi boş mum, çubuk (OHLC), çizgi, alan, Heikin-Ashi.
 // - Renkler: yükselen, düşen, arka plan, ızgara. Arka plan ve ızgara boşsa temanın rengi kullanılır (iki temada çalışır).

@@ -1,4 +1,4 @@
-// 11.12 (Yağız): strateji testinin raporu dosya olarak (önceden sadece komut satırında vardı).
+// 11.12: strateji testinin raporu dosya olarak (önceden sadece komut satırında vardı).
 // Rapor ekranda görünenden kurulur: özet satırı, kartlar, notlar, Sonuç sekmesindeki tablolar ve kod. Biçim
 // Markdown (.md): her yerde açılır, metin düzenleyicide okunur, GitHub ve not uygulamaları tabloyu çizer.
 
@@ -30,7 +30,7 @@ export function reportMarkdown({ title, header, cards = [], notes = [], tables =
     if (text) out.push(`## ${table.title}`, '', text, '');
   }
   if (code.trim()) out.push('## Kod', '', '```python', code.replace(/\s+$/, ''), '```', '');
-  out.push('---', '', `Adiutorius strateji testi raporu · ${created}. Geçmiş veride yapılmış bir testtir; `
+  out.push('---', '', `Velmast strateji testi raporu · ${created}. Geçmiş veride yapılmış bir testtir; `
     + 'gelecekteki sonucu göstermez ve yatırım tavsiyesi değildir.', '');
   return out.join('\n');
 }

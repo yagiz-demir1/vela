@@ -1,10 +1,10 @@
-// G-771 (Yağız 13.12): Strateji fikirlerinde seçili aday adlandırılıp kaydedilir; kayıtlı stratejiler sayfanın sol
+// G-771 (13.12): Strateji fikirlerinde seçili aday adlandırılıp kaydedilir; kayıtlı stratejiler sayfanın sol
 // tarafında birikir ve oradan Çapraz teste ya da atölyeye gönderilir. Kayıt atölyedeki kayıtlı stratejilerle aynı
 // klasördedir (`/api/strategies`). Adayın keşif listesi kodun başına yorum olarak yazılır (sunucu
 // `saved_strategies.discovery_of` aynı biçimi okur): çapraz test o sembolleri sayıma katmaz.
 
 //
-// G-807 (Yağız 18.12): her satırda "Takibe al" stratejiyi keşif listesiyle ya da "Takip listesi"nde seçilen listeyle
+// G-807 (18.12): her satırda "Takibe al" stratejiyi keşif listesiyle ya da "Takip listesi"nde seçilen listeyle
 // kağıt işlem kaydına alır (`POST /api/paper`; kayıt arka planda, paper-background.js). Tablonun altında açık
 // takiplerin özeti ve "Durdur". Eski İleri test ekranı geri gelmez; aynı strateji aynı listede iki kez takibe alınmaz.
 

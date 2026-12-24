@@ -38,7 +38,7 @@ def test_program_is_recognised_by_its_content(tmp_path):
     assert copies.embedded_version(program(tmp_path / "herhangi-bir-ad.exe"))["built_at"] == OLD
     assert copies.embedded_version(program(tmp_path / "a.exe", page="baska\\sayfa.html")) is None  # başka PyInstaller programı
     assert copies.embedded_version(program(tmp_path / "b.exe", version=False)) is None
-    fake = tmp_path / "Adiutorius.exe"  # adı aynı, içi başka
+    fake = tmp_path / "Velmast.exe"  # adı aynı, içi başka
     fake.write_bytes(b"MZ baska program")
     assert copies.embedded_version(fake) is None
     broken = program(tmp_path / "c.exe")
@@ -48,12 +48,12 @@ def test_program_is_recognised_by_its_content(tmp_path):
 
 
 def test_only_old_copies_leave_and_everything_else_stays(tmp_path):
-    installed = program(tmp_path / "Programs" / "Adiutorius.exe", NOW)
+    installed = program(tmp_path / "Programs" / "Velmast.exe", NOW)
     downloads, desktop = tmp_path / "Downloads", tmp_path / "Desktop"
-    gone = [program(downloads / "Adiutorius (1).exe"), program(downloads / "Vela.exe", None),
-            program(downloads / "Adiutorius-windows" / "Adiutorius.exe", NOW), program(desktop / "Adiutorius.exe")]
+    gone = [program(downloads / "Velmast (1).exe"), program(downloads / "Vela.exe", None),
+            program(downloads / "Velmast-windows" / "Velmast.exe", NOW), program(desktop / "Velmast.exe")]
     kept = [program(downloads / "yeni.exe", NEW), program(downloads / "baska.exe", page="x"),
-            program(downloads / "a" / "b" / "derin.exe"), program(tmp_path / "Belgeler" / "Adiutorius.exe")]
+            program(downloads / "a" / "b" / "derin.exe"), program(tmp_path / "Belgeler" / "Velmast.exe")]
     (downloads / "notlar.txt").write_text("kalsın", encoding="utf-8")
     commands = []
     moved = copies.keep_only_installed(installed, NOW, commands.append, folders=[downloads, desktop, tmp_path / "yok"],
@@ -66,14 +66,14 @@ def test_only_old_copies_leave_and_everything_else_stays(tmp_path):
 
 
 def test_installed_program_is_never_its_own_old_copy(tmp_path):
-    installed = program(tmp_path / "Adiutorius.exe", NOW)
+    installed = program(tmp_path / "Velmast.exe", NOW)
     assert copies.keep_only_installed(installed, NOW, pytest.fail, folders=[tmp_path], remove=pytest.fail) == []
     program(tmp_path / "eski.exe")
     assert copies.keep_only_installed(installed, None, pytest.fail, folders=[tmp_path], remove=pytest.fail) == []
 
 
 def test_locked_copy_or_failed_shortcut_does_not_stop_the_rest(tmp_path):
-    installed = program(tmp_path / "Programs" / "Adiutorius.exe", NOW)
+    installed = program(tmp_path / "Programs" / "Velmast.exe", NOW)
     locked, free = program(tmp_path / "Downloads" / "a.exe"), program(tmp_path / "Downloads" / "b.exe")
 
     def no_powershell(command):
@@ -84,7 +84,7 @@ def test_locked_copy_or_failed_shortcut_does_not_stop_the_rest(tmp_path):
 
 
 def test_quotes_in_a_folder_name_cannot_break_the_command(tmp_path):
-    script = copies.shortcuts_command([Path("C:/Ali'nin/a.exe")], Path("C:/P/Adiutorius.exe"))[3]
+    script = copies.shortcuts_command([Path("C:/Ali'nin/a.exe")], Path("C:/P/Velmast.exe"))[3]
     assert "Ali''nin" in script
 
 
@@ -96,5 +96,5 @@ def test_real_windows_step_tries_the_recycle_bin():
 def test_shortcuts_are_matched_by_both_spellings_of_a_path(tmp_path):
     (tmp_path / "Uzun klasör").mkdir()
     (tmp_path / "UZUN~1").symlink_to(tmp_path / "Uzun klasör")
-    listed = copies.targets([tmp_path / "UZUN~1" / "Adiutorius.exe"])
-    assert "UZUN~1" in listed and str(tmp_path / "Uzun klasör" / "Adiutorius.exe") in listed
+    listed = copies.targets([tmp_path / "UZUN~1" / "Velmast.exe"])
+    assert "UZUN~1" in listed and str(tmp_path / "Uzun klasör" / "Velmast.exe") in listed

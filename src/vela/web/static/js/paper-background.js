@@ -1,4 +1,4 @@
-// Kağıt işlem kaydı arka planda (G-540, Yağız 12.12): "İleri test" sekmesi arayüzden kalktı ama kayıtlar saklanıyor.
+// Kağıt işlem kaydı arka planda (G-540, 12.12): "İleri test" sekmesi arayüzden kalktı ama kayıtlar saklanıyor.
 // Açık takip varsa açılışta ve saatte bir kesinleşmiş yeni günler yazılır (`/api/paper/check`, paper_api.py);
 // ekranda bir şey gösterilmez. Takip dosyası `veri/kagit/` altında kalır.
 

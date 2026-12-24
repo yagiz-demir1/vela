@@ -1,4 +1,4 @@
-// Isı haritası (G-1110, Yağız 23.12): Piyasa bakışı → Isı haritası. Ülke → endeks → sektörlere ayrılmış hisse kutuları;
+// Isı haritası (G-1110, 23.12): Piyasa bakışı → Isı haritası. Ülke → endeks → sektörlere ayrılmış hisse kutuları;
 // boy piyasa değeri (ya da eşit), renk seçilen dönemdeki değişim. Üyeler ve sektörler `/api/explorer`'dan, fiyatlar
 // `/api/heatmap`'ten 60'ar hisse gelir; her parça gelince harita yeniden çizilir. Seçim `vela.isi-haritasi`'nda saklanır.
 

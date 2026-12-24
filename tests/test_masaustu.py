@@ -1,4 +1,4 @@
-"""Masaüstü başlatıcısı (Adiutorius.exe): veri klasörü, ortam ayarları, port seçimi ve kendi kendini deneme."""
+"""Masaüstü başlatıcısı (Velmast.exe): veri klasörü, ortam ayarları, port seçimi ve kendi kendini deneme."""
 
 import os
 from pathlib import Path
@@ -9,8 +9,8 @@ from vela.web import masaustu
 
 
 def test_data_folder_is_under_localappdata_on_windows(tmp_path):
-    assert masaustu.data_dir({"LOCALAPPDATA": str(tmp_path)}, home=Path("/ev")) == tmp_path / "Adiutorius"
-    assert masaustu.data_dir({}, home=tmp_path) == tmp_path / ".local" / "share" / "Adiutorius"
+    assert masaustu.data_dir({"LOCALAPPDATA": str(tmp_path)}, home=Path("/ev")) == tmp_path / "Velmast"
+    assert masaustu.data_dir({}, home=tmp_path) == tmp_path / ".local" / "share" / "Velmast"
 
 
 def test_environment_points_every_relative_path_to_the_data_folder(tmp_path, monkeypatch):
@@ -50,7 +50,7 @@ def test_self_test_starts_the_server_and_checks_page_and_api(tmp_path, monkeypat
         monkeypatch.delenv(key, raising=False)
     monkeypatch.chdir(tmp_path)
     assert masaustu.main(["--test"]) == 0
-    assert (tmp_path / "Adiutorius").is_dir()
+    assert (tmp_path / "Velmast").is_dir()
     os.chdir(tmp_path)  # başka testler etkilenmesin
 
 
@@ -268,7 +268,7 @@ def test_launches_after_install_and_update_use_the_independent_env():
     source = Path(masaustu.__file__).read_text(encoding="utf-8")
     assert source.count("env=independent_env(os.environ, bundle)") == 1  # güncelleme sonrası açılış
     assert "child_env = independent_env(os.environ, bundle)" in source  # kurulum sonrası açılış
-    assert "_hidden([str(target)], env=child_env)" in source
+    assert "_hidden([str(target)], env=child_env, cwd=target.parent)" in source
 
 
 def test_waiting_stops_at_once_when_the_server_answers_with_an_error():
@@ -299,7 +299,7 @@ def test_waiting_stops_at_once_when_the_server_answers_with_an_error():
 def test_github_tries_the_real_install_path():
     root = Path(masaustu.__file__).resolve().parents[3]
     workflow = (root / ".github" / "workflows" / "windows-exe.yml").read_text(encoding="utf-8")
-    assert 'VELA_KURULUM_TESTI: "1"' in workflow and r"Programs\Adiutorius\Adiutorius.exe" in workflow
+    assert 'VELA_KURULUM_TESTI: "1"' in workflow and r"Programs\Velmast\Velmast.exe" in workflow
     assert "VELA_KURULUM_TESTI" in Path(masaustu.__file__).read_text(encoding="utf-8")
 
 

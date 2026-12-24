@@ -1,4 +1,4 @@
-// İlişki istatistiği → bulma / doğrulama ayrım tarihi (G-740, Yağız 13.12).
+// İlişki istatistiği → bulma / doğrulama ayrım tarihi (G-740, 13.12).
 // Zincir ayrımdan önceki günlerde bulunur, ayrım gününden bugüne hiç değiştirilmeden doğrulanır. Ayar sunucuda
 // (`veri/nedensellik/ayarlar.json`) saklanır; bütün zincir testleri, aramalar ve ortak neden kontrolü onu kullanır.
 
