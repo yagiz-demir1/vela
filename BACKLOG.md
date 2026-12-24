@@ -210,6 +210,14 @@ Gemini'ye verilecek işler bu başlığın altına `GOREV_SABLONU.md` biçiminde
 
 **Örnek girdi → çıktı:** `### Language` altında: "Open Settings → Language (in the default Turkish interface: Ayarlar → Dil) and choose Türkçe, English or Deutsch. The choice is saved in this browser and the page reloads. Turkish is the default." gibi 3–6 satır; `### Backtest` başlığından önce, `### Interface (web)` bölümünden sonra yer alır.
 
+## [x] G-1400…G-1407 · Strateji atölyesindeki 8 hata (Yağız 24.12)
+
+**Hedef:** Atölyenin testleri, raporun sembol tablosu ve hata metinleri her para biriminde, her strateji türünde ve her dilde aynı kurala uyar.
+
+**Bitme şartı (test):** `tests/test_mixed_cash.py`, `tests/test_portfolio_api.py` (karma testte sıra sonucu değiştirmez), `tests/test_sandbox.py` (`dizi.mean()` çalışır), `tests/test_layers.py`, `tests/test_layers_api.py`, `tests/test_rapor_detay.py` (sembol satırı portföyle aynı para ve günlerde), `tests/test_sablon_taramasi.py` (koşul değişince yeniden deneme), `tests/test_research_param_grid.py`, `tests/test_ceviri.py`.
+
+**Kapsam dışı:** Bekleyen dört yöntem kararı, final dönemi, arka uç bulguları.
+
 ## [x] G-1360 · Temaya uymayan düğme ve kutular (Yağız 24.12)
 
 **Amaç:** Hiçbir düğme ya da kutu tarayıcının gri varsayılan görünümünde kalmaz (ilk görülen: Finansallar karşılaştırma kutusu).

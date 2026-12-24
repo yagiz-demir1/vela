@@ -362,3 +362,17 @@ def test_calm_first_years_are_not_a_lookahead_finding():  # G-1367
     prices = pd.DataFrame({"open": close, "high": close, "low": close, "close": close, "volume": 1.0})
     code = '@strateji(ad="Koruma")\ndef k(f, g, p):\n    return [spot(1.0), opsiyon("satim", oynaklik=g.hv(30))]\n'
     assert lookahead_dates(compile_strategy(code), prices) == []
+
+
+def test_symbol_row_counts_only_the_days_the_symbol_is_in_the_list():  # G-1402
+    dates = pd.bdate_range("2020-01-01", periods=6)
+    close = pd.Series([100.0, 110.0, 121.0, 60.5, 60.5, 66.55], index=dates)
+    book = LayeredBook({"A": Account(close, prepared_legs(spot(1.0), dates))})
+    inside = pd.DataFrame({"A": [True, True, False, False, True, True]}, index=dates)
+
+    def row(mask):
+        return book.details(pd.DataFrame({"A": close}), lambda symbol, own: None, mask)["symbols"][0]["strategy"]
+
+    assert row(None) == pytest.approx(-0.3345)
+    assert row(inside) == pytest.approx(1.1 * 1.1 * 1.1 - 1)  # çıktığı günün getirisi dahil, dışarıdaki -%50 hariç
+    assert row(inside) == pytest.approx(book.portfolio(inside)["equity"].iloc[-1] - 1)

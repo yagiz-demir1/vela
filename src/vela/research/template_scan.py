@@ -8,8 +8,8 @@ Adaylar `vela.strategies.templates`'teki hazır şablonlardan `render_code` ile 
   Sınırların kendisi alınmaz: 2 günlük ortalama ya da 1/99 RSI eşiği gibi uç değerler anlamsız strateji verir, her biri
   yine deneme sayılır ve şans düzeltmesini boşuna sertleştirir.
 - Şablonun sıra kuralını bozan kombinasyon (kısa ortalama ≥ uzun ortalama vb.) üretilmez; aynı kod iki kez önerilmez,
-  geçmişte (`history`) olan kod yeniden önerilmez. Aynı evrende önceki şablon oturumlarında denenen kodlar da atlanır
-  (`tried`): yeniden denemek yeni bilgi vermez, sadece deneme sayısını artırıp şans düzeltmesini sertleştirir. Liste
+  geçmişte (`history`) olan kod yeniden önerilmez. Aynı evrende, aynı maliyet ve varsayımlarla önceki şablon oturumlarında denenen kodlar da
+  atlanır (`tried`): yeniden denemek yeni bilgi vermez, sadece deneme sayısını artırıp şans düzeltmesini sertleştirir. Liste
   bitince boş liste döner (oturum biter).
 - Sıra: şablonlar arasında dönüşümlü; her şablonda önce varsayılan, sonra varsayılandan az parametresi ayrılanlar.
   Böylece küçük bütçe de bütün şablonlara yayılır.

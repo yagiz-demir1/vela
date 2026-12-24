@@ -354,6 +354,9 @@ Birim yüzde. `oynaklik=0.2` (yüzde 20 yerine) primi neredeyse sıfırlıyor ve
 - **Eksik sertifika zinciri (G-1383):** yalnız TCMB için ara sertifika, sertifikanın kendi gösterdiği adresten tamamlanır; kök ve sunucu adı denetimi aynen sürer (`data/tls.py`). Nedenin bu olduğu hata iletisinden çıkarıldı, buluttan TCMB'ye bağlanılamadığı için sunucuda denenmedi.
 - **Bilerek değiştirilmeyenler:** (1) aynı bağlantının değişen başlığı yeni satır kalır: örneklerde çoğu yeni bilgi taşıyor (ölü sayısı, sonuç). (2) 100 başlıkta en çok 40 önemli sınırı: istem değişirse 45 günlük kayıt yeniden sınıflanır, para harcar; sınıra değen grup 147'de 6–8.
 
+## 2026-12-24 · Farklı para birimli portföyde boştaki para kendi biriminin faizini kazanır (G-1400)
+Önceden bütün boş paraya çoğunluğun para biriminin faizi yazılıyordu; eşitlikte listede ilk gelen kazanıyordu. NASDAQ-100 + BIST 100 karması bu yüzden sıraya göre +%535 ya da +%29 veriyordu. Artık her sembolün payı kendi biriminin faizini kazanır ve ölçüm parasına kurla çevrilir; hiç sembol yokken eşit karışım kullanılır. Seçilmeyen yol: hepsine ölçüm parasının faizi (TL hissesi beklerken dolar faizi kazanmış sayılırdı, tek sembol testiyle uyuşmazdı). Tek para birimli testler değişmedi.
+
 ## 2026-12-24 · Fiyat paketi ya bütün gelir ya hiç; alarm düzeyi bölünmeye uyar (G-1390…G-1397)
 - **Sorun:** paketin bir dosyası inmeyince kalanı kullanılıyor, eksik yıl önbellekte kalıcı boşluk oluyordu; yalnız `duzeltme.parquet` inmezse bölünme günü sahte düşüş görünüyordu. Önbellek yalnız son 30 günü tazelediği için kendiliğinden düzelmiyordu.
 - **Karar:** paket dosyaları yanda iner, hepsi doğrulanınca birlikte yer değiştirir; o zamana kadar eski paket kullanılır. Eski önbellekler paketle bir kez karşılaştırılır (`pack_checked`), ayrılan yeniden kurulur.

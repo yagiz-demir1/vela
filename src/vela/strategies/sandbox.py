@@ -11,6 +11,7 @@ import os
 import string
 import sys
 import threading
+import types
 from typing import Any, Callable, Dict, Optional
 
 import pandas as pd
@@ -79,6 +80,10 @@ def _check_import(module: str, names=()) -> None:
 
 def safe_import(name, globals=None, locals=None, fromlist=(), level=0):
     """Strateji/gösterge kodunun `import`u: sadece ALLOWED_IMPORTS ve alt modülleri (G-907, çalışma anı koruması)."""
+    # numpy'nin C kodu `dizi.mean()` gibi çağrılarda kendi parçasını, çağıran kodun (stratejinin) `__import__`uyla ister ve
+    # dönen değeri değil yüklü modülü kullanır (G-1401). Koda boş modül döner: iç modüle erişim açılmaz.
+    if level == 0 and name.startswith("numpy._core.") and name in sys.modules:
+        return types.ModuleType("strateji.numpy")
     if level != 0:
         raise ImportError("İzin verilmeyen içe aktarma: bağıl içe aktarma")
     _check_import(name, tuple(fromlist or ()))

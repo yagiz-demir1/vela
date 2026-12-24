@@ -219,7 +219,7 @@ function renderTable(result) {
   });
   const total = element('tr', 'portfoy-toplam');
   total.append(
-    element('td', 'sol', 'Hepsi birlikte'), element('td', 'sol', 'aynı hesap'), element('td', '', '%100'),
+    element('td', 'sol', 'Hepsi birlikte'), element('td', 'sol', 'aynı hesap'), element('td', '', percent(1)),
     element('td', tone(result.portfolio.total_return), percent(result.portfolio.total_return, true)),
     element('td', tone(result.benchmark.total_return), percent(result.benchmark.total_return, true)),
     element('td', '', decimal(result.portfolio.sharpe)),
