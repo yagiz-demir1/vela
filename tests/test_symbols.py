@@ -136,7 +136,7 @@ def test_validation_errors(tmp_path):
 
     # 4. Geçersiz varlık sınıfı
     p4 = tmp_path / "invalid_class.csv"
-    rows = base_header + "A,N,g,e,USD,kripto,s,i,z\n"
+    rows = base_header + "A,N,g,e,USD,tablo,s,i,z\n"  # kripto 24.12'den beri geçerli (G-1471)
     p4.write_text(rows, encoding="utf-8")
     with pytest.raises(ValueError, match="Geçersiz varlık sınıfı"):
         load_symbols(path=p4)

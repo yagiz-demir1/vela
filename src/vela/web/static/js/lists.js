@@ -19,6 +19,7 @@ export const LISTS = [
   { key: 'endeks', label: 'Endeksler', match: (s) => s.asset_class === 'endeks' && !isIndexFuture(s) },
   { key: 'vadeli', label: 'Vadeli', match: isIndexFuture }, // G-893
   { key: 'tahvil', label: 'Tahvil', match: (s) => s.asset_class === 'tahvil' },
+  { key: 'kripto', label: 'Kripto', match: (s) => s.asset_class === 'kripto' }, // G-1471
 ];
 
 export const DEFAULT_LIST = 'BIST30';

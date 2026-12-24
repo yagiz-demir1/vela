@@ -22,6 +22,7 @@ from vela.data.turn import out_of_turn
 MESSAGES = {
     "network": "Yahoo'ya ulaşılamadı. İnternet bağlantısını kontrol edip yeniden deneyin.",
     "limit": "Yahoo istek sınırı doldu. Birkaç dakika sonra yeniden deneyin.",
+    "binance": "Binance arşivinden fiyat alınamadı. İnternet bağlantısını kontrol edip biraz sonra yeniden deneyin.",
     "other": "Yahoo beklenmeyen bir cevap verdi. Biraz sonra yeniden deneyin.",
 }
 _MISSING = ("delisted", "no price data", "no timezone", "yftzmissing", "yfpricesmissing", "yftickermissing", "yfinvalidperiod",
@@ -31,7 +32,7 @@ _NETWORK = ("connection", "timeout", "timed out", "resolve host", "curl:", "ssl"
 
 
 class SourceError(ValueError):
-    """Fiyat kaynağı cevap vermedi. `kind`: "network", "limit" ya da "other". Mesajda sembol yazmaz; onu çağıran ekler."""
+    """Fiyat kaynağı cevap vermedi. `kind`: "network", "limit", "binance" ya da "other". Mesajda sembol yazmaz; onu çağıran ekler."""
 
     def __init__(self, kind: str):
         super().__init__(MESSAGES[kind])

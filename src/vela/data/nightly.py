@@ -420,6 +420,7 @@ def main(argv: list[str] | None = None) -> int:
     from vela.data.symbols import load_symbols
 
     listed = load_symbols()
+    listed = listed[listed["asset_class"] != "kripto"]  # G-1471: Binance verisi dağıtılamaz, pakete girmez
     summary = prepare(args.dir, listed["symbol"].tolist(), calendar_path=args.takvim,
                       rates_dir=args.faiz, macro_dir=args.makro, panel_skip=former_bist(listed))
     print(report(summary))

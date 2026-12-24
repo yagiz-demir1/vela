@@ -93,6 +93,7 @@ def block_internet_downloads(monkeypatch):
     Gerçek indirme yolunu test eden test, fonksiyonu kendi içinde monkeypatch ile yeniden değiştirebilir.
     """
     monkeypatch.setattr("vela.data.loader._fetch_yfinance", _no_internet)
+    monkeypatch.setattr("vela.data.binance._get", _no_internet)  # G-1471
     try:
         import yfinance
     except ImportError:

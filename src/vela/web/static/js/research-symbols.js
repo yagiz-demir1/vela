@@ -43,7 +43,7 @@ const MAX_PICKED = 50; // sunucudaki sınırla aynı
 
 // G-827: kendi seçimindeki gruplar (sırasıyla) ve sembolün grubu.
 const SYMBOL_GROUPS = [['hisse', 'Hisseler'], ['vadeli', 'Vadeliler'], ['endeks', 'Endeksler'], ['emtia', 'Emtialar'],
-  ['doviz', 'Döviz'], ['diger', 'Diğer']];
+  ['doviz', 'Döviz'], ['kripto', 'Kripto'], ['diger', 'Diğer']];
 function symbolGroup(item) {
   if (item.symbol.endsWith('=F')) return 'vadeli';
   return SYMBOL_GROUPS.some(([key]) => key === item.asset_class) ? item.asset_class : 'diger';

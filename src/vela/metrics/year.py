@@ -12,6 +12,13 @@ MIN_SPAN = 7  # gün: daha kısa pencerede hafta içi piyasa da kesintisiz gör�
 LONG_SPAN = 60  # bundan uzun pencerede hafta içi piyasanın adım/gün oranı en çok 0,74 (44/60), kısasında 0,82 (9/11)
 
 
+def days_per_year_each(index: pd.DatetimeIndex) -> np.ndarray:
+    """Her gün için yıldaki gün sayısı, sadece o güne kadarki günlerden: 252 ya da 365. `index`: günlük, tekrarsız."""
+    days = index.to_numpy()
+    span = (days - days[0]) / np.timedelta64(1, "D")
+    return np.where((span >= MIN_SPAN) & (np.arange(len(days)) >= 0.95 * span), CALENDAR_YEAR, WEEKDAY_YEAR).astype(float)
+
+
 def days_per_year(index: pd.Index) -> float:
     """Günlük eğrinin yıllıklandırma sayısı. Haftalık, aylık, gün içi ya da tarihsiz seride eskisi gibi 252."""
     if not isinstance(index, pd.DatetimeIndex) or len(index) < 2:

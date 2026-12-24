@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from vela.data import market_close, pack_sync, yahoo_errors
+from vela.data import binance, market_close, pack_sync, yahoo_errors
 from vela.data.atomic import atomic_write_text, atomic_write_with
 from vela.data.filenames import safe_stem
 from vela.data.quality import without_stray_closes
@@ -589,7 +589,9 @@ def load_prices(
         # Klasör verilmezse VELA_CACHE_DIR (testler geçici klasöre ayarlar), yoksa .cache/prices.
         cache_dir = os.environ.get("VELA_CACHE_DIR", ".cache/prices")
     # G-621: gerçek kaynakta önce gece hazırlanan veri paketi; paketten sonraki günler ve paketsiz sembol Yahoo'dan.
-    read = source if source is not None else pack_sync.pack_first(_fetch_yfinance)
+    # G-1471: kripto pakette ve Yahoo'da değil, Binance'in arşivindedir.
+    own_source = binance.fetch_daily if binance.is_crypto(ticker) else pack_sync.pack_first(_fetch_yfinance)
+    read = source if source is not None else own_source
 
     def fetch(symbol: str, first: str, last: str) -> pd.DataFrame:
         if source is None:  # Yahoo beklenirken hesap sırasını `yahoo_errors.download` bırakır (paket okuması hesaptır)

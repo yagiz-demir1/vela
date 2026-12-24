@@ -161,7 +161,7 @@ def _read_symbols(path: Path) -> pd.DataFrame:
 
     # GBP, JPY: 07.12 (FTSE 100, Nikkei 225); CHF, CAD, CNY: sadece döviz kurları (G-894)
     valid_currencies = {"TRY", "EUR", "USD", "GBP", "JPY", "CHF", "CAD", "CNY"}
-    valid_classes = {"hisse", "endeks", "emtia", "doviz", "tahvil"}  # doviz: G-073; tahvil: getiri serileri (07.12)
+    valid_classes = {"hisse", "endeks", "emtia", "doviz", "tahvil", "kripto"}  # doviz: G-073; tahvil: getiri serileri (07.12); kripto: G-1471
 
     # Satır satır dolaşılmaz: liste 700 sembolü geçti (07.12) ve bu dosya her istekte okunuyor.
     bad_currency = df.loc[~df["currency"].isin(valid_currencies), "currency"]

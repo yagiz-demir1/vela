@@ -1448,3 +1448,8 @@ YGYO.IS,Yeşil GYO (borsadan çıktı),bist,BIST,TRY,hisse,Gayrimenkul,,Europe/I
 YYAPI.IS,Yeşil Yapı Endüstrisi,bist,BIST,TRY,hisse,İnşaat,,Europe/Istanbul
 YYLGD.IS,Yayla Agro Gıda,bist,BIST,TRY,hisse,Gıda,,Europe/Istanbul
 ZRGYO.IS,Ziraat GYO,bist,BIST,TRY,hisse,Gayrimenkul,,Europe/Istanbul
+BTCUSDT,Bitcoin (USDT),kripto,BINANCE,USD,kripto,,,UTC
+ETHUSDT,Ethereum (USDT),kripto,BINANCE,USD,kripto,,,UTC
+BNBUSDT,BNB (USDT),kripto,BINANCE,USD,kripto,,,UTC
+LTCUSDT,Litecoin (USDT),kripto,BINANCE,USD,kripto,,,UTC
+XRPUSDT,XRP (USDT),kripto,BINANCE,USD,kripto,,,UTC
