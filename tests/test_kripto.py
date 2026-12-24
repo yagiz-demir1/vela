@@ -12,6 +12,7 @@ from vela.data import binance, intraday, loader, nightly
 from vela.data.symbols import get_symbol, load_symbols, select_symbols
 from vela.data.yahoo_errors import SourceError
 from vela.engine.market_rules import allow_shorts, describe_cost
+from vela.engine.sessions import usable_opens
 from vela.forward.scorecard import judge, line_stats
 from vela.indicators.extra import bars_per_year_each
 
@@ -166,3 +167,16 @@ def test_paper_scorecard_uses_the_market_year(days, year):
     daily = pd.DataFrame({"symbol": "X", "date": days.strftime("%Y-%m-%d"), "prev_position": 1.0, "price_return": 0.0,
                           "strat_return": returns})
     assert judge(line_stats(daily), 1)["excess_annual"] == pytest.approx(returns[1:].mean() * year)
+
+
+def test_open_equal_to_the_last_close_is_real_only_in_a_market_that_never_closes():
+    def table(days):
+        close = 100 + np.random.default_rng(2).normal(0, 1, len(days)).cumsum()
+        start = np.r_[close[0], close[:-1]]
+        return pd.DataFrame({"open": start, "high": np.maximum(start, close) + 1, "low": np.minimum(start, close) - 1,
+                             "close": close}, index=days)
+
+    assert usable_opens(table(pd.date_range("2024-01-01", periods=366))).notna().all()
+    assert usable_opens(table(pd.bdate_range("2024-01-01", periods=250))).isna().all()
+    copied = table(pd.date_range("2024-01-01", periods=366))
+    assert usable_opens(copied.assign(open=copied["close"])).isna().all()  # o günün kapanışının kopyası kriptoda da hata
