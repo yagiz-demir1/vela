@@ -617,7 +617,8 @@ async function applyIndicatorSettings() {
   ind.params = params;
   ind.source = source || undefined;
   ind.priceSource = priceSource || undefined;
-  ind.style = readLooks(ind.def, form);
+  // Gizli açılan kendi göstergesinin çizgileri henüz bilinmez (kod çalışmadı): kayıtlı görünümü korunur.
+  ind.style = { ...ind.style, ...readLooks(ind.def, form) };
   const ownLevels = ind.def.display === 'panel' && levelsText(levels) !== levelsText(parseLevels(levelsText(ind.def.levels)));
   ind.levels = ownLevels ? levels : undefined;
   ind.fill = $('gosterge-ayar-dolgu')?.checked === false ? false : undefined;
