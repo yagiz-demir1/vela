@@ -218,6 +218,14 @@ Gemini'ye verilecek işler bu başlığın altına `GOREV_SABLONU.md` biçiminde
 
 **Kapsam dışı:** Dar ekran ve telefon görünümü (G-1480…1489), denemedeki öteki küçük bulgular (sonraki öneri).
 
+## [x] G-1473 · Tahvil getirileri ve petrol (Yağız 24.12)
+
+**Hedef:** ABD ve Euro bölgesi 2, 10, 30 yıllık tahvil getirisi ile WTI ve Brent spot fiyatı grafikte, formülde ve strateji kodunda gösterge olarak kullanılır (`getiri_eur_10()`, `petrol_brent()`).
+
+**Bitme şartı (test):** `tests/test_gunluk_seriler.py`.
+
+**Kapsam dışı:** Nedensellik tablosu ve gece paketi, sembol olarak grafik açmak (euro getirileri eksiye iniyor), FRED'den gelen eski iki seriyi taşımak.
+
 ## [x] G-1472 · Saatlik strateji testinin en küçük hâli (Yağız 24.12)
 
 **Hedef:** Grafiğin altındaki "Kendi stratejini yaz" testinde mum boyu seçilir: Günlük (varsayılan) ya da Saatlik (sadece kripto, sadece geliştirme dönemi).
