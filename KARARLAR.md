@@ -336,3 +336,14 @@ Yağız 23.12: testleri birleştir, gereksizleri sil, aynı işlemin sonucunu te
 
 ## 2026-12-24 · Varsayılan dil İngilizce (G-1355…G-1358)
 Yağız: "herseyin default hali ingilzce". Hiç `vela.*` ayarı olmayan (yeni) kişi English görür, işletim sisteminin diline bakılmaz (G-918 kalktı). Ayarı olup dil seçmemiş kişi Türkçede kalır (güncellemeyle habersiz dil değişmesin). Aynı kural sayfada (`kalici.js`) ve programın kutularında (`launcher_language.py`). Yapay zekâ cevabı sayfanın dilini izler. Kod içindeki Türkçe kaynak metinler ve `tests` değişmedi.
+
+## 2026-12-24 · Olay günü sayımı sadece Wikipedia kaydından; haber başlıkları ölçüme girmez (G-1380…G-1388)
+
+- **Sorun:** tablodaki `haber:<tür>` 13.12.2026'ya kadar yalnız Wikipedia'dan, sonra Wikipedia + haber başlıklarından doluyordu. Tür başına "olay günü" payı %21–25'ten %71'e çıktı (35 tür, 8 iş günü). İleri test böylece geçmişte ölçülenden başka bir şeyi sınıyordu.
+- **Karar:** sütunlar iki dönemde de Wikipedia'dan gelir (tablo sürümü 10). Haber başlığı olayları kütüphanede ayrı kaynak olarak birikir, güncel durum kipi onları kayıttan okumaya devam eder.
+- **Son günler boştur:** Wikipedia kaydı haftada bir büyür; son olay gününden sonrası 0 değil NaN yazılır. G-804'ün tarama boşluğu kuralı bu sütunlarda gerekmez oldu.
+- **Seçilmeyen yol:** başlık olayına "en az N kuruluş" şartı. N = 5 sıklığı tutturuyor (%22) ama eşik 8 güne göre seçilmiş olurdu ve iki kaynak yine farklı olayları sayar.
+- **Bedeli:** olay testleri en yeni olayları en çok yaklaşık 10 gün geç görür.
+- **Kaydın yaşı (G-1382):** 6 saate kadar kayıt kullanılır (ölçülen en uzun tarama arası 5,8 saat); canlı tarama önbelleği 3 saat kalır.
+- **Eksik sertifika zinciri (G-1383):** yalnız TCMB için ara sertifika, sertifikanın kendi gösterdiği adresten tamamlanır; kök ve sunucu adı denetimi aynen sürer (`data/tls.py`). Nedenin bu olduğu hata iletisinden çıkarıldı, buluttan TCMB'ye bağlanılamadığı için sunucuda denenmedi.
+- **Bilerek değiştirilmeyenler:** (1) aynı bağlantının değişen başlığı yeni satır kalır: örneklerde çoğu yeni bilgi taşıyor (ölü sayısı, sonuç). (2) 100 başlıkta en çok 40 önemli sınırı: istem değişirse 45 günlük kayıt yeniden sınıflanır, para harcar; sınıra değen grup 147'de 6–8.

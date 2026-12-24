@@ -18,10 +18,10 @@ günleridir; sütunlar:
   kullanır (G-801).
 - `olay:<kod>`: ekonomik takvimdeki olayın açıklandığı ilk iş günü 1, diğer günler 0 (hafta sonu açıklanan olay
   pazartesiye düşer).
-- `haber:<tür>` (G-782): o iş günü o türdeki haber ve Wikipedia olayı sayısı (olay kütüphanesinin `haber` ve
-  `wikipedia` satırları; hafta sonu pazartesiye). Sadece `news` verilince ve `events.news_kinds` türleri için; olay
+- `haber:<tür>` (G-782): o iş günü o türdeki Wikipedia olayı sayısı (olay kütüphanesinin `wikipedia`
+  satırları; hafta sonu pazartesiye; G-1380: haber başlıkları girmez). Sadece `news` verilince ve `events.news_kinds` türleri için; olay
   gününe hizalı, sadece olay kütüphanesi kullanır. Gece işinin tablosunda yoktur (kütüphane o tablodan kurulur).
-  G-804: haber taramasının boşluk kaydındaki (`news_gaps`, `scan_health.gaps`) günlerde olay yoksa değer 0 değil boştur
+  G-804: kaydın bilmediği dönemlerin (`news_gaps`; G-1380: son Wikipedia gününden sonrası) günlerinde olay yoksa değer 0 değil boştur
   (NaN: o gün kayıt eksikti, "olay yok" bilinmiyor); olay varsa sayı kalır. `news_gap_days` bu günleri sayar.
 
 Geleceğe bakmama kuralı: D satırındaki her değer D günü sonunda (UTC) biliniyordu. Ama piyasalar farklı saatlerde

@@ -87,6 +87,9 @@ def test_archive_filters_reduce_rows(client):
     assert total(q="ucret") == 1  # Türkçe harf farkı yok
     assert total(since="2026-12-16") == 3 and total(until="2026-12-15") == 2
     assert total(since="2026-12-16", until="2026-12-16") == 2
+    # G-1385: an verilirse gün UTC'ye göre değil o anlar arasıdır (bitiş anı girmez)
+    assert total(since="2026-12-16T08:45:00Z", until="2026-12-16T09:50:00Z") == 1
+    assert total(since="2026-12-16T21:00:00Z") == 1  # yayın saati yoksa görülme saati
     data = client.get("/api/news/archive", params={"limit": 2}).json()
     assert len(data["rows"]) == 2 and data["total"] == 5
     older = client.get("/api/news/archive", params={"limit": 2, "offset": 4}).json()["rows"]  # "Daha eski başlıklar"

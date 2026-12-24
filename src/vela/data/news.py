@@ -37,6 +37,7 @@ from html import unescape
 from html.entities import name2codepoint
 from pathlib import Path
 
+from vela.data import tls
 from vela.data.atomic import atomic_write_text
 
 COLUMNS = ("id", "source", "title", "url", "published_utc", "first_seen_utc")
@@ -105,6 +106,21 @@ def kind_of(code: str) -> str:
     """Arşivdeki satırın kaynak türü; kayıtta olmayan (eski) kaynak resmi sayılır."""
     source = SOURCES.get(code)
     return source.kind if source else "resmi"
+
+
+def company_of(code: str, title: str) -> str:
+    """Şirket bildirimi başlığının sembolü (büyük harf): ilk kelime. KAP başlığı ".IS" eki olmadan başlar."""
+    first = str(title or "").split(" ", 1)[0].upper()
+    return f"{first}.IS" if code == "kap" and first else first
+
+
+DAY_ONLY = frozenset({"ecb"})  # G-1386: bazı satırlarında saat yok, sadece gün var (gece yarısı yazılır)
+
+
+def published(row: dict) -> str:
+    """Satırın yayın zamanı; yoksa ya da kaynak sadece günü verdiyse "" (o zaman ilk görülme anı kullanılır)."""
+    value = row.get("published_utc") or ""
+    return "" if row.get("source") in DAY_ONLY and value.endswith("T00:00:00Z") else value
 
 
 def default_sources() -> list[str]:
@@ -336,7 +352,7 @@ def default_fetch(url: str) -> bytes:
         headers = {"User-Agent": sec_edgar.user_agent(), "Accept": "application/json, */*"}
         sec_edgar.GATE.wait()
     request = urllib.request.Request(url, headers=headers)
-    with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310 (sabit resmi adresler)
+    with tls.open_url(request, timeout=30) as response:  # sabit resmi adresler
         data = response.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
         raise ValueError("akış çok büyük")
