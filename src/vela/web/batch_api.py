@@ -25,7 +25,7 @@ from vela.engine.portfolio import align_closes, run_portfolio
 from vela.data.history import DEFAULT_START_NOTE
 from vela.indicators.coverage import flat_notes, late_notes
 from vela.research.evaluate import Member, evaluate_candidate, members_only, portfolio_weights
-from vela.results.db import count_trials, log_trials
+from vela.results.db import log_screen_trials, screen_trials
 from vela.strategies.sandbox import check_code, run_strategy_code_many
 from vela.ui.saved_strategies import MAX_CODE
 from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, effective_cost,
@@ -320,12 +320,14 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         if loaded.start is not None:
             notes.insert(0, DEFAULT_START_NOTE)
         rows.sort(key=lambda row: (row["sharpe"] is None, -(row["sharpe"] or 0.0), row["symbol"]))
-        log_trials(results_db, [{  # her sembol bir deneme; tek işlemde yazılır (08.12)
+        uncounted = log_screen_trials(results_db, [{  # her sembol bir deneme; tek işlemde yazılır (08.12)
             "ticker": row["symbol"], "strategy": f"python:{result['name']}", "params": result["params"],
             "start": development[row["symbol"]].index[0].date().isoformat(),
             "end": development[row["symbol"]].index[-1].date().isoformat(),
             "period": "gelistirme", "source": "ekran",
         } for row in rows])
+        if uncounted:
+            notes.append(uncounted)
 
         portfolio, halted, without = portfolio_summary(body, done, positions, raw_positions, development, read_daily,
                                                        notes, members.member)
@@ -385,7 +387,7 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             "failed_reasons": failed_reasons,
             "data_warnings": loaded.warnings,  # sembol → veri uyarıları (düzeltilen birim kırılması, şüpheli günler …)
             "lookahead": lookahead_found(result),
-            "trials": count_trials(results_db, "gelistirme", source="ekran"),
+            "trials": screen_trials(results_db, "gelistirme"),
             "cross": cross,
             "discovery": discovery,
         }

@@ -3966,6 +3966,8 @@
     "Komşu ayarlar": "Benachbarte Einstellungen",
     "Başka semboller": "Andere Symbole",
     "Riske göre al-tut'u geçme": "Schlägt Buy & Hold nach Risiko",
+    "Bu test deneme sayısına eklenemedi: sonuç dosyası meşgul ya da yazılamıyor.": "Dieser Test konnte nicht zur Zahl der Versuche hinzugefügt werden: Die Ergebnisdatei ist belegt oder nicht beschreibbar.",
+    "Final dönemi sonucu gösterilmedi: bakış sayılamadı, sonuç dosyası meşgul ya da yazılamıyor. Biraz sonra yeniden dene.": "Das Ergebnis des Finalzeitraums wurde nicht angezeigt: Der Blick konnte nicht gezählt werden, weil die Ergebnisdatei belegt oder nicht beschreibbar ist. Versuche es gleich noch einmal.",
     "Bu test türünde ölçülmez: geriye dönük teste gönderince ölçülür.": "In dieser Testart nicht gemessen: in den Backtest schicken, um es zu messen.",
     "Eski kayıt: bu denetim saklanmamış.": "Alter Eintrag: Diese Prüfung wurde nicht gespeichert.",
     "Geleceğe bakıyor: ileriki veriyi kullanıyor. Bu sonuç gerçekte elde edilemez.": "Schaut voraus: nutzt spätere Daten. Dieses Ergebnis ist in der Realität nicht erreichbar.",

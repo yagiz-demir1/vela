@@ -3966,6 +3966,8 @@
     "Komşu ayarlar": "Neighbouring settings",
     "Başka semboller": "Other symbols",
     "Riske göre al-tut'u geçme": "Beats buy & hold for its risk",
+    "Bu test deneme sayısına eklenemedi: sonuç dosyası meşgul ya da yazılamıyor.": "This test could not be added to the trial count: the results file is busy or cannot be written.",
+    "Final dönemi sonucu gösterilmedi: bakış sayılamadı, sonuç dosyası meşgul ya da yazılamıyor. Biraz sonra yeniden dene.": "The final-period result was not shown: the look could not be counted because the results file is busy or cannot be written. Try again in a moment.",
     "Bu test türünde ölçülmez: geriye dönük teste gönderince ölçülür.": "Not measured in this kind of test: send it to a backtest to measure it.",
     "Eski kayıt: bu denetim saklanmamış.": "Old record: this check was not stored.",
     "Geleceğe bakıyor: ileriki veriyi kullanıyor. Bu sonuç gerçekte elde edilemez.": "Looks ahead: it uses later data. This result cannot be achieved in reality.",
