@@ -23,7 +23,12 @@
     request.send();
     if (request.status === 200) ({ ayarlar: saved, kutu: box = null } = JSON.parse(request.responseText));
   } catch { /* sunucuya ulaşılamadı: sadece tarayıcı saklaması */ }
-  if (!saved || typeof saved !== 'object') return;
+  const NEW_KEY = 'vela-yeni'; // eşitlenmez: ayar dosyası okunamayan ilk açılışta "yeni kullanıcı" unutulmasın
+  if (!saved || typeof saved !== 'object') {
+    const keys = Array.from({ length: store.length }, (_, i) => store.key(i));
+    if (!keys.some((key) => key.startsWith(PREFIX))) try { store.setItem(NEW_KEY, '1'); } catch { /* saklama dolu */ }
+    return;
+  }
 
   const proto = Storage.prototype;
   const setItem = proto.setItem;
@@ -68,12 +73,11 @@
     }
   }
 
-  // G-918: ilk açılışta (hiç `vela.*` ayarı yok) dil sistemin dilidir; desteklenmeyen dilde English. Ayarı olan eski
-  // kullanıcının dili kendiliğinden değişmez. Türkçe zaten varsayılan (i18n.js DEFAULT_LANGUAGE), yazılmaz.
-  if (Object.keys(snapshot()).length === 0) {
-    const system = (navigator.languages || []).map((tag) => tag.slice(0, 2).toLowerCase());
-    const language = system.find((code) => ['tr', 'en', 'de'].includes(code)) || 'en';
-    if (language !== 'tr') setItem.call(store, 'vela.dil', language);
+  // G-1355: varsayılan dil English (sistemin diline bakılmaz). Hiç `vela.*` ayarı yoksa program ilk kez açılıyor; ayarı
+  // olup dil seçmemiş kişi eskiden beri Türkçe kullanıyordur, habersiz değişmez. İkisinde de dil yazılır: yazılmazsa
+  // yeni kullanıcı sonraki açılışta eski kullanıcı sanılırdı. Aynı kural: web/launcher_language.py.
+  if (store.getItem('vela.dil') === null) {
+    setItem.call(store, 'vela.dil', Object.keys(snapshot()).length && !store.getItem(NEW_KEY) ? 'tr' : 'en');
   }
 
   const changes = (keys) => Object.fromEntries(keys.map((key) => [key, store.getItem(key)])); // null: silindi

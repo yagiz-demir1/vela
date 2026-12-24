@@ -69,6 +69,13 @@ def no_real_account_project(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def turkish_launcher(monkeypatch):
+    """G-1356: program yazıları varsayılan olarak İngilizce; eski testler Türkçe metni denetler. Dili deneyen testler
+    (tests/test_varsayilan_dil.py) kendi dilini seçer."""
+    monkeypatch.setattr("vela.web.launcher_language._current", "tr")
+
+
+@pytest.fixture(autouse=True)
 def block_internet_downloads(monkeypatch):
     """Testlerde gerçek fiyat indirmesi yapılamaz (Claude, 2026-11-29).
 
