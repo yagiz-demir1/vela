@@ -46,7 +46,8 @@ from pathlib import Path
 from typing import Callable, Iterable, MutableMapping
 
 from vela.web import version as version_module
-from vela.web import masaustu_kaldirma
+from vela.web import launcher_language, masaustu_kaldirma
+from vela.web.launcher_language import say as msg
 from vela.web.masaustu_kopyalar import keep_only_installed
 from vela.web.version import bundle_root, installed_version
 
@@ -262,7 +263,7 @@ def wait_for_older(ports: list[int], status: Callable[[str], None], gone: Callab
         ports = [port for port in ports if not gone(port)]
         if not ports:
             return
-        status("Velmast'ın eski sürümü hâlâ açık. Onu kapatın; yeni sürüm kendiliğinden açılacak…")
+        status(msg("Velmast'ın eski sürümü hâlâ açık. Onu kapatın; yeni sürüm kendiliğinden açılacak…"))
         wait(1.0)
 
 
@@ -484,7 +485,7 @@ def main(argv: list[str] | None = None) -> int:
     if not args.test and (args.pencere or (bundle is not None and sys.platform == "win32")):
         return run_app(data, bundle, url, port, running, older)
     if running and not args.test:
-        print(f"Velmast zaten açık: {url}")
+        print(msg("Velmast zaten açık: {}", url))
         open_window(url)
         return 0
 
@@ -505,10 +506,10 @@ def main(argv: list[str] | None = None) -> int:
     if not args.tarayici_acma:
         threading.Thread(target=lambda: wait_until_up(url + "api/symbols") and open_window(url),
                          daemon=True).start()
-    print("Velmast çalışıyor")
+    print(msg("Velmast çalışıyor"))
     print(f"  Adres: {url}")
     print(f"  Veriler: {data}")
-    print("  Kapatmak için bu pencereyi kapatın.")
+    print("  " + msg("Kapatmak için bu pencereyi kapatın."))
     server.run()
     return 0
 
@@ -575,8 +576,8 @@ def window_problem(platform: str = sys.platform) -> str | None:
     try:
         from webview.platforms import winforms
     except Exception as error:  # .NET ya da pythonnet yüklenemedi
-        return f"pencere bileşeni yüklenemedi ({type(error).__name__})"
-    return None if winforms.renderer == "edgechromium" else "Microsoft Edge WebView2 kurulu değil"
+        return msg("pencere bileşeni yüklenemedi ({})", type(error).__name__)
+    return None if winforms.renderer == "edgechromium" else msg("Microsoft Edge WebView2 kurulu değil")
 
 
 def show_message(text: str) -> None:
@@ -595,30 +596,30 @@ def get_ready(data: Path, bundle: Path | None, exe: Path, url: str, port: int, r
     from vela.web import masaustu_guncelle as mg
 
     if update:
-        status("Güncelleme kontrol ediliyor…")
+        status(msg("Güncelleme kontrol ediliyor…"))
         release = mg.check_for_update(mg.bundle_version(bundle), fetch_json, mg.bundle_built_at(bundle))
         if release:
-            status(f"Yeni sürüm indiriliyor ({release['tag']})…")
+            status(msg("Yeni sürüm indiriliyor ({})…", release["tag"]))
             try:
                 mg.apply_update(exe, release, mg.with_percent(download, release["size"], release["tag"], status))
             except Exception as error:
                 version_module.save_update_problem(release["tag"], str(error))
-                status(f"Güncelleme yapılamadı ({error}); bu sürümle açılıyor…")
+                status(msg("Güncelleme yapılamadı ({}); bu sürümle açılıyor…", msg(str(error))))
             else:
-                status("Yeni sürüm açılıyor…")
+                status(msg("Yeni sürüm açılıyor…"))
                 _hidden([str(exe)], env=independent_env(os.environ, bundle), cwd=exe.parent)
                 return "yeniden"
     copied = mg.migrate_data(data, mg.source_candidates(data))
     if copied:
-        status(f"Eski kurulumdan {len(copied)} dosya taşındı.")
+        status(msg("Eski kurulumdan {} dosya taşındı.", len(copied)))
     if not running and not own_server_alive(state):
         wait_for_older(list(older), status)
-        status("Başlatılıyor…")
+        status(msg("Başlatılıyor…"))
         start_server(port, state)
         errors: list[str] = []
         if not wait_until_up(url + "api/symbols", timeout=120, errors=errors):
-            reason = errors[0] if errors else "sunucu 2 dakikada açılmadı"
-            status(f"Velmast başlatılamadı: {reason}. Ayrıntı: " + str(data / "vela_gunluk.txt"))
+            reason = errors[0] if errors else msg("sunucu 2 dakikada açılmadı")
+            status(msg("Velmast başlatılamadı: {}. Ayrıntı: {}", reason, data / "vela_gunluk.txt"))
             return "hata"
     return "hazir"
 
@@ -644,9 +645,8 @@ def run_in_browser(reason: str, data: Path, url: str, running: bool, state: dict
     open_page(url)
     if running:
         return 0
-    message(f"Velmast tarayıcınızda açıldı: {url}\n\n"
-            f"Kendi penceresinde açılamadı: {reason}. Kendi penceresi için WebView2'yi kurun:\n{WEBVIEW2_PAGE}\n\n"
-            "Velmast bu kutu açıkken çalışır. Kapatmak için Tamam'a basın.")
+    message(msg("Velmast tarayıcınızda açıldı: {}\n\nKendi penceresinde açılamadı: {}. Kendi penceresi için WebView2'yi "
+              "kurun:\n{}\n\nVelmast bu kutu açıkken çalışır. Kapatmak için Tamam'a basın.", url, reason, WEBVIEW2_PAGE))
     if state.get("server"):
         state["server"].should_exit = True
         state["thread"].join(15)
@@ -784,7 +784,7 @@ def run_app(data: Path, bundle: Path | None, url: str, port: int, running: bool,
                 window.destroy()
         except Exception:
             traceback.print_exc()
-            status("Bir hata oldu. Ayrıntı: " + str(data / "vela_gunluk.txt"))
+            status(msg("Bir hata oldu. Ayrıntı: {}", data / "vela_gunluk.txt"))
 
     try:
         webview.start(background, **window_start_options(data))
@@ -840,6 +840,7 @@ def run() -> int:
         from vela.web import masaustu_guncelle as mg
 
         close_splash()  # günlük açılmaz: kayıt klasörü silinecek olabilir
+        launcher_language.use(launcher_language.of(data_dir()))
         return masaustu_kaldirma.uninstall(mg.install_target(os.environ), data_folders(), _hidden,
                                          silent=masaustu_kaldirma.SILENT in sys.argv)
     frozen = getattr(sys, "frozen", False) and sys.platform == "win32"
@@ -857,6 +858,7 @@ def run() -> int:
             tries=1 if not at_target else MOVE_TRIES if just_installed else 5)
     except OSError:
         moved = False
+    launcher_language.use(launcher_language.of(data_dir()))  # G-1356: açılış ve kurulum yazılarının dili
     _log_to_file_when_windowed()
     if moved:
         print(f"Eski veri klasörü {APP_NAME} adıyla taşındı.")
@@ -869,7 +871,7 @@ def run() -> int:
     except Exception:
         traceback.print_exc()
         if "--test" not in sys.argv and sys.stdin and sys.stdin.isatty():
-            input("\nBir hata oldu. Kapatmak için Enter'a basın…")
+            input("\n" + msg("Bir hata oldu. Kapatmak için Enter'a basın…"))
         return 1
 
 

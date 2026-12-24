@@ -1,54 +1,56 @@
-"""G-918: ilk açılışta arayüz dili sistemin dilidir; dil seçmiş ya da uygulamayı zaten kullanan kişide değişmez."""
+"""G-1355 (Yağız 24.12): ilk kez açan İngilizce görür (sistem Türkçe olsa da); eskiden beri kullananın dili değişmez."""
+
+import json
 
 import pytest
-from sayfa import AppPage, PAGE_SIZE
+from sayfa import PAGE_SIZE, AppPage
 
-from test_dil import LANGUAGE_KEY, wait_for_chart
-
-CHART_WORD = {"tr": "Hacim", "en": "Volume", "de": "Volumen"}
+ANSWER = "() => [localStorage.getItem('vela.dil'), document.documentElement.lang]"
 
 
 @pytest.fixture
-def open_with(browser, server):
-    """Verilen sistem diliyle yeni bir tarayıcı açar; `stored`: açılıştan önce kayıtlı `vela.*` ayarları."""
-    contexts = []
-
-    def start(system_locale: str, stored: dict | None = None) -> AppPage:
-        context = browser.new_context(viewport=PAGE_SIZE, locale=system_locale)
-        contexts.append(context)
-        # Sunucudaki ayar dosyası başka testten dolu kalmış olabilir: ilk açılış boş dosyayla denenir.
-        context.route("**/api/arayuz-ayarlari", lambda route: route.fulfill(json={"ayarlar": stored or {}}))
-        app = AppPage(context.new_page(), server.url)
-        app.page.goto(app.base_url)
-        return app
-
-    yield start
-    for context in contexts:
-        context.close()
+def brand_new(browser, server):
+    """Saklaması bomboş, ilk kez açan kişi."""
+    context = browser.new_context(viewport=PAGE_SIZE, locale="tr-TR")
+    yield AppPage(context.new_page(), server.url)
+    context.close()
+    server.wait_idle()
 
 
-def language(app) -> str:
-    return app.page.evaluate("() => document.documentElement.lang")
+def open_with(app, script: str | None):
+    if script:
+        app.page.add_init_script(script)
+    app.open()
 
 
-@pytest.mark.parametrize("system_locale, expected", [("de-AT", "de"), ("en-GB", "en"), ("tr-TR", "tr"), ("fr-FR", "en")])
-def test_first_start_uses_the_system_language(open_with, system_locale, expected):
-    app = open_with(system_locale)
-    wait_for_chart(app, CHART_WORD[expected])
-    assert language(app) == expected
-    assert app.page.input_value("#ayarlar-dil") == expected
-    app.page.reload()  # ikinci açılışta (artık başka ayarlar da kayıtlı) dil aynı kalır
-    wait_for_chart(app, CHART_WORD[expected])
-    assert language(app) == expected
-    assert app.problems == []
+def test_first_visit_on_a_turkish_system_is_english_and_stays_english(brand_new):
+    open_with(brand_new, None)
+    assert brand_new.page.evaluate(ANSWER) == ["en", "en"]
+    brand_new.page.reload()
+    brand_new.page.wait_for_function("document.documentElement.style.visibility === ''")
+    assert brand_new.page.evaluate(ANSWER) == ["en", "en"]
 
 
-@pytest.mark.parametrize("stored, expected", [
-    ({LANGUAGE_KEY: "tr"}, "tr"),  # seçilmiş dil önce gelir
-    ({LANGUAGE_KEY: "de"}, "de"),
-    ({"vela.rehber": "goruldu"}, "tr"),  # güncellemeden önceki kullanıcı: dili kendiliğinden değişmez
-])
-def test_existing_user_keeps_the_language(open_with, stored, expected):
-    app = open_with("en-US", stored)
-    wait_for_chart(app, CHART_WORD[expected])
-    assert language(app) == expected
+def test_existing_user_who_never_chose_stays_turkish(app):
+    open_with(app, None)  # `app`: rehberi görmüş, yani programı eskiden beri kullanan biri
+    assert app.page.evaluate(ANSWER) == ["tr", "tr"]
+
+
+@pytest.mark.parametrize("chosen", ["tr", "de"])
+def test_chosen_language_is_kept(brand_new, chosen):
+    open_with(brand_new, f"localStorage.setItem('vela.dil', {json.dumps(chosen)})")
+    assert brand_new.page.evaluate(ANSWER) == [chosen, chosen]
+
+
+def test_ready_strategy_names_are_shown_in_english_even_in_data_cells(brand_new):
+    """G-1358: kayıttaki ad Türkçe kalır; `translate="no"` hücresinde bile İngilizcesi görünür, başka metin değişmez."""
+    open_with(brand_new, None)
+    brand_new.page.evaluate("""() => {
+      const cell = (text) => Object.assign(document.createElement('span'), { textContent: text, translate: false });
+      const box = Object.assign(document.createElement('div'), { id: 'dil-denemesi' });
+      box.append(cell('RSI dönüşü'), cell('Bollinger kırılımı (n=20)'), cell('Akçansa (borsadan çıktı)'), cell('Benim Kaydet'));
+      document.body.append(box);
+    }""")
+    brand_new.page.wait_for_function("document.querySelector('#dil-denemesi span').textContent !== 'RSI dönüşü'")
+    shown = brand_new.page.eval_on_selector_all("#dil-denemesi span", "els => els.map(e => e.textContent)")
+    assert shown == ["RSI reversal", "Bollinger breakout (n=20)", "Akçansa (delisted)", "Benim Kaydet"]

@@ -64,8 +64,10 @@ def app(browser, server):
 
 @pytest.fixture
 def fresh_app(browser, server):
-    """Uygulamayı ilk kez açan kullanıcı: tarayıcı saklaması boş, rehber görülmemiş (G-201)."""
+    """Uygulamayı ilk kez açan kullanıcı: rehber görülmemiş (G-201). Testler Türkçe metni denetlediği için dil seçilmiş
+    sayılır (G-1355: hiç ayar yoksa English açılır; onu `test_ilk_dil.py` dener)."""
     context = browser.new_context(viewport=PAGE_SIZE, locale="tr-TR")
+    context.add_init_script("if (!localStorage.getItem('vela.dil')) localStorage.setItem('vela.dil', 'tr')")
     page = AppPage(context.new_page(), server.url)
     yield page
     context.close()

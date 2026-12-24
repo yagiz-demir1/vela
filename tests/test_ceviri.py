@@ -118,9 +118,9 @@ def test_default_language_is_one_setting_shared_with_index_html():
     # Varsayılan dil tek yerde (i18n.js DEFAULT_LANGUAGE); index.html'deki ilk betik aynı değeri kullanır.
     script = (STATIC_DIR / "js" / "i18n.js").read_text(encoding="utf-8")
     default = re.search(r"export const DEFAULT_LANGUAGE = '(\w+)';", script).group(1)
-    assert default == "tr"
+    assert default == "en"  # G-1355 (Yağız 24.12)
     html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
-    assert f"(localStorage.getItem('vela.dil') || '{default}') !== '{default}'" in html  # G-450: her çeviri dili
+    assert f"(localStorage.getItem('vela.dil') || '{default}') !== 'tr'" in html  # G-450: her çeviri dili (Türkçe dışı)
 
 
 # --- G-160d: sunucunun kullanıcıya dönen hata mesajları -----------------------------------------------------------------

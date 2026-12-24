@@ -296,4 +296,4 @@ jobs:
           $ozet = (Get-FileHash dist\Velmast.exe -Algorithm SHA256).Hash.ToLower()
           gh release create $env:VELA_SURUM dist\Velmast.exe dist\Adiutorius.exe dist\Vela.exe dist\BENIOKU.txt dist\surum.json --repo $env:GITHUB_REPOSITORY `
             --target $env:GITHUB_SHA --title "Velmast $env:VELA_SURUM" --latest `
-            --notes "Velmast.exe'yi indirip çift tıklayın. Kurulu program her açılışta bu sürüme kendiliğinden geçer. Adiutorius.exe ve Vela.exe sadece eski adla kurulu programların yeni ada geçişi içindir. Velmast.exe SHA-256: $ozet"
+            --notes "Download Velmast.exe and double-click it. An installed program switches to this version by itself the next time it opens. Adiutorius.exe and Vela.exe only move programs installed under the old names to the new one. Velmast.exe SHA-256: $ozet"

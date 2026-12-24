@@ -10,6 +10,7 @@ import {
 } from './api.js';
 import { $, element, confirmFirst, setBoxStatus, messageRow, showFieldsOf } from './dom.js';
 import { state } from './state.js';
+import { t } from './i18n.js';
 
 const CHECK_EVERY_MS = 10 * 60 * 1000;
 const REPEAT = { her_sefer: 'Her seferinde', bir_kez: 'Bir kez' };
@@ -151,7 +152,7 @@ export function followChartSymbol() {
 function notify(count) {
   if (!count || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
   try {
-    new Notification('Velmast alarmı', { body: `${count} yeni tetiklenme var.` });
+    new Notification(t('Velmast alarmı'), { body: t(`${count} yeni tetiklenme var.`) }); // bildirim sayfa çevirisinin dışındadır
   } catch {
     // bazı pencerelerde (ör. masaüstü uygulaması) bildirim desteklenmez; sayı düğmede görünür
   }
