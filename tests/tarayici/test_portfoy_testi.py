@@ -96,4 +96,8 @@ def test_cost_and_risk_rules_are_set_on_the_page(app):
     app.page.fill("#karma-maliyet", "25")
     run(app)
     assert bodies[-1]["cost_bps"] == 25 and bodies[-1]["risk"]["vol_target_pct"] == 15
+    app.page.fill("#karma-maliyet", "")
+    with app.page.expect_response("**/api/strategy/portfolio", timeout=90_000):
+        app.page.click("#portfoy-test-et")
+    assert bodies[-1]["cost_bps"] == 10  # boş kutu maliyetsiz test demek değil
     assert app.problems == []

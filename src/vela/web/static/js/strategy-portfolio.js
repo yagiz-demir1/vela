@@ -282,6 +282,11 @@ function renderChart(result) {
   state.chart.timeScale().fitContent();
 }
 
+function costBps() { // boş ya da geçersiz kutu 0 maliyet sayılmaz: paneldeki gibi 10
+  const value = Number.parseFloat($('karma-maliyet').value);
+  return Number.isFinite(value) && value >= 0 ? value : 10;
+}
+
 async function run() {
   if (state.running) return;
   if (!state.loaded) await showPortfolioTab();
@@ -308,7 +313,7 @@ async function run() {
       sleeves.push(sleeve);
     }
     const result = await postStrategyPortfolio({
-      sleeves, cost_bps: Number.parseFloat($('karma-maliyet').value) || 0, assumptions: getAssumptions(), risk: getRisk(),
+      sleeves, cost_bps: costBps(), assumptions: getAssumptions(), risk: getRisk(),
     });
     state.result = result;
     renderSummary(result);
