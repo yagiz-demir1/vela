@@ -42,8 +42,9 @@ komut satırına yazılmaz.
 | `gece-bakimi.timer` | 02:30 | Son sürümü hazırlayıp dener, kapıyı yeniler, her kutuyu yedekleyip yeni sürümle açar (~10 sn kapalı kalır) |
 | `unattended-upgrades` | günlük | Ubuntu güvenlik güncellemeleri; gerekirse 05:00'te sunucu yeniden başlar |
 
-- **Test çalıştıran kutu** kesilmez: 20 dakikada bir yeniden bakılır, bütün gece çalışırsa ertesi geceye kalır (yedeği de).
-- **Bozuk sürüm:** açılmayan imaj kullanılmaz. İlk kutu yeni sürümle açılmazsa ötekiler eski sürümde kalır.
+- **İşlemciyi kullanan kutu** (çalışan test) kesilmez: 20 dakikada bir yeniden bakılır, bütün gece çalışırsa ertesi geceye kalır (yedeği
+  de). Karar 40 saniyede beş ölçümle verilir; o sırada yalnız veri bekleyen bir test kesilebilir.
+- **Bozuk sürüm:** kutusu ya da kapısı açılmayan imaj kullanılmaz. Gerçek kayıtlarla kapı ya da ilk iki kutu açılmazsa eski imaja dönülür.
 - **Belirli bir sürümde kalmak ya da eskiye dönmek:** `/etc/adiutorius.env` dosyasına `SURUM=v2026.12.24-…` yaz, sonra
   `sudo systemctl start gece-bakimi`. Satır silinince yeniden son sürüme geçer.
 - **Sunucu dosyaları** (`kutu_ac.py`, `gece.py`, compose dosyaları) kök yetkisiyle çalıştığı için kendiliğinden güncellenmez; değişmişse
@@ -57,7 +58,8 @@ Disk bağlı değilken kutu hiç başlamaz: boş kayıtlarla açılmaz.
 
 ### Yedek ve geri yükleme
 
-Her gece `/srv/adiutorius/yedekler/<gün>/<kimlik>.tar.gz`, 7 gün; fiyat verisi girmez (yeniden iner). **Aynı sunucudadır:** sunucu
+Her gece `/srv/adiutorius/yedekler/<gün>/<kimlik>.tar.gz`, 7 gün; fiyat verisi girmez (yeniden iner). Yer azsa en
+eskiler önce silinir, her kişinin son yedeği kalır; yine yer yoksa yedek alınmaz ve günlüğe yazılır. **Aynı sunucudadır:** sunucu
 giderse yedek de gider; sağlayıcının kendi yedeği de açılmalı. Geri yükleme:
 
 ```bash
@@ -98,7 +100,7 @@ journalctl -u kutu-ac -n 20   # ne yaptı, neden açamadı
   başlatılır. Adresler farklıysa kutu kapının ilettiği istekleri reddeder.
 - **Yeni sürümden sonra** kutular eski imajla çalışmayı sürdürür; gece bakımı onları yeniler.
 - **Kişinin kayıtlarını silmek** (geri alınamaz): kutu silindikten sonra
-  `umount /srv/adiutorius/kisiler/$KISI; rm /srv/adiutorius/diskler/$KISI.img`
+  `umount /srv/adiutorius/kisiler/$KISI; rm /srv/adiutorius/diskler/$KISI.img /srv/adiutorius/yedekler/*/$KISI.tar.gz`
 
 ## Elle açmak (görev çalışmıyorsa)
 

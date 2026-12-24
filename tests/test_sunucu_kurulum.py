@@ -188,12 +188,13 @@ def test_new_release_is_tried_before_it_replaces_the_old_one(server):
     result = night(server, "guncelle")
     assert result.returncode == 0, result.stderr
     assert server.index(f"^docker build .*--label surum={COMMIT}.*--build-arg SURUM={COMMIT} 2026-12-24") \
-        < server.index("^docker run .*--network none .*adiutorius:aday") < server.index("^docker exec .*vela.gate.app") \
-        < server.index("^docker tag adiutorius:aday adiutorius$")
+        < server.index("^docker run .*--network none .*adiutorius:aday$") \
+        < server.index("^docker run .*--network none .*adiutorius:aday python -m vela.gate") \
+        < server.index("^docker tag adiutorius adiutorius:onceki$") < server.index("^docker tag adiutorius:aday adiutorius$")
 
 
-def test_release_that_does_not_open_is_dropped(server):
-    server.answers = answers(extra=[["^docker exec .*vela.gate.app", None]])
+def test_release_whose_gate_does_not_start_is_dropped(server):
+    server.answers = answers(extra=[["^docker run .*vela.gate", None]])
     assert night(server, "guncelle").returncode == 1
     assert not [line for line in server.calls if line.startswith("docker tag")]
     server.index("^docker rmi --force adiutorius:aday")
@@ -217,7 +218,12 @@ def mounted(server, monkeypatch):
     module = importlib.import_module("gece")
     monkeypatch.setattr(module.os.path, "ismount", lambda path: True)
     monkeypatch.setenv("PATH", f"{server.folder / 'bin'}:/usr/bin:/bin")
-    monkeypatch.setattr(module, "wait_ready", lambda name: module.docker("exec", name, "hazir"))
+    monkeypatch.setattr(module, "wait_ready", lambda name, port=8000: module.docker("exec", name, "hazir"))
+    monkeypatch.setattr(module, "SAMPLE_WAIT", 0)
+    server.usage = {}  # klasör -> (dolu, boş)
+    real = module.shutil.disk_usage
+    monkeypatch.setattr(module.shutil, "disk_usage", lambda path: real(path)._replace(
+        used=server.usage.get("dolu", 0), free=server.usage.get("bos", 10**12)))
 
     def start(job="bakim") -> int:
         (server.folder / "cevap.json").write_text(json.dumps(server.answers))
@@ -277,12 +283,72 @@ def test_box_opens_again_even_if_its_backup_fails(server, mounted, monkeypatch):
     assert [path.name for path in (server.root / "yedekler").rglob("*.tar.gz")] == [f"{person(2)}.tar.gz"]
 
 
-def test_release_that_breaks_the_first_box_does_not_reach_the_others(server, mounted):
-    for number in (1, 2):
+def opened(server) -> list[str]:
+    return [line.split()[2][5:] for line in server.calls if re.search("^docker exec kutu-.* hazir", line)]
+
+
+def test_release_that_breaks_the_first_two_boxes_is_taken_back(server, mounted):
+    people = [person(number) for number in (1, 2, 3)]
+    for number in (1, 2, 3):
         add_person(server, number)
-    server.answers = answers([person(1), person(2)], extra=[["^docker exec .* hazir", None]])
+    server.answers = answers(people, extra=[["^docker exec kutu-.* hazir", None]])
     assert mounted() == 1
-    assert [person(2) in line for line in server.calls if line.startswith("docker stop")] == [False]
+    assert opened(server) == [people[0], people[1], people[0], people[1], people[2]]  # ilk ikisi eski imajla yeniden açıldı
+    back = server.index("^docker tag adiutorius:onceki adiutorius$")
+    assert back > server.index(f"^docker compose -p kutu-{people[1]}")
+    assert len(list(server.root.rglob("*.tar.gz"))) == 3
+
+
+def test_one_persons_broken_box_does_not_stop_the_others(server, mounted):
+    people = [person(number) for number in (1, 2, 3)]
+    for number in (1, 2, 3):
+        add_person(server, number)
+    server.answers = answers(people, extra=[[f"^docker exec kutu-{people[0]} hazir", None], [f"^docker stats .*{people[0]}", "--"]])
+    assert mounted() == 1
+    assert opened(server) == people and len(list(server.root.rglob("*.tar.gz"))) == 3
+    assert not [line for line in server.calls if line == "docker tag adiutorius:onceki adiutorius"]
+
+
+def test_nothing_is_taken_back_when_the_release_did_not_change(server, mounted):
+    add_person(server, 1)
+    server.answers = answers([person(1)], installed=COMMIT, extra=[["^docker exec kutu-.* hazir", None]])
+    assert mounted() == 1
+    assert not [line for line in server.calls if line.startswith("docker tag")]
+
+
+def test_gate_that_does_not_start_goes_back_to_the_old_release(server, mounted):
+    add_person(server, 1)
+    server.answers = answers([person(1)], extra=[["^docker compose -p kapi", None]])
+    assert mounted() == 1
+    assert server.index("^docker compose -p kapi") < server.index("^docker tag adiutorius:onceki adiutorius$")
+    assert len([line for line in server.calls if line.startswith("docker compose -p kapi")]) == 2 and opened(server) == [person(1)]
+
+
+def test_updated_files_stay_readable_for_the_boxes_user(server, mounted, monkeypatch):
+    """Dar umask ile alınan sürümün dosyaları imaja 0600 girer, 10001 programı açamazdı."""
+    module, seen = sys.modules["gece"], []
+    monkeypatch.setattr(module, "update", lambda *a: seen.append(os.umask(0o022)))
+    mounted("guncelle")
+    assert seen == [0o022]
+
+
+def test_backup_is_skipped_when_it_would_fill_the_server(server, mounted, capsys):
+    add_person(server, 1)
+    server.answers = answers([person(1)])
+    server.usage.update(dolu=5 * 10**9, bos=12 * 10**9)
+    assert mounted() == 1
+    assert "yedek için yer yok" in capsys.readouterr().err
+    assert not list(server.root.rglob("*.tar.gz")) and opened(server) == [person(1)]
+
+
+def test_huge_sparse_file_does_not_hold_the_night(server, mounted):
+    folder = add_person(server, 1)
+    with open(folder / "veri" / "seyrek", "wb") as file:
+        file.truncate(4 * 10**12)
+    server.answers = answers([person(1)])
+    assert mounted() == 0
+    archive, = server.root.rglob("*.tar.gz")
+    assert archive.stat().st_size < 10**6
 
 
 def test_box_stopped_by_hand_is_backed_up_but_not_opened(server, mounted):
@@ -299,16 +365,24 @@ def test_failed_update_still_leaves_a_backup_of_the_night(server, mounted):
     assert len(list((server.root / "yedekler").rglob("*.tar.gz"))) == 1
 
 
-def test_backups_older_than_a_week_are_deleted_and_the_last_one_stays(server, mounted, monkeypatch):
+def test_old_backups_go_but_everyones_last_one_stays(server, mounted):
     module, folder, today = sys.modules["gece"], server.root / "yedekler", date(2026, 12, 24)
-    for days in (0, 1, 6, 7, 30):
-        (folder / (today - timedelta(days=days)).isoformat()).mkdir(parents=True)
+
+    def left() -> list[str]:
+        return sorted(f"{path.parent.name} {int(path.name[:8], 16)}" for path in folder.glob("*/*.gz"))
+
+    for number, ages in ((1, (0, 1, 6, 7, 30)), (2, (9, 20))):  # ikinci kişinin son geceleri alınamamış
+        for days in ages:
+            day = folder / (today - timedelta(days=days)).isoformat()
+            day.mkdir(parents=True, exist_ok=True)
+            (day / f"{person(number)}.tar.gz").touch()
     (folder / "elle-alinan").mkdir()
     module.clean_backups(folder, today)
-    assert sorted(path.name for path in folder.iterdir()) == ["2026-12-18", "2026-12-23", "2026-12-24", "elle-alinan"]
-    monkeypatch.setattr(module, "MIN_FREE", 10**18)
+    assert left() == ["2026-12-15 2", "2026-12-18 1", "2026-12-23 1", "2026-12-24 1"]
+    assert not (folder / "2026-12-04").exists() and (folder / "elle-alinan").exists()
+    server.usage["bos"] = 0
     module.clean_backups(folder, today)
-    assert sorted(path.name for path in folder.iterdir()) == ["2026-12-24", "elle-alinan"]
+    assert left() == ["2026-12-15 2", "2026-12-24 1"]
 
 
 # Paket komutu
@@ -358,7 +432,9 @@ def test_firewall_block_is_ascii_and_lets_ssh_in_before_it_closes():
     """ufw kural dosyasını ASCII olarak yeniden yazar; Türkçe harf kurulumu yarıda keser."""
     re.search(r"<<'KURALLAR'\n(.*?)^KURALLAR$", SETUP, re.M | re.S).group(1).encode("ascii")
     body = re.search(r"^duvar\(\) \{\n(.*?)^\}", SETUP, re.M | re.S).group(1)
-    assert body.index("ufw allow") < body.index("prepend deny from 172.16.0.0/12") < body.index("ufw --force enable")
+    assert body.index("ufw allow") < body.index("prepend deny from") < body.index("ufw --force enable")
+    assert "172.16.0.0/12 " not in re.sub(r"#.*", "", body)  # sağlayıcının iç ağından gelen yönetici dışarıda kalmasın
+    assert body.index("--dport 53 -j RETURN") < body.index("-d 169.254.0.0/16 -j DROP")
 
 
 def test_every_unit_runs_an_installed_file_and_is_enabled():
@@ -371,7 +447,7 @@ def test_every_unit_runs_an_installed_file_and_is_enabled():
     for path in BOX.glob("*.timer"):
         assert path.name in re.search(r"^ZAMANLAYICILAR=\((.*)\)$", SETUP, re.M).group(1)
     disks = (BOX / "kisi-diskleri.service").read_text(encoding="utf-8")
-    assert "Before=docker.service" in disks and "WantedBy=docker.service" in disks and "systemctl enable --now docker kisi-diskleri.service" in SETUP
+    assert "Before=docker.service" in disks and "WantedBy=docker.service" in disks and "systemctl enable --now kisi-diskleri.service || uyar" in SETUP
 
 
 def test_tunnel_has_the_address_the_gate_accepts_and_no_open_port():

@@ -341,6 +341,6 @@ Yağız 23.12: testleri birleştir, gereksizleri sil, aynı işlemin sonucunu te
 
 - **Kişi sınırı** disk dosyasıdır (5 GB, ext4, yeri baştan ayrılır), dosya sistemi kotası değil: ext4/XFS proje kotasında dosyanın sahibi kendi dosyasının proje numarasını değiştirebilir; sağlayıcının hazır diskinde kota çoğu zaman kapalıdır. Bedeli: boş kişi de 5 GB tutar.
 - **Bağlı olmayan disk:** klasör değiştirilemez işaretlidir, Docker oraya bir şey açamaz ve kutu başlamaz. Yoksa kişi boş kayıtlarla açılan bir kutu görürdü.
-- **Güncelleme** her gece son sürüm etiketinden yapılır; yeni imaj önce boş klasörle denenir, sonra kutular tek tek yenilenir ve ilk bozulanda durulur. Kök yetkili sunucu dosyaları kendiliğinden güncellenmez: depoya yazabilen biri sunucuda kök olamasın.
+- **Güncelleme** her gece son sürüm etiketinden yapılır; yeni imaj önce boş klasörle denenir, sonra kutular tek tek yenilenir; kapı ya da ilk iki kutu açılmazsa eski imaja dönülür. Tek bozuk kutu ötekileri durdurmaz. Kök yetkili sunucu dosyaları kendiliğinden güncellenmez: depoya yazabilen biri sunucuda kök olamasın.
 - **Anahtarlar** kurulum betiğinde ve depoda yoktur; kurarken sorulur, yalnız kökün açabildiği klasöre yazılır.
 - **Seçilmeyen yollar:** Ansible/Terraform (tek sunucu için ek araç); veri paketini kutuların indirmesi (anahtar kutuya girerdi); yedeği kutu çalışırken almak (veritabanı yarım kopyalanabilir).

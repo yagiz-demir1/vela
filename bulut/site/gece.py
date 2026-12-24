@@ -3,9 +3,10 @@
 
 - `paket`: veri paketini indirir (`veri-paketi.timer`, 3 saatte bir; değişmeyen dosya yeniden inmez). İndirme, programın imajında ve
   kutuların kullanıcısıyla (10001) çalışır: dosyalar yalnız sahibine açık yazılır.
-- `guncelle`: son sürümün imajını hazırlar. Yeni imaj önce boş bir klasörle, ağsız denenir; açılmazsa eskisi kullanılmayı sürdürür.
+- `guncelle`: son sürümün imajını hazırlar. Yeni imajın kutusu ve kapısı önce boş klasörle, ağsız denenir; açılmazsa eskisi kalır.
 - `bakim`: her gece `guncelle`, sonra kapıyı ve kutuları yeniler. Kutu tek tek durdurulur, yedeği alınır, yeni imajla açılır (~10 sn).
-  Test çalıştıran kutuya dokunulmaz, biraz sonra yeniden bakılır. İlk açılamayan kutuda durulur: ötekiler eski sürümde kalır.
+  İşlemciyi kullanan kutuya dokunulmaz, biraz sonra yeniden bakılır. Yeni sürümle kapı ya da ilk iki kutu açılmazsa eski imaja
+  dönülür. Tek kişinin bozuk kutusu ötekilerin yedeğini ve güncellemesini durdurmaz.
 
 Kök yetkisiyle çalışan bu dosyalar kendiliğinden güncellenmez; değişmişse günlüğe yazılır ve kur.sh yeniden çalıştırılır.
 """
@@ -25,15 +26,18 @@ SITE = Path(__file__).resolve().parent
 sys.path.insert(0, str(SITE))  # `python3 -I` betiğin klasörünü aramaz; klasör yalnız köke aittir
 from kutu_ac import GATE, OWNER, docker, existing_boxes, join_gate, run  # noqa: E402
 
-IMAGE, CANDIDATE = "adiutorius", "adiutorius:aday"
+IMAGE, CANDIDATE, PREVIOUS = "adiutorius", "adiutorius:aday", "adiutorius:onceki"
+GATE_USER = 10002  # kapi-compose.ornek.yml
 ADDRESS = "https://app.velmast.com"
 REF = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]*")
 LONG = 3600
 KEEP_DAYS = 7
 MIN_FREE = 8 * 10**9
-BUSY_PERCENT = 15.0
+BACKUP_TIMEOUT = 900
+BUSY_PERCENT = 5.0
+SAMPLES, SAMPLE_WAIT = 5, 10.0  # veri bekleyen test tek bakışta boşta görünür
 ROUNDS = 6
-ASK = "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/robots.txt', timeout=8)"
+ASK = "import urllib.request; urllib.request.urlopen('http://127.0.0.1:{port}/robots.txt', timeout=8)"
 SKIPPED = ("./depo", "./fiyatlar")  # yeniden inen fiyat verisi
 
 
@@ -49,11 +53,11 @@ def download_pack(root: Path) -> None:
                  timeout=LONG).strip())
 
 
-def wait_ready(name: str, seconds: float = 120) -> None:
+def wait_ready(name: str, port: int = 8000, seconds: float = 120) -> None:
     deadline = time.monotonic() + seconds
     while True:
         try:
-            docker("exec", name, "python", "-c", ASK, timeout=30)
+            docker("exec", name, "python", "-c", ASK.format(port=port), timeout=30)
             return
         except RuntimeError as error:
             if time.monotonic() > deadline:
@@ -68,7 +72,8 @@ def installed_commit() -> str:
         return ""
 
 
-def update(repo: Path) -> None:
+def update(root: Path, repo: Path) -> bool:
+    """Döner: imaj değişti mi (eskisi `PREVIOUS` adıyla durur)."""
     def git(*args: str) -> str:
         return run("git", "-C", str(repo), *args, timeout=LONG).strip()
 
@@ -79,12 +84,15 @@ def update(repo: Path) -> None:
     commit = git("rev-parse", "--verify", f"{ref}^{{commit}}")
     if commit == installed_commit():
         print(f"Program güncel: {ref}")
-        return
+        return False
     git("checkout", "--quiet", "--force", "--detach", commit)
     try:
         docker("build", "--quiet", "--pull", "--file", str(repo / "bulut" / "site" / "Dockerfile"), "--label", f"surum={commit}",
                "--build-arg", f"SURUM={commit} {git('log', '-1', '--format=%cs')}", "--tag", CANDIDATE, str(repo), timeout=LONG)
-        try_candidate()
+        try_candidate(root)
+        first = not installed_commit()
+        if not first:
+            docker("tag", IMAGE, PREVIOUS)
         docker("tag", CANDIDATE, IMAGE)
     finally:
         docker("rmi", "--force", CANDIDATE)
@@ -93,28 +101,51 @@ def update(repo: Path) -> None:
                if (new := repo / "bulut" / "site" / path.name).is_file() and new.read_bytes() != path.read_bytes()]
     if changed:
         print(f"Sunucu dosyaları değişti ({', '.join(changed)}): sudo bash {repo}/bulut/site/kur.sh")
+    return not first
 
 
-def try_candidate() -> None:
-    """Yeni imaj kutunun kısıtlarıyla, boş klasörle ve ağsız açılıyor mu; kapının kodu da yüklenebiliyor mu?"""
-    name = "adiutorius-aday"
-    docker("rm", "--force", name)
-    try:
-        docker("run", "--detach", "--name", name, "--network", "none", "--read-only", "--cap-drop", "ALL", "--security-opt",
-               "no-new-privileges:true", "--memory", "2500m", "--tmpfs", "/tmp:size=256m,mode=1777", "--tmpfs",
-               f"/kisi:size=256m,uid={OWNER},gid={OWNER},mode=700", "--env", f"VELA_WEB_ADRESI={os.environ.get('ADRES') or ADDRESS}", CANDIDATE)
-        wait_ready(name)
-        docker("exec", name, "python", "-c", "import vela.gate.app")
-    finally:
+def try_candidate(root: Path) -> None:
+    """Yeni imajın kutusu ve kapısı kendi kısıtlarıyla, boş klasörle ve ağsız açılıyor mu?"""
+    address = f"VELA_WEB_ADRESI={os.environ.get('ADRES') or ADDRESS}"
+    key = "/run/secrets/kapi_anahtari"
+    trials = (("adiutorius-aday", 8000, ("--tmpfs", f"/kisi:size=256m,uid={OWNER},gid={OWNER},mode=700", CANDIDATE)),
+              ("adiutorius-aday-kapi", 8080, (
+                  "--user", f"{GATE_USER}:{GATE_USER}", "--tmpfs", f"/kapi:size=16m,uid={GATE_USER},gid={GATE_USER},mode=700",
+                  "--tmpfs", "/yer-yok:size=1m", "--volume", f"{root / 'gizli' / 'kapi_anahtari'}:{key}:ro",
+                  "--env", f"VELA_KAPI_ANAHTAR_DOSYASI={key}", "--env", "VELA_KAPI_KLASORU=/kapi", "--env", "VELA_KAPI_YER_YOK=/yer-yok",
+                  "--env", "VELA_KAPI_TUNEL=127.0.0.1", CANDIDATE, "python", "-m", "vela.gate", "--adres", "0.0.0.0", "--port", "8080")))
+    for name, port, options in trials:
         docker("rm", "--force", name)
+        try:
+            docker("run", "--detach", "--name", name, "--network", "none", "--read-only", "--cap-drop", "ALL", "--security-opt",
+                   "no-new-privileges:true", "--memory", "2500m", "--tmpfs", "/tmp:size=256m,mode=1777", "--env", address, *options)
+            wait_ready(name, port)
+        finally:
+            docker("rm", "--force", name)
 
 
-def refresh_gate(boxes: set[str]) -> None:
-    """Kapı yalnız imajı ya da ayarı değiştiyse yeniden kurulur; o zaman kutuların ağlarından kopar."""
-    docker("compose", "-p", GATE, "-f", str(SITE / "kapi-compose.ornek.yml"), "up", "--detach", "--no-build", "--pull", "never",
-           "--wait", "--wait-timeout", "120")
-    for person in sorted(boxes):
-        join_gate(f"kutu-{person}")
+def refresh_gate(boxes: set[str], updated: bool) -> bool:
+    """Kapı yalnız imajı ya da ayarı değiştiyse yeniden kurulur; o zaman kutuların ağlarından kopar. Döner: yeni imaj kullanımda mı."""
+    def start() -> None:
+        docker("compose", "-p", GATE, "-f", str(SITE / "kapi-compose.ornek.yml"), "up", "--detach", "--no-build", "--pull", "never",
+               "--wait", "--wait-timeout", "120")
+
+    try:
+        start()
+    except RuntimeError as error:
+        if not updated:
+            raise
+        docker("tag", PREVIOUS, IMAGE)
+        start()
+        updated = False
+        raise RuntimeError(f"yeni sürümle açılmadı, eskisine dönüldü: {error}") from None
+    finally:
+        for person in sorted(boxes):
+            try:
+                join_gate(f"kutu-{person}")
+            except RuntimeError as error:  # kişi siteyi açınca kutu açma görevi yeniden dener
+                print(f"Kutu kapıya bağlanamadı: {person}: {error}", file=sys.stderr)
+    return updated
 
 
 def is_running(name: str) -> bool:
@@ -124,38 +155,64 @@ def is_running(name: str) -> bool:
 def is_busy(name: str) -> bool:
     if not is_running(name):
         return False
-    use = docker("stats", "--no-stream", "--format", "{{.CPUPerc}}", name).strip().rstrip("%")
-    return float(use) > BUSY_PERCENT
+    for turn in range(SAMPLES):
+        if turn:
+            time.sleep(SAMPLE_WAIT)
+        try:
+            use = float(docker("stats", "--no-stream", "--format", "{{.CPUPerc}}", name).strip().rstrip("%"))
+        except ValueError:  # durmadan yeniden başlayan kutu: "--"
+            continue
+        if use > BUSY_PERCENT:
+            return True
+    return False
 
 
 def back_up(folder: Path, target: Path) -> None:
     """İçerik kişinindir: tar bağlantıları izlemez, dosya olarak saklar. Yedeği yalnız kök okur (içinde hesap jetonu da vardır)."""
     if not os.path.ismount(folder):
         raise RuntimeError("diski bağlı değil, yedek alınmadı")  # boş yedek, dolu yedeğin yerini tutar sanılmasın
+    need = shutil.disk_usage(folder).used + MIN_FREE
+    clean_backups(target.parent.parent, datetime.now(UTC).date(), need)
+    if shutil.disk_usage(target.parent.parent).free < need:
+        raise RuntimeError("sunucuda yedek için yer yok")
+    target.parent.mkdir(mode=0o700, exist_ok=True)
     draft = target.with_name(f".{target.name}")
     try:
-        run("tar", "--create", "--gzip", "--file", str(draft), "--one-file-system", "--numeric-owner", "--directory", str(folder),
-            *(f"--exclude={name}" for name in SKIPPED), ".", timeout=LONG)
+        # Seyrek dosya az yer tutup terabaytlarca görünebilir: delikler okunmaz.
+        run("tar", "--create", "--gzip", "--sparse", "--file", str(draft), "--one-file-system", "--numeric-owner", "--directory",
+            str(folder), *(f"--exclude={name}" for name in SKIPPED), ".", timeout=BACKUP_TIMEOUT)
+        draft.chmod(0o600)
         draft.rename(target)
     finally:
         draft.unlink(missing_ok=True)
 
 
-def clean_backups(folder: Path, today: date) -> None:
-    """7 günden eskiler gider; disk doluyorsa en eskiden başlanır ama son gün hep kalır."""
-    days = []
-    for path in folder.iterdir():
+def clean_backups(folder: Path, today: date, need: int = MIN_FREE) -> None:
+    """7 günden eski yedekler gider; yer `need`den azsa en eskiden başlanır. Her kişinin son yedeği hep kalır."""
+    archives = []
+    for path in folder.glob("*/*.tar.gz"):
         try:
-            days.append((date.fromisoformat(path.name), path))
+            archives.append((date.fromisoformat(path.parent.name), path))
         except ValueError:
             continue
-    days.sort()
-    while len(days) > 1 and (days[0][0] <= today - timedelta(days=KEEP_DAYS) or shutil.disk_usage(folder).free < MIN_FREE):
-        shutil.rmtree(days.pop(0)[1])
+    archives.sort()
+    newest = {path.name: path for _, path in archives}
+    for day, path in archives:
+        if path != newest[path.name] and (day <= today - timedelta(days=KEEP_DAYS) or shutil.disk_usage(folder).free < need):
+            path.unlink()
+            if not any(path.parent.iterdir()):
+                path.parent.rmdir()
 
 
-def renew_box(root: Path, person: str, day: Path, report: Callable[[str, Exception], None]) -> None:
-    """Yedeği alınamayan kutu da açılır (yalnız yazılır). Açılamazsa hata çağırana gider."""
+def start_box(name: str, person: str) -> None:
+    docker("compose", "-p", name, "-f", str(SITE / "docker-compose.ornek.yml"), "up", "--detach", "--no-build", "--pull", "never",
+           "--force-recreate", KISI=person)
+    join_gate(name)
+    wait_ready(name)
+
+
+def renew_box(root: Path, person: str, day: Path, report: Callable[[str, Exception], None]) -> bool:
+    """Yedeği alınamayan kutu da açılır (yalnız yazılır). Açılamazsa hata çağırana gider. Döner: kutu açıldı mı."""
     name = f"kutu-{person}"
     running = is_running(name)  # elle durdurulmuş kutunun yedeği alınır, kendisi açılmaz
     if running:
@@ -165,36 +222,46 @@ def renew_box(root: Path, person: str, day: Path, report: Callable[[str, Excepti
     except (OSError, RuntimeError) as error:
         report(f"yedek {person}", error)
     if running:
-        docker("compose", "-p", name, "-f", str(SITE / "docker-compose.ornek.yml"), "up", "--detach", "--no-build", "--pull", "never",
-               "--force-recreate", KISI=person)
-        join_gate(name)
-        wait_ready(name)
+        start_box(name, person)
+    return running
 
 
-def renew_boxes(root: Path, wait: float, report: Callable[[str, Exception], None]) -> None:
+def renew_boxes(root: Path, wait: float, updated: bool, report: Callable[[str, Exception], None]) -> None:
     today = datetime.now(UTC).date()
     backups = root / "yedekler"
     backups.mkdir(mode=0o700, exist_ok=True)
     clean_backups(backups, today)
-    day = backups / today.isoformat()
-    day.mkdir(mode=0o700, exist_ok=True)
-    waiting = sorted(existing_boxes())
+    waiting, broken = sorted(existing_boxes()), []
+    unproven = updated  # yeni imajla henüz hiçbir kutu açılmadı
     for turn in range(ROUNDS):
         if turn and waiting:
             time.sleep(wait)
         for person in list(waiting):
+            try:
+                if is_busy(f"kutu-{person}"):
+                    continue
+            except RuntimeError as error:
+                report(f"kutu {person}", error)
+            waiting.remove(person)
             # Kutu açma görevi aynı kilidi kullanır: yedeği alınan kutuyu o sırada açmasın.
             with open(root / ".kutu-ac.kilit", "w") as lock:
                 fcntl.flock(lock, fcntl.LOCK_EX)
                 try:
-                    if is_busy(f"kutu-{person}"):
-                        continue
-                    waiting.remove(person)
-                    renew_box(root, person, day, report)
-                    print(f"Kutu yenilendi: {person}")
-                except (OSError, ValueError, RuntimeError) as error:
+                    if renew_box(root, person, backups / today.isoformat(), report):
+                        unproven = False
+                        print(f"Kutu yenilendi: {person}")
+                except (OSError, RuntimeError) as error:
                     report(f"kutu {person}", error)
-                    return  # yeni sürüm bozuksa ötekiler eskisinde kalsın
+                    broken.append(person)
+                if unproven and broken and (len(broken) == 2 or not waiting):
+                    unproven = False
+                    report("yeni sürüm", RuntimeError("kutular açılmadı, eski imaja dönülüyor"))
+                    docker("tag", PREVIOUS, IMAGE)
+                    for again in broken:
+                        try:
+                            start_box(f"kutu-{again}", again)
+                        except RuntimeError as error:
+                            report(f"kutu {again}", error)
     for person in waiting:
         print(f"Kutu gece boyunca çalıştı, yarına kaldı: {person}")
 
@@ -206,25 +273,29 @@ def main() -> int:
     parser.add_argument("--depo", type=Path, default=Path("/opt/adiutorius/depo"))
     parser.add_argument("--bekle", type=float, default=1200, help="çalışan kutuya yeniden bakmadan önceki saniye")
     args = parser.parse_args()
-    os.umask(0o077)
-    failed = []
+    os.umask(0o022)  # güncellenen dosyaları imajın içinde 10001 okur
+    failed, updated = [], False
 
-    def report(step: str, error: Exception) -> None:
-        failed.append(step)
-        print(f"Olmadı: {step}: {error}", file=sys.stderr, flush=True)
+    def report(name: str, error: Exception) -> None:
+        failed.append(name)
+        print(f"Olmadı: {name}: {error}", file=sys.stderr, flush=True)
 
-    steps = {"paket": [("veri paketi", lambda: download_pack(args.kok))],
-             "guncelle": [("güncelleme", lambda: update(args.depo))],
-             "bakim": [("güncelleme", lambda: update(args.depo)),
-                       ("kapı", lambda: refresh_gate(existing_boxes())),
-                       ("kutular", lambda: renew_boxes(args.kok, args.bekle, report)),
-                       ("temizlik", lambda: docker("image", "prune", "--force")),
-                       ("temizlik", lambda: docker("builder", "prune", "--force", "--filter", "until=168h"))]}[args.is_adi]
-    for step, work in steps:
+    def step(name: str, work: Callable, *values):
         try:
-            work()
+            return work(*values)
         except (OSError, ValueError, RuntimeError) as error:
-            report(step, error)
+            report(name, error)
+            return None
+
+    if args.is_adi == "paket":
+        step("veri paketi", download_pack, args.kok)
+    else:
+        updated = bool(step("güncelleme", update, args.kok, args.depo))
+    if args.is_adi == "bakim":
+        updated = bool(step("kapı", lambda: refresh_gate(existing_boxes(), updated)))
+        step("kutular", renew_boxes, args.kok, args.bekle, updated, report)
+        step("temizlik", docker, "image", "prune", "--force")
+        step("temizlik", docker, "builder", "prune", "--force", "--filter", "until=168h")
     return 1 if failed else 0
 
 

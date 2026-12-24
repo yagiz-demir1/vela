@@ -87,7 +87,8 @@ AYARLAR
 
 duvar() {
   yaz "Güvenlik duvarı"
-  # Kutuda kişinin yazdığı kod çalışır: sağlayıcının iç bilgi adresine (169.254.169.254) ulaşamasın.
+  # Kutuda kişinin yazdığı kod çalışır: sağlayıcının iç bilgi adresine (169.254.169.254) ulaşamasın;
+  # ad çözümü (53) açık kalır, bazı sağlayıcılarda o da aynı adrestedir.
   # Kural dosyasında Türkçe harf olmaz: ufw onu ASCII olarak yeniden yazar ve düşer.
   if ! grep -q 'ADIUTORIUS' /etc/ufw/after.rules; then
     cat >> /etc/ufw/after.rules <<'KURALLAR'
@@ -96,6 +97,8 @@ duvar() {
 *filter
 :DOCKER-USER - [0:0]
 -F DOCKER-USER
+-A DOCKER-USER -d 169.254.0.0/16 -p udp --dport 53 -j RETURN
+-A DOCKER-USER -d 169.254.0.0/16 -p tcp --dport 53 -j RETURN
 -A DOCKER-USER -d 169.254.0.0/16 -j DROP
 -A DOCKER-USER -j RETURN
 COMMIT
@@ -106,7 +109,9 @@ KURALLAR
   local port portlar
   portlar=$(sshd -T 2>/dev/null | awk '$1 == "port" {print $2}' || true)
   for port in ${portlar:-22}; do ufw allow "$port/tcp" >/dev/null; done
-  ufw prepend deny from 172.16.0.0/12 >/dev/null  # kutular sunucunun kendisine (SSH) bağlanamaz
+  # Kutular sunucunun kendisine (SSH) bağlanamaz. Yalnız Docker'ın aralıkları: sağlayıcının iç ağı da 172.16.0.0/12'de olabilir.
+  local ag
+  for ag in 172.17.0.0/16 172.20.0.0/14 172.30.0.0/24; do ufw prepend deny from $ag >/dev/null; done
   ufw --force enable >/dev/null
   ufw reload >/dev/null
   ufw status
@@ -141,7 +146,8 @@ dosyalar() {
   install -m 644 $BURASI/*.py $BURASI/*-compose.ornek.yml $KURULU/
   install -m 644 $BURASI/*.service $BURASI/*.timer /etc/systemd/system/
   systemctl daemon-reload
-  systemctl enable --now docker kisi-diskleri.service
+  systemctl enable --now docker
+  systemctl enable --now kisi-diskleri.service || uyar "bir kişinin diski bağlanamadı: journalctl -u kisi-diskleri"
 }
 
 ayarlari_al() {
