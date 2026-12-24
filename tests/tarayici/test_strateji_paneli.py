@@ -677,10 +677,9 @@ def test_hourly_test_runs_for_crypto_and_explains_itself_elsewhere(app):
     assert ":00" in app.page.inner_text("#islem-tablosu tbody tr:first-child")
     assert app.problems == []
 
-    app.open("#THYAO.IS/1d")
-    app.page.fill("#strateji-kodu", HOURLY_CODE)
-    app.reveal("#strateji-mum")
-    app.page.select_option("#strateji-mum", "1h")
+    app.open("#THYAO.IS/1d")  # kod ve mum seçimi kalır
+    app.legend()
+    app.strategy_tab("kod")
     run_test(app)
     assert "sadece kripto" in app.page.inner_text("#strateji-durum")
     assert only_strategy_request_failed(app.problems), app.problems
