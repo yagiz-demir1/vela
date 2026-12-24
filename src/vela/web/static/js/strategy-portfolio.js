@@ -1,4 +1,4 @@
-// Strateji karması sekmesi (07.12, istek; 10.12'ye kadar adı "Portföy"): birden çok strateji aynı hesapta, ortak sermayeyle test edilir
+// Strateji karması, Strateji atölyesinin sayfası (07.12, istek; 10.12'ye kadar adı "Portföy"; G-1430: grafikten taşındı): birden çok strateji aynı hesapta, ortak sermayeyle test edilir
 // (POST /api/strategy/portfolio). Her satır bir strateji: kod (editör, hazır ya da kayıtlı), nerede çalışacağı
 // (bir liste ya da grafikteki sembol) ve isteğe bağlı sermaye payı. Sonuç: hesabın özeti, her stratejinin tek başına
 // sonucu, stratejilerin günlük getiri korelasyonu (birbirine çok benzeyenler) ve sermaye eğrileri.
@@ -13,6 +13,7 @@ import { t } from './i18n.js'; // G-160: grafik (tuval) seri adları
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
 import { getRisk, riskLabel } from './risk.js';
 import { chartTheme, themedChart } from './theme.js';
+import { bindPageButton, showPage } from './pages.js';
 
 const ROWS_KEY = 'vela.portfoy.kollar';
 const MAX_SLEEVES = 8;
@@ -22,7 +23,7 @@ const SLEEVE_COLORS = ['#26a69a', '#ff9800', '#ab47bc', '#ef5350', '#26c6da', '#
 const SYMBOL_TARGET = 'sembol:';
 
 const state = {
-  getCode: () => '', getCost: () => 10, getSymbol: () => '',
+  getCode: () => '', getSymbol: () => '',
   loaded: false, running: false, templates: [], saved: [], universes: [], chart: null, result: null,
 };
 
@@ -117,7 +118,7 @@ function readRows() {
   }));
 }
 
-/** Sekme açılınca çağrılır: stratejiler ve listeler bir kez yüklenir. */
+/** Sayfa açılınca çağrılır: stratejiler ve listeler bir kez yüklenir. */
 export async function showPortfolioTab() {
   if (state.loaded) return;
   try {
@@ -307,7 +308,7 @@ async function run() {
       sleeves.push(sleeve);
     }
     const result = await postStrategyPortfolio({
-      sleeves, cost_bps: state.getCost(), assumptions: getAssumptions(), risk: getRisk(),
+      sleeves, cost_bps: Number.parseFloat($('karma-maliyet').value) || 0, assumptions: getAssumptions(), risk: getRisk(),
     });
     state.result = result;
     renderSummary(result);
@@ -324,8 +325,10 @@ async function run() {
   }
 }
 
-export function setupPortfolioTab({ getCode, getCost, getSymbol }) {
-  Object.assign(state, { getCode, getCost, getSymbol });
+export function setupPortfolioTab({ getCode, getSymbol }) {
+  Object.assign(state, { getCode, getSymbol });
+  bindPageButton('karma', showPortfolioTab);
+  $('karma-geri').addEventListener('click', () => showPage(null));
   $('portfoy-ekle').addEventListener('click', async () => {
     if (!state.loaded) await showPortfolioTab();
     const last = readRows().at(-1);

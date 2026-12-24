@@ -38,7 +38,7 @@
   </div>
   <button type="button" id="sayfa-piyasa-bakisi" class="dugme" aria-pressed="false" title="Piyasa bakışı: genel bakış (endeksler, döviz, emtia, faizler), ısı haritası, sektör gezgini ve veri sağlığı">Piyasa bakışı</button>
   <button type="button" id="sayfa-tarama-sistemleri" class="dugme" aria-pressed="false" title="Tarama sistemleri: tarayıcı ve faktör testleri">Tarama sistemleri</button>
-  <button type="button" id="sayfa-atolye" class="dugme" aria-pressed="false" title="Strateji atölyesi: sonuç geçmişi, geriye dönük test, parametre arama, çapraz test, ilişki istatistiği">Strateji atölyesi</button>
+  <button type="button" id="sayfa-atolye" class="dugme" aria-pressed="false" title="Strateji atölyesi: sonuç geçmişi, geriye dönük test, parametre arama, çapraz test, strateji karması, ilişki istatistiği">Strateji atölyesi</button>
   <button type="button" id="sayfa-haberler" class="dugme" aria-pressed="false" title="Haberler: ekonomik takvim (faiz kararları, enflasyon, istihdam)">Haberler</button>
   <span class="bosluk"></span>
   <span class="kullanici">özel çalışma alanı</span>
@@ -65,6 +65,7 @@
   <button type="button" id="sayfa-arastirma" class="dugme" aria-pressed="false" title="Geriye dönük test (backtest): strateji geçmiş veride denenir. Aday yapay zekâdan, hazır şablonlardan ya da kendi yazdığın koddan gelir">Geriye dönük test</button>
   <button type="button" id="sayfa-parametre" class="dugme" aria-pressed="false" title="Kayıtlı stratejinin sayılarını (ör. ortalama uzunluğu) istediğin aralıkta değiştirip seçtiğin sembollerde dene: hangi değerler en iyi?">Parametre arama</button>
   <button type="button" id="sayfa-capraz" class="dugme" aria-pressed="false" title="Bir stratejiyi başka endeks, hisse ve emtialarda test et: tek sembole şansla mı uydu?">Çapraz test</button>
+  <button type="button" id="sayfa-karma" class="dugme" aria-pressed="false" title="Birden çok stratejiyi aynı sermayeyle birlikte geçmişte test et; birbirine benzeyenler. Araştırma aracı: emir göndermez, pozisyon tutmaz.">Strateji karması</button>
   <button type="button" id="sayfa-nedensellik" class="dugme" aria-pressed="false" title="Bir olaydan sonra piyasalar ne yaptı: olağan günlerle karşılaştırma, şans testi, zincirler, sert hareketler. İlişkiyi ölçer, nedeni kanıtlamaz.">İlişki istatistiği</button>
 </nav>
 
@@ -248,7 +249,6 @@
           <button type="button" role="tab" id="sekme-kayitli" aria-controls="alt-kayitli" aria-selected="false" class="alt-sekme" data-alt-sekme="kayitli" title="Kayıtlı stratejilerim">Kayıtlılar</button>
           <button type="button" role="tab" id="sekme-bugun" aria-controls="alt-bugun" aria-selected="false" class="alt-sekme" data-alt-sekme="bugun" title="Stratejinin bugünkü durumu: listedeki hangi sembolde şu an içeride">Durum</button>
           <button type="button" role="tab" id="sekme-toplu" aria-controls="alt-toplu" aria-selected="false" class="alt-sekme" data-alt-sekme="toplu">Toplu test</button>
-          <button type="button" role="tab" id="sekme-portfoy" aria-controls="alt-portfoy" aria-selected="false" class="alt-sekme" data-alt-sekme="portfoy" title="Birden çok stratejiyi aynı sermayeyle birlikte geçmişte test et; birbirine benzeyenler. Araştırma aracı: emir göndermez, pozisyon tutmaz.">Strateji karması</button>
           <button type="button" id="strateji-karsilastir" class="alt-sekme" title="Seçili sembolde birkaç stratejiyi ve al-tut'u aynı dönemde yan yana test et">Karşılaştırma</button>
         </div>
         <span class="bosluk"></span>
@@ -365,30 +365,6 @@
             <thead><tr><th>Sembol</th><th>Ad</th><th>Getiri</th><th title="Enflasyondan arındırılmış getiri">Reel</th><th>Al-tut</th><th>Sharpe</th><th>Al-tut Sharpe</th><th title="En büyük düşüş">Düşüş</th><th>İşlem</th></tr></thead>
             <tbody><tr><td class="soluk-not" colspan="9">Henüz toplu test yapılmadı.</td></tr></tbody>
           </table>
-        </div>
-      </div>
-      <div id="alt-portfoy" class="alt-icerik toplu" role="tabpanel" aria-labelledby="sekme-portfoy" hidden>
-        <div class="toplu-sol">
-          <div id="portfoy-kollar" class="portfoy-kollar"></div>
-          <div class="toplu-kontroller">
-            <button type="button" id="portfoy-ekle" class="dugme kucuk-dugme">+ Strateji</button>
-            <span class="bosluk"></span>
-            <button type="button" id="portfoy-test-et" class="dugme birincil">▶ Karmayı test et</button>
-          </div>
-          <p class="soluk-not">Seçilen stratejiler aynı hesapta, sermayeyi paylaşarak çalışır (pay boşsa eşit). Sadece geliştirme dönemi; her strateji bir deneme sayılır.</p>
-          <div id="portfoy-durum" class="strateji-durum" role="status" data-durum="bos"></div>
-          <div id="portfoy-baslik" class="toplu-baslik"></div>
-          <div id="portfoy-ozet" class="kartlar"></div>
-          <div id="portfoy-notlar" class="strateji-notlar"></div>
-        </div>
-        <div class="tablo-kaydirma portfoy-sag">
-          <table id="portfoy-tablosu" class="veri-tablosu">
-            <thead><tr><th>Strateji</th><th>Nerede</th><th>Pay</th><th>Getiri</th><th>Al-tut</th><th>Sharpe</th><th title="En büyük düşüş">Düşüş</th><th>İşlem</th></tr></thead>
-            <tbody><tr><td class="soluk-not" colspan="8">Henüz karma testi yapılmadı.</td></tr></tbody>
-          </table>
-          <h3 class="portfoy-alt-baslik" id="portfoy-korelasyon-baslik" hidden>Benzerlik (günlük getiri korelasyonu)</h3>
-          <table id="portfoy-korelasyon" class="veri-tablosu" hidden></table>
-          <div id="portfoy-grafigi" class="sermaye-grafigi portfoy-grafigi" aria-label="Karma sermaye eğrileri" hidden></div>
         </div>
       </div>
       <div id="alt-alarm" class="alt-icerik toplu" role="tabpanel" aria-labelledby="sekme-alarm" hidden>
@@ -686,6 +662,44 @@
       </table>
     </div>
     <p class="soluk-not">Nasıl okunur: aynı piyasadaki hisseler birlikte hareket eder, bu yüzden 100 hisse 100 ayrı kanıt değildir. "Etkin sembol sayısı" bu benzerliği hesaba katar; şans olasılığı onunla hesaplanır. Her sembol bir deneme olarak kaydedilir.</p>
+  </div>
+</section>
+
+<section id="karma" class="arastirma" aria-label="Strateji karması" hidden>
+  <div class="arastirma-ust">
+    <div class="arastirma-baslik-satiri">
+      <button type="button" id="karma-geri" class="dugme">← Grafik</button>
+      <span class="kucuk-baslik">Strateji karması</span>
+    </div>
+  </div>
+  <div class="alt-icerik toplu">
+    <div class="toplu-sol">
+      <div class="faktor-formu">
+        <label class="alan-etiketi">Maliyet <input id="karma-maliyet" class="kucuk-kontrol sayi" type="number" min="0" max="500" step="1" value="10" aria-label="İşlem maliyeti (baz puan)"> bps</label>
+        <span class="alan-etiketi"><button type="button" class="dugme" data-varsayim-ac title="Strateji panelindeki test varsayımlarıyla aynı seçim">⚙ Varsayımlar</button> <span data-varsayim-ozeti></span></span>
+        <span class="alan-etiketi"><button type="button" class="dugme" data-risk-ac title="Strateji panelindeki risk kurallarıyla aynı seçim">🛡 Risk</button> <span data-risk-ozeti></span></span>
+      </div>
+      <div id="portfoy-kollar" class="portfoy-kollar"></div>
+      <div class="toplu-kontroller">
+        <button type="button" id="portfoy-ekle" class="dugme kucuk-dugme">+ Strateji</button>
+        <span class="bosluk"></span>
+        <button type="button" id="portfoy-test-et" class="dugme birincil">▶ Karmayı test et</button>
+      </div>
+      <p class="soluk-not">Seçilen stratejiler aynı hesapta, sermayeyi paylaşarak çalışır (pay boşsa eşit). Sadece geliştirme dönemi; her strateji bir deneme sayılır.</p>
+      <div id="portfoy-durum" class="strateji-durum" role="status" data-durum="bos"></div>
+      <div id="portfoy-baslik" class="toplu-baslik"></div>
+      <div id="portfoy-ozet" class="kartlar"></div>
+      <div id="portfoy-notlar" class="strateji-notlar"></div>
+    </div>
+    <div class="tablo-kaydirma portfoy-sag">
+      <table id="portfoy-tablosu" class="veri-tablosu">
+        <thead><tr><th>Strateji</th><th>Nerede</th><th>Pay</th><th>Getiri</th><th>Al-tut</th><th>Sharpe</th><th title="En büyük düşüş">Düşüş</th><th>İşlem</th></tr></thead>
+        <tbody><tr><td class="soluk-not" colspan="8">Henüz karma testi yapılmadı.</td></tr></tbody>
+      </table>
+      <h3 class="portfoy-alt-baslik" id="portfoy-korelasyon-baslik" hidden>Benzerlik (günlük getiri korelasyonu)</h3>
+      <table id="portfoy-korelasyon" class="veri-tablosu" hidden></table>
+      <div id="portfoy-grafigi" class="sermaye-grafigi portfoy-grafigi" aria-label="Karma sermaye eğrileri" hidden></div>
+    </div>
   </div>
 </section>
 
