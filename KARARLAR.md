@@ -440,3 +440,10 @@ Yağız grafik ekranından kaldırılmasını istedi; aynı işi yapan başka ek
 - **Kaynaktaki boşluklar:** EIA petrolde 1994–2005 arasında birçok günü boş bırakıyor (WTI 2003'te 122 iş günü); o günlerde son bilinen fiyat görünür. ABD 30 yıllık tahvili Şubat 2002 ile Şubat 2006 arasında satılmadı; Fed dosyasındaki o dönem değerleri hesaplanmıştır.
 - **İki eğri aynı ölçü değildir:** ECB sıfır kuponlu ve sürekli bileşik, ABD kuponlu tahvil getirisidir. 10 yıllıkta fark küçüktür, ama "ABD eksi euro" farkı bu yüzden tam değildir.
 - **Nedensellik tablosuna girmez:** `available()` değişmedi.
+
+## 2026-12-24 · ABD enflasyonu ve politika faizleri FRED'siz (G-1474)
+
+- **Neden:** FRED'in şartları içeriği saklamayı, veri tabanına koymayı ve yazılım geliştirmede kullanmayı yasaklıyor. BLS, ECB ve New York Fed'in kendi verisi kaynak belirtilerek saklanıp dağıtılabiliyor.
+- **Karşılaştırma (24.12):** TÜFE 1947'den beri 958 ayın 958'i aynı. ABD faizi 2008'den beri 34 kararın 34'ü, 2000–2008 arası da aynı. Euro faizi 1999'dan beri aynı; tek fark ECB'de 23.12.2026'da başlayan %2,75, dosyaya eklendi.
+- **BLS'ten yalnız son 10 yıl istenir:** anahtarsız sürümün sınırı istek başına 10 yıl, günde 25 istek. BLS geçmişte yalnız son 5 yılı düzeltiyor; daha eski satırlar dosyada kalır.
+- **Yedek:** ABD için BIS sürüyor. Euro için yedek yok: BIS'in euro serisi 2024'ten önce başka bir faiz.
