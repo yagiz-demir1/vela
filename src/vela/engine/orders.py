@@ -113,6 +113,12 @@ class OrderRun:
     entry_days: list = field(default_factory=list)
     exit_days: list = field(default_factory=list)
     sizes: list = field(default_factory=list)
+    sides: list = field(default_factory=list)  # 1 alım, -1 açığa satış
+    decided: list = field(default_factory=list)  # girişin sinyal günü (limitte emrin konduğu gün)
+    entry_prices: list = field(default_factory=list)
+    exit_prices: list = field(default_factory=list)  # açık işlemde None
+    levels: list = field(default_factory=list)  # girişte kurulan seviyeler: {"stop", "take", "trail"} → fiyat
+    limit_log: list = field(default_factory=list)  # (gün, "placed" ya da "cancelled", yön, fiyat, dolarsa seviyeler)
     turns: dict = field(default_factory=dict)  # işlemin sırası → aynı gün ulaşılan ve takip eden stopu kuran en iyi fiyat
     events: dict = field(default_factory=lambda: {name: [] for name in EVENTS})  # olay → adımları
     close_locks: tuple | None = None  # kapanışta tavan/taban kilidi: (alım, satım) yapılamayan günler; kural yoksa None
@@ -217,6 +223,12 @@ def run_orders(prices: pd.DataFrame, signal: pd.Series, orders: Orders, decide: 
         """Girişte gereken bütün uzaklıklar ve boyut biliniyor mu (ısınma bitti mi)?"""
         return all(column is None or column[k] == column[k] for column in (stop_d, take_d, trail_d, sizing))
 
+    def set_levels(price: float, direction: float, k: int) -> dict:
+        """`price`tan girilirse konacak seviyeler (G-1450: alarm bunları yazar)."""
+        found = {"stop": stop_d and price * (1 - direction * stop_d[k]), "take": take_d and price * (1 + direction * take_d[k]),
+                 "trail": trail_d and price * (1 - direction * trail_d[k])}
+        return {name: level for name, level in found.items() if level is not None}
+
     def enter(i: int, step: int, price: float, direction: float, k: int, by_limit: bool) -> None:
         nonlocal side, base, scale, entry, stop_level, fixed_level, take_level, trail, peak
         side, entry, peak = direction, price, price
@@ -232,6 +244,11 @@ def run_orders(prices: pd.DataFrame, signal: pd.Series, orders: Orders, decide: 
         out.entry_days.append(index[i])
         out.exit_days.append(None)
         out.sizes.append(min(base, scale))
+        out.sides.append(direction)
+        out.decided.append(index[k])
+        out.entry_prices.append(price)
+        out.exit_prices.append(None)
+        out.levels.append(set_levels(price, direction, k))
         record(i, step, price)
 
     def leave(i: int, step: int, price: float, reason: str) -> None:
@@ -242,6 +259,7 @@ def run_orders(prices: pd.DataFrame, signal: pd.Series, orders: Orders, decide: 
         side = 0.0
         out.reasons[-1] = reason
         out.exit_days[-1] = index[i]
+        out.exit_prices[-1] = price
         record(i, step, price)
 
     def resize(i: int, k: int, step: int, kind: str, price: float) -> None:
@@ -266,6 +284,7 @@ def run_orders(prices: pd.DataFrame, signal: pd.Series, orders: Orders, decide: 
         if side and side != target and tradable and not locked(kind, i, -side):
             leave(i, step, price, SIGNAL)
         if pending and (pending[0] != target or renewed[k]):
+            out.limit_log.append((index[i], "cancelled", pending[0], pending[1], {}))
             pending = None
         if left == (i, step, target):
             return False  # ertelenen çıkış bu adımda yapıldı; aynı fiyattan geri alınmaz
@@ -276,6 +295,7 @@ def run_orders(prices: pd.DataFrame, signal: pd.Series, orders: Orders, decide: 
                 reference = price if decide in ("open", "day") else close[k]
                 first = i if at_open else i + 1
                 pending = (target, reference * (1 - target * limit_d[k]), first + orders.limit_days - 1, k)
+                out.limit_log.append((index[i], "placed", target, pending[1], set_levels(pending[1], target, k)))
                 mark("placed", i, step)
             return False
         if not tradable or locked(kind, i, target):
@@ -366,6 +386,22 @@ def run_orders(prices: pd.DataFrame, signal: pd.Series, orders: Orders, decide: 
     return out
 
 
+def fills_by_day(run: OrderRun) -> dict[pd.Timestamp, list[tuple[int, float, float, str]]]:
+    """Gün içinde (kapanıştan önce) olan pozisyon değişimleri: gün → [(adım, fiyat, yeni pozisyon, neden)]. Neden girişte
+    "limit", çıkışta `reasons`. Kapanıştaki değişim burada yoktur; o günün son pozisyonundan anlaşılır."""
+    fills: dict[pd.Timestamp, list] = {}
+    before, trade = 0.0, -1
+    for at, price, after in zip(run.positions.index, run.steps["close"].tolist(), run.positions.tolist()):
+        opened = after != 0 and np.sign(after) != np.sign(before)
+        trade += opened
+        day = at.normalize()
+        if after != before and at - day != CLOSE_STEP:
+            reason = "limit" if opened else run.reasons[trade] if after == 0 else ""
+            fills.setdefault(day, []).append((round((at - day) / STEP), price, after, reason or ""))
+        before = after
+    return fills
+
+
 def held_by_day(positions: pd.Series) -> pd.Series:
     """Günlük pozisyon (rejim tablosu, piyasada kalma): bu kapanıştan sonrakine kadar tutulan; kapanışta yoksa ertesi gün
     içinde girilip çıkılan."""
@@ -398,8 +434,10 @@ def halted_run(run: OrderRun, day: pd.Timestamp) -> OrderRun:
     positions = run.positions.where(run.positions.index < cut, 0.0)
     signs = np.sign(positions.to_numpy())
     kept = int(np.count_nonzero((signs != 0) & (signs != np.concatenate([[0.0], signs[:-1]]))))
-    reasons, exits = run.reasons[:kept], run.exit_days[:kept]
+    reasons, exits, prices = run.reasons[:kept], run.exit_days[:kept], run.exit_prices[:kept]
     if kept and (exits[-1] is None or exits[-1].normalize() > cut.normalize()):
-        reasons[-1], exits[-1] = HALT, cut.normalize()
+        reasons[-1], exits[-1], prices[-1] = HALT, cut.normalize(), float(run.steps.at[cut, "close"])
     return replace(run, positions=positions, reasons=reasons, exit_days=exits, entries=run.entries[:kept],
-                   entry_days=run.entry_days[:kept], sizes=run.sizes[:kept], events=events)
+                   entry_days=run.entry_days[:kept], sizes=run.sizes[:kept], events=events, sides=run.sides[:kept],
+                   decided=run.decided[:kept], entry_prices=run.entry_prices[:kept], exit_prices=prices, levels=run.levels[:kept],
+                   limit_log=[item for item in run.limit_log if item[0] < cut])

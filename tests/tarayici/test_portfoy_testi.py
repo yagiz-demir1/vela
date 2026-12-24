@@ -101,3 +101,17 @@ def test_cost_and_risk_rules_are_set_on_the_page(app):
         app.page.click("#portfoy-test-et")
     assert bodies[-1]["cost_bps"] == 10  # boş kutu maliyetsiz test demek değil
     assert app.problems == []
+
+
+def test_intraday_orders_from_the_risk_window_show_their_counts(app):
+    """G-1450: Risk penceresindeki kâr al karmada da çalışır; özet kaç işlemin emirle kapandığını yazar."""
+    open_tab(app)
+    for index in range(2):
+        app.page.locator(ROWS).nth(index).locator(".portfoy-hedef").select_option("Emtia")
+    app.page.click("#karma [data-risk-ac]")
+    app.page.fill("#risk-kar", "3")
+    app.page.click("#risk-formu button[type=submit]")
+    run(app)
+    row = app.page.inner_text("#portfoy-ozet .emir-satiri")
+    assert "Kâr alla çıkış" in row and "Sırası bilinmeyen gün" in row
+    assert app.problems == []

@@ -23,7 +23,7 @@ from vela.web.candles import known_symbol
 from vela.forward import paper
 from vela.forward.scorecard import evidence
 from vela.indicators.external_series import refuse_smoothed
-from vela.strategies.sandbox import LAYERS_REFUSED, ORDERS_REFUSED, run_strategy_code_many
+from vela.strategies.sandbox import LAYERS_REFUSED, run_strategy_code_many
 from vela.ui import saved_strategies
 import vela.data.fundamentals_pit as fundamentals_pit
 
@@ -34,6 +34,9 @@ NOTES = [
     "Backtest sütunu aynı kodun bugünkü veriyle, aynı günlerdeki sonucudur. Fark ve uyuşmayan gün varsa strateji "
     "geleceğe bakıyor ya da veri sonradan düzeltilmiş olabilir. Süre kısayken getiriler anlam taşımaz.",
 ]
+ORDER_NOTE = ("Gün içi emirli stratejide stop, kâr al ve limit günün en yüksek ve en düşük fiyatına göre, piyasa kapandıktan "
+              "sonra kaydedilir. Emirler takibin ilk gününden başlar: ilk alım o günün kapanışında, stop o alımın fiyatından. "
+              "Aynı gün hem stop hem kâr al görülürse stop önce sayılır.")
 
 
 class PaperSpec(BaseModel):
@@ -65,7 +68,7 @@ def register_paper_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
     now = clock or (lambda: datetime.now(UTC))
     if runner is None:
         # geleceğe bakma denetimi burada gerekmez; karşılaştırma bunu zaten gösterir
-        run = partial(run_strategy_code_many, lookahead_symbols=0, read_daily=read_daily)
+        run = partial(run_strategy_code_many, lookahead_symbols=0, read_daily=read_daily, orders=True)
         record = partial(run, fresh=True)  # G-1071: yazılan gün değişmez; endeksin o günü gelmediyse sonra yazılır
     else:
         def run(code, frames):
@@ -94,8 +97,6 @@ def register_paper_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                                      "içinde ya da gecelik işlem yapıyor.")
         if saved_strategies.uses_layers(saved["code"]):  # G-1283: çalıştırıcı katmanlı kodu reddeder, takip hiç gün yazmazdı
             raise HTTPException(400, LAYERS_REFUSED)
-        if saved_strategies.uses_orders(saved["code"]):
-            raise HTTPException(400, ORDERS_REFUSED)
         try:
             refuse_smoothed(saved["code"])  # G-1030: eski takip sürer, yenisi başlamaz
         except ValueError as exc:
@@ -154,7 +155,8 @@ def register_paper_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             detail = paper.compare(tracking, read_daily, run)
         except ValueError as exc:  # strateji kodu artık çalışmıyor
             raise HTTPException(400, str(exc)) from None
-        return {**_with_code_note(detail), "notes": NOTES}
+        return {**_with_code_note(detail), "notes": NOTES,
+                "order_note": ORDER_NOTE if saved_strategies.uses_orders(tracking["code"]) else None}
 
     @app.post("/api/paper/{tracking_id}/active")
     def paper_active(request: Request, tracking_id: int, body: Active) -> dict:

@@ -8,6 +8,8 @@ varsayımlar), kolların günlük getiri korelasyonu ve birbirine çok benzeyen 
 - Toplu test gibi: sadece kendi sayfamızdan, sadece geliştirme dönemi, endeks listesinde eski üyeler üye oldukları
   günlerle, varsayımlar (maliyet, açığa satış, USD, faiz, ertesi gün açılışı) ve risk kuralları aynı yardımcılarla.
   Zarar kes ve boyut her sembolde; azami düşüş sınırı bütün hesapta.
+- Gün içi emirler (G-1450): kodda `emir(...)` ya da Risk penceresinde. Emirli kol ortak dönemin ilk gününden, tek testteki
+  gibi yürütülür ve hesap o zaman günün adımlarında hesaplanır (`vela.web.portfolio_steps`); emirsiz karma eskisi gibi.
 - Dönem bütün kolların ortak dönemidir (en geç başlayan kolun ilk gününden); kollar aynı günlerde karşılaştırılır.
 - Her kol bir deneme sayılır (kaynak "ekran").
 - Geçmiş sayfasına yazılmaz (geçmiş tek strateji kayıtları tutar).
@@ -25,6 +27,8 @@ import vela.ui.watchlists as watchlists
 from vela.engine.multi_strategy import (HIGH_CORRELATION, combine_weights, normalize_allocation, return_correlation,
                                         similar_pairs, sleeve_weights)
 from vela.engine.mixed_cash import earned, with_slots
+from vela.engine.orders import add_summaries
+from vela.engine.risk import halt_on_drawdown
 from vela.engine.portfolio import align_closes, equal_weight, run_portfolio
 from vela.data.history import DEFAULT_START_NOTE
 from vela.indicators.coverage import flat_notes, late_notes
@@ -36,17 +40,18 @@ from vela.strategies.sandbox import check_code, run_strategy_code_many
 from vela.ui.saved_strategies import MAX_CODE
 from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, limited_positions, portfolio_cost,
                                   short_interest_notes)
+from vela.web.order_measure import IN_CODE_AND_WINDOW, NO_ORDERS, order_notes, order_steps, used_orders
+from vela.web.portfolio_steps import DayGrid, StepGrid
 from vela.web.portfolio_measure import (lag_for_execution, measured_frame, period_cash, period_inflation,
                                         short_interest_symbols, summary_metrics)
 from vela.web.real_returns import real_return
 from vela.web.universe import load_development, lookahead_found, survivorship_text, universe
-from vela.web.risk_settings import RiskSettings, limit_drawdown, risk_notes, risk_summary, sized_positions
+from vela.web.risk_settings import RiskSettings, risk_notes, risk_summary, sized_positions
 import vela.data.fundamentals_pit as fundamentals_pit
 
 MAX_SLEEVES = 8
+MIXED_FILLS = "Emirli stratejilerde işlem ertesi günün açılışından yapıldı; emirsizlerde ertesi günün kapanışından."
 MAX_SYMBOLS = 900  # bütün kollardaki farklı sembol sayısı (toplu testle aynı sınır)
-NO_INTRADAY = ("Karma testinde gün içinde gerçekleşen emirler henüz ölçülmüyor. Risk penceresinde zarar kesi "
-               "\"günlük kapanışta\" yap; kâr al, takip eden stop ve limitli girişi boşalt.")
 
 
 class Sleeve(BaseModel):
@@ -110,7 +115,7 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
                               prefetch: Callable[[list[str]], None] = lambda symbols: None,
                               check_own_page: Callable[[Request], None], runner: Callable | None = None) -> None:
     """Portföy testi yolunu ekler. read_daily(sembol): günlük mumlar; runner: kodu sembollerde çalıştıran fonksiyon."""
-    run_code = runner or partial(run_strategy_code_many, read_daily=read_daily)
+    run_code = runner or partial(run_strategy_code_many, read_daily=read_daily, orders=True)
     warm = runner is None  # gerçek çalıştırıcı: her kol ayrı süreçte; kalan kolların süreçleri önceden açılır (G-246)
 
     @app.post("/api/strategy/portfolio")
@@ -123,8 +128,6 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
 
     def portfolio_test(request: Request, body: PortfolioTest) -> dict:
         check_own_page(request)
-        if body.risk.intraday:
-            raise HTTPException(400, NO_INTRADAY)
         for number, sleeve in enumerate(body.sleeves, start=1):
             try:
                 check_code(sleeve.code)
@@ -152,6 +155,7 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
         errors: dict[str, str] = {}
         names: list[str] = []
         sleeve_positions: list[dict[str, pd.Series]] = []
+        sleeve_orders: list[dict] = []  # G-1450: kolun sembol → (emirler, giriş koşulunun yenilendiği günler); emirsiz kolda boş
         measured_frames: dict[str, pd.DataFrame] = {}
         per_symbol = body.assumptions.model_copy(update={"cash": "none"})  # faiz portföy düzeyinde hesaplanır
         lookahead = False
@@ -173,11 +177,18 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
                 errors[f"{number}. {symbol}"] = text
             lookahead = lookahead or lookahead_found(result)
             late_series.append(result.get("late_series") or {})
+            in_code = result.get("orders")
+            if in_code and body.risk.has_exits:
+                raise HTTPException(400, f"{number}. strateji: {IN_CODE_AND_WINDOW}")
+            by_orders, orders = bool(in_code) or body.risk.intraday, {}
             positions = {}
             for symbol, series in result["positions"].items():
+                if in_code and symbol not in in_code:
+                    errors[f"{number}. {symbol}"] = NO_ORDERS
+                    continue
                 if target["member"]:
                     series = series.where(target["member"](symbol, series.index).to_numpy(), 0.0)
-                if body.risk.active:
+                if body.risk.active and not by_orders:  # emirli kolda boyut da emirlerle birlikte uygulanır
                     series, _ = sized_positions(own[symbol], series, body.risk)
                 try:
                     if symbol not in measured_frames:
@@ -187,16 +198,22 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
                     continue
                 series, short_note = allowed_positions(series.loc[measured_frames[symbol].index], symbol,
                                                        body.assumptions)
-                series, limit_note = limited_positions(series, own[symbol], symbol, body.assumptions,
-                                                       portfolio=True)  # G-169
                 if short_note:
                     blocked.add(symbol)
+                if by_orders:  # G-1450: ortak dönem belli olunca yürütülür; tavan/taban orada
+                    orders[symbol] = (in_code[symbol] if in_code else body.risk.orders(own[symbol]),
+                                      (result.get("fresh") or {}).get(symbol))
+                    positions[symbol] = series
+                    continue
+                series, limit_note = limited_positions(series, own[symbol], symbol, body.assumptions,
+                                                       portfolio=True)  # G-169
                 if limit_note:
                     locked.add(symbol)
                 positions[symbol] = series
             if not positions:
                 raise HTTPException(400, f"{number}. strateji ({sleeve.target}) hiçbir sembolde çalışmadı.")
-            lagged, lag_notes = lag_for_execution(positions, body.assumptions)
+            sleeve_orders.append(orders)
+            lagged, lag_notes = (positions, []) if by_orders else lag_for_execution(positions, body.assumptions)
             notes += [text for text in lag_notes if text not in notes]
             sleeve_positions.append(lagged)
 
@@ -218,6 +235,20 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
         if len(set(starts)) > 1 and start == max(starts):
             notes.append(f"Dönem bütün stratejilerin verisi olan {start.date().isoformat()} tarihinde başladı.")
 
+        # Emirli kollar tek testteki gibi dönemin ilk gününden başlar: ilk alım o günün kapanışında, stop o alımın fiyatından.
+        stepped: list[dict] = []
+        for orders, positions in zip(sleeve_orders, sleeve_positions):
+            done = {}
+            for symbol, (order, fresh) in orders.items():
+                frame = measured_frames[symbol].loc[start:end]
+                if len(frame):
+                    local = development[symbol].loc[frame.index]
+                    done[symbol] = order_steps(local, frame["close"], positions[symbol].loc[frame.index], symbol, order, fresh,
+                                               "kapanis", body.assumptions, development[symbol], body.risk)
+                    if done[symbol].run.postponed:
+                        locked.add(symbol)
+            stepped.append(done)
+
         notes[:0] = dict.fromkeys([note for late in late_series for note in late_notes(late, start)]
                                   + flat_notes({s: frame.loc[:end] for s, frame in measured_frames.items()}, start))
         costs = portfolio_cost(measured_frames, body.cost_bps, body.assumptions, read_daily, development)
@@ -230,34 +261,49 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
 
         base = risk_free if risk_free is not None else cash_returns
 
-        def run(weights: pd.DataFrame, slots: pd.DataFrame) -> pd.DataFrame:
-            return run_portfolio(closes, weights, cost_bps=costs, cash_returns=with_slots(cash_returns, slots),
+        def benchmark_run(weights: pd.DataFrame) -> pd.DataFrame:
+            return run_portfolio(closes, weights, cost_bps=costs, cash_returns=with_slots(cash_returns, weights),
                                  short_interest=futures)
 
-        # 5) Her kol tek başına (bütün sermaye) ve hesap (paylarla birlikte).
-        weights, slots, benchmarks, sleeves_out, returns = {}, {}, {}, [], {}
-        for index, positions in enumerate(sleeve_positions):
-            clipped = {symbol: series.loc[start:end] for symbol, series in positions.items()}
-            own = [symbol for symbol in closes.columns if symbol in positions]
+        # 5) Her kol tek başına (bütün sermaye) ve hesap (paylarla birlikte). Emir varsa günün adımlarında (G-1450).
+        grid = StepGrid(closes, stepped) if any(stepped) else DayGrid(closes)
+        daily_positions = [{symbol: series.loc[start:end] for symbol, series in positions.items()}
+                           for positions in sleeve_positions]
+
+        def run(prices: pd.DataFrame, weights: pd.DataFrame, slots: pd.DataFrame) -> pd.DataFrame:
+            return grid.daily(run_portfolio(prices, weights, cost_bps=costs,
+                                            cash_returns=with_slots(grid.cash(cash_returns, prices.index), slots),
+                                            short_interest=futures))
+
+        def held_by_sleeve(index: int, halted: pd.Timestamp | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
+            """Kolun hesaptaki ağırlıkları ve payları (boştaki para, G-1400), hesabın günlerinde ya da adımlarında."""
+            chosen = grid.account_positions(index, daily_positions[index], halted)
             # G-1032: pay da al-tut da kolun o günkü üyelerine dağıtılır
+            counted = members_only(grid.account[list(chosen)], targets[index]["member"], chosen)
+            return (sleeve_weights(counted.reindex(columns=closes.columns), chosen),
+                    equal_weight(counted).reindex(columns=closes.columns, fill_value=0.0))
+
+        weights, slots, benchmarks, sleeves_out, returns = {}, {}, {}, [], {}
+        for index in range(len(sleeve_positions)):
+            own = [symbol for symbol in closes.columns if symbol in daily_positions[index]]
             member = targets[index]["member"]
-            counted = members_only(closes[own], member, clipped)
-            weights[index] = sleeve_weights(counted.reindex(columns=closes.columns), clipped)
-            slots[index] = equal_weight(counted).reindex(columns=closes.columns, fill_value=0.0)  # boştaki para (G-1400)
+            weights[index], slots[index] = held_by_sleeve(index)
             benchmarks[index] = equal_weight(members_only(closes[own], member).reindex(columns=closes.columns))
-            own_cash = with_slots(cash_returns, slots[index])
-            alone = run_portfolio(closes[own], weights[index][own], cost_bps=costs, cash_returns=own_cash,
-                                  short_interest=futures)
-            bench = run(benchmarks[index], benchmarks[index])
+            prices, chosen = grid.sleeve(index, daily_positions[index], own)
+            counted = members_only(prices, member, chosen)
+            own_slots = equal_weight(counted).reindex(columns=closes.columns, fill_value=0.0)
+            alone = run(prices, sleeve_weights(counted, chosen), own_slots)
+            bench = benchmark_run(benchmarks[index])
             sleeve_base = earned(with_slots(base, benchmarks[index]))
-            returns[index] = alone["returns"] - (earned(own_cash) if cash_returns is not None else 0.0)
+            idle = earned(with_slots(cash_returns, grid.at_close(own_slots)))
+            returns[index] = alone["returns"] - (idle if cash_returns is not None else 0.0)
             sleeves_out.append({
                 "name": names[index],
                 "target": body.sleeves[index].target,
                 "weight": allocation[index],
-                "symbols": len(positions),
+                "symbols": len(sleeve_positions[index]),
                 "metrics": {**summary_metrics(alone["equity"], sleeve_base),
-                            "trades": int(sum(trade_count(series) for series in clipped.values()))},
+                            "trades": int(sum(trade_count(series) for series in chosen.values()))},
                 "benchmark": summary_metrics(bench["equity"], sleeve_base),
                 "curve": weekly_points(alone["equity"]),
             })
@@ -265,17 +311,28 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
         combined = combine_weights(weights, allocation)
         shared, held = combine_weights(slots, allocation), combine_weights(benchmarks, allocation)
         sharpe_base = earned(with_slots(base, held))
+        account = run(grid.account, combined, shared)
         halted, without = None, None
         if body.risk.active and body.risk.max_drawdown_pct is not None:
-            plain = run(combined, shared)["equity"]
-            without = {key: value for key, value in summary_metrics(plain, sharpe_base).items()
+            without = {key: value for key, value in summary_metrics(account["equity"], sharpe_base).items()
                        if key in ("total_return", "sharpe", "max_drawdown")}
-            combined, _, halted = limit_drawdown(combined, lambda w: run(w, shared)["equity"], body.risk)
-        account = run(combined, shared)
-        account_bench = run(held, held)
+            halted = halt_on_drawdown(combined, account["equity"], body.risk.max_drawdown_pct)[1]
+            if halted is not None:
+                stopped = {index: held_by_sleeve(index, halted) for index in weights} if any(stepped) else None
+                combined = (halt_on_drawdown(combined, account["equity"], body.risk.max_drawdown_pct)[0] if stopped is None
+                            else combine_weights({index: pair[0] for index, pair in stopped.items()}, allocation))
+                account = run(grid.account, combined, shared)
+        account_bench = benchmark_run(held)
         portfolio = {**summary_metrics(account["equity"], sharpe_base),
                      "trades": sum(sleeve["metrics"]["trades"] for sleeve in sleeves_out)}
         benchmark = summary_metrics(account_bench["equity"], sharpe_base)
+        ordered = [item for sleeve in stepped for item in sleeve.values()]
+        order_summary = add_summaries([item.run.summary() for item in ordered]) if ordered else None
+        if ordered:
+            used = set().union(*(used_orders(order) for orders in sleeve_orders for order, _ in orders.values()))
+            if body.assumptions.execution == "next_open" and not all(stepped):
+                notes.append(MIXED_FILLS)
+            notes += order_notes(order_summary, used, symbols=len(ordered), bad_opens=max(item.skipped for item in ordered))
 
         # 6) Korelasyon ve benzer çiftler (getiri faizin üstündeki kısım; boştaki nakit ortak faiz kazanmasın).
         corr = return_correlation(pd.DataFrame(returns).iloc[1:])
@@ -339,6 +396,7 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
             "cost_bps": body.cost_bps,
             "assumptions": body.assumptions.model_dump(),
             "risk": risk_summary(body.risk, None, halted, without),
+            "orders": order_summary,  # G-1450: bütün kolların emir sayıları; emir yoksa None
             "notes": notes,
             "survivorship": survivorship,
             "errors": errors,

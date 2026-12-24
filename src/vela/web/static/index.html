@@ -384,6 +384,7 @@
             <label data-alan="fiyat">Seviye <input id="alarm-seviye" type="number" step="any" min="0"></label>
             <label data-alan="kosul" hidden>Koşul <input id="alarm-formul" type="text" maxlength="500" placeholder="rsi(close, 14) < 30" autocomplete="off"></label>
             <label data-alan="strateji" hidden>Strateji <select id="alarm-strateji"></select></label>
+            <p class="soluk-not" id="alarm-emir-notu" data-alan="strateji" hidden>Stratejide emir(...) varsa: giriş ve limit emri, konacak seviyelerle birlikte sinyal gününün kapanışında haber verilir. Stop, kâr al ya da limit gün içinde çalıştıysa bunu piyasa kapandıktan sonra öğrenirsin; anlık uyarı değildir.</p>
             <label>Not <input id="alarm-not" type="text" maxlength="200" autocomplete="off"></label>
             <label class="kutu-etiketi"><input id="alarm-bir-kez" type="checkbox"> Bir kez çalsın</label>
             <button type="submit" id="alarm-ekle" class="dugme birincil">Alarm kur</button>
@@ -535,6 +536,7 @@
           <li><span>Sadece emirle çıkmak için çıkış yerine None yaz:</span> <code>return giris, None, emir(stop=5, kar_al=10)</code></li>
           <li><span>Fiyat stopun ötesinde açılırsa açılış fiyatından çıkılır. Aynı gün hem stop hem kâr al görülürse stop önce sayılır; raporda kaç gün böyle olduğu yazar.</span></li>
           <li><span>Emirle çıkıldıktan sonra giriş koşulu yeniden oluşana kadar beklenir.</span></li>
+          <li><span>Koda yazılan emirler strateji karmasında, sanal portföyde ve alarmlarda da çalışır.</span></li>
         </ul>
       </details>
       <textarea id="arastirma-kodu" class="kod-alani arastirma-kodu" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Kendi strateji kodun"></textarea>
@@ -1600,7 +1602,7 @@
       </label>
     </fieldset>
     <p class="pencere-not">Zarar kes: işleme girilen fiyattan bu kadar ters gidince çıkılır; strateji yeni sinyal verene kadar yeniden girilmez. Kontrol günlük kapanışla ya da seçersen gün içinde yapılır. İşlem başına risk: pozisyon, zarar keste kayıp sermayenin bu yüzdesi olacak şekilde küçültülür (ör. risk %1, zarar kes %4 → pozisyonun %25'i). Oynaklık hedefi: pozisyon, son 20 günün yıllık oynaklığına göre küçültülür (ör. hedef %15, hisse %30 → pozisyonun %50'si); boyut 10 puandan fazla değişince güncellenir. İkisi birlikte seçilirse küçük boyut kullanılır. Azami düşüş: sermaye zirvesinden bu kadar düşünce bütün işlemler durur. Toplu testte ve strateji karmasında zarar kes ve boyut her sembolde, düşüş sınırı portföyde uygulanır.</p>
-    <details class="pencere-not"><summary>Gün içi emirler nasıl hesaplanır?</summary><p>Gün içi emirler günün en yüksek ve en düşük fiyatıyla ölçülür. Fiyat stopun ötesinde açılırsa açılış fiyatından çıkılır. Aynı gün hem stop hem kâr al seviyesi görülürse sıra bilinmez; stop önce çalıştı sayılır ve sonuçta kaç gün böyle olduğu yazar. Takip eden stop, işlemdeki en iyi fiyattan ölçülür. Limitli giriş, sinyal günü kapanışının bu kadar altına emir bırakır (açığa satışta üstüne); dolmazsa işlem yapılmaz. Bunlardan biri seçilince zarar kes de gün içinde çalışır. Strateji karmasında gün içi emirler kullanılamaz.</p></details>
+    <details class="pencere-not"><summary>Gün içi emirler nasıl hesaplanır?</summary><p>Gün içi emirler günün en yüksek ve en düşük fiyatıyla ölçülür. Fiyat stopun ötesinde açılırsa açılış fiyatından çıkılır. Aynı gün hem stop hem kâr al seviyesi görülürse sıra bilinmez; stop önce çalıştı sayılır ve sonuçta kaç gün böyle olduğu yazar. Takip eden stop, işlemdeki en iyi fiyattan ölçülür. Limitli giriş, sinyal günü kapanışının bu kadar altına emir bırakır (açığa satışta üstüne); dolmazsa işlem yapılmaz. Bunlardan biri seçilince zarar kes de gün içinde çalışır. Buradaki emirler testte ve strateji karmasında geçerlidir, stratejiyle birlikte kaydedilmez. Sanal portföyde ve alarmda da çalışsın istiyorsan emri koda yaz: return giris, cikis, emir(stop=5).</p></details>
     <p id="risk-hata" class="pencere-hata" role="alert"></p>
     <div class="pencere-dugmeleri">
       <button type="button" id="risk-temizle" class="dugme">Kuralları kaldır</button>

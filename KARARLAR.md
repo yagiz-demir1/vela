@@ -389,3 +389,12 @@ Yağız grafik ekranından kaldırılmasını istedi; aynı işi yapan başka ek
 - **Yeniden giriş:** emirle çıkılınca giriş koşulu yeniden oluşana kadar beklenir; yoksa stop aynı gün geri alınır ve anlamsızlaşırdı.
 - **Kilitli kapanış ve durdurma:** azami düşüş sınırı aşıldığında kapanış tavan/taban kilitliyse satış ilk kilitsiz kapanışa kalır. Ertelenen çıkış yapıldığı adımda aynı fiyattan geri alınmaz.
 - **Eski davranış kalır:** Risk penceresinde zarar kes, seçilmedikçe eskisi gibi günlük kapanışta denetlenir; kayıtlı sonuçlar değişmez.
+
+## 2026-12-24 · Gün içi emirler karmada, sanal portföyde ve alarmda: bilinebildiği gün yazılır (G-1450…G-1452)
+
+- **Günlük veri sınırı:** stopun, kâr alın ya da limitin çalıştığı ancak o günün mumu kesinleşince bilinir. Seviye ise bir önceki kapanışta bellidir; bu yüzden kapanıştan sonra yazılan dolum geriye bakarak seçilmiş sayılmaz. Alarm canlı uyarı değildir: giriş ve limit alarmı konacak seviyeleri yazar, çalışan emir kapanıştan sonra haber verilir.
+- **Sanal portföyün başlangıcı:** emirler takibin (ya da yeniden başlatmanın) ilk gününden yürütülür, aynı günden başlayan geçmiş test gibi. Takipten önce açılmış işlemin stopu devralınmaz. Alarm ise verinin başından yürütülür, uzun geçmiş testteki gibi; ikisi bu yüzden kısa süre farklı durumda olabilir.
+- **Düzeltilen veri:** kaynak dünkü mumu sonradan değiştirirse kayıt değişmez; yeni duruma günün kapanışında geçilir ve gün uyuşmazlık listesinde görünür.
+- **Karma:** emirli kol varsa hesap günün adımlarında (açılış, limit, çıkış, kapanış) yürür. Adımlı hesap günlük toplama göre yılda 0,02–0,03 puan yüksek çıktı (yapay veri, 4 ilişkili kol, 26 yıl); kabul edildi. Emirli kol yoksa eski hesap aynen çalışır (27 yapay senaryoda sonuç birebir aynı).
+- **Tavan/taban:** BIST'te kilitli günde emir çalışmaz; sanal portföyde ve alarmda da aynı.
+- **Kapsam:** Risk penceresindeki emirler stratejiyle kaydedilmez; sanal portföy ve alarm yalnız koddaki `emir(...)`i bilir.
