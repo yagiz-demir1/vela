@@ -293,3 +293,9 @@ Yağız grafik ekranından kaldırılmasını istedi; aynı işi yapan başka ek
 - **Karşılaştırma (24.12):** TÜFE 1947'den beri 958 ayın 958'i aynı. ABD faizi 2008'den beri 34 kararın 34'ü, 2000–2008 arası da aynı. Euro faizi 1999'dan beri aynı; tek fark ECB'de 23.12.2026'da başlayan %2,75, dosyaya eklendi.
 - **BLS'ten yalnız son 10 yıl istenir:** anahtarsız sürümün sınırı istek başına 10 yıl, günde 25 istek. BLS geçmişte yalnız son 5 yılı düzeltiyor; daha eski satırlar dosyada kalır.
 - **Yedek:** ABD için BIS sürüyor. Euro için yedek yok: BIS'in euro serisi 2024'ten önce başka bir faiz.
+
+## 2026-12-24 · Kaynak piyasa değerini vermezse son bilinen değer tarihiyle gösterilir (G-1493)
+
+- **Neden:** Yahoo bazen şirket bilgisini boş döndürüyor; boş cevap iyi kaydın üstüne yazılıp 7 gün taze sayılıyordu.
+- **Kural:** önceki kaydın piyasa değeri ve fiyatlı oranları en çok 30 gün kalır, sayfada tarihi yazar. Değeri boş ya da eskiden kalma kayıt 1 saat sonra yeniden denenir; eski sürümün boş yazdığı kartlar da böyle toparlanır.
+- **Bilinen sınır:** piyasa değerini hiç vermediği şirkette kaynak, kart açıldıkça saatte en çok bir kez yeniden indirilir.

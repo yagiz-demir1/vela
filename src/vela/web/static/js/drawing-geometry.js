@@ -52,6 +52,18 @@ export function logicalToTime(times, logical) {
   return Math.round(times[index] + (logical - index) * (times[index + 1] - times[index]));
 }
 
+/**
+ * Sıra numarasının ekrandaki yatay yeri. Kütüphane yalnız tam sayıyı çevirir, kesirli sayıda 0 (sol kenar) döndürür:
+ * iki komşu mumun arası orantılı alınır (G-1491). `scale`: grafiğin zaman ölçeği.
+ */
+export function logicalToX(scale, logical) {
+  const index = Math.floor(logical);
+  const left = scale.logicalToCoordinate(index);
+  if (left === null || index === logical) return left;
+  const right = scale.logicalToCoordinate(index + 1);
+  return right === null ? null : left + (logical - index) * (right - left);
+}
+
 /** (px, py) noktasının [a, b] doğru parçasına uzaklığı. */
 export function distanceToSegment(px, py, ax, ay, bx, by) {
   const dx = bx - ax;

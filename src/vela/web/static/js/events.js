@@ -15,6 +15,7 @@
 
 import { decimal, formatPrice, isMissing, isoDay, percent, tone } from './format.js';
 import { fetchEvents, fetchArchiveMarks } from './api.js';
+import { onPricePaneResize } from './dom.js';
 
 const HIDDEN_KEY = 'vela.olaylar.gizli';
 const ARCHIVE_KEY = 'vela.haberler.arsivIsaretleri'; // '1': açık (varsayılan kapalı)
@@ -252,6 +253,7 @@ export function setupEvents({ chart, host, toggle, archiveToggle, onArchiveMissi
   });
   chart.timeScale().subscribeSizeChange(render);
   new ResizeObserver(render).observe(host);
+  onPricePaneResize(chart, render);
   document.addEventListener('click', (e) => {
     if (!popup.hidden && !popup.contains(e.target)) closePopup();
   });
