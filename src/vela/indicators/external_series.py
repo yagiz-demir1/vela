@@ -10,7 +10,7 @@ import ast
 import pandas as pd
 
 from vela.data import external
-from vela.indicators import coverage
+from vela.indicators import coverage, relative
 from vela.indicators.companions import BREADTH_INDICATORS, INDEX_INDICATORS, MARKET_SERIES, SECTOR_INDICATORS
 from vela.indicators.registry import IndicatorDef, register
 
@@ -28,6 +28,7 @@ INDICATORS = {
     "reel_eur": "reel:EUR",
 }
 # G-352: makro seriler (grafikte "Makro" grubu); ad `<tür>_<ülke>`, ör. `issizlik_tr()`, `buyume_us()`.
+COMPANIONS = (*INDEX_INDICATORS, *SECTOR_INDICATORS, *BREADTH_INDICATORS, *MARKET_SERIES)  # başka sembolleri okuyanlar
 MACRO_INDICATORS = {f"{kind}_{c}": f"{kind}:{c}" for kind in external.MACRO_KINDS for c in external.COUNTRY_TITLES}
 INDICATORS.update(MACRO_INDICATORS)
 # G-1030: OECD bu güven serilerini iki yönlü süzgeçle yumuşatıp yayımlıyor; bir ayın değerine sonraki aylar da karışır.
@@ -56,7 +57,15 @@ def smoothed_series_in(code: str) -> list[str]:
 def external_names_in(code: str) -> list[str]:
     """Kodda kullanılan, günde bir değeri olan dış göstergeler: faiz, makro, endeks, sektör ve genişlik (G-1472). Günün değeri günün
     ilk saatinde henüz bilinmez; saatlik testte kullanılsalar geleceğe bakılırdı."""
-    return _names_in(code, frozenset((*INDICATORS, *INDEX_INDICATORS, *SECTOR_INDICATORS, *BREADTH_INDICATORS, *MARKET_SERIES)))
+    return _names_in(code, frozenset((*INDICATORS, *COMPANIONS)))
+
+
+def refuse_without_loader(code: str) -> None:
+    """G-1500: formül ya da kural başka sembolün verisini okuyan bir gösterge kullanıyor ama okuyucu yoksa ValueError
+    (değerler boş kalır, test sessizce 0 işlem gösterirdi; genişlikte bugünkü üyeler kullanılırdı)."""
+    if relative._LOADER.get() is None and (used := _names_in(code, frozenset(COMPANIONS))):
+        raise ValueError(f"{', '.join(used)} hazır formül ve kural stratejisinde kullanılamaz, başka sembollerin verisi "
+                         "gerekir. Strateji kodunda kullanılabilir.")
 
 
 def refuse_smoothed(code: str) -> None:

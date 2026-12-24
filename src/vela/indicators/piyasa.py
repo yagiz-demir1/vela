@@ -72,9 +72,13 @@ def extreme_vwap(prices: pd.DataFrame, window: int = 252) -> pd.DataFrame:
         "dip": _average_from(prices, _last_extreme(prices["low"].to_numpy(dtype=float), window, False))}, index=prices.index)
 
 
+def _series(prices: pd.DataFrame, ticker: str, name: str) -> pd.Series:
+    return relative.aligned_close(prices, ticker, name, strict=True, daily=True)
+
+
 def yield_curve(prices: pd.DataFrame) -> pd.Series:
     """ABD 10 yıllık − 3 aylık tahvil getirisi (yüzde puan); 0'ın altı ters eğri."""
-    return relative.aligned_close(prices, "^TNX", "ABD 10 yıllık") - relative.aligned_close(prices, "^IRX", "ABD 3 aylık")
+    return _series(prices, "^TNX", "ABD 10 yıllık") - _series(prices, "^IRX", "ABD 3 aylık")
 
 
 # --- Kayıt -------------------------------------------------------------------------------------------------
@@ -111,5 +115,5 @@ _add("endeks_beta", "Endekse göre beta", lambda p, endeks=0, window=120: relati
      params={"endeks": INDEX, "window": _window(120)}, levels=(1,))
 _add("endeks_korelasyon", "Endeksle korelasyon", lambda p, endeks=0, window=60: relative.correlation(p, endeks, int(window)),
      params={"endeks": INDEX, "window": _window(60)}, levels=(0,))
-_add("vix", "VIX (S&P 500 beklenen oynaklık)", lambda p: relative.aligned_close(p, "^VIX", "VIX"), levels=(20, 30))
+_add("vix", "VIX (S&P 500 beklenen oynaklık)", lambda p: _series(p, "^VIX", "VIX"), levels=(20, 30))
 _add("getiri_egrisi", "ABD getiri eğrisi (10 yıl − 3 ay)", yield_curve, levels=(0,))

@@ -437,5 +437,8 @@ Yağız grafik ekranından kaldırılmasını istedi; aynı işi yapan başka ek
 - **Veri:** üyelerin kapanışları gece paketinden topluca okunur, tek tek indirilmez. Bedeli: genişlik bir gün geriden gelir, paketi olmayan bilgisayarda çalışmaz (nedeni yazar).
 - **Üyelik:** her gün o gün endekste olanlar. NASDAQ-100, FTSE 100 ve Nikkei 225'in geçmiş üyeleri bilinmiyor: grafikte uyarıyla açılır, strateji testinde reddedilir.
 - **En az %60 kapsam:** günün üyelerinin %60'ının fiyatı yoksa değer boştur. S&P 500'de bu yüzden Eylül 2007'de başlar (eski üyelerin yarısının fiyatı yok); BIST ve DAX 2000'de.
-- **Saat:** başka piyasanın sembolü bir önceki günün değerini görür. VIX ve tahvil Chicago saatinde olduğundan ABD hisselerinde de bir gün gecikmelidir.
+- **Saat:** başka piyasanın sembolü bir önceki günün değerini görür. VIX ve tahvil Chicago saatinde olduğundan ABD hisselerinde de bir gün gecikmelidir. Gecikme mumla değil takvim günüyle sayılır: ABD tatilinde BIST hissesi S&P 500'ün iki gün değil bir gün öncesini görür.
+- **Karar verilen yerler (test, sanal portföy, alarm):** genişlik hep bir önceki günündür, çünkü o günün paketi gece gelir. Testte aynı günün değeri kullanılsaydı uygulamada yapılamayacak işlem ölçülürdü.
+- **Kod 0, NASDAQ hissesinde S&P 500'dür:** NASDAQ-100 testte reddedildiği için listedeki NASDAQ hisseleri testten sessizce düşerdi.
+- **Boş yerine hata:** okunamayan VIX, 5 günden eski paket ve okuyucusu olmayan hazır formül/kural stratejisi açık hata verir. Koşul alarmı da artık başka sembolleri okur (`goreli_guc` dahil; eskiden hiç çalmazdı).
 - **Denetim (gerçek paket):** 200 günlük ortalamanın üstündeki S&P 500 hisseleri 09.03.2009'da %1, 23.03.2020'de %3, 15.04.2021'de %96, 30.09.2022'de %12.

@@ -8,8 +8,8 @@ Göstergeye sadece mumlar gelir; endeksin mumları `use_loader` ile verilen okuy
 Okuyucu yoksa ya da endeks okunamazsa değerler boştur. Sembol ve zaman dilimi mumların `attrs`'ından okunur.
 
 Geleceğe bakmama: her mumda o mumdan önce bilinen endeks değeri kullanılır. Endeks hisseyle aynı saat diliminde işlem
-görüyorsa aynı günün kapanışı, başka bir piyasadaysa (ör. BIST hissesi ve S&P 500) bir önceki kapanışı (S&P aynı gün
-BIST kapandıktan sonra kapanır).
+görüyorsa aynı günün kapanışı, başka bir piyasadaysa (ör. BIST hissesi ve S&P 500) bir önceki günün kapanışı (S&P aynı
+gün BIST kapandıktan sonra kapanır).
 """
 
 from collections.abc import Callable, Iterator
@@ -21,6 +21,7 @@ import pandas as pd
 
 from vela.data.symbols import get_symbol
 from vela.indicators import coverage
+from vela.indicators.periods import INTRADAY
 
 # Kod → (endeks sembolü, ekranda adı). 0: sembolün kendi piyasasının endeksi.
 INDEXES = {
@@ -94,14 +95,19 @@ def aligned_index_close(prices: pd.DataFrame, code: int = 0, strict: bool = Fals
     return aligned.where(aligned > 0)
 
 
-def aligned_close(prices: pd.DataFrame, ticker: str, name: str, strict: bool = False) -> pd.Series:
-    """Her mumda o mumda bilinen `ticker` kapanışı; okunamazsa boş seri (strict: ValueError, yukarıdaki kural)."""
+def aligned_close(prices: pd.DataFrame, ticker: str, name: str, strict: bool = False, daily: bool = False) -> pd.Series:
+    """Her mumda o mumda bilinen `ticker` kapanışı; okunamazsa boş seri (strict: ValueError, yukarıdaki kural).
+
+    `daily`: gün içi mumlarda da serinin günlük kapanışı okunur (bir önceki gün). VIX ve tahvil günde birkaç saat işlem
+    görür; saatlik mumlarıyla başka saatlerde açık olan piyasada değerlerin çoğu boş kalırdı."""
     loader = _LOADER.get()
     if loader is None or prices.empty:
         return _empty(prices)
     strict = strict or getattr(loader, "strict", False)
+    timeframe = prices.attrs.get("timeframe", "1d")
+    by_day = daily and timeframe in INTRADAY
     try:
-        bench = loader(ticker, prices.attrs.get("timeframe", "1d"))
+        bench = loader(ticker, "1d" if by_day else timeframe)
     except Exception as exc:  # endeks indirilemedi: gösterge boş kalır, grafik bozulmaz
         if strict:
             raise ValueError(f"Endeks verisi okunamadı: {ticker}") from exc
@@ -112,10 +118,50 @@ def aligned_close(prices: pd.DataFrame, ticker: str, name: str, strict: bool = F
         return _empty(prices)
     known = bench["close"].astype(float).dropna().sort_index()
     known = known[~known.index.duplicated(keep="last")]
-    together = same_zone(prices.attrs.get("symbol"), ticker)
-    if not together:
-        known = known.shift(1).dropna()  # başka piyasa: aynı günün kapanışı henüz bilinmiyor
-    return on_bars(prices, known, name, last_day=ticker if together and getattr(loader, "fresh", False) else None)
+    fresh = getattr(loader, "fresh", False)
+    if by_day:
+        return on_days(prices, next_day(known), name)
+    if same_zone(prices.attrs.get("symbol"), ticker):
+        return on_bars(prices, known, name, last_day=ticker if fresh else None)
+    if timeframe != "1d":
+        return on_bars(prices, known.shift(1).dropna(), name)  # başka piyasa: aynı dönemin kapanışı henüz bilinmiyor
+    if fresh:
+        need_previous_day(prices, known, ticker)
+    return on_bars(prices, next_day(known), name)
+
+
+def next_day(known: pd.Series) -> pd.Series:
+    """Günlük değerler ertesi günden itibaren bilinir."""
+    return known.set_axis(pd.DatetimeIndex(known.index) + pd.Timedelta(days=1))
+
+
+def _naive(index: pd.Index) -> pd.DatetimeIndex:
+    index = pd.DatetimeIndex(index)
+    return index.tz_localize(None) if index.tz is not None else index
+
+
+def bar_days(prices: pd.DataFrame) -> pd.DatetimeIndex:
+    """Her mumun günü (saat dilimsiz)."""
+    return _naive(prices.index).normalize()
+
+
+def need_previous_day(prices: pd.DataFrame, known: pd.Series, name: str) -> None:
+    """Takip kaydı ve alarm: bir önceki işlem gününün değeri gelmiş olmalı, yoksa ValueError (daha eski değerle karar
+    verilip kaydedilmesin). Hafta sonu işlem gören sembolde hafta içi son gün aranır."""
+    bars = bar_days(prices)
+    wanted = bars[-1] - pd.offsets.BDay(1)
+    if len(bars) > 1:
+        wanted = min(wanted, bars[-2])
+    if known.empty or _naive(known.index)[-1] < wanted:
+        raise ValueError(f"{name} için {wanted:%d.%m.%Y} kapanışı henüz gelmedi.")
+
+
+def on_days(prices: pd.DataFrame, known: pd.Series, name: str) -> pd.Series:
+    """Günlük değerleri gün içi mumlara yazar; doldurma sınırı mumla değil günle sayılır."""
+    days = bar_days(prices)
+    known = known.set_axis(_naive(known.index).normalize())
+    daily = on_bars(pd.DataFrame(index=days.unique()), known, name)
+    return pd.Series(daily.reindex(days).to_numpy(), index=prices.index)
 
 
 def same_zone(symbol: str | None, ticker: str) -> bool:

@@ -81,6 +81,20 @@ def collect_breadth(code: str, end: pd.Timestamp) -> dict[str, breadth.Members]:
     return {index: item.until(end) for index, item in found.items() if item is not None}
 
 
+class AlarmLoader:
+    """Koşul alarmının okuyucusu (G-1500): kapanışlar o anda okunur, okunamazsa ya da son gün gelmediyse hata verilir;
+    alarm sessizce susmaz, gün de kontrol edilmiş sayılmaz. Geçmiş ölçülmediği için bugünkü üyeler yeterlidir."""
+
+    strict = True
+    fresh = True
+
+    def __init__(self, read_daily: Callable[[str], pd.DataFrame]):
+        self.read_daily = read_daily
+
+    def __call__(self, symbol: str, timeframe: str) -> pd.DataFrame:
+        return self.read_daily(symbol)
+
+
 class StrictLoader:
     """Toplanan kapanışların okuyucusu; `strict`: göstergeler veri yokken boş değer yerine hata verir. `fresh`: aynı
     piyasanın son günü de gelmiş olmalı (takip: yazılan pozisyon sonradan değişmez)."""

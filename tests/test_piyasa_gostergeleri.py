@@ -6,6 +6,8 @@ Gerçek paketle ayrıca denetlendi (KARARLAR.md, 24.12): S&P 500'de 200 günlük
 """
 
 import json
+import subprocess
+import sys
 
 import numpy as np
 import pandas as pd
@@ -15,7 +17,7 @@ from fastapi.testclient import TestClient
 from vela.indicators import registry  # noqa: I001  (önce kayıt: gösterge modülleri birbirini oradan yükler)
 from vela.data import breadth, pack, pack_sync
 from vela.data.symbols import load_symbols
-from vela.indicators import genislik, relative
+from vela.indicators import companions, genislik, relative
 from vela.strategies.sandbox import run_strategy_code
 from vela.web.app import STATIC_DIR, create_app
 
@@ -140,9 +142,16 @@ def test_strategy_test_reads_the_members_and_never_the_days_after_the_test(dax, 
     assert (weekly["positions"] != 0).any() and weekly["lookahead"] == []
     cut = breadth.members("DAX40").until(DAYS[200])
     assert cut.closes.index[-1] == DAYS[200] and len(cut.member) == len(cut.total) == 201
-    with pytest.raises(ValueError, match="henüz gelmedi"):  # bugünün kararı eski genişlikle kaydedilmez
-        longer = on_dax(frame(walk(99, 421), pd.bdate_range(DAYS[0], periods=421, name="date")))
-        run_strategy_code(CODE.format("g.genislik(0, 50)"), longer, symbol="^GDAXI", read_daily=lambda s: longer, live=True)
+    own = registry.compute("genislik", on_dax(), window=50)["genislik"]
+    entry = (own.shift(1) > 50)  # test, paketin gece gelmesine uyar: bir önceki günün genişliği
+    assert (result["positions"][entry] == 1).all()
+
+    def live(days):
+        longer = on_dax(frame(walk(99, days), pd.bdate_range(DAYS[0], periods=days, name="date")))
+        return run_strategy_code(CODE.format("g.genislik(0, 50)"), longer, symbol="^GDAXI", read_daily=lambda s: longer, live=True)
+    live(421)  # paket dünkü kapanışı taşıyor: yeterli
+    with pytest.raises(ValueError, match="henüz gelmedi"):  # bugünün kararı daha eski genişlikle kaydedilmez
+        live(422)
 
 
 def test_strategy_test_refuses_an_index_without_past_members_and_a_missing_pack(dax, monkeypatch, tmp_path):
@@ -160,7 +169,7 @@ def test_chart_answer_has_a_note_and_explains_a_missing_pack(dax, tmp_path, monk
     ask = {"symbol": "^GDAXI", "timeframe": "1d", "name": "genislik", "window": 50}
     answer = client.get("/api/indicator", params=ask).json()
     assert answer["note"] is None and len(answer["series"][0]["points"]) > 300
-    assert "bugünkü üyelerle" in genislik.note("^NDX", 0) and genislik.note("THYAO.IS", 0) is None
+    assert "bugünkü üyelerle" in genislik.note("^NDX", 0) and "S&P 500" in genislik.note("AAPL", 0) and genislik.note("THYAO.IS", 0) is None
     assert client.get("/api/indicator", params={**ask, "source_timeframe": "1w"}).status_code == 400
     monkeypatch.setenv("VELA_DEPO_DIR", str(tmp_path / "bos"))
     missing = client.get("/api/indicator", params=ask)
@@ -171,6 +180,20 @@ def test_members_are_read_again_only_when_the_pack_changes(dax, monkeypatch):
     first = breadth.members("DAX40")
     monkeypatch.setattr(pack_sync, "closes", lambda *a: pytest.fail("paket yeniden okundu"))
     assert breadth.members("DAX40") is first
+
+
+def test_an_old_pack_is_an_error_not_an_empty_line(dax):
+    def last(days):
+        prices = on_dax(frame(walk(9, 420 + days), pd.bdate_range(DAYS[0], periods=420 + days, name="date")))
+        return registry.compute("genislik", prices, window=50)["genislik"].iloc[-1]
+    assert np.isfinite(last(5))
+    with pytest.raises(ValueError, match="güncel değil"):
+        last(6)
+
+
+def test_nasdaq_stock_uses_the_sp500_by_default():
+    assert genislik.index_code("AAPL", 0) == genislik.index_code("KO", 0) == 2
+    assert genislik.index_code("AAPL", 3) == genislik.index_code("^NDX", 0) == 3
 
 
 # --- VWAP (G-1501) --------------------------------------------------------------------------------------------
@@ -227,6 +250,54 @@ def test_vix_and_yield_curve_use_the_last_known_close():
     result = run_strategy_code('@strateji(ad="x")\ndef x(f, g, p):\n    r = g.vix() + g.getiri_egrisi()\n    return r > 0, r < 0\n',
                                stock, symbol="SAP.DE", read_daily=data.__getitem__)
     assert (result["positions"] != 0).any() and result["lookahead"] == []
+
+
+def test_vix_is_an_error_when_unreadable_and_full_on_hourly_bars():
+    days = pd.bdate_range("2026-01-05", periods=15)
+    vix = frame(np.arange(15.0) + 10, days)
+    hours = frame(walk(1, 24 * 14), pd.date_range("2026-01-06", periods=24 * 14, freq="h", tz="UTC"))
+    hours.attrs.update(symbol="BTC-USD", timeframe="1h")
+    with relative.use_loader(lambda ticker, tf: {"1d": vix}[tf]):
+        seen = registry.compute("vix", hours)["vix"]
+    assert seen.notna().all() and seen.iloc[0] == 10 and seen.iloc[24] == 11
+    with relative.use_loader(lambda ticker, tf: None), pytest.raises(ValueError, match="okunamadı"):
+        registry.compute("vix", hours)
+
+
+def test_alarm_reads_other_symbols_and_waits_for_yesterdays_close():
+    prices = frame(walk(1, 10), pd.bdate_range("2026-01-05", periods=10))
+    prices.attrs.update(symbol="AAPL", timeframe="1d")
+    vix = frame(np.arange(10.0) + 10, prices.index)
+    with relative.use_loader(companions.AlarmLoader(lambda s: vix.iloc[:-1])):  # bugünün VIX'i yok, dünkü var
+        assert registry.compute("vix", prices)["vix"].iloc[-1] == 18
+    with relative.use_loader(companions.AlarmLoader(lambda s: vix.iloc[:-2])), pytest.raises(ValueError, match="henüz gelmedi"):
+        registry.compute("vix", prices)
+
+
+def test_condition_alarm_on_vix_rings(tmp_path, monkeypatch):
+    monkeypatch.setenv("VELA_ALARM_DOSYASI", str(tmp_path / "alarm.json"))
+    days = pd.bdate_range("2026-01-05", periods=10)
+    data = {"AAPL": frame(walk(1, 10), days), "^VIX": frame([15.0] * 8 + [35, 35], days)}
+    client = TestClient(create_app(source=lambda ticker, start, end: data[ticker], store_root=tmp_path / "depo",
+                                   results_db=tmp_path / "s.sqlite"), base_url="http://127.0.0.1:8501",
+                        headers={"Origin": "http://127.0.0.1:8501"})
+    client.post("/api/alarms", json={"symbol": "AAPL", "kind": "kosul", "formula": "vix() > 30", "created": "2026-01-08"})
+    answer = client.post("/api/alarms/check").json()
+    assert (answer["new_events"], answer["errors"]) == (1, {})
+
+
+def test_formula_and_rule_strategies_refuse_them():
+    from vela.strategies.formula_strategy import formula_positions
+    from vela.strategies.rules import IndicatorSpec, Rule, rule_signal
+
+    with pytest.raises(ValueError, match="genislik hazır formül"):
+        formula_positions(frame(walk(1)), "genislik(3, 50) > 50", "close < 5")
+    with pytest.raises(ValueError, match="vix hazır formül"):
+        rule_signal(frame(walk(1)), Rule(IndicatorSpec("vix"), ">", 0.0))
+
+
+def test_modules_load_on_their_own():
+    subprocess.run([sys.executable, "-c", "import vela.web.indicator_api"], check=True)
 
 
 @pytest.mark.parametrize("name", NEW)
