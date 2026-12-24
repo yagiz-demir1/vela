@@ -13,6 +13,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from vela import site_mode
 
 # Kurulamayan yeni sürüm ve nedeni (G-1270), veri klasöründe. Dosyadadır: pencere, açık olan başka kopyanın sunucusunu
 # kullanıyor olabilir.
@@ -46,7 +47,10 @@ def install_root() -> Path:
 
 
 def installed_version(root: Path | None = None) -> dict:
-    """{"sha": kısa sha|None, "date": "YYYY-AA-GG"|None, "source": "exe"|"git"|None}; programda "built_at" de var."""
+    """{"sha": kısa sha|None, "date": "YYYY-AA-GG"|None, "source": "exe"|"git"|None}; programda "built_at" de var.
+    Site kipinde `site_mode.version` (G-1300)."""
+    if site_mode.address() is not None:
+        return site_mode.version()
     bundle = bundle_root()
     if bundle is not None:
         try:
@@ -76,8 +80,10 @@ def _fetch_json(url: str) -> dict:
 
 def update_status(fetch_json=_fetch_json) -> dict:
     """Ayarlar → "Güncellemeleri denetle" (10.12). {"durum": "yeni", "surum": etiket, varsa "neden"} | "guncel" | "ulasilamadi" |
-    "kaynak" (Vela.exe değil: kaynak koddan çalışıyor, Git ile güncellenir; GitHub'a sorulmaz).
+    "yok" (site kipi: sunucuda güncellenir) | "kaynak" (Vela.exe değil: kaynak koddan çalışıyor, Git ile güncellenir; GitHub'a sorulmaz).
     Yeni sürüm burada indirilmez: Vela.exe açılışta kendini günceller (`masaustu.run_app`)."""
+    if site_mode.address() is not None:
+        return {"durum": "yok"}
     bundle = bundle_root()
     if bundle is None:
         return {"durum": "kaynak"}

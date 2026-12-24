@@ -147,6 +147,8 @@ a:hover { color: var(--parlak); }
 
 .surum-bandi { display: flex; align-items: center; gap: 12px; padding: 6px 16px; color: var(--uyari-yazi); background: var(--panel); border-bottom: 1px solid var(--kenar); }
 .surum-bandi[hidden] { display: none; }
+/* G-1300: site kipinde (sunucuda, VELA_WEB_ADRESI) masaüstü işleri gizlenir; masaüstünde siteye özel yazılar. */
+:root[data-kip="web"] .yalniz-masaustu, :root:not([data-kip="web"]) .yalniz-site { display: none !important; }
 .govde { display: flex; flex: 1; min-height: 0; }
 .araclar { flex: 0 0 52px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; border-right: 1px solid var(--kenar); }
 .arac { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: var(--ikincil); background: transparent; border: 0; border-radius: 6px; }

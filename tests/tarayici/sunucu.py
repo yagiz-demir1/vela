@@ -353,9 +353,9 @@ def fake_scan_ask(prompt: str, schema=None) -> str:
 class RunningServer:
     """Uygulamayı arka planda (ayrı iş parçacığında) boş bir portta çalıştırır."""
 
-    def __init__(self, store_root):
+    def __init__(self, store_root, port: int | None = None):
         self.store_root = Path(store_root)
-        self.port = free_port()
+        self.port = port or free_port()
         # Ekrandan yapılan strateji testleri geçici veritabanına yazılır (G-095), depodaki results/ dosyasına değil.
         app = create_app(source=fake_source, store_root=store_root, hourly_source=fake_hourly_source,
                          financials_source=fake_financials_source, results_db=Path(store_root) / "sonuclar.sqlite",

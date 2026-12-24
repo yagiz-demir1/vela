@@ -14,13 +14,14 @@
   try { store = window.localStorage; } catch { return; }
   if (!store) return;
   let saved = null;
+  let box = null;
   try {
     const request = new XMLHttpRequest();
     request.open('GET', URL, false); // eşzamanlı: tema ve dil ilk çizimden önce okunur (bu bilgisayardaki sunucu)
     const language = store.getItem('vela.dil'); // G-215: English seçiliyse her istek dili bildirir (i18n.js)
     if (language && language !== 'tr') request.setRequestHeader('X-Vela-Dil', language);
     request.send();
-    if (request.status === 200) saved = JSON.parse(request.responseText).ayarlar;
+    if (request.status === 200) ({ ayarlar: saved, kutu: box = null } = JSON.parse(request.responseText));
   } catch { /* sunucuya ulaşılamadı: sadece tarayıcı saklaması */ }
   if (!saved || typeof saved !== 'object') return;
 
@@ -45,6 +46,15 @@
   }
   function setUnsent(keys) {
     try { setItem.call(store, SENT_KEY, JSON.stringify([...new Set(keys)])); } catch { /* saklama dolu */ }
+  }
+
+  // G-1300: sitede herkes aynı adrestedir. Tarayıcıda başka birinin kutusundan kalan ayarlar bu kişinin değildir: atılır,
+  // yoksa aşağıda bu kişinin dosyasına yazılırdı.
+  const BOX_KEY = 'vela-kutu';
+  if (box && store.getItem(BOX_KEY) !== box) {
+    for (const key of Object.keys(snapshot())) removeItem.call(store, key);
+    removeItem.call(store, SENT_KEY);
+    try { setItem.call(store, BOX_KEY, box); } catch { /* saklama dolu */ }
   }
 
   const waiting = Object.keys(saved).length ? unsent() : null; // null: tarayıcıdaki her değer önce gelir

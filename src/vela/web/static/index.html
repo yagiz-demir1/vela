@@ -1068,7 +1068,7 @@
       <label class="takvim-suzgec"><input type="checkbox" id="haber-arsivi-onemli"> Sadece önemli</label>
       <label class="takvim-suzgec" id="haber-arsivi-genis-etiket" title="Sadece olayını en az bu kadar farklı kuruluşun yazdığı başlıklar (önem kuralı); modelin önemli işaretinden ayrıdır"><input type="checkbox" id="haber-arsivi-genis"> <span>En az 3 kuruluş</span></label>
       <span class="bosluk"></span>
-      <button type="button" id="haber-arsivi-guncelle" class="dugme" title="Veri paketini şimdi eşitle (arşiv gizli depoda 4 saatte bir büyür; sadece değişen dosyalar iner)">Arşivi güncelle</button>
+      <button type="button" id="haber-arsivi-guncelle" class="dugme yalniz-masaustu" title="Veri paketini şimdi eşitle (arşiv gizli depoda 4 saatte bir büyür; sadece değişen dosyalar iner)">Arşivi güncelle</button>
     </div>
     <p class="soluk-not">Dünya ve Türkiye haber sitelerinden ve resmi kurumlardan toplanan başlıklar; her başlık bir kez sınıflanır (olay türü, bölge, önemli mi). En yeni üstte, her başlık kendi satırında; aynı olayın başlıkları şimdilik gruplanmaz ve satırın içi açılmaz. Başlığa tıklayınca kaynağı tarayıcıda açılır.</p>
     <div id="haber-arsivi-saglik" class="uyari-kutusu arsiv-saglik" role="note" hidden>
@@ -1326,7 +1326,7 @@
       <button type="button" class="ayar-oge" data-bolum="veri"><span class="ayar-ad">Veri</span><span class="ayar-deger" id="ayarlar-deger-veri"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="yapay"><span class="ayar-ad">Yapay zeka</span><span class="ayar-deger" id="ayarlar-deger-yapay"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="arama" title="İlişki istatistiği sorularında ücretli haber aramasının aylık sınırı"><span class="ayar-ad">Haber araması</span><span class="ayar-deger" id="ayarlar-deger-arama"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
-      <button type="button" class="ayar-oge" data-bolum="yedek"><span class="ayar-ad">Yedekleme</span><span class="ayar-deger" id="ayarlar-deger-yedek"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
+      <button type="button" class="ayar-oge yalniz-masaustu" data-bolum="yedek"><span class="ayar-ad">Yedekleme</span><span class="ayar-deger" id="ayarlar-deger-yedek"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="hatalar"><span class="ayar-ad">Hata kaydı</span><span class="ayar-deger" id="ayarlar-deger-hatalar"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="hakkinda"><span class="ayar-ad">Hakkında</span><span class="ayar-deger" id="ayarlar-deger-hakkinda"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" id="ayarlar-rehber" class="ayar-oge" title="İlk açılıştaki tanıtımı yeniden göster"><span class="ayar-ad">Rehber</span><span class="ayar-deger">Yeniden göster</span><span class="ayar-ok" aria-hidden="true">›</span></button>
@@ -1359,7 +1359,8 @@
         <p class="soluk-not">Giriş yapılan hesap: <strong id="hesap-kim" translate="no"></strong></p>
         <p id="hesap-onay" class="nd-uyari" hidden><span>Hesabın onay bekliyor. Ayarların, listelerin, çizimlerin, alarmların, göstergelerin ve stratejilerin şimdiden eşitlenir; veri paketi ve haber arşivi onaydan sonra iner. Onay için bu kodu programı sana veren kişiye gönder:</span> <strong id="hesap-kod" translate="no"></strong></p>
         <div id="hesap-soru" hidden>
-          <p class="nd-uyari">Hem bu bilgisayarda hem hesabında kayıtlı veri var. Hangisi kalsın? İki seçenekte de önce bu bilgisayardaki verinin yedeği alınır.</p>
+          <p class="nd-uyari yalniz-masaustu">Hem bu bilgisayarda hem hesabında kayıtlı veri var. Hangisi kalsın? İki seçenekte de önce bu bilgisayardaki verinin yedeği alınır.</p>
+          <p class="nd-uyari yalniz-site">Hem sitede hem hesabında kayıtlı veri var. Hangisi kalsın? İki seçenekte de önce sitedeki verinin yedeği alınır; yedeği programı yöneten kişi geri yükleyebilir.</p>
           <p id="hesap-soru-baska" class="nd-uyari" hidden>Bu bilgisayardaki veri başka bir hesaba bağlıydı. Sana ait değilse "Hesaptakini al"ı seç.</p>
           <p id="hesap-soru-burada" class="soluk-not"></p>
           <p id="hesap-soru-hesapta" class="soluk-not"></p>
@@ -1438,7 +1439,7 @@
       <p id="ayarlar-paket-onay" class="nd-uyari" hidden>Veri paketi hesabın onaylanınca iner. O zamana kadar fiyatlar Yahoo'dan, finansallar canlı kaynaklardan gelir; testlerin sonucu veri paketini kullanan bilgisayarlardakinden farklı çıkabilir.</p>
       <p id="ayarlar-paket-hesap" class="soluk-not" hidden>Veri paketi ve haber arşivi hesabınla iner.</p>
       <div class="ayar-guncelleme">
-        <button type="button" id="ayarlar-veri-guncelle" class="dugme" title="Bu bilgisayarda kayıtlı bütün sembollerin fiyatlarını şimdi yeniden indirir">Şimdi güncelle</button>
+        <button type="button" id="ayarlar-veri-guncelle" class="dugme yalniz-masaustu" title="Bu bilgisayarda kayıtlı bütün sembollerin fiyatlarını şimdi yeniden indirir">Şimdi güncelle</button>
         <span id="ayarlar-veri-is" class="soluk-not" role="status"></span>
       </div>
     </section>
@@ -1478,7 +1479,8 @@
       <p class="soluk-not">Yapay zekayla strateji üretmek ve bazı İlişki istatistiği soruları Google'ın Gemini modelini kullanır ve senin anahtarını ister. Anahtarsız da çalışanlar: grafik, tarayıcı, "Kendi stratejini yaz" ve "Kalıplarla backtest".</p>
       <p class="soluk-not"><span>1. Google AI Studio'yu aç ve Google hesabınla gir:</span> <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" translate="no">aistudio.google.com/apikey</a></p>
       <p class="soluk-not">2. "Create API key" düğmesiyle anahtar oluştur (ücretsiz kota yeter) ve kopyala.</p>
-      <p class="soluk-not">3. Aşağıya yapıştır ve "Kaydet"e bas. Anahtar Google'a sorularak denetlenir ve sadece bu bilgisayarda kalır.</p>
+      <p class="soluk-not yalniz-masaustu">3. Aşağıya yapıştır ve "Kaydet"e bas. Anahtar Google'a sorularak denetlenir ve sadece bu bilgisayarda kalır.</p>
+      <p class="soluk-not yalniz-site">3. Aşağıya yapıştır ve "Kaydet"e bas. Anahtar Google'a sorularak denetlenir ve bu sitede sana ayrılan alanda saklanır.</p>
       <div class="ayar-guncelleme ayar-anahtar">
         <input id="ayarlar-gemini-anahtari" type="password" autocomplete="off" spellcheck="false" class="anahtar-kutusu" aria-label="Gemini anahtarı" title="Google AI Studio'dan aldığın Gemini anahtarı. Kaydedince denetlenir ve bu bilgisayarın anahtarlar.env dosyasına yazılır.">
         <button type="button" id="ayarlar-gemini-kaydet" class="dugme">Kaydet</button>
@@ -1490,16 +1492,17 @@
       <p id="ayarlar-hata-durum" class="soluk-not" role="status"></p>
       <pre id="ayarlar-hata-metin" class="hata-kaydi" tabindex="0" hidden></pre>
       <div class="ayar-dugmeler">
-        <button type="button" id="ayarlar-hata-rapor" class="dugme birincil" title="Hata kaydını, açılış günlüğünün sonunu, sürümü ve Windows bilgisini tek dosyaya yazar ve klasörünü açar">Sorun raporunu kaydet</button>
+        <button type="button" id="ayarlar-hata-rapor" class="dugme birincil yalniz-masaustu" title="Hata kaydını, açılış günlüğünün sonunu, sürümü ve Windows bilgisini tek dosyaya yazar ve klasörünü açar">Sorun raporunu kaydet</button>
         <button type="button" id="ayarlar-hata-kopyala" class="dugme" title="Kaydı panoya kopyalar; destek için paylaşabilirsin">Panoya kopyala</button>
-        <button type="button" id="ayarlar-hata-klasor" class="dugme" title="Kayıt dosyasının bulunduğu klasörü açar">Klasörü aç</button>
+        <button type="button" id="ayarlar-hata-klasor" class="dugme yalniz-masaustu" title="Kayıt dosyasının bulunduğu klasörü açar">Klasörü aç</button>
         <button type="button" id="ayarlar-hata-temizle" class="dugme">Temizle</button>
       </div>
-      <p class="soluk-not">Kayıt sadece bu bilgisayarda tutulur, hiçbir yere gönderilmez. Anahtar ve şifreye benzeyen değerler "***" olarak yazılır. Sorun raporunu göndermek istersen dosyayı kendin paylaşırsın; önce içine bakabilirsin.</p>
+      <p class="soluk-not yalniz-masaustu">Kayıt sadece bu bilgisayarda tutulur, hiçbir yere gönderilmez. Anahtar ve şifreye benzeyen değerler "***" olarak yazılır. Sorun raporunu göndermek istersen dosyayı kendin paylaşırsın; önce içine bakabilirsin.</p>
+      <p class="soluk-not yalniz-site">Kayıt bu sitede sana ayrılan alanda tutulur, başka yere gönderilmez. Anahtar ve şifreye benzeyen değerler "***" olarak yazılır.</p>
     </section>
     <section class="ayar-icerik" data-bolum="hakkinda" data-baslik="Hakkında" hidden>
       <p id="ayarlar-surum" class="soluk-not"></p>
-      <div class="ayar-guncelleme">
+      <div class="ayar-guncelleme yalniz-masaustu">
         <button type="button" id="ayarlar-guncelleme" class="dugme">Güncellemeleri denetle</button>
         <span id="ayarlar-guncelleme-durum" class="soluk-not" role="status"></span>
       </div>
