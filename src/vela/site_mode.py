@@ -16,6 +16,7 @@ Ayar her soruda yeniden okunur; yanlış yazılmışsa program açılmaz (masaü
 from __future__ import annotations
 
 import os
+import threading
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
@@ -24,12 +25,15 @@ from urllib.parse import urlsplit
 from starlette.datastructures import MutableHeaders
 from starlette.responses import JSONResponse, PlainTextResponse
 
+from vela.data.atomic import atomic_write_text
+
 SETTING = "VELA_WEB_ADRESI"
 LOCAL_HOSTS = ("127.0.0.1", "localhost")  # sunucuya koymadan denemek için http ile de olur
 DEFAULT_PORTS = {"https": 443, "http": 80}
 NO_INDEX = "noindex, nofollow"
 ROBOTS = "User-agent: *\nDisallow: /\n"
 BOX_ID_FILE = Path("veri") / "kutu_kimligi.txt"
+_BOX_ID_LOCK = threading.Lock()
 # Kapalı adresler: (yöntem ya da None: hepsi, adres). Adresin altındakiler de kapalıdır.
 CLOSED = ((None, "/api/yedek"), (None, "/api/hatalar/klasor"), (None, "/api/hatalar/rapor"),
           ("POST", "/api/veri-guncelleme"))
@@ -80,13 +84,12 @@ def site_page(path: Path) -> str:
 def box_id() -> str:
     """Kutunun değişmeyen kimliği. Bütün kutular aynı adrestedir, yani aynı tarayıcıda aynı saklamayı görür: sayfa kimliğe
     bakıp önceki kişinin ayarlarını (strateji taslağı dahil) atar, yeni kişinin kutusuna yazmaz."""
-    try:
-        BOX_ID_FILE.parent.mkdir(parents=True, exist_ok=True)
-        with BOX_ID_FILE.open("x", encoding="utf-8") as file:
-            file.write(uuid.uuid4().hex)
-    except FileExistsError:
-        pass
-    return BOX_ID_FILE.read_text(encoding="utf-8")
+    with _BOX_ID_LOCK:  # sayfa ilk kez açılırken birlikte gelen istekler tek kimlik üretir
+        saved = BOX_ID_FILE.read_text(encoding="utf-8").strip() if BOX_ID_FILE.exists() else ""
+        if not saved:  # boş dosya kimlik değildir: sayfa boş kimlikte önceki kişinin ayarlarını atmaz
+            saved = uuid.uuid4().hex
+            atomic_write_text(BOX_ID_FILE, saved)
+        return saved
 
 
 def _closed(method: str, path: str) -> bool:
