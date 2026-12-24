@@ -1,8 +1,8 @@
-// Faktör testi sekmesi (G-390, Yağız 11.12): bir listenin hisseleri finansal orana göre (F/K, PD/DD, ROE …) sıralanır;
+// Faktör testi sekmesi (G-390, 11.12): bir listenin hisseleri finansal orana göre (F/K, PD/DD, ROE …) sıralanır;
 // en iyi ve en kötü N hisse eşit ağırlıkla tutulur, dönem başında yeniden dengelenir (POST /api/strategy/factor).
 // Sonuç: en iyi N, en kötü N, listenin eşit ağırlıklısı ve piyasa endeksi; dönemlerin kaçında en iyi N kazandı,
 // son dengelemede seçilenler. Araştırma aracı: emir göndermez, pozisyon tutmaz.
-// G-930 (Yağız 22.12): sayfa üç sekme: Bugünkü sıralama | Teknik temel puanlama | Portföy testi. Öğenin görüneceği
+// G-930 (22.12): sayfa üç sekme: Bugünkü sıralama | Teknik temel puanlama | Portföy testi. Öğenin görüneceği
 // sekmeler HTML'de `data-faktor-gorunum`da yazar; liste, oran, yön ve N iki kenardaki sekmede ortaktır.
 
 import { createChart, LineSeries } from '../vendor/lightweight-charts.standalone.production.mjs';
@@ -255,9 +255,9 @@ async function run() {
   }
 }
 
-// --- Bugünkü sıralama (G-850, Yağız 19.12: "güncel olana göre sonuç, geriye dönük olmasın") -----------------
+// --- Bugünkü sıralama (G-850, 19.12: "güncel olana göre sonuç, geriye dönük olmasın") -----------------
 
-// G-871 (Yağız 19.12): oranın hesaplandığı kalemler (ör. PD/DD → piyasa değeri ve defter değeri). Başlık ayrı öğede
+// G-871 (19.12): oranın hesaplandığı kalemler (ör. PD/DD → piyasa değeri ve defter değeri). Başlık ayrı öğede
 // durur ki çeviri sözlüğü birebir eşleşsin; tutarlar kısa yazılır (12,4 Mr), büyüme yüzde olarak.
 function inputsCell(inputs) {
   const cell = element('td', 'sol faktor-girdiler');

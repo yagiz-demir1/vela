@@ -1,9 +1,9 @@
 // Çizim araçları (G-096, G-100): trend çizgisi, yatay çizgi, paralel kanal, Fibonacci, ölçüm, dikdörtgen, metin;
 // seçme, taşıma, silme; kilitle, gizle, hepsini sil; mıknatıs.
-// 06.12 (Yağız): çizgi türleri soldaki tek "Çizgiler" düğmesinin küçük menüsünde (trend, ışın, uzatılmış, yatay,
+// 06.12: çizgi türleri soldaki tek "Çizgiler" düğmesinin küçük menüsünde (trend, ışın, uzatılmış, yatay,
 // yatay ışın, dikey, kanal); seçili çizimin rengi ve kalınlığı grafiğin üstündeki küçük çubuktan değişir.
 //
-// 07.12 (Yağız): "Fibonacci" menüsü (düzeltme, uzatma, kanal, zaman bölgeleri, yelpaze) ve "Hacim" menüsü (sabit
+// 07.12: "Fibonacci" menüsü (düzeltme, uzatma, kanal, zaman bölgeleri, yelpaze) ve "Hacim" menüsü (sabit
 // aralık ve çapalı hacim profili: hangi fiyatta ne kadar hacim döndüğü, mumlardan tarayıcıda hesaplanır).
 //
 // Çizimler mum serisine bağlı bir "series primitive" ile çizilir (Lightweight Charts v5). Fare etkileşimini bu
@@ -11,7 +11,7 @@
 // kaymaz); boş yerde grafik eskisi gibi kayar. Noktalar mumun zamanına ve serbest fiyata bağlıdır
 // (drawing-geometry.js). Çizimler sembol başına sunucuya kaydedilir (/api/drawings).
 //
-// 08.12 (Yağız): çizgi türü (düz, kesik, noktalı) ve saydamlık da üstteki küçük çubuktan değişir; dikdörtgen
+// 08.12: çizgi türü (düz, kesik, noktalı) ve saydamlık da üstteki küçük çubuktan değişir; dikdörtgen
 // varsayılan olarak kesik çizgiyle çizilir.
 //
 // Testler için #grafik üzerinde: data-cizim-sayisi, data-secili-cizim, data-cizim-araci, data-cizimler-gizli,
@@ -68,7 +68,7 @@ const HORIZONTAL = new Set(['yatay', 'yatay-isin']);
 const NO_HANDLES = new Set(['yatay', 'dikey']); // bütün genişlikte/yükseklikte: uç noktası gösterilmez
 export const PALETTE = ['#2962ff', '#26a69a', '#ef5350', '#f5d27a', '#ff9800', '#9c27b0', '#d6d6d6', '#ffffff'];
 const defaultStyle = (type) => (type === 'dikdortgen' ? 'kesik' : 'duz');
-// 12.12 (Yağız): hacim profilinin satır (çubuk) sayısı ayarlanır; sunucu da 10–200 tam sayı ister.
+// 12.12: hacim profilinin satır (çubuk) sayısı ayarlanır; sunucu da 10–200 tam sayı ister.
 export const PROFILE_ROWS = { min: 10, max: 200, default: 24 };
 export function clampRows(value) {
   const number = Math.round(Number(value));

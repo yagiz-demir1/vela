@@ -1,6 +1,6 @@
 // Grafikteki göstergeler (G-081) ve gösterge ayarları penceresi (G-104). G-110'da app.js'den ayrıldı.
 // Göstergeler state.indicators'ta durur; seçim tarayıcıda saklanır (vela.gostergeler).
-// 08.12 (Yağız): menü gruplu, en üstte "Kendin yap", altında arama kutusu; ek göstergeler (vela/indicators/extra.py).
+// 08.12: menü gruplu, en üstte "Kendin yap", altında arama kutusu; ek göstergeler (vela/indicators/extra.py).
 
 import { HistogramSeries, LineSeries, LineType } from '../vendor/lightweight-charts.standalone.production.mjs';
 import { formatPrice } from './format.js';
@@ -213,7 +213,7 @@ export function setCustomEditorOpener(open) {
   openCustomEditor = open;
 }
 
-// 08.12 (Yağız): menü gruplu; "Kendin yap" en üstte, altında arama kutusu. Yeni gösterge buraya da eklenir.
+// 08.12: menü gruplu; "Kendin yap" en üstte, altında arama kutusu. Yeni gösterge buraya da eklenir.
 // 11.12 (G-200): ikinci paket gruplara dağıtıldı; pivot için "Destek ve direnç" grubu. G-230: üçüncü paket.
 const GROUPS = [
   ['Hareketli ortalamalar', ['sma', 'ema', 'wma', 'hma', 'dema', 'tema', 'vwma', 'kama', 'alma', 'zlema', 'mcginley',

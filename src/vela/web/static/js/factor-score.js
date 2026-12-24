@@ -1,4 +1,4 @@
-// Teknik temel puanlama (G-931, Yağız 22.12): Faktör testleri sayfasının orta sekmesi. Listenin bugünkü hisseleri 69
+// Teknik temel puanlama (G-931, 22.12): Faktör testleri sayfasının orta sekmesi. Listenin bugünkü hisseleri 69
 // üzerinden puanlanır (46 temel, 23 teknik; hesap sunucuda, engine/score.py). Temel, teknik ve toplam ayrı sütunlarda
 // durur; sıralama hangi puana göre istenirse sunucuya gitmeden değişir. Test değildir, deneme sayılmaz.
 

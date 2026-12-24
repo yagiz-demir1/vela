@@ -56,8 +56,8 @@ docker compose -p kapi -f bulut/site/kapi-compose.ornek.yml up -d
 - Giriş denemesi sınırı adresi `CF-Connecting-IP` başlığından okur; onu Cloudflare yazar. Bir hesaba bütün
   adreslerden 15 dakikada 100 yanlış şifre denenirse o hesabın girişi süre dolana kadar kapanır; açık oturumlar etkilenmez.
 - Hesap sunucusu bütün girişleri sunucunun tek adresinden görür; kendi deneme sınırı herkes için ortaktır.
-- Cloudflare bir isteğin cevabını en çok 125 saniye bekler. 500 hisselik toplu testin ilk çalışması bunu aşabilir (ölçüm:
-  145 sn; sonrakiler 22 sn).
+- Cloudflare bir isteğin cevabını en çok 125 saniye bekler. 25 saniyeyi aşan iş kutuda arka planda sürer ve sayfa sonucu
+  sonradan alır (`src/vela/web/late_answer.py`, G-1345). Süren iş kutunun belleğindedir: kutu yeniden başlarsa iş kaybolur.
 - Docker'ın varsayılan ayarı ~30 ağa yeter (kişi başına bir ağ). Daha çok kişi için `/etc/docker/daemon.json`'da
   `default-address-pools` genişletilir.
 - Kişinin klasörünün boyutunu Docker sınırlamaz; 5 GB sınırı sunucuda (dosya sistemi kotası) kurulur.

@@ -1,8 +1,8 @@
-"""Masaüstü başlatıcısı: Windows programı `Adiutorius.exe` bunu çalıştırır (kaynak koddan da çalışır).
+"""Masaüstü başlatıcısı: Windows programı `Velmast.exe` bunu çalıştırır (kaynak koddan da çalışır).
 
 Python kurmaya gerek yok: program Python'u ve bütün kütüphaneleri içinde taşır (PyInstaller,
 `.github/workflows/windows-exe.yml`). Çift tıklayınca:
-1. Veri klasörünü hazırlar: `%LOCALAPPDATA%\\Adiutorius` (eski adları Vela, StratejiLab: varsa taşınır) (fiyatlar, finansal tablolar, izleme listeleri).
+1. Veri klasörünü hazırlar: `%LOCALAPPDATA%\\Velmast` (eski adları Adiutorius, Vela, StratejiLab: varsa taşınır) (fiyatlar, finansal tablolar, izleme listeleri).
    Programın yeni sürümü indirilse de veriler burada kalır.
 2. Program zaten açıksa sadece tarayıcıyı açar; değilse 8000–8010 arasında boş bir port bulur.
 3. Sunucuyu başlatır ve Chrome'da (yoksa Edge'de) uygulama penceresi olarak açar.
@@ -12,7 +12,7 @@ Siyah pencere kapatılınca program da kapanır.
 Paketlenmiş Windows programında (06.12, Yağız: "uygulama gibi") siyah pencere yoktur; Vela kendi penceresinde
 açılır (pywebview, Windows'un Edge WebView2'si). Açılış ekranında logo ve durum satırı görünür; her açılışta
 GitHub'daki son sürüme bakılır, varsa indirilip program yeniden başlar (`masaustu_guncelle`). Pencere kapanınca
-program kapanır. İlk açılışta kendini `%LOCALAPPDATA%\\Programs\\Vela`'ya kurar, masaüstüne kısayol ekler ve eski
+program kapanır. İlk açılışta kendini `%LOCALAPPDATA%\\Programs\\Velmast`'a kurar, masaüstüne kısayol ekler ve eski
 kaynak kurulumun verilerini taşır. Kurulu program açılınca eski kopyaları kaldırır (`masaustu_kopyalar`).
 
 Pencere açılamazsa (WebView2 ya da .NET yok) sayfa tarayıcıda açılır ve bir ileti kutusu nedeni yazar (G-913).
@@ -50,9 +50,10 @@ from vela.web import masaustu_kaldirma
 from vela.web.masaustu_kopyalar import keep_only_installed
 from vela.web.version import bundle_root, installed_version
 
-APP_NAME = "Adiutorius"
-# Eski adlı veri klasörleri (12.12'ye kadar Vela, 06.12'ye kadar StratejiLab): içerikleri yenisine taşınır.
-OLD_APP_NAMES = ("Vela", "StratejiLab")
+APP_NAME = "Velmast"
+# Eski adlı veri klasörleri (24.12'ye kadar Adiutorius, 12.12'ye kadar Vela, 06.12'ye kadar StratejiLab): ilk var olan
+# yenisine taşınır.
+OLD_APP_NAMES = ("Adiutorius", "Vela", "StratejiLab")
 HOST = "127.0.0.1"
 PORTS = range(8000, 8011)
 # Yerel sunucuya giden istekler sistemdeki proxy ayarından geçmesin.
@@ -76,8 +77,8 @@ def window_start_options(data: Path) -> dict:
 
 
 def data_dir(env: MutableMapping[str, str] | None = None, home: Path | None = None) -> Path:
-    """Verilerin klasörü: Windows'ta %LOCALAPPDATA%\\Adiutorius, diğerlerinde ~/.local/share/Adiutorius.
-    Taşıma bu açılışta yapılamadıysa (eski program açık) eski klasör (Vela; o yoksa StratejiLab) kullanılır (G-414)."""
+    """Verilerin klasörü: Windows'ta %LOCALAPPDATA%\\Velmast, diğerlerinde ~/.local/share/Velmast.
+    Taşıma bu açılışta yapılamadıysa (eski program açık) eski klasör (`OLD_APP_NAMES` sırasıyla) kullanılır (G-414)."""
     base = _data_base(env, home)
     old = _old_data_dir(base)
     if not (base / APP_NAME).exists() and old is not None:
@@ -94,8 +95,17 @@ def data_folders(env: MutableMapping[str, str] | None = None, home: Path | None 
 
 
 def _old_data_dir(base: Path) -> Path | None:
-    """Taşınacak eski veri klasörü: OLD_APP_NAMES sırasıyla ilk var olan."""
-    return next((base / name for name in OLD_APP_NAMES if (base / name).is_dir()), None)
+    """Taşınacak eski veri klasörü: OLD_APP_NAMES sırasıyla ilk var olan. Sadece günlüğü olan klasör, daha eski addaki
+    gerçek kayıtların önüne geçmez."""
+    folders = [base / name for name in OLD_APP_NAMES if (base / name).is_dir()]
+    return next((folder for folder in folders if not _is_trivial(folder)), folders[0] if folders else None)
+
+
+def _is_trivial(folder: Path) -> bool:
+    try:
+        return all(item.name in _TRIVIAL and item.is_file() for item in folder.iterdir())
+    except OSError:
+        return False
 
 
 def _data_base(env: MutableMapping[str, str] | None, home: Path | None) -> Path:
@@ -106,7 +116,7 @@ def _data_base(env: MutableMapping[str, str] | None, home: Path | None) -> Path:
 
 def move_old_data(env: MutableMapping[str, str] | None = None, home: Path | None = None,
                   wait: Callable[[float], None] = time.sleep, tries: int = 5) -> bool:
-    """Eski adlı veri klasörünü (Vela; o yoksa StratejiLab) bütün olarak yeni ada taşır (G-414). Döner: taşındı mı.
+    """Eski adlı veri klasörünü (`OLD_APP_NAMES` sırasıyla ilk var olan) bütün olarak yeni ada taşır (G-414). Döner: taşındı mı.
 
     Klasör tek parça yeniden adlandırılır, içi karıştırılmaz (veritabanı ve pencere profili bozulmasın).
     Yeni klasörde sadece günlük ya da kaynak kurulumun yer notu varsa bunlar eskisine aktarılıp yeni klasör kaldırılır;
@@ -129,6 +139,8 @@ def move_old_data(env: MutableMapping[str, str] | None = None, home: Path | None
     return False
 
 
+JUST_INSTALLED = "VELA_YENI_KURULDU"  # kurulumu yapan kopya kurulu kopyayı bununla açar
+MOVE_TRIES = 20  # güncellemeden sonra eski programın penceresi (WebView2) klasörü bu kadar saniye tutabilir
 # Yeni klasörü veri taşınmadan önce açabilen, kullanıcı verisi olmayan dosyalar.
 _TRIVIAL = ("vela_gunluk.txt", "kaynak_klasoru.txt")
 
@@ -136,10 +148,9 @@ _TRIVIAL = ("vela_gunluk.txt", "kaynak_klasoru.txt")
 def _absorb_trivial(new: Path, old: Path) -> bool:
     """Yeni klasörde sadece günlük/yer notu varsa onları eski klasöre aktarır ve yeni klasörü kaldırır."""
     try:
-        items = list(new.iterdir())
-        if any(item.name not in _TRIVIAL or not item.is_file() for item in items):
+        if not _is_trivial(new):
             return False
-        for item in items:
+        for item in list(new.iterdir()):
             target = old / item.name
             if item.name == "vela_gunluk.txt" and target.is_file():
                 with target.open("a", encoding="utf-8", errors="replace") as log:
@@ -153,13 +164,17 @@ def _absorb_trivial(new: Path, old: Path) -> bool:
         return False
 
 
+_DATA_FOLDERS = {"VELA_DEPO_DIR": "depo", "VELA_CACHE_DIR": "fiyatlar"}  # programın kendisinin koyduğu ayarlar
+
+
 def prepare_environment(data: Path, bundle: Path | None, env: MutableMapping[str, str] | None = None) -> None:
     """Uygulamanın yazdığı her şeyi veri klasörüne yönlendirir. Kullanıcının kendi ayarları korunur."""
     env = os.environ if env is None else env
     data.mkdir(parents=True, exist_ok=True)
+    forget_old_folders(data, env)
     os.chdir(data)  # göreli yollar: .cache/finansallar, veri/izleme_listeleri.json …
-    env.setdefault("VELA_DEPO_DIR", str(data / "depo"))
-    env.setdefault("VELA_CACHE_DIR", str(data / "fiyatlar"))
+    for key, folder in _DATA_FOLDERS.items():
+        env.setdefault(key, str(data / folder))
     if bundle is not None:
         # Başka bir Vela kopyasından kalmış (artık silinmiş geçici klasörü gösteren) ayar kullanılmaz (06.12).
         symbols = env.get("VELA_SEMBOL_DOSYASI")
@@ -179,8 +194,18 @@ def prepare_environment(data: Path, bundle: Path | None, env: MutableMapping[str
                 env[key] = str(bundle / "veri" / folder)
 
 
+def forget_old_folders(data: Path, env: MutableMapping[str, str]) -> None:
+    """Eski programın kendi koyduğu, eski adlı kayıt klasörünü gösteren ayarları siler (G-1335). Güncellemeyi yapan eski program bu kopyayı kendi
+    ortamıyla açar (`VELA_DEPO_DIR=…\\Adiutorius\\depo`); klasör taşındıktan sonra kalırsa sonuçlar yeniden açılan boş
+    eski klasöre yazılırdı. Kullanıcının başka yeri gösteren ayarına dokunulmaz."""
+    old = [data.parent / name for name in OLD_APP_NAMES if data.parent / name != data]
+    for key, folder in _DATA_FOLDERS.items():
+        if env.get(key) and Path(env[key]) in [path / folder for path in old]:
+            del env[key]
+
+
 def independent_env(env: MutableMapping[str, str] | None = None, bundle: Path | None = None) -> dict[str, str]:
-    """Bu programdan sonra da çalışacak yeni bir Adiutorius kopyasının ortamı (kurulum sonrası açılış, güncelleme).
+    """Bu programdan sonra da çalışacak yeni bir Velmast kopyasının ortamı (kurulum sonrası açılış, güncelleme).
 
     Tek dosyalı exe açılırken dosyalarını geçici bir klasöre (_MEI…) açar ve kapanınca siler. Ortam
     sıfırlanmazsa yeni kopya bu klasörü kullanmaya devam eder; klasör silinince sembol listesi gibi dosyalar
@@ -237,7 +262,7 @@ def wait_for_older(ports: list[int], status: Callable[[str], None], gone: Callab
         ports = [port for port in ports if not gone(port)]
         if not ports:
             return
-        status("Adiutorius'un eski sürümü hâlâ açık. Onu kapatın; yeni sürüm kendiliğinden açılacak…")
+        status("Velmast'ın eski sürümü hâlâ açık. Onu kapatın; yeni sürüm kendiliğinden açılacak…")
         wait(1.0)
 
 
@@ -459,7 +484,7 @@ def main(argv: list[str] | None = None) -> int:
     if not args.test and (args.pencere or (bundle is not None and sys.platform == "win32")):
         return run_app(data, bundle, url, port, running, older)
     if running and not args.test:
-        print(f"Adiutorius zaten açık: {url}")
+        print(f"Velmast zaten açık: {url}")
         open_window(url)
         return 0
 
@@ -480,7 +505,7 @@ def main(argv: list[str] | None = None) -> int:
     if not args.tarayici_acma:
         threading.Thread(target=lambda: wait_until_up(url + "api/symbols") and open_window(url),
                          daemon=True).start()
-    print("Adiutorius çalışıyor")
+    print("Velmast çalışıyor")
     print(f"  Adres: {url}")
     print(f"  Veriler: {data}")
     print("  Kapatmak için bu pencereyi kapatın.")
@@ -581,7 +606,7 @@ def get_ready(data: Path, bundle: Path | None, exe: Path, url: str, port: int, r
                 status(f"Güncelleme yapılamadı ({error}); bu sürümle açılıyor…")
             else:
                 status("Yeni sürüm açılıyor…")
-                _hidden([str(exe)], env=independent_env(os.environ, bundle))
+                _hidden([str(exe)], env=independent_env(os.environ, bundle), cwd=exe.parent)
                 return "yeniden"
     copied = mg.migrate_data(data, mg.source_candidates(data))
     if copied:
@@ -593,7 +618,7 @@ def get_ready(data: Path, bundle: Path | None, exe: Path, url: str, port: int, r
         errors: list[str] = []
         if not wait_until_up(url + "api/symbols", timeout=120, errors=errors):
             reason = errors[0] if errors else "sunucu 2 dakikada açılmadı"
-            status(f"Adiutorius başlatılamadı: {reason}. Ayrıntı: " + str(data / "vela_gunluk.txt"))
+            status(f"Velmast başlatılamadı: {reason}. Ayrıntı: " + str(data / "vela_gunluk.txt"))
             return "hata"
     return "hazir"
 
@@ -619,9 +644,9 @@ def run_in_browser(reason: str, data: Path, url: str, running: bool, state: dict
     open_page(url)
     if running:
         return 0
-    message(f"Adiutorius tarayıcınızda açıldı: {url}\n\n"
+    message(f"Velmast tarayıcınızda açıldı: {url}\n\n"
             f"Kendi penceresinde açılamadı: {reason}. Kendi penceresi için WebView2'yi kurun:\n{WEBVIEW2_PAGE}\n\n"
-            "Adiutorius bu kutu açıkken çalışır. Kapatmak için Tamam'a basın.")
+            "Velmast bu kutu açıkken çalışır. Kapatmak için Tamam'a basın.")
     if state.get("server"):
         state["server"].should_exit = True
         state["thread"].join(15)
@@ -670,9 +695,11 @@ def run_app(data: Path, bundle: Path | None, url: str, port: int, running: bool,
             except (OSError, subprocess.SubprocessError) as error:
                 print(f"Kısayol eklenemedi: {error}")
             child_env = independent_env(os.environ, bundle)
+            child_env[JUST_INSTALLED] = "1"
             if install_test:
                 child_env["VELA_PENCERE_TEST"] = "1"
-            _hidden([str(target)], env=child_env)
+            # Çalışma klasörü kayıt klasörü kalırsa yeni kopya onu yeni ada taşıyamaz (Windows, G-1335).
+            _hidden([str(target)], env=child_env, cwd=target.parent)
             return 0
 
     state: dict = {}
@@ -702,7 +729,7 @@ def run_app(data: Path, bundle: Path | None, url: str, port: int, running: bool,
 
     webview.settings["ALLOW_DOWNLOADS"] = True  # 11.12: "Raporu indir" (pywebview indirmeyi varsayılan olarak kapatır)
 
-    window = webview.create_window("Adiutorius", html=mg.loading_html(), width=1440, height=900, min_size=(960, 600),
+    window = webview.create_window("Velmast", html=mg.loading_html(), width=1440, height=900, min_size=(960, 600),
                                    background_color="#0B0B0B", text_select=True, zoomable=True)
     window.expose(exit_function(window, state))  # 10.12: Ayarlar → Çıkış
     if bundle is not None and sys.platform == "win32" and exe == mg.install_target(os.environ):
@@ -726,7 +753,7 @@ def run_app(data: Path, bundle: Path | None, url: str, port: int, running: bool,
         except StopIteration:
             print("Bekçi: boş port yok; sonra yeniden denenecek.")
             return None
-        print(f"Bekçi: bağlı olunan Adiutorius sunucusu kapandı; kendi sunucusu {new_port} portunda başlatılıyor.")
+        print(f"Bekçi: bağlı olunan Velmast sunucusu kapandı; kendi sunucusu {new_port} portunda başlatılıyor.")
         start_server(new_port, state)
         new_url = f"http://{HOST}:{new_port}/"
         errors: list[str] = []
@@ -787,6 +814,25 @@ def _log_to_file_when_windowed() -> None:
     sys.stderr = sys.stderr or log
 
 
+def _open_copy_uses_old_data() -> bool:
+    """Mac ve Linux açık programın klasörünün adını değiştirtir, açık program da kayıtlarını bulamaz: o kapanana kadar
+    taşınmaz. Windows kilitli klasörü zaten taşımaz."""
+    return (sys.platform != "win32" and _old_data_dir(_data_base(None, None)) is not None
+            and any(is_ours(port) for port in PORTS))
+
+
+def _remove_old_installs(exe: Path, wait: Callable[[float], None] = time.sleep, seconds: int = 60) -> None:
+    """Eski adlı program klasörlerini kaldırır; oradan açılmış kopya kapanana kadar bekler."""
+    from vela.web import masaustu_guncelle as mg
+
+    for _ in range(seconds):
+        for folder in mg.remove_old_installs(os.environ, exe):
+            print(f"Eski program klasörü kaldırıldı: {folder}")
+        if not mg.old_installs(os.environ):
+            return
+        wait(1.0)
+
+
 def run() -> int:
     """Çift tıklamayla açılan pencerede hata olursa pencere hemen kapanmasın, hata okunabilsin."""
     multiprocessing.freeze_support()
@@ -796,22 +842,26 @@ def run() -> int:
         close_splash()  # günlük açılmaz: kayıt klasörü silinecek olabilir
         return masaustu_kaldirma.uninstall(mg.install_target(os.environ), data_folders(), _hidden,
                                          silent=masaustu_kaldirma.SILENT in sys.argv)
-    # Önce taşıma (G-414): günlük dosyası yeni klasörü açmadan eski veri yerine geçsin.
+    frozen = getattr(sys, "frozen", False) and sys.platform == "win32"
+    exe, at_target = Path(sys.executable), True
+    if frozen:
+        from vela.web import masaustu_guncelle as mg
+
+        at_target = exe == mg.install_target(os.environ)
+        os.chdir(exe.parent)  # kısayol kayıt klasöründen açılmışsa klasör kendi kendini kilitlemesin
+    # Önce taşıma (G-414): günlük dosyası yeni klasörü açmadan eski veri yerine geçsin. Güncellemeden sonra eski
+    # programın penceresi birkaç saniyede kapanır: kurulu kopya onu bekler, kurulumu yapan ara kopya beklemez.
+    just_installed = os.environ.pop(JUST_INSTALLED, None)
     try:
-        moved = move_old_data()
+        moved = not _open_copy_uses_old_data() and move_old_data(
+            tries=1 if not at_target else MOVE_TRIES if just_installed else 5)
     except OSError:
         moved = False
     _log_to_file_when_windowed()
     if moved:
-        print("Eski veri klasörü (Vela) Adiutorius adıyla taşındı.")
-    if getattr(sys, "frozen", False) and sys.platform == "win32":  # yeni yerden çalışıyorsa eski program klasörü
-        from vela.web import masaustu_guncelle as mg
-
-        try:
-            if mg.remove_old_install(os.environ, Path(sys.executable)):
-                print("Eski program klasörü (Programs\\Vela) kaldırıldı.")
-        except OSError as error:
-            print(f"Eski program klasörü kaldırılamadı: {error}")
+        print(f"Eski veri klasörü {APP_NAME} adıyla taşındı.")
+    if frozen and at_target and mg.old_installs(os.environ):
+        threading.Thread(target=_remove_old_installs, args=(exe,), daemon=True, name="eski-program").start()
     try:
         return main()
     except KeyboardInterrupt:

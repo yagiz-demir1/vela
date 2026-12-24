@@ -1,4 +1,4 @@
-// Süren parametre aramasının ilerlemesi (G-906, Yağız 20.12 "evet derse sayfa değişse de devam etsin"): arama sunucuda
+// Süren parametre aramasının ilerlemesi (G-906, 20.12 "evet derse sayfa değişse de devam etsin"): arama sunucuda
 // sürer; sayfa açılınca ve arama başlayınca `GET /api/research/active` sorulur, arama sürdükçe 2 saniyede bir
 // yenilenir. Başka sayfalarda alt şeritte "Parametre araması sürüyor i / N" düğmesi görünür; basınca sayfaya götürür.
 

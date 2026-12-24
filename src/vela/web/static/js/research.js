@@ -62,7 +62,7 @@ async function openPage() {
 // --- Anahtar ve evrenler -------------------------------------------------------
 
 // G-810: aday kaynağı ("gemini", "sablon" ya da G-828 "kendi"); seçim saklanır. Gemini dışında anahtar istenmez.
-// G-860 (Yağız 19.12): kaynaklar görünür düğmelerdir; anahtar yoksa sadece "Yapay zekayla" kilitlidir.
+// G-860 (19.12): kaynaklar görünür düğmelerdir; anahtar yoksa sadece "Yapay zekayla" kilitlidir.
 const SOURCE_KEY = 'vela.arastirma.kaynak';
 const OWN_CODE_KEY = 'vela.arastirma.kod'; // G-828: kendi yazdığın kod
 const SOURCE_LABELS = { gemini: 'Gemini', sablon: 'Şablon', kendi: 'Kendi', parametre: 'Parametre' };
@@ -357,7 +357,7 @@ function comparisonRow(candidate) {
   return row;
 }
 
-// 12.12 (Yağız): sütun başlığına tıklayınca sıralanır (ilk tıklama büyükten küçüğe, ikincisi tersi). Hatalı adaylar
+// 12.12: sütun başlığına tıklayınca sıralanır (ilk tıklama büyükten küçüğe, ikincisi tersi). Hatalı adaylar
 // her sıralamada en altta kalır; faizli/faizsiz karşılaştırma satırı adayıyla birlikte taşınır.
 const DECISION_RANK = { 'final testine hazır': 3, 'zayıf': 2, 'ölçülüyor': 2, 'ölçülemedi': 2, 'geleceğe bakıyor': 1, hata: 0 };
 const SORT_VALUES = [

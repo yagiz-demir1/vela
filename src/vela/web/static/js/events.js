@@ -1,4 +1,4 @@
-// 07.12 (Yağız): grafikte temettü, bölünme ve bilanço işaretleri; işarete basınca kısa detay açılır.
+// 07.12: grafikte temettü, bölünme ve bilanço işaretleri; işarete basınca kısa detay açılır.
 //
 // İşaretler grafiğin ana bölmesinin altında, zaman ekseninin hemen üstünde küçük yuvarlaklardır (T: temettü,
 // B: bilanço, ÷: bölünme). Grafiğin üstünde ayrı bir katmanda HTML düğmesidir: basış çizim araçlarına ve
@@ -7,9 +7,9 @@
 //
 // Testler için #olay-katmani üzerinde: data-olay-sayisi (yerleşen olay sayısı), data-gizli.
 //
-// 11.12'deki şirket bildirimi (H) işaretleri 19.12'de Yağız'ın isteğiyle kalktı (G-852); başlıklar Haberler → Başlıklar'da.
+// 11.12'deki şirket bildirimi (H) işaretleri 19.12'de kalktı (G-852); başlıklar Haberler → Başlıklar'da.
 //
-// 18.12 (Yağız): haber arşivinin önemli olayları da işaret olabilir (!: o günün önemli olayları; basınca bağlantılı
+// 18.12: haber arşivinin önemli olayları da işaret olabilir (!: o günün önemli olayları; basınca bağlantılı
 // liste, aynı olay tek satır). Sembolün piyasasına göre başka ülkenin iç haberi gelmez. Varsayılan kapalı, kendi
 // düğmesiyle açılır, seçim saklanır. Veri: /api/news/archive/marks?symbol=. Testler için: data-arsiv-sayisi.
 

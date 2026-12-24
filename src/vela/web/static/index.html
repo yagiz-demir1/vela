@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Adiutorius</title>
+<title>Velmast</title>
 <link rel="icon" href="/static/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/css/app.css">
 <script src="/static/js/kalici.js"></script>
@@ -13,15 +13,15 @@
 </head>
 <body>
 <noscript>
-  <p translate="no">Adiutorius needs JavaScript to be enabled in the browser.</p>
+  <p translate="no">Velmast needs JavaScript to be enabled in the browser.</p>
 </noscript>
 <div id="surum-bandi" class="surum-bandi" role="status" hidden>
   <span id="surum-bandi-metin"></span>
-  <a id="surum-bandi-indir" href="https://github.com/yagiz-demir1/vela/releases/latest/download/Adiutorius.exe" target="_blank" rel="noopener">Yeni sürümü indir</a>
+  <a id="surum-bandi-indir" target="_blank" rel="noopener">Yeni sürümü indir</a>
   <button type="button" id="surum-bandi-kapat" class="dugme">Kapat</button>
 </div>
 <header class="ust">
-  <strong class="marka"><img src="/static/logo.svg" width="22" height="22" alt="">Adiutorius</strong>
+  <strong class="marka"><img src="/static/logo.svg" width="22" height="22" alt="">Velmast</strong>
   <label class="arama">
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
     <input id="sembol-ara" list="sembol-secenekleri" placeholder="Sembol ara" autocomplete="off" spellcheck="false" aria-label="Sembol ara">
@@ -142,7 +142,7 @@
     <span class="arac-ayirici" aria-hidden="true"></span>
     <button type="button" id="grafik-buyut" class="arac" aria-pressed="false" aria-label="Grafiği büyüt" title="Grafiği büyüt: üst çubuğu, strateji panelini ve listeyi gizler (Esc ile geri döner)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" /></svg></button>
     <button type="button" id="olay-isaretleri" class="arac" aria-pressed="true" aria-label="Temettü, bilanço ve bölünme işaretleri" title="Temettü (T), bilanço (B) ve bölünme (÷) işaretlerini göster/gizle"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5" /><path d="M10 9h4M12 9v7" /></svg></button>
-    <!-- 19.12 (Yağız, G-852): Alarm düğmesi burada, eski H (şirket bildirimi işaretleri, kalktı) yerinde; panel grafiğin altında açılır. -->
+    <!-- 19.12 (G-852): Alarm düğmesi burada, eski H (şirket bildirimi işaretleri, kalktı) yerinde; panel grafiğin altında açılır. -->
     <button type="button" id="sekme-alarm" class="arac" data-alt-sekme="alarm" aria-controls="alt-alarm" aria-pressed="false" aria-label="Alarm" title="Alarm: fiyat, koşul ve strateji alarmları (grafiğin altında açılır)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0" /></svg><span id="alarm-sayisi" class="rozet arac-rozet" hidden></span></button>
     <button type="button" id="arsiv-isaretleri" class="arac" aria-pressed="false" aria-label="Önemli olay işaretleri" title="Önemli olaylar: haber arşivindeki önemli başlıkları grafikte göster/gizle (bu piyasanın ve ülke dışı bölgelerin olayları; Haberler → Haber arşivi)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /><path d="M12 7.5v5.5M12 16v.5" /></svg></button>
     <button type="button" id="rejim-bolgeleri" class="arac" aria-pressed="false" aria-label="Piyasa rejimi bölgeleri" title="Piyasa rejimi: yükseliş (yeşil), düşüş (kırmızı) ve yatay (gri) dönemleri göster/gizle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M4 16l5-6 4 3 7-8" /><path d="M14 5h6v6" /></svg></button>
@@ -240,7 +240,7 @@
     </section>
     <section id="alt-panel" class="alt-panel" aria-label="Strateji">
       <div id="alt-panel-ayirici" class="alt-panel-ayirici" role="separator" aria-orientation="horizontal" tabindex="0" aria-label="Panel yüksekliği" title="Yüksekliği değiştir: sürükle ya da ↑/↓. Çift tık: varsayılan"></div>
-      <!-- 10.12 (Yağız): çubuk sadeleştirildi: test ayarları tek düğmede; sağda Kaydet ve Test et. G-897: bütün sekmeler doğrudan; dar pencerede şerit yana kayar. -->
+      <!-- 10.12: çubuk sadeleştirildi: test ayarları tek düğmede; sağda Kaydet ve Test et. G-897: bütün sekmeler doğrudan; dar pencerede şerit yana kayar. -->
       <div class="alt-sekmeler">
         <div class="sekme-seridi" role="tablist">
           <button type="button" role="tab" id="sekme-kod" aria-controls="alt-kod" aria-selected="true" class="alt-sekme secili" data-alt-sekme="kod" title="Python kodu">Kod</button>
@@ -552,7 +552,7 @@
       <textarea id="arastirma-kodu" class="kod-alani arastirma-kodu" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Kendi strateji kodun"></textarea>
     </div>
     <p id="arastirma-amac-notu" class="soluk-not">
-      <span data-kaynak-notu="gemini">Yapay zeka senin isteğine göre al-sat stratejisi yazar; Adiutorius onu geçmiş veride test edip al-tut'la karşılaştırır. "A olunca B olur mu?" gibi neden-sonuç soruları için İlişki istatistiği sayfasını kullan.</span>
+      <span data-kaynak-notu="gemini">Yapay zeka senin isteğine göre al-sat stratejisi yazar; Velmast onu geçmiş veride test edip al-tut'la karşılaştırır. "A olunca B olur mu?" gibi neden-sonuç soruları için İlişki istatistiği sayfasını kullan.</span>
       <span data-kaynak-notu="sablon" hidden>Hazır strateji kalıplarının parametreleri denenir; model çağrılmaz.</span>
       <span data-kaynak-notu="kendi" hidden>Yazdığın tek strateji test edilir; model çağrılmaz.</span>
     </p>
@@ -1137,7 +1137,7 @@
   </div>
   <div class="aday-kolonu nd-govde">
     <div class="nd-bolum" data-bolum="soru">
-      <!-- G-479 (Yağız 12.12): üç hazır bölüm. Serbest soru kutusu altında durur. -->
+      <!-- G-479 (12.12): üç hazır bölüm. Serbest soru kutusu altında durur. -->
       <div class="nd-satir nd-kisimlar" role="group" aria-label="Bölümler">
         <span class="etiket">Bölümler</span>
         <button type="button" class="dugme nd-kisim" data-kisim="sektor" aria-pressed="false" title="Güncel olaylar ve haberler, seçtiğin piyasanın bütün sektörlerini geçmişte nasıl etkilemiş? Hepsi tek tabloda, tek şans düzeltmesiyle ölçülür.">Sektör</button>
@@ -1318,7 +1318,7 @@
       <button type="button" id="ayarlar-geri" class="simge-dugme" aria-label="Geri" title="Geri" hidden>‹</button>
       <h2 id="ayarlar-baslik">Ayarlar</h2>
     </div>
-    <!-- 10.12 (Yağız): satır satır liste; satıra basınca bölümü açılır, "‹" listeye döner. -->
+    <!-- 10.12: satır satır liste; satıra basınca bölümü açılır, "‹" listeye döner. -->
     <div id="ayarlar-liste" class="ayar-liste">
       <button type="button" id="hesap-satiri" class="ayar-oge" data-bolum="hesap" hidden><span class="ayar-ad">Hesap</span><span class="ayar-deger" id="ayarlar-deger-hesap"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="tema"><span class="ayar-ad">Tema</span><span class="ayar-deger" id="ayarlar-deger-tema"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
@@ -1741,6 +1741,6 @@
   <button type="button" id="gelen-kod-kapat" class="dugme">Tamam</button>
 </div>
 
-<footer class="atif"><span id="surum" class="surum"></span>Grafikler: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a>, Copyright © TradingView, Inc. · Veriler: Yahoo Finance (gecikmeli, kişisel kullanım)<button type="button" id="arama-gostergesi" class="arama-gostergesi" title="Parametre arama sayfasını aç" hidden></button></footer>
+<footer class="atif"><span id="surum" class="surum"></span>Grafikler: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a>, Copyright © TradingView, Inc. · Veriler: Yahoo Finance (gecikmeli, kişisel kullanım)<button type="button" id="arama-gostergesi" class="arama-gostergesi" title="Parametre arama sayfasını aç" hidden></button><span id="uzun-is" class="uzun-is" title="Uzun süren işlem sunucuda sürüyor; bitince sonucu bu sayfada görünür" hidden><span>Uzun işlem sürüyor</span> <span id="uzun-is-sure" translate="no"></span></span></footer>
 </body>
 </html>

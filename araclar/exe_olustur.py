@@ -1,9 +1,9 @@
-"""Adiutorius.exe'yi oluşturur (PyInstaller): Python ve kütüphaneler programın içinde, kurulum gerekmez.
+"""Velmast.exe'yi oluşturur (PyInstaller): Python ve kütüphaneler programın içinde, kurulum gerekmez.
 
 GitHub'da `.github/workflows/windows-exe.yml` çalıştırır. Elle (Windows'ta, depo kökünden):
     pip install -r requirements.txt -r requirements-exe.txt
     python araclar/exe_olustur.py
-Çıktı: dist/Adiutorius.exe. Deneme: dist/Adiutorius.exe --test
+Çıktı: dist/Velmast.exe. Deneme: dist/Velmast.exe --test
 
 Web arayüzünün kullanmadığı ağır paketler (Streamlit, plotly …) programa alınmaz.
 
@@ -21,8 +21,8 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-NAME = "Adiutorius"
-SPLASH_TEXT = "ADIUTORIUS"  # açılış görüntüsündeki yazı (vela_acilis.png; G-414'te yeniden çizildi)
+NAME = "Velmast"
+SPLASH_TEXT = "VELMAST"  # açılış görüntüsündeki yazı (vela_acilis.png; G-1336'da yeniden çizildi)
 ICON = ROOT / "araclar" / "vela.ico"
 SPLASH = ROOT / "araclar" / "vela_acilis.png"
 VERSION_FILE = ROOT / "build" / "surum.json"

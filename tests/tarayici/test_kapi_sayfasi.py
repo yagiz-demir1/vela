@@ -14,6 +14,8 @@ import uvicorn
 from sayfa import GUIDE_SEEN_SCRIPT, PAGE_SIZE, AppPage
 from sunucu import RunningServer, free_port
 from test_ayarlar import open_section
+from test_strateji_paneli import BATCH_ROWS
+from test_uzun_is import held_batch  # noqa: F401  (fikstür)
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from sahte_supabase import KEY, FakeSupabase  # noqa: E402
@@ -147,3 +149,31 @@ def test_expired_session_opens_the_login_page(site):
     site.context.clear_cookies()
     site.page.evaluate("() => { fetch('/api/surum'); }")
     site.page.wait_for_url("**/kapi/giris")
+
+
+def start_long_batch(site):
+    sign_in(site.page, site.url, "ayse@example.com")
+    site.open()
+    site.strategy_tab("toplu")
+    site.page.wait_for_selector("#uzun-is", state="hidden")  # açılışın yavaş istekleri bitti
+    site.page.wait_for_function("() => document.querySelectorAll('#toplu-evren option').length > 1")
+    site.page.select_option("#toplu-evren", "Emtia")
+    with site.page.expect_response(lambda answer: "/api/bekleyen/" in answer.url and answer.status == 202):
+        site.page.click("#toplu-test-et")
+    site.page.wait_for_selector("#uzun-is", state="visible")
+
+
+def test_long_test_gets_its_result_through_the_gate(held_batch, site):  # noqa: F811
+    release, runs = held_batch
+    start_long_batch(site)
+    release.set()
+    site.page.wait_for_selector(BATCH_ROWS)
+    assert site.page.get_attribute("#toplu-durum", "data-durum") == "tamam" and runs == [1]
+    assert site.problems == []
+
+
+def test_session_that_ends_during_a_long_test_opens_the_login_page(held_batch, site):  # noqa: F811
+    start_long_batch(site)
+    site.context.clear_cookies()
+    site.page.wait_for_url("**/kapi/giris")
+    held_batch[0].set()  # arka plandaki iş bitsin

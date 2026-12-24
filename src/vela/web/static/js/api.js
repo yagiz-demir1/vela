@@ -1,13 +1,16 @@
 // Sunucuya istekler (G-074 API'si). Hata durumunda sunucunun Türkçe mesajıyla Error atılır.
 
+import { finalAnswer } from './late-answer.js';
+
 // 11.12: sunucuya hiç ulaşılamazsa (kapandı ya da yeniden başlıyor) tarayıcı sadece "Failed to fetch" der. Onun
 // yerine bu mesaj gösterilir; masaüstü penceresi kapanan sunucuyu fark edip kendininkini başlatır (masaustu.py bekçi).
-export const CONNECTION_LOST = "Adiutorius'un yerel sunucusuna ulaşılamadı (kapandı ya da yeniden başlıyor). "
-  + 'Birkaç saniye bekleyip yeniden deneyin; düzelmezse Adiutorius\'u kapatıp yeniden açın.';
+export const CONNECTION_LOST = "Velmast'ın yerel sunucusuna ulaşılamadı (kapandı ya da yeniden başlıyor). "
+  + 'Birkaç saniye bekleyip yeniden deneyin; düzelmezse Velmast\'ı kapatıp yeniden açın.';
 
 async function request(url, options) {
+  const startedAt = performance.now();
   try {
-    return await fetch(url, options);
+    return await finalAnswer(await fetch(url, options), startedAt); // G-1345: sitede uzun işin cevabı sonradan gelir
   } catch (error) {
     if (error?.name === 'AbortError') throw error;
     const lost = new Error(CONNECTION_LOST);
