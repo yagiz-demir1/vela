@@ -286,8 +286,7 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
             sleeves_out.append({
                 "name": names[index],
                 "target": body.sleeves[index].target,
-                "weight": allocation[index],
-                "symbols": len(clipped),
+                "weight": allocation[index], "symbols": len(clipped),
                 "metrics": {**summary_metrics(alone["equity"], sleeve_base),
                             **pooled_ratios(closes[own], [weights[index][own]], [clipped], costs)},
                 "benchmark": summary_metrics(bench["equity"], sleeve_base),
