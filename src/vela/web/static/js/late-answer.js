@@ -7,7 +7,9 @@ import { $ } from './dom.js';
 const PENDING = 'X-Vela-Bekleyen';
 const READY = 'X-Vela-Hazir';
 const RETRY_MS = 2000;
-const MAX_FAILURES = 60; // art arda; ~2 dakika bağlantı yoksa vazgeçilir
+const POLL_MS = 40000; // sunucu 25 saniyede cevap verir; bundan uzun süren soru yolda kalmıştır
+const GIVE_UP_MS = 180000; // bu kadar süre sunucudan hiç haber yoksa vazgeçilir
+const LOGIN = [401, 403, 409]; // sitenin kapısı: oturum bitti ya da sekme başkasına ait; beklemekle düzelmez
 const running = new Set(); // süren işlerin başlangıç anları
 let timer = null;
 
@@ -29,26 +31,31 @@ function render() {
   if (running.size) $('uzun-is-sure').textContent = clockText(performance.now() - Math.min(...running));
 }
 
+/** Bir soru; cevabın başlığı `pollMs`de gelmezse bırakılır (gövdenin okunması sınırlanmaz). */
+async function ask(job, pollMs) {
+  const control = new AbortController();
+  const limit = setTimeout(() => control.abort(new Error('Sunucu cevap vermedi')), pollMs);
+  try { return await fetch(`/api/bekleyen/${job}`, { signal: control.signal }); } finally { clearTimeout(limit); }
+}
+
 /** Biten cevap aynen döner; süren işin cevabı beklenir. Bağlantı kısa süre koparsa iş kaybolmaz, yeniden sorulur. */
-export async function finalAnswer(response, startedAt, retryMs = RETRY_MS) {
+export async function finalAnswer(response, startedAt, { retryMs = RETRY_MS, pollMs = POLL_MS, giveUpMs = GIVE_UP_MS } = {}) {
   const job = response.headers.get(PENDING);
   if (!job) return response;
   const mark = { valueOf: () => startedAt }; // aynı anda başlayan iki iş ayrı sayılsın
   running.add(mark);
   render();
   try {
-    for (let failures = 0; ;) {
-      let answer = null;
+    let heardAt = performance.now();
+    for (;;) {
       let problem = null;
-      try { answer = await fetch(`/api/bekleyen/${job}`); } catch (error) { problem = error; }
-      if (answer?.headers.get(PENDING)) { failures = 0; continue; }
-      // 5xx işin kendi hatası olabilir (READY) ya da aradaki tünelin, kapının geçici hatası.
-      if (answer && (answer.status < 500 || answer.headers.get(READY))) return answer;
-      failures += 1;
-      if (failures >= MAX_FAILURES) {
-        if (answer) return answer;
-        throw problem;
-      }
+      try {
+        const answer = await ask(job, pollMs);
+        if (answer.headers.get(READY) || LOGIN.includes(answer.status)) return answer;
+        if (answer.headers.get(PENDING)) { heardAt = performance.now(); continue; }
+        problem = new Error(`HTTP ${answer.status}`); // işaretsiz cevap işin değil, aradaki tünelin ya da kapınındır
+      } catch (error) { problem = error; }
+      if (performance.now() - heardAt > giveUpMs) throw problem;
       await pause(retryMs);
     }
   } finally {

@@ -36,11 +36,42 @@ test('işin kendi hatası mesajıyla gelir, yeniden sorulmaz', async () => {
 });
 
 test('kopan bağlantı ve geçici sunucu hatası işi kaybettirmez', async () => {
-  const answers = [new TypeError('Failed to fetch'), new Response('', { status: 524 }), ready({ tamam: 1 })];
+  const page = new Response('<html>', { status: 200 }); // işaretsiz cevap işin sonucu değildir
+  const answers = [new TypeError('Failed to fetch'), new Response('', { status: 524 }), new Response('', { status: 429 }),
+    new Response('', { status: 404 }), page, ready({ tamam: 1 })];
   await withAnswers(answers, async () => {
-    const answer = await finalAnswer(pending(), 0, 1);
+    const answer = await finalAnswer(pending(), 0, { retryMs: 1 });
     assert.deepEqual(await answer.json(), { tamam: 1 });
   });
+});
+
+test('oturum bittiyse hemen bildirilir', async () => {
+  const asked = await withAnswers([pending(), new Response('{"detail":"Önce giriş yap."}', { status: 401 })], async () => {
+    await assert.rejects(postStrategyBatch('kod', 'Emtia', 10, {}), /Önce giriş yap/);
+  });
+  assert.equal(asked.length, 2);
+});
+
+test('sunucuya uzun süre ulaşılamazsa vazgeçilir; işaretsiz cevap sonuç sayılmaz', async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = async () => new Response('<html>', { status: 200 });
+  try {
+    await assert.rejects(finalAnswer(pending(), 0, { retryMs: 1, giveUpMs: 20 }));
+  } finally { globalThis.fetch = original; }
+});
+
+test('cevapsız kalan soru yarıda bırakılıp yeniden sorulur', async () => {
+  const original = globalThis.fetch;
+  let asked = 0;
+  globalThis.fetch = (url, { signal }) => {
+    asked += 1;
+    if (asked === 2) return Promise.resolve(ready({ tamam: 1 }));
+    return new Promise((resolve, reject) => { signal.addEventListener('abort', () => reject(signal.reason)); });
+  };
+  try {
+    const answer = await finalAnswer(pending(), 0, { retryMs: 1, pollMs: 10 });
+    assert.deepEqual(await answer.json(), { tamam: 1 });
+  } finally { globalThis.fetch = original; }
 });
 
 test('geçen süre dakika ve saniye olarak yazılır', () => {

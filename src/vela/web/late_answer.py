@@ -17,11 +17,15 @@ from starlette.datastructures import MutableHeaders
 from starlette.responses import JSONResponse, PlainTextResponse
 
 WAIT = 25.0  # saniye; Cloudflare'in sınırından ve bazı ağların 60 saniyesinden kısa
-KEEP = 600.0  # biten cevap bu kadar saklanır: yolda kaybolursa sayfa yeniden ister
+KEEP = 600.0  # teslim edilen cevap bu kadar saklanır: yolda kaybolursa sayfa yeniden ister
+KEEP_UNSEEN = 12 * 3600.0  # hiç alınmamış cevap: sayfanın bilgisayarı uykuda olabilir
 PENDING, READY = "X-Vela-Bekleyen", "X-Vela-Hazir"
 PATH = "/api/bekleyen/"
 GONE = ("Bu işlemin sonucu artık sunucuda yok (program yeniden başlamış olabilir). Test bittiyse kaydı Sonuç geçmişi'ndedir; "
         "yoksa yeniden başlatın.")
+
+# Sayfanın `api.js` dışından gönderdiği istekler 202'yi bilmez: ayar kaydı bitmeden kaydedildi sanılırdı. Hepsi kısadır.
+DIRECT = ("/api/arayuz-ayarlari", "/api/rehber", "/api/hatalar")
 
 log = logging.getLogger(__name__)
 
@@ -29,12 +33,13 @@ log = logging.getLogger(__name__)
 class _Job:
     """Bir isteğin işi: programın cevabını biriktirir, tarayıcının ayrılmasından etkilenmez."""
 
-    def __init__(self, app, scope, receive):
+    def __init__(self, app, scope, body: list[dict]):
         self.id = uuid.uuid4().hex
         self.messages: list[dict] = []
         self.answered = asyncio.Event()
         self.finished_at: float | None = None
-        self._receive, self._body_read = receive, False
+        self.delivered_at: float | None = None
+        self._body = body
         self.task = asyncio.create_task(self._run(app, scope))
 
     async def _run(self, app, scope) -> None:
@@ -44,12 +49,10 @@ class _Job:
             self._finish()
 
     async def _read(self) -> dict:
-        if self._body_read:  # gövde bitti: sıradaki haber tarayıcının ayrılması olurdu; iş ondan etkilenmez
-            await self.answered.wait()
-            return {"type": "http.disconnect"}
-        message = await self._receive()
-        self._body_read = not message.get("more_body", False)
-        return message
+        if self._body:
+            return self._body.pop(0)
+        await self.answered.wait()  # sıradaki haber tarayıcının ayrılması olurdu; iş ondan etkilenmez
+        return {"type": "http.disconnect"}
 
     async def _collect(self, message) -> None:
         self.messages.append(message)
@@ -69,6 +72,11 @@ class _Job:
             return False
         return True
 
+    def old(self, now: float) -> bool:
+        if self.delivered_at is not None:
+            return now - self.delivered_at >= KEEP
+        return self.finished_at is not None and now - self.finished_at >= KEEP_UNSEEN
+
     async def replay(self, send) -> None:
         for message in self.messages:
             await send(dict(message))
@@ -80,11 +88,11 @@ class LateAnswer:
         self.jobs: dict[str, _Job] = {}
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http" or not scope["path"].startswith("/api/"):
+        if scope["type"] != "http" or not scope["path"].startswith("/api/") or answers_at_once(scope["path"]):
             return await self.app(scope, receive, send)
         if scope["path"].startswith(PATH):
             return await self._pick_up(scope, receive, send)
-        job = _Job(self.app, scope, receive)
+        job = _Job(self.app, scope, await _whole_body(receive))
         if not await job.wait():
             self._drop_old()
             self.jobs[job.id] = job
@@ -94,10 +102,10 @@ class LateAnswer:
         await job.task  # cevaptan sonraki işler; beklenmeyen hata dıştaki katmana gider
 
     async def _pick_up(self, scope, receive, send) -> None:
-        self._drop_old()
         job = self.jobs.get(scope["path"].removeprefix(PATH))
+        self._drop_old()
         if job is None:
-            return await JSONResponse({"detail": GONE}, 404)(scope, receive, send)
+            return await JSONResponse({"detail": GONE}, 404, {READY: "yok"})(scope, receive, send)
         if not await job.wait():
             return await _still_running(job)(scope, receive, send)
 
@@ -111,12 +119,25 @@ class LateAnswer:
             await job.replay(marked)
         else:  # iş cevap yazamadan düştü
             await PlainTextResponse("Internal Server Error", 500)(scope, receive, marked)
+        job.delivered_at = job.delivered_at or time.monotonic()
 
     def _drop_old(self) -> None:
         now = time.monotonic()
         for key, job in list(self.jobs.items()):
-            if job.finished_at is not None and now - job.finished_at >= KEEP:
+            if job.old(now):
                 del self.jobs[key]
+
+
+def answers_at_once(path: str) -> bool:
+    return any(path == direct or path.startswith(direct + "/") for direct in DIRECT)
+
+
+async def _whole_body(receive) -> list[dict]:
+    """Gövde süre başlamadan okunur: cevap verildikten sonra sunucu kalanını vermez."""
+    messages = [await receive()]
+    while messages[-1].get("more_body", False):
+        messages.append(await receive())
+    return messages
 
 
 def _still_running(job: _Job) -> JSONResponse:

@@ -3,12 +3,16 @@
 Kısa istek aynen cevaplanır. Uzun süren iş arka planda sürer; sayfa cevabı `GET /api/bekleyen/{kimlik}` ile alır.
 """
 
+import asyncio
+import re
 import threading
 import time
+from pathlib import Path
 
 import pytest
 from fastapi import Body, FastAPI, HTTPException
 from fastapi.testclient import TestClient
+from starlette.responses import PlainTextResponse
 
 from vela.web import late_answer
 from vela.web.answer_language import AnswerLanguage
@@ -102,13 +106,61 @@ def test_jobs_do_not_mix(slow):
     assert finish(slow, second).json() == {"sonuc": {"a": 2}} and finish(slow, first).json() == {"sonuc": {"a": 1}}
 
 
-def test_unknown_or_expired_answer_is_not_found(slow, monkeypatch):
+def test_unknown_answer_is_not_found(slow):
     unknown = slow.get("/api/bekleyen/yok")
     assert unknown.status_code == 404 and "Sonuç geçmişi" in unknown.json()["detail"]
+    assert unknown.headers[READY]  # sayfa bunu tünelin ya da kapının geçici 404'ünden ayırır
+
+
+def test_answer_waits_for_a_page_that_was_away_and_is_dropped_after_delivery(slow, monkeypatch):
+    """Dizüstü uykudayken biten işin cevabı kaybolmaz; teslim edilen cevap ise bellekte uzun kalmaz."""
     address = start(slow, a=1)
+    slow.gate.set()
+    clock = late_answer.time.monotonic
+    monkeypatch.setattr(late_answer.time, "monotonic", lambda: clock() + 3600)
+    slow.get("/api/bekleyen/yok")
     assert finish(slow, address).status_code == 200
-    monkeypatch.setattr(late_answer, "KEEP", 0)
+    monkeypatch.setattr(late_answer.time, "monotonic", lambda: clock() + 3600 + late_answer.KEEP + 60)
+    assert slow.get(address).status_code == 200  # süresi dolmuş olsa da soran sayfa cevabı alır
+    slow.get("/api/bekleyen/yok")
     assert slow.get(address).status_code == 404
+
+
+def test_slow_upload_is_read_completely_before_the_time_starts(monkeypatch):
+    """Süre gövde bittikten sonra başlar: 202 verilince gövdenin kalanı okunamazdı."""
+    monkeypatch.setattr(late_answer, "WAIT", 0.05)
+    parts, sent, seen = [b"bir", b"iki"], [], []
+
+    async def app(scope, receive, send):
+        message = {"more_body": True}
+        while message.get("more_body"):
+            message = await receive()
+            seen.append(message["body"])
+        await PlainTextResponse("tamam")(scope, receive, send)
+
+    async def receive():
+        await asyncio.sleep(0.1)
+        return {"type": "http.request", "body": parts.pop(0), "more_body": bool(parts)}
+
+    async def send(message):
+        sent.append(message)
+
+    scope = {"type": "http", "method": "POST", "path": "/api/is", "headers": []}
+    asyncio.run(late_answer.LateAnswer(app)(scope, receive, send))
+    assert sent[0]["status"] == 200 and b"".join(seen) == b"biriki"
+
+
+def test_requests_sent_without_the_waiting_code_are_never_postponed():
+    """202'yi yalnız `api.js` bilir. Sayfanın doğrudan gönderdiği istek (ayar kaydı gibi) kaydedildi sanılmasın."""
+    direct = set()
+    for path in Path("src/vela/web/static/js").glob("*.js"):
+        if path.name not in ("api.js", "late-answer.js"):
+            text = path.read_text(encoding="utf-8")
+            direct |= set(re.findall(r"""fetch\(['"`](/api/[^'"`?$]+)""", text))
+            direct |= set(re.findall(r"const URL = '(/api/[^']+)'", text))
+    assert "/api/arayuz-ayarlari" in direct and "/api/rehber" in direct
+    assert {path for path in direct if not late_answer.answers_at_once(path)} == set()
+    assert not late_answer.answers_at_once("/api/strategy/batch")
 
 
 def test_only_api_requests_are_answered_later(slow):
