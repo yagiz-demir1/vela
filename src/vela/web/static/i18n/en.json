@@ -2466,6 +2466,8 @@
     "Kod çalıştıran istek sadece kendi sayfamızdan kabul edilir.": "A request that runs code is only accepted from our own page.",
     "Strateji testi şimdilik sadece günlük (1d) veride yapılır.": "Strategy tests currently run only on daily (1d) data.",
     "Kendi göstergelerinde başka zaman dilimi henüz seçilemiyor.": "Another timeframe cannot be chosen yet in custom indicators.",
+    "Yedeği açmak için diskte yeterli boş yer yok.": "There is not enough free disk space to open the backup.",
+    "Program kapanıyor.": "The program is closing.",
     "Dosya çok büyük.": "The file is too large.",
     "Arayüz ayarları çok büyük.": "The interface settings are too large.",
     "Arayüz ayarları okunamadı.": "The interface settings could not be read.",

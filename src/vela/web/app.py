@@ -340,10 +340,8 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         limit_deadline = yahoo_errors.deadline()  # toplu testse işçiler de Yahoo sınırında bekler (G-915)
 
         def fetch(symbol: str) -> None:
-            if closing.begun():  # G-1393: program kapanıyor
-                return
             lock = symbol_lock(symbol)
-            if not acquire_patiently(lock, LOCK_WAIT_SECONDS):
+            if closing.begun() or not acquire_patiently(lock, LOCK_WAIT_SECONDS):  # G-1393: program kapanıyor
                 return  # başka istek indiriyor; döngü onu bekler
             try:
                 if is_fresh(symbol):

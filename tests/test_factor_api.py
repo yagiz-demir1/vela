@@ -424,6 +424,7 @@ def test_finished_result_is_shown_even_if_the_trial_cannot_be_written(make, monk
     from vela.results import db as results
 
     client, _ = make()
+    assert post(client).json()["trials"] == 1
 
     def refuse(path):
         raise sqlite3.OperationalError("database is locked")
