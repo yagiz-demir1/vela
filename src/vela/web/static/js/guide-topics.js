@@ -1,4 +1,4 @@
-// Rehberin "her pencere" bölümü (G-1140, Yağız 23.12): her sayfa, sekme ve pencere ne işe yarar, nasıl çalışır.
+// Rehberin "her pencere" bölümü (G-1140, 23.12): her sayfa, sekme ve pencere ne işe yarar, nasıl çalışır.
 // `covers`: anlatılan pencerenin anahtarı (sayfa:, sekme:, pencere:, ayar:, faktor:, nd:); tests/test_rehber_kapsam.py
 // arayüzdeki her pencerenin burada olduğunu denetler: yeni pencere ekleyen buraya da anlatımını ekler.
 import { $ } from './dom.js';

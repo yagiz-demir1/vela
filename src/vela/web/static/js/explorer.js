@@ -1,4 +1,4 @@
-// Sektör gezgini (G-380, Yağız 11.12): Piyasa bakışı → Sektör gezgini. Ülke → endeks/sektör → şirket.
+// Sektör gezgini (G-380, 11.12): Piyasa bakışı → Sektör gezgini. Ülke → endeks/sektör → şirket.
 // Veri sunucudan bir kez gelir (`/api/explorer`, sembol listesinden; ağ yok). Seçim `vela.gezgin`'de saklanır.
 // Endeks seçilince sektörler o endeksin şirketleriyle sayılır; alt endeks (BIST 30) üst endeksin (BIST 100) altında
 // içeride durur. Satıra tıklayınca şirketin, "Grafik" düğmesine basınca endeksin grafiği açılır.

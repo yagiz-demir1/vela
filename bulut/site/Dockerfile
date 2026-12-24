@@ -1,4 +1,4 @@
-# Adiutorius'un site kipi (G-1300): bir kişinin kutusu. Kurulum ve çalıştırma: bulut/site/KURULUM.md
+# Velmast'ın site kipi (G-1300): bir kişinin kutusu. Kurulum ve çalıştırma: bulut/site/KURULUM.md
 #
 #   docker build -f bulut/site/Dockerfile --build-arg SURUM="$(git log -1 --format='%H %cs')" -t adiutorius .
 #

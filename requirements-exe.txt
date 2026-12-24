@@ -1,4 +1,4 @@
-# Adiutorius.exe için (araclar/exe_olustur.py). Sadece programı paketlerken gerekir.
+# Velmast.exe için (araclar/exe_olustur.py). Sadece programı paketlerken gerekir.
 pyinstaller~=6.17
 # Uygulama penceresi (06.12): Windows'un Edge WebView2'siyle kendi penceresi; kaynak kurulum Chrome'u kullanır.
 pywebview~=6.2

@@ -65,7 +65,7 @@ function ratioCells(item) {
   return [value, history, sector];
 }
 
-// Sıralama ve süzme (Yağız 12.12: pahalılık da ucuzluk kadar görünür olsun).
+// Sıralama ve süzme (12.12: pahalılık da ucuzluk kadar görünür olsun).
 function arranged(all) {
   const mode = $('tarama-degerleme-sirala').value;
   const order = mode.endsWith('pahali') ? EXPENSIVE_FIRST : ORDER;

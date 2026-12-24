@@ -1,4 +1,4 @@
-// Tarayıcı: yazıyla tarif edilen taramayı formüle çevirme (G-650, Yağız 12.12). Gemini (Strateji fikirleriyle aynı
+// Tarayıcı: yazıyla tarif edilen taramayı formüle çevirme (G-650, 12.12). Gemini (Strateji fikirleriyle aynı
 // anahtar) formülü, varsa sektörü ve evreni önerir; sunucu formülü denetler. Formül kutuya yazılır, kullanıcı görür,
 // değiştirebilir ve "Tara"ya kendisi basar. Sektör süzgeci elle de seçilebilir.
 

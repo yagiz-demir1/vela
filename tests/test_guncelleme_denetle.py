@@ -1,4 +1,4 @@
-"""Ayarlar → Hakkında → "Güncellemeleri denetle" (10.12): yeni Adiutorius.exe sürümü var mı?"""
+"""Ayarlar → Hakkında → "Güncellemeleri denetle" (10.12): yeni Velmast.exe sürümü var mı?"""
 
 import json
 
@@ -7,7 +7,7 @@ import pytest
 from vela.web import version
 
 RELEASE = {"tag_name": "v2026.12.11", "published_at": "2026-12-11T09:00:00Z",
-           "assets": [{"name": "Adiutorius.exe", "browser_download_url": "https://x/Adiutorius.exe", "size": 10}]}
+           "assets": [{"name": "Velmast.exe", "browser_download_url": "https://x/Velmast.exe", "size": 10}]}
 
 
 @pytest.fixture

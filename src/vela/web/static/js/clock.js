@@ -1,4 +1,4 @@
-// Saat ayarı (10.12, Yağız): saatlerin gösterildiği saat dilimi ve 24/12 saat biçimi. Ayarlar penceresinden seçilir,
+// Saat ayarı (10.12): saatlerin gösterildiği saat dilimi ve 24/12 saat biçimi. Ayarlar penceresinden seçilir,
 // bu tarayıcıda saklanır. Sadece "an" gösteren yerler kullanır (takvim, kayıt zamanları, son güncelleme);
 // günlük mum tarihleri (UTC gün) ve grafiğin saatlik ekseni (borsa saati) değişmez.
 import { locale } from './i18n.js';

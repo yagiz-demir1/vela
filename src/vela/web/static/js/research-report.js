@@ -1,4 +1,4 @@
-// G-770 (Yağız 13.12): Strateji fikirleri sayfasında seçili adayın ayrıntılı raporu ve raporu büyütme.
+// G-770 (13.12): Strateji fikirleri sayfasında seçili adayın ayrıntılı raporu ve raporu büyütme.
 // Rapor: fikir (modelin kodun ilk satırına yazdığı yorum), parametreler, strateji / al-tut / fark ölçüleri (final
 // dönem açıldıysa onun da sütunları), en büyük düşüşün tarihleri, yıllara göre getiri, kayan pencere yılları ve sembol
 // kırılımı. Hesaplar sunucuda (`research/evaluate.py` → `details`); bu modül sadece gösterir. G-770'ten önce test
