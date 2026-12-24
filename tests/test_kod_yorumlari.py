@@ -64,3 +64,16 @@ def test_server_templates_stay_turkish_so_tried_codes_still_match():
 
     first = all_candidates()[0]
     assert "# Hazır strateji" in first and first not in TemplateProposer(tried={first}).propose("", [], 5)
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_rule_builder_lines_leave_no_turkish_words(language):
+    cross = {"left": {"name": "sma", "params": {"window": 20}, "timeframe": "1w"}, "op": "crosses_above",
+             "right": {"name": "sma", "params": {"window": 50}, "timeframe": "1mo"}}
+    under = {"left": {"name": "close"}, "op": "crosses_below", "right": 1}
+    codes = [rules_to_code("x", [cross, under], [under, cross], "ve", "veya"),
+             rules_to_code("x", [cross, under], [under, cross], "veya", "ve")]
+    for code in localized(codes, language):
+        notes = " ".join(line for line in code.splitlines() if line.startswith("#"))
+        for word in ("Giriş", "Çıkış", "Kural", "keser", "haftalık", "aylık", "(ve)", "(veya)"):
+            assert word not in notes, notes

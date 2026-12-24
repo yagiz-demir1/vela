@@ -581,7 +581,7 @@ function renderDetail(candidate, trials) {
   const workshop = element('button', 'dugme', 'Atölyede aç');
   workshop.type = 'button';
   workshop.id = 'atolyede-ac';
-  workshop.addEventListener('click', () => openInWorkshop(candidate.code));
+  workshop.addEventListener('click', () => openInWorkshop(localCode(candidate.code)));
   // G-540: fikir tek evrene şansla uymuş olabilir; aynı kodu başka listelerde dene (Çapraz test sekmesi).
   const cross = element('button', 'dugme', 'Başka sembollerde test et');
   cross.type = 'button';
