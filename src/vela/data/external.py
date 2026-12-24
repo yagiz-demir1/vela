@@ -39,7 +39,7 @@ MACRO_KINDS = {
     "tuketici_guveni": ("Tüketici güveni", "endeks", "tuketici_guveni", False),
 }
 DAILY_KINDS = ("getiri", "petrol")  # G-1473: dış seri adı `getiri:usd_10`, dosyası `getiri_usd_10`
-DAILY_MAX_AGE = np.timedelta64(30, "D")  # ABD 30 yıllığı 2002–2006 yok: dört yıl eski değer taşınmasın
+DAILY_MAX_AGE = np.timedelta64(30, "D")  # kaynak durursa eski değer sessizce sürmesin
 
 
 def available() -> list[dict]:

@@ -436,6 +436,7 @@ Yağız grafik ekranından kaldırılmasını istedi; aynı işi yapan başka ek
 - **Kaynak:** ECB (euro eğrisi), ABD Merkez Bankası Kurulu H.15, EIA. Üçü de anahtarsız ve yeniden dağıtımı serbest. FRED seçilmedi: şartları içeriği saklamayı ve yazılım geliştirmede kullanmayı yasaklıyor. Eski `cpi_us` ile USD faizi hâlâ FRED'den geliyor; ayrı iş.
 - **Sembol değil gösterge:** euro getirileri 2014–2022 arasında eksiye indi, fiyat kodu 0 ve altını reddediyor.
 - **Bilinme günü:** günün değeri ertesi günden itibaren görülür. Petrolde EIA dosyayı haftada bir yeniler ama fiyat piyasada her gün görülür; ölçüt fiyatın oluştuğu gündür, dosyanın günü değil.
-- **Eski değer:** 30 günden eskisi taşınmaz (ABD 30 yıllığı 2002–2006 arasında yok).
+- **Eski değer:** 30 günden eskisi taşınmaz; kaynak durursa gösterge boşalır.
+- **Kaynaktaki boşluklar:** EIA petrolde 1994–2005 arasında birçok günü boş bırakıyor (WTI 2003'te 122 iş günü); o günlerde son bilinen fiyat görünür. ABD 30 yıllık tahvili Şubat 2002 ile Şubat 2006 arasında satılmadı; Fed dosyasındaki o dönem değerleri hesaplanmıştır.
 - **İki eğri aynı ölçü değildir:** ECB sıfır kuponlu ve sürekli bileşik, ABD kuponlu tahvil getirisidir. 10 yıllıkta fark küçüktür, ama "ABD eksi euro" farkı bu yüzden tam değildir.
 - **Nedensellik tablosuna girmez:** `available()` değişmedi.

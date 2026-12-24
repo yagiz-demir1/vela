@@ -84,7 +84,7 @@ def macro_dir(tmp_path, monkeypatch):
 def test_value_is_known_the_next_day_and_never_stale(macro_dir):
     days = pd.DatetimeIndex(["2002-02-15", "2002-02-18", "2002-02-19", "2002-03-20", "2002-03-21", "2006-02-09", "2006-02-10"])
     values = external.on_bars("getiri:usd_30", days)
-    # 15 Şubat cuma: değer ancak sonraki mumda (18'i). ABD 30 yıllığı 2002–2006 satılmadı: 30 günden eski değer taşınmaz.
+    # 15 Şubat cuma: değer ancak sonraki mumda (18'i). 30 günden eski değer taşınmaz.
     np.testing.assert_array_equal(values, [np.nan, 5.4, 5.5, 5.5, np.nan, np.nan, 4.5])
     assert external.on_bars("petrol:wti", days).isna().all()  # dosya yok: boş
 
