@@ -314,6 +314,47 @@ def portfolio_summary(body: StrategyBatch, done: _Measured, positions: dict[str,
     return portfolio, halted, without
 
 
+def chosen_orders(body: StrategyBatch, result: dict, development: dict[str, pd.DataFrame], symbols: list[str]) -> _Ordered | None:
+    """G-1412: koddaki emir(...) ya da Risk penceresindeki gün içi emirler; ikisi de yoksa None."""
+    if result.get("orders"):
+        if body.risk.has_exits:
+            raise HTTPException(400, IN_CODE_AND_WINDOW)
+        return _Ordered(result["orders"], result["fresh"], development, in_code=True)
+    if body.risk.intraday:
+        return _Ordered({symbol: body.risk.orders(development[symbol]) for symbol in symbols},
+                        result.get("fresh") or {}, development, in_code=False)
+    return None
+
+
+def sized_by_symbol(risk: RiskSettings, development: dict[str, pd.DataFrame], positions: dict[str, pd.Series],
+                    risk_info: dict) -> dict[str, pd.Series]:
+    """Risk kuralları: zarar kes ve işlem başına risk her sembolde kendi yerel mumlarıyla (engine/risk.py).
+    İşlem, zarar kes ve boyutlar `risk_info`'ya eklenir."""
+    sized = {}
+    for symbol, series in positions.items():
+        sized[symbol], info = sized_positions(development[symbol], series, risk)
+        risk_info["trades"] += info["trades"] or 0
+        risk_info["stops"] += info["stops"]
+        if info["avg_size"] is not None:
+            risk_info["sizes"] += [info["avg_size"]] * (info["trades"] or 0)
+    return sized
+
+
+def order_totals(stepped: dict[str, OrderSteps], ordered: _Ordered | None, risk_info: dict, notes: list[str]) -> dict | None:
+    """Gün içi emirlerin bütün sembollerdeki sayıları (emir yoksa None); `risk_info` ve `notes` tamamlanır."""
+    if not stepped:
+        return None
+    for item in stepped.values():
+        info = item.run.risk_info()
+        risk_info["trades"] += info["trades"]
+        risk_info["stops"] += info["stops"]
+        risk_info["sizes"] += info["entry_sizes"]
+    summary = add_summaries([item.run.summary() for item in stepped.values()])
+    notes += order_notes(summary, set().union(*(used_orders(ordered.orders[symbol]) for symbol in stepped)),
+                         symbols=len(stepped), bad_opens=max(item.skipped for item in stepped.values()))
+    return summary
+
+
 def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame], results_db: str,
                           prefetch: Callable[[list[str]], None] = lambda symbols: None,
                           check_own_page: Callable[[Request], None], runner: Callable | None = None) -> None:
@@ -355,36 +396,17 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         if loaded.start is not None:  # G-1162: kod eski yılları gördü (ısındı), ölçüm 1995'ten başlar
             measured_days = {s: df[df.index >= loaded.start] for s, df in development.items() if df.index[-1] >= loaded.start}
             positions = {s: series.loc[measured_days[s].index] for s, series in positions.items() if s in measured_days}
-        # Risk kuralları: zarar kes ve işlem başına risk her sembolde kendi yerel mumlarıyla (engine/risk.py).
-        ordered = None  # G-1412: koddaki emir(...) ya da Risk penceresindeki gün içi emirler
-        if result.get("orders"):
-            if body.risk.has_exits:
-                raise HTTPException(400, IN_CODE_AND_WINDOW)
-            ordered = _Ordered(result["orders"], result["fresh"], development, in_code=True)
-        elif body.risk.intraday:
-            ordered = _Ordered({symbol: body.risk.orders(development[symbol]) for symbol in positions},
-                               result.get("fresh") or {}, development, in_code=False)
+        ordered = chosen_orders(body, result, development, list(positions))
         raw_positions = dict(positions)
         risk_info = {"trades": 0, "stops": 0, "sizes": []}
         if body.risk.active and ordered is None:
-            for symbol, series in list(positions.items()):
-                positions[symbol], info = sized_positions(development[symbol], series, body.risk)
-                risk_info["trades"] += info["trades"] or 0
-                risk_info["stops"] += info["stops"]
-                if info["avg_size"] is not None:
-                    risk_info["sizes"] += [info["avg_size"]] * (info["trades"] or 0)
-
+            positions = sized_by_symbol(body.risk, development, positions, risk_info)
         history = development
         development = measured_days  # risk kuralları yukarıda bütün geçmişi gördü (oynaklık ısınsın)
         errors = dict(result.get("errors") or {})
         excess: dict[str, pd.Series] | None = {} if body.cross else None  # G-540
         done = measure_symbols(body, development, positions, raw_positions, errors, read_daily, excess, members.member,
                                ordered)
-        for item in done.stepped.values():
-            info = item.run.risk_info()
-            risk_info["trades"] += info["trades"]
-            risk_info["stops"] += info["stops"]
-            risk_info["sizes"] += info["entry_sizes"]
         rows = done.rows
         if not rows:
             raise HTTPException(400, "Hiçbir sembol test edilemedi: " + "; ".join(errors.values()))
@@ -392,11 +414,7 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         first_day = min(frame.index[0] for frame in done.frames.values())
         flat = flat_notes({row["symbol"]: history[row["symbol"]] for row in rows}, first_day)  # G-1240
         notes = late_notes(result.get("late_series"), first_day) + flat + done.notes + extra_notes  # G-1161
-        order_summary = None
-        if done.stepped:
-            order_summary = add_summaries([item.run.summary() for item in done.stepped.values()])
-            notes += order_notes(order_summary, set().union(*(used_orders(ordered.orders[symbol]) for symbol in done.stepped)),
-                                 symbols=len(rows), bad_opens=max(item.skipped for item in done.stepped.values()))
+        order_summary = order_totals(done.stepped, ordered, risk_info, notes)
         if loaded.start is not None:
             notes.insert(0, DEFAULT_START_NOTE)
         rows.sort(key=lambda row: (row["sharpe"] is None, -(row["sharpe"] or 0.0), row["symbol"]))

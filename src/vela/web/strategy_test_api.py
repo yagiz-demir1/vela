@@ -287,7 +287,7 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
         layered = result.get("legs") is not None  # G-1220: spot, vadeli ve opsiyon katmanları
         chosen_assumptions = body.assumptions  # geçmişe ve ekrana yazılan; aşağıda hesap için değişen `body.assumptions` değil
         execution_label = TIMING_TEXTS.get(timing)  # G-1365: işlem zamanı seçimden farklıysa ekranda yazan metin
-        orders = result["orders"]  # G-1411: koddaki emir(...); yoksa Risk penceresindeki gün içi emirler (G-1412)
+        orders = result.get("orders")  # G-1411: koddaki emir(...); yoksa Risk penceresindeki gün içi emirler (G-1412)
         if orders is not None and body.risk.has_exits:
             raise HTTPException(400, IN_CODE_AND_WINDOW)
         if orders is None and body.risk.intraday and not layered:
@@ -345,7 +345,7 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
         # G-169: tavan/taban (seçiliyse) risk kurallarından sonra: zarar kes satışı da tabanda dolmaz.
         local_prices = development if body.period == "gelistirme" else prices_all
         if by_orders:
-            halves = order_steps(prices, close, positions, body.symbol, orders, result["fresh"], timing, chosen_assumptions,
+            halves = order_steps(prices, close, positions, body.symbol, orders, result.get("fresh"), timing, chosen_assumptions,
                                  local_prices, body.risk)
             limit_note = (f"{body.symbol}: tavan/taban kuralı: {halves.run.postponed} işlem kilitli açılışta ya da kapanışta "
                           "yapılamadı; bir sonraki fırsata kaldı.") if halves.run.postponed else None
@@ -375,8 +375,8 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
 
         def plain_equity() -> pd.Series:
             """Risk penceresindeki kurallar olmadan aynı test (işlem zamanı varsayımlardan ya da koddan)."""
-            if result["orders"] is not None:  # koddaki emirler stratejinin parçasıdır, kalır
-                plain = order_steps(prices, close, raw_positions, body.symbol, orders, result["fresh"], timing,
+            if result.get("orders") is not None:  # koddaki emirler stratejinin parçasıdır, kalır
+                plain = order_steps(prices, close, raw_positions, body.symbol, orders, result.get("fresh"), timing,
                                     chosen_assumptions, local_prices)
                 return daily_result(step_result(plain, cost_bps, options))["equity"]
             if by_steps:
