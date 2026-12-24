@@ -14,6 +14,7 @@ import pandas as pd
 from vela.indicators.atr import atr
 from vela.indicators.moving_averages import ema
 from vela.indicators.rsi import rsi
+from vela.metrics.year import days_per_year_each
 
 
 def _check_window(window: int, least: int = 1) -> None:
@@ -412,6 +413,7 @@ def squeeze(high: pd.Series, low: pd.Series, close: pd.Series, window: int = 20,
 
 def bars_per_year_each(index) -> np.ndarray:
     """Her mum için yıldaki mum sayısı: günlük 252, haftalık 52, aylık 12; gün içinde günlük mum sayısı × 252.
+    Hafta sonu da işlem gören piyasada (kripto) 252 yerine 365 (G-1471).
 
     11.12 (G-232): sadece o muma kadarki veriden bulunur (eskiden bütün serinin medyanıydı; yarım kalan son gün geçmiş
     değerleri değiştiriyordu). Gün içinde günlük mum sayısı, verinin ilk günü hariç biten günlerin medyanıdır (ilk gün
@@ -423,16 +425,18 @@ def bars_per_year_each(index) -> np.ndarray:
         index = index.tz_localize(None)
     periods = _bar_periods(index)
     periods[0] = periods[1]
-    out = np.select([periods == 2, periods == 1], [12.0, 52.0], 252.0)
+    days = pd.Series(index.normalize(), index=range(len(index)))
+    unique = pd.DatetimeIndex(days.drop_duplicates())
+    year = days.map(pd.Series(days_per_year_each(unique), index=unique)).to_numpy()
+    out = np.select([periods == 2, periods == 1], [12.0, 52.0], year)
     intraday = periods == -1
     if intraday.any():
-        days = pd.Series(index.normalize(), index=range(len(index)))
         counts = days.groupby(days, sort=False).size()
         finished = counts.iloc[1:].expanding().median().shift(1)  # ilk gün hariç, o günden önce biten günler
         per_day = days.map(finished).to_numpy(dtype=float)
         so_far = days.groupby(days, sort=False).cumcount().to_numpy() + 1.0
         per_day = np.where(np.isnan(per_day), np.maximum(so_far, float(counts.iloc[0])), per_day)
-        out = np.where(intraday, 252.0 * per_day, out)
+        out = np.where(intraday, year * per_day, out)
     return out
 
 

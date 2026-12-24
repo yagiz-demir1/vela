@@ -121,6 +121,8 @@ varsa `altyapi/endeks-…` dalında öneri açar (kendiliğinden birleştirilmez
   etiketsiz kalır (07.12'den beri; geçmiş testlerde üye olduğu günlerde kullanılır). Diğer listelerde de böyledir.
 - Yeni bir liste ilk kez doldurulurken "üçte bir" kuralı uygulanmaz (liste henüz kurulu değildir).
 
+- Kripto (24.12.2026): Binance arşivindeki beş USDT çifti (`src/vela/data/binance.py`); elle yazılır, haftalık kontrol dokunmaz.
+
 Aşağıdaki bölümü betik yazar; elle değiştirilmez.
 
 <!-- endeks-guncelle:başla -->

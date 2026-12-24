@@ -105,4 +105,5 @@ __all__ = [
     "METRIC_LABELS",
     "equity_metrics",
     "finite_or_none",
+    "days_per_year",
 ]

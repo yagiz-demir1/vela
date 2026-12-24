@@ -22,6 +22,7 @@ import pandas as pd
 
 from vela.engine.market_rules import has_price_limits, locked_days
 from vela.engine.mixed_cash import MixedCash
+from vela.metrics.year import CALENDAR_YEAR, days_per_year
 
 CLOSE_ONLY = ("kapanis",)
 TIMINGS = ("kapanis", "gun_ici", "gecelik", "acilis")
@@ -52,7 +53,10 @@ def usable_opens(prices: pd.DataFrame) -> pd.Series:
 
     quarter = prices.index.year * 4 + prices.index.quarter
     copied = pd.Series(False, index=prices.index)
-    for match in (same(close), same(close.shift(1))):
+    # Her gün ve bütün gün açık piyasada (kripto) açılışın dünkü kapanışla aynı olması kopya değil, gerçektir (G-1471):
+    # Binance'te günlerin %35-59'u böyledir.
+    suspects = [same(close)] + ([] if days_per_year(prices.index) == CALENDAR_YEAR else [same(close.shift(1))])
+    for match in suspects:
         groups = match.astype(float).groupby(quarter)
         copied |= (groups.transform("mean") > COPIED_SHARE) & (groups.transform("count") >= MIN_QUARTER_DAYS)
     return opens.where(~copied)
