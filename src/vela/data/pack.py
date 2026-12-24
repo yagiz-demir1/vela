@@ -169,6 +169,15 @@ def price_years(pack_dir: str | Path) -> list[int]:
     return sorted(int(name.removeprefix("fiyat-")) for name in names if name.removeprefix("fiyat-").isdigit())
 
 
+def is_whole(pack_dir: str | Path) -> bool:
+    """Paketin yılları kesintisiz mi, listedeki fiyat dosyaları ve düzeltme çarpanları diskte mi (G-1390)? Eksik yıl
+    fiyat geçmişinde sessiz bir boşluk, eksik çarpan bölünme gününde sahte düşüş olurdu."""
+    pack_dir, years = Path(pack_dir), price_years(pack_dir)
+    names = [year_file(year) for year in years] + [FACTORS_FILE]
+    return FACTORS_FILE in read_manifest(pack_dir)["files"] and all((pack_dir / name).is_file() for name in names) \
+        and (not years or len(years) == years[-1] - years[0] + 1)
+
+
 def read_symbol(pack_dir: str | Path, symbol: str, since: int | None = None) -> pd.DataFrame:
     """Paketten tek sembol: düzeltilmiş OHLCV + `raw_close` (tarih indeksli); sembol yoksa boş tablo.
 
