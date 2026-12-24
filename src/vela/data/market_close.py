@@ -34,6 +34,20 @@ MARKET_CLOSE = {
     "CBOT": ("America/New_York", "17:00"),
     "ICE": ("America/New_York", "17:00"),
     "FX": ("Europe/London", "23:59"),
+    # G-1510: yeni ülke endeksleri (kapanış müzayedesi dahil)
+    "EURONEXT": ("Europe/Paris", "17:40"),
+    "BME": ("Europe/Madrid", "17:40"),
+    "MIL": ("Europe/Rome", "17:40"),
+    "SIX": ("Europe/Zurich", "17:40"),
+    "TSX": ("America/Toronto", "16:15"),
+    "B3": ("America/Sao_Paulo", "18:15"),  # ABD kış saatinde kapanış bir saat geç; geç olan yazılır
+    "HKEX": ("Asia/Hong_Kong", "16:10"),
+    "SSE": ("Asia/Shanghai", "15:00"),
+    "KRX": ("Asia/Seoul", "15:30"),
+    "TWSE": ("Asia/Taipei", "13:30"),
+    "NSE": ("Asia/Kolkata", "15:30"),
+    "BSE": ("Asia/Kolkata", "15:30"),
+    "ASX": ("Australia/Sydney", "16:15"),
 }
 FALLBACK_CLOSE = ("UTC", "23:59")
 

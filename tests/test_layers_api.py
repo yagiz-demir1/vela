@@ -9,6 +9,7 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
+from vela.data.rates import _REPO_RATES_DIR
 from vela.ui import saved_strategies
 from vela.web.app import create_app
 from vela.web.assumptions import Assumptions
@@ -39,6 +40,7 @@ def frame(ticker, start):
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     monkeypatch.setenv("VELA_HOLDOUT_START", "2022-01-01")
+    monkeypatch.setenv("VELA_FAIZ_DIR", str(_REPO_RATES_DIR))  # vadeli ve opsiyon faizsiz ölçülmez (G-1512)
     return TestClient(create_app(source=lambda ticker, start, end: frame(ticker, "2012-01-02"), store_root=tmp_path / "d",
                                  results_db=tmp_path / "s.sqlite"), base_url=BASE)
 

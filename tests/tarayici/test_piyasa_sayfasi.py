@@ -14,8 +14,8 @@ def test_market_page_shows_groups_and_opens_a_symbol(app):
     text = row.inner_text()
     assert "BIST 100" in text and "%" in text
     assert row.locator("svg.kivilcim polyline").count() == 1
-    # 14 endeks (07.12'de 9 eklendi), 10 döviz (USD/JPY ve G-894 ile 4 kur eklendi), 9 emtia, 4 tahvil getirisi
-    assert app.page.locator('#piyasa-gruplari tr[data-sembol]').count() == 37
+    # 33 endeks (G-1510 ile 19 eklendi), 15 döviz (G-1510 ile 5 kur eklendi), 9 emtia, 4 tahvil getirisi
+    assert app.page.locator('#piyasa-gruplari tr[data-sembol]').count() == 61
     # Tahvil getirisi: son değer yüzde ("%4,25"), değişimler puan (yüzde işareti yok).
     cells = app.page.locator('#piyasa-gruplari tr[data-sembol="^TNX"] td').all_text_contents()
     assert cells[2].startswith("%") and all("%" not in cell for cell in cells[3:9])

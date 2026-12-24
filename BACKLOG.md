@@ -218,6 +218,12 @@ Gemini'ye verilecek işler bu başlığın altına `GOREV_SABLONU.md` biçiminde
 
 **Kapsam dışı:** Çizimde Ctrl+Z (yeni özellik), DOHOL başlığındaki soru işareti (kaynak metni), tarih kutusunun biçimi (tarayıcının dili), ısı haritasının BIST günü (ayrı veri kaynağı).
 
+## [x] G-1510, G-1511, G-1512 · Yeni ülke ve sektör endeksleri (Yağız 24.12)
+
+**Amaç:** TecDAX, SDAX, CAC 40, SMI, SOX ve 14 endeks daha listede, grafikte ve testlerde; paraları dolara, TL'ye ve euroya çevrilir, boştaki para o ülkenin politika faizini kazanır. Eksik olan (Tayvan faizi, bozuk kur yılları) sonuçta yazar.
+**Bitme şartı:** `tests/test_yeni_endeksler.py`.
+**Dokunulacak dosyalar:** `veri/semboller.csv`, `veri/semboller_kaynak.md`, `veri/faiz/`, `src/vela/data/` (symbols, rates, rates_fetch, history, chart_currency, market_close, nightly, old_prices), `src/vela/web/assumptions.py`, `src/vela/web/layered_measure.py`, `src/vela/web/research_api.py`, `js/research-symbols.js`, `i18n/en.json`, `de.json`, testler.
+
 ## [x] G-1474 · FRED yerine resmî kaynaklar (24.12)
 
 **Hedef:** ABD enflasyonu BLS'ten, euro politika faizi ECB'den, ABD politika faizi New York Fed'den gelir; FRED'in şartları içeriği saklamayı yasaklıyor.

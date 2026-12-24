@@ -48,6 +48,15 @@ SOURCES = {  # para birimi → kaynak açıklaması (özette ve README'de)
     "TRY": "BIS WS_CBPOL D.TR",
     "GBP": "BIS WS_CBPOL D.GB",
     "JPY": "BIS WS_CBPOL D.JP",
+    # G-1512: yeni ülke endekslerinin paraları. Tayvan için kaynak eklenmedi: testte "TWD için faiz verisi yok" yazar.
+    "CHF": "BIS WS_CBPOL D.CH",
+    "HKD": "BIS WS_CBPOL D.HK",
+    "KRW": "BIS WS_CBPOL D.KR",
+    "INR": "BIS WS_CBPOL D.IN",
+    "CNY": "BIS WS_CBPOL D.CN",
+    "CAD": "BIS WS_CBPOL D.CA",
+    "AUD": "BIS WS_CBPOL D.AU",
+    "BRL": "BIS WS_CBPOL D.BR",
 }
 # G-743: ana dosyanın ilk gününden önceki kararlar (`veri/faiz/gecmis/<PARA>.csv`; sadece nedensellik tablosu okur).
 # USD: BIS D.US (2008'den önce aralık yoktu, tek hedef vardı; New York Fed tablosu Temmuz 2000'de başlar). GBP ve JPY dosyaları zaten 1999'dan başlar.
@@ -61,7 +70,10 @@ HISTORY_SKIP = {"EUR": ("2008-10-08", "2008-10-09")}
 EARLY_AREAS = {"EUR": ("DE", "1987-12-01"), "USD": ("US", "1985-09-01"),
                "GBP": ("GB", "1985-09-01"), "JPY": ("JP", "1985-09-01")}  # G-1161: FTSE 100 ve Nikkei 225
 HISTORY_GAP_DAYS = 45  # kaynak ana dosyanın ilk gününe bu kadar yaklaşmıyorsa eksik sayılır (yazılmaz)
-BIS_AREAS = {"TRY": ("TR", "2010-05-20"), "GBP": ("GB", "1999-01-01"), "JPY": ("JP", "1999-01-01")}  # alan, ilk gün
+BIS_AREAS = {"TRY": ("TR", "2010-05-20"), "GBP": ("GB", "1999-01-01"), "JPY": ("JP", "1999-01-01"),
+             **{currency: (area, "1999-01-01") for currency, area in  # G-1512
+                {"CHF": "CH", "HKD": "HK", "KRW": "KR", "INR": "IN", "CNY": "CN", "CAD": "CA", "AUD": "AU",
+                 "BRL": "BR"}.items()}}  # alan, ilk gün
 
 
 def fetch_text(url: str) -> str:
