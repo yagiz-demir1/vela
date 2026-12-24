@@ -1,4 +1,4 @@
-"""G-1390: farklı para birimli portföyde her sembolün boştaki parası kendi parasının faizini kazanır; sıra önemsizdir."""
+"""G-1400: farklı para birimli portföyde her sembolün boştaki parası kendi parasının faizini kazanır; sıra önemsizdir."""
 
 import numpy as np
 import pandas as pd

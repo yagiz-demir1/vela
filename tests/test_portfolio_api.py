@@ -163,7 +163,7 @@ def test_portfolio_warms_a_process_for_each_remaining_strategy(make, tmp_path, m
 
 @pytest.mark.parametrize("currency", ["local", "USD"])
 def test_sleeve_order_does_not_change_a_mixed_currency_account(make, currency, tmp_path, monkeypatch):
-    """G-1390: kolların yeri değişince sonuç değişiyordu; her kol tek başına testindeki gibi kendi faizini kazanır."""
+    """G-1400: kolların yeri değişince sonuç değişiyordu; her kol tek başına testindeki gibi kendi faizini kazanır."""
     for code, annual in (("USD", 2), ("TRY", 20)):
         (tmp_path / f"{code}.csv").write_text(f"date,annual_pct\n2010-01-01,{annual}\n", encoding="utf-8")
     monkeypatch.setenv("VELA_FAIZ_DIR", str(tmp_path))

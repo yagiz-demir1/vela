@@ -366,3 +366,35 @@ def test_runtime_import_rejects_forbidden_names_and_submodules():
         with pytest.raises(ValueError, match="İzin verilmeyen içe aktarma"):
             compile_strategy(line + "\n" + _wrap("pass"))
     compile_strategy("from pandas import Series\nimport numpy.linalg\n" + _wrap("x = issubclass(bool, int)"))
+
+
+@pytest.mark.parametrize("line", [
+    "x.mean()", "x.sum()", "x.max()", "x.min()", "x.std()", "x.var()", "x.prod()", "x.ptp() if hasattr(x, 'ptp') else 0",
+    "float((x > 0).any())", "float((x > 0).all())", "np.array([1.0, 2.0]).mean()", "x.reshape(-1, 1).sum(axis=0)[0]",
+])
+def test_array_methods_work_like_the_numpy_functions(line):
+    """G-1401: numpy bu yöntemlerde kendi iç modülünü kodun `__import__`uyla ister; "izin verilmeyen" sayılıyordu."""
+    code = ("@strateji(ad='Dizi')\ndef s(f, g, p):\n    x = f.close.to_numpy()\n"
+            f"    level = {line}\n    return f.close > level - 1e9, f.close < level - 1e9")
+    result = sandbox.run_strategy_code(code, sample_prices())
+    assert (result["positions"] == 1).all()
+
+
+def test_rolling_apply_with_array_mean_equals_the_moving_average():
+    head = "@strateji(ad='O')\ndef s(f, g, p):\n    m = "
+    tail = "\n    return f.close > m * 1.01, f.close < m * 1.005"
+    prices = sample_prices().assign(close=lambda d: 100 + 10 * np.sin(np.arange(len(d)) / 5))
+    own = sandbox.run_strategy_code(head + "f.close.rolling(20).apply(lambda x: x.mean(), raw=True)" + tail, prices)
+    built_in = sandbox.run_strategy_code(head + "g.sma(20)" + tail, prices)
+    assert own["positions"].nunique() == 2 and own["positions"].equals(built_in["positions"])
+
+
+def test_numpy_internals_stay_closed_to_the_code():
+    for name in ("numpy._core._methods", "numpy._core.multiarray"):
+        with pytest.raises(ValueError, match="İzin verilmeyen içe aktarma"):
+            sandbox.check_code(f"import {name}\n@strateji(ad='t')\ndef s(f, g, p):\n    return f.close > 0, f.close < 0")
+        assert not [attr for attr in dir(sandbox.safe_import(name, fromlist=("__doc__",))) if not attr.startswith("__")]
+    with pytest.raises(ImportError):
+        sandbox.safe_import("numpy._core.tests", fromlist=("__doc__",))
+    with pytest.raises(ImportError):
+        sandbox.safe_import("numpy.f2py")

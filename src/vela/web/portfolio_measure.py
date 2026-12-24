@@ -3,7 +3,7 @@
 Portföy motoru (`run_portfolio`) kapanış fiyatıyla çalışır; bu yüzden:
 - "ertesi gün açılışı" seçiliyse pozisyonlar bir gün geciktirilir (işlem ertesi günün kapanışında sayılır);
 - ödünç maliyeti portföy özetine girmez;
-- boştaki nakit para biriminin faizini kazanır; para birimleri karışıksa her sembolün payı kendi parasınınkini (G-1390).
+- boştaki nakit para biriminin faizini kazanır; para birimleri karışıksa her sembolün payı kendi parasınınkini (G-1400).
 """
 
 from collections import Counter
@@ -92,7 +92,7 @@ def portfolio_cash(measured_frames: dict[str, pd.DataFrame], assumptions: Assump
 
 def _mixed_cash(measured_frames: dict[str, pd.DataFrame], assumptions: Assumptions,
                 read_daily: Callable[[str], pd.DataFrame]):
-    """Karışık para birimli portföyün nakdi (G-1390): her sembolün sütununda kendi parasının faizi, ölçüm parasında."""
+    """Karışık para birimli portföyün nakdi (G-1400): her sembolün sütununda kendi parasının faizi, ölçüm parasında."""
     notes: list[str] = []
     aligned = align_closes(measured_frames).index
     groups: dict[str, list[str]] = {}

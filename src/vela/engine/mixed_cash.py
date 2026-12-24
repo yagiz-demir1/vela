@@ -1,4 +1,4 @@
-"""Farklı para birimli portföyde boştaki para (G-1390): her varlığın boştaki payı kendi para biriminin faizini kazanır.
+"""Farklı para birimli portföyde boştaki para (G-1400): her varlığın boştaki payı kendi para biriminin faizini kazanır.
 
 Tek para birimli portföyde boştaki paranın getirisi tek seridir. Para birimleri karışınca hangi payın boşta olduğu önemlidir:
 NASDAQ-100 kolu nakde geçince dolar faizi, BIST kolu nakde geçince lira faizi kazanır. Tek faiz seçilseydi (eski hesap)

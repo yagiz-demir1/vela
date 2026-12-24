@@ -232,7 +232,7 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
             member = targets[index]["member"]
             counted = members_only(closes[own], member, clipped)
             weights[index] = sleeve_weights(counted.reindex(columns=closes.columns), clipped)
-            slots[index] = equal_weight(counted).reindex(columns=closes.columns, fill_value=0.0)  # boştaki para (G-1390)
+            slots[index] = equal_weight(counted).reindex(columns=closes.columns, fill_value=0.0)  # boştaki para (G-1400)
             benchmarks[index] = equal_weight(members_only(closes[own], member).reindex(columns=closes.columns))
             own_cash = with_slots(cash_returns, slots[index])
             alone = run_portfolio(closes[own], weights[index][own], cost_bps=costs, cash_returns=own_cash,

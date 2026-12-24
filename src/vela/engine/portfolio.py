@@ -58,7 +58,7 @@ def run_portfolio(
     (piyasaya göre maliyet, 07.12); sözlükte olmayan varlığın maliyeti 0 sayılmaz, hata verir. Sözlük değeri günlük
     seri de olabilir (hacme göre kayma, G-310): tarihle eşlenir, seri başlamadan önceki günlerde ilk değer kullanılır.
     Pozisyonun kullanılmayan kısmı (1 - Σ|w|) nakit kabul edilir ve varsa cash_returns oranında getiri kazanır (G-121).
-    Para birimleri karışıksa `MixedCash`: her varlığın boştaki payı kendi faizini kazanır (G-1390).
+    Para birimleri karışıksa `MixedCash`: her varlığın boştaki payı kendi faizini kazanır (G-1400).
     `short_interest`: açığa satışı vadeliyle yapılan varlıklar (endeks, emtia). Onlarda teminat ve satış tutarı da faiz
     kazanır: boştaki pay 1 - Σ|w| yerine 1 - Σw sayılır, -1'de günlük faizin iki katı (G-1038).
     Ağırlıklar her gün hedefte tutulur (günlük yeniden dengeleme). Tabloda tek varlık varsa açığa satış
