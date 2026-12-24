@@ -35,7 +35,7 @@ def only_note(url):
 def test_version_note_is_used_when_the_github_api_refuses():
     found = mg.check_for_update("v2026.12.20-1111111", only_note, "2026-12-20T09:00:00+00:00")
     assert found == {"tag": NOTE["tag"], "size": 5, "sha256": "ab" * 32,
-                     "url": "https://github.com/yagiz-demir1/vela/releases/download/v2026.12.24-abc1234/Adiutorius.exe"}
+                     "url": "https://github.com/yagiz-demir1/vela/releases/download/v2026.12.24-abc1234/Velmast.exe"}
     assert mg.check_for_update(NOTE["tag"], only_note) is None  # zaten güncel
     assert mg.check_for_update("v2026.12.25-2222222", only_note, "2026-12-25T09:00:00+00:00") is None  # eskiye dönülmez
 
@@ -70,7 +70,7 @@ def packaged(tmp_path, monkeypatch):
 
 
 def test_failed_update_is_explained_in_the_program(tmp_path, monkeypatch, packaged):
-    exe = tmp_path / "Adiutorius.exe"
+    exe = tmp_path / "Velmast.exe"
     exe.write_bytes(b"eski")
 
     def blocked(url, dest, progress):
@@ -82,6 +82,7 @@ def test_failed_update_is_explained_in_the_program(tmp_path, monkeypatch, packag
     assert result == "hazir" and exe.read_bytes() == b"eski"
     answer = version.update_status(only_note)
     assert answer["durum"] == "yeni" and "Erişim engellendi" in answer["neden"]
+    assert answer["indir"].endswith("/releases/latest/download/Velmast.exe")
     # Daha yeni bir sürüm çıktıysa eski neden gösterilmez: o henüz denenmedi.
     newer = version.update_status(lambda url: {**NOTE, "tag": "v2026.12.25-3333333", "tag_name": None} if url == mg.VERSION_URL
                                   else only_note(url))
@@ -99,11 +100,11 @@ def test_download_shows_how_far_it_is(tmp_path):
 
 
 def test_older_download_does_not_replace_the_newer_installed_program(tmp_path):
-    target = tmp_path / "Programs" / "Adiutorius.exe"
+    target = tmp_path / "Programs" / "Velmast.exe"
     target.parent.mkdir()
     target.write_bytes(b"yeni kurulu")
     mg.remember_installed(target, target, "2026-12-23T09:00:00+00:00")
-    downloaded = tmp_path / "Adiutorius (1).exe"
+    downloaded = tmp_path / "Velmast (1).exe"
     downloaded.write_bytes(b"eski")
     assert mg.newer_installed(target, "2026-12-20T09:00:00+00:00") is True
     assert mg.newer_installed(target, "2026-12-23T09:00:00+00:00") is False  # aynı sürüm: onarım için yine kopyalanır
@@ -114,13 +115,13 @@ def test_older_download_does_not_replace_the_newer_installed_program(tmp_path):
 
 
 def test_only_the_installed_program_writes_the_note(tmp_path):
-    target = tmp_path / "Programs" / "Adiutorius.exe"
+    target = tmp_path / "Programs" / "Velmast.exe"
     target.parent.mkdir()
     target.write_bytes(b"x")
-    other = tmp_path / "Adiutorius.exe"
+    other = tmp_path / "Velmast.exe"
     other.write_bytes(b"x")
     mg.remember_installed(other, target, "2026-12-23T09:00:00+00:00")
-    assert [p.name for p in target.parent.iterdir()] == ["Adiutorius.exe"]
+    assert [p.name for p in target.parent.iterdir()] == ["Velmast.exe"]
 
 
 def test_new_program_does_not_show_the_page_of_an_older_running_copy():
@@ -172,9 +173,9 @@ def test_version_answer_tells_when_it_was_built(tmp_path, packaged):
 
 
 def test_update_works_while_the_previous_old_file_is_still_open(tmp_path, monkeypatch):
-    exe = tmp_path / "Adiutorius.exe"
+    exe = tmp_path / "Velmast.exe"
     exe.write_bytes(b"ikinci")
-    locked = tmp_path / "Adiutorius.eski.exe"
+    locked = tmp_path / "Velmast.eski.exe"
     locked.write_bytes(b"birinci")
     real = Path.unlink
     monkeypatch.setattr(Path, "unlink", lambda self, missing_ok=False: (_ for _ in ()).throw(PermissionError("açık"))
@@ -182,9 +183,9 @@ def test_update_works_while_the_previous_old_file_is_still_open(tmp_path, monkey
     mg.apply_update(exe, {"url": "u", "size": 5, "tag": "v3"}, lambda url, dest: dest.write_bytes(b"yeni!"))
     assert exe.read_bytes() == b"yeni!"
     monkeypatch.setattr(Path, "unlink", real)
-    (tmp_path / "Adiutorius.yeni.exe").write_bytes(b"yarim")  # indirirken kapatılmış
+    (tmp_path / "Velmast.yeni.exe").write_bytes(b"yarim")  # indirirken kapatılmış
     mg.cleanup_old(exe)
-    assert [p.name for p in tmp_path.glob("*.exe")] == ["Adiutorius.exe"]
+    assert [p.name for p in tmp_path.glob("*.exe")] == ["Velmast.exe"]
 
 
 def unpacked(folder: Path, name: str, days: float, ours: bool = True) -> Path:

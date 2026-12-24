@@ -23,7 +23,7 @@ export const LISTS = [
 
 export const DEFAULT_LIST = 'BIST30';
 
-// G-895 (Yağız 20.12): seçim yapmamış kullanıcıda üstte duran listeler.
+// G-895 (20.12): seçim yapmamış kullanıcıda üstte duran listeler.
 export const DEFAULT_TABS = ['NASDAQ100', 'SP500', 'DAX40', 'FTSE100', 'emtia', 'tahvil'];
 
 /**

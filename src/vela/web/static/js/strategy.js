@@ -1,5 +1,5 @@
 // Strateji testi paneli (G-095): Python kodu, "Test et", özet kartları, notlar, metrik tablosu, sermaye eğrileri
-// ve işlem listesi. Grafikte al/sat işareti yok (Yağız, 29.11); işlemler "İşlem listesi" sekmesinde.
+// ve işlem listesi. Grafikte al/sat işareti yok (29.11); işlemler "İşlem listesi" sekmesinde.
 // Test sabit final sınırına uyar (G-045): varsayılan geliştirme dönemi; final uyarıyla seçilir.
 // G-103: Kaydet ve "Kayıtlı stratejilerim" sekmesi (aç, sil).
 // G-108: "Toplu test" sekmesi ayrı modülde (strategy-batch.js); buradan sadece bağlanır.
@@ -130,7 +130,7 @@ function showTabSettings(name) {
   $('test-ayarlari').closest('.menulu-dugme').hidden = used.length === 0; // Kayıtlılar, Durum: test yok
 }
 
-// --- Açılır menüler (10.12, Yağız: çubuk sadeleştirildi) ----------------------------
+// --- Açılır menüler (10.12: çubuk sadeleştirildi) ----------------------------
 // "⚙ Test ayarları ▾": dönem, maliyet, varsayımlar, risk. G-897: "Diğer ▾" kalktı, sekmeleri doğrudan görünür.
 const MENUS = [['test-ayarlari', 'test-ayar-menusu']];
 
@@ -624,7 +624,7 @@ async function runTest() {
   if (getTax()) request.tax = getTax(); // G-1100: vergi ve fon gideri (kapalıysa gönderilmez)
   if ($('test-baslangic').value) request.start = $('test-baslangic').value;
   if ($('test-bitis').value) request.end = $('test-bitis').value;
-  if ($('test-siniri').value) request.cutoff = $('test-siniri').value; // Yağız 11.12: final sınırı da seçilebilir
+  if ($('test-siniri').value) request.cutoff = $('test-siniri').value; // 11.12: final sınırı da seçilebilir
   button.disabled = true;
   setStatus(`${request.symbol} test ediliyor… (kod ayrı süreçte çalışıyor)`, 'calisiyor');
   try {

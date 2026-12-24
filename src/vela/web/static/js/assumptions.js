@@ -6,7 +6,7 @@ import { $ } from './dom.js';
 import { isoDay } from './format.js';
 
 const KEY = 'vela.varsayimlar';
-// Ekranın varsayılanı aynı gün kapanışı (Yağız, 06.12): eski BIST verisinde açılış fiyatı çoğu gün eksik.
+// Ekranın varsayılanı aynı gün kapanışı (06.12): eski BIST verisinde açılış fiyatı çoğu gün eksik.
 // Ertesi gün açılışı daha gerçekçidir (sinyal kapanışta görülür) ve seçilebilir.
 // Boştaki nakit faiz kazanır ve Sharpe faize göre ölçülür (G-122): faiz yüksekken (TRY) faizsiz hesap yanıltır.
 // Piyasaya göre maliyet ve açığa satış kısıtı (07.12, güvenilirlik denetimi): komisyon + kayma sembolün piyasasından,
@@ -14,7 +14,7 @@ const KEY = 'vela.varsayimlar';
 // Tavan/taban (G-169, 11.12): BIST hissesinde kilitli günde alım/satım ertesi güne kalır.
 const DEFAULTS = { execution: 'close', borrow_bps: 0, currency: 'local', cash: 'rate', costs: 'market', shorts: 'market',
   limits: 'market', benchmark: 'hold', tax_pct: 0, exempt_pct: 0, fund_cost_pct: 0 };
-// G-341 (Yağız 11.12): sonuç TL ve EUR olarak da ölçülür; karşılaştırma al-tut, piyasa endeksi ya da mevduat faizi.
+// G-341 (11.12): sonuç TL ve EUR olarak da ölçülür; karşılaştırma al-tut, piyasa endeksi ya da mevduat faizi.
 const CURRENCIES = ['local', 'USD', 'TRY', 'EUR'];
 const BENCHMARKS = { hold: 'al-tut', index: 'endekse karşı', cash: 'faize karşı' };
 const CASH = ['rate', 'none'];

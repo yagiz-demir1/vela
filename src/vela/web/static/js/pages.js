@@ -3,12 +3,12 @@
 
 // Başlık grupları: birkaç sayfa tek başlık altında; alt başlıkları sayfanın üstündeki şeritte durur. Üstteki düğme
 // grubun son açılan alt sayfasını açar.
-// - Strateji atölyesi (Yağız, 06.12): geçmiş, ileri test ve araştırma. G-540 (12.12): ileri test sekmesi kalktı,
+// - Strateji atölyesi (06.12): geçmiş, ileri test ve araştırma. G-540 (12.12): ileri test sekmesi kalktı,
 //   yerine Strateji fikirleri'nin sağında çapraz test. G-830 (19.12): ikisinin arasında parametre arama.
-// - Haberler (Yağız, 07.12): ekonomik takvim; 11.12: başlıklar (resmi duyurular, şirket bildirimleri); G-784 (18.12):
+// - Haberler (07.12): ekonomik takvim; 11.12: başlıklar (resmi duyurular, şirket bildirimleri); G-784 (18.12):
 //   haber arşivi.
-// - Piyasa bakışı (Yağız, 08.12): genel bakış (piyasa özeti), ısı haritası (G-1110), sektör gezgini (G-380) ve veri sağlığı (G-136).
-// - Tarama sistemleri (G-930, Yağız 22.12): Piyasa bakışının sağında; tarayıcı ve faktör testleri.
+// - Piyasa bakışı (08.12): genel bakış (piyasa özeti), ısı haritası (G-1110), sektör gezgini (G-380) ve veri sağlığı (G-136).
+// - Tarama sistemleri (G-930, 22.12): Piyasa bakışının sağında; tarayıcı ve faktör testleri.
 const GROUPS = {
   atolye: { button: 'sayfa-atolye', nav: 'atolye-sekmeleri', first: 'gecmis', key: 'vela.atolye.sayfa' },
   haberler: { button: 'sayfa-haberler', nav: 'haberler-sekmeleri', first: 'takvim', key: 'vela.haberler.sayfa' },
@@ -78,7 +78,7 @@ export function onPageChange(listener) {
   listeners.push(listener);
 }
 
-/** Düğme sayfayı açar; o sayfa açıkken basılırsa sayfa açık kalır (G-853, Yağız 19.12: grafiğe sadece sayfadaki
+/** Düğme sayfayı açar; o sayfa açıkken basılırsa sayfa açık kalır (G-853, 19.12: grafiğe sadece sayfadaki
  * "← Grafik" düğmesi döndürür). `onOpen`: sayfa her açıldığında çalışır. */
 export function bindPageButton(name, onOpen) {
   PAGES[name].onOpen = onOpen; // G-106: showPage çağırır; burada ayrıca çağrılmaz (tek basışta iki kez çalışmasın)

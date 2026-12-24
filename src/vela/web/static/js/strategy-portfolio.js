@@ -1,4 +1,4 @@
-// Strateji karması sekmesi (07.12, Yağız isteği; 10.12'ye kadar adı "Portföy"): birden çok strateji aynı hesapta, ortak sermayeyle test edilir
+// Strateji karması sekmesi (07.12, istek; 10.12'ye kadar adı "Portföy"): birden çok strateji aynı hesapta, ortak sermayeyle test edilir
 // (POST /api/strategy/portfolio). Her satır bir strateji: kod (editör, hazır ya da kayıtlı), nerede çalışacağı
 // (bir liste ya da grafikteki sembol) ve isteğe bağlı sermaye payı. Sonuç: hesabın özeti, her stratejinin tek başına
 // sonucu, stratejilerin günlük getiri korelasyonu (birbirine çok benzeyenler) ve sermaye eğrileri.
