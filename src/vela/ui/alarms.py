@@ -200,14 +200,37 @@ def delete_alarm(alarm_id: int) -> None:
     _write_store(data)
 
 
-def describe(alarm: dict[str, Any]) -> str:
-    """Alarm için okunaklı açıklama metni üretir."""
+# Düzeltilmemiş / düzeltilmiş kapanış oranı bir günde en az bu kadar değişirse bölünme (ya da bedelsiz) sayılır. Oran
+# temettüde de değişir ama az: temettüde alarm düzeyi eskisi gibi olduğu yerde kalır.
+SPLIT_STEP = 1.15
+
+
+def current_level(alarm: dict[str, Any], prices: pd.DataFrame) -> float:
+    """Fiyat alarmının düzeyi, bugünkü fiyat ölçeğinde (G-1394).
+
+    Bölünmede geçmiş fiyatların hepsi yeni ölçeğe çevrilir, kullanıcının yazdığı düzey ise kurulduğu günün ölçeğindedir:
+    110 üstü alarmı 2:1 bölünmeden sonra 55 olmalı, yoksa hiç çalmaz (altına alarmı da boşuna çalabilir). Kayıttaki
+    düzey değişmez (hesapla eşitlenir); çarpan her kontrolde `raw_close` sütunundan bulunur, sütun yoksa 1'dir.
+    """
+    level = float(alarm["level"])
+    if "raw_close" not in prices.columns:
+        return level
+    ratio = prices["raw_close"].astype(float) / prices["close"].astype(float)
+    ratio = ratio[(ratio > 0) & (ratio < math.inf)]
+    steps = (ratio / ratio.shift(1))[ratio.index.strftime("%Y-%m-%d") > alarm["created_at"][:10]]
+    return level * float(steps[(steps >= SPLIT_STEP) | (steps <= 1 / SPLIT_STEP)].prod())
+
+
+def describe(alarm: dict[str, Any], level_now: float | None = None) -> str:
+    """Alarm için okunaklı açıklama metni üretir. `level_now`: bölünme sonrası düzey (`current_level`), farklıysa yazılır."""
     kind = alarm.get("kind")
     symbol = alarm.get("symbol", "")
     if kind == "fiyat":
         op = alarm.get("op")
         level = alarm.get("level", 0)
         level_str = f"{level:g}" if isinstance(level, (int, float)) else str(level)
+        if level_now is not None and not math.isclose(level_now, level):
+            level_str = f"{level_now:g} (bölünmeden önce {level_str})"
         if op == "ustune":
             return f"{symbol} kapanışı {level_str} üstüne çıktı"
         if op == "altina":
@@ -226,8 +249,10 @@ def trigger_dates(
     alarm: dict[str, Any],
     prices: pd.DataFrame,
     positions: pd.Series | None = None,
+    level_now: float | None = None,
 ) -> list[str]:
-    """Alarmın tetiklendiği günleri (YYYY-AA-GG, artan sırada) döndürür."""
+    """Alarmın tetiklendiği günleri (YYYY-AA-GG, artan sırada) döndürür. `level_now`: `current_level`; verilmezse
+    `prices`tan bulunur."""
     created_day = alarm["created_at"][:10]
     last_checked = alarm.get("last_checked")
 
@@ -243,7 +268,7 @@ def trigger_dates(
     kind = alarm.get("kind")
     if kind == "fiyat":
         op = alarm["op"]
-        level = float(alarm["level"])
+        level = current_level(alarm, prices) if level_now is None else level_now
         close = prices["close"]
         prev_close = close.shift(1)
         if op == "ustune":
@@ -270,9 +295,9 @@ def trigger_dates(
     return sorted(list(dict.fromkeys(triggered)))
 
 
-def new_dates(alarm: dict[str, Any], dates: list[str]) -> list[str]:
+def new_dates(alarm: dict[str, Any], dates: list[str], level_now: float | None = None) -> list[str]:
     """Yazılacak günler: bu alarmın olayı zaten yazılmış günler çıkar (G-1066: eski sürüm bugünü gün ortasında yazmış olabilir)."""
-    text = describe(alarm)
+    text = describe(alarm, level_now)
     written = {e["date"] for e in _read_store().get("events", []) if (e["alarm_id"], e["text"]) == (alarm["id"], text)}
     fresh = [day for day in dates if day not in written]
     # G-1203: "bir kez" alarmı, program günlerce açılmadıysa birikmiş kesişmelerden yalnız ilkini yazar.
@@ -280,7 +305,7 @@ def new_dates(alarm: dict[str, Any], dates: list[str]) -> list[str]:
 
 
 @_locked
-def record_check(alarm_id: int, checked_date: str, triggers: list[str]) -> dict[str, Any]:
+def record_check(alarm_id: int, checked_date: str, triggers: list[str], level_now: float | None = None) -> dict[str, Any]:
     """Alarm kontrolünü işler, varsa olayları ekler ve alarmı günceller."""
     data = _read_store(change=True)
     target = None
@@ -296,7 +321,7 @@ def record_check(alarm_id: int, checked_date: str, triggers: list[str]) -> dict[
     if target.get("repeat") == "bir_kez" and len(triggers) > 0:
         target["active"] = False
 
-    desc = describe(target)
+    desc = describe(target, level_now)
     # G-1092: aynı anda iki kontrol aynı günü birlikte "yeni" görebilir; kilidin içinde bir kez daha bakılır.
     written = {e["date"] for e in data.get("events", []) if (e["alarm_id"], e["text"]) == (target["id"], desc)}
     new_events = []
