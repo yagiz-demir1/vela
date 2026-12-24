@@ -110,3 +110,10 @@ test('G-1196: politika faizi sekizlik adımı yuvarlamaz', async () => {
   assert.strictEqual(rateText(3.875), '3,875');
   assert.strictEqual(rateText(36), '36,00');
 });
+
+test('G-1472: isoDay saatli tarihte saati korur', async () => {
+  const { isoDay } = await import('../../src/vela/web/static/js/format.js');
+  assert.strictEqual(isoDay('2024-11-29 14:00'), '29.11.2024 14:00');
+  assert.strictEqual(isoDay('2024-11-29'), '29.11.2024');
+  assert.strictEqual(isoDay(''), '');
+});

@@ -83,8 +83,10 @@ def add_excursions(trades: pd.DataFrame, prices: pd.DataFrame, positions: pd.Ser
     if execution == "steps":
         entry_open, exit_open = (entry.dt.hour == 0).to_numpy(), (leave.dt.hour < 12).to_numpy()
     closed = leave.notna().to_numpy()
-    first = prices.index.get_indexer(entry.dt.normalize()) + ~entry_open
-    last = np.where(closed, prices.index.get_indexer(leave.dt.normalize()) - exit_open, len(prices) - 1)
+    if execution == "steps":
+        entry, leave = entry.dt.normalize(), leave.dt.normalize()
+    first = prices.index.get_indexer(entry) + ~entry_open
+    last = np.where(closed, prices.index.get_indexer(leave) - exit_open, len(prices) - 1)
     low, high = (prices[key].where(prices[key] > 0).to_numpy(dtype=float) for key in ("low", "high"))
     price = trades["giris_fiyati"].to_numpy(dtype=float)
     end = np.where(closed, trades["cikis_fiyati"].to_numpy(dtype=float), price)
