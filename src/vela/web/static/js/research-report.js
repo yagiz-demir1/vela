@@ -125,7 +125,7 @@ export function metricsSection(candidate, benchmarkName = 'Al-tut') {
   const details = result.details;
   const extra = [
     ['İşlem sayısı', String(result.metrics.trades), final ? String(final.metrics.trades) : null],
-    ['Kazanan işlem oranı', percent(details?.win_rate), final ? percent(final.details?.win_rate) : null],
+    ['Kazanan işlem oranı', percent(details?.win_rate ?? result.metrics.hit_rate), final ? percent(final.details?.win_rate) : null],
     ['Ortalama pozisyon süresi (gün)', decimal(details?.avg_hold_days), final ? decimal(final.details?.avg_hold_days) : null],
     ['Piyasada kalma', percent(details?.exposure), final ? percent(final.details?.exposure) : null],
   ];

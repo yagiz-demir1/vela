@@ -416,7 +416,7 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
         bench = equity_metrics(benchmark, risk_free)
         if deposit:  # risksiz getirinin kendi faizine göre Sharpe'ı 0 (ham hâli neredeyse sıfır oynaklıkla 15–20 çıkar)
             bench["sharpe"] = 0.0
-        bench["sortino"] = sortino(benchmark, risk_free)
+        bench["sortino"] = None if deposit else sortino(benchmark, risk_free)  # mevduatın kendine göre fazla getirisi yok
         # G-1100: vergi ve fon gideri sonrası getiri ana sonucun yanına yazılır (kapalıysa None).
         at_open = not by_steps and options.get("execution") == "next_open"
         if by_steps:  # her adım ayrı: aynı gün alınıp satılan pozisyonun kazancı o gün gerçekleşir; ilk kapanıştan başlar
@@ -439,7 +439,7 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
                 trades = add_excursions(trade_list(prices, positions, execution), prices, positions, execution)
             paid = np.broadcast_to(np.asarray(cost_table, dtype=float) / 10000, (len(filled), 1)).copy()
             if not by_steps and execution == "next_open":
-                paid[-1] = 0.0  # son günün sinyali henüz işlem görmedi
+                paid[:-1], paid[-1] = paid[1:].copy(), 0.0  # işlem ertesi gün, o günün maliyetiyle; son sinyal henüz işlem görmedi
             trades["net_getiri"] = net_trade_returns(filled.to_frame("close"), trade_positions.to_frame("close"),
                                                      paid, options["borrow_bps"])
         metrics["profit_factor"] = profit_factor(trades["net_getiri"])

@@ -35,6 +35,7 @@
     "Eksik veri": "Fehlende Daten",
     "Veri 1987'den başlar; Ekim 1993'e kadar sadece kapanış fiyatı var.": "Die Daten beginnen 1987; bis Oktober 1993 gibt es nur Schlusskurse.",
     "Veri 1985'ten başlar; 2000'e kadar açılış fiyatı güvenilir değil.": "Die Daten beginnen 1985; Eröffnungskurse sind bis 2000 nicht verlässlich.",
+    "İşlemlerin getirisi ve kâr faktörü varlığın kendi para biriminde; kur değişimi sadece toplam sonuçta.": "Trade-Renditen und Profitfaktor sind in der eigenen Währung des Werts; die Wechselkursänderung steckt nur im Gesamtergebnis.",
     "Kâr faktörü": "Profitfaktor",
     "zararlı işlem yok": "keine Verlusttrades",
     "En kötü": "Schlechtester",

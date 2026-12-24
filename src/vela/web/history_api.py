@@ -35,7 +35,7 @@ ORIGIN_PATTERN = r"^(\d{1,18}|atolye-\d{1,18}|arama-\d{1,18}\.\d{1,18})$"
 WORKSHOP_KINDS = ("atolye", "parametre")  # G-1190: araştırma tablolarından okunan satırlar
 # real_total_return (G-122): enflasyondan arındırılmış getiri; hesaplanamadıysa kayıtta None.
 METRIC_KEYS = ("total_return", "sharpe", "max_drawdown", "trades", "real_total_return")
-EXTRA_KEYS = ("sortino", "profit_factor")  # G-1420: sadece hesaplayan testin kaydına yazılır
+EXTRA_KEYS = ("sortino", "profit_factor", "hit_rate")  # G-1420: sadece hesaplayan testin kaydına yazılır
 BENCHMARK_KEYS = ("total_return", "sharpe", "max_drawdown", "real_total_return")
 
 

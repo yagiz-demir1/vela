@@ -35,6 +35,7 @@
     "Eksik veri": "Missing data",
     "Veri 1987'den başlar; Ekim 1993'e kadar sadece kapanış fiyatı var.": "Data starts in 1987; until October 1993 only closing prices exist.",
     "Veri 1985'ten başlar; 2000'e kadar açılış fiyatı güvenilir değil.": "Data starts in 1985; opening prices are not reliable until 2000.",
+    "İşlemlerin getirisi ve kâr faktörü varlığın kendi para biriminde; kur değişimi sadece toplam sonuçta.": "Trade returns and the profit factor are in the asset's own currency; the exchange rate change is only in the overall result.",
     "Kâr faktörü": "Profit factor",
     "zararlı işlem yok": "no losing trades",
     "En kötü": "Worst",

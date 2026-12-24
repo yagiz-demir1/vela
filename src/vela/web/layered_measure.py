@@ -77,6 +77,8 @@ def layer_notes(accounts: dict[str, Account], report: dict, assumptions: Assumpt
         notes += _option_notes(accounts, report)
     if FUTURES in kinds:
         notes += _futures_notes(accounts)
+    if any(account.fx is not None for account in accounts.values()):  # G-1420
+        notes.append("İşlemlerin getirisi ve kâr faktörü varlığın kendi para biriminde; kur değişimi sadece toplam sonuçta.")
     for row in report["ruined"][:3]:
         notes.append(f"Sermaye bitti: {row['symbol']}, {row['date']}. O günden sonra hesap 0'da kaldı.")
     return notes

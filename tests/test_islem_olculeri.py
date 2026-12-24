@@ -191,3 +191,49 @@ def test_workshop_candidate_has_the_measures():
     result = evaluate_candidate(frames, positions, 10.0)
     assert result["metrics"]["profit_factor"] > 0
     assert np.isfinite([result["metrics"]["sortino"], result["benchmark"]["sortino"]]).all()
+
+
+def long_frame(ticker, start, end):
+    """400 gün; hacmi günden güne çok değişen hisse (kayma maliyeti her gün farklı) ve değer kaybeden euro."""
+    days = pd.bdate_range("2018-01-01", periods=400)
+    rng = np.random.default_rng(5)
+    close = np.linspace(1.2, 0.9, 400) if ticker == "EURUSD=X" else 100 * np.exp(np.cumsum(rng.normal(0, 0.02, 400)))
+    return pd.DataFrame({"open": close * 1.001, "high": close * 1.01, "low": close * 0.99, "close": close,
+                         "volume": 10 ** rng.uniform(1, 6, 400)}, index=days)
+
+
+@pytest.fixture
+def long_post(tmp_path, monkeypatch):
+    monkeypatch.setenv("VELA_HOLDOUT_START", "2030-01-01")
+    app = create_app(source=long_frame, store_root=tmp_path / "depo", results_db=tmp_path / "s.sqlite")
+    client = TestClient(app, base_url="http://127.0.0.1:8000")
+
+    def run(answer, **fields):
+        code = f"@strateji('t')\ndef s(f, g, p):\n    d = pd.Series(range(len(f.close)), index=f.close.index)\n    return {answer}\n"
+        result = client.post("/api/strategy/test", headers={"Origin": "http://127.0.0.1:8000"}, json={"code": code, **fields})
+        assert result.status_code == 200, result.text
+        return result.json(), client
+    return run
+
+
+@pytest.mark.parametrize("execution", ["close", "next_open"])
+def test_daily_cost_is_the_one_of_the_day_the_trade_fills(long_post, execution):
+    body, _ = long_post("d % 7 == 1, d % 7 == 4", symbol="AAPL", assumptions={"costs": "liquidity", "execution": execution})
+    product = np.prod([1 + row["net_getiri"] for row in body["trades"]])
+    assert product == pytest.approx(1 + body["metrics"]["total_return"], rel=2e-3)
+
+
+def test_deposit_benchmark_has_no_sortino(long_post, tmp_path, monkeypatch):
+    monkeypatch.setenv("VELA_FAIZ_DIR", str(tmp_path))
+    (tmp_path / "EUR.csv").write_text("date,annual_pct\n2014-06-11,-0.40\n", encoding="utf-8")
+    body, _ = long_post("d % 7 == 1, d % 7 == 4", symbol="SAP.DE", benchmark="cash")  # euro faizi o yıllarda eksiydi: her gün kayıp
+    assert body["benchmark_label"].startswith("Mevduat") and body["benchmark"]["total_return"] < 0
+    assert body["benchmark"]["sortino"] is None and body["benchmark"]["sharpe"] == 0
+
+
+def test_layered_trades_in_another_currency_say_they_are_local(long_post):
+    text = "kâr faktörü varlığın kendi para biriminde"
+    abroad, client = long_post("vadeli(1.0 * (d % 7 < 4))", symbol="SAP.DE", assumptions={"currency": "USD"})
+    assert any(text in note for note in abroad["notes"])
+    assert not any(text in note for note in long_post("vadeli(1.0 * (d % 7 < 4))", symbol="SAP.DE")[0]["notes"])
+    assert client.get(f"/api/history/{abroad['history_id']}").json()["metrics"]["hit_rate"] == abroad["metrics"]["hit_rate"]
