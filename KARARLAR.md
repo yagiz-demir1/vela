@@ -370,4 +370,6 @@ En kötü / en iyi nokta gün içi en düşük ve en yüksekle, sadece pozisyonu
 - **Eksik ya da kopya açılış:** boşluk görülemez; stop seviye ile kapanışın kötüsünden dolar. Ölçüm (102 sembol, %5 stop, 15.217 çıkış): gerçek dolum seviyeden ortalama 0,24 puan kötü, bu kural 0,81 puan kötü. Yani böyle günlerde kayıp yarım puan fazla görünür; notta yazar. Seçilmeyen yol: hep seviyeden (0,24 puan iyimser).
 - **Takip eden stop:** dünkü zirveden izlenir. Bugünkü yeni zirve yalnız kapanış stopun altında kaldıysa sayılır (o zaman sıra kesindir).
 - **Yeniden giriş:** emirle çıkılınca giriş koşulu yeniden oluşana kadar beklenir; yoksa stop aynı gün geri alınır ve anlamsızlaşırdı.
+- **Kilitli kapanış ve durdurma:** azami düşüş sınırı aşıldığında kapanış tavan/taban kilitliyse satış ilk kilitsiz kapanışa kalır. Ertelenen çıkış yapıldığı adımda aynı fiyattan geri alınmaz.
+- **Kilitli kapanış ve durdurma:** azami düşüş sınırı aşıldığında kapanış tavan/taban kilitliyse satış ilk kilitsiz kapanışa kalır. Ertelenen çıkış yapıldığı adımda aynı fiyattan geri alınmaz.
 - **Eski davranış kalır:** Risk penceresinde zarar kes, seçilmedikçe eskisi gibi günlük kapanışta denetlenir; kayıtlı sonuçlar değişmez.

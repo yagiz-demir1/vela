@@ -111,7 +111,7 @@ def _net_gains(prices: np.ndarray, held: np.ndarray, days: pd.DatetimeIndex, cos
     return gains
 
 
-def _trade_gains(closes: pd.DataFrame, weights: pd.DataFrame, cost_rate, cash: pd.Series | None, borrow_bps: float,
+def _trade_gains(closes: pd.DataFrame, weights: pd.DataFrame, cost_rate, cash, borrow_bps: float,
                  short_interest: Collection[str]) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Her işlemin ilk günü, bitişi ve log kazancı. Günler, sonuna boş gün eklenmiş varlıklar art arda dizilince sıra numarasıdır."""
     days, assets = weights.shape
