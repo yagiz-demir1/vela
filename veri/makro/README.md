@@ -14,7 +14,7 @@ böylece testler geleceğe bakmaz. Reel getiri (enflasyondan arındırılmış s
 
 | Seri | Para birimi | Kaynak | Kod |
 |---|---|---|---|
-| `cpi_us` ABD TÜFE | USD | FRED | `CPIAUCSL` |
+| `cpi_us` ABD TÜFE | USD | BLS | `CUSR0000SA0` |
 | `tufe_tr` Türkiye TÜFE | TRY | OECD (COICOP 2018 akışı) | `TUR.M.N.CPI.IX._T.N._Z` |
 | `cpi_de` Almanya TÜFE | EUR | OECD | `DEU.M.N.CPI.IX._T.N._Z` |
 | `cpi_uk` Birleşik Krallık TÜFE | GBP | OECD | `GBR.M.N.CPI.IX._T.N._Z` |
@@ -35,7 +35,8 @@ G-352 (11.12.2026) makro seriler, hepsi OECD; ülke kodu TUR / USA / DEU / GBR (
 - İlk dosyalar 11.12.2026'da Yağız'ın bilgisayarından aynı adreslerle indirildi (bulut ortamı OECD'ye çıkamıyor);
   sonraki güncellemeleri `makro-veri.yml` yapar.
 
-- FRED: `https://fred.stlouisfed.org/graph/fredgraph.csv?id=<kod>`.
+- BLS: `https://api.bls.gov/publicAPI/v1/timeseries/data/` (POST; istek başına 10 yıl, günde 25 istek). Son 10 yıl istenir, daha eskisi
+  dosyada kalır. BLS.gov cannot vouch for the data or analyses derived from these data after the data have been retrieved from BLS.gov.
 - OECD: `https://sdmx.oecd.org/public/rest/data/OECD.SDD.TPS,<veri akışı>,1.0/<anahtar>?format=csvfile`; katalogda
   kod `<kurum>,<veri akışı>,<sürüm>/<anahtar>` yazılırsa o kurum ve sürüm kullanılır.
 - Bütün adresler 06.12.2026'da GitHub makinesinden denendi; hepsi 2026-10 dönemine kadar veri veriyordu.
