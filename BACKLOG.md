@@ -210,6 +210,14 @@ Gemini'ye verilecek işler bu başlığın altına `GOREV_SABLONU.md` biçiminde
 
 **Örnek girdi → çıktı:** `### Language` altında: "Open Settings → Language (in the default Turkish interface: Ayarlar → Dil) and choose Türkçe, English or Deutsch. The choice is saved in this browser and the page reloads. Turkish is the default." gibi 3–6 satır; `### Backtest` başlığından önce, `### Interface (web)` bölümünden sonra yer alır.
 
+## [x] G-1435…G-1440 · Göstergeleri özelleştir ve çoğalt (Yağız 24.12)
+
+**Hedef:** Bilinen göstergeler yönünü renkle gösterir (Tillson yükselirken yeşil, düşerken kırmızı), her çizginin görünümü ayarlanır, 20 yeni gösterge eklenir.
+
+**Bitme şartı (test):** `tests/js/indicator-style.test.mjs`, `tests/test_ek_gostergeler_4.py`, `tests/tarayici/test_gostergeler.py`, `tests/test_web_api.py` (fiyat kaynağı), `tests/test_no_lookahead.py`.
+
+**Kapsam dışı:** Strateji kodunda ve kural kurucuda fiyat kaynağı seçimi, kendi göstergelerinde başka zaman dilimi.
+
 ## [x] G-1400…G-1407 · Strateji atölyesindeki 8 hata (Yağız 24.12)
 
 **Hedef:** Atölyenin testleri, raporun sembol tablosu ve hata metinleri her para biriminde, her strateji türünde ve her dilde aynı kurala uyar.

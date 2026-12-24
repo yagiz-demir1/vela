@@ -1,0 +1,108 @@
+// G-1435…G-1438: gösterge görünümünün sayfasız hesapları.
+import test from 'node:test';
+import assert from 'node:assert';
+import {
+  UP_COLOR, DOWN_COLOR, bandFill, cleanExtras, coloredPoints, colorModes, compactLook, fillPair, levelsOf, levelsText,
+  lineLook, parseLevels, readPreset, rowColors, usesOwnColor, withAlpha, writePreset,
+} from '../../src/vela/web/static/js/indicator-style.js';
+
+const T3 = { name: 't3', outputs: ['t3'], display: 'fiyat', price_source: false };
+const MACD = { name: 'macd', outputs: ['macd', 'signal', 'hist'], display: 'panel', levels: [], price_source: true };
+const rowsOf = (key, values) => values.map((value, i) => (value === null ? { time: i } : { time: i, [key]: value }));
+const look = (mode, more = {}) => ({ mode, color: '#111111', up: '#00ff00', down: '#ff0000', lineStyle: '0', ...more });
+const [G, R, C] = ['#00ff00', '#ff0000', '#111111'];
+
+test('Tillson fabrika görünümü yöne göre renklidir, SMA tek renk', () => {
+  const t3 = lineLook(T3, null, 't3', 0);
+  assert.equal(t3.mode, 'yon');
+  assert.deepEqual([t3.up, t3.down, t3.lineWidth], [UP_COLOR, DOWN_COLOR, 2]);
+  assert.equal(lineLook({ name: 'sma', outputs: ['sma'], display: 'fiyat' }, null, 'sma', 0).mode, '');
+  assert.equal(lineLook(T3, { t3: { mode: '' } }, 't3', 0).mode, ''); // kapatılabilir
+  assert.equal(lineLook(T3, { t3: { mode: 'uydurma', up: 'x' } }, 't3', 0).mode, 'yon'); // bozuk kayıt
+});
+
+test('yön rengi: yükselirken yeşil, düşerken kırmızı, eşitken önceki; boş mumda renk yok', () => {
+  assert.deepEqual(rowColors(rowsOf('t3', [null, 1, 2, 2, 1, 3]), 't3', look('yon')), [undefined, C, G, G, R, G]);
+});
+
+test('fiyata ve öteki çizgiye göre renk', () => {
+  assert.deepEqual(rowColors(rowsOf('s', [10, 10, 10]), 's', look('fiyat'), [11, 9, 10]), [G, R, R]);
+  assert.deepEqual(rowColors([{ a: 1, b: 2 }, { a: 3, b: 2 }], 'a', look('cikti:b')), [G, R]);
+});
+
+test('histogram dört renk: güçlenirken koyu, zayıflarken soluk', () => {
+  assert.deepEqual(rowColors(rowsOf('h', [1, 2, 1, -1, -2, -1]), 'h', look('isaret')),
+    [G, G, withAlpha(G, 0.45), R, R, withAlpha(R, 0.45)]);
+});
+
+test('seviyeye göre renk: üst seviyenin üstü kırmızı, altı yeşil; tek seviyede üstü yeşil', () => {
+  assert.deepEqual(rowColors(rowsOf('r', [80, 50, 20]), 'r', look('seviye'), [], [30, 70]), [R, C, G]);
+  assert.deepEqual(rowColors(rowsOf('r', [2, 0.5]), 'r', look('seviye'), [], [1]), [G, C]);
+  assert.deepEqual(rowColors(rowsOf('r', [2]), 'r', look('seviye'), [], []), [C]);
+});
+
+test('çizgi parçası gittiği yönün rengini alır; stop dönüşünde bağlantı saydamdır', () => {
+  const colors = (...args) => coloredPoints(...args).map((point) => point.color);
+  const rows = rowsOf('t3', [1, 2, 1]);
+  assert.deepEqual(colors(rows, 't3', look('yon')), [G, R, R]);
+  assert.deepEqual(colors(rows, 't3', look('yon'), [], [], true), [C, G, R]); // daire, histogram, basamak
+  assert.deepEqual(colors(rowsOf('s', [10, 10, 12, 12]), 's', look('fiyat'), [11, 11, 9, 9]), [G, withAlpha(R, 0), R, R]);
+  assert.deepEqual(coloredPoints(rowsOf('a', [null, 5]), 'a', look('')), [{ time: 1, value: 5 }]);
+});
+
+test('compactLook sadece değişen ayarları saklar', () => {
+  assert.deepEqual(compactLook(T3, lineLook(T3, null, 't3', 0), 't3', 0), { color: '#2962ff', lineWidth: 2 });
+  assert.deepEqual(compactLook(T3, { ...lineLook(T3, null, 't3', 0), hidden: true, mode: '' }, 't3', 0),
+    { color: '#2962ff', lineWidth: 2, mode: '', hidden: true });
+  assert.equal('lineWidth' in compactLook(MACD, lineLook(MACD, null, 'hist', 2), 'hist', 2), false);
+});
+
+test('renk kuralları çizgiye uygun', () => {
+  const codes = (def, output) => colorModes(def, output).map(([code]) => code);
+  assert.deepEqual(codes(T3, 't3'), ['', 'yon', 'fiyat']);
+  assert.deepEqual(codes(MACD, 'macd'), ['', 'yon', 'seviye', 'cikti:signal']);
+  assert.deepEqual(codes(MACD, 'hist'), ['', 'isaret']);
+  assert.deepEqual([usesOwnColor(''), usesOwnColor('seviye'), usesOwnColor('yon')], [true, true, false]);
+});
+
+test('seviye kutusu', () => {
+  assert.deepEqual(parseLevels('70; 30'), [30, 70]);
+  assert.deepEqual(parseLevels('-1,5 1.5'), [-1.5, 1.5]);
+  assert.deepEqual(parseLevels(''), []);
+  assert.equal(parseLevels('a'), null);
+  assert.equal(parseLevels('1;2;3;4;5;6;7;8;9'), null);
+  assert.equal(levelsText([30, 70]), '30; 70');
+  assert.deepEqual(levelsOf({ levels: [], def: { levels: [30] } }), []);
+  assert.deepEqual(levelsOf({ def: { levels: [30] } }), [30]);
+});
+
+test('kayıttan sadece geçerli ek ayarlar okunur', () => {
+  assert.deepEqual(cleanExtras(MACD, { levels: [1], priceSource: 'hl2', fill: false, source: '1w' }),
+    { levels: [1], priceSource: 'hl2', fill: false, source: '1w' });
+  assert.deepEqual(cleanExtras(T3, { levels: ['x'], priceSource: 'hl2', fill: 1, source: '5m', style: 3 }), {});
+  assert.deepEqual(cleanExtras(T3, null), {});
+});
+
+test('varsayılanım kaydı yazılır, okunur, silinir; bozuk kayıt boş sayılır', () => {
+  const box = new Map();
+  const storage = { getItem: (key) => box.get(key) ?? null, setItem: (key, value) => box.set(key, value) };
+  writePreset('sma', { params: { window: 50 } }, storage);
+  assert.deepEqual(readPreset('sma', storage), { params: { window: 50 } });
+  writePreset('sma', null, storage);
+  assert.equal(readPreset('sma', storage), null);
+  storage.setItem('vela.gostergeVarsayilan', '[broken');
+  assert.equal(readPreset('sma', storage), null);
+});
+
+test('bant dolgusu: her mum aralığı bir dörtgen, üst çizgi alta inince öteki renk', () => {
+  assert.deepEqual(fillPair('ichimoku'), ['senkou_a', 'senkou_b']);
+  assert.equal(fillPair('sma'), null);
+  const fills = [];
+  const context = { beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, fill() { fills.push(this.fillStyle); } };
+  const layer = bandFill({ timeScale: () => ({ timeToCoordinate: (time) => (time > 3 ? null : time * 10) }) },
+    { priceToCoordinate: (price) => -price },
+    [{ time: 1, top: 5, bottom: 3 }, { time: 2, top: 5, bottom: 4 }, { time: 3, top: 2, bottom: 4 }, { time: 4, top: 2, bottom: 4 }],
+    'yesil', 'kirmizi');
+  layer.paneViews()[0].renderer().draw({ useMediaCoordinateSpace: (draw) => draw({ context, mediaSize: { width: 100 } }) });
+  assert.deepEqual(fills, ['yesil', 'kirmizi']);
+});

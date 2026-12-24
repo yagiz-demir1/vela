@@ -40,27 +40,27 @@ def test_add_price_indicator_sma(app):
 
 def test_indicator_persistence_and_max_panels(app):
     app.open()
-    # 3 panel göstergesi ekle
-    indicators = ["rsi", "macd", "atr", "stochastic"]
-    for i in range(3):
+    # 6 panel göstergesi ekle (G-1436: sınır 3'ten 6'ya çıktı)
+    indicators = ["rsi", "macd", "atr", "cci", "mfi", "roc", "stochastic"]
+    for i in range(6):
         app.page.click("#gostergeler")
         app.page.click(f'button[data-gosterge="{indicators[i]}"]')
         app.page.wait_for_timeout(500)
 
-    app.page.wait_for_function("() => document.getElementById('grafik').dataset.bolmeSayisi === '4'")
+    app.page.wait_for_function("() => document.getElementById('grafik').dataset.bolmeSayisi === '7'")
     
-    # 4. panel göstergesini eklemeyi dene, hata mesajı gelmeli
+    # 7. panel göstergesini eklemeyi dene, hata mesajı gelmeli
     app.page.click("#gostergeler")
-    app.page.click(f'button[data-gosterge="{indicators[3]}"]')
-    app.page.wait_for_function("() => document.getElementById('durum').innerText.includes('En fazla 3 panel')")
-    assert app.page.locator("#grafik").get_attribute("data-bolme-sayisi") == "4"
+    app.page.click(f'button[data-gosterge="{indicators[6]}"]')
+    app.page.wait_for_function("() => document.getElementById('durum').innerText.includes('En fazla 6 panel')")
+    assert app.page.locator("#grafik").get_attribute("data-bolme-sayisi") == "7"
 
     # Sayfayı yenile, göstergeler durmalı
     app.page.reload()
     app.wait_until_ready()
     app.page.wait_for_function("() => document.getElementById('gosterge-listesi').innerText.includes('(14)')")
     assert "(14)" in app.page.inner_text("#gosterge-listesi")
-    assert app.page.locator("#grafik").get_attribute("data-bolme-sayisi") == "4"
+    assert app.page.locator("#grafik").get_attribute("data-bolme-sayisi") == "7"
     assert app.problems == []
 
 
@@ -204,6 +204,7 @@ def test_menu_starts_with_custom_button_and_search_filters(app):
     assert menu_names(app) == ["supertrend"]
     app.page.fill("#gosterge-ara", "hacim")  # grup adı da aranır
     assert set(menu_names(app)) == {"obv", "mfi", "cmf", "vwma", "vwap", "ad", "chaikin_osc", "force",
+                                    "goreli_hacim", "eom", "pvt", "klinger",  # G-1440
                                     "ekosistem", "puan_sistemi"}  # G-200, G-230; G-601/G-603: puanların hacim parçası
     app.page.fill("#gosterge-ara", "ortalama")
     filtered = menu_names(app)
@@ -292,7 +293,7 @@ def test_second_indicator_pack_is_in_the_menu_and_draws(app):
     for name in SECOND_PACK:
         assert name in names
     app.page.fill("#gosterge-ara", "destek")
-    assert menu_names(app) == ["pivot"]
+    assert menu_names(app) == ["pivot", "fraktal"]  # fraktal: G-1440
     app.page.fill("#gosterge-ara", "")
     app.page.click('button[data-gosterge="pivot"]')
     app.page.wait_for_function("() => document.getElementById('gosterge-listesi').innerText.includes('Pivot')")
@@ -387,3 +388,116 @@ def test_macro_series_open_as_sub_panel(app):
         assert app.problems == []
     finally:
         series.unlink(missing_ok=True)
+
+
+# --- 24.12 (Yağız): yöne göre renk, ek ayarlar ve dördüncü paket (G-1435…G-1440) --------------------------
+
+
+def pick(app, name):
+    app.page.click("#gostergeler")
+    app.page.click(f'button[data-gosterge="{name}"]')
+    app.page.wait_for_selector(f'button[data-ayar="{name}"]')
+
+
+def saved_indicators(app):
+    return app.page.evaluate("() => JSON.parse(localStorage.getItem('vela.gostergeler'))")
+
+
+def test_tillson_is_green_when_rising_and_red_when_falling(app):
+    app.open()
+    pick(app, "t3")
+    app.page.wait_for_function("() => /\\d/.test(document.querySelector('#gosterge-listesi .degerler').innerText)")
+    assert value_color(app) in ("rgb(31, 174, 99)", "rgb(242, 54, 69)")
+    app.page.click('button[data-ayar="t3"]')
+    assert app.page.input_value(f'{DIALOG} select[data-kural="t3"]') == "yon"
+    app.page.fill(f'{DIALOG} input[data-yukari="t3"]', "#0000ff")
+    app.page.fill(f'{DIALOG} input[data-asagi="t3"]', "#0000ff")
+    app.page.click("#gosterge-ayar-tamam")
+    app.page.wait_for_selector(DIALOG, state="hidden")
+    app.page.wait_for_function("() => getComputedStyle(document.querySelector('#gosterge-listesi .degerler span'))"
+                               ".color === 'rgb(0, 0, 255)'")
+    app.page.click('button[data-ayar="t3"]')
+    app.page.select_option(f'{DIALOG} select[data-kural="t3"]', "")  # özellik kapanınca çizginin kendi rengi
+    app.page.click("#gosterge-ayar-tamam")
+    app.page.wait_for_function("() => getComputedStyle(document.querySelector('#gosterge-listesi .degerler span'))"
+                               ".color === 'rgb(41, 98, 255)'")
+    assert app.problems == []
+
+
+def test_indicator_can_be_hidden_without_removing_it(app):
+    app.open()
+    pick(app, "rsi")
+    app.page.wait_for_function("() => document.getElementById('grafik').dataset.bolmeSayisi === '2'")
+    app.page.click('button[data-goster="rsi"]')
+    app.page.wait_for_function("() => document.getElementById('grafik').dataset.bolmeSayisi === '1'")
+    app.page.reload()
+    app.wait_until_ready()
+    assert saved_indicators(app)[0]["hidden"] is True
+    app.page.click('button[data-goster="rsi"]')
+    app.page.wait_for_function("() => document.getElementById('grafik').dataset.bolmeSayisi === '2'")
+    assert app.problems == []
+
+
+def test_levels_price_source_and_single_lines_are_saved(app):
+    app.open()
+    pick(app, "macd")
+    app.page.click('button[data-ayar="macd"]')
+    app.page.uncheck(f'{DIALOG} input[data-gorunur="signal"]')
+    app.page.select_option(f'{DIALOG} select[data-cizgi="macd"]', "2")
+    app.page.fill("#gosterge-ayar-seviyeler", "x")
+    app.page.click("#gosterge-ayar-tamam")
+    app.page.wait_for_function("() => document.getElementById('gosterge-ayar-hata').innerText.includes('sayı olmalı')")
+    app.page.fill("#gosterge-ayar-seviyeler", "-1,5; 1,5")
+    with app.page.expect_response(lambda r: "/api/indicator?" in r.url and "price_source=hlc3" in r.url) as answer:
+        app.page.select_option("#gosterge-ayar-fiyat", "hlc3")
+        app.page.click("#gosterge-ayar-tamam")
+    assert answer.value.ok
+    app.page.wait_for_function("() => document.querySelectorAll('#gosterge-listesi .degerler span').length === 2")
+    saved = saved_indicators(app)[0]
+    assert saved["levels"] == [-1.5, 1.5] and saved["priceSource"] == "hlc3"
+    assert saved["style"]["signal"]["hidden"] is True and saved["style"]["macd"]["lineStyle"] == "2"
+    app.page.reload()
+    app.wait_until_ready()
+    app.page.click('button[data-ayar="macd"]')
+    assert app.page.input_value("#gosterge-ayar-seviyeler") == "-1.5; 1.5"
+    assert app.page.input_value("#gosterge-ayar-fiyat") == "hlc3"
+    assert app.problems == []
+
+
+def test_own_default_is_used_for_the_next_added_indicator(app):
+    app.open()
+    add_sma(app)
+    app.page.click('button[data-ayar="sma"]')
+    app.page.fill(f'{DIALOG} input[data-param="window"]', "55")
+    app.page.check("#gosterge-ayar-kaydet")
+    app.page.click("#gosterge-ayar-tamam")
+    legend_has(app, "(55)")
+    app.page.click('button[data-kaldir="sma"]')
+    app.page.wait_for_selector('button[data-ayar="sma"]', state="detached")
+    add_sma(app)
+    legend_has(app, "(55)")
+    app.page.click('button[data-ayar="sma"]')  # işaret kalkınca fabrika ayarı
+    app.page.uncheck("#gosterge-ayar-kaydet")
+    app.page.click("#gosterge-ayar-tamam")
+    app.page.wait_for_selector(DIALOG, state="hidden")
+    app.page.click('button[data-kaldir="sma"]')
+    app.page.wait_for_selector('button[data-ayar="sma"]', state="detached")
+    add_sma(app)
+    legend_has(app, "(20)")
+    assert app.problems == []
+
+
+def test_fourth_indicator_pack_is_in_the_menu_and_draws(app):
+    app.open()
+    app.page.click("#gostergeler")
+    app.page.wait_for_selector("#gosterge-menusu", state="visible")
+    assert {"smma", "alligator", "zarf", "ema_serit", "atr_stop", "fraktal", "stc", "tsi", "kst", "cmo", "wavetrend",
+            "verimlilik", "goreli_hacim", "eom", "pvt", "klinger", "atr_yuzde", "yang_zhang", "mass",
+            "dusus"} <= set(menu_names(app))
+    app.page.keyboard.press("Escape")
+    for name in ("ema_serit", "atr_stop", "ichimoku", "bollinger", "psar", "wavetrend"):
+        pick(app, name)
+    app.page.wait_for_function(
+        "() => [...document.querySelectorAll('#gosterge-listesi .degerler')].length === 6"
+        " && [...document.querySelectorAll('#gosterge-listesi .degerler')].every((el) => /\\d/.test(el.innerText))")
+    assert app.problems == []

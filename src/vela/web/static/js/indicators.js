@@ -28,6 +28,7 @@ export function paneLayout(selected) {
   let panelCount = 0;
   if (Array.isArray(selected)) {
     for (const ind of selected) {
+      if (ind.hidden) continue; // G-1436: gizlenen gösterge bölme kaplamaz
       if (ind.def?.display === 'panel') {
         panelCount++;
         layout.set(ind.id, panelCount);
@@ -79,12 +80,16 @@ const PARAM_LABELS = {
   pivot: 'Tepe/dip doğrulama mumu', lag: 'Gecikme (mum)', // G-602
   slowing: 'Yavaşlatma', smooth: 'İlk düzeltme', double: 'İkinci düzeltme', // G-603
   first: 'İlk düzeltme', second: 'İkinci düzeltme',
+  jaw: 'Çene uzunluğu', teeth: 'Diş uzunluğu', lips: 'Dudak uzunluğu', // G-1440
+  n1: '1. ortalama', n2: '2. ortalama', n3: '3. ortalama', n4: '4. ortalama', n5: '5. ortalama',
 };
 // Aynı anahtar göstergeye göre farklı anlam taşıyabilir (Stokastik'te k bir uzunluktur).
 const PARAM_LABELS_BY_INDICATOR = {
   stochastic: { k: 'K uzunluğu' },
   squeeze: { k: 'Bollinger çarpanı', mult: 'Keltner çarpanı' },
   coppock: { long: 'Uzun ROC', short: 'Kısa ROC', window: 'WMA uzunluğu' }, // 11.12 (G-230)
+  wavetrend: { window: 'Kanal uzunluğu', long: 'Ortalama uzunluğu' }, // G-1440
+  dusus: { window: 'Uzunluk (0 bütün geçmiş)' },
   crsi: { window: 'RSI uzunluğu', streak: 'Seri RSI uzunluğu', rank: 'Sıra penceresi' },
   // 11.12 (G-231): endeks sayı koduyla seçilir
   goreli_guc: { endeks: 'Endeks (0 kendi piyasası, 1 BIST 100, 2 S&P 500, 3 NASDAQ-100, 4 DAX, 5 FTSE 100, 6 Nikkei 225)',
@@ -188,6 +193,18 @@ const OUTPUT_LABELS_BY_INDICATOR = {
   pmo: { pmo: 'PMO', sinyal: 'Sinyal' },
   puan_sistemi: { puan: 'Puan', osilator: 'Osilatörler', ortalama: 'Ortalamalar', ichimoku: 'Ichimoku',
     hacim: 'Hacim', mum: 'Mum formasyonları' },
+  // G-1440: dördüncü paket
+  alligator: { cene: 'Çene', dis: 'Diş', dudak: 'Dudak' },
+  ema_serit: { e1: '1. ortalama', e2: '2. ortalama', e3: '3. ortalama', e4: '4. ortalama', e5: '5. ortalama' },
+  atr_stop: { atr_stop: 'Stop' },
+  fraktal: { ust: 'Son tepe', alt: 'Son dip' },
+  verimlilik: { verimlilik: 'Verimlilik' },
+  goreli_hacim: { goreli_hacim: 'Göreli hacim' },
+  klinger: { klinger: 'Klinger' },
+  atr_yuzde: { atr_yuzde: 'ATR %' },
+  yang_zhang: { yang_zhang: 'Oynaklık %' },
+  mass: { mass: 'Mass' },
+  dusus: { dusus: 'Düşüş %' },
 };
 
 /** Çıktının pencerede görünen adı: bilinenler Türkçe, diğerleri büyük harfle (ör. `sma` → "SMA"). */
@@ -196,7 +213,7 @@ export function outputLabel(output, indicatorName = '') {
 }
 
 /** 11.12 (G-200): dönem içinde sabit kalan göstergeler basamaklı çizilir. */
-export const STEP_INDICATORS = new Set(['pivot']);
+export const STEP_INDICATORS = new Set(['pivot', 'fraktal']);
 
 /** Sadece grafikte kullanılan göstergeler. Kural kurucuda listelenmez. */
 export const CHART_ONLY_INDICATORS = new Set([
