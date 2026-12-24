@@ -7491,6 +7491,14 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Kapsam dışı:** Finansallar karşılaştırma kutusunun rengi (G-1360…G-1364), hazır kodların açıklamaları (G-1359), takvim verisi, sonuç geçmişi tablosunun genişliği.
 
+## [x] G-1430: Strateji karması grafik ekranından Strateji atölyesine
+
+**Hedef:** Grafik ekranı sadeleşsin; karma testi atölyede aynı işlevle dursun (Yağız, 24.12).
+
+**Bitme şartı (test):** `tests/tarayici/test_portfoy_testi.py`: grafik altında sekme yok, atölyede "Strateji karması" sayfası var; maliyet, varsayım ve risk sayfadan seçilir.
+
+**Kapsam dışı:** Karma testinin hesabı (`portfolio_api.py`).
+
 ## [x] G-1410…G-1412: Gün içinde gerçekleşen stop, kâr al ve limit emir (Yağız 24.12)
 
 **Hedef:** Zarar kes, kâr al, takip eden stop ve limitli giriş gün içindeki fiyatla ölçülür; strateji kodunda `emir(...)` ile ve Risk penceresinde.

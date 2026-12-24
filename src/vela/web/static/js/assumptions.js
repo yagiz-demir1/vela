@@ -103,7 +103,7 @@ function renderButton() {
   if (current.fund_cost_pct > 0) parts.push('fon gideri');
   $('varsayimlar').textContent = `⚙ ${parts.join(' · ')}`; // kısa: araç çubuğu dar; tam ad düğmenin ipucunda
   // Piyasaya göre maliyette bps kutuları kullanılmaz: kapalı görünür (sabit maliyet seçilince açılır).
-  for (const id of ['strateji-maliyet', 'arastirma-maliyet']) {
+  for (const id of ['strateji-maliyet', 'arastirma-maliyet', 'karma-maliyet']) {
     const input = document.getElementById(id);
     if (!input) continue;
     input.disabled = current.costs !== 'fixed';

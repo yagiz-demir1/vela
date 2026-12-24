@@ -19,6 +19,7 @@ const PAGES = {
   arastirma: { section: 'arastirma', button: 'sayfa-arastirma', group: 'atolye' },
   parametre: { section: 'parametre', button: 'sayfa-parametre', group: 'atolye' }, // G-830: parametre arama
   capraz: { section: 'capraz', button: 'sayfa-capraz', group: 'atolye' }, // G-540: çapraz test (fikirlerin sağında)
+  karma: { section: 'karma', button: 'sayfa-karma', group: 'atolye' }, // G-1430: strateji karması (grafikten taşındı)
   tarayici: { section: 'tarayici', button: 'sayfa-tarayici', group: 'tarama' },
   faktor: { section: 'faktor', button: 'sayfa-faktor', group: 'tarama' }, // faktör testleri (Tarayıcı'nın sağında)
   gecmis: { section: 'gecmis', button: 'sayfa-gecmis', group: 'atolye' }, // G-117: sonuç geçmişi

@@ -95,6 +95,8 @@ function renderButton() {
   button.textContent = label ? '🛡 Risk ✓' : '🛡 Risk';
   button.title = label ? `Risk kuralları: ${label}` : 'Risk yönetimi: zarar kes, kâr al, limitli giriş, pozisyon boyutu (işlem başına risk, oynaklık hedefi), azami düşüş sınırı';
   button.classList.toggle('acik', Boolean(label));
+  // Strateji panelinden uzak sayfalar (G-1430: strateji karması) aynı kuralları gösterir.
+  for (const summary of document.querySelectorAll('[data-risk-ozeti]')) summary.textContent = label || 'risk kuralı yok';
 }
 
 function number(id) {
@@ -178,7 +180,9 @@ function fail(text) {
 export function setupRisk() {
   try { current = clean(JSON.parse(localStorage.getItem(KEY))); } catch { current = {}; }
   renderButton();
-  $('risk-ayarlari').addEventListener('click', () => { fillForm(); $('risk-penceresi').showModal(); });
+  for (const button of [$('risk-ayarlari'), ...document.querySelectorAll('[data-risk-ac]')]) {
+    button.addEventListener('click', () => { fillForm(); $('risk-penceresi').showModal(); });
+  }
   $('risk-zarar-turu').addEventListener('change', syncStopField);
   for (const id of ['risk-kar', 'risk-takip', 'risk-limit']) $(id).addEventListener('input', syncStopField);
   $('risk-formu').addEventListener('submit', (event) => { event.preventDefault(); apply(); });
