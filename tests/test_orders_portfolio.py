@@ -79,6 +79,9 @@ def test_drawdown_limit_stops_the_whole_account(client):
     free = mix(client, (STOPPED, "AAPL"), (PLAIN, "MSFT"))["portfolio"]
     limited = mix(client, (STOPPED, "AAPL"), (PLAIN, "MSFT"), risk={"max_drawdown_pct": 5})
     assert limited["risk"]["halted"] and limited["portfolio"]["max_drawdown"] > free["max_drawdown"]
+    # emir sayıları da durdurulan güne kadardır
+    everything = mix(client, (STOPPED, "AAPL"), (PLAIN, "MSFT"))["orders"]
+    assert 0 < limited["orders"]["trades"] < everything["trades"] and limited["orders"]["takes"] < everything["takes"]
     assert limited["risk"]["without"]["total_return"] == pytest.approx(free["total_return"])
 
 

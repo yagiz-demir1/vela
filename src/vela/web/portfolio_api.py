@@ -40,7 +40,7 @@ from vela.strategies.sandbox import check_code, run_strategy_code_many
 from vela.ui.saved_strategies import MAX_CODE
 from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, limited_positions, portfolio_cost,
                                   short_interest_notes)
-from vela.web.order_measure import IN_CODE_AND_WINDOW, NO_ORDERS, order_notes, order_steps, used_orders
+from vela.web.order_measure import IN_CODE_AND_WINDOW, NO_ORDERS, OrderSteps, order_notes, order_steps, used_orders
 from vela.web.portfolio_steps import DayGrid, StepGrid
 from vela.web.portfolio_measure import (lag_for_execution, measured_frame, period_cash, period_inflation,
                                         short_interest_symbols, summary_metrics)
@@ -109,6 +109,82 @@ def sleeve_targets(sleeves: list[Sleeve]) -> tuple[list[dict], pd.DataFrame | No
                         "member": members.member})
     return targets, events
 
+
+def common_period(frames: dict[str, pd.DataFrame], sleeve_positions: list[dict], default_start: pd.Timestamp | None
+                  ) -> tuple[pd.DataFrame, list[str]]:
+    """Ortak dönemin kapanışları (en geç başlayan kolun ilk gününden en erken biten kolun son gününe) ve notları."""
+    closes, notes = align_closes(frames), []
+    starts, ends = [], []
+    for positions in sleeve_positions:
+        has_data = closes[list(positions)].notna().any(axis=1)
+        starts.append(has_data.idxmax())
+        ends.append(max(frames[symbol].index[-1] for symbol in positions))
+    start, end = max(starts), min(ends)
+    if default_start is not None and start < default_start <= end:  # G-1162
+        start = default_start
+        notes.append(DEFAULT_START_NOTE)
+    closes = closes.loc[start:end]
+    if len(closes) < 2:
+        raise HTTPException(400, "Stratejilerin ortak dönemi yok: listelerin verileri aynı yıllarda değil.")
+    if len(set(starts)) > 1 and start == max(starts):
+        notes.append(f"Dönem bütün stratejilerin verisi olan {start.date().isoformat()} tarihinde başladı.")
+    return closes, notes
+
+
+def run_sleeve_orders(sleeve_orders: list[dict], sleeve_positions: list[dict], frames: dict[str, pd.DataFrame],
+                      development: dict[str, pd.DataFrame], start: pd.Timestamp, end: pd.Timestamp,
+                      body: PortfolioTest) -> list[dict[str, OrderSteps]]:
+    """Kol başına sembol → emirlerin dönemdeki sonucu (G-1450); emirsiz kolda boş."""
+    stepped = []
+    for orders, positions in zip(sleeve_orders, sleeve_positions):
+        done = {}
+        for symbol, (order, fresh) in orders.items():
+            close = frames[symbol]["close"].loc[start:end]
+            if len(close):
+                done[symbol] = order_steps(development[symbol].loc[close.index], close, positions[symbol].loc[close.index], symbol,
+                                           order, fresh, "kapanis", body.assumptions, development[symbol], body.risk)
+        stepped.append(done)
+    return stepped
+
+
+def order_report(stepped: list[dict[str, OrderSteps]], sleeve_orders: list[dict], halted: pd.Timestamp | None,
+                 assumptions: Assumptions) -> tuple[dict | None, list[str]]:
+    """Bütün kolların emir sayıları ve notları; `halted`: hesap durdurulduysa sayım o güne kadardır."""
+    ordered = [item if halted is None else item.halted(halted) for done in stepped for item in done.values()]
+    if not ordered:
+        return None, []
+    summary = add_summaries([item.run.summary() for item in ordered])
+    used = set().union(*(used_orders(order) for orders in sleeve_orders for order, _ in orders.values()))
+    mixed = [MIXED_FILLS] if assumptions.execution == "next_open" and not all(stepped) else []
+    return summary, mixed + order_notes(summary, used, symbols=len(ordered), bad_opens=max(item.skipped for item in ordered))
+
+
+def correlations(returns: dict[int, pd.Series]) -> tuple[list[list[float | None]], list[dict], list[str]]:
+    """Kolların günlük getiri korelasyonu, birbirine benzeyen çiftler ve notu."""
+    corr = return_correlation(pd.DataFrame(returns).iloc[1:])
+    similar = [{**pair, "a": int(pair["a"]), "b": int(pair["b"])} for pair in similar_pairs(corr)]
+    high = sum(pair["level"] == "yuksek" for pair in similar)
+    notes = [f"{high} strateji çifti çok benzer (korelasyon ≥ {HIGH_CORRELATION:g}): aynı günlerde "
+             "birlikte kazanıp kaybediyorlar; birlikte tutmak riski azaltmaz."] if high else []
+    return [[finite_or_none(value) for value in row] for row in corr.to_numpy()], similar, notes
+
+
+def rule_notes(body: PortfolioTest, locked: set, blocked: set, halted: pd.Timestamp | None, costs: str | None) -> list[str]:
+    """Piyasa kuralları, maliyet, para birimi ve risk kurallarının notları."""
+    notes = []
+    if locked:
+        notes.append(f"Tavan/taban kuralı: {len(locked)} sembolde kilitli günde alım ya da satım yapılamadı; "
+                     "işlem ertesi güne kaldı.")
+    if blocked:
+        notes.append(f"BIST hisselerinde açığa satış bireysel yatırımcıya kapalı sayıldı: {len(blocked)} sembolde "
+                     "kısa pozisyon nakitte beklendi.")
+    if costs:
+        notes.append(costs)
+    if body.assumptions.currency != "local":
+        notes.append(f"Sonuçlar {body.assumptions.currency} bazında; sinyaller yerel fiyattan hesaplandı.")
+    if body.assumptions.borrow_bps:
+        notes.append("Karma testi ödünç maliyetini içermez.")
+    return notes + (risk_notes(body.risk, None, halted) if body.risk.active else [])
 
 
 def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame], results_db: str,
@@ -217,38 +293,12 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
             notes += [text for text in lag_notes if text not in notes]
             sleeve_positions.append(lagged)
 
-        # 4) Ortak dönem: en geç başlayan kolun ilk gününden en erken biten kolun son gününe.
-        closes = align_closes(measured_frames)
-        starts, ends = [], []
-        for positions in sleeve_positions:
-            own_closes = closes[list(positions)]
-            has_data = own_closes.notna().any(axis=1)
-            starts.append(has_data.idxmax())
-            ends.append(max(measured_frames[symbol].index[-1] for symbol in positions))
-        start, end = max(starts), min(ends)
-        if loaded.start is not None and start < loaded.start <= end:  # G-1162
-            start = loaded.start
-            notes.insert(0, DEFAULT_START_NOTE)
-        closes = closes.loc[start:end]
-        if len(closes) < 2:
-            raise HTTPException(400, "Stratejilerin ortak dönemi yok: listelerin verileri aynı yıllarda değil.")
-        if len(set(starts)) > 1 and start == max(starts):
-            notes.append(f"Dönem bütün stratejilerin verisi olan {start.date().isoformat()} tarihinde başladı.")
-
-        # Emirli kollar tek testteki gibi dönemin ilk gününden başlar: ilk alım o günün kapanışında, stop o alımın fiyatından.
-        stepped: list[dict] = []
-        for orders, positions in zip(sleeve_orders, sleeve_positions):
-            done = {}
-            for symbol, (order, fresh) in orders.items():
-                frame = measured_frames[symbol].loc[start:end]
-                if len(frame):
-                    local = development[symbol].loc[frame.index]
-                    done[symbol] = order_steps(local, frame["close"], positions[symbol].loc[frame.index], symbol, order, fresh,
-                                               "kapanis", body.assumptions, development[symbol], body.risk)
-                    if done[symbol].run.postponed:
-                        locked.add(symbol)
-            stepped.append(done)
-
+        # 4) Ortak dönem; emirli kollar tek testteki gibi onun ilk gününden başlar: ilk alım o günün kapanışında.
+        closes, period_notes = common_period(measured_frames, sleeve_positions, loaded.start)
+        start, end = closes.index[0], closes.index[-1]
+        notes[:0] = period_notes
+        stepped = run_sleeve_orders(sleeve_orders, sleeve_positions, measured_frames, development, start, end, body)
+        locked |= {symbol for done in stepped for symbol, item in done.items() if item.run.postponed}
         notes[:0] = dict.fromkeys([note for late in late_series for note in late_notes(late, start)]
                                   + flat_notes({s: frame.loc[:end] for s, frame in measured_frames.items()}, start))
         costs = portfolio_cost(measured_frames, body.cost_bps, body.assumptions, read_daily, development)
@@ -326,46 +376,19 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
         portfolio = {**summary_metrics(account["equity"], sharpe_base),
                      "trades": sum(sleeve["metrics"]["trades"] for sleeve in sleeves_out)}
         benchmark = summary_metrics(account_bench["equity"], sharpe_base)
-        ordered = [item for sleeve in stepped for item in sleeve.values()]
-        order_summary = add_summaries([item.run.summary() for item in ordered]) if ordered else None
-        if ordered:
-            used = set().union(*(used_orders(order) for orders in sleeve_orders for order, _ in orders.values()))
-            if body.assumptions.execution == "next_open" and not all(stepped):
-                notes.append(MIXED_FILLS)
-            notes += order_notes(order_summary, used, symbols=len(ordered), bad_opens=max(item.skipped for item in ordered))
+        order_summary, order_texts = order_report(stepped, sleeve_orders, halted, body.assumptions)
+        notes += order_texts
 
         # 6) Korelasyon ve benzer çiftler (getiri faizin üstündeki kısım; boştaki nakit ortak faiz kazanmasın).
-        corr = return_correlation(pd.DataFrame(returns).iloc[1:])
-        similar = similar_pairs(corr)
-        matrix = [[finite_or_none(corr.iloc[i, j]) for j in range(len(names))] for i in range(len(names))]
-        high = [pair for pair in similar if pair["level"] == "yuksek"]
-        if high:
-            notes.append(f"{len(high)} strateji çifti çok benzer (korelasyon ≥ {HIGH_CORRELATION:g}): aynı günlerde "
-                         "birlikte kazanıp kaybediyorlar; birlikte tutmak riski azaltmaz.")
+        matrix, similar, similar_notes = correlations(returns)
+        notes += similar_notes
 
         # 7) Notlar, reel getiri, denemeler.
-        if locked:
-            notes.append(f"Tavan/taban kuralı: {len(locked)} sembolde kilitli günde alım ya da satım yapılamadı; "
-                         "işlem ertesi güne kaldı.")
-        if blocked:
-            notes.append(f"BIST hisselerinde açığa satış bireysel yatırımcıya kapalı sayıldı: {len(blocked)} sembolde "
-                         "kısa pozisyon nakitte beklendi.")
-        if (text := cost_note(list(measured_frames), body.assumptions, costs if isinstance(costs, dict) else None)):
-            notes.append(text)
-        if body.assumptions.currency != "local":
-            notes.append(f"Sonuçlar {body.assumptions.currency} bazında; sinyaller yerel fiyattan hesaplandı.")
-        if body.assumptions.borrow_bps:
-            notes.append("Karma testi ödünç maliyetini içermez.")
-        if body.risk.active:
-            notes += risk_notes(body.risk, None, halted)
-        survivorship = None  # G-360: sayfada ayrı uyarı kutusunda
-        for target in targets:
-            if not target["index"]:
-                continue
-            text = survivorship_text(target["index"], start, events, loaded.frames, target["current"])
-            if text and text not in notes:
-                notes.append(text)
-                survivorship = survivorship or text
+        notes += rule_notes(body, locked, blocked, halted,
+                            cost_note(list(measured_frames), body.assumptions, costs if isinstance(costs, dict) else None))
+        survivors = [survivorship_text(target["index"], start, events, loaded.frames, target["current"])
+                     for target in targets if target["index"]]
+        notes += (survivors := list(dict.fromkeys(filter(None, survivors))))
         notes.append("Paylar her gün korunur (günlük yeniden dengeleme). İki strateji aynı sembolde ters işlem "
                      "yaparsa hesapta netleşir; işlem ve maliyet olmaz.")
         real_info, real_note = period_inflation(closes.index, cash_frames or measured_frames, body.assumptions)
@@ -385,7 +408,7 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
             "portfolio": portfolio,
             "benchmark": benchmark,
             "correlation": {"names": names, "matrix": matrix},
-            "similar": [{**pair, "a": int(pair["a"]), "b": int(pair["b"])} for pair in similar],
+            "similar": similar,
             "diversification": diversification(sleeves_out, matrix),
             "curves": {"portfolio": weekly_points(account["equity"]), "benchmark": weekly_points(account_bench["equity"]),
                        "sleeves": [sleeve.pop("curve") for sleeve in sleeves_out]},
@@ -398,7 +421,7 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
             "risk": risk_summary(body.risk, None, halted, without),
             "orders": order_summary,  # G-1450: bütün kolların emir sayıları; emir yoksa None
             "notes": notes,
-            "survivorship": survivorship,
+            "survivorship": survivors[0] if survivors else None,  # G-360: sayfada ayrı uyarı kutusunda
             "errors": errors,
             "failed": loaded.failed,
             "lookahead": lookahead,

@@ -5242,7 +5242,7 @@
     "kapanışta açığa satış {}": "Leerverkauf zum Schlusskurs {1}",
     "limitli alım emri {}": "Limit-Kauforder {1}",
     "limitli açığa satış emri {}": "Limit-Leerverkaufsorder {1}",
-    "{} işlem günü bekler": "{1} Handelstage gültig",
+    "{n} işlem günü bekler": "{1} Handelstage gültig",
     "zarar kes {}": "Stop-Loss {1}",
     "kâr al {}": "Take-Profit {1}",
     "dolarsa zarar kes {}": "nach Ausführung Stop-Loss {1}",

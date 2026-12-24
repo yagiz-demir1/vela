@@ -139,6 +139,23 @@ def test_old_journal_gets_the_new_column_and_keeps_its_rows():
     assert paper.read_journal(tracking["id"])["fills"].ne("").any()
 
 
+def test_pause_between_two_closes_keeps_the_stop_of_the_open_position():
+    """İki kapanış arasında durdurulup açılan takipte gün atlanmaz: eski pozisyonun stopu o gün de geçerlidir."""
+    tracking, run = track(), simple_run(STOP, "2026-09-01")
+    entry, day = next((entry, left) for entry, left, reason in zip(run.entry_days, run.exit_days, run.reasons)
+                      if reason == "zarar kes" and left > entry)
+    before = INDEX[INDEX.get_loc(day) - 1]
+    record(tracking, f"{before.date()} 23:00", lambda s: frame(s, before))
+    paper.set_active(tracking["id"], False, now=utc(f"{day.date()} 08:00"))
+    tracking = paper.set_active(tracking["id"], True, now=utc(f"{day.date()} 08:05"))
+    record(tracking, "2026-12-07 23:00")
+    rows = paper.read_journal(tracking["id"])
+    assert "zarar kes" in rows.loc[rows["date"] == f"{day.date()}", "fills"].iloc[0]
+    assert rows["position"].tolist() == run.positions.groupby(run.positions.index.normalize()).last().tolist()
+    detail = paper.compare(tracking, lambda s: frame(s), runner)
+    assert detail["mismatch_days"] == 0 and detail["backtest_return"] == pytest.approx(detail["paper_return"])
+
+
 # --- alarmlar ---
 
 
@@ -188,3 +205,16 @@ def test_saved_order_strategy_rings_once_per_event_and_can_be_tracked(client):
     started = client.post("/api/paper", headers=OWN, json={"strategy": file, "symbol": "AAPL"})
     assert started.status_code == 200, started.text
     assert client.get(f"/api/paper/{started.json()['id']}").json()["order_note"]
+
+
+def test_alarm_does_not_announce_a_short_that_cannot_be_opened(client):
+    """BIST'te açığa satılamayan hissede kısa sinyal nakittir: alarm da sanal portföy gibi açığa satış yazmaz."""
+    code = STOP.replace('ad="Dalga"', 'ad="Dalga", yon="kisa"')
+    file = saved_strategies.save_strategy(code)["file"]
+    for symbol in ("THYAO.IS", "AAPL"):
+        assert client.post("/api/alarms", headers=OWN, json={"kind": "strateji", "symbol": symbol, "strategy": file,
+                                                             "created": "2026-09-01"}).status_code == 200
+    assert client.post("/api/alarms/check", headers=OWN).json()["errors"] == {}
+    texts = [event["text"] for event in client.get("/api/alarms/events?limit=200").json()]
+    assert not any(text.startswith("THYAO") for text in texts)
+    assert any("açığa satış" in text for text in texts if text.startswith("AAPL"))

@@ -21,6 +21,7 @@ from pydantic import BaseModel, Field
 
 from vela.data import market_close
 from vela.data.loader import unfinished_days
+from vela.engine.market_rules import restrict_shorts
 from vela.web.candles import known_symbol
 from vela.strategies.sandbox import LAYERS_REFUSED, companion_options, run_strategy_code
 from vela.ui import alarms, saved_strategies
@@ -131,6 +132,8 @@ def register_alarm_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                                                **companion_options(code, symbol, finished_daily))
                     positions = result["positions"]
                     if result["orders"] is not None:  # G-1452: stop, kâr al, limit
+                        # Açığa satılamayan hissede kısa sinyal nakittir (sanal portföydeki gibi)
+                        positions, _ = restrict_shorts(positions, symbol)
                         events = alarms.strategy_events(prices, positions, result["orders"], result["fresh"], symbol)
                 triggers = alarms.new_dates(alarm, alarms.trigger_dates(alarm, prices, positions, level, events), level, events)
             except Exception as exc:  # bir sembolün hatası ötekileri durdurmaz

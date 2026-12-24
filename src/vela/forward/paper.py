@@ -256,6 +256,17 @@ def first_day(symbol: str, index: pd.DatetimeIndex, moment: str) -> pd.Timestamp
     return next((day for day in near if close_time(symbol, day) >= start), None)
 
 
+def order_starts(tracking: dict[str, Any], symbol: str, index: pd.DatetimeIndex, recorded: set[str]) -> list[pd.Timestamp]:
+    """Emirlerin yürütülmeye başladığı günler. Yeniden başlatma ancak arada işlem günü atlandıysa yeni başlangıçtır; iki
+    kapanış arasında durdurulup açılan takipte önceki pozisyonun stopu sürer. `recorded`: sembolün kayıtlı günleri."""
+    starts = {first_day(symbol, index, tracking["created_at"])}
+    for moment in resume_times(tracking):
+        first = first_day(symbol, index, moment)
+        if first is not None and not {f"{day:%Y-%m-%d}" for day in index[index < first][-1:]} & recorded:
+            starts.add(first)
+    return sorted(starts - {None})
+
+
 def order_days(prices: pd.DataFrame, positions: pd.Series, orders: Orders, fresh: pd.Series | None, symbol: str,
                first: pd.Timestamp) -> tuple[pd.Series, dict[pd.Timestamp, list]]:
     """Emirli strateji `first` gününden yürütülür: (kapanış pozisyonları, gün → gün içi dolumlar)."""
@@ -319,7 +330,8 @@ def record_tracking(tracking: dict[str, Any], read_daily: Callable[[str], pd.Dat
         earlier = prices.index[prices.index < day]
         fills = []
         if (orders := (result.get("orders") or {}).get(key)) is not None:
-            start = first_day(symbol, frames[key].index, _start_time(tracking).isoformat())
+            recorded = set(journal.loc[journal["symbol"] == symbol, "date"].astype(str))
+            start = order_starts(tracking, symbol, frames[key].index, recorded)[-1]
             positions, by_day = order_days(frames[key], positions, orders, (result.get("fresh") or {}).get(key), symbol, start)
             if len(positions) > 1 and positions.iloc[-2] == held.get(symbol, 0.0):  # önceki kayıtla çelişmiyorsa
                 fills = by_day.get(day, [])
@@ -463,8 +475,7 @@ def _orders_today(tracking: dict[str, Any], prices: pd.DataFrame, positions: pd.
                   symbol: str, days: pd.Series) -> tuple[pd.Series, list[list]]:
     """Emirli stratejinin bugünkü veriyle sonucu, kayıtlı günlerde: takibin her açık dönemi kaydedildiği gibi kendi ilk
     gününden yürütülür. Döner: (kapanış pozisyonları, günlerin dolumları)."""
-    firsts = [first_day(symbol, prices.index, moment) for moment in [tracking["created_at"], *resume_times(tracking)]]
-    firsts = sorted({day for day in firsts if day is not None})
+    firsts = order_starts(tracking, symbol, prices.index, {f"{day:%Y-%m-%d}" for day in days})
     closing, fills = pd.Series(dtype=float), {}
     for number, first in enumerate(firsts):
         until = prices if number + 1 == len(firsts) else prices.loc[prices.index < firsts[number + 1]]

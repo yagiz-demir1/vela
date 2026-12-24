@@ -614,6 +614,10 @@ def test_english_and_german_order_alarm_events_show_no_turkish_text(app):
     app.page.click("#alarm-kontrol")
     app.page.wait_for_function("() => document.getElementById('alarm-olaylari').innerText.includes('limit buy filled')")
     text = app.page.inner_text("#alarm-olaylari")
+    limit_only = "AAPL: Order demo stratejisi · limitli alım emri 99,00 · 5 işlem günü bekler"  # süreyle biten metin
+    app.page.evaluate("(text) => { document.getElementById('durum').textContent = text; }", limit_only)
+    app.page.wait_for_function("() => document.getElementById('durum').textContent === "
+                               "'AAPL: Order demo strategy · limit buy order 99.00 · valid for 5 trading days'", timeout=5_000)
     assert "AAPL: Order demo strategy" in text and "if filled, trailing stop 2.5%" in text and "valid for 3 trading days" in text
     assert turkish_leftovers(app) == []
     open_in(app, "de")

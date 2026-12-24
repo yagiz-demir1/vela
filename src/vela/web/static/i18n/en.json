@@ -5242,7 +5242,7 @@
     "kapanışta açığa satış {}": "short sale at the close {1}",
     "limitli alım emri {}": "limit buy order {1}",
     "limitli açığa satış emri {}": "limit short order {1}",
-    "{} işlem günü bekler": "valid for {1} trading days",
+    "{n} işlem günü bekler": "valid for {1} trading days",
     "zarar kes {}": "stop loss {1}",
     "kâr al {}": "take profit {1}",
     "dolarsa zarar kes {}": "if filled, stop loss {1}",
