@@ -9,7 +9,7 @@
     "spot hedefi": "Das Spot-Ziel",
     "vadeli hedefi": "Das Futures-Ziel (vadeli)",
     "opsiyon hedefi": "Das Optionsziel (opsiyon)",
-    "gün sayısı gibi tam sayı isteyen yere kesirli sayı verildi (ör. 20.5); değeri ya da arama adımını tam sayı yap.": "ein Bruch (z. B. 20.5) steht dort, wo eine ganze Zahl nötig ist, etwa eine Anzahl von Tagen; Wert oder Suchschritt ganzzahlig machen.",
+    "gün sayısı gibi tam sayı isteyen yere kesirli (ör. 20.5), eksi ya da metin bir değer verildi; değeri ya da arama adımını düzelt.": "ein Bruch (z. B. 20.5), ein negativer Wert oder Text steht dort, wo eine ganze Zahl nötig ist, etwa eine Anzahl von Tagen; Wert oder Suchschritt korrigieren.",
     "Tavan/taban kuralı katmanlı stratejide uygulanmadı: kilitli günde de işlem yapılmış sayıldı.": "Die Preislimit-Regel wurde bei dieser Schichtstrategie nicht angewendet: Auch an gesperrten Tagen galt der Handel als ausgeführt.",
     "BIST'te açığa satış yasağı hissenin kendisi içindir; vadeliyle açığa satış serbest sayıldı.": "Das Leerverkaufsverbot der BIST gilt für die Aktie selbst; Leerverkauf über Futures galt als erlaubt.",
     "İzin verilmeyen ad: format; metni f\"...\" ile yaz.": "Name nicht erlaubt: format; Text als f\"...\" schreiben.",

@@ -49,32 +49,36 @@ MIXED_NOTE = ("Portföy özeti: semboller farklı para birimlerinde ve her biri 
               "para birimlerini karıştırır. Tek ölçü için para birimini USD, EUR ya da TRY seç.")
 
 
-def portfolio_currencies(measured_frames: dict[str, pd.DataFrame], assumptions: Assumptions) -> tuple[str, str, str]:
-    """(çoğunluk para birimi, ölçüm para birimi, çoğunluk para biriminden örnek sembol)."""
+def portfolio_currencies(measured_frames: dict[str, pd.DataFrame], assumptions: Assumptions,
+                         first_listed: bool = False) -> tuple[str, str, str]:
+    """(çoğunluk para birimi, ölçüm para birimi, çoğunluk para biriminden örnek sembol). Eşitlikte harf sırası, çünkü liste
+    sırası sonucu değiştirmesin; `first_listed`: listede ilk gelen (G-1400'den önceki hesap)."""
     counts = Counter(symbol_currency(symbol) for symbol in measured_frames)
-    majority = min(counts, key=lambda currency: (-counts[currency], currency))  # eşitlikte sıra sonucu değiştirmesin
+    majority = counts.most_common(1)[0][0] if first_listed else min(counts, key=lambda currency: (-counts[currency], currency))
     sample = next(symbol for symbol in measured_frames if symbol_currency(symbol) == majority)
     return majority, measure_currency(sample, assumptions), sample
 
 
 def portfolio_cash(measured_frames: dict[str, pd.DataFrame], assumptions: Assumptions,
-                   read_daily: Callable[[str], pd.DataFrame], history: bool = True):
+                   read_daily: Callable[[str], pd.DataFrame], history: bool = True,
+                   starts: dict[str, pd.Timestamp] | None = None):
     """Portföyde boştaki nakdin getirisi ve Sharpe'ın ölçüleceği risksiz getiri: (cash_returns, risk_free, notlar).
 
     `cash="none"` ise ikisi de None. Seriler hizalanmış kapanışların (`align_closes`) tarihlerindedir.
     `history`: `cash_series`'teki gibi; kapalıyken (G-1031'den önceki adaylar) karışık listede de çoğunluğun faizi, o
     günkü hesap gibi. Para birimleri karışıksa seri yerine `MixedCash` döner (paylar `with_slots` ile verilir); risksiz
-    getiri tek ölçüm parasında tek seridir.
+    getiri tek ölçüm parasında tek seridir. `starts`: sembollerin gerçek ilk günü (veriler döneme kesildiyse).
     """
     mixed = len({symbol_currency(symbol) for symbol in measured_frames}) > 1
     if assumptions.cash != "rate":
         # G-1092: faiz kapalıyken de söylenir; yerel para ölçümünde özet dolar ve lira getirisini uyarısız ortalıyordu.
         return None, None, [MIXED_NOTE] if mixed and assumptions.currency == "local" else []
     if mixed and history:
-        return _mixed_cash(measured_frames, assumptions, read_daily)
+        return _mixed_cash(measured_frames, assumptions, read_daily,
+                           starts or {symbol: frame.index[0] for symbol, frame in measured_frames.items()})
     notes: list[str] = []
     aligned = align_closes(measured_frames).index
-    majority, currency, sample = portfolio_currencies(measured_frames, assumptions)
+    majority, currency, sample = portfolio_currencies(measured_frames, assumptions, first_listed=not history)
     cash_returns = risk_free = None
     try:
         rate = measure_per_unit(sample, aligned, currency, read_daily) if currency != majority else None
@@ -91,7 +95,7 @@ def portfolio_cash(measured_frames: dict[str, pd.DataFrame], assumptions: Assump
 
 
 def _mixed_cash(measured_frames: dict[str, pd.DataFrame], assumptions: Assumptions,
-                read_daily: Callable[[str], pd.DataFrame]):
+                read_daily: Callable[[str], pd.DataFrame], starts: dict[str, pd.Timestamp]):
     """Karışık para birimli portföyün nakdi (G-1400): her sembolün sütununda kendi parasının faizi, ölçüm parasında."""
     notes: list[str] = []
     aligned = align_closes(measured_frames).index
@@ -103,7 +107,7 @@ def _mixed_cash(measured_frames: dict[str, pd.DataFrame], assumptions: Assumptio
         for local, symbols in sorted(groups.items()):
             target = measure_currency(symbols[0], assumptions)
             # Para biriminin ilk fiyatından önceki günlerde payı da yoktur; kuru o günlerde bulunmayabilir.
-            days = aligned[aligned >= min(measured_frames[symbol].index[0] for symbol in symbols)]
+            days = aligned[aligned >= min(starts[symbol] for symbol in symbols)]
             rate = measure_per_unit(symbols[0], days, target, read_daily) if target != local else None
             cash = cash_series(days, local, target, usd_per_unit=rate)
             notes += [note for note in cash["notes"] if note not in notes]
@@ -118,7 +122,7 @@ def _mixed_cash(measured_frames: dict[str, pd.DataFrame], assumptions: Assumptio
         notes.append(MIXED_NOTE)
         base = MixedCash(pd.DataFrame(risk_free)[order])
     else:  # ölçüm parasının faizi; en erken başlayan para birimininki bütün günleri kapsar
-        base = risk_free[min(order, key=lambda symbol: measured_frames[symbol].index[0])]
+        base = risk_free[min(order, key=lambda symbol: starts[symbol])]
     return MixedCash(pd.DataFrame(idle)[order]), base, notes
 
 
@@ -142,7 +146,9 @@ def period_cash(measured_frames: dict[str, pd.DataFrame], index: pd.DatetimeInde
     """
     frames = {symbol: frame.loc[index[0]:index[-1]] for symbol, frame in measured_frames.items()}
     frames = {symbol: frame for symbol, frame in frames.items() if not frame.empty}
-    cash_returns, risk_free, notes = portfolio_cash(frames, assumptions, read_daily)
+    # Dönem bir borsanın tatilinde başlayabilir: payı ilk günden vardır, faizi de ilk günden sayılır
+    starts = {symbol: measured_frames[symbol].index[0] for symbol in frames}
+    cash_returns, risk_free, notes = portfolio_cash(frames, assumptions, read_daily, starts=starts)
     cash_returns, risk_free = spread_cash(cash_returns, index), spread_cash(risk_free, index)
     return cash_returns, risk_free, notes, frames
 

@@ -29,11 +29,11 @@ class Outcome(NamedTuple):
     states: List[np.ndarray]
 
 
-_WHOLE_NEEDED = "gün sayısı gibi tam sayı isteyen yere kesirli sayı verildi (ör. 20.5); değeri ya da arama adımını tam sayı yap."
+_WHOLE_NEEDED = "gün sayısı gibi tam sayı isteyen yere kesirli (ör. 20.5), eksi ya da metin bir değer verildi; değeri ya da arama adımını düzelt."
 
 
 def _needs_whole_number(exc: Exception) -> bool:
-    """pandas'ın kesirli pencere ya da kaydırma hatası mı (G-1405)? Metni anlaşılmıyor: "slice indices must be integers"."""
+    """pandas'ın geçersiz pencere ya da kaydırma hatası mı (G-1405)? Metni anlaşılmıyor: "slice indices must be integers"."""
     text = str(exc)
     return any(part in text for part in ("must be an integer", "slice indices must be integers", "of type float",
                                          "cannot be interpreted as an integer"))

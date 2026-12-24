@@ -48,7 +48,7 @@ from vela.research.evaluate import evaluate_candidate, weekly_points
 from vela.strategies.sandbox import run_strategy_code_many
 from vela.ui.saved_strategies import MAX_CODE
 from vela.validation.holdout import holdout_start
-from vela.web.assumptions import Assumptions, describe_for_model, native_currency, usd_window
+from vela.web.assumptions import Assumptions, describe_for_model, native_currency, symbol_currency, usd_window
 from vela.web.benchmarks import LIST_INDEX
 from vela.web.history_api import ORIGIN_PATTERN
 from vela.web.portfolio_measure import evaluate_universe, portfolio_cash
@@ -408,7 +408,8 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
             elif body.source == "sablon":
                 proposer = TemplateProposer(store.tried_codes(
                     results_db, symbols, "sablon", former, tested_from(symbols, body.assumptions), day,
-                    lambda cost, stored: same_conditions(body.assumptions, body.cost_bps, stored, cost)))
+                    lambda cost, stored: same_conditions(body.assumptions, body.cost_bps, stored, cost),
+                    own_interest=body.assumptions.cash == "rate" and len({symbol_currency(symbol) for symbol in symbols}) > 1))
             else:
                 proposer = factory(load_keys())
         except QuotaExhausted as exc:

@@ -101,3 +101,22 @@ def test_index_in_cash_earns_dollars_not_lira():
     assert dollar["metrics"]["total_return"] == pytest.approx(1.02 ** 5 - 1, abs=0.01)
     assert lira["metrics"]["total_return"] == pytest.approx(1.2 ** 5 / 3 - 1, abs=0.03)  # 2 TL'den 6 TL'ye çıkan dolar
     assert lira["metrics"]["total_return"] < out["metrics"]["total_return"] < dollar["metrics"]["total_return"]
+
+
+def test_interest_starts_on_the_first_day_even_if_that_market_is_on_holiday():
+    from vela.web.portfolio_measure import period_cash
+    frames = {symbol: frame(symbol) for symbol in SYMBOLS}
+    start = INDEX[300]
+    lira = next(symbol for symbol in SYMBOLS if symbol.endswith(".IS"))
+    frames[lira] = frames[lira].drop(INDEX[300:305])  # dönem o borsanın tatilinde başlıyor
+    cash = period_cash(frames, INDEX[300:], Assumptions(cash="rate", currency="local"), fx)[0]
+    assert (cash.table.loc[INDEX[301:306], lira] > 0).all() and cash.table.index[0] == start
+
+
+def test_old_sessions_keep_the_interest_they_were_measured_with():
+    from vela.web.portfolio_measure import portfolio_cash
+    assumptions = Assumptions(cash="rate", currency="local")
+    for symbols in (SYMBOLS, SYMBOLS[::-1]):
+        old = portfolio_cash({symbol: frame(symbol) for symbol in symbols}, assumptions, fx, history=False)[0]
+        first = portfolio_cash({symbols[0]: frame(symbols[0])}, assumptions, fx, history=False)[0]
+        pd.testing.assert_series_equal(old, first)  # eşitlikte listede ilk gelenin faizi

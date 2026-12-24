@@ -139,10 +139,10 @@ def test_whole_values_of_a_fractional_step_are_written_as_integers():  # G-1405
     assert values == [10, 10.5, 11] and [type(v) for v in values] == [int, float, int]
 
 
-@pytest.mark.parametrize("line", ["g.sma(20.5)", "g.rsi(14.5)", "f.close.rolling(20.5).mean()", "f.close.shift(1.5)"])
-def test_fractional_window_gives_a_clear_message(line):  # G-1405
+@pytest.mark.parametrize("line", ["g.sma(20.5)", "g.rsi(14.5)", "f.close.rolling(20.5).mean()", "f.close.shift(1.5)", "f.close.rolling(-5).mean()"])
+def test_unusable_window_gives_a_clear_message(line):  # G-1405
     from tests.test_sandbox import sample_prices
     from vela.strategies.python_strategy import compile_strategy
     strategy = compile_strategy(f"@strateji(ad='K')\ndef k(f, g, p):\n    x = {line}\n    return x > 1, x < 1")
-    with pytest.raises(ValueError, match="tam sayı isteyen yere kesirli sayı"):
+    with pytest.raises(ValueError, match="tam sayı isteyen yere kesirli .*eksi ya da metin"):
         strategy.positions(sample_prices())
