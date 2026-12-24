@@ -21,6 +21,7 @@ from vela.gate import session
 from vela.gate import __main__ as start
 from vela.gate.access import CHECK_EVERY, REMEMBER_FAILURE, TRUST_WITHOUT_ANSWER, network_of
 from vela.gate.app import BOX_URL, PER_PERSON, Gate
+from vela.gate.link import KEEP, LINK
 
 REPO = Path(__file__).resolve().parents[1]
 SITE = "https://app.velmast.com"
@@ -49,6 +50,9 @@ class Boxes:
         self.requests: list[tuple[str, httpx.Request, bytes]] = []
         self.headers = {}
         self.error: Exception | None = None
+        self.linked: list[tuple[str, str]] = []  # (kutu, hesap jetonu): kapının bağladığı kutular (G-1326)
+        self.link_answer: int | Exception = 200
+        self.link_tries = 0
 
     async def answer(self, request: httpx.Request) -> httpx.Response:
         user = request.url.host.removeprefix("kutu-")
@@ -56,6 +60,13 @@ class Boxes:
             raise httpx.ConnectError("kutu yok")
         if self.error:
             raise self.error
+        if request.url.path == LINK:
+            self.link_tries += 1
+            if isinstance(self.link_answer, Exception):
+                raise self.link_answer
+            self.linked.append((user, json.loads(await request.aread())["jeton"]))
+            assert (request.headers["host"], request.headers["origin"]) == ("app.velmast.com", SITE)
+            return httpx.Response(self.link_answer)
         self.requests.append((user, request, await request.aread()))
 
         async def content():  # gerçek ağdaki gibi parça parça gelir
@@ -96,7 +107,8 @@ def gate(cloud, boxes, clock, tmp_path, monkeypatch):
 
 
 def new_gate(boxes, clock, tmp_path, key=SECRET) -> Gate:
-    return Gate(site_mode.address(), key, tmp_path / "kapi", transport=httpx.MockTransport(boxes.answer), clock=clock)
+    return Gate(site_mode.address(), key, tmp_path / "kapi", full=tmp_path / "yer-yok",
+                transport=httpx.MockTransport(boxes.answer), clock=clock)
 
 
 @pytest.fixture
@@ -164,7 +176,97 @@ def test_password_and_tokens_are_never_written(cloud, browser, tmp_path, caplog,
     texts = [caplog.text, out.out, out.err, payload, *(f"{path.name} {path.read_bytes()!r}" for path in files)]
     for secret in (PASSWORD, "yanlis-sifre", "erisim-", "yenileme-", AYSE):
         assert not any(secret in text for text in texts), secret
-    assert cloud.refresh == {}  # hesap oturumu girişten hemen sonra sunucuda da kapatılır
+
+
+def test_account_session_ends_at_the_server_unless_the_box_takes_it(cloud, browser):
+    assert "onay bekliyor" in sign_in(browser, CEM).text
+    assert cloud.refresh == {}
+    cloud.failure = None
+    cloud.users[CEM]["id"] = "beklenmeyen-kimlik"
+    assert sign_in(browser, CEM).status_code == 400
+    assert cloud.refresh == {}
+
+
+# --- Kutunun hesaba bağlanması (G-1326) -----------------------------------------------------------------------------------
+
+def test_login_links_the_persons_own_box_once(cloud, browser, boxes):
+    sign_in(browser)
+    assert browser.get("/").status_code == 200 and browser.get(SETTINGS).status_code == 200
+    assert boxes.linked == [(IDS[AYSE], next(iter(cloud.refresh)))]
+    assert cloud.refresh == {boxes.linked[0][1]: AYSE}  # oturum artık kutunundur, kapı kapatmaz
+
+
+def test_box_that_opens_later_is_linked_before_its_first_page(browser, boxes):
+    boxes.open.clear()
+    sign_in(browser)
+    assert browser.get("/").status_code == 503 and boxes.linked == []
+    boxes.open.add(IDS[AYSE])
+    assert browser.get("/").status_code == 200
+    assert [user for user, _ in boxes.linked] == [IDS[AYSE]]
+
+
+@pytest.mark.parametrize("answer", [404, 503])
+def test_refused_link_does_not_close_the_program_and_leaves_no_session_open(cloud, browser, boxes, answer):
+    boxes.link_answer = answer
+    sign_in(browser)
+    assert browser.get("/").status_code == 200 and browser.get("/").status_code == 200
+    assert len(boxes.linked) == 1  # bir kez denenir
+    assert cloud.refresh == {}
+
+
+def test_lost_answer_does_not_end_a_session_the_box_may_have_taken(cloud, browser, boxes):
+    boxes.link_answer = httpx.ReadTimeout("sürdü")
+    sign_in(browser)
+    assert browser.get("/").status_code == 200 and browser.get("/").status_code == 200
+    assert boxes.link_tries == 1 and len(cloud.refresh) == 1
+
+
+def test_sessions_waiting_for_a_box_end_when_the_gate_stops(cloud, gate, boxes):
+    boxes.open.clear()
+    with TestClient(gate, base_url=SITE, follow_redirects=False) as client:
+        sign_in(client)
+        assert len(cloud.refresh) == 1
+    assert cloud.refresh == {}
+
+
+def test_token_waiting_for_a_box_is_dropped_after_a_while(cloud, gate, boxes, monkeypatch):
+    from vela.gate import link
+
+    assert KEEP <= 1800
+    monkeypatch.setattr(link, "KEEP", 0.05)
+    boxes.open.clear()
+
+    async def scenario():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(gate), base_url=SITE) as client:
+            answer = await client.post(LOGIN, data={"eposta": AYSE, "sifre": PASSWORD}, headers={"Origin": SITE})
+            assert answer.status_code == 303 and len(cloud.refresh) == 1
+            for _ in range(200):
+                if not cloud.refresh:
+                    break
+                await asyncio.sleep(0.02)
+            boxes.open.add(IDS[AYSE])
+            assert (await client.get("/")).status_code == 200
+
+    asyncio.run(scenario())
+    assert cloud.refresh == {} and boxes.linked == []
+
+
+def test_second_login_while_waiting_replaces_the_first(cloud, browser, boxes):
+    boxes.open.clear()
+    sign_in(browser)
+    first = set(cloud.refresh)
+    sign_in(browser)
+    boxes.open.add(IDS[AYSE])
+    browser.get("/")
+    assert len(boxes.linked) == 1 and boxes.linked[0][1] not in first
+
+
+def test_link_address_is_closed_to_the_browser(browser, boxes):
+    sign_in(browser)
+    own = {"X-Site-Kutu": mark(browser)}
+    for path in (LINK, LINK + "/", LINK.replace("oturum", "%6fturum")):
+        assert post(browser, path, **own).status_code == 404
+    assert [request.url.path for _, request, _ in boxes.requests] == [SETTINGS]
 
 
 def test_the_gate_never_stores_the_account_even_where_the_desktop_would(browser, monkeypatch):
@@ -322,6 +424,21 @@ def test_missing_box_is_requested_once_with_a_file(browser, boxes, tmp_path):
     assert [path.name for path in folder.iterdir()] == [IDS[AYSE]]
     boxes.open.add(IDS[AYSE])
     assert browser.get("/").json() == {"kutu": IDS[AYSE]}
+
+
+def test_person_without_room_is_told_until_a_box_opens(browser, boxes, tmp_path):
+    boxes.open.clear()
+    sign_in(browser)
+    (tmp_path / "yer-yok").mkdir()
+    (tmp_path / "yer-yok" / IDS[BORA]).touch()  # başkasının işareti
+    assert "Kutun hazırlanıyor" in browser.get("/").text
+    (tmp_path / "yer-yok" / IDS[AYSE]).touch()
+    page = browser.get("/")
+    assert page.status_code == 503 and "Şu an boş yer yok" in page.text and 'http-equiv="refresh"' in page.text
+    assert "boş yer yok" in browser.get(SETTINGS).json()["detail"]
+    assert [path.name for path in (tmp_path / "kapi" / "istek").iterdir()] == [IDS[AYSE]]  # yer açılınca görev yine görsün
+    boxes.open.add(IDS[AYSE])
+    assert browser.get("/").status_code == 200  # işaret kalmış olsa da açık kutu açılır
 
 
 def test_box_that_stops_answering_is_not_a_missing_box(browser, boxes, tmp_path):
@@ -541,7 +658,8 @@ def test_the_gate_box_has_no_docker_no_port_and_no_access_to_people():
         assert line in text, line
     assert "ports:" not in text and "docker.sock" not in text
     volumes = re.findall(r"^      - (/srv/\S+)$", text, re.M)
-    assert volumes == ["/srv/adiutorius/kapi:/kapi", "/srv/adiutorius/gizli/kapi_anahtari:/run/secrets/kapi_anahtari:ro"]
+    assert volumes == ["/srv/adiutorius/kapi:/kapi", "/srv/adiutorius/yer-yok:/yer-yok:ro",
+                       "/srv/adiutorius/gizli/kapi_anahtari:/run/secrets/kapi_anahtari:ro"]
     box = (REPO / "bulut" / "site" / "docker-compose.ornek.yml").read_text(encoding="utf-8")
     assert "container_name: kutu-${KISI" in box and BOX_URL == "http://kutu-{kisi}:8000"
 
@@ -562,7 +680,7 @@ def test_every_page_text_is_translated():
 
     from vela.gate import app, pages
 
-    texts = {pages.PREPARING, app.TOO_MANY}
+    texts = {pages.PREPARING, pages.FULL, app.TOO_MANY}
     for module in (app, pages):
         for node in ast.walk(ast.parse(inspect.getsource(module))):
             if isinstance(node, ast.Call) and getattr(node.func, "id", getattr(node.func, "attr", "")) in (
@@ -584,14 +702,15 @@ def test_oversized_or_broken_forms_are_refused(cloud, browser):
 def test_gate_does_not_start_with_missing_or_weak_settings(cloud, monkeypatch, tmp_path):
     key = tmp_path / "anahtar"
     key.write_bytes(SECRET)
-    good = {"VELA_WEB_ADRESI": SITE, "VELA_KAPI_ANAHTAR_DOSYASI": str(key), "VELA_KAPI_KLASORU": str(tmp_path / "kapi")}
+    good = {"VELA_WEB_ADRESI": SITE, "VELA_KAPI_ANAHTAR_DOSYASI": str(key), "VELA_KAPI_KLASORU": str(tmp_path / "kapi"),
+            "VELA_KAPI_YER_YOK": str(tmp_path / "yer-yok")}
     for name, value in good.items():
         monkeypatch.setenv(name, value)
     assert start.build().box_url == "http://kutu-{kisi}:8000"
     weak = tmp_path / "zayif"
     weak.write_bytes(b"kisa")
     for name, value in (("VELA_WEB_ADRESI", ""), ("VELA_KAPI_ANAHTAR_DOSYASI", ""), ("VELA_KAPI_ANAHTAR_DOSYASI", str(weak)),
-                        ("VELA_KAPI_ANAHTAR_DOSYASI", str(tmp_path / "yok")), ("VELA_KAPI_KLASORU", ""),
+                        ("VELA_KAPI_ANAHTAR_DOSYASI", str(tmp_path / "yok")), ("VELA_KAPI_KLASORU", ""), ("VELA_KAPI_YER_YOK", ""),
                         ("VELA_KAPI_KUTU", "http://kutu:8000"), ("VELA_BULUT_ADRESI", "http://acik.example")):
         with monkeypatch.context() as change:
             change.setenv(name, value)

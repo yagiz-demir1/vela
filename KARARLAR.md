@@ -319,3 +319,12 @@ Yağız 23.12: testleri birleştir, gereksizleri sil, aynı işlemin sonucunu te
 - **Kutunun adresi** yalnız çerezdeki kimlikten kurulur (`kutu-<kimlik>`), eşleme tablosu yoktur. Kutuya izinli başlıklar gider; kutunun çerez ve önbellek başlıkları tarayıcıya geçmez, çünkü kutuda kişinin kodu çalışır ve bütün kutular tarayıcıda aynı adrestir.
 - **Eski sekme:** sayfa kutusunun işaretini her istekte yollar; uymayan istek 409 alır. İşaretsiz değiştirme isteği de geçmez.
 - **Bilinen sınır:** şifre değişikliği açık site oturumunu kapatmaz; hesap sunucusuna ulaşılamazsa son olumlu izin en çok 3 gün geçerli kalır.
+
+## 24.12: Kutu hesaba jetonla bağlanır; kutuyu ayrı, kök yetkili görev açar (G-1325…G-1327)
+
+- **Site izni** `uyeler.site` sütunudur, `onayli`dan ayrı: onay veri paketini açar, her kutu ise sunucuda bellek tutar.
+- **Kutuyu hesaba bağlama:** kapı girişte açılan hesap oturumunun jetonunu kutuya verir, şifreyi vermez (kutuda kişinin kodu çalışır). G-1315'teki "jeton saklanmaz" kuralı bu yüzden daraldı: kutu daha açılmadıysa jeton yalnız bellekte, en çok 15 dakika bekler; alınmazsa hesap sunucusunda kapatılır. Teslim bir kez denenir; olmazsa kişi Ayarlar'dan girer.
+- **Kutudaki oturum** şifresiz dosyadadır (0600): Linux'ta DPAPI yok, anahtar da aynı kutuda dururdu. Bedeli: sunucu yedeğini okuyan hesabın eşitlenen kayıtlarına ulaşır.
+- **Kutu açma görevi** pakete girmez, yalnız standart kütüphaneli tek dosyadır: kök yetkisiyle çalıştığı için küçük ve ayrı incelenebilir. Kapının yazdığı dosyanın yalnız adını okur. Kişinin var olan klasörüne dokunmaz: içine konan bir bağlantı köke başka yerde iş yaptırabilirdi.
+- **Yer yok bilgisi** ayrı, köke ait klasörden okunur (kapı salt okunur görür): kök kullanıcı, kapının sahibi olduğu klasöre dosya yazmaz.
+- **Seçilmeyen yollar:** kapıya Docker erişimi vermek (internete bakan parça sunucunun tamamını yönetirdi); şifreyi kutuya iletmek; izni kalkan kişinin kutusunu kendiliğinden silmek (yanlış bir tık çalışan testi keserdi; elle komutu KURULUM.md'de).

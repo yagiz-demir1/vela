@@ -45,7 +45,8 @@ def site(browser, tmp_path, monkeypatch):
     monkeypatch.setenv("VELA_WEB_ADRESI", f"http://127.0.0.1:{port}")
     monkeypatch.chdir(tmp_path)
     boxes = {user: RunningServer(tmp_path / user[:4]) for user in IDS.values()}
-    gate = Gate(site_mode.address(), b"k" * 32, tmp_path / "kapi", box_url=BoxUrls({user: box.port for user, box in boxes.items()}))
+    gate = Gate(site_mode.address(), b"k" * 32, tmp_path / "kapi", full=tmp_path / "yer-yok",
+                box_url=BoxUrls({user: box.port for user, box in boxes.items()}))
     server = uvicorn.Server(uvicorn.Config(gate, host="127.0.0.1", port=port, log_level="warning", proxy_headers=False))
     thread = threading.Thread(target=server.run, daemon=True)
     context = browser.new_context(viewport=PAGE_SIZE, locale="tr-TR")
@@ -85,6 +86,9 @@ def test_login_use_and_logout(site):
         page.evaluate("() => localStorage.setItem('vela.tema', 'acik')")
     assert saved.value.status == 200
     assert saved.value.request.header_value("x-site-kutu")
+    # G-1326: giriş kutuyu da hesaba bağladı; Ayarlar'da ayrıca giriş istenmez.
+    account = page.evaluate("async () => (await fetch('/api/hesap')).json()")
+    assert (account["eposta"], account["kalici"]) == ("ayse@example.com", True)
     page.click("#ayarlar")
     page.wait_for_selector("#ayarlar-penceresi[open]")
     open_section(site, "hesap")

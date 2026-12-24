@@ -14,6 +14,7 @@ services:
       VELA_WEB_ADRESI: ${ADRES:-https://app.velmast.com}
       VELA_KAPI_ANAHTAR_DOSYASI: /run/secrets/kapi_anahtari
       VELA_KAPI_KLASORU: /kapi
+      VELA_KAPI_YER_YOK: /yer-yok
     user: "10002:10002" # kutulardan (10001) ayrı: kişilerin klasörlerini okuyamaz
     read_only: true
     cap_drop: [ALL]
@@ -28,6 +29,7 @@ services:
       start_period: 30s
     volumes:
       - /srv/adiutorius/kapi:/kapi
+      - /srv/adiutorius/yer-yok:/yer-yok:ro
       - /srv/adiutorius/gizli/kapi_anahtari:/run/secrets/kapi_anahtari:ro
     networks: [kapi]
     logging:
