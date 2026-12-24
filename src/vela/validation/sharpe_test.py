@@ -10,6 +10,8 @@ import math
 import numpy as np
 import pandas as pd
 
+from vela.metrics.year import days_per_year
+
 
 def sharpe_diff_test(
     ret_a: pd.Series,
@@ -56,10 +58,10 @@ def sharpe_diff_test(
 
     mean_a = float(ret_a.mean())
     mean_b = float(ret_b.mean())
-    sqrt_252 = math.sqrt(252)
+    sqrt_year = math.sqrt(days_per_year(ret_a.index))
 
-    sharpe_a = sqrt_252 * mean_a / std_a
-    sharpe_b = sqrt_252 * mean_b / std_b
+    sharpe_a = sqrt_year * mean_a / std_a
+    sharpe_b = sqrt_year * mean_b / std_b
     diff = float(sharpe_a - sharpe_b)
 
     rng = np.random.default_rng(seed)
@@ -93,8 +95,8 @@ def sharpe_diff_test(
     boot_means_b, boot_stds_b = boot_stats(ret_b, mean_b)
 
     with np.errstate(divide="ignore", invalid="ignore"):
-        boot_sharpes_a = np.where(boot_stds_a > 0, sqrt_252 * boot_means_a / boot_stds_a, np.nan)
-        boot_sharpes_b = np.where(boot_stds_b > 0, sqrt_252 * boot_means_b / boot_stds_b, np.nan)
+        boot_sharpes_a = np.where(boot_stds_a > 0, sqrt_year * boot_means_a / boot_stds_a, np.nan)
+        boot_sharpes_b = np.where(boot_stds_b > 0, sqrt_year * boot_means_b / boot_stds_b, np.nan)
 
     boot_diffs = boot_sharpes_a - boot_sharpes_b
 
