@@ -430,7 +430,7 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
                   else trade_list(prices, positions, body.assumptions.execution))
 
         try:
-            uncounted = log_screen_trials(results_db, [{
+            notes += log_screen_trials(results_db, [{
                 "ticker": body.symbol, "strategy": f"python:{result['name']}", "params": result["params"],
                 "start": prices.index[0].date().isoformat(), "end": prices.index[-1].date().isoformat(),
                 "period": body.period, "source": "ekran",
@@ -438,8 +438,6 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
         except (sqlite3.Error, OSError):
             raise HTTPException(503, "Final dönemi sonucu gösterilmedi: bakış sayılamadı, sonuç dosyası meşgul ya da "
                                      "yazılamıyor. Biraz sonra yeniden dene.") from None
-        if uncounted:
-            notes.append(uncounted)
         # G-118: reel getiri, ölçüm para biriminin enflasyonuyla (USD ölçümünde ABD TÜFE, yoksa varlığın parası).
         real, real_note = real_summary(equity, benchmark, measure_currency(body.symbol, body.assumptions))
         if real_note:

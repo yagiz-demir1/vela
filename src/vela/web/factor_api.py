@@ -468,12 +468,10 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
         notes += data_notes(data)
 
         first_day, last_day = _day(window.index[0]), _day(window.index[-1])
-        uncounted = log_screen_trials(results_db, [{
+        notes += log_screen_trials(results_db, [{
             "ticker": body.universe, "strategy": f"faktor:{body.factor}",
             "params": {"yon": direction, "n": body.n, "siklik": body.every},
             "start": first_day, "end": last_day, "period": "gelistirme", "source": "ekran"}])
-        if uncounted:
-            notes.append(uncounted)
         last = picks.index[-1]
         latest_names = sorted(set(picks.at[last, "best"]) | set(picks.at[last, "worst"]))
         history = [{"day": _day(day), "best": row["best"], "worst": row["worst"], "eligible": int(row["eligible"])}

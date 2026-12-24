@@ -320,14 +320,12 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         if loaded.start is not None:
             notes.insert(0, DEFAULT_START_NOTE)
         rows.sort(key=lambda row: (row["sharpe"] is None, -(row["sharpe"] or 0.0), row["symbol"]))
-        uncounted = log_screen_trials(results_db, [{  # her sembol bir deneme; tek işlemde yazılır (08.12)
+        notes += log_screen_trials(results_db, [{  # her sembol bir deneme; tek işlemde yazılır (08.12)
             "ticker": row["symbol"], "strategy": f"python:{result['name']}", "params": result["params"],
             "start": development[row["symbol"]].index[0].date().isoformat(),
             "end": development[row["symbol"]].index[-1].date().isoformat(),
             "period": "gelistirme", "source": "ekran",
         } for row in rows])
-        if uncounted:
-            notes.append(uncounted)
 
         portfolio, halted, without = portfolio_summary(body, done, positions, raw_positions, development, read_daily,
                                                        notes, members.member)

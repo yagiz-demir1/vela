@@ -298,12 +298,10 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
         if real_info is None:
             notes.append(real_note)
         first_day, last_day = closes.index[0].date().isoformat(), closes.index[-1].date().isoformat()
-        uncounted = log_screen_trials(results_db, [
+        notes += log_screen_trials(results_db, [
             {"ticker": sleeve.target, "strategy": f"python:{name}", "params": {},
              "start": first_day, "end": last_day, "period": "gelistirme", "source": "ekran"}
             for name, sleeve in zip(names, body.sleeves)])
-        if uncounted:
-            notes.append(uncounted)
 
         return {
             "sleeves": sleeves_out,

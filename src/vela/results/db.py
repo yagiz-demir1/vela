@@ -256,8 +256,9 @@ def log_trials(db_path: str, trials: list[dict]) -> list[int]:
 UNCOUNTED_NOTE = "Bu test deneme sayısına eklenemedi: sonuç dosyası meşgul ya da yazılamıyor."
 
 
-def log_screen_trials(db_path: str, trials: list[dict]) -> str | None:
-    """Biten testin denemelerini kaydeder; yazılamazsa sonucu düşürmez, sonuca eklenecek notu döndürür (G-1396).
+def log_screen_trials(db_path: str, trials: list[dict]) -> list[str]:
+    """Biten testin denemelerini kaydeder; yazılamazsa sonucu düşürmez, sonuca eklenecek notu
+    döndürür (yazıldıysa boş liste; G-1396).
 
     Final dönemi bunun dışındadır: sayılamayan bir bakış gösterilmez, hata olduğu gibi çıkar.
     """
@@ -266,8 +267,8 @@ def log_screen_trials(db_path: str, trials: list[dict]) -> str | None:
     except (sqlite3.Error, OSError):
         if any(trial.get("period") == "final" for trial in trials):
             raise
-        return UNCOUNTED_NOTE
-    return None
+        return [UNCOUNTED_NOTE]
+    return []
 
 
 def screen_trials(db_path: str, period: str) -> int | None:
