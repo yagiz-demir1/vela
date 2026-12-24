@@ -3,13 +3,15 @@
 import pandas as pd
 import pytest
 
-from vela.data import rates_fetch
+from vela.data import chart_currency, old_prices, rates_fetch
 from vela.data.chart_currency import FX_SYMBOLS as CHART_FX
 from vela.data.history import DEFAULT_START, history_start
 from vela.data.market_close import FALLBACK_CLOSE, MARKET_CLOSE
 from vela.data.rates import currency_of
 from vela.data.symbols import get_symbol, load_symbols, panel_skip
+from vela.engine.layers import FUTURES, SPOT, Leg
 from vela.engine.market_rules import trade_cost_bps
+from vela.web import layered_measure
 from vela.web.assumptions import FX_SYMBOLS, TOTAL_RETURN_INDEXES, Assumptions, usd_window
 from vela.web.research_api import asset_type_baskets
 
@@ -67,3 +69,59 @@ def test_old_baskets_and_the_causal_table_do_not_change():
     assert basket["count"] == 12 and not set(basket["symbols"]) & set(NEW)
     assert set(NEW) | set(NEW_FX) <= panel_skip(load_symbols())
     assert not {"^GDAXI", "^NDX", "USDCHF=X", "JPY=X"} & panel_skip(load_symbols())
+
+
+def test_sydney_hours_use_the_local_day_for_the_exchange_rate():
+    """Sidney 10:00 açılışı UTC'de önceki gündür: aynı seansın mumları iki ayrı günün kuruyla çevrilmez."""
+    days = pd.bdate_range("2026-01-05", "2026-01-09")
+    fx = pd.DataFrame({"close": [0.60, 0.61, 0.62, 0.63, 0.64]}, index=days)
+    session = pd.date_range("2026-01-08 10:00", periods=6, freq="h", tz="Australia/Sydney").tz_convert("UTC")
+    prices = pd.DataFrame({c: 100.0 for c in ("open", "high", "low", "close")}, index=session)
+    out, note = chart_currency.convert(prices, get_symbol("^AXJO"), "USD", lambda name: fx, intraday=True)
+    assert out["close"].tolist() == pytest.approx([62.0] * 6) and note is None  # yerel günden önceki günün kuru
+
+
+def test_futures_are_refused_when_the_currency_has_no_policy_rate(monkeypatch):
+    """Vadelinin ve opsiyonun fiyatında faiz vardır: faiz dosyası olmayan parada 0 faizle ölçülmez."""
+    days = pd.bdate_range("2020-01-01", periods=300)
+    prices = pd.DataFrame({c: 100.0 for c in ("open", "high", "low", "close")}, index=days)
+    weight = pd.Series(1.0, index=days)
+    monkeypatch.setattr(layered_measure, "load_history", lambda currency: pd.Series(dtype="float64"))
+
+    def account(kind):
+        return layered_measure.account_for("^TWII", prices, [Leg(kind=kind, target=weight)], 5.0, Assumptions(cash="rate"),
+                                           lambda name: prices, prices["close"], prices)
+
+    with pytest.raises(ValueError, match="TWD için politika faizi verisi yok"):
+        account(FUTURES)
+    assert account(SPOT).rate is None  # sadece hissenin/endeksin kendisi: ölçülür, sonuçta "faiz verisi yok" yazar
+
+
+def _ecb(url, starts={"INR": "2009-01-02", "BRL": "2008-01-02"}, missing=()):
+    codes = url.split("/D.")[1].split(".EUR")[0].split("+")
+    rows = ["CURRENCY,TIME_PERIOD,OBS_VALUE"]
+    for number, code in enumerate(codes, start=1):
+        if code not in missing:
+            rows += [f"{code},{day:%Y-%m-%d},{number}" for day in pd.bdate_range(starts.get(code, "2000-01-03"), "2026-12-23")]
+    return "\n".join(rows)
+
+
+def test_new_rates_are_checked_against_the_ecb_and_never_block_the_others():
+    today = pd.Timestamp("2026-12-24")
+    full = old_prices.download_rates(today, _ecb)
+    assert set(full) == set(old_prices.RATES) and {"HKD=X", "KRW=X", "INR=X", "BRL=X"} <= set(full)
+    assert full["INR=X"].index[0] == pd.Timestamp("2009-01-02")
+    partial = old_prices.download_rates(today, lambda url: _ecb(url, missing=("INR", "HKD")))
+    assert set(full) - set(partial) == {"INR=X", "HKD=X"}  # eksik seri sadece kendi kurunu düşürür
+    with pytest.raises(ValueError, match="CHF"):
+        old_prices.download_rates(today, lambda url: _ecb(url, missing=("CHF",)))
+
+
+def test_a_wrong_day_of_a_new_rate_is_corrected_without_adding_old_days():
+    history = old_prices.download_rates(pd.Timestamp("2026-12-24"), _ecb)
+    right = float(history["KRW=X"]["close"].iloc[0])
+    days = pd.bdate_range("2003-12-01", "2010-12-31")
+    df = pd.DataFrame({c: right for c in old_prices.COLUMNS}, index=days).assign(volume=0.0)
+    df.loc["2008-06-02", ["high", "close", "raw_close"]] = right * 1.3
+    result, _ = old_prices.apply({"KRW=X": df}, history)
+    assert result["KRW=X"]["close"].max() == pytest.approx(right) and result["KRW=X"].index[0] == days[0]

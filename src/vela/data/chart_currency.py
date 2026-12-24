@@ -68,11 +68,11 @@ def _usd_rate(currency: str, read_fx: Callable[[str], pd.DataFrame]) -> pd.Serie
     return 1.0 / rate if inverse else rate
 
 
-def _dates(index) -> pd.DatetimeIndex:
-    """Zamanların günü (saat dilimsiz). Saatlik mumlarda UTC günü: izlenen borsalarda yerel günle aynı."""
+def _dates(index, zone: str = "UTC") -> pd.DatetimeIndex:
+    """Zamanların `zone` saatindeki günü (saat dilimsiz)."""
     index = pd.DatetimeIndex(index)
     if index.tz is not None:
-        index = index.tz_convert("UTC").tz_localize(None)
+        index = index.tz_convert(zone).tz_localize(None)
     return index.normalize()
 
 
@@ -120,7 +120,8 @@ def convert(df: pd.DataFrame, info: dict, target: str, read_fx: Callable[[str], 
     factor = daily_factor(info, target, read_fx)
     if factor is None or df.empty:
         return df, None
-    values, stale = _factor_on(factor, _dates(df.index), previous_day=intraday)
+    zone = info.get("timezone", "UTC") if intraday else "UTC"  # Sidney 10:00 UTC'de önceki gündür (G-1510)
+    values, stale = _factor_on(factor, _dates(df.index, zone), previous_day=intraday)
     values.index = df.index
     missing = values.isna()
     out = df[~missing.to_numpy()].copy()

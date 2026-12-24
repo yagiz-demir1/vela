@@ -214,7 +214,15 @@ Gemini'ye verilecek işler bu başlığın altına `GOREV_SABLONU.md` biçiminde
 
 **Amaç:** TecDAX, SDAX, CAC 40, SMI, SOX ve 14 endeks daha listede, grafikte ve testlerde; paraları dolara, TL'ye ve euroya çevrilir, boştaki para o ülkenin politika faizini kazanır. Eksik olan (Tayvan faizi, bozuk kur yılları) sonuçta yazar.
 **Bitme şartı:** `tests/test_yeni_endeksler.py`.
-**Dokunulacak dosyalar:** `veri/semboller.csv`, `veri/semboller_kaynak.md`, `veri/faiz/`, `src/vela/data/` (symbols, rates, rates_fetch, history, chart_currency, market_close, nightly), `src/vela/web/assumptions.py`, `src/vela/web/research_api.py`, `js/research-symbols.js`, `i18n/en.json`, `de.json`, testler.
+**Dokunulacak dosyalar:** `veri/semboller.csv`, `veri/semboller_kaynak.md`, `veri/faiz/`, `src/vela/data/` (symbols, rates, rates_fetch, history, chart_currency, market_close, nightly, old_prices), `src/vela/web/assumptions.py`, `src/vela/web/layered_measure.py`, `src/vela/web/research_api.py`, `js/research-symbols.js`, `i18n/en.json`, `de.json`, testler.
+
+## [x] G-1473 · Tahvil getirileri ve petrol (Yağız 24.12)
+
+**Hedef:** ABD ve Euro bölgesi 2, 10, 30 yıllık tahvil getirisi ile WTI ve Brent spot fiyatı grafikte, formülde ve strateji kodunda gösterge olarak kullanılır (`getiri_eur_10()`, `petrol_brent()`).
+
+**Bitme şartı (test):** `tests/test_gunluk_seriler.py`.
+
+**Kapsam dışı:** Nedensellik tablosu ve gece paketi, sembol olarak grafik açmak (euro getirileri eksiye iniyor), FRED'den gelen eski iki seriyi taşımak.
 
 ## [x] G-1472 · Saatlik strateji testinin en küçük hâli (Yağız 24.12)
 
