@@ -1,6 +1,8 @@
 """Kapının kendisi: her isteğin kime ait olduğuna karar verir ve yalnız o kişinin kutusuna iletir.
 
 Kurallar (her birinin testi `tests/test_kapi.py`de):
+- Yalnız tünelden gelen istek kabul edilir. Kutular da kapıyla aynı ağdadır; kutudaki kod uydurma `CF-Connecting-IP` ile
+  deneme sınırını aşamaz, başkasının girişini kilitleyemez.
 - Oturumsuz istek kutuya gitmez: sayfa giriş sayfasına yönlenir, öteki istekler 401 alır.
 - Kutunun adresi yalnız imzalı çerezdeki kimlikten kurulur; istekteki hiçbir ad, başlık ya da yol onu değiştiremez.
 - Kutuya yalnız `FORWARDED` listesindeki başlıklar gider: çerez ve kimlik başlıkları gitmez.
@@ -11,6 +13,7 @@ Kurallar (her birinin testi `tests/test_kapi.py`de):
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import logging
 import time
 from collections import defaultdict
@@ -29,6 +32,7 @@ from vela.sync.account import Account, AccountError, WrongPassword, site_allowed
 
 log = logging.getLogger("vela.kapi")
 
+Network = ipaddress.IPv4Network | ipaddress.IPv6Network
 BOX_URL = "http://kutu-{kisi}:8000"  # `bulut/site/docker-compose.ornek.yml`deki kutu adı; KISI hesabın kimliğidir
 MARK, ORDER = "X-Site-Kutu", "X-Site-Kapi"  # sayfanın kutu işareti; kapının sayfaya emri: "giris" ya da "yenile"
 FORWARDED = {b"accept", b"accept-encoding", b"accept-language", b"content-encoding", b"content-length", b"content-type",
@@ -74,9 +78,10 @@ class _Body:
 
 
 class Gate:
-    def __init__(self, site: site_mode.Address, key: bytes, folder: Path, *, full: Path, box_url: str = BOX_URL,
+    def __init__(self, site: site_mode.Address, key: bytes, folder: Path, *, full: Path, tunnel: Network,
+                 box_url: str = BOX_URL,
                  transport: httpx.AsyncBaseTransport | None = None, clock: Callable[[], float] = time.time):
-        self.site, self.box_url, self.clock = site, box_url, clock
+        self.site, self.tunnel, self.box_url, self.clock = site, tunnel, box_url, clock
         self.sessions = session.Sessions(key, folder / "cikis")
         self.requests = folder / "istek"
         self.requests.mkdir(parents=True, exist_ok=True)
@@ -100,11 +105,22 @@ class Gate:
             return await self._lifespan(receive, send)
         if scope["type"] != "http":  # WebSocket: programda yok
             return await send({"type": "websocket.close", "code": 1008})
-        answer = await self._decide(scope, receive, send)
+        if self._from_tunnel(scope):
+            answer = await self._decide(scope, receive, send)
+        else:
+            answer = PlainTextResponse("Bu adrese yalnız siteden ulaşılır.", status_code=403)
         if answer is not None:
             answer.headers["X-Robots-Tag"] = site_mode.NO_INDEX
             answer.headers["Cache-Control"] = "no-store"
             await answer(scope, receive, send)
+
+    def _from_tunnel(self, scope) -> bool:
+        """Bağlantının kendi adresine bakılır, başlıklara değil. Kapının kendi içinden gelen sağlık denetimi de geçer."""
+        try:
+            peer = ipaddress.ip_address((scope.get("client") or ("",))[0])
+        except ValueError:
+            return False
+        return peer.is_loopback or peer in self.tunnel
 
     async def _lifespan(self, receive, send) -> None:
         while (await receive())["type"] != "lifespan.shutdown":

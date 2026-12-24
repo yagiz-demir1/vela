@@ -59,11 +59,12 @@ sudo install -d -m 700 /srv/adiutorius/gizli
 sudo install -d -o 10002 -g 10002 -m 700 /srv/adiutorius/kapi
 sudo install -d /srv/adiutorius/yer-yok
 openssl rand -hex 32 | sudo install -o 10002 -g 10002 -m 400 /dev/stdin /srv/adiutorius/gizli/kapi_anahtari
-docker network create kapi
+docker network create --subnet 172.30.0.0/24 kapi
 docker compose -p kapi -f bulut/site/kapi-compose.ornek.yml up -d
 ```
 
-- **Tünel** `kapi` ağında çalışır ve `http://kapi:8080` adresine bağlanır; Host başlığını değiştirmez.
+- **Tünel** `kapi` ağında sabit adresle (`--network kapi --ip 172.30.0.2`) çalışır ve `http://kapi:8080` adresine bağlanır; Host başlığını değiştirmez. Kapı yalnız bu
+  adresten gelen isteği kabul eder (`VELA_KAPI_TUNEL`): kutular kapıya istek atamaz. `kapi` ağına başka bir şey bağlama.
 - **Kapı yeniden kurulursa** kutu ağlarından kopar; kişi sayfayı açınca kutu açma görevi yeniden bağlar.
 - **Hesap:** kapı girişte kişinin kutusunu da aynı hesaba bağlar (şifre değil, hesap jetonu gider). Kutu jetonu kişinin klasöründe
   saklar (`veri/oturum.json`, yalnız 10001 okur, şifresiz); sunucunun yedeğinde de bulunur.
@@ -76,8 +77,8 @@ docker compose -p kapi -f bulut/site/kapi-compose.ornek.yml up -d
 
 ## Bilinen sınırlar
 
-- Giriş denemesi sınırı adresi `CF-Connecting-IP` başlığından okur; tünelden gelen istekte onu Cloudflare yazar. Kapının ağındaki bir
-  kutu bu başlığı uydurabilir; hesap başına sınır (15 dakikada 100 yanlış şifre) orada da geçerlidir.
+- Giriş denemesi sınırı adresi `CF-Connecting-IP` başlığından okur; onu Cloudflare yazar. Bir hesaba bütün
+  adreslerden 15 dakikada 100 yanlış şifre denenirse o hesabın girişi süre dolana kadar kapanır; açık oturumlar etkilenmez.
 - Hesap sunucusu bütün girişleri sunucunun tek adresinden görür; kendi deneme sınırı herkes için ortaktır.
 - Cloudflare bir isteğin cevabını en çok 125 saniye bekler. 500 hisselik toplu testin ilk çalışması bunu aşabilir (ölçüm:
   145 sn; sonrakiler 22 sn).
