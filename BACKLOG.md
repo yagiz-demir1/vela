@@ -322,6 +322,12 @@ Gemini'ye verilecek işler bu başlığın altına `GOREV_SABLONU.md` biçiminde
 **Dokunulacak dosyalar:** `src/vela/site_mode.py`, `web/app.py`, `web/__main__.py`, `web/version.py`, `data/pack_sync.py`, `web/static/` (index.html, app.css, app.js, settings.js, guide.js, guide-topics.js, i18n), `bulut/site/`, testler.
 **Kapsam dışı:** giriş kapısı, yedeği indirme, hesap oturumunun kalıcılığı, uzun testlerin arka plan işine çevrilmesi.
 
+## [x] G-1520 · Vadeli serilerde sözleşme geçişi uyarısı (24.12)
+
+**Hedef:** Petrol, gaz ve tahıl vadelisinde test yapan ya da grafiğe bakan kişi, Yahoo serisinin getiriyi saptırdığını görür.
+
+**Bitme şartı (test):** `tests/test_vadeli_gecis.py`: uyarı tek test, toplu test, strateji karması, karşılaştırma ve atölyede yalnız CL=F, BZ=F, NG=F, ZC=F, ZW=F için bir kez çıkar; grafik cevabında kısa uyarı vardır. Tarayıcıda uyarı kutusu ve üç dil (`tests/tarayici/test_liste_vadeli.py`).
+
 ## [x] G-1310 · Strateji kodu dosyaya erişemez (güvenlik, 23.12)
 
 **Amaç:** Atölyeye yazılan ya da başkasından alınan strateji ve gösterge kodu bilgisayardaki dosyaları okuyamaz, yazamaz; ağa ve programlara erişemez. Hazır örnekler ve kayıtlı stratejiler çalışmaya devam eder.

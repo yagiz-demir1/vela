@@ -31,7 +31,7 @@ from vela.engine.orders import add_summaries
 from vela.engine.risk import halt_on_drawdown
 from vela.engine.portfolio import align_closes, cost_rates, equal_weight, run_portfolio
 from vela.data.history import DEFAULT_START_NOTE
-from vela.indicators.coverage import flat_notes, late_notes
+from vela.indicators.coverage import flat_notes, late_notes, roll_notes
 from vela.metrics import finite_or_none, hit_rate, trade_count
 from vela.metrics.trades import net_trade_returns, profit_factor
 from vela.research.evaluate import members_only, weekly_points
@@ -326,7 +326,8 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
         stepped = run_sleeve_orders(sleeve_orders, sleeve_positions, measured_frames, development, start, end, body)
         locked |= {symbol for done in stepped for symbol, item in done.items() if item.run.postponed}
         notes[:0] = dict.fromkeys([note for late in late_series for note in late_notes(late, start)]
-                                  + flat_notes({s: frame.loc[:end] for s, frame in measured_frames.items()}, start))
+                                  + flat_notes({s: frame.loc[:end] for s, frame in measured_frames.items()}, start)
+                                  + roll_notes(measured_frames))
         costs = portfolio_cost(measured_frames, body.cost_bps, body.assumptions, read_daily, development)
         cash_returns, risk_free, cash_notes, cash_frames = period_cash(measured_frames, closes.index, body.assumptions,
                                                                        read_daily)

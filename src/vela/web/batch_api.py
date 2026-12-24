@@ -27,7 +27,7 @@ from vela.engine.portfolio import align_closes, equal_weight, run_portfolio
 from vela.engine.risk import halt_on_drawdown
 from vela.engine.sessions import daily_result, spread_cash
 from vela.data.history import DEFAULT_START_NOTE
-from vela.indicators.coverage import flat_notes, late_notes
+from vela.indicators.coverage import flat_notes, late_notes, roll_notes
 from vela.research.evaluate import Member, evaluate_candidate, members_only, portfolio_weights
 from vela.results.db import log_screen_trials, screen_trials
 from vela.strategies.sandbox import check_code, run_strategy_code_many
@@ -434,7 +434,8 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         extra_notes, survivorship = row_notes(body, done, members, development)
         first_day = min(frame.index[0] for frame in done.frames.values())
         flat = flat_notes({row["symbol"]: history[row["symbol"]] for row in rows}, first_day)  # G-1240
-        notes = late_notes(result.get("late_series"), first_day) + flat + done.notes + extra_notes  # G-1161
+        notes = (late_notes(result.get("late_series"), first_day) + flat + roll_notes(row["symbol"] for row in rows)
+                 + done.notes + extra_notes)  # G-1161, G-1520
         order_summary = order_totals(done.stepped, ordered, risk_info, notes)
         if loaded.start is not None:
             notes.insert(0, DEFAULT_START_NOTE)
