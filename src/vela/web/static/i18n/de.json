@@ -2505,7 +2505,6 @@
     "Önemli olaylar gösterilemiyor: haber arşivi sunucuda henüz yok.": "Wichtige Ereignisse können nicht angezeigt werden: Das Nachrichtenarchiv liegt noch nicht auf dem Server.",
     "Hem sitede hem hesabında kayıtlı veri var. Hangisi kalsın? İki seçenekte de önce sitedeki verinin yedeği alınır; yedeği programı yöneten kişi geri yükleyebilir.": "Sowohl auf der Website als auch in deinem Konto liegen gespeicherte Daten. Was soll bleiben? In beiden Fällen werden die Daten der Website zuerst gesichert; die Person, die das Programm betreibt, kann sie wiederherstellen.",
     "Kod çalıştıran istek sadece kendi sayfamızdan kabul edilir.": "Eine Anfrage, die Code ausführt, wird nur von unserer eigenen Seite angenommen.",
-    "Strateji testi şimdilik sadece günlük (1d) veride yapılır.": "Strategietests laufen derzeit nur mit Tagesdaten (1T).",
     "Kendi göstergelerinde başka zaman dilimi henüz seçilemiyor.": "In eigenen Indikatoren kann noch kein anderer Zeitrahmen gewählt werden.",
     "Yedeği açmak için diskte yeterli boş yer yok.": "Es ist nicht genug freier Speicherplatz vorhanden, um die Sicherung zu öffnen.",
     "Program kapanıyor.": "Das Programm wird beendet.",
@@ -4219,7 +4218,25 @@
     "Kapanışta": "Zum Schlusskurs",
     "Limitli giriş": "Limit-Einstieg",
     "bekleyen limitli emir iptal": "offene Limit-Order storniert",
-    "İşlem nedeni": "Grund"
+    "İşlem nedeni": "Grund",
+    "Testin mum boyu": "Kerzengröße des Tests",
+    "Saatlik (kripto)": "Stündlich (Krypto)",
+    "saatlik": "stündlich",
+    "Süre (saat)": "Dauer (Stunden)",
+    "sonraki saatin açılışı": "Eröffnung der nächsten Stunde",
+    "Saatlik: karar saatin kapanışında, işlem sonraki saatin açılışında. Şimdilik sadece kripto çiftlerinde ve geliştirme döneminde.": "Stündlich: Entscheidung zum Schluss der Stunde, Handel zur Eröffnung der nächsten Stunde. Vorerst nur für Kryptopaare und im Entwicklungszeitraum.",
+    "Saatlik test: karar saatin kapanışında, işlem sonraki saatin açılışında; ölçüler gün sonu (UTC) sermayesinden. Kâğıt işlem, alarm ve toplu test günlük mumla çalışır, bu sonucu tekrarlamaz.": "Stündlicher Test: Entscheidung zum Schluss der Stunde, Handel zur Eröffnung der nächsten Stunde; Kennzahlen aus dem Kapital am Tagesende (UTC). Papierhandel, Alarme und Sammeltest nutzen Tageskerzen und wiederholen dieses Ergebnis nicht.",
+    "Saatlik testte saklanan (final) dönem kapalı; dönemi Geliştirme seç.": "Der zurückgehaltene (finale) Zeitraum ist im stündlichen Test gesperrt; wähle den Entwicklungszeitraum.",
+    "Risk kuralları saatlik testte henüz yok; Risk penceresinden kapat.": "Risikoregeln gibt es im stündlichen Test noch nicht; schalte sie im Risiko-Fenster aus.",
+    "Vergi ve fon gideri saatlik testte henüz yok; Varsayımlar penceresinden kapat.": "Steuer und Fondskosten gibt es im stündlichen Test noch nicht; schalte sie im Fenster Annahmen aus.",
+    "Saatlik test şimdilik sadece al-tut ile karşılaştırır; Varsayımlar penceresinden al-tut seç.": "Der stündliche Test vergleicht vorerst nur mit Kaufen & Halten; wähle es im Fenster Annahmen.",
+    "Saatlik test çiftin kendi parasıyla (dolar) ölçülür; Varsayımlar'da para birimini \"yerel\" seç.": "Der stündliche Test rechnet in der eigenen Währung des Paares (Dollar); wähle in den Annahmen die Währung \"lokal\".",
+    "Katman (spot, vadeli, opsiyon) döndüren strateji saatlik testte henüz ölçülemiyor.": "Eine Strategie mit Ebenen (Spot, Future, Option) kann im stündlichen Test noch nicht gemessen werden.",
+    "emir(...) saatlik testte henüz yok; çıkışı koşulla yaz.": "emir(...) gibt es im stündlichen Test noch nicht; schreibe den Ausstieg als Bedingung.",
+    "Strateji testi günlük (1d) ya da kriptoda saatlik (1h) veride yapılır.": "Der Strategietest läuft mit Tagesdaten (1d) oder bei Krypto mit Stundendaten (1h).",
+    "Saatlik test sonucu başka teste gönderilemez: öteki testler günlük mumla çalışır.": "Ein stündliches Testergebnis kann nicht an einen anderen Test gesendet werden: Die anderen Tests nutzen Tageskerzen.",
+    "Karşılaştırma günlük mumla çalışır; Test ayarlarında mumu Günlük seç.": "Der Vergleich nutzt Tageskerzen; wähle in den Testeinstellungen tägliche Kerzen.",
+    "Saatlik test şimdilik sadece kripto çiftlerinde var: öteki piyasalarda 29.11.2024 öncesi saatlik veri yok. Bu sembolü günlük mumla test et.": "Den stündlichen Test gibt es vorerst nur für Kryptopaare: Für andere Märkte fehlen Stundendaten vor dem 29.11.2024. Teste dieses Symbol mit Tageskerzen."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -5269,6 +5286,9 @@
     "{}: {} stratejisinin sinyali değişti": "{1}: Signal der Strategie {2} hat sich geändert",
     "{}: {} doğru oldu": "{1}: {2} ist eingetreten",
     "{} kapanışı {} üstüne çıktı": "{1} schloss über {2}",
-    "{} kapanışı {} altına indi": "{1} schloss unter {2}"
+    "{} kapanışı {} altına indi": "{1} schloss unter {2}",
+    "{} saatlik testte kullanılamaz: günde bir değeri var ve günün ilk saatinde henüz bilinmiyor; test geleceğe bakardı.": "{1} geht im stündlichen Test nicht: Es gibt einen Wert pro Tag, der in der ersten Stunde noch nicht bekannt ist; der Test würde in die Zukunft sehen.",
+    "zaman=\"{}\" saatlik testte kullanılamaz: karar hep saatin kapanışındadır; zaman=... kısmını sil.": "zaman=\"{1}\" geht im stündlichen Test nicht: Die Entscheidung fällt immer zum Schluss der Stunde; entferne zaman=...",
+    "Saatlik testte saklanan dönem kapalı: final başlangıcı {} gününden sonraya alınamaz.": "Der zurückgehaltene Zeitraum ist im stündlichen Test gesperrt: Er kann nicht nach dem {1} beginnen."
   }
 }

@@ -2505,7 +2505,6 @@
     "Önemli olaylar gösterilemiyor: haber arşivi sunucuda henüz yok.": "Important events cannot be shown: the news archive is not on the server yet.",
     "Hem sitede hem hesabında kayıtlı veri var. Hangisi kalsın? İki seçenekte de önce sitedeki verinin yedeği alınır; yedeği programı yöneten kişi geri yükleyebilir.": "There is saved data both on the site and in your account. Which should stay? In both cases the data on the site is backed up first; the person who runs the program can restore it.",
     "Kod çalıştıran istek sadece kendi sayfamızdan kabul edilir.": "A request that runs code is only accepted from our own page.",
-    "Strateji testi şimdilik sadece günlük (1d) veride yapılır.": "Strategy tests currently run only on daily (1d) data.",
     "Kendi göstergelerinde başka zaman dilimi henüz seçilemiyor.": "Another timeframe cannot be chosen yet in custom indicators.",
     "Yedeği açmak için diskte yeterli boş yer yok.": "There is not enough free disk space to open the backup.",
     "Program kapanıyor.": "The program is closing.",
@@ -4219,7 +4218,25 @@
     "Kapanışta": "At the close",
     "Limitli giriş": "Limit entry",
     "bekleyen limitli emir iptal": "pending limit order cancelled",
-    "İşlem nedeni": "Reason"
+    "İşlem nedeni": "Reason",
+    "Testin mum boyu": "Candle size of the test",
+    "Saatlik (kripto)": "Hourly (crypto)",
+    "saatlik": "hourly",
+    "Süre (saat)": "Length (hours)",
+    "sonraki saatin açılışı": "next hour's open",
+    "Saatlik: karar saatin kapanışında, işlem sonraki saatin açılışında. Şimdilik sadece kripto çiftlerinde ve geliştirme döneminde.": "Hourly: the decision is made at the hour's close, the trade at the next hour's open. For now only for crypto pairs and in the development period.",
+    "Saatlik test: karar saatin kapanışında, işlem sonraki saatin açılışında; ölçüler gün sonu (UTC) sermayesinden. Kâğıt işlem, alarm ve toplu test günlük mumla çalışır, bu sonucu tekrarlamaz.": "Hourly test: the decision is made at the hour's close, the trade at the next hour's open; measures use the capital at the end of each day (UTC). Paper trading, alarms and the batch test use daily candles and will not repeat this result.",
+    "Saatlik testte saklanan (final) dönem kapalı; dönemi Geliştirme seç.": "The reserved (final) period is closed in the hourly test; choose the Development period.",
+    "Risk kuralları saatlik testte henüz yok; Risk penceresinden kapat.": "Risk rules are not available in the hourly test yet; turn them off in the Risk window.",
+    "Vergi ve fon gideri saatlik testte henüz yok; Varsayımlar penceresinden kapat.": "Tax and fund costs are not available in the hourly test yet; turn them off in the Assumptions window.",
+    "Saatlik test şimdilik sadece al-tut ile karşılaştırır; Varsayımlar penceresinden al-tut seç.": "For now the hourly test compares only with buy & hold; choose buy & hold in the Assumptions window.",
+    "Saatlik test çiftin kendi parasıyla (dolar) ölçülür; Varsayımlar'da para birimini \"yerel\" seç.": "The hourly test is measured in the pair's own currency (dollar); choose \"local\" as the currency in Assumptions.",
+    "Katman (spot, vadeli, opsiyon) döndüren strateji saatlik testte henüz ölçülemiyor.": "A strategy that returns layers (spot, futures, option) cannot be measured in the hourly test yet.",
+    "emir(...) saatlik testte henüz yok; çıkışı koşulla yaz.": "emir(...) is not available in the hourly test yet; write the exit as a condition.",
+    "Strateji testi günlük (1d) ya da kriptoda saatlik (1h) veride yapılır.": "The strategy test runs on daily (1d) data or, for crypto, on hourly (1h) data.",
+    "Saatlik test sonucu başka teste gönderilemez: öteki testler günlük mumla çalışır.": "An hourly test result cannot be sent to another test: the other tests use daily candles.",
+    "Karşılaştırma günlük mumla çalışır; Test ayarlarında mumu Günlük seç.": "The comparison uses daily candles; choose Daily candles in the test settings.",
+    "Saatlik test şimdilik sadece kripto çiftlerinde var: öteki piyasalarda 29.11.2024 öncesi saatlik veri yok. Bu sembolü günlük mumla test et.": "For now the hourly test exists only for crypto pairs: other markets have no hourly data before 29 Nov 2024. Test this symbol with daily candles."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -5269,6 +5286,9 @@
     "{}: {} stratejisinin sinyali değişti": "{1}: the signal of strategy {2} changed",
     "{}: {} doğru oldu": "{1}: {2} became true",
     "{} kapanışı {} üstüne çıktı": "{1} closed above {2}",
-    "{} kapanışı {} altına indi": "{1} closed below {2}"
+    "{} kapanışı {} altına indi": "{1} closed below {2}",
+    "{} saatlik testte kullanılamaz: günde bir değeri var ve günün ilk saatinde henüz bilinmiyor; test geleceğe bakardı.": "{1} cannot be used in the hourly test: it has one value a day, which is not yet known in the day's first hour; the test would look ahead.",
+    "zaman=\"{}\" saatlik testte kullanılamaz: karar hep saatin kapanışındadır; zaman=... kısmını sil.": "zaman=\"{1}\" cannot be used in the hourly test: the decision is always at the hour's close; remove zaman=...",
+    "Saatlik testte saklanan dönem kapalı: final başlangıcı {} gününden sonraya alınamaz.": "The reserved period is closed in the hourly test: the final period cannot start after {1}."
   }
 }

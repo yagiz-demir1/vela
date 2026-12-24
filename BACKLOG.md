@@ -218,6 +218,14 @@ Gemini'ye verilecek işler bu başlığın altına `GOREV_SABLONU.md` biçiminde
 
 **Kapsam dışı:** Dar ekran ve telefon görünümü (G-1480…1489), denemedeki öteki küçük bulgular (sonraki öneri).
 
+## [x] G-1472 · Saatlik strateji testinin en küçük hâli (Yağız 24.12)
+
+**Hedef:** Grafiğin altındaki "Kendi stratejini yaz" testinde mum boyu seçilir: Günlük (varsayılan) ya da Saatlik (sadece kripto, sadece geliştirme dönemi).
+
+**Bitme şartı (test):** `tests/test_saatlik_test.py` (günde bir karar veren strateji günlük testle aynı sonucu verir, bir saat ileri bakan kod yakalanır), `tests/tarayici/test_strateji_paneli.py`.
+
+**Kapsam dışı:** Risk kuralları, gün içi emirler, katmanlar, vergi, endeks karşılaştırması, parametre arama, toplu test, karma, kâğıt işlem ve alarm; 2/4 saatlik mum; kripto dışı semboller.
+
 ## [x] G-1471 · Kripto çiftleri (Yağız 24.12)
 
 **Hedef:** BTC, ETH, BNB, LTC ve XRP (USDT karşılığı) günlük ve 1/2/4 saatlik mumlarla grafikte ve strateji testinde açılır; ayrı "Kripto" listesindedir, varsayılan sekmelerde yoktur.

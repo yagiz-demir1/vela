@@ -776,8 +776,8 @@ def _download(symbol: str, info_dict: dict, source: Callable | None, cache_dir: 
             raw = {**raw, "info": {}}
         # Varsayılan görünüm iki dönemi yazar; "Tüm geçmiş" istenince aynı indirmeden bütün dönemli kayıtlar da yazılır.
         views = (False, True) if full_history else (False,)
-        results = {(name, full): _keep_market(_build(symbol, info_dict, raw, name, full, read_fx),
-                                              cache_dir / _cache_name(symbol, name, full), symbol)
+        last = {name: _last_market(cache_dir, symbol, name, raw.get("source", "Yahoo")) for name in ("annual", "quarterly")}
+        results = {(name, full): _keep_market(_build(symbol, info_dict, raw, name, full, read_fx), last[name], raw["info"])
                    for name in ("annual", "quarterly") for full in views}
         cache_dir.mkdir(parents=True, exist_ok=True)
         for (name, full), result in results.items():
@@ -785,21 +785,32 @@ def _download(symbol: str, info_dict: dict, source: Callable | None, cache_dir: 
         return results[(period, full_history)]
 
 
-def _keep_market(result: dict[str, Any], path: Path, symbol: str) -> dict[str, Any]:
-    """Kaynak piyasa değerini boş döndürdüyse önceki kaydın değeri ve fiyatlı oranları kalır (G-1493).
+def _last_market(cache_dir: Path, symbol: str, period: str, source: str) -> dict | None:
+    """Bu dönemin piyasa değeri dolu en yeni kaydı ("Tüm geçmiş" kaydı ile varsayılan kayıt aynı değerleri taşır);
+    `market_from` o değerin alındığı gün. Tabloları başka kaynaktan gelen kayıt sayılmaz: para birimi farklı olabilir."""
+    found = []
+    for full in (False, True):
+        path = cache_dir / _cache_name(symbol, period, full)
+        old, _ = _cache_state(path, symbol, 0)
+        if (old is None or old.get("card_version") != CARD_VERSION or old["source"] != source
+                or (old.get("stats") or {}).get("market_cap") is None):
+            continue
+        taken = old.get("market_from") or datetime.fromtimestamp(path.stat().st_mtime).date().isoformat()
+        found.append({**old, "market_from": taken})
+    return max(found, key=lambda old: old["market_from"], default=None)
 
-    `market_from`: o değerlerin alındığı gün; `MARKET_KEEP`'ten eskiyse kart boş kalır."""
-    if result["stats"]["market_cap"] is not None:
+
+def _keep_market(result: dict[str, Any], old: dict | None, info: dict) -> dict[str, Any]:
+    """Kaynak piyasa değerini boş döndürdüyse önceki kaydın değeri ve fiyatlı oranları kalır; `MARKET_KEEP`'ten
+    eskiyse kart boş kalır (G-1493)."""
+    if result["stats"]["market_cap"] is not None or old is None:
         return result
-    old, _ = _cache_state(path, symbol, 0)
-    if old is None or old.get("card_version") != CARD_VERSION or (old.get("stats") or {}).get("market_cap") is None:
-        return result
-    taken = old.get("market_from") or datetime.fromtimestamp(path.stat().st_mtime).date().isoformat()
-    if datetime.now() - datetime.fromisoformat(taken) > MARKET_KEEP:
+    if datetime.now() - datetime.fromisoformat(old["market_from"]) > MARKET_KEEP:
         return result
     kept = {key: old["stats"].get(key) for key in ("market_cap", *PRICE_RATIOS) if result["stats"].get(key) is None}
     # Boş cevapta tablonun para birimi de gelmez (AZN.L sterlin sanılırdı): önceki kayıttaki kalır.
-    return {**result, "currency": old["currency"], "stats": {**result["stats"], **kept}, "market_from": taken}
+    currency = info.get("financialCurrency") or old["currency"]
+    return {**result, "currency": currency, "stats": {**result["stats"], **kept}, "market_from": old["market_from"]}
 
 
 def _build(symbol: str, info_dict: dict, raw: dict[str, Any], period: str, full_history: bool = False,

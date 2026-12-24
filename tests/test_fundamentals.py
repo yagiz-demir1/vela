@@ -970,6 +970,23 @@ def test_empty_market_answer_keeps_the_currency_of_the_tables(tmp_path):
     assert read({})["currency"] == "USD"
 
 
+def test_full_history_view_also_keeps_the_last_market_value(tmp_path):
+    _read(tmp_path, MARKET_INFO)
+    _aged(tmp_path, days=8)
+    full = fundamentals.get_financials("AAPL", source=FakeSource(info={}), cache_dir=tmp_path, full_history=True)
+    assert full["stats"]["market_cap"] == 1000.0 and full["market_from"]
+
+
+def test_market_value_is_not_taken_from_tables_of_another_source(tmp_path):
+    """THYAO: Yahoo yedeğinin dolar kaydı, İş Yatırım'ın lira tablosuna para birimi ve oran vermez."""
+    def read(info, **extra):
+        return fundamentals.get_financials("THYAO.IS", source=FakeSource(info=info, **extra), cache_dir=tmp_path, max_age_days=0)
+
+    read(MARKET_INFO)
+    lira = read({"financialCurrency": "TRY"}, source="İş Yatırım")
+    assert lira["currency"] == "TRY" and lira["stats"]["market_cap"] is None and "market_from" not in lira
+
+
 def test_card_left_empty_by_an_older_version_recovers_after_an_hour(tmp_path):
     """24.12: SAP, BASF, Allianz, AstraZeneca ve Akbank'ın boş yazılmış kayıtları 7 gün beklemeden toparlanır."""
     assert _read(tmp_path, {})["stats"]["market_cap"] is None

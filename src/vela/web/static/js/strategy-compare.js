@@ -265,7 +265,10 @@ async function run(event) {
 export function setupStrategyCompare({ getCode, getCost, onOpenSymbol, getSymbol, getPeriod, showComparison }) {
   Object.assign(compare, { getCode, getCost, onOpenSymbol, getSymbol, getPeriod, showComparison });
   $('toplu-karsilastir').addEventListener('click', () => openDialog('toplu'));
-  $('strateji-karsilastir').addEventListener('click', () => openDialog('tek'));
+  $('strateji-karsilastir').addEventListener('click', () => {
+    if ($('strateji-mum').value === '1h') setSingleStatus('Karşılaştırma günlük mumla çalışır; Test ayarlarında mumu Günlük seç.', 'hata');
+    else openDialog('tek');
+  });
   $('karsilastir-formu').addEventListener('submit', run);
   $('karsilastir-iptal').addEventListener('click', () => $('karsilastir-penceresi').close());
 }

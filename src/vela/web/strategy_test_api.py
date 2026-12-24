@@ -54,6 +54,7 @@ from vela.web.assumptions import (
 from vela.web.benchmarks import CASH_LABEL, HOLD_LABEL, benchmark_equity
 from vela.web.candles import clean_candles, known_symbol, series_to_points
 from vela.web.history_api import remember
+from vela.web.hourly_test import hourly_test
 from vela.web.layered_measure import LAYERED_EXECUTIONS, account_for, layer_notes, layered_assumptions, layered_trades
 from vela.web.order_measure import IN_CODE_AND_WINDOW, NO_OVERNIGHT, order_notes, order_steps, step_result, used_orders
 from vela.web.real_returns import real_summary
@@ -250,8 +251,10 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
         """Python stratejisini seçili sembolün günlük verisinde test eder; her test bir deneme sayılır (G-094)."""
         check_own_page(request)  # önce: reddedilen istekte hiçbir şey çalışmaz
         known_symbol(body.symbol)
+        if body.timeframe == "1h":  # G-1472
+            return hourly_test(body, read_or_download=read_or_download, read_daily=read_daily, results_db=results_db)
         if body.timeframe != "1d":
-            raise HTTPException(400, "Strateji testi şimdilik sadece günlük (1d) veride yapılır.")
+            raise HTTPException(400, "Strateji testi günlük (1d) ya da kriptoda saatlik (1h) veride yapılır.")
         if body.period not in PERIODS:
             raise HTTPException(400, f"Bilinmeyen dönem: {body.period!r}; seçenekler: {', '.join(PERIODS)}.")
 

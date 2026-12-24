@@ -141,7 +141,7 @@ const TABS = {
 // Üstteki ayarlardan hangisi hangi sekmede işe yarar (06.12): kullanılmayan ayar o sekmede gösterilmez.
 // Toplu test ve tarama hep geliştirme dönemindedir; Durum ve Kayıtlılar test yapmaz.
 const TAB_SETTINGS = {
-  kod: ['donem', 'maliyet', 'varsayim', 'karsilastir'], sonuc: ['donem', 'maliyet', 'varsayim', 'karsilastir'],
+  kod: ['donem', 'mum', 'maliyet', 'varsayim', 'karsilastir'], sonuc: ['donem', 'mum', 'maliyet', 'varsayim', 'karsilastir'],
   toplu: ['maliyet', 'varsayim'],
   kayitli: [], bugun: [], alarm: [],
 };
@@ -149,6 +149,7 @@ const TAB_SETTINGS = {
 function showTabSettings(name) {
   const used = TAB_SETTINGS[name] ?? [];
   $('strateji-donem').closest('label').hidden = !used.includes('donem');
+  $('strateji-mum').closest('label').hidden = !used.includes('mum');
   $('strateji-maliyet').closest('label').hidden = !used.includes('maliyet');
   $('varsayimlar').hidden = !used.includes('varsayim');
   $('strateji-karsilastir').hidden = !used.includes('karsilastir'); // tek sembol karşılaştırması (07.12)
@@ -198,7 +199,7 @@ function setupMenus() {
   window.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeMenus(); });
   // Menüden pencere açan ya da sekme seçen düğmeler menüyü kapatır (Dönem/Maliyet değiştirirken açık kalır).
   for (const id of ['varsayimlar', 'risk-ayarlari', 'strateji-karsilastir']) $(id).addEventListener('click', () => closeMenus());
-  for (const id of ['strateji-donem', 'strateji-maliyet', 'test-baslangic', 'test-bitis', 'test-siniri']) {
+  for (const id of ['strateji-donem', 'strateji-mum', 'strateji-maliyet', 'test-baslangic', 'test-bitis', 'test-siniri']) {
     $(id).addEventListener('change', showTestSummary);
   }
   $('test-ayarlari').addEventListener('click', showDefaultPeriods);
@@ -220,7 +221,8 @@ function showTestSummary() {
   const cost = $('strateji-maliyet').disabled ? 'piyasa maliyeti' : `${costBps()} bps`; // Varsayımlar: piyasaya göre
   const range = $('test-baslangic').value || $('test-bitis').value ? ' · tarih aralığı' : '';
   const boundary = $('test-siniri').value ? ' · final sınırı değişti' : '';
-  $('test-ayar-ozet').textContent = `${period}${range}${boundary} · ${cost}${risk}`;
+  const hourly = $('strateji-mum').value === '1h' ? ' · saatlik' : ''; // G-1472
+  $('test-ayar-ozet').textContent = `${period}${hourly}${range}${boundary} · ${cost}${risk}`;
 }
 
 // G-395: Test ayarları açılınca seçili sembolün varsayılan dönemleri tarih alanlarının altına yazılır.
@@ -291,7 +293,7 @@ function renderSummary(result, request) {
   const last = result.equity.at(-1)?.time;
   const range = first !== undefined ? ` ${day(first)} – ${day(last)}` : '';
   const header = `${result.name} · ${request.symbol} · ${PERIOD_NAMES[result.period]} dönemi${range} · ${result.cost_bps ?? request.cost_bps} bps · `
-    + `${assumptionsLabel({ ...result.assumptions, tax: result.after_costs?.settings })} · günlük` // G-111: sonucun hangi varsayımla hesaplandığı
+    + `${assumptionsLabel({ ...result.assumptions, tax: result.after_costs?.settings })} · ${result.timeframe === '1h' ? 'saatlik' : 'günlük'}` // G-111: sonucun hangi varsayımla hesaplandığı
     + (result.risk ? ` · ${riskLabel(result.risk.settings)}` : '');
   summary.append(element('div', 'baslik', header));
 
@@ -547,12 +549,14 @@ const TRADE_COLUMNS = [
   ['En iyi', (trade) => percent(trade.en_iyi, true), 'İşlem sürerken görülen en büyük kazanç, giriş fiyatına göre (MFE)'],
   ['Gün', (trade) => whole(trade.gun)],
 ];
+const HOURS_COLUMN = ['Süre (saat)', (trade) => whole(trade.saat)]; // G-1472: saatlik testte 'Gün' yerine
 // G-1410: gün içi emir varsa işlemin neden kapandığı (`engine/orders.py`).
 const REASON_COLUMN = ['Çıkış nedeni', (trade) => exitReason(trade) || '–'];
 
 function renderTrades(result) {
   const table = $('islem-tablosu');
-  const columns = result.orders ? [...TRADE_COLUMNS, REASON_COLUMN] : TRADE_COLUMNS;
+  const base = result.timeframe === '1h' ? [...TRADE_COLUMNS.slice(0, -1), HOURS_COLUMN] : TRADE_COLUMNS;
+  const columns = result.orders ? [...base, REASON_COLUMN] : base;
   const head = element('thead');
   const headRow = element('tr');
   for (const [label, , hint] of columns) {
@@ -657,7 +661,7 @@ async function runTest() {
   const request = {
     code: $('strateji-kodu').value,
     symbol: panel.getSymbol(),
-    timeframe: '1d',
+    timeframe: $('strateji-mum').value, // G-1472: saatlik sadece kriptoda
     period: $('strateji-donem').value,
     cost_bps: costBps(),
     assumptions: getAssumptions(),

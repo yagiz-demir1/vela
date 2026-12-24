@@ -40,3 +40,10 @@ test('profitFactorText: zarar eden işlem yoksa yazıyla, işlem yoksa –', () 
   assert.equal(profitFactorText(null, null), '–');
   assert.notEqual(profitFactorText(1.5, 0.4), '–');
 });
+
+test('G-1472: saatlik testte gün yerine saat sütunu, tarihler saatiyle', () => {
+  const trade = { ...TRADES[0], giris_tarihi: '2024-01-02 07:00', saat: 12, gun: 0 };
+  const lines = tradesCsv([trade], side, same, 'tr').split('\r\n');
+  assert.ok(lines[0].endsWith(';Süre (saat)') && lines[1].endsWith(';12'));
+  assert.ok(lines[1].includes(';2024-01-02 07:00;'));
+});
