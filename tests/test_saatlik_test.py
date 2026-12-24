@@ -131,4 +131,5 @@ def test_hourly_result_is_counted_and_stored_as_hourly(client):
     after = run(client, FAST).json()
     assert after["trials"] == before["trials"] + 1
     row = client.get(f"/api/history/{after['history_id']}").json()
-    assert "sonraki saatin açılışı" in str(row)
+    assert row["assumptions"]["execution_label"] == "sonraki saatin açılışı"
+    assert row["assumptions"]["timeframe"] == "1h"  # ekran bununla günlük testlere göndermeyi kapatır

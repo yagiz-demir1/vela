@@ -675,6 +675,9 @@ def test_hourly_test_runs_for_crypto_and_explains_itself_elsewhere(app):
     head = app.page.inner_text("#islem-tablosu thead")
     assert "Süre (saat)" in head and "Gün" not in head
     assert ":00" in app.page.inner_text("#islem-tablosu tbody tr:first-child")
+    app.page.click("#strateji-karsilastir")
+    assert "günlük mumla" in app.page.inner_text("#strateji-durum")
+    assert not app.page.is_visible("#karsilastir-penceresi")
     assert app.problems == []
 
     app.open("#THYAO.IS/1d")  # kod ve mum seçimi kalır

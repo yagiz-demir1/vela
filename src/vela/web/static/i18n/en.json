@@ -4234,7 +4234,9 @@
     "Saatlik test çiftin kendi parasıyla (dolar) ölçülür; Varsayımlar'da para birimini \"yerel\" seç.": "The hourly test is measured in the pair's own currency (dollar); choose \"local\" as the currency in Assumptions.",
     "Katman (spot, vadeli, opsiyon) döndüren strateji saatlik testte henüz ölçülemiyor.": "A strategy that returns layers (spot, futures, option) cannot be measured in the hourly test yet.",
     "emir(...) saatlik testte henüz yok; çıkışı koşulla yaz.": "emir(...) is not available in the hourly test yet; write the exit as a condition.",
-    "Strateji testi günlük (1d) ya da kriptoda saatlik (1h) veride yapılır.": "The strategy test runs on daily (1d) data or, for crypto, on hourly (1h) data."
+    "Strateji testi günlük (1d) ya da kriptoda saatlik (1h) veride yapılır.": "The strategy test runs on daily (1d) data or, for crypto, on hourly (1h) data.",
+    "Saatlik test sonucu başka teste gönderilemez: öteki testler günlük mumla çalışır.": "An hourly test result cannot be sent to another test: the other tests use daily candles.",
+    "Karşılaştırma günlük mumla çalışır; Test ayarlarında mumu Günlük seç.": "The comparison uses daily candles; choose Daily candles in the test settings."
   },
   "scoped": {
     "#ayarlar-tema": {

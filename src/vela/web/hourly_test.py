@@ -195,7 +195,7 @@ def hourly_test(body: StrategyTest, *, read_or_download: Callable, read_daily: C
     lookahead = sorted({pd.Timestamp(day).date().isoformat() for day in result["lookahead"]})
     history_id = remember(
         results_db, kind="tek", strategy=result["name"], target=body.symbol, period=body.period, cost_bps=cost_bps,
-        assumptions={**shown, **({"final_boundary": boundary} if body.cutoff else {})}, params=result["params"],
+        assumptions={**shown, "timeframe": "1h", **({"final_boundary": boundary} if body.cutoff else {})}, params=result["params"],
         metrics=clean_metrics, benchmark=clean_benchmark, start=start, end=end, code=body.code, equity=equity, risk_free=risk_free,
         detail={"curves": {"equity": weekly_points(equity), "benchmark_equity": weekly_points(benchmark)}, "lookahead": lookahead,
                 "without_best": without_best, "notes": notes, "benchmark_label": HOLD_LABEL})

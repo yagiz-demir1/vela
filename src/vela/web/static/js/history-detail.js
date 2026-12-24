@@ -140,6 +140,9 @@ function originLine(item, rows, { describe, open }) {
   return [line];
 }
 
+const HOURLY_ONLY = 'Saatlik test sonucu başka teste gönderilemez: öteki testler günlük mumla çalışır.';
+const isHourly = (item) => item.assumptions?.timeframe === '1h';
+
 function sendButtons(item, source, setNote) {
   const sent = {
     origin: originOf(item), label: source.label, code: source.code, assumptions: source.assumptions, risk: source.risk,
@@ -155,7 +158,7 @@ function sendButtons(item, source, setNote) {
     button('Parametre aramaya gönder', 'gonder-parametre', () => sendToParamSearch(sent), 'Komşu ayarlar da çalışıyor mu?'),
     cross,
   ];
-  for (const node of buttons) node.disabled = !source.code;
+  for (const node of buttons) node.disabled = !source.code || isHourly(item); // G-1472: öteki testler günlük mumla
   return buttons;
 }
 
@@ -166,6 +169,7 @@ export async function historyDetail(item, rows, tools) {
   const view = await examView(item, source, rows);
   const node = element('div', 'gecmis-ayrinti');
   const note = element('p', 'soluk-not', source.code ? '' : 'Bu kayıtta kod saklanmamış: başka teste gönderilemez.');
+  if (source.code && isHourly(item)) note.textContent = HOURLY_ONLY;
   note.setAttribute('role', 'status');
   const actions = element('div', 'detay-dugmeleri');
   actions.append(...sendButtons(item, source, (text) => { note.textContent = text; }));
