@@ -325,9 +325,8 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
         notes[:0] = period_notes
         stepped = run_sleeve_orders(sleeve_orders, sleeve_positions, measured_frames, development, start, end, body)
         locked |= {symbol for done in stepped for symbol, item in done.items() if item.run.postponed}
-        notes[:0] = dict.fromkeys([note for late in late_series for note in late_notes(late, start)]
-                                  + flat_notes({s: frame.loc[:end] for s, frame in measured_frames.items()}, start)
-                                  + roll_notes(measured_frames))
+        flat = flat_notes({s: frame.loc[:end] for s, frame in measured_frames.items()}, start) + roll_notes(measured_frames)
+        notes[:0] = dict.fromkeys([note for late in late_series for note in late_notes(late, start)] + flat)
         costs = portfolio_cost(measured_frames, body.cost_bps, body.assumptions, read_daily, development)
         cash_returns, risk_free, cash_notes, cash_frames = period_cash(measured_frames, closes.index, body.assumptions,
                                                                        read_daily)

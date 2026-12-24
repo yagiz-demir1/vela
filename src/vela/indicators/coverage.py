@@ -95,15 +95,19 @@ def _roll_gap(symbol: str) -> tuple[str, int, str]:
 
 
 def roll_notes(symbols: Iterable[str]) -> list[str]:
-    """Sözleşme geçişi getiriyi saptıran vadeliler için sembol başına bir uyarı (G-1520)."""
-    notes = []
-    for symbol in dict.fromkeys(symbols):
-        if symbol in ROLL_GAPS:
-            fund, year, gap = _roll_gap(symbol)
-            notes.append(f"{ROLL_PREFIX} {symbol} Yahoo'da en yakın sözleşmelerin birleşimidir; sözleşme geçişindeki fiyat "
-                         f"farkı getiri gibi görünür. {year}–2024 arasında gerçek fondan ({fund}) {gap} getiri gösterdi. "
-                         "Stratejinin ve al-tut'un getirisi gerçekte alınandan sapar.")
-    return notes
+    """Sözleşme geçişi getiriyi saptıran vadeliler için tek uyarı; birden çok sembol aynı notta toplanır (G-1520)."""
+    asked = set(symbols)
+    found = [symbol for symbol in ROLL_GAPS if symbol in asked]  # hep aynı sırada
+    if not found:
+        return []
+    if len(found) == 1:
+        fund, year, gap = _roll_gap(found[0])
+        measured = f"{year}–2024 arasında gerçek fondan ({fund}) {gap} getiri gösterdi."
+    else:
+        gaps = ", ".join(f"{symbol} {ROLL_GAPS[symbol][2]:+d}".replace("-", "−") for symbol in found)
+        measured = f"2024 sonuna kadar gerçek fonlara göre yıllık fark (puan): {gaps}."
+    return [f"{ROLL_PREFIX} {', '.join(found)} Yahoo'da en yakın sözleşmelerin birleşimidir; sözleşme geçişindeki fiyat farkı "
+            f"getiri gibi görünür. {measured} Stratejinin ve al-tut'un getirisi gerçekte alınandan sapar."]
 
 
 def roll_short_note(symbol: str) -> str | None:

@@ -51,7 +51,12 @@ def test_only_oil_gas_and_grain_futures_warn():
     warned = [symbol for symbol in symbols if coverage.roll_notes([symbol])]
     assert sorted(warned) == SPLICED == sorted(coverage.ROLL_GAPS)
     assert all((coverage.roll_short_note(symbol) is not None) == (symbol in SPLICED) for symbol in symbols)
-    assert len(coverage.roll_notes(["AAPL", "CL=F", "CL=F", "ZW=F"])) == 2  # sembol başına bir not
+
+
+def test_a_basket_gets_one_note_with_every_gap():
+    note, = coverage.roll_notes(["AAPL", "CL=F", "BZ=F", "CL=F"])
+    assert note.startswith("Vadeli seri: CL=F, BZ=F ") and "(puan): CL=F +10, BZ=F −1." in note
+    assert coverage.roll_notes(["AAPL", "GC=F"]) == []
 
 
 @pytest.mark.parametrize("symbol,count", [("CL=F", 1), ("GC=F", 0)])

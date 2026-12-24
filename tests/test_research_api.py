@@ -8,6 +8,7 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
+from vela.indicators.coverage import roll_notes
 from vela.research.store import list_candidates
 from vela.results.db import count_trials
 from vela.strategies.python_strategy import compile_strategy, lookahead_dates
@@ -116,7 +117,7 @@ def test_research_runs_in_background_on_development_data_and_is_summarised(make,
     assert [c["name"] for c in data["candidates"]] == ["Ortalama üstü", "Hep içeride"]
     assert all(c["decision"] in {"zayıf", "final testine hazır", "geleceğe bakıyor"} for c in data["candidates"])
     assert data["period"] == {"cutoff": "2024-01-01", "start": "2016-01-01", "end": "2023-12-29", "early_missing": False,
-                              "missing": []}
+                              "missing": roll_notes(["BZ=F", "CL=F", "NG=F", "ZC=F", "ZW=F"])}  # G-1520
     assert client.app.seen["last_date"] < pd.Timestamp("2024-01-01")  # model ve kod final verisini görmedi
     assert data["model"] == "sahte"
     assert count_trials(str(tmp_path / "sonuc.sqlite"), "gelistirme", source="arastirma") == 2
