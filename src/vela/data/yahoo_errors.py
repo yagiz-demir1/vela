@@ -16,6 +16,7 @@ from contextlib import contextmanager
 
 import pandas as pd
 
+from vela.data import closing
 from vela.data.turn import out_of_turn
 
 MESSAGES = {
@@ -60,7 +61,7 @@ LONGEST_PAUSE = 300
 class LimitGate:
     """Yahoo istek sınırının ortak bekleme süresi (bütün iş parçacıkları)."""
 
-    def __init__(self, clock=time.monotonic, sleep=time.sleep):
+    def __init__(self, clock=time.monotonic, sleep=closing.sleep):
         self._clock, self._sleep, self._guard = clock, sleep, threading.Lock()
         self._until, self._pause = float("-inf"), 0
 
@@ -84,9 +85,10 @@ class LimitGate:
                 self._pause = 0
 
     def wait(self, deadline: float) -> bool:
-        """Beklemenin bitmesini bekler; süre `deadline`'a sığmıyorsa hiç beklemeden False."""
+        """Beklemenin bitmesini bekler; süre `deadline`'a sığmıyorsa hiç beklemeden, program
+        kapanıyorsa hemen False."""
         while (left := self.remaining()) > 0:
-            if self._clock() + left > deadline:
+            if closing.begun() or self._clock() + left > deadline:
                 return False
             self._sleep(left)
         return True
