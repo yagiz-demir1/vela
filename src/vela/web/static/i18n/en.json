@@ -3953,7 +3953,10 @@
     "Strateji zaten kazandırmamış: bu sınav anlamlı değil.": "The strategy made no gain anyway: this exam is not meaningful.",
     "karşılaştırma seçimi": "comparison choice",
     "vergi ve fon gideri": "tax and fund cost",
-    "final sınırı": "final boundary"
+    "final sınırı": "final boundary",
+    "Uzun işlem sürüyor": "Long operation running",
+    "Uzun süren işlem sunucuda sürüyor; bitince sonucu bu sayfada görünür": "A long calculation is running on the server; its result appears on this page when it finishes",
+    "Bu işlemin sonucu artık sunucuda yok (program yeniden başlamış olabilir). Test bittiyse kaydı Sonuç geçmişi'ndedir; yoksa yeniden başlatın.": "The result of this calculation is no longer on the server (the program may have restarted). If the test finished, its record is in the result history; otherwise start it again."
   },
   "scoped": {
     "#ayarlar-tema": {

@@ -310,7 +310,7 @@ Yağız 23.12: testleri birleştir, gereksizleri sil, aynı işlemin sonucunu te
 - **Neden:** kayıtlar ve bellekteki önbellekler tek kişiye göre yazılmış; program içinde kullanıcı ayırmak ~25 dosyaya dokunur ve unutulan tek yer başkasının verisini gösterir.
 - **Kendi sayfa denetimi** sitede Host ve Origin'i ayardaki adresle karşılaştırır, isteğin şemasına ve `X-Forwarded-*` başlıklarına bakmaz (kapı http ile iletir). Yanlış yazılmış adreste program açılmaz; ayar yokken dış ad dinlenmez.
 - **Veri paketini** sunucu indirir, kutular salt okunur görür. İndirme 10001 kullanıcısıyla çalışmalı: dosyalar 0600 yazılır, okunamayan paket hatasız Yahoo'ya düşer.
-- **Bilinen sınır:** Cloudflare cevabı en çok 125 sn bekler; 500 hisselik toplu testin ilk çalışması 145 sn sürebilir. Uzun testler ayrı görevde arka plan işine çevrilecek.
+- **Bilinen sınır:** Cloudflare cevabı en çok 125 sn bekler; 500 hisselik toplu testin ilk çalışması 145 sn sürebilir. Çözümü G-1345.
 
 ## 2026-12-23 · Strateji kodunun süreci dosyaya, ağa ve işletim sistemine kapalı (G-1310)
 
@@ -319,6 +319,13 @@ Yağız 23.12: testleri birleştir, gereksizleri sil, aynı işlemin sonucunu te
 - **Bedeli:** kodda `query`, `style`, çizim, `case Sınıf(...)` deseni, `np.ndarray(...)` kurucusu ve değişkendeki kalıpla `.format` kullanılamaz (f-string serbest).
 - **Seçilmeyen yol:** işletim sistemi düzeyinde yalıtım (seccomp, AppContainer): Windows ve macOS'ta ayrı ayrı yazılması gerekir.
 - **Bilinen sınır:** aynı süreçteki koruma, Python ya da numpy'nin kendi bellek hatasına karşı kesin değildir. Sitede her kullanıcı ayrıca kendi kutusunda çalışmalıdır; kutuya gizli anahtar konmamalıdır.
+
+## 2026-12-24 · Sitede uzun işin cevabı ortak bir katmanda sonraya bırakılır (G-1345)
+
+- **Sorun:** Cloudflare 125 saniyede cevap gelmeyen isteği keser ve bu sınır değiştirilemez (Enterprise dışında). 503 hisselik ilk toplu test 145 sn ölçüldü.
+- **Karar:** uçlar tek tek işe çevrilmedi; site kipinde bir ara katman (`web/late_answer.py`) 25 saniyede bitmeyen her `/api` isteğini sürdürür, `api.js` sonucu sonradan alır. Yeni yazılan uçlar da kendiliğinden korunur.
+- **Seçilmeyen yol:** toplu test, çapraz test, faktör, karma ve tarama için ayrı iş kaydı ve yüzde ilerleme: beş ekranda ayrı kod ister. Ekranda bu yüzden yüzde değil geçen süre yazar.
+- **Bilinen sınır:** iş kutunun belleğindedir; kutu yeniden başlarsa kaybolur ve sayfa bunu söyler. Sayfa yenilenirse ekran sonucu göstermez, bitmiş test Sonuç geçmişi'ndedir.
 
 ## 2026-12-24 · Adiutorius'tan Velmast'a geçiş yolu (G-1335)
 
