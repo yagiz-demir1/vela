@@ -277,19 +277,3 @@ Gemini'ye verilecek işler bu başlığın altına `GOREV_SABLONU.md` biçiminde
 **Amaç:** Her sayfa, sekme ve pencerenin rehberde ne işe yaradığı ve nasıl çalıştığı anlatılır.
 **Bitme şartı:** `tests/test_rehber_kapsam.py`: arayüzdeki her pencerenin anlatımı ve EN/DE çevirisi var.
 **Dokunulacak dosyalar:** `web/static/js/guide.js`, `guide-topics.js`, `index.html`, `app.css`, `i18n/en.json`, `de.json`, testler.
-
-## [x] G-1355…G-1358: Varsayılan dil İngilizce
-
-**Hedef:** Yeni kullanıcı programı, kurulum/güncelleme/kaldırma kutularını ve indirme metinlerini İngilizce görür; seçilmiş ya da eskiden beri kullanılan dil korunur.
-
-**Bitme şartı (test):** `tests/test_varsayilan_dil.py`, `tests/tarayici/test_ilk_dil.py`
-
-**Kapsam dışı:** Giriş kapısı sayfası (#655), velmast.com, hazır kodların içindeki Türkçe yorumlar.
-
-## [x] G-1359: Hazır kodların yorumları sayfanın dilinde
-
-**Hedef:** İngilizce ve Almanca arayüzde hazır kodların yorum satırları o dilde görünür.
-
-**Bitme şartı (test):** `tests/test_kod_yorumlari.py`
-
-**Kapsam dışı:** Kod içindeki adlar ve değişkenler, kayıtlı kodlar.
