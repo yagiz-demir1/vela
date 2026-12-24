@@ -2,9 +2,10 @@
 // (tests/js'de node ile denenir). Al-tut, Sharpe sırasında yerine girer: üstündekiler geçti, altındakiler elendi.
 
 import { decimal, percent } from './format.js';
+import { WORST_BEST_LABEL, profitFactorText, worstBestText } from './trade-measures.js';
 
 // Sonuç ikinci sütunda: dar pencerede de görünsün (tablo yatay kayar).
-export const COLUMNS = ['Strateji', 'Sonuç', 'Getiri', 'Sharpe', 'Düşüş', 'İşlem', 'Reel', 'p'];
+export const COLUMNS = ['Strateji', 'Sonuç', 'Getiri', 'Sharpe', 'Sortino', 'Kâr faktörü', 'Düşüş', WORST_BEST_LABEL, 'İşlem', 'Reel', 'p'];
 
 export const VERDICT_TEXT = {
   gecti: '✓ Geçti',
@@ -21,14 +22,15 @@ export function strategyLabel(row) {
 }
 
 function metricCells(values, trades) {
-  return [percent(values.total_return, true), decimal(values.sharpe), percent(values.max_drawdown, true), trades,
+  return [percent(values.total_return, true), decimal(values.sharpe), decimal(values.sortino),
+    profitFactorText(values.profit_factor, values.hit_rate), percent(values.max_drawdown, true), worstBestText(values), trades,
     percent(values.real_total_return, true)];
 }
 
 function strategyRow(row) {
   if (row.error) {
     return { kind: 'hata', verdict: 'hata', title: row.error,
-      cells: [strategyLabel(row), VERDICT_TEXT.hata, '–', '–', '–', '–', '–', '–'] };
+      cells: [strategyLabel(row), VERDICT_TEXT.hata, ...COLUMNS.slice(2).map(() => '–')] };
   }
   const trades = row.metrics.trades ?? null;
   return {

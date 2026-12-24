@@ -10,6 +10,7 @@ import { originOf, originRow, recordKey } from './history-lists.js';
 import { renderAverage, renderParamMap } from './param-map.js';
 import { sendToParamSearch } from './param-search.js';
 import { openResearchCandidate, sendToBacktest } from './research.js';
+import { WORST_BEST_LABEL, profitFactorText, worstBestText } from './trade-measures.js';
 import { metricsSection, reportSections, section, table } from './research-report.js';
 
 const MARKS = { gecti: ['✓', 'Geçti'], kaldi: ['✗', 'Kaldı'], orta: ['!', 'Sınırda'], yok: ['–', 'Ölçülmedi'] };
@@ -107,10 +108,13 @@ function symbolSection(rows) {
     row.append(name, element('td', tone(item.total_return), percent(item.total_return, true)),
       element('td', tone(item.bench_total_return), percent(item.bench_total_return, true)),
       element('td', item.beat ? 'yukari' : '', decimal(item.sharpe)), element('td', '', decimal(item.bench_sharpe)),
+      element('td', '', decimal(item.sortino)), element('td', '', profitFactorText(item.profit_factor, item.hit_rate)),
+      element('td', '', worstBestText(item)), // G-1460; eski kayıtta "–"
       element('td', '', String(item.trades)));
     return row;
   });
-  return section('Sembollere göre', table(['Sembol', 'Strateji', 'Al-tut', 'Sharpe', 'Al-tut Sharpe', 'İşlem'], body, 'rapor-semboller'));
+  return section('Sembollere göre', table(['Sembol', 'Strateji', 'Al-tut', 'Sharpe', 'Al-tut Sharpe', 'Sortino', 'Kâr faktörü',
+    WORST_BEST_LABEL, 'İşlem'], body, 'rapor-semboller'));
 }
 
 function childSection(item, rows, { describe, open }) {

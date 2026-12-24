@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field
 
 from vela.data.symbols import display_name
 from vela.engine.backtest import run_backtest, run_buy_and_hold
-from vela.metrics import equity_metrics, finite_or_none, trade_count
+from vela.metrics import equity_metrics, finite_or_none, hit_rate, sortino, trade_count
 from vela.engine.mixed_cash import with_slots
 from vela.engine.orders import Orders, add_summaries
 from vela.engine.portfolio import align_closes, equal_weight, run_portfolio
@@ -32,6 +32,7 @@ from vela.research.evaluate import Member, evaluate_candidate, members_only, por
 from vela.results.db import log_screen_trials, screen_trials
 from vela.strategies.sandbox import check_code, run_strategy_code_many
 from vela.ui.saved_strategies import MAX_CODE
+from vela.ui.workshop import add_excursions, next_open_fill, trade_list
 from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, effective_cost,
                                   limited_positions, measure_currency, measured, portfolio_cost, short_interest_notes, usd_window)
 from vela.web.history_api import ORIGIN_PATTERN, remember, seen_along
@@ -39,6 +40,7 @@ from vela.web.order_measure import (IN_CODE_AND_WINDOW, NO_ORDERS, OrderSteps, o
                                     used_orders)
 from vela.web.portfolio_measure import lag_for_execution, portfolio_cash, portfolio_currencies, short_interest_symbols
 from vela.web.real_returns import inflation_between, real_return
+from vela.web.trade_measures import paid_returns, trade_summary
 from vela.web.universe import Universe, load_development, lookahead_found, member_notes, universe
 from vela.web.risk_settings import RiskSettings, risk_notes, risk_summary, sized_positions, stored_assumptions
 import vela.data.fundamentals_pit as fundamentals_pit
@@ -46,6 +48,7 @@ from vela.validation.cross_symbol import beats, summarize as cross_summary
 
 MAX_SYMBOLS = 900  # en büyük hazır liste: S&P 500 ve fiyatı olan eski üyeleri (G-361, 11.12)
 SUMMARY_KEYS = ("total_return", "sharpe", "max_drawdown")
+MEASURED_KEYS = (*SUMMARY_KEYS, "sortino")  # portföy özetinde ayrıca (G-1460); "kurallarsız" karşılaştırmada yok
 
 
 class StrategyBatch(BaseModel):
@@ -65,7 +68,7 @@ class StrategyBatch(BaseModel):
 def symbol_row(symbol: str, close: pd.Series, positions: pd.Series, cost_bps: float, options: dict | None = None,
                risk_free: pd.Series | None = None, inflation: float | None = None,
                excess: dict[str, pd.Series] | None = None, hold: pd.Series | None = None,
-               stepped: OrderSteps | None = None) -> dict:
+               stepped: OrderSteps | None = None, prices: pd.DataFrame | None = None) -> dict:
     """Bir sembolün satırı: strateji ve al-tut metrikleri (tek sembol testiyle aynı hesap).
 
     close ölçüm para birimindedir; options `run_backtest`'in varsayım seçenekleridir (G-111; nakit faizi dahil).
@@ -73,6 +76,7 @@ def symbol_row(symbol: str, close: pd.Series, positions: pd.Series, cost_bps: fl
     excess verilirse sembolün günlük fazla getirisi (strateji − al-tut) oraya yazılır (G-540 çapraz test).
     hold verilirse al-tut o pozisyonlarla ölçülür (G-1160: endeks listesinde sadece üyelik günleri 1); yoksa hep 1.
     stepped (G-1412): gün içi emirli stratejinin adımları; verilirse strateji onlardan ölçülür.
+    prices: aynı günlerin yerel mumları; verilirse kâr faktörü ile ortalama en kötü / en iyi nokta da ölçülür (G-1460).
     """
     options = options or {}
     positions = positions.loc[close.index]
@@ -90,8 +94,9 @@ def symbol_row(symbol: str, close: pd.Series, positions: pd.Series, cost_bps: fl
     strategy = equity_metrics(strategy_equity, risk_free)
     benchmark = equity_metrics(bench_equity, risk_free)
     sharpe, bench_sharpe = finite_or_none(strategy["sharpe"]), finite_or_none(benchmark["sharpe"])
+    ratio, bench_ratio = finite_or_none(sortino(strategy_equity, risk_free)), finite_or_none(sortino(bench_equity, risk_free))
     if hold is not None and not hold.loc[close.index].iloc[:-1].any():  # dönemde hiç üye değildi: ikisi de sadece nakit
-        sharpe = bench_sharpe = None
+        sharpe = bench_sharpe = ratio = bench_ratio = None
     total, bench_total = finite_or_none(strategy["total_return"]), finite_or_none(benchmark["total_return"])
     return {
         "symbol": symbol,
@@ -100,12 +105,28 @@ def symbol_row(symbol: str, close: pd.Series, positions: pd.Series, cost_bps: fl
         "real_total_return": real_return(total, inflation),
         "bench_real_total_return": real_return(bench_total, inflation),
         "sharpe": sharpe,
+        "sortino": ratio,
         "max_drawdown": finite_or_none(strategy["max_drawdown"]),
         "trades": int(trade_count(positions)),
         "bench_total_return": bench_total,
         "bench_sharpe": bench_sharpe,
+        "bench_sortino": bench_ratio,
         "beat": beats(sharpe, bench_sharpe),
+        **(_trade_measures(prices, close, positions, cost_bps, options, stepped) if prices is not None else {}),
     }
+
+
+def _trade_measures(prices: pd.DataFrame, close: pd.Series, positions: pd.Series, cost_bps, options: dict,
+                    stepped: OrderSteps | None) -> dict:
+    """G-1460: sembolün işlem ölçüleri, tek testteki işlem listesiyle aynı kurallarla (`strategy_test_api`)."""
+    execution = "close" if stepped is not None else options.get("execution", "close")
+    if stepped is not None:
+        filled, trades = stepped.measured["close"], stepped.trades(prices)
+    else:
+        filled = next_open_fill(options["open_prices"], close) if execution == "next_open" else close
+        trades = add_excursions(trade_list(prices, positions, execution), prices, positions, execution)
+    trades["net_getiri"] = paid_returns(filled, positions, cost_bps, options.get("borrow_bps", 0.0), execution == "next_open")
+    return {**trade_summary(trades), "hit_rate": finite_or_none(hit_rate(filled, positions))}
 
 
 @dataclass
@@ -183,7 +204,7 @@ def measure_symbols(body: StrategyBatch, development: dict[str, pd.DataFrame], p
                 inside = member(symbol, development[symbol].index).astype(float)
                 hold = limited_positions(inside, development[symbol], symbol, body.assumptions)[0]
             row = symbol_row(symbol, close, series, out.costs[symbol], options, risk_free, None, excess, hold,
-                             stepped)
+                             stepped, window)
         except ValueError as exc:  # sembolün verisi ölçülemiyor (ör. sıfır/negatif fiyat): diğerleri sürer
             errors[symbol] = str(exc)
             del positions[symbol]
@@ -436,8 +457,10 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         bench_sharpes = [row["bench_sharpe"] for row in rows if row["bench_sharpe"] is not None]
         start = min(frame.index[0] for frame in development.values()).date().isoformat()
         end = max(frame.index[-1] for frame in development.values()).date().isoformat()
-        portfolio_metrics = {key: finite_or_none(portfolio["metrics"][key]) for key in SUMMARY_KEYS}
-        portfolio_benchmark = {key: finite_or_none(portfolio["benchmark"][key]) for key in SUMMARY_KEYS}
+        portfolio_metrics = {**{key: finite_or_none(portfolio["metrics"][key]) for key in MEASURED_KEYS},  # G-1460
+                             "profit_factor": portfolio["metrics"]["profit_factor"],
+                             "hit_rate": portfolio["details"]["win_rate"]}
+        portfolio_benchmark = {key: finite_or_none(portfolio["benchmark"][key]) for key in MEASURED_KEYS}
         portfolio_inflation = portfolio_info["inflation"] if portfolio_info else None
         portfolio_metrics["real_total_return"] = real_return(portfolio_metrics["total_return"], portfolio_inflation)
         portfolio_benchmark["real_total_return"] = real_return(portfolio_benchmark["total_return"], portfolio_inflation)
