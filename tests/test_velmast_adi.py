@@ -1,4 +1,4 @@
-"""Programın görünen adı Adiutorius (12.12, Yağız): "Vela" adı ABD'de finans yazılımında tescilli (Exegy).
+"""Programın görünen adı Velmast (24.12, G-1336; önce Vela, 12.12'den sonra Adiutorius).
 
 1. parça (G-413): uygulamanın içinde kullanıcının gördüğü her yer. Windows programı (exe), kısayol, veri ve kurulum
 klasörü 2. parçada (G-414) taşınır. Depo, Python paketi (`vela`), ayar anahtarları (`vela.`) ve `X-Vela-Dil`
@@ -13,7 +13,7 @@ from vela.web import backup, masaustu_guncelle
 
 ROOT = Path(__file__).resolve().parents[1]
 STATIC = ROOT / "src" / "vela" / "web" / "static"
-OLD = re.compile(r"\bVela\b(?!-Dil)")
+OLD = re.compile(r"\bVela\b(?!-Dil)|[Aa]diutorius|ADIUTORIUS")
 
 
 def _code_lines(text: str):
@@ -22,11 +22,11 @@ def _code_lines(text: str):
             yield number, line
 
 
-def test_page_title_and_brand_say_aditorius():
+def test_page_title_and_brand_say_velmast():
     html = (STATIC / "index.html").read_text(encoding="utf-8")
-    assert "<title>Adiutorius</title>" in html
+    assert "<title>Velmast</title>" in html
     brand = html.split('class="marka"', 1)[1].split("</strong>", 1)[0]
-    assert "/static/logo.svg" in brand and brand.endswith(">Adiutorius")
+    assert "/static/logo.svg" in brand and brand.endswith(">Velmast")
 
 
 def test_no_visible_vela_left_in_the_page_scripts_and_translations():
@@ -45,17 +45,17 @@ def test_no_visible_vela_left_in_the_page_scripts_and_translations():
 
 def test_english_translation_keeps_the_new_name():
     english = (STATIC / "i18n" / "en.json").read_text(encoding="utf-8")
-    assert '"Adiutorius\'a hoş geldin": "Welcome to Adiutorius"' in english
-    assert '"Adiutorius · sürüm {}": "Adiutorius · version {1}"' in english
+    assert '"Velmast\'a hoş geldin": "Welcome to Velmast"' in english
+    assert '"Velmast · sürüm {}": "Velmast · version {1}"' in english
 
 
-def test_window_splash_and_backup_messages_say_aditorius():
+def test_window_splash_and_backup_messages_say_velmast():
     source = (ROOT / "src" / "vela" / "web" / "masaustu.py").read_text(encoding="utf-8")
-    assert 'webview.create_window("Adiutorius"' in source
-    assert "<title>Adiutorius</title>" in masaustu_guncelle.loading_html()
-    assert "Adiutorius" in masaustu_guncelle.loading_html()
+    assert 'webview.create_window("Velmast"' in source
+    assert "<title>Velmast</title>" in masaustu_guncelle.loading_html()
+    assert "Velmast" in masaustu_guncelle.loading_html()
     messages = (ROOT / "src" / "vela" / "web" / "backup.py").read_text(encoding="utf-8")
-    assert "bir Vela yedeği" not in messages and "bir Adiutorius yedeği" in messages
+    assert "bir Vela yedeği" not in messages and "bir Velmast yedeği" in messages
 
 
 def test_old_backups_named_vela_still_open():
@@ -65,4 +65,4 @@ def test_old_backups_named_vela_still_open():
 
 def test_readme_starts_with_the_new_name():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert readme.startswith("# Adiutorius") and "called Vela" in readme
+    assert readme.startswith("# Velmast") and "called Adiutorius" in readme and "Vela until" in readme

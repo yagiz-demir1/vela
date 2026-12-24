@@ -30,7 +30,7 @@ export function reportMarkdown({ title, header, cards = [], notes = [], tables =
     if (text) out.push(`## ${table.title}`, '', text, '');
   }
   if (code.trim()) out.push('## Kod', '', '```python', code.replace(/\s+$/, ''), '```', '');
-  out.push('---', '', `Adiutorius strateji testi raporu · ${created}. Geçmiş veride yapılmış bir testtir; `
+  out.push('---', '', `Velmast strateji testi raporu · ${created}. Geçmiş veride yapılmış bir testtir; `
     + 'gelecekteki sonucu göstermez ve yatırım tavsiyesi değildir.', '');
   return out.join('\n');
 }

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Ortamı kurar: Python paketlerini yükler.
-# Sadece geliştirme ortamı (Mac/Linux, GitHub); kullanıcılar Adiutorius.exe'yi kurar.
+# Sadece geliştirme ortamı (Mac/Linux, GitHub); kullanıcılar Velmast.exe'yi kurar.
 # Kullanım (depo kökünden): bash araclar/gelistirme_kurulum.sh
 set -euo pipefail
 

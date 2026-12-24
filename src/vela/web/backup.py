@@ -5,7 +5,7 @@ alarmlar, çizimler, izleme listeleri, ileri test günlüğü, deneme veritaban�
 (tarayıcıda saklanan `vela.*` değerleri: tema, saat, risk, varsayımlar…). Girmeyenler: API anahtarları
 (`anahtarlar.env`, gizli kalır) ve fiyat verisi (yeniden indirilir).
 
-Yedekler `VELA_YEDEK_DIR` klasörüne yazılır; yoksa Belgeler\\Adiutorius yedekleri (eski adı Vela yedekleri: bir kez taşınır) (Belgeler klasörü yoksa
+Yedekler `VELA_YEDEK_DIR` klasörüne yazılır; yoksa Belgeler\\Velmast yedekleri (eski adları Adiutorius ve Vela yedekleri: bir kez taşınır) (Belgeler klasörü yoksa
 `veri/yedekler`). Vela.exe'nin penceresi (WebView2) dosya indirmeyi engellediği için yedek tarayıcıdan inmez:
 sunucu dosyayı bu klasöre yazar, kullanıcı "Klasörü aç" ile bulur.
 
@@ -102,8 +102,10 @@ def backup_dir() -> Path:
     documents = _documents()
     if not documents.is_dir():
         return Path("veri") / "yedekler"
-    folder, old = documents / "Adiutorius yedekleri", documents / "Vela yedekleri"
-    if old.is_dir() and not folder.exists():  # 12.12'ye kadarki ad (G-414): eski yedekler listede kalsın
+    folder = documents / "Velmast yedekleri"
+    # Eski adlar (G-1335, G-414): eski yedekler listede kalsın
+    old = next((path for name in ("Adiutorius", "Vela") if (path := documents / f"{name} yedekleri").is_dir()), None)
+    if old is not None and not folder.exists():
         try:
             old.rename(folder)
         except OSError:
@@ -238,7 +240,7 @@ def inspect(path: Path) -> tuple[dict, dict[str, list[tuple[str, str]]]]:
     try:
         archive = zipfile.ZipFile(path)
     except (zipfile.BadZipFile, OSError) as exc:
-        raise BackupError("Dosya bir Adiutorius yedeği değil (zip açılamadı).") from exc
+        raise BackupError("Dosya bir Velmast yedeği değil (zip açılamadı).") from exc
     with archive:
         infos = [info for info in archive.infolist() if not info.is_dir()]
         if len(infos) > MAX_ENTRIES or sum(info.file_size for info in infos) > MAX_TOTAL_BYTES:
@@ -246,11 +248,11 @@ def inspect(path: Path) -> tuple[dict, dict[str, list[tuple[str, str]]]]:
         try:
             manifest = json.loads(archive.read("manifest.json"))
         except (KeyError, ValueError) as exc:
-            raise BackupError("Dosya bir Adiutorius yedeği değil (manifest.json yok).") from exc
+            raise BackupError("Dosya bir Velmast yedeği değil (manifest.json yok).") from exc
     if not isinstance(manifest, dict) or manifest.get("uygulama") != APP:
-        raise BackupError("Dosya bir Adiutorius yedeği değil.")
+        raise BackupError("Dosya bir Velmast yedeği değil.")
     if not isinstance(manifest.get("bicim"), int) or manifest["bicim"] > FORMAT:
-        raise BackupError("Bu yedek Adiutorius'un daha yeni bir sürümüyle alınmış; önce Adiutorius'u güncelle.")
+        raise BackupError("Bu yedek Velmast'ın daha yeni bir sürümüyle alınmış; önce Velmast'ı güncelle.")
     content = manifest.get("icerik")
     if not isinstance(content, dict):
         raise BackupError("Yedeğin içerik listesi bozuk.")

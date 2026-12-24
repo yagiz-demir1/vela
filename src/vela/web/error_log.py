@@ -201,7 +201,7 @@ def report_text(now: datetime | None = None) -> str:
         startup = STARTUP_LOG.read_text(encoding="utf-8", errors="replace").splitlines()[-REPORT_LOG_LINES:]
     except OSError:
         startup = []
-    parts = [f"Adiutorius sorun raporu · {(now or datetime.now(UTC)).strftime('%Y-%m-%d %H:%M')} UTC", *system,
+    parts = [f"Velmast sorun raporu · {(now or datetime.now(UTC)).strftime('%Y-%m-%d %H:%M')} UTC", *system,
              "", "=== Kayıtlı hatalar (en yeni önce) ===", as_text(read_entries(REPORT_ENTRIES)) or "Kayıtlı hata yok.",
              "", "=== Açılış günlüğünün sonu ===", "\n".join(startup) or "Günlük yok."]
     return hide_user(redact("\n".join(parts))) + "\n"

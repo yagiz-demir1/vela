@@ -12,16 +12,16 @@ import { setupStartScreenSettings } from './start-screen.js';
 import { LANGUAGES, languageChoice, setLanguage } from './i18n.js';
 
 export function versionText(info) {
-  if (!info?.sha) return 'Adiutorius · sürüm bilinmiyor';
+  if (!info?.sha) return 'Velmast · sürüm bilinmiyor';
   const date = info.date ? info.date.split('-').reverse().join('.') : '';
-  return `Adiutorius · sürüm ${date} (${info.sha})`.replace(' ()', '');
+  return `Velmast · sürüm ${date} (${info.sha})`.replace(' ()', '');
 }
 
 const UPDATE_TEXT = {
-  guncel: () => 'Adiutorius güncel.',
+  guncel: () => 'Velmast güncel.',
   ulasilamadi: () => 'GitHub\'a ulaşılamadı; internet bağlantısını kontrol et.',
   kaynak: () => 'Kaynak koddan çalışıyor: güncelleme git ile yapılır.',
-  yeni: (answer) => `Yeni sürüm var (${answer.surum}). Adiutorius'u kapatıp yeniden açınca kendiliğinden kurulur.`,
+  yeni: (answer) => `Yeni sürüm var (${answer.surum}). Velmast'ı kapatıp yeniden açınca kendiliğinden kurulur.`,
 };
 
 // G-1270: kurulmamış yeni sürüm sorulmadan görünür. Program açılışta kendini günceller; buraya düşen ya kurulamamıştır
@@ -426,7 +426,7 @@ function showSection(name) {
   }
   if (name === 'hakkinda') {
     fetchVersion().then((info) => { $('ayarlar-surum').textContent = versionText(info); })
-      .catch(() => { $('ayarlar-surum').textContent = 'Adiutorius · sürüm bilinmiyor'; });
+      .catch(() => { $('ayarlar-surum').textContent = 'Velmast · sürüm bilinmiyor'; });
   }
 }
 

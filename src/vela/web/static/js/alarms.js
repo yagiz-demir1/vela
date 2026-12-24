@@ -151,7 +151,7 @@ export function followChartSymbol() {
 function notify(count) {
   if (!count || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
   try {
-    new Notification('Adiutorius alarmı', { body: `${count} yeni tetiklenme var.` });
+    new Notification('Velmast alarmı', { body: `${count} yeni tetiklenme var.` });
   } catch {
     // bazı pencerelerde (ör. masaüstü uygulaması) bildirim desteklenmez; sayı düğmede görünür
   }

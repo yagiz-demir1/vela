@@ -319,7 +319,7 @@ def test_waiting_update_is_shown_without_asking(app):
     app.page.wait_for_selector("#surum-bandi", state="visible")
     text = app.page.inner_text("#surum-bandi")
     assert "Erişim engellendi" in text
-    assert app.page.get_attribute("#surum-bandi a", "href").endswith("/releases/latest/download/Adiutorius.exe")
+    assert app.page.get_attribute("#surum-bandi a", "href").endswith("/releases/latest/download/Velmast.exe")
     app.page.click("#surum-bandi button")
     assert app.page.is_hidden("#surum-bandi")
     answer.pop("neden")

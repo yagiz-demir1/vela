@@ -31,7 +31,7 @@ test('reportMarkdown: başlık, özet, notlar, tablolar ve kod sırayla', () => 
   assert.ok(!text.includes('## Boş'));
   assert.ok(text.includes('```python\ndef s(f, g, p):\n    return 1\n```'));
   assert.ok(text.indexOf('## Notlar') < text.indexOf('## Metrikler'));
-  assert.ok(text.includes('Adiutorius strateji testi raporu · 11.12.2026 06:00'));
+  assert.ok(text.includes('Velmast strateji testi raporu · 11.12.2026 06:00'));
   assert.ok(text.includes('yatırım tavsiyesi değildir'));
 });
 

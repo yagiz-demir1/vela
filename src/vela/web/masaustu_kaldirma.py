@@ -1,11 +1,11 @@
 """Programı kaldırma (G-1275, Yağız 23.12: "bunun bi kısayolunu veya bi yolunu yapalım").
 
-İki yol aynı işi yapar: Windows Ayarlar → Uygulamalar → Yüklü uygulamalar → Adiutorius → Kaldır (kurulu program her
-açılışta kaydını yazar) ve programda Ayarlar → Hakkında → "Programı kaldır". İkisi de `Adiutorius.exe --kaldir` açar:
+İki yol aynı işi yapar: Windows Ayarlar → Uygulamalar → Yüklü uygulamalar → Velmast → Kaldır (kurulu program her
+açılışta kaydını yazar) ve programda Ayarlar → Hakkında → "Programı kaldır". İkisi de `Velmast.exe --kaldir` açar:
 
 1. Sorar: kayıtlar (test sonuçları, ayarlar, listeler, inen veri, anahtarlar) kalsın mı? Varsayılan: kalsın.
    Silinsin denirse bir kez daha sorar; silinen kayıt geri gelmez.
-2. Açık Adiutorius penceresini kapatır (zorla değil), kapanmazsa kullanıcıdan ister.
+2. Açık Velmast penceresini kapatır (zorla değil), kapanmazsa kullanıcıdan ister.
 3. Kısayolları ve istendiyse kayıt klasörlerini siler. Çalışan exe kendini silemez: program kapanınca gizli bir
    PowerShell önce onu, silinince Windows'taki kaydı kaldırır (yarıda kalırsa listeden yeniden kaldırılabilir).
 
@@ -28,7 +28,8 @@ from vela.web.masaustu_kopyalar import SHORTCUT_FOLDERS, is_our_program, quoted,
 ARGUMENT = "--kaldir"
 SILENT = "--sessiz"
 BACKUPS = Path("veri") / "yedekler"
-UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall" + "\\" + mg.APP_NAME
+_UNINSTALL_LIST = r"Software\Microsoft\Windows\CurrentVersion\Uninstall" + "\\"
+UNINSTALL_KEY = _UNINSTALL_LIST + mg.APP_NAME
 # MessageBoxW: düğmeler, simge, öne getirme ve cevaplar
 _YES_NO_CANCEL, _YES_NO, _RETRY_CANCEL, _SECOND_BUTTON = 0x3, 0x4, 0x5, 0x100
 _INFO, _WARNING, _FRONT = 0x40, 0x30, 0x10000 | 0x40000
@@ -38,7 +39,8 @@ Box = Callable[[str, int], int]
 
 
 def register(target: Path, version: str | None) -> None:
-    """Programı Windows'un "Yüklü uygulamalar" listesine yazar (bu kullanıcı için; yönetici izni gerekmez)."""
+    """Programı Windows'un "Yüklü uygulamalar" listesine yazar (bu kullanıcı için; yönetici izni gerekmez). Eski addaki
+    kayıt silinir: listede iki program görünmesin (G-1335)."""
     import winreg
 
     values = {"DisplayName": mg.APP_NAME, "DisplayVersion": version or "", "Publisher": mg.APP_NAME,
@@ -50,6 +52,11 @@ def register(target: Path, version: str | None) -> None:
             winreg.SetValueEx(key, name, 0, winreg.REG_SZ, value)
         for name, value in numbers.items():
             winreg.SetValueEx(key, name, 0, winreg.REG_DWORD, value)
+    for name in mg.OLD_APP_NAMES:
+        try:
+            winreg.DeleteKey(winreg.HKEY_CURRENT_USER, _UNINSTALL_LIST + name)
+        except FileNotFoundError:
+            pass
 
 
 def message_box(text: str, flags: int) -> int:
@@ -64,7 +71,7 @@ def _lines(folders: Iterable[Path]) -> str:
 
 def ask(box: Box, folders: list[Path]) -> str | None:
     """"kalsin" | "silinsin" | None (vazgeçti)."""
-    answer = box("Adiutorius bu bilgisayardan kaldırılacak. Açıksa penceresi kapanır, süren test yarıda kalır.\n\n"
+    answer = box("Velmast bu bilgisayardan kaldırılacak. Açıksa penceresi kapanır, süren test yarıda kalır.\n\n"
                  "Kayıtların da silinsin mi? (test sonuçları, ayarlar, listeler, inen veri, anahtarlar)\n\n"
                  "Hayır: yalnız program kaldırılır; yeniden kurarsan kayıtların yerinde olur.\n"
                  "Evet: kayıtlar da silinir ve geri gelmez.\n"
@@ -88,7 +95,7 @@ def _processes() -> list[tuple[int, Path]]:
 
 
 def other_copies(processes: Callable[[], list[tuple[int, Path]]] = _processes) -> list[int]:
-    """Çalışan öteki kopyalar, dosyanın adı ne olursa olsun (ör. "Adiutorius (1).exe"). Bu süreç ve onu açan tek
+    """Çalışan öteki kopyalar, dosyanın adı ne olursa olsun (ör. "Velmast (1).exe"). Bu süreç ve onu açan tek
     dosyalı exe süreci sayılmaz."""
     own = {os.getpid(), os.getppid()}
     return [pid for pid, path in processes() if pid not in own and is_our_program(path)]
@@ -110,7 +117,7 @@ def close_others(box: Box | None, running: Callable[[], list[int]] = other_copie
             if not running():
                 return True
             wait(1.0)
-        if box is None or box("Adiutorius hâlâ açık. Penceresini kapatıp \"Yeniden Dene\"ye bas.",
+        if box is None or box("Velmast hâlâ açık. Penceresini kapatıp \"Yeniden Dene\"ye bas.",
                               _RETRY_CANCEL | _WARNING) != _RETRY:
             return False
 
@@ -141,7 +148,7 @@ def _left(data: Path) -> list[Path]:
 
 def remove_data(data: Path, wait: Callable[[float], None] = time.sleep, tries: int = 10) -> bool:
     """Kayıt klasörünü siler. Pencere bileşeni (WebView2) kapanırken dosyaları birkaç saniye tutabilir."""
-    if data.name not in (mg.APP_NAME, mg.OLD_APP_NAME, "StratejiLab"):  # beklenmedik klasör asla silinmez
+    if data.name not in (mg.APP_NAME, *mg.OLD_APP_NAMES, "StratejiLab"):  # beklenmedik klasör asla silinmez
         return False
     for attempt in range(tries):
         if attempt:
@@ -179,7 +186,7 @@ def program_command(target: Path) -> list[str]:
 def uninstall(target: Path, folders: list[Path], start: Callable[[list[str]], subprocess.Popen], silent: bool = False,
               box: Box = message_box, close: Callable[[Box | None], bool] = close_others,
               remove: Callable[[Path], bool] = remove_data) -> int:
-    """`Adiutorius.exe --kaldir`. `folders`: kayıt klasörleri; `start`: gizli süreç açar.
+    """`Velmast.exe --kaldir`. `folders`: kayıt klasörleri; `start`: gizli süreç açar.
     Döner: 0 kaldırıldı, 1 vazgeçildi ya da kapatılamadı."""
     os.chdir(tempfile.gettempdir())  # çalışma klasörü silinecek klasörlerden biriyse Windows onu sildirmez
     choice = "kalsin" if silent else ask(box, folders)
@@ -198,5 +205,5 @@ def uninstall(target: Path, folders: list[Path], start: Callable[[list[str]], su
             kept += f"\n\nYedeklerin duruyor:\n{_lines(backups)}"
     start(program_command(target))  # kutu açık kalırsa bekler: bu süreç kapanınca siler
     if not silent:
-        box(f"Adiutorius kaldırılıyor; Tamam'a basınca program dosyası da silinir.\n\n{kept}", _INFO)
+        box(f"Velmast kaldırılıyor; Tamam'a basınca program dosyası da silinir.\n\n{kept}", _INFO)
     return 0
