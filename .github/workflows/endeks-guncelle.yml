@@ -146,6 +146,8 @@ jobs:
           # Bu iş akışının açtığı öneri başka iş akışlarını kendiliğinden başlatmaz; sembol kontrolü elle başlatılır.
           gh workflow run sembol-kontrol.yml --ref "$dal" \
             || echo "Sembol kontrolü başlatılamadı; öneri sayfasından elle başlatılabilir." >> "$GITHUB_STEP_SUMMARY"
+          # Ana dal korumalı: birleştirme için `Testler` işlerinin bu dalda yeşil olması gerekir.
+          gh workflow run test.yml --ref "$dal" || echo "Testler dalda başlatılamadı." >> "$GITHUB_STEP_SUMMARY"
           echo "Öneri açıldı: $baslik" >> "$GITHUB_STEP_SUMMARY"
 
       # En sonda: başka listelerin önerisi yine açılmış olur.
