@@ -210,6 +210,12 @@ Gemini'ye verilecek işler bu başlığın altına `GOREV_SABLONU.md` biçiminde
 
 **Örnek girdi → çıktı:** `### Language` altında: "Open Settings → Language (in the default Turkish interface: Ayarlar → Dil) and choose Türkçe, English or Deutsch. The choice is saved in this browser and the page reloads. Turkish is the default." gibi 3–6 satır; `### Backtest` başlığından önce, `### Interface (web)` bölümünden sonra yer alır.
 
+## [x] G-1360 · Temaya uymayan düğme ve kutular (Yağız 24.12)
+
+**Amaç:** Hiçbir düğme ya da kutu tarayıcının gri varsayılan görünümünde kalmaz (ilk görülen: Finansallar karşılaştırma kutusu).
+**Bitme şartı:** `tests/tarayici/test_tema_kutulari.py`.
+**Dokunulacak dosyalar:** `web/static/index.html`, `css/app.css`, testler.
+
 ## [x] G-1345 · Sitede uzun süren test yarıda kesilmesin (Yağız 24.12)
 
 **Amaç:** Sitenin önündeki Cloudflare 125 saniyede cevap gelmeyen isteği keser. 25 saniyede bitmeyen iş kutuda arka planda sürer; sayfa geçen süreyi gösterir ve sonucu sonradan alır. Masaüstü değişmez.
