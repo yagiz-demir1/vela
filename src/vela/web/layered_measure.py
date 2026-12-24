@@ -4,7 +4,7 @@
 kaldıracı bedava gösterirdi), işlem kapanışta sayılır ve hesap yerel para biriminde yapılıp sonuç kurla çevrilir.
 """
 
-from typing import Callable
+from typing import Callable, Iterable
 
 import numpy as np
 import pandas as pd
@@ -14,6 +14,7 @@ from vela.data.option_vol import option_vol, source_name
 from vela.data.rates import load_history
 from vela.data.symbols import get_symbol
 from vela.engine.layers import FUTURES, OPTION, LayerRun, Leg, cut_legs, lagged_legs, masked_legs, trade_gains
+from vela.engine.market_rules import has_price_limits
 from vela.engine.options import DIVIDEND_YIELD
 from vela.indicators.coverage import PREFIX
 from vela.research.layered import Account
@@ -29,12 +30,14 @@ OWN_VOL_NOTE = ("Kodda verilen oynaklık varlığın gerçekleşen oynaklığı 
                 "hata daha büyük olabilir.")
 
 
-def layered_assumptions(assumptions: Assumptions) -> tuple[Assumptions, list[str]]:
+def layered_assumptions(assumptions: Assumptions, symbols: Iterable[str] = ()) -> tuple[Assumptions, list[str]]:
     """Katmanlı stratejide geçerli varsayımlar ve değişenlerin notu."""
     notes = []
     if assumptions.cash != "rate":
         notes.append("Boştaki para faiz kazandı: vadelinin ve opsiyonun fiyatında faiz vardır, faizsiz ölçüm kaldıracı "
                      "bedava gösterirdi. Varsayımlardaki \"faizsiz\" seçimi bu stratejide kullanılmadı.")
+    if assumptions.limits == "market" and any(has_price_limits(symbol) for symbol in symbols):  # G-1406
+        notes.append("Tavan/taban kuralı katmanlı stratejide uygulanmadı: kilitli günde de işlem yapılmış sayıldı.")
     return assumptions.model_copy(update={"cash": "rate", "limits": "none"}), notes
 
 
@@ -77,6 +80,9 @@ def layer_notes(accounts: dict[str, Account], report: dict, assumptions: Assumpt
         notes += _option_notes(accounts, report)
     if FUTURES in kinds:
         notes += _futures_notes(accounts)
+    if assumptions.shorts == "market" and any(has_price_limits(symbol) and leg.kind == FUTURES and (leg.target < 0).any()
+                                              for symbol, account in accounts.items() for leg in account.legs):
+        notes.append("BIST'te açığa satış yasağı hissenin kendisi içindir; vadeliyle açığa satış serbest sayıldı.")
     for row in report["ruined"][:3]:
         notes.append(f"Sermaye bitti: {row['symbol']}, {row['date']}. O günden sonra hesap 0'da kaldı.")
     return notes

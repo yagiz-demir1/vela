@@ -68,6 +68,13 @@ ASSET_TYPES = (
 )
 
 
+def same_conditions(assumptions: Assumptions, cost_bps: float, stored: dict | None, stored_cost: float) -> bool:
+    """Kayıtlı oturum aynı varsayım ve maliyetle mi ölçüldü (G-1404)? Yazılan maliyet yalnız sabit maliyette kullanılır."""
+    if stored is None or {**Assumptions().model_dump(), **stored} != assumptions.model_dump():
+        return False
+    return assumptions.costs != "fixed" or float(stored_cost) == float(cost_bps)
+
+
 def asset_type_baskets() -> list[dict]:
     """Varlık türü sepetleri, `semboller.csv` sırasıyla: `{key, name, count, symbols}`."""
     rows = list(load_symbols().itertuples(index=False))
@@ -399,8 +406,9 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
             elif body.source == "kendi":
                 proposer = OwnCodeProposer(codes)
             elif body.source == "sablon":
-                proposer = TemplateProposer(store.tried_codes(results_db, symbols, "sablon", former,
-                                                              tested_from(symbols, body.assumptions), day))
+                proposer = TemplateProposer(store.tried_codes(
+                    results_db, symbols, "sablon", former, tested_from(symbols, body.assumptions), day,
+                    lambda cost, stored: same_conditions(body.assumptions, body.cost_bps, stored, cost)))
             else:
                 proposer = factory(load_keys())
         except QuotaExhausted as exc:

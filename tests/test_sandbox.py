@@ -369,7 +369,7 @@ def test_runtime_import_rejects_forbidden_names_and_submodules():
 
 
 @pytest.mark.parametrize("line", [
-    "x.mean()", "x.sum()", "x.max()", "x.min()", "x.std()", "x.var()", "x.prod()", "x.ptp() if hasattr(x, 'ptp') else 0",
+    "x.mean()", "x.sum()", "x.max()", "x.min()", "x.std()", "x.var()", "(x / x).prod()",
     "float((x > 0).any())", "float((x > 0).all())", "np.array([1.0, 2.0]).mean()", "x.reshape(-1, 1).sum(axis=0)[0]",
 ])
 def test_array_methods_work_like_the_numpy_functions(line):

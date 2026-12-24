@@ -296,6 +296,26 @@ def test_exact_keys_have_no_placeholder():  # G-1368: "{}" içeren cümle "exact
         assert [key for key in dictionary["exact"] if "{}" in key or "{n}" in key] == []
 
 
+def _untranslated(texts: list[str]) -> list[str]:
+    """Sayfadaki çevirmenden (i18n.js) geçince İngilizce ya da Almancada Türkçe parçası kalan metinler."""
+    left = []
+    script = """
+import { readFileSync } from 'node:fs';
+const [language, root] = process.argv.slice(1);
+globalThis.localStorage = { getItem: (key) => (key === 'vela.dil' ? language : null), setItem() {} };
+const { loadDictionary, t } = await import(`file://${root}/js/i18n.js`);
+loadDictionary(JSON.parse(readFileSync(`${root}/i18n/${language}.json`, 'utf8')));
+console.log(JSON.stringify(JSON.parse(readFileSync(0, 'utf8')).map((text) => t(text))));
+"""
+    for language, letters in (("en", "çğıöşüÇĞİÖŞÜ"), ("de", "çğışÇĞİŞ")):
+        answer = subprocess.run(["node", "--input-type=module", "-e", script, language, STATIC_DIR.as_posix()], check=True,
+                                input=json.dumps(texts), capture_output=True, text=True, encoding="utf-8")
+        translated = json.loads(answer.stdout)
+        left += [text for text, new in zip(texts, translated, strict=True)
+                if text == new or any(letter in new for letter in letters)]
+    return left
+
+
 def test_texts_made_by_the_server_are_fully_translated():  # G-1368
     """Veri ve hata metinleri sayfadaki çevirmenden (i18n.js) geçince hiç Türkçe parça kalmamalı."""
     from vela.causal import headlines, propose, scan_health
@@ -319,17 +339,35 @@ def test_texts_made_by_the_server_are_fully_translated():  # G-1368
              "Russell 2000 endeksi (ABD küçük şirketler)", "Kayan pencere: al-tut'tan iyi 8 / 22 pencere (10 eşit)",
              error(lambda: vadeli(30)), error(lambda: spot(1.5)), error(lambda: opsiyon("put2")), error(lambda: vadeli(float("nan"))),
              error(lambda: opsiyon("satim", kullanim=0.95)), error(lambda: opsiyon("satim", oynaklik=0.2))]
-    script = """
-import { readFileSync } from 'node:fs';
-const [language, root] = process.argv.slice(1);
-globalThis.localStorage = { getItem: (key) => (key === 'vela.dil' ? language : null), setItem() {} };
-const { loadDictionary, t } = await import(`file://${root}/js/i18n.js`);
-loadDictionary(JSON.parse(readFileSync(`${root}/i18n/${language}.json`, 'utf8')));
-console.log(JSON.stringify(JSON.parse(readFileSync(0, 'utf8')).map((text) => t(text))));
-"""
-    for language, letters in (("en", "çğıöşüÇĞİÖŞÜ"), ("de", "çğışÇĞİŞ")):
-        answer = subprocess.run(["node", "--input-type=module", "-e", script, language, STATIC_DIR.as_posix()], check=True,
-                                input=json.dumps(texts), capture_output=True, text=True, encoding="utf-8")
-        translated = json.loads(answer.stdout)
-        assert [text for text, new in zip(texts, translated, strict=True)
-                if text == new or any(letter in new for letter in letters)] == []
+    assert _untranslated(texts) == []
+
+
+def test_errors_of_the_users_code_are_fully_translated():  # G-1407
+    """Atölyede kodun verdiği hatalar ve katman notları: iç içe cümleler dahil hiç Türkçe parça kalmamalı."""
+    from vela.engine.layers import prepared_legs, spot, vadeli
+    from vela.research.param_grid import range_values
+    from vela.strategies import guard
+    from vela.strategies.python_strategy import _WHOLE_NEEDED, compile_strategy
+
+    def error(run):
+        with pytest.raises(ValueError) as caught:
+            run()
+        return str(caught.value)
+
+    days = pd.bdate_range("2020-01-01", periods=5)
+    head, tail = "@strateji(ad='A'", ")\ndef a(f, g, p):\n    return f.close > 0, f.close < 0"
+    other_days = pd.Series(1.0, index=days + pd.Timedelta(days=60))
+    texts = [error(lambda: prepared_legs([spot(0.6), spot(0.6)], days)), error(lambda: prepared_legs([spot(0.1)] * 7, days)),
+             error(lambda: prepared_legs([spot(0.1), 3], days)), error(lambda: prepared_legs(vadeli("x"), days)),
+             error(lambda: prepared_legs(spot(float("inf")), days)), error(lambda: prepared_legs(vadeli(other_days), days)),
+             error(lambda: range_values(1, 5, 0)), "n: " + error(lambda: range_values(5, 1, 1)),
+             error(lambda: guard.check_params({"a b": 1})), error(lambda: guard.check_params({"a": {}})),
+             error(lambda: compile_strategy(f"{head}, parametreler=[1]{tail}")),
+             error(lambda: compile_strategy(f"{head}, zaman='x'{tail}")),
+             f"Strateji çalışırken hata: {_WHOLE_NEEDED}",
+             "Hiçbir sembol ölçülemedi: THYAO.IS için oynaklık endeksi yok; opsiyonun oynaklığını kodda ver: "
+             "opsiyon(..., oynaklik=g.hv(30)). (ve 2 hata daha)",
+             "Tavan/taban kuralı katmanlı stratejide uygulanmadı: kilitli günde de işlem yapılmış sayıldı.",
+             "BIST'te açığa satış yasağı hissenin kendisi içindir; vadeliyle açığa satış serbest sayıldı.",
+             "Her sembol tek başına; işlem maliyeti hariç, nakit faizi dahil. Al-tut'tan iyi sembol: 3 / 7"]
+    assert _untranslated(texts) == []

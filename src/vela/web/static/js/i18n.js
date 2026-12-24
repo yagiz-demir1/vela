@@ -62,6 +62,9 @@ const exact = new Map();
 const patterns = []; // { regex, needle, english }
 const scoped = []; // [selector, Map]
 const cache = new Map();
+// G-1407: başka bir hatayı saran kalıplar önce denenir; yoksa içteki "{} için …" kalıbı saran cümleyi de yutardı.
+const WRAPPERS = new Set(['Hiçbir sembol ölçülemedi: {}', 'Strateji hiçbir sembolde çalışmadı: {}', 'Strateji çalışırken hata: {}',
+  'Kod derlenirken hata: {}']);
 // G-1358: hazır stratejilerin koddaki adları (`names`) ve şirket adının ekleri. Bunlar `translate="no"` öğelerinde de
 // görünen metin olarak çevrilir (ad veridir, ama programın verdiği addır); kayıttaki ad değişmez.
 export const readyNames = new Set([
@@ -93,13 +96,13 @@ function compile(turkish, english) {
   const regex = new RegExp(`^${parts.map((part, i) => escapeRegex(part)
     + (i < slots.length ? (slots[i] === '{n}' ? '([-+−–]?[\\d%].*?)' : '(.+?)') : '')).join('')}$`, 's');
   const needle = parts.reduce((longest, part) => (part.length > longest.length ? part : longest), '');
-  return { regex, needle, english, size: parts.join('').length };
+  return { regex, needle, english, size: WRAPPERS.has(text) ? Infinity : parts.join('').length };
 }
 
 export function loadDictionary(dictionary) {
   for (const [turkish, english] of Object.entries(dictionary.exact || {})) exact.set(normalize(turkish), english);
   for (const [turkish, english] of Object.entries(dictionary.patterns || {})) patterns.push(compile(turkish, english));
-  patterns.sort((a, b) => b.size - a.size); // önce en özgül kalıp
+  patterns.sort((a, b) => (a.size === b.size ? 0 : b.size - a.size)); // önce en özgül kalıp
   for (const [selector, entries] of Object.entries(dictionary.scoped || {})) {
     scoped.push([selector, new Map(Object.entries(entries).map(([tr, en]) => [normalize(tr), en]))]);
   }

@@ -169,7 +169,7 @@ def evaluate_universe(frames: dict[str, pd.DataFrame], positions: dict[str, pd.S
     """
     notes: list[str] = []
     if legs is not None:
-        assumptions, notes = layered_assumptions(assumptions)
+        assumptions, notes = layered_assumptions(assumptions, positions)
         compare_cash = False
     steps: dict[str, pd.DataFrame] | None = None if timing == "kapanis" else {}
     skipped: dict[str, float] = {}
@@ -222,7 +222,8 @@ def evaluate_universe(frames: dict[str, pd.DataFrame], positions: dict[str, pd.S
         if limit_note:
             locked += 1
     if not measured_frames:
-        raise ValueError("Hiçbir sembol ölçülemedi: " + "; ".join(errors.values()))
+        first, *others = dict.fromkeys(errors.values())
+        raise ValueError(f"Hiçbir sembol ölçülemedi: {first}" + (f" (ve {len(others)} hata daha)" if others else ""))
     if blocked:
         notes.append(f"BIST hisselerinde açığa satış bireysel yatırımcıya kapalı sayıldı: {blocked} sembolde kısa "
                      "pozisyon nakitte beklendi.")

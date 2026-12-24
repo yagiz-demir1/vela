@@ -202,7 +202,8 @@ function symbolsSection(details, layered) {
   });
   const beaten = details.symbols.filter((s) => s.strategy !== null && s.buy_hold !== null && s.strategy > s.buy_hold).length;
   const note = element('p', 'soluk-not', (layered ? 'Her sembol kendi hesabında; işlem maliyeti ve nakit faizi dahil. '
-    : 'Her sembol tek başına; işlem maliyeti ve nakit faizi hariç. ')
+    : details.symbols_cash ? 'Her sembol tek başına; işlem maliyeti hariç, nakit faizi dahil. '
+      : 'Her sembol tek başına; işlem maliyeti ve nakit faizi hariç. ')
     + `Al-tut'tan iyi sembol: ${beaten} / ${details.symbols.length}`);
   return section('Sembollere göre',
     table(['Sembol', 'Strateji', 'Al-tut', 'Fark', 'İşlem', 'İsabet', 'Piyasada'], rows, 'rapor-semboller'), note);
