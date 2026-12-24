@@ -382,3 +382,21 @@ def test_archive_type_list_is_fully_translated_in_english(app):
     assert "Filtered out (sport, gossip etc.) (1)" in options
     assert "Waiting (not classified yet) (1)" in options
     assert app.problems == []
+
+
+def test_news_archive_fits_the_page_in_every_language(app):
+    """G-1370: Almanca ve İngilizce başlık satırı uzundur; dar pencerede sayfayı yana taşırmaz."""
+    app.open("#THYAO.IS")
+    for language in ("de", "en"):
+        app.page.evaluate("(l) => localStorage.setItem('vela.dil', l)", language)
+        app.page.reload()
+        app.wait_until_ready()
+        app.page.click("#sayfa-haberler")
+        app.page.click("#sayfa-haber-arsivi")
+        app.page.wait_for_selector("#haber-arsivi", state="visible")
+        for width in (1280, 1024):
+            app.page.set_viewport_size({"width": width, "height": 800})
+            over = app.page.evaluate("""() => [...document.querySelectorAll('#haber-arsivi .arastirma-baslik-satiri *')]
+              .filter((e) => e.getClientRects().length && e.getBoundingClientRect().right > innerWidth + 1).map((e) => e.id || e.className)""")
+            assert over == [], (language, width, over)
+    assert app.problems == []

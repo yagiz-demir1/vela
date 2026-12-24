@@ -74,7 +74,7 @@ export function getBenchmark() {
 
 /** Özet başlığında görünen açıklama: "ertesi gün açılışı · USD · ödünç 250 bps · nakit faizli". */
 export function assumptionsLabel(value = current) {
-  const parts = [EXECUTIONS[value.execution]];
+  const parts = [value.execution_label ?? EXECUTIONS[value.execution]]; // G-1365: gerçekte kullanılan zaman seçimden farklıysa
   if (value.currency !== 'local') parts.push(value.currency === 'TRY' ? 'TL' : value.currency);
   if (value.borrow_bps > 0) parts.push(`ödünç ${value.borrow_bps} bps`);
   if (value.cash === 'rate') parts.push('nakit faizli'); // eski kayıtlarda alan yok: faizsiz hesaplanmıştı

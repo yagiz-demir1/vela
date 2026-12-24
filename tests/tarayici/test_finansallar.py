@@ -521,3 +521,25 @@ def test_detailed_item_names_are_translated(app):
     app.page.wait_for_function("() => document.getElementById('ayrinti-tablo').innerText.includes('Forschungs- und Entwicklungskosten')")
     text = app.page.inner_text("#ayrinti-tablo")
     assert "giderleri" not in text and "1.380 Mio." in text
+
+
+def test_old_record_is_replaced_without_a_click(app):
+    """G-1369: süresi geçmiş kayıt gösterilir; yenisi inince sayfa kendiliğinden değişir, "eski kayıt" yazısı kalkar."""
+    import json
+
+    asked = []
+
+    def answer(route):
+        response = route.fetch()
+        data = response.json()
+        asked.append(route.request.url)
+        data["stale"] = len(asked) == 1
+        data["source"] = "Deneme"
+        route.fulfill(response=response, body=json.dumps(data))
+    app.page.route(lambda url: "/api/financials?" in url, answer)
+    app.open("#THYAO.IS/finansallar")
+    app.page.wait_for_function("() => document.getElementById('finansal-kaynak').textContent.includes('eski kayıt')")
+    app.page.wait_for_function("() => document.getElementById('finansal-kaynak').textContent === 'Kaynak: Deneme'")
+    assert len(asked) == 2
+    assert app.page.locator("#finansal-ozet").inner_text().strip()
+    assert app.problems == []

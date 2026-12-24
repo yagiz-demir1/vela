@@ -17,6 +17,7 @@ from pathlib import Path
 
 import numpy as np
 
+from vela.validation.cross_symbol import beats
 from vela.validation.luck import Timing, timing_returns
 
 SCHEMA = """
@@ -175,10 +176,19 @@ def add_candidate(db_path: str, session_id: int, name: str | None, code: str, er
         return cursor.lastrowid
 
 
+def _counted(windows: list[dict]) -> list[dict]:
+    """G-1366: "al-tut'tan iyi" okunurken yeniden sayılır; eski kayıtlarda eşit yıllar hesap artığıyla kazanç yazılmıştı."""
+    return [{**window, "beat": beats(window["strategy"], window["benchmark"])} if "strategy" in window else window
+            for window in windows]
+
+
 def _candidate_row(row: sqlite3.Row) -> dict:
     data = dict(row)
     data.pop("timing", None)
     data["result"] = json.loads(data["result"]) if data["result"] else None
+    for part in (data["result"], (data["result"] or {}).get("alt")):
+        if part and "windows" in part:
+            part["windows"] = _counted(part["windows"])
     data["final"] = json.loads(data["final"]) if data["final"] else None
     curves = data.pop("curves", None)
     if curves is not None and data["result"] is not None:
@@ -208,8 +218,8 @@ def brief_candidates(db_path: str, session_id: int) -> list[dict]:
                             f" json_extract(result, '$.missing') AS missing, {columns}"
                             f" FROM research_candidates WHERE session_id = ? ORDER BY id", (session_id,)).fetchall()
 
-    def beats(part: dict) -> dict:
-        return {**part, "windows": [{"beat": window["beat"]} for window in part["windows"]]}
+    def only_beats(part: dict) -> dict:
+        return {**part, "windows": [{"beat": window["beat"]} for window in _counted(part["windows"])]}
 
     candidates = []
     for row in rows:
@@ -217,9 +227,9 @@ def brief_candidates(db_path: str, session_id: int) -> list[dict]:
         data["final"] = json.loads(row["final"]) if row["final"] else None
         result = None
         if row["has_result"]:
-            result = beats({key: json.loads(row[key]) for key in keys if row[key] is not None})
+            result = only_beats({key: json.loads(row[key]) for key in keys if row[key] is not None})
             if result.get("alt"):
-                result["alt"] = beats(result["alt"])
+                result["alt"] = only_beats(result["alt"])
             result.update(partial=True, first_date=row["first_date"])  # G-1033: sayfadaki dönemin başı
             if row["warm_from"]:  # G-1037: ısınma verisinin ilk günü ("Eksik veri" uyarısı)
                 result["warm_from"] = row["warm_from"]
@@ -235,7 +245,7 @@ def promising(metrics: dict, benchmark: dict, lookahead: str | None = None) -> b
     kararı değildir: o bütün denemelerle birlikte atölyede hesaplanır."""
     ours, hold = metrics.get("sharpe"), benchmark.get("sharpe")
     peeks = bool(json.loads(lookahead)) if lookahead else False
-    return (ours is not None and hold is not None and ours > hold
+    return (beats(ours, hold)
             and (metrics.get("trades") or 0) >= MIN_BEST_TRADES and not peeks)
 
 

@@ -58,3 +58,17 @@ test('neighbourExam: orta sağlamlık ne geçer ne kalır sayılmaz; komşusuz a
 test("exams: endekse ya da mevduata karşı yapılan testte al-tut sınavı ölçülmemiş sayılır", () => {
   assert.equal(status({ ...strong, benchmarkLabel: 'Mevduat' })["Riske göre al-tut'u geçme"], 'yok');
 });
+
+test('exams: eşit yıl kazanılmış sayılmaz ve ayrıca yazılır (G-1366)', () => {
+  const tie = { strategy: 0.5, benchmark: 0.5, beat: false };
+  const view = { ...strong, windows: [tie, tie, { strategy: 0.2, benchmark: 0.1, beat: true }] };
+  const exam = exams(view).find((item) => item.name === 'Kayan pencere');
+  assert.equal(exam.status, 'kaldi');
+  assert.equal(exam.text, "Kayan pencere: al-tut'tan iyi 1 / 3 pencere (2 eşit)");
+});
+
+test("exams: al-tut'la aynı sonuç hesap artığıyla geçmiş sayılmaz (G-1366)", () => {
+  const same = { ...strong, metrics: { ...strong.metrics, sharpe: 0.5 + 1e-15 }, cost: { ...strong.cost, excess_at_double: 1e-14 } };
+  assert.equal(status(same)["Riske göre al-tut'u geçme"], 'kaldi');
+  assert.equal(status(same)['İki kat maliyet'], 'kaldi');
+});

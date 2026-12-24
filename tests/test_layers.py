@@ -321,3 +321,25 @@ def test_member_days_are_the_denominator_of_exposure_and_yearly_numbers():
     assert row["exposure"] == 1.0 and row["days_held"] == 252
     whole, member = (book.report(days)["rows"][0]["contribution"] for days in (None, inside))
     assert member == pytest.approx(2 * whole, rel=0.01)
+
+
+@pytest.mark.parametrize("vol", [0.2, "seri", 0, -20])
+def test_volatility_written_as_a_fraction_is_refused(vol):  # G-1367
+    index = days(60)
+    value = pd.Series(np.linspace(0.1, 0.4, 60), index=index) if vol == "seri" else vol
+    with pytest.raises(ValueError, match="oynaklik yüzde olarak yazılmalı"):
+        prepared_legs(opsiyon("satim", oynaklik=value), index)
+
+
+def test_volatility_in_percent_with_a_warm_up_is_accepted():  # G-1367
+    index = days(60)
+    value = pd.Series(np.linspace(1.5, 25, 60), index=index).where(np.arange(60) > 10)
+    assert prepared_legs(opsiyon("satim", oynaklik=value), index)[0].vol.notna().sum() == 49
+    assert prepared_legs(opsiyon("satim", oynaklik=value * np.nan), index)  # ısınma dönemden uzun: opsiyon alınmaz
+
+
+@pytest.mark.parametrize("make", [lambda: vadeli(float("nan")), lambda: spot(np.nan), lambda: opsiyon("satim", adet=np.nan),
+                                  lambda: opsiyon("satim", oynaklik=np.nan)])
+def test_empty_number_is_refused(make):  # G-1367
+    with pytest.raises(ValueError, match="boş"):
+        prepared_legs(make(), days(4))

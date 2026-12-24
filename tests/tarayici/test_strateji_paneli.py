@@ -613,3 +613,14 @@ def test_tax_and_fund_cost_are_off_by_default_and_reported_when_set(app):
     app.page.locator("#varsayim-vergi").press_sequentially("1e")  # okunamayan yazı 0 sayılıp vergi sessizce kapanmaz
     app.page.click("#varsayim-tamam")
     assert app.page.is_visible("#varsayim-penceresi") and "Vergi oranı" in app.page.inner_text("#varsayim-hata")
+
+
+def test_buy_and_hold_annual_values_are_filled(app):
+    """G-1372: sonuç tablosunda al-tut'un yıllık getirisi ve oynaklığı da yazar ("—" değil)."""
+    app.open()
+    run_test(app)
+    app.strategy_tab("sonuc")
+    rows = {cells[0]: cells[1:] for cells in app.page.eval_on_selector_all(
+        "#strateji-metrikler tr", "rows => rows.map(r => [...r.children].map(c => c.textContent.trim()))")}
+    for name in ("Yıllık getiri", "Yıllık oynaklık"):
+        assert "%" in rows[name][1], rows[name]

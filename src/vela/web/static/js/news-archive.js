@@ -130,9 +130,11 @@ const FEED_STATUS = { hata: 'okunamıyor', aksak: 'aksıyor', sessiz: 'sessiz', 
 function feedItem(feed) {
   const item = element('span', 'arsiv-sorun');
   item.dataset.durum = feed.status;
-  if (feed.error) item.title = feed.error;
-  const name = element('b', '', feed.title || feed.code);
-  name.setAttribute('translate', 'no'); // kaynak adı veridir
+  if (feed.error) { // ham hata (ör. "ValueError: …") kullanıcıya bir şey söylemez; konsolda durur (G-1374)
+    item.title = 'Kaynağın haber listesi son taramada okunamadı; sonraki taramada yeniden denenir.';
+    console.info(`Haber kaynağı ${feed.code}: ${feed.error}`);
+  }
+  const name = element('b', '', feed.title || feed.code); // "(İngilizce)" gibi ekler sözlükte
   item.append(name, element('span', '', FEED_STATUS[feed.status] ?? feed.status));
   const [bad, total] = String(feed.detail || '').split('/');
   const detail = feed.status === 'aksak' && total ? `${bad}/${total} okuma hatalı`
@@ -146,9 +148,7 @@ function gapItem(gap) {
   const item = element('span', 'arsiv-sorun');
   item.append(element('span', '', `${newsTime(gap.start_utc)} – ${gap.end_utc ? newsTime(gap.end_utc) : '…'}`));
   if (gap.note) {
-    const note = element('span', 'soluk-not', gap.note);
-    note.setAttribute('translate', 'no'); // not veri dosyasından gelir
-    item.append(note);
+    item.append(element('span', 'soluk-not', gap.note)); // not `causal/scan_health.py`'den gelir, sözlükte
   }
   return item;
 }

@@ -87,6 +87,7 @@ ISYATIRIM_WORKERS = 8
 ISYATIRIM_PAUSE = 600  # sn
 RATE_RETRY = timedelta(minutes=10)  # kuru okunamayan kart bu kadar sonra yenilenir (G-1242)
 CARD_VERSION = 1  # özet oranların hesabı değişince artar: ekrandaki eski kayıt yenilenir (1: G-1242, G-1243)
+PRICE_RATIOS = ("pe", "pb", "ev_to_ebitda", "fcf_yield", "dividend_yield")  # piyasa değeriyle hesaplanan özet oranlar
 FOREIGN_RATIO = 3.0  # Yahoo PD/DD ile TL tablodaki PD/DD arasında bu kattan büyük fark: oran başka parayla (G-1191)
 ISYATIRIM_VERSION = 7  # İş Yatırım rakamlarının hesabı değişince artar: ekrandaki eski kayıt yenilenir (7: G-1241)
 _isyatirim_down_until = 0.0  # time.monotonic() değeri; bu ana kadar İş Yatırım atlanır
@@ -689,7 +690,7 @@ def get_financials(
             return _download(symbol, info_dict, source, cache_dir, period, max_age_days, full_history, read_fx)
         except Exception:
             if stale_ok:
-                return {**cached, "stale": True}
+                return _stale_copy(cached)
             raise
     if cached is not None and stale_ok:
         key = str(cache_dir.resolve() / safe_stem(symbol))
@@ -711,8 +712,17 @@ def get_financials(
                     with _fetch_locks_guard:
                         _refreshing.discard(key)
             threading.Thread(target=refresh, name=f"finansal-{symbol}", daemon=True).start()
-        return {**cached, "stale": True}
+        return _stale_copy(cached)
     return _download(symbol, info_dict, source, cache_dir, period, max_age_days, full_history, read_fx)
+
+
+def _stale_copy(cached: dict) -> dict:
+    """Yenisi inene kadar gösterilen eski kayıt. Oran hesabı o günden beri değiştiyse fiyatlı oranlar yanlış olabilir:
+    boş döner (G-1369)."""
+    old = {**cached, "stale": True}
+    if cached.get("card_version") != CARD_VERSION:
+        old["stats"] = {**cached.get("stats", {}), **dict.fromkeys(PRICE_RATIOS)}
+    return old
 
 
 def _cache_name(symbol: str, period: str, full_history: bool = False) -> str:

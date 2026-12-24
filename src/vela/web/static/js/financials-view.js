@@ -370,7 +370,43 @@ function updatePeriodButtons() {
 }
 
 
+// G-1369: eski kayıt gösterilirken yenisi arka planda iner; hazır olunca sayfa kendiliğinden değişir. Kaynak yanıt
+// vermiyorsa bu denemelerden sonra bırakılır (saniye, bir öncekinden sonra).
+const REFRESH_WAITS = [5, 10, 20, 40];
+let refreshTimer = null;
+
+function waitForFresh(attempt = 0) {
+  clearTimeout(refreshTimer);
+  if (attempt >= REFRESH_WAITS.length) return;
+  const { symbol, financialPeriod: period, financialFull: full } = state;
+  const same = () => state.tab === 'finansallar' && symbol === state.symbol && period === state.financialPeriod
+    && full === state.financialFull;
+  refreshTimer = setTimeout(async () => {
+    if (!same()) return;
+    const data = await fetchFinancials(symbol, period, full).catch(() => null);
+    if (!same()) return;
+    if (!data || data.stale || data.available === false) waitForFresh(attempt + 1);
+    else showFinancials(data);
+  }, REFRESH_WAITS[attempt] * 1000);
+}
+
+function showFinancials(data) {
+  state.financialData = data;
+  renderFinancialSummary(data);
+  fillDividendYield(data);
+  // 08.12: BIST tabloları İş Yatırım'dan (KAP'a gönderilen tablolar), diğerleri Yahoo'dan.
+  $('finansal-kaynak').textContent = !data.source ? ''
+    : data.stale ? `Kaynak: ${data.source} · eski kayıt gösteriliyor, arka planda yenileniyor`
+      : `Kaynak: ${data.source}`;
+  showFinancialContent(true); // önce görünür olsun: grafik genişliği ve kaydırma ölçülür
+  renderFinancialTable(data);
+  scrollTablesToNewest();
+  loadTrends();
+  resetPeers(data);
+}
+
 export async function loadFinancials() {
+  clearTimeout(refreshTimer);
   const box = $('finansal-mesaj');
   const baslik = $('finansal-baslik');
   if (!box || !baslik) return;
@@ -403,19 +439,8 @@ export async function loadFinancials() {
     } else {
       box.textContent = '';
       box.style.display = 'none';
-      state.financialData = data;
-      renderFinancialSummary(data);
-      fillDividendYield(data);
-      // 08.12: BIST tabloları İş Yatırım'dan (KAP'a gönderilen tablolar), diğerleri Yahoo'dan.
-      // G-360: süresi geçmiş kayıt beklemeden gösterilir; yenisi arka planda indirilir (sonraki açılışta görünür).
-      $('finansal-kaynak').textContent = !data.source ? ''
-        : data.stale ? `Kaynak: ${data.source} · eski kayıt gösteriliyor, arka planda yenileniyor`
-          : `Kaynak: ${data.source}`;
-      showFinancialContent(true); // önce görünür olsun: grafik genişliği ve kaydırma ölçülür
-      renderFinancialTable(data);
-      scrollTablesToNewest();
-      loadTrends();
-      resetPeers(data);
+      showFinancials(data);
+      if (data.stale) waitForFresh(); // G-360: süresi geçmiş kayıt beklemeden gösterilir
     }
   } catch (error) {
     if (symbol !== state.symbol || period !== state.financialPeriod) return;

@@ -693,6 +693,7 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 
 /* Sonuç geçmişi sayfası (G-117) */
 .arastirma-baslik-satiri .bosluk { flex: 1; }
+:is(#haber-arsivi, #basliklar) .arastirma-baslik-satiri { flex-wrap: wrap; row-gap: 6px; } /* G-1370: Almancada uzun etiketler */
 #gecmis-tablosu td.sol, #karsilastirma-tablosu td.sol, #gecmis-tablosu th:nth-child(5), #gecmis-tablosu th:nth-child(6) { text-align: left; }
 #gecmis-tablosu td:first-child { width: 28px; text-align: center; }
 #gecmis-tablosu td.iyi, #karsilastirma-tablosu td.iyi { color: var(--yukari); }

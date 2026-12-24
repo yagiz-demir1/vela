@@ -336,3 +336,9 @@ Yağız 23.12: testleri birleştir, gereksizleri sil, aynı işlemin sonucunu te
 
 ## 2026-12-24 · Varsayılan dil İngilizce (G-1355…G-1358)
 Yağız: "herseyin default hali ingilzce". Hiç `vela.*` ayarı olmayan (yeni) kişi English görür, işletim sisteminin diline bakılmaz (G-918 kalktı). Ayarı olup dil seçmemiş kişi Türkçede kalır (güncellemeyle habersiz dil değişmesin). Aynı kural sayfada (`kalici.js`) ve programın kutularında (`launcher_language.py`). Yapay zekâ cevabı sayfanın dilini izler. Kod içindeki Türkçe kaynak metinler ve `tests` değişmedi.
+
+## 2026-12-24 · Al-tut'la eşit pencere kazanılmış sayılmaz (G-1366)
+Strateji bir yıl boyunca hep pozisyondaysa sonucu al-tut'la aynıdır; hesap artığı (1e-16) bu yılı rastgele "iyi" ya da "kötü" gösteriyordu. Fark 1e-9'dan küçükse eşittir ve eşit kazanç değildir (sembol testindeki `beats` kuralı her yerde). Payda değişmez, eşit sayısı ayrıca yazar. Seçilmeyen yol: eşitleri paydadan çıkarmak; az işlem yapan stratejinin sınavını kolaylaştırırdı. Kayıtlı denemeler diskte değişmez, sayım okunurken yapılır; bu yüzden bazı eski denemelerin sınavı değişir.
+
+## 2026-12-24 · Opsiyonda 2'nin altındaki oynaklık hata verir (G-1367)
+Birim yüzde. `oynaklik=0.2` (yüzde 20 yerine) primi neredeyse sıfırlıyor ve korumayı bedava gösteriyordu. Bilinen hiçbir endeksin oynaklığı %2'nin altına inmediği için değer kendiliğinden çevrilmez, hata çıkar.

@@ -2,7 +2,7 @@
 // sunucunun zaten ölçtüğü sayıdan okunur; sınırlar atölye raporundakilerle aynıdır.
 import { bestTradesNote } from './best-trades.js';
 import { VERDICTS } from './cross-verdicts.js';
-import { decimal, isMissing, isoDay, percent } from './format.js';
+import { beats, decimal, isMissing, isoDay, percent, windowsSummary } from './format.js';
 
 const CHANCE_LIMIT = 0.05; // sunucudaki vela.validation.luck.ALPHA
 const DSR_GOOD = 0.95;
@@ -49,13 +49,13 @@ function windowsExam({ workshop, windows }) {
   if (!workshop) return exam(name, 'yok', NOT_HERE);
   if (!windows?.length) return exam(name, 'yok', 'Kayan pencere: geliştirme dönemi kısa (3 yıl eğitim + 1 yıl test gerekir)');
   const beaten = windows.filter((window) => window.beat).length;
-  return exam(name, verdict(2 * beaten >= windows.length), `Kayan pencere: al-tut'tan iyi ${beaten} / ${windows.length} pencere`);
+  return exam(name, verdict(2 * beaten >= windows.length), windowsSummary(windows));
 }
 
 function costExam({ workshop, cost }) {
   const name = 'İki kat maliyet';
   if (!workshop || !cost) return exam(name, 'yok', NOT_HERE);
-  return exam(name, verdict(cost.excess_at_double > 0), `İşlem maliyeti ${cost.double_cost_bps} bps olunca al-tut'a fark `
+  return exam(name, verdict(beats(cost.excess_at_double, 0)), `İşlem maliyeti ${cost.double_cost_bps} bps olunca al-tut'a fark `
     + `${percent(cost.excess, true)} → ${percent(cost.excess_at_double, true)}`);
 }
 
@@ -95,7 +95,7 @@ function finalExam({ workshop, period, final }) {
     return exam(name, 'yok', period === 'final' ? 'Bu sonuç zaten final döneminde ölçüldü.' : 'Final dönem: henüz açılmadı');
   }
   if (!final) return exam(name, 'yok', 'Final dönem: henüz açılmadı');
-  return exam(name, verdict(final.metrics.total_return > final.benchmark.total_return),
+  return exam(name, verdict(beats(final.metrics.total_return, final.benchmark.total_return)),
     `Final dönemde getiri ${percent(final.metrics.total_return, true)}, al-tut ${percent(final.benchmark.total_return, true)}`);
 }
 
@@ -108,7 +108,7 @@ export function exams(view) {
     view.benchmarkLabel // karşılaştırma al-tut değilse bu sınav ölçülmemiştir
       ? exam("Riske göre al-tut'u geçme", 'yok', `Al-tut ölçülmedi, karşılaştırma başka (${view.benchmarkLabel}): `
         + `Sharpe ${decimal(metrics.sharpe)}, karşılaştırma ${decimal(benchmark.sharpe)}`)
-      : exam("Riske göre al-tut'u geçme", measured ? verdict(metrics.sharpe > benchmark.sharpe) : 'yok',
+      : exam("Riske göre al-tut'u geçme", measured ? verdict(beats(metrics.sharpe, benchmark.sharpe)) : 'yok',
         `Sharpe ${decimal(metrics.sharpe)}, al-tut ${decimal(benchmark.sharpe)}`),
     exam('İşlem sayısı', verdict(trades >= MIN_TRADES), `${trades} işlem (en az ${MIN_TRADES} gerekir)`),
     lookaheadExam(view), luckExam(view), windowsExam(view), costExam(view), bestTradesExam(view),

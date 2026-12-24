@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 
 from vela.strategies import sandbox
 from vela.ui.saved_strategies import MAX_CODE
+from vela.validation.cross_symbol import beats
 from vela.web.assumptions import Assumptions
 from vela.web.risk_settings import RiskSettings
 
@@ -55,7 +56,7 @@ def verdict(metrics: dict, benchmark: dict, lookahead: list) -> str:
     if bench is None:
         return "belirsiz"
     own = metrics.get("sharpe")
-    return "gecti" if own is not None and own > bench else "elendi"
+    return "gecti" if beats(own, bench) else "elendi"
 
 
 def iso_day(unix_seconds: int) -> str:

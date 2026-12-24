@@ -37,7 +37,7 @@ function banner(sent, notes, onCancel) {
   cancel.title = 'Gönderilen stratejiyi bırak, sayfanın önceki seçimine dön';
   cancel.addEventListener('click', onCancel);
   title.append(element('span', '', 'Sonuç geçmişinden:'), name, cancel);
-  const label = sent.assumptions ? assumptionsLabel(carried(sent)) : 'eski hesap (kapanışta işlem, nakit faizsiz)';
+  const label = sent.assumptions ? assumptionsLabel({ ...carried(sent), execution_label: sent.assumptions.execution_label }) : 'eski hesap (kapanışta işlem, nakit faizsiz)';
   const rules = element('p', '', 'Test o sonucun varsayımlarıyla yapılır; ⚙ seçimin değişmez: ');
   rules.append(element('span', '', label));
   return [title, rules, ...notes.map((text) => element('p', '', text))];
