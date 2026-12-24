@@ -1203,7 +1203,8 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .test-araligi-notu { margin: 0; font-size: 12px; line-height: 1.35; }
 .test-araligi-uyari { color: var(--uyari-yazi); }
 .sonuc-islemler { margin-top: 14px; }
-.sonuc-islemler .kucuk-baslik { margin: 0 0 6px; }
+.islem-basligi { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.sonuc-islemler .kucuk-baslik { margin: 0; }
 
 /* Not listesi (G-171 karnesinden; G-540 çapraz test kullanır) */
 .karne-notlar { margin: 2px 0 0; padding-left: 18px; }

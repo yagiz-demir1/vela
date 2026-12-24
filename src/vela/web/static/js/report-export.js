@@ -36,11 +36,11 @@ export function reportMarkdown({ title, header, cards = [], notes = [], tables =
 }
 
 /** Dosya adı: vela-rapor-<strateji>-<sembol>-<gün>.md (Türkçe harfler sadeleşir, işaretler tire olur). */
-export function reportFileName(name, symbol, day) {
+export function reportFileName(name, symbol, day, kind = 'rapor', extension = 'md') {
   const slug = String(name || '').toLocaleLowerCase('tr').replace(/[çğıöşüâîû]/g, (ch) => FOLD[ch] ?? ch)
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'strateji';
   const safeSymbol = String(symbol || '').replace(/[^A-Za-z0-9.=-]+/g, '') || 'sembol';
-  return `vela-rapor-${slug}-${safeSymbol}-${day}.md`;
+  return `vela-${kind}-${slug}-${safeSymbol}-${day}.${extension}`;
 }
 
 /** Ekrandaki tablo → {head, rows} (thead ve tbody'deki görünen metin). */
@@ -53,8 +53,8 @@ export function tableParts(table) {
 }
 
 /** Metni dosya olarak indirir (tarayıcı ve uygulama penceresi). */
-export function downloadText(text, fileName) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/markdown;charset=utf-8' }));
+export function downloadText(text, fileName, type = 'text/markdown') {
+  const url = URL.createObjectURL(new Blob([text], { type: `${type};charset=utf-8` }));
   const link = document.createElement('a');
   link.href = url;
   link.download = fileName;
