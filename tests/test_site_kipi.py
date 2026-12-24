@@ -6,6 +6,7 @@ karşılaştırılır. Kutu dosyalarının testi `test_site_kutusu.py`de, sayfan
 
 import json
 import sys
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from fastapi.testclient import TestClient
@@ -205,6 +206,31 @@ def test_box_id_stays_the_same_and_differs_between_boxes(tmp_path, site, monkeyp
         monkeypatch.chdir(tmp_path / person)
         seen.append(client(tmp_path).get(SETTINGS).json()["kutu"])
     assert seen[0] == seen[1] != seen[2] and len(seen[0]) == 32
+
+
+def test_box_id_is_never_empty_after_an_interrupted_write(tmp_path, monkeypatch):
+    """Boş kimlikte sayfa önceki kişinin ayarlarını atmaz: yarım kalan yazma boş dosya bırakmaz, boş dosya yenilenir."""
+    monkeypatch.chdir(tmp_path)
+    file = tmp_path / site_mode.BOX_ID_FILE
+
+    def full_disk(*_args, **_kwargs):
+        raise OSError(28, "disk dolu")
+
+    with monkeypatch.context() as patch:
+        patch.setattr("os.replace", full_disk)
+        with pytest.raises(OSError):
+            site_mode.box_id()
+    assert not file.exists()
+    file.parent.mkdir(exist_ok=True)
+    file.write_text("\n", encoding="utf-8")
+    first = site_mode.box_id()
+    assert len(first) == 32 and site_mode.box_id() == first == file.read_text(encoding="utf-8")
+
+
+def test_box_id_is_the_same_for_requests_that_come_together(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    with ThreadPoolExecutor(16) as pool:
+        assert len(set(pool.map(lambda _: site_mode.box_id(), range(64)))) == 1
 
 
 def test_desktop_page_and_settings_carry_no_site_mark(tmp_path):
