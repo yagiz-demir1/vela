@@ -223,3 +223,31 @@ def test_plain_strategy_has_no_execution_label_of_its_own(client):  # G-1365
 def test_benchmark_has_annual_return_and_volatility(client):  # G-1372
     data = single(client, PLAIN).json()
     assert data["benchmark_annual"]["annual_return"] and data["benchmark_annual"]["annual_volatility"] > 0
+
+
+@pytest.mark.parametrize("code", [SPOT_LAYER, HEDGED.replace("0.5", "0.4")])
+def test_symbol_row_is_in_the_currency_of_the_result(client, code):  # G-1402
+    result = research(client, code=code, assumptions={"cash": "rate", "currency": "EUR"})["candidates"][0]["result"]
+    row = result["details"]["symbols"][0]
+    # toplam getiri ilk günün alım maliyetini (5 baz puan) saymaz, sembol satırı sayar
+    assert 1 + row["strategy"] == pytest.approx(1 + result["metrics"]["total_return"], rel=6e-4)
+    assert row["buy_hold"] == pytest.approx(result["benchmark"]["total_return"], abs=5e-3)
+    local = research(client, code=code)["candidates"][0]["result"]["details"]["symbols"][0]
+    assert row["strategy"] != pytest.approx(local["strategy"], rel=1e-3)
+
+
+def test_price_limit_and_short_ban_notes(client):  # G-1406
+    limit, ban = "Tavan/taban kuralı katmanlı stratejide uygulanmadı", "vadeliyle açığa satış serbest sayıldı"
+    real = {"cash": "rate", "limits": "market", "shorts": "market"}
+    short = HEDGED.replace(', opsiyon("satim", kullanim=95, vade=30, kosul=riskli)', "")
+
+    def notes(symbol, code, assumptions):
+        single_note = " ".join(single(client, code, symbol=symbol, assumptions=assumptions).json()["notes"])
+        found = " ".join(research(client, symbols=[symbol], code=code, assumptions=assumptions)["candidates"][0]["result"]["notes"])
+        assert [text in single_note for text in (limit, ban)] == [text in found for text in (limit, ban)]
+        return limit in found, ban in found
+
+    assert notes("THYAO.IS", short, real) == (True, True)
+    assert notes("THYAO.IS", SPOT_LAYER, real) == (True, False)  # vadeli yok
+    assert notes("^NDX", short, real) == (False, False)  # BIST değil
+    assert notes("THYAO.IS", short, {"cash": "rate"}) == (False, False)  # kurallar seçilmemiş

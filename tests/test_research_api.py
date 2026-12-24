@@ -640,3 +640,18 @@ def test_a_fresh_file_without_the_early_years_is_downloaded_again_and_a_failure_
     assert len(asked) == count  # eksiksiz dosya yine 6 saat taze
     store_path("^GDAXI", root=root).write_bytes(b"bozuk")
     assert candles()[0] == 1987  # okunamayan dosya yeniden indirilir
+
+
+def test_templates_are_tried_again_only_when_the_conditions_change(tmp_path):  # G-1404
+    client = real_client(tmp_path)
+
+    def codes(**body):
+        response = start(client, universe="", symbols=["^NDX", "XU100.IS"], source="sablon", request="", **body)
+        assert response.status_code == 200, response.text
+        return [candidate["code"] for candidate in wait_done(client, response.json()["session_id"])["candidates"]]
+
+    fixed = {"cash": "rate", "costs": "fixed"}
+    first = codes(assumptions=fixed)
+    assert len(first) == 2 and not set(first) & set(codes(assumptions=fixed))
+    assert codes(assumptions=fixed, cost_bps=25) == first
+    assert codes(assumptions={**fixed, "cash": "none"}) == first

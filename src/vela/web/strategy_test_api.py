@@ -305,7 +305,7 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
                                      "kullanılamaz; Risk penceresinden kapatıp yeniden dene.")
         layered_notes: list[str] = []
         if layered:
-            chosen_assumptions, layered_notes = layered_assumptions(body.assumptions)
+            chosen_assumptions, layered_notes = layered_assumptions(body.assumptions, [body.symbol])
             execution_label = LAYERED_EXECUTIONS[chosen_assumptions.execution]
             body.assumptions = chosen_assumptions.model_copy(update={"execution": "close"})  # gecikme katmanların içinde
         if by_steps:

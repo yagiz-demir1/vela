@@ -14,6 +14,7 @@ import zlib
 from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Callable
 
 import numpy as np
 
@@ -137,19 +138,29 @@ def list_sessions(db_path: str, limit: int = 20) -> list[dict]:
 
 
 def tried_codes(db_path: str, universe: list[str], source: str, former: list[str] | None = None,
-                since: str | None = None, start_date: str | None = None) -> set[str]:
+                since: str | None = None, start_date: str | None = None,
+                same_conditions: Callable[[float, dict | None], bool] | None = None,
+                own_interest: bool = False) -> set[str]:
     """G-809: aynı evrende (aynı semboller) bu kaynaktan önceki oturumlarda denenmiş kodlar. Üyelik kuralı olmadan
     yapılan deneme (`former` yok) kuralla yapılanın yerine geçmez (G-1032). `since` (G-1033): verisi bu günden sonra
-    başlayan deneme de sayılmaz (eski yıllar o zaman yoktu). `start_date` (G-1037): sadece aynı başlangıç gününün denemeleri."""
+    başlayan deneme de sayılmaz (eski yıllar o zaman yoktu). `start_date` (G-1037): sadece aynı başlangıç gününün denemeleri.
+    `same_conditions(maliyet, varsayımlar)` (G-1404): sadece aynı koşulda ölçülenler; hatayla biten aday o zaman denenmiş
+    sayılmaz. `own_interest`: farklı para birimli evrende faizli ölçüm; G-1400'den önceki hesap (`symbols_cash` alanı yok)
+    listenin sırasına bağlıydı, denenmiş sayılmaz."""
     with closing(_connect(db_path)) as conn:
         rows = conn.execute(
-            "SELECT c.code FROM research_candidates c JOIN research_sessions s ON s.id = c.session_id"
+            "SELECT c.code, c.error, s.cost_bps, s.assumptions,"
+            " json_extract(c.result, '$.details.symbols_cash') AS symbols_cash FROM research_candidates c JOIN research_sessions s ON s.id = c.session_id"
             " WHERE s.source = ? AND s.universe = ? AND (s.former IS NULL) = ?"
             " AND s.start_date IS ? AND (? IS NULL OR c.result IS NULL"
             " OR coalesce(json_extract(c.result, '$.warm_from'), json_extract(c.result, '$.first_date')) <= ?)",
             (source, json.dumps(universe, ensure_ascii=False), former is None, start_date, since,
              since)).fetchall()
-    return {row["code"] for row in rows}
+    if same_conditions is None:
+        return {row["code"] for row in rows}
+    return {row["code"] for row in rows if row["error"] is None
+            and not (own_interest and row["symbols_cash"] is None) and same_conditions(
+        row["cost_bps"], json.loads(row["assumptions"]) if row["assumptions"] else None)}
 
 
 def _pack(timing: Timing | None) -> bytes:

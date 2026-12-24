@@ -5,6 +5,7 @@ from typing import Callable, Collection
 import numpy as np
 import pandas as pd
 
+from vela.engine.mixed_cash import per_asset
 from vela.engine.shorting import carried_weights, price_factors
 
 
@@ -81,8 +82,8 @@ def hit_rate(close: pd.Series, positions: pd.Series) -> float:
     return float(np.count_nonzero(trade_returns > ZERO_RETURN) / len(trade_returns))
 
 
-def _net_gains(prices: np.ndarray, held: np.ndarray, days: pd.DatetimeIndex, cost_rate, cash: pd.Series | None,
-               borrow_bps: float, futures: np.ndarray) -> np.ndarray:
+def _net_gains(prices: np.ndarray, held: np.ndarray, days: pd.DatetimeIndex, cost_rate, cash,
+               borrow_bps: float, futures: np.ndarray, columns) -> np.ndarray:
     """Gün × varlık: o günkü ağırlığın ertesi güne kadarki log katkısı; maliyet, ödünç ve kaçırılan nakit faizi düşülmüş.
 
     Tek varlıkta açığa satış motordaki gibi sabit adetle ölçülür (G-1070). `futures`: açığa satışta faiz kaçırılmayan,
@@ -101,7 +102,7 @@ def _net_gains(prices: np.ndarray, held: np.ndarray, days: pd.DatetimeIndex, cos
     cost[:-1] += np.where(closing, rate[1:] * np.abs(before[1:]), 0.0)  # çıkış maliyeti işlemin son gününe yazılır
     daily = carried[:-1] * np.nan_to_num(prices[1:] / prices[:-1] - 1.0)
     if cash is not None:
-        daily = daily - np.where(futures, carried, size)[:-1] * cash.to_numpy(dtype=float)[1:, None]
+        daily = daily - np.where(futures, carried, size)[:-1] * per_asset(cash, columns)[1:]
     if borrow_bps > 0:
         nights = np.diff(days.to_numpy().astype("datetime64[D]")).astype(float)
         daily = daily - np.maximum(-carried[:-1], 0.0) * borrow_bps / 10000.0 / 365.0 * nights[:, None]
@@ -126,7 +127,7 @@ def without_best_trades(closes: pd.DataFrame, weights: pd.DataFrame, count: int,
     days, assets = held.shape
     gains = np.zeros((days + 1, assets))  # son satır boş: varlıklar art arda dizilince işlemler birbirine karışmaz
     gains[:-1] = _net_gains(prices, held, closes.index, cost_rate, cash, borrow_bps,
-                            closes.columns.isin(list(short_interest)))
+                            closes.columns.isin(list(short_interest)), closes.columns)
     signs = np.vstack([np.sign(held), np.zeros((1, assets))]).ravel(order="F")
     changes = np.flatnonzero(np.diff(signs, prepend=0.0))  # işaretin değiştiği günler: işlemin ilk günü ya da sonrası
     starts = np.flatnonzero(signs[changes] != 0)
