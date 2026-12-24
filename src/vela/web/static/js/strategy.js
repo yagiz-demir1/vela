@@ -410,9 +410,10 @@ function renderMetricsTable(result) {
   headRow.append(element('th', '', 'Metrik'), element('th', '', 'Strateji'), element('th', '', 'Al-tut'));
   head.append(headRow);
   const body = element('tbody');
+  const hold = { ...result.benchmark, ...result.benchmark_annual };
   for (const [label, key, format] of METRIC_ROWS) {
     const row = element('tr');
-    const benchmark = key in result.benchmark ? format(result.benchmark[key]) : '–';
+    const benchmark = key in hold ? format(hold[key]) : '–';
     row.append(element('td', '', label), element('td', '', format(result.metrics[key])), element('td', '', benchmark));
     body.append(row);
   }

@@ -19,7 +19,7 @@ import vela.data.fundamentals_pit as fundamentals_pit
 from vela.data.history import DEFAULT_START_NOTE, default_test_start
 from vela.engine.backtest import run_backtest
 from vela.engine.layers import active_days
-from vela.engine.sessions import TIMINGS, daily_result, day_trades, held_days, spread_cash
+from vela.engine.sessions import TIMING_TEXTS, TIMINGS, daily_result, day_trades, held_days, spread_cash
 from vela.indicators.coverage import flat_notes, late_notes
 from vela.metrics import equity_metrics, finite_or_none, hit_rate, sharpe, trade_count
 from vela.metrics.trades import best_trades_report
@@ -52,7 +52,7 @@ from vela.web.assumptions import (
 from vela.web.benchmarks import CASH_LABEL, HOLD_LABEL, benchmark_equity
 from vela.web.candles import clean_candles, known_symbol, series_to_points
 from vela.web.history_api import remember
-from vela.web.layered_measure import account_for, layer_notes, layered_assumptions, layered_trades
+from vela.web.layered_measure import LAYERED_EXECUTIONS, account_for, layer_notes, layered_assumptions, layered_trades
 from vela.web.real_returns import real_summary
 from vela.web.regime_api import strategy_regimes
 from vela.web.tax_settings import TaxSettings, after_costs, tax_note
@@ -295,7 +295,8 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
         timing = result["timing"]  # G-970: açılışta, gün içinde ya da gecelik işlem yapan kod
         by_steps = timing != "kapanis"
         layered = result.get("legs") is not None  # G-1220: spot, vadeli ve opsiyon katmanları
-        chosen_assumptions = body.assumptions
+        chosen_assumptions = body.assumptions  # geçmişe ve ekrana yazılan; aşağıda hesap için değişen `body.assumptions` değil
+        execution_label = TIMING_TEXTS.get(timing)  # G-1365: işlem zamanı seçimden farklıysa ekranda yazan metin
         if by_steps and body.risk.active:
             raise HTTPException(400, "Risk kuralları (zarar kes, boyut, azami düşüş) açılışta, gün içinde ya da gecelik "
                                      "işlem yapan stratejide kullanılamaz; Risk penceresinden kapatıp yeniden dene.")
@@ -305,6 +306,7 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
         layered_notes: list[str] = []
         if layered:
             chosen_assumptions, layered_notes = layered_assumptions(body.assumptions)
+            execution_label = LAYERED_EXECUTIONS[chosen_assumptions.execution]
             body.assumptions = chosen_assumptions.model_copy(update={"execution": "close"})  # gecikme katmanların içinde
         if by_steps:
             body.assumptions = body.assumptions.model_copy(update={"execution": "close"})  # işlem zamanı koddan
@@ -448,7 +450,8 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
         in_market = positions if book is None else pd.Series(active_days(account.legs).astype(float), index=positions.index)
         # G-1284: Monte Carlo blokları katman işlemlerinden; aynı gün başlayanlar (yenilenen iki opsiyon) tek bloktur.
         layer_starts = None if book is None else sorted({start for _, start, _ in book.symbol_runs()[body.symbol].trades})
-        stored = stored_assumptions(body.assumptions, body.risk)
+        shown_execution = {"execution_label": execution_label} if execution_label else {}
+        stored = {**stored_assumptions(chosen_assumptions, body.risk), **shown_execution}
         if net:
             stored["tax"] = net["settings"]
         if benchmark_label != HOLD_LABEL:  # geçmişte neye karşı test edildiği (al-tut eski kayıtlar gibi yazılmaz)
@@ -471,6 +474,8 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
             "warning": warning,
             "metrics": clean_metrics,
             "benchmark": clean_benchmark,
+            # G-1372: tabloda gösterilir, geçmişe yazılmaz (orada stratejinin yıllık değerleri de yok).
+            "benchmark_annual": {key: finite_or_none(bench[key]) for key in ("annual_return", "annual_volatility")},
             "without_best": without_best,  # G-1012: en iyi 5 işlem olmasaydı getiri
             "benchmark_label": benchmark_label,  # G-341: "Al-tut", endeksin adı ya da "Mevduat (politika faizi)"
             "equity": series_to_points(equity),
@@ -483,7 +488,7 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
             "range": {"start": body.start.isoformat() if body.start else None,  # G-395: kullanıcının seçtiği aralık
                       "end": body.end.isoformat() if body.end else None},
             "sharpe_test": sharpe_summary(equity, benchmark, deposit, risk_free),
-            "assumptions": chosen_assumptions.model_dump(),
+            "assumptions": {**chosen_assumptions.model_dump(), **shown_execution},
             "cost_bps": shown_cost(cost_bps),  # kullanılan maliyet (hacme göreyse dönemin ortalaması); (piyasaya göre seçiliyse profilin değeri)
             "notes": notes,
             "history_id": history_id,

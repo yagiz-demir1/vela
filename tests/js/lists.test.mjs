@@ -159,3 +159,10 @@ test('tabLists: varsayılan altı liste, kayıtlı seçim ve silinmiş liste (G-
   const { shown, hidden } = tabLists(lists, ['tahvil']);
   assert.equal(shown.length + hidden.length, lists.length);
 });
+
+test('listNameError: büyük-küçük harf farkı yeni ad sayılmaz (G-1374)', () => {
+  const lists = [{ name: 'Gecici10', user: true }, { name: 'Favoriler', user: true }];
+  assert.equal(listNameError('gecici10', lists), 'Bu adla bir liste var: gecici10');
+  assert.equal(listNameError('FAVORİLER', lists), 'Bu adla bir liste var: FAVORİLER');
+  assert.equal(listNameError('Gecici1', lists), null);
+});

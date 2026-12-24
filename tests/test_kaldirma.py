@@ -134,3 +134,9 @@ def test_settings_button_opens_the_uninstaller():
 def test_real_windows_step_runs_the_uninstaller():
     workflow = (Path(__file__).parents[1] / ".github" / "workflows" / "windows-exe.yml").read_text(encoding="utf-8")
     assert "'--kaldir','--sessiz'" in workflow and '"src/vela/web/masaustu_kaldirma.py"' in workflow
+
+
+def test_enter_key_cancels_the_uninstall():  # G-1371: hazır seçili düğme üçüncüsü, "İptal"
+    asked = []
+    assert remove.ask(lambda text, flags: asked.append(flags) or 2, []) is None
+    assert asked[0] & 0xF00 == 0x200

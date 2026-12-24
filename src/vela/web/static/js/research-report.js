@@ -4,7 +4,7 @@
 // kırılımı. Hesaplar sunucuda (`research/evaluate.py` → `details`); bu modül sadece gösterir. G-770'ten önce test
 // edilen adaylarda `details` yoktur: o bölümler yerine kısa not yazılır.
 
-import { percent, decimal, isoDay, tone } from './format.js';
+import { beats, percent, decimal, isoDay, tied, tone } from './format.js';
 import { $, element } from './dom.js';
 import { BEST_TRADES_LABEL, bestTradesNote } from './best-trades.js';
 import { layerReport } from './layer-report.js';
@@ -162,9 +162,15 @@ function yearlySection(details) {
     row.append(cell('th', String(year.year)), signedCell(year.strategy), signedCell(year.benchmark), signedCell(difference));
     return row;
   });
-  const beaten = details.yearly.filter((y) => y.strategy !== null && y.benchmark !== null && y.strategy > y.benchmark).length;
+  const beaten = details.yearly.filter((y) => beats(y.strategy, y.benchmark)).length;
   const summary = element('p', 'soluk-not', `Al-tut'tan iyi yıl: ${beaten} / ${details.yearly.length}`);
   return section('Yıllara göre getiri', table(['Yıl', 'Strateji', 'Al-tut', 'Fark'], rows, 'rapor-yillar'), summary);
+}
+
+/** Eşit yıl ne kazanç ne kayıptır (G-1366). */
+function betterCell(window) {
+  if (tied(window.strategy, window.benchmark)) return cell('td', '=', 'soluk-not');
+  return cell('td', window.beat ? '✓' : '✗', window.beat ? 'yukari' : 'asagi');
 }
 
 function windowsSection(result) {
@@ -175,7 +181,7 @@ function windowsSection(result) {
   const rows = result.windows.map((window) => {
     const row = element('tr');
     row.append(cell('th', `${isoDay(window.start)} – ${isoDay(window.end)}`), signedCell(window.strategy),
-      signedCell(window.benchmark), cell('td', window.beat ? '✓' : '✗', window.beat ? 'yukari' : 'asagi'));
+      signedCell(window.benchmark), betterCell(window));
     return row;
   });
   return section('Kayan pencere (3 yıl eğitim, 1 yıl test)',

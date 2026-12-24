@@ -34,6 +34,7 @@ MAINTENANCE = 1.1  # başlangıç teminatı / sürdürme teminatı
 # opsiyonun bugünkü primi borç düşülerek hesaplanır.
 SHORT_OPTION_MARGIN = (0.15, 0.10)
 MIN_TERM, MAX_TERM = 20, 100  # opsiyon vadesi (gün): oynaklık endeksi 30 günlüktür, uzak vadede tahmin bozulur
+MIN_VOL_PCT = 2  # oynaklık hiçbir gün bu yüzdeye varmıyorsa kesir olarak yazılmıştır (0.2 = yüzde 20; G-1367)
 MAX_LEGS = 6
 CALLS = {"alim": True, "call": True, "satim": False, "put": False}
 TRADING_DAYS = 252
@@ -110,6 +111,8 @@ def _daily(value, index: pd.DatetimeIndex, name: str) -> pd.Series:
             raise ValueError(f"{name} serisinin tarihleri fiyatlarla aynı olmalıdır.")
         values = pd.to_numeric(value).to_numpy(dtype=float, na_value=np.nan)
     elif isinstance(value, (bool, int, float, np.integer, np.floating, np.bool_)):
+        if value != value:
+            raise ValueError(f"{name} boş (NaN): bir sayı yaz.")  # seride boş gün ısınmadır, tek sayıda hatadır
         values = np.full(len(index), float(value))
     else:
         raise ValueError(f"{name} bir sayı ya da pandas serisi olmalıdır.")
@@ -118,8 +121,11 @@ def _daily(value, index: pd.DatetimeIndex, name: str) -> pd.Series:
     return pd.Series(values, index=index)
 
 
-def prepared_legs(result, index: pd.DatetimeIndex) -> list[Leg]:
-    """Kodun döndürdüğü katmanlar, hedefleri günlük seri olarak; kural dışıysa ValueError. Boş gün (ısınma) 0 sayılır."""
+def prepared_legs(result, index: pd.DatetimeIndex, check_units: bool = True) -> list[Leg]:
+    """Kodun döndürdüğü katmanlar, hedefleri günlük seri olarak; kural dışıysa ValueError. Boş gün (ısınma) 0 sayılır.
+
+    `check_units=False`: oynaklığın birimi denetlenmez. Geleceğe bakma denetimi kesilmiş veriyle çalışır; sakin geçen
+    ilk yıllar tek başına "kesir yazılmış" gibi görünür."""
     legs = [result] if isinstance(result, Leg) else list(result)
     if not all(isinstance(leg, Leg) for leg in legs):
         raise ValueError("Katman listesinde sadece spot(...), vadeli(...) ve opsiyon(...) olabilir.")
@@ -134,7 +140,11 @@ def prepared_legs(result, index: pd.DatetimeIndex) -> list[Leg]:
             raise ValueError(f"Kaldıraç {target.abs().max():g} olamaz: %{100 * leg.margin:g} teminatla en çok {1 / leg.margin:g}.")
         if leg.kind == OPTION and (target.abs() > 10).any():
             raise ValueError("opsiyon adedi -10 ile 10 arasında olmalı.")
-        ready.append(replace(leg, target=target, vol=None if leg.vol is None else _daily(leg.vol, index, "oynaklik")))
+        vol = None if leg.vol is None else _daily(leg.vol, index, "oynaklik")
+        # Ortanca: kesir yazılmış seride tek bir sıçrama günü (2,1 = %210) hatayı gizlemesin
+        if vol is not None and (vol.min() < 0 or (check_units and vol.median() < MIN_VOL_PCT)):
+            raise ValueError("oynaklik yüzde olarak yazılmalı: yüzde 20 için 0.2 değil 20 (ya da g.hv(30)).")
+        ready.append(replace(leg, target=target, vol=vol))
     if sum((leg.target for leg in ready if leg.kind == SPOT), pd.Series(0.0, index=index)).max() > 1 + 1e-9:
         raise ValueError("spot katmanlarının toplamı 1'i geçemez.")
     if (_target_margin(ready, index) > 1 + 1e-9).any():
