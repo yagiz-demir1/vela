@@ -50,7 +50,8 @@ def refuse_unsupported(body: StrategyTest) -> None:
     """Saatlik testte henüz olmayan seçenek varsa nedeniyle 400."""
     reason = None
     if not is_crypto(body.symbol):
-        reason = "Saatlik test şimdilik sadece kripto çiftlerinde var: öteki piyasalarda 29.11.2024 öncesi saatlik veri yok."
+        reason = ("Saatlik test şimdilik sadece kripto çiftlerinde var: öteki piyasalarda 29.11.2024 öncesi saatlik veri yok."
+                  " Bu sembolü günlük mumla test et.")
     elif body.period != "gelistirme":
         reason = "Saatlik testte saklanan (final) dönem kapalı; dönemi Geliştirme seç."
     elif body.risk.active:

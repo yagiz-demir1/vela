@@ -677,9 +677,9 @@ def test_strategy_errors_become_400_and_are_not_counted(strategy_app, tmp_path, 
 def test_unknown_symbol_and_non_daily_timeframe(strategy_app):
     client = TestClient(strategy_app, base_url=BASE)
     assert post_test(client, symbol="YOKBOYLE").status_code == 404
-    for timeframe, reason in (("1w", "günlük"), ("1h", "kripto")):  # G-1472: saatlik sadece kriptoda
+    for timeframe in ("1w", "1h"):
         response = post_test(client, timeframe=timeframe)
-        assert response.status_code == 400 and reason in response.json()["detail"]
+        assert response.status_code == 400 and "günlük" in response.json()["detail"]
 
 
 @pytest.mark.parametrize("base_url, origin, status", [

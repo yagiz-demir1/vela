@@ -4226,7 +4226,6 @@
     "sonraki saatin açılışı": "next hour's open",
     "Saatlik: karar saatin kapanışında, işlem sonraki saatin açılışında. Şimdilik sadece kripto çiftlerinde ve geliştirme döneminde.": "Hourly: the decision is made at the hour's close, the trade at the next hour's open. For now only for crypto pairs and in the development period.",
     "Saatlik test: karar saatin kapanışında, işlem sonraki saatin açılışında; ölçüler gün sonu (UTC) sermayesinden. Kâğıt işlem, alarm ve toplu test günlük mumla çalışır, bu sonucu tekrarlamaz.": "Hourly test: the decision is made at the hour's close, the trade at the next hour's open; measures use the capital at the end of each day (UTC). Paper trading, alarms and the batch test use daily candles and will not repeat this result.",
-    "Saatlik test şimdilik sadece kripto çiftlerinde var: öteki piyasalarda 29.11.2024 öncesi saatlik veri yok.": "For now the hourly test exists only for crypto pairs: other markets have no hourly data before 29 Nov 2024.",
     "Saatlik testte saklanan (final) dönem kapalı; dönemi Geliştirme seç.": "The reserved (final) period is closed in the hourly test; choose the Development period.",
     "Risk kuralları saatlik testte henüz yok; Risk penceresinden kapat.": "Risk rules are not available in the hourly test yet; turn them off in the Risk window.",
     "Vergi ve fon gideri saatlik testte henüz yok; Varsayımlar penceresinden kapat.": "Tax and fund costs are not available in the hourly test yet; turn them off in the Assumptions window.",
@@ -4236,7 +4235,8 @@
     "emir(...) saatlik testte henüz yok; çıkışı koşulla yaz.": "emir(...) is not available in the hourly test yet; write the exit as a condition.",
     "Strateji testi günlük (1d) ya da kriptoda saatlik (1h) veride yapılır.": "The strategy test runs on daily (1d) data or, for crypto, on hourly (1h) data.",
     "Saatlik test sonucu başka teste gönderilemez: öteki testler günlük mumla çalışır.": "An hourly test result cannot be sent to another test: the other tests use daily candles.",
-    "Karşılaştırma günlük mumla çalışır; Test ayarlarında mumu Günlük seç.": "The comparison uses daily candles; choose Daily candles in the test settings."
+    "Karşılaştırma günlük mumla çalışır; Test ayarlarında mumu Günlük seç.": "The comparison uses daily candles; choose Daily candles in the test settings.",
+    "Saatlik test şimdilik sadece kripto çiftlerinde var: öteki piyasalarda 29.11.2024 öncesi saatlik veri yok. Bu sembolü günlük mumla test et.": "For now the hourly test exists only for crypto pairs: other markets have no hourly data before 29 Nov 2024. Test this symbol with daily candles."
   },
   "scoped": {
     "#ayarlar-tema": {
