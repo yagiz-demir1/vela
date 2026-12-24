@@ -159,3 +159,22 @@ def test_portfolio_warms_a_process_for_each_remaining_strategy(make, tmp_path, m
     assert response.status_code == 200, response.text
     assert calls == [2, 1]
     assert sandbox._extra == []
+
+
+@pytest.mark.parametrize("currency", ["local", "USD"])
+def test_sleeve_order_does_not_change_a_mixed_currency_account(make, currency, tmp_path, monkeypatch):
+    """G-1400: kolların yeri değişince sonuç değişiyordu; her kol tek başına testindeki gibi kendi faizini kazanır."""
+    for code, annual in (("USD", 2), ("TRY", 20)):
+        (tmp_path / f"{code}.csv").write_text(f"date,annual_pct\n2010-01-01,{annual}\n", encoding="utf-8")
+    monkeypatch.setenv("VELA_FAIZ_DIR", str(tmp_path))
+    client, _, _ = make()
+    sleeves = [{"code": MA, "symbol": "^NDX"}, {"code": MA_LONG, "symbol": "GARAN.IS"}]
+    assumptions = {"cash": "rate", "currency": currency}
+    first = post(client, sleeves, assumptions=assumptions).json()
+    second = post(client, sleeves[::-1], assumptions=assumptions).json()
+    assert first["portfolio"] == pytest.approx(second["portfolio"])
+    assert first["benchmark"] == pytest.approx(second["benchmark"])
+    assert [s["metrics"] for s in first["sleeves"]] == [pytest.approx(s["metrics"]) for s in second["sleeves"][::-1]]
+    alone = client.post("/api/strategy/test", json={"code": MA, "symbol": "^NDX", "cost_bps": 10, "assumptions": assumptions},
+                        headers=OWN).json()
+    assert first["sleeves"][0]["metrics"]["total_return"] == pytest.approx(alone["metrics"]["total_return"])

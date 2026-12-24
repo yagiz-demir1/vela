@@ -29,6 +29,16 @@ class Outcome(NamedTuple):
     states: List[np.ndarray]
 
 
+_WHOLE_NEEDED = "gün sayısı gibi tam sayı isteyen yere kesirli (ör. 20.5), eksi ya da metin bir değer verildi; değeri ya da arama adımını düzelt."
+
+
+def _needs_whole_number(exc: Exception) -> bool:
+    """pandas'ın geçersiz pencere ya da kaydırma hatası mı (G-1405)? Metni anlaşılmıyor: "slice indices must be integers"."""
+    text = str(exc)
+    return any(part in text for part in ("must be an integer", "slice indices must be integers", "of type float",
+                                         "cannot be interpreted as an integer"))
+
+
 @dataclass
 class PythonStrategy:
     """Derlenmiş Python stratejisi nesnesi."""
@@ -54,7 +64,7 @@ class PythonStrategy:
         try:
             return self.func(f, g, p_obj)
         except Exception as exc:
-            raise ValueError(f"Strateji çalışırken hata: {exc}")
+            raise ValueError(f"Strateji çalışırken hata: {_WHOLE_NEEDED if _needs_whole_number(exc) else exc}")
 
     def outcome(self, prices: pd.DataFrame, **params) -> Outcome:
         """Stratejiyi bir kez çalıştırır: pozisyonlar ve varsa katmanlar."""

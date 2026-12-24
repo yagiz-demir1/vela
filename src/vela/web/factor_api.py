@@ -43,7 +43,8 @@ from vela.data.symbols import load_symbols
 from vela.data.turn import taking_turns
 from vela.engine.factor import (binomial_chance, equal_targets, ranked, rebalance_days, run_rebalanced, selections,
                                 yearly_edge)
-from vela.engine.portfolio import align_closes
+from vela.engine.mixed_cash import earned, with_slots
+from vela.engine.portfolio import align_closes, equal_weight
 from vela.engine.score import measures_on, score_history
 from vela.metrics import finite_or_none
 from vela.research.evaluate import weekly_points
@@ -413,6 +414,8 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
         cash_returns, risk_free, cash_notes, cash_frames = period_cash(measured_frames, window.index, body.assumptions,
                                                                        read_daily)
         notes += cash_notes
+        slots = equal_weight(window)
+        cash_returns, risk_free = earned(with_slots(cash_returns, slots)), earned(with_slots(risk_free, slots))
         sharpe_base = risk_free if risk_free is not None else cash_returns
         runs = {key: run_rebalanced(window, weights, cost_bps=costs, cash_returns=cash_returns)
                 for key, weights in targets.items()}

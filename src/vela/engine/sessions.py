@@ -19,6 +19,7 @@ import numpy as np
 import pandas as pd
 
 from vela.engine.market_rules import has_price_limits, locked_days
+from vela.engine.mixed_cash import MixedCash
 
 CLOSE_ONLY = ("kapanis",)
 TIMINGS = ("kapanis", "gun_ici", "gecelik", "acilis")
@@ -137,10 +138,12 @@ def daily_result(steps: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame({"returns": equity.pct_change().fillna(0.0), "equity": equity})
 
 
-def spread_cash(cash_returns: pd.Series | None, index: pd.DatetimeIndex) -> pd.Series | None:
+def spread_cash(cash_returns, index: pd.DatetimeIndex):
     """Günlük nakit faizi geceye yazılır (açılış adımı): gece boşta duran para faizin tamamını kazanır, gün içi 0."""
     if cash_returns is None:
         return None
+    if isinstance(cash_returns, MixedCash):
+        return cash_returns.on(index)
     return cash_returns.reindex(index).fillna(0.0)
 
 
