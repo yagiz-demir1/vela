@@ -6972,6 +6972,18 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Kapsam dışı:** Hisse seçimi (faktör) formülü; göstergelerin hesabı.
 
+## [x] G-1074: Küçük borç etiketi asıl borcun yerine geçmesin (Yağız 23.12)
+
+**Hedef:** Aynı raporda hem küçük bir borç kalemi hem bilançodaki uzun vadeli borç varsa asıl borç kullanılsın (Marriott 17,7 yerine 1,1 milyar $).
+
+**Bitme şartı (test):**
+- Aynı gün verilen etiket gruplarından biri seçilenin iki katını aşıyorsa o kullanılır; finansal kiralama iki kez sayılmaz
+- Tutarlar yakınsa seçim değişmez
+
+**Dokunulacak dosyalar:** `src/vela/data/sec_financials.py`, `tests/test_sec_financials.py`
+
+**Kapsam dışı:** Eksik uzun vadeli borcu başka kaynaktan tamamlamak.
+
 ## [x] G-1073: Uzun vadeli borcu okunamayan ABD şirketi borçsuz görünmesin (Yağız 23.12)
 
 **Hedef:** SEC'te sadece kısa vadeli borç etiketi bulunan dönemde o parça bütün borç sanılmasın (Chevron 33,5 yerine 0,7 milyar $).

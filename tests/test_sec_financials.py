@@ -546,6 +546,17 @@ def test_short_part_alone_is_not_the_debt():
         assert nothing["values"]["total_debt"] is None and "debt_unknown" not in nothing
 
 
+def test_a_small_debt_tag_does_not_hide_the_balance_sheet_debt():
+    """Gerçek veri (G-1074): Marriott 30.09.2026 borcu 17,7 yerine 1,1 milyar $ çıkıyordu."""
+    whole = {"LongTermDebtAndCapitalLeaseObligations": 16326, "LongTermDebtAndCapitalLeaseObligationsCurrent": 409,
+             "FinanceLeaseLiability": 131}
+    for small in ("LongTermDebt", "LongTermDebtNoncurrent"):
+        record = by_end(sec.records(debt_company("2025-09-30", 2025, **whole, **{small: 20})), "A")["2025-09-30"]
+        assert record["values"]["total_debt"] == 16735  # finansal kiralama zaten içinde
+    close = by_end(sec.records(debt_company("2025-09-30", 2025, **whole, LongTermDebt=16500)), "A")["2025-09-30"]
+    assert close["values"]["total_debt"] == 16631  # küçük fark seçimi değiştirmez
+
+
 def test_parts_filed_later_neither_delay_nor_reveal():
     data = debt_company("2024-06-30", 2024, LongTermDebtNoncurrent=1000)
     late = usd(fact(None, "2024-06-30", 23, "2025-08-01", "10-K"))
