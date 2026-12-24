@@ -362,6 +362,14 @@ Birim yüzde. `oynaklik=0.2` (yüzde 20 yerine) primi neredeyse sıfırlıyor ve
 Kâr faktörü para toplamıyla değil, işlemlerin sermayeye oranlı net getirileriyle hesaplanır: bileşik büyümede para toplamı son yılların işlemlerine ağırlık verir. Maliyet ve pozisyon büyüklüğü dahildir, boştaki paranın faizi değildir. Kaybettiren işlem yoksa sayı yerine "zararlı işlem yok" yazar. İsabet oranı eskisi gibi maliyetsizdir.
 En kötü / en iyi nokta gün içi en düşük ve en yüksekle, sadece pozisyonun bütün gün taşındığı günlerde ölçülür; katmanlı stratejide (vadeli, opsiyon) gün içi prim bilinmediğinden kapanışlarla.
 
+## 2026-12-24 · Fiyat paketi ya bütün gelir ya hiç; alarm düzeyi bölünmeye uyar (G-1390…G-1397)
+- **Sorun:** paketin bir dosyası inmeyince kalanı kullanılıyor, eksik yıl önbellekte kalıcı boşluk oluyordu; yalnız `duzeltme.parquet` inmezse bölünme günü sahte düşüş görünüyordu. Önbellek yalnız son 30 günü tazelediği için kendiliğinden düzelmiyordu.
+- **Karar:** paket dosyaları yanda iner, hepsi doğrulanınca birlikte yer değiştirir; o zamana kadar eski paket kullanılır. Eski önbellekler paketle bir kez karşılaştırılır (`pack_checked`), ayrılan yeniden kurulur.
+- **Alarm düzeyi:** kayıttaki sayı değişmez (hesapla eşitlenir, eski sürümler yeni alanı reddeder). Bölünme çarpanı her kontrolde `raw_close`/`close` oranının bir günde %15 ve üstü sıçramasından bulunur. Bedeli: %15'ten küçük bedelsizde düzey eskisi gibi kalır, %13'ten büyük temettü bölünme sayılır.
+- **Final dönemi:** sonuç dosyası yazılamazsa geliştirme testi notla gösterilir, final sonucu gösterilmez (bakış sayacı eksik kalmasın).
+- **Yedek:** boyut sınırı yalnız başka yerden yüklenen dosyada (kendi boyutunun 30 katı, en az 1 GB); klasördeki yedek diske sığıyorsa açılır.
+- **Yapılmayan:** çizimlerin ve formülde sabit fiyat yazan koşul alarmlarının düzeyi bölünmeden sonra eski ölçekte kalır.
+
 ## 2026-12-24 · Gün içi emirler günlük mumla, bilinmeyen yerde kötü olan sayılarak ölçülür (G-1410…G-1412)
 
 - **Yöntem:** emrin çalıştığı gün adımlara bölünür (açılış, limit, gün içi çıkış, kapanış) ve aynı motor çalışır (`engine/orders.py`; G-970'in yolu). Emir çalışmayan günde tek adım vardır, sonuç eski motorla aynıdır.
@@ -370,6 +378,5 @@ En kötü / en iyi nokta gün içi en düşük ve en yüksekle, sadece pozisyonu
 - **Eksik ya da kopya açılış:** boşluk görülemez; stop seviye ile kapanışın kötüsünden dolar. Ölçüm (102 sembol, %5 stop, 15.217 çıkış): gerçek dolum seviyeden ortalama 0,24 puan kötü, bu kural 0,81 puan kötü. Yani böyle günlerde kayıp yarım puan fazla görünür; notta yazar. Seçilmeyen yol: hep seviyeden (0,24 puan iyimser).
 - **Takip eden stop:** dünkü zirveden izlenir. Bugünkü yeni zirve yalnız kapanış stopun altında kaldıysa sayılır (o zaman sıra kesindir).
 - **Yeniden giriş:** emirle çıkılınca giriş koşulu yeniden oluşana kadar beklenir; yoksa stop aynı gün geri alınır ve anlamsızlaşırdı.
-- **Kilitli kapanış ve durdurma:** azami düşüş sınırı aşıldığında kapanış tavan/taban kilitliyse satış ilk kilitsiz kapanışa kalır. Ertelenen çıkış yapıldığı adımda aynı fiyattan geri alınmaz.
 - **Kilitli kapanış ve durdurma:** azami düşüş sınırı aşıldığında kapanış tavan/taban kilitliyse satış ilk kilitsiz kapanışa kalır. Ertelenen çıkış yapıldığı adımda aynı fiyattan geri alınmaz.
 - **Eski davranış kalır:** Risk penceresinde zarar kes, seçilmedikçe eskisi gibi günlük kapanışta denetlenir; kayıtlı sonuçlar değişmez.

@@ -20,7 +20,7 @@ from typing import Callable
 
 from fastapi import FastAPI, Request
 
-from vela.data import pack_sync, yahoo_errors
+from vela.data import closing, pack_sync, yahoo_errors
 from vela.data.store import store_path
 from vela.data.symbols import load_symbols
 
@@ -78,6 +78,8 @@ def register_data_refresh_routes(app: FastAPI, *, store_root, refresh_one: Calla
                 return str(exc)
 
         def one(symbol: str) -> None:
+            if closing.begun():  # G-1393: pencere kapandı, sıradakiler indirilmez
+                return
             error = attempt(symbol)
             with guard:
                 job["biten"] += 1
@@ -93,8 +95,8 @@ def register_data_refresh_routes(app: FastAPI, *, store_root, refresh_one: Calla
             if len(busy) > BUSY_RETRY_LIMIT:  # bu kadarı kısa süre tutulan dosya değil (ör. yazılamayan klasör)
                 busy = []
             if busy:
-                time.sleep(BUSY_RETRY_SECONDS)
-            for symbol in busy:  # dosyası başka programda olanlar: bir kez daha, sırayla
+                closing.sleep(BUSY_RETRY_SECONDS)
+            for symbol in [] if closing.begun() else busy:  # dosyası başka programda olanlar: bir kez daha, sırayla
                 error = attempt(symbol)
                 with guard:
                     if error:

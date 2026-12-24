@@ -30,7 +30,7 @@ from vela.data.history import DEFAULT_START_NOTE
 from vela.indicators.coverage import flat_notes, late_notes
 from vela.metrics import finite_or_none, trade_count
 from vela.research.evaluate import members_only, weekly_points
-from vela.results.db import count_trials, log_trial
+from vela.results.db import log_screen_trials, screen_trials
 from vela.strategies import sandbox
 from vela.strategies.sandbox import check_code, run_strategy_code_many
 from vela.ui.saved_strategies import MAX_CODE
@@ -316,9 +316,10 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
         if real_info is None:
             notes.append(real_note)
         first_day, last_day = closes.index[0].date().isoformat(), closes.index[-1].date().isoformat()
-        for name, sleeve in zip(names, body.sleeves):
-            log_trial(results_db, {"ticker": sleeve.target, "strategy": f"python:{name}", "params": {},
-                                   "start": first_day, "end": last_day, "period": "gelistirme", "source": "ekran"})
+        notes += log_screen_trials(results_db, [
+            {"ticker": sleeve.target, "strategy": f"python:{name}", "params": {},
+             "start": first_day, "end": last_day, "period": "gelistirme", "source": "ekran"}
+            for name, sleeve in zip(names, body.sleeves)])
 
         return {
             "sleeves": sleeves_out,
@@ -341,5 +342,5 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
             "errors": errors,
             "failed": loaded.failed,
             "lookahead": lookahead,
-            "trials": count_trials(results_db, "gelistirme", source="ekran"),
+            "trials": screen_trials(results_db, "gelistirme"),
         }

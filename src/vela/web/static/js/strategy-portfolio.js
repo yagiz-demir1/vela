@@ -193,7 +193,7 @@ function renderNotes(result) {
   if (result.survivorship) notes.push(element('p', 'uyari-kutusu hayatta-kalma', result.survivorship));
   for (const text of result.notes) if (text !== result.survivorship) notes.push(resultNote(text));
   notes.push(element('p', 'not', `Korelasyon nedensellik değildir. Final dönemi (${isoDay(result.cutoff)} ve sonrası) `
-    + `kullanılmadı. Ekrandan yapılan geliştirme denemesi: ${result.trials}.`));
+    + `kullanılmadı. Ekrandan yapılan geliştirme denemesi: ${result.trials ?? '?'}.`));
   $('portfoy-notlar').replaceChildren(...notes);
 }
 

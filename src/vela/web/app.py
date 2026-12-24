@@ -60,7 +60,7 @@ from vela.data.store import read_prices, resample_prices, store_path, update_sto
 from vela.data.symbols import get_symbol, load_symbols
 from vela.data.turn import acquire_patiently, in_turn, taking_turns
 from vela.data.user_file import FileBusy
-from vela.data import yahoo_errors
+from vela.data import closing, yahoo_errors
 from vela.data.yahoo_errors import failure_text
 from vela.web import error_log
 from vela.web import version as version_module
@@ -341,7 +341,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
 
         def fetch(symbol: str) -> None:
             lock = symbol_lock(symbol)
-            if not acquire_patiently(lock, LOCK_WAIT_SECONDS):
+            if closing.begun() or not acquire_patiently(lock, LOCK_WAIT_SECONDS):  # G-1393: program kapanıyor
                 return  # başka istek indiriyor; döngü onu bekler
             try:
                 if is_fresh(symbol):

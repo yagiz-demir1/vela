@@ -10,6 +10,8 @@ Bitme şartı:
   kodla sürer ve not düşülür.
 """
 
+import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 
 import numpy as np
@@ -37,6 +39,33 @@ def frame(ticker="AAPL", end=None) -> pd.DataFrame:
     df = pd.DataFrame({"open": CLOSE, "high": CLOSE * 1.01, "low": CLOSE * 0.99, "close": CLOSE, "volume": 1.0},
                       index=INDEX)
     return df if end is None else df.loc[:end]
+
+
+def test_simultaneous_changes_do_not_lose_a_tracking(tmp_path, monkeypatch):
+    """G-1395: takip dosyası oku-değiştir-yaz; aynı anda gelen ekleme, durdurma ve silme birbirinin kaydını ezmez."""
+    monkeypatch.setenv("VELA_KAGIT_DIR", str(tmp_path / "kagit"))
+
+    def add(name):
+        return paper.add_tracking(strategy_file=name, name=name, code="x", symbols=["AAPL"], source="AAPL")["id"]
+
+    stopped, deleted = add("durdurulan"), add("silinen")
+    read = paper._read_store
+
+    def slow_read():
+        data = read()
+        time.sleep(0.02)  # okuma ile yazma arasına öteki istek girebilsin
+        return data
+
+    monkeypatch.setattr(paper, "_read_store", slow_read)
+    with ThreadPoolExecutor(8) as pool:
+        jobs = [pool.submit(add, f"yeni{number}") for number in range(6)]
+        jobs += [pool.submit(paper.set_active, stopped, False), pool.submit(paper.delete_tracking, deleted)]
+        for job in jobs:
+            job.result()
+    trackings = {t["name"]: t for t in paper.list_trackings()}
+    assert set(trackings) == {"durdurulan", *(f"yeni{number}" for number in range(6))}
+    assert len({t["id"] for t in trackings.values()}) == 7
+    assert trackings["durdurulan"]["active"] is False
 
 
 def runner(code, frames, params=None, **kwargs):
