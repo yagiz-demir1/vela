@@ -8,6 +8,8 @@ strateji kodu bu serileri buradan alır. Geleceğe bakılmaz:
 - reel: `((1 + faiz) / (1 + enflasyon) − 1)`, yüzde.
 - makro (G-352): işsizlik oranı, yıllık reel büyüme (çeyreklik GSYH seviyesinden, 4 çeyrek önceye göre), iş dünyası
   ve tüketici güveni (OECD, 100 = uzun dönem ortalaması); enflasyon gibi yayın gününe göre (`veri/makro/<seri>.csv`).
+- getiri ve petrol (G-1473): günlük tahvil getirisi ve spot petrol (`veri/makro/gunluk`); günün değeri ertesi günden
+  itibaren bilinir.
 Dosya yoksa seri boştur (NaN), hata değildir; bozuk dosya ise `rates`/`macro` modüllerinin hatasını verir.
 """
 
@@ -18,6 +20,7 @@ import os
 import numpy as np
 import pandas as pd
 
+from vela.data import daily_series
 from vela.data.macro import load_series
 from vela.data.rates import load_history, load_rates
 
@@ -35,6 +38,8 @@ MACRO_KINDS = {
     "is_guveni": ("İş dünyası güveni", "endeks", "is_guveni", False),
     "tuketici_guveni": ("Tüketici güveni", "endeks", "tuketici_guveni", False),
 }
+DAILY_KINDS = ("getiri", "petrol")  # G-1473: dış seri adı `getiri:usd_10`, dosyası `getiri_usd_10`
+DAILY_MAX_AGE = np.timedelta64(30, "D")  # ABD 30 yıllığı 2002–2006 yok: dört yıl eski değer taşınmasın
 
 
 def available() -> list[dict]:
@@ -46,6 +51,26 @@ def available() -> list[dict]:
     items += [{"name": f"{kind}:{c}", "title": f"{title} – {t}", "unit": unit}
               for kind, (title, unit, _, _) in MACRO_KINDS.items() for c, t in COUNTRY_TITLES.items()]
     return items
+
+
+def daily_available() -> list[dict]:
+    """Günlük piyasa serileri (G-1473). `available`dan ayrıdır: gece tablosuna (nedensellik) sütun olarak girmez."""
+    return [{"name": name.replace("_", ":", 1), "title": item.title, "unit": item.unit}
+            for name, item in daily_series.SERIES.items()]
+
+
+def _daily(name: str, index: pd.DatetimeIndex, macro_dir) -> np.ndarray:
+    """Her gün, bir önceki güne kadarki son değer; `DAILY_MAX_AGE`den eskiyse boş."""
+    values = daily_series.load(name, macro_dir)
+    result = np.full(len(index), np.nan)
+    if values.empty or len(index) == 0:
+        return result
+    dates, days = values.index.to_numpy(dtype="datetime64[ns]"), _days(index)
+    pos = np.searchsorted(dates, days, side="left") - 1
+    known = pos >= 0
+    known[known] = days[known] - dates[pos[known]] <= DAILY_MAX_AGE
+    result[known] = values.to_numpy()[pos[known]]
+    return result
 
 
 def _days(index) -> np.ndarray:
@@ -128,6 +153,8 @@ def on_bars(name: str, index, rates_dir: str | os.PathLike | None = None,
     elif kind in MACRO_KINDS and key in COUNTRY_TITLES:
         _, _, prefix, yoy = MACRO_KINDS[kind]
         values = _published(f"{prefix}_{key}", index, macro_dir, year_over_year=yoy)
+    elif kind in DAILY_KINDS and f"{kind}_{key}" in daily_series.SERIES:
+        values = _daily(f"{kind}_{key}", index, macro_dir)
     else:
         raise ValueError(f"Bilinmeyen dış seri: {name}")
     return pd.Series(np.asarray(values, dtype="float64"), index=index, name=name)
