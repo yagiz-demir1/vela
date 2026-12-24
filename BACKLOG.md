@@ -217,6 +217,12 @@ Gemini'ye verilecek işler bu başlığın altına `GOREV_SABLONU.md` biçiminde
 **Dokunulacak dosyalar:** `src/vela/site_mode.py`, `web/app.py`, `web/__main__.py`, `web/version.py`, `data/pack_sync.py`, `web/static/` (index.html, app.css, app.js, settings.js, guide.js, guide-topics.js, i18n), `bulut/site/`, testler.
 **Kapsam dışı:** giriş kapısı, yedeği indirme, hesap oturumunun kalıcılığı, uzun testlerin arka plan işine çevrilmesi.
 
+## [x] G-1310 · Strateji kodu dosyaya erişemez (güvenlik, 23.12)
+
+**Amaç:** Atölyeye yazılan ya da başkasından alınan strateji ve gösterge kodu bilgisayardaki dosyaları okuyamaz, yazamaz; ağa ve programlara erişemez. Hazır örnekler ve kayıtlı stratejiler çalışmaya devam eder.
+**Bitme şartı:** `tests/test_sandbox_guard.py` (Windows'ta da koşar), `Adiutorius.exe --test` bir strateji çalıştırır.
+**Dokunulacak dosyalar:** `strategies/guard.py`, `strategies/transfer.py`, `strategies/sandbox.py`, `strategies/python_strategy.py`, `indicators/custom.py`, `web/masaustu.py`, `.github/workflows/windows-exe.yml`, testler.
+
 ## [x] G-1275 · Programı kaldırmanın kolay yolu (Yağız 23.12)
 
 **Amaç:** Program Windows'un "Yüklü uygulamalar" listesinde görünür; oradan ya da Ayarlar → Hakkında → "Programı kaldır" ile kaldırılır. Kayıtlar için sorulur, varsayılan kalmasıdır.

@@ -16,6 +16,7 @@ from vela.engine.layers import CODE_NAMES, OPTION, Leg, is_layered, leg_settings
 from vela.engine.sessions import OPEN_DECISION, TIMINGS, usable_opens
 from vela.indicators import registry as indicator_registry
 from vela.indicators.timeframe import higher_indicator, higher_prices
+from vela.strategies.guard import check_params, facade
 
 
 class Outcome(NamedTuple):
@@ -265,13 +266,13 @@ def compile_strategy(code: str) -> PythonStrategy:
     def strateji(ad: str, parametreler: Optional[Dict] = None, yon: str = "uzun",
                  zaman: str = "kapanis"):
         def decorator(f):
-            collected.append((ad, f, parametreler or {}, yon, zaman))
+            collected.append((ad, f, check_params(parametreler or {}), yon, zaman))
             return f
         return decorator
 
     from vela.strategies.sandbox import safe_globals  # G-907: kısıtlı yerleşikler
 
-    env = safe_globals(strateji=strateji, pd=pd, np=np, **CODE_NAMES)
+    env = safe_globals(strateji=strateji, pd=facade("pandas"), np=facade("numpy"), **CODE_NAMES)
 
     try:
         exec(code, env)

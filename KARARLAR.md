@@ -311,3 +311,11 @@ Yağız 23.12: testleri birleştir, gereksizleri sil, aynı işlemin sonucunu te
 - **Kendi sayfa denetimi** sitede Host ve Origin'i ayardaki adresle karşılaştırır, isteğin şemasına ve `X-Forwarded-*` başlıklarına bakmaz (kapı http ile iletir). Yanlış yazılmış adreste program açılmaz; ayar yokken dış ad dinlenmez.
 - **Veri paketini** sunucu indirir, kutular salt okunur görür. İndirme 10001 kullanıcısıyla çalışmalı: dosyalar 0600 yazılır, okunamayan paket hatasız Yahoo'ya düşer.
 - **Bilinen sınır:** Cloudflare cevabı en çok 125 sn bekler; 500 hisselik toplu testin ilk çalışması 145 sn sürebilir. Uzun testler ayrı görevde arka plan işine çevrilecek.
+
+## 2026-12-23 · Strateji kodunun süreci dosyaya, ağa ve işletim sistemine kapalı (G-1310)
+
+- **Sorun:** `check_code` yasak adları kodun metninde arıyordu; pandas bazı işleri ada göre, çalışırken seçtiği için denetim atlatılabiliyordu. Başkasından alınan kodla masaüstünü, birden çok kullanıcıyla siteyi etkiler.
+- **Karar:** üç katman, her biri ötekiler atlansa da çalışır: (1) metin denetimi genişledi; (2) kod gerçek modülü değil, izinli adların kopyasını görür (`guard.facade`), metin ifadesi çalıştıran pandas işlevleri alt süreçte kapalıdır; (3) alt süreç dosya, ağ ve program isteklerini reddeder (`guard.arm`, Python denetim kancası). Yalnız Python modülleri, saat dilimleri ve programla gelen herkese açık veri (faiz, makro, sembol listesi) okunabilir. Sonuç ana sürece düz sayı, metin ve bayt olarak döner (`strategies/transfer.py`): ana süreç kilitli değildir, bu yüzden alt süreçten gelen nesneyi kurmaz.
+- **Bedeli:** kodda `query`, `style`, çizim, `case Sınıf(...)` deseni, `np.ndarray(...)` kurucusu ve değişkendeki kalıpla `.format` kullanılamaz (f-string serbest).
+- **Seçilmeyen yol:** işletim sistemi düzeyinde yalıtım (seccomp, AppContainer): Windows ve macOS'ta ayrı ayrı yazılması gerekir.
+- **Bilinen sınır:** aynı süreçteki koruma, Python ya da numpy'nin kendi bellek hatasına karşı kesin değildir. Sitede her kullanıcı ayrıca kendi kutusunda çalışmalıdır; kutuya gizli anahtar konmamalıdır.
