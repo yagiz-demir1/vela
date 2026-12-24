@@ -4127,7 +4127,11 @@
     "emir(...) boş: stop, kar_al, takip ya da limit yaz.": "emir(...) is empty: write stop, kar_al, takip or limit.",
     "Gün içi zarar kes için mesafe (yüzde ya da ATR katı) gerekir.": "An intraday stop loss needs a distance (percent or ATR multiple).",
     "Limitli emrin süresi için limit yüzdesi gerekir.": "The lifetime of a limit order needs a limit percentage.",
-    "Gün içi emirler nasıl hesaplanır?": "How are intraday orders calculated?"
+    "Gün içi emirler nasıl hesaplanır?": "How are intraday orders calculated?",
+    "Stoplu trend": "Trend with stop",
+    "Kırılım ve takip eden stop": "Breakout with trailing stop",
+    "Limitli dip alımı": "Buy the dip with a limit",
+    "Stoplu boşluk": "Gap with stop"
   },
   "scoped": {
     "#ayarlar-tema": {

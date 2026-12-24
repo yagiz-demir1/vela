@@ -16,6 +16,7 @@ from vela.ui import saved_strategies, watchlists
 from vela.web.app import create_app
 from vela.web.assumptions import Assumptions
 from vela.web.order_measure import IN_CODE_AND_WINDOW, order_steps
+from vela.web.risk_settings import RiskSettings
 
 BASE = "http://127.0.0.1:8000"
 OWN = {"Origin": BASE}
@@ -261,3 +262,29 @@ def test_extremes_of_partial_days_count_only_what_was_surely_seen():
     assert extremes(limit=2, stop=5) == ("zarar kes", pytest.approx(93.1 / 98 - 1), pytest.approx(106 / 98 - 1))
     # Kapanıştan alış, stop 92: 95 ve 109 bütün gün taşınan günden
     assert extremes(stop=8) == ("zarar kes", pytest.approx(-0.08), pytest.approx(0.09))
+
+
+@pytest.mark.parametrize("symbol", ["AAPL", "THYAO.IS"])
+@pytest.mark.parametrize("execution", ["close", "next_open"])
+def test_an_order_that_never_fires_changes_nothing(client, symbol, execution):
+    """Oynaklık hedefi ve tavan/taban emirli yolda da emirsiz yoldaki gibi uygulanır; toplu testte karşılaştırma aynı fiyattan."""
+    choice = {"symbol": symbol, "assumptions": {"execution": execution, "limits": "market"}}
+    plain = result_of(client, PLAIN, risk={"vol_target_pct": 20}, **choice)
+    never = result_of(client, PLAIN, risk={"vol_target_pct": 20, "take_pct": 1000}, **choice)
+    assert plain["risk"]["avg_size"] < 1
+    assert never["metrics"]["total_return"] == pytest.approx(plain["metrics"]["total_return"])
+    watchlists.save_watchlist("İkili", [symbol, "MSFT"])
+    row = batch(client, PLAIN, risk={"take_pct": 1000}, assumptions=choice["assumptions"])
+    assert row["risk"]["without"]["total_return"] == pytest.approx(row["summary"]["portfolio"]["total_return"])
+
+
+def test_rules_of_the_window_do_not_see_the_rest_of_the_day_at_the_open():
+    history = frame("AAPL").iloc[:80]
+    day = history.index[60]
+    jump = history.copy()
+    jump.loc[day, ["high", "low", "close"]] = history.loc[day, "open"] * np.array([1.3, 0.99, 1.2])
+    risk = RiskSettings(stop_atr=1, stop_fill="intraday", risk_pct=1, vol_target_pct=15)
+    signal = pd.Series(np.where(history.index == day, 1.0, 0.0), index=history.index)
+    sizes = [order_steps(prices, prices["close"], signal, "AAPL", risk.orders(prices, at_open=True), None, "acilis", Assumptions(),
+                         prices, risk).run.sizes for prices in (history, jump)]
+    assert sizes[0] == pytest.approx(sizes[1]) and sizes[0]

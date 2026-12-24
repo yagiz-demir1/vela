@@ -20,6 +20,7 @@ import vela.data.fundamentals_pit as fundamentals_pit
 from vela.data.history import DEFAULT_START_NOTE, default_test_start
 from vela.engine.backtest import run_backtest
 from vela.engine.layers import active_days
+from vela.engine.orders import DECISION_OF
 from vela.engine.risk import halt_on_drawdown
 from vela.engine.sessions import TIMING_TEXTS, TIMINGS, daily_result, day_trades, held_days, spread_cash
 from vela.indicators.coverage import flat_notes, late_notes
@@ -292,7 +293,7 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
         if orders is None and body.risk.intraday and not layered:
             if timing == "gecelik":
                 raise HTTPException(400, NO_OVERNIGHT)
-            orders = body.risk.orders(development if body.period == "gelistirme" else prices)
+            orders = body.risk.orders(development if body.period == "gelistirme" else prices_all, at_open=timing in DECISION_OF)
         by_orders = orders is not None
         if by_steps and not by_orders and body.risk.active:
             raise HTTPException(400, "Risk kuralları (zarar kes, boyut, azami düşüş) açılışta, gün içinde ya da gecelik "

@@ -222,3 +222,40 @@ def test_daily_positions_and_halt():
 def test_wrong_distances_are_refused(orders, message):
     with pytest.raises(ValueError, match=message):
         prepared_orders(emir(**orders), pd.bdate_range("2024-01-01", periods=3))
+
+
+def test_delayed_exit_is_not_bought_back_at_the_same_price():
+    # 2. gün tabandan açılır (90; stop 95 o açılışta satılamaz), gün içinde yükselir; aynı gün giriş koşulu yenilenir
+    prices = candles([FLAT, (90, 97, 90, 96), (96, 98, 95, 97), (97, 98, 96, 97)])
+    result = run(prices, [1, 1, 1, 1], fresh=[1, 1, 0, 0], stop=5, limits_of="THYAO.IS")
+    assert result.postponed > 0 and trades(result)[0] == (100, 96, STOP)
+    assert len(trade_list(result.steps, result.positions)) == len(result.reasons)
+
+
+def test_halt_waits_for_an_unlocked_close():
+    prices = candles([FLAT, (99, 99, 90, 90), (81, 81, 81, 81), (80, 84, 79, 83), FLAT])
+    long = run(prices, [1] * 5, kar_al=50, limits_of="THYAO.IS")
+    stopped = halted_run(long, prices.index[1])
+    assert trades(stopped) == [(100, 83, HALT)] and stopped.postponed == 2
+    free = halted_run(run(prices, [1] * 5, kar_al=50), prices.index[1])
+    assert trades(free) == [(100, 90, HALT)] and free.postponed == 0
+
+
+def test_counts_after_a_halt_stop_at_the_halt():
+    prices = candles([FLAT, (100, 101, 97, 98), (98, 99, 90, 91), FLAT, (100, 101, 97, 98), (98, 99, 90, 91)])
+    whole = run(prices, [1, 1, 1, 1, 1, 1], fresh=[1, 0, 0, 1, 0, 0], limit=2, stop=5)
+    assert (whole.placed, whole.filled, len(whole.reasons)) == (2, 2, 2)
+    cut = halted_run(whole, prices.index[2])
+    assert (cut.placed, cut.filled, len(cut.reasons)) == (1, 1, 1)
+
+
+def test_volatility_size_changes_at_the_next_open_and_never_on_a_locked_close():
+    prices = candles([FLAT, FLAT, (102, 103, 101, 102), (102, 103, 101, 102)])
+    vol = pd.Series([1.0, 0.5, 0.5, 0.5], index=prices.index)
+    later = run(prices, [1, 1, 1, 1], "next_open", stop=50, vol=vol)
+    assert later.positions[pd.Timestamp("2024-01-02 12:00")] == 1.0  # 2. günün oynaklığı 3. günün açılışında uygulanır
+    assert later.positions[pd.Timestamp("2024-01-03 00:00")] == 0.5
+    down = candles([FLAT, (99, 99, 90, 90), (91, 93, 90, 92)])
+    size = pd.Series([1.0, 0.5, 0.5], index=down.index)
+    stuck = run(down, [1, 1, 1], stop=50, vol=size, limits_of="THYAO.IS")
+    assert stuck.positions.tolist() == [1.0, 1.0, 0.5]

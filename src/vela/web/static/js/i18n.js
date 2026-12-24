@@ -73,6 +73,7 @@ export const readyNames = new Set([
   'Stokastik dönüşü', 'Donchian kırılımı', 'Keltner kırılımı', 'Ortalama üstü', 'Gün içi her gün',
   'Açılış boşluğu', 'Boşluk ve toparlanma', 'Gecelik', 'Haftanın günü', 'Ay dönümü', 'Kaldıraçlı trend',
   'Oynaklık hedefi', 'Vadeliyle korunma', 'Opsiyonla korunma', 'Yaka', 'Korumalı trend',
+  'Stoplu trend', 'Kırılım ve takip eden stop', 'Limitli dip alımı', 'Stoplu boşluk',
 ]); // çevirileri sözlükte (`exact`)
 const SUFFIX = /^(.+?)( \((?:[^()]|\([^()]*\))*\))?$/s;
 const COMPANY_NOTE = /^ \((borsadan çıktı|imtiyazlı|battı|eski (?:Beko Elektronik|Dışbank|KarstadtQuelle|Metro AG))\)$/;

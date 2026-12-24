@@ -52,9 +52,12 @@ class RiskSettings(BaseModel):
         """Zarar kes, kâr al, takip eden stop ya da limit seçili mi (koddaki `emir(...)` ile çakışır)?"""
         return self.intraday or self.stop_pct is not None or self.stop_atr is not None
 
-    def orders(self, frame: pd.DataFrame) -> Orders:
-        """Seçilen emirler; `frame`: sembolün kesilmemiş yerel mumları (ATR ısınsın)."""
+    def orders(self, frame: pd.DataFrame, at_open: bool = False) -> Orders:
+        """Seçilen emirler; `frame`: sembolün kesilmemiş yerel mumları (ATR ısınsın). `at_open`: karar o günün açılışında
+        verilir; ATR o günü henüz bilmez, dünkü değer kullanılır."""
         stop = stop_distance(frame, self.rules())
+        if at_open and self.stop_atr is not None:
+            stop = stop.shift(1)
         return prepared_orders(Orders(None if stop is None else (100 * stop).clip(upper=99.0), self.take_pct, self.trail_pct,
                                       self.limit_pct, self.limit_days or 5), frame.index, check_units=False)
 

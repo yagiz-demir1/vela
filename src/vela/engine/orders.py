@@ -97,6 +97,11 @@ def orders_on(orders: Orders, index: pd.DatetimeIndex) -> Orders:
     return replace(orders, **{name: series.reindex(index) for name, series in distances(orders).items()})
 
 
+# placed: konan limitli emir; unclear: aynı gün iki seviye, sırası bilinmeyen gün; gaps: stop seviyesinin ötesinde açılışta
+# çıkılan işlem; postponed: tavan/taban yüzünden ertelenen işlem
+EVENTS = ("placed", "unclear", "gaps", "postponed")
+
+
 @dataclass
 class OrderRun:
     """Emirlerin sonucu. `steps`: adımların yerel fiyatı (`close`), `positions`: adımdan sonraki pozisyon.
@@ -108,13 +113,16 @@ class OrderRun:
     entry_days: list = field(default_factory=list)
     exit_days: list = field(default_factory=list)
     sizes: list = field(default_factory=list)
-    placed: int = 0  # konan limitli emir
-    filled: int = 0
     turns: dict = field(default_factory=dict)  # işlemin sırası → aynı gün ulaşılan ve takip eden stopu kuran en iyi fiyat
-    unclear: int = 0  # aynı gün iki seviye: sırası bilinmeyen gün
-    gaps: int = 0  # stop seviyesinin ötesinde açılışta çıkılan işlem
-    postponed: int = 0  # tavan/taban yüzünden ertelenen işlem
+    events: dict = field(default_factory=lambda: {name: [] for name in EVENTS})  # olay → adımları
+    close_locks: tuple | None = None  # kapanışta tavan/taban kilidi: (alım, satım) yapılamayan günler; kural yoksa None
     bad_opens: float = 0.0  # açılışı güvenilmez günlerin payı
+
+    placed = property(lambda self: len(self.events["placed"]))
+    filled = property(lambda self: sum(self.entries))
+    unclear = property(lambda self: len(self.events["unclear"]))
+    gaps = property(lambda self: len(self.events["gaps"]))
+    postponed = property(lambda self: len(self.events["postponed"]))
 
     def count(self, reason: str) -> int:
         return self.reasons.count(reason)
@@ -173,7 +181,8 @@ def run_orders(prices: pd.DataFrame, signal: pd.Series, orders: Orders, decide: 
         locks = {kind: tuple(side.reindex(index, fill_value=False).tolist() for side in locked_days(history, kind))
                  for kind in locks}
 
-    out = OrderRun(steps=None, positions=None, bad_opens=1.0 - float(np.mean(usable)) if n else 0.0)
+    out = OrderRun(steps=None, positions=None, bad_opens=1.0 - float(np.mean(usable)) if n else 0.0,
+                   close_locks=tuple(index[np.array(side, dtype=bool)] for side in locks["close"]))
     rows: list[list] = []  # [gün, adım, fiyat, pozisyon]
     side = 0.0  # tutulan yön
     base = scale = 0.0  # girişteki boyut (risk) ve oynaklık boyutu
@@ -182,12 +191,16 @@ def run_orders(prices: pd.DataFrame, signal: pd.Series, orders: Orders, decide: 
     blocked = 0.0  # emirle çıkılan yön: yeni sinyale kadar girilmez
     pending = None  # (yön, fiyat, son gün, sinyal günü)
     owed = None  # çalışan ama taban/tavan kilidi yüzünden satılamayan çıkış emrinin nedeni: ilk fırsatta satılır
+    left = None  # son çıkış: (gün, adım, yön)
     at_open = decide != "close"
+
+    def mark(event: str, i: int, step: int) -> None:
+        out.events[event].append(index[i].normalize() + STEP * step)
 
     def locked(kind: str, i: int, direction: float) -> bool:
         """O adımda bu yönde işlem (1 alım, -1 satım) tavan/taban yüzünden yapılamıyor mu?"""
         if locks[kind][0 if direction > 0 else 1][i]:
-            out.postponed += 1
+            mark("postponed", i, 0 if kind == "open" else 3)
             return True
         return False
 
@@ -222,14 +235,24 @@ def run_orders(prices: pd.DataFrame, signal: pd.Series, orders: Orders, decide: 
         record(i, step, price)
 
     def leave(i: int, step: int, price: float, reason: str) -> None:
-        nonlocal side, blocked, owed
-        owed = None
+        nonlocal side, blocked, owed, left
+        owed, left = None, (i, step, side)
         if reason in (STOP, TAKE, TRAIL):
             blocked = side
         side = 0.0
         out.reasons[-1] = reason
         out.exit_days[-1] = index[i]
         record(i, step, price)
+
+    def resize(i: int, k: int, step: int, kind: str, price: float) -> None:
+        """Oynaklık hedefi: boyut `k` gününün oynaklığından yeterince uzaklaştıysa bu adımda güncellenir."""
+        nonlocal scale
+        if not side or not sizing or sizing[k] != sizing[k] or abs(sizing[k] - scale) < VOL_BAND - 1e-12:
+            return
+        change = min(base, sizing[k]) - min(base, scale)
+        if not change or not locked(kind, i, side * change):
+            scale = sizing[k]
+            record(i, step, price)
 
     def stop_reason() -> str:
         return TRAIL if trail and stop_level != fixed_level else STOP
@@ -244,6 +267,8 @@ def run_orders(prices: pd.DataFrame, signal: pd.Series, orders: Orders, decide: 
             leave(i, step, price, SIGNAL)
         if pending and (pending[0] != target or renewed[k]):
             pending = None
+        if left == (i, step, target):
+            return False  # ertelenen çıkış bu adımda yapıldı; aynı fiyattan geri alınmaz
         if side or not target or blocked or pending or not ready(k):
             return False
         if limit_d:
@@ -251,7 +276,7 @@ def run_orders(prices: pd.DataFrame, signal: pd.Series, orders: Orders, decide: 
                 reference = price if decide in ("open", "day") else close[k]
                 first = i if at_open else i + 1
                 pending = (target, reference * (1 - target * limit_d[k]), first + orders.limit_days - 1, k)
-                out.placed += 1
+                mark("placed", i, step)
             return False
         if not tradable or locked(kind, i, target):
             return False
@@ -276,8 +301,13 @@ def run_orders(prices: pd.DataFrame, signal: pd.Series, orders: Orders, decide: 
                 if locked("open", i, -side):
                     owed = stop_reason() if through_stop else TAKE
                 else:
-                    out.gaps += through_stop
+                    if through_stop:
+                        mark("gaps", i, 0)
                     leave(i, 0, first, stop_reason() if through_stop else TAKE)
+        if at_open and i and side and side == before:
+            resize(i, i - 1 if decide == "next_open" else i, 0, "open", first)
+            if abs(held()) < 1:  # kısmi boyut emirsiz motorda açılışta da korunur; aynı hesap
+                record(i, 0, first)
         if pending and not side:
             way, price, _, k = pending
             if ok and way * (first - price) <= 0:
@@ -288,14 +318,14 @@ def run_orders(prices: pd.DataFrame, signal: pd.Series, orders: Orders, decide: 
                 inside = True
             if side:
                 pending = None
-                out.filled += 1
         if side and watch and not owed:
             worst, best = (low[i], high[i]) if side > 0 else (high[i], low[i])
             stopped = side * (worst - stop_level) <= 0
             maybe = side * (best - take_level) > 0
             sure = side * (c - take_level) > 0 if inside else maybe
             unclear = maybe and (stopped or not sure)
-            out.unclear += unclear
+            if unclear:
+                mark("unclear", i, 2)
             turned = False
             if trail and not inside and side * (best - peak) > 0:
                 peak_level = best * (1 - side * trail)
@@ -319,8 +349,8 @@ def run_orders(prices: pd.DataFrame, signal: pd.Series, orders: Orders, decide: 
             blocked, pending = pending[0], None
         entered = decide == "close" and decision(i, i, 3, "close", c, True)
         if side and not entered:
-            if sizing and sizing[i] == sizing[i] and abs(sizing[i] - scale) >= VOL_BAND - 1e-12:
-                scale = sizing[i]
+            if not at_open:
+                resize(i, i, 3, "close", c)
             if trail:
                 reached = c if inside else (high[i] if side > 0 else low[i])
                 peak = max(peak * side, reached * side) * side
@@ -350,12 +380,26 @@ def held_by_day(positions: pd.Series) -> pd.Series:
 
 
 def halted_run(run: OrderRun, day: pd.Timestamp) -> OrderRun:
-    """Azami düşüş sınırı `day` kapanışında aşıldı: o kapanıştan sonra pozisyon yok, sonraki işlemler yapılmadı."""
-    positions = run.positions.where(run.positions.index < day.normalize() + CLOSE_STEP, 0.0)
+    """Azami düşüş sınırı `day` kapanışında aşıldı: pozisyon o kapanışta kapanır, sonraki işlemler yapılmaz. Kapanış kilitliyse
+    (tavan/taban) ilk kilitsiz kapanışta ya da ondan önce kendi emriyle ya da sinyaliyle çıkılır."""
+    start = day.normalize() + CLOSE_STEP
+    signs = np.sign(run.positions)
+    side = signs[signs.index < start].iloc[-1] if (signs.index < start).any() else 0.0
+    stuck = set() if run.close_locks is None else set(run.close_locks[1 if side > 0 else 0].normalize())
+    events, cut = {name: [at for at in stamps if at < start] for name, stamps in run.events.items()}, None
+    for at, sign in signs[signs.index >= start].items():
+        if not side or sign != side or (at - at.normalize() == CLOSE_STEP and at.normalize() not in stuck):
+            cut = at
+            break
+        if at - at.normalize() == CLOSE_STEP:
+            events["postponed"].append(at)
+    if cut is None:  # dönem kilitliyken bitti: pozisyon açık kalır
+        return replace(run, events=events)
+    positions = run.positions.where(run.positions.index < cut, 0.0)
     signs = np.sign(positions.to_numpy())
     kept = int(np.count_nonzero((signs != 0) & (signs != np.concatenate([[0.0], signs[:-1]]))))
     reasons, exits = run.reasons[:kept], run.exit_days[:kept]
-    if kept and (exits[-1] is None or exits[-1] > day):
-        reasons[-1], exits[-1] = HALT, day
+    if kept and (exits[-1] is None or exits[-1].normalize() > cut.normalize()):
+        reasons[-1], exits[-1] = HALT, cut.normalize()
     return replace(run, positions=positions, reasons=reasons, exit_days=exits, entries=run.entries[:kept],
-                   entry_days=run.entry_days[:kept], sizes=run.sizes[:kept], filled=sum(run.entries[:kept]))
+                   entry_days=run.entry_days[:kept], sizes=run.sizes[:kept], events=events)

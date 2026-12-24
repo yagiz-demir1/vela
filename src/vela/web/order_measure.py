@@ -90,9 +90,12 @@ def order_steps(prices: pd.DataFrame, close: pd.Series, signal: pd.Series, symbo
     gelmiyorsa varsayımlardaki seçim geçerlidir. Gün içi fiyatlar o günün kuruyla çevrilir."""
     risk = risk or RiskSettings()
     decide = DECISION_OF.get(timing) or ("next_open" if assumptions.execution == "next_open" else "close")
+    vol = None if risk.vol_target_pct is None else vol_scale(history["close"], risk.vol_target_pct, risk.vol_window or 20)
+    if vol is not None and decide in ("open", "day"):
+        vol = vol.shift(1)  # açılışta karar verilirken bugünün kapanışı bilinmez
     options = {"fresh": fresh, "risk_pct": risk.risk_pct, "history": history,
                "limits_of": symbol if assumptions.limits == "market" else None,
-               "vol": None if risk.vol_target_pct is None else vol_scale(history["close"], risk.vol_target_pct, risk.vol_window or 20)}
+               "vol": vol}
     orders = orders_on(orders, prices.index)
     run = run_orders(prices, signal, orders, decide, **options)
     best = run_orders(prices, signal, orders, decide, best_case=True, **options) if run.unclear else None

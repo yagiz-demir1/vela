@@ -120,7 +120,7 @@ class _Measured:
     locked: list[str] = field(default_factory=list)  # tavan/taban yüzünden işlemi ertesi güne kalanlar (G-169)
     late_fx: list[tuple[str, pd.Timestamp]] = field(default_factory=list)  # USD ölçümünde dönemi kısalanlar
     stepped: dict[str, OrderSteps] = field(default_factory=dict)  # G-1412: gün içi emirlerin adımları
-    plain_stepped: dict[str, OrderSteps] = field(default_factory=dict)  # koddaki emirler, Risk penceresi olmadan
+    plain_stepped: dict[str, OrderSteps] = field(default_factory=dict)  # aynı adımlarda, Risk penceresi olmadan
 
 
 @dataclass
@@ -132,11 +132,13 @@ class _Ordered:
     in_code: bool
 
     def steps(self, body: StrategyBatch, window: pd.DataFrame, close: pd.Series, signal: pd.Series, symbol: str,
-              risk: RiskSettings) -> OrderSteps:
+              plain: bool = False) -> OrderSteps:
+        """`plain`: Risk penceresindeki kurallar olmadan; koddaki emirler stratejinin parçasıdır, kalır."""
         if symbol not in self.orders:
             raise ValueError(NO_ORDERS)
-        return order_steps(window, close, signal.loc[window.index], symbol, self.orders[symbol], self.fresh.get(symbol),
-                           "kapanis", body.assumptions, self.history[symbol], risk)
+        orders = Orders() if plain and not self.in_code else self.orders[symbol]
+        return order_steps(window, close, signal.loc[window.index], symbol, orders, self.fresh.get(symbol), "kapanis",
+                           body.assumptions, self.history[symbol], RiskSettings() if plain else body.risk)
 
 
 def measure_symbols(body: StrategyBatch, development: dict[str, pd.DataFrame], positions: dict[str, pd.Series],
@@ -170,10 +172,10 @@ def measure_symbols(body: StrategyBatch, development: dict[str, pd.DataFrame], p
             if ordered is None:
                 series, limit_note = limited_positions(series, development[symbol], symbol, body.assumptions)
             else:
-                stepped = ordered.steps(body, window, close, series, symbol, body.risk)
+                stepped = ordered.steps(body, window, close, series, symbol)
                 limit_note = stepped.run.postponed > 0
-                if ordered.in_code and body.risk.active:
-                    plain_stepped = ordered.steps(body, window, close, series, symbol, RiskSettings())
+                if body.risk.active:
+                    plain_stepped = ordered.steps(body, window, close, series, symbol, plain=True)
             out.costs[symbol] = effective_cost(symbol, body.cost_bps, body.assumptions, development[symbol],
                                                read_daily)  # G-310: yerel, kırpılmamış geçmiş
             hold = None
@@ -295,7 +297,7 @@ def portfolio_summary(body: StrategyBatch, done: _Measured, positions: dict[str,
             portfolio_positions = {symbol: series.where(series.index < halted, 0.0)
                                    for symbol, series in portfolio_positions.items()}
             portfolio = portfolio_result(portfolio_positions)
-        if done.plain_stepped:  # koddaki emirler kalır, sadece penceredeki kurallar çıkarılır
+        if done.plain_stepped:
             plain = portfolio_result({symbol: item.positions for symbol, item in done.plain_stepped.items()},
                                      done.plain_stepped)["metrics"]
         else:
