@@ -353,3 +353,11 @@ Birim yüzde. `oynaklik=0.2` (yüzde 20 yerine) primi neredeyse sıfırlıyor ve
 - **Kaydın yaşı (G-1382):** 6 saate kadar kayıt kullanılır (ölçülen en uzun tarama arası 5,8 saat); canlı tarama önbelleği 3 saat kalır.
 - **Eksik sertifika zinciri (G-1383):** yalnız TCMB için ara sertifika, sertifikanın kendi gösterdiği adresten tamamlanır; kök ve sunucu adı denetimi aynen sürer (`data/tls.py`). Nedenin bu olduğu hata iletisinden çıkarıldı, buluttan TCMB'ye bağlanılamadığı için sunucuda denenmedi.
 - **Bilerek değiştirilmeyenler:** (1) aynı bağlantının değişen başlığı yeni satır kalır: örneklerde çoğu yeni bilgi taşıyor (ölü sayısı, sonuç). (2) 100 başlıkta en çok 40 önemli sınırı: istem değişirse 45 günlük kayıt yeniden sınıflanır, para harcar; sınıra değen grup 147'de 6–8.
+
+## 2026-12-24 · Fiyat paketi ya bütün gelir ya hiç; alarm düzeyi bölünmeye uyar (G-1390…G-1397)
+- **Sorun:** paketin bir dosyası inmeyince kalanı kullanılıyor, eksik yıl önbellekte kalıcı boşluk oluyordu; yalnız `duzeltme.parquet` inmezse bölünme günü sahte düşüş görünüyordu. Önbellek yalnız son 30 günü tazelediği için kendiliğinden düzelmiyordu.
+- **Karar:** paket dosyaları yanda iner, hepsi doğrulanınca birlikte yer değiştirir; o zamana kadar eski paket kullanılır. Eski önbellekler paketle bir kez karşılaştırılır (`pack_checked`), ayrılan yeniden kurulur.
+- **Alarm düzeyi:** kayıttaki sayı değişmez (hesapla eşitlenir, eski sürümler yeni alanı reddeder). Bölünme çarpanı her kontrolde `raw_close`/`close` oranının bir günde %15 ve üstü sıçramasından bulunur. Bedeli: %15'ten küçük bedelsizde düzey eskisi gibi kalır, %13'ten büyük temettü bölünme sayılır.
+- **Final dönemi:** sonuç dosyası yazılamazsa geliştirme testi notla gösterilir, final sonucu gösterilmez (bakış sayacı eksik kalmasın).
+- **Yedek:** boyut sınırı yalnız başka yerden yüklenen dosyada (kendi boyutunun 30 katı, en az 1 GB); klasördeki yedek diske sığıyorsa açılır.
+- **Yapılmayan:** çizimlerin ve formülde sabit fiyat yazan koşul alarmlarının düzeyi bölünmeden sonra eski ölçekte kalır.
