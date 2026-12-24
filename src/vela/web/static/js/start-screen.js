@@ -1,4 +1,4 @@
-// Açılış ekranı (G-922, Yağız 20.12): program son kalınan ekranla ya da kullanıcının seçtiği sabit ekranla açılır.
+// Açılış ekranı (G-922, 20.12): program son kalınan ekranla ya da kullanıcının seçtiği sabit ekranla açılır.
 // Ekran = sembol + zaman dilimi + sekme (grafik/finansallar) + açık sayfa. Adres boşken uygulanır (Vela.exe penceresi
 // ve adressiz açılan sayfa); adreste sembol varsa ya da sayfa yenilendiyse adres geçerlidir.
 // Saklama: `vela.acilis.*` anahtarları, diğer ayarlar gibi dosyaya da yazılır (kalici.js).

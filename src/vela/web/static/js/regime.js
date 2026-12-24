@@ -1,4 +1,4 @@
-// 07.12 (Yağız): piyasa rejimi bölgeleri. Grafiğin arkasında yükseliş (yeşil), düşüş (kırmızı) ve yatay (gri)
+// 07.12: piyasa rejimi bölgeleri. Grafiğin arkasında yükseliş (yeşil), düşüş (kırmızı) ve yatay (gri)
 // dönemler soluk renkli şeritlerle gösterilir; sağ üstte renklerin anlamı ve bugünkü rejim yazar.
 //
 // Rejim sunucuda günlük kapanışlardan hesaplanır (vela/metrics/regime.py, /api/regime): kapanış 200 günlük
@@ -56,7 +56,7 @@ export function setupRegimes({ chart, host, toggle }) {
   legend.className = 'rejim-aciklama';
   host.append(layer, legend);
 
-  // 08.12 (Yağız): varsayılan kapalı; sadece düğmeyle açan kullanıcıda ('0' kayıtlıysa) açık gelir.
+  // 08.12: varsayılan kapalı; sadece düğmeyle açan kullanıcıda ('0' kayıtlıysa) açık gelir.
   let hidden = localStorage.getItem(HIDDEN_KEY) !== '0';
   let runs = [];
   let data = null;

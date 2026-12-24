@@ -201,7 +201,7 @@ function seriesPicker(initial, label) {
   const renderParams = (values = {}) => {
     const item = builder.series.find((s) => s.value === select.value);
     params.replaceChildren(...Object.entries(item.params).map(([key, spec]) => {
-      const box = element('label', 'param', paramLabel(key, item.name)); // "window" değil "Uzunluk" (08.12, Yağız)
+      const box = element('label', 'param', paramLabel(key, item.name)); // "window" değil "Uzunluk" (08.12)
       const input = element('input', 'kucuk-kontrol sayi');
       input.type = 'number';
       input.dataset.param = key;

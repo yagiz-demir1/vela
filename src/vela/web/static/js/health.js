@@ -1,4 +1,4 @@
-// Veri sağlığı sayfası (G-136, Yağız 08.12): bir listedeki sembollerin verisinde sessiz hatalar.
+// Veri sağlığı sayfası (G-136, 08.12): bir listedeki sembollerin verisinde sessiz hatalar.
 // Denetim sunucuda (vela.data.health); sayfa sadece listeyi seçtirir ve sonucu tabloya yazar.
 
 import { fetchDataHealth, fetchUniverses } from './api.js';

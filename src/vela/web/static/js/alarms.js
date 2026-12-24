@@ -1,6 +1,6 @@
 // Alarmlar (06.12): fiyat seviyesi, formül koşulu ya da kayıtlı stratejinin sinyal değişimi.
-// 10.12 (Yağız): ayrı sayfa değil; grafiğin altındaki panelde açılır.
-// 19.12 (Yağız, G-852): açan düğme grafiğin sol araç çubuğunda, "H" düğmesinin eski yerinde; rozet düğmede.
+// 10.12: ayrı sayfa değil; grafiğin altındaki panelde açılır.
+// 19.12 (G-852): açan düğme grafiğin sol araç çubuğunda, "H" düğmesinin eski yerinde; rozet düğmede.
 // Kayıt ve tetiklenme sunucuda (vela.ui.alarms, G-133). Veri gün sonu: alarm kapanışa bakar.
 // Program açıkken açılışta ve 10 dakikada bir kontrol edilir; okunmamış tetiklenme sayısı sekmede görünür.
 
@@ -151,7 +151,7 @@ export function followChartSymbol() {
 function notify(count) {
   if (!count || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
   try {
-    new Notification('Adiutorius alarmı', { body: `${count} yeni tetiklenme var.` });
+    new Notification('Velmast alarmı', { body: `${count} yeni tetiklenme var.` });
   } catch {
     // bazı pencerelerde (ör. masaüstü uygulaması) bildirim desteklenmez; sayı düğmede görünür
   }

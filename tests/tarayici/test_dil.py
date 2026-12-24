@@ -297,7 +297,7 @@ def test_english_first_run_guide(fresh_app):
     app.page.add_init_script(f"localStorage.setItem('{LANGUAGE_KEY}', 'en')")
     app.open()
     app.page.wait_for_selector("#rehber", state="visible")
-    app.page.wait_for_function("() => document.getElementById('rehber-baslik').textContent === 'Welcome to Adiutorius'")
+    app.page.wait_for_function("() => document.getElementById('rehber-baslik').textContent === 'Welcome to Velmast'")
     assert "not investment advice" in app.page.inner_text("#rehber-metin")
     assert app.page.inner_text("#rehber-gec") == "Skip"
     titles = ("Data: pick a symbol", "First strategy: pick a rule", "First test", "Screener",

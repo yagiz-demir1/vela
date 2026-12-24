@@ -1,4 +1,4 @@
-// Haberler → Haber arşivi (G-784, Yağız 18.12: "haber kısmına arşiv ekleyelim ve kodu olan haberlerin içi
+// Haberler → Haber arşivi (G-784, 18.12: "haber kısmına arşiv ekleyelim ve kodu olan haberlerin içi
 // açılmasın şimdilik ama tarih sıralamayla orda dursun"). Veri paketindeki sınıflanmış başlıklar en yeni üstte;
 // her başlık kendi satırı, satırın içi (özet, aynı olayın diğer başlıkları) açılmaz. Süzme sunucuda (news_api.py).
 // G-826: başlığın olayını kaç kuruluşun yazdığı sütunda; "En az N kuruluş" süzgeci (önem kuralı, G-819) varsayılan
@@ -29,7 +29,7 @@ function storeWide(on) {
   try { localStorage.setItem(WIDE_KEY, on ? '1' : '0'); } catch { /* saklanamazsa sadece bu açılışta geçerli */ }
 }
 
-// --- Özet grafik (Yağız 18.12): dönem başına önemli başlık sayısı, olay türüne göre yığılmış çubuk -------------------
+// --- Özet grafik (18.12): dönem başına önemli başlık sayısı, olay türüne göre yığılmış çubuk -------------------
 
 function svgNode(tag, attributes = {}) {
   const node = document.createElementNS(SVG, tag);

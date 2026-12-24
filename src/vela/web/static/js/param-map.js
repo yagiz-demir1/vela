@@ -1,4 +1,4 @@
-// Parametre aramanın sağlamlık haritası (G-844, Yağız 19.12: grafik altındaki Tarama sekmesi kaldırıldı; ısı haritası
+// Parametre aramanın sağlamlık haritası (G-844, 19.12: grafik altındaki Tarama sekmesi kaldırıldı; ısı haritası
 // ve sağlam bölge (◆) buraya taşındı). Sunucu `param_map`'i hesaplar (vela.research.param_map): değişen iki parametre
 // için Sharpe tablosu, en iyi kombinasyon (çerçeve), sağlam bölgenin ortası (◆) ve skor. 3'ten az işlemli kombinasyon
 // en iyi sayılmaz; hücresinde "işlem yok" yazar.

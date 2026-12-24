@@ -1,9 +1,9 @@
 name: Windows programı
 
-# Adiutorius.exe'yi (eski adı Vela.exe) oluşturur: Python ve kütüphaneler içinde, kurulum gerekmez (araclar/exe_olustur.py).
+# Velmast.exe'yi (eski adları Adiutorius.exe, Vela.exe) oluşturur: Python ve kütüphaneler içinde, kurulum gerekmez (araclar/exe_olustur.py).
 # Program önce GitHub'ın Windows makinesinde denenir: sayfa, sayfanın kodu, semboller ve AAPL'nin gerçek
-# fiyatları. Geçerse çalıştırmanın sayfasında "Artifacts" bölümüne Adiutorius-windows olarak konur (30 gün).
-# Ana dalda (ve elle başlatınca) ayrıca herkese açık sürüm (Release) olarak yayımlanır: Adiutorius.exe her açılışta
+# fiyatları. Geçerse çalıştırmanın sayfasında "Artifacts" bölümüne Velmast-windows olarak konur (30 gün).
+# Ana dalda (ve elle başlatınca) ayrıca herkese açık sürüm (Release) olarak yayımlanır: Velmast.exe her açılışta
 # en son sürüme bakar ve yenisini indirir (06.12, Yağız; vela.web.masaustu_guncelle). Etiket: vYYYY.AA.GG-<sha7>.
 
 on:
@@ -35,6 +35,7 @@ on:
       - "src/vela/web/masaustu_kopyalar.py"
       - "src/vela/web/masaustu_kaldirma.py"
       - "araclar/vela_acilis.png"
+      - ".github/kontrol/ad_gecisi.py"
       - "requirements.txt"
       - "requirements-exe.txt"
       - "araclar/exe_olustur.py"
@@ -76,34 +77,34 @@ jobs:
       - name: Programı oluştur
         run: python araclar/exe_olustur.py
       # Pencereli program (siyah pencere yok): PowerShell beklemez; Start-Process -Wait ile çıkış kodu okunur.
-      # Çıktı veri klasöründeki günlüğe yazılır (%LOCALAPPDATA%\Adiutorius\vela_gunluk.txt).
+      # Çıktı veri klasöründeki günlüğe yazılır (%LOCALAPPDATA%\Velmast\vela_gunluk.txt).
       - name: Programı dene (internetsiz kısım)
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath .\dist\Adiutorius.exe -ArgumentList '--test' -Wait -PassThru
-          Get-Content "$env:LOCALAPPDATA\Adiutorius\vela_gunluk.txt" -ErrorAction SilentlyContinue | Select-Object -Last 20
-          if ($p.ExitCode -ne 0) { throw "Adiutorius.exe --test başarısız: $($p.ExitCode)" }
+          $p = Start-Process -FilePath .\dist\Velmast.exe -ArgumentList '--test' -Wait -PassThru
+          Get-Content "$env:LOCALAPPDATA\Velmast\vela_gunluk.txt" -ErrorAction SilentlyContinue | Select-Object -Last 20
+          if ($p.ExitCode -ne 0) { throw "Velmast.exe --test başarısız: $($p.ExitCode)" }
       - name: Programı dene (gerçek fiyatlar)
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath .\dist\Adiutorius.exe -ArgumentList '--test','--canli','AAPL' -Wait -PassThru
-          Get-Content "$env:LOCALAPPDATA\Adiutorius\vela_gunluk.txt" -ErrorAction SilentlyContinue | Select-Object -Last 20
-          if ($p.ExitCode -ne 0) { throw "Adiutorius.exe --test --canli başarısız: $($p.ExitCode)" }
-      - name: Uygulama penceresi açılıyor ve Adiutorius yükleniyor
+          $p = Start-Process -FilePath .\dist\Velmast.exe -ArgumentList '--test','--canli','AAPL' -Wait -PassThru
+          Get-Content "$env:LOCALAPPDATA\Velmast\vela_gunluk.txt" -ErrorAction SilentlyContinue | Select-Object -Last 20
+          if ($p.ExitCode -ne 0) { throw "Velmast.exe --test --canli başarısız: $($p.ExitCode)" }
+      - name: Uygulama penceresi açılıyor ve Velmast yükleniyor
         shell: pwsh
         env:
           VELA_PENCERE_TEST: "1"
         run: |
-          $p = Start-Process -FilePath .\dist\Adiutorius.exe -Wait -PassThru
-          Get-Content "$env:LOCALAPPDATA\Adiutorius\vela_gunluk.txt" -ErrorAction SilentlyContinue | Select-Object -Last 20
+          $p = Start-Process -FilePath .\dist\Velmast.exe -Wait -PassThru
+          Get-Content "$env:LOCALAPPDATA\Velmast\vela_gunluk.txt" -ErrorAction SilentlyContinue | Select-Object -Last 20
           if ($p.ExitCode -ne 0) { throw "Pencere testi başarısız: $($p.ExitCode)" }
       - name: WebView2 yokken program tarayıcıyla çalışıyor (G-913)
         shell: pwsh
         env:
           VELA_PENCERE_TEST: "tarayici"
         run: |
-          $p = Start-Process -FilePath .\dist\Adiutorius.exe -Wait -PassThru
-          Get-Content "$env:LOCALAPPDATA\Adiutorius\vela_gunluk.txt" -ErrorAction SilentlyContinue | Select-Object -Last 20
+          $p = Start-Process -FilePath .\dist\Velmast.exe -Wait -PassThru
+          Get-Content "$env:LOCALAPPDATA\Velmast\vela_gunluk.txt" -ErrorAction SilentlyContinue | Select-Object -Last 20
           if ($p.ExitCode -ne 0) { throw "Tarayıcı testi başarısız: $($p.ExitCode)" }
       # 06.12 hatası: kurulumdan sonra açılan kopya, kapanan ilk kopyanın silinen geçici klasörünü kullanıyordu.
       # Burada gerçek yol denenir: exe kendini kurar ve kapanır; kurulu kopya pencere testiyle açılıp kapanır.
@@ -112,18 +113,18 @@ jobs:
         env:
           VELA_KURULUM_TESTI: "1"
         run: |
-          $log = "$env:LOCALAPPDATA\Adiutorius\vela_gunluk.txt"
+          $log = "$env:LOCALAPPDATA\Velmast\vela_gunluk.txt"
           $once = if (Test-Path $log) { (Get-Content $log -Encoding utf8).Count } else { 0 }
-          $p = Start-Process -FilePath .\dist\Adiutorius.exe -Wait -PassThru
+          $p = Start-Process -FilePath .\dist\Velmast.exe -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Kurulum başarısız: $($p.ExitCode)" }
-          $kurulu = "$env:LOCALAPPDATA\Programs\Adiutorius\Adiutorius.exe"
-          if (-not (Test-Path $kurulu)) { throw "Kurulu Adiutorius.exe yok" }
+          $kurulu = "$env:LOCALAPPDATA\Programs\Velmast\Velmast.exe"
+          if (-not (Test-Path $kurulu)) { throw "Kurulu Velmast.exe yok" }
           $son = (Get-Date).AddMinutes(4)
           Start-Sleep -Seconds 5
-          while ((Get-Process Adiutorius -ErrorAction SilentlyContinue) -and (Get-Date) -lt $son) { Start-Sleep -Seconds 2 }
+          while ((Get-Process Velmast -ErrorAction SilentlyContinue) -and (Get-Date) -lt $son) { Start-Sleep -Seconds 2 }
           $yeni = Get-Content $log -Encoding utf8 | Select-Object -Skip $once
           $yeni | Select-Object -Last 30
-          if (Get-Process Adiutorius -ErrorAction SilentlyContinue) { Stop-Process -Name Adiutorius -Force; throw "Kurulu kopya kapanmadı" }
+          if (Get-Process Velmast -ErrorAction SilentlyContinue) { Stop-Process -Name Velmast -Force; throw "Kurulu kopya kapanmadı" }
           if (-not ($yeni -match "PENCERE TEST.: tamam")) { throw "Kurulu kopya açılmadı" }
       - name: Çalışan program dosyası yenisiyle değiştirilebiliyor (güncelleme)
         shell: python
@@ -133,16 +134,16 @@ jobs:
           sys.path.insert(0, "src")
           from vela.web import masaustu_guncelle as mg
           folder = Path(tempfile.mkdtemp())
-          exe = folder / "Adiutorius.exe"
+          exe = folder / "Velmast.exe"
           shutil.copy2(r"C:\Windows\System32\PING.EXE", exe)  # tek başına çalışan bir program
           running = subprocess.Popen([str(exe), "-n", "30", "127.0.0.1"], stdout=subprocess.DEVNULL)
           time.sleep(2)
           new = b"yeni" * 1000
           mg.apply_update(exe, {"url": "u", "size": len(new), "tag": "v"}, lambda url, dest: dest.write_bytes(new))
-          assert exe.read_bytes() == new and (folder / "Adiutorius.eski.exe").exists()
+          assert exe.read_bytes() == new and (folder / "Velmast.eski.exe").exists()
           running.kill(); running.wait()
           mg.cleanup_old(exe)
-          assert not (folder / "Adiutorius.eski.exe").exists()
+          assert not (folder / "Velmast.eski.exe").exists()
           print("Guncelleme degisimi calisiyor")
           # G-1272: açık kopyanın geçici klasörü silinmez, kapanmış olanınki silinir.
           import os
@@ -174,11 +175,11 @@ jobs:
           from vela.web.masaustu_kaldirma import _processes, other_copies
           built_at = json.loads(Path("build/surum.json").read_text(encoding="utf-8"))["built_at"]
           root = Path(tempfile.mkdtemp())
-          downloads, installed = root / "Downloads", root / "Programs" / "Adiutorius.exe"
+          downloads, installed = root / "Downloads", root / "Programs" / "Velmast.exe"
           downloads.mkdir(); installed.parent.mkdir()
-          shutil.copy2("dist/Adiutorius.exe", installed)
-          old, other = downloads / "Adiutorius (1).exe", downloads / "ping.exe"
-          shutil.copy2("dist/Adiutorius.exe", old)
+          shutil.copy2("dist/Velmast.exe", installed)
+          old, other = downloads / "Velmast (1).exe", downloads / "ping.exe"
+          shutil.copy2("dist/Velmast.exe", old)
           shutil.copy2(r"C:\Windows\System32\PING.EXE", other)
           link = Path(os.environ["APPDATA"]) / "Microsoft/Windows/Start Menu/Programs/kopya-denemesi.lnk"
           def shell(script):
@@ -186,7 +187,7 @@ jobs:
           shell(f"$l = (New-Object -ComObject WScript.Shell).CreateShortcut('{link}'); $l.TargetPath = '{old}'; $l.Save()")
           # G-1275: kaldırıcı, adı değişmiş açık kopyayı da görür (dosya programın kendisi, süreç kısa ömürlü)
           renamed = downloads / "kopya (2).exe"
-          shutil.copy2("dist/Adiutorius.exe", renamed)
+          shutil.copy2("dist/Velmast.exe", renamed)
           running = subprocess.Popen([str(renamed), "--test"])
           seen = other_copies()
           running.wait(120)
@@ -196,41 +197,50 @@ jobs:
           target = shell(f"(New-Object -ComObject WScript.Shell).CreateShortcut('{link}').TargetPath")
           link.unlink()
           assert moved == [old] and not old.exists() and other.exists() and installed.exists(), moved
-          assert Path(target).name == "Adiutorius.exe" and "Programs" in target, target
+          assert Path(target).name == "Velmast.exe" and "Programs" in target, target
           assert kopyalar.user_folders()
           print("Tek kopya calisiyor")
+      # G-1335: yayımlanmış son Adiutorius.exe gerçekten kurulur, "GitHub"daki yeni sürümü görür ve kendini Velmast'a günceller.
+      - name: Kurulu Adiutorius kendini Velmast'a güncelliyor
+        if: github.event_name == 'pull_request' # ana dalda aynı kod zaten öneride denendi; sürüm gecikmesin
+        timeout-minutes: 15
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          python -m pip install psutil
+          python .github/kontrol/ad_gecisi.py
       # G-414: eski adla kurulu programın (Programs\Vela\Vela.exe, veri %LOCALAPPDATA%\Vela) yeni ada geçişi.
       # Eski güncelleyici sürümdeki Vela.exe kopyasını indirip eski yerinde açar; bu da o anın denemesidir.
-      - name: Eski adla kurulu program yeni ada geçiyor (Vela → Adiutorius)
+      - name: Eski adla kurulu program yeni ada geçiyor (Vela → Velmast)
         shell: pwsh
         env:
           VELA_KURULUM_TESTI: "1"
         run: |
-          # Önceki adımların bıraktığı yeni ad klasörleri silinir: makine hiç Adiutorius görmemiş gibi başlar.
-          Remove-Item -Recurse -Force "$env:LOCALAPPDATA\Programs\Adiutorius","$env:LOCALAPPDATA\Adiutorius" -ErrorAction SilentlyContinue
+          # Önceki adımların bıraktığı yeni ad klasörleri silinir: makine hiç Velmast görmemiş gibi başlar.
+          Remove-Item -Recurse -Force "$env:LOCALAPPDATA\Programs\Velmast","$env:LOCALAPPDATA\Velmast","$env:LOCALAPPDATA\Adiutorius" -ErrorAction SilentlyContinue
           $eskiKlasor = "$env:LOCALAPPDATA\Programs\Vela"
           New-Item -ItemType Directory -Force -Path $eskiKlasor | Out-Null
-          Copy-Item dist\Adiutorius.exe "$eskiKlasor\Vela.exe"
+          Copy-Item dist\Velmast.exe "$eskiKlasor\Vela.exe"
           $eskiVeri = "$env:LOCALAPPDATA\Vela"
           New-Item -ItemType Directory -Force -Path "$eskiVeri\veri" | Out-Null
           Set-Content -Path "$eskiVeri\veri\gecis_isareti.txt" -Value "eski veri" -Encoding utf8
-          $log = "$env:LOCALAPPDATA\Adiutorius\vela_gunluk.txt"
+          $log = "$env:LOCALAPPDATA\Velmast\vela_gunluk.txt"
           $once = if (Test-Path $log) { (Get-Content $log -Encoding utf8).Count } else { 0 }
           $p = Start-Process -FilePath "$eskiKlasor\Vela.exe" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Geçiş başarısız: $($p.ExitCode)" }
-          if (-not (Test-Path "$env:LOCALAPPDATA\Programs\Adiutorius\Adiutorius.exe")) { throw "Yeni yere kurulmadı" }
-          if ((Get-Content "$env:LOCALAPPDATA\Adiutorius\veri\gecis_isareti.txt" -Encoding utf8) -ne "eski veri") { throw "Veri taşınmadı" }
+          if (-not (Test-Path "$env:LOCALAPPDATA\Programs\Velmast\Velmast.exe")) { throw "Yeni yere kurulmadı" }
+          if ((Get-Content "$env:LOCALAPPDATA\Velmast\veri\gecis_isareti.txt" -Encoding utf8) -ne "eski veri") { throw "Veri taşınmadı" }
           if (Test-Path "$eskiVeri\veri") { throw "Eski veri klasörü boşalmadı" }
           $son = (Get-Date).AddMinutes(4)
           Start-Sleep -Seconds 5
-          while ((Get-Process Adiutorius -ErrorAction SilentlyContinue) -and (Get-Date) -lt $son) { Start-Sleep -Seconds 2 }
+          while ((Get-Process Velmast -ErrorAction SilentlyContinue) -and (Get-Date) -lt $son) { Start-Sleep -Seconds 2 }
           $yeni = Get-Content $log -Encoding utf8 | Select-Object -Skip $once
           $yeni | Select-Object -Last 30
-          if (Get-Process Adiutorius -ErrorAction SilentlyContinue) { Stop-Process -Name Adiutorius -Force; throw "Yeni kopya kapanmadı" }
+          if (Get-Process Velmast -ErrorAction SilentlyContinue) { Stop-Process -Name Velmast -Force; throw "Yeni kopya kapanmadı" }
           if (-not ($yeni -match "PENCERE TEST.: tamam")) { throw "Yeni kopya açılmadı" }
           # Eski program klasörü, yeni kopya açılınca silinir; eski süreç o an hâlâ açıksa bir sonraki açılışta.
           if (Test-Path $eskiKlasor) {
-            $q = Start-Process -FilePath "$env:LOCALAPPDATA\Programs\Adiutorius\Adiutorius.exe" -ArgumentList '--test' -Wait -PassThru
+            $q = Start-Process -FilePath "$env:LOCALAPPDATA\Programs\Velmast\Velmast.exe" -ArgumentList '--test' -Wait -PassThru
             if ($q.ExitCode -ne 0) { throw "Yeni kopya --test başarısız: $($q.ExitCode)" }
           }
           if (Test-Path $eskiKlasor) { Get-ChildItem $eskiKlasor; throw "Eski program klasörü (Programs\Vela) silinmedi" }
@@ -238,29 +248,31 @@ jobs:
       - name: Program kaldırılıyor, kayıtlar kalıyor
         shell: pwsh
         run: |
-          $anahtar = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Adiutorius"
-          $program = "$env:LOCALAPPDATA\Programs\Adiutorius"
-          $kisayol = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Adiutorius.lnk"
+          $anahtar = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Velmast"
+          $program = "$env:LOCALAPPDATA\Programs\Velmast"
+          $kisayol = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Velmast.lnk"
           $kayit = Get-ItemProperty $anahtar
           $kayit | Format-List DisplayName, DisplayVersion, UninstallString, QuietUninstallString, EstimatedSize
-          if ($kayit.UninstallString -ne "`"$program\Adiutorius.exe`" --kaldir") { throw "Kaldırma komutu yanlış" }
+          if ($kayit.UninstallString -ne "`"$program\Velmast.exe`" --kaldir") { throw "Kaldırma komutu yanlış" }
           if (-not (Test-Path $kisayol)) { throw "Kısayol yok: deneme bir şey ölçmez" }
-          $p = Start-Process -FilePath "$program\Adiutorius.exe" -ArgumentList '--kaldir','--sessiz' -Wait -PassThru
+          $p = Start-Process -FilePath "$program\Velmast.exe" -ArgumentList '--kaldir','--sessiz' -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Kaldırma başarısız: $($p.ExitCode)" }
           $son = (Get-Date).AddMinutes(2)
           while ((Test-Path $program) -and (Get-Date) -lt $son) { Start-Sleep -Seconds 1 }
           if (Test-Path $program) { Get-ChildItem $program; throw "Program klasörü duruyor" }
           if (Test-Path $anahtar) { throw "Yüklü uygulamalar kaydı duruyor" }
           if (Test-Path $kisayol) { throw "Kısayol duruyor" }
-          if (-not (Test-Path "$env:LOCALAPPDATA\Adiutorius\veri\gecis_isareti.txt")) { throw "Kayıtlar silinmiş" }
+          if (-not (Test-Path "$env:LOCALAPPDATA\Velmast\veri\gecis_isareti.txt")) { throw "Kayıtlar silinmiş" }
           "Kaldirma calisiyor"
       - name: Açıklamayı ekle
         run: Copy-Item araclar\windows_benioku.txt dist\BENIOKU.txt
-      - name: Geçiş kopyası (eski güncelleyici Vela.exe adlı dosyayı arar)
-        run: Copy-Item dist\Adiutorius.exe dist\Vela.exe
+      - name: Geçiş kopyaları (eski güncelleyici Adiutorius.exe ya da Vela.exe adlı dosyayı arar)
+        run: |
+          Copy-Item dist\Velmast.exe dist\Adiutorius.exe
+          Copy-Item dist\Velmast.exe dist\Vela.exe
       - uses: actions/upload-artifact@v4
         with:
-          name: Adiutorius-windows
+          name: Velmast-windows
           path: dist/
           retention-days: 30
           if-no-files-found: error
@@ -271,17 +283,17 @@ jobs:
         run: |
           import hashlib, json, os
           from pathlib import Path
-          exe = Path("dist/Adiutorius.exe").read_bytes()
+          exe = Path("dist/Velmast.exe").read_bytes()
           built = json.loads(Path("build/surum.json").read_text(encoding="utf-8"))["built_at"]
           Path("dist/surum.json").write_text(json.dumps({"tag": os.environ["VELA_SURUM"], "built_at": built,
               "size": len(exe), "sha256": hashlib.sha256(exe).hexdigest()}), encoding="utf-8")
-      - name: Sürümü yayımla (herkese açık Adiutorius.exe)
+      - name: Sürümü yayımla (herkese açık Velmast.exe)
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $ozet = (Get-FileHash dist\Adiutorius.exe -Algorithm SHA256).Hash.ToLower()
-          gh release create $env:VELA_SURUM dist\Adiutorius.exe dist\Vela.exe dist\BENIOKU.txt dist\surum.json --repo $env:GITHUB_REPOSITORY `
-            --target $env:GITHUB_SHA --title "Adiutorius $env:VELA_SURUM" --latest `
-            --notes "Adiutorius.exe'yi indirip çift tıklayın. Kurulu program her açılışta bu sürüme kendiliğinden geçer. Vela.exe sadece eski adla kurulu programların yeni ada geçişi içindir. Adiutorius.exe SHA-256: $ozet"
+          $ozet = (Get-FileHash dist\Velmast.exe -Algorithm SHA256).Hash.ToLower()
+          gh release create $env:VELA_SURUM dist\Velmast.exe dist\Adiutorius.exe dist\Vela.exe dist\BENIOKU.txt dist\surum.json --repo $env:GITHUB_REPOSITORY `
+            --target $env:GITHUB_SHA --title "Velmast $env:VELA_SURUM" --latest `
+            --notes "Velmast.exe'yi indirip çift tıklayın. Kurulu program her açılışta bu sürüme kendiliğinden geçer. Adiutorius.exe ve Vela.exe sadece eski adla kurulu programların yeni ada geçişi içindir. Velmast.exe SHA-256: $ozet"

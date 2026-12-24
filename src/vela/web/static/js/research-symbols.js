@@ -1,13 +1,13 @@
-// Strateji fikirleri: test edilecek semboller (G-570, Yağız 12.12 "strateji fikirleri hisseler içinde yapılabilsin").
+// Strateji fikirleri: test edilecek semboller (G-570, 12.12 "strateji fikirleri hisseler içinde yapılabilsin").
 // Evren kutusunda hazır listeler (endeksler, Emtia, izleme listeleri) ve "Kendi seçimim" vardır. Kendi seçiminde
 // aramalı listeden tek tek hisse eklenir; seçim ve evren `vela.` anahtarlarıyla saklanır (kalici.js dosyaya yazar).
-// G-805 (Yağız 18.12): ayrı grupta "Endeksin kendisi": listenin hisseleri yerine endeksi tek sembol olarak test edilir.
-// G-806 (Yağız 18.12): "Varlık türüne göre" grubu: endeksler, emtialar, vadeliler sabit sepet olarak test edilir.
+// G-805 (18.12): ayrı grupta "Endeksin kendisi": listenin hisseleri yerine endeksi tek sembol olarak test edilir.
+// G-806 (18.12): "Varlık türüne göre" grubu: endeksler, emtialar, vadeliler sabit sepet olarak test edilir.
 // G-830: aynı seçici Parametre arama sekmesinde de kullanılır (`createSymbolPicker(önek)`: kimlikler `<önek>-evren`…,
 // saklama `vela.<önek>.evren` ve `vela.<önek>.semboller`).
 // Hisse listesi seçiliyken bugünkü üyelerin geçmişe taşındığı (sonuç iyimser) yazılır; üyelik geçmişi olan listede
 // (G-1032: S&P 500, DAX 40) hisselerin sadece endekste oldukları günlerde sayıldığı yazılır.
-// G-827 (Yağız 19.12 "hisseler, vadelilerin kendisini seçebilelim"): kendi seçimindeki sembol listesi varlık türüne
+// G-827 (19.12 "hisseler, vadelilerin kendisini seçebilelim"): kendi seçimindeki sembol listesi varlık türüne
 // göre gruplu (Hisseler, Vadeliler, Endeksler, Emtialar, Döviz, Diğer); `=F` ile biten her sembol vadelidir.
 
 import { fetchAssetTypes, fetchSymbols, fetchUniverses } from './api.js';

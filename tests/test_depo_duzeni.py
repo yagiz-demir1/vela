@@ -1,7 +1,7 @@
 """Depo düzeni koruma testleri: temizlik turlarında silinenler geri gelmez, görev listesi kısa kalır, bölünen
 modüller tek yerde kayıtlıdır (G-671, G-672, G-710, G-711, G-712, G-714, G-715, G-717).
 
-Program artık sadece `Adiutorius.exe` olarak kurulur; geliştirme `araclar/gelistirme_kurulum.sh` ile yapılır.
+Program artık sadece `Velmast.exe` olarak kurulur; geliştirme `araclar/gelistirme_kurulum.sh` ile yapılır.
 """
 
 from __future__ import annotations
@@ -45,13 +45,13 @@ STALE_NAMES = (
     "INCELEME.md", "baslat_web", "baslat.ps1", "kaldir.bat", "kaldir.py", "kur.ps1", "kisayol_olustur",
     "guncelle.py", "windows-kurulum", "stratlab", "python -m vela.run ", "vela.run import", "make_report",
 )
-# `kur.bat` ayrı: Adiutorius.exe eski kaynak kurulum klasörünü (diskte duran) bu dosyadan tanır ve verisini taşır.
+# `kur.bat` ayrı: Velmast.exe eski kaynak kurulum klasörünü (diskte duran) bu dosyadan tanır ve verisini taşır.
 KUR_BAT_ALLOWED = {"src/vela/web/masaustu_guncelle.py", "tests/test_masaustu_guncelle.py"}
 # Geçmiş kayıtları ve ajanın değiştiremediği dosyalar taranmaz.
 NOT_SCANNED = {"BACKLOG.md", "BACKLOG_ARSIV.md", "ILERLEME.md", "KARARLAR.md", "KARARLAR_ARSIV.md", "YOL_HARITASI.md", "HEDEF.md",
                "AGENTS.md", "DERSLER.md", "tests/test_depo_duzeni.py"}
 SCANNED_SUFFIXES = {".py", ".js", ".json", ".html", ".css", ".md", ".yml", ".txt", ".sh", ".toml", ".ps1", ".bat"}
-# Adı benzeyen ama silinmeyen dosyalar: endeks listeleri ve Adiutorius.exe'nin kendi güncellemesi.
+# Adı benzeyen ama silinmeyen dosyalar: endeks listeleri ve Velmast.exe'nin kendi güncellemesi.
 OTHER_FILES = ("endeks_guncelle.py", "masaustu_guncelle.py")
 
 
@@ -102,7 +102,7 @@ def test_readme_installs_the_windows_program():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert readme.count("## Installation") == 1 and "## Uninstall" in readme
     install = readme.split("## Installation", 1)[1].split("\n## ", 1)[0]
-    assert "Adiutorius.exe" in install and "releases/latest" in install
+    assert "Velmast.exe" in install and "releases/latest" in install
     assert "Python" not in install.replace("You do not need to install Python or anything else", "")
 
 
