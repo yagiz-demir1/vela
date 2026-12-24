@@ -62,6 +62,16 @@ def fresh_yahoo_limit(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def program_not_closing():
+    """Program kapanışını deneyen test sonrakilerin toplu indirmesini durdurmaz (G-1393)."""
+    from vela.data import closing
+
+    closing.reset()
+    yield
+    closing.reset()
+
+
+@pytest.fixture(autouse=True)
 def no_real_account_project(monkeypatch):
     """Testler gerçek Supabase projesine gidemez (G-981); hesap testleri sahte sunucunun adresini kendileri verir."""
     monkeypatch.setattr("vela.sync.account.PROJECT_URL", "")

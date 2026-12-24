@@ -12,7 +12,7 @@ import pandas as pd
 
 def _get_connection(db_path: str) -> sqlite3.Connection:
     """SQLite bağlantısı açar ve gerekirse runs ve trials tablolarını oluşturur veya eksik sütunları ekler."""
-    conn = sqlite3.connect(db_path)
+    conn = sqlite3.connect(db_path, timeout=30)  # yedek alınırken dosya saniyelerce kilitli kalır (G-1396)
     conn.execute(
         """
         CREATE TABLE IF NOT EXISTS runs (
@@ -251,6 +251,32 @@ def log_trials(db_path: str, trials: list[dict]) -> list[int]:
             conn.rollback()
             raise
     return ids
+
+
+UNCOUNTED_NOTE = "Bu test deneme sayısına eklenemedi: sonuç dosyası meşgul ya da yazılamıyor."
+
+
+def log_screen_trials(db_path: str, trials: list[dict]) -> list[str]:
+    """Biten testin denemelerini kaydeder; yazılamazsa sonucu düşürmez, sonuca eklenecek notu
+    döndürür (yazıldıysa boş liste; G-1396).
+
+    Final dönemi bunun dışındadır: sayılamayan bir bakış gösterilmez, hata olduğu gibi çıkar.
+    """
+    try:
+        log_trials(db_path, trials)
+    except (sqlite3.Error, OSError):
+        if any(trial.get("period") == "final" for trial in trials):
+            raise
+        return [UNCOUNTED_NOTE]
+    return []
+
+
+def screen_trials(db_path: str, period: str) -> int | None:
+    """Ekrandan yapılan deneme sayısı; dosya okunamıyorsa None (test sonucu yine gösterilir, G-1396)."""
+    try:
+        return count_trials(db_path, period, source="ekran")
+    except (sqlite3.Error, OSError):
+        return None
 
 
 def count_trials(db_path: str, period: str, source: str | None = None) -> int:

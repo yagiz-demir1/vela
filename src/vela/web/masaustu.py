@@ -45,6 +45,7 @@ import webbrowser
 from pathlib import Path
 from typing import Callable, Iterable, MutableMapping
 
+from vela.data import closing
 from vela.web import version as version_module
 from vela.web import launcher_language, masaustu_kaldirma
 from vela.web.launcher_language import say as msg
@@ -511,6 +512,7 @@ def main(argv: list[str] | None = None) -> int:
     print("  " + msg("Veriler: {}", data))
     print("  " + msg("Kapatmak için bu pencereyi kapatın."))
     server.run()
+    closing.begin()
     return 0
 
 
@@ -647,6 +649,7 @@ def run_in_browser(reason: str, data: Path, url: str, running: bool, state: dict
         return 0
     message(msg("Velmast tarayıcınızda açıldı: {}\n\nKendi penceresinde açılamadı: {}. Kendi penceresi için WebView2'yi "
               "kurun:\n{}\n\nVelmast bu kutu açıkken çalışır. Kapatmak için Tamam'a basın.", url, reason, WEBVIEW2_PAGE))
+    closing.begin()
     if state.get("server"):
         state["server"].should_exit = True
         state["thread"].join(15)
@@ -791,6 +794,7 @@ def run_app(data: Path, bundle: Path | None, url: str, port: int, running: bool,
     except webview.WebViewException as error:  # pencere sistemi hiç başlamadı
         return run_in_browser(str(error), data, url, running, state, ready)
     stopped.set()
+    closing.begin()  # G-1393: süren toplu indirme sıradaki sembole geçmez
     if state.get("server"):
         state["server"].should_exit = True
     if window_test:

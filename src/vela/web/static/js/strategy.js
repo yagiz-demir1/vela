@@ -352,7 +352,7 @@ function renderNotes(result) {
   }
 
   const period = PERIOD_NAMES[result.period].toLocaleLowerCase('tr-TR');
-  notes.append(note(`Bu ${period} döneminde ekrandan ${result.trials} deneme yapıldı. Ne kadar çok deneme yapılırsa `
+  notes.append(note(`Bu ${period} döneminde ekrandan ${result.trials ?? '?'} deneme yapıldı. Ne kadar çok deneme yapılırsa `
     + 'en iyi görünen sonucun şans olma ihtimali o kadar artar; sonucu başka varlıklarda da dene.', 'uyari-kutusu'));
   // Güvenilirlik denetimi 3 (07.12): deflated Sharpe (deneme sayısına göre düzeltilmiş; Karşılaştır'daki hesap).
   if (result.deflated_sharpe !== null && result.deflated_sharpe !== undefined) {

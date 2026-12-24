@@ -11,6 +11,7 @@ import webbrowser
 import uvicorn
 
 from vela import site_mode
+from vela.data import closing
 from vela.web.app import create_app
 
 HOST = "127.0.0.1"
@@ -33,6 +34,7 @@ def main() -> None:
         threading.Timer(1.5, webbrowser.open, args=(url,)).start()
     print(f"Vela: {url} (kapatmak için Ctrl+C)")
     uvicorn.run(create_app(), host=args.adres, port=args.port, log_level="warning")
+    closing.begin()  # G-1393: süren toplu indirme çıkışı bekletmez
 
 
 if __name__ == "__main__":
