@@ -210,6 +210,14 @@ Gemini'ye verilecek işler bu başlığın altına `GOREV_SABLONU.md` biçiminde
 
 **Örnek girdi → çıktı:** `### Language` altında: "Open Settings → Language (in the default Turkish interface: Ayarlar → Dil) and choose Türkçe, English or Deutsch. The choice is saved in this browser and the page reloads. Turkish is the default." gibi 3–6 satır; `### Backtest` başlığından önce, `### Interface (web)` bölümünden sonra yer alır.
 
+## [x] G-1470 · Her gün açık piyasada yıl 365 gün (Yağız 24.12)
+
+**Hedef:** Kripto gibi hafta sonu da işlem gören piyasada yıllık getiri, oynaklık, Sharpe ve Sortino doğru yıla bölünür; öteki piyasaların sonucu değişmez.
+
+**Bitme şartı (test):** `tests/test_yil_gunu.py` (365 gün, her pencerede 252 kalan hafta içi piyasa, karışık eğri, kısa yol, rejim ve katman raporu).
+
+**Kapsam dışı:** Kripto verisi (G-1471), saatlik test (G-1472), göstergelerin yıllıklandırması ve ileri test karnesi (kripto eklenirken).
+
 ## [x] G-1435…G-1440 · Göstergeleri özelleştir ve çoğalt (Yağız 24.12)
 
 **Hedef:** Bilinen göstergeler yönünü renkle gösterir (Tillson yükselirken yeşil, düşerken kırmızı), her çizginin görünümü ayarlanır, 20 yeni gösterge eklenir.

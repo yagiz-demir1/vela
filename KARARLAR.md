@@ -389,3 +389,10 @@ Yağız grafik ekranından kaldırılmasını istedi; aynı işi yapan başka ek
 - **Yeniden giriş:** emirle çıkılınca giriş koşulu yeniden oluşana kadar beklenir; yoksa stop aynı gün geri alınır ve anlamsızlaşırdı.
 - **Kilitli kapanış ve durdurma:** azami düşüş sınırı aşıldığında kapanış tavan/taban kilitliyse satış ilk kilitsiz kapanışa kalır. Ertelenen çıkış yapıldığı adımda aynı fiyattan geri alınmaz.
 - **Eski davranış kalır:** Risk penceresinde zarar kes, seçilmedikçe eskisi gibi günlük kapanışta denetlenir; kayıtlı sonuçlar değişmez.
+
+## 2026-12-24 · Yılın gün sayısı sembolden değil eğrinin günlerinden bulunur (G-1470)
+
+- **Sorun:** yıllık getiri, oynaklık, Sharpe ve Sortino her yerde 252 güne göreydi. Kripto yılda 365 gün işlem görür; bir yılda ikiye katlanan eğri %100 yerine %61 görünür, Sharpe da 1,2 kat düşük çıkardı.
+- **Kural:** eğride takvim günü başına adım 0,95 ve üstüyse yıl 365. Hafta içi piyasada bu oran en çok 0,73'tür (60 günden kısa pencerede 0,82), orada 252 kalır. Arada kalan eğride (hisse geçmişine sonradan kripto katılmış portföy) yıldaki gerçek adım sayısı kullanılır.
+- **Neden sembolden değil:** kripto ile hissenin karıştığı portföyde eğri her gün ilerler, 365 orada da doğrudur; sembole bakan kural böyle portföyde yanlış olurdu ve her çağrıya ayrıca taşınması gerekirdi.
+- **Eski sonuçlar:** gerçek veride 1.449 sembolün ve hepsinin birleşik takviminin 5–5.000 günlük bütün denenen pencerelerinde sayı 252; hesap bit bit aynı.

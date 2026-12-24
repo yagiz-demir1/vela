@@ -27,6 +27,7 @@ import numpy as np
 import pandas as pd
 
 from vela.engine.options import REALIZED_TO_INDEX, intrinsic, option_price, strike_vol
+from vela.metrics.year import days_per_year
 
 SPOT, FUTURES, OPTION = "spot", "vadeli", "opsiyon"
 MAINTENANCE = 1.1  # başlangıç teminatı / sürdürme teminatı
@@ -37,7 +38,6 @@ MIN_TERM, MAX_TERM = 20, 100  # opsiyon vadesi (gün): oynaklık endeksi 30 gün
 MIN_VOL_PCT = 2  # oynaklık hiçbir gün bu yüzdeye varmıyorsa kesir olarak yazılmıştır (0.2 = yüzde 20; G-1367)
 MAX_LEGS = 6
 CALLS = {"alim": True, "call": True, "satim": False, "put": False}
-TRADING_DAYS = 252
 
 
 @dataclass(frozen=True)
@@ -486,7 +486,7 @@ def layer_report(run: LayerRun, legs: list[Leg], counted: np.ndarray | None = No
     """Katman başına tek satır: yıllık katkı, maliyet, prim (ödenen +, alınan −) ve geri gelen; hepsi sermayeye oran.
     `counted`: sembolün sayıldığı günler (listenin üyesi ya da pozisyonda); yıllık değerler o günlere bölünür."""
     counted = np.ones(len(run.equity), dtype=bool) if counted is None else counted
-    years = max(int(counted.sum()) - 1, 1) / TRADING_DAYS
+    years = max(int(counted.sum()) - 1, 1) / days_per_year(run.equity.index)
     gains = trade_gains(run)
     rows = []
     for at, leg in enumerate(legs):
