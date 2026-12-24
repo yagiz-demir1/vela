@@ -32,6 +32,9 @@
   // istek düştü) ilk kaydetme de geri çevrilir ve sayfa yenilenip işareti alır.
   if (document.documentElement.dataset.kip === 'web') {
     const send = window.fetch.bind(window);
+    // Çıkışın cevabı yoldayken 401 alan istek sayfayı değiştirmez: değiştirseydi tarayıcı o cevabı ("sakladıklarını sil") işlemezdi.
+    let leaving = false;
+    document.addEventListener('submit', (event) => { if (event.target.id === 'siteden-cikis') leaving = true; }, true);
     window.fetch = async (input, init = {}) => {
       const request = input instanceof Request ? input : null;
       if (new window.URL(request ? request.url : String(input), location.href).origin !== location.origin) return send(input, init);
@@ -39,7 +42,7 @@
       if (gate) headers.set('X-Site-Kutu', gate);
       const response = await send(input, { ...init, headers });
       const order = response.headers.get('X-Site-Kapi');
-      if (order === 'giris') location.replace('/kapi/giris');
+      if (order === 'giris' && !leaving) location.replace('/kapi/giris');
       if (order === 'yenile') location.reload();
       return response;
     };

@@ -3,6 +3,7 @@
 İki program testte aynı ayar dosyalarını paylaşır; isteğin doğru kutuya gittiğini `tests/test_kapi.py` ölçer. Burada sayfanın
 kapıyla birlikte çalıştığı denenir."""
 
+import asyncio
 import sys
 import threading
 import time
@@ -95,12 +96,38 @@ def test_login_use_and_logout(site):
     open_section(site, "hesap")
     # Ayarlar penceresinin kendi formunda değil: bir ayar kutusunda Enter siteden çıkarmaz.
     assert page.locator("text=Siteden çık").evaluate("(button) => button.form.id") == "siteden-cikis"
+    assert site.problems == []
     page.click("text=Siteden çık")
     page.wait_for_url("**/kapi/giris")
     page.goto(site.url)
     assert page.url.endswith("/kapi/giris")
     assert page.evaluate("() => localStorage.getItem('vela.tema')") is None  # ortak bilgisayarda ayar kalmaz
-    assert site.problems == []
+    # Çıkışla sayfanın kapanması arasında giden arka plan isteği (fiyatlar) 401 alır: oturum gerçekten bitmiştir.
+    assert [problem for problem in site.problems if "401" not in problem] == []
+
+
+def test_background_request_during_logout_does_not_leave_settings_behind(site, monkeypatch):
+    """Oturum sunucuda bitti ama çıkışın cevabı yolda: o sırada 401 alan fiyat isteği sayfayı kendisi değiştirirse tarayıcı
+    çıkışın "sakladıklarını sil" cevabını hiç işlemez, ayarlar ortak bilgisayarda kalırdı."""
+    own_page = Gate._own_page
+
+    async def slow_logout(self, scope, *rest):
+        answer = await own_page(self, scope, *rest)
+        if scope["path"] == "/kapi/cikis":
+            await asyncio.sleep(1)
+        return answer
+
+    monkeypatch.setattr(Gate, "_own_page", slow_logout)
+    page = site.page
+    sign_in(page, site.url, "ayse@example.com")
+    site.open()
+    page.evaluate("() => localStorage.setItem('vela.tema', 'acik')")
+    with page.expect_response(lambda answer: answer.url.endswith("/api/surum")) as during:
+        page.evaluate("""() => { document.getElementById('siteden-cikis').requestSubmit();
+                         setTimeout(() => fetch('/api/surum').catch(() => {}), 300); }""")
+    assert during.value.status == 401
+    page.wait_for_url("**/kapi/giris")
+    assert page.evaluate("() => localStorage.getItem('vela.tema')") is None
 
 
 def test_old_tab_of_another_person_reloads_instead_of_writing(site):
