@@ -7456,3 +7456,19 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Kapsam dışı:** Ölçülerin tanımı (252 gün, Sharpe'ın paydası, n − 1); üyelik kuralı; sembol dosyasının biçimi; `run_backtest` ve tavan/taban kuralı (G-1085); portföy özeti; nedensellik kodu.
 
 **Not:** Sembol dosyasının bellek anahtarı artık yolun gerçek adı yerine tam yol ve dosya kimliğidir (cihaz ve dosya numarası). Dosya kimliği vermeyen disklerde kısayol aynı boyutlu ve aynı değişme zamanlı başka bir dosyaya çevrilirse fark edilmez; uygulama kısayol kullanmaz. Ölçülerin kısa yolu pandas'ın toplam / sayı ve (ortalama − değer)² / (n − 1) hesabını izler: pandas sürümü bunu değiştirirse bit bit eşitlik testleri düşer ve kısa yol ona göre düzeltilir.
+
+## [x] G-1355…G-1358: Varsayılan dil İngilizce
+
+**Hedef:** Yeni kullanıcı programı, kurulum/güncelleme/kaldırma kutularını ve indirme metinlerini İngilizce görür; seçilmiş ya da eskiden beri kullanılan dil korunur.
+
+**Bitme şartı (test):** `tests/test_varsayilan_dil.py`, `tests/tarayici/test_ilk_dil.py`
+
+**Kapsam dışı:** Giriş kapısı sayfası (#655), velmast.com, hazır kodların içindeki Türkçe yorumlar.
+
+## [x] G-1359: Hazır kodların yorumları sayfanın dilinde
+
+**Hedef:** İngilizce ve Almanca arayüzde hazır kodların yorum satırları o dilde görünür.
+
+**Bitme şartı (test):** `tests/test_kod_yorumlari.py`
+
+**Kapsam dışı:** Kod içindeki adlar ve değişkenler, kayıtlı kodlar.

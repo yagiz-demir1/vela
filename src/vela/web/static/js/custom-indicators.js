@@ -9,6 +9,7 @@ import { $, confirmFirst, setBoxStatus } from './dom.js';
 import { state } from './state.js';
 import { addIndicator, reloadIndicatorDefs, setCustomEditorOpener } from './indicator-panel.js';
 import { locale } from './i18n.js';
+import { localCode } from './code-notes.js';
 
 const TEMPLATE = `@gosterge(ad="Yumuşak RSI", parametreler={"n": 14, "yumusatma": 3}, panel="alt", seviyeler=[30, 70])
 def yumusak_rsi(f, g, p):
@@ -41,7 +42,7 @@ function showFile(file) {
 
 async function openSaved(file) {
   if (!file) {
-    $('gosterge-kodu').value = TEMPLATE;
+    $('gosterge-kodu').value = localCode(TEMPLATE);
     showFile(null);
     setStatus('');
     return;
@@ -132,7 +133,7 @@ export async function refreshEditor(files) {
 
 async function openEditor() {
   await fillSaved(editor.file ?? '');
-  if (!$('gosterge-kodu').value) $('gosterge-kodu').value = TEMPLATE;
+  if (!$('gosterge-kodu').value) $('gosterge-kodu').value = localCode(TEMPLATE);
   $('gosterge-editoru').showModal();
   $('gosterge-kodu').focus();
 }

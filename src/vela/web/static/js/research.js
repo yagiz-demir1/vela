@@ -17,6 +17,7 @@ import { openSettings } from './settings.js';
 import { chooseUniverse, loadUniverses, setupSymbolPicker, universeRequest } from './research-symbols.js';
 import { maximizeButton, reportSections, setReportBig, setupReportKeys } from './research-report.js';
 import { loadSavedList, loadTrackings, loadTrackLists, saveRow, setupSavedList } from './research-saved.js';
+import { localCode } from './code-notes.js';
 
 const POLL_MS = 2000;
 const MAX_ROWS = 500; // G-906
@@ -152,7 +153,7 @@ export function sendToBacktest(sent) {
 
 function setupOwnCode() {
   const box = $('arastirma-kodu');
-  try { box.value = localStorage.getItem(OWN_CODE_KEY) ?? OWN_CODE_EXAMPLE; } catch { box.value = OWN_CODE_EXAMPLE; }
+  try { box.value = localStorage.getItem(OWN_CODE_KEY) ?? localCode(OWN_CODE_EXAMPLE); } catch { box.value = localCode(OWN_CODE_EXAMPLE); }
   box.addEventListener('input', () => { if (!page.sent) setOwnCode(box.value); });
   box.addEventListener('keydown', (event) => { // Tab girinti yazar (odak kutudan çıkmaz)
     if (event.key !== 'Tab' || event.shiftKey) return;
@@ -174,7 +175,7 @@ function setupOwnCode() {
   }));
   examples.addEventListener('change', () => {
     if (examples.value) dropSent();
-    if (examples.value) setOwnCode(OWN_CODE_EXAMPLES[Number(examples.value)].code);
+    if (examples.value) setOwnCode(localCode(OWN_CODE_EXAMPLES[Number(examples.value)].code));
     examples.value = '';
   });
   const load = $('arastirma-kod-yukle');
@@ -565,9 +566,9 @@ function renderDetail(candidate, trials) {
   side.append(element('span', `karar ${DECISION_CLASSES[candidate.decision] ?? ''}`, capital(candidate.decision)),
     maximizeButton(fitChart)); // G-770: rapor bütün sayfada
   header.append(title, side);
-  const code = element('pre', 'aday-kodu', candidate.code);
+  const code = element('pre', 'aday-kodu', localCode(candidate.code));
   code.id = 'aday-kodu';
-  code.translate = false; // kod çevrilmez
+  code.translate = false; // kodun kendisi çevrilmez; hazır yorum satırları sayfanın dilinde (G-1359)
   const chartLabel = element('div', 'grafik-etiketi', `Sermaye eğrisi · strateji (beyaz) ve al-tut (gri, ${page.data.session.universe_name} eşit ağırlıklı)`);
   const chart = element('div', 'aday-grafigi');
   chart.id = 'aday-grafigi';
@@ -580,7 +581,7 @@ function renderDetail(candidate, trials) {
   const workshop = element('button', 'dugme', 'Atölyede aç');
   workshop.type = 'button';
   workshop.id = 'atolyede-ac';
-  workshop.addEventListener('click', () => openInWorkshop(candidate.code));
+  workshop.addEventListener('click', () => openInWorkshop(localCode(candidate.code)));
   // G-540: fikir tek evrene şansla uymuş olabilir; aynı kodu başka listelerde dene (Çapraz test sekmesi).
   const cross = element('button', 'dugme', 'Başka sembollerde test et');
   cross.type = 'button';
