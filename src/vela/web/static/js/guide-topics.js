@@ -149,17 +149,6 @@ export const TOPICS = [
   },
   {
     group: 'Strateji paneli',
-    title: 'Strateji karması sekmesi',
-    covers: ['sekme:portfoy'],
-    text: [
-      'Birden çok strateji aynı sermayeyi paylaşarak geçmişte birlikte test edilir (pay boşsa eşit).',
-      'Benzerlik tablosu stratejilerin birlikte hareket edip etmediğini gösterir: benzer olanlar riski dağıtmaz.',
-    ],
-    target: () => $('sekme-portfoy'),
-    before: () => openTab('sekme-portfoy'),
-  },
-  {
-    group: 'Strateji paneli',
     title: 'Alarm',
     covers: ['sekme:alarm'],
     text: [
@@ -311,6 +300,17 @@ export const TOPICS = [
     ],
     target: () => $('capraz-baslat'),
     page: 'capraz',
+  },
+  {
+    group: 'Strateji atölyesi',
+    title: 'Strateji karması',
+    covers: ['sayfa:karma'],
+    text: [
+      'Birden çok strateji aynı sermayeyi paylaşarak geçmişte birlikte test edilir (pay boşsa eşit).',
+      'Benzerlik tablosu stratejilerin birlikte hareket edip etmediğini gösterir: benzer olanlar riski dağıtmaz.',
+    ],
+    target: () => $('portfoy-test-et'),
+    page: 'karma',
   },
   {
     group: 'Strateji atölyesi',
