@@ -154,6 +154,7 @@ def test_build_writes_the_release_tag_into_the_program(tmp_path, monkeypatch):
 
 
 def test_self_test_can_also_check_real_candles_for_one_symbol(monkeypatch):
+    monkeypatch.delenv("VELA_FAIZ_DIR")  # deneme stratejisi depodaki faiz dosyalarını okur (G-1310)
     # --canli SEMBOL: Windows derlemesi gerçek Yahoo verisini de dener. Burada ağ yok: sahte sunucu cevabı.
     answers = {
         "http://x/": b'<div id="grafik"></div>',
@@ -327,3 +328,11 @@ def test_geopolitical_risk_data_comes_from_the_bundle(tmp_path, monkeypatch):
     assert env["VELA_JEOPOLITIK_DIR"] == str(bundle / "veri" / "jeopolitik")
     root = Path(masaustu.__file__).resolve().parents[3]
     assert "veri/jeopolitik" in (root / "araclar" / "exe_olustur.py").read_text(encoding="utf-8")
+
+
+def test_self_test_runs_a_strategy_in_the_sandbox(monkeypatch):
+    """G-1310: `--test` exe'nin içinde bir strateji de çalıştırır; alt sürecin kilidi modül yüklemeyi engellememeli."""
+    monkeypatch.delenv("VELA_FAIZ_DIR")  # depodaki gerçek faiz dosyaları
+    assert masaustu.strategy_works()
+    monkeypatch.setattr(masaustu, "STRATEGY_TRIAL", "x = 1")
+    assert not masaustu.strategy_works()

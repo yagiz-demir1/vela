@@ -13,7 +13,7 @@ Paketlenmiş Windows programında (06.12, Yağız: "uygulama gibi") siyah pencer
 açılır (pywebview, Windows'un Edge WebView2'si). Açılış ekranında logo ve durum satırı görünür; her açılışta
 GitHub'daki son sürüme bakılır, varsa indirilip program yeniden başlar (`masaustu_guncelle`). Pencere kapanınca
 program kapanır. İlk açılışta kendini `%LOCALAPPDATA%\\Programs\\Vela`'ya kurar, masaüstüne kısayol ekler ve eski
-kaynak kurulumun verilerini taşır.
+kaynak kurulumun verilerini taşır. Kurulu program açılınca eski kopyaları kaldırır (`masaustu_kopyalar`).
 
 Pencere açılamazsa (WebView2 ya da .NET yok) sayfa tarayıcıda açılır ve bir ileti kutusu nedeni yazar (G-913).
 
@@ -34,6 +34,7 @@ import os
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import traceback
 import time
@@ -45,6 +46,8 @@ from pathlib import Path
 from typing import Callable, Iterable, MutableMapping
 
 from vela.web import version as version_module
+from vela.web import masaustu_kaldirma
+from vela.web.masaustu_kopyalar import keep_only_installed
 from vela.web.version import bundle_root, installed_version
 
 APP_NAME = "Adiutorius"
@@ -80,6 +83,14 @@ def data_dir(env: MutableMapping[str, str] | None = None, home: Path | None = No
     if not (base / APP_NAME).exists() and old is not None:
         return old
     return base / APP_NAME
+
+
+def data_folders(env: MutableMapping[str, str] | None = None, home: Path | None = None) -> list[Path]:
+    """Kaldırırken: programın kullandığı klasör ve yanında kalmış eski adlı kayıt klasörleri (G-1275). Eski ad başka
+    bir programın da olabilir: sadece içinde bizim dosyalarımız olan sayılır."""
+    base, current = _data_base(env, home), data_dir(env, home)
+    older = [base / name for name in OLD_APP_NAMES if base / name != current]
+    return [current] + [path for path in older if (path / "vela_gunluk.txt").is_file() or (path / "veri").is_dir()]
 
 
 def _old_data_dir(base: Path) -> Path | None:
@@ -347,13 +358,15 @@ def self_test(url: str, live_symbol: str | None = None) -> bool:
         return False
     has_chart = 'id="grafik"' in page
     parquet = parquet_works()
+    strategy = strategy_works()
     print(f"TEST: sayfa {'var' if has_chart else 'YOK'}, js+css var, {len(symbols)} sembol, {len(rates)} faiz serisi, "
-          f"Parquet {'var' if parquet else 'YOK'}")
+          f"Parquet {'var' if parquet else 'YOK'}, strateji kodu {'çalışıyor' if strategy else 'ÇALIŞMIYOR'}")
     if live_symbol:
         print(f"TEST: {live_symbol} için {candles} günlük mum")
     # Faiz serileri pakette olmalı (06.12): yoksa nakit faizi ve piyasa özeti boş kalır.
     # Parquet (11.12, G-181): exe'ye pyarrow'un sadece bir kısmı girer; eksik parça burada yakalanır.
-    return (has_chart and parquet and len(symbols) >= 100 and len(rates) >= 3
+    # Strateji kodu (G-1310): alt sürecin dosya kilidi exe'nin kendi modüllerini yüklemesini engellememeli.
+    return (has_chart and parquet and strategy and len(symbols) >= 100 and len(rates) >= 3
             and (not live_symbol or candles >= 100))
 
 
@@ -371,6 +384,30 @@ def parquet_works() -> bool:
             return pd.read_parquet(path).equals(frame)
     except Exception as error:  # eksik DLL ya da modül
         print(f"TEST: Parquet çalışmıyor: {error}")
+        return False
+
+
+STRATEGY_TRIAL = """@strateji(ad="Deneme")
+def deneme(f, g, p):
+    hafta = f.close.resample("W-FRI").last().reindex(f.close.index).ffill()
+    f.close.tz_localize("Europe/Istanbul").tz_convert("America/New_York")
+    return (f.close > hafta.shift(5)) & (g.faiz_usd() > -5), f.close < g.sma(5)
+"""
+
+
+def strategy_works() -> bool:
+    """Strateji kodu ayrı süreçte çalışıyor; sonradan yüklenen modüller, saat dilimi ve faiz dosyaları okunuyor mu?"""
+    import pandas as pd
+
+    from vela.strategies.sandbox import run_strategy_code
+
+    try:
+        index = pd.bdate_range("2024-01-01", periods=60, name="date")
+        close = pd.Series(range(100, 160), index=index, dtype=float)
+        prices = pd.DataFrame({"open": close, "high": close + 1, "low": close - 1, "close": close, "volume": 1e6})
+        return bool(run_strategy_code(STRATEGY_TRIAL, prices, timeout=120)["positions"].any())
+    except Exception as error:
+        print(f"TEST: strateji kodu çalışmıyor: {error}")
         return False
 
 
@@ -490,6 +527,15 @@ def exit_function(window, state: dict):
     return cikis
 
 
+def uninstall_function(target: Path, start: Callable[..., object]):
+    """Ayarlar → Hakkında → "Programı kaldır" (`window.pywebview.api.kaldir`, G-1275): kaldırıcıyı açar; soruyu o sorar,
+    onaylanınca bu pencereyi de o kapatır."""
+    def kaldir() -> None:
+        # Çalışma klasörü kayıt klasörü kalırsa kaldırıcı onu silemez (Windows).
+        start([str(target), masaustu_kaldirma.ARGUMENT], cwd=tempfile.gettempdir())
+    return kaldir
+
+
 WEBVIEW2_PAGE = "https://developer.microsoft.com/microsoft-edge/webview2"
 
 
@@ -582,6 +628,15 @@ def run_in_browser(reason: str, data: Path, url: str, running: bool, state: dict
     return 0
 
 
+def _list_in_windows(target: Path, bundle: Path | None) -> None:
+    from vela.web import masaustu_guncelle as mg
+
+    try:
+        masaustu_kaldirma.register(target, mg.bundle_version(bundle))
+    except OSError as error:
+        print(f"Yüklü uygulamalar kaydı yazılamadı: {error}")
+
+
 def run_app(data: Path, bundle: Path | None, url: str, port: int, running: bool, older: Iterable[int] = ()) -> int:
     """Uygulama penceresi: açılış ekranı → güncelleme → veri taşıma → sunucu → Vela. Pencere kapanınca biter."""
     from vela.web import masaustu_guncelle as mg
@@ -596,6 +651,8 @@ def run_app(data: Path, bundle: Path | None, url: str, port: int, running: bool,
         target = mg.install_target(os.environ)
         built_at = mg.bundle_built_at(bundle)
         mg.remember_installed(exe, target, built_at)
+        if exe == target:
+            _list_in_windows(target, bundle)
         newer = mg.newer_installed(target, built_at)
         if not running:
             threading.Thread(target=mg.remove_left_folders, args=(bundle,), daemon=True).start()
@@ -607,6 +664,7 @@ def run_app(data: Path, bundle: Path | None, url: str, port: int, running: bool,
         if newer:
             print("Kurulu program bu dosyadan yeni; o açılıyor.")
         if installed:
+            _list_in_windows(target, bundle)
             try:
                 _hidden(mg.shortcut_command(target)).wait(60)
             except (OSError, subprocess.SubprocessError) as error:
@@ -624,7 +682,12 @@ def run_app(data: Path, bundle: Path | None, url: str, port: int, running: bool,
         update = False
         if bundle is not None and not window_test:
             update = True
-        return get_ready(data, bundle, exe, url, port, running, state, status, update, older)
+        result = get_ready(data, bundle, exe, url, port, running, state, status, update, older)
+        if result == "hazir" and update and sys.platform == "win32" and exe == mg.install_target(os.environ):
+            # G-1274: bu sürüm açıldı; İndirilenler'de ve masaüstünde kalan eski kopyalar artık gereksiz
+            threading.Thread(target=keep_only_installed, daemon=True, name="tek-kopya", args=(
+                exe, mg.bundle_built_at(bundle), lambda command: _hidden(command).wait(60))).start()
+        return result
 
     if os.environ.get("VELA_PENCERE_TEST") == "tarayici":  # GitHub denemesi: WebView2 yokmuş gibi (G-913)
         code = run_in_browser("deneme", data, url, running, state, ready, message=lambda text: print(text),
@@ -642,6 +705,9 @@ def run_app(data: Path, bundle: Path | None, url: str, port: int, running: bool,
     window = webview.create_window("Adiutorius", html=mg.loading_html(), width=1440, height=900, min_size=(960, 600),
                                    background_color="#0B0B0B", text_select=True, zoomable=True)
     window.expose(exit_function(window, state))  # 10.12: Ayarlar → Çıkış
+    if bundle is not None and sys.platform == "win32" and exe == mg.install_target(os.environ):
+        clean_env = independent_env(os.environ, bundle)
+        window.expose(uninstall_function(exe, lambda command, **options: _hidden(command, env=clean_env, **options)))
 
     def status(text: str) -> None:
         print(text)
@@ -724,6 +790,12 @@ def _log_to_file_when_windowed() -> None:
 def run() -> int:
     """Çift tıklamayla açılan pencerede hata olursa pencere hemen kapanmasın, hata okunabilsin."""
     multiprocessing.freeze_support()
+    if masaustu_kaldirma.ARGUMENT in sys.argv and getattr(sys, "frozen", False) and sys.platform == "win32":
+        from vela.web import masaustu_guncelle as mg
+
+        close_splash()  # günlük açılmaz: kayıt klasörü silinecek olabilir
+        return masaustu_kaldirma.uninstall(mg.install_target(os.environ), data_folders(), _hidden,
+                                         silent=masaustu_kaldirma.SILENT in sys.argv)
     # Önce taşıma (G-414): günlük dosyası yeni klasörü açmadan eski veri yerine geçsin.
     try:
         moved = move_old_data()

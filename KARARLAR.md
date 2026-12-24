@@ -319,3 +319,11 @@ Yağız 23.12: testleri birleştir, gereksizleri sil, aynı işlemin sonucunu te
 - **Kutunun adresi** yalnız çerezdeki kimlikten kurulur (`kutu-<kimlik>`), eşleme tablosu yoktur. Kutuya izinli başlıklar gider; kutunun çerez ve önbellek başlıkları tarayıcıya geçmez, çünkü kutuda kişinin kodu çalışır ve bütün kutular tarayıcıda aynı adrestir.
 - **Eski sekme:** sayfa kutusunun işaretini her istekte yollar; uymayan istek 409 alır. İşaretsiz değiştirme isteği de geçmez.
 - **Bilinen sınır:** şifre değişikliği açık site oturumunu kapatmaz; hesap sunucusuna ulaşılamazsa son olumlu izin en çok 3 gün geçerli kalır.
+
+## 2026-12-23 · Strateji kodunun süreci dosyaya, ağa ve işletim sistemine kapalı (G-1310)
+
+- **Sorun:** `check_code` yasak adları kodun metninde arıyordu; pandas bazı işleri ada göre, çalışırken seçtiği için denetim atlatılabiliyordu. Başkasından alınan kodla masaüstünü, birden çok kullanıcıyla siteyi etkiler.
+- **Karar:** üç katman, her biri ötekiler atlansa da çalışır: (1) metin denetimi genişledi; (2) kod gerçek modülü değil, izinli adların kopyasını görür (`guard.facade`), metin ifadesi çalıştıran pandas işlevleri alt süreçte kapalıdır; (3) alt süreç dosya, ağ ve program isteklerini reddeder (`guard.arm`, Python denetim kancası). Yalnız Python modülleri, saat dilimleri ve programla gelen herkese açık veri (faiz, makro, sembol listesi) okunabilir. Sonuç ana sürece düz sayı, metin ve bayt olarak döner (`strategies/transfer.py`): ana süreç kilitli değildir, bu yüzden alt süreçten gelen nesneyi kurmaz.
+- **Bedeli:** kodda `query`, `style`, çizim, `case Sınıf(...)` deseni, `np.ndarray(...)` kurucusu ve değişkendeki kalıpla `.format` kullanılamaz (f-string serbest).
+- **Seçilmeyen yol:** işletim sistemi düzeyinde yalıtım (seccomp, AppContainer): Windows ve macOS'ta ayrı ayrı yazılması gerekir.
+- **Bilinen sınır:** aynı süreçteki koruma, Python ya da numpy'nin kendi bellek hatasına karşı kesin değildir. Sitede her kullanıcı ayrıca kendi kutusunda çalışmalıdır; kutuya gizli anahtar konmamalıdır.
