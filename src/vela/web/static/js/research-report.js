@@ -8,6 +8,7 @@ import { beats, percent, decimal, isoDay, tied, tone } from './format.js';
 import { $, element } from './dom.js';
 import { BEST_TRADES_LABEL, bestTradesNote } from './best-trades.js';
 import { layerReport } from './layer-report.js';
+import { localCode } from './code-notes.js';
 
 const BIG_CLASS = 'rapor-buyuk';
 const DIRECTIONS = { uzun: 'Uzun', kisa: 'Kısa' };
@@ -60,7 +61,7 @@ export function ideaText(code) {
 function ideaSection(candidate) {
   const result = candidate.result;
   const parts = [];
-  const idea = ideaText(candidate.code);
+  const idea = ideaText(localCode(candidate.code));
   if (idea) {
     const text = element('p', 'rapor-fikir', idea);
     text.translate = false; // modelin yazdığı metin

@@ -1,7 +1,7 @@
 // "Kendi stratejini yaz" kutusunun hazır örnekleri (G-970): gün içi, gecelik, açılış ve takvim stratejileri; G-1222:
 // kaldıraç, vadeli ve opsiyon katmanları (`vela/engine/layers.py`).
 // Açılışta karar veren kod (zaman="gun_ici" ya da "acilis") bugünden sadece f.open'ı görür; gerisi f.dun ve g.dun'dan.
-// tests/test_own_code_examples.py her örneği çalıştırır ve geleceğe bakmadığını denetler. Kodun içi çevrilmez.
+// tests/test_own_code_examples.py her örneği çalıştırır ve geleceğe bakmadığını denetler. Yorum satırları code-notes.js ile çevrilir.
 
 // Menüdeki başlıklar; örneğin `group`u bunlardan biridir.
 export const EXAMPLE_GROUPS = ['İşlem zamanı ve takvim', 'Kaldıraç, vadeli ve opsiyon'];
