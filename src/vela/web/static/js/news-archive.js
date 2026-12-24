@@ -10,6 +10,7 @@ import { autoRefreshNewsArchive, fetchArchiveSummary, fetchNewsArchive, refreshN
 import { $, element, setBoxStatus } from './dom.js';
 import { bindPageButton, showPage } from './pages.js';
 import { newsTime } from './news.js';
+import { dayStart } from './clock.js';
 import { isoDay } from './format.js';
 import { t } from './i18n.js';
 import { ARCHIVE_MISSING, signInButton } from './sign-in.js';
@@ -148,7 +149,7 @@ function gapItem(gap) {
   const item = element('span', 'arsiv-sorun');
   item.append(element('span', '', `${newsTime(gap.start_utc)} – ${gap.end_utc ? newsTime(gap.end_utc) : '…'}`));
   if (gap.note) {
-    item.append(element('span', 'soluk-not', gap.note)); // not `causal/scan_health.py`'den gelir, sözlükte
+    item.append(element('span', 'soluk-not', gap.note)); // G-1388: bilinen kesintinin notu sözlükte çevrilir
   }
   return item;
 }
@@ -221,7 +222,9 @@ async function load({ more = false, keep = false } = {}) {
     q: $('haber-arsivi-ara').value.trim(), type: $('haber-arsivi-tur').value, region: $('haber-arsivi-bolge').value,
     source: $('haber-arsivi-kaynak').value, important: $('haber-arsivi-onemli').checked,
     wide: $('haber-arsivi-genis').checked,
-    since: $('haber-arsivi-baslangic').value, until: $('haber-arsivi-bitis').value,
+    // G-1385: gün, ekrandaki saatin günüdür (Ayarlar → Saat); bitiş günü de listededir
+    since: $('haber-arsivi-baslangic').value && dayStart($('haber-arsivi-baslangic').value),
+    until: $('haber-arsivi-bitis').value && dayStart($('haber-arsivi-bitis').value, 1),
     limit: keep ? Math.min(Math.max(page.shown, STEP), MAX_ROWS) : STEP, // keep: gösterilen satır sayısı kalır
     offset: more ? page.shown : 0,
   };

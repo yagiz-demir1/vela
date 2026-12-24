@@ -27,13 +27,13 @@ Olay türleri (`type` = `<tür>:<konu>`):
   kalır. Bu da vekil ölçüdür (`GDELT_NOTE`): makine ile kodlanmış haber kayıtlarının yoğunluğu.
 
 - Haber olay türleri (G-782; `siyaset:secim`, `afet:dogal`, `finans:temerrut`…): tablodaki `haber:<tür>` sütunu
-  (`panel.build`'e verilen olay kütüphanesi satırları: 2005'ten Wikipedia "Güncel olaylar", 13.12.2026'dan haber
-  başlıkları) sıfırdan büyükse o gün olaydır, `size` o günün olay sayısıdır. Geçmişi model sınıflamasından gelir
+  (`panel.build`'e verilen olay kütüphanesi satırları: 2005'ten bugüne Wikipedia "Güncel olaylar"; haber başlıkları
+  G-1380'den beri girmez, olay günü tanımı geçmişte ve bugün aynı kalsın) sıfırdan büyükse o gün olaydır, `size` o günün olay sayısıdır. Geçmişi model sınıflamasından gelir
   (`NEWS_NOTE`). Verisi tablodan gelen türler (faiz, makro, piyasa, GPR/GDELT/UCDP/POLECAT vekilleri) haberden
   alınmaz: aynı türün iki geçmişi karışmasın. `yorum` grubu olay değildir, girmez.
 - Vekilli türlerin haber geçmişi (G-881; Yağız 19.12): çatışma, tehdit, yumuşama ve yaptırımın (`NEWS_TWINS`) vekil
-  türü olduğu gibi kalır; haber ve Wikipedia olayları ayrı türe yazılır (`jeopolitik:catisma_haber`…, başlıkta
-  "(Wikipedia ve haber)"). İki geçmiş karışmaz, ikisi de seçilebilir.
+  türü olduğu gibi kalır; Wikipedia olayları ayrı türe yazılır (`jeopolitik:catisma_haber`…, başlıkta
+  "(Wikipedia)"). İki geçmiş karışmaz, ikisi de seçilebilir.
 
 Geleceğe bakmama: tablo zaten "o gün bilinen değer"dir; her olay kendi gününe kadarki satırlardan çıkar (testi var).
 Bilinen sınırlar:
@@ -132,7 +132,7 @@ GEOPOLITICS.update({f"polecat_{name}_{scope}":
 # G-881: vekil ölçülü olup haberde de sınıflanan türler; haber geçmişleri `<kod>_haber` türünde ayrı durur
 NEWS_TWINS = ("catisma", "tehdit", "yumusama", "yaptirim")
 NEWS_TWIN_SUFFIX = "_haber"
-GEOPOLITICS.update({f"{code}{NEWS_TWIN_SUFFIX}": f"{GEOPOLITICS[code]} (Wikipedia ve haber)" for code in NEWS_TWINS})
+GEOPOLITICS.update({f"{code}{NEWS_TWIN_SUFFIX}": f"{GEOPOLITICS[code]} (Wikipedia)" for code in NEWS_TWINS})
 POLECAT_NOTE = ("Geçmiş örnekler tek tek seçilmiş olaylar değil, POLECAT olay kayıtlarında (İngilizce haber metinlerinden "
                 "makine ile çıkarılan; GDELT'ten bağımsız ikinci ölçü) bu tür olayların payının sıçradığı günlerdir: vekil "
                 "ölçü. Kayıt 2018'de başlar ve 2024 ortasında biter; sonraki günler bu türde yoktur.")
@@ -245,9 +245,9 @@ def _geopolitical_events(panel: pd.DataFrame) -> list[dict]:
 
 NEWS_COLUMN = "haber:"  # G-782: `haber:<tür>` sütunu (iş günü başına olay sayısı)
 NEWS_SKIP_GROUPS = ("faiz", "makro", "piyasa", "yorum")
-NEWS_NOTE = ("Geçmiş örnekler model sınıflamasından gelir: 2005'ten Wikipedia 'Güncel olaylar' maddeleri, 13.12.2026'dan "
-             "haber başlıkları. Gün, olayın günüdür; aynı konunun ardışık günleri tek olaydır. Tür doğruluğu ölçümde "
-             "yaklaşık %92 (Wikipedia, 200 madde).")
+NEWS_NOTE = ("Geçmiş örnekler model sınıflamasından gelir: 2005'ten bugüne Wikipedia 'Güncel olaylar' maddeleri. "
+             "Kayıt haftada bir yenilenir, son günlerin olayları henüz sayılmaz. Gün, olayın günüdür; aynı konunun "
+             "ardışık günleri tek olaydır. Tür doğruluğu ölçümde yaklaşık %92 (200 madde).")
 
 
 def news_kinds() -> dict[str, dict]:

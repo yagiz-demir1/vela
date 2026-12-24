@@ -5,6 +5,7 @@ import { fetchNews, refreshNews } from './api.js';
 import { $, element, setBoxStatus } from './dom.js';
 import { bindPageButton, showPage } from './pages.js';
 import { formatMoment } from './clock.js';
+import { headlineText } from './format.js';
 import { openSignIn } from './sign-in.js';
 
 const LIMIT = 500;
@@ -23,7 +24,7 @@ export function newsTime(value) {
 
 function newsRow(row) {
   const tr = element('tr');
-  const link = element('a', 'baslik-baglanti', row.title);
+  const link = element('a', 'baslik-baglanti', headlineText(row));
   link.href = row.url;
   link.target = '_blank';
   link.rel = 'noopener noreferrer';

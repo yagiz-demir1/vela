@@ -415,7 +415,7 @@ def test_news_history_of_proxy_types_is_a_separate_type_and_does_not_mix():
         twin = _rows(library, f"jeopolitik:{code}_haber")
         assert list(twin["date"]) == list(DAYS[::25]) and set(twin["size"]) == {3.0}
         assert set(twin["group"]) == {"jeopolitik"} and set(twin["subject"]) == {f"{code}_haber"}
-        assert titles[f"jeopolitik:{code}_haber"] == f"{events.GEOPOLITICS[code]} (Wikipedia ve haber)"
+        assert titles[f"jeopolitik:{code}_haber"] == f"{events.GEOPOLITICS[code]} (Wikipedia)"
         assert set(twin["title"]) == {titles[f"jeopolitik:{code}_haber"]}
         assert _rows(library, f"jeopolitik:{code}").equals(_rows(base, f"jeopolitik:{code}"))  # vekil aynen kalır
         assert events.proxy_note(f"jeopolitik:{code}_haber") == events.NEWS_NOTE

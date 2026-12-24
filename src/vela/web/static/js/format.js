@@ -1,5 +1,5 @@
 // Sayı ve fiyat biçimleri (G-075). Arayüzde sayılar Türkçe yazılır: 1.234,50 ve %0,41.
-import { locale } from './i18n.js';
+import { locale, t } from './i18n.js';
 
 const formatters = new Map();
 
@@ -153,3 +153,13 @@ export function isoDay(text) {
   return text ? dayFormat.format(new Date(`${text}T00:00:00Z`)) : '';
 }
 
+// G-1388: SEC başlığını program yazar ("CHD 8-K: Yönetici değişikliği (5.02); …"): etiketleri sözlükten çevrilir.
+// Diğer kaynakların başlığı kaynağın kendi metnidir, çevrilmez.
+export function headlineText(row, translate = t) {
+  const found = row.source === 'sec_edgar' && /^(\S+ \S+: )(.+)$/.exec(row.title);
+  if (!found) return row.title;
+  return found[1] + found[2].split('; ').map((part) => {
+    const [, label, code = ''] = /^(.*?)( \([\d.]+\))?$/.exec(part);
+    return translate(label) + code;
+  }).join('; ');
+}

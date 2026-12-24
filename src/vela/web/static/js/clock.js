@@ -35,6 +35,20 @@ export function clockOptions(options) {
   return { ...options, ...(current.zone ? { timeZone: current.zone } : {}), ...(withTime ? { hour12: current.hour12 } : {}) };
 }
 
+/** Takvim gününün ("2026-12-23") ayarlanan saat diliminde başladığı an, UTC ("2026-12-22T21:00:00Z"); `add` gün eklenir. */
+export function dayStart(day, add = 0) {
+  const [year, month, date] = day.split('-').map(Number);
+  const wanted = Date.UTC(year, month - 1, date + add);
+  const parts = new Intl.DateTimeFormat('en-US', { ...(current.zone ? { timeZone: current.zone } : {}), hourCycle: 'h23',
+    year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' });
+  let moment = wanted;
+  for (let i = 0; i < 2; i += 1) { // ikinci tur: yaz saati geçiş günü
+    const seen = Object.fromEntries(parts.formatToParts(new Date(moment)).map((part) => [part.type, Number(part.value)]));
+    moment += wanted - Date.UTC(seen.year, seen.month - 1, seen.day, seen.hour, seen.minute, seen.second);
+  }
+  return new Date(moment).toISOString().replace('.000Z', 'Z');
+}
+
 export function formatMoment(date, options) {
   return new Intl.DateTimeFormat(locale(), clockOptions(options)).format(date);
 }

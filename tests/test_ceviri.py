@@ -315,7 +315,7 @@ def test_texts_made_by_the_server_are_fully_translated():  # G-1368
              "Reel getiri: sonuç ABD TÜFE (mevsimsellikten arındırılmış) ile enflasyondan arındırıldı (her gün, o gün yayımlanmış "
              "son değerle; veri 01.10.2026 dönemine kadar).",
              "Varlık zaten USD ile fiyatlanıyor; çevrim yapılmadı.", "Sonuçlar USD bazında; sinyaller yerel fiyattan hesaplandı.",
-             "Haber olay kaydı kullanıldı: son 48 saatte 12 önemli başlık (GitHub'da saatte bir sınıflanır).",
+             "Haber olay kaydı kullanıldı: son 48 saatte 12 önemli başlık (GitHub'da dört saatte bir sınıflanır).",
              "Russell 2000 endeksi (ABD küçük şirketler)", "Kayan pencere: al-tut'tan iyi 8 / 22 pencere (10 eşit)",
              error(lambda: vadeli(30)), error(lambda: spot(1.5)), error(lambda: opsiyon("put2")), error(lambda: vadeli(float("nan"))),
              error(lambda: opsiyon("satim", kullanim=0.95)), error(lambda: opsiyon("satim", oynaklik=0.2))]
