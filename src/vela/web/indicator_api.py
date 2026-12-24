@@ -26,7 +26,7 @@ from vela.web.custom_indicators_api import custom_definitions, custom_indicator_
 
 SECTOR_INDICATORS = ("sektor_rsi_fark", "sektor_getiri_fark")  # G-630: diğer hisselerin mumlarını okur
 # Göstergenin parametresi olmayan sorgu adları.
-FIXED_QUERY = ("symbol", "timeframe", "name", "source_timeframe", "currency")
+FIXED_QUERY = ("symbol", "timeframe", "name", "source_timeframe", "currency", "price_source")
 CASTS = {"int": int, "float": float}
 
 
@@ -63,6 +63,7 @@ def register_indicator_routes(app: FastAPI, *, read_in_currency: Callable, read_
                 "levels": list(defn.levels),
                 "outputs": defn.outputs,
                 "params": defn.param_specs,
+                "price_source": defn.name in registry.CLOSE_ONLY,  # G-1437: fiyat kaynağı seçilebilir mi
             }
             for name in registry.names()
             for defn in [registry.get(name)]
@@ -106,6 +107,7 @@ def register_indicator_routes(app: FastAPI, *, read_in_currency: Callable, read_
         except ValueError as e:
             raise HTTPException(400, str(e)) from None
         params = parse_params(defn.param_specs, request.query_params)
+        price_source = request.query_params.get("price_source") or None  # G-1437
 
         # 11.12 (G-231), G-601: endeks mumları sadece grafiğin diliminde
         if source_timeframe and name in ("goreli_guc", "endeks_fark", *SECTOR_INDICATORS):
@@ -121,9 +123,10 @@ def register_indicator_routes(app: FastAPI, *, read_in_currency: Callable, read_
                 # Haftalık grafikte aylık değer günlük veriden kurulur (haftalık mumlar ay sınırını aşar),
                 # sonra her haftanın son işlem gününe okunur.
                 daily_df = read_candles(symbol, "1d")[0]
-                result_df = higher_indicator(daily_df, source_timeframe, name, **params).reindex(df.index)
+                result_df = higher_indicator(daily_df, source_timeframe, name, price_source=price_source,
+                                             **params).reindex(df.index)
             elif source_timeframe:
-                result_df = higher_indicator(df, source_timeframe, name, **params)
+                result_df = higher_indicator(df, source_timeframe, name, price_source=price_source, **params)
             else:
                 # 11.12 (G-231): endekse göre göreli güç endeksin mumlarını aynı yoldan okur.
                 df.attrs.update(symbol=symbol, timeframe=timeframe)
@@ -131,7 +134,7 @@ def register_indicator_routes(app: FastAPI, *, read_in_currency: Callable, read_
                 peer_loader = ((lambda ticker, tf: read_candles(ticker, tf)[0]) if name in SECTOR_INDICATORS
                                else (lambda ticker, tf: clean_candles(read_or_download(ticker, tf)[0])))
                 with relative.use_loader(peer_loader):
-                    result_df = registry.compute(name, df, **params)
+                    result_df = registry.compute(name, df, price_source=price_source, **params)
         except ValueError as e:
             raise HTTPException(400, str(e)) from None
 
@@ -148,6 +151,7 @@ def register_indicator_routes(app: FastAPI, *, read_in_currency: Callable, read_
             "levels": list(defn.levels),
             "params": {key: params.get(key, spec.get("default")) for key, spec in defn.param_specs.items()},
             "source_timeframe": source_timeframe,
+            "price_source": price_source,
             "series": series,
             "warning": warning
         }

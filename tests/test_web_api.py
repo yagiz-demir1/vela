@@ -228,6 +228,18 @@ def test_indicator_calculation_sma_with_params(client):
     assert pts[0]["value"] == pytest.approx(102.0)  # (100+101+102+103+104)/5
 
 
+def test_indicator_price_source(client):
+    """G-1437: fiyat kaynağı sadece kapanışa bakan göstergelerde seçilir; bilinmeyen kaynak 400."""
+    query = {"symbol": "AAPL", "name": "sma", "window": 1}
+    candles = client.get("/api/candles", params={"symbol": "AAPL"}).json()["candles"]
+    data = client.get("/api/indicator", params={**query, "price_source": "high"}).json()
+    assert data["price_source"] == "high"
+    assert [p["value"] for p in data["series"][0]["points"]] == pytest.approx([c["high"] for c in candles])
+    assert client.get("/api/indicator", params={**query, "price_source": "x"}).status_code == 400
+    assert client.get("/api/indicator", params={"symbol": "AAPL", "name": "atr", "price_source": "high"}).status_code == 400
+    listed = {d["name"]: d.get("price_source") for d in client.get("/api/indicators").json()}
+    assert listed["sma"] is True and listed["atr"] is False
+
 def test_indicator_calculation_macd_multi_outputs(client):
     response = client.get("/api/indicator", params={"symbol": "AAPL", "name": "macd"})
     assert response.status_code == 200
