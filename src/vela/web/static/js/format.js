@@ -148,9 +148,9 @@ export function tone(value) {
   return value > 0 ? 'yukari' : 'asagi';
 }
 
-/** "2024-11-29" → "29.11.2024"; boş metin boş döner. */
+/** "2024-11-29" → "29.11.2024"; saatlik testte "2024-11-29 14:00" → "29.11.2024 14:00" (G-1472); boş metin boş döner. */
 export function isoDay(text) {
-  return text ? dayFormat.format(new Date(`${text}T00:00:00Z`)) : '';
+  return text ? dayFormat.format(new Date(`${text.slice(0, 10)}T00:00:00Z`)) + text.slice(10) : '';
 }
 
 // G-1388: SEC başlığını program yazar ("CHD 8-K: Yönetici değişikliği (5.02); …"): etiketleri sözlükten çevrilir.

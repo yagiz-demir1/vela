@@ -11,6 +11,7 @@ import pandas as pd
 
 from vela.data import external
 from vela.indicators import coverage
+from vela.indicators.companions import INDEX_INDICATORS, SECTOR_INDICATORS
 from vela.indicators.registry import IndicatorDef, register
 
 # Gösterge adı → dış seri adı. Adlar formülde geçerli Python adı olmalı (":" olamaz).
@@ -34,9 +35,9 @@ INDICATORS.update(MACRO_INDICATORS)
 SMOOTHED_SERIES = frozenset(name for name in MACRO_INDICATORS if name.startswith(("is_guveni_", "tuketici_guveni_")))
 
 
-def smoothed_series_in(code: str) -> list[str]:
-    """Strateji kodunda ya da formülde kullanılan `SMOOTHED_SERIES` adları (yorum ve metinler sayılmaz)."""
-    if not any(name in code for name in SMOOTHED_SERIES):
+def _names_in(code: str, names: frozenset[str]) -> list[str]:
+    """Kodda ya da formülde kullanılan `names` (yorum ve metinler sayılmaz)."""
+    if not any(name in code for name in names):
         return []
     try:
         tree = ast.parse(code.strip())
@@ -44,7 +45,18 @@ def smoothed_series_in(code: str) -> list[str]:
         return []  # bozuk kod zaten çalışmaz; hatasını derleyici söyler
     used = {node.attr if isinstance(node, ast.Attribute) else node.id
             for node in ast.walk(tree) if isinstance(node, (ast.Attribute, ast.Name))}
-    return sorted(used & SMOOTHED_SERIES)
+    return sorted(used & names)
+
+
+def smoothed_series_in(code: str) -> list[str]:
+    """Strateji kodunda ya da formülde kullanılan `SMOOTHED_SERIES` adları."""
+    return _names_in(code, SMOOTHED_SERIES)
+
+
+def external_names_in(code: str) -> list[str]:
+    """Kodda kullanılan, günde bir değeri olan dış göstergeler: faiz, makro, endeks ve sektör (G-1472). Günün değeri günün
+    ilk saatinde henüz bilinmez; saatlik testte kullanılsalar geleceğe bakılırdı."""
+    return _names_in(code, frozenset((*INDICATORS, *INDEX_INDICATORS, *SECTOR_INDICATORS)))
 
 
 def refuse_smoothed(code: str) -> None:

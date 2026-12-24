@@ -30,8 +30,9 @@ export function tradesCsv(trades, side, translate, language) {
     const text = typeof value === 'number' && !english ? String(value).replace('.', ',') : String(value);
     return /[",;\n]/.test(text) && typeof value !== 'number' ? `"${text.replace(/"/g, '""')}"` : text;
   };
+  const base = trades.some((trade) => 'saat' in trade) ? [...COLUMNS.slice(0, -1), ['Süre (saat)', number('saat')]] : COLUMNS; // G-1472
   const columns = trades.some((trade) => 'neden' in trade)
-    ? [...COLUMNS, ['Çıkış nedeni', (trade) => translate(exitReason(trade))]] : COLUMNS;
+    ? [...base, ['Çıkış nedeni', (trade) => translate(exitReason(trade))]] : base;
   const rows = [['#', translate('Yön'), ...columns.map(([label]) => translate(label))],
     ...trades.map((trade, index) => [index + 1, translate(side(trade)), ...columns.map(([, value]) => value(trade))])];
   return `\ufeff${rows.map((row) => row.map(cell).join(separator)).join('\r\n')}\r\n`; // BOM: Excel Türkçe harfleri tanısın
