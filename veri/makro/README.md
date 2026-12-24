@@ -60,3 +60,13 @@ G-352 (11.12.2026) makro seriler, hepsi OECD; ülke kodu TUR / USA / DEU / GBR (
   hisseleri; kullanıcı Almanya'da yaşıyor).
 - **Eksik veride hesap yok:** seri testin sonunu kapsamıyorsa son değer ileri taşınıp enflasyon sıfırmış gibi
   gösterilmez; reel getiri hesaplanmaz.
+
+## Günlük seriler (`gunluk/`, G-1473)
+
+`python -m vela.data.daily_series` üretir; sütunlar `date,value`. Günün değeri programda ertesi günden itibaren bilinir.
+
+| Dosya | Ne | Kaynak |
+|---|---|---|
+| `getiri_usd_2/10/30` | ABD sabit vadeli Hazine getirisi, % | Federal Reserve Board, H.15 |
+| `getiri_eur_2/10/30` | Euro bölgesi AAA devlet tahvili, sıfır kuponlu, sürekli bileşik, % | European Central Bank |
+| `petrol_wti`, `petrol_brent` | Spot fiyat, varil başına USD (alınıp satılamaz) | U.S. Energy Information Administration |

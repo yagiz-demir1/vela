@@ -85,7 +85,7 @@ jobs:
           cat /tmp/makro.log
           # Yeni kurulan veri dosyası (ör. yeni eklenen para birimi ya da seri) günlüğe tam yazılır: öneride gözden
           # geçirilebilsin.
-          for f in $(git status --porcelain --untracked-files=all veri/faiz veri/jeopolitik | awk '$1 == "??" {print $2}'); do
+          for f in $(git status --porcelain --untracked-files=all veri/faiz veri/jeopolitik veri/makro/gunluk | awk '$1 == "??" {print $2}'); do
             echo "=== YENİ DOSYA $f"; cat "$f"; echo "=== SON $f"
           done
           {
