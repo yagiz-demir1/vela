@@ -58,6 +58,9 @@ class PythonStrategy:
 
     def outcome(self, prices: pd.DataFrame, **params) -> Outcome:
         """Stratejiyi bir kez çalıştırır: pozisyonlar ve varsa katmanlar."""
+        return self._outcome(prices, params)
+
+    def _outcome(self, prices: pd.DataFrame, params: Dict[str, Any], check_units: bool = True) -> Outcome:
         result = self._call(prices, params)
         if not is_layered(result):
             entry, exit = self._checked_signals(result, prices)
@@ -65,7 +68,7 @@ class PythonStrategy:
             return Outcome(positions, None, [entry, exit, positions], [entry.to_numpy(), exit.to_numpy()])
         if self.timing != "kapanis":
             raise ValueError('Katman (spot, vadeli, opsiyon) döndüren strateji kapanışta işlem yapar; zaman="..." yazma.')
-        legs = prepared_legs(result, prices.index)
+        legs = prepared_legs(result, prices.index, check_units)
         checked = [leg.target for leg in legs] + [leg.vol for leg in legs if leg.vol is not None]
         checked += [pd.Series([value] * len(prices), index=prices.index) for leg in legs for value in leg_settings(leg)]
         states = [leg.target.to_numpy() != 0 for leg in legs]
@@ -445,7 +448,7 @@ def lookahead_dates(
         if cut == 0: continue
         part_prices = prices.iloc[:cut]
         try:
-            part = strategy.outcome(part_prices, **params)
+            part = strategy._outcome(part_prices, params, check_units=False)
             if len(part.checked) != len(full.checked):
                 raise ValueError("Katman sayısı veriye göre değişiyor.")
             # Sinyaller, pozisyonlar ve katman hedefleri karşılaştırılır

@@ -121,8 +121,11 @@ def _daily(value, index: pd.DatetimeIndex, name: str) -> pd.Series:
     return pd.Series(values, index=index)
 
 
-def prepared_legs(result, index: pd.DatetimeIndex) -> list[Leg]:
-    """Kodun döndürdüğü katmanlar, hedefleri günlük seri olarak; kural dışıysa ValueError. Boş gün (ısınma) 0 sayılır."""
+def prepared_legs(result, index: pd.DatetimeIndex, check_units: bool = True) -> list[Leg]:
+    """Kodun döndürdüğü katmanlar, hedefleri günlük seri olarak; kural dışıysa ValueError. Boş gün (ısınma) 0 sayılır.
+
+    `check_units=False`: oynaklığın birimi denetlenmez. Geleceğe bakma denetimi kesilmiş veriyle çalışır; sakin geçen
+    ilk yıllar tek başına "kesir yazılmış" gibi görünür."""
     legs = [result] if isinstance(result, Leg) else list(result)
     if not all(isinstance(leg, Leg) for leg in legs):
         raise ValueError("Katman listesinde sadece spot(...), vadeli(...) ve opsiyon(...) olabilir.")
@@ -138,7 +141,8 @@ def prepared_legs(result, index: pd.DatetimeIndex) -> list[Leg]:
         if leg.kind == OPTION and (target.abs() > 10).any():
             raise ValueError("opsiyon adedi -10 ile 10 arasında olmalı.")
         vol = None if leg.vol is None else _daily(leg.vol, index, "oynaklik")
-        if vol is not None and (vol.max() < MIN_VOL_PCT or vol.min() < 0):
+        # Ortanca: kesir yazılmış seride tek bir sıçrama günü (2,1 = %210) hatayı gizlemesin
+        if vol is not None and (vol.min() < 0 or (check_units and vol.median() < MIN_VOL_PCT)):
             raise ValueError("oynaklik yüzde olarak yazılmalı: yüzde 20 için 0.2 değil 20 (ya da g.hv(30)).")
         ready.append(replace(leg, target=target, vol=vol))
     if sum((leg.target for leg in ready if leg.kind == SPOT), pd.Series(0.0, index=index)).max() > 1 + 1e-9:

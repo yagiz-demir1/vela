@@ -343,3 +343,22 @@ def test_volatility_in_percent_with_a_warm_up_is_accepted():  # G-1367
 def test_empty_number_is_refused(make):  # G-1367
     with pytest.raises(ValueError, match="boş"):
         prepared_legs(make(), days(4))
+
+
+def test_one_spike_does_not_hide_a_fraction():  # G-1367
+    value = pd.Series(0.6, index=days(60))
+    value.iloc[30] = 2.1
+    with pytest.raises(ValueError, match="oynaklik yüzde olarak yazılmalı"):
+        prepared_legs(opsiyon("satim", oynaklik=value), value.index)
+
+
+def test_calm_first_years_are_not_a_lookahead_finding():  # G-1367
+    """Birim denetimi kesilmiş veride çalışırsa sakin başlayan sembolde her opsiyonlu kod "geleceğe bakıyor" çıkardı."""
+    from vela.strategies.python_strategy import compile_strategy, lookahead_dates
+
+    rng = np.random.default_rng(1)
+    moves = np.r_[rng.normal(0, 0.0004, 1000), rng.normal(0, 0.006, 1500)]
+    close = pd.Series(100 * np.exp(np.cumsum(moves)), index=pd.bdate_range("2010-01-01", periods=2500))
+    prices = pd.DataFrame({"open": close, "high": close, "low": close, "close": close, "volume": 1.0})
+    code = '@strateji(ad="Koruma")\ndef k(f, g, p):\n    return [spot(1.0), opsiyon("satim", oynaklik=g.hv(30))]\n'
+    assert lookahead_dates(compile_strategy(code), prices) == []

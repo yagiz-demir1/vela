@@ -543,3 +543,38 @@ def test_old_record_is_replaced_without_a_click(app):
     assert len(asked) == 2
     assert app.page.locator("#finansal-ozet").inner_text().strip()
     assert app.problems == []
+
+
+def test_refresh_keeps_the_reading_place_and_fills_the_peers(app):
+    """G-1369: arka plandaki yenileme tabloyu en yeniye kaydırmaz; eski kaydı gösterilen benzerler de kendiliğinden dolar."""
+    import json
+
+    fresh = {"main": False, "peers": False}
+    calls = []
+
+    def answer(route):
+        response = route.fetch()
+        data = response.json()
+        if "/peers" in route.request.url:
+            calls.append("peers")
+            for row in data["rows"]:
+                row["stale"] = not fresh["peers"]
+                if row["stale"]:
+                    row["stats"]["pe"] = None
+        else:
+            data["stale"], data["source"] = not fresh["main"], "Deneme"
+        route.fulfill(response=response, body=json.dumps(data))
+    app.page.route(lambda url: "/api/financials?" in url or "/api/financials/peers?" in url, answer)
+    app.open("#THYAO.IS/finansallar")
+    app.page.wait_for_function("() => document.getElementById('finansal-kaynak').textContent.includes('eski kayıt')")
+    app.page.add_style_tag(content=":has(> #finansal-tablo) { width: 200px; overflow-x: auto; } #finansal-tablo { width: 600px; }")
+    app.page.evaluate("() => { document.getElementById('finansal-tablo').parentElement.scrollLeft = 120; }")
+    app.page.click("#karsilastir")
+    app.page.wait_for_function("() => document.getElementById('karsilastirma-mesaj').textContent.includes('eski kaydı')")
+    fresh["main"] = True
+    app._wait("() => document.getElementById('finansal-kaynak').textContent === 'Kaynak: Deneme'", None, 25_000, "Yenilenmedi")
+    assert app.page.evaluate("document.getElementById('finansal-tablo').parentElement.scrollLeft") == 120
+    fresh["peers"] = True
+    app._wait("() => !document.getElementById('karsilastirma-mesaj').textContent", None, 25_000, "Benzerler yenilenmedi")
+    assert app.page.locator("#karsilastirma-tablo tr[data-sembol='PGSUS.IS'] td").nth(2).inner_text() == "4,1"
+    assert app.problems == []

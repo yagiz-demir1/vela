@@ -1008,7 +1008,7 @@ def compare_financials(
             return {"symbol": item, "error": str(exc) or type(exc).__name__}
         return {"symbol": item, "name": row["name"], "currency": data.get("currency"), "selected": item == symbol,
                 "stats": {key: data["stats"].get(key) for key in COMPARE_KEYS},
-                "stats_basis": data.get("stats_basis")}
+                "stats_basis": data.get("stats_basis"), "stale": bool(data.get("stale"))}
 
     from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(max_workers=COMPARE_WORKERS) as pool:

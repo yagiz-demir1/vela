@@ -226,6 +226,8 @@ const PEER_COLUMNS = [
   ['Hasılat büyümesi', 'revenue_growth', 'yuzde'],
   ['Borç/özsermaye', 'debt_to_equity', 'kat'],
 ];
+// Eski kaydın yenisi için denemeler (saniye, bir öncekinden sonra); kaynak yanıt vermiyorsa sonra bırakılır.
+const REFRESH_WAITS = [5, 10, 20, 40];
 const PEER_EXTRA_LIMIT = 5;
 const peers = { symbol: null, extras: [], loaded: false };
 
@@ -283,11 +285,32 @@ function renderPeers(data) {
   const notes = [];
   if (!others.length) notes.push('Bu sektörde listede başka şirket yok; "Sembol ekle" ile karşılaştırılacak şirket ekleyebilirsin.');
   if (data.failed?.length) notes.push(`Okunamayan: ${data.failed.map((item) => item.symbol).join(', ')}`);
+  if (rows.some((row) => row.stale)) notes.push('Bazı şirketlerin eski kaydı gösteriliyor, arka planda yenileniyor.');
   // Her not ayrı öğe: çeviri sözlüğü cümleleri tek tek tanır.
   $('karsilastirma-mesaj').replaceChildren(...notes.map((note) => span('not', note)));
 }
 
+// G-1369: eski kaydı gösterilen şirket varsa tablo, yenileri indikçe sessizce yeniden okunur (yazı ve düğme değişmez).
+let peerTimer = null;
+
+function refreshPeers(attempt = 0) {
+  clearTimeout(peerTimer);
+  if (attempt >= REFRESH_WAITS.length) return;
+  const { symbol, financialPeriod: period } = state;
+  const extras = peers.extras.join();
+  const same = () => state.tab === 'finansallar' && peers.loaded && peers.symbol === symbol && symbol === state.symbol
+    && period === state.financialPeriod && extras === peers.extras.join();
+  peerTimer = setTimeout(async () => {
+    if (!same()) return;
+    const data = await fetchFinancialPeers(symbol, period, peers.extras).catch(() => null);
+    if (!same()) return;
+    if (data) renderPeers(data);
+    if (!data || data.rows?.some((row) => row.stale)) refreshPeers(attempt + 1);
+  }, REFRESH_WAITS[attempt] * 1000);
+}
+
 async function loadPeers() {
+  clearTimeout(peerTimer);
   const symbol = state.symbol;
   const period = state.financialPeriod;
   peers.symbol = symbol;
@@ -298,6 +321,7 @@ async function loadPeers() {
     const data = await fetchFinancialPeers(symbol, period, peers.extras);
     if (symbol !== state.symbol || period !== state.financialPeriod) return;
     renderPeers(data);
+    if (data.rows?.some((row) => row.stale)) refreshPeers();
   } catch (error) {
     if (symbol !== state.symbol || period !== state.financialPeriod) return;
     $('karsilastirma-mesaj').textContent = 'Karşılaştırma alınamadı: ' + error.message;
@@ -370,9 +394,7 @@ function updatePeriodButtons() {
 }
 
 
-// G-1369: eski kayıt gösterilirken yenisi arka planda iner; hazır olunca sayfa kendiliğinden değişir. Kaynak yanıt
-// vermiyorsa bu denemelerden sonra bırakılır (saniye, bir öncekinden sonra).
-const REFRESH_WAITS = [5, 10, 20, 40];
+// G-1369: eski kayıt gösterilirken yenisi arka planda iner; hazır olunca sayfa kendiliğinden değişir.
 let refreshTimer = null;
 
 function waitForFresh(attempt = 0) {
@@ -386,11 +408,14 @@ function waitForFresh(attempt = 0) {
     const data = await fetchFinancials(symbol, period, full).catch(() => null);
     if (!same()) return;
     if (!data || data.stale || data.available === false) waitForFresh(attempt + 1);
-    else showFinancials(data);
+    else showFinancials(data, true);
   }, REFRESH_WAITS[attempt] * 1000);
 }
 
-function showFinancials(data) {
+/** `refreshed`: kullanıcı okurken arka planda yenilendi; tablolar olduğu yerde kalır, karşılaştırma kendi yenilenir. */
+function showFinancials(data, refreshed = false) {
+  const tables = ['finansal-tablo', 'ayrinti-tablo'].map((id) => $(id).parentElement);
+  const places = tables.map((box) => box.scrollLeft);
   state.financialData = data;
   renderFinancialSummary(data);
   fillDividendYield(data);
@@ -400,9 +425,10 @@ function showFinancials(data) {
       : `Kaynak: ${data.source}`;
   showFinancialContent(true); // önce görünür olsun: grafik genişliği ve kaydırma ölçülür
   renderFinancialTable(data);
-  scrollTablesToNewest();
+  if (refreshed) tables.forEach((box, i) => { box.scrollLeft = places[i]; });
+  else scrollTablesToNewest();
   loadTrends();
-  resetPeers(data);
+  if (!refreshed) resetPeers(data);
 }
 
 export async function loadFinancials() {
