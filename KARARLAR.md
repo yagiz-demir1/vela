@@ -318,6 +318,7 @@ Yağız 23.12: testleri birleştir, gereksizleri sil, aynı işlemin sonucunu te
 - **Neden:** izni kişinin jetonuyla sormak, jetonu 30 gün bellekte (kapı her yenilendiğinde herkes çıkar) ya da çerezde (çalınan çerez hesabı da verir) tutmayı gerektirirdi. İşlevin bedeli: bir hesap kimliğini bilen, o hesabın site izni olup olmadığını öğrenebilir; kimlikler tahmin edilemez.
 - **Kutunun adresi** yalnız çerezdeki kimlikten kurulur (`kutu-<kimlik>`), eşleme tablosu yoktur. Kutuya izinli başlıklar gider; kutunun çerez ve önbellek başlıkları tarayıcıya geçmez, çünkü kutuda kişinin kodu çalışır ve bütün kutular tarayıcıda aynı adrestir.
 - **Eski sekme:** sayfa kutusunun işaretini her istekte yollar; uymayan istek 409 alır. İşaretsiz değiştirme isteği de geçmez.
+- **Dil (Yağız 24.12, varsayılan her yerde İngilizce):** giriş sayfaları İngilizce açılır, tarayıcının diline bakılmaz; Türkçe ve Almanca sayfadan seçilir.
 - **Bilinen sınır:** şifre değişikliği açık site oturumunu kapatmaz; hesap sunucusuna ulaşılamazsa son olumlu izin en çok 3 gün geçerli kalır.
 
 ## 2026-12-23 · Strateji kodunun süreci dosyaya, ağa ve işletim sistemine kapalı (G-1310)

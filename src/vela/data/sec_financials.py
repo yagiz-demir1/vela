@@ -111,8 +111,8 @@ COVER_DAYS = 120  # kapak sayfasındaki pay sayısı dönem sonundan en çok bu 
 
 BASIS = "sec_basvuru"
 # Kayıt kurma kuralı değişince artar: eski kuralla yazılmış SEC kayıtları yeniden indirilir (2: G-943, 3: G-946,
-# 4: G-947, 5: G-949, 6: G-1072, 7: G-1073, 8: G-1094, 9: G-1201). BIST etkilenmez.
-RECORDS_VERSION = 9
+# 4: G-947, 5: G-949, 6: G-1072, 7: G-1073, 8: G-1094, 9: G-1201, 10: G-1074). BIST etkilenmez.
+RECORDS_VERSION = 10
 
 SMALL_MINORITY = 0.01  # azınlık payı özkaynağın en çok bu kadarıysa toplam kâr ana ortaklığın kârı sayılır (G-949)
 
@@ -226,6 +226,14 @@ def _lease(groups: list[list[str]], end: date, known: date, parts: dict[str, dic
     return best[1] if best else 0.0
 
 
+def _known_day(items: list[Item]) -> date:
+    return max(day for _, day in items)
+
+
+def _amount(items: list[Item]) -> float:
+    return sum(value for value, _ in items)
+
+
 def _debt(end: date, parts: dict[str, dict[date, Item]]) -> tuple[Item | None, Item | None, date | None]:
     """(borç, içindeki faaliyet kiralaması, eksikse o gün). Borç: uzun vadeli borç (ilk verilen etiket grubu; aynı günse
     sıradaki ilk) + o gün bilinen kısa vadeli borçlanma ve kiralama yükümlülükleri. Uzun vadeli borç bulunamazsa boş:
@@ -243,7 +251,11 @@ def _debt(end: date, parts: dict[str, dict[date, Item]]) -> tuple[Item | None, I
         return [main, *(item for item in rest if item[1] <= main[1])]  # sonradan verilen parça borcu geciktirmez
 
     groups = [items for items in map(long_debt, LONG_DEBT_GROUPS) if items]
-    items, short = min(groups, key=lambda group: max(day for _, day in group), default=[]), found(SHORT_DEBT_TAGS)
+    items, short = min(groups, key=_known_day, default=[]), found(SHORT_DEBT_TAGS)
+    # Aynı raporda çok daha büyük bir uzun vadeli borç varsa seçilen, borcun küçük bir parçasıdır (G-1074: Marriott)
+    largest = max((g for g in groups if _known_day(g) == _known_day(items)), key=_amount, default=[])
+    if _amount(largest) > 2 * _amount(items):
+        items = largest
     if not items:
         rest = [item for item in short + found([tag for group in LONG_DEBT_GROUPS for tag in group[1:]]) if item[0]]
         if not rest:  # hiç parça yok ya da hepsi 0

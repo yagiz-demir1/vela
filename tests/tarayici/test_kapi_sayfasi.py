@@ -83,7 +83,9 @@ def sign_in(page, url, email):
 def test_login_use_and_logout(site):
     page = site.page
     page.goto(site.url)
-    assert page.url.endswith("/kapi/giris") and page.title() == "Giriş yap"
+    assert page.url.endswith("/kapi/giris") and page.title() == "Sign in"  # tarayıcı Türkçe, sayfa yine İngilizce
+    page.click("text=Türkçe")
+    page.wait_for_selector("h1:text('Giriş yap')")
     sign_in(page, site.url, "ayse@example.com")
     site.open()
     with page.expect_response(lambda answer: "/api/arayuz-ayarlari" in answer.url and answer.request.method == "PUT") as saved:

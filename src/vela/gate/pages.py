@@ -1,6 +1,7 @@
 """Kapının sayfaları: giriş, üye olma, onay bekleme, kutu hazırlanıyor. Betik yoktur; dış kaynak yüklenmez.
 
-Metinler Türkçedir; tarayıcının dili İngilizce ya da Almancaysa programın sözlüğüyle (`web/static/i18n`) çevrilir.
+Metinler kodda Türkçedir, programın sözlüğüyle (`web/static/i18n`) çevrilir. Sayfa İngilizce açılır; Türkçe ve Almanca sayfanın
+altındaki bağlantıyla seçilir, seçim çerezde kalır.
 """
 
 from __future__ import annotations
@@ -14,6 +15,8 @@ from pathlib import Path
 
 DICTIONARIES = Path(__file__).resolve().parents[1] / "web" / "static" / "i18n"
 LOGIN, SIGN_UP, LOGOUT = "/kapi/giris", "/kapi/uye-ol", "/kapi/cikis"
+LANGUAGES = {"en": "English", "tr": "Türkçe", "de": "Deutsch"}
+DEFAULT_LANGUAGE = "en"
 PREPARING_REFRESH, FULL_REFRESH = 10, 60  # saniye
 STYLE = """
 :root { color-scheme: dark; }
@@ -33,6 +36,9 @@ input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid 
 .kod { font: 600 26px/1.2 ui-monospace, Consolas, monospace; letter-spacing: 3px; color: #fff; }
 .alt { margin-top: 18px; font-size: 14px; color: #a2a2a8; }
 a { color: #fff; }
+nav { display: flex; gap: 16px; margin-top: 28px; font-size: 13px; }
+nav a { padding: 4px 0; color: #a2a2a8; text-decoration: none; }
+nav a[aria-current] { color: #fff; text-decoration: underline; text-underline-offset: 4px; }
 """
 _STYLE_HASH = base64.b64encode(hashlib.sha256(STYLE.encode()).digest()).decode()
 HEADERS = {
@@ -51,18 +57,11 @@ def _dictionary(language: str) -> dict[str, str]:
     return json.loads((DICTIONARIES / f"{language}.json").read_text(encoding="utf-8"))["exact"]
 
 
-def language_of(accept: str) -> str:
-    """Tarayıcının dil listesindeki ilk bilinen dil; hiçbiri yoksa İngilizce (programdaki kural, `kalici.js`)."""
-    for part in accept.split(","):
-        code = part.split(";")[0].strip()[:2].lower()
-        if code in ("tr", "en", "de"):
-            return code
-    return "en" if accept.strip() else "tr"
-
-
 class Texts:
-    def __init__(self, accept: str):
-        self.language = language_of(accept)
+    """Sayfanın dili: kişinin seçtiği dil, seçmediyse İngilizce (tarayıcının diline bakılmaz)."""
+
+    def __init__(self, language: str = ""):
+        self.language = language if language in LANGUAGES else DEFAULT_LANGUAGE
 
     def __call__(self, text: str) -> str:
         return escape(_dictionary(self.language).get(text, text))
@@ -85,17 +84,23 @@ def _error(t: Texts, text: str) -> str:
     return f'<p class="hata" role="alert">{t(text)}</p>' if text else ""
 
 
+def _languages(t: Texts, path: str) -> str:
+    links = "".join(f'<a href="{path}?dil={code}" lang="{code}" hreflang="{code}"{" aria-current=true" if code == t.language else ""}>'
+                    f"{name}</a>" for code, name in LANGUAGES.items())
+    return f'<nav aria-label="{t("Dil")}" translate="no">{links}</nav>'
+
+
 def login(t: Texts, error: str = "", email: str = "") -> str:
     return _page(t, "Giriş yap", f"""{_error(t, error)}<form method="post" action="{LOGIN}">
 {_field(t, "E-posta", "eposta", "email", "username", email)}{_field(t, "Şifre", "sifre", "password", "current-password")}
-<button>{t("Giriş yap")}</button></form><p class="alt">{t("Hesabın yok mu?")} <a href="{SIGN_UP}">{t("Üye ol")}</a></p>""")
+<button>{t("Giriş yap")}</button></form><p class="alt">{t("Hesabın yok mu?")} <a href="{SIGN_UP}">{t("Üye ol")}</a></p>{_languages(t, LOGIN)}""")
 
 
 def sign_up(t: Texts, error: str = "", email: str = "") -> str:
     return _page(t, "Hesap aç", f"""{_error(t, error)}<form method="post" action="{SIGN_UP}">
 {_field(t, "E-posta", "eposta", "email", "username", email)}{_field(t, "Şifre", "sifre", "password", "new-password")}
 {_field(t, "Şifre (yeniden)", "sifre2", "password", "new-password")}
-<button>{t("Hesap aç")}</button></form><p class="alt">{t("Hesabın var mı?")} <a href="{LOGIN}">{t("Giriş yap")}</a></p>""")
+<button>{t("Hesap aç")}</button></form><p class="alt">{t("Hesabın var mı?")} <a href="{LOGIN}">{t("Giriş yap")}</a></p>{_languages(t, SIGN_UP)}""")
 
 
 def waiting(t: Texts, code: str) -> str:

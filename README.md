@@ -6,7 +6,7 @@ Velmast was called Adiutorius until 24 December 2026, Vela until 12 December 202
 
 ## What it is for
 
-Velmast is a Windows program that measures whether an investment idea **really worked on past data**. It gives no buy or sell advice and sends no orders. It shows whether a strategy rests on a real effect or on luck, using probabilities. The user interface is available in Turkish, English and German. Prices come from Yahoo Finance (delayed, personal use) and from official sources.
+Velmast is a Windows program that measures whether an investment idea **really worked on past data**. It gives no buy or sell advice and sends no orders. It shows whether a strategy rests on a real effect or on luck, using probabilities. The user interface is available in Turkish, English and German. Prices come from Yahoo Finance (delayed, personal use) and from official sources. The screenshots below use sample data.
 
 ### 1. Chart, indicators and strategy tests
 
