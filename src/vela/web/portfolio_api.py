@@ -24,6 +24,7 @@ from pydantic import BaseModel, Field, model_validator
 import vela.ui.watchlists as watchlists
 from vela.engine.multi_strategy import (HIGH_CORRELATION, combine_weights, normalize_allocation, return_correlation,
                                         similar_pairs, sleeve_weights)
+from vela.engine.mixed_cash import earned, with_slots
 from vela.engine.portfolio import align_closes, equal_weight, run_portfolio
 from vela.data.history import DEFAULT_START_NOTE
 from vela.indicators.coverage import flat_notes, late_notes
@@ -212,47 +213,55 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
         cash_returns, risk_free, cash_notes, cash_frames = period_cash(measured_frames, closes.index, body.assumptions,
                                                                        read_daily)
         notes += cash_notes
-        sharpe_base = risk_free if risk_free is not None else cash_returns
         futures = short_interest_symbols(closes.columns)
         for positions in sleeve_positions:
             notes += [text for text in short_interest_notes(positions, body.assumptions) if text not in notes]
 
-        def run(weights: pd.DataFrame) -> pd.DataFrame:
-            return run_portfolio(closes, weights, cost_bps=costs, cash_returns=cash_returns, short_interest=futures)
+        base = risk_free if risk_free is not None else cash_returns
+
+        def run(weights: pd.DataFrame, slots: pd.DataFrame) -> pd.DataFrame:
+            return run_portfolio(closes, weights, cost_bps=costs, cash_returns=with_slots(cash_returns, slots),
+                                 short_interest=futures)
 
         # 5) Her kol tek başına (bütün sermaye) ve hesap (paylarla birlikte).
-        weights, benchmarks, sleeves_out, returns = {}, {}, [], {}
+        weights, slots, benchmarks, sleeves_out, returns = {}, {}, {}, [], {}
         for index, positions in enumerate(sleeve_positions):
             clipped = {symbol: series.loc[start:end] for symbol, series in positions.items()}
             own = [symbol for symbol in closes.columns if symbol in positions]
             # G-1032: pay da al-tut da kolun o günkü üyelerine dağıtılır
             member = targets[index]["member"]
-            weights[index] = sleeve_weights(members_only(closes[own], member, clipped).reindex(columns=closes.columns), clipped)
+            counted = members_only(closes[own], member, clipped)
+            weights[index] = sleeve_weights(counted.reindex(columns=closes.columns), clipped)
+            slots[index] = equal_weight(counted).reindex(columns=closes.columns, fill_value=0.0)  # boştaki para (G-1390)
             benchmarks[index] = equal_weight(members_only(closes[own], member).reindex(columns=closes.columns))
-            alone = run_portfolio(closes[own], weights[index][own], cost_bps=costs, cash_returns=cash_returns,
+            own_cash = with_slots(cash_returns, slots[index])
+            alone = run_portfolio(closes[own], weights[index][own], cost_bps=costs, cash_returns=own_cash,
                                   short_interest=futures)
-            bench = run(benchmarks[index])
-            returns[index] = alone["returns"] - (cash_returns if cash_returns is not None else 0.0)
+            bench = run(benchmarks[index], benchmarks[index])
+            sleeve_base = earned(with_slots(base, benchmarks[index]))
+            returns[index] = alone["returns"] - (earned(own_cash) if cash_returns is not None else 0.0)
             sleeves_out.append({
                 "name": names[index],
                 "target": body.sleeves[index].target,
                 "weight": allocation[index],
                 "symbols": len(positions),
-                "metrics": {**summary_metrics(alone["equity"], sharpe_base),
+                "metrics": {**summary_metrics(alone["equity"], sleeve_base),
                             "trades": int(sum(trade_count(series) for series in clipped.values()))},
-                "benchmark": summary_metrics(bench["equity"], sharpe_base),
+                "benchmark": summary_metrics(bench["equity"], sleeve_base),
                 "curve": weekly_points(alone["equity"]),
             })
 
         combined = combine_weights(weights, allocation)
+        shared, held = combine_weights(slots, allocation), combine_weights(benchmarks, allocation)
+        sharpe_base = earned(with_slots(base, held))
         halted, without = None, None
         if body.risk.active and body.risk.max_drawdown_pct is not None:
-            plain = run(combined)["equity"]
+            plain = run(combined, shared)["equity"]
             without = {key: value for key, value in summary_metrics(plain, sharpe_base).items()
                        if key in ("total_return", "sharpe", "max_drawdown")}
-            combined, _, halted = limit_drawdown(combined, lambda w: run(w)["equity"], body.risk)
-        account = run(combined)
-        account_bench = run(combine_weights(benchmarks, allocation))
+            combined, _, halted = limit_drawdown(combined, lambda w: run(w, shared)["equity"], body.risk)
+        account = run(combined, shared)
+        account_bench = run(held, held)
         portfolio = {**summary_metrics(account["equity"], sharpe_base),
                      "trades": sum(sleeve["metrics"]["trades"] for sleeve in sleeves_out)}
         benchmark = summary_metrics(account_bench["equity"], sharpe_base)

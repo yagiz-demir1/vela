@@ -21,7 +21,8 @@ from pydantic import BaseModel, Field
 from vela.data.symbols import display_name
 from vela.engine.backtest import run_backtest, run_buy_and_hold
 from vela.metrics import equity_metrics, finite_or_none, trade_count
-from vela.engine.portfolio import align_closes, run_portfolio
+from vela.engine.mixed_cash import with_slots
+from vela.engine.portfolio import align_closes, equal_weight, run_portfolio
 from vela.data.history import DEFAULT_START_NOTE
 from vela.indicators.coverage import flat_notes, late_notes
 from vela.research.evaluate import Member, evaluate_candidate, members_only, portfolio_weights
@@ -231,8 +232,10 @@ def portfolio_summary(body: StrategyBatch, done: _Measured, positions: dict[str,
         # Azami düşüş sınırı portföyün sermayesine bakar: aşıldığı günden sonra bütün semboller nakitte.
         closes = align_closes(done.frames)
 
+        idle_cash = with_slots(cash_returns, equal_weight(members_only(closes, member, portfolio_positions)))
+
         def portfolio_equity(weights: pd.DataFrame) -> pd.Series:
-            return run_portfolio(closes, weights, cost_bps=costs, cash_returns=cash_returns, short_interest=futures)["equity"]
+            return run_portfolio(closes, weights, cost_bps=costs, cash_returns=idle_cash, short_interest=futures)["equity"]
 
         weights = portfolio_weights(members_only(closes, member, portfolio_positions), portfolio_positions)
         _, _, halted = limit_drawdown(weights, portfolio_equity, body.risk)

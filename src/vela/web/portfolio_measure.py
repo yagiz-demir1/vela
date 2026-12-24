@@ -3,7 +3,7 @@
 Portföy motoru (`run_portfolio`) kapanış fiyatıyla çalışır; bu yüzden:
 - "ertesi gün açılışı" seçiliyse pozisyonlar bir gün geciktirilir (işlem ertesi günün kapanışında sayılır);
 - ödünç maliyeti portföy özetine girmez;
-- boştaki nakit, sembollerin çoğunluğunun para biriminin faizini kazanır (evrenler genelde tek para birimlidir).
+- boştaki nakit para biriminin faizini kazanır; para birimleri karışıksa her sembolün payı kendi parasınınkini (G-1390).
 """
 
 from collections import Counter
@@ -15,7 +15,9 @@ import pandas as pd
 from vela.data.cash import cash_series
 from vela.data.symbols import earns_short_interest
 from vela.engine.layers import Leg
+from vela.engine.mixed_cash import MixedCash, earned
 from vela.engine.portfolio import align_closes
+from vela.engine.sessions import spread_cash
 from vela.metrics import equity_metrics, finite_or_none
 from vela.research.evaluate import NO_INTEREST_NOTE, Member, evaluate_candidate
 from vela.research.layered import Account, LayeredBook
@@ -49,22 +51,27 @@ MIXED_NOTE = ("Portföy özeti: semboller farklı para birimlerinde ve her biri 
 
 def portfolio_currencies(measured_frames: dict[str, pd.DataFrame], assumptions: Assumptions) -> tuple[str, str, str]:
     """(çoğunluk para birimi, ölçüm para birimi, çoğunluk para biriminden örnek sembol)."""
-    majority = Counter(symbol_currency(symbol) for symbol in measured_frames).most_common(1)[0][0]
+    counts = Counter(symbol_currency(symbol) for symbol in measured_frames)
+    majority = min(counts, key=lambda currency: (-counts[currency], currency))  # eşitlikte sıra sonucu değiştirmesin
     sample = next(symbol for symbol in measured_frames if symbol_currency(symbol) == majority)
     return majority, measure_currency(sample, assumptions), sample
 
 
 def portfolio_cash(measured_frames: dict[str, pd.DataFrame], assumptions: Assumptions,
-                   read_daily: Callable[[str], pd.DataFrame], history: bool = True) -> tuple[pd.Series | None, pd.Series | None, list[str]]:
+                   read_daily: Callable[[str], pd.DataFrame], history: bool = True):
     """Portföyde boştaki nakdin getirisi ve Sharpe'ın ölçüleceği risksiz getiri: (cash_returns, risk_free, notlar).
 
     `cash="none"` ise ikisi de None. Seriler hizalanmış kapanışların (`align_closes`) tarihlerindedir.
-    `history`: `cash_series`'teki gibi.
+    `history`: `cash_series`'teki gibi; kapalıyken (G-1031'den önceki adaylar) karışık listede de çoğunluğun faizi, o
+    günkü hesap gibi. Para birimleri karışıksa seri yerine `MixedCash` döner (paylar `with_slots` ile verilir); risksiz
+    getiri tek ölçüm parasında tek seridir.
     """
     mixed = len({symbol_currency(symbol) for symbol in measured_frames}) > 1
     if assumptions.cash != "rate":
         # G-1092: faiz kapalıyken de söylenir; yerel para ölçümünde özet dolar ve lira getirisini uyarısız ortalıyordu.
         return None, None, [MIXED_NOTE] if mixed and assumptions.currency == "local" else []
+    if mixed and history:
+        return _mixed_cash(measured_frames, assumptions, read_daily)
     notes: list[str] = []
     aligned = align_closes(measured_frames).index
     majority, currency, sample = portfolio_currencies(measured_frames, assumptions)
@@ -81,6 +88,38 @@ def portfolio_cash(measured_frames: dict[str, pd.DataFrame], assumptions: Assump
         if assumptions.currency == "local":
             notes.append(MIXED_NOTE)
     return cash_returns, risk_free, notes
+
+
+def _mixed_cash(measured_frames: dict[str, pd.DataFrame], assumptions: Assumptions,
+                read_daily: Callable[[str], pd.DataFrame]):
+    """Karışık para birimli portföyün nakdi (G-1390): her sembolün sütununda kendi parasının faizi, ölçüm parasında."""
+    notes: list[str] = []
+    aligned = align_closes(measured_frames).index
+    groups: dict[str, list[str]] = {}
+    for symbol in measured_frames:
+        groups.setdefault(symbol_currency(symbol), []).append(symbol)
+    idle, risk_free = {}, {}
+    try:
+        for local, symbols in sorted(groups.items()):
+            target = measure_currency(symbols[0], assumptions)
+            # Para biriminin ilk fiyatından önceki günlerde payı da yoktur; kuru o günlerde bulunmayabilir.
+            days = aligned[aligned >= min(measured_frames[symbol].index[0] for symbol in symbols)]
+            rate = measure_per_unit(symbols[0], days, target, read_daily) if target != local else None
+            cash = cash_series(days, local, target, usd_per_unit=rate)
+            notes += [note for note in cash["notes"] if note not in notes]
+            idle.update(dict.fromkeys(symbols, cash["idle"].reindex(aligned).fillna(0.0)))
+            risk_free.update(dict.fromkeys(symbols, cash["risk_free"].reindex(aligned).fillna(0.0)))
+    except ValueError as exc:
+        return None, None, [f"{NO_INTEREST_NOTE}: {exc}", *([MIXED_NOTE] if assumptions.currency == "local" else [])]
+    notes.append("Portföy özeti: semboller farklı para birimlerinde; her sembolün boştaki parası kendi para biriminin "
+                 f"faizini kazandı ({', '.join(sorted(groups))}).")
+    order = list(measured_frames)
+    if assumptions.currency == "local":
+        notes.append(MIXED_NOTE)
+        base = MixedCash(pd.DataFrame(risk_free)[order])
+    else:  # ölçüm parasının faizi; en erken başlayan para birimininki bütün günleri kapsar
+        base = risk_free[min(order, key=lambda symbol: measured_frames[symbol].index[0])]
+    return MixedCash(pd.DataFrame(idle)[order]), base, notes
 
 
 def short_interest_symbols(symbols) -> set[str]:
@@ -104,9 +143,7 @@ def period_cash(measured_frames: dict[str, pd.DataFrame], index: pd.DatetimeInde
     frames = {symbol: frame.loc[index[0]:index[-1]] for symbol, frame in measured_frames.items()}
     frames = {symbol: frame for symbol, frame in frames.items() if not frame.empty}
     cash_returns, risk_free, notes = portfolio_cash(frames, assumptions, read_daily)
-    if cash_returns is not None:
-        cash_returns = cash_returns.reindex(index).fillna(0.0)
-        risk_free = risk_free.reindex(index).fillna(0.0) if risk_free is not None else None
+    cash_returns, risk_free = spread_cash(cash_returns, index), spread_cash(risk_free, index)
     return cash_returns, risk_free, notes, frames
 
 
@@ -217,7 +254,7 @@ def evaluate_universe(frames: dict[str, pd.DataFrame], positions: dict[str, pd.S
     futures = short_interest_symbols(measured_frames)
     result = evaluate_candidate(measured_frames, portfolio_positions, cost_bps, cash_returns=cash_returns,
                                 risk_free=risk_free, steps=steps, member=member, short_interest=futures,
-                                book=None if legs is None else LayeredBook(accounts, cash_returns))
+                                book=None if legs is None else LayeredBook(accounts, earned(cash_returns)))
     if legs is not None:
         notes += layer_notes(accounts, result["layers"], assumptions)
     if steps is not None:

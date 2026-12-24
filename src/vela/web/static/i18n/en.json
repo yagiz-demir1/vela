@@ -4356,6 +4356,7 @@
     "Dönem bütün stratejilerin verisi olan {} tarihinde başladı.": "The period started on {1}, when all strategies have data.",
     "{} strateji çifti çok benzer (korelasyon ≥ {}): aynı günlerde birlikte kazanıp kaybediyorlar; birlikte tutmak riski azaltmaz.": "{1} strategy pairs are very similar (correlation ≥ {2}): they win and lose together on the same days; holding them together does not reduce risk.",
     "Portföy özeti nakit faizi olmadan hesaplandı: {}": "The portfolio summary was calculated without interest on cash: {1}",
+    "Portföy özeti: semboller farklı para birimlerinde; her sembolün boştaki parası kendi para biriminin faizini kazandı ({}).": "Portfolio summary: the symbols are in different currencies; each symbol's idle cash earned the interest rate of its own currency ({1}).",
     "Portföy özeti: semboller farklı para birimlerinde; nakit faizi {} üzerinden hesaplandı.": "Portfolio summary: the symbols are in different currencies; interest on cash was calculated in {1}.",
     "Hiçbir sembol ölçülemedi: {}": "No symbol could be measured: {1}",
     "{} ölçümü {} sembolde kurun başladığı günden başladı; önceki günler çevrilemez.": "{1} reporting started on the first day of the exchange rate for {2} symbols; earlier days cannot be converted.",
