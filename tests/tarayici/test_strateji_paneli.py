@@ -652,3 +652,35 @@ def test_buy_and_hold_annual_values_are_filled(app):
         "#strateji-metrikler tr", "rows => rows.map(r => [...r.children].map(c => c.textContent.trim()))")}
     for name in ("Yıllık getiri", "Yıllık oynaklık"):
         assert "%" in rows[name][1], rows[name]
+
+
+HOURLY_CODE = '''@strateji(ad="Saatlik ortalama")
+def k(f, g, p):
+    ust = f.close > g.sma(20)
+    return ust, ~ust
+'''
+
+
+def test_hourly_test_runs_for_crypto_and_explains_itself_elsewhere(app):
+    """G-1472: Test ayarlarında mum boyu; kriptoda saatli işlem listesi, hissede nedeni yazan ret."""
+    app.open("#BTCUSDT/1d")
+    app.page.fill("#strateji-kodu", HOURLY_CODE)
+    app.reveal("#strateji-mum")
+    app.page.select_option("#strateji-mum", "1h")
+    assert "saatlik" in app.page.inner_text("#test-ayar-ozet")
+    run_test(app)
+    header = app.page.inner_text("#strateji-ozet .baslik")
+    assert "BTCUSDT" in header and "sonraki saatin açılışı" in header and header.endswith("· saatlik"), header
+    app.strategy_tab("sonuc")
+    head = app.page.inner_text("#islem-tablosu thead")
+    assert "Süre (saat)" in head and "Gün" not in head
+    assert ":00" in app.page.inner_text("#islem-tablosu tbody tr:first-child")
+    assert app.problems == []
+
+    app.open("#THYAO.IS/1d")
+    app.page.fill("#strateji-kodu", HOURLY_CODE)
+    app.reveal("#strateji-mum")
+    app.page.select_option("#strateji-mum", "1h")
+    run_test(app)
+    assert "sadece kripto" in app.page.inner_text("#strateji-durum")
+    assert only_strategy_request_failed(app.problems), app.problems

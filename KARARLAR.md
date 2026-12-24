@@ -421,3 +421,12 @@ Yağız grafik ekranından kaldırılmasını istedi; aynı işi yapan başka ek
 - **Para birimi:** fiyat USDT, listede USD yazar.
 - **Açılış fiyatı:** kapanmayan piyasada açılışın dünkü kapanışla aynı olması gerçektir. Kopya süzgeci kriptoda bunu saymaz; yoksa günlerin %35–61'inin açılışı atılıyordu.
 - **Maliyet:** 12 baz puan (Binance'in indirimsiz %0,1 komisyonu + 2 kayma). Açığa satışta fonlama ve ödünç gideri ölçülmez, genel ödünç varsayımı geçer.
+
+## 2026-12-24 · Saatlik test: motor saatlik, ölçü günlük (G-1472)
+
+- **Ölçü:** motor saatlik adımla çalışır, yıllık getiri, Sharpe ve düşüş gün sonu (UTC) sermayesinden hesaplanır. Neden: saatlik getiriden yıllıklandırma ayrı bir katsayı isterdi ve günlük testle karşılaştırılamazdı. Bedeli: gün içindeki en derin nokta "en büyük düşüş"te görünmez.
+- **İşlem zamanı seçilemez:** hep sonraki saatin açılışı. Aynı kapanıştan işlem saatlikte günlüktekinden çok daha sık iyimserlik üretir.
+- **İlk gün:** sermaye ilk günün sonunda 1'dir, ilk karar o günün son saatinde. Böylece günlük testle ve al-tut ile aynı günden başlar.
+- **Günlük değerli göstergeler (faiz, makro, endeks, sektör) reddedilir:** günün değeri günün ilk saatinde bilinmez, geleceğe bakma denetimi de bunu göremez.
+- **Saklanan dönem kapalı:** 29.11.2024 sonrası saatlikte hiç açılmaz, final başlangıcı ileri alınamaz.
+- **Doğrulama:** günde bir karar veren strateji sahte veride (uzun, kısa, faizli, ödünçlü) ve gerçek BTC ile XRP verisinde günlük motorla aynı sermaye eğrisini verdi.
