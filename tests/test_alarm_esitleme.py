@@ -21,6 +21,7 @@ RULE = {"symbol": "MSFT", "kind": "kosul", "formula": "rsi(close, 14) < 30", "re
 CODE = {"symbol": "NVDA", "kind": "strateji", "strategy": "kirilim", "strategy_name": "Kırılım"}
 LONG_AGO = datetime(2020, 1, 2)
 YESTERDAY = (date.today() - timedelta(days=1)).isoformat()
+TODAY = date.today().isoformat()
 
 
 @pytest.fixture
@@ -85,7 +86,7 @@ def test_turning_off_and_deleting_travel_and_keep_local_details(pair):
     one, two = pair
     with two.active():
         numbers = {alarm["symbol"]: alarm["id"] for alarm in alarms.list_alarms()}
-        alarms.record_check(numbers["AAPL"], "2026-12-22", ["2026-12-22"])
+        alarms.record_check(numbers["AAPL"], TODAY, [TODAY])  # sabit gün yazılırsa test ertesi gün düşer
     with one.active():  # internet yokken yapılmış gibi: sonraki turda gider
         alarms.set_active(by_symbol("AAPL")["id"], False)
         alarms.delete_alarm(by_symbol("MSFT")["id"])
@@ -95,7 +96,7 @@ def test_turning_off_and_deleting_travel_and_keep_local_details(pair):
         assert {alarm["symbol"]: alarm["id"] for alarm in alarms.list_alarms()} == \
             {"AAPL": numbers["AAPL"], "NVDA": numbers["NVDA"]}
         alarm = by_symbol("AAPL")
-        assert alarm["active"] is False and alarm["last_checked"] == "2026-12-22" and len(alarms.list_events()) == 1
+        assert alarm["active"] is False and alarm["last_checked"] == TODAY and len(alarms.list_events()) == 1
 
 
 def test_one_time_alarm_that_rang_is_closed_everywhere(pair):
