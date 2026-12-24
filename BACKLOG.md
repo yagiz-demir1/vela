@@ -218,6 +218,14 @@ Gemini'ye verilecek işler bu başlığın altına `GOREV_SABLONU.md` biçiminde
 
 **Kapsam dışı:** NASDAQ-100, FTSE 100 ve Nikkei 225'in geçmiş üyeleri; bugünün genişliğini gün içinde hesaplamak; VWAP'ı bilanço gününden kendiliğinden başlatmak (BIST'te gerçek açıklanma günü elimizde yok).
 
+## [x] G-1495…G-1499 · Kullanım denemesindeki kalan küçük bulgular (Yağız 24.12)
+
+**Hedef:** İlişki istatistiği kaydında neden, hedef ve satırın kendi ailesi yazar, "yeniden kuruluyor" yazısı bitince kalkar (G-1495); grafikte gösterge yazıları okunur, büyük değerler kısa, boş bölmenin nedeni yazılı, kendi listemin sütunları hizalı (G-1496); BIST PD/DD kartı son bilançodan, boş dönem sütunu yok (G-1497); sıralanmayan hissenin nedeni yazılı, parametre önerisi koddaki değeri dener, işlemsiz kayıt Sharpe sıralamasında sonda, aynı alarm iki kez kurulmaz (G-1498); takvim sırası, tarih ve eksi yüzde yazımı, tablo hizaları ve çeviriler (G-1499).
+
+**Bitme şartı (test):** `tests/tarayici/test_kullanim_bulgulari.py`, `tests/tarayici/test_nedensellik.py`, `tests/test_fundamentals.py`, `tests/test_alarms_api.py`, `tests/js/{calendar,format,history-lists,param-range}.test.mjs`.
+
+**Kapsam dışı:** Çizimde Ctrl+Z (yeni özellik), DOHOL başlığındaki soru işareti (kaynak metni), tarih kutusunun biçimi (tarayıcının dili), ısı haritasının BIST günü (ayrı veri kaynağı).
+
 ## [x] G-1510, G-1511, G-1512 · Yeni ülke ve sektör endeksleri (Yağız 24.12)
 
 **Amaç:** TecDAX, SDAX, CAC 40, SMI, SOX ve 14 endeks daha listede, grafikte ve testlerde; paraları dolara, TL'ye ve euroya çevrilir, boştaki para o ülkenin politika faizini kazanır. Eksik olan (Tayvan faizi, bozuk kur yılları) sonuçta yazar.

@@ -43,7 +43,7 @@ def test_price_alarm_is_saved_listed_and_triggers_once_per_crossing(client):
     response = add(client, kind="fiyat", op="ustune", level=110, note="kırılım", created="2026-11-01")
     assert response.status_code == 200, response.text
     alarm = response.json()
-    assert alarm["symbol"] == "AAPL" and alarm["active"] and alarm["text"] == "AAPL kapanışı 110 üstüne çıktı"
+    assert alarm["symbol"] == "AAPL" and alarm["active"] and alarm["text"] == "AAPL kapanışı 110 üstüne çıkınca"  # G-1498: henüz çalmadı
     assert [a["id"] for a in client.get("/api/alarms").json()["alarms"]] == [alarm["id"]]
 
     checked = client.post("/api/alarms/check", headers=OWN).json()
@@ -103,3 +103,17 @@ def test_symbol_whose_data_fails_is_reported_and_others_continue(tmp_path):
     add(client, kind="fiyat", op="ustune", level=110, created="2026-11-01")
     checked = client.post("/api/alarms/check", headers=OWN).json()
     assert checked["new_events"] == 1 and list(checked["errors"]) == ["MSFT"]
+
+
+def test_same_open_alarm_is_refused(client):
+    """G-1498: aynı kural iki kez kurulmaz; başka seviye, başka sembol ya da kapatılmış alarm engel değildir."""
+    first = add(client, kind="fiyat", op="ustune", level=110)
+    assert first.status_code == 200
+    again = add(client, kind="fiyat", op="ustune", level=110.0, note="başka not")
+    assert again.status_code == 409 and "zaten kurulu" in again.json()["detail"]
+    assert add(client, kind="fiyat", op="altina", level=110).status_code == 200
+    condition = add(client, kind="kosul", formula="close > 115")
+    assert condition.json()["text"] == "AAPL: close > 115 doğru olunca"
+    assert add(client, kind="kosul", formula="close > 115").status_code == 409
+    client.post(f"/api/alarms/{first.json()['id']}/active", json={"active": False}, headers=OWN)
+    assert add(client, kind="fiyat", op="ustune", level=110).status_code == 200

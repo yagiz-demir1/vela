@@ -86,8 +86,8 @@ def test_check_shows_events_and_badge(app):
         "(n) => [...document.querySelectorAll('#alarm-olaylari tbody tr')].filter((r) => r.children.length === 3).length === n",
         arg=len(expected))
     event = app.page.locator(EVENTS).nth(0).inner_text()
-    assert "AAPL" in event and expected[-1] in event  # en yeni üstte
-    assert "2026-11-27" in app.page.locator(ROWS).nth(0).inner_text()  # son kontrol günü
+    assert "AAPL" in event and ".".join(reversed(expected[-1].split("-"))) in event  # en yeni üstte
+    assert "27.11.2026" in app.page.locator(ROWS).nth(0).inner_text()  # son kontrol günü
     # Sayfa açıkken olaylar görüldü sayılır: rozet gizli.
     app.page.wait_for_function("() => document.getElementById('alarm-sayisi').hidden")
 

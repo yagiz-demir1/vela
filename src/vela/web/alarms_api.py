@@ -51,7 +51,7 @@ def now() -> datetime:
 
 
 def _with_text(alarm: dict) -> dict:
-    return {**alarm, "text": alarms.describe(alarm)}
+    return {**alarm, "text": alarms.rule_text(alarm)}
 
 
 def _finished(prices: pd.DataFrame) -> pd.DataFrame:
@@ -98,6 +98,8 @@ def register_alarm_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             return None if market_close.is_final(body.symbol, day, now()) else (day - timedelta(days=1)).isoformat()
 
         try:
+            if alarms.has_same(spec):
+                raise HTTPException(409, "Aynı alarm zaten kurulu ve açık.")
             alarm = alarms.add_alarm(spec, now=created, watch_after=None if created else watch_after)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None

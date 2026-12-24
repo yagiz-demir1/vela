@@ -17,7 +17,7 @@ const VALUES = {
   getiri: (item) => item.metrics.total_return,
   reel: (item) => item.metrics.real_total_return,
   altut: (item) => item.benchmark.total_return,
-  sharpe: (item) => item.metrics.sharpe,
+  sharpe: (item) => (item.metrics.trades === 0 ? null : item.metrics.sharpe), // işlemi kapanmamış kayıt sıralamada sonda (G-1498)
   'altut-sharpe': (item) => item.benchmark.sharpe,
   islem: (item) => item.metrics.trades,
 };

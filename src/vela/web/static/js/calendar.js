@@ -5,18 +5,17 @@
 import { fetchCalendar } from './api.js';
 import { $, element, setBoxStatus, messageRow } from './dom.js';
 import { bindPageButton, showPage } from './pages.js';
-import { formatMoment } from './clock.js';
+import { dayStart, formatMoment } from './clock.js';
 import { locale, t } from './i18n.js';
 import { withPercent } from './format.js';
 
-const MONTHS = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
 const FLAGS = { TR: 'TR', US: 'ABD', EA: 'EUR', GB: 'GBR', JP: 'JPN' };
 const PAST_LIMIT = 80;
 const state = { data: null, country: 'hepsi', category: 'hepsi', showAllPast: false };
 
-/** Olayın anı (Date). Saat yoksa o günün sonu (gün bitmeden "geçmiş" sayılmasın). */
+/** Olayın anı (Date). Saat yoksa ekrandaki o günün sonu: gün bitmeden "geçmiş" sayılmaz, sıra görünen güne uyar (G-1499). */
 export function eventMoment(row) {
-  return new Date(row.time_utc ? `${row.date}T${row.time_utc}:00Z` : `${row.date}T23:59:59Z`);
+  return row.time_utc ? new Date(`${row.date}T${row.time_utc}:00Z`) : new Date(Date.parse(dayStart(row.date, 1)) - 1000);
 }
 
 /** Satırları yaklaşan (eskiden yeniye) ve geçmiş (yeniden eskiye) olarak ayırır. */
@@ -36,11 +35,10 @@ export function filterRows(rows, country = 'hepsi', category = 'hepsi') {
     && (category === 'hepsi' || row.category === category));
 }
 
-/** "2026-11" → "Kas 2026"; boş → "". */
+/** "2026-11" → "Kas 2026" (seçili dilin kısa ay adı); boş → "". */
 export function periodText(period) {
   if (!period) return '';
-  const [year, month] = period.split('-');
-  return `${MONTHS[Number(month) - 1]} ${year}`;
+  return new Intl.DateTimeFormat(locale(), { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${period}-01T00:00:00Z`));
 }
 
 /** Değer metni: "3.875" + "%" → "%3,875"; "-6" + "bin kişi" → "-6 bin"; boş → "". */
@@ -103,9 +101,11 @@ function eventRow(row, { past, next }) {
   const clockCell = element('td', 'saat', clock);
   dayCell.translate = false;
   clockCell.translate = false;
+  const periodCell = element('td', 'donem', periodText(row.period));
+  periodCell.translate = false;
   tr.append(
     dayCell, clockCell, country, title,
-    element('td', 'donem', periodText(row.period)), actual,
+    periodCell, actual,
     element('td', 'deger', valueText(row.previous, row.unit)),
     element('td', 'deger soluk-not', valueText(row.forecast, row.unit) || '–'),
   );

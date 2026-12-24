@@ -1,6 +1,7 @@
 // Ayarlar (10.12): üst çubuğun sağındaki dişli düğmesi bu pencereyi açar.
 // Çıkış: sadece masaüstü uygulamasında (Vela.exe penceresi, pywebview) görünür; tarayıcıda program kapatılamaz.
 import { $ } from './dom.js';
+import { isoDay } from './format.js';
 import {
   checkForUpdate, clearErrorLog, createBackup, deleteGeminiKey, fetchBackups, fetchDataRefresh, fetchErrorLog, fetchErrorText, fetchGeminiKey, fetchSearchBudget, fetchVersion, saveSearchLimit,
   openBackupFolder, openErrorFolder, restoreBackup, saveGeminiKey, saveProblemReport, startDataRefresh, uploadBackup,
@@ -78,7 +79,7 @@ function packText(info) {
   if (!info.tarih && info.anahtar_yeri === 'site') return 'Veri paketi sunucuda okunamıyor; veriler canlı kaynaklardan geliyor. Programı yöneten kişiye haber ver.';
   if (!info.tarih) return info.anahtar ? `Veri paketi henüz inmedi${info.hata ? `: ${info.hata}` : ''}` : 'Veri paketi kapalı: giriş yapılmadı';
   const size = (info.bayt / 1e6).toFixed(0);
-  const text = `Veri paketi: ${info.tarih} · ${info.sembol} sembol · ${size} MB`;
+  const text = `Veri paketi: ${isoDay(info.tarih)} · ${info.sembol} sembol · ${size} MB`;
   return info.hata ? `${text} · ${info.hata}` : text;
 }
 

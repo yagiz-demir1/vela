@@ -181,7 +181,7 @@ function archiveRow(row) {
   link.setAttribute('translate', 'no'); // haber başlığı veridir, çevrilmez
   const title = element('td', 'olay');
   title.append(link);
-  const source = element('td', 'soluk-not', row.source);
+  const source = element('td', 'soluk-not', t(row.source));
   source.setAttribute('translate', 'no'); // kaynak adı veridir
   const orgs = element('td', 'kurulus', row.orgs ? String(row.orgs) : '');
   tr.append(element('td', 'gun', newsTime(row.time)), element('td', '', row.type_title),
@@ -196,7 +196,7 @@ function fillFilters(data) {
   const named = (items) => items.map((item) => new Option(`${t(item.title)} (${item.n})`, item.code));
   setOptions('haber-arsivi-tur', named(data.types));
   setOptions('haber-arsivi-bolge', named(data.regions));
-  setOptions('haber-arsivi-kaynak', data.sources.map((source) => new Option(source, source)));
+  setOptions('haber-arsivi-kaynak', data.sources.map((source) => new Option(t(source), source)));
 }
 
 // Listeyi yeniler ("Hepsi" kalır); seçim yeni listede de varsa korunur.

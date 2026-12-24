@@ -170,7 +170,7 @@ a:hover { color: var(--parlak); }
 .asagi { color: var(--asagi); }
 
 .gosterge-listesi { margin-top: 4px; display: flex; flex-direction: column; gap: 2px; }
-.gosterge-satiri { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ikincil); }
+.gosterge-satiri { display: flex; align-items: center; gap: 8px; width: fit-content; padding: 0 4px; margin-left: -4px; border-radius: 3px; font-size: 12px; color: var(--ikincil); background: color-mix(in srgb, var(--zemin) 78%, transparent); } /* G-1496: mumların üstünde okunur */
 .gosterge-satiri .degerler { color: var(--yazi); font-weight: 500; }
 .gosterge-kaldir { background: transparent; border: 0; color: var(--soluk); cursor: pointer; padding: 0 4px; font-size: 14px; pointer-events: auto; }
 .gosterge-kaldir:hover { color: var(--parlak); }
@@ -1045,6 +1045,10 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .liste-baslik > span { padding-top: 4px; padding-bottom: 4px; }
 .sembol-listesi li > button > span { padding-top: 6px; padding-bottom: 6px; line-height: 18px; }
 .sembol-listesi li > button { padding: 0; }
+/* G-1496: kendi listemde × düğmesi satırın sağında sabit yer tutar, başlık da o kadar içeriden biter (sütunlar hizalı). */
+.sembol-listesi li > button:first-child { flex: 1 1 0; width: auto; min-width: 0; }
+.sembol-listesi li > button.liste-cikar { display: block; flex: 0 0 26px; width: 26px; padding: 6px 0; text-align: center; }
+.kendi-listem .liste-baslik { padding-right: 26px; }
 .sembol-listesi .ad { padding-left: 0 !important; }
 .sembol-listesi .fiyat, .sembol-listesi .degisim { min-width: 0; }
 .liste-baslik button { position: relative; padding: 0; color: inherit; background: none; border: 0; font: inherit; cursor: pointer; } /* G-891 */
@@ -1083,6 +1087,10 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 #saglik-durum[data-durum="hata"] { color: var(--hata-yazi); }
 #saglik-durum[data-durum="uyari"] { color: var(--uyari-yazi); }
 .saglik-tablosu td { vertical-align: top; }
+#saglik-tablosu th:nth-child(2), #saglik-tablosu th:nth-child(5), #faktor-guncel-tablosu th:nth-child(6), .piyasa-tablosu th.sola { text-align: left; } /* G-1499: hücresi solda olan sütunun başlığı da solda */
+.eksik-nedenleri { margin: 4px 0 0; padding-left: 18px; }
+.eksik-hisseler { color: var(--ikincil); }
+.ilk-gorulme { font-size: 11px; }
 .saglik-tablosu tbody tr[data-sembol] { cursor: pointer; }
 .saglik-tablosu td.ad { color: var(--ikincil); text-align: left; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .saglik-tablosu td.saglik-sorunlar { text-align: left; white-space: normal; }

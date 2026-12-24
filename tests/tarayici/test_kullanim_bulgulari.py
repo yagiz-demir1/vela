@@ -1,6 +1,8 @@
 """24.12 kullanım denemesinin (bulgular-12) ekran hataları: G-1490 görünen aralık, G-1491 çizimin yeri, G-1492 uzun
 sermaye eğrisi, G-1494 işaretlerin ve uyarıların yeri."""
 
+import re
+
 import pytest
 from test_cizim_araclari import chart_box, click, pick, saved, settle, tool, wait_count
 from test_gostergeler import legend_has
@@ -176,3 +178,99 @@ def test_every_equity_curve_uses_the_shared_fit():
     for name in ("equity-chart", "strategy", "strategy-portfolio", "strategy-factor", "research"):
         text = (STATIC_DIR / "js" / f"{name}.js").read_text(encoding="utf-8")
         assert "fitCurve(" in text and "fitContent" not in text, name
+
+
+# ---------- Küçük bulgular (G-1495…G-1499) ----------
+
+def alignment(app):
+    """Listedeki sütunların sağ kenarı: başlık ve ilk satır; adın genişliği; yatay taşma."""
+    return app.page.evaluate("""() => {
+      const right = (sel) => document.querySelector(sel).getBoundingClientRect().right;
+      const list = document.getElementById('sembol-listesi');
+      return { head: [right('.liste-baslik .son-baslik'), right('.liste-baslik .degisim-baslik')],
+        row: [right('#sembol-listesi .fiyat'), right('#sembol-listesi .degisim')],
+        name: document.querySelector('#sembol-listesi .ad').getBoundingClientRect().width,
+        overflow: list.scrollWidth - list.clientWidth };
+    }""")
+
+
+def test_own_list_columns_line_up_with_the_header(app):
+    app.open()
+    ready = alignment(app)
+    assert ready["head"] == pytest.approx(ready["row"], abs=1)
+    app.page.click("#yeni-liste")
+    app.page.fill("#yeni-liste-adi", "Tek")
+    app.page.press("#yeni-liste-adi", "Enter")
+    app.page.click("#listeye-ekle")
+    app.page.wait_for_selector("#sembol-listesi .liste-cikar")
+    own = alignment(app)
+    assert own["head"] == pytest.approx(own["row"], abs=1)
+    assert own["overflow"] == 0 and own["name"] > 60
+    assert app.problems == []
+
+
+def test_search_box_loses_focus_after_enter(app):
+    """Odak kutuda kalınca tarayıcının öneri listesi grafiğin üstünde açık kalıyordu."""
+    app.open()
+    app.page.fill("#sembol-ara", "GARAN")
+    app.page.press("#sembol-ara", "Enter")
+    app.wait_for_legend("GARAN.IS")
+    assert app.page.evaluate("() => document.activeElement.id") != "sembol-ara"
+
+
+def test_empty_and_very_large_panel_indicators_are_readable(app):
+    def change(route):
+        body = route.fetch().json()
+        for line in body["series"]:
+            line["points"] = [] if body["name"] == "obv" else [{**p, "value": 1155693598.82} for p in line["points"]]
+        route.fulfill(json=body)
+
+    app.page.route(re.compile(r"/api/indicator\?"), change)
+    app.open("#THYAO.IS/1d")
+    add_indicator(app, "pvt")
+    add_indicator(app, "obv")
+    values = app.page.locator("#gosterge-listesi .degerler").all_inner_texts()
+    assert values == ["1,16 Mr", "bu sembolde veri yok"]
+    background = app.page.evaluate("() => getComputedStyle(document.querySelector('.gosterge-satiri')).backgroundColor")
+    assert background != "rgba(0, 0, 0, 0)"
+    assert app.problems == []
+
+
+def test_headers_stand_over_their_cells(app):
+    app.open()
+    aligned = app.page.evaluate("""() => ['#saglik-tablosu th:nth-child(2)', '#saglik-tablosu th:nth-child(5)',
+      '#faktor-guncel-tablosu th:nth-child(6)'].map((sel) => getComputedStyle(document.querySelector(sel)).textAlign)""")
+    assert aligned == ["left"] * 3
+
+
+def test_same_alarm_is_refused_on_the_page(app):
+    app.open()
+    app.page.click("#sekme-alarm")
+    app.page.wait_for_selector("#alt-alarm", state="visible")
+    app.page.fill("#alarm-seviye", "123.5")
+    app.page.click("#alarm-ekle")
+    row = "#alarm-tablosu tbody tr[data-id]"
+    app.page.wait_for_selector(row)
+    assert "THYAO.IS kapanışı 123.5 üstüne çıkınca" in app.page.inner_text(row)
+    app.page.fill("#alarm-seviye", "123.5")
+    app.page.click("#alarm-ekle")
+    app.page.wait_for_function("() => document.getElementById('alarm-durum').innerText.includes('zaten kurulu')")
+    assert app.page.locator(row).count() == 1
+
+
+def test_missing_stocks_are_listed_with_their_reason(app):
+    app.open()
+    text = app.page.evaluate("""async () => {
+      const { missingNodes } = await import('/static/js/strategy-factor.js');
+      const box = document.createElement('div');
+      box.append(...missingNodes({ 'A.IS': 'Finansal veri yok.', 'B.IS': 'Finansal veri yok.', 'C.IS': 'Zarar açıkladı.' }));
+      return box.textContent;
+    }""")
+    assert "Sıralanmayan 3 hisse:" in text and "Finansal veri yok. A.IS, B.IS" in text and "Zarar açıkladı. C.IS" in text
+
+
+@pytest.mark.parametrize(("language", "month"), [("tr", "Mar 2027"), ("de", "März 2027"), ("en", "Mar 2027")])
+def test_calendar_month_is_written_in_the_chosen_language(app, language, month):
+    app.page.add_init_script(f"localStorage.setItem('vela.dil', '{language}')")
+    app.open()
+    assert app.page.evaluate("async () => (await import('/static/js/calendar.js')).periodText('2027-03')") == month

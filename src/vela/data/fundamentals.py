@@ -813,6 +813,28 @@ def _keep_market(result: dict[str, Any], old: dict | None, info: dict) -> dict[s
     return {**result, "currency": currency, "stats": {**result["stats"], **kept}, "market_from": old["market_from"]}
 
 
+def _newest_equity(raw: dict[str, Any]) -> float | None:
+    """Yıllık ve çeyreklik bilançoların en yenisindeki özkaynak (o bilançonun kendi parasıyla)."""
+    found: dict[pd.Timestamp, float] = {}
+    for table in (raw.get("balance_annual"), raw.get("balance_quarterly")):
+        if isinstance(table, pd.DataFrame) and "Stockholders Equity" in table.index:
+            values = pd.to_numeric(table.loc["Stockholders Equity"], errors="coerce").dropna()
+            found.update({pd.Timestamp(day): float(value) for day, value in values.items()})
+    return found[max(found)] if found else None
+
+
+def _drop_empty_periods(result: dict[str, Any]) -> None:
+    """Hiçbir tablosunda değeri olmayan dönemin sütununu çıkarır (G-1497: SAP'de 2021 sütunu bütünüyle boştu)."""
+    tables = [row for name in ITEMS for row in result[name]] + [row for rows in result["detail"].values() for row in rows]
+    kept = [i for i in range(len(result["columns"])) if any(row["values"][i] is not None for row in tables)]
+    if len(kept) == len(result["columns"]):
+        return
+    for row in tables:
+        row["values"] = [row["values"][i] for i in kept]
+    result["columns"] = [result["columns"][i] for i in kept]
+    result["growth"] = {key: [values[i] for i in kept] if values else values for key, values in result["growth"].items()}
+
+
 def _build(symbol: str, info_dict: dict, raw: dict[str, Any], period: str, full_history: bool = False,
            read_fx: Callable[[str], pd.DataFrame] | None = None) -> dict[str, Any]:
     """Kaynağın tablolarından bir dönemin (yıllık/çeyreklik) sonucunu kurar."""
@@ -946,14 +968,16 @@ def _build(symbol: str, info_dict: dict, raw: dict[str, Any], period: str, full_
         # G-1191: Yahoo'nun hazır oranı şirketin kendi rapor parasıyla (THYAO dolar, PGSUS avro) TL fiyatı böler:
         # THYAO PD/DD 20,27, PGSUS F/K 495,59 çıkıyordu. Tablolar TL olduğundan oranlar onlardan hesaplanır.
         # TL raporlayan şirkette Yahoo'nun oranı doğrudur ve kalır. Rapor parası bilinmiyorsa Yahoo'nun PD/DD'si
-        # tablodakinden `FOREIGN_RATIO` kat uzaksa dövizli sayılır. Dönem dayanağı yoksa son dolu özkaynak kullanılır.
-        equity = balances.get("equity") or next((v for v in reversed(rows.get("equity") or []) if v), None)
+        # tablodakinden `FOREIGN_RATIO` kat uzaksa dövizli sayılır. Özkaynak yıllık görünümde de son bilançodan (çeyrek
+        # dahil) alınır: grafikteki PD/DD ile aynı (G-1497).
+        equity = _newest_equity(raw) or balances.get("equity") or next((v for v in reversed(rows.get("equity") or []) if v), None)
         own = _positive_ratio(stats["market_cap"], equity)
         reported = info.get("reportedCurrency")
         far = bool(own and stats["pb"] and not 1 / FOREIGN_RATIO < stats["pb"] / own < FOREIGN_RATIO)
         if reported not in (None, "TRY") or (reported is None and far):
             stats["pe"] = None
             stats["pb"] = own
+            result["ratios_from_tables"] = True  # sayfadaki açıklama buna göre yazılır (G-1497)
     if stats["pe"] is None:
         stats["pe"] = _positive_ratio(value, flows.get("net_income"))
     growing = {key: rows[key] if not deflate else
@@ -965,7 +989,7 @@ def _build(symbol: str, info_dict: dict, raw: dict[str, Any], period: str, full_
     result["stats"] = stats
     result["stats_basis"] = basis
     result["growth"] = growth
-
+    _drop_empty_periods(result)
     return result
 
 
