@@ -87,6 +87,22 @@ def diversification(sleeves: list[dict], matrix: list[list[float | None]]) -> di
     }
 
 
+def sleeve_targets(sleeves: list[Sleeve]) -> tuple[list[dict], pd.DataFrame | None]:
+    """Her kolun sembolleri, bugünkü üyeleri, endeksi ve üyelik kuralı; bir de okunan üyelik değişiklikleri."""
+    lists = watchlists.load_watchlists()
+    events = None
+    targets: list[dict] = []
+    for sleeve in sleeves:
+        if sleeve.symbol is not None:
+            targets.append({"symbols": [sleeve.symbol], "current": {sleeve.symbol}, "index": None, "member": None})
+            continue
+        members = universe(sleeve.universe, lists, events)  # üyelik değişiklikleri bir kez okunur
+        events = members.events if members.index else events
+        targets.append({"symbols": members.symbols, "current": members.current, "index": members.index,
+                        "member": members.member})
+    return targets, events
+
+
 def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame], results_db: str,
                               prefetch: Callable[[list[str]], None] = lambda symbols: None,
                               check_own_page: Callable[[Request], None], runner: Callable | None = None) -> None:
@@ -116,17 +132,7 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
             raise HTTPException(400, str(exc)) from None
 
         # 1) Kolların sembolleri (endeks listesinde eski üyeler de; toplu testteki gibi).
-        lists = watchlists.load_watchlists()
-        events = None
-        targets: list[dict] = []
-        for sleeve in body.sleeves:
-            if sleeve.symbol is not None:
-                targets.append({"symbols": [sleeve.symbol], "current": {sleeve.symbol}, "index": None, "member": None})
-                continue
-            members = universe(sleeve.universe, lists, events)  # üyelik değişiklikleri bir kez okunur
-            events = members.events if members.index else events
-            targets.append({"symbols": members.symbols, "current": members.current, "index": members.index,
-                            "member": members.member})
+        targets, events = sleeve_targets(body.sleeves)
         unique = list(dict.fromkeys(symbol for target in targets for symbol in target["symbols"]))
         if len(unique) > MAX_SYMBOLS:
             raise HTTPException(400, f"Karma testi en fazla {MAX_SYMBOLS} farklı sembolle yapılır ({len(unique)}).")
