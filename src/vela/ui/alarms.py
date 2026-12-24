@@ -272,6 +272,23 @@ def strategy_events(prices: pd.DataFrame, positions: pd.Series, orders: Orders, 
     return order_events(run_orders(prices, positions, orders, fresh=fresh, limits_of=symbol), orders)
 
 
+def rule_text(alarm: dict[str, Any]) -> str:
+    """Listedeki alarmın metni: ne olunca çalacağı (G-1498). `describe` ise çaldıktan sonraki olayı anlatır."""
+    symbol, kind = alarm["symbol"], alarm["kind"]
+    if kind == "fiyat":
+        return f"{symbol} kapanışı {alarm['level']:g} {'üstüne çıkınca' if alarm['op'] == 'ustune' else 'altına inince'}"
+    if kind == "kosul":
+        return f"{symbol}: {alarm['formula']} doğru olunca"
+    return f"{symbol}: {alarm.get('strategy_name') or alarm['strategy']} stratejisinin sinyali değişince"
+
+
+def has_same(spec: dict[str, Any], user: str = USER) -> bool:
+    """Aynı sembol ve kuralla açık bir alarm var mı (not ve tekrar seçeneği sayılmaz, G-1498)."""
+    wanted = _checked(spec)
+    fields = ("symbol", "kind", *(name for name in DEFINITION[wanted["kind"]] if name != "strategy_name"))
+    return any(alarm.get("active") and all(alarm.get(name) == wanted[name] for name in fields) for alarm in list_alarms(user))
+
+
 def describe(alarm: dict[str, Any], level_now: float | None = None, event: str | None = None) -> str:
     """Alarm için okunaklı açıklama metni üretir. `level_now`: bölünme sonrası düzey (`current_level`), farklıysa yazılır.
     `event`: emirli stratejide o gün ne olduğu (`order_events`)."""

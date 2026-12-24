@@ -33,6 +33,7 @@ function newsRow(row) {
   title.append(link);
   tr.dataset.kaynak = row.source;
   const time = element('td', 'soluk-not', row.time_is_first_seen ? `≈ ${newsTime(row.time)}` : newsTime(row.time));
+  if (row.time_is_first_seen) time.append(element('div', 'ilk-gorulme', 'ilk görülme'));
   if (row.time_is_first_seen) time.title = 'Kaynak yayın saati vermedi: ilk görüldüğü an'; // G-1244
   tr.append(time, element('td', '', KIND_NAMES[row.kind] ?? row.kind),
     element('td', 'soluk-not', row.source_title), title);

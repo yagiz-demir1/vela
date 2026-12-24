@@ -38,8 +38,10 @@ const SUMMARY_GROUPS = [
 ];
 
 /** Oranların hangi dönemden hesaplandığı (G-203). */
-export function basisNote(basis, period) {
-  const market = 'Piyasa değeri, F/K ve PD/DD kaynağın güncel değeridir; FD = piyasa değeri + borç − nakit (SEC verisinde faaliyet kiralaması hariç).';
+export function basisNote(basis, period, fromTables = false) {
+  const market = fromTables
+    ? 'Piyasa değeri kaynağın güncel değeridir; F/K ve PD/DD onun tablolardaki kâra ve son bilançodaki özkaynağa oranıdır; FD = piyasa değeri + borç − nakit.'
+    : 'Piyasa değeri, F/K ve PD/DD kaynağın güncel değeridir; FD = piyasa değeri + borç − nakit (SEC verisinde faaliyet kiralaması hariç).';
   if (basis?.kind === 'annual') {
     return `Oranlar ${basis.to} yılı verisinden; büyüme bir önceki yıla göre. ${market}`;
   }
@@ -86,7 +88,7 @@ function renderFinancialSummary(data) {
     group.append(heading, list);
     return group;
   }));
-  $('finansal-dayanak').replaceChildren(...[basisNote(data.stats_basis, data.period), moneyNote(data.money_month, data.real_growth), marketNote(data.market_from)]
+  $('finansal-dayanak').replaceChildren(...[basisNote(data.stats_basis, data.period, data.ratios_from_tables), moneyNote(data.money_month, data.real_growth), marketNote(data.market_from)]
     .filter(Boolean).map((text) => cell('span', text)));
 }
 

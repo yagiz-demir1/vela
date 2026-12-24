@@ -8,6 +8,7 @@ function numberFormat(decimals) {
     formatters.set(decimals, new Intl.NumberFormat(locale(), {
       minimumFractionDigits: decimals,
       maximumFractionDigits: decimals,
+      signDisplay: 'negative', // yuvarlanınca sıfır olan eksi değer "-0" yazılmaz (G-1499)
     }));
   }
   return formatters.get(decimals);
@@ -54,7 +55,7 @@ export function formatChange(prevClose, close, decimals = 2) {
 
 /** Yüzde işareti dilin yerinde: "12,3" → "%12,3" (Türkçe), "12.3" → "12.3%" (İngilizce), "12,3 %" (Almanca). */
 export function withPercent(text) {
-  if (locale() === 'tr-TR') return `%${text}`;
+  if (locale() === 'tr-TR') return text.startsWith('-') ? `-%${text.slice(1)}` : `%${text}`; // G-1499: hep "-%5,0"
   return locale() === 'de-DE' ? `${text} %` : `${text}%`;
 }
 
@@ -65,11 +66,11 @@ const VOLUME_UNITS = {
 };
 
 /** Hacim kısa yazılır: 12.400 → "12,4 B", 12.400.000 → "12,4 Mn", 3,2 milyar → "3,2 Mr". */
-export function formatVolume(value) {
+export function formatVolume(value, decimals = 1) {
   if (!isNumber(value)) return '–';
   const units = VOLUME_UNITS[locale()] ?? VOLUME_UNITS['en-US'];
   for (const [size, unit] of units) {
-    if (Math.abs(value) >= size) return `${numberFormat(1).format(value / size)} ${unit}`;
+    if (Math.abs(value) >= size) return `${numberFormat(decimals).format(value / size)} ${unit}`;
   }
   return numberFormat(0).format(value);
 }
@@ -93,8 +94,8 @@ export function legendParts(bar, prevClose, decimals = 2) {
 
 // --- Sayfa modüllerinin ortak biçimleri (G-110): strateji testi ve toplu test aynı fonksiyonları kullanır ---
 
-const percentFormat = new Intl.NumberFormat(locale(), { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const decimalFormat = new Intl.NumberFormat(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const percentFormat = new Intl.NumberFormat(locale(), { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: 'negative' });
+const decimalFormat = new Intl.NumberFormat(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: 'negative' });
 const dayFormat = new Intl.DateTimeFormat(locale(), { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' });
 
 /** Değer yok mu: null, undefined ya da NaN (0 eksik değildir). */

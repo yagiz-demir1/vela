@@ -210,6 +210,14 @@ Gemini'ye verilecek işler bu başlığın altına `GOREV_SABLONU.md` biçiminde
 
 **Örnek girdi → çıktı:** `### Language` altında: "Open Settings → Language (in the default Turkish interface: Ayarlar → Dil) and choose Türkçe, English or Deutsch. The choice is saved in this browser and the page reloads. Turkish is the default." gibi 3–6 satır; `### Backtest` başlığından önce, `### Interface (web)` bölümünden sonra yer alır.
 
+## [x] G-1495…G-1499 · Kullanım denemesindeki kalan küçük bulgular (Yağız 24.12)
+
+**Hedef:** İlişki istatistiği kaydında neden, hedef ve satırın kendi ailesi yazar, "yeniden kuruluyor" yazısı bitince kalkar (G-1495); grafikte gösterge yazıları okunur, büyük değerler kısa, boş bölmenin nedeni yazılı, kendi listemin sütunları hizalı (G-1496); BIST PD/DD kartı son bilançodan, boş dönem sütunu yok (G-1497); sıralanmayan hissenin nedeni yazılı, parametre önerisi koddaki değeri dener, işlemsiz kayıt Sharpe sıralamasında sonda, aynı alarm iki kez kurulmaz (G-1498); takvim sırası, tarih ve eksi yüzde yazımı, tablo hizaları ve çeviriler (G-1499).
+
+**Bitme şartı (test):** `tests/tarayici/test_kullanim_bulgulari.py`, `tests/tarayici/test_nedensellik.py`, `tests/test_fundamentals.py`, `tests/test_alarms_api.py`, `tests/js/{calendar,format,history-lists,param-range}.test.mjs`.
+
+**Kapsam dışı:** Çizimde Ctrl+Z (yeni özellik), DOHOL başlığındaki soru işareti (kaynak metni), tarih kutusunun biçimi (tarayıcının dili), ısı haritasının BIST günü (ayrı veri kaynağı).
+
 ## [x] G-1490…G-1494 · Kullanım denemesindeki dört önemli hata ve üç küçüğü (Yağız 24.12)
 
 **Hedef:** Sembol ya da zaman dilimi değişince grafik son mumda kalır (G-1490), çizimler haftalık ve aylıkta kendi tarihinde durur (G-1491), uzun sermaye eğrisi bütünüyle görünür (G-1492), kaynak boş dönünce Finansallar kartı silinmez (G-1493), mıknatıs yalnız muma yakın basışı çeker, B/T işaretleri fiyat bölmesinde kalır, uyarılar kendiliğinden kapanır (G-1494).

@@ -6,6 +6,7 @@
 // G-844: grafik altındaki Tarama sekmesi kaldırıldı; sağlamlık haritası ve sağlam bölge burada (param-map.js).
 // G-1011: haritanın üstünde en iyi ayar, bütün ayarların ortalaması ve al-tut yan yana.
 
+import { defaultRange, valueCount } from './param-range.js';
 import {
   fetchSavedStrategies, fetchSavedStrategy, fetchResearchSessions, fetchResearch, startResearch, stopResearch,
   postCodeParams, fetchParamLimits, postParamSteps,
@@ -46,26 +47,6 @@ const page = {
 };
 
 // --- Parametreler ------------------------------------------------------------------
-
-/** Başlangıçtan bitişe (dahil) değer sayısı; geçersizse 0. */
-export function valueCount(start, stop, step) {
-  if (![start, stop, step].every(Number.isFinite) || step <= 0 || start > stop) return 0;
-  return Math.floor((stop - start) / step + 1e-9) + 1;
-}
-
-/** Varsayılan aralık: değerin yarısından bir buçuk katına (eksi değerde tersi), ~5 değer; tam sayılar tam sayı kalır,
- * pozitif tam sayı 1'in altına inmez. Sıfırda tek değer (0…0). */
-export function defaultRange(value) {
-  const whole = Number.isInteger(value);
-  let low = Math.min(value / 2, value * 1.5);
-  let high = Math.max(value / 2, value * 1.5);
-  if (whole) {
-    low = value > 0 ? Math.max(1, Math.round(low)) : Math.round(low);
-    high = Math.max(low, Math.round(high));
-  }
-  const step = whole ? Math.max(1, Math.round((high - low) / 4)) : Number(((high - low) / 4).toPrecision(2));
-  return { start: Number(low.toPrecision(6)), stop: Number(high.toPrecision(6)), step: step > 0 ? step : 1 };
-}
 
 function numberInput(field, value) {
   const input = element('input', 'kucuk-kontrol sayi');

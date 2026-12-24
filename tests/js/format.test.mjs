@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  formatPrice, formatChange, formatVolume, legendParts, priceDecimals, isMissing, percent, decimal, tone, isoDay,
+  formatPrice, formatChange, formatVolume, legendParts, priceDecimals, isMissing, percent, decimal, tone, isoDay, withPercent,
 } from '../../src/vela/web/static/js/format.js';
 
 test('formatPrice: Türkçe ondalık ve binlik ayırıcı', () => {
@@ -116,4 +116,12 @@ test('G-1472: isoDay saatli tarihte saati korur', async () => {
   assert.strictEqual(isoDay('2024-11-29 14:00'), '29.11.2024 14:00');
   assert.strictEqual(isoDay('2024-11-29'), '29.11.2024');
   assert.strictEqual(isoDay(''), '');
+});
+
+test('eksi yüzde tek biçimde, yuvarlanınca sıfır olan değer işaretsiz (G-1499)', () => {
+  assert.equal(withPercent(formatPrice(-11.8, 1)), '-%11,8');
+  assert.equal(percent(-0.0001), '%0,0');
+  assert.equal(decimal(-0.001), '0,00');
+  assert.equal(formatPrice(-0.2, 0), '0');
+  assert.equal(formatVolume(1155693598.82, 2), '1,16 Mr');
 });
