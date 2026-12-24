@@ -263,7 +263,7 @@ def test_batch_test_shows_every_symbol_and_opens_the_chart(app):
     assert "Ortalama kesişimi" in app.page.inner_text("#toplu-baslik") and "Emtia" in app.page.inner_text("#toplu-baslik")
     sharpes = app.page.eval_on_selector_all(BATCH_ROWS, "(rows) => rows.map((row) => Number(row.dataset.sharpe))")
     assert sharpes == sorted(sharpes, reverse=True)  # Sharpe'a göre büyükten küçüğe
-    assert len(app.page.locator(f"{BATCH_ROWS} >> nth=0").locator("td").all()) == 9  # G-122: "Reel" sütunu
+    assert len(app.page.locator(f"{BATCH_ROWS} >> nth=0").locator("td").all()) == 12  # G-122: "Reel"; G-1460: Sortino, kâr faktörü, en kötü / en iyi
 
     symbol = rows.nth(1).get_attribute("data-sembol")
     rows.nth(1).click()  # satır o sembolün grafiğini açar; sekme açık kalır
@@ -501,7 +501,7 @@ def test_report_download_after_a_test(app):
     with app.page.expect_download() as info:
         app.page.click("#rapor-indir")
     download = info.value
-    assert download.suggested_filename.startswith("vela-rapor-")
+    assert download.suggested_filename.startswith("velmast-rapor-")
     assert download.suggested_filename.endswith("-THYAO.IS-" + download.suggested_filename[-13:-3] + ".md")
     text = open(download.path(), encoding="utf-8").read()
     assert text.startswith("# ")
@@ -520,7 +520,7 @@ def test_trades_download_as_csv_and_measures_agree_with_it(app):
     app.strategy_tab("sonuc")
     with app.page.expect_download() as info:
         app.page.click("#islem-csv")
-    assert info.value.suggested_filename.startswith("vela-islemler-") and info.value.suggested_filename.endswith(".csv")
+    assert info.value.suggested_filename.startswith("velmast-islemler-") and info.value.suggested_filename.endswith(".csv")
     raw = open(info.value.path(), encoding="utf-8").read()
     assert raw.startswith("\ufeff#;Yön;Giriş tarihi;")
     rows = [line.split(";") for line in raw.lstrip("\ufeff").splitlines()]

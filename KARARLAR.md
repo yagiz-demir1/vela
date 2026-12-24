@@ -390,6 +390,13 @@ Yağız grafik ekranından kaldırılmasını istedi; aynı işi yapan başka ek
 - **Kilitli kapanış ve durdurma:** azami düşüş sınırı aşıldığında kapanış tavan/taban kilitliyse satış ilk kilitsiz kapanışa kalır. Ertelenen çıkış yapıldığı adımda aynı fiyattan geri alınmaz.
 - **Eski davranış kalır:** Risk penceresinde zarar kes, seçilmedikçe eskisi gibi günlük kapanışta denetlenir; kayıtlı sonuçlar değişmez.
 
+## 2026-12-24 · Yeni ölçüler tablolarda tek testle aynı hesaptan gelir (G-1460)
+- **Tek hesap:** kâr faktörü ve en kötü / en iyi nokta her tabloda tek testin fonksiyonundan geçer (`web/trade_measures.py`); aynı sembol, dönem ve varsayımda sayı aynıdır.
+- **Karma ve liste toplamı:** kâr faktörü sembollerin kâr faktörlerinin ortalaması değildir; bütün işlemler, hesaptaki paylarıyla çarpılıp tek havuzda toplanır. Ortalama yanıltır: zararlı işlemi olmayan tek sembol sonucu sonsuza çeker.
+- **Tablodaki en kötü / en iyi nokta** işlemlerin ortalamasıdır; tek tek değerler işlem listesinde. Karma ve faktör tablolarında yoktur: ölçü tek sembolün fiyat yoluna aittir. Faktör testinde kâr faktörü de yoktur, çünkü orada açılıp kapanan işlem değil ağırlık değişimi vardır.
+- **Eski kayıtlar** yeniden hesaplanmaz, "–" görünür. Parametre arama ve atölye aday listesi değişmedi.
+- **Bedeli:** toplu testte sembol başına yaklaşık 6 ms (900 sembolde 6 sn).
+
 ## 2026-12-24 · Yılın gün sayısı sembolden değil eğrinin günlerinden bulunur (G-1470)
 
 - **Sorun:** yıllık getiri, oynaklık, Sharpe ve Sortino her yerde 252 güne göreydi. Kripto yılda 365 gün işlem görür; bir yılda ikiye katlanan eğri %100 yerine %61 görünür, Sharpe da 1,2 kat düşük çıkardı.

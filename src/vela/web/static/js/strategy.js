@@ -27,7 +27,9 @@ import { chartTheme, themedChart } from './theme.js';
 import { layerReport } from './layer-report.js';
 import { downloadText, reportFileName, reportMarkdown, tableParts } from './report-export.js';
 import { exitReason, tradesCsv } from './trade-export.js';
-import { PROFIT_FACTOR_HINT, SORTINO_HINT, profitFactorText } from './trade-measures.js';
+import {
+  PROFIT_FACTOR_HINT, SORTINO_HINT, WORST_BEST_HINT, WORST_BEST_LABEL, profitFactorText, showMeasureHints, worstBestText,
+} from './trade-measures.js';
 
 const CODE_KEY = 'vela.strateji.kod';
 const INDENT = '    ';
@@ -404,6 +406,7 @@ const METRIC_ROWS = [
   ['İşlem sayısı', 'trades', whole],
   ['İsabet oranı', 'hit_rate', (v) => percent(v)],
   ['Kâr faktörü', 'profit_factor', (v, metrics) => profitFactorText(v, metrics.hit_rate), PROFIT_FACTOR_HINT],
+  [WORST_BEST_LABEL, 'avg_worst', (v, metrics) => worstBestText(metrics), WORST_BEST_HINT],
 ];
 
 function renderMetricsTable(result) {
@@ -876,6 +879,7 @@ export function setupStrategyPanel({ getSymbol, onOpenSymbol }) {
   setupAssumptions();
   setupRisk();
   setupMenus();
+  showMeasureHints();
   setupBatchTest({ getCode: () => $('strateji-kodu').value, getCost: costBps, onOpenSymbol });
   setupStrategyBuilder({ writeCode, runTest }); // G-129, G-200
   setupStatusTab({ getCode: () => $('strateji-kodu').value, onOpenSymbol }); // G-130

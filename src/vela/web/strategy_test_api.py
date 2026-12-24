@@ -12,7 +12,6 @@ import sqlite3
 from datetime import date
 from typing import Any, Callable, Literal
 
-import numpy as np
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel
@@ -26,7 +25,7 @@ from vela.engine.risk import halt_on_drawdown
 from vela.engine.sessions import TIMING_TEXTS, TIMINGS, daily_result, day_trades, held_days, spread_cash
 from vela.indicators.coverage import flat_notes, late_notes
 from vela.metrics import equity_metrics, finite_or_none, hit_rate, sharpe, sortino, trade_count
-from vela.metrics.trades import best_trades_report, net_trade_returns, profit_factor
+from vela.metrics.trades import best_trades_report
 from vela.research.layered import LayeredBook
 from vela.research.evaluate import weekly_points
 from vela.results import history as results_history
@@ -60,6 +59,7 @@ from vela.web.order_measure import IN_CODE_AND_WINDOW, NO_OVERNIGHT, order_notes
 from vela.web.real_returns import real_summary
 from vela.web.regime_api import strategy_regimes
 from vela.web.tax_settings import TaxSettings, after_costs, tax_note
+from vela.web.trade_measures import cost_table, paid_returns, trade_summary
 from vela.web.risk_settings import (
     RiskSettings,
     limit_drawdown,
@@ -432,9 +432,9 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
 
         metrics["sortino"] = sortino(equity, risk_free)  # G-1420
 
-        cost_table = cost_bps.reindex(filled.index, method="ffill").to_frame() if isinstance(cost_bps, pd.Series) else cost_bps
         without_best = book.without_best(every_day) if book is not None else best_trades_report(
-            filled.to_frame("close"), trade_positions.to_frame("close"), measure_trades, cost_rate=cost_table / 10000,
+            filled.to_frame("close"), trade_positions.to_frame("close"), measure_trades,
+            cost_rate=cost_table(cost_bps, filled.index) / 10000,
             cash=spread_cash(options.get("cash_returns"), filled.index), borrow_bps=options["borrow_bps"],
             short_interest={"close"} if options.get("short_interest") else ())
         if by_steps:
@@ -478,12 +478,9 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
             else:
                 execution = body.assumptions.execution
                 trades = add_excursions(trade_list(prices, positions, execution), prices, positions, execution)
-            paid = np.broadcast_to(np.asarray(cost_table, dtype=float) / 10000, (len(filled), 1)).copy()
-            if not (by_steps or by_orders) and execution == "next_open":
-                paid[:-1], paid[-1] = paid[1:].copy(), 0.0  # işlem ertesi gün, o günün maliyetiyle; son sinyal henüz işlem görmedi
-            trades["net_getiri"] = net_trade_returns(filled.to_frame("close"), trade_positions.to_frame("close"),
-                                                     paid, options["borrow_bps"])
-        metrics["profit_factor"] = profit_factor(trades["net_getiri"])
+            trades["net_getiri"] = paid_returns(filled, trade_positions, cost_bps, options["borrow_bps"],
+                                                next_open=not (by_steps or by_orders) and execution == "next_open")
+        metrics.update(trade_summary(trades))  # G-1420, G-1460
 
         try:
             notes += log_screen_trials(results_db, [{

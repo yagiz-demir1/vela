@@ -626,7 +626,7 @@ def test_strategy_test_returns_metrics_curves_and_trades(strategy_app):
     data = post_test(TestClient(strategy_app, base_url=BASE), cost_bps=0).json()
     assert data["name"] == "Ilk gunden sonra" and data["params"] == {"esik": 100.5} and data["warning"] is None
     assert set(data["metrics"]) == {"total_return", "annual_return", "annual_volatility", "sharpe", "max_drawdown",
-                                    "trades", "hit_rate", "real_total_return", "sortino", "profit_factor"}
+                                    "trades", "hit_rate", "real_total_return", "sortino", "profit_factor", "avg_worst", "avg_best"}
     assert set(data["benchmark"]) == {"total_return", "sharpe", "sortino", "max_drawdown", "real_total_return"}
     times = [c["time"] for c in TestClient(strategy_app).get("/api/candles?symbol=THYAO.IS").json()["candles"]]
     assert [p["time"] for p in data["equity"]] == times == [p["time"] for p in data["benchmark_equity"]]
