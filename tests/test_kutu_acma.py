@@ -75,7 +75,7 @@ class Server:
 
     def run(self, **env) -> subprocess.CompletedProcess:
         return subprocess.run(
-            [sys.executable, "-I", str(SCRIPT), "--kok", str(self.root), "--sahip", str(os.getuid())], capture_output=True, text=True,
+            [sys.executable, "-I", str(SCRIPT), "--kok", str(self.root), "--sahip", str(os.getuid()), "--disk-gb", "0"], capture_output=True, text=True,
             env={"PATH": f"{self.folder / 'bin'}:/usr/bin:/bin", "GIZLI": "gizli-deger", **env}, timeout=60)
 
     def waiting(self) -> list[str]:
