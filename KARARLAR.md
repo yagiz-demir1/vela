@@ -353,3 +353,8 @@ Birim yüzde. `oynaklik=0.2` (yüzde 20 yerine) primi neredeyse sıfırlıyor ve
 - **Kaydın yaşı (G-1382):** 6 saate kadar kayıt kullanılır (ölçülen en uzun tarama arası 5,8 saat); canlı tarama önbelleği 3 saat kalır.
 - **Eksik sertifika zinciri (G-1383):** yalnız TCMB için ara sertifika, sertifikanın kendi gösterdiği adresten tamamlanır; kök ve sunucu adı denetimi aynen sürer (`data/tls.py`). Nedenin bu olduğu hata iletisinden çıkarıldı, buluttan TCMB'ye bağlanılamadığı için sunucuda denenmedi.
 - **Bilerek değiştirilmeyenler:** (1) aynı bağlantının değişen başlığı yeni satır kalır: örneklerde çoğu yeni bilgi taşıyor (ölü sayısı, sonuç). (2) 100 başlıkta en çok 40 önemli sınırı: istem değişirse 45 günlük kayıt yeniden sınıflanır, para harcar; sınıra değen grup 147'de 6–8.
+
+## 2026-12-24 · Kâr faktörü yüzde getiriyle ve maliyet dahil ölçülür (G-1420)
+
+Kâr faktörü para toplamıyla değil, işlemlerin sermayeye oranlı net getirileriyle hesaplanır: bileşik büyümede para toplamı son yılların işlemlerine ağırlık verir. Maliyet ve pozisyon büyüklüğü dahildir, boştaki paranın faizi değildir. Kaybettiren işlem yoksa sayı yerine "zararlı işlem yok" yazar. İsabet oranı eskisi gibi maliyetsizdir.
+En kötü / en iyi nokta gün içi en düşük ve en yüksekle, sadece pozisyonun bütün gün taşındığı günlerde ölçülür; katmanlı stratejide (vadeli, opsiyon) gün içi prim bilinmediğinden kapanışlarla.

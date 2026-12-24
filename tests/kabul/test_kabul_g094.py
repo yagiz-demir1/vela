@@ -88,7 +88,8 @@ def test_trades_list_and_null_for_open_trade(client):
     trades = data["trades"]
     assert trades, "en az bir işlem olmalı"
     first = trades[0]
-    assert set(first) == {"giris_tarihi", "giris_fiyati", "cikis_tarihi", "cikis_fiyati", "yon", "getiri", "gun"}
+    assert set(first) == {"giris_tarihi", "giris_fiyati", "cikis_tarihi", "cikis_fiyati", "yon", "getiri", "gun",
+                          "en_kotu", "en_iyi", "net_getiri"}  # G-1420
     assert first["giris_tarihi"][:4] == "2024" and first["yon"] == "uzun"
     open_trades = [t for t in trades if t["cikis_tarihi"] is None]
     assert len(open_trades) <= 1 and all(t["cikis_fiyati"] is None for t in open_trades)

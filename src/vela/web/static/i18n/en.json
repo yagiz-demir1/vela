@@ -50,7 +50,7 @@
     "Sharpe gibi, ama yalnızca kayıplı günlerin oynaklığına bölünür: yukarı sıçramalar cezalandırılmaz.": "Like Sharpe, but divided only by the volatility of losing days: upward jumps are not penalised.",
     "Kazandıran işlemlerin net getiri toplamı / kaybettirenlerin net getiri toplamı. 1'in altı zarar demektir. Maliyet ve pozisyon büyüklüğü dahil, boştaki paranın faizi hariç; her işlem eşit sayılır, açık işlem son fiyatla girer.": "Sum of the winning trades' net returns / sum of the losing trades' net returns. Below 1 means a loss. Costs and position size included, interest on idle cash excluded; every trade counts equally, an open trade enters at the last price.",
     "⤓ İşlemleri indir (CSV)": "⤓ Download trades (CSV)",
-    "Bütün işlemler tek dosyada (CSV; Excel'de açılır): fiyatlar, getiri, maliyet sonrası net getiri, en kötü ve en iyi nokta": "All trades in one file (CSV; opens in Excel): prices, return, net return after costs, worst and best point",
+    "Bütün işlemler tek dosyada (CSV; Excel'de açılır): fiyatlar, getiri, maliyet sonrası net getiri (testin para biriminde), en kötü ve en iyi nokta": "All trades in one file (CSV; opens in Excel): prices, return, net return after costs (in the test's currency), worst and best point",
     "En iyi 5 işlem olmadan getiri": "Return without the best 5 trades",
     "En iyi ayar": "Best setting",
     "Bütün ayarların ortalaması": "Average of all settings",

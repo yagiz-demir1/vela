@@ -614,14 +614,18 @@ def test_strategy_test_returns_metrics_curves_and_trades(strategy_app):
     data = post_test(TestClient(strategy_app, base_url=BASE), cost_bps=0).json()
     assert data["name"] == "Ilk gunden sonra" and data["params"] == {"esik": 100.5} and data["warning"] is None
     assert set(data["metrics"]) == {"total_return", "annual_return", "annual_volatility", "sharpe", "max_drawdown",
-                                    "trades", "hit_rate", "real_total_return"}
-    assert set(data["benchmark"]) == {"total_return", "sharpe", "max_drawdown", "real_total_return"}
+                                    "trades", "hit_rate", "real_total_return", "sortino", "profit_factor"}
+    assert set(data["benchmark"]) == {"total_return", "sharpe", "sortino", "max_drawdown", "real_total_return"}
     times = [c["time"] for c in TestClient(strategy_app).get("/api/candles?symbol=THYAO.IS").json()["candles"]]
     assert [p["time"] for p in data["equity"]] == times == [p["time"] for p in data["benchmark_equity"]]
     assert data["metrics"]["trades"] == 1
     # Kapanış 100…109; ilk gün 100 < 100,5: işlem 2. gün (101) açılır, açık kalır (çıkış null; getiri son kapanışa).
+    candles = TestClient(strategy_app).get("/api/candles?symbol=THYAO.IS").json()["candles"]
+    lows, highs = ([101.0, *(c[key] for c in candles[2:])] for key in ("low", "high"))
     assert data["trades"] == [{"giris_tarihi": "2024-01-02", "giris_fiyati": 101.0, "cikis_tarihi": None,
-                               "cikis_fiyati": None, "yon": "uzun", "getiri": pytest.approx(109 / 101 - 1), "gun": 8}]
+                               "cikis_fiyati": None, "yon": "uzun", "getiri": pytest.approx(109 / 101 - 1), "gun": 8,
+                               "en_kotu": pytest.approx(min(lows) / 101 - 1), "en_iyi": pytest.approx(max(highs) / 101 - 1),
+                               "net_getiri": pytest.approx(109 / 101 - 1)}]  # G-1420; maliyet 0
     assert isinstance(data["trades"][0]["gun"], int)
     assert data["metrics"]["total_return"] == pytest.approx(109 / 101 - 1)  # maliyet 0
     assert data["benchmark"]["total_return"] == pytest.approx(109 / 100 - 1)
