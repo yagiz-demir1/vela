@@ -12,6 +12,7 @@ import sqlite3
 from datetime import date
 from typing import Any, Callable, Literal
 
+import numpy as np
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel
@@ -22,14 +23,14 @@ from vela.engine.backtest import run_backtest
 from vela.engine.layers import active_days
 from vela.engine.sessions import TIMING_TEXTS, TIMINGS, daily_result, day_trades, held_days, spread_cash
 from vela.indicators.coverage import flat_notes, late_notes
-from vela.metrics import equity_metrics, finite_or_none, hit_rate, sharpe, trade_count
-from vela.metrics.trades import best_trades_report
+from vela.metrics import equity_metrics, finite_or_none, hit_rate, sharpe, sortino, trade_count
+from vela.metrics.trades import best_trades_report, net_trade_returns, profit_factor
 from vela.research.layered import LayeredBook
 from vela.research.evaluate import weekly_points
 from vela.results import history as results_history
 from vela.results.db import count_trials, log_screen_trials, screen_trials
 from vela.strategies.sandbox import companion_options, run_strategy_code
-from vela.ui.workshop import next_open_fill, trade_list
+from vela.ui.workshop import add_excursions, next_open_fill, trade_list
 from vela.validation.holdout import holdout_start, split_holdout
 from vela.validation.monte_carlo import monte_carlo
 from vela.validation.sharpe_test import sharpe_diff_test, sharpe_excess_test
@@ -402,6 +403,8 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
             return equity_metrics(daily_result(step_result(halves, cost_bps, options, left))["equity"] if by_steps
                                   else backtest_equity(left))
 
+        metrics["sortino"] = sortino(equity, risk_free)  # G-1420
+
         cost_table = cost_bps.reindex(filled.index, method="ffill").to_frame() if isinstance(cost_bps, pd.Series) else cost_bps
         without_best = book.without_best(every_day) if book is not None else best_trades_report(
             filled.to_frame("close"), trade_positions.to_frame("close"), measure_trades, cost_rate=cost_table / 10000,
@@ -414,6 +417,7 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
         bench = equity_metrics(benchmark, risk_free)
         if deposit:  # risksiz getirinin kendi faizine göre Sharpe'ı 0 (ham hâli neredeyse sıfır oynaklıkla 15–20 çıkar)
             bench["sharpe"] = 0.0
+        bench["sortino"] = None if deposit else sortino(benchmark, risk_free)  # mevduatın kendine göre fazla getirisi yok
         # G-1100: vergi ve fon gideri sonrası getiri ana sonucun yanına yazılır (kapalıysa None).
         at_open = not by_steps and options.get("execution") == "next_open"
         if by_steps:  # her adım ayrı: aynı gün alınıp satılan pozisyonun kazancı o gün gerçekleşir; ilk kapanıştan başlar
@@ -425,9 +429,21 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
         net = None if layered else after_costs(body.tax, *tax_curve, benchmark, benchmark_invested=not deposit, opens=at_open)
         if net:
             notes.append(tax_note(net, metrics["annual_return"], bench["annual_return"]))
-        trades = (day_trades(trade_list(halves.local, halves.positions), prices.index) if by_steps
-                  else layered_trades(account, book.symbol_runs()[body.symbol]) if layered
-                  else trade_list(prices, positions, body.assumptions.execution))
+        if layered:
+            trades = layered_trades(account, book.symbol_runs()[body.symbol])
+        else:  # G-1420: en kötü / en iyi nokta listedeki yerel fiyatlarla; net getiri ölçüm parasında, maliyet ve büyüklükle
+            if by_steps:
+                trades = trade_list(halves.local, halves.positions)
+                trades = day_trades(add_excursions(trades, prices, halves.positions, "steps"), prices.index)
+            else:
+                execution = body.assumptions.execution
+                trades = add_excursions(trade_list(prices, positions, execution), prices, positions, execution)
+            paid = np.broadcast_to(np.asarray(cost_table, dtype=float) / 10000, (len(filled), 1)).copy()
+            if not by_steps and execution == "next_open":
+                paid[:-1], paid[-1] = paid[1:].copy(), 0.0  # işlem ertesi gün, o günün maliyetiyle; son sinyal henüz işlem görmedi
+            trades["net_getiri"] = net_trade_returns(filled.to_frame("close"), trade_positions.to_frame("close"),
+                                                     paid, options["borrow_bps"])
+        metrics["profit_factor"] = profit_factor(trades["net_getiri"])
 
         try:
             notes += log_screen_trials(results_db, [{
@@ -443,7 +459,7 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
         if real_note:
             notes.append(real_note)
         clean_metrics = {key: (int(value) if key == "trades" else finite_or_none(value)) for key, value in metrics.items()}
-        clean_benchmark = {key: finite_or_none(bench[key]) for key in ("total_return", "sharpe", "max_drawdown")}
+        clean_benchmark = {key: finite_or_none(bench[key]) for key in ("total_return", "sharpe", "sortino", "max_drawdown")}
         without = None
         if body.risk.active:  # karşılaştırma: aynı test risk kuralları olmadan
             plain = equity_metrics(backtest_equity(raw_positions), risk_free)

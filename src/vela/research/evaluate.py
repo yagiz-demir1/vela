@@ -15,8 +15,8 @@ from vela.engine.mixed_cash import MixedCash, earned, per_asset, with_slots
 from vela.engine.sessions import daily_result, spread_cash
 from vela.engine.portfolio import align_closes, cost_rates, equal_weight, run_portfolio
 from vela.engine.shorting import carried_weights, price_factors
-from vela.metrics import equity_metrics, finite_or_none, hit_rate, trade_count
-from vela.metrics.trades import best_trades_report
+from vela.metrics import equity_metrics, finite_or_none, hit_rate, sortino, trade_count
+from vela.metrics.trades import best_trades_report, net_trade_returns, profit_factor
 from vela.research.layered import LayeredBook
 from vela.validation.cross_symbol import beats
 from vela.validation.walkforward import walk_forward_splits
@@ -181,7 +181,7 @@ def evaluate_candidate(
 ) -> dict:
     """Adayın evrendeki sonucu (JSON'a hazır).
 
-    Döner: `metrics` (beş sermaye metriği ve `trades`), `benchmark`, `stats` (al-tut'a göre fazla günlük
+    Döner: `metrics` (beş sermaye metriği, `sortino`, `profit_factor` ve `trades`), `benchmark`, `stats` (al-tut'a göre fazla günlük
     getirinin Sharpe'ı, çarpıklığı, basıklığı, gün sayısı), `windows` (3/1 yıl kayan pencerenin test yılları),
     `cost` (iki kat maliyette fark), `curves` (haftalık sermaye eğrileri; `cash_equity`:
     boştaki paranınki, faiz varsa, G-885), `details` (G-770, `report_details`), `without_best` (G-1012: en iyi 5 işlem
@@ -222,6 +222,10 @@ def evaluate_candidate(
     metrics = {key: finite_or_none(value) for key, value in equity_metrics(strategy["equity"], cash_returns=sr_base).items()}
     metrics["trades"] = int(sum(trade_count(series) for series in positions.values())) if book is None else book.trade_count()
     bench = {key: finite_or_none(value) for key, value in equity_metrics(benchmark["equity"], cash_returns=sr_base).items()}
+    metrics["sortino"] = finite_or_none(sortino(strategy["equity"], sr_base))  # G-1420
+    bench["sortino"] = finite_or_none(sortino(benchmark["equity"], sr_base))
+    metrics["profit_factor"] = profit_factor(net_trade_returns(traded, weights, cost_rates(cost_bps, traded)) if book is None
+                                             else book.trade_returns())
 
     excess = (strategy["returns"] - benchmark["returns"]).iloc[1:]
     std = float(excess.std())

@@ -62,6 +62,26 @@ def sharpe(equity: pd.Series, risk_free: float = 0.0, cash_returns: pd.Series | 
     return float(excess_mean / std * np.sqrt(252))
 
 
+def sortino(equity: pd.Series, cash_returns: pd.Series | None = None) -> float:
+    """Yıllıklandırılmış Sortino oranı (G-1420): Sharpe gibi, ama payda yalnızca kayıpların büyüklüğüdür.
+
+    Sortino = (günlük fazla getirilerin ortalaması) / √(ortalama(min(fazla getiri, 0)²)) × √252. Ortalama bütün
+    günler üzerindendir (kazançlı gün 0 sayılır). `cash_returns` verilirse fazla getiri aynı günün nakit getirisine
+    göredir. Kayıplı gün yoksa oran tanımsızdır (NaN).
+    """
+    excess = equity.pct_change().dropna()
+    if cash_returns is not None:
+        excess = excess - cash_returns.reindex(excess.index)
+        if excess.isna().any():
+            raise ValueError("cash_returns sermaye eğrisinin bütün günlerini kapsamalı ve NaN içermemelidir.")
+    if len(excess) < 2:
+        return np.nan
+    downside = np.sqrt((np.minimum(excess, 0.0) ** 2).mean())
+    if not downside > 1e-12:  # hep nakitte duran eğride fark sadece yuvarlama gürültüsüdür
+        return np.nan
+    return float(excess.mean() / downside * np.sqrt(252))
+
+
 def max_drawdown(equity: pd.Series) -> float:
     """Sermaye eğrisi üzerindeki en büyük düşüşü (Maximum Drawdown) hesaplar."""
     if len(equity) < 1:
