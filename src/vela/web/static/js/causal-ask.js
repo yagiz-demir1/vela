@@ -1,4 +1,4 @@
-// Nedensellik → Soru (G-424, Yağız 12.12): tek kutu. Soru sunucuda çözülür (kip + hedef + olay türleri) ve motorla
+// Nedensellik → Soru (G-424, 12.12): tek kutu. Soru sunucuda çözülür (kip + hedef + olay türleri) ve motorla
 // ölçülür; bu dosya cevabı sade cümle ve tabloya çevirir. Ekrandaki her sayı sunucunun ölçümüdür.
 
 import { askCausal, fetchCausalColumns, fetchCausalSections, runCausalSection } from './api.js';

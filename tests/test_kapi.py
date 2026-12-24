@@ -23,6 +23,7 @@ from vela.gate import __main__ as start
 from vela.gate.access import CHECK_EVERY, REMEMBER_FAILURE, TRUST_WITHOUT_ANSWER, network_of
 from vela.gate.app import BOX_URL, PER_PERSON, Gate
 from vela.gate.link import KEEP, LINK
+from vela.web.late_answer import PATH, PENDING, READY
 
 REPO = Path(__file__).resolve().parents[1]
 SITE = "https://app.velmast.com"
@@ -390,6 +391,15 @@ def test_cookies_set_by_one_box_reach_nobody(gate, boxes):
     assert first.get("/static/js/app.js").headers["cache-control"] == "private, no-cache"
     second.get(SETTINGS)
     assert all("cookie" not in request.headers for _, request, _ in boxes.requests)
+
+
+def test_marks_of_a_long_job_reach_the_page(browser, boxes):
+    """G-1345: 25 saniyede bitmeyen işin kimliği ve sonucunun işareti cevap başlığında gelir."""
+    sign_in(browser)
+    boxes.headers = {PENDING: "is-1", READY: "is-1"}
+    answer = browser.get(f"{PATH}is-1", headers={"X-Site-Kutu": mark(browser)})
+    assert (answer.headers[PENDING], answer.headers[READY]) == ("is-1", "is-1")
+    assert (boxes.requests[-1][0], boxes.requests[-1][1].url.path) == (IDS[AYSE], f"{PATH}is-1")
 
 
 # --- 5: başlıklar ------------------------------------------------------------------------------------------------------

@@ -1,4 +1,4 @@
-"""Bilgisayarda tek Adiutorius kalsın (G-1274, Yağız 23.12: "güncelleyince kopyaları silinsin ve tek bu kalsın").
+"""Bilgisayarda tek Velmast kalsın (G-1274, Yağız 23.12: "güncelleyince kopyaları silinsin ve tek bu kalsın").
 
 Kurulu program açıldıktan sonra İndirilenler ve masaüstündeki (ve oradaki klasörlerin içindeki) eski kopyalar Geri
 Dönüşüm Kutusu'na taşınır; onları gösteren kısayollar kurulu programa bağlanır. Kurallar:
@@ -6,7 +6,7 @@ Dönüşüm Kutusu'na taşınır; onları gösteren kısayollar kurulu programa 
 - Dosya adından değil içeriğinden tanınır: PyInstaller içerik listesinde bizim sayfamız ve `surum.json` olmalı.
   Bu, 06.12'deki ilk sürümden beri böyledir. Dosya çalıştırılmaz.
 - Kurulu programdan yeni bir kopyaya dokunulmaz (kullanıcı onu elle güncellemek için indirmiş olabilir).
-- Sadece program dosyası taşınır; kayıtlar (`%LOCALAPPDATA%\\Adiutorius`) ve başka dosyalar olduğu gibi kalır.
+- Sadece program dosyası taşınır; kayıtlar (`%LOCALAPPDATA%\\Velmast`) ve başka dosyalar olduğu gibi kalır.
 """
 
 from __future__ import annotations

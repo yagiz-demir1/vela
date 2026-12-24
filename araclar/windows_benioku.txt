@@ -1,20 +1,20 @@
-Adiutorius - Windows programı (eski adı Vela)
-=============================================
+Velmast - Windows programı (eski adları Adiutorius, Vela)
+=========================================================
 
 Açmak
 -----
 0. İsterseniz açmadan önce dosyanın GitHub'dakiyle aynı olduğunu PowerShell'de denetleyin:
-   Get-FileHash Adiutorius.exe
+   Get-FileHash Velmast.exe
    Çıkan değer, indirdiğiniz sürümün sayfasında yazan SHA-256 değeriyle aynı olmalı. Aynı değilse dosyayı açmayın.
-1. Adiutorius.exe'ye çift tıklayın. Python ya da başka bir şey kurmanız gerekmez.
+1. Velmast.exe'ye çift tıklayın. Python ya da başka bir şey kurmanız gerekmez.
 2. Windows "Windows bilgisayarınızı korudu" derse: "Ek bilgi" -> "Yine de çalıştır".
    (Program imzalı değil; bu uyarı imzasız her programda çıkar.)
    Bazı antivirüs programları da imzasız yeni dosyayı yanlışlıkla engelleyebilir.
-3. İlk açılışta program kendini %LOCALAPPDATA%\Programs\Adiutorius klasörüne kurar ve masaüstüne
-   ve Başlat menüsüne "Adiutorius" kısayolunu ekler. Sonra hep bu kısayolla açın.
+3. İlk açılışta program kendini %LOCALAPPDATA%\Programs\Velmast klasörüne kurar ve masaüstüne
+   ve Başlat menüsüne "Velmast" kısayolunu ekler. Sonra hep bu kısayolla açın.
    Kurulu program, İndirilenler ve masaüstündeki (ve oradaki klasörlerin içindeki) kendi eski kopyalarını Geri Dönüşüm
    Kutusu'na taşır ve onları gösteren kısayolları kendine bağlar. Başka dosyalara ve verilerinize dokunmaz.
-4. Açılırken Adiutorius logosu görünür, sonra Adiutorius kendi penceresinde açılır (siyah pencere yok).
+4. Açılırken Velmast logosu görünür, sonra Velmast kendi penceresinde açılır (siyah pencere yok).
 5. Fiyatlar ilk kez açılan her sembolde Yahoo'dan indirilir: internet gerekir.
 
 Güncelleme
@@ -22,25 +22,25 @@ Güncelleme
 Her açılışta GitHub'daki son sürüme bakılır. Yeni sürüm varsa indirilir, özeti (SHA-256) GitHub'dakiyle
 karşılaştırılır ve program yeniden açılır.
 İnternet yoksa mevcut sürümle açılır. Kurulu sürüm ekranın altında yazar.
-Eski adıyla (Vela) kurulu program da kendiliğinden bu ada geçer: kısayolu, program ve veri klasörü
+Eski adıyla (Adiutorius ya da Vela) kurulu program da kendiliğinden bu ada geçer: kısayolu, program ve veri klasörü
 yeni ada taşınır; veriler kaybolmaz.
 
 Kapatmak
 --------
-Adiutorius penceresini kapatın; program da kapanır.
+Velmast penceresini kapatın; program da kapanır.
 
 Kaldırmak
 ---------
-Windows Ayarlar -> Uygulamalar -> Yüklü uygulamalar -> Adiutorius -> Kaldır; ya da programda Ayarlar -> Hakkında ->
+Windows Ayarlar -> Uygulamalar -> Yüklü uygulamalar -> Velmast -> Kaldır; ya da programda Ayarlar -> Hakkında ->
 "Programı kaldır". Kayıtlarınızın kalıp kalmayacağını sorar; seçmezseniz kalır. Belgeler'deki yedekler silinmez.
 
 Veriler
 -------
 İndirilen fiyatlar, finansal tablolar, izleme listeleri, çizimler ve stratejiler burada durur:
-    %LOCALAPPDATA%\Adiutorius
+    %LOCALAPPDATA%\Velmast
 İlk açılışta eski (klasörden kurulan) programın izleme listeleri, çizimleri, stratejileri ve anahtar dosyası
 buraya bir kez kopyalanır; eski klasöre dokunulmaz.
-Güncellemelerde veriler kaybolmaz. Sorun olursa ayrıntılar: %LOCALAPPDATA%\Adiutorius\vela_gunluk.txt
+Güncellemelerde veriler kaybolmaz. Sorun olursa ayrıntılar: %LOCALAPPDATA%\Velmast\vela_gunluk.txt
 
 Güvenlik
 --------

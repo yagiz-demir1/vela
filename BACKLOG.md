@@ -186,15 +186,15 @@ Gemini'ye verilecek işler bu başlığın altına `GOREV_SABLONU.md` biçiminde
 **Hedef:** `index.html` sayfanın ne olduğunu anlatan bir `description` meta etiketi içerir (arama ve bağlantı önizlemeleri için).
 
 **Bitme şartı (test):**
-- `tests/test_meta_aciklama.py` (yeni): `index.html` `<head>` içinde tam bir `<meta name="description" content="...">` var; içerik 40–160 karakter, "Adiutorius" geçiyor, "Vela" kelimesi geçmiyor.
-- Mevcut `tests/test_ceviri.py` ve `tests/test_adiutorius_adi.py` yeşil kalır (`content` niteliği çeviri sözlüğüne girmez; ayrıca sözlük değişmez).
-- Önce test yazılıp başarısız görülür. `bash araclar/hizli_test.sh tests/test_meta_aciklama.py tests/test_ceviri.py tests/test_adiutorius_adi.py` yeşil.
+- `tests/test_meta_aciklama.py` (yeni): `index.html` `<head>` içinde tam bir `<meta name="description" content="...">` var; içerik 40–160 karakter, "Velmast" geçiyor, "Vela" kelimesi geçmiyor.
+- Mevcut `tests/test_ceviri.py` ve `tests/test_velmast_adi.py` yeşil kalır (`content` niteliği çeviri sözlüğüne girmez; ayrıca sözlük değişmez).
+- Önce test yazılıp başarısız görülür. `bash araclar/hizli_test.sh tests/test_meta_aciklama.py tests/test_ceviri.py tests/test_velmast_adi.py` yeşil.
 
 **Dokunulacak dosyalar:** `src/vela/web/static/index.html`, `tests/test_meta_aciklama.py`
 
 **Kapsam dışı:** CSS, JS, çeviri sözlükleri, `<title>`, `<html lang>`, sayfanın gövdesi.
 
-**Örnek girdi → çıktı:** `<meta name="description" content="Adiutorius: bir yatırım fikrinin geçmiş veride gerçekten işe yarayıp yaramadığını olasılıklarla ölçer. Alım-satım tavsiyesi vermez.">` (İngilizce yazılabilir; tek cümle, tırnak içinde çift tırnak yok.)
+**Örnek girdi → çıktı:** `<meta name="description" content="Velmast: bir yatırım fikrinin geçmiş veride gerçekten işe yarayıp yaramadığını olasılıklarla ölçer. Alım-satım tavsiyesi vermez.">` (İngilizce yazılabilir; tek cümle, tırnak içinde çift tırnak yok.)
 
 ## [ ] G-889: [gemini] README'ye "Language" bölümü ekle
 
@@ -224,6 +224,19 @@ Gemini'ye verilecek işler bu başlığın altına `GOREV_SABLONU.md` biçiminde
 **Dokunulacak dosyalar:** `src/vela/gate/`, `src/vela/sync/account.py`, `web/static/` (index.html, js/kalici.js, i18n), `bulut/site/`, testler.
 **Kapsam dışı:** `site` sütunu ve `site_izni` işlevi, kutu açma görevi, kutunun hesaba kendiliğinden bağlanması, şifre sıfırlama.
 
+## [x] G-1345 · Sitede uzun süren test yarıda kesilmesin (Yağız 24.12)
+
+**Amaç:** Sitenin önündeki Cloudflare 125 saniyede cevap gelmeyen isteği keser. 25 saniyede bitmeyen iş kutuda arka planda sürer; sayfa geçen süreyi gösterir ve sonucu sonradan alır. Masaüstü değişmez.
+**Bitme şartı:** `tests/test_gec_cevap.py`, `tests/js/late-answer.test.mjs`, `tests/tarayici/test_uzun_is.py`.
+**Dokunulacak dosyalar:** `src/vela/web/late_answer.py`, `src/vela/site_mode.py`, `web/static/` (index.html, app.css, js/late-answer.js, js/api.js, i18n), `bulut/site/KURULUM.md`, testler.
+**Kapsam dışı:** yüzde olarak ilerleme, işi iptal etme, sayfa kapatılınca sonucu geri getirme (test kaydı Sonuç geçmişi'ne yine yazılır).
+
+## [x] G-1335…G-1337 · Programın adı Velmast (Yağız 23.12)
+
+**Amaç:** Görünen ad her yerde Velmast; kurulu Adiutorius ve Vela kendiliğinden, kayıt kaybetmeden ve ikinci program bırakmadan geçer.
+
+**Bitme şartı:** `tests/test_velmast_windows.py`, `tests/test_velmast_adi.py`; gerçek Windows'ta `.github/kontrol/ad_gecisi.py` (yayımlanmış Adiutorius.exe kendini günceller).
+
 ## [x] G-1300 · Site kipi: program bir alan adının arkasında, kişinin kutusunda çalışsın (Yağız 23.12)
 
 **Amaç:** `VELA_WEB_ADRESI` verilince program sitenin adresinden gelen isteği kabul eder, masaüstü işlerini kapatır, veri paketini yalnız okur, arama motorlarına kapalıdır. Ayar yokken davranış değişmez.
@@ -234,7 +247,7 @@ Gemini'ye verilecek işler bu başlığın altına `GOREV_SABLONU.md` biçiminde
 ## [x] G-1310 · Strateji kodu dosyaya erişemez (güvenlik, 23.12)
 
 **Amaç:** Atölyeye yazılan ya da başkasından alınan strateji ve gösterge kodu bilgisayardaki dosyaları okuyamaz, yazamaz; ağa ve programlara erişemez. Hazır örnekler ve kayıtlı stratejiler çalışmaya devam eder.
-**Bitme şartı:** `tests/test_sandbox_guard.py` (Windows'ta da koşar), `Adiutorius.exe --test` bir strateji çalıştırır.
+**Bitme şartı:** `tests/test_sandbox_guard.py` (Windows'ta da koşar), `Velmast.exe --test` bir strateji çalıştırır.
 **Dokunulacak dosyalar:** `strategies/guard.py`, `strategies/transfer.py`, `strategies/sandbox.py`, `strategies/python_strategy.py`, `indicators/custom.py`, `web/masaustu.py`, `.github/workflows/windows-exe.yml`, testler.
 
 ## [x] G-1275 · Programı kaldırmanın kolay yolu (Yağız 23.12)

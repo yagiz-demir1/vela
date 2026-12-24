@@ -1,24 +1,26 @@
-"""Adiutorius.exe'nin uygulama davranışları (06.12, Yağız): her açılışta güncelleme, kendini kurma, eski kurulumdan veri.
+"""Velmast.exe'nin uygulama davranışları (06.12, Yağız): her açılışta güncelleme, kendini kurma, eski kurulumdan veri.
 
-- Güncelleme: GitHub'daki son sürüm (Releases, `Adiutorius.exe`) programın içindeki sürümden farklıysa indirilir.
-  Çalışan exe silinemez ama adı değişebilir: eski dosya `Adiutorius.eski.exe` olur, yenisi asıl adı alır,
+- Güncelleme: GitHub'daki son sürüm (Releases, `Velmast.exe`) programın içindeki sürümden farklıysa indirilir.
+  Çalışan exe silinemez ama adı değişebilir: eski dosya `Velmast.eski.exe` olur, yenisi asıl adı alır,
   program yeniden başlar; eski dosya bir sonraki açılışta silinir. İndirme eksikse ya da içeriğinin özeti (SHA-256)
   GitHub'ın yazdığıyla aynı değilse hiçbir şey değişmez (G-917). Özet bozuk indirmeyi yakalar, imza değildir.
 - Denetim (G-1270): GitHub'ın API'si cevap vermezse (aynı ağdan saatte 60 istek sınırı) sürümün yanındaki `surum.json`
   okunur; onda sınır yoktur. Kurulamayan sürümün nedeni programda görünür (`version.update_status`).
 - Kurulum: exe ilk kez başka bir yerden (ör. İndirilenler) açılırsa kendini
-  `%LOCALAPPDATA%\\Programs\\Adiutorius`'a kopyalar, masaüstüne ve Başlat menüsüne "Adiutorius" kısayolu ekler.
+  `%LOCALAPPDATA%\\Programs\\Velmast`'a kopyalar, masaüstüne ve Başlat menüsüne "Velmast" kısayolu ekler.
   Kurulu program daha yeniyse üzerine yazılmaz, o açılır (G-1271; `kurulu_surum.json`).
 - Birikme (G-1272): eski ve yarım inen exe'ler ile zorla kapatılmış kopyaların geçici klasörleri açılışta silinir.
-- Vela'dan geçiş (12.12, G-414): kurulu eski `Programs\\Vela\\Vela.exe` sürümdeki `Vela.exe` kopyasını indirir.
-  O kopya eski yerden açılınca yukarıdaki kurulumla yeni yere geçer, `Vela` kısayolunu siler; eski program klasörü
-  yeni yerden ilk açılışta kaldırılır (`remove_old_install`).
+- Eski adlardan geçiş (Vela: G-414, Adiutorius: G-1335): kurulu eski program sürümde kendi adındaki dosyayı arar
+  (`Vela.exe`, `Adiutorius.exe`; üçü de aynı program). O dosya eski yerden açılınca yukarıdaki kurulumla yeni yere
+  geçer, eski addaki kısayolları siler, kullanıcının sabitlediklerini yeni programa bağlar; eski program klasörü
+  yeni yerden ilk açılışta kaldırılır (`remove_old_installs`).
 - Veri taşıma: kaynak koddan kurulan eski Vela'nın izleme listeleri, çizimleri, stratejileri ve anahtar dosyası
   bir kez exe'nin veri klasörüne kopyalanır; exe'de zaten olan dosyaya dokunulmaz.
 """
 
 from __future__ import annotations
 
+import fnmatch
 import hashlib
 import json
 import re
@@ -28,16 +30,19 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable, Iterable, MutableMapping
 
+from vela.web.masaustu_kopyalar import SHORTCUT_FOLDERS, targets
+
 RELEASES_URL = "https://api.github.com/repos/yagiz-demir1/vela/releases/latest"
 DOWNLOADS_URL = "https://github.com/yagiz-demir1/vela/releases"
 VERSION_URL = DOWNLOADS_URL + "/latest/download/surum.json"  # windows-exe.yml her sürüme koyar: {tag, built_at, size, sha256}
-APP_NAME = "Adiutorius"
+APP_NAME = "Velmast"
 EXE_NAME = APP_NAME + ".exe"
-OLD_APP_NAME = "Vela"  # 12.12'ye kadarki ad (G-414)
+LATEST_EXE_URL = f"{DOWNLOADS_URL}/latest/download/{EXE_NAME}"  # kendini güncelleyemeyen kullanıcının elle indirdiği
+OLD_APP_NAMES = ("Adiutorius", "Vela")  # 24.12'ye (G-1335) ve 12.12'ye (G-414) kadarki adlar, yeniden eskiye
 OLD_SUFFIX = ".eski.exe"
 NEW_SUFFIX = ".yeni.exe"
 INSTALLED_NOTE = "kurulu_surum.json"  # kurulu programın derlenme anı ve boyutu (kurulu program her açılışta yazar)
-LEFT_PREFIX = "adiutorius-silinecek-"  # silinmeye başlanan geçici klasör; yarıda kalırsa sonraki açılış bununla tanır
+LEFT_PREFIX = "velmast-silinecek-"  # silinmeye başlanan geçici klasör; yarıda kalırsa sonraki açılış bununla tanır
 LEFT_AFTER_SECONDS = 24 * 3600  # bundan yeni geçici klasör, o an açılan ya da kapanan bir kopyanın olabilir
 MIGRATED_MARK = ".eski_kurulumdan_tasindi"
 SOURCE_POINTER = "kaynak_klasoru.txt"  # eski kaynak kurulumun başlatıcısı kendi klasörünü buraya yazardı (G-672'de silindi)
@@ -181,8 +186,9 @@ def remove_left_folders(bundle: Path | None) -> int:
     if bundle is None:
         return 0
     removed = 0
-    for folder in bundle.parent.glob(LEFT_PREFIX + "*"):
-        shutil.rmtree(folder, ignore_errors=True)
+    for prefix in (LEFT_PREFIX, "adiutorius-silinecek-"):  # ikincisi 24.12'ye kadarki ad
+        for folder in bundle.parent.glob(prefix + "*"):
+            shutil.rmtree(folder, ignore_errors=True)
     for folder in bundle.parent.glob("_MEI*"):
         try:
             if (folder == bundle or time.time() - folder.stat().st_mtime < LEFT_AFTER_SECONDS
@@ -207,23 +213,33 @@ def _programs(env: MutableMapping[str, str]) -> Path:
     return (Path(base) if base else Path.home() / ".local" / "share") / "Programs"
 
 
-def remove_old_install(env: MutableMapping[str, str], current: Path) -> bool:
-    """Vela adlı eski program klasörünü kaldırır (G-414). Sadece bu program yeni kurulu yerinden çalışıyorsa
-    (kurulum bitmiş demektir) ve klasörde eski exe'lerden başka bir şey yoksa. Döner: klasör kaldırıldı mı."""
-    old = _programs(env) / OLD_APP_NAME
-    if not old.is_dir():
-        return False
+def old_installs(env: MutableMapping[str, str]) -> list[Path]:
+    """Eski adlarla kurulmuş programların klasörleri (var olanlar)."""
+    return [folder for name in OLD_APP_NAMES if (folder := _programs(env) / name).is_dir()]
+
+
+def remove_old_installs(env: MutableMapping[str, str], current: Path) -> list[Path]:
+    """Eski adlı program klasörlerini kaldırır (G-414, G-1335). Sadece bu program yeni kurulu yerinden çalışıyorsa
+    (kurulum bitmiş demektir) ve klasörde programın kendi dosyalarından başka bir şey yoksa. Döner: kaldırılanlar."""
     try:
         if current.resolve() != install_target(env).resolve():
-            return False
-        known = {OLD_APP_NAME + ".exe", OLD_APP_NAME + OLD_SUFFIX, OLD_APP_NAME + NEW_SUFFIX}
-        items = list(old.iterdir())
-        if any(item.name not in known or not item.is_file() for item in items):
+            return []
+    except OSError:
+        return []
+    return [folder for folder in old_installs(env) if _remove_install(folder)]
+
+
+def _remove_install(folder: Path) -> bool:
+    name = folder.name
+    known = (name + ".exe", f"{name}*{OLD_SUFFIX}", name + NEW_SUFFIX, INSTALLED_NOTE)
+    try:
+        items = list(folder.iterdir())
+        if any(not item.is_file() or not any(fnmatch.fnmatch(item.name, form) for form in known) for item in items):
             return False
         for item in items:
             item.unlink()
-        old.rmdir()
-    except OSError:  # eski kopya hâlâ açık: sonraki açılışta
+        folder.rmdir()
+    except OSError:  # eski kopya hâlâ açık: birazdan ya da sonraki açılışta
         return False
     return True
 
@@ -261,16 +277,25 @@ def install_self(exe: Path, target: Path) -> bool:
 
 
 def shortcut_command(target: Path) -> list[str]:
-    """Masaüstüne ve Başlat menüsüne "Adiutorius" kısayolu ekleyen PowerShell komutu. Eski "Vela" kısayolu silinir."""
+    """Masaüstüne ve Başlat menüsüne "Velmast" kısayolu ekleyen PowerShell komutu. Eski adlardaki kısayollar silinir;
+    eski programı gösteren ötekiler (görev çubuğuna sabitlenen, adını kullanıcının verdiği) yeni programa bağlanır."""
     exe = str(target).replace("'", "''")
+    old_links = ", ".join(f"'{name}.lnk'" for name in OLD_APP_NAMES)
+    old_programs = targets(target.parent.parent / name / f"{name}.exe" for name in OLD_APP_NAMES)
     script = (
         "$s = New-Object -ComObject WScript.Shell; "
         "foreach ($d in @([Environment]::GetFolderPath('Desktop'), "
         "(Join-Path $env:APPDATA 'Microsoft\\Windows\\Start Menu\\Programs'))) { "
-        f"Remove-Item -LiteralPath (Join-Path $d '{OLD_APP_NAME}.lnk') -ErrorAction SilentlyContinue; "
+        f"foreach ($n in @({old_links})) {{ "
+        "Remove-Item -LiteralPath (Join-Path $d $n) -ErrorAction SilentlyContinue }; "
         f"$l = $s.CreateShortcut((Join-Path $d '{APP_NAME}.lnk')); "
         f"$l.TargetPath = '{exe}'; $l.WorkingDirectory = (Split-Path '{exe}'); $l.IconLocation = '{exe},0'; "
-        f"$l.Description = '{APP_NAME}'; $l.Save() }}"
+        f"$l.Description = '{APP_NAME}'; $l.Save() }}; "
+        f"$old = {old_programs}; foreach ($d in {SHORTCUT_FOLDERS}) {{ "
+        "Get-ChildItem -LiteralPath $d -Filter *.lnk -ErrorAction SilentlyContinue | ForEach-Object { "
+        "$l = $s.CreateShortcut($_.FullName); if ($old -contains $l.TargetPath) { "
+        f"$l.TargetPath = '{exe}'; $l.WorkingDirectory = (Split-Path '{exe}'); $l.IconLocation = '{exe},0'; "
+        "$l.Save() } } }"
     )
     return ["powershell", "-NoProfile", "-Command", script]
 
@@ -332,7 +357,7 @@ LOGO_SVG = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="
 def loading_html(status: str = "Açılıyor…") -> str:
     """Açılış ekranı: logo, ad ve durum satırı (`#durum`; başlatıcı `window.evaluate_js` ile günceller)."""
     return (
-        "<!DOCTYPE html><html lang='tr'><head><meta charset='utf-8'><title>Adiutorius</title><style>"
+        "<!DOCTYPE html><html lang='tr'><head><meta charset='utf-8'><title>Velmast</title><style>"
         "html,body{height:100%;margin:0;background:#0b0b0b;color:#d6d6d6;font-family:'Segoe UI',sans-serif}"
         "body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}"
         "h1{font-weight:600;letter-spacing:.12em;margin:0;font-size:28px}"
@@ -340,6 +365,6 @@ def loading_html(status: str = "Açılıyor…") -> str:
         ".cubuk{width:160px;height:3px;background:#222;overflow:hidden;border-radius:2px}"
         ".cubuk i{display:block;width:40%;height:100%;background:#26a69a;animation:k 1.2s ease-in-out infinite}"
         "@keyframes k{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}"
-        f"</style></head><body>{LOGO_SVG}<h1>ADIUTORIUS</h1><div class='cubuk'><i></i></div>"
+        f"</style></head><body>{LOGO_SVG}<h1>VELMAST</h1><div class='cubuk'><i></i></div>"
         f'<div id="durum">{status}</div></body></html>'
     )

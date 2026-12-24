@@ -72,7 +72,7 @@ def test_second_copy_only_opens_the_page(calls, tmp_path):
 
 
 def test_start_failure_is_shown_instead_of_a_dead_page(calls, tmp_path):
-    code, _ = run(calls, tmp_path, result="hata", said="Adiutorius başlatılamadı: sunucu hata verdi (500).")
+    code, _ = run(calls, tmp_path, result="hata", said="Velmast başlatılamadı: sunucu hata verdi (500).")
     assert code == 1 and calls["pages"] == [] and "başlatılamadı" in calls["messages"][0]
 
 

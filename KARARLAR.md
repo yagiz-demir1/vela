@@ -310,7 +310,7 @@ Yağız 23.12: testleri birleştir, gereksizleri sil, aynı işlemin sonucunu te
 - **Neden:** kayıtlar ve bellekteki önbellekler tek kişiye göre yazılmış; program içinde kullanıcı ayırmak ~25 dosyaya dokunur ve unutulan tek yer başkasının verisini gösterir.
 - **Kendi sayfa denetimi** sitede Host ve Origin'i ayardaki adresle karşılaştırır, isteğin şemasına ve `X-Forwarded-*` başlıklarına bakmaz (kapı http ile iletir). Yanlış yazılmış adreste program açılmaz; ayar yokken dış ad dinlenmez.
 - **Veri paketini** sunucu indirir, kutular salt okunur görür. İndirme 10001 kullanıcısıyla çalışmalı: dosyalar 0600 yazılır, okunamayan paket hatasız Yahoo'ya düşer.
-- **Bilinen sınır:** Cloudflare cevabı en çok 125 sn bekler; 500 hisselik toplu testin ilk çalışması 145 sn sürebilir. Uzun testler ayrı görevde arka plan işine çevrilecek.
+- **Bilinen sınır:** Cloudflare cevabı en çok 125 sn bekler; 500 hisselik toplu testin ilk çalışması 145 sn sürebilir. Çözümü G-1345.
 
 ## 23.12: Kapı hesap jetonu saklamaz; site iznini jetonsuz sorar (G-1315)
 
@@ -336,3 +336,17 @@ Yağız 23.12: testleri birleştir, gereksizleri sil, aynı işlemin sonucunu te
 - **Kutu açma görevi** pakete girmez, yalnız standart kütüphaneli tek dosyadır: kök yetkisiyle çalıştığı için küçük ve ayrı incelenebilir. Kapının yazdığı dosyanın yalnız adını okur. Kişinin var olan klasörüne dokunmaz: içine konan bir bağlantı köke başka yerde iş yaptırabilirdi.
 - **Yer yok bilgisi** ayrı, köke ait klasörden okunur (kapı salt okunur görür): kök kullanıcı, kapının sahibi olduğu klasöre dosya yazmaz.
 - **Seçilmeyen yollar:** kapıya Docker erişimi vermek (internete bakan parça sunucunun tamamını yönetirdi); şifreyi kutuya iletmek; izni kalkan kişinin kutusunu kendiliğinden silmek (yanlış bir tık çalışan testi keserdi; elle komutu KURULUM.md'de).
+
+## 2026-12-24 · Sitede uzun işin cevabı ortak bir katmanda sonraya bırakılır (G-1345)
+
+- **Sorun:** Cloudflare 125 saniyede cevap gelmeyen isteği keser ve bu sınır değiştirilemez (Enterprise dışında). 503 hisselik ilk toplu test 145 sn ölçüldü.
+- **Karar:** uçlar tek tek işe çevrilmedi; site kipinde bir ara katman (`web/late_answer.py`) 25 saniyede bitmeyen her `/api` isteğini sürdürür, `api.js` sonucu sonradan alır. Yeni yazılan uçlar da kendiliğinden korunur.
+- **Seçilmeyen yol:** toplu test, çapraz test, faktör, karma ve tarama için ayrı iş kaydı ve yüzde ilerleme: beş ekranda ayrı kod ister. Ekranda bu yüzden yüzde değil geçen süre yazar.
+- **Bilinen sınır:** iş kutunun belleğindedir; kutu yeniden başlarsa kaybolur ve sayfa bunu söyler. Sayfa yenilenirse ekran sonucu göstermez, bitmiş test Sonuç geçmişi'ndedir.
+
+## 2026-12-24 · Adiutorius'tan Velmast'a geçiş yolu (G-1335)
+
+- **Karar:** Her sürüm aynı programı üç adla taşır (`Velmast.exe`, `Adiutorius.exe`, `Vela.exe`): kurulu eski program yalnız kendi adındaki dosyayı arar. `surum.json` tek kalır, dosyalar bit bit aynıdır. Depo, `vela` paketi, `vela.*` anahtarları, yedekteki uygulama kimliği "Vela" ve sunucudaki `/srv/adiutorius` değişmez.
+- **Eski programın bıraktığı iki tuzak:** güncelleyen Adiutorius yeni kopyayı kendi ortamı ve çalışma klasörüyle açar. (1) `VELA_DEPO_DIR` gibi ayarlar taşınmış klasörü gösterir, sonuçlar boş eski klasöre yazılırdı: eski klasörü gösteren ayarlar silinir (`forget_old_folders`). (2) Çalışma klasörü kayıt klasörü olunca Windows onun adını değiştirmez: kurulu kopya program klasöründen açılır ve eski pencerenin kapanmasını 20 saniyeye kadar bekler.
+- **Taşınamazsa** o açılış eski klasörle çalışır, sonraki açılışta yeniden denenir; hiçbir şey silinmez (G-414'teki kural).
+- **Bedeli:** sürüm başına bir kopya daha (~70 MB). Eski adlı kopyalar, kurulu programların hepsi geçince kaldırılabilir; o zamana kadar silinmemeli.

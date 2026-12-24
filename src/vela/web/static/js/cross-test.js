@@ -1,4 +1,4 @@
-// Çapraz test sayfası (G-540, Yağız 12.12; eski "İleri test" sekmesinin yerinde, Strateji fikirleri'nin sağında):
+// Çapraz test sayfası (G-540, 12.12; eski "İleri test" sekmesinin yerinde, Strateji fikirleri'nin sağında):
 // seçilen strateji birkaç listenin her sembolünde ayrı test edilir; al-tut'u kaç sembolde yendiği, ortanca fark ve
 // sembollerin benzerliğiyle düzeltilmiş şans olasılığı. Hesap sunucuda (`/api/strategy/batch`, `cross: true`).
 

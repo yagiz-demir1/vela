@@ -16,7 +16,7 @@ SOURCES = {"kendi": "Kendi stratejini yaz", "sablon": "Kalıplarla backtest", "g
 
 def without_key(app):
     """Sahte sunucu anahtar istemez; gerçek uygulamadaki anahtarsız durumu taklit eder."""
-    body = json.dumps({"free": False, "paid": False, "required": True, "file": "C:/Adiutorius/anahtarlar.env"})
+    body = json.dumps({"free": False, "paid": False, "required": True, "file": "C:/Velmast/anahtarlar.env"})
     app.page.route("**/api/research/keys",
                    lambda route: route.fulfill(status=200, content_type="application/json", body=body))
 

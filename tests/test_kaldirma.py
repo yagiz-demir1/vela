@@ -23,8 +23,8 @@ class Started:
 @pytest.fixture
 def pc(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)  # `uninstall` çalışma klasörünü değiştirir; test sonunda geri gelir
-    target = tmp_path / "Programs" / "Adiutorius" / "Adiutorius.exe"
-    data = tmp_path / "Adiutorius"
+    target = tmp_path / "Programs" / "Velmast" / "Velmast.exe"
+    data = tmp_path / "Velmast"
     (data / "veri").mkdir(parents=True)
     (data / "veri" / "cizimler.json").write_text("{}", encoding="utf-8")
     return target, data
@@ -96,7 +96,7 @@ def test_backups_inside_the_records_folder_survive(pc):
 
 
 def test_a_copy_under_any_name_counts_as_running(monkeypatch):
-    ours, other = Path("C:/Downloads/Adiutorius (1).exe"), Path("C:/Vela/Vela.exe")
+    ours, other = Path("C:/Downloads/Velmast (1).exe"), Path("C:/Vela/Vela.exe")
     monkeypatch.setattr(remove, "is_our_program", lambda path: path == ours)
     found = remove.other_copies(lambda: [(11, ours), (12, other), (os.getpid(), ours), (os.getppid(), ours)])
     assert found == [11]
@@ -104,31 +104,31 @@ def test_a_copy_under_any_name_counts_as_running(monkeypatch):
 
 def test_records_left_under_an_old_name_are_listed_too(tmp_path):
     env = {"LOCALAPPDATA": str(tmp_path)}
-    (tmp_path / "Adiutorius").mkdir()
+    (tmp_path / "Velmast").mkdir()
     (tmp_path / "Vela" / "veri").mkdir(parents=True)
     (tmp_path / "StratejiLab").mkdir()  # içinde bizim dosyamız yok
-    assert data_folders(env) == [tmp_path / "Adiutorius", tmp_path / "Vela"]
+    assert data_folders(env) == [tmp_path / "Velmast", tmp_path / "Vela"]
 
 
 def test_windows_entry_goes_only_after_the_program_file(tmp_path):
-    script = remove.program_command(tmp_path / "Adiutorius.exe")[-1]
+    script = remove.program_command(tmp_path / "Velmast.exe")[-1]
     entry = script.index("HKCU:\\Software")
     assert script.index("Wait-Process") < script.index("Remove-Item -Path") < script.rindex("Test-Path") < entry
 
 
 def test_program_folder_command_names_only_our_files(tmp_path):
-    script = remove.program_command(tmp_path / "Ali'nin" / "Adiutorius.exe")[-1]
+    script = remove.program_command(tmp_path / "Ali'nin" / "Velmast.exe")[-1]
     assert "Ali''nin" in script and "-Recurse" not in script
-    assert all(name in script for name in ("Adiutorius.exe", "kurulu_surum.json", "Adiutorius*.eski.exe", "Adiutorius.yeni.exe"))
+    assert all(name in script for name in ("Velmast.exe", "kurulu_surum.json", "Velmast*.eski.exe", "Velmast.yeni.exe"))
 
 
 def test_settings_button_opens_the_uninstaller():
     started = []
-    kaldir = uninstall_function(Path("C:/P/Adiutorius.exe"), lambda command, cwd: started.append((command, cwd)))
+    kaldir = uninstall_function(Path("C:/P/Velmast.exe"), lambda command, cwd: started.append((command, cwd)))
     assert kaldir.__name__ == "kaldir"  # JavaScript'te window.pywebview.api.kaldir
     kaldir()
     # Kayıt klasöründe açılsaydı onu silemezdi
-    assert started == [([str(Path("C:/P/Adiutorius.exe")), "--kaldir"], tempfile.gettempdir())]
+    assert started == [([str(Path("C:/P/Velmast.exe")), "--kaldir"], tempfile.gettempdir())]
 
 
 def test_real_windows_step_runs_the_uninstaller():

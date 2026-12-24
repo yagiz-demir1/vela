@@ -1,4 +1,4 @@
-// Haberler → Başlıklar (11.12, Yağız): resmi kurum duyuruları ve şirket bildirimleri (KAP, SEC, NSM). Arşiv bu
+// Haberler → Başlıklar (11.12): resmi kurum duyuruları ve şirket bildirimleri (KAP, SEC, NSM). Arşiv bu
 // bilgisayarda (news_api.py); süzme sunucuda yapılır. Başlığa tıklayınca kaynak tarayıcıda açılır.
 
 import { fetchNews, refreshNews } from './api.js';
