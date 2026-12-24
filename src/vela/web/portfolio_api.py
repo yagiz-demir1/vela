@@ -29,10 +29,11 @@ from vela.engine.multi_strategy import (HIGH_CORRELATION, combine_weights, norma
 from vela.engine.mixed_cash import earned, with_slots
 from vela.engine.orders import add_summaries
 from vela.engine.risk import halt_on_drawdown
-from vela.engine.portfolio import align_closes, equal_weight, run_portfolio
+from vela.engine.portfolio import align_closes, cost_rates, equal_weight, run_portfolio
 from vela.data.history import DEFAULT_START_NOTE
 from vela.indicators.coverage import flat_notes, late_notes
-from vela.metrics import finite_or_none, trade_count
+from vela.metrics import finite_or_none, hit_rate, trade_count
+from vela.metrics.trades import net_trade_returns, profit_factor
 from vela.research.evaluate import members_only, weekly_points
 from vela.results.db import log_screen_trials, screen_trials
 from vela.strategies import sandbox
@@ -187,6 +188,31 @@ def rule_notes(body: PortfolioTest, locked: set, blocked: set, halted: pd.Timest
     return notes + (risk_notes(body.risk, None, halted) if body.risk.active else [])
 
 
+def pooled_profit_factor(closes: pd.DataFrame, weights: list[pd.DataFrame], costs) -> float | None:
+    """G-1460: kâr faktörü, toplu testin portföy özetindeki gibi (net getiri sermayeye katkıdır). Birden çok tablo
+    verilirse işlemler ayrı sayılır (hesapta: her stratejinin payına düşen ağırlıklar; "İşlem" sayısıyla aynı işlemler)."""
+    rate = cost_rates(costs, closes)
+    return profit_factor(np.concatenate([net_trade_returns(closes, table, rate) for table in weights]))
+
+
+def pooled_hit_rate(closes: pd.DataFrame, sleeves: list[dict[str, pd.Series]]) -> float | None:
+    """G-1460: kolların bütün işlemlerinde maliyetsiz isabet oranı; işlem yoksa None."""
+    wins = trades = 0
+    for positions in sleeves:
+        for symbol, series in positions.items():
+            close = closes[symbol].dropna()
+            held = series.reindex(close.index).ffill().fillna(0.0)
+            if count := trade_count(held):
+                wins, trades = wins + hit_rate(close, held) * count, trades + count
+    return wins / trades if trades else None
+
+
+def pooled_ratios(closes: pd.DataFrame, weights: list[pd.DataFrame], sleeves: list[dict[str, pd.Series]], costs) -> dict:
+    """G-1460: kâr faktörü ve isabet oranı, fiyatların günlerinde ya da adımlarında. `trades`: kolların işlem sayısı."""
+    return {"profit_factor": pooled_profit_factor(closes, weights, costs), "hit_rate": pooled_hit_rate(closes, sleeves),
+            "trades": int(sum(trade_count(series) for positions in sleeves for series in positions.values()))}
+
+
 def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame], results_db: str,
                               prefetch: Callable[[list[str]], None] = lambda symbols: None,
                               check_own_page: Callable[[Request], None], runner: Callable | None = None) -> None:
@@ -325,24 +351,26 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
                                             cash_returns=with_slots(grid.cash(cash_returns, prices.index), slots),
                                             short_interest=futures))
 
-        def held_by_sleeve(index: int, halted: pd.Timestamp | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
-            """Kolun hesaptaki ağırlıkları ve payları (boştaki para, G-1400), hesabın günlerinde ya da adımlarında."""
+        def held_by_sleeve(index: int, halted: pd.Timestamp | None = None) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
+            """Kolun hesaptaki ağırlıkları, payları (boştaki para, G-1400) ve pozisyonları, hesabın günlerinde ya da
+            adımlarında. `halted`: azami düşüş sınırının aşıldığı gün; o kapanışta çıkılır, sonrası nakittir."""
             chosen = grid.account_positions(index, daily_positions[index], halted)
             # G-1032: pay da al-tut da kolun o günkü üyelerine dağıtılır
             counted = members_only(grid.account[list(chosen)], targets[index]["member"], chosen)
             return (sleeve_weights(counted.reindex(columns=closes.columns), chosen),
-                    equal_weight(counted).reindex(columns=closes.columns, fill_value=0.0))
+                    equal_weight(counted).reindex(columns=closes.columns, fill_value=0.0), chosen)
 
-        weights, slots, benchmarks, sleeves_out, returns = {}, {}, {}, [], {}
+        weights, slots, held_in, benchmarks, sleeves_out, returns = {}, {}, {}, {}, [], {}
         for index in range(len(sleeve_positions)):
             own = [symbol for symbol in closes.columns if symbol in daily_positions[index]]
             member = targets[index]["member"]
-            weights[index], slots[index] = held_by_sleeve(index)
+            weights[index], slots[index], held_in[index] = held_by_sleeve(index)
             benchmarks[index] = equal_weight(members_only(closes[own], member).reindex(columns=closes.columns))
             prices, chosen = grid.sleeve(index, daily_positions[index], own)
             counted = members_only(prices, member, chosen)
             own_slots = equal_weight(counted).reindex(columns=closes.columns, fill_value=0.0)
-            alone = run(prices, sleeve_weights(counted, chosen), own_slots)
+            own_weights = sleeve_weights(counted, chosen)
+            alone = run(prices, own_weights, own_slots)
             bench = benchmark_run(benchmarks[index])
             sleeve_base = earned(with_slots(base, benchmarks[index]))
             idle = earned(with_slots(cash_returns, grid.at_close(own_slots)))
@@ -350,30 +378,28 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
             sleeves_out.append({
                 "name": names[index],
                 "target": body.sleeves[index].target,
-                "weight": allocation[index],
-                "symbols": len(sleeve_positions[index]),
+                "weight": allocation[index], "symbols": len(sleeve_positions[index]),
                 "metrics": {**summary_metrics(alone["equity"], sleeve_base),
-                            "trades": int(sum(trade_count(series) for series in chosen.values()))},
+                            **pooled_ratios(prices, [own_weights[own]], [chosen], costs)},
                 "benchmark": summary_metrics(bench["equity"], sleeve_base),
                 "curve": weekly_points(alone["equity"]),
             })
 
-        combined = combine_weights(weights, allocation)
         shared, held = combine_weights(slots, allocation), combine_weights(benchmarks, allocation)
         sharpe_base = earned(with_slots(base, held))
-        account = run(grid.account, combined, shared)
+        account = run(grid.account, combine_weights(weights, allocation), shared)
         halted, without = None, None
         if body.risk.active and body.risk.max_drawdown_pct is not None:
             without = {key: value for key, value in summary_metrics(account["equity"], sharpe_base).items()
                        if key in ("total_return", "sharpe", "max_drawdown")}
-            halted = halt_on_drawdown(combined, account["equity"], body.risk.max_drawdown_pct)[1]
+            halted = halt_on_drawdown(account["equity"], account["equity"], body.risk.max_drawdown_pct)[1]
             if halted is not None:
-                stopped = {index: held_by_sleeve(index, halted) for index in weights} if any(stepped) else None
-                combined = (halt_on_drawdown(combined, account["equity"], body.risk.max_drawdown_pct)[0] if stopped is None
-                            else combine_weights({index: pair[0] for index, pair in stopped.items()}, allocation))
-                account = run(grid.account, combined, shared)
+                for index in weights:
+                    weights[index], _, held_in[index] = held_by_sleeve(index, halted)
+                account = run(grid.account, combine_weights(weights, allocation), shared)
         account_bench = benchmark_run(held)
         portfolio = {**summary_metrics(account["equity"], sharpe_base),
+                     **pooled_ratios(grid.account, [weights[i] * allocation[i] for i in weights], list(held_in.values()), costs),
                      "trades": sum(sleeve["metrics"]["trades"] for sleeve in sleeves_out)}
         benchmark = summary_metrics(account_bench["equity"], sharpe_base)
         order_summary, order_texts = order_report(stepped, sleeve_orders, halted, body.assumptions)

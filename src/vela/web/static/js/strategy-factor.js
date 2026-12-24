@@ -160,6 +160,7 @@ function renderTable(result) {
       element('td', tone(metrics.total_return), percent(metrics.total_return, true)),
       element('td', tone(metrics.annual_return), percent(metrics.annual_return, true)),
       element('td', '', decimal(metrics.sharpe)),
+      element('td', '', decimal(metrics.sortino)),
       element('td', '', percent(metrics.max_drawdown, true)),
       element('td', '', key === 'index' ? '–' : percent(part.turnover)),
     );

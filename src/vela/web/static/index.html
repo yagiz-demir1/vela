@@ -362,8 +362,8 @@
         <div class="tablo-kaydirma">
           <table id="karsilastirma-matrisi" class="veri-tablosu" hidden></table>
           <table id="toplu-tablosu" class="veri-tablosu">
-            <thead><tr><th>Sembol</th><th>Ad</th><th>Getiri</th><th title="Enflasyondan arındırılmış getiri">Reel</th><th>Al-tut</th><th>Sharpe</th><th>Al-tut Sharpe</th><th title="En büyük düşüş">Düşüş</th><th>İşlem</th></tr></thead>
-            <tbody><tr><td class="soluk-not" colspan="9">Henüz toplu test yapılmadı.</td></tr></tbody>
+            <thead><tr><th>Sembol</th><th>Ad</th><th>Getiri</th><th title="Enflasyondan arındırılmış getiri">Reel</th><th>Al-tut</th><th>Sharpe</th><th>Al-tut Sharpe</th><th data-olcu="sortino">Sortino</th><th data-olcu="kar-faktoru">Kâr faktörü</th><th title="En büyük düşüş">Düşüş</th><th data-olcu="en-kotu-iyi">Ort. en kötü / en iyi</th><th>İşlem</th></tr></thead>
+            <tbody><tr><td class="soluk-not" colspan="12">Henüz toplu test yapılmadı.</td></tr></tbody>
           </table>
         </div>
       </div>
@@ -670,8 +670,8 @@
     <span id="capraz-ayrinti-baslik" class="kucuk-baslik">Sembol sonuçları</span>
     <div class="tablo-cercevesi">
       <table id="capraz-semboller" class="veri-tablosu aday-tablosu piyasa-tablosu">
-        <thead><tr><th>Liste</th><th>Sembol</th><th>Ad</th><th>Getiri</th><th>Al-tut</th><th>Sharpe</th><th>Al-tut Sharpe</th><th>İşlem</th><th>Sonuç</th></tr></thead>
-        <tbody><tr><td class="soluk-not" colspan="9">Henüz çapraz test yapılmadı.</td></tr></tbody>
+        <thead><tr><th>Liste</th><th>Sembol</th><th>Ad</th><th>Getiri</th><th>Al-tut</th><th>Sharpe</th><th>Al-tut Sharpe</th><th data-olcu="sortino">Sortino</th><th data-olcu="kar-faktoru">Kâr faktörü</th><th data-olcu="en-kotu-iyi">Ort. en kötü / en iyi</th><th>İşlem</th><th>Sonuç</th></tr></thead>
+        <tbody><tr><td class="soluk-not" colspan="12">Henüz çapraz test yapılmadı.</td></tr></tbody>
       </table>
     </div>
     <p class="soluk-not">Nasıl okunur: aynı piyasadaki hisseler birlikte hareket eder, bu yüzden 100 hisse 100 ayrı kanıt değildir. "Etkin sembol sayısı" bu benzerliği hesaba katar; şans olasılığı onunla hesaplanır. Her sembol bir deneme olarak kaydedilir.</p>
@@ -706,8 +706,8 @@
     </div>
     <div class="tablo-kaydirma portfoy-sag">
       <table id="portfoy-tablosu" class="veri-tablosu">
-        <thead><tr><th>Strateji</th><th>Nerede</th><th>Pay</th><th>Getiri</th><th>Al-tut</th><th>Sharpe</th><th title="En büyük düşüş">Düşüş</th><th>İşlem</th></tr></thead>
-        <tbody><tr><td class="soluk-not" colspan="8">Henüz karma testi yapılmadı.</td></tr></tbody>
+        <thead><tr><th>Strateji</th><th>Nerede</th><th>Pay</th><th>Getiri</th><th>Al-tut</th><th>Sharpe</th><th data-olcu="sortino">Sortino</th><th data-olcu="kar-faktoru">Kâr faktörü</th><th title="En büyük düşüş">Düşüş</th><th>İşlem</th></tr></thead>
+        <tbody><tr><td class="soluk-not" colspan="10">Henüz karma testi yapılmadı.</td></tr></tbody>
       </table>
       <h3 class="portfoy-alt-baslik" id="portfoy-korelasyon-baslik" hidden>Benzerlik (günlük getiri korelasyonu)</h3>
       <table id="portfoy-korelasyon" class="veri-tablosu" hidden></table>
@@ -959,8 +959,8 @@
     </div>
     <div class="tablo-kaydirma portfoy-sag" data-faktor-gorunum="portfoy">
       <table id="faktor-tablosu" class="veri-tablosu">
-        <thead><tr><th>Portföy</th><th>Getiri</th><th>Yıllık</th><th>Sharpe</th><th title="En büyük düşüş">Düşüş</th><th title="Dengeleme başına satılıp yerine alınan kısım">Devir</th></tr></thead>
-        <tbody><tr><td class="soluk-not" colspan="6">Henüz faktör testi yapılmadı.</td></tr></tbody>
+        <thead><tr><th>Portföy</th><th>Getiri</th><th>Yıllık</th><th>Sharpe</th><th data-olcu="sortino">Sortino</th><th title="En büyük düşüş">Düşüş</th><th title="Dengeleme başına satılıp yerine alınan kısım">Devir</th></tr></thead>
+        <tbody><tr><td class="soluk-not" colspan="7">Henüz faktör testi yapılmadı.</td></tr></tbody>
       </table>
       <div id="faktor-secilenler"></div>
       <div id="faktor-grafigi" class="sermaye-grafigi portfoy-grafigi" aria-label="Faktör portföylerinin sermaye eğrileri" hidden></div>

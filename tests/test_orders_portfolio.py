@@ -32,7 +32,7 @@ def test_a_sleeve_equals_the_single_test(client, execution):
     data = mix(client, (STOPPED, "AAPL"), (DIP, "MSFT"), **choice)
     for sleeve, code, symbol in zip(data["sleeves"], (STOPPED, DIP), ("AAPL", "MSFT")):
         alone = result_of(client, code, symbol=symbol, **choice)["metrics"]
-        for key in ("total_return", "sharpe", "max_drawdown", "trades"):
+        for key in ("total_return", "sharpe", "max_drawdown", "trades", "sortino", "profit_factor", "hit_rate"):
             assert sleeve["metrics"][key] == pytest.approx(alone[key]), key
     assert data["orders"]["takes"] > 0 and data["orders"]["trails"] > 0 and data["orders"]["filled"] > 0
     assert any("Emirler gün içinde" in note for note in data["notes"])
@@ -43,6 +43,8 @@ def test_two_equal_sleeves_equal_the_single_test(client):
     alone = result_of(client)["metrics"]
     assert data["portfolio"]["total_return"] == pytest.approx(alone["total_return"])
     assert data["portfolio"]["max_drawdown"] == pytest.approx(alone["max_drawdown"])
+    assert data["portfolio"]["hit_rate"] == pytest.approx(alone["hit_rate"])
+    assert data["portfolio"]["profit_factor"] == pytest.approx(alone["profit_factor"], rel=0.01)
     assert data["correlation"]["matrix"][0][1] == pytest.approx(1.0)
 
 

@@ -19,7 +19,7 @@ from vela.engine.mixed_cash import MixedCash, earned
 from vela.engine.orders import Orders, add_summaries
 from vela.engine.portfolio import align_closes
 from vela.engine.sessions import spread_cash
-from vela.metrics import equity_metrics, finite_or_none
+from vela.metrics import equity_metrics, finite_or_none, sortino
 from vela.research.evaluate import NO_INTEREST_NOTE, Member, evaluate_candidate
 from vela.research.layered import Account, LayeredBook
 from vela.web.assumptions import (Assumptions, allowed_positions, cost_free_note, cost_note, effective_cost, half_day_steps,
@@ -34,9 +34,10 @@ METRIC_KEYS = ("total_return", "annual_return", "annual_volatility", "sharpe", "
 
 
 def summary_metrics(equity: pd.Series, sharpe_base: pd.Series | None) -> dict:
-    """Portföy ve faktör testinin özet ölçüleri (JSON'a yazılabilir: NaN/sonsuz → None). Sharpe `sharpe_base`'in üstü."""
-    return {key: finite_or_none(value) for key, value in equity_metrics(equity, cash_returns=sharpe_base).items()
-            if key in METRIC_KEYS}
+    """Portföy ve faktör testinin özet ölçüleri (JSON'a yazılabilir: NaN/sonsuz → None). Sharpe ve
+    Sortino (G-1460) `sharpe_base`'in üstü."""
+    return {**{key: finite_or_none(value) for key, value in equity_metrics(equity, cash_returns=sharpe_base).items()
+               if key in METRIC_KEYS}, "sortino": finite_or_none(sortino(equity, sharpe_base))}
 
 
 def lag_for_execution(positions: dict[str, pd.Series], assumptions: Assumptions) -> tuple[dict[str, pd.Series], list[str]]:

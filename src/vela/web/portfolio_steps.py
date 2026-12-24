@@ -24,7 +24,8 @@ class DayGrid:
         self.closes = self.account = closes
 
     def account_positions(self, index: int, positions: dict[str, pd.Series], halted: pd.Timestamp | None = None) -> dict:
-        return positions
+        return positions if halted is None else {symbol: series.where(series.index < halted, 0.0)
+                                                 for symbol, series in positions.items()}
 
     def sleeve(self, index: int, positions: dict[str, pd.Series], own: list[str]) -> tuple[pd.DataFrame, dict]:
         return self.closes[own], positions
