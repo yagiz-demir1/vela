@@ -2241,3 +2241,157 @@ Gözlemler:
 - İşlev sadece programın indirdiği dosyaları verir; dosya işlevden geçmez (ücretsiz planın trafiği dolmasın).
 - Kayıtlı anahtar varsa önce o kullanılır; GitHub onu kabul etmezse giriş yapılmış hesapla sürer. Ayarlar'daki anahtar kutusu da kalkacak (Yağız, 22.12), ama gerçek girişle veri indiği doğrulandıktan sonra: arada kimse verisiz kalmasın. Kayıtlı anahtar kutu kalkınca da okunur.
 - Hesabı olan herkes gizli fiyat paketini okur: yeni kayıtlar açılmadan önce veri lisansı yeniden değerlendirilmeli.
+
+## 23.12: Kalite puanına brüt kâr / toplam varlık girdi, ağırlıklar ve üst sınır aynı (G-1013)
+
+Yağız 23.12 ("1. olsun"): ölçülen kazanç anlamsız olduğu halde ölçünün eklenmesini istedi. Ölçüm (S&P 500, 2012–2024, geliştirme dönemi): eski üç ölçüye eklemek yılda +0,22 puan (t 0,43), yani şanstan ayırt edilemez. Kaynak: Novy-Marx (2013).
+
+- **Karar:** kalite (23) dört ölçünün ortalaması oldu: Piotroski, net kâr marjı, brüt kâr / varlık, borç / özkaynak. Grup ağırlıkları değişmedi. Bütün listelerde aynı kural geçerlidir; BIST, DAX, FTSE ve Nikkei'de geçmiş testi yapılmadı.
+- **Finans şirketleri:** banka, sigorta, aracı kurum, borsa, finansal teknoloji ve diğer finans şirketlerinde kullanılmaz (kaynak çalışma da finansı dışarıda bırakır). Varlıklarının çoğu müşteri parasıdır (LSEG %1, CME %3). Kalitesi kalan ölçülerden hesaplanır. Katalogda finans yazan dört şirketin sektörü düzeltildi: CBRE, CSGP, INVH gayrimenkul, EFX iş hizmetleri.
+- **Üst zaman dilimi:** `g.haftalik` ve `g.aylik` sadece ilk dokuz oranı taşıyordu; ROA, brüt marj, PEG, Piotroski gibi yedi oran hep boş geliyordu. Artık hepsi taşınır.
+- **Brüt kârı olmayan şirket** cezalandırılmaz, ölçü ortalamaya girmez. Brüt kâr satıştan büyükse (SAHOL, IBKR) ölçü boş kalır.
+- **Puan değişimi (22.12 verisi, sektör düzeltmeleri dahil):** ortalama mutlak değişim BIST 100'de 1,2, S&P 500'de 1,7, FTSE 100'de 1,2, Nikkei 225'te 1,9 puan (69 üzerinden). En iyi 20 hissenin BIST 100'de 17'si, S&P 500'de 18'i aynı kaldı. En çok değişen: EFX +10,7, IRM +9,1, COST −8,7, ELV −8,0.
+- **Sağlık hizmetleri:** hastane, sağlık sigortası ve laboratuvarda da kullanılmaz. Çoğu tazminat ve personel giderini satış maliyetine yazmaz (UNH: brüt marj %88, faaliyet marjı %5; UHS, ELV, CVS, EHC, THC benzer). Rakamdan ayıran bir eşik bulunamadı: Datadog, Expedia, Rentokil gibi şirketlerde aynı marj farkı gerçek. Bu yüzden kural sektöre bağlandı ve katalogda "Sağlık", "Tıbbi cihaz" ya da "Biyoteknoloji" yazan 17 şirket yeni "Sağlık hizmetleri" sektörüne alındı; F/K gibi ölçülerde de artık kendi benzerleriyle karşılaştırılırlar. Brüt kârı doğru görünenler de (CI, LH, FME.DE) bu ölçüyü kaybeder. Endeks güncellemesi yeni hastane ve bakım şirketini bu sektörle ekler; Nasdaq sağlık sigortasını ayrı yazmayabilir, yeni giren sigortacının sektörü elle denetlenmeli.
+- **Bilinen eksik:** sağlık dışında da maliyetin bir kısmını satış maliyetine yazmayan şirketler olabilir (şüpheli: RRC, CAR, SVT.L). Bunlar ayrılmadı.
+- G-948'deki geçmiş testi eski üç ölçülü kaliteyle yapıldı; yeni puanla tekrarlanmadı (her tekrar yeni bir denemedir).
+
+## 23.12: Sonucun yanında güvenilirliği de yazar: gereken süre, ayarların ortalaması, en iyi 5 işlem (G-1010, G-1011, G-1012)
+
+Yağız 23.12 ("1. ve 2. olsun ve geliştirmeler"): 22.12 kaynak araştırmasının hesabı değiştirmeyen üç önerisi. Hiçbiri kararı ("final testine hazır" gibi) değiştirmez, sadece bilgi verir.
+
+- **Gereken süre:** "iyi strateji" bilgi oranı 1 olandır (al-tut'a yıllık farkı, farkın oynaklığı kadar); süre, karnenin kendi güven aralığıyla %80 olasılıkla "iyi" çıkacağı uzunluktur: (1,96 + 0,84)² = 7,8 yıl. Denenen takip arttıkça (Bonferroni) uzar; durdurulan takip de sayılır, yoksa kötüleri durdurmak kalanı kanıta yaklaştırırdı. GitHub'daki beş sabit strateji ekranda olmadığı için burada sayılmaz (karnede sayılır). Takibin o ana kadarki farkından süre hesaplanmadı: kısa kayıtta o fark gürültüdür. İleri test karnesi ekranı 12.12'de kaldırıldığı için sayı "Sanal portföyde takip" tablosundadır; `/api/karne` da taşır.
+- **Ortalama:** ayarların tek tek ölçülerinin ortalamasıdır, ayarları birlikte kullanan portföy değildir (onun Sharpe'ı daha yüksek çıkar ve beklenti olarak okunursa yanıltır). 3'ten az işlemli ve hatalı ayar girmez. Her ayar kendi al-tut'uyla karşılaştırılır: bir sembolde hata veren ayarın al-tut'u da o sembolsüzdür.
+- **En iyi 5 işlem:** portföye net bileşik katkısı (maliyet, ödünç ve kaçırılan faiz düşülmüş) en yüksek 5 işlemin günleri nakde çevrilip aynı motor, maliyet ve faizle yeniden ölçülür. 5 ve daha az işlemde sayı yerine uyarı yazılır. Her strateji en iyi işlemleri çıkınca düşer: tek başına eleme ölçütü değildir, sadece kazancın kaç işleme dayandığını gösterir.
+
+## 23.12: Piyasası kapanmamış günün fiyatı kapanış sayılmaz (G-1061)
+
+- **Sorun:** Yahoo gün içinde o anki fiyatı "kapanış" sütununda verir. Önbellek aynı gün yeniden sormuyordu, sanal portföy bu fiyatı kalıcı yazabiliyordu. 22.12 gece paketinde 100 BIST hissesinin 94'ünün kapanışı yanlıştı: öğlenki çalışma yarım mumu sakladı, akşam Yahoo o günü vermediği için eldeki kaldı.
+- **Karar:** Kapanış saatleri tek yerde (`data/market_close.py`); gün, kapanıştan 30 dakika sonra bitmiş sayılır. Önbellek bitmemiş günü işaretler ve kapanınca yeniden ister; gelmezse mum ekranda kalır ama sanal portföye yazılmaz. Gece işi bitmemiş günü saklamaz ve pakete koymaz.
+- **Bedeli:** Yahoo bir günü geç verirse o gün pakette ve hizalı tabloda ertesi çalışmaya kadar eksik olur (döviz ve vadelide akşam çalışmasında hep). Eksik gün yanlış günden iyidir; program paketten sonraki günleri kaynaktan ister.
+
+## 23.12: OECD güven serileri strateji testinde yasak, grafikte kalır (G-1030)
+
+- 8 seri de OECD'nin öncü gösterge akışından (`DSD_STES@DF_CLI`, "AA") gelir. Aylık değişimlerinin gecikme-1 özilişkisi .70–.92; ham serilerde (işsizlik, büyüme) sıfıra yakın. Bu, iki yönlü yumuşatma izidir: bir ayın değerine sonraki aylar karışır. OECD belgesi süzgeci öncü gösterge için anlatır, güven serilerinin adını vermez: çok olası, kesin değil.
+- Yayın tarihini geciktirmek düzeltmez (değer sonradan değişir) ve geleceğe bakma denetimi fiyatı keser, makro dosyayı kesmez; bu yüzden denetime bırakılmadı, seri yasaklandı.
+- Eski adaylar silinmez, "geleceğe bakıyor" sayılır. Şans testinin ailesinde kalırlar: denenmişlerdir, çıkarmak çıtayı düşürürdü.
+
+## 23.12: Boştaki para eski yıllarda da faiz kazanır; kayıtlı sonuçlar değişmez (G-1031)
+
+- Eski kararlar G-743'te sadece nedensellik tablosuna verilmişti ("backtest sonuçları değişmesin"). Sonuç: 2000'de başlayan euro testinde 14 yıl faizsizdi; nakitte bekleyen strateji olduğundan kötü, al-tut'un Sharpe'ı olduğundan iyi görünüyordu.
+- Kayıtlı adaylar yeniden hesaplanmaz: şans testi nakit faizini beceri saymadığı için p-değeri neredeyse değişmez (ölçüldü). Eski ve yeni oturumun yıllık getirisi yan yana konurken yarım puana kadar fark bundandır.
+- Eski adayın şans testi o günkü nakit hesabıyla yapılır (`history=False`): eğride olmayan faiz çıkarılsaydı aday yanlışlıkla kötü ölçülürdü.
+
+## 23.12: Finansal borç kiralamayı içerir, FD/FAVÖK ve Piotroski faaliyet kiralaması olmadan (G-1072)
+
+- **Neden içerir:** UFRS'de (Avrupa) ve Yahoo'nun borç rakamında kiralama borçtur; SEC kaydında yoktu. Aynı puanda Microsoft'un borç/özkaynağı 0,13, Yahoo tanımıyla 0,33'tü.
+- **FD/FAVÖK neden ayrı:** ABD muhasebesinde faaliyet kirası FAVÖK'ten düşülür. Borca da katılırsa kira iki kez sayılır, ABD şirketleri pahalı görünür.
+- **Piotroski neden ayrı:** faaliyet kiralaması ABD bilançosuna 2019'da girdi; borç bir yılda artmış görünürdü.
+- Sadece kiralaması bilinen şirkette borç boş kalır: asıl borç başka bir etikette olabilir. Borç/özkaynakta 2019'da ABD'de bir basamak vardır (Avrupa'da da, UFRS 16).
+
+## 23.12: Açığa satışta satılan adet sabittir (G-1070)
+
+- **Eskisi:** motor açık pozisyonu her gün sermayenin %100'üne maliyetsiz geri ayarlıyordu. Sonuç, programın kendi işlem listesiyle ve backtesting.py/vectorbt ile tutmuyordu; çoğu sembolde zarar olduğundan büyük görünüyordu.
+- **Yenisi:** hedef pozisyon değişmedikçe adet değişmez. Zarar büyürse pozisyon sermayeden büyük olabilir; sermaye biterse test 0'da kalır (teminat çağrısı modellenmez).
+- **Değişmeyen:** çok sembollü portföy ağırlıkları her gün dengelemeye devam eder (portföyün tanımı); 0–1 arası alım pozisyonları da eskisi gibidir. Nakit faizi ve ödünç maliyeti pozisyonun oranını değiştirmez (küçük yaklaşım).
+- Kayıtlı eski sonuçlar yeniden hesaplanmaz: açığa satan eski ve yeni test yan yana konursa fark bundan olabilir. Sanal portföyün getirisi günlükten hesaplandığı için yeni kurala geçer.
+
+## 23.12: 2000 öncesi yalnız DAX ve NASDAQ-100'de, yalnız bütün semboller eskiyse (G-1033)
+
+- Neden: şans testinin gücü. Gerçek bir üstünlük (kalan Sharpe 0,5) 200 deneme içinde 2000'den başlayan geçmişle yaklaşık %25, 1985/1987'den başlayanla %47 olasılıkla kanıtlanıyor (23.12 ölçümü).
+- Karışık sepet 2000'de başlar: yoksa ilk 15 yıl tek endeksin sonucu olur ve sepet diye okunurdu.
+- O yıllar artık görülmüş veridir: iki sabit kural 23.12'de bir kez sınandı (NASDAQ-100 50/200 kaldı, DAX "Kış yarısı ve trend" kanıtsız); bu yıllar "hiç görülmemiş" kanıt sayılmaz.
+- Euro 1999'da başladığı için DAX'ta boştaki para o yıllarda Almanya'nın politika faizini (Bundesbank repo faizi) kazanır; ECB mevduat faizinden yaklaşık 1 puan yüksek bir seridir, 1999 başında basamak olur.
+
+## 23.12: Fiyat geçmişindeki yanlış basamaklar kaynağına göre üç yolla düzelir (G-1067)
+
+- **BIST:** 2012 sonrasında da düzeltilmiş kapanışın katsayısı İş Yatırım'dan alınır; günlük hareketler Yahoo'nunkidir. %8'den büyük basamakta günün hareketini büyüten taraf kaybeder: 100 hisseden FENER (11.10.2018 bedellisi) ve GLYHO'da (01.08.2014) kaynaklar uyuşmuyor, Yahoo'nunki kaldı.
+- **Yabancı hisseler:** ikinci ücretsiz kaynak yok. Eski şirketin serisi ve ana listelemeden önceki donuk günler atılır (`FIRST_DAY`), tek günlük yanlışlar elle yazılmış getiriyle düzelir (`STEP_RETURNS`). Dağıtılan hissenin değeri bilinmeyen 13 hissede o günün endeks getirisi yazıldı: ölçüm değil, en az zararlı tahmin.
+- **Aralık dışı kapanış:** ancak iki komşu kapanış da aralığın ucuna çok daha yakınsa düzelir. Londra'da aralık dışı 1.500 kapanışın çoğunda yanlış olan kapanış değil aralıktı (az işlem gören günler); hepsini kırpmak doğru kapanışları bozardı.
+- Ölçüm (eşit ağırlık, bugünkü üyeler, yıllık): Nikkei 2001'den beri %22,9 → %12,1; DAX 40 2000'den beri %11,7 → %10,8; FTSE 100 %10,6 → %9,8; BIST 100 2024'ten beri %14,2 → %16,6; S&P 500 aynı. Bu hisselerle önce yapılmış testler yeniden çalıştırılmalı; endeksin kendisiyle yapılanlar etkilenmez.
+
+## 23.12: Yanlış pay sayısı okunurken onarılır, onarılamayan boş kalır (G-1062)
+
+- **Sorun:** Piyasa değeri = pay sayısı × ham fiyat. SEC'te 100 kadar şirketin bazı dönemlerinde pay sayısı bin ya da milyon kat yanlış ya da simgesel (1, 100, 1000). Yahoo bölünmeden sonra eski dönemlerin pay sayısını da yeniler, fiyatla birlikte bölünme iki kez sayılır: 83 Japon hissesinde F/K ve PD/DD geçmişi 2 ile 25 kat yüksekti. BRK-B'de sayı A sınıfı karşılığıydı.
+- **Karar:** Onarım kayıt okunurken yapılır (`data/share_counts.py`), diskteki kayıt ve SEC'ten indirme değişmez. Bölünmelerden arındırılmış sayının komşu dönemlere uyması ölçüdür; uymayan sayı boşaltılır ve önceki dönemin payı kullanılır.
+- **Bedeli:** Yahoo kaynaklı hissede son bölünmeden sonra dönem açıklanana kadar piyasa değerli oranlar boştur (bugün 6861.T, 8766.T, FCIT.L): sayının eski mi yeni mi olduğu ayırt edilemez. Bütün dönemleri aynı katla yanlış olan şirketi bu yöntem görmez.
+- En yeni dönemde 6 kattan büyük artış sonraki döneme kadar boş kalır. Fiyatı tam 2 ya da 3 kat düşüren şirket ayrılması bölünmeden ayırt edilemez (fiyat verisinde bölünme listesi yok): öncesinde az dönem varsa ya da kaynak Yahoo ise pay sayısı yanlış bölünebilir.
+- Piotroski'nin "yeni pay çıkarmadı" ölçütü bölünmeyi artık pay artışı saymaz.
+- 69 puanın geçmiş testi (G-948) onarımdan önce yapıldı, tekrar edilmedi.
+
+## 23.12: Kayıt herkese açık, veri paketi onayla (G-1130)
+
+- Neden: `vela-veri` gizli kalmalı, ama giriş yapan herkes veri paketini indirebiliyordu. Onay sunucuda (`uyeler` tablosu ve `veri` işlevi) aranır; programdaki yazı sadece bilgidir.
+- E-posta doğrulanmaz: Supabase'in ücretsiz posta sunucusu yalnız proje ekibine yollar, ücretli hizmete geçilmez. Bu yüzden onay e-postaya değil, kişinin programında gördüğü koda bakılarak verilir. Bedeli: unutulan şifre e-postayla yenilenemez.
+- Onaysız hesap da eşitlenir (hesap başına 2 MB). Onay bekleyen 50 hesapta yeni kayıt durur: otomatik hesaplar ücretsiz veritabanını dolduramaz. Bedeli: kötü niyetli biri kaydı geçici olarak kapatabilir.
+
+## 23.12: Endeks listesinde pay da al-tut da o günün üyelerine dağıtılır (G-1032)
+
+- Araştırma oturumları bugünkü üyelerle ölçülüyordu; toplu test ve strateji karması eski üyeleri alıyor ama al-tut'u ve payları bütün sembollere dağıtıyordu. Hisse endekse girmeden önce yükseldiyse bu al-tut'a yazılıyordu. Ölçüm (2000–2024, eşit ağırlık): DAX 40 %11,2 → %5,7, S&P 500 %18,0 → %12,3; ayrı yazılmış bir hesapla aynı.
+- Eski üyeler oturumda ayrı sütunda (`former`) durur. Neden: "Bugün ne diyor?" ve takip, oturumun listesini kullanır; endeksten çıkmış hisseyle işlem yapılmamalı. Sütunu boş olan eski oturum eski hesapla kalır: final testi geliştirme dönemiyle aynı hesaptır.
+- Endeksten çıktığı gün satılamayan (tavan/taban) hisse satılana kadar payda sayılır; üyelik satışı zorlasaydı kilitli günde satılmış gibi olurdu.
+
+## 23.12: Yeni başlıklar da batch işiyle sınıflanır; haber sayfaları kendiliğinden güncellenir (G-1050, G-1051, G-1052)
+
+Yağız 23.12 kartta "Üçünü de düzelt".
+
+- **Neden batch:** 19.12–22.12 arasında 25 taramanın 4'ü yeşildi (14 Flex zaman aşımı, 6 Flex 503, 1 süre bütçesi). Başlık kaybolmadı ama yeni satırların %67'si zaten beklemeye kalıp batch'e gidiyordu (ortanca 5,5 saat gecikme). Canlı istek kalkınca bu hata kaynağı kalkar.
+- **Bedeli:** hiçbir yeni başlık taramanın içinde sınıflanmaz; en yeni başlıkların türü çoğunlukla sonraki taramada (yaklaşık 4 saat) gelir. Batch işi en çok 24 saat sürebilir; nadir tür alan başlık iki ayrı batch işi ister (G-818), yani en az iki tarama (yaklaşık 8 saat). Geri dönüş: `--yeni canli`, ya da `vela-veri` değişkeni `HABER_BEKLEYEN=canli` (bekleyenlerle birlikte bütün yol).
+- **Kendiliğinden güncelleme:** eşik 4 saat (tarama sıklığı). Arşivde sadece haber dosyaları iner, fiyat paketine dokunulmaz; başarısız deneme 30 dakika tekrarlanmaz ve sayfaya hata yazmaz (düğme yazar).
+
+## 23.12: Endeks listesinde satırın al-tut'u da üyelik günlerinde; eşitlik yarım sayılır (G-1160)
+
+- Toplu test satırı ve çapraz test, al-tut'u hissenin bütün geçmişinde ölçüyordu, stratejiyi sadece endekste olduğu günlerde. Hisse
+  endekse çoğu zaman yükseldikten sonra girer; strateji bu yüzden olduğundan kötü görünüyordu.
+- Al-tut artık üyelik günlerinde alımda olan bir stratejidir: aynı maliyet, tavan/taban kuralı ve boştaki paranın faizi.
+- Çapraz testte strateji al-tut'la aynıysa bu yenilgi değildir: şans hesabında yarım sayılır (yoksa 0/54 "geride" çıkardı).
+- Eski toplu ve çapraz test sonuçları yeniden hesaplanmaz; endeks listelerinde tekrar çalıştırılmalı.
+
+## 23.12: Endeks ve emtiada açığa satışın teminatı ile satış tutarı da faiz kazanır (G-1038)
+
+- **Sorun:** Boştaki pay 1 − |ağırlık| sayılıyordu: −1'de 0. Endeks açığa vadeliyle satılır; vadelinin fiyatı faizi içerir (vadeli getirisi ≈ endeks getirisi − faiz) ve teminat faizde kalır. Yani −1'in getirisi = −(endeks − faiz) + faiz = −endeks + 2 × faiz. Eski hesap yılda 2 × faiz eksikti (euroda 1995–2004'te ~5 puan).
+- **Karar:** Endeks ve emtiada boştaki pay 1 − ağırlık. Alım pozisyonları değişmez. Hep açıkta duran strateji şans testinde artık ~0 avantaj gösterir; eskiden cezalıydı.
+- **`=F` sembolleri de aynı kuralda:** Yahoo'nun serisi vade geçişlerini düzeltmeden ekler, uzun dönemde spotu izler (ES=F %6,35, S&P 500 %6,37 yılda, 2000–2026); içine gömülü faiz farkı yoktur.
+- **Kalan sapma:** Fiyat endeksinde (S&P 500, NASDAQ-100) temettü hesapta yok; açığa satış yılda temettü kadar iyi görünür, sonuçta notla yazar. DAX ve MDAX getiri endeksidir, sapma yok. Emtiada vade farkı faizden farklı olabilir (ör. petrol).
+- **Değişmeyenler:** Hissede satış tutarının faizini aracı kurum bireysel müşteriye genelde vermez, ayrıca ödünç maliyeti vardır. Dövizde borç alınan paranın faizi hesapta yok. İkisi de eski hesapta kalır.
+- Kayıtlı eski sonuçlar yeniden hesaplanmaz: eski endeks açığa satışları olduğundan kötü görünür, karşılaştırmak için yeniden test edilir. Şans testini kolaylaştırmazlar.
+
+## 23.12: Karşılaştırma endeksleri 1985'ten; geç başlayan seri uyarıdır, hata değil (G-1161)
+
+- S&P 500, FTSE 100 ve Nikkei 225, NASDAQ-100 ile aynı günden (1985-10-01) başlar. Yahoo'da daha eskisi var ama dolar faizi Eylül 1985'ten beri; ortak gün sepet testlerini de eşit tutar.
+- 23.12 ölçümü: 1985-1999 yıl sonu kapanışları bilinen değerlerle aynı, eksik ya da tekrarlı gün yok (Nikkei'de 1985 ve 1986'nın son günü hariç). S&P 500 açılışı çoğu yıl bir önceki kapanıştır: açılışla işlem yapan kural o çeyreklerde çalışmaz.
+- BIST 100 2000'de kalır: Yahoo'da Temmuz 1997'de başlıyor, TL politika faizi 2002'den.
+- Geç başlayan yardımcı seri testi durdurmaz, "Eksik veri" uyarısı verir: strateji o seriyi sadece ek süzgeç olarak kullanıyor olabilir.
+
+## 23.12: Atölyede başlangıç günü ölçümü kırpar, veriyi değil (G-1037)
+
+- Kod bütün geçmişte çalışır, fiyatlar ve pozisyonlar sonra seçilen günden kesilir (final testiyle aynı yol): 200 günlük ortalama ilk gün hazırdır.
+- Hazır kalıpların "denendi" kaydı başlangıç gününe göre ayrıdır; şans testinde ise bütün denemeler sayılmaya devam eder. Aynı kuralı farklı başlangıç günleriyle denemek de denemedir.
+
+## 23.12: Isı haritası elimizdeki veriden çizilir, eksik değer uydurulmaz (G-1110)
+
+Yağız 23.12: "bist 30 nasdaq 100 de ülkeye göre haritalı gösterelim, TradingView'da olduğu gibi"; "Piyasa bakışına eklensin üste sekme olarak".
+
+- **Şirket başına bilanço indirilmez:** pay sayısı veri paketinden ve gece kaydından gelir. Neden: S&P 500 için yüzlerce ayrı istek dakikalar sürerdi. **Bedeli:** kaydı olmayan hissenin piyasa değeri bilinmez (23.12'de 1.033 üyenin 10'u); kesik çizgili kutu endeksin ortanca boyunu alır, değer uydurulmaz.
+- **Günün aralığı dışındaki kapanış atılır:** 21.12.2026'da 7 Londra hissesinin kapanışı günün en yüksek/en düşüğünün dışındaydı (PSH sahte -%35). %1'den fazla dışarıdaki gün atılır; son iki güne denk gelirse 1 günlük değişim boş kalır. Fiyat verisinin kendisi düzeltilmedi.
+- **İki pay sınıfı:** GOOGL/GOOG, FOXA/FOX, NWSA/NWS'de her sınıf şirketin bütün değerini taşır; kutular ikiye bölünür, yoksa şirket iki kat görünürdü. PDD'nin bir ABD makbuzu 4 paydır; değeri dörde bölünür (509 yerine 127 milyar $).
+- **Londra'da dolar/euro ile fiyatlanan hisse** (CPG, IHG, MTLN) haritada son günün kuruyla sterline çevrilir; komşu kutularla aynı ölçü olsun. Kur yoksa değer bilinmiyor sayılır.
+- **14 geniş sektör:** katalogdaki 100'den çok ince sektör haritada okunmaz; sektör adına tıklayınca ince sektörler açılır.
+
+## 2026-12-23 · İleri günlükte kapanıştan önce yazılmış satırlar sayılmaz, silinmez (G-1069)
+- Karar: `recorded_at` anında o günün piyasası kapanmamışsa satır okurken hesaptan çıkarılır (`journal.final_rows`); `kayit/ileri` dalındaki dosya değişmez. Gün verilmeyen çalışma son 7 iş gününün eksik, kesinleşmiş günlerini yazar.
+- Neden: 850 satırın 570'i gün ortası fiyatıyla yazılmıştı (sinyal ve kapanış yanlış). Silmek geri alınamaz; okurken ayıklamak geri alınabilir (Yağız'ın 23.12 talimatı: önerilen seçenek, veri kalsın).
+- Sınır: çıkarılan günlerin arası tek adım sayılır; o aralıkta strateji son geçerli pozisyonunu taşımış kabul edilir.
+
+## 23.12: Oto Trend çizgisi kapalı formülle; kırılım işareti eski hesapla aynı kalır (G-1080)
+
+- Hızlandırılan göstergelerin yedisi eski hesapla son basamağa kadar aynı (aynı toplama sırası: `np.vecdot`, satır satır bitişik tablo). Oto Trend'de mum başına `np.polyfit` yerine kapalı regresyon formülü kullanılır; çizgiler son basamaklarda ayrılabilir (372.000 mumda ölçülen en büyük göreli fark 3e-14).
+- Kırılım bir karşılaştırma olduğu için son basamak sonucu değiştirebilir: kapanış çizgiye göreli 1e-9'dan yakınsa o mum eski yöntemle hesaplanır. Böylece işaretler (ve onlara bağlı strateji sonuçları) değişmez.
+- Bütün tabloyu `np.polyfit`'e topluca vermek denendi ve bırakıldı: bir mumun son basamağı tablodaki sonraki mumlara bağlı çıkıyor, geleceğe bakmama testi bunu yakalıyor.
+
+## 23.12: Alarmın eşitlenen kimliği `uid`; son kontrol ve tetiklenmeler eşitlenmez (G-982)
+
+- **Kimlik:** `id` her bilgisayarda 1'den başladığı için çakışır; eşitlemede `uid` kullanılır. Eski alarmın `uid`'si tanımından hesaplanır: aynı yedekten iki bilgisayara gelen alarm iki kez görünmez.
+- **Eşitlenen:** tanım, not, tekrar, açık/kapalı, kurulma zamanı. Son kontrol günü ve tetiklenmeler her bilgisayarda ayrıdır (her kontrolde değişir, sürekli eşitleme isterdi). Yeni gelen ya da başka yerde yeniden açılan alarm geçmiş günler için çalmaz.
+- **Silme:** tek seferlik alarmın çalınca kendiliğinden kapanması düzenleme sayılmaz; başka bilgisayardaki silme geçerlidir.
+- **Bilinen sınır:** strateji alarmı stratejinin dosya adını taşır, kodunu taşımaz. Kod stratejiyle birlikte gelir (3/3); gelen kod eklenmediyse ya da "Alma" denildiyse alarm buradaki kodla çalışır ya da stratejinin burada olmadığını yazar.
+- **Durum dosyası:** `esitleme.json`'un kopyası yanında tutulur (`esitleme.yedek.json`). Asıl dosya bozulursa hesap bağı ve sürümler kopyadan okunur; gönderilmemiş değişiklik hesaptakine yenilmez. Dosya hiç yoksa kopyaya bakılmaz: silmek hâlâ sıfırlamaktır.

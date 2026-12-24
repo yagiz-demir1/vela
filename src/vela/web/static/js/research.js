@@ -8,6 +8,7 @@ import {
 import { bindPageButton, onPageChange, showPage } from './pages.js';
 import { beats, percent, decimal, isoDay, windowsSummary } from './format.js';
 import { $, element, messageRow } from './dom.js';
+import { fitCurve } from './theme.js';
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
 import { equityChart } from './equity-chart.js';
 import { EXAMPLE_GROUPS, OWN_CODE_EXAMPLES } from './own-code-examples.js';
@@ -547,7 +548,7 @@ function renderChart(container, result) {
 
 /** Rapor büyüyüp küçülünce sermaye eğrisi yeni genişliğe sığdırılır (G-770). */
 function fitChart() {
-  requestAnimationFrame(() => page.chart?.timeScale().fitContent());
+  requestAnimationFrame(() => { if (page.chart) fitCurve(page.chart); });
 }
 
 function resetConfirm(button) {
