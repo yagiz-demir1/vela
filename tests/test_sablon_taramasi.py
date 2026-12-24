@@ -152,3 +152,15 @@ def test_typed_cost_matters_only_with_fixed_cost():  # G-1404
     assert same_conditions(market, 10.0, market.model_dump(), 25.0)
     assert not same_conditions(fixed, 10.0, fixed.model_dump(), 25.0)
     assert not same_conditions(fixed, 10.0, None, 10.0)  # varsayımı bilinmeyen eski oturum
+
+
+def test_mixed_currency_results_of_the_old_interest_rule_are_measured_again(tmp_path):  # G-1400
+    db = str(tmp_path / "sonuc.sqlite")
+    session = store.create_session(db, "Hazır şablonlar", ["^NDX", "XU100.IS"], "Deneme", 2, 10.0, source="sablon")
+    store.add_candidate(db, session, "eski", "ESKİ", result={"details": {"symbols": []}})
+    store.add_candidate(db, session, "yeni", "YENİ", result={"details": {"symbols": [], "symbols_cash": True}})
+
+    def tried(own_interest):
+        return store.tried_codes(db, ["^NDX", "XU100.IS"], "sablon", same_conditions=lambda cost, stored: True, own_interest=own_interest)
+
+    assert tried(True) == {"YENİ"} and tried(False) == {"ESKİ", "YENİ"}

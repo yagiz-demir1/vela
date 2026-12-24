@@ -9,7 +9,7 @@
     "spot hedefi": "the spot target",
     "vadeli hedefi": "the futures target (vadeli)",
     "opsiyon hedefi": "the option target (opsiyon)",
-    "gün sayısı gibi tam sayı isteyen yere kesirli sayı verildi (ör. 20.5); değeri ya da arama adımını tam sayı yap.": "a fraction (e.g. 20.5) was given where a whole number is needed, such as a number of days; make the value or the search step a whole number.",
+    "gün sayısı gibi tam sayı isteyen yere kesirli (ör. 20.5), eksi ya da metin bir değer verildi; değeri ya da arama adımını düzelt.": "a fractional (e.g. 20.5), negative or text value was given where a whole number is needed, such as a number of days; correct the value or the search step.",
     "Tavan/taban kuralı katmanlı stratejide uygulanmadı: kilitli günde de işlem yapılmış sayıldı.": "The price limit rule was not applied to this layered strategy: trades were assumed to go through on locked days too.",
     "BIST'te açığa satış yasağı hissenin kendisi içindir; vadeliyle açığa satış serbest sayıldı.": "The BIST short selling ban covers the stock itself; shorting through futures was assumed to be allowed.",
     "İzin verilmeyen ad: format; metni f\"...\" ile yaz.": "Name not allowed: format; write the text as f\"...\".",
