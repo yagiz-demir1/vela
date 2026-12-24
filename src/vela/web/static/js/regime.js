@@ -9,6 +9,7 @@
 // Şeritler ayrı bir HTML katmanıdır (basışlar grafiğe ve çizim araçlarına gider). Testler için #rejim-katmani
 // üzerinde: data-bolge-sayisi (mumlara yerleşen bölge sayısı), data-gizli, data-simdi (son rejim).
 
+import { onPricePaneResize } from './dom.js';
 import { fetchRegime } from './api.js';
 
 const HIDDEN_KEY = 'vela.rejim.gizli';
@@ -128,6 +129,7 @@ export function setupRegimes({ chart, host, toggle }) {
   chart.timeScale().subscribeVisibleLogicalRangeChange(render);
   chart.timeScale().subscribeSizeChange(render);
   new ResizeObserver(render).observe(host);
+  onPricePaneResize(chart, render);
 
   return {
     async load(symbol, bars) {

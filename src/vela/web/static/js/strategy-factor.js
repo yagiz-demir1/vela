@@ -13,7 +13,7 @@ import { fillScoreLists, setupScoreTab } from './factor-score.js';
 import { t } from './i18n.js';
 import { bindPageButton, showPage } from './pages.js';
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
-import { chartTheme, themedChart } from './theme.js';
+import { chartTheme, fitCurve, themedChart } from './theme.js';
 
 const SETTINGS_KEY = 'vela.faktor.ayarlar';
 const TAB_KEY = 'vela.faktor.sekme';
@@ -227,7 +227,7 @@ function renderChart(result) {
       lastValueVisible: key === 'best',
     }).setData(result[key].curve);
   }
-  state.chart.timeScale().fitContent();
+  fitCurve(state.chart);
 }
 
 async function run() {

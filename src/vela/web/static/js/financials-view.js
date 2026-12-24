@@ -1,6 +1,6 @@
 // Finansallar sekmesi (G-090, G-091, G-092, G-102): özet kartları, grafikler ve tablolar. G-110'da app.js'den ayrıldı.
 
-import { formatPrice } from './format.js';
+import { formatPrice, isoDay } from './format.js';
 import { formatAmount, formatRatio, tableUnit, formatInUnit } from './financials.js';
 import { fetchEvents, fetchFinancials, fetchFinancialPeers } from './api.js';
 import { barChartSvg, missingNote } from './financial-charts.js';
@@ -61,6 +61,11 @@ export function moneyNote(month, realGrowth = false) {
   return `Bütün dönemler ${number}.${year} parasıyla (TÜFE ile çevrildi); büyüme enflasyondan arındırılmıştır.`;
 }
 
+/** G-1493: kaynak piyasa değerini boş döndürünce son bilinen değer gösterilir. */
+export function marketNote(day) {
+  return day ? `Kaynak şu an piyasa değerini vermiyor: ${isoDay(day)} tarihli değer ve oranlar gösteriliyor.` : '';
+}
+
 function renderFinancialSummary(data) {
   const stats = data.stats || {};
   $('finansal-ozet').replaceChildren(...SUMMARY_GROUPS.map(([title, cards]) => {
@@ -81,7 +86,7 @@ function renderFinancialSummary(data) {
     group.append(heading, list);
     return group;
   }));
-  $('finansal-dayanak').replaceChildren(...[basisNote(data.stats_basis, data.period), moneyNote(data.money_month, data.real_growth)]
+  $('finansal-dayanak').replaceChildren(...[basisNote(data.stats_basis, data.period), moneyNote(data.money_month, data.real_growth), marketNote(data.market_from)]
     .filter(Boolean).map((text) => cell('span', text)));
 }
 

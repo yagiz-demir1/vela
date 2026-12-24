@@ -215,6 +215,13 @@ Gemini'ye verilecek işler bu başlığın altına `GOREV_SABLONU.md` biçiminde
 **Amaç:** TecDAX, SDAX, CAC 40, SMI, SOX ve 14 endeks daha listede, grafikte ve testlerde; paraları dolara, TL'ye ve euroya çevrilir, boştaki para o ülkenin politika faizini kazanır. Eksik olan (Tayvan faizi, bozuk kur yılları) sonuçta yazar.
 **Bitme şartı:** `tests/test_yeni_endeksler.py`.
 **Dokunulacak dosyalar:** `veri/semboller.csv`, `veri/semboller_kaynak.md`, `veri/faiz/`, `src/vela/data/` (symbols, rates, rates_fetch, history, chart_currency, market_close, nightly, old_prices), `src/vela/web/assumptions.py`, `src/vela/web/layered_measure.py`, `src/vela/web/research_api.py`, `js/research-symbols.js`, `i18n/en.json`, `de.json`, testler.
+## [x] G-1490…G-1494 · Kullanım denemesindeki dört önemli hata ve üç küçüğü (Yağız 24.12)
+
+**Hedef:** Sembol ya da zaman dilimi değişince grafik son mumda kalır (G-1490), çizimler haftalık ve aylıkta kendi tarihinde durur (G-1491), uzun sermaye eğrisi bütünüyle görünür (G-1492), kaynak boş dönünce Finansallar kartı silinmez (G-1493), mıknatıs yalnız muma yakın basışı çeker, B/T işaretleri fiyat bölmesinde kalır, uyarılar kendiliğinden kapanır (G-1494).
+
+**Bitme şartı (test):** `tests/tarayici/test_kullanim_bulgulari.py`, `tests/test_fundamentals.py`, `tests/js/drawings.test.mjs`.
+
+**Kapsam dışı:** Dar ekran ve telefon görünümü (G-1480…1489), denemedeki öteki küçük bulgular (sonraki öneri).
 
 ## [x] G-1473 · Tahvil getirileri ve petrol (Yağız 24.12)
 
