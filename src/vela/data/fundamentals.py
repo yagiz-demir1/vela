@@ -86,6 +86,8 @@ ISYATIRIM_TIMEOUT = 20
 ISYATIRIM_WORKERS = 8
 ISYATIRIM_PAUSE = 600  # sn
 RATE_RETRY = timedelta(minutes=10)  # kuru okunamayan kart bu kadar sonra yenilenir (G-1242)
+MARKET_RETRY = timedelta(hours=1)  # piyasa değeri gelmeyen kart bu kadar sonra yenilenir (G-1493)
+MARKET_KEEP = timedelta(days=30)  # kaynak boş dönünce son piyasa değeri en çok bu kadar gösterilir (G-1493)
 CARD_VERSION = 1  # özet oranların hesabı değişince artar: ekrandaki eski kayıt yenilenir (1: G-1242, G-1243)
 PRICE_RATIOS = ("pe", "pb", "ev_to_ebitda", "fcf_yield", "dividend_yield")  # piyasa değeriyle hesaplanan özet oranlar
 FOREIGN_RATIO = 3.0  # Yahoo PD/DD ile TL tablodaki PD/DD arasında bu kattan büyük fark: oran başka parayla (G-1191)
@@ -640,7 +642,11 @@ def _cache_state(path: Path, symbol: str, max_age_days: float) -> tuple[dict | N
         return cached, False  # G-950: yanlış büyütülmüş yıllık olabilir; süresi dolmadan yenilenir
     if cached.get("source") == "SEC" and cached.get("sec_version") != _sec_version():
         return cached, False  # G-1072: borç eski tanımla
-    limit = min(timedelta(days=max_age_days), RATE_RETRY) if cached.get("rate_failed") else timedelta(days=max_age_days)
+    limit = timedelta(days=max_age_days)
+    if cached.get("rate_failed"):
+        limit = min(limit, RATE_RETRY)
+    elif cached.get("market_from") or (cached.get("stats") or {}).get("market_cap") is None:
+        limit = min(limit, MARKET_RETRY)  # G-1493: Yahoo o an boş dönmüş; eski sürümün boş kartı da böyle toparlanır
     return cached, "detail" in cached and datetime.now() - mtime < limit
 
 
@@ -770,12 +776,30 @@ def _download(symbol: str, info_dict: dict, source: Callable | None, cache_dir: 
             raw = {**raw, "info": {}}
         # Varsayılan görünüm iki dönemi yazar; "Tüm geçmiş" istenince aynı indirmeden bütün dönemli kayıtlar da yazılır.
         views = (False, True) if full_history else (False,)
-        results = {(name, full): _build(symbol, info_dict, raw, name, full, read_fx)
+        results = {(name, full): _keep_market(_build(symbol, info_dict, raw, name, full, read_fx),
+                                              cache_dir / _cache_name(symbol, name, full), symbol)
                    for name in ("annual", "quarterly") for full in views}
         cache_dir.mkdir(parents=True, exist_ok=True)
         for (name, full), result in results.items():
             atomic_write_text(cache_dir / _cache_name(symbol, name, full), json.dumps(result, ensure_ascii=False))
         return results[(period, full_history)]
+
+
+def _keep_market(result: dict[str, Any], path: Path, symbol: str) -> dict[str, Any]:
+    """Kaynak piyasa değerini boş döndürdüyse önceki kaydın değeri ve fiyatlı oranları kalır (G-1493).
+
+    `market_from`: o değerlerin alındığı gün; `MARKET_KEEP`'ten eskiyse kart boş kalır."""
+    if result["stats"]["market_cap"] is not None:
+        return result
+    old, _ = _cache_state(path, symbol, 0)
+    if old is None or old.get("card_version") != CARD_VERSION or (old.get("stats") or {}).get("market_cap") is None:
+        return result
+    taken = old.get("market_from") or datetime.fromtimestamp(path.stat().st_mtime).date().isoformat()
+    if datetime.now() - datetime.fromisoformat(taken) > MARKET_KEEP:
+        return result
+    kept = {key: old["stats"].get(key) for key in ("market_cap", *PRICE_RATIOS) if result["stats"].get(key) is None}
+    # Boş cevapta tablonun para birimi de gelmez (AZN.L sterlin sanılırdı): önceki kayıttaki kalır.
+    return {**result, "currency": old["currency"], "stats": {**result["stats"], **kept}, "market_from": taken}
 
 
 def _build(symbol: str, info_dict: dict, raw: dict[str, Any], period: str, full_history: bool = False,

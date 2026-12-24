@@ -61,6 +61,13 @@ export function themedChart(chart, options = () => chartTheme()) {
   return chart;
 }
 
+/** Sermaye eğrisini baştan sona sığdırır (G-1492). Kütüphanenin varsayılanı bir güne en az yarım piksel verir: 25 yıllık
+ * eğri dar alana sığmaz, başı ya da sonu görünmez. Alan büyüyüp küçülünce aynı dönem görünür kalır. */
+export function fitCurve(chart) {
+  chart.timeScale().applyOptions({ minBarSpacing: 0.001, lockVisibleTimeRangeOnResize: true });
+  chart.timeScale().fitContent();
+}
+
 function repaint() {
   for (const entry of [...charts]) {
     try {

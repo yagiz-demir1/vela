@@ -23,7 +23,7 @@ import { t, locale, languageChoice } from './i18n.js'; // G-160: grafik (tuval) 
 import { setupAssumptions, getAssumptions, getBenchmark, getTax, assumptionsLabel } from './assumptions.js';
 import { setupRisk, getRisk, riskLabel, riskRow, ordersRow } from './risk.js';
 import { formatMoment } from './clock.js';
-import { chartTheme, themedChart } from './theme.js';
+import { chartTheme, fitCurve, themedChart } from './theme.js';
 import { layerReport } from './layer-report.js';
 import { downloadText, reportFileName, reportMarkdown, tableParts } from './report-export.js';
 import { exitReason, tradesCsv } from './trade-export.js';
@@ -612,7 +612,7 @@ function renderEquityChart() {
   }
   panel.benchmarkSeries.applyOptions({ title: t(panel.result.benchmark_label || 'Al-tut') }); // G-341
   panel.benchmarkSeries.setData(panel.result.benchmark_equity);
-  panel.equityChart.timeScale().fitContent();
+  fitCurve(panel.equityChart);
 }
 
 // Grafikte aynı adlı iki strateji parametreleriyle ayrılır; uzun etiket kısaltılır.

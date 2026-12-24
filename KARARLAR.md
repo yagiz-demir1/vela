@@ -421,3 +421,9 @@ Yağız grafik ekranından kaldırılmasını istedi; aynı işi yapan başka ek
 - **Para birimi:** fiyat USDT, listede USD yazar.
 - **Açılış fiyatı:** kapanmayan piyasada açılışın dünkü kapanışla aynı olması gerçektir. Kopya süzgeci kriptoda bunu saymaz; yoksa günlerin %35–61'inin açılışı atılıyordu.
 - **Maliyet:** 12 baz puan (Binance'in indirimsiz %0,1 komisyonu + 2 kayma). Açığa satışta fonlama ve ödünç gideri ölçülmez, genel ödünç varsayımı geçer.
+
+## 2026-12-24 · Kaynak piyasa değerini vermezse son bilinen değer tarihiyle gösterilir (G-1493)
+
+- **Neden:** Yahoo bazen şirket bilgisini boş döndürüyor; boş cevap iyi kaydın üstüne yazılıp 7 gün taze sayılıyordu.
+- **Kural:** önceki kaydın piyasa değeri ve fiyatlı oranları en çok 30 gün kalır, sayfada tarihi yazar. Değeri boş ya da eskiden kalma kayıt 1 saat sonra yeniden denenir; eski sürümün boş yazdığı kartlar da böyle toparlanır.
+- **Bilinen sınır:** piyasa değerini hiç vermediği şirkette kaynak, kart açıldıkça saatte en çok bir kez yeniden indirilir.

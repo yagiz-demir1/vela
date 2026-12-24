@@ -23,7 +23,7 @@ import { resolveSymbol } from './lists.js';
 import { fetchCandles, fetchSymbols, fetchVersion } from './api.js';
 import { state } from './state.js';
 import { $, span, setStatus, setLoading } from './dom.js';
-import { setupIndicatorPanel, renderIndicatorLegend, updateIndicators, reloadIndicatorDefs } from './indicator-panel.js';
+import { setupIndicatorPanel, renderIndicatorLegend, updateIndicators, clearIndicators, reloadIndicatorDefs } from './indicator-panel.js';
 import { setupFinancialControls, loadFinancials } from './financials-view.js';
 import { setupListPanel, followSymbol, reloadUserLists, renderSymbolList } from './list-panel.js';
 import { setupStrategyPanel, loadSaved as loadSavedStrategies } from './strategy.js';
@@ -143,7 +143,7 @@ $('esitleme-kapat').addEventListener('click', () => { $('esitleme-bildirimi').hi
 let marksWarning = null;
 function showMarksMissing(why) {
   if (why) {
-    setStatus(MARKS_MISSING[why] ?? why, true);
+    setStatus(MARKS_MISSING[why] ?? why, true, null, true);
     marksWarning = $('durum').dataset.sira;
   } else if (marksWarning !== null) {
     if ($('durum').dataset.sira === marksWarning) setStatus('');
@@ -256,6 +256,7 @@ async function loadChart() {
     }
     followChartSymbol(); // seviye: yeni sembolün son kapanışı
     state.indexByTime = new Map(state.bars.map((bar, i) => [bar.time, i]));
+    clearIndicators(); // mumlardan önce: eski noktalar zaman ekseninde kalırsa görünen aralık kayar (G-1490)
     candleSeries.setData(seriesData(chartSettings, state.bars));
     drawings.setBars(drawingKey(), state.bars);
     corporateEvents.load(state.symbol, state.bars);
@@ -273,6 +274,7 @@ async function loadChart() {
   } catch (error) {
     if (request !== state.request) return;
     state.warning = null;
+    clearIndicators();
     candleSeries.setData([]);
     volumeSeries.setData([]);
     state.bars = [];
@@ -512,7 +514,7 @@ async function start() {
     setupGuide(); // G-201: ilk açılış rehberi
   } catch (error) {
     console.error('Start error', error);
-    setStatus('Başlatma hatası: ' + error.message, true);
+    setStatus('Başlatma hatası: ' + error.message, true, null, true);
   }
 
   const opening = startScreen(addressGiven); // G-922: adres boşsa son kalınan ya da seçilen sabit ekran
