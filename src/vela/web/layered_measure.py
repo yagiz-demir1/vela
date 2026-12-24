@@ -21,6 +21,8 @@ from vela.ui.workshop import COLUMNS
 from vela.web.assumptions import TOTAL_RETURN_INDEXES, Assumptions, symbol_currency
 
 LATE_DAYS = 30  # oynaklık verisi testten bu kadar geç başlıyorsa uyarılır
+# G-1365: katmanlı stratejide işlemin gerçekten yapıldığı zaman (opsiyon ve vadeli açılış fiyatı yok).
+LAYERED_EXECUTIONS = {"close": "aynı gün kapanışı", "next_open": "ertesi gün kapanışı"}
 OWN_VOL_NOTE = ("Kodda verilen oynaklık varlığın gerçekleşen oynaklığı sayıldı ve 1,15 ile çarpıldı (piyasa opsiyonu bundan pahalı "
                 "fiyatlar), kullanım fiyatı farkı eklendi; koda ayrıca çarpan yazma. S&P 500 ve NASDAQ-100'de g.hv(30) ile gerçek "
                 "opsiyon endekslerinden fark yılda en çok yaklaşık 1,3 puan. Hissede gerçek opsiyon fiyatıyla karşılaştırılmadı; "

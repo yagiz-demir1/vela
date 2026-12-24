@@ -17,6 +17,22 @@ function isNumber(value) {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
+/** Strateji al-tut'u yendi mi, yoksa eşit mi: hesap artığı kadar fark eşitliktir (G-1366; sunucuda `cross_symbol.beats`). */
+export function tied(ours, hold) {
+  return isNumber(ours) && isNumber(hold) && Math.abs(ours - hold) <= 1e-9 * Math.max(1, Math.abs(ours), Math.abs(hold));
+}
+
+export function beats(ours, hold) {
+  return isNumber(ours) && isNumber(hold) && ours > hold && !tied(ours, hold);
+}
+
+/** Kayan pencere özeti: "al-tut'tan iyi 8 / 22 pencere (10 eşit)"; eşit yıl kazanılmış sayılmaz. */
+export function windowsSummary(windows) {
+  const even = windows.filter((window) => tied(window.strategy, window.benchmark)).length;
+  return `Kayan pencere: al-tut'tan iyi ${windows.filter((window) => window.beat).length} / ${windows.length} pencere`
+    + (even ? ` (${even} eşit)` : '');
+}
+
 /** Dövizde 4, diğer varlıklarda 2 ondalık hane. */
 export function priceDecimals(assetClass) {
   return assetClass === 'doviz' ? 4 : 2;

@@ -239,3 +239,18 @@ def test_series_that_starts_late_is_shown_as_missing_data(app):
     status = app.page.inner_text("#arastirma-durum")
     assert "Eksik veri" in status and "Politika faizi – Türkiye serisi 15.01.2024 gününde başlıyor" in status
     assert app.problems == []
+
+
+def test_option_example_says_what_other_symbols_need(app):
+    """G-1373: opsiyon örneği seçilince, oynaklık endeksi olmayan sembolde ne yazılacağı görünür; öteki örnekte görünmez."""
+    open_research(app)
+    source_button(app, "kendi").click()
+    note = app.page.locator("#arastirma-kod-notu")
+    box = app.page.locator("#arastirma-kod-ornek")
+    assert note.is_hidden()
+    label = next(text for text in box.locator("option").all_inner_texts() if "satım opsiyonu" in text.lower())
+    box.select_option(label=label)
+    assert note.is_visible() and "oynaklik=g.hv(30)" in note.inner_text()
+    box.select_option(label="Açılış boşluğu: dünden düşük açılırsa al, kapanışta sat")
+    assert note.is_hidden()
+    assert app.problems == []

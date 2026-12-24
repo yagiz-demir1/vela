@@ -75,7 +75,7 @@ function saveName() {
     closeNameBox();
     return;
   }
-  const error = listError(name, lists);
+  const error = listError(name, renaming ? lists.filter((list) => list.name !== active) : lists); // kendi adının büyük harfi
   if (error) {
     setBoxStatus('gecmis-durum', error, 'hata');
     return;

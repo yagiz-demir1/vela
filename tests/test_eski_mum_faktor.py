@@ -2,6 +2,7 @@
 
 import json
 import os
+import threading
 import time
 
 import numpy as np
@@ -393,3 +394,26 @@ def test_news_list_tells_when_the_time_is_only_first_seen():
     from vela.web.news_api import _row
     assert _row({"first_seen_utc": "2026-12-08T15:25:00Z"})["time_is_first_seen"]
     assert not _row({"published_utc": "2026-12-08T15:25:00Z"})["time_is_first_seen"]
+
+
+def test_old_card_hides_its_price_ratios_until_the_new_one_arrives(tmp_path):  # G-1369
+    """Oran hesabı değişmişse eski kayıttaki fiyatlı oranlar yanlış olabilir: boş gösterilir, tablodan gelenler kalır."""
+    release = threading.Event()
+
+    def source(symbol):
+        assert release.wait(30)
+        return {"income_annual": pd.DataFrame([[1.0]], columns=[pd.Timestamp("2025-12-31")], index=["Total Revenue"]), "info": {}}
+    release.set()
+    fundamentals.get_financials("AAPL", source=source, cache_dir=tmp_path)
+    release.clear()
+    path = tmp_path / "AAPL_annual.json"
+    old = json.loads(path.read_text(encoding="utf-8"))
+    old.pop("card_version")
+    old["stats"].update(fcf_yield=0.121, pe=9.0, market_cap=5.0, net_margin=0.2)
+    path.write_text(json.dumps(old), encoding="utf-8")
+    try:
+        shown = fundamentals.get_financials("AAPL", source=source, cache_dir=tmp_path, stale_ok=True)
+    finally:
+        release.set()
+    assert shown["stale"] and shown["stats"]["fcf_yield"] is None and shown["stats"]["pe"] is None
+    assert shown["stats"]["market_cap"] == 5.0 and shown["stats"]["net_margin"] == 0.2

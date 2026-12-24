@@ -7472,3 +7472,21 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Bitme şartı (test):** `tests/test_kod_yorumlari.py`
 
 **Kapsam dışı:** Kod içindeki adlar ve değişkenler, kayıtlı kodlar.
+
+## [x] G-1365…G-1374: Arayüz avındaki hatalar
+
+**Hedef:** 23.12 gecesi programın ekranı kullanılarak bulunan hatalar (bulgular-10) düzelsin.
+
+**Bitme şartı (test):**
+- G-1365 `tests/test_layers_api.py`: katmanlı kodun işlem zamanı (kapanış ya da ertesi kapanış) sonuç geçmişine seçildiği gibi yazılır ve geri gönderilince aynı kalır.
+- G-1366 `tests/test_research.py`, `tests/js/history-exams.test.mjs`: al-tut'la eşit pencere kazanılmış sayılmaz; hesap artığı (1e-9 altı) sonucu değiştirmez; kayıtlı denemelerin sayımı okunurken düzelir, kayıt değişmez; eşit sayısı ayrıca yazar.
+- G-1367 `tests/test_layers.py`: oynaklık kesir (0.2) yazılırsa ve sayı boşsa (NaN) anlaşılır hata çıkar.
+- G-1368 `tests/test_ceviri.py`: sunucunun ürettiği adlar, notlar ve hatalar İngilizce ve Almancada tam çevrilir; "{}" içeren anahtar `patterns`te durur.
+- G-1369 `tests/test_eski_mum_faktor.py`, `tests/test_corporate_actions.py`, `tests/tarayici/test_finansallar.py`: eski kayıttaki fiyatlı oranlar boş görünür, yeni kayıt inince sayfa kendiliğinden değişir; temettü verimi olmayan eski kayıt hemen yenilenir.
+- G-1370 `tests/tarayici/test_basliklar.py`: Haber arşivi başlığı Almanca ve İngilizcede 1280 ve 1024 genişlikte taşmaz.
+- G-1371 `tests/test_kaldirma.py`: kaldırma sorusunda hazır seçili düğme İptal.
+- G-1372 `tests/test_layers_api.py`, `tests/tarayici/test_strateji_paneli.py`: al-tut'un yıllık getirisi ve oynaklığı tabloda yazar.
+- G-1373 `tests/tarayici/test_arastirma_kaynak.py`: opsiyon örneği seçilince öteki sembollerde ne gerektiği yazar.
+- G-1374 `tests/test_formula.py`, `tests/js/lists.test.mjs`: "2–2 argüman" yerine "2 argüman"; büyük-küçük harfi farklı liste adı yeni ad sayılmaz.
+
+**Kapsam dışı:** Finansallar karşılaştırma kutusunun rengi (G-1360…G-1364), hazır kodların açıklamaları (G-1359), takvim verisi, sonuç geçmişi tablosunun genişliği.

@@ -17,6 +17,7 @@ from vela.engine.shorting import carried_weights, price_factors
 from vela.metrics import equity_metrics, finite_or_none, hit_rate, trade_count
 from vela.metrics.trades import best_trades_report
 from vela.research.layered import LayeredBook
+from vela.validation.cross_symbol import beats
 from vela.validation.walkforward import walk_forward_splits
 
 TRAIN_YEARS = 3
@@ -225,7 +226,7 @@ def evaluate_candidate(
         benchmark_return = _period_return(benchmark["equity"], test)
         windows.append({"start": test[0].date().isoformat(), "end": test[-1].date().isoformat(),
                         "strategy": strategy_return, "benchmark": benchmark_return,
-                        "beat": strategy_return > benchmark_return})
+                        "beat": beats(strategy_return, benchmark_return)})
 
     # Piyasaya göre maliyette (sembol başına sözlük) iki kat her sembolde; raporda ortalama yazılır.
     if isinstance(cost_bps, dict):

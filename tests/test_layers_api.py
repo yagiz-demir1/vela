@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 from vela.ui import saved_strategies
 from vela.web.app import create_app
+from vela.web.assumptions import Assumptions
 
 BASE = "http://127.0.0.1:8000"
 OWN = {"Origin": BASE}
@@ -200,3 +201,25 @@ def test_layer_calls_are_found_without_running_the_code():
     assert saved_strategies.uses_layers(SPOT_LAYER) and not saved_strategies.uses_layers(PLAIN)
     own = 'def spot(x):\n    return x\n\n' + PLAIN.replace("return icerde, ~icerde", "return spot(icerde), ~icerde")
     assert not saved_strategies.uses_layers(own)
+
+
+@pytest.mark.parametrize("execution, text", [("next_open", "ertesi gün kapanışı"), ("close", "aynı gün kapanışı")])
+def test_history_keeps_the_chosen_execution(client, execution, text):  # G-1365
+    """Geçmişteki kaydın varsayımlarıyla yeniden test aynı sonucu verir ve her yerde aynı işlem zamanı yazar."""
+    first = single(client, assumptions={"cash": "rate", "execution": execution}).json()
+    stored = next(row for row in client.get("/api/history").json() if row["id"] == first["history_id"])["assumptions"]
+    assert stored["execution"] == execution
+    assert stored["execution_label"] == first["assumptions"]["execution_label"] == text
+    fields = {key: stored[key] for key in Assumptions.model_fields}
+    again = single(client, assumptions=fields).json()
+    assert again["metrics"] == first["metrics"]
+
+
+def test_plain_strategy_has_no_execution_label_of_its_own(client):  # G-1365
+    data = single(client, PLAIN, assumptions={"cash": "rate", "execution": "next_open"}).json()
+    assert "execution_label" not in data["assumptions"]
+
+
+def test_benchmark_has_annual_return_and_volatility(client):  # G-1372
+    data = single(client, PLAIN).json()
+    assert data["benchmark_annual"]["annual_return"] and data["benchmark_annual"]["annual_volatility"] > 0
