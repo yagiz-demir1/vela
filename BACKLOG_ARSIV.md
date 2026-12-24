@@ -7490,3 +7490,11 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 - G-1374 `tests/test_formula.py`, `tests/js/lists.test.mjs`: "2–2 argüman" yerine "2 argüman"; büyük-küçük harfi farklı liste adı yeni ad sayılmaz.
 
 **Kapsam dışı:** Finansallar karşılaştırma kutusunun rengi (G-1360…G-1364), hazır kodların açıklamaları (G-1359), takvim verisi, sonuç geçmişi tablosunun genişliği.
+
+## [x] G-1430: Strateji karması grafik ekranından Strateji atölyesine
+
+**Hedef:** Grafik ekranı sadeleşsin; karma testi atölyede aynı işlevle dursun (Yağız, 24.12).
+
+**Bitme şartı (test):** `tests/tarayici/test_portfoy_testi.py`: grafik altında sekme yok, atölyede "Strateji karması" sayfası var; maliyet, varsayım ve risk sayfadan seçilir.
+
+**Kapsam dışı:** Karma testinin hesabı (`portfolio_api.py`).

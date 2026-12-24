@@ -8,7 +8,7 @@ def test_workshop_groups_three_pages_under_one_heading(app):
     app.page.wait_for_selector("#gecmis", state="visible")
     assert app.page.get_attribute("#sayfa-atolye", "aria-pressed") == "true"
     names = app.page.locator("#atolye-sekmeleri button").all_text_contents()
-    assert names == ["Sonuç geçmişi", "Geriye dönük test", "Parametre arama", "Çapraz test", "İlişki istatistiği"]  # G-146; G-412; 12.12; G-540; G-830; G-842
+    assert names == ["Sonuç geçmişi", "Geriye dönük test", "Parametre arama", "Çapraz test", "Strateji karması", "İlişki istatistiği"]  # G-146; G-412; 12.12; G-540; G-830; G-842
 
     app.page.click("#sayfa-capraz")
     app.page.wait_for_selector("#capraz", state="visible")
