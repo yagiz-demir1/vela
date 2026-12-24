@@ -31,6 +31,9 @@ INDICATORS = {
 COMPANIONS = (*INDEX_INDICATORS, *SECTOR_INDICATORS, *BREADTH_INDICATORS, *MARKET_SERIES)  # başka sembolleri okuyanlar
 MACRO_INDICATORS = {f"{kind}_{c}": f"{kind}:{c}" for kind in external.MACRO_KINDS for c in external.COUNTRY_TITLES}
 INDICATORS.update(MACRO_INDICATORS)
+# G-1473: tahvil getirileri ve spot petrol, ör. `getiri_usd_10()`, `petrol_wti()`.
+DAILY_INDICATORS = {item["name"].replace(":", "_"): item["name"] for item in external.daily_available()}
+INDICATORS.update(DAILY_INDICATORS)
 # G-1030: OECD bu güven serilerini iki yönlü süzgeçle yumuşatıp yayımlıyor; bir ayın değerine sonraki aylar da karışır.
 # Yayın gecikmesi bunu düzeltmez, fiyatı kesen geleceğe bakma denetimi de göremez: strateji testinde kullanılamazlar.
 SMOOTHED_SERIES = frozenset(name for name in MACRO_INDICATORS if name.startswith(("is_guveni_", "tuketici_guveni_")))
@@ -75,7 +78,7 @@ def refuse_smoothed(code: str) -> None:
                          "sonradan değiştiriyor, yani test o gün bilinmeyen veriyi görür. Grafikte kullanılabilir.")
 
 
-_TITLES = {item["name"]: item["title"] for item in external.available()}
+_TITLES = {item["name"]: item["title"] for item in (*external.available(), *external.daily_available())}
 
 
 def _make(name: str, series: str):
@@ -87,7 +90,7 @@ def _make(name: str, series: str):
 
 
 def _levels(name: str) -> tuple:
-    if name.startswith(("reel", "buyume")):
+    if name.startswith(("reel", "buyume", "getiri_eur")):  # euro getirileri 2014–2022 arasında eksiye indi
         return (0,)
     if "guveni" in name:
         return (100,)  # OECD güven endeksi: 100 = uzun dönem ortalaması
