@@ -482,7 +482,8 @@ def _last_asked(meta_path: Path) -> datetime | None:
 
 def _missing_last_day(ticker: str, valid: pd.DatetimeIndex, end: pd.Timestamp, meta_path: Path,
                       now: datetime) -> pd.Timestamp | None:
-    """İstenen aralıktaki son bitmiş hafta içi gün önbellekte yoksa ve yeniden sorma zamanı geldiyse o gün (G-1197).
+    """İstenen aralıktaki son bitmiş hafta içi gün (kriptoda her gün) önbellekte yoksa ve yeniden sorma zamanı geldiyse
+    o gün (G-1197).
 
     Yahoo biten günü sabaha kadar boş verebilir, sabah erken açılan programda da o günün seansı henüz yoktur; aralık
     "indirildi" sayıldığı için ikisi de ertesi güne kadar gelmiyordu. Tatil ayırt edilemez: `MISSING_RETRY` aralıkla
@@ -494,7 +495,8 @@ def _missing_last_day(ticker: str, valid: pd.DatetimeIndex, end: pd.Timestamp, m
     if fetched is None or now - fetched < MISSING_RETRY:
         return None
     newest = min(pd.Timestamp(now.date()), end - pd.Timedelta(days=1))
-    for day in reversed(pd.bdate_range(newest - pd.Timedelta(days=MISSING_DAYS), newest)):
+    days = pd.date_range if binance.is_crypto(ticker) else pd.bdate_range
+    for day in reversed(days(newest - pd.Timedelta(days=MISSING_DAYS), newest)):
         if market_close.is_final(ticker, day, now):
             if pd.Timestamp(now.date()) - day > pd.Timedelta(days=MISSING_DAYS):
                 return None  # geçmiş bir aralık (ör. tatilde biten): o gün artık gelmez

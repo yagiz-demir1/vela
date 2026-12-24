@@ -15,6 +15,7 @@ import urllib.request
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
+from itertools import takewhile
 
 import pandas as pd
 
@@ -24,7 +25,8 @@ from vela.data.yahoo_errors import SourceError
 ARCHIVE = "https://data.binance.vision/data/spot"
 # Çift → arşivdeki ilk ay. Seçim ölçütü sonradan yükselmiş olmak değil, dolar karşılığının Mayıs 2018'de listede olmasıdır.
 FIRST_MONTH = {"BTCUSDT": "2017-08", "ETHUSDT": "2017-08", "BNBUSDT": "2017-11", "LTCUSDT": "2017-12", "XRPUSDT": "2018-05"}
-LATE_DAYS = 3  # bu kadar yeni gün (ve ay sonundan sonra bu kadar gün aylık dosya) henüz yayımlanmamış olabilir
+LATE_DAYS = 3  # bu kadar yeni gün henüz yayımlanmamış olabilir
+MONTH_DELAY = 10  # aylık dosya ay bittikten günler sonra çıkar; o zamana kadar günlük dosyalar istenir
 TIMEOUT = 60
 WORKERS = 8
 COLUMNS = ["open", "high", "low", "close", "volume"]
@@ -66,7 +68,7 @@ def _files(symbol: str, interval: str, start: pd.Timestamp, end: pd.Timestamp, n
     files = []
     for month in pd.period_range(first, last, freq="M") if first <= last else []:
         days = pd.date_range(max(first, month.start_time), min(last, month.end_time.normalize()))
-        if len(days) > LATE_DAYS and today - month.end_time.normalize() > pd.Timedelta(days=LATE_DAYS):
+        if len(days) > LATE_DAYS and today - month.end_time.normalize() > pd.Timedelta(days=MONTH_DELAY):
             files.append((f"monthly/klines/{symbol}/{interval}/{symbol}-{interval}-{month}.zip", False))
         else:
             files += [(f"daily/klines/{symbol}/{interval}/{symbol}-{interval}-{day:%Y-%m-%d}.zip",
@@ -82,7 +84,8 @@ def fetch(symbol: str, interval: str, start: str, end: str, now: datetime | None
         contents = list(pool.map(lambda file: _get(f"{ARCHIVE}/{file[0]}"), files))
     if any(content is None and not late for content, (_, late) in zip(contents, files)):
         raise SourceError("binance")
-    parts = [parse(content) for content in contents if content is not None]
+    # Dosyalar gün sırasında: yayımlanmamış ilk günde kesilir. Sonraki gün alınsaydı aradaki boşluk bir daha dolmazdı.
+    parts = [parse(content) for content in takewhile(lambda content: content is not None, contents)]
     if not parts:
         return pd.DataFrame(columns=COLUMNS, dtype=float, index=pd.DatetimeIndex([], tz="UTC", name="date"))
     table = pd.concat(parts).sort_index()

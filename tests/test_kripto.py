@@ -180,3 +180,29 @@ def test_open_equal_to_the_last_close_is_real_only_in_a_market_that_never_closes
     assert usable_opens(table(pd.bdate_range("2024-01-01", periods=250))).isna().all()
     copied = table(pd.date_range("2024-01-01", periods=366))
     assert usable_opens(copied.assign(open=copied["close"])).isna().all()  # o günün kapanışının kopyası kriptoda da hata
+
+
+def test_month_that_just_ended_is_read_day_by_day(monkeypatch):
+    source = Archive(missing=["BTCUSDT-1d-2024-11"])  # aylık dosya henüz çıkmadı
+    monkeypatch.setattr(binance, "_get", source)
+    table = binance.fetch("BTCUSDT", "1d", "2024-11-01", "2024-12-08", datetime(2024, 12, 7, 12, tzinfo=UTC))
+    assert len(table) == 36 and "BTCUSDT-1d-2024-11" not in source.asked
+
+
+def test_rows_stop_at_the_first_unpublished_day(monkeypatch):
+    monkeypatch.setattr(binance, "_get", Archive(missing=["BTCUSDT-1h-2024-11-18"]))
+    table = binance.fetch("BTCUSDT", "1h", "2024-11-10", "2024-11-21", NOW)
+    assert table.index[-1] == pd.Timestamp("2024-11-17 23:00", tz="UTC")  # 19'u var ama 18'i yok
+
+
+def test_sunday_published_later_on_monday_arrives_the_same_day(tmp_path, monkeypatch):
+    def load(hour, missing):
+        now = datetime(2026, 12, 14, hour, tzinfo=UTC)
+        monkeypatch.setattr(binance, "_get", Archive(missing))
+        monkeypatch.setattr(binance, "fetch_daily", lambda symbol, start, end: (
+            lambda t: t.set_axis(t.index.tz_localize(None)).assign(raw_close=t["close"].to_numpy()))(
+                binance.fetch(symbol, "1d", start, end, now)))
+        return loader.load_prices("BTCUSDT", "2026-11-20", "2026-12-15", cache_dir=str(tmp_path), now=now).index[-1]
+
+    assert load(1, ["BTCUSDT-1d-2026-12-13"]) == pd.Timestamp("2026-12-12")
+    assert load(12, []) == pd.Timestamp("2026-12-13")
