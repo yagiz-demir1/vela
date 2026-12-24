@@ -115,6 +115,7 @@ def new_gate(boxes, clock, tmp_path, key=SECRET) -> Gate:
 @pytest.fixture
 def browser(gate):
     with TestClient(gate, base_url=SITE, follow_redirects=False) as client:
+        client.get(f"{LOGIN}?dil=tr")  # aşağıdaki testler Türkçe metinleri arar
         yield client
 
 
@@ -583,11 +584,32 @@ def test_the_gate_box_has_no_docker_no_port_and_no_access_to_people():
 
 # --- Sayfalar ve başlatma --------------------------------------------------------------------------------------------------
 
-def test_pages_speak_the_browsers_language_and_escape_input(browser):
-    for language, text in (("tr-TR,tr;q=0.9", "Giriş yap"), ("de-DE", "Anmelden"), ("en-US", "Sign in"), ("fr", "Sign in")):
-        page = browser.get(LOGIN, headers={"Accept-Language": language})
-        assert text in page.text and "script-src" not in page.text
-        assert "default-src 'none'" in page.headers["content-security-policy"]
+def test_pages_open_in_english_whatever_the_browser_speaks(gate):
+    with TestClient(gate, base_url=SITE, follow_redirects=False) as visitor:
+        for accept in ("tr-TR,tr;q=0.9", "de-DE", "fr", ""):
+            for path, text in ((LOGIN, "Sign in"), (SIGN_UP, "Create account")):
+                page = visitor.get(path, headers={"Accept-Language": accept})
+                assert '<html lang="en">' in page.text and f"<h1>{text}</h1>" in page.text
+                assert "set-cookie" not in page.headers
+        assert "kendi sayfasından" not in visitor.post(LOGIN).text
+
+
+def test_chosen_language_stays(gate):
+    with TestClient(gate, base_url=SITE, follow_redirects=False) as visitor:
+        for language, text, wrong in (("tr", "Giriş yap", "E-posta ya da şifre yanlış."), ("de", "Anmelden", None), ("en", "Sign in", None)):
+            assert f'href="{LOGIN}?dil={language}"' in visitor.get(LOGIN).text
+            assert f"<h1>{text}</h1>" in visitor.get(f"{LOGIN}?dil={language}").text
+            assert f"<h1>{text}</h1>" in visitor.get(LOGIN).text
+            answer = sign_in(visitor, AYSE, "yanlis")
+            assert f'<html lang="{language}">' in answer.text and (wrong is None or wrong in answer.text)
+        for unknown in ("fr", "../../x", "%22%3E%3Cscript%3E"):
+            page = visitor.get(f"{LOGIN}?dil={unknown}")
+            assert "set-cookie" not in page.headers and '<html lang="en">' in page.text and "<script" not in page.text
+
+
+def test_pages_run_no_script_and_escape_input(browser):
+    page = browser.get(LOGIN)
+    assert "script-src" not in page.text and "default-src 'none'" in page.headers["content-security-policy"]
     assert "<script>" not in sign_in(browser, '"><script>alert(1)</script>', "x").text
 
 
@@ -601,7 +623,7 @@ def test_every_page_text_is_translated():
     for module in (app, pages):
         for node in ast.walk(ast.parse(inspect.getsource(module))):
             if isinstance(node, ast.Call) and getattr(node.func, "id", getattr(node.func, "attr", "")) in (
-                    "t", "_page", "_field", "page", "problem", "_not_now"):
+                    "t", "texts", "_page", "_field", "page", "problem", "_not_now"):
                 texts |= {arg.value for arg in node.args if isinstance(arg, ast.Constant) and isinstance(arg.value, str)
                           and arg.value[:1].isupper()}
     assert len(texts) > 15

@@ -103,7 +103,7 @@ class Gate:
         if self._from_tunnel(scope):
             answer = await self._decide(scope, receive, send)
         else:
-            answer = PlainTextResponse("Bu adrese yalnız siteden ulaşılır.", status_code=403)
+            answer = PlainTextResponse(pages.Texts()("Bu adrese yalnız siteden ulaşılır."), status_code=403)
         if answer is not None:
             answer.headers["X-Robots-Tag"] = site_mode.NO_INDEX
             answer.headers["Cache-Control"] = "no-store"
@@ -130,9 +130,9 @@ class Gate:
             return PlainTextResponse(site_mode.ROBOTS)
         headers = dict(scope["headers"])
         host, origin = (headers[name].decode("latin-1") if name in headers else None for name in (b"host", b"origin"))
+        texts = pages.Texts(session.cookie_value(scope["headers"], session.LANGUAGE_COOKIE))
         if not site_mode.is_own_page(self.site, host, None if method in READ_ONLY else origin):
-            return PlainTextResponse("Bu istek sadece sitenin kendi sayfasından kabul edilir.", status_code=403)
-        texts = pages.Texts(headers.get(b"accept-language", b"").decode("latin-1"))
+            return PlainTextResponse(texts("Bu istek sadece sitenin kendi sayfasından kabul edilir."), status_code=403)
         current = self.sessions.read(session.cookie_value(scope["headers"]), self.clock())
         if path == "/kapi" or path.startswith("/kapi/"):
             return await self._own_page(scope, receive, headers, texts, current)
@@ -166,7 +166,14 @@ class Gate:
         if page is None or method not in (*READ_ONLY, "POST"):
             return _html(pages.problem(texts, "Sayfa bulunamadı."), 404)
         if method != "POST":
-            return RedirectResponse("/", 303) if current else _html(page(texts))
+            if current:
+                return RedirectResponse("/", 303)
+            chosen = dict(parse_qsl(scope["query_string"].decode("latin-1"))).get("dil")
+            if chosen not in pages.LANGUAGES:
+                return _html(page(texts))
+            answer = _html(page(pages.Texts(chosen)))
+            answer.headers["Set-Cookie"] = session.language_cookie(chosen)
+            return answer
         form = await _read_form(receive)
         if form is None:
             return _html(page(texts, "E-posta ve şifreyi yaz."), 400)
@@ -224,7 +231,7 @@ class Gate:
     async def _ask_box(self, scope, body: _Body, send, texts, user: str) -> Response | None:
         target = scope["raw_path"] + (b"?" + scope["query_string"] if scope["query_string"] else b"")
         if not target.startswith(b"/"):
-            return PlainTextResponse("Geçersiz adres.", status_code=400)
+            return PlainTextResponse(texts("Geçersiz adres."), status_code=400)
         headers = [(name, value) for name, value in scope["headers"] if name in FORWARDED]
         has_body = any(name in (b"content-length", b"transfer-encoding") for name, _ in headers)
         # `Request` elle kurulur: `client.build_request` önceki cevapların çerezlerini de eklerdi.

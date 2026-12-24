@@ -1,6 +1,8 @@
 {
   "exact": {
     "Siteden çık": "Von der Website abmelden",
+    "Bu adrese yalnız siteden ulaşılır.": "Diese Adresse ist nur über die Website erreichbar.",
+    "Geçersiz adres.": "Ungültige Adresse.",
     "Hesabın yok mu?": "Noch kein Konto?",
     "Hesabın var mı?": "Schon ein Konto?",
     "Hesabın onay bekliyor": "Dein Konto wartet auf Freigabe",

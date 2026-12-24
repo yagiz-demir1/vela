@@ -21,6 +21,7 @@ from pathlib import Path
 log = logging.getLogger("vela.kapi")
 
 COOKIE = "__Host-vela-oturum"
+LANGUAGE_COOKIE = "__Host-vela-dil"  # giriş sayfasında seçilen dil; imzasızdır, yalnız sayfanın dilini belirler
 DAYS = 30
 SECONDS = DAYS * 24 * 3600
 CLOCK_SKEW = 60
@@ -91,20 +92,24 @@ class Sessions:
                 pass
 
 
-def cookie_value(headers: list[tuple[bytes, bytes]]) -> str:
-    """İstekteki oturum çerezi. Aynı adla birden çok değer gelirse hiçbiri kabul edilmez."""
+def cookie_value(headers: list[tuple[bytes, bytes]], wanted: str = COOKIE) -> str:
+    """İstekteki çerezin değeri; ad verilmezse oturum çerezi. Aynı adla birden çok değer gelirse hiçbiri kabul edilmez."""
     found = []
     for name, value in headers:
         if name == b"cookie":
             for part in value.decode("latin-1").split(";"):
                 key, _, text = part.strip().partition("=")
-                if key == COOKIE:
+                if key == wanted:
                     found.append(text)
     return found[0] if len(found) == 1 else ""
 
 
 def set_cookie(value: str) -> str:
     return f"{COOKIE}={value}; Path=/; Max-Age={SECONDS}; HttpOnly; Secure; SameSite=Lax"
+
+
+def language_cookie(language: str) -> str:
+    return f"{LANGUAGE_COOKIE}={language}; Path=/; Max-Age={365 * 24 * 3600}; HttpOnly; Secure; SameSite=Lax"
 
 
 def delete_cookie() -> str:

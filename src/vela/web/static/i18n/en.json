@@ -1,6 +1,8 @@
 {
   "exact": {
     "Siteden çık": "Sign out of the site",
+    "Bu adrese yalnız siteden ulaşılır.": "This address can only be reached through the site.",
+    "Geçersiz adres.": "Invalid address.",
     "Hesabın yok mu?": "No account yet?",
     "Hesabın var mı?": "Already have an account?",
     "Hesabın onay bekliyor": "Your account is waiting for approval",

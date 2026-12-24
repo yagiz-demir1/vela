@@ -704,3 +704,4 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
 - 2026-12-24 · G-1335…G-1337 Programın adı Velmast · Exe, kurulum, kısayol, kayıt ve yedek klasörü, sayfa, rehber, üç dil, açılış resmi ve README. Kurulu Adiutorius/Vela kendiliğinden geçer; eski kısayol, program klasörü ve Windows'taki kayıt kalkar. `.github/kontrol/ad_gecisi.py` yayımlanmış Adiutorius.exe'yi gerçek Windows'ta günceller.
 - 2026-12-24 · G-1338 Sayfa dosyalarında kişisel ad yok · Tarayıcıya giden HTML, JS ve CSS'teki yorumlardan geliştirici adı, sayfadaki indirme bağlantısından hesap adı çıktı (adresi sunucu verir). Test yenisini engeller.
 - 2026-12-24 · README ekran görüntüleri Velmast adıyla yenilendi · Beş görüntü örnek veriyle çekildi; haber arşivi görüntüsü yanlışlıkla grafiği gösteriyordu, düzeldi.
+- 2026-12-24 · G-1315 Giriş sayfası İngilizce açılır · Tarayıcının diline bakılmaz; Türkçe ve Almanca sayfanın altından seçilir, seçim çerezde kalır.
