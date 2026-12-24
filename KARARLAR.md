@@ -364,3 +364,9 @@ Birim yüzde. `oynaklik=0.2` (yüzde 20 yerine) primi neredeyse sıfırlıyor ve
 - **Final dönemi:** sonuç dosyası yazılamazsa geliştirme testi notla gösterilir, final sonucu gösterilmez (bakış sayacı eksik kalmasın).
 - **Yedek:** boyut sınırı yalnız başka yerden yüklenen dosyada (kendi boyutunun 30 katı, en az 1 GB); klasördeki yedek diske sığıyorsa açılır.
 - **Yapılmayan:** çizimlerin ve formülde sabit fiyat yazan koşul alarmlarının düzeyi bölünmeden sonra eski ölçekte kalır.
+
+## 2026-12-24 · Göstergenin rengi sadece görünümdür; fiyat kaynağı grafikte kalır (G-1435…G-1440)
+- **Renk:** yön rengi sayfada, çizilen değerden hesaplanır (o mum ve öncesi); göstergenin sayıları, testler ve taramalar değişmez. Eşit değerde önceki renk sürer. Varsayılan olarak açık gelir (Yağız'ın isteği), her çizgide "Tek renk" seçilerek kapanır; SMA ve EMA eskisi gibi tek renktir.
+- **Fiyat kaynağı** (açılış, (Y + D + K) / 3 …) yalnız kapanışa bakan göstergelerde ve yalnız grafikte seçilir. Strateji kodunda aynı ad kapanışla hesaplanır: grafikte kaynağı değiştirilen gösterge testteki değerle aynı olmaz.
+- **Alligator ve fraktal** yaygın çizimde geleceğe kaydırılır ya da geriye yazılır; burada bilindikleri mumdan itibaren değer alırlar (fraktal 2 mum geç görünür).
+- **Doğrulama:** 11 göstergenin formülü pandas-ta ve TA-Lib ile, STC, WaveTrend ve Yang-Zhang düz yazılmış hesapla karşılaştırıldı; kalanlar elle bulunan örnekle testte.
