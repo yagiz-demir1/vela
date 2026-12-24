@@ -287,9 +287,9 @@ def test_paths_inherited_from_the_old_program_are_forgotten(tmp_path, monkeypatc
     """Güncellemeyi yapan Adiutorius bu kopyayı kendi ortamıyla açar: sonuçlar eski klasöre yazılmamalı (G-1335)."""
     monkeypatch.chdir(tmp_path)
     old, new = tmp_path / "Adiutorius", tmp_path / "Velmast"
-    env = {"VELA_DEPO_DIR": str(old / "depo"), "VELA_CACHE_DIR": str(old / "fiyatlar"), "VELA_STRATEJI_DIR": "D:/benim"}
+    env = {"VELA_DEPO_DIR": str(old / "depo"), "VELA_CACHE_DIR": str(old / "fiyatlar"), "VELA_STRATEJI_DIR": str(old / "benim")}
     masaustu.prepare_environment(new, None, env)
-    assert env == {"VELA_DEPO_DIR": str(new / "depo"), "VELA_CACHE_DIR": str(new / "fiyatlar"), "VELA_STRATEJI_DIR": "D:/benim"}
+    assert env == {"VELA_DEPO_DIR": str(new / "depo"), "VELA_CACHE_DIR": str(new / "fiyatlar"), "VELA_STRATEJI_DIR": str(old / "benim")}
 
 
 def test_paths_stay_while_the_locked_old_folder_is_still_used(tmp_path, monkeypatch):
@@ -345,4 +345,53 @@ def test_old_entry_in_the_windows_program_list_is_deleted(tmp_path, monkeypatch)
     exe = tmp_path / "Velmast.exe"
     exe.write_bytes(b"x")
     masaustu_kaldirma.register(exe, "v1")
-    assert deleted == ["Adiutorius", "Vela"]
+    assert deleted == ["Adiutorius"]  # "Vela" kaydı bizim değil
+
+
+def test_log_only_adiutorius_folder_does_not_hide_the_vela_data(tmp_path):
+    env = {"LOCALAPPDATA": str(tmp_path)}
+    (tmp_path / "Adiutorius").mkdir()
+    (tmp_path / "Adiutorius" / "vela_gunluk.txt").write_text("x", encoding="utf-8")
+    (tmp_path / "Vela" / "depo").mkdir(parents=True)
+    assert masaustu.move_old_data(env, wait=lambda s: None) is True
+    assert (tmp_path / "Velmast" / "depo").is_dir() and not (tmp_path / "Vela").exists()
+
+
+def test_backups_under_both_names_are_joined_without_overwriting(tmp_path, monkeypatch):
+    monkeypatch.delenv("VELA_YEDEK_DIR", raising=False)
+    monkeypatch.setattr(backup, "_documents", lambda: tmp_path)
+    old, new = tmp_path / "Adiutorius yedekleri", tmp_path / "Velmast yedekleri"
+    old.mkdir(), new.mkdir()
+    (old / "a.zip").write_bytes(b"a"), (old / "ayni.zip").write_bytes(b"eski"), (new / "ayni.zip").write_bytes(b"yeni")
+    assert backup.backup_dir() == new
+    assert (new / "a.zip").read_bytes() == b"a" and (new / "ayni.zip").read_bytes() == b"yeni"
+    assert (old / "ayni.zip").read_bytes() == b"eski"
+
+
+def test_half_deleted_folders_of_the_old_name_are_cleaned(tmp_path):
+    left = tmp_path / "adiutorius-silinecek-_MEI1"
+    left.mkdir()
+    mg.remove_left_folders(tmp_path / "_MEI2")
+    assert not left.exists()
+
+
+def test_data_is_not_moved_under_an_open_copy_on_mac_and_linux(tmp_path, monkeypatch):
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.setattr(masaustu.sys, "platform", "darwin")
+    monkeypatch.setattr(masaustu, "is_ours", lambda port: port == 8003)
+    assert masaustu._open_copy_uses_old_data() is False  # taşınacak bir şey yok
+    (tmp_path / "Adiutorius").mkdir()
+    assert masaustu._open_copy_uses_old_data() is True
+    monkeypatch.setattr(masaustu, "is_ours", lambda port: False)
+    assert masaustu._open_copy_uses_old_data() is False
+
+
+def test_only_the_copy_opened_by_the_installer_waits_long(monkeypatch):
+    waits = []
+    monkeypatch.setattr(masaustu, "move_old_data", lambda tries: waits.append(tries) or False)
+    monkeypatch.setattr(masaustu, "_log_to_file_when_windowed", lambda: None)
+    monkeypatch.setattr(masaustu, "main", lambda: 0)
+    monkeypatch.setenv(masaustu.JUST_INSTALLED, "1")
+    masaustu.run()
+    masaustu.run()  # ayar alt süreçlere kalmaz
+    assert waits == [masaustu.MOVE_TRIES, 5]

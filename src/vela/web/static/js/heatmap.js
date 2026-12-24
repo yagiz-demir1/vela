@@ -274,11 +274,12 @@ function render() {
 // G-1273: hazır veri gelmiyorsa piyasa değerleri boş, fiyatlar eksik kalır; harita nedenini söyler.
 const NO_ACCESS = {
   giris: 'Haritanın çoğu eksik kalabilir: hazır fiyatların ve piyasa değerlerinin inmesi için giriş yap (Ayarlar → Hesap).',
+  site: 'Haritanın çoğu eksik kalabilir: hazır veri paketi sunucuda okunamıyor. Programı yöneten kişiye haber ver.',
   onay: 'Haritanın çoğu eksik kalabilir: hazır fiyatlar ve piyasa değerleri hesabın onaylanınca iner (kod: Ayarlar → Hesap).',
 };
 
 function showAccess(pack) {
-  const reason = pack?.onay ? 'onay' : pack && !pack.anahtar ? 'giris' : null;
+  const reason = pack?.onay ? 'onay' : pack && !pack.anahtar ? (pack.anahtar_yeri === 'site' ? 'site' : 'giris') : null;
   const note = $('isi-erisim');
   note.hidden = !reason;
   note.replaceChildren(...(reason ? [element('span', '', NO_ACCESS[reason])] : []),

@@ -1,0 +1,34 @@
+# Örnek: bir kişinin kutusu (G-1300). Kişi başına bir kez, kendi adıyla çalıştırılır:
+#
+#   KISI=u1 docker compose -p kutu-u1 -f docker-compose.ornek.yml up -d
+#
+# Dışarıya port açılmaz. Kutuya yalnız aynı ağa (kutu-<kisi>) bağlanan kapı ulaşır; giriş denetimi kapıdadır.
+services:
+  kutu:
+    image: adiutorius
+    container_name: kutu-${KISI:?KISI gerekli}
+    restart: unless-stopped
+    init: true
+    environment:
+      # Kişinin tarayıcıda gördüğü adres; bütün kutularda aynıdır. Kapı isteği bu Host adıyla iletir.
+      VELA_WEB_ADRESI: ${ADRES:-https://app.velmast.com}
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 2500m
+    cpus: 2
+    pids_limit: 256
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+    volumes:
+      - /srv/adiutorius/kisiler/${KISI}:/kisi
+      - /srv/adiutorius/paket:/kisi/depo/paket:ro
+    networks: [kisi]
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: "3"}
+
+networks:
+  kisi:
+    name: kutu-${KISI}

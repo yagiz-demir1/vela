@@ -388,6 +388,7 @@ export const TOPICS = [
       'Veri: "Şimdi güncelle" kayıtlı fiyatları yeniden indirir; onaylı hesapla gece paketi kullanılır.',
       'Yedekleme: stratejiler, listeler, çizimler ve ayarlar tek dosyaya yazılır; anahtarlar yedeğe girmez.',
     ],
+    siteText: ['Veri: fiyatlar her gece sunucuda yenilenir; burada son güncelleme görünür.'],
     target: () => $('ayarlar'),
   },
   {
@@ -398,6 +399,11 @@ export const TOPICS = [
       'Yapay zeka: Gemini anahtarını buraya girersin; sadece bu bilgisayarda kalır.',
       'Haber araması: ücretli aramanın aylık sınırı (0 = hiç arama yok).',
       'Hata kaydı bilgisayarda kalır; Hakkında sürümü gösterir ve güncelleme denetler.',
+    ],
+    siteText: [
+      'Yapay zeka: Gemini anahtarını buraya girersin; bu sitede sana ayrılan alanda saklanır.',
+      'Haber araması: ücretli aramanın aylık sınırı (0 = hiç arama yok).',
+      'Hata kaydı bu sitede sana ayrılan alanda kalır; Hakkında sürümü gösterir.',
     ],
     target: () => $('ayarlar'),
   },

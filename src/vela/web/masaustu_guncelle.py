@@ -186,8 +186,9 @@ def remove_left_folders(bundle: Path | None) -> int:
     if bundle is None:
         return 0
     removed = 0
-    for folder in bundle.parent.glob(LEFT_PREFIX + "*"):
-        shutil.rmtree(folder, ignore_errors=True)
+    for prefix in (LEFT_PREFIX, "adiutorius-silinecek-"):  # ikincisi 24.12'ye kadarki ad
+        for folder in bundle.parent.glob(prefix + "*"):
+            shutil.rmtree(folder, ignore_errors=True)
     for folder in bundle.parent.glob("_MEI*"):
         try:
             if (folder == bundle or time.time() - folder.stat().st_mtime < LEFT_AFTER_SECONDS

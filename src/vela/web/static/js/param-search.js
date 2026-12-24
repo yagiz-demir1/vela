@@ -266,6 +266,10 @@ const syncSent = () => showSent('parametre', chosenSent(), { onCancel: dropSent,
 
 function dropSent() {
   page.sent = null;
+  // Liste sunucudan yeniden gelene kadar da seçilemez; boş kalan seçim saklanan stratejiye döner (loadStrategies).
+  const select = $('parametre-strateji');
+  select.querySelector(`option[value="${SENT}"]`)?.remove();
+  select.value = '';
   showSent('parametre', null);
   loadStrategies();
 }

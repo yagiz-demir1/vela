@@ -8,6 +8,9 @@ import { $, element } from './dom.js';
 import { TOPIC_GROUPS, TOPICS } from './guide-topics.js';
 import { currentPage, showPage } from './pages.js';
 
+// G-1300: sitede bulunmayan masaüstü işleri orada anlatılmaz (`siteText`).
+const stepText = (step) => (document.documentElement.dataset.kip === 'web' && step.siteText) || step.text;
+
 const KEY = 'vela.rehber';
 
 const STEPS = [
@@ -180,7 +183,7 @@ function render() {
   $('rehber-konu').value = list === TOPICS ? String(index) : '';
   $('rehber-baslik').textContent = step.title;
   // Her satır ayrı öğe: çeviri (i18n.js) satır satır çalışır, numaralı adımlar alt alta durur.
-  $('rehber-metin').replaceChildren(...step.text.map((line) => element('span', 'rehber-satir', line)));
+  $('rehber-metin').replaceChildren(...stepText(step).map((line) => element('span', 'rehber-satir', line)));
   $('rehber-metin').scrollTop = 0; // uzun metin kaydırılmışsa yeni kart baştan okunur
   $('rehber-geri').disabled = index === 0;
   $('rehber-ileri').textContent = index === list.length - 1 ? 'Bitir' : 'İleri ›';

@@ -1,0 +1,11 @@
+# Kutuya yalnız program ve depodaki salt okunur veriler girer; geliştirenin kendi kayıtları ve anahtarları girmez.
+**
+!requirements.txt
+!src/vela/**
+!veri/semboller.csv
+!veri/endeks_degisiklikleri.csv
+!veri/faiz/**
+!veri/makro/**
+!veri/jeopolitik/**
+!veri/haber/on_filtre.csv
+**/__pycache__

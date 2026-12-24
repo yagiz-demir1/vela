@@ -52,11 +52,10 @@ def register(target: Path, version: str | None) -> None:
             winreg.SetValueEx(key, name, 0, winreg.REG_SZ, value)
         for name, value in numbers.items():
             winreg.SetValueEx(key, name, 0, winreg.REG_DWORD, value)
-    for name in mg.OLD_APP_NAMES:
-        try:
-            winreg.DeleteKey(winreg.HKEY_CURRENT_USER, _UNINSTALL_LIST + name)
-        except FileNotFoundError:
-            pass
+    try:  # Vela adıyla hiç kayıt yazılmadı: o adda bir kayıt varsa başka bir programındır
+        winreg.DeleteKey(winreg.HKEY_CURRENT_USER, _UNINSTALL_LIST + "Adiutorius")
+    except FileNotFoundError:
+        pass
 
 
 def message_box(text: str, flags: int) -> int:

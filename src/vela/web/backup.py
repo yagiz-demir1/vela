@@ -103,13 +103,21 @@ def backup_dir() -> Path:
     if not documents.is_dir():
         return Path("veri") / "yedekler"
     folder = documents / "Velmast yedekleri"
-    # Eski adlar (G-1335, G-414): eski yedekler listede kalsın
-    old = next((path for name in ("Adiutorius", "Vela") if (path := documents / f"{name} yedekleri").is_dir()), None)
-    if old is not None and not folder.exists():
+    for name in ("Adiutorius", "Vela"):  # eski adlar (G-1335, G-414): eski yedekler listede kalsın
+        old = documents / f"{name} yedekleri"
+        if not old.is_dir():
+            continue
         try:
-            old.rename(folder)
-        except OSError:
-            return old
+            if not folder.exists():
+                old.rename(folder)
+                continue
+            for path in old.iterdir():  # ör. OneDrive'la eşitlenen öteki bilgisayar eski adla yedek almış
+                if not (folder / path.name).exists():
+                    path.rename(folder / path.name)
+            old.rmdir()
+        except OSError:  # kilitli ya da aynı adlı dosya var: eskisi olduğu yerde kalır
+            if not folder.exists():
+                return old
     return folder
 
 

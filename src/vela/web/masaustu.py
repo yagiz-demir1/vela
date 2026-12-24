@@ -95,8 +95,17 @@ def data_folders(env: MutableMapping[str, str] | None = None, home: Path | None 
 
 
 def _old_data_dir(base: Path) -> Path | None:
-    """Taşınacak eski veri klasörü: OLD_APP_NAMES sırasıyla ilk var olan."""
-    return next((base / name for name in OLD_APP_NAMES if (base / name).is_dir()), None)
+    """Taşınacak eski veri klasörü: OLD_APP_NAMES sırasıyla ilk var olan. Sadece günlüğü olan klasör, daha eski addaki
+    gerçek kayıtların önüne geçmez."""
+    folders = [base / name for name in OLD_APP_NAMES if (base / name).is_dir()]
+    return next((folder for folder in folders if not _is_trivial(folder)), folders[0] if folders else None)
+
+
+def _is_trivial(folder: Path) -> bool:
+    try:
+        return all(item.name in _TRIVIAL and item.is_file() for item in folder.iterdir())
+    except OSError:
+        return False
 
 
 def _data_base(env: MutableMapping[str, str] | None, home: Path | None) -> Path:
@@ -130,6 +139,7 @@ def move_old_data(env: MutableMapping[str, str] | None = None, home: Path | None
     return False
 
 
+JUST_INSTALLED = "VELA_YENI_KURULDU"  # kurulumu yapan kopya kurulu kopyayı bununla açar
 MOVE_TRIES = 20  # güncellemeden sonra eski programın penceresi (WebView2) klasörü bu kadar saniye tutabilir
 # Yeni klasörü veri taşınmadan önce açabilen, kullanıcı verisi olmayan dosyalar.
 _TRIVIAL = ("vela_gunluk.txt", "kaynak_klasoru.txt")
@@ -138,10 +148,9 @@ _TRIVIAL = ("vela_gunluk.txt", "kaynak_klasoru.txt")
 def _absorb_trivial(new: Path, old: Path) -> bool:
     """Yeni klasörde sadece günlük/yer notu varsa onları eski klasöre aktarır ve yeni klasörü kaldırır."""
     try:
-        items = list(new.iterdir())
-        if any(item.name not in _TRIVIAL or not item.is_file() for item in items):
+        if not _is_trivial(new):
             return False
-        for item in items:
+        for item in list(new.iterdir()):
             target = old / item.name
             if item.name == "vela_gunluk.txt" and target.is_file():
                 with target.open("a", encoding="utf-8", errors="replace") as log:
@@ -155,14 +164,17 @@ def _absorb_trivial(new: Path, old: Path) -> bool:
         return False
 
 
+_DATA_FOLDERS = {"VELA_DEPO_DIR": "depo", "VELA_CACHE_DIR": "fiyatlar"}  # programın kendisinin koyduğu ayarlar
+
+
 def prepare_environment(data: Path, bundle: Path | None, env: MutableMapping[str, str] | None = None) -> None:
     """Uygulamanın yazdığı her şeyi veri klasörüne yönlendirir. Kullanıcının kendi ayarları korunur."""
     env = os.environ if env is None else env
     data.mkdir(parents=True, exist_ok=True)
     forget_old_folders(data, env)
     os.chdir(data)  # göreli yollar: .cache/finansallar, veri/izleme_listeleri.json …
-    env.setdefault("VELA_DEPO_DIR", str(data / "depo"))
-    env.setdefault("VELA_CACHE_DIR", str(data / "fiyatlar"))
+    for key, folder in _DATA_FOLDERS.items():
+        env.setdefault(key, str(data / folder))
     if bundle is not None:
         # Başka bir Vela kopyasından kalmış (artık silinmiş geçici klasörü gösteren) ayar kullanılmaz (06.12).
         symbols = env.get("VELA_SEMBOL_DOSYASI")
@@ -183,13 +195,13 @@ def prepare_environment(data: Path, bundle: Path | None, env: MutableMapping[str
 
 
 def forget_old_folders(data: Path, env: MutableMapping[str, str]) -> None:
-    """Eski adlı kayıt klasörünü gösteren ayarları siler (G-1335). Güncellemeyi yapan eski program bu kopyayı kendi
+    """Eski programın kendi koyduğu, eski adlı kayıt klasörünü gösteren ayarları siler (G-1335). Güncellemeyi yapan eski program bu kopyayı kendi
     ortamıyla açar (`VELA_DEPO_DIR=…\\Adiutorius\\depo`); klasör taşındıktan sonra kalırsa sonuçlar yeniden açılan boş
-    eski klasöre yazılırdı."""
+    eski klasöre yazılırdı. Kullanıcının başka yeri gösteren ayarına dokunulmaz."""
     old = [data.parent / name for name in OLD_APP_NAMES if data.parent / name != data]
-    for key in [key for key, value in env.items() if key.startswith("VELA_") and value
-                and any(Path(value).is_relative_to(folder) for folder in old)]:
-        del env[key]
+    for key, folder in _DATA_FOLDERS.items():
+        if env.get(key) and Path(env[key]) in [path / folder for path in old]:
+            del env[key]
 
 
 def independent_env(env: MutableMapping[str, str] | None = None, bundle: Path | None = None) -> dict[str, str]:
@@ -683,6 +695,7 @@ def run_app(data: Path, bundle: Path | None, url: str, port: int, running: bool,
             except (OSError, subprocess.SubprocessError) as error:
                 print(f"Kısayol eklenemedi: {error}")
             child_env = independent_env(os.environ, bundle)
+            child_env[JUST_INSTALLED] = "1"
             if install_test:
                 child_env["VELA_PENCERE_TEST"] = "1"
             # Çalışma klasörü kayıt klasörü kalırsa yeni kopya onu yeni ada taşıyamaz (Windows, G-1335).
@@ -801,6 +814,13 @@ def _log_to_file_when_windowed() -> None:
     sys.stderr = sys.stderr or log
 
 
+def _open_copy_uses_old_data() -> bool:
+    """Mac ve Linux açık programın klasörünün adını değiştirtir, açık program da kayıtlarını bulamaz: o kapanana kadar
+    taşınmaz. Windows kilitli klasörü zaten taşımaz."""
+    return (sys.platform != "win32" and _old_data_dir(_data_base(None, None)) is not None
+            and any(is_ours(port) for port in PORTS))
+
+
 def _remove_old_installs(exe: Path, wait: Callable[[float], None] = time.sleep, seconds: int = 60) -> None:
     """Eski adlı program klasörlerini kaldırır; oradan açılmış kopya kapanana kadar bekler."""
     from vela.web import masaustu_guncelle as mg
@@ -831,8 +851,10 @@ def run() -> int:
         os.chdir(exe.parent)  # kısayol kayıt klasöründen açılmışsa klasör kendi kendini kilitlemesin
     # Önce taşıma (G-414): günlük dosyası yeni klasörü açmadan eski veri yerine geçsin. Güncellemeden sonra eski
     # programın penceresi birkaç saniyede kapanır: kurulu kopya onu bekler, kurulumu yapan ara kopya beklemez.
+    just_installed = os.environ.pop(JUST_INSTALLED, None)
     try:
-        moved = move_old_data(tries=MOVE_TRIES if at_target else 1)
+        moved = not _open_copy_uses_old_data() and move_old_data(
+            tries=1 if not at_target else MOVE_TRIES if just_installed else 5)
     except OSError:
         moved = False
     _log_to_file_when_windowed()

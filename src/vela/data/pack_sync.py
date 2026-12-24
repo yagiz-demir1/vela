@@ -13,7 +13,8 @@ Paketi gece iş akışı gizli `vela-veri` deposunun `veri-paketi` sürümüne y
   okunamazsa paketteki günler döner (internet yokken de grafik açılır). Pakette olmayan sembol: eski yol.
 
 Paket klasörü mum deposunun içindedir (`<VELA_DEPO_DIR ya da .cache/depo>/paket`). İleride sunucuya geçişte sadece
-indirme adresi değişir; içerik listesi ve dosyalar aynıdır.
+indirme adresi değişir; içerik listesi ve dosyalar aynıdır. Site kipinde (G-1300) paketi sunucu indirir, kutular ortak
+kopyayı salt okunur görür: buradaki eşitlemelerin hiçbiri çalışmaz.
 """
 
 from __future__ import annotations
@@ -32,6 +33,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from vela import site_mode
 from vela.data import old_prices, pack, private_repo
 from vela.data.quality import without_stray_closes
 from vela.data.atomic import atomic_write_text, atomic_write_with
@@ -107,6 +109,8 @@ def sync(pack_dir: str | Path | None = None, *, get: Get | None = None, secret: 
     from vela.data import news_sync
 
     pack_dir, now = Path(pack_dir or default_dir()), now or datetime.now()
+    if site_mode.address() is not None:
+        return read_state(pack_dir)
     with _SYNC_LOCK:
         state = read_state(pack_dir)
         if not force and not (_due(state.get("checked"), timedelta(hours=CHECK_HOURS), now)
@@ -182,6 +186,8 @@ def sync_only(manifest_name: str, pack_dir: str | Path | None = None, *, get: Ge
     ve paketin son bakış zamanına dokunmaz. Döner: {"error", "downloaded"}."""
     from vela.data import news_sync
 
+    if site_mode.address() is not None:
+        return {"error": "", "downloaded": 0}
     pack_dir = Path(pack_dir or default_dir())
     secret = secret or news_sync.token()
     if not secret:
@@ -209,6 +215,8 @@ def sync_in_background(pack_dir: str | Path | None = None) -> None:
     """Zamanı geldiyse `sync`'i arka planda başlatır (bekletmez; aynı klasör için tek iş)."""
     from vela.data import news_sync
 
+    if site_mode.address() is not None:
+        return
     pack_dir = Path(pack_dir or default_dir())
     state = read_state(pack_dir)
     if not (_due(state.get("checked"), timedelta(hours=CHECK_HOURS), datetime.now())
@@ -368,18 +376,21 @@ def waiting(pack_dir: str | Path | None = None) -> bool:
     """Hesap onay bekliyor (G-1130): giriş var ama son deneme bu yüzden geri çevrildi."""
     from vela.data import news_sync
 
-    return news_sync.token() == private_repo.ACCOUNT and read_state(pack_dir).get("error") == private_repo.NOT_APPROVED
+    return site_mode.address() is None and news_sync.token() == private_repo.ACCOUNT and read_state(pack_dir).get("error") == private_repo.NOT_APPROVED
 
 
 def why_missing() -> str:
-    """İnmemiş veri dosyasının nedeni: "giris" (giriş yapılmadı), "onay" (hesap onay bekliyor), "inmedi"."""
+    """İnmemiş veri dosyasının nedeni: "giris" (giriş yapılmadı), "onay" (hesap onay bekliyor), "inmedi",
+    "site" (site kipinde sunucudaki paket eksik)."""
     from vela.data import news_sync
 
+    if site_mode.address() is not None:
+        return "site"
     return "giris" if not news_sync.token() else "onay" if waiting() else "inmedi"
 
 
 def status(pack_dir: str | Path | None = None) -> dict:
-    """Ayarlar → Veri için: paket tarihi, sembol sayısı, boyut, son denetim, hata, erişim var mı ve nereden (ortam, dosya, hesap);
+    """Ayarlar → Veri için: paket tarihi, sembol sayısı, boyut, son denetim, hata, erişim var mı ve nereden (ortam, dosya, hesap, site);
     `onay`: hesap onay bekliyor, erişim yok; `ilk_inis`: paket ilk kez iniyorsa inen bayt."""
     from vela.data import news_sync
 
@@ -392,6 +403,8 @@ def status(pack_dir: str | Path | None = None) -> dict:
         place = "hesap"
     elif os.environ.get(news_sync.TOKEN_NAME):
         place = "ortam"
+    if site_mode.address() is not None:  # ortak paket kutuya bağlıdır, okunabiliyorsa erişim vardır, giriş gerekmez
+        secret, place = manifest.get("date"), "site"
     unapproved = waiting(pack_dir)
     return {"tarih": manifest.get("date"), "sembol": manifest.get("symbols"),
             "bayt": sum(entry.get("bytes", 0) for entry in manifest["files"].values()),

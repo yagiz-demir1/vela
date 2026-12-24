@@ -304,6 +304,14 @@ Yağız 23.12: testleri birleştir, gereksizleri sil, aynı işlemin sonucunu te
 - **Seçilmeyen yollar:** (1) 1,20–1,25: S&P 500'e yakın ama NASDAQ-100, DAX ve altında satım opsiyonunu 1–3 puan pahalı yapıyor. (2) Kısa ve uzun dönem oynaklığın karışımı: daha karmaşık, 28 denemede daha iyi değil.
 - **Bilinen sınır:** hissede gerçek opsiyon fiyatı yok; not bunu yazar. Kanıt dolaylı: ABD hisselerinde başa baş opsiyonun oynaklığı hissenin oynaklığının 1,02 katı, %5–20 aşağıdaki satım opsiyonu 6,4 puan daha oynak fiyatlanıyor (Xing, Zhang, Zhao 2010; 1996–2005). DAX'ta 2000–2004 için VDAX verisi yok, prim o yıllarda olasılıkla düşük.
 
+## 23.12: Site kipi tek ayarla açılır; kişileri program değil kutular ayırır (G-1300)
+
+- **Karar:** Program tek kullanıcılı kalır. Sitede her kişinin kendi kutusu (Docker) vardır; `VELA_WEB_ADRESI` programa hangi adresin arkasında olduğunu söyler. Giriş denetimi kutunun önündeki kapıdadır, kutu giriş sormaz: port açılmaz.
+- **Neden:** kayıtlar ve bellekteki önbellekler tek kişiye göre yazılmış; program içinde kullanıcı ayırmak ~25 dosyaya dokunur ve unutulan tek yer başkasının verisini gösterir.
+- **Kendi sayfa denetimi** sitede Host ve Origin'i ayardaki adresle karşılaştırır, isteğin şemasına ve `X-Forwarded-*` başlıklarına bakmaz (kapı http ile iletir). Yanlış yazılmış adreste program açılmaz; ayar yokken dış ad dinlenmez.
+- **Veri paketini** sunucu indirir, kutular salt okunur görür. İndirme 10001 kullanıcısıyla çalışmalı: dosyalar 0600 yazılır, okunamayan paket hatasız Yahoo'ya düşer.
+- **Bilinen sınır:** Cloudflare cevabı en çok 125 sn bekler; 500 hisselik toplu testin ilk çalışması 145 sn sürebilir. Uzun testler ayrı görevde arka plan işine çevrilecek.
+
 ## 2026-12-23 · Strateji kodunun süreci dosyaya, ağa ve işletim sistemine kapalı (G-1310)
 
 - **Sorun:** `check_code` yasak adları kodun metninde arıyordu; pandas bazı işleri ada göre, çalışırken seçtiği için denetim atlatılabiliyordu. Başkasından alınan kodla masaüstünü, birden çok kullanıcıyla siteyi etkiler.

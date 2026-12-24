@@ -216,6 +216,13 @@ Gemini'ye verilecek işler bu başlığın altına `GOREV_SABLONU.md` biçiminde
 
 **Bitme şartı:** `tests/test_velmast_windows.py`, `tests/test_velmast_adi.py`; gerçek Windows'ta `.github/kontrol/ad_gecisi.py` (yayımlanmış Adiutorius.exe kendini günceller).
 
+## [x] G-1300 · Site kipi: program bir alan adının arkasında, kişinin kutusunda çalışsın (Yağız 23.12)
+
+**Amaç:** `VELA_WEB_ADRESI` verilince program sitenin adresinden gelen isteği kabul eder, masaüstü işlerini kapatır, veri paketini yalnız okur, arama motorlarına kapalıdır. Ayar yokken davranış değişmez.
+**Bitme şartı:** `tests/test_site_kipi.py`, `tests/test_site_kutusu.py`, `tests/tarayici/test_site_kipi_sayfasi.py`.
+**Dokunulacak dosyalar:** `src/vela/site_mode.py`, `web/app.py`, `web/__main__.py`, `web/version.py`, `data/pack_sync.py`, `web/static/` (index.html, app.css, app.js, settings.js, guide.js, guide-topics.js, i18n), `bulut/site/`, testler.
+**Kapsam dışı:** giriş kapısı, yedeği indirme, hesap oturumunun kalıcılığı, uzun testlerin arka plan işine çevrilmesi.
+
 ## [x] G-1310 · Strateji kodu dosyaya erişemez (güvenlik, 23.12)
 
 **Amaç:** Atölyeye yazılan ya da başkasından alınan strateji ve gösterge kodu bilgisayardaki dosyaları okuyamaz, yazamaz; ağa ve programlara erişemez. Hazır örnekler ve kayıtlı stratejiler çalışmaya devam eder.

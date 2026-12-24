@@ -158,7 +158,7 @@ def main() -> None:
     shell(f"$l = (New-Object -ComObject WScript.Shell).CreateShortcut('{pinned}'); $l.TargetPath = '{old}'; $l.Save()")
 
     make_certificate(folder)
-    shell(f"Import-Certificate -FilePath '{folder / 'sertifika.pem'}' -CertStoreLocation Cert:\\LocalMachine\\Root")
+    subprocess.run(["certutil", "-addstore", "-f", "Root", str(folder / "sertifika.pem")], check=True)
     hosts = HOSTS.read_text(encoding="utf-8")
     server = serve_release(folder)
     try:
