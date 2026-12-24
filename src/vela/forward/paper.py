@@ -63,6 +63,9 @@ def _now(now: datetime | None) -> datetime:
 # --- takipler -------------------------------------------------------------------------------------------------
 
 
+_store_lock = threading.Lock()  # takipler.json'ı okuyup yazan işler sırayla (G-1395: aynı anda iki ekleme birini siliyordu)
+
+
 def _read_store() -> dict[str, Any]:
     path = _store_path()
     if not path.is_file():
@@ -93,18 +96,19 @@ def add_tracking(*, strategy_file: str, name: str, code: str, symbols: list[str]
         raise ValueError("Takip için en az bir sembol gerekir.")
     if len(symbols) > MAX_SYMBOLS:
         raise ValueError(f"Bir takipte en fazla {MAX_SYMBOLS} sembol olabilir ({source}: {len(symbols)}).")
-    data = _read_store()
-    if any(t.get("active") and t["strategy_file"] == strategy_file and t["source"] == source
-           for t in data["takipler"]):
-        raise AlreadyTracking(f"{name} bu listede ({source}) zaten takipte.")
-    tracking = {
-        "id": int(data["next_id"]), "strategy_file": strategy_file, "name": name, "code": code,
-        "code_hash": code_hash(code), "symbols": symbols, "source": source,
-        "created_at": _now(now).isoformat(timespec="seconds"), "active": True, "stopped_at": None,
-    }
-    data["next_id"] = tracking["id"] + 1
-    data["takipler"].append(tracking)
-    _write_store(data)
+    with _store_lock:
+        data = _read_store()
+        if any(t.get("active") and t["strategy_file"] == strategy_file and t["source"] == source
+               for t in data["takipler"]):
+            raise AlreadyTracking(f"{name} bu listede ({source}) zaten takipte.")
+        tracking = {
+            "id": int(data["next_id"]), "strategy_file": strategy_file, "name": name, "code": code,
+            "code_hash": code_hash(code), "symbols": symbols, "source": source,
+            "created_at": _now(now).isoformat(timespec="seconds"), "active": True, "stopped_at": None,
+        }
+        data["next_id"] = tracking["id"] + 1
+        data["takipler"].append(tracking)
+        _write_store(data)
     return tracking
 
 
@@ -123,17 +127,18 @@ def set_active(tracking_id: int, active: bool, now: datetime | None = None) -> d
     """Durdurulan takip yeni gün kaydetmez; yeniden başlatılınca aradaki günler de kaydedilmez (durdurulmuştu);
     aradaki fiyat hareketi getiriye yazılmaz (`paper_series`, G-1092).
     Yeniden başlatma anları `resumes` listesinde tutulur."""
-    data = _read_store()
-    for tracking in data["takipler"]:
-        if tracking["id"] == tracking_id:
-            tracking["active"] = bool(active)
-            tracking["stopped_at"] = None if active else _now(now).isoformat(timespec="seconds")
-            if active:
-                earlier = resume_times(tracking)  # eski kayıtta yalnız son yeniden başlatma bilinir
-                tracking["resumed_at"] = _now(now).isoformat(timespec="seconds")
-                tracking["resumes"] = [*earlier, tracking["resumed_at"]]
-            _write_store(data)
-            return tracking
+    with _store_lock:
+        data = _read_store()
+        for tracking in data["takipler"]:
+            if tracking["id"] == tracking_id:
+                tracking["active"] = bool(active)
+                tracking["stopped_at"] = None if active else _now(now).isoformat(timespec="seconds")
+                if active:
+                    earlier = resume_times(tracking)  # eski kayıtta yalnız son yeniden başlatma bilinir
+                    tracking["resumed_at"] = _now(now).isoformat(timespec="seconds")
+                    tracking["resumes"] = [*earlier, tracking["resumed_at"]]
+                _write_store(data)
+                return tracking
     raise KeyError(tracking_id)
 
 
@@ -145,12 +150,13 @@ def resume_times(tracking: dict[str, Any]) -> list[str]:
 
 def delete_tracking(tracking_id: int) -> None:
     """Takibi ve günlükteki satırlarını siler."""
-    data = _read_store()
-    kept = [t for t in data["takipler"] if t["id"] != tracking_id]
-    if len(kept) == len(data["takipler"]):
-        raise KeyError(tracking_id)
-    data["takipler"] = kept
-    _write_store(data)
+    with _store_lock:
+        data = _read_store()
+        kept = [t for t in data["takipler"] if t["id"] != tracking_id]
+        if len(kept) == len(data["takipler"]):
+            raise KeyError(tracking_id)
+        data["takipler"] = kept
+        _write_store(data)
     with _journal_lock:  # araya giren kontrolün yeni satırları silinmesin
         journal = read_journal()
         if not journal.empty:

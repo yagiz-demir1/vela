@@ -8,6 +8,7 @@
 13.12 (G-711): `app.py`'deki `create_app`'ten ayrıldı; davranış aynı.
 """
 
+import sqlite3
 from datetime import date
 from typing import Any, Callable, Literal
 
@@ -26,7 +27,7 @@ from vela.metrics.trades import best_trades_report
 from vela.research.layered import LayeredBook
 from vela.research.evaluate import weekly_points
 from vela.results import history as results_history
-from vela.results.db import count_trials, log_trial
+from vela.results.db import count_trials, log_screen_trials, screen_trials
 from vela.strategies.sandbox import companion_options, run_strategy_code
 from vela.ui.workshop import next_open_fill, trade_list
 from vela.validation.holdout import holdout_start, split_holdout
@@ -428,11 +429,15 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
                   else layered_trades(account, book.symbol_runs()[body.symbol]) if layered
                   else trade_list(prices, positions, body.assumptions.execution))
 
-        log_trial(results_db, {
-            "ticker": body.symbol, "strategy": f"python:{result['name']}", "params": result["params"],
-            "start": prices.index[0].date().isoformat(), "end": prices.index[-1].date().isoformat(),
-            "period": body.period, "source": "ekran",
-        })
+        try:
+            notes += log_screen_trials(results_db, [{
+                "ticker": body.symbol, "strategy": f"python:{result['name']}", "params": result["params"],
+                "start": prices.index[0].date().isoformat(), "end": prices.index[-1].date().isoformat(),
+                "period": body.period, "source": "ekran",
+            }])
+        except (sqlite3.Error, OSError):
+            raise HTTPException(503, "Final dönemi sonucu gösterilmedi: bakış sayılamadı, sonuç dosyası meşgul ya da "
+                                     "yazılamıyor. Biraz sonra yeniden dene.") from None
         # G-118: reel getiri, ölçüm para biriminin enflasyonuyla (USD ölçümünde ABD TÜFE, yoksa varlığın parası).
         real, real_note = real_summary(equity, benchmark, measure_currency(body.symbol, body.assumptions))
         if real_note:
@@ -482,7 +487,7 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
             "benchmark_equity": series_to_points(benchmark),
             "trades": [trade_to_json(row) for row in trades.to_dict("records")],
             "lookahead": [pd.Timestamp(day).date().isoformat() for day in result["lookahead"]],
-            "trials": count_trials(results_db, body.period, source="ekran"),
+            "trials": screen_trials(results_db, body.period),
             "period": body.period,
             "cutoff": period_boundary(cutoff, final),
             "range": {"start": body.start.isoformat() if body.start else None,  # G-395: kullanıcının seçtiği aralık
