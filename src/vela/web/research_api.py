@@ -34,7 +34,7 @@ from vela.data import yahoo_errors
 from vela.data.history import (DEFAULT_START, EARLY_STARTS, LATE_DAYS, default_test_start, lacks_early_years, shared_history,
                                without_early_years)
 from vela.data.membership import ESTIMATED_UNTIL, HISTORY_START, load_events
-from vela.data.symbols import NOT_STOCK_INDEX, load_symbols
+from vela.data.symbols import ADDED_INDEXES, NOT_STOCK_INDEX, load_symbols
 from vela.engine.sessions import TIMINGS
 from vela.research import param_grid, store
 from vela.research.gemini import GeminiProposer, QuotaExhausted
@@ -59,10 +59,10 @@ MAX_PICKED = 50  # G-570: elle seçilen en fazla sembol
 # G-806 (Yağız 18.12): varlık türüne göre sabit sepet. Bugünkü endeks üyeleri geçmişe taşınınca sonradan yükselen
 # şirketler (ör. NVDA) baştan sepette olur; bu sepetler sabittir, o yanılgı yoktur. Her biri (anahtar, ad, seçici).
 # Endeks sepetine girmeyenler: VIX (oynaklık ölçüsü, alınıp tutulamaz), dolar endeksi (döviz sepeti), endeks
-# vadelileri (aynı endeksin kopyası; Vadeliler sepetinde).
+# vadelileri (aynı endeksin kopyası; Vadeliler sepetinde), sonradan eklenen endeksler (G-1510: sepet değişmesin).
 ASSET_TYPES = (
     ("endeksler", "Endeksler", lambda row: row.asset_class == "endeks" and not row.symbol.endswith("=F")
-     and row.symbol not in NOT_STOCK_INDEX),
+     and row.symbol not in NOT_STOCK_INDEX | ADDED_INDEXES),
     ("emtialar", "Emtialar", lambda row: row.asset_class == "emtia"),
     ("vadeliler", "Vadeliler", lambda row: row.symbol.endswith("=F")),
 )

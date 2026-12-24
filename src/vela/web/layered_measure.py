@@ -13,7 +13,7 @@ from vela.data.cash import cash_series
 from vela.data.option_vol import option_vol, source_name
 from vela.data.rates import load_history
 from vela.data.symbols import get_symbol
-from vela.engine.layers import FUTURES, OPTION, LayerRun, Leg, cut_legs, lagged_legs, masked_legs, trade_extremes, trade_gains
+from vela.engine.layers import FUTURES, OPTION, SPOT, LayerRun, Leg, cut_legs, lagged_legs, masked_legs, trade_extremes, trade_gains
 from vela.engine.market_rules import has_price_limits
 from vela.engine.options import DIVIDEND_YIELD
 from vela.indicators.coverage import PREFIX
@@ -58,6 +58,8 @@ def account_for(symbol: str, prices: pd.DataFrame, legs: list[Leg], cost_bps: "f
         raise ValueError(f"{symbol} için oynaklık endeksi yok; opsiyonun oynaklığını kodda ver: "
                          "opsiyon(..., oynaklik=g.hv(30)).")
     rates = load_history(currency)
+    if rates.empty and any(leg.kind != SPOT for leg in legs):  # 0 faizle kaldıraç bedava görünürdü
+        raise ValueError(f"{currency} için politika faizi verisi yok; vadeli ve opsiyon ölçülemez.")
     rate = rates.reindex(rates.index.union(index)).ffill().reindex(index) if len(rates) else None
     if isinstance(cost_bps, pd.Series):
         cost_bps = cost_bps.reindex(cost_bps.index.union(index)).ffill().bfill().reindex(index)

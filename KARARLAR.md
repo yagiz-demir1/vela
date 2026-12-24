@@ -71,14 +71,12 @@ Yağız 23.12: testleri birleştir, gereksizleri sil, aynı işlemin sonucunu te
 - **Neden:** 23.12'de SEC verisine bakıldı: TGT 2013–2017, TMO 2014–2023, EW 2010–2021, PAYX 2017–2023 gelir tablosunda yalnız bu etiketi vermiş. 73 şirkette 594 çeyrekte F/K, marj ve ROE boştu; şirketler o günlerde faktör testinden ve taramadan düşüyordu.
 - **Sınır:** bu tutar imtiyazlı pay temettüsü düşülmüş kârdır; imtiyazlı payı olan şirkette (PCG) net kârdan yaklaşık %1 küçüktür. WAT 2010–2013 ve HPQ 2008 hâlâ boş (başka etiket).
 
-
 ## 2026-12-23 · Yedek kaynağın eski endeks listesi yeni değişiklikleri geri almaz (G-1210)
 
 - **Neden:** 21.12.2026'da NASDAQ-100'ün yıllık değişikliğinde Nasdaq listesi zaman aşımına uğradı, stockanalysis değişiklikten önceki listeyi verdi. Bot beş giriş ve beş çıkışı görmedi, hata da vermedi. Değişiklik elle yazıldıktan sonra aynı durum tekrarlansaydı bot eski listeyi geri önerirdi.
 - **Karar:** (1) Yedek kullanıldıysa birinci kaynak, bütün listeler okunduktan sonra bir kez daha denenir. (2) Yedek, son 30 günde kaydedilmiş bir girişi ya da çıkışı geri alamaz (`recent_events`); öneride yazar. (3) Birinci kaynak okunamadıysa ve iki bağımsız yedek aynı listeyi vermiyorsa liste "doğrulanamadı" yazar; üç ayrı çalışma günü üst üste olursa iş akışı en sonda kırmızı olur. Gün sayacı iş önbelleğindedir, depoya yazılmaz. (4) NASDAQ-100'e giren ya da çıkan S&P hissesinin grubu (NASDAQ / NYSE) kendiliğinden taşınır.
 - **Ölçüm:** Nasdaq 18.12.2026'dan beri iş akışının her çalışmasında zaman aşımına uğruyor (17.12'ye kadar çalışıyordu); bu yüzden NASDAQ-100'e üçüncü kaynak olarak Wikipedia eklendi.
 - **Bilinen sınır:** Yedek eskiyken gerçek bir değişiklik ilk iki gün görülmeyebilir; üçüncü gün kırmızı olur. Tek kaynağı olan listelerde (MDAX, S&P 100, S&P 500) bu denetim yoktur.
-
 
 ## 2026-12-23 · Yahoo'nun geçici boş verdiği gün kendiliğinden dolar (G-1197)
 
@@ -276,6 +274,17 @@ Yağız grafik ekranından kaldırılmasını istedi; aynı işi yapan başka ek
 - **Günlük değerli göstergeler (faiz, makro, endeks, sektör) reddedilir:** günün değeri günün ilk saatinde bilinmez, geleceğe bakma denetimi de bunu göremez.
 - **Saklanan dönem kapalı:** 29.11.2024 sonrası saatlikte hiç açılmaz, final başlangıcı ileri alınamaz.
 - **Doğrulama:** günde bir karar veren strateji sahte veride (uzun, kısa, faizli, ödünçlü) ve gerçek BTC ile XRP verisinde günlük motorla aynı sermaye eğrisini verdi.
+
+## 2026-12-24 · Yeni endeksler sepete ve ilişki tablosuna girmez (G-1510…G-1512)
+
+- **Kapsam:** Yahoo'daki 19 endeks, hepsi 2000'den (SDAX 2013, STOXX 600 2004, Nifty 2007). Hisse listeleri yok, hisse seçme testi yapılamaz. Yahoo'nun dağıtım yasağı bunlarda da geçerli.
+- **Ölçüm (24.12, Yahoo):** çift gün ve uzun boşluk yok. Eksik günlerin çoğu yerel tatil; Nifty ve Sensex'te 2008–2025 arasında tek tek birkaç işlem günü gerçekten eksik. Büyük sıçramalardan 2026'dakiler o ülkenin ABD'de işlem gören fonuyla aynı yönde (SOX, Kore, Brezilya).
+- **Açılış fiyatı:** FTSE MIB'de Temmuz 2003'e kadar yalnız kapanış var. SOX'ta 2004'e, IBEX'te 2001'e kadar ve ASX 200'de çoğu yıl açılış dünkü kapanışın kopyası; bilinen kopya süzgeci o çeyreklerde açılışla işlemi durdurur.
+- **"Endeksler" sepeti 12 endeks kalır:** eski denemelerle karşılaştırılabilsin; yenilerin çoğu eskilerin benzeri (NASDAQ Composite, STOXX 600, Sensex). Yeniler elle seçilir. İlişki istatistiğinin tablosuna da girmezler: her seri deneme sayısını artırır.
+- **Kurlar:** HKD 2003, BRL 2006, TWD Ağustos 2016'dan önce kullanılmaz (aylarca boşluk; TWD günaşırı %3–4 oynuyor, iki gün 30 yerine 1,80 ve 3,67). Çevrilen test o gün başlar ve yazar. KRW 2013'e kadar yılda birkaç gün %3 dolayında sapar; kalır. HKD, KRW, INR ve BRL'de ECB'den %5'ten çok ayrılan gün gece işinde ECB'den alınır; bu dördünün serisi eksik gelirse öteki kurlar etkilenmez (ECB buradan denenemedi).
+- **Politika faizi:** CHF, HKD, KRW, INR, CNY, CAD, AUD, BRL BIS'ten. Tayvan için kaynak eklenmedi. Dosyası olmayan parada nakit faizi 0 sayılır ve sonuçta yazar; vadeli ve opsiyon ise ölçülmez, çünkü 0 faiz kaldıracı bedava gösterirdi.
+- **Performans endeksleri:** SDAX, TecDAX ve Bovespa temettüyü içerir, ötekiler içermez.
+- **Yan etki:** tablosunu bu paralarla açıklayan şirketlerin (ör. yuan) finansal oranları artık kurla çevrilip gösterilir, önce boştu.
 
 ## 2026-12-24 · Günlük resmî seriler: tahvil getirileri ve petrol (G-1473)
 
