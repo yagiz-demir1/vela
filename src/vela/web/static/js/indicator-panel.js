@@ -4,7 +4,7 @@
 // 08.12: menü gruplu, en üstte "Kendin yap", altında arama kutusu; ek göstergeler (vela/indicators/extra.py).
 
 import { HistogramSeries, LineSeries, LineType } from '../vendor/lightweight-charts.standalone.production.mjs';
-import { formatPrice } from './format.js';
+import { formatPrice, formatVolume } from './format.js';
 import { fetchIndicators, fetchIndicatorData } from './api.js';
 import {
   alignToBars, indicatorLabel, paneLayout, defaultParams, validateParams, paramLabel, outputLabel,
@@ -21,6 +21,12 @@ import { $, span, setStatus } from './dom.js';
 let chart = null; // setupIndicatorPanel verir
 
 // --- Göstergeler (G-081) ----------------------------------------------------
+
+const LARGE = 1e6; // alt paneldeki büyük birikimli değerler (OBV, PVT, Klinger) hacim gibi kısa yazılır (G-1496)
+
+function valueText(def, value) {
+  return def?.display === 'panel' && Math.abs(value) >= LARGE ? formatVolume(value, 2) : formatPrice(value, state.decimals);
+}
 
 export function renderIndicatorLegend(index) {
   const list = $('gosterge-listesi');
@@ -87,12 +93,13 @@ export function renderIndicatorLegend(index) {
         const look = lineLook(ind.def, ind.style, col, i);
         if (look.hidden) return;
         const v = bar[col];
-        const value = span('', Number.isFinite(v) ? formatPrice(v, state.decimals) : '–');
+        const value = span('', Number.isFinite(v) ? valueText(ind.def, v) : '–');
         value.style.color = ind.colors?.[col]?.[index] ?? look.color;
         if (values.length) values.push(document.createTextNode(' '));
         values.push(value);
       });
     }
+    if (ind.empty && !ind.hidden) values.splice(0, values.length, 'bu sembolde veri yok');
     row.querySelector('.degerler').replaceChildren(...values);
   }
 }
@@ -178,7 +185,7 @@ function drawIndicator(ind, paneIndex) {
       }),
       // Haftalık/aylık değer dönem boyunca sabit: basamaklı çizgi (08.12).
       ...(steps ? { lineType: LineType.WithSteps } : {}),
-      priceFormat: { type: 'custom', formatter: (p) => formatPrice(p, state.decimals) },
+      priceFormat: { type: 'custom', formatter: (p) => valueText(ind.def, p) },
     }, paneIndex);
     s.setData(coloredPoints(ind.data, col, look, closes, levels, isHist || dots || steps));
     if (look.mode) ind.colors[col] = rowColors(ind.data, col, look, closes, levels);
@@ -237,6 +244,8 @@ export async function updateIndicators() {
         // Kendi göstergelerinde (06.12) çıktı adları ancak kod çalışınca bilinir: cevaptan alınır.
         if (Array.isArray(result.outputs)) ind.def.outputs = result.outputs;
         ind.data = alignToBars(result.series, state.bars.map((bar) => bar.time));
+        // Ör. dövizde işlem hacmi yoktur: hacim göstergesinin bölmesi boş kalır, nedeni yazılır (G-1496).
+        ind.empty = !ind.data.some((row) => ind.def.outputs.some((col) => Number.isFinite(row[col])));
       }
 
       drawIndicator(ind, paneIndex);

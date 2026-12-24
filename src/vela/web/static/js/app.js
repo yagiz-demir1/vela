@@ -427,8 +427,10 @@ function setupSearch() {
   if (!input) return;
   const submit = () => {
     const symbol = resolveSymbol(state.symbols, input.value);
-    if (symbol) selectSymbol(symbol);
-    else if (input.value.trim()) setStatus(`Sembol bulunamadı: ${input.value.trim()}`, true);
+    if (symbol) {
+      input.blur(); // öneri kutusu grafiğin üstünde açık kalmasın (G-1496)
+      selectSymbol(symbol);
+    } else if (input.value.trim()) setStatus(`Sembol bulunamadı: ${input.value.trim()}`, true);
   };
   input.addEventListener('keydown', (event) => { if (event.key === 'Enter') submit(); });
   input.addEventListener('change', submit);

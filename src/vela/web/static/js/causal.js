@@ -1087,9 +1087,10 @@ async function loadRecords() {
   if (trials.status === 'fulfilled') {
     const tracked = new Set(trials.value.tracked ?? []);
     $('nd-denemeler').replaceChildren(
-      element('p', 'soluk-not', `Ailede ${trials.value.family} deneme (taranan adaylar dahil). Yeni deneme eklendikçe eski sonuçların eşiği de yükselir.`),
-      table(['#', 'Kaynak', 'Not', 'Ayrım', 'Doğrulama olayı', 'Bulma p', 'Düzeltilmiş', 'Hüküm (bugün)', 'İleri test'], trials.value.rows.map((row) => [
-        String(row.id), t(row.source), dataSpan(row.label ?? ''), periodText([row.split, null]).slice(0, -1),
+      element('p', 'soluk-not', 'Her sonuç kendi ailesinin deneme sayısına göre düzeltilir (taranan adaylar dahil). Aileye yeni deneme eklendikçe eski sonuçların eşiği de yükselir.'),
+      table(['#', 'Kaynak', 'Zincir', 'Not', 'Ailedeki deneme', 'Ayrım', 'Doğrulama olayı', 'Bulma p', 'Düzeltilmiş', 'Hüküm (bugün)', 'İleri test'], trials.value.rows.map((row) => [
+        String(row.id), t(row.source), row.cause && row.target ? `${labelOf(row.cause)} → ${labelOf(row.target)}` : '–',
+        dataSpan(row.label ?? ''), Number(row.family).toLocaleString(locale()), periodText([row.split, null]).slice(0, -1),
         row.n_confirmation === null || row.n_confirmation === undefined ? '–' : String(row.n_confirmation), num(row.p_discovery), num(row.q_value),
         badge(VERDICTS[row.verdict_now] ?? row.verdict_now, verdictKind(row.verdict_now)),
         forwardButton(row, tracked)])));
@@ -1166,10 +1167,11 @@ function describe(status) {
 // Seçim kutuları: tablo yokken boştur, kapalı tutulur (G-397).
 const COLUMN_SELECTS = '#nedensellik select.nd-sutun, #nd-ara-neden, #nd-sert-sutun, #nd-derin-neden';
 
-/** Tablo yoksa (ya da kuruluyorsa) listelerin neden boş olduğunu ve ilerlemeyi büyük kutuda gösterir (G-397). */
+/** Tablo yoksa listelerin neden boş olduğunu ve ilerlemeyi büyük kutuda gösterir (G-397). Eski tablo dururken yeniden
+ * kuruluyorsa listeler doludur, ilerleme üst satırda yazar (G-1495). */
 function showNotReady(status) {
   const waiting = !status.ready || status.building;
-  $('nd-hazir-degil').hidden = Boolean(status.ready) && !status.building;
+  $('nd-hazir-degil').hidden = Boolean(status.ready);
   $('nd-hazirla-buyuk').disabled = Boolean(status.building);
   $('nd-hazirla-buyuk').textContent = status.ready ? 'Veriyi güncelle' : 'Veriyi hazırla';
   let note = 'İlk sefer birkaç dakika sürer.';
@@ -1178,6 +1180,9 @@ function showNotReady(status) {
   $('nd-hazir-ilerleme').textContent = note;
   for (const select of document.querySelectorAll(COLUMN_SELECTS)) select.disabled = waiting && !select.options.length;
 }
+
+const REBUILD_TEXT = 'Veri tablosu programın eski bir sürümüyle kurulmuş: sonradan eklenen seriler (savaş ve siyaset haberleri gibi) içinde yok. Tablo şimdi kendiliğinden yeniden kuruluyor (birkaç dakika).';
+let rebuildNote = false; // duran "yeniden kuruluyor" yazısı; kurulum bitince değişir (G-1495)
 
 async function refreshStatus() {
   let status;
@@ -1196,14 +1201,19 @@ async function refreshStatus() {
     reportedError = status.error;
     setStatus(`Veri hazırlanamadı: ${status.error}`, 'hata');
   }
-  if (status.ready && status.built_at !== lastBuiltAt && !status.building) {
+  if (status.ready && status.built_at !== lastBuiltAt) {
     lastBuiltAt = status.built_at; // ilk kez hazır ya da yeniden kuruldu: sütun listesi yenilenir
     await loadColumns();
+  }
+  if (rebuildNote && status.ready && !status.building && !status.outdated) {
+    if ([REBUILD_TEXT, t(REBUILD_TEXT)].includes($('nd-durum').textContent)) setStatus('Veri tablosu yeniden kuruldu.', 'tamam'); // başka işin yazısını ezmez
+    rebuildNote = false;
   }
   // Eski sürümle kurulmuş tablo (G-746): yeni seriler içinde yok; sayfa bir kez kendisi yeniden kurar.
   if (status.outdated && !status.building && !status.error && !rebuiltOutdated) {
     rebuiltOutdated = true;
-    setStatus('Veri tablosu programın eski bir sürümüyle kurulmuş: sonradan eklenen seriler (savaş ve siyaset haberleri gibi) içinde yok. Tablo şimdi kendiliğinden yeniden kuruluyor (birkaç dakika).', 'bilgi');
+    setStatus(REBUILD_TEXT, 'bilgi');
+    rebuildNote = true;
     try {
       await buildCausalTable();
       return refreshStatus();

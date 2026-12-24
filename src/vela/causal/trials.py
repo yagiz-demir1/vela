@@ -299,6 +299,12 @@ def _holdout(rows: list[dict], family: str) -> tuple[list[float], list[int]]:
     return [p for p, _ in picked], [i for _, i in picked]
 
 
+def _ends(spec: dict | None) -> dict:
+    """Zincirin nedeni ve hedefi (sütun adları): kayıt tablosunda hangi zincir olduğu okunsun (G-1495)."""
+    cause, steps = (spec or {}).get("cause") or {}, (spec or {}).get("steps") or []
+    return {"cause": cause.get("column"), "target": steps[-1].get("column") if steps else None}
+
+
 def fdr_table(register: Register, q: float = Q) -> list[dict]:
     """Kayıttaki bütün denemeler için güncel FDR sonucu (kayıt sırasıyla).
 
@@ -330,7 +336,7 @@ def fdr_table(register: Register, q: float = Q) -> list[dict]:
                       "p_discovery": row.get("p_discovery"), "q_value": q_value, "passed": ok,
                       "verdict": original, "verdict_now": now, "suspicious": row.get("suspicious"),
                       "family": size, "family_name": name, "split": row.get("split") or LEGACY_SPLIT,
-                      "n_confirmation": row.get("n_confirmation")})
+                      "n_confirmation": row.get("n_confirmation"), **_ends(row.get("spec"))})
     return table
 
 

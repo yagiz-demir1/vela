@@ -95,6 +95,29 @@ def test_bist_ratios_come_from_the_lira_tables_not_from_yahoo(tmp_path):
     assert fundamentals.get_financials("GARAN.IS", source=lira, cache_dir=tmp_path)["stats"]["pb"] == 20.27
 
 
+def test_bist_price_to_book_uses_the_newest_balance_sheet(tmp_path):
+    """G-1497: yıllık görünümde kart 2025 sonu özkaynağını (0,51), grafik son bilançoyu (0,41) kullanıyordu."""
+    info = {"marketCap": 1000.0, "priceToBook": 20.27, "financialCurrency": "TRY", "reportedCurrency": "USD"}
+    newest = table({"Stockholders Equity": [80.0]}, [max(pd.to_datetime(YEARS)) + pd.DateOffset(months=9)])
+    source = FakeSource(info=info, source="İş Yatırım", balance_quarterly=newest)
+    result = fundamentals.get_financials("THYAO.IS", source=source, cache_dir=tmp_path)
+    assert result["stats"]["pb"] == pytest.approx(1000 / 80) and result["ratios_from_tables"] is True
+
+
+def test_period_without_any_value_is_not_a_column(tmp_path):
+    """G-1497: SAP'de 2021 sütunu bütünüyle boştu."""
+    full = fundamentals.get_financials("AAPL", source=FakeSource(), cache_dir=tmp_path / "a")
+    empty_year = str(min(pd.to_datetime(YEARS)).year - 1)
+    blank = table({"Total Revenue": [None], "Net Income": [None]}, [f"{empty_year}-12-31"])
+    source = FakeSource()
+    source.data["income_annual"] = pd.concat([blank, source.data["income_annual"]], axis=1)
+    result = fundamentals.get_financials("AAPL", source=source, cache_dir=tmp_path / "b")
+    assert empty_year not in result["columns"] and result["columns"] == full["columns"][-len(result["columns"]):]
+    rows = [row for name in ("income", "balance", "cashflow") for row in result[name] + result["detail"][name]]
+    assert all(len(row["values"]) == len(result["columns"]) for row in rows)
+    assert all(len(values) == len(result["columns"]) for values in result["growth"].values() if values)
+
+
 def test_get_financials_caching_and_expiration(tmp_path):
     source = FakeSource()
     # İlk çağrı
