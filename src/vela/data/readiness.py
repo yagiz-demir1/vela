@@ -46,7 +46,7 @@ TIMING = (
     ("reel:", "dis_seri", "Faiz ve yayınlanmış enflasyondan; yayın gününe göre o gün bilinen değer."),
     ("jeopolitik:", "olay_serisi", "Olay gününe hizalı (o gün bilinen değer değil); neden olarak bir gün kaydırılır."),
     ("olay:", "takvim", "Takvim olayının açıklandığı ilk iş günü 1 (hafta sonu pazartesiye)."),
-    ("haber:", "haber", "Haber ve Wikipedia olay sayısı, olay gününe hizalı; tarama boşluğu günleri boş."),
+    ("haber:", "haber", "Wikipedia olay sayısı, olay gününe hizalı; kaydın henüz bilmediği günler boş."),
 )
 MACRO_TIMING = ("makro", "dis_seri", "Yayın gecikmesiyle o gün bilinen değer (OECD); değer sonradan revize edilmiş olabilir.")
 

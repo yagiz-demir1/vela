@@ -682,8 +682,11 @@ def test_fresh_stored_log_is_used_without_calling_the_model(tmp_path):
 
 def test_stale_or_missing_log_and_refresh_fall_back_to_the_live_scan(tmp_path):
     good = [{"n": 2, "type": "faiz_artis:TRY", "summary": "Merkez bankası faiz artırdı."}]
-    stale = _ask_run(tmp_path / "a", FakeAsk(good), stored=_stored("2026-12-12T12:00:00Z"))  # 4 saat önce
+    stale = _ask_run(tmp_path / "a", FakeAsk(good), stored=_stored("2026-12-12T09:45:00Z"))  # 6 saatten eski (G-1382)
     assert stale["search"] == {"status": "ok"}
+    between = _ask_run(tmp_path / "d", FakeAsk(RuntimeError("model çağrılmamalı")), stored=_stored("2026-12-12T11:00:00Z"))
+    assert between["search"] == {"status": "kayit"}  # iki tarama arası 4–6 saat: anahtar harcanmaz
+    assert between["newest_at"] == max(item["at"] for item in between["inferred"]) <= "2026-12-12T16:00:00Z"
     missing = _ask_run(tmp_path / "b", FakeAsk(good), stored=lambda: None)
     assert missing["search"] == {"status": "ok"}
     forced = _ask_run(tmp_path / "c", FakeAsk(good), stored=_stored(), refresh=True)

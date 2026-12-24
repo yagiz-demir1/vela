@@ -925,6 +925,7 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 #takvim-daha { align-self: flex-start; }
 .takvim-tablosu th, .takvim-tablosu td { text-align: left; }
 .takvim-tablosu th:nth-child(n+6), .takvim-tablosu td.deger { text-align: right; }
+#haber-arsivi-tablosu th { text-align: left; } /* 6. sütun sayı değil başlık (G-1387) */
 .dugme.acik { color: var(--parlak); border-color: var(--vurgu); } /* risk kuralı açık */
 
 /* 07.12: piyasa rejimi bölgeleri (regime.js): grafiğin üstünde soluk şeritler, sağ üstte açıklama. */

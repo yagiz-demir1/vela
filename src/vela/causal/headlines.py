@@ -48,6 +48,9 @@ MAX_TITLES = 120  # modele giden en çok başlık (en yeniler); G-481: siyasi ak
 MAX_PER_FEED = 15  # bir akıştan alınan en çok başlık (en yeniler): kalabalık dünya akışı ekonomiyi itmesin (G-481)
 MAX_ITEMS = 12  # modelden kabul edilen en çok satır
 MAX_AGE_HOURS = 3  # bu kadar yeni bir tarama varsa yeniden taranmaz
+# G-1382: kaydın son taraması bu kadar yeniyse kayıt kullanılır, canlı tarama yapılmaz. Tarama 4 saatte bir; ölçülen en
+# uzun ara 5,8 saat (18–24.12). 3 saat sınırıyla kayıt zamanın %22'sinde "eski" sayılıp kullanıcının anahtarı harcanıyordu.
+STORED_AGE_HOURS = 6
 READ_PAGES = 5  # önemli bulunan başlıklardan en çok bu kadarının sayfası okunur (G-478)
 PAGE_CHARS = 3000  # sayfa metninden modele giden en çok karakter
 MIN_PAGE_CHARS = 200  # bundan kısa metin "okunabilir metin yok" sayılır (ücret duvarı, betikle dolan sayfa)
@@ -56,8 +59,9 @@ PAGE_TIMEOUT = 15  # saniye
 LOG_TARGET = "gundem"  # haber kaydında hedef yerine yazılır (tarama hedeften bağımsız)
 LOG_LABEL = "Genel gündem (RSS)"
 LOG_ITEMS = 30  # haber olay kaydından alınan en çok satır (son WINDOW_HOURS saat, en yeniler; G-781)
-STORED_NOTE = ("Haber satırları YZ çıkarımıdır: haber olay kaydından (GitHub'da saatte bir, haber sitelerinin ve resmi "
-               "kurumların RSS başlıkları bir kez Gemini ile olay türüne çevrilir). Sadece başlık kullanılır; çeviri "
+STORED_NOTE = ("Haber satırları YZ çıkarımıdır: haber olay kaydından (GitHub'da dört saatte bir, haber sitelerinin ve "
+               "resmi kurumların RSS başlıkları bir kez Gemini ile olay türüne çevrilir; yeni başlığın çevrilmesi 4–8 saat "
+               "sürebilir). Sadece başlık kullanılır; çeviri "
                "yanlış olabilir. Ölçüm değildir: satırdaki geçmiş etki o olay türünün geçmiş örneklerinden gelir.")
 NOTE = ("Haber satırları YZ çıkarımıdır: Gemini'nin haber sitelerinin RSS başlıklarından seçip olay türüne çevirdiği "
         "başlıklar. Önemli bulunan ilk 5 başlığın sayfası analiz anında okunur (metin saklanmaz); okunamayanlarda "
@@ -463,7 +467,8 @@ def from_stored(got: dict, moment: pd.Timestamp, catalog: list[dict]) -> list[di
     rows = frame[keep.to_numpy()].assign(_at=at[keep.to_numpy()]).sort_values("_at", ascending=False).head(LOG_ITEMS)
     return [{"type": row["type"], "summary": row["summary"], "date": row["date"], "source": row["source"],
              "url": row["url"], "headline": row["title"], "topic": row["topic"] or "ekonomi", "region": row["region"],
-             "inferred": True, "basis": "baslik", "basis_why": "kayit"} for _, row in rows.iterrows()]
+             "inferred": True, "basis": "baslik", "basis_why": "kayit",
+             "at": row["_at"].strftime(situation.STAMP)} for _, row in rows.iterrows()]
 
 
 def run(panel: pd.DataFrame, ask: Callable[..., str], *, cache: situation.Cache, fetch: news.Fetch | None = None,
@@ -477,7 +482,7 @@ def run(panel: pd.DataFrame, ask: Callable[..., str], *, cache: situation.Cache,
     sayfa metninden) ya da "baslik" (+ `basis_why`: okunamadi | metin_yok | site_disi | sira_disi | teyit_yok).
     `fetch` verilirse (test) sayfalar da onunla okunur; verilmezse akışlar `news.default_fetch`, sayfalar `page_fetch` ile.
     `search.status`: "ok", "önbellek" (son `MAX_AGE_HOURS` saatte tarandı) ya da "kayit" (G-781: `stored()` haber olay
-    kaydını verdi ve son çalışması `MAX_AGE_HOURS` içinde; model çağrılmaz, `refresh` kaydı atlar). `budget` None: arama sınırına sayılmaz.
+    kaydını verdi ve son çalışması `STORED_AGE_HOURS` içinde; model çağrılmaz, `refresh` kaydı atlar). `budget` None: arama sınırına sayılmaz.
     Hiçbir kaynak okunamazsa `Unreadable`; model hata verirse hata yükselir (önbelleğe ve kayda yazılmaz)."""
     moment = pd.Timestamp(today if today is not None else situation.now())
     library = events.library(panel)
@@ -492,7 +497,7 @@ def run(panel: pd.DataFrame, ask: Callable[..., str], *, cache: situation.Cache,
         except Exception:  # noqa: BLE001 — kayıt okunamazsa canlı tarama
             got = None
         at = pd.to_datetime(got["time"], errors="coerce", utc=True) if got else pd.NaT
-        if got and not pd.isna(at) and pd.Timedelta(0) <= moment - at.tz_localize(None) <= pd.Timedelta(hours=MAX_AGE_HOURS):
+        if got and not pd.isna(at) and pd.Timedelta(0) <= moment - at.tz_localize(None) <= pd.Timedelta(hours=STORED_AGE_HOURS):
             catalog = events.catalog()
             kept = from_stored(got, moment, catalog)
             found = {"inferred": situation._with_history(kept, catalog, library), "rejected": 0,
@@ -501,7 +506,7 @@ def run(panel: pd.DataFrame, ask: Callable[..., str], *, cache: situation.Cache,
                      "read": {"tried": 0, "ok": 0}}
             if log is not None:
                 log.add_search(moment, LOG_TARGET, LOG_LABEL, found, variant)
-            result.update(found, note=STORED_NOTE, search={"status": "kayit"},
+            result.update(found, note=STORED_NOTE, search={"status": "kayit"}, newest_at=kept[0]["at"] if kept else None,
                           searched_at=at.tz_localize(None).strftime(situation.STAMP))
             return result
     key = f"rss|{variant}"
