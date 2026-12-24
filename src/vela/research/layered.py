@@ -85,8 +85,12 @@ class LayeredBook:
     def trade_count(self) -> int:
         return sum(len(run.trades) for run in self.symbol_runs().values())
 
+    def trade_returns(self) -> list[float]:
+        """Bütün işlemlerin getirisi (`trade_gains`: maliyet ve büyüklük dahil)."""
+        return [gain for run in self.symbol_runs().values() for gain in trade_gains(run)]
+
     def win_rate(self) -> float | None:
-        gains = [gain for run in self.symbol_runs().values() for gain in trade_gains(run)]
+        gains = self.trade_returns()
         return sum(gain > ZERO_RETURN for gain in gains) / len(gains) if gains else None
 
     def without_best(self, inside: pd.DataFrame) -> dict:

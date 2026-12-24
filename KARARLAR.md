@@ -356,3 +356,8 @@ Birim yüzde. `oynaklik=0.2` (yüzde 20 yerine) primi neredeyse sıfırlıyor ve
 
 ## 2026-12-24 · Farklı para birimli portföyde boştaki para kendi biriminin faizini kazanır (G-1400)
 Önceden bütün boş paraya çoğunluğun para biriminin faizi yazılıyordu; eşitlikte listede ilk gelen kazanıyordu. NASDAQ-100 + BIST 100 karması bu yüzden sıraya göre +%535 ya da +%29 veriyordu. Artık her sembolün payı kendi biriminin faizini kazanır ve ölçüm parasına kurla çevrilir; hiç sembol yokken eşit karışım kullanılır. Seçilmeyen yol: hepsine ölçüm parasının faizi (TL hissesi beklerken dolar faizi kazanmış sayılırdı, tek sembol testiyle uyuşmazdı). Tek para birimli testler değişmedi.
+
+## 2026-12-24 · Kâr faktörü yüzde getiriyle ve maliyet dahil ölçülür (G-1420)
+
+Kâr faktörü para toplamıyla değil, işlemlerin sermayeye oranlı net getirileriyle hesaplanır: bileşik büyümede para toplamı son yılların işlemlerine ağırlık verir. Maliyet ve pozisyon büyüklüğü dahildir, boştaki paranın faizi değildir. Kaybettiren işlem yoksa sayı yerine "zararlı işlem yok" yazar. İsabet oranı eskisi gibi maliyetsizdir.
+En kötü / en iyi nokta gün içi en düşük ve en yüksekle, sadece pozisyonun bütün gün taşındığı günlerde ölçülür; katmanlı stratejide (vadeli, opsiyon) gün içi prim bilinmediğinden kapanışlarla.

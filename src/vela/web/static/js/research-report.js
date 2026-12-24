@@ -8,6 +8,7 @@ import { beats, percent, decimal, isoDay, tied, tone } from './format.js';
 import { $, element } from './dom.js';
 import { BEST_TRADES_LABEL, bestTradesNote } from './best-trades.js';
 import { layerReport } from './layer-report.js';
+import { PROFIT_FACTOR_HINT, SORTINO_HINT, profitFactorText } from './trade-measures.js';
 import { localCode } from './code-notes.js';
 import { ordersRow } from './risk.js';
 
@@ -88,6 +89,7 @@ const METRIC_ROWS = [
   ['Yıllık getiri', 'annual_return', 'yuzde'],
   ['Yıllık oynaklık', 'annual_volatility', 'oynaklik'], // işaretsiz; farkı renklenmez (düşük oynaklık iyi ya da kötü değil)
   ['Sharpe', 'sharpe', 'sayi'],
+  ['Sortino', 'sortino', 'sayi', SORTINO_HINT], // önceden test edilen adaylarda yok
   ['En büyük düşüş', 'max_drawdown', 'yuzde'],
   ['Reel getiri', 'real_total_return', 'yuzde'],
 ];
@@ -108,11 +110,12 @@ export function metricsSection(candidate, benchmarkName = 'Al-tut') {
   const headers = ['Ölçü', 'Strateji', benchmarkName, 'Fark'];
   if (final) headers.push('Final: strateji', 'Final: al-tut');
   const rows = [];
-  for (const [label, key, kind] of METRIC_ROWS) {
+  for (const [label, key, kind, hint] of METRIC_ROWS) {
     const ours = result.metrics[key];
     const theirs = result.benchmark[key];
     if (ours === undefined && theirs === undefined) continue; // eski hesapta reel getiri yok
     const row = element('tr');
+    if (hint) row.title = hint;
     const difference = ours === null || theirs === null || ours === undefined || theirs === undefined
       ? null : ours - theirs;
     row.append(cell('th', label), cell('td', metricText(ours, kind)), cell('td', metricText(theirs, kind)),
@@ -123,17 +126,23 @@ export function metricsSection(candidate, benchmarkName = 'Al-tut') {
   const details = result.details;
   const extra = [
     ['İşlem sayısı', String(result.metrics.trades), final ? String(final.metrics.trades) : null],
-    ['Kazanan işlem oranı', percent(details?.win_rate), final ? percent(final.details?.win_rate) : null],
+    ['Kazanan işlem oranı', percent(details?.win_rate ?? result.metrics.hit_rate), final ? percent(final.details?.win_rate) : null],
     ['Ortalama pozisyon süresi (gün)', decimal(details?.avg_hold_days), final ? decimal(final.details?.avg_hold_days) : null],
     ['Piyasada kalma', percent(details?.exposure), final ? percent(final.details?.exposure) : null],
   ];
+  if (result.metrics.profit_factor !== undefined) { // G-1420; önceden test edilen adaylarda yok
+    const rate = details?.win_rate ?? result.metrics.hit_rate;
+    extra.push(['Kâr faktörü', profitFactorText(result.metrics.profit_factor, rate),
+      final ? profitFactorText(final.metrics.profit_factor, final.details?.win_rate) : null, PROFIT_FACTOR_HINT]);
+  }
   if (result.without_best) { // G-1012; önceden test edilen adaylarda yok
     extra.push([BEST_TRADES_LABEL, percent(result.without_best.total_return, true),
       final ? percent(final.without_best?.total_return, true) : null]);
   }
-  for (const [label, value, finalValue] of extra) {
+  for (const [label, value, finalValue, hint] of extra) {
     if (!result.windows && value === '–') continue; // Sonuç geçmişi (G-1262): bu ölçüler o kayıtta yok
     const row = element('tr');
+    if (hint) row.title = hint;
     row.append(cell('th', label), cell('td', value), cell('td', '–'), cell('td', ''));
     if (final) row.append(cell('td', finalValue), cell('td', '–'));
     rows.push(row);

@@ -58,7 +58,7 @@ def test_every_kind_of_test_is_recorded(client):
     assert tek["strategy"] == "Ortalama üstü" and tek["target"] == "GARAN.IS" and tek["period"] == "gelistirme"
     assert tek["assumptions"]["execution"] == "next_open" and tek["params"] == {"n": 20} and tek["cost_bps"] == 10
     assert tek["metrics"] == {key: one["metrics"][key] for key in
-                              ("total_return", "sharpe", "max_drawdown", "trades", "real_total_return")}
+                              ("total_return", "sharpe", "max_drawdown", "trades", "real_total_return", "sortino", "profit_factor", "hit_rate")}
     assert tek["benchmark"] == one["benchmark"]
     assert tek["start"] == "2016-01-01" and tek["end"] == "2023-12-29"
     assert tek["stats"]["n_days"] > 1000 and "code" not in tek

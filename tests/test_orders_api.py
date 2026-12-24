@@ -11,9 +11,11 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
+from vela.engine.orders import emir, prepared_orders
 from vela.ui import saved_strategies, watchlists
 from vela.web.app import create_app
-from vela.web.order_measure import IN_CODE_AND_WINDOW
+from vela.web.assumptions import Assumptions
+from vela.web.order_measure import IN_CODE_AND_WINDOW, order_steps
 
 BASE = "http://127.0.0.1:8000"
 OWN = {"Origin": BASE}
@@ -224,3 +226,38 @@ def test_idle_cash_earns_interest_the_same_way_everywhere(client, pair, executio
         assert other["total_return"] == pytest.approx(alone["metrics"]["total_return"])
         assert other["sharpe"] == pytest.approx(alone["metrics"]["sharpe"])
     assert found["alt"]["cash"] == "none" and found["alt"]["metrics"]["total_return"] < found["metrics"]["total_return"]
+
+
+@pytest.mark.parametrize("extra", [{}, {"assumptions": {"execution": "next_open"}},
+                                   {"code": TREND + ", emir(takip=4, limit=0.5, kar_al=6)\n"}])
+def test_trade_returns_multiply_to_the_total_and_keep_their_extremes(client, extra):  # G-1420 ile birlikte
+    data = result_of(client, **extra)
+    net = np.array([row["net_getiri"] for row in data["trades"]])
+    assert np.prod(1 + net) - 1 == pytest.approx(data["metrics"]["total_return"], abs=1e-3)
+    assert data["metrics"]["profit_factor"] == pytest.approx(net[net > 0].sum() / -net[net < 0].sum())
+    prices = frame("AAPL")
+    for row in data["trades"]:
+        assert row["en_kotu"] <= min(row["getiri"], 0) + 1e-12 and row["en_iyi"] >= max(row["getiri"], 0) - 1e-12
+        if row["neden"] == "zarar kes" and prices.at[pd.Timestamp(row["cikis_tarihi"]), "open"] > row["cikis_fiyati"]:
+            assert row["en_kotu"] == pytest.approx(row["getiri"])  # stoptan sonraki düşüş sayılmaz
+        if row["neden"] == "kâr al":
+            assert row["en_iyi"] == pytest.approx(row["getiri"])
+
+
+def test_extremes_of_partial_days_count_only_what_was_surely_seen():
+    index = pd.bdate_range("2024-01-01", periods=5, name="date")
+    prices = pd.DataFrame([(100, 101, 99, 100), (101, 109, 95, 103), (104, 106, 102, 105), (103, 130, 90, 91), (90, 92, 85, 90)],
+                          index=index, columns=["open", "high", "low", "close"], dtype=float).assign(volume=1.0)
+    signal = pd.Series(1.0, index=index)
+
+    def extremes(**orders):
+        steps = order_steps(prices, prices["close"], signal, "AAPL", prepared_orders(emir(**orders), index), None, "kapanis",
+                            Assumptions(), prices)
+        row = steps.trades(prices).iloc[0]
+        return row["neden"], row["en_kotu"], row["en_iyi"]
+
+    # Limitle 98'den alış: o günün en düşüğü (95) sonradan görüldü, en yükseği (109) önce de olabilir. 4. gün stop 93,1:
+    # o günün en yükseği (130) stoptan sonra da olabilir.
+    assert extremes(limit=2, stop=5) == ("zarar kes", pytest.approx(93.1 / 98 - 1), pytest.approx(106 / 98 - 1))
+    # Kapanıştan alış, stop 92: 95 ve 109 bütün gün taşınan günden
+    assert extremes(stop=8) == ("zarar kes", pytest.approx(-0.08), pytest.approx(0.09))

@@ -511,6 +511,34 @@ def test_report_download_after_a_test(app):
     assert app.problems == []
 
 
+def test_trades_download_as_csv_and_measures_agree_with_it(app):
+    """G-1420, G-1421: kâr faktörü indirilen listedeki net getirilerden yeniden hesaplanabilir."""
+    app.open()
+    app.strategy_tab("sonuc")
+    assert app.page.is_disabled("#islem-csv")
+    run_test(app)
+    app.strategy_tab("sonuc")
+    with app.page.expect_download() as info:
+        app.page.click("#islem-csv")
+    assert info.value.suggested_filename.startswith("vela-islemler-") and info.value.suggested_filename.endswith(".csv")
+    raw = open(info.value.path(), encoding="utf-8").read()
+    assert raw.startswith("\ufeff#;Yön;Giriş tarihi;")
+    rows = [line.split(";") for line in raw.lstrip("\ufeff").splitlines()]
+    assert len(rows) - 1 == app.page.locator("#islem-tablosu tbody tr").count()
+    values = {name: [float(row[at].replace(",", ".")) for row in rows[1:]] for at, name in enumerate(rows[0])
+              if name.endswith("(%)")}
+    for worst, gain, best in zip(values["En kötü nokta (%)"], values["Getiri (%)"], values["En iyi nokta (%)"]):
+        assert worst <= gain + 1e-6 and gain <= best + 1e-6 and worst <= 0 <= best
+    net = values["Net getiri (%)"]
+    lost = -sum(value for value in net if value < 0)
+    measures = dict(app.page.eval_on_selector_all(
+        "#strateji-metrikler tbody tr", "rows => rows.map(r => [r.children[0].textContent, r.children[1].textContent])"))
+    expected = f"{sum(value for value in net if value > 0) / lost:.2f}".replace(".", ",") if lost else "zararlı işlem yok"
+    assert measures["Kâr faktörü"] == expected
+    assert measures["Sortino"] != "–"
+    assert app.problems == []
+
+
 def test_final_look_count_is_shown_and_grows_after_a_final_run(app):
     """G-912: final seçilince şimdiye kadar kaç kez bakıldığı yazar; final testinden sonra sayı artar."""
     app.open()

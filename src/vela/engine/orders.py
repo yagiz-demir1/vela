@@ -110,6 +110,7 @@ class OrderRun:
     sizes: list = field(default_factory=list)
     placed: int = 0  # konan limitli emir
     filled: int = 0
+    turns: dict = field(default_factory=dict)  # işlemin sırası → aynı gün ulaşılan ve takip eden stopu kuran en iyi fiyat
     unclear: int = 0  # aynı gün iki seviye: sırası bilinmeyen gün
     gaps: int = 0  # stop seviyesinin ötesinde açılışta çıkılan işlem
     postponed: int = 0  # tavan/taban yüzünden ertelenen işlem
@@ -305,6 +306,7 @@ def run_orders(prices: pd.DataFrame, signal: pd.Series, orders: Orders, decide: 
                 price = stop_level if ok or side * (c - stop_level) >= 0 else c
                 leave(i, 2, price, stop_reason())
             elif turned:
+                out.turns[len(out.reasons) - 1] = best
                 leave(i, 2, peak_level, TRAIL)
         # Kapanış
         if side and owed and not locked("close", i, -side):

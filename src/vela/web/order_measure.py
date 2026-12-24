@@ -12,7 +12,7 @@ from vela.engine.backtest import run_backtest
 from vela.engine.orders import DECISION_OF, OrderRun, Orders, distances, halted_run, held_by_day, orders_on, run_orders
 from vela.engine.risk import vol_scale
 from vela.engine.sessions import day_trades, spread_cash
-from vela.ui.workshop import trade_list
+from vela.ui.workshop import add_excursions, trade_list
 from vela.web.assumptions import Assumptions, HalfDays
 from vela.web.risk_settings import RiskSettings
 
@@ -52,11 +52,31 @@ class OrderSteps:
     def best_steps(self) -> "OrderSteps":
         return replace(self, run=self.best, measured=_converted(self.best, self.rate), best=None)
 
-    def trades(self, days: pd.DatetimeIndex) -> pd.DataFrame:
-        """İşlem listesi, çıkış nedeni (`neden`) ve limitli giriş (`giris_turu`) ile."""
-        table = day_trades(trade_list(self.local, self.positions), days)
-        return table.assign(neden=[reason or "" for reason in self.run.reasons],
+    def trades(self, prices: pd.DataFrame) -> pd.DataFrame:
+        """İşlem listesi; en kötü / en iyi nokta, çıkış nedeni (`neden`) ve limitli giriş (`giris_turu`) ile. `prices`:
+        dönemin yerel günlük mumları."""
+        table = add_excursions(trade_list(self.local, self.positions), prices, self.positions, "steps")
+        return day_trades(_with_known_prices(table, prices, self.run.turns), prices.index).assign(neden=[reason or "" for reason in self.run.reasons],
                             giris_turu=["limit" if by_limit else "" for by_limit in self.run.entries])
+
+
+def _with_known_prices(trades: pd.DataFrame, prices: pd.DataFrame, turns: dict) -> pd.DataFrame:
+    """En kötü / en iyi noktaya gün içinde girilen ve çıkılan günün pozisyondayken görüldüğü kesin fiyatları eklenir.
+    Limitle girilen günde: kapanış ve emrin yönündeki uç (fiyat emre oradan geçerek geldi). Emirle çıkılan günde: açılış.
+    Stoptan sonraki ya da sırası bilinmeyen fiyat sayılmaz."""
+    entry, leave = pd.DatetimeIndex(trades["giris_tarihi"]), pd.DatetimeIndex(trades["cikis_tarihi"])
+    worst, best = trades["en_kotu"].tolist(), trades["en_iyi"].tolist()
+    for i, (price, side) in enumerate(zip(trades["giris_fiyati"], trades["yon"])):
+        way = 1.0 if side == "uzun" else -1.0
+        same_day = leave[i] is not pd.NaT and entry[i].normalize() == leave[i].normalize()
+        seen = [turns[i]] if i in turns else []
+        if entry[i].hour not in (0, 12) and (not same_day or leave[i].hour == 12):
+            seen += prices.loc[entry[i].normalize(), ["low" if way > 0 else "high", "close"]].tolist()
+        if leave[i] is not pd.NaT and leave[i].hour not in (0, 12) and not same_day:
+            seen.append(prices.at[leave[i].normalize(), "open"])
+        moves = [way * (value / price - 1.0) for value in seen if value > 0]
+        worst[i], best[i] = min([worst[i], *moves]), max([best[i], *moves])
+    return trades.assign(en_kotu=worst, en_iyi=best)
 
 
 def _converted(run: OrderRun, rate: pd.Series) -> pd.DataFrame:

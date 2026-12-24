@@ -136,7 +136,11 @@ def test_usd_measures_a_lira_asset_in_dollars_but_signals_stay_local(make):
     assert usd["metrics"]["total_return"] == pytest.approx(want["total_return"])
     assert usd["metrics"]["total_return"] < local["metrics"]["total_return"]  # TL değer kaybetti
     assert usd["metrics"]["trades"] == local["metrics"]["trades"]  # sinyaller yerel fiyattan: pozisyonlar aynı
-    assert usd["trades"] == local["trades"]  # işlem listesi grafikteki (yerel) fiyatlarla
+    def listed(result):
+        return [{key: value for key, value in row.items() if key != "net_getiri"} for row in result["trades"]]
+
+    assert listed(usd) == listed(local)  # işlem listesi grafikteki (yerel) fiyatlarla
+    assert usd["trades"][0]["net_getiri"] != local["trades"][0]["net_getiri"]  # G-1420: net getiri ölçüm parasında
     assert any("USD" in note for note in usd["notes"])
     dollar = run(client, symbol="AAPL", currency="USD").json()  # zaten USD: değişmez
     assert dollar["metrics"] == run(client, symbol="AAPL").json()["metrics"]
