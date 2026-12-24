@@ -313,13 +313,14 @@ def test_problem_report_is_saved_with_one_click(app):
 
 def test_waiting_update_is_shown_without_asking(app):
     """G-1270: yeni sürüm kurulamadıysa program bunu açılışta kendisi söyler; güncelse susar."""
-    answer = {"durum": "yeni", "surum": "v2026.12.24", "neden": "Erişim engellendi"}
+    answer = {"durum": "yeni", "surum": "v2026.12.24", "neden": "Erişim engellendi",
+              "indir": "https://x/releases/latest/download/Velmast.exe"}
     app.page.route("**/api/guncelleme", lambda route: route.fulfill(json=answer))
     app.open()
     app.page.wait_for_selector("#surum-bandi", state="visible")
     text = app.page.inner_text("#surum-bandi")
     assert "Erişim engellendi" in text
-    assert app.page.get_attribute("#surum-bandi a", "href").endswith("/releases/latest/download/Velmast.exe")
+    assert app.page.get_attribute("#surum-bandi a", "href")== answer["indir"]
     app.page.click("#surum-bandi button")
     assert app.page.is_hidden("#surum-bandi")
     answer.pop("neden")

@@ -75,7 +75,7 @@ def _fetch_json(url: str) -> dict:
 
 
 def update_status(fetch_json=_fetch_json) -> dict:
-    """Ayarlar → "Güncellemeleri denetle" (10.12). {"durum": "yeni", "surum": etiket, varsa "neden"} | "guncel" | "ulasilamadi" |
+    """Ayarlar → "Güncellemeleri denetle" (10.12). {"durum": "yeni", "surum": etiket, varsa "neden" ve "indir"} | "guncel" | "ulasilamadi" |
     "kaynak" (Vela.exe değil: kaynak koddan çalışıyor, Git ile güncellenir; GitHub'a sorulmaz).
     Yeni sürüm burada indirilmez: Vela.exe açılışta kendini günceller (`masaustu.run_app`)."""
     bundle = bundle_root()
@@ -91,4 +91,4 @@ def update_status(fetch_json=_fetch_json) -> dict:
     if not found:
         return {"durum": "guncel"}
     reason = update_problem(found["tag"])
-    return {"durum": "yeni", "surum": found["tag"], **({"neden": reason} if reason else {})}
+    return {"durum": "yeni", "surum": found["tag"], **({"neden": reason, "indir": mg.LATEST_EXE_URL} if reason else {})}

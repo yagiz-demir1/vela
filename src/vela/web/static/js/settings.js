@@ -1,4 +1,4 @@
-// Ayarlar (10.12, Yağız): üst çubuğun sağındaki dişli düğmesi bu pencereyi açar.
+// Ayarlar (10.12): üst çubuğun sağındaki dişli düğmesi bu pencereyi açar.
 // Çıkış: sadece masaüstü uygulamasında (Vela.exe penceresi, pywebview) görünür; tarayıcıda program kapatılamaz.
 import { $ } from './dom.js';
 import {
@@ -33,6 +33,7 @@ function showWaitingUpdate() {
     $('surum-bandi-metin').textContent = answer.neden
       ? `Yeni sürüm kurulamadı: ${answer.neden}. Programı kapat, yeni sürümü indirip aç.` : UPDATE_TEXT.yeni(answer);
     $('surum-bandi-indir').hidden = !answer.neden;
+    if (answer.indir) $('surum-bandi-indir').href = answer.indir; // adres sayfaya yazılmaz (G-1338)
     $('surum-bandi').hidden = false;
   }).catch(() => {}); // internet yok: Ayarlar → Hakkında'daki düğme söyler
 }

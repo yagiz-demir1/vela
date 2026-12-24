@@ -1,4 +1,4 @@
-// Parametre arama sekmesi (G-830, Yağız 19.12 "kurduğumuz stratejinin değerlerini istediğimiz aralıklarla değiştirerek
+// Parametre arama sekmesi (G-830, 19.12 "kurduğumuz stratejinin değerlerini istediğimiz aralıklarla değiştirerek
 // ideal sayıları bulalım"; Strateji fikirleri ile Çapraz test arasında). Kayıtlı strateji (ya da editördeki kod)
 // seçilir, koddaki sayı parametreleri için başlangıç/bitiş/adım yazılır; her kombinasyon araştırma oturumunda bir aday
 // olarak (`source: "parametre"`, G-829) seçilen sembollerde test edilir. Sonuçlar parametre sütunlarıyla, Sharpe'a

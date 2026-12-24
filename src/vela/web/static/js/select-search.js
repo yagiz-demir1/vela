@@ -1,4 +1,4 @@
-// Uzun listelerde yazarak arama (G-473, Yağız 12.12): <select> yerinde kalır, önüne küçük bir arama kutusu gelir.
+// Uzun listelerde yazarak arama (G-473, 12.12): <select> yerinde kalır, önüne küçük bir arama kutusu gelir.
 // Yazdıkça eşleşmeyen seçenekler gizlenir ve ilk eşleşen seçilir; kutu boşalınca bütün liste döner. Liste kutusunu
 // okuyan kod değişmez (değer yine <select>'tedir, seçim değişince "change" olayı çıkar).
 

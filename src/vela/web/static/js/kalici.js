@@ -1,4 +1,4 @@
-// Arayüz ayarlarının kalıcılığı (G-276, Yağız 11.12). Sayfadaki her şeyden önce, modül olmayan bir betik olarak
+// Arayüz ayarlarının kalıcılığı (G-276, 11.12). Sayfadaki her şeyden önce, modül olmayan bir betik olarak
 // çalışır: diğer betikler localStorage'ı okumadan önce eksik `vela.*` anahtarları bilgisayardaki dosyadan
 // (`/api/arayuz-ayarlari`) doldurulur. Sonra her `vela.*` setItem/removeItem dosyaya da yazılır.
 // Neden: Vela.exe'nin penceresi gizli moddaydı, localStorage her kapanışta siliniyordu.

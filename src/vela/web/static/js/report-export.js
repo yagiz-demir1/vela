@@ -1,4 +1,4 @@
-// 11.12 (Yağız): strateji testinin raporu dosya olarak (önceden sadece komut satırında vardı).
+// 11.12: strateji testinin raporu dosya olarak (önceden sadece komut satırında vardı).
 // Rapor ekranda görünenden kurulur: özet satırı, kartlar, notlar, Sonuç sekmesindeki tablolar ve kod. Biçim
 // Markdown (.md): her yerde açılır, metin düzenleyicide okunur, GitHub ve not uygulamaları tabloyu çizer.
 

@@ -1,4 +1,4 @@
-// Strateji atölyesi → Nedensellik (G-146, Yağız 08.12; nedensellik 7. parça).
+// Strateji atölyesi → Nedensellik (G-146, 08.12; nedensellik 7. parça).
 // Hesap sunucuda (vela.causal); sayfa tabloyu hazırlatır, zinciri kurdurur ve sonuçları okunur biçimde yazar.
 
 import {
@@ -101,7 +101,7 @@ function table(headers, rows) {
 
 // --- sütun seçimi ----------------------------------------------------------------------------------------------
 
-// G-476 (Yağız 12.12): nedenin yönü seriye göre adlandırılır. Değerler hep "down" / "up"; motor faiz ve makro gibi
+// G-476 (12.12): nedenin yönü seriye göre adlandırılır. Değerler hep "down" / "up"; motor faiz ve makro gibi
 // çoğu gün değişmeyen serilerde olayı "değerin o yönde değiştiği gün" sayar. Takvim olayında yön yoktur.
 const WAY_PAIRS = [['nd-neden', 'nd-neden-yon'], ['nd-ara-neden', 'nd-ara-yon'], ['nd-derin-neden', 'nd-derin-yon']];
 
@@ -116,7 +116,7 @@ function wayLabels(column, tail) {
   return [['down', 'düştü (yeni değer)'], ['up', 'yükseldi (yeni değer)']];
 }
 
-// G-741 (Yağız 13.12): aramalarda iki yön tek seferde ("ikisi de"); sunucu artışı ve düşüşü ayrı arar, ikisi de deneme
+// G-741 (13.12): aramalarda iki yön tek seferde ("ikisi de"); sunucu artışı ve düşüşü ayrı arar, ikisi de deneme
 function withBoth(labels) {
   if (labels.length < 2) return labels;
   const name = (value) => labels.find(([v]) => v === value)[1].split(' (')[0]; // "sert düşüş (en kötü %10)" → kısa ad
@@ -632,7 +632,7 @@ function deepTrackButton(item, tracked) {
   return button;
 }
 
-// --- hedeften geri arama (G-742, Yağız 13.12): sadece hedef seçilir; motor onu etkileyen nedenleri tarar ----------
+// --- hedeften geri arama (G-742, 13.12): sadece hedef seçilir; motor onu etkileyen nedenleri tarar ----------
 
 const reverseMode = (prefix) => $(`${prefix}-kip`).value === 'hedef';
 

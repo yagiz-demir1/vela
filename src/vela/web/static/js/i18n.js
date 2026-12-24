@@ -1,4 +1,4 @@
-// Dil (G-160, Yağız 11.12; Deutsch G-450, 12.12): Ayarlar → Dil'den Türkçe, English ya da Deutsch. Seçim bu tarayıcıda saklanır; değişince sayfa
+// Dil (G-160, 11.12; Deutsch G-450, 12.12): Ayarlar → Dil'den Türkçe, English ya da Deutsch. Seçim bu tarayıcıda saklanır; değişince sayfa
 // yeniden yüklenir. Türkçe varsayılandır ve Türkçede bu dosya hiçbir şeye dokunmaz.
 //
 // Nasıl çevrilir: metinler kodda Türkçe kalır; English seçiliyse sayfadaki yazılar (metin düğümleri ve title,
@@ -17,7 +17,7 @@
 const KEY = 'vela.dil';
 export const LANGUAGES = [['tr', 'Türkçe'], ['en', 'English'], ['de', 'Deutsch']];
 const LOCALES = { tr: 'tr-TR', en: 'en-US', de: 'de-DE' };
-// Dil seçmemiş kullanıcının dili (Yağız 11.12: ileride English olabilir). İlk açılışta kalici.js sistem dilini yazar (G-918). Değişirse index.html'deki küçük betikteki
+// Dil seçmemiş kullanıcının dili (11.12: ileride English olabilir). İlk açılışta kalici.js sistem dilini yazar (G-918). Değişirse index.html'deki küçük betikteki
 // aynı değer de değişir (tests/test_ceviri.py ikisinin aynı olduğunu denetler).
 export const DEFAULT_LANGUAGE = 'tr';
 const ATTRIBUTES = ['title', 'placeholder', 'aria-label', 'alt', 'label'];

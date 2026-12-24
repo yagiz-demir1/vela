@@ -37,6 +37,7 @@ DOWNLOADS_URL = "https://github.com/yagiz-demir1/vela/releases"
 VERSION_URL = DOWNLOADS_URL + "/latest/download/surum.json"  # windows-exe.yml her sürüme koyar: {tag, built_at, size, sha256}
 APP_NAME = "Velmast"
 EXE_NAME = APP_NAME + ".exe"
+LATEST_EXE_URL = f"{DOWNLOADS_URL}/latest/download/{EXE_NAME}"  # kendini güncelleyemeyen kullanıcının elle indirdiği
 OLD_APP_NAMES = ("Adiutorius", "Vela")  # 24.12'ye (G-1335) ve 12.12'ye (G-414) kadarki adlar, yeniden eskiye
 OLD_SUFFIX = ".eski.exe"
 NEW_SUFFIX = ".yeni.exe"

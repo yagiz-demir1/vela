@@ -11,9 +11,9 @@
   --vurgu: #e6e6e6;
   --yukari: #26a69a;
   --asagi: #ef5350;
-  /* 08.12 (Yağız): tarayıcının kendi parçaları (sayı kutusu okları, açılır listeler, takvim) da koyu çizilsin. */
+  /* 08.12: tarayıcının kendi parçaları (sayı kutusu okları, açılır listeler, takvim) da koyu çizilsin. */
   color-scheme: dark;
-  /* 10.12 (Yağız, Ayarlar → Tema): sabit renkler değişkene alındı; açık tema bunları değiştirir. */
+  /* 10.12 (Ayarlar → Tema): sabit renkler değişkene alındı; açık tema bunları değiştirir. */
   --parlak: #ffffff;        /* en belirgin yazı */
   --vurgu-yazi: #0b0b0b;    /* --vurgu zeminli düğmede yazı */
   --baglanti: #cfcfcf;
@@ -417,11 +417,11 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .arastirma-govde { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 420px; }
 .aday-kolonu { min-width: 0; overflow: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
 .tablo-cercevesi { border: 1px solid var(--kenar); border-radius: 6px; overflow: hidden; }
-/* 12.12 (Yağız): çerçeve köşeleri yuvarlatmak için overflow: hidden; dikey flex kolonda (ör. Sektör gezgini şirketler)
+/* 12.12: çerçeve köşeleri yuvarlatmak için overflow: hidden; dikey flex kolonda (ör. Sektör gezgini şirketler)
    bu çerçeveyi kolon boyuna küçültüp tabloyu alttan kesiyordu, kolon da kaymıyordu. Çerçeve hiç küçülmez; kolon kayar. */
 .tablo-cercevesi { flex: none; }
 .aday-tablosu thead th { background: var(--panel); }
-/* 12.12 (Yağız): Strateji fikirleri aday tablosu başlığa tıklayınca sıralanır; ok, seçili sütunun yönü. */
+/* 12.12: Strateji fikirleri aday tablosu başlığa tıklayınca sıralanır; ok, seçili sütunun yönü. */
 .aday-tablosu thead th.siralanir { cursor: pointer; user-select: none; }
 .aday-tablosu thead th.siralanir:hover { color: var(--yazi); }
 .aday-tablosu thead th[aria-sort="descending"]::after { content: " ▼"; font-size: 10px; }
@@ -678,7 +678,7 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .harita-baslik { display: flex; align-items: center; gap: 10px; color: var(--ikincil); font-size: 12px; margin-bottom: 6px; }
 .harita-tablosu { border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
 .harita-tablosu th { color: var(--soluk); font-weight: normal; padding: 3px 6px; text-align: right; }
-/* 12.12 (Yağız): açık temada hücre yazısı beyaz kalıyordu (açık yeşil zeminde okunmuyordu); yazı temanın en belirgin rengi. */
+/* 12.12: açık temada hücre yazısı beyaz kalıyordu (açık yeşil zeminde okunmuyordu); yazı temanın en belirgin rengi. */
 .harita-tablosu td { min-width: 44px; padding: 4px 6px; text-align: right; border: 1px solid var(--panel); color: var(--parlak); }
 .harita-tablosu td.h3 { background: rgba(38, 166, 154, 0.75); }
 .harita-tablosu td.h2 { background: rgba(38, 166, 154, 0.4); }
@@ -861,7 +861,7 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .ust .arama { min-width: 130px; flex: 0 1 200px; }
 @media (max-width: 1500px) { .ust .kullanici { display: none; } }
 /* Bir sayfada birden çok tablo (piyasa, çapraz test): tablolar sıkışmaz, sütun kayar.
-   12.12 (Yağız): bütün tam sayfalara genellendi; Strateji fikirlerinde aday tablosu alttan kesiliyor, kolon kaymıyordu,
+   12.12: bütün tam sayfalara genellendi; Strateji fikirlerinde aday tablosu alttan kesiliyor, kolon kaymıyordu,
    sağ paneldeki kod ve grafik de eziliyordu. */
 :is(.aday-kolonu, .aday-detay) > * { flex: none; }
 /* Strateji paneli (06.12): sekmede kullanılmayan ayarlar gizlenir. */
@@ -986,7 +986,7 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .portfoy-grafigi { flex: 0 0 220px; min-height: 220px; border: 1px solid var(--kenar); }
 .portfoy-grafigi[hidden] { display: none; }
 
-/* İzleme listesi (08.12, Yağız): sütunlar arasında çizgi; üstteki endeks seçimi ile "+ Liste" düğmesi ayrı görünür */
+/* İzleme listesi (08.12): sütunlar arasında çizgi; üstteki endeks seçimi ile "+ Liste" düğmesi ayrı görünür */
 .liste-secimi { gap: 4px 3px; padding: 8px 10px; border-bottom: 1px solid var(--izgara); }
 .liste-secimi button { border-radius: 4px; }
 /* G-895: "⋯" (Daha fazla) menüsü: üstte durmayan listeler ve düzenleme. */
@@ -1011,7 +1011,7 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .liste-baslik .son-baslik, .liste-baslik .degisim-baslik { text-align: right; min-width: 0; }
 .sembol-listesi li > button { padding: 6px 0; }
 .sembol-listesi .ad { border-left: 0 !important; padding-left: 0 !important; }
-/* 08.12 (Yağız): sütun çizgileri satır satır kopuk değil, yukarıdan aşağı kesintisiz: çizgi hücrenin tam yüksekliğinde */
+/* 08.12: sütun çizgileri satır satır kopuk değil, yukarıdan aşağı kesintisiz: çizgi hücrenin tam yüksekliğinde */
 .liste-baslik, .sembol-listesi li > button { align-items: stretch; padding: 0; }
 .liste-baslik > span { padding-top: 4px; padding-bottom: 4px; }
 .sembol-listesi li > button > span { padding-top: 6px; padding-bottom: 6px; line-height: 18px; }
@@ -1032,7 +1032,7 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .sembol-listesi { scrollbar-gutter: stable; }
 .liste-baslik { overflow-y: hidden; scrollbar-gutter: stable; }
 
-/* Üst çubuktaki sayfa düğmeleri (08.12, Yağız): Grafik / Finansallar sekmeleri gibi görünür, yeri değişmez */
+/* Üst çubuktaki sayfa düğmeleri (08.12): Grafik / Finansallar sekmeleri gibi görünür, yeri değişmez */
 .ust > .dugme[id^="sayfa-"] { padding: 6px 10px; color: var(--soluk); background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; transition: color 140ms ease; }
 .ust > .dugme[id^="sayfa-"]:hover { color: var(--parlak); background: transparent; border-bottom-color: var(--kenar-koyu); transform: none; box-shadow: none; filter: none; }
 .ust > .dugme[id^="sayfa-"]:active { transform: scale(0.96); }
@@ -1127,7 +1127,7 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .nd-sema .nd-ok .nd-ok-alt { fill: var(--soluk); }
 .nd-sema .nd-ok.guclu line { stroke: var(--vurgu); }
 
-/* Alarm (10.12, Yağız): grafiğin altındaki panelde "Durum"un solunda bir sekme; yerleşim toplu testle ortak (.toplu). */
+/* Alarm (10.12): grafiğin altındaki panelde "Durum"un solunda bir sekme; yerleşim toplu testle ortak (.toplu). */
 #alt-alarm .alarm-formu { align-items: flex-start; }
 #alt-alarm .alarm-formu label { flex: 1 1 130px; min-width: 0; }
 #alt-alarm .alarm-formu label :is(input[type="text"], input[type="number"], select) { width: 100%; min-width: 0; box-sizing: border-box; }
@@ -1147,7 +1147,7 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .anahtar-kutusu { width: 100%; max-width: 360px; box-sizing: border-box; font-family: monospace; }
 #ayarlar-paket-uyari { margin: 0 0 8px; max-width: 380px; }
 
-/* Ayarlar penceresi satır satır (10.12, Yağız): satır → bölüm, "‹" ile listeye dönüş. */
+/* Ayarlar penceresi satır satır (10.12): satır → bölüm, "‹" ile listeye dönüş. */
 .ayarlar-penceresi { width: min(440px, 92vw); }
 .ayar-ust { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
 .ayar-ust h2 { margin: 0; }
@@ -1177,7 +1177,7 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .ayar-icerik[data-bolum="yedek"] > .soluk-not { margin-bottom: 10px; }
 .ayar-oge[hidden], .simge-dugme[hidden] { display: none; }
 
-/* Strateji çubuğu sadeleştirildi (10.12, Yağız): "⚙ Test ayarları ▾" açılır menüsü. */
+/* Strateji çubuğu sadeleştirildi (10.12): "⚙ Test ayarları ▾" açılır menüsü. */
 .menu.acik { display: block; }
 .alt-sekmeler .menulu-dugme[hidden] { display: none; }
 .test-ayar-menusu { left: auto; right: 0; min-width: 240px; padding: 8px; }
@@ -1251,7 +1251,7 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .gezgin-tablosu td.ad { text-align: left; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gezgin-tablosu td.soluk { color: var(--soluk); text-align: left; }
 
-/* 12.12 (Yağız, tema uyumu): Finansallar çubuk grafiklerinin (SVG) yazı ve çizgileri temadan. CSS, SVG'deki sabit
+/* 12.12 (tema uyumu): Finansallar çubuk grafiklerinin (SVG) yazı ve çizgileri temadan. CSS, SVG'deki sabit
    fill/stroke özelliklerini ezer; açık temada değer yazıları beyaz, ölçek yazıları soluktu. */
 .cubuk-grafik svg line.izgara { stroke: var(--izgara); }
 .cubuk-grafik svg line.sifir { stroke: var(--kenar-koyu); }
@@ -1292,7 +1292,7 @@ body.panel-buyuk .alt-panel { flex: 1 1 0; max-height: none; }
 .takip-ayrinti .kartlar { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 .takip-uyarisi { margin: 2px 0 0; font-size: 12px; white-space: normal; color: var(--uyari-yazi); }
 
-/* Haberler → Haber arşivi: önemli olay sayısı özet grafiği (Yağız 18.12) */
+/* Haberler → Haber arşivi: önemli olay sayısı özet grafiği (18.12) */
 .arsiv-ozet { margin: 6px 0 2px; }
 .arsiv-ozet-ust { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .arsiv-ozet-lejant { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--soluk); }

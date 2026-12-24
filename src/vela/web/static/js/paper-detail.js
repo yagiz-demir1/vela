@@ -1,4 +1,4 @@
-// G-1150 (Yağız 23.12): açık takibin ayrıntısı. Kayıt anındaki sinyallerin sonucu, aynı kodun bugünkü veriyle aynı
+// G-1150 (23.12): açık takibin ayrıntısı. Kayıt anındaki sinyallerin sonucu, aynı kodun bugünkü veriyle aynı
 // günlerdeki geçmiş testiyle yan yana gelir (`GET /api/paper/{id}`); uyuşmayan günler ve sanal işlemler altındadır.
 // İstek fiyat okur ve stratejiyi çalıştırır: sadece "Ayrıntı"ya basınca gider.
 

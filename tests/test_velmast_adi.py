@@ -66,3 +66,11 @@ def test_old_backups_named_vela_still_open():
 def test_readme_starts_with_the_new_name():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert readme.startswith("# Velmast") and "called Adiutorius" in readme and "Vela until" in readme
+
+
+def test_page_files_carry_no_personal_name():
+    """G-1338: bu dosyalar site ziyaretçisinin tarayıcısına gider; geliştiricinin adı ve hesabı yorumda da geçmez."""
+    name = re.compile("ya[gğ][ıi]z", re.IGNORECASE)
+    found = [path.name for path in STATIC.rglob("*") if path.suffix in (".html", ".js", ".css", ".json", ".svg")
+             and name.search(path.read_text(encoding="utf-8"))]
+    assert found == []

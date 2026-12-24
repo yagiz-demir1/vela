@@ -72,7 +72,7 @@ const chart = themedChart(createChart($('grafik'), {
   layout: {
     ...chartColors().layout, // 10.12: renkler temadan (Ayarlar → Tema)
     fontFamily: 'Inter, system-ui, sans-serif',
-    // Atıf sayfanın altındaki satırla veriliyor (lisans: atıf metni + tradingview.com bağlantısı); grafikte logo yok (Yağız, 06.12).
+    // Atıf sayfanın altındaki satırla veriliyor (lisans: atıf metni + tradingview.com bağlantısı); grafikte logo yok (06.12).
     attributionLogo: false,
   },
   grid: chartColors().grid,

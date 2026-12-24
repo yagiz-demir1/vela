@@ -82,6 +82,7 @@ def test_failed_update_is_explained_in_the_program(tmp_path, monkeypatch, packag
     assert result == "hazir" and exe.read_bytes() == b"eski"
     answer = version.update_status(only_note)
     assert answer["durum"] == "yeni" and "Erişim engellendi" in answer["neden"]
+    assert answer["indir"].endswith("/releases/latest/download/Velmast.exe")
     # Daha yeni bir sürüm çıktıysa eski neden gösterilmez: o henüz denenmedi.
     newer = version.update_status(lambda url: {**NOTE, "tag": "v2026.12.25-3333333", "tag_name": None} if url == mg.VERSION_URL
                                   else only_note(url))

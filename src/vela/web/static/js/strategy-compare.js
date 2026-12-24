@@ -1,7 +1,7 @@
 // Strateji karşılaştırması (G-131): seçilen stratejiler aynı listede sırayla toplu test edilir (POST
 // /api/strategy/batch; her biri Geçmiş'e yazılır, her strateji × sembol bir deneme sayılır). Sonuç strateji × sembol
 // tablosudur: hücre = stratejinin Sharpe'ı − al-tut Sharpe'ı. Eski Streamlit karşılaştırma sayfasının karşılığı.
-// 07.12 (Yağız isteği): aynı pencere strateji panelindeki "Karşılaştır…" ile seçili sembolde de açılır
+// 07.12 (istek): aynı pencere strateji panelindeki "Karşılaştır…" ile seçili sembolde de açılır
 // (POST /api/strategy/compare): stratejiler ve al-tut aynı dönemde, aynı maliyet, varsayım ve risk kurallarıyla yan
 // yana; al-tut'un Sharpe'ını geçemeyen strateji elenir. Tablo Sonuç sekmesinde, eğriler aynı grafikte.
 

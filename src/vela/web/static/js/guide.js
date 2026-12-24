@@ -1,9 +1,9 @@
 // İlk açılış rehberi (G-201): yeni kullanıcıya Vela'nın ne olduğu, veri, ilk strateji ve ilk test.
-// G-275 (Yağız 11.12): tarayıcı ve Strateji atölyesi de anlatılır (G-844: parametre adımı atölyedeki Parametre aramayı açar) (12.12'den beri 12 adım; İlişki istatistiği iki adım). Bu adımlar ilgili
+// G-275 (11.12): tarayıcı ve Strateji atölyesi de anlatılır (G-844: parametre adımı atölyedeki Parametre aramayı açar) (12.12'den beri 12 adım; İlişki istatistiği iki adım). Bu adımlar ilgili
 // sayfayı açar (`page`); rehber kapanınca grafiğe dönülür. `target` bir öğe ya da öğe listesi döndürür.
 // Bir kez görünür (bilgisayarda `veri/rehber.json`, G-275; tarayıcıda ayrıca localStorage "vela.rehber"); her adımda "Geç" ya da Escape ile kapanır; Ayarlar → Rehber yeniden açar.
 // Kart sayfayı kilitlemez: kullanıcı vurgulanan öğeyi kart açıkken deneyebilir.
-// G-1140 (Yağız 23.12): "Konu" listesi tanıtım turundan ayrı olarak her pencerenin anlatımına gider (guide-topics.js).
+// G-1140 (23.12): "Konu" listesi tanıtım turundan ayrı olarak her pencerenin anlatımına gider (guide-topics.js).
 import { $, element } from './dom.js';
 import { TOPIC_GROUPS, TOPICS } from './guide-topics.js';
 import { currentPage, showPage } from './pages.js';
@@ -81,7 +81,7 @@ const STEPS = [
     page: 'arastirma',
   },
   {
-    // G-844 (Yağız 19.12): grafik altındaki Tarama sekmesi kalktı; bu adım atölyedeki Parametre aramayı açar.
+    // G-844 (19.12): grafik altındaki Tarama sekmesi kalktı; bu adım atölyedeki Parametre aramayı açar.
     title: 'Strateji atölyesi: parametre arama',
     text: [
       '1. Atölyede Parametre arama (rehber şimdi açtı). Kayıtlı stratejini seç; koddaki sayılar tabloya dolar.',
@@ -94,7 +94,7 @@ const STEPS = [
     page: 'parametre',
   },
   {
-    // G-540 (Yağız 12.12): ileri test sekmesi kalktı; yerine çapraz test (fikir başka sembollerde de çalışıyor mu?).
+    // G-540 (12.12): ileri test sekmesi kalktı; yerine çapraz test (fikir başka sembollerde de çalışıyor mu?).
     title: 'Strateji atölyesi: çapraz test',
     text: [
       'Soru: strateji tek sembole şansla mı uydu, yoksa başka yerlerde de çalışıyor mu?',
@@ -107,7 +107,7 @@ const STEPS = [
     page: 'capraz',
   },
   {
-    // 12.12 (Yağız): sekme neden-sonuç kanıtlamaz; olaydan sonra piyasaların nasıl tepki verdiğinin istatistiğini tutar.
+    // 12.12: sekme neden-sonuç kanıtlamaz; olaydan sonra piyasaların nasıl tepki verdiğinin istatistiğini tutar.
     // Bunu kimse kendiliğinden tahmin etmez, bu yüzden adımları tanıtımda anlatılır.
     title: 'İlişki istatistiği nasıl çalışır?',
     text: [
