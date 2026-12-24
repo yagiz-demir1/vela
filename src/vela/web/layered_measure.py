@@ -16,7 +16,7 @@ from vela.data.symbols import get_symbol
 from vela.engine.layers import FUTURES, OPTION, SPOT, LayerRun, Leg, cut_legs, lagged_legs, masked_legs, trade_extremes, trade_gains
 from vela.engine.market_rules import has_price_limits
 from vela.engine.options import DIVIDEND_YIELD
-from vela.indicators.coverage import PREFIX
+from vela.indicators.coverage import PREFIX, ROLL_GAPS
 from vela.research.layered import Account
 from vela.ui.workshop import COLUMNS
 from vela.web.assumptions import TOTAL_RETURN_INDEXES, Assumptions, symbol_currency
@@ -138,7 +138,7 @@ def _futures_notes(accounts: dict[str, Account]) -> list[str]:
             continue
         if info["asset_class"] == "endeks" and symbol not in TOTAL_RETURN_INDEXES:
             price_only.append(symbol)
-        if info["asset_class"] == "emtia":
+        if info["asset_class"] == "emtia" and symbol not in ROLL_GAPS:  # onların kendi uyarısı var (G-1520)
             rolled.append(symbol)
         if info["asset_class"] == "doviz":
             fx.append(symbol)

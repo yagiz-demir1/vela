@@ -14,13 +14,20 @@ export function span(className, text) {
   return element('span', className, text);
 }
 
-/** Test sonucunun notu; "Eksik veri:" ile başlayan not uyarı kutusunda görünür (G-1161). */
+/** Test sonucunun notu; "Eksik veri:" ya da "Vadeli seri:" ile başlayan not uyarı kutusunda görünür (G-1161, G-1520). */
 export function resultNote(text) {
-  return element('p', isMissingData(text) ? 'uyari-kutusu' : 'not', text);
+  return element('p', isDataWarning(text) ? 'uyari-kutusu' : 'not', text);
 }
 
-export function isMissingData(text) {
-  return text.startsWith('Eksik veri:');
+const DATA_WARNING = /^(Eksik veri|Vadeli seri): /;
+
+export function isDataWarning(text) {
+  return DATA_WARNING.test(text);
+}
+
+/** Uyarının başlığı ve metni ayrı: durum satırında ["Vadeli seri", "CL=F …"]. */
+export function splitDataWarning(text) {
+  return [text.match(DATA_WARNING)?.[1] ?? 'Eksik veri', text.replace(DATA_WARNING, '')];
 }
 
 /** G-1162: "Test varsayılan olarak 01.01.1995'te başladı…" notu (`history.DEFAULT_START_NOTE`). */

@@ -22,7 +22,7 @@ import { TIMEFRAMES, timeframeByCode, isIntraday } from './timeframes.js';
 import { resolveSymbol } from './lists.js';
 import { fetchCandles, fetchSymbols, fetchVersion } from './api.js';
 import { state } from './state.js';
-import { $, span, setStatus, setLoading } from './dom.js';
+import { $, element, span, setStatus, setLoading } from './dom.js';
 import { setupIndicatorPanel, renderIndicatorLegend, updateIndicators, clearIndicators, reloadIndicatorDefs } from './indicator-panel.js';
 import { setupFinancialControls, loadFinancials } from './financials-view.js';
 import { setupListPanel, followSymbol, reloadUserLists, renderSymbolList } from './list-panel.js';
@@ -188,6 +188,7 @@ function renderLegend(bar) {
     second.append(span('ikinci', `Hacim ${parts.volume}`));
     if (state.warning) second.append(span('uyari', state.warning));
     box.append(first, second);
+    if (state.rollNote) box.append(element('div', 'uyari vadeli-uyarisi', state.rollNote)); // G-1520
   } else {
     box.append(first);
   }
@@ -247,7 +248,7 @@ async function loadChart() {
   try {
     const data = await fetchCandles(state.symbol, state.timeframe, state.currency);
     if (request !== state.request) return;
-    state.warning = data.warning;
+    [state.warning, state.rollNote] = [data.warning, data.roll_note];
     state.bars = data.candles || [];
     if (state.currency) { // G-340: çevrilen fiyat küçük olabilir (ör. 2 TL'lik hisse ≈ 0,05 $): daha çok ondalık
       const last = Math.abs(state.bars.at(-1)?.close ?? 100);

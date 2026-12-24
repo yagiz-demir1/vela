@@ -51,6 +51,7 @@ import vela.data.chart_currency as chart_currency
 import vela.data.fundamentals_pit as fundamentals_pit
 import vela.data.intraday as intraday
 import vela.indicators.builtin  # noqa: F401  (yerleşik göstergeler kayıt sistemine eklenir)
+from vela.indicators.coverage import roll_short_note
 from vela import site_mode
 from vela.data.explorer import explorer_tree
 from vela.data.history import DEFAULT_START, EARLY_MISSING, EARLY_STARTS, EarlyYears, history_start, lacks_early_years
@@ -507,6 +508,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             "timeframe": timeframe,
             "candles": candles_to_json(df),
             "warning": warning,
+            "roll_note": roll_short_note(symbol),  # G-1520
         }
 
     register_indicator_routes(app, read_in_currency=read_in_currency, read_or_download=read_or_download,

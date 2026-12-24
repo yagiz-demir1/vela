@@ -7,7 +7,7 @@ import {
 } from './api.js';
 import { bindPageButton, onPageChange, showPage } from './pages.js';
 import { beats, percent, decimal, isoDay, windowsSummary } from './format.js';
-import { $, element, messageRow } from './dom.js';
+import { $, element, messageRow, splitDataWarning } from './dom.js';
 import { fitCurve } from './theme.js';
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
 import { equityChart } from './equity-chart.js';
@@ -313,8 +313,8 @@ function renderStatus(data) {
       items.push(statusItem('Eksik veri', '2000 öncesi yıllar bu testte yok: fiyatları indirilmemişti. Bağlantı varken yeniden test et.'));
     }
   }
-  for (const text of data.period?.missing ?? []) { // G-1161
-    items.push(statusItem('Eksik veri', text.replace(/^Eksik veri: /, '')));
+  for (const text of data.period?.missing ?? []) { // G-1161, G-1520
+    items.push(statusItem(...splitDataWarning(text)));
   }
   items.push(statusItem('Yöntem', 'Romano-Wolf şans testi, geleceğe bakma testi, kayan pencere 3/1 yıl'));
   // G-123: oturumun test varsayımları; kayıtlı değilse eski hesap (kapanışta işlem, faizsiz).

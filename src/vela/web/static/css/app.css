@@ -279,6 +279,7 @@ a:hover { color: var(--parlak); }
 .mum-bilgisi { line-height: 1.7; } /* konum artık .mum-bilgisi-konteyner'de */
 .mum-bilgisi .ikinci { color: var(--soluk); }
 .mum-bilgisi .uyari { color: var(--uyari-yazi); margin-left: 14px; }
+.mum-bilgisi .vadeli-uyarisi { margin-left: 0; }
 .alt-sekme:disabled { opacity: 0.5; }
 .liste-baslik { display: flex; justify-content: space-between; padding: 4px 12px; color: var(--soluk); font-size: 11px; border-bottom: 1px solid var(--izgara); }
 .sembol-listesi button:hover { background: var(--kontrol); }
