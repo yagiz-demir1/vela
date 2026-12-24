@@ -427,7 +427,7 @@ def lookahead_dates(
                 cuts.append(n)
 
     # Strateji tam veride ve her kesimde bir kez çalışır (G-245); pozisyon sinyallerden türetilir.
-    full = strategy.outcome(prices, **params)
+    full = strategy._outcome(prices, params, check_units=False)  # birim kuralı asıl çalıştırmada uygulanır
 
     if automatic and n >= 5:
         # Katmanlı stratejide opsiyonun adedi de pozisyondur: değişim günleri bütün hedeflerin toplamından
