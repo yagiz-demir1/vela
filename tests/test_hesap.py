@@ -267,10 +267,10 @@ def test_program_carries_only_the_public_project_values():
 
 def test_signing_up_opens_the_account_and_signs_in(cloud, windows):
     account = Account()
-    account.register(" yeni@example.com ", "uzun-sifre")
+    account.register(" yeni@example.com ", "uzun-sifre", "1990-05-04")
     assert account.status()["eposta"] == "yeni@example.com" and Account().status()["eposta"] == "yeni@example.com"
     member = account.membership()
-    assert member == {"onayli": False, "kod": account.user()[:8].upper()}
+    assert member == {"onayli": False, "kod": account.user()[:8].upper(), "dogum": "1990-05-04"}
     cloud.waiting.clear()
     assert account.membership()["onayli"] is True
 
@@ -281,7 +281,7 @@ def test_signing_up_opens_the_account_and_signs_in(cloud, windows):
 def test_sign_up_that_cannot_work_is_explained(cloud, email, password, message):
     account = Account()
     with pytest.raises(AccountError, match=message):
-        account.register(email, password)
+        account.register(email, password, "1990-05-04")
     assert account.status()["eposta"] is None and len(cloud.users) == 1
 
 
@@ -291,21 +291,59 @@ def test_sign_up_that_cannot_work_is_explained(cloud, email, password, message):
 def test_refused_sign_up_says_why(cloud, code, message):
     cloud.failure = 422, {"error_code": code}
     with pytest.raises(AccountError, match=message):
-        Account().register("yeni@example.com", "uzun-sifre")
+        Account().register("yeni@example.com", "uzun-sifre", "1990-05-04")
 
 
 def test_sign_up_waiting_for_the_email_link_does_not_sign_in(cloud):
     cloud.confirm_email = True
     account = Account()
     with pytest.raises(AccountError, match="onay bağlantısı"):
-        account.register("yeni@example.com", "uzun-sifre")
+        account.register("yeni@example.com", "uzun-sifre", "1990-05-04")
     assert account.status()["eposta"] is None
 
 
 def test_full_waiting_list_is_not_reported_as_a_server_outage(cloud):
     cloud.failure = 500, {"error_code": "unexpected_failure", "msg": "Database error saving new user"}
     with pytest.raises(CloudUnreachable, match="sınırı dolmuş"):
-        Account().register("yeni@example.com", "uzun-sifre")
+        Account().register("yeni@example.com", "uzun-sifre", "1990-05-04")
     cloud.failure = 503, {}
     with pytest.raises(CloudUnreachable, match="cevap vermiyor"):
-        Account().register("yeni@example.com", "uzun-sifre")
+        Account().register("yeni@example.com", "uzun-sifre", "1990-05-04")
+
+
+@pytest.mark.parametrize(("birthday", "message"), [
+    ("", "Doğum tarihini yaz"), ("1990-02-30", "geçerli değil"), ("1899-12-31", "geçerli değil"), ("2999-01-01", "geçerli değil")])
+def test_sign_up_needs_a_real_birthday(cloud, birthday, message):
+    with pytest.raises(AccountError, match=message):
+        Account().register("yeni@example.com", "uzun-sifre", birthday)
+    assert len(cloud.users) == 1  # hesap hiç açılmadı
+
+
+def test_sign_up_survives_when_the_birthday_cannot_be_saved(cloud, monkeypatch):
+    """Hesap açılmıştır: kişi hata görüp yeniden denemesin, tarih sonra yeniden sorulur."""
+    original = cloud.handle
+    monkeypatch.setattr(cloud, "handle", lambda path, body, headers:
+                        (503, {}) if path.endswith("/dogum_yaz") else original(path, body, headers))
+    account = Account()
+    account.register("yeni@example.com", "uzun-sifre", "1990-05-04")
+    assert account.status()["eposta"] == "yeni@example.com" and account.membership()["dogum"] is None
+
+
+def test_member_without_a_birthday_adds_it_later(cloud):
+    cloud.birthdays["u-ayse"] = None
+    account = Account()
+    with pytest.raises(AccountError, match="giriş yap"):
+        account.set_birthday("1985-01-02")
+    account.login(EMAIL, PASSWORD)
+    assert account.membership()["dogum"] is None
+    with pytest.raises(AccountError, match="geçerli değil"):
+        account.set_birthday("yarın")
+    account.set_birthday("1985-01-02")
+    assert account.membership()["dogum"] == "1985-01-02"
+
+
+def test_birthday_is_not_written_to_this_computer(cloud, windows, tmp_path):
+    account = Account()
+    account.register("yeni@example.com", "uzun-sifre", "1990-05-04")
+    account.membership()
+    assert not [path for path in tmp_path.rglob("*") if path.is_file() and b"1990-05-04" in path.read_bytes()]

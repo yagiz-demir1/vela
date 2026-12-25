@@ -57,6 +57,14 @@ SOURCES = {  # para birimi → kaynak açıklaması (özette ve README'de)
     "CAD": "BIS WS_CBPOL D.CA",
     "AUD": "BIS WS_CBPOL D.AU",
     "BRL": "BIS WS_CBPOL D.BR",
+    # G-1571. Singapur'un politika faizi yoktur (merkez bankası kuru yönetir).
+    "SEK": "BIS WS_CBPOL D.SE",
+    "NOK": "BIS WS_CBPOL D.NO",
+    "DKK": "BIS WS_CBPOL D.DK",
+    "MXN": "BIS WS_CBPOL D.MX",
+    "ZAR": "BIS WS_CBPOL D.ZA",
+    "PLN": "BIS WS_CBPOL D.PL",
+    "NZD": "BIS WS_CBPOL D.NZ",
 }
 # G-743: ana dosyanın ilk gününden önceki kararlar (`veri/faiz/gecmis/<PARA>.csv`; sadece nedensellik tablosu okur).
 # USD: BIS D.US (2008'den önce aralık yoktu, tek hedef vardı; New York Fed tablosu Temmuz 2000'de başlar). GBP ve JPY dosyaları zaten 1999'dan başlar.
@@ -73,7 +81,8 @@ HISTORY_GAP_DAYS = 45  # kaynak ana dosyanın ilk gününe bu kadar yaklaşmıyo
 BIS_AREAS = {"TRY": ("TR", "2010-05-20"), "GBP": ("GB", "1999-01-01"), "JPY": ("JP", "1999-01-01"),
              **{currency: (area, "1999-01-01") for currency, area in  # G-1512
                 {"CHF": "CH", "HKD": "HK", "KRW": "KR", "INR": "IN", "CNY": "CN", "CAD": "CA", "AUD": "AU",
-                 "BRL": "BR"}.items()}}  # alan, ilk gün
+                 "BRL": "BR", "SEK": "SE", "NOK": "NO", "DKK": "DK", "MXN": "MX", "ZAR": "ZA", "PLN": "PL",
+                 "NZD": "NZ"}.items()}}  # alan, ilk gün
 
 
 def fetch_text(url: str) -> str:

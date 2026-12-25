@@ -86,8 +86,26 @@ RATES = {  # kur → (bölünen, bölen, Yahoo'nun güvenilir ilk günü; `START
     "KRW=X": ("KRW", "USD", START),
     "INR=X": ("INR", "USD", START),
     "BRL=X": ("BRL", "USD", START),
+    # G-1571: Yahoo'da tek günlük hatalar var (NOK 20.03.2020: 7,74 yerine ~11,4)
+    "NZDUSD=X": ("USD", "NZD", START),
+    "SEK=X": ("SEK", "USD", START),
+    "NOK=X": ("NOK", "USD", START),
+    "DKK=X": ("DKK", "USD", START),
+    "MXN=X": ("MXN", "USD", START),
+    "ZAR=X": ("ZAR", "USD", START),
+    "PLN=X": ("PLN", "USD", START),
+    "SGD=X": ("SGD", "USD", START),
+    "EURJPY=X": ("JPY", None, START),
+    "EURGBP=X": ("GBP", None, START),
+    "EURCHF=X": ("CHF", None, START),
+    "EURSEK=X": ("SEK", None, START),
+    "EURNOK=X": ("NOK", None, START),
+    "GBPJPY=X": ("JPY", "GBP", START),
+    "AUDJPY=X": ("JPY", "AUD", START),
+    "AUDNZD=X": ("NZD", "AUD", START),
 }
-OPTIONAL_CODES = {"HKD", "KRW", "INR", "BRL"}  # ECB'de 2000'den geç başlayabilir; serisi eksikse sadece kendi kuru düşer
+# ECB'de 2000'den geç başlayabilir; serisi eksikse sadece kendi kurları düşer
+OPTIONAL_CODES = {"HKD", "KRW", "INR", "BRL", "SEK", "NOK", "DKK", "MXN", "ZAR", "PLN", "SGD", "NZD"}
 RATE_LIMIT, WICK_LIMIT = 0.05, 0.20  # kapanışın ve gün içi uçların ECB aralığından en çok uzaklığı
 RATE_MAX_WRONG = 0.05  # hatalı gün seyrektir (ölçümde kur başına en çok 5 gün)
 RATE_REFRESH_DAYS, RATE_MAX_AGE_DAYS = 7, 10  # yenileme aralığı; ECB'nin son günü bundan eskiyse cevap eksiktir
@@ -416,7 +434,7 @@ def download_rates(today: pd.Timestamp, get_text: Callable[[str], str] = _get_te
         per_euro[code] = series
     result = {}
     for symbol, (top, bottom, _) in RATES.items():
-        if top not in per_euro:
+        if top not in per_euro or (bottom is not None and bottom not in per_euro):
             continue
         close = per_euro[top] if bottom is None else (per_euro[top] / per_euro[bottom]).dropna()
         close = close[close.index >= START].sort_index()
@@ -489,7 +507,7 @@ def update(out_dir: str | Path, symbols: Iterable[str], today: pd.Timestamp, get
     added = {symbol: table for symbol, table, note in results if not note}
     failed = {symbol: note for symbol, _, note in results if note}
     if any(s not in checked or (today - checked[s]).days > RATE_REFRESH_DAYS for s in RATES
-           if RATES[s][0] not in OPTIONAL_CODES):  # eksik kalan ek kur her gece yeniden istetmez
+           if not OPTIONAL_CODES & set(RATES[s][:2])):  # eksik kalan ek kur her gece yeniden istetmez
         try:
             added |= download_rates(today, get_text)
         except (OSError, http.client.HTTPException, ValueError) as error:

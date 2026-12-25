@@ -39,7 +39,7 @@ from vela.strategies import sandbox
 from vela.strategies.sandbox import check_code, run_strategy_code_many
 from vela.ui.saved_strategies import MAX_CODE
 from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, limited_positions, portfolio_cost,
-                                  short_interest_notes)
+                                  short_interest_notes, symbol_notes)
 from vela.web.order_measure import IN_CODE_AND_WINDOW, NO_ORDERS, OrderSteps, order_notes, order_steps, used_orders
 from vela.web.portfolio_steps import DayGrid, StepGrid
 from vela.web.portfolio_measure import (lag_for_execution, measured_frame, period_cash, period_inflation,
@@ -337,7 +337,7 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
         costs = portfolio_cost(measured_frames, body.cost_bps, body.assumptions, read_daily, development)
         cash_returns, risk_free, cash_notes, cash_frames = period_cash(measured_frames, closes.index, body.assumptions,
                                                                        read_daily)
-        notes += cash_notes
+        notes += cash_notes + symbol_notes(closes.columns)
         futures = short_interest_symbols(closes.columns)
         for positions in sleeve_positions:
             notes += [text for text in short_interest_notes(positions, body.assumptions) if text not in notes]

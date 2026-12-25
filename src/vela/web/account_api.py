@@ -2,8 +2,9 @@
 
 - `GET /api/hesap` → `{acik, eposta, kalici, sona_erdi}`; `acik` false ise bölüm görünmez.
 - `POST /api/hesap/giris` `{eposta, sifre}` · `POST /api/hesap/cikis` · `POST /api/hesap/sil` `{sifre}`: yeni durumu döner.
-- `POST /api/hesap/kayit` `{eposta, sifre}` (G-1130): üye olur ve giriş yapar. `GET /api/hesap/uyelik` → `{onayli, kod}`; giriş yoksa ya da
-  sunucuya ulaşılamıyorsa ikisi de null.
+- `POST /api/hesap/kayit` `{eposta, sifre, dogum}` (G-1130): üye olur ve giriş yapar. `GET /api/hesap/uyelik` → `{onayli, kod, dogum}`;
+  giriş yoksa ya da sunucuya ulaşılamıyorsa üçü de null.
+- `POST /api/hesap/dogum` `{dogum}` (G-1536): doğum tarihi eksik üye sonradan yazar.
 - `POST /api/hesap/oturum` `{jeton}` (G-1326): yalnız site kipinde; girişte sitenin kapısı kutuyu hesaba bağlar (`vela.gate.link`).
 - `POST /api/hesap/esitle` `{gorulen}` · `POST /api/hesap/bagla` `{secim, kimlik, gorulen}` (G-981): bir eşitleme turu / ilk bağlama
   sorusunun cevabı; `vela.sync.service` durumunu döner.
@@ -28,6 +29,14 @@ from vela.web.ui_settings_api import read_settings
 class Credentials(BaseModel):
     eposta: str = ""
     sifre: str = ""
+
+
+class Birthday(BaseModel):
+    dogum: str = ""
+
+
+class SignUp(Credentials, Birthday):
+    pass
 
 
 class GateSession(BaseModel):
@@ -81,9 +90,9 @@ def register_account_routes(app: FastAPI, *, check_own_page: Callable[[Request],
         return state
 
     @app.post("/api/hesap/kayit")
-    def register(body: Credentials, request: Request) -> dict:
+    def register(body: SignUp, request: Request) -> dict:
         check_own_page(request)
-        state = answer(lambda: account.register(body.eposta, body.sifre))
+        state = answer(lambda: account.register(body.eposta, body.sifre, body.dogum))
         download()  # onaysız hesabı sunucu geri çevirir: ekranlar nedenini buradan öğrenir
         return state
 
@@ -100,10 +109,15 @@ def register_account_routes(app: FastAPI, *, check_own_page: Callable[[Request],
         try:
             member = account.membership()
         except AccountError:
-            return {"onayli": None, "kod": None}
+            return {"onayli": None, "kod": None, "dogum": None}
         if member["onayli"] and pack_sync.read_state().get("error"):
             download()  # onay yeni verilmiş: sıradaki denemeyi beklemesin
         return member
+
+    @app.post("/api/hesap/dogum")
+    def set_birthday(body: Birthday, request: Request) -> dict:
+        check_own_page(request)
+        return answer(lambda: account.set_birthday(body.dogum))
 
     @app.post("/api/hesap/cikis")
     def logout(request: Request) -> dict:

@@ -30,7 +30,7 @@ from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
 import vela.ui.watchlists as watchlists
-from vela.data import yahoo_errors
+from vela.data import fundamentals_pit, yahoo_errors
 from vela.data.history import (DEFAULT_START, EARLY_STARTS, LATE_DAYS, default_test_start, lacks_early_years, shared_history,
                                without_early_years)
 from vela.data.membership import ESTIMATED_UNTIL, HISTORY_START, load_events
@@ -230,8 +230,9 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
             raise ValueError("; ".join(notes))
         return weekly_points((1.0 + cash).cumprod())
 
-    def background(session_id: int, symbols: list[str], proposer, stop: threading.Event, batch: int) -> None:
+    def background(session_id: int, symbols: list[str], proposer, stop: threading.Event, batch: int, codes: list[str]) -> None:
         try:
+            fundamentals_pit.want(*codes)  # G-1553: g.fk() gibi oran varsa finansal veri indirilir (G-285)
             frames, failed = load_frames(symbols, session_currency(store.get_session(results_db, session_id)), session_id)
             if not frames:
                 store.update_session(results_db, session_id, "hata", "Evrendeki hiçbir sembolün verisi yüklenemedi.")
@@ -424,7 +425,7 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
                                               start_date=day, origin=body.origin)
             stop = threading.Event()
             per_request = body.per_request if body.source == "gemini" else BATCH  # G-903: yalnız modelin ayarı
-            thread = threading.Thread(target=background, args=(session_id, symbols + (former or []), proposer, stop, per_request), daemon=True)
+            thread = threading.Thread(target=background, args=(session_id, symbols + (former or []), proposer, stop, per_request, codes), daemon=True)
             active.update(session=session_id, stop=stop, thread=thread)
             proposers[session_id] = proposer
             thread.start()

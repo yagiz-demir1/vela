@@ -24,7 +24,10 @@ FX_SYMBOLS = {"TRY": ("USDTRY=X", True), "EUR": ("EURUSD=X", False), "GBP": ("GB
               "CHF": ("USDCHF=X", True), "CAD": ("USDCAD=X", True), "CNY": ("USDCNY=X", True),  # G-894
               # G-1510: yeni ülke endekslerinin paraları (ilk güvenilir gün: `data.history.RELIABLE_STARTS`)
               "AUD": ("AUDUSD=X", False), "HKD": ("HKD=X", True), "KRW": ("KRW=X", True), "TWD": ("TWD=X", True),
-              "INR": ("INR=X", True), "BRL": ("BRL=X", True)}
+              "INR": ("INR=X", True), "BRL": ("BRL=X", True),
+              # G-1571
+              "NZD": ("NZDUSD=X", False), "SEK": ("SEK=X", True), "NOK": ("NOK=X", True), "DKK": ("DKK=X", True),
+              "MXN": ("MXN=X", True), "ZAR": ("ZAR=X", True), "PLN": ("PLN=X", True), "SGD": ("SGD=X", True)}
 CHART_CURRENCIES = ("TRY", "USD", "EUR")
 # Kur bu kadar takvim gününden eskiyse "eksik" sayılır (hafta sonu ve kısa tatiller sayılmaz).
 STALE_DAYS = 4

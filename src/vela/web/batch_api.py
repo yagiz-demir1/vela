@@ -33,7 +33,8 @@ from vela.strategies.sandbox import check_code, run_strategy_code_many
 from vela.ui.saved_strategies import MAX_CODE
 from vela.ui.workshop import add_excursions, next_open_fill, trade_list
 from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, effective_cost,
-                                  limited_positions, measure_currency, measured, portfolio_cost, short_interest_notes, usd_window)
+                                  limited_positions, measure_currency, measured, portfolio_cost, short_interest_notes, symbol_notes,
+                                  usd_window)
 from vela.web.history_api import ORIGIN_PATTERN, remember, seen_along
 from vela.web.order_measure import (IN_CODE_AND_WINDOW, NO_ORDERS, OrderSteps, order_notes, order_steps, step_result,
                                     used_orders)
@@ -287,7 +288,7 @@ def portfolio_summary(body: StrategyBatch, done: _Measured, positions: dict[str,
         notes.append("Portföy özeti ödünç maliyetini içermez; sembol satırları içerir.")
     cash_returns, risk_free, cash_notes = portfolio_cash(done.frames, body.assumptions, read_daily)
     notes += [text for text in cash_notes if text not in notes]  # faiz verisi notu satırlardan gelmiş olabilir
-    notes += short_interest_notes(portfolio_positions, body.assumptions)
+    notes += short_interest_notes(portfolio_positions, body.assumptions) + symbol_notes(done.frames)
     futures = short_interest_symbols(done.frames)
     costs = portfolio_cost(done.frames, body.cost_bps, body.assumptions, read_daily, development)  # 07.12
 

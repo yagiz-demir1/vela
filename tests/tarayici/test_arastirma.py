@@ -442,7 +442,7 @@ def test_own_pick_groups_symbols_by_asset_type_and_runs_on_a_future(app):
     app._wait("() => document.querySelectorAll('#arastirma-sembol option').length > 100", None, 10_000, "Semboller gelmedi")
     groups = app.page.eval_on_selector_all("#arastirma-sembol optgroup", "gs => gs.map(g => g.label)")
     # Bütün emtialar vadeli sözleşme (`=F`): Emtialar grubu boş kalır ve gösterilmez
-    assert groups[:4] == ["Hisseler", "Vadeliler", "Endeksler", "Döviz"], groups
+    assert groups[:5] == ["Hisseler", "Vadeliler", "Endeksler", "Fonlar", "Döviz"], groups
     group_of = "(s) => document.querySelector(`#arastirma-sembol option[value=\"${s}\"]`).parentElement.label"
     assert app.page.evaluate(group_of, "CL=F") == "Vadeliler"
     assert app.page.evaluate(group_of, "THYAO.IS") == "Hisseler"

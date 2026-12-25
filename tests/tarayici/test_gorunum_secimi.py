@@ -121,7 +121,7 @@ def test_sign_up_form_looks_like_the_rest_of_the_program(app, cloud):  # noqa: F
     font = "el => getComputedStyle(el).fontFamily"
     assert app.page.eval_on_selector("#hesap-eposta", font) == app.page.eval_on_selector("body", font)
     widths = {app.page.locator(f"#{name}").bounding_box()["width"]
-              for name in ("hesap-eposta", "hesap-sifre", "hesap-sifre-tekrar", "hesap-kaydol", "hesap-uye-ol")}
+              for name in ("hesap-eposta", "hesap-sifre", "hesap-sifre-tekrar", "hesap-dogum", "hesap-kaydol", "hesap-uye-ol")}
     assert len(widths) == 1
     assert "birincil" in app.page.get_attribute("#hesap-kaydol", "class")
     assert app.page.locator("#hesap-uyelik-notu li").count() >= 3

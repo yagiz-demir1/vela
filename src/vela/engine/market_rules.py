@@ -36,6 +36,7 @@ PROFILES: dict[tuple[str, str], dict] = {
     ("*", "emtia"): {"commission": 2.0, "slippage": 3.0, "label": "vadeli emtia"},
     ("*", "tahvil"): {"commission": 2.0, "slippage": 3.0, "label": "tahvil"},
     ("*", "kripto"): {"commission": 10.0, "slippage": 2.0, "label": "kripto"},  # Binance spot, indirimsiz: %0,1
+    ("*", "fon"): {"commission": 1.0, "slippage": 4.0, "label": "ABD borsa fonu"},  # G-1570
     ("*", "doviz"): {"commission": 1.0, "slippage": 2.0, "label": "döviz"},
 }
 TRY_FX = {"commission": 5.0, "slippage": 10.0, "label": "TL'li döviz (geniş makas)"}
@@ -128,14 +129,14 @@ def liquidity_slippage(close: pd.Series, volume: pd.Series, usd_per_unit: pd.Ser
 
 
 def uses_liquidity(symbol: str) -> bool:
-    """Hacme göre kayma sadece hisselerde (endeks, döviz, emtia hacmi anlamlı değil).
+    """Hacme göre kayma hissede ve borsa fonunda (G-1570; endeks, döviz, emtia hacmi anlamlı değil).
 
     `.HM` (Hamburg) kodları DAX'ın eski üyeleri: fiyat Hamburg'dan, ama işlem Xetra'daydı; küçük Hamburg hacmi
     büyük şirketi az işlem gören hisse gibi gösterirdi, bu yüzden sabit kayma kullanılır (G-996)."""
     if symbol.upper().endswith(".HM"):
         return False
     market = _market(symbol)
-    return market is not None and market[1] == "hisse"
+    return market is not None and market[1] in ("hisse", "fon")
 
 
 def allow_shorts(symbol: str) -> bool:

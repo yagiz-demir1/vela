@@ -58,11 +58,11 @@ export function listError(name, lists) {
 
 const change = (lists, name, edit) => lists.map((list) => (list.name === name ? { ...list, ...edit(list) } : list));
 
-export const addList = (lists, name) => [...lists, { name, items: [] }];
+export const addList = (lists, name) => (lists.some((list) => list.name === name) ? lists : [...lists, { name, items: [] }]);
 export const renameList = (lists, name, next) => change(lists, name, () => ({ name: next }));
 export const removeList = (lists, name) => lists.filter((list) => !name || list.name !== name);
-/** Kaydı listeye ekler; zaten oradaysa çıkarır. */
-export const toggleRecord = (lists, name, key) => change(lists, name, ({ items }) => (
-  { items: items.includes(key) ? items.filter((item) => item !== key) : [...items, key] }));
+/** Kaydı listeye koyar (`inside`) ya da çıkarır; ikinci kez uygulanınca sonuç değişmez. */
+export const placeRecord = (lists, name, key, inside) => change(lists, name, ({ items }) => (
+  { items: [...items.filter((item) => item !== key), ...(inside ? [key] : [])] }));
 /** Silinen kayıt bütün listelerden çıkar. */
 export const dropRecord = (lists, key) => lists.map((list) => ({ ...list, items: list.items.filter((item) => item !== key) }));
