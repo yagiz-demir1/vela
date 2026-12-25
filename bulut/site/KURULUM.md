@@ -18,7 +18,28 @@ Veri paketini kutular indirmez: sunucu her gece `/srv/adiutorius/paket` klasör�
 İndirme işi 10001 kullanıcısıyla çalışmalı: dosyalar yalnız sahibine açık yazılır (0600). Başka kullanıcıyla inerse kutu paketi
 okuyamaz ve hata vermeden Yahoo'ya döner. Denetim: `docker exec kutu-$KISI head -c1 /kisi/depo/paket/icerik.json`.
 
-## Her kişi için
+## Kutuları açan görev (G-1327)
+
+`kutu_ac.py` 20 saniyede bir kapının istek dosyalarına bakar; kişinin klasörünü ve kutusunu sınırlarıyla açar, kutuyu kapının ağına bağlar.
+Kapıdan önce Supabase'de `003_site.sql` çalıştırılmış olmalı (`bulut/KURULUM.md`).
+
+```bash
+sudo install -d /opt/adiutorius/site
+sudo install -m 644 bulut/site/kutu_ac.py bulut/site/docker-compose.ornek.yml /opt/adiutorius/site/
+sudo install -m 644 bulut/site/kutu-ac.service bulut/site/kutu-ac.timer /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now kutu-ac.timer
+journalctl -u kutu-ac -n 20   # ne yaptı, neden açamadı
+```
+
+- Görev kök kullanıcıyla çalışır: `/opt/adiutorius/site` yalnız köke ait kalmalı, depo klasöründen çalıştırılmamalı.
+- **En çok 8 kutu** (`MAX_BOXES`); duran kutu da yer tutar. Dokuzuncu kişi "Yer yok" sayfasını görür (`/srv/adiutorius/yer-yok`).
+- **Yer açmak:** site izni kaldırılan kişinin kutusu kendiliğinden silinmez. Kayıtları klasöründe durur, izin dönerse kutu yeniden açılır:
+  `docker network disconnect kutu-$KISI kapi; docker rm -f kutu-$KISI; docker network rm kutu-$KISI`
+- **Site adresi** `https://app.velmast.com` değilse `/etc/adiutorius.env` dosyasına `ADRES=https://…` yazılır; kapı da aynı `ADRES` ile
+  başlatılır. Adresler farklıysa kutu kapının ilettiği istekleri reddeder.
+- **Yeni sürümden sonra** kutular eski imajla çalışmayı sürdürür; aşağıdaki `docker compose … up -d` onları yeniler.
+
+## Elle açmak (görev çalışmıyorsa)
 
 ```bash
 KISI=aaaaaaaa-0000-4000-8000-000000000001   # hesabın kimliği (uyeler tablosundaki `kullanici`, küçük harfle)
@@ -36,6 +57,7 @@ docker network connect kutu-$KISI kapi   # kapı bu kutuya ulaşsın
 ```bash
 sudo install -d -m 700 /srv/adiutorius/gizli
 sudo install -d -o 10002 -g 10002 -m 700 /srv/adiutorius/kapi
+sudo install -d /srv/adiutorius/yer-yok
 openssl rand -hex 32 | sudo install -o 10002 -g 10002 -m 400 /dev/stdin /srv/adiutorius/gizli/kapi_anahtari
 docker network create --subnet 172.30.0.0/24 kapi
 docker compose -p kapi -f bulut/site/kapi-compose.ornek.yml up -d
@@ -43,11 +65,13 @@ docker compose -p kapi -f bulut/site/kapi-compose.ornek.yml up -d
 
 - **Tünel** `kapi` ağında sabit adresle (`--network kapi --ip 172.30.0.2`) çalışır ve `http://kapi:8080` adresine bağlanır; Host başlığını değiştirmez. Kapı yalnız bu
   adresten gelen isteği kabul eder (`VELA_KAPI_TUNEL`): kutular kapıya istek atamaz. `kapi` ağına başka bir şey bağlama.
-- **Kapı yeniden kurulursa** kutu ağlarına yeniden bağlanmalı (`docker network connect`, her kutu için).
+- **Kapı yeniden kurulursa** kutu ağlarından kopar; kişi sayfayı açınca kutu açma görevi yeniden bağlar.
+- **Hesap:** kapı girişte kişinin kutusunu da aynı hesaba bağlar (şifre değil, hesap jetonu gider). Kutu jetonu kişinin klasöründe
+  saklar (`veri/oturum.json`, yalnız 10001 okur, şifresiz); sunucunun yedeğinde de bulunur.
 - **Yeni kutu:** kapı `/srv/adiutorius/kapi/istek/<hesap kimliği>` adında boş dosya yazar. Kutuyu açan görev bu dosyayı işler ve siler.
-  Dosya, kapalı kutu için de yazılır; görev ad biçimini (küçük harfli UUID) kendisi de denetlemeli.
+  Dosya, kapalı kutu için de yazılır; görev ad biçimini (küçük harfli UUID) kendisi de denetler.
 - **Site izni** Supabase'de `site_izni(kisi uuid) returns boolean` işleviyle, jetonsuz sorulur (yalnız evet ya da hayır döner).
-  İşlev kurulana kadar kimse giremez.
+  İşlev (`bulut/003_site.sql`) kurulana kadar kimse giremez.
 - **Herkesi çıkarmak:** anahtar dosyasını yenile, kapıyı yeniden başlat. **Bir kişiyi çıkarmak:** site iznini kaldır, kapıyı yeniden
   başlat; başlatılmazsa en geç bir gün içinde çıkar. Şifre değişikliği açık oturumları kapatmaz.
 

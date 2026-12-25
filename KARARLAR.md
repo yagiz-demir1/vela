@@ -173,6 +173,15 @@ Yağız 23.12: testleri birleştir, gereksizleri sil, aynı işlemin sonucunu te
 - **Seçilmeyen yol:** işletim sistemi düzeyinde yalıtım (seccomp, AppContainer): Windows ve macOS'ta ayrı ayrı yazılması gerekir.
 - **Bilinen sınır:** aynı süreçteki koruma, Python ya da numpy'nin kendi bellek hatasına karşı kesin değildir. Sitede her kullanıcı ayrıca kendi kutusunda çalışmalıdır; kutuya gizli anahtar konmamalıdır.
 
+## 24.12: Kutu hesaba jetonla bağlanır; kutuyu ayrı, kök yetkili görev açar (G-1325…G-1327)
+
+- **Site izni** `uyeler.site` sütunudur, `onayli`dan ayrı: onay veri paketini açar, her kutu ise sunucuda bellek tutar.
+- **Kutuyu hesaba bağlama:** kapı girişte açılan hesap oturumunun jetonunu kutuya verir, şifreyi vermez (kutuda kişinin kodu çalışır). G-1315'teki "jeton saklanmaz" kuralı bu yüzden daraldı: kutu daha açılmadıysa jeton yalnız bellekte, en çok 15 dakika bekler; alınmazsa hesap sunucusunda kapatılır. Teslim bir kez denenir; olmazsa kişi Ayarlar'dan girer.
+- **Kutudaki oturum** şifresiz dosyadadır (0600): Linux'ta DPAPI yok, anahtar da aynı kutuda dururdu. Bedeli: sunucu yedeğini okuyan hesabın eşitlenen kayıtlarına ulaşır.
+- **Kutu açma görevi** pakete girmez, yalnız standart kütüphaneli tek dosyadır: kök yetkisiyle çalıştığı için küçük ve ayrı incelenebilir. Kapının yazdığı dosyanın yalnız adını okur. Kişinin var olan klasörüne dokunmaz: içine konan bir bağlantı köke başka yerde iş yaptırabilirdi.
+- **Yer yok bilgisi** ayrı, köke ait klasörden okunur (kapı salt okunur görür): kök kullanıcı, kapının sahibi olduğu klasöre dosya yazmaz.
+- **Seçilmeyen yollar:** kapıya Docker erişimi vermek (internete bakan parça sunucunun tamamını yönetirdi); şifreyi kutuya iletmek; izni kalkan kişinin kutusunu kendiliğinden silmek (yanlış bir tık çalışan testi keserdi; elle komutu KURULUM.md'de).
+
 ## 2026-12-24 · Sitede uzun işin cevabı ortak bir katmanda sonraya bırakılır (G-1345)
 
 - **Sorun:** Cloudflare 125 saniyede cevap gelmeyen isteği keser ve bu sınır değiştirilemez (Enterprise dışında). 503 hisselik ilk toplu test 145 sn ölçüldü.

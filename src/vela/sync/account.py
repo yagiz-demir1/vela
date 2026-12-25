@@ -3,7 +3,8 @@
 - Hesap isteğe bağlıdır; `PROJECT_URL` ve `PUBLISHABLE_KEY` boşken bölüm hiç görünmez ve hiçbir istek gitmez.
 - Şifre saklanmaz, kaydedilmez. Kalan tek şey yenileme jetonudur: `veri/oturum.json` (`VELA_OTURUM_DOSYASI`), Windows'un
   kullanıcı hesabına bağlı şifrelemesiyle (DPAPI); başka kullanıcı ya da bilgisayar açamaz. Windows dışında dosyaya
-  yazılmaz: oturum program kapanınca biter.
+  yazılmaz: oturum program kapanınca biter. Site kipinde (G-1326) kişinin klasörüne yazılır, yalnız kutunun kullanıcısı
+  okur (0600); şifrelenmez, çünkü anahtarı da aynı kutuda dururdu.
 - Jeton her yenilemede değişir (eskisi geçersiz olur): yenisi kullanılmadan önce dosyaya yazılır.
 - Dosya her kullanımda yeniden okunur: programın ikinci bir kopyası jetonu yenilemiş ya da çıkış yapmış olabilir.
 - Sunucuya ulaşılamaması çıkış sayılmaz; oturum sadece sunucu jetonu açıkça reddederse biter.
@@ -25,6 +26,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+from vela import site_mode
 from vela.data.atomic import atomic_write_text
 from vela.data.private_repo import NOT_APPROVED
 
@@ -131,15 +133,15 @@ def _dpapi(name: str, data: bytes) -> bytes:
 
 
 def can_store() -> bool:
-    return sys.platform == "win32"
+    return sys.platform == "win32" or site_mode.address() is not None
 
 
 def protect(data: bytes) -> bytes:
-    return _dpapi("CryptProtectData", data)
+    return _dpapi("CryptProtectData", data) if sys.platform == "win32" else data
 
 
 def unprotect(data: bytes) -> bytes:
-    return _dpapi("CryptUnprotectData", data)
+    return _dpapi("CryptUnprotectData", data) if sys.platform == "win32" else data
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -240,6 +242,25 @@ class Account:
                                        "kişiye haber ver.") from None  # bulut/002_uyeler.sql
             if isinstance(answer, dict) and answer.get("id") and "access_token" not in answer:
                 raise AccountError("E-postana bir onay bağlantısı gönderildi. Onayladıktan sonra giriş yap.")
+            self._keep(self._read(answer))
+            self._ended = False
+
+    def refresh_token(self) -> str:
+        """Kapının kutuya verdiği jeton (G-1326); oturum yoksa boş."""
+        with self._lock:
+            session = self._load()
+            return session.refresh if session else ""
+
+    def adopt(self, refresh: str) -> None:
+        """Kapının açtığı oturumu bu kutuya alır (G-1326). Jeton önce yenilenir: kimin olduğunu sunucu söyler, kapıdaki
+        kopya geçersiz kalır. Alınamazsa buradaki oturum değişmez."""
+        self._need_cloud()
+        with self._lock:
+            self._load()
+            try:
+                answer = _request("/auth/v1/token?grant_type=refresh_token", {"refresh_token": refresh})
+            except _Refused:
+                raise AccountError("Oturum sona erdi. Yeniden giriş yap.") from None
             self._keep(self._read(answer))
             self._ended = False
 

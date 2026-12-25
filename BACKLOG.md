@@ -210,6 +210,13 @@ Gemini'ye verilecek işler bu başlığın altına `GOREV_SABLONU.md` biçiminde
 
 **Örnek girdi → çıktı:** `### Language` altında: "Open Settings → Language (in the default Turkish interface: Ayarlar → Dil) and choose Türkçe, English or Deutsch. The choice is saved in this browser and the page reloads. Turkish is the default." gibi 3–6 satır; `### Backtest` başlığından önce, `### Interface (web)` bölümünden sonra yer alır.
 
+## [x] G-1325, G-1326, G-1327 · Site izni, kutuda kalıcı oturum, kutu açma görevi (Yağız 23.12)
+
+**Amaç:** Yönetenin panelde `site` işaretini verdiği kişi girer; kutusu ilk girişte sunucudaki görevle açılır (en çok 8, fazlası "Yer yok" sayfasını görür) ve kendiliğinden aynı hesaba bağlanır; bağ, kutu yeniden başlayınca da sürer.
+**Bitme şartı:** `tests/test_bulut_site.py`, `tests/test_site_oturumu.py`, `tests/test_kapi.py`, `tests/test_kutu_acma.py`, `tests/tarayici/test_kapi_sayfasi.py`.
+**Dokunulacak dosyalar:** `bulut/003_site.sql`, `bulut/KURULUM.md`, `bulut/site/`, `src/vela/gate/`, `src/vela/sync/account.py`, `src/vela/web/account_api.py`, `web/static/i18n`, testler.
+**Kapsam dışı:** kişi klasörünün 5 GB kotası (sunucu kurulumu), kutuyu kendiliğinden silme ya da uyutma, gece güncellemesi, şifre sıfırlama.
+
 ## [x] G-1315 · Kapı: siteye hesapla giriş ve kişinin kendi kutusuna iletme (23.12)
 
 **Amaç:** Tek adrese gelen kişi hesabıyla girer ya da üye olur; site izni varsa yalnız kendi kutusuna ulaşır, yoksa onay kodunu görür. Kapı ayrı servistir (`python -m vela.gate`), Docker'a erişmez.

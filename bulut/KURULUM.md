@@ -37,6 +37,13 @@ onaylama: adresin sahibi doğrulanmaz, başkası onun adresiyle hesap açmış o
 - Şifre unutulursa e-postayla yenilenemez: **Authentication → Users**'da hesabı sil, kişi yeniden üye olsun. Bilgisayarındaki veri durur.
 - Onay bekleyen 50 hesap birikirse yeni kayıt alınmaz; tanımadıklarını **Authentication → Users**'dan sil.
 
+## Site izni (G-1325)
+
+1. **SQL Editor** → `003_site.sql` dosyasının tamamı → **Run**. Kimsenin izni kendiliğinden açılmaz.
+2. Siteye almak: kişi giriş sayfasında gördüğü 8 karakterlik kodu sana yollar → **Table Editor → uyeler** → `kod` sütununda o satır → `site` açık.
+   Kişi yeniden giriş yapar. `onayli` ayrı izindir: masaüstü programa veri paketini açar, site için gerekmez.
+3. Geri almak: `site` kapalı. Kişi en geç bir gün içinde çıkar; hemen çıkması için kapı yeniden başlatılır (`bulut/site/KURULUM.md`).
+
 ## Yazılmayacaklar
 
 **Secret** anahtar (`sb_secret_…`), eski `service_role` anahtarı ve veritabanı şifresi bütün kuralları atlar: programa, depoya

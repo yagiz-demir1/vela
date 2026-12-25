@@ -3,6 +3,7 @@
 İki program testte aynı ayar dosyalarını paylaşır; isteğin doğru kutuya gittiğini `tests/test_kapi.py` ölçer. Burada sayfanın
 kapıyla birlikte çalıştığı denenir."""
 
+import asyncio
 import sys
 import threading
 import time
@@ -48,7 +49,8 @@ def site(browser, tmp_path, monkeypatch):
     monkeypatch.setenv("VELA_WEB_ADRESI", f"http://127.0.0.1:{port}")
     monkeypatch.chdir(tmp_path)
     boxes = {user: RunningServer(tmp_path / user[:4]) for user in IDS.values()}
-    gate = Gate(site_mode.address(), b"k" * 32, tmp_path / "kapi", tunnel=ip_network("172.30.0.2"), box_url=BoxUrls({user: box.port for user, box in boxes.items()}))
+    gate = Gate(site_mode.address(), b"k" * 32, tmp_path / "kapi", full=tmp_path / "yer-yok",
+                tunnel=ip_network("172.30.0.2"), box_url=BoxUrls({user: box.port for user, box in boxes.items()}))
     server = uvicorn.Server(uvicorn.Config(gate, host="127.0.0.1", port=port, log_level="warning", proxy_headers=False))
     thread = threading.Thread(target=server.run, daemon=True)
     context = browser.new_context(viewport=PAGE_SIZE, locale="tr-TR")
@@ -93,17 +95,46 @@ def test_login_use_and_logout(site):
         page.evaluate("() => localStorage.setItem('vela.tema', 'acik')")
     assert saved.value.status == 200
     assert saved.value.request.header_value("x-site-kutu")
+    # G-1326: giriş kutuyu da hesaba bağladı; Ayarlar'da ayrıca giriş istenmez.
+    account = page.evaluate("async () => (await fetch('/api/hesap')).json()")
+    assert (account["eposta"], account["kalici"]) == ("ayse@example.com", True)
     page.click("#ayarlar")
     page.wait_for_selector("#ayarlar-penceresi[open]")
     open_section(site, "hesap")
     # Ayarlar penceresinin kendi formunda değil: bir ayar kutusunda Enter siteden çıkarmaz.
     assert page.locator("text=Siteden çık").evaluate("(button) => button.form.id") == "siteden-cikis"
+    assert site.problems == []
     page.click("text=Siteden çık")
     page.wait_for_url("**/kapi/giris")
     page.goto(site.url)
     assert page.url.endswith("/kapi/giris")
     assert page.evaluate("() => localStorage.getItem('vela.tema')") is None  # ortak bilgisayarda ayar kalmaz
-    assert site.problems == []
+    # Çıkışla sayfanın kapanması arasında giden arka plan isteği (fiyatlar) 401 alır: oturum gerçekten bitmiştir.
+    assert [problem for problem in site.problems if "401" not in problem] == []
+
+
+def test_background_request_during_logout_does_not_leave_settings_behind(site, monkeypatch):
+    """Oturum sunucuda bitti ama çıkışın cevabı yolda: o sırada 401 alan fiyat isteği sayfayı kendisi değiştirirse tarayıcı
+    çıkışın "sakladıklarını sil" cevabını hiç işlemez, ayarlar ortak bilgisayarda kalırdı."""
+    own_page = Gate._own_page
+
+    async def slow_logout(self, scope, *rest):
+        answer = await own_page(self, scope, *rest)
+        if scope["path"] == "/kapi/cikis":
+            await asyncio.sleep(1)
+        return answer
+
+    monkeypatch.setattr(Gate, "_own_page", slow_logout)
+    page = site.page
+    sign_in(page, site.url, "ayse@example.com")
+    site.open()
+    page.evaluate("() => localStorage.setItem('vela.tema', 'acik')")
+    with page.expect_response(lambda answer: answer.url.endswith("/api/surum")) as during:
+        page.evaluate("""() => { document.getElementById('siteden-cikis').requestSubmit();
+                         setTimeout(() => fetch('/api/surum').catch(() => {}), 300); }""")
+    assert during.value.status == 401
+    page.wait_for_url("**/kapi/giris")
+    assert page.evaluate("() => localStorage.getItem('vela.tema')") is None
 
 
 def test_old_tab_of_another_person_reloads_instead_of_writing(site):
