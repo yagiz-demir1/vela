@@ -494,6 +494,7 @@ export function setupSettings() {
   setupGeminiKey();
   setupAiLink();
   setupAccount(); // G-942
+  $('dogum-bildirimi-yaz').addEventListener('click', () => { $('dogum-bildirimi').hidden = true; openSettings('hesap'); }); // G-1536
   $('ayarlar').addEventListener('click', () => openSettings());
   for (const row of document.querySelectorAll('#ayarlar-liste .ayar-oge[data-bolum]')) {
     row.addEventListener('click', () => showSection(row.dataset.bolum));

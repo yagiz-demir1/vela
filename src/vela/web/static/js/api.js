@@ -269,7 +269,8 @@ export const switchAiLink = (acik) => sendJson('POST', '/api/yapay-zeka-baglanti
 // G-942: Ayarlar → Hesap
 export const fetchAccount = () => getJson('/api/hesap');
 export const login = (eposta, sifre) => sendJson('POST', '/api/hesap/giris', { eposta, sifre });
-export const register = (eposta, sifre) => sendJson('POST', '/api/hesap/kayit', { eposta, sifre });
+export const register = (eposta, sifre, dogum) => sendJson('POST', '/api/hesap/kayit', { eposta, sifre, dogum });
+export const saveBirthday = (dogum) => sendJson('POST', '/api/hesap/dogum', { dogum });
 export const fetchMembership = () => getJson('/api/hesap/uyelik');
 export const logout = () => sendJson('POST', '/api/hesap/cikis');
 export const syncAccount = (gorulen) => sendJson('POST', '/api/hesap/esitle', { gorulen });

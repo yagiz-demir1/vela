@@ -19,6 +19,7 @@ import ipaddress
 import logging
 import time
 from collections import defaultdict
+from functools import partial
 from pathlib import Path
 from typing import Callable
 from urllib.parse import parse_qsl
@@ -192,7 +193,10 @@ class Gate:
         if form is None:
             return _html(page(texts, "E-posta ve şifreyi yaz."), 400)
         email, password = form.get("eposta", "").strip(), form.get("sifre", "")
-        if page is pages.sign_up and password != form.get("sifre2"):
+        new, birthday = page is pages.sign_up, form.get("dogum", "")
+        if new:
+            page = partial(pages.sign_up, birthday=birthday)  # yanlıştan sonra yazılı kalsın
+        if new and password != form.get("sifre2"):
             return _html(page(texts, "İki şifre aynı değil.", email), 400)
         address = network_of(headers.get(b"cf-connecting-ip", b"").decode("latin-1") or (scope.get("client") or ("",))[0])
         who = email.lower()
@@ -203,7 +207,7 @@ class Gate:
         allowed = False
         try:
             async with self._logins:
-                user = await asyncio.to_thread(_ask_account, account, page is pages.sign_up, email, password)
+                user = await asyncio.to_thread(_ask_account, account, new, email, password, birthday)
             allowed = await self.permissions.ask_now(user)
         except WrongPassword as error:
             self.wrong_here.add(f"{who} {address}")
@@ -320,9 +324,12 @@ def _html(text: str, status: int = 200) -> HTMLResponse:
     return HTMLResponse(text, status, pages.HEADERS)
 
 
-def _ask_account(account: Account, new: bool, email: str, password: str) -> str:
+def _ask_account(account: Account, new: bool, email: str, password: str, birthday: str) -> str:
     """Şifreyi hesap sunucusuna sorar; döner: kişinin kimliği."""
-    (account.register if new else account.login)(email, password)
+    if new:
+        account.register(email, password, birthday)
+    else:
+        account.login(email, password)
     user = account.user() or ""
     if not session.USER.fullmatch(user):
         raise AccountError("Hesap sunucusundan beklenmeyen bir cevap geldi.")

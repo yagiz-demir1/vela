@@ -17,6 +17,7 @@ import pytest
 SQL = Path(__file__).parents[1] / "bulut" / "001_kayitlar.sql"
 MEMBERS_SQL = SQL.with_name("002_uyeler.sql")
 SITE_SQL = SQL.with_name("003_site.sql")
+BIRTHDAY_SQL = SQL.with_name("004_dogum.sql")
 A, B = "aaaaaaaa-0000-4000-8000-000000000001", "bbbbbbbb-0000-4000-8000-000000000002"
 SUPABASE = """
 create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
@@ -96,7 +97,7 @@ def _start():
     try:
         database = Database([str(binaries / "psql"), "-h", str(folder), "-U", "postgres", "-qAtX",
                              "-v", "ON_ERROR_STOP=1"])
-        text = "".join(path.read_text(encoding="utf-8") for path in (SQL, MEMBERS_SQL, SITE_SQL))
+        text = "".join(path.read_text(encoding="utf-8") for path in (SQL, MEMBERS_SQL, SITE_SQL, BIRTHDAY_SQL))
         database.admin("set client_min_messages = warning;" + SUPABASE + text + text)  # iki kez: yeniden çalıştırılabilir
         yield database
     finally:

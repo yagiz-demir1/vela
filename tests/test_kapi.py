@@ -182,7 +182,7 @@ def test_password_and_tokens_are_never_written(cloud, browser, tmp_path, caplog,
     answer = sign_in(browser)
     browser.get("/")
     sign_in(browser, password="yanlis-sifre")
-    post(browser, SIGN_UP, {"eposta": "yeni@example.com", "sifre": PASSWORD, "sifre2": PASSWORD})
+    post(browser, SIGN_UP, {"eposta": "yeni@example.com", "sifre": PASSWORD, "sifre2": PASSWORD, "dogum": "1990-05-04"})
     post(browser, LOGOUT)
     payload = base64.urlsafe_b64decode(answer.headers["set-cookie"].split("=", 1)[1].split(".")[0]).decode()
     out = capfd.readouterr()
@@ -298,7 +298,7 @@ def test_the_gate_never_stores_the_account_even_where_the_desktop_would(browser,
 # --- 3: üye olma ve onay bekleme --------------------------------------------------------------------------------------
 
 def test_new_account_waits_for_approval_without_a_box(cloud, browser, boxes, tmp_path):
-    form = {"eposta": "yeni@example.com", "sifre": PASSWORD, "sifre2": PASSWORD}
+    form = {"eposta": "yeni@example.com", "sifre": PASSWORD, "sifre2": PASSWORD, "dogum": "1990-05-04"}
     answer = post(browser, SIGN_UP, form)
     code = cloud.users["yeni@example.com"]["id"][:8].upper()
     assert answer.status_code == 200 and code in answer.text and "onay bekliyor" in answer.text
@@ -314,9 +314,20 @@ def test_existing_account_without_permission_waits_too(browser):
 
 def test_sign_up_explains_mistakes(browser):
     for form, text in (({"sifre2": "baska-sifre"}, "İki şifre aynı değil."), ({"sifre": "kisa", "sifre2": "kisa"}, "en az 8"),
-                       ({"eposta": AYSE}, "bir hesap var")):
-        answer = post(browser, SIGN_UP, {"eposta": "yeni@example.com", "sifre": PASSWORD, "sifre2": PASSWORD, **form})
+                       ({"eposta": AYSE}, "bir hesap var"), ({"dogum": ""}, "Doğum tarihini yaz."),
+                       ({"dogum": "2999-01-01"}, "geçerli değil")):
+        answer = post(browser, SIGN_UP, {"eposta": "yeni@example.com", "sifre": PASSWORD, "sifre2": PASSWORD, "dogum": "1990-05-04", **form})
         assert answer.status_code == 400 and text in answer.text
+
+
+def test_sign_up_page_asks_the_birthday_says_why_and_saves_it(cloud, browser):
+    page = browser.get(SIGN_UP).text
+    assert 'name="dogum" type="date" autocomplete="bday" required' in page and "yalnız sen ve programı yöneten kişi görür" in page
+    assert 'name="dogum"' not in browser.get(LOGIN).text
+    form = {"eposta": "yeni@example.com", "sifre": PASSWORD, "sifre2": "baska-sifre", "dogum": "1990-05-04"}
+    assert 'value="1990-05-04"' in post(browser, SIGN_UP, form).text  # yanlıştan sonra yeniden yazılmasın
+    assert post(browser, SIGN_UP, {**form, "sifre2": PASSWORD}).status_code == 200
+    assert cloud.birthdays[cloud.users["yeni@example.com"]["id"]] == "1990-05-04"
 
 
 # --- 4: herkes yalnız kendi kutusuna -----------------------------------------------------------------------------------
@@ -647,7 +658,7 @@ def test_five_attempts_a_minute_per_address(cloud, browser, clock):
         assert sign_in(browser, f"{number}@example.com", "yanlis").status_code == 400
     asked = len(cloud.calls)
     assert sign_in(browser).status_code == 429
-    assert post(browser, SIGN_UP, {"eposta": "y@example.com", "sifre": PASSWORD, "sifre2": PASSWORD}).status_code == 429
+    assert post(browser, SIGN_UP, {"eposta": "y@example.com", "sifre": PASSWORD, "sifre2": PASSWORD, "dogum": "1990-05-04"}).status_code == 429
     assert len(cloud.calls) == asked  # sınırdaki deneme hesap sunucusuna gitmez
     assert sign_in(browser, address="203.0.113.6").status_code == 303
     clock.now += 60
@@ -677,7 +688,7 @@ def test_outages_and_sign_ups_do_not_count_as_wrong_passwords(cloud, browser, cl
     cloud.failure = None
     for _ in range(12):
         clock.now += 20
-        assert post(browser, SIGN_UP, {"eposta": AYSE, "sifre": PASSWORD, "sifre2": PASSWORD}).status_code == 400
+        assert post(browser, SIGN_UP, {"eposta": AYSE, "sifre": PASSWORD, "sifre2": PASSWORD, "dogum": "1990-05-04"}).status_code == 400
     clock.now += 60
     assert sign_in(browser).status_code == 303
 

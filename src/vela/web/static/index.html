@@ -1382,6 +1382,7 @@
         </ul>
         <ul id="hesap-uyelik-notu" class="soluk-not" hidden>
           <li>Şifre en az 8 karakter olsun.</li>
+          <li>Doğum tarihin üyelik kaydın için istenir; yalnız sen ve programı yöneten kişi görür.</li>
           <li>Şifreni sakla: unutulursa e-postayla yenilenemez.</li>
           <li>E-posta adresin ve eşitlenen verilerin Frankfurt'taki sunucuda durur; hesabını sildiğinde onlar da silinir.</li>
         </ul>
@@ -1389,6 +1390,7 @@
           <input id="hesap-eposta" type="email" autocomplete="off" spellcheck="false" class="anahtar-kutusu" placeholder="E-posta" aria-label="E-posta">
           <input id="hesap-sifre" type="password" autocomplete="off" class="anahtar-kutusu" placeholder="Şifre" aria-label="Hesap şifresi">
           <input id="hesap-sifre-tekrar" type="password" autocomplete="off" class="anahtar-kutusu" placeholder="Şifre (yeniden)" aria-label="Hesap şifresi, yeniden" hidden>
+          <label id="hesap-dogum-alani" class="hesap-dogum" hidden>Doğum tarihi<input id="hesap-dogum" type="date" min="1900-01-01" autocomplete="bday" class="anahtar-kutusu"></label>
           <button type="button" id="hesap-giris" class="dugme birincil">Giriş yap</button>
           <button type="button" id="hesap-kaydol" class="dugme birincil" hidden>Hesap aç</button>
           <button type="button" id="hesap-uye-ol" class="dugme">Üye ol</button>
@@ -1397,6 +1399,13 @@
       <div id="hesap-acik-alani" hidden>
         <p class="soluk-not">Giriş yapılan hesap: <strong id="hesap-kim" translate="no"></strong></p>
         <p id="hesap-onay" class="nd-uyari" hidden><span>Hesabın onay bekliyor. Ayarların, listelerin, çizimlerin, alarmların, göstergelerin ve stratejilerin şimdiden eşitlenir; veri paketi ve haber arşivi onaydan sonra iner. Onay için bu kodu programı sana veren kişiye gönder:</span> <strong id="hesap-kod" translate="no"></strong></p>
+        <p id="hesap-dogum-satiri" class="soluk-not" hidden>Doğum tarihin: <strong id="hesap-dogum-yazili" translate="no"></strong></p>
+        <div id="hesap-dogum-eksik" class="ayar-guncelleme hesap-formu" hidden>
+          <p class="nd-uyari">Doğum tarihin eksik.</p>
+          <p class="soluk-not">Doğum tarihin üyelik kaydın için istenir; yalnız sen ve programı yöneten kişi görür.</p>
+          <label class="hesap-dogum">Doğum tarihi<input id="hesap-dogum-yeni" type="date" min="1900-01-01" autocomplete="bday" class="anahtar-kutusu"></label>
+          <button type="button" id="hesap-dogum-kaydet" class="dugme birincil">Kaydet</button>
+        </div>
         <div id="hesap-soru" hidden>
           <p class="nd-uyari yalniz-masaustu">Hem bu bilgisayarda hem hesabında kayıtlı veri var. Hangisi kalsın? İki seçenekte de önce bu bilgisayardaki verinin yedeği alınır.</p>
           <p class="nd-uyari yalniz-site">Hem sitede hem hesabında kayıtlı veri var. Hangisi kalsın? İki seçenekte de önce sitedeki verinin yedeği alınır; yedeği programı yöneten kişi geri yükleyebilir.</p>
@@ -1807,6 +1816,12 @@
   <span>Başka bilgisayarda değişen ayarların geldi. Görmek için sayfayı yenile.</span>
   <button type="button" id="esitleme-yenile" class="dugme birincil">Yenile</button>
   <button type="button" id="esitleme-kapat" class="dugme">Sonra</button>
+</div>
+
+<div id="dogum-bildirimi" class="esitleme-bildirimi" role="status" hidden>
+  <span>Üyelik kaydında doğum tarihin eksik.</span>
+  <button type="button" id="dogum-bildirimi-yaz" class="dugme birincil">Şimdi yaz</button>
+  <button type="button" id="dogum-bildirimi-sonra" class="dugme">Sonra</button>
 </div>
 
 <div id="gelen-kod-bildirimi" class="esitleme-bildirimi" role="status" hidden>
