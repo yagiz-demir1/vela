@@ -6,6 +6,36 @@ import pandas as pd
 from vela.engine.shorting import carried_weights, price_factors
 
 
+def has_nan(series: pd.Series) -> bool:
+    """Seride boş değer var mı? Düz ondalık seride tablo işlemi yapmadan bakar (G-1292)."""
+    values = series.to_numpy()
+    return bool(np.isnan(values).any() if values.dtype == np.float64 else series.isna().any())
+
+
+def _outside_unit_range(positions: pd.Series) -> bool:
+    """Pozisyonlardan biri -1 ile 1 arasında değil ya da boş mu? Sayı türlerinde tablo işlemi yapmadan bakar."""
+    values = positions.to_numpy()
+    if values.dtype.kind in "fib":  # ondalık, tam sayı, mantıksal; boş değer iki karşılaştırmada da yanlış çıkar
+        return not ((values >= -1) & (values <= 1)).all()
+    return bool(not positions.between(-1, 1).all() or positions.isna().any())
+
+
+def _calendar_days(index: pd.Index) -> np.ndarray:
+    """G-057: gün i ile önceki işlem günü arasındaki takvim günü (ödünç maliyeti için)."""
+    return np.diff(index.to_numpy().astype("datetime64[D]")).astype(float)
+
+
+def result_table(equity_values: np.ndarray, index: pd.Index) -> pd.DataFrame:
+    """Sermaye eğrisinden sonuç tablosu: `returns` (günlük değişim; ilk gün ve tanımsız değişim 0) ve `equity`.
+
+    `pd.Series(...).pct_change().fillna(0.0)` ile bit bit aynı sonucu tablo işlemi yapmadan verir (G-1292)."""
+    returns = np.zeros(len(equity_values))
+    with np.errstate(all="ignore"):  # tablo işlemindeki gibi: sıfıra bölme uyarı vermez
+        returns[1:] = equity_values[1:] / equity_values[:-1] - 1.0
+    returns[np.isnan(returns)] = 0.0
+    return pd.DataFrame({"returns": returns, "equity": equity_values}, index=index)
+
+
 def run_backtest(
     close: pd.Series,
     positions: pd.Series,
@@ -56,14 +86,16 @@ def run_backtest(
         # Nakit getirisi konumla (sırayla) kullanılır; tarihleri farklı bir seri sessizce kaymasın.
         if not cash_returns.index.equals(close.index):
             raise ValueError("cash_returns ile close aynı tarihlere sahip olmalıdır.")
-        if cash_returns.isna().any():
+        if has_nan(cash_returns):
             raise ValueError("cash_returns NaN içermemelidir.")
 
-    if not positions.between(-1, 1).all() or positions.isna().any():
+    if _outside_unit_range(positions):
         raise ValueError("Pozisyonlar -1 ile 1 arasında olmalı ve NaN içermemelidir.")
 
-    # G-057: gün i ile önceki işlem günü arasındaki takvim günü (ödünç maliyeti için).
-    calendar_days = np.diff(close.index.to_numpy().astype("datetime64[D]")).astype(float)
+    # Takvim günleri ödünç maliyeti yokken gerekmez (G-1292). Gün dizini olmayan girdide eskisi gibi baştan
+    # hesaplanır: güne çevrilemeyen dizin yine hata verir.
+    unused = not borrow_bps > 0 and type(close.index) is pd.DatetimeIndex and close.index.tz is None
+    calendar_days = None if unused else _calendar_days(close.index)
     borrow_rate = borrow_bps / 10000.0 / 365.0
 
     if execution == "close":
@@ -105,9 +137,9 @@ def run_backtest(
             raise ValueError("execution='next_open' için open_prices verilmelidir.")
         if not open_prices.index.equals(close.index):
             raise ValueError("open_prices ile close aynı tarihlere sahip olmalıdır.")
-        if open_prices.isna().any():
+        if has_nan(open_prices):
             raise ValueError("open_prices NaN içermemelidir.")
-        if (open_prices <= 0).any():
+        if (open_prices.to_numpy() <= 0).any() if open_prices.dtype == np.float64 else (open_prices <= 0).any():
             raise ValueError("open_prices değerleri pozitif olmalıdır.")
 
         n = len(close)
@@ -152,13 +184,7 @@ def run_backtest(
     else:
         raise ValueError(f"Bilinmeyen execution yöntemi: {execution}")
 
-    equity = pd.Series(equity_values, index=close.index)
-    strategy_returns = equity.pct_change().fillna(0.0)
-
-    return pd.DataFrame({
-        "returns": strategy_returns,
-        "equity": equity
-    }, index=close.index)
+    return result_table(equity_values, close.index)
 
 
 def run_buy_and_hold(close: pd.Series, **options) -> pd.DataFrame:

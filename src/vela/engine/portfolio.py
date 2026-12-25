@@ -5,6 +5,7 @@ from typing import Collection
 import numpy as np
 import pandas as pd
 
+from vela.engine.backtest import has_nan, result_table
 from vela.engine.mixed_cash import MixedCash, earned
 from vela.engine.shorting import carried_weights, price_factors
 
@@ -47,6 +48,45 @@ def cost_rates(cost_bps: "float | dict", closes: pd.DataFrame):
     return np.array([float(cost_bps[name]) for name in closes.columns]) / 10000.0
 
 
+TOTAL_LIMIT = 1.0 + 1e-12  # satırın toplam mutlak ağırlığının üst sınırı (kayan nokta payıyla)
+
+
+def _check_weights(closes: pd.DataFrame, weights: pd.DataFrame) -> None:
+    """Ağırlık kuralları, sırasıyla: boş değer yok; satırın toplam mutlak ağırlığı en çok 1; her ağırlık -1 ile 1
+    arasında; fiyatı olmayan (NaN) varlıkta ağırlık yok. Bozulan ilk kural ValueError verir.
+
+    Düz ondalık tablolarda sayı dizileriyle bakılır (G-1292: tablo işlemleri hesabın kendisinden uzun sürüyordu);
+    başka türde tablolar (nesne, float32, boş değerli türler) eski tablo yolundan gider."""
+    prices, held = closes.to_numpy(), weights.to_numpy()
+    if prices.dtype != np.float64 or held.dtype != np.float64:
+        if weights.isna().any().any():
+            raise ValueError("Ağırlıklar NaN içeremez.")
+        if (weights.abs().sum(axis=1) > TOTAL_LIMIT).any():
+            raise ValueError("Toplam mutlak ağırlık 1'den büyük olamaz.")
+        if not ((weights >= -1.0) & (weights <= 1.0)).all().all():
+            raise ValueError("Ağırlıklar -1 ile 1 arasında olmalıdır.")
+        if ((weights != 0) & closes.isna()).any().any():
+            raise ValueError("Fiyatı olmayan (NaN) varlığa ağırlık verilemez.")
+        return
+    if np.isnan(held).any():
+        raise ValueError("Ağırlıklar NaN içeremez.")
+    totals = np.abs(held).sum(axis=1)
+    # Toplama sırası toplamın son bitlerini değiştirebilir: sınıra o kadar yakın satır varsa karar eski tablo
+    # toplamıyla verilir, böylece kabul edilen ve reddedilen tablolar eskisiyle aynı kalır.
+    doubt = 4 * held.shape[1] * np.finfo(float).eps
+    if (np.abs(totals - TOTAL_LIMIT) <= doubt).any():
+        over = (weights.abs().sum(axis=1) > TOTAL_LIMIT).any()
+    else:
+        over = (totals > TOTAL_LIMIT).any()
+    if over:
+        raise ValueError("Toplam mutlak ağırlık 1'den büyük olamaz.")
+    if held.size and (held.min() < -1.0 or held.max() > 1.0):
+        raise ValueError("Ağırlıklar -1 ile 1 arasında olmalıdır.")
+    missing = np.isnan(prices)
+    if missing.any() and (missing & (held != 0)).any():
+        raise ValueError("Fiyatı olmayan (NaN) varlığa ağırlık verilemez.")
+
+
 def run_portfolio(
     closes: pd.DataFrame, weights: pd.DataFrame, cost_bps: "float | dict[str, float]" = 0.0,
     cash_returns: "pd.Series | MixedCash | None" = None, short_interest: Collection[str] = ()
@@ -67,26 +107,13 @@ def run_portfolio(
     if not closes.index.equals(weights.index) or not closes.columns.equals(weights.columns):
         raise ValueError("closes ve weights indeks ve sütunları aynı olmalıdır.")
 
-    if weights.isna().any().any():
-        raise ValueError("Ağırlıklar NaN içeremez.")
-
-    # Toplam mutlak ağırlık kontrolü (floating point toleransı ile)
-    if (weights.abs().sum(axis=1) > 1.0 + 1e-12).any():
-        raise ValueError("Toplam mutlak ağırlık 1'den büyük olamaz.")
-
-    # Tekil ağırlık sınırları
-    if not ((weights >= -1.0) & (weights <= 1.0)).all().all():
-        raise ValueError("Ağırlıklar -1 ile 1 arasında olmalıdır.")
-
-    # Fiyatı olmayan (NaN) varlığa ağırlık verilmiş mi?
-    if ((weights != 0) & closes.isna()).any().any():
-        raise ValueError("Fiyatı olmayan (NaN) varlığa ağırlık verilemez.")
+    _check_weights(closes, weights)
 
     cash_returns = earned(cash_returns, weights, short_interest)
     if cash_returns is not None:
         if not cash_returns.index.equals(closes.index):
             raise ValueError("cash_returns ile closes aynı tarihlere sahip olmalıdır.")
-        if cash_returns.isna().any():
+        if has_nan(cash_returns):
             raise ValueError("cash_returns NaN içermemelidir.")
 
     n = len(closes)
@@ -135,11 +162,7 @@ def run_portfolio(
             factors[1::2][port_returns <= -1.0] = 0.0
         factors[2::2] = np.maximum(1.0 - costs[1:], 0.0) if fixed_short else 1.0 - costs[1:]
 
-    equity_values = np.cumprod(factors)[0::2]
-    equity = pd.Series(equity_values, index=closes.index)
-    returns = equity.pct_change().fillna(0.0)
-
-    return pd.DataFrame({"returns": returns, "equity": equity}, index=closes.index)
+    return result_table(np.cumprod(factors)[0::2], closes.index)
 
 
 def equal_weight(closes: pd.DataFrame) -> pd.DataFrame:
