@@ -168,6 +168,7 @@ def test_member_without_a_birthday_is_asked_at_the_next_start(app, cloud):
     app.page.click("#hesap-dogum-kaydet")
     wait_status(app, "Doğum tarihin kaydedildi.")
     app.page.wait_for_selector("#hesap-dogum-eksik", state="hidden")
+    assert app.page.input_value("#hesap-dogum-yeni") == ""  # sonraki hesabın formunda kalmasın
     assert "1985" in app.page.inner_text("#hesap-dogum-yazili") and cloud.birthdays["u-ayse"] == "1985-01-02"
     with app.page.expect_response("**/api/hesap/uyelik"):
         app.page.reload()

@@ -30,7 +30,10 @@ function showBirthday(member) {
   if (member?.dogum) {
     $('hesap-dogum-yazili').textContent = new Intl.DateTimeFormat(locale(), { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(member.dogum));
   }
-  if (!missing) $('dogum-bildirimi').hidden = true;
+  if (!missing) {
+    $('dogum-bildirimi').hidden = true;
+    $('hesap-dogum-yeni').value = ''; // sonraki hesabın formunda bu kişinin tarihi durmasın
+  }
 }
 
 function show(state) {
