@@ -3,7 +3,7 @@
 `run_backtest` ve `run_portfolio`'nun hesabı zaten sayı dizileriyleydi; sürenin çoğu girdi kontrollerinde (boş değer,
 sınır, toplam ağırlık: her biri ayrı tablo işlemi) ve sonuç tablosunun kurulmasında (seri + günlük değişim + boş
 doldurma) geçiyordu. Ölçüm (25.12.2026, 6.500 gün): atölyede bir adayın değerlendirmesi (bu parça ve G-1291 birlikte) tek
-sembolde 106 → 33 ms, 5 sembolde 151 → 51 ms, 90 sembolde 568 → 433 ms; toplu test (30 sembol) 1,95 → 1,80 sn.
+sembolde 106 → 33 ms, 5 sembolde 151 → 51 ms, 90 sembolde 568 → 433 ms; toplu test (BIST30 listesi) 1,95 → 1,80 sn.
 
 Düz ondalık girdide kontroller ve günlük değişim sayı dizisiyle yapılır; başka türde girdi (nesne, boş değerli tür,
 float32 …) eski tablo yolundan gider. Toplam ağırlık sınırına (1 + 1e-12) toplama sırasının sonucu değiştirebileceği
