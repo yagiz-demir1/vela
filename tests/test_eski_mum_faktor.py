@@ -381,6 +381,45 @@ def test_turkish_month_names_are_read(text, expected):
     assert news._utc(text) == expected
 
 
+TCMB_ENTRY = """<entry><title type="text"><![CDATA[{title}]]></title>
+<link rel="alternate" type="text/html" href="http://www.tcmb.gov.tr/{key}"></link>
+<published>{published}</published><updated>{updated}</updated><summary type="html"> </summary></entry>"""
+
+
+def tcmb_items(*times, source="tcmb_basin"):
+    """Gerçek akışın biçimi (25.12.2026'da okundu): Türkçe ay, saat dilimi yok, bazen saat 00:00:00."""
+    entries = "".join(TCMB_ENTRY.format(title=f"Duyuru {i}", key=f"duy{i}", published=p, updated=u) for i, (p, u) in enumerate(times))
+    feed = f'<?xml version="1.0" encoding="utf-8"?><feed xmlns="http://www.w3.org/2005/Atom"><title></title>{entries}</feed>'
+    return news.SOURCES[source].read(lambda url: feed.encode("utf-8"))
+
+
+@pytest.mark.parametrize("source", ["tcmb_basin", "tcmb_ppk"])
+def test_central_bank_time_without_zone_is_turkish_time(source):
+    items = tcmb_items(("11 Ara 2025 14:00:00", "11 Ara 2025 14:00:01"), ("6 Mar 2025 14:00:00", "6 Mar 2025 14:00:01"),
+                       ("20 Ağu 2024 14:00:00", "20 Ağu 2024 14:00:00"), ("22 Şub 2024 14:00:00", "22 Şub 2024 14:00:00"), source=source)
+    assert [item["published_utc"] for item in items] == [
+        "2025-12-11T11:00:00Z", "2025-03-06T11:00:00Z", "2024-08-20T11:00:00Z", "2024-02-22T11:00:00Z"]
+
+
+def test_midnight_placeholder_never_makes_the_news_known_earlier():
+    items = tcmb_items(("26 Kas 2026 00:00:00", "26 Kas 2026 22:11:46"), ("26 Kas 2026 18:27:14", "26 Kas 2026 22:09:40"),
+                       ("1 Eki 2026 00:00:00", "5 Eki 2026 09:00:00"))
+    assert [item["published_utc"] for item in items] == ["2026-11-26T19:11:46Z", "2026-11-26T15:27:14Z", ""]
+
+
+def test_time_without_zone_stays_empty_for_other_sources():
+    feed = '<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>A</title><link href="https://x/1"/><published>11 Dec 2025 14:00:00</published></entry></feed>'
+    assert news.parse_feed(feed)[0]["published_utc"] == ""
+
+
+def test_old_central_bank_row_saved_three_hours_late_is_corrected():
+    item = {"source": "tcmb_ppk", "title": "PPK", "url": "https://x/1", "published_utc": "2025-03-06T14:00:00Z"}
+    old = news.merge([], [item], now="2026-12-08T17:25:32Z")
+    fixed = news.merge(old, [{**item, "published_utc": "2025-03-06T11:00:00Z"}], now="2026-12-26T00:00:00Z")
+    assert [row["published_utc"] for row in fixed] == ["2025-03-06T11:00:00Z"]
+    assert news.merge(fixed, [{**item, "published_utc": "2025-03-06T06:00:00Z"}], now="2026-12-27T00:00:00Z") == fixed
+
+
 def test_empty_central_bank_time_is_filled_once():
     item = {"source": "tcmb_ppk", "title": "PPK", "url": "https://x/1", "published_utc": ""}
     old = news.merge([], [item], now="2026-12-08T15:25:00Z")

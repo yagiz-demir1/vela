@@ -7521,6 +7521,14 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 
 **Kapsam dışı:** Canlı (gün içi) uyarı, aracı kuruma emir, Risk penceresindeki emirleri stratejiyle kaydetmek.
 
+## [x] G-1535: TCMB haberlerinin yayın saati (G-1244'ün işe yaramayan parçası)
+
+**Hedef:** TCMB'nin iki akışındaki her haber gerçek yayın saatini (UTC) alır; kayıtlı boş ve 3 saat geç yazılmış satırlar kendiliğinden düzelir.
+
+**Bitme şartı (test):** `tests/test_eski_mum_faktor.py`: gerçek akışın biçimi (`11 Ara 2025 14:00:00`, dilimsiz) Türkiye saati sayılır; saati girilmemiş (`00:00:00`) haber gerçekte çıktığından erken bilinmez; başka kaynağın dilimsiz zamanı boş kalır.
+
+**Kapsam dışı:** Haber olay kaydının eski satırları.
+
 ## [x] G-1290: Liste testlerinde tavan/taban kilidi, sembol kırılımı ve okunmayan bölümler hızlansın (7. hız turu, 10. parça)
 
 **Hedef:** Toplu strateji testi (`/api/strategy/batch`), atölyenin liste değerlendirmesi ve tek sembol testi aynı sonucu daha kısa sürede versin. Ölçüm (25.12, gerçek eski kod ile yeni kod ayrı süreçlerde, cevaplar bit bit aynı): atölyenin liste değerlendirmesi 90 sembolde 898 → 540 ms (üyelikle), 801 → 450 ms (faizle), 300 sembolde 2,98 → 1,85 sn; toplu test (BIST30, 90 hisse) 2,27 → 2,04 sn, zarar kes kuralıyla 2,87 → 2,43 sn, azami düşüş sınırıyla 2,69 → 2,41 sn. Dört değişiklik: (1) tavan/taban kilitli günleri aynı fiyatlar için bir kez hesaplanır (toplu testte sembol başına dört kez, tek testte iki-üç kez hesaplanıyordu); (2) sembol kırılımı ve üyelikli al-tut getirisi sayı dizileriyle hesaplanır (sembol başına on iki tablo işlemi yerine bir); (3) `evaluate_candidate(skip=…)`: çağıranın okumadığı bölümler hesaplanmaz (toplu test pencereleri, iki kat maliyeti ve fazla getiri ölçülerini; risk kuralsız karşılaştırma ölçüler dışındaki her şeyi; atölyenin öteki nakit varsayımıyla karşılaştırması ayrıntıları, eğrileri ve en iyi işlemleri okumaz); (4) toplu test azami düşüş sınırı aşıldığında portföyü iki kez değerlendirmez (ilk sonuç atılıyordu).
