@@ -42,8 +42,10 @@
       if (gate) headers.set('X-Site-Kutu', gate);
       const response = await send(input, { ...init, headers });
       const order = response.headers.get('X-Site-Kapi');
-      if (order === 'giris' && !leaving) location.replace('/kapi/giris');
-      if (order === 'yenile') location.reload();
+      if (order && !leaving) { // birkaç istek birden geri çevrilir: ikinci yönlenme ilkini yarıda keserdi
+        leaving = true;
+        if (order === 'giris') location.replace('/kapi/giris'); else location.reload();
+      }
       return response;
     };
   }
