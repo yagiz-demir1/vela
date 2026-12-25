@@ -1,5 +1,17 @@
 {
   "exact": {
+    "Yapay zeka bağlantısı": "AI connection",
+    "Açarsan bu bilgisayardaki yapay zeka programın (Claude Code, Gemini CLI, Codex, Cursor ya da MCP destekleyen başka biri) Velmast'ı ekrana tıklamadan kullanır: strateji testi, arama ve tarama yapar, sonuç geçmişini okur, favorilere ekler. Yaptığı testler Sonuç geçmişi'nde görünür ve deneme sayısına girer. Silemez, üstüne yazamaz ve final dönemini açamaz. Sonuçları okuyan yapay zekanın sağlayıcısı da görür.": "When this is on, your AI program on this computer (Claude Code, Gemini CLI, Codex, Cursor or any other that supports MCP) can use Velmast without clicking: it runs strategy tests, searches and scans, reads the result history and adds to favorites. Its tests appear in Result history and count as trials. It cannot delete, overwrite or open the final period. The provider of that AI also sees the results it reads.",
+    "Yapay zeka programın": "Your AI program",
+    "1. Metni kopyala. 2. Bir terminale (PowerShell) yapıştır ve Enter'a bas. 3. Yapay zeka programında yeni bir oturum aç. Velmast açıkken çalışır.": "1. Copy the text. 2. Paste it into a terminal (PowerShell) and press Enter. 3. Start a new session in your AI program. It works while Velmast is open.",
+    "1. Metni kopyala. 2. Aşağıdaki adresi yapay zeka programının MCP ayarlarına ekle. 3. Programı yeniden başlat. Velmast açıkken çalışır.": "1. Copy the text. 2. Add the address below to the MCP settings of your AI program. 3. Restart that program. It works while Velmast is open.",
+    "Bu metinde bilgisayarına özel bir anahtar var; kimseyle paylaşma. Bağlantıyı kapatınca anahtar silinir. Yeniden açarsan yapay zeka programındaki eski kaydı silip yenisini ekle.": "This text contains a key for your computer only; do not share it. Turning the connection off deletes the key. If you turn it on again, remove the old entry in your AI program and add the new one.",
+    "Metin panoya kopyalandı.": "Text copied to the clipboard.",
+    "Kopyala": "Copy",
+    "Bağlantıyı aç": "Turn connection on",
+    "Bağlantıyı kapat": "Turn connection off",
+    "Bağlantı açık.": "Connection is on.",
+    "Bağlantı kapalı.": "Connection is off.",
     "Siteden çık": "Sign out of the site",
     "Bu adrese yalnız siteden ulaşılır.": "This address can only be reached through the site.",
     "Geçersiz adres.": "Invalid address.",
@@ -4354,6 +4366,8 @@
     }
   },
   "patterns": {
+    "1. Metni kopyala. 2. {} dosyasına ekle (dosya yoksa oluştur). 3. Programı yeniden başlat. Velmast açıkken çalışır.": "1. Copy the text. 2. Add it to the file {1} (create the file if it does not exist). 3. Restart that program. It works while Velmast is open.",
+    "Son kullanım: {} ({})": "Last used: {1} ({2})",
     "İzin verilmeyen içe aktarma: {}": "Import not allowed: {1}",
     "{} bir sözlük olmalıdır.": "{1} must be a dictionary.",
     "Geçersiz parametre adı: {}": "Invalid parameter name: {1}",

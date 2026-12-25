@@ -168,6 +168,7 @@
   // değeri alır; yoksa sonraki kayıt eski değerin üstüne yazılıp geleni ezerdi.
   window.velaAyarlariTazele = async (keys) => {
     const values = (await (await fetch(URL)).json()).ayarlar;
+    if (!Object.keys(values).length) return; // dosya yok ya da okunamadı: tarayıcıdaki değerler silinmesin
     const waitingNow = unsent() ?? [];
     for (const key of keys) {
       if (!key.startsWith(PREFIX) || waitingNow.includes(key)) continue;

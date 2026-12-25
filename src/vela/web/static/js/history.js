@@ -13,7 +13,7 @@ import { openResearchCandidate } from './research.js';
 import { WORST_BEST_LABEL, profitFactorText, worstBestText } from './trade-measures.js';
 import { historyDetail } from './history-detail.js';
 import { nextSort, recordKey, sortHistory } from './history-lists.js';
-import { activeList, forgetRecord, renderFavoriteBar, setupFavorites, showEverything, starButton } from './history-favorites.js';
+import { activeList, forgetRecord, refreshLists, renderFavoriteBar, setupFavorites, showEverything, starButton } from './history-favorites.js';
 
 const KINDS = { tek: 'Tek sembol', toplu: 'Toplu test', tarama: 'Tarama (en iyi)', capraz: 'Çapraz test', atolye: 'Atölye', parametre: 'Parametre arama (en iyi)' };
 /** G-1190: atölye denemesi araştırma tablolarından okunur; karşılaştırmaya ve silmeye girmez. */
@@ -102,7 +102,7 @@ function ownActions(item) {
       try {
         await deleteHistoryItem(item.id);
         page.selected.delete(item.id);
-        forgetRecord(item);
+        await forgetRecord(item);
       } catch (error) {
         setStatus(error.message, 'hata');
       }
@@ -245,7 +245,7 @@ function valueCells(item) {
 
 async function load() {
   try {
-    page.rows = await fetchHistory();
+    [page.rows] = await Promise.all([fetchHistory(), refreshLists()]);
   } catch (error) {
     setStatus(`Geçmiş okunamadı: ${error.message}`, 'hata');
     return;

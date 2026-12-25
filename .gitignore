@@ -24,6 +24,7 @@ __pycache__/
 /veri/silinenler.json
 /veri/*.bozuk-*.json
 /veri/oturum.json
+/veri/yapay_zeka_baglantisi.json
 /veri/esitleme.json
 /veri/esitleme.yedek.json
 /veri/esitleme_cakisma.jsonl

@@ -48,6 +48,7 @@ def temporary_paths(root: Path) -> dict[str, str]:
         "VELA_ARAYUZ_AYAR_DOSYASI": str(root / "arayuz_ayarlari.json"),  # G-276: vela.* arayüz ayarları
         "VELA_SILINENLER_DOSYASI": str(root / "silinenler.json"),  # G-940: kullanıcının sildiği kayıtlar
         "VELA_OTURUM_DOSYASI": str(root / "oturum.json"),  # G-942: hesap oturumu
+        "VELA_YAPAY_ZEKA_DOSYASI": str(root / "yapay_zeka_baglantisi.json"),  # G-1550: yapay zekâ bağlantısının anahtarı
         "VELA_ESITLEME_DOSYASI": str(root / "esitleme.json"),  # G-940: son eşitlenen kayıtların özeti
     }
 

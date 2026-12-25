@@ -1526,6 +1526,25 @@
         <button type="button" id="ayarlar-gemini-sil" class="dugme" hidden>Anahtarı sil</button>
         <span id="ayarlar-gemini-durum" class="soluk-not" role="status"></span>
       </div>
+      <!-- G-1550: kullanıcının kendi yapay zeka yardımcısının bağlandığı kapı (MCP); varsayılan kapalı, sitede yok. -->
+      <div class="yalniz-masaustu">
+        <h3 class="kucuk-baslik">Yapay zeka bağlantısı</h3>
+        <p class="soluk-not">Açarsan bu bilgisayardaki yapay zeka programın (Claude Code, Gemini CLI, Codex, Cursor ya da MCP destekleyen başka biri) Velmast'ı ekrana tıklamadan kullanır: strateji testi, arama ve tarama yapar, sonuç geçmişini okur, favorilere ekler. Yaptığı testler Sonuç geçmişi'nde görünür ve deneme sayısına girer. Silemez, üstüne yazamaz ve final dönemini açamaz. Sonuçları okuyan yapay zekanın sağlayıcısı da görür.</p>
+        <div class="ayar-dugmeler">
+          <button type="button" id="ayarlar-baglanti-ac" class="dugme" hidden>Bağlantıyı aç</button>
+          <button type="button" id="ayarlar-baglanti-kapat" class="dugme" hidden>Bağlantıyı kapat</button>
+          <span id="ayarlar-baglanti-durum" class="soluk-not" role="status"></span>
+        </div>
+        <div id="ayarlar-baglanti-kurulum" hidden>
+          <div class="ayar-dugmeler"><select id="ayarlar-baglanti-program" aria-label="Yapay zeka programın" translate="no"></select></div>
+          <p id="ayarlar-baglanti-adim" class="soluk-not"></p>
+          <pre id="ayarlar-baglanti-metin" class="hata-kaydi" tabindex="0" translate="no"></pre>
+          <div class="ayar-dugmeler"><button type="button" id="ayarlar-baglanti-kopyala" class="dugme">Kopyala</button></div>
+          <p class="soluk-not">Bu metinde bilgisayarına özel bir anahtar var; kimseyle paylaşma. Bağlantıyı kapatınca anahtar silinir. Yeniden açarsan yapay zeka programındaki eski kaydı silip yenisini ekle.</p>
+          <pre id="ayarlar-baglanti-kaldir" class="hata-kaydi" translate="no" hidden></pre>
+          <p id="ayarlar-baglanti-son" class="soluk-not"></p>
+        </div>
+      </div>
     </section>
     <section class="ayar-icerik" data-bolum="hatalar" data-baslik="Hata kaydı" hidden>
       <p id="ayarlar-hata-durum" class="soluk-not" role="status"></p>
