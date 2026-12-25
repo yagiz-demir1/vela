@@ -292,8 +292,9 @@ def evaluate_candidate(
     aynı kalır.
     `shared` (G-1294): aynı aday birden çok kez ölçülürken (ör. iki nakit varsayımıyla) çağrılar arasında verilen
     sözlük. Nakde bağlı olmayan hazırlık (hizalanmış fiyatlar, ağırlıklar, al-tut ağırlıkları, işlem sayısı ve
-    getirileri) ilk çağrıda oraya yazılır, sonrakiler yeniden hesaplamaz. `frames`, `positions`, `cost_bps`, `steps` ve
-    `member` her çağrıda aynı nesneler olmalıdır; değilse ValueError.
+    getirileri; portföy hesabının ve işlem kazançlarının ortak kısmı, G-1295 ve G-1296) ilk çağrıda oraya yazılır,
+    sonrakiler yeniden hesaplamaz. `frames`, `positions`, `cost_bps`, `steps` ve `member` her çağrıda aynı nesneler
+    olmalıdır; değilse ValueError.
     """
     if unknown := sorted(set(skip) - set(SKIPPABLE)):
         raise ValueError(f"Atlanamayan bölüm: {', '.join(map(repr, unknown))} (atlanabilenler: {', '.join(SKIPPABLE)}).")
@@ -312,6 +313,11 @@ def evaluate_candidate(
     # (asıl ölçüm, iki kat maliyet, öteki nakit varsayımı); `shared` verilmemişse bu ölçümün kendi çağrıları arasında.
     kept = {} if shared is None else shared
     strategy_tables, benchmark_tables = kept.setdefault("strategy_portfolio", {}), kept.setdefault("benchmark_portfolio", {})
+    # G-1296: işlem kazançlarının nakde bağlı olmayan kısmı, kâr faktörü ile "en iyi işlemler olmadan" arasında bir kez.
+    trade_tables = kept.setdefault("trade_gains", {})
+
+    def trade_cost():  # iki hesap aynı maliyet nesnesini alır (`shared` kimlikle karşılaştırır)
+        return once(kept, "trade_cost", lambda: cost_rates(cost_bps, traded))
 
     def strategy_run(cost, held: pd.DataFrame = weights, multiple: float = 1.0) -> pd.DataFrame:
         if book is not None:  # maliyet hesapların içindedir
@@ -332,7 +338,7 @@ def evaluate_candidate(
     metrics["sortino"] = finite_or_none(sortino(strategy["equity"], sr_base))  # G-1420
     bench["sortino"] = finite_or_none(sortino(benchmark["equity"], sr_base))
     metrics["profit_factor"] = profit_factor(
-        once(shared, "trade_returns", lambda: net_trade_returns(traded, weights, cost_rates(cost_bps, traded)))
+        once(shared, "trade_returns", lambda: net_trade_returns(traded, weights, trade_cost(), shared=trade_tables))
         if book is None else book.trade_returns())
 
     def stats_part() -> dict:
@@ -391,8 +397,7 @@ def evaluate_candidate(
     def without_best_part() -> dict:
         return book.without_best(counted) if book is not None else best_trades_report(traded, weights, lambda held: {
             key: finite_or_none(value) for key, value in equity_metrics(strategy_run(cost_bps, held)["equity"]).items()},
-            cost_rate=cost_rates(cost_bps, traded), cash=idle_cash,
-            short_interest=short_interest)
+            cost_rate=trade_cost(), cash=idle_cash, short_interest=short_interest, shared=trade_tables)
 
     # Bölümler eski sırasıyla hesaplanır; `skip`teki bölüm hesaplanmaz (G-1290).
     parts = {name: part() for name, part in (("stats", stats_part), ("windows", windows_part), ("cost", cost_part),
