@@ -1,0 +1,13 @@
+# Kutu açma görevi (G-1327); `kutu-ac.timer` başlatır. Kurulum: KURULUM.md. Günlük: journalctl -u kutu-ac
+[Unit]
+Description=Sitenin bekleyen kutularini acar
+Requires=docker.service
+After=docker.service kisi-diskleri.service
+
+[Service]
+Type=oneshot
+# Site adresi başkaysa: ADRES=https://... (kapıyla aynı)
+EnvironmentFile=-/etc/adiutorius.env
+ExecStart=/usr/bin/python3 -I /opt/adiutorius/site/kutu_ac.py
+NoNewPrivileges=true
+# PrivateTmp gibi ayrı dosya sistemi görünümü açan ayar konmaz: burada bağlanan disk Docker'a görünmezdi.

@@ -1,0 +1,37 @@
+# Örnek: Cloudflare tüneli (G-1353). Sunucuda bir tanedir; kur.sh başlatır:
+#
+#   docker compose -p tunel -f tunel-compose.ornek.yml up -d
+#
+# Yalnız dışarıya bağlanır, port açılmaz. Cloudflare panelinde adres (app.velmast.com) http://kapi:8080'e yönlendirilir.
+# Anahtar dosyadan okunur: ortam değişkeninde olsaydı `docker inspect` gösterirdi.
+services:
+  tunel:
+    image: cloudflare/cloudflared:2026.12.2
+    container_name: tunel
+    command: ["tunnel", "--no-autoupdate", "--metrics", "127.0.0.1:2000", "run", "--token-file", "/run/secrets/tunel_anahtari"]
+    restart: unless-stopped
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    cpus: 1
+    pids_limit: 128
+    healthcheck:
+      test: ["CMD", "cloudflared", "tunnel", "--metrics", "127.0.0.1:2000", "ready"]
+      interval: 60s
+      timeout: 10s
+      start_period: 30s
+      start_interval: 3s
+    volumes:
+      - /srv/adiutorius/gizli/tunel_anahtari:/run/secrets/tunel_anahtari:ro
+    networks:
+      kapi:
+        ipv4_address: 172.30.0.2 # kapı yalnız bu adresten gelen isteği kabul eder (VELA_KAPI_TUNEL)
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: "3"}
+
+networks:
+  kapi:
+    external: true

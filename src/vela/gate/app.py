@@ -29,6 +29,7 @@ from starlette.responses import HTMLResponse, JSONResponse, PlainTextResponse, R
 from vela import site_mode
 from vela.gate import pages, session
 from vela.gate.access import AttemptLimit, Permissions, network_of
+from vela.gate.link import LINK, Links, close
 from vela.sync.account import Account, AccountError, WrongPassword, site_allowed
 from vela.web.late_answer import PENDING, READY
 
@@ -49,6 +50,7 @@ FORM_LIMIT = 8 * 1024
 PER_PERSON = 24  # bir kişinin aynı anda kutusuna giden isteği; fazlası sırada bekler, başkasını bekletmez
 LOGINS_AT_ONCE = 4
 WAIT = httpx.Timeout(150, connect=5, pool=None)  # Cloudflare cevabı en çok 125 sn bekler; ondan sonrası boşuna
+LINK_WAIT = httpx.Timeout(20, connect=5)
 IDLE = 2  # kutu boş bağlantıyı 5 sn sonra kapatır: kapanmakta olan bağlantı yeniden kullanılmasın
 TOO_MANY = "Çok fazla deneme yapıldı. Birkaç dakika sonra yeniden dene."
 
@@ -80,12 +82,15 @@ class _Body:
 
 
 class Gate:
-    def __init__(self, site: site_mode.Address, key: bytes, folder: Path, *, tunnel: Network, box_url: str = BOX_URL,
+    def __init__(self, site: site_mode.Address, key: bytes, folder: Path, *, full: Path, tunnel: Network,
+                 box_url: str = BOX_URL,
                  transport: httpx.AsyncBaseTransport | None = None, clock: Callable[[], float] = time.time):
         self.site, self.tunnel, self.box_url, self.clock = site, tunnel, box_url, clock
         self.sessions = session.Sessions(key, folder / "cikis")
         self.requests = folder / "istek"
         self.requests.mkdir(parents=True, exist_ok=True)
+        self.full = full  # yer kalmadığı için kutusu açılamayanlar; kutuyu açan görev yazar, kapı yalnız okur
+        self.links = Links(self._link_box)
         self.permissions = Permissions(site_allowed, clock)
         self.by_address = AttemptLimit(5, 60, clock)
         # Yalnız yanlış şifre sayılır. E-postayı bilen biri kişiyi dışarıda bırakamasın diye dar sınır e-posta ve adres
@@ -124,6 +129,7 @@ class Gate:
     async def _lifespan(self, receive, send) -> None:
         while (await receive())["type"] != "lifespan.shutdown":
             await send({"type": "lifespan.startup.complete"})
+        await self.links.close_all()
         await self.boxes.aclose()
         await send({"type": "lifespan.shutdown.complete"})
 
@@ -150,6 +156,8 @@ class Gate:
                 return self._to_login(scope)
         except AccountError as error:
             return self._not_now(scope, texts, str(error))
+        if path.rstrip("/") == LINK:  # yalnız kapının kendisi çağırır
+            return JSONResponse({"detail": "Sayfa bulunamadı."}, 404)
         mark = headers.get(MARK.lower().encode(), b"").decode("latin-1")
         if mark != self.sessions.box_mark(current.user) and (mark or method not in READ_ONLY):
             return JSONResponse({"detail": "Bu sekme başka bir hesapla açılmış; sayfa yenileniyor."}, 409, {ORDER: "yenile"})
@@ -191,9 +199,11 @@ class Gate:
         if self.by_address.full(address) or self.wrong_here.full(f"{who} {address}") or self.wrong_anywhere.full(who):
             return _html(page(texts, TOO_MANY, email), 429)
         self.by_address.add(address)
+        account = Account(on_disk=False)
+        allowed = False
         try:
             async with self._logins:
-                user = await asyncio.to_thread(_ask_account, page is pages.sign_up, email, password)
+                user = await asyncio.to_thread(_ask_account, account, page is pages.sign_up, email, password)
             allowed = await self.permissions.ask_now(user)
         except WrongPassword as error:
             self.wrong_here.add(f"{who} {address}")
@@ -201,8 +211,12 @@ class Gate:
             return _html(page(texts, str(error), email), 400)
         except AccountError as error:
             return _html(page(texts, str(error), email), 400)
+        finally:
+            if not allowed:
+                await close(account)
         if not allowed:
             return _html(pages.waiting(texts, user[:8].upper()))
+        self.links.add(user, account)
         return RedirectResponse("/", 303, {"Set-Cookie": session.set_cookie(self.sessions.start(user, self.clock()))})
 
     def _to_login(self, scope) -> Response:
@@ -232,6 +246,7 @@ class Gate:
 
     async def _forward(self, scope, body: _Body, send, texts, user: str) -> Response | None:
         async with self._slots[user]:
+            await self.links.deliver(user)
             return await self._ask_box(scope, body, send, texts, user)
 
     async def _ask_box(self, scope, body: _Body, send, texts, user: str) -> Response | None:
@@ -252,9 +267,10 @@ class Gate:
             answer = await self.boxes.send(request, stream=True)
         except (httpx.ConnectError, httpx.ConnectTimeout):
             self._ask_for_box(user)
+            full = (self.full / user).exists()
             if _is_api(scope["path"]):
-                return JSONResponse({"detail": pages.PREPARING}, 503)
-            return _html(pages.preparing(texts), 503)
+                return JSONResponse({"detail": pages.FULL if full else pages.PREPARING}, 503)
+            return _html((pages.full if full else pages.preparing)(texts), 503)
         except _ClientLeft:
             return Response(status_code=400)
         except httpx.HTTPError as error:
@@ -274,6 +290,12 @@ class Gate:
         finally:
             await answer.aclose()
         return None
+
+    async def _link_box(self, user: str, token: str) -> int:
+        request = httpx.Request("POST", self.box_url.format(kisi=user) + LINK, json={"jeton": token},
+                                headers={"host": self.site.hosts[0], "origin": self.site.origin},
+                                extensions={"timeout": LINK_WAIT.as_dict()})
+        return (await self.boxes.send(request)).status_code
 
     def _ask_for_box(self, user: str) -> None:
         """Kutuyu açan görevin okuduğu istek dosyası; adı kişinin kimliğidir. Görev işleyince siler."""
@@ -298,12 +320,10 @@ def _html(text: str, status: int = 200) -> HTMLResponse:
     return HTMLResponse(text, status, pages.HEADERS)
 
 
-def _ask_account(new: bool, email: str, password: str) -> str:
-    """Şifreyi hesap sunucusuna sorar; döner: kişinin kimliği. Oturumun jetonları hemen bırakılır."""
-    account = Account(on_disk=False)
+def _ask_account(account: Account, new: bool, email: str, password: str) -> str:
+    """Şifreyi hesap sunucusuna sorar; döner: kişinin kimliği."""
     (account.register if new else account.login)(email, password)
     user = account.user() or ""
-    account.logout()
     if not session.USER.fullmatch(user):
         raise AccountError("Hesap sunucusundan beklenmeyen bir cevap geldi.")
     return user

@@ -17,7 +17,7 @@ DICTIONARIES = Path(__file__).resolve().parents[1] / "web" / "static" / "i18n"
 LOGIN, SIGN_UP, LOGOUT = "/kapi/giris", "/kapi/uye-ol", "/kapi/cikis"
 LANGUAGES = {"en": "English", "tr": "Türkçe", "de": "Deutsch"}
 DEFAULT_LANGUAGE = "en"
-PREPARING_REFRESH = 10  # saniye
+PREPARING_REFRESH, FULL_REFRESH = 10, 60  # saniye
 STYLE = """
 :root { color-scheme: dark; }
 * { box-sizing: border-box; }
@@ -114,6 +114,13 @@ PREPARING = "Kutun hazırlanıyor. Bu 1–2 dakika sürebilir; sayfa kendiliğin
 
 def preparing(t: Texts) -> str:
     return _page(t, "Hazırlanıyor", f"<p>{t(PREPARING)}</p>{_leave(t)}", PREPARING_REFRESH)
+
+
+FULL = "Şu an boş yer yok. Yer açılınca kutun kendiliğinden hazırlanır; programı sana veren kişiye haber ver."
+
+
+def full(t: Texts) -> str:
+    return _page(t, "Yer yok", f"<p>{t(FULL)}</p>{_leave(t)}", FULL_REFRESH)
 
 
 def problem(t: Texts, text: str) -> str:
