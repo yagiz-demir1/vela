@@ -15,7 +15,7 @@ import pandas as pd
 
 from vela.indicators.atr import atr
 from vela.indicators.extra import bars_per_year_each, hist_vol, previous_period, wma
-from vela.indicators.klasikler import _add, _check, _check_order, _float, _int, fractal
+from vela.indicators.klasikler import _add, _check, _check_order, _float, _int, fractal_points
 from vela.indicators.moving_averages import ema, sma
 from vela.indicators.rsi import rsi
 
@@ -65,16 +65,17 @@ def market_structure(high: pd.Series, low: pd.Series, close: pd.Series, pivot: i
 
     `kirilim` sadece kırılım mumunda dolar: ±1 yapı yönünde devam (BOS), ±2 yön değişimi (CHoCH). Bir seviye bir kez kırılır.
     """
-    levels = fractal(high, low, pivot)
-    tops, bottoms, closes = levels["ust"].tolist(), levels["alt"].tolist(), close.tolist()
-    state, broken_top, broken_bottom = 0, math.nan, math.nan
-    trend, event = [0.0] * len(closes), [0.0] * len(closes)
-    for i, price in enumerate(closes):
+    points = fractal_points(high, low, pivot)
+    state, top, bottom = 0, math.nan, math.nan  # henüz kırılmamış son tepe ve dip
+    trend, event = [0.0] * len(close), [0.0] * len(close)
+    for i, (price, new_top, new_bottom) in enumerate(zip(close.tolist(), points["ust"].tolist(), points["alt"].tolist())):
+        top = new_top if new_top == new_top else top
+        bottom = new_bottom if new_bottom == new_bottom else bottom
         side = 0
-        if price > tops[i] and tops[i] != broken_top:
-            side, broken_top = 1, tops[i]
-        elif price < bottoms[i] and bottoms[i] != broken_bottom:
-            side, broken_bottom = -1, bottoms[i]
+        if price > top:
+            side, top = 1, math.nan
+        elif price < bottom:
+            side, bottom = -1, math.nan
         if side:
             event[i] = side * (2 if state == -side else 1)
             state = side

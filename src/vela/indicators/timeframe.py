@@ -21,6 +21,9 @@ from vela.indicators.periods import PERIOD_RULES
 TIMEFRAME_NAMES = {"1w": "haftalık", "1mo": "aylık"}
 # Strateji kodundaki adlar: g.haftalik.sma(20), f.aylik.close
 CODE_NAMES = {"1w": "haftalik", "1mo": "aylik"}
+# İçinde bulunulan takvim ayını anlatan gösterge üst dilimde de grafiğin mumlarıyla hesaplanır: biten ayın mumundan
+# okunsaydı bir önceki ayın değeri görünürdü (G-1582).
+CALENDAR_INDICATORS = frozenset(("mevsimsellik",))
 _ORDER = ["1h", "2h", "4h", "1d", "1w", "1mo"]
 _AGGREGATION = {"open": "first", "high": "max", "low": "min", "close": "last", "volume": "sum",
                 "raw_close": "last"}  # düzeltilmemiş kapanış (11.12): f.haftalik.raw_close
@@ -108,7 +111,7 @@ def higher_prices(prices: pd.DataFrame, timeframe: str) -> pd.DataFrame:
 def higher_indicator(prices: pd.DataFrame, timeframe: str, name: str, **params) -> pd.DataFrame:
     """Göstergeyi haftalık/aylık mumlarda hesaplar ve günlük mumlara yazar (sütunlar göstergenin çıktıları)."""
     _check(timeframe)
-    if _own_or_error(prices, timeframe):
+    if name in CALENDAR_INDICATORS or _own_or_error(prices, timeframe):
         return registry.compute(name, prices, **params)
     bars = higher_bars(prices, timeframe)
     bars.attrs = {**prices.attrs, "timeframe": timeframe}  # endeks/sektör mumları da bu dilimde okunur (G-1071)

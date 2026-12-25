@@ -17,6 +17,7 @@ from vela.indicators import yapi as y
 from vela.indicators.atr import atr
 from vela.indicators.formula import evaluate
 from vela.indicators.rsi import rsi
+from vela.indicators.timeframe import higher_indicator
 from vela.web.app import STATIC_DIR
 
 STRUCTURE = {"ibs", "onceki_donem", "deger_boslugu", "piyasa_yapisi", "td_sayim", "ayi_mum", "heikin_ashi"}
@@ -117,6 +118,13 @@ def test_market_structure_marks_break_and_change_of_character():
     table = y.market_structure(close, close, close, 1)
     assert table["yapi"].tolist() == [0, 0, 0, 0, 0, 0, 1, 1, 1, -1, -1]
     assert table["kirilim"].tolist() == [0, 0, 0, 0, 0, 0, 1, 0, 0, -2, 0]  # ilk kırılım 1, dönüş −2; seviye bir kez kırılır
+
+
+def test_new_swing_at_an_already_broken_price_can_break_again():
+    # 5 kırılır (6) · tepe 7 onaylanır, kırılmaz · 3 kırılır: dönüş · yeni tepe yine 5 · 5,5: kırılım
+    close = pd.Series([3.0, 5.0, 3.0, 6.0, 7.0, 4.0, 2.0, 5.0, 4.0, 5.5])
+    table = y.market_structure(close, close, close, 1)
+    assert table["kirilim"].tolist() == [0, 0, 0, 1, 0, 0, -2, 0, 0, 2]
 
 
 def test_td_setup_counts_to_nine_and_waits_for_a_flip():
@@ -280,6 +288,13 @@ def test_seasonality_uses_only_earlier_years():
     assert result[(index.year == 2015) & (index.month == 1)].isna().all()  # 2015'te 4 geçmiş ocak var: 5'ten az
     assert y.seasonality(close, 5).iloc[-1] == pytest.approx(4.0)  # son 5 yıl: 2–6
     assert result[(index.year == 2016) & (index.month == 6)].tolist() == pytest.approx([0.0] * 22)
+
+
+def test_seasonality_from_monthly_bars_is_still_about_the_current_month(prices):
+    """Aylık kaynak bir önceki ayın mumunu gösterir; mevsimsellik o ayın değil, içinde bulunulan ayın değeridir."""
+    daily = registry.compute("mevsimsellik", prices)
+    for timeframe in ("1w", "1mo"):
+        pd.testing.assert_frame_equal(higher_indicator(prices, timeframe, "mevsimsellik"), daily)
 
 
 @pytest.mark.parametrize("cut", [1400, 1711, 1999])
