@@ -35,6 +35,7 @@ PROFILES: dict[tuple[str, str], dict] = {
     ("*", "endeks"): {"commission": 2.0, "slippage": 3.0, "label": "endeks (fon ya da vadeli)"},
     ("*", "emtia"): {"commission": 2.0, "slippage": 3.0, "label": "vadeli emtia"},
     ("*", "tahvil"): {"commission": 2.0, "slippage": 3.0, "label": "tahvil"},
+    ("*", "kripto"): {"commission": 10.0, "slippage": 2.0, "label": "kripto"},  # Binance spot, indirimsiz: %0,1
     ("*", "doviz"): {"commission": 1.0, "slippage": 2.0, "label": "döviz"},
 }
 TRY_FX = {"commission": 5.0, "slippage": 10.0, "label": "TL'li döviz (geniş makas)"}

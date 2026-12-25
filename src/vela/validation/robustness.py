@@ -19,6 +19,8 @@ import json
 import math
 from typing import Any
 
+from vela.validation.cross_symbol import beats
+
 ROBUST = 70
 MEDIUM = 40
 
@@ -147,7 +149,7 @@ def robustness_map(combos: list[dict[str, Any]], grid: dict[str, list[Any]],
         "best": best,
         "plateau": plateau,
         "positive_share": sum(v > 0 for v in counted) / len(counted),
-        "beat_share": (sum(v > benchmark_sharpe for v in counted) / len(counted)
+        "beat_share": (sum(beats(v, benchmark_sharpe) for v in counted) / len(counted)
                        if benchmark_sharpe is not None else None),
         "heatmaps": heatmaps,
     }

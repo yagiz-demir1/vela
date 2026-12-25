@@ -17,7 +17,9 @@ Haber olayları:
 - Aynı iş günü aynı tür **tek olaydır**; `headlines` ve `size` başlık sayısıdır. Böylece aynı olayın farklı kaynaklardan
   gelen başlıkları olay sayısını şişirmez.
 - Olay kimliği (`event`, G-792) taşıyan başlıklar tek olaydır: hepsi olayın **ilk gününe** ve başlıklarının çoğunun
-  türüne yazılır. Böylece günlerce süren bir olayın ardıl başlıkları her gün yeni olay açmaz.
+  türüne yazılır. Böylece günlerce süren bir olayın ardıl başlıkları her gün yeni olay açmaz; bir haftayı aşan haberin
+  yeni kimliği de önceki olaya bağlanır (`_continued`, G-1384).
+- Bu satırlar programın ölçümlerine girmez (G-1380, `workspace.news_events`): kütüphanede ayrı kaynak olarak durur.
 - Tabloda aynı gün aynı türde olay varsa (ör. faiz artırımı) yeni satır eklenmez: o satırın `headlines` sayısı dolar
   (veri olayı haberle teyit edilmiş olur).
 - `diger` ve katalogda (`events.catalog`) olmayan türler girmez; arşivin önemli bulunmayan başlıkları (G-786, genel
@@ -60,7 +62,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from vela.causal import events, headline_archive, headlines, wiki_log
+from vela.causal import events, headline_archive, headline_log, headlines, wiki_log
 from vela.data import pack
 from vela.data import panel as panel_mod
 from vela.data.atomic import atomic_write_text, atomic_write_with
@@ -116,6 +118,26 @@ def _direction(kind: str) -> str:
     return "flat" if prefix == "faiz_sabit" else ""
 
 
+def _continued(event: pd.Series, day: pd.Series) -> pd.Series:
+    """G-1384: kayıt bir olayı en çok `headline_log.EVENT_LIFE` gün sürdürür, sonra aynı anahtarla yeni kimlik açar. Aynı
+    anahtarın kimlikleri arasında en çok `headline_log.EVENT_DAYS` gün varsa haber sürüyordur: sonrakinin başlıkları
+    ilk kimliğe yazılır, süren haber yeni bir olay günü saymaz."""
+    known = event != ""
+    if not known.any():
+        return event
+    spans = day[known].groupby(event[known]).agg(["min", "max"]).sort_values(["min", "max"])
+    first: dict[str, str] = {}
+    chain: dict[str, tuple[str, pd.Timestamp]] = {}  # anahtar → (süren olayın ilk kimliği, son günü)
+    for name, (start, end) in zip(spans.index, spans.to_numpy()):
+        key = name.partition("-")[2]
+        root, last = chain.get(key, (name, start))
+        if start - last > pd.Timedelta(days=headline_log.EVENT_DAYS):
+            root, last = name, end
+        first[name] = root
+        chain[key] = (root, max(last, end))
+    return event.map(lambda name: first.get(name, name))
+
+
 def headline_events(rows: pd.DataFrame) -> pd.DataFrame:
     """Haber olay kaydı satırları → iş günü ve tür başına tek olay (sütunlar `COLUMNS`, VIX hariç). Aynı olay kimliğini
     (`event`, G-792) taşıyan başlıklar tek olaydır: olayın ilk gününe ve başlıklarının çoğunun türüne yazılır (ardıl
@@ -130,6 +152,7 @@ def headline_events(rows: pd.DataFrame) -> pd.DataFrame:
     rows = rows.assign(_day=day.to_numpy(), _key=[headlines._key(title) for title in rows["title"].astype(str)],
                        region=rows["region"].fillna("").astype(str))  # bölgesi boş satır olayı düşürmesin
     event = rows["event"].astype(object).fillna("").astype(str) if "event" in rows.columns else pd.Series("", index=rows.index)
+    event = _continued(event, rows["_day"])
     if (event != "").any():
         same = rows[(event != "").to_numpy()].groupby(event[event != ""])
         rows.loc[(event != "").to_numpy(), "_day"] = same["_day"].transform("min")

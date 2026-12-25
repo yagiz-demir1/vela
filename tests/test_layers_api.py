@@ -9,8 +9,10 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
+from vela.data.rates import _REPO_RATES_DIR
 from vela.ui import saved_strategies
 from vela.web.app import create_app
+from vela.web.assumptions import Assumptions
 
 BASE = "http://127.0.0.1:8000"
 OWN = {"Origin": BASE}
@@ -38,6 +40,7 @@ def frame(ticker, start):
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     monkeypatch.setenv("VELA_HOLDOUT_START", "2022-01-01")
+    monkeypatch.setenv("VELA_FAIZ_DIR", str(_REPO_RATES_DIR))  # vadeli ve opsiyon faizsiz ölçülmez (G-1512)
     return TestClient(create_app(source=lambda ticker, start, end: frame(ticker, "2012-01-02"), store_root=tmp_path / "d",
                                  results_db=tmp_path / "s.sqlite"), base_url=BASE)
 
@@ -200,3 +203,53 @@ def test_layer_calls_are_found_without_running_the_code():
     assert saved_strategies.uses_layers(SPOT_LAYER) and not saved_strategies.uses_layers(PLAIN)
     own = 'def spot(x):\n    return x\n\n' + PLAIN.replace("return icerde, ~icerde", "return spot(icerde), ~icerde")
     assert not saved_strategies.uses_layers(own)
+
+
+@pytest.mark.parametrize("execution, text", [("next_open", "ertesi gün kapanışı"), ("close", "aynı gün kapanışı")])
+def test_history_keeps_the_chosen_execution(client, execution, text):  # G-1365
+    """Geçmişteki kaydın varsayımlarıyla yeniden test aynı sonucu verir ve her yerde aynı işlem zamanı yazar."""
+    first = single(client, assumptions={"cash": "rate", "execution": execution}).json()
+    stored = next(row for row in client.get("/api/history").json() if row["id"] == first["history_id"])["assumptions"]
+    assert stored["execution"] == execution
+    assert stored["execution_label"] == first["assumptions"]["execution_label"] == text
+    fields = {key: stored[key] for key in Assumptions.model_fields}
+    again = single(client, assumptions=fields).json()
+    assert again["metrics"] == first["metrics"]
+
+
+def test_plain_strategy_has_no_execution_label_of_its_own(client):  # G-1365
+    data = single(client, PLAIN, assumptions={"cash": "rate", "execution": "next_open"}).json()
+    assert "execution_label" not in data["assumptions"]
+
+
+def test_benchmark_has_annual_return_and_volatility(client):  # G-1372
+    data = single(client, PLAIN).json()
+    assert data["benchmark_annual"]["annual_return"] and data["benchmark_annual"]["annual_volatility"] > 0
+
+
+@pytest.mark.parametrize("code", [SPOT_LAYER, HEDGED.replace("0.5", "0.4")])
+def test_symbol_row_is_in_the_currency_of_the_result(client, code):  # G-1402
+    result = research(client, code=code, assumptions={"cash": "rate", "currency": "EUR"})["candidates"][0]["result"]
+    row = result["details"]["symbols"][0]
+    # toplam getiri ilk günün alım maliyetini (5 baz puan) saymaz, sembol satırı sayar
+    assert 1 + row["strategy"] == pytest.approx(1 + result["metrics"]["total_return"], rel=6e-4)
+    assert row["buy_hold"] == pytest.approx(result["benchmark"]["total_return"], abs=5e-3)
+    local = research(client, code=code)["candidates"][0]["result"]["details"]["symbols"][0]
+    assert row["strategy"] != pytest.approx(local["strategy"], rel=1e-3)
+
+
+def test_price_limit_and_short_ban_notes(client):  # G-1406
+    limit, ban = "Tavan/taban kuralı katmanlı stratejide uygulanmadı", "vadeliyle açığa satış serbest sayıldı"
+    real = {"cash": "rate", "limits": "market", "shorts": "market"}
+    short = HEDGED.replace(', opsiyon("satim", kullanim=95, vade=30, kosul=riskli)', "")
+
+    def notes(symbol, code, assumptions):
+        single_note = " ".join(single(client, code, symbol=symbol, assumptions=assumptions).json()["notes"])
+        found = " ".join(research(client, symbols=[symbol], code=code, assumptions=assumptions)["candidates"][0]["result"]["notes"])
+        assert [text in single_note for text in (limit, ban)] == [text in found for text in (limit, ban)]
+        return limit in found, ban in found
+
+    assert notes("THYAO.IS", short, real) == (True, True)
+    assert notes("THYAO.IS", SPOT_LAYER, real) == (True, False)  # vadeli yok
+    assert notes("^NDX", short, real) == (False, False)  # BIST değil
+    assert notes("THYAO.IS", short, {"cash": "rate"}) == (False, False)  # kurallar seçilmemiş

@@ -213,6 +213,7 @@ export function renderSymbolList() {
   // G-892: "STOXX50E" gibi uzun kod varsa kod sütunu genişler (başlıkla birlikte); öbür listelerde ada yer kalır.
   const longCode = (list?.symbols ?? []).some((item) => displayCode(item.symbol).length > SHORT_CODE_LENGTH);
   ul.parentElement.classList.toggle('uzun-kodlu', longCode);
+  ul.parentElement.classList.toggle('kendi-listem', Boolean(list?.user && list.symbols.length));
   if (list?.user && list.symbols.length === 0) {
     const empty = document.createElement('li');
     empty.className = 'liste-bos';

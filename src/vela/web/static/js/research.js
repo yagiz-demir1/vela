@@ -6,8 +6,9 @@ import {
   fetchSavedStrategies, fetchSavedStrategy,
 } from './api.js';
 import { bindPageButton, onPageChange, showPage } from './pages.js';
-import { percent, decimal, isoDay } from './format.js';
-import { $, element, messageRow } from './dom.js';
+import { beats, percent, decimal, isoDay, windowsSummary } from './format.js';
+import { $, element, messageRow, splitDataWarning } from './dom.js';
+import { fitCurve } from './theme.js';
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
 import { equityChart } from './equity-chart.js';
 import { EXAMPLE_GROUPS, OWN_CODE_EXAMPLES } from './own-code-examples.js';
@@ -17,6 +18,7 @@ import { openSettings } from './settings.js';
 import { chooseUniverse, loadUniverses, setupSymbolPicker, universeRequest } from './research-symbols.js';
 import { maximizeButton, reportSections, setReportBig, setupReportKeys } from './research-report.js';
 import { loadSavedList, loadTrackings, loadTrackLists, saveRow, setupSavedList } from './research-saved.js';
+import { localCode } from './code-notes.js';
 
 const POLL_MS = 2000;
 const MAX_ROWS = 500; // G-906
@@ -152,7 +154,7 @@ export function sendToBacktest(sent) {
 
 function setupOwnCode() {
   const box = $('arastirma-kodu');
-  try { box.value = localStorage.getItem(OWN_CODE_KEY) ?? OWN_CODE_EXAMPLE; } catch { box.value = OWN_CODE_EXAMPLE; }
+  try { box.value = localStorage.getItem(OWN_CODE_KEY) ?? localCode(OWN_CODE_EXAMPLE); } catch { box.value = localCode(OWN_CODE_EXAMPLE); }
   box.addEventListener('input', () => { if (!page.sent) setOwnCode(box.value); });
   box.addEventListener('keydown', (event) => { // Tab girinti yazar (odak kutudan çıkmaz)
     if (event.key !== 'Tab' || event.shiftKey) return;
@@ -174,7 +176,11 @@ function setupOwnCode() {
   }));
   examples.addEventListener('change', () => {
     if (examples.value) dropSent();
-    if (examples.value) setOwnCode(OWN_CODE_EXAMPLES[Number(examples.value)].code);
+    if (examples.value) {
+      const { code } = OWN_CODE_EXAMPLES[Number(examples.value)];
+      setOwnCode(localCode(code));
+      $('arastirma-kod-notu').hidden = !code.includes('opsiyon('); // G-1373: oynaklık endeksi her sembolde yok
+    }
     examples.value = '';
   });
   const load = $('arastirma-kod-yukle');
@@ -183,6 +189,7 @@ function setupOwnCode() {
     try {
       const { code } = await fetchSavedStrategy(load.value);
       dropSent(); // başka kod seçildi: gönderilen strateji bırakılır
+      $('arastirma-kod-notu').hidden = true;
       setOwnCode(code);
     } catch (error) {
       renderError(error.message);
@@ -306,8 +313,8 @@ function renderStatus(data) {
       items.push(statusItem('Eksik veri', '2000 öncesi yıllar bu testte yok: fiyatları indirilmemişti. Bağlantı varken yeniden test et.'));
     }
   }
-  for (const text of data.period?.missing ?? []) { // G-1161
-    items.push(statusItem('Eksik veri', text.replace(/^Eksik veri: /, '')));
+  for (const text of data.period?.missing ?? []) { // G-1161, G-1520
+    items.push(statusItem(...splitDataWarning(text)));
   }
   items.push(statusItem('Yöntem', 'Romano-Wolf şans testi, geleceğe bakma testi, kayan pencere 3/1 yıl'));
   // G-123: oturumun test varsayımları; kayıtlı değilse eski hesap (kapanışta işlem, faizsiz).
@@ -488,7 +495,7 @@ function checks(candidate, trials) {
     list.append(check('dikkat', '!', 'Kayan pencere: geliştirme dönemi kısa (3 yıl eğitim + 1 yıl test gerekir)'));
   } else {
     list.append(check(2 * beaten >= windows.length ? 'tamam' : 'dikkat', 2 * beaten >= windows.length ? '✓' : '!',
-      `Kayan pencere: al-tut'tan iyi ${beaten} / ${windows.length} pencere`));
+      windowsSummary(windows)));
   }
   const { chance_p: chance, edge } = candidate;
   if (candidate.decision === 'ölçülüyor') {
@@ -503,7 +510,7 @@ function checks(candidate, trials) {
     list.append(check('bilgi', '≈', `Aynı piyasa riskindeki al-tut'a göre yılda ${percent(edge, true)}`));
   }
   const cost = result.cost;
-  list.append(check(cost.excess_at_double > 0 ? 'tamam' : 'dikkat', cost.excess_at_double > 0 ? '✓' : '!',
+  list.append(check(beats(cost.excess_at_double, 0) ? 'tamam' : 'dikkat', beats(cost.excess_at_double, 0) ? '✓' : '!',
     `İşlem maliyeti ${cost.double_cost_bps} bps olunca al-tut'a fark ${percent(cost.excess, true)} → `
     + `${percent(cost.excess_at_double, true)}`));
   if (result.real) { // enflasyondan arındırılmış sonuç (veri varsa; yoksa nedeni notlarda)
@@ -524,7 +531,7 @@ function checks(candidate, trials) {
     const altText = final.alt
       ? `; ${CASH_NAMES[final.alt.cash]} hesapla getiri ${percent(final.alt.metrics.total_return, true)}, Sharpe ${decimal(final.alt.metrics.sharpe)}`
       : '';
-    list.append(check(final.metrics.total_return > final.benchmark.total_return ? 'tamam' : 'olumsuz', '■',
+    list.append(check(beats(final.metrics.total_return, final.benchmark.total_return) ? 'tamam' : 'olumsuz', '■',
       `Final dönem (${isoDay(final.first_date)} – ${isoDay(final.last_date)}): getiri ${percent(final.metrics.total_return, true)}, `
       + `al-tut ${percent(final.benchmark.total_return, true)}, Sharpe ${decimal(final.metrics.sharpe)}${altText}`
       + (final.real ? `; reel getiri ${percent(final.metrics.real_total_return, true)}` : '')));
@@ -541,7 +548,7 @@ function renderChart(container, result) {
 
 /** Rapor büyüyüp küçülünce sermaye eğrisi yeni genişliğe sığdırılır (G-770). */
 function fitChart() {
-  requestAnimationFrame(() => page.chart?.timeScale().fitContent());
+  requestAnimationFrame(() => { if (page.chart) fitCurve(page.chart); });
 }
 
 function resetConfirm(button) {
@@ -565,10 +572,11 @@ function renderDetail(candidate, trials) {
   side.append(element('span', `karar ${DECISION_CLASSES[candidate.decision] ?? ''}`, capital(candidate.decision)),
     maximizeButton(fitChart)); // G-770: rapor bütün sayfada
   header.append(title, side);
-  const code = element('pre', 'aday-kodu', candidate.code);
+  const code = element('pre', 'aday-kodu', localCode(candidate.code));
   code.id = 'aday-kodu';
-  code.translate = false; // kod çevrilmez
-  const chartLabel = element('div', 'grafik-etiketi', `Sermaye eğrisi · strateji (beyaz) ve al-tut (gri, ${page.data.session.universe_name} eşit ağırlıklı)`);
+  code.translate = false; // kodun kendisi çevrilmez; hazır yorum satırları sayfanın dilinde (G-1359)
+  const { universe, universe_name: universeName } = page.data.session;
+  const chartLabel = element('div', 'grafik-etiketi', `Sermaye eğrisi · strateji (beyaz) ve al-tut (gri, ${universeName}${universe.length === 1 ? '' : ' eşit ağırlıklı'})`);
   const chart = element('div', 'aday-grafigi');
   chart.id = 'aday-grafigi';
 
@@ -580,7 +588,7 @@ function renderDetail(candidate, trials) {
   const workshop = element('button', 'dugme', 'Atölyede aç');
   workshop.type = 'button';
   workshop.id = 'atolyede-ac';
-  workshop.addEventListener('click', () => openInWorkshop(candidate.code));
+  workshop.addEventListener('click', () => openInWorkshop(localCode(candidate.code)));
   // G-540: fikir tek evrene şansla uymuş olabilir; aynı kodu başka listelerde dene (Çapraz test sekmesi).
   const cross = element('button', 'dugme', 'Başka sembollerde test et');
   cross.type = 'button';

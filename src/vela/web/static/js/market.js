@@ -52,7 +52,7 @@ function groupTable(group) {
   table.dataset.grup = group.group;
   const head = element('tr');
   for (const title of [group.title, 'Ad', 'Son', ...PERIODS.map(([, label]) => label), 'Son 90 gün', 'Tarih']) {
-    head.append(element('th', '', title));
+    head.append(element('th', title === 'Son 90 gün' ? 'sola' : '', title));
   }
   const thead = element('thead');
   thead.append(head);

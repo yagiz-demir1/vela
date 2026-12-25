@@ -9,9 +9,33 @@ export function indicatorLabel(def, params) {
   const title = def.title || def.name.toUpperCase();
   if (!params || !def.params) return title;
   const keys = Object.keys(def.params);
-  const values = keys.map((k) => params[k]).filter((v) => v !== undefined);
+  const values = keys.map((k) => (isDateParam(def.params[k]) ? dateText(params[k]) : params[k])).filter((v) => v !== undefined && v !== '');
   if (values.length === 0) return title;
   return `${title} (${values.join(', ')})`;
+}
+
+// --- Tarih parametresi (G-1501): sunucuya YYYYAAGG sayısı gider, pencerede takvimden seçilir; 0 verinin başı ---------
+
+export const isDateParam = (spec) => spec?.format === 'tarih';
+
+/** 20260115 → "2026-01-15" (takvim kutusunun biçimi); 0 → "". */
+export function dateInputValue(number) {
+  const digits = String(number || '');
+  return digits.length === 8 ? `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6)}` : '';
+}
+
+/** 20260115 → "15.01.2026"; 0 → "". */
+function dateText(number) {
+  return dateInputValue(number).split('-').reverse().join('.');
+}
+
+/** Yeni eklenen göstergenin parametreleri: tarih, son mumdan yarım yıl öncesiyle başlar. `lastTime`: saniye. */
+export function startParams(def, lastTime) {
+  const params = defaultParams(def);
+  if (!Number.isFinite(lastTime)) return params;
+  const day = Number(new Date((lastTime - 182 * 86400) * 1000).toISOString().slice(0, 10).replaceAll('-', ''));
+  for (const [key, spec] of Object.entries(def?.params || {})) if (isDateParam(spec)) params[key] = day;
+  return params;
 }
 
 /** 08.12 çoklu zaman dilimi: etiketin sonuna eklenen kaynak adı (" · Haftalık"); grafikle aynıysa boş. */
@@ -28,6 +52,7 @@ export function paneLayout(selected) {
   let panelCount = 0;
   if (Array.isArray(selected)) {
     for (const ind of selected) {
+      if (ind.hidden) continue; // G-1436: gizlenen gösterge bölme kaplamaz
       if (ind.def?.display === 'panel') {
         panelCount++;
         layout.set(ind.id, panelCount);
@@ -79,17 +104,30 @@ const PARAM_LABELS = {
   pivot: 'Tepe/dip doğrulama mumu', lag: 'Gecikme (mum)', // G-602
   slowing: 'Yavaşlatma', smooth: 'İlk düzeltme', double: 'İkinci düzeltme', // G-603
   first: 'İlk düzeltme', second: 'İkinci düzeltme',
+  jaw: 'Çene uzunluğu', teeth: 'Diş uzunluğu', lips: 'Dudak uzunluğu', // G-1440
+  n1: '1. ortalama', n2: '2. ortalama', n3: '3. ortalama', n4: '4. ortalama', n5: '5. ortalama',
 };
+const INDEX_LABEL = 'Endeks (0 kendi piyasası, 1 BIST 100, 2 S&P 500, 3 NASDAQ-100, 4 DAX, 5 FTSE 100, 6 Nikkei 225)';
 // Aynı anahtar göstergeye göre farklı anlam taşıyabilir (Stokastik'te k bir uzunluktur).
 const PARAM_LABELS_BY_INDICATOR = {
   stochastic: { k: 'K uzunluğu' },
   squeeze: { k: 'Bollinger çarpanı', mult: 'Keltner çarpanı' },
   coppock: { long: 'Uzun ROC', short: 'Kısa ROC', window: 'WMA uzunluğu' }, // 11.12 (G-230)
+  wavetrend: { window: 'Kanal uzunluğu', long: 'Ortalama uzunluğu' }, // G-1440
+  dusus: { window: 'Uzunluk (0 bütün geçmiş)' },
   crsi: { window: 'RSI uzunluğu', streak: 'Seri RSI uzunluğu', rank: 'Sıra penceresi' },
   // 11.12 (G-231): endeks sayı koduyla seçilir
-  goreli_guc: { endeks: 'Endeks (0 kendi piyasası, 1 BIST 100, 2 S&P 500, 3 NASDAQ-100, 4 DAX, 5 FTSE 100, 6 Nikkei 225)',
+  goreli_guc: { endeks: INDEX_LABEL,
     window: 'Ortalama uzunluğu' },
-  endeks_fark: { endeks: 'Endeks (0 kendi piyasası, 1 BIST 100, 2 S&P 500, 3 NASDAQ-100, 4 DAX, 5 FTSE 100, 6 Nikkei 225)' },
+  endeks_fark: { endeks: INDEX_LABEL },
+  // G-1500…1502
+  genislik: { endeks: INDEX_LABEL, window: 'Ortalama uzunluğu' },
+  yukselen_dusen: { endeks: INDEX_LABEL },
+  mcclellan: { endeks: INDEX_LABEL },
+  yeni_zirve_dip: { endeks: INDEX_LABEL },
+  endeks_beta: { endeks: INDEX_LABEL },
+  endeks_korelasyon: { endeks: INDEX_LABEL },
+  vwap_gun: { baslangic: 'Başlangıç günü (YYYYAAGG)' },
 };
 
 /** Parametre anahtarının Türkçe adı; bilinmeyen anahtar aynen döner. */
@@ -112,7 +150,8 @@ export function validateParams(def, values) {
   for (const [key, spec] of Object.entries(def?.params || {})) {
     const label = paramLabel(key, def.name);
     const raw = values?.[key];
-    const value = typeof raw === 'string' ? (raw.trim() === '' ? NaN : Number(raw)) : Number(raw ?? NaN);
+    const value = isDateParam(spec) && typeof raw === 'string' ? Number(raw.replaceAll('-', '')) // boş gün: 0
+      : typeof raw === 'string' ? (raw.trim() === '' ? NaN : Number(raw)) : Number(raw ?? NaN);
     if (!Number.isFinite(value)) {
       errors.push(`${label} bir sayı olmalı.`);
     } else if (spec.type === 'int' && !Number.isInteger(value)) {
@@ -188,6 +227,28 @@ const OUTPUT_LABELS_BY_INDICATOR = {
   pmo: { pmo: 'PMO', sinyal: 'Sinyal' },
   puan_sistemi: { puan: 'Puan', osilator: 'Osilatörler', ortalama: 'Ortalamalar', ichimoku: 'Ichimoku',
     hacim: 'Hacim', mum: 'Mum formasyonları' },
+  // G-1440: dördüncü paket
+  alligator: { cene: 'Çene', dis: 'Diş', dudak: 'Dudak' },
+  ema_serit: { e1: '1. ortalama', e2: '2. ortalama', e3: '3. ortalama', e4: '4. ortalama', e5: '5. ortalama' },
+  atr_stop: { atr_stop: 'Stop' },
+  fraktal: { ust: 'Son tepe', alt: 'Son dip' },
+  verimlilik: { verimlilik: 'Verimlilik' },
+  goreli_hacim: { goreli_hacim: 'Göreli hacim' },
+  klinger: { klinger: 'Klinger' },
+  atr_yuzde: { atr_yuzde: 'ATR %' },
+  yang_zhang: { yang_zhang: 'Oynaklık %' },
+  mass: { mass: 'Mass' },
+  dusus: { dusus: 'Düşüş %' },
+  // G-1500…1502: beşinci paket
+  genislik: { genislik: 'Ortalama üstünde %' },
+  yukselen_dusen: { yukselen_dusen: 'A/D çizgisi' },
+  mcclellan: { mcclellan: 'McClellan' },
+  yeni_zirve_dip: { yeni_zirve_dip: 'Zirve − dip %' },
+  vwap_gun: { vwap_gun: 'VWAP' },
+  vwap_zirve_dip: { zirve: 'Zirveden', dip: 'Dipten' },
+  endeks_beta: { endeks_beta: 'Beta' },
+  endeks_korelasyon: { endeks_korelasyon: 'Korelasyon' },
+  getiri_egrisi: { getiri_egrisi: '10 yıl − 3 ay' },
 };
 
 /** Çıktının pencerede görünen adı: bilinenler Türkçe, diğerleri büyük harfle (ör. `sma` → "SMA"). */
@@ -196,7 +257,10 @@ export function outputLabel(output, indicatorName = '') {
 }
 
 /** 11.12 (G-200): dönem içinde sabit kalan göstergeler basamaklı çizilir. */
-export const STEP_INDICATORS = new Set(['pivot']);
+export const STEP_INDICATORS = new Set(['pivot', 'fraktal']);
+
+/** Endeksin bütün üyelerinden hesaplananlar (G-1500): veri paketi ister, hata nedeniyle birlikte gösterilir. */
+export const BREADTH_INDICATORS = new Set(['genislik', 'yukselen_dusen', 'mcclellan', 'yeni_zirve_dip']);
 
 /** Sadece grafikte kullanılan göstergeler. Kural kurucuda listelenmez. */
 export const CHART_ONLY_INDICATORS = new Set([

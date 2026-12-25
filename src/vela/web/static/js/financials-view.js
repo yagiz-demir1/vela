@@ -1,6 +1,6 @@
 // Finansallar sekmesi (G-090, G-091, G-092, G-102): özet kartları, grafikler ve tablolar. G-110'da app.js'den ayrıldı.
 
-import { formatPrice } from './format.js';
+import { formatPrice, isoDay } from './format.js';
 import { formatAmount, formatRatio, tableUnit, formatInUnit } from './financials.js';
 import { fetchEvents, fetchFinancials, fetchFinancialPeers } from './api.js';
 import { barChartSvg, missingNote } from './financial-charts.js';
@@ -38,8 +38,10 @@ const SUMMARY_GROUPS = [
 ];
 
 /** Oranların hangi dönemden hesaplandığı (G-203). */
-export function basisNote(basis, period) {
-  const market = 'Piyasa değeri, F/K ve PD/DD kaynağın güncel değeridir; FD = piyasa değeri + borç − nakit (SEC verisinde faaliyet kiralaması hariç).';
+export function basisNote(basis, period, fromTables = false) {
+  const market = fromTables
+    ? 'Piyasa değeri kaynağın güncel değeridir; F/K ve PD/DD onun tablolardaki kâra ve son bilançodaki özkaynağa oranıdır; FD = piyasa değeri + borç − nakit.'
+    : 'Piyasa değeri, F/K ve PD/DD kaynağın güncel değeridir; FD = piyasa değeri + borç − nakit (SEC verisinde faaliyet kiralaması hariç).';
   if (basis?.kind === 'annual') {
     return `Oranlar ${basis.to} yılı verisinden; büyüme bir önceki yıla göre. ${market}`;
   }
@@ -59,6 +61,11 @@ export function moneyNote(month, realGrowth = false) {
   }
   const [year, number] = month.split('-');
   return `Bütün dönemler ${number}.${year} parasıyla (TÜFE ile çevrildi); büyüme enflasyondan arındırılmıştır.`;
+}
+
+/** G-1493: kaynak piyasa değerini boş döndürünce son bilinen değer gösterilir. */
+export function marketNote(day) {
+  return day ? `Kaynak şu an piyasa değerini vermiyor: ${isoDay(day)} tarihli değer ve oranlar gösteriliyor.` : '';
 }
 
 function renderFinancialSummary(data) {
@@ -81,7 +88,7 @@ function renderFinancialSummary(data) {
     group.append(heading, list);
     return group;
   }));
-  $('finansal-dayanak').replaceChildren(...[basisNote(data.stats_basis, data.period), moneyNote(data.money_month, data.real_growth)]
+  $('finansal-dayanak').replaceChildren(...[basisNote(data.stats_basis, data.period, data.ratios_from_tables), moneyNote(data.money_month, data.real_growth), marketNote(data.market_from)]
     .filter(Boolean).map((text) => cell('span', text)));
 }
 
@@ -226,6 +233,8 @@ const PEER_COLUMNS = [
   ['Hasılat büyümesi', 'revenue_growth', 'yuzde'],
   ['Borç/özsermaye', 'debt_to_equity', 'kat'],
 ];
+// Eski kaydın yenisi için denemeler (saniye, bir öncekinden sonra); kaynak yanıt vermiyorsa sonra bırakılır.
+const REFRESH_WAITS = [5, 10, 20, 40];
 const PEER_EXTRA_LIMIT = 5;
 const peers = { symbol: null, extras: [], loaded: false };
 
@@ -283,11 +292,32 @@ function renderPeers(data) {
   const notes = [];
   if (!others.length) notes.push('Bu sektörde listede başka şirket yok; "Sembol ekle" ile karşılaştırılacak şirket ekleyebilirsin.');
   if (data.failed?.length) notes.push(`Okunamayan: ${data.failed.map((item) => item.symbol).join(', ')}`);
+  if (rows.some((row) => row.stale)) notes.push('Bazı şirketlerin eski kaydı gösteriliyor, arka planda yenileniyor.');
   // Her not ayrı öğe: çeviri sözlüğü cümleleri tek tek tanır.
   $('karsilastirma-mesaj').replaceChildren(...notes.map((note) => span('not', note)));
 }
 
+// G-1369: eski kaydı gösterilen şirket varsa tablo, yenileri indikçe sessizce yeniden okunur (yazı ve düğme değişmez).
+let peerTimer = null;
+
+function refreshPeers(attempt = 0) {
+  clearTimeout(peerTimer);
+  if (attempt >= REFRESH_WAITS.length) return;
+  const { symbol, financialPeriod: period } = state;
+  const extras = peers.extras.join();
+  const same = () => state.tab === 'finansallar' && peers.loaded && peers.symbol === symbol && symbol === state.symbol
+    && period === state.financialPeriod && extras === peers.extras.join();
+  peerTimer = setTimeout(async () => {
+    if (!same()) return;
+    const data = await fetchFinancialPeers(symbol, period, peers.extras).catch(() => null);
+    if (!same()) return;
+    if (data) renderPeers(data);
+    if (!data || data.rows?.some((row) => row.stale)) refreshPeers(attempt + 1);
+  }, REFRESH_WAITS[attempt] * 1000);
+}
+
 async function loadPeers() {
+  clearTimeout(peerTimer);
   const symbol = state.symbol;
   const period = state.financialPeriod;
   peers.symbol = symbol;
@@ -298,6 +328,7 @@ async function loadPeers() {
     const data = await fetchFinancialPeers(symbol, period, peers.extras);
     if (symbol !== state.symbol || period !== state.financialPeriod) return;
     renderPeers(data);
+    if (data.rows?.some((row) => row.stale)) refreshPeers();
   } catch (error) {
     if (symbol !== state.symbol || period !== state.financialPeriod) return;
     $('karsilastirma-mesaj').textContent = 'Karşılaştırma alınamadı: ' + error.message;
@@ -370,7 +401,45 @@ function updatePeriodButtons() {
 }
 
 
+// G-1369: eski kayıt gösterilirken yenisi arka planda iner; hazır olunca sayfa kendiliğinden değişir.
+let refreshTimer = null;
+
+function waitForFresh(attempt = 0) {
+  clearTimeout(refreshTimer);
+  if (attempt >= REFRESH_WAITS.length) return;
+  const { symbol, financialPeriod: period, financialFull: full } = state;
+  const same = () => state.tab === 'finansallar' && symbol === state.symbol && period === state.financialPeriod
+    && full === state.financialFull;
+  refreshTimer = setTimeout(async () => {
+    if (!same()) return;
+    const data = await fetchFinancials(symbol, period, full).catch(() => null);
+    if (!same()) return;
+    if (!data || data.stale || data.available === false) waitForFresh(attempt + 1);
+    else showFinancials(data, true);
+  }, REFRESH_WAITS[attempt] * 1000);
+}
+
+/** `refreshed`: kullanıcı okurken arka planda yenilendi; tablolar olduğu yerde kalır, karşılaştırma kendi yenilenir. */
+function showFinancials(data, refreshed = false) {
+  const tables = ['finansal-tablo', 'ayrinti-tablo'].map((id) => $(id).parentElement);
+  const places = tables.map((box) => box.scrollLeft);
+  state.financialData = data;
+  renderFinancialSummary(data);
+  fillDividendYield(data);
+  // 08.12: BIST tabloları İş Yatırım'dan (KAP'a gönderilen tablolar), diğerleri Yahoo'dan.
+  $('finansal-kaynak').textContent = !data.source ? ''
+    : data.stale ? `Kaynak: ${data.source} · eski kayıt gösteriliyor, arka planda yenileniyor`
+      : `Kaynak: ${data.source}`;
+  showFinancialContent(true); // önce görünür olsun: grafik genişliği ve kaydırma ölçülür
+  renderFinancialTable(data);
+  if (refreshed) tables.forEach((box, i) => { box.scrollLeft = places[i]; });
+  else scrollTablesToNewest();
+  loadTrends();
+  if (!refreshed) resetPeers(data);
+}
+
 export async function loadFinancials() {
+  clearTimeout(refreshTimer);
   const box = $('finansal-mesaj');
   const baslik = $('finansal-baslik');
   if (!box || !baslik) return;
@@ -403,19 +472,8 @@ export async function loadFinancials() {
     } else {
       box.textContent = '';
       box.style.display = 'none';
-      state.financialData = data;
-      renderFinancialSummary(data);
-      fillDividendYield(data);
-      // 08.12: BIST tabloları İş Yatırım'dan (KAP'a gönderilen tablolar), diğerleri Yahoo'dan.
-      // G-360: süresi geçmiş kayıt beklemeden gösterilir; yenisi arka planda indirilir (sonraki açılışta görünür).
-      $('finansal-kaynak').textContent = !data.source ? ''
-        : data.stale ? `Kaynak: ${data.source} · eski kayıt gösteriliyor, arka planda yenileniyor`
-          : `Kaynak: ${data.source}`;
-      showFinancialContent(true); // önce görünür olsun: grafik genişliği ve kaydırma ölçülür
-      renderFinancialTable(data);
-      scrollTablesToNewest();
-      loadTrends();
-      resetPeers(data);
+      showFinancials(data);
+      if (data.stale) waitForFresh(); // G-360: süresi geçmiş kayıt beklemeden gösterilir
     }
   } catch (error) {
     if (symbol !== state.symbol || period !== state.financialPeriod) return;

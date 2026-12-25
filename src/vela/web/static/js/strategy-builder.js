@@ -7,6 +7,7 @@ import { fetchIndicators, fetchStrategyTemplates, postRulesCode, postTemplateCod
 import { $, element } from './dom.js';
 import { SOURCE_TIMEFRAMES } from './timeframes.js';
 import { paramLabel, outputLabel, CHART_ONLY_INDICATORS } from './indicators.js';
+import { localCode } from './code-notes.js';
 
 const OPERATORS = [
   ['crosses_above', 'yukarı keser'],
@@ -68,7 +69,7 @@ function templateMenuItems(templates) {
       button.append(element('span', '', item.title), element('span', 'menu-aciklama', item.description));
       button.addEventListener('click', () => {
         closeTemplateMenu();
-        builder.writeCode(item.code, `"${item.title}" editöre yazıldı. Sayıları üstteki formdan değiştirebilir, "Test et"e basabilirsin.`);
+        builder.writeCode(localCode(item.code), `"${item.title}" editöre yazıldı. Sayıları üstteki formdan değiştirebilir, "Test et"e basabilirsin.`);
         openTemplateForm(item);
       });
       return button;
@@ -130,7 +131,7 @@ async function applyTemplateForm(thenTest) {
   }
   try {
     const { code } = await postTemplateCode(item.key, params);
-    builder.writeCode(code, `"${item.title}" yeni sayılarla editöre yazıldı.`);
+    builder.writeCode(localCode(code), `"${item.title}" yeni sayılarla editöre yazıldı.`);
   } catch (failure) {
     error.textContent = failure.message;
     return false;
@@ -326,7 +327,7 @@ async function submitRules(event) {
   try {
     const { code } = await postRulesCode(body);
     $('kural-penceresi').close();
-    builder.writeCode(code, `"${body.name}" kurallardan koda çevrildi. Test etmek için "Test et"e bas.`);
+    builder.writeCode(localCode(code), `"${body.name}" kurallardan koda çevrildi. Test etmek için "Test et"e bas.`);
   } catch (problem) {
     error.textContent = problem.message;
   } finally {

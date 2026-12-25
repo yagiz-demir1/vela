@@ -49,6 +49,7 @@ export const TOPICS = [
     covers: ['pencere:gosterge-ayarlari', 'pencere:gosterge-editoru'],
     text: [
       '"Göstergeler" menüsünden gösterge eklersin; faiz ve enflasyon serileri de buradadır.',
+      'Piyasanın geneli: endeks hisselerinin yüzde kaçı yükselişte, VIX ve getiri eğrisi. Genişlik bir gün geriden gelir.',
       'Göstergenin ayar penceresinde uzunluk ve çizgi biçimi değişir.',
       '"Kendi göstergen": Python fonksiyonu yazarsın; "Dene" ile denetlenir, kod ayrı süreçte sınırlı izinle çalışır.',
     ],
@@ -95,7 +96,7 @@ export const TOPICS = [
     text: [
       'Dönem: Geliştirme (ayar yapılan veri) ve Final (saklanan veri; en sonda bir kez bak).',
       'Varsayımlar: işlem zamanı, ödünç maliyeti, para birimi ve nakit faizi. Maliyet her alım ve satımdan düşülür.',
-      'Risk: zarar kes, pozisyon boyutu ve azami düşüş sınırı.',
+      'Risk: zarar kes, kâr al, takip eden stop, limitli giriş, pozisyon boyutu ve azami düşüş sınırı.',
     ],
     target: () => $('test-ayarlari'),
     before: () => openTab('sekme-kod'),
@@ -146,17 +147,6 @@ export const TOPICS = [
     ],
     target: () => [$('sekme-toplu'), $('strateji-karsilastir')],
     before: () => openTab('sekme-toplu'),
-  },
-  {
-    group: 'Strateji paneli',
-    title: 'Strateji karması sekmesi',
-    covers: ['sekme:portfoy'],
-    text: [
-      'Birden çok strateji aynı sermayeyi paylaşarak geçmişte birlikte test edilir (pay boşsa eşit).',
-      'Benzerlik tablosu stratejilerin birlikte hareket edip etmediğini gösterir: benzer olanlar riski dağıtmaz.',
-    ],
-    target: () => $('sekme-portfoy'),
-    before: () => openTab('sekme-portfoy'),
   },
   {
     group: 'Strateji paneli',
@@ -311,6 +301,17 @@ export const TOPICS = [
     ],
     target: () => $('capraz-baslat'),
     page: 'capraz',
+  },
+  {
+    group: 'Strateji atölyesi',
+    title: 'Strateji karması',
+    covers: ['sayfa:karma'],
+    text: [
+      'Birden çok strateji aynı sermayeyi paylaşarak geçmişte birlikte test edilir (pay boşsa eşit).',
+      'Benzerlik tablosu stratejilerin birlikte hareket edip etmediğini gösterir: benzer olanlar riski dağıtmaz.',
+    ],
+    target: () => $('portfoy-test-et'),
+    page: 'karma',
   },
   {
     group: 'Strateji atölyesi',

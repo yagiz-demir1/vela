@@ -263,7 +263,7 @@ def test_batch_test_shows_every_symbol_and_opens_the_chart(app):
     assert "Ortalama kesişimi" in app.page.inner_text("#toplu-baslik") and "Emtia" in app.page.inner_text("#toplu-baslik")
     sharpes = app.page.eval_on_selector_all(BATCH_ROWS, "(rows) => rows.map((row) => Number(row.dataset.sharpe))")
     assert sharpes == sorted(sharpes, reverse=True)  # Sharpe'a göre büyükten küçüğe
-    assert len(app.page.locator(f"{BATCH_ROWS} >> nth=0").locator("td").all()) == 9  # G-122: "Reel" sütunu
+    assert len(app.page.locator(f"{BATCH_ROWS} >> nth=0").locator("td").all()) == 12  # G-122: "Reel"; G-1460: Sortino, kâr faktörü, en kötü / en iyi
 
     symbol = rows.nth(1).get_attribute("data-sembol")
     rows.nth(1).click()  # satır o sembolün grafiğini açar; sekme açık kalır
@@ -501,13 +501,41 @@ def test_report_download_after_a_test(app):
     with app.page.expect_download() as info:
         app.page.click("#rapor-indir")
     download = info.value
-    assert download.suggested_filename.startswith("vela-rapor-")
+    assert download.suggested_filename.startswith("velmast-rapor-")
     assert download.suggested_filename.endswith("-THYAO.IS-" + download.suggested_filename[-13:-3] + ".md")
     text = open(download.path(), encoding="utf-8").read()
     assert text.startswith("# ")
     for part in ("THYAO.IS", "Toplam getiri", "## Notlar", "Sharpe farkı", "## Metrikler", "Yıllık oynaklık",
                  "## İşlemler", "Giriş fiyatı", "```python", "@strateji"):
         assert part in text, part
+    assert app.problems == []
+
+
+def test_trades_download_as_csv_and_measures_agree_with_it(app):
+    """G-1420, G-1421: kâr faktörü indirilen listedeki net getirilerden yeniden hesaplanabilir."""
+    app.open()
+    app.strategy_tab("sonuc")
+    assert app.page.is_disabled("#islem-csv")
+    run_test(app)
+    app.strategy_tab("sonuc")
+    with app.page.expect_download() as info:
+        app.page.click("#islem-csv")
+    assert info.value.suggested_filename.startswith("velmast-islemler-") and info.value.suggested_filename.endswith(".csv")
+    raw = open(info.value.path(), encoding="utf-8").read()
+    assert raw.startswith("\ufeff#;Yön;Giriş tarihi;")
+    rows = [line.split(";") for line in raw.lstrip("\ufeff").splitlines()]
+    assert len(rows) - 1 == app.page.locator("#islem-tablosu tbody tr").count()
+    values = {name: [float(row[at].replace(",", ".")) for row in rows[1:]] for at, name in enumerate(rows[0])
+              if name.endswith("(%)")}
+    for worst, gain, best in zip(values["En kötü nokta (%)"], values["Getiri (%)"], values["En iyi nokta (%)"]):
+        assert worst <= gain + 1e-6 and gain <= best + 1e-6 and worst <= 0 <= best
+    net = values["Net getiri (%)"]
+    lost = -sum(value for value in net if value < 0)
+    measures = dict(app.page.eval_on_selector_all(
+        "#strateji-metrikler tbody tr", "rows => rows.map(r => [r.children[0].textContent, r.children[1].textContent])"))
+    expected = f"{sum(value for value in net if value > 0) / lost:.2f}".replace(".", ",") if lost else "zararlı işlem yok"
+    assert measures["Kâr faktörü"] == expected
+    assert measures["Sortino"] != "–"
     assert app.problems == []
 
 
@@ -613,3 +641,48 @@ def test_tax_and_fund_cost_are_off_by_default_and_reported_when_set(app):
     app.page.locator("#varsayim-vergi").press_sequentially("1e")  # okunamayan yazı 0 sayılıp vergi sessizce kapanmaz
     app.page.click("#varsayim-tamam")
     assert app.page.is_visible("#varsayim-penceresi") and "Vergi oranı" in app.page.inner_text("#varsayim-hata")
+
+
+def test_buy_and_hold_annual_values_are_filled(app):
+    """G-1372: sonuç tablosunda al-tut'un yıllık getirisi ve oynaklığı da yazar ("—" değil)."""
+    app.open()
+    run_test(app)
+    app.strategy_tab("sonuc")
+    rows = {cells[0]: cells[1:] for cells in app.page.eval_on_selector_all(
+        "#strateji-metrikler tr", "rows => rows.map(r => [...r.children].map(c => c.textContent.trim()))")}
+    for name in ("Yıllık getiri", "Yıllık oynaklık"):
+        assert "%" in rows[name][1], rows[name]
+
+
+HOURLY_CODE = '''@strateji(ad="Saatlik ortalama")
+def k(f, g, p):
+    ust = f.close > g.sma(20)
+    return ust, ~ust
+'''
+
+
+def test_hourly_test_runs_for_crypto_and_explains_itself_elsewhere(app):
+    """G-1472: Test ayarlarında mum boyu; kriptoda saatli işlem listesi, hissede nedeni yazan ret."""
+    app.open("#BTCUSDT/1d")
+    app.page.fill("#strateji-kodu", HOURLY_CODE)
+    app.reveal("#strateji-mum")
+    app.page.select_option("#strateji-mum", "1h")
+    assert "saatlik" in app.page.inner_text("#test-ayar-ozet")
+    run_test(app)
+    header = app.page.inner_text("#strateji-ozet .baslik")
+    assert "BTCUSDT" in header and "sonraki saatin açılışı" in header and header.endswith("· saatlik"), header
+    app.strategy_tab("sonuc")
+    head = app.page.inner_text("#islem-tablosu thead")
+    assert "Süre (saat)" in head and "Gün" not in head
+    assert ":00" in app.page.inner_text("#islem-tablosu tbody tr:first-child")
+    app.page.click("#strateji-karsilastir")
+    assert "günlük mumla" in app.page.inner_text("#strateji-durum")
+    assert not app.page.is_visible("#karsilastir-penceresi")
+    assert app.problems == []
+
+    app.open("#THYAO.IS/1d")  # kod ve mum seçimi kalır
+    app.legend()
+    app.strategy_tab("kod")
+    run_test(app)
+    assert "sadece kripto" in app.page.inner_text("#strateji-durum")
+    assert only_strategy_request_failed(app.problems), app.problems

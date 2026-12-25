@@ -11,6 +11,7 @@ import os
 import string
 import sys
 import threading
+import types
 from typing import Any, Callable, Dict, Optional
 
 import pandas as pd
@@ -79,6 +80,10 @@ def _check_import(module: str, names=()) -> None:
 
 def safe_import(name, globals=None, locals=None, fromlist=(), level=0):
     """Strateji/gösterge kodunun `import`u: sadece ALLOWED_IMPORTS ve alt modülleri (G-907, çalışma anı koruması)."""
+    # numpy'nin C kodu `dizi.mean()` gibi çağrılarda kendi parçasını, çağıran kodun (stratejinin) `__import__`uyla ister ve
+    # dönen değeri değil yüklü modülü kullanır (G-1401). Koda boş modül döner: iç modüle erişim açılmaz.
+    if level == 0 and name.startswith("numpy._core.") and name in sys.modules:
+        return types.ModuleType("strateji.numpy")
     if level != 0:
         raise ImportError("İzin verilmeyen içe aktarma: bağıl içe aktarma")
     _check_import(name, tuple(fromlist or ()))
@@ -212,6 +217,8 @@ def _worker(
                 "params": {name: transfer.plain(value) for name, value in eff_params.items()},
                 "positions": transfer.pack_series(outcome.positions),
                 "legs": transfer.pack_legs(outcome.legs),
+                "orders": transfer.pack_orders(outcome.orders),
+                "fresh": transfer.pack_optional(outcome.fresh),
                 "lookahead": transfer.pack_days(la, prices.index),
                 "late_series": late,
             }
@@ -245,10 +252,16 @@ LAYERS_REFUSED = ("Bu strateji katmanlı (spot, vadeli, opsiyon); bu bölüm onu
                   "yaz, Parametre arama ya da grafiğin altındaki tek sembol testinde dene.")
 
 
-def _check_timing(msg: dict, timings: tuple, layers: bool) -> None:
+ORDERS_REFUSED = ("Bu strateji gün içi emir (stop, kâr al, limit) kullanıyor; bu bölüm onu ölçemez. Geriye dönük test → "
+                  "Kendi stratejini yaz, Parametre arama, toplu test ya da grafiğin altındaki tek sembol testinde dene.")
+
+
+def _check_timing(msg: dict, timings: tuple, layers: bool, orders: bool) -> None:
     """G-970: pozisyonu kapanış pozisyonu sanan bölümler (toplu test, takip, alarm…) açılışla işlem yapan stratejiyi
     çalıştırmaz: sonuç sessizce yanlış çıkardı. Bu zamanları ölçebilen çağıran `timings` ile izin verir. Katmanlı
-    strateji (vadeli, opsiyon; G-1220) için aynı izin `layers`'tır."""
+    strateji (vadeli, opsiyon; G-1220) için aynı izin `layers`, gün içi emirler (G-1411) için `orders`'tır."""
+    if msg["orders"] and not orders:
+        raise ValueError(ORDERS_REFUSED)
     if msg["legs"] is not None and not layers:
         raise ValueError(LAYERS_REFUSED)
     if msg["timing"] not in timings:
@@ -279,7 +292,8 @@ def _with_companions(code: str, frames: dict, read_daily: Optional[Callable],
     if read_daily is None or not ends:
         return named, None
     symbols = dict.fromkeys(prices.attrs["symbol"] for prices in named.values())
-    return named, companions.StrictLoader(companions.collect(code, symbols, max(ends), read_daily), fresh)
+    return named, companions.StrictLoader(companions.collect(code, symbols, max(ends), read_daily), fresh,
+                                          companions.collect_breadth(code, max(ends)))
 
 
 def run_strategy_code(
@@ -293,8 +307,9 @@ def run_strategy_code(
     symbol: Optional[str] = None,
     read_daily: Optional[Callable[[str], pd.DataFrame]] = None,
     layers: bool = False,
+    orders: bool = False,
 ) -> dict[str, Any]:
-    """Strateji kodunu ayrı süreçte, zaman ve bellek sınırlarıyla çalıştırır. `timings`, `layers`: `_check_timing`; `live`: sadece
+    """Strateji kodunu ayrı süreçte, zaman ve bellek sınırlarıyla çalıştırır. `timings`, `layers`, `orders`: `_check_timing`; `live`: sadece
     bugünün sinyali okunur, geçmiş ölçülmez (alarm); o zaman testte yasak seriler serbesttir (G-1030). `symbol`, `read_daily`:
     endekse ve sektöre göre göstergeler için (G-1071); verilmezse o göstergeler hata verir."""
     check_code(code)
@@ -308,7 +323,7 @@ def run_strategy_code(
     if not msg.get("ok"):
         raise ValueError(msg.get("error", "Bilinmeyen strateji hatası"))
 
-    _check_timing(msg, timings, layers)
+    _check_timing(msg, timings, layers, orders)
     index = prices[symbol].index
     return {
         "name": msg["name"],
@@ -317,6 +332,8 @@ def run_strategy_code(
         "timing": msg["timing"],
         "positions": transfer.unpack_series(msg["positions"], index),
         "legs": transfer.unpack_legs(msg["legs"], index),
+        "orders": transfer.unpack_orders(msg["orders"], index),
+        "fresh": transfer.unpack_optional(msg["fresh"], index),
         "lookahead": transfer.unpack_days(msg["lookahead"], index),
         "late_series": msg["late_series"],
     }
@@ -614,7 +631,7 @@ def _worker_many(conn, code: str, frames: dict, params: Optional[Dict[str, Any]]
         strat = compile_strategy(code)
         user_params = params or {}
         frames = {symbol: strat.prepared(prices) if len(prices) else prices for symbol, prices in frames.items()}
-        positions, legs, errors = {}, {}, {}
+        positions, legs, orders, renewed, errors = {}, {}, {}, {}, {}
         relative._LOADER.set(loader or companions.StrictLoader({}))  # süreç tek kullanımlık: geri almak gerekmez
         late = coverage.start_recording()  # G-1161
         for symbol, prices in frames.items():
@@ -626,6 +643,10 @@ def _worker_many(conn, code: str, frames: dict, params: Optional[Dict[str, Any]]
                 positions[symbol] = transfer.pack_series(outcome.positions)
                 if outcome.legs is not None:
                     legs[symbol] = transfer.pack_legs(outcome.legs)
+                if outcome.orders is not None:
+                    orders[symbol] = transfer.pack_orders(outcome.orders)
+                if outcome.fresh is not None:
+                    renewed[symbol] = transfer.pack_series(outcome.fresh)
             except MemoryError:
                 raise
             except Exception as exc:  # stratejinin o semboldeki hatası; diğer semboller sürer
@@ -639,7 +660,8 @@ def _worker_many(conn, code: str, frames: dict, params: Optional[Dict[str, Any]]
         lookahead = {symbol: transfer.pack_days(lookahead_dates(strat, frames[symbol], **user_params), frames[symbol].index)
                      for symbol in list(positions)[:lookahead_symbols]}
         conn.send({"ok": True, "name": str(strat.name), "direction": strat.direction, "timing": strat.timing,
-                   "params": {name: transfer.plain(value) for name, value in {**strat.params, **user_params}.items()}, "positions": positions, "legs": legs or None, "errors": errors,
+                   "params": {name: transfer.plain(value) for name, value in {**strat.params, **user_params}.items()}, "positions": positions, "legs": legs or None,
+                   "orders": orders or None, "fresh": renewed, "errors": errors,
                    "lookahead": lookahead, "late_series": late})
     except BaseException as exc:
         message, is_memory = _error_text(exc)
@@ -665,6 +687,7 @@ def run_strategy_code_many(
     read_daily: Optional[Callable[[str], pd.DataFrame]] = None,
     fresh: bool = False,
     layers: bool = False,
+    orders: bool = False,
 ) -> dict[str, Any]:
     """Strateji kodunu tek alt süreçte bütün sembollerde çalıştırır (G-097, araştırma ajanı).
 
@@ -674,7 +697,8 @@ def run_strategy_code_many(
     `lookahead_symbols=0`: geçmiş ölçülmüyor (takip, bugünkü durum); testte yasak seriler o zaman serbesttir (G-1030).
     `read_daily`: endekse ve sektöre göre göstergeler için (G-1071); verilmezse o göstergeler hata verir. `fresh`:
     endeksin ve sektörün son gün kapanışı da gelmiş olmalı (takip kaydı). `layers`: katmanlı strateji kabul edilir;
-    `legs` o zaman {sembol: katmanlar}, öteki stratejilerde None (`_check_timing`).
+    `legs` o zaman {sembol: katmanlar}, öteki stratejilerde None (`_check_timing`). `orders`:
+    gün içi emirler kabul edilir; `orders` {sembol: emirler} ya da None, `fresh` {sembol: giriş koşulunun yenilendiği günler}.
     """
     check_code(code)
     if lookahead_symbols:
@@ -685,12 +709,15 @@ def run_strategy_code_many(
     msg = _run_in_subprocess(_worker_many, (code, frames, params, memory_mb, lookahead_symbols, loader), timeout)
     if not msg.get("ok"):
         raise ValueError(msg.get("error", "Bilinmeyen strateji hatası"))
-    _check_timing(msg, timings, layers)
+    _check_timing(msg, timings, layers, orders)
     result = {key: msg[key] for key in ("name", "params", "direction", "timing", "errors", "late_series")}
     result["positions"] = {symbol: transfer.unpack_series(packed, frames[symbol].index)
                            for symbol, packed in msg["positions"].items()}
     result["legs"] = msg["legs"] and {symbol: transfer.unpack_legs(packed, frames[symbol].index)
                                       for symbol, packed in msg["legs"].items()}
+    result["orders"] = msg["orders"] and {symbol: transfer.unpack_orders(packed, frames[symbol].index)
+                                          for symbol, packed in msg["orders"].items()}
+    result["fresh"] = {symbol: transfer.unpack_series(packed, frames[symbol].index) for symbol, packed in msg["fresh"].items()}
     result["lookahead"] = {symbol: transfer.unpack_days(packed, frames[symbol].index)
                            for symbol, packed in msg["lookahead"].items()}
     return result

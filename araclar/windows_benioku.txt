@@ -1,3 +1,55 @@
+Velmast - Windows program (old names: Adiutorius, Vela)
+(Türkçesi aşağıda.)
+=======================================================
+
+Opening
+-------
+0. Optional: before opening, check in PowerShell that the file is the same as the one on GitHub:
+   Get-FileHash Velmast.exe
+   The value must match the SHA-256 shown on the page of the version you downloaded. If it does not, do not open it.
+1. Double-click Velmast.exe. You do not need to install Python or anything else.
+2. If Windows says "Windows protected your PC": "More info" -> "Run anyway".
+   (The program is not signed; every unsigned program shows this warning.)
+   Some antivirus programs may also block an unsigned new file by mistake.
+3. On first launch the program installs itself to %LOCALAPPDATA%\Programs\Velmast and adds a "Velmast" shortcut to
+   the desktop and the Start menu. Use that shortcut from then on.
+   The installed program moves its own old copies on the desktop and in Downloads (and in folders there) to the Recycle
+   Bin and points their shortcuts at itself. It does not touch other files or your data.
+4. While it opens you see the Velmast logo, then Velmast opens in its own window (no black window).
+5. Prices are downloaded from Yahoo the first time you open a symbol: you need internet.
+
+Language
+--------
+The program opens in English. Settings -> Language switches to Türkçe or Deutsch.
+
+Updates
+-------
+Every launch checks GitHub for the latest version. A new version is downloaded, its checksum (SHA-256) is compared with
+GitHub's, and the program reopens. Without internet the current version opens. The installed version is shown at the
+bottom of the screen. A program installed under an old name (Adiutorius or Vela) moves to the new name by itself; its
+shortcut, program folder and data folder are renamed and no data is lost.
+
+Closing
+-------
+Close the Velmast window; the program stops.
+
+Uninstalling
+------------
+Windows Settings -> Apps -> Installed apps -> Velmast -> Uninstall; or in the program Settings -> About ->
+"Uninstall". It asks whether to keep your records; if you choose nothing they stay. Backups in Documents are not deleted.
+
+Data
+----
+Downloaded prices, financial statements, watchlists, drawings and strategies are in:
+    %LOCALAPPDATA%\Velmast
+Updates do not lose data. If something goes wrong, see %LOCALAPPDATA%\Velmast\vela_gunluk.txt
+
+Security
+--------
+The program can only be opened from this computer (127.0.0.1); other devices on the network cannot connect.
+It does not trade, does not connect to a broker and does not ask for passwords or keys.
+
+
 Velmast - Windows programı (eski adları Adiutorius, Vela)
 =========================================================
 

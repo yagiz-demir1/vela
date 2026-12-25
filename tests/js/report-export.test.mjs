@@ -37,6 +37,6 @@ test('reportMarkdown: başlık, özet, notlar, tablolar ve kod sırayla', () => 
 
 test('reportFileName: güvenli ad, sembol ve tarih', () => {
   assert.equal(reportFileName('Ortalama kesişimi / v2', 'THYAO.IS', '2026-12-11'),
-    'vela-rapor-ortalama-kesisimi-v2-THYAO.IS-2026-12-11.md');
-  assert.equal(reportFileName('', '^GSPC', '2026-12-11'), 'vela-rapor-strateji-GSPC-2026-12-11.md');
+    'velmast-rapor-ortalama-kesisimi-v2-THYAO.IS-2026-12-11.md');
+  assert.equal(reportFileName('', '^GSPC', '2026-12-11'), 'velmast-rapor-strateji-GSPC-2026-12-11.md');
 });

@@ -18,6 +18,8 @@ için gereken veri) rejimsizdir. Bir günün getirisi, bir önceki kapanışta b
 import numpy as np
 import pandas as pd
 
+from vela.metrics.year import days_per_year
+
 UP = "yukselis"
 DOWN = "dusus"
 FLAT = "yatay"
@@ -141,8 +143,8 @@ def _chain_drawdown(daily: pd.Series) -> float:
     return float((curve / np.maximum.accumulate(curve) - 1).min())
 
 
-def _annualize(total: float, days: int) -> float:
-    return float((1 + total) ** (252 / days) - 1) if 1 + total > 0 else -1.0
+def _annualize(total: float, days: int, year: float) -> float:
+    return float((1 + total) ** (year / days) - 1) if 1 + total > 0 else -1.0
 
 
 def regime_segments(regimes: pd.Series) -> list[dict]:
@@ -183,7 +185,7 @@ def regime_breakdown(equity: pd.Series, benchmark: pd.Series, regimes: pd.Series
     benchmark_daily = benchmark.reindex(equity.index).pct_change()
     held = positions.reindex(equity.index).fillna(0).shift(1).fillna(0) != 0
     valid = labels.notna() & strategy_daily.notna()
-    total = int(valid.sum())
+    total, year = int(valid.sum()), days_per_year(equity.index)
     rows = []
     for regime in order:
         mask = valid & (labels == regime)
@@ -201,8 +203,8 @@ def regime_breakdown(equity: pd.Series, benchmark: pd.Series, regimes: pd.Series
             "strategy_return": strategy_total,
             "benchmark_return": benchmark_total,
             "in_market": float(held[mask].mean()) if days else None,
-            "annual_strategy": _annualize(strategy_total, days) if enough else None,
-            "annual_benchmark": _annualize(benchmark_total, days) if enough else None,
+            "annual_strategy": _annualize(strategy_total, days, year) if enough else None,
+            "annual_benchmark": _annualize(benchmark_total, days, year) if enough else None,
             "max_drawdown": _chain_drawdown(strategy_part) if days else None,
             "enough": enough,
             "p_value": excess_p_value(strategy_part - benchmark_part) if enough else None,

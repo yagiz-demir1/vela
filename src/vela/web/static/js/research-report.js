@@ -4,10 +4,13 @@
 // kırılımı. Hesaplar sunucuda (`research/evaluate.py` → `details`); bu modül sadece gösterir. G-770'ten önce test
 // edilen adaylarda `details` yoktur: o bölümler yerine kısa not yazılır.
 
-import { percent, decimal, isoDay, tone } from './format.js';
+import { beats, percent, decimal, isoDay, tied, tone } from './format.js';
 import { $, element } from './dom.js';
 import { BEST_TRADES_LABEL, bestTradesNote } from './best-trades.js';
 import { layerReport } from './layer-report.js';
+import { PROFIT_FACTOR_HINT, SORTINO_HINT, profitFactorText } from './trade-measures.js';
+import { localCode } from './code-notes.js';
+import { ordersRow } from './risk.js';
 
 const BIG_CLASS = 'rapor-buyuk';
 const DIRECTIONS = { uzun: 'Uzun', kisa: 'Kısa' };
@@ -60,7 +63,7 @@ export function ideaText(code) {
 function ideaSection(candidate) {
   const result = candidate.result;
   const parts = [];
-  const idea = ideaText(candidate.code);
+  const idea = ideaText(localCode(candidate.code));
   if (idea) {
     const text = element('p', 'rapor-fikir', idea);
     text.translate = false; // modelin yazdığı metin
@@ -86,6 +89,7 @@ const METRIC_ROWS = [
   ['Yıllık getiri', 'annual_return', 'yuzde'],
   ['Yıllık oynaklık', 'annual_volatility', 'oynaklik'], // işaretsiz; farkı renklenmez (düşük oynaklık iyi ya da kötü değil)
   ['Sharpe', 'sharpe', 'sayi'],
+  ['Sortino', 'sortino', 'sayi', SORTINO_HINT], // önceden test edilen adaylarda yok
   ['En büyük düşüş', 'max_drawdown', 'yuzde'],
   ['Reel getiri', 'real_total_return', 'yuzde'],
 ];
@@ -106,11 +110,12 @@ export function metricsSection(candidate, benchmarkName = 'Al-tut') {
   const headers = ['Ölçü', 'Strateji', benchmarkName, 'Fark'];
   if (final) headers.push('Final: strateji', 'Final: al-tut');
   const rows = [];
-  for (const [label, key, kind] of METRIC_ROWS) {
+  for (const [label, key, kind, hint] of METRIC_ROWS) {
     const ours = result.metrics[key];
     const theirs = result.benchmark[key];
     if (ours === undefined && theirs === undefined) continue; // eski hesapta reel getiri yok
     const row = element('tr');
+    if (hint) row.title = hint;
     const difference = ours === null || theirs === null || ours === undefined || theirs === undefined
       ? null : ours - theirs;
     row.append(cell('th', label), cell('td', metricText(ours, kind)), cell('td', metricText(theirs, kind)),
@@ -121,23 +126,30 @@ export function metricsSection(candidate, benchmarkName = 'Al-tut') {
   const details = result.details;
   const extra = [
     ['İşlem sayısı', String(result.metrics.trades), final ? String(final.metrics.trades) : null],
-    ['Kazanan işlem oranı', percent(details?.win_rate), final ? percent(final.details?.win_rate) : null],
+    ['Kazanan işlem oranı', percent(details?.win_rate ?? result.metrics.hit_rate), final ? percent(final.details?.win_rate) : null],
     ['Ortalama pozisyon süresi (gün)', decimal(details?.avg_hold_days), final ? decimal(final.details?.avg_hold_days) : null],
     ['Piyasada kalma', percent(details?.exposure), final ? percent(final.details?.exposure) : null],
   ];
+  if (result.metrics.profit_factor !== undefined) { // G-1420; önceden test edilen adaylarda yok
+    const rate = details?.win_rate ?? result.metrics.hit_rate;
+    extra.push(['Kâr faktörü', profitFactorText(result.metrics.profit_factor, rate),
+      final ? profitFactorText(final.metrics.profit_factor, final.details?.win_rate) : null, PROFIT_FACTOR_HINT]);
+  }
   if (result.without_best) { // G-1012; önceden test edilen adaylarda yok
     extra.push([BEST_TRADES_LABEL, percent(result.without_best.total_return, true),
       final ? percent(final.without_best?.total_return, true) : null]);
   }
-  for (const [label, value, finalValue] of extra) {
+  for (const [label, value, finalValue, hint] of extra) {
     if (!result.windows && value === '–') continue; // Sonuç geçmişi (G-1262): bu ölçüler o kayıtta yok
     const row = element('tr');
+    if (hint) row.title = hint;
     row.append(cell('th', label), cell('td', value), cell('td', '–'), cell('td', ''));
     if (final) row.append(cell('td', finalValue), cell('td', '–'));
     rows.push(row);
   }
   const best = bestTradesNote(result.without_best, result.metrics.total_return, result.benchmark.total_return);
   return section('Özet ölçüler', table(headers, rows, 'rapor-olculer'),
+    ...(result.orders ? [ordersRow(result.orders)] : []), // G-1411: gün içi emirler
     ...(best ? [element('p', best.warning ? 'uyari-kutusu' : 'soluk-not', best.text)] : []));
 }
 
@@ -161,9 +173,15 @@ function yearlySection(details) {
     row.append(cell('th', String(year.year)), signedCell(year.strategy), signedCell(year.benchmark), signedCell(difference));
     return row;
   });
-  const beaten = details.yearly.filter((y) => y.strategy !== null && y.benchmark !== null && y.strategy > y.benchmark).length;
+  const beaten = details.yearly.filter((y) => beats(y.strategy, y.benchmark)).length;
   const summary = element('p', 'soluk-not', `Al-tut'tan iyi yıl: ${beaten} / ${details.yearly.length}`);
   return section('Yıllara göre getiri', table(['Yıl', 'Strateji', 'Al-tut', 'Fark'], rows, 'rapor-yillar'), summary);
+}
+
+/** Eşit yıl ne kazanç ne kayıptır (G-1366). */
+function betterCell(window) {
+  if (tied(window.strategy, window.benchmark)) return cell('td', '=', 'soluk-not');
+  return cell('td', window.beat ? '✓' : '✗', window.beat ? 'yukari' : 'asagi');
 }
 
 function windowsSection(result) {
@@ -174,7 +192,7 @@ function windowsSection(result) {
   const rows = result.windows.map((window) => {
     const row = element('tr');
     row.append(cell('th', `${isoDay(window.start)} – ${isoDay(window.end)}`), signedCell(window.strategy),
-      signedCell(window.benchmark), cell('td', window.beat ? '✓' : '✗', window.beat ? 'yukari' : 'asagi'));
+      signedCell(window.benchmark), betterCell(window));
     return row;
   });
   return section('Kayan pencere (3 yıl eğitim, 1 yıl test)',
@@ -195,7 +213,8 @@ function symbolsSection(details, layered) {
   });
   const beaten = details.symbols.filter((s) => s.strategy !== null && s.buy_hold !== null && s.strategy > s.buy_hold).length;
   const note = element('p', 'soluk-not', (layered ? 'Her sembol kendi hesabında; işlem maliyeti ve nakit faizi dahil. '
-    : 'Her sembol tek başına; işlem maliyeti ve nakit faizi hariç. ')
+    : details.symbols_cash ? 'Her sembol tek başına; işlem maliyeti hariç, nakit faizi dahil. '
+      : 'Her sembol tek başına; işlem maliyeti ve nakit faizi hariç. ')
     + `Al-tut'tan iyi sembol: ${beaten} / ${details.symbols.length}`);
   return section('Sembollere göre',
     table(['Sembol', 'Strateji', 'Al-tut', 'Fark', 'İşlem', 'İsabet', 'Piyasada'], rows, 'rapor-semboller'), note);

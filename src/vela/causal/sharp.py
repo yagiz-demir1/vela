@@ -226,7 +226,7 @@ def headline_window(column: str, day, previous_day) -> tuple[pd.Timestamp, pd.Ti
 
 
 def _headline_time(row: dict) -> pd.Timestamp | None:
-    value = row.get("published_utc") or row.get("first_seen_utc")
+    value = news.published(row) or row.get("first_seen_utc")
     if not value:
         return None
     try:
@@ -247,10 +247,7 @@ def candidate_headlines(headlines: list[dict], start: pd.Timestamp, end: pd.Time
     for row in headlines or []:
         moment = _headline_time(row)
         if symbol and news.kind_of(row.get("source", "")) == "sirket":
-            # KAP başlığı ".IS" olmadan ("THYAO Özel Durum…") ve sadece BIST hissesine; öteki kaynaklar sembolün kendisiyle
-            own = (symbol.removesuffix(".IS") + " ") if row.get("source") == "kap" and symbol.endswith(".IS") else \
-                (None if row.get("source") == "kap" else symbol + " ")
-            if own is None or not str(row.get("title", "")).upper().startswith(own):
+            if news.company_of(row.get("source", ""), row.get("title", "")) != symbol:
                 continue
         if moment is not None and start < moment <= end:
             item = {k: row.get(k, "") for k in ("id", "source", "title", "url", "published_utc", "first_seen_utc")}

@@ -68,7 +68,8 @@ def test_batch_reports_every_symbol_against_buy_and_hold_and_matches_the_single_
     assert sorted(row["symbol"] for row in rows) == sorted(SYMBOLS)
     for row in rows:
         assert set(row) == {"symbol", "name", "total_return", "sharpe", "max_drawdown", "trades",
-                            "bench_total_return", "bench_sharpe", "beat", "real_total_return", "bench_real_total_return"}
+                            "bench_total_return", "bench_sharpe", "beat", "real_total_return", "bench_real_total_return",
+                            "sortino", "bench_sortino", "profit_factor", "hit_rate", "avg_worst", "avg_best"}
         assert row["beat"] == (row["sharpe"] > row["bench_sharpe"])
         assert row["trades"] > 0 and row["max_drawdown"] <= 0
     assert [row["sharpe"] for row in rows] == sorted((row["sharpe"] for row in rows), reverse=True)
@@ -77,8 +78,8 @@ def test_batch_reports_every_symbol_against_buy_and_hold_and_matches_the_single_
     summary = body["summary"]
     assert summary["tested"] == 3 and summary["beat"] == sum(row["beat"] for row in rows)
     assert summary["median_sharpe"] == pytest.approx(float(np.median([row["sharpe"] for row in rows])))
-    assert set(summary["portfolio"]) == set(summary["benchmark"]) == {"total_return", "sharpe", "max_drawdown",
-                                                                      "real_total_return"}
+    assert set(summary["benchmark"]) == {"total_return", "sharpe", "sortino", "max_drawdown", "real_total_return"}
+    assert set(summary["portfolio"]) == set(summary["benchmark"]) | {"profit_factor", "hit_rate"}
     assert body["errors"] == {} and body["failed"] == [] and body["lookahead"] is False
 
     # Aynı kod, aynı sembol, aynı dönem: toplu testteki satır tek sembol testiyle aynı sonucu verir.

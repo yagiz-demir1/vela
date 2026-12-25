@@ -57,14 +57,7 @@ class LayeredBook:
         `removed`: sembol → hesaptan çıkarılacak günlük getiri (en iyi işlemler olmasaydı)."""
         daily = {}
         for symbol, run in self.symbol_runs(cost_multiple).items():
-            own = run.returns.copy()
-            own.iloc[0] = run.equity.iloc[0] - 1.0  # ilk günün maliyeti
-            if removed is not None and symbol in removed:
-                own = own - removed[symbol]
-            fx = self.accounts[symbol].fx
-            if fx is not None:
-                own = (1.0 + own) * (fx / fx.shift(1)).fillna(1.0) - 1.0
-            daily[symbol] = own
+            daily[symbol] = self._measured(symbol, run, None if removed is None else removed.get(symbol))
         table = pd.DataFrame(daily).reindex(index=inside.index, columns=inside.columns).fillna(0.0)
         returns = (table * self._shares(inside)).sum(axis=1)
         if self.cash is not None:
@@ -72,11 +65,32 @@ class LayeredBook:
             returns = returns.where(~empty | inside.any(axis=1), self.cash)
         return pd.DataFrame({"returns": returns, "equity": (1.0 + returns).cumprod()})
 
+    def _measured(self, symbol: str, run: LayerRun, removed: np.ndarray | None = None) -> pd.Series:
+        """Sembolün hesabının günlük getirisi ölçüm parasında; `removed`: çıkarılacak günlük getiri (yerel parada)."""
+        own = run.returns.copy()
+        own.iloc[0] = run.equity.iloc[0] - 1.0  # ilk günün maliyeti
+        if removed is not None:
+            own = own - removed
+        fx = self.accounts[symbol].fx
+        return own if fx is None else (1.0 + own) * (fx / fx.shift(1)).fillna(1.0) - 1.0
+
+    def _symbol_return(self, symbol: str, run: LayerRun, inside: pd.DataFrame | None) -> float:
+        """Sembolün tek başına getirisi: al-tut sütunuyla aynı parada ve sembolün sayıldığı günlerde (G-1402)."""
+        own = self._measured(symbol, run)
+        if inside is not None:
+            counted = inside[symbol].reindex(own.index).eq(True)
+            own = own.where(counted | counted.shift(1, fill_value=False), 0.0)
+        return float((1.0 + own).prod() - 1.0)
+
     def trade_count(self) -> int:
         return sum(len(run.trades) for run in self.symbol_runs().values())
 
+    def trade_returns(self) -> list[float]:
+        """Bütün işlemlerin getirisi (`trade_gains`: maliyet ve büyüklük dahil)."""
+        return [gain for run in self.symbol_runs().values() for gain in trade_gains(run)]
+
     def win_rate(self) -> float | None:
-        gains = [gain for run in self.symbol_runs().values() for gain in trade_gains(run)]
+        gains = self.trade_returns()
         return sum(gain > ZERO_RETURN for gain in gains) / len(gains) if gains else None
 
     def without_best(self, inside: pd.DataFrame) -> dict:
@@ -121,7 +135,7 @@ class LayeredBook:
     def details(self, closes: pd.DataFrame, buy_hold: Callable[[str, pd.Series], float | None],
                 inside: pd.DataFrame | None = None) -> dict:
         """`report_details`in işlem ve sembol alanları. Sembol satırında getiri sembolün kendi hesabıdır (faiz ve maliyet
-        dahil); piyasada kalma: en az bir katmanın hedefi olan günler, sembolün sayıldığı günlere oranla."""
+        dahil; ölçüm parasında, sembolün sayıldığı günlerde); piyasada kalma: en az bir katmanın hedefi olan günler, sembolün sayıldığı günlere oranla."""
         rows, lengths, active = [], [], {}
         for symbol, run in self.symbol_runs().items():
             gains = trade_gains(run)
@@ -130,7 +144,7 @@ class LayeredBook:
             active[symbol] = pd.Series(held, index=run.returns.index)
             lengths += [end - start for _, start, end in run.trades]
             rows.append({"symbol": symbol, "trades": len(gains), "win_rate": won / len(gains) if len(gains) else None,
-                         "strategy": finite_or_none(float(run.equity.iloc[-1] - 1.0)),
+                         "strategy": finite_or_none(self._symbol_return(symbol, run, inside)),
                          "buy_hold": buy_hold(symbol, closes[symbol].dropna()),
                          "exposure": float(held.sum() / max(self._counted(symbol, inside).sum(), 1)), "days_held": int(held.sum())})
         return {"exposure": float(pd.DataFrame(active).reindex(closes.index).eq(True).any(axis=1).mean()),

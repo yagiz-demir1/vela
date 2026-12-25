@@ -10,6 +10,7 @@ import { originOf, originRow, recordKey } from './history-lists.js';
 import { renderAverage, renderParamMap } from './param-map.js';
 import { sendToParamSearch } from './param-search.js';
 import { openResearchCandidate, sendToBacktest } from './research.js';
+import { WORST_BEST_LABEL, profitFactorText, worstBestText } from './trade-measures.js';
 import { metricsSection, reportSections, section, table } from './research-report.js';
 
 const MARKS = { gecti: ['✓', 'Geçti'], kaldi: ['✗', 'Kaldı'], orta: ['!', 'Sınırda'], yok: ['–', 'Ölçülmedi'] };
@@ -107,10 +108,13 @@ function symbolSection(rows) {
     row.append(name, element('td', tone(item.total_return), percent(item.total_return, true)),
       element('td', tone(item.bench_total_return), percent(item.bench_total_return, true)),
       element('td', item.beat ? 'yukari' : '', decimal(item.sharpe)), element('td', '', decimal(item.bench_sharpe)),
+      element('td', '', decimal(item.sortino)), element('td', '', profitFactorText(item.profit_factor, item.hit_rate)),
+      element('td', '', worstBestText(item)), // G-1460; eski kayıtta "–"
       element('td', '', String(item.trades)));
     return row;
   });
-  return section('Sembollere göre', table(['Sembol', 'Strateji', 'Al-tut', 'Sharpe', 'Al-tut Sharpe', 'İşlem'], body, 'rapor-semboller'));
+  return section('Sembollere göre', table(['Sembol', 'Strateji', 'Al-tut', 'Sharpe', 'Al-tut Sharpe', 'Sortino', 'Kâr faktörü',
+    WORST_BEST_LABEL, 'İşlem'], body, 'rapor-semboller'));
 }
 
 function childSection(item, rows, { describe, open }) {
@@ -136,6 +140,9 @@ function originLine(item, rows, { describe, open }) {
   return [line];
 }
 
+const HOURLY_ONLY = 'Saatlik test sonucu başka teste gönderilemez: öteki testler günlük mumla çalışır.';
+const isHourly = (item) => item.assumptions?.timeframe === '1h';
+
 function sendButtons(item, source, setNote) {
   const sent = {
     origin: originOf(item), label: source.label, code: source.code, assumptions: source.assumptions, risk: source.risk,
@@ -151,7 +158,7 @@ function sendButtons(item, source, setNote) {
     button('Parametre aramaya gönder', 'gonder-parametre', () => sendToParamSearch(sent), 'Komşu ayarlar da çalışıyor mu?'),
     cross,
   ];
-  for (const node of buttons) node.disabled = !source.code;
+  for (const node of buttons) node.disabled = !source.code || isHourly(item); // G-1472: öteki testler günlük mumla
   return buttons;
 }
 
@@ -162,6 +169,7 @@ export async function historyDetail(item, rows, tools) {
   const view = await examView(item, source, rows);
   const node = element('div', 'gecmis-ayrinti');
   const note = element('p', 'soluk-not', source.code ? '' : 'Bu kayıtta kod saklanmamış: başka teste gönderilemez.');
+  if (source.code && isHourly(item)) note.textContent = HOURLY_ONLY;
   note.setAttribute('role', 'status');
   const actions = element('div', 'detay-dugmeleri');
   actions.append(...sendButtons(item, source, (text) => { note.textContent = text; }));

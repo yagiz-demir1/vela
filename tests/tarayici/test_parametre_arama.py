@@ -17,7 +17,7 @@ def test_tab_sits_between_ideas_and_cross_test(app):
     app.open()
     app.open_workshop("parametre")
     ids = app.page.eval_on_selector_all("#atolye-sekmeleri button", "bs => bs.map(b => b.id)")
-    assert ids == ["sayfa-gecmis", "sayfa-arastirma", "sayfa-parametre", "sayfa-capraz", "sayfa-nedensellik"]
+    assert ids == ["sayfa-gecmis", "sayfa-arastirma", "sayfa-parametre", "sayfa-capraz", "sayfa-karma", "sayfa-nedensellik"]
     assert app.page.is_visible("#parametre") and not app.page.is_visible("#grafik")
     assert app.problems == []
 
@@ -184,7 +184,7 @@ def test_chart_panel_has_no_sweep_tab_anymore(app):
     assert app.page.locator('[data-alt-sekme="param"]').count() == 0
     assert app.page.locator("#alt-param, #param-izgara, #param-tara").count() == 0
     menu = app.page.eval_on_selector_all(".sekme-seridi [data-alt-sekme]", "bs => bs.map(b => b.dataset.altSekme)")
-    assert menu == ["kod", "sonuc", "kayitli", "bugun", "toplu", "portfoy"]  # 19.12: faktör testi Piyasa bakışına taşındı
+    assert menu == ["kod", "sonuc", "kayitli", "bugun", "toplu"]  # 19.12: faktör testi Piyasa bakışına taşındı
     assert app.problems == []
 
 

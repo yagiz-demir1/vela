@@ -134,15 +134,24 @@ def get_corporate_actions(
         return {**base, "available": False}
 
     cache_path = Path(cache_dir if cache_dir is not None else ".cache/olaylar") / f"{safe_stem(symbol)}.json"
+    old_format = None  # G-1369: temettü verimi olmayan (G-1244 öncesi) kayıt beklemeden yenilenir
     if cache_path.is_file():
         try:
             age = datetime.now() - datetime.fromtimestamp(cache_path.stat().st_mtime)
             if age < timedelta(days=max_age_days):
-                return json.loads(cache_path.read_text(encoding="utf-8"))
+                cached = json.loads(cache_path.read_text(encoding="utf-8"))
+                if "dividend_yield" in cached:
+                    return cached
+                old_format = cached
         except (OSError, json.JSONDecodeError):
             pass
 
-    raw = (source or _yfinance_source)(symbol)
+    try:
+        raw = (source or _yfinance_source)(symbol)
+    except Exception:
+        if old_format is None:
+            raise
+        return old_format  # kaynağa ulaşılamadı: olaylar yine görünsün
     day = pd.Timestamp(today).date() if today is not None else date.today()
     earnings, next_earnings = _earnings_events(raw.get("earnings"), day)
     price_events = _price_events(raw.get("history"))

@@ -1,5 +1,5 @@
 // Sayı ve fiyat biçimleri (G-075). Arayüzde sayılar Türkçe yazılır: 1.234,50 ve %0,41.
-import { locale } from './i18n.js';
+import { locale, t } from './i18n.js';
 
 const formatters = new Map();
 
@@ -8,6 +8,7 @@ function numberFormat(decimals) {
     formatters.set(decimals, new Intl.NumberFormat(locale(), {
       minimumFractionDigits: decimals,
       maximumFractionDigits: decimals,
+      signDisplay: 'negative', // yuvarlanınca sıfır olan eksi değer "-0" yazılmaz (G-1499)
     }));
   }
   return formatters.get(decimals);
@@ -15,6 +16,22 @@ function numberFormat(decimals) {
 
 function isNumber(value) {
   return typeof value === 'number' && Number.isFinite(value);
+}
+
+/** Strateji al-tut'u yendi mi, yoksa eşit mi: hesap artığı kadar fark eşitliktir (G-1366; sunucuda `cross_symbol.beats`). */
+export function tied(ours, hold) {
+  return isNumber(ours) && isNumber(hold) && Math.abs(ours - hold) <= 1e-9 * Math.max(1, Math.abs(ours), Math.abs(hold));
+}
+
+export function beats(ours, hold) {
+  return isNumber(ours) && isNumber(hold) && ours > hold && !tied(ours, hold);
+}
+
+/** Kayan pencere özeti: "al-tut'tan iyi 8 / 22 pencere (10 eşit)"; eşit yıl kazanılmış sayılmaz. */
+export function windowsSummary(windows) {
+  const even = windows.filter((window) => tied(window.strategy, window.benchmark)).length;
+  return `Kayan pencere: al-tut'tan iyi ${windows.filter((window) => window.beat).length} / ${windows.length} pencere`
+    + (even ? ` (${even} eşit)` : '');
 }
 
 /** Dövizde 4, diğer varlıklarda 2 ondalık hane. */
@@ -37,8 +54,9 @@ export function formatChange(prevClose, close, decimals = 2) {
 }
 
 /** Yüzde işareti dilin yerinde: "12,3" → "%12,3" (Türkçe), "12.3" → "12.3%" (İngilizce), "12,3 %" (Almanca). */
-export function withPercent(text) {
-  if (locale() === 'tr-TR') return `%${text}`;
+export function withPercent(value) {
+  const text = String(value); // sayı da verilebilir (ör. ortalama boyut)
+  if (locale() === 'tr-TR') return text.startsWith('-') ? `-%${text.slice(1)}` : `%${text}`; // G-1499: hep "-%5,0"
   return locale() === 'de-DE' ? `${text} %` : `${text}%`;
 }
 
@@ -49,11 +67,11 @@ const VOLUME_UNITS = {
 };
 
 /** Hacim kısa yazılır: 12.400 → "12,4 B", 12.400.000 → "12,4 Mn", 3,2 milyar → "3,2 Mr". */
-export function formatVolume(value) {
+export function formatVolume(value, decimals = 1) {
   if (!isNumber(value)) return '–';
   const units = VOLUME_UNITS[locale()] ?? VOLUME_UNITS['en-US'];
   for (const [size, unit] of units) {
-    if (Math.abs(value) >= size) return `${numberFormat(1).format(value / size)} ${unit}`;
+    if (Math.abs(value) >= size) return `${numberFormat(decimals).format(value / size)} ${unit}`;
   }
   return numberFormat(0).format(value);
 }
@@ -77,8 +95,8 @@ export function legendParts(bar, prevClose, decimals = 2) {
 
 // --- Sayfa modüllerinin ortak biçimleri (G-110): strateji testi ve toplu test aynı fonksiyonları kullanır ---
 
-const percentFormat = new Intl.NumberFormat(locale(), { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const decimalFormat = new Intl.NumberFormat(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const percentFormat = new Intl.NumberFormat(locale(), { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: 'negative' });
+const decimalFormat = new Intl.NumberFormat(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: 'negative' });
 const dayFormat = new Intl.DateTimeFormat(locale(), { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' });
 
 /** Değer yok mu: null, undefined ya da NaN (0 eksik değildir). */
@@ -132,8 +150,18 @@ export function tone(value) {
   return value > 0 ? 'yukari' : 'asagi';
 }
 
-/** "2024-11-29" → "29.11.2024"; boş metin boş döner. */
+/** "2024-11-29" → "29.11.2024"; saatlik testte "2024-11-29 14:00" → "29.11.2024 14:00" (G-1472); boş metin boş döner. */
 export function isoDay(text) {
-  return text ? dayFormat.format(new Date(`${text}T00:00:00Z`)) : '';
+  return text ? dayFormat.format(new Date(`${text.slice(0, 10)}T00:00:00Z`)) + text.slice(10) : '';
 }
 
+// G-1388: SEC başlığını program yazar ("CHD 8-K: Yönetici değişikliği (5.02); …"): etiketleri sözlükten çevrilir.
+// Diğer kaynakların başlığı kaynağın kendi metnidir, çevrilmez.
+export function headlineText(row, translate = t) {
+  const found = row.source === 'sec_edgar' && /^(\S+ \S+: )(.+)$/.exec(row.title);
+  if (!found) return row.title;
+  return found[1] + found[2].split('; ').map((part) => {
+    const [, label, code = ''] = /^(.*?)( \([\d.]+\))?$/.exec(part);
+    return translate(label) + code;
+  }).join('; ');
+}

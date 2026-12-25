@@ -11,12 +11,14 @@ from typing import Callable, Collection
 import numpy as np
 import pandas as pd
 
+from vela.engine.mixed_cash import MixedCash, earned, per_asset, with_slots
 from vela.engine.sessions import daily_result, spread_cash
 from vela.engine.portfolio import align_closes, cost_rates, equal_weight, run_portfolio
 from vela.engine.shorting import carried_weights, price_factors
-from vela.metrics import equity_metrics, finite_or_none, hit_rate, trade_count
-from vela.metrics.trades import best_trades_report
+from vela.metrics import equity_metrics, finite_or_none, hit_rate, sortino, trade_count
+from vela.metrics.trades import best_trades_report, net_trade_returns, profit_factor
 from vela.research.layered import LayeredBook
+from vela.validation.cross_symbol import beats
 from vela.validation.walkforward import walk_forward_splits
 
 TRAIN_YEARS = 3
@@ -102,8 +104,9 @@ def drawdown_episode(equity: pd.Series) -> dict | None:
             "days": int(equity.index.get_loc(trough) - equity.index.get_loc(peak))}
 
 
-def symbol_breakdown(closes: pd.DataFrame, positions: dict[str, pd.Series], member: Member | None = None) -> list[dict]:
-    """Sembol başına sonuç (tek başına, maliyet ve nakit faizi hariç): strateji ve al-tut getirisi, işlem, isabet, piyasada
+def symbol_breakdown(closes: pd.DataFrame, positions: dict[str, pd.Series], member: Member | None = None,
+                     cash=None, short_interest: Collection[str] = ()) -> list[dict]:
+    """Sembol başına sonuç (tek başına, maliyet hariç; `cash` verilirse boştaki paranın getirisi dahil, G-1403): strateji ve al-tut getirisi, işlem, isabet, piyasada
     kalma oranı ve pozisyonlu gün sayısı. `member`: al-tut ve kalma oranı sembolün endekste olduğu günlerde ölçülür."""
     rows = []
     for symbol in closes.columns:
@@ -116,6 +119,12 @@ def symbol_breakdown(closes: pd.DataFrame, positions: dict[str, pd.Series], memb
         _, carried = carried_weights(close.to_numpy(dtype=float), held.to_numpy(dtype=float))  # G-1070: açığa satış
         growth = price_factors(carried[:-1], close.pct_change().to_numpy()[1:])
         inside = None if member is None else np.asarray(member(symbol, close.index), dtype=bool)
+        if cash is not None:  # al-tut gibi sadece sembolün sayıldığı günlerde
+            idle = 1.0 - (carried if symbol in short_interest else np.abs(held.to_numpy(dtype=float)))
+            if inside is not None:
+                idle = np.where(inside | (held != 0).to_numpy(), idle, 0.0)
+            rates = pd.Series(per_asset(cash, [symbol])[:, 0], index=closes.index).reindex(close.index).to_numpy()
+            growth = np.where(growth > 0, growth + idle[:-1] * rates[1:], growth)  # biten sermayeyi faiz geri getirmez
         open_days = len(close) if inside is None else int((inside | (held != 0).to_numpy()).sum())
         rows.append({"symbol": symbol, "trades": trades,
                      "win_rate": finite_or_none(hit_rate(close, held)) if trades else None,
@@ -126,9 +135,10 @@ def symbol_breakdown(closes: pd.DataFrame, positions: dict[str, pd.Series], memb
 
 
 def report_details(closes: pd.DataFrame, weights: pd.DataFrame, positions: dict[str, pd.Series],
-                   strategy: pd.Series, benchmark: pd.Series, member: Member | None = None) -> dict:
+                   strategy: pd.Series, benchmark: pd.Series, member: Member | None = None,
+                   cash=None, short_interest: Collection[str] = ()) -> dict:
     """Raporun ayrıntıları (G-770): yıllara göre getiri, en büyük düşüş, piyasada kalma, kazanan işlem oranı, semboller."""
-    symbols = symbol_breakdown(closes, positions, member)
+    symbols = symbol_breakdown(closes, positions, member, cash, short_interest)
     trades = sum(row["trades"] for row in symbols)
     wins = sum(row["win_rate"] * row["trades"] for row in symbols if row["win_rate"] is not None)
     return {
@@ -138,6 +148,7 @@ def report_details(closes: pd.DataFrame, weights: pd.DataFrame, positions: dict[
         "win_rate": wins / trades if trades else None,
         "avg_hold_days": sum(row["days_held"] for row in symbols) / trades if trades else None,
         "symbols": symbols,
+        "symbols_cash": cash is not None,  # G-1403: sembol satırlarında boştaki paranın getirisi var (eski kayıtlarda yok)
     }
 
 
@@ -153,6 +164,22 @@ def daily_details(details: dict, closes: pd.DataFrame, member: Member | None = N
     return {**details, "symbols": symbols, "avg_hold_days": hold / 2 if hold is not None else None}
 
 
+def order_details(details: dict, closes: pd.DataFrame, daily: dict[str, pd.Series], member: Member | None = None) -> dict:
+    """G-1411: emirli stratejide adımların arası eşit değildir; süreler günlük pozisyondan (`daily`) sayılır."""
+    symbols, any_day = [], pd.Series(False, index=closes.index)
+    for row in details["symbols"]:
+        close = closes[row["symbol"]].dropna()
+        held = daily[row["symbol"]].reindex(close.index).ffill().fillna(0.0) != 0
+        inside = None if member is None else np.asarray(member(row["symbol"], close.index), dtype=bool)
+        open_days = len(close) if inside is None else int((inside | held.to_numpy()).sum())
+        any_day |= held.reindex(closes.index, fill_value=False)
+        symbols.append({**row, "days_held": int(held.sum()), "exposure": float(held.sum() / open_days) if open_days else 0.0,
+                        "buy_hold": buy_hold_return(close, inside)})
+    trades = sum(row["trades"] for row in symbols)
+    return {**details, "symbols": symbols, "exposure": float(any_day.mean()),
+            "avg_hold_days": sum(row["days_held"] for row in symbols) / trades if trades else None}
+
+
 def _period_return(equity: pd.Series, dates: pd.DatetimeIndex) -> float:
     """Test penceresinin getirisi: pencereden önceki son değerden pencerenin son değerine."""
     position = equity.index.get_indexer([dates[0]])[0]
@@ -166,11 +193,12 @@ def evaluate_candidate(
     frames: dict[str, pd.DataFrame], positions: dict[str, pd.Series], cost_bps: "float | dict[str, float]",
     cash_returns: pd.Series | None = None, risk_free: pd.Series | None = None,
     steps: "dict[str, pd.DataFrame] | None" = None, member: Member | None = None,
-    short_interest: Collection[str] = (), book: LayeredBook | None = None
+    short_interest: Collection[str] = (), book: LayeredBook | None = None,
+    daily: dict[str, pd.Series] | None = None
 ) -> dict:
     """Adayın evrendeki sonucu (JSON'a hazır).
 
-    Döner: `metrics` (beş sermaye metriği ve `trades`), `benchmark`, `stats` (al-tut'a göre fazla günlük
+    Döner: `metrics` (beş sermaye metriği, `sortino`, `profit_factor` ve `trades`), `benchmark`, `stats` (al-tut'a göre fazla günlük
     getirinin Sharpe'ı, çarpıklığı, basıklığı, gün sayısı), `windows` (3/1 yıl kayan pencerenin test yılları),
     `cost` (iki kat maliyette fark), `curves` (haftalık sermaye eğrileri; `cash_equity`:
     boştaki paranınki, faiz varsa, G-885), `details` (G-770, `report_details`), `without_best` (G-1012: en iyi 5 işlem
@@ -181,6 +209,7 @@ def evaluate_candidate(
     `member` (G-1032): endeks listesinde üyelik; ağırlık ve al-tut her gün sadece o günün üyelerine dağıtılır. `positions`
     üyeliğe göre kesilmiş olmalıdır: üye değilken görülen pozisyon, kilitli günde satılamamış sayılır (`members_only`).
     `short_interest` (G-1038): açığa satışta teminatı ve satış tutarı da faiz kazanan semboller (`run_portfolio`).
+    `daily` (G-1411): adımlar gün içi emirlerden geliyorsa sembol başına günlük pozisyon (süreler ondan sayılır).
     `book` (G-1220): katmanlı stratejinin hesapları; stratejinin getirisi, işlemleri ve ayrıntıları ondan okunur, sonuca
     `layers` (katman raporu) eklenir. `positions` o zaman spot ve vadelilerin toplam hedefidir.
     """
@@ -189,24 +218,32 @@ def evaluate_candidate(
     weights = portfolio_weights(members_only(traded, member, positions), positions)
     held = equal_weight(members_only(closes, member))  # al-tut
 
+    slots = equal_weight(members_only(traded, member, positions)) if isinstance(cash_returns, MixedCash) else None
+    idle_cash = cash_returns if steps is None else spread_cash(cash_returns, traded.index)
+    idle_cash = with_slots(idle_cash, slots)
     counted = None if book is None else members_only(closes, member).notna()
 
     def strategy_run(cost, held: pd.DataFrame = weights, multiple: float = 1.0) -> pd.DataFrame:
         if book is not None:  # maliyet hesapların içindedir
             return book.portfolio(counted, multiple)
         if steps is None:
-            return run_portfolio(closes, held, cost_bps=cost, cash_returns=cash_returns, short_interest=short_interest)
+            return run_portfolio(closes, held, cost_bps=cost, cash_returns=idle_cash, short_interest=short_interest)
         return daily_result(run_portfolio(traded, held, cost_bps=cost,
-                                          cash_returns=spread_cash(cash_returns, traded.index),
+                                          cash_returns=idle_cash,
                                           short_interest=short_interest))
 
-    sr_base = risk_free if risk_free is not None else cash_returns
+    sr_base = earned(with_slots(risk_free if risk_free is not None else cash_returns, held))
     strategy = strategy_run(cost_bps)
-    benchmark = run_portfolio(closes, held, cost_bps=cost_bps, cash_returns=cash_returns)
+    held_cash = with_slots(cash_returns, held)
+    benchmark = run_portfolio(closes, held, cost_bps=cost_bps, cash_returns=held_cash)
 
     metrics = {key: finite_or_none(value) for key, value in equity_metrics(strategy["equity"], cash_returns=sr_base).items()}
     metrics["trades"] = int(sum(trade_count(series) for series in positions.values())) if book is None else book.trade_count()
     bench = {key: finite_or_none(value) for key, value in equity_metrics(benchmark["equity"], cash_returns=sr_base).items()}
+    metrics["sortino"] = finite_or_none(sortino(strategy["equity"], sr_base))  # G-1420
+    bench["sortino"] = finite_or_none(sortino(benchmark["equity"], sr_base))
+    metrics["profit_factor"] = profit_factor(net_trade_returns(traded, weights, cost_rates(cost_bps, traded)) if book is None
+                                             else book.trade_returns())
 
     excess = (strategy["returns"] - benchmark["returns"]).iloc[1:]
     std = float(excess.std())
@@ -225,7 +262,7 @@ def evaluate_candidate(
         benchmark_return = _period_return(benchmark["equity"], test)
         windows.append({"start": test[0].date().isoformat(), "end": test[-1].date().isoformat(),
                         "strategy": strategy_return, "benchmark": benchmark_return,
-                        "beat": strategy_return > benchmark_return})
+                        "beat": beats(strategy_return, benchmark_return)})
 
     # Piyasaya göre maliyette (sembol başına sözlük) iki kat her sembolde; raporda ortalama yazılır.
     if isinstance(cost_bps, dict):
@@ -236,13 +273,14 @@ def evaluate_candidate(
     else:
         double, shown, shown_double = COST_MULTIPLIER * cost_bps, cost_bps, COST_MULTIPLIER * cost_bps
     strategy_double = equity_metrics(strategy_run(double, multiple=COST_MULTIPLIER)["equity"], cash_returns=sr_base)["total_return"]
-    benchmark_double = equity_metrics(run_portfolio(closes, held, cost_bps=double, cash_returns=cash_returns)["equity"], cash_returns=sr_base)[
+    benchmark_double = equity_metrics(run_portfolio(closes, held, cost_bps=double, cash_returns=held_cash)["equity"], cash_returns=sr_base)[
         "total_return"]
     cost = {"cost_bps": shown, "double_cost_bps": shown_double,
             "excess": finite_or_none(metrics["total_return"] - bench["total_return"]),
             "excess_at_double": finite_or_none(strategy_double - benchmark_double)}
     if book is None:
-        details = report_details(traded, weights, positions, strategy["equity"], benchmark["equity"], member)
+        details = report_details(traded, weights, positions, strategy["equity"], benchmark["equity"], member,
+                                 idle_cash, short_interest)
     else:
         details = {"yearly": yearly_returns(strategy["equity"], benchmark["equity"]), "drawdown": drawdown_episode(strategy["equity"]),
                    **book.details(closes, lambda symbol, close: buy_hold_return(
@@ -250,15 +288,16 @@ def evaluate_candidate(
     if steps is not None:
         free = {symbol: 0.0 for symbol in closes.columns}
         cost["free_return"] = finite_or_none(equity_metrics(strategy_run(free)["equity"])["total_return"])
-        details = daily_details(details, closes, member)
+        details = daily_details(details, closes, member) if daily is None else order_details(details, closes, daily, member)
 
     curves = {"equity": weekly_points(strategy["equity"]), "benchmark_equity": weekly_points(benchmark["equity"])}
     if cash_returns is not None:  # ilk günün faizi motorda sayılmaz (işlem o günün kapanışında başlar)
-        curves["cash_equity"] = weekly_points((1.0 + cash_returns).cumprod() / (1.0 + cash_returns.iloc[0]))
+        waiting = earned(held_cash)
+        curves["cash_equity"] = weekly_points((1.0 + waiting).cumprod() / (1.0 + waiting.iloc[0]))
 
     without_best = book.without_best(counted) if book is not None else best_trades_report(traded, weights, lambda held: {
         key: finite_or_none(value) for key, value in equity_metrics(strategy_run(cost_bps, held)["equity"]).items()},
-        cost_rate=cost_rates(cost_bps, traded), cash=cash_returns if steps is None else spread_cash(cash_returns, traded.index),
+        cost_rate=cost_rates(cost_bps, traded), cash=idle_cash,
         short_interest=short_interest)
 
     return {

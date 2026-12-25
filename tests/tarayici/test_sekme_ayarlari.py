@@ -8,7 +8,6 @@ SETTINGS = {"donem": "label:has(#strateji-donem)", "maliyet": "label:has(#strate
 EXPECTED = {
     "kod": {"donem", "maliyet", "varsayim"}, "sonuc": {"donem", "maliyet", "varsayim"},
     "toplu": {"maliyet", "varsayim"},  # hep geliştirme dönemi (G-844: Tarama sekmesi kalktı)
-    "portfoy": {"maliyet", "varsayim"},
     "kayitli": set(), "bugun": set(), "alarm": set(),  # test yapmaz
 }
 
@@ -33,7 +32,7 @@ def test_bar_is_simplified_to_one_row(app):
     app.open()
     tabs = app.page.eval_on_selector_all("#alt-panel .alt-sekmeler .alt-sekme",
                                          "es => es.map(e => e.textContent.trim())")
-    assert tabs == ["Kod", "Sonuç", "Kayıtlılar", "Durum", "Toplu test", "Strateji karması", "Karşılaştırma"]  # Alarm sol araç çubuğunda (G-852)
+    assert tabs == ["Kod", "Sonuç", "Kayıtlılar", "Durum", "Toplu test", "Karşılaştırma"]  # Alarm sol araç çubuğunda (G-852)
     assert app.page.inner_text("#test-ayarlari").startswith("⚙ Geliştirme · ")  # seçili ayarların özeti
     height = app.page.evaluate("() => document.querySelector('#alt-panel .alt-sekmeler').getBoundingClientRect().height")
     assert height < 50  # tek satır (önceden 15 öğe iki satıra kayıyordu)

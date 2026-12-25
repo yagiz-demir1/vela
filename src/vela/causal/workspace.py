@@ -31,8 +31,9 @@ META_FILE = "tablo.json"
 # tablo `outdated` sayılır ve sayfa onu yeniden kurar (2: GDELT olay serileri ve uzun faiz geçmişi, 13.12; 3: GDELT
 # ticaret ve ekonomik baskı serileri, G-747; 4: UCDP çatışma can kaybı serileri, G-797; 5: POLECAT olay payları, G-801;
 # 6: haber olay türleri `haber:<tür>`, G-782; 7: boşluk günleri boş, G-804; 8: vekilli türlerin haber sütunları, G-881;
-# 9: hatalı kapanışlar boş, G-884).
-SCHEMA = 9
+# 9: hatalı kapanışlar boş, G-884; 10: haber sütunları sadece Wikipedia kaydından, G-1380).
+SCHEMA = 10
+RECORD_END = "2200-01-01"  # `news_gaps`: kaydın son gününden sonrası (açık uçlu dönem)
 
 
 def folder() -> Path:
@@ -57,8 +58,9 @@ class Workspace:
 
     @staticmethod
     def news_events() -> pd.DataFrame | None:
-        """G-782: indirilmiş olay kütüphanesinin haber ve Wikipedia satırları (veri anahtarı yoksa, paket inmediyse ya da
-        okunamıyorsa None: tablo bu türler olmadan kurulur)."""
+        """G-782: indirilmiş olay kütüphanesinin Wikipedia satırları (veri anahtarı yoksa, paket inmediyse ya da
+        okunamıyorsa None: tablo bu türler olmadan kurulur). Haber başlığı satırları (G-1380) girmez: 13.12.2026'da
+        başlayan o kayıt olay günlerinin payını %21–25'ten %71'e çıkarıyordu, geçmiş ve bugün ayrı şeyi sayıyordu."""
         from vela.causal import event_pack
         from vela.data import pack_sync
 
@@ -66,19 +68,16 @@ class Workspace:
             library = event_pack.read(pack_sync.default_dir())
         except Exception:  # noqa: BLE001 — bozuk paket tabloyu durdurmasın
             return None
-        part = library[library["source"].isin([event_pack.NEWS, event_pack.WIKI])]
+        part = library[library["source"] == event_pack.WIKI]
         return part[["date", "type"]] if len(part) else None
 
     @staticmethod
-    def news_gaps() -> list[tuple[str, str]]:
-        """G-804: indirilmiş haber arşivinin içerik listesindeki boşluklar (G-802, `scan_health.gaps`)."""
-        from vela.causal import headline_archive
-        from vela.data import pack_sync
-
-        status = headline_archive.read_manifest(pack_sync.default_dir()).get("status")
-        gaps = status.get("gaps") if isinstance(status, dict) else None
-        return [(str(gap.get("start_utc") or ""), str(gap.get("end_utc") or "")) for gap in gaps or []
-                if isinstance(gap, dict)]
+    def news_gaps(news: pd.DataFrame | None) -> list[tuple[str, str]]:
+        """G-1380: Wikipedia kaydı haftada bir büyür; son olay gününden sonrası henüz bilinmiyor ("olay yok" değil).
+        Son gün de içindedir: hafta sonu maddesi pazartesiye yazılır, pazartesinin kendi maddeleri gelmemiş olabilir."""
+        if news is None or news.empty:
+            return []
+        return [(f"{pd.to_datetime(news['date']).max():%Y-%m-%d}", RECORD_END)]
 
     @property
     def symbols(self) -> pd.DataFrame:
@@ -143,8 +142,8 @@ class Workspace:
                 raise RuntimeError("Hiç sembolün verisi okunamadı (internet bağlantısını kontrol et)")
             with self._lock:
                 self._state["phase"] = "hizalanıyor"
-            table = panel_mod.build(prices, calendar_rows=self.calendar_rows(), news=self.news_events(),
-                                    news_gaps=self.news_gaps())
+            news = self.news_events()
+            table = panel_mod.build(prices, calendar_rows=self.calendar_rows(), news=news, news_gaps=self.news_gaps(news))
             if table.empty:
                 raise RuntimeError("Tablo boş: okunan sembollerin verisi 2000'den önce bitiyor")
             table = sectors.add_sector_series(table, symbols, min_members=3)
@@ -155,7 +154,7 @@ class Workspace:
                     "first_date": table.index.min().strftime("%Y-%m-%d"),
                     "last_date": table.index.max().strftime("%Y-%m-%d"),
                     "sectors": len(sectors.sector_columns(table)), "failed": failed, "schema": SCHEMA,
-                    "news_gap_days": panel_mod.news_gap_days(table)}  # G-804: haber kaydının eksik olduğu günler
+                    "news_gap_days": panel_mod.news_gap_days(table)}  # G-804, G-1380: olay kaydının henüz bilmediği günler
             atomic_write_text(self.root / META_FILE, json.dumps(meta, ensure_ascii=False), newline="")
             return meta
         except Exception as error:

@@ -43,12 +43,15 @@ def fake_source(ticker: str, start, end) -> pd.DataFrame:
 
 
 def fake_hourly_source(ticker: str) -> pd.DataFrame:
-    """`load_hourly` biçiminde sahte saatlik kaynak: 2–5 Kasım 2026, sembolün saat diliminde 10:00–17:00 mumları."""
+    """`load_hourly` biçiminde sahte saatlik kaynak: 2–5 Kasım 2026, sembolün saat diliminde 10:00–17:00 mumları.
+    BTCUSDT'de Haziran 2024'ten beri her saat (G-1472: geliştirme döneminde de saatlik veri olsun)."""
     if ticker in FAILING_SYMBOLS:
         raise ConnectionError(f"{ticker}: sahte saatlik kaynak hatası (test)")
     timezone = get_symbol(ticker)["timezone"]
     index = pd.DatetimeIndex([pd.Timestamp(f"2026-11-0{day} {hour}:00", tz=timezone)
                               for day in range(2, 6) for hour in range(10, 18)])
+    if ticker == "BTCUSDT":
+        index = pd.date_range("2024-06-01", END, freq="h", tz=timezone)
     rng = np.random.default_rng(zlib.crc32((ticker + "_1h").encode("utf-8")))
     base = 100.0 + np.cumsum(rng.normal(0, 0.5, len(index)))
     return pd.DataFrame({

@@ -44,6 +44,19 @@ def is_delisted(symbol: str) -> bool:
 NOT_STOCK_INDEX = {"^VIX", "DX-Y.NYB"}
 
 
+# G-1510: sonradan eklenen ülke ve sektör endeksleri ile paralarının kurları. Listede, grafikte ve testte öbürleri gibidir;
+# "Endeksler" sepetine ve ilişki istatistiğinin tablosuna girmezler: sepet sabittir (eski denemelerle karşılaştırılır),
+# tabloda da her yeni seri deneme sayısını artırır.
+ADDED_INDEXES = frozenset(("^TECDAX", "^SDAXI", "^FCHI", "^SSMI", "^AEX", "^IBEX", "FTSEMIB.MI", "^STOXX", "^IXIC", "^SOX",
+                           "^GSPTSE", "^BVSP", "^HSI", "000001.SS", "^KS11", "^TWII", "^NSEI", "^BSESN", "^AXJO"))
+ADDED_RATES = frozenset(("HKD=X", "KRW=X", "TWD=X", "INR=X", "BRL=X"))
+
+
+def panel_skip(table: pd.DataFrame) -> set[str]:
+    """Gece işinin hizalanmış tablosuna girmeyen semboller."""
+    return former_bist(table) | (set(table["symbol"]) & (ADDED_INDEXES | ADDED_RATES))
+
+
 def earns_short_interest(symbol: str) -> bool:
     """G-1038: açığa satışta teminat ve satış tutarı da faiz kazanır mı? Endeks ve emtiada evet: açığa satış vadeliyle
     yapılır ve faiz vadelinin fiyatının içindedir. Hissede hayır (satış tutarının faizini aracı kurum genelde vermez);
@@ -160,8 +173,9 @@ def _read_symbols(path: Path) -> pd.DataFrame:
         raise ValueError(f"{dup} sembolü birden fazla kez yazılmış.")
 
     # GBP, JPY: 07.12 (FTSE 100, Nikkei 225); CHF, CAD, CNY: sadece döviz kurları (G-894)
-    valid_currencies = {"TRY", "EUR", "USD", "GBP", "JPY", "CHF", "CAD", "CNY"}
-    valid_classes = {"hisse", "endeks", "emtia", "doviz", "tahvil"}  # doviz: G-073; tahvil: getiri serileri (07.12)
+    valid_currencies = {"TRY", "EUR", "USD", "GBP", "JPY", "CHF", "CAD", "CNY",
+                        "HKD", "KRW", "TWD", "INR", "AUD", "BRL"}  # G-1510: yeni ülke endeksleri
+    valid_classes = {"hisse", "endeks", "emtia", "doviz", "tahvil", "kripto"}  # doviz: G-073; tahvil: getiri serileri (07.12); kripto: G-1471
 
     # Satır satır dolaşılmaz: liste 700 sembolü geçti (07.12) ve bu dosya her istekte okunuyor.
     bad_currency = df.loc[~df["currency"].isin(valid_currencies), "currency"]

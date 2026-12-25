@@ -1,10 +1,11 @@
 // "Kendi stratejini yaz" kutusunun hazır örnekleri (G-970): gün içi, gecelik, açılış ve takvim stratejileri; G-1222:
 // kaldıraç, vadeli ve opsiyon katmanları (`vela/engine/layers.py`).
+// G-1411: gün içinde gerçekleşen emirler (`vela/engine/orders.py`).
 // Açılışta karar veren kod (zaman="gun_ici" ya da "acilis") bugünden sadece f.open'ı görür; gerisi f.dun ve g.dun'dan.
-// tests/test_own_code_examples.py her örneği çalıştırır ve geleceğe bakmadığını denetler. Kodun içi çevrilmez.
+// tests/test_own_code_examples.py her örneği çalıştırır ve geleceğe bakmadığını denetler. Yorum satırları code-notes.js ile çevrilir.
 
 // Menüdeki başlıklar; örneğin `group`u bunlardan biridir.
-export const EXAMPLE_GROUPS = ['İşlem zamanı ve takvim', 'Kaldıraç, vadeli ve opsiyon'];
+export const EXAMPLE_GROUPS = ['İşlem zamanı ve takvim', 'Kaldıraç, vadeli ve opsiyon', 'Stop, kâr al ve limit emir'];
 
 export const OWN_CODE_EXAMPLES = [
   { group: 0, name: 'Gün içi: her sabah açılışta al, kapanışta sat', code: `# Her gün açılışta alır, aynı gün kapanışta satar
@@ -76,5 +77,28 @@ def yaka(f, g, p):
 def korumali(f, g, p):
     icerde = konum(g.sma(p.hizli) > g.sma(p.yavas), g.sma(p.hizli) < g.sma(p.yavas))
     return [spot(icerde), opsiyon("satim", kullanim=95, vade=30, kosul=icerde > 0)]
+` },
+  { group: 2, name: 'Trend: gün içi zarar kes ve kâr al', code: `# Yükselen trendde alır; gün içinde zarar kes ya da kâr al seviyesine gelince çıkar
+@strateji(ad="Stoplu trend", parametreler={"hizli": 20, "yavas": 100, "stop": 5.0, "kar": 15.0})
+def stoplu_trend(f, g, p):
+    ustte = g.sma(p.hizli) > g.sma(p.yavas)
+    return ustte, ~ustte, emir(stop=p.stop, kar_al=p.kar)
+` },
+  { group: 2, name: 'Kırılım: oynaklığa göre takip eden stop', code: `# Son günlerin zirvesi aşılınca alır; stop fiyatla birlikte yükselir, uzaklığı ATR'nin katıdır
+@strateji(ad="Kırılım ve takip eden stop", parametreler={"gun": 50, "kat": 3.0})
+def kirilim(f, g, p):
+    zirve = f.close.rolling(p.gun).max().shift(1)
+    return f.close > zirve, None, emir(takip=100 * p.kat * g.atr(14) / f.close)
+` },
+  { group: 2, name: 'Limitli giriş: düşüşte daha ucuzdan al', code: `# RSI düşükken kapanışın biraz altına alış emri bırakır; toparlanınca ya da zarar kesle çıkar
+@strateji(ad="Limitli dip alımı", parametreler={"rsi": 35, "cikis": 55, "indirim": 1.0, "stop": 6.0})
+def dip_alimi(f, g, p):
+    rsi = g.rsi(14)
+    return rsi < p.rsi, rsi > p.cikis, emir(limit=p.indirim, limit_gun=3, stop=p.stop)
+` },
+  { group: 2, name: 'Gün içi: boşlukta al, stop ya da kapanışta çık', code: `# Dünkü kapanıştan aşağı açılınca alır; stop çalışmazsa aynı gün kapanışta satar
+@strateji(ad="Stoplu boşluk", parametreler={"yuzde": 1.0, "stop": 1.5}, zaman="gun_ici")
+def stoplu_bosluk(f, g, p):
+    return f.open < f.dun.close * (1 - p.yuzde / 100), emir(stop=p.stop)
 ` },
 ];

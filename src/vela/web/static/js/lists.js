@@ -19,6 +19,7 @@ export const LISTS = [
   { key: 'endeks', label: 'Endeksler', match: (s) => s.asset_class === 'endeks' && !isIndexFuture(s) },
   { key: 'vadeli', label: 'Vadeli', match: isIndexFuture }, // G-893
   { key: 'tahvil', label: 'Tahvil', match: (s) => s.asset_class === 'tahvil' },
+  { key: 'kripto', label: 'Kripto', match: (s) => s.asset_class === 'kripto' }, // G-1471
 ];
 
 export const DEFAULT_LIST = 'BIST30';
@@ -85,7 +86,7 @@ export function listNameError(name, lists) {
   if (!clean) return 'Listenin adı boş olamaz.';
   if (clean.length > MAX_NAME) return `Listenin adı en fazla ${MAX_NAME} karakter olabilir.`;
   if (clean.includes('/')) return 'Listenin adında "/" olamaz.';
-  if (lists.some((list) => list.user && list.name === clean)) return `Bu adla bir liste var: ${clean}`;
+  if (lists.some((list) => list.user && normalize(list.name) === normalize(clean))) return `Bu adla bir liste var: ${clean}`;
   return null;
 }
 

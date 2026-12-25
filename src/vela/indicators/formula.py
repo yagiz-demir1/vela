@@ -112,7 +112,8 @@ def _validate_node(node: ast.AST, is_column_kw: bool = False) -> None:
         if func_name in SERIES_FUNCTIONS:
             low, high, numeric = SERIES_FUNCTIONS[func_name]
             if node.keywords or not low <= len(node.args) <= high:
-                raise ValueError(f"{func_name} {low}–{high} argüman alır, anahtar kelime almaz: {ast.unparse(node)}")
+                count = low if low == high else f"{low}–{high}"
+                raise ValueError(f"{func_name} {count} argüman alır, anahtar kelime almaz: {ast.unparse(node)}")
             for idx, arg in enumerate(node.args):
                 if idx in numeric:
                     value = _number(arg)
