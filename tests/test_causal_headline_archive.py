@@ -95,7 +95,7 @@ def test_date_range_opens_only_the_months_it_needs(tmp_path):
 
 
 def test_a_year_of_rows_is_small_and_reads_fast(tmp_path):
-    """Bir yıl (test hızı için 15 bin satır; 55 bin satırlık ölçüm ILERLEME.md'de): arşiv CSV'nin yarısından küçük; tamamı 2 saniyeden kısa sürede okunur."""
+    """Bir yıl (test hızı için 15 bin satır; 55 bin satırlık ölçüm arsiv/ILERLEME.md'de): arşiv CSV'nin yarısından küçük; tamamı 2 saniyeden kısa sürede okunur."""
     import time
 
     import numpy as np

@@ -1,6 +1,6 @@
-# İlerleme günlüğü
+# İlerleme günlüğü (25.12.2026'ya kadar)
 
-Her çalışmadan sonra bir satır eklenir; en yeni kayıt en altta.
+Bu dosyaya ekleme yapılmaz: yeni işler `notlar/` altındadır. Baştan sona okuma, Grep ile ara. En yeni kayıt en altta.
 
 Biçim: `- YYYY-AA-GG · Görev adı · Sonuç`
 

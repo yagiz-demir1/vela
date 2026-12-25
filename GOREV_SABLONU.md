@@ -1,6 +1,6 @@
 # Görev şablonu
 
-`BACKLOG.md`'deki her görev bu biçimde yazılır.
+`BACKLOG.md`'deki her görev bu biçimde yazılır. Biten görevin metni iş notuna taşınır (`notlar/README.md`).
 
 ```markdown
 ## [ ] G-000: Görevin kısa adı
