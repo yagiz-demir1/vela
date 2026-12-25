@@ -13,6 +13,7 @@ import pandas as pd
 
 from vela.engine.mixed_cash import MixedCash, earned, per_asset, with_slots
 from vela.engine.sessions import daily_result, spread_cash
+from vela.engine.shared import once, same_inputs
 from vela.engine.portfolio import align_closes, cost_rates, equal_weight, run_portfolio
 from vela.engine.shorting import carried_weights, price_factors
 from vela.metrics import equity_metrics, finite_or_none, hit_rate, sortino, trade_count
@@ -239,26 +240,10 @@ def order_details(details: dict, closes: pd.DataFrame, daily: dict[str, pd.Serie
             "avg_hold_days": sum(row["days_held"] for row in symbols) / trades if trades else None}
 
 
-def _same_inputs(shared: dict | None, name: str, inputs: tuple) -> None:
-    """`shared` ilk kullanıldığı girdilere aittir (G-1294): başka nesnelerle kullanılırsa ValueError, çünkü içindeki
-    hazırlık o girdilerden kurulmuştur ve yanlış hazırlık sessizce kullanılmamalı."""
-    if shared is not None and any(old is not new for old, new in zip(shared.setdefault(name, inputs), inputs)):
-        raise ValueError(f"`shared` başka girdilerle kullanılamaz: içindeki hazırlık önceki ölçümün girdilerine ait ({name}).")
-
-
-def _once(shared: dict | None, name: str, compute: Callable):
-    """`compute()`; `shared` verilmişse sonuç orada saklanır ve yeniden istenince hesaplanmadan döner (G-1294)."""
-    if shared is None:
-        return compute()
-    if name not in shared:
-        shared[name] = compute()
-    return shared[name]
-
-
 def shared_closes(frames: dict[str, pd.DataFrame], shared: dict | None = None) -> pd.DataFrame:
     """Hizalanmış kapanışlar (`align_closes`); `shared` verilmişse aynı adayın ölçümleri arasında bir kez kurulur."""
-    _same_inputs(shared, "frames", (frames,))
-    return _once(shared, "closes", lambda: align_closes({symbol: frames[symbol] for symbol in frames}))
+    same_inputs(shared, "frames", (frames,))
+    return once(shared, "closes", lambda: align_closes({symbol: frames[symbol] for symbol in frames}))
 
 
 def _period_return(equity: pd.Series, dates: pd.DatetimeIndex) -> float:
@@ -313,38 +298,41 @@ def evaluate_candidate(
     if unknown := sorted(set(skip) - set(SKIPPABLE)):
         raise ValueError(f"Atlanamayan bölüm: {', '.join(map(repr, unknown))} (atlanabilenler: {', '.join(SKIPPABLE)}).")
     closes = shared_closes(frames, shared)
-    _same_inputs(shared, "candidate", (positions, cost_bps, steps, member))
-    traded = closes if steps is None else _once(shared, "traded", lambda: align_closes(steps))
-    weights = _once(shared, "weights", lambda: portfolio_weights(members_only(traded, member, positions), positions))
-    held = _once(shared, "held", lambda: equal_weight(members_only(closes, member)))  # al-tut
+    same_inputs(shared, "candidate", (positions, cost_bps, steps, member))
+    traded = closes if steps is None else once(shared, "traded", lambda: align_closes(steps))
+    weights = once(shared, "weights", lambda: portfolio_weights(members_only(traded, member, positions), positions))
+    held = once(shared, "held", lambda: equal_weight(members_only(closes, member)))  # al-tut
 
     slots = equal_weight(members_only(traded, member, positions)) if isinstance(cash_returns, MixedCash) else None
     idle_cash = cash_returns if steps is None else spread_cash(cash_returns, traded.index)
     idle_cash = with_slots(idle_cash, slots)
     counted = None if book is None else members_only(closes, member).notna()
 
+    # G-1295: portföy hesabının maliyet ve nakitten bağımsız kısmı, aynı tablolarla yapılan çağrılar arasında bir kez
+    # (asıl ölçüm, iki kat maliyet, öteki nakit varsayımı); `shared` verilmemişse bu ölçümün kendi çağrıları arasında.
+    kept = {} if shared is None else shared
+    strategy_tables, benchmark_tables = kept.setdefault("strategy_portfolio", {}), kept.setdefault("benchmark_portfolio", {})
+
     def strategy_run(cost, held: pd.DataFrame = weights, multiple: float = 1.0) -> pd.DataFrame:
         if book is not None:  # maliyet hesapların içindedir
             return book.portfolio(counted, multiple)
-        if steps is None:
-            return run_portfolio(closes, held, cost_bps=cost, cash_returns=idle_cash, short_interest=short_interest)
-        return daily_result(run_portfolio(traded, held, cost_bps=cost,
-                                          cash_returns=idle_cash,
-                                          short_interest=short_interest))
+        result = run_portfolio(traded, held, cost_bps=cost, cash_returns=idle_cash, short_interest=short_interest,
+                               shared=strategy_tables if held is weights else None)
+        return result if steps is None else daily_result(result)
 
     sr_base = earned(with_slots(risk_free if risk_free is not None else cash_returns, held))
     strategy = strategy_run(cost_bps)
     held_cash = with_slots(cash_returns, held)
-    benchmark = run_portfolio(closes, held, cost_bps=cost_bps, cash_returns=held_cash)
+    benchmark = run_portfolio(closes, held, cost_bps=cost_bps, cash_returns=held_cash, shared=benchmark_tables)
 
     metrics = {key: finite_or_none(value) for key, value in equity_metrics(strategy["equity"], cash_returns=sr_base).items()}
-    metrics["trades"] = (_once(shared, "trades", lambda: int(sum(trade_count(series) for series in positions.values())))
+    metrics["trades"] = (once(shared, "trades", lambda: int(sum(trade_count(series) for series in positions.values())))
                          if book is None else book.trade_count())
     bench = {key: finite_or_none(value) for key, value in equity_metrics(benchmark["equity"], cash_returns=sr_base).items()}
     metrics["sortino"] = finite_or_none(sortino(strategy["equity"], sr_base))  # G-1420
     bench["sortino"] = finite_or_none(sortino(benchmark["equity"], sr_base))
     metrics["profit_factor"] = profit_factor(
-        _once(shared, "trade_returns", lambda: net_trade_returns(traded, weights, cost_rates(cost_bps, traded)))
+        once(shared, "trade_returns", lambda: net_trade_returns(traded, weights, cost_rates(cost_bps, traded)))
         if book is None else book.trade_returns())
 
     def stats_part() -> dict:
@@ -379,8 +367,8 @@ def evaluate_candidate(
         else:
             double, shown, shown_double = COST_MULTIPLIER * cost_bps, cost_bps, COST_MULTIPLIER * cost_bps
         strategy_double = equity_metrics(strategy_run(double, multiple=COST_MULTIPLIER)["equity"], cash_returns=sr_base)["total_return"]
-        benchmark_double = equity_metrics(run_portfolio(closes, held, cost_bps=double, cash_returns=held_cash)["equity"],
-                                          cash_returns=sr_base)["total_return"]
+        benchmark_double = equity_metrics(run_portfolio(closes, held, cost_bps=double, cash_returns=held_cash,
+                                                        shared=benchmark_tables)["equity"], cash_returns=sr_base)["total_return"]
         return {"cost_bps": shown, "double_cost_bps": shown_double,
                 "excess": finite_or_none(metrics["total_return"] - bench["total_return"]),
                 "excess_at_double": finite_or_none(strategy_double - benchmark_double)}
