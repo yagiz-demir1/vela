@@ -440,6 +440,8 @@ def test_scan_cannot_measure_returns_over_the_reserved_period(assistant):
     "shift(crosses_above(close, sma(close, 50)), 26) and change(close * 1, 26) > 0",
     "shift(crosses_above(close, sma(close, 50)), 26) and sum(change(close), 26) > 0",
     "bars_since(crosses_above(close, sma(close, 50))) <= 26 and cmo(26) > 0",
+    "bars_since(crosses_above(close, sma(close, 50))) <= 26 and sum(close - shift(close, 1), 26) > 0",
+    "sma(close / shift(close, 1), 250) > 1.001 and lowest(rsi(close, 14), 200) < 30",
     'bars_since(crosses_above(close, sma(close, 50))) <= 26 and close > onceki_donem(2, column="kapanis")',
     "lowest(rsi(close, 14), 60) < 30 and change(close, 60) > 0",
     "lowest(close - sma(close, 50), 60) < 0 and change(close, 60) > 0",

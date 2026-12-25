@@ -499,7 +499,7 @@ def price_references(node: ast.AST) -> set[str]:
             found.add(ast.unparse(part))
         elif part.func.id in ("shift", "change") and _is_price(part.args[0]) and _period(part) > 1:
             found.add(f"{ast.unparse(part.args[0])} {_period(part):g}")
-        elif part.func.id in ("sum", "sma", "ema") and any(isinstance(inner, ast.Call) and inner.func.id == "change" for inner in ast.walk(part.args[0])):
+        elif part.func.id in ("sum", "sma", "ema") and any(isinstance(inner, ast.Call) and inner.func.id in ("shift", "change") for inner in ast.walk(part.args[0])):
             found.add(ast.unparse(part))  # günlük değişimlerin toplamı, dönemin getirisidir
     return found
 
