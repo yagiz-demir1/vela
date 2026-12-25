@@ -310,7 +310,7 @@ def evaluate_universe(frames: dict[str, pd.DataFrame], positions: dict[str, pd.S
         other_cash, other_risk_free, _ = portfolio_cash(measured_frames, other, read_daily)
         alt = evaluate_candidate(measured_frames, portfolio_positions, cost_bps, cash_returns=other_cash,
                                  risk_free=other_risk_free, steps=steps, member=member, short_interest=futures,
-                                 daily=daily)
+                                 daily=daily, skip=("details", "curves", "without_best"))  # G-1290: ALT_KEYS dışı okunmaz
         for key in ("metrics", "benchmark"):
             alt[key]["real_total_return"] = real_return(alt[key].get("total_return"), inflation)
         result["alt"] = {"cash": other.cash, **{key: alt[key] for key in ALT_KEYS}}
