@@ -417,6 +417,7 @@ def test_scan_cannot_measure_returns_over_the_reserved_period(assistant):
     text = assistant.refused("scan", condition="close / shift(close, 500) > 1.5", universe="DAX40")
     assert "at most" in text
     assert "at most" in assistant.refused("scan", condition="close > shift(shift(close, 200), 200)", universe="DAX40")
+    assert "at most" in assistant.refused("scan", condition="close / shift(close, --500) > 1.5", universe="DAX40")
     items = [item for group in presets.catalog() for item in group["items"]]
     long = [item["formula"] for item in items if tools.lookback(parse_formula(presets.render(item["id"], [spec["default"] for spec in item["params"]])).tree) > tools.SCAN_DAYS]
     assert items and long == []
@@ -435,7 +436,11 @@ def test_scan_cannot_measure_returns_over_the_reserved_period(assistant):
     "shift(close, 40) > shift(close, 60) and close > shift(close, 40)",
     "change(close, 60) > change(close, 40) and change(close, 40) > 0",
     "not (bars_since(crosses_above(close, sma(close, 50))) <= 1) and change(close, 40) > 0",
-    "(bars_since(close > sma(close, 50)) <= 1) < 1",
+    "(bars_since(close > sma(close, 50)) <= 1) < 1 and change(close, 40) > 0",
+    "shift(crosses_above(close, sma(close, 50)), 26) and change(close * 1, 26) > 0",
+    "shift(crosses_above(close, sma(close, 50)), 26) and sum(change(close), 26) > 0",
+    "bars_since(crosses_above(close, sma(close, 50))) <= 26 and cmo(26) > 0",
+    'bars_since(crosses_above(close, sma(close, 50))) <= 26 and close > onceki_donem(2, column="kapanis")',
     "lowest(rsi(close, 14), 60) < 30 and change(close, 60) > 0",
     "lowest(close - sma(close, 50), 60) < 0 and change(close, 60) > 0",
     "bars_since(crosses_above(close, sma(close, 50))) <= 10 and roc(10) > 0",
@@ -454,7 +459,9 @@ def test_scan_refuses_old_events(assistant, condition):
     "5 >= bars_since(close > sma(close, 50))", "change(close, 250) / shift(close, 250) > 0.2", "close >= highest(high, 252) * 0.95",
     "sma(close, 50) > shift(sma(close, 50), 10)", "sma(rsi(close, 14), 30) > 50", "sum(crosses_above(close, sma(close, 50)), 5) > 0",
     'close > shift(ichimoku(column="senkou_a"), 26) and rsi(close, 14) < 70', "bars_since(crosses_above(sma(close, 50), sma(close, 200))) <= 15",
-    "close > shift(close, 20)", "close > shift(close, --40)", "close > shift(close, -0)", "roc(120) > 10 and rsi(close, 14) < 60"])
+    "close > shift(close, 20)", "close > shift(close, --40)", "close > shift(close, -0)", "roc(120) > 10 and rsi(close, 14) < 60",
+    "bollinger_width() <= lowest(bollinger_width(), 120)", "crosses_above(roc(20), 0)", "iff(bars_since(rsi(close, 14) < 30) <= 5, 1, 0) > 0",
+    "close > shift(close, 20) and volume > 2 * sma(volume, 20)"])
 def test_scan_accepts_descriptions_of_today(condition):
     tree = parse_formula(condition).tree
     assert tools.describes_today(tree) and tools.lookback(tree) <= tools.SCAN_DAYS

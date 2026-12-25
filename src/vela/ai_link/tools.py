@@ -37,7 +37,9 @@ SCAN_DAYS = 260  # taramada en uzun geriye bakış (yaklaşık bir yıl)
 RECENT = 26  # mum: taramadaki bir olay en çok bu kadar eski olabilir (Ichimoku bulutunun kayması)
 EVENTS = {"crosses_above", "crosses_below", "bars_since", "boga_mum", "ayi_mum", "trend_kirilimi", "oto_trend_kirilimi", "pozitif_uyumsuzluk",
           "td_sayim", "piyasa_yapisi"}
-RETURNS = {"roc", "momentum", "momentum_12_1", "endeks_fark", "sektor_getiri_fark", "goreli_guc", "sharpe_kayan", "clenow", "vwap_gun"}
+RETURNS = {"roc", "momentum", "momentum_12_1", "endeks_fark", "sektor_getiri_fark", "goreli_guc", "sharpe_kayan", "clenow", "vwap_gun",
+           "cmo", "coppock", "kst", "onceki_donem"}
+PASSES = {"abs", "log", "max", "min", "iff", "crosses_above", "crosses_below"}  # bugünün değerini olduğu gibi geçiren işlevler
 SETTINGS = {"assumptions", "risk", "tax"}  # açıklaması rehberde olan alanlar
 SETTING_MODELS = {"Assumptions", "RiskSettings", "TaxSettings"}
 MAX_TESTS = 24  # tek çağrıdaki test
@@ -437,7 +439,7 @@ def lookback(node: ast.AST) -> float:
         return inner
     numeric = SERIES_FUNCTIONS[node.func.id][2] if node.func.id in SERIES_FUNCTIONS else range(len(node.args))
     values = [node.args[index] for index in numeric if index < len(node.args)] + [item.value for item in node.keywords]
-    return inner + sum(value.value for value in values if isinstance(value, ast.Constant) and isinstance(value.value, (int, float)))
+    return inner + sum(_number(value) or 0 for value in values)
 
 
 def _has_event(node: ast.AST) -> bool:
@@ -452,16 +454,22 @@ def _period(node: ast.Call) -> float:
     return (_number(node.args[index]) or 0) if index < len(node.args) else 1
 
 
+def _is_price(node: ast.AST) -> bool:
+    """Yalnız fiyat sütunları ve onların hesabı mı (hacim fiyat değildir)?"""
+    names = {part.id for part in ast.walk(node) if isinstance(part, ast.Name)}
+    return bool(names - {"volume"}) and not any(isinstance(part, ast.Call) for part in ast.walk(node)) and not _has_event(node)
+
+
 def event_age(node: ast.AST, asserted: bool = True) -> float:
     """Formülün baktığı en eski olay ya da geçmiş gösterge değeri kaç mum önce (G-1558). Fiyat ortalamaları ve fiyatın n günlük
     değişimi sayılmaz (`price_references`); üst sınırı olmayan `bars_since` ve `value_when` sonsuzdur. `asserted`: koşul olduğu gibi
-    aranıyor (yalnız `and`/`or` içinde); tersi alınan ya da hesaba katılan `bars_since(...) <= n` üst sınır değildir."""
-    if isinstance(node, ast.Compare) and asserted and len(node.ops) == 1:
+    aranıyor (yalnız `and`/`or` içinde); değilse `bars_since(...) <= n` daha eski bir olayı da anlatabilir: en az 2 sayılır."""
+    if isinstance(node, ast.Compare) and len(node.ops) == 1:
         left, right = node.left, node.comparators[0]
         if isinstance(node.ops[0], (ast.Gt, ast.GtE)):
             left, right = right, left
         if isinstance(left, ast.Call) and left.func.id == "bars_since" and (limit := _number(right)) is not None:
-            return limit + event_age(left.args[0], False)
+            return (limit if asserted else max(limit, 2)) + event_age(left.args[0], False)
     asserted = asserted and isinstance(node, (ast.Expression, ast.BoolOp))
     inner = max((event_age(child, asserted) for child in ast.iter_child_nodes(node)), default=0)
     if not isinstance(node, ast.Call):
@@ -472,13 +480,13 @@ def event_age(node: ast.AST, asserted: bool = True) -> float:
     if name not in SERIES_FUNCTIONS or not SERIES_FUNCTIONS[name][2]:
         return inner
     series = node.args[0]
+    if _has_event(series):
+        return inner + _period(node)
     if name in ("shift", "change"):
-        skipped = isinstance(series, ast.Name) and series.id != "volume"
-    elif name in ("sum", "highest", "lowest"):
-        skipped = not any(isinstance(part, ast.Call) for part in ast.walk(series)) and not _has_event(series)
-    else:  # ortalama ve oynaklık: göstergenin düzleştirilmesi bugünün değeridir
-        skipped = not _has_event(series)
-    return inner if skipped else inner + _period(node)
+        return inner if _is_price(series) else inner + _period(node)
+    if name in ("sum", "highest", "lowest") and any(isinstance(part, ast.Call) for part in ast.walk(series)):
+        return inner + min(_period(node), RECENT)  # göstergenin bugünkü yeri; eski fiyatla birlikte yine reddedilir
+    return inner
 
 
 def price_references(node: ast.AST) -> set[str]:
@@ -489,15 +497,18 @@ def price_references(node: ast.AST) -> set[str]:
             continue
         if part.func.id in RETURNS:
             found.add(ast.unparse(part))
-        elif part.func.id in ("shift", "change") and isinstance(part.args[0], ast.Name) and part.args[0].id != "volume" and _period(part) > 1:
-            found.add(f"{part.args[0].id} {_period(part):g}")
+        elif part.func.id in ("shift", "change") and _is_price(part.args[0]) and _period(part) > 1:
+            found.add(f"{ast.unparse(part.args[0])} {_period(part):g}")
+        elif part.func.id in ("sum", "sma", "ema") and any(isinstance(inner, ast.Call) and inner.func.id == "change" for inner in ast.walk(part.args[0])):
+            found.add(ast.unparse(part))  # günlük değişimlerin toplamı, dönemin getirisidir
     return found
 
 
 def _shifted_inside(node: ast.AST) -> bool:
     """Eski fiyat başka bir işlevin içinde mi (ör. 40 gün önceki ortalama)?"""
-    return any(price_references(argument) for part in ast.walk(node) if isinstance(part, ast.Call) and part.func.id not in ("abs", "log")
-               for argument in part.args)
+    return any(isinstance(inner, ast.Call) and inner.func.id in ("shift", "change") and _period(inner) > 1 and _is_price(inner.args[0])
+               for part in ast.walk(node) if isinstance(part, ast.Call) and part.func.id not in PASSES for argument in part.args
+               for inner in ast.walk(argument))
 
 
 def describes_today(tree: ast.AST) -> bool:
