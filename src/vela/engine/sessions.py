@@ -15,10 +15,14 @@ Açılış fiyatı güvenilmezse işlem yapılmaz (`usable_opens`). Gerçek veri
 kuralı kapanışı önceden bilmiş olur ve sonuç sahte çıkar. FTSE 100 endeksinde açılışların %95'i dünkü kapanışın kopyası.
 """
 
+from dataclasses import replace
+
 import numpy as np
 import pandas as pd
 
 from vela.engine.market_rules import has_price_limits, locked_days
+from vela.engine.mixed_cash import MixedCash
+from vela.metrics.year import CALENDAR_YEAR, days_per_year
 
 CLOSE_ONLY = ("kapanis",)
 TIMINGS = ("kapanis", "gun_ici", "gecelik", "acilis")
@@ -49,7 +53,10 @@ def usable_opens(prices: pd.DataFrame) -> pd.Series:
 
     quarter = prices.index.year * 4 + prices.index.quarter
     copied = pd.Series(False, index=prices.index)
-    for match in (same(close), same(close.shift(1))):
+    # Her gün ve bütün gün açık piyasada (kripto) açılışın dünkü kapanışla aynı olması kopya değil, gerçektir (G-1471):
+    # Binance'te günlerin %35-59'u böyledir.
+    suspects = [same(close)] + ([] if days_per_year(prices.index) == CALENDAR_YEAR else [same(close.shift(1))])
+    for match in suspects:
         groups = match.astype(float).groupby(quarter)
         copied |= (groups.transform("mean") > COPIED_SHARE) & (groups.transform("count") >= MIN_QUARTER_DAYS)
     return opens.where(~copied)
@@ -137,11 +144,18 @@ def daily_result(steps: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame({"returns": equity.pct_change().fillna(0.0), "equity": equity})
 
 
-def spread_cash(cash_returns: pd.Series | None, index: pd.DatetimeIndex) -> pd.Series | None:
-    """Günlük nakit faizi geceye yazılır (açılış adımı): gece boşta duran para faizin tamamını kazanır, gün içi 0."""
+def spread_cash(cash_returns, index: pd.DatetimeIndex):
+    """Günlük nakit faizi geceye yazılır (günün ilk adımı): gece boşta duran para faizin tamamını kazanır, gün içi 0."""
     if cash_returns is None:
         return None
-    return cash_returns.reindex(index).fillna(0.0)
+    days = index.normalize()
+    later = days.duplicated()
+    if isinstance(cash_returns, MixedCash):
+        table = cash_returns.on(days).table.set_axis(index)
+        table[later] = 0.0
+        return replace(cash_returns, table=table)
+    daily = cash_returns.reindex(days).fillna(0.0).to_numpy(dtype=float)
+    return pd.Series(np.where(later, 0.0, daily), index=index, name=cash_returns.name)
 
 
 def day_trades(trades: pd.DataFrame, days: pd.DatetimeIndex) -> pd.DataFrame:

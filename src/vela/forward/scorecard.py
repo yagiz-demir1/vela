@@ -12,7 +12,7 @@ Strateji satırının hesabı:
   "belirsiz". `MIN_DAYS` iş gününden (≈3 ay) kısa kayıt hüküm almaz: "erken".
 - Çok satır aynı anda değerlendirilince en az birinin şansla "iyi" çıkma ihtimali büyür; bu yüzden aralık hüküm alan
   satır sayısına göre genişler (Bonferroni: %95 yerine 1 − 0,05/K).
-- Günler bağımsız sayılır (günlük getirilerde kayda değer otokorelasyon yok varsayımı); yıllık değer günlük × 252.
+- Günler bağımsız sayılır (günlük getirilerde kayda değer otokorelasyon yok varsayımı); yıllık değer günlük × 252 (kriptoda 365).
 - İsabet: pozisyonda geçen günlerde (önceki günün pozisyonu ≠ 0) kazandıran gün oranı, Wilson aralığıyla (çok
   sembolde örnek sayısı pozisyonlu gün sayısı: aynı günün hareketleri bağımsız değil).
 - Gereken süre (G-1010, `evidence`): 3–6 ay beceriyi kanıtlamaz; iyi bir stratejinin %80 olasılıkla "iyi" çıkması
@@ -36,7 +36,7 @@ from vela.causal.step import wilson
 from vela.engine.market_rules import trade_cost_bps
 from vela.forward import paper
 from vela.forward.journal import final_rows
-from vela.metrics import finite_or_none
+from vela.metrics import days_per_year, finite_or_none
 
 MIN_DAYS = 63  # ≈ 3 ay iş günü: HEDEF.md Faz 6 "en az 3–6 ay"
 GOAL_DAYS = 126  # ≈ 6 ay
@@ -87,9 +87,11 @@ def line_stats(daily: pd.DataFrame) -> dict[str, Any]:
     n = len(excess)
     result["days"] = n
     result["excess_mean"] = float(excess.mean())
+    result["year"] = days_per_year(pd.DatetimeIndex(excess.index))  # G-1471: kripto her gün işlem görür
     result["excess_se"] = float(excess.std(ddof=1) / math.sqrt(n)) if n > 1 else None
     held = moves[moves["prev_position"] != 0]
-    hits = int((held["prev_position"] * held["price_return"] > 0).sum())
+    gain = held["gain"] if "gain" in held else held["prev_position"] * held["price_return"]
+    hits = int((gain > 0).sum())
     result.update({"hit_days": len(held), "hits": hits})
     if len(held):
         # Aynı gün sembollerin hareketi birbirine bağlı (piyasa birlikte oynar): aralık sembol × gün sayısıyla değil,
@@ -124,8 +126,9 @@ def judge(line: dict[str, Any], family: int) -> dict[str, Any]:
     z = _z(family)
     mean, se = line.get("excess_mean"), line.get("excess_se")
     low = high = None
+    year = line.get("year", YEAR)
     if mean is not None and se is not None:
-        low, high = (mean - z * se) * YEAR, (mean + z * se) * YEAR
+        low, high = (mean - z * se) * year, (mean + z * se) * year
     days = line.get("days") or 0
     if days < MIN_DAYS or low is None:
         verdict = "erken"
@@ -135,7 +138,7 @@ def judge(line: dict[str, Any], family: int) -> dict[str, Any]:
         verdict = "kötü"
     else:
         verdict = "belirsiz"
-    return {**line, "verdict": verdict, "excess_annual": None if mean is None else mean * YEAR,
+    return {**line, "verdict": verdict, "excess_annual": None if mean is None else mean * year,
             "excess_low": low, "excess_high": high, "progress_3m": min(1.0, days / MIN_DAYS),
             "progress_6m": min(1.0, days / GOAL_DAYS)}
 
@@ -150,9 +153,12 @@ def _paper_daily(rows: pd.DataFrame, resumes: list[str] | tuple = ()) -> pd.Data
         positions, returns = paper.paper_series(group, resumes)
         previous = np.concatenate([[0.0], positions[:-1]])
         cost = trade_cost_bps(symbol) / 10_000
-        strat = paper.daily_growth(positions, returns, cost) - 1
+        strat = paper.row_growth(group, resumes, cost) - 1
+        # G-1451: gün içi emirle çıkılan günde kazanç, çıkış fiyatına kadar olandır (maliyetsiz); günün gerisi pozisyonun değildi
+        inside = np.array([bool(fills) for fills in paper.row_fills(group)])
+        gain = np.where(inside, paper.row_growth(group, resumes, 0.0) - 1, previous * returns)
         parts.append(pd.DataFrame({"symbol": symbol, "date": group["date"].to_numpy(), "prev_position": previous,
-                                   "price_return": returns, "strat_return": strat}))
+                                   "price_return": returns, "strat_return": strat, "gain": gain}))
     return pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(
         columns=["symbol", "date", "prev_position", "price_return", "strat_return"])
 

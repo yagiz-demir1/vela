@@ -349,6 +349,25 @@ DX-Y.NYB,Dolar endeksi (DXY),endeksler,ICE,USD,endeks,,,America/New_York
 ^FTSE,FTSE 100 endeksi,endeksler,LSE,GBP,endeks,,,Europe/London
 ^N225,Nikkei 225 endeksi,endeksler,TSE,JPY,endeks,,,Asia/Tokyo
 XBANK.IS,BIST Banka endeksi,endeksler,BIST,TRY,endeks,,,Europe/Istanbul
+^TECDAX,TecDAX endeksi (Almanya teknoloji),endeksler,XETRA,EUR,endeks,,,Europe/Berlin
+^SDAXI,SDAX endeksi (Almanya küçük şirketler),endeksler,XETRA,EUR,endeks,,,Europe/Berlin
+^FCHI,CAC 40 endeksi (Fransa),endeksler,EURONEXT,EUR,endeks,,,Europe/Paris
+^SSMI,SMI endeksi (İsviçre),endeksler,SIX,CHF,endeks,,,Europe/Zurich
+^AEX,AEX endeksi (Hollanda),endeksler,EURONEXT,EUR,endeks,,,Europe/Amsterdam
+^IBEX,IBEX 35 endeksi (İspanya),endeksler,BME,EUR,endeks,,,Europe/Madrid
+FTSEMIB.MI,FTSE MIB endeksi (İtalya),endeksler,MIL,EUR,endeks,,,Europe/Rome
+^STOXX,STOXX Europe 600 endeksi,endeksler,STOXX,EUR,endeks,,,Europe/Berlin
+^IXIC,NASDAQ Composite endeksi,endeksler,NASDAQ,USD,endeks,,,America/New_York
+^SOX,SOX yarı iletken endeksi (ABD),endeksler,NASDAQ,USD,endeks,,,America/New_York
+^GSPTSE,S&P/TSX Composite endeksi (Kanada),endeksler,TSX,CAD,endeks,,,America/Toronto
+^BVSP,Bovespa endeksi (Brezilya),endeksler,B3,BRL,endeks,,,America/Sao_Paulo
+^HSI,Hang Seng endeksi (Hong Kong),endeksler,HKEX,HKD,endeks,,,Asia/Hong_Kong
+000001.SS,Şanghay Bileşik endeksi (Çin),endeksler,SSE,CNY,endeks,,,Asia/Shanghai
+^KS11,KOSPI endeksi (Güney Kore),endeksler,KRX,KRW,endeks,,,Asia/Seoul
+^TWII,TAIEX endeksi (Tayvan),endeksler,TWSE,TWD,endeks,,,Asia/Taipei
+^NSEI,Nifty 50 endeksi (Hindistan),endeksler,NSE,INR,endeks,,,Asia/Kolkata
+^BSESN,BSE Sensex endeksi (Hindistan),endeksler,BSE,INR,endeks,,,Asia/Kolkata
+^AXJO,S&P/ASX 200 endeksi (Avustralya),endeksler,ASX,AUD,endeks,,,Australia/Sydney
 GC=F,Altın (vadeli),emtia,COMEX,USD,emtia,Değerli metal,,America/New_York
 SI=F,Gümüş (vadeli),emtia,COMEX,USD,emtia,Değerli metal,,America/New_York
 PL=F,Platin (vadeli),emtia,NYMEX,USD,emtia,Değerli metal,,America/New_York
@@ -372,6 +391,11 @@ USDCHF=X,USD/CHF,doviz,FX,CHF,doviz,Döviz,,Europe/London
 AUDUSD=X,AUD/USD,doviz,FX,USD,doviz,Döviz,,Europe/London
 USDCAD=X,USD/CAD,doviz,FX,CAD,doviz,Döviz,,Europe/London
 USDCNY=X,USD/CNY,doviz,FX,CNY,doviz,Döviz,,Europe/London
+HKD=X,USD/HKD,doviz,FX,HKD,doviz,Döviz,,Europe/London
+KRW=X,USD/KRW,doviz,FX,KRW,doviz,Döviz,,Europe/London
+TWD=X,USD/TWD,doviz,FX,TWD,doviz,Döviz,,Europe/London
+INR=X,USD/INR,doviz,FX,INR,doviz,Döviz,,Europe/London
+BRL=X,USD/BRL,doviz,FX,BRL,doviz,Döviz,,Europe/London
 ^IRX,ABD 13 haftalık hazine bonosu getirisi,tahvil,CBOE,USD,tahvil,,,America/Chicago
 ^FVX,ABD 5 yıllık tahvil getirisi,tahvil,CBOE,USD,tahvil,,,America/Chicago
 ^TNX,ABD 10 yıllık tahvil getirisi,tahvil,CBOE,USD,tahvil,,,America/Chicago
@@ -1448,3 +1472,8 @@ YGYO.IS,Yeşil GYO (borsadan çıktı),bist,BIST,TRY,hisse,Gayrimenkul,,Europe/I
 YYAPI.IS,Yeşil Yapı Endüstrisi,bist,BIST,TRY,hisse,İnşaat,,Europe/Istanbul
 YYLGD.IS,Yayla Agro Gıda,bist,BIST,TRY,hisse,Gıda,,Europe/Istanbul
 ZRGYO.IS,Ziraat GYO,bist,BIST,TRY,hisse,Gayrimenkul,,Europe/Istanbul
+BTCUSDT,Bitcoin (USDT),kripto,BINANCE,USD,kripto,,,UTC
+ETHUSDT,Ethereum (USDT),kripto,BINANCE,USD,kripto,,,UTC
+BNBUSDT,BNB (USDT),kripto,BINANCE,USD,kripto,,,UTC
+LTCUSDT,Litecoin (USDT),kripto,BINANCE,USD,kripto,,,UTC
+XRPUSDT,XRP (USDT),kripto,BINANCE,USD,kripto,,,UTC

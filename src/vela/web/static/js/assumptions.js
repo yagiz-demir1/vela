@@ -74,7 +74,7 @@ export function getBenchmark() {
 
 /** Özet başlığında görünen açıklama: "ertesi gün açılışı · USD · ödünç 250 bps · nakit faizli". */
 export function assumptionsLabel(value = current) {
-  const parts = [EXECUTIONS[value.execution]];
+  const parts = [value.execution_label ?? EXECUTIONS[value.execution]]; // G-1365: gerçekte kullanılan zaman seçimden farklıysa
   if (value.currency !== 'local') parts.push(value.currency === 'TRY' ? 'TL' : value.currency);
   if (value.borrow_bps > 0) parts.push(`ödünç ${value.borrow_bps} bps`);
   if (value.cash === 'rate') parts.push('nakit faizli'); // eski kayıtlarda alan yok: faizsiz hesaplanmıştı
@@ -103,7 +103,7 @@ function renderButton() {
   if (current.fund_cost_pct > 0) parts.push('fon gideri');
   $('varsayimlar').textContent = `⚙ ${parts.join(' · ')}`; // kısa: araç çubuğu dar; tam ad düğmenin ipucunda
   // Piyasaya göre maliyette bps kutuları kullanılmaz: kapalı görünür (sabit maliyet seçilince açılır).
-  for (const id of ['strateji-maliyet', 'arastirma-maliyet']) {
+  for (const id of ['strateji-maliyet', 'arastirma-maliyet', 'karma-maliyet']) {
     const input = document.getElementById(id);
     if (!input) continue;
     input.disabled = current.costs !== 'fixed';

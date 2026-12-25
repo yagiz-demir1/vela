@@ -66,3 +66,10 @@ test('originOf: aramadan gönderilen testin kaynağında ayar da durur, satırı
   assert.equal(originRow(originOf({ kind: 'tek', id: 12 })), '12');
   assert.equal(originRow(null), null);
 });
+
+test('sortHistory: işlemi olmayan kaydın Sharpe oranı iki yönde de sonda (G-1498)', () => {
+  const list = [row(5, '2026-12-01T09:00:00Z', 0.02, { metrics: { total_return: 0.02, sharpe: 8.28, trades: 0 } }),
+    row(6, '2026-12-01T09:00:00Z', 0.1), row(7, '2026-12-01T09:00:00Z', 0.2, { metrics: { total_return: 0.2, sharpe: 1.1, trades: 4 } })];
+  assert.deepEqual(ids(sortHistory(list, { key: 'sharpe', descending: true })), [7, 6, 5]);
+  assert.deepEqual(ids(sortHistory(list, { key: 'sharpe', descending: false })), [6, 7, 5]);
+});

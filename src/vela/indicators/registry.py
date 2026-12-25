@@ -56,9 +56,36 @@ def names() -> list[str]:
     return list(_REGISTRY)
 
 
-def compute(name: str, prices: pd.DataFrame, **params) -> pd.DataFrame:
-    """Kayıtlı göstergeyi hesaplar; varsayılan ve sınır kontrollerini yapar."""
+# G-1437: fiyat kaynağı. Sadece kapanışa bakan göstergeler kapanış yerine bu fiyatlardan biriyle hesaplanabilir.
+PRICE_SOURCES: dict[str, tuple[str, ...]] = {
+    "open": ("open",), "high": ("high",), "low": ("low",), "hl2": ("high", "low"),
+    "hlc3": ("high", "low", "close"), "ohlc4": ("open", "high", "low", "close"),
+}
+CLOSE_ONLY = frozenset((
+    "sma", "ema", "wma", "hma", "dema", "tema", "kama", "alma", "zlema", "mcginley", "mavilim", "ott", "macd_dema",
+    "rsi", "stoch_rsi", "macd", "roc", "momentum", "zscore", "ppo", "trix", "coppock", "crsi", "oscp", "pmo",
+    "bollinger", "bollinger_b", "bollinger_width", "stddev", "linreg", "hv", "ulcer", "oto_trend",
+    "oto_trend_kirilimi", "smma", "zarf", "ema_serit", "stc", "tsi", "kst", "cmo", "verimlilik", "dusus",
+))
+
+
+def _with_source(name: str, prices: pd.DataFrame, source: str) -> pd.DataFrame:
+    """Kapanış sütunu seçilen fiyatla değiştirilmiş mumlar."""
+    if source not in PRICE_SOURCES:
+        raise ValueError(f"Bilinmeyen fiyat kaynağı: {source}")
+    if name not in CLOSE_ONLY:
+        raise ValueError("Bu göstergede fiyat kaynağı seçilemez.")
+    return prices.assign(close=prices[list(PRICE_SOURCES[source])].mean(axis=1, skipna=False))
+
+
+def compute(name: str, prices: pd.DataFrame, price_source: str | None = None, **params) -> pd.DataFrame:
+    """Kayıtlı göstergeyi hesaplar; varsayılan ve sınır kontrollerini yapar.
+
+    price_source: kapanış yerine kullanılacak fiyat (G-1437, sadece grafik ayarı); boşsa kapanış.
+    """
     defn = get(name)
+    if price_source:
+        prices = _with_source(name, prices, price_source)
 
     # Bilinmeyen parametre kontrolü
     for p_name in params:
@@ -97,5 +124,7 @@ def load_plugins(package: str = "vela.indicators.plugins") -> list[str]:
 
 # Yerleşik göstergeleri otomatik kaydet (builtin bu modülden sadece yukarıda tanımlı adları alır).
 import vela.indicators.builtin  # noqa: E402,F401
+import vela.indicators.klasikler  # noqa: E402,F401  (G-1440: dördüncü gösterge paketi)
+import vela.indicators.piyasa  # noqa: E402,F401  (G-1500…1502: genişlik, seçilen günden VWAP, beta, VIX)
 import vela.indicators.external_series  # noqa: E402,F401  (11.12: faiz/enflasyon/reel faiz)
 import vela.indicators.fundamental_ratios  # noqa: E402,F401  (G-285: fk, pddd … finansal oranlar)

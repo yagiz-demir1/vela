@@ -217,6 +217,98 @@ Gemini'ye verilecek işler bu başlığın altına `GOREV_SABLONU.md` biçiminde
 **Dokunulacak dosyalar:** `src/vela/gate/`, `src/vela/sync/account.py`, `web/static/` (index.html, js/kalici.js, i18n), `bulut/site/`, testler.
 **Kapsam dışı:** `site` sütunu ve `site_izni` işlevi, kutu açma görevi, kutunun hesaba kendiliğinden bağlanması, şifre sıfırlama.
 
+## [x] G-1500…G-1502 · Piyasa genişliği ve yeni bilgi veren göstergeler (Yağız 24.12)
+
+**Hedef:** Grafikte, formülde ve strateji kodunda 10 yeni gösterge: piyasa genişliği (ortalama üstündeki hisseler, yükselen–düşen çizgisi, McClellan, yeni zirve − yeni dip), seçilen günden ve son zirve/dipten VWAP, endekse göre beta ve korelasyon, VIX, ABD getiri eğrisi.
+
+**Bitme şartı (test):** `tests/test_piyasa_gostergeleri.py`, `tests/js/indicators.test.mjs`, `tests/tarayici/test_gostergeler.py`, `tests/test_no_lookahead.py`.
+
+**Kapsam dışı:** NASDAQ-100, FTSE 100 ve Nikkei 225'in geçmiş üyeleri; bugünün genişliğini gün içinde hesaplamak; VWAP'ı bilanço gününden kendiliğinden başlatmak (BIST'te gerçek açıklanma günü elimizde yok).
+
+## [x] G-1495…G-1499 · Kullanım denemesindeki kalan küçük bulgular (Yağız 24.12)
+
+**Hedef:** İlişki istatistiği kaydında neden, hedef ve satırın kendi ailesi yazar, "yeniden kuruluyor" yazısı bitince kalkar (G-1495); grafikte gösterge yazıları okunur, büyük değerler kısa, boş bölmenin nedeni yazılı, kendi listemin sütunları hizalı (G-1496); BIST PD/DD kartı son bilançodan, boş dönem sütunu yok (G-1497); sıralanmayan hissenin nedeni yazılı, parametre önerisi koddaki değeri dener, işlemsiz kayıt Sharpe sıralamasında sonda, aynı alarm iki kez kurulmaz (G-1498); takvim sırası, tarih ve eksi yüzde yazımı, tablo hizaları ve çeviriler (G-1499).
+
+**Bitme şartı (test):** `tests/tarayici/test_kullanim_bulgulari.py`, `tests/tarayici/test_nedensellik.py`, `tests/test_fundamentals.py`, `tests/test_alarms_api.py`, `tests/js/{calendar,format,history-lists,param-range}.test.mjs`.
+
+**Kapsam dışı:** Çizimde Ctrl+Z (yeni özellik), DOHOL başlığındaki soru işareti (kaynak metni), tarih kutusunun biçimi (tarayıcının dili), ısı haritasının BIST günü (ayrı veri kaynağı).
+
+## [x] G-1510, G-1511, G-1512 · Yeni ülke ve sektör endeksleri (Yağız 24.12)
+
+**Amaç:** TecDAX, SDAX, CAC 40, SMI, SOX ve 14 endeks daha listede, grafikte ve testlerde; paraları dolara, TL'ye ve euroya çevrilir, boştaki para o ülkenin politika faizini kazanır. Eksik olan (Tayvan faizi, bozuk kur yılları) sonuçta yazar.
+**Bitme şartı:** `tests/test_yeni_endeksler.py`.
+**Dokunulacak dosyalar:** `veri/semboller.csv`, `veri/semboller_kaynak.md`, `veri/faiz/`, `src/vela/data/` (symbols, rates, rates_fetch, history, chart_currency, market_close, nightly, old_prices), `src/vela/web/assumptions.py`, `src/vela/web/layered_measure.py`, `src/vela/web/research_api.py`, `js/research-symbols.js`, `i18n/en.json`, `de.json`, testler.
+
+## [x] G-1474 · FRED yerine resmî kaynaklar (24.12)
+
+**Hedef:** ABD enflasyonu BLS'ten, euro politika faizi ECB'den, ABD politika faizi New York Fed'den gelir; FRED'in şartları içeriği saklamayı yasaklıyor.
+
+**Bitme şartı (test):** `tests/test_macro_update.py`, `tests/test_rates_fetch.py` (FRED'e hiç gidilmez).
+
+**Kapsam dışı:** Ekonomik takvim (`calendar_fetch.py`) ABD TÜFE ve istihdam için hâlâ FRED'i okur: BLS'in takvim sayfası betiklere 403 veriyor.
+
+## [x] G-1490…G-1494 · Kullanım denemesindeki dört önemli hata ve üç küçüğü (Yağız 24.12)
+
+**Hedef:** Sembol ya da zaman dilimi değişince grafik son mumda kalır (G-1490), çizimler haftalık ve aylıkta kendi tarihinde durur (G-1491), uzun sermaye eğrisi bütünüyle görünür (G-1492), kaynak boş dönünce Finansallar kartı silinmez (G-1493), mıknatıs yalnız muma yakın basışı çeker, B/T işaretleri fiyat bölmesinde kalır, uyarılar kendiliğinden kapanır (G-1494).
+
+**Bitme şartı (test):** `tests/tarayici/test_kullanim_bulgulari.py`, `tests/test_fundamentals.py`, `tests/js/drawings.test.mjs`.
+
+**Kapsam dışı:** Dar ekran ve telefon görünümü (G-1480…1489), denemedeki öteki küçük bulgular (sonraki öneri).
+
+## [x] G-1473 · Tahvil getirileri ve petrol (Yağız 24.12)
+
+**Hedef:** ABD ve Euro bölgesi 2, 10, 30 yıllık tahvil getirisi ile WTI ve Brent spot fiyatı grafikte, formülde ve strateji kodunda gösterge olarak kullanılır (`getiri_eur_10()`, `petrol_brent()`).
+
+**Bitme şartı (test):** `tests/test_gunluk_seriler.py`.
+
+**Kapsam dışı:** Nedensellik tablosu ve gece paketi, sembol olarak grafik açmak (euro getirileri eksiye iniyor), FRED'den gelen eski iki seriyi taşımak.
+
+## [x] G-1472 · Saatlik strateji testinin en küçük hâli (Yağız 24.12)
+
+**Hedef:** Grafiğin altındaki "Kendi stratejini yaz" testinde mum boyu seçilir: Günlük (varsayılan) ya da Saatlik (sadece kripto, sadece geliştirme dönemi).
+
+**Bitme şartı (test):** `tests/test_saatlik_test.py` (günde bir karar veren strateji günlük testle aynı sonucu verir, bir saat ileri bakan kod yakalanır), `tests/tarayici/test_strateji_paneli.py`.
+
+**Kapsam dışı:** Risk kuralları, gün içi emirler, katmanlar, vergi, endeks karşılaştırması, parametre arama, toplu test, karma, kâğıt işlem ve alarm; 2/4 saatlik mum; kripto dışı semboller.
+
+## [x] G-1471 · Kripto çiftleri (Yağız 24.12)
+
+**Hedef:** BTC, ETH, BNB, LTC ve XRP (USDT karşılığı) günlük ve 1/2/4 saatlik mumlarla grafikte ve strateji testinde açılır; ayrı "Kripto" listesindedir, varsayılan sekmelerde yoktur.
+
+**Bitme şartı (test):** `tests/test_kripto.py`, `tests/js/lists.test.mjs`.
+
+**Kapsam dışı:** Gece paketi (şart yasaklıyor), canlı fiyat, vadeli kripto ve fonlama gideri, araştırmada hazır kripto sepeti.
+
+## [x] G-1470 · Her gün açık piyasada yıl 365 gün (Yağız 24.12)
+
+**Hedef:** Kripto gibi hafta sonu da işlem gören piyasada yıllık getiri, oynaklık, Sharpe ve Sortino doğru yıla bölünür; öteki piyasaların sonucu değişmez.
+
+**Bitme şartı (test):** `tests/test_yil_gunu.py` (365 gün, her pencerede 252 kalan hafta içi piyasa, karışık eğri, kısa yol, rejim ve katman raporu).
+
+**Kapsam dışı:** Kripto verisi (G-1471), saatlik test (G-1472), göstergelerin yıllıklandırması ve ileri test karnesi (kripto eklenirken).
+
+## [x] G-1435…G-1440 · Göstergeleri özelleştir ve çoğalt (Yağız 24.12)
+
+**Hedef:** Bilinen göstergeler yönünü renkle gösterir (Tillson yükselirken yeşil, düşerken kırmızı), her çizginin görünümü ayarlanır, 20 yeni gösterge eklenir.
+
+**Bitme şartı (test):** `tests/js/indicator-style.test.mjs`, `tests/test_ek_gostergeler_4.py`, `tests/tarayici/test_gostergeler.py`, `tests/test_web_api.py` (fiyat kaynağı), `tests/test_no_lookahead.py`.
+
+**Kapsam dışı:** Strateji kodunda ve kural kurucuda fiyat kaynağı seçimi, kendi göstergelerinde başka zaman dilimi.
+
+## [x] G-1400…G-1407 · Strateji atölyesindeki 8 hata (Yağız 24.12)
+
+**Hedef:** Atölyenin testleri, raporun sembol tablosu ve hata metinleri her para biriminde, her strateji türünde ve her dilde aynı kurala uyar.
+
+**Bitme şartı (test):** `tests/test_mixed_cash.py`, `tests/test_portfolio_api.py` (karma testte sıra sonucu değiştirmez), `tests/test_sandbox.py` (`dizi.mean()` çalışır), `tests/test_layers.py`, `tests/test_layers_api.py`, `tests/test_rapor_detay.py` (sembol satırı portföyle aynı para ve günlerde), `tests/test_sablon_taramasi.py` (koşul değişince yeniden deneme), `tests/test_research_param_grid.py`, `tests/test_ceviri.py`.
+
+**Kapsam dışı:** Bekleyen dört yöntem kararı, final dönemi, arka uç bulguları.
+
+## [x] G-1360 · Temaya uymayan düğme ve kutular (Yağız 24.12)
+
+**Amaç:** Hiçbir düğme ya da kutu tarayıcının gri varsayılan görünümünde kalmaz (ilk görülen: Finansallar karşılaştırma kutusu).
+**Bitme şartı:** `tests/tarayici/test_tema_kutulari.py`.
+**Dokunulacak dosyalar:** `web/static/index.html`, `css/app.css`, testler.
+
 ## [x] G-1345 · Sitede uzun süren test yarıda kesilmesin (Yağız 24.12)
 
 **Amaç:** Sitenin önündeki Cloudflare 125 saniyede cevap gelmeyen isteği keser. 25 saniyede bitmeyen iş kutuda arka planda sürer; sayfa geçen süreyi gösterir ve sonucu sonradan alır. Masaüstü değişmez.
@@ -236,6 +328,12 @@ Gemini'ye verilecek işler bu başlığın altına `GOREV_SABLONU.md` biçiminde
 **Bitme şartı:** `tests/test_site_kipi.py`, `tests/test_site_kutusu.py`, `tests/tarayici/test_site_kipi_sayfasi.py`.
 **Dokunulacak dosyalar:** `src/vela/site_mode.py`, `web/app.py`, `web/__main__.py`, `web/version.py`, `data/pack_sync.py`, `web/static/` (index.html, app.css, app.js, settings.js, guide.js, guide-topics.js, i18n), `bulut/site/`, testler.
 **Kapsam dışı:** giriş kapısı, yedeği indirme, hesap oturumunun kalıcılığı, uzun testlerin arka plan işine çevrilmesi.
+
+## [x] G-1520 · Vadeli serilerde sözleşme geçişi uyarısı (24.12)
+
+**Hedef:** Petrol, gaz ve tahıl vadelisinde test yapan ya da grafiğe bakan kişi, Yahoo serisinin getiriyi saptırdığını görür.
+
+**Bitme şartı (test):** `tests/test_vadeli_gecis.py`: uyarı tek test, toplu test, strateji karması, karşılaştırma ve atölyede yalnız CL=F, BZ=F, NG=F, ZC=F, ZW=F için bir kez çıkar; grafik cevabında kısa uyarı vardır. Tarayıcıda uyarı kutusu ve üç dil (`tests/tarayici/test_liste_vadeli.py`).
 
 ## [x] G-1310 · Strateji kodu dosyaya erişemez (güvenlik, 23.12)
 

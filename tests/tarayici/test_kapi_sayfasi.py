@@ -76,6 +76,9 @@ def sign_in(page, url, email):
     page.fill("input[name=sifre]", PASSWORD)
     page.click("button")
     page.wait_for_selector("html[data-kip='web']")
+    # Testler Türkçe metinleri arar; yeni kişide program İngilizce açılır.
+    page.evaluate("() => localStorage.setItem('vela.dil', 'tr')")
+    page.wait_for_function("() => localStorage.getItem('vela-gonderilecek') === '[]'")
 
 
 def test_login_use_and_logout(site):

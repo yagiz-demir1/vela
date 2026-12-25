@@ -11,8 +11,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from vela.data import market_close, pack_sync, yahoo_errors
-from vela.data.atomic import atomic_write_text
+from vela.data import binance, market_close, pack_sync, yahoo_errors
+from vela.data.atomic import atomic_write_text, atomic_write_with
 from vela.data.filenames import safe_stem
 from vela.data.quality import without_stray_closes
 from vela.data.turn import out_of_turn
@@ -176,13 +176,40 @@ def _read_spliced(meta_path: Path) -> str | None:
     return json.loads(meta_path.read_text(encoding="utf-8")).get("spliced") if meta_path.exists() else None
 
 
+def _pack_checked(meta_path: Path) -> bool:
+    """Önbellek veri paketiyle bir kez karşılaştırıldı mı (G-1391)?"""
+    return bool(json.loads(meta_path.read_text(encoding="utf-8")).get("pack_checked")) if meta_path.exists() else False
+
+
+def _differs_from_pack(ticker: str, cached: pd.DataFrame) -> bool | None:
+    """Önbellekte pakette olan bir gün eksik mi ya da ölçek bir yerde kırılıyor mu (G-1391)? Paket yoksa, bütün olarak
+    doğrulanmadıysa ya da sembol pakette değilse None: karşılaştırma sonraya kalır.
+
+    G-1390 öncesinde yarım inmiş paket önbelleğe kalıcı boşluk ya da sahte bölünme düşüşü yazabiliyordu; önbellek
+    yalnız son günlerini yenilediği için kendiliğinden düzelmiyordu. Baştan sona aynı oranda fark hata değildir:
+    paketten sonra temettü verilmiştir."""
+    if not pack_sync.verified():
+        return None
+    data = own_days(ticker, pack_sync.stored(ticker))
+    days, known = _valid_days(data), _valid_days(cached)
+    if not len(days) or not len(known):
+        return None
+    days = days[(days >= known[0]) & (days <= known[-1])]
+    if len(days.difference(known)):
+        return True
+    ratio = cached.loc[days, "close"].astype(float) / data.loc[days, "close"].astype(float)
+    return bool(len(ratio)) and bool((ratio / ratio.iloc[-1] - 1).abs().max() > PACK_RTOL)
+
+
 def _write_meta(meta_path: Path, start: pd.Timestamp, end: pd.Timestamp, spliced: str | None,
-                fetched: datetime, unfinished: list[pd.Timestamp]) -> None:
+                fetched: datetime, unfinished: list[pd.Timestamp], pack_checked: bool = False) -> None:
     meta = {"start": start.strftime("%Y-%m-%d"), "end": end.strftime("%Y-%m-%d"),
             "fetched": fetched.isoformat(timespec="seconds"),
             "unfinished": [day.strftime("%Y-%m-%d") for day in unfinished]}
     if spliced:
         meta["spliced"] = spliced
+    if pack_checked:
+        meta["pack_checked"] = True
     atomic_write_text(meta_path, json.dumps(meta), newline="")
 
 
@@ -205,7 +232,7 @@ def _read_unfinished(ticker: str, cache_dir: str | Path) -> tuple[list[pd.Timest
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
     if "fetched" not in meta:
         fetched = datetime.fromtimestamp(meta_path.stat().st_mtime, UTC)
-        days = _open_days(ticker, _read_cache_csv(cache_path), fetched)
+        days = _open_days(ticker, _read_cache(cache_path), fetched)
         meta |= {"fetched": fetched.isoformat(timespec="seconds"), "unfinished": [f"{day:%Y-%m-%d}" for day in days]}
         atomic_write_text(meta_path, json.dumps(meta), newline="")
     if not meta["unfinished"]:
@@ -319,6 +346,26 @@ TAIL_ROWS = 400  # önbellek dosyasının sonunda bundan çok satır değiştiys
 _TAIL_WINDOW = 256 * 1024  # sondaki satırlar dosyanın son bu kadar baytında aranır
 
 
+def _read_cache(cache_path: Path) -> pd.DataFrame:
+    """Önbellekteki tablo; dosya yoksa ya da yarım kalmışsa boş tablo, sembol baştan indirilir (G-1392).
+
+    Yazılırken kapanan program ya da dolan disk dosyayı satır ortasında bırakabiliyordu; tarihi yarım kalan satır her
+    okumayı düşürüyor, sembol bir daha güncellenmiyordu. Dosyayı okuyamamak (başka program tutuyor) yine hatadır."""
+    if not cache_path.exists():
+        return _normalize(None)
+    with open(cache_path, "rb") as handle:
+        size = handle.seek(0, os.SEEK_END)
+        handle.seek(max(0, size - 1))
+        if handle.read() != b"\n":
+            return _normalize(None)
+    try:
+        frame = _read_cache_csv(cache_path)
+    except ValueError:  # pandas'ın biçim hataları ve bozuk UTF-8
+        return _normalize(None)
+    broken = not isinstance(frame.index, pd.DatetimeIndex) or not set(REQUIRED_COLUMNS) <= set(frame.columns)
+    return _normalize(None) if broken else frame
+
+
 def _forget_cache_csv(cache_path: Path) -> None:
     """Dosyanın bellekteki okuma kaydını siler: yazıldıktan sonra boyutu ve (kaba saatli diskte) zamanı aynı kalabilir."""
     path = str(cache_path.resolve())
@@ -350,7 +397,7 @@ def _same_rows(old: pd.DataFrame, new: pd.DataFrame) -> int:
 
 
 def _rewrite_tail(cache_path: Path, merged: pd.DataFrame) -> bool:
-    """Önbellek dosyasının sadece değişen son satırlarını yazar; yapamadıysa (dosya baştan yazılmalı) False.
+    """Önbellek dosyasının sadece değişen son satırlarını yeniden biçimler; yapamadıysa (dosya baştan yazılmalı) False.
 
     Dosyadaki tablo ile `merged` baştan `keep` satır aynıysa dosyanın o kısmı zaten `merged.to_csv`'nin yazacağı
     baytlardır; kalan satırlar aynı biçimleyiciyle yazılıp dosyanın sonuna konur. Biçimin tuttuğu, dosyadaki son ortak
@@ -367,7 +414,7 @@ def _rewrite_tail(cache_path: Path, merged: pd.DataFrame) -> bool:
     dropped = len(old) - keep
     if keep == 0 or dropped > TAIL_ROWS or len(merged) - keep > TAIL_ROWS:
         return False
-    with open(cache_path, "r+b") as handle:
+    with open(cache_path, "rb") as handle:
         size = handle.seek(0, os.SEEK_END)
         start = max(0, size - _TAIL_WINDOW)
         handle.seek(start)
@@ -384,10 +431,11 @@ def _rewrite_tail(cache_path: Path, merged: pd.DataFrame) -> bool:
         anchor = block[ends[dropped + 1] + 1:ends[dropped] + 1]
         if anchor != merged.iloc[keep - 1:keep].to_csv(header=False).encode("utf-8"):
             return False
-        handle.seek(start + ends[dropped] + 1)
-        if keep < len(merged):
-            handle.write(merged.iloc[keep:].to_csv(header=False).encode("utf-8"))
-        handle.truncate()
+        handle.seek(0)
+        content = handle.read(start + ends[dropped] + 1)
+    if keep < len(merged):
+        content += merged.iloc[keep:].to_csv(header=False).encode("utf-8")
+    atomic_write_with(cache_path, lambda temp: temp.write_bytes(content))  # G-1392: yarım dosya kalmaz
     return True
 
 
@@ -395,17 +443,18 @@ def _save_cache_csv(cache_path: Path, merged: pd.DataFrame) -> None:
     """Önbellek dosyasını `merged.to_csv(cache_path)` ile bayt bayt aynı hâle getirir.
 
     G-1081: her güncellemede 27 yıllık dosya baştan yazılıyordu (sembol başına 60–80 ms). Çoğu güncellemede sadece son
-    birkaç gün değişir: o zaman yalnız o satırlar yazılır (`_rewrite_tail`), hiçbir şey değişmediyse dosyaya dokunulmaz."""
+    birkaç gün değişir: o zaman yalnız o satırlar biçimlenir (`_rewrite_tail`), hiçbir şey değişmediyse dosyaya dokunulmaz."""
     try:
         done = _rewrite_tail(cache_path, merged)
     except (OSError, ValueError, TypeError):  # okunamayan ya da beklenmeyen biçimli dosya: baştan yazılır
         done = False
     if not done:
-        merged.to_csv(cache_path)
+        atomic_write_with(cache_path, merged.to_csv)
     _forget_cache_csv(cache_path)
 
 
 _SCALE_RTOL = 1e-6
+PACK_RTOL = 2e-4  # önbellek ile paketin oranı günden güne bundan çok değişiyorsa ölçek kırıktır (paketin yuvarlaması ≤ 2e-5)
 HOLE_RTOL = 1e-4  # son kesin günden eski günlerde (eksik günün iki yanı, boş son gün yerine bakılan gün): paketin yuvarlaması (≤ 2e-5) fark sayılmaz
 
 
@@ -433,7 +482,8 @@ def _last_asked(meta_path: Path) -> datetime | None:
 
 def _missing_last_day(ticker: str, valid: pd.DatetimeIndex, end: pd.Timestamp, meta_path: Path,
                       now: datetime) -> pd.Timestamp | None:
-    """İstenen aralıktaki son bitmiş hafta içi gün önbellekte yoksa ve yeniden sorma zamanı geldiyse o gün (G-1197).
+    """İstenen aralıktaki son bitmiş hafta içi gün (kriptoda her gün) önbellekte yoksa ve yeniden sorma zamanı geldiyse
+    o gün (G-1197).
 
     Yahoo biten günü sabaha kadar boş verebilir, sabah erken açılan programda da o günün seansı henüz yoktur; aralık
     "indirildi" sayıldığı için ikisi de ertesi güne kadar gelmiyordu. Tatil ayırt edilemez: `MISSING_RETRY` aralıkla
@@ -445,7 +495,8 @@ def _missing_last_day(ticker: str, valid: pd.DatetimeIndex, end: pd.Timestamp, m
     if fetched is None or now - fetched < MISSING_RETRY:
         return None
     newest = min(pd.Timestamp(now.date()), end - pd.Timedelta(days=1))
-    for day in reversed(pd.bdate_range(newest - pd.Timedelta(days=MISSING_DAYS), newest)):
+    days = pd.date_range if binance.is_crypto(ticker) else pd.bdate_range
+    for day in reversed(days(newest - pd.Timedelta(days=MISSING_DAYS), newest)):
         if market_close.is_final(ticker, day, now):
             if pd.Timestamp(now.date()) - day > pd.Timedelta(days=MISSING_DAYS):
                 return None  # geçmiş bir aralık (ör. tatilde biten): o gün artık gelmez
@@ -498,7 +549,7 @@ def forget_latest_day(ticker: str, cache_dir: str | None = None) -> bool:
     if not cache_path.exists() or not meta_path.exists():
         return False
     _read_unfinished(ticker, cache_dir)  # eski biçimli kaydın indirme anı, dosya yeniden yazılmadan saklanır
-    valid = _valid_days(_read_cache_csv(cache_path))
+    valid = _valid_days(_read_cache(cache_path))
     if not len(valid):
         meta_path.unlink()
         return True
@@ -540,7 +591,9 @@ def load_prices(
         # Klasör verilmezse VELA_CACHE_DIR (testler geçici klasöre ayarlar), yoksa .cache/prices.
         cache_dir = os.environ.get("VELA_CACHE_DIR", ".cache/prices")
     # G-621: gerçek kaynakta önce gece hazırlanan veri paketi; paketten sonraki günler ve paketsiz sembol Yahoo'dan.
-    read = source if source is not None else pack_sync.pack_first(_fetch_yfinance)
+    # G-1471: kripto pakette ve Yahoo'da değil, Binance'in arşivindedir.
+    own_source = binance.fetch_daily if binance.is_crypto(ticker) else pack_sync.pack_first(_fetch_yfinance)
+    read = source if source is not None else own_source
 
     def fetch(symbol: str, first: str, last: str) -> pd.DataFrame:
         if source is None:  # Yahoo beklenirken hesap sırasını `yahoo_errors.download` bırakır (paket okuması hesaptır)
@@ -554,7 +607,7 @@ def load_prices(
     cache_path = Path(cache_dir) / f"{stem}.csv"
     meta_path = Path(cache_dir) / f"{stem}.json"
 
-    cached = own_days(ticker, _read_cache_csv(cache_path)) if cache_path.exists() else _normalize(None)
+    cached = own_days(ticker, _read_cache(cache_path))
     coverage = _read_coverage(meta_path, cached)
     if not cached["close"].notna().any():  # eksi fiyat (Nisan 2020 petrol) gerçek veridir, boş sayılmaz
         coverage = None  # G-909: boş önbellek "bu aralık indirildi" demek değildir (eski sürüm ağ hatasında yazıyordu)
@@ -562,6 +615,14 @@ def load_prices(
     # bir kez yenilenir. Ölçek karşılaştırması bunu göremez: son günler aynıdır.
     spliced = pack_sync.spliced_version(ticker) if source is None else None
     outdated = bool(spliced) and _read_spliced(meta_path) != spliced
+    checked = _pack_checked(meta_path)
+    if source is None and coverage is not None and not checked:  # G-1391: eski yarım paketin izi bir kez aranır
+        differs = _differs_from_pack(ticker, cached)
+        outdated = outdated or bool(differs)
+        checked = differs is False
+        if checked and meta_path.exists():
+            meta = json.loads(meta_path.read_text(encoding="utf-8")) | {"pack_checked": True}
+            atomic_write_text(meta_path, json.dumps(meta), newline="")
     if (RAW_CLOSE not in cached.columns or outdated) and coverage is not None:
         # 11.12 öncesi önbellek düzeltilmemiş kapanışı tutmuyor: önbelleğin ve isteğin bütün aralığı bir kez baştan
         # indirilir. İndirilemezse (ağ yok) istek önbellekteyse eski veri döner, yazılmaz; sonraki çağrı yeniden dener.
@@ -581,8 +642,9 @@ def load_prices(
         if not fresh.empty and not behind:
             cached, coverage = fresh, (span_start, span_end)
             Path(cache_dir).mkdir(parents=True, exist_ok=True)
-            cached.to_csv(cache_path)
-            _write_meta(meta_path, span_start, span_end, spliced, now, _open_days(ticker, cached, now))
+            _save_cache_csv(cache_path, cached)
+            checked = checked or (source is None and pack_sync.verified())
+            _write_meta(meta_path, span_start, span_end, spliced, now, _open_days(ticker, cached, now), checked)
             cached = _read_cache_csv(cache_path)
         elif RAW_CLOSE not in cached.columns:
             cached = cached.assign(**{RAW_CLOSE: float("nan")})
@@ -683,7 +745,8 @@ def load_prices(
             unfinished = sorted({day for day in waiting if day not in old} | set(_open_days(ticker, merged, asked)))
         _save_cache_csv(cache_path, merged)
         _write_meta(meta_path, new_start, new_end,
-                    spliced if coverage is None or rescaled else _read_spliced(meta_path), asked, unfinished)
+                    spliced if coverage is None or rescaled else _read_spliced(meta_path), asked, unfinished,
+                    checked or ((coverage is None or rescaled) and source is None and pack_sync.verified()))
 
     # Bitiş günü hariç (yfinance ile aynı): sonuç önbelleğin geçmişine bağlı olmasın, hep aynı olsun.
     df = merged.loc[(merged.index >= req_start) & (merged.index < req_end)].copy()

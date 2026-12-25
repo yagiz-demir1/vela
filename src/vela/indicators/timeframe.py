@@ -16,9 +16,8 @@ import pandas as pd
 from vela.data.fundamentals_pit import RATIOS
 from vela.data.store import last_row, resample_agg
 from vela.indicators import registry
+from vela.indicators.periods import PERIOD_RULES
 
-# Üst zaman dilimi kodu → pandas dönem kuralı. Etiket dönemin son takvim günüdür (pazar ya da ayın son günü).
-PERIOD_RULES = {"1w": "W-SUN", "1mo": "ME"}
 TIMEFRAME_NAMES = {"1w": "haftalık", "1mo": "aylık"}
 # Strateji kodundaki adlar: g.haftalik.sma(20), f.aylik.close
 CODE_NAMES = {"1w": "haftalik", "1mo": "aylik"}

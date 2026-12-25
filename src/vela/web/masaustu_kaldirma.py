@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Callable, Iterable
 
 from vela.web import masaustu_guncelle as mg
+from vela.web.launcher_language import say as msg
 from vela.web.masaustu_kopyalar import SHORTCUT_FOLDERS, is_our_program, quoted, targets
 
 ARGUMENT = "--kaldir"
@@ -31,7 +32,7 @@ BACKUPS = Path("veri") / "yedekler"
 _UNINSTALL_LIST = r"Software\Microsoft\Windows\CurrentVersion\Uninstall" + "\\"
 UNINSTALL_KEY = _UNINSTALL_LIST + mg.APP_NAME
 # MessageBoxW: düğmeler, simge, öne getirme ve cevaplar
-_YES_NO_CANCEL, _YES_NO, _RETRY_CANCEL, _SECOND_BUTTON = 0x3, 0x4, 0x5, 0x100
+_YES_NO_CANCEL, _YES_NO, _RETRY_CANCEL, _SECOND_BUTTON, _THIRD_BUTTON = 0x3, 0x4, 0x5, 0x100, 0x200
 _INFO, _WARNING, _FRONT = 0x40, 0x30, 0x10000 | 0x40000
 _CANCEL, _RETRY, _YES, _NO = 2, 4, 6, 7
 
@@ -61,7 +62,7 @@ def register(target: Path, version: str | None) -> None:
 def message_box(text: str, flags: int) -> int:
     import ctypes
 
-    return ctypes.windll.user32.MessageBoxW(None, text, f"{mg.APP_NAME} kaldırma", flags | _FRONT)
+    return ctypes.windll.user32.MessageBoxW(None, text, msg("{} kaldırma", mg.APP_NAME), flags | _FRONT)
 
 
 def _lines(folders: Iterable[Path]) -> str:
@@ -70,16 +71,16 @@ def _lines(folders: Iterable[Path]) -> str:
 
 def ask(box: Box, folders: list[Path]) -> str | None:
     """"kalsin" | "silinsin" | None (vazgeçti)."""
-    answer = box("Velmast bu bilgisayardan kaldırılacak. Açıksa penceresi kapanır, süren test yarıda kalır.\n\n"
-                 "Kayıtların da silinsin mi? (test sonuçları, ayarlar, listeler, inen veri, anahtarlar)\n\n"
-                 "Hayır: yalnız program kaldırılır; yeniden kurarsan kayıtların yerinde olur.\n"
-                 "Evet: kayıtlar da silinir ve geri gelmez.\n"
-                 "İptal: hiçbir şey değişmez.", _YES_NO_CANCEL | _SECOND_BUTTON | _WARNING)
+    answer = box(msg("Velmast bu bilgisayardan kaldırılacak. Açıksa penceresi kapanır, süren test yarıda kalır.\n\n"
+                   "Kayıtların da silinsin mi? (test sonuçları, ayarlar, listeler, inen veri, anahtarlar)\n\n"
+                   "Hayır: yalnız program kaldırılır; yeniden kurarsan kayıtların yerinde olur.\n"
+                   "Evet: kayıtlar da silinir ve geri gelmez.\n"
+                   "İptal: hiçbir şey değişmez."), _YES_NO_CANCEL | _THIRD_BUTTON | _WARNING)  # Enter: vazgeç (G-1371)
     if answer == _NO:
         return "kalsin"
     if answer != _YES:
         return None
-    sure = box(f"Kalıcı olarak silinecek (yedeklerin dışında):\n{_lines(folders)}\n\nEmin misin?",
+    sure = box(msg("Kalıcı olarak silinecek (yedeklerin dışında):\n{}\n\nEmin misin?", _lines(folders)),
                _YES_NO | _SECOND_BUTTON | _WARNING)
     return "silinsin" if sure == _YES else None
 
@@ -116,7 +117,7 @@ def close_others(box: Box | None, running: Callable[[], list[int]] = other_copie
             if not running():
                 return True
             wait(1.0)
-        if box is None or box("Velmast hâlâ açık. Penceresini kapatıp \"Yeniden Dene\"ye bas.",
+        if box is None or box(msg("Velmast hâlâ açık. Penceresini kapatıp \"Yeniden Dene\"ye bas."),
                               _RETRY_CANCEL | _WARNING) != _RETRY:
             return False
 
@@ -195,14 +196,15 @@ def uninstall(target: Path, folders: list[Path], start: Callable[[list[str]], su
         start(shortcuts_command(target)).wait(60)
     except (OSError, subprocess.SubprocessError):
         pass  # kısayol kalsa da kaldırma sürer
-    kept = f"Kayıtların duruyor:\n{_lines(folders)}"
+    kept = msg("Kayıtların duruyor:\n{}", _lines(folders))
     if choice == "silinsin":
         failed = [folder for folder in folders if not remove(folder)]
         backups = [folder / BACKUPS for folder in folders if (folder / BACKUPS).is_dir()]
-        kept = f"Bazı kayıtlar silinemedi; klasörü elle sil:\n{_lines(failed)}" if failed else "Kayıtlar da silindi."
+        kept = (msg("Bazı kayıtlar silinemedi; klasörü elle sil:\n{}", _lines(failed)) if failed
+                else msg("Kayıtlar da silindi."))
         if backups:
-            kept += f"\n\nYedeklerin duruyor:\n{_lines(backups)}"
+            kept += "\n\n" + msg("Yedeklerin duruyor:\n{}", _lines(backups))
     start(program_command(target))  # kutu açık kalırsa bekler: bu süreç kapanınca siler
     if not silent:
-        box(f"Velmast kaldırılıyor; Tamam'a basınca program dosyası da silinir.\n\n{kept}", _INFO)
+        box(msg("Velmast kaldırılıyor; Tamam'a basınca program dosyası da silinir.\n\n{}", kept), _INFO)
     return 0

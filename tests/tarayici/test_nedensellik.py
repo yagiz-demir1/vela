@@ -129,6 +129,35 @@ def test_causal_page_build_progress_then_lists_fill(app):
     assert app.problems == []
 
 
+def test_outdated_table_stays_usable_while_it_is_rebuilt_and_the_notice_ends(app):
+    """G-1495: eski tablo dururken "henüz hazırlanmadı" yazmaz, listeler doludur; kurulum bitince yazı değişir."""
+    _write_panel()
+    phase = {"name": "eski"}
+
+    def status(route):
+        done = phase["name"] == "bitti"
+        route.fulfill(json={"ready": True, "outdated": not done, "building": phase["name"] == "kuruluyor", "done": 300,
+                            "total": 1196, "error": None, "phase": "okunuyor", "rows": 6300, "columns": 6,
+                            "built_at": f"2026-12-{'24' if done else '08'}T22:00:00+00:00", "first_date": "2001-01-01",
+                            "last_date": "2025-02-24", "sectors": 2, "failed": [], "trials": 0, "forward": 0})
+
+    def build(route):
+        phase["name"] = "kuruluyor"
+        route.fulfill(json={"started": True})
+
+    app.page.route("**/api/causal/status", status)
+    app.page.route("**/api/causal/build", build)
+    app.open()
+    _open(app)
+    app.page.wait_for_function("() => document.querySelector('#nd-veri').textContent.includes('300/1196')")
+    assert "yeniden kuruluyor" in app.page.inner_text("#nd-durum")
+    assert app.page.is_hidden("#nd-hazir-degil")
+    assert app.page.locator("#nd-hedef option").count() > 1
+    phase["name"] = "bitti"
+    app.page.wait_for_function("() => document.querySelector('#nd-durum').textContent === 'Veri tablosu yeniden kuruldu.'")
+    assert app.problems == []
+
+
 def test_causal_page_chain_gemini_sharp_and_records(app):
     _write_panel()
     app.open()
@@ -185,6 +214,8 @@ def test_causal_page_chain_gemini_sharp_and_records(app):
     app.page.click("#nedensellik .alt-sekme[data-bolum='kayit']")
     app.page.wait_for_selector("#nd-ileri table tbody tr")
     assert app.page.locator("#nd-denemeler table tbody tr").count() == 2  # elle zincir + Gemini önerisi
+    trials = app.page.inner_text("#nd-denemeler")  # G-1495: satırda neden → hedef ve satırın kendi ailesi
+    assert "→ " in trials and "Banka" in trials and "Ailedeki deneme" in trials and "Ailede " not in trials
     chains = app.page.inner_text("#nd-ileri")  # G-205: zincir karnesi
     assert "Erken" in chains and "Henüz hükmü verilen zincir yok" in chains and "en az 10" in chains
     assert app.page.locator("#nd-ileri table tbody tr").count() == 1  # sadece Gemini önerisi kendiliğinden girer
@@ -1089,17 +1120,20 @@ def test_table_built_by_an_older_version_is_rebuilt_by_the_page_once(app):
     builds = []
 
     def build(route):
-        builds.append(1)
-        _write_panel()  # sunucu tabloyu güncel sürümle yeniden kurdu
-        route.fulfill(json={"started": True})
+        builds.append(route)  # cevabı aşağıda: kurulum sürerken yazı okunur
 
     app.page.route("**/api/causal/build", build)
     app.open()
     _open(app)
     app.page.wait_for_function("() => document.querySelector('#nd-durum').textContent.includes('eski bir sürümüyle kurulmuş')")
+    _write_panel()  # sunucu tabloyu güncel sürümle yeniden kurdu
+    while not builds:  # yazı istekten hemen önce çıkar
+        app.page.wait_for_timeout(50)
+    builds[0].fulfill(json={"started": True})
+    app.page.wait_for_function("() => document.querySelector('#nd-durum').textContent.includes('yeniden kuruldu')")
     app.page.wait_for_function("() => !document.querySelector('#nd-tek-sor').disabled")
     app.page.wait_for_timeout(500)
-    assert builds == [1]  # bir kez; güncel tabloda yeniden başlamaz
+    assert len(builds) == 1  # bir kez; güncel tabloda yeniden başlamaz
     assert app.problems == []
 
 

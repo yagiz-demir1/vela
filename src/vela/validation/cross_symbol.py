@@ -24,7 +24,7 @@ ALPHA = 0.05
 
 
 def beats(sharpe: float | None, bench_sharpe: float | None) -> bool:
-    """Strateji al-tut'u yendi mi (Sharpe ölçüsüyle); yuvarlama artığı kadar fark eşitliktir (G-1160)."""
+    """Strateji al-tut'u yendi mi (Sharpe ya da getiri); yuvarlama artığı kadar fark eşitliktir (G-1160, G-1366)."""
     return sharpe is not None and bench_sharpe is not None and sharpe > bench_sharpe and not _tied(sharpe, bench_sharpe)
 
 
@@ -87,7 +87,7 @@ def summarize(rows: list[dict], excess: pd.DataFrame | None = None, discovery: s
     tied = sum(1 for row in tested if _tied(row["sharpe"], row["bench_sharpe"]))
     with_return = [row for row in tested if row.get("total_return") is not None
                    and row.get("bench_total_return") is not None]
-    beat_return = sum(1 for row in with_return if row["total_return"] > row["bench_total_return"])
+    beat_return = sum(1 for row in with_return if beats(row["total_return"], row["bench_total_return"]))
     diffs = [row["total_return"] - row["bench_total_return"] for row in with_return]
     sharpe_diffs = [row["sharpe"] - row["bench_sharpe"] for row in tested]
 

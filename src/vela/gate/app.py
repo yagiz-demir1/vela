@@ -6,7 +6,9 @@ Kurallar (her birinin testi `tests/test_kapi.py`de):
 - Oturumsuz istek kutuya gitmez: sayfa giriş sayfasına yönlenir, öteki istekler 401 alır.
 - Kutunun adresi yalnız imzalı çerezdeki kimlikten kurulur; istekteki hiçbir ad, başlık ya da yol onu değiştiremez.
 - Kutuya yalnız `FORWARDED` listesindeki başlıklar gider: çerez ve kimlik başlıkları gitmez.
-- Kutunun çerez koyma gibi başlıkları tarayıcıya gitmez: kutuda kişinin yazdığı kod çalışır, bütün kutular aynı adrestedir.
+- Adres sadeleşmemişse (`/./`, `/../`, `//`) istek reddedilir: kapının baktığı yol ile kutuya giden yol aynı kalır.
+- Kutunun yalnız `RETURNED` listesindeki başlıkları tarayıcıya gider (çerez koyamaz): kutuda kişinin yazdığı kod çalışır,
+  bütün kutular aynı adrestedir.
 - Sayfa, açıldığı kutunun işaretini her istekte yollar (`js/kalici.js`). İşaret oturumun kutusuna ait değilse 409.
 """
 
@@ -28,6 +30,7 @@ from vela import site_mode
 from vela.gate import pages, session
 from vela.gate.access import AttemptLimit, Permissions, network_of
 from vela.sync.account import Account, AccountError, WrongPassword, site_allowed
+from vela.web.late_answer import PENDING, READY
 
 log = logging.getLogger("vela.kapi")
 
@@ -37,9 +40,10 @@ MARK, ORDER = "X-Site-Kutu", "X-Site-Kapi"  # sayfanın kutu işareti; kapının
 FORWARDED = {b"accept", b"accept-encoding", b"accept-language", b"content-encoding", b"content-length", b"content-type",
              b"if-modified-since", b"if-none-match", b"origin", b"range", b"referer", b"transfer-encoding", b"user-agent",
              b"x-vela-dil"}
-NOT_RETURNED = {b"cache-control", b"clear-site-data", b"connection", b"date", b"keep-alive", b"proxy-authenticate",
-                b"server", b"service-worker-allowed", b"set-cookie", b"te", b"trailer", b"transfer-encoding", b"upgrade",
-                b"x-robots-tag", MARK.lower().encode(), ORDER.lower().encode()}
+RETURNED = {b"accept-ranges", b"content-disposition", b"content-encoding", b"content-length", b"content-range", b"content-type",
+            b"etag", b"last-modified", b"location", b"vary", b"x-content-type-options",
+            PENDING.lower().encode(), READY.lower().encode()}
+NO_WORKERS = b"worker-src 'none'"  # program servis işçisi kullanmaz; biri kaydedilirse sonraki kişinin sayfasını da yönetirdi
 READ_ONLY = ("GET", "HEAD")
 FORM_LIMIT = 8 * 1024
 PER_PERSON = 24  # bir kişinin aynı anda kutusuna giden isteği; fazlası sırada bekler, başkasını bekletmez
@@ -129,6 +133,8 @@ class Gate:
         if path == "/robots.txt":
             return PlainTextResponse(site_mode.ROBOTS)
         headers = dict(scope["headers"])
+        if not _is_plain(scope["raw_path"], scope["query_string"]) or [name for name, _ in scope["headers"]].count(b"origin") > 1:
+            return PlainTextResponse(pages.Texts()("Geçersiz adres."), status_code=400)
         host, origin = (headers[name].decode("latin-1") if name in headers else None for name in (b"host", b"origin"))
         texts = pages.Texts(session.cookie_value(scope["headers"], session.LANGUAGE_COOKIE))
         if not site_mode.is_own_page(self.site, host, None if method in READ_ONLY else origin):
@@ -230,12 +236,14 @@ class Gate:
 
     async def _ask_box(self, scope, body: _Body, send, texts, user: str) -> Response | None:
         target = scope["raw_path"] + (b"?" + scope["query_string"] if scope["query_string"] else b"")
-        if not target.startswith(b"/"):
+        try:
+            address = httpx.URL(self.box_url.format(kisi=user)).copy_with(raw_path=target)
+        except httpx.InvalidURL:
             return PlainTextResponse(texts("Geçersiz adres."), status_code=400)
         headers = [(name, value) for name, value in scope["headers"] if name in FORWARDED]
         has_body = any(name in (b"content-length", b"transfer-encoding") for name, _ in headers)
         # `Request` elle kurulur: `client.build_request` önceki cevapların çerezlerini de eklerdi.
-        request = httpx.Request(scope["method"], httpx.URL(self.box_url.format(kisi=user)).copy_with(raw_path=target),
+        request = httpx.Request(scope["method"], address,
                                 headers=[(b"host", self.site.hosts[0].encode()), *headers],
                                 content=body.parts() if has_body else None)
         if not has_body:
@@ -255,9 +263,9 @@ class Gate:
         try:
             static = scope["path"].startswith("/static/")
             returned = [(name, value) for name, value in ((name.lower(), value) for name, value in answer.headers.raw)
-                        if name not in NOT_RETURNED]
+                        if name in RETURNED]
             returned += [(b"cache-control", b"private, no-cache" if static else b"no-store"),
-                         (b"x-robots-tag", site_mode.NO_INDEX.encode()),
+                         (b"content-security-policy", NO_WORKERS), (b"x-robots-tag", site_mode.NO_INDEX.encode()),
                          (MARK.lower().encode(), self.sessions.box_mark(user).encode())]
             await send({"type": "http.response.start", "status": answer.status_code, "headers": returned})
             async for part in answer.aiter_raw():
@@ -273,6 +281,13 @@ class Gate:
             (self.requests / user).touch(exist_ok=True)
         except OSError as error:
             log.error("İstek dosyası yazılamadı: %s", error)
+
+
+def _is_plain(path: bytes, query: bytes) -> bool:
+    """Tarayıcının yollayacağı biçimde mi; `httpx` öteki biçimleri kutuya yollarken değiştirirdi."""
+    parts = path.split(b"/")
+    return (parts[0] == b"" and b"" not in parts[1:-1] and not {b".", b".."} & set(parts)
+            and b"\\" not in path and b"#" not in path + query)
 
 
 def _is_api(path: str) -> bool:
@@ -292,8 +307,6 @@ def _ask_account(new: bool, email: str, password: str) -> str:
     if not session.USER.fullmatch(user):
         raise AccountError("Hesap sunucusundan beklenmeyen bir cevap geldi.")
     return user
-
-
 
 
 async def _read_form(receive) -> dict[str, str] | None:

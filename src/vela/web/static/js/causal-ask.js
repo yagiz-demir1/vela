@@ -220,7 +220,7 @@ function scanLine(situation) {
   const line = element('p', 'soluk-not nd-tek-arama', fresh
     ? `Haber başlıkları tarandı: ${situation.scanned} başlık, ${situation.inferred.length} tanesi önemli bulundu.`
     : stored
-      ? `Haber olay kaydı kullanıldı: son 48 saatte ${situation.inferred.length} önemli başlık (GitHub'da saatte bir sınıflanır).`
+      ? `Haber olay kaydı kullanıldı: son 48 saatte ${situation.inferred.length} önemli başlık (GitHub'da dört saatte bir sınıflanır).`
       : 'Başlıklar son 3 saat içinde taranmıştı; o sonuç kullanıldı.');
   if (situation.topics) { // G-481: başlıkların konusu (ekonomi akışları / siyaset ve dünya akışları)
     line.append(' ', `Taranan başlıklar: ekonomi ${situation.topics.ekonomi}, siyaset ve dünya ${situation.topics.siyaset}.`);
@@ -236,6 +236,7 @@ function scanLine(situation) {
     line.append(' ', names);
   }
   if (situation.searched_at) line.append(' ', 'Tarama zamanı:', ' ', tools.dataSpan(localTime(situation.searched_at)));
+  if (situation.newest_at) line.append(' ', 'En yeni sınıflanmış haber:', ' ', tools.dataSpan(localTime(situation.newest_at)));
   if (!fresh && last) {
     const button = element('button', 'dugme', 'Yeniden tara');
     button.type = 'button';

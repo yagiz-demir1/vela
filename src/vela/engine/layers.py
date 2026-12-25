@@ -27,6 +27,7 @@ import numpy as np
 import pandas as pd
 
 from vela.engine.options import REALIZED_TO_INDEX, intrinsic, option_price, strike_vol
+from vela.metrics.year import days_per_year
 
 SPOT, FUTURES, OPTION = "spot", "vadeli", "opsiyon"
 MAINTENANCE = 1.1  # başlangıç teminatı / sürdürme teminatı
@@ -34,9 +35,9 @@ MAINTENANCE = 1.1  # başlangıç teminatı / sürdürme teminatı
 # opsiyonun bugünkü primi borç düşülerek hesaplanır.
 SHORT_OPTION_MARGIN = (0.15, 0.10)
 MIN_TERM, MAX_TERM = 20, 100  # opsiyon vadesi (gün): oynaklık endeksi 30 günlüktür, uzak vadede tahmin bozulur
+MIN_VOL_PCT = 2  # oynaklık hiçbir gün bu yüzdeye varmıyorsa kesir olarak yazılmıştır (0.2 = yüzde 20; G-1367)
 MAX_LEGS = 6
 CALLS = {"alim": True, "call": True, "satim": False, "put": False}
-TRADING_DAYS = 252
 
 
 @dataclass(frozen=True)
@@ -110,6 +111,8 @@ def _daily(value, index: pd.DatetimeIndex, name: str) -> pd.Series:
             raise ValueError(f"{name} serisinin tarihleri fiyatlarla aynı olmalıdır.")
         values = pd.to_numeric(value).to_numpy(dtype=float, na_value=np.nan)
     elif isinstance(value, (bool, int, float, np.integer, np.floating, np.bool_)):
+        if value != value:
+            raise ValueError(f"{name} boş (NaN): bir sayı yaz.")  # seride boş gün ısınmadır, tek sayıda hatadır
         values = np.full(len(index), float(value))
     else:
         raise ValueError(f"{name} bir sayı ya da pandas serisi olmalıdır.")
@@ -118,8 +121,11 @@ def _daily(value, index: pd.DatetimeIndex, name: str) -> pd.Series:
     return pd.Series(values, index=index)
 
 
-def prepared_legs(result, index: pd.DatetimeIndex) -> list[Leg]:
-    """Kodun döndürdüğü katmanlar, hedefleri günlük seri olarak; kural dışıysa ValueError. Boş gün (ısınma) 0 sayılır."""
+def prepared_legs(result, index: pd.DatetimeIndex, check_units: bool = True) -> list[Leg]:
+    """Kodun döndürdüğü katmanlar, hedefleri günlük seri olarak; kural dışıysa ValueError. Boş gün (ısınma) 0 sayılır.
+
+    `check_units=False`: oynaklığın birimi denetlenmez. Geleceğe bakma denetimi kesilmiş veriyle çalışır; sakin geçen
+    ilk yıllar tek başına "kesir yazılmış" gibi görünür."""
     legs = [result] if isinstance(result, Leg) else list(result)
     if not all(isinstance(leg, Leg) for leg in legs):
         raise ValueError("Katman listesinde sadece spot(...), vadeli(...) ve opsiyon(...) olabilir.")
@@ -134,7 +140,11 @@ def prepared_legs(result, index: pd.DatetimeIndex) -> list[Leg]:
             raise ValueError(f"Kaldıraç {target.abs().max():g} olamaz: %{100 * leg.margin:g} teminatla en çok {1 / leg.margin:g}.")
         if leg.kind == OPTION and (target.abs() > 10).any():
             raise ValueError("opsiyon adedi -10 ile 10 arasında olmalı.")
-        ready.append(replace(leg, target=target, vol=None if leg.vol is None else _daily(leg.vol, index, "oynaklik")))
+        vol = None if leg.vol is None else _daily(leg.vol, index, "oynaklik")
+        # Ortanca: kesir yazılmış seride tek bir sıçrama günü (2,1 = %210) hatayı gizlemesin
+        if vol is not None and (vol.min() < 0 or (check_units and vol.median() < MIN_VOL_PCT)):
+            raise ValueError("oynaklik yüzde olarak yazılmalı: yüzde 20 için 0.2 değil 20 (ya da g.hv(30)).")
+        ready.append(replace(leg, target=target, vol=vol))
     if sum((leg.target for leg in ready if leg.kind == SPOT), pd.Series(0.0, index=index)).max() > 1 + 1e-9:
         raise ValueError("spot katmanlarının toplamı 1'i geçemez.")
     if (_target_margin(ready, index) > 1 + 1e-9).any():
@@ -427,11 +437,27 @@ def trade_days(run: LayerRun) -> list[tuple[int, int, int]]:
     return days
 
 
+def _money(run: LayerRun) -> tuple[np.ndarray, np.ndarray]:
+    """Her günün başındaki sermaye ve katmanların o güne kadar kazandırdığı para (ikisinde de bir satır fazla)."""
+    before = np.concatenate([[1.0], run.equity.to_numpy()])  # son öğe: son gün açılan, sayılacak günü olmayan işlem
+    return before, np.vstack([np.zeros(run.contributions.shape[1]), np.cumsum(run.contributions * before[:-1, None], axis=0)])
+
+
+def trade_extremes(run: LayerRun) -> list[tuple[float, float]]:
+    """İşlem başına (en kötü ≤ 0, en iyi ≥ 0): işlem sürerken `trade_gains` ölçüsündeki getirinin kapanışlardaki ucu (G-1420).
+    Opsiyonun gün içi fiyatı bilinmediğinden gün içi uçlar görülmez."""
+    before, money = _money(run)
+    ranges = []
+    for at, first, end in trade_days(run):
+        path = (money[first + 1:end + 2, at] - money[first, at]) / before[first] if first <= end else np.zeros(1)
+        ranges.append((float(min(path.min(), 0.0)), float(max(path.max(), 0.0))))
+    return ranges
+
+
 def trade_gains(run: LayerRun) -> np.ndarray:
     """İşlem başına getiri: işlem boyunca kazanılan paranın, ilk günün başındaki sermayeye oranı (maliyetler dahil).
     Günlük katkıların düz toplamı değildir: kaldıraçlı uzun işlemde o toplamın işareti bile yanlış olabilir (G-1281)."""
-    before = np.concatenate([[1.0], run.equity.to_numpy()])  # son öğe: son gün açılan, sayılacak günü olmayan işlem
-    money = np.vstack([np.zeros(run.contributions.shape[1]), np.cumsum(run.contributions * before[:-1, None], axis=0)])
+    before, money = _money(run)
     return np.array([(money[end + 1, at] - money[first, at]) / before[first] if first <= end else 0.0
                      for at, first, end in trade_days(run)])
 
@@ -460,7 +486,7 @@ def layer_report(run: LayerRun, legs: list[Leg], counted: np.ndarray | None = No
     """Katman başına tek satır: yıllık katkı, maliyet, prim (ödenen +, alınan −) ve geri gelen; hepsi sermayeye oran.
     `counted`: sembolün sayıldığı günler (listenin üyesi ya da pozisyonda); yıllık değerler o günlere bölünür."""
     counted = np.ones(len(run.equity), dtype=bool) if counted is None else counted
-    years = max(int(counted.sum()) - 1, 1) / TRADING_DAYS
+    years = max(int(counted.sum()) - 1, 1) / days_per_year(run.equity.index)
     gains = trade_gains(run)
     rows = []
     for at, leg in enumerate(legs):

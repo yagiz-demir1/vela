@@ -587,7 +587,7 @@ def test_target_only_search_scans_what_affects_the_target(setup):
 
 
 def test_table_takes_news_event_types_from_the_downloaded_event_library(setup):
-    """G-782: indirilmiş olay kütüphanesinin haber ve Wikipedia olayları tabloya `haber:<tür>` olarak girer ve olay
+    """G-782: indirilmiş olay kütüphanesinin Wikipedia olayları tabloya `haber:<tür>` olarak girer ve olay
     listesinde neden olur; paket yoksa tablo bu türler olmadan kurulur."""
     from vela.causal import event_pack, events, wiki_log
     from vela.data import pack_sync
@@ -608,26 +608,28 @@ def test_table_takes_news_event_types_from_the_downloaded_event_library(setup):
     assert events.proxy_note("siyaset:secim") == events.NEWS_NOTE
 
 
-def test_scan_gaps_of_the_headline_archive_blank_news_days_and_are_counted(setup):
-    """G-804: arşivin içerik listesindeki boşluklar (G-802) tabloda haber sütunlarını o günlerde boş bırakır; kaç günün
-    ayrıldığı tablo bilgisinde yazar. Boşluk yoksa sayı 0."""
-    import json as json_mod
-
-    from vela.causal import event_pack, headline_archive, wiki_log
+def test_headline_events_stay_out_and_days_after_the_wikipedia_record_are_blank(setup):
+    """G-1380: haber başlığı olayları tabloya girmez (13.12.2026'dan sonra olay günü tanımı değişmesin). Wikipedia
+    kaydının son gününden sonrası 0 değil boştur; kaç gün olduğu tablo bilgisinde yazar (G-804)."""
+    from vela.causal import event_pack, headline_log, wiki_log
     from vela.data import pack_sync
 
     client, work, _, _ = setup
     days = DAYS[100:5000:100]
     items = pd.DataFrame([dict.fromkeys(wiki_log.COLUMNS, "") | {"date": d.strftime("%Y-%m-%d"), "type": "siyaset:secim",
                                                                  "region": "avrupa", "important": "0"} for d in days])
-    event_pack.write(pack_sync.default_dir(), event_pack.build(pd.DataFrame({"close:X": 1.0}, index=DAYS), None, items))
-    assert work.build()["news_gap_days"] == 0
-    gap_start, gap_end = DAYS[101], DAYS[103]  # üç iş günü, hiçbirinde olay yok
-    manifest = {"version": 1, "files": {}, "status": {"feeds": [], "gaps": [
-        {"start_utc": f"{gap_start:%Y-%m-%d}T05:00:00Z", "end_utc": f"{gap_end:%Y-%m-%d}T20:00:00Z", "kind": "eksik",
-         "note": ""}]}}
-    (pack_sync.default_dir() / headline_archive.MANIFEST).write_text(json_mod.dumps(manifest), encoding="utf-8")
-    assert work.build()["news_gap_days"] == 3
-    assert client.get("/api/causal/status").json()["news_gap_days"] == 3
-    column = work.load()["haber:siyaset:secim"]
-    assert column[gap_start:gap_end].isna().all() and column[DAYS[100]] == 1.0 and column[DAYS[104]] == 0.0
+    news = pd.DataFrame([dict.fromkeys(headline_log.COLUMNS, "") | {
+        "date": f"{d:%Y-%m-%d}", "seen_utc": f"{d:%Y-%m-%d}T09:00:00Z", "type": kind, "title": f"{kind} {d}"}
+        for d in DAYS[101:104] for kind in ("siyaset:secim", "afet:siber")])
+    library = event_pack.build(pd.DataFrame({"close:X": 1.0}, index=DAYS), news, items)
+    assert (library["source"] == event_pack.NEWS).sum() == 6  # kütüphanede ayrı kaynak olarak durur
+    event_pack.write(pack_sync.default_dir(), library)
+    meta = work.build()
+    table = work.load()
+    column = table["haber:siyaset:secim"]
+    assert column[DAYS[100]] == 1.0 and (column[DAYS[101]:DAYS[104]] == 0.0).all() and "haber:afet:siber" not in table
+    last = days[-1]
+    after = table.index[table.index > last]
+    assert len(after) and column[last] == 1.0 and column[after].isna().all()
+    assert not column[:last].isna().any()
+    assert meta["news_gap_days"] == len(after) == client.get("/api/causal/status").json()["news_gap_days"]

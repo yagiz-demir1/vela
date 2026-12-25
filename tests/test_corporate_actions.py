@@ -157,3 +157,17 @@ def test_implausible_dividend_is_flagged(tmp_path):
     result = ca.get_corporate_actions("AAPL", source=FakeSource(hist=hist), cache_dir=tmp_path)
     [div] = by_type(result, "temettu")
     assert div["yield_pct"] is None and div["suspect"] is True
+
+
+def test_record_without_dividend_yield_is_refreshed_at_once(tmp_path):  # G-1369
+    """G-1244 öncesi kayıtta temettü verimi yok: bir gün beklenmez; kaynağa ulaşılamazsa olaylar yine görünür."""
+    ca.get_corporate_actions("AAPL", source=FakeSource(), cache_dir=tmp_path)
+    path = tmp_path / "AAPL.json"
+    old = json.loads(path.read_text(encoding="utf-8"))
+    del old["dividend_yield"]
+    path.write_text(json.dumps(old), encoding="utf-8")
+
+    def down(symbol):
+        raise OSError("ağ yok")
+    assert ca.get_corporate_actions("AAPL", source=down, cache_dir=tmp_path) == old
+    assert "dividend_yield" in ca.get_corporate_actions("AAPL", source=FakeSource(), cache_dir=tmp_path)

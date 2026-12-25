@@ -4,7 +4,7 @@
 kaldıracı bedava gösterirdi), işlem kapanışta sayılır ve hesap yerel para biriminde yapılıp sonuç kurla çevrilir.
 """
 
-from typing import Callable
+from typing import Callable, Iterable
 
 import numpy as np
 import pandas as pd
@@ -13,26 +13,31 @@ from vela.data.cash import cash_series
 from vela.data.option_vol import option_vol, source_name
 from vela.data.rates import load_history
 from vela.data.symbols import get_symbol
-from vela.engine.layers import FUTURES, OPTION, LayerRun, Leg, cut_legs, lagged_legs, masked_legs, trade_gains
+from vela.engine.layers import FUTURES, OPTION, SPOT, LayerRun, Leg, cut_legs, lagged_legs, masked_legs, trade_extremes, trade_gains
+from vela.engine.market_rules import has_price_limits
 from vela.engine.options import DIVIDEND_YIELD
-from vela.indicators.coverage import PREFIX
+from vela.indicators.coverage import PREFIX, ROLL_GAPS
 from vela.research.layered import Account
 from vela.ui.workshop import COLUMNS
 from vela.web.assumptions import TOTAL_RETURN_INDEXES, Assumptions, symbol_currency
 
 LATE_DAYS = 30  # oynaklık verisi testten bu kadar geç başlıyorsa uyarılır
+# G-1365: katmanlı stratejide işlemin gerçekten yapıldığı zaman (opsiyon ve vadeli açılış fiyatı yok).
+LAYERED_EXECUTIONS = {"close": "aynı gün kapanışı", "next_open": "ertesi gün kapanışı"}
 OWN_VOL_NOTE = ("Kodda verilen oynaklık varlığın gerçekleşen oynaklığı sayıldı ve 1,15 ile çarpıldı (piyasa opsiyonu bundan pahalı "
                 "fiyatlar), kullanım fiyatı farkı eklendi; koda ayrıca çarpan yazma. S&P 500 ve NASDAQ-100'de g.hv(30) ile gerçek "
                 "opsiyon endekslerinden fark yılda en çok yaklaşık 1,3 puan. Hissede gerçek opsiyon fiyatıyla karşılaştırılmadı; "
                 "hata daha büyük olabilir.")
 
 
-def layered_assumptions(assumptions: Assumptions) -> tuple[Assumptions, list[str]]:
+def layered_assumptions(assumptions: Assumptions, symbols: Iterable[str] = ()) -> tuple[Assumptions, list[str]]:
     """Katmanlı stratejide geçerli varsayımlar ve değişenlerin notu."""
     notes = []
     if assumptions.cash != "rate":
         notes.append("Boştaki para faiz kazandı: vadelinin ve opsiyonun fiyatında faiz vardır, faizsiz ölçüm kaldıracı "
                      "bedava gösterirdi. Varsayımlardaki \"faizsiz\" seçimi bu stratejide kullanılmadı.")
+    if assumptions.limits == "market" and any(has_price_limits(symbol) for symbol in symbols):  # G-1406
+        notes.append("Tavan/taban kuralı katmanlı stratejide uygulanmadı: kilitli günde de işlem yapılmış sayıldı.")
     return assumptions.model_copy(update={"cash": "rate", "limits": "none"}), notes
 
 
@@ -53,6 +58,8 @@ def account_for(symbol: str, prices: pd.DataFrame, legs: list[Leg], cost_bps: "f
         raise ValueError(f"{symbol} için oynaklık endeksi yok; opsiyonun oynaklığını kodda ver: "
                          "opsiyon(..., oynaklik=g.hv(30)).")
     rates = load_history(currency)
+    if rates.empty and any(leg.kind != SPOT for leg in legs):  # 0 faizle kaldıraç bedava görünürdü
+        raise ValueError(f"{currency} için politika faizi verisi yok; vadeli ve opsiyon ölçülemez.")
     rate = rates.reindex(rates.index.union(index)).ffill().reindex(index) if len(rates) else None
     if isinstance(cost_bps, pd.Series):
         cost_bps = cost_bps.reindex(cost_bps.index.union(index)).ffill().bfill().reindex(index)
@@ -75,6 +82,11 @@ def layer_notes(accounts: dict[str, Account], report: dict, assumptions: Assumpt
         notes += _option_notes(accounts, report)
     if FUTURES in kinds:
         notes += _futures_notes(accounts)
+    if assumptions.shorts == "market" and any(has_price_limits(symbol) and leg.kind == FUTURES and (leg.target < 0).any()
+                                              for symbol, account in accounts.items() for leg in account.legs):
+        notes.append("BIST'te açığa satış yasağı hissenin kendisi içindir; vadeliyle açığa satış serbest sayıldı.")
+    if any(account.fx is not None for account in accounts.values()):  # G-1420
+        notes.append("İşlemlerin getirisi ve kâr faktörü varlığın kendi para biriminde; kur değişimi sadece toplam sonuçta.")
     for row in report["ruined"][:3]:
         notes.append(f"Sermaye bitti: {row['symbol']}, {row['date']}. O günden sonra hesap 0'da kaldı.")
     return notes
@@ -126,7 +138,7 @@ def _futures_notes(accounts: dict[str, Account]) -> list[str]:
             continue
         if info["asset_class"] == "endeks" and symbol not in TOTAL_RETURN_INDEXES:
             price_only.append(symbol)
-        if info["asset_class"] == "emtia":
+        if info["asset_class"] == "emtia" and symbol not in ROLL_GAPS:  # onların kendi uyarısı var (G-1520)
             rolled.append(symbol)
         if info["asset_class"] == "doviz":
             fx.append(symbol)
@@ -144,14 +156,16 @@ def _futures_notes(accounts: dict[str, Account]) -> list[str]:
 
 def layered_trades(account: Account, run: LayerRun) -> pd.DataFrame:
     """Tek testin işlem listesi: `trade_list` sütunları ve `katman`. Fiyatlar dayanak varlığın kapanışıdır; `getiri`
-    işlemin kazandırdığı paranın girişteki sermayeye oranıdır (prim, kaldıraç ve maliyet dahil), varlığın fiyat değişimi değil."""
+    işlemin kazandırdığı paranın girişteki sermayeye oranıdır (prim, kaldıraç ve maliyet dahil), varlığın fiyat değişimi değil.
+    `en_kotu`, `en_iyi`: aynı ölçünün işlem sürerken kapanışlardaki ucu (G-1420)."""
     close, last = account.close, len(account.close) - 1
     rows = []
-    for (at, start, end), gain in zip(run.trades, trade_gains(run)):
+    for (at, start, end), gain, (worst, best) in zip(run.trades, trade_gains(run), trade_extremes(run)):
         leg = account.legs[at]
         open_ = end == last
         rows.append({"giris_tarihi": close.index[start], "giris_fiyati": float(close.iloc[start]),
                      "cikis_tarihi": pd.NaT if open_ else close.index[end], "cikis_fiyati": np.nan if open_ else float(close.iloc[end]),
                      "yon": "uzun" if leg.target.iloc[start] > 0 else "kisa", "getiri": float(gain), "gun": end - start,
+                     "en_kotu": worst, "en_iyi": best, "net_getiri": float(gain),
                      "katman": leg.kind if leg.kind != OPTION else ("alım opsiyonu" if leg.call else "satım opsiyonu")})
-    return pd.DataFrame(rows, columns=[*COLUMNS, "katman"])
+    return pd.DataFrame(rows, columns=[*COLUMNS, "en_kotu", "en_iyi", "net_getiri", "katman"])

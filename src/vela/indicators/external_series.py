@@ -10,7 +10,8 @@ import ast
 import pandas as pd
 
 from vela.data import external
-from vela.indicators import coverage
+from vela.indicators import coverage, relative
+from vela.indicators.companions import BREADTH_INDICATORS, INDEX_INDICATORS, MARKET_SERIES, SECTOR_INDICATORS
 from vela.indicators.registry import IndicatorDef, register
 
 # Gösterge adı → dış seri adı. Adlar formülde geçerli Python adı olmalı (":" olamaz).
@@ -27,16 +28,20 @@ INDICATORS = {
     "reel_eur": "reel:EUR",
 }
 # G-352: makro seriler (grafikte "Makro" grubu); ad `<tür>_<ülke>`, ör. `issizlik_tr()`, `buyume_us()`.
+COMPANIONS = (*INDEX_INDICATORS, *SECTOR_INDICATORS, *BREADTH_INDICATORS, *MARKET_SERIES)  # başka sembolleri okuyanlar
 MACRO_INDICATORS = {f"{kind}_{c}": f"{kind}:{c}" for kind in external.MACRO_KINDS for c in external.COUNTRY_TITLES}
 INDICATORS.update(MACRO_INDICATORS)
+# G-1473: tahvil getirileri ve spot petrol, ör. `getiri_usd_10()`, `petrol_wti()`.
+DAILY_INDICATORS = {item["name"].replace(":", "_"): item["name"] for item in external.daily_available()}
+INDICATORS.update(DAILY_INDICATORS)
 # G-1030: OECD bu güven serilerini iki yönlü süzgeçle yumuşatıp yayımlıyor; bir ayın değerine sonraki aylar da karışır.
 # Yayın gecikmesi bunu düzeltmez, fiyatı kesen geleceğe bakma denetimi de göremez: strateji testinde kullanılamazlar.
 SMOOTHED_SERIES = frozenset(name for name in MACRO_INDICATORS if name.startswith(("is_guveni_", "tuketici_guveni_")))
 
 
-def smoothed_series_in(code: str) -> list[str]:
-    """Strateji kodunda ya da formülde kullanılan `SMOOTHED_SERIES` adları (yorum ve metinler sayılmaz)."""
-    if not any(name in code for name in SMOOTHED_SERIES):
+def _names_in(code: str, names: frozenset[str]) -> list[str]:
+    """Kodda ya da formülde kullanılan `names` (yorum ve metinler sayılmaz)."""
+    if not any(name in code for name in names):
         return []
     try:
         tree = ast.parse(code.strip())
@@ -44,7 +49,26 @@ def smoothed_series_in(code: str) -> list[str]:
         return []  # bozuk kod zaten çalışmaz; hatasını derleyici söyler
     used = {node.attr if isinstance(node, ast.Attribute) else node.id
             for node in ast.walk(tree) if isinstance(node, (ast.Attribute, ast.Name))}
-    return sorted(used & SMOOTHED_SERIES)
+    return sorted(used & names)
+
+
+def smoothed_series_in(code: str) -> list[str]:
+    """Strateji kodunda ya da formülde kullanılan `SMOOTHED_SERIES` adları."""
+    return _names_in(code, SMOOTHED_SERIES)
+
+
+def external_names_in(code: str) -> list[str]:
+    """Kodda kullanılan, günde bir değeri olan dış göstergeler: faiz, makro, endeks, sektör ve genişlik (G-1472). Günün değeri günün
+    ilk saatinde henüz bilinmez; saatlik testte kullanılsalar geleceğe bakılırdı."""
+    return _names_in(code, frozenset((*INDICATORS, *COMPANIONS)))
+
+
+def refuse_without_loader(code: str) -> None:
+    """G-1500: formül ya da kural başka sembolün verisini okuyan bir gösterge kullanıyor ama okuyucu yoksa ValueError
+    (değerler boş kalır, test sessizce 0 işlem gösterirdi; genişlikte bugünkü üyeler kullanılırdı)."""
+    if relative._LOADER.get() is None and (used := _names_in(code, frozenset(COMPANIONS))):
+        raise ValueError(f"{', '.join(used)} hazır formül ve kural stratejisinde kullanılamaz, başka sembollerin verisi "
+                         "gerekir. Strateji kodunda kullanılabilir.")
 
 
 def refuse_smoothed(code: str) -> None:
@@ -54,7 +78,7 @@ def refuse_smoothed(code: str) -> None:
                          "sonradan değiştiriyor, yani test o gün bilinmeyen veriyi görür. Grafikte kullanılabilir.")
 
 
-_TITLES = {item["name"]: item["title"] for item in external.available()}
+_TITLES = {item["name"]: item["title"] for item in (*external.available(), *external.daily_available())}
 
 
 def _make(name: str, series: str):
@@ -66,7 +90,7 @@ def _make(name: str, series: str):
 
 
 def _levels(name: str) -> tuple:
-    if name.startswith(("reel", "buyume")):
+    if name.startswith(("reel", "buyume", "getiri_eur")):  # euro getirileri 2014–2022 arasında eksiye indi
         return (0,)
     if "guveni" in name:
         return (100,)  # OECD güven endeksi: 100 = uzun dönem ortalaması

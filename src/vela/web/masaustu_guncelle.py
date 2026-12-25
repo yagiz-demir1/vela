@@ -30,6 +30,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable, Iterable, MutableMapping
 
+from vela.web import launcher_language
+from vela.web.launcher_language import say as msg
 from vela.web.masaustu_kopyalar import SHORTCUT_FOLDERS, targets
 
 RELEASES_URL = "https://api.github.com/repos/yagiz-demir1/vela/releases/latest"
@@ -138,7 +140,7 @@ def with_percent(download: Callable[[str, Path, Callable[[int], None]], None], s
         percent = min(100, done * 100 // max(size, 1))
         if percent != last[0]:
             last[0] = percent
-            say(f"Yeni sürüm indiriliyor: %{percent} ({tag}). Pencereyi kapatmayın…")
+            say(msg("Yeni sürüm indiriliyor: %{} ({}). Pencereyi kapatmayın…", percent, tag))
 
     return lambda url, dest: download(url, dest, progress)
 
@@ -354,10 +356,11 @@ LOGO_SVG = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="
             '<path d="M26 16L12 46h14z" fill="#7fd1c6"/><path d="M7 50h50l-7 7H14z" fill="#e6e6e6"/></svg>')
 
 
-def loading_html(status: str = "Açılıyor…") -> str:
+def loading_html(status: str | None = None) -> str:
     """Açılış ekranı: logo, ad ve durum satırı (`#durum`; başlatıcı `window.evaluate_js` ile günceller)."""
+    status = msg("Açılıyor…") if status is None else status
     return (
-        "<!DOCTYPE html><html lang='tr'><head><meta charset='utf-8'><title>Velmast</title><style>"
+        f"<!DOCTYPE html><html lang='{launcher_language.current()}'><head><meta charset='utf-8'><title>Velmast</title><style>"
         "html,body{height:100%;margin:0;background:#0b0b0b;color:#d6d6d6;font-family:'Segoe UI',sans-serif}"
         "body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}"
         "h1{font-weight:600;letter-spacing:.12em;margin:0;font-size:28px}"

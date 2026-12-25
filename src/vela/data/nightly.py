@@ -47,7 +47,7 @@ from vela.data.loader import own_days
 from vela.data.atomic import atomic_write_text, atomic_write_with
 from vela.data.history import DEFAULT_START as START, history_start, lacks_early_years
 from vela.data.quality import clean_prices, without_stray_closes
-from vela.data.symbols import former_bist, is_delisted
+from vela.data.symbols import is_delisted, panel_skip
 
 COLUMNS = ["open", "high", "low", "close", "volume"]
 RAW_CLOSE = "raw_close"  # düzeltilmemiş kapanış (G-620: veri paketi ham fiyatı bundan kurar); kaynak vermezse yok
@@ -365,7 +365,7 @@ def prepare(out_dir: str | Path, symbols: Iterable[str], *, fetch: Fetch | None 
             rates_dir=None, macro_dir=None, panel_skip: Iterable[str] = ()) -> dict:
     """Bütün gece: fiyatları günceller (`run`), sonra hizalanmış tabloyu (`panel.PANEL_FILE`) yazar.
 
-    `panel_skip`: hizalanmış tabloya girmeyen semboller (tablo ilişki istatistiğinindir; `former_bist`).
+    `panel_skip`: hizalanmış tabloya girmeyen semboller (tablo ilişki istatistiğinindir; `symbols.panel_skip`).
 
     Tablo kurulamazsa fiyat dosyası yine de yazılmış olur, eski tablo silinir (fiyatlarla uyuşmayan tablo kalmasın);
     özette `panel.error` hatayı söyler. Verilen takvim dosyası yoksa ya da bütün dış seriler boşsa (faiz ve makro
@@ -420,8 +420,9 @@ def main(argv: list[str] | None = None) -> int:
     from vela.data.symbols import load_symbols
 
     listed = load_symbols()
+    listed = listed[listed["asset_class"] != "kripto"]  # G-1471: Binance verisi dağıtılamaz, pakete girmez
     summary = prepare(args.dir, listed["symbol"].tolist(), calendar_path=args.takvim,
-                      rates_dir=args.faiz, macro_dir=args.makro, panel_skip=former_bist(listed))
+                      rates_dir=args.faiz, macro_dir=args.makro, panel_skip=panel_skip(listed))
     print(report(summary))
     return exit_code(summary)
 

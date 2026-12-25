@@ -19,6 +19,7 @@ import pandas as pd
 
 import vela.indicators.builtin  # noqa: F401  (göstergeler kayıt sistemine eklenir)
 from vela.indicators import registry
+from vela.indicators.companions import BREADTH_INDICATORS, INDEX_INDICATORS, MARKET_SERIES
 from vela.indicators.formula import SERIES_FUNCTIONS, evaluate, parse_formula
 from vela.scan import presets
 
@@ -28,7 +29,7 @@ ATTEMPTS = 2  # ilk cevap + bir düzeltme isteği (her deneme bir model çağrı
 
 # Sahte tabloda hesaplanamayan göstergeler: dış seri (faiz, makro), finansal oran ya da endeks verisi ister.
 DATA_MODULES = ("vela.indicators.external_series", "vela.indicators.fundamental_ratios")
-INDEX_FUNCTIONS = {"goreli_guc", "endeks_fark"}
+INDEX_FUNCTIONS = {*INDEX_INDICATORS, *BREADTH_INDICATORS, *MARKET_SERIES}
 
 SERIES_HELP = {
     "sma": "sma(x, n): basit ortalama", "ema": "ema(x, n): üssel ortalama", "rsi": "rsi(x, n): RSI",

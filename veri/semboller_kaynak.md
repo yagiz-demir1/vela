@@ -36,6 +36,11 @@ Bugünkü bileşenleri geçmişe uygulamak hayatta kalma yanlılığı yaratır 
   - 09.10.2026: MRNA, WBD yerine girdi.
 - 2026'dan beri her çeyrek (mart, haziran, eylül) ve aralıkta değişebilir.
 
+## Yeni ülke ve sektör endeksleri (24.12.2026, G-1510)
+
+19 endeks ve 5 kur (`HKD=X`, `KRW=X`, `TWD=X`, `INR=X`, `BRL=X`) Yahoo'dan, elle eklendi. Yalnız endeksin fiyatı vardır, üye listesi yoktur.
+SDAX, TecDAX ve Bovespa performans endeksidir (temettü dahil). Ölçüm ve sınırlar: `KARARLAR.md`, 24.12.2026.
+
 ## BIST 100, MDAX, S&P 100, FTSE 100, Nikkei 225 (07.12.2026)
 
 Beş liste 07.12.2026'da otomatik güncelleme betiğiyle (aşağıda) ilk kez dolduruldu; kaynak sayfalar o gün
@@ -120,6 +125,8 @@ varsa `altyapi/endeks-…` dalında öneri açar (kendiliğinden birleştirilmez
 - BIST 30'dan çıkan pay listeden silinmez, BIST 100 etiketiyle kalır; BIST 100'den de çıkarsa satırı
   etiketsiz kalır (07.12'den beri; geçmiş testlerde üye olduğu günlerde kullanılır). Diğer listelerde de böyledir.
 - Yeni bir liste ilk kez doldurulurken "üçte bir" kuralı uygulanmaz (liste henüz kurulu değildir).
+
+- Kripto (24.12.2026): Binance arşivindeki beş USDT çifti (`src/vela/data/binance.py`); elle yazılır, haftalık kontrol dokunmaz.
 
 Aşağıdaki bölümü betik yazar; elle değiştirilmez.
 

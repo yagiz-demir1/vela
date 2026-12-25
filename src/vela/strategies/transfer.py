@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 
 from vela.engine.layers import Leg
+from vela.engine.orders import Orders
 
 UNEXPECTED = "Alt süreçten beklenmeyen veri geldi."
 _NUMERIC_KINDS = "biuf"
@@ -61,18 +62,38 @@ def unpack_series(packed, index: pd.Index, name: str | None = None) -> pd.Series
         raise ValueError(UNEXPECTED) from None
 
 
+def _pack_fields(item) -> dict:
+    """Bir katman ya da emrin alanları; seriler bayt olarak."""
+    return {part.name: pack_series(value) if isinstance(value, pd.Series) else plain(value)
+            for part in fields(item) for value in [getattr(item, part.name)]}
+
+
+def _unpack_fields(kind: type, packed: dict, index: pd.Index):
+    return kind(**{name: unpack_series(value, index) if isinstance(value, tuple) else value for name, value in packed.items()})
+
+
 def pack_legs(legs: list[Leg] | None) -> list[dict] | None:
-    if legs is None:
-        return None
-    return [{item.name: pack_series(value) if isinstance(value, pd.Series) else plain(value)
-             for item in fields(Leg) for value in [getattr(leg, item.name)]} for leg in legs]
+    return None if legs is None else [_pack_fields(leg) for leg in legs]
 
 
 def unpack_legs(packed: list[dict] | None, index: pd.Index) -> list[Leg] | None:
-    if packed is None:
-        return None
-    return [Leg(**{name: unpack_series(value, index) if isinstance(value, tuple) else value for name, value in leg.items()})
-            for leg in packed]
+    return None if packed is None else [_unpack_fields(Leg, leg, index) for leg in packed]
+
+
+def pack_orders(orders: Orders | None) -> dict | None:
+    return None if orders is None else _pack_fields(orders)
+
+
+def unpack_orders(packed: dict | None, index: pd.Index) -> Orders | None:
+    return None if packed is None else _unpack_fields(Orders, packed, index)
+
+
+def pack_optional(series: pd.Series | None) -> tuple | None:
+    return None if series is None else pack_series(series)
+
+
+def unpack_optional(packed: tuple | None, index: pd.Index) -> pd.Series | None:
+    return None if packed is None else unpack_series(packed, index)
 
 
 def pack_frame(frame: pd.DataFrame) -> dict:

@@ -255,7 +255,7 @@ def test_rates_are_downloaded_once_and_their_error_does_not_stop_the_stocks(tmp_
     result = old_prices.update(tmp_path, ["AAA.IS"], TODAY, lambda url: payload(), pause=0, get_text=broken)
     assert result["added"] == ["AAA.IS"] and "ECB kapalı" in result["failed"]["kurlar"]
     result = old_prices.update(tmp_path, ["AAA.IS"], TODAY, lambda url: payload(), pause=0, get_text=ecb)
-    assert "USDTRY=X" in result["added"] and result["stored"] == 1 + len(old_prices.RATES)
+    assert "USDTRY=X" in result["added"] and result["stored"] == 1 + len(old_prices.RATES) - len(old_prices.OPTIONAL_CODES)  # sahte ECB'de ek kurlar yok
     again = old_prices.update(tmp_path, ["AAA.IS"], TODAY, lambda url: payload(), pause=0, get_text=broken)
     assert "kurlar" not in again["failed"]  # aynı hafta yeniden sorulmaz
 

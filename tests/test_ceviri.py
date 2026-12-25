@@ -8,8 +8,12 @@ import ast
 import itertools
 import json
 import re
+import subprocess
 from html.parser import HTMLParser
 from pathlib import Path
+
+import pandas as pd
+import pytest
 
 from vela.web.app import STATIC_DIR
 
@@ -118,9 +122,9 @@ def test_default_language_is_one_setting_shared_with_index_html():
     # Varsayılan dil tek yerde (i18n.js DEFAULT_LANGUAGE); index.html'deki ilk betik aynı değeri kullanır.
     script = (STATIC_DIR / "js" / "i18n.js").read_text(encoding="utf-8")
     default = re.search(r"export const DEFAULT_LANGUAGE = '(\w+)';", script).group(1)
-    assert default == "tr"
+    assert default == "en"  # G-1355 (Yağız 24.12)
     html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
-    assert f"(localStorage.getItem('vela.dil') || '{default}') !== '{default}'" in html  # G-450: her çeviri dili
+    assert f"(localStorage.getItem('vela.dil') || '{default}') !== 'tr'" in html  # G-450: her çeviri dili (Türkçe dışı)
 
 
 # --- G-160d: sunucunun kullanıcıya dönen hata mesajları -----------------------------------------------------------------
@@ -285,3 +289,102 @@ def test_news_history_titles_of_proxy_types_are_translated():
     titles = [events.GEOPOLITICS[f"{code}{events.NEWS_TWIN_SUFFIX}"] for code in events.NEWS_TWINS]
     for dictionary in (load_dictionary()["exact"], load_german()["exact"]):
         assert [title for title in titles if title not in dictionary] == []
+
+
+def test_exact_keys_have_no_placeholder():  # G-1368: "{}" içeren cümle "exact"te durursa hiçbir metne uymaz
+    for dictionary in (load_dictionary(), load_german()):
+        assert [key for key in dictionary["exact"] if "{}" in key or "{n}" in key] == []
+
+
+def _untranslated(texts: list[str]) -> list[str]:
+    """Sayfadaki çevirmenden (i18n.js) geçince İngilizce ya da Almancada Türkçe parçası kalan metinler."""
+    left = []
+    script = """
+import { readFileSync } from 'node:fs';
+const [language, root] = process.argv.slice(1);
+globalThis.localStorage = { getItem: (key) => (key === 'vela.dil' ? language : null), setItem() {} };
+const { loadDictionary, t } = await import(`file://${root}/js/i18n.js`);
+loadDictionary(JSON.parse(readFileSync(`${root}/i18n/${language}.json`, 'utf8')));
+console.log(JSON.stringify(JSON.parse(readFileSync(0, 'utf8')).map((text) => t(text))));
+"""
+    for language, letters in (("en", "çğıöşüÇĞİÖŞÜ"), ("de", "çğışÇĞİŞ")):
+        answer = subprocess.run(["node", "--input-type=module", "-e", script, language, STATIC_DIR.as_posix()], check=True,
+                                input=json.dumps(texts), capture_output=True, text=True, encoding="utf-8")
+        translated = json.loads(answer.stdout)
+        left += [text for text, new in zip(texts, translated, strict=True)
+                if text == new or any(letter in new for letter in letters)]
+    return left
+
+
+def test_texts_made_by_the_server_are_fully_translated():  # G-1368
+    """Veri ve hata metinleri sayfadaki çevirmenden (i18n.js) geçince hiç Türkçe parça kalmamalı."""
+    from vela.causal import headlines, propose, scan_health
+    from vela.data import external
+    from vela.engine.layers import opsiyon, prepared_legs, spot, vadeli
+    from vela.engine.sessions import TIMING_TEXTS
+    from vela.web.layered_measure import LAYERED_EXECUTIONS
+
+    def error(make):
+        with pytest.raises(ValueError) as caught:
+            prepared_legs(make(), pd.bdate_range("2020-01-01", periods=5))
+        return str(caught.value)
+
+    texts = [*propose.POLITICAL.values(), scan_health.KNOWN_GAPS[0][3], *TIMING_TEXTS.values(), *LAYERED_EXECUTIONS.values(),
+             *(item["title"] for item in external.available()),
+             *(source.title for source in headlines.EXTRA_FEEDS if "(" in source.title),
+             "Reel getiri: sonuç ABD TÜFE (mevsimsellikten arındırılmış) ile enflasyondan arındırıldı (her gün, o gün yayımlanmış "
+             "son değerle; veri 01.10.2026 dönemine kadar).",
+             "Varlık zaten USD ile fiyatlanıyor; çevrim yapılmadı.", "Sonuçlar USD bazında; sinyaller yerel fiyattan hesaplandı.",
+             "Haber olay kaydı kullanıldı: son 48 saatte 12 önemli başlık (GitHub'da dört saatte bir sınıflanır).",
+             "Russell 2000 endeksi (ABD küçük şirketler)", "Kayan pencere: al-tut'tan iyi 8 / 22 pencere (10 eşit)",
+             error(lambda: vadeli(30)), error(lambda: spot(1.5)), error(lambda: opsiyon("put2")), error(lambda: vadeli(float("nan"))),
+             error(lambda: opsiyon("satim", kullanim=0.95)), error(lambda: opsiyon("satim", oynaklik=0.2))]
+    assert _untranslated(texts) == []
+
+
+def test_errors_of_the_users_code_are_fully_translated():  # G-1407
+    """Atölyede kodun verdiği hatalar ve katman notları: iç içe cümleler dahil hiç Türkçe parça kalmamalı."""
+    from vela.engine.layers import prepared_legs, spot, vadeli
+    from vela.research.param_grid import range_values
+    from vela.strategies import guard
+    from vela.strategies.python_strategy import _WHOLE_NEEDED, compile_strategy
+
+    def error(run):
+        with pytest.raises(ValueError) as caught:
+            run()
+        return str(caught.value)
+
+    days = pd.bdate_range("2020-01-01", periods=5)
+    head, tail = "@strateji(ad='A'", ")\ndef a(f, g, p):\n    return f.close > 0, f.close < 0"
+    other_days = pd.Series(1.0, index=days + pd.Timedelta(days=60))
+    texts = [error(lambda: prepared_legs([spot(0.6), spot(0.6)], days)), error(lambda: prepared_legs([spot(0.1)] * 7, days)),
+             error(lambda: prepared_legs([spot(0.1), 3], days)), error(lambda: prepared_legs(vadeli("x"), days)),
+             error(lambda: prepared_legs(spot(float("inf")), days)), error(lambda: prepared_legs(vadeli(other_days), days)),
+             error(lambda: range_values(1, 5, 0)), "n: " + error(lambda: range_values(5, 1, 1)),
+             error(lambda: guard.check_params({"a b": 1})), error(lambda: guard.check_params({"a": {}})),
+             error(lambda: compile_strategy(f"{head}, parametreler=[1]{tail}")),
+             error(lambda: compile_strategy(f"{head}, zaman='x'{tail}")),
+             f"Strateji çalışırken hata: {_WHOLE_NEEDED}",
+             "Hiçbir sembol ölçülemedi: THYAO.IS için oynaklık endeksi yok; opsiyonun oynaklığını kodda ver: "
+             "opsiyon(..., oynaklik=g.hv(30)). (ve 2 hata daha)",
+             "Tavan/taban kuralı katmanlı stratejide uygulanmadı: kilitli günde de işlem yapılmış sayıldı.",
+             "BIST'te açığa satış yasağı hissenin kendisi içindir; vadeliyle açığa satış serbest sayıldı.",
+             "Her sembol tek başına; işlem maliyeti hariç, nakit faizi dahil. Al-tut'tan iyi sembol: 3 / 7"]
+    assert _untranslated(texts) == []
+
+
+def test_notes_and_errors_of_intraday_orders_are_fully_translated():  # G-1412
+    from vela.engine.orders import emir, prepared_orders
+    from vela.web.order_measure import IN_CODE_AND_WINDOW, NO_ORDERS, NO_OVERNIGHT, order_notes
+
+    def error(make):
+        with pytest.raises(ValueError) as caught:
+            prepared_orders(make(), pd.bdate_range("2020-01-01", periods=5))
+        return str(caught.value)
+
+    summary = {"trades": 9, "stops": 3, "takes": 2, "trails": 1, "placed": 12, "filled": 7, "unclear": 4, "gaps": 2}
+    texts = [*order_notes(summary, {"stop", "take", "limit"}, (0.123, -0.05), 1, 0.4), *order_notes(summary, {"take"}, None, 5, 0.4),
+             IN_CODE_AND_WINDOW, NO_ORDERS, NO_OVERNIGHT, error(emir), error(lambda: emir(stop=0.05)), error(lambda: emir(stop=0)),
+             error(lambda: emir(takip=200)), error(lambda: emir(limit="x")), error(lambda: emir(limit=1, limit_gun=0)),
+             error(lambda: emir(stop=pd.Series([5.0])))]
+    assert _untranslated(texts) == []

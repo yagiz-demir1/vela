@@ -5,6 +5,7 @@ import { fetchNews, refreshNews } from './api.js';
 import { $, element, setBoxStatus } from './dom.js';
 import { bindPageButton, showPage } from './pages.js';
 import { formatMoment } from './clock.js';
+import { headlineText } from './format.js';
 import { openSignIn } from './sign-in.js';
 
 const LIMIT = 500;
@@ -23,7 +24,7 @@ export function newsTime(value) {
 
 function newsRow(row) {
   const tr = element('tr');
-  const link = element('a', 'baslik-baglanti', row.title);
+  const link = element('a', 'baslik-baglanti', headlineText(row));
   link.href = row.url;
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
@@ -32,6 +33,7 @@ function newsRow(row) {
   title.append(link);
   tr.dataset.kaynak = row.source;
   const time = element('td', 'soluk-not', row.time_is_first_seen ? `≈ ${newsTime(row.time)}` : newsTime(row.time));
+  if (row.time_is_first_seen) time.append(element('div', 'ilk-gorulme', 'ilk görülme'));
   if (row.time_is_first_seen) time.title = 'Kaynak yayın saati vermedi: ilk görüldüğü an'; // G-1244
   tr.append(time, element('td', '', KIND_NAMES[row.kind] ?? row.kind),
     element('td', 'soluk-not', row.source_title), title);

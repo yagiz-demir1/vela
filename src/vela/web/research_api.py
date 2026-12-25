@@ -34,7 +34,7 @@ from vela.data import yahoo_errors
 from vela.data.history import (DEFAULT_START, EARLY_STARTS, LATE_DAYS, default_test_start, lacks_early_years, shared_history,
                                without_early_years)
 from vela.data.membership import ESTIMATED_UNTIL, HISTORY_START, load_events
-from vela.data.symbols import NOT_STOCK_INDEX, load_symbols
+from vela.data.symbols import ADDED_INDEXES, NOT_STOCK_INDEX, load_symbols
 from vela.engine.sessions import TIMINGS
 from vela.research import param_grid, store
 from vela.research.gemini import GeminiProposer, QuotaExhausted
@@ -48,7 +48,7 @@ from vela.research.evaluate import evaluate_candidate, weekly_points
 from vela.strategies.sandbox import run_strategy_code_many
 from vela.ui.saved_strategies import MAX_CODE
 from vela.validation.holdout import holdout_start
-from vela.web.assumptions import Assumptions, describe_for_model, native_currency, usd_window
+from vela.web.assumptions import Assumptions, describe_for_model, native_currency, symbol_currency, usd_window
 from vela.web.benchmarks import LIST_INDEX
 from vela.web.history_api import ORIGIN_PATTERN
 from vela.web.portfolio_measure import evaluate_universe, portfolio_cash
@@ -59,13 +59,20 @@ MAX_PICKED = 50  # G-570: elle seçilen en fazla sembol
 # G-806 (Yağız 18.12): varlık türüne göre sabit sepet. Bugünkü endeks üyeleri geçmişe taşınınca sonradan yükselen
 # şirketler (ör. NVDA) baştan sepette olur; bu sepetler sabittir, o yanılgı yoktur. Her biri (anahtar, ad, seçici).
 # Endeks sepetine girmeyenler: VIX (oynaklık ölçüsü, alınıp tutulamaz), dolar endeksi (döviz sepeti), endeks
-# vadelileri (aynı endeksin kopyası; Vadeliler sepetinde).
+# vadelileri (aynı endeksin kopyası; Vadeliler sepetinde), sonradan eklenen endeksler (G-1510: sepet değişmesin).
 ASSET_TYPES = (
     ("endeksler", "Endeksler", lambda row: row.asset_class == "endeks" and not row.symbol.endswith("=F")
-     and row.symbol not in NOT_STOCK_INDEX),
+     and row.symbol not in NOT_STOCK_INDEX | ADDED_INDEXES),
     ("emtialar", "Emtialar", lambda row: row.asset_class == "emtia"),
     ("vadeliler", "Vadeliler", lambda row: row.symbol.endswith("=F")),
 )
+
+
+def same_conditions(assumptions: Assumptions, cost_bps: float, stored: dict | None, stored_cost: float) -> bool:
+    """Kayıtlı oturum aynı varsayım ve maliyetle mi ölçüldü (G-1404)? Yazılan maliyet yalnız sabit maliyette kullanılır."""
+    if stored is None or {**Assumptions().model_dump(), **stored} != assumptions.model_dump():
+        return False
+    return assumptions.costs != "fixed" or float(stored_cost) == float(cost_bps)
 
 
 def asset_type_baskets() -> list[dict]:
@@ -133,10 +140,10 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
     uses_gemini = proposer_factory is None
     factory = proposer_factory or (lambda keys: GeminiProposer(keys))
     run_code = runner or partial(run_strategy_code_many, read_daily=read_daily)
-    # G-970, G-1220: kullanıcının kendi kodu açılışta, gün içinde ya da gecelik işlem yapabilir, vadeli ve opsiyon
-    # katmanları döndürebilir; hazır kalıplar ve yapay zeka
-    # adayları eskisi gibi yalnız kapanışta.
-    run_own_code = runner or partial(run_strategy_code_many, timings=TIMINGS, read_daily=read_daily, layers=True)
+    # G-970, G-1220, G-1411: kullanıcının kendi kodu açılışta, gün içinde ya da gecelik işlem yapabilir, vadeli ve
+    # opsiyon katmanları ya da gün içi emirler döndürebilir; hazır kalıplar ve yapay zeka adayları eskisi gibi yalnız
+    # kapanışta.
+    run_own_code = runner or partial(run_strategy_code_many, timings=TIMINGS, read_daily=read_daily, layers=True, orders=True)
 
     def runner_for(session: dict) -> Callable:
         return run_own_code if session.get("source") in ("kendi", "parametre") else run_code
@@ -399,8 +406,10 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
             elif body.source == "kendi":
                 proposer = OwnCodeProposer(codes)
             elif body.source == "sablon":
-                proposer = TemplateProposer(store.tried_codes(results_db, symbols, "sablon", former,
-                                                              tested_from(symbols, body.assumptions), day))
+                proposer = TemplateProposer(store.tried_codes(
+                    results_db, symbols, "sablon", former, tested_from(symbols, body.assumptions), day,
+                    lambda cost, stored: same_conditions(body.assumptions, body.cost_bps, stored, cost),
+                    own_interest=body.assumptions.cash == "rate" and len({symbol_currency(symbol) for symbol in symbols}) > 1))
             else:
                 proposer = factory(load_keys())
         except QuotaExhausted as exc:

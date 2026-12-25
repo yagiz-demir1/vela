@@ -120,6 +120,18 @@ def test_headlines_of_one_event_count_once_on_its_first_day_with_the_majority_ty
     assert len(event_pack.headline_events(months)) == 2
 
 
+def test_a_story_longer_than_a_week_does_not_open_a_second_event_day():
+    """G-1384: kayıt olayı 7 günde kapatıp aynı anahtarla yeni kimlik açar; haber sürüyorsa kütüphanede tek olaydır."""
+    news = _news(("2020-03-02", "afet:kaza"), ("2020-03-09", "afet:kaza"), ("2020-03-10", "afet:kaza"),
+                 ("2020-03-17", "afet:kaza"), ("2020-03-18", "afet:kaza"), ("2020-04-15", "afet:kaza"))
+    news["event"] = ["20200302-x-blast"] * 2 + ["20200310-x-blast"] * 2 + ["20200318-x-blast", "20200415-x-blast"]
+    rows = event_pack.headline_events(news)
+    assert list(rows["date"]) == [pd.Timestamp("2020-03-02"), pd.Timestamp("2020-04-15")]  # aradan zaman geçince yeni olay
+    assert list(rows["headlines"]) == [5, 1]
+    other = news.assign(event=["20200302-x-blast"] * 2 + ["20200310-y-blast"] * 2 + ["", ""])
+    assert pd.Timestamp("2020-03-10") in set(event_pack.headline_events(other)["date"])  # başka anahtar başka olay
+
+
 def test_headline_without_a_region_still_becomes_an_event():
     news = _news(("2021-03-08", "siyaset:secim"), ("2021-03-09", "siyaset:secim"))
     news["region"] = news["region"].astype(object)

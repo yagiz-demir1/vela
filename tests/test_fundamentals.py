@@ -1,6 +1,8 @@
 """G-077 testleri: finansal tablo verisi ve temel oranlar."""
 
 import json
+import os
+from datetime import datetime, timedelta
 import pandas as pd
 import pytest
 from vela.data import fundamentals
@@ -91,6 +93,29 @@ def test_bist_ratios_come_from_the_lira_tables_not_from_yahoo(tmp_path):
     assert fundamentals.get_financials("ASELS.IS", source=unknown, cache_dir=tmp_path)["stats"]["pb"] == pytest.approx(20.0)
     lira = FakeSource(info={**info, "reportedCurrency": "TRY"}, source="İş Yatırım")  # TL raporlayan: Yahoo'nun oranı doğru
     assert fundamentals.get_financials("GARAN.IS", source=lira, cache_dir=tmp_path)["stats"]["pb"] == 20.27
+
+
+def test_bist_price_to_book_uses_the_newest_balance_sheet(tmp_path):
+    """G-1497: yıllık görünümde kart 2025 sonu özkaynağını (0,51), grafik son bilançoyu (0,41) kullanıyordu."""
+    info = {"marketCap": 1000.0, "priceToBook": 20.27, "financialCurrency": "TRY", "reportedCurrency": "USD"}
+    newest = table({"Stockholders Equity": [80.0]}, [max(pd.to_datetime(YEARS)) + pd.DateOffset(months=9)])
+    source = FakeSource(info=info, source="İş Yatırım", balance_quarterly=newest)
+    result = fundamentals.get_financials("THYAO.IS", source=source, cache_dir=tmp_path)
+    assert result["stats"]["pb"] == pytest.approx(1000 / 80) and result["ratios_from_tables"] is True
+
+
+def test_period_without_any_value_is_not_a_column(tmp_path):
+    """G-1497: SAP'de 2021 sütunu bütünüyle boştu."""
+    full = fundamentals.get_financials("AAPL", source=FakeSource(), cache_dir=tmp_path / "a")
+    empty_year = str(min(pd.to_datetime(YEARS)).year - 1)
+    blank = table({"Total Revenue": [None], "Net Income": [None]}, [f"{empty_year}-12-31"])
+    source = FakeSource()
+    source.data["income_annual"] = pd.concat([blank, source.data["income_annual"]], axis=1)
+    result = fundamentals.get_financials("AAPL", source=source, cache_dir=tmp_path / "b")
+    assert empty_year not in result["columns"] and result["columns"] == full["columns"][-len(result["columns"]):]
+    rows = [row for name in ("income", "balance", "cashflow") for row in result[name] + result["detail"][name]]
+    assert all(len(row["values"]) == len(result["columns"]) for row in rows)
+    assert all(len(values) == len(result["columns"]) for values in result["growth"].values() if values)
 
 
 def test_get_financials_caching_and_expiration(tmp_path):
@@ -929,3 +954,73 @@ def test_former_index_members_are_not_peers():
     for symbol in ("CIMSA.IS", "AKBNK.IS", "BIMAS.IS"):  # çimento, banka, perakende: eski üyesi olan sektörler
         peers = fundamentals.peer_symbols(symbol, limit=100)
         assert peers and not former & set(peers)
+
+
+# --- G-1493: kaynak piyasa değerini boş döndürünce ---------------------------------------------------
+
+MARKET_INFO = {"marketCap": 1000.0, "trailingPE": 27.2, "priceToBook": 4.8, "financialCurrency": "USD"}
+
+
+def _aged(tmp_path, **age):
+    old = time.time() - timedelta(**age).total_seconds()
+    for path in tmp_path.glob("AAPL_*.json"):
+        os.utime(path, (old, old))
+
+
+def _read(tmp_path, info):
+    return fundamentals.get_financials("AAPL", source=FakeSource(info=info), cache_dir=tmp_path)
+
+
+def test_empty_market_answer_keeps_the_last_value_and_is_retried_soon(tmp_path):
+    _read(tmp_path, MARKET_INFO)
+    _aged(tmp_path, days=8)
+    taken = (datetime.now() - timedelta(days=8)).date().isoformat()
+    kept = _read(tmp_path, {})
+    assert (kept["stats"]["market_cap"], kept["stats"]["pe"], kept["stats"]["pb"]) == (1000.0, 27.2, 4.8)
+    assert kept["market_from"] == taken
+    _aged(tmp_path, hours=2)
+    assert _read(tmp_path, {})["market_from"] == taken  # ikinci boş cevap tarihi yenilemez
+    _aged(tmp_path, hours=2)
+    fresh = _read(tmp_path, {**MARKET_INFO, "marketCap": 1100.0})
+    assert fresh["stats"]["market_cap"] == 1100.0 and "market_from" not in fresh
+
+
+def test_empty_market_answer_keeps_the_currency_of_the_tables(tmp_path):
+    def read(info):
+        return fundamentals.get_financials("AZN.L", source=FakeSource(info=info), cache_dir=tmp_path, max_age_days=0)
+
+    assert read({**MARKET_INFO, "currency": "USD"})["currency"] == "USD"
+    assert read({})["currency"] == "USD"
+
+
+def test_full_history_view_also_keeps_the_last_market_value(tmp_path):
+    _read(tmp_path, MARKET_INFO)
+    _aged(tmp_path, days=8)
+    full = fundamentals.get_financials("AAPL", source=FakeSource(info={}), cache_dir=tmp_path, full_history=True)
+    assert full["stats"]["market_cap"] == 1000.0 and full["market_from"]
+
+
+def test_market_value_is_not_taken_from_tables_of_another_source(tmp_path):
+    """THYAO: Yahoo yedeğinin dolar kaydı, İş Yatırım'ın lira tablosuna para birimi ve oran vermez."""
+    def read(info, **extra):
+        return fundamentals.get_financials("THYAO.IS", source=FakeSource(info=info, **extra), cache_dir=tmp_path, max_age_days=0)
+
+    read(MARKET_INFO)
+    lira = read({"financialCurrency": "TRY"}, source="İş Yatırım")
+    assert lira["currency"] == "TRY" and lira["stats"]["market_cap"] is None and "market_from" not in lira
+
+
+def test_card_left_empty_by_an_older_version_recovers_after_an_hour(tmp_path):
+    """24.12: SAP, BASF, Allianz, AstraZeneca ve Akbank'ın boş yazılmış kayıtları 7 gün beklemeden toparlanır."""
+    assert _read(tmp_path, {})["stats"]["market_cap"] is None
+    _aged(tmp_path, minutes=30)
+    assert _read(tmp_path, MARKET_INFO)["stats"]["market_cap"] is None  # her açılışta yeniden indirilmez
+    _aged(tmp_path, minutes=61)
+    assert _read(tmp_path, MARKET_INFO)["stats"]["market_cap"] == 1000.0
+
+
+def test_very_old_market_value_is_not_kept(tmp_path):
+    _read(tmp_path, MARKET_INFO)
+    _aged(tmp_path, days=45)
+    empty = _read(tmp_path, {})
+    assert empty["stats"]["market_cap"] is None and "market_from" not in empty

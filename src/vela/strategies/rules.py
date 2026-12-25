@@ -12,13 +12,14 @@ import pandas as pd
 
 
 from vela.indicators import registry as indicator_registry
-from vela.indicators.external_series import SMOOTHED_SERIES, refuse_smoothed
+from vela.indicators.external_series import COMPANIONS, SMOOTHED_SERIES, refuse_smoothed, refuse_without_loader
 
 
 def indicator_names() -> list[str]:
     """Kural kurucuda seçilebilen adlar: "close" + kayıttaki göstergeler (o anda yüklü eklentiler dahil);
-    strateji testinde yasak seriler (G-1030) hariç."""
-    return ["close"] + [name for name in indicator_registry.names() if name != "close" and name not in SMOOTHED_SERIES]
+    strateji testinde yasak seriler (G-1030) ve başka sembolleri okuyanlar (G-1500) hariç."""
+    hidden = {"close", *SMOOTHED_SERIES, *COMPANIONS}
+    return ["close"] + [name for name in indicator_registry.names() if name not in hidden]
 
 
 # İçe aktarma anındaki liste (yerleşik göstergeler). Sonradan yüklenen eklentiler için indicator_names().
@@ -57,6 +58,7 @@ def rule_signal(prices: pd.DataFrame, rule: Rule) -> pd.Series:
     for side in (rule.left, rule.right):
         if isinstance(side, IndicatorSpec):
             refuse_smoothed(side.name)
+            refuse_without_loader(side.name)
     left = indicator_series(prices, rule.left)
     if isinstance(rule.right, IndicatorSpec):
         right = indicator_series(prices, rule.right)

@@ -134,3 +134,13 @@ def test_compare_warms_a_process_for_each_remaining_strategy_and_releases_them(m
     calls.clear()
     assert compare(client, [MA, SLOW], symbol="YOK.XX").status_code == 404  # yarıda kesilen istek de bırakır
     assert calls == [2] and sandbox._extra == []
+
+
+def test_shared_header_does_not_take_the_time_of_one_strategy(make):
+    """G-1365: gün içi strateji ilk sıradaysa da ortak başlık onun işlem zamanını bütün tabloya yazmaz."""
+    gap = '@strateji(ad="Boşluk", zaman="gun_ici")\ndef k(f, g, p):\n    return f.open < f.dun.close\n'
+    client = make()
+    assert "execution_label" not in compare(client, [gap, MA]).json()["assumptions"]
+    assert "execution_label" not in compare(client, [MA, gap]).json()["assumptions"]
+    label = compare(client, [gap, gap.replace("<", ">")]).json()["assumptions"]["execution_label"]
+    assert label == single(client, gap)["assumptions"]["execution_label"]

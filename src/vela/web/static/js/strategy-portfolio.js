@@ -1,4 +1,4 @@
-// Strateji karması sekmesi (07.12, istek; 10.12'ye kadar adı "Portföy"): birden çok strateji aynı hesapta, ortak sermayeyle test edilir
+// Strateji karması, Strateji atölyesinin sayfası (07.12, istek; 10.12'ye kadar adı "Portföy"; G-1430: grafikten taşındı): birden çok strateji aynı hesapta, ortak sermayeyle test edilir
 // (POST /api/strategy/portfolio). Her satır bir strateji: kod (editör, hazır ya da kayıtlı), nerede çalışacağı
 // (bir liste ya da grafikteki sembol) ve isteğe bağlı sermaye payı. Sonuç: hesabın özeti, her stratejinin tek başına
 // sonucu, stratejilerin günlük getiri korelasyonu (birbirine çok benzeyenler) ve sermaye eğrileri.
@@ -11,8 +11,10 @@ import { decimal, isMissing, isoDay, percent, tone } from './format.js';
 import { $, card, element, statRow, setBoxStatus, resultNote } from './dom.js';
 import { t } from './i18n.js'; // G-160: grafik (tuval) seri adları
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
-import { getRisk, riskLabel } from './risk.js';
-import { chartTheme, themedChart } from './theme.js';
+import { getRisk, riskLabel, ordersRow } from './risk.js';
+import { profitFactorText } from './trade-measures.js';
+import { chartTheme, fitCurve, themedChart } from './theme.js';
+import { bindPageButton, showPage } from './pages.js';
 
 const ROWS_KEY = 'vela.portfoy.kollar';
 const MAX_SLEEVES = 8;
@@ -22,7 +24,7 @@ const SLEEVE_COLORS = ['#26a69a', '#ff9800', '#ab47bc', '#ef5350', '#26c6da', '#
 const SYMBOL_TARGET = 'sembol:';
 
 const state = {
-  getCode: () => '', getCost: () => 10, getSymbol: () => '',
+  getCode: () => '', getSymbol: () => '',
   loaded: false, running: false, templates: [], saved: [], universes: [], chart: null, result: null,
 };
 
@@ -117,7 +119,7 @@ function readRows() {
   }));
 }
 
-/** Sekme açılınca çağrılır: stratejiler ve listeler bir kez yüklenir. */
+/** Sayfa açılınca çağrılır: stratejiler ve listeler bir kez yüklenir. */
 export async function showPortfolioTab() {
   if (state.loaded) return;
   try {
@@ -153,12 +155,15 @@ function renderSummary(result) {
   const items = [
     card('Karma getirisi', percent(portfolio.total_return, true), tone(portfolio.total_return)),
     card('Karma Sharpe', decimal(portfolio.sharpe)),
+    card('Karma Sortino', decimal(portfolio.sortino)), // G-1460
+    card('Karma kâr faktörü', profitFactorText(portfolio.profit_factor, portfolio.hit_rate)),
     card('Karma düşüşü', percent(portfolio.max_drawdown, true), tone(portfolio.max_drawdown)),
     card('Al-tut (aynı listeler)', percent(benchmark.total_return, true), tone(benchmark.total_return)),
     card('Ort. strateji Sharpe', decimal(diversification.average_sharpe)),
     card('En kötü strateji düşüşü', percent(diversification.worst_drawdown, true), tone(diversification.worst_drawdown)),
   ];
   $('portfoy-ozet').replaceChildren(...items);
+  if (result.orders) $('portfoy-ozet').append(ordersRow(result.orders)); // G-1450: emirli stratejilerin toplamı
   if (!isMissing(portfolio.real_total_return)) {
     $('portfoy-ozet').append(statRow([
       ['Reel karma', percent(portfolio.real_total_return, true), tone(portfolio.real_total_return)],
@@ -193,7 +198,7 @@ function renderNotes(result) {
   if (result.survivorship) notes.push(element('p', 'uyari-kutusu hayatta-kalma', result.survivorship));
   for (const text of result.notes) if (text !== result.survivorship) notes.push(resultNote(text));
   notes.push(element('p', 'not', `Korelasyon nedensellik değildir. Final dönemi (${isoDay(result.cutoff)} ve sonrası) `
-    + `kullanılmadı. Ekrandan yapılan geliştirme denemesi: ${result.trials}.`));
+    + `kullanılmadı. Ekrandan yapılan geliştirme denemesi: ${result.trials ?? '?'}.`));
   $('portfoy-notlar').replaceChildren(...notes);
 }
 
@@ -204,6 +209,7 @@ function renderTable(result) {
     const dot = element('span', 'portfoy-renk');
     dot.style.background = SLEEVE_COLORS[index % SLEEVE_COLORS.length];
     name.append(dot, document.createTextNode(sleeve.name));
+    name.title = sleeve.name; // dar pencerede kısalır
     const metrics = sleeve.metrics;
     tr.append(
       name,
@@ -212,6 +218,8 @@ function renderTable(result) {
       element('td', tone(metrics.total_return), percent(metrics.total_return, true)),
       element('td', tone(sleeve.benchmark.total_return), percent(sleeve.benchmark.total_return, true)),
       element('td', '', decimal(metrics.sharpe)),
+      element('td', '', decimal(metrics.sortino)),
+      element('td', '', profitFactorText(metrics.profit_factor, metrics.hit_rate)),
       element('td', '', percent(metrics.max_drawdown, true)),
       element('td', '', String(metrics.trades)),
     );
@@ -219,10 +227,12 @@ function renderTable(result) {
   });
   const total = element('tr', 'portfoy-toplam');
   total.append(
-    element('td', 'sol', 'Hepsi birlikte'), element('td', 'sol', 'aynı hesap'), element('td', '', '%100'),
+    element('td', 'sol', 'Hepsi birlikte'), element('td', 'sol', 'aynı hesap'), element('td', '', percent(1)),
     element('td', tone(result.portfolio.total_return), percent(result.portfolio.total_return, true)),
     element('td', tone(result.benchmark.total_return), percent(result.benchmark.total_return, true)),
     element('td', '', decimal(result.portfolio.sharpe)),
+    element('td', '', decimal(result.portfolio.sortino)),
+    element('td', '', profitFactorText(result.portfolio.profit_factor, result.portfolio.hit_rate)),
     element('td', '', percent(result.portfolio.max_drawdown, true)),
     element('td', '', String(result.portfolio.trades)),
   );
@@ -278,7 +288,12 @@ function renderChart(result) {
     .setData(result.curves.benchmark);
   state.chart.addSeries(LineSeries, { color: PORTFOLIO_COLOR, lineWidth: 2, title: t('Karma') })
     .setData(result.curves.portfolio);
-  state.chart.timeScale().fitContent();
+  fitCurve(state.chart);
+}
+
+function costBps() { // boş ya da geçersiz kutu 0 maliyet sayılmaz: paneldeki gibi 10
+  const value = Number.parseFloat($('karma-maliyet').value);
+  return Number.isFinite(value) && value >= 0 ? value : 10;
 }
 
 async function run() {
@@ -307,7 +322,7 @@ async function run() {
       sleeves.push(sleeve);
     }
     const result = await postStrategyPortfolio({
-      sleeves, cost_bps: state.getCost(), assumptions: getAssumptions(), risk: getRisk(),
+      sleeves, cost_bps: costBps(), assumptions: getAssumptions(), risk: getRisk(),
     });
     state.result = result;
     renderSummary(result);
@@ -324,8 +339,10 @@ async function run() {
   }
 }
 
-export function setupPortfolioTab({ getCode, getCost, getSymbol }) {
-  Object.assign(state, { getCode, getCost, getSymbol });
+export function setupPortfolioTab({ getCode, getSymbol }) {
+  Object.assign(state, { getCode, getSymbol });
+  bindPageButton('karma', showPortfolioTab);
+  $('karma-geri').addEventListener('click', () => showPage(null));
   $('portfoy-ekle').addEventListener('click', async () => {
     if (!state.loaded) await showPortfolioTab();
     const last = readRows().at(-1);

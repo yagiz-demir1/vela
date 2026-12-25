@@ -18,6 +18,7 @@ import numpy as np
 import pandas as pd
 
 from vela.results.db import count_trials
+from vela.validation.cross_symbol import beats
 from vela.validation.dsr import expected_max_sharpe, probabilistic_sharpe
 
 
@@ -369,7 +370,7 @@ def comparison(db_path: str, ids: list[int]) -> list[dict]:
         b_shr = rec["benchmark"].get("sharpe")
 
         excess_ret = (tot_ret - b_tot_ret) if (tot_ret is not None and b_tot_ret is not None) else None
-        beat = bool(shr > b_shr) if (shr is not None and b_shr is not None) else False
+        beat = beats(shr, b_shr)
 
         dsr = None
         stats = rec.get("stats")

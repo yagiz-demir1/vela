@@ -10,9 +10,11 @@ from vela.metrics.basic import (
     annual_return,
     annual_volatility,
     sharpe,
+    sortino,
     max_drawdown,
 )
 from vela.metrics.trades import trade_count, hit_rate
+from vela.metrics.year import days_per_year
 
 # Sermaye eğrisinin standart beş metriği ve ekranda/raporda Türkçe adları (sıra: tablo sırası).
 METRIC_LABELS = {
@@ -72,12 +74,12 @@ def _clean_curve_metrics(equity, cash_returns) -> dict[str, float] | None:
         excess_mean = excess.sum() / count
         if not np.isfinite(excess_mean):  # nakitte boş gün (eski yol reddeder) ya da sonsuz
             return None
-    ratio = values[-1] / values[0]
+    ratio, year = values[-1] / values[0], days_per_year(equity.index)
     return {
         "total_return": float(ratio - 1.0),
-        "annual_return": float(ratio ** (252 / count) - 1.0) if ratio > 0 else -1.0,
-        "annual_volatility": float(std * np.sqrt(252)),
-        "sharpe": np.nan if std == 0 or np.isnan(std) else float(excess_mean / std * np.sqrt(252)),
+        "annual_return": float(ratio ** (year / count) - 1.0) if ratio > 0 else -1.0,
+        "annual_volatility": float(std * np.sqrt(year)),
+        "sharpe": np.nan if std == 0 or np.isnan(std) else float(excess_mean / std * np.sqrt(year)),
         "max_drawdown": float(drawdowns.min()),
     }
 
@@ -96,10 +98,12 @@ __all__ = [
     "annual_return",
     "annual_volatility",
     "sharpe",
+    "sortino",
     "max_drawdown",
     "trade_count",
     "hit_rate",
     "METRIC_LABELS",
     "equity_metrics",
     "finite_or_none",
+    "days_per_year",
 ]

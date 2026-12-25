@@ -1,25 +1,26 @@
-"""Faiz dosyalarının kendiliğinden güncellenmesi (G-128): politika faizleri FRED ve BIS'ten.
+"""Faiz dosyalarının kendiliğinden güncellenmesi (G-128): politika faizleri ECB, New York Fed ve BIS'ten.
 
-Kaynaklar (06.12.2026'da GitHub makinesinden denendi; anahtar gerekmez):
-- EUR: FRED `ECBDFR`, ECB mevduat imkânı faizi (günlük).
-- USD: FRED `DFEDTARU` ve `DFEDTARL`, Fed hedef aralığı; dosyaya orta nokta yazılır (aralık 25 baz puan).
+Kaynaklar (anahtar gerekmez):
+- EUR: ECB `FM` serisi, mevduat imkânı faizi (günlük). BIS'in euro serisi `D.XM` kullanılmaz: 2024'ten önce mevduat
+  faizi değil, ana refinansman faizidir.
+- USD: New York Fed'in efektif fon faizi tablosundaki Fed hedef aralığı; dosyaya orta nokta yazılır (aralık 25 baz puan).
+  Okunamazsa BIS `WS_CBPOL` `D.US` (aralığın orta noktası; G-992).
 - TRY: BIS `WS_CBPOL` `D.TR`, TCMB politika faizi (20 Mayıs 2010'dan beri bir hafta repo).
 - GBP, JPY (G-426): BIS `WS_CBPOL` `D.GB` (BoE Bank Rate) ve `D.JP` (BoJ politika faizi); geçmiş 1999'dan istenir
   (hizalı tablo 2000'de başlar; ilk değer olay sayılmaz).
+
+FRED 24.12.2026'da bırakıldı (G-1474): şartları içeriği saklamayı yasaklıyor. Dosyalar yeni kaynaklarla karar karar
+aynıydı (EUR 1999'dan, USD Temmuz 2000'den beri).
 
 Dosyadaki satırlar değişmez; sadece dosyanın son tarihinden sonraki faiz değişiklikleri eklenir
 (`rates_update.merge_rates`). Kaynak dosyanın son gününde başka bir değer veriyorsa uyarı yazılır (kaynaklar elle
 girilen geçmişle uyuşmuyor demektir; öneriyi inceleyen bakar). Bir paranın hatası diğerlerini durdurmaz.
 
-Yedek kaynak (G-992): FRED 19–21.12.2026'da GitHub makinelerine 403 verdi ve EUR ile USD güncellenemedi (22.12'de
-yine açıktı). FRED okunamazsa EUR `ECB FM` serisinden (mevduat imkânı faizi), USD BIS `WS_CBPOL` `D.US`'den (aralığın
-orta noktası) alınır. 22.12'de ikisi de 1999'dan / 2008'den beri dosyalarımızla karar karar aynıydı. BIS'in euro serisi
-`D.XM` kullanılmaz: 2024'ten önce mevduat faizi değil, ana refinansman faizidir.
-
 Kullanım: `python -m vela.data.rates_fetch` (iş akışı: `.github/workflows/makro-veri.yml`).
 """
 
 import io
+import json
 import sys
 from datetime import date
 from http.client import HTTPException
@@ -34,24 +35,33 @@ from vela.data.macro_update import HEADERS
 from vela.data.rates import HISTORY_FOLDER, default_rates_dir
 from vela.data.rates_update import change_points, merge_rates, midpoint
 
-FRED_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv?id={code}"
+NYFED_URL = "https://markets.newyorkfed.org/api/rates/unsecured/effr/search.json?startDate={start}&endDate={end}"
 BIS_URL = "https://stats.bis.org/api/v1/data/WS_CBPOL/D.{area}?format=csv&startPeriod={start}&detail=dataonly"
 ECB_URL = ("https://data-api.ecb.europa.eu/service/data/FM/D.U2.EUR.4F.KR.DFR.LEV?format=csvdata&detail=dataonly"
            "&startPeriod={start}")
-FIRST_DAYS = {"EUR": "1999-01-01", "USD": "2008-12-16"}  # dosya hiç yokken istenen ilk gün (G-991; yedek kaynak buna uyar)
+FIRST_DAYS = {"EUR": "1999-01-01", "USD": "2008-12-16"}  # dosya hiç yokken istenen ilk gün (G-991)
 STALE_DAYS = 45  # kaynağın son günü bundan eskiyse seri güncel değil sayılır (yazılmaz)
 LOW, HIGH = -2.0, 150.0  # akıl kontrolü: politika faizi (yüzde) bu aralıkta olmalı
 SOURCES = {  # para birimi → kaynak açıklaması (özette ve README'de)
-    "EUR": "FRED ECBDFR",  # okunamazsa ECB (`backup_rates`)
-    "USD": "FRED DFEDTARU/DFEDTARL orta noktası",  # okunamazsa BIS D.US
+    "EUR": "ECB FM DFR",
+    "USD": "New York Fed hedef aralığı orta noktası",  # okunamazsa BIS D.US
     "TRY": "BIS WS_CBPOL D.TR",
     "GBP": "BIS WS_CBPOL D.GB",
     "JPY": "BIS WS_CBPOL D.JP",
+    # G-1512: yeni ülke endekslerinin paraları. Tayvan için kaynak eklenmedi: testte "TWD için faiz verisi yok" yazar.
+    "CHF": "BIS WS_CBPOL D.CH",
+    "HKD": "BIS WS_CBPOL D.HK",
+    "KRW": "BIS WS_CBPOL D.KR",
+    "INR": "BIS WS_CBPOL D.IN",
+    "CNY": "BIS WS_CBPOL D.CN",
+    "CAD": "BIS WS_CBPOL D.CA",
+    "AUD": "BIS WS_CBPOL D.AU",
+    "BRL": "BIS WS_CBPOL D.BR",
 }
 # G-743: ana dosyanın ilk gününden önceki kararlar (`veri/faiz/gecmis/<PARA>.csv`; sadece nedensellik tablosu okur).
-# USD: 2008'den önce aralık yoktu, tek hedef vardı (FRED DFEDTAR). GBP ve JPY dosyaları zaten 1999'dan başlar.
+# USD: BIS D.US (2008'den önce aralık yoktu, tek hedef vardı; New York Fed tablosu Temmuz 2000'de başlar). GBP ve JPY dosyaları zaten 1999'dan başlar.
 HISTORY_START = "1999-01-01"  # hizalı tablo 2000'de başlar; ilk satır o gün geçerli değerdir (olay sayılmaz)
-HISTORY_SOURCES = {"TRY": "BIS WS_CBPOL D.TR", "EUR": "FRED ECBDFR", "USD": "FRED DFEDTAR"}
+HISTORY_SOURCES = {"TRY": "BIS WS_CBPOL D.TR", "EUR": "ECB FM DFR", "USD": "BIS WS_CBPOL D.US"}
 # ECB 8 Ekim 2008'de faizi indirdi, 9 Ekim'de faiz koridorunu daralttı: mevduat faizi bir günlüğüne 3,25 → 2,75 → 3,25
 # oldu. İkinci hareket artırım değildi; iki satır da alınmaz (indirim 12 Kasım 2008 satırıyla görünür).
 HISTORY_SKIP = {"EUR": ("2008-10-08", "2008-10-09")}
@@ -60,7 +70,10 @@ HISTORY_SKIP = {"EUR": ("2008-10-08", "2008-10-09")}
 EARLY_AREAS = {"EUR": ("DE", "1987-12-01"), "USD": ("US", "1985-09-01"),
                "GBP": ("GB", "1985-09-01"), "JPY": ("JP", "1985-09-01")}  # G-1161: FTSE 100 ve Nikkei 225
 HISTORY_GAP_DAYS = 45  # kaynak ana dosyanın ilk gününe bu kadar yaklaşmıyorsa eksik sayılır (yazılmaz)
-BIS_AREAS = {"TRY": ("TR", "2010-05-20"), "GBP": ("GB", "1999-01-01"), "JPY": ("JP", "1999-01-01")}  # alan, ilk gün
+BIS_AREAS = {"TRY": ("TR", "2010-05-20"), "GBP": ("GB", "1999-01-01"), "JPY": ("JP", "1999-01-01"),
+             **{currency: (area, "1999-01-01") for currency, area in  # G-1512
+                {"CHF": "CH", "HKD": "HK", "KRW": "KR", "INR": "IN", "CNY": "CN", "CAD": "CA", "AUD": "AU",
+                 "BRL": "BR"}.items()}}  # alan, ilk gün
 
 
 def fetch_text(url: str) -> str:
@@ -68,48 +81,41 @@ def fetch_text(url: str) -> str:
     return download.fetch_text(url, HEADERS)
 
 
-def parse_fred(text: str) -> pd.Series:
-    """FRED grafik CSV'si (ilk sütun tarih, ikinci sütun değer; eksik değer "." ya da boş) → günlük seri."""
-    frame = pd.read_csv(io.StringIO(text), dtype=str)
-    if frame.shape[1] < 2:
-        raise ValueError("FRED çıktısında iki sütun yok")
-    values = pd.to_numeric(frame.iloc[:, 1], errors="coerce")
-    return pd.Series(values.to_numpy(), index=pd.to_datetime(frame.iloc[:, 0]), dtype=float).dropna()
+def parse_nyfed(text: str) -> pd.Series:
+    """New York Fed'in efektif fon faizi JSON'u → Fed hedef aralığının günlük orta noktası (2008'den önce tek hedef)."""
+    try:
+        rows = [row for row in json.loads(text)["refRates"] if row.get("targetRateFrom") is not None]
+        days = pd.to_datetime([row["effectiveDate"] for row in rows])
+        lower = pd.Series([row["targetRateFrom"] for row in rows], index=days, dtype=float)
+        upper = pd.Series([row.get("targetRateTo") for row in rows], index=days, dtype=float).fillna(lower)
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValueError(f"New York Fed çıktısı beklenen biçimde değil: {exc}") from exc
+    return midpoint(upper, lower).sort_index()
 
 
 def parse_bis(text: str) -> pd.Series:
-    """BIS `detail=dataonly` CSV'si (`TIME_PERIOD`, `OBS_VALUE`; hafta sonları "NaN") → günlük seri."""
+    """BIS ve ECB'nin `detail=dataonly` CSV'si (`TIME_PERIOD`, `OBS_VALUE`; hafta sonları "NaN") → günlük seri."""
     frame = pd.read_csv(io.StringIO(text), dtype=str)
     if "TIME_PERIOD" not in frame or "OBS_VALUE" not in frame:
-        raise ValueError("BIS çıktısında TIME_PERIOD ya da OBS_VALUE sütunu yok")
+        raise ValueError("Kaynağın çıktısında TIME_PERIOD ya da OBS_VALUE sütunu yok")
     values = pd.to_numeric(frame["OBS_VALUE"], errors="coerce")
     return pd.Series(values.to_numpy(), index=pd.to_datetime(frame["TIME_PERIOD"]), dtype=float).dropna()
 
 
-def backup_rates(currency: str, fetch: Callable[[str], str], start: str) -> pd.Series:
-    """FRED okunamazsa EUR ve USD için ikinci kaynak (G-992); ikisinin CSV'si de `TIME_PERIOD`, `OBS_VALUE` taşır."""
+def daily_rates(currency: str, fetch: Callable[[str], str], start: str,
+                check: Callable[[pd.Series], None] = lambda series: None, today: date | None = None) -> pd.Series:
+    """Paranın günlük politika faizi serisi (kaynaktan). `start`: istenen ilk gün (YYYY-AA-GG).
+    `check`: New York Fed'in serisi bundan geçmezse (boş, eski, akla yatkın değil) de yedeğe gidilir."""
     if currency == "EUR":
         return parse_bis(fetch(ECB_URL.format(start=start)))
-    return parse_bis(fetch(BIS_URL.format(area="US", start=start)))
-
-
-def daily_rates(currency: str, fetch: Callable[[str], str], start: str,
-                check: Callable[[pd.Series], None] = lambda series: None) -> pd.Series:
-    """Paranın günlük politika faizi serisi (kaynaktan). `start`: BIS ve ECB'de istenen ilk gün (YYYY-AA-GG).
-    `check`: FRED'in serisi bundan geçmezse (boş, eski, akla yatkın değil) de yedeğe gidilir."""
-    if currency in ("EUR", "USD"):
+    if currency == "USD":
         try:
-            if currency == "EUR":
-                daily = parse_fred(fetch(FRED_URL.format(code="ECBDFR")))
-            else:
-                upper = parse_fred(fetch(FRED_URL.format(code="DFEDTARU")))
-                lower = parse_fred(fetch(FRED_URL.format(code="DFEDTARL")))
-                daily = midpoint(upper, lower)
+            daily = parse_nyfed(fetch(NYFED_URL.format(start=start, end=(today or date.today()).isoformat())))
             check(daily)
             return daily
         except (OSError, HTTPException, ValueError) as error:
             try:
-                return backup_rates(currency, fetch, start)
+                return parse_bis(fetch(BIS_URL.format(area="US", start=start)))
             except (OSError, HTTPException, ValueError) as second:
                 raise OSError(f"{error}; yedek kaynak da okunamadı: {second}") from second
     if currency in BIS_AREAS:
@@ -120,7 +126,7 @@ def daily_rates(currency: str, fetch: Callable[[str], str], start: str,
 def history_daily(currency: str, fetch: Callable[[str], str]) -> pd.Series:
     """Paranın eski günlük politika faizi (kaynaktan, `HISTORY_START`'tan beri)."""
     if currency == "USD":
-        return parse_fred(fetch(FRED_URL.format(code="DFEDTAR")))
+        return parse_bis(fetch(BIS_URL.format(area="US", start=HISTORY_START)))
     return daily_rates(currency, fetch, HISTORY_START)
 
 
@@ -155,7 +161,7 @@ def update_currency(currency: str, folder: Path, fetch: Callable[[str], str], to
             start = (pd.Timestamp(existing["date"].iloc[-1]) - pd.Timedelta(days=365)).date().isoformat()
         else:
             start = FIRST_DAYS.get(currency) or BIS_AREAS[currency][1]
-        daily = daily_rates(currency, fetch, start, lambda series: check_daily(series, today))
+        daily = daily_rates(currency, fetch, start, lambda series: check_daily(series, today), today)
         check_daily(daily, today)
         merged, notes = merge_rates(existing, change_points(daily))
         added = merged.iloc[len(existing):]

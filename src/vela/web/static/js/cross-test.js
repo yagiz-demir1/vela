@@ -6,12 +6,13 @@ import {
   fetchSavedStrategies, fetchSavedStrategy, fetchResearchSessions, fetchResearch, fetchUniverses, postCrossBatch,
 } from './api.js';
 import { percent, decimal, tone } from './format.js';
-import { $, element, setBoxStatus, messageRow, isMissingData, isDefaultStart } from './dom.js';
+import { $, element, setBoxStatus, messageRow, isDataWarning, isDefaultStart } from './dom.js';
 import { bindPageButton, showPage } from './pages.js';
 import { getAssumptions } from './assumptions.js';
 import { getRisk } from './risk.js';
 import { VERDICTS } from './cross-verdicts.js';
 import { originOf } from './history-lists.js';
+import { profitFactorText, worstBestText } from './trade-measures.js';
 import { sentFields, showSent } from './sent-test.js';
 
 const LISTS_KEY = 'vela.capraz.listeler'; // seçili listeler (JSON dizi metni; kalici.js dosyaya da yazar)
@@ -271,7 +272,7 @@ function notes() {
       items.push(`${list}: sembollerin günlük farkları ortalama ${decimal(cross.correlation)} korelasyonlu; `
         + `${cross.tested} sembol yaklaşık ${decimal(cross.effective_n)} bağımsız deneme gibi sayıldı.`);
     }
-    for (const text of (data.notes ?? []).filter((note) => isMissingData(note) || isDefaultStart(note))) items.push(`${list}: ${text}`);
+    for (const text of (data.notes ?? []).filter((note) => isDataWarning(note) || isDefaultStart(note))) items.push(`${list}: ${text}`);
     if (data.survivorship) items.push(`${list}: ${data.survivorship}`);
   }
   if (page.results.some((result) => result.data)) {
@@ -296,7 +297,8 @@ function symbolRows() {
       const result = discovery.has(item.symbol) ? 'Keşif sembolü' : item.beat ? 'Yendi' : 'Yenemedi';
       row.append(listCell, symbol, name, cell(percent(item.total_return, true), tone(item.total_return)),
         cell(percent(item.bench_total_return, true), tone(item.bench_total_return)), cell(decimal(item.sharpe)),
-        cell(decimal(item.bench_sharpe)), cell(String(item.trades)),
+        cell(decimal(item.bench_sharpe)), cell(decimal(item.sortino)),
+        cell(profitFactorText(item.profit_factor, item.hit_rate)), cell(worstBestText(item)), cell(String(item.trades)),
         cell(result, item.beat && !discovery.has(item.symbol) ? 'yukari' : ''));
       row.title = 'Grafikte aç';
       row.addEventListener('click', () => page.onOpenSymbol(item.symbol));
@@ -311,13 +313,13 @@ function render() {
   const details = $('capraz-semboller').querySelector('tbody');
   if (!page.results.length) {
     summary.replaceChildren(messageRow(page.running ? 'Test ediliyor…' : 'Strateji ve en az bir liste seçip "Çapraz test et"e bas.', 8));
-    details.replaceChildren(messageRow('Henüz çapraz test yapılmadı.', 9));
+    details.replaceChildren(messageRow('Henüz çapraz test yapılmadı.', 12));
     $('capraz-notlar').replaceChildren();
     return;
   }
   summary.replaceChildren(...page.results.map(summaryRow));
   const rows = symbolRows();
-  details.replaceChildren(...(rows.length ? rows : [messageRow('Sonuç yok.', 9)]));
+  details.replaceChildren(...(rows.length ? rows : [messageRow('Sonuç yok.', 12)]));
   notes();
 }
 

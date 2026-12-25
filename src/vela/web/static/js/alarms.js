@@ -10,6 +10,8 @@ import {
 } from './api.js';
 import { $, element, confirmFirst, setBoxStatus, messageRow, showFieldsOf } from './dom.js';
 import { state } from './state.js';
+import { t } from './i18n.js';
+import { isoDay } from './format.js';
 
 const CHECK_EVERY_MS = 10 * 60 * 1000;
 const REPEAT = { her_sefer: 'Her seferinde', bir_kez: 'Bir kez' };
@@ -55,7 +57,7 @@ function renderAlarms(alarms) {
       if (!confirmFirst(remove, 'Emin misin?')) return;
       deleteAlarm(alarm.id).then(loadPage).catch((error) => setStatus(error.message, 'hata'));
     });
-    const cells = [alarm.text, alarm.note || '–', REPEAT[alarm.repeat] ?? alarm.repeat, alarm.last_checked ?? '–']
+    const cells = [alarm.text, alarm.note || '–', REPEAT[alarm.repeat] ?? alarm.repeat, isoDay(alarm.last_checked) || '–']
       .map((text) => element('td', '', text));
     const toggleCell = element('td');
     toggleCell.append(toggle);
@@ -74,7 +76,7 @@ function renderEvents(events) {
   }
   body.replaceChildren(...events.map((event) => {
     const row = element('tr', event.seen ? '' : 'yeni');
-    row.append(element('td', '', event.date), element('td', '', event.symbol), element('td', '', event.text));
+    row.append(element('td', '', isoDay(event.date)), element('td', '', event.symbol), element('td', '', event.text));
     return row;
   }));
 }
@@ -151,7 +153,7 @@ export function followChartSymbol() {
 function notify(count) {
   if (!count || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
   try {
-    new Notification('Velmast alarmı', { body: `${count} yeni tetiklenme var.` });
+    new Notification(t('Velmast alarmı'), { body: t(`${count} yeni tetiklenme var.`) }); // bildirim sayfa çevirisinin dışındadır
   } catch {
     // bazı pencerelerde (ör. masaüstü uygulaması) bildirim desteklenmez; sayı düğmede görünür
   }

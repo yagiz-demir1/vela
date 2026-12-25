@@ -18,7 +18,7 @@ import pandas as pd
 from fastapi import HTTPException
 
 import vela.ui.watchlists as watchlists
-from vela.data import yahoo_errors
+from vela.data import closing, yahoo_errors
 from vela.data import membership
 from vela.data.history import default_test_start, shared_history
 from vela.data.symbols import get_symbol
@@ -113,6 +113,8 @@ def member_notes(members: Universe, tested, development: dict[str, pd.DataFrame]
 
 def read_frame(read: Callable[[str], pd.DataFrame], symbol: str) -> tuple[pd.DataFrame | None, str | None]:
     """(veri, hata). Okunamazsa (None, neden); boş veride (boş tablo, "Veri yüklenemedi.")."""
+    if closing.begun():  # G-1393: kalan sembolleri beklemeden durur; eksik listeyle sonuç da kaydedilmez
+        raise HTTPException(503, "Program kapanıyor.")
     try:
         frame = read(symbol)
     except Exception as exc:  # indirilemeyen sembol atlanır; cevapta nedeniyle listelenir

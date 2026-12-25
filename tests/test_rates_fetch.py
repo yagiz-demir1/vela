@@ -1,5 +1,6 @@
-"""G-128: faiz dosyalarının kendiliğinden güncellenmesi (FRED ve BIS). Ağa çıkılmaz: kaynaklar sahte."""
+"""G-128: faiz dosyalarının kendiliğinden güncellenmesi (ECB, New York Fed ve BIS). Ağa çıkılmaz: kaynaklar sahte."""
 
+import json
 from datetime import date
 from http.client import IncompleteRead
 from pathlib import Path
@@ -13,24 +14,29 @@ from vela.data.rates import load_history, load_rates
 TODAY = date(2026, 12, 6)
 
 
-def fred(code, rows):
-    return f"observation_date,{code}\n" + "".join(f"{d},{v}\n" for d, v in rows)
+def nyfed(rows):
+    """Gerçek biçim (24.12.2026): yeniden eskiye; 2008'den önce üst sınır yok."""
+    out = [{"effectiveDate": d, "type": "EFFR", "percentRate": 1.0, "targetRateFrom": low,
+            **({} if high is None else {"targetRateTo": high})} for d, low, high in rows]
+    return json.dumps({"refRates": out[::-1]})
 
 
 def bis(rows):
     return "FREQ,REF_AREA,TIME_PERIOD,OBS_VALUE\n" + "".join(f"D,TR,{d},{v}\n" for d, v in rows)
 
 
+ECB = "D.U2.EUR.4F.KR.DFR.LEV"
+NYFED = "markets.newyorkfed.org"
 SOURCE = {
-    "ECBDFR": fred("ECBDFR", [("2026-09-15", "2.25"), ("2026-09-16", "2.50"), ("2026-12-04", "2.50"),
-                              ("2026-12-05", ".")]),
-    "DFEDTARU": fred("DFEDTARU", [("2026-09-17", "4.00"), ("2026-12-10", "3.75"), ("2026-12-05", "")]),
-    "DFEDTARL": fred("DFEDTARL", [("2026-09-17", "3.75"), ("2026-12-10", "3.50")]),
+    ECB: bis([("2026-09-15", "2.25"), ("2026-09-16", "2.5"), ("2026-12-04", "2.5"), ("2026-12-05", "")]),
+    NYFED: nyfed([("2026-09-17", 3.75, 4.0), ("2026-12-10", 3.5, 3.75)]),
     "TR": bis([("2026-10-22", "37"), ("2026-10-23", "36"), ("2026-10-24", "NaN"), ("2026-11-27", "36"),
                ("2026-12-12", "34.5")]),
     "GB": bis([("1999-01-04", "6.25"), ("1999-01-07", "6"), ("1999-01-08", "NaN"), ("2026-11-05", "3.75"),
                ("2026-12-04", "3.75")]),  # G-426
     "JP": bis([("1999-01-04", "0.25"), ("2016-02-16", "-0.1"), ("2024-03-21", "0.1"), ("2026-12-04", "0.75")]),
+    **{area: bis([("1999-01-04", "3"), ("2026-12-04", "2")])
+       for area in ("CH", "HK", "KR", "IN", "CN", "CA", "AU", "BR")},  # G-1512
 }
 
 
@@ -39,7 +45,7 @@ def fake_fetch(seen=None, source=SOURCE):
         if seen is not None:
             seen.append(url)
         for key, text in source.items():
-            if f"id={key}" in url or f"D.{key}?" in url or f"/{key}?" in url:
+            if f"D.{key}?" in url or f"/{key}?" in url or f"//{key}/" in url:
                 return text
         raise OSError(f"bilinmeyen adres: {url}")
     return fetch
@@ -69,7 +75,7 @@ def test_only_new_decisions_are_appended_and_old_lines_keep_their_text(folder):
     bis_url = next(url for url in seen if "stats.bis.org" in url)
     assert "startPeriod=2025-10-23" in bis_url  # son dosya tarihinden bir yıl önce: son günün değeri de gelir
     again = rates_fetch.update_rates(fake_fetch(), folder, today=TODAY)
-    assert [entry["status"] for entry in again] == ["ayni"] * 5  # EUR, USD, TRY ve (G-426) GBP, JPY
+    assert [entry["status"] for entry in again] == ["ayni"] * len(rates_fetch.SOURCES)
 
 
 def test_a_source_that_disagrees_on_the_last_file_day_is_reported(folder):
@@ -125,7 +131,7 @@ def test_main_prints_a_line_per_currency_and_fails_on_errors(folder, monkeypatch
     monkeypatch.setattr(rates_fetch, "update_rates",
                         lambda: real_update(fake_fetch(source=without_tr), folder, today=TODAY))
     real_backfill = rates_fetch.backfill
-    old = dict(OLD, DFEDTAR=OLD["DFEDTAR"] + "2025-12-10,3.75\n")  # bu testte USD dosyası 2025'te başlar
+    old = dict(OLD, US=OLD["US"] + "D,US,2025-12-10,3.75\n")  # bu testte USD dosyası 2025'te başlar
     monkeypatch.setattr(rates_fetch, "backfill", lambda: real_backfill(fake_fetch(source=old), folder))  # G-743
     real_early, asked = rates_fetch.early, []
     monkeypatch.setattr(rates_fetch, "early", lambda: asked.append(1) or real_early(fake_fetch(source={
@@ -133,12 +139,12 @@ def test_main_prints_a_line_per_currency_and_fails_on_errors(folder, monkeypatch
         "GB": bis([("1998-12-10", "6.25"), ("1999-01-07", "6")]), "JP": bis([("1998-12-31", "0.25")])}), folder))  # G-1033
     assert rates_fetch.main() == 1
     out = capsys.readouterr().out
-    assert "faiz EUR (FRED ECBDFR): ayni" in out and "faiz TRY (BIS WS_CBPOL D.TR): hata" in out
+    assert "faiz EUR (ECB FM DFR): ayni" in out and "faiz TRY (BIS WS_CBPOL D.TR): hata" in out
     assert "faiz geçmişi EUR (BIS WS_CBPOL D.DE): guncellendi (1 1999 öncesi karar, sonuncusu 1998-12-31)" in out
     # G-1161: GBP ve JPY'nin geçmiş dosyası yoktu; yalnız 1999 öncesi kararlarla açılır
     assert "faiz geçmişi GBP (BIS WS_CBPOL D.GB): guncellendi (1 1999 öncesi karar, sonuncusu 1998-12-10)" in out
     assert (folder / "gecmis" / "GBP.csv").read_text(encoding="utf-8") == "date,annual_pct\n1998-12-10,6.25\n"
-    assert "faiz geçmişi USD (FRED DFEDTAR): guncellendi (4 eski karar, sonuncusu 2025-12-10)" in out
+    assert "faiz geçmişi USD (BIS WS_CBPOL D.US): guncellendi (4 eski karar, sonuncusu 2025-12-10)" in out
     monkeypatch.setattr(rates_fetch, "update_rates", lambda: real_update(fake_fetch(), folder, today=TODAY))
     assert rates_fetch.main() == 0
 
@@ -152,10 +158,10 @@ def test_format_matches_the_existing_files(value, text):
 # --- G-743: eski faiz kararları (sadece nedensellik tablosu için) ---
 
 OLD = {
-    "ECBDFR": fred("ECBDFR", [("1999-01-01", "2.00"), ("1999-01-04", "2.75"), ("1999-04-09", "1.50"),
+    ECB: bis([("1999-01-01", "2.00"), ("1999-01-04", "2.75"), ("1999-04-09", "1.50"),
                               ("2008-10-08", "1.00"), ("2008-10-09", "1.50"),  # koridor daraltması: alınmaz
                               ("2014-06-10", "0.00"), ("2014-06-11", "-0.10"), ("2026-12-04", "2.50")]),
-    "DFEDTAR": fred("DFEDTAR", [("1998-11-17", "4.75"), ("1999-06-30", "5.00"), ("2008-10-29", "1.00"),
+    "US": bis([("1998-11-17", "4.75"), ("1999-06-30", "5.00"), ("2008-10-29", "1.00"),
                                 ("2008-12-15", "1.00")]),
     "TR": bis([("1999-01-04", "400"), ("2002-02-20", "57"), ("2002-03-14", "54"), ("2010-05-20", "7"),
                ("2014-07-17", "8.75"), ("2014-07-18", "8.25"), ("2026-12-04", "36")]),
@@ -174,12 +180,12 @@ def test_backfill_writes_old_decisions_beside_the_files_and_leaves_them_alone(fo
     assert (folder / "gecmis" / "TRY.csv").read_text(encoding="utf-8") == (
         "date,annual_pct\n2002-02-20,57.00\n2002-03-14,54.00\n2010-05-20,7.00\n2014-07-17,8.75\n")
     assert by["TRY"]["status"] == "guncellendi" and by["TRY"]["added"] == 4 and by["TRY"]["notes"]
-    # USD: 2008 öncesi tek hedef (DFEDTAR); 1999'dan önceki kararlar alınmaz, ilk satır o gün geçerli değerdir
+    # USD: 2008 öncesi tek hedef; 1999'dan önceki kararlar alınmaz, ilk satır o gün geçerli değerdir
     assert (folder / "gecmis" / "USD.csv").read_text(encoding="utf-8") == (
         "date,annual_pct\n1999-01-01,4.75\n1999-06-30,5.00\n2008-10-29,1.00\n")
     assert (folder / "gecmis" / "EUR.csv").read_text(encoding="utf-8") == (
         "date,annual_pct\n1999-01-01,2.00\n1999-01-04,2.75\n1999-04-09,1.50\n2014-06-10,0.00\n")
-    assert any("id=DFEDTAR" in url and "DFEDTARU" not in url for url in seen)
+    assert any("D.US?" in url and "startPeriod=1999-01-01" in url for url in seen)
     assert any("D.TR?" in url and "startPeriod=1999-01-01" in url for url in seen)
     assert "GBP" not in by and "JPY" not in by  # bunların dosyası zaten 1999'dan başlar
 
@@ -195,7 +201,7 @@ def test_backfill_does_not_fetch_again_when_the_history_file_exists(folder):
 
 
 def test_backfill_error_in_one_currency_does_not_stop_the_others(folder):
-    report = rates_fetch.backfill(fake_fetch(source={"ECBDFR": OLD["ECBDFR"]}), folder)
+    report = rates_fetch.backfill(fake_fetch(source={ECB: OLD[ECB]}), folder)
     by = {entry["currency"]: entry for entry in report}
     assert by["EUR"]["status"] == "guncellendi" and by["TRY"]["status"] == "hata" and by["TRY"]["message"]
     assert not (folder / "gecmis" / "TRY.csv").exists()
@@ -203,7 +209,7 @@ def test_backfill_error_in_one_currency_does_not_stop_the_others(folder):
 
 def test_backfill_refuses_a_source_that_stops_long_before_the_main_file(folder):
     """Yarım gelen kaynak yazılmaz: yazılsaydı dosya bir daha indirilmez, eksik kalırdı."""
-    short = dict(OLD, ECBDFR=fred("ECBDFR", [("1999-01-01", "2.00"), ("2005-12-06", "1.25")]))
+    short = {**OLD, ECB: bis([("1999-01-01", "2.00"), ("2005-12-06", "1.25")])}
     by = {entry["currency"]: entry for entry in rates_fetch.backfill(fake_fetch(source=short), folder)}
     assert by["EUR"]["status"] == "hata" and "ulaşmıyor" in by["EUR"]["message"]
     assert not (folder / "gecmis" / "EUR.csv").exists()
@@ -212,58 +218,69 @@ def test_backfill_refuses_a_source_that_stops_long_before_the_main_file(folder):
     assert by["USD"]["status"] == "hata" and "ana dosya yok" in by["USD"]["message"]
 
 
-# --- G-992: FRED kapalıyken yedek kaynak ---
+# --- G-992, G-1474: New York Fed okunamazken yedek kaynak BIS ---
 
-def without_fred(extra):
-    return {**{k: v for k, v in SOURCE.items() if k not in ("ECBDFR", "DFEDTARU", "DFEDTARL")}, **extra}
-
-
-ECB_KEY = "D.U2.EUR.4F.KR.DFR.LEV"
+def without_nyfed(extra):
+    return {**{k: v for k, v in SOURCE.items() if k != NYFED}, **extra}
 
 
-def test_eur_and_usd_come_from_ecb_and_bis_when_fred_is_blocked(folder):
-    source = without_fred({ECB_KEY: bis([("2026-09-16", "2.5"), ("2026-12-01", "2.25"), ("2026-12-05", "2.25")]),
-                           "US": bis([("2026-09-17", "3.875"), ("2026-12-02", "4.125"), ("2026-12-05", "NaN")])})
+def test_fred_is_never_asked(folder):
+    """G-1474: FRED'in şartları içeriği saklamayı yasaklıyor."""
     seen = []
-    by = {e["currency"]: e for e in rates_fetch.update_rates(fake_fetch(seen, source), folder, today=TODAY)}
-    assert by["EUR"]["status"] == "guncellendi" and by["USD"]["status"] == "guncellendi"
-    assert (folder / "EUR.csv").read_text(encoding="utf-8").endswith("2026-09-16,2.50\n2026-12-01,2.25\n")
+    for source in (SOURCE, without_nyfed({})):
+        rates_fetch.update_rates(fake_fetch(seen, source), folder, today=TODAY)
+        rates_fetch.backfill(fake_fetch(seen, source), folder)
+    assert seen and not any("stlouisfed" in url for url in seen)
+    assert any("ecb.europa.eu" in url for url in seen) and not any("D.XM" in url for url in seen)
+
+
+def test_target_range_midpoint_and_the_single_target_before_2008():
+    daily = rates_fetch.parse_nyfed(nyfed([("2008-12-15", 1.0, None), ("2008-12-16", 0.0, 0.25)]))
+    assert daily.tolist() == [1.0, 0.125] and daily.index.is_monotonic_increasing
+    with pytest.raises(ValueError, match="New York Fed"):
+        rates_fetch.parse_nyfed("<html>bakım</html>")
+
+
+def test_usd_comes_from_bis_when_the_new_york_fed_is_blocked(folder):
+    source = without_nyfed({"US": bis([("2026-09-17", "3.875"), ("2026-12-02", "4.125"), ("2026-12-05", "NaN")])})
+    by = {e["currency"]: e for e in rates_fetch.update_rates(fake_fetch(source=source), folder, today=TODAY)}
+    assert by["USD"]["status"] == "guncellendi"
     assert (folder / "USD.csv").read_text(encoding="utf-8").endswith("2026-09-17,3.875\n2026-12-02,4.125\n")
-    assert not any("D.XM" in url for url in seen)  # BIS'in euro serisi 2024'ten önce başka bir faizdir
 
 
-def test_backup_sources_are_not_asked_while_fred_works(folder):
+def test_backup_source_is_not_asked_while_the_first_works(folder):
     seen = []
     rates_fetch.update_rates(fake_fetch(seen), folder, today=TODAY)
-    assert not any("ecb.europa.eu" in url or "D.US?" in url for url in seen)
+    assert not any("D.US?" in url for url in seen)
+    assert any(NYFED in url and "startDate=2025-09-17&endDate=2026-12-06" in url for url in seen)
 
 
 def test_both_sources_failing_names_both_errors_and_keeps_the_file(folder):
     before = (folder / "USD.csv").read_text(encoding="utf-8")
-    by = {e["currency"]: e for e in rates_fetch.update_rates(fake_fetch(source=without_fred({})), folder, today=TODAY)}
-    assert by["USD"]["status"] == "hata" and "DFEDTARU" in by["USD"]["message"] and "D.US" in by["USD"]["message"]
+    by = {e["currency"]: e for e in rates_fetch.update_rates(fake_fetch(source=without_nyfed({})), folder, today=TODAY)}
+    assert by["USD"]["status"] == "hata" and "newyorkfed" in by["USD"]["message"] and "D.US" in by["USD"]["message"]
     assert (folder / "USD.csv").read_text(encoding="utf-8") == before
 
 
-@pytest.mark.parametrize("broken", ["observation_date,ECBDFR\n", "observation_date,ECBDFR\n2026-06-01,2.0\n", None])
-def test_backup_is_used_when_fred_is_empty_stale_or_cut_off(folder, broken):
-    source = without_fred({ECB_KEY: bis([("2026-09-16", "2.5"), ("2026-12-01", "2.25"), ("2026-12-05", "2.25")])})
+@pytest.mark.parametrize("broken", ['{"refRates": []}', nyfed([("2026-06-01", 3.0, 3.25)]), "<html>", None])
+def test_backup_is_used_when_the_first_source_is_empty_stale_or_cut_off(folder, broken):
+    source = without_nyfed({"US": bis([("2026-09-17", "3.875"), ("2026-12-02", "4.125"), ("2026-12-05", "4.125")])})
 
     def fetch(url):
-        if "id=ECBDFR" in url:
+        if NYFED in url:
             if broken is None:
                 raise IncompleteRead(b"")
             return broken
         return fake_fetch(source=source)(url)
 
     by = {e["currency"]: e for e in rates_fetch.update_rates(fetch, folder, today=TODAY)}
-    assert by["EUR"]["status"] == "guncellendi"
+    assert by["USD"]["status"] == "guncellendi"
 
 
 def test_backup_rebuilds_a_missing_file_from_the_first_day(folder):
     (folder / "USD.csv").unlink()
     seen = []
-    source = without_fred({"US": bis([("2008-12-16", "0.125"), ("2026-12-05", "3.875")])})
+    source = without_nyfed({"US": bis([("2008-12-16", "0.125"), ("2026-12-05", "3.875")])})
     rates_fetch.update_rates(fake_fetch(seen, source), folder, today=TODAY)
     assert any("D.US" in url and "startPeriod=2008-12-16" in url for url in seen)
 

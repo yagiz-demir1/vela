@@ -3,7 +3,7 @@
 import { createChart, LineSeries } from '../vendor/lightweight-charts.standalone.production.mjs';
 import { decimal } from './format.js';
 import { locale } from './i18n.js';
-import { chartTheme, cssVar, themedChart } from './theme.js';
+import { chartTheme, cssVar, fitCurve, themedChart } from './theme.js';
 
 /** `curves`: `{equity, benchmark_equity}`. Dönen grafik kaldırılırken `remove()` çağrılır. */
 export function equityChart(container, curves) {
@@ -27,6 +27,6 @@ export function equityChart(container, curves) {
   chart.addSeries(LineSeries, { ...line, color: '#8f8f8f', lineWidth: 1 }).setData(curves.benchmark_equity);
   strategy = chart.addSeries(LineSeries, { ...line, color: cssVar('--parlak'), lineWidth: 2 });
   strategy.setData(curves.equity);
-  chart.timeScale().fitContent();
+  fitCurve(chart);
   return chart;
 }

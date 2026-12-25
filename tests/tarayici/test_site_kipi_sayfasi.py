@@ -9,6 +9,8 @@ from sayfa import GUIDE_SEEN_SCRIPT, PAGE_SIZE, AppPage
 from sunucu import RunningServer, free_port
 from test_ayarlar import open_section
 
+from vela.web.ui_settings_api import write_settings
+
 DESKTOP_ONLY = {"veri": ["#ayarlar-veri-guncelle"], "hatalar": ["#ayarlar-hata-klasor", "#ayarlar-hata-rapor"],
                 "hakkinda": ["#ayarlar-guncelleme"]}
 
@@ -20,6 +22,8 @@ def site(browser, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)  # kutunun kimliği çalışma klasörüne yazılır
     context = browser.new_context(viewport=PAGE_SIZE, locale="tr-TR")
     context.add_init_script(GUIDE_SEEN_SCRIPT)
+    # G-1355: kutudaki yeni kişi English görür; bu testler Türkçe metni denetlediği için kutuda dil seçilmiş
+    write_settings({"vela.dil": "tr", "vela.rehber": "goruldu"})
     with RunningServer(tmp_path / "site-deposu", port) as server:
         yield AppPage(context.new_page(), server.url)
         context.close()

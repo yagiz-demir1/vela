@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from vela.data import news
+from vela.web import news_api
 from vela.web.app import create_app
 from vela.web.news_api import matches_symbol
 
@@ -57,6 +58,16 @@ def test_symbol_match_uses_company_code_only():
     assert not matches_symbol("kap", "THYAOX Bildirim", "THYAO.IS")
     assert not matches_symbol("tcmb_ppk", "THYAO Para Politikası", "THYAO.IS")  # resmi kaynak şirket bildirimi değil
     assert not matches_symbol("kap", "ASELS Yeni İş", "THYAO.IS")
+
+
+def test_symbol_match_does_not_mix_companies_that_share_a_code_on_two_exchanges():
+    """G-1381: gerçek kayıtta MRK.DE (Merck KGaA) seçilince ABD'deki Merck & Co çıkıyordu."""
+    for symbol in ("MRK.DE", "DTE.DE", "PRU.L", "BBY.L"):
+        code = symbol.split(".")[0]
+        assert not matches_symbol("sec_edgar", f"{code} 8-K: Önemli olay", symbol)
+        assert matches_symbol("sec_edgar", f"{code} 8-K: Önemli olay", code)
+    assert not matches_symbol("kap", "THYAO Özel Durum", "THYAO")
+    assert matches_symbol("nsm", "BBY.L Result of AGM", "BBY.L")
 
 
 def test_list_is_newest_first_with_source_and_kind(client):
@@ -117,3 +128,16 @@ def test_list_says_when_it_is_stale(client):
     assert client.get("/api/news").json()["stale"] is False  # hiç güncellenmemiş: düğme beklenir
     (folder / "haber-durum.json").write_text('{"read_utc": "2026-01-01T00:00:00Z"}', encoding="utf-8")
     assert client.get("/api/news").json()["stale"] is True
+
+
+def test_day_only_publication_uses_the_first_seen_moment():
+    """G-1386: ECB bazı konuşmalarda sadece günü verir; gece yarısı yayımlanmış sayılmaz."""
+    from vela.causal import sharp
+
+    row = {"source": "ecb", "title": "Lane: The decision", "url": "https://e.example/1",
+           "published_utc": "2026-12-21T00:00:00Z", "first_seen_utc": "2026-12-21T12:34:52Z"}
+    shown = news_api._row(row)
+    assert shown["time"] == "2026-12-21T12:34:52Z" and shown["time_is_first_seen"]
+    assert sharp._headline_time(row) == pd.Timestamp("2026-12-21T12:34:52Z")
+    timed = {**row, "published_utc": "2026-12-21T09:00:00Z"}
+    assert news_api._row(timed)["time"] == "2026-12-21T09:00:00Z" and not news_api._row(timed)["time_is_first_seen"]
