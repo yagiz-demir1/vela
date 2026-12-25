@@ -91,12 +91,14 @@ def _fetch_yfinance(ticker: str, start: str, end: str) -> pd.DataFrame:
 # günü. G-996: LIN.DE öncesi Praxair'in bozuk serisi (2007'de günde %790 oynar); eski Linde AG'nin fiyatı Yahoo'da yok.
 # RRTL.DE Frankfurt'a gelmeden önce 67,15'te donuk. G-1067 (23.12.2026, bütün katalog): Japon hisselerinde bugünkü şirket
 # borsaya girmeden önceki eski seri (9201.T bir günde 1.915 kat); ABD'de ana listelemeden önce günlerin %60–95'i donuk.
+# ERBOS.IS (G-1590): 31.05.2004 öncesinde temettü çarpanı eksi, fiyatlar eksi.
 FIRST_DAY = {symbol: pd.Timestamp(day) for symbol, day in {
     "LIN.DE": "2018-10-29", "RRTL.DE": "2013-04-30", "BC8.DE": "2000-03-30",
     "9201.T": "2012-09-19", "8766.T": "2005-09-29", "3436.T": "2005-11-17", "7832.T": "2005-09-29",
     "2269.T": "2009-04-01", "8309.T": "2001-01-04", "3382.T": "2005-09-01", "4188.T": "2005-10-03",
     "BGEO.L": "2012-02-28", "BTRW.L": "2002-03-07", "SHEL.L": "2005-07-20", "EDV.L": "2021-06-14",
-    "FER": "2024-05-09", "FERG": "2021-03-08", "AMCR": "2019-06-11", "SW": "2024-07-08"}.items()}
+    "FER": "2024-05-09", "FERG": "2021-03-08", "AMCR": "2019-06-11", "SW": "2024-07-08",
+    "ERBOS.IS": "2004-05-31"}.items()}
 
 # G-1067: Yahoo'nun ayrılma, birleştirme ya da para birimi değişikliğini yanlış işlediği günler → o günün gerçek getirisi
 # (kapanış / önceki kapanış). Önceki fiyatlar buna göre ölçeklenir. Dağıtılan hissenin değeri bilinmeyen günlerde (DHR, JCI,

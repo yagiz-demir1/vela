@@ -295,3 +295,19 @@ def test_rules_of_the_window_do_not_see_the_rest_of_the_day_at_the_open():
     sizes = [order_steps(prices, prices["close"], signal, "AAPL", risk.orders(prices, at_open=True), None, "acilis", Assumptions(),
                          prices, risk).run.sizes for prices in (history, jump)]
     assert sizes[0] == pytest.approx(sizes[1]) and sizes[0]
+
+
+def test_close_outside_the_days_range_is_read_with_a_widened_range(tmp_path, monkeypatch):
+    # G-1590: eski vadeli ve kur verisinde kapanış günün aralığının dışında olabiliyor; emirler genişletilmiş aralığı görür.
+    def broken(ticker, start, end):
+        df = frame(ticker).copy()
+        df.iloc[50, df.columns.get_loc("high")] = df["close"].iloc[50] * 0.99
+        df.iloc[50, df.columns.get_loc("low")] = df["close"].iloc[50] * 0.97
+        return df[(df.index >= start) & (df.index < end)]
+
+    monkeypatch.setenv("VELA_CACHE_DIR", str(tmp_path / "onbellek"))
+    app = TestClient(create_app(source=broken, store_root=str(tmp_path / "depo"), results_db=str(tmp_path / "s.sqlite")),
+                     base_url="http://127.0.0.1")
+    candles = app.get("/api/candles", params={"symbol": "AAPL", "timeframe": "1d"}).json()
+    candles = candles["candles"] if isinstance(candles, dict) else candles
+    assert len(candles) > 50 and all(c["low"] <= min(c["open"], c["close"]) and max(c["open"], c["close"]) <= c["high"] for c in candles)
