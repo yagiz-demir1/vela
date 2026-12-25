@@ -220,6 +220,13 @@ Gemini'ye verilecek işler bu başlığın altına `GOREV_SABLONU.md` biçiminde
 - Testler: `tests/test_ust_dilim_seriler.py`, `tests/test_karma_eski_yillar.py`, `tests/tarayici/test_tam_deneme_bulgulari.py`.
 - Kalan: Strateji fikirleri ve Parametre arama karışık listede 2000 öncesini hâlâ atıyor (kayıtlı denemelerle karşılaştırma bozulmasın diye ayrı karar).
 
+## [x] G-1315 · Kapı: siteye hesapla giriş ve kişinin kendi kutusuna iletme (23.12)
+
+**Amaç:** Tek adrese gelen kişi hesabıyla girer ya da üye olur; site izni varsa yalnız kendi kutusuna ulaşır, yoksa onay kodunu görür. Kapı ayrı servistir (`python -m vela.gate`), Docker'a erişmez.
+**Bitme şartı:** `tests/test_kapi.py`, `tests/tarayici/test_kapi_sayfasi.py`.
+**Dokunulacak dosyalar:** `src/vela/gate/`, `src/vela/sync/account.py`, `web/static/` (index.html, js/kalici.js, i18n), `bulut/site/`, testler.
+**Kapsam dışı:** `site` sütunu ve `site_izni` işlevi, kutu açma görevi, kutunun hesaba kendiliğinden bağlanması, şifre sıfırlama.
+
 ## [x] G-1500…G-1502 · Piyasa genişliği ve yeni bilgi veren göstergeler (Yağız 24.12)
 
 **Hedef:** Grafikte, formülde ve strateji kodunda 10 yeni gösterge: piyasa genişliği (ortalama üstündeki hisseler, yükselen–düşen çizgisi, McClellan, yeni zirve − yeni dip), seçilen günden ve son zirve/dipten VWAP, endekse göre beta ve korelasyon, VIX, ABD getiri eğrisi.

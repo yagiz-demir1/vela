@@ -15,6 +15,7 @@ class FakeSupabase:
         self.database = database  # `gecici_postgres.Database`: tablo istekleri orada, gerçek kurallarla çalışır
         self.users = {"ayse@example.com": {"id": "u-ayse", "password": "gizli-sifre"}}
         self.waiting: set[str] = set()  # onay bekleyen kimlikler (G-1130)
+        self.site_users: set[str] = set()  # siteye girebilen kimlikler (G-1315)
         self.confirm_email = False  # panelde "Confirm email" açık: hesap açılır, oturum verilmez
         self.refresh: dict[str, str] = {}  # geçerli yenileme jetonu → e-posta
         self.access: dict[str, str] = {}
@@ -88,6 +89,8 @@ class FakeSupabase:
             if email is None:
                 return 400, {"code": 400, "error_code": "refresh_token_not_found", "msg": "Invalid Refresh Token"}
             return 200, self._tokens(email)
+        if path == "/rest/v1/rpc/site_izni":  # G-1315: jetonsuz sorulur, yalnız evet ya da hayır döner
+            return 200, body["kisi"] in self.site_users
         if email is None:
             return 401, {"code": "PGRST301", "message": "JWT expired"}
         if path == "/auth/v1/logout?scope=local":
