@@ -1,11 +1,13 @@
 // Ayarlar → Hesap (G-942): giriş, çıkış, hesabı silme. Bulut adresi olmayan sürümde satır hiç görünmez.
 // G-1130: üye olma; yeni hesap onaylanana kadar kodu ve nedeni görünür.
+// G-1536: üye olurken doğum tarihi sorulur; tarihi eksik üyeye açılışta bildirim çıkar.
 // G-981, G-982: ayarlar, listeler, çizimler ve alarmlar hesapla eşitlenir. Turu bu sayfa ister; sunucuda arka plan işi yoktur.
 import { $ } from './dom.js';
 import {
-  decideCode, deleteAccount, fetchAccount, fetchIncomingCode, fetchMembership, linkAccount, login, logout, register, syncAccount,
+  decideCode, deleteAccount, fetchAccount, fetchIncomingCode, fetchMembership, linkAccount, login, logout, register, saveBirthday, syncAccount,
 } from './api.js';
 import { formatMoment } from './clock.js';
+import { locale } from './i18n.js';
 
 const PERIOD = 30_000;
 
@@ -20,6 +22,20 @@ function askDelete(show) {
 let approvalOf = null; // onay uyarısı hangi hesabın: hesap başka pencerede değişmiş olabilir
 let changes = 0; // geç gelen durum cevabı, bu arada yapılan girişi ya da çıkışı geri almasın
 
+/** `member` null: bilinmiyor, hiçbir şey sorulmaz. */
+function showBirthday(member) {
+  const missing = Boolean(member) && !member.dogum;
+  $('hesap-dogum-eksik').hidden = !missing;
+  $('hesap-dogum-satiri').hidden = !member?.dogum;
+  if (member?.dogum) {
+    $('hesap-dogum-yazili').textContent = new Intl.DateTimeFormat(locale(), { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(member.dogum));
+  }
+  if (!missing) {
+    $('dogum-bildirimi').hidden = true;
+    $('hesap-dogum-yeni').value = ''; // sonraki hesabın formunda bu kişinin tarihi durmasın
+  }
+}
+
 function show(state) {
   const signedIn = Boolean(state.eposta);
   $('hesap-satiri').hidden = !state.acik;
@@ -28,7 +44,10 @@ function show(state) {
   $('hesap-acik-alani').hidden = !signedIn;
   $('hesap-kim').textContent = state.eposta ?? '';
   $('hesap-gecici').hidden = state.kalici;
-  if (state.eposta !== approvalOf) $('hesap-onay').hidden = true;
+  if (state.eposta !== approvalOf) {
+    $('hesap-onay').hidden = true;
+    showBirthday(null);
+  }
   approvalOf = state.eposta;
   if (!signedIn) {
     askDelete(false);
@@ -191,7 +210,10 @@ async function answer(mode) {
 /** Açılışta bir kez. `onArrived`: buluttan gelen [tür, anahtar] listesi. */
 export function startAccountSync({ onArrived }) {
   arrived = onArrived;
-  refreshAccount().then(syncNow);
+  refreshAccount().then(() => {
+    syncNow();
+    return checkMember();
+  }).then(() => { $('dogum-bildirimi').hidden = $('hesap-dogum-eksik').hidden || $('ayarlar-penceresi').open; });
   setInterval(syncNow, PERIOD);
   // Öne gelince başka bilgisayardaki değişiklik alınır, arkaya geçince ya da kapanırken buradaki gönderilir.
   document.addEventListener('visibilitychange', syncNow);
@@ -225,14 +247,15 @@ async function run(button, busyText, action, doneText) {
   }
 }
 
-/** Hesap onay bekliyor mu? Okunamazsa ekrandaki kalır. */
-function checkApproval() {
+/** Hesap onay bekliyor mu, doğum tarihi eksik mi? Okunamazsa ekrandaki kalır. */
+function checkMember() {
   if (!signedInNow) return undefined;
   const before = changes;
-  return fetchMembership().then(({ onayli, kod }) => {
-    if (before !== changes || onayli === null) return;
-    $('hesap-kod').textContent = kod;
-    $('hesap-onay').hidden = onayli;
+  return fetchMembership().then((member) => {
+    if (before !== changes || member.onayli === null) return;
+    $('hesap-kod').textContent = member.kod;
+    $('hesap-onay').hidden = member.onayli;
+    showBirthday(member);
   }).catch(() => {});
 }
 
@@ -240,10 +263,12 @@ function checkApproval() {
 function askRegister(on) {
   $('hesap-uyelik-notu').hidden = !on;
   $('hesap-sifre-tekrar').hidden = !on;
+  $('hesap-dogum-alani').hidden = !on;
   $('hesap-kaydol').hidden = !on;
   $('hesap-giris').hidden = on;
   $('hesap-uye-ol').textContent = on ? 'Zaten hesabım var' : 'Üye ol';
   $('hesap-sifre-tekrar').value = '';
+  $('hesap-dogum').value = '';
 }
 
 const registering = () => !$('hesap-kaydol').hidden;
@@ -251,11 +276,11 @@ const registering = () => !$('hesap-kaydol').hidden;
 function signUp() {
   return run($('hesap-kaydol'), 'Hesap açılıyor…', async () => {
     if ($('hesap-sifre').value !== $('hesap-sifre-tekrar').value) throw new Error('İki şifre aynı değil.');
-    const state = await register($('hesap-eposta').value, $('hesap-sifre').value);
+    const state = await register($('hesap-eposta').value, $('hesap-sifre').value, $('hesap-dogum').value);
     $('hesap-sifre').value = '';
     askRegister(false);
     return state;
-  }, 'Hesabın açıldı.').then(checkApproval).then(() => syncing).then(syncNow);
+  }, 'Hesabın açıldı.').then(checkMember).then(() => syncing).then(syncNow);
 }
 
 function signIn() {
@@ -263,8 +288,11 @@ function signIn() {
     const state = await login($('hesap-eposta').value, $('hesap-sifre').value);
     $('hesap-sifre').value = '';
     return state;
-  }, 'Giriş yapıldı.').then(checkApproval).then(() => syncing).then(syncNow); // çıkıştan önce başlamış tur eski hesabındır
+  }, 'Giriş yapıldı.').then(checkMember).then(() => syncing).then(syncNow); // çıkıştan önce başlamış tur eski hesabındır
 }
+
+const addBirthday = () => run($('hesap-dogum-kaydet'), 'Kaydediliyor…', () => saveBirthday($('hesap-dogum-yeni').value),
+  'Doğum tarihin kaydedildi.').then(checkMember);
 
 const remove = () => run($('hesap-sil-evet'), 'Hesap siliniyor…', () => deleteAccount($('hesap-sil-sifre').value),
   'Hesap ve buluttaki verisi silindi. Bu bilgisayardaki ayarların duruyor.');
@@ -284,18 +312,22 @@ export function openAccountSection() {
   askDelete(false);
   $('hesap-sifre').value = '';
   askRegister(false);
-  return refreshAccount().then(checkApproval);
+  return refreshAccount().then(checkMember);
 }
 
 export function setupAccount() {
   $('gelen-kod-kapat').addEventListener('click', () => { $('gelen-kod-bildirimi').hidden = true; });
-  $('hesap-esitle').addEventListener('click', () => { $('hesap-esitleme').textContent = 'Eşitleniyor…'; syncNow(); checkApproval(); });
+  $('hesap-esitle').addEventListener('click', () => { $('hesap-esitleme').textContent = 'Eşitleniyor…'; syncNow(); checkMember(); });
   $('hesap-birlestir').addEventListener('click', () => answer('birlestir'));
   $('hesap-hesaptaki').addEventListener('click', () => answer('hesaptaki'));
   $('hesap-giris').addEventListener('click', signIn);
   onEnter('hesap-eposta', () => $('hesap-sifre').focus());
   onEnter('hesap-sifre', () => (registering() ? $('hesap-sifre-tekrar').focus() : signIn()));
   onEnter('hesap-sifre-tekrar', signUp);
+  onEnter('hesap-dogum', signUp);
+  $('hesap-dogum-kaydet').addEventListener('click', addBirthday);
+  onEnter('hesap-dogum-yeni', addBirthday);
+  $('dogum-bildirimi-sonra').addEventListener('click', () => { $('dogum-bildirimi').hidden = true; });
   $('hesap-kaydol').addEventListener('click', signUp);
   $('hesap-uye-ol').addEventListener('click', () => { say(''); askRegister(!registering()); $('hesap-eposta').focus(); });
   $('hesap-cikis').addEventListener('click', () => {

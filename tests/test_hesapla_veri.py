@@ -166,8 +166,9 @@ def test_link_to_an_unencrypted_address_is_refused():
 
 
 def test_new_member_gets_the_pack_only_after_approval(client, cloud, monkeypatch):
-    assert client.get("/api/hesap/uyelik").json() == {"onayli": None, "kod": None}
-    assert client.post("/api/hesap/kayit", json={"eposta": "yeni@example.com", "sifre": "uzun-sifre"}).status_code == 200
+    assert client.get("/api/hesap/uyelik").json() == {"onayli": None, "kod": None, "dogum": None}
+    assert client.post("/api/hesap/kayit", json={"eposta": "yeni@example.com", "sifre": "uzun-sifre",
+                                                 "dogum": "1990-05-04"}).status_code == 200
     assert "onay bekliyor" in SYNC(force=True)["error"] and cloud.downloads == []
     pack_info = client.get("/api/veri-guncelleme").json()["paket"]
     assert pack_info["anahtar"] is False and pack_info["onay"] is True  # testler "pakete bağlı değil" notunu yazar
@@ -181,4 +182,18 @@ def test_new_member_gets_the_pack_only_after_approval(client, cloud, monkeypatch
     assert SYNC(force=True)["error"] == ""
     assert client.get("/api/veri-guncelleme").json()["paket"]["onay"] is False
     cloud.failure = 500, {}
-    assert client.get("/api/hesap/uyelik").json() == {"onayli": None, "kod": None}
+    assert client.get("/api/hesap/uyelik").json() == {"onayli": None, "kod": None, "dogum": None}
+
+
+def test_page_asks_for_and_saves_a_missing_birthday(client, cloud):
+    form = {"eposta": "yeni@example.com", "sifre": "uzun-sifre"}
+    answer = client.post("/api/hesap/kayit", json=form)
+    assert answer.status_code == 400 and "Doğum tarihini yaz" in answer.json()["detail"]
+    assert client.post("/api/hesap/kayit", json={**form, "dogum": "1990-05-04"}).status_code == 200
+    assert client.get("/api/hesap/uyelik").json()["dogum"] == "1990-05-04"
+    cloud.birthdays = dict.fromkeys(cloud.birthdays)
+    assert client.get("/api/hesap/uyelik").json()["dogum"] is None
+    assert client.post("/api/hesap/dogum", json={"dogum": ""}).status_code == 400
+    assert client.post("/api/hesap/dogum", json={"dogum": "1985-01-02"}, headers={"Origin": "https://baska.example"}).status_code == 403
+    assert client.post("/api/hesap/dogum", json={"dogum": "1985-01-02"}).status_code == 200
+    assert client.get("/api/hesap/uyelik").json()["dogum"] == "1985-01-02"
