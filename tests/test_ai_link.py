@@ -434,6 +434,16 @@ def test_scan_cannot_measure_returns_over_the_reserved_period(assistant):
     "change(sma(close, 20) - sma(close, 50), 40) > 0",
     "shift(close, 40) > shift(close, 60) and close > shift(close, 40)",
     "change(close, 60) > change(close, 40) and change(close, 40) > 0",
+    "not (bars_since(crosses_above(close, sma(close, 50))) <= 1) and change(close, 40) > 0",
+    "(bars_since(close > sma(close, 50)) <= 1) < 1",
+    "lowest(rsi(close, 14), 60) < 30 and change(close, 60) > 0",
+    "lowest(close - sma(close, 50), 60) < 0 and change(close, 60) > 0",
+    "bars_since(crosses_above(close, sma(close, 50))) <= 10 and roc(10) > 0",
+    "roc(40) > 0 and roc(60) > 0",
+    "sma(shift(close, 40), 20) > sma(shift(close, 40), 50) and change(close, 40) > 0",
+    "shift(close / open, 40) > 1.05 and close > shift(close, 40)",
+    "shift(close, 40) > shift(open, 40) and close > shift(close, 40)",
+    "sum(boga_mum(), 60) > 0 and change(close, 60) > 0",
 ])
 def test_scan_refuses_old_events(assistant, condition):
     assert "describes today" in assistant.refused("scan", condition=condition, universe="DAX40")
@@ -442,11 +452,12 @@ def test_scan_refuses_old_events(assistant, condition):
 @pytest.mark.parametrize("condition", [
     "rsi(close, 14) < 30 and close > sma(close, 200)", "bars_since(crosses_above(sma(close, 50), sma(close, 200))) <= 5",
     "5 >= bars_since(close > sma(close, 50))", "change(close, 250) / shift(close, 250) > 0.2", "close >= highest(high, 252) * 0.95",
-    "sma(close, 50) > shift(sma(close, 50), 10)", "sma(rsi(close, 14), 30) > 50", "sum(crosses_above(close, sma(close, 50)), 5) > 0"])
+    "sma(close, 50) > shift(sma(close, 50), 10)", "sma(rsi(close, 14), 30) > 50", "sum(crosses_above(close, sma(close, 50)), 5) > 0",
+    'close > shift(ichimoku(column="senkou_a"), 26) and rsi(close, 14) < 70', "bars_since(crosses_above(sma(close, 50), sma(close, 200))) <= 15",
+    "close > shift(close, 20)", "close > shift(close, --40)", "close > shift(close, -0)", "roc(120) > 10 and rsi(close, 14) < 60"])
 def test_scan_accepts_descriptions_of_today(condition):
     tree = parse_formula(condition).tree
-    age, horizons = tools.event_age(tree), tools.price_horizons(tree)
-    assert age <= tools.RECENT and len(horizons) <= 1 and not (age > 1 and horizons)
+    assert tools.describes_today(tree) and tools.lookback(tree) <= tools.SCAN_DAYS
 
 
 def test_every_ready_made_scan_still_runs():
@@ -458,7 +469,7 @@ def test_year_missing_from_one_curve_is_empty():
     def points(*pairs):
         return [{"time": int(datetime(year, 6, 1, tzinfo=UTC).timestamp()), "value": value} for year, value in pairs]
     rows = shape.yearly(points((2019, 1.0), (2020, 2.0), (2021, 3.0)), points((2019, 1.0), (2021, 1.5)))
-    assert rows == {"2019": [0.0, 0.0], "2020": [1.0, None], "2021": [0.5, 0.5]}
+    assert rows == {"2019": [0.0, 0.0], "2020": [1.0, None], "2021": [0.5, None]}
 
 
 # --- Favoriler, kayıtlı stratejiler, tarama ---

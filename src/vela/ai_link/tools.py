@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from vela.ai_link import access, guide, shape
 from vela.ai_link.calls import WAIT, Api, Jobs, ToolError
-from vela.indicators.formula import SERIES_FUNCTIONS, parse_formula
+from vela.indicators.formula import SERIES_FUNCTIONS, _number, parse_formula
 from vela.scan import presets
 from vela.ui.saved_strategies import MAX_CODE
 from vela.validation.holdout import holdout_start
@@ -34,8 +34,10 @@ from vela.web.ui_settings_api import add_favorite, favorite_lists
 SCREEN_DEFAULTS = {"execution": "close", "borrow_bps": 0, "currency": "local", "cash": "rate", "costs": "market",
                    "shorts": "market", "limits": "market"}
 SCAN_DAYS = 260  # taramada en uzun geriye bakış (yaklaşık bir yıl)
-RECENT = 10  # mum: taramadaki bir olay en çok bu kadar eski olabilir
-PRICE_WINDOWS = {"shift", "change"}
+RECENT = 26  # mum: taramadaki bir olay en çok bu kadar eski olabilir (Ichimoku bulutunun kayması)
+EVENTS = {"crosses_above", "crosses_below", "bars_since", "boga_mum", "ayi_mum", "trend_kirilimi", "oto_trend_kirilimi", "pozitif_uyumsuzluk",
+          "td_sayim", "piyasa_yapisi"}
+RETURNS = {"roc", "momentum", "momentum_12_1", "endeks_fark", "sektor_getiri_fark", "goreli_guc", "sharpe_kayan", "clenow", "vwap_gun"}
 SETTINGS = {"assumptions", "risk", "tax"}  # açıklaması rehberde olan alanlar
 SETTING_MODELS = {"Assumptions", "RiskSettings", "TaxSettings"}
 MAX_TESTS = 24  # tek çağrıdaki test
@@ -438,44 +440,69 @@ def lookback(node: ast.AST) -> float:
     return inner + sum(value.value for value in values if isinstance(value, ast.Constant) and isinstance(value.value, (int, float)))
 
 
-def _plain_price(node: ast.AST) -> bool:
-    """Yalnız fiyat sütunları ve onların dört işlemi mi?"""
-    return not any(isinstance(part, (ast.Call, ast.Compare, ast.BoolOp, ast.Not)) for part in ast.walk(node))
-
-
 def _has_event(node: ast.AST) -> bool:
-    """İçinde doğru/yanlış bir koşul var mı?"""
-    return any(isinstance(part, (ast.Compare, ast.BoolOp, ast.Not)) or
-               (isinstance(part, ast.Call) and part.func.id in ("crosses_above", "crosses_below", "bars_since")) for part in ast.walk(node))
+    """İçinde doğru/yanlış bir koşul ya da 0/1 veren bir gösterge var mı?"""
+    return any(isinstance(part, (ast.Compare, ast.BoolOp, ast.Not)) or (isinstance(part, ast.Call) and part.func.id in EVENTS)
+               for part in ast.walk(node))
 
 
-def event_age(node: ast.AST) -> float:
-    """Formülün baktığı en eski olay ya da geçmiş gösterge değeri kaç mum önce (G-1558). Sıradan süreler (ortalama, en yüksek,
-    fiyatın n günlük değişimi) sayılmaz; üst sınırı olmayan `bars_since` ve `value_when` sonsuzdur."""
-    if isinstance(node, ast.Compare) and len(node.ops) == 1:
+def _period(node: ast.Call) -> float:
+    """`shift`, `sum`, `highest` gibi işlevlerin süresi; yazılmadıysa 1."""
+    index = SERIES_FUNCTIONS[node.func.id][2][0]
+    return (_number(node.args[index]) or 0) if index < len(node.args) else 1
+
+
+def event_age(node: ast.AST, asserted: bool = True) -> float:
+    """Formülün baktığı en eski olay ya da geçmiş gösterge değeri kaç mum önce (G-1558). Fiyat ortalamaları ve fiyatın n günlük
+    değişimi sayılmaz (`price_references`); üst sınırı olmayan `bars_since` ve `value_when` sonsuzdur. `asserted`: koşul olduğu gibi
+    aranıyor (yalnız `and`/`or` içinde); tersi alınan ya da hesaba katılan `bars_since(...) <= n` üst sınır değildir."""
+    if isinstance(node, ast.Compare) and asserted and len(node.ops) == 1:
         left, right = node.left, node.comparators[0]
         if isinstance(node.ops[0], (ast.Gt, ast.GtE)):
             left, right = right, left
-        if isinstance(left, ast.Call) and left.func.id == "bars_since" and isinstance(right, ast.Constant):
-            return right.value + event_age(left.args[0])
-    inner = max((event_age(child) for child in ast.iter_child_nodes(node)), default=0)
+        if isinstance(left, ast.Call) and left.func.id == "bars_since" and (limit := _number(right)) is not None:
+            return limit + event_age(left.args[0], False)
+    asserted = asserted and isinstance(node, (ast.Expression, ast.BoolOp))
+    inner = max((event_age(child, asserted) for child in ast.iter_child_nodes(node)), default=0)
     if not isinstance(node, ast.Call):
         return inner
     name = node.func.id
     if name in ("bars_since", "value_when"):
         return float("inf")
-    if name not in SERIES_FUNCTIONS or not (numeric := SERIES_FUNCTIONS[name][2]):
+    if name not in SERIES_FUNCTIONS or not SERIES_FUNCTIONS[name][2]:
         return inner
-    days = next((node.args[index].value for index in numeric if index < len(node.args)), 1)
-    if name in PRICE_WINDOWS:
-        return inner if _plain_price(node.args[0]) else inner + days
-    return inner + days if _has_event(node.args[0]) else inner
+    series = node.args[0]
+    if name in ("shift", "change"):
+        skipped = isinstance(series, ast.Name) and series.id != "volume"
+    elif name in ("sum", "highest", "lowest"):
+        skipped = not any(isinstance(part, ast.Call) for part in ast.walk(series)) and not _has_event(series)
+    else:  # ortalama ve oynaklık: göstergenin düzleştirilmesi bugünün değeridir
+        skipped = not _has_event(series)
+    return inner if skipped else inner + _period(node)
 
 
-def price_horizons(node: ast.AST) -> set[float]:
-    """Bugünkü fiyatın kaç mum öncekilerle karşılaştırıldığı (önceki mum sayılmaz)."""
-    return {part.args[1].value for part in ast.walk(node) if isinstance(part, ast.Call) and part.func.id in PRICE_WINDOWS
-            and len(part.args) > 1 and _plain_price(part.args[0]) and part.args[1].value > 1}
+def price_references(node: ast.AST) -> set[str]:
+    """Bugünün karşılaştırıldığı eski fiyatlar ve getiri göstergeleri (önceki mum sayılmaz)."""
+    found = set()
+    for part in ast.walk(node):
+        if not isinstance(part, ast.Call):
+            continue
+        if part.func.id in RETURNS:
+            found.add(ast.unparse(part))
+        elif part.func.id in ("shift", "change") and isinstance(part.args[0], ast.Name) and part.args[0].id != "volume" and _period(part) > 1:
+            found.add(f"{part.args[0].id} {_period(part):g}")
+    return found
+
+
+def _shifted_inside(node: ast.AST) -> bool:
+    """Eski fiyat başka bir işlevin içinde mi (ör. 40 gün önceki ortalama)?"""
+    return any(price_references(argument) for part in ast.walk(node) if isinstance(part, ast.Call) and part.func.id not in ("abs", "log")
+               for argument in part.args)
+
+
+def describes_today(tree: ast.AST) -> bool:
+    age, references = event_age(tree), price_references(tree)
+    return age <= RECENT and len(references) <= 1 and not (age > 1 and references) and not _shifted_inside(tree)
 
 
 def _is_preset(tree: ast.AST) -> bool:
@@ -491,8 +518,7 @@ async def _scan(context: Context, args: ScanArgs) -> dict:
     except ValueError as error:
         raise ToolError(str(error)) from None
     days = lookback(tree)
-    age, horizons = event_age(tree), price_horizons(tree)
-    if (age > RECENT or len(horizons) > 1 or (age > 1 and horizons)) and not _is_preset(tree):
+    if not describes_today(tree) and not _is_preset(tree):
         raise ToolError(f"A scan describes today: a signal or indicator value in it may be at most {RECENT} candles old (bars_since(...) <= {RECENT}; "
                         "no value_when), and it may compare the price with only one older day, not together with a past signal. "
                         "Test a rule with run_test instead.")
