@@ -21,7 +21,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from tests import test_price_limits
+from tests import test_membership, test_price_limits
 from tests.test_price_limits import CHASE, OWN, client, single  # noqa: F401 (client: pytest fixture)
 from vela.engine import market_rules
 from vela.engine.market_rules import locked_days, restrict_price_limits
@@ -243,3 +243,26 @@ def test_single_test_with_a_risk_rule_shares_the_locks_with_its_other_checks(cli
     assert any("avan/taban" in note for note in answers[0]["notes"]) and answers[0]["risk"]  # kurallar işledi
     assert answers[0] == answers[1]
     assert len(new_runs) == 1 and len(old_runs) >= old_count
+
+
+@pytest.fixture
+def index_client(tmp_path, monkeypatch):
+    """Endeks listesi (üyelik geçmişiyle) olan uygulama: `tests.test_membership`in kurulumu."""
+    return test_membership.client.__wrapped__(tmp_path, monkeypatch)
+
+
+def test_batch_on_an_index_list_shares_the_locks_with_the_membership_buy_and_hold(index_client, monkeypatch):
+    """Endeks listesinde sembolün üyelik al-tut'u da tavan/taban kuralından geçer: o da aynı kilitleri kullanır."""
+    def batch():
+        response = index_client.post("/api/strategy/batch", headers=OWN, json={
+            "code": CHASE, "universe": "BIST30", "cost_bps": 10, "assumptions": {"limits": "market"}})
+        assert response.status_code == 200, response.text[:300]
+        return without_counters(response.json())
+
+    answers = []
+    new_runs = count_lock_runs(lambda: answers.append(batch()))
+    use_old_path(monkeypatch)
+    old_runs = count_lock_runs(lambda: answers.append(batch()))
+    symbols = len(answers[0]["rows"])
+    assert answers[0] == answers[1] and symbols >= 2
+    assert len(new_runs) == symbols and len(old_runs) == 4 * symbols  # özet, ham pozisyon, satır ve üyelik al-tut'u

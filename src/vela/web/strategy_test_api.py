@@ -389,7 +389,7 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
                 plain = half_day_steps(prices, close, raw_positions, body.symbol, timing, body.assumptions, local_prices)
                 return daily_result(step_result(plain, cost_bps, options))["equity"]
             _, own, _, _ = measured(prices, body.symbol, chosen_assumptions, read_daily)
-            series = limited_positions(raw_positions, local_prices, body.symbol, chosen_assumptions, locks=locks)[0]
+            series = limited_positions(raw_positions, local_prices, body.symbol, chosen_assumptions)[0]
             return run_backtest(close, series, cost_bps=cost_bps, **own)["equity"]
 
         def backtest_equity(series: pd.Series) -> pd.Series:
