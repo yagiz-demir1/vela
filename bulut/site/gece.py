@@ -29,9 +29,10 @@ from kutu_ac import GATE, OWNER, docker, existing_boxes, join_gate, run  # noqa:
 IMAGE, CANDIDATE, PREVIOUS = "adiutorius", "adiutorius:aday", "adiutorius:onceki"
 GATE_USER = 10002  # kapi-compose.ornek.yml
 ADDRESS = "https://app.velmast.com"
+MAIN = "refs/remotes/origin/main"
 REF = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]*")
 LONG = 3600
-KEEP_DAYS = 7
+KEEP_DAYS = REBUILD_DAYS = 7
 MIN_FREE = 8 * 10**9
 BACKUP_TIMEOUT = 900
 BUSY_PERCENT = 5.0
@@ -72,23 +73,41 @@ def installed_commit() -> str:
         return ""
 
 
+def image_id(name: str) -> str:
+    return docker("image", "inspect", name, "--format", "{{.Id}}").strip()
+
+
+def is_old() -> bool:
+    """Yeni sürüm çıkmasa da taban imajının güvenlik güncellemeleri alınsın."""
+    made = docker("image", "inspect", IMAGE, "--format", "{{.Created}}").strip()
+    return datetime.fromisoformat(made[:10]).date() <= datetime.now(UTC).date() - timedelta(days=REBUILD_DAYS)
+
+
 def update(root: Path, repo: Path) -> bool:
     """Döner: imaj değişti mi (eskisi `PREVIOUS` adıyla durur)."""
     def git(*args: str) -> str:
         return run("git", "-C", str(repo), *args, timeout=LONG).strip()
 
     git("fetch", "--quiet", "--force", "--tags", "--prune", "origin")
-    ref = os.environ.get("SURUM") or git("for-each-ref", "--sort=-creatordate", "--count=1", "--format=%(refname:short)", "refs/tags/v*")
+    # Etiketin tarihine bakılmaz: sıra ana dalın kendi sırasıdır.
+    ref = os.environ.get("SURUM") or git("describe", "--tags", "--abbrev=0", "--first-parent", "--match", "v*", MAIN)
     if not REF.fullmatch(ref):
         raise RuntimeError(f"sürüm adı geçersiz: {ref!r}")
     commit = git("rev-parse", "--verify", f"{ref}^{{commit}}")
-    if commit == installed_commit():
+    try:
+        git("merge-base", "--is-ancestor", commit, MAIN)
+    except RuntimeError:
+        raise RuntimeError(f"{ref} ana dalda değil, kurulmadı") from None
+    if commit == installed_commit() and not is_old():
         print(f"Program güncel: {ref}")
         return False
     git("checkout", "--quiet", "--force", "--detach", commit)
     try:
         docker("build", "--quiet", "--pull", "--file", str(repo / "bulut" / "site" / "Dockerfile"), "--label", f"surum={commit}",
                "--build-arg", f"SURUM={commit} {git('log', '-1', '--format=%cs')}", "--tag", CANDIDATE, str(repo), timeout=LONG)
+        if commit == installed_commit() and image_id(CANDIDATE) == image_id(IMAGE):
+            print(f"Program ve taban imajı güncel: {ref}")
+            return False
         try_candidate(root)
         first = not installed_commit()
         if not first:
@@ -100,7 +119,8 @@ def update(root: Path, repo: Path) -> bool:
     changed = [path.name for path in sorted(SITE.glob("*.*"))
                if (new := repo / "bulut" / "site" / path.name).is_file() and new.read_bytes() != path.read_bytes()]
     if changed:
-        print(f"Sunucu dosyaları değişti ({', '.join(changed)}): sudo bash {repo}/bulut/site/kur.sh")
+        print(f"Sunucu dosyaları değişti ({', '.join(changed)}): önce fark (diff -ru {SITE} {repo}/bulut/site), sonra "
+              f"sudo bash {repo}/bulut/site/kur.sh")
     return not first
 
 

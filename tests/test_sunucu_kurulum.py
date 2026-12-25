@@ -100,7 +100,7 @@ def test_new_person_gets_a_disk_of_fixed_size_before_the_box_opens(server, small
     assert [path.name for path in image.parent.iterdir() if path.name != ".hazirlik"] == [image.name]
     folder = str(server.root / "kisiler" / person(1))
     assert server.index(rf"^mkfs.ext4 .*nodiscard.*{person(1)}") < server.index(rf"^chattr \+i {folder}") \
-        < server.index(rf"^mount -o loop,nodev,nosuid {image} {folder}") < server.index("^docker compose")
+        < server.index(rf"^mount -o loop,nodev,nosuid,noexec {image} {folder}") < server.index("^docker compose")
 
 
 def test_existing_disk_is_attached_again_not_formatted(server):
@@ -160,13 +160,14 @@ def night(server, job, *args, **env):
     return server.run("gece.py", job, "--depo", str(server.repo), "--bekle", "0", **env)
 
 
-def answers(boxes=(), running=None, cpu="0.10%", installed="b" * 40, extra=()):
+def answers(boxes=(), running=None, cpu="0.10%", installed="b" * 40, created=None, extra=()):
     running = boxes if running is None else running
+    created = created or datetime.now(UTC).isoformat()
     return [*extra,
             ["^docker ps --all", "\n".join(f"kutu-{user}" for user in boxes)],
             ["^docker ps --format", "\n".join(f"kutu-{user}" for user in running)],
-            ["^docker stats", cpu], ["^docker inspect", "{}"], ["^docker image inspect", installed],
-            ["^git .*for-each-ref", "v2026.12.24-abc"], ["^git .*rev-parse", COMMIT], ["^git .* log ", "2026-12-24"]]
+            ["^docker stats", cpu], ["^docker inspect", "{}"], ["^docker image inspect .*Created", created], ["^docker image inspect .*Id", "sha256:x"], ["^docker image inspect", installed],
+            ["^git .*describe", "v2026.12.24-abc"], ["^git .*rev-parse", COMMIT], ["^git .* log ", "2026-12-24"]]
 
 
 def test_pack_is_downloaded_as_the_boxes_user_with_the_key_only_in_a_file(server):
@@ -206,6 +207,45 @@ def test_same_release_is_not_built_again_and_a_pinned_one_is_used(server):
     assert not [line for line in server.calls if line.startswith("docker build")]
     server.index(r"rev-parse --verify v2026\.12\.20-old")
     assert night(server, "guncelle", SURUM="--upload-pack=x").returncode == 1
+
+
+def test_only_releases_on_the_main_branch_are_installed(server):
+    """Gerçek git ile: ana dal dışındaki etiket, tarihi ileride de olsa, adı elle yazılsa da kurulmaz."""
+    (server.folder / "bin" / "git").unlink()
+    source = server.folder / "kaynak"
+
+    def git(*args, folder=source, day="2026-12-20"):
+        env = {"PATH": "/usr/bin:/bin", "HOME": str(server.folder), "GIT_COMMITTER_DATE": f"{day}T00:00:00Z"}
+        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-C", str(folder), *args], env=env,
+                              capture_output=True, text=True, check=True).stdout.strip()
+
+    source.mkdir()
+    git("init", "-q", "-b", "main")
+    for name in ("v1", "v2"):  # ikincinin tarihi daha eski: sıra tarihten değil ana daldan
+        git("commit", "-q", "--allow-empty", "-m", name, day="2026-12-20" if name == "v1" else "2026-12-10")
+        git("tag", name)
+    good = git("rev-parse", "v2")
+    git("checkout", "-q", "-b", "yan")
+    git("commit", "-q", "--allow-empty", "-m", "yan", day="2030-01-01")
+    git("tag", "v9999")
+    git("checkout", "-q", "main")
+    server.repo.rmdir()
+    git("clone", "-q", str(source), str(server.repo), folder=server.folder)
+    server.answers = [["^docker image inspect", "b" * 40]]
+    result = night(server, "guncelle")
+    assert result.returncode == 0, result.stderr
+    assert f"surum={good}" in server.calls[server.index("^docker build")]
+    for pinned in ("v9999", "origin/yan"):
+        result = night(server, "guncelle", SURUM=pinned)
+        assert result.returncode == 1 and "ana dalda değil" in result.stderr
+    assert len([line for line in server.calls if line.startswith("docker build")]) == 1
+
+
+def test_base_image_is_refreshed_every_week_without_a_new_release(server):
+    server.answers = answers(installed=COMMIT, created="2026-01-01T00:00:00.123456789Z")
+    assert night(server, "guncelle").returncode == 0  # taban değişmemişse imaj aynıdır, denenmez ve etiketlenmez
+    server.index("^docker build .*--pull")
+    assert not [line for line in server.calls if line.startswith(("docker run", "docker tag"))]
 
 
 @pytest.fixture

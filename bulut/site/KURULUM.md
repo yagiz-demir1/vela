@@ -48,7 +48,8 @@ komut satırına yazılmaz.
 - **Belirli bir sürümde kalmak ya da eskiye dönmek:** `/etc/adiutorius.env` dosyasına `SURUM=v2026.12.24-…` yaz, sonra
   `sudo systemctl start gece-bakimi`. Satır silinince yeniden son sürüme geçer.
 - **Sunucu dosyaları** (`kutu_ac.py`, `gece.py`, compose dosyaları) kök yetkisiyle çalıştığı için kendiliğinden güncellenmez; değişmişse
-  `journalctl -u gece-bakimi` söyler, `kur.sh` yeniden çalıştırılır.
+  `journalctl -u gece-bakimi` söyler; önce farka bakılır, sonra `kur.sh` yeniden çalıştırılır.
+- **Kurulan sürüm** hep ana daldadır; `SURUM=` ile yazılan da. Taban imajı, yeni sürüm çıkmasa da haftada bir yenilenir.
 
 ### Kişinin diski (G-1350)
 
@@ -64,6 +65,7 @@ giderse yedek de gider; sağlayıcının kendi yedeği de açılmalı. Geri yük
 
 ```bash
 sudo docker stop kutu-$KISI
+cd /srv/adiutorius/kisiler/$KISI && sudo find . -mindepth 1 -maxdepth 1 ! -name depo ! -name fiyatlar -exec rm -rf {} +   # geri alınamaz
 sudo tar --extract --gzip --numeric-owner --same-permissions --file /srv/adiutorius/yedekler/$GUN/$KISI.tar.gz --directory /srv/adiutorius/kisiler/$KISI
 sudo docker start kutu-$KISI
 ```

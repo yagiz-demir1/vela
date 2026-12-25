@@ -96,7 +96,7 @@ def make_disk(image: Path, owner: int, size_gb: int) -> None:
             os.fchmod(file.fileno(), 0o600)
             os.posix_fallocate(file.fileno(), 0, size_gb * 10**9)
         run("mkfs.ext4", "-q", "-F", "-m", "0", "-E", "nodiscard", str(draft))  # discard, ayrılan yeri geri verirdi
-        run("mount", "-o", "loop,nodev,nosuid", str(draft), str(mount))
+        run("mount", "-o", "loop,nodev,nosuid,noexec", str(draft), str(mount))
         try:
             (mount / "lost+found").rmdir()
             fill(mount, owner)
@@ -124,7 +124,7 @@ def attach_disk(root: Path, person: str, owner: int, size_gb: int) -> None:
     # Disk bağlı değilken Docker bu klasöre bir şey açamaz: kutu boş kayıtlarla başlamak yerine hiç başlamaz.
     run("chattr", "+i", str(folder))
     run("e2fsck", "-p", str(image), ok=(0, 1))  # 1: küçük bir bozukluk düzeltildi
-    run("mount", "-o", "loop,nodev,nosuid", str(image), str(folder))
+    run("mount", "-o", "loop,nodev,nosuid,noexec", str(image), str(folder))
 
 
 def attach_all(root: Path, owner: int, size_gb: int) -> bool:
