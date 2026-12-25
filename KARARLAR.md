@@ -346,3 +346,11 @@ Yağız grafik ekranından kaldırılmasını istedi; aynı işi yapan başka ek
 - **Kod 0, NASDAQ hissesinde S&P 500'dür:** NASDAQ-100 testte reddedildiği için listedeki NASDAQ hisseleri testten sessizce düşerdi.
 - **Boş yerine hata:** okunamayan VIX, 5 günden eski paket ve okuyucusu olmayan hazır formül/kural stratejisi açık hata verir. Koşul alarmı da artık başka sembolleri okur (`goreli_guc` dahil; eskiden hiç çalmazdı).
 - **Denetim (gerçek paket):** 200 günlük ortalamanın üstündeki S&P 500 hisseleri 09.03.2009'da %1, 23.03.2020'de %3, 15.04.2021'de %96, 30.09.2022'de %12.
+
+## 2026-12-25 · Haftalık ve aylık mumda başka seriler günlük kapanıştan (G-1530), karışık listede ısınma (G-1531)
+
+- **Kural:** VIX, tahvil ve başka piyasanın endeksi haftalık/aylık mumda da bir gün gecikmelidir. Eskiden seri de haftalığa (aylığa) çevrilip bir mum kaydırılıyordu: gecikme bir hafta ya da bir aydı. Geleceğe bakılmaz: mum, tarihinden önceki günün kapanışını görür.
+- **Strateji kodu:** `g.haftalik.vix()` pazartesi, biten haftanın cuma kapanışını verir (eskiden bir hafta öncekini). `g.aylik` ayın son gününden bir önceki kapanışı görür.
+- **Takip kaydı:** biten dönemin son günü gelmediyse beklenir; yazılan pozisyon sonradan değişmesin.
+- **Değişen eski sonuçlar:** (1) üst zaman diliminde `vix`, `getiri_egrisi` ya da başka piyasanın endeksini okuyan kodlar (`goreli_guc`, `endeks_fark`, `endeks_beta`, `endeks_korelasyon`); (2) DAX, NASDAQ-100, S&P 500, FTSE 100 ya da Nikkei'yi, 2000'de başlayan sembolle birlikte ya da başka para biriminde ölçen toplu test, çapraz test ve karma. İkincide fark ilk ayların pozisyonundan gelir. Kayıtlı sonuçlar kendiliğinden değişmez.
+- **Değişmeyenler:** günlük mumlar, tek test, faktör testi, hepsi eski endekslerden oluşan karma (DAX + NASDAQ), Strateji fikirleri ve Parametre arama. Son ikisi aynı kısaltmayı hâlâ yapıyor; değişirse eski denemelerle karşılaştırma bozulur, ayrı karar ister.

@@ -5,6 +5,19 @@ import { decimal } from './format.js';
 import { locale } from './i18n.js';
 import { chartTheme, cssVar, fitCurve, themedChart } from './theme.js';
 
+/** Strateji karması ve faktör testinin boş eğri grafiği (G-1533): sayılar öteki eğrilerdeki gibi seçili dilde. */
+export function panelCurveChart(container) {
+  const theme = () => {
+    const base = chartTheme({ background: '--panel' });
+    return { ...base, layout: { ...base.layout, attributionLogo: false } };
+  };
+  return themedChart(createChart(container, {
+    ...theme(),
+    autoSize: true,
+    localization: { locale: locale(), priceFormatter: (value) => decimal(value) },
+  }), theme);
+}
+
 /** `curves`: `{equity, benchmark_equity}`. Dönen grafik kaldırılırken `remove()` çağrılır. */
 export function equityChart(container, curves) {
   let strategy = null;
