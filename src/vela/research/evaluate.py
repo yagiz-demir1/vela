@@ -89,8 +89,25 @@ def portfolio_weights(closes: pd.DataFrame, positions: dict[str, pd.Series]) -> 
 NO_INTEREST_NOTE = "Portföy özeti nakit faizi olmadan hesaplandı"
 
 
+# Bir günün uzunluğu, gün dizisinin zaman biriminde.
+_DAY_LENGTHS = {"s": 86_400, "ms": 86_400_000, "us": 86_400_000_000, "ns": 86_400_000_000_000}
+
+
 def weekly_points(equity: pd.Series) -> list[dict]:
     """Haftanın son değeri → [{time (UNIX saniyesi), value}] (grafik için)."""
+    index = equity.index
+    if (type(index) is pd.DatetimeIndex and index.tz is None and equity.dtype == np.float64
+            and index.is_monotonic_increasing):  # günü eksik (NaT) dizin sıralı sayılmaz
+        # G-1291: sıralı, saat dilimsiz eğride hafta tam sayıyla bulunur (tablo gruplamasıyla aynı sonuç, ~60 kat hızlı).
+        values = equity.to_numpy()
+        filled = ~np.isnan(values)  # haftanın son dolu değeri alınır; hiç değeri olmayan hafta yazılmaz
+        if not filled.any():
+            return []
+        days = index.asi8[filled] // _DAY_LENGTHS[index.unit]
+        sundays = days + 6 - (days + 3) % 7  # hafta pazar günü biter; 1970-01-01 perşembedir
+        last = np.flatnonzero(np.append(sundays[1:] != sundays[:-1], True))
+        return [{"time": time, "value": value}
+                for time, value in zip((sundays[last] * 86_400).tolist(), values[filled][last].tolist())]
     weekly = equity.resample("W").last().dropna()
     times = pd.DatetimeIndex(weekly.index)
     times = times.tz_localize("UTC") if times.tz is None else times.tz_convert("UTC")
@@ -224,7 +241,17 @@ def order_details(details: dict, closes: pd.DataFrame, daily: dict[str, pd.Serie
 
 def _period_return(equity: pd.Series, dates: pd.DatetimeIndex) -> float:
     """Test penceresinin getirisi: pencereden önceki son değerden pencerenin son değerine."""
-    position = equity.index.get_indexer([dates[0]])[0]
+    index = equity.index
+    if equity.dtype == np.float64 and index.is_unique:  # boş eğride gün bulunamaz: tablo yoluna düşer
+        try:  # G-1291: günlerin yeri doğrudan sorulur (tablo yolu her pencerede tek günlük bir dizin kurup arar)
+            position, last = index.get_loc(dates[0]), index.get_loc(dates[-1])
+        except KeyError:
+            pass  # günlerden biri eğride yok: tablo yolu
+        else:
+            values = equity.to_numpy()
+            start = values[position - 1] if position > 0 else values[0]
+            return 0.0 if start == 0 else float(values[last] / start - 1)
+    position = index.get_indexer([dates[0]])[0]
     start = equity.iloc[position - 1] if position > 0 else equity.iloc[0]
     if start == 0:  # sermaye daha önce bitti (açığa satış): kazanç da kayıp da yok
         return 0.0

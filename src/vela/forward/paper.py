@@ -37,7 +37,7 @@ import pandas as pd
 
 from vela.data.loader import unfinished_days
 from vela.data.market_close import BUFFER, FALLBACK_CLOSE, MARKET_CLOSE, close_time  # noqa: F401 (saatleri causal/sharp.py de buradan okur)
-from vela.data.symbols import display_name, get_symbol
+from vela.data.symbols import display_name
 from vela.engine.orders import Orders, fills_by_day, orders_on, run_orders
 from vela.engine.market_rules import restrict_shorts, trade_cost_bps
 from vela.engine.shorting import carried_weights, price_factors

@@ -11,6 +11,9 @@ Reel getiri hesaplanmaz ve neden not düşülür:
   olduğundan iyi gösterir; bu yüzden eksik veride hiç hesaplanmaz.
 """
 
+from functools import lru_cache
+from pathlib import Path
+
 import pandas as pd
 
 from vela.data import macro
@@ -30,6 +33,26 @@ def inflation_between(start, end, currency: str) -> tuple[dict | None, str | Non
     name = SERIES_BY_CURRENCY.get(currency)
     if name is None:
         return None, f"Reel getiri hesaplanmadı: {currency} için enflasyon serisi tanımlı değil."
+    folder = macro.default_macro_dir()
+    info, note = _series_inflation(start, end, name, folder, _file_version(folder / f"{name}.csv"),
+                                   _file_version(folder / "seriler.csv"))
+    return (None if info is None else dict(info)), note  # çağıran sonucu değiştirirse bellektekine dokunmasın
+
+
+def _file_version(path: Path) -> tuple[int, int, int] | None:
+    """Dosyanın sürümü: içerik değişince değişir; dosya yoksa None."""
+    try:
+        stat = path.stat()
+    except OSError:
+        return None
+    return stat.st_mtime_ns, stat.st_size, stat.st_ino
+
+
+@lru_cache(maxsize=256)
+def _series_inflation(start: pd.Timestamp, end: pd.Timestamp, name: str, folder, series_version, catalog_version):
+    """`inflation_between`'in hesabı. Aynı günler için, seri ve katalog dosyası değişmedikçe bellekten gelir (G-1291):
+    atölye araması her adayda aynı dönemi sorar; eskisi her seferinde kataloğu ve bütün seri dosyalarını okuyordu.
+    Son üç değer sadece bellek anahtarıdır; hata (ör. bozuk katalog) bellekte tutulmaz."""
     try:
         frame = macro.load_series(name)
     except KeyError:

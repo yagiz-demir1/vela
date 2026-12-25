@@ -4,6 +4,7 @@ Walk-forward: parametre geçmişin bir diliminde (eğitim) seçilir, hemen sonra
 kayarak tekrarlanır. Test dilimleri art arda eklenince "hiç görülmemiş veride" alınmış sonuç çıkar.
 """
 
+import numpy as np
 import pandas as pd
 
 
@@ -25,6 +26,7 @@ def walk_forward_splits(
         return []
 
     splits = []
+    years = np.asarray(index.year)  # bir kez çıkarılır (G-1291: eskisi pencere başına dört kez çıkarıyordu)
     min_year = index.min().year
     max_year = index.max().year
 
@@ -37,8 +39,8 @@ def walk_forward_splits(
             break
 
         # Yılları kapsayacak şekilde indeksleri filtrele
-        train_idx = index[(index.year >= start_year) & (index.year <= train_end_year)]
-        test_idx = index[(index.year > train_end_year) & (index.year <= test_end_year)]
+        train_idx = index[(years >= start_year) & (years <= train_end_year)]
+        test_idx = index[(years > train_end_year) & (years <= test_end_year)]
 
         if not train_idx.empty and not test_idx.empty:
             splits.append((train_idx, test_idx))

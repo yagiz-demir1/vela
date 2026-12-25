@@ -17,6 +17,7 @@ KORUMA=(
   tests/test_tekrar_kod.py
   tests/test_olu_css.py
   tests/test_ceviri.py
+  tests/test_ceviri_kaynak.py
   tests/test_test_isolation.py
   tests/test_is_akislari.py
   tests/test_web_frontend.py

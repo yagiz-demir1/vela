@@ -23,7 +23,7 @@ Yeni bir getiri hesabı yoktur (G-970'teki yol): sadece emrin çalıştığı g�
 adımlarda çalışır. Hiçbir emir çalışmazsa adımlar günlük kapanışlardır; sonuç eskisiyle aynıdır.
 """
 
-from dataclasses import dataclass, field, fields, replace
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 import pandas as pd
