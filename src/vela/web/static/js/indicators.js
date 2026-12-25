@@ -106,6 +106,7 @@ const PARAM_LABELS = {
   first: 'İlk düzeltme', second: 'İkinci düzeltme',
   jaw: 'Çene uzunluğu', teeth: 'Diş uzunluğu', lips: 'Dudak uzunluğu', // G-1440
   n1: '1. ortalama', n2: '2. ortalama', n3: '3. ortalama', n4: '4. ortalama', n5: '5. ortalama',
+  gamma: 'Gamma (0–0,95)', // G-1581
 };
 const INDEX_LABEL = 'Endeks (0 kendi piyasası, 1 BIST 100, 2 S&P 500, 3 NASDAQ-100, 4 DAX, 5 FTSE 100, 6 Nikkei 225)';
 // Aynı anahtar göstergeye göre farklı anlam taşıyabilir (Stokastik'te k bir uzunluktur).
@@ -128,6 +129,13 @@ const PARAM_LABELS_BY_INDICATOR = {
   endeks_beta: { endeks: INDEX_LABEL },
   endeks_korelasyon: { endeks: INDEX_LABEL },
   vwap_gun: { baslangic: 'Başlangıç günü (YYYYAAGG)' },
+  // G-1580…1582
+  momentum_12_1: { long: 'Başlangıç (mum önce)', short: 'Atlanan son mum' },
+  chande_kroll: { window: 'ATR uzunluğu', smooth: 'Stop uzunluğu' },
+  qqe: { window: 'RSI uzunluğu', smooth: 'Düzeltme' },
+  wvf: { smooth: 'Bant uzunluğu', mult: 'Bant çarpanı' },
+  oynaklik_yuzdelik: { rank: 'Sıra penceresi' },
+  mevsimsellik: { window: 'En çok yıl (en az 5)' },
 };
 
 /** Parametre anahtarının Türkçe adı; bilinmeyen anahtar aynen döner. */
@@ -249,6 +257,27 @@ const OUTPUT_LABELS_BY_INDICATOR = {
   endeks_beta: { endeks_beta: 'Beta' },
   endeks_korelasyon: { endeks_korelasyon: 'Korelasyon' },
   getiri_egrisi: { getiri_egrisi: '10 yıl − 3 ay' },
+  // G-1580…1582: altıncı paket
+  onceki_donem: { yuksek: 'En yüksek', dusuk: 'En düşük', kapanis: 'Kapanış' },
+  deger_boslugu: { boga_ust: 'Boğa üst', boga_alt: 'Boğa alt', ayi_ust: 'Ayı üst', ayi_alt: 'Ayı alt' },
+  piyasa_yapisi: { yapi: 'Yapı (1/−1)', kirilim: 'Kırılım (±1 devam, ±2 dönüş)' },
+  td_sayim: { yukselis: 'Yükseliş sayımı', dusus: 'Düşüş sayımı' },
+  ayi_mum: { toplam: 'Toplam', yutan_ayi: 'Yutan ayı', kayan_yildiz: 'Kayan yıldız', aksam_yildizi: 'Akşam yıldızı',
+    harami_ayi: 'Ayı harami', uc_karga: 'Üç kara karga' },
+  heikin_ashi: { kapanis: 'Kapanış', acilis: 'Açılış' },
+  clenow: { clenow: 'Clenow' },
+  r_kare: { r_kare: 'R²' },
+  momentum_12_1: { momentum_12_1: '12-1 %' },
+  trend_sablonu: { trend_sablonu: 'Koşul sayısı' },
+  super_smoother: { super_smoother: 'Super Smoother' },
+  chande_kroll: { long: 'Uzun stop', short: 'Kısa stop' },
+  qqe: { stop: 'Stop' },
+  laguerre_rsi: { laguerre_rsi: 'Laguerre RSI' },
+  wvf: { bant: 'Bant' },
+  oynaklik_yuzdelik: { oynaklik_yuzdelik: 'Yüzdelik' },
+  sharpe_kayan: { sharpe_kayan: 'Sharpe' },
+  mevsimsellik: { mevsimsellik: 'Ay ortalaması %' },
+  hacim_orani: { hacim_orani: 'Hacim oranı' },
 };
 
 /** Çıktının pencerede görünen adı: bilinenler Türkçe, diğerleri büyük harfle (ör. `sma` → "SMA"). */
@@ -257,7 +286,7 @@ export function outputLabel(output, indicatorName = '') {
 }
 
 /** 11.12 (G-200): dönem içinde sabit kalan göstergeler basamaklı çizilir. */
-export const STEP_INDICATORS = new Set(['pivot', 'fraktal']);
+export const STEP_INDICATORS = new Set(['pivot', 'fraktal', 'onceki_donem']);
 
 /** Endeksin bütün üyelerinden hesaplananlar (G-1500): veri paketi ister, hata nedeniyle birlikte gösterilir. */
 export const BREADTH_INDICATORS = new Set(['genislik', 'yukselen_dusen', 'mcclellan', 'yeni_zirve_dip']);

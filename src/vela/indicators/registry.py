@@ -66,6 +66,8 @@ CLOSE_ONLY = frozenset((
     "rsi", "stoch_rsi", "macd", "roc", "momentum", "zscore", "ppo", "trix", "coppock", "crsi", "oscp", "pmo",
     "bollinger", "bollinger_b", "bollinger_width", "stddev", "linreg", "hv", "ulcer", "oto_trend",
     "oto_trend_kirilimi", "smma", "zarf", "ema_serit", "stc", "tsi", "kst", "cmo", "verimlilik", "dusus",
+    "td_sayim", "clenow", "r_kare", "momentum_12_1", "super_smoother", "qqe", "laguerre_rsi", "dpo", "oynaklik_yuzdelik",
+    "sharpe_kayan",
 ))
 
 
@@ -125,6 +127,7 @@ def load_plugins(package: str = "vela.indicators.plugins") -> list[str]:
 # Yerleşik göstergeleri otomatik kaydet (builtin bu modülden sadece yukarıda tanımlı adları alır).
 import vela.indicators.builtin  # noqa: E402,F401
 import vela.indicators.klasikler  # noqa: E402,F401  (G-1440: dördüncü gösterge paketi)
+import vela.indicators.yapi  # noqa: E402,F401  (G-1580…1582: altıncı gösterge paketi)
 import vela.indicators.piyasa  # noqa: E402,F401  (G-1500…1502: genişlik, seçilen günden VWAP, beta, VIX)
 import vela.indicators.external_series  # noqa: E402,F401  (11.12: faiz/enflasyon/reel faiz)
 import vela.indicators.fundamental_ratios  # noqa: E402,F401  (G-285: fk, pddd … finansal oranlar)

@@ -203,10 +203,11 @@ def test_menu_starts_with_custom_button_and_search_filters(app):
     assert app.page.locator("#gosterge-menusu .menu-grup-basligi").count() >= 4  # gruplar
 
     app.page.fill("#gosterge-ara", "süper")  # Türkçe harf, büyük-küçük fark etmez
-    assert menu_names(app) == ["supertrend"]
+    assert menu_names(app) == ["supertrend", "super_smoother"]  # Enter ilkini ekler; ikincisi G-1581
     app.page.fill("#gosterge-ara", "hacim")  # grup adı da aranır
     assert set(menu_names(app)) == {"obv", "mfi", "cmf", "vwma", "vwap", "vwap_gun", "vwap_zirve_dip", "ad", "chaikin_osc", "force",
                                     "goreli_hacim", "eom", "pvt", "klinger",  # G-1440
+                                    "pvo", "hacim_orani", "nvi", "pvi",  # G-1582
                                     "ekosistem", "puan_sistemi"}  # G-200, G-230; G-601/G-603: puanların hacim parçası
     app.page.fill("#gosterge-ara", "ortalama")
     filtered = menu_names(app)
@@ -295,7 +296,7 @@ def test_second_indicator_pack_is_in_the_menu_and_draws(app):
     for name in SECOND_PACK:
         assert name in names
     app.page.fill("#gosterge-ara", "destek")
-    assert menu_names(app) == ["pivot", "fraktal"]  # fraktal: G-1440
+    assert menu_names(app) == ["pivot", "fraktal", "onceki_donem"]  # fraktal: G-1440, onceki_donem: G-1580
     app.page.fill("#gosterge-ara", "")
     app.page.click('button[data-gosterge="pivot"]')
     app.page.wait_for_function("() => document.getElementById('gosterge-listesi').innerText.includes('Pivot')")
@@ -526,3 +527,21 @@ def test_vwap_from_a_day_opens_its_calendar_and_breadth_explains_a_missing_pack(
     pick(app, "genislik")
     app.page.wait_for_function("() => document.getElementById('durum').textContent.includes('paket bu bilgisayarda yok')")
     assert [text for text in app.problems if "400" not in text and "Gösterge hatası (genislik)" not in text] == []
+
+
+def test_sixth_indicator_pack_is_in_the_menu_and_draws(app):
+    """G-1580…G-1582: 25 gösterge menüde; fiyat üstünde ve alt panelde çizilir, değerleri yazar."""
+    app.open()
+    app.page.click("#gostergeler")
+    app.page.wait_for_selector("#gosterge-menusu", state="visible")
+    assert {"ibs", "onceki_donem", "deger_boslugu", "piyasa_yapisi", "td_sayim", "ayi_mum", "heikin_ashi", "clenow",
+            "r_kare", "momentum_12_1", "trend_sablonu", "super_smoother", "chande_kroll", "qqe", "laguerre_rsi", "dpo",
+            "bop", "wvf", "oynaklik_yuzdelik", "sharpe_kayan", "mevsimsellik", "pvo", "nvi", "pvi",
+            "hacim_orani"} <= set(menu_names(app))
+    app.page.keyboard.press("Escape")
+    for name in ("chande_kroll", "super_smoother", "qqe", "pvo", "piyasa_yapisi", "wvf"):
+        pick(app, name)
+    app.page.wait_for_function(
+        "() => [...document.querySelectorAll('#gosterge-listesi .degerler')].length === 6"
+        " && [...document.querySelectorAll('#gosterge-listesi .degerler')].every((el) => /\\d/.test(el.innerText))")
+    assert app.problems == []

@@ -80,19 +80,23 @@ def atr_stop(high: pd.Series, low: pd.Series, close: pd.Series, window: int = 10
     return pd.Series(out, index=close.index, dtype=float)
 
 
-def fractal(high: pd.Series, low: pd.Series, pivot: int = 2) -> pd.DataFrame:
-    """Williams fraktalı: iki yanındaki `pivot` mumdan yüksek tepe (alçak dip). `pivot` mum sonra, onaylandığı mumdan
-    itibaren son tepenin ve son dibin seviyesi olarak yazılır."""
+def fractal_points(high: pd.Series, low: pd.Series, pivot: int = 2) -> pd.DataFrame:
+    """İki yanındaki `pivot` mumdan yüksek tepe (alçak dip); fiyatı, onaylandığı mumda (`pivot` mum sonra) yazar."""
     _check(pivot)
 
-    def last_level(series, extreme):
+    def confirmed(series, extreme):
         center = series.shift(pivot)
         before = getattr(series.shift(pivot + 1).rolling(pivot), extreme)()
         after = getattr(series.rolling(pivot), extreme)()
         found = (center > before) & (center > after) if extreme == "max" else (center < before) & (center < after)
-        return center.where(found).ffill()
+        return center.where(found)
 
-    return pd.DataFrame({"ust": last_level(high, "max"), "alt": last_level(low, "min")}, index=high.index)
+    return pd.DataFrame({"ust": confirmed(high, "max"), "alt": confirmed(low, "min")}, index=high.index)
+
+
+def fractal(high: pd.Series, low: pd.Series, pivot: int = 2) -> pd.DataFrame:
+    """Williams fraktalı: onaylandığı mumdan itibaren son tepenin ve son dibin seviyesi."""
+    return fractal_points(high, low, pivot).ffill()
 
 
 # --- Momentum ----------------------------------------------------------------------------------------------
