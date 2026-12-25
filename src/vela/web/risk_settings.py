@@ -4,13 +4,14 @@ Hesap `vela.engine.risk` içinde; burada istek modeli, pozisyonlara uygulama ve 
 Varsayılan (hepsi boş) eski davranıştır: stratejinin pozisyonları aynen kullanılır.
 """
 
-from typing import Callable
+from typing import Callable, Literal
 
 import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 import numpy as np
 
+from vela.engine.orders import Orders, prepared_orders
 from vela.engine.risk import (RiskRules, apply_trade_rules, apply_vol_target, combine_sizes, halt_on_drawdown,
                              stop_distance, vol_scale)
 
@@ -25,11 +26,40 @@ class RiskSettings(BaseModel):
     max_drawdown_pct: float | None = Field(default=None, gt=0, le=99)  # bu düşüşte işlem durur
     vol_target_pct: float | None = Field(default=None, gt=0, le=200)  # oynaklık hedefi (yıllık %), G-333
     vol_window: int | None = Field(default=None, ge=2, le=250)  # oynaklık penceresi; boşsa 20 mum
+    # G-1412: gün içinde gerçekleşen emirler (`vela.engine.orders`); biri seçilince zarar kes de gün içinde çalışır.
+    stop_fill: Literal["close", "intraday"] | None = None  # zarar kes: boşsa günlük kapanışta (eski davranış)
+    take_pct: float | None = Field(default=None, ge=0.1, le=1000)  # kâr al: girişten yüzde
+    trail_pct: float | None = Field(default=None, ge=0.1, le=99)  # takip eden stop: en iyi fiyattan yüzde
+    limit_pct: float | None = Field(default=None, ge=0.1, le=50)  # limitli giriş: sinyal kapanışından yüzde
+    limit_days: int | None = Field(default=None, ge=1, le=60)  # limitli emir kaç işlem günü bekler; boşsa 5
 
     @model_validator(mode="after")
     def _check(self):
         self.rules()  # tutarsız seçim (ör. zarar kessiz risk) 422 olarak döner
+        if self.stop_fill == "intraday" and self.stop_pct is None and self.stop_atr is None:
+            raise ValueError("Gün içi zarar kes için mesafe (yüzde ya da ATR katı) gerekir.")
+        if self.limit_days is not None and self.limit_pct is None:
+            raise ValueError("Limitli emrin süresi için limit yüzdesi gerekir.")
         return self
+
+    @property
+    def intraday(self) -> bool:
+        """Gün içinde gerçekleşen emir seçili mi?"""
+        return self.stop_fill == "intraday" or any(v is not None for v in (self.take_pct, self.trail_pct, self.limit_pct))
+
+    @property
+    def has_exits(self) -> bool:
+        """Zarar kes, kâr al, takip eden stop ya da limit seçili mi (koddaki `emir(...)` ile çakışır)?"""
+        return self.intraday or self.stop_pct is not None or self.stop_atr is not None
+
+    def orders(self, frame: pd.DataFrame, at_open: bool = False) -> Orders:
+        """Seçilen emirler; `frame`: sembolün kesilmemiş yerel mumları (ATR ısınsın). `at_open`: karar o günün açılışında
+        verilir; ATR o günü henüz bilmez, dünkü değer kullanılır."""
+        stop = stop_distance(frame, self.rules())
+        if at_open and self.stop_atr is not None:
+            stop = stop.shift(1)
+        return prepared_orders(Orders(None if stop is None else (100 * stop).clip(upper=99.0), self.take_pct, self.trail_pct,
+                                      self.limit_pct, self.limit_days or 5), frame.index, check_units=False)
 
     def rules(self) -> RiskRules:
         return RiskRules(risk_pct=self.risk_pct, stop_pct=self.stop_pct, stop_atr=self.stop_atr,
@@ -38,7 +68,7 @@ class RiskSettings(BaseModel):
 
     @property
     def active(self) -> bool:
-        return self.rules().active
+        return self.rules().active or self.intraday
 
 
 def sized_positions(frame: pd.DataFrame, positions: pd.Series, settings: RiskSettings) -> tuple[pd.Series, dict]:
@@ -100,7 +130,7 @@ def risk_summary(settings: RiskSettings, info: dict | None, halted: pd.Timestamp
 def risk_notes(settings: RiskSettings, info: dict | None, halted: pd.Timestamp | None) -> list[str]:
     """Sonucun altında görünen kısa açıklamalar."""
     notes = []
-    if settings.stop_pct is not None or settings.stop_atr is not None:
+    if not settings.intraday and (settings.stop_pct is not None or settings.stop_atr is not None):
         notes.append("Zarar kes günlük kapanışla kontrol edilir; boşluklu düşüşte kayıp seçilen mesafeden büyük olabilir.")
     if settings.vol_target_pct is not None:
         notes.append(f"Oynaklık hedefi %{settings.vol_target_pct:g}: boyut = hedef / son {settings.vol_window or 20} "

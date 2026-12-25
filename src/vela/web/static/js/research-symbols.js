@@ -29,7 +29,7 @@ const EARLY_NOTES = {
   '^FTSE': "Veri 1985'ten başlar.",
   '^N225': "Veri 1985'ten başlar; 1988 başlarına kadar sadece kapanış fiyatı var.",
 };
-const PERFORMANCE_INDEXES = new Set(['^GDAXI', '^MDAXI']); // temettü dahil hesaplanan endeksler
+const PERFORMANCE_INDEXES = new Set(['^GDAXI', '^MDAXI', '^SDAXI', '^TECDAX', '^BVSP']); // temettü dahil hesaplanan endeksler
 const ASSET_NOTES = {
   endeksler: 'Sepet sabittir (sonradan yükseleni seçme yanılgısı yok); her endeks eşit ağırlıklı, al-tut aynı '
     + 'sepeti alıp tutmaktır. Fiyat endeksleridir: temettüler dahil değil; her endeks kendi para biriminde.',
@@ -43,7 +43,7 @@ const MAX_PICKED = 50; // sunucudaki sınırla aynı
 
 // G-827: kendi seçimindeki gruplar (sırasıyla) ve sembolün grubu.
 const SYMBOL_GROUPS = [['hisse', 'Hisseler'], ['vadeli', 'Vadeliler'], ['endeks', 'Endeksler'], ['emtia', 'Emtialar'],
-  ['doviz', 'Döviz'], ['diger', 'Diğer']];
+  ['doviz', 'Döviz'], ['kripto', 'Kripto'], ['diger', 'Diğer']];
 function symbolGroup(item) {
   if (item.symbol.endsWith('=F')) return 'vadeli';
   return SYMBOL_GROUPS.some(([key]) => key === item.asset_class) ? item.asset_class : 'diger';

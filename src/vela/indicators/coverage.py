@@ -5,7 +5,7 @@ S&P 500 verisi 2000'de başladığı için ilk 5 yıl hiç işlem yapmamıştı.
 strateji süreci bunu sonuçla döndürür (`late_series`), ölçen sayfa `late_notes` ile uyarır.
 """
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from contextvars import ContextVar
 
 import numpy as np
@@ -19,6 +19,12 @@ FLAT_TEXT = ("mumları {first:%d.%m.%Y} ile {last:%d.%m.%Y} arasında düz: kayn
              "açılışındaki işlem o günün kapanışından dolar. Güvenilir sonuç için başlangıç gününü {safe:%d.%m.%Y} ya da "
              "sonrası seçip yeniden test et.")
 PREFIX = "Eksik veri:"  # sayfalar bu notu uyarı kutusunda gösterir
+ROLL_PREFIX = "Vadeli seri:"  # bu not da uyarı kutusunda görünür (G-1520)
+# G-1520: Yahoo'nun sürekli vadelisi en yakın sözleşmeleri düzeltmeden uç uca ekler. Sembol → aynı malın gerçek fonu,
+# ortak dönemin ilk yılı, serinin 2024 sonuna kadar yılda kaç puan fazla (eksi: az) getiri gösterdiği. 24.12.2026'da
+# Yahoo'dan ölçüldü (fonun gideri ve nakit faizi içinde). Altın, gümüş, platin ve bakırda fark en çok 1 puan: uyarı yok.
+ROLL_GAPS = {"CL=F": ("USO", 2006, 10), "BZ=F": ("BNO", 2010, -1), "NG=F": ("UNG", 2007, 25),
+             "ZC=F": ("CORN", 2010, 4), "ZW=F": ("WEAT", 2011, 10)}
 _LATE: ContextVar[dict[str, str | None] | None] = ContextVar("vela_late_series", default=None)
 
 
@@ -81,3 +87,33 @@ def flat_notes(frames: Mapping[str, pd.DataFrame], start: pd.Timestamp | str) ->
     return [f"{PREFIX} {', '.join(symbols)} " + FLAT_TEXT.format(first=span[0], last=span[1], safe=span[1] + WARM_UP
                                                                 + pd.Timedelta(days=1))
             for span, symbols in sorted(spans.items())]
+
+
+def _roll_gap(symbol: str) -> tuple[str, int, str]:
+    fund, year, points = ROLL_GAPS[symbol]
+    return fund, year, f"yılda yaklaşık {abs(points)} puan {'fazla' if points > 0 else 'az'}"
+
+
+def roll_notes(symbols: Iterable[str]) -> list[str]:
+    """Sözleşme geçişi getiriyi saptıran vadeliler için tek uyarı; birden çok sembol aynı notta toplanır (G-1520)."""
+    asked = set(symbols)
+    found = [symbol for symbol in ROLL_GAPS if symbol in asked]  # hep aynı sırada
+    if not found:
+        return []
+    if len(found) == 1:
+        fund, year, gap = _roll_gap(found[0])
+        measured = f"{year}–2024 arasında gerçek fondan ({fund}) {gap} getiri gösterdi."
+    else:
+        gaps = ", ".join(f"{symbol} {ROLL_GAPS[symbol][2]:+d}".replace("-", "−") for symbol in found)
+        measured = f"2024 sonuna kadar gerçek fonlara göre yıllık fark (puan): {gaps}."
+    return [f"{ROLL_PREFIX} {', '.join(found)} Yahoo'da en yakın sözleşmelerin birleşimidir; sözleşme geçişindeki fiyat farkı "
+            f"getiri gibi görünür. {measured} Stratejinin ve al-tut'un getirisi gerçekte alınandan sapar."]
+
+
+def roll_short_note(symbol: str) -> str | None:
+    """Grafiğin üstündeki kısa uyarı; sapma ölçülmemiş ya da küçükse None."""
+    if symbol not in ROLL_GAPS:
+        return None
+    fund, year, gap = _roll_gap(symbol)
+    return (f"{ROLL_PREFIX} sözleşme geçişleri düzeltilmemiş, uzun dönem getirisi yanıltıcı "
+            f"({year}–2024: gerçek fondan ({fund}) {gap}).")

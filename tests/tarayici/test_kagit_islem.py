@@ -145,3 +145,19 @@ def test_open_tracking_says_when_the_saved_strategy_changed_or_was_deleted(app):
     app._wait("() => document.querySelector('#acik-takipler .takip-uyarisi')?.innerText.includes('silinmiş')", None,
               5_000, "Silinen strateji uyarısı görünmedi")
     assert app.problems == []
+
+
+ORDER_CODE = CODE.replace("Ortalama üstü", "Stoplu").replace("f.close < ort", "f.close < ort, emir(stop=1, kar_al=2)")
+
+
+def test_tracking_detail_shows_intraday_orders(app):
+    """G-1451: emirli takipte dolan emir ve nedeni işlem tablosunda; kayıt aynı günlerin geçmiş testiyle aynı."""
+    _track_and_record(app, "# Keşif listesi: Emtia | GC=F, SI=F\n" + ORDER_CODE, "Stoplu")
+    app.page.locator("#acik-takipler [data-ayrinti]").click()
+    app.page.wait_for_selector("#takip-ayrinti table", timeout=30_000)
+    text = app.page.text_content("#takip-ayrinti")
+    assert "İşlem nedeni" in text and "Kapanışta" in text and ("Zarar kes" in text or "Kâr al" in text)
+    assert "Emirler takibin ilk gününden başlar" in text
+    values = app.page.locator("#takip-ayrinti .kart .deger").all_inner_texts()
+    assert values[0] == values[1] != "–" and values[3] == "0 / 40"
+    assert app.problems == []

@@ -18,7 +18,7 @@
 // data-hacim-profilleri ({çizim kimliği: {mum, toplam}}).
 
 import {
-  timeToLogical, logicalToTime, hitTest, fibLevels, measure, channelLines, snapToBar, extendSegment,
+  timeToLogical, logicalToTime, logicalToX, hitTest, fibLevels, measure, channelLines, snapToBar, extendSegment,
   fibExtensionLevels, fibChannelLines, fibTimeZones, fibFanPrices, volumeProfile,
 } from './drawing-geometry.js';
 import { fetchDrawings, saveDrawings } from './api.js';
@@ -26,6 +26,7 @@ import { t, locale } from './i18n.js';
 
 const TOLERANCE = 6;
 const DRAG_THRESHOLD = 3;
+const MAGNET_REACH = 40; // px
 const CONFIRM_MS = 3000;
 const SETTINGS_KEY = 'vela.cizim.ayarlar';
 const FONT = '13px Inter, system-ui, sans-serif';
@@ -156,7 +157,7 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
   function toScreen(point) {
     const logical = timeToLogical(state.times, point.time);
     if (logical === null) return null;
-    const x = timeScale().logicalToCoordinate(logical);
+    const x = logicalToX(timeScale(), logical);
     const y = series.priceToCoordinate(point.price);
     return x === null || y === null ? null : { x, y };
   }
@@ -166,7 +167,11 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     let price = series.coordinateToPrice(y);
     if (logical === null || price === null || state.times.length === 0) return null;
     const index = Math.round(logical);
-    if (snap && state.magnet) price = snapToBar(price, state.bars[index]);
+    if (snap && state.magnet) { // sadece muma yakın basış çekilir (G-1494)
+      const snapped = snapToBar(price, state.bars[index]);
+      const snappedY = series.priceToCoordinate(snapped);
+      if (snappedY !== null && Math.abs(snappedY - y) <= MAGNET_REACH) price = snapped;
+    }
     return { time: logicalToTime(state.times, index), price }; // zaman mumun zamanına oturur
   }
 
@@ -211,7 +216,7 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
       const start = timeToLogical(state.times, drawing.points[0].time);
       const unit = timeToLogical(state.times, drawing.points[1].time);
       shape.zones = fibTimeZones(start, unit)
-        .map((zone) => ({ number: zone.number, x: timeScale().logicalToCoordinate(zone.logical) }))
+        .map((zone) => ({ number: zone.number, x: logicalToX(timeScale(), zone.logical) }))
         .filter((zone) => zone.x !== null);
       shape.verticals = shape.zones.map((zone) => zone.x);
     }
@@ -916,9 +921,9 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
   }
 
   function toolClick(position) {
-    const point = fromScreen(position.x, position.y);
-    if (!point) return;
     const tool = state.tool;
+    const point = fromScreen(position.x, position.y, tool !== 'metin'); // mıknatıs yazıyı çekmez
+    if (!point) return;
     if (tool === 'metin') {
       openTextEditor(position.x, position.y, '', (text) => finish('metin', [point], { text }));
       return;

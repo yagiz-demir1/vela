@@ -172,3 +172,18 @@ def test_details_and_sent_banner_have_no_turkish_text_in_english(app):
     app.page.wait_for_timeout(300)
     assert turkish_leftovers(app) == []
     assert app.problems == []
+
+
+def test_hourly_result_cannot_be_sent_to_the_daily_tests(app):
+    """G-1472: öteki testler günlük mumla çalışır; saatlik sonucun kodu orada başka bir strateji olurdu."""
+    app.open("#BTCUSDT/1d")
+    clear_history(app)
+    app.reveal("#strateji-mum")
+    app.page.select_option("#strateji-mum", "1h")
+    run_test(app, CODE)
+    app.page.unroute("**/api/history")
+    open_history(app)
+    open_detail(app, f'{TABLE} tr[data-kayit="{record_key(app)}"]')
+    for name in ("gonder-test", "gonder-parametre", "gonder-capraz"):
+        assert app.page.locator(f"{DETAIL} button[data-islem={name}]").is_disabled(), name
+    assert "günlük mumla" in app.page.inner_text(DETAIL)

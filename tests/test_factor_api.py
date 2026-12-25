@@ -4,6 +4,7 @@ Fiyatlar ve finansal tablolar sahte (ağa çıkılmaz). Dört banka: ROE'si yük
 "en yüksek ROE" portföyü, eşit ağırlıklı listeyi ve "en düşük ROE" portföyünü geçmeli.
 """
 
+import sqlite3
 from datetime import date
 
 import numpy as np
@@ -416,3 +417,19 @@ def test_chosen_start_does_not_shorten_the_history_behind_the_score(make):
     assert late["start"] <= "2021-01-08"  # bir yıllık momentum geçmişi aralığın öncesinden okunur
     by_day = {row["day"]: row["best"] for row in whole["history"]}
     assert all(by_day[row["day"]] == row["best"] for row in late["history"] if row["day"] in by_day)
+
+
+def test_finished_result_is_shown_even_if_the_trial_cannot_be_written(make, monkeypatch):
+    """G-1396: sonuç dosyası kilitliyken biten faktör testi kaybolmaz; sayılamadığı not düşülür."""
+    from vela.results import db as results
+
+    client, _ = make()
+    assert post(client).json()["trials"] == 1
+
+    def refuse(path):
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(results, "_get_connection", refuse)
+    response = post(client)
+    assert response.status_code == 200, response.text
+    assert response.json()["trials"] is None and results.UNCOUNTED_NOTE in response.json()["notes"]

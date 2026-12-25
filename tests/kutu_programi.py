@@ -34,9 +34,10 @@ def no_internet(*args, **kwargs):
 
 
 if __name__ == "__main__":
-    from vela.data import loader
+    from vela.data import binance, loader
     from vela.web.__main__ import main
 
     loader._fetch_yfinance = no_internet
+    binance._get = no_internet
     sys.argv = [sys.argv[0], *sys.argv[2:]]
     main()

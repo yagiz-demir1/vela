@@ -7,13 +7,13 @@
 
 import { createChart, LineSeries } from '../vendor/lightweight-charts.standalone.production.mjs';
 import { fetchFactorRatios, fetchUniverses, postFactorCurrent, postStrategyFactor } from './api.js';
-import { decimal, formatVolume, isMissing, isoDay, percent, tone } from './format.js';
+import { decimal, formatVolume, isMissing, isoDay, percent, tone, withPercent } from './format.js';
 import { $, card, element, setBoxStatus } from './dom.js';
 import { fillScoreLists, setupScoreTab } from './factor-score.js';
 import { t } from './i18n.js';
 import { bindPageButton, showPage } from './pages.js';
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
-import { chartTheme, themedChart } from './theme.js';
+import { chartTheme, fitCurve, themedChart } from './theme.js';
 
 const SETTINGS_KEY = 'vela.faktor.ayarlar';
 const TAB_KEY = 'vela.faktor.sekme';
@@ -160,6 +160,7 @@ function renderTable(result) {
       element('td', tone(metrics.total_return), percent(metrics.total_return, true)),
       element('td', tone(metrics.annual_return), percent(metrics.annual_return, true)),
       element('td', '', decimal(metrics.sharpe)),
+      element('td', '', decimal(metrics.sortino)),
       element('td', '', percent(metrics.max_drawdown, true)),
       element('td', '', key === 'index' ? '–' : percent(part.turnover)),
     );
@@ -205,7 +206,7 @@ function renderNotes(result) {
   if (failed.length) notes.push(element('p', 'not', `Verisi yüklenemeyen: ${failed.join(', ')}`));
   notes.push(...result.notes.map((text) => element('p', 'not', text)));
   notes.push(element('p', 'not', `Final dönemi (${isoDay(result.cutoff)} ve sonrası) kullanılmadı. `
-    + `Ekrandan yapılan geliştirme denemesi: ${result.trials}.`));
+    + `Ekrandan yapılan geliştirme denemesi: ${result.trials ?? '?'}.`));
   $('faktor-notlar').replaceChildren(...notes);
 }
 
@@ -226,7 +227,7 @@ function renderChart(result) {
       lastValueVisible: key === 'best',
     }).setData(result[key].curve);
   }
-  state.chart.timeScale().fitContent();
+  fitCurve(state.chart);
 }
 
 async function run() {
@@ -274,6 +275,22 @@ function inputsCell(inputs) {
   return cell;
 }
 
+/** Sıralanmayan hisseler, nedenine göre gruplu (G-1498). */
+export function missingNodes(missing) {
+  const reasons = new Map();
+  for (const [symbol, reason] of Object.entries(missing)) reasons.set(reason, [...(reasons.get(reason) ?? []), symbol]);
+  if (!reasons.size) return [];
+  const list = element('ul', 'eksik-nedenleri');
+  for (const [reason, symbols] of reasons) {
+    const item = element('li');
+    const names = element('span', 'eksik-hisseler', symbols.join(', '));
+    names.translate = false;
+    item.append(element('span', '', reason), ' ', names);
+    list.append(item);
+  }
+  return [element('span', '', `Sıralanmayan ${Object.keys(missing).length} hisse:`), list];
+}
+
 function renderCurrent(result) {
   const best = new Set(result.best);
   const worst = new Set(result.worst);
@@ -287,7 +304,7 @@ function renderCurrent(result) {
     tr.append(
       element('td', '', String(row.rank)),
       element('td', 'sol', row.group ? `${row.symbol} (Banka)` : row.symbol),
-      element('td', '', result.unit === '%' ? `%${decimal(row.value)}` : decimal(row.value)),
+      element('td', '', result.unit === '%' ? withPercent(decimal(row.value)) : decimal(row.value)),
       element('td', '', decimal(row.close)),
       element('td', '', row.period ? isoDay(row.period) : '–'),
       inputsCell(row.inputs),
@@ -300,8 +317,7 @@ function renderCurrent(result) {
   cell.colSpan = 7;
   empty.append(cell);
   $('faktor-guncel-tablosu').tBodies[0].replaceChildren(...(rows.length ? rows : [empty]));
-  const missing = Object.keys(result.missing ?? {});
-  $('faktor-guncel-eksik').textContent = missing.length ? `Sıralanmayan ${missing.length} hisse: ${missing.join(', ')}` : '';
+  $('faktor-guncel-eksik').replaceChildren(...missingNodes(result.missing ?? {}));
   $('faktor-guncel').hidden = false;
   $('faktor-guncel-bos').hidden = true;
   $('faktor-guncel-notlar').replaceChildren(...result.notes.map((text) => element('p', 'not', text)));
@@ -322,7 +338,9 @@ async function runCurrent() {
     const result = await postFactorCurrent({ universe: form.universe, factor: form.factor,
       direction: form.direction, n: form.n });
     renderCurrent(result);
-    setCurrentStatus(`${result.rows.length} hisse bugünkü orana göre sıralandı.`, 'tamam');
+    const skipped = Object.keys(result.missing ?? {}).length;
+    setCurrentStatus(`${result.rows.length} hisse bugünkü orana göre sıralandı.`
+      + (skipped ? ` ${skipped} hisse sıralanamadı: nedeni tablonun altında.` : ''), 'tamam');
   } catch (problem) {
     setCurrentStatus(`Sıralama yapılamadı: ${problem.message}`, 'hata');
   } finally {

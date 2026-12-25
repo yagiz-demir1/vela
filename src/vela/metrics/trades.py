@@ -1,10 +1,11 @@
-"""İşlem sayısı, isabet oranı (G-017, G-044) ve en iyi işlemler çıkarılınca kalan pozisyonlar (G-1012)."""
+"""İşlem sayısı, isabet oranı (G-017, G-044), kâr faktörü (G-1420) ve en iyi işlemler çıkarılınca kalan pozisyonlar (G-1012)."""
 
 from typing import Callable, Collection
 
 import numpy as np
 import pandas as pd
 
+from vela.engine.mixed_cash import per_asset
 from vela.engine.shorting import carried_weights, price_factors
 
 
@@ -81,8 +82,8 @@ def hit_rate(close: pd.Series, positions: pd.Series) -> float:
     return float(np.count_nonzero(trade_returns > ZERO_RETURN) / len(trade_returns))
 
 
-def _net_gains(prices: np.ndarray, held: np.ndarray, days: pd.DatetimeIndex, cost_rate, cash: pd.Series | None,
-               borrow_bps: float, futures: np.ndarray) -> np.ndarray:
+def _net_gains(prices: np.ndarray, held: np.ndarray, days: pd.DatetimeIndex, cost_rate, cash,
+               borrow_bps: float, futures: np.ndarray, columns) -> np.ndarray:
     """Gün × varlık: o günkü ağırlığın ertesi güne kadarki log katkısı; maliyet, ödünç ve kaçırılan nakit faizi düşülmüş.
 
     Tek varlıkta açığa satış motordaki gibi sabit adetle ölçülür (G-1070). `futures`: açığa satışta faiz kaçırılmayan,
@@ -101,13 +102,42 @@ def _net_gains(prices: np.ndarray, held: np.ndarray, days: pd.DatetimeIndex, cos
     cost[:-1] += np.where(closing, rate[1:] * np.abs(before[1:]), 0.0)  # çıkış maliyeti işlemin son gününe yazılır
     daily = carried[:-1] * np.nan_to_num(prices[1:] / prices[:-1] - 1.0)
     if cash is not None:
-        daily = daily - np.where(futures, carried, size)[:-1] * cash.to_numpy(dtype=float)[1:, None]
+        daily = daily - np.where(futures, carried, size)[:-1] * per_asset(cash, columns)[1:]
     if borrow_bps > 0:
         nights = np.diff(days.to_numpy().astype("datetime64[D]")).astype(float)
         daily = daily - np.maximum(-carried[:-1], 0.0) * borrow_bps / 10000.0 / 365.0 * nights[:, None]
     gains = -cost
     gains[:-1] += np.log1p(np.maximum(daily, -1.0 + 1e-12))  # sermayeyi bitiren gün: log tanımsız kalmasın
     return gains
+
+
+def _trade_gains(closes: pd.DataFrame, weights: pd.DataFrame, cost_rate, cash, borrow_bps: float,
+                 short_interest: Collection[str]) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Her işlemin ilk günü, bitişi ve log kazancı. Günler, sonuna boş gün eklenmiş varlıklar art arda dizilince sıra numarasıdır."""
+    days, assets = weights.shape
+    gains = np.zeros((days + 1, assets))  # son satır boş: varlıklar art arda dizilince işlemler birbirine karışmaz
+    gains[:-1] = _net_gains(closes.to_numpy(dtype=float), weights.to_numpy(dtype=float), closes.index, cost_rate, cash,
+                            borrow_bps, closes.columns.isin(list(short_interest)), closes.columns)
+    signs = np.vstack([np.sign(weights.to_numpy(dtype=float)), np.zeros((1, assets))]).ravel(order="F")
+    changes = np.flatnonzero(np.diff(signs, prepend=0.0))  # işaretin değiştiği günler: işlemin ilk günü ya da sonrası
+    starts = np.flatnonzero(signs[changes] != 0)
+    total = np.concatenate(([0.0], np.cumsum(gains.ravel(order="F"))))
+    first, end = changes[starts], changes[starts + 1]  # her işlemin bitişi vardır: son satırda işaret 0
+    return first, end, total[end] - total[first]
+
+
+def net_trade_returns(closes: pd.DataFrame, weights: pd.DataFrame, cost_rate=0.0, borrow_bps: float = 0.0) -> np.ndarray:
+    """İşlem başına net getiri (G-1420): sermayeye katkısı, pozisyon büyüklüğü, işlem ve ödünç maliyeti dahil; boştaki
+    paranın faizi hariç. Sıra: varlık varlık, her varlıkta zaman sırası (`trade_list` ile aynı işlemler)."""
+    return np.expm1(_trade_gains(closes, weights, cost_rate, None, borrow_bps, ())[2])
+
+
+def profit_factor(returns) -> float | None:
+    """Kâr faktörü (G-1420): kazandıran işlemlerin getiri toplamı / kaybettirenlerin getiri toplamı. Getiri sermayeye
+    oran olduğundan her işlem eşit sayılır (sermaye büyüdükçe son işlemler ağır basmaz). Kaybettiren işlem yoksa None."""
+    returns = np.asarray(returns, dtype=float)
+    lost = -returns[returns < -ZERO_RETURN].sum()
+    return float(returns[returns > ZERO_RETURN].sum() / lost) if lost > 0 else None
 
 
 def without_best_trades(closes: pd.DataFrame, weights: pd.DataFrame, count: int, cost_rate=0.0,
@@ -122,23 +152,14 @@ def without_best_trades(closes: pd.DataFrame, weights: pd.DataFrame, count: int,
     yerine pozisyonun gerçekten işlem gördüğü fiyatlar verilir.
     """
     held = weights.to_numpy(dtype=float)
-    prices = closes.to_numpy(dtype=float)
-    days, assets = held.shape
-    gains = np.zeros((days + 1, assets))  # son satır boş: varlıklar art arda dizilince işlemler birbirine karışmaz
-    gains[:-1] = _net_gains(prices, held, closes.index, cost_rate, cash, borrow_bps,
-                            closes.columns.isin(list(short_interest)))
-    signs = np.vstack([np.sign(held), np.zeros((1, assets))]).ravel(order="F")
-    changes = np.flatnonzero(np.diff(signs, prepend=0.0))  # işaretin değiştiği günler: işlemin ilk günü ya da sonrası
-    starts = np.flatnonzero(signs[changes] != 0)
-    total = np.concatenate(([0.0], np.cumsum(gains.ravel(order="F"))))
-    first, end = changes[starts], changes[starts + 1]  # her işlemin bitişi vardır: son satırda işaret 0
-    gain = total[end] - total[first]
+    days = len(held)
+    first, end, gain = _trade_gains(closes, weights, cost_rate, cash, borrow_bps, short_interest)
     left = held.copy()
     for trade in np.argsort(-gain, kind="stable")[:count]:
         if gain[trade] > 0:
             asset, day = divmod(int(first[trade]), days + 1)
             left[day:day + int(end[trade] - first[trade]), asset] = 0.0
-    return pd.DataFrame(left, index=weights.index, columns=weights.columns), len(starts)
+    return pd.DataFrame(left, index=weights.index, columns=weights.columns), len(first)
 
 
 def best_trades_report(closes: pd.DataFrame, weights: pd.DataFrame,

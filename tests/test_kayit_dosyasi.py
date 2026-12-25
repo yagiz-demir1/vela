@@ -137,8 +137,8 @@ def test_page_gets_a_readable_reason_instead_of_losing_alarms(client, monkeypatc
 
 
 def test_alarm_deleted_during_the_check_does_not_stop_it(client, monkeypatch):
-    for _ in range(2):
-        client.post("/api/alarms", json=PRICE, headers=OWN)
+    for level in (PRICE["level"], PRICE["level"] + 1):  # aynı alarm ikinci kez kurulamaz (G-1498)
+        client.post("/api/alarms", json={**PRICE, "level": level}, headers=OWN)
     real = alarms.trigger_dates
 
     def delete_first(alarm, *args):

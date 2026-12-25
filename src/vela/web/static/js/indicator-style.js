@@ -1,0 +1,238 @@
+// Göstergenin görünümü (G-1435…G-1438): yöne göre renk, histogram renkleri, bant dolgusu, çizgi türü, seviyeler ve
+// "varsayılanım" kaydı. Buradaki hesaplar sayfaya dokunmaz; grafiğe `indicator-panel.js` uygular.
+
+import { outputStyle } from './indicators.js';
+
+export const UP_COLOR = '#1fae63';
+export const DOWN_COLOR = '#f23645';
+export const MAX_PANELS = 6; // alt panel sınırı (eskiden 3)
+const HEX = /^#[0-9a-f]{6}$/i;
+const isHistogram = (output) => output === 'hist' || output === 'histogram';
+
+/** Çizgi türü kodu → adı. Kodlar kütüphanenin LineStyle değerleri; `daire` mum başına nokta çizer. */
+export const LINE_STYLES = [['0', 'Düz'], ['1', 'Noktalı'], ['2', 'Kesikli'], ['daire', 'Daireler']];
+
+/** Fiyat kaynağı (G-1437): kapanışa bakan göstergeler bu fiyatlardan biriyle hesaplanabilir. */
+export const PRICE_SOURCES = [
+  ['', 'Kapanış'], ['open', 'Açılış'], ['high', 'En yüksek'], ['low', 'En düşük'],
+  ['hl2', '(Y + D) / 2'], ['hlc3', '(Y + D + K) / 3'], ['ohlc4', '(A + Y + D + K) / 4'],
+];
+
+// Renk kuralı: '' tek renk; 'yon' çizgi yükselirken/düşerken; 'fiyat' fiyat çizginin üstünde/altında;
+// 'isaret' histogram (artı/eksi, zayıflarken soluk); 'seviye' alt seviyenin altı / üst seviyenin üstü;
+// 'cikti:<ad>' göstergenin öteki çizgisi bu çizginin üstünde/altında.
+const slope = (output) => ({ [output]: { mode: 'yon', lineWidth: 2 } });
+const zones = (output) => ({ [output]: { mode: 'seviye' } });
+const pair = (rising, falling) => ({ [rising]: { color: UP_COLOR }, [falling]: { color: DOWN_COLOR } });
+const signed = { hist: { mode: 'isaret' } };
+
+/** Bilinen göstergelerin fabrika görünümü; burada olmayan çizgi eskisi gibi tek renktir. */
+const LOOKS = {
+  ...Object.fromEntries(['t3', 'mavilim', 'hma', 'kama', 'dema', 'tema', 'zlema', 'alma', 'mcginley', 'stc']
+    .map((name) => [name, slope(name)])),
+  ...Object.fromEntries(['rsi', 'mfi', 'cci', 'williams_r', 'crsi', 'ultimate', 'cmo'].map((name) => [name, zones(name)])),
+  supertrend: { supertrend: { mode: 'fiyat', lineWidth: 2 } },
+  atr_stop: { atr_stop: { mode: 'fiyat', lineWidth: 2 } },
+  psar: { psar: { mode: 'fiyat', lineStyle: 'daire' } },
+  ott: { ott: { mode: 'cikti:mavg', lineWidth: 2 } },
+  most: { most: { mode: 'cikti:exmov', lineWidth: 2 } },
+  macd: signed, ppo: signed, awesome: signed, squeeze: signed,
+  adx: pair('plus_di', 'minus_di'),
+  aroon: pair('aroon_up', 'aroon_down'),
+  vortex: pair('vi_plus', 'vi_minus'),
+  elder: pair('bull', 'bear'),
+  chandelier: pair('long', 'short'),
+  ichimoku: pair('senkou_a', 'senkou_b'),
+  fraktal: { ust: { color: DOWN_COLOR, lineStyle: '1' }, alt: { color: UP_COLOR, lineStyle: '1' } },
+  alligator: { cene: { color: '#2962ff' }, dis: { color: DOWN_COLOR }, dudak: { color: UP_COLOR } },
+  goreli_hacim: { goreli_hacim: { mode: 'seviye' } },
+};
+
+/** Arası boyanan çizgi çiftleri: [üst, alt]. Bantlar orta çizginin, Ichimoku bulutu üstteki çizginin rengini alır. */
+const FILLS = {
+  bollinger: ['upper', 'lower'], keltner: ['upper', 'lower'], donchian: ['upper', 'lower'],
+  linreg: ['upper', 'lower'], zarf: ['upper', 'lower'], oto_trend: ['ust', 'alt'], ichimoku: ['senkou_a', 'senkou_b'],
+};
+
+/** Göstergenin boyanabilen çizgi çifti; yoksa null. */
+export const fillPair = (name) => FILLS[name] ?? null;
+
+/** Bu çizgide seçilebilen renk kuralları: [[kod, ad]]. */
+export function colorModes(def, output, labelOf = (name) => name) {
+  if (isHistogram(output)) return [['', 'Tek renk'], ['isaret', 'Artı / eksi']];
+  const modes = [['', 'Tek renk'], ['yon', 'Yükseliş / düşüş']];
+  if (def.display === 'panel') modes.push(['seviye', 'Seviyelere göre']);
+  else modes.push(['fiyat', 'Fiyata göre']);
+  for (const other of def.outputs || []) {
+    if (other !== output && !isHistogram(other)) modes.push([`cikti:${other}`, `${labelOf(other)} çizgisine göre`]);
+  }
+  return modes;
+}
+
+/** Çıktının tam görünümü: kullanıcının seçtiği, yoksa fabrika görünümü. */
+export function lineLook(def, style, output, index) {
+  const own = style?.[output] && typeof style[output] === 'object' ? style[output] : {};
+  const base = LOOKS[def.name]?.[output] ?? {};
+  const plain = outputStyle(def, { [output]: { color: base.color, lineWidth: base.lineWidth, ...own } }, output, index);
+  const hex = (value, fallback) => (HEX.test(value ?? '') ? value.toLowerCase() : fallback);
+  const pick = (value, codes, fallback) => (codes.some(([code]) => code === value) ? value : fallback);
+  return {
+    ...plain,
+    lineStyle: pick(own.lineStyle, LINE_STYLES, base.lineStyle ?? '0'),
+    mode: pick(own.mode, colorModes(def, output), base.mode ?? ''),
+    up: hex(own.up, UP_COLOR),
+    down: hex(own.down, DOWN_COLOR),
+    hidden: own.hidden === true,
+  };
+}
+
+/** Kaydedilecek görünüm: renk ve kalınlık her zaman, ötekiler sadece fabrika görünümünden farklıysa. */
+export function compactLook(def, look, output, index) {
+  const factory = lineLook(def, null, output, index);
+  const saved = { color: look.color };
+  if (!isHistogram(output)) saved.lineWidth = look.lineWidth;
+  for (const key of ['lineStyle', 'mode', 'up', 'down', 'hidden']) {
+    if (look[key] !== undefined && look[key] !== factory[key]) saved[key] = look[key];
+  }
+  return saved;
+}
+
+/** Rengin saydam hali: `#rrggbb` → `rgba(...)`. */
+export function withAlpha(hex, alpha) {
+  const part = (i) => parseInt(hex.slice(i, i + 2), 16);
+  return `rgba(${part(1)}, ${part(3)}, ${part(5)}, ${alpha})`;
+}
+
+/**
+ * Her satır (mum) için çizgi rengi; değeri olmayan satırda undefined.
+ * Yön değişmeyen mumda (eşit değer, haftalık basamak) önceki renk sürer. Sadece o mum ve öncesi kullanılır.
+ */
+export function rowColors(rows, output, look, closes = [], levels = []) {
+  const { mode, color, up, down } = look;
+  const low = levels.length ? Math.min(...levels) : -Infinity;
+  const high = levels.length ? Math.max(...levels) : Infinity;
+  let previous;
+  let current = color;
+  return rows.map((row, i) => {
+    const value = row[output];
+    if (!Number.isFinite(value)) return undefined;
+    const compare = (above, below) => {
+      if (above > below) current = up;
+      else if (above < below) current = down;
+    };
+    if (mode === 'yon') {
+      if (previous !== undefined) compare(value, previous);
+    } else if (mode === 'fiyat') {
+      compare(closes[i], value);
+    } else if (mode.startsWith('cikti:')) {
+      compare(row[mode.slice(6)], value);
+    } else if (mode === 'isaret') {
+      const weaker = previous !== undefined && Math.abs(value) < Math.abs(previous) && value * previous > 0;
+      const side = value >= 0 ? up : down;
+      current = weaker ? withAlpha(side, 0.45) : side;
+    } else if (mode === 'seviye') {
+      if (levels.length > 1) current = value > high ? down : value < low ? up : color;
+      else current = value > high ? up : color;
+    }
+    previous = value;
+    return current;
+  });
+}
+
+/**
+ * Grafiğe verilecek noktalar. Kütüphane iki nokta arasını soldaki noktanın rengiyle çizer; yükselen parça yükseliş
+ * renginde görünsün diye düz çizgide her noktaya sonraki mumun rengi yazılır (`perPoint`: daire, histogram ve basamaklı
+ * çizgide kendi rengi). Stop çizgilerinde (`fiyat`) yön değişince iki seviyeyi bağlayan çizgi saydamdır.
+ */
+export function coloredPoints(rows, output, look, closes = [], levels = [], perPoint = false) {
+  const points = rows.filter((row) => Number.isFinite(row[output])).map((row) => ({ time: row.time, value: row[output] }));
+  if (!look.mode) return points;
+  const colors = rowColors(rows, output, look, closes, levels).filter(Boolean);
+  return points.map((point, i) => {
+    const next = colors[i + 1];
+    if (perPoint || next === undefined) return { ...point, color: colors[i] };
+    return { ...point, color: look.mode === 'fiyat' && next !== colors[i] ? withAlpha(next, 0) : next };
+  });
+}
+
+/** Seviye kutusu: "30; 70" → [30, 70]. Boş kutu seviye yok demektir; sayı olmayan yazı ya da 8'den çok seviye null. */
+export function parseLevels(text) {
+  const parts = String(text ?? '').split(/[;\s]+/).filter(Boolean).map((part) => Number(part.replace(',', '.')));
+  if (parts.length > 8 || parts.some((value) => !Number.isFinite(value))) return null;
+  return [...new Set(parts)].sort((a, b) => a - b);
+}
+
+/** Bu renk kuralında çizginin kendi rengi kullanılıyor mu? */
+export const usesOwnColor = (mode) => mode === '' || mode === 'seviye';
+
+export const levelsText = (levels) => (levels || []).join('; ');
+
+/** Göstergenin çizilen seviyeleri: kullanıcınınki, yoksa tanımdaki. */
+export const levelsOf = (ind) => (Array.isArray(ind.levels) ? ind.levels : ind.def?.levels || []);
+
+/** Kayıttan okunan ek ayarların geçerli olanları (eski sürüm, bozuk kayıt). */
+export function cleanExtras(def, item) {
+  const extras = {};
+  if (item?.style && typeof item.style === 'object') extras.style = item.style;
+  if (Array.isArray(item?.levels) && item.levels.length <= 8 && item.levels.every(Number.isFinite)) extras.levels = item.levels;
+  if (def.price_source && item?.priceSource && PRICE_SOURCES.some(([code]) => code === item.priceSource)) {
+    extras.priceSource = item.priceSource;
+  }
+  if (item?.fill === false) extras.fill = false;
+  if (['1w', '1mo'].includes(item?.source) && !def.custom) extras.source = item.source;
+  return extras;
+}
+
+// --- "Varsayılanım": bir göstergeyi yeni eklerken kullanılacak kendi ayarları -----------------------------------
+
+const PRESET_KEY = 'vela.gostergeVarsayilan';
+
+function readPresets(storage) {
+  try {
+    const saved = JSON.parse(storage.getItem(PRESET_KEY) || '{}');
+    return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
+  } catch { return {}; }
+}
+
+/** Göstergenin kayıtlı varsayılanı ya da null. */
+export const readPreset = (name, storage = globalThis.localStorage) => readPresets(storage)[name] ?? null;
+
+/** Varsayılanı kaydeder; `preset` null ise siler. */
+export function writePreset(name, preset, storage = globalThis.localStorage) {
+  const presets = readPresets(storage);
+  if (preset) presets[name] = preset;
+  else delete presets[name];
+  storage.setItem(PRESET_KEY, JSON.stringify(presets));
+}
+
+// --- Bant dolgusu -------------------------------------------------------------------------------------------
+
+/**
+ * İki çizginin arasını boyayan katman (Lightweight Charts "series primitive"). `points`: [{time, top, bottom}].
+ * Üst çizgi alttakinin altına inerse (Ichimoku) `down` rengiyle boyanır.
+ */
+export function bandFill(chart, series, points, up, down) {
+  const draw = (target) => target.useMediaCoordinateSpace(({ context, mediaSize }) => {
+    const scale = chart.timeScale();
+    let before = null;
+    for (const point of points) {
+      const x = scale.timeToCoordinate(point.time);
+      const top = x === null ? null : series.priceToCoordinate(point.top);
+      const bottom = x === null ? null : series.priceToCoordinate(point.bottom);
+      const now = top === null || bottom === null ? null : { x, top, bottom, rising: point.top >= point.bottom };
+      if (now && before && now.x >= 0 && before.x <= mediaSize.width) {
+        context.fillStyle = now.rising ? up : down;
+        context.beginPath();
+        context.moveTo(before.x, before.top);
+        context.lineTo(now.x, now.top);
+        context.lineTo(now.x, now.bottom);
+        context.lineTo(before.x, before.bottom);
+        context.closePath();
+        context.fill();
+      }
+      before = now;
+    }
+  });
+  const view = { zOrder: () => 'bottom', renderer: () => ({ draw }) };
+  return { paneViews: () => [view] };
+}

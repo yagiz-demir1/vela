@@ -8,6 +8,8 @@ import json
 import os
 from pathlib import Path
 
+import pytest
+
 from test_arastirma import RESEARCH_TIMEOUT, open_research, run_research
 from test_strateji_paneli import run_test
 
@@ -113,7 +115,7 @@ def test_ready_example_fills_the_box_and_runs_intraday(app):
     open_research(app)
     source_button(app, "kendi").click()
     box = app.page.locator("#arastirma-kod-ornek")
-    assert box.locator("option").count() == 13
+    assert box.locator("option").count() == 17
     box.select_option(label="Açılış boşluğu: dünden düşük açılırsa al, kapanışta sat")
     assert 'zaman="gun_ici"' in app.page.input_value("#arastirma-kodu") and box.input_value() == ""
     app.page.click(".arastirma-zaman-notu summary")
@@ -127,7 +129,18 @@ def test_ready_example_fills_the_box_and_runs_intraday(app):
     assert app.problems == []
 
 
-def test_layered_example_shows_the_layer_report_here_and_in_the_single_test(app):
+@pytest.fixture
+def zero_rates():
+    """Vadeli faiz dosyası olmadan ölçülmez (G-1512); test bitince dosyalar silinir."""
+    files = [Path(os.environ["VELA_FAIZ_DIR"]) / f"{currency}.csv" for currency in ("USD", "TRY")]
+    for file in files:
+        file.write_text("date,annual_pct\n2000-01-01,0\n", encoding="utf-8")
+    yield
+    for file in files:
+        file.unlink()
+
+
+def test_layered_example_shows_the_layer_report_here_and_in_the_single_test(app, zero_rates):
     """G-1222: vadeliyle korunma örneği atölyede ve grafiğin altındaki tek testte çalışır; raporda katman tablosu vardır."""
     open_research(app)
     source_button(app, "kendi").click()
@@ -238,4 +251,19 @@ def test_series_that_starts_late_is_shown_as_missing_data(app):
               None, RESEARCH_TIMEOUT, "Kendi kodu bitmedi")
     status = app.page.inner_text("#arastirma-durum")
     assert "Eksik veri" in status and "Politika faizi – Türkiye serisi 15.01.2024 gününde başlıyor" in status
+    assert app.problems == []
+
+
+def test_option_example_says_what_other_symbols_need(app):
+    """G-1373: opsiyon örneği seçilince, oynaklık endeksi olmayan sembolde ne yazılacağı görünür; öteki örnekte görünmez."""
+    open_research(app)
+    source_button(app, "kendi").click()
+    note = app.page.locator("#arastirma-kod-notu")
+    box = app.page.locator("#arastirma-kod-ornek")
+    assert note.is_hidden()
+    label = next(text for text in box.locator("option").all_inner_texts() if "satım opsiyonu" in text.lower())
+    box.select_option(label=label)
+    assert note.is_visible() and "oynaklik=g.hv(30)" in note.inner_text()
+    box.select_option(label="Açılış boşluğu: dünden düşük açılırsa al, kapanışta sat")
+    assert note.is_hidden()
     assert app.problems == []

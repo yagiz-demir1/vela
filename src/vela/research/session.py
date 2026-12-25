@@ -10,7 +10,7 @@ from typing import Callable, Protocol
 
 import pandas as pd
 
-from vela.indicators.coverage import flat_notes, late_notes
+from vela.indicators.coverage import flat_notes, late_notes, roll_notes
 from vela.indicators.external_series import refuse_smoothed, smoothed_series_in
 from vela.research import store
 from vela.research.chance import OldCash, chances
@@ -52,6 +52,9 @@ def _measure(evaluator: Callable, frames: dict, run: dict, positions: dict, cost
     """Adayın hesabı; açılışla işlem yapan stratejide (G-970) işlem zamanı, katmanlı stratejide (G-1220) katmanlar ve
     ikisinde de kesilmemiş mumlar (`history`) verilir."""
     timing = run.get("timing", "kapanis")
+    if run.get("orders"):  # gün içi emirler (G-1411)
+        result = evaluator(frames, positions, cost_bps, timing=timing, history=history, orders=run["orders"], fresh=run["fresh"])
+        return result if timing == "kapanis" else {**result, "timing": timing}
     if run.get("legs"):
         return evaluator(frames, positions, cost_bps, legs=run["legs"], history=history)
     if timing == "kapanis":
@@ -78,7 +81,8 @@ def _evaluate_code(code: str, frames: dict, cost_bps: float, runner: Callable,
         result["warm_from"] = min(df.index[0] for df in frames.values()).date().isoformat()
     lookahead = sorted({pd.Timestamp(day).date().isoformat() for days in run["lookahead"].values() for day in days})
     # conversion_errors (G-123): ölçüm para birimine çevrilemeyen semboller; kodun hata verdikleriyle birlikte gösterilir.
-    if missing := late_notes(run.get("late_series"), result["first_date"]) + flat_notes(frames, result["first_date"]):
+    if missing := (late_notes(run.get("late_series"), result["first_date"]) + flat_notes(frames, result["first_date"])
+                   + roll_notes(frames)):
         result["missing"] = missing
     result.update({"params": run["params"], "direction": run["direction"], "lookahead": lookahead,
                    "symbol_errors": {**run["errors"], **result.pop("conversion_errors", {})}})

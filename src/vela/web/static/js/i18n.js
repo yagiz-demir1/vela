@@ -1,5 +1,5 @@
 // Dil (G-160, 11.12; Deutsch G-450, 12.12): Ayarlar → Dil'den Türkçe, English ya da Deutsch. Seçim bu tarayıcıda saklanır; değişince sayfa
-// yeniden yüklenir. Türkçe varsayılandır ve Türkçede bu dosya hiçbir şeye dokunmaz.
+// yeniden yüklenir. English varsayılandır (G-1355); kaynak metinler Türkçedir, Türkçede bu dosya hiçbir şeye dokunmaz.
 //
 // Nasıl çevrilir: metinler kodda Türkçe kalır; English seçiliyse sayfadaki yazılar (metin düğümleri ve title,
 // placeholder, aria-label, alt, label nitelikleri) `i18n/<dil>.json` sözlüğüyle (en.json, de.json) yerinde değiştirilir. Sonradan yazılan
@@ -17,19 +17,18 @@
 const KEY = 'vela.dil';
 export const LANGUAGES = [['tr', 'Türkçe'], ['en', 'English'], ['de', 'Deutsch']];
 const LOCALES = { tr: 'tr-TR', en: 'en-US', de: 'de-DE' };
-// Dil seçmemiş kullanıcının dili (11.12: ileride English olabilir). İlk açılışta kalici.js sistem dilini yazar (G-918). Değişirse index.html'deki küçük betikteki
-// aynı değer de değişir (tests/test_ceviri.py ikisinin aynı olduğunu denetler).
-export const DEFAULT_LANGUAGE = 'tr';
+// Dil seçmemiş kullanıcının dili (G-1355, 24.12: İngilizce; sistemin diline bakılmaz). İlk açılışta kalici.js
+// bunu yazar; dil seçmeden eskiden beri kullanan Türkçede kalır. Değişirse index.html'deki küçük betik ve
+// kalici.js'teki aynı değer de değişir (tests/test_ceviri.py aynı olduklarını denetler).
+export const DEFAULT_LANGUAGE = 'en';
 const ATTRIBUTES = ['title', 'placeholder', 'aria-label', 'alt', 'label'];
 const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'CODE', 'KBD', 'SAMP']);
 
 function stored() {
-  try {
-    const value = localStorage.getItem(KEY);
-    return LANGUAGES.some(([code]) => code === value) ? value : DEFAULT_LANGUAGE;
-  } catch {
-    return DEFAULT_LANGUAGE;
-  }
+  let value = null;
+  try { value = localStorage.getItem(KEY); } catch { /* saklama kapalı */ }
+  if (LANGUAGES.some(([code]) => code === value)) return value;
+  return typeof window === 'undefined' ? 'tr' : DEFAULT_LANGUAGE; // sayfasız (tests/js): kaynak dil
 }
 
 const choice = stored();
@@ -39,7 +38,7 @@ export const locale = () => LOCALES[choice] ?? 'tr-TR';
 
 // G-215: English (ya da Deutsch) seçiliyse bu sayfanın sunucuya giden her isteği dili `X-Vela-Dil` başlığıyla bildirir; sunucu
 // Gemini'den (nedensellik önerisi, ortak neden, "Gemini ile anlat", araştırma) o dilde cevap ister. Türkçede
-// istekler değişmez (sunucunun varsayılanı Türkçe; DEFAULT_LANGUAGE English olsa da başlık gider). Başka siteye giden isteklere başlık eklenmez.
+// istekler değişmez (sunucunun varsayılanı Türkçe; DEFAULT_LANGUAGE English olduğundan yeni kullanıcıda başlık gider). Başka siteye giden isteklere başlık eklenmez.
 if (choice !== 'tr' && typeof window !== 'undefined' && window.fetch) {
   const originalFetch = window.fetch.bind(window);
   window.fetch = (input, init = {}) => {
@@ -63,6 +62,29 @@ const exact = new Map();
 const patterns = []; // { regex, needle, english }
 const scoped = []; // [selector, Map]
 const cache = new Map();
+// G-1407: başka bir hatayı saran kalıplar önce denenir; yoksa içteki "{} için …" kalıbı saran cümleyi de yutardı.
+const WRAPPERS = new Set(['Hiçbir sembol ölçülemedi: {}', 'Strateji hiçbir sembolde çalışmadı: {}', 'Strateji çalışırken hata: {}',
+  'Kod derlenirken hata: {}']);
+// G-1358: hazır stratejilerin koddaki adları (`names`) ve şirket adının ekleri. Bunlar `translate="no"` öğelerinde de
+// görünen metin olarak çevrilir (ad veridir, ama programın verdiği addır); kayıttaki ad değişmez.
+export const readyNames = new Set([
+  'Ortalama kesişimi', 'RSI dönüşü', 'Momentum 12-1', 'Bollinger kırılımı', 'MACD',
+  'Üstel ortalama kesişimi', 'Supertrend', 'ADX trend filtresi', 'Parabolik SAR', 'Bollinger dönüşü',
+  'Stokastik dönüşü', 'Donchian kırılımı', 'Keltner kırılımı', 'Ortalama üstü', 'Gün içi her gün',
+  'Açılış boşluğu', 'Boşluk ve toparlanma', 'Gecelik', 'Haftanın günü', 'Ay dönümü', 'Kaldıraçlı trend',
+  'Oynaklık hedefi', 'Vadeliyle korunma', 'Opsiyonla korunma', 'Yaka', 'Korumalı trend',
+  'Stoplu trend', 'Kırılım ve takip eden stop', 'Limitli dip alımı', 'Stoplu boşluk',
+]); // çevirileri sözlükte (`exact`)
+const SUFFIX = /^(.+?)( \((?:[^()]|\([^()]*\))*\))?$/s;
+const COMPANY_NOTE = /^ \((borsadan çıktı|imtiyazlı|battı|eski (?:Beko Elektronik|Dışbank|KarstadtQuelle|Metro AG))\)$/;
+
+export function readyText(text) {
+  const match = SUFFIX.exec(normalize(text));
+  if (!match) return text;
+  const [, name, rest = ''] = match;
+  if (readyNames.has(name)) return t(name) + rest;
+  return COMPANY_NOTE.test(rest) ? t(normalize(text)) : text;
+}
 
 const normalize = (text) => text.replace(/\s+/g, ' ').trim();
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -75,13 +97,13 @@ function compile(turkish, english) {
   const regex = new RegExp(`^${parts.map((part, i) => escapeRegex(part)
     + (i < slots.length ? (slots[i] === '{n}' ? '([-+−–]?[\\d%].*?)' : '(.+?)') : '')).join('')}$`, 's');
   const needle = parts.reduce((longest, part) => (part.length > longest.length ? part : longest), '');
-  return { regex, needle, english, size: parts.join('').length };
+  return { regex, needle, english, size: WRAPPERS.has(text) ? Infinity : parts.join('').length };
 }
 
 export function loadDictionary(dictionary) {
   for (const [turkish, english] of Object.entries(dictionary.exact || {})) exact.set(normalize(turkish), english);
   for (const [turkish, english] of Object.entries(dictionary.patterns || {})) patterns.push(compile(turkish, english));
-  patterns.sort((a, b) => b.size - a.size); // önce en özgül kalıp
+  patterns.sort((a, b) => (a.size === b.size ? 0 : b.size - a.size)); // önce en özgül kalıp
   for (const [selector, entries] of Object.entries(dictionary.scoped || {})) {
     scoped.push([selector, new Map(Object.entries(entries).map(([tr, en]) => [normalize(tr), en]))]);
   }
@@ -161,9 +183,10 @@ function translateIn(element, text) {
 }
 
 function translateText(node) {
-  if (skipped(node.parentElement)) return;
+  const element = node.parentElement;
+  if (!element || SKIP_TAGS.has(element.tagName) || element.isContentEditable) return;
   const text = node.data;
-  const translated = translateIn(node.parentElement, text);
+  const translated = element.closest('[translate="no"]') ? readyText(text) : translateIn(element, text);
   if (translated === text) return;
   const lead = text.match(/^\s*/)[0];
   const trail = text.match(/\s*$/)[0];
@@ -187,12 +210,16 @@ export function translateTree(root) {
   if (root.nodeType !== Node.ELEMENT_NODE && root.nodeType !== Node.DOCUMENT_FRAGMENT_NODE) return;
   if (root.nodeType === Node.ELEMENT_NODE) {
     translateAttributes(root);
-    if (skipped(root)) return;
+    if (skipped(root)) {
+      for (const child of root.childNodes) if (child.nodeType === Node.TEXT_NODE) translateText(child);
+      return;
+    }
   }
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
     acceptNode: (node) => {
       if (node.nodeType !== Node.ELEMENT_NODE || !skipped(node)) return NodeFilter.FILTER_ACCEPT;
       translateAttributes(node); // metin kutusunun ipucu çevrilir, içi atlanır
+      for (const child of node.childNodes) if (child.nodeType === Node.TEXT_NODE) translateText(child); // yalnız hazır adlar
       return NodeFilter.FILTER_REJECT;
     },
   });

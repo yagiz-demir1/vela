@@ -2,17 +2,20 @@
 
 import numpy as np
 import pandas as pd
-from vela.data import yahoo_errors
+from vela.data import binance, yahoo_errors
 from vela.data.symbols import get_symbol
 from vela.data.store import read_prices, store_path, write_prices
 
-def load_hourly(symbol, source=None) -> pd.DataFrame:
+def load_hourly(symbol, source=None, since=None) -> pd.DataFrame:
     """yfinance üzerinden veya verilen kaynaktan saatlik veriyi indirir ve normalize eder.
 
-    Varsayılan kaynak yfinance: period="730d", interval="1h", auto_adjust=True.
+    Varsayılan kaynak yfinance: period="730d", interval="1h", auto_adjust=True. Kriptoda Binance arşivi (G-1471); `since`: depodaki
+    son mum, arşivden sadece o gün ve sonrası istenir.
     """
     if source is None:
         def fetch(s):
+            if binance.is_crypto(s):
+                return binance.fetch_hourly(s, since)
             return yahoo_errors.download(s, period="730d", interval="1h", auto_adjust=True)
         source = fetch
     
@@ -59,32 +62,16 @@ def resample_hours(df: pd.DataFrame, hours: int, timezone: str) -> pd.DataFrame:
     if df.empty:
         return df.copy()
     
-    # Yerel saat diliminde gruplama yap
-    local_df = df.copy()
-    local_df.index = local_df.index.tz_convert(timezone)
-    
-    # Gün bazında grupla (günler arası birleştirme yok)
-    results = []
-    for _, day_df in local_df.groupby(local_df.index.date):
-        # Gruplar o günün ilk mumunun saatinden başlar (origin="start")
-        # pandas 3.0+ 'h' bekliyor olabilir, 'H' yerine 'h' kullanıyoruz
-        resampled = day_df.resample(f"{hours}h", origin="start", label="left").agg({
-            "open": "first",
-            "high": "max",
-            "low": "min",
-            "close": "last",
-            "volume": "sum"
-        }).dropna(subset=["close"])
-        results.append(resampled)
-    
-    if not results:
-        return pd.DataFrame(columns=df.columns)
-        
-    out = pd.concat(results)
-    out.index.name = "date"
+    # Yerel gün bazında gruplanır (günler arası birleştirme yok); gruplar o günün ilk mumunun saatinden başlar. G-1471:
+    # bütün günler tek geçişte (önce günün her biri ayrı `resample` idi: 3.400 günlük kriptoda 5 sn).
+    df = df.sort_index()
+    days = df.index.tz_convert(timezone).tz_localize(None).normalize()
+    first = pd.Series(df.index, index=df.index).groupby(days).transform("first")
+    width = pd.Timedelta(hours=hours)
+    label = pd.DatetimeIndex(first + (df.index - first) // width * width, name="date")
+    out = df.groupby(label).agg({"open": "first", "high": "max", "low": "min", "close": "last", "volume": "sum"})
     # Mumun zamanı dilimdeki ilk mumun zamanıdır (UTC)
-    out.index = out.index.tz_convert("UTC")
-    return out
+    return out.dropna(subset=["close"]).tz_convert("UTC")
 
 def update_hourly_store(symbols: list[str], source=None, root=None) -> dict:
     """Sembolleri indirir, birleştirir ve 1h, 2h, 4h dilimlerini depoya yazar."""
@@ -99,15 +86,15 @@ def update_hourly_store(symbols: list[str], source=None, root=None) -> dict:
             if not tz:
                 raise ValueError(f"{symbol} için timezone bilgisi eksik.")
             
-            # Yeni veriyi indir
-            new_1h = load_hourly(symbol, source=source)
-            
             # Mevcut 1 saatlik veriyi oku
             try:
                 old_1h = read_prices(symbol, timeframe="1h", root=root)
             except (FileNotFoundError, ValueError, KeyError):
                 old_1h = pd.DataFrame()
             
+            # Yeni veriyi indir
+            new_1h = load_hourly(symbol, source=source, since=None if old_1h.empty else old_1h.index[-1])
+
             # Birleştir (yeni değerler eskilerin üzerine yazar)
             if not old_1h.empty:
                 # store'dan gelen index adı 'date' olabilir, timezone UTC olmalı

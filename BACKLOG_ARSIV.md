@@ -7456,3 +7456,67 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 **Kapsam dışı:** Ölçülerin tanımı (252 gün, Sharpe'ın paydası, n − 1); üyelik kuralı; sembol dosyasının biçimi; `run_backtest` ve tavan/taban kuralı (G-1085); portföy özeti; nedensellik kodu.
 
 **Not:** Sembol dosyasının bellek anahtarı artık yolun gerçek adı yerine tam yol ve dosya kimliğidir (cihaz ve dosya numarası). Dosya kimliği vermeyen disklerde kısayol aynı boyutlu ve aynı değişme zamanlı başka bir dosyaya çevrilirse fark edilmez; uygulama kısayol kullanmaz. Ölçülerin kısa yolu pandas'ın toplam / sayı ve (ortalama − değer)² / (n − 1) hesabını izler: pandas sürümü bunu değiştirirse bit bit eşitlik testleri düşer ve kısa yol ona göre düzeltilir.
+
+## [x] G-1355…G-1358: Varsayılan dil İngilizce
+
+**Hedef:** Yeni kullanıcı programı, kurulum/güncelleme/kaldırma kutularını ve indirme metinlerini İngilizce görür; seçilmiş ya da eskiden beri kullanılan dil korunur.
+
+**Bitme şartı (test):** `tests/test_varsayilan_dil.py`, `tests/tarayici/test_ilk_dil.py`
+
+**Kapsam dışı:** Giriş kapısı sayfası (#655), velmast.com, hazır kodların içindeki Türkçe yorumlar.
+
+## [x] G-1359: Hazır kodların yorumları sayfanın dilinde
+
+**Hedef:** İngilizce ve Almanca arayüzde hazır kodların yorum satırları o dilde görünür.
+
+**Bitme şartı (test):** `tests/test_kod_yorumlari.py`
+
+**Kapsam dışı:** Kod içindeki adlar ve değişkenler, kayıtlı kodlar.
+
+## [x] G-1365…G-1374: Arayüz avındaki hatalar
+
+**Hedef:** 23.12 gecesi programın ekranı kullanılarak bulunan hatalar (bulgular-10) düzelsin.
+
+**Bitme şartı (test):**
+- G-1365 `tests/test_layers_api.py`: katmanlı kodun işlem zamanı (kapanış ya da ertesi kapanış) sonuç geçmişine seçildiği gibi yazılır ve geri gönderilince aynı kalır.
+- G-1366 `tests/test_research.py`, `tests/js/history-exams.test.mjs`: al-tut'la eşit pencere kazanılmış sayılmaz; hesap artığı (1e-9 altı) sonucu değiştirmez; kayıtlı denemelerin sayımı okunurken düzelir, kayıt değişmez; eşit sayısı ayrıca yazar.
+- G-1367 `tests/test_layers.py`: oynaklık kesir (0.2) yazılırsa ve sayı boşsa (NaN) anlaşılır hata çıkar.
+- G-1368 `tests/test_ceviri.py`: sunucunun ürettiği adlar, notlar ve hatalar İngilizce ve Almancada tam çevrilir; "{}" içeren anahtar `patterns`te durur.
+- G-1369 `tests/test_eski_mum_faktor.py`, `tests/test_corporate_actions.py`, `tests/tarayici/test_finansallar.py`: eski kayıttaki fiyatlı oranlar boş görünür, yeni kayıt inince sayfa kendiliğinden değişir; temettü verimi olmayan eski kayıt hemen yenilenir.
+- G-1370 `tests/tarayici/test_basliklar.py`: Haber arşivi başlığı Almanca ve İngilizcede 1280 ve 1024 genişlikte taşmaz.
+- G-1371 `tests/test_kaldirma.py`: kaldırma sorusunda hazır seçili düğme İptal.
+- G-1372 `tests/test_layers_api.py`, `tests/tarayici/test_strateji_paneli.py`: al-tut'un yıllık getirisi ve oynaklığı tabloda yazar.
+- G-1373 `tests/tarayici/test_arastirma_kaynak.py`: opsiyon örneği seçilince öteki sembollerde ne gerektiği yazar.
+- G-1374 `tests/test_formula.py`, `tests/js/lists.test.mjs`: "2–2 argüman" yerine "2 argüman"; büyük-küçük harfi farklı liste adı yeni ad sayılmaz.
+
+**Kapsam dışı:** Finansallar karşılaştırma kutusunun rengi (G-1360…G-1364), hazır kodların açıklamaları (G-1359), takvim verisi, sonuç geçmişi tablosunun genişliği.
+
+## [x] G-1430: Strateji karması grafik ekranından Strateji atölyesine
+
+**Hedef:** Grafik ekranı sadeleşsin; karma testi atölyede aynı işlevle dursun (Yağız, 24.12).
+
+**Bitme şartı (test):** `tests/tarayici/test_portfoy_testi.py`: grafik altında sekme yok, atölyede "Strateji karması" sayfası var; maliyet, varsayım ve risk sayfadan seçilir.
+
+**Kapsam dışı:** Karma testinin hesabı (`portfolio_api.py`).
+
+## [x] G-1410…G-1412: Gün içinde gerçekleşen stop, kâr al ve limit emir (Yağız 24.12)
+
+**Hedef:** Zarar kes, kâr al, takip eden stop ve limitli giriş gün içindeki fiyatla ölçülür; strateji kodunda `emir(...)` ile ve Risk penceresinde.
+
+**Bitme şartı (test):**
+- G-1410 `tests/test_orders.py`: dolum fiyatları (seviye, boşluk, aynı gün iki seviye, limit, takip eden stop, tavan/taban, güvenilmez açılış) elle hesaplanan değerlere eşit; emir hiç çalışmazsa sonuç eski motorla aynı.
+- G-1411 `tests/test_orders_api.py`, `tests/test_own_code_examples.py`: `emir(...)` tek testte, atölyede, parametre aramada ve finalde aynı sonucu verir; kâğıt takip, alarm ve strateji karması nedenini söyleyerek reddeder.
+- G-1412 `tests/test_orders_api.py`, `tests/tarayici/test_risk_paneli.py`, `tests/test_ceviri.py`: Risk penceresindeki seçim koddaki emirle aynı sonucu verir; toplu ve çapraz testte çalışır; emir seçilmeyen test değişmez.
+
+**Kapsam dışı:** Strateji karmasında emirler, saatlik veri, hazır kalıplar ve yapay zeka adayları, iki kademeli çıkış.
+
+## [x] G-1450…G-1452: Gün içi emirler strateji karmasında, sanal portföyde ve alarmlarda (Yağız 24.12)
+
+**Hedef:** `emir(...)` (zarar kes, kâr al, takip eden stop, limitli giriş) üç bölümde de çalışır; aynı strateji her yerde aynı sonucu verir.
+
+**Bitme şartı (test):**
+- G-1450 `tests/test_orders_portfolio.py`, `tests/tarayici/test_portfoy_testi.py`: karmadaki emirli kol tek testteki sonucu verir; Risk penceresindeki emirler karmada da çalışır; emirsiz karma değişmez.
+- G-1451 `tests/test_orders_live.py`, `tests/tarayici/test_kagit_islem.py`: gün gün yazılan kayıt aynı günden başlayan geçmiş testle aynı; dolan emir fiyatı ve nedeniyle listelenir; eski kayıt dosyası satırları değişmeden yeni sütunu alır.
+- G-1452 `tests/test_orders_live.py`, `tests/tarayici/test_dil.py`: alarm girişte ve limit emri konurken seviyeleri, gün içinde çalışan emri kapanıştan sonra bir kez haber verir; metin İngilizce ve Almancada çevrilir.
+
+**Kapsam dışı:** Canlı (gün içi) uyarı, aracı kuruma emir, Risk penceresindeki emirleri stratejiyle kaydetmek.

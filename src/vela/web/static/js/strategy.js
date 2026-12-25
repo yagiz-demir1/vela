@@ -14,18 +14,22 @@ import { setupBatchTest, showBatchTab } from './strategy-batch.js';
 import { setupStrategyBuilder } from './strategy-builder.js';
 import { setupStatusTab, showStatusTab } from './strategy-status.js';
 import { setupStrategyCompare } from './strategy-compare.js';
-import { setupPortfolioTab, showPortfolioTab } from './strategy-portfolio.js';
+import { setupPortfolioTab } from './strategy-portfolio.js';
 import { setupFactorTab } from './strategy-factor.js';
 import { isMissing, percent, decimal, tone, isoDay } from './format.js';
 import { strategyLabel } from './compare-table.js';
 import { $, element, card, statRow, confirmFirst, setBoxStatus, resultNote } from './dom.js';
-import { t, locale } from './i18n.js'; // G-160: grafik (tuval) seri adları sayfa çevirisine girmez
+import { t, locale, languageChoice } from './i18n.js'; // G-160: grafik (tuval) seri adları sayfa çevirisine girmez
 import { setupAssumptions, getAssumptions, getBenchmark, getTax, assumptionsLabel } from './assumptions.js';
-import { setupRisk, getRisk, riskLabel, riskRow } from './risk.js';
+import { setupRisk, getRisk, riskLabel, riskRow, ordersRow } from './risk.js';
 import { formatMoment } from './clock.js';
-import { chartTheme, themedChart } from './theme.js';
+import { chartTheme, fitCurve, themedChart } from './theme.js';
 import { layerReport } from './layer-report.js';
 import { downloadText, reportFileName, reportMarkdown, tableParts } from './report-export.js';
+import { exitReason, tradesCsv } from './trade-export.js';
+import {
+  PROFIT_FACTOR_HINT, SORTINO_HINT, WORST_BEST_HINT, WORST_BEST_LABEL, profitFactorText, showMeasureHints, worstBestText,
+} from './trade-measures.js';
 
 const CODE_KEY = 'vela.strateji.kod';
 const INDENT = '    ';
@@ -33,7 +37,9 @@ const STRATEGY_COLOR = '#2962ff';
 const BENCHMARK_COLOR = '#8f8f8f';
 const PERIOD_NAMES = { gelistirme: 'Geliştirme', final: 'Final' };
 
-export const EXAMPLE_CODE = `# Örnek: hızlı ortalama yavaş ortalamanın üstüne çıkınca al, altına inince sat.
+// G-1358: ilk açılışta editörde görünen örnek; yorumları sayfanın dilinde, kod her dilde aynı.
+const EXAMPLE_NOTES = {
+  tr: `# Örnek: hızlı ortalama yavaş ortalamanın üstüne çıkınca al, altına inince sat.
 # f: fiyatlar (f.close, f.open, f.high, f.low, f.volume; f.raw_close: düzeltilmemiş kapanış, seviye kuralları için)
 # g: göstergeler (g.sma(20), g.ema(50) …)
 # Haftalık/aylık: g.haftalik.sma(20), f.aylik.close … (en son biten haftanın/ayın değeri)
@@ -41,7 +47,27 @@ export const EXAMPLE_CODE = `# Örnek: hızlı ortalama yavaş ortalamanın üst
 # p: parametreler (aşağıdaki sözlükten: p.hizli, p.yavas)
 # Fonksiyon (giriş, çıkış) döndürür: ikisi de her gün için True ya da False.
 
-@strateji(ad="Ortalama kesişimi", parametreler={"hizli": 20, "yavas": 50})
+`,
+  en: `# Example: buy when the fast average crosses above the slow one, sell when it drops below.
+# f: prices (f.close, f.open, f.high, f.low, f.volume; f.raw_close: unadjusted close, for price-level rules)
+# g: indicators (g.sma(20), g.ema(50) …)
+# Weekly/monthly: g.haftalik.sma(20), f.aylik.close … (value of the last finished week/month)
+#   The value is written to every day: .shift(5) goes back 5 days, not 5 weeks; for a weekly average write g.haftalik.sma(20).
+# p: parameters (from the dictionary below: p.hizli = fast, p.yavas = slow)
+# The function returns (entry, exit): both are True or False for every day.
+
+`,
+  de: `# Beispiel: kaufen, wenn der schnelle Durchschnitt den langsamen nach oben kreuzt, verkaufen, wenn er darunter fällt.
+# f: Kurse (f.close, f.open, f.high, f.low, f.volume; f.raw_close: unbereinigter Schlusskurs, für Regeln mit Kursmarken)
+# g: Indikatoren (g.sma(20), g.ema(50) …)
+# Wöchentlich/monatlich: g.haftalik.sma(20), f.aylik.close … (Wert der letzten abgeschlossenen Woche/des Monats)
+#   Der Wert steht an jedem Tag: .shift(5) geht 5 Tage zurück, nicht 5 Wochen; für einen Wochenschnitt g.haftalik.sma(20).
+# p: Parameter (aus dem Wörterbuch unten: p.hizli = schnell, p.yavas = langsam)
+# Die Funktion gibt (Einstieg, Ausstieg) zurück: beide sind für jeden Tag True oder False.
+
+`,
+};
+export const EXAMPLE_CODE = `${EXAMPLE_NOTES[languageChoice()]}@strateji(ad="Ortalama kesişimi", parametreler={"hizli": 20, "yavas": 50})
 def kesisim(f, g, p):
     hizli = g.sma(p.hizli)
     yavas = g.sma(p.yavas)
@@ -109,21 +135,21 @@ function setupEditor() {
 const TABS = {
   kod: 'alt-kod', sonuc: 'alt-sonuc', kayitli: 'alt-kayitli', toplu: 'alt-toplu',
   bugun: 'alt-bugun', // G-130: bugünkü durum
-  portfoy: 'alt-portfoy', // 07.12: portföy testi ve korelasyon
   alarm: 'alt-alarm', // 10.12: bu panelde; 19.12 (G-852) açan düğme sol araç çubuğunda (açılış işi alarms.js'te)
 };
 
 // Üstteki ayarlardan hangisi hangi sekmede işe yarar (06.12): kullanılmayan ayar o sekmede gösterilmez.
 // Toplu test ve tarama hep geliştirme dönemindedir; Durum ve Kayıtlılar test yapmaz.
 const TAB_SETTINGS = {
-  kod: ['donem', 'maliyet', 'varsayim', 'karsilastir'], sonuc: ['donem', 'maliyet', 'varsayim', 'karsilastir'],
+  kod: ['donem', 'mum', 'maliyet', 'varsayim', 'karsilastir'], sonuc: ['donem', 'mum', 'maliyet', 'varsayim', 'karsilastir'],
   toplu: ['maliyet', 'varsayim'],
-  kayitli: [], bugun: [], alarm: [], portfoy: ['maliyet', 'varsayim'],
+  kayitli: [], bugun: [], alarm: [],
 };
 
 function showTabSettings(name) {
   const used = TAB_SETTINGS[name] ?? [];
   $('strateji-donem').closest('label').hidden = !used.includes('donem');
+  $('strateji-mum').closest('label').hidden = !used.includes('mum');
   $('strateji-maliyet').closest('label').hidden = !used.includes('maliyet');
   $('varsayimlar').hidden = !used.includes('varsayim');
   $('strateji-karsilastir').hidden = !used.includes('karsilastir'); // tek sembol karşılaştırması (07.12)
@@ -173,7 +199,7 @@ function setupMenus() {
   window.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeMenus(); });
   // Menüden pencere açan ya da sekme seçen düğmeler menüyü kapatır (Dönem/Maliyet değiştirirken açık kalır).
   for (const id of ['varsayimlar', 'risk-ayarlari', 'strateji-karsilastir']) $(id).addEventListener('click', () => closeMenus());
-  for (const id of ['strateji-donem', 'strateji-maliyet', 'test-baslangic', 'test-bitis', 'test-siniri']) {
+  for (const id of ['strateji-donem', 'strateji-mum', 'strateji-maliyet', 'test-baslangic', 'test-bitis', 'test-siniri']) {
     $(id).addEventListener('change', showTestSummary);
   }
   $('test-ayarlari').addEventListener('click', showDefaultPeriods);
@@ -195,7 +221,8 @@ function showTestSummary() {
   const cost = $('strateji-maliyet').disabled ? 'piyasa maliyeti' : `${costBps()} bps`; // Varsayımlar: piyasaya göre
   const range = $('test-baslangic').value || $('test-bitis').value ? ' · tarih aralığı' : '';
   const boundary = $('test-siniri').value ? ' · final sınırı değişti' : '';
-  $('test-ayar-ozet').textContent = `${period}${range}${boundary} · ${cost}${risk}`;
+  const hourly = $('strateji-mum').value === '1h' ? ' · saatlik' : ''; // G-1472
+  $('test-ayar-ozet').textContent = `${period}${hourly}${range}${boundary} · ${cost}${risk}`;
 }
 
 // G-395: Test ayarları açılınca seçili sembolün varsayılan dönemleri tarih alanlarının altına yazılır.
@@ -249,7 +276,6 @@ function showTab(name) {
   if (name === 'kayitli') loadSaved();
   if (name === 'toplu') showBatchTab();
   if (name === 'bugun') showStatusTab();
-  if (name === 'portfoy') showPortfolioTab();
 }
 
 function setupTabs() {
@@ -267,7 +293,7 @@ function renderSummary(result, request) {
   const last = result.equity.at(-1)?.time;
   const range = first !== undefined ? ` ${day(first)} – ${day(last)}` : '';
   const header = `${result.name} · ${request.symbol} · ${PERIOD_NAMES[result.period]} dönemi${range} · ${result.cost_bps ?? request.cost_bps} bps · `
-    + `${assumptionsLabel({ ...result.assumptions, tax: result.after_costs?.settings })} · günlük` // G-111: sonucun hangi varsayımla hesaplandığı
+    + `${assumptionsLabel({ ...result.assumptions, tax: result.after_costs?.settings })} · ${result.timeframe === '1h' ? 'saatlik' : 'günlük'}` // G-111: sonucun hangi varsayımla hesaplandığı
     + (result.risk ? ` · ${riskLabel(result.risk.settings)}` : '');
   summary.append(element('div', 'baslik', header));
 
@@ -293,6 +319,7 @@ function renderSummary(result, request) {
     ]));
   }
   if (result.risk) cards.append(riskRow(result.risk));
+  if (result.orders) cards.append(ordersRow(result.orders)); // G-1410
   summary.append(cards);
 }
 
@@ -328,7 +355,7 @@ function renderNotes(result) {
   }
 
   const period = PERIOD_NAMES[result.period].toLocaleLowerCase('tr-TR');
-  notes.append(note(`Bu ${period} döneminde ekrandan ${result.trials} deneme yapıldı. Ne kadar çok deneme yapılırsa `
+  notes.append(note(`Bu ${period} döneminde ekrandan ${result.trials ?? '?'} deneme yapıldı. Ne kadar çok deneme yapılırsa `
     + 'en iyi görünen sonucun şans olma ihtimali o kadar artar; sonucu başka varlıklarda da dene.', 'uyari-kutusu'));
   // Güvenilirlik denetimi 3 (07.12): deflated Sharpe (deneme sayısına göre düzeltilmiş; Karşılaştır'daki hesap).
   if (result.deflated_sharpe !== null && result.deflated_sharpe !== undefined) {
@@ -376,9 +403,12 @@ const METRIC_ROWS = [
   ['Yıllık getiri', 'annual_return', (v) => percent(v, true)],
   ['Yıllık oynaklık', 'annual_volatility', (v) => percent(v)],
   ['Sharpe', 'sharpe', (v) => decimal(v)],
+  ['Sortino', 'sortino', (v) => decimal(v), SORTINO_HINT],
   ['En büyük düşüş', 'max_drawdown', (v) => percent(v)],
   ['İşlem sayısı', 'trades', whole],
   ['İsabet oranı', 'hit_rate', (v) => percent(v)],
+  ['Kâr faktörü', 'profit_factor', (v, metrics) => profitFactorText(v, metrics.hit_rate), PROFIT_FACTOR_HINT],
+  [WORST_BEST_LABEL, 'avg_worst', (v, metrics) => worstBestText(metrics), WORST_BEST_HINT],
 ];
 
 function renderMetricsTable(result) {
@@ -388,10 +418,12 @@ function renderMetricsTable(result) {
   headRow.append(element('th', '', 'Metrik'), element('th', '', 'Strateji'), element('th', '', 'Al-tut'));
   head.append(headRow);
   const body = element('tbody');
-  for (const [label, key, format] of METRIC_ROWS) {
+  const hold = { ...result.benchmark, ...result.benchmark_annual };
+  for (const [label, key, format, hint] of METRIC_ROWS) {
     const row = element('tr');
-    const benchmark = key in result.benchmark ? format(result.benchmark[key]) : '–';
-    row.append(element('td', '', label), element('td', '', format(result.metrics[key])), element('td', '', benchmark));
+    if (hint) row.title = hint;
+    const benchmark = key in hold ? format(hold[key]) : '–';
+    row.append(element('td', '', label), element('td', '', format(result.metrics[key], result.metrics)), element('td', '', benchmark));
     body.append(row);
   }
   const row = element('tr'); // G-1012
@@ -502,41 +534,56 @@ const LAYER_SIDES = {
   'satım opsiyonu': { uzun: 'Satım opsiyonu · alınan', kisa: 'Satım opsiyonu · satılan' },
 };
 
+const sideText = (trade) => (trade.katman ? LAYER_SIDES[trade.katman][trade.yon] : trade.yon === 'kisa' ? 'Kısa' : 'Uzun');
+
 const TRADE_COLUMNS = [
   ['#', (trade, number) => String(number)],
-  ['Yön', (trade) => (trade.katman ? LAYER_SIDES[trade.katman][trade.yon] : trade.yon === 'kisa' ? 'Kısa' : 'Uzun')],
-  ['Giriş', (trade) => isoDay(trade.giris_tarihi)],
+  ['Yön', sideText],
+  ['Giriş', (trade) => `${isoDay(trade.giris_tarihi)}${trade.giris_turu === 'limit' ? ' · limit' : ''}`],
   ['Giriş fiyatı', (trade) => price(trade.giris_fiyati)],
   ['Çıkış', (trade) => (trade.cikis_tarihi ? isoDay(trade.cikis_tarihi) : 'açık')],
   ['Çıkış fiyatı', (trade) => price(trade.cikis_fiyati)],
   ['Getiri', (trade) => percent(trade.getiri, true)],
+  // G-1420: işlem sürerken giriş fiyatına göre uçlar (gün içi en düşük ve en yüksekle)
+  ['En kötü', (trade) => percent(trade.en_kotu, true), 'İşlem sürerken görülen en büyük kayıp, giriş fiyatına göre (MAE)'],
+  ['En iyi', (trade) => percent(trade.en_iyi, true), 'İşlem sürerken görülen en büyük kazanç, giriş fiyatına göre (MFE)'],
   ['Gün', (trade) => whole(trade.gun)],
 ];
+const HOURS_COLUMN = ['Süre (saat)', (trade) => whole(trade.saat)]; // G-1472: saatlik testte 'Gün' yerine
+// G-1410: gün içi emir varsa işlemin neden kapandığı (`engine/orders.py`).
+const REASON_COLUMN = ['Çıkış nedeni', (trade) => exitReason(trade) || '–'];
 
 function renderTrades(result) {
   const table = $('islem-tablosu');
+  const base = result.timeframe === '1h' ? [...TRADE_COLUMNS.slice(0, -1), HOURS_COLUMN] : TRADE_COLUMNS;
+  const columns = result.orders ? [...base, REASON_COLUMN] : base;
   const head = element('thead');
   const headRow = element('tr');
-  for (const [label] of TRADE_COLUMNS) headRow.append(element('th', '', label));
+  for (const [label, , hint] of columns) {
+    const cell = element('th', '', label);
+    if (hint) cell.title = hint;
+    headRow.append(cell);
+  }
   head.append(headRow);
   const body = element('tbody');
   if (result.trades.length === 0) {
     const row = element('tr');
     const cell = element('td', 'soluk-not', 'Bu dönemde işlem yok.');
-    cell.colSpan = TRADE_COLUMNS.length;
+    cell.colSpan = columns.length;
     row.append(cell);
     body.append(row);
   }
   // En yeni işlem üstte (TradingView'deki gibi); numara açılış sırasıdır.
   result.trades.map((trade, index) => [trade, index + 1]).reverse().forEach(([trade, number]) => {
     const row = element('tr');
-    for (const [label, value] of TRADE_COLUMNS) {
+    for (const [label, value] of columns) {
       const cell = element('td', label === 'Getiri' ? tone(trade.getiri) : '', value(trade, number));
       row.append(cell);
     }
     body.append(row);
   });
   table.replaceChildren(head, body);
+  $('islem-csv').disabled = result.trades.length === 0;
 }
 
 function renderEquityChart() {
@@ -569,7 +616,7 @@ function renderEquityChart() {
   }
   panel.benchmarkSeries.applyOptions({ title: t(panel.result.benchmark_label || 'Al-tut') }); // G-341
   panel.benchmarkSeries.setData(panel.result.benchmark_equity);
-  panel.equityChart.timeScale().fitContent();
+  fitCurve(panel.equityChart);
 }
 
 // Grafikte aynı adlı iki strateji parametreleriyle ayrılır; uzun etiket kısaltılır.
@@ -582,6 +629,7 @@ function chartTitle(row) {
 function showComparison(result) {
   panel.result = result;
   panel.request = null;
+  $('islem-csv').disabled = true;
   $('rapor-indir').disabled = true; // rapor tek testin; karşılaştırma tablosu kendi sekmesinde
   const table = $('islem-tablosu');
   const row = element('tr');
@@ -613,7 +661,7 @@ async function runTest() {
   const request = {
     code: $('strateji-kodu').value,
     symbol: panel.getSymbol(),
-    timeframe: '1d',
+    timeframe: $('strateji-mum').value, // G-1472: saatlik sadece kriptoda
     period: $('strateji-donem').value,
     cost_bps: costBps(),
     assumptions: getAssumptions(),
@@ -667,8 +715,17 @@ function downloadReport() {
     title: result.name, header: document.querySelector('#strateji-ozet .baslik')?.textContent ?? '',
     cards, notes, tables, code: request.code, created: formatMoment(now, SAVED_DATE),
   });
-  const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  downloadText(text, reportFileName(result.name, request.symbol, day));
+  downloadText(text, reportFileName(result.name, request.symbol, fileDay(now)));
+}
+
+const fileDay = (now) => `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+// G-1421: son tek testin işlemleri (.csv; Excel'de açılır)
+function downloadTrades() {
+  const { result, request } = panel;
+  if (!result?.trades?.length || !request) return;
+  downloadText(tradesCsv(result.trades, sideText, t, languageChoice()),
+    reportFileName(result.name, request.symbol, fileDay(new Date()), 'islemler', 'csv'), 'text/csv');
 }
 
 // --- Kayıtlı stratejilerim (G-103) ------------------------------------------------
@@ -809,6 +866,7 @@ async function showFinalLooks() {
 function setupControls() {
   $('strateji-test-et').addEventListener('click', runTest);
   $('rapor-indir').addEventListener('click', downloadReport);
+  $('islem-csv').addEventListener('click', downloadTrades);
   $('strateji-kaydet').addEventListener('click', saveCurrent);
   const period = $('strateji-donem');
   period.addEventListener('change', () => {
@@ -825,6 +883,7 @@ export function setupStrategyPanel({ getSymbol, onOpenSymbol }) {
   setupAssumptions();
   setupRisk();
   setupMenus();
+  showMeasureHints();
   setupBatchTest({ getCode: () => $('strateji-kodu').value, getCost: costBps, onOpenSymbol });
   setupStrategyBuilder({ writeCode, runTest }); // G-129, G-200
   setupStatusTab({ getCode: () => $('strateji-kodu').value, onOpenSymbol }); // G-130
@@ -832,6 +891,6 @@ export function setupStrategyPanel({ getSymbol, onOpenSymbol }) {
     getCode: () => $('strateji-kodu').value, getCost: costBps, onOpenSymbol, getSymbol,
     getPeriod: () => $('strateji-donem').value, showComparison,
   });
-  setupPortfolioTab({ getCode: () => $('strateji-kodu').value, getCost: costBps, getSymbol }); // 07.12
+  setupPortfolioTab({ getCode: () => $('strateji-kodu').value, getSymbol }); // 07.12; G-1430: atölye sayfası
   setupFactorTab({ getCost: costBps }); // G-390
 }

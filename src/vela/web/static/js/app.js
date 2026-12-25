@@ -22,8 +22,8 @@ import { TIMEFRAMES, timeframeByCode, isIntraday } from './timeframes.js';
 import { resolveSymbol } from './lists.js';
 import { fetchCandles, fetchSymbols, fetchVersion } from './api.js';
 import { state } from './state.js';
-import { $, span, setStatus, setLoading } from './dom.js';
-import { setupIndicatorPanel, renderIndicatorLegend, updateIndicators, reloadIndicatorDefs } from './indicator-panel.js';
+import { $, element, span, setStatus, setLoading } from './dom.js';
+import { setupIndicatorPanel, renderIndicatorLegend, updateIndicators, clearIndicators, reloadIndicatorDefs } from './indicator-panel.js';
 import { setupFinancialControls, loadFinancials } from './financials-view.js';
 import { setupListPanel, followSymbol, reloadUserLists, renderSymbolList } from './list-panel.js';
 import { setupStrategyPanel, loadSaved as loadSavedStrategies } from './strategy.js';
@@ -143,7 +143,7 @@ $('esitleme-kapat').addEventListener('click', () => { $('esitleme-bildirimi').hi
 let marksWarning = null;
 function showMarksMissing(why) {
   if (why) {
-    setStatus(MARKS_MISSING[why] ?? why, true);
+    setStatus(MARKS_MISSING[why] ?? why, true, null, true);
     marksWarning = $('durum').dataset.sira;
   } else if (marksWarning !== null) {
     if ($('durum').dataset.sira === marksWarning) setStatus('');
@@ -188,6 +188,7 @@ function renderLegend(bar) {
     second.append(span('ikinci', `Hacim ${parts.volume}`));
     if (state.warning) second.append(span('uyari', state.warning));
     box.append(first, second);
+    if (state.rollNote) box.append(element('div', 'uyari vadeli-uyarisi', state.rollNote)); // G-1520
   } else {
     box.append(first);
   }
@@ -247,7 +248,7 @@ async function loadChart() {
   try {
     const data = await fetchCandles(state.symbol, state.timeframe, state.currency);
     if (request !== state.request) return;
-    state.warning = data.warning;
+    [state.warning, state.rollNote] = [data.warning, data.roll_note];
     state.bars = data.candles || [];
     if (state.currency) { // G-340: çevrilen fiyat küçük olabilir (ör. 2 TL'lik hisse ≈ 0,05 $): daha çok ondalık
       const last = Math.abs(state.bars.at(-1)?.close ?? 100);
@@ -256,6 +257,7 @@ async function loadChart() {
     }
     followChartSymbol(); // seviye: yeni sembolün son kapanışı
     state.indexByTime = new Map(state.bars.map((bar, i) => [bar.time, i]));
+    clearIndicators(); // mumlardan önce: eski noktalar zaman ekseninde kalırsa görünen aralık kayar (G-1490)
     candleSeries.setData(seriesData(chartSettings, state.bars));
     drawings.setBars(drawingKey(), state.bars);
     corporateEvents.load(state.symbol, state.bars);
@@ -273,6 +275,7 @@ async function loadChart() {
   } catch (error) {
     if (request !== state.request) return;
     state.warning = null;
+    clearIndicators();
     candleSeries.setData([]);
     volumeSeries.setData([]);
     state.bars = [];
@@ -425,8 +428,10 @@ function setupSearch() {
   if (!input) return;
   const submit = () => {
     const symbol = resolveSymbol(state.symbols, input.value);
-    if (symbol) selectSymbol(symbol);
-    else if (input.value.trim()) setStatus(`Sembol bulunamadı: ${input.value.trim()}`, true);
+    if (symbol) {
+      input.blur(); // öneri kutusu grafiğin üstünde açık kalmasın (G-1496)
+      selectSymbol(symbol);
+    } else if (input.value.trim()) setStatus(`Sembol bulunamadı: ${input.value.trim()}`, true);
   };
   input.addEventListener('keydown', (event) => { if (event.key === 'Enter') submit(); });
   input.addEventListener('change', submit);
@@ -512,7 +517,7 @@ async function start() {
     setupGuide(); // G-201: ilk açılış rehberi
   } catch (error) {
     console.error('Start error', error);
-    setStatus('Başlatma hatası: ' + error.message, true);
+    setStatus('Başlatma hatası: ' + error.message, true, null, true);
   }
 
   const opening = startScreen(addressGiven); // G-922: adres boşsa son kalınan ya da seçilen sabit ekran

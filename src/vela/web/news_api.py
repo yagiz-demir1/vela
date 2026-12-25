@@ -57,12 +57,9 @@ def fold(text: str) -> str:
 
 
 def matches_symbol(source: str, title: str, symbol: str) -> bool:
-    """Başlık bu sembolün şirket bildirimi mi? Sadece şirket kaynakları; ilk kelime sembol ya da eki atılmış hâli."""
-    if news.kind_of(source) != "sirket" or not symbol:
-        return False
-    first = str(title or "").split(" ", 1)[0].upper()
-    symbol = symbol.upper()
-    return first in {symbol, symbol.split(".", 1)[0]}
+    """Başlık bu sembolün şirket bildirimi mi? Sadece şirket kaynakları; ilk kelime sembolün kendisi. KAP ".IS" eki
+    olmadan ve sadece BIST için yazar; öteki kaynaklarda ek atılmaz (G-1381: MRK.DE'ye ABD'deki MRK çıkıyordu)."""
+    return news.kind_of(source) == "sirket" and bool(symbol) and news.company_of(source, title) == symbol.upper()
 
 
 ARCHIVE_LIMIT = 500
@@ -104,7 +101,9 @@ def archive_table(folder: Path) -> pd.DataFrame | None:
         kinds = frame["type"].mask(empty, UNLABELLED)
         kinds = kinds.mask(empty & (frame["model"] == prefilter.MARK), FILTERED)
         frame = frame.assign(type=kinds.mask(empty & (frame["prompt_version"] == headline_log.WAITING), PENDING))
-        frame = frame.assign(time=frame["published_utc"].where(frame["published_utc"] != "", frame["seen_utc"]))
+        told = [news.published({"source": source, "published_utc": at}) or seen for source, at, seen in
+                zip(frame["source"], frame["published_utc"], frame["seen_utc"], strict=True)]  # G-1386
+        frame = frame.assign(time=told)
         frame = frame.assign(folded=[fold(title) for title in frame["title"]],
                              orgs_n=pd.to_numeric(frame[headline_archive.BREADTH], errors="coerce").fillna(0).astype(int))
         frame = frame.sort_values(["time", "seen_utc"], ascending=False, kind="stable").reset_index(drop=True)
@@ -263,10 +262,10 @@ def archive_list(folder: Path, *, q: str = "", kind: str = "", region: str = "",
         part = part[part["important"] == "1"]
     if wide:
         part = part[part["orgs_n"] >= headline_log.IMPORTANT_ORGS]
-    if since:
-        part = part[part["date"] >= since]
-    if until:
-        part = part[part["date"] <= until]
+    if since:  # G-1385: "T" taşıyan sınır andır (ekrandaki saat dilimine göre günün başı); yoksa UTC günü
+        part = part[part["time" if "T" in since else "date"] >= since]
+    if until:  # an verilirse o an girmez (ertesi günün başı)
+        part = part[part["time"] < until] if "T" in until else part[part["date"] <= until]
     needle = fold(q).strip()
     if needle:
         part = part[part["folded"].str.contains(needle, regex=False)]
@@ -284,8 +283,8 @@ def _row(raw: dict) -> dict:
     known = news.SOURCES.get(code)
     return {"id": raw.get("id", ""), "source": code, "source_title": known.title if known else code,
             "kind": news.kind_of(code), "title": raw.get("title", ""), "url": raw.get("url", ""),
-            "time": raw.get("published_utc") or raw.get("first_seen_utc") or "",
-            "time_is_first_seen": not raw.get("published_utc")}  # G-1244: kaynak saat vermedi, ilk okuma anı
+            "time": news.published(raw) or raw.get("first_seen_utc") or "",
+            "time_is_first_seen": not news.published(raw)}  # G-1244: kaynak saat vermedi, ilk okuma anı
 
 
 def register_news_routes(app: FastAPI, *, check_own_page: Callable[[Request], None],

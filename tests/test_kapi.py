@@ -11,6 +11,7 @@ import logging
 import re
 from ipaddress import ip_network
 from pathlib import Path
+from urllib.parse import unquote
 
 import httpx
 import pytest
@@ -385,9 +386,13 @@ def test_cookies_set_by_one_box_reach_nobody(gate, boxes):
     sign_in(first, AYSE)
     sign_in(second, BORA)
     boxes.headers = {"Set-Cookie": f"{session.COOKIE}=x; Path=/; Secure", "Clear-Site-Data": '"cookies"', "X-Site-Kapi": "giris",
-                     "Service-Worker-Allowed": "/", "Cache-Control": "public, max-age=999"}
+                     "Service-Worker-Allowed": "/", "Cache-Control": "public, max-age=999", "Reporting-Endpoints": 'x="https://a.example"', "NEL": "{}",
+                     "Access-Control-Allow-Origin": "*", "Refresh": "0", "Link": "</x>", "ETag": '"1"', "Content-Range": "bytes 0-1/2"}
     answer = first.get(SETTINGS)
-    assert not {"set-cookie", "clear-site-data", "x-site-kapi", "service-worker-allowed"} & set(answer.headers)
+    assert not {"set-cookie", "clear-site-data", "x-site-kapi", "service-worker-allowed", "reporting-endpoints", "nel", "refresh", "link",
+                "access-control-allow-origin"} & set(answer.headers)
+    assert (answer.headers["etag"], answer.headers["content-range"]) == ('"1"', "bytes 0-1/2")
+    assert answer.headers["content-security-policy"] == "worker-src 'none'"
     assert answer.headers["cache-control"] == "no-store"  # .csv gibi adresleri Cloudflare saklayıp başkasına verirdi
     assert first.get("/static/js/app.js").headers["cache-control"] == "private, no-cache"
     second.get(SETTINGS)
@@ -401,6 +406,43 @@ def test_marks_of_a_long_job_reach_the_page(browser, boxes):
     answer = browser.get(f"{PATH}is-1", headers={"X-Site-Kutu": mark(browser)})
     assert (answer.headers[PENDING], answer.headers[READY]) == ("is-1", "is-1")
     assert (boxes.requests[-1][0], boxes.requests[-1][1].url.path) == (IDS[AYSE], f"{PATH}is-1")
+
+
+def raw_status(gate, user, raw_path, query=b"", *, clock, origins=(SITE.encode(),)) -> int:
+    """Ham istek: `TestClient` adresi yollamadan önce kendisi sadeleştirirdi."""
+    headers = [(b"host", b"app.velmast.com"), (b"cookie", f"{session.COOKIE}={gate.sessions.start(user, clock.now)}".encode()),
+               (b"x-site-kutu", gate.sessions.box_mark(user).encode()), *((b"origin", origin) for origin in origins)]
+    scope = {"type": "http", "method": "POST", "path": unquote(raw_path.decode()), "raw_path": raw_path, "query_string": query,
+             "headers": headers, "client": (TUNNEL, 1)}
+    sent = []
+
+    async def receive():
+        await asyncio.sleep(5)
+
+    async def send(message):
+        sent.append(message)
+
+    asyncio.run(gate(scope, receive, send))
+    return sent[0]["status"]
+
+
+@pytest.mark.parametrize("path", ["/api/./x", "/a/../api/x", "/api/x/.", "/api/x/..", "/api//x", "//api/x",
+                                  "/api\\x", "/api/x#y"])
+def test_ambiguous_addresses_never_reach_a_box(gate, boxes, clock, path):
+    assert raw_status(gate, IDS[AYSE], path.encode(), clock=clock) == 400
+    assert boxes.requests == []
+
+
+def test_ordinary_addresses_still_pass(gate, boxes, clock):
+    for path in ("/", "/api/x/", "/api/listeler/a%23b%2Fc%5C..d", "/api/x.csv", "/api/x..y/%C3%A7"):
+        assert raw_status(gate, IDS[AYSE], path.encode(), b"a=../%23&b=//", clock=clock) == 200, path
+        assert boxes.requests[-1][1].url.raw_path == path.encode() + b"?a=../%23&b=//"
+    assert raw_status(gate, IDS[AYSE], b"/api/x", b"a=#", clock=clock) == 400
+
+
+def test_two_origins_are_refused(gate, boxes, clock):
+    assert raw_status(gate, IDS[AYSE], b"/api/x", origins=(b"https://kotu.example", SITE.encode()), clock=clock) == 400
+    assert boxes.requests == []
 
 
 # --- 5: başlıklar ------------------------------------------------------------------------------------------------------

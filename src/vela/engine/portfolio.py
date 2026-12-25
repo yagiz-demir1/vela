@@ -5,6 +5,7 @@ from typing import Collection
 import numpy as np
 import pandas as pd
 
+from vela.engine.mixed_cash import MixedCash, earned
 from vela.engine.shorting import carried_weights, price_factors
 
 
@@ -48,7 +49,7 @@ def cost_rates(cost_bps: "float | dict", closes: pd.DataFrame):
 
 def run_portfolio(
     closes: pd.DataFrame, weights: pd.DataFrame, cost_bps: "float | dict[str, float]" = 0.0,
-    cash_returns: pd.Series | None = None, short_interest: Collection[str] = ()
+    cash_returns: "pd.Series | MixedCash | None" = None, short_interest: Collection[str] = ()
 ) -> pd.DataFrame:
     """Çok varlıklı portföy için getiri ve sermaye eğrisi hesaplar.
 
@@ -57,6 +58,7 @@ def run_portfolio(
     (piyasaya göre maliyet, 07.12); sözlükte olmayan varlığın maliyeti 0 sayılmaz, hata verir. Sözlük değeri günlük
     seri de olabilir (hacme göre kayma, G-310): tarihle eşlenir, seri başlamadan önceki günlerde ilk değer kullanılır.
     Pozisyonun kullanılmayan kısmı (1 - Σ|w|) nakit kabul edilir ve varsa cash_returns oranında getiri kazanır (G-121).
+    Para birimleri karışıksa `MixedCash`: her varlığın boştaki payı kendi faizini kazanır (G-1400).
     `short_interest`: açığa satışı vadeliyle yapılan varlıklar (endeks, emtia). Onlarda teminat ve satış tutarı da faiz
     kazanır: boştaki pay 1 - Σ|w| yerine 1 - Σw sayılır, -1'de günlük faizin iki katı (G-1038).
     Ağırlıklar her gün hedefte tutulur (günlük yeniden dengeleme). Tabloda tek varlık varsa açığa satış
@@ -80,6 +82,7 @@ def run_portfolio(
     if ((weights != 0) & closes.isna()).any().any():
         raise ValueError("Fiyatı olmayan (NaN) varlığa ağırlık verilemez.")
 
+    cash_returns = earned(cash_returns, weights, short_interest)
     if cash_returns is not None:
         if not cash_returns.index.equals(closes.index):
             raise ValueError("cash_returns ile closes aynı tarihlere sahip olmalıdır.")

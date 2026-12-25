@@ -13,6 +13,7 @@ sadece geliştirme dönemi, her kombinasyon bir deneme (kaynak "parametre"), şa
 """
 
 import ast
+import re
 from functools import lru_cache
 from itertools import product
 from math import prod
@@ -84,7 +85,7 @@ def _text(value: int | float) -> str:
 def with_params(code: str, values: dict[str, int | float]) -> str:
     """Kodun kopyası: verilen parametrelerin değerleri değişmiş, gerisi (yorumlar dahil) aynen."""
     nodes = _number_nodes(code)
-    lines = code.splitlines(keepends=True)
+    lines = re.split(r"(?<=\n)|(?<=\r)(?!\n)", code)  # ast gibi: sayfa sonu ve U+2028 satır bölmez (G-1405)
     starts = [0]
     for line in lines:
         starts.append(starts[-1] + len(line))
@@ -110,7 +111,8 @@ def range_values(start: float, stop: float, step: float) -> list[int | float]:
         raise ValueError(f"Bir parametre en çok {MAX_VALUES} değer alabilir ({count} çıktı); adımı büyüt.")
     whole = all(float(x).is_integer() for x in (start, stop, step))
     values = [start + i * step for i in range(count)]
-    return [int(round(v)) for v in values] if whole else [round(v, 10) for v in values]
+    # 10,5 adımıyla gelen 20,0 da 20 yazılır: gün sayısı tam sayı isteyen göstergede çalışsın (G-1405)
+    return [int(round(v)) if whole or float(round(v, 10)).is_integer() else round(v, 10) for v in values]
 
 
 def oner_adim(araliklar: dict[str, dict]) -> dict[str, int | float]:

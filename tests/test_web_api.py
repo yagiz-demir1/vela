@@ -228,6 +228,18 @@ def test_indicator_calculation_sma_with_params(client):
     assert pts[0]["value"] == pytest.approx(102.0)  # (100+101+102+103+104)/5
 
 
+def test_indicator_price_source(client):
+    """G-1437: fiyat kaynağı sadece kapanışa bakan göstergelerde seçilir; bilinmeyen kaynak 400."""
+    query = {"symbol": "AAPL", "name": "sma", "window": 1}
+    candles = client.get("/api/candles", params={"symbol": "AAPL"}).json()["candles"]
+    data = client.get("/api/indicator", params={**query, "price_source": "high"}).json()
+    assert data["price_source"] == "high"
+    assert [p["value"] for p in data["series"][0]["points"]] == pytest.approx([c["high"] for c in candles])
+    assert client.get("/api/indicator", params={**query, "price_source": "x"}).status_code == 400
+    assert client.get("/api/indicator", params={"symbol": "AAPL", "name": "atr", "price_source": "high"}).status_code == 400
+    listed = {d["name"]: d.get("price_source") for d in client.get("/api/indicators").json()}
+    assert listed["sma"] is True and listed["atr"] is False
+
 def test_indicator_calculation_macd_multi_outputs(client):
     response = client.get("/api/indicator", params={"symbol": "AAPL", "name": "macd"})
     assert response.status_code == 200
@@ -592,7 +604,7 @@ def all_data_in_development_period(monkeypatch):
     monkeypatch.setenv("VELA_HOLDOUT_START", "2030-01-01")
 
 
-def in_process(code, prices, params=None, timeout=10.0, memory_mb=1024, timings=None, layers=False):
+def in_process(code, prices, params=None, timeout=10.0, memory_mb=1024, timings=None, layers=False, orders=False):
     """Testlerde hızlı olsun diye stratejiyi aynı süreçte çalıştırır (ayrı süreç G-093'ün testlerinde)."""
     strategy = compile_strategy(code)
     params = params or {}
@@ -614,14 +626,18 @@ def test_strategy_test_returns_metrics_curves_and_trades(strategy_app):
     data = post_test(TestClient(strategy_app, base_url=BASE), cost_bps=0).json()
     assert data["name"] == "Ilk gunden sonra" and data["params"] == {"esik": 100.5} and data["warning"] is None
     assert set(data["metrics"]) == {"total_return", "annual_return", "annual_volatility", "sharpe", "max_drawdown",
-                                    "trades", "hit_rate", "real_total_return"}
-    assert set(data["benchmark"]) == {"total_return", "sharpe", "max_drawdown", "real_total_return"}
+                                    "trades", "hit_rate", "real_total_return", "sortino", "profit_factor", "avg_worst", "avg_best"}
+    assert set(data["benchmark"]) == {"total_return", "sharpe", "sortino", "max_drawdown", "real_total_return"}
     times = [c["time"] for c in TestClient(strategy_app).get("/api/candles?symbol=THYAO.IS").json()["candles"]]
     assert [p["time"] for p in data["equity"]] == times == [p["time"] for p in data["benchmark_equity"]]
     assert data["metrics"]["trades"] == 1
     # Kapanış 100…109; ilk gün 100 < 100,5: işlem 2. gün (101) açılır, açık kalır (çıkış null; getiri son kapanışa).
+    candles = TestClient(strategy_app).get("/api/candles?symbol=THYAO.IS").json()["candles"]
+    lows, highs = ([101.0, *(c[key] for c in candles[2:])] for key in ("low", "high"))
     assert data["trades"] == [{"giris_tarihi": "2024-01-02", "giris_fiyati": 101.0, "cikis_tarihi": None,
-                               "cikis_fiyati": None, "yon": "uzun", "getiri": pytest.approx(109 / 101 - 1), "gun": 8}]
+                               "cikis_fiyati": None, "yon": "uzun", "getiri": pytest.approx(109 / 101 - 1), "gun": 8,
+                               "en_kotu": pytest.approx(min(lows) / 101 - 1), "en_iyi": pytest.approx(max(highs) / 101 - 1),
+                               "net_getiri": pytest.approx(109 / 101 - 1)}]  # G-1420; maliyet 0
     assert isinstance(data["trades"][0]["gun"], int)
     assert data["metrics"]["total_return"] == pytest.approx(109 / 101 - 1)  # maliyet 0
     assert data["benchmark"]["total_return"] == pytest.approx(109 / 100 - 1)
@@ -745,7 +761,7 @@ def period_app(tmp_path, monkeypatch):
     """Final sınırı 2024-04-01; stratejiye verilen fiyat tabloları `seen`'e yazılır."""
     seen = []
 
-    def recording(code, prices, params=None, timeout=10.0, memory_mb=1024, timings=None, layers=False):
+    def recording(code, prices, params=None, timeout=10.0, memory_mb=1024, timings=None, layers=False, orders=False):
         seen.append(prices)
         return in_process(code, prices, params)
 

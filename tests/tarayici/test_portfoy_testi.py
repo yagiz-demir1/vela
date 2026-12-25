@@ -1,4 +1,4 @@
-"""Strateji karması sekmesi (07.12; 10.12'ye kadar adı "Portföy"): birden çok strateji aynı hesapta test edilir;
+"""Strateji karması (07.12; 10.12'ye kadar adı "Portföy"; 24.12'den beri Strateji atölyesinin sayfası): birden çok strateji aynı hesapta test edilir;
 korelasyon tablosu ve sermaye eğrileri."""
 
 ROWS = "#portfoy-kollar .portfoy-kol"
@@ -6,7 +6,7 @@ ROWS = "#portfoy-kollar .portfoy-kol"
 
 def open_tab(app):
     app.open()
-    app.strategy_tab("portfoy")
+    app.open_workshop("karma")
     app.page.wait_for_function("() => document.querySelectorAll('#portfoy-kollar .portfoy-kol').length >= 2")
 
 
@@ -64,11 +64,54 @@ def test_rows_can_be_added_removed_and_weights_must_be_complete(app):
     assert app.problems == []
 
 
-def test_tab_is_named_strategy_mix_not_portfolio(app):
-    """10.12 (Yağız): Vela alım-satım platformu değil; sekmenin adı "Portföy" değil "Strateji karması"."""
+def test_strategy_mix_is_a_workshop_page_not_a_chart_tab(app):
+    """24.12 (Yağız): karma testi grafik ekranından Strateji atölyesine taşındı. Ad "Portföy" değil (10.12)."""
     app.open()
-    assert app.page.text_content("#sekme-portfoy").strip() == "Strateji karması"
-    app.strategy_tab("portfoy")
-    assert app.page.get_attribute("#sekme-portfoy", "aria-selected") == "true"
-    assert "Portföy" not in app.page.inner_text("#alt-portfoy")
+    assert app.page.locator("#sekme-portfoy").count() == 0 and app.page.locator("#alt-panel #portfoy-test-et").count() == 0
+    app.open_workshop("karma")
+    assert app.page.text_content("#sayfa-karma").strip() == "Strateji karması"
+    assert app.page.get_attribute("#sayfa-karma", "aria-pressed") == "true"
+    assert "Portföy" not in app.page.inner_text("#karma")
+    assert app.page.is_hidden("#grafik") and app.page.is_hidden("#alt-panel")  # tam sayfa
+    app.page.click("#karma-geri")
+    assert not app.page.is_visible("#karma")
+    assert app.problems == []
+
+
+def test_cost_and_risk_rules_are_set_on_the_page(app):
+    open_tab(app)
+    bodies = []
+    app.page.on("request", lambda request: bodies.append(request.post_data_json)
+                if request.method == "POST" and request.url.endswith("/api/strategy/portfolio") else None)
+    for index in range(2):
+        app.page.locator(ROWS).nth(index).locator(".portfoy-hedef").select_option("Emtia")
+    app.page.click("#karma [data-risk-ac]")
+    app.page.fill("#risk-oynaklik", "15")
+    app.page.click("#risk-formu button[type=submit]")
+    assert "15" in app.page.inner_text("#karma [data-risk-ozeti]")
+    assert app.page.is_disabled("#karma-maliyet")  # maliyet piyasaya göre (varsayılan)
+    app.page.click("#karma [data-varsayim-ac]")
+    app.page.select_option("#varsayim-maliyet", "fixed")
+    app.page.click("#varsayim-formu button[type=submit]")
+    app.page.fill("#karma-maliyet", "25")
+    run(app)
+    assert bodies[-1]["cost_bps"] == 25 and bodies[-1]["risk"]["vol_target_pct"] == 15
+    app.page.fill("#karma-maliyet", "")
+    with app.page.expect_response("**/api/strategy/portfolio", timeout=90_000):
+        app.page.click("#portfoy-test-et")
+    assert bodies[-1]["cost_bps"] == 10  # boş kutu maliyetsiz test demek değil
+    assert app.problems == []
+
+
+def test_intraday_orders_from_the_risk_window_show_their_counts(app):
+    """G-1450: Risk penceresindeki kâr al karmada da çalışır; özet kaç işlemin emirle kapandığını yazar."""
+    open_tab(app)
+    for index in range(2):
+        app.page.locator(ROWS).nth(index).locator(".portfoy-hedef").select_option("Emtia")
+    app.page.click("#karma [data-risk-ac]")
+    app.page.fill("#risk-kar", "3")
+    app.page.click("#risk-formu button[type=submit]")
+    run(app)
+    row = app.page.inner_text("#portfoy-ozet .emir-satiri")
+    assert "Kâr alla çıkış" in row and "Sırası bilinmeyen gün" in row
     assert app.problems == []

@@ -6,13 +6,14 @@
 // G-844: grafik altındaki Tarama sekmesi kaldırıldı; sağlamlık haritası ve sağlam bölge burada (param-map.js).
 // G-1011: haritanın üstünde en iyi ayar, bütün ayarların ortalaması ve al-tut yan yana.
 
+import { defaultRange, valueCount } from './param-range.js';
 import {
   fetchSavedStrategies, fetchSavedStrategy, fetchResearchSessions, fetchResearch, startResearch, stopResearch,
   postCodeParams, fetchParamLimits, postParamSteps,
 } from './api.js';
 import { percent, decimal, isoDay } from './format.js';
 import { locale } from './i18n.js';
-import { $, element, messageRow } from './dom.js';
+import { $, element, messageRow, splitDataWarning } from './dom.js';
 import { bindPageButton, onPageChange, showPage } from './pages.js';
 import { getAssumptions } from './assumptions.js';
 import { createSymbolPicker } from './research-symbols.js';
@@ -46,26 +47,6 @@ const page = {
 };
 
 // --- Parametreler ------------------------------------------------------------------
-
-/** Başlangıçtan bitişe (dahil) değer sayısı; geçersizse 0. */
-export function valueCount(start, stop, step) {
-  if (![start, stop, step].every(Number.isFinite) || step <= 0 || start > stop) return 0;
-  return Math.floor((stop - start) / step + 1e-9) + 1;
-}
-
-/** Varsayılan aralık: değerin yarısından bir buçuk katına (eksi değerde tersi), ~5 değer; tam sayılar tam sayı kalır,
- * pozitif tam sayı 1'in altına inmez. Sıfırda tek değer (0…0). */
-export function defaultRange(value) {
-  const whole = Number.isInteger(value);
-  let low = Math.min(value / 2, value * 1.5);
-  let high = Math.max(value / 2, value * 1.5);
-  if (whole) {
-    low = value > 0 ? Math.max(1, Math.round(low)) : Math.round(low);
-    high = Math.max(low, Math.round(high));
-  }
-  const step = whole ? Math.max(1, Math.round((high - low) / 4)) : Number(((high - low) / 4).toPrecision(2));
-  return { start: Number(low.toPrecision(6)), stop: Number(high.toPrecision(6)), step: step > 0 ? step : 1 };
-}
 
 function numberInput(field, value) {
   const input = element('input', 'kucuk-kontrol sayi');
@@ -342,7 +323,7 @@ function renderStatus() {
   ];
   if (session.start_date) items.push(statusItem('Başlangıç günü', `${isoDay(session.start_date)} (önceki veri sadece göstergeleri ısıttı)`));
   if (page.data.period) items.push(statusItem('Dönem', `${isoDay(page.data.period.start)} – ${isoDay(page.data.period.end)}`));
-  for (const text of page.data.period?.missing ?? []) items.push(statusItem('Eksik veri', text.replace(/^Eksik veri: /, ''))); // G-1161
+  for (const text of page.data.period?.missing ?? []) items.push(statusItem(...splitDataWarning(text))); // G-1161, G-1520
   if (session.message) items.push(element('span', '', session.message));
   const previous = page.previous && !running; // hâlâ süren arama güncel sayılır
   if (previous) items.unshift(element('span', 'onceki-arama', 'Önceki arama'));
