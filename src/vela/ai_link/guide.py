@@ -13,7 +13,7 @@ RULES = """Velmast is a backtesting program on the user's own computer. These to
 Rules that keep results honest:
 1. Every test counts as a trial and makes the luck test stricter, for the user too. Write the idea and its reason first, then
    test it. Do not fish through many small variations.
-2. Data from {cutoff} onwards (the "final period") is reserved. No tool can test on it or show test results from it. Only the
+2. Data from {cutoff} onwards (the "final period") is reserved. No tool runs a test on it or shows test results from it. Only the
    user can open it, in the app. `scan` shows today's market, which lies inside it: never use a scan to find or judge a rule. Do not try to work around this, and do not choose strategies by what you remember of that period.
 3. A higher return alone proves nothing. Compare with buy and hold (`benchmark`): Sharpe, drawdown, `without_best`, costs.
 4. Before you call a strategy good, run it with start_search (mode "own") and read `luck_p`: the probability that the best of
