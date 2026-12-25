@@ -50,6 +50,8 @@ export const TOPICS = [
     text: [
       '"Göstergeler" menüsünden gösterge eklersin; faiz ve enflasyon serileri de buradadır.',
       'Piyasanın geneli: endeks hisselerinin yüzde kaçı yükselişte, VIX ve getiri eğrisi. Genişlik bir gün geriden gelir.',
+      'Fiyat yapısı: kapanışın mumdaki yeri, tepe ve dip kırılımları, dolmamış boşluklar, TD sayımı.',
+      'Mevsimsellik: bu takvim ayının önceki yıllardaki ortalama getirisi. En az 5 yıl ister; tek başına kanıt değildir.',
       'Göstergenin ayar penceresinde uzunluk ve çizgi biçimi değişir.',
       '"Kendi göstergen": Python fonksiyonu yazarsın; "Dene" ile denetlenir, kod ayrı süreçte sınırlı izinle çalışır.',
     ],

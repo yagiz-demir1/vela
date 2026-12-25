@@ -1,7 +1,7 @@
 // Göstergenin görünümü (G-1435…G-1438): yöne göre renk, histogram renkleri, bant dolgusu, çizgi türü, seviyeler ve
 // "varsayılanım" kaydı. Buradaki hesaplar sayfaya dokunmaz; grafiğe `indicator-panel.js` uygular.
 
-import { outputStyle } from './indicators.js';
+import { HISTOGRAM_COLOR, outputStyle } from './indicators.js';
 
 export const UP_COLOR = '#1fae63';
 export const DOWN_COLOR = '#f23645';
@@ -24,19 +24,23 @@ export const PRICE_SOURCES = [
 const slope = (output) => ({ [output]: { mode: 'yon', lineWidth: 2 } });
 const zones = (output) => ({ [output]: { mode: 'seviye' } });
 const pair = (rising, falling) => ({ [rising]: { color: UP_COLOR }, [falling]: { color: DOWN_COLOR } });
+// Boşluk kapanınca çizgi kesilir: nokta, değeri olmayan mumları birbirine bağlamaz (G-1580).
+const dots = (color) => ({ color, lineStyle: 'daire' });
+const aboveZero = { mode: 'seviye', color: DOWN_COLOR }; // tek seviye (0): üstünde yeşil, altında kırmızı
 const signed = { hist: { mode: 'isaret' } };
 
 /** Bilinen göstergelerin fabrika görünümü; burada olmayan çizgi eskisi gibi tek renktir. */
 const LOOKS = {
-  ...Object.fromEntries(['t3', 'mavilim', 'hma', 'kama', 'dema', 'tema', 'zlema', 'alma', 'mcginley', 'stc']
+  ...Object.fromEntries(['t3', 'mavilim', 'hma', 'kama', 'dema', 'tema', 'zlema', 'alma', 'mcginley', 'stc', 'super_smoother']
     .map((name) => [name, slope(name)])),
-  ...Object.fromEntries(['rsi', 'mfi', 'cci', 'williams_r', 'crsi', 'ultimate', 'cmo'].map((name) => [name, zones(name)])),
+  ...Object.fromEntries(['rsi', 'mfi', 'cci', 'williams_r', 'crsi', 'ultimate', 'cmo', 'ibs', 'laguerre_rsi',
+    'oynaklik_yuzdelik', 'hacim_orani'].map((name) => [name, zones(name)])),
   supertrend: { supertrend: { mode: 'fiyat', lineWidth: 2 } },
   atr_stop: { atr_stop: { mode: 'fiyat', lineWidth: 2 } },
   psar: { psar: { mode: 'fiyat', lineStyle: 'daire' } },
   ott: { ott: { mode: 'cikti:mavg', lineWidth: 2 } },
   most: { most: { mode: 'cikti:exmov', lineWidth: 2 } },
-  macd: signed, ppo: signed, awesome: signed, squeeze: signed,
+  macd: signed, ppo: signed, awesome: signed, squeeze: signed, pvo: signed,
   adx: pair('plus_di', 'minus_di'),
   aroon: pair('aroon_up', 'aroon_down'),
   vortex: pair('vi_plus', 'vi_minus'),
@@ -46,6 +50,15 @@ const LOOKS = {
   fraktal: { ust: { color: DOWN_COLOR, lineStyle: '1' }, alt: { color: UP_COLOR, lineStyle: '1' } },
   alligator: { cene: { color: '#2962ff' }, dis: { color: DOWN_COLOR }, dudak: { color: UP_COLOR } },
   goreli_hacim: { goreli_hacim: { mode: 'seviye' } },
+  // G-1580…1582
+  chande_kroll: pair('long', 'short'),
+  td_sayim: pair('yukselis', 'dusus'),
+  qqe: { stop: { mode: 'cikti:qqe' } },
+  heikin_ashi: { acilis: { mode: 'cikti:kapanis', lineWidth: 2 } },
+  onceki_donem: { yuksek: { color: DOWN_COLOR }, dusuk: { color: UP_COLOR }, kapanis: { color: HISTOGRAM_COLOR, lineStyle: '1' } },
+  deger_boslugu: { boga_ust: dots(UP_COLOR), boga_alt: dots(UP_COLOR), ayi_ust: dots(DOWN_COLOR), ayi_alt: dots(DOWN_COLOR) },
+  piyasa_yapisi: { yapi: aboveZero, kirilim: { color: HISTOGRAM_COLOR } },
+  mevsimsellik: { mevsimsellik: aboveZero },
 };
 
 /** Arası boyanan çizgi çiftleri: [üst, alt]. Bantlar orta çizginin, Ichimoku bulutu üstteki çizginin rengini alır. */

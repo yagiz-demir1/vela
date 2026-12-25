@@ -308,10 +308,9 @@ def _previous_key(key: int) -> int:
     return key - 1  # gün, ay (yıl·12 + ay) ve yıl
 
 
-def pivot(high: pd.Series, low: pd.Series, close: pd.Series, period: int = 1) -> pd.DataFrame:
-    """Klasik pivot noktaları: takvimde hemen önceki dönemin en yüksek, en düşük ve son kapanışından.
+def previous_period(high: pd.Series, low: pd.Series, close: pd.Series, period: int = 1) -> tuple[np.ndarray, ...]:
+    """Her mum için takvimde hemen önceki dönemin en yükseği, en düşüğü ve son kapanışı (pivot ve önceki dönem seviyeleri).
 
-    P = (Y + D + K) / 3, R1 = 2P − D, S1 = 2P − Y, R2 = P + (Y − D), S2 = P − (Y − D).
     Dönem mumdan kısaysa mumun kendi dönemi kullanılır (aylık grafikte "hafta" → önceki ay).
     Verideki ilk dönem yarım olabilir: onun değerleri kullanılmaz. Önceki dönemde hiç mum yoksa (tatil haftası,
     gün dönemi için hafta sonu sonrası pazartesi hariç) değer boştur; gün döneminde önceki **işlem** günü esas alınır.
@@ -330,7 +329,15 @@ def pivot(high: pd.Series, low: pd.Series, close: pd.Series, period: int = 1) ->
     gap &= keys_arr // _KEY_SPAN != 0
     previous.loc[gap] = np.nan
     rows = previous.loc[keys.to_numpy()]
-    h, lo, c = rows["high"].to_numpy(), rows["low"].to_numpy(), rows["close"].to_numpy()
+    return rows["high"].to_numpy(), rows["low"].to_numpy(), rows["close"].to_numpy()
+
+
+def pivot(high: pd.Series, low: pd.Series, close: pd.Series, period: int = 1) -> pd.DataFrame:
+    """Klasik pivot noktaları: önceki dönemin en yüksek, en düşük ve son kapanışından (`previous_period`).
+
+    P = (Y + D + K) / 3, R1 = 2P − D, S1 = 2P − Y, R2 = P + (Y − D), S2 = P − (Y − D).
+    """
+    h, lo, c = previous_period(high, low, close, period)
     p = (h + lo + c) / 3
     return pd.DataFrame({"p": p, "r1": 2 * p - lo, "s1": 2 * p - h, "r2": p + (h - lo), "s2": p - (h - lo)},
                         index=close.index)

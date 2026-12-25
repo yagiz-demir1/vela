@@ -106,3 +106,13 @@ test('bant dolgusu: her mum aralığı bir dörtgen, üst çizgi alta inince öt
   layer.paneViews()[0].renderer().draw({ useMediaCoordinateSpace: (draw) => draw({ context, mediaSize: { width: 100 } }) });
   assert.deepEqual(fills, ['yesil', 'kirmizi']);
 });
+
+test('G-1580: boşluk noktayla çizilir, sayım ve yapı kendi rengindedir, çizgi türü sonradan değişebilir', () => {
+  const gap = { name: 'deger_boslugu', outputs: ['boga_ust', 'boga_alt', 'ayi_ust', 'ayi_alt'], display: 'fiyat' };
+  assert.strictEqual(lineLook(gap, null, 'boga_ust', 0).lineStyle, 'daire');
+  assert.strictEqual(lineLook(gap, null, 'ayi_alt', 3).color, DOWN_COLOR);
+  assert.strictEqual(lineLook(gap, { boga_ust: { lineStyle: '0' } }, 'boga_ust', 0).lineStyle, '0');
+  const structure = { name: 'piyasa_yapisi', outputs: ['yapi', 'kirilim'], display: 'panel', levels: [0] };
+  const look = lineLook(structure, null, 'yapi', 0);
+  assert.deepStrictEqual(rowColors([{ yapi: 1 }, { yapi: -1 }], 'yapi', look, [], [0]), [UP_COLOR, DOWN_COLOR]);
+});

@@ -306,17 +306,22 @@ const GROUPS = [
   ['Hareketli ortalamalar', ['sma', 'ema', 'wma', 'hma', 'dema', 'tema', 'vwma', 'kama', 'alma', 'zlema', 'mcginley',
     't3', 'mavilim', 'smma', 'alligator', 'zarf', 'ema_serit']], // G-600: topluluk göstergeleri
   ['Trend', ['supertrend', 'psar', 'adx', 'aroon', 'ichimoku', 'chandelier', 'linreg', 'vortex', 'chop', 'ott', 'hott', 'lott',
-    'atr_stop']],
+    'atr_stop', 'trend_sablonu', 'r_kare', 'chande_kroll', 'heikin_ashi',
+    'super_smoother']], // G-1581
   ['Momentum', ['rsi', 'stoch_rsi', 'macd', 'stochastic', 'williams_r', 'cci', 'roc', 'momentum', 'awesome', 'zscore',
     'ppo', 'trix', 'ultimate', 'coppock', 'fisher', 'elder', 'crsi', 'goreli_guc', 'sektor_rsi_fark', 'sektor_getiri_fark', // G-630
-    'rvi', 'macd_dema', 'stc', 'tsi', 'kst', 'cmo', 'wavetrend', 'verimlilik']],
+    'rvi', 'macd_dema', 'stc', 'tsi', 'kst', 'cmo', 'wavetrend', 'verimlilik',
+    'clenow', 'momentum_12_1', 'qqe', 'laguerre_rsi', 'dpo', 'bop', 'sharpe_kayan', 'mevsimsellik']],
+  // G-1580: mumların birbirine göre yeri
+  ['Fiyat yapısı', ['ibs', 'piyasa_yapisi', 'deger_boslugu', 'td_sayim', 'ayi_mum']],
   // G-1500, G-1502: tek sembolün fiyatında olmayan bilgi
   ['Piyasanın geneli', ['genislik', 'yukselen_dusen', 'mcclellan', 'yeni_zirve_dip', 'endeks_beta', 'endeks_korelasyon',
     'vix', 'getiri_egrisi']],
-  ['Hacim', ['obv', 'mfi', 'cmf', 'vwap', 'vwap_gun', 'vwap_zirve_dip', 'ad', 'chaikin_osc', 'force', 'goreli_hacim', 'eom', 'pvt', 'klinger']],
+  ['Hacim', ['obv', 'mfi', 'cmf', 'vwap', 'vwap_gun', 'vwap_zirve_dip', 'ad', 'chaikin_osc', 'force', 'goreli_hacim', 'eom', 'pvt', 'klinger',
+    'pvo', 'hacim_orani', 'nvi', 'pvi']],
   ['Oynaklık ve kanallar', ['bollinger', 'keltner', 'donchian', 'atr', 'stddev', 'bollinger_b', 'bollinger_width',
-    'squeeze', 'hv', 'ulcer', 'atr_yuzde', 'yang_zhang', 'mass', 'dusus']],
-  ['Destek ve direnç', ['pivot', 'fraktal']],
+    'squeeze', 'hv', 'ulcer', 'atr_yuzde', 'yang_zhang', 'mass', 'dusus', 'wvf', 'oynaklik_yuzdelik']],
+  ['Destek ve direnç', ['pivot', 'fraktal', 'onceki_donem']],
   ['Topluluk göstergeleri', ['most', 'boga_mum', 'ekosistem', 'endeks_fark', 'trend_cizgisi', 'trend_kirilimi', // G-601
     'oto_trend', 'oto_trend_kirilimi', 'pozitif_uyumsuzluk', // 12.12 (G-602)
     'puan_sistemi', 'oscp', 'stoch_yavas', 'smi', 'pmo']], // G-603
