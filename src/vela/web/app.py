@@ -27,6 +27,7 @@ Yeni arayüz (tarayıcıda çalışan sayfa, `static/`) veriyi buradan JSON olar
 - `/api/history...`: sonuç geçmişi ve karşılaştırma (G-117, `history_api.py`); test yolları sonucu kendiliğinden kaydeder.
 - `POST /api/strategy/test`, `GET /api/strategy/periods`: ekranda yazılan Python stratejisinin testi (G-094,
   `strategy_test_api.py`). Kod çalıştıran istek sadece kendi sayfamızdan kabul edilir (`check_own_page`).
+- `POST /mcp`, `/api/yapay-zeka-baglantisi`: yapay zekâ bağlantısı (G-1550, `vela/ai_link`); varsayılan kapalı.
 - `GET /`: ön yüz.
 
 Çekirdek (veri, göstergeler, motor) burada tekrar yazılmaz; sadece çağrılır.
@@ -53,6 +54,7 @@ import vela.data.intraday as intraday
 import vela.indicators.builtin  # noqa: F401  (yerleşik göstergeler kayıt sistemine eklenir)
 from vela.indicators.coverage import roll_short_note
 from vela import site_mode
+from vela.ai_link import server as ai_link
 from vela.data.explorer import explorer_tree
 from vela.data.history import DEFAULT_START, EARLY_MISSING, EARLY_STARTS, EarlyYears, history_start, lacks_early_years
 from vela.data.loader import forget_latest_day, needs_final_close
@@ -610,7 +612,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     register_scorecard_routes(app, chain_rows=workspace_chain_rows(causal_work))  # G-171: ileri test karnesi
     # 11.12: Haberler → Başlıklar ve grafikte şirket bildirimi işaretleri (aynı başlık arşivi)
     register_news_routes(app, check_own_page=check_own_page, news_fetch=news_fetch, news_refresh=news_refresh)
-
+    ai_link.install(app, check_own_page=check_own_page, own_hosts=OWN_HOSTS)  # G-1550: yapay zekâ bağlantısı (MCP)
     if STATIC_DIR.is_dir():
         app.mount("/static", CheckedStaticFiles(directory=STATIC_DIR), name="static")
 

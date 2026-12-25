@@ -3,8 +3,8 @@
 import { $ } from './dom.js';
 import { isoDay } from './format.js';
 import {
-  checkForUpdate, clearErrorLog, createBackup, deleteGeminiKey, fetchBackups, fetchDataRefresh, fetchErrorLog, fetchErrorText, fetchGeminiKey, fetchSearchBudget, fetchVersion, saveSearchLimit,
-  openBackupFolder, openErrorFolder, restoreBackup, saveGeminiKey, saveProblemReport, startDataRefresh, uploadBackup,
+  checkForUpdate, clearErrorLog, createBackup, deleteGeminiKey, fetchBackups, fetchAiLink, fetchDataRefresh, fetchErrorLog, fetchErrorText, fetchGeminiKey, fetchSearchBudget, fetchVersion, saveSearchLimit,
+  openBackupFolder, openErrorFolder, restoreBackup, saveGeminiKey, saveProblemReport, startDataRefresh, switchAiLink, uploadBackup,
 } from './api.js';
 import { ZONES, clockSettings, formatMoment, setClockSettings } from './clock.js';
 import { THEMES, setTheme, themeChoice, LINE_COLORS, lineColorChoice, setLineColor } from './theme.js';
@@ -150,6 +150,44 @@ function setupGeminiKey() {
   $('ayarlar-gemini-sil').addEventListener('click', () => change(deleteGeminiKey(), 'Anahtar silindi.', 'Silinemedi'));
 }
 
+// G-1550: yapay zeka bağlantısı. Site kipinde yolu yoktur; bölümü de gizlidir.
+function showAiLink(state) {
+  $('ayarlar-baglanti-ac').hidden = state.acik;
+  $('ayarlar-baglanti-kapat').hidden = !state.acik;
+  $('ayarlar-baglanti-kurulum').hidden = !state.acik;
+  $('ayarlar-baglanti-durum').textContent = state.acik ? 'Bağlantı açık.' : 'Bağlantı kapalı.';
+  $('ayarlar-baglanti-son').textContent = state.son ? `Son kullanım: ${moment(state.son.an)} (${state.son.arac})` : '';
+  const choice = $('ayarlar-baglanti-program');
+  const before = choice.value;
+  choice.replaceChildren(...state.kurulum.map((item) => new Option(item.ad)));
+  if (state.kurulum.some((item) => item.ad === before)) choice.value = before;
+  const show = () => showAiSetup(state.kurulum.find((item) => item.ad === choice.value) ?? { metin: '' });
+  choice.onchange = show;
+  show();
+}
+
+function showAiSetup(item) {
+  $('ayarlar-baglanti-metin').textContent = item.metin;
+  $('ayarlar-baglanti-kaldir').textContent = item.kaldir ?? '';
+  $('ayarlar-baglanti-kaldir').hidden = !item.kaldir;
+  let step = "1. Metni kopyala. 2. Bir terminale (PowerShell) yapıştır ve Enter'a bas. 3. Yapay zeka programında yeni bir oturum aç. Velmast açıkken çalışır.";
+  if (item.dosya) step = `1. Metni kopyala. 2. ${item.dosya} dosyasına ekle (dosya yoksa oluştur). 3. Programı yeniden başlat. Velmast açıkken çalışır.`;
+  else if (!item.kaldir) step = '1. Metni kopyala. 2. Aşağıdaki adresi yapay zeka programının MCP ayarlarına ekle. 3. Programı yeniden başlat. Velmast açıkken çalışır.';
+  $('ayarlar-baglanti-adim').textContent = step;
+}
+
+function refreshAiLink() {
+  if (document.documentElement.dataset.kip === 'web') return;
+  fetchAiLink().then(showAiLink).catch((error) => { $('ayarlar-baglanti-durum').textContent = error.message; });
+}
+
+function setupAiLink() {
+  const change = (on) => switchAiLink(on).then(showAiLink).catch((error) => { $('ayarlar-baglanti-durum').textContent = error.message; });
+  $('ayarlar-baglanti-ac').addEventListener('click', () => change(true));
+  $('ayarlar-baglanti-kapat').addEventListener('click', () => change(false));
+  $('ayarlar-baglanti-kopyala').addEventListener('click', () => copyText('ayarlar-baglanti-metin', 'ayarlar-baglanti-durum', 'Metin panoya kopyalandı.'));
+}
+
 function refreshDataState() {
   return fetchDataRefresh().then(showDataState)
     .catch(() => { $('ayarlar-veri-durum').textContent = 'Veri durumu okunamadı.'; });
@@ -190,20 +228,22 @@ async function refreshErrors() {
   }
 }
 
+async function copyText(sourceId, statusId, done) {
+  try {
+    await navigator.clipboard.writeText($(sourceId).textContent);
+    $(statusId).textContent = done;
+  } catch {
+    // Pano izni yoksa metni seçili bırak: Ctrl+C ile kopyalanır.
+    const range = document.createRange();
+    range.selectNodeContents($(sourceId));
+    window.getSelection().removeAllRanges();
+    window.getSelection().addRange(range);
+    $(statusId).textContent = 'Panoya yazılamadı; metin seçildi, Ctrl+C ile kopyala.';
+  }
+}
+
 function setupErrorLog() {
-  $('ayarlar-hata-kopyala').addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText($('ayarlar-hata-metin').textContent);
-      $('ayarlar-hata-durum').textContent = 'Kayıt panoya kopyalandı.';
-    } catch {
-      // Pano izni yoksa metni seçili bırak: Ctrl+C ile kopyalanır.
-      const range = document.createRange();
-      range.selectNodeContents($('ayarlar-hata-metin'));
-      window.getSelection().removeAllRanges();
-      window.getSelection().addRange(range);
-      $('ayarlar-hata-durum').textContent = 'Panoya yazılamadı; metin seçildi, Ctrl+C ile kopyala.';
-    }
-  });
+  $('ayarlar-hata-kopyala').addEventListener('click', () => copyText('ayarlar-hata-metin', 'ayarlar-hata-durum', 'Kayıt panoya kopyalandı.'));
   $('ayarlar-hata-rapor').addEventListener('click', () => {
     saveProblemReport().then((answer) => { $('ayarlar-hata-durum').textContent = `Rapor kaydedildi: ${answer.dosya}`; })
       .catch((error) => { $('ayarlar-hata-durum').textContent = error.message; });
@@ -423,7 +463,7 @@ function showSection(name) {
   if (name === 'hesap') openAccountSection();
   if (name === 'arama') refreshSearchBudget();
   if (name === 'veri') refreshDataState();
-  if (name === 'yapay') { $('ayarlar-gemini-durum').textContent = ''; refreshGeminiState(); }
+  if (name === 'yapay') { $('ayarlar-gemini-durum').textContent = ''; refreshGeminiState(); refreshAiLink(); }
   if (name === 'hatalar') refreshErrors();
   if (name === 'yedek') {
     confirmRestore(false);
@@ -452,6 +492,7 @@ export function setupSettings() {
   setupBackup();
   setupSearchBudget();
   setupGeminiKey();
+  setupAiLink();
   setupAccount(); // G-942
   $('dogum-bildirimi-yaz').addEventListener('click', () => { $('dogum-bildirimi').hidden = true; openSettings('hesap'); }); // G-1536
   $('ayarlar').addEventListener('click', () => openSettings());

@@ -263,6 +263,9 @@ export const startDataRefresh = () => sendJson('POST', '/api/veri-guncelleme');
 export const fetchGeminiKey = () => getJson('/api/gemini-anahtari');
 export const saveGeminiKey = (anahtar) => sendJson('POST', '/api/gemini-anahtari', { anahtar });
 export const deleteGeminiKey = () => sendJson('DELETE', '/api/gemini-anahtari');
+// G-1550: yapay zeka bağlantısı (MCP)
+export const fetchAiLink = () => getJson('/api/yapay-zeka-baglantisi');
+export const switchAiLink = (acik) => sendJson('POST', '/api/yapay-zeka-baglantisi', { acik });
 // G-942: Ayarlar → Hesap
 export const fetchAccount = () => getJson('/api/hesap');
 export const login = (eposta, sifre) => sendJson('POST', '/api/hesap/giris', { eposta, sifre });

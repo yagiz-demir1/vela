@@ -1,0 +1,139 @@
+"""Yardımcıya verilen rehber (G-1553). İngilizce: herkese açık metinlerin varsayılan dili. Göstergeler ve örnekler
+programın kendi listelerinden okunur, burada ikinci bir kopyası tutulmaz."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from vela.strategies.sandbox import ALLOWED_IMPORTS
+
+RULES = """Velmast is a backtesting program on the user's own computer. These tools run the same tests as its screens.
+
+Rules that keep results honest:
+1. Every test counts as a trial and makes the luck test stricter, for the user too. Write the idea and its reason first, then
+   test it. Do not fish through many small variations.
+2. Data from {cutoff} onwards (the "final period") is reserved. No tool can test on it or show test results from it. Only the
+   user can open it, in the app. `scan` shows today's market, which lies inside it: never use a scan to find or judge a rule. Do not try to work around this, and do not choose strategies by what you remember of that period.
+3. A higher return alone proves nothing. Compare with buy and hold (`benchmark`): Sharpe, drawdown, `without_best`, costs.
+4. Before you call a strategy good, run it with start_search (mode "own") and read `luck_p`: the probability that the best of
+   all trials so far would look this good by luck alone. Above 0.05 is not proven. Then try it on other symbols (run_list_test).
+5. Report weak results as weak. Past results do not guarantee future ones. Nothing here places real orders.
+
+Tests appear in the app under Backtest > Result history. These tools cannot delete or overwrite anything.
+Names, notes and error messages are often Turkish. Call `guide` before you write strategy code."""
+
+_CODE = """Strategy code is a small Python function. Daily candles unless stated otherwise.
+
+@strateji(ad="Short clear name", parametreler={"window": 20}, yon="uzun")
+def rules(f, g, p):
+    average = g.sma(p.window)
+    return f.close > average, f.close < average
+
+- ad: name shown in the app. parametreler: numbers that a parameter search can vary, read as p.window.
+- yon: "uzun" (long) or "kisa" (short).
+- f: f.open, f.high, f.low, f.close, f.volume (pandas Series). f.close is adjusted for dividends and splits; f.raw_close is the
+  traded price. f.haftalik.close and f.aylik.close: last finished week and month. f.dun.close: yesterday.
+- g: indicators, see topic "indicators". g.haftalik.sma(20) and g.aylik.rsi(14) work on weekly and monthly candles.
+- Return (entry, exit): two boolean Series as long as the prices. If both are true on one day, entry wins.
+- Allowed imports: IMPORTS; pd is already available. No files, no network, no eval/getattr/type.
+- No look-ahead: no shift(-1), no centred windows, no statistics over the whole series. The program checks this and reports the
+  days in `lookahead`; such a result is invalid."""
+
+_TIMING = """Trade time, set with zaman=... in the decorator (default: decide and trade at the close).
+
+- zaman="gun_ici": buy at the open, sell at the same day's close. Return ONE condition.
+- zaman="gecelik": buy at the close, sell at the next open. Return ONE condition.
+- zaman="acilis": entry and exit are decided and traded at the open.
+With "gun_ici" and "acilis" the code may use only f.open of today; everything else must come from yesterday: f.dun.close,
+g.dun.sma(20). Open prices are unusable for many years on some markets (old BIST data, FTSE 100); such days are skipped and a note
+says so.
+
+Hourly tests: run_test with timeframe "1h", crypto pairs only (for example BTCUSDT). Decision at the close of the hour, trade at the
+next open. No orders, layers or risk rules there. For short-term ideas on other markets use the timings above or intraday orders."""
+
+_ORDERS = """Orders filled during the day (stop, take profit, trailing stop, limit entry).
+
+return entry, exit, emir(stop=5, kar_al=10, takip=8, limit=1, limit_gun=5)
+
+- Percent of the entry price: stop loss 5%, take profit 10%, trailing stop 8%. limit=1: buy 1% below the signal's close, valid for
+  limit_gun trading days. Every part is optional. A daily Series also works: emir(stop=200 * g.atr(14) / f.close) is 2 ATR.
+- exit may be None if a stop, take profit or trailing stop is given.
+- If the open is beyond the stop, the fill is the open. If stop and take profit are both touched on one day, the stop is counted
+  first; `orders.best_return` shows the opposite case.
+- Not possible with zaman="gecelik" or with layers. Alternatively set the same rules without code in `risk` (topic "settings")."""
+
+_LAYERS = """Futures, leverage, hedges and options: return a list of layers instead of (entry, exit).
+
+- spot(share): share of the capital in the asset itself, 0 to 1.
+- vadeli(leverage, teminat=10, gecis_ay=3, gecis_bps=None, denge=0): futures. Negative = short. teminat: margin in percent.
+  gecis_ay: roll every N months. gecis_bps: roll cost. denge: rebalance to the target every N trading days.
+- opsiyon("satim" or "alim", kullanim=95, vade=30, adet=1, kosul=condition, makas=3, oynaklik=None): put ("satim") or call ("alim").
+  kullanim: strike in percent of the price. vade: 20 to 100 days. adet=-1: sell the option. oynaklik=g.hv(30) where the symbol has
+  no volatility index.
+- konum(entry, exit): turns two conditions into a 1/0 Series.
+
+Examples:
+  return vadeli(1.5 * (f.close > g.sma(200)))                                 # leveraged trend, cash otherwise
+  return [spot(1.0), vadeli(-0.5 * (f.close < g.sma(200)))]                   # half hedged with futures in a downtrend
+  return [spot(1.0), opsiyon("satim", kullanim=95, vade=30, kosul=g.hv(20) > 20)]   # protective put when volatile
+
+Limits: works in run_test and start_search, not in run_list_test, run_mix, risk rules or tax. Option premiums are model estimates, not
+market prices. Yahoo's continuous futures (CL=F, NG=F, ZW=F ...) are not adjusted for contract rolls and can look far too good;
+prefer funds such as USO, UNG or DBC for commodities. `layers` in the answer shows what each layer earned and cost."""
+
+_SETTINGS = """Test settings. What you leave out is the app's default.
+
+assumptions (defaults: DEFAULTS)
+- execution: "close" (trade at the signal's close) or "next_open" (next day's open; more realistic).
+- currency: "local", "USD", "EUR", "TRY": currency of the result.
+- cash: "rate" (idle money earns the policy rate; Sharpe is measured above it) or "none".
+- costs: "market" (commission and slippage of the symbol's market), "liquidity" (also by volume) or "fixed" (then set cost_bps).
+- shorts and limits: "market" applies the exchange's rules (BIST: no short sales, daily price limits). borrow_bps: yearly cost of
+  borrowing for short sales.
+
+risk (all optional): stop_pct or stop_atr with stop_fill "close" or "intraday", take_pct, trail_pct, limit_pct, limit_days, risk_pct
+(capital risked per trade; needs a stop), max_drawdown_pct (stop trading at this loss), vol_target_pct and vol_window.
+tax: tax_pct, exempt_pct, fund_cost_pct (yearly).
+start and end: dates YYYY-MM-DD; an end inside the reserved period is moved in front of it."""
+
+_RESULTS = """Reading results.
+
+- Numbers are fractions: 0.12 = 12%, max_drawdown -0.3 = -30%. total_return is over the whole period.
+- sharpe_test.p_value: is the Sharpe difference to the benchmark more than noise, for this one test. deflated_sharpe: the same idea after
+  correcting for the number of trials; below 0.95 is not convincing.
+- In a search, `luck_p` is the main verdict (see rule 4), `edge_per_year` the yearly return above buy and hold at equal market risk,
+  `walk_forward_windows_beaten` the periods in which it beat buy and hold. decision: "final testine hazır" = passes the luck test,
+  "zayıf" = weak, "geleceğe bakıyor" = looks ahead (invalid), "hata" = error, "ölçülemedi" = could not be measured.
+- `average_of_all_settings`: average over the grid. If only the best setting is good and its neighbours are not, it is luck.
+- `without_best`: result without the five best trades. `regimes`: result in rising, falling and flat markets.
+- `notes` and `warning` name data problems. Tell the user about them."""
+
+
+def _examples() -> str:
+    from vela.web.app import STATIC_DIR  # sayfadaki "Hazır örnekler" listesi
+
+    source = (Path(STATIC_DIR) / "js" / "own-code-examples.js").read_text(encoding="utf-8")
+    return "\n".join(code for _, code in re.findall(r"group: \d, name: '([^']+)', code: `([^`]+)`", source))
+
+
+def _indicators() -> str:
+    from vela.research.gemini import indicator_guide
+
+    return ("Indicators (Turkish titles; seri = one Series, tablo = DataFrame with the listed columns).\nFor stocks also valuation "
+            "ratios known on that day, e.g. g.fk() (P/E), g.pddd() (P/B), g.roe().\n" + indicator_guide())
+
+
+TOPICS = ("code", "timing", "orders", "futures_options", "settings", "results", "indicators", "examples")
+
+
+def topic_text(topic: str, defaults: dict) -> str:
+    """Bir konunun metni; `defaults`: ekranın varsayımları."""
+    if topic == "indicators":
+        return _indicators()
+    if topic == "examples":
+        return _examples()
+    texts = {"code": _CODE.replace("IMPORTS", ", ".join(ALLOWED_IMPORTS)), "timing": _TIMING, "orders": _ORDERS, "futures_options": _LAYERS,
+             "settings": _SETTINGS.replace("DEFAULTS", ", ".join(f"{key}={value}" for key, value in defaults.items())),
+             "results": _RESULTS}
+    return texts[topic]
