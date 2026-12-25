@@ -47,9 +47,8 @@ STALE_NAMES = (
 )
 # `kur.bat` ayrı: Velmast.exe eski kaynak kurulum klasörünü (diskte duran) bu dosyadan tanır ve verisini taşır.
 KUR_BAT_ALLOWED = {"src/vela/web/masaustu_guncelle.py", "tests/test_masaustu_guncelle.py"}
-# Geçmiş kayıtları ve ajanın değiştiremediği dosyalar taranmaz.
-NOT_SCANNED = {"BACKLOG.md", "BACKLOG_ARSIV.md", "ILERLEME.md", "KARARLAR.md", "KARARLAR_ARSIV.md", "YOL_HARITASI.md", "HEDEF.md",
-               "AGENTS.md", "DERSLER.md", "tests/test_depo_duzeni.py"}
+# Geçmiş kayıtları (`arsiv/`, `notlar/`) ve bu dosya taranmaz.
+NOT_SCANNED = {"tests/test_depo_duzeni.py"}
 SCANNED_SUFFIXES = {".py", ".js", ".json", ".html", ".css", ".md", ".yml", ".txt", ".sh", ".toml", ".ps1", ".bat"}
 # Adı benzeyen ama silinmeyen dosyalar: endeks listeleri ve Velmast.exe'nin kendi güncellemesi.
 OTHER_FILES = ("endeks_guncelle.py", "masaustu_guncelle.py")
@@ -60,7 +59,7 @@ def scanned_files() -> list[Path]:
     for path in ROOT.rglob("*"):
         relative = path.relative_to(ROOT).as_posix()
         if (not path.is_file() or path.suffix not in SCANNED_SUFFIXES or relative in NOT_SCANNED
-                or relative.startswith((".git/", ".cache/", "results/", "veri/", "node_modules/", "venv/", "htmlcov/", "build/", "dist/"))
+                or relative.startswith(("arsiv/", "notlar/", ".git/", ".cache/", "results/", "veri/", "node_modules/", "venv/", "htmlcov/", "build/", "dist/"))
                 or "__pycache__" in relative or ".egg-info" in relative or "/.venv/" in f"/{relative}"):
             continue
         found.append(path)
@@ -158,13 +157,14 @@ def headings(name: str) -> list[tuple[str, str]]:
 
 
 def test_backlog_holds_only_open_tasks():
-    """Biten (`[x]`) görevler `BACKLOG_ARSIV.md`'ye taşınır: her çalışmanın başında okunan `BACKLOG.md` kısa kalır."""
-    assert headings("BACKLOG.md") == []
-    assert "Durma noktası" not in (ROOT / "BACKLOG.md").read_text(encoding="utf-8")
+    """Biten görev `BACKLOG.md`'den silinir, metni iş notuna taşınır (`notlar/README.md`): `BACKLOG.md` kısa kalır."""
+    text = (ROOT / "BACKLOG.md").read_text(encoding="utf-8")
+    assert re.findall(r"(?m)^(?:## |- )\[x\].*", text) == []
+    assert "Durma noktası" not in text
 
 
 def test_archive_keeps_every_moved_task_once():
-    titles = headings("BACKLOG_ARSIV.md")
+    titles = headings("arsiv/BACKLOG.md")
     numbers = [number for number, _ in titles]
     assert len(MOVED) == 60 and set(MOVED) <= set(numbers)  # taşınan hiçbir görev kaybolmadı
     assert "G-160" in numbers and numbers.count("G-360") == 2
@@ -172,13 +172,70 @@ def test_archive_keeps_every_moved_task_once():
     assert len(set(titles)) == len(titles)  # aynı görev iki kez taşınmamış
 
 
+# ---------- 25.12: her iş kendi not dosyasını ekler; ortak dosyaya satır eklenmez (açık öneriler çakışmasın) ----------
+
+NOTE_NAME = re.compile(r"\d{4}-\d{2}-\d{2}(-[a-z0-9]+)+\.md")
+NOTE_LIMIT = 4000  # karakter; test listesi ve ayrıntılı ölçüm öneri açıklamasına yazılır
+# Her çalışmada okunan dosyaların üst sınırı (karakter). Sınır aşılırsa metni kısalt, sınırı büyütme.
+GUIDE_LIMITS = {"AGENTS.md": 5000, "CLAUDE.md": 1500, "HEDEF.md": 11000, "DERSLER.md": 4000, "KARARLAR.md": 1500,
+                "notlar/README.md": 2500, ".claude/skills/vela-calisma/SKILL.md": 6500}
+
+
+def job_notes() -> list[Path]:
+    return sorted(path for path in (ROOT / "notlar").iterdir() if path.name != "README.md")
+
+
+def note_numbers(text: str) -> set[str]:
+    """Notun ilk satırındaki (`# G-1536, G-1537 · …`) görev numaraları."""
+    return set(re.findall(r"G-\d+", text.split("\n", 1)[0]))
+
+
+def test_job_notes_follow_the_format():
+    notes = job_notes()
+    assert notes
+    wrong = []
+    for path in notes:
+        text = path.read_text(encoding="utf-8")
+        if not NOTE_NAME.fullmatch(path.name):
+            wrong.append(f"{path.name}: ad `YYYY-AA-GG-g1536-kisa-konu.md` biçiminde değil")
+        if not text.startswith("# "):
+            wrong.append(f"{path.name}: ilk satır `# ` başlığı değil")
+        if re.search(r"G-\d+\s*…", text.split("\n", 1)[0]):
+            wrong.append(f"{path.name}: başlıkta numara aralığı var; her numarayı yaz")
+        if len(text) > NOTE_LIMIT:
+            wrong.append(f"{path.name}: {len(text)} karakter, en çok {NOTE_LIMIT}")
+    assert wrong == []
+
+
+def test_shared_logs_do_not_come_back():
+    """Bütün işlerin aynı dosyanın sonuna satır eklediği düzen, her birleştirmede öteki önerileri çakıştırıyordu."""
+    assert [name for name in ("ILERLEME.md", "KARARLAR_ARSIV.md", "BACKLOG_ARSIV.md") if (ROOT / name).exists()] == []
+    decisions = (ROOT / "KARARLAR.md").read_text(encoding="utf-8")
+    assert "\n## " not in decisions, "Karar KARARLAR.md'ye değil, işin notuna yazılır (notlar/README.md)"
+    assert "notlar/" in decisions and "arsiv/KARARLAR.md" in decisions
+
+
+def test_archive_is_frozen():
+    """Arşive ekleme yapılmaz: 25.12.2026'dan sonraki kayıt `notlar/` altındadır."""
+    counts = {name: len(re.findall(pattern, (ROOT / "arsiv" / name).read_text(encoding="utf-8")))
+              for name, pattern in (("KARARLAR.md", r"(?m)^## "), ("ILERLEME.md", r"(?m)^- "), ("BACKLOG.md", r"(?m)^## \[x\] "))}
+    assert counts == {"KARARLAR.md": 359, "ILERLEME.md": 698, "BACKLOG.md": 465}
+
+
+@pytest.mark.parametrize("name, limit", GUIDE_LIMITS.items())
+def test_guides_stay_short(name, limit):
+    size = len((ROOT / name).read_text(encoding="utf-8"))
+    assert size <= limit, f"{name}: {size} karakter (sınır {limit}); bu dosya her çalışmada okunur, kısalt"
+
+
 # ---------- G-714: görevi biten kabul testi kendini atlamaz ----------
 
 def test_finished_acceptance_tests_do_not_skip():
     """Kabul testi görevden önce yazılır ve kod yokken kendini atlar (`GOREV_SABLONU.md`). Görev bitince atlama
     kalırsa ileride modül bozulduğunda (ör. içe aktarma hatası) test sessizce atlanır, hata görünmez."""
-    text = "".join((ROOT / name).read_text(encoding="utf-8") for name in ("BACKLOG.md", "BACKLOG_ARSIV.md"))
-    done = set(re.findall(r"(?m)^## \[x\] (G-\d+)", text))
+    archive = (ROOT / "arsiv" / "BACKLOG.md").read_text(encoding="utf-8")
+    done = set(re.findall(r"(?m)^## \[x\] (G-\d+)", archive))
+    done.update(*(note_numbers(path.read_text(encoding="utf-8")) for path in job_notes()))
     files = sorted((ROOT / "tests" / "kabul").glob("test_kabul_g*.py"))
     assert files
     skipping = [path.name for path in files
