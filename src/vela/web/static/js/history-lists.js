@@ -58,7 +58,7 @@ export function listError(name, lists) {
 
 const change = (lists, name, edit) => lists.map((list) => (list.name === name ? { ...list, ...edit(list) } : list));
 
-export const addList = (lists, name) => [...lists, { name, items: [] }];
+export const addList = (lists, name) => (lists.some((list) => list.name === name) ? lists : [...lists, { name, items: [] }]);
 export const renameList = (lists, name, next) => change(lists, name, () => ({ name: next }));
 export const removeList = (lists, name) => lists.filter((list) => !name || list.name !== name);
 /** Kaydı listeye ekler; zaten oradaysa çıkarır. */

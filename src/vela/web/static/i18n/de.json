@@ -1,5 +1,15 @@
 {
   "exact": {
+    "Claude Code bağlantısı": "Claude-Code-Verbindung",
+    "Açarsan bu bilgisayardaki Claude Code programı ekrana tıklamadan kullanır: strateji testi, arama ve tarama yapar, sonuç geçmişini okur, favorilere ekler. Yaptığı testler Sonuç geçmişi'nde görünür ve deneme sayısına girer. Silemez, üstüne yazamaz ve final dönemini açamaz.": "Wenn aktiv, kann Claude Code auf diesem Computer das Programm ohne Klicks bedienen: Strategietests, Suchen und Scans ausführen, den Ergebnisverlauf lesen und Favoriten hinzufügen. Seine Tests erscheinen im Ergebnisverlauf und zählen als Versuche. Es kann nichts löschen, nichts überschreiben und den finalen Zeitraum nicht öffnen.",
+    "Bağlantıyı aç": "Verbindung einschalten",
+    "Bağlantıyı kapat": "Verbindung ausschalten",
+    "1. Komutu kopyala. 2. Bir terminale (PowerShell) yapıştır ve Enter'a bas. 3. Claude Code'da yeni bir oturum aç. Velmast açıkken çalışır.": "1. Befehl kopieren. 2. In ein Terminal (PowerShell) einfügen und Enter drücken. 3. In Claude Code eine neue Sitzung starten. Es funktioniert, solange Velmast geöffnet ist.",
+    "Komutu kopyala": "Befehl kopieren",
+    "Komutta bu bilgisayara özel bir anahtar var; kimseyle paylaşma. Bağlantıyı kapatınca anahtar silinir. Yeniden açarsan önce terminalde şunu çalıştır:": "Der Befehl enthält einen Schlüssel nur für diesen Computer; nicht weitergeben. Beim Ausschalten wird der Schlüssel gelöscht. Beim erneuten Einschalten zuerst dies im Terminal ausführen:",
+    "Bağlantı açık.": "Verbindung ist an.",
+    "Bağlantı kapalı.": "Verbindung ist aus.",
+    "Komut panoya kopyalandı.": "Befehl in die Zwischenablage kopiert.",
     "Siteden çık": "Von der Website abmelden",
     "Bu adrese yalnız siteden ulaşılır.": "Diese Adresse ist nur über die Website erreichbar.",
     "Geçersiz adres.": "Ungültige Adresse.",
@@ -4354,6 +4364,7 @@
     }
   },
   "patterns": {
+    "Son kullanım: {} ({})": "Zuletzt benutzt: {1} ({2})",
     "İzin verilmeyen içe aktarma: {}": "Import nicht erlaubt: {1}",
     "{} bir sözlük olmalıdır.": "{1} muss ein Dictionary sein.",
     "Geçersiz parametre adı: {}": "Ungültiger Parametername: {1}",

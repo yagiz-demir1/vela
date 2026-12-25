@@ -1526,6 +1526,24 @@
         <button type="button" id="ayarlar-gemini-sil" class="dugme" hidden>Anahtarı sil</button>
         <span id="ayarlar-gemini-durum" class="soluk-not" role="status"></span>
       </div>
+      <!-- G-1550: Claude Code gibi yardımcıların bağlandığı kapı (MCP); varsayılan kapalı, sitede yok. -->
+      <div class="yalniz-masaustu">
+        <h3 class="kucuk-baslik">Claude Code bağlantısı</h3>
+        <p class="soluk-not">Açarsan bu bilgisayardaki Claude Code programı ekrana tıklamadan kullanır: strateji testi, arama ve tarama yapar, sonuç geçmişini okur, favorilere ekler. Yaptığı testler Sonuç geçmişi'nde görünür ve deneme sayısına girer. Silemez, üstüne yazamaz ve final dönemini açamaz.</p>
+        <div class="ayar-dugmeler">
+          <button type="button" id="ayarlar-baglanti-ac" class="dugme" hidden>Bağlantıyı aç</button>
+          <button type="button" id="ayarlar-baglanti-kapat" class="dugme" hidden>Bağlantıyı kapat</button>
+          <span id="ayarlar-baglanti-durum" class="soluk-not" role="status"></span>
+        </div>
+        <div id="ayarlar-baglanti-kurulum" hidden>
+          <p class="soluk-not">1. Komutu kopyala. 2. Bir terminale (PowerShell) yapıştır ve Enter'a bas. 3. Claude Code'da yeni bir oturum aç. Velmast açıkken çalışır.</p>
+          <pre id="ayarlar-baglanti-komut" class="hata-kaydi" tabindex="0" translate="no"></pre>
+          <div class="ayar-dugmeler"><button type="button" id="ayarlar-baglanti-kopyala" class="dugme">Komutu kopyala</button></div>
+          <p class="soluk-not">Komutta bu bilgisayara özel bir anahtar var; kimseyle paylaşma. Bağlantıyı kapatınca anahtar silinir. Yeniden açarsan önce terminalde şunu çalıştır:</p>
+          <pre class="hata-kaydi" translate="no">claude mcp remove velmast --scope user</pre>
+          <p id="ayarlar-baglanti-son" class="soluk-not"></p>
+        </div>
+      </div>
     </section>
     <section class="ayar-icerik" data-bolum="hatalar" data-baslik="Hata kaydı" hidden>
       <p id="ayarlar-hata-durum" class="soluk-not" role="status"></p>

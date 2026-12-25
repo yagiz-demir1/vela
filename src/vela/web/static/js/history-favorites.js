@@ -18,8 +18,20 @@ export function showEverything() {
   active = null;
 }
 
-function store(next) {
-  lists = next;
+/** Listeleri ayar dosyasından yeniden okur: sayfa açıkken yapay zeka bağlantısı da kayıt ekleyebilir (G-1554). */
+export async function refreshLists() {
+  try { await window.velaAyarlariTazele?.([KEY]); } catch { /* sunucuya ulaşılamadı: tarayıcıdaki listeler */ }
+  try { lists = readLists(localStorage.getItem(KEY)); } catch { /* saklama kapalı: bu oturumdaki listeler */ }
+  if (!activeList()) active = null; // açık liste başka yerde silinmiş
+}
+
+/** `edit(listeler)` ekranda hemen görünür, dosyadaki son hâle uygulanıp saklanır: sayfadaki eski hâl saklansaydı arada
+ * eklenenler silinirdi. */
+async function store(edit) {
+  lists = edit(lists);
+  changed();
+  await refreshLists();
+  lists = edit(lists);
   try { localStorage.setItem(KEY, JSON.stringify(lists)); } catch { /* saklama kapalı: listeler bu oturumda geçerli */ }
   changed();
 }
@@ -80,10 +92,12 @@ function saveName() {
     setBoxStatus('gecmis-durum', error, 'hata');
     return;
   }
-  const next = renaming ? renameList(lists, active, name) : addList(lists, name);
-  active = name;
+  const old = renaming ? active : null;
   closeNameBox();
-  store(next);
+  store((now) => {
+    active = name;
+    return old === null ? addList(now, name) : renameList(now, old, name);
+  });
 }
 
 export function starButton(item) {
@@ -105,7 +119,7 @@ export function starButton(item) {
 }
 
 export function forgetRecord(item) {
-  store(dropRecord(lists, recordKey(item)));
+  return store((now) => dropRecord(now, recordKey(item)));
 }
 
 function renderMenu() {
@@ -114,7 +128,7 @@ function renderMenu() {
     const box = element('input');
     box.type = 'checkbox';
     box.checked = list.items.includes(menuKey);
-    box.addEventListener('change', () => store(toggleRecord(lists, list.name, menuKey)));
+    box.addEventListener('change', () => { const key = menuKey; store((now) => toggleRecord(now, list.name, key)); });
     label.append(box, nameSpan(list));
     return label;
   });
@@ -131,7 +145,8 @@ function renderMenu() {
     const error = listError(name, lists);
     note.textContent = error ?? '';
     if (error) return;
-    store(toggleRecord(addList(lists, name), name, menuKey));
+    const key = menuKey;
+    store((now) => toggleRecord(addList(now, name), name, key));
     renderMenu();
     $('gecmis-liste-menusu').querySelector('input[type=text]').focus();
   });
@@ -171,7 +186,7 @@ export function setupFavorites(onChange) {
     const name = active;
     active = null;
     closeNameBox();
-    store(removeList(lists, name));
+    store((now) => removeList(now, name));
   });
   const outside = (target) => menuKey !== null && !target.closest('#gecmis-liste-menusu, .yildiz');
   document.addEventListener('click', (event) => {

@@ -28,6 +28,7 @@ from vela.data.deletions import update_deleted
 
 DEFAULT_PATH = Path("veri") / "arayuz_ayarlari.json"
 PREFIX = "vela."
+FAVORITES_KEY = "vela.gecmis.listeler"  # G-1261: sayfadaki `js/history-favorites.js` ile aynı anahtar
 MAX_BYTES = 2_000_000  # strateji kodu da burada (vela.strateji.kod); bundan büyüğü sayfanın hatasıdır
 LOCK = threading.Lock()  # dosyayı sayfa da eşitleme de yazar (oku-değiştir-yaz)
 
@@ -77,6 +78,43 @@ def _save_page(body: dict) -> dict:
         update_deleted("ayar", added=(before or {}).keys() - values.keys(), removed=values.keys())
         write_settings(values)
     return {"ayarlar": values}
+
+
+def favorite_lists(text: str | None = None) -> list[dict]:
+    """Sonuç geçmişinin favori listeleri: `[{"name", "items"}]`; adı boş olan ilk liste hazır "Favoriler" (G-1261;
+    sayfadaki `readLists`, `js/history-lists.js`)."""
+    try:
+        saved = json.loads(read_settings().get(FAVORITES_KEY, "[]") if text is None else text)
+    except ValueError:
+        saved = []
+    lists = [{"name": item["name"], "items": [key for key in item["items"] if isinstance(key, str)]}
+             for item in (saved if isinstance(saved, list) else [])
+             if isinstance(item, dict) and isinstance(item.get("name"), str) and isinstance(item.get("items"), list)]
+    main = next((item for item in lists if not item["name"]), {"name": "", "items": []})
+    return [main, *(item for item in lists if item["name"])]
+
+
+def add_favorite(record: str, name: str = "") -> str:
+    """G-1554: kaydı (sayfadaki `recordKey`) favori listesine ekler, liste yoksa oluşturur; döner: listenin adı.
+    Kayıt zaten oradaysa bir şey değişmez. Ad kuralları sayfadakiyle aynı (`listNameError`)."""
+    name = name.strip()
+    if name.casefold() == "favoriler":
+        name = ""
+    if len(name) > 40 or "/" in name:
+        raise ValueError('Listenin adı en fazla 40 karakter olabilir ve "/" içeremez.')
+    with LOCK:
+        values = _read_file()
+        if values is None:  # sayfa dosyayı ilk açılışta tarayıcıdaki ayarlarla kurar; yarım dosya onları siler
+            raise ValueError("Ayar dosyası henüz yok; önce programı bir kez aç.")
+        lists = favorite_lists(values.get(FAVORITES_KEY, "[]"))
+        target = next((item for item in lists if item["name"].casefold() == name.casefold()), None)
+        if target is None:
+            target = {"name": name, "items": []}
+            lists.append(target)
+        if record not in target["items"]:
+            target["items"].append(record)
+            write_settings({**values, FAVORITES_KEY: json.dumps(lists, ensure_ascii=False)})
+    return target["name"] or "Favoriler"
 
 
 def register_ui_settings_routes(app: FastAPI, *, check_own_page: Callable[[Request], None]) -> None:

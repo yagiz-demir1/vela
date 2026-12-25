@@ -1,5 +1,15 @@
 {
   "exact": {
+    "Claude Code bağlantısı": "Claude Code connection",
+    "Açarsan bu bilgisayardaki Claude Code programı ekrana tıklamadan kullanır: strateji testi, arama ve tarama yapar, sonuç geçmişini okur, favorilere ekler. Yaptığı testler Sonuç geçmişi'nde görünür ve deneme sayısına girer. Silemez, üstüne yazamaz ve final dönemini açamaz.": "When this is on, Claude Code on this computer can use the program without clicking: it runs strategy tests, searches and scans, reads the result history and adds to favorites. Its tests appear in Result history and count as trials. It cannot delete, overwrite or open the final period.",
+    "Bağlantıyı aç": "Turn connection on",
+    "Bağlantıyı kapat": "Turn connection off",
+    "1. Komutu kopyala. 2. Bir terminale (PowerShell) yapıştır ve Enter'a bas. 3. Claude Code'da yeni bir oturum aç. Velmast açıkken çalışır.": "1. Copy the command. 2. Paste it into a terminal (PowerShell) and press Enter. 3. Start a new session in Claude Code. It works while Velmast is open.",
+    "Komutu kopyala": "Copy command",
+    "Komutta bu bilgisayara özel bir anahtar var; kimseyle paylaşma. Bağlantıyı kapatınca anahtar silinir. Yeniden açarsan önce terminalde şunu çalıştır:": "The command contains a key for this computer only; do not share it. Turning the connection off deletes the key. If you turn it on again, first run this in the terminal:",
+    "Bağlantı açık.": "Connection is on.",
+    "Bağlantı kapalı.": "Connection is off.",
+    "Komut panoya kopyalandı.": "Command copied to the clipboard.",
     "Siteden çık": "Sign out of the site",
     "Bu adrese yalnız siteden ulaşılır.": "This address can only be reached through the site.",
     "Geçersiz adres.": "Invalid address.",
@@ -4354,6 +4364,7 @@
     }
   },
   "patterns": {
+    "Son kullanım: {} ({})": "Last used: {1} ({2})",
     "İzin verilmeyen içe aktarma: {}": "Import not allowed: {1}",
     "{} bir sözlük olmalıdır.": "{1} must be a dictionary.",
     "Geçersiz parametre adı: {}": "Invalid parameter name: {1}",
