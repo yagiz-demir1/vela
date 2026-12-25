@@ -130,6 +130,13 @@ def close(name: str) -> None:
     wait_for(f"{name} kapandı", lambda: not running(name), 60)
 
 
+def only_from(new: Path) -> bool:
+    try:
+        return all(Path(process.exe()) == new for process in running("Velmast.exe"))
+    except psutil.Error:  # süreç tam o an kapandı
+        return False
+
+
 def check_old_stays(old: Path, new: Path, requests: list[str]) -> None:
     """Sürümde kendi adındaki dosya olmayan eski program: hata vermez, indirmez, "güncel" der (G-1540'ın bilinen sonucu)."""
     subprocess.Popen([str(old)], cwd=old.parent)
@@ -189,6 +196,7 @@ def main() -> None:
         wait_for("Velmast kuruldu", new.is_file, 240)
         wait_for("Velmast'ın sunucusu çalışıyor", lambda: running("Velmast.exe") and not running("Adiutorius.exe")
                  and server_port(), 240)
+        wait_for("indirilen kopya kapandı, kurulu olan açık", lambda: only_from(new), 90)
         wait_for("eski program klasörü kalktı", lambda: not old.parent.exists(), 90)
         port = server_port()
         urllib.request.urlopen(f"http://127.0.0.1:{port}/api/symbols", timeout=30).read()

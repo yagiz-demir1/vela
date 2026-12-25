@@ -8,5 +8,7 @@
 
 ## Karar: eski adlı kopyalar yayımlanmaz
 Sürüm sayfasında tek program görünsün diye. Bedeli: eski adla kurulu program kendi adındaki dosyayı bulamaz, güncelleme
-bildirmez ve Ayarlar'da "güncel" der; kullanıcı `Velmast.exe`'yi bir kez elle indirir. Yayımlanmış eski programın kodu
-değiştirilemediği için uyarı gösterilemez. Eski adlardan veri, kısayol ve klasör taşıyan kod kalır: elle geçiş onu kullanır.
+bildirmez ve Ayarlar'da "güncel" der; kullanıcı `Velmast.exe`'yi bir kez elle indirir. GitHub'ın
+API'si istek sınırıyla cevap vermezse v2026.12.23-d98a0e5 ve sonrası Adiutorius `surum.json`'a bakar, dosyayı bulamaz (404),
+"Yeni sürüm kurulamadı" bandını gösterir; banttaki indirme bağlantısı da çalışmaz. Program açılmaya devam eder. Yayımlanmış
+programın kodu değiştirilemez. Eski adlardan veri, kısayol ve klasör taşıyan kod kalır: elle geçiş onu kullanır.
