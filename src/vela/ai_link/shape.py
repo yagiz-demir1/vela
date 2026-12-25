@@ -5,36 +5,45 @@ from __future__ import annotations
 import re
 from datetime import UTC, datetime
 from math import isfinite
+from typing import Callable
 
 from vela.validation.holdout import holdout_start
 
 HIDDEN = ("This result saw the reserved final period. It is hidden from AI tools, because a strategy chosen with it could no "
           "longer be tested on unseen data. The user can see it in the app.")
 CORE = ("total_return", "annual_return", "sharpe", "max_drawdown", "trades")  # her cevapta olan ölçüler
-NOTE = 160  # kısa cevapta bir notun en uzun hâli
+NOTE = 160  # bundan uzun notun kısa cevapta yalnız ilk cümlesi yazılır (cümle bölünmez)
 # Kısa cevapta olmayanlar; `detail` ile gelir
 _DETAILS = ("regimes", "monte_carlo", "yearly_return_strategy_vs_benchmark", "assumptions", "benchmark_label", "direction", "timing", "period",
             "cutoff", "dsr_trials", "windows", "deflated_sharpe", "created_at", "code_used")
 RESULT_COLUMNS = ("id", "date", "kind", "strategy", "target", "params", "settings_tried", *CORE, "bench_total_return", "bench_sharpe",
-                  "favorite_lists", "origin", "hidden")
+                  "start", "end", "favorite_lists", "origin", "hidden")
 CANDIDATE_COLUMNS = ("candidate_id", "name", "params", "decision", "luck_p", "edge_per_year", *CORE, "bench_total_return", "bench_sharpe",
                      "bench_max_drawdown", "walk_forward_windows_beaten", "looks_ahead", "final_period_opened", "error")
-TEST_COLUMNS = ("symbol", "params", "history_id", *CORE, "bench_total_return", "bench_sharpe", "bench_max_drawdown", "p_value", "looks_ahead", "error")
+TEST_COLUMNS = ("symbol", "params", "history_id", "tested_from", "tested_to", *CORE, "bench_total_return", "bench_sharpe", "bench_max_drawdown",
+                "after_tax_annual_return", "bench_after_tax_annual_return", "p_value", "halted", "looks_ahead", "error")
 LIST_COLUMNS = ("symbol", "name", "total_return", "sharpe", "max_drawdown", "trades", "bench_total_return", "bench_sharpe", "beat", "error")
-SAVED_COLUMNS = ("id", "strategy", "target", "params", "start", "end", *CORE, "bench_total_return", "bench_sharpe", "deflated_sharpe", "beat")
+SAVED_COLUMNS = ("id", "strategy", "target", "params", "start", "end", *CORE, "bench_total_return", "bench_sharpe", "deflated_sharpe",
+                 "n_trials", "beat")
+CONDITIONS = ("cost_bps", "assumptions")  # testin koşulları: sonuçlar yan yana gelince farkı görünmeli
+DIGITS = {"params": 15, "ranges": 15, "settings": 15, "assumptions": 15, "cost_bps": 15, "last_trades": 7, "close": 7}  # anlamlı hane; ötekiler 4
 NAMED = 10  # adı yazılan eksik sembol
 # Tek testin cevabından atılanlar: günlük eğriler ve tekrar eden ayarlar (işlemler ayrıca istenir)
 _TEST_DROPPED = ("equity", "benchmark_equity", "trades", "range", "cutoff", "benchmark_annual")
 
 
-def compact(value):
-    """Kesirli sayılar dört anlamlı haneyle (tam sayıysa kesirsiz); sözlüklerin boş alanları çıkar."""
+def compact(value, digits: int = 4):
+    """Kesirli sayılar dört anlamlı haneyle (tam sayıysa kesirsiz); sözlüklerin boş alanları çıkar. Ayarlar ve fiyatlar
+    (`DIGITS`) kısalmaz: yardımcı onlarla yeniden test eder."""
     if isinstance(value, float):
-        return value if not isfinite(value) else int(value) if value.is_integer() else float(f"{value:.4g}")
+        return value if not isfinite(value) else int(value) if value.is_integer() else float(f"{value:.{digits}g}")
     if isinstance(value, dict):
-        return {key: compact(item) for key, item in value.items() if item is not None}
+        if value.keys() >= {"columns", "rows"}:  # `table`: hane sayısını sütun adı belirler
+            rows = [[compact(item, DIGITS.get(name, digits)) for name, item in zip(value["columns"], row)] for row in value["rows"]]
+            return {**compact({key: item for key, item in value.items() if key != "rows"}, digits), "rows": rows}
+        return {key: compact(item, DIGITS.get(key, digits)) for key, item in value.items() if item is not None}
     if isinstance(value, (list, tuple)):
-        return [compact(item) for item in value]
+        return [compact(item, digits) for item in value]
     return value
 
 
@@ -50,10 +59,19 @@ def _measures(answer: dict) -> dict:
     return {**{name: own.get(name) for name in CORE}, **{f"bench_{name}": bench.get(name) for name in CORE[:4]}}
 
 
+def _test_row(answer: dict) -> dict:
+    """Bir testin tablo satırı: ölçüler, denenen günler, vergi sonrası, düşüş sınırında durma ve geleceğe bakma."""
+    net = answer.get("after_costs") or {}
+    return {**_measures(answer), "history_id": answer.get("history_id"), "p_value": (answer.get("sharpe_test") or {}).get("p_value"),
+            "looks_ahead": answer.get("lookahead"), "halted": (answer.get("risk") or {}).get("halted"),
+            "tested_from": answer.get("tested_from"), "tested_to": answer.get("tested_to"),
+            "after_tax_annual_return": net.get("annual_return"), "bench_after_tax_annual_return": net.get("benchmark_annual_return")}
+
+
 def first_sentences(notes: list[str]) -> list[str]:
     """Notların ilk cümlesi; tamamı ayrıntıda."""
-    return list(dict.fromkeys(note if len(note) <= NOTE else f"{first}…" for note in notes
-                              for first in [re.split(r"(?<=[^\d])[.;:] ", note)[0][:NOTE]]))
+    return list(dict.fromkeys(note if len(note) <= NOTE or first == note else f"{first}…" for note in notes
+                              for first in [re.split(r"(?<=[^\d])\. ", note)[0]]))
 
 
 def brief(answer: dict) -> dict:
@@ -86,6 +104,10 @@ def saw_final(record: dict) -> bool:
     return record.get("period") == "final" or bool(cutoff and (record.get("end") or "")[:10] >= cutoff)
 
 
+def _day(seconds: int) -> str:
+    return datetime.fromtimestamp(seconds, UTC).date().isoformat()
+
+
 def yearly(equity: list[dict], benchmark: list[dict]) -> dict[str, list[float]]:
     """Takvim yılı → [strateji, karşılaştırma] getirisi; eğri noktalarından."""
     ends: dict[str, list[float]] = {}
@@ -106,27 +128,36 @@ def single_test(answer: dict, trades: int) -> dict:
     """Tek testin cevabı; `trades`: listenin sonundan kaç işlem yazılacağı."""
     short = {key: value for key, value in answer.items() if key not in _TEST_DROPPED}
     short["yearly_return_strategy_vs_benchmark"] = yearly(answer["equity"], answer["benchmark_equity"])
+    if answer["equity"]:
+        short["tested_from"], short["tested_to"] = (_day(answer["equity"][index]["time"]) for index in (0, -1))
     if trades:
         short["last_trades"] = answer["trades"][-trades:]
     return _filled(short)
 
 
 def comparison(answer: dict) -> dict:
-    rows = [{**row, **_measures(row), "p_value": (row.get("sharpe_test") or {}).get("p_value"), "looks_ahead": row.get("lookahead")}
-            for row in answer["rows"]]
-    columns = ("name", "params", "history_id", *CORE, "p_value", "deflated_sharpe", "verdict", "looks_ahead", "error")
+    rows = [{**row, **_test_row(row)} for row in answer["rows"]]
+    columns = ("name", "params", "history_id", *CORE, "p_value", "deflated_sharpe", "verdict", "halted", "looks_ahead", "error")
     return brief({key: value for key, value in answer.items() if key not in ("benchmark_equity", "rows")} | table(rows, columns))
 
 
 def many_tests(done: list[dict]) -> dict:
     """Birden çok sembol ya da ayarın tablosu (G-1556): `done` satırlarında `symbol`, `params` ve `answer` ya da `error`."""
     answers = [row["answer"] for row in done if "answer" in row]
-    rows = [{**row, **_measures(row.get("answer") or {}), "history_id": (row.get("answer") or {}).get("history_id"),
-             "p_value": ((row.get("answer") or {}).get("sharpe_test") or {}).get("p_value"),
-             "looks_ahead": (row.get("answer") or {}).get("lookahead")} for row in done]
+    rows = [{**row, **_test_row(row.get("answer") or {})} for row in done]
     return _filled({**table(rows, TEST_COLUMNS), "trials": max((answer["trials"] for answer in answers), default=None),
-                    "warnings": list(dict.fromkeys(answer["warning"] for answer in answers if answer.get("warning"))),
-                    "notes": first_sentences([note for answer in answers for note in answer.get("notes") or []])})
+                    "warnings": _whose(done, lambda answer: [answer["warning"]] if answer.get("warning") else []),
+                    "notes": _whose(done, lambda answer: first_sentences(answer.get("notes") or []))})
+
+
+def _whose(done: list[dict], texts: Callable[[dict], list[str]]) -> list[str]:
+    """Testlerin metinleri, yinelenmeden; hepsinde olmayanın başında hangi satırlara ait olduğu yazar (satır 1'den sayılır)."""
+    owners: dict[str, list[str]] = {}
+    for number, row in enumerate(done, 1):
+        for text in texts(row["answer"]) if "answer" in row else []:
+            owners.setdefault(text, []).append(f"{number} {row['symbol']}")
+    total = sum("answer" in row for row in done)
+    return [text if len(rows) == total else f"[row {', '.join(rows)}] {text}" for text, rows in owners.items()]
 
 
 def list_test(answer: dict, rows: int) -> dict:
@@ -148,8 +179,9 @@ def _missing(answer: dict) -> dict:
 def mix(answer: dict) -> dict:
     short = {key: value for key, value in answer.items() if key not in ("curves", "failed", "data_warnings", "diversification")}
     sleeves = [{**sleeve, **_measures(sleeve)} for sleeve in answer.get("sleeves") or []]
-    return brief({**short, "sleeves": table(sleeves, ("name", "target", "weight", "symbols", *CORE, "bench_total_return", "bench_sharpe")),
-                  **_missing(answer)})
+    # Notlar kısalmaz: karma geçmişe yazılmaz, tamamı sonradan okunamazdı
+    return {**brief({**short, "sleeves": table(sleeves, ("name", "target", "weight", "symbols", *CORE, "bench_total_return", "bench_sharpe")),
+                     **_missing(answer)}), **({"notes": answer["notes"]} if answer.get("notes") else {})}
 
 
 def record_key(row: dict) -> str:
@@ -164,13 +196,27 @@ def history_row(row: dict, lists: list[dict]) -> dict:
     short["favorite_lists"] = [entry["name"] or "Favoriler" for entry in lists if key in entry["items"]]
     if saw_final(row):
         return _filled({**short, "hidden": True})
-    return _filled({**short, "params": row["params"], **_measures(row), "settings_tried": count if (count := row.get("count") or 1) > 1 else None})
+    return _filled({**short, "params": row["params"], "start": row.get("start"), "end": row.get("end"), **_measures(row), "settings_tried": count if (count := row.get("count") or 1) > 1 else None})
 
 
 def history_table(rows: list[dict], limit: int) -> dict:
     """`history_row` satırlarının tablosu; gizli satır varsa nedeni bir kez yazılır."""
     shown = rows[:limit]
     return _filled({"total": len(rows), **table(shown, RESULT_COLUMNS), "why_hidden": HIDDEN if any("hidden" in row for row in shown) else None})
+
+
+def saved_tests(rows: list[dict]) -> dict:
+    """Kayıtlı testler yan yana; koşullar aynıysa bir kez yazılır, farklıysa `different_conditions` ve sütunları."""
+    different = tuple(name for name in CONDITIONS if any(row.get(name) != rows[0].get(name) for row in rows))
+    return _filled({**table(rows, SAVED_COLUMNS + different), "different_conditions": list(different),
+                    **{name: rows[0].get(name) for name in CONDITIONS if name not in different}})
+
+
+def same_test(record: dict, answer: dict) -> bool:
+    """Bellekteki cevap bu kaydın mı: yedek geri yüklenince geçmişin numaraları yeniden kullanılır."""
+    own, saved = answer["metrics"], record.get("metrics") or {}
+    return (answer["name"], answer.get("params") or {}) == (record["strategy"], record.get("params") or {}) \
+        and answer["symbol"] == record["target"] and all(own.get(name) == saved.get(name) for name in ("total_return", "sharpe", "max_drawdown"))
 
 
 def history_record(record: dict, rows: int) -> dict:

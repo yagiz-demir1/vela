@@ -243,6 +243,56 @@ def test_answers_stay_small(assistant):
         assert len(assistant.raw(name, **arguments)["content"][0]["text"]) < limits[name], name
 
 
+def test_settings_and_prices_are_not_rounded():
+    """Yardımcı bu değerlerle yeniden test eder; yalnız ölçüler kısalır."""
+    listed = shape.table([{"params": {"level": 21345.75, "mult": 1.234567}, "close": 45123.5, "sharpe": 0.123456}], ("params", "close", "sharpe"))
+    assert shape.compact(listed)["rows"] == [[{"level": 21345.75, "mult": 1.234567}, 45123.5, 0.1235]]
+    assert shape.compact({"last_trades": [{"entry": 1.08567}], "params": {"x": 1.23456}}) == {"last_trades": [{"entry": 1.08567}], "params": {"x": 1.23456}}
+
+
+def test_shortened_notes_keep_their_first_sentence_whole():
+    first = "NG=F: Yahoo'nun fiyatı en yakın vadelerin birleşimidir; vade geçişindeki fark getiri gibi görünür ve sonuç gerçekten sapabilir"
+    assert shape.first_sentences([f"{first}. " + "Uzun açıklama. " * 20]) == [f"{first}…"]
+    mixed = shape.mix({"portfolio": {}, "notes": [f"{first}. " + "Uzun açıklama. " * 20]})
+    assert mixed["notes"][0].endswith("açıklama. ")  # karma geçmişte yok: notu burada tam
+
+
+def test_table_of_tests_says_what_belongs_to_which_row(assistant):
+    answer = assistant.use("run_test", code=PLAIN, symbols=["^NDX", "^GSPC"], tax={"tax_pct": 25}, risk={"max_drawdown_pct": 5})
+    rows = rows_of(answer)
+    assert all(row["tested_from"] < row["tested_to"] < "2022" and row["after_tax_annual_return"] is not None for row in rows)
+    assert any(row.get("halted") for row in rows)
+    done = [{"symbol": name, "params": {}, "answer": {"trials": 2, "warning": warning, "notes": ["ortak"]}} for name, warning in (("A", None), ("B", "eski veri"))]
+    assert shape.many_tests(done)["warnings"] == ["[row 2 B] eski veri"] and shape.many_tests(done)["notes"] == ["ortak"]
+
+
+def test_saved_tests_show_period_and_different_conditions(assistant):
+    ids = [assistant.use("run_test", code=PLAIN, symbols=["^NDX"], cost_bps=cost, **extra)["history_id"]
+           for cost, extra in ((10, {}), (0, {"start": "2018-01-02", "assumptions": {"costs": "fixed"}}))]
+    listed = rows_of(assistant.use("list_results"))
+    assert len({row["start"] for row in listed}) == 2 and all(row["end"] for row in listed)
+    assert "assumptions" in assistant.use("compare_results", ids=ids)["different_conditions"]
+    assert "different_conditions" not in assistant.use("compare_results", ids=[ids[0]])
+
+
+def test_details_of_another_test_are_not_shown_after_a_restore():
+    """Yedek geri yüklenince geçmiş numaraları yeniden kullanılır."""
+    metrics = {"total_return": 1.5, "sharpe": 0.5, "max_drawdown": -0.2}
+    kept = {"name": "S", "params": {"n": 50}, "symbol": "^NDX", "metrics": metrics}
+    record = {"strategy": "S", "params": {"n": 50}, "target": "^NDX", "metrics": metrics}
+    assert shape.same_test(record, kept)
+    for change in ({"params": {"n": 51}}, {"target": "^GSPC"}, {"metrics": {**metrics, "sharpe": 0.6}}):
+        assert not shape.same_test({**record, **change}, kept)
+
+
+def test_switching_off_stops_the_rest_of_a_started_call(assistant, monkeypatch):
+    keys = iter(["a", "a", "a"])  # isteğin denetimi, çağrının başı, ilk test; sonra kapalı
+    monkeypatch.setattr(tools.access, "link_key", lambda: next(keys, None))
+    monkeypatch.setattr(tools.access, "accepts", lambda _: True)
+    rows = rows_of(assistant.use("run_test", code=PLAIN, symbols=["^NDX"], variants=[{"n": n} for n in (50, 60, 70)]))
+    assert [bool(row["error"]) for row in rows] == [False, True, True] and len(history(assistant.client)) == 1
+
+
 @pytest.mark.parametrize("code", [HEDGED, STOPPED], ids=["layers", "orders"])
 def test_hedged_and_stopped_strategies_run(assistant, code):
     answer = assistant.use("run_test", code=code, symbols=["^NDX"], assumptions={"execution": "close", "limits": "none"})

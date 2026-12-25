@@ -16,7 +16,7 @@ from typing import Any, Awaitable, Callable, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from vela.ai_link import guide, shape
+from vela.ai_link import access, guide, shape
 from vela.ai_link.calls import WAIT, Api, Jobs, ToolError
 from vela.indicators.formula import SERIES_FUNCTIONS, parse_formula
 from vela.scan import presets
@@ -270,7 +270,7 @@ async def _run_test(context: Context, args: TestArgs) -> dict:
     async def one(symbol: str, params: dict) -> dict:
         answer = shape.single_test(await context.api.post("/api/strategy/test", {**body, "symbol": symbol, "params": params}), args.trades)
         if (number := answer.get("history_id")) is not None:
-            context.details[number] = answer
+            context.details[number] = {**answer, "symbol": symbol}
             for old in list(context.details)[:-KEPT_DETAILS]:
                 del context.details[old]
         return answer
@@ -278,8 +278,11 @@ async def _run_test(context: Context, args: TestArgs) -> dict:
     pairs = [(symbol, params) for symbol in args.symbols for params in args.variants]
     if len(pairs) == 1:
         return shape.brief(await one(*pairs[0]))
-    done = []
+    done, key = [], access.link_key()
     for symbol, params in pairs:  # sırayla: ekrandaki kullanıcı beklemesin, geçmiş de bu sırada olsun
+        if access.link_key() != key:  # kullanıcı bağlantıyı kapattı: kalanlar denenmez
+            done.append({"symbol": symbol, "params": params, "error": "Not run: the user switched the connection off."})
+            continue
         try:
             done.append({"symbol": symbol, "params": params, "answer": await one(symbol, params)})
         except ToolError as error:
@@ -376,7 +379,9 @@ async def _get_result(context: Context, args: ResultArgs) -> dict:
         record = await context.api.get(f"/api/history/{number}")
         answer, code = shape.history_record(record, args.rows), record.get("code_used")
         if args.detail and "hidden" not in answer:
-            answer = {**answer, **context.details.get(int(number), {})}
+            kept = context.details.get(int(number))
+            if kept and shape.same_test(record, kept):
+                answer = {**answer, **kept}
     if not args.detail:
         answer = shape.brief(answer)
     return {**answer, "code": code} if args.with_code else answer
@@ -386,7 +391,7 @@ async def _compare_results(context: Context, args: CompareResultsArgs) -> dict:
     hidden = {row["id"] for row in await _rows(context) if "hidden" in row}
     if any(str(number) in hidden for number in args.ids):
         raise ToolError(shape.HIDDEN)
-    return shape.table(await context.api.post("/api/history/compare", {"ids": args.ids}), shape.SAVED_COLUMNS)
+    return shape.saved_tests(await context.api.post("/api/history/compare", {"ids": args.ids}))
 
 
 async def _list_favorites(context: Context, args: NoArgs) -> dict:
@@ -535,7 +540,7 @@ def _input_schema(args: type[Args]) -> dict:
 def listing() -> list[dict]:
     """`tools/list` cevabı."""
     return [{"name": tool.name, "description": tool.description, "inputSchema": _input_schema(tool.args),
-             "annotations": {"readOnlyHint": True} if not tool.writes else {"destructiveHint": False}}
+             "annotations": {"readOnlyHint": True} if not tool.writes else {"destructiveHint": False, "openWorldHint": False}}
             for tool in TOOLS.values()]
 
 

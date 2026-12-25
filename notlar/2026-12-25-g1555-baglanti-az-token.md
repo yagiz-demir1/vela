@@ -4,15 +4,15 @@
 
 | | önce | sonra |
 |---|---|---|
-| Araç tanımları (22 araç) | 6.200 | 4.000 |
+| Araç tanımları (22 araç) | 6.200 | 4.100 |
 | Gösterge rehberi | 2.900 | 500 + aranan |
 | Hazır tarama listesi | 8.600 | 550 + aranan |
-| Tek test (sade / katmanlı) | 1.140 / 1.580 | 190 / 450 |
-| 6 test | 6 çağrı, 6.800 | 1 çağrı, 290 |
+| Tek test (sade / katmanlı) | 1.140 / 1.580 | 210 / 510 |
+| 6 test | 6 çağrı, 6.800 | 1 çağrı, 350 |
 | 19 ayarlı arama (15 → 10 aday) | 2.600 | 560 |
 | Listede test (25 → 15 satır) | 3.400 | 800 |
 
-- G-1555: cevaplar kısa. Satırlar `columns` + `rows` tablosu, sayılar dört anlamlı hane, boş alan yok, notların ilk cümlesi. Uyarılar kısalmaz.
+- G-1555: cevaplar kısa. Satırlar `columns` + `rows` tablosu, ölçüler dört anlamlı hane, boş alan yok, uzun notların ilk cümlesi. Uyarılar, ayarlar (parametre) ve fiyatlar kısalmaz; yan yana gelen testlerde dönem ve farklı koşullar yazar.
   Ayrıntı `get_result(detail=true)` ile, yeniden test etmeden (deneme sayısı artmaz); son 60 testin tam cevabı bellekte tutulur.
   Ayar nesnelerinin alanları araç tanımından rehbere taşındı; yanlış alan yine reddedilir.
 - G-1556: `run_test` en çok 12 sembol ve 12 ayarı birlikte alır (toplam 24 test); her birleşim ayrı deneme sayılır ve geçmişe yazılır.

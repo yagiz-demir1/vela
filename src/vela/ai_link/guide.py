@@ -100,7 +100,7 @@ start and end: dates YYYY-MM-DD; an end inside the reserved period is moved in f
 
 _RESULTS = """Reading results.
 
-- Answers are short: rows come as `columns` and `rows`, empty fields are left out, notes are cut (…). get_result with detail=true gives
+- Answers are short: rows come as `columns` and `rows`, empty fields are left out, long notes keep their first sentence (…). get_result with detail=true gives
   the full notes, market regimes, Monte Carlo and yearly returns without testing again (a new test would count as a new trial).
 - bench_... is buy and hold (or the chosen benchmark). p_value compares the Sharpe ratios of this one test.
 - Numbers are fractions: 0.12 = 12%, max_drawdown -0.3 = -30%. total_return is over the whole period.
