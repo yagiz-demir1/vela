@@ -29,7 +29,7 @@ from vela.data.cash import cash_series
 from vela.data.chart_currency import FX_SYMBOLS
 from vela.data.rates import currency_of
 from vela.data.symbols import VOLATILITY_INDEXES, earns_short_interest, get_symbol
-from vela.engine.sessions import TIMING_TEXTS, half_days, usable_opens
+from vela.engine.sessions import TIMING_TEXTS, half_days
 from vela.engine.market_rules import (cost_profile, describe_cost, liquidity_slippage, restrict_price_limits,
                                      restrict_shorts, trade_cost_bps, uses_liquidity)
 
@@ -409,12 +409,13 @@ def half_day_steps(prices: pd.DataFrame, close: pd.Series, signal: pd.Series, sy
                    assumptions: Assumptions, history: pd.DataFrame) -> HalfDays:
     """`prices`: dönemin yerel mumları, `history`: sembolün kesilmemiş yerel mumları, `close`: ölçülen kapanış. Adımlar o
     günün çevrim oranıyla çarpılır (gün içi kur değişimi ölçülmez)."""
+    seen: dict = {}  # adımlar kurulurken süzgeçten geçen açılışlar (G-1298): pay için süzgeç yeniden çalışmaz
     local, positions, postponed = half_days(prices, signal, timing,
-                                            symbol if assumptions.limits == "market" else None, history)
+                                            symbol if assumptions.limits == "market" else None, history, seen)
     rate = np.repeat((close / prices["close"]).to_numpy(dtype=float), 2)
     note = (f"{symbol}: tavan/taban kuralı: {postponed} işlem kilitli açılışta ya da kapanışta yapılamadı; bir sonraki "
             "fırsata kaldı.") if postponed else None
-    skipped = float(usable_opens(history).reindex(prices.index).isna().mean())
+    skipped = float(seen["opens"].isna().mean())
     return HalfDays(local.mul(rate, axis=0), local, positions, note, skipped)
 
 
