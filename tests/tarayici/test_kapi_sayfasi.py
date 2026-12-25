@@ -192,6 +192,19 @@ def test_expired_session_opens_the_login_page(site):
     site.page.wait_for_url("**/kapi/giris")
 
 
+def test_requests_refused_together_open_the_login_page_once(site):
+    sign_in(site.page, site.url, "ayse@example.com")
+    site.open()
+    opened = []
+    site.page.on("request", lambda request: opened.append(request.url) if request.url.endswith("/kapi/giris") else None)
+    # Giriş sayfası geç gelsin: arada gelen öteki cevaplar yönlenmeyi yeniden başlatmamalı.
+    site.page.route("**/kapi/giris", lambda route: (site.page.wait_for_timeout(500), route.continue_()))
+    site.context.clear_cookies()
+    site.page.evaluate("() => { for (let i = 0; i < 8; i += 1) setTimeout(() => fetch('/api/surum'), i * 30); }")
+    site.page.wait_for_url("**/kapi/giris")
+    assert len(opened) == 1
+
+
 def start_long_batch(site):
     sign_in(site.page, site.url, "ayse@example.com")
     site.open()
