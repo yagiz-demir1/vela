@@ -732,3 +732,4 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
 - 2026-12-24 · G-1315 Giriş sayfası İngilizce açılır · Tarayıcının diline bakılmaz; Türkçe ve Almanca sayfanın altından seçilir, seçim çerezde kalır.
 - 2026-12-25 · G-1315 Kapı, bağımsız incelemeden sonra · Kapı yalnız sade adresleri ve kutunun izinli cevap başlıklarını geçirir; ana dal alındı.
 - 2026-12-25 · G-1530…G-1534 Tam deneme (bulgular-13) · VIX, getiri eğrisi ve başka piyasanın endeksi haftalık ve aylıkta bir dönem yerine bir gün geriden gelir; karma ve toplu test 2000 öncesi fiyatla ısınır; karmada hata nedeni yazar; karma/faktör eğrisinin sayıları ve ilişki kaydının genişliği düzeldi. Kalan: Strateji fikirleri ve Parametre arama karışık listede eski yılları hâlâ atıyor.
+- 2026-12-25 · G-1350 sonrası · Kapı birkaç isteği birden geri çevirince sayfa giriş sayfasına yalnız bir kez yönlenir (661 birleşmesinden sonra düşen tarayıcı testi).
