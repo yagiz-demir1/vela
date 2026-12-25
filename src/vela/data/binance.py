@@ -23,8 +23,12 @@ from vela.data.turn import out_of_turn
 from vela.data.yahoo_errors import SourceError
 
 ARCHIVE = "https://data.binance.vision/data/spot"
-# Çift → arşivdeki ilk ay. Seçim ölçütü sonradan yükselmiş olmak değil, dolar karşılığının Mayıs 2018'de listede olmasıdır.
-FIRST_MONTH = {"BTCUSDT": "2017-08", "ETHUSDT": "2017-08", "BNBUSDT": "2017-11", "LTCUSDT": "2017-12", "XRPUSDT": "2018-05"}
+# Çift → arşivdeki ilk ay. İlk altısında seçim ölçütü sonradan yükselmiş olmak değil, dolar karşılığının Mayıs 2018'de
+# listede olmasıdır. `HINDSIGHT` bugün büyük olduğu bilinenlerdir (G-1572): al-tut getirileri parlak görünür, sonuçta yazar.
+FIRST_MONTH = {"BTCUSDT": "2017-08", "ETHUSDT": "2017-08", "BNBUSDT": "2017-11", "LTCUSDT": "2017-12", "XRPUSDT": "2018-05",
+               "ADAUSDT": "2018-04", "TRXUSDT": "2018-06", "LINKUSDT": "2019-01", "DOGEUSDT": "2019-07",
+               "SOLUSDT": "2020-08"}
+HINDSIGHT = ("TRXUSDT", "LINKUSDT", "DOGEUSDT", "SOLUSDT")
 LATE_DAYS = 3  # bu kadar yeni gün henüz yayımlanmamış olabilir
 MONTH_DELAY = 10  # aylık dosya ay bittikten günler sonra çıkar; o zamana kadar günlük dosyalar istenir
 TIMEOUT = 60

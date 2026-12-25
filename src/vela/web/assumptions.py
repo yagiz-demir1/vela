@@ -18,16 +18,17 @@ Gerçek emir gönderilmez; bunlar strateji testinin hesap seçenekleridir (çeki
   tavanda olan günde alım, tabanda olan günde satım yapılamaz; işlem ertesi güne kalır, `market_rules`).
 """
 
-from typing import Callable, Literal, NamedTuple
+from typing import Callable, Iterable, Literal, NamedTuple
 
 import numpy as np
 import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field
 
+from vela.data.binance import HINDSIGHT
 from vela.data.cash import cash_series
 from vela.data.chart_currency import FX_SYMBOLS
 from vela.data.rates import currency_of
-from vela.data.symbols import earns_short_interest, get_symbol
+from vela.data.symbols import VOLATILITY_INDEXES, earns_short_interest, get_symbol
 from vela.engine.sessions import TIMING_TEXTS, half_days, usable_opens
 from vela.engine.market_rules import (cost_profile, describe_cost, liquidity_slippage, restrict_price_limits,
                                      restrict_shorts, trade_cost_bps, uses_liquidity)
@@ -99,7 +100,7 @@ def describe_for_model(assumptions: Assumptions, cost_bps: float) -> str:
 
 def liquidity_cost(symbol: str, prices: pd.DataFrame, currency: str,
                    read_daily: Callable[[str], pd.DataFrame] | None) -> "float | pd.Series":
-    """Hacme göre maliyet (G-310): hissede günlük seri (komisyon + hacme göre kayma [+ vergi]), diğerlerinde sabit.
+    """Hacme göre maliyet (G-310): hissede ve fonda günlük seri (komisyon + hacme göre kayma [+ vergi]), diğerlerinde sabit.
 
     `prices`: `close` ve `volume` sütunları; kapanış `currency` cinsinden (dolar hacmi için kur çevrilir).
     Kur okunamazsa ya da hacim yoksa piyasanın sabit değeri (seri değil).
@@ -271,9 +272,10 @@ def usd_window(prices: pd.DataFrame, symbol: str, assumptions: Assumptions,
     if target == local or prices.empty:
         return prices, None
     needed = [FX_SYMBOLS[c][0] for c in (local, target) if c != "USD" and c in FX_SYMBOLS]
-    # Sabit 1 olan tek durum: kur çifti tam yerel para ile ölçüm parası arasında (ör. USDTRY=X USD'de, EURUSD=X EUR'da).
+    # Sabit 1 olan tek durum: kur çifti tam yerel para ile ölçüm parası arasında (ör. USDTRY=X USD'de, EURUSD=X EUR'da,
+    # çapraz kurda EURJPY=X EUR'da).
     # Üçüncü parada (USDTRY=X EUR'da) çevrilen seri öbür kur gibi oynar; anlamlıdır (inceleme 11.12).
-    if "USD" in (local, target) and symbol in needed:
+    if ("USD" in (local, target) and symbol in needed) or symbol == f"{target}{local}=X":
         raise ValueError(f"{symbol} kurunun kendisi; {target} bazında ölçülünce sabit 1 olur (anlamsız). "
                          "Para birimi olarak 'yerel'i seçin.")
     starts = []
@@ -352,7 +354,7 @@ def measured(prices: pd.DataFrame, symbol: str, assumptions: Assumptions,
     return Measure(close, options, risk_free, notes)
 
 
-TOTAL_RETURN_INDEXES = {"^GDAXI", "^MDAXI", "^SDAXI", "^TECDAX", "^BVSP"}  # temettüyü içeren endeksler; öbürleri sadece fiyat
+TOTAL_RETURN_INDEXES = {"^GDAXI", "^MDAXI", "^SDAXI", "^TECDAX", "^BVSP", "OSEBX.OL", "^NZ50"}  # temettüyü içeren endeksler; öbürleri sadece fiyat
 
 
 def short_interest_notes(positions: dict[str, pd.Series], assumptions: Assumptions) -> list[str]:
@@ -365,6 +367,24 @@ def short_interest_notes(positions: dict[str, pd.Series], assumptions: Assumptio
     notes = ["Endeks ve emtiada açığa satış vadeliyle yapılmış sayıldı: teminat ve satış tutarı da faiz kazandı."]
     if any(get_symbol(symbol)["asset_class"] == "endeks" and symbol not in TOTAL_RETURN_INDEXES for symbol in shorted):
         notes.append("Fiyat endeksinde temettü hesapta yok: açığa satış yılda yaklaşık temettü oranı kadar olduğundan iyi görünür.")
+    return notes
+
+
+def symbol_notes(symbols: Iterable[str], fx_note: bool = True) -> list[str]:
+    """G-1572: sembolün kendisinden gelen, sonucu okurken bilinmesi gereken sınırlar. `fx_note=False`: vadeli testte kurun
+    faizi kendi notunda yazar (`layered_measure`)."""
+    symbols = list(symbols)
+    notes = []
+    fx = [symbol for symbol in symbols if fx_note and symbol.endswith("=X")]
+    if fx:
+        notes.append(f"Döviz: tutulan paranın faizi hesapta yok; {', '.join(fx[:3])} testinde yüksek faizli parayı almak "
+                     "olduğundan kötü, satmak iyi görünür.")
+    if gauges := [symbol for symbol in symbols if symbol in VOLATILITY_INDEXES]:
+        notes.append(f"{', '.join(gauges)} bir oynaklık ölçüsüdür, alınıp satılamaz: bu getiri gerçekte elde edilemez "
+                     "(vadelisi ve fonu, ör. VIXY, çok farklı davranır). Göstergede kullanılabilir.")
+    if chosen := [symbol for symbol in symbols if symbol in HINDSIGHT]:
+        notes.append(f"{', '.join(chosen)} bugün büyük olduğu bilinen paralardan seçildi; geçmiş al-tut getirisi bu yüzden "
+                     "olduğundan parlak görünür.")
     return notes
 
 

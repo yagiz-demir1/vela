@@ -40,21 +40,29 @@ def is_delisted(symbol: str) -> bool:
     return symbol in DELISTED_BIST
 
 
-# Endeks sayılan ama hisse endeksi olmayanlar: VIX (oynaklık ölçüsü, alınıp tutulamaz), dolar endeksi (döviz sepeti).
-NOT_STOCK_INDEX = {"^VIX", "DX-Y.NYB"}
+# Endeks sayılan ama hisse endeksi olmayanlar: oynaklık ölçüleri (alınıp tutulamaz; G-1571: ^VIX dışındakiler), dolar
+# endeksi (döviz sepeti).
+ADDED_VOLATILITY = frozenset(("^VIX3M", "^MOVE", "^OVX", "^GVZ"))
+VOLATILITY_INDEXES = ADDED_VOLATILITY | {"^VIX"}
+NOT_STOCK_INDEX = VOLATILITY_INDEXES | {"DX-Y.NYB"}
 
 
-# G-1510: sonradan eklenen ülke ve sektör endeksleri ile paralarının kurları. Listede, grafikte ve testte öbürleri gibidir;
+# G-1510, G-1571: sonradan eklenen ülke ve sektör endeksleri ile paralarının kurları. Listede, grafikte ve testte öbürleri gibidir;
 # "Endeksler" sepetine ve ilişki istatistiğinin tablosuna girmezler: sepet sabittir (eski denemelerle karşılaştırılır),
 # tabloda da her yeni seri deneme sayısını artırır.
 ADDED_INDEXES = frozenset(("^TECDAX", "^SDAXI", "^FCHI", "^SSMI", "^AEX", "^IBEX", "FTSEMIB.MI", "^STOXX", "^IXIC", "^SOX",
-                           "^GSPTSE", "^BVSP", "^HSI", "000001.SS", "^KS11", "^TWII", "^NSEI", "^BSESN", "^AXJO"))
-ADDED_RATES = frozenset(("HKD=X", "KRW=X", "TWD=X", "INR=X", "BRL=X"))
+                           "^GSPTSE", "^BVSP", "^HSI", "000001.SS", "^KS11", "^TWII", "^NSEI", "^BSESN", "^AXJO",
+                           "^ATX", "^BFX", "^OMX", "OSEBX.OL", "^OMXC25", "^OMXH25", "PSI20.LS", "^FTMC", "^DJT", "^MXX",
+                           "^STI", "^KQ11", "^NZ50"))
+ADDED_RATES = frozenset(("HKD=X", "KRW=X", "TWD=X", "INR=X", "BRL=X",
+                         "NZDUSD=X", "SEK=X", "NOK=X", "DKK=X", "MXN=X", "ZAR=X", "PLN=X", "SGD=X", "EURJPY=X", "EURGBP=X",
+                         "EURCHF=X", "EURSEK=X", "EURNOK=X", "GBPJPY=X", "AUDJPY=X", "AUDNZD=X"))
 
 
 def panel_skip(table: pd.DataFrame) -> set[str]:
     """Gece işinin hizalanmış tablosuna girmeyen semboller."""
-    return former_bist(table) | (set(table["symbol"]) & (ADDED_INDEXES | ADDED_RATES))
+    funds = set(table.loc[table["asset_class"] == "fon", "symbol"])  # G-1570
+    return former_bist(table) | funds | (set(table["symbol"]) & (ADDED_INDEXES | ADDED_RATES | ADDED_VOLATILITY))
 
 
 def earns_short_interest(symbol: str) -> bool:
@@ -174,8 +182,9 @@ def _read_symbols(path: Path) -> pd.DataFrame:
 
     # GBP, JPY: 07.12 (FTSE 100, Nikkei 225); CHF, CAD, CNY: sadece döviz kurları (G-894)
     valid_currencies = {"TRY", "EUR", "USD", "GBP", "JPY", "CHF", "CAD", "CNY",
-                        "HKD", "KRW", "TWD", "INR", "AUD", "BRL"}  # G-1510: yeni ülke endeksleri
-    valid_classes = {"hisse", "endeks", "emtia", "doviz", "tahvil", "kripto"}  # doviz: G-073; tahvil: getiri serileri (07.12); kripto: G-1471
+                        "HKD", "KRW", "TWD", "INR", "AUD", "BRL",  # G-1510: yeni ülke endeksleri
+                        "SEK", "NOK", "DKK", "MXN", "ZAR", "PLN", "SGD", "NZD"}  # G-1571
+    valid_classes = {"hisse", "endeks", "emtia", "doviz", "tahvil", "kripto", "fon"}  # doviz: G-073; tahvil: getiri serileri (07.12); kripto: G-1471; fon: G-1570
 
     # Satır satır dolaşılmaz: liste 700 sembolü geçti (07.12) ve bu dosya her istekte okunuyor.
     bad_currency = df.loc[~df["currency"].isin(valid_currencies), "currency"]

@@ -20,6 +20,7 @@ USD için: Content from the New York Fed subject to the Terms of Use at newyorkf
 | `GBP.csv` | Bank of England Bank Rate (G-426; dosyanın tamamı BIS'ten, elle girilen satır yok) | BIS `WS_CBPOL` `D.GB` (kaynağı: bankofengland.co.uk → Bank Rate) |
 | `JPY.csv` | Bank of Japan politika faizi (G-426; dosyanın tamamı BIS'ten) | BIS `WS_CBPOL` `D.JP` (kaynağı: boj.or.jp) |
 | `CHF`, `HKD`, `KRW`, `INR`, `CNY`, `CAD`, `AUD`, `BRL` | O ülkenin politika faizi (G-1512; yeni ülke endeksleri). Dosya yoksa BIS'ten 1999'dan kurulur. Tayvan yok | BIS `WS_CBPOL` `D.CH`, `D.HK`, `D.KR`, `D.IN`, `D.CN`, `D.CA`, `D.AU`, `D.BR` |
+| `SEK`, `NOK`, `DKK`, `MXN`, `ZAR`, `PLN`, `NZD` | Aynı (G-1571). Singapur yok: merkez bankası faizi değil kuru yönetir | BIS `WS_CBPOL` `D.SE`, `D.NO`, `D.DK`, `D.MX`, `D.ZA`, `D.PL`, `D.NZ` |
 
 ## Eski kararlar (`gecmis/`, G-743)
 

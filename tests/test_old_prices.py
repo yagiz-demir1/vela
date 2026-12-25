@@ -223,7 +223,8 @@ def test_old_rates_are_crossed_from_the_euro_reference_rates():
     rates = old_prices.download_rates(TODAY, ecb)
     last = {symbol: table["close"].iloc[-1] for symbol, table in rates.items()}
     assert last == pytest.approx({"EURTRY=X": 1.8, "USDTRY=X": 1.5, "GBPTRY=X": 3.0, "EURUSD=X": 1.2, "GBPUSD=X": 2.0,
-                                  "JPY=X": 110.0, "USDCHF=X": 1.3, "AUDUSD=X": 0.75, "USDCAD=X": 1.4, "USDCNY=X": 7.5})
+                                  "JPY=X": 110.0, "USDCHF=X": 1.3, "AUDUSD=X": 0.75, "USDCAD=X": 1.4, "USDCNY=X": 7.5,
+                                  "EURJPY=X": 132.0, "EURGBP=X": 0.6, "EURCHF=X": 1.56, "GBPJPY=X": 220.0, "AUDJPY=X": 82.5})  # G-1571
     assert rates["USDTRY=X"].index[0] == pd.Timestamp("2000-01-03")
 
 
@@ -255,7 +256,8 @@ def test_rates_are_downloaded_once_and_their_error_does_not_stop_the_stocks(tmp_
     result = old_prices.update(tmp_path, ["AAA.IS"], TODAY, lambda url: payload(), pause=0, get_text=broken)
     assert result["added"] == ["AAA.IS"] and "ECB kapalı" in result["failed"]["kurlar"]
     result = old_prices.update(tmp_path, ["AAA.IS"], TODAY, lambda url: payload(), pause=0, get_text=ecb)
-    assert "USDTRY=X" in result["added"] and result["stored"] == 1 + len(old_prices.RATES) - len(old_prices.OPTIONAL_CODES)  # sahte ECB'de ek kurlar yok
+    assert "USDTRY=X" in result["added"] and result["stored"] == 1 + sum(
+        not old_prices.OPTIONAL_CODES & set(rate[:2]) for rate in old_prices.RATES.values())  # sahte ECB'de ek kurlar yok
     again = old_prices.update(tmp_path, ["AAA.IS"], TODAY, lambda url: payload(), pause=0, get_text=broken)
     assert "kurlar" not in again["failed"]  # aynı hafta yeniden sorulmaz
 
