@@ -119,11 +119,33 @@ def yearly_returns(strategy: pd.Series, benchmark: pd.Series) -> list[dict]:
     """Takvim yıllarının getirisi: her yıl önceki yılın son değerinden (ilk yıl eğrinin ilk değerinden) o yılın sonuna."""
     rows = []
     previous = (float(strategy.iloc[0]), float(benchmark.iloc[0]))
-    for year, ends in pd.DataFrame({"s": strategy, "b": benchmark}).groupby(strategy.index.year).last().iterrows():
-        rows.append({"year": int(year), "strategy": finite_or_none(ends["s"] / previous[0] - 1) if previous[0] else None,
-                     "benchmark": finite_or_none(ends["b"] / previous[1] - 1)})
-        previous = (float(ends["s"]), float(ends["b"]))
+    ends = _year_ends(strategy, benchmark)
+    if ends is None:  # kurala uymayan girdi: tablo yolu (günleri hizalar, yılın son dolu değerini alır)
+        table = pd.DataFrame({"s": strategy, "b": benchmark}).groupby(strategy.index.year).last()
+        ends = ((year, row["s"], row["b"]) for year, row in table.iterrows())
+    for year, strategy_end, benchmark_end in ends:
+        rows.append({"year": int(year), "strategy": finite_or_none(strategy_end / previous[0] - 1) if previous[0] else None,
+                     "benchmark": finite_or_none(benchmark_end / previous[1] - 1)})
+        previous = (float(strategy_end), float(benchmark_end))
     return rows
+
+
+def _year_ends(strategy, benchmark):
+    """Her takvim yılının son değerleri (yıl, strateji, al-tut), tablo kurmadan (G-1297); kurala uymayan girdide None.
+
+    Kural: iki eğri de ondalık sayı, boş değersiz ve aynı sıralı günlerde; yıllar geri gitmiyor."""
+    days = strategy.index
+    if not (strategy.dtype == np.float64 and benchmark.dtype == np.float64 and type(days) is pd.DatetimeIndex
+            and benchmark.index.equals(days) and days.is_monotonic_increasing):
+        return None  # günü eksik (NaT) dizin sıralı sayılmaz
+    ours, theirs = strategy.to_numpy(), benchmark.to_numpy()
+    if np.isnan(ours).any() or np.isnan(theirs).any():
+        return None  # tablo yolu boş değeri atlar: yılın son dolu değeri
+    years = np.asarray(days.year)  # eğrinin kendi saat dilimindeki yıl
+    if (years[1:] < years[:-1]).any():
+        return None  # tablo yolu aynı yılın günlerini tek satırda toplar
+    last = np.flatnonzero(np.append(years[1:] != years[:-1], True))
+    return zip(years[last].tolist(), ours[last], theirs[last])
 
 
 def drawdown_episode(equity: pd.Series) -> dict | None:

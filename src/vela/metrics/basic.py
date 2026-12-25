@@ -71,6 +71,9 @@ def sortino(equity: pd.Series, cash_returns: pd.Series | None = None) -> float:
     günler üzerindendir (kazançlı gün 0 sayılır). `cash_returns` verilirse fazla getiri aynı günün nakit getirisine
     göredir. Kayıplı gün yoksa oran tanımsızdır (NaN).
     """
+    fast = _clean_sortino(equity, cash_returns)
+    if fast is not None:
+        return fast
     excess = equity.pct_change().dropna()
     if cash_returns is not None:
         excess = excess - cash_returns.reindex(excess.index)
@@ -82,6 +85,33 @@ def sortino(equity: pd.Series, cash_returns: pd.Series | None = None) -> float:
     if not downside > 1e-12:  # hep nakitte duran eğride fark sadece yuvarlama gürültüsüdür
         return np.nan
     return float(excess.mean() / downside * np.sqrt(days_per_year(equity.index)))
+
+
+def _clean_sortino(equity, cash_returns) -> float | None:
+    """Aynı oran, ara seri kurmadan (G-1297). Kısa yolun kuralına uymayan girdide `None`: `sortino`'nun adımları ölçer.
+
+    Kural: eğri ondalık sayı ve en az üç gün; nakit getirisi varsa o da ondalık sayı ve eğriyle aynı (tekrarsız)
+    günlerde. Boş ya da sonsuz değer, taşan oran ve nakitte boş gün ara toplamlardan anlaşılır."""
+    if not (isinstance(equity, pd.Series) and equity.dtype == np.float64 and len(equity) >= 3):
+        return None
+    values, cash = equity.to_numpy(), None
+    if cash_returns is not None:
+        if not (isinstance(cash_returns, pd.Series) and cash_returns.dtype == np.float64
+                and cash_returns.index.equals(equity.index) and equity.index.is_unique):
+            return None  # günleri farklı: eski yol etiketle hizalar (ya da eksik günü reddeder)
+        cash = cash_returns.to_numpy()
+    count = len(values) - 1
+    with np.errstate(all="ignore"):  # pandas'ın seri işlemleri gibi uyarı vermez
+        excess = values[1:] / values[:-1] - 1
+        if cash is not None:
+            excess = excess - cash[1:]  # ilk günün getirisi yok: o günün nakit getirisi kullanılmaz
+        total, losses = excess.sum(), (np.minimum(excess, 0.0) ** 2).sum()
+    if not (np.isfinite(total) and np.isfinite(losses)):
+        return None
+    downside = np.sqrt(losses / count)
+    if not downside > 1e-12:
+        return np.nan
+    return float(total / count / downside * np.sqrt(days_per_year(equity.index)))
 
 
 def max_drawdown(equity: pd.Series) -> float:
