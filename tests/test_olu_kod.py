@@ -226,3 +226,40 @@ def test_every_server_route_is_called_by_the_page():
     assert len(routes) > 100
     dead = {route for route in routes if not re.search(re.escape(route.split("{")[0].rstrip("/")) + r"(?![\w-])", page)}
     assert dead == set(IZINLI_YOLLAR), "Sayfanın çağırmadığı yollar (ya da artık çağrılan / silinen istisnalar)"
+
+
+def test_every_import_is_used():
+    """Modülün içe aktarıp kendisi hiç kullanmadığı ad kalmasın (G-1293).
+
+    Başka bir modül ya da test adı bu modül üzerinden okuyorsa (`modül.AD`, `from modül import AD`, "vela.x.modül.AD")
+    ya da satırda `# noqa: F401` varsa içe aktarma kalır. Paket kökleri (`__init__.py`) dışarıya ad sunar: bakılmaz."""
+    mods = _modules()
+    sources = {name: path.read_text(encoding="utf-8") for name, path in mods.items()}
+    tests = [path.read_text(encoding="utf-8") for path in sorted((ROOT / "tests").rglob("*.py"))]
+    everything = "\n".join([*sources.values(), *_outside_texts(), *tests])
+    dead = []
+    for name, text in sorted(sources.items()):
+        if mods[name].name == "__init__.py":
+            continue
+        tree, lines = ast.parse(text), text.splitlines()
+        used = {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
+        used |= {node.value for node in ast.walk(tree)  # __all__, getattr(modül, "ad")
+                 if isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value.isidentifier()}
+        for node in ast.walk(tree):  # tırnak içinde yazılmış tür: "pd.Series | MixedCash"
+            for quoted in (getattr(node, "annotation", None), getattr(node, "returns", None)):
+                if isinstance(quoted, ast.Constant) and isinstance(quoted.value, str):
+                    used |= {inner.id for inner in ast.walk(ast.parse(quoted.value, mode="eval")) if isinstance(inner, ast.Name)}
+        short = name.rsplit(".", 1)[-1]
+        for node in tree.body:
+            if not isinstance(node, (ast.Import, ast.ImportFrom)) or getattr(node, "module", None) == "__future__":
+                continue
+            if "noqa: F401" in "\n".join(lines[node.lineno - 1:node.end_lineno]):
+                continue
+            for alias in node.names:
+                bound = alias.asname or alias.name.split(".")[0]
+                if bound in used or (isinstance(node, ast.Import) and "." in alias.name and not alias.asname):
+                    continue  # `import paket.modül`: modülü yüklemek için yazılır (ör. göstergeleri kaydeder)
+                if not re.search(rf"\b{re.escape(short)}\.{re.escape(bound)}\b"
+                                 rf"|from {re.escape(name)} import [^\n]*\b{re.escape(bound)}\b", everything):
+                    dead.append(f"{name}:{bound} (satır {node.lineno})")
+    assert dead == [], f"İçe aktarılıp kullanılmayan adlar: {dead}"
