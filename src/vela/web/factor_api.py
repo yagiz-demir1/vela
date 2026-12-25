@@ -39,6 +39,7 @@ from pydantic import BaseModel, Field
 import vela.data.fundamentals_pit as fundamentals_pit
 from vela import site_mode
 from vela.data import membership
+from vela.data.history import shared_history
 from vela.data.symbols import load_symbols
 from vela.data.turn import taking_turns
 from vela.engine.factor import (binomial_chance, equal_targets, ranked, rebalance_days, run_rebalanced, selections,
@@ -49,7 +50,7 @@ from vela.engine.score import measures_on, score_history
 from vela.metrics import finite_or_none
 from vela.research.evaluate import weekly_points
 from vela.results.db import log_screen_trials, screen_trials
-from vela.web.assumptions import Assumptions, cost_note, measured, portfolio_cost
+from vela.web.assumptions import Assumptions, cost_note, measured, native_currency, portfolio_cost
 from vela.web.benchmarks import list_index, market_index
 from vela.web.portfolio_measure import measured_frame, period_cash, period_inflation, portfolio_currencies, summary_metrics
 from vela.web.real_returns import real_return
@@ -342,7 +343,8 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
         loaded = load_development(lambda symbol: fundamentals_pit.run_with(True, read_daily, symbol), symbols, prefetch,
                                   "Hiçbir sembolün verisi yüklenemedi.", workers=READ_WORKERS,
                                   currency=body.assumptions.currency)
-        development, range_note = _cut_to_range(loaded.development, body.start, body.end, loaded.boundary)
+        development, range_note = _cut_to_range(shared_history(
+            loaded.development, native_currency(loaded.frames, body.assumptions.currency)), body.start, body.end, loaded.boundary)
 
         # 3) Ölçüm para birimindeki kapanışlar.
         notes: list[str] = [range_note] if range_note else []

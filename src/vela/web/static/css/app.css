@@ -1128,6 +1128,11 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 #nd-derin-sonuc { overflow-x: auto; }
 #nd-derin-sonuc .nd-tablo td:nth-child(2) { white-space: normal; text-align: left; min-width: 260px; }
 #nd-derin-sonuc .nd-tablo th:nth-child(2) { text-align: left; }
+/* G-1534: uzun zincir ve not alt satıra geçer; hüküm zincirin yanında kalır */
+#nd-denemeler .nd-tablo :is(td, th):is(:nth-child(3), :nth-child(5)) { white-space: normal; text-align: left; }
+#nd-denemeler .nd-tablo td:is(:nth-child(3), :nth-child(5)) { min-width: 160px; max-width: 320px; overflow-wrap: anywhere; }
+#nd-denemeler .nd-tablo :is(td, th):nth-child(4) { text-align: left; }
+#nd-ileri .nd-tablo :is(td, th):nth-child(3) { min-width: 160px; max-width: 420px; white-space: normal; text-align: left; overflow-wrap: anywhere; }
 .nd-oneriler { margin: 4px 0 8px 18px; padding: 0; }
 /* G-424: tek soru kutusu */
 .alt-sekmeler .alt-sekme[hidden] { display: none; }

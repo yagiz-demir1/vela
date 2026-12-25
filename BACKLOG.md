@@ -210,6 +210,16 @@ Gemini'ye verilecek işler bu başlığın altına `GOREV_SABLONU.md` biçiminde
 
 **Örnek girdi → çıktı:** `### Language` altında: "Open Settings → Language (in the default Turkish interface: Ayarlar → Dil) and choose Türkçe, English or Deutsch. The choice is saved in this browser and the page reloads. Turkish is the default." gibi 3–6 satır; `### Backtest` başlığından önce, `### Interface (web)` bölümünden sonra yer alır.
 
+## [x] G-1530…G-1534 · Tam denemedeki beş bulgu (Yağız 25.12, bulgular-13)
+
+- G-1530: VIX, getiri eğrisi ve başka saat dilimindeki endeks haftalık ve aylık mumda bir dönem geriden geliyordu; artık günlük kapanıştan okunur, gecikme bir gündür. Aynı saat diliminde de endeks hisseden bir gün ilerideyse önceki dönem yazılmıyor.
+- G-1531: karma ve toplu test 2000 öncesi fiyatları atmaz; ölçüm 2000'de başlar, eski yıllar göstergeleri ısıtır ve notta yazar.
+- G-1532: karmada hiçbir sembolü çalışmayan stratejinin nedeni yazar.
+- G-1533: karma ve faktör eğrisinin sayıları ve logosu öteki eğrilerle aynı.
+- G-1534: ilişki istatistiği kaydında hüküm zincirin yanında, uzun notlar alt satıra geçer.
+- Testler: `tests/test_ust_dilim_seriler.py`, `tests/test_karma_eski_yillar.py`, `tests/tarayici/test_tam_deneme_bulgulari.py`.
+- Kalan: Strateji fikirleri ve Parametre arama karışık listede 2000 öncesini hâlâ atıyor (kayıtlı denemelerle karşılaştırma bozulmasın diye ayrı karar).
+
 ## [x] G-1500…G-1502 · Piyasa genişliği ve yeni bilgi veren göstergeler (Yağız 24.12)
 
 **Hedef:** Grafikte, formülde ve strateji kodunda 10 yeni gösterge: piyasa genişliği (ortalama üstündeki hisseler, yükselen–düşen çizgisi, McClellan, yeni zirve − yeni dip), seçilen günden ve son zirve/dipten VWAP, endekse göre beta ve korelasyon, VIX, ABD getiri eğrisi.

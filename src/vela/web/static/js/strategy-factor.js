@@ -5,7 +5,7 @@
 // G-930 (22.12): sayfa üç sekme: Bugünkü sıralama | Teknik temel puanlama | Portföy testi. Öğenin görüneceği
 // sekmeler HTML'de `data-faktor-gorunum`da yazar; liste, oran, yön ve N iki kenardaki sekmede ortaktır.
 
-import { createChart, LineSeries } from '../vendor/lightweight-charts.standalone.production.mjs';
+import { LineSeries } from '../vendor/lightweight-charts.standalone.production.mjs';
 import { fetchFactorRatios, fetchUniverses, postFactorCurrent, postStrategyFactor } from './api.js';
 import { decimal, formatVolume, isMissing, isoDay, percent, tone, withPercent } from './format.js';
 import { $, card, element, setBoxStatus } from './dom.js';
@@ -13,7 +13,8 @@ import { fillScoreLists, setupScoreTab } from './factor-score.js';
 import { t } from './i18n.js';
 import { bindPageButton, showPage } from './pages.js';
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
-import { chartTheme, fitCurve, themedChart } from './theme.js';
+import { panelCurveChart } from './equity-chart.js';
+import { fitCurve } from './theme.js';
 
 const SETTINGS_KEY = 'vela.faktor.ayarlar';
 const TAB_KEY = 'vela.faktor.sekme';
@@ -218,8 +219,7 @@ function renderChart(result) {
   if (hidden) return;
   container.hidden = false;
   if (state.chart) state.chart.remove();
-  const panelTheme = () => chartTheme({ background: '--panel' });
-  state.chart = themedChart(createChart(container, { autoSize: true, ...panelTheme() }), panelTheme);
+  state.chart = panelCurveChart(container);
   for (const [key, label, color, width] of [...LINES].reverse()) {
     if (!result[key]) continue;
     state.chart.addSeries(LineSeries, {

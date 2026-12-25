@@ -26,7 +26,6 @@ from vela.engine.orders import Orders, add_summaries
 from vela.engine.portfolio import align_closes, equal_weight, run_portfolio
 from vela.engine.risk import halt_on_drawdown
 from vela.engine.sessions import daily_result, spread_cash
-from vela.data.history import DEFAULT_START_NOTE
 from vela.indicators.coverage import flat_notes, late_notes, roll_notes
 from vela.research.evaluate import Member, evaluate_candidate, members_only, portfolio_weights
 from vela.results.db import log_screen_trials, screen_trials
@@ -414,7 +413,7 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             for symbol, series in list(positions.items()):
                 positions[symbol] = series.where(members.member(symbol, series.index).to_numpy(), 0.0)
         measured_days = development
-        if loaded.start is not None:  # G-1162: kod eski yılları gördü (ısındı), ölçüm 1995'ten başlar
+        if loaded.start is not None:  # G-1162: kod eski yılları gördü (ısındı), ölçüm bu günden başlar
             measured_days = {s: df[df.index >= loaded.start] for s, df in development.items() if df.index[-1] >= loaded.start}
             positions = {s: series.loc[measured_days[s].index] for s, series in positions.items() if s in measured_days}
         ordered = chosen_orders(body, result, development, list(positions))
@@ -438,7 +437,7 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                  + done.notes + extra_notes)  # G-1161, G-1520
         order_summary = order_totals(done.stepped, ordered, risk_info, notes)
         if loaded.start is not None:
-            notes.insert(0, DEFAULT_START_NOTE)
+            notes.insert(0, loaded.start_note)
         rows.sort(key=lambda row: (row["sharpe"] is None, -(row["sharpe"] or 0.0), row["symbol"]))
         notes += log_screen_trials(results_db, [{  # her sembol bir deneme; tek işlemde yazılır (08.12)
             "ticker": row["symbol"], "strategy": f"python:{result['name']}", "params": result["params"],

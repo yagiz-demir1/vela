@@ -26,6 +26,8 @@ EARLY_STARTS = {"^GDAXI": "1987-12-30", "^NDX": "1985-10-01",  # Yahoo'daki ilk 
 RELIABLE_STARTS = {"HKD=X": "2003-12-01", "BRL=X": "2006-08-18", "TWD=X": "2016-08-02"}
 TEST_START = "1995-01-01"  # G-1162: gün seçilmezse testin ilk günü (internetin yayılması); öncesi göstergeleri ısıtır
 DEFAULT_START_NOTE = "Test varsayılan olarak 01.01.1995'te başladı; önceki fiyatlar sadece göstergeleri ısıttı."
+SHARED_START_NOTE = ("Test varsayılan olarak 01.01.2000'de başladı: sembollerin ya da kurların hepsinde daha eski veri yok; "
+                     "endekslerin önceki fiyatları sadece göstergeleri ısıttı.")
 LATE_DAYS = 365  # saklanan veri başlangıçtan bu kadar geç başlıyorsa eski yıllar eksiktir
 
 
@@ -39,6 +41,16 @@ def default_test_start(symbols: Iterable[str], native: bool = True) -> str | Non
     zaten 2000'den başlar (`shared_history`): None."""
     symbols = list(symbols)
     return TEST_START if native and symbols and all(symbol in EARLY_STARTS for symbol in symbols) else None
+
+
+def warm_start(frames: dict[str, pd.DataFrame], symbols: Iterable[str], native: bool = True) -> tuple[pd.Timestamp | None, str | None]:
+    """Toplu test ve karmada ölçümün ilk günü ve notu (G-1531); önceki fiyatlar atılmaz, göstergeleri ısıtır. `symbols`ün
+    hepsi eskiden başlıyorsa 1995, yoksa 2000: daha eskiden ölçülseydi sepetin ilk yılları tek endeks olurdu. `frames`te
+    eski fiyat yoksa None."""
+    first = pd.Timestamp(default_test_start(symbols, native) or DEFAULT_START)
+    if not any(symbol in EARLY_STARTS and frame.index[0] < first <= frame.index[-1] for symbol, frame in frames.items()):
+        return None, None
+    return first, DEFAULT_START_NOTE if first == pd.Timestamp(TEST_START) else SHARED_START_NOTE
 
 
 def lacks_early_years(symbol: str, first_day: pd.Timestamp) -> bool:

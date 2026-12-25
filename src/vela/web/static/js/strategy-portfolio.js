@@ -3,7 +3,7 @@
 // (bir liste ya da grafikteki sembol) ve isteğe bağlı sermaye payı. Sonuç: hesabın özeti, her stratejinin tek başına
 // sonucu, stratejilerin günlük getiri korelasyonu (birbirine çok benzeyenler) ve sermaye eğrileri.
 
-import { createChart, LineSeries } from '../vendor/lightweight-charts.standalone.production.mjs';
+import { LineSeries } from '../vendor/lightweight-charts.standalone.production.mjs';
 import {
   fetchSavedStrategies, fetchSavedStrategy, fetchStrategyTemplates, fetchUniverses, postStrategyPortfolio,
 } from './api.js';
@@ -13,7 +13,8 @@ import { t } from './i18n.js'; // G-160: grafik (tuval) seri adları
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
 import { getRisk, riskLabel, ordersRow } from './risk.js';
 import { profitFactorText } from './trade-measures.js';
-import { chartTheme, fitCurve, themedChart } from './theme.js';
+import { panelCurveChart } from './equity-chart.js';
+import { fitCurve } from './theme.js';
 import { bindPageButton, showPage } from './pages.js';
 
 const ROWS_KEY = 'vela.portfoy.kollar';
@@ -276,8 +277,7 @@ function renderChart(result) {
   const container = $('portfoy-grafigi');
   container.hidden = false;
   if (state.chart) state.chart.remove();
-  const panelTheme = () => chartTheme({ background: '--panel' }); // 10.12: renkler temadan
-  state.chart = themedChart(createChart(container, { autoSize: true, ...panelTheme() }), panelTheme);
+  state.chart = panelCurveChart(container);
   result.curves.sleeves.forEach((points, index) => {
     state.chart.addSeries(LineSeries, {
       color: SLEEVE_COLORS[index % SLEEVE_COLORS.length], lineWidth: 1, title: `${index + 1}`,
