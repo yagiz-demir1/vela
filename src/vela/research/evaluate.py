@@ -24,6 +24,8 @@ from vela.validation.walkforward import walk_forward_splits
 TRAIN_YEARS = 3
 TEST_YEARS = 1
 COST_MULTIPLIER = 2
+# `evaluate_candidate` sonucunda çağıranın istemeyebileceği bölümler (G-1290): her biri ayrı hesaptır
+SKIPPABLE = ("stats", "windows", "cost", "curves", "details", "without_best")
 
 
 # G-1032: sembol o günlerde listenin üyesi miydi (endeks listelerinde): (sembol, tarihler) → günlük mantıksal değerler
@@ -49,10 +51,27 @@ def members_only(closes: pd.DataFrame, member: Member | None,
     return closes.where(pd.DataFrame(counted, index=closes.index))
 
 
+def _floats(series: pd.Series) -> np.ndarray | None:
+    """Serinin değerleri, düz ondalık sayı dizisiyse; değilse None (çağıran tablo işlemleriyle hesaplar)."""
+    return series.to_numpy() if isinstance(series, pd.Series) and series.dtype == np.float64 else None
+
+
+def _daily_changes(prices: np.ndarray) -> np.ndarray:
+    """İkinci günden başlayarak günlük değişimler; `Series.pct_change` ile aynı işlem, aynı sonuç (ilk gün hariç)."""
+    with np.errstate(all="ignore"):  # sıfıra bölme uyarı vermez (tablo işlemi de vermez)
+        return prices[1:] / prices[:-1] - 1.0
+
+
 def buy_hold_return(close: pd.Series, inside: np.ndarray | None = None) -> float | None:
     """Tek sembolde al-tut getirisi; `inside` (üyelik günleri) verilirse sadece üye olduğu günlerin getirisi (G-1032)."""
     if inside is None:
         return finite_or_none(float(close.iloc[-1] / close.iloc[0] - 1.0))
+    prices = _floats(close)
+    if prices is not None and isinstance(inside, np.ndarray) and inside.dtype == bool and inside.shape == prices.shape:
+        # G-1290: aynı hesap sayı dizileriyle (beş tablo işlemi yerine): gün i'nin getirisi, i-1'de üyeyse sayılır;
+        # tanımsız değişim (0/0) 0 sayılır. Kırılımda sembol başına bir kez çağrılır.
+        change = _daily_changes(prices)
+        return finite_or_none(float(np.prod(1.0 + np.where(inside[:-1] & ~np.isnan(change), change, 0.0)) - 1.0))
     before = pd.Series(inside, index=close.index).shift(1, fill_value=False)
     return finite_or_none(float((1.0 + close.pct_change().fillna(0.0).where(before, 0.0)).prod() - 1.0))
 
@@ -114,24 +133,47 @@ def symbol_breakdown(closes: pd.DataFrame, positions: dict[str, pd.Series], memb
         if close.empty:
             continue
         held = positions.get(symbol, pd.Series(0.0, index=close.index))
-        held = held.reindex(close.index).ffill().fillna(0.0)
-        trades = trade_count(held)
-        _, carried = carried_weights(close.to_numpy(dtype=float), held.to_numpy(dtype=float))  # G-1070: açığa satış
-        growth = price_factors(carried[:-1], close.pct_change().to_numpy()[1:])
+        prices, amounts = _floats(close), _clean_positions(held, close.index)
+        if prices is None or amounts is None:  # olağan dışı girdi: tablo işlemleriyle (G-1290 öncesi yol)
+            held = held.reindex(close.index).ffill().fillna(0.0)
+            trades = trade_count(held)
+            amounts = held.to_numpy(dtype=float)
+            _, carried = carried_weights(close.to_numpy(dtype=float), amounts)  # G-1070: açığa satış
+            growth = price_factors(carried[:-1], close.pct_change().to_numpy()[1:])
+            in_position = (held != 0).to_numpy()
+        else:
+            # G-1290: pozisyonlar zaten fiyat günlerinde ve boşluksuz: günlere yayma, ileri doldurma ve günlük değişim
+            # tablo işlemi olmadan; açığa satış oranı sadece açığa satış varsa (yoksa taşınan oran hedefin kendisidir).
+            trades = trade_count(held)
+            carried = carried_weights(prices, amounts)[1] if (amounts < 0).any() else amounts
+            growth = price_factors(carried[:-1], _daily_changes(prices))
+            in_position = amounts != 0
         inside = None if member is None else np.asarray(member(symbol, close.index), dtype=bool)
         if cash is not None:  # al-tut gibi sadece sembolün sayıldığı günlerde
-            idle = 1.0 - (carried if symbol in short_interest else np.abs(held.to_numpy(dtype=float)))
+            idle = 1.0 - (carried if symbol in short_interest else np.abs(amounts))
             if inside is not None:
-                idle = np.where(inside | (held != 0).to_numpy(), idle, 0.0)
-            rates = pd.Series(per_asset(cash, [symbol])[:, 0], index=closes.index).reindex(close.index).to_numpy()
+                idle = np.where(inside | in_position, idle, 0.0)
+            rates = per_asset(cash, [symbol])[:, 0]
+            if not len(close) == len(rates) == len(closes.index):  # sembolün fiyatı her gün varsa günler zaten aynıdır
+                rates = pd.Series(rates, index=closes.index).reindex(close.index).to_numpy()
             growth = np.where(growth > 0, growth + idle[:-1] * rates[1:], growth)  # biten sermayeyi faiz geri getirmez
-        open_days = len(close) if inside is None else int((inside | (held != 0).to_numpy()).sum())
+        open_days = len(close) if inside is None else int((inside | in_position).sum())
+        days_held = int(np.count_nonzero(in_position))
         rows.append({"symbol": symbol, "trades": trades,
                      "win_rate": finite_or_none(hit_rate(close, held)) if trades else None,
                      "strategy": finite_or_none(float(growth.prod() - 1.0)),
                      "buy_hold": buy_hold_return(close, inside),
-                     "exposure": float((held != 0).sum() / open_days) if open_days else 0.0, "days_held": int((held != 0).sum())})
+                     "exposure": float(days_held / open_days) if open_days else 0.0, "days_held": days_held})
     return rows
+
+
+def _clean_positions(held: pd.Series, days: pd.Index) -> np.ndarray | None:
+    """Pozisyonlar tam bu günlerdeyse ve boş değeri yoksa sayı dizisi olarak; değilse None (günlere yayılması gerekir)."""
+    if not (isinstance(held, pd.Series) and isinstance(held.dtype, np.dtype) and held.dtype.kind in "fiub"
+            and held.index.equals(days)):
+        return None
+    amounts = held.to_numpy(dtype=float)
+    return None if np.isnan(amounts).any() else amounts
 
 
 def report_details(closes: pd.DataFrame, weights: pd.DataFrame, positions: dict[str, pd.Series],
@@ -194,7 +236,7 @@ def evaluate_candidate(
     cash_returns: pd.Series | None = None, risk_free: pd.Series | None = None,
     steps: "dict[str, pd.DataFrame] | None" = None, member: Member | None = None,
     short_interest: Collection[str] = (), book: LayeredBook | None = None,
-    daily: dict[str, pd.Series] | None = None
+    daily: dict[str, pd.Series] | None = None, skip: Collection[str] = ()
 ) -> dict:
     """Adayın evrendeki sonucu (JSON'a hazır).
 
@@ -212,7 +254,11 @@ def evaluate_candidate(
     `daily` (G-1411): adımlar gün içi emirlerden geliyorsa sembol başına günlük pozisyon (süreler ondan sayılır).
     `book` (G-1220): katmanlı stratejinin hesapları; stratejinin getirisi, işlemleri ve ayrıntıları ondan okunur, sonuca
     `layers` (katman raporu) eklenir. `positions` o zaman spot ve vadelilerin toplam hedefidir.
+    `skip` (G-1290): çağıranın okumayacağı bölümler (`SKIPPABLE`'dan); hesaplanmaz ve sonuçta yer almaz. Öteki bölümler
+    aynı kalır.
     """
+    if unknown := sorted(set(skip) - set(SKIPPABLE)):
+        raise ValueError(f"Atlanamayan bölüm: {', '.join(map(repr, unknown))} (atlanabilenler: {', '.join(SKIPPABLE)}).")
     closes = align_closes({symbol: frames[symbol] for symbol in frames})
     traded = closes if steps is None else align_closes(steps)
     weights = portfolio_weights(members_only(traded, member, positions), positions)
@@ -245,71 +291,88 @@ def evaluate_candidate(
     metrics["profit_factor"] = profit_factor(net_trade_returns(traded, weights, cost_rates(cost_bps, traded)) if book is None
                                              else book.trade_returns())
 
-    excess = (strategy["returns"] - benchmark["returns"]).iloc[1:]
-    std = float(excess.std())
-    stats = {
-        "ex_sr_daily": float(excess.mean() / std) if std > 1e-12 else 0.0,
-        "ex_skew": float(excess.skew()) if std > 1e-12 else 0.0,
-        "ex_kurt": float(excess.kurt() + 3.0) if std > 1e-12 else 3.0,
-        "n_days": int(len(excess)),
-    }
+    def stats_part() -> dict:
+        excess = (strategy["returns"] - benchmark["returns"]).iloc[1:]
+        std = float(excess.std())
+        return {
+            "ex_sr_daily": float(excess.mean() / std) if std > 1e-12 else 0.0,
+            "ex_skew": float(excess.skew()) if std > 1e-12 else 0.0,
+            "ex_kurt": float(excess.kurt() + 3.0) if std > 1e-12 else 3.0,
+            "n_days": int(len(excess)),
+        }
 
-    windows = []
-    for _, test in walk_forward_splits(closes.index, train_years=TRAIN_YEARS, test_years=TEST_YEARS):
-        if len(test) == 0:
-            continue
-        strategy_return = _period_return(strategy["equity"], test)
-        benchmark_return = _period_return(benchmark["equity"], test)
-        windows.append({"start": test[0].date().isoformat(), "end": test[-1].date().isoformat(),
-                        "strategy": strategy_return, "benchmark": benchmark_return,
-                        "beat": beats(strategy_return, benchmark_return)})
+    def windows_part() -> list[dict]:
+        windows = []
+        for _, test in walk_forward_splits(closes.index, train_years=TRAIN_YEARS, test_years=TEST_YEARS):
+            if len(test) == 0:
+                continue
+            strategy_return = _period_return(strategy["equity"], test)
+            benchmark_return = _period_return(benchmark["equity"], test)
+            windows.append({"start": test[0].date().isoformat(), "end": test[-1].date().isoformat(),
+                            "strategy": strategy_return, "benchmark": benchmark_return,
+                            "beat": beats(strategy_return, benchmark_return)})
+        return windows
 
-    # Piyasaya göre maliyette (sembol başına sözlük) iki kat her sembolde; raporda ortalama yazılır.
-    if isinstance(cost_bps, dict):
-        double = {symbol: COST_MULTIPLIER * value for symbol, value in cost_bps.items()}
-        # hacme göre maliyette (G-310) değer günlük seri: sembolün dönem ortalaması
-        shown = float(np.mean([value.mean() if isinstance(value, pd.Series) else value for value in cost_bps.values()]))
-        shown_double = COST_MULTIPLIER * shown
-    else:
-        double, shown, shown_double = COST_MULTIPLIER * cost_bps, cost_bps, COST_MULTIPLIER * cost_bps
-    strategy_double = equity_metrics(strategy_run(double, multiple=COST_MULTIPLIER)["equity"], cash_returns=sr_base)["total_return"]
-    benchmark_double = equity_metrics(run_portfolio(closes, held, cost_bps=double, cash_returns=held_cash)["equity"], cash_returns=sr_base)[
-        "total_return"]
-    cost = {"cost_bps": shown, "double_cost_bps": shown_double,
-            "excess": finite_or_none(metrics["total_return"] - bench["total_return"]),
-            "excess_at_double": finite_or_none(strategy_double - benchmark_double)}
-    if book is None:
-        details = report_details(traded, weights, positions, strategy["equity"], benchmark["equity"], member,
-                                 idle_cash, short_interest)
-    else:
-        details = {"yearly": yearly_returns(strategy["equity"], benchmark["equity"]), "drawdown": drawdown_episode(strategy["equity"]),
-                   **book.details(closes, lambda symbol, close: buy_hold_return(
-                       close, None if member is None else np.asarray(member(symbol, close.index), dtype=bool)), counted)}
+    def cost_part() -> dict:
+        # Piyasaya göre maliyette (sembol başına sözlük) iki kat her sembolde; raporda ortalama yazılır.
+        if isinstance(cost_bps, dict):
+            double = {symbol: COST_MULTIPLIER * value for symbol, value in cost_bps.items()}
+            # hacme göre maliyette (G-310) değer günlük seri: sembolün dönem ortalaması
+            shown = float(np.mean([value.mean() if isinstance(value, pd.Series) else value for value in cost_bps.values()]))
+            shown_double = COST_MULTIPLIER * shown
+        else:
+            double, shown, shown_double = COST_MULTIPLIER * cost_bps, cost_bps, COST_MULTIPLIER * cost_bps
+        strategy_double = equity_metrics(strategy_run(double, multiple=COST_MULTIPLIER)["equity"], cash_returns=sr_base)["total_return"]
+        benchmark_double = equity_metrics(run_portfolio(closes, held, cost_bps=double, cash_returns=held_cash)["equity"],
+                                          cash_returns=sr_base)["total_return"]
+        return {"cost_bps": shown, "double_cost_bps": shown_double,
+                "excess": finite_or_none(metrics["total_return"] - bench["total_return"]),
+                "excess_at_double": finite_or_none(strategy_double - benchmark_double)}
+
+    def details_part() -> dict:
+        if book is None:
+            return report_details(traded, weights, positions, strategy["equity"], benchmark["equity"], member,
+                                  idle_cash, short_interest)
+        return {"yearly": yearly_returns(strategy["equity"], benchmark["equity"]), "drawdown": drawdown_episode(strategy["equity"]),
+                **book.details(closes, lambda symbol, close: buy_hold_return(
+                    close, None if member is None else np.asarray(member(symbol, close.index), dtype=bool)), counted)}
+
+    def curves_part() -> dict:
+        curves = {"equity": weekly_points(strategy["equity"]), "benchmark_equity": weekly_points(benchmark["equity"])}
+        if cash_returns is not None:  # ilk günün faizi motorda sayılmaz (işlem o günün kapanışında başlar)
+            waiting = earned(held_cash)
+            curves["cash_equity"] = weekly_points((1.0 + waiting).cumprod() / (1.0 + waiting.iloc[0]))
+        return curves
+
+    def without_best_part() -> dict:
+        return book.without_best(counted) if book is not None else best_trades_report(traded, weights, lambda held: {
+            key: finite_or_none(value) for key, value in equity_metrics(strategy_run(cost_bps, held)["equity"]).items()},
+            cost_rate=cost_rates(cost_bps, traded), cash=idle_cash,
+            short_interest=short_interest)
+
+    # Bölümler eski sırasıyla hesaplanır; `skip`teki bölüm hesaplanmaz (G-1290).
+    parts = {name: part() for name, part in (("stats", stats_part), ("windows", windows_part), ("cost", cost_part),
+                                             ("details", details_part)) if name not in skip}
     if steps is not None:
-        free = {symbol: 0.0 for symbol in closes.columns}
-        cost["free_return"] = finite_or_none(equity_metrics(strategy_run(free)["equity"])["total_return"])
-        details = daily_details(details, closes, member) if daily is None else order_details(details, closes, daily, member)
-
-    curves = {"equity": weekly_points(strategy["equity"]), "benchmark_equity": weekly_points(benchmark["equity"])}
-    if cash_returns is not None:  # ilk günün faizi motorda sayılmaz (işlem o günün kapanışında başlar)
-        waiting = earned(held_cash)
-        curves["cash_equity"] = weekly_points((1.0 + waiting).cumprod() / (1.0 + waiting.iloc[0]))
-
-    without_best = book.without_best(counted) if book is not None else best_trades_report(traded, weights, lambda held: {
-        key: finite_or_none(value) for key, value in equity_metrics(strategy_run(cost_bps, held)["equity"]).items()},
-        cost_rate=cost_rates(cost_bps, traded), cash=idle_cash,
-        short_interest=short_interest)
-
-    return {
+        if "cost" in parts:
+            free = {symbol: 0.0 for symbol in closes.columns}
+            parts["cost"]["free_return"] = finite_or_none(equity_metrics(strategy_run(free)["equity"])["total_return"])
+        if "details" in parts:
+            parts["details"] = (daily_details(parts["details"], closes, member) if daily is None
+                                else order_details(parts["details"], closes, daily, member))
+    parts.update({name: part() for name, part in (("curves", curves_part), ("without_best", without_best_part))
+                  if name not in skip})
+    result = {
         **({} if book is None else {"layers": book.report(counted)}),
         "metrics": metrics,
-        "without_best": without_best,
+        "without_best": None,
         "benchmark": bench,
-        "stats": stats,
-        "windows": windows,
-        "cost": cost,
-        "curves": curves,
-        "details": details,
+        "stats": None,
+        "windows": None,
+        "cost": None,
+        "curves": None,
+        "details": None,
         "first_date": closes.index[0].date().isoformat(),
         "last_date": closes.index[-1].date().isoformat(),
     }
+    return {name: parts.get(name, value) for name, value in result.items() if name not in skip}

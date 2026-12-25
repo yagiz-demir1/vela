@@ -349,6 +349,7 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
             development if body.period == "gelistirme" else prices_all, positions, body.risk)
         # G-169: tavan/taban (seçiliyse) risk kurallarından sonra: zarar kes satışı da tabanda dolmaz.
         local_prices = development if body.period == "gelistirme" else prices_all
+        locks: dict = {}  # G-1290: `local_prices`in kilitli günleri işlem anı başına bir kez hesaplanır
         if by_orders:
             halves = order_steps(prices, close, positions, body.symbol, orders, result.get("fresh"), timing, chosen_assumptions,
                                  local_prices, body.risk)
@@ -365,8 +366,8 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
             notes += timing_notes(timing, chosen_assumptions, {body.symbol: halves.skipped})
             positions = held_days(halves.positions)
         else:
-            positions, limit_note = limited_positions(positions, local_prices, body.symbol, body.assumptions)
-            raw_positions = limited_positions(raw_positions, local_prices, body.symbol, body.assumptions)[0]
+            positions, limit_note = limited_positions(positions, local_prices, body.symbol, body.assumptions, locks=locks)
+            raw_positions = limited_positions(raw_positions, local_prices, body.symbol, body.assumptions, locks=locks)[0]
         if limit_note:
             notes.append(limit_note)
         book = None
@@ -408,7 +409,7 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
         else:
             positions, equity, halted = limit_drawdown(positions, backtest_equity, body.risk)
         if halted and not by_orders:  # G-169: durdurma satışı da tabanda kilitli günde olmaz; ertesi güne kalır
-            relimited, _ = limited_positions(positions, local_prices, body.symbol, body.assumptions)
+            relimited, _ = limited_positions(positions, local_prices, body.symbol, body.assumptions, locks=locks)
             if not relimited.equals(positions):
                 positions, equity = relimited, backtest_equity(relimited)
         notes += risk_notes(body.risk, risk_info, halted)

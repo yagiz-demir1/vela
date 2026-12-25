@@ -191,19 +191,20 @@ def allowed_positions(positions: pd.Series, symbol: str, assumptions: Assumption
 
 
 def limited_positions(positions: pd.Series, prices: pd.DataFrame, symbol: str, assumptions: Assumptions, *,
-                      portfolio: bool = False) -> tuple[pd.Series, str | None]:
+                      portfolio: bool = False, locks: dict | None = None) -> tuple[pd.Series, str | None]:
     """"market"te tavan/taban kilitli günlerdeki alım ya da satım ertesi güne kalır (not döner; G-169).
 
     `prices`: sembolün yerel fiyatları (USD'ye çevrilmeden; sınır yerel fiyatın günlük değişimine göredir).
     `portfolio`: portföy hesabı "ertesi gün açılışı"nda pozisyonu bir gün geciktirip kapanıştan doldurur; kilit de
     ertesi günün kapanışına bakar.
+    `locks`: aynı `prices` ile art arda çağrılar aynı sözlüğü verirse kilitli günler bir kez hesaplanır (G-1290).
     """
     if assumptions.limits != "market":
         return positions, None
     execution = assumptions.execution
     if portfolio and execution == "next_open":
         execution = "next_close"
-    return restrict_price_limits(positions, prices, symbol, execution)
+    return restrict_price_limits(positions, prices, symbol, execution, locks)
 
 
 def symbol_currency(symbol: str) -> str:

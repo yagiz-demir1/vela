@@ -322,7 +322,8 @@ def retimed(row: dict, published: str) -> dict:
     zamanı ileri kaydırıyordu, eski kodla yazılmış bir arşiv kopyası düzelmiş zamanı geri bozmasın. `LATE_TIMED` kaynağın boş zamanı doldurulur."""
     if row.get("source") in LATE_TIMED and published and not row.get("published_utc"):
         return {**row, "published_utc": published}
-    if row.get("source") in LATE_TIMED and published and _moment(row["published_utc"]) == _moment(published) + TURKEY_OFFSET:
+    old, new = _moment(row.get("published_utc")), _moment(published)
+    if row.get("source") in LATE_TIMED and old and new and old - new == TURKEY_OFFSET:
         return {**row, "published_utc": published}  # G-1535: Türkiye saati UTC diye yazılmış eski satır
     if row.get("source") in RETIMED and published and published < (row.get("published_utc") or ""):
         return {**row, "published_utc": published}
