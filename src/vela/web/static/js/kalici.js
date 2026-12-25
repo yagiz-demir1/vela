@@ -15,14 +15,36 @@
   if (!store) return;
   let saved = null;
   let box = null;
+  let gate = null; // G-1315: sitenin kapısı bu sayfanın kutusunu böyle bildirir; masaüstünde yoktur
   try {
     const request = new XMLHttpRequest();
     request.open('GET', URL, false); // eşzamanlı: tema ve dil ilk çizimden önce okunur (bu bilgisayardaki sunucu)
     const language = store.getItem('vela.dil'); // G-215: English seçiliyse her istek dili bildirir (i18n.js)
     if (language && language !== 'tr') request.setRequestHeader('X-Vela-Dil', language);
     request.send();
+    if (request.getResponseHeader('X-Site-Kapi') === 'giris') { location.replace('/kapi/giris'); return; }
+    gate = request.getResponseHeader('X-Site-Kutu');
     if (request.status === 200) ({ ayarlar: saved, kutu: box = null } = JSON.parse(request.responseText));
   } catch { /* sunucuya ulaşılamadı: sadece tarayıcı saklaması */ }
+
+  // G-1315: sayfa, açıldığı kutunun işaretini her istekte yollar. Aynı tarayıcıda sonradan başkası girdiyse kapı bu eski
+  // sekmenin isteğini geri çevirir ve sayfa yenilenir; oturum bittiyse giriş sayfası açılır. İşaret öğrenilemediyse (ilk
+  // istek düştü) ilk kaydetme de geri çevrilir ve sayfa yenilenip işareti alır.
+  if (document.documentElement.dataset.kip === 'web') {
+    const send = window.fetch.bind(window);
+    window.fetch = async (input, init = {}) => {
+      const request = input instanceof Request ? input : null;
+      if (new window.URL(request ? request.url : String(input), location.href).origin !== location.origin) return send(input, init);
+      const headers = new Headers(init.headers || (request ? request.headers : undefined));
+      if (gate) headers.set('X-Site-Kutu', gate);
+      const response = await send(input, { ...init, headers });
+      const order = response.headers.get('X-Site-Kapi');
+      if (order === 'giris') location.replace('/kapi/giris');
+      if (order === 'yenile') location.reload();
+      return response;
+    };
+  }
+
   const NEW_KEY = 'vela-yeni'; // eşitlenmez: ayar dosyası okunamayan ilk açılışta "yeni kullanıcı" unutulmasın
   if (!saved || typeof saved !== 'object') {
     const keys = Array.from({ length: store.length }, (_, i) => store.key(i));
@@ -60,6 +82,14 @@
     for (const key of Object.keys(snapshot())) removeItem.call(store, key);
     removeItem.call(store, SENT_KEY);
     try { setItem.call(store, BOX_KEY, box); } catch { /* saklama dolu */ }
+  }
+  // Saklama bütün sekmelerde ortaktır. Öbür sekmede başkası girdiyse bu eski sekme yazmaz, yenilenir: yazdığı değer yeni
+  // kişinin gönderilmemiş ayarı sanılırdı.
+  const owner = store.getItem(BOX_KEY);
+  function takenOver() {
+    if (!box || store.getItem(BOX_KEY) === owner) return false;
+    location.reload();
+    return true;
   }
 
   const waiting = Object.keys(saved).length ? unsent() : null; // null: tarayıcıdaki her değer önce gelir
@@ -108,16 +138,22 @@
     return storage === store && String(key).startsWith(PREFIX);
   }
   proto.setItem = function (key, value) {
+    if (touches(this, key) && takenOver()) return;
     setItem.call(this, key, value);
     if (touches(this, key)) { setUnsent([...(unsent() ?? []), String(key)]); send(); }
   };
   proto.removeItem = function (key) {
+    if (touches(this, key) && takenOver()) return;
     removeItem.call(this, key);
     if (touches(this, key)) { setUnsent([...(unsent() ?? []), String(key)]); send(); }
   };
   window.addEventListener('pagehide', () => {
     const keys = unsent() ?? [];
     if (!keys.length) return;
+    if (gate) { // sendBeacon başlık taşıyamaz; `keepalive` sayfa kapanırken de gider
+      fetch(URL, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: body(changes(keys)), keepalive: true }).catch(() => {});
+      return;
+    }
     try {
       navigator.sendBeacon(URL, new Blob([body(changes(keys))], { type: 'application/json' }));
     } catch { /* kapanıyor */ }

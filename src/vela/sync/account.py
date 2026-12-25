@@ -64,6 +64,10 @@ class AccountError(ValueError):
     """Mesaj kullanıcıya gösterilir."""
 
 
+class WrongPassword(AccountError):
+    """Sunucu e-posta ve şifreyi kabul etmedi (bağlantı hatası değil)."""
+
+
 class CloudUnreachable(AccountError):
     """Geçici: internet yok ya da sunucu cevap vermiyor. Oturum durur."""
 
@@ -179,8 +183,18 @@ def _request(path: str, body: dict | None, token: str = "") -> Any:
     return answer
 
 
+def site_allowed(user: str) -> bool:
+    """Bu hesap siteye girebilir mi (G-1315)? Kapı sorar (`vela.gate`): jeton gerekmez, cevap yalnız evet ya da hayırdır."""
+    try:
+        return _request("/rest/v1/rpc/site_izni", {"kisi": user}) is True
+    except _Refused as error:
+        raise CloudUnreachable(f"Hesap sunucusu isteği kabul etmedi ({error}).") from None
+
+
 class Account:
-    def __init__(self):
+    def __init__(self, on_disk: bool = True):
+        """`on_disk=False`: oturum hiçbir sistemde dosyaya yazılmaz ve dosyadan okunmaz (sitenin kapısı, G-1315)."""
+        self._on_disk = on_disk
         self._lock = threading.RLock()
         self._source: tuple[str, Path] | None = None  # oturumun okunduğu yer
         self._session: _Session | None = None
@@ -191,8 +205,11 @@ class Account:
     def status(self) -> dict:
         with self._lock:
             session = self._load() if configured() else None
-            return {"acik": configured(), "eposta": session.email if session else None, "kalici": can_store() and not self._unsaved,
+            return {"acik": configured(), "eposta": session.email if session else None, "kalici": self._stores() and not self._unsaved,
                     "sona_erdi": self._ended and session is None}
+
+    def _stores(self) -> bool:
+        return self._on_disk and can_store()
 
     def login(self, email: str, password: str) -> None:
         self._need_cloud()
@@ -347,7 +364,8 @@ class Account:
         try:
             return self._read(_request("/auth/v1/token?grant_type=password", {"email": email.strip(), "password": password}))
         except _Refused as error:
-            raise AccountError(LOGIN_ERRORS.get(error.code) or f"Giriş yapılamadı ({error}).") from None
+            kind = WrongPassword if error.code == "invalid_credentials" else AccountError
+            raise kind(LOGIN_ERRORS.get(error.code) or f"Giriş yapılamadı ({error}).") from None
 
     @staticmethod
     def _read(answer: dict) -> _Session:
@@ -361,7 +379,7 @@ class Account:
         source = (base_url(), session_path())
         if source != self._source:
             self._source, self._session, self._text, self._ended = source, None, None, False
-        if can_store():
+        if self._stores():
             try:
                 text = source[1].read_text("utf-8")
             except FileNotFoundError:
@@ -384,7 +402,7 @@ class Account:
 
     def _keep(self, session: _Session) -> None:
         self._session, self._unsaved = session, False
-        if can_store():
+        if self._stores():
             content = json.dumps({"adres": base_url(), "kullanici": session.user, "eposta": session.email,
                                   "jeton": session.refresh})
             try:
@@ -396,8 +414,8 @@ class Account:
 
     def _forget(self, required: bool = True) -> bool:
         """Oturumu siler. Dosya silinemezse ve `required` ise oturum durur: yeniden açılışta geri gelirdi."""
-        removed = False
-        for wait in (0, 0.2, 0.5):  # Windows'ta virüs tarayıcısı dosyayı kısa süre açık tutabilir
+        removed = not self._on_disk
+        for wait in (0, 0.2, 0.5) if self._on_disk else ():  # Windows'ta virüs tarayıcısı dosyayı kısa süre açık tutabilir
             time.sleep(wait)
             try:
                 session_path().unlink(missing_ok=True)
