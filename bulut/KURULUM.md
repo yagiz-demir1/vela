@@ -44,6 +44,14 @@ onaylama: adresin sahibi doğrulanmaz, başkası onun adresiyle hesap açmış o
    Kişi yeniden giriş yapar. `onayli` ayrı izindir: masaüstü programa veri paketini açar, site için gerekmez.
 3. Geri almak: `site` kapalı. Kişi en geç bir gün içinde çıkar; hemen çıkması için kapı yeniden başlatılır (`bulut/site/KURULUM.md`).
 
+## Doğum tarihi (G-1536)
+
+**SQL Editor** → `004_dogum.sql` dosyasının tamamı → **Run**. Tarihi soran program sürümü yayımlanmadan önce çalıştırılır: o sürüm `dogum`
+sütununu okur, sütun yoksa onay durumunu gösteremez. Eski sürümler etkilenmez.
+
+- Tarih **Table Editor → uyeler → `dogum`** sütunundadır. Üye bir kez yazar; yanlış yazılanı burada düzelt ya da boşalt (program yeniden sorar).
+- Boş kalabilir: eski sürümle açılan hesapta tarih yoktur, üyeye program açılınca sorulur.
+
 ## Yazılmayacaklar
 
 **Secret** anahtar (`sb_secret_…`), eski `service_role` anahtarı ve veritabanı şifresi bütün kuralları atlar: programa, depoya

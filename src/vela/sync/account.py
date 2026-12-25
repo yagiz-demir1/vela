@@ -22,6 +22,7 @@ import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -90,6 +91,19 @@ class _Session:
     refresh: str
     access: str = ""
     expires: float = 0.0  # time.monotonic
+
+
+def _birthday(text: str) -> str:
+    """Doğum tarihi, YYYY-AA-GG. Aynı sınırlar `bulut/004_dogum.sql`de de var."""
+    if not text.strip():
+        raise AccountError("Doğum tarihini yaz.")
+    try:
+        day = date.fromisoformat(text.strip())
+    except ValueError:
+        day = None
+    if day is None or not date(1900, 1, 1) <= day <= date.today() + timedelta(days=1):
+        raise AccountError("Doğum tarihi geçerli değil.")
+    return day.isoformat()
 
 
 def base_url() -> str:
@@ -220,8 +234,9 @@ class Account:
             self._keep(self._password_login(email, password))
             self._ended = False
 
-    def register(self, email: str, password: str) -> None:
-        """Yeni hesap açar ve giriş yapar. Hesap onaysız başlar: eşitleme çalışır, veri paketi onaydan sonra iner."""
+    def register(self, email: str, password: str, birthday: str) -> None:
+        """Yeni hesap açar ve giriş yapar. Hesap onaysız başlar: eşitleme çalışır, veri paketi onaydan sonra iner.
+        Doğum tarihi (G-1536) hesap açılınca yazılır; yazılamazsa hesap yine açılmıştır, program tarihi sonra sorar."""
         self._need_cloud()
         if not email.strip() or not password:
             raise AccountError("E-posta ve şifreyi yaz.")
@@ -229,6 +244,7 @@ class Account:
             raise AccountError(f"Şifre en az {MIN_PASSWORD} karakter olsun.")
         if len(password.encode("utf-8", "replace")) > MAX_PASSWORD_BYTES:
             raise AccountError("Bu şifre çok uzun. Daha kısa bir şifre seç.")
+        birthday = _birthday(birthday)
         with self._lock:
             self._load()
             try:
@@ -244,6 +260,18 @@ class Account:
                 raise AccountError("E-postana bir onay bağlantısı gönderildi. Onayladıktan sonra giriş yap.")
             self._keep(self._read(answer))
             self._ended = False
+            try:
+                self.set_birthday(birthday)
+            except AccountError:
+                pass
+
+    def set_birthday(self, birthday: str) -> None:
+        """Giriş yapan üyenin doğum tarihini yazar; önceden yazılmışsa değişmez (G-1536). Bu bilgisayara kaydedilmez."""
+        birthday = _birthday(birthday)
+        user = self.user()
+        if user is None:
+            raise AccountError("Önce giriş yap.")
+        self.call(user, "/rest/v1/rpc/dogum_yaz", {"tarih": birthday})
 
     def refresh_token(self) -> str:
         """Kapının kutuya verdiği jeton (G-1326); oturum yoksa boş."""
@@ -265,13 +293,13 @@ class Account:
             self._ended = False
 
     def membership(self) -> dict:
-        """`onayli`: veri paketi bu hesaba açık mı ; `kod`: onay verenin panelde göreceği kod."""
+        """`onayli`: veri paketi bu hesaba açık mı; `kod`: onay verenin panelde göreceği kod; `dogum`: doğum tarihi, yazılmadıysa None."""
         user = self.user()
         if user is None:
             raise AccountError("Önce giriş yap.")
-        rows = self.call(user, "/rest/v1/uyeler?select=onayli")
-        approved = isinstance(rows, list) and bool(rows) and rows[0].get("onayli") is True
-        return {"onayli": approved, "kod": user[:8].upper()}
+        rows = self.call(user, "/rest/v1/uyeler?select=onayli,dogum")
+        row = rows[0] if isinstance(rows, list) and rows else {}
+        return {"onayli": row.get("onayli") is True, "kod": user[:8].upper(), "dogum": row.get("dogum")}
 
     def logout(self) -> None:
         """Bu bilgisayardaki oturumu kapatır; sunucuya ulaşılamasa da yerelde biter."""
