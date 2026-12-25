@@ -11,7 +11,7 @@ from vela.data.rates import currency_of
 from vela.data.symbols import earns_short_interest, get_symbol, load_symbols, panel_skip, select_symbols
 from vela.engine.market_rules import describe_cost
 from vela.indicators.coverage import ROLL_GAPS
-from vela.web.assumptions import symbol_notes
+from vela.web.assumptions import Assumptions, TOTAL_RETURN_INDEXES, liquidity_cost, symbol_notes, usd_window
 from vela.web.research_api import asset_type_baskets
 
 INDEXES = {"^ATX": "EUR", "^BFX": "EUR", "^OMX": "SEK", "OSEBX.OL": "NOK", "^OMXC25": "DKK", "^OMXH25": "EUR",
@@ -96,8 +96,30 @@ def test_hourly_fund_prices_follow_the_daily_dividend_adjustment():
     assert result["close"].tolist() == pytest.approx([90.0] * 5 + [100.0] * 5)
 
 
+@pytest.mark.parametrize("symbol, target", [("EURJPY=X", "EUR"), ("EURSEK=X", "EUR"), ("EURTRY=X", "EUR")])
+def test_a_cross_measured_in_its_own_base_is_refused(symbol, target):
+    """İki dolar kuru birbirini götürür: seri sabit 1 olurdu."""
+    prices = pd.DataFrame({"close": 100.0}, index=pd.bdate_range("2020-01-01", periods=5))
+    with pytest.raises(ValueError, match="sabit 1 olur"):
+        usd_window(prices, symbol, Assumptions(currency=target), lambda name: prices)
+    assert usd_window(prices, symbol, Assumptions(currency="USD"), lambda name: prices)[0] is prices  # üçüncü para anlamlı
+
+
+def test_a_thin_fund_costs_more_with_volume_based_slippage():
+    days = pd.bdate_range("2020-01-01", periods=300)
+    close = pd.Series([10.0, 10.1] * 150, index=days)
+    cost = {volume: liquidity_cost("CANE", pd.DataFrame({"close": close, "volume": volume}), "USD", None).iloc[-1]
+            for volume in (10_000.0, 1e9)}
+    assert cost[10_000.0] > 4 * cost[1e9] and cost[1e9] == pytest.approx(5.0, abs=1)
+
+
+def test_gross_indexes_get_no_missing_dividend_warning():
+    assert {"OSEBX.OL", "^NZ50"} <= TOTAL_RETURN_INDEXES and "^OMXH25" not in TOTAL_RETURN_INDEXES
+
+
 def test_notes_state_the_missing_carry_and_the_hindsight_choice():
     assert symbol_notes(["SPY", "BTCUSDT", "ADAUSDT"]) == []
+    assert symbol_notes(["MXN=X"], fx_note=False) == []  # vadelinin kendi notu var
     carry, = symbol_notes(["MXN=X"])
     assert carry.startswith("Döviz: tutulan paranın faizi hesapta yok; MXN=X testinde")
     gauge, = symbol_notes(["^VIX", "^MOVE"])

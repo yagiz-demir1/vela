@@ -129,14 +129,14 @@ def liquidity_slippage(close: pd.Series, volume: pd.Series, usd_per_unit: pd.Ser
 
 
 def uses_liquidity(symbol: str) -> bool:
-    """Hacme göre kayma sadece hisselerde (endeks, döviz, emtia hacmi anlamlı değil).
+    """Hacme göre kayma hissede ve borsa fonunda (G-1570; endeks, döviz, emtia hacmi anlamlı değil).
 
     `.HM` (Hamburg) kodları DAX'ın eski üyeleri: fiyat Hamburg'dan, ama işlem Xetra'daydı; küçük Hamburg hacmi
     büyük şirketi az işlem gören hisse gibi gösterirdi, bu yüzden sabit kayma kullanılır (G-996)."""
     if symbol.upper().endswith(".HM"):
         return False
     market = _market(symbol)
-    return market is not None and market[1] == "hisse"
+    return market is not None and market[1] in ("hisse", "fon")
 
 
 def allow_shorts(symbol: str) -> bool:

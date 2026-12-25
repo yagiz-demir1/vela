@@ -100,7 +100,7 @@ def describe_for_model(assumptions: Assumptions, cost_bps: float) -> str:
 
 def liquidity_cost(symbol: str, prices: pd.DataFrame, currency: str,
                    read_daily: Callable[[str], pd.DataFrame] | None) -> "float | pd.Series":
-    """Hacme göre maliyet (G-310): hissede günlük seri (komisyon + hacme göre kayma [+ vergi]), diğerlerinde sabit.
+    """Hacme göre maliyet (G-310): hissede ve fonda günlük seri (komisyon + hacme göre kayma [+ vergi]), diğerlerinde sabit.
 
     `prices`: `close` ve `volume` sütunları; kapanış `currency` cinsinden (dolar hacmi için kur çevrilir).
     Kur okunamazsa ya da hacim yoksa piyasanın sabit değeri (seri değil).
@@ -272,9 +272,10 @@ def usd_window(prices: pd.DataFrame, symbol: str, assumptions: Assumptions,
     if target == local or prices.empty:
         return prices, None
     needed = [FX_SYMBOLS[c][0] for c in (local, target) if c != "USD" and c in FX_SYMBOLS]
-    # Sabit 1 olan tek durum: kur çifti tam yerel para ile ölçüm parası arasında (ör. USDTRY=X USD'de, EURUSD=X EUR'da).
+    # Sabit 1 olan tek durum: kur çifti tam yerel para ile ölçüm parası arasında (ör. USDTRY=X USD'de, EURUSD=X EUR'da,
+    # çapraz kurda EURJPY=X EUR'da).
     # Üçüncü parada (USDTRY=X EUR'da) çevrilen seri öbür kur gibi oynar; anlamlıdır (inceleme 11.12).
-    if "USD" in (local, target) and symbol in needed:
+    if ("USD" in (local, target) and symbol in needed) or symbol == f"{target}{local}=X":
         raise ValueError(f"{symbol} kurunun kendisi; {target} bazında ölçülünce sabit 1 olur (anlamsız). "
                          "Para birimi olarak 'yerel'i seçin.")
     starts = []
@@ -353,7 +354,7 @@ def measured(prices: pd.DataFrame, symbol: str, assumptions: Assumptions,
     return Measure(close, options, risk_free, notes)
 
 
-TOTAL_RETURN_INDEXES = {"^GDAXI", "^MDAXI", "^SDAXI", "^TECDAX", "^BVSP"}  # temettüyü içeren endeksler; öbürleri sadece fiyat
+TOTAL_RETURN_INDEXES = {"^GDAXI", "^MDAXI", "^SDAXI", "^TECDAX", "^BVSP", "OSEBX.OL", "^NZ50"}  # temettüyü içeren endeksler; öbürleri sadece fiyat
 
 
 def short_interest_notes(positions: dict[str, pd.Series], assumptions: Assumptions) -> list[str]:
@@ -369,11 +370,12 @@ def short_interest_notes(positions: dict[str, pd.Series], assumptions: Assumptio
     return notes
 
 
-def symbol_notes(symbols: Iterable[str]) -> list[str]:
-    """G-1572: sembolün kendisinden gelen, sonucu okurken bilinmesi gereken sınırlar."""
+def symbol_notes(symbols: Iterable[str], fx_note: bool = True) -> list[str]:
+    """G-1572: sembolün kendisinden gelen, sonucu okurken bilinmesi gereken sınırlar. `fx_note=False`: vadeli testte kurun
+    faizi kendi notunda yazar (`layered_measure`)."""
     symbols = list(symbols)
     notes = []
-    fx = [symbol for symbol in symbols if symbol.endswith("=X")]
+    fx = [symbol for symbol in symbols if fx_note and symbol.endswith("=X")]
     if fx:
         notes.append(f"Döviz: tutulan paranın faizi hesapta yok; {', '.join(fx[:3])} testinde yüksek faizli parayı almak "
                      "olduğundan kötü, satmak iyi görünür.")

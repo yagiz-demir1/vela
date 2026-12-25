@@ -45,6 +45,7 @@ SDAX, TecDAX ve Bovespa performans endeksidir (temettü dahil). Ölçüm ve sın
 
 - **Fonlar** (`asset_class` ve grup `fon`): ABD borsalarındaki 78 fon, Yahoo'dan. Kapanış temettü dahil düzeltilir. `sector` sütunu fonun türüdür (Endeks, Ülke, Sektör, Emtia, Tahvil, Döviz, Oynaklık, Strateji).
 - Petrol, gaz ve tahılda sürekli vadelinin (`CL=F` …) yerine `USO`, `BNO`, `UNG`, `CORN`, `WEAT`, `SOYB` kullanılabilir: sözleşme geçişinin maliyeti fonun fiyatının içindedir.
+- `OSEBX.OL` ve `^NZ50` performans endeksidir (temettü dahil).
 - **Endeksler**: 13 ülke ve ABD endeksi, 4 oynaklık ölçüsü (`^VIX3M`, `^MOVE`, `^OVX`, `^GVZ`; alınıp tutulamaz).
 - **Kurlar**: 8 dolar kuru, 8 çapraz kur. ECB'nin kurlarıyla karşılaştırılıp tek günlük hatalar düzeltilir.
 - Ölçüm, elenenler ve sınırlar: `notlar/2026-12-25-g1570-yeni-araclar.md`.

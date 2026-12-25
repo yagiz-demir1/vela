@@ -283,7 +283,7 @@ def evaluate_universe(frames: dict[str, pd.DataFrame], positions: dict[str, pd.S
     notes += cash_notes
     if cash_returns is not None and legs is None:
         notes += short_interest_notes(portfolio_positions, assumptions)
-    notes += symbol_notes(measured_frames)
+    notes += symbol_notes(measured_frames, fx_note=legs is None)
     futures = short_interest_symbols(measured_frames)
     result = evaluate_candidate(measured_frames, portfolio_positions, cost_bps, cash_returns=cash_returns,
                                 risk_free=risk_free, steps=steps, member=member, short_interest=futures,
