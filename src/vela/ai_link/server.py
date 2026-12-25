@@ -25,7 +25,7 @@ from pydantic import BaseModel, ValidationError
 from vela import site_mode
 from vela.ai_link import access, guide, tools
 from vela.ai_link.calls import Api, Jobs, ToolError, record_crash
-from vela.ai_link.shape import rounded
+from vela.ai_link.shape import compact
 from vela.validation.holdout import holdout_start
 
 PATH = "/mcp"
@@ -95,7 +95,7 @@ async def _call_tool(context: tools.Context, params: dict) -> dict:
     except Exception as error:
         record_crash(f"yapay zeka bağlantısı: {params['name']}", error)
         return _content("The tool failed unexpectedly; the reason is in Velmast: Settings > Error log.", failed=True)
-    return _content(answer if isinstance(answer, str) else json.dumps(rounded(answer), ensure_ascii=False, separators=(",", ":")))
+    return _content(answer if isinstance(answer, str) else json.dumps(compact(answer), ensure_ascii=False, separators=(",", ":")))
 
 
 def install(app: FastAPI, *, check_own_page: Callable[[Request], None], own_hosts: tuple[str, ...]) -> None:

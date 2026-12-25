@@ -85,11 +85,12 @@ prefer funds such as USO, UNG or DBC for commodities. `layers` in the answer sho
 _SETTINGS = """Test settings. What you leave out is the app's default.
 
 assumptions (defaults: DEFAULTS)
+  Allowed values are the ones named here.
 - execution: "close" (trade at the signal's close) or "next_open" (next day's open; more realistic).
 - currency: "local", "USD", "EUR", "TRY": currency of the result.
 - cash: "rate" (idle money earns the policy rate; Sharpe is measured above it) or "none".
 - costs: "market" (commission and slippage of the symbol's market), "liquidity" (also by volume) or "fixed" (then set cost_bps).
-- shorts and limits: "market" applies the exchange's rules (BIST: no short sales, daily price limits). borrow_bps: yearly cost of
+- shorts: "market" (the exchange's rules; BIST: no short sales) or "allow". limits: "market" (BIST daily price limits) or "none". borrow_bps: yearly cost of
   borrowing for short sales.
 
 risk (all optional): stop_pct or stop_atr with stop_fill "close" or "intraday", take_pct, trail_pct, limit_pct, limit_days, risk_pct
@@ -99,40 +100,53 @@ start and end: dates YYYY-MM-DD; an end inside the reserved period is moved in f
 
 _RESULTS = """Reading results.
 
+- Answers are short: rows come as `columns` and `rows`, empty fields are left out, notes are cut (…). get_result with detail=true gives
+  the full notes, market regimes, Monte Carlo and yearly returns without testing again (a new test would count as a new trial).
+- bench_... is buy and hold (or the chosen benchmark). p_value compares the Sharpe ratios of this one test.
 - Numbers are fractions: 0.12 = 12%, max_drawdown -0.3 = -30%. total_return is over the whole period.
-- sharpe_test.p_value: is the Sharpe difference to the benchmark more than noise, for this one test. deflated_sharpe: the same idea after
+- sharpe_test.p_value: is the Sharpe difference to the benchmark more than noise, for this one test. `deflated_sharpe` (detail): the same idea after
   correcting for the number of trials; below 0.95 is not convincing.
 - In a search, `luck_p` is the main verdict (see rule 4), `edge_per_year` the yearly return above buy and hold at equal market risk,
   `walk_forward_windows_beaten` the periods in which it beat buy and hold. decision: "final testine hazır" = passes the luck test,
   "zayıf" = weak, "geleceğe bakıyor" = looks ahead (invalid), "hata" = error, "ölçülemedi" = could not be measured.
 - `average_of_all_settings`: average over the grid. If only the best setting is good and its neighbours are not, it is luck.
-- `without_best`: result without the five best trades. `regimes`: result in rising, falling and flat markets.
+- `without_best`: result without the five best trades. `regimes` (detail): result in rising, falling and flat markets.
 - `notes` and `warning` name data problems. Tell the user about them."""
 
 
-def _examples() -> str:
+def _examples() -> list[tuple[str, str]]:
     from vela.web.app import STATIC_DIR  # sayfadaki "Hazır örnekler" listesi
 
     source = (Path(STATIC_DIR) / "js" / "own-code-examples.js").read_text(encoding="utf-8")
-    return "\n".join(code for _, code in re.findall(r"group: \d, name: '([^']+)', code: `([^`]+)`", source))
+    return re.findall(r"group: \d, name: '([^']+)', code: `([^`]+)`", source)
 
 
-def _indicators() -> str:
-    from vela.research.gemini import indicator_guide
-
-    return ("Indicators (Turkish titles; seri = one Series, tablo = DataFrame with the listed columns).\nFor stocks also valuation "
-            "ratios known on that day, e.g. g.fk() (P/E), g.pddd() (P/B), g.roe().\n" + indicator_guide())
+INDICATOR_HEAD = ("Indicators are called on g, e.g. g.rsi(14). seri = one Series, tablo = DataFrame with the listed columns. For stocks also "
+                  "valuation ratios known on that day, e.g. g.fk() (P/E), g.pddd() (P/B), g.roe().\n")
 
 
 TOPICS = ("code", "timing", "orders", "futures_options", "settings", "results", "indicators", "examples")
 
 
-def topic_text(topic: str, defaults: dict) -> str:
-    """Bir konunun metni; `defaults`: ekranın varsayımları."""
+def _found(parts: list[str], find: str, names: list[str], what: str) -> str:
+    """`find` sözcüklerinden birini içeren parçalar; boşsa yalnız adlar (hepsi birlikte binlerce token tutar, G-1555)."""
+    words = find.casefold().split()
+    if not words:
+        return f"{what} (use `find` for the full text, e.g. find=\"{names[0]}\"): " + ", ".join(names)
+    return "\n".join(part for part in parts if any(word in part.casefold() for word in words)) or f"Nothing found. {what}: " + ", ".join(names)
+
+
+def topic_text(topic: str, defaults: dict, find: str = "") -> str:
+    """Bir konunun metni; `defaults`: ekranın varsayımları. `find`: göstergelerde ve örneklerde aranan sözcükler."""
     if topic == "indicators":
-        return _indicators()
+        from vela.research.gemini import indicator_guide
+
+        lines = indicator_guide().splitlines()
+        names = [found.group(1) for line in lines if (found := re.search(r"g\.(\w+)\(", line))]
+        return INDICATOR_HEAD + _found(lines, find, names, "Names")
     if topic == "examples":
-        return _examples()
+        examples = _examples()
+        return _found([f"# {name}\n{code}" for name, code in examples], find, [name for name, _ in examples], "Examples")
     texts = {"code": _CODE.replace("IMPORTS", ", ".join(ALLOWED_IMPORTS)), "timing": _TIMING, "orders": _ORDERS, "futures_options": _LAYERS,
              "settings": _SETTINGS.replace("DEFAULTS", ", ".join(f"{key}={value}" for key, value in defaults.items())),
              "results": _RESULTS}
