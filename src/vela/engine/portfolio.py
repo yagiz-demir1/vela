@@ -7,6 +7,7 @@ import pandas as pd
 
 from vela.engine.backtest import has_nan, result_table
 from vela.engine.mixed_cash import MixedCash, earned
+from vela.engine.shared import once, same_inputs
 from vela.engine.shorting import carried_weights, price_factors
 
 
@@ -87,9 +88,28 @@ def _check_weights(closes: pd.DataFrame, weights: pd.DataFrame) -> None:
         raise ValueError("Fiyatı olmayan (NaN) varlığa ağırlık verilemez.")
 
 
+def _moves(c_v: np.ndarray, w_v: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray, bool]:
+    """Hesabın maliyet ve nakitten bağımsız kısmı: (günün ağırlıkları, ağırlıkların günlük mutlak değişimi [gün ×
+    varlık; 0. gün nakitten ilk ağırlıklara geçiş], portföyün günlük getirisi, tek varlıkta sabit adetli açığa satış mı)."""
+    # Günlük varlık getirileri (NaN olan başlangıç günleri 0 getiri verir)
+    price_returns = np.nan_to_num(c_v[1:] / c_v[:-1] - 1.0)
+    # Portföy getirisi: dünkü ağırlıklar * bugünkü varlık getirileri
+    fixed_short = w_v.shape[1] == 1 and (w_v < 0).any()
+    prev_w = np.vstack([np.zeros(w_v.shape[1]), w_v[:-1]])
+    new_w = w_v
+    if fixed_short:
+        before, held = carried_weights(c_v[:, 0], w_v[:, 0])
+        prev_w, new_w = before[:, None], held[:, None]
+        port_returns = price_factors(held[:-1], price_returns[:, 0]) - 1.0
+    else:
+        port_returns = np.sum(w_v[:-1] * price_returns, axis=1)
+    return new_w, np.abs(new_w - prev_w), port_returns, fixed_short
+
+
 def run_portfolio(
     closes: pd.DataFrame, weights: pd.DataFrame, cost_bps: "float | dict[str, float]" = 0.0,
-    cash_returns: "pd.Series | MixedCash | None" = None, short_interest: Collection[str] = ()
+    cash_returns: "pd.Series | MixedCash | None" = None, short_interest: Collection[str] = (),
+    shared: dict | None = None
 ) -> pd.DataFrame:
     """Çok varlıklı portföy için getiri ve sermaye eğrisi hesaplar.
 
@@ -103,11 +123,15 @@ def run_portfolio(
     kazanır: boştaki pay 1 - Σ|w| yerine 1 - Σw sayılır, -1'de günlük faizin iki katı (G-1038).
     Ağırlıklar her gün hedefte tutulur (günlük yeniden dengeleme). Tabloda tek varlık varsa açığa satış
     `run_backtest` gibi ölçülür: satılan adet hedef değişene kadar sabittir (G-1070).
+    `shared` (G-1295): aynı `closes` ve `weights` tablolarıyla art arda yapılan çağrılara (ör. başka maliyet ya da
+    nakitle) verilen sözlük (`vela.engine.shared`). Maliyet ve nakitten bağımsız kısım (ağırlık kontrolleri, günlük
+    getiri, ağırlık değişimleri) ilk çağrıda oraya yazılır, sonrakiler yeniden hesaplamaz; başka tabloyla ValueError.
     """
+    same_inputs(shared, "tables", (closes, weights))
     if not closes.index.equals(weights.index) or not closes.columns.equals(weights.columns):
         raise ValueError("closes ve weights indeks ve sütunları aynı olmalıdır.")
 
-    _check_weights(closes, weights)
+    once(shared, "checked", lambda: _check_weights(closes, weights))
 
     cash_returns = earned(cash_returns, weights, short_interest)
     if cash_returns is not None:
@@ -123,26 +147,13 @@ def run_portfolio(
     c_v = closes.to_numpy(dtype=float)
     w_v = weights.to_numpy(dtype=float)
     cost_rate = cost_rates(cost_bps, closes)
-
-    # Günlük varlık getirileri (NaN olan başlangıç günleri 0 getiri verir)
-    price_returns = np.nan_to_num(c_v[1:] / c_v[:-1] - 1.0)
-    # Portföy getirisi: dünkü ağırlıklar * bugünkü varlık getirileri
-    fixed_short = w_v.shape[1] == 1 and (w_v < 0).any()
-    prev_w = np.vstack([np.zeros(w_v.shape[1]), w_v[:-1]])
-    new_w = w_v
-    if fixed_short:
-        before, held = carried_weights(c_v[:, 0], w_v[:, 0])
-        prev_w, new_w = before[:, None], held[:, None]
-        port_returns = price_factors(held[:-1], price_returns[:, 0]) - 1.0
-    else:
-        port_returns = np.sum(w_v[:-1] * price_returns, axis=1)
+    new_w, moved, port_returns, fixed_short = once(shared, "moves", lambda: _moves(c_v, w_v))
 
     # Ağırlık değişim maliyetleri
-    # 0. gün maliyeti: nakitten (0) ilk ağırlıklara geçiş
     if np.ndim(cost_rate):  # varlık başına maliyet
-        costs = np.sum(cost_rate * np.abs(new_w - prev_w), axis=1)
+        costs = np.sum(cost_rate * moved, axis=1)
     else:  # tek oran: eski hesap (sonuç bit bit aynı)
-        costs = cost_rate * np.sum(np.abs(new_w - prev_w), axis=1)
+        costs = cost_rate * once(shared, "turnover", lambda: np.sum(moved, axis=1))
 
     # Sermaye hesaplama (backtest.py logic: faktörlerin kümülatif çarpımı)
     # 1.0'dan başlar. Her gün: (1 - Ci) maliyeti ve (1 + Ri) getirisi.
@@ -152,8 +163,9 @@ def run_portfolio(
         if cash_returns is not None:
             cash_v = cash_returns.to_numpy(dtype=float)
             used = np.abs(w_v[:-1])
-            futures = closes.columns.isin(list(short_interest))
-            used[:, futures] = new_w[:-1][:, futures]
+            if names := list(short_interest):  # vadeli sembol yoksa sütun adları aranmaz (G-1295)
+                futures = closes.columns.isin(names)
+                used[:, futures] = new_w[:-1][:, futures]
             idle_v = 1.0 - np.sum(used, axis=1)
             factors[1::2] = 1.0 + port_returns + idle_v * cash_v[1:]
         else:
