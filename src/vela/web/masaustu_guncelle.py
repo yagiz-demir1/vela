@@ -10,9 +10,9 @@
   `%LOCALAPPDATA%\\Programs\\Velmast`'a kopyalar, masaüstüne ve Başlat menüsüne "Velmast" kısayolu ekler.
   Kurulu program daha yeniyse üzerine yazılmaz, o açılır (G-1271; `kurulu_surum.json`).
 - Birikme (G-1272): eski ve yarım inen exe'ler ile zorla kapatılmış kopyaların geçici klasörleri açılışta silinir.
-- Eski adlardan geçiş (Vela: G-414, Adiutorius: G-1335): kurulu eski program sürümde kendi adındaki dosyayı arar
-  (`Vela.exe`, `Adiutorius.exe`; üçü de aynı program). O dosya eski yerden açılınca yukarıdaki kurulumla yeni yere
-  geçer, eski addaki kısayolları siler, kullanıcının sabitlediklerini yeni programa bağlar; eski program klasörü
+- Eski adlardan geçiş (Vela: G-414, Adiutorius: G-1335): sürümler yalnız `Velmast.exe` taşır (G-1540); eski program
+  kendi adındaki dosyayı bulamaz ve güncellenmez. Kullanıcının indirip açtığı `Velmast.exe` yukarıdaki kurulumla yeni
+  yere geçer, eski addaki kısayolları siler, kullanıcının sabitlediklerini yeni programa bağlar; eski program klasörü
   yeni yerden ilk açılışta kaldırılır (`remove_old_installs`).
 - Veri taşıma: kaynak koddan kurulan eski Vela'nın izleme listeleri, çizimleri, stratejileri ve anahtar dosyası
   bir kez exe'nin veri klasörüne kopyalanır; exe'de zaten olan dosyaya dokunulmaz.

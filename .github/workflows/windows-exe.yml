@@ -1,6 +1,6 @@
 name: Windows programı
 
-# Velmast.exe'yi (eski adları Adiutorius.exe, Vela.exe) oluşturur: Python ve kütüphaneler içinde, kurulum gerekmez (araclar/exe_olustur.py).
+# Velmast.exe'yi (eski adları Adiutorius, Vela) oluşturur: Python ve kütüphaneler içinde, kurulum gerekmez (araclar/exe_olustur.py).
 # Program önce GitHub'ın Windows makinesinde denenir: sayfa, sayfanın kodu, semboller ve AAPL'nin gerçek
 # fiyatları. Geçerse çalıştırmanın sayfasında "Artifacts" bölümüne Velmast-windows olarak konur (30 gün).
 # Ana dalda (ve elle başlatınca) ayrıca herkese açık sürüm (Release) olarak yayımlanır: Velmast.exe her açılışta
@@ -200,8 +200,9 @@ jobs:
           assert Path(target).name == "Velmast.exe" and "Programs" in target, target
           assert kopyalar.user_folders()
           print("Tek kopya calisiyor")
-      # G-1335: yayımlanmış son Adiutorius.exe gerçekten kurulur, "GitHub"daki yeni sürümü görür ve kendini Velmast'a günceller.
-      - name: Kurulu Adiutorius kendini Velmast'a güncelliyor
+      # G-1542: yayımlanmış son Adiutorius.exe gerçekten kurulur; yalnız Velmast.exe taşıyan sürümü görünce olduğu gibi çalışır,
+      # kullanıcı indirdiği Velmast.exe'yi açınca kayıtlarıyla Velmast'a geçer.
+      - name: Kurulu Adiutorius'tan indirilen Velmast'a geçiliyor
         if: github.event_name == 'pull_request' # ana dalda aynı kod zaten öneride denendi; sürüm gecikmesin
         timeout-minutes: 15
         env:
@@ -210,7 +211,7 @@ jobs:
           python -m pip install psutil
           python .github/kontrol/ad_gecisi.py
       # G-414: eski adla kurulu programın (Programs\Vela\Vela.exe, veri %LOCALAPPDATA%\Vela) yeni ada geçişi.
-      # Eski güncelleyici sürümdeki Vela.exe kopyasını indirip eski yerinde açar; bu da o anın denemesidir.
+      # Sürümlerde Vela.exe yok (G-1540): kullanıcı indirdiği Velmast.exe'yi açar; eski yerdeki dosya yalnız yer tutar.
       - name: Eski adla kurulu program yeni ada geçiyor (Vela → Velmast)
         shell: pwsh
         env:
@@ -226,7 +227,7 @@ jobs:
           Set-Content -Path "$eskiVeri\veri\gecis_isareti.txt" -Value "eski veri" -Encoding utf8
           $log = "$env:LOCALAPPDATA\Velmast\vela_gunluk.txt"
           $once = if (Test-Path $log) { (Get-Content $log -Encoding utf8).Count } else { 0 }
-          $p = Start-Process -FilePath "$eskiKlasor\Vela.exe" -Wait -PassThru
+          $p = Start-Process -FilePath .\dist\Velmast.exe -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Geçiş başarısız: $($p.ExitCode)" }
           if (-not (Test-Path "$env:LOCALAPPDATA\Programs\Velmast\Velmast.exe")) { throw "Yeni yere kurulmadı" }
           if ((Get-Content "$env:LOCALAPPDATA\Velmast\veri\gecis_isareti.txt" -Encoding utf8) -ne "eski veri") { throw "Veri taşınmadı" }
@@ -238,7 +239,7 @@ jobs:
           $yeni | Select-Object -Last 30
           if (Get-Process Velmast -ErrorAction SilentlyContinue) { Stop-Process -Name Velmast -Force; throw "Yeni kopya kapanmadı" }
           if (-not ($yeni -match "PENCERE TEST.: tamam")) { throw "Yeni kopya açılmadı" }
-          # Eski program klasörü, yeni kopya açılınca silinir; eski süreç o an hâlâ açıksa bir sonraki açılışta.
+          # Eski program klasörü, yeni kopya açılınca silinir; o an silinemezse bir sonraki açılışta.
           if (Test-Path $eskiKlasor) {
             $q = Start-Process -FilePath "$env:LOCALAPPDATA\Programs\Velmast\Velmast.exe" -ArgumentList '--test' -Wait -PassThru
             if ($q.ExitCode -ne 0) { throw "Yeni kopya --test başarısız: $($q.ExitCode)" }
@@ -266,10 +267,6 @@ jobs:
           "Kaldirma calisiyor"
       - name: Açıklamayı ekle
         run: Copy-Item araclar\windows_benioku.txt dist\BENIOKU.txt
-      - name: Geçiş kopyaları (eski güncelleyici Adiutorius.exe ya da Vela.exe adlı dosyayı arar)
-        run: |
-          Copy-Item dist\Velmast.exe dist\Adiutorius.exe
-          Copy-Item dist\Velmast.exe dist\Vela.exe
       - uses: actions/upload-artifact@v4
         with:
           name: Velmast-windows
@@ -294,6 +291,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $ozet = (Get-FileHash dist\Velmast.exe -Algorithm SHA256).Hash.ToLower()
-          gh release create $env:VELA_SURUM dist\Velmast.exe dist\Adiutorius.exe dist\Vela.exe dist\BENIOKU.txt dist\surum.json --repo $env:GITHUB_REPOSITORY `
+          gh release create $env:VELA_SURUM dist\Velmast.exe dist\BENIOKU.txt dist\surum.json --repo $env:GITHUB_REPOSITORY `
             --target $env:GITHUB_SHA --title "Velmast $env:VELA_SURUM" --latest `
-            --notes "Download Velmast.exe and double-click it. An installed program switches to this version by itself the next time it opens. Adiutorius.exe and Vela.exe only move programs installed under the old names to the new one. Velmast.exe SHA-256: $ozet"
+            --notes "Download Velmast.exe and double-click it. An installed program switches to this version by itself the next time it opens. A program installed under an old name (Adiutorius or Vela) no longer updates by itself: close it, download Velmast.exe once and open it; your records move over. Velmast.exe SHA-256: $ozet"
