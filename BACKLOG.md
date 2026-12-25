@@ -220,6 +220,20 @@ Gemini'ye verilecek işler bu başlığın altına `GOREV_SABLONU.md` biçiminde
 - Testler: `tests/test_ust_dilim_seriler.py`, `tests/test_karma_eski_yillar.py`, `tests/tarayici/test_tam_deneme_bulgulari.py`.
 - Kalan: Strateji fikirleri ve Parametre arama karışık listede 2000 öncesini hâlâ atıyor (kayıtlı denemelerle karşılaştırma bozulmasın diye ayrı karar).
 
+## [x] G-1350, G-1351, G-1352, G-1353 · Kiralık sunucuyu tek komutla kurma, kişi diski, gece bakımı (Yağız 24.12)
+
+**Amaç:** Temiz Ubuntu sunucuda `bulut/site/kur.sh` her şeyi kurar: Docker, güvenlik duvarı, anahtarla SSH, kapı, tünel, kutu açma görevi. Kişinin klasörü 5 GB'ı aşamaz. Sunucu veri paketini kendisi indirir; her gece son sürümü dener, kutuları yedekleyip yeniler.
+**Bitme şartı:** `tests/test_sunucu_kurulum.py`, `tests/test_kutu_acma.py`.
+**Dokunulacak dosyalar:** `bulut/site/`, `src/vela/data/pack_sync.py` (sunucunun indirme komutu), testler.
+**Kapsam dışı:** sunucuyu kiralama, Supabase'de SQL çalıştırma, yedeği başka yere kopyalama, hata olunca haber verme.
+
+## [x] G-1325, G-1326, G-1327 · Site izni, kutuda kalıcı oturum, kutu açma görevi (Yağız 23.12)
+
+**Amaç:** Yönetenin panelde `site` işaretini verdiği kişi girer; kutusu ilk girişte sunucudaki görevle açılır (en çok 8, fazlası "Yer yok" sayfasını görür) ve kendiliğinden aynı hesaba bağlanır; bağ, kutu yeniden başlayınca da sürer.
+**Bitme şartı:** `tests/test_bulut_site.py`, `tests/test_site_oturumu.py`, `tests/test_kapi.py`, `tests/test_kutu_acma.py`, `tests/tarayici/test_kapi_sayfasi.py`.
+**Dokunulacak dosyalar:** `bulut/003_site.sql`, `bulut/KURULUM.md`, `bulut/site/`, `src/vela/gate/`, `src/vela/sync/account.py`, `src/vela/web/account_api.py`, `web/static/i18n`, testler.
+**Kapsam dışı:** kişi klasörünün 5 GB kotası (sunucu kurulumu), kutuyu kendiliğinden silme ya da uyutma, gece güncellemesi, şifre sıfırlama.
+
 ## [x] G-1315 · Kapı: siteye hesapla giriş ve kişinin kendi kutusuna iletme (23.12)
 
 **Amaç:** Tek adrese gelen kişi hesabıyla girer ya da üye olur; site izni varsa yalnız kendi kutusuna ulaşır, yoksa onay kodunu görür. Kapı ayrı servistir (`python -m vela.gate`), Docker'a erişmez.

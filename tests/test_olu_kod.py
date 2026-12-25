@@ -51,6 +51,7 @@ IZINLI = {
 }
 # G-1001: sayfanın çağırmadığı ama bilerek duran sunucu yolları → neden.
 IZINLI_YOLLAR = {
+    "/api/hesap/oturum": "sitenin kapısı çağırır (vela.gate.link, G-1326)",
     "/api/karne": "ileri test karnesi: ekranı G-540'ta kalktı (Yağız: veriyi sakla), biriken kayıtlar bununla ölçülür",
     "/api/karne/zincirler": "ileri test karnesi (G-540)",
     "/api/forward": "ileri test günlüğünün özeti (G-540)",

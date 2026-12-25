@@ -4,6 +4,7 @@
 - `POST /api/hesap/giris` `{eposta, sifre}` · `POST /api/hesap/cikis` · `POST /api/hesap/sil` `{sifre}`: yeni durumu döner.
 - `POST /api/hesap/kayit` `{eposta, sifre}` (G-1130): üye olur ve giriş yapar. `GET /api/hesap/uyelik` → `{onayli, kod}`; giriş yoksa ya da
   sunucuya ulaşılamıyorsa ikisi de null.
+- `POST /api/hesap/oturum` `{jeton}` (G-1326): yalnız site kipinde; girişte sitenin kapısı kutuyu hesaba bağlar (`vela.gate.link`).
 - `POST /api/hesap/esitle` `{gorulen}` · `POST /api/hesap/bagla` `{secim, kimlik, gorulen}` (G-981): bir eşitleme turu / ilk bağlama
   sorusunun cevabı; `vela.sync.service` durumunu döner.
 - `GET /api/hesap/gelen?tur=&anahtar=` → `{surum, kod, simdiki}` · `POST /api/hesap/gelen` `{tur, anahtar, surum, ekle, gorulen}` (G-982):
@@ -16,6 +17,7 @@ from typing import Callable, Literal
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel
 
+from vela import site_mode
 from vela.data import pack_sync, private_repo
 from vela.sync.account import Account, AccountError, CloudUnreachable
 from vela.sync.service import SyncService
@@ -26,6 +28,10 @@ from vela.web.ui_settings_api import read_settings
 class Credentials(BaseModel):
     eposta: str = ""
     sifre: str = ""
+
+
+class GateSession(BaseModel):
+    jeton: str
 
 
 class SyncRequest(BaseModel):
@@ -80,6 +86,13 @@ def register_account_routes(app: FastAPI, *, check_own_page: Callable[[Request],
         state = answer(lambda: account.register(body.eposta, body.sifre))
         download()  # onaysız hesabı sunucu geri çevirir: ekranlar nedenini buradan öğrenir
         return state
+
+    @app.post("/api/hesap/oturum")
+    def adopt(body: GateSession, request: Request) -> dict:
+        check_own_page(request)
+        if site_mode.address() is None:
+            raise HTTPException(404, "Bu işlem yalnız sitede yapılır.")
+        return answer(lambda: account.adopt(body.jeton))
 
     @app.get("/api/hesap/uyelik")
     def membership(request: Request) -> dict:
