@@ -210,6 +210,13 @@ Gemini'ye verilecek işler bu başlığın altına `GOREV_SABLONU.md` biçiminde
 
 **Örnek girdi → çıktı:** `### Language` altında: "Open Settings → Language (in the default Turkish interface: Ayarlar → Dil) and choose Türkçe, English or Deutsch. The choice is saved in this browser and the page reloads. Turkish is the default." gibi 3–6 satır; `### Backtest` başlığından önce, `### Interface (web)` bölümünden sonra yer alır.
 
+## [x] G-1350, G-1351, G-1352, G-1353 · Kiralık sunucuyu tek komutla kurma, kişi diski, gece bakımı (Yağız 24.12)
+
+**Amaç:** Temiz Ubuntu sunucuda `bulut/site/kur.sh` her şeyi kurar: Docker, güvenlik duvarı, anahtarla SSH, kapı, tünel, kutu açma görevi. Kişinin klasörü 5 GB'ı aşamaz. Sunucu veri paketini kendisi indirir; her gece son sürümü dener, kutuları yedekleyip yeniler.
+**Bitme şartı:** `tests/test_sunucu_kurulum.py`, `tests/test_kutu_acma.py`.
+**Dokunulacak dosyalar:** `bulut/site/`, `src/vela/data/pack_sync.py` (sunucunun indirme komutu), testler.
+**Kapsam dışı:** sunucuyu kiralama, Supabase'de SQL çalıştırma, yedeği başka yere kopyalama, hata olunca haber verme.
+
 ## [x] G-1325, G-1326, G-1327 · Site izni, kutuda kalıcı oturum, kutu açma görevi (Yağız 23.12)
 
 **Amaç:** Yönetenin panelde `site` işaretini verdiği kişi girer; kutusu ilk girişte sunucudaki görevle açılır (en çok 8, fazlası "Yer yok" sayfasını görür) ve kendiliğinden aynı hesaba bağlanır; bağ, kutu yeniden başlayınca da sürer.

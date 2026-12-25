@@ -16,14 +16,17 @@ Paketi gece iş akışı gizli `vela-veri` deposunun `veri-paketi` sürümüne y
 
 Paket klasörü mum deposunun içindedir (`<VELA_DEPO_DIR ya da .cache/depo>/paket`). İleride sunucuya geçişte sadece
 indirme adresi değişir; içerik listesi ve dosyalar aynıdır. Site kipinde (G-1300) paketi sunucu indirir, kutular ortak
-kopyayı salt okunur görür: buradaki eşitlemelerin hiçbiri çalışmaz.
+kopyayı salt okunur görür: buradaki eşitlemelerin hiçbiri çalışmaz. Sunucunun kendisi `python -m vela.data.pack_sync` ile indirir
+(G-1351, `bulut/site/gece.py`).
 """
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import os
+import sys
 import threading
 import time
 import urllib.error
@@ -537,3 +540,30 @@ def status(pack_dir: str | Path | None = None) -> dict:
             "bayt": sum(entry.get("bytes", 0) for entry in manifest["files"].values()),
             "denetim": state.get("checked"), "hata": state.get("error", ""), "anahtar": bool(secret) and not unapproved,
             "anahtar_yeri": place, "onay": unapproved, "ilk_inis": first_sync_bytes(pack_dir)}
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Sunucunun indirme işi (G-1351). Anahtar komut satırında görünmesin diye dosyadan okunur."""
+    parser = argparse.ArgumentParser(description="Veri paketini indirir")
+    parser.add_argument("--klasor", type=Path, required=True)
+    parser.add_argument("--anahtar-dosyasi", type=Path, required=True)
+    args = parser.parse_args(argv)
+    if site_mode.address() is not None:  # `sync` hiçbir şey yapmadan eski durumu dönerdi
+        print("VELA_WEB_ADRESI açıkken paket indirilmez", file=sys.stderr)
+        return 1
+    try:
+        secret = args.anahtar_dosyasi.read_text(encoding="utf-8").strip()
+    except OSError as error:
+        print(f"Anahtar okunamadı: {error.strerror}", file=sys.stderr)
+        return 1
+    state = sync(args.klasor, secret=secret, force=True)
+    error = state.get("error") or ("" if pack.read_manifest(args.klasor).get("date") else "paket inmedi")
+    if error:
+        print(f"Paket güncellenemedi: {error}", file=sys.stderr)
+        return 1
+    print(f"Paket: {state.get('date')}, {state.get('symbols')} sembol, inen {state.get('downloaded', 0) / 1e6:.1f} MB")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
